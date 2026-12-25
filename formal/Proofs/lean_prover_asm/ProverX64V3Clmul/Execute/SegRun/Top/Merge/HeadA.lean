@@ -144,19 +144,39 @@ theorem bounds_of_frame {d d' : DataMem}
     fun i hi ↦ WordAt.of_agree (hbs i hi) fun k hk ↦ hag bp hbo _ (inRange_off (by omega)),
     hbo, fw h424 (by decide) (by decide), fw h72 (by decide) (by decide)⟩
 
+/-- **`TabOff` where memory agrees** (`d` to `d'`) on the frame's words `24` and `16` and on the
+outputs' block, the table's header in the slot (`o + 16 ≤ 584`). -/
+theorem TabOff.agree {j o size : Nat} {d d' : DataMem} (h : TabOff c j o size d) (ho : o + 16 ≤ 584)
+    (h24 : SegWalk.AgreeAt d d' (c.R + 24#64) 8) (h16 : SegWalk.AgreeAt d d' (c.R + 16#64) 8)
+    {ob : BitVec 64} {L : Nat} (hob : WordAt d (c.R + 24#64) 8 ob.toNat) (hj : j < L)
+    (hag : ∀ x, InRange ob (outBytes * L) x → d'.get? x = d.get? x) : TabOff c j o size d' := by
+  intro ob' L' ctrl mask h24' h16' hc hm hm0
+  have h24d : WordAt d (c.R + 24#64) 8 ob'.toNat :=
+    WordAt.of_agree h24' fun i hi ↦ (h24 i hi).symm
+  have e : ob' = ob := BitVec.eq_of_toNat_eq (h24d.2.symm.trans hob.2)
+  subst e
+  have hw : ∀ {u v : Nat}, u + 8 ≤ 584 → WordAt d' (slot ob' j + BitVec.ofNat 64 u) 8 v →
+      WordAt d (slot ob' j + BitVec.ofNat 64 u) 8 v := fun hu h ↦ WordAt.of_agree h fun k hk ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (hag _ (slot_in hj (by unfold outBytes; omega))).symm
+  exact h ob' L' ctrl mask h24d (WordAt.of_agree h16' fun i hi ↦ (h16 i hi).symm)
+    (hw (by omega) hc) (hw (by omega) hm) hm0
+
 /-- **`StreamsOff` where memory agrees** (`d` to `d'`) on the frame's words `24` and `16` and on
 the outputs' block (base `ob` at the frame's word `24`, `L` outputs, `j < L`): the base in `d'`
-is `ob`, so output `j`'s streams' `Vec` (in its slot, `slot_in`) is the same in `d`. -/
+is `ob`, so output `j`'s streams' `Vec` and its tables' headers (in its slot, `slot_in`) are the
+same in `d`. -/
 theorem StreamsOff.agree {j : Nat} {d d' : DataMem} (h : StreamsOff c j d)
     (h24 : SegWalk.AgreeAt d d' (c.R + 24#64) 8) (h16 : SegWalk.AgreeAt d d' (c.R + 16#64) 8)
     {ob : BitVec 64} {L : Nat} (hob : WordAt d (c.R + 24#64) 8 ob.toNat) (hj : j < L)
     (hag : ∀ x, InRange ob (outBytes * L) x → d'.get? x = d.get? x) : StreamsOff c j d' := by
+  refine ⟨?_, h.2.1.agree (by decide) h24 h16 hob hj hag, h.2.2.agree (by decide) h24 h16 hob hj hag⟩
   intro ob' L' hs len h24' h16' hv
   have h24d : WordAt d (c.R + 24#64) 8 ob'.toNat :=
     WordAt.of_agree h24' fun i hi ↦ (h24 i hi).symm
   have e : ob' = ob := BitVec.eq_of_toNat_eq (h24d.2.symm.trans hob.2)
   subst e
-  exact h ob' L' hs len h24d (WordAt.of_agree h16' fun i hi ↦ (h16 i hi).symm)
+  exact h.1 ob' L' hs len h24d (WordAt.of_agree h16' fun i hi ↦ (h16 i hi).symm)
     (SegWalk.VecHdrAt.agree hv fun k hk ↦
       (hag _ (slot_in hj (show k < outBytes by unfold outBytes; omega))).symm)
 

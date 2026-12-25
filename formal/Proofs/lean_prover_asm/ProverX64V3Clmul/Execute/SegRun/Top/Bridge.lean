@@ -121,6 +121,41 @@ private theorem inRange_apart_not {a b q : BitVec 64} {n k : Nat} (h : Apart a n
   unfold Apart at h
   omega
 
+/-- **What the call writes is off the segment workers' constants** (`walkConsts`): `SegRunPre` keeps
+the objects and the caller's blocks (`WalkW`) off each of its regions. -/
+theorem walkConsts_off [Host] {c : Ctx}
+    (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    {p : BitVec 64} (hW : ProverX64V3Clmul.Execute.WalkMem.WalkW c.m0 c.bl0 p) :
+    ∀ r ∈ SegRun.walkConsts, ¬ InRange r.1 r.2 p := by
+  obtain ⟨-, -, -, -, -, hro, hlk, hfr, hvt, hpl⟩ := h.wOk p hW
+  have hseg : ∀ r ∈ segRunRoRegions, ¬ InRange r.1 r.2 p := fun r hr hin ↦ by
+    obtain ⟨i, hi, e⟩ := inRange_exists hin
+    rw [e] at hW
+    exact ((h.segRo.2.1 r hr).2.2.2 i hi).2.2.1 hW
+  intro r hr hin
+  unfold SegRun.walkConsts at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · rcases List.mem_append.mp hr with hr | hr
+        · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+          exact hlk l hl hin
+        · rcases List.mem_cons.mp hr with rfl | hr
+          · exact hfr hin
+          · rcases List.mem_cons.mp hr with rfl | hr
+            · exact hvt hin
+            · cases hr
+      · exact hpl r hr hin
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact hseg (addrOf SegRun.Args.emptyGroupLabel, 16)
+          (List.mem_append_right _ (List.mem_append_right _
+            (List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩))) hin
+      · refine hro r ?_ hin
+        unfold roData
+        unfold keccakRoRegions at hr
+        exact List.mem_append_right _ hr
+  · exact (h.errConsts.2.2 p ⟨r, hr, hin⟩).1 hW
+
 /-- **`Layout.runOff` at the entry**: the `Run` is written by the call (`WalkW`'s third region),
 so `SegRunPre` keeps it off the shared reads, `roData`, the hints' constants and the vtable's word
 (`wOk`, the segment workers' pools too), the error strings (`errConsts`), the constant pools
@@ -146,35 +181,12 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
   intro p hp
   have hW : ProverX64V3Clmul.Execute.WalkMem.WalkW c.m0 c.bl0 p :=
     ⟨(c.ra, runBytes), List.mem_append_left _ (by simp [Ctx.ra]), hp⟩
-  obtain ⟨-, -, hrd, -, -, hro, hlk, hfr, hvt, hpl⟩ := h.wOk p hW
+  obtain ⟨-, -, hrd, -, -, hro, hlk, hfr, hvt, -⟩ := h.wOk p hW
   have hseg : ∀ r ∈ segRunRoRegions, ¬ InRange r.1 r.2 p := fun r hr hin ↦ by
     obtain ⟨i, hi, e⟩ := inRange_exists hin
     rw [e] at hW
     exact ((h.segRo.2.1 r hr).2.2.2 i hi).2.2.1 hW
-  have hwc : ∀ r ∈ SegRun.walkConsts, ¬ InRange r.1 r.2 p := by
-    intro r hr hin
-    unfold SegRun.walkConsts at hr
-    rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · rcases List.mem_append.mp hr with hr | hr
-        · rcases List.mem_append.mp hr with hr | hr
-          · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-            exact hlk l hl hin
-          · rcases List.mem_cons.mp hr with rfl | hr
-            · exact hfr hin
-            · rcases List.mem_cons.mp hr with rfl | hr
-              · exact hvt hin
-              · cases hr
-        · exact hpl r hr hin
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · exact hseg (addrOf SegRun.Args.emptyGroupLabel, 16)
-            (List.mem_append_right _ (List.mem_append_right _
-              (List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩))) hin
-        · refine hro r ?_ hin
-          unfold roData
-          unfold keccakRoRegions at hr
-          exact List.mem_append_right _ hr
-    · exact (h.errConsts.2.2 p ⟨r, hr, hin⟩).1 hW
+  have hwc := walkConsts_off h hW
   have hobj : ∀ r ∈ (c.ma, WalkMem.memBytes) :: c.bl0, ¬ InRange r.1 r.2 p := by
     obtain ⟨hnw, hpw⟩ := h.disj
     rw [List.pairwise_append] at hpw

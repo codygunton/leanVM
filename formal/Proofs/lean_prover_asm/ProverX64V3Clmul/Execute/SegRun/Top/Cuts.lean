@@ -517,14 +517,33 @@ def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
       (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
         objRegions c)
 
-/-- **Output `j`'s streams' block is not the outputs' block** (memory `d`; the outputs' base and
-count at the frame's words `24` and `16`, the streams' `Vec` at output `j`'s slot), as
-`MergeHead.pred`'s last conjunct for the prediction's blocks: the window of the merge's copy of
-the streams' cursors (`Merge.StrWin`) needs it. -/
+/-- **An allocated table's block** whose buckets are `size` bytes, `mask + 1` of them (a power of two,
+`size (mask + 1)` a multiple of 16): the buckets below the control bytes `ctrl`, the control bytes
+and the trailing group. The seeds' `Args.cellTableBlock` (`size = 40`), the overlay's
+`HashTable.block 48`'s. -/
+def tabBlk (size : Nat) (ctrl : BitVec 64) (mask : Nat) : Region :=
+  (ctrl - BitVec.ofNat 64 (size * (mask + 1)), size * (mask + 1) + mask + 1 + 16)
+
+/-- **Output `j`'s table at its byte `o`** (control bytes at `o`, mask at `o + 8`; buckets of `size`
+bytes), if allocated, **has a block that is not the outputs' block** (memory `d`; the outputs' base
+and count at the frame's words `24` and `16`). -/
+def TabOff [Kraken.Labels] (c : Ctx) (j o size : Nat) (d : DataMem) : Prop :=
+  ∀ (ob : BitVec 64) (L : Nat) (ctrl : BitVec 64) (mask : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
+    WordAt d (c.R + 16#64) 8 L → WordAt d (slot ob j + BitVec.ofNat 64 o) 8 ctrl.toNat →
+    WordAt d (slot ob j + BitVec.ofNat 64 (o + 8)) 8 mask → mask ≠ 0 →
+    tabBlk size ctrl mask ≠ (ob, outBytes * L)
+
+/-- **Output `j`'s streams' block and its seeds' and overlay's tables' blocks are not the outputs'
+block** (memory `d`; the outputs' base and count at the frame's words `24` and `16`, the streams'
+`Vec` at output `j`'s slot, the tables at its bytes `376` and `408`), as `MergeHead.pred`'s last
+conjunct for the prediction's blocks: the window of the merge's copy of the streams' cursors
+(`Merge.StrWin`) and those of its scans of the two tables (`Merge.HeadB.winTab`) need it. All are
+blocks of output `j`'s `KS.Heap`, so one freshness fact of the outputs gives the three. -/
 def StreamsOff [Kraken.Labels] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
-  ∀ (ob : BitVec 64) (L : Nat) (hs : VecHdr) (len : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
+  (∀ (ob : BitVec 64) (L : Nat) (hs : VecHdr) (len : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
     WordAt d (c.R + 16#64) 8 L → VecHdrAt d (slot ob j) hs len →
-    ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)
+    ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)) ∧
+  TabOff c j 376 40 d ∧ TabOff c j 408 48 d
 
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
@@ -540,9 +559,9 @@ where `SegFixupsAt` is first established (`SegRanFix`, from the segment worker's
 ProofSegC's part (c)) and carried with `SegFixupsAt`. The prediction's cursors' and steps' blocks
 are not the outputs' block (at the frame's words `24`, `16`; `pred`'s last conjunct): an internal
 fact of the cuts, produced by part (d) (`Ran` to `MergeHead 0`) and part (e) (`MergeHead (j+1)`),
-for the merge's windows over them (`Merge.LoopA`). Output `j`'s streams' block is not the outputs'
-block (`strOff`, `StreamsOff`): the same kind of fact, with the same producers, for the window over
-the streams (`Merge.LoopB`). -/
+for the merge's windows over them (`Merge.LoopA`). Output `j`'s streams' block and its seeds' and
+overlay's tables' blocks are not the outputs' block (`strOff`, `StreamsOff`): the same kind of fact,
+with the same producers, for the windows over them (`Merge.LoopB`, `Merge.SeedsWin`). -/
 structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where

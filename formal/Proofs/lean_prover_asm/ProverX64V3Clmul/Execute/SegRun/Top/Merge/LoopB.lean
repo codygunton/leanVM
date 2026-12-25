@@ -411,7 +411,7 @@ theorem HeadB.strWin {σ : RtState} {xb : List Region} {d : DataMem}
     rw [VecHdr.block, ite_eq_right hcap]
     exact List.mem_singleton_self _
   have hK : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := hobl j hj (hblk _ hmem)
-  have hne := hH.strOff ob gs.length x.streams gj.1.streams.size h24 h16' hv0 _ hmem
+  have hne := hH.strOff.1 ob gs.length x.streams gj.1.streams.size h24 h16' hv0 _ hmem
   have hpw2 := List.pairwise_append.mp (List.pairwise_append.mp hH.objs.1.2).1
   have hap := pairwise_apart hpw2.2.1 hK hob hne
   have nwO : NoWrap ob (outBytes * gs.length) :=

@@ -16,8 +16,10 @@ is the failure `4339`; the end of the scan is `2528`.
 The `Mem` is `sc`'s region `3`. The scan's cuts (own ghosts from `80`):
 
 - `2476` (`.LSegmentsRun_351`): the items left (RCX, ghost 80), the current group's mask (R10D,
-  ghost 81), its buckets' end (RAX, ghost 82), the next group's control bytes (RDX, ghost 83,
-  window region 14, 16 bytes, 16-aligned);
+  ghost 81), its buckets' end (RAX, ghost 82), the next group's control bytes' address (RDX, ghost
+  83); no window, as past the last item there may be no next group;
+- `2481` (`.LSegmentsRun_353`): the same, an item left and none in this group: the next group's 16
+  control bytes (region 14, 16-aligned);
 - `2488` (`.LSegmentsRun_354`): bucket `tzcnt(mask)` of the group, its 40 bytes (region 14);
 - `2499`: the cell below `used`, its page's slot (region 15, 8 bytes; the page index, ghost 84);
 - `2502`: the page's pointer (ghost 85) and the cell's offset (ghost 86): the cell (region 15).
@@ -41,11 +43,11 @@ def seedCtrl : Sym := .load 13 376 8
 /-- `2462`, past the head's checks: no window (`Merge.SeedsP`). -/
 def cSeedsIn : Cut2 := sc 2462 [] (words := hw) (rs := [outR]) (al := [outAl])
 
-/-- `2462`: the seeds' first group (region 14, 16 bytes; writable and dirty, as a region new after
-`free`'s call must be). -/
+/-- `2462`: the seeds' first group (region 14, 16 bytes, read-only: an empty table's is
+hashbrown's static empty group). -/
 def cSeeds0 : Cut2 :=
-  let c := aligned14 (sc 2462 [] (words := hw) (rs := [outR, (46, 16)]) (al := [outAl, (seedCtrl, 14, 0)]))
-  { c with dirty := c.dirty ++ [(14, 0, 16)] }
+  aligned14 (sc 2462 [] (words := hw) (rs := [outR, (46, 16)]) (al := [outAl, (seedCtrl, 14, 0)])
+    (ro := [14]))
 
 /-- The scan's registers: `used`, the pages' pointer and count, the items left, the mask, the
 buckets' end. -/
@@ -53,13 +55,13 @@ def scanRegs : List (Reg64 × Sym) :=
   [(.r8, .var 64), (.r9, .var 65), (.rsi, .var 66), (.rcx, .var 80),
     (.r10, .var 81), (.rax, .var 82)]
 
-/-- `2476`: the next group's control bytes (region 14, read-only). -/
-def cScan : Cut2 :=
-  aligned14 (sc 2476 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 16)])
-    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]))
+/-- `2476`: the next group's address in RDX, no window. -/
+def cScan : Cut2 := sc 2476 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR]) (al := [outAl])
 
-/-- `2481`: the same template, at the group's test. -/
-def cGroup : Cut2 := { cScan with i := 2481 }
+/-- `2481`: the next group's control bytes (region 14, read-only). -/
+def cGroup : Cut2 :=
+  aligned14 (sc 2481 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 16)])
+    (al := [outAl, (.var 83, 14, 0)]) (ro := [14]))
 
 /-- `-tzcnt(mask)`, RDI at `2490`. -/
 def negTz : Sym := .un .neg .W64 (.un .ctz .W32 (.var 81))
