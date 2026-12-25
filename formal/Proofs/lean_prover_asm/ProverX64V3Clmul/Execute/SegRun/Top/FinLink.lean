@@ -16,8 +16,9 @@ precondition `FinishPre` is assembled by `FinishCall.finishPre_of` from:
 - the runtime's state (`RtAt`, from `Sofar.rtPre`);
 - the frame (`FrameSite`, `AtFin.frameSite`): `finish`'s stack `finS` is `segments::run`'s callees'
   stack below its frame, the call's own stack (`scratchRet`, `stk_iff`), from `Sofar.rtPre` and
-  `Sofar.stackLive`; with the entry's RSP `8` past a multiple of `16` (`SegRunPre.align`) and
-  below `2 ^ 63`;
+  `Sofar.stackLive`; with the entry's RSP `8` past a multiple of `16` (`SegRunPre.align`) and the
+  fixups' job's chain (the frame's `[704, 1048)`, which the job's walk reads) below `2 ^ 63`
+  (`FixupsInv.low`; `hchain`, explicit: no existing fact bounds the stack's addresses);
 - the frame's words (`AtFin.slots`, `HeadSlots`): `steps` at `272` (`la`), the run's state at `120`
   (`ra`), the `RowSet` at `992` (`ra + 48`) and the pair mask at `984`;
 - `steps`' header (`AtFin.lanesHdr`, from `ObjsHeld`);
@@ -89,9 +90,10 @@ theorem AtFin.rtAt (h : AtFin c s t yp p n es' bl own σ tb st) : RtAt c.rt σ s
 
 /-- **The frame at `AtFin`** (`FrameSite` on `finS`): from the call's stack (`Sofar.rtPre`: data
 memory not wrapping, not the runtime's, off its GOT slots; `Sofar.stackLive`: off every live block),
-the entry's RSP `8` past a multiple of `16` and below `2 ^ 63`. -/
+the entry's RSP `8` past a multiple of `16`, and the fixups' job's chain (the frame's
+`[704, 1048)`) below `2 ^ 63`. -/
 theorem AtFin.frameSite (h : AtFin c s t yp p n es' bl own σ tb st)
-    (halign : (rspOf c.m0).toNat % 16 = 8) (hlow : (rspOf c.m0).toNat + 8 ≤ 2 ^ 63) :
+    (halign : (rspOf c.m0).toNat % 16 = 8) (hchain : c.R.toNat + 1048 ≤ 2 ^ 63) :
     FrameSite (finS c) c.R σ st.data.dmem := by
   obtain ⟨⟨hS1, hS2, hmap⟩, -, hla, hown, -, hgot⟩ := h.base.sofar.rtPre
   have hS1' : c.S + segRunFrame ≤ (rspOf c.m0).toNat := hS1
@@ -99,7 +101,7 @@ theorem AtFin.frameSite (h : AtFin c s t yp p n es' bl own σ tb st)
   have h1 : finS c = c.S + WalkMem.walkFrame := rfl
   have h2 : segRunFrame = 2448 + WalkMem.walkFrame := rfl
   have hR : c.R.toNat = (rspOf c.m0).toNat - 2440 := sub_ofNat_toNat (by omega)
-  refine ⟨⟨by rw [hR]; omega, by rw [hR]; omega⟩, by rw [hR]; omega, by rw [hR]; omega,
+  refine ⟨⟨by rw [hR]; omega, by rw [hR]; omega⟩, by rw [hR]; omega, hchain,
     fun q hq ↦ ?_, fun l hl i hi hin ↦ hgot l hl i hi ((stk_iff c st.data.dmem _).1 hin),
     fun q hq ↦ ?_⟩
   · have hq' := (stk_iff c st.data.dmem q).1 hq
@@ -129,7 +131,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
     (hcut : SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it base c.ma c.ra L c.threads fx sb
       st.data.dmem)
-    (halign : (rspOf c.m0).toNat % 16 = 8) (hlow : (rspOf c.m0).toNat + 8 ≤ 2 ^ 63)
+    (halign : (rspOf c.m0).toNat % 16 = 8) (hchain : c.R.toNat + 1048 ≤ 2 ^ 63)
     {Sw Sd Sa Sr Sm Sap Sf : Nat} {cell tot tbk : BitVec 64} {seg : Nat → BitVec 64} {P w0 : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {h0 : VecHdr} {len0 : Nat}
     {B0 : List UInt8} {ln : Nat → BitVec 64} {nl : Nat → Nat}
@@ -145,7 +147,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have wMask : WordAt st.data.dmem (c.R + 984#64) 8 (2 ^ 55 - 2) := by
     rw [show (2 ^ 55 - 2 : Nat) = 36028797018963966 by norm_num]
     exact hs.mask
-  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hlow) hs.la wMask hs.ra hs.rows
+  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) hs.la wMask hs.ra hs.rows
     hhdr F C N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
@@ -155,7 +157,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop}
     (hcut : SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it base c.ma c.ra L c.threads fx sb
       st.data.dmem)
-    (halign : (rspOf c.m0).toNat % 16 = 8) (hlow : (rspOf c.m0).toNat + 8 ≤ 2 ^ 63)
+    (halign : (rspOf c.m0).toNat % 16 = 8) (hchain : c.R.toNat + 1048 ≤ 2 ^ 63)
     {Sw Sd Sa Sr Sm Sap Sf : Nat} (hwake : FutexWakeSpec Sw) {cell : BitVec 64} {off : Nat}
     (hdrain : DrainSpecRaceFree c.rt Sd cell off) {kf kc : Nat}
     (htrF : Placed ProverX64V3Clmul.Execute.ExecuteRunClosure02.code kf)
@@ -176,7 +178,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
       c.R it cell base c.ra tot seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut halign hlow PS hhdr F C N) h.base.at'.1 h.base.at'.2 h.base.df
+    (h.finishPre hcut halign hchain PS hhdr F C N) h.base.at'.1 h.base.at'.2 h.base.df
 
 end
 

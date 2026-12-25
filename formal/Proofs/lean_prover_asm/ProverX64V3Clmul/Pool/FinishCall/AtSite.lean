@@ -33,12 +33,13 @@ section
 variable [Kraken.Labels]
 
 /-- **The frame at `R` and its stack of `S` bytes for the calls** (`stk R S`): the frame's place
-(`FrameFit`, 16-byte aligned, below `2 ^ 63`); the stack data memory the runtime does not own, apart
-from its GOT slots and from every live block. -/
+(`FrameFit`, 16-byte aligned; the fixups' job's chain, the frame's `[704, 1048)`, below `2 ^ 63`,
+`FixupsInv.low`); the stack data memory the runtime does not own, apart from its GOT slots and from
+every live block. -/
 structure FrameSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : Prop where
   frame : FrameFit S R
   align : R.toNat % 16 = 0
-  frameLow : R.toNat + 2448 ≤ 2 ^ 63
+  frameLow : R.toNat + 1048 ≤ 2 ^ 63
   lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
   got : GotApart (R - BitVec.ofNat 64 (S + 8)) (S + 2456)
   stkLive : ∀ q, stk R S q → ¬ InLive σ q

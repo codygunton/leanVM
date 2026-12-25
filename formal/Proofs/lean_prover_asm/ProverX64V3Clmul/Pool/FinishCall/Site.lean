@@ -33,7 +33,8 @@ def FixFar (fx : Nat → List (BitVec 64 × Nat)) (base : BitVec 64) (L : Nat) (
   sb q ∨ InRange base (584 * L) q ∨ InRange (addrOf fixupsJT) 24 q ∨ ∃ k < L, segReg fx k q
 
 /-- **What the fixups' dispatch takes at the cut**, memory `d`: the head's facts (`HeadPre`); the
-dispatching thread (`PubPre`); the frame's place (`R` 16-byte aligned, below `2 ^ 63`), the futex
+dispatching thread (`PubPre`); the frame's place (`R` 16-byte aligned; the job's chain, the frame's
+`[704, 1048)`, below `2 ^ 63`, as `FixupsInv.low` asks of the job's bytes), the futex
 wake's and `drain`'s stacks within `S`; the stack data memory the runtime does not own, apart from
 its GOT slots, the statics, the cell, `IN_TASK` and the counts; the runtime's state; the vtable's
 `call` slot holding the trampoline; the outputs (`FixOuts`) and the jump table, the job's bytes off
@@ -47,7 +48,7 @@ structure FixSite (rt : Runtime) (S Sw Sd : Nat) (R it cell base : BitVec 64) (L
   pub : PubPre T it cell w0 σ d
   frame : FrameFit S R
   align : R.toNat % 16 = 0
-  frameLow : R.toNat + 2448 ≤ 2 ^ 63
+  frameLow : R.toNat + 1048 ≤ 2 ^ 63
   sw : Sw ≤ S
   sd : Sd + drainFrame ≤ S
   lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
