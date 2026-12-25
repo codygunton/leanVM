@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Go
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.AllocA
+public import Elf.X64.Sym.Cfg.RtMix
 
 /-!
 # `segments::run`'s dispatch's preparation (x86-64): a leaf and a call at part (b)'s templates
@@ -12,8 +13,8 @@ slot only (`pc` with no window of its own, `pc_regions`).
 - `Leaf`: what a walk's leaf that writes only the frame below the pushes (`lim`) leaves: `Sofar`,
   `Go`, the frame off `lim`, memory kept mapped (`leaf_of`); a call leaf's RSP (`leaf_rsp`);
 - `pc_call`: a call leaf from one such template to the next, for a callee whose return is an
-  `RtPost` with its result `G` in the ranges `clim`, or a stop;
-- `rtPost_memcpy`: `memcpy`'s return as an `RtPost` that leaves the runtime as it was.
+  `RtPost` with its result `G` in the ranges `clim` or in outer memory `Gx`, or a stop;
+- `memcpy_ret`: `memcpy`'s return as an `RtPost` that leaves the runtime as it was.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
@@ -51,6 +52,12 @@ structure Leaf (c : Ctx) (σ : RtState) (lv : List Region) (tb : Option GPowHdr)
   frame : ∀ o < 2448, (∀ q ∈ lim, q.2.2 ≤ o + 8 ∨ o + 8 < q.2.1) →
     d1.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)
 
+omit [Host] in
+/-- `R + o` does not wrap, as numbers: `r` the entry's RSP, `F` the call's frame. -/
+theorem frame_off_lt {r s F W o N : Nat} (hF : F = 2448 + W) (h1 : s + F ≤ r) (h2 : r + 8 ≤ N)
+    (ho : o < 2448) : r - 2440 + o < N := by
+  omega
+
 /-- **A walk's leaf that writes `lim`** from a template of `Serial.sc`. -/
 theorem leaf_of {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st)
@@ -74,9 +81,8 @@ theorem leaf_of {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g
   obtain ⟨-, hR8, hR, h3, h4⟩ := hso.toNats
   have hn := segRunFrame_eq
   have e : (c.R + BitVec.ofNat 64 o).toNat = c.R.toNat + o := ownToNat_add (by
-    unfold NoWrap at h4
     rw [hR]
-    omega)
+    exact frame_off_lt hn h3 h4 ho)
   have hq2 := hq q hq'
   rw [e, hR, hR8] at h1 h2
   clear h4 e
@@ -118,8 +124,10 @@ theorem Leaf.obj_eq (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Opti
 /-! ## A call -/
 
 /-- **A call leaf between two templates of part (b) past `cReady`**, the callee's return an
-`RtPost` whose result `G` lies in the ranges `clim`, or a stop: from the leaf (its machine `st1`),
-the next template `B` with the facts `P'` (given from the callee's postcondition), or a stop. -/
+`RtPost` whose result `G` lies in the ranges `clim` or in `Gx` (outer memory, no byte of the
+template's regions: a block handed out, which no region covers), or a stop: from the leaf (its
+machine `st1`), the next template `B` with the facts `P'` (given from the callee's postcondition),
+or a stop. -/
 theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 × Sym)}
     {words words' : List Write} {A B : Cut2} (hAe : A = pc i regs words (ret := ret))
     (hBe : B = pc i' regs' words' (ret := ret')) {it : BitVec 64} {g : Nat → BitVec 64}
@@ -139,7 +147,10 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
     (hσ : ∀ q ∈ σ, 45 < q.1) (hres : ∀ q ∈ res, 45 < q.2)
     (hok : callOk2 σ res [] A B 14 S lim clim [] = true)
     (hcv : (A.dirty ++ lim ++ clim).all (covered σ (exOf res []) A B) = true)
-    {G : BitVec 64 → Prop} (hG : ∀ a, G a → InLim (A.envAt c.k g st.data) clim a)
+    {G Gx : BitVec 64 → Prop} (hG : ∀ a, G a → InLim (A.envAt c.k g st.data) clim a ∨ Gx a)
+    (hGx : ∀ a, Gx a → Out c a)
+    (hGxR : ∀ (r : Nat) (b : BitVec 64) (k : Nat),
+      (baseRegions c ++ [(g 45, 8)])[r]? = some (b, k) → ∀ j < k, ¬ Gx (b + BitVec.ofNat 64 j))
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hQ : ∀ st2 : MachineState, Qc st1.data st2.data → ∃ σ',
       RtPost c.rt (c.S + WalkMem.walkFrame) σr σ' G st1.data st2.data ∧
@@ -189,7 +200,7 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
   have hi : B.i = i' := by rw [hBe]; rfl
   refine At2.callS (Stp := AtStop) (B := B) (P' := P') (H' := NoH) hA hm hpc hspec hPc hi
     (σ := σ) (res := res) (resM := []) (p := 14) (lim := lim) (clim := clim) (cp := [])
-    (Rc := fun a ↦ σr.own a ∨ scratch st1.data (c.S + WalkMem.walkFrame) a ∨
+    (Rc := fun a ↦ σr.own a ∨ scratch st1.data (c.S + WalkMem.walkFrame) a ∨ Gx a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 hpost ↦ ?_
   obtain ⟨σ', hrt, hP⟩ := hQ st2 hpost
   set g' := gC σ res [] E st2.data with hg'd
@@ -212,10 +223,16 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
   have hRB : B.regions g' = baseRegions c ++ [(g' 45, 8)] := by
     rw [hBe]; exact pc_regions hg' i' regs' words' ret'
   have hlen : B.rs.length ≤ 14 := by rw [hBe]; exact Nat.le_refl _
-  refine ⟨CallEff.of_rtpost_in hrt hso1.kept (fun a ha ↦ .inl (hso1.out_of_own ha))
-      (fun a ha ↦ .inl (hso1.out_of_calleeScratch hL hrsp1 ha)) hG hmapped happ,
+  refine ⟨CallEff.of_rtpost_mix hrt hso1.kept (fun a ha ↦ .inl (hso1.out_of_own ha))
+      (fun a ha ↦ .inl (hso1.out_of_calleeScratch hL hrsp1 ha)) hG (fun a ha ↦ .inl (hGx a ha))
+      hmapped (fun r b k hr j hj h ↦ ?_),
     (fun q hq ↦ by cases hq), fresh2_none hlen, (fun q hq ↦ by rw [hBe] at hq; cases hq),
     fun q hq ↦ ?_, fun a h ↦ ?_, hP⟩
+  · -- the regions: off the runtime's memory, the callee's stack and the block written
+    rcases h with h | h | h
+    · exact happ r b k hr j hj (.inl h)
+    · exact happ r b k hr j hj (.inr h)
+    · exact hGxR r b k (hRg ▸ hr) j hj h
   · -- the bounds: the spills' and the constants' alignment
     have hq' : q ∈ Serial.spillAligned ++ [] := by rw [hBe] at hq; exact hq
     rw [List.append_nil] at hq'
@@ -256,11 +273,11 @@ theorem memcpy_ret {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
           hgo l hl i hi (scratchRet_of_scratch h)⟩, fun i hi ↦ ?_, hso⟩
   · exact h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)
   · refine (hsc _ (hscr i hi)).trans ?_
-    have h1 := hb i (by simpa only [bytesOf, List.length_map, List.length_range] using hi)
+    have h1 := hb i (by simpa only [NativeRustcX64.bytesOf, List.length_map, List.length_range] using hi)
     have h2 := hsrc i hi
     show dd.get? _ = _
     rw [h1]
-    simp only [bytesOf, List.getElem_map, List.getElem_range]
+    simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
     obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h2
     rw [hv]
     rfl

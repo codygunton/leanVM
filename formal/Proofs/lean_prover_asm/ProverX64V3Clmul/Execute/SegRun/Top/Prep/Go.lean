@@ -29,7 +29,6 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off inRange_off0 TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre segRunRoRegions runRoData)
-open ProverX64V3Clmul.Execute.WalkMem (WalkW)
 open ProverX64V3Clmul.Execute.SegRun (PredAt ArgsAt)
 open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 
@@ -66,6 +65,7 @@ theorem Go.refl (c : Ctx) (σ : RtState) (d : DataMem) : Go c σ d σ d :=
   ⟨fun _ h ↦ h, fun _ _ _ ↦ rfl, fun _ h ↦ .inl h, fun _ h ↦ h, fun _ h hn ↦ absurd h hn,
     fun _ _ ↦ rfl⟩
 
+omit [Host] in
 /-- An unmapped byte was unmapped before memory was kept mapped. -/
 theorem isNone_kept (hk : Kept d d') {p : BitVec 64} (h : (d'.get? p).isNone) :
     (d.get? p).isNone := by
@@ -99,13 +99,14 @@ theorem call_frame (hso : Sofar c σ1 lv tb d1) {m m' : MachineData} (hd : m.dme
   · exact hG h
   · exact isSome_isNone (hso.stack_mapped hst) h
 
-/-- **A callee's return** from RSP `R - 8` (`RtPost`, its result `G` on the call's stack, none of
-the frame's kept bytes), the runtime given nothing, the live blocks kept, a new one made of the
+/-- **A callee's return** from RSP `R - 8` (`RtPost`; each byte of its result `G` one that was not
+safe at `Ready`, on the call's stack or in a block handed out since, or the `Mem`'s table's; none
+of the frame's kept bytes), the runtime given nothing, the live blocks kept, a new one made of the
 runtime's or unmapped bytes. -/
 theorem Go.call (h : Go c σ d σ1 d1) (hso : Sofar c σ1 lv tb d1) {m m' : MachineData}
     (hd : m.dmem = d1) (hrsp : rspOf m = c.R - 8#64) {G : BitVec 64 → Prop}
     (hpost : RtPost c.rt (c.S + WalkMem.walkFrame) σ1 σ' G m m')
-    (hG : ∀ p, G p → scratchRet c.m0 (c.S + segRunFrame) p)
+    (hG : ∀ p, G p → Safe c σ d p → InTab c p)
     (hGF : ∀ o, KeepO o → ¬ G (c.R + BitVec.ofNat 64 o))
     (hgift : ∀ p, σ'.own p → σ1.own p ∨ (m.dmem.get? p).isNone)
     (hlive : ∀ x ∈ σ1.live, x ∈ σ'.live)
@@ -122,7 +123,7 @@ theorem Go.call (h : Go c σ d σ1 d1) (hso : Sofar c σ1 lv tb d1) {m m' : Mach
     rcases hw with hw | hw | hw | hw
     · exact (h.own p hw).elim hs.1.1 (isSome_isNone hs.1.2)
     · exact hs.2 (scratchRet_of_scratch (scratch_callee hrsp hw))
-    · exact hs.2 (hG p hw)
+    · exact ht (hG p hw hs)
     · exact isSome_isNone (h.kept p hs.1.2) hw
   · by_cases hx1 : x ∈ σ1.live
     · exact h.fresh x hx1 hn
@@ -142,7 +143,8 @@ theorem Go.live_eq (hL : Layout c) (h : Go c σ d σ' d') (hso : Sofar c σ lv t
   refine h.safe p (hso.live_safe hx hp) fun ht ↦ ?_
   have hma : (c.ma, 768) ∈ objRegions c := List.mem_cons_of_mem _ List.mem_cons_self
   exact not_inRange_of_apart' (hso.objsLive _ hma x hx) (hL.objs_noWrap _ hma)
-    (hso.apart.2.2 x hx).2.1 (ProverX64V3Clmul.Hints.inRange_sub (o := 48) (by decide) ht) hp
+    (hso.apart.2.2 x hx).2.1 (ProverX64V3Clmul.Hints.inRange_sub (o := 48) (N := 648) (M := 768)
+      (by decide) ht) hp
 
 /-- **A word of the frame's kept bytes stays.** -/
 theorem Go.word (h : Go c σ d σ' d') {o n v : Nat}
@@ -173,9 +175,10 @@ section Env
 variable {yp : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {bl : List Region}
 
 /-- The `Mem`'s table's bytes are the `Mem`'s, which the call writes. -/
-theorem inTab_walkW {p : BitVec 64} (hp : InTab c p) : WalkW (c.virt d) bl p :=
+theorem inTab_walkW {p : BitVec 64} (hp : InTab c p) : WalkMem.WalkW (c.virt d) bl p :=
   ⟨(c.ma, WalkMem.memBytes), List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self),
-    ProverX64V3Clmul.Hints.inRange_sub (o := 48) (by decide) hp⟩
+    ProverX64V3Clmul.Hints.inRange_sub (o := 48) (N := 648) (M := 768)
+      (by decide) hp⟩
 
 /-- **What the callees' environment reads is off the `Mem`'s table** (`SegRunPre`'s `wOk`,
 `errConsts`, `runRo`; the `Mem`'s plan word lies past it). -/
