@@ -4,7 +4,9 @@
 # `rodata-contracts.json` marks `clean` has a label its closure reads missing from its lists or an alignment mismatch.
 # The tables' alignments and bytes are the Lean values `dump-tables` prints (`Proofs/lean_prover_asm/cli/DumpTables.lean`,
 # `lake build dump-tables` in the package first, or `DUMP_TABLES=path`); `--check` also fails when a table's bytes or size
-# differ from the assembly's data under its label, and needs the executable.
+# differ from the assembly's data under its label, and when a label of a Lean list has no contract entry; it needs the
+# executable. The jump tables the proofs state are `cli/DumpJumpTables.lean`'s (`lake env lean --run`, in the package,
+# after building its `roots`), joined to the dump: `--check` fails when one differs from the assembly's entries in order.
 # Usage, from anywhere: ingest/rodata.sh [--check]
 set -euo pipefail
 
@@ -22,6 +24,7 @@ if [[ -x $dump ]]; then
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   "$dump" > "$work/tables.tsv"
+  (cd "$here/../../../Proofs/lean_prover_asm" && lake env lean --run cli/DumpJumpTables.lean) >> "$work/tables.tsv"
   tables=(--tables "$work/tables.tsv")
 elif [[ -n ${1:-} ]]; then
   echo "rodata.sh: no dump-tables executable at $dump (lake build dump-tables in Proofs/lean_prover_asm)" >&2

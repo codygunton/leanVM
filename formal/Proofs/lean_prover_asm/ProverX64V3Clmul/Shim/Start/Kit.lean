@@ -241,6 +241,50 @@ theorem held_table (h : SHyp c) {i : Nat} (hi : i < 32) :
     rw [this]
     rfl
 
+/-- `.LJTI12_0` is one of `startRo`'s regions. -/
+theorem rhintJt_ro : rhintJtRegion ∈ startRo :=
+  List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.head _))))
+
+theorem rhintJt_static : rhintJtRegion ∈ staticRegions :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ rhintJt_ro))
+
+/-- **The bytes of `.LJTI12_0` are held**: `StartStatics` places the table (`startRo`) in data
+memory, none of the runtime's, off the entry's stack; `StartSMApart` keeps it out of the statics
+memory. -/
+theorem held_rhintJt (h : SHyp c) {i : Nat} (hi : i < 64) :
+    c.Held (rhintJtRegion.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨hc, gb, -, hr, hown⟩ := h.statics
+  have hro := rhintJt_ro
+  have hmem := rhintJt_static
+  refine held_of h ?_ (hown _ hmem i hi) ((hr _ (List.mem_append_left _ hmem)).2.2 i hi).1
+    fun hsm ↦ (h.sm _ hsm).2.2.2.2.2.2 _ hro (inRange_ofs _ hi)
+  exact hc.2.2.2.2.2.2.1.1 i (by rw [show rhintDropJt.length = 16 from rfl]; exact hi)
+
+/-- **`.LJTI12_0` as a drop glue's second caller object** (`GlueSpecJt`) at a call from the frame
+(RSP the frame's base), the runtime at `σ`: data memory, not wrapping around, none of the runtime's,
+off the call's stack, apart from the GOT slots, and no byte of a fresh block (one `start`
+allocated, as every block it frees) in it. From `StartStatics`' placement only: no other
+assumption. -/
+theorem rhintJt_obj (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem)
+    (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) :
+    CallerObjs σ d c.S [rhintJtRegion] ∧ GotApart rhintJtRegion.1 rhintJtRegion.2 ∧
+      ∀ b, ProverX64V3Clmul.Shim.FreshB c.rc b → ∀ i < b.2,
+        ¬ InRange rhintJtRegion.1 rhintJtRegion.2 (b.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, gb, -, hr, -⟩ := h.statics
+  have hmem : rhintJtRegion ∈ staticRegions ++ gb := List.mem_append_left _ rhintJt_static
+  obtain ⟨hnw, hgot, -⟩ := hr _ hmem
+  have hlo : rspOf d - BitVec.ofNat 64 c.S = c.base - BitVec.ofNat 64 c.S := by rw [hrsp]
+  refine ⟨fun q hq ↦ ?_, hgot, fun b hf i hi hin ↦ ?_⟩
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    refine ⟨fun i hi ↦ hk _ (held_rhintJt h hi).1, hnw, fun i hi ↦ ⟨fun ho ↦
+      (held_rhintJt h hi).not_fresh (hn.2.2.2 _ ho), fun hs ↦ ?_⟩⟩
+    unfold scratchRet at hs
+    rw [hlo] at hs
+    exact ((hr _ hmem).2.2 i hi).1 ((stack_scratch h).mp (inRange_mono hs (by omega)))
+  · obtain ⟨j, hj, he⟩ := inRange_exists hnw hin
+    exact (held_rhintJt h hj).not_fresh (he ▸ hf i hi)
+
 /-- The regions of every cut past phase A. -/
 theorem base_region {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64} {r : Nat}
     (hr : r < 6) : (A.regions g)[r]? = (baseRs[r]?).map fun p ↦ (g p.1, p.2) := by
