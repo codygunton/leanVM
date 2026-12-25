@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.Cuts4
 public import ProverX64V3Clmul.Execute.ExecOnce.DispBack
 public import ProverX64V3Clmul.Pool.PlanJob.Head
 import ProverAsm.Runtime.DispatchRt
@@ -98,8 +99,8 @@ structure EoPlanRo [Kraken.Labels] (c : Call) : Prop where
   area : ∀ r ∈ planConstRegions, c.fr.Area r.1 r.2
 
 /-- **The job's memory off the dispatch's**, `d` the head's: the shared bytes not heap at the entry;
-the hints' and the constants' bytes none of them, of a GOT slot's or a scratch cell's; the cells
-areas of the entry, off the bytes the dispatch writes. OPEN hypothesis of `eo_disp_plan`. Producer:
+the hints' and the constants' bytes none of them, of a GOT slot's or a scratch cell's; `.LCPI475_0`'s none of
+them; the cells areas of the entry, off the bytes the dispatch writes. OPEN hypothesis of `eo_disp_plan`. Producer:
 `ExecuteOncePre`'s `ProveState` and `EnvApart`. -/
 structure EoPlanOff [Kraken.Labels] (c : Call) (X : DispPool) (lines : Nat → BitVec 64 × Nat)
     (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (d : DataMem) : Prop where
@@ -107,6 +108,7 @@ structure EoPlanOff [Kraken.Labels] (c : Call) (X : DispPool) (lines : Nat → B
   ro : ∀ q, HintReads c.m0.dmem ls hp q ∨ InRegions planConstRegions q →
     ¬ X.Shared lines d q ∧ GotApart q 1 ∧
       ∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q
+  lcpi : ∀ i < 16, ¬ X.Shared lines d (addrOf lcpi0 + BitVec.ofNat 64 i)
   cells : ∀ i < X.T, c.fr.Area (scratchCell (X.tbs i) X.off) scratchCellBytes ∧
     ∀ q, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q → ¬ X.Fixed d q
 

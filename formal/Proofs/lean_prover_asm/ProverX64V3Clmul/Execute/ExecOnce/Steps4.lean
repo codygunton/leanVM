@@ -602,7 +602,10 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
       · rw [hdi] at hH hlive
-        exact ⟨σ'', [(g 32, 4 * nc)], Fr.RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, .inr ⟨hnc0, rfl⟩⟩
+        exact ⟨σ'', [(g 32, 4 * nc)], Fr.RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, .inr ⟨hnc0, rfl⟩,
+          fun _ _ => apart_fresh (by omega) (by omega)
+            (fun i hi => (hH.2.2 i hi).1.imp_right (·.resolve_right id))
+            (fun i hi => ⟨hrt1.at'.2.1.1 _ ((hrt1.live _).mpr (.inl hXT)) i hi, (hrt1.handed _ hXT).1 i hi⟩)⟩
 
 /-! ## The chunks' buffer -/
 
@@ -618,7 +621,7 @@ theorem mr2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
   have h48 : g 48 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)
-  obtain ⟨σ', bl, hrt, hT⟩ := hM.blk h48
+  obtain ⟨σ', bl, hrt, hT, hCT⟩ := hM.blk h48
   have hpc' : st'.pc = Host.addrOf (k + p231.i) := hpc
   have hW := edgeOk2_within ok_mr2
   have hne := hM.ne
@@ -648,6 +651,7 @@ theorem mr2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
       evTab := hM.evTab
       g49 := hM.g49
       chunks := .inr ⟨hc0, rfl⟩
+      chTab := hCT
       rt := ⟨σ', bl, by simp only [chBlk, evBlk, hc0, hh0, ↓reduceIte]; exact hrt1, hT⟩ }⟩)
 
 end

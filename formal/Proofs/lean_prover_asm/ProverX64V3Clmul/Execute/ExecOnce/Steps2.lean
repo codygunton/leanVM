@@ -224,6 +224,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
         chunks := .inl ⟨by decide, rfl, by
           show (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1)).toNat % 256 = 1
           rw [show (256 : Nat) = 2 ^ 8 from rfl, merge8_low]; rfl⟩
+        chTab := fun h => absurd (by decide) h
         rt := ⟨σ', bl, hrt1, tabBlk_of_idx hI1 rfl⟩ }⟩)
   · -- `h ≠ 0`: the first group
     have hne0 : g 33 ≠ 0#64 := of_decide_eq_false (zE.symm.trans hc.1)
