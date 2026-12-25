@@ -85,13 +85,13 @@ theorem sinkSlot_apart (hS : ImageSafe σ d) (hR : RelroApart) :
 
 /-- **`commit_keeping`'s entry facts** (`CommitEntry`) at `prove_execution`'s site: `commitEntry_of_sources`, with the
 sink's `call` slot from the loaded image. -/
-theorem commitEntry_of_image {rt : Runtime} {S T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem commitEntry_of_image {rt : Runtime} {S T : Nat} {pool wp cell : BitVec 64} {sc : Commit.X64.Scratches}
     {msg : List LeanVM.Parameters.K} {m : MachineData}
     (h : Commit.X64.CommitPre rt S σ T pool wp cell sc Commit.X64.proveCommitLoc msg m) {n : Nat}
     (hb : (Commit.X64.proveCommitLoc.msg m, n) ∈ σ.live) (hn : 8 * msg.length ≤ n)
-    (hj : ProverAsm.Commit.X64.Keep.TableSource ProverAsm.Commit.X64.Keep.gatheredJt cell S σ T pool wp sc m)
+    (hj : ProverAsm.Commit.X64.Keep.TableSource ProverAsm.Contract.Commit.TransformJobs.gatheredJt cell S σ T pool wp sc m)
     (hS : ImageSafe σ d) (hR : RelroApart) :
-    ProverAsm.Contract.Commit.CommitEntry Commit.X64.proveCommitLoc ProverAsm.Commit.X64.Keep.gatheredJt
+    ProverAsm.Contract.Commit.CommitEntry Commit.X64.proveCommitLoc ProverAsm.Contract.Commit.TransformJobs.gatheredJt
       cell S σ T pool wp sc msg m :=
   ProverAsm.Commit.X64.Keep.commitEntry_of_sources h hb hn hj (sinkSlot_apart hS hR)
 
