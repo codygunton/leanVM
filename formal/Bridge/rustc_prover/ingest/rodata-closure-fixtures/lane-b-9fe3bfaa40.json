@@ -8,6 +8,10 @@
     "segRunLabel": "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run",
     "placeValueLabel": "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value"
   },
+  "lean_align": {
+    "note": "tableAlign at 9fe3bfaa40 (Bridge/ProverAsm/Statement/Tables.lean), which union 9a's does not list: the alignment its dump-tables prints; a label not here is 1",
+    ".LCPI195_0": 32, ".LCPI485_0": 16, ".LCPI485_1": 16, ".LCPI485_2": 16
+  },
   "lean_lists": {
     "runRoData": [".LCPI485_0", ".LCPI485_1", ".LCPI485_2"],
     "placeValueTables": [".LCPI195_0", ".LCPI195_1", ".LCPI195_2", ".LCPI195_3", ".LCPI195_4", ".LCPI195_5"]

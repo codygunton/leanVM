@@ -189,12 +189,17 @@ def main() -> int:
     with open(os.path.join(HERE, "rodata-closure-fixtures", "lane-b-9fe3bfaa40.json"), encoding="utf-8") as f:
         fx = json.load(f)
     lean0 = rc.Lean(rc.DEFAULT_LEAN)
-    extra = []
-    for name, labs in fx["lean_lists"].items():
-        for lab in labs:
+
+    def lines_of(name: str) -> list[str]:
+        """The dump's lines of lane B's list `name` as its dump-tables prints them: its Lean alignments, and the
+        assembly's bytes (the cases test the closure and `assumes`, not the bytes)."""
+        out = []
+        for lab in fx["lean_lists"][name]:
             b = bytes(asm.data[lab]["bytes"])
-            extra.append(f"{name}\t{lab}\t{lean0.table_align(lab)}\t{len(b)}\t{b.hex()}")
-    fdump = dump + extra
+            out.append(f"{name}\t{lab}\t{fx['lean_align'].get(lab, 1)}\t{len(b)}\t{b.hex()}")
+        return out
+    pv_dump = dump + lines_of("placeValueTables")
+    fdump = pv_dump + lines_of("runRoData")
 
     def fixture(*entries) -> dict:
         c = copy.deepcopy(CFG)
@@ -210,7 +215,7 @@ def main() -> int:
     def section(rep: str, name: str) -> str:
         return rep.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0]
 
-    case("fixture: place_value clean", check(asm, fixture(pv_e), fdump), 0)
+    case("fixture: place_value clean", check(asm, fixture(pv_e), pv_dump), 0)
     rep = case("fixture: segments::run not clean", check(asm, fixture(run_e, pv_e), fdump), 0)
     own_missing = section(rep, "cpu::segments::run").split("**missing from the lists: ", 1)[1].split("**")[0]
     seg = asm.resolve(fx["lean_labels"]["segRunLabel"])
@@ -223,10 +228,12 @@ def main() -> int:
     assumed = dict(clean_run, assumes=callees)
     rep = case("fixture: segments::run assumes its callees, no entries for them",
                check(asm, fixture(assumed, pv_e), fdump), 1, "MISSING: no whole-function contract entry")
-    own = section(rep, "cpu::segments::run")
-    results.append(("fixture: segments::run's own labels all stated under assumes",
-                    "**missing from the lists: 0**" in own, "its own missing 0 | " + " | ".join(
-                        ln.strip() for ln in own.splitlines() if "missing" in ln or ln.startswith("  - `"))[:1500]))
+    # Under `assumes` the callees' labels leave the contract; what stays missing is read by segments::run itself.
+    block = section(rep, "cpu::segments::run").split("**missing from the lists: ", 1)[1].split("\n- ", 1)[0]
+    still = [ln.split("`")[1] for ln in block.splitlines() if ln.startswith("  - `")]
+    results.append(("fixture: under assumes only segments::run's own reads stay missing",
+                    len(still) < int(own_missing) and all(lab in asm.reads[seg] for lab in still),
+                    f"{len(still)} of {own_missing} stay, all read by segments::run itself: {', '.join(still)}"))
 
     def with_callees(clean: bool) -> dict:
         c = fixture(assumed, pv_e)
