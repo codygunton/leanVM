@@ -47,13 +47,27 @@ variable [Kraken.Labels] {c : Ctx} {it : BitVec 64} {own : Nat → BitVec 64}
 /-- The entry's ghosts, below 18. -/
 theorem baseGhosts_low {j : Nat} (hj : j < 18) :
     baseGhosts c it own j = fixedG c.m0 Serial.frameSize j := by
-  rw [baseGhosts, if_pos hj]
+  simp only [baseGhosts, hj, ↓reduceIte]
 
 /-- **A template's own ghosts**, from 45 on, are `own`'s. -/
 theorem baseGhosts_own {j : Nat} (hj : 45 ≤ j) : baseGhosts c it own j = own j := by
-  unfold baseGhosts
-  split_ifs <;> first | rfl | omega
+  have h0 : ¬ j < 18 := by omega
+  have h18 : j ≠ 18 := by omega
+  have h19 : j ≠ 19 := by omega
+  have h20 : j ≠ 20 := by omega
+  have h21 : j ≠ 21 := by omega
+  have h22 : j ≠ 22 := by omega
+  have h23 : j ≠ 23 := by omega
+  have h24 : j ≠ 24 := by omega
+  have h40 : j ≠ 40 := by omega
+  have h41 : j ≠ 41 := by omega
+  have h42 : j ≠ 42 := by omega
+  have h43 : j ≠ 43 := by omega
+  have h44 : j ≠ 44 := by omega
+  simp only [baseGhosts, h0, h18, h19, h20, h21, h22, h23, h24, h40, h41, h42, h43, h44,
+    ↓reduceIte]
 
+omit [Kraken.Labels] in
 /-- An 8-byte word, as a `BitVec 64` and back. -/
 theorem toNat_ofNat_wordOf8 (d : DataMem) (a : BitVec 64) :
     (BitVec.ofNat 64 (wordOf d a 8)).toNat = wordOf d a 8 := by
