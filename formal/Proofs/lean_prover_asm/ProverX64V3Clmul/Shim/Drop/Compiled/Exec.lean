@@ -191,7 +191,7 @@ theorem q11_regs : q11.out.reg .rsp = some (.ptr 0 8) ∧
 
 /-! ## An `RHint` -/
 
-theorem q12_exit : q12.exit = .cond (cz 8) label_13 := by decide +kernel
+theorem q12_exit : q12.exit = .cond (.cmp .eq .W64 (.load 1 8 8) (.lit 0)) label_13 := by decide +kernel
 theorem q12_mem : q12.out.mem = [] := by decide +kernel
 theorem q13a_exit : q13a.exit = .call "free" := by decide +kernel
 theorem q13a_mem : q13a.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
@@ -221,7 +221,7 @@ theorem q16_jmp : stepJmpVal ⸨dir| jmp *%rax⸩ q16.out = some jtTarget := by 
 theorem b16_ne : b16.dropLast ≠ [] := by decide +kernel
 theorem b16_last : b16.drop b16.dropLast.length = [⸨dir| jmp *%rax⸩] := by decide +kernel
 
-theorem q17_exit : q17.exit = .cond (.not (cz 16)) label_12 := by decide +kernel
+theorem q17_exit : q17.exit = .cond (.not (.cmp .eq .W64 (.load 1 16 8) (.lit 0))) label_12 := by decide +kernel
 theorem q17_mem : q17.out.mem = [] := by decide +kernel
 theorem q13b_exit : q13b.exit = .call "free" := by decide +kernel
 theorem q13b_mem : q13b.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
@@ -238,7 +238,7 @@ theorem q14_18_regs : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp],
 
 /-! ## A bucket's `Vec`'s buffer -/
 
-theorem q20_exit : q20.exit = .cond (cz 8) label_16 := by decide +kernel
+theorem q20_exit : q20.exit = .cond (.cmp .eq .W64 (.load 1 8 8) (.lit 0)) label_16 := by decide +kernel
 theorem q20_mem : q20.out.mem = [] := by decide +kernel
 theorem q20_regs : ∀ r ∈ [Reg64.rsp, .rbx, .r13, .r15, .rbp], q20.out.reg r = kS.reg r := by decide +kernel
 
