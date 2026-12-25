@@ -37,7 +37,7 @@ def ExtraOff (S : Nat) (m0 : MachineData) (env : Env) (σ : RtState) : Prop :=
 
 /-- **A byte of a cut of the placements' regions** is none of the runtime's at a state `R` holds of whose live blocks
 are apart, and off the callees' stack. -/
-theorem rsB_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsB_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hA : At2 k m0 8 Out H A P g st)
     {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -84,7 +84,7 @@ theorem atB_of {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
 /-- **An allocator's call from a cut of the placements** (`l`, with the precondition `Pre` and a postcondition
 `Allocated` of `rdi` bytes), of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`: null, or a
 block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live before. -/
-theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sr : Nat} (hSr : Sr + 8 ≤ S) {l : Label} {Pre : RtState → MachineData → Prop}
     {al : MachineData → BitVec 64 → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
@@ -218,7 +218,7 @@ theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **`free` of a block `y` from a cut of the placements**, returning at `B` (`A.ret`): the runtime takes `y` back,
 the others stay live. -/
-theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem freeB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sr : Nat} (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {B : Cut2}
     {xs ys : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} {ax : List (Sym × Nat × Int)}

@@ -99,7 +99,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **From the cell's values** (`cG4`, cell `i`): its four writes, to the loop's head with cell `i + 1` or, after the
 last cell, to S5's start with the memory image. -/
-theorem cG4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem)
     {g : Nat → BitVec 64} {st : MachineState}

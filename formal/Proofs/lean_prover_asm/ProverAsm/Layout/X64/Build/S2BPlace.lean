@@ -120,7 +120,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- **A region of a cut of the windows below `rD + 3`**, `g'` the source's below `166` with `.LCPI325_1` at 165:
 the start's bytes, or one of the `Vec`s' buffers, apart from a block `y` apart from those. -/
-theorem hregLo (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem hregLo [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)

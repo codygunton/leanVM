@@ -38,7 +38,7 @@ abbrev NextI (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool 
     AtI k rt S σs T pool wp cell sc tb m0 c339 (fun g d => Done g d (nOf g)) st
 
 /-- **The seed's loop** (`c436`, `c444`) ends at the fill's start, by the exponent. -/
-theorem seed_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem seed_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
     ∀ n e st, e < n → AtI k rt S σs T pool wp cell sc tb m0 c436 (Sd t e) st →
       Eventually (step1 Host.exe) (AtI k rt S σs T pool wp cell sc tb m0 c466 (Seeded t)) st := by
@@ -58,7 +58,7 @@ theorem seed_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       · exact .done _ hs'
 
 /-- **The unrolled loop** (`c501`) ends past its task, by `4096 - j`. -/
-theorem unr_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem unr_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
     ∀ n j st, 4096 - j < n → AtI k rt S σs T pool wp cell sc tb m0 c501 (Unr t j) st →
       Eventually (step1 Host.exe) (NextI k rt S σs T pool wp cell sc tb m0 t) st := by
@@ -75,7 +75,7 @@ theorem unr_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · exact .done _ (.inr hs)
 
 /-- **The remainder loop** (`c479`) ends past its task, by `4 - j`. -/
-theorem rem_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem rem_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
     ∀ n j st, 4 - j < n → AtI k rt S σs T pool wp cell sc tb m0 c479 (Rem t j) st →
       Eventually (step1 Host.exe) (NextI k rt S σs T pool wp cell sc tb m0 t) st := by
@@ -93,7 +93,7 @@ theorem rem_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · exact .done _ (.inr hs)
 
 /-- **A task** from the tasks' loop's head: its seed, then its chunk's words. -/
-theorem task_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem task_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat} {st : MachineState} (hA : AtI k rt S σs T pool wp cell sc tb m0 c377 (TaskAt t) st) :
     Eventually (step1 Host.exe) (NextI k rt S σs T pool wp cell sc tb m0 t) st := by
   obtain ⟨g, hA⟩ := hA
@@ -111,7 +111,7 @@ theorem task_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · exact fill s hs
 
 /-- **The tasks' loop** from task `t` ends at `split_stack`'s start with every word written, by `2^64 - t`. -/
-theorem tasks_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem tasks_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
     ∀ n t st, 2 ^ 64 - t < n → AtI k rt S σs T pool wp cell sc tb m0 c377 (TaskAt t) st →
       Eventually (step1 Host.exe)
@@ -146,7 +146,7 @@ theorem pj_of_inline {g : Nat → BitVec 64} {d : MachineData}
 
 /-- **The inline path**: from the tasks' loop's head with ghost 93 `0` to `split_stack`'s start, every word of the
 buffer `gWord`, with the dispatch's facts after `drain` (`PJ`). -/
-theorem inline_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem inline_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c377
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ g 93 = 0) g st) :

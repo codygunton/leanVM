@@ -80,7 +80,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- **A byte of a cut of the placements with no extra region is none of the pairs' block's** (`regB_notPairs` without
 the placements' region). -/
-theorem regS_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regS_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rsB []) (hAl : A.labels = labs1)
@@ -119,7 +119,7 @@ theorem regS_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 
 /-- **`ipnsort` on the pairs** from `cSort`, `21` or more: they come back sorted, `placedOrder`, to `c7873`; or a
 stop. -/
-theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hsort : IpnsortSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -328,7 +328,8 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 
 /-- **`c7873` on to the join** (`c907b`): the sorted pairs `placedOrder`, `.LCPI325_1` new. -/
-theorem c7873_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c7873_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c7873 tgt7873 f7873 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R c7873 (X7873 σs T sc m0 a) g st) :

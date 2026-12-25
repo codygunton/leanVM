@@ -36,7 +36,7 @@ theorem placements_ge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   omega
 
 /-- **The small fill's loop** from its head at cell `i`: to S5's start with the memory image. -/
-theorem cL4_loop (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cL4_loop [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem) (hL : Link4 a M) :
     ∀ n g st, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4
@@ -56,7 +56,7 @@ theorem cL4_loop (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
 
 /-- **D4's segment**: from D4's start (`c5`, the buffers after the six tables' fills) to S5's start (`c6`) with the
 memory image, below a block of cells by the small fill, above by the memory image's dispatch (`D4Big`). -/
-theorem d4_seg (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem d4_seg [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem) (hL : Link4 a M)
     (hbig : D4Big k S σs T pool wp sc tb a m0 R₂ M) {g : Nat → BitVec 64} {st : MachineState}

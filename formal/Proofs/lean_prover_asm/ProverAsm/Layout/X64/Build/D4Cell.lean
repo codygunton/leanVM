@@ -238,7 +238,7 @@ theorem pageZ_false [Kraken.Labels] {env : Env} (h : pageZ.eval env = false) : e
 
 /-- **From the loop's head to the cell** (`cL4` to `cC4`): the cell `Cell::UNWRITTEN` with no page, else the first
 page's cell `i`; either is the model's cell `i`. -/
-theorem cL4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4 (PL4 R₂ σs T sc pool wp k tb m0 M a) g

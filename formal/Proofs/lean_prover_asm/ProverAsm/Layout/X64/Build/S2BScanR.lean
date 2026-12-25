@@ -146,7 +146,7 @@ theorem toNat_addNoCarry {b : BitVec 64} {x : Nat} (h : b.toNat + x < 2 ^ 64) :
 
 /-- **A byte of a cut of the placements' regions is none of the pairs' block's**: each region's bytes are the
 start's (`StartByte`), an allocated `Vec` buffer's (apart from the block) or the placements'. -/
-theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regB_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rsB rsP) (hAl : A.labels = labs1)
@@ -195,7 +195,7 @@ theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 
 /-- **`do_reserve_and_handle` on the pairs' `Vec`** from `cB n`, placement `n` stacked and the block full: the
 pairs move to a block of a larger capacity, handed out along the fragment, to `cRv (n + 1)`; or a stop. -/
-theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat} (hn : n < 210)
     {g : Nat → BitVec 64} {st : MachineState}

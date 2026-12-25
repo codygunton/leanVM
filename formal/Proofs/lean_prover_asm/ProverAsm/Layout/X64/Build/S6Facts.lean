@@ -360,7 +360,7 @@ theorem callEff_lim [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} 
 
 /-- **The pages' buffer holds its bytes of the start** at a cut of S3's regions with S4's outer memory (`OutF`):
 it is none of the cut's regions, of the outer memory or of memory unmapped at the start. -/
-theorem pagesKept_at {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem pagesKept_at [Fact (2 ≤ T)] {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A P g st)
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3) {R : RtState → MachineData → Prop}

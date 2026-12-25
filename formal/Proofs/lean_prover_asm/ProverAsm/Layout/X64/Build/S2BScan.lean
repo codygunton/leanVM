@@ -119,7 +119,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **No placements' byte is a cut's dirty byte**: the `Pool`'s, the frame's, `IN_TASK`'s or a block's handed out. -/
-theorem plByte_notDirty (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem plByte_notDirty [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R A X g st) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hb : ∀ σ, X g σ st.data → BlksB σs T sc m0 (A.envAt k g st.data) dx g σ st.data) {q : BitVec 64}
@@ -149,7 +149,7 @@ theorem plByte_notDirty (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
     · exact (h.inputs hq.1).2.2.2.1 hpw.mem
 
 /-- **The placements at a cut of the placements**: the start's, at `g 40`. -/
-theorem plAt_now (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem plAt_now [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R A X g st) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hb : ∀ σ, X g σ st.data → BlksB σs T sc m0 (A.envAt k g st.data) dx g σ st.data) :

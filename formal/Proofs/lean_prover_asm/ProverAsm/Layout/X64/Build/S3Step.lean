@@ -270,7 +270,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **A byte of S3's regions** is none of the runtime's at a state `R` holds of whose live blocks are apart, and
 off the callees' stack. -/
-theorem rs3_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rs3_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     (hAr : A.rs = rs3)
     (hAl : A.labels = labs1)
@@ -298,9 +298,9 @@ theorem rs3_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h83]
-    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := .inl (inR _ hi)
+    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := ⟨twoLe T, .inl (inR _ hi)⟩
     obtain ⟨hret, -, -, -⟩ := h.frame.sharedApart.2.2.2 _ (.inl hp)
-    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1.1
+    have hpool := h.2.2.2.2.1.1.2.1 (twoLe T)
     exact ⟨hRO.notOwn hr (.inr (.inl hp)) (hpool.pool.2.2.1 i hi), below hret⟩
   · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
@@ -517,7 +517,7 @@ def Next3 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (s
 
 /-- **`block_lanes_into`'s call** from a cut of S3 before it: its contract (with `Sb + 8 ≤ S` bytes of stack)
 returns at `c3B`, the padding block the model's, or stops. -/
-theorem call3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem call3 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {Y : (Nat → BitVec 64) → RtState → MachineData → Prop} (hY : Keeps3 rt Sb σs T sc tb m0 R Y)
@@ -743,7 +743,7 @@ theorem walk3 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitV
 /-- **A walk of S3 from `c3` or `c3L`**: a stop, the loop's cut, `block_lanes_into`'s return or D3's start, `Y`
 kept (`Keeps3`). At the loop's cut what is left of `q_keccak`'s window (ghost 202) is at least `steps` and below `n`,
 given that each value the walk may leave there is (`hn`: any from `c3`, the cut's less `steps` from `c3L`). -/
-theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem step3 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {Y : (Nat → BitVec 64) → RtState → MachineData → Prop} (hY : Keeps3 rt Sb σs T sc tb m0 R Y) {A : Cut2}
@@ -805,7 +805,7 @@ theorem step3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc p
       fun _ h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr h))
 
 /-- **From S3's start** (`c3`). -/
-theorem c3_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c3_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {Y : (Nat → BitVec 64) → RtState → MachineData → Prop} (hY : Keeps3 rt Sb σs T sc tb m0 R Y)
@@ -817,7 +817,7 @@ theorem c3_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 
 /-- **From the spare slots' loop** (`c3L`), `steps` (ghost 63) not `0` and at most what is left (ghost 202): what
 is left at the loop's cut again is less. -/
-theorem c3L_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c3L_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {Y : (Nat → BitVec 64) → RtState → MachineData → Prop} (hY : Keeps3 rt Sb σs T sc tb m0 R Y)
@@ -932,7 +932,7 @@ theorem c3B_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
 
 /-- **S3** from its start (`c3`) to D3's start (`AtD3`), `Y` kept: the spare slots' loop ends, as what is left of
 `q_keccak`'s window (ghost 202) falls by `steps` (ghost 63, not `0` by `Y`) each turn and stays at least `steps`. -/
-theorem s3_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem s3_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {Sb : Nat} (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {Y : (Nat → BitVec 64) → RtState → MachineData → Prop} (hY : Keeps3 rt Sb σs T sc tb m0 R Y)

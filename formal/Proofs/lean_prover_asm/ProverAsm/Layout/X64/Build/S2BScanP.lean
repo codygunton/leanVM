@@ -37,7 +37,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- **The edge to the push** of placement `n - 1` from a cut `A` of the placements whose only region past the
 allocations' is the placements: the pairs, fewer than the capacity, stay in their block, and the next pair's slot
 (ghost 172), right past them, is a born region of `cP n`. -/
-theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem push_edge [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {A : Cut2}
     (hAr : A.rs = rsB rsP) (hAd : A.dirty = dirtyS2 true true ++ []) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true)

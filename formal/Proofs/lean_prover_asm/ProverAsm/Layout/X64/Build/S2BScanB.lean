@@ -149,7 +149,8 @@ theorem rod_notOut (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **`.LCPI325_1`, a region of a cut of the placements** (`rD + 2`, read-only, not born) is `Fresh2`: data
 memory, apart from the cut's regions that are not read-only, none of the outer memory. -/
-theorem fresh2_lcpi1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem fresh2_lcpi1 [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsC) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
     (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g' 83 = pool)
     (h165 : g' 165 = addrOf ".LCPI325_1")
@@ -298,7 +299,8 @@ theorem extraOff_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
 `malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
-theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cA_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}

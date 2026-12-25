@@ -333,7 +333,8 @@ theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env
   exact ⟨hm.regs _ _ h.1, h.2⟩
 
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c574_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}

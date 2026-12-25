@@ -156,7 +156,7 @@ theorem ranges3_byte {l : List (Nat × Nat × Nat)} (hl : Ranges3 l) {A : Cut2} 
 
 /-- **No byte D4 reads of the arguments is in ranges of S3's regions** at a cut with S3's regions first and S4's
 buffers (`P4B`), its own read-only regions past S3's. -/
-theorem args_notRanges3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem args_notRanges3 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {ex : List (Nat × Nat)}
     (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat} (hAo : A.ro = c3.ro ++ rex)
     (hrex : ∀ r ∈ rex, rs3.length ≤ r)
@@ -196,7 +196,7 @@ theorem args_notRanges3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
 
 /-- **The bytes D4 reads of the arguments are the start's** at a cut of S3's regions and dirty ranges with S4's
 buffers (`P4B`), its outer memory `OutF`. -/
-theorem argBytes_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem argBytes_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3)
     {rex : List Nat} (hAo : A.ro = c3.ro ++ rex) (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
@@ -217,7 +217,7 @@ theorem argBytes_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 
 /-- **The bytes D4 reads of the arguments are kept by a walk that writes only `lim4`** from a cut with S3's
 regions first and S4's buffers. -/
-theorem args_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem args_walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {ex : List (Nat × Nat)}
     (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat} (hAo : A.ro = c3.ro ++ rex)
     (hrex : ∀ r ∈ rex, rs3.length ≤ r)

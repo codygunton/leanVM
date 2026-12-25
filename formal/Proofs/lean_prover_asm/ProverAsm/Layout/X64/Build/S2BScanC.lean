@@ -153,7 +153,8 @@ omit [Host] in
 theorem cB_aliases (n : Nat) : (cB n).aliases = aliasD ++ [] := rfl
 
 /-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
-theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cM1_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cM1 n) (XM1 σs T sc m0 a n) g st) :
@@ -286,7 +287,8 @@ theorem pl_lt {d : DataMem} {b : BitVec 64} (hpl : PlAt a m0 b a.layout.placemen
   exact ⟨h.2.1.1, h.2.2.1⟩
 
 /-- **The first pair** (`cM1b n`): `(n, p)` written in the block, capacity `4`, length `1`, on to `cB (n + 1)`. -/
-theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cM1b_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cM1b n) (tgtM1b n) (fM1b n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cM1b n) (XM1b σs T sc m0 a n) g st) :

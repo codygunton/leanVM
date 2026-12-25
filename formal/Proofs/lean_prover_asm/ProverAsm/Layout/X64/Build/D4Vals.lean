@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **A live block of the sources that is none of S2's blocks** holds no byte of S3's regions, at a cut with S3's
 regions first: those but S2's blocks hold `StartByte`s, and S2's blocks are other live blocks. -/
-theorem live_off3X (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem live_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -224,7 +224,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **From the cell to its values** (`cC4` to `cG4`): the count's `g_powers` entry and the columns' slots `i`, five
 new regions; the count below `g_powers`' length, so no panic. -/
-theorem cC4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem)
     (hL : Link4 a M) (hpl : 179 ≤ a.stackLayout.placements.length) {g : Nat → BitVec 64} {st : MachineState}

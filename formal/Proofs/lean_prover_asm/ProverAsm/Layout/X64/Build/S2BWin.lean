@@ -350,7 +350,7 @@ theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
 
 /-- **The windows null, a stop; else a new block** (`c916`): to `c919`, the windows region `rD + 3`. -/
-theorem c916_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c916_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R c916 (X916 σs T sc m0 a) g st) :

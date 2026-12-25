@@ -289,7 +289,7 @@ theorem runS2_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **A byte of a cut of S2's regions** is none of the runtime's at a state `R` holds of whose live blocks are
 apart, and off the callees' stack. -/
-theorem rsS2_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsS2_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hA : At2 k m0 8 Out H A P g st)
     {o i : Bool} (hAr : A.rs = rsS2 o i) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -391,7 +391,7 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **`malloc`'s call from a cut of S2**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`:
 null, or a block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live before. -/
-theorem mallocS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem mallocS2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sr : Nat} (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {B : Cut2}
     {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)

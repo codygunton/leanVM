@@ -1151,7 +1151,7 @@ theorem build_pre :
   · rw [addr_gpt]
     exact gptApart_rsB
 
-/-- `build_pre`'s stack fits `Layout.X64.Build.build_spec_placed`'s stack hypotheses at `Sj = linearStack`, the
+/-- `build_pre`'s stack fits `Layout.X64.Build.build_spec_placed_two`'s stack hypotheses at `Sj = linearStack`, the
 least `Sj` it allows: `block_lanes_into`'s `Sj + 1400 + 8 ≤ S` and the jobs' `Sj + drainFrame + 8 ≤ S`. -/
 theorem stack_fits : ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ stackBytes ∧
     ProverAsm.Statement.Keccak.linearStack + drainFrame + 8 ≤ stackBytes := by

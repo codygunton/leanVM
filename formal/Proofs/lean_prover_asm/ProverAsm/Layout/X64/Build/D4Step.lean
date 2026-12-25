@@ -98,7 +98,7 @@ theorem wins_of_way {A B : Cut2} {S' : SState} {i j : Nat} {p : List (SBool × B
 /-- **An edge of the small fill that writes only `lim4`**, from a cut with S3's regions first to `B` with them, its
 own ghosts from 231 on and no wake loop's: `B` with S3's facts, S4's buffers and `KeepD4` at the edge's ghosts
 (`P'` of them), given `B`'s new regions (`Fresh2`) and own aliases. -/
-theorem edgeSmall4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem edgeSmall4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {R₂ : RtState → MachineData → Prop}
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {M : Model4}
     {A B : Cut2} {exA exB : List (Nat × Nat)} {alA alB : List (Sym × Nat × Int)} {rexA : List Nat}

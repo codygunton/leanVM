@@ -77,7 +77,7 @@ theorem PA.x574 {it : BitVec 64} {g : Nat → BitVec 64} {d : MachineData}
   exact ⟨⟨⟨hB, σ, ⟨hr, X574.of_qAt hx⟩, hb⟩, h23⟩, hrest⟩
 
 /-- **S2's allocations**: from `split_stack`'s start (`c339`) to the allocations' end (`c829`), or a stop. -/
-theorem toC829 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem toC829 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
@@ -98,7 +98,7 @@ theorem toC829 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
 
 /-- **S2 up to the scan's end**: the allocations (`toC829`), then the placements' scan from `c829P`, to the sort or
 the join, or a stop. -/
-theorem toScanEnd (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem toScanEnd [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
@@ -123,7 +123,7 @@ def SegS2b (k S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : 
 runtime D1's dispatch leaves; the runtime's contracts at `Sj` (`malloc`, `__tls_get_addr`, the futex wake, `drain`),
 `g_powers`' trampoline's (`GPowersJobSpec`), `do_reserve_and_handle`'s for the placements' pairs and
 `block_lanes_into`'s with `Sb + 8 ≤ S` bytes of stack. -/
-theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem early_of [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {off : Nat} (hoff : sc.off = off) (hC : Contracts rt Sj tb cell off) (hSj : Sj + drainFrame + 8 ≤ S)
     (hgj : GPowersJobSpec rt Sj off cell) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sj)
     (hS2b : SegS2b k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))

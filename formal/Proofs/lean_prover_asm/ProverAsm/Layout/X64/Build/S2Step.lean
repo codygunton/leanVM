@@ -344,7 +344,7 @@ theorem runA_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **A byte of the dispatch's regions** (`rsD`) is none of the runtime's at a state `R` holds of, and off the
 callees' stack. -/
-theorem rsD_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsD_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -367,9 +367,9 @@ theorem rsD_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h83]
-    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := .inl (inR _ hi)
+    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := ⟨twoLe T, .inl (inR _ hi)⟩
     obtain ⟨hret, -, -, -⟩ := h.frame.sharedApart.2.2.2 _ (.inl hp)
-    obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1.1
+    have hpool := h.2.2.2.2.1.1.2.1 (twoLe T)
     exact ⟨hRO.notOwn hr (.inr (.inl hp)) (hpool.pool.2.2.1 i hi), below hret⟩
   · rw [show (rsD ++ rest)[20]? = some (87, 16) from rfl, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hrb'
@@ -463,7 +463,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s
 bytes, its contract (with `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
-theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c339_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}

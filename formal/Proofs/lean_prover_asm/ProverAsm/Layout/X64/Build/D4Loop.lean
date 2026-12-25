@@ -95,7 +95,7 @@ theorem TabKeep.walkX (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 /-- **What D4 keeps across a walk** that writes only `lim4`, from a cut with S3's regions first and its own
 read-only regions past them, to ghosts that keep those below `200` and `214`: S3's facts and S4's buffers
 (`p4b_walk`) and `KeepD4`. -/
-theorem keepD4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem keepD4_walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {R : RtState → MachineData → Prop} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0
       (tkB a) R) {M : Model4} {b : Bufs}
     (hA : At2 k m0 8 Out H A (fun g d => P4B R (fun _ _ _ => True) σs T sc pool wp k tb m0 M b g d ∧

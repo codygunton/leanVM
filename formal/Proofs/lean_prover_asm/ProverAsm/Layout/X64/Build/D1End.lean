@@ -30,10 +30,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **`RunW` at a pool between two dispatches is `RunD`**, with no block given back: the scratches' lines those of
 the start, the pool ready again, the read-only data kept, `TABLES` and its buffers the start's (`KeptBytes`). -/
-theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.toD [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) (hk : Kept m0.dmem d.dmem) (hpool : PoolAt pool wp T d.dmem) :
     RunD rt σs T pool wp cell sc m0 [] σ d := by
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   have harr : ∀ q, InRange wp (workerBytes * T) q → d.dmem.get? q = m0.dmem.get? q := fun q hq =>
     array_kept h hr hq
   have hpm := ProverX64V3Clmul.Runtime.poolMem_congr (p := pool) harr
@@ -47,12 +48,10 @@ theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
   have hready : PoolReady σ T pool wp cell sc d.dmem := by
-    obtain ⟨htopo, -, -, -, hcell, hcnw, hpl⟩ := h.2.2.2.2.1.1
-    have hT : 0 < T := by
-      obtain ⟨_, _, -, -, -, -, h1⟩ := htopo
-      omega
-    exact ⟨⟨hr.topology h, hpp.of_pool hpool harr hpown, hr.workerId h, hr.tls h hk, hcell, hcnw,
-      hpl.of_agree hT harr fun b hb _ => hr.2.1.1 b hb⟩, h.2.2.2.2.1.2⟩
+    obtain ⟨-, -, -, -, hcell, hcnw, hpl, hpm12, -⟩ := h.2.2.2.2.1.1
+    exact ⟨⟨hr.topology h, fun _ => hpp.of_pool hpool harr hpown, hr.workerId h, hr.tls h hk, hcell, hcnw,
+      fun hT => (hpl hT).of_agree hT harr fun b hb _ => hr.2.1.1 b hb, fun i hi => hk _ (hpm12 i hi),
+      hpool.2.2.2.2.2.2.2.2.2.2.2.2⟩, h.2.2.2.2.1.2⟩
   have hgp := h.gpow
   have hla0 := h.rtPre.2.2.1
   -- `TABLES` and its buffers, kept since the start
@@ -113,12 +112,12 @@ theorem cut_zero (hA : At2 k m0 fsz Out H A P g st) {r o n : Nat} (hw : ⟨r, o,
 end
 
 /-- **The pool between two dispatches at `c339`**: the cut's `Pool` words, the statics and the mapped bytes kept. -/
-theorem pool_c339 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Out : BitVec 64 → Prop}
+theorem pool_c339 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 8 Out H c339 P g st) {σ : RtState}
     (hr : RunW rt σs T pool wp cell sc m0 σ st.data) (h83 : g 83 = pool) (h86 : g 86 = wp)
     (hT : (g 84).toNat + (g 85).toNat = T) : PoolAt pool wp T st.data.dmem := by
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   have hk : Kept m0.dmem st.data.dmem := hA.kept
   obtain ⟨p1, p2, p3, p4, -, -, -, -, p9, p10, p11, p12, p13⟩ := hpp.pool
   have harr : ∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
@@ -170,7 +169,7 @@ theorem pool_c339 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 /-- **D1's hand-off at `split_stack`'s start** (`c339`): the dispatch's facts after `drain` (`PJ`), on either path,
 give `PR` with the runtime a dispatch leaves (`RunD`, no block given back) and `g_powers`' buffer's words (`GBuf`),
 the facts S2 starts from (`PG`). -/
-theorem c339_runD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Out : BitVec 64 → Prop}
+theorem c339_runD [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H c339 (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     At2 k m0 8 Out H c339

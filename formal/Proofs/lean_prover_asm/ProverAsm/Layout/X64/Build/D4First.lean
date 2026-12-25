@@ -126,7 +126,7 @@ theorem p6_empty {g : Nat → BitVec 64} {d : MachineData}
 
 /-- **From D4's start below a block of cells** (`c5`): to `cP4` with a page, to `cL4` before the first cell with
 none, to `c6` with no cell; above, the dispatch's head `cH4` and on by the memory image's dispatch (`D4Big`). -/
-theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c5_small [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hbig : D4Big k S σs T pool wp sc tb a m0 R₂ M) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c5 (P5 R₂ σs T sc pool wp k tb m0 M a) g st) :

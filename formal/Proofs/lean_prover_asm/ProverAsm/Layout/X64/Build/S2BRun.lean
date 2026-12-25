@@ -62,7 +62,7 @@ theorem wins_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
 
 /-- **From the join to the windows' last turn**: `__rust_alloc` of the windows (with `Sr + 8 ≤ S` bytes of stack), a
 null result a stop, then the `13` turns that empty them. -/
-theorem join_wins (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem join_wins [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtB (k := k) S σs T pool wp tb sc m0 R c907b (X907 σs T sc m0 a) g st) :

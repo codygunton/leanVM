@@ -12,7 +12,8 @@ public import ProverAsm.Heavy
 /-!
 # The build fragment's contract (`BuildSpec`), from its segments
 
-`build_spec`: `BuildSpec` at `prove_execution`'s placement (directive `118` to `2656`, `proveBuildLoc`), from
+`build_spec_two`: `BuildSpecAt`, for two threads or more, at `prove_execution`'s placement (directive `118` to
+`2656`, `proveBuildLoc`), from
 
 - **the segments before S4** (`Early`, S1 to D3): from `BuildPre` at the start, S4's start `c4` with D4's facts
   (`PD4`, the runtime `RunD` with no block given back, the model's buffers `M`, `g_powers`' buffer handed out), the
@@ -86,7 +87,7 @@ def S4X (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc 
     Eventually (step1 Host.exe) (Done4X k S σs T pool wp sc tb a m0 R₂ M) st
 
 /-- **S4 carrying `X4` and `TabKeep`** (`S4X`): `s4_runG`, whose steps keep what `X4` reads (`Keep4`, `X4.keep`). -/
-theorem s4X {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf Sp : Nat} {σs : RtState} {T : Nat}
+theorem s4X {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf Sp : Nat} {σs : RtState} {T : Nat} [Fact (2 ≤ T)]
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} {M : Model4}
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSf : Sf + 8 ≤ S)
     (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp) (hnc : NCommittedSpec)
@@ -106,7 +107,7 @@ theorem s4X {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf Sp : Nat} {σs :
 
 /-- **D4 to S6 give the build's result**: from `c5`, the stop with `BuildPost`, or a stop. The pages' buffer holds
 its bytes of the start at `c7` (`pagesKept_at`), where the outer memory widens (`widenE`). -/
-theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} [Fact (2 ≤ T)]
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
     {R₂ : RtState → MachineData → Prop} {M : Model4}
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -140,26 +141,26 @@ theorem rest_run {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   · exact .done _ (.inl ⟨hA4.pc, atEnd h hS8 hA4⟩)
   · exact .done _ (.inr hs)
 
-/-- **The build's contract** at `prove_execution`'s placement, from the segments not yet proved (`Early`, `Rest`);
-the workers' cells are apart from the GOT slots by `PoolReady` (`CellsGot`);
+/-- **The build's contract for two threads or more** at `prove_execution`'s placement, from the segments not yet
+proved (`Early`, `Rest`); the workers' cells are apart from the GOT slots by `PoolReady` (`CellsGot`);
 S4 carrying `X4` and `TabKeep` is `s4X` with `fillStep4`, its `free` the runtime's (`Contracts`). -/
-theorem build_spec {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp Sf Ss : Nat}
+theorem build_spec_two {T : Nat} [Fact (2 ≤ T)] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sj Sl Sb Sp Sf Ss : Nat}
     {cell tb : BitVec 64} {off : Nat}
-    (hearly : ∀ σs T pool wp (sc : Scratches) a m0, sc.off = off →
+    (hearly : ∀ σs pool wp (sc : Scratches) a m0, sc.off = off →
       BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Early k rt S σs T pool wp cell tb sc a m0)
-    (hrest : ∀ σs T pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
+    (hrest : ∀ σs pool wp sc a m0 M, BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0 → Link4 a M →
       Rest k rt S σs T pool wp cell tb sc a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M) :
-    BuildSpec rt S Sj Sl Sb Sp Sf Ss cell tb off (Host.addrOf (k + 118)) (Host.addrOf (k + 2656)) proveBuildLoc := by
-  intro hSb hSj hSp hSf _ hC _ _ _ _ _ _ _ hnc hpad hTF _ σs T pool wp sc a htb hoff m0 h
+    BuildSpecAt rt S Sj Sl Sb Sp Sf Ss cell tb off T (Host.addrOf (k + 118)) (Host.addrOf (k + 2656)) proveBuildLoc := by
+  intro hSb hSj hSp hSf _ hC _ _ _ _ _ _ _ hnc hpad hTF _ σs pool wp sc a htb hoff m0 h
   have hS8 : 8 ≤ S := by omega
   have hcg : CellsGot T sc.tbs sc.off := h.2.2.2.2.1.2
-  refine (hearly σs T pool wp sc a m0 hoff h).bind fun st1 h1 => ?_
+  refine (hearly σs pool wp sc a m0 hoff h).bind fun st1 h1 => ?_
   rcases h1 with ⟨g, M, hL, hA⟩ | hs
   · exact (s4X hp h hS8 (by omega : Sj + 8 ≤ S) hC.2.2.2.2.2.2.2.2.1 hSp hpad hnc
       (runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg) (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg)
       (fillStep4 hp h hS8 hSf (hoff ▸ hTF) htb (runD_ok h hS8 (fun _ hx => tkB_sub hx) hcg) hL) g st1 hA).bind
       fun st2 h2 =>
-      rest_run h hS8 (hrest σs T pool wp sc a m0 M h hL) h2
+      rest_run h hS8 (hrest σs pool wp sc a m0 M h hL) h2
   · exact .done _ (.inr hs)
 
 end
@@ -168,4 +169,4 @@ end
 
 end ProverAsm.Layout.X64.Build
 
-#guard_axioms ProverAsm.Layout.X64.Build.build_spec
+#guard_axioms ProverAsm.Layout.X64.Build.build_spec_two

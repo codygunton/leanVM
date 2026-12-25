@@ -57,7 +57,7 @@ theorem toCT (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc pr
 
 /-- **The wake loop** from worker `t + 1`'s head, `n ≤ t`, to `drain`'s call: each turn raises the bound, which
 stays below `T - 1`, so the loop ends within `T - n` turns. -/
-theorem wake_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem wake_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) :
     ∀ N n st, T - n < N →
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
@@ -90,7 +90,7 @@ theorem wake_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
 /-- **D1**: from `cT` to `split_stack`'s start (`c339`) with `PR` at the runtime a dispatch leaves (`RunD`, no
 block given back), or a stop; the futex wake with `Sw + 8 ≤ S` bytes of stack, `drain` and `g_powers`'
 trampoline with `Sj` below `drain`'s frame. -/
-theorem toC339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem toC339 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) (hSj : Sj + drainFrame + 8 ≤ S)
     (hd : DrainSpecRaceFree rt Sj cell sc.off) (hgj : GPowersJobSpec rt Sj sc.off cell)
     {g : Nat → BitVec 64} {st : MachineState}

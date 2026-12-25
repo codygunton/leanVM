@@ -629,7 +629,9 @@ theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **`TABLES` holds no byte of S3's regions** at a cut of them, S2's blocks (`Blocks3`) handed out along the
 fragment. -/
-theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3)
+theorem tables_rs3 [Fact (2 ≤ T)]
+    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st)
+    (hAr : A.rs = rs3)
     (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -654,7 +656,7 @@ theorem tables_rs3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h83] at hq
-    obtain ⟨-, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 _ (.inl (.inl (inR _ hi)))
+    obtain ⟨-, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 _ (.inl ⟨twoLe T, .inl (inR _ hi)⟩)
     exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _
       (List.mem_append_right _ (List.mem_singleton_self _))), hq⟩
   · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'

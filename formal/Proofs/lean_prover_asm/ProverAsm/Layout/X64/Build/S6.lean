@@ -150,7 +150,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 /-- **From S6's start** (`c7`): the windows' block freed (`free` at 2585, back at `cF7`): it is S2's, handed out
 along the fragment, none of `TABLES`' buffers, so the runtime takes it back (`RunOk.free`); the call's writes are the
 runtime's, the callee's stack and the block, the windows' region (`callEff_lim`). -/
-theorem c7_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c7_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sf : Nat} (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))

@@ -127,7 +127,7 @@ theorem XA_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
 /-- **The placements, a region of a cut of the placements** (`rD + 2`, read-only, not born) are `Fresh2`: data
 memory, apart from the cut's regions that are not read-only (the frame, `IN_TASK`, the `Pool` and the allocations'
 `Vec` buffers), none of the outer memory. -/
-theorem fresh2_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem fresh2_pl [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsP) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
     (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g' 83 = pool)
     {σ : RtState} {d : MachineData} (hk : Kept m0.dmem d.dmem) (hb : VecBlks σs T sc m0 true true g' σ d)
@@ -217,7 +217,8 @@ theorem cA_born (k : Nat) : rD + 2 ∉ (cA k).born := by
   decide
 
 /-- **The scan's start** (`c829P`): to `cA 0`, the placements at ghost 171. -/
-theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c829P_step [Fact (2 ≤ T)]
+    (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c829P tgt829 f829 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R c829P (X829 σs T sc m0 a) g st) :

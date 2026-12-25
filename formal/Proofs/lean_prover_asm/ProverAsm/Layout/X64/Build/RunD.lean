@@ -112,23 +112,7 @@ theorem fixed_frag (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 theorem fixed_reads (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : DispatchReads pool wp T cell m0.dmem q) : Fixed σs T sc m0 a.taken q := by
   obtain ⟨-, hown, -, hreg⟩ := h.frame.sharedApart.2.2.2 q hq
-  have hready := h.2.2.2.2.1
-  have hpool := hready.1.2.1.pool
-  have hmap : (m0.dmem.get? q).isSome := by
-    rcases hq with hq | hq | hq | hq | hq
-    · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
-    · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      exact ProverAsm.Commit.X64.Keep.TopologyAt.mapped hready.1.1 j hj
-    · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      by_cases h8 : j < 8
-      · exact hpool.1.1 j h8
-      · have := hpool.2.1.1 (j - 8) (by unfold poolStaticBytes at hj; omega)
-        rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (j - 8) = j by omega] at this
-    · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      obtain ⟨w0, hw0, -⟩ := hready.1.2.2.1
-      exact hw0.1 j hj
-    · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      exact hpool.2.2.2.2.2.2.2.2.2.2.2.2.1 j hj
+  have hmap : (m0.dmem.get? q).isSome := ProverAsm.Runtime.PoolReady.reads_mapped h.2.2.2.2.1 (.inl hq)
   exact ⟨hmap, hown, fun ⟨x, hx, hin⟩ => hreg ⟨x, List.mem_append_left _ (line_reg hx), hin⟩,
     fun ⟨x, hx, hin⟩ => taken_shared h hx hq hin⟩
 
@@ -504,15 +488,15 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hready : PoolReady σ' T pool wp cell { sc with lines } d'.dmem :=
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm) (fun _ _ hb => hkl _ hb)
       (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim) fun b hb _ => hkl b hb
-  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
-    hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
+  have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun hT q hq =>
+    hag q (.inl (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      exact hD.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.1 j hj)
+      exact (hD.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.1 j hj)
   have bk : ∀ {q}, σ.own q ∨ (d.dmem.get? q).isNone → RtMem σs T sc.lines m0.dmem q ∨ InRegions tk q :=
     fun {q} h' => h'.elim (fun ho => rtMem_of_src (src_own hD ho))
       fun hn => .inl (.inr (.inl (none_of_kept' hk0 hn)))
   refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun b hb hb1 hb2 => hkl b (hD.2.1 b hb hb1 hb2),
-    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp hq), hD.2.2.2.2.1,
+    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hq), hD.2.2.2.2.1,
     fun b hb hn q hq => ?_, fun q ho => ?_⟩, fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,
     fun tk' b hf hl => hf.keep hl hk hcell⟩
   · by_cases hbo : b ∈ σ.live
@@ -656,12 +640,12 @@ theorem runD_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         refine (List.mem_erase_of_ne fun e => ?_).mpr hx
         subst e
         exact src_reads h htk (src_fresh hf hq) (.inl (hD.2.2.2.1 q hpm))
-  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
-    hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
+  have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun hT q hq =>
+    hag q (.inl (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      exact hD.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.1 j hj)
+      exact (hD.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.1 j hj)
   refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun x hx hx1 hx2 => ?_,
-    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp hq), hD.2.2.2.2.1,
+    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hq), hD.2.2.2.2.1,
     fun x hx hn => hD.2.2.2.2.2.1 x (hsub x hx) hn, fun q ho => ?_⟩,
     fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,
     fun tk' x hx hl => hx.keep hl hk hcell⟩
@@ -747,10 +731,10 @@ theorem runD_realloc (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
         (fixed_cell h hi hc).not_src htk (src_fresh (hold x hx).1 hq)⟩)
       fun x hx ⟨q, hq, hpm⟩ => hlive x hx fun ho =>
         src_reads h htk (src_fresh (hold x ho).1 hq) (.inl (hD.2.2.2.1 q hpm))
-  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
-    hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
+  have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun hT q hq =>
+    hag q (.inl (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      exact hD.2.2.1.1.2.1.pool.2.2.2.2.2.2.2.2.2.1 j hj)
+      exact (hD.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.1 j hj)
   have bk : ∀ {q}, σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions old q →
       RtMem σs T sc.lines m0.dmem q ∨ InRegions tk q := fun {q} h' => by
     rcases h' with ho | hn | ⟨x, hx, hq⟩
@@ -763,7 +747,7 @@ theorem runD_realloc (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     · exact .inr (.inl (none_of_kept' hk0 hn))
     · exact src_fresh (hold x hx).1 hq
   refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun x hx hx1 hx2 => ?_,
-    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp hq), hD.2.2.2.2.1,
+    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hq), hD.2.2.2.2.1,
     fun b hb hn q hq => ?_, fun q ho => hsrc (hown q ho)⟩,
     fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,
     fun tk' x hx hl => hx.keep hl hk hcell, fun b hb hn hpos => ⟨?_, ?_⟩⟩
@@ -836,7 +820,7 @@ theorem not_s1 {q : BitVec 64} (hfr : ¬ Fragment.InFrag m0 2888 q)
 theorem poolMem_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : PoolMem pool wp T m0.dmem q) : ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q := by
   obtain ⟨-, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 q (.inl hq)
-  have hpp := h.2.2.2.2.1.1.2.1
+  have hpp := h.2.2.2.2.1.1.2.1 hq.1
   refine not_s1 (fun hfr => hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hfr⟩)
     (fun r hr hin => hreg ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
       (List.mem_append_left _ ?_))), hin⟩) (fun l hl hin => ?_)

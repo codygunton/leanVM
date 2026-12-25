@@ -74,14 +74,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The workers' array is kept since the start** along the dispatch: the dispatch writes only the `Pool` and
 the parker words, apart from it (`PoolPre`). -/
-theorem array_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+theorem array_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) {q : BitVec 64}
     (hq : InRange wp (workerBytes * T) q) : d.dmem.get? q = m0.dmem.get? q := by
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   have hnwp : NoWrap pool poolBytes := hpp.pool.2.2.2.1
   have hnww : NoWrap wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-  refine hr.2.2 _ (.inl (.inl (.inl (.inr (.inl hq))))) (fun hw => ?_) (hpp.pool.2.2.2.2.2.2.2.2.2.1 j hj)
+  refine hr.2.2 _ (.inl (.inl (.inl ⟨twoLe T, .inr (.inl hq)⟩))) (fun hw => ?_) (hpp.pool.2.2.2.2.2.2.2.2.2.1 j hj)
   rcases hw with hp | ⟨i, hi, ho, hk⟩
   · exact Fragment.not_apart hnwp hnww hp hq hpp.workers
   · obtain ⟨l, hl, he⟩ := inRange_eq hk
@@ -111,7 +111,7 @@ theorem toS (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (PR.step hP hg hm.df (hm.kept_ro hA.wf) hrun)⟩
 
 /-- **To the next worker's head** (`cWH`, `σWW`) from worker `t + 1`, `t + 2 < T`: worker `t + 2` new. -/
-theorem toWH (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem toWH [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A P g st)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) {n t : Nat} (hn : n ≤ t)
@@ -182,7 +182,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **A started worker's parker word, new at `cWP`** (region `rD + 1`, born): data memory, not wrapping, apart
 from the others (`PoolPre.parker`), the pool's memory. -/
-theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh_parker [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hA : At2 k m0 8 Out H cWH P g st)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧ g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -191,11 +191,11 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     (he : ∀ j < 91, g' j = g j) (ho : WordAt m0.dmem (onceAddr wp (t + 1)) 4 0)
     (h91 : g' 91 = parkerOf m0.dmem wp (t + 1)) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) cWP g' (rD + 1) := by
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   obtain ⟨hpkNw, hpkA⟩ := hpp.parker (t + 1) ht ho
   set pk := parkerOf m0.dmem wp (t + 1) with hpk
   have hpm : ∀ j < 4, PoolMem pool wp T m0.dmem (pk + BitVec.ofNat 64 j) := fun j hj =>
-    .inr (.inr ⟨t + 1, ht, ho, inR _ hj⟩)
+    ⟨twoLe T, .inr (.inr ⟨t + 1, ht, ho, inR _ hj⟩)⟩
   have hpm' : ∀ {q}, InRange pk 4 q → PoolMem pool wp T m0.dmem q := fun hq => by
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     exact hpm j hj
@@ -250,7 +250,7 @@ theorem fresh_parker (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
 
 /-- **Worker `t + 1`'s head**, `n ≤ t`: not parked or not started, to the next worker's head (the bound `n + 1`)
 or, past the last, to `drain`'s call; parked and started, to its thread's parker word (`cWP`). -/
-theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWH_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
       (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st) :
@@ -304,7 +304,7 @@ theorem cWH_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     rw [← this, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega]
   have hkA : ∀ {q}, InRange wp (workerBytes * T) q → st.data.dmem.get? q = m0.dmem.get? q :=
     fun hq => array_kept h hrw hq
-  obtain ⟨-, hpp, -, -⟩ := h.2.2.2.2.1.1
+  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   have hmw : Mapped m0.dmem wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.1
   have hw0 : wordOf st.data.dmem (g 88 + BitVec.ofNat 64 8) 4 = 0 := once_zero hc1
   have ho : WordAt m0.dmem (onceAddr wp (t + 1)) 4 0 := by
@@ -393,7 +393,7 @@ theorem parker_in {t : Nat} (ht : t + 1 < T) (ho : WordAt m0.dmem (onceAddr wp (
   omega
 
 /-- **A byte of `cWP`'s regions** is none of a futex wake's scratch stack below the frame. -/
-theorem cWP_notScratch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWP_notScratch [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hA : At2 k m0 8 Out H cWP P g st)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧ g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -411,17 +411,17 @@ theorem cWP_notScratch (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc
       (s1_regionOf hA (rest := [(83, 640), (87, 16), (88, 24), (91, 4)]) rfl rfl hg hr hb hi)).2
   · rw [show (cWP.regions g)[19]? = some (g 83, 640) from rfl, h83] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-    exact pm (.inl (inR _ hi))
+    exact pm ⟨twoLe T, .inl (inR _ hi)⟩
   · rw [show (cWP.regions g)[20]? = some (g 87, 16) from rfl, h87] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     exact fun hs => ((lcpi0_ok (σ := σs) h hS8).2.2.2 i hi).2
       (Fragment.callee_scratchRet h.rtPre.1 hSw hd (scratchRet_of_scratch hs))
   · rw [show (cWP.regions g)[21]? = some (g 88, 24) from rfl, h88] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-    exact pm (.inr (.inl (ProverX64V3Clmul.Runtime.wAddr_inRange ht hi)))
+    exact pm ⟨twoLe T, .inr (.inl (ProverX64V3Clmul.Runtime.wAddr_inRange ht hi))⟩
   · rw [show (cWP.regions g)[22]? = some (g 91, 4) from rfl, h91] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-    exact pm (.inr (.inr ⟨t + 1, ht, ho, inR _ hi⟩))
+    exact pm ⟨twoLe T, .inr (.inr ⟨t + 1, ht, ho, inR _ hi⟩)⟩
   · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsD, rs1, labR]; omega)] at hb'
     cases hb'
 
@@ -435,7 +435,7 @@ theorem limP_split {env : Env} {q : BitVec 64} (hq : InLim env (dirtyD ++ limP) 
 /-- **A parked started worker's wake**: its parker word exchanged; where it was not `-1`, to the next worker's
 head or, past the last, to `drain`'s call; else a futex wake (`FutexWakeSpec` with `Sw + 8 ≤ S` bytes of stack),
 to `cWF`. -/
-theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWP_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWP
@@ -527,7 +527,7 @@ theorem cWP_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · exact hq.elim
 
 /-- **After the futex wake**: to the next worker's head (the bound `n + 1`) or, past the last, to `drain`'s call. -/
-theorem cWF_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWF_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWF
       (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) g st) :
