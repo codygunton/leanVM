@@ -98,7 +98,7 @@ section
 variable [Host] {k : Nat}
 
 /-- **`transform` meets its contract**, `transform_spec_tp` with the hand-over's segment from `Call.seg_hoAll`.
-Open: the deep pass's segment (`hdp`, lane B) and, for each call, the hand-over's open premises (`hopen`,
+Open: the deep pass's segment when the plan fuses rows (`hdpF`, lane B) and, for each call, the hand-over's open premises (`hopen`,
 `Call.HoOpen`, CONDITIONAL: see the module doc). -/
 theorem transform_spec_ho (hk : Placed AdditiveNttF64Transform.code k) {rt : Runtime} {S Ss : Nat}
     {cell tb : BitVec 64} {off : Nat} {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb)
@@ -108,12 +108,23 @@ theorem transform_spec_ho (hk : Placed AdditiveNttF64Transform.code k) {rt : Run
     {Sg : Nat} (hdg : DrainSpecRaceFree rt Sg cell off)
     (hgr : ∀ tbs : Nat → BitVec 64, tbs 0 = tb → GatheredRunSpec rt Sg cell tbs off)
     (hSg : Sg + drainFrame + 8 + fsz ≤ S)
-    (hdp : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
+    {S0 Salloc kd kr ka kf : Nat} (hkd : Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code kd)
+    (htlsD : TlsGetAddrSpec rt (Deep.deepSc S0 Ss) tb)
+    (hset : MemsetSpec (Deep.deepSc S0 Ss)) (hpr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hdk : DfKept) (hcxa : CxaThreadAtexitSpec rt (Deep.deepSrg S0 Ss))
+    (hpa : Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
+    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
+    (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc) (hfree : FreeSpec rt Salloc)
+    (hres : Deep.Sres Salloc ProverAsm.Runtime.X64.ReservePcs.Rf ≤ Deep.deepSc S0 Ss)
+    (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss))
+    (hdd : DrainSpecRaceFree rt (Deep.deepSd S0 Ss) cell off) (hSdp : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ S)
+    (hdpF : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.plan.fusesRows = true →
+      SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
     {Sh Swh : Nat} (hopen : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.HoOpen k Sh Swh)
     (hrep : ReplicateFnSpec rt (S - fsz) cell tb off) :
     TransformSpec rt S Ss cell tb off :=
-  transform_spec_tp hk htls hplt hSr hd hs hw hSd hSw hdg hgr hSg hdp
-    (fun c hp hc ↦ c.seg_hoAll hk hp hc (hopen c hp hc)) hrep
+  transform_spec_tp hk htls hplt hSr hd hs hw hSd hSw hdg hgr hSg hkd htlsD hset hpr hdk hcxa hpa hpf hpm hcpy hfree
+    hres hrl hdd hSdp hdpF (fun c hp hc ↦ c.seg_hoAll hk hp hc (hopen c hp hc)) hrep
 
 end
 
