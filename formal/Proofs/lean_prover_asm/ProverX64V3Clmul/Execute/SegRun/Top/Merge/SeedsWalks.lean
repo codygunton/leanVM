@@ -192,6 +192,39 @@ theorem wCell_cov :
     (cCell.dirty ++ Serial.writable).all (covered [] [] cCell cFailA) = true := by
   decide +kernel
 
+/-! ## The leaves without writes -/
+
+/-- `wScan`'s leaves write nothing. -/
+theorem wScan_mem :
+    wScan.S0.mem = [] ∧ wScan.S1.mem = [] := by
+  decide +kernel
+
+/-- `wGroup`'s leaves write nothing. -/
+theorem wGroup_mem :
+    wGroup.S0.mem = [] := by
+  decide +kernel
+
+/-- `wBucket`'s leaves write nothing. -/
+theorem wBucket_mem :
+    wBucket.S0.mem = [] ∧ wBucket.S1.mem = [] ∧ wBucket.S2.mem = [] ∧ wBucket.S3.mem = [] ∧
+      wBucket.S4.mem = [] ∧ wBucket.S5.mem = [] := by
+  decide +kernel
+
+/-- `wPage`'s leaves write nothing. -/
+theorem wPage_mem :
+    wPage.S0.mem = [] := by
+  decide +kernel
+
+/-- `wCell`'s leaves write nothing. -/
+theorem wCell_mem :
+    wCell.S0.mem = [] ∧ wCell.S1.mem = [] ∧ wCell.S2.mem = [] ∧ wCell.S3.mem = [] ∧
+      wCell.S4.mem = [] := by
+  decide +kernel
+
+/-- `wBucket`'s leaf at `2499` has the bucket's cell in RBX. -/
+theorem wBucket_rbx : wBucket.S5.reg .rbx = some (.load 14 0 4) := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Merge

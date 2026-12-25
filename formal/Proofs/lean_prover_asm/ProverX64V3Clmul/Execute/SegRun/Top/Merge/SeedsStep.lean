@@ -32,7 +32,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg memCell)
 open ProverAsm.Runtime.HashTable (RawTable)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
-open ProverX64V3Clmul.Trace (add_apply ofNat_toNat')
+open ProverX64V3Clmul.Trace (ofNat_toNat')
 open ProverX64V3Clmul.Execute.SegRun (cellAddr cellBytes pageCells)
 open ProverX64V3Clmul.Execute.SegRun.Worker (fullBits notGrp_low16 mergeGrp_low16 cond_ne16
   cond_merge16 CtrlAt mem_fullList)
@@ -282,18 +282,18 @@ theorem seeds0_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
         g 45 + 584#64 := by
       show BinOp.apply .add .W64 ((cSeeds0.envAt c.k g st.data).load 0 (176 + 8) 8)
         (BitVec.ofNat 64 584) = _
-      rw [frame_load hb0 h176, ofNat_toNat', add_apply]
+      rw [frame_load hb0 h176, ofNat_toNat', ProverX64V3Clmul.Trace.add_apply]
     rwa [e] at h
   have hSc : Scan T mm ctrl (gOf wSeeds0_σ0 (cSeeds0.envAt c.k g st.data)) 0 0 0 0 := by
     refine ⟨Nat.zero_le _, Nat.zero_le _, fun h ↦ It.start h, ?_, ?_, ?_, ?_, fun i hi ↦ ?_⟩
-    · exact load_of (E := cSeeds0.envAt c.k g st.data) hb13 hit
+    · exact load_of (env := cSeeds0.envAt c.k g st.data) hb13 hit
     · rw [Nat.shiftRight_zero, Nat.shiftLeft_zero]
       have h := notGrp_low16 F.tab.shape (G := 0) (Nat.zero_le _) hgrp
       exact h
     · exact eL.trans (BitVec.sub_zero ctrl).symm
     · show BinOp.apply .add .W64 ((Sym.load 13 376 8).eval (cSeeds0.envAt c.k g st.data))
         (BitVec.ofNat 64 16) = ctrl + BitVec.ofNat 64 16
-      rw [eL, add_apply]
+      rw [eL, ProverX64V3Clmul.Trace.add_apply]
     · rw [List.take_zero] at hi
       exact absurd hi List.not_mem_nil
   exact k ctrl T mm hd _ st' (hg.of_gOf (σ := wSeeds0_σ0)
@@ -309,6 +309,7 @@ theorem seeds0_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
 section
 variable {ctrl : BitVec 64} {T : RawTable Nat Cell} {mm : Mem GPow} {hd : MemHdrs} {G j0 v i : Nat}
 
+omit [Host] in
 /-- The full buckets' count is a word. -/
 theorem TabF.len_lt {ro : List Region} {d : DataMem} {a : BitVec 64} {size : Nat}
     (hT : TabF ro own d a ctrl size T) : T.fullList.length < 2 ^ 64 := wordAt8_lt hT.itemsW
@@ -349,8 +350,8 @@ theorem scan_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     have hok : SeedsOk c p n j yp := F.good fun i hi hf ↦ hSc.done i (by
       rw [List.take_of_length_le hv]
       exact mem_fullList hi hf)
-    exact kE g st' hg (plain_next (B := cHeld0) hL hg hA hm rfl rfl rfl rfl rfl hpc wScan_edges.1
-      wScan_cov.1 hS fun hdm hdf ↦ ⟨hS.move rfl rfl hdm hdf, hok, by rw [hdm]; exact h936⟩)
+    exact kE g st' hg (plain_next (B := cHeld0) hL hg hA hm wScan_mem.1 rfl rfl rfl rfl hpc
+      wScan_edges.1 wScan_cov.1 hS fun hdm hdf ↦ ⟨hS.move rfl rfl hdm hdf, hok, by rw [hdm]; exact h936⟩)
   · -- `2488`: a bucket
     have hv : v < T.fullList.length := by
       have h : ¬ T.fullList.length - v = 0 := fun h ↦
@@ -366,7 +367,7 @@ theorem scan_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
         gOf wScan_σ1 (cScan.envAt c.k g st.data) 46 :=
       Env.base_eq (n := 40) (show (cBucket.regions _)[14]? = _ from rfl)
     refine kB _ _ st' (hg.of_gOf (σ := wScan_σ1) (env := cScan.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cBucket) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cBucket) hL hg hA hm wScan_mem.2
       (rest := [(46, 40)]) (ro := [14]) (al := [(bucketEnd, 14, 40)]) (bd := []) rfl rfl rfl rfl
       (by decide) (by decide) hpc (by decide) wScan_edges.2.1 wScan_cov.2.1 rfl rfl (fun q hq ↦ ?_)
       (fun q hq ↦ ?_) (fun q hq ↦ absurd hq List.not_mem_nil) ⟨hSc', B⟩)
@@ -396,7 +397,7 @@ theorem scan_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       rw [hSc.next]
       exact h
     refine kG _ st' (hg.of_gOf (σ := wScan_σ2) (env := cScan.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cGroup) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cGroup) hL hg hA hm wScan_mem.2
       (rest := [(46, 16)]) (ro := [14]) (al := [(.var 83, 14, 0)]) (bd := [alignFact 14 16])
       rfl rfl rfl rfl (by decide) (by decide) hpc (by decide) wScan_edges.2.2 wScan_cov.2.2 rfl rfl
       (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
@@ -460,7 +461,8 @@ theorem group_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       exact h
     refine kG _ st' (hg.of_gOf (σ := wGroup_σ0) (env := cGroup.envAt c.k g st.data) (by decide)
       fun _ ↦ rfl) (scan_next (B := cGroup) hL hg hA
-      hm rfl (rest := [(46, 16)]) (ro := [14]) (al := [(.var 83, 14, 0)]) (bd := [alignFact 14 16])
+      hm wGroup_mem (rest := [(46, 16)]) (ro := [14]) (al := [(.var 83, 14, 0)])
+      (bd := [alignFact 14 16])
       rfl rfl rfl rfl (by decide) (by decide) hpc (by decide) wGroup_edges.1 wGroup_cov.1 rfl rfl
       (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_) ⟨hSc', hv, hz1, rfl⟩)
     · obtain rfl := List.mem_singleton.mp hq
@@ -485,7 +487,7 @@ theorem group_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
         gOf wGroup_σ1 (cGroup.envAt c.k g st.data) 46 :=
       Env.base_eq (n := 40) (show (cBucket.regions _)[14]? = _ from rfl)
     refine kB _ _ st' (hg.of_gOf (σ := wGroup_σ1) (env := cGroup.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cBucket) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cBucket) hL hg hA hm wGroup_mem
       (rest := [(46, 40)]) (ro := [14]) (al := [(bucketEnd, 14, 40)]) (bd := []) rfl rfl rfl rfl
       (by decide) (by decide) hpc (by decide) wGroup_edges.2 wGroup_cov.2 rfl rfl (fun q hq ↦ ?_)
       (fun q hq ↦ ?_) (fun q hq ↦ absurd hq List.not_mem_nil) ⟨hSc', B⟩)
@@ -571,16 +573,16 @@ theorem bucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the counts differ
-    exact fail hm rfl hpc wBucket_edges.1 (past hc.2.1) fun e ↦ absurd ((cond_ne32 hc.1).mp
+    exact fail hm wBucket_mem.1 hpc wBucket_edges.1 (past hc.2.1) fun e ↦ absurd ((cond_ne32 hc.1).mp
       (congrArg (fun x : BitVec 64 ↦ x.toNat % 2 ^ 32) (hz.congr hy e).2.2.2)) (by decide)
   · -- the first lanes differ
-    exact fail hm rfl hpc wBucket_edges.2.1 (past hc.2.2.1) fun e ↦
+    exact fail hm wBucket_mem.2.1 hpc wBucket_edges.2.1 (past hc.2.2.1) fun e ↦
       absurd ((cond_ne64 hc.1).mp (hz.congr hy e).1) (by decide)
   · -- the second lanes differ
-    exact fail hm rfl hpc wBucket_edges.2.2.1 (past hc.2.2.2.1) fun e ↦
+    exact fail hm wBucket_mem.2.2.1 hpc wBucket_edges.2.2.1 (past hc.2.2.2.1) fun e ↦
       absurd ((cond_eqv (cond_c1 hc.1)).mp (hz.congr hy e).2.1) (by decide)
   · -- the third lanes differ
-    exact fail hm rfl hpc wBucket_edges.2.2.2.1 (past hc.2.2.2.2.1) fun e ↦
+    exact fail hm wBucket_mem.2.2.2.1 hpc wBucket_edges.2.2.2.1 (past hc.2.2.2.2.1) fun e ↦
       absurd ((cond_eqv (cond_c2 hc.1)).mp (hz.congr hy e).2.2.1) (by decide)
   · -- equal: the head
     have hpa := past hc.2.2.2.2.2.1
@@ -588,13 +590,13 @@ theorem bucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       ((cond_eqv (cond_c1 hc.2.2.1)).mpr rfl) ((cond_eqv (cond_c2 hc.2.1)).mpr rfl)
       ((cond_ne32 hc.2.2.2.2.1).mpr rfl) ((cond_state (a := .lit 0) hz.s hy.s hc.1).mpr rfl)
     exact kS _ _ st' (hg.of_gOf (σ := wBucket_σ4) (env := cBucket.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cScan) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cScan) hL hg hA hm wBucket_mem.2.2.2.2.1
       (rest := []) (ro := []) (al := []) (bd := []) rfl rfl rfl rfl (by decide) (by decide) hpc
       (by decide) wBucket_edges.2.2.2.2.1 wBucket_cov.2.2.2.2.1 rfl rfl
       (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil)
       (fun q hq ↦ absurd hq List.not_mem_nil) (hSc.pass B (hpa.trans heq) rfl rfl rfl rfl))
   · -- the states differ
-    exact fail hm rfl hpc wBucket_edges.2.2.2.2.2.1 (past hc.2.2.2.2.2.1) fun e ↦
+    exact fail hm wBucket_mem.2.2.2.2.1 hpc wBucket_edges.2.2.2.2.2.1 (past hc.2.2.2.2.2.1) fun e ↦
       absurd ((cond_state (a := .lit 0) hz.s hy.s hc.1).mp (congrArg Cell.state e)) (by decide)
   · -- `5094`: the page's bounds check, which holds
     have hlt : T.key i < mm.used := Nat.lt_of_not_le fun h ↦
@@ -616,7 +618,7 @@ theorem bucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
         hd.pt.ptr + BitVec.ofNat 64 (8 * (T.key i / pageCells)) := by
       show BinOp.apply .add .W64 (g 65) (BinOp.apply .mul .W64
         (gOf wBucket_σ5 (cBucket.envAt c.k g st.data) 84) (BitVec.ofNat 64 8)) = _
-      rw [e84, mul8_eval, add_apply, e65, BitVec.toNat_ofNat,
+      rw [e84, mul8_eval, ProverX64V3Clmul.Trace.add_apply, e65, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hk64)]
     have e46 : gOf wBucket_σ5 (cBucket.envAt c.k g st.data) 46 = g 46 := by
       refine (sub_apply64 (bucketEnd.eval (cBucket.envAt c.k g st.data)) _).trans ?_
@@ -632,9 +634,9 @@ theorem bucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
         gOf wBucket_σ5 (cBucket.envAt c.k g st.data) 47 :=
       Env.base_eq (n := 8) (show (cPage.regions _)[15]? = _ from rfl)
     have hbx : st'.data.regs.get64 .rbx = BitVec.ofNat 64 (T.key i) :=
-      (hm.regs .rbx (.load 14 0 4) rfl).trans hk
+      (hm.regs .rbx (.load 14 0 4) wBucket_rbx).trans hk
     refine kP _ st' (hg.of_gOf (σ := wBucket_σ5) (env := cBucket.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cPage) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cPage) hL hg hA hm wBucket_mem.2.2.2.2.2
       (rest := [(46, 40), (47, 8)]) (ro := [14, 15])
       (al := [(bucketEnd, 14, 40), (.bin .add .W64 (.var 65) (x8 (.var 84)), 15, 0)]) (bd := [])
       rfl rfl rfl rfl (by decide) (by decide) hpc (by decide) wBucket_edges.2.2.2.2.2.2
@@ -687,7 +689,7 @@ theorem page_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     show BinOp.apply .add .W64 ((Sym.load 15 0 8).eval (cPage.envAt c.k g st.data))
       (BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 (st.data.regs.get64 .rbx))
         (BitVec.ofNat 64 5)) = _
-    rw [load_of hb15 hw, hbx, off32, ofNat_toNat', add_apply]
+    rw [load_of hb15 hw, hbx, off32, ofNat_toNat', ProverX64V3Clmul.Trace.add_apply]
     rfl
   have e46 : gOf wPage_σ0 (cPage.envAt c.k g st.data) 46 = g 46 := by
     refine (sub_apply64 (bucketEnd.eval (cPage.envAt c.k g st.data)) _).trans ?_
@@ -703,7 +705,7 @@ theorem page_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       gOf wPage_σ0 (cPage.envAt c.k g st.data) 47 :=
     Env.base_eq (n := 32) (show (cCell.regions _)[15]? = _ from rfl)
   refine kC _ st' (hg.of_gOf (σ := wPage_σ0) (env := cPage.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cCell) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cCell) hL hg hA hm wPage_mem
     (rest := [(46, 40), (47, 32)]) (ro := [14, 15])
     (al := [(bucketEnd, 14, 40), (.bin .add .W64 (.var 85) (.var 86), 15, 0)]) (bd := [])
     rfl rfl rfl rfl (by decide) (by decide) hpc (by decide) wPage_edges wPage_cov rfl rfl
@@ -762,29 +764,29 @@ theorem cell_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the counts differ
-    exact fail hm rfl hpc wCell_edges.1 fun e ↦ absurd ((cond_ne32 hc.1).mp
+    exact fail hm wCell_mem.1 hpc wCell_edges.1 fun e ↦ absurd ((cond_ne32 hc.1).mp
       (congrArg (fun x : BitVec 64 ↦ x.toNat % 2 ^ 32) (hx.congr hy e).2.2.2)) (by decide)
   · -- the first lanes differ
-    exact fail hm rfl hpc wCell_edges.2.1 fun e ↦
+    exact fail hm wCell_mem.2.1 hpc wCell_edges.2.1 fun e ↦
       absurd ((cond_ne64 hc.1).mp (hx.congr hy e).1) (by decide)
   · -- the second lanes differ
-    exact fail hm rfl hpc wCell_edges.2.2.1 fun e ↦
+    exact fail hm wCell_mem.2.2.1 hpc wCell_edges.2.2.1 fun e ↦
       absurd ((cond_eqv (cond_c1 hc.1)).mp (hx.congr hy e).2.1) (by decide)
   · -- the third lanes differ
-    exact fail hm rfl hpc wCell_edges.2.2.2.1 fun e ↦
+    exact fail hm wCell_mem.2.2.2.1 hpc wCell_edges.2.2.2.1 fun e ↦
       absurd ((cond_eqv (cond_c2 hc.1)).mp (hx.congr hy e).2.2.1) (by decide)
   · -- equal: the head
     have heq : mm.cells (T.key i) = T.val i := hx.ext hy ((cond_ne64 hc.2.2.2.1).mpr rfl)
       ((cond_eqv (cond_c1 hc.2.2.1)).mpr rfl) ((cond_eqv (cond_c2 hc.2.1)).mpr rfl)
       ((cond_ne32 hc.2.2.2.2.1).mpr rfl) ((cond_state hxs hy.s hc.1).mpr rfl)
     exact kS _ _ st' (hg.of_gOf (σ := wCell_σ4) (env := cCell.envAt c.k g st.data) (by decide)
-      fun _ ↦ rfl) (scan_next (B := cScan) hL hg hA hm rfl
+      fun _ ↦ rfl) (scan_next (B := cScan) hL hg hA hm wCell_mem.2.2.2.2
       (rest := []) (ro := []) (al := []) (bd := []) rfl rfl rfl rfl (by decide) (by decide) hpc
       (by decide) wCell_edges.2.2.2.2.1 wCell_cov.2.2.2.2.1 rfl rfl
       (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil)
       (fun q hq ↦ absurd hq List.not_mem_nil) (hSc.pass B (hmc.trans heq) rfl rfl rfl rfl))
   · -- the states differ
-    exact fail hm rfl hpc wCell_edges.2.2.2.2.2 fun e ↦
+    exact fail hm wCell_mem.2.2.2.2 hpc wCell_edges.2.2.2.2.2 fun e ↦
       absurd ((cond_state hxs hy.s hc.1).mp (congrArg Cell.state e)) (by decide)
 
 /-! ## The loops -/
