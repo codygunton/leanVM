@@ -1,7 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Cuts
-public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadEntry
+public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadStep
+public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Free
 
 /-!
 # `segments::run`'s dispatch's preparation (x86-64): from the cut `Ready` to its template
@@ -113,14 +114,14 @@ theorem got_apart_wrs {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d
   intro v hv
   simp only [wrs, List.mem_cons, List.not_mem_nil, or_false] at hv
   rcases hv with rfl | rfl | rfl | rfl | rfl
-  · exact apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
+  · exact apart_of_not_inRange (by simp) (by decide) fun i hi hin ↦
       hgos l hl i hi (frame_scratchRet h hin)
-  · exact apart_of_not_inRange (by decide) (by decide) (hoff _ List.mem_cons_self)
-  · exact apart_of_not_inRange (by decide) (by decide)
+  · exact apart_of_not_inRange (by simp) (by decide) (hoff _ List.mem_cons_self)
+  · exact apart_of_not_inRange (by simp) (by decide)
       (hoff _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  · exact apart_of_not_inRange (by decide) (by decide)
+  · exact apart_of_not_inRange (by simp) (by decide)
       (hoff _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-  · exact apart_of_not_inRange (by decide) (by decide)
+  · exact apart_of_not_inRange (by simp) (by decide)
       (hoff _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         List.mem_cons_self))))
 
@@ -273,42 +274,46 @@ theorem at2_ready {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
       · rw [List.getElem?_eq_none (by simp; omega)] at hr'; cases hr'
     have hro : r ∈ cReady.ro := by
       rcases hown with ⟨rfl, -, -⟩ | ⟨rfl, -, -⟩ | ⟨rfl, -, -⟩ <;> decide
-    -- the facts of a region apart from the writable regions
+    -- a region apart from the writable regions is apart from the others it must be
+    have hapr : ∀ X : Region, (∀ v ∈ wrs c, Apart v.1 v.2 X.1 X.2) → ∀ r2 b2 n2, r2 ≠ r →
+        (cReady.regions g)[r2]? = some (b2, n2) → (r ∉ cReady.ro ∨ r2 ∉ cReady.ro) →
+        Apart X.1 X.2 b2 n2 := by
+      intro X hap r2 b2 n2 _ h2 hor
+      have hr2 : r2 ∉ cReady.ro := hor.resolve_left (not_not.mpr hro)
+      by_cases hlt : r2 < 13
+      · have hw : r2 ∈ wIdx := wIdx_of r2 hlt fun h ↦ hr2 (List.mem_append_left _ h)
+        rw [hRg, List.getElem?_append_left (by rw [baseRegions_length]; exact hlt)] at h2
+        exact apart_wIdx hap hw h2
+      · exfalso
+        apply hr2
+        rw [hRg, List.getElem?_append_right (by rw [baseRegions_length]; omega),
+          baseRegions_length] at h2
+        rcases (show r2 - 13 = 0 ∨ r2 - 13 = 1 ∨ r2 - 13 = 2 ∨ 3 ≤ r2 - 13 by omega) with
+          e | e | e | e
+        · have : r2 = 13 := by omega
+          subst this; decide
+        · have : r2 = 14 := by omega
+          subst this; decide
+        · have : r2 = 15 := by omega
+          subst this; decide
+        · rw [List.getElem?_eq_none (by simp; omega)] at h2; cases h2
     have key : ∀ (X : Region), Mapped d X.1 X.2 → NoWrap X.1 X.2 → X.2 = 8 →
-        (∀ v ∈ wrs c, Apart v.1 v.2 X.1 X.2) → r ∈ cReady.ro →
+        (∀ v ∈ wrs c, Apart v.1 v.2 X.1 X.2) →
         Mapped d X.1 X.2 ∧ NoWrap X.1 X.2 ∧
         (∀ r2 b2 n2, r2 ≠ r → (cReady.regions g)[r2]? = some (b2, n2) →
           (r ∉ cReady.ro ∨ r2 ∉ cReady.ro) → Apart X.1 X.2 b2 n2) ∧
         ∀ j < X.2, Out c (X.1 + BitVec.ofNat 64 j) ∨ c.m0.dmem.get? (X.1 + BitVec.ofNat 64 j) = none :=
-      fun X hm hnw h8 hap hro' ↦ ⟨hm, hnw, fun r2 b2 n2 _ h2 hor ↦ by
-        have hr2 : r2 ∉ cReady.ro := hor.resolve_left (not_not.mpr hro')
-        by_cases hlt : r2 < 13
-        · have hw : r2 ∈ wIdx := wIdx_of r2 hlt fun h ↦ hr2 (List.mem_append_left _ h)
-          rw [hRg, List.getElem?_append_left (by rw [baseRegions_length]; exact hlt)] at h2
-          exact apart_wIdx hap hw h2
-        · exfalso
-          apply hr2
-          rw [hRg, List.getElem?_append_right (by rw [baseRegions_length]; omega),
-            baseRegions_length] at h2
-          rcases (show r2 - 13 = 0 ∨ r2 - 13 = 1 ∨ r2 - 13 = 2 ∨ 3 ≤ r2 - 13 by omega) with
-            e | e | e | e
-          · have : r2 = 13 := by omega
-            subst this; decide
-          · have : r2 = 14 := by omega
-            subst this; decide
-          · have : r2 = 15 := by omega
-            subst this; decide
-          · rw [List.getElem?_eq_none (by simp; omega)] at h2; cases h2,
+      fun X hm hnw h8 hap ↦ ⟨hm, hnw, hapr X hap,
         fun j hj ↦ .inl (out_of_apart hL hnw hap (inRange_of_lt (by rw [h8]; decide) hj))⟩
-    rcases hown with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-    · exact key (gotAddr "memcpy", 8) hgw.1 hgnw rfl hwG hro
+    rcases hown with ⟨rfl, hb, rfl⟩ | ⟨rfl, hb, rfl⟩ | ⟨rfl, hb, rfl⟩ <;> rw [hb]
+    · exact key (gotAddr "memcpy", 8) hgw.1 hgnw rfl hwG
     · have h := key (bp + BitVec.ofNat 64 0, 8) (mapped_win hmB hW0)
-        (noWrap_win hnwB (by decide) hW0) rfl
-        (fun v hv ↦ apart_swap (apart_win hnwB (by decide) hW0 (apart_swap (hwB v hv)))) hro
+        (noWrap_win hnwB (by simp) hW0) rfl
+        (fun v hv ↦ apart_swap (apart_win hnwB (by simp) hW0 (apart_swap (hwB v hv))))
       simpa only [e0] using h
     · exact key (bp + BitVec.ofNat 64 (8 * L), 8) (mapped_win hmB hWL)
-        (noWrap_win hnwB (by decide) hWL) rfl
-        (fun v hv ↦ apart_swap (apart_win hnwB (by decide) hWL (apart_swap (hwB v hv)))) hro
+        (noWrap_win hnwB (by simp) hWL) rfl
+        (fun v hv ↦ apart_swap (apart_win hnwB (by simp) hWL (apart_swap (hwB v hv))))
 
 end
 
