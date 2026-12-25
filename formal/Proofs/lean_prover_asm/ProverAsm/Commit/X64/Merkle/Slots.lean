@@ -32,8 +32,8 @@ theorem Slots.frame {σ σ' : RtState} {d d' : MachineData} {box np : BitVec 64}
   obtain ⟨u, hu, hpw⟩ := h
   refine ⟨u, fun i hi => ?_, hpw⟩
   obtain ⟨hw1, hw2⟩ := hW i hi (u i) (hu i hi)
-  obtain ⟨hp, hun, hb, hz, hap, hnp⟩ := hu i hi
-  refine ⟨usizeAt_congr hp fun t ht => hs _ (hw1 t (by omega)), usizeAt_congr hun fun t ht => ?_, hb.keep hk,
+  obtain ⟨hp, hun, hb, hal, hz, hap, hnp⟩ := hu i hi
+  refine ⟨usizeAt_congr hp fun t ht => hs _ (hw1 t (by omega)), usizeAt_congr hun fun t ht => ?_, hb.keep hk, hal,
     bytesAt_congr hz fun t ht => hs _ (hw2 t (by simpa using ht)), hap, hnp⟩
   have := hs _ (hw1 (8 + t) (by omega))
   rwa [addr_add, ← Nat.add_assoc, ← addr_add] at this
@@ -215,6 +215,7 @@ theorem Slots.step {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env 
     (hd : d.dmem = env.mem0) (h : Slots σ0 m0 nl σ d box np j)
     (hw0 : wordOk S1 6 0 (.var 43) = true) (hw8 : wordOk S1 6 8 (.var 44) = true)
     (hun : (env.vars 44).toNat = unitsOf nl j) (hblk : Blk σ0 m0 σ (env.vars 43) (8 * unitsOf nl j))
+    (hal : (env.vars 43).toNat % 8 = 0)
     (hz : BytesAt d.dmem (env.vars 43) (List.replicate (8 * unitsOf nl j) 0))
     (hap : Apart (env.vars 43) (8 * unitsOf nl j) box (16 * (kOf nl + 1)))
     (hnp : Apart (env.vars 43) (8 * unitsOf nl j) np (32 * lenOf nl))
@@ -241,7 +242,7 @@ theorem Slots.step {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env 
     have h2 := ProverAsm.Bus.X64.word_of_usizeAt (hv i hi).ptr
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at h1 h2
     exact h1.symm.trans h2
-  refine Slots.snoc hv' hpw' ⟨?_, ?_, hblk, fun t ht => ?_, by unfold Apart; omega, hnp⟩ fun i hi => ?_
+  refine Slots.snoc hv' hpw' ⟨?_, ?_, hblk, hal, fun t ht => ?_, by unfold Apart; omega, hnp⟩ fun i hi => ?_
   · have := usize_write hm h6 (by decide) hw0 (n := (env.vars 43).toNat) rfl
     rwa [BitVec.add_zero] at this
   · have := usize_write hm h6 (by decide) hw8 (n := unitsOf nl j) hun

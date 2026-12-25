@@ -301,7 +301,7 @@ theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
       Mf pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem) :
     JStart rt σ0 T pool wp cell lanes sc m0 fun pin => JInst σ0 T sc lanes m0 (Mf pin) pin := by
   intro pin σ d hps
-  obtain ⟨hD, hk, ⟨hB, hfr, hpw⟩, hoff, hos, hnwo, -, -, -⟩ := id hps
+  obtain ⟨hD, hk, ⟨hB, hfr, hpw, -⟩, hoff, hos, hnwo, -, -, -⟩ := id hps
   refine ⟨rfl, hnwo, ⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
     builder0 lanes m0, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
     hM0 _ _ _ hps⟩
