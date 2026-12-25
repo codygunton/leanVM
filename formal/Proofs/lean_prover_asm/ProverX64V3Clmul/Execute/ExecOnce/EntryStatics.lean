@@ -11,8 +11,8 @@ from the end statements' premises (`ProveCorrectOn` and `ExecuteCorrectOn`: `Ima
 `EntryImg`). Everything here holds for both entries: `unit` is `1` for `leanvm_prover_prove`, `8` for
 `leanvm_prover_execute`. `ExecOnceStatics.frame` then carries it to `execute_once`'s call.
 
-- `execOnceRo_of_entry`: `execute_once`'s own part (`ExecOnceRo`), the "given twice" template's and the key
-  `DBG_PROF`'s bytes and their places, with no further premise;
+- `execOnceRo_of_entry`: `execute_once`'s own part (`ExecOnceRo`), the "given twice" template's, the key
+  `DBG_PROF`'s and `.LCPI475_0`'s bytes and their places, with no further premise;
 - `execOnceStatics_of_entry`: the whole, from the image and `EntryRoOpen`, the facts the image's premises do
   not give;
 - `execOnceStatics_of_entryPre`: both, from `EntryPre`.
@@ -46,7 +46,7 @@ open ProverX64V3Clmul.Execute.WalkMem
 def roAlign16 : List Label :=
   [".LCPI484_0", ".LCPI484_1", ".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0",
     ".LCPI747_0", ".LCPI520_0", ".LCPI502_0", ".LCPI502_1", ".LCPI502_2", ".LCPI276_0",
-    ".Lanon.607ba1a7bd7acfc380732952602b524f.14"]
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.14", ".LCPI475_0"]
 
 /-- The image aligns them to 16 (`tableAlign`). -/
 theorem roAlign16_table : ∀ l ∈ roAlign16, ProverAsm.Statement.tableAlign l = 16 := by
@@ -78,6 +78,9 @@ private theorem lookups_align : ∀ l ∈ lookupLabels, l ∈ roAlign16 := by
   decide +kernel
 
 private theorem argsConsts_align : ∀ t ∈ SegRun.Args.argsConsts, t.1 ∈ roAlign16 := by
+  decide +kernel
+
+private theorem insertPool_align : insertPoolLabel ∈ roAlign16 := by
   decide +kernel
 
 private theorem lcpi_align : lcpi0Label ∈ roAlign16 ∧ lcpi1Label ∈ roAlign16 := by
@@ -217,9 +220,10 @@ theorem segRunImage_cases {r : Region} (hr : r ∈ segRunImageRegions) :
 /-- Each region of `execute_once`'s own read-only data is a table of the image. -/
 theorem execOnceRo_ro {r : Region} (hr : r ∈ execOnceRoRegions) : InRo r := by
   simp only [execOnceRoRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl
+  rcases hr with rfl | rfl | rfl
   · exact inRo_table twiceTemplate_mem rfl (by decide +kernel)
   · exact inRo_table dbgProfKey_mem rfl (by decide)
+  · exact inRo_table insertPool_mem rfl (by decide)
 
 end Regions
 
@@ -277,8 +281,8 @@ section Entry
 variable {σ : RtState} {m : MachineData} {stackSize unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {objs : List Region}
 
-/-- **`execute_once`'s own read-only data at an entry**: the template's and the key `DBG_PROF`'s bytes, where
-they lie. -/
+/-- **`execute_once`'s own read-only data at an entry**: the template's, the key `DBG_PROF`'s and
+`.LCPI475_0`'s bytes, where they lie, and the constant's alignment. -/
 theorem execOnceRo_of_entry [Kraken.Labels] (hI : ImageData m)
     (h : EntryCtx σ m stackSize unit R buf cap objs) :
     ExecOnceRo σ m.dmem (stackRegion m stackSize) objs := by
@@ -287,6 +291,7 @@ theorem execOnceRo_of_entry [Kraken.Labels] (hI : ImageData m)
   exact
     { tmpl := (hI.1 _ twiceTemplate_mem).1
       key := (hI.1 _ dbgProfKey_mem).1
+      pool := ⟨(hI.1 _ insertPool_mem).1, align16 (hI.1 _ insertPool_mem) insertPool_align⟩
       noWrap := fun r hr ↦ (hP r hr).noWrap
       notOwned := notOwned_of_place hP
       offStack := fun r hr ↦ (hP r hr).offStack

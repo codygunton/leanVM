@@ -53,6 +53,10 @@ theorem dbgProfKey_mem : (dbgProfKeyLabel, dbgProfKey) ∈ proverRodata :=
 theorem twiceTemplate_mem : (twiceTemplateLabel, twiceTemplateBytes) ∈ proverRodata :=
   mem_constants (i := 8) rfl (by decide +kernel)
 
+/-- `execute_once`'s constant `.LCPI475_0` is a table of the image. -/
+theorem insertPool_mem : (insertPoolLabel, insertPoolBytes) ∈ proverRodata :=
+  mem_constants (i := 5) rfl (by decide +kernel)
+
 /-- `walk::<Mem>`'s product's lookups. -/
 theorem lcpi0_mem : (lcpi0Label, lcpi0Bytes) ∈ proverRodata := mem_constants5 (by decide +kernel)
 
