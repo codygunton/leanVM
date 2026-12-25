@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.GrowOneCopies
 public meta import ProverAsm.Runtime.X64.GrowOne
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne
+import ProverAsm.Heavy
 
 /-!
 # `primitives`' `RawVec<[[u8; 32]; 2]>::grow_one`

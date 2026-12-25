@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.Reserve
 public meta import ProverAsm.Runtime.X64.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveVerifier
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveVerifier
+import ProverAsm.Heavy
 
 /-!
 # `do_reserve_and_handle` of `verifier`, by its cuts

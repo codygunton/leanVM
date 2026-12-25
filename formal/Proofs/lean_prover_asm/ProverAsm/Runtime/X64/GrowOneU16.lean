@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.GrowOne
 public import ProverAsm.Runtime.X64.GrowOneSmall
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecGrowOne2
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecGrowOne2
+import ProverAsm.Heavy
 
 /-!
 # The verifier's `RawVec<u16>::grow_one`

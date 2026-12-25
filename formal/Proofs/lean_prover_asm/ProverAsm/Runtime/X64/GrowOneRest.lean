@@ -7,6 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Bus.LeafBlockGrowOne
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafBlockGrowOne
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormGrowOne
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormGrowOne
+import ProverAsm.Heavy
 
 /-!
 # The bus layout's copies of `RawVec<T>::grow_one`, and `keccak_gkr`'s `finish_grow`

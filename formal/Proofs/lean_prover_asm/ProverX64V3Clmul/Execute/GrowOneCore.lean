@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.GrowLoop
 public meta import ProverAsm.Runtime.X64.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteCellGrowOne
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteCellGrowOne
+import ProverAsm.Heavy
 
 /-!
 # `RawVec<Box<[Cell; PAGE]>>::grow_one` (x86-64)

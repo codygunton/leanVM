@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.X64.GrowOneCopies
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
+import ProverAsm.Heavy
 
 /-!
 # `finish_grow` of `pcs`, for an alignment of at most `8`, by its cuts

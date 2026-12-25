@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.GrowOne
 public meta import ProverAsm.Runtime.X64.GrowOne
 public import Bridge.ProverX64V3Clmul.Code.Runtime.GrowOneVerifier
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.GrowOneVerifier
+import ProverAsm.Heavy
 
 /-!
 # `verifier`'s `RawVec<usize>::grow_one`

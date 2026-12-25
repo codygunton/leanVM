@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne4
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne7
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne7
+import ProverAsm.Heavy
 
 /-!
 # `lean_vm_core`'s `RawVec<u32>::grow_one` and `RawVec<(u8, u32)>::grow_one`
