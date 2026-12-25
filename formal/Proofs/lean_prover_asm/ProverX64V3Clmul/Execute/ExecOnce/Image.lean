@@ -219,6 +219,7 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
   poolNeeds : ∀ b ∈ bl, ¬ E.needs m b
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
+  planHead : ∀ p, InRange (reg m .rsi) 8 p → ¬ σ.own p ∧ ¬ InRegions bl p ∧ (m.dmem.get? p).isSome
 
 /-- **The producer of `segments::run`'s precondition**: the image's data in the call's memory
 (`SegRunImage`), where they lie (`SegRunPlaced`) and the caller's state (`SegRunCaller`). -/
@@ -260,6 +261,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   poolReads := hC.poolReads
   poolNeeds := hC.poolNeeds
   stackLive := hC.stackLive
+  planHead := hC.planHead
   runRo := ⟨fun t ht ↦ ⟨hI.runRo t ht, hP.runRoBuf t ht⟩, hP.runRoOwn, hP.runRoApart⟩
   segRo := ⟨hI.segRo, hP.segRo, hI.groupPool⟩
 

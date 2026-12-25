@@ -232,6 +232,9 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
   poolNeeds : ∀ b ∈ bl, ¬ E.needs m b
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
+  /-- The plan's first word (its header's bytes `0` to `7`, beside the shared reads' `8` to `80`):
+  data memory, neither the runtime's nor the objects' blocks'. -/
+  planHead : ∀ p, InRange (reg m .rsi) 8 p → ¬ σ.own p ∧ ¬ InRegions bl p ∧ (m.dmem.get? p).isSome
   runRo : ProverAsm.Statement.TablesAt m (S + segRunFrame) runRoData ∧
     NotOwned σ (ProverAsm.Statement.tableRegions runRoData) ∧
     ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧
