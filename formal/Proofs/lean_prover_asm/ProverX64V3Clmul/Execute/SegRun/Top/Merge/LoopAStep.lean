@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 /-!
 # `merge`'s head in `segments::run` (x86-64): the copy loops, from `cAllocA` to `cSteps`
 
-`end.cursors` into `A` (`segments.rs:372`): from `cAllocA` (`HeadAP`, `allocA_step`) the run
+`end.cursors` into `A` (`segments.rs:372`): from `cAllocA` (`HeadAP`, `allocA_leaves`) the run
 stops on a null `A`, else it enters the vector loop (`cVecA`, `nn ≥ 8`) or the scalar loop
 (`cOneA`) at offset `0` (`allocA_loops`); each leaf of `wVecA` (eight entries) and `wOneA` (one)
 stores `start(b)`'s cursors (`store_entry`) and goes on (`LoopA.next`, `loopA_next`) or, all `nn`
@@ -101,7 +101,7 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     · exact absurd (hrax.symm.trans h0') hnz
     · rw [hrax]
   obtain ⟨hc, hd, -, -, -, -, -, -, h480, h256, -⟩ := hH0.pred
-  refine allocA_step hp hA hR (fun st' h8 hnz hm hso hpc ↦ ?_) (fun st' _ hnz hm hso hpc ↦ ?_)
+  refine allocA_leaves hp hA hR (fun st' h8 hnz hm hso hpc ↦ ?_) (fun st' _ hnz hm hso hpc ↦ ?_)
   · -- `cVecA`, offset `0`
     obtain rfl := xbA hnz
     have hσ : ∀ q ∈ wAllocA_σ1, 45 ≤ q.1 := by decide

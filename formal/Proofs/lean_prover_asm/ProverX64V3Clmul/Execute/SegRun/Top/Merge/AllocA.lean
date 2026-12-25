@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.LibcWitness.Heap
 # `merge`'s head in `segments::run` (x86-64): `wAllocA`, from `cAllocA` to the copy loops
 
 At `cAllocA` (`2259`, `HeadAP`) `__rust_alloc(8 nn, 8)` has returned `A` (RAX, ghost `70`). Its
-walk `wAllocA` stores `A` at the frame's word `128` and has three leaves (`allocA_step`):
+walk `wAllocA` stores `A` at the frame's word `128` and has three leaves (`allocA_leaves`):
 
 - `4967` when `A` is null: `raw_vec::handle_error`, a stop entry (`wStop4967_ok`), so the run
   stops (`stop_leaf_frame`, from `stop_frame`: the stop's walk from the frame `stopFr`);
@@ -162,7 +162,7 @@ theorem allocA_word128 {P : (Nat → BitVec 64) → MachineData → Prop} {g : N
 (`R` holds at a stop: `hR`); otherwise, with `nn` at the frame's word `224`, the machine is at
 `cVecA` for `nn ≥ 8` (`k1`) or `cOneA` for `nn < 8` (`k2`), `A ≠ 0`, memory as at `cAllocA` but
 the frame's word `128` (`limA`). -/
-theorem allocA_step (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
+theorem allocA_leaves (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
     {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
     {tb : Option GPowHdr} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64}
     {st : MachineState}
