@@ -134,7 +134,6 @@ theorem zE {E : Env} {j : Nat} :
       decide (E.vars j = 0#64) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
-  exact Iff.rfl
 
 /-- `32 h`, as `shl $5` forms it. -/
 theorem eval_h32 {E : Env} (h33 : E.vars 33 = BitVec.ofNat 64 h) (hlt : 32 * h < 2 ^ 64) :
@@ -145,7 +144,7 @@ theorem eval_h32 {E : Env} (h33 : E.vars 33 = BitVec.ofNat 64 h) (hlt : 32 * h <
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
     Nat.mod_eq_of_lt (by omega : h < 2 ^ 64),
     Nat.mod_eq_of_lt (by show h * 32 < 2 ^ 64; omega)]
-  show h * 32 = 32 * h
+  simp only [Width.bits]
   omega
 
 /-- **A word of the program** at a cut whose dirty range is the frame, as at the entry. -/
@@ -346,8 +345,8 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       (fun r b n hr i hi => (hm.kept_ro hA.wf) _ (hA.wf.mapped r b n hr i hi))
       (fun r b n hr i hi => ⟨fun h => hA.outer r b n hr (by simp [ok]) i hi (.inl h),
         fun h => hA.outer r b n hr (by simp [ok]) i hi (he.ok.scratch_out hrsp1 h), id⟩)
-    refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := calRet) (p := 10) (by decide),
-      fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, ?_⟩
+    refine ⟨hce, (fun x hx => by cases hx), fresh2_none (B := calRet) (p := 10) (by decide),
+      (fun q hq => by cases hq), (fun q hq => by cases hq), fun a ha => ?_, ?_⟩
     · rw [List.append_nil] at ha
       exact (frame_cov (A := ok) (B := calRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a ha).elim
         .inl fun h => .inr (.inl h)
@@ -464,8 +463,8 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       (fun r b n hr i hi => (hm.kept_ro hA.wf) _ (hA.wf.mapped r b n hr i hi))
       (fun r b n hr i hi => ⟨Fr.not_own_clean hrt1.own (p1_clean he rfl rfl hA hr) hi,
         fun h => hA.outer r b n hr (by simp [mal]) i hi (he.ok.scratch_out hrsp1 h), id⟩)
-    refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := malRet) (p := 10) (by decide),
-      fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, ?_⟩
+    refine ⟨hce, (fun x hx => by cases hx), fresh2_none (B := malRet) (p := 10) (by decide),
+      (fun q hq => by cases hq), (fun q hq => by cases hq), fun a ha => ?_, ?_⟩
     · rw [List.append_nil] at ha
       exact (frame_cov (A := mal) (B := malRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a
         ha).elim .inl fun h => .inr (.inl h)

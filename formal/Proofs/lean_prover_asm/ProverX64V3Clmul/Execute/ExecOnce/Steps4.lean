@@ -570,8 +570,8 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
               exact base_clean he (more := [(38, 32), (46, 4)]) rfl rfl hA (by omega) hr
           refine ⟨Fr.not_own_clean hrt1.own hcl hi, fun h => ?_, id⟩
           exact hcl.2.2 i hi (he.ok.scratch_out hrsp1 h))
-    refine ⟨hce, fun x hx => by cases hx, fresh2_none (B := mr2) (p := 10) (by decide),
-      fun q hq => by cases hq, fun q hq => by cases hq, fun a ha => ?_, ?_⟩
+    refine ⟨hce, (fun x hx => by cases hx), fresh2_none (B := mr2) (p := 10) (by decide),
+      (fun q hq => by cases hq), (fun q hq => by cases hq), fun a ha => ?_, ?_⟩
     · rw [List.append_nil] at ha
       exact (cov_heap (A := put) (B := mr2) (mA := [(38, 32), (46, 4)]) (mB := []) rfl rfl rfl rfl
         (by rfl) (r := 11) (n := 4) (fun b' sz hb' a h1 h2 => by
