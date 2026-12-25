@@ -579,7 +579,7 @@ theorem Call.MsgAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 f
 /-- The window's header and the tables survive a walk's writes. -/
 theorem Call.TabAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (ht : c.TabAt d.dmem) : c.TabAt d'.dmem :=
-  ht.congr fun q hq _ hsrc ↦ hs _ (Pre.not_walkW h17 h8 h (fun h1 ↦ hq.stk (scratch_ret h1)) hsrc)
+  ht.congr fun _ hq _ hsrc ↦ hs _ (Pre.not_walkW h17 h8 h (fun h1 ↦ hq.stk (scratch_ret h1)) hsrc)
 
 /-- **Inside the loop**, the memory survives a walk's writes. -/
 theorem Call.GPh.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
