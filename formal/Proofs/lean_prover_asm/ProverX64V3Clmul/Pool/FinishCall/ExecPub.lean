@@ -140,8 +140,8 @@ def cMany : SBool := (SBool.cmp .eq .W64 wBytes (.lit 24)).not
 frame. -/
 def jobMem : List Write :=
   [⟨3, 0, 8, .bin .add .W64 (.load 3 0 8) (.lit 1)⟩, ⟨3, 256, 8, .lit 0⟩, ⟨3, 384, 8, .lit 0⟩,
-    ⟨3, 128, 8, .lit 0⟩, ⟨3, 528, 8, .reg .rbx⟩, ⟨3, 520, 8, .label fixVt⟩, ⟨3, 512, 8, .ptr 0 712⟩,
-    ⟨3, 536, 4, .lit 1⟩, ⟨0, 88, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩]
+    ⟨3, 128, 8, .lit 0⟩, ⟨3, 528, 8, .reg .rbx⟩, ⟨3, 520, 8, .label ProverAsm.Runtime.fixVt⟩,
+    ⟨3, 512, 8, .ptr 0 712⟩, ⟨3, 536, 4, .lit 1⟩, ⟨0, 88, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩]
 
 theorem pL_eq : run code jt pubCuts 3735 lockS = some
     [⟨[(cPool, true)], pL.S0, .at 4456⟩,
@@ -420,7 +420,7 @@ def fixLock : LockCode where
   sW0 := 5111
   sLock := 4460
   lo := 80
-  vt := fixVt
+  vt := ProverAsm.Runtime.fixVt
   nS := .reg .rbx
   s0 := pL.S0
   s1 := pL.S1
