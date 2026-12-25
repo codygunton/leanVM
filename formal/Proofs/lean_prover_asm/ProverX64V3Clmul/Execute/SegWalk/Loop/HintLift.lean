@@ -562,7 +562,7 @@ omit [Kraken.Labels] in
 /-- **The taken parts after a pop**: the streams after in the taken streams' block at `d'`, each
 the old one but its cursor, their count kept; the bytecode counts kept; memory kept on the counts'
 block and the shared reads (the entries' slices, `K.entries_frame`, which `K.entries_next` carries
-to the new cursor). -/
+to the new cursor) and on each stream's first 16 bytes (its name, `StreamNameIn`). -/
 theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} {h' : SegHdrs}
     {tb' : Option GPowHdr} {rs' : Nat → RowTable} {r' : Run}
     (hsz : r'.streams.size = s.r.streams.size) (hcnt : r'.bytecodeCount = s.r.bytecodeCount)
@@ -570,11 +570,14 @@ theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} 
       StreamAt d' (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) r'.streams[i])
     (hnx : ∀ i (hi : i < r'.streams.size) (hi' : i < s.r.streams.size),
       r'.streams[i] = { s.r.streams[i] with next := r'.streams[i].next })
+    (hnm : ∀ i < s.r.streams.size, ∀ j < 16,
+      d'.get? (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) =
+        d.get? (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j))
     (hag : ∀ p, InRegions (s.hc.block 4) p ∨ c.K.reads p → d'.get? p = d.get? p) :
     TakenAt c (s.afterOp σ' mem' r' h' tb' rs') d' := by
-  obtain ⟨hsz0, hcap, hst0, hpc, hpl, hc0⟩ := h
+  obtain ⟨hsz0, hcap, hst0, hpc, hpl, hc0, hnm0⟩ := h
   refine ⟨by show r'.streams.size ≤ s.hs.cap.toNat; omega, hcap, fun i hi ↦ ⟨hst i hi, ?_⟩, hpc,
-    hpl, fun i hi ↦ ?_⟩
+    hpl, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
   · have hi1 : i < r'.streams.size := hi
     have hi' : i < s.r.streams.size := by omega
     have e : c.K.Entries d' (s.ent i) r'.streams[i] := by
@@ -588,6 +591,8 @@ theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} 
       exact (hc0 i hi2).of_agree fun j hj ↦
         hag _ (.inl (LoopEnv.VecHdr.inBlock (by omega) hj))
     exact e
+  · have hi1 : i < r'.streams.size := hi
+    exact (hnm0 i (by omega)).transfer (fun _ h ↦ h) (hnm i (by omega))
 
 end
 
@@ -726,6 +731,25 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
     have hX : ∀ p, X p → InRegions (s.hs.block 40) p := fun p hp ↦
       LoopEnv.VecHdr.inBlock_of (size := 40) hic
         (ProverX64V3Clmul.Hints.inRange_sub (o := 32) (by decide) hp)
+    -- Each stream's name (its first 16 bytes) is off the popped stream's cursor.
+    have hszc := H.taken.1
+    have hcap0 : s.hs.cap ≠ 0#64 := fun h0 ↦ by simp [h0] at hic
+    have hnwB : s.hs.ptr.toNat + 40 * s.hs.cap.toNat ≤ 2 ^ 64 :=
+      H.noWrap (Ctx.mem_regions_block (LS.hs_blocks
+        (show (s.hs.ptr, 40 * s.hs.cap.toNat) ∈ s.hs.block 40 by simp [VecHdr.block, hcap0])))
+    have hnX : ∀ {i j : Nat}, i < s.r.streams.size → j < 16 →
+        ¬ X (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) := by
+      intro i j hi hj hx
+      have e1 : (s.hs.ptr + BitVec.ofNat 64 (40 * i)).toNat = s.hs.ptr.toNat + 40 * i :=
+        ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
+      have e3 : (s.hs.ptr + BitVec.ofNat 64 (40 * sid)).toNat = s.hs.ptr.toNat + 40 * sid :=
+        ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
+      have e4 : (s.hs.ptr + BitVec.ofNat 64 (40 * sid) + 32#64).toNat =
+          (s.hs.ptr + BitVec.ofNat 64 (40 * sid)).toNat + 32 :=
+        ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by rw [e3]; omega)
+      exact not_inRange_of_apart' (by unfold NoWrap; rw [e1]; omega)
+        (by unfold NoWrap; rw [e4, e3]; omega) (by unfold Apart; rw [e1, e4, e3]; omega)
+        (ProverX64V3Clmul.Hints.inRange_off0 (n := 16) hj) hx
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hstep.live b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
     have hra := hn.rowsAt_of (hW3 hX) hstep.frame hstep.table hstep.tableHanded hlive
@@ -738,8 +762,10 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
       (fun p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr hx)) hra
       (fun _ hb ↦ by cases hb) hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp))
       (r' := r') (by rw [hfp']; exact hfp hk) hnf ⟨hst, hsz⟩ fun hag ↦
-        H.taken.popped hsz hcnt hstA hnx fun p hp ↦
-          hag p (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
+        H.taken.popped hsz hcnt hstA hnx
+          (fun i hi j hj ↦ hag _ (.inl ⟨LoopEnv.VecHdr.inBlock_of (size := 40) (by omega)
+            (ProverX64V3Clmul.Hints.inRange_off0 (show j < 40 by omega)), hnX hi hj⟩))
+          fun p hp ↦ hag p (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
       .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
   · exact .done _ (.inr hs)

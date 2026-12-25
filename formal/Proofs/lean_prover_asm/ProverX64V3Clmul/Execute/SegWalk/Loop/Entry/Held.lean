@@ -345,7 +345,10 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
       refine ⟨hle, E.hsCap, fun i hi ↦ ⟨LoopEnv.streamAt_of_agree (E.run.stream i hi) fun p hp ↦
           agB p (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks)
           (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hle) hp)),
-        K.entries_frame _ _ _ _ (E.entries i hi) agR⟩, hpcs, hk0le, fun i hi ↦ ?_⟩
+        K.entries_frame _ _ _ _ (E.entries i hi) agR⟩, hpcs, hk0le, fun i hi ↦ ?_,
+        fun i hi ↦ (E.names i hi).agree fun p hp ↦
+          agB p (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks)
+          (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hle) hp))⟩
       exact (E.run.count i hi).of_agree fun j hj ↦
         agB _ (LoopEnv.inRegions_mono (fun _ ↦ LS.hc_blocks)
           (LoopEnv.VecHdr.inBlock (Nat.lt_of_lt_of_le hi hpcs) hj))

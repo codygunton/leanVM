@@ -570,7 +570,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
   rw [BitVec.add_zero] at w0
   -- **The `Run`.**
   have hrunAt : RunAt st3.data.dmem c.ra s.hs s.ent s.hc s.pcs s.r := by
-    obtain ⟨hsz, hst, hst', hpc', -, hcnt⟩ := hT
+    obtain ⟨hsz, hst, hst', hpc', -, hcnt, -⟩ := hT
     refine ⟨w272, w276, w280, w264, ⟨w0, w8, w16, hsz⟩, fun i hi ↦ ?_, ⟨?_, ?_, ?_, hpc'⟩,
       fun i hi ↦ ?_⟩
     · exact LoopEnv.streamAt_of_agree (hst' i hi).1 fun p hp ↦ hblk3 (LoopEnv.inRegions_mono

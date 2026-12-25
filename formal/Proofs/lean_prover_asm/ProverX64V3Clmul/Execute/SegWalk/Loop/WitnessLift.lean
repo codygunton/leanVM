@@ -164,8 +164,9 @@ theorem streamBlock_ok (P : HintPre c s i n hp sp h sid m) {j : Nat} (hj : j < s
 /-- **A witness hint's precondition from the loop's** (`WitnessPre`, over `Ctx.hctx`): the
 handler's (`HintPre.toHandler`); R14 the stream, all 64 bits; the other copies of the program and
 the pc (`HintPre.locals2`); the run's streams in the taken streams' `Vec` (the fixed locals `824`
-and `480`, `TakenAt`), their entries `Vec<F192>`s on the shared reads (`K.entries_vec`); each
-stream's 40 bytes (`streamBlock_ok`); the shared reads off what the handler writes. -/
+and `480`, `TakenAt`), their entries `Vec<F192>`s on the shared reads (`K.entries_vec`) and their
+names (`TakenAt`'s `StreamNameIn`); each stream's 40 bytes (`streamBlock_ok`); the shared reads
+off what the handler writes. -/
 theorem HintPre.toWitness (P : HintPre c s i n hp sp h sid m) :
     WitnessPre (c.hctx s (hintAddr hp i) sid m) c.K.reads s.r s.hs.ptr s.ent := by
   have hn := P.on
@@ -178,6 +179,7 @@ theorem HintPre.toWitness (P : HintPre c s i n hp sp h sid m) :
         hn.slots.1 (480, 8, s.r.streams.size) (by simp [slotWords]),
         fun j hj ↦ (H.taken.2.2.1 j hj).1⟩
       entries := fun j hj ents he k hk ↦ c.K.entries_vec _ _ _ _ (H.taken.2.2.1 j hj).2 he k hk
+      names := fun j hj ↦ H.taken.2.2.2.2.2.2 j hj
       block := fun hsid ↦ streamBlock_ok P hsid
       others := fun j hj _ ↦ streamBlock_ok P hj
       spNoWrap := ?_

@@ -10,9 +10,9 @@ import Mathlib.Tactic.IntervalCases
 - `faultTag_pop`, `popStream_err`: a stream's pop fails with a `Witness` fault (tag `5`);
 - `EntryVecAt.transfer`: an entry's `Vec<F192>` on more reads, in memory that agrees on the reads;
 - `pop_fail`: over a `PopCode`, the model's pop failing with `f`, the call (`PopFailHoleOk`, on the
-  shared reads and the stream's 40 bytes: the entry at the cursor, the three templates) returns
-  at `popRet` with `PFail`: the fault in the result at `ro(%rsp)` (`FaultAt`), the machine stepped
-  from the entry handing out the blocks of its message;
+  shared reads and the stream's 40 bytes: the entry at the cursor, the stream's name, the three
+  templates) returns at `popRet` with `PFail`: the fault in the result at `ro(%rsp)` (`FaultAt`),
+  the machine stepped from the entry handing out the blocks of its message;
 - `fail_err`: from there `ExecError::new` of the fault (`ErrStep.err_callCore`), back at `errP`;
 - `pop_exit`, `fail_exit`: `WitnessStack`'s error exit 9849 from its `errP` (9734).
 -/
@@ -142,8 +142,8 @@ theorem scratchRet_W (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8
 
 /-- **The pop's call, failing**: the model's pop failing with `f`; `Stream::pop`'s failing call
 (`PopFailHoleOk`, on the shared reads and the stream's 40 bytes) returns at `popRet` with `PFail`,
-or stops. Its precondition's entry and templates come from `WitnessPre` (`entries`) and the strings
-`ExecError::new` reads beside them (`PieceCore.errConsts`, `popTemplates`). -/
+or stops. Its precondition's entry, name and templates come from `WitnessPre` (`entries`, `names`)
+and the strings `ExecError::new` reads beside them (`PieceCore.errConsts`, `popTemplates`). -/
 theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
     (hl : len < 2 ^ 32) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH Q.chk (PC c r sp b len s0) g st)
@@ -191,6 +191,8 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
       streamAt_of_agree (H.streams.stream c.sid hsid) hagB, ?_, fun q hq ↦ .inr (inRange_off0 hq),
       fun ents he hn ↦ (H.entries c.sid hsid ents he _ hn).transfer (fun _ h ↦ .inl h)
         fun p hp ↦ hag p (.inl hp),
+      (H.names c.sid hsid).transfer (fun _ h ↦ .inl h)
+        fun i hi ↦ hag _ (.inr (inRange_off0 (show i < 40 by omega))),
       (H.toPieceCore.errConstsAt_stepO hop1 hr1 fun _ _ ↦ rfl).popTemplatesAt,
       fun p hp ↦ ?_⟩
     · rw [List.mem_singleton.1 hx] at hin

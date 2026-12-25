@@ -14,6 +14,7 @@ public import ProverAsm.Model.Execute.Plan
 public import ProverAsm.Model.Execute.CountBound
 public import ProverAsm.Model.Segments.CountBound
 public import ProverAsm.Heavy
+public import ProverX64V3Clmul.Hints.Words
 
 /-!
 # The segment worker: its contract and its callees' (x86-64)
@@ -63,6 +64,31 @@ def EntryVecAt (reads : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (vs : 
     NoWrap h.ptr (24 * vs.length) ∧ ∀ v (hv : v < vs.length),
       WordE d (h.ptr + BitVec.ofNat 64 (24 * v)) vs[v] ∧
         ∀ q < 24, reads (h.ptr + BitVec.ofNat 64 (24 * v) + BitVec.ofNat 64 q)
+
+/-- **A stream's name at `a`, on the reads `reads`**: the `&str` in the stream's first 16 bytes (the
+pointer `q` at `0`, the length `sl` at `8`, below `2 ^ 63`), its `sl` bytes not wrapping and
+read. `Stream::pop`'s failing paths format it (`PopFailPre`). -/
+def StreamNameIn (reads : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) : Prop :=
+  ∃ q sl : Nat, WordAt d a 8 q ∧ WordAt d (a + 8#64) 8 sl ∧ sl < 2 ^ 63 ∧
+    NoWrap (BitVec.ofNat 64 q) sl ∧ ∀ j < sl, reads (BitVec.ofNat 64 q + BitVec.ofNat 64 j)
+
+/-- **A stream's name stays** on more reads, in memory that agrees on the stream's first 16
+bytes. -/
+theorem StreamNameIn.transfer {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64}
+    (h : StreamNameIn R d a) (hR : ∀ p, R p → R' p)
+    (hag : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    StreamNameIn R' d' a := by
+  obtain ⟨q, sl, hq, hsl, hlt, hnw, hrd⟩ := h
+  refine ⟨q, sl, hq.of_agree fun i hi ↦ hag i (by omega), hsl.of_agree fun i hi ↦ ?_, hlt, hnw,
+    fun j hj ↦ hR _ (hrd j hj)⟩
+  rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hag _ (by omega)
+
+/-- **A stream's name stays** in memory that agrees on the stream's 40 bytes. -/
+theorem StreamNameIn.agree {R : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64}
+    (h : StreamNameIn R d a) (hag : ∀ p, InRange a 40 p → d'.get? p = d.get? p) :
+    StreamNameIn R d' a :=
+  h.transfer (fun _ h ↦ h) fun _ hi ↦ hag _ (ProverX64V3Clmul.Hints.inRange_off0 (by omega))
 
 end
 
@@ -394,6 +420,13 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The plan's hints ones the code computes as the model does, none a print hint (`PlanWF`,
   `Compiled.Good.planNew_noPrint` of the statement's input), as `WalkMemPre.planWF`. -/
   planWF : PlanWF plan
+  /-- Each stream's name (`StreamNameIn`, the `&str` in its first 16 bytes) on the shared reads, for
+  the run's streams' `Vec` `hs` at its entry: `Stream::pop`'s failing paths format it
+  (`PopFailPre`). Its source is the plan's hints' names (`ExecOnce.HintNameAt`), which `Plan::new`
+  copies into the streams and the worker into its copy of them. -/
+  names : ∀ hs es hc pcs, RunAt m.dmem (reg m .rcx) hs es hc pcs x.2.1 →
+    ∀ i < x.2.1.streams.size,
+      SegWalk.StreamNameIn K.reads m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i))
   /-- A table of the segment of bucket mask `0` (the seeds at `88`, the overlay at `120`, the
   links at `152`, the cache at `192`; the mask at `+ 8`) is hashbrown's static empty table: its
   control pointer the static empty group, which no table owns and the walk's inserts replace
