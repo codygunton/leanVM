@@ -143,7 +143,8 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
   refine .done _ ⟨e1, e2, σ', bl, tb0, tb, ht0, ht1, hst,
     ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2⟩,
     hm.df.trans hdf, ?_, (fun c' h1 h2 ↦ hb'.done c' h1 (by omega)), fun b ↦ ?_,
-    fun b hb hn ↦ ?_, fun b hbt hb0 ↦ ?_, hb'.rt.hole⟩
+    fun b hb hn ↦ ?_, fun b hbt hb0 ↦ ?_, hb'.rt.hole,
+    fun c' h1 h2 b hbc ↦ ?_⟩
   · refine hb'.frame.mono fun q h ↦ ?_
     rcases h with (h | h) | h | ⟨c', h1, h2, h⟩ | h
     · exact .inl h
@@ -186,6 +187,22 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
       rw [Option.isNone_iff_eq_none.mp h] at this
       exact absurd this (by decide)
     · exact h
+  · -- an output's blocks are fresh (handed out from the entry) and apart from the table's
+    have hbk : b ∈ doneBlocks bl c.lo c.hi := mem_doneBlocks.mpr (.inl ⟨c', h1, by omega, hbc⟩)
+    have hmem : b ∈ σ'.live := (hb'.rt.live b).mpr (.inl hbk)
+    have hpos : 0 < b.2 := (hb'.rt.at'.2.1.2.2 b hmem).2.2.2.2.1
+    have hself : InRange b.1 b.2 b.1 := by unfold InRange; simpa using hpos
+    refine ⟨fun hb0 ↦ ?_, fun hbt ↦ ?_⟩
+    · have hla0 := he.rt.2.2.1
+      have hh := hb'.rt.handed b hbk
+      rcases (hh.2.2 0 hpos).1 with h | h | h
+      · exact hla0.1 b hb0 0 hpos h
+      · have := (hla0.2.2 b hb0).1 0 hpos
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        exact absurd this (by decide)
+      · exact h
+    · exact hb'.tabApart b.1 ⟨b, mem_segBlocks.mpr ⟨c', h1, by omega, hbc⟩, hself⟩
+        ⟨b, by rw [hnew]; exact hbt, hself⟩
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The writes of a leaf an `edgeOk2` checks. -/

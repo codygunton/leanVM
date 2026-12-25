@@ -893,7 +893,8 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ (∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c) ∨
       b ∈ Hints.tableNew tb tb') ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → Handed (S + workerFrame) σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-    (∀ b ∈ Hints.tableNew tb tb', b ∉ σ.live) ∧ HoleKept m m'
+    (∀ b ∈ Hints.tableNew tb tb', b ∉ σ.live) ∧ HoleKept m m' ∧
+    (∀ c, lo ≤ c → c < hi → ∀ b ∈ bl c, b ∉ σ.live ∧ b ∉ Hints.tableNew tb tb')
 
 /-- **Room for every segment's walk**, at the worker's entry `m`: each segment `c` of `lo..hi`
 starts (`segMachine`'s `init`) with room for its count bumps (`CountsRoom`), as `walk::<Segment>`
