@@ -179,6 +179,16 @@ jobs:
           Bridge/rustc_prover/ingest/wrappers.sh --check
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
+      # As `check-all.sh`: the contracts state the read-only data their entries read, with the labels, alignments, bytes,
+      # vtable slots and jump-table targets of the assembly that the step before wrote, and that check fails on each
+      # mutant. It reads the tables from `dump-tables` and from the modules the steps before built.
+      - name: Check the contracts' read-only data against the prover pin's assembly
+        if: inputs.targets == ''
+        working-directory: formal
+        run: |
+          (cd Proofs/lean_prover_asm && lake build dump-tables)
+          report=$(mktemp)
+          Bridge/rustc_prover/ingest/rodata.sh --check --mutation-tests > "$report" || { cat "$report"; exit 1; }
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a flipped byte of the known answers, and a changed statement that still elaborates
       # against its proofs. A hypothesis that no proof uses is listed there as one.
