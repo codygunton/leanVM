@@ -305,6 +305,35 @@ theorem forall₂_map_self {α β : Type} {R : α → β → Prop} (f : β → �
 /-- The tables' blocks of a layout, as this model's. -/
 abbrev tableBlocks (bs : List BusBlock) : List Block := bs.map fun b ↦ ofLayoutBlock (ProverAsm.Model.Layout.blockOf b)
 
+/-- **`build_leaves` on a layout the verifier builds computes `busFast`'s leaves**, on the prover's `210` columns and
+a stacked bytecode whose first three slots are zero, at any fingerprint `(w, β)`. -/
+theorem buildLeaves_busFast_layout {bytecode : List K} {logMemory : Nat} {rows : List Nat} {layout : Layout}
+    (hbl : buildLayout bytecode logMemory rows = some layout) {cols : Array (Array K)} (hsize : cols.size = 210)
+    (hlen : layout.bytecode.length = 2 ^ layout.logBytecode * 2 ^ busBits)
+    (hzero : ∀ i < 3 * 2 ^ layout.logBytecode, layout.bytecode.getD i 0 = 0) (w : List E) (β : E) {s : Nat}
+    (hs : s < 3) :
+    let L := (busLeaves layout cols w β).getD s #[]
+    let out := buildLeaves (balanceSides layout (tableBlocks layout.push) (tableBlocks layout.pull)
+      (tableBlocks layout.count) w β) cols (publicCols layout.bytecode.toArray) s
+    let n := out.values.size
+    (∀ p < n, out.values[p]? = some (some (L.getD p 1))) ∧ (∀ p, n ≤ p → L.getD p 1 = 1) ∧
+      out.fours.size = (n + 3) / 4 ∧
+      (∀ q < (n + 3) / 4, out.fours[q]? = some (some (target4 (fun p ↦ L.getD p 1) q))) ∧
+      out.sixteens.size = (n + 15) / 16 ∧
+      (∀ q < (n + 15) / 16, out.sixteens[q]? = some (some (target4 (target4 (fun p ↦ L.getD p 1)) q))) ∧
+      (∀ r ∈ out.ones, ∀ p, r.1 ≤ p → p < r.2 → L.getD p 1 = 1) ∧ out.ones.Pairwise (fun a b ↦ a.1 ≤ b.1) := by
+  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hbl
+  have hmem : ∀ b ∈ layout.push ++ layout.pull ++ layout.count,
+      b ∈ (busBlocks layout.tableLogHeights rows).1 ++ (busBlocks layout.tableLogHeights rows).2.1 ++
+        (busBlocks layout.tableLogHeights rows).2.2 := by
+    rw [hB]; exact fun b hb ↦ hb
+  have hyp := fun b hb ↦ (ofLayout_blockOf b).symm ▸
+    tableHyp_blockWith layoutCoordRs_ok cols (publicCols layout.bytecode.toArray) hsize (hmem b hb)
+  refine buildLeaves_busFast layout cols w β _ _ _ (by omega) (by rw [hlen, Nat.mul_comm]) hzero
+    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
+    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
+    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb])) hs
+
 /-- **`build_leaves` on the prover's witness computes `busFast`'s leaves**: for `witness? prog input t
 = some W`, at any fingerprint `(w, β)`, tree `s` of `build_leaves` on `W`'s layout (`layout_of`'s
 blocks, `balanceSides`) and columns holds `busFast`'s `L_s`. -/
@@ -319,20 +348,10 @@ theorem buildLeaves_busFast_witness {prog : LeanIsaProgram} {input : PublicInput
       (∀ q < (n + 3) / 4, out.fours[q]? = some (some (target4 (fun p ↦ L.getD p 1) q))) ∧
       out.sixteens.size = (n + 15) / 16 ∧
       (∀ q < (n + 15) / 16, out.sixteens[q]? = some (some (target4 (target4 (fun p ↦ L.getD p 1)) q))) ∧
-      (∀ r ∈ out.ones, ∀ p, r.1 ≤ p → p < r.2 → L.getD p 1 = 1) ∧ out.ones.Pairwise (fun a b ↦ a.1 ≤ b.1) := by
-  obtain ⟨⟨logMemory, hbl⟩, hsize⟩ := witness_build h
-  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hbl
-  have hmem : ∀ b ∈ W.layout.push ++ W.layout.pull ++ W.layout.count,
-      b ∈ (busBlocks W.layout.tableLogHeights W.rows).1 ++ (busBlocks W.layout.tableLogHeights W.rows).2.1 ++
-        (busBlocks W.layout.tableLogHeights W.rows).2.2 := by
-    rw [hB]; exact fun b hb ↦ hb
-  have hyp := fun b hb ↦ (ofLayout_blockOf b).symm ▸
-    tableHyp_blockWith layoutCoordRs_ok W.cols (publicCols W.layout.bytecode.toArray) hsize (hmem b hb)
-  refine buildLeaves_busFast W.layout W.cols w β _ _ _ (by omega)
-    (by rw [Bus.Balance.witness_bytecode_length h, Nat.mul_comm]) (Bus.Balance.witness_bytecode_zero h)
-    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
-    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
-    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb])) hs
+      (∀ r ∈ out.ones, ∀ p, r.1 ≤ p → p < r.2 → L.getD p 1 = 1) ∧ out.ones.Pairwise (fun a b ↦ a.1 ≤ b.1) :=
+  let ⟨⟨_, hbl⟩, hsize⟩ := witness_build h
+  buildLeaves_busFast_layout hbl hsize (Bus.Balance.witness_bytecode_length h) (Bus.Balance.witness_bytecode_zero h)
+    w β hs
 
 /-! ## `layout_of`'s sides -/
 
