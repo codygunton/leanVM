@@ -795,25 +795,20 @@ theorem wOk_ww {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (h
     wPg 2 q →
     ¬ WorkerR wwKit wS wPred wBs wkE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
       (reg (wwm hi) .rdx).toNat wPg 2 q ∧
-    ¬ wσ.own q ∧ ¬ scratchRet (wwm hi) (S + workerFrame) q ∧
-    (∀ b ∈ wσ.live, (∃ i < 2, b.1 = wPg i) ∨ ¬ InRange b.1 b.2 q) := by
+    ¬ wσ.own q ∧ ¬ scratchRet (wwm hi) (S + workerFrame) q := by
   rw [wwm_lo, wwm_hi hhi]
   intro q hw
   have hl := workerW_loc hhi hw
   have hz : 0x20000000 ≤ q.toNat ∧ q.toNat < 0x40000000 := by
     rcases hl with h | ⟨k, hk, -, h1, h2⟩ <;> waddr
-  refine ⟨fun hr ↦ ?_, (zone_ok (hi := hi) hS hz).1, (zone_ok (hi := hi) hS hz).2, fun b hb ↦ .inr fun hin ↦ ?_⟩
-  · rcases hl with h | ⟨k, hk, ho, h1, h2⟩ <;>
-      rcases workerR_loc hhi hr with h' | h' | h' | ⟨k', hk', ho', h1', h2'⟩ <;>
-      first
-        | waddr
-        | (have := inBlk_toNat h'; waddr)
-        | (have : k ≠ k' := fun e ↦ by rw [e, ho'] at ho; exact Bool.false_ne_true ho
-           omega)
-  · obtain ⟨k, hk, rfl⟩ := mem_wBl hb
-    have := blkSize_le hk
-    have := toNat_of_inRange (by waddr) hin
-    waddr
+  refine ⟨fun hr ↦ ?_, (zone_ok (hi := hi) hS hz).1, (zone_ok (hi := hi) hS hz).2⟩
+  rcases hl with h | ⟨k, hk, ho, h1, h2⟩ <;>
+    rcases workerR_loc hhi hr with h' | h' | h' | ⟨k', hk', ho', h1', h2'⟩ <;>
+    first
+      | waddr
+      | (have := inBlk_toNat h'; waddr)
+      | (have : k ≠ k' := fun e ↦ by rw [e, ho'] at ho; exact Bool.false_ne_true ho
+         omega)
 
 theorem wGot_ww {hi : Nat} (hhi : hi ≤ 1) : ∀ l ∈ runtimeSyms, ∀ i < 8,
     ¬ WorkerW wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2

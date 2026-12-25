@@ -404,7 +404,7 @@ runtime may hand out. -/
 theorem stack_apart (he : c.Entry) {q : BitVec 64} (hq : scratchRet c.m0 (c.S + workerFrame) q) :
     ¬c.W q ∧ ¬WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q ∧
       ¬c.fr.Heapish q :=
-  ⟨fun hw ↦ (he.wOk q hw).2.2.1 hq, fun hr ↦ (he.rOk q hr).2.2 hq,
+  ⟨fun hw ↦ (he.wOk q hw).2.2 hq, fun hr ↦ (he.rOk q hr).2.2 hq,
     fun hh ↦ he.ok.not_scratchRet_of_heapish hh hq⟩
 
 /-- **A byte on the worker's stack is off the done segments' footprint.** -/

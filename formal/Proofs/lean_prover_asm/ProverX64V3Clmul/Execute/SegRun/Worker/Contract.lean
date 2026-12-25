@@ -641,7 +641,7 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   group's address and zeros, the constants their bytes (`workerConsts`), `Prediction::args`' 16-aligned, the static empty
   group apart from the seeds' rehash's pool;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
-  the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
+  the stack, the runtime's memory and its GOT slots; a segment's
   own cells apart from the slots and from the other segments' own cells; the slots below
   `2 ^ 63`. -/
 structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
@@ -726,8 +726,7 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
       ¬ OwnCells (seg0 s p bs c') pg n q
   wOk : ∀ q, WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     ¬ WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q ∧
-    ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q ∧
-    (∀ b ∈ σ.live, (∃ i < n, b.1 = pg i) ∨ ¬ InRange b.1 b.2 q)
+    ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8,
     ¬ WorkerW s p bs E.base (reg m .rsi).toNat (reg m .rdx).toNat pg n (gotAddr l + BitVec.ofNat 64 i)
   slotsLow : E.base.toNat + outBytes * bs.length < 2 ^ 63

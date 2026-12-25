@@ -214,7 +214,7 @@ theorem read_notW {q : BitVec 64}
 
 /-- A byte of the frame the worker does not write outside it. -/
 theorem frame_notW {i : Nat} (hi : i < workerFrame + 8) : ¬c.W (c.fr.base + BitVec.ofNat 64 i) :=
-  fun hw => (he.wOk _ hw).2.2.1 (he.ok.frame_scratch (inRange_of_lt _ hi))
+  fun hw => (he.wOk _ hw).2.2 (he.ok.frame_scratch (inRange_of_lt _ hi))
 
 /-- A byte of a runtime's GOT slot the worker does not write. -/
 theorem got_notW {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :

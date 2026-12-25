@@ -485,7 +485,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
         fun k hk hr hof hin ↦
           (workerR_safe he (.inr (.inr ⟨cc, hlo, hhi, k, hk, hr, hof, hin⟩))).not_heapish hH⟩
     · have hw : c.W p := .inr ⟨cc, hlo, hhi, hc⟩
-      obtain ⟨hnR, hno, hns, -⟩ := he.wOk p hw
+      obtain ⟨hnR, hno, hns⟩ := he.wOk p hw
       have hnh := nh (he.wMapped p hw) hno
       exact ⟨fun ho ↦ hnh (hmid.rt.own p ho), fun hs ↦ hns (he.ok.scratch_sub hrsp hs),
         fun hk ↦ hnR (.inr (.inl hk)),
@@ -512,7 +512,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       omega
     · rw [he'] at hs
       exact ((hhand b (hbl b hb)).2.2 j hj).2.2 hs
-    · exact (he.wOk _ (.inr ⟨cc, hlo, hhi, hc⟩)).2.2.1 hs
+    · exact (he.wOk _ (.inr ⟨cc, hlo, hhi, hc⟩)).2.2 hs
   · -- objsMapped: the frame's objects
     have M : ∀ {o n : Nat}, o + n ≤ frameSize + 8 → Mapped d.dmem (c.fw o) n := fun h i hi ↦ by
       rw [fb_add]

@@ -235,7 +235,7 @@ theorem own_facts (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi) 
   have hw : c.W (cellAddr c.pg k + BitVec.ofNat 64 i) :=
     .inr ⟨cc, h1, h2, k, hk, ho, inRange_of_lt _ hi⟩
   have hm := he.wMapped _ hw
-  obtain ⟨-, hown, hscr, -⟩ := he.wOk _ hw
+  obtain ⟨-, hown, hscr⟩ := he.wOk _ hw
   refine ⟨hm, fun h ↦ h.elim hown fun h ↦ ?_, hscr⟩
   unfold Unm at h
   rw [Option.isNone_iff_eq_none.mp h] at hm
@@ -256,9 +256,9 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
       unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm), hscr⟩
   rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK | hT | hR
   · have hw : c.W q := .inl ⟨c', h1, by omega, hs⟩
-    exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2.1
+    exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2
   · have hw : c.W q := .inr ⟨c', h1, by omega, owned_own he h1 (by omega) ho⟩
-    exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2.1
+    exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2
   · have hb' : b ∈ xb ++ doneBlocks bl c.lo cc := List.mem_append_right _ hbm
     obtain ⟨i, hi, rfl⟩ := inRange_addr hin
     obtain ⟨hmap, -, hh⟩ := hrt.handed b hb'

@@ -55,7 +55,7 @@ theorem slot_clean (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi)
   obtain ⟨e, hlt⟩ := slot_toNat he h2
   refine Fr.clean_of_bytes (by unfold NoWrap; rw [e]; unfold outBytes at *; omega) fun i hi ↦ ?_
   have hw := slot_W h1 h2 (inRange_of_lt _ hi)
-  exact ⟨he.wMapped _ hw, (he.wOk _ hw).2.1, (he.wOk _ hw).2.2.1⟩
+  exact ⟨he.wMapped _ hw, (he.wOk _ hw).2.1, (he.wOk _ hw).2.2⟩
 
 /-- A byte of segment `cc`'s slot is not the worker's outer memory. -/
 theorem slot_notOut (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi) {i : Nat}
