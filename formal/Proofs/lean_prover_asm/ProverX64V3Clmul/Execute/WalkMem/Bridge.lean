@@ -507,7 +507,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
       d'.get? p = d.get? p := fun hl p hp ↦ hag p (.inr (.inl (inRegions_mono hl hp)))
   have hsub : ∀ {o N : Nat} {p : BitVec 64}, o + N ≤ 744 → InRange (a + BitVec.ofNat 64 o) N p →
       d'.get? p = d.get? p := fun hN hp ↦ hA _ (inRange_sub hN hp)
-  obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinked, hgen,
+  obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinksLt, hgen,
     hpt, ⟨lvh, hlvh, hlv⟩⟩ := H
   have hlv' : ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 → ∃ v : VecHdr,
       VecHdrAt d (linkBucket hm.ctrl i + 8#64) v (hm.t.val i).length ∧ ∀ b ∈ v.block 4, b ∈ hm.lv :=
@@ -525,7 +525,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
     WordAt.of_agreeIn (o := 736) hused (by decide) hA, hle,
     wordAt_of_agree0 hcounts (le_refl _) fun p hp ↦ hag p (.inl (.inr hp))⟩, hg.of_agree fun p hp ↦ ?_, hinv,
     ⟨VecHdrAt.of_agree hrd fun p hp ↦ hsub (o := 24) (by decide) hp,
-      fun i hi ↦ (hrds i hi).of_agree fun j hj ↦ ?_⟩, hfresh, hlinked,
+      fun i hi ↦ (hrds i hi).of_agree fun j hj ↦ ?_⟩, hfresh, hlinksLt,
     genTableAt_of_agree hgen (fun p hp ↦ hsub (o := 696) (by decide) hp)
       (fun p hp ↦ hag p (.inr (.inr (.inl hp)))) hbk, hpt,
     ⟨lvh, hlvh, fun i hi hf ↦ ⟨VecHdrAt.of_agree (hlv i hi hf).1 fun p hp ↦ hbk p ⟨i, hi, hf,

@@ -167,10 +167,10 @@ def pageWords : List (Nat × Nat) :=
 def pageByte (q : Nat) : UInt8 := if q < 64 then wordsByte pageWords q else 0
 
 /-- The nonzero words of blocks `6` to `10`, by heap offset: the page table's pointer, the links'
-bucket `1` (key `1`, its `Vec<u32>`'s capacity, pointer and length), the link (cell `2`), the
+bucket `1` (key `1`, its `Vec<u32>`'s capacity, pointer and length), the link (cell `1`), the
 unwritten read (cell `1`), the stream's entries' slice (pointer and length; its cursor `0`). -/
 def blkWords : List (Nat × Nat) :=
-  [(0xC20, blkAddr 11), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 2),
+  [(0xC20, blkAddr 11), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 1),
     (0x1220, 1), (0x1430, entA), (0x1438, 1)]
 
 /-- The heap's byte `o`: the bump word, the page, each block's size word below it, the strides' one

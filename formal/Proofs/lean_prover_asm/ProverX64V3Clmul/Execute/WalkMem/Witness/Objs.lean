@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Witness.Layout
 The state the witness's walk starts from, in `wmem`:
 
 - the `Mem` at `memA` (`wMem`): one page (`pageA`), its cell `0` written (`wCell0`), cell `1`
-  linked, the rest unwritten, `used` `2`, `counts` `1`; one link, cell `1` to cell `2`, in a
+  linked, the rest unwritten, `used` `2`, `counts` `1`; one link, cell `1` to itself, in a
   four-bucket links' table (`wLinks`, bucket `1`, control bytes at `ctrlA`); cell `1` read
   unwritten; its g-power table `wGPow` (one stride, `first[i] = g^i`, both indices `Index.new`);
   its blocks `wHm`;
@@ -48,8 +48,8 @@ def wCell0 : Cell := ⟨.ofLimbs (K.ofBits 5) (K.ofBits 7) (K.ofBits 11), 0, .wr
 def wCells (c : Nat) : Cell :=
   if c = 0 then wCell0 else if c = 1 then { Cell.unwritten with state := .linked } else Cell.unwritten
 
-/-- The links: cell `1`'s, to cell `2`. -/
-def wLinksF (k : Nat) : List Nat := if k = 1 then [2] else []
+/-- The links: cell `1`'s, to itself. -/
+def wLinksF (k : Nat) : List Nat := if k = 1 then [1] else []
 
 def wMem : Mem GPow := ⟨wCells, 1, 2, 1, wLinksF, #[1], wGPow⟩
 
@@ -62,7 +62,7 @@ def wStream : ProverAsm.Model.Execute.Stream := ⟨some #[[wE]], 0⟩
 def wRun : Run := ⟨0, 0, 0, 1, #[wStream], fun _ ↦ 0⟩
 
 /-- The links' four-bucket table, as the segments' model has it: bucket `1` holds key `1`. -/
-def wLinks : ProverAsm.Model.Segments.RawTable (List Nat) := ⟨3, 1, ctrlByte, fun _ ↦ 1, fun _ ↦ [2]⟩
+def wLinks : ProverAsm.Model.Segments.RawTable (List Nat) := ⟨3, 1, ctrlByte, fun _ ↦ 1, fun _ ↦ [1]⟩
 
 /-- Bucket `1`'s 28 bytes after its key: padding, then the link's `Vec<u32>` (capacity `1`, pointer
 `blkAddr 8`, length `1`). -/
@@ -326,7 +326,7 @@ theorem tableHdr : TableHdrAt wmem (A memA + 696#64) (A ctrlA) wLinks :=
     dataWord (o := 0x3C0) (by addr) (by omega) (by decide) (by decide),
     dataWord (o := 0x3D0) (by addr) (by omega) (by decide) (by decide), ctrlBytes⟩
 
-/-- **The links**: cell `1`'s, `[2]`. -/
+/-- **The links**: cell `1`'s, `[1]`. -/
 theorem linksAt : LinksAt wmem (A memA + 696#64) (A ctrlA) wLinks wLinksF where
   hdr := tableHdr
   full i hi hf := by
@@ -334,10 +334,10 @@ theorem linksAt : LinksAt wmem (A memA + 696#64) (A ctrlA) wLinks wLinksF where
     refine ⟨heapWord (o := 0xE60) (by decide) (by omega) (by decide) (by decide),
       ⟨1, A (blkAddr 8)⟩, linkVec, fun j hj ↦ ?_⟩
     obtain rfl : j = 0 := by simp [wLinks] at hj; omega
-    show WordAt wmem (A (blkAddr 8) + BitVec.ofNat 64 (4 * 0)) 4 2
+    show WordAt wmem (A (blkAddr 8) + BitVec.ofNat 64 (4 * 0)) 4 1
     exact heapWord (o := 0x1020) (by decide) (by omega) (by decide) (by decide)
   rep := by
-    refine ⟨fun k ↦ if k = 1 then some [2] else none, ⟨by decide, fun k v h ↦ ?_,
+    refine ⟨fun k ↦ if k = 1 then some [1] else none, ⟨by decide, fun k v h ↦ ?_,
       fun h ↦ absurd h (by decide)⟩, fun k ↦ by by_cases h : k = 1 <;> simp [wLinksF, h]⟩
     obtain rfl : k = 1 := by by_contra hk; simp [hk] at h
     exact ⟨0, by decide, 0, by decide, by decide, by decide,
@@ -378,12 +378,11 @@ theorem fresh : ∀ c, pageCells * 1 ≤ c → wCells c = Cell.unwritten := fun 
   have h1 : c ≠ 1 := by omega
   simp only [wCells, h0, h1, ↓reduceIte]
 
-theorem linkedLt : ∀ c, (wCells c).state = .linked → c < 2 := fun c h ↦ by
-  unfold wCells at h
-  split_ifs at h with h0 h1
-  · simp [wCell0] at h
-  · omega
-  · simp [Cell.unwritten] at h
+theorem linksLt : ∀ c, ∀ p ∈ wLinksF c, p < 2 := fun c p hp ↦ by
+  unfold wLinksF at hp
+  split at hp
+  · rw [List.mem_singleton] at hp; omega
+  · exact absurd hp List.not_mem_nil
 
 /-- **The `Mem` at `memA`.** -/
 theorem memFullAt : MemFullAt wmem (A memA) wHm wMem where
@@ -399,7 +398,7 @@ theorem memFullAt : MemFullAt wmem (A memA) wHm wMem where
       show WordAt wmem (A (blkAddr 9) + BitVec.ofNat 64 (4 * 0)) 4 1
       exact heapWord (o := 0x1220) (by addr) (by omega) (by decide) (by decide)⟩
   fresh := fresh
-  linkedLt := linkedLt
+  linksLt := linksLt
   linksGen := genTable
   ptCap := by decide
   linkVecs := ⟨fun _ ↦ ⟨1, A (blkAddr 8)⟩, by decide, fun i hi hf ↦ by

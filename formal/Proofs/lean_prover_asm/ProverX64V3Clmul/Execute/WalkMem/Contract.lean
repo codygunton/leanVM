@@ -111,17 +111,20 @@ def linkBlocks (t : RawTable (List Nat)) (lvh : Nat → VecHdr) : List Region :=
 
 /-- **The `Mem` at `a` holds `x`, in the blocks `h`**: `MemAt` (pages, links, `used`, `counts`),
 the g-power table at `48` (`GPowAt`, its invariant), the unwritten reads at `24`; and what the
-callees need of it: the cells past the pages unwritten (a new page is zeroed); a linked cell below
-`used`; the links' table as hashbrown's generic table (`GenTableAt`: `growth_left`, the control
-bytes 16-aligned); the page table's and each link `Vec`'s block below `2^63` bytes; the links'
-`Vec` blocks exactly `h.lv`, one per full bucket. -/
+callees need of it: the cells past the pages unwritten (a new page is zeroed); every link to a cell
+below `used` (`linksLt`: `Mem::link` covers both ends first; `Mem::spread` stacks only such cells);
+the links' table as hashbrown's generic table (`GenTableAt`: `growth_left`, the control bytes
+16-aligned); the page table's and each link `Vec`'s block below `2^63` bytes; the links' `Vec`
+blocks exactly `h.lv`, one per full bucket. `linksLt` bounds no linked cell: while the segments'
+outputs merge, an own cell of one not yet merged may be linked past `used`, its links still in the
+segment's map (`segments.rs:400` raises `used` before it moves them). -/
 structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) : Prop where
   mem : MemAt d a h.pt h.pg h.ctrl h.t x
   gpow : GPowAt d (a + 48#64) h.gh x.g
   inv : x.g.Inv
   reads : MemReadsAt d (a + 24#64) h.rd x.unwrittenReads
   fresh : ∀ c, pageCells * x.pages ≤ c → x.cells c = ProverAsm.Model.Execute.Cell.unwritten
-  linkedLt : ∀ c, (x.cells c).state = .linked → c < x.used
+  linksLt : ∀ c, ∀ p ∈ x.links c, p < x.used
   linksGen : SegWalk.GenTableAt 32 ProverAsm.Runtime.HashTable.enc32
     ProverAsm.Runtime.HashTable.foldHash32 UInt32.toNat d (a + 696#64) h.ctrl h.t
   ptCap : 8 * h.pt.cap.toNat < 2 ^ 63

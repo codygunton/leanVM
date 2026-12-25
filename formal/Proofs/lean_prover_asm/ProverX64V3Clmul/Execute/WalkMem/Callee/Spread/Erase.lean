@@ -246,7 +246,12 @@ theorem MemFullAt.eraseLinks (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBy
     obtain ⟨-, hfi0⟩ := E.full' hi hfi
     exact ⟨SegWalk.VecHdrAt.agree (hlvh i hi hfi0).1 ((agBk i hi).sub (o := 8) (by decide)),
       (hlvh i hi hfi0).2⟩
-  exact ⟨lvh, hlv, hlvh, ⟨hmem, hgpow, H.inv, hreads, H.fresh, H.linkedLt, hgen, H.ptCap,
+  have hlt : ∀ c, ∀ p ∈ (x.setLinks (h.t.key I) []).links c, p < x.used := fun c p hp ↦ by
+    rw [ProverAsm.Model.Execute.Mem.links_setLinks] at hp
+    split at hp
+    · exact absurd hp List.not_mem_nil
+    · exact H.linksLt c p hp
+  exact ⟨lvh, hlv, hlvh, ⟨hmem, hgpow, H.inv, hreads, H.fresh, hlt, hgen, H.ptCap,
     ⟨lvh, rfl, hvecs⟩⟩⟩
 
 end

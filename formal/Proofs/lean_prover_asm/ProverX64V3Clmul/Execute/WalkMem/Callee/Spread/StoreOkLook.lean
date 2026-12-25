@@ -260,8 +260,7 @@ theorem look_step (hP : c.Pre) (hp : Placed code k) (x1 : Mem GPow) (todo : List
         obtain ⟨rfl, rfl⟩ := hb
         rw [Sym.inRange_iff hnwC]
         omega)
-    have I4 := E2.inv.setCell hP hpg (hm4.kept_ro hwf3) hag hy (fun h' ↦ nomatch h')
-      (hm4.df.trans E2.inv.df)
+    have I4 := E2.inv.setCell hP hpg (hm4.kept_ro hwf3) hag hy (hm4.df.trans E2.inv.df)
     have hnwP := (E2.inv.off_held hP hpgBT).2.1
     have hT : ∀ q, InRegions (th.block 4 ++ mh.block 4) q →
         st4.data.dmem.get? q = st2.data.dmem.get? q := fun q ⟨b, hb, hq⟩ ↦ hag q fun hqc ↦ by

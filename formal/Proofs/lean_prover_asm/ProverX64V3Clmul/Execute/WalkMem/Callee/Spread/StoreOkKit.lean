@@ -33,8 +33,7 @@ bytes, which hold `y`. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.setCell (H : MemHeld σ d ma hm x tb)
     {c : Nat} (hc : c < pageCells * x.pages) (hk : Kept d d')
     (hag : ∀ p, ¬ InRange (cellAddr hm.pg c) 32 p → d'.get? p = d.get? p) {y : Cell}
-    (hy : CellAt d' (cellAddr hm.pg c) y) (hyl : y.state = .linked → c < x.used) :
-    MemHeld σ d' ma hm (x.setCell c y) tb := by
+    (hy : CellAt d' (cellAddr hm.pg c) y) : MemHeld σ d' ma hm (x.setCell c y) tb := by
   -- The cell's page, a block of the `Mem`.
   have hq : (hm.pg (c / pageCells), pageBytes) ∈ hm.blocks x :=
     (hm.blocks_perm x).mem_iff.mpr (List.mem_append_left _ (page_mem hc))
@@ -63,7 +62,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.setCell (H : MemHeld σ 
         (List.mem_append_left _ hq)))
   have hT := H.offTable _ hq'
   refine {
-    full := H.full.setCell hDj (fun h0 ↦ ⟨(hEmpty h0).1, (hEmpty h0).2.1⟩) hEp hc hag hy hyl
+    full := H.full.setCell hDj (fun h0 ↦ ⟨(hEmpty h0).1, (hEmpty h0).2.1⟩) hEp hc hag hy
     mapped := fun i hi ↦ hk _ (H.mapped i hi)
     live := fun b hb ↦ ⟨(H.live b hb).1, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi),
       (H.live b hb).2.2⟩
@@ -103,8 +102,8 @@ bytes, which hold `y`. -/
 theorem SInv.setCell (h : SInv c s tmp m) (hP : c.Pre) {p : Nat}
     (hc : p < pageCells * s.x.pages) (hk : Kept m.dmem m'.dmem)
     (hag : ∀ q, ¬ InRange (cellAddr s.hm.pg p) 32 q → m'.dmem.get? q = m.dmem.get? q) {y : Cell}
-    (hy : CellAt m'.dmem (cellAddr s.hm.pg p) y) (hyl : y.state = .linked → p < s.x.used)
-    (hdf : m'.df = false) : SInv c { s with x := s.x.setCell p y } tmp m' := by
+    (hy : CellAt m'.dmem (cellAddr s.hm.pg p) y) (hdf : m'.df = false) :
+    SInv c { s with x := s.x.setCell p y } tmp m' := by
   have H := h.held
   have hq : (s.hm.pg (p / pageCells), pageBytes) ∈ s.hm.blocks s.x :=
     (s.hm.blocks_perm s.x).mem_iff.mpr (List.mem_append_left _ (page_mem hc))
@@ -116,7 +115,7 @@ theorem SInv.setCell (h : SInv c s tmp m) (hP : c.Pre) {p : Nat}
   have hgs := h.step.frame.2.2.2.2.2
   refine ⟨h.step.write hk hag (fun q hq' ↦ ?_) (fun q hq' ↦ not_own_of_live hla hql (inPage q hq'))
       (fun l hl i hi hq' ↦ hgs.2.1 _ hql l hl i hi (inPage _ hq')),
-    H.setCell hc hk hag hy hyl, fun i hi ↦ ?_, h.mask, h.tmpLive, h.tmpApart, h.tmpTable, hdf⟩
+    H.setCell hc hk hag hy, fun i hi ↦ ?_, h.mask, h.tmpLive, h.tmpApart, h.tmpTable, hdf⟩
   · rcases (h.src hP (List.mem_append_left _ hq) (inPage q hq')).1 with h1 | h1 | h1
     · exact .inl h1
     · exact .inr (.inl h1)

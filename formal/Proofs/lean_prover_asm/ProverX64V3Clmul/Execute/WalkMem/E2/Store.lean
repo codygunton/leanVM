@@ -48,11 +48,11 @@ theorem Step.of_mem {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.d
 which hold `y`. -/
 theorem Held.setCell {d d' : DataMem} (H : Held c s d) {a : Nat} (ha : a < pageCells * s.mem.pages)
     (hag : ∀ p, ¬ InRange (cellAddr s.hm.pg a) 32 p → d'.get? p = d.get? p)
-    {y : Cell} (hy : CellAt d' (cellAddr s.hm.pg a) y) (hyl : y.state = .linked → a < s.mem.used) :
+    {y : Cell} (hy : CellAt d' (cellAddr s.hm.pg a) y) :
     MemFullAt d' c.ma s.hm (s.mem.setCell a y) := by
   have hD := H.memHeld.disj
   have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  refine H.mem.setCell hD (fun hm0 ↦ ?_) (fun hm0 q hq ↦ ?_) ha hag hy hyl
+  refine H.mem.setCell hD (fun hm0 ↦ ?_) (fun hm0 q hq ↦ ?_) ha hag hy
   · have hmask := H.mem.mem.links.hdr.mask
     rw [e, hm0] at hmask
     obtain ⟨hnw, hbt, -⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
@@ -126,7 +126,7 @@ theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < 
       { s.mem.cells a with word := v, state := .written } :=
     Match.storeCell hm hb6 h0 h8 h16 hcnt hst (H.mem.mem.pages.cell a hpg) (hlane hv0)
       (hlane hv8) (hlane hv16)
-  have hM := H.setCell hpg hag hcell fun h' ↦ by simp at h'
+  have hM := H.setCell hpg hag hcell
   -- The cell's bytes are its page's, a block of the `Mem`.
   have hpgB := E3.page_block (s := s) hpg
   have hnwP : NoWrap (s.hm.pg (a / pageCells)) pageBytes := (H.live _ hpgB).2.2

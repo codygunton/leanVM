@@ -121,7 +121,7 @@ theorem MemFullAt.of_agree (h : MemFullAt d ma hm x)
       · exact hB r (mem_blocks_table hr))
     fun r hr ↦ hB r (mem_blocks_lv hr)
   obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, hcounts⟩, hgp, hinv,
-    ⟨hrd, hrde⟩, hfresh, hlinked, -, hptc, -⟩ := h
+    ⟨hrd, hrde⟩, hfresh, hlinksLt, -, hptc, -⟩ := h
   obtain ⟨hl1, hl2, hl3⟩ := hlk
   refine ⟨⟨⟨RawVecAt.agree hhdr (hM.sub0 (by decide)), wAgreeLit 16 hlen hM (by decide), hle,
       fun i hi ↦ wAgree0 (hptr i hi) (vec_elem_agree (fun r hr ↦ hB r (mem_blocks_pt hr)) hle hi)
@@ -130,7 +130,7 @@ theorem MemFullAt.of_agree (h : MemFullAt d ma hm x)
     GPowAt.of_agree hgp fun p hp ↦ ?_, hinv,
     ⟨VecHdrAt.agree hrd (hM.sub (o := 24) (by decide)), fun i hi ↦ wAgree0 (hrde i hi)
       (vec_elem_agree (fun r hr ↦ hB r (mem_blocks_rd hr)) hrd.2.2.2 hi) (by decide)⟩,
-    hfresh, hlinked, hl2, hptc, hl3⟩
+    hfresh, hlinksLt, hl2, hptc, hl3⟩
   · rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hc
   · rcases hp with hp | ⟨r, hr, hp⟩
     · exact (hM.sub (o := 48) (by decide)).get hp
@@ -174,7 +174,7 @@ theorem MemFullAt.read (h : MemFullAt d ma hm x) {c : Nat} (hc : c < x.used)
     have h' := hM1.sub (o := 648) (k := 32) (by decide)
     rwa [BitVec.add_assoc] at h'
   have hlk := links_agree h hE hH hT hL
-  obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, -⟩, hgp, hinv, -, hfresh, hlinked, -,
+  obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, -⟩, hgp, hinv, -, hfresh, hlinksLt, -,
     hptc, -⟩ := h
   obtain ⟨hl1, hl2, hl3⟩ := hlk
   have hM : ∀ {o n v : Nat}, 48 ≤ o → o + n ≤ 760 → WordAt d (ma + BitVec.ofNat 64 o) n v →
@@ -189,7 +189,7 @@ theorem MemFullAt.read (h : MemFullAt d ma hm x) {c : Nat} (hc : c < x.used)
   refine ⟨⟨⟨RawVecAt.agree hhdr (hM0.sub0 (by decide)), wAgreeLit 16 hlen hM0 (by decide), hle,
       fun i hi ↦ wAgree0 (hptr i hi) (vec_elem_agree hPT hle hi) (by decide), fun c' hc' ↦ ?_⟩,
       hl1, hM (o := 736) (by decide) (by decide) hused, husedLe, hw3⟩,
-    GPowAt.of_agree hgp fun p hp ↦ ?_, hinv, hrd, fun c' hc' ↦ ?_, fun c' hc' ↦ ?_, hl2, hptc, hl3⟩
+    GPowAt.of_agree hgp fun p hp ↦ ?_, hinv, hrd, fun c' hc' ↦ ?_, hlinksLt, hl2, hptc, hl3⟩
   · -- The cells: `c`'s count and state new, the others kept.
     simp only
     split
@@ -206,10 +206,6 @@ theorem MemFullAt.read (h : MemFullAt d ma hm x) {c : Nat} (hc : c < x.used)
     have hne : c' ≠ c := by omega
     simp only [hne, ↓reduceIte]
     exact hfresh c' hc'
-  · simp only at hc' ⊢
-    split at hc'
-    · cases hc'
-    · exact hlinked c' hc'
 
 end
 
