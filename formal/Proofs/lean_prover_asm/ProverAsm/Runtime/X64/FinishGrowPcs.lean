@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
+public import ProverAsm.Runtime.X64.CallR
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 public import ProverAsm.Runtime.Word
@@ -38,8 +39,11 @@ call of `posix_memalign` for a regrown block, `pC` after `memcpy`, `pFr` after `
 of `malloc` and `realloc` are no regions: the walks stop at those calls, on paths whose conditions
 the alignment `64` refutes.
 
-UNBUILT DRAFT: the leaves' order and the shapes of the walker's conditions for the result tests
-(`cEax`, `cPosOk`) are written from the assembly and must be confirmed at the first `--dev` build.
+The steps hold under any step relation with its bytes (`Conf`, `CallR.lean`), for a call whose bytes are within
+them (`CallIn`), from the callees' contracts under it. A segment can end after `posix_memalign` (the cuts `pR`,
+`pF`) and at the call of `free`, which `pC_walk` reaches with what its return gives (`CallAt`). `fg_specR_pcs`
+is the whole function under a relation whose calls count all of the runtime's bytes; under `step1` it is
+`fg_spec_pcs`.
 -/
 
 namespace ProverAsm.Runtime.X64.FinishGrowPcs
@@ -181,6 +185,7 @@ block. -/
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr size : Nat} {σ0 : RtState} {m0 : MachineData}
+  {C : Conf}
 
 omit [Host] in
 /-- Such a byte is not the function's. -/
@@ -875,6 +880,75 @@ theorem nbytes_toNat {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
   rw [hg92]
   exact Nat.mod_eq_of_lt (by omega)
 
+/-! ## The bytes of the walks and the calls -/
+
+/-- The blocks of a call of `finish_grow`: its result's 24 bytes and the old block. -/
+@[expose] def fgBlocks (size : Nat) (m0 : MachineData) : List Region := (reg m0 .rdi, 24) :: old size m0
+
+/-- **A walk's bytes are the call's**: the frame, the return address, `out`; the GOT slots it reads. -/
+theorem cut_in (hpre : FgPreQ 64 rt S size σ0 m0) (hS : 80 ≤ S)
+    (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) {c : Cut} {g : Nat → BitVec 64}
+    (he : c.regions g = frameRs m0) (hro : c.ro = [2, 3, 4]) : c.In C.Rd C.Wr g := by
+  have hS0 := hpre.2.1.1.1
+  have hS1 := hpre.2.1.1.2.1
+  have hF := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  intro r b n hb i hi
+  rw [he] at hb
+  rcases r with _ | _ | r
+  · obtain ⟨rfl, rfl⟩ : rspOf m0 - BitVec.ofNat 64 80 = b ∧ 88 = n := by simpa [frameRs] using hb
+    refine (hin.1 _ (.inr (.inl ?_))).imp_right fun h _ => h
+    unfold scratchRet
+    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega), hF]
+    omega
+  · obtain ⟨rfl, rfl⟩ : reg m0 .rdi = b ∧ 24 = n := by simpa [frameRs] using hb
+    exact (hin.1 _ (.inr (.inr ⟨_, List.mem_cons_self .., inRange_base_add hi⟩))).imp_right
+      fun h _ => h
+  · have hb' : (fgSyms.map fun l => (gotAddr l, 8))[r]? = some (b, n) := by simpa [frameRs] using hb
+    have hr : r < 3 := (List.getElem?_eq_some_iff.mp hb').1
+    obtain ⟨l, hl, hlb⟩ := List.mem_map.mp (List.mem_of_getElem? hb')
+    obtain ⟨rfl, rfl⟩ : gotAddr l = b ∧ 8 = n := by simpa using hlb
+    exact ⟨hin.2 l hl i hi, fun h => absurd (by rw [hro]; simp; omega) h⟩
+
+/-- A callee's stack and return address, entered 80 bytes below, are in the function's stack. -/
+theorem scratchRet_up (hpre : FgPreQ 64 rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {a : BitVec 64} (h : scratchRet d Sr a) :
+    scratchRet m0 S a := by
+  have hS0 := hpre.2.1.1.1
+  have hS1 := hpre.2.1.1.2.1
+  have hF := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
+      (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), hF]
+  unfold scratchRet at h ⊢
+  rw [hd] at h
+  rw [inRange_iff (by rw [h3]; omega), h3] at h
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- **A callee's bytes are the call's**: the runtime's memory at `σ1` is what it owned at the entry, was not
+data memory then or is the old block (`RtAt`); the callee's blocks `B` are the call's bytes. -/
+theorem call_in (hpre : FgPreQ 64 rt S size σ0 m0) (hS : Sr + 80 ≤ S)
+    (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) {σ1 : RtState} {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) (hk : Kept m0.dmem d.dmem)
+    (hrt : RtAt rt σ0 size m0 σ1 d) {B : List Region}
+    (hB : ∀ q, InRegions B q → callMem C σ0 S (fgBlocks size m0) m0 q) : CallIn C [] σ1 Sr B d := by
+  refine ⟨fun q hq => hin.1 q ?_, fun l hl => by cases hl⟩
+  rcases hq with h | h | h
+  · exact (C.back hk hrt.2.2.2 q h).imp_right fun ⟨r, hr, h⟩ => .inr ⟨r, List.mem_cons_of_mem _ hr, h⟩
+  · exact .inr (.inl (scratchRet_up hpre hS hd h))
+  · exact hB q h
+
+/-- **The new block is within `C.Wr`** where the calls count all of the runtime's bytes: `posix_memalign` handed
+it out from them. -/
+theorem new_in (hX : ∀ σ d q, rtBytes σ d q → C.X σ d q)
+    (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) {g : Nat → BitVec 64} {d : MachineData}
+    (hP : PosP rt σ0 S size m0 g d) (h30 : (g 30).setWidth 32 = 0#32) (q : BitVec 64)
+    (hq : InRange (g 31) (nbOf size m0) q) : C.Wr q := by
+  obtain ⟨-, -, -, -, σ1, -, ⟨h, -⟩ | ⟨-, -, -, hH, -⟩⟩ := hP
+  · exact absurd h30 h
+  · rw [inRange_nat hH.2.1] at hq
+    obtain ⟨i, hi, rfl⟩ := addr_of_range hq.1 hq.2
+    exact (hin.1 _ (.inl (hX _ _ _ ((hH.2.2 i hi).1.imp_right fun h => h.resolve_right id)))).2
+
 /-! ## The calls -/
 
 /-- **A call of `posix_memalign(&tmp, 64, n)`** from a cut with the frame, the runtime as at the
@@ -884,7 +958,8 @@ the stack and not the runtime's, so the call keeps it. -/
 theorem posix_call {iB rB : Nat} {regsB : List (Reg64 × Sym)} {wordsB : List Write} {A : Cut2}
     {PA : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {S' : SState} {lim : List (Nat × Nat × Nat)}
-    (hpm : PosixMemalignSpec rt Sr) (hS : Sr + 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
+    (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) (hpm : PosixMemalignR C rt Sr)
+    (hS : Sr + 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH A PA g st)
     (hreg : (A.envAt k g st.data).regions = frameRs m0)
     (hm : Match (A.envAt k g st.data) S' st1.data)
@@ -901,7 +976,7 @@ theorem posix_call {iB rB : Nat} {regsB : List (Reg64 × Sym)} {wordsB : List Wr
       [(0, 16, 24)] [] = true)
     (hcov : (A.dirty ++ lim ++ [(0, 16, 24)]).all
       (covered [] (exOf [(.rax, 30)] [(0, 16, 31)]) A (mid iB rB regsB wordsB)) = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH
+    Eventually C.tr (fun st2 => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH
       (mid iB rB regsB wordsB) (PosP rt σ0 S size m0) g' st2) st1 := by
   have hS80 : 80 ≤ S := by omega
   have hS0 := hpre.2.1.1.1
@@ -930,10 +1005,20 @@ theorem posix_call {iB rB : Nat} {regsB : List (Reg64 × Sym)} {wordsB : List Wr
       ¬InRange (reg st1.data .rdi) 8 (reg m0 .rdx + BitVec.ofNat 64 i) := fun i hi hin => by
     rw [hrdi, inRange_nat hsnw, hslot] at hin
     exact (old_byte hpre hi).2.2.2 ⟨by omega, by omega⟩
-  refine Eventually.mono (At2.call hA hm hpc (hpm σ0)
-    ⟨hPc, ⟨6, by decide, by rw [hrsi]⟩, by rw [hrdi]; exact hsm, by rw [hrdi]; exact hsnw,
+  have hS1 := hpre.2.1.1.2.1
+  -- `tmp` is on the function's stack
+  have hB : ∀ q, InRegions [(reg st1.data .rdi, 8)] q → callMem C σ0 S (fgBlocks size m0) m0 q :=
+    fun q ⟨r, hr, h⟩ => by
+      rw [List.mem_singleton.mp hr, hrdi, inRange_nat hsnw, hslot] at h
+      refine .inr (.inl ?_)
+      unfold scratchRet
+      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+      omega
+  refine Eventually.monoR (At2.callR hA hm hpc (hpm σ0)
+    ⟨⟨hPc, ⟨6, by decide, by rw [hrsi]⟩, by rw [hrdi]; exact hsm, by rw [hrdi]; exact hsnw,
       by rw [hrdi]; exact hsown, by rw [hrdi]; exact hsgot,
-      by rw [hrdx]; have := hpre.2.2.2.2.1.1; omega, hdf⟩ rfl
+      by rw [hrdx]; have := hpre.2.2.2.2.1.1; omega, hdf⟩,
+      call_in hpre hS hin hrsp hk1 hrt hB⟩ rfl
     (σ := []) (res := [(.rax, 30)]) (resM := [(0, 16, 31)]) (p := 5) (lim := lim)
     (clim := [(0, 16, 24)]) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
@@ -1051,9 +1136,10 @@ def pFregs : List (Reg64 × Sym) :=
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `fm`;
 else the call of `posix_memalign` for a regrown block, at `pR`. The paths through `malloc`,
 `realloc` and the dangling block need an alignment below `17` or a size `0`. -/
-theorem entry_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr + 80 ≤ S)
+theorem entry_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+    (hpm : PosixMemalignR C rt Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
+    Eventually C.tr (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH fm (FmP rt σ0 size m0) g' st') ∨
       (reg m0 .rsi ≠ 0 ∧
         ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH pR (PosP rt σ0 S size m0) g' st'))
@@ -1071,7 +1157,7 @@ theorem entry_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr
   have h8n := hpre.2.2.2.2.1.1
   have hrt0 : RtAt rt σ0 size m0 σ0 m0 :=
     ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
-  refine At2.walk hp hA (cuts := [89]) (jt := jumpTable code) wEntry
+  refine At2.walkR C.lift hp hA (cut_in hpre hS80 hin hreg rfl) (cuts := [89]) (jt := jumpTable code) wEntry
     ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- the dangling block of size 0
@@ -1133,10 +1219,10 @@ theorem entry_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr
     have hW1 : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 80)] a → Ent 80 σ0 S size m0 a :=
       fun a h => inLim_ent hpre hS80 hreg (by decide) h
     exact (posix_call (iB := 66) (rB := 78) (regsB := pRregs) (wordsB := [slotW, capW])
-      (lim := [(0, 0, 80)]) hpm hS
+      (lim := [(0, 0, 80)]) hin hpm hS
       hpre hA hreg hm hpc hrsp hrdi hrsi hrdx (hm.df.trans hA.p) hk1
       (rtAt_walk hpre hS80 hreg (by decide) hrt0 hso1 hk1) (holeKept_ent (.refl m0) hso1 hW1) hb
-      (old_walk hpre hso1 hW1) (by decide +kernel) (by decide +kernel)).mono
+      (old_walk hpre hso1 hW1) (by decide +kernel) (by decide +kernel)).monoR
       fun _ h => .inr (.inr ⟨hc0, h⟩)
   · -- capacity not 0 and `realloc`: the alignment `64` is not below `17`
     intro st' ⟨hm, hc, hpc⟩
@@ -1163,10 +1249,11 @@ theorem entry_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr
     exact absurd (hok.symm.trans hc.1) (by decide)
 
 /-- **The call of `posix_memalign` for a new block**, capacity `0`, at `pF`. -/
-theorem fm_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr + 80 ≤ S)
+theorem fm_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+    (hpm : PosixMemalignR C rt Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH fm (FmP rt σ0 size m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (fun st' => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH pF (PosP rt σ0 S size m0) g' st')
       st := by
   have hS80 : 80 ≤ S := by omega
@@ -1175,7 +1262,8 @@ theorem fm_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr + 
     rw [hreg]; rfl
   obtain ⟨hdf, hc0, hb, hinv0, hgs0, hh0⟩ := hA.p
   have hv8 : (fm.envAt k g st.data).vars 8 = 64#64 := (ghosts hpre hA.fixed).1
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wFm ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (cut_in hpre hS80 hin hreg rfl)
+    (cuts := []) (jt := jumpTable code) wFm ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -1204,22 +1292,23 @@ theorem fm_step (hp : Placed code k) (hpm : PosixMemalignSpec rt Sr) (hS : Sr + 
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk1,
       gotSlots_write hpre hS80 hreg (by decide) hgs0 hso1, fun a h => .inl h⟩
   exact posix_call (iB := 98) (rB := 0) (regsB := pFregs) (wordsB := [slotW]) (lim := [(0, 0, 80)])
-    hpm hS hpre hA hreg
+    hin hpm hS hpre hA hreg
     hm hpc hrsp hrdi hrsi hrdx (hm.df.trans hdf) hk1 hrt (holeKept_ent hh0 hso1 hW1) hb
     (by simp [hc0, NativeRustcX64.bytesOf]) (by decide +kernel) (by decide +kernel)
 
 /-- **After `posix_memalign` for a new block** (capacity `0`): on success `0`, `tmp` and the
 size at `out`; on a nonzero result, or a null `tmp` (which a success cannot give), the error. -/
-theorem pF_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
+theorem pF_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+    (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
     (hc0 : reg m0 .rsi = 0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pF (PosP rt σ0 S size m0) g st) :
-    Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
+    Eventually C.tr (Done rt S size σ0 m0) st := by
   have hreg : (pF.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (pF.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   obtain ⟨hdf, hb, hh, -, σ1, hrt, hcase⟩ := hA.p
   have hg8 : g 8 = 64#64 := (ghosts hpre hA.fixed).1
   have hnil : ∀ j, j < size * (reg m0 .rsi).toNat → False := fun j hj => by simp [hc0] at hj
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPF
+  refine At2.walkR C.lift hp hA (cut_in hpre hS hin hreg rfl) (cuts := []) (jt := jumpTable code) wPF
     ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, trivial⟩
   · -- success: `0`, `tmp`, the size
@@ -1267,12 +1356,13 @@ theorem pF_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size
 /-- **After `posix_memalign` for a regrown block**: on its failure the error (the old block
 neither copied nor freed); on success the call of `memcpy(tmp, ptr, size · cap)`, at `pC`. The
 copy fits: `size · cap ≤ n` (`FgPreQ`'s `cap ≤ new_cap`), and the new block is apart from the old
-one (`new_old_apart`) and from the return address. -/
-theorem pR_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hS : Sr + 80 ≤ S)
+one (`new_old_apart`) and from the return address. The walk writes the new block (`hWn`). -/
+theorem pR_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+    (hcpy : MemcpyR C Sr) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) (hc0 : reg m0 .rsi ≠ 0) {g : Nat → BitVec 64}
-    {st : MachineState}
+    (hWn : (g 30).setWidth 32 = 0#32 → ∀ q, InRange (g 31) (nbOf size m0) q → C.Wr q) {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pR (PosP rt σ0 S size m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
+    Eventually C.tr (fun st' => Done rt S size σ0 m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH pC (CpyP rt σ0 S size m0) g' st') st := by
   have hS80 : 80 ≤ S := by omega
   have hS0 := hpre.2.1.1.1
@@ -1296,7 +1386,8 @@ theorem pR_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hS : Sr + 80 ≤ S)
   have hr : (reg m0 .rdx, size * (reg m0 .rsi).toNat) ∈ old size m0 := by
     rw [old_of_ne hc0]; exact List.mem_singleton_self _
   obtain ⟨hlv0, hmap0, hnw0⟩ := hpre.2.2.2.2.2.1 _ hr
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPR ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (cut_in hpre hS80 hin hreg rfl)
+    (cuts := []) (jt := jumpTable code) wPR ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the error: a nonzero result or a null `tmp`
     intro st' ⟨hm, hc, hpc⟩
@@ -1382,7 +1473,12 @@ theorem pR_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hS : Sr + 80 ≤ S)
         simp only at this
         omega
       · rw [hrdi, hrdx]; exact hret
-    refine Eventually.mono (At2.call hA hm hpc hcpy ⟨hcpre, hPc.1, hm.df.trans hdf⟩ rfl (σ := [])
+    refine Eventually.monoR (At2.callR hA hm hpc hcpy ⟨hcpre, hPc.1, hm.df.trans hdf,
+      fun q h => (hin.1 q (.inr (h.symm.imp (scratchRet_up hpre hS hrsp) fun h =>
+        ⟨_, List.mem_cons_of_mem _ hr, by rw [hrsi, hrdx] at h; exact h⟩))).1,
+      fun q h => h.elim (fun h => hWn hok.1 q (by
+        rw [hrdi, hrdx] at h
+        exact Nat.lt_of_lt_of_le h hcapN)) fun h => (hin.1 q (.inr (.inl (scratch_up hpre hS hrsp h)))).2⟩ rfl (σ := [])
       (res := []) (resM := []) (p := 5) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
       (Rc := fun a => scratch st1.data Sr a ∨ InRange (g 31) (size * (reg m0 .rsi).toNat) a)
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
@@ -1470,13 +1566,16 @@ theorem pR_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hS : Sr + 80 ≤ S)
       rw [hsos _ fun h => (hnew j hj').2.2 (scratch_up hpre hS hrsp h)]
       exact hby' j hj
 
-/-- **The call of `free(ptr)`** of the old block, at `pFr`: the new block, kept, replaces it among
-the live blocks. -/
-theorem pC_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hS : Sr + 80 ≤ S)
+/-- **The walk to the call of `free(ptr)`** of the old block, the runtime at some `σ1`: from its return the
+function is at `pFr`, where the new block, kept, replaces the old one among the live blocks. -/
+theorem pC_walk (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0) (hS : Sr + 80 ≤ S)
     (hpre : FgPreQ 64 rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pC (CpyP rt σ0 S size m0) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH pFr (FreeP rt σ0 S size m0) g' st')
+    Eventually C.tr (fun st' => ∃ σ1, CallAt "free"
+      (fun m => (FreePre rt Sr σ1 (size * (reg m0 .rsi).toNat) m ∧ m.df = false) ∧
+        CallIn C [] σ1 Sr [(reg m .rdi, size * (reg m0 .rsi).toNat)] m)
+      (fun m m' => FreePost rt Sr σ1 (size * (reg m0 .rsi).toNat) m m' ∧ m'.df = false)
+      (fun st2 => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH pFr (FreeP rt σ0 S size m0) g' st2) st')
       st := by
   have hS80 : 80 ≤ S := by omega
   have hS0 := hpre.2.1.1.1
@@ -1490,7 +1589,8 @@ theorem pC_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hS : Sr + 80 ≤ 
     rw [old_of_ne hc0]; exact List.mem_singleton_self _
   obtain ⟨hlv0, hmap0, hnw0⟩ := hpre.2.2.2.2.2.1 _ hr
   have hN : 0 < size * (reg m0 .rsi).toNat := (hpre.2.1.2.2.1.2.2 _ hlv0).2.2.2.2.1
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPC ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (cut_in hpre hS80 hin hreg rfl)
+    (cuts := []) (jt := jumpTable code) wPC ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
@@ -1514,13 +1614,15 @@ theorem pC_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hS : Sr + 80 ≤ 
     fun r b n hr i hi => (regions_ent hpre hS80 hreg hr).2 i hi
   have hG : ∀ a, InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a →
       InRegions (old size m0) a := fun a h => ⟨_, hr, by rw [← hrdi]; exact h⟩
-  refine Eventually.mono (At2.call hA hm hpc (hfree σ1 (size * (reg m0 .rsi).toNat))
-    ⟨⟨hPc, .inr ⟨by rw [hrdi]; exact hlvσ1, by rw [hrdi]; exact fun i hi => hk1 _ (hmap0 i hi),
-      by rw [hrdi]; exact hnw0⟩⟩, hm.df.trans hdf⟩ rfl (σ := []) (res := []) (resM := []) (p := 5)
+  refine .done _ ⟨σ1, (At2.callAt hA hm hpc
+    ⟨⟨⟨hPc, .inr ⟨by rw [hrdi]; exact hlvσ1, by rw [hrdi]; exact fun i hi => hk1 _ (hmap0 i hi),
+      by rw [hrdi]; exact hnw0⟩⟩, hm.df.trans hdf⟩,
+      call_in hpre hS hin hrsp hk1 hrt1 fun q ⟨r, hr', h⟩ => .inr (.inr ⟨_, List.mem_cons_of_mem _ hr, by
+        rw [List.mem_singleton.mp hr', hrdi] at h; exact h⟩)⟩ rfl (σ := []) (res := []) (resM := []) (p := 5)
     (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨ (st1.data.dmem.get? a).isNone)
-    (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
+    (by decide +kernel) ?_).imp fun st2 h => ⟨_, h⟩⟩
   intro st2 ⟨⟨σ2, hcase, hhk⟩, hdf2⟩
   obtain ⟨hpost, hlv2⟩ : RtPost rt Sr σ1 σ2 (InRange (reg st1.data .rdi)
       (size * (reg m0 .rsi).toNat)) st1.data st2.data ∧
@@ -1588,15 +1690,26 @@ theorem pC_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hS : Sr + 80 ≤ 
     rw [hpost.2.2.2.1 _ (hqsafe j hj'), hq1]
     exact hby j hj
 
+/-- **The call of `free(ptr)`** (`pC_walk`), at `pFr`. -/
+theorem pC_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+    (hfree : FreeR C rt Sr) (hS : Sr + 80 ≤ S)
+    (hpre : FgPreQ 64 rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pC (CpyP rt σ0 S size m0) g st) :
+    Eventually C.tr
+      (fun st' => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH pFr (FreeP rt σ0 S size m0) g' st') st :=
+  (pC_walk hp hin hS hpre hA).bindR fun _ ⟨σ1, h⟩ => h.run (hfree σ1 _)
+
 /-- **After `free`**: `0`, the new block and the size at `out`. -/
-theorem pFr_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
+theorem pFr_step (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size m0) m0)
+    (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH pFr (FreeP rt σ0 S size m0) g st) :
-    Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
+    Eventually C.tr (Done rt S size σ0 m0) st := by
   have hreg : (pFr.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (pFr.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   obtain ⟨hdf, hb, hh, σ2, hrt, hnb, hby⟩ := hA.p
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPFr ⟨trivial, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (cut_in hpre hS hin hreg rfl)
+    (cuts := []) (jt := jumpTable code) wPFr ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) (by decide +kernel)
   have hw8 := word_at hm (r := 1) (off := 8) (v := .var 31) hb1 (by decide) (by decide +kernel)
@@ -1606,25 +1719,34 @@ theorem pFr_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPreQ 64 rt S siz
 
 end
 
+/-- **`finish_grow` of `pcs` meets its contract for the alignment `64` under any step relation** whose calls
+count all of the runtime's bytes (`hX`, for the new block's writes), given the callees' contracts under it:
+`posix_memalign`, `memcpy` and `free`, each with `Salloc` bytes of stack. -/
+theorem fg_specR_pcs [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {Salloc size : Nat} {C : Conf}
+    (hX : ∀ σ d q, rtBytes σ d q → C.X σ d q) (hpm : PosixMemalignR C rt Salloc)
+    (hcpy : MemcpyR C Salloc) (hfree : FreeR C rt Salloc) :
+    FgSpecR C fgSyms fgSym rt (Salloc + 80) size 64 := by
+  intro σ0 m0 ⟨hpre, hin⟩
+  rw [show Kraken.label! fgSym = Host.addrOf k from hp.label (j := 0) rfl]
+  have hS : Salloc + 80 ≤ Salloc + 80 := Nat.le_refl _
+  refine Eventually.bindR (entry_step hp hin hpm hS hpre) fun st h => ?_
+  rcases h with h | ⟨g, h⟩ | ⟨hc0, g, h⟩
+  · exact .done _ h
+  · have hc0 : reg m0 .rsi = 0 := h.p.2.1
+    exact Eventually.bindR (fm_step hp hin hpm hS hpre h) fun _ ⟨_, h'⟩ =>
+      pF_step hp hin (by omega) hpre hc0 h'
+  · refine Eventually.bindR (pR_step hp hin hcpy hS hpre hc0 (new_in hX hin h.p) h) fun _ h' => ?_
+    rcases h' with h' | ⟨_, h'⟩
+    · exact .done _ h'
+    · exact Eventually.bindR (pC_step hp hin hfree hS hpre h') fun _ ⟨_, h''⟩ =>
+        pFr_step hp hin (by omega) hpre h''
+
 /-- **`finish_grow` of `pcs` meets its contract for the alignment `64`**, given the allocator's:
 `posix_memalign`, `memcpy` and `free`, each with `Salloc` bytes of stack. -/
 theorem fg_spec_pcs [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {Salloc size : Nat}
     (hpm : PosixMemalignSpec rt Salloc) (hcpy : MemcpySpec Salloc) (hfree : FreeSpec rt Salloc) :
-    FgSpecQ fgSym rt (Salloc + 80) size 64 := by
-  intro σ0 m0 hpre
-  rw [show Kraken.label! fgSym = Host.addrOf k from hp.label (j := 0) rfl]
-  have hS : Salloc + 80 ≤ Salloc + 80 := Nat.le_refl _
-  refine Eventually.bind (entry_step hp hpm hS hpre) fun st h => ?_
-  rcases h with h | ⟨g, h⟩ | ⟨hc0, g, h⟩
-  · exact .done _ h
-  · have hc0 : reg m0 .rsi = 0 := h.p.2.1
-    exact Eventually.bind (fm_step hp hpm hS hpre h) fun _ ⟨_, h'⟩ =>
-      pF_step hp (by omega) hpre hc0 h'
-  · refine Eventually.bind (pR_step hp hcpy hS hpre hc0 h) fun _ h' => ?_
-    rcases h' with h' | ⟨_, h'⟩
-    · exact .done _ h'
-    · exact Eventually.bind (pC_step hp hfree hS hpre h') fun _ ⟨_, h''⟩ =>
-        pFr_step hp (by omega) hpre h''
+    FgSpecQ fgSym rt (Salloc + 80) size 64 := fun σ m hpre =>
+  fg_specR_pcs hp (C := Conf.all) (fun _ _ _ h => h) hpm.toR hcpy.toCallR hfree.toR σ m ⟨hpre, .all⟩
 
 end
 
