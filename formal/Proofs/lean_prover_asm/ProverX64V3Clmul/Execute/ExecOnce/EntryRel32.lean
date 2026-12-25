@@ -284,7 +284,7 @@ def pathComponentEqRow : List (Label × Nat) := List.map (·, 0)
 
 private theorem pathComponentEqRow_ok : ∀ q ∈ pathComponentEqRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Runtime.PathComponentEq.code) (w := 400)
-    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 34) (by decide))
+    (fn_mem (d := runtimeFns) (List.mem_of_getElem? (i := 10) rfl) (i := 35) (by decide))
     (by decide +kernel)
 
 /-! ## Every relative word -/
