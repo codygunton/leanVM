@@ -112,13 +112,13 @@ theorem tmpl_digits : ∀ i (h : i < tmplBytes.length), UInt8.ofNat (leVal tmplB
     tmplBytes[i] := by decide
 
 theorem miss_digits : ∀ i (h : i < missBytes.length), UInt8.ofNat (leVal missBytes / 256 ^ i) =
-    missBytes[i] := by decide
+    missBytes[i] := by decide +kernel
 
 theorem exh_digits : ∀ i (h : i < exhBytes.length), UInt8.ofNat (leVal exhBytes / 256 ^ i) =
-    exhBytes[i] := by decide
+    exhBytes[i] := by decide +kernel
 
 theorem len_digits : ∀ i (h : i < lenBytes.length), UInt8.ofNat (leVal lenBytes / 256 ^ i) =
-    lenBytes[i] := by decide
+    lenBytes[i] := by decide +kernel
 
 /-- The memory: the GOT; the program's header (`fn_ranges` at `0x1300`, empty; `src_lines` at
 `0x1300`, empty); `out`; the fault; the stack; the five strings. -/
