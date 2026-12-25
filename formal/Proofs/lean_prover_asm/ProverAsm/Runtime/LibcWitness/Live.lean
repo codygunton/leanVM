@@ -59,10 +59,19 @@ theorem inBlk_iff {q : BitVec 64} : InBlk q ↔
   simp only [poolBytes, workerBytes]
   simp only [BitVec.toNat_ofNat]
 
-/-- The runtime owns the heap but the two live blocks. -/
+/-- The runtime owns the bump word, the heap from the bump value on and the two live blocks' headers. -/
 def σL : RtState :=
-  ⟨fun p ↦ 0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p,
-    [(liveP, poolBytes), (liveW, workerBytes * 2)]⟩
+  ⟨fun p ↦ InRange bumpW 8 p ∨ (liveH ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr [0x10000018, 0x100002A8] p,
+    [(liveP, poolBytes), (liveW, workerBytes * 2)], wtls, wthr⟩
+
+/-- What the runtime owns, by address. -/
+theorem ownL_iff {p : BitVec 64} : σL.own p ↔ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008) ∨
+    (0x100002E0 ≤ p.toNat ∧ p.toNat < 0x20000000) ∨ (0x10000018 ≤ p.toNat ∧ p.toNat < 0x10000020) ∨
+      (0x100002A8 ≤ p.toNat ∧ p.toNat < 0x100002B0) := by
+  simp only [σL, InHdr, List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+  rw [inRange_iff (by decide), inRange_iff (by decide), inRange_iff (by decide)]
+  simp only [BitVec.toNat_ofNat]
+  exact Iff.rfl
 
 /-- The memory of `σL`'s state, RSP at `0x40000000`. -/
 abbrev mL : MachineData := machOf liveRsv liveHeap
@@ -75,8 +84,10 @@ theorem liveW_add (o : Nat) : liveW + BitVec.ofNat 64 o = bumpW + BitVec.ofNat 6
 
 /-- A byte of a live block is not the runtime's. -/
 theorem not_own_of_inBlk {q : BitVec 64} (h : InBlk q) : ¬ σL.own q := by
-  rintro ⟨-, -, hn⟩
-  exact hn h
+  intro ho
+  have := inBlk_iff.mp h
+  have := ownL_iff.mp ho
+  omega
 
 /-- Byte `i` of block `b`, for `i` below its size. -/
 theorem inBlk_of_live {b : BitVec 64 × Nat} (hb : b ∈ σL.live) {i : Nat} (hi : i < b.2) :
@@ -100,28 +111,23 @@ theorem inBlk_mapped {q : BitVec 64} (h : InBlk q) : (mL.dmem.get? q).isSome := 
 /-- **The heap's state with the two blocks live.** -/
 theorem heapInv_live : HeapInv σL mL.dmem liveH := by
   have hb : bumpW.toNat = 0x10000000 := rfl
-  refine ⟨?_, by decide, by decide, by decide, fun i hi => ?_, fun p h1 h2 => ?_, fun b hb' => ?_⟩
+  refine ⟨?_, by decide, by decide, by decide, fun i hi => .inl (inRange_ofNat hi (by decide)), fun p h1 h2 => ?_,
+    fun b hb' => ?_, ⟨[0x10000018, 0x100002A8], .cons (n := 640) ?_ (by decide) (.cons (n := 48) ?_ (by decide) .nil),
+      fun _ => Iff.rfl⟩, rfl, rfl⟩
   · have := memOf_heapWord liveRsv liveHeap (o := 0) (n := 8) (v := liveH) (by decide)
       (by decide) (by decide)
     simpa [mL, machOf] using this
-  · have e : (bumpW + BitVec.ofNat 64 i).toNat = 0x10000000 + i := by
-      rw [toNat_rsv (by rw [hb]; omega), hb]
-    simp only [σL]
-    rw [e, inBlk_iff, e]
-    omega
   · have h1' : 0x100002E0 ≤ p.toNat := h1
     have h2' : p.toNat < 0x20000000 := h2
-    exact ⟨⟨by omega, h2', by rw [inBlk_iff]; omega⟩, memOf_heap_some _ _ (by omega) h2'⟩
+    exact ⟨.inr (.inl ⟨h1, h2⟩), memOf_heap_some _ _ (by omega) h2'⟩
   · -- Each block: past `heapStart + 16`, below the bump value, its size in the header below it,
     -- the header the runtime's.
-    have hdr : ∀ (o n : Nat), 0x10000000 + o + 8 ≤ 0x100002E0 → 8 ≤ o →
-        (o + 8 ≤ 0x20 ∨ (0x2A0 ≤ o ∧ o + 8 ≤ 0x2B0)) →
+    have hdr : ∀ o : Nat, o = 0x18 ∨ o = 0x2A8 →
         ∀ i < 8, σL.own (bumpW + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
-      intro o n h1 h2 h3 i hi
+      intro o h1 i hi
       have e : (bumpW + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = 0x10000000 + o + i := by
         rw [addr_add, toNat_rsv (by rw [hb]; omega), hb]; omega
-      refine ⟨by rw [e]; omega, by rw [e]; omega, ?_⟩
-      rw [inBlk_iff, e]
+      rw [ownL_iff, e]
       omega
     simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hb'
     rcases hb' with rfl | rfl
@@ -130,13 +136,17 @@ theorem heapInv_live : HeapInv σL mL.dmem liveH := by
       · rw [e]
         exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
       · rw [e]
-        exact hdr 0x18 0 (by decide) (by decide) (by decide)
+        exact hdr 0x18 (.inl rfl)
     · have e : liveW - 8#64 = bumpW + BitVec.ofNat 64 0x2A8 := by decide
       refine ⟨by decide, by decide, ?_, ?_⟩
       · rw [e]
         exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
       · rw [e]
-        exact hdr 0x2A8 0 (by decide) (by decide) (by decide)
+        exact hdr 0x2A8 (.inr rfl)
+  · rw [show BitVec.ofNat 64 (heapStart + 8) = bumpW + BitVec.ofNat 64 0x18 by decide]
+    exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
+  · rw [show BitVec.ofNat 64 (bumpNext heapStart 640 + 8) = bumpW + BitVec.ofNat 64 0x2A8 by decide]
+    exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
 
 /-- The live blocks are apart from the runtime's memory and from each other, and mapped. -/
 theorem liveApart_live : LiveApart σL mL.dmem := by
@@ -160,9 +170,9 @@ theorem gotApart_of_inBlk {q : BitVec 64} {n : Nat} (hn : q.toNat + n ≤ 2 ^ 64
 
 /-- **The runtime's precondition holds with two live blocks**, of `σL` and `mL`, with a stack of
 16 bytes. -/
-theorem rtPre_live : RtPre wrt 16 σL mL := by
+theorem rtPre_live : RtPre (wrt 0) 16 σL mL := by
   refine rtPre_of _ _ heapInv_live liveApart_live (fun p ho => ?_) fun b hb => ?_
-  · exact .inr ⟨ho.1, ho.2.1⟩
+  · exact .inr (heapInv_live.own_heap ho)
   · refine gotApart_of_inBlk ?_ fun i hi => .inl ?_
     · simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl <;> decide
@@ -222,7 +232,8 @@ theorem statics_off {q : BitVec 64} (h : Statics q) :
     ¬ σL.own q ∧ (mL.dmem.get? q).isSome ∧ ¬ scratchRet mL 16 q ∧ GotApart q 1 := by
   have h' := statics_toNat h
   refine ⟨?_, ?_, fun hs => ?_, gotApart_of_inBlk (by have := q.isLt; omega) fun i hi => .inr ?_⟩
-  · rintro ⟨h1, -, -⟩
+  · intro ho
+    have := heapInv_live.own_heap ho
     omega
   · show ((memOf liveRsv liveHeap).get? q).isSome
     rw [memOf_rsv _ _ (by omega) (by omega)]

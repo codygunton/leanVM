@@ -23,7 +23,7 @@ public section
 /-- An allocation of `n` bytes from `m` that left `d` with the block `q`. -/
 structure AllocOk [Kraken.Labels] (σ : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
     Prop where
-  inv : wrt.Inv (grant σ q n) d
+  inv : ∃ h, HeapInv (grant σ q n) d h
   apart : LiveApart (grant σ q n) d
   same : SameOutside m.dmem d σ.own
   unm : ∀ p, (m.dmem.get? p).isNone → d.get? p = m.dmem.get? p
@@ -59,11 +59,11 @@ theorem KeepR.run0 [Kraken.Labels] {st st' : MachineData} {S' : SState}
 
 /-- The block handed out is `Handed`, the caller giving it `G`, in a state that keeps the
 allocation's memory mapped. -/
-theorem AllocOk.handed [Kraken.Labels] {S : Nat} {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
-    {n : Nat} (h : AllocOk σ m d q n) (hpre : RtPre wrt S σ m) (G : BitVec 64 → Prop)
+theorem AllocOk.handed [Kraken.Labels] {B S : Nat} {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
+    {n : Nat} (h : AllocOk σ m d q n) (hpre : RtPre (wrt B) S σ m) (G : BitVec 64 → Prop)
     {m' : MachineData} (hk : Kept d m'.dmem) :
     Handed S σ (grant σ q n) G m m' q n :=
-  ⟨fun i hi => hk _ (h.mapped i hi), h.nowrap, fun i hi => ⟨.inl (h.own i (by omega)), fun ⟨_, h'⟩ => h' (by
+  ⟨fun i hi => hk _ (h.mapped i hi), h.nowrap, fun i hi => ⟨.inl (h.own i (by omega)), fun ⟨_, h', _⟩ => h' (by
     have := h.nowrap
     unfold NoWrap at this
     simp only [InRange]
@@ -92,10 +92,10 @@ theorem AllocOk.holeKept [Kraken.Labels] {σ : RtState} {m m' : MachineData} {d 
   fun p _ hu => by rw [hd p hu, h.unm p hu]; exact hu
 
 /-- `AllocOk`'s runtime post. -/
-theorem AllocOk.rtPost [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
+theorem AllocOk.rtPost [Kraken.Labels] {B S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
     (h : AllocOk σ m m'.dmem q n) (hs : Saved m m') (G : BitVec 64 → Prop) :
-    RtPost wrt S σ (grant σ q n) G m m' :=
-  ⟨hs, h.inv, h.apart, fun p hp => h.same p fun ho => hp (.inl ho), fun _ h' => .inl h'.1, h.got⟩
+    RtPost (wrt B) S σ (grant σ q n) G m m' :=
+  ⟨hs, h.inv, h.apart, fun p hp => h.same p fun ho => hp (.inl ho), fun _ h' => .inl h'.1, h.got, rfl, rfl⟩
 
 /-- The GOT slots survive a write into the block handed out. -/
 theorem AllocOk.got_frame [Kraken.Labels] {σ : RtState} {m : MachineData} {d d' : DataMem}
@@ -113,7 +113,7 @@ theorem round_toNat (x : BitVec 64) (hx : x.toNat + 15 < 2 ^ 64) :
   omega
 
 section
-variable [Host] {k S : Nat}
+variable [Host] {k B S : Nat}
 
 /-- The heap is full: `libcw_fail` sets RAX to `0` and goes to `libcw_disp`. -/
 theorem fail_path (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 30))
@@ -127,13 +127,14 @@ theorem fail_path (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.a
       (KeepR.run0 hm rfl rfl rfl rfl (by decide)) (hm.regs .rax _ rfl)
       (hm.dmem_eq (Env.wf_nil _) rfl)
 
-/-- **The allocator's core.** -/
-theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre wrt S σ m)
+/-- **The allocator's core**: it fails only with no room, and it moves the bump word to `bumpNext`. -/
+theorem core_room (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
     (hn0 : 0 < (reg st.data .rdi).toNat) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
-      KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem) ∨
-        AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat)) st := by
+      KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem ∧ ∃ h, HeapInv σ m.dmem h ∧ 0x1fffffe0 < h + (reg st.data .rdi).toNat) ∨
+        (AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧ ∃ h, HeapInv σ m.dmem h ∧
+          HeapInv (grant σ (reg st'.data .rax) (reg st.data .rdi).toNat) st'.data.dmem (bumpNext h (reg st.data .rdi).toNat)))) st := by
   obtain ⟨h, hi⟩ := hpre.2.1
   have hlo : 0x10000010 ≤ h := hi.lo
   have hhi : h ≤ 0x20000000 := hi.hi
@@ -163,7 +164,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
   rw [nxt (i := 23) rfl] at hpc1
   by_cases hf0 : 0x1fffffe0 < h
   · rw [ite_eq_left hf0, lbl hp (i := 30) rfl] at hpc1
-    exact fail_path hp hpc1 fun st' h1 h2 h3 h4 => .done _ ⟨h1, hk1.trans h2, .inl ⟨h3, h4.trans hd1⟩⟩
+    exact fail_path hp hpc1 fun st' h1 h2 h3 h4 => .done _ ⟨h1, hk1.trans h2, .inl ⟨h3, h4.trans hd1, h, hi, by omega⟩⟩
   rw [ite_eq_right hf0] at hpc1
   refine run0 hp rfl (by simp [co1]) e_co1 (fun _ h => nomatch h) hpc1 fun st2 hm2 hpc2 => ?_
   have hd2 : st2.data.dmem = m.dmem := (hm2.dmem_eq (Env.wf_nil _) rfl).trans hd1
@@ -190,7 +191,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
     rw [hrdx1, hrdi1])
   by_cases hf1 : 0x1fffffe0 - h < (reg st.data .rdi).toNat
   · rw [ite_eq_left hf1, lbl hp (i := 30) rfl] at hpc2
-    exact fail_path hp hpc2 fun st' h1 h2 h3 h4 => .done _ ⟨h1, hk2.trans h2, .inl ⟨h3, h4.trans hd2⟩⟩
+    exact fail_path hp hpc2 fun st' h1 h2 h3 h4 => .done _ ⟨h1, hk2.trans h2, .inl ⟨h3, h4.trans hd2, h, hi, by omega⟩⟩
   rw [ite_eq_right hf1] at hpc2
   -- The allocation: the block `q = h + 16` of `n` bytes, its header at `h + 8`.
   have hn : h + (reg st.data .rdi).toNat ≤ 0x1fffffe0 := by omega
@@ -316,32 +317,53 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
       omega
     rw [e]
     exact hi.bump.1 _ (by omega)
-  refine ⟨⟨bumpNext h n, ?_⟩, ?_, hsame3, hunm3, hk3, hmap3, hqn, hown3,
-    by rw [hq]; have := hi.al; omega, hne, ?_⟩
-  · refine ⟨hw0, by unfold bumpNext; show 0x10000010 ≤ _; omega,
-      by unfold bumpNext; show _ ≤ 0x20000000; omega, by unfold bumpNext; omega,
-      fun i hi' => ⟨hi.ownBump i hi', hnotq _ (.inl ?_)⟩, fun p h1 h2 => ?_, fun b hb => ?_⟩
-    · rw [toNat_add_ofNat _ _ (by rw [hbw]; omega), hbw]
-      omega
-    · have h2' : p.toNat < 0x20000000 := h2
-      have hb' : h ≤ p.toNat := by unfold bumpNext at h1; omega
-      exact ⟨⟨(hfree p hb' h2').1, hnotq _ (.inr (by unfold bumpNext at h1; omega))⟩,
-        hk3 _ (hfree p hb' h2').2⟩
-    · simp only [grant, List.mem_cons] at hb
-      rcases hb with rfl | hb
-      · refine ⟨by rw [hq]; show 0x10000010 + 16 ≤ _; omega, by rw [hq]; unfold bumpNext; omega,
-          hwH, fun i hi' => ?_⟩
-        have e := hhdr q i hi' (by rw [hq]; omega)
-        rw [hq] at e
-        exact ⟨(hfree _ (by rw [e]; omega) (by rw [e]; omega)).1, hnotq _ (.inl (by rw [e]; omega))⟩
-      · obtain ⟨a1, a2, a3, a4⟩ := hi.live b hb
-        have a1' : 0x10000010 + 16 ≤ b.1.toNat := a1
-        refine ⟨a1, by unfold bumpNext; omega, a3.of_agree fun i hi' => ?_, fun i hi' => ?_⟩
-        · have e := hhdr b.1 i hi' (by omega)
-          exact hout _ (by rw [e]; omega) (by rw [e]; omega)
-        · have e := hhdr b.1 i hi' (by omega)
-          exact ⟨a4 i hi', hnotq _ (.inl (by rw [e]; omega))⟩
-  · refine ⟨fun b hb i hi' ⟨ho, hn'⟩ => ?_, List.pairwise_cons.mpr ⟨fun b hb => .inr ?_,
+  -- What the runtime owns after it: the bump word, the heap from the new bump value on, the headers.
+  obtain ⟨hs, hwalk, hown⟩ := hi.owns
+  have hhs := hwalk.bounds
+  have hog : ∀ p, (grant σ q n).own p ↔ InRange bumpW 16 p ∨ (bumpNext h n ≤ p.toNat ∧ p.toNat < heapEnd) ∨
+      InHdr (hs ++ [h + 8]) p :=
+    own_grant hi.lo hi.al (by unfold bumpNext; show _ ≤ 0x20000000; omega) hhs hown
+  have hhd : ∀ p : BitVec 64, p.toNat < h ∨ (h + 8 ≤ p.toNat ∧ p.toNat < h + 16) → ¬ InRange q n p ∧ ¬ Pad q n p := by
+    intro p hp'
+    refine ⟨hnotq p (.inl (by omega)), ?_⟩
+    unfold Pad
+    rw [hq]
+    omega
+  have hI : HeapInv (grant σ q n) st3.data.dmem (bumpNext h n) := by
+    · refine ⟨hw0, by unfold bumpNext; show 0x10000010 ≤ _; omega,
+        by unfold bumpNext; show _ ≤ 0x20000000; omega, by unfold bumpNext; omega,
+        fun i hi' => (hog _).2 (.inl ?_), fun p h1 h2 => ?_, fun b hb => ?_,
+        ⟨hs ++ [h + 8], hwalk.snoc (fun p hp' => ?_) (by
+          rw [hq8, ← BitVec.ofNat_add] at hwH; exact hwH), hog⟩, ?_⟩
+      · exact inRange_ofNat hi' (by decide)
+      · have h2' : p.toNat < 0x20000000 := h2
+        have hb' : h ≤ p.toNat := by unfold bumpNext at h1; omega
+        exact ⟨(hog p).2 (.inr (.inl ⟨h1, h2⟩)), hk3 _ (hfree p hb' h2').2⟩
+      · simp only [grant, List.mem_cons] at hb
+        rcases hb with rfl | hb
+        · refine ⟨by rw [hq]; show 0x10000010 + 16 ≤ _; omega, by rw [hq]; unfold bumpNext; omega,
+            hwH, fun i hi' => ?_⟩
+          have e := hhdr q i hi' (by rw [hq]; omega)
+          rw [hq] at e
+          exact ⟨(hfree _ (by rw [e]; omega) (by rw [e]; omega)).1, hhd _ (.inr (by rw [e]; omega))⟩
+        · obtain ⟨a1, a2, a3, a4⟩ := hi.live b hb
+          have a1' : 0x10000010 + 16 ≤ b.1.toNat := a1
+          refine ⟨a1, by unfold bumpNext; omega, a3.of_agree fun i hi' => ?_, fun i hi' => ?_⟩
+          · have e := hhdr b.1 i hi' (by omega)
+            exact hout _ (by rw [e]; omega) (by rw [e]; omega)
+          · have e := hhdr b.1 i hi' (by omega)
+            exact ⟨a4 i hi', hhd _ (.inl (by rw [e]; omega))⟩
+      · have := hp'.addr hhs (by omega)
+        have h3 : heapStart = 0x10000010 := rfl
+        exact hout p (by omega) (by omega)
+      · obtain ⟨v, hw, ht⟩ := hi.threads
+        refine ⟨v, hw.of_agree fun i hi' => ?_, ht⟩
+        have e : (thrW + BitVec.ofNat 64 i).toNat = 0x10000008 + i := by
+          rw [toNat_add_ofNat _ _ (by simp; omega)]; simp
+        exact hout _ (by rw [e]; omega) (by rw [e]; omega)
+  refine ⟨⟨⟨bumpNext h n, hI⟩, ?_, hsame3, hunm3, hk3, hmap3, hqn, hown3,
+    by rw [hq]; have := hi.al; omega, hne, ?_⟩, h, hi, hI⟩
+  · refine ⟨fun b hb i hi' ⟨ho, hn', _⟩ => ?_, List.pairwise_cons.mpr ⟨fun b hb => .inr ?_,
       hpre.2.2.1.2.1⟩, fun b hb => ?_⟩
     · simp only [grant, List.mem_cons] at hb
       rcases hb with rfl | hb
@@ -368,6 +390,15 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
     rcases hb with rfl | hb
     · exact gotApart_of_own hpre.2.2.2.2.1 fun i hi' => hown3 i (by omega)
     · exact hpre.2.2.2.2.1.2.1 b hb
+
+/-- **The allocator's core.** -/
+theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
+    (hn0 : 0 < (reg st.data .rdi).toNat) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
+      KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem) ∨
+        AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat)) st :=
+  (core_room hp hpre hpc hd hn0).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.imp (fun h => ⟨h.1, h.2.1⟩) And.left⟩
 
 end
 

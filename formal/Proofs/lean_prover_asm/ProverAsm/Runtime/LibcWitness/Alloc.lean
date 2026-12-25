@@ -50,20 +50,20 @@ theorem aligned16 {q : BitVec 64} {j : Nat} (h : q.toNat % 16 = 0) (hj : j ≤ 4
 
 /-- The heap's state survives dropping live blocks. -/
 theorem HeapInv.sub {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h)
-    {l : List (BitVec 64 × Nat)} (hl : ∀ b ∈ l, b ∈ σ.live) : HeapInv ⟨σ.own, l⟩ d h :=
+    {l : List (BitVec 64 × Nat)} (hl : ∀ b ∈ l, b ∈ σ.live) : HeapInv ⟨σ.own, l, σ.tls, σ.thr⟩ d h :=
   { hi with live := fun b hb => hi.live b (hl b hb) }
 
 theorem liveApart_sub {σ : RtState} {d : DataMem} (h : LiveApart σ d)
-    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : LiveApart ⟨σ.own, l⟩ d :=
+    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : LiveApart ⟨σ.own, l, σ.tls, σ.thr⟩ d :=
   ⟨fun b hb => h.1 b (hl.subset hb), List.Pairwise.sublist hl h.2.1,
     fun b hb => h.2.2 b (hl.subset hb)⟩
 
 theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d)
-    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l⟩ d :=
+    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l, σ.tls, σ.thr⟩ d :=
   ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
 section
-variable [Host] {k S : Nat}
+variable [Host] {k B S : Nat}
 
 /-- A `retq` block from a state at the entry's RSP whose return address is unchanged. -/
 theorem ret1 (hp : Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]? = some b)
@@ -135,7 +135,7 @@ theorem AllocOk.inRange_own {σ : RtState} {m : MachineData} {d : DataMem} {q : 
 
 /-- A prefix of a block handed out is apart from the return address. -/
 theorem AllocOk.apart_slot' {S : Nat} {σ : RtState} {m : MachineData} {d : DataMem}
-    {q : BitVec 64} {n l : Nat} (hA : AllocOk σ m d q n) (hpre : RtPre wrt S σ m) (hl : l ≤ n) :
+    {q : BitVec 64} {n l : Nat} (hA : AllocOk σ m d q n) (hpre : RtPre (wrt B) S σ m) (hl : l ≤ n) :
     Apart q l (rspOf m) 8 :=
   apart_of_disjoint (by have := hA.nowrap; unfold NoWrap at this ⊢; omega)
     (by have := hpre.1.2.1; unfold NoWrap; omega) (by decide)
@@ -143,7 +143,7 @@ theorem AllocOk.apart_slot' {S : Nat} {σ : RtState} {m : MachineData} {d : Data
 
 /-- A block handed out is apart from the return address. -/
 theorem AllocOk.apart_slot {S : Nat} {σ : RtState} {m : MachineData} {d : DataMem}
-    {q : BitVec 64} {n : Nat} (hA : AllocOk σ m d q n) (hpre : RtPre wrt S σ m) :
+    {q : BitVec 64} {n : Nat} (hA : AllocOk σ m d q n) (hpre : RtPre (wrt B) S σ m) :
     Apart q n (rspOf m) 8 :=
   hA.apart_slot' hpre (Nat.le_refl _)
 
@@ -160,14 +160,22 @@ theorem StackOk.of_kept {m m' : MachineData} (h : StackOk m 0) (hr : reg m' .rsp
     rwa [show rspOf m' = rspOf m from hr]
 
 /-- The slot keeps the return address across a call that changed only the runtime's memory. -/
-theorem slot_same {σ : RtState} {m : MachineData} {d : DataMem} (hpre : RtPre wrt S σ m)
+theorem slot_same {σ : RtState} {m : MachineData} {d : DataMem} (hpre : RtPre (wrt B) S σ m)
     (h : SameOutside m.dmem d σ.own) :
     ∀ i < 8, d.get? (rspOf m + BitVec.ofNat 64 i) = m.dmem.get? (rspOf m + BitVec.ofNat 64 i) :=
   fun i hi => h _ (slot_not_own hpre i hi)
 
-/-- **`malloc` meets its contract**, for the witness's runtime. -/
-theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec wrt S := by
-  intro σ
+omit [Host] in
+/-- Two words at one place are one. -/
+theorem WordAt.inj {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v) (h' : WordAt d a n v') : v = v' :=
+  h.2.symm.trans h'.2
+
+/-- **`malloc` meets its contract**, for the witness's runtime, and with room in the heap it does not fail. -/
+theorem malloc_room (hp : Placed libc k) (hdf : DfKept) (σ : RtState) : Spec (Kraken.label! "malloc")
+    (fun m ↦ RtPre (wrt B) S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', Allocated (wrt B) S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
+        reg m' .rax ≠ 0 ∧ HeapInv σ' m'.dmem (bumpNext h (reg m .rdi).toNat)) ∧ m'.df = false) := by
   refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_
   rw [lbl hp (i := 22) rfl]
   refine run0 hp rfl (by simp [ma0]) e_ma0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
@@ -180,28 +188,35 @@ theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec wrt S := by
     show (st1.data.regs.get64 .r8).toNat = 0
     rw [hm1.regs .r8 _ rfl]
     rfl
-  refine Eventually.bind (core hp hpre hpc1 hd1 (by rw [hdi1]; exact hpos))
+  refine Eventually.bind (core_room hp hpre hpc1 hd1 (by rw [hdi1]; exact hpos))
     fun st2 ⟨hpc2, hk2, hres⟩ => ?_
   rw [hdi1] at hres
   refine disp hp hpc2 (by rw [hk2.r8, hr81]) fun st3 hpc3 hk3 ha3 hd3 => ?_
   have hsame : SameOutside m.dmem st2.data.dmem σ.own := by
-    rcases hres with ⟨-, h⟩ | h
+    rcases hres with ⟨-, h, -⟩ | h
     · exact fun _ _ => by rw [h]
-    · exact h.same
+    · exact h.1.same
   refine Eventually.mono (ret1 hp (i := 29) rfl (by simp [di3]) e_di3 rfl rfl rfl (by decide) hpc3
     (stackOk_zero hpre.1) (hk3.rsp.trans (hk2.rsp.trans hsp1))
     (by rw [hd3]; exact slot_same hpre hsame)) fun st4 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
   have hs4 : Saved m st4.data := hs1.trans (hk2.saved.trans (hk3.saved.trans h5))
   have hd4 : st4.data.dmem = st2.data.dmem := h3.trans hd3
   rw [h4, ha3]
-  rcases hres with ⟨h0, hd⟩ | hA
-  · exact ⟨σ, rtPost_same hpre hs4 (hd4.trans hd) _, .inl ⟨h0, rfl⟩, holeKept_of_eq (hd4.trans hd)⟩
-  · rw [← hd4] at hA
-    exact ⟨_, hA.rtPost hs4 _, .inr ⟨hA.ne, hA.handed hpre _ (fun _ h => h), fun j hj _ =>
-      aligned16 hA.al hj, rfl⟩, hA.holeKept fun _ _ => rfl⟩
+  rcases hres with ⟨h0, hd, h, hi, hno⟩ | ⟨hA, h, hi, hI⟩
+  · refine ⟨σ, ⟨rtPost_same hpre hs4 (hd4.trans hd) _, .inl ⟨h0, rfl⟩, holeKept_of_eq (hd4.trans hd)⟩, fun h' hi' hr => ?_⟩
+    have := WordAt.inj hi.bump hi'.bump
+    omega
+  · rw [← hd4] at hA hI
+    exact ⟨_, ⟨hA.rtPost hs4 _, .inr ⟨hA.ne, hA.handed hpre _ (fun _ h => h), fun j hj _ =>
+      aligned16 hA.al hj, rfl⟩, hA.holeKept fun _ _ => rfl⟩, fun h' hi' _ =>
+        ⟨hA.ne, by rw [← WordAt.inj hi.bump hi'.bump]; exact hI⟩⟩
+
+/-- **`malloc` meets its contract**, for the witness's runtime. -/
+theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec (wrt B) S := fun σ m h =>
+  (malloc_room hp hdf σ m h).mono fun _ ⟨h1, h2, ⟨σ', h3, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3⟩, h4⟩
 
 /-- **`free` meets its contract**, for the witness's runtime: the block leaves the live blocks. -/
-theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec wrt S := by
+theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec (wrt B) S := by
   intro σ n
   refine spec_df hdf fun m hpre _ => ?_
   rw [lbl hp (i := 47) rfl]
@@ -211,13 +226,14 @@ theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec wrt S := by
   · exact ⟨σ, .inl ⟨h0, rtPost_same hpre.1 h5 h3 _, rfl⟩, holeKept_of_eq h3⟩
   · obtain ⟨h, hi⟩ := hpre.1.2.1
     have hsub : (σ.live.erase (reg m .rdi, n)).Sublist σ.live := List.erase_sublist
-    exact ⟨⟨σ.own, σ.live.erase (reg m .rdi, n)⟩, .inr ⟨h0, ⟨h5, ⟨h, by rw [h3]; exact hi.sub fun _ hb => hsub.subset hb⟩,
+    exact ⟨⟨σ.own, σ.live.erase (reg m .rdi, n), σ.tls, σ.thr⟩, .inr ⟨h0, ⟨h5,
+      ⟨h, by rw [h3]; exact hi.sub fun _ hb => hsub.subset hb⟩,
       by rw [h3]; exact liveApart_sub hpre.1.2.2.1 hsub, fun _ _ => by rw [h3], fun _ h => .inl h,
-      by rw [h3]; exact gotSlots_sub hpre.1.2.2.2.2.1 hsub⟩, rfl⟩, holeKept_of_eq h3⟩
+      by rw [h3]; exact gotSlots_sub hpre.1.2.2.2.2.1 hsub, rfl, rfl⟩, rfl⟩, holeKept_of_eq h3⟩
 
 /-- **`__cxa_thread_atexit_impl` meets its contract**, for the witness's runtime: it records
 nothing, and the runtime's state is unchanged. -/
-theorem cxaThreadAtexit_spec (hp : Placed libc k) (hdf : DfKept) : CxaThreadAtexitSpec wrt S := by
+theorem cxaThreadAtexit_spec (hp : Placed libc k) (hdf : DfKept) : CxaThreadAtexitSpec (wrt B) S := by
   intro σ
   refine spec_df hdf fun m hpre _ => ?_
   rw [lbl hp (i := 56) rfl]
@@ -245,7 +261,7 @@ theorem retOf_eq {m m' : MachineData} (hr : rspOf m' = rspOf m)
 
 /-- **`calloc` meets its contract**, for the witness's runtime, with `memset`'s contract. -/
 theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
-    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec wrt S := by
+    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec (wrt B) S := by
   intro σ
   refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_
   have hstk0 := stackOk_zero hpre.1
@@ -366,8 +382,9 @@ theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
   unfold CallocPost
   dsimp only
   rw [show reg st7.data .rax = q from h3a.trans hdi6]
-  refine ⟨_, ⟨ ⟨hs7, wrt.inv_frame _ _ _ hA.inv fun p hp' => hsame7 p hp'.2, LiveApart.kept hA.apart hk37,
-    fun p hp' => ?_, fun _ h => .inl h.1, hA.got_frame hsame7⟩, .inr ⟨hA.ne, hA.handed hpre _ hk37,
+  refine ⟨_, ⟨ ⟨hs7, (wrt B).inv_frame _ _ _ hA.inv fun p hp' => hsame7 p hp'.2.1,
+    LiveApart.kept hA.apart hk37,
+    fun p hp' => ?_, fun _ h => .inl h.1, hA.got_frame hsame7, rfl, rfl⟩, .inr ⟨hA.ne, hA.handed hpre _ hk37,
       fun j hj _ => aligned16 hA.al hj, rfl⟩, hA.holeKept fun p hu => hsame7 p
         (not_inRange_of_unm hA.mapped (by rw [hA.unm p hu]; exact hu))⟩, fun _ => ⟨hn64, ?_⟩⟩
   · have hno : ¬ σ.own p := fun h => hp' (.inl h)

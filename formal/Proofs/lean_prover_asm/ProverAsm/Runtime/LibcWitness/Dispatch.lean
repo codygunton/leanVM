@@ -2,25 +2,21 @@ module
 
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
-public import ProverAsm.Runtime.Mono
+public import ProverAsm.Runtime.Hole
 
 open Kraken.X64 (Operation)
 
 /-!
-# `drain` meets its contract
+# The witness's `drain` around its one claim
 
-`drain_run`: with the counter `c` at or above the task count `n`, `drain` returns at once, having
-made no claim; below it, it loads the job's environment, its vtable and the trampoline (the
-vtable's `call` slot) and jumps to the trampoline (`jmp_rax`, stepped by Kraken's semantics: the
-target is no label), with RDI, RSI and RDX the environment and the range `[c, n)`, the stack and
-memory as `drain` found them. The trampoline's contract (`JobSpec`) on the one claim `⟨c, n, w0⟩`,
-`w0` the running worker, then returns to `drain`'s caller with the claim's effect. The tiling is
-that one claim (or none), which every order keeps (`Reorder.refl`, `List.Perm.refl`); the runtime's
-state after it (`DrainRt`) is the trampoline's, or unchanged when there is no claim. A bound `Live`
-on the blocks the one claim leaves live (`ClaimLive`) is `drain`'s: for a job whose claims keep the
-live blocks (`KeepsLiveJob`), each block live after `drain` that was not before or was a scratch line
-is a scratch line (`NewLiveIn`); for a linearizable job (`JobSpecInLive` at `LiveInHeap`), it is in
-the job's heap or a scratch line.
+`SpecOrStop.apply`, `SpecOrStopIn.apply`: a call site of a contract that may stop.
+
+`drain_call`: with the counter below the task count, the witness's `drain` loads the job's environment, its vtable and the
+trampoline (the vtable's `call` slot), takes 8 bytes of stack and calls the trampoline (`call_rax`, stepped by Kraken's
+semantics: the target is no label) on the range `[c, n)` as worker `0`; when that run returns, `drain` returns.
+
+OPEN: `drain`'s contract (`DrainSpecMachine`) on this host. PoolWitness proved it for the machine of v3-rc12; its form
+for the pool's machine of today is F1Stack's, with `Together.lean`.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -31,15 +27,6 @@ public section
 
 section
 variable [Host] {k : Nat}
-
-/-- `jmpq *%rax`, one step of Kraken's semantics: to the address in RAX. -/
-theorem jmp_rax {j : Nat} (hk : dr3.IsInfixAt Host.prog j) (s : MachineData)
-    {post : MachineState → Prop} (h : post ⟨s, Int64.ofBitVec (s.regs.get64 .rax)⟩) :
-    Eventually (step1 Host.exe) post ⟨s, Host.addrOf j⟩ := by
-  apply Host.eventually_of_interp (p := []) hk
-  simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, Kraken.Effects.All]
-  rw [get_low, low_W64]
-  exact h
 
 /-- A call site of a contract that may stop only in `Stp`, as `Spec.apply`. -/
 theorem SpecOrStopIn.apply {Stp : MachineState → Prop} {entry : Int64} {P : MachineData → Prop}
@@ -78,110 +65,71 @@ theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
   subst hpc
   exact h m hP
 
-/-- The trampoline's contract as `drain_run` takes it: `JobSpecInLive` without `HeapOld`, which the
-race-free route's `KeepsLiveJob` (a `JobSpec`) does not give, with the bound `Live` on the memory after
-the claim only, which `drain`'s own return carries; both routes' contracts give it (`claimLive_keep`,
-`claimLive_heap`). -/
-def ClaimLive [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (dtpoff : Nat) (job : Job)
-    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
-    (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop)
-    (Live : (RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → DataMem → Prop)) : Prop :=
-  ∀ cl, ClaimOf T job.tasks cl → ∀ σ lines, SpecOrStop job.entry
-    (fun m ↦ JobPre rt S T tbs dtpoff job cell Inv J Ready H cl σ lines m ∧
-      ∀ p, RtMem σ T lines m.dmem p → Fresh p)
-    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' cl m m' ∧
-      RtStep rt T tbs dtpoff σ lines σ' lines' m m' ∧
-      JobHeap σ' T tbs dtpoff lines' H m'.dmem ∧ Live σ lines σ' lines' m'.dmem)
+/-- `callq *%rax`, one step of Kraken's semantics: to the address in RAX, the return address pushed. -/
+theorem call_rax {j : Nat} (hk : drt.IsInfixAt Host.prog j) (s : MachineData) (hm : Mapped s.dmem (rspOf s - 8#64) 8)
+    {post : MachineState → Prop}
+    (h : ∀ m0 : MachineData, rspOf m0 = rspOf s - 8#64 → (∀ r, r ≠ .rsp → reg m0 r = reg s r) → m0.df = s.df →
+      Fr (InRange (rspOf s - 8#64) 8) s.dmem m0.dmem → retOf m0 = Host.addrOf (j + 1) →
+      post ⟨m0, Int64.ofBitVec (s.regs.get64 .rax)⟩) :
+    Eventually (step1 Host.exe) post ⟨s, Host.addrOf j⟩ := by
+  apply Host.eventually_of_interp (p := []) hk
+  simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, Kraken.Effects.All]
+  rw [get_low, low_W64]
+  unfold MachineData.store
+  rw [Kraken.Effects.All_require_write_access]
+  have hb : (Width.W64.bytesv : BitVec 64) = 8#64 := by decide
+  have h8 : Width.W64.bytes = 8 := rfl
+  obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp (loadInt_isSome_of_get? s.dmem (rspOf s - 8#64) 8 hm)
+  rw [hb, h8]
+  dsimp only
+  rw [show Mem.loadInt s.dmem (s.regs.get64 .rsp - 8#64) 8 = some i from hi]
+  refine h _ ?_ (fun r hr => ?_) rfl ⟨fun p hp => ?_, fun p hp => isSome_storeInt _ _ (by decide) hp⟩ ?_
+  · show (s.regs.set64 .rsp (s.regs.get64 .rsp - 8#64)).get64 .rsp = _
+    exact get64_set64_self _ _ _
+  · exact get64_set64_ne _ _ (Ne.symm hr)
+  · exact get?_storeInt_out _ (by decide) (Nat.le_of_not_lt hp)
+  · let x : BitVec 64 := (Host.addrOf (j + 1)).toBitVec
+    refine (retOf_of_loadInt (x := x) ?_).trans (Int64.ofBitVec_toBitVec _)
+    refine (congrArg (fun a => Mem.loadInt (Mem.storeInt s.dmem (rspOf s - 8#64) 8 x.toInt) a 8)
+      (by
+        show (s.regs.set64 .rsp (s.regs.get64 .rsp - 8#64)).get64 .rsp = _
+        exact get64_set64_self _ _ _)).trans ?_
+    refine (loadInt_of_get? _ _ 8 (fun i => byteOf x (0 + i)) fun i hi => ?_).trans ?_
+    · have e : (rspOf s - 8#64 + BitVec.ofNat 64 i - (rspOf s - 8#64)).toNat = i := by bv_omega
+      have h1 := get?_storeInt s.dmem (rspOf s - 8#64) (rspOf s - 8#64 + BitVec.ofNat 64 i) 8 x.toInt (Nat.le_refl _)
+      rw [e, ite_eq_left hi] at h1
+      have h2 := toBytes_setWidth x 8 i hi
+      rw [show x.setWidth (8 * 8) = x from BitVec.setWidth_eq _] at h2
+      rw [Nat.zero_add, ← h2, ← h1]
+      rfl
+    · rw [ofBytes_byteOf]
+      have := x.isLt
+      congr 2
+      simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+      omega
 
-/-- The return and the claims of `drain` from `m`: the claims `cs` tile `[c, n)` among `T` workers,
-and memory is their effects up to `Same` but for the scratch stack, the counter and the runtime's
-memory outside the blocks handed out and kept, the runtime going to `σ'` and `lines'` with the
-job's heap `H` in place and the bound `Live` on the blocks live there, the hole left alone (`HoleKept`). -/
-def DrainDone [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (rt : Runtime) (tbs : Nat → BitVec 64) (dtpoff : Nat)
-    (σ : RtState) (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat))
-    (Live : (RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → DataMem → Prop)) (m : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-    (∃ cs : List Claim, Tiles T c job.tasks cs ∧ ∃ d σ' lines', Same d (runClaims eff cs m.dmem) ∧
-      SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
-        InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
-        (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-      RtStep rt T tbs dtpoff σ lines σ' lines' m st.data ∧
-      JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧ Live σ lines σ' lines' st.data.dmem) ∧
-    Saved m st.data ∧ st.data.df = false ∧ HoleKept m st.data
-
-/-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around. -/
-theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64}
-    {c w0 : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
-    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
-    {rt : Runtime} {tbs : Nat → BitVec 64} {dtpoff : Nat} {σ : RtState}
-    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
-    {Live : (RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → DataMem → Prop)}
-    {Fresh : BitVec 64 → Prop}
-    (hrefl : ∀ d, Same d d)
-    (hJob : ClaimLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh Live)
-    {m : MachineData} (hLive0 : Live σ lines σ lines m.dmem)
-    (hpre : DrainPre S T job cell c w0 m) (hinv : Inv m.dmem)
-    (hready : AllReady T job c Ready m.dmem)
-    (hheap : HeapPre (S + drainFrame) σ T tbs dtpoff lines H m) (hrt : RtAt rt σ m.dmem)
-    (htls : TlsScratch σ T tbs dtpoff lines m.dmem)
-    (hoff : ∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs dtpoff lines p)
-    (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) (hF : ∀ p, RtMem σ T lines m.dmem p → Fresh p) :
-    Eventually (step1 Host.exe)
-      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines H Live m st ∨ AtStop st)
+/-- **`drain`'s run up to its claim**: with no task left, at its `retq`; else at its call of the trampoline, 8 bytes below the
+entry's stack pointer, the trampoline's arguments in place and memory as at the entry. -/
+theorem drain_head (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {m : MachineData}
+    (hpre : DrainPre S T job cell c w0 m) :
+    Eventually (step1 Host.exe) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
+      ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
+      (st.pc = Host.addrOf (k + off 65) ∧ reg st.data .rsp = rspOf m - 8#64 ∧ c < job.tasks ∧
+        reg st.data .rax = job.entry.toBitVec ∧ reg st.data .rdi = job.data ∧
+        (reg st.data .rsi).toNat = c ∧ (reg st.data .rdx).toNat = job.tasks)))
       ⟨m, Kraken.label! drainLabel⟩ := by
-  obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
+  obtain ⟨-, -, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, -, -, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
   have hV : job.vtable.toNat + 48 ≤ 2 ^ 64 := hnwV
-  have hstk0 := stackOk_zero hstk
   have hcl : c < 2 ^ 64 := by rw [← hc.2]; exact wordOf_lt _ _
   have htl : job.tasks < 2 ^ 64 := by rw [← hjt.2]; exact wordOf_lt _ _
   rw [show Kraken.label! drainLabel = Host.addrOf (k + off 51) from lbl hp rfl]
-  suffices hpre' : Eventually (step1 Host.exe) (fun st =>
-      (st.pc = Host.addrOf (k + off 55) ∧ st.data.dmem = m.dmem ∧ reg st.data .rsp = rspOf m ∧
-        Saved m st.data ∧ job.tasks ≤ c) ∨
-      (st.pc = job.entry ∧ st.data.dmem = m.dmem ∧ reg st.data .rsp = rspOf m ∧
-        Saved m st.data ∧ c < job.tasks ∧ reg st.data .rdi = job.data ∧
-        (reg st.data .rsi).toNat = c ∧ (reg st.data .rdx).toNat = job.tasks))
-      ⟨m, Host.addrOf (k + off 51)⟩ by
-    refine Eventually.bind (hpre'.dfKept hdf) fun st ⟨h, hd⟩ => ?_
-    rcases h with ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
-    · refine Eventually.mono ((ret0 hp (i := 55) rfl (by simp [dr4]) e_dr4 rfl rfl rfl (by decide)
-        h1 hstk0 h3 h2).dfKept hdf) fun st' ⟨⟨g1, g2, g3, _, g5⟩, g6⟩ =>
-        Or.inl ⟨g1, g2, ⟨[], h5, m.dmem, σ, lines, hrefl _, fun _ _ => by rw [g3],
-          ⟨by rw [g3]; exact hrt, by rw [g3]; exact htls,
-            fun i hi _ hp => Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ => hb, fun _ h => .inl h, fun _ hb hn => absurd hb hn⟩,
-          by rw [g3]; exact hheap.1, by rw [g3]; exact hLive0⟩, h4.trans g5,
-          g6.trans (hd.trans hdf0), fun _ _ hn => by rw [g3]; exact hn⟩
-    · let cl : Claim := ⟨c, job.tasks, w0⟩
-      have hr : rspOf st.data = rspOf m := h3
-      have hsr : ∀ q, scratchRet st.data S q → scratchRet m (S + drainFrame) q := fun q hq =>
-        scratch_mono hstk (Nat.le_add_right _ _) (by unfold scratchRet at hq ⊢; rwa [hr] at hq)
-      have hcp : ClaimPre S job cell Inv J Ready cl st.data := by
-        refine ⟨h6, h7, h8, ?_, by rw [hr]; exact halign, fun q hq => hJ q (hsr q hq),
-          by rw [h2]; exact hcell, by rw [h2]; exact hinv,
-          by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
-        · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
-          exact ⟨by rw [hr]; exact a1, by rw [hr]; exact a2, by rw [hr, h2]; exact a3⟩
-      refine Eventually.mono (SpecOrStop.apply (hJob cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
-          ⟨⟨hcp, ⟨by rw [h2]; exact hheap.1, fun b hb q hq hs => hheap.2 b (by rwa [h2] at hb) q hq
-              (hsr q hs)⟩, by rw [h2]; exact hrt, by rw [h2]; exact htls,
-            fun q hq => hoff q (hq.imp_right (hsr q))⟩, by rw [h2]; exact hF⟩)
-        fun st' h => h.imp_left fun ⟨g1, g2, σ', lines', ⟨⟨d, hd1, hd2⟩, g4, g5, g6⟩, gr, gh, gk⟩ =>
-          ⟨?_, by rw [g2, hr],
-          ⟨[cl], ?_, d, σ', lines', ?_, fun q hq => hd2 q fun hs => by
-            rcases hs with hs | hs
-            · exact hq (.inl (scratch_mono' hstk (Nat.le_add_right _ _)
-                (by unfold scratch at hs ⊢; rwa [hr] at hs)))
-            · exact hq (.inr (.inr (by rwa [h2] at hs))),
-          by unfold RtStep at gr ⊢; rwa [h2] at gr, gh,
-          gk⟩, h4.trans g4, g5, fun q hq hn => g6 q hq (by rwa [h2])⟩
-      · rw [g1]
-        exact retOf_eq hr fun i _ => by rw [h2]
-      · exact ⟨rfl, h5, Nat.le_refl _, hw0, Nat.le_refl _⟩
-      · rw [h2] at hd1
-        exact hd1
+  suffices hpre' : Eventually (step1 Host.exe) (fun st => st.data.dmem = m.dmem ∧ Saved m st.data ∧
+      ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
+      (st.pc = Host.addrOf (k + off 65) ∧ reg st.data .rsp = rspOf m - 8#64 ∧ c < job.tasks ∧
+        reg st.data .rax = job.entry.toBitVec ∧ reg st.data .rdi = job.data ∧
+        (reg st.data .rsi).toNat = c ∧ (reg st.data .rdx).toNat = job.tasks))) ⟨m, Host.addrOf (k + off 51)⟩ from
+    (hpre'.dfKept hdf).mono fun _ ⟨h, hd⟩ => ⟨hd.trans hdf0, h⟩
   -- `dr0`: the counter and the task count.
   have hp128 : (reg m .rdi + 128#64).toNat = (reg m .rdi).toNat + 128 := toNat_add_ofNat _ _ (by omega)
   have hp512 : (reg m .rdi + 512#64).toNat = (reg m .rdi).toNat + 512 := toNat_add_ofNat _ _ (by omega)
@@ -238,7 +186,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     simp)
   by_cases hge : job.tasks ≤ c
   · rw [ite_eq_left hge, lbl hp (i := 55) rfl] at hpc1
-    exact .done _ (.inl ⟨hpc1, hd1, hsp1, hs1, hge⟩)
+    exact .done _ ⟨hd1, hs1, .inl ⟨hpc1, hsp1, hge⟩⟩
   rw [ite_eq_right hge, nxt (i := 51) rfl] at hpc1
   have hlt' : c < job.tasks := by omega
   -- `dr1`: the environment and the vtable.
@@ -298,101 +246,129 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     rw [load_of_wordAt (by
       rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, BitVec.add_zero, hd2]
       exact hje), BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  obtain ⟨d3, pc3⟩ := st3
-  simp only at hpc3
-  subst hpc3
-  refine jmp_rax (blk hp rfl (by simp [dr3])) d3 (.inr ⟨?_, (hm3.dmem_eq hwf2 rfl).trans hd2,
-    (Match.reg_eq hm2' hm3 rfl rfl).trans hsp2, hs2.trans (Match.saved hm2' hm3 hwf2 rfl (by decide)),
-    hlt', (Match.reg_eq hm2' hm3 rfl rfl).trans hdi2,
-    by show (d3.regs.get64 .rsi).toNat = _; rw [Match.reg_eq (r := .rsi) hm2' hm3 rfl rfl]; exact hsi2,
-    by show (d3.regs.get64 .rdx).toNat = _; rw [Match.reg_eq (r := .rdx) hm2' hm3 rfl rfl]; exact hdx2⟩)
-  show Int64.ofBitVec (reg d3 .rax) = _
-  rw [hax3, Int64.ofBitVec_toBitVec]
+  have hd3 : st3.data.dmem = m.dmem := (hm3.dmem_eq hwf2 rfl).trans hd2
+  have hs3 : Saved m st3.data := hs2.trans (Match.saved hm2' hm3 hwf2 rfl (by decide))
+  -- `drj` and `drc`: `drain`'s frame.
+  refine run0 hp (i := 54) rfl (by simp [drj]) e_drj (fun _ h => nomatch h) hpc3 fun st4 hm4 hpc4 => ?_
+  simp only [PcOk] at hpc4
+  rw [lbl hp (i := 64) rfl] at hpc4
+  refine run0 hp (i := 64) rfl (by simp [drc]) e_drc (fun _ h => nomatch h) hpc4 fun st5 hm5 hpc5 => ?_
+  simp only [PcOk] at hpc5
+  refine .done _ ⟨(hm5.dmem_eq (Env.wf_nil _) rfl).trans ((hm4.dmem_eq (Env.wf_nil _) rfl).trans hd3),
+    hs3.trans ((Match.saved (match_nil _) hm4 (Env.wf_nil _) rfl (by decide)).trans
+      (Match.saved (match_nil _) hm5 (Env.wf_nil _) rfl (by decide))), .inr ⟨hpc5, ?_, hlt', ?_, ?_, ?_, ?_⟩⟩
+  · show st5.data.regs.get64 .rsp = _
+    rw [hm5.regs .rsp _ rfl]
+    have : st4.data.regs.get64 .rsp = rspOf m := (Match.reg_eq (r := .rsp) (match_nil _) hm4 rfl rfl).trans
+      ((Match.reg_eq hm2' hm3 rfl rfl).trans hsp2)
+    simp [Sym.eval, BinOp.apply, this]
+  · exact (Match.reg_eq (match_nil _) hm5 rfl rfl).trans ((Match.reg_eq (match_nil _) hm4 rfl rfl).trans hax3)
+  · exact (Match.reg_eq (match_nil _) hm5 rfl rfl).trans ((Match.reg_eq (match_nil _) hm4 rfl rfl).trans
+      ((Match.reg_eq hm2' hm3 rfl rfl).trans hdi2))
+  · rw [show reg st5.data .rsi = reg st2.data .rsi from (Match.reg_eq (match_nil _) hm5 rfl rfl).trans
+      ((Match.reg_eq (match_nil _) hm4 rfl rfl).trans (Match.reg_eq hm2' hm3 rfl rfl))]
+    exact hsi2
+  · rw [show reg st5.data .rdx = reg st2.data .rdx from (Match.reg_eq (match_nil _) hm5 rfl rfl).trans
+      ((Match.reg_eq (match_nil _) hm4 rfl rfl).trans (Match.reg_eq hm2' hm3 rfl rfl))]
+    exact hdx2
 
 omit [Host] in
-/-- `drain`'s claims in `DrainDone` meet a contract's form: the one claim (or none) in its own
-order, memory outside the scratch stack, the counter and the runtime's memory, so outside `Free`
-too. -/
-theorem drainDone_post [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
-    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {rt : Runtime}
-    {tbs : Nat → BitVec 64} {dtpoff : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-    {H : DataMem → List (BitVec 64 × Nat)} {Live : (RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → DataMem → Prop)}
-    {m : MachineData} {st : MachineState}
-    (h : DrainDone S T job c eff Same rt tbs dtpoff σ lines H Live m st)
-    (Free : BitVec 64 → Prop) {O : List Claim → List Claim → Prop}
-    (hO : ∀ cs, O cs cs) :
-    st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      ((∃ cs π d σ' lines', Tiles T c job.tasks cs ∧ O cs π ∧ Same d (runClaims eff π m.dmem) ∧
-        SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
-          (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-        RtStep rt T tbs dtpoff σ lines σ' lines' m st.data ∧
-        JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧ Live σ lines σ' lines' st.data.dmem ∧ HoleKept m st.data) ∧
-      Saved m st.data ∧ st.data.df = false) :=
-  let ⟨g1, g2, ⟨cs, ht, d, σ', lines', hs, hso, hst, hh, hk⟩, g4, g5, g6⟩ := h
-  ⟨g1, g2, ⟨cs, cs, d, σ', lines', ht, hO cs, hs, fun q hq => hso q fun h' =>
-    hq (h'.elim .inl fun h' => .inr (h'.elim .inl (.inr ∘ .inr))), hst, hh, hk, g6⟩, g4, g5⟩
+/-- The return address of `drain`'s call is on `drain`'s scratch stack. -/
+theorem slot_scratch {S : Nat} {m : MachineData} {q : BitVec 64}
+    (hq : InRange (rspOf m - 16#64) 8 q) : scratch m (S + drainFrame) q := by
+  unfold scratch InRange drainFrame at *
+  bv_omega
 
-/-- The race-free route's claims: `JobSpecIn`, with each block live after a claim that was not live
-before it or was a scratch line a scratch line after it when the job's claims keep the live blocks
-(`KeepsLiveJob`, whose contract gives `NewLiveIn`). -/
-theorem claimLive_keep {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {dtpoff : Nat} {job : Job}
-    {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
-    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
-    {H : DataMem → List (BitVec 64 × Nat)} {Fresh : BitVec 64 → Prop}
-    (hJob : JobSpecIn rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh)
-    (hcg : CellsGot T tbs dtpoff) :
-    ClaimLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh fun σ lines σ' lines' _ ↦
-      KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H → NewLiveIn σ σ' T lines lines' [] := by
-  by_cases hK : KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H
-  · exact fun cl hc σ lines m hm => (hK hcg cl hc σ lines m hm.1).mono fun _ h =>
-      h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
-        ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6⟩
-  · exact fun cl hc σ lines m hm => (hJob hcg cl hc σ lines m hm).mono fun _ h =>
-      h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, _⟩ =>
-        ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
+omit [Host] in
+/-- The callee's stack below `drain`'s frame is on `drain`'s scratch stack. -/
+theorem callee_scratch {S : Nat} {m m0 : MachineData} (hr : rspOf m0 = rspOf m - 16#64) {q : BitVec 64} (hq : scratchRet m0 S q) : scratch m (S + drainFrame) q := by
+  unfold scratchRet scratch InRange drainFrame at *
+  rw [hr] at hq
+  bv_omega
 
-/-- The linearizable route's claims: `JobSpecInLive` at `LiveInHeap` bounds the blocks a claim leaves
-live by the job's heap after it and the scratch lines (`NewLiveIn`). -/
-theorem claimLive_heap {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {dtpoff : Nat} {job : Job}
-    {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
-    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
-    {H : DataMem → List (BitVec 64 × Nat)} {Fresh : BitVec 64 → Prop}
-    (hJob : JobSpecInLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh (LiveInHeap T H))
-    (hcg : CellsGot T tbs dtpoff) :
-    ClaimLive rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh fun σ lines σ' lines' d ↦
-      NewLiveIn σ σ' T lines lines' (H d) :=
-  fun cl hc σ lines m hm => (hJob hcg cl hc σ lines m hm).mono fun _ h =>
-    h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, _, g6⟩ => ⟨g1, g2, σ', lines', g3, g4, g5, g6.1⟩
+omit [Host] in
+/-- `drain`'s return address is off its scratch stack. -/
+theorem ret_off_scratch {n : Nat} {m : MachineData} (h1 : n ≤ (rspOf m).toNat)
+    (h2 : (rspOf m).toNat + 8 ≤ 2 ^ 64) {q : BitVec 64} (hq : InRange (rspOf m) 8 q) : ¬ scratch m n q := by
+  have e : (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  unfold scratch
+  rw [inRange_iff (by rw [e]; omega), e]
+  rw [inRange_iff h2] at hq
+  omega
 
-/-- **`drain` meets its contract**, both routes: its one claim (or none) is a tiling in every
-order (`Reorder.refl`, `List.Perm.refl`), and the trampoline's contract keeps the runtime's
-state; for a job whose claims keep the live blocks, that claim's contract (`KeepsLiveJob`) keeps
-them and its scratch lines (`NewLiveIn`); for a linearizable job, the claim's `LiveInHeap` bounds the
-blocks live after it by the job's heap and the scratch lines (`NewLiveIn`). -/
-theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
-    {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
-  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ hcg _
-      ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ, hF⟩ =>
-    Eventually.mono (drain_run hp hdf hU.refl (claimLive_keep hJob hcg)
-        (fun _ _ hb h => .inr (h.resolve_left (· hb))) hpre hinv hready hheap hrt htls hoff hJ hF)
-      fun _ h => h.imp_left fun h' =>
-        let ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩ :=
-          drainDone_post h' _ (O := Reorder) Reorder.refl
-        ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩,
-   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ hcg _
-      ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, hF⟩ =>
-    Eventually.mono (drain_run hp hdf hU.refl (claimLive_heap hJob hcg)
-        (fun _ hb h => .inr (h.resolve_left (· hb))) hpre hinv hready hheap hrt htls hoff hJ hF)
-      fun _ h => h.imp_left fun h' =>
-        let ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩ :=
-          drainDone_post h' _ (O := fun cs π => π.Perm cs) List.Perm.refl
-        ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩⟩
+/-- **`drain`'s call of the trampoline**, from `drain`'s entry `m` to the trampoline's `m0`. -/
+structure Called (k : Nat) (job : Job) (c : Nat) (m m0 : MachineData) : Prop where
+  rsp : rspOf m0 = rspOf m - 16#64
+  rdi : reg m0 .rdi = job.data
+  rsi : (reg m0 .rsi).toNat = c
+  rdx : (reg m0 .rdx).toNat = job.tasks
+  df : m0.df = false
+  saved : ∀ g, calleeSaved g = true → m0.regs.get64 g = m.regs.get64 g
+  same : SameOutside m.dmem m0.dmem (InRange (rspOf m - 16#64) 8)
+  kept : Kept m.dmem m0.dmem
+  ret : retOf m0 = Host.addrOf (k + off 65 + 1)
+
+/-- **`drain` around its one claim**: the claim's run from the trampoline's entry to its return, in a memory that meets `E`
+and has `drain`'s return address, or to a state of `Stp`, gives `drain`'s run to its own return, or to `Stp`. -/
+theorem drain_call (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat}
+    {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks) {E : DataMem → Prop}
+    {Stp : MachineState → Prop}
+    (h : ∀ m0, Called k job c m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧
+      st.data.df = false ∧ E st.data.dmem ∧
+      ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) ∨ Stp st) ⟨m0, job.entry⟩) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ E st.data.dmem ∧
+      (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false) ∨ Stp st)
+      ⟨m, Kraken.label! drainLabel⟩ := by
+  have hstk := hpre.1
+  have hstk1 := hstk.1
+  refine (drain_head hp hdf hpre).bind fun st ⟨hdf1, hd1, hsv1, hst⟩ => ?_
+  rcases hst with ⟨-, -, hge⟩ | ⟨hpc, hsp, -, hax, hdi, hsi, hdx⟩
+  · omega
+  obtain ⟨d, pc⟩ := st
+  dsimp only at hdf1 hd1 hsv1 hpc hsp hax hdi hsi hdx
+  subst hpc
+  have hsp' : rspOf d - 8#64 = rspOf m - 16#64 := by
+    rw [show rspOf d = rspOf m - 8#64 from hsp]
+    bv_omega
+  refine (call_rax (blk hp (i := 65) rfl (by simp [drt])) d (fun i hi => ?_)
+    (post := fun st ↦ ∃ m0, st = ⟨m0, job.entry⟩ ∧ Called k job c m m0) fun m0 h1 h2 h3 h4 h5 =>
+      ⟨m0, ?_, h1.trans hsp', (h2 .rdi (by decide)).trans hdi, by rw [h2 .rsi (by decide)]; exact hsi,
+        by rw [h2 .rdx (by decide)]; exact hdx, h3.trans hdf1, fun g hg => ?_, by rw [← hsp', ← hd1]; exact h4.1,
+        by rw [← hd1]; exact h4.2, h5⟩).bind ?_
+  · rw [hd1, hsp']
+    exact mapped_of_scratchRet hstk (scratch_scratchRet (slot_scratch (inRange_ofNat hi (by decide))))
+  · rw [show d.regs.get64 .rax = job.entry.toBitVec from hax, Int64.ofBitVec_toBitVec]
+  · exact (h2 g (by rintro rfl; cases hg)).trans (hsv1.1 g hg)
+  rintro st ⟨m0, rfl, hc⟩
+  refine (h m0 hc).bind fun st he => ?_
+  rcases he with ⟨e1, e2, e3, e4, e5, e6⟩ | he
+  rotate_left
+  · exact .done _ (.inr he)
+  have hpc1 : st.pc = Host.addrOf (k + off 66) := by
+    rw [e1, hc.ret]
+    exact nxt (i := 65) (b := drt) rfl
+  refine Eventually.mono (Eventually.dfKept hdf (Q := fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    st'.data.dmem = st.data.dmem ∧ Saved st.data st'.data) ?_) fun st' ⟨⟨g1, g2, g3, g5⟩, g6⟩ =>
+      .inl ⟨g1, g2, by rw [g3]; exact e5, fun g hg => (g5.1 g hg).trans ((e3 g hg).trans (hc.saved g hg)), g6.trans e4⟩
+  refine run0 hp (i := 66) rfl (by simp [dra]) e_dra (fun _ h => nomatch h) hpc1 fun st2 hm2 hpc2 => ?_
+  simp only [PcOk] at hpc2
+  have hd2 := hm2.dmem_eq (Env.wf_nil _) rfl
+  refine (ret1 hp (i := 67) rfl (by simp [drr]) e_drr rfl rfl rfl (by decide) hpc2 (stackOk_zero hstk) ?_ fun i hi => ?_).mono
+    fun st' ⟨g1, g2, g3, _, g5⟩ => ⟨g1, g2, g3.trans hd2,
+      (Match.saved (match_nil _) hm2 (Env.wf_nil _) rfl (by decide)).trans g5⟩
+  · show st2.data.regs.get64 .rsp = _
+    rw [hm2.regs .rsp _ rfl]
+    have : st.data.regs.get64 .rsp = rspOf m - 8#64 := e2.trans (by rw [hc.rsp]; bv_omega)
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, this]
+    exact (BitVec.add_comm _ _).trans (BitVec.sub_add_cancel _ _)
+  · rw [hd2]
+    exact e6 _ (inRange_ofNat hi (by decide))
 
 end
 
 end
-
-#guard_axioms drain_spec
 
 end ProverAsm.Runtime.LibcWitness

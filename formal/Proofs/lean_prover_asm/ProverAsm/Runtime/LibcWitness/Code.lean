@@ -15,10 +15,10 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
   witness never ends a thread);
 - `__tls_get_addr`: RAX is `tlsBase` plus the `tls_index`'s offset; its procedure linkage table
   entry `__tls_get_addr@PLT`, at its own address, jumps through its GOT slot;
-- `Once::call`: the word `0` returns; else the word set to `0` and a tail call of the closure;
+- `Once::call`: the word `0` returns; else the word set to `1`, a call of the closure, and the word set to `0`;
 - `std::env::var::inner`: `Err(VarError::NotPresent)` for any key (the witness's environment is
   empty, so `DBG_PROF` is unset);
-- `TOPOLOGY`'s setup: one performance worker, no efficiency worker, initialized;
+- `TOPOLOGY`'s setup: two performance workers, no efficiency worker, initialized;
 - the allocator, a bump allocator over runtime-owned memory: the bump word at `bumpAddr` holds the
   next free address `h`; a block of `n` bytes is `h + 16`, its size in the 8 bytes before it, and
   the bump word moves to `h + 16 + n` rounded up to 16. `malloc`, `calloc`, `realloc` and
@@ -150,7 +150,7 @@ def tlsr : List Directive := ⸨prog|
 def topo : List Directive := ⸨prog|
 _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockNtNtCsbEINLP2WzYj_8parallel8topology8TopologyE10initializeNCINvB2_11get_or_initNvBV_16default_topologyE0zEBX_:
   movq $_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY, %rax
-  movq $1, (%rax)
+  movq $2, (%rax)
   movq $0, 8(%rax)
   movl $0, 16(%rax) ⸩
 
@@ -309,7 +309,7 @@ free:
 
 /-! ## The thread pool -/
 
-/-- `POOL`'s setup: aborts unless `TOPOLOGY` holds one performance worker and no efficiency
+/-- `POOL`'s setup: goes to `pt2` unless `TOPOLOGY` holds one performance worker and no efficiency
 worker and the heap has room for the pool (the bump word `h` at most `heapEnd - 704`); else it
 allocates as `malloc` does, from the bump word: the `Pool` (`poolBytes`) at `h + 16`, its size in
 the 8 bytes before it, and its one worker's array (`workerBytes`) at `h + 672`, its size at
@@ -331,7 +331,7 @@ _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8para
   orq %rdi, %rsi
   movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
   testq %rsi, %rsi
-  jne abort ⸩
+  jne libcw_pool2 ⸩
 
 def pl1 : List Directive := ⸨prog|
   movq $640, 8(%rax)
@@ -352,8 +352,61 @@ def pl1 : List Directive := ⸨prog|
 def plr : List Directive := ⸨prog|
   retq ⸩
 
+/-- `POOL`'s setup with two threads, its test: aborts unless `TOPOLOGY` holds two performance workers and no efficiency worker and the
+heap has room (the bump word `h` at most `heapEnd - 1056`). -/
+def pt2 : List Directive := ⸨prog|
+libcw_pool2:
+  movq $_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY, %rdx
+  movq (%rdx), %rsi
+  subq $2, %rsi
+  movq 8(%rdx), %rdi
+  orq %rdi, %rsi
+  movq $0x10000000, %rdx
+  movq (%rdx), %rax
+  movq $0x1ffffbe0, %rdi
+  subq %rax, %rdi
+  shrq $63, %rdi
+  orq %rdi, %rsi
+  movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
+  movq $_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER, %r8
+  testq %rsi, %rsi
+  jne abort ⸩
+
+/-- `POOL`'s setup with two threads: four blocks from the bump word, as `malloc` hands them out: the `Pool` at `h + 16`, the two
+workers' array at `h + 672`, worker `1`'s record at `h + 736` and its block of thread-local storage at `h + 800` (256 bytes), with an
+empty scratch at its start. The word at `thrW` holds the record's address, `ThreadId`'s `COUNTER` goes up by one, and `POOL` holds the
+pool, initialized. Both workers' `Once` words are `1`: worker `1` has not started. -/
+def pl2 : List Directive := ⸨prog|
+  movq $640, 8(%rax)
+  movq $0, 552(%rax)
+  movq $0, 560(%rax)
+  movq $0, 568(%rax)
+  leaq 672(%rax), %rdi
+  movq %rdi, 592(%rax)
+  movq $2, 600(%rax)
+  movq $48, 664(%rax)
+  movl $1, 680(%rax)
+  movl $1, 704(%rax)
+  movq $48, 728(%rax)
+  movq $256, 792(%rax)
+  movq $0, 800(%rax)
+  movq $0, 808(%rax)
+  movq $64, 816(%rax)
+  movq $0, 824(%rax)
+  movq $1, 832(%rax)
+  leaq 736(%rax), %rdi
+  movq %rdi, 8(%rdx)
+  leaq 1056(%rax), %rdi
+  movq %rdi, (%rdx)
+  movq (%r8), %rdi
+  addq $1, %rdi
+  movq %rdi, (%r8)
+  leaq 16(%rax), %rdi
+  movq %rdi, (%rcx)
+  movl $0, 8(%rcx) ⸩
+
 /-- `drain(pool)`: with the counter `c` below the task count `n`, one claim of `[c, n)` by the
-running worker, a tail call of the trampoline; else nothing. -/
+running worker, a call of the trampoline (`drc` to `drr`) on the stack below `drain`'s frame; else nothing. -/
 def dr0 : List Directive := ⸨prog|
 _RNvCsbEINLP2WzYj_8parallel5drain:
   movq 128(%rdi), %rsi
@@ -368,8 +421,24 @@ def dr1 : List Directive := ⸨prog|
 def dr2 : List Directive := ⸨prog|
   movq 40(%rax), %rax ⸩
 
-def dr3 : List Directive := ⸨prog|
-  jmpq *%rax ⸩
+/-- `drain`'s jump to its call of the trampoline. -/
+def drj : List Directive := ⸨prog|
+  jmp libcw_dr_call ⸩
+
+/-- `drain`'s frame: 8 bytes, so that the trampoline's entry has RSP `8` modulo `16`. -/
+def drc : List Directive := ⸨prog|
+libcw_dr_call:
+  subq $8, %rsp ⸩
+
+/-- The call of the trampoline. -/
+def drt : List Directive := ⸨prog|
+  callq *%rax ⸩
+
+def dra : List Directive := ⸨prog|
+  addq $8, %rsp ⸩
+
+def drr : List Directive := ⸨prog|
+  retq ⸩
 
 def dr4 : List Directive := ⸨prog|
 libcw_dr_ret:
@@ -383,9 +452,9 @@ __cxa_thread_atexit_impl:
 
 /-! ## `Once::call` -/
 
-/-- `Once::call(once, data, vtable)`: the word `0` returns at once; else the word set to `0` and a
-tail call of the closure's `call_mut` (the vtable's word at `32`) with RDI the data. The closure
-returns to `Once::call`'s caller. (`jmpq *%rax` is `dr3`.) -/
+/-- `Once::call(once, data, vtable)`: the word `0` returns at once; else the word set to `1` (RUNNING), a call of the
+closure's `call_mut` (the vtable's word at `32`) with RDI the data, and the word set to `0` (COMPLETE). The frame is the word's
+address and the call's return address. -/
 def oc0 : List Directive := ⸨prog|
 _RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call:
   cmpl $0, (%rdi)
@@ -394,9 +463,19 @@ _RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call:
 def oc1 : List Directive := ⸨prog|
   movq 32(%rdx), %rax ⸩
 
-def oc2 : List Directive := ⸨prog|
-  movl $0, (%rdi)
-  movq %rsi, %rdi ⸩
+def oc2 : List Directive := [
+  .instr (.regular .W64 .W32 (.mov (.mem ⟨some (.reg .rdi), none, .int64 0⟩) (.imm (.int64 1)))),
+  .instr (.regular .W64 .W64 (.mov (.mem ⟨some (.reg .rsp), none, .int64 (-8)⟩) (.regOrMem (.reg (.low .rdi .W64))))),
+  .instr (.regular .W64 .W64 (.mov (.reg (.low .rdi .W64)) (.regOrMem (.reg (.low .rsi .W64))))),
+  .instr (.regular .W64 .W64 (.lea (.low .rsp .W64) ⟨some (.reg .rsp), none, .int64 (-8)⟩))]
+
+/-- The closure's call, and the publication. -/
+def oc3 : List Directive := [
+  .instr (.regular .W64 .W64 (.call (.reg (.low .rax .W64)))),
+  .instr (.regular .W64 .W64 (.mov (.reg (.low .rdi .W64)) (.regOrMem (.mem ⟨some (.reg .rsp), none, .int64 0⟩)))),
+  .instr (.regular .W64 .W32 (.mov (.mem ⟨some (.reg .rdi), none, .int64 0⟩) (.imm (.int64 0)))),
+  .instr (.regular .W64 .W64 (.lea (.low .rsp .W64) ⟨some (.reg .rsp), none, .int64 8⟩)),
+  .instr (.regular .W64 .W64 .ret)]
 
 def oc4 : List Directive := ⸨prog|
 libcw_oc_ret:
@@ -434,8 +513,8 @@ def ev2 : List Directive := ⸨prog|
 
 /-- The blocks, in program order. -/
 def blocks : List (List Directive) :=
-  [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, dr3, dr4, cxa,
-    oc0, oc1, oc2, dr3, oc4, tlsp, ab, ev0, ev1, ev2]
+  [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, drj, dr4, cxa,
+    oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, ev0, ev1, ev2]
 
 /-- The witness's C library: every routine but `memcpy` and `memset`. -/
 def libc : List Directive := blocks.flatten
