@@ -23,7 +23,11 @@ Premises of `transform_spec_tp` for the deep pass with no sink (each with its pr
 - `hkd`, `htlsD`, `hset`, `hpr`, `hdk`, `hcxa`, `hpa`, `hpf`, `hpm`, `hcpy`, `hfree`, `hres`, `hrl`: the deep job's
   callees, its allocator and their stacks (`Call.dp_jobSpec`, `Deep.DArgs.jobSpec`). Callee contracts, as
   `transform_spec`'s own `htls`, `hplt`; the allocator's stack bound `hres` from `Deep.deep_budget`'s instance.
-- `hw0`: the window's address is not `0`. OPEN: `TransformPre`'s `WindowAt` does not state it.
+- `hw0`: the window's address is not `0`. OPEN: `TransformPre`'s `WindowAt` does not state it, and `TransformSpec`
+  binds the call's arguments `a` inside its conclusion, so the premise cannot name the call. Discharge route: the
+  held trusted draft `docs/ai/prover-fv/drafts/transformpre-wnz-held.diff` (`TransformPre`'s window clause
+  `∧ a.w ≠ 0`, pending review); with it `hw0` is a projection of `h.pre`, the premise goes, and `transform`'s caller
+  supplies it from `commit_keeping`'s allocation null test.
 - `hdd`: the pool's race-free contract at the deep job's stack `Deep.deepSd S0 Ss`, as `hd` and `hdg`.
 - `hSdp`: that stack within `transform`'s below its frame, as `hSd` and `hSg`.
 - `hdpF`: the deep pass's segment when the plan fuses rows. OPEN: the sink route (`Call.dp_hout`'s fused
