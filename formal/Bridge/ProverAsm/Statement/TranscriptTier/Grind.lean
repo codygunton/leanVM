@@ -163,7 +163,7 @@ def GrindClaimSpec [Host] : Prop :=
 /-- The job a window's dispatch publishes: the environment at `data`, the closure's vtable, `512`
 tasks, the closure's `call`. With `GrindInv` as `Inv`, `GrindJ` as `J`, and the effect that
 writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The claims write only
-`best`, by an atomic minimum, and read it by aligned 8-byte loads, so they race only on that word
+`best`, by an atomic minimum, and read it by aligned 8-byte loads, so that word is the only byte that two footprints share
 (`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): on the pool's machine each access to `best`
 ends a segment (`SegEnd`). -/
 def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
@@ -199,7 +199,8 @@ the runtime's memory and its GOT slots, its workers' parker words apart from it 
 statics not wrapping around, the scratches apart from the stack, the tables, the state and its
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at
 `inTaskTlsIndexLabel`, not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at
-`tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`); that shared memory apart
+`tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`), which the
+pool's threads do not write (`LateMem`); that shared memory apart
 from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
 on the calling thread and never reads the pool, and `PoolReady` states none. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
@@ -225,7 +226,8 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     (∀ q, GrindShared p wp T tb cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
         sc.regions T) q ∧ ¬ σ.own q) ∧
-    StartReady σ T sc.tbs m.dmem
+    StartReady σ T sc.tbs m.dmem ∧
+    (2 ≤ T → ∀ q, LateMem σ T sc.tbs q → ¬ InRegions (vtableRegions (dispatchVtables grindVtables)) q)
 
 /-- The nonce the specification's search finds on `sponge`, if one passes. -/
 def grindFound (sponge : Sponge) : Option E :=

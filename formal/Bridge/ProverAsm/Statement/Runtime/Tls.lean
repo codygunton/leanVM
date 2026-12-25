@@ -10,8 +10,7 @@ Each thread of the pool keeps a scratch for the NTT's passes between calls: the 
 heap block that the passes grow (`realloc`) and never free while the thread lives. Every worker has
 its own, in its own block of thread-local storage (`TlsScratch`).
 
-A dispatch runs every claim on the dispatcher in its sequential view (`ProverAsm.Runtime.DrainSpec`),
-so in that view the claims grow the dispatcher's scratch, where in the concurrent run each grows its
+The older sequential form of a dispatch (`DrainPost`) runs every claim on the dispatcher, so in it the claims grow the dispatcher's scratch, where in the concurrent run each grows its
 own worker's. What a scratch holds between passes is no result: a job that uses it names the
 workers' scratches, with the runtime's memory they may grow into, as the memory the dispatch leaves
 unstated (`ScratchFree`).
@@ -99,6 +98,16 @@ def startStatics : List (Label × Nat) := [
 def threadSyms : List Label :=
   ["__errno_location", "pthread_setspecific", "pthread_self", "pthread_setname_np", "pthread_key_create",
     "pthread_key_delete"]
+
+/-- The vtable of a worker's closure, and the function at `24` that the new thread calls. -/
+def startVtableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.19"
+def startCallLabel : Label :=
+  "_RNSNvYNCINvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_uncheckedNCNCNvCsbEINLP2WzYj_8parallel4pool0s_0uEs_0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceuE9call_once6vtableB19_"
+
+/-- The vtable of the closure by which a worker publishes its handle, and the function at `32` that `Once::call` calls. -/
+def handleVtableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.11"
+def handleClosureLabel : Label :=
+  "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNtNtBc_6thread6thread6ThreadE10initializeNCINvB1a_11get_or_initNCNvB1a_10try_insert0E0zE0E0CsbEINLP2WzYj_8parallel"
 
 /-- The byte `p` is in one of worker `i`'s thread-local words that its thread writes: its `WORKER_ID`, and, for a worker
 of the pool (`0 < i`), the words `startLocals`. -/

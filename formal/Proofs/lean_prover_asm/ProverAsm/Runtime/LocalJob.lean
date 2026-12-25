@@ -44,10 +44,17 @@ def LocalEnd [Kraken.Labels] (e : MachineData) (X : BitVec 64 → Prop) (D : Dis
     SameOutside e.dmem M (fun q ↦ X q ∨ RtMem D.σ D.T D.lines e.dmem q ∨
       (∃ w < D.T, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) ∨ ∃ c ∈ cs, W c q)
 
-/-- `LocalEnd` at the machine's END, and in the real memory when the site's wait is over (`LocalPost.end`). -/
+/-- `LocalEnd` at the machine's END, and in the real memory without the claims' stacks (`EndMem`). -/
 abbrev LocalPost [Kraken.Labels] (D : Disp) := LocalEnd D.ent (fun q ↦ D.Stacks q ∨ D.Ctr q) D
-abbrev LocalReal [Kraken.Labels] (D : Disp) :=
+abbrev LocalMid [Kraken.Labels] (D : Disp) :=
   LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ D.Ctr q ∨ Counts (reg D.m .rdi) q) D
+
+/-- **What a `LocalJob` leaves when the site's wait is over**: `LocalEnd`, with the bytes that the pool's threads may write at a late start or while they wait
+among those that may have changed, and the entries of the workers' array as `Woken` says. -/
+def LocalReal [Kraken.Labels] (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
+    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (d : DataMem) : Prop :=
+  LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ D.Ctr q ∨ Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q) D U A W Q γ d ∧
+    Woken D.T D.wp D.σ.thr D.m.dmem d
 
 /-- The footprint of claim `c`. -/
 def jWr (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (γ : Ghost) (q : BitVec 64) : Prop :=
@@ -782,7 +789,7 @@ theorem runClaims_local {eff : Claim → DataMem → DataMem} {W R : Claim → B
       · exact ih2 c' h' q hq
 
 /-- **`DrainPost` from the machine's END**, for a job with an effect `eff` whose claims keep no block: `LocalJob`'s fact
-is that the claim's bytes hold what `eff` writes from the entry's memory. `Free` is the scratches' cells. -/
+is that the claim's bytes hold what `eff` writes from the entry's memory. `Free` is the scratches' cells, and what the pool's threads write. -/
 theorem drainPost_of_local [Kraken.Labels] {D : Disp} {U A : Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
     {γ : Ghost} {m' : MachineData} {Keep : Prop} (hc : Confined eff W R D.cell)
     (hap : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q →
@@ -790,9 +797,9 @@ theorem drainPost_of_local [Kraken.Labels] {D : Disp} {U A : Prop} {R W : Claim 
     (h : LocalReal D U A W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) γ m'.dmem)
     (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false) (ha : A) :
     DrainPost D.S D.T D.job D.first eff Eq
-      (fun q ↦ ∃ w < D.T, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) D.rt D.σ D.tbs D.off D.lines
+      (fun q ↦ (∃ w < D.T, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) ∨ LateFree D.σ D.wp D.T D.tbs q) D.rt D.σ D.tbs D.off D.lines
       (fun _ ↦ []) Keep D.m m' := by
-  obtain ⟨cs, gs, lines', h1, h2, -, -, h3, h4, h5, -, h6, h7⟩ := h
+  obtain ⟨⟨cs, gs, lines', h1, h2, -, -, h3, h4, h5, -, h6, h7⟩, -⟩ := h
   have hgs : cs.flatMap gs = [] := by
     rw [List.flatMap_eq_nil_iff]
     exact fun c hc ↦ (h2 c hc).1.1
@@ -813,12 +820,13 @@ theorem drainPost_of_local [Kraken.Labels] {D : Disp} {U A : Prop} {R W : Claim 
     exact (h2 c hcs).1.2 q hw
   · rw [r1 q fun c hcs h ↦ hw ⟨c, hcs, h⟩]
     refine h7 q ?_
-    rintro ((h | h | h) | h | h | h)
+    rintro ((h | h | h | h) | h | h | h)
     · exact hq.1 h
     · exact hq.2.1.1 h
     · exact hq.2.1.2 h
+    · exact hq.2.2.1.2 h
     · exact hrt h
-    · exact hq.2.2.1 h
+    · exact hq.2.2.1.1 h
     · exact hw h
 
 end

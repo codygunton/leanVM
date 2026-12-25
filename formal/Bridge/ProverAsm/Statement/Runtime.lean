@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 public import Bridge.ProverAsm.Statement.Runtime.Once
 public import Bridge.ProverAsm.Statement.Runtime.Env

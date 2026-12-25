@@ -1019,39 +1019,18 @@ def StaticsReady [Kraken.Labels] (S : Nat) (σ : RtState) (rs : List (BitVec 64 
 
 /-- **The statics' values that the setups count on**: `ENV_LOCK` is free (else a reader waits); `DLSYM` is the image's `1`, or `0` (no
 such function), or the address of `__pthread_get_minstack` (the code calls any other word); the dispatcher has no spawn hook, and its
-`SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`; and `getrandom`'s `DEVICE` is closed (`3`) or open (`0`), not being opened. -/
+`SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`. (`getrandom`'s statics: `RandomStatics`.)
+PROPOSED, not decided by the user: std's stored stack size `MIN` is `0` (not read yet) or 2 MiB plus one. It means that the process runs with `RUST_MIN_STACK` unset: with a
+smaller value a worker's stack could be too small for a job (`Sw`). -/
 def StdUsable [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
   WordAt d (addrOf envLockLabel) 4 0 ∧
     (WordAt d (addrOf minStackDlsymLabel) 8 1 ∨ WordAt d (addrOf minStackDlsymLabel) 8 0 ∨
       WordAt d (addrOf minStackDlsymLabel) 8 (addrOf minStackFnLabel).toNat) ∧
     WordAt d (spawnHooksCell tb) 8 0 ∧ (∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b) ∧
-    (WordAt d (addrOf "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE") 4 3 ∨
-      WordAt d (addrOf "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE") 4 0)
+    (WordAt d (addrOf spawnMinLabel) 8 0 ∨ WordAt d (addrOf spawnMinLabel) 8 (2097152 + 1))
 
 /-- The byte `p` is in one of the regions `rs`. -/
 def InStatics (rs : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop := ∃ r ∈ rs, InRange r.1 r.2 p
-
-/-- **`TOPOLOGY`'s setup**, on the dispatcher, whose block of thread-local storage is `σ.tls 0`: called with `TOPOLOGY` data memory that
-does not wrap around, off the scratch stack and the return address, apart from the runtime's GOT slots, not the runtime's, and either not initialized
-(its `Once` word is the image's `3`) or complete with a valid count, with std's statics in place (`StaticsReady`, `StdUsable`), with
-`__errno_location`'s GOT slot in place, which `Once::call` loads (`OnceErrnoSlot`), the direction flag clear and RSP `8` modulo `16`. It reads the C
-library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
-`TOPOLOGY` and `topoStatics`, statics it does not take (`NoGift`), leaving the hole alone (`HoleKept`), the blocks it leaves live
-taken from the runtime (`NewFromRt`), std's statics usable; then
-`num_threads()` is some `T ≥ 1`. These facts about the statics are hypotheses: they are the program's
-memory, not the runtime's, so the runtime's invariant cannot state them. Or it stops: it allocates, and can panic. -/
-def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! topologyInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
-      NoWrap (addrOf topologyLabel) 24 ∧
-      (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
-      GotApart (addrOf topologyLabel) 24 ∧
-      (WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T, TopologyAt T m.dmem) ∧
-      StaticsReady S σ (topoStatics (σ.tls 0)) (InRange (addrOf topologyLabel) 24) m ∧ StdUsable (σ.tls 0) m.dmem ∧
-      OnceErrnoSlot S m ∧ Apart (addrOf topologyLabel) 24 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
-    (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ'
-        (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics (σ.tls 0)) p) m m' ∧
-      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧ StdUsable (σ.tls 0) m'.dmem)
 
 /-- `POOL` is not initialized: its `Once` word, at offset 8, is the image's `3` (`INCOMPLETE`). The dispatch's fast path calls the setup
 when the word is not `0`. (While it is being initialized, a call would wait; after a stopped setup the run is over.) -/
@@ -1119,8 +1098,16 @@ def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
     ∀ i, 0 < i → i < T → (σ.thr i, threadBytes) ∈ σ.live ∧ (σ.thr i, threadBytes) ≠ (wp, workerBytes * T) ∧
       (WordAt d (onceAddr wp i) 4 0 → threadOf d wp i = σ.thr i)
 
-/-- The byte `q` is in the GOT slot of one of `threadSyms`. -/
-def ThreadGot (q : BitVec 64) : Prop := ∃ l ∈ threadSyms, InRange (gotAddr l) 8 q
+/-- **The read-only words of the loaded image that only the threads' code reads**, the byte `q` of them: the GOT slots of `threadSyms`, and the vtables of the
+two closures that a worker's start calls. -/
+def ThreadGot (q : BitVec 64) : Prop :=
+  (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ InRange (addrOf startVtableLabel) 32 q ∨ InRange (addrOf handleVtableLabel) 40 q
+
+/-- **These words' values**: each slot holds its function (the final link binds eagerly, as for `runtimeSyms`), and each vtable the closure's code. -/
+def ThreadImage (d : DataMem) : Prop :=
+  (∀ l ∈ threadSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) ∧
+    WordAt d (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat ∧
+    WordAt d (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat
 
 /-- **What a worker's thread writes at its start and while it waits, started or not**: its record (`RtState.thr`), its
 thread-local words `startLocals`, and the statics `startStatics`. A worker can start at any time after the setup, so also
@@ -1137,9 +1124,9 @@ def StartApart [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64
     ∀ w, 0 < w → w < T → NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8
 
 /-- **The threads' own memory at a dispatch** with two threads or more: what a worker's start writes and the GOT slots of the threads' code are data
-memory, and `StartApart`. So a claim, which reads its `WORKER_ID` and allocates from unmapped memory, is off them. -/
+memory, `StartApart`, and these slots' and vtables' words in place (`ThreadImage`). So a claim, which reads its `WORKER_ID` and allocates from unmapped memory, is off them. -/
 def StartReady [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem) : Prop :=
-  2 ≤ T → (∀ q, StartMem σ T tbs q ∨ ThreadGot q → (d.get? q).isSome) ∧ StartApart σ T tbs
+  2 ≤ T → (∀ q, StartMem σ T tbs q ∨ ThreadGot q → (d.get? q).isSome) ∧ StartApart σ T tbs ∧ ThreadImage d
 
 /-- **The memory of the pool's threads**: with two threads or more, each started worker's whole thread block (`threadBytes` at its handle; worker `0` is the dispatcher, whose handle is never set);
 each of the `T` workers' `WORKER_ID` word, in its block of thread-local storage at `tbs i`, what a worker's start writes
@@ -1149,13 +1136,56 @@ def WorkerMem (σ : RtState) (wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64
   (∃ i < T, (2 ≤ T ∧ 0 < i ∧ WordAt d (onceAddr wp i) 4 0 ∧ InRange (threadOf d wp i) threadBytes q) ∨
     InRange (tbs i + addrOf workerIdDtpoffLabel) 8 q) ∨ (2 ≤ T ∧ (StartMem σ T tbs q ∨ ThreadGot q))
 
-/-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
+/-- **What the pool's threads may write at any time**, also between a job's last claim and the end of the dispatch: what a worker's
+start writes (`StartMem`; a worker that waits writes its record's parker word and counts too), and the `WORKER_ID` of each worker
+but the dispatcher. -/
+def LateMem (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (q : BitVec 64) : Prop :=
+  StartMem σ T tbs q ∨ ∃ i, 0 < i ∧ i < T ∧ InRange (tbs i + addrOf workerIdDtpoffLabel) 8 q
+
+/-- **All bytes of the prover's memory that the pool's threads may write when no claim runs**: `LateMem`, and the entries of the
+workers' array at `wp` but the dispatcher's (the handle, its `Once` word, the parked flag). -/
+def LateFree (σ : RtState) (wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (q : BitVec 64) : Prop :=
+  LateMem σ T tbs q ∨ ∃ i, 0 < i ∧ i < T ∧ InRange (wp + BitVec.ofNat 64 (workerBytes * i)) workerBytes q
+
+/-- **The entries of the workers' array from `d` to `d'`**: a worker that had started keeps its handle and its `Once` word; a worker that
+started since has the handle `thr i`, its record. (A worker in the middle of its start has another `Once` word, of which nothing is said.) -/
+def Woken (T : Nat) (wp : BitVec 64) (thr : Nat → BitVec 64) (d d' : DataMem) : Prop :=
+  ∀ i, 0 < i → i < T →
+    (WordAt d (onceAddr wp i) 4 0 → WordAt d' (onceAddr wp i) 4 0 ∧ threadOf d' wp i = threadOf d wp i) ∧
+    (¬ WordAt d (onceAddr wp i) 4 0 → WordAt d' (onceAddr wp i) 4 0 → threadOf d' wp i = thr i)
+
+/-- **What the pool's threads may do while no claim runs**, from the runtime at `σ` in `d` to `σ'` in `d'`: workers start, or go to sleep
+and wake up. They write only `LateFree` (which stays data memory, the array as `Woken` says), the runtime's memory and memory that was
+unmapped. The runtime's memory holds what such a thread uses besides: its stack, its descriptor, and the blocks of its spawn that
+it frees or keeps. So the live blocks stay the same, and the runtime gains only what was unmapped.
+It holds when nothing happens (`Late.refl`), and one such change after another is one (`Late.trans`). -/
+structure Late (rt : Runtime) (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 64) (σ : RtState) (d : DataMem) (σ' : RtState)
+    (d' : DataMem) : Prop where
+  rt : RtAt rt σ' d'
+  live : σ'.live = σ.live
+  threads : SameThreads σ σ'
+  own : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone
+  kept : Kept d d'
+  same : SameOutside d d' fun q ↦ LateFree σ wp T tbs q ∨ σ.own q ∨ (d.get? q).isNone
+  hole : ∀ q, InHole q → (d.get? q).isNone → (d'.get? q).isNone
+  woken : Woken T wp σ.thr d d'
+
+/-- **What the pool's threads may write is off what a dispatch reads**, with two threads or more: the `Pool` at `p`, the workers' array at
+`wp`, `TOPOLOGY`, `POOL`, the dispatcher's `WORKER_ID` at `cell`, and `GLOBAL_PANIC_COUNT`. It speaks of addresses only. -/
+def LateOff (σ : RtState) (p wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (cell : BitVec 64) : Prop :=
+  2 ≤ T → ∀ q, LateMem σ T tbs q → ¬ InRange p poolBytes q ∧ ¬ InRange wp (workerBytes * T) q ∧ ¬ DispatchStatics cell q ∧
+    ¬ InRange (addrOf globalPanicCountLabel) 8 q
+
+/-- **The pool at a dispatch with `T ≥ 2` threads**: at an address divisible by 128 (`Box::new` of an `align(128)` struct,
+`posix_memalign(128, 640)`), so its counts are aligned words; `Pool::entry` closed, so no worker joins between two dispatches; between two dispatches (`PoolAt`); the `Pool`
 apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and
 `GLOBAL_PANIC_COUNT`, from `it` and the cell, and neither the runtime's nor a GOT slot's; each
 started worker's parker word does not wrap around and is apart from the `Pool` and the workers'
 array. -/
 structure PoolPre (p wp : BitVec 64) (T : Nat) (it cell : BitVec 64) (σ : RtState) (d : DataMem) :
     Prop where
+  align : p.toNat % 128 = 0
+  closed : ∃ v, entryClosed ≤ v ∧ WordAt d (p + BitVec.ofNat 64 poolEntry) 8 v
   pool : PoolAt p wp T d
   workers : Apart p poolBytes wp (workerBytes * T)
   statics : ∀ q, PoolMem p wp T d q →
@@ -1185,45 +1215,6 @@ def DispatchReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64
 def PoolReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat)
     (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
-
-/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
-`num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
-runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
-and the return address, and writes the 16 bytes of `POOL` and, with two threads or more, `spawnStatics`, statics it does not take (`NoGift`),
-leaving the hole alone (`HoleKept`);
-then the pool is at some `p`, between two dispatches, its blocks live heap blocks the runtime handed
-out (`PoolLive`: the `Pool`, the workers' array and each worker's thread block, started or not), and each
-worker's thread has its block of thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as
-`.tdata` holds it (`WorkersFresh`:
-the C library copies `.tdata` into a thread's block when it creates the thread). The blocks it adds to the live ones
-come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's thread-local storage.
-
-Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
-goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
-memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
-`POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
-address, apart from the GOT slots; and, with two threads or more, std's statics in place (`StaticsReady`, `StdUsable`), none of them in
-`POOL`, `TOPOLOGY` or `GLOBAL_PANIC_COUNT`; and, as the setup calls `Once::call`, `__errno_location`'s GOT slot in place
-(`OnceErrnoSlot`), the direction flag clear and RSP `8` modulo `16`. That the runtime owns none of these statics after the setup, so that a dispatch can ask it
-(`WorkerMem`), follows: `NoGift`. -/
-def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
-      Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
-      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
-      GotApart (addrOf poolLabel) 16 ∧
-      (2 ≤ T → StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
-        InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p) m) ∧
-      OnceErrnoSlot S m ∧ Apart (addrOf poolLabel) 16 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
-    (fun m m' ↦ ∃ σ' p wp, RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
-        (fun p ↦ InRange (addrOf poolLabel) 16 p ∨ (2 ≤ T ∧ InStatics (spawnStatics (σ.tls 0)) p)) m m' ∧
-      σ'.tls 0 = σ.tls 0 ∧
-      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
-      (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
-        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
-      StartApart σ' T σ'.tls ∧ HoleKept m m' ∧
-      NewFromRt σ σ' m)
 
 end
 
