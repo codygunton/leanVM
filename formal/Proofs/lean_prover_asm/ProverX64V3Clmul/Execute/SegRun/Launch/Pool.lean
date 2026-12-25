@@ -32,14 +32,13 @@ namespace ProverX64V3Clmul.Execute.SegRun.Launch
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.DispKit
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
-open ProverX64V3Clmul.Execute.SegRun (WorkerEnv SegRan SegDone WalkKit cellAddr slot outBytes KitFixups
-  SegFixOk)
+open ProverX64V3Clmul.Execute.SegRun (WorkerEnv SegRan SegDone WalkKit cellAddr slot outBytes KitFixups)
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Hints
 open ProverAsm.Model.Execute (WalkState Plan)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg segmentCount segMachine segOut)
+open ProverAsm.Model.Segments (Prediction Arg segmentCount)
 open ProverX64V3Clmul.Runtime (LiveApart.of_kept GotSlots.of_sameOutside)
 
 @[expose] public section
@@ -168,11 +167,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     (hslotLow : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63)
     (hlowNew : ∀ (σ' : RtState) (d : DataMem), c.rt.Inv σ' d → ∀ b ∈ σ'.live, b ∉ σ.live →
       b.1.toNat + b.2 ≤ 2 ^ 63)
-    (hK : KitFixups c.KS)
-    (hF : ∀ j < segmentCount n c.threads, ∀ r, ProverAsm.Model.Segments.Walk
-      (segMachine c.plan).interp (p.stop ((Pass.bs n c.threads).getD (j + 1) 0))
-      ((segMachine c.plan).init yp p (Pass.bs n c.threads) j) r →
-      ∀ g, (segOut (segMachine c.plan) r).map (·.2) = some g → SegFixOk g.2.1) :
+    (hK : KitFixups c.KS) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
   have hb := hL.base
@@ -400,7 +395,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       fun j hj b hb ↦ hlowNew σ' s4.data.dmem hpostC.2.1 b ((hlive b).2 (.inr (.inl ⟨j, hj, hb⟩)))
         (hfresh j hj b hb).1,
       fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (fun b hb ↦ (hla'.2.2 b
-        ((hlive b).2 (.inr (.inl ⟨j, hj, hb⟩)))).2.2.2.2.2) (hF j hj)⟩⟩, fun b hb ↦ ?_⟩
+        ((hlive b).2 (.inr (.inl ⟨j, hj, hb⟩)))).2.2.2.2.2)⟩⟩, fun b hb ↦ ?_⟩
   · rw [← List.append_assoc]; exact hS
   · intro b hb
     have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, hj, hb⟩))
@@ -475,11 +470,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
     (hslotLow : ob.toNat + outBytes * segmentCount n c.threads < 2 ^ 63)
     (hlowNew : ∀ (σ' : RtState) (d : DataMem), c.rt.Inv σ' d → ∀ b ∈ σ'.live, b ∉ σ.live →
       b.1.toNat + b.2 ≤ 2 ^ 63)
-    (hK : KitFixups c.KS)
-    (hF : ∀ j < segmentCount n c.threads, ∀ r, ProverAsm.Model.Segments.Walk
-      (segMachine c.plan).interp (p.stop ((Pass.bs n c.threads).getD (j + 1) 0))
-      ((segMachine c.plan).init yp p (Pass.bs n c.threads) j) r →
-      ∀ g, (segOut (segMachine c.plan) r).map (·.2) = some g → SegFixOk g.2.1) :
+    (hK : KitFixups c.KS) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st :=
   launch_pool hp hL hbase hrt hI hT2 hTlt hitW hstk hSd hSw hwake htb0 hBf hob
@@ -490,7 +481,7 @@ theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : P
         hff hrace hat hcom hBfJ m hm).mono fun _ h ↦ h.imp_left (by
       rintro ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hjv⟩
       exact ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hVal σ' lines' m _ hst hjv⟩))
-    hpreJ hWpW hEnv hFoot hslotLow hlowNew hK hF
+    hpreJ hWpW hEnv hFoot hslotLow hlowNew hK
 
 #guard_axioms launch_pool_spec
 

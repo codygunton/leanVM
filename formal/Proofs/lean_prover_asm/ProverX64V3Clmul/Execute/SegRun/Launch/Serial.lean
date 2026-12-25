@@ -37,14 +37,14 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.DispKi
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun (WorkerPre WorkerRoom WorkerEnv WorkerW WorkerSpec SegRan SegDone
-  workerFrame WalkKit cellAddr outBytes KitFixups SegFixOk)
+  workerFrame WalkKit cellAddr outBytes KitFixups)
 open ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Hints
 open ProverAsm.Model.Execute (WalkState Plan)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg segmentCount segMachine segOut)
+open ProverAsm.Model.Segments (Prediction Arg segmentCount)
 open ProverX64V3Clmul.Runtime (LiveApart.of_kept GotSlots.of_sameOutside)
 
 @[expose] public section
@@ -168,11 +168,7 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       ((Pass.bs n c.threads).getD (j + 1) 0) k → ¬ InRange (cellAddr pg k) 32 dc.X.it)
     (hlowNew : ∀ (σ' : RtState) (d : DataMem), c.rt.Inv σ' d → ∀ b ∈ σ'.live, b ∉ σ.live →
       b.1.toNat + b.2 ≤ 2 ^ 63)
-    (hK : KitFixups c.KS)
-    (hF : ∀ j < segmentCount n c.threads, ∀ r, ProverAsm.Model.Segments.Walk
-      (segMachine c.plan).interp (p.stop ((Pass.bs n c.threads).getD (j + 1) 0))
-      ((segMachine c.plan).init yp p (Pass.bs n c.threads) j) r →
-      ∀ g, (segOut (segMachine c.plan) r).map (·.2) = some g → SegFixOk g.2.1) :
+    (hK : KitFixups c.KS) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ own' σ' tb', Ran c s t yp p n es' bl own' σ' tb' st') st := by
   have hb := hL.base
@@ -457,8 +453,8 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   refine ⟨own ++ nb, σ', tbw', ⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass, hL.passE,
     hslots, ⟨ob, pg, bl', List.mem_append_left _ hob, fun j hj ↦ ?_, hslot, hblk,
       fun j hj ↦ ⟨hran4 j hj, (hran4 j hj).fixups hK (fun b hb ↦ (hla3.2.2 b
-        ((hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩)))).2.2.2.2.2)
-        (hF j hj)⟩⟩, fun b hb ↦ ?_⟩
+        ((hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩)))).2.2.2.2.2)⟩⟩,
+      fun b hb ↦ ?_⟩
   · rw [← List.append_assoc]; exact hS
   · intro b hb
     have hf := hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) b hb
