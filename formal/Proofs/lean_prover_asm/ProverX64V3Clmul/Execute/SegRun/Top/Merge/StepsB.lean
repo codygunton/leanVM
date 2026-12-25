@@ -19,7 +19,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
 The direction flag stays clear: a field of `StepsP`, `StepsB` and `HeadBP`, carried by the leaves
 (`Match.df`) and `__rust_alloc` (`RustAllocSpec`'s postcondition, `steps_allocB`).
 
-Open (a hypothesis of `steps_walk`, producer named there): `8 len` below `2 ^ 64` (`hlen`).
+`8 len` below `2 ^ 64` (`steps_len`): output `j`'s streams' `Vec` block among its blocks.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -249,20 +249,77 @@ theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg 
 
 /-! ## `wSteps`'s three leaves -/
 
+/-- **`8 len` below `2 ^ 64`** at `cSteps` (ghosts `g`, `BaseG`; `HeadA` at its memory): `len`
+(ghost `52`, output `j`'s word `16`: `outW`) is the length of output `j`'s run's streams
+(`RunAt.streams`), at most their `Vec`'s capacity `cap`; for `cap ≠ 0` the `Vec`'s block of
+`40 cap` bytes is among output `j`'s blocks (`WalkKit.heap_streams`), which are the function's,
+so it does not wrap. -/
+theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st) {σ : RtState}
+    {ab : List Region} (hH : HeadA c s t yp p n j es' bl own ab σ tb st.data.dmem) :
+    8 * (g 52).toNat < 2 ^ 64 := by
+  have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
+    hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
+  have hb0 : (cSteps.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA rfl).2
+  have hb13 : (cSteps.envAt c.k g st.data).base 13 = g 45 :=
+    Env.base_eq (n := 584) (show (cSteps.regions g)[13]? = _ by rw [hRS]; rfl)
+  obtain ⟨_, gs, _, ob, obl, -, -, hj, -, -, -, hoth, -, hobl, -, -, -, -, h176m⟩ := hH.model
+  -- output `j`'s address at the frame's word `176` (the alias `outAl`): ghost `45`
+  have e45 : g 45 = slot ob j := by
+    have e := hA.m.aliases (fl 176 8) 13 0 rfl
+    have l : (cSteps.envAt c.k g st.data).load 0 (176 + 8) 8 =
+        BitVec.ofNat 64 (slot ob j).toNat := frame_load hb0 h176m
+    rw [← ofNat_toNat' (slot ob j), ← l, ← hb13]
+    exact (e.trans (BitVec.add_zero _)).symm
+  -- output `j`'s streams' `Vec` and its block
+  have hgj : gs[j]? = some gs[j] := List.getElem?_eq_getElem hj
+  have ho := hoth j gs[j] hgj
+  dsimp only at ho
+  rw [if_neg (Nat.lt_irrefl j)] at ho
+  obtain ⟨⟨x, hO, -⟩, hHp, -⟩ := ho
+  have hv := hO.run.streams
+  have hblk := c.KS.heap_streams _ _ _ _ _ _ _ _ _ _ hHp hv
+  -- ghost `52` is the streams' length (the word at `16`)
+  have h52w : WordAt st.data.dmem (slot ob j + 16#64) 8 (g 52).toNat :=
+    wordAt_of_digits (g 52).isLt fun i hi ↦ by
+      have k : st.data.dmem.get? ((cSteps.envAt c.k g st.data).base 13 +
+          BitVec.ofNat 64 (16 + i)) = some (Sym.byteOf (g 52) i) :=
+        sc_known hA (w := ⟨13, 16, 8, .var 52⟩) (by decide) (j := i) hi
+      rw [hb13, e45, BitVec.ofNat_add, ← BitVec.add_assoc] at k
+      rw [k]
+      show some (UInt8.ofNat ((g 52).toNat / 2 ^ (8 * i))) = _
+      rw [Nat.pow_mul]
+  have hlen : (g 52).toNat = gs[j].1.streams.size := h52w.2.symm.trans hv.2.2.1.2
+  have hle : gs[j].1.streams.size ≤ x.streams.cap.toNat := hv.2.2.2
+  rw [hlen]
+  by_cases hcap : x.streams.cap = 0
+  · have h0 : gs[j].1.streams.size = 0 :=
+      Nat.le_zero.mp (le_of_le_of_eq hle ((congrArg BitVec.toNat hcap).trans rfl))
+    rw [h0, Nat.mul_zero]
+    exact Nat.two_pow_pos 64
+  · have hmem : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := by
+      refine hobl j hj (hblk _ ?_)
+      rw [VecHdr.block, if_neg hcap]
+      exact List.mem_singleton_self _
+    have hnw : NoWrap x.streams.ptr (40 * x.streams.cap.toNat) :=
+      hH.objs.1.1 _ (List.mem_append_left _ (List.mem_append_right _ hmem))
+    have hpos : 0 < x.streams.cap.toNat :=
+      Nat.pos_of_ne_zero fun h0 ↦ hcap (BitVec.eq_of_toNat_eq (h0.trans rfl))
+    unfold NoWrap at hnw
+    generalize (2 : Nat) ^ 64 = N at hnw ⊢
+    omega
+
 /-- **`wSteps` from `cSteps`** (`StepsP`, ghosts `g`, `BaseG`): past `MAX_STEPS` the machine is at
 `cFailA` with `FailAP` (`kF`); with no streams (`len`, ghost `52`, zero) at `cCmp` with `CmpP`
 (`kC`); otherwise `__rust_alloc(8 len, 8)` returns to `cAllocB` with `HeadBP` (`kB`).
 
-Open hypothesis (proof-internal, with its producer):
-- `hlen`: `8 len < 2 ^ 64`, `len` output `j`'s run's streams (ghost `52`). Producer: output `j`'s
-  streams' `Vec` block (`40 cap` bytes, `len ≤ cap`) among its blocks `obl j` (`KS.Heap`), not
-  wrapping. -/
+`8 len < 2 ^ 64` for the call: `steps_len`. -/
 theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
       g st)
-    (hlen : 8 * (g 52).toNat < 2 ^ 64)
     {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) (gOf [] (cSteps.envAt c.k g st.data)) st' →
@@ -278,6 +335,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
   set E := cSteps.envAt c.k g st.data
   obtain ⟨g50, hdf, σ, ab, hH, hAE, hlo, hoff⟩ := hA.p
   have hso := hH.sofar
+  have hlen := steps_len hg hA hH
   have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
     hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
   have hreg0 : (cSteps.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRS]; rfl
