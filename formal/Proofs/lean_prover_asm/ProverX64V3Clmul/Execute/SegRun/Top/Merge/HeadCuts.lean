@@ -93,6 +93,24 @@ def cVecA : Cut2 :=
       (winAt 128 (.var 71), 16, 0)]) (ro := [14, 15])
     (vregs := [(.mm0, [b2, b2, b2, b2]), (.mm1, [b2hi, b2hi, b2hi, b2hi])])
 
+/-- A word's low 32 bits. -/
+def lo32 (x : Sym) : Sym := .bin .and .W64 x (.lit 4294967295)
+
+/-- **`wVecA`'s store at byte `o` of `A`'s window**: `at2.cursors[i] + dcur[i] (b - 2)` from the
+windows over `at2.cursors` (region 15) and `dcur` (region 14), the product from its 32-bit halves
+(`vpmuludq`). -/
+def laneA (o : Nat) : Sym :=
+  .bin .add .W64
+    (.bin .add .W64 (.bin .mul .W64 (lo32 (.load 14 o 8)) (lo32 b2))
+      (.bin .shl .W64
+        (.bin .add .W64 (.bin .mul .W64 (lo32 (.load 14 o 8)) (lo32 b2hi))
+          (.bin .mul .W64 (lo32 (.bin .shr .W64 (.load 14 o 8) (.lit 32))) (lo32 b2)))
+        (.lit 32)))
+    (.load 15 o 8)
+
+/-- **`wOneA`'s store**: `at2.cursors[i] + dcur[i] (b - 2)`. -/
+def oneA : Sym := .bin .add .W64 (.load 15 0 8) (.bin .mul .W64 (.load 14 0 8) b2)
+
 /-- Entry `i`'s byte offset, `8 i`. -/
 def x8 (i : Sym) : Sym := .bin .mul .W64 i (.lit 8)
 

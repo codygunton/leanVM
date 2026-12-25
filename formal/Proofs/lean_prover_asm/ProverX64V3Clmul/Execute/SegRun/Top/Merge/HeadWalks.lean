@@ -144,6 +144,16 @@ theorem wVecA_edges :
     edgeOk2 wVecA_σ1 cVecA cOneA 14 wVecA.S1 (Serial.writable ++ [(16, 0, 64)]) = true := by
   decide +kernel
 
+/-- **The copy loops' stores** into `A`'s window (region `16`): eight lanes (`laneA`) at each of
+`wVecA`'s leaves, one entry (`oneA`) at `wOneA`'s; nothing else (`[(16, 0, 64)]`, `[(16, 0, 8)]`). -/
+theorem loopA_stores :
+    (∀ j < 8, ∀ i < 8, findWrite 16 (8 * j + i) wVecA.S0.mem = some (laneA (8 * j), i)) ∧
+    (∀ j < 8, ∀ i < 8, findWrite 16 (8 * j + i) wVecA.S1.mem = some (laneA (8 * j), i)) ∧
+    (∀ i < 8, findWrite 16 i wOneA.S0.mem = some (oneA, i)) ∧
+    writesWithin wVecA.S0 [(16, 0, 64)] = true ∧ writesWithin wVecA.S1 [(16, 0, 64)] = true ∧
+    writesWithin wOneA.S0 [(16, 0, 8)] = true := by
+  decide +kernel
+
 /-- The ghosts of `wOneA`'s leaf at `2306` (`cOneA`). -/
 def wOneA_σ0 : List (Nat × Sym) :=
   [(72, .bin .add .W64 (.var 72) (.lit 1)),
