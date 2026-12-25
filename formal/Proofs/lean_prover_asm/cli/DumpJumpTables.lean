@@ -29,9 +29,11 @@ reduction (`whnf`), not by running code.
 
 open Lean Meta
 
-/-- The modules whose declarations state the jump tables, with all they import. -/
+/-- The modules whose declarations state the jump tables, with all they import, and the ingested code whose labels
+`JumpTableAt`'s directive indices name (`Shim/Contracts.lean` does not import it). -/
 def roots : Array Name :=
-  #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite]
+  #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite,
+    `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve]
 
 /-- The modules the scans read: the statement's and the proofs', not the ingested code. -/
 def scannedModule (m : Name) : Bool :=
