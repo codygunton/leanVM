@@ -41,7 +41,7 @@ theorem ext_end {i : Nat} (he : c.U = c.len0 + i) :
 
 /-- **`insert`'s call, then `b6`**: the next head, or the return. -/
 theorem insert_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c)
-    (hins : InsertSpec c.rt c.Si) (hU : c.U < 2 ^ 24) {i : Nat} {σ : RtState} {h : GPowHdr}
+    (hins : InsertIn c.Stp c.rt c.Si) (hU : c.U < 2 ^ 24) {i : Nat} {σ : RtState} {h : GPowHdr}
     {env : Env} {st : MachineState}
     (hpc : PcOk env (.call insertSym) (Host.addrOf (k + b6Offset)) st)
     (A : AtIns c i σ h st.data) :
@@ -57,7 +57,9 @@ theorem insert_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c)
   have hpre := A.carry.insertPre C A.rsp A.rdi A.df (by rw [hk]; exact ProverAsm.Model.Hints.gpow_ne_zero _)
     (by rw [hk]; exact hnew)
   have e : c.Si + insertFrame = c.S := C.hS.symm
-  refine callS_then hpc (hins σ h.coarse _) hpre (fun st' hpc' hrsp' hpost ↦ ?_)
+  have h58 : (withStride (c.ext i) (strideK (c.len0 + i))).coarse.slots.size < 2 ^ 58 :=
+    Nat.lt_of_le_of_lt hinv.coarse_size (by decide)
+  refine callIn_then hpc (hins σ h.coarse _ h58) hpre (fun st' hpc' hrsp' hpost ↦ ?_)
     fun st' hs ↦ .done _ (.inl (.inr hs))
   have hsv : ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r := by
     unfold InsertPost at hpost

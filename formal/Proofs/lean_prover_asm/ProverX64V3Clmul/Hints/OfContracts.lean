@@ -153,7 +153,7 @@ theorem extend_stop {k : Nat} (hp : Placed ProverX64V3Clmul.Execute.GPowExtend.c
   obtain ⟨Si, rfl⟩ : ∃ Si, S = Si + insertFrame := ⟨S - 80, by show S = S - 80 + 80; omega⟩
   have hS' : 160 ≤ Si + 80 := hS
   intro m ⟨hpre, hmax⟩
-  let c : ExtendProof.Call := ⟨rt, Si + insertFrame, Si, σ, h, t, m⟩
+  let c : ExtendProof.Call := ⟨rt, Si + insertFrame, Si, σ, h, t, m, AtStop⟩
   have C : ExtendProof.Ctx c := ⟨hpre, rfl, by show 80 ≤ Si; omega⟩
   rw [show gpowExtendLabel = ProverX64V3Clmul.Execute.GPowExtend.entryLabel from rfl,
     hp.label ProverX64V3Clmul.Execute.GPowExtend.entry_at, ExtendProof.entry_eq]
