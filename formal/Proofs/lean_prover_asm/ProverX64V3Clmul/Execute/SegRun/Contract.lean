@@ -124,7 +124,7 @@ structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtSta
 /-- **`Prediction::own`'s postcondition**: the runtime goes to `σ'` with the same live blocks
 (the cursors' scratch `Vec`s are freed), memory changes only in the result's 16 bytes (`RtPost`),
 which hold `own32 p a b` and which the runtime does not own (it owns only what it owned or what
-was not data memory), and the direction flag stays clear. -/
+was not data memory), the direction flag stays clear, and the hole is left alone (`HoleKept`). -/
 def OwnPost [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction A)
     (m m' : MachineData) : Prop :=
   ∃ σ' : RtState, RtPost rt (S + ownFrame) σ σ' (InRange (reg m .rdi) 16) m m' ∧
@@ -132,7 +132,7 @@ def OwnPost [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState) (
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live) ∧
     (∀ i (hi : i < 4), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (4 * i)) 4
       ((own32 p (reg m .rdx).toNat (reg m .rcx).toNat)[i]'(by simp [own32]; omega))) ∧
-    m'.df = false
+    m'.df = false ∧ HoleKept m m'
 
 /-- **The contract of `Prediction::own`**, given `malloc`'s and `free`'s. -/
 def OwnSpec [Host] {A : Type} (rt : Runtime) (S : Nat) : Prop :=

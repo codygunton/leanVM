@@ -68,7 +68,8 @@ theorem eval_nzero {E : Env} (h : nMinS.eval E = BitVec.ofNat 64 c.nn) (hlt : c.
 
 /-- The runtime at the entry. -/
 theorem Entry.rtNow (he : Entry c) : RtNow c c.σ [] c.m0 :=
-  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, fun _ h => nomatch h⟩
+  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, fun _ h => nomatch h,
+    HoleKept.refl _⟩
 
 end
 
@@ -220,8 +221,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       ⟨⟨hdf2, b22, b23, b24, b25, b26⟩, Nat.pos_of_ne_zero hn0, ⟨σ', ?_⟩⟩⟩
     show (reg st2.data .rax = 0 ∧ _) ∨ (reg st2.data .rax ≠ 0 ∧ _)
     rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-    · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive⟩
-    · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive⟩
+    · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive hal.2.2⟩
+    · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
   · exact (stop16_leaf hp entry_rs hA hm hrsp2 hpc).mono fun _ h => .inl (.inr h)
 
 end

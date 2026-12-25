@@ -70,11 +70,12 @@ theorem RtNow.heapish_in {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Mac
 /-- **The runtime after `free`** of the function's block `q`. -/
 theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} {S : Nat} (hrt : RtNow c σ' (q :: bl) d1) (hk : Kept c.m0.dmem d1.dmem)
-    (hpost : RtPost c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q) :
-    RtNow c σ'' bl d2 := by
+    (hpost : RtPost c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
+    (hh : HoleKept d1 d2) : RtNow c σ'' bl d2 := by
   have hl : σ''.live = bl ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.erase_cons_head]
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_⟩
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_,
+    hrt.hole.trans hh⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h
     · exact .inr (unm_of_kept hk h)
@@ -163,7 +164,7 @@ theorem frame_of {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData
 
 /-- **`OwnPost`** from the runtime's `Frame` to `d`, its bytes heapish and its live blocks the
 caller's, the callee-saved registers kept, the result's two words `resLoV`, `resHiV` at the
-result. -/
+result, the hole left alone. -/
 theorem own_post {σ' : RtState} {d : MachineData}
     (hsv : ∀ r, calleeSaved r = true → d.regs.get64 r = c.m0.regs.get64 r)
     (hf : Frame c.rt c.σ σ' (scratch c.m0 (c.S + ownFrame)) (InRange c.out 16) c.m0 d)
@@ -173,7 +174,7 @@ theorem own_post {σ' : RtState} {d : MachineData}
     (hlo : ∀ i < 8, d.dmem.get? (c.out + BitVec.ofNat 64 i) = some (Sym.byteOf (resLoV c g) i))
     (hhi : ∀ i < 8, d.dmem.get? (c.out + 8#64 + BitVec.ofNat 64 i) =
       some (Sym.byteOf (resHiV c g) i))
-    (hdf : d.df = false) : OwnPost c.rt c.S c.σ c.p c.m0 d := by
+    (hdf : d.df = false) (hh : HoleKept c.m0 d) : OwnPost c.rt c.S c.σ c.p c.m0 d := by
   have hlow : ProverAsm.Model.Segments.low < 2 ^ 32 := by decide
   have m0 : max (fp32 c.p (reg c.m0 .rdx).toNat) ProverAsm.Model.Segments.low < 2 ^ 32 := by
     have : fp32 c.p (reg c.m0 .rdx).toNat < 2 ^ 32 := Nat.mod_lt _ (by decide)
@@ -183,7 +184,7 @@ theorem own_post {σ' : RtState} {d : MachineData}
     omega
   exact ⟨σ', RtPost.of_frame hsv hf fun _ h => h, fun a ha => hown a ha,
     fun b => by rw [hlive],
-    own32_words hlo hhi m0 m2 (resLoV_toNat he h25 h26) (resHiV_toNat he h25 h26), hdf⟩
+    own32_words hlo hhi m0 m2 (resLoV_toNat he h25 h26) (resHiV_toNat he h25 h26), hdf, hh⟩
 
 end
 

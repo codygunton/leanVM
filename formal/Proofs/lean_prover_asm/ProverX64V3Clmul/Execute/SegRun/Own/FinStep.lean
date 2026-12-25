@@ -89,7 +89,7 @@ theorem fin_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {g : Nat → BitVec 
     have bl := hm.bytesAt_write h1 (o := 0) (by decide) hlo
     have bh := hm.bytesAt_write h1 (o := 8) (by decide) hhi
     refine .done _ (.inl (.inl ⟨e1, e2, own_post he e3.1 hf hrt1.own (by rw [hrt1.live]; rfl)
-      hbase.g25 hbase.g26 (fun i hi => ?_) (fun i hi => ?_) (hm.df.trans hbase.df)⟩))
+      hbase.g25 hbase.g26 (fun i hi => ?_) (fun i hi => ?_) (hm.df.trans hbase.df) hrt1.hole⟩))
     · have := bl i (by simpa using hi)
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, eLo] at this
       simpa using this
@@ -121,9 +121,10 @@ theorem fin_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {g : Nat → BitVec 
       (σ := σRes) (res := []) (resM := []) (p := 6) (lim := limF) (clim := []) (cp := [])
       (Rc := rtFoot c σ' st1.data (InRange (g 35) c.blk)) hokC
       fun st2 ⟨⟨σ'', hpost⟩, hdf2⟩ => ?_).mono fun st2 h => .inr ⟨8, _, h, by simp [μ]⟩
+    have hh2 : HoleKept st1.data st2.data := hpost.2
     obtain ⟨hp2, hl2⟩ : RtPost c.rt c.S σ' σ'' (InRange (g 35) c.blk) st1.data st2.data ∧
         σ''.live = σ'.live.erase (g 35, c.blk) := by
-      rcases hpost with ⟨h0', -⟩ | ⟨-, h2, h3⟩
+      rcases hpost.1 with ⟨h0', -⟩ | ⟨-, h2, h3⟩
       · exact absurd (hrdi ▸ h0') hb0
       · rw [hrdi] at h2 h3; exact ⟨h2, h3⟩
     have hG : ∀ a, InRange (g 35) c.blk a → Heapish c a := fun a h => hrt1.heapish_in hq h
@@ -145,7 +146,7 @@ theorem fin_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {g : Nat → BitVec 
       have hcl := base_clean he fin_rs fin_labels hA hr6 hr
       exact ⟨not_own_clean hrt1.own hcl hi, he.not_scratch_clean hb hcl hi,
         fun h => heapish_not_clean (hG _ h) hcl hi rfl⟩
-    · have hrt2 : RtNow c σ'' [(g 21, c.blk)] st2.data := RtNow.free hrt1 hk1 hp2 hl2
+    · have hrt2 : RtNow c σ'' [(g 21, c.blk)] st2.data := RtNow.free hrt1 hk1 hp2 hl2 hh2
       have e45 : g' 45 = resLo.eval E := rfl
       have e46 : g' 46 = resHi.eval E := rfl
       refine ⟨⟨hdf2, by rw [hg 22 (by decide)]; exact hbase.g22,
@@ -181,7 +182,8 @@ theorem tail_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {j : Nat} {g : Nat 
     fun a => hsame a fun ⟨q, hq, _⟩ => by cases hq
   have hk1 : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 : RtNow c σ' [(g 21, c.blk)] st'.data :=
-    RtNow.keep hrt hsame (hm.kept_ro hA.wf) fun a ⟨q, hq, _⟩ => by cases hq
+    RtNow.keep hrt hsame (hm.kept_ro hA.wf) (fun a ⟨q, hq, _⟩ => by cases hq)
+      (ProverX64V3Clmul.Hints.holeKept_of_match hA.wf rfl hm)
   have hrsp : rspOf st'.data = rspOf c.m0 := by
     rw [rsp_of tail_rs hA hm hrspT, ← hA.fixed.base, hbg.g17]
   have hrdi : reg st'.data .rdi = g 21 := hm.regs .rdi _ hrdiT
@@ -212,7 +214,7 @@ theorem tail_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {j : Nat} {g : Nat 
   have hlive : (reg st'.data .rdi, c.blk) ∈ σ'.live := by
     rw [hrdi, hrt1.live]; exact List.mem_cons_self ..
   refine free_call (hfree) hpc hpre (hm.df.trans hbase.df) hlive
-    fun st2 σ'' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 _ => .done _ (.inl (.inl ⟨by rw [hpc2, hret],
+    fun st2 σ'' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 hh2 => .done _ (.inl (.inl ⟨by rw [hpc2, hret],
       by rw [hrsp2, hrsp], ?_⟩))
   rw [hrdi] at hf2 hl2
   have hq : (g 21, c.blk) ∈ [(g 21, c.blk)] := List.mem_singleton_self _
@@ -251,7 +253,7 @@ theorem tail_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {j : Nat} {g : Nat 
     (fun p hp => (hf2.2.2.2.2.1 p hp).elim (hrt1.own p) fun h => h.elim
       (fun h => .inr (unm_of_kept hk1 h)) (hrt1.heapish_in hq))
     (by rw [hl2, hrt1.live, List.cons_append, List.nil_append, List.erase_cons_head])
-    hbase.g25 hbase.g26 (fun i hi => ?_) (fun i hi => ?_) hdf2
+    hbase.g25 hbase.g26 (fun i hi => ?_) (fun i hi => ?_) hdf2 (hrt1.hole.trans hh2)
   · rw [scratch_iff (by rw [hrsp]; omega), hrsp] at h
     exact (scratch_iff (by omega)).mpr ⟨by omega, h.2⟩
   · rw [hkeep i (by omega), ← hP.lo]

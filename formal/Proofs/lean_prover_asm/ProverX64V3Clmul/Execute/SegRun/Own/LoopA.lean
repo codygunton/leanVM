@@ -260,8 +260,8 @@ theorem mallocB (he : Entry c) (hmal : MallocSpec c.rt c.S) {A0 : Cut2} {w sz j 
     ⟨σ'', ?_⟩⟩
   rw [hg35, hg 21 (by decide)]
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive⟩
-  · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive hal.2.2⟩
+  · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 /-! ## `A`'s loops -/
 

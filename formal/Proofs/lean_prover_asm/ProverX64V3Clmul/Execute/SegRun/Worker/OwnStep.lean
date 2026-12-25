@@ -395,7 +395,7 @@ theorem own_call (he : c.Entry) (hS : ownFrame ≤ c.S)
     (lim := limOf A) (clim := ownLim) (cp := [])
     (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False) hok1 fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inl ⟨_, ppO_of h, (gOwn (by decide) (by decide)).trans rfl⟩) .inr
-  obtain ⟨σ'', hpost, hown', hlive, hwords, hdf2⟩ := hpost
+  obtain ⟨σ'', hpost, hown', hlive, hwords, hdf2, -⟩ := hpost
   rw [Nat.sub_add_cancel hS, hrdi] at hpost
   rw [hrdi, hrdx, hrcx] at hwords
   set g2 := gC (σOwn gr it) [] ownRes E st2.data with hg2

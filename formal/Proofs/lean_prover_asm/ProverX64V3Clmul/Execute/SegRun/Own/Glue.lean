@@ -162,7 +162,7 @@ theorem RtNow.leaf {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hs : ∀ q ∈ lim, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
       q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i)) : RtNow c σ' bl d' := by
   refine hrt.keep (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
-    fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
+    (fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_) (ProverX64V3Clmul.Hints.holeKept_of_match hA.wf rfl hm)
   obtain ⟨hle, hsafe⟩ := hs q hq b sz hb
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
   exact hsafe i hi
