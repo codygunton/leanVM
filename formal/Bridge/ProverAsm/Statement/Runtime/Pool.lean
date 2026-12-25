@@ -802,7 +802,8 @@ model's state `s` (what it owns there, and what no claim writes any more).
   a byte one may write the other may neither read nor write, but for the runtime's memory, the
   thread-local `Free` and the words `O` (a `OnceLock`'s `Once` word and the words its initializer
   writes, which `Once::call` publishes: the initializer writes them inside the call, every other claim
-  reads them only after its call returned, under `Once::call`'s linearization); what a claim may
+  reads them only after a load of the `Once` word that reads COMPLETE, with no call, or after its own
+  call returned, under `Once::call`'s linearization); what a claim may
   access at a boundary it still may after another claim's step or the
   pool's writes; no access set holds a byte of a word of `L` (in the boundary's memory), so a
   claim accesses those words only by the atomic instruction that ends a segment, which runs outside

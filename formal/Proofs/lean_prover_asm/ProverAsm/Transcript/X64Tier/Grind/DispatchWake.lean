@@ -91,7 +91,7 @@ theorem w0_eq : run code (jumpTable code) cuts 280 wake0S = some [⟨[], w0.S0, 
 theorem w0_S : w0.S0.reg .rbx = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .rbx)) ∧
     w0.S0.reg .r13 = some (.load 0 576 8) ∧ w0.S0.reg .r14 = some (.lit 0) ∧ w0.S0.mem = [] ∧
     w0.S0.reg .r12 = some (.ptr 0 0) ∧ keepsAll w0.S0 [.rsp, .r15, .rbp] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- Past the last worker. -/
 def cEnd : SBool := .cmp .eq .W64 (.reg .rbx) next
@@ -107,7 +107,7 @@ theorem wH_eq : run code (jumpTable code) cuts 290 wakeS = some
 theorem wH_S : wH.S0.reg .r14 = some next ∧ wH.S0.mem = [] ∧ keepsAll wH.S0 wakeKeep = true ∧
     wH.S1.reg .r14 = some next ∧ wH.S1.mem = [] ∧ keepsAll wH.S1 wakeKeep = true ∧
     wH.S2.mem = [] ∧ keepsAll wH.S2 (.r14 :: wakeKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wP_eq : run code (jumpTable code) cuts 297 parkS = some
     [⟨[(cEnd, true), (cOld, true)], wP.S0, .at 191⟩,
@@ -119,18 +119,18 @@ theorem wP_S : wP.S0.reg .rsp = some (.ptr 0 8) ∧ wP.S0.reg .r14 = some next �
     keepsAll wP.S0 (.rbx :: .r13 :: loopKeep) = true ∧
     wP.S1.reg .rsp = some (.ptr 0 0) ∧ wP.S1.reg .rdi = some (.lit 202) ∧
     wP.S1.reg .rdx = some (.lit 129) ∧ keepsAll wP.S1 (.rbx :: .r13 :: .r14 :: loopKeep) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The exchange writes the parker word; the futex wake's call, the return slot too. -/
 theorem wP_W : writesIn [2] wP.S0 = true ∧ writesIn [0, 2] wP.S1 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wO_eq : run code (jumpTable code) cuts 309 (init []) = some
     [⟨[(cEnd, true)], wO.S0, .at 191⟩, ⟨[(cEnd, false)], wO.S0, .at 290⟩] := by
   rw [wO]; rfl
 
 theorem wO_S : wO.S0.reg .r14 = some next ∧ wO.S0.mem = [] ∧ keepsAll wO.S0 wakeKeep = true := by
-  heavy_decide
+  decide +kernel
 
 private theorem eq32_apply {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     CmpOp.apply .eq .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a = b) := by
