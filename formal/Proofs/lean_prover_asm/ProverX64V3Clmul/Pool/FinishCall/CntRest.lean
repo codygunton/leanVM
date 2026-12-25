@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.FinishDrain
 public import ProverX64V3Clmul.Pool.FinishCall.CntEnd
 public import ProverX64V3Clmul.Pool.FinishCall.FixCnt
 

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.FinishDrain
 public import ProverX64V3Clmul.Pool.FinishCall.Reach
 public import ProverX64V3Clmul.Pool.FinishCall.After
 public import ProverX64V3Clmul.Pool.Fixups.Trampoline
