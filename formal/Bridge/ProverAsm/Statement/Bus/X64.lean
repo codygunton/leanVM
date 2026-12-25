@@ -245,7 +245,7 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
   let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
   let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables)
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
   let rs := rw ++ ro
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
@@ -254,7 +254,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m ∧
     VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ (busShared ++ vtableRegions (dispatchVtables gkrVtables)) ++
+    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++
+      (busShared ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     RegionsRo σ m S rw ro ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
     (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧ SharedApart σ S pool wp T cell sc rw m ∧
@@ -351,8 +352,8 @@ clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); t
 (`inTaskTlsIndexLabel`, offset `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which the code reaches through
 `__tls_get_addr` before its first dispatch and its claims' dispatch. The regions and `IN_TASK`'s byte are apart, off
 the stack, none of the runtime's. What no code writes during the call (the `tls_index`, the round constants and the
-vtables `tableVtables`, which the code and its jobs read after the call's allocations and dispatches) is so too and
-apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`); the constants are apart from them
+vtables `tableVtables` and `fillEqVtables`, which the code and its jobs read after the call's allocations and
+dispatches) is so too and apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`); the constants are apart from them
 too. The workers' scratches are apart from all of these, and none of their bytes is on the stack.
 The pool's memory and the statics a dispatch reads are safe from the call's other writes, the arguments and
 `IN_TASK`'s byte among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do
@@ -361,7 +362,7 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
   let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
   let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables tableVtables)
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
@@ -373,7 +374,7 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++
-      (busShared ++ vtableRegions (dispatchVtables tableVtables)) ++
+      (busShared ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))) ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro ++ tableRegions tableRodata) ∧
     (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
