@@ -19,6 +19,9 @@ count, `panic_on_ord_violation` in the small sort's merge) are dead.
 - `QsPre`, `QsSpec`: `quicksort(v, len, scratch, k, limit, ancestor)` on `len ≤ 2^14`
   entries, `k ≥ len`, the limit (`R8D`) at most `L`; the ancestor pivot (`R9`) none or an entry's
   32 bytes apart from the slice and the scratch.
+- `QsSpecLe`: `quicksort`'s contract on at most `N` entries. The eager `drift::sort` sorts its runs by
+  `quicksort` on at most `32` entries, the small sort, so its proof does not need `QsSpec`, whose
+  proof calls eager `drift::sort` at the limit `0`.
 - `median3_rec`: `Median3Spec` (`Contract.Sort`) on `EntAt`.
 -/
 
@@ -53,12 +56,11 @@ variable [Kraken.Labels]
 def SlScr (m : MachineData) (n : Nat) (p : BitVec 64) : Prop :=
   InRange (reg m .rdi) (32 * n) p ∨ InRange (reg m .rdx) (32 * (reg m .rcx).toNat) p
 
-/-- A sort's return: memory changed only in the slice and the scratch (`RtPost`), the runtime owning
-none of them after; the live blocks as they were; the slice a permutation of `xs`; the direction
-flag clear; the hole left alone (`HoleKept`). -/
+/-- A sort's return: memory changed only in the slice and the scratch (`RtPost`), the runtime's state
+as it was (the sorts allocate nothing); the slice a permutation of `xs`; the direction flag clear; the
+hole left alone (`HoleKept`). -/
 def SortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m m' : MachineData) : Prop :=
-  ∃ (σ' : RtState) (ys : List Ent), RtPost rt S σ σ' (SlScr m xs.length) m m' ∧ σ'.live = σ.live ∧
-    (∀ p, SlScr m xs.length p → ¬ σ'.own p) ∧ ElemsAt EntAt 32 m'.dmem (reg m .rdi) ys ∧
+  ∃ ys : List Ent, RtPost rt S σ σ (SlScr m xs.length) m m' ∧ ElemsAt EntAt 32 m'.dmem (reg m .rdi) ys ∧
     ys.Perm xs ∧ m'.df = false ∧ HoleKept m m'
 
 /-! ## `drift::sort` -/
@@ -104,6 +106,18 @@ end
 /-- **`quicksort`'s contract**, for limits at most `L`. -/
 def QsSpec [Host] (rt : Runtime) (S L : Nat) : Prop :=
   ∀ σ xs, Spec (Kraken.label! qsLabel) (QsPre rt S σ L xs) (SortBcPost rt S σ xs)
+
+/-- **`quicksort`'s contract on at most `N` entries**, for limits at most `L`. -/
+def QsSpecLe [Host] (rt : Runtime) (S L N : Nat) : Prop :=
+  ∀ σ xs, xs.length ≤ N → Spec (Kraken.label! qsLabel) (QsPre rt S σ L xs) (SortBcPost rt S σ xs)
+
+/-- `quicksort`'s contract, on at most `N` entries. -/
+theorem QsSpec.le [Host] {rt : Runtime} {S L : Nat} (h : QsSpec rt S L) (N : Nat) : QsSpecLe rt S L N :=
+  fun σ xs _ => h σ xs
+
+/-- The precondition's length bound: the contract on at most `2^14` entries is the contract. -/
+theorem QsSpecLe.spec [Host] {rt : Runtime} {S L : Nat} (h : QsSpecLe rt S L (2 ^ 14)) : QsSpec rt S L :=
+  fun σ xs m hpre => h σ xs hpre.2.2.2.2.1 m hpre
 
 end
 
