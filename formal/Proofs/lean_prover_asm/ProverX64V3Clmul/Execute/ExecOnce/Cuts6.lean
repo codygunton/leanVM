@@ -59,6 +59,7 @@ def c954 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12]
 
 def r974 : List (Reg64 × Sym) :=
   r954 ++ [(.rbx, .var 102), (.r14, .var 103), (.r11, .var 104), (.rax, .lit 4294967295)]
@@ -76,6 +77,7 @@ def c974 : Cut2 where
   labels := labels2
   ro := ro2 ++ [13]
   dirty := lim0
+  born := [12, 13]
 
 /-- 980: the stream `rdi` (ghost 106) below `pops`' length, its count (region 13, ghost 107). -/
 def c980 : Cut2 where
@@ -89,6 +91,7 @@ def c980 : Cut2 where
   labels := labels2
   ro := ro2 ++ [13]
   dirty := lim0
+  born := [12, 13]
 
 /-- 987: the stream below `streams`' length, its `Stream` (region 13, ghost 108, 40 bytes), R13
 `5 rdi` (ghost 109). -/
@@ -102,6 +105,7 @@ def c987 : Cut2 where
   labels := labels2
   ro := ro2 ++ [13]
   dirty := lim0
+  born := [12, 13]
 
 /-- `.LExecuteExecuteOnce_167` (993): the marks set. -/
 def c993 : Cut2 where
@@ -211,7 +215,7 @@ def c3218 : Cut2 := { c1074 with i := 3218, ret := 0 }
 
 /-- `.LExecuteExecuteOnce_175` (1076): `m.put(0, pi[0])`; `pages`' first slot (region 12, ghost 170). -/
 def c1076 : Cut2 :=
-  { c1074 with i := 1076, ret := 0, rs := rs2 ++ [(170, 8)], aliases := [(.var 170, 12, 0)], ro := ro2 ++ [12] }
+  { c1074 with i := 1076, ret := 0, rs := rs2 ++ [(170, 8)], aliases := [(.var 170, 12, 0)], ro := ro2 ++ [12], born := [12] }
 
 /-- 1081: page `0` (region 12, ghost 163, its first two cells). -/
 def c1081 : Cut2 where
@@ -224,6 +228,7 @@ def c1081 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12]
 
 /-- `pi[1]`'s words (ghosts 164 to 166). -/
 def pi1R : List (Reg64 × Sym) := [(.r15, .var 164), (.r14, .var 165), (.rbx, .var 166)]
@@ -255,7 +260,7 @@ def c3224 : Cut2 := { c3219 with i := 3224, ret := 0 }
 
 /-- `.LExecuteExecuteOnce_182` (1110). -/
 def c1110 : Cut2 :=
-  { c3219 with i := 1110, ret := 0, rs := rs2 ++ [(170, 8)], aliases := [(.var 170, 12, 0)], ro := ro2 ++ [12] }
+  { c3219 with i := 1110, ret := 0, rs := rs2 ++ [(170, 8)], aliases := [(.var 170, 12, 0)], ro := ro2 ++ [12], born := [12] }
 
 /-- 1117: page `0` (region 12, ghost 167). -/
 def c1117 : Cut2 where
@@ -268,6 +273,7 @@ def c1117 : Cut2 where
   labels := labels2
   ro := ro2
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_188` (1137): `Run::new`'s `bytecode_count`. -/
 def c1137 : Cut2 where
