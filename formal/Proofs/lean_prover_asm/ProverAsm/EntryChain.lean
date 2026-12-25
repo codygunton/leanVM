@@ -512,7 +512,7 @@ call's entry state `m0` at which the runtime owned `own`, the statics held `M` a
 were within `Lv`: what the runtime owned, what was unmapped, what the statics held, the image's regions,
 the runtime's GOT slots, the hole (the `2^62` bytes from `2^62`, which `HoleUnmapped` says are unmapped)
 and the live blocks' bytes. -/
-def Held (own M Lv : BitVec 64 → Prop) (m0 : MachineData) (p : BitVec 64) : Prop :=
+@[expose] def Held (own M Lv : BitVec 64 → Prop) (m0 : MachineData) (p : BitVec 64) : Prop :=
   own p ∨ (m0.dmem.get? p).isNone ∨ M p ∨ InRegions imageRegions p ∨
     (∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 p) ∨ InHole p ∨ Lv p
 

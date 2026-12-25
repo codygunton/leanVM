@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.EntryChain
+public import ProverAsm.Heavy
 
 /-!
 # The scratch lines that a call releases, from the allocator's step
