@@ -4,29 +4,28 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Heavy
 
 /-!
-# Two conflicts of `SinkCodeSteps` for a sink that allocates inside a claim
+# Two conflicts of `SinkCodeSteps`
 
-## The atomic words that a claim allocates (Decision 21)
+## A write set and another claim's atomic words
 
 `SinkCodeSteps` asks of the access sets `Rd`, `Wr` and of the atomic words `L`:
 
 - `seg`: every step of a segment before its last atomic access is a `SegStepIn` step within the sets. A step at
-  `calloc` (`LeafCallIn`) has every byte that the runtime owns or that is unmapped in `Wr`; a step at `Once::call`
-  (`OnceCallIn`) has the closure's writes in `Wr`, `calloc`'s among them;
+  `Once::call` (`OnceCallIn`) has the closure's writes in `Wr`;
 - `keep`: another claim's step keeps the sets;
 - `stable`: another claim's step keeps the boundary, at the memory it leaves;
 - `atomicOnly`: no set holds a byte of a word of `L`, in the boundary's memory.
 
-If another claim's step makes one of those bytes a byte of a word of `L`, these four fields contradict each other
-(`sinkCodeSteps_conflict`). For the Merkle sink the byte is one of the claim flags: the first claim to complete the
-`OnceLock` allocates them with `calloc`, and every claim then accesses them by `xchgb`, so they are words of `L`.
+If another claim's step makes a byte of `Wr` a byte of a word of `L`, these four fields contradict each other
+(`sinkCodeSteps_conflict`). The Merkle sink's claim flags, which a claim allocates with `calloc` and every claim then
+accesses by `xchgb`, are not such bytes: a step at `calloc` (`CallocIn`) asks only its stack and return address of
+`Wr`, not the bytes that the runtime owns or that are unmapped.
 
 The theorem is for every realization: every `Rep`, `Bl`, `Rd`, `Wr`, `segs` (so every cut of the claim's steps),
 `At`, `L` and `O`. Its premises on the run are about the program only: `RunsTo` is a run that every step of the
 trusted relation follows, and `Grants` is a state from which every step of the relation has the byte in `Wr`.
-`grants_calloc` and `grants_once` prove `Grants` at `calloc`'s entry and at `Once::call`'s from the text of
-`LeafCallIn` and `OnceCallIn`. They take the program to hold no code at these entries (`hno`): the C library and std
-are not of the prover's assembly. The premise `Interferes` is the other claim's step.
+`grants_once` proves `Grants` at `Once::call`'s entry from the text of `OnceCallIn`, for a byte that the closure's run
+grants. It takes the program to hold no code at the entry (`hno`): std is not of the prover's assembly. The premise `Interferes` is the other claim's step.
 
 ## The stack and the model's heap
 
@@ -93,25 +92,12 @@ theorem eventually_run {Rd Wr : BitVec 64 → Prop} {Q : MachineState → Prop} 
 
 end
 
-/-! ## `Grants` at the allocator's entry -/
+/-! ## `Grants` at `Once::call`'s entry -/
 
 section
 variable [Kraken.Labels] {exe : Executable} {rt : Runtime} {q : BitVec 64} {m : MachineData}
 
-/-- **At `calloc`'s entry, a byte that the runtime owns or that is unmapped is in the write set of every step**
-(`LeafCallIn`'s `calloc` clause), the program holding no code there. -/
-theorem grants_calloc (hq : ∀ S σ, RtPre rt S σ m → σ.own q ∨ (m.dmem.get? q).isNone)
-    (hno : ∀ Rd Wr P, ¬ step1In exe Rd Wr ⟨m, Kraken.label! "calloc"⟩ P)
-    (h1 : (Kraken.label! "calloc" : Int64) ≠ Kraken.label! "memcpy")
-    (h2 : (Kraken.label! "calloc" : Int64) ≠ Kraken.label! "memset") :
-    Grants (step0In exe rt) q ⟨m, Kraken.label! "calloc"⟩ := by
-  rintro Rd Wr P (h | ⟨S, h, -⟩ | ⟨S, h, -⟩ | ⟨S, σ, -, hp, -, -, hW, -⟩)
-  · exact (hno _ _ _ h).elim
-  · exact (h1 h).elim
-  · exact (h2 h).elim
-  · exact (hW q ((hq S σ hp).elim .inl (.inr ∘ .inl))).2
-
-/-- **At `Once::call`'s entry on a new `Once`, a byte that the closure's `calloc` grants is in the write set of every
+/-- **At `Once::call`'s entry on a new `Once`, a byte that the closure's run grants is in the write set of every
 step** (`OnceCallIn`): for each stack and runtime state that the step may take, the closure runs from some callback
 to a state that grants the byte. -/
 theorem grants_once (hw : WordAt m.dmem (reg m .rdi) 4 3)
@@ -120,12 +106,16 @@ theorem grants_once (hw : WordAt m.dmem (reg m .rdi) 4 3)
     (hno : ∀ Rd Wr P, ¬ step1In exe Rd Wr ⟨m, Kraken.label! onceCallLabel⟩ P)
     (h1 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memcpy")
     (h2 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memset")
-    (h3 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "calloc") :
+    (h3 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "calloc")
+    (h4 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memmove")
+    (h5 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "bcmp") :
     Grants (SegStepIn exe rt) q ⟨m, Kraken.label! onceCallLabel⟩ := by
-  rintro Rd Wr P ((h | ⟨S, h, -⟩ | ⟨S, h, -⟩ | ⟨S, σ, h, -⟩) | ⟨S, σ, f, Rc, Wc, Q, -, hp, -, hW, hcl, -⟩)
+  rintro Rd Wr P ((h | (⟨S, -, h, -⟩ | ⟨S, -, h, -⟩ | ⟨S, -, h, -⟩ | ⟨S, -, h, -⟩) | ⟨S, σ, -, h, -⟩) | ⟨S, σ, f, Rc, Wc, Q, -, hp, -, hW, hcl, -⟩)
   · exact (hno _ _ _ h).elim
   · exact (h1 h).elim
+  · exact (h4 h).elim
   · exact (h2 h).elim
+  · exact (h5 h).elim
   · exact (h3 h).elim
   · obtain ⟨m1, sc, hcb, hr, hg⟩ := hclos S σ f hp
     rcases eventually_run (hcl hw m1 hcb) hr hg with h | ⟨st₁, -, h, hret | hstop⟩
@@ -139,12 +129,16 @@ theorem grants_once_stack (hq : scratch m onceFrame q)
     (hno : ∀ Rd Wr P, ¬ step1In exe Rd Wr ⟨m, Kraken.label! onceCallLabel⟩ P)
     (h1 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memcpy")
     (h2 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memset")
-    (h3 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "calloc") :
+    (h3 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "calloc")
+    (h4 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "memmove")
+    (h5 : (Kraken.label! onceCallLabel : Int64) ≠ Kraken.label! "bcmp") :
     Grants (SegStepIn exe rt) q ⟨m, Kraken.label! onceCallLabel⟩ := by
-  rintro Rd Wr P ((h | ⟨S, h, -⟩ | ⟨S, h, -⟩ | ⟨S, σ, h, -⟩) | ⟨S, σ, f, Rc, Wc, Q, -, hp, -, hW, -⟩)
+  rintro Rd Wr P ((h | (⟨S, -, h, -⟩ | ⟨S, -, h, -⟩ | ⟨S, -, h, -⟩ | ⟨S, -, h, -⟩) | ⟨S, σ, -, h, -⟩) | ⟨S, σ, f, Rc, Wc, Q, -, hp, -, hW, -⟩)
   · exact (hno _ _ _ h).elim
   · exact (h1 h).elim
+  · exact (h4 h).elim
   · exact (h2 h).elim
+  · exact (h5 h).elim
   · exact (h3 h).elim
   · refine hW q (.inr (.inl ?_))
     have hS : S + onceFrame ≤ (rspOf m).toNat := hp.1.1.1
@@ -231,7 +225,7 @@ def Interferes (rt : Runtime) (S : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
     InWords (L M') q
 
 /-- **The conflict**: no realization meets `SinkCodeSteps` when, from a boundary `b` of a call of claim `c`, the code
-runs to a call that grants the byte `q` (`calloc` or `Once::call`: `grants_calloc`, `grants_once`), and from each
+runs to a call that grants the byte `q` (`Once::call`: `grants_once`), and from each
 memory on the way another claim's step can make `q` a byte of an atomic word (`Interferes`). `wr_of_run` gives a
 boundary with `q` in `Wr`; `keep` keeps it there across the step, `stable` keeps the boundary, and `atomicOnly`
 forbids it. -/
@@ -324,7 +318,6 @@ end
 
 end
 
-#guard_axioms grants_calloc
 #guard_axioms grants_once
 #guard_axioms sinkCodeSteps_conflict
 #guard_axioms sinkCodeSteps_conflict_start
