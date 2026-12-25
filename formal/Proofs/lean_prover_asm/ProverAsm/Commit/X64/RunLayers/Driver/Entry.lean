@@ -44,8 +44,8 @@ variable [Host] {k S : Nat} {a : RunLayersArgs} {m0 : MachineData}
 
 /-- `RunLayersPre`'s stack, GOT, buffer and stack arguments. -/
 theorem pre_mem (h : RunLayersPre S a m0) :
-    m0.df = false ∧ StackOk m0 S ∧ GotAt m0 S ((a.bufPtr, bufLen a) ::
-      (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧ OffStack m0 S a.bufPtr (bufLen a) ∧
+    m0.df = false ∧ StackOk m0 S ∧ GotAt m0 S [(a.bufPtr, bufLen a)] ["memcpy"] ∧
+      OffStack m0 S a.bufPtr (bufLen a) ∧
       Mapped m0.dmem (runLayersArgs m0).1 48 ∧ NoWrap (rspOf m0) (8 + 48) ∧
       Apart (runLayersArgs m0).1 48 a.bufPtr (bufLen a) := by
   obtain ⟨hdf, -, hst, -, -, hgot, -, -, -, -, hob, -, -, -, -, -, -, -, -, -, hma, hnw, hap, -⟩ := h

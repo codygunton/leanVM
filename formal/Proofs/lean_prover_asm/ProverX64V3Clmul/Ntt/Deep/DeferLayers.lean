@@ -293,18 +293,13 @@ theorem Ok.layersPreD (hx : x.Ok)
     exact apart_of_ne (by omega) hpos fun i hi j hj e ↦
       hsafeL (hx.jb_safe ⟨_, List.mem_append_left _ hrs, inRange_add' hj⟩) i hi e.symm
   · -- `memcpy`'s GOT slot
-    show GotAt d x.Sr [(l.1, 8 * x.chunk), (x.taddr t, 8 * (x.taskKs (x.E t) t).length)] ["memcpy"]
-    rw [hlenT]
     refine (hrtpre.gotAt (syms := ["memcpy"]) (List.singleton_sublist.mpr (by decide))
-      (areas := [(l.1, 8 * x.chunk), (x.taddr t, 8 * x.chunk)]) ?_).1
-    simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro _ (rfl | rfl)
-    · refine ⟨hnwL, by omega, fun l' hl i hi hin ↦ ?_⟩
-      obtain ⟨e, hj⟩ := inRange_base hin
-      exact GotApart.ne (gotApart_live acc.rtAt (hx.line_rtMem h (hlb _ hj)).2.2 (hlb _ hj)) l' hl i hi (by rw [e])
-    · refine ⟨by unfold NoWrap; rw [hta]; omega, by omega, fun l' hl i hi hin ↦ ?_⟩
-      obtain ⟨e, hj⟩ := inRange_base hin
-      exact GotApart.ne (hx.offRt _ (.inl (.inl (win_mem (htw _ hj))))).2.1 l' hl i hi (by rw [e])
+      (areas := [(l.1, 8 * x.chunk)]) ?_).1
+    simp only [List.mem_singleton]
+    rintro _ rfl
+    refine ⟨hnwL, by omega, fun l' hl i hi hin ↦ ?_⟩
+    obtain ⟨e, hj⟩ := inRange_base hin
+    exact GotApart.ne (gotApart_live acc.rtAt (hx.line_rtMem h (hlb _ hj)).2.2 (hlb _ hj)) l' hl i hi (by rw [e])
   · -- the table
     refine ⟨x.ev, x.tb, ?_⟩
     rw [hrdi]

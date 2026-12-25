@@ -622,7 +622,7 @@ of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
 of rows of the sub-block in order, repeats allowed as `finished_rows` passes them, null for `None`) on the
 stack; `outer ≤ first ≤ N ≤ dim ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); `memcpy`'s
-GOT slot, apart from the buffer and the source (it and its closures call `memcpy`); the direction flag clear and
+GOT slot, apart from the buffer (it and its closures call `memcpy`); the direction flag clear and
 RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables and the stack
 arguments (`runLayersArgs`, not wrapping from the return address on, which the driver re-reads each layer and the
@@ -631,7 +631,7 @@ def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData)
   let rows := 2 ^ (a.N - a.outer)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
-  GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧
+  GotAt m S [(a.bufPtr, 8 * a.buf.length)] ["memcpy"] ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.dim ∧
     (∀ r ∈ nttRegions (reg m .rdi) ev tb a.dim, OffStack m S r.1 r.2) ∧
     ∀ r ∈ nttRegions (reg m .rdi) ev tb a.dim, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
