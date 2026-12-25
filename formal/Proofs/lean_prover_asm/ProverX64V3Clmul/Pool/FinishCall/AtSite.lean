@@ -254,6 +254,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (hrs : ∀ A : ASrc, RsWords A d rows → AppRowSet A) (hrnw : NoWrap rows 192)
     (hsfb : ∀ A : ASrc, RsWords A d rows → AppSfBlks A σ h0 T lines)
     {Bs0 : List (BitVec 64 × Nat)} (hbs : ∀ A : ASrc, A.Bs = Bs0 → RsWords A d rows → AppBs A σ h0 T lines base L)
+    (hvb : ∀ A : ASrc, A.Bs = Bs0 → OutWords A d base L → AppVecs A base L)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows Bs0 d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
@@ -323,7 +324,8 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   stkLive := Fr.stkLive
   app := by
     obtain ⟨A, hB, hA⟩ := N.app
-    exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) (hbs A hB hA.words) hA⟩
+    exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) (hbs A hB hA.words)
+      (hvb A hB hA.owords) hA⟩
 
 end
 

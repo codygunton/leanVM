@@ -759,7 +759,8 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo)
     (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) (fun _ hw ↦ h.appRowSet hw)
     h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo)
-    (fun _ hB hw ↦ h.appBs hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hcut.head hB hw) N
+    (fun _ hB hw ↦ h.appBs hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hcut.head hB hw)
+    (fun _ hB hw ↦ h.appVecs hcut.head hB hw) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/

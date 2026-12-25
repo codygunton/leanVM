@@ -26,7 +26,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt RowSetAt rowSetBlocks rowBytes)
-open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks)
+open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs outA)
 open ProverX64V3Clmul.Trace.Append (Tbl centry chunksOf)
 open ProverX64V3Clmul.Hints (GPowHdr)
 
@@ -41,6 +41,25 @@ theorem tbl_idx_lt (tb : Tbl) : tb.idx < 6 := by
 
 theorem tbl_idx_inj {tb t : Tbl} (h : tb ≠ t) : tb.idx ≠ t.idx := by
   cases tb <;> cases t <;> first | exact absurd rfl h | decide
+
+/-- **Table `tb` of a `RowSet` at `a`** (`RowSetAt`): its `Rows` at `a + H`, its blocks (rows of
+`tb.kind.size` bytes) among the `RowSet`'s. -/
+theorem rowSetAt_tbl {d : DataMem} {a : BitVec 64} {rh : List RowsHdr} (hrs : RowSetAt d a rh)
+    (tb : Tbl) : ∃ hr n, RowsAt d (a + BitVec.ofNat 64 tb.H) hr n ∧
+      ∀ b ∈ hr.blocks tb.kind.size, b ∈ rowSetBlocks rh := by
+  have hl : tb.idx < (rh.zip rowBytes).length := by
+    rw [List.length_zip, hrs.1]
+    cases tb <;> decide
+  obtain ⟨n, hn⟩ := hrs.2 tb.idx (by rw [hrs.1]; exact tbl_idx_lt tb)
+  refine ⟨((rh.zip rowBytes)[tb.idx]'hl).1, n, ?_, fun b hb ↦
+    List.mem_flatMap.2 ⟨_, List.getElem_mem hl, ?_⟩⟩
+  · rw [List.getElem_zip, tbl_H]
+    exact hn
+  · have e : ((rh.zip rowBytes)[tb.idx]'hl).2 = tb.kind.size := by
+      rw [List.getElem_zip]
+      cases tb <;> rfl
+    rw [← e] at hb
+    exact hb
 
 /-- Two `Vec` headers with one capacity word and one pointer word are one. -/
 private theorem hdr_eq {d : DataMem} {a : BitVec 64} {h h' : VecHdr}
@@ -309,6 +328,111 @@ theorem AtFin.rowsNw (h : AtFin c s t yp p n es' bl own σ tb st) : NoWrap (c.ra
   refine Nat.le_trans ?_ h288
   rw [Nat.add_assoc]
   exact Nat.add_le_add_left (by decide) _
+
+
+omit [Host] in
+/-- `x + k`'s number, no wrap. -/
+private theorem toNat_add_lt {x : BitVec 64} {k : Nat} (h : x.toNat + k < 2 ^ 64) :
+    (x + BitVec.ofNat 64 k).toNat = x.toNat + k := by
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.le_add_left k _) h), Nat.mod_eq_of_lt h]
+
+omit [Host] in
+private theorem vec_arith {x c cap M : Nat} (h : x + 24 * cap ≤ M) (hc : c < cap) :
+    x + 24 * c < M ∧ x + 24 * c + 8 < M ∧ x ≤ x + 24 * c + 8 ∧ x + 24 * c + 8 + 16 ≤ x + 24 * cap := by
+  omega
+
+omit [Host] in
+/-- Chunk `c < cap`'s pointer and length (16 bytes at `24 c + 8`) lie in the chunks' buffer. -/
+private theorem vec_inBlock {q : BitVec 64} {cap c : Nat} (hnw : NoWrap q (24 * cap)) (hc : c < cap) :
+    InBlock (q, 24 * cap) (q + BitVec.ofNat 64 (24 * c) + 8#64) 16 := by
+  obtain ⟨a1, a2, a3, a4⟩ := vec_arith (x := q.toNat) (M := 2 ^ 64) hnw hc
+  have e1 := toNat_add_lt a1
+  have e2 : (q + BitVec.ofNat 64 (24 * c) + 8#64).toNat = q.toNat + 24 * c + 8 := by
+    rw [toNat_add_lt (x := q + BitVec.ofNat 64 (24 * c)) (k := 8) (by rw [e1]; exact a2), e1]
+  refine ⟨?_, ?_⟩
+  · show q.toNat ≤ _
+    rw [e2]
+    exact a3
+  · show _ + 16 ≤ q.toNat + 24 * cap
+    rw [e2]
+    exact a4
+
+/-- **The outputs' chunks' `Vec`s and chunks at `AtFin`** (`AppVecs`, `Bs` the blocks `own`):
+output `j`'s run's `RowSet` (`WalkKit.heap_rows` of its `KS.Heap`, at `slot ob j + 48`) has table
+`tb`'s `Rows` (`rowSetAt_tbl`), whose chunks' `Vec` is `A`'s by its words (`OutWords`); its buffer
+and its chunks are among the output's blocks `obl j ⊆ own`; chunk `c`'s pointer and length lie in
+the buffer, its rows (`cl ≤ 2 ^ 14`, the chunk's capacity) in the chunk. -/
+theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64} {L T : Nat}
+    (hh : Pool.FinishCall.HeadPre c.R it base L T st.data.dmem) {A : ASrc} (hB : A.Bs = own)
+    (hw : OutWords A st.data.dmem base L) : AppVecs A base L := by
+  obtain ⟨_, gs, _, ob, obl, -, -, -, -, -, hout, -, hobl, h24, -, h16, -⟩ := h.model
+  have eL : L = gs.length := hh.wL.2.symm.trans h16.2
+  have eb : base = ob := BitVec.eq_of_toNat_eq (hh.wBase.2.symm.trans h24.2)
+  have hnwO : ∀ r ∈ own, NoWrap r.1 r.2 := fun r hr ↦ h.objs.1.1 r (List.mem_append_right _ hr)
+  -- output `j`'s table `tb`'s `Rows`, its blocks among `own`
+  have key : ∀ (tb' : Tbl) j, j < L → ∃ hr N, RowsAt st.data.dmem
+      (SegRun.slot ob j + 48#64 + BitVec.ofNat 64 tb'.H) hr N ∧
+      ∀ b ∈ hr.blocks tb'.kind.size, b ∈ own := fun tb' j hj ↦ by
+    rw [eL] at hj
+    obtain ⟨-, hheap, -⟩ := hout j gs[j] (List.getElem?_eq_getElem hj)
+    obtain ⟨rh, hrs, hrb⟩ := c.KS.heap_rows _ _ _ _ _ _ _ _ hheap
+    obtain ⟨hr, N, hR, hb⟩ := rowSetAt_tbl hrs tb'
+    exact ⟨hr, N, hR, fun b hb' ↦ hobl j hj (hrb b (hb b hb'))⟩
+  have eA : ∀ (tb' : Tbl) j (k : Nat), SegRun.slot ob j + 48#64 + BitVec.ofNat 64 tb'.H +
+      BitVec.ofNat 64 k = outA base j + 48#64 + BitVec.ofNat 64 (tb'.H + k) := fun tb' j k ↦ by
+    rw [BitVec.add_assoc (SegRun.slot ob j + 48#64), ← BitVec.ofNat_add, eb]
+    rfl
+  refine ⟨fun tb' j hj cc hc ↦ ?_, fun tb' j hj cc hc ↦ ?_⟩
+  · obtain ⟨hr, N, hR, hb⟩ := key tb' j hj
+    have hp := hR.1.2.1
+    have hn := hR.1.2.2.1
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, eA] at hp
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, eA] at hn
+    have ecp : A.cp tb' j = hr.outer.ptr := BitVec.eq_of_toNat_eq ((hw.cp tb' j hj).2.symm.trans hp.2)
+    have enc : A.nc tb' j = hr.chunks.length := (hw.nc tb' j hj).2.symm.trans hn.2
+    have hcap : cc < hr.outer.cap.toNat := Nat.lt_of_lt_of_le (enc ▸ hc) hR.1.2.2.2
+    have hc0 : hr.outer.cap ≠ 0 := fun h0 ↦ by
+      rw [h0] at hcap
+      simp at hcap
+    have hm : (hr.outer.ptr, 24 * hr.outer.cap.toNat) ∈ hr.blocks tb'.kind.size :=
+      List.mem_append_left _ (by simp [VecHdr.block, hc0])
+    refine ⟨_, by rw [hB]; exact hb _ hm, ?_⟩
+    show InBlock _ (A.cp tb' j + BitVec.ofNat 64 (24 * cc) + 8#64) 16
+    rw [ecp]
+    exact vec_inBlock (hnwO _ (hb _ hm)) hcap
+  · obtain ⟨hr, N, hR, hb⟩ := key tb' j hj
+    have hp := hR.1.2.1
+    have hn := hR.1.2.2.1
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, eA] at hp
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, eA] at hn
+    have ecp : A.cp tb' j = hr.outer.ptr := BitVec.eq_of_toNat_eq ((hw.cp tb' j hj).2.symm.trans hp.2)
+    have enc : A.nc tb' j = hr.chunks.length := (hw.nc tb' j hj).2.symm.trans hn.2
+    have hc' : cc < hr.chunks.length := enc ▸ hc
+    obtain ⟨hcapc, hv⟩ := hR.2.2.2 cc hc'
+    have evec : (A.Q base L 0 tb').vec j cc = hr.outer.ptr + BitVec.ofNat 64 (24 * cc) := by
+      show A.cp tb' j + BitVec.ofNat 64 (24 * cc) = _
+      rw [ecp]
+    have hs := hw.srcW tb' j hj cc hc
+    have hl := hw.cl tb' j hj cc hc
+    rw [evec] at hs hl
+    have esrc : A.src tb' j cc = (hr.chunks[cc]).ptr := BitVec.eq_of_toNat_eq (hs.2.symm.trans hv.2.1.2)
+    have ecl : A.cl tb' j cc = min ProverX64V3Clmul.Execute.WalkMem.chunkRows
+      (N - ProverX64V3Clmul.Execute.WalkMem.chunkRows * cc) := hl.2.symm.trans hv.2.2.1.2
+    have hle : A.cl tb' j cc ≤ (hr.chunks[cc]).cap.toNat := by
+      rw [ecl, hcapc]
+      exact Nat.min_le_left _ _
+    have hc0 : (hr.chunks[cc]).cap ≠ 0 := fun h0 ↦ by
+      rw [h0] at hcapc
+      simp at hcapc
+    have hm : ((hr.chunks[cc]).ptr, tb'.kind.size * (hr.chunks[cc]).cap.toNat) ∈
+        hr.blocks tb'.kind.size :=
+      List.mem_append_right _ (List.mem_flatMap.2 ⟨_, List.getElem_mem hc', by simp [VecHdr.block, hc0]⟩)
+    refine ⟨_, by rw [hB]; exact hb _ hm, ?_, ?_⟩
+    · rw [esrc]
+      exact Nat.le_refl _
+    · rw [esrc]
+      exact Nat.add_le_add_left (Nat.mul_le_mul_left _ hle) _
 
 end
 

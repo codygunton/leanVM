@@ -70,11 +70,27 @@ structure AppBs (A : ASrc) (σ : RtState) (h0 : VecHdr) (T : Nat) (lines : Nat �
   rsB : ∀ tb : Tbl, ∀ j < L, ∃ b ∈ A.Bs, InBlock b (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
   rsNw : ∀ tb : Tbl, ∀ j < L, NoWrap (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 16
 
+/-- **The outputs' `RowSet`s' words** (`AppSite`'s `cp`, `nc`, `cl`, `srcW`): output `j`'s table
+`tb` chunks' `Vec` pointer `cp tb j` and length `nc tb j`, chunk `c`'s length `cl tb j c` and
+pointer `src tb j c`. -/
+structure OutWords (A : ASrc) (d : DataMem) (base : BitVec 64) (L : Nat) : Prop where
+  cp : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 8 (A.cp tb j).toNat
+  nc : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 16)) 8 (A.nc tb j)
+  cl : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, WordAt d ((A.Q base L 0 tb).vec j c + 16#64) 8 (A.cl tb j c)
+  srcW : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j,
+    WordAt d ((A.Q base L 0 tb).vec j c + 8#64) 8 (A.src tb j c).toNat
+
+/-- **The outputs' chunks' `Vec`s and chunks in `Bs`** (`AppSite`'s `vecB`, `srcB`). -/
+structure AppVecs (A : ASrc) (base : BitVec 64) (L : Nat) : Prop where
+  vecB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs, InBlock b ((A.Q base L 0 tb).vec j c + 8#64) 16
+  srcB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs,
+    InBlock b (A.src tb j c) (tb.kind.size * A.cl tb j c)
+
 section
 variable [Kraken.Labels]
 
-/-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`'
-and `sfNw`, and `RsWords`. -/
+/-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`',
+`OutWords`', `AppVecs`' and `sfNw`; and `RsWords`, `OutWords`. -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -85,19 +101,12 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   sd : Sd + drainFrame ≤ Sap
   op : ∀ j < L, WordAt d (outA base j + 32#64) 8 (A.op j).toNat
   ol : ∀ j < L, WordAt d (outA base j + 40#64) 8 (A.ol j)
-  cp : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 8)) 8 (A.cp tb j).toNat
-  nc : ∀ tb : Tbl, ∀ j < L, WordAt d (outA base j + 48#64 + BitVec.ofNat 64 (tb.H + 16)) 8 (A.nc tb j)
-  cl : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, WordAt d ((A.Q base L 0 tb).vec j c + 16#64) 8 (A.cl tb j c)
+  owords : OutWords A d base L
   vecNw : ∀ tb : Tbl, ∀ j < L, NoWrap (A.cp tb j) (24 * A.nc tb j + 8)
   tasks : ∀ tb : Tbl, 32 * (A.Q base L 0 tb).chunksBefore L < 2 ^ 62
   rowsLt : ∀ tb : Tbl, A.start tb + (A.Q base L 0 tb).rowsBefore L 0 < 2 ^ 62
-  srcW : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j,
-    WordAt d ((A.Q base L 0 tb).vec j c + 8#64) 8 (A.src tb j c).toNat
   srcRows : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
     SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
-  vecB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs, InBlock b ((A.Q base L 0 tb).vec j c + 8#64) 16
-  srcB : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∃ b ∈ A.Bs,
-    InBlock b (A.src tb j c) (tb.kind.size * A.cl tb j c)
   offsB : ∀ j < L, ∃ b ∈ A.Bs, InBlock b (A.op j) (4 * A.ol j)
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
   noLive : ∀ q, (∃ tb : Tbl, InRange (rows + BitVec.ofNat 64 tb.H) 32 q ∨
@@ -120,7 +129,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
     {fx : Nat → List (BitVec 64 × Nat)} {L : Nat} {tot : BitVec 64} {seg : Nat → BitVec 64} {P : Nat}
     {d : DataMem} {sv : BitVec 64} {h0 : VecHdr} {rows tbk : BitVec 64} {Sap Sw Sd : Nat}
     (hs : AppRowSet A) (hnw : NoWrap rows 192) (hsf : AppSfBlks A σ h0 T lines)
-    (hbs : AppBs A σ h0 T lines base L)
+    (hbs : AppBs A σ h0 T lines base L) (hv : AppVecs A base L)
     (hr : AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd) :
     AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd where
   itTbk := hr.itTbk
@@ -136,14 +145,14 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   ptrs := hr.words.ptrs
   op := hr.op
   ol := hr.ol
-  cp := hr.cp
-  nc := hr.nc
-  cl := hr.cl
+  cp := hr.owords.cp
+  nc := hr.owords.nc
+  cl := hr.owords.cl
   rsNw := hbs.rsNw
   vecNw := hr.vecNw
   tasks := hr.tasks
   rowsLt := hr.rowsLt
-  srcW := hr.srcW
+  srcW := hr.owords.srcW
   srcRows := hr.srcRows
   live := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.live b) (hbs.liveBs b)
   blkSteps := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkSteps b) (hbs.blkStepsBs b)
@@ -153,8 +162,8 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   chunkInj := hs.chunkInj
   bsOther := hbs.bsOther
   rsB := hbs.rsB
-  vecB := hr.vecB
-  srcB := hr.srcB
+  vecB := hv.vecB
+  srcB := hv.srcB
   offsB := hr.offsB
   calm := hr.calm
   noLive := hr.noLive
