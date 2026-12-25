@@ -60,31 +60,31 @@ theorem label!_eq (l : Label) : Kraken.label! l = witAddr l :=
 
 theorem addrOf_eq (l : Label) : addrOf l = (witAddr l).toBitVec := by rw [addrOf, label!_eq]
 
-theorem a_topo : addrOf topologyLabel = 0x10600#64 := by rw [addrOf_eq]; heavy_decide
-theorem a_pool : addrOf poolLabel = 0x10620#64 := by rw [addrOf_eq]; heavy_decide
-theorem a_panic : addrOf globalPanicCountLabel = 0x10640#64 := by rw [addrOf_eq]; heavy_decide
-theorem a_jt : addrOf fixupsJT = 0x10700#64 := by rw [addrOf_eq]; heavy_decide
+theorem a_topo : addrOf topologyLabel = 0x10600#64 := by rw [addrOf_eq]; decide +kernel
+theorem a_pool : addrOf poolLabel = 0x10620#64 := by rw [addrOf_eq]; decide +kernel
+theorem a_panic : addrOf globalPanicCountLabel = 0x10640#64 := by rw [addrOf_eq]; decide +kernel
+theorem a_jt : addrOf fixupsJT = 0x10700#64 := by rw [addrOf_eq]; decide +kernel
 theorem a_arm : ∀ i < 6, addrOf (fixupsArm i) = 0x10700#64 := by
-  intro i hi; rw [addrOf_eq]; revert i; heavy_decide
+  intro i hi; rw [addrOf_eq]; revert i; decide +kernel
 theorem a_fixVt : fixVtA = 0x10800#64 := by
-  show (Kraken.label! fixVt).toBitVec = _; rw [label!_eq]; heavy_decide
+  show (Kraken.label! fixVt).toBitVec = _; rw [label!_eq]; decide +kernel
 theorem a_cntVt : vtA cntVt = 0x10900#64 := by
-  show (Kraken.label! cntVt).toBitVec = _; rw [label!_eq]; heavy_decide
-theorem a_tlsld : addrOf inTaskTlsld = 0x10C00#64 := by rw [addrOf_eq]; heavy_decide
-theorem a_dtpoff : addrOf inTaskDtpoff = 0#64 := by rw [addrOf_eq]; heavy_decide
+  show (Kraken.label! cntVt).toBitVec = _; rw [label!_eq]; decide +kernel
+theorem a_tlsld : addrOf inTaskTlsld = 0x10C00#64 := by rw [addrOf_eq]; decide +kernel
+theorem a_dtpoff : addrOf inTaskDtpoff = 0#64 := by rw [addrOf_eq]; decide +kernel
 theorem a_tbl : ∀ tb : Tbl, tb.vt = BitVec.ofNat 64 (0x10A00 + 0x40 * tb.idx) := by
-  intro tb; show (Kraken.label! tb.vtLabel).toBitVec = _; rw [label!_eq]; cases tb <;> heavy_decide
-theorem l_fixTr : Kraken.label! finishFixupsTrampoline = 0 := by rw [label!_eq]; heavy_decide
-theorem l_cntTr : Kraken.label! finishCountsTrampoline = 0 := by rw [label!_eq]; heavy_decide
+  intro tb; show (Kraken.label! tb.vtLabel).toBitVec = _; rw [label!_eq]; cases tb <;> decide +kernel
+theorem l_fixTr : Kraken.label! finishFixupsTrampoline = 0 := by rw [label!_eq]; decide +kernel
+theorem l_cntTr : Kraken.label! finishCountsTrampoline = 0 := by rw [label!_eq]; decide +kernel
 theorem l_tblTr : ∀ tb : Tbl, Kraken.label! tb.kind.trampoline = 0 := by
-  intro tb; rw [label!_eq]; cases tb <;> heavy_decide
+  intro tb; rw [label!_eq]; cases tb <;> decide +kernel
 theorem l_syms : ∀ l ∈ runtimeSyms, Kraken.label! l = 0 := by
-  intro l hl; rw [label!_eq]; revert l; heavy_decide
+  intro l hl; rw [label!_eq]; revert l; decide +kernel
 
 theorem got_labels : ∀ l ∈ runtimeSyms,
     (witAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (0x10D00 + 8 * runtimeSyms.idxOf l) ∧
       runtimeSyms.idxOf l < 13 := by
-  heavy_decide
+  decide +kernel
 
 theorem gotAddr_add {l : Label} (h : l ∈ runtimeSyms) (i : Nat) (hi : i < 8) :
     (gotAddr l + BitVec.ofNat 64 i).toNat = 0x10D00 + 8 * runtimeSyms.idxOf l + i := by
