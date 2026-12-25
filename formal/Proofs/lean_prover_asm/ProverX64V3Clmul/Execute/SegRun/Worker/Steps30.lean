@@ -420,10 +420,10 @@ theorem resG_of [GPowTable T] [SharedGPowTable T] {g : Nat → BitVec 64}
     {d : DataMem} {a : BitVec 64} (hmap : Mapped d a walkResBytes)
     (hg : ∀ i < 13, g (150 + i) = word d (a + BitVec.ofNat 64 (8 * i)))
     {r : Except ExecError (Bool × (WalkState T × SegOut))} {y : WalkState T × SegOut}
-    {eb : List Region} {X : Prop}
+    {eb : List Region}
     (h : match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt d a 8 (2 ^ 64 - 1) ∧
-          WordAt d (a + 8#64) 1 (if b then 1 else 0) ∧ X
+          WordAt d (a + 8#64) 1 (if b then 1 else 0)
       | .error _ => ErrAt d a eb) : ResG g r y eb := by
   have m8 : ∀ i < 13, Mapped d (a + BitVec.ofNat 64 (8 * i)) 8 := fun i hi j hj ↦ by
     rw [addr_add]; exact hmap _ (by simp only [walkResBytes]; omega)
@@ -433,7 +433,7 @@ theorem resG_of [GPowTable T] [SharedGPowTable T] {g : Nat → BitVec 64}
   have e8 : (8#64 : BitVec 64) = BitVec.ofNat 64 (8 * 1) := rfl
   unfold ResG
   split at h
-  · obtain ⟨rfl, rfl, h0, h1, -⟩ := h
+  · obtain ⟨rfl, rfl, h0, h1⟩ := h
     refine ⟨rfl, rfl, W (i := 0) (by decide) (by rw [← e0]; exact h0), ?_⟩
     rw [hg 1 (by decide)]
     have := word_low (m8 1 (by decide)) (m := 1) (by decide)
@@ -629,7 +629,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
       h.elim (fun h ↦ .inr ⟨31, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gW_low _ _ (by decide))⟩) fun h ↦ .inl (.inr h)
   obtain ⟨σ'', r, y, bl', eb, tn, tb', hwk, hrp, hdf2, hown, hobjs, hsw, hdj, hpos, hnew, htab,
-    hres, hhW⟩ := hpost
+    hres, hcellsW, hhW⟩ := hpost
   obtain ⟨htb', hstT, htn, -⟩ := htab tbw h1T
   -- the table's new blocks were the runtime's, unmapped or the walk's blocks
   have htnF : ∀ q, InRegions tn q → σ'.own q ∨ (st1.data.dmem.get? q).isNone ∨ InRegions bw q := by
@@ -730,14 +730,12 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
   -- the facts past the walk
   rw [hrcx, hrdx, hr8] at hobjs
   rw [hrdi] at hres
-  -- the result: the walk's end, its cells if it returned
-  have hcells : ∀ F'', cellsOf r y = some F'' → ∀ k < pageCells * c.n,
+  -- the walk's end's cells
+  have hcells : ∀ F'', cellsOf y = some F'' → ∀ k < pageCells * c.n,
       segOwn (seg0 c.s c.p c.bs cc) k = true → CellAt st2.data.dmem (cellAddr c.pg k) (F'' k) := by
-    rcases r with e | ⟨b, y'⟩
-    · intro F'' h; cases h
-    · intro F'' h
-      cases h
-      exact hres.2.2.2.2
+    intro F'' h
+    cases h
+    exact hcellsW
   have hposE : ∀ b ∈ bl' ++ eb, 0 < b.2 := by
     intro b hb
     rcases List.mem_append.mp hb with hb | hb

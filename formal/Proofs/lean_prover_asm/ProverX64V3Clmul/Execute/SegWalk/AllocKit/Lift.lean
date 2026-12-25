@@ -126,7 +126,7 @@ theorem ErrOut.of_step (H : HFrame c) {fw fw' : BitVec 64 → Prop} {kept : List
     (fun p ↦ SegW c.sa h1 s1.seg c.pg c.n p ∨ TableMem tb' p ∨ c.W p) (InRegions h1.blocks) m1 m
     at hF2
   change SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' at hheld
-  change s'.mem.g = s1.mem.g at hg
+  change s'.mem.g = s1.mem.g ∧ s'.seg.own = s1.seg.own at hg
   change TableStep tb1 tb' at hts2
   change LiveSwap σ1 σ' h1.blocks (h'.blocks ++ tableNew tb1 tb' ++ eb) at hlv
   change ∀ b ∈ h'.blocks ++ eb,
@@ -187,8 +187,8 @@ theorem ErrOut.of_step (H : HFrame c) {fw fw' : BitVec 64 → Prop} {kept : List
       df := hE.df
       keep := fun p hp hf ↦ (hE.keep p hp fun h ↦ hf (hfw p h)).trans (hkeep p hp hf)
       err := ⟨σ', h', tb', eb, ⟨fun p hp ↦ hF2.1 p (hk1 p hp), hF2.2.1, hF2.2.2.1, ?_, ?_,
-        hF2.2.2.2.2.2⟩, hheld, hg.trans hs.g, hts, ?_, ?_, ?_, fun e he ↦ hs.empty e (hem e he),
-        ?_, hs.hole.trans hhk, hres⟩ }
+        hF2.2.2.2.2.2⟩, hheld, ⟨hg.1.trans hs.g, hg.2.trans hown⟩, hts, ?_, ?_, ?_,
+        fun e he ↦ hs.empty e (hem e he), ?_, hs.hole.trans hhk, hres⟩ }
   · -- memory
     intro p hp
     have hp' : ¬ (c.σ.own p ∨ (SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb' p ∨ c.W p) ∨

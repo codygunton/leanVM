@@ -179,7 +179,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, rs0, rs1, rs2, rs3⟩ := ok_outs_regs
   obtain ⟨cc, cb, r, y, bo, dw, hseg0, hpost, hdec⟩ := hA.p
-  have hseg : InSeg c g cc bo (cellsOf r y) st.data := by
+  have hseg : InSeg c g cc bo (cellsOf y) st.data := by
     have h := hseg0
     rw [show cbNone c.nn (g 41) cb = [] from rfl, List.append_nil] at h
     exact h
@@ -374,7 +374,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
     · exact FrameW.not_reads he hp' hr
     · exact he.read_notW (.inr (.inl hp')) (slotW hr)
   -- the segment's own cells are not written
-  have cellsKept : ∀ F', cellsOf r y = some F' → ∀ k' < pageCells * c.n,
+  have cellsKept : ∀ F', cellsOf y = some F' → ∀ k' < pageCells * c.n,
       segOwn (seg0 c.s c.p c.bs cc) k' = true → CellAt st2.data.dmem (cellAddr c.pg k') (F' k') :=
     fun F' hF k' hk' ho ↦ cellAt_of_same (hmid.cells F' hF k' hk' ho) fun i hi ↦ hs _ fun hr ↦ by
       obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk' ho hi
@@ -389,6 +389,10 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       ProverAsm.Model.Segments.inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
     exact hk'
   have owns := ownsAt cc h1 h2
+  -- each cell it owns holds the walk's end's, also when it gives up
+  have ownCell : ∀ k', c.p.Owns (c.bs.getD cc 0) (c.bs.getD (cc + 1) 0) k' →
+      ∃ z, CellAt st2.data.dmem (cellAddr c.pg k') z := fun k' hk' ↦
+    ⟨_, cellsKept _ rfl k' (owns k' hk').1 (owns k' hk').2⟩
   -- segment `cc` ran
   have hran : SegRan c.K c.plan c.s c.p c.bs cc c.E.base c.pg bo st2.data.dmem := by
     have hw := hdec.walk
@@ -397,7 +401,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
     cases ho : (segOut (segMachine c.plan) r).map (·.2) with
     | none =>
       rintro ⟨h165, rfl⟩
-      refine ⟨r, hw, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨r, hw, ?_, ?_, ?_, ?_, ?_, ownCell⟩
       · rw [ho]
         show WordAt _ _ 8 _
         have := ProverAsm.Witness.X64.Tramp.Round.wordAt_of_wordBytes slot8
@@ -446,7 +450,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
         · exact hq.2.2.1 (hr.scratchRet he)
         · exact hq.2.2.2.1 (slotW hr)
       obtain ⟨hout, hheap, hcap⟩ := objs_img hob hkp2 hro2 himg2
-      refine ⟨.ok (true, y), hw, ?_, ?_, ?_, ?_, hmid.xbDisj.2⟩
+      refine ⟨.ok (true, y), hw, ?_, ?_, ?_, ?_, hmid.xbDisj.2, ownCell⟩
       · rw [ho]; exact hout
       · intro x g1 hx k' hk'
         rw [hsx] at hx

@@ -572,13 +572,9 @@ def ResG (g : Nat → BitVec 64)
       (g 151).toNat % 256 = (if b then 1 else 0)
   | .error _ => (g 150).toNat < 2 ^ 63 ∧ eb = errSite g ++ errMsg g
 
-/-- **The own cells after the walk** `r`, ending in `y`: `y`'s if it returned (`SegWalkPost` gives
-them then), none after an error. -/
-def cellsOf (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
-    (y : WalkState T × SegOut) : Option (Nat → Cell) :=
-  match r with
-  | .ok _ => some y.1.1.cells
-  | .error _ => none
+/-- **The own cells after the walk**, ending in `y`: `y`'s, whether it returned or failed
+(`SegWalkPost`). -/
+def cellsOf (y : WalkState T × SegOut) : Option (Nat → Cell) := some y.1.1.cells
 
 /-- **The walk of segment `cc` ended** in `r`, in memory `dw` (the walk's return): its objects at
 the frame holding `y` and owning `bo`, the error's blocks `eb`; the result's ghosts (`ResG`). -/
@@ -596,7 +592,7 @@ structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
 /-- After `walk::<Segment>`: the prediction's ghosts, the cursors' blocks, the walk's end in the
 frame's objects. -/
 def PpW (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y bo eb, InSeg c g cc (bo ++ eb ++ cb) (cellsOf r y) d ∧ PredG c g ∧
+  ∃ cc cb r y bo eb, InSeg c g cc (bo ++ eb ++ cb) (cellsOf y) d ∧ PredG c g ∧
     Curs c g cc cb d.dmem ∧ Walked c g cc r y bo eb d.dmem
 
 /-! ## The output -/
@@ -632,7 +628,7 @@ structure OutAt' (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
     (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
     (y : WalkState T × SegOut) (bo eb xb : List Region) (dw : DataMem) (d : MachineData) :
     Prop where
-  seg : InSeg c g cc xb (cellsOf r y) d
+  seg : InSeg c g cc xb (cellsOf y) d
   walked : Walked c g cc r y bo eb dw
   keep : ∀ p, InRegions (bo ++ eb) p ∨ c.K.reads p → d.dmem.get? p = dw.get? p
   src : ∀ i < outBytes, d.dmem.get? (c.src i) = dw.get? (c.src i)
@@ -675,11 +671,11 @@ structure Gone (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
 /-- **The out dropped** (`dropOk`: an abandoned `Ok(true)`; `dropE`: an error or `Ok(false)`), its
 blocks taken back: the error's blocks `eb` and the cursors' left. -/
 def Pdrop (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y eb, InSeg c g cc (eb ++ cb) (cellsOf r y) d ∧ PostG c g cb ∧ Gone c g cc r y eb
+  ∃ cc cb r y eb, InSeg c g cc (eb ++ cb) (cellsOf y) d ∧ PostG c g cb ∧ Gone c g cc r y eb
 
 /-- **An abandoned `Ok(true)`'s out dropped** (`dropOk`): no error's blocks. -/
 def PdropOk (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y, InSeg c g cc cb (cellsOf r y) d ∧ PostG c g cb ∧ Gone c g cc r y []
+  ∃ cc cb r y, InSeg c g cc cb (cellsOf y) d ∧ PostG c g cb ∧ Gone c g cc r y []
 
 /-- An error or `Ok(false)`, before its copies (`errO`); after the run's (`mcE1`); after the
 segment's (`mcE2`). -/
@@ -696,10 +692,10 @@ def PmcE2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **An error's blocks freed** from the site's (`fE1`, after the site's `String`'s, the message's
 left), then the message's (`fE2`). -/
 def PfE1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y, InSeg c g cc (errMsg g ++ cb) (cellsOf r y) d ∧ PostG c g cb ∧
+  ∃ cc cb r y, InSeg c g cc (errMsg g ++ cb) (cellsOf y) d ∧ PostG c g cb ∧
     Gone c g cc r y (errSite g ++ errMsg g) ∧ ∃ e, r = .error e
 def PfE2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y, InSeg c g cc cb (cellsOf r y) d ∧ PostG c g cb ∧
+  ∃ cc cb r y, InSeg c g cc cb (cellsOf y) d ∧ PostG c g cb ∧
     Gone c g cc r y (errSite g ++ errMsg g) ∧ ∃ e, r = .error e
 
 /-- **The output decided** (`fr1`, `free1`, `free2`, `slot`): the tag (ghost 165), the segment's
@@ -722,7 +718,7 @@ structure Decided (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
 /-- At `fr1` (both cursors' blocks to free), `free1` (`start(a)`'s), `free2` (none), `slot`. -/
 def Pdec (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) (cellsOf r y) d ∧
+  ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) (cellsOf y) d ∧
     PostG c g cb ∧ Decided c g cc r y bo dw d
 
 /-- At `fr1` and `free1`, reached only when `n ≠ 0`: `Pdec`, and `n` not `0`. -/

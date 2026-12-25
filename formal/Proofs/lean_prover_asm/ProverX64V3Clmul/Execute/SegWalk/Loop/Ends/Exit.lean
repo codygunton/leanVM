@@ -673,7 +673,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     ⟨⟨s.hs, s.ent, s.hc, s.pcs, hrunAt, hT.2.1, hent3⟩, ⟨s.h.x, hseg.seg⟩,
       c.LK.lanes_hdr _ _ _ _ hlanes3, hheap, hseg.pages, hseg.g⟩,
     by simpa using hswap, ?_, hdisj.2, by simpa using hhand, fun tb htb ↦ ?_,
-    ⟨rfl, rfl, wr0, wr8, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_⟩, hhk3⟩)
+    ⟨rfl, rfl, wr0, wr8⟩, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_, hhk3⟩)
   · show st3.pc = retOf c.m0
     rw [hpc3]
     show Int64.ofBitVec ((Sym.load 0 (2792 + 8) 8).eval env2) = _

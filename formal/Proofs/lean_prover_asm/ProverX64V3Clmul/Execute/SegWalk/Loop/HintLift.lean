@@ -701,7 +701,7 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
       (hls b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
     have hra := hn.rowsAt_of (fun p hp ↦ (hW p hp).imp_right .inl) hfr ht hth hlive
       (fun p hp ↦ hk p (rows hp)) hrows
-    have hos := hn.opStep_of hfr hH hg ht hls hhd hth hem hnot hhk
+    have hos := hn.opStep_of hfr hH hg.1 ht hls hhd hth hem hnot hhk
     -- `next_free`'s bytes stay data memory, whatever the handler left there: the run's state with
     -- that word.
     have hmap : Mapped m.dmem (c.slot 524) 4 := H.nextFree.1
@@ -711,7 +711,7 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
       hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (hfp hk) hnf ⟨rfl, rfl, rfl⟩
     refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr hregs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr'⟩ ↦ .inl ⟨fun p hp ↦ ?_,
-        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
+        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun, hg.2⟩⟩
     · rw [hfr' p (hintKeep_inFrame hnw (locals hp).hintKeep)
         (hintKeep_scratch hsc hnw (locals hp).hintKeep)]
       exact hk p (locals hp)

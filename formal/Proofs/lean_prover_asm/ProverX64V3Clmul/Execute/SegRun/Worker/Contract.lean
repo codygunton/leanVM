@@ -529,9 +529,9 @@ runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`) an
 walk's end if it returned) and own `bl'`, the live blocks `bl` swapped for `bl'`, the error's `eb`
 and the blocks of the table built `tn` (`bl'`, `eb` and `tn` pairwise apart, `bl'` none empty), each new
 one handed out; `TABLE` from its state `tb` at the entry to `tb'`, `tn` its new blocks, none empty
-(as the next segment's `SegWalkPre.table` asks);
-the result is `Ok(b)` (`-1`, then `b`) or an error owning `eb` (`ErrAt`); if it returned, the
-segment's own cells hold the end's memory's; the hole left alone (`HoleKept`). -/
+(as the next segment's `SegWalkPre.table` asks); the result is `Ok(b)` (`-1`, then `b`) or an error
+owning `eb` (`ErrAt`); either way the segment's own cells hold the end's memory's (after an error,
+those of the state the walk stopped in); the hole left alone (`HoleKept`). -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
     (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (bl : List Region)
@@ -550,9 +550,10 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
       ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     (match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
-          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0) ∧
-          ∀ k < pageCells * n, segOwn x.2.2.1 k = true → CellAt m'.dmem (cellAddr pg k) (y.1.1.cells k)
+          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
       | .error _ => ErrAt m'.dmem (reg m .rdi) eb) ∧
+    (∀ k < pageCells * n, segOwn x.2.2.1 k = true →
+      CellAt m'.dmem (cellAddr pg k) (y.1.1.cells k)) ∧
     HoleKept m m'
 
 /-- **The contract of `walk::<Segment>`**, at its entry. -/
@@ -899,8 +900,10 @@ theorem cellsApart_of_pages {pg : Nat → BitVec 64} {n : Nat}
 
 /-- **Segment `c` ran** (`SegDone`), its walk ending in `r`; its output, if `Some`, owns the
 blocks `bl` (`Heap`) and its first word (the run's streams' capacity) is below `2^63`; if `None`,
-`bl` is empty; `bl`'s blocks are not empty. The last three are what the outputs' drop asks of an
-output (`OutsDropPre`'s `cap`, `noneBl`, `pos`). -/
+`bl` is empty; `bl`'s blocks are not empty (these three are what the outputs' drop asks of an
+output, `OutsDropPre`'s `cap`, `noneBl`, `pos`). Each cell the segment owns holds some cell,
+whatever the walk's end: a segment that gave up leaves the cells it wrote in the pages, so the pages
+hold a memory after the round either way. -/
 def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : Plan)
     (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
     (pg : Nat → BitVec 64) (bl : List Region) (d : DataMem) : Prop :=
@@ -912,7 +915,8 @@ def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : 
     (∀ g, (segOut (segMachine plan) r).map (·.2) = some g →
       K.Heap d (slot base c) (slot base c + 288#64) (slot base c + 560#64) g.1 g.2.1 g.2.2 bl ∧
         ∃ v, WordAt d (slot base c) 8 v ∧ v < 2 ^ 63) ∧
-    ((segOut (segMachine plan) r).map (·.2) = none → bl = []) ∧ ∀ b ∈ bl, 0 < b.2
+    ((segOut (segMachine plan) r).map (·.2) = none → bl = []) ∧ (∀ b ∈ bl, 0 < b.2) ∧
+    ∀ k, p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → ∃ y, CellAt d (cellAddr pg k) y
 
 theorem SegRan.done {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T} {plan : Plan}
     {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat} {base : BitVec 64}

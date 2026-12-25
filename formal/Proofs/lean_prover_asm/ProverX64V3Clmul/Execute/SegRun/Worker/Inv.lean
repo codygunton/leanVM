@@ -346,9 +346,11 @@ theorem done_keepS {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     fun q hq ↦ eq q (.inl ⟨c', h1, h2, .inl hq⟩)
   have blk : ∀ q, InRegions (bl c') q → d'.dmem.get? q = d.dmem.get? q := fun q ⟨b, hb', hq⟩ ↦
     eq q (.inr (.inl ⟨b, mem_segBlocks.mpr ⟨c', h1, h2, hb'⟩, hq⟩))
-  obtain ⟨r, hw, hsl, hcells, hheap, hnone, hpos⟩ := hdone c' h1 h2
+  obtain ⟨r, hw, hsl, hcells, hheap, hnone, hpos, hown⟩ := hdone c' h1 h2
   refine ⟨r, hw, ?_, fun x g hxg k hk ↦ cellAt_of_same (hcells x g hxg k hk) fun i hi ↦
-      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ⟨?_, ?_⟩, hnone, hpos⟩
+      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ⟨?_, ?_⟩, hnone, hpos,
+    fun k hk ↦ (hown k hk).imp fun _ hy ↦ cellAt_of_same hy fun i hi ↦
+      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩)⟩
   · revert hheap hsl
     generalize (ProverAsm.Model.Segments.segOut (ProverAsm.Model.Segments.segMachine c.plan) r).map
       (·.2) = o

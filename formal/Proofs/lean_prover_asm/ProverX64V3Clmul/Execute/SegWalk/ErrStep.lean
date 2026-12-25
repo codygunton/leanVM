@@ -38,16 +38,18 @@ open FrameAddress (frame_byte frame_sub out_window scratch_W Out NoH frameBytes)
 
 /-- **An error exit's body** at `m`, the machine at `s'` (`ErrOut.err`): the runtime from `c.σ`
 to `σ'`, memory changed only where a call on the segment, `TABLE` or the handler writes; the
-machine held in the tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the
-error's `eb`, each new one handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new
-tables' static empty groups old ones; the hole left alone; the error `Res eb m`. -/
+machine held in the tables `h'`, its g-power table and own ranges the entry's; the segment's blocks
+swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one handed out, none of `eb` the
+machine's or `TABLE`'s new blocks; the new tables' static empty groups old ones; the hole left
+alone; the error `Res eb m`. -/
 def ErrBodyS [Kraken.Labels] (c : HCtx) (s' : SegMem GPow) (Res : List Region → MachineData → Prop)
     (m : MachineData) : Prop :=
   ∃ σ' h' tb' eb,
     ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
       (fun p ↦ SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb' p ∨ c.W p)
       (InRegions c.h.blocks) c.m0 m ∧
-    SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧ s'.mem.g = c.s.mem.g ∧
+    SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧
+    (s'.mem.g = c.s.mem.g ∧ s'.seg.own = c.s.seg.own) ∧
     TableStep c.tb tb' ∧ LiveSwap c.σ σ' c.h.blocks (h'.blocks ++ tableNew c.tb tb' ++ eb) ∧
     (∀ b ∈ h'.blocks ++ eb,
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
@@ -244,8 +246,8 @@ theorem errBody_callO (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ fram
     (hr1 : rspOf d1 = c.R - 8#64) {σ' : RtState} {eb : List Region}
     (hrt : RtPost c.rt c.S σ1 σ' (InRange (c.R + BitVec.ofNat 64 eo) errBytes) d1 d2)
     (hno' : NotOwned σ' [(c.R + BitVec.ofNat 64 eo, errBytes)]) (hls : LiveSwap σ1 σ' [] eb)
-    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) (hhk : HoleKept d1 d2) :
-    ErrBodyS c s1 (fun eb' _ ↦ eb' = eb ++ ef) d2 := by
+    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) (hhk : HoleKept d1 d2)
+    (hown1 : s1.seg.own = c.s.seg.own) : ErrBodyS c s1 (fun eb' _ ↦ eb' = eb ++ ef) d2 := by
   have hk01 : Kept c.m0.dmem d1.dmem := hs1.frame.1
   have hk12 : Kept d1.dmem d2.dmem := hrt.1.2
   have hunm : ∀ {p}, (d1.dmem.get? p).isNone → (c.m0.dmem.get? p).isNone :=
@@ -267,7 +269,7 @@ theorem errBody_callO (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ fram
   have hfresh : ∀ b ∈ eb, b ∉ h1.blocks ++ tableNew c.tb tb1 ++ ef :=
     fresh_not_mem hO1.rt.2.2.1 hL1 hpos fun b hb p hp ↦ (hha b hb).fresh hp
   refine ⟨σ', h1, tb1, eb ++ ef, ⟨fun p hp ↦ hk12 p (hk01 p hp), hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-    fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, hs1.g, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
+    fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, ⟨hs1.g, hown1⟩, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
     fun b hb ↦ ?_, hs1.empty, fun b hb hbm ↦ ?_, hs1.hole.trans hhk, rfl⟩
   · -- memory: the step's writes, then the call's
     have hp' : ¬ (c.σ.own p ∨ (SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) ∨
@@ -348,10 +350,10 @@ theorem errBody_call (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ frame
     (hr1 : rspOf d1 = c.R - 8#64) {σ' : RtState} {eb : List Region}
     (hrt : RtPost c.rt c.S σ1 σ' (InRange (c.R + BitVec.ofNat 64 eo) errBytes) d1 d2)
     (hno' : NotOwned σ' [(c.R + BitVec.ofNat 64 eo, errBytes)]) (hls : LiveSwap σ1 σ' [] eb)
-    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) (hhk : HoleKept d1 d2) :
-    ErrBodyS c s1 (fun eb' _ ↦ eb' = eb) d2 :=
+    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) (hhk : HoleKept d1 d2)
+    (hown1 : s1.seg.own = c.s.seg.own) : ErrBodyS c s1 (fun eb' _ ↦ eb' = eb) d2 :=
   (errBody_callO H hE hs1.toOpStep hW1 (fun _ h ↦ by cases h) hO1 hF1 hr1 hrt hno' hls hha
-    hpos hhk).res fun _ h ↦ by rw [h, List.append_nil]
+    hpos hhk hown1).res fun _ h ↦ by rw [h, List.append_nil]
 
 end
 
@@ -476,10 +478,10 @@ theorem PieceCore.errConstsAt_stepO (H : PieceCore c) {S : Nat} {σ' : RtState} 
 (region 0 the frame, its regions data memory at the entry, none born), the call leaf `S` at `st1`
 (RSP `R - 8`; RDI the error at `eo(%rsp)`, RCX the fault at `fo(%rsp)`, RSI the program; the error
 and the fault in the frame above the return slot (`hEo`, `hFo`), apart (`hEF`)); the step from the
-entry to `st1` (`hs1`) to `s1`, handing out the blocks `ef`, the call's `SegCallPre`, the frame,
-the sites and strings `ExecError::new` reads; the fault at `st1` (`FaultAt`, its tag `tag`, the
-blocks `ef` its message's): at the cut after it `B` (no new region) with `PErrAt` (the error's
-words ghosts `gc`, `gp`), or a stop entry in the call. -/
+entry to `st1` (`hs1`) to `s1`, its own ranges the entry's, handing out the blocks `ef`, the call's
+`SegCallPre`, the frame, the sites and strings `ExecError::new` reads; the fault at `st1`
+(`FaultAt`, its tag `tag`, the blocks `ef` its message's): at the cut after it `B` (no new region)
+with `PErrAt` (the error's words ghosts `gc`, `gp`), or a stop entry in the call. -/
 theorem err_callCore (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo gc gp : Nat}
     (hEo : 8 ≤ eo ∧ eo + 8 + errBytes ≤ frameRegBytes)
     (hFo : 8 ≤ fo ∧ fo + 8 + faultBytes ≤ frameRegBytes)
@@ -502,7 +504,7 @@ theorem err_callCore (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo g
     (hrcx : S.reg .rcx = some (.ptr 0 ((fo + 8 : Nat) : Int)))
     (hrsi : reg st1.data .rsi = BitVec.ofNat 64 c.prog)
     (hs1 : OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W [] σ1 h1 s1 tb1
-      ef c.m0 st1.data)
+      ef c.m0 st1.data) (hown1 : s1.seg.own = c.s.seg.own)
     (hPc : SegCallPre c.rt c.S σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 st1.data)
     (hF1 : FrameOk σ1 st1.data.dmem c.R c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1)
     (hsites : SitesAt st1.data.dmem (BitVec.ofNat 64 c.prog) ∧
@@ -651,7 +653,7 @@ theorem err_callCore (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo g
     · rw [hn5 ht] at hb; cases hb
   -- The step to the call and the error's body.
   have hbody := errBody_callO HF hEo.2 hs1 (fun _ h ↦ h) hefPos hPc.toSegOn hF1 hr1 hrt hno' hls hha
-    (fun b hb ↦ by rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all; omega) hhk
+    (fun b hb ↦ by rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all; omega) hhk hown1
   refine ⟨⟨FrameAddress.rc_frame hA hAborn hmap0 chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ FrameAddress.RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
     (fun _ h ↦ by cases h), fresh2_none hBp, (fun q hq ↦ by rw [hBal] at hq; cases hq),
@@ -795,7 +797,7 @@ theorem err_callAt (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo gc 
       rw [htag1 i hi, Sym.byteOf, FrameAddress.toNat_ofNat_lt (by omega), Nat.pow_mul],
       fun h ↦ absurd h htag5, fun _ ↦ rfl⟩
   exact err_callCore hE H hEo hFo hEF hA hAborn h0 hmap0 hm hpc hBi hok hcov hrsp hrdi hrcx hrsi
-    hs1.toOpStep hPc (FrameOk.of_step H.on H.frame H.lookupsOff hs1).1
+    hs1.toOpStep hown1 hPc (FrameOk.of_step H.on H.frame H.lookupsOff hs1).1
     (H.sitesOff_step hs1 hr1 fun _ _ ↦ rfl) (H.errConstsAt_step hs1 hr1 fun _ _ ↦ rfl) hfault
     hBp hBal hBbd hQ
 

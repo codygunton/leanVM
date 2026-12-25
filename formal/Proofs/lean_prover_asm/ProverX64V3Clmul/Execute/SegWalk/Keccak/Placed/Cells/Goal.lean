@@ -106,7 +106,7 @@ theorem errOut_of {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr} {ks : Array Kec
     (hR : ErrExitRegs c e d) : ErrOut c (fw c) la hk ks tag e d :=
   { M.toOpEnd with
     err := ⟨σ1, h1, s, tb1, c.rs, hk', ks.push lanes, eb, M.step, M.rows, M.lanes, M.lanesRows,
-      hErr, htag, fun b hb hmem ↦ by
+      hErr, htag, fun b hb hmem ↦ (by
         have hbL : b ∈ (la, 24) :: hk'.block lanesBytes ++ eb := List.mem_append_right _ hb
         have hpos := M.tempsPos b hb
         simp only [List.mem_append] at hmem
@@ -116,7 +116,7 @@ theorem errOut_of {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr} {ks : Array Kec
         · have := apart_self_pos (M.tempsApart b hb b
             (List.mem_append_left _ (List.mem_cons_of_mem _ h))); omega
         · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew h
-          have := apart_self_pos ((M.off.table b hbL).2 x hx b hzx); omega⟩
+          have := apart_self_pos ((M.off.table b hbL).2 x hx b hzx); omega), M.own⟩
     regs := hR }
 
 /-- **A frame word off a cut's dirty ranges** is the piece's entry's. -/
