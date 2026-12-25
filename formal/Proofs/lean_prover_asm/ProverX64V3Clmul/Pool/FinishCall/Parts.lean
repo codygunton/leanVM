@@ -712,8 +712,8 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
     omega
   have hsi : (reg st1.data .rsi).toNat = 8 := (congrArg BitVec.toNat (hm1.regs .rsi _ hsi0)).trans rfl
   refine call_leaf (env := env) hpc1 (halloc σ) ⟨hs.callPre h hrsp1 hk01 hso1 pf.sa, by rw [hdi]; omega,
-    ⟨3, by rw [hsi]⟩⟩ ?_
-  rintro st2 hpc2 hrsp2 ⟨σ', hres⟩
+    ⟨3, by rw [hsi]⟩, hm1.df.trans hdf⟩ ?_
+  rintro st2 hpc2 hrsp2 ⟨⟨σ', hres⟩, -⟩
   rw [hdi] at hres
   have hrsp2' : reg st2.data .rsp = C.R := by
     show rspOf st2.data = C.R
