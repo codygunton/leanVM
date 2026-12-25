@@ -13,6 +13,7 @@ and reads its cell's overlay entry (`seg.overlay[&f.cell]`). Neither panics when
 the six, the row one the table recorded, the count's place within the row's counts (`Row::count`,
 `trace.rs:75`) and the cell in the overlay (`FixupsOk`). `segWalk_fixOk`: a segment's walk from its
 start (`segInit`) ends with such fixups; `segOut_fixOk` is the same for a segment's result.
+`segWalk_overKeys`: it ends with its overlay's cells listed, by the same invariant.
 
 `SegMem.row` makes the fixups, of the table it is called with and its next row, from the pending
 counts `SegMem.bump` recorded, each with its place among the row's counts (`nbump`) and an overlay
@@ -62,11 +63,15 @@ variable {T : Type}
 
 /-! ## The invariant -/
 
-/-- The fixups pass, and each pending count's place is below `nbump` and its cell in the overlay. -/
+/-- Every overlay entry's cell is listed (`Segment.overlayKeys`). -/
+def KeysOk (s : SegMem T) : Prop := ∀ c, (s.seg.overlay c).isSome → c ∈ s.seg.overlayKeys
+
+/-- The fixups pass, each pending count's place is below `nbump` and its cell in the overlay, and the
+overlay's cells are listed. -/
 def FixInv (s : SegMem T) : Prop :=
   (∀ f ∈ s.seg.fixups, f.table < 6 ∧ f.row < s.seg.rows f.table ∧ fieldBound f.table f.field ∧
       (s.seg.overlay f.cell).isSome) ∧
-    ∀ q ∈ s.seg.pending, q.1 < s.seg.nbump ∧ (s.seg.overlay q.2).isSome
+    (∀ q ∈ s.seg.pending, q.1 < s.seg.nbump ∧ (s.seg.overlay q.2).isSome) ∧ KeysOk s
 
 /-- `FixInv`, with at most `b` places counted since the last row. -/
 def W (b : Nat) (s : SegMem T) : Prop := FixInv s ∧ s.seg.nbump ≤ b
@@ -74,26 +79,30 @@ def W (b : Nat) (s : SegMem T) : Prop := FixInv s ∧ s.seg.nbump ≤ b
 theorem W.mono {b b' : Nat} {s : SegMem T} (h : W b s) (hb : b ≤ b') : W b' s :=
   ⟨h.1, Nat.le_trans h.2 hb⟩
 
-/-- `s'` has `s`'s fixups, pending counts, their number and rows, and at least its overlay's cells. -/
+/-- `s'` has `s`'s fixups, pending counts, their number and rows, and at least its overlay's cells,
+listed if `s`'s are. -/
 def Same (s s' : SegMem T) : Prop :=
   s'.seg.fixups = s.seg.fixups ∧ s'.seg.pending = s.seg.pending ∧ s'.seg.nbump = s.seg.nbump ∧
-    s'.seg.rows = s.seg.rows ∧ ∀ c, (s.seg.overlay c).isSome → (s'.seg.overlay c).isSome
+    s'.seg.rows = s.seg.rows ∧ (∀ c, (s.seg.overlay c).isSome → (s'.seg.overlay c).isSome) ∧
+    (KeysOk s → KeysOk s')
 
-theorem Same.refl (s : SegMem T) : Same s s := ⟨rfl, rfl, rfl, rfl, fun _ h ↦ h⟩
+theorem Same.refl (s : SegMem T) : Same s s := ⟨rfl, rfl, rfl, rfl, fun _ h ↦ h, id⟩
 
 theorem Same.trans {s s' s'' : SegMem T} (h : Same s s') (h' : Same s' s'') : Same s s'' :=
   ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, h'.2.2.1.trans h.2.2.1, h'.2.2.2.1.trans h.2.2.2.1,
-    fun c hc ↦ h'.2.2.2.2 c (h.2.2.2.2 c hc)⟩
+    fun c hc ↦ h'.2.2.2.2.1 c (h.2.2.2.2.1 c hc), h'.2.2.2.2.2 ∘ h.2.2.2.2.2⟩
 
 theorem Same.of_eq {s s' : SegMem T} (hf : s'.seg.fixups = s.seg.fixups)
     (hp : s'.seg.pending = s.seg.pending) (hn : s'.seg.nbump = s.seg.nbump)
-    (hr : s'.seg.rows = s.seg.rows) (ho : s'.seg.overlay = s.seg.overlay) : Same s s' :=
-  ⟨hf, hp, hn, hr, fun c hc ↦ by rw [ho]; exact hc⟩
+    (hr : s'.seg.rows = s.seg.rows) (ho : s'.seg.overlay = s.seg.overlay)
+    (hk : s'.seg.overlayKeys = s.seg.overlayKeys) : Same s s' :=
+  ⟨hf, hp, hn, hr, fun c hc ↦ by rw [ho]; exact hc, fun h c hc ↦ by
+    rw [hk]; rw [ho] at hc; exact h c hc⟩
 
 theorem Same.w {s s' : SegMem T} (h : Same s s') {b : Nat} (hw : W b s) : W b s' := by
-  obtain ⟨hf, hp, hn, hr, ho⟩ := h
-  obtain ⟨⟨h1, h2⟩, h3⟩ := hw
-  refine ⟨⟨fun f hm ↦ ?_, fun q hm ↦ ?_⟩, by rw [hn]; exact h3⟩
+  obtain ⟨hf, hp, hn, hr, ho, hk⟩ := h
+  obtain ⟨⟨h1, h2, h4⟩, h3⟩ := hw
+  refine ⟨⟨fun f hm ↦ ?_, fun q hm ↦ ?_, hk h4⟩, by rw [hn]; exact h3⟩
   · rw [hf] at hm
     obtain ⟨a1, a2, a3, a4⟩ := h1 f hm
     exact ⟨a1, by rw [hr]; exact a2, a3, ho _ a4⟩
@@ -112,9 +121,9 @@ theorem setAt_isSome {α : Type} {f : Nat → Option α} {c d : Nat} {v : Option
 
 /-! ## The operations but `read`, `bump` and `row` keep it -/
 
-theorem abandon_same (s : SegMem T) : Same s s.abandon := .of_eq rfl rfl rfl rfl rfl
-theorem event_same (s : SegMem T) (e : Event) : Same s (s.event e) := .of_eq rfl rfl rfl rfl rfl
-theorem ensure_same (s : SegMem T) (c : Nat) : Same s (s.ensure c) := .of_eq rfl rfl rfl rfl rfl
+theorem abandon_same (s : SegMem T) : Same s s.abandon := .of_eq rfl rfl rfl rfl rfl rfl
+theorem event_same (s : SegMem T) (e : Event) : Same s (s.event e) := .of_eq rfl rfl rfl rfl rfl rfl
+theorem ensure_same (s : SegMem T) (c : Nat) : Same s (s.ensure c) := .of_eq rfl rfl rfl rfl rfl rfl
 
 theorem over_same (s : SegMem T) (c : Nat) : Same s (s.over c).2 := by
   unfold SegMem.over
@@ -126,7 +135,11 @@ theorem over_same (s : SegMem T) (c : Nat) : Same s (s.over c).2 := by
     · exact .refl s
   split
   · exact h1
-  · exact h1.trans ⟨rfl, rfl, rfl, rfl, fun _ hd ↦ setAt_isSome hd fun _ ↦ rfl⟩
+  · refine h1.trans ⟨rfl, rfl, rfl, rfl, fun _ hd ↦ setAt_isSome hd fun _ ↦ rfl, fun hk d hd ↦ ?_⟩
+    by_cases e : d = c
+    · exact List.mem_append_right _ (List.mem_singleton.mpr e)
+    · refine List.mem_append_left _ (hk d ?_)
+      simpa only [setAt, e, ↓reduceIte] using hd
 
 theorem slot_same (s : SegMem T) (c : Nat) : Same s (s.slot c).2 := by
   unfold SegMem.slot; split
@@ -135,8 +148,13 @@ theorem slot_same (s : SegMem T) (c : Nat) : Same s (s.slot c).2 := by
 
 theorem setSlot_same (s : SegMem T) (c : Nat) (x : Cell) : Same s (s.setSlot c x) := by
   unfold SegMem.setSlot; split
-  · exact .of_eq rfl rfl rfl rfl rfl
-  · exact ⟨rfl, rfl, rfl, rfl, fun _ hd ↦ setAt_isSome hd fun h ↦ by simpa using h⟩
+  · exact .of_eq rfl rfl rfl rfl rfl rfl
+  · refine ⟨rfl, rfl, rfl, rfl, fun _ hd ↦ setAt_isSome hd fun h ↦ by simpa using h,
+      fun hk d hd ↦ hk d ?_⟩
+    by_cases e : d = c
+    · subst e
+      simpa only [setAt, ↓reduceIte, Option.isSome_map] using hd
+    · simpa only [setAt, e, ↓reduceIte] using hd
 
 theorem observe_same (s : SegMem T) (c : Nat) : Same s (s.observe c).2 := by
   unfold SegMem.observe
@@ -194,7 +212,7 @@ theorem spreadLoop_same (v : E) : ∀ (n : Nat) (todo : List Nat) (s : SegMem T)
     rcases SegMem.spreadTo v (s.seg.links c) (todo, { s with seg.links := setAt s.seg.links c [] }) with
       ⟨todo', s1⟩
     intro h
-    exact (Same.of_eq rfl rfl rfl rfl rfl).trans (h.trans (spreadLoop_same v n todo' s1))
+    exact (Same.of_eq rfl rfl rfl rfl rfl rfl).trans (h.trans (spreadLoop_same v n todo' s1))
 
 theorem spread_same (s : SegMem T) (c : Nat) (v : E) : Same s (s.spread c v) :=
   spreadLoop_same v _ _ s
@@ -207,7 +225,7 @@ theorem linkTo_same (s : SegMem T) (x y : Nat) : Same s (s.linkTo x y) := by
   rcases (s.ensure x).slot x with ⟨cx, s1⟩
   intro h
   dsimp only
-  refine h.trans (Same.trans ?_ (.of_eq rfl rfl rfl rfl rfl))
+  refine h.trans (Same.trans ?_ (.of_eq rfl rfl rfl rfl rfl rfl))
   split
   · exact setSlot_same _ _ _
   · exact .refl _
@@ -280,13 +298,13 @@ theorem bump_w {b : Nat} (s : SegMem T) (c : Nat) (h : W b s) : W (b + 1) (s.bum
   have h2 := h1.trans (setSlot_same s1 c { x with count := x.count + 1 })
   have hin2 : (s.ensure c).own c = false →
       ((s1.setSlot c { x with count := x.count + 1 }).seg.overlay c).isSome :=
-    fun ho ↦ (setSlot_same s1 c _).2.2.2.2 c (hin ho)
-  obtain ⟨⟨hf, hp⟩, hn⟩ := h2.w h
+    fun ho ↦ (setSlot_same s1 c _).2.2.2.2.1 c (hin ho)
+  obtain ⟨⟨hf, hp, hk⟩, hn⟩ := h2.w h
   split
-  · exact ⟨⟨hf, fun q hq ↦ ⟨Nat.lt_add_one_of_lt (hp q hq).1, (hp q hq).2⟩⟩,
+  · exact ⟨⟨hf, fun q hq ↦ ⟨Nat.lt_add_one_of_lt (hp q hq).1, (hp q hq).2⟩, hk⟩,
       Nat.add_le_add_right hn 1⟩
   · rename_i ho
-    refine ⟨⟨hf, fun q hq ↦ ?_⟩, Nat.add_le_add_right hn 1⟩
+    refine ⟨⟨hf, fun q hq ↦ ?_, hk⟩, Nat.add_le_add_right hn 1⟩
     rcases Array.mem_push.1 hq with hq | rfl
     · exact ⟨Nat.lt_add_one_of_lt (hp q hq).1, (hp q hq).2⟩
     · exact ⟨Nat.lt_add_one _, hin2 (Bool.eq_false_iff.2 ho)⟩
@@ -332,19 +350,19 @@ theorem row_lt (s : SegMem T) (t : Nat) : s.seg.rows t < (s.row t).seg.rows t :=
 of the six tables and every place counted is within its rows' counts. -/
 theorem row_w {b t : Nat} (s : SegMem T) (ht : t < 6) (hb : ∀ i < b, fieldBound t i) (h : W b s) :
     W 0 (s.row t) := by
-  obtain ⟨⟨hf, hp⟩, hn⟩ := h
-  refine ⟨⟨fun f hm ↦ ?_, fun q hm ↦ (Array.not_mem_empty q hm).elim⟩, Nat.le_refl 0⟩
+  obtain ⟨⟨hf, hp, hk⟩, hn⟩ := h
+  refine ⟨⟨fun f hm ↦ ?_, fun q hm ↦ (Array.not_mem_empty q hm).elim, hk⟩, Nat.le_refl 0⟩
   rcases row_fixups_mem hm with hm | ⟨q, hq, rfl⟩
   · obtain ⟨a1, a2, a3, a4⟩ := hf f hm
     exact ⟨a1, Nat.lt_of_lt_of_le a2 (row_rows_ge s t _), a3, a4⟩
   · obtain ⟨a1, a2⟩ := hp q hq
     exact ⟨ht, row_lt s t, hb _ (Nat.lt_of_lt_of_le a1 hn), a2⟩
 
-/-- A segment's start has no fixups and no pending counts. -/
+/-- A segment's start has no fixups, no pending counts and an empty overlay. -/
 theorem W_init (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) :
     W 0 (toSegMem (segInit s p bs c)) :=
-  ⟨⟨fun f h ↦ (Array.not_mem_empty f h).elim, fun q h ↦ (Array.not_mem_empty q h).elim⟩,
-    Nat.le_refl 0⟩
+  ⟨⟨fun f h ↦ (Array.not_mem_empty f h).elim, fun q h ↦ (Array.not_mem_empty q h).elim,
+    fun _ h ↦ by cases h⟩, Nat.le_refl 0⟩
 
 section Inst
 
@@ -353,7 +371,7 @@ variable [GPowTable T] [SharedGPowTable T]
 
 theorem gNote_same (s : SegMem T) (k : Nat) : Same s (s.gNote k) := by
   unfold SegMem.gNote; split
-  · exact .of_eq rfl rfl rfl rfl rfl
+  · exact .of_eq rfl rfl rfl rfl rfl rfl
   · exact abandon_same s
 
 omit [GPowTable T] in
@@ -374,7 +392,7 @@ theorem gLogBelow_same (s : SegMem T) (x : K) (b : Nat) : Same s (s.gLogBelow x 
   · exact .refl s
   · split
     · exact .refl s
-    · exact .of_eq rfl rfl rfl rfl rfl
+    · exact .of_eq rfl rfl rfl rfl rfl rfl
 
 theorem written_same (m : SegMem T) (c : Nat) : Same m (Execute.Machine.written m c).2 := by
   show Same m (match m.observe c with | (x, s) => (x.state == Execute.CellState.written, s)).2
@@ -890,6 +908,13 @@ theorem segOut_fixOk {plan : Plan} {stop : Stop} {s : WalkState T} {p : Predicti
     cases hg
     obtain ⟨rfl, -⟩ := segOut_some ho
     exact segWalk_fixOk hw
+
+/-- **A segment's walk from its start ends with its overlay's cells listed** (`Segment.overlayKeys`). -/
+theorem segWalk_overKeys {plan : Plan} {stop : Stop} {s : WalkState T} {p : Prediction Arg}
+    {bs : List Nat} {c : Nat} {b : Bool} {y : WalkState T × SegOut}
+    (h : Walk (segInterp (T := T) plan) stop (segInit s p bs c) (.ok (b, y))) :
+    ∀ k, (y.2.2.1.overlay k).isSome → k ∈ y.2.2.1.overlayKeys :=
+  (SegFix.segWalk_w h (SegFix.W_init s p bs c)).1.2.2
 
 end
 
