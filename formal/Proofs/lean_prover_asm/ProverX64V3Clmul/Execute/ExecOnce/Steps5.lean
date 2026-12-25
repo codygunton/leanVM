@@ -64,11 +64,13 @@ theorem p231_mem {g : Nat → BitVec 64} {d d' : DataMem} {bl : List Region} (hT
   refine ⟨?_, ?_⟩
   · by_cases h0 : hs.length = 0
     · exact fun i hi => absurd hi (by omega)
-    · refine hev.of_agree fun j hj => hag _ (List.mem_append_left _ (List.mem_append_right _ ?_)) j hj
+    · refine hev.of_agree fun j hj =>
+        hag (g 34, 32 * hs.length) (List.mem_append_left _ (List.mem_append_right _ ?_)) j hj
       simp [evBlk, h0]
   · rcases hT with ⟨rfl, -⟩ | ⟨-, rfl⟩
     · exact fun pc hpc => absurd hpc (Nat.not_lt_zero _)
-    · exact hat.of_agree fun j hj => hag _ (List.mem_append_right _ (List.mem_singleton_self _)) j hj
+    · exact hat.of_agree fun j hj =>
+        hag (g 32, 4 * nc) (List.mem_append_right _ (List.mem_singleton_self _)) j hj
 
 /-- **`p231`'s step**: the job's captures stored, `__tls_get_addr` on `IN_TASK`'s `tls_index`, to
 the dispatch's head (`tlsC`) with its result `tb` in RAX. -/

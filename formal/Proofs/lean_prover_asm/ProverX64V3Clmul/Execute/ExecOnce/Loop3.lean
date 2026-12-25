@@ -77,8 +77,8 @@ theorem hm_loop (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length
     {st : MachineState} (hA : AtC k c hloop (PHm c nc hs.length) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c p231 (P231 c nc hs ctrl N) g' st') ∨
       AtAllocFailure st') st :=
-  (hloop_step hp he he2 hA).bind fun st1 h => h.elim
-    (fun ⟨g1, hG⟩ => (grp0_step hp he he2 hG).bind fun st2 ⟨g2, hI⟩ =>
+  (hloop_step hp he he2 hA).bind fun _ h => h.elim
+    (fun ⟨_, hG⟩ => (grp0_step hp he he2 hG).bind fun _ ⟨_, hI⟩ =>
       loop_item hp he he1 he2 hmal _ rfl hI)
     (fun hP => .done _ (.inl hP))
 
