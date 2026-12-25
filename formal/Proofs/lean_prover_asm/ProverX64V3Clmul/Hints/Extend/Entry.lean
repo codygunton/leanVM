@@ -9,6 +9,7 @@ public import ProverX64V3Clmul.Hints.Extend.FullStep
   the table untouched.
 - `entry_step`: `b0` (the pushes, the assertion `upto < MAX_INDEX`), `b1` (nothing to do: the
   return), `b3` (the step `g^64`, the loop's registers): the loop's head with no stride pushed.
+- `entry_stop`: `upto` at or past `MAX_INDEX` ends at the panic.
 -/
 
 namespace ProverX64V3Clmul.Hints.ExtendProof
@@ -155,11 +156,12 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
-/-- **The entry**: `b0`, then the return (`b1`, `b2`) when the strides cover `upto` already, or the
-loop's head (`b1`, `b3`), `upto` below `MAX_INDEX`; or the assertion's panic. -/
-theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : MachineState}
+/-- **The entry**, `upto` below `MAX_INDEX` or the assertion's panic: `b0`, then the return (`b1`, `b2`)
+when the strides cover `upto` already, or the loop's head (`b1`, `b3`); or the panic. -/
+theorem entry_cases (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Fin c st' ∨ (c.U < 2 ^ 24 ∧ Head k c 0 st')) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ((reg c.m0 .rsi).toNat < 1073741824 ∨ AtStop st') ∧
+      (Fin c st' ∨ (c.U < 2 ^ 24 ∧ Head k c 0 st'))) st := by
   have hL : 0 < c.len0 := C.inv0.strides_pos
   have hl0 : c.len0 = c.t0.strides.size := rfl
   have hLe : c.len0 ≤ 2 ^ 24 := C.inv0.strides_le
@@ -230,10 +232,10 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : Machine
       have hlk : BytesAt env.mem0 (env.base 2) Field.Inv.spillBytes := C.lookup.1
       have hstep : stepT.eval env = stepV :=
         eval_mulTG env (vecOk_spill env (r := 2) hlk) _ _ _ rfl
-      refine .done _ (.inr ⟨hU, by rw [hpc3, hp.label label_3_at, label_3_eq],
+      refine .done _ ⟨.inl hmax, .inr ⟨hU, by rw [hpc3, hp.label label_3_at, label_3_eq],
         (hm3.regs _ _ hrsp3).trans (by simp [Sym.eval, Env.base_ofMachine_eq]), ⟨?_, ?_, ?_, ?_, ?_⟩,
         hdf3.trans (hdf2.trans (hdf1.trans (hst ▸ C.df0))), by omega, ⟨?_, ?_⟩, c.σ0, c.h0,
-        he ▸ cr3⟩)
+        he ▸ cr3⟩⟩
       · exact (hm3.regs _ _ hrbx).trans shr6_eval
       · rw [show reg st3.data .r12 = _ from hm3.regs _ _ hr12, addm1_eval e_len hL (by omega)]
         rfl
@@ -250,7 +252,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : Machine
           simp only [Call.U] at hmore; omega, extendLoop_zero]
       rw [← he] at cr2
       exact (ret_step hp hdk C cr2 (by rw [hpc2, Nat.add_assoc, b1_next]) hr2
-        (hdf2.trans (hdf1.trans (hst ▸ C.df0)))).mono fun _ h ↦ .inl h
+        (hdf2.trans (hdf1.trans (hst ▸ C.df0)))).mono fun _ h ↦ ⟨.inl hmax, .inl h⟩
   · have hc : (SBool.cmp .ult .W64 (.reg .rsi) (.lit 1073741824)).not.eval env = true := by
       simp [SBool.eval, CmpOp.apply, BitVec.ult, Sym.eval]
       exact Nat.le_of_not_lt hmax
@@ -260,7 +262,20 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : Machine
       (fun _ _ ↦ rfl) (by rw [hpc1, hp.label label_9_at, label_9_eq]) hm1
       fun st2 hm2 hpc2 hdf2 ↦ ?_
     rw [q11_exit] at hpc2
-    exact .done _ (.inl (.inr ⟨panicFmt, panicFmt_stop, hpc2.1⟩))
+    have hs : AtStop st2 := ⟨panicFmt, panicFmt_stop, hpc2.1⟩
+    exact .done _ ⟨.inr hs, .inl (.inr hs)⟩
+
+/-- **The entry**: the return, or the loop's head with `upto` below `MAX_INDEX`, or the panic. -/
+theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ Fin c st' ∨ (c.U < 2 ^ 24 ∧ Head k c 0 st')) st :=
+  (entry_cases hp hdk C hpc hst).mono fun _ h ↦ h.2
+
+/-- **`upto` at or past `MAX_INDEX`**: the assertion's panic. -/
+theorem entry_stop (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0)
+    (hmax : 1073741824 ≤ (reg c.m0 .rsi).toNat) : Eventually (step1 Host.exe) AtStop st :=
+  (entry_cases hp hdk C hpc hst).mono fun _ h ↦ h.1.resolve_left (Nat.not_lt.mpr hmax)
 
 end
 
