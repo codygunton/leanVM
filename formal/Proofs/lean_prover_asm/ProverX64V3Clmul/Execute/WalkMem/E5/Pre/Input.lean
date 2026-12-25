@@ -314,8 +314,9 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     rw [slot_toNat hnw (o := 144) (by decide), slot_toNat hnw (o := 464) (by decide)]
     have : inputBytes = 216 := rfl
     omega
-  refine call_leafSOS (env := env) hpc1 (hIn s.σ fl (readLimbs s0.mem offs s0.r.fp))
-    ⟨P.rt, hdf1, hout, hflags, by simp [readLimbs, hrl], hlimbs, hap⟩
+  refine call_leafSOS (env := env) hpc1 (hIn s.σ fl (readLimbs s0.mem offs s0.r.fp)).orStop
+    ⟨P.rt, hdf1, hout, hflags, by simp [readLimbs, hrl],
+      by rw [hrdx]; exact hon.slotOut hrsp hk1 (o := 144) (n := 16 * 17) (by decide) (by decide), hlimbs, hap⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) hstop
   -- Back from `keccak_input` (4165).
   obtain ⟨hdf2, hrp, -, hres⟩ := hpost

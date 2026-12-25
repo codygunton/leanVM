@@ -29,8 +29,8 @@ hypotheses of its proof (`Execute/SegWalk/Pieces.lean` lists every callee):
 A function on the segment is a call on its machine (`SegCallPre`, `SegCallPost`,
 `Execute/SegWalk/Held.lean`) that steps the model's `SegMem GPow`. Each contract is a
 `SpecOrStop` over the stack `S` its proof needs; a panic or an allocation failure ends the run at a
-stop entry (`PlaceValueSpec`, which stops only on an allocation failure, is a `SpecOrAlloc`,
-`Shim/Spec.lean`'s, whose `SpecOrAlloc.orStop` makes it a `SpecOrStop`). The faults' bytes
+stop entry (`KeccakInputSpec` and `PlaceValueSpec`, which stop at most on an allocation failure, are
+`SpecOrAlloc`s, `Shim/Spec.lean`'s, whose `SpecOrAlloc.orStop` makes them `SpecOrStop`s). The faults' bytes
 (`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3` `NotAGPower`, `5` `Witness`,
 `9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s `Ok` is the tag's niche
 `u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the fault at `24`, the pc
@@ -373,11 +373,15 @@ def inputBytes : Nat := 216
 changed only in the result, the hole left alone (`HoleKept`); `Ok` (tag `0` at `0`) of `keccakInputOf`'s lanes at `8` and of the
 `fill` (`keccak.rs:121-125`, the read limb that holds no lane: `keccakFill`) at `208`, or `Err`
 (tag `1`) of a cell's index, below 17, at `8`, where `keccakInputOf` has none. (`walk::<Mem>`'s
-`KECCAK` copies the fill from `672(%rsp)`, its result's `208`, to `2072(%rsp)` for the row.) -/
+`KECCAK` copies the fill from `672(%rsp)`, its result's `208`, to `2072(%rsp)` for the row.) The reads'
+272 bytes are, as the result, data memory off the stack and not the runtime's (`OutOk`): both callers have
+them in their frames. The call allocates nothing and its bounds check never fails, so it always returns
+(`SpecOrAlloc`). -/
 def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (fl : KeccakFlags) (reads : List (K × K)), SpecOrStop (Kraken.label! keccakInputLabel)
+  ∀ σ (fl : KeccakFlags) (reads : List (K × K)), SpecOrAlloc (Kraken.label! keccakInputLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ OutOk σ m S (reg m .rdi) inputBytes ∧
-      FlagsArg (reg m .rsi) fl ∧ reads.length = 17 ∧ LimbsAt m.dmem (reg m .rdx) reads ∧
+      FlagsArg (reg m .rsi) fl ∧ reads.length = 17 ∧ OutOk σ m S (reg m .rdx) (16 * 17) ∧
+      LimbsAt m.dmem (reg m .rdx) reads ∧
       Apart (reg m .rdx) (16 * 17) (reg m .rdi) inputBytes)
     (fun m m' ↦ m'.df = false ∧ RtPost rt S σ σ (InRange (reg m .rdi) inputBytes) m m' ∧
       HoleKept m m' ∧ match keccakInputOf fl reads with
