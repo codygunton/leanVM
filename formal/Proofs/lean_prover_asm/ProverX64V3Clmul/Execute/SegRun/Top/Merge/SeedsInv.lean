@@ -123,8 +123,7 @@ theorem Bkt.facts (S : Scan T m ctrl g G j0 v u) (B : Bkt T ctrl g G v i) :
   obtain ⟨c1, c2, c3⟩ := I.cur h1 h2 h3 h4
   rw [show 16 * G + ((g 81).setWidth 32).ctz.toNat = i from B.idx.symm] at c1 c2 c3
   refine ⟨c1, c2, c3, h2, fun hmore ↦ I.after h1 h2 h4 ?_ hmore, h5⟩
-  rw [show 16 * G + ((g 81).setWidth 32).ctz.toNat = i from B.idx.symm]
-  exact c1
+  exact c1.trans (congrArg some B.idx)
 
 /-- **Past a bucket equal to memory's cell**: one more full bucket passed. -/
 theorem Scan.pass (S : Scan T m ctrl g G j0 v (v + 1)) (B : Bkt T ctrl g G v i)

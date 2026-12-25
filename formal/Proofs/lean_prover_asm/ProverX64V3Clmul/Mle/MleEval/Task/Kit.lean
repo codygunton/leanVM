@@ -230,6 +230,7 @@ theorem env_got (g : Geo S m0) (hal : (rspOf m0).toNat % 16 = 8) (hrt : RtPre rt
     · simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64]
       exact align_fact g hal
 
+omit [Kraken.Labels] in
 /-- RSP after a walk that ends at the frame's base. -/
 theorem fb_zero : fb m0 + BitVec.ofInt 64 0 = fb m0 := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
