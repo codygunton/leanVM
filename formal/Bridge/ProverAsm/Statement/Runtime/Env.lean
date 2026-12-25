@@ -47,7 +47,8 @@ def envVarLabel : Label := "_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner"
 /-- The key `DBG_PROF`'s 8 bytes. -/
 def dbgProfKey : List UInt8 := [68, 66, 71, 95, 80, 82, 79, 70]
 
-/-- **std's `ENV_LOCK` at a lookup's entry `m`**, with `S` bytes of stack and the runtime at `σ`: free (its state word
+/-- **std's `ENV_LOCK` at a lookup's entry `m`** (a fact each call site proves, from the entry's `StaticsOk` and the
+frames in between), with `S` bytes of stack and the runtime at `σ`: free (its state word
 `0`), its 12 bytes data memory that does not wrap around, apart from the runtime's GOT slots, off the stack and the
 return address, and none of the runtime's memory or of the bytes `R` (the call's arguments). The lookup adds `1` to the
 word, calls `getenv`, reads the poison byte at `8` and takes the `1` back; a lock held for writing would make it wait

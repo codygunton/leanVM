@@ -1050,8 +1050,8 @@ def poolInitLabel : Label :=
 
 /-! ## std's private statics
 
-The setups of `TOPOLOGY` and `POOL` run code of std that writes statics no other function of the pinned prover
-relies on. They are the PROGRAM's memory (`.data`, `.bss`, and `.tdata` in the calling thread's block), placed by
+The setups of `TOPOLOGY` and `POOL` run code of std that writes statics of std that the prover's own code never
+names. They are the PROGRAM's memory (`.data`, `.bss`, and `.tdata` in the calling thread's block), placed by
 the loader, so the contracts name them (`StdStatic`) in what they write and ask for them apart from the runtime's
 memory (`StdReady`); they are not the runtime's (`RtState.own`). What std keeps inside the C library (the record of
 a thread-local's destructor, `CxaThreadAtexitSpec`) is the C library's own memory, so the runtime's. -/
@@ -1105,12 +1105,28 @@ def StdReady [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (R : BitV
     (stdStatics tb).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     ∀ p, StdStatic tb p → ¬ scratchRet m S p ∧ ¬ σ.own p ∧ ¬ R p
 
-/-- **The values std's private statics hold before the first spawn**: `ENV_LOCK` free (its state word `0`; any
-other would send a reader into a futex wait), `min_stack_size`'s `DLSYM` the image's `1` (the code calls any other
-nonzero word), no spawn hook and `SPAWN_HOOKS`' state byte `0` or `1`. The image holds them; a finished call of
-`std::env::var` leaves the lock free, and only a spawn writes the others. The other statics' values do not matter. -/
-def StdIdle [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
-  WordAt d (addrOf envLockLabel) 4 0 ∧ WordAt d (addrOf minStackDlsymLabel) 8 1 ∧
+/-- The C library's `__pthread_get_minstack`, the function whose address `dlsym` gives `min_stack_size`. -/
+def minStackFnLabel : Label := "__pthread_get_minstack"
+
+/-- **std's private statics as a setup may find them**: unused, or as an earlier use of std in the process leaves
+them, by the caller's own code too.
+- `ENV_LOCK` is free (its state word `0`): every lookup and every change of the environment gives it back.
+- `min_stack_size`'s `DLSYM` is `1` (the image's: not asked yet), or what `dlsym` answered at an earlier spawn: `0`
+  (no such function; the code then takes 16384), or the address of `__pthread_get_minstack`, which the code calls.
+  That the label's address is what `dlsym` answers is `dlsym`'s contract, a trusted fact about the C library: no GOT
+  slot holds it. On a host that does not place that function, an earlier spawn is covered only if the answer was `0`.
+- `SPAWN_HOOKS` of this thread holds no hook, and its state byte is `1` (unused) or `0` (an earlier spawn registered
+  its destructor). A spawn takes the list and puts it back, so only `std::thread::add_spawn_hook`, which is not in
+  stable Rust, leaves a hook.
+
+The code accepts every value of the others: `MIN` (`0`, or the default stack size plus one, which it then uses),
+`COUNTER` (at the last value a spawn ends at a stop entry) and `STATX_SAVED_STATE`. The destructors' key is `0` or a key
+that std made and nobody deleted: a fact about the C library's state, which no clause here can state (`STD-KEY`,
+`TCB-runtime.md`). -/
+def StdUsable [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
+  WordAt d (addrOf envLockLabel) 4 0 ∧
+    (WordAt d (addrOf minStackDlsymLabel) 8 1 ∨ WordAt d (addrOf minStackDlsymLabel) 8 0 ∨
+      WordAt d (addrOf minStackDlsymLabel) 8 (addrOf minStackFnLabel).toNat) ∧
     WordAt d (spawnHooksCell tb) 8 0 ∧ ∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b
 
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the

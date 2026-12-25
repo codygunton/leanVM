@@ -219,10 +219,11 @@ call left it:
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);
 - `RandomState`'s thread-local `KEYS` (24 bytes: the keys and the state byte, any value) data memory
   that does not wrap around;
-- `std`'s `ENV_LOCK` free: a lookup of the environment takes and releases it, whether the pool is set up or not;
+- `std`'s `ENV_LOCK` free. This is the state between two uses of the environment, at the entry and at a return; that the
+  lock is free at each lookup inside the call (`EnvLockAt`) is proved there, not assumed;
 - while the pool is not set up, what its setup asks beside: `WORKER_ID` does not wrap around (`PoolReadyCore` states it
-  of a pool that is set up; no other premise gives it), and `std`'s private statics are as before the first spawn
-  (`StdIdle`: the image's values; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
+  of a pool that is set up; no other premise gives it), and `std`'s private statics are unused or as an earlier use of
+  `std` leaves them, by the caller too (`StdUsable`; `SPAWN_HOOKS`' 16 bytes data memory that does not wrap around).
 
 `M` holds the dispatcher's thread-locals (`TlsCells`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
@@ -232,7 +233,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     (d : DataMem) : Prop :=
   (Fresh d topologyLabel ∨ ∃ T, TopologyAt T d) ∧
     ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧ NoWrap cell 8 ∧
-        StdIdle tb d ∧ Mapped d (spawnHooksCell tb) 16 ∧ NoWrap (spawnHooksCell tb) 16 ∧
+        StdUsable tb d ∧ Mapped d (spawnHooksCell tb) 16 ∧ NoWrap (spawnHooksCell tb) 16 ∧
         ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
           ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧

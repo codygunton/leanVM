@@ -104,6 +104,21 @@ What is proved from it (`ProverAsm/Runtime/`):
 - **`tracing`.** The pinned assembly holds no dispatcher code: every span it creates is `Span::none()`, and the drop of such a span calls nothing. A pin built with a subscriber would need a contract on the subscriber's methods: no effect on the prover's memory.
 - **Rust's allocation entries.** `__rust_alloc`, `__rust_alloc_zeroed` and `__rust_realloc` are code in the pinned assembly. Their contracts in the shape of `GlobalAlloc` (`RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`) are not assumed. Two are proved from the C library's contracts: `RustAllocSpec` from `MallocSpec` and `PosixMemalignSpec` (`ProverAsm/Runtime/X64/RustAlloc.lean`, `rust_alloc_spec`); `RustReallocSpec` from `ReallocSpec` with the same stack and `PosixMemalignSpec`, `MemcpySpec` and `FreeSpec` with 48 fewer bytes (`ProverAsm/Runtime/X64/RustRealloc.lean`, `rust_realloc_spec`). `__rust_alloc_zeroed` is ingested; its corrected contract and its proof are pending (held `0469b9a6d2`). `__rust_dealloc` is inlined as a call of `free`, and most calls of `__rust_alloc` as a call of `malloc`.
 
+## Other threads of the caller's process
+
+The end statements follow the calling thread and the pool's workers. They take the program's statics to change only by their code between the call and the return. The caller's process may have other threads that use the same copy of std. What the caller did with std before the call is in scope (`StdUsable`). What other threads do during the call is not modelled. For std's own statics, each fact below is needed for a real run to be covered. None is proved.
+
+| Tag | Assumption, during each lookup of the environment in the call (`DBG_PROF`; `RUST_MIN_STACK` in the pool's setup) | Why |
+|---|---|---|
+| `ENV-NO-WRITER` | No other thread holds `ENV_LOCK` for writing or waits to (`std::env::set_var`, `remove_var`), and none changes the environment without the lock (C's `setenv`, `putenv`) | With a writer the lookup leaves the proved path and waits in `read_contended`. It would return only if the writer gives the lock back, and the values it reads could change |
+| `ENV-READERS` | Other threads may read the environment. A lookup beside them has the result of a lookup alone | The word is then between `0` and `0x3FFFFFFD`, and the lookup takes the same path. If another reader changes the word between the load and the `lock cmpxchg`, the lookup goes through `read_contended`, whose code is not followed |
+| `ENV-PROGRESS` | With no writer, `read_contended` returns after finitely many steps: some `lock cmpxchg` of the lookup succeeds, or a reader's release wakes it | Each failed attempt means that another thread changed the word |
+| `STD-SPAWN` | Other threads may spawn threads during the pool's setup. The setup has the result of a setup alone | They write `MIN`, `COUNTER`, `DLSYM` and the destructors' key only. Every value they leave is one that `StdUsable` accepts or that the code does not depend on; `COUNTER` is taken by a loop on `lock cmpxchg`, which must succeed in the end |
+
+A caller breaks these only by changing the environment while the prover runs. A `SPAWN_HOOKS` list belongs to its thread, so no other thread writes the caller's.
+
+**`STD-KEY`, an assumption about the entry.** A nonzero key in `DTORS` (`dtorsKeyLabel`) is one that `pthread_key_create` gave to this copy of std and that nobody deleted. Only std's `LazyKey` writes the word. It deletes a key only when another thread stored one first. A new worker hands the key to `pthread_setspecific`, and aborts if that call fails.
+
 ## Open checks on the linked file
 
 The end statements use the labels' values. On a real program each fact below comes from the linked file, not from a premise about the C library. None is a checked fact yet; each keeps its tag until a check or a proof replaces it. "Kept" and "relaxed" are the two ways a linker leaves an access to a thread-local: the call of `__tls_get_addr` stays, or it becomes a read of the thread pointer and the offsets become negative.
