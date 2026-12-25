@@ -134,7 +134,9 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
       pool := ?_
       rtPre := ?_
       fresh := fun x hx ↦ ?_
-      reads := fun q hq ↦ ?_ }
+      reads := fun q hq ↦ ?_
+      tabReads := fun q hq ↦ h.tabReads q ((c.E.reads_frame _ _ hR q).mp hq)
+      tabSrc := h.tabSrc }
   · -- memory outside the allowed bytes is the entry's
     refine (show d'.get? p = d.get? p from hf.2.2.2.1 p fun h' ↦ hp ?_).trans (h.same p hp)
     have key : c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p →

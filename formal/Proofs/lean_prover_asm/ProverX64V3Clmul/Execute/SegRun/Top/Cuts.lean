@@ -199,6 +199,13 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   of the GOT slots, none the pool reads. -/
   wOk : ∀ p, Wable c lv p → ¬ σ.own p ∧ ¬ TableMem tb p ∧ ¬ c.E.reads (c.virt d) p ∧ OffGot p ∧
     (d.get? p).isSome
+  /-- What the pool reads is not `TABLE`'s: a `TABLE` built since the entry is in blocks handed out,
+  which hold none of it. -/
+  tabReads : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q
+  /-- The blocks of the `TABLE` built since the entry were free then: each byte the runtime's,
+  unmapped or one of the objects' old blocks' (`handed` says it for `lv`). -/
+  tabSrc : ∀ b ∈ tableNew c.tb0 tb, ∀ i < b.2, c.σ0.own (b.1 + BitVec.ofNat 64 i) ∨
+    (c.m0.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions c.bl0 (b.1 + BitVec.ofNat 64 i)
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)

@@ -179,7 +179,8 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     fun b hb ↦ ?_, fun t ht ↦ ?_, h.hole.trans fun p hp hn ↦ hhole p hp hn, hpool', fun x hx ↦ ?_,
     ⟨StackOk.of_same h.rtPre.1 rfl hk, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
-    fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_⟩
+    fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_, fun q hq ht ↦ ?_,
+    fun b hb i hi ↦ ?_⟩
   · -- same
     by_cases hp' : σ.own p ∨ scratch m S' p ∨ G p ∨ (m.dmem.get? p).isNone
     · exact absurd (hR p hp') hp
@@ -300,6 +301,21 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
         rw [he]
         exact ⟨hg.2.2 i hi, hg.1.1 i hi⟩
     · exact hold (.inr ⟨r, List.mem_append_right _ hr, hin⟩)
+  · -- tabReads: a block the callee built was handed out, so it holds no good byte
+    have hq' := hrf q hq
+    rcases ht with ht | ⟨g, e, x, hx, hin⟩
+    · exact h.tabReads q hq' (.inl ht)
+    by_cases hxo : x ∈ σ.live
+    · by_cases hs : tb.isSome
+      · exact h.tabReads q hq' (.inr ⟨g, (hstep hs).symm.trans e, x, hx, hin⟩)
+      · exact htN x (by rw [Option.not_isSome_iff_eq_none.mp hs, e]; exact hx) hxo
+    · exact (hbad x (table_live htb' e hx) hxo q hin).1 (hrg q hq').1
+  · -- tabSrc
+    rcases (mem_tableNew_trans hs0 hstep).mpr hb with hb | hb
+    · exact h.tabSrc b hb i hi
+    · rcases hbadb b ((hlive b).2 (.inr (.inr hb))) (htN b hb) i hi with h1 | h1
+      · exact h.own _ h1
+      · exact .inr (.inl (unm0 _ h1))
 
 /-- **`Sofar` across a call that may build `TABLE`** (`Sofar.callE` with no `Wp`): the pool's
 environment kept, as the callee writes none of what the pool reads (the pool reads good bytes, off
