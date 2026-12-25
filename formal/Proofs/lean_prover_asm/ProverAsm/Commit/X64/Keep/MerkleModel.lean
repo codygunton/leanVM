@@ -79,7 +79,7 @@ theorem read_off_F {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut 
   have hnwu : NoWrap units (16 * (Nat.log2 N + 1)) :=
     hI.2.2.2.2.1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hap : Apart p mbBytes units (16 * (Nat.log2 N + 1)) :=
-    (List.pairwise_cons.mp hI.2.2.2.2.2).1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    (List.pairwise_cons.mp hI.2.2.2.2.2.1).1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
   intro q hF hr
   rcases hr with ⟨i, hi, hno, rfl⟩ | ⟨j, hj, hu⟩ | ⟨t, ht, hr⟩
   · simp only [MerkleInst.F, InRange, mbFlagsLen] at hF
@@ -95,7 +95,7 @@ theorem read_off_F {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut 
       ProverAsm.Runtime.InRange.of_off hnwp (show mbFlagsLen + 12 ≤ mbBytes by decide) hF
     have hmem : (t.1, t.2.length) ∈ (merkleRegions p base units uptr N cut tabs).tail :=
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map_of_mem ht)))
-    exact not_inRange_both ((List.pairwise_cons.mp hI.2.2.2.2.2).1 _ hmem) hnwp
+    exact not_inRange_both (hI.2.2.2.2.2.2 (p, mbBytes) List.mem_cons_self t ht) hnwp
       (hI.2.2.2.2.1 _ (List.mem_of_mem_tail hmem)) hq hr
 
 /-- The counters' boxes are as many as the levels, `uptr j` level `j`'s. -/

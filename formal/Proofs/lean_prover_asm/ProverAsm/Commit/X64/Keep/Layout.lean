@@ -321,47 +321,8 @@ theorem absorbTabs_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
 /-- `absorb`'s tables' regions do not wrap around. -/
 theorem absorbTabs_noWrap (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {r : BitVec 64 × Nat} (hr : r ∈ (absorbTabs (slotBytes m0.dmem)).map fun t ↦ (t.1, t.2.length)) :
-    NoWrap r.1 r.2 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
-  exact (hreg r (rsK0_mem (sc := sc) (roK_rs (msg := msg) (absorbTabs_roK m0.dmem hr)))).1.1
-
-/-- **`absorb`'s tables' regions are pairwise apart**: up to moving the round constants after the others, a
-sublist of `CommitPre`'s regions. -/
-theorem absorbTabs_pairwise (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
-    ((absorbTabs (slotBytes m0.dmem)).map fun t ↦ (t.1, t.2.length)).Pairwise
-      fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, hpw⟩, -⟩ := id h
-  rw [absorbTabs_regions (slotBytes_length _)]
-  let f : Label × List UInt8 → BitVec 64 × Nat := fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)
-  let R := ProverAsm.Statement.Keccak.hashManyTables.tail.map f
-  let rrc : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
-  have e1 : ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot] =
-      f zeroStateTable :: rrc :: (R ++ [claimOnceSlot]) := by
-    show List.map f (zeroStateTable :: (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ::
-      ProverAsm.Statement.Keccak.hashManyTables.tail) ++ [claimOnceSlot] = _
-    simp only [List.map_cons, List.cons_append, f, rcBytes_length]
-    rfl
-  have e2 : ProverAsm.Statement.tableRegions commitTables =
-      ProverAsm.Statement.tableRegions (standardTables ++ transformTables) ++ (f zeroStateTable :: R) := by
-    show List.map f (standardTables ++ transformTables ++ _) = _
-    rw [commitTables_absorb, List.map_append, List.map_cons]
-    rfl
-  rw [e2] at hpw
-  rw [e1]
-  have hsub : List.Sublist ((f zeroStateTable :: R) ++ [rrc, claimOnceSlot])
-      ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-        (ProverAsm.Statement.tableRegions (standardTables ++ transformTables) ++ (f zeroStateTable :: R)) ++
-        ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-        [rrc, claimOnceSlot]) :=
-    (((List.sublist_append_right _ _).trans (List.sublist_append_right _ _)).trans
-      (List.sublist_append_left _ _)).append (List.Sublist.refl _)
-  replace hsub := hsub.trans ((List.sublist_append_left _ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]).trans
-    (List.sublist_append_left _
-      (ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel])))
-  have hperm : List.Perm ((f zeroStateTable :: R) ++ [rrc, claimOnceSlot])
-      (f zeroStateTable :: rrc :: (R ++ [claimOnceSlot])) :=
-    List.Perm.cons _ List.perm_middle
-  exact (hpw.sublist hsub).perm hperm fun h => apart_symm h
+    NoWrap r.1 r.2 :=
+  (commit_entry h (rsK0_mem (sc := sc) (roK_rs (msg := msg) (absorbTabs_roK m0.dmem hr)))).1.1
 
 omit [Host] in
 /-- The sink's regions with tables `tabs`: those without, then the tables'. -/
@@ -373,8 +334,8 @@ theorem merkleRegions_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64}
 
 omit [Host] in
 /-- **The sink's invariant with tables `tabs`** from the one without: the tables' bytes none of `Arena`, `Free`
-or the flags' pointer and mapped, their bytes held, their regions not wrapping around, pairwise apart and apart
-from the builder's. -/
+or the flags' pointer and mapped, their bytes held, their regions not wrapping around and apart from the
+builder's. Two tables may share bytes. -/
 theorem merkleInv_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
     {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d : DataMem}
     (h0 : MerkleInv p base units uptr N cut lh [] Arena Free d)
@@ -382,12 +343,11 @@ theorem merkleInv_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N 
       ¬ Arena q ∧ ¬ Free q ∧ ¬ PtrWord p q ∧ (d.get? q).isSome)
     (hb : ∀ t ∈ tabs, BytesAt d t.1 t.2)
     (hnw : ∀ r ∈ tabs.map (fun t ↦ (t.1, t.2.length)), NoWrap r.1 r.2)
-    (hpw : (tabs.map fun t ↦ (t.1, t.2.length)).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
     (hap : ∀ r ∈ merkleRegions p base units uptr N cut [], ∀ r' ∈ tabs.map (fun t ↦ (t.1, t.2.length)),
       Apart r.1 r.2 r'.1 r'.2) :
     MerkleInv p base units uptr N cut lh tabs Arena Free d := by
-  obtain ⟨hown, hMA, hfl, -, hnw0, hpw0⟩ := h0
-  refine ⟨fun q hq' => ?_, hMA, hfl, hb, ?_, ?_⟩
+  obtain ⟨hown, hMA, hfl, -, hnw0, hpw0, -⟩ := h0
+  refine ⟨fun q hq' => ?_, hMA, hfl, hb, ?_, hpw0, fun r hr t ht => hap r hr _ (List.mem_map_of_mem ht)⟩
   · rcases hq' with h1 | h1 | h1 | h1 | ⟨t, ht, h1⟩
     · exact hown q (Or.inl h1)
     · exact hown q (Or.inr (Or.inl h1))
@@ -399,8 +359,6 @@ theorem merkleInv_tabs {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N 
     rcases List.mem_append.mp hr with hr | hr
     · exact hnw0 r hr
     · exact hnw r hr
-  · rw [merkleRegions_tabs, List.pairwise_append]
-    exact ⟨hpw0, hpw, hap⟩
 
 omit [Host] in
 /-- **The sink's invariant with fewer tables** (a sublist `tabs'` of `tabs`). -/
@@ -408,12 +366,12 @@ theorem MerkleInv.of_sublist {p base units : BitVec 64} {uptr : Nat → BitVec 6
     {tabs tabs' : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d : DataMem}
     (hs : tabs'.Sublist tabs) (h : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
     MerkleInv p base units uptr N cut lh tabs' Arena Free d := by
-  obtain ⟨hown, hMA, hfl, hb, hnw, hpw⟩ := h
+  obtain ⟨hown, hMA, hfl, hb, hnw, hpw, hT⟩ := h
   have hsr : (merkleRegions p base units uptr N cut tabs').Sublist (merkleRegions p base units uptr N cut tabs) := by
     rw [merkleRegions_tabs tabs', merkleRegions_tabs tabs]
     exact (List.Sublist.refl _).append (hs.map _)
   refine ⟨fun q hq => hown q ?_, hMA, hfl, fun t ht => hb t (hs.subset ht), fun r hr => hnw r (hsr.subset hr),
-    hpw.sublist hsr⟩
+    hpw, fun r hr t ht => hT r hr t (hs.subset ht)⟩
   rcases hq with h1 | h1 | h1 | h1 | ⟨t, ht, h1⟩
   · exact .inl h1
   · exact .inr (.inl h1)
@@ -530,7 +488,7 @@ theorem inv0_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     List.mem_cons_of_mem _ List.mem_cons_self
   have hnwup : NoWrap pin.up (16 * pin.ups.length) := (hfr _ hup (hpos _ hup)).2.2.2.1
   refine ⟨fun q hq => ?_, hnl ▸ hMA, fun i hi => hk _ (hdr_prot h hS (by unfold mbFlagsPtr; omega)).2.1,
-    fun t ht => absurd ht List.not_mem_nil, ?_, ?_⟩
+    fun t ht => absurd ht List.not_mem_nil, ?_, ?_, fun _ _ _ ht => absurd ht List.not_mem_nil⟩
   · rcases hq with ⟨hh, hnp⟩ | ⟨j, hj, hu⟩ | hnb | hib | ⟨t, ht, -⟩
     · have hp := hhdr q hh
       exact ⟨fun ha => hp.not_rtMem ha.1, not_free_of_prot hp, hnp, hk _ hp.2.1⟩
@@ -625,7 +583,7 @@ theorem merkleInv_keep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   have hnwe : NoWrap (envTab m0).1 (envTab m0).2.length := by
     rw [envTab_length]; exact noWrap_slot h (by decide) (by decide)
   have he0 : 0 < (envTab m0).2.length := by rw [envTab_length]; decide
-  refine merkleInv_tabs h0 (fun t ht q hq => ?_) (fun t ht => ?_) (fun r hr => ?_) ?_ ?_
+  refine merkleInv_tabs h0 (fun t ht q hq => ?_) (fun t ht => ?_) (fun r hr => ?_) ?_
   · rcases List.mem_append.mp ht with ht | ht
     · obtain ⟨hp, hw⟩ := absorbTabs_byte h hS ht hq
       exact ⟨hA q hp, not_free_of_prot hp, fun hw' => hw (ptrWord_slotW h hw'), hk0 _ hp.2.1⟩
@@ -640,13 +598,6 @@ theorem merkleInv_keep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     rcases hr with hr | rfl
     · exact absorbTabs_noWrap h hr
     · exact hnwe
-  · simp only [keepTabs, List.map_append, List.map_cons, List.map_nil]
-    refine List.pairwise_append.mpr ⟨absorbTabs_pairwise h, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩
-    rw [List.mem_singleton.mp hr']
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-    exact Fragment.apart_of_disjoint (absorbTabs_pos (slotBytes_length _) t ht) he0
-      (absorbTabs_noWrap h (List.mem_map_of_mem ht)) hnwe
-      fun q h1 h2 => (absorbTabs_byte h hS ht h1).2 (envTab_byte h hS h2).2
   · intro r hr r' hr'
     have hprot : ∀ q, InRange r'.1 r'.2 q → Prot σ0 T sc m0 q := by
       simp only [keepTabs, List.map_append, List.map_cons, List.map_nil, List.mem_append,

@@ -318,7 +318,8 @@ theorem invM : MerkleInv pM wBase uM wUptr 2 0 lhW [] ArenaM FreeM dm := by
       uAt 320 0 (by decide) (by decide) (by decide), uAt mbUnits uM.toNat (by decide) (by decide) (by decide),
       by rw [hl]; exact uAt 280 2 (by decide) (by decide) (by decide), fun j hj ↦ ?_⟩,
     fun i hi ↦ by rw [hH0 _ (by rw [mHdr_length]; unfold mbFlagsPtr; omega)]; rfl,
-    fun _ h ↦ absurd h List.not_mem_nil, by unfold NoWrap; decide, by unfold Apart; decide⟩
+    fun _ h ↦ absurd h List.not_mem_nil, by unfold NoWrap; decide, by unfold Apart; decide,
+    fun _ _ _ h ↦ absurd h List.not_mem_nil⟩
   · rcases own_in hq with ⟨hr, hp⟩ | hr
     · refine ⟨fun ha ↦ arena_none ha (mapped_inRange (mapped_of hH0 328 (by rw [mHdr_length])) hr),
         fun hf ↦ apart (regionsApart_of [(pM, 328)] _ (by decide +kernel)) (inRegions_head hr) (free_iff.mp hf), hp,
