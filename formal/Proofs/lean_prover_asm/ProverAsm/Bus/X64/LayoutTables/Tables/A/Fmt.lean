@@ -143,6 +143,42 @@ theorem frame_res_ok (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ 
   rw [inRange_iff (by rw [frame_off hpre hS (by omega)]; omega), frame_off hpre hS (by omega)] at hin
   exact (frame_byte hpre hS (a := gotAddr l + BitVec.ofNat 64 i) (by omega) (by omega)).2.2 l hl i hi rfl
 
+/-- **`format_inner`'s two constants** at a call entered at the frame's base: as at the entry, off the callee's
+stack, not the runtime's, apart from the 24 bytes of the frame at `o`. -/
+theorem fmt_consts (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d : MachineData}
+    (hrt : RtOk rt σ0 m0 σ d) (hrsp : rspOf d = fr0 m0) (hk : Kept m0.dmem d.dmem)
+    (hrod : ∀ a, Rod σ0 S m0 a → d.dmem.get? a = m0.dmem.get? a) {o : Nat} (ho : o + 24 ≤ 2064) :
+    FmtConstsAt d.dmem ∧ ∀ r ∈ fmtConstRegions, Mapped d.dmem r.1 r.2 ∧ OffStack d Sr r.1 r.2 ∧
+      (∀ i < r.2, ¬σ.own (off r.1 i)) ∧ Apart (fr0 m0 + BitVec.ofNat 64 o) 24 r.1 r.2 := by
+  have hS : 2064 ≤ S := by omega
+  obtain ⟨hfc, hfr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  refine ⟨⟨?_, ?_⟩, fun r hr => ?_⟩
+  · obtain ⟨hB, hO⟩ := hfr _ List.mem_cons_self
+    exact BytesAt.rod hrod hfc.1 fun i hi =>
+      rod_of_buf (n := 200) hpre hB hO (by rw [← fmtDigits_length]; exact hi)
+  · obtain ⟨hB, hO⟩ := hfr _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    refine WordAt.move hfc.2 fun i hi => ?_
+    rw [show addrOf strWriteVtLabel + 24#64 + BitVec.ofNat 64 i =
+      addrOf strWriteVtLabel + BitVec.ofNat 64 (24 + i) by rw [BitVec.add_assoc, ← BitVec.ofNat_add]]
+    exact hrod _ (rod_of_buf (n := 32) hpre hB hO (by omega))
+  · obtain ⟨⟨hmap, hnw, hap⟩, hown⟩ := hfr r hr
+    refine ⟨fun i hi => hk _ (hmap i hi), offStack_callee hpre hSr hrsp ⟨hnw, hap⟩, fun i hi ho' => ?_,
+      apart_symm (apart_frame hpre hS hap (by omega) (by omega))⟩
+    rcases hrt.2 _ ho' with h | h
+    · exact hown i hi h
+    · have := hmap i hi
+      have h' : (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isNone := h
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      cases this
+
+/-- The frame's even offsets are even addresses. -/
+theorem frame_even (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho : o < 2072) (he : o % 2 = 0) :
+    (fr0 m0 + BitVec.ofNat 64 o).toNat % 2 = 0 := by
+  obtain ⟨hS0, -⟩ := stack_facts hpre
+  have h16 : (rspOf m0).toNat % 16 = 8 := hpre.2.1
+  rw [frame_off hpre hS ho]
+  omega
+
 /-- A word a cut's leaf has (`hasWord`) on the frame: a `usize` at the frame's offset. -/
 theorem frame_usize {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
@@ -244,11 +280,14 @@ theorem fmt_lit_pre (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : 
   have hT := hpre.2.2.2.2.2.2.2.2.2.1 _ htl
   have hown := hpre.2.2.2.2.2.2.2.2.2.2.1 _ htl
   obtain ⟨hmap, hreg⟩ := frame_res_ok hpre hSr hrt hrsp1 hk (o := 1416) (by omega) (by omega)
+  have hrod := rod_leaf hpre hS hA hc hd hm hw (by rfl)
+  obtain ⟨hfc, hfr⟩ := fmt_consts hpre hSr hrt hrsp1 hk hrod (o := 1416) (by omega)
   refine ⟨[(reg d1 .rdx, 16), (fr0 m0 + BitVec.ofNat 64 920, 8)], hok,
     rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk hrt, hdf, ?_, ⟨fr0 m0 + BitVec.ofNat 64 920, rfl, ?_, ?_, ?_⟩,
-    by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_⟩
+    by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_,
+    by rw [hrdx1]; exact frame_even hpre hS (by omega) (by omega), hfc, by rw [hrdi1]; exact hfr⟩
   · rw [hrsi1]
-    exact BytesAt.rod (rod_leaf hpre hS hA hc hd hm hw (by rfl)) hT.1.1 fun i hi => rod_of_buf hpre hT.2 hown hi
+    exact BytesAt.rod hrod hT.1.1 fun i hi => rod_of_buf hpre hT.2 hown hi
   · rw [hrdx1]; exact u88
   · rw [hrdx1, off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact u96
   · have e : ((Sym.lit v).eval E).toNat = v := by
@@ -328,11 +367,13 @@ theorem fmt_pair_pre (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c :
   have hiown := hpre.2.2.2.2.2.2.2.2.2.2.1 _ fmt_rod.2.1
   have hrod := rod_leaf hpre hS hA hc hd hm hw (by rfl)
   obtain ⟨hmap, hreg⟩ := frame_res_ok hpre hSr hrt hrsp1 hk (o := 88) (by omega) (by omega)
+  obtain ⟨hfc, hfr⟩ := fmt_consts hpre hSr hrt hrsp1 hk hrod (o := 88) (by omega)
   refine ⟨[(reg d1 .rdx, 32), (fr0 m0 + BitVec.ofNat 64 928, 16),
       ((Kraken.label! inL).toBitVec, "in".utf8ByteSize), (fr0 m0 + BitVec.ofNat 64 200, 8)], trivial,
     rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk hrt, hdf, ?_,
     ⟨fr0 m0 + BitVec.ofNat 64 928, (Kraken.label! inL).toBitVec, fr0 m0 + BitVec.ofNat 64 200, rfl, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_⟩, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_⟩
+      ?_, ?_, ?_, ?_⟩, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_,
+    by rw [hrdx1]; exact frame_even hpre hS (by omega) (by omega), hfc, by rw [hrdi1]; exact hfr⟩
   · rw [hrsi1]
     exact BytesAt.rod hrod hT.1.1 fun i hi => rod_of_buf hpre hT.2 hown hi
   · rw [hrdx1]; exact u0
