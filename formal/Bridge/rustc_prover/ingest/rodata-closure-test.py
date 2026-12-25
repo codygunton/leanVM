@@ -372,11 +372,19 @@ def main() -> int:
                  f"`tableAlign` `{lab}`: {want}, the assembly gives {got} (section")
         case("asm: .LCPI334_0 gone", check(asm_with([".LCPI334_9:" if ln == ".LCPI334_0:" else ln for ln in text], d),
                                            CFG, dump), 1, "`tableAlign` `.LCPI334_0`: no data under the label")
-    for lab, al in [(".LCPI1155_1", 16), (".LCPI1159_1", 16)]:
+    for lab, al in [(".LCPI1155_1", 16), (".LCPI1159_1", 16), (".LCPI228_3", 16)]:
         moved = tables.replace(f'"{lab}", ', "", 1).replace(
             'if l ∈ [', f'if l ∈ ["{lab}", ', 1)
         case(f"Lean: {lab} at 32", check(asm, CFG, dump, moved), 1,
              f"`tableAlign` `{lab}`: 32, the assembly gives {al} (section")
+    head = "def tableAlign (l : Label) : Nat :=\n  "
+    assert head + "if l ∈ [" in tables
+    case("Lean: .LCPI1159_8 at 64", check(asm, CFG, dump, tables.replace('".LCPI1159_8", ', "", 1).replace(
+        head, head + 'if l ∈ [".LCPI1159_8"] then 64 else ', 1)), 1,
+         "`tableAlign` `.LCPI1159_8`: 64, the assembly gives 32 (section")
+    case("Lean: .LCPI999_0 listed, no data in the assembly",
+         check(asm, CFG, dump, tables.replace("if l ∈ [", 'if l ∈ [".LCPI999_0", ', 1)), 1,
+         "`tableAlign` `.LCPI999_0`: no data under the label")
     case("Lean: the dump's alignment of .LCPI195_0 is not the source's",
          check(asm, CFG, [ln.replace("\t.LCPI195_0\t32\t", "\t.LCPI195_0\t16\t") for ln in dump]), 1,
          "`tableAlign` `.LCPI195_0`: 16 in the dump, 32 in the source")
