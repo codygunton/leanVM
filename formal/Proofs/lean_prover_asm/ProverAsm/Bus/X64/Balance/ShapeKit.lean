@@ -227,7 +227,7 @@ theorem inputs_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz 
         ¬scratchRet m0 S x := fun x h1 h2 => by
     have e : x = b + BitVec.ofNat 64 (x.toNat - b.toNat) := BitVec.eq_of_toNat_eq (by
       rw [toNat_add_ofNat _ _ (by omega)]; omega)
-    obtain ⟨hr, -, -, -, hret, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (hin (x.toNat - b.toNat) (by omega))
+    obtain ⟨hr, -, -, -, hret, -⟩ := pre_input h (hin (x.toNat - b.toNat) (by omega))
     rw [← e] at hr hret
     exact ⟨hr, hret⟩
   have hres := (res_facts (pre_frame h).2.2.2.2.2).1.1
@@ -264,7 +264,7 @@ theorem win_safe (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hnw : NoWrap (sideP m0 l + BitVec.ofNat 64 o) w := by
     unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
   obtain ⟨hf, hr⟩ := inputs_apart h hS hw hnw hin
-  exact ⟨fun i hi => hk _ (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (hin i hi)).2.2.2.2.2, hnw, hf, hr, fun i hi => input_not_out h (hin i hi)⟩
+  exact ⟨fun i hi => hk _ (pre_input h (hin i hi)).2.2.2.2.2, hnw, hf, hr, fun i hi => input_not_out h (hin i hi)⟩
 
 end
 

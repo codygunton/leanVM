@@ -186,11 +186,13 @@ in memory, in the bytes `inputs`, apart from the scratches and the pool's memory
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
 framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked, and the counter
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
-constants in place (`RodataPre`), `push_terms`' jump table among them (`RelJtAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants and the jump table none of the runtime's or the pool's
+constants in place (`RodataPre`), `push_terms`' jump table among them (`RelJtAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants, the jump table and the `tls_index` none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions, the
-stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and the
-round constants, which `duplex` reads, are pairwise apart, off the stack and none of the runtime's; the tables
+`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
+`0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which `prove_products_with` and
+`mle_eval_par` reach through `__tls_get_addr` (producer: `prove_execution`'s entry, OPEN). The regions, the
+stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the
+round constants, which `duplex` reads, the `tls_index` and `IN_TASK`'s byte are pairwise apart, off the stack and none of the runtime's; the tables
 `balanceRodata` and `push_terms`' jump table are off the stack, none of the runtime's and apart from them, but two of these may share bytes
 (`RegionsRo`: the linker merges equal constants, so `.LCPI332_6` and ten other tables are one object; each table's
 bytes are still at its label, `TablesAt`); `stack_offsets`' pools (`balancePools`) are pairwise apart, as its
@@ -202,6 +204,7 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
+  let ts := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) :: ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
     (rspOf m).toNat + 72 ≤ 2 ^ 64 ∧ Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
@@ -210,19 +213,22 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
     (RegionsRo σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ ts)
         (ProverAsm.Statement.tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms]) ∧
       (ProverAsm.Statement.tableRegions balancePools).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
-      [jumpTableRegion pushTermsJT pushTermsArms]) ∧
-    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs) m ∧
+      [jumpTableRegion pushTermsJT pushTermsArms] ++ ts) ∧
+    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs ++ ts) m ∧
     PanicFree S (rs ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared ++
-      [jumpTableRegion pushTermsJT pushTermsArms]) ∧
+      [jumpTableRegion pushTermsJT pushTermsArms] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
-    ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs ++ ts) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the

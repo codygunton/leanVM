@@ -420,7 +420,7 @@ theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :
     st.data.dmem.get? p = m0.dmem.get? p := by
-  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := pre_input h hp
   refine byte_kept h hS hA hrs hl hd (fun ⟨r, hr, hq⟩ => hreg ⟨r, ?_, hq⟩) hown hret (input_not_out h hp) hmap
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
@@ -454,7 +454,7 @@ theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
       (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact hreg.1.mono (List.Sublist.refl _) fun _ ht => List.mem_append_left _ ht
+  exact hreg.1.mono (List.sublist_append_left _ _) fun _ ht => List.mem_append_left _ ht
 
 /-- **The entry's regions**, the sides' blocks among them, and the tables, which may share bytes (`RegionsRo`). -/
 theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :

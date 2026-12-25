@@ -105,7 +105,16 @@ theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
         (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg.1.regions⟩
+  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left (regions_left hreg.1.regions)⟩
+
+/-- **An input's byte**: apart from the stack arguments, the result and the `ProverState`'s regions, none of the
+runtime's, the scratches' or the pool's, off the stack, data memory. -/
+theorem pre_input (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬InRegions (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p ∧
+      ¬σ0.own p ∧ ¬InRegions (sc.regions T) p ∧ ¬PoolMem pool wp T m0.dmem p ∧ ¬scratchRet m0 S p ∧
+      (m0.dmem.get? p).isSome := by
+  obtain ⟨hreg, hrest⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  exact ⟨fun ⟨r, hr, hq⟩ => hreg ⟨r, List.mem_append_left _ hr, hq⟩, hrest⟩
 
 /-- The stack arguments' facts `Regions` gives. -/
 theorem args_facts {rs : List (BitVec 64 × Nat)} (h : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: rs)) :
@@ -283,7 +292,7 @@ theorem not_out_of {p : BitVec 64} (hown : ¬σ0.own p) (hsc : ¬InRegions (sc.r
 of the pool's. -/
 theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬Out σ0 S pool wp T sc a m0 p := by
-  obtain ⟨hrs, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨hrs, hown, hsc, hpool, hret, hmap⟩ := pre_input h hp
   exact not_out_of hown hsc hpool (fun ⟨r, hr, hq⟩ =>
     hrs ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), hq⟩) hret hmap
 

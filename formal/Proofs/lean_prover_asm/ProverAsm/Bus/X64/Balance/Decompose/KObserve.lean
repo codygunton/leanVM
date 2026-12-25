@@ -159,10 +159,12 @@ theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     (List.pairwise_cons.mp (List.pairwise_cons.mp hr.2).2).1 _ hin, fun i hi => ?_⟩
   have hown : ¬σ0.own (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) ∧ ¬PoolMem pool wp T m0.dmem (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
     (hsafe (ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)
-      (List.mem_append_left _ (List.mem_append_right _ (by simp [ProverAsm.Statement.Bus.X64.busShared])))).2 i hi
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+        (by simp [ProverAsm.Statement.Bus.X64.busShared]))))).2 i hi
   have hmap : (m0.dmem.get? (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i)).isSome := by
     rw [hrc i (by rw [hlen]; exact hi)]; rfl
-  refine not_out_of hown.1 (fun hsc => hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self),
+  refine not_out_of hown.1 (fun hsc => hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ List.mem_cons_self)),
       inRange_off hi⟩)
     hown.2 (fun ⟨x, hx, hq⟩ => ProverAsm.Runtime.Fragment.not_apart (hPnw x hx) hnw hq (inRange_off hi) (hP x hx))
     (fun hs => ?_) hmap
@@ -491,7 +493,7 @@ theorem cJo_obs (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSo : observeS
       JmF.frame hLnw hag2 ⟨cs0, hjc, hv⟩
   · -- the inputs: off the stack, none of the `ProverState`'s
     refine (Classical.byContradiction fun hne => ?_ : st2.data.dmem.get? p = st1.data.dmem.get? p).trans (hin1 p hp)
-    obtain ⟨hreg, -, -, -, hret, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+    obtain ⟨hreg, -, -, -, hret, -⟩ := pre_input h hp
     rcases hchg2 p hne with hc | hc
     · exact hret hc
     · rw [h30, inRange_iff (by (simp (config := { failIfUnchanged := false }) only [stateSize, psSize, rcSize] at *; omega))] at hc

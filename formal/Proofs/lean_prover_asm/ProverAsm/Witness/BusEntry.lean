@@ -1122,6 +1122,9 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   dsimp only
   rw [hps, hrdi]
   have ht : TablesAt sB 0 balanceRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
+  have htl := holdM' (0x38000, 16, z 16) (by decide +kernel)
+  have hin := holdM' (0x39000, 1, [0]) (by decide +kernel)
+  have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, lb_bounded, by decide, ?_, by decide,
     psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
@@ -1129,12 +1132,19 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     ⟨RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), by unfold Apart; decide⟩, scratchPreE _ (by decide),
     sharedApartRegionsE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht) mappedSharedE)
-      fun r hr ↦ by
+    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append
+      (mapped_regions_append (mapped_tables ht) mappedSharedE) (fun r hr ↦ by
         rw [List.mem_singleton] at hr
         subst hr
-        exact jumpTableE.1),
-    jumpTableE, ?_⟩
+        exact jumpTableE.1)) (fun r hr ↦ by
+        simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+        subst hr
+        rw [hta]
+        exact mapped_of htl 16 (by decide))),
+    jumpTableE, by rw [hta]; exact mapped_of htl 16 (by decide),
+    by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
+    by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]
+       exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩, ?_⟩
   · intro d hd
     refine inputsAt_of fun i h ↦ fun j hj ↦ ?_
     have hn := layOkE.1 (inEnts[i].1, inEnts[i].2.1) (List.mem_map.mpr ⟨_,

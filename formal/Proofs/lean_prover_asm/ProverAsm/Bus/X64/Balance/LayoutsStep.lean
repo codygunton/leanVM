@@ -205,7 +205,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hrdxS]; exact hgl
   -- the inputs and the tables at the call
   have hinp : ∀ p, a.inputs p → st1.data.dmem.get? p = m0.dmem.get? p := fun p hp =>
-    (leaf_kept h hS hA h0 hm hw' (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp).2.2.2.2.1).trans
+    (leaf_kept h hS hA h0 hm hw' (pre_input h hp).2.2.2.2.1).trans
       (input_kept h hS hA hrs' hlab hd hp)
   have htab : ∀ t ∈ balanceRodata, ∀ i < t.2.length,
       st1.data.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) =

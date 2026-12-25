@@ -42,7 +42,7 @@ theorem spans_pairs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {d : DataMe
 /-- **A frame byte is no input**: below the return address it is the entry's stack, above it the arguments'. -/
 theorem input_not_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {i : Nat}
     (hi : i < fsz + 72) : ¬a.inputs (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := fun hin => by
-  obtain ⟨hreg, -, -, -, hsc, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ hin
+  obtain ⟨hreg, -, -, -, hsc, -⟩ := pre_input h hin
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
   have hp : (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - fsz + i := by
@@ -61,7 +61,7 @@ theorem input_not_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : f
 /-- **A byte of the result is no input.** -/
 theorem input_not_res (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < 120) :
     ¬a.inputs (reg m0 .rdi + BitVec.ofNat 64 i) := fun hin => by
-  obtain ⟨hreg, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ hin
+  obtain ⟨hreg, -⟩ := pre_input h hin
   refine hreg ⟨(reg m0 .rdi, 120), List.mem_append_right _ List.mem_cons_self, ?_⟩
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
