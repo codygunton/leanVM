@@ -52,7 +52,7 @@ theorem Pre.argSafe (h : Pre c) {q : BitVec 64}
       rfl
   have hr := mA r hrA
   have hrs : InRegions rs q := ⟨r, hr, hin⟩
-  have hreg := hR.1 r hr
+  have hreg := hR.entry (mem_rw_tables hr)
   obtain ⟨i, hi, rfl⟩ := inRange_off hin
   refine ⟨hreg.2.1 i hi, hmap, fun hs ↦ hSP _ hs hrs, fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨_, List.mem_append_right _ hr, hin⟩,
     fun hs ↦ not_both_of_apart hreg.1.2 hreg.1.1 ?_ hin hs, fun he ↦ ?_⟩
@@ -62,9 +62,8 @@ theorem Pre.argSafe (h : Pre c) {q : BitVec 64}
     unfold NoWrap
     omega
   · -- `IN_TASK`'s region is apart from the arguments'
-    have hI := (hR.1 _ mI).1
-    have hap := (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _
-      (List.mem_append_left _ hrA) _ List.mem_cons_self
+    have hI := (hR.entry (mem_rw_tables mI)).1
+    have hap := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ hrA _ List.mem_cons_self
     refine not_both_of_apart hap hreg.1.1 hI.1 hin ?_
     rw [he]
     unfold InRange
@@ -80,24 +79,22 @@ theorem Pre.argSafe_ro (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
     tableRegions transformTables ++ trInl c.sc)
   have mI : r ∈ trInl c.sc := mem_ro hr
   have hrs : r ∈ rs := List.mem_cons_of_mem _ (List.mem_append_right _ mI)
-  have hreg := hR.1 r hrs
+  have hreg := hR.entry (mem_rw_tables hrs)
   have hIDr : (c.itA, 1) ∈ trInl c.sc :=
     List.mem_append_left _ List.mem_cons_self
-  have hIt := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ hIDr))).1
+  have hIt := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ hIDr))).1
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
     have := hRt.1.1
     have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
     unfold NoWrap
     omega
-  have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-      tableRegions transformTables :=
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      List.mem_cons_self)))
-  have hW := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mW))).1
-  have hapW := (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ mW _ mI
+  have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb :=
+    List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hW := (hR.1.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mW))).1
+  have hapW := (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.2 _ mW _ mI
   have hpI : (trInl c.sc).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.1
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.1
   have hapI : Apart c.itA 1 r.1 r.2 := (List.pairwise_cons.mp hpI).1 r hr
   have hmap : (c.m0.dmem.get? q).isSome := by
     have hmr : Mapped c.m0.dmem r.1 r.2 := by

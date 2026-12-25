@@ -64,6 +64,16 @@ abbrev restT (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
 abbrev KR (m0 : MachineData) (n : Nat) (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
   (proveOodLoc.stack m0, 8 * n) :: restT it tls
 
+/-- `OodPre`'s writable regions but the `ProverState`, the proof's block, the stack and the claim: the vtables, the
+round constants, `IN_TASK`'s byte at `it`, the `tls_index` at `tls`. -/
+abbrev restW (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
+  vtR ++ [rcR] ++ [(it, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
+
+theorem argW_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
+    argW m0 buf cap0 n it tls = (proveOodLoc.ps m0, 288) :: (buf, cap0) :: (proveOodLoc.stack m0, 8 * n) ::
+      (proveOodLoc.claim m0, stackClaimBytes) :: restW it tls := by
+  simp only [argW, restW, OodLoc.regions, List.cons_append, List.nil_append]
+
 theorem arg_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
     argRegions m0 buf cap0 n it tls = (proveOodLoc.ps m0, 288) :: (buf, cap0) :: (proveOodLoc.stack m0, 8 * n) ::
       (proveOodLoc.claim m0, stackClaimBytes) :: restT it tls := by
@@ -86,33 +96,52 @@ theorem kr_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     {r : BitVec 64 × Nat} (hr : r ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :
     Apart (proveOodLoc.ps m0) 288 r.1 r.2 ∧ Apart buf cap0 r.1 r.2 ∧
       Apart (proveOodLoc.claim m0) stackClaimBytes r.1 r.2 := by
-  have hpw : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-      (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
-  rw [arg_eq] at hpw
+  -- the `ProverState`, the proof's block, the stack and the claim are writable (`argW`, in its order); a table is
+  -- apart from each of them (`RegionsRo.cross'`)
+  have hR := ood_ro h
+  have hpw := hR.pw
+  rw [argW_eq] at hpw
   obtain ⟨h1, hpw⟩ := List.pairwise_cons.mp hpw
   obtain ⟨h2, hpw⟩ := List.pairwise_cons.mp hpw
   obtain ⟨h3, hpw⟩ := List.pairwise_cons.mp hpw
   obtain ⟨h4, -⟩ := List.pairwise_cons.mp hpw
-  have hmem : r ∈ (proveOodLoc.stack m0, 8 * stack.length) :: (proveOodLoc.claim m0, stackClaimBytes) ::
-      restT (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
-    rcases List.mem_cons.mp hr with he | hr
-    · rw [he]; exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
-  refine ⟨h1 r (List.mem_cons_of_mem _ hmem), h2 r hmem, ?_⟩
+  have hW : ∀ x ∈ [(proveOodLoc.ps m0, 288), (buf, cap0), (proveOodLoc.claim m0, stackClaimBytes)],
+      x ∈ argW m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+    fun x hx ↦ by
+      rw [argW_eq]
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl | rfl
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   rcases List.mem_cons.mp hr with he | hr
-  · have h3' : Apart (proveOodLoc.stack m0) (8 * stack.length) (proveOodLoc.claim m0) stackClaimBytes :=
-      h3 (proveOodLoc.claim m0, stackClaimBytes) (List.Mem.head _)
+  · -- the stack
+    have h3' : Apart (proveOodLoc.stack m0) (8 * stack.length) (proveOodLoc.claim m0) stackClaimBytes :=
+      h3 (proveOodLoc.claim m0, stackClaimBytes) List.mem_cons_self
     rw [he]
+    refine ⟨h1 _ (List.mem_cons_of_mem _ List.mem_cons_self), h2 _ List.mem_cons_self, ?_⟩
     unfold Apart at h3' ⊢
     dsimp only
     omega
-  · exact h4 r hr
+  simp only [restT, List.mem_append] at hr
+  rcases hr with (((hr | hr) | hr) | hr) | hr
+  · exact ⟨hR.cross' (hW _ List.mem_cons_self) hr,
+      hR.cross' (hW _ (List.mem_cons_of_mem _ List.mem_cons_self)) hr,
+      hR.cross' (hW _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hr⟩
+  all_goals
+    have hrW : r ∈ restW (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
+      simp only [restW, List.mem_append]
+      first
+        | exact .inl (.inl (.inl hr)) | exact .inl (.inl (.inr hr)) | exact .inl (.inr hr) | exact .inr hr
+    exact ⟨h1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hrW))),
+      h2 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hrW)), h4 r hrW⟩
 
 /-- **A byte of `OodPre`'s regions, data memory at the start, is none code that dispatches may write.** -/
 theorem notDM_arg (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {q : BitVec 64} (hq : InRegions (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q)
     (hm : (m0.dmem.get? q).isSome) : ¬ DispatchMem S σ0 pool wp T sc m0 q := by
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hsp,
+  have hreg := ood_regs h
+  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp,
     -⟩ := id h
   obtain ⟨r, hr, hin⟩ := hq
   have hoff := (hreg r hr).1
@@ -144,7 +173,8 @@ theorem kr_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : InRegions (KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q)
     (hm : (m0.dmem.get? q).isSome) :
     ¬ DispatchMem S σ0 pool wp T sc m0 q ∧ ¬ SlotW m0 q ∧ ¬ InRange buf cap0 q := by
-  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, hapF,
+  have hreg := ood_regs h
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, -, -, hapF,
     -⟩ := id h
   obtain ⟨r, hr, hin⟩ := hq
   have hrA := kr_arg (buf := buf) (cap0 := cap0) hr
@@ -263,7 +293,8 @@ theorem ood_rodata (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
 theorem kr_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {q : BitVec 64} (hq : InRegions (KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, -,
+  have hreg := ood_regs h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -, -, -, -, -, -, -, -,
     -, ⟨-, -, -, -, hit⟩, -⟩ := id h
   have hro := ood_rodata h
   obtain ⟨r, hr, hin⟩ := hq
@@ -348,7 +379,9 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i))
     (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes)) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
-  obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
+  have hreg := ood_regs h
+  have hR := ood_ro h
+  obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, -,
     -, hapF, hsp, hpf, -, ⟨-, -, htls, htls8, hit⟩, -, htlsW⟩ := id h
   have hro := ood_rodata h
   have hstk : StackOk m0 S := hRt.1

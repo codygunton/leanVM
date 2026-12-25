@@ -82,6 +82,10 @@ abbrev Call.rs (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
   (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
     tableRegions transformTables ++ trInl c.sc)
 
+/-- `TransformPre`'s writable regions: `Call.rs` but the tables, which `RegionsRo` lets share bytes. -/
+abbrev Call.rw (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ trInl c.sc)
+
 /-- **A byte a dispatch reads** is data memory at the entry, off the stack, none of the runtime's, no GOT slot's, no
 scratch's. -/
 theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
@@ -126,7 +130,7 @@ theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.w
 /-- **A region of `TransformPre`'s**: its bytes off the stack, none of the runtime's, no GOT slot's, no scratch's, none
 a dispatch reads. -/
 theorem Pre.rs_off (h : Pre c) {ev tb : BitVec 64}
-    (hR : Regions c.σ c.m0 c.S (c.rs ev tb))
+    (hR : RegionsRo c.σ c.m0 c.S (c.rw ev tb) (tableRegions transformTables))
     (hSP : ScratchPre c.T c.sc (c.rs ev tb))
     (hSA : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.rs ev tb) c.m0)
     {r : BitVec 64 × Nat} (hr : r ∈ c.rs ev tb) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
@@ -139,7 +143,7 @@ theorem Pre.rs_off (h : Pre c) {ev tb : BitVec 64}
     have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
     unfold NoWrap
     omega
-  have hreg := hR.1 r hr
+  have hreg := hR.entry (mem_rw_tables hr)
   refine ⟨fun hs ↦ not_both_of_apart hreg.1.2 hreg.1.1 hnw hq hs, fun ho ↦ ?_, gotApart_one hreg.2.2 hq,
     fun hs ↦ hSP _ hs ⟨r, hr, hq⟩, fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨_, List.mem_append_right _ hr, hq⟩⟩
   obtain ⟨i, hi, he⟩ := inRange_off hq
@@ -297,10 +301,10 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
     · exact rtIt q (lineRt i hi q hq) h1
   · -- the closure's vtable
     have hoff := fun i (hi : i < 8) ↦ h.rs_off hR hSP hSA hvrs (hin i hi)
-    have hreg := (hR.1 _ hvrs).1
-    have hIt := (hR.1 _ mI).1
+    have hreg := (hR.entry (mem_rw_tables hvrs)).1
+    have hIt := (hR.entry (mem_rw_tables mI)).1
     have hpI : (trInl c.sc).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-      (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.1
+      (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).2.1
     have hapI : Apart c.itA 1 (addrOf K.vt) (vtableCall + 8) := (List.pairwise_cons.mp hpI).1 _ hvr
     refine ⟨⟨hvs.1.of_agree fun i hi ↦ ?_, hvs.2⟩, fun i hi ↦ ⟨fun hs ↦ (hoff i hi).1 (hst hs), fun hs ↦ ?_⟩⟩
     · dsimp only
