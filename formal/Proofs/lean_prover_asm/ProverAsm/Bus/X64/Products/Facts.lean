@@ -913,7 +913,7 @@ theorem callee_rtPreM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr :
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
     (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) :
     RtPre rt Sr σ d :=
-  ⟨callee_stackOk hpre hSr hl hd hk, hrt.1, hrt.2.1.1,
+  ⟨callee_stackOk hpre hSr hl hd hk, hrt.1.1, hrt.2.1.1,
     fun x hx ho => rtMemT_not_stack hpre (hrt.2.2 x ho) (callee_stack hpre hSr hl hd hx).1,
     hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
 

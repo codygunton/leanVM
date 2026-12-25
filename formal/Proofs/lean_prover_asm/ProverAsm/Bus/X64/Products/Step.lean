@@ -429,7 +429,8 @@ abbrev RtFootG (σ0 : RtState) (T : Nat) (sc : Scratches) (taken : List (BitVec 
 /-- **A runtime call's effect after a dispatch** (`rt_callEff` over `RtAtM`): the call's footprint
 (`RtFoot`) or the extra bytes `E` it may change, the outer memory's or not data memory at the entry,
 the runtime after it at `σ'`; `G` in the leaf's ranges `clim` or `E`, and what of it the runtime owns
-after the call memory a call may change along the dispatch. -/
+after the call memory a call may change along the dispatch, as are the call's new live blocks
+(`LiveStep`). -/
 theorem rt_callEffO (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -441,6 +442,7 @@ theorem rt_callEffO (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
     {E : BitVec 64 → Prop} (hE : ∀ x, E x → Out σ0 S m0 T sc a x ∨ Unm m0 x)
     {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ E x)
     (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    (hN : LiveStep σ0 m0 T sc.lines taken σ σ')
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬(RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i) ∨ E (b + BitVec.ofNat 64 i)))
     {g' : Nat → BitVec 64} {p : Nat} :
@@ -457,7 +459,7 @@ theorem rt_callEffO (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
       cases this
   obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
   refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
-    hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
+    ⟨hinv, hrt.1.2.step hN⟩, ⟨hla, hgot⟩, fun x h => ?_⟩
   · rcases h with h | h | h | h
     · exact .inr (.inl (.inl (.inl h)))
     · exact .inr (.inl (.inl (.inr (.inl h))))
@@ -488,13 +490,14 @@ theorem rt_callEffE (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
     {E : BitVec 64 → Prop} (hE : ∀ x, E x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
     {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ E x)
     (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    (hN : LiveStep σ0 m0 T sc.lines taken σ σ')
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬(RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i) ∨ E (b + BitVec.ofNat 64 i)))
     {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (fun x => RtFoot σ Sr st1.data x ∨ E x)
       st1.data st2.data ∧
       RtAtM rt σ0 m0 T sc.lines taken σ' st2.data :=
-  rt_callEffO hpre hSr hA hm hr htk hrt hpost (fun x h => rtMem_out htk (hE x h)) hG hG' hap
+  rt_callEffO hpre hSr hA hm hr htk hrt hpost (fun x h => rtMem_out htk (hE x h)) hG hG' hN hap
 
 /-- **A runtime call's effect after a dispatch** (`rt_callEffE`), the extra bytes all memory a call
 may change along the dispatch: the footprint `RtFootG`. -/
@@ -509,13 +512,14 @@ theorem rt_callEffM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
     {clim : List (Nat × Nat × Nat)}
     (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
     (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    (hN : LiveStep σ0 m0 T sc.lines taken σ σ')
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬RtFootG σ0 T sc taken m0 σ Sr st1.data (b + BitVec.ofNat 64 i))
     {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (RtFootG σ0 T sc taken m0 σ Sr st1.data)
       st1.data st2.data ∧
       RtAtM rt σ0 m0 T sc.lines taken σ' st2.data :=
-  rt_callEffE hpre hSr hA hm hr htk hrt hpost (fun _ h => h) hG hG' hap
+  rt_callEffE hpre hSr hA hm hr htk hrt hpost (fun _ h => h) hG hG' hN hap
 
 omit [Host] in
 /-- The GOT slots' label regions: the `j`th at region `2 + j`. -/
@@ -1269,7 +1273,7 @@ omit [Host] in
 theorem RtAtM.rtAt [Kraken.Labels] {σ0 σ : RtState} {m0 d : MachineData} {T : Nat}
     {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)} (h : RtAtM rt σ0 m0 T lines taken σ d) :
     ProverAsm.Runtime.RtAt rt σ d.dmem :=
-  ⟨h.1, h.2.1⟩
+  ⟨h.1.1, h.2.1⟩
 
 omit [Host] in
 /-- **Memory a call may change now is memory it could change at the entry** or a byte of the
@@ -1295,6 +1299,18 @@ theorem RtMem.entry [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ : RtSt
     · exact .inr h
 
 omit [Host] in
+/-- **The live blocks across a dispatch** (`RtStep`): a new one lies in memory a call may change along
+the dispatch (`RtMem.entry`). -/
+theorem RtStep.liveStep [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ σ' : RtState}
+    {lines lines' : Nat → BitVec 64 × Nat}
+    {d d' : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines taken σ d) (hli : LinesIn σ0 m0 T sc taken lines)
+    (hk : Kept m0.dmem d.dmem) (hs : RtStep rt T sc.tbs sc.off σ lines σ' lines' d d') :
+    LiveStep σ0 m0 T sc.lines taken σ σ' := fun b hb => by
+  by_cases h : b ∈ σ.live
+  · exact .inl h
+  · exact .inr fun x hx => RtMem.entry hrt hli hk (hs.2.2.2.2.2 b hb h x hx)
+
+omit [Host] in
 /-- **The runtime after a dispatch** (`RtStep`) from the runtime at `σ` (`RtAtM`), the scratches
 holding `lines` (`LinesIn`) and memory kept mapped since the entry: the runtime at `σ'` as `RtAtM`,
 the scratches holding `lines'` (`TlsScratch`, `LinesIn`). -/
@@ -1304,7 +1320,8 @@ theorem RtStep.entry [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ σ' :
     (hk : Kept m0.dmem d.dmem) (hs : RtStep rt T sc.tbs sc.off σ lines σ' lines' d d') :
     RtAtM rt σ0 m0 T sc.lines taken σ' d' ∧ TlsScratch σ' T sc.tbs sc.off lines' d'.dmem ∧
       LinesIn σ0 m0 T sc taken lines' :=
-  ⟨⟨hs.1.1, hs.1.2, fun p hp => RtMem.entry hrt hli hk (hs.2.2.2.2.1 p hp)⟩, hs.2.1,
+  ⟨⟨⟨hs.1.1, hrt.1.2.step (RtStep.liveStep hrt hli hk hs)⟩, hs.1.2,
+      fun p hp => RtMem.entry hrt hli hk (hs.2.2.2.2.1 p hp)⟩, hs.2.1,
     fun i hi p hp => (RtMem.entry hrt hli hk (hs.2.2.1 i hi p hp)).elim
       (fun h => h.imp_right (Or.imp_right fun ⟨j, hj, h⟩ =>
         .inl ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩, h⟩))

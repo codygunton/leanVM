@@ -545,7 +545,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       · exact .inr (.inl h)
       · exact .inl (counter_inLim hpre hT rfl h69 h)
       · exact .inr (.inr h))
-    (fun x _ ho => RtMem.entry hrt hLi hk0 (hstep.2.2.2.2.1 x ho))
+    (fun x _ ho => RtMem.entry hrt hLi hk0 (hstep.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hstep)
     (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) fun hg => by
       rcases Nat.lt_or_ge r 25 with hr25 | hr25
       · exact R.heap_apart hpre hS hAs hAborn (R.cut3_task g) hA hpb.task hr25 hbr hi (hE _ hg)

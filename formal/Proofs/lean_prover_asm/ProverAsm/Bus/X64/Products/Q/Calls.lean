@@ -13,7 +13,7 @@ public import ProverAsm.Bus.X64.Products.RL.Step
   entered from the local area's base;
 - `q_memalign`: `posix_memalign(out, align, n)` with `out` a slot of the local area in the leaf's call
   ranges (`lo8`'s block, the slots' block): the bytes it writes are `out`'s, which it does not give
-  the runtime (`NoGift`); the block it hands out is off the stack (`handed_off`);
+  the runtime (`NoGift`); the block it hands out is memory a call may change (`handed_from`);
 - `q_malloc`: `malloc(n)` (`coarsen`'s blocks, the round point's): it is given nothing;
 - `q_coarsen`: `coarsen(out, runs, len)` into a local slot;
 - `q_dispatchS`: a dispatch's call (its contract's `RtStep` from the lines `PQ`'s pool holds), `PQ`
@@ -180,15 +180,15 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
         · exact hap σr hrt j hj (.inr (.inr h))
       · rw [hlv] at hb
         rcases List.mem_cons.mp hb with rfl | hb
-        · exact .inr (handed_off hpre hrt hk0 hH)
+        · exact .inr fun _ hx => handed_from hrt hk0 hH (fun _ h => h.elim) hx
         · exact .inl hb
     · exact ⟨σ', fun _ => False, hpost', fun b hb => hlv ▸ hb, fun _ h => h.elim, fun _ h => h.elim,
         fun b hb => .inl (hlv ▸ hb), hdf2, hfr, hal, hbd, hX'⟩
 
 /-- **`coarsen(out, runs, len)` from a cut of `Q`** (`q_rtcallS`), `out` the local area's slot at
 offset `o` (RDI, 24 bytes), in the leaf's call ranges `clim`: the bytes the call writes are `out`'s,
-which it does not give the runtime (`NoGift`); the result's block, if any, is off the stack
-(`handed_off`), the live blocks after it `CoarsenPost`'s (`Allocated`'s form). The precondition
+which it does not give the runtime (`NoGift`); the result's block, if any, is memory a call may change
+(`handed_from`), the live blocks after it `CoarsenPost`'s (`Allocated`'s form). The precondition
 (`hPc`) and, after the call, `B`'s new regions, aliases and bounds and `X'` given. -/
 theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : ProverAsm.Contract.Bus.Balance.CoarsenSpec rt Sr)
@@ -274,7 +274,7 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     · exact .inl (hl ▸ hb)
     · rw [hl] at hb
       rcases List.mem_cons.mp hb with rfl | hb
-      · exact .inr (handed_off hpre hrt hk0 hH)
+      · exact .inr fun _ hx => handed_from hrt hk0 hH (fun _ h => h.elim) hx
       · exact .inl hb
 
 /-- **The runs' `Vec` `coarsen` returns is a live `RL.Blk`** (`RL.VecLive`, 16 bytes a run), its
@@ -512,7 +512,7 @@ theorem ptr8_of {p : BitVec 64} {n : Nat}
   · decide
 
 /-- **`malloc(n)` from a cut of `Q`** (`q_rtcall`), `n` positive (`hrdi0`, `MallocSpec`'s pre): the call is given nothing; the block it hands out,
-if any, is off the stack (`handed_off`); after it (`hpost`, from `Allocated`) `B`'s new regions,
+if any, is memory a call may change (`handed_from`); after it (`hpost`, from `Allocated`) `B`'s new regions,
 aliases and bounds and `X'`. -/
 theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2} (hAs : Std A)
@@ -566,7 +566,7 @@ theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       fun _ h => h.elim, fun _ h => h.elim, fun b hb => ?_, hdf2, hfr, hali, hbd, hX'⟩
     rw [hlv] at hb
     rcases List.mem_cons.mp hb with rfl | hb
-    · exact .inr (handed_off hpre hrt hk0 hH)
+    · exact .inr fun _ hx => handed_from hrt hk0 hH (fun _ h => h.elim) hx
     · exact .inl hb
 
 
@@ -666,7 +666,7 @@ theorem q_dispatchS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
           exact hreg r (by omega) b n hbr i hi j hj hx
   obtain ⟨hce, -⟩ := rt_callEffE (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
     (List.Subset.refl _) hrt hpost hE (fun x h => h.elim .inr .inl)
-    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) hap
+    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hs) hap
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact hq1.dispatch hpre hSr hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ hpr hLi
     hne ⟨σ', L', hs, hsv, hso2, hX' (RtStep.entry hrt hLi hk0 hs).1⟩
@@ -780,7 +780,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
           exact hreg r (by omega) b n hbr i hi j hj hx
   obtain ⟨hce, -⟩ := rt_callEffE (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
     (List.Subset.refl _) hrt hpost hE (fun x h => h.elim .inr .inl)
-    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) hap
+    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hs) hap
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact PQM.dispatch hpre hSr hpw hq1 hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
     hts hLi hne ⟨σ', L', hs, hsv, hso2, hX' (RtStep.entry hrt hLi hk0 hs).1⟩

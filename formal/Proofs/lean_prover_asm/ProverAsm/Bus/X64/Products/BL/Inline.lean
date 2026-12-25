@@ -623,7 +623,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       rw [show (c704 t.val).rs.length = 25 from rfl]
       omega))
   obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hrt hpost hE (clim := [])
-    (fun x h => .inr h) (fun x h _ => hE x h)
+    (fun x h => .inr h) (fun x h _ => hE x h) (RtStep.liveStep hrt hLi hk0 hstep)
     (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) fun hg => by
       have hr25 : r < 25 := (show (c704 t.val).rs.length = 25 from rfl) ▸ R.regions_lt hbr
       exact R.heap_apart hpre hS hAs hAborn (R.cut3_task g) hA hpb.task hr25 hbr hi (hE _ hg))

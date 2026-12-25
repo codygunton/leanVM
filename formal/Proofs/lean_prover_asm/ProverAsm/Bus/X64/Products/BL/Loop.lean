@@ -293,7 +293,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     · exact .inl rfl
   have hpost := hal.1
   obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hB.rt hpost (E := fun _ => False)
-    (fun _ h => h.elim) (clim := []) (fun _ h => h.elim) (fun _ h => h.elim)
+    (fun _ h => h.elim) (clim := []) (fun _ h => h.elim) (fun _ h => h.elim) (.allocated hB.rt hk0 hal.2.1)
     (fun r b n hbr i hi h => h.elim (hap r b n hbr i hi) id) (B := c670 t.val) (p := 25)
     (g' := gC σ641 [(.rax, 60)] [] env st2.data)
   have hkl : KeepsLive σ σ' := by

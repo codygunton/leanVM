@@ -89,14 +89,16 @@ theorem CloneOk.keep [Kraken.Labels] {σ0 σ σ' : RtState} {m0 d d' : MachineDa
   · exact hR _ (hb i hi).1 (hb i hi).2 (hmp i hi)
 
 /-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts and the
-`Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks, the transcript at `σ` as at the entry. -/
+`Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks and
+whose others are new (`LiveNew`), the transcript at `σ` as at the entry. -/
 structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
   leaves : LeavesIn a m0 d.dmem
   D : (g 26).toNat = a.D
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧
+    ((∀ b ∈ σ0.live, b ∈ σ.live) ∧ LiveNew σ0 m0 σ) ∧
     ∀ t : Fin 3, t.val < n → CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones
 
 /-- **After clone `t`'s `malloc`** (`pmC`), its `ones` nonempty: `PE`'s facts with the first `t` clones
@@ -109,7 +111,8 @@ structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
   leaves : LeavesIn a m0 d.dmem
   D : (g 26).toNat = a.D
   ne : (a.leaves t).ones ≠ []
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧
+    ((∀ b ∈ σ0.live, b ∈ σ.live) ∧ LiveNew σ0 m0 σ) ∧
     (∀ t' : Fin 3, t'.val < t.val → CloneOk σ0 m0 σ d (g (blkG t')) (a.leaves t').ones) ∧
     (g (blkG t) = 0 ∨ ((g (blkG t), 16 * (a.leaves t).ones.length) ∈ σ.live ∧
       NewBlk σ0 m0 σ d (g (blkG t)) (16 * (a.leaves t).ones.length)))
@@ -148,7 +151,8 @@ structure PBl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
   D : (g 26).toNat = a.D
   D64 : a.D < 64
   inTask : g 40 + (Kraken.Labels.label! dtp).toBitVec = sc.tbs 0 + addrOf inTaskDtpoffLabel ∧ WordAt d.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧
+    ((∀ b ∈ σ0.live, b ∈ σ.live) ∧ LiveNew σ0 m0 σ) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones) ∧
     ∀ t : Fin 3, LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)
 

@@ -769,7 +769,8 @@ runtime facts at `σ` (`hrt`, `hlive`, `hpool`, from `h.rt`): the call keeps the
 (`hkl`: a `KeepsLive` call takes `F` everything, `free(p)` all but `p`'s block), which hold the
 entry's live blocks `PR` keeps (`hF0`) and the pool's lines (`hFl`); `G` misses `PoolReady`'s bytes
 (`hGp`), and a byte of `G` the runtime owns after the call is memory a call may change along the
-dispatch (`hGo`: by `NoGift`, or `G` memory a call may change at the entry); the pool by
+dispatch (`hGo`: by `NoGift`, or `G` memory a call may change at the entry), as are the call's new live
+blocks (`hN`); the pool by
 `PoolNow.rtCall`. `Base` at the new ghosts `g'`, which keep `PR`'s (`PRG`), and the
 part's facts `X'` at `σ'` given. -/
 theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
@@ -786,11 +787,12 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
       0 < (lines i).2 → F (lineBlock (lines i)))
     (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x)
     (hGo : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x)
+    (hN : LiveStep σ0 m0 T sc.lines (freedB a) σ σ')
     (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
     PR rt σ0 m0 T pool wp cell sc a X' g' d2 := by
   have hpool' := PoolNow.rtCall hpre hSr hl hd hrt hpool hpost hkl hFl hGp (poolBlk_of hpre hrt hlive hF0)
   obtain ⟨-, hinv, hla, -, hown, hgot⟩ := hpost
-  refine h.at hb hg ⟨hinv, ⟨hla, hgot⟩, fun p hp => ?_⟩
+  refine h.at hb hg ⟨⟨hinv, hrt.1.2.step hN⟩, ⟨hla, hgot⟩, fun p hp => ?_⟩
     (fun b hb h1 h2 => hkl b (hlive b hb h1 h2) (hF0 b hb h1 h2)) hpool' hX
   rcases hown p hp with h | h | h
   · exact hrt.2.2 p h
@@ -873,7 +875,8 @@ theorem PR.alloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   refine h.rtCall hpre hSr hl hd hk0 hrt hlive hpool hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
-    (fun _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial) (fun _ h => h.elim) (fun _ h => h.elim) hb hg
+    (fun _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial) (fun _ h => h.elim) (fun _ h => h.elim)
+    (.allocated hrt hk0 hr) hb hg
     (hX (hr.imp (fun h => h) fun ⟨h0, hh, _, e⟩ => ⟨h0, e, Blk.handed hpre hSr hl hd hk0 hrt hpool
       (fun _ h => h.elim) hn hh hpost.2.2.1 e hlive⟩))
 
@@ -904,13 +907,14 @@ theorem PR.realloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
   rcases hr with ⟨h0, hpost, e⟩ | ⟨h0, hpost, hh, e⟩
   · exact h.rtCall hpre hSr hl hd hk0 hrt hlive hpool hpost (F := fun _ => True)
       (fun b hb _ => by rw [e]; exact hb) (fun _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial)
-      (fun _ h => h.elim) (fun _ h => h.elim) hb hg (hX (.inl ⟨h0, e⟩))
+      (fun _ h => h.elim) (fun _ h => h.elim) (.same e) hb hg (hX (.inl ⟨h0, e⟩))
   · have hL : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live.erase (p, n0) :=
       fun b hb h1 h2 => (List.mem_erase_of_ne (hbo.2 b hb h1 h2)).mpr (hlive b hb h1 h2)
     exact h.rtCall hpre hSr hl hd hk0 hrt hlive hpool hpost (F := (· ≠ (p, n0)))
       (fun b hb hne => by rw [e]; exact List.mem_cons_of_mem _ ((List.mem_erase_of_ne hne).mpr hb))
       (fun b hb h1 h2 => hbo.2 b hb h1 h2) hnl (fun x hx => (hbo.1 x hx).1) (fun x hx _ => (hbo.1 x hx).2)
-      hb hg (hX (.inr ⟨h0, e, Blk.handed hpre hSr hl hd hk0 hrt hpool hbo.1 hn hh hpost.2.2.1 e hL⟩))
+      (.handed hrt hk0 hh (fun x hx => (hbo.1 x hx).2) e fun _ h => List.mem_of_mem_erase h) hb hg
+      (hX (.inr ⟨h0, e, Blk.handed hpre hSr hl hd hk0 hrt hpool hbo.1 hn hh hpost.2.2.1 e hL⟩))
 
 /-- **`PR` across `posix_memalign`** writing the block's address to the 8 bytes at `out`, none of
 `PoolReady`'s (`hout`): on success `PR.rtCall` keeping every live block, given `out`, which it does
@@ -935,11 +939,12 @@ theorem PR.posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {S
   rcases hr with ⟨hpost, hng, hh, e⟩ | ⟨hpost, e⟩
   · exact h.rtCall hpre hSr hl hd hk0 hrt hlive hpool hpost (F := fun _ => True)
       (fun b hb _ => by rw [e]; exact List.mem_cons_of_mem _ hb) (fun _ _ _ _ => trivial)
-      (fun _ _ _ _ _ => trivial) hout (fun _ _ ho => noGift_own hk0 hrt hng ho) hb hg
+      (fun _ _ _ _ _ => trivial) hout (fun _ _ ho => noGift_own hk0 hrt hng ho)
+      (.handed hrt hk0 hh (fun _ h => h.elim) e fun _ h => h) hb hg
       (hX (.inl ⟨e, Blk.handed hpre hSr hl hd hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 e hlive⟩))
   · exact h.rtCall hpre hSr hl hd hk0 hrt hlive hpool hpost (F := fun _ => True)
       (fun b hb _ => by rw [e]; exact hb) (fun _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial)
-      (fun _ h => h.elim) (fun _ h => h.elim) hb hg (hX (.inr e))
+      (fun _ h => h.elim) (fun _ h => h.elim) (.same e) hb hg (hX (.inr e))
 
 /-- **`PR` across `free`** of the live `Blk` of `n` bytes at `p`, no scratch's line (`hnl`)
 (`FreePost`'s nonnull case: `RtPost` giving the runtime the block, the live blocks `σ`'s but it):
@@ -961,7 +966,8 @@ theorem PR.free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     PR rt σ0 m0 T pool wp cell sc a X' g' d2 :=
   h.rtCall hpre hSr hl hd hk0 hrt hlive hpool hpost (F := (· ≠ (p, n)))
     (fun b hb hne => by rw [hlv]; exact (List.mem_erase_of_ne hne).mpr hb)
-    (fun b hb h1 h2 => hp.2 b hb h1 h2) hnl (fun x hx => (hp.1 x hx).1) (fun x hx _ => (hp.1 x hx).2) hb hg hX
+    (fun b hb h1 h2 => hp.2 b hb h1 h2) hnl (fun x hx => (hp.1 x hx).1) (fun x hx _ => (hp.1 x hx).2)
+    (.erase hlv) hb hg hX
 
 end
 
@@ -1174,7 +1180,8 @@ theorem RtPost.cellsKept (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {S
 and `PR`'s, the call's results none of `PR`'s, and its new regions start past `B`'s 26. Given the
 runtime at `σ` at the call (`RtAtM`, the part's facts there), the callee's contract `hcall` and,
 after it, the runtime at `σ'` (`RtPost`, the caller giving `G`: its bytes in the callee's ranges, or
-memory a call may change along the dispatch that `PoolReady` does not read, a block it frees), the
+memory a call may change along the dispatch that `PoolReady` does not read, a block it frees), its new
+live blocks memory a call may change along the dispatch (`LiveStep`), the
 live blocks of `F` kept as `PR.rtCall` takes them, the direction flag clear and the part's facts
 `X'`. The callee may stop instead (`Stp`, a `SpecOrStop` contract). -/
 theorem rl_callGS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
@@ -1199,7 +1206,7 @@ theorem rl_callGS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
           (st.pc = NativeRustcX64.retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
           ⟨m, Kraken.Labels.label! l⟩) ∧ Pc st1.data ∧ ∀ st2 : MachineState, Qc st1.data st2.data →
         ∃ (σ' : RtState) (G : BitVec 64 → Prop) (F : BitVec 64 × Nat → Prop),
-          RtPost rt Sr σ σ' G st1.data st2.data ∧
+          RtPost rt Sr σ σ' G st1.data st2.data ∧ LiveStep σ0 m0 T sc.lines (freedB a) σ σ' ∧
           (∀ x, G x → InLim (A.envAt k g st.data) clim x ∨
             (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧ ¬PoolFoot T pool wp cell sc x) ∧
           (∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧
@@ -1259,18 +1266,18 @@ theorem rl_callGS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     · rcases hlim q hq with h | rfl
       · exact .inl h
       · exact .inr fun x hx st2 => .inl (htask x hx st2)
-  obtain ⟨σ', G, F, hpost, hG, hGo, hkl, hF0, hFl, hdf, hX'⟩ := hQ st2 hq2
+  obtain ⟨σ', G, F, hpost, hN, hG, hGo, hkl, hF0, hFl, hdf, hX'⟩ := hQ st2 hq2
   have hgs : ∀ j, PRG j → gC σs res resM (A.envAt k g st.data) st2.data j = g j :=
     fun j hj => gC_keep (hkeep j hj) (hex j hj)
   refine ⟨(rt_callEffM hpre hSr hA hm hr (List.Subset.refl _) hrt hpost
-      (fun x hx => (hG x hx).imp_right And.left) hGo
+      (fun x hx => (hG x hx).imp_right And.left) hGo hN
       (Plain.rtApart hpre hS hSr hAp hAb hA h41 hr hk1 hrt)).1,
     fresh2_none (by rw [hBp.length]; exact hp), hBp.alias _ _,
     fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil, hdf, ?_⟩
   have hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x := fun x hx =>
     (hG x hx).elim (fun h => hnp x (inLim_append.mpr (.inr h))) And.right
   exact PR.rtCall hpre hSr hb.loc hr (hA.kept.trans hk1) hPR1 hrt hlive hpool hpost hkl hF0 hFl hGp
-    hGo (hb.next (fun j hj => gC_base hkeys hres hj) hdf) hgs
+    hGo hN (hb.next (fun j hj => gC_base hkeys hres hj) hdf) hgs
     (hX' (hc1.trans (RtPost.cellsKept hpre hSr hb.loc hr hrt hpool hpost hGp)))
 
 /-- **A runtime call between two `Plain` cuts**, `PR` carried, under a `Spec` contract (`rl_callGS`). -/
@@ -1294,7 +1301,7 @@ theorem rl_callG (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       ∃ (Pc : MachineData → Prop) (Qc : MachineData → MachineData → Prop),
         Spec (Kraken.Labels.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ st2 : MachineState, Qc st1.data st2.data →
         ∃ (σ' : RtState) (G : BitVec 64 → Prop) (F : BitVec 64 × Nat → Prop),
-          RtPost rt Sr σ σ' G st1.data st2.data ∧
+          RtPost rt Sr σ σ' G st1.data st2.data ∧ LiveStep σ0 m0 T sc.lines (freedB a) σ σ' ∧
           (∀ x, G x → InLim (A.envAt k g st.data) clim x ∨
             (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧ ¬PoolFoot T pool wp cell sc x) ∧
           (∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧
@@ -1330,7 +1337,8 @@ theorem rl_call (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 
       ∃ (Pc : MachineData → Prop) (Qc : MachineData → MachineData → Prop),
         Spec (Kraken.Labels.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ st2 : MachineState, Qc st1.data st2.data →
         ∃ (σ' : RtState) (G : BitVec 64 → Prop) (F : BitVec 64 × Nat → Prop),
-          RtPost rt Sr σ σ' G st1.data st2.data ∧ (∀ x, G x → InLim (A.envAt k g st.data) clim x) ∧
+          RtPost rt Sr σ σ' G st1.data st2.data ∧ LiveStep σ0 m0 T sc.lines (freedB a) σ σ' ∧
+          (∀ x, G x → InLim (A.envAt k g st.data) clim x) ∧
           (∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧
           (∀ b ∈ σ.live, F b → b ∈ σ'.live) ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → F b) ∧
           (∀ lines, PoolReady σ T pool wp cell { sc with lines := lines } st1.data.dmem → ∀ i < T,
@@ -1343,8 +1351,8 @@ theorem rl_call (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 
   rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex hlim fun σ hrt _ _ _ hx => by
     obtain ⟨Pc, Qc, hs, hPc, hQ⟩ := hcall σ hrt hx
     refine ⟨Pc, Qc, hs, hPc, fun st2 hq => ?_⟩
-    obtain ⟨σ', G, F, h1, hG, h2⟩ := hQ st2 hq
-    exact ⟨σ', G, F, h1, fun x hx => .inl (hG x hx), h2⟩
+    obtain ⟨σ', G, F, h1, hN, hG, h2⟩ := hQ st2 hq
+    exact ⟨σ', G, F, h1, hN, fun x hx => .inl (hG x hx), h2⟩
 
 /-- **`free(p)` between two `Plain` cuts** (`FreeSpec`, the call's label `free`), `PR` carried
 (`rl_callG`): RDI `p` at the call; when `p ≠ 0`, the block of `n` bytes at `p` live, mapped, not
@@ -1386,11 +1394,12 @@ theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 
       have hlv := (hblk σ hrt hx h0).1
       exact .inr ⟨hlv, (hrt.2.1.1.2.2 _ hlv).1, (hrt.2.1.1.2.2 _ hlv).2.1⟩
   rcases hσ with ⟨-, hpost, hlv⟩ | ⟨h0, hpost, hlv⟩
-  · exact ⟨σ', _, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim, fun b hb _ => by rw [hlv]; exact hb,
+  · exact ⟨σ', _, fun _ => True, hpost, .same hlv, fun _ h => h.elim, fun _ h => h.elim,
+      fun b hb _ => by rw [hlv]; exact hb,
       fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
       fun hc => hX σ σ' st2 hrt hx (.inl hlv) hc⟩
   · obtain ⟨-, hB, hnl⟩ := hblk σ hrt hx h0
-    exact ⟨σ', _, (· ≠ (reg st1.data .rdi, n)), hpost, fun x hx => .inr ⟨(hB.1 x hx).2, (hB.1 x hx).1⟩,
+    exact ⟨σ', _, (· ≠ (reg st1.data .rdi, n)), hpost, .erase hlv, fun x hx => .inr ⟨(hB.1 x hx).2, (hB.1 x hx).1⟩,
       fun x hx _ => (hB.1 x hx).2, fun b hb hne => by rw [hlv]; exact (List.mem_erase_of_ne hne).mpr hb,
       hB.2, fun _ hp i hi h0 => (hnl.keep hc1 fun _ h => h).ne (List.mem_singleton_self _) hp hi h0, hdf,
       fun hc => hX σ σ' st2 hrt hx (.inr hlv) hc⟩
@@ -1497,7 +1506,8 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq
   rcases hσ with ⟨hrax, q, hpost, hng, hwo, hh, -, hlv⟩ | ⟨hrax, hpost, hlv⟩
   · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb
-    refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost, fun x hx => ?_,
+    refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost,
+      .handed hrt hk0 hh (fun _ h => h.elim) hlv fun _ h => h, fun x hx => ?_,
       fun x _ ho => noGift_own hk0 hrt hng ho, fun b hb _ => hkl b hb, fun _ _ _ _ => trivial,
       fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨q, hrax, hwo, hlv, hpost.2.2.1.2.1,
         fun hn => Blk.handed hpre hSr hA.p.1.loc hr hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 hlv
@@ -1506,7 +1516,7 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     exact .inl ⟨(8, o, o + 8), List.mem_singleton_self _, g 24, 3072, he8, by dsimp only; omega,
       by dsimp only; omega⟩
   · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact hb
-    exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+    exact ⟨σ', fun _ => False, fun _ => True, hpost, .same hlv, fun _ h => h.elim, fun _ h => h.elim,
       fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
       fun hc => hX σ σ' st2 hrt hx hc (.inr ⟨hrax, hlv⟩)⟩
 
@@ -1618,8 +1628,10 @@ theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     unfold CoarsenPre
     rw [hrdi']
     exact ⟨hm.df.trans hA.p.1.df, callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hmap, hlen, hrg, hreg⟩
-  obtain ⟨σ', q, cap, hdf, hpost, hng, hkl, hvec, hrq, hcap, hown', -⟩ := hq
-  refine ⟨σ', InRange (reg st1.data .rdi) 24, fun _ => True, hpost, fun x hx => .inl ?_,
+  obtain ⟨σ', q, cap, hdf, hpost, hng, hkl, hvec, hrq, hcap, hown', hlv⟩ := hq
+  refine ⟨σ', InRange (reg st1.data .rdi) 24, fun _ => True, hpost,
+    hlv.elim (fun h => .same h.2) fun h => .handed hrt hk0 h.2.1 (fun _ hf => hf.elim) h.2.2 fun _ hb => hb,
+    fun x hx => .inl ?_,
     fun x _ ho' => noGift_own hk0 hrt hng ho', fun b' hb' _ => hkl b' hb', fun _ _ _ _ => trivial,
     fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 ones hrt hx hrg hc hkl ⟨q, cap, hvec, hrq, hcap, hown'⟩⟩
   rw [hrdi', inRange_iff (by rw [hbo]; omega), hbo] at hx
@@ -1663,10 +1675,11 @@ theorem rl_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     fun st2 hq => ?_⟩
   obtain ⟨⟨σ', hpost, hσ⟩, hdf⟩ := hq
   rcases hσ with ⟨h0, hlv⟩ | ⟨h0, hh, -, hlv⟩
-  · exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+  · exact ⟨σ', fun _ => False, fun _ => True, hpost, .same hlv, fun _ h => h.elim, fun _ h => h.elim,
       fun b hb _ => by rw [hlv]; exact hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
       fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨h0, hlv⟩)⟩
-  · exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+  · exact ⟨σ', fun _ => False, fun _ => True, hpost, .handed hrt hk0 hh (fun _ h => h.elim) hlv fun _ h => h,
+      fun _ h => h.elim, fun _ h => h.elim,
       fun b hb _ => by rw [hlv]; exact List.mem_cons_of_mem _ hb, fun _ _ _ _ => trivial,
       fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inr ⟨h0, hlv, hpost.2.2.1.2.1,
         Blk.handed hpre hSr hA.p.1.loc hr hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 hlv hlive⟩)⟩
@@ -1719,13 +1732,14 @@ theorem rl_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     hn, hpw, hm.df.trans hA.p.1.df⟩, fun st2 hq => ?_⟩
   obtain ⟨⟨σ', hσ, -⟩, hdf⟩ := hq
   rcases hσ with ⟨h0, hpost, hlv⟩ | ⟨h0, hpost, hh, -, -, hlv⟩
-  · exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
+  · exact ⟨σ', fun _ => False, fun _ => True, hpost, .same hlv, fun _ h => h.elim, fun _ h => h.elim,
       fun b hb _ => by rw [hlv]; exact hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
       fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨h0, hlv⟩)⟩
   · have hL : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T →
         b ∈ σ.live.erase (reg st1.data .rdi, (reg st1.data .rsi).toNat) :=
       fun b hb h1 h2 => (List.mem_erase_of_ne (hB.2 b hb h1 h2)).mpr (hlive b hb h1 h2)
     exact ⟨σ', _, (· ≠ (reg st1.data .rdi, (reg st1.data .rsi).toNat)), hpost,
+      .handed hrt hk0 hh (fun x hx => (hB.1 x hx).2) hlv fun _ h => List.mem_of_mem_erase h,
       fun x hx => .inr ⟨(hB.1 x hx).2, (hB.1 x hx).1⟩, fun x hx _ => (hB.1 x hx).2,
       fun b hb hne => by rw [hlv]; exact List.mem_cons_of_mem _ ((List.mem_erase_of_ne hne).mpr hb),
       hB.2, fun _ hp i hi h0 => (hnl.keep hc1 fun _ h => h).ne (List.mem_singleton_self _) hp hi h0, hdf,

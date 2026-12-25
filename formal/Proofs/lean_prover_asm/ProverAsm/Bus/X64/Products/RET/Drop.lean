@@ -56,6 +56,12 @@ public section
 section
 variable {σ0 : RtState} {m0 : MachineData} {T : Nat} {sc : Scratches} {a : ProductsArgs}
 
+/-- A block left when `ds` are freed was there before. -/
+theorem mem_of_mem_eraseAll {b : BitVec 64 × Nat} : ∀ {ds l : List (BitVec 64 × Nat)},
+    b ∈ ProverX64V3Clmul.KeccakGkr.eraseAll ds l → b ∈ l
+  | [], _, h => h
+  | d :: ds, l, h => List.mem_of_mem_erase (mem_of_mem_eraseAll (ds := ds) (l := l.erase d) h)
+
 /-- The address a `Vec`'s block starts at is the address its drop frees. -/
 theorem vecBlk_map (d : DataMem) (x : BitVec 64) : (vecBlk d x).map (·.1) = vecFree d x := by
   unfold vecBlk vecFree
@@ -617,7 +623,8 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     · exact .inr fun x h _ => .inr (.inr (let ⟨i, hi, e⟩ := hresIn x h; e ▸ ⟨_, res_mem, inRange_add_self hi⟩))
   have hpost : RtPost rt Sr σ σ' (InRegions blocks) st1.data st2.data := hpost
   obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hrt hpost
-    (E := InRegions blocks) hheapB (clim := []) (fun _ h => .inr h) (fun x h _ => hheapB x h) hap
+    (E := InRegions blocks) hheapB (clim := []) (fun _ h => .inr h) (fun x h _ => hheapB x h)
+    (fun b hb => .inl (mem_of_mem_eraseAll (ds := blocks) (by rw [← hlive2]; exact hb))) hap
     (B := RET.dg) (p := 25) (g' := gC [] [] [] env st2.data)
   have hg2 : ∀ j, gC [] [] [] env st2.data j = g j := fun j => by simp [gC]; rfl
   have hso2 := hpost.2.2.2.1

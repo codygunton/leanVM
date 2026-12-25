@@ -397,7 +397,7 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
         (hE _ h)
   obtain ⟨hce, hrt2⟩ := rt_callEffE hpre hSr hA hm hr (List.Subset.refl _) hrt hpost
     (E := InRange (g (E.blkG t)) (16 * (a.leaves t).ones.length)) hE (clim := []) (fun _ h => .inr h)
-    (fun x h _ => hE x h) hap (B := B) (p := 25) (g' := gC [] [] [] env st2.data)
+    (fun x h _ => hE x h) (.erase hlv') hap (B := B) (p := 25) (g' := gC [] [] [] env st2.data)
   have hg2 : ∀ j, gC [] [] [] env st2.data j = g j := fun j => by simp [gC]; rfl
   have hso2 := hpost.2.2.2.1
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
@@ -577,7 +577,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     rw [h0, hst']
     exact (hst.trans rfl).symm
   refine ⟨hpc', hrsp, σ, s.point, s.values, sp, bytes, g 151, (g 150).toNat, hp.run, hb'.df,
-    ⟨hrt.1, hrt.2.1.1, hrt.2.1.2, hlive, ⟨lines, hpr.1.2.2.2.1⟩, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
+    ⟨hrt.1.1, hrt.2.1.1, hrt.2.1.2, hlive, ⟨lines, hpr.1.2.2.2.1⟩, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
     ⟨pv, hP, hprov⟩, hp.res.1, hp.res.2, ?_⟩
   · -- memory: the frame's, `IN_TASK`'s byte restored
     by_cases ht : x = sc.tbs 0 + addrOf inTaskDtpoffLabel

@@ -257,7 +257,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       · exact .inl (hclimW x (.inl h))
       · exact .inl (hclimW x (.inr ⟨h2, h⟩))
       · exact .inr (.inr h))
-    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) hap
+    (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hs) hap
   /- the pool ready after it: `DispAt`'s, with one thread `PoolAt` kept -/
   have hent := RtStep.entry hrt hLi hk0 hs
   /- the workers' array as at the entry after the call, with two threads: `DispAt` keeps it -/
