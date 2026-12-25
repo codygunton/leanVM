@@ -10,22 +10,15 @@ public import ProverX64V3Clmul.Shim.Start.EntryJumpTables
 `StartStatics` (`Shim/Start/Statics.lean`) at the entry, field by field:
 
 - the jump tables: `jumpTables_of_image` (`EntryJumpTables.lean`);
-- `clmul`'s and `keccak_f`'s tables (`startTables_mem`), the width table (`utf8Width_mem`), the pools' bytes
-  (`startPools_mem`), the empty table and its group (`emptyTable_of_image`), the vtable slot of `TABLES`'
+- `clmul`'s and `keccak_f`'s tables (`startTables_mem`), the width table (`utf8Width_mem`), the pools
+  (`startPools_of_image`), the empty table and its group (`emptyTable_of_image`), the vtable slot of `TABLES`'
   initializer (`gPowInitVtable_of_image`): tables of the image (`ImageData`);
 - where they lie: each region is one of the image's (`staticRegions_image`), placed by `EntryCtx.place`;
 - in memory that agrees on their regions: `staticsContent_agree`.
 
-Two facts are not the image's:
-
-- `TABLES` built or not (`GPowTablesAt`), and where its buffers lie (`GPowPlaced`). `TABLES` is a static an
-  earlier call may have built, so `ImageData` does not state its bytes; the end statements' `StaticsOk` does
-  (`gPowPlaced_of_entryImg`);
-- the three pools 16-aligned (`StartPoolsAligned`), which `vmovdqa` needs. The image aligns a table to
-  `tableAlign` of its label, which is `1` for `.LCPI5_0`, `.LCPI22_0` and `.LCPI18_0`.
-
-OPEN: `StartPoolsAligned`. The pinned assembly places the three in `.rodata.cst16`; `tableAlign`
-(`Bridge/ProverAsm/Statement/Tables.lean`) would give it with the three labels in its list for `16`.
+One fact is not the image's: `TABLES` built or not (`GPowTablesAt`), and where its buffers lie (`GPowPlaced`).
+`TABLES` is a static an earlier call may have built, so `ImageData` does not state its bytes; the end
+statements' `StaticsOk` does (`gPowPlaced_of_entryImg`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -134,20 +127,24 @@ end Regions
 
 /-! ## What they hold -/
 
-/-- **The pools are 16-aligned**: `.LCPI5_0`, `.LCPI22_0` and `.LCPI18_0`, read by `vmovdqa`. A fact of the
-link that `ImageData` does not state (the module's docstring). -/
-def StartPoolsAligned [Kraken.Labels] : Prop :=
-  ∀ p ∈ rehashPools ++ insertPools ++ decodeHintPools, (addrOf p.1).toNat % 16 = 0
+/-- The image aligns the pools to 16 (`tableAlign`): `vmovdqa` reads them. -/
+private theorem startPools_align : ∀ p ∈ rehashPools ++ insertPools ++ decodeHintPools,
+    ProverAsm.Statement.tableAlign p.1 = 16 := by
+  decide +kernel
 
 section Content
 
 variable {σ : RtState} {m : MachineData} {stackSize unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {objs₀ : List (BitVec 64 × Nat)}
 
-/-- **The constant pools**, their alignment aside. -/
-theorem startPools_of_image [Kraken.Labels] (hI : ImageData m) (hA : StartPoolsAligned) :
+/-- **The constant pools**: their bytes, 16-aligned. -/
+theorem startPools_of_image [Kraken.Labels] (hI : ImageData m) :
     HashTable.PoolsAt m.dmem (rehashPools ++ insertPools ++ decodeHintPools) :=
-  fun p hp ↦ ⟨(hI.1 _ (startPools_mem hp)).1, hA p hp⟩
+  fun p hp ↦ by
+    have h : (addrOf p.1).toNat % ProverAsm.Statement.tableAlign p.1 = 0 :=
+      (hI.1 _ (startPools_mem hp)).2
+    rw [startPools_align p hp] at h
+    exact ⟨(hI.1 _ (startPools_mem hp)).1, h⟩
 
 /-- **The empty hash table** `start` copies, and its group of sixteen `EMPTY` bytes. -/
 theorem emptyTable_of_image [Kraken.Labels] (hI : ImageData m) : EmptyTableAt m.dmem := by
@@ -167,13 +164,13 @@ theorem gPowInitVtable_of_image [Kraken.Labels] (hI : ImageData m)
     (h.place (inRo_relro (N := 40) (w := 40) hv rfl (by decide) (by decide)).image).noWrap⟩
 
 /-- **What the data hold at the entry**: from the image, but `TABLES`. -/
-theorem staticsContent_of_image [Host] (hI : ImageData m) (hN : RelroNear) (hA : StartPoolsAligned)
+theorem staticsContent_of_image [Host] (hI : ImageData m) (hN : RelroNear)
     (h : EntryCtx σ m stackSize unit R buf cap objs₀) (hG : GPowTablesAt σ m.dmem) :
     StaticsContent σ m.dmem := by
   have J := (jumpTables_of_image hI h.img.1 hN).1
   exact ⟨hG, gPowInitVtable_of_image hI h, fun ts hts t ht ↦ hI.1 t (startTables_mem hts ht).1,
     J.hints, J.decodeHint, J.decodeHintErr, J.rhintDrop, J.decodeOp, J.programNew,
-    hI.1 _ utf8Width_mem, startPools_of_image hI hA, emptyTable_of_image hI⟩
+    hI.1 _ utf8Width_mem, startPools_of_image hI, emptyTable_of_image hI⟩
 
 end Content
 
@@ -310,12 +307,12 @@ theorem gPowPlaced_of_entryImg [Kraken.Labels] {tb cell : BitVec 64} {off : Nat}
       off := fun b hb p hp hc ↦ hO p hc (hB p ⟨b, hb, hp⟩) }
 
 /-- **`StartStatics` at an entry**, for any objects `objs` inside the call's (one may be empty): from the
-image's bytes and place, its relative words near their tables, the pools aligned, and `TABLES`. -/
-theorem startStatics_of_image [Host] (hI : ImageData m) (hN : RelroNear) (hA : StartPoolsAligned)
+image's bytes and place, its relative words near their tables, and `TABLES`. -/
+theorem startStatics_of_image [Host] (hI : ImageData m) (hN : RelroNear)
     (h : EntryCtx σ m stackSize unit R buf cap objs₀) (hG : GPowPlaced σ m stackSize unit R buf cap)
     (hobj : ∀ o ∈ objs, ∀ p, InRange o.1 o.2 p → CallObjects m stackSize unit R buf cap p) :
     StartStatics σ m.dmem (stackRegion m stackSize) objs := by
-  have hc := staticsContent_of_image hI hN hA h hG.tables
+  have hc := staticsContent_of_image hI hN h hG.tables
   have off : ∀ {p}, ¬ CallObjects m stackSize unit R buf cap p →
       ¬ InRange (stackRegion m stackSize).1 (stackRegion m stackSize).2 p ∧
         ∀ o ∈ objs, ¬ InRange o.1 o.2 p := fun hp ↦
@@ -331,10 +328,10 @@ theorem startStatics_of_image [Host] (hI : ImageData m) (hN : RelroNear) (hA : S
       off (hG.off r hr _ (ProverAsm.Runtime.inRange_add hlt))⟩
 
 /-- **`EntryHyp.statics`**, from the end statements' premises on the image (`EntryImg`), the live blocks
-(`RtPre`'s), the stack and the input, and the two open facts of the link. The buffer's capacity may be `0`. -/
+(`RtPre`'s), the stack and the input, and the relative words near their tables (`RelroNear`, open). The
+buffer's capacity may be `0`. -/
 theorem entryStatics_of_image [Host] {c : Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64}
     {off : Nat} {M Lv : BitVec 64 → Prop} (hI : ImageData c.m0) (hN : RelroNear)
-    (hA : StartPoolsAligned)
     (hE : EntryImg tb cell off M Lv (frameSize + c.S) 1 R c.buf c.cap c.σ₀ c.m0)
     (hL : LiveApart c.σ₀ c.m0.dmem) (hs : StackOk c.m0 (frameSize + c.S))
     (hin : ProverAsm.Statement.InputAt R c.m0.dmem c.inp x) :
@@ -342,7 +339,7 @@ theorem entryStatics_of_image [Host] {c : Ctx} {x : ProverAsm.Statement.Input} {
   have h : EntryCtx c.σ₀ c.m0 (frameSize + c.S) 1 R c.buf c.cap [] :=
     ⟨hE.1, hL, hs, fun _ hq ↦ (List.not_mem_nil hq).elim⟩
   rw [← stackRegion_eq c]
-  refine startStatics_of_image hI hN hA h (gPowPlaced_of_entryImg hE) fun o ho p hp ↦ ?_
+  refine startStatics_of_image hI hN h (gPowPlaced_of_entryImg hE) fun o ho p hp ↦ ?_
   unfold Ctx.callObjs at ho
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with rfl | rfl | rfl | rfl
