@@ -370,14 +370,16 @@ def hintLoopBytes (c : Ctx) (p : BitVec 64) : Prop :=
 /-! ## The objects -/
 
 /-- **The taken streams and bytecode counts**: stream `i` at `hs.ptr + 40 i` (`StreamAt`, its
-entries `K.Entries`), the counts' `pcs` words (`u32`), at least one per op. -/
+entries `K.Entries`), the counts' `pcs` words (`u32`), at least one per op; each stream's name on
+the shared reads (`StreamNameIn`), which `Stream::pop`'s failing paths format. -/
 def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
   s.r.streams.size ≤ s.hs.cap.toNat ∧ s.hs.cap.toNat < 2 ^ 63 ∧
     (∀ i (hi : i < s.r.streams.size),
       StreamAt d (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) s.r.streams[i] ∧
       c.K.Entries d (s.ent i) s.r.streams[i]) ∧
     s.pcs ≤ s.hc.cap.toNat ∧ c.plan.prog.size ≤ s.pcs ∧
-    ∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)
+    (∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)) ∧
+    ∀ i < s.r.streams.size, StreamNameIn c.K.reads d (s.hs.ptr + BitVec.ofNat 64 (40 * i))
 
 /-- **The pointers of `pc`'s hint list** in the plan's layout: `at[pc] = j` (one past the list's
 index), the list's hints at `hp` (its word at `0`), its first stream's index `first` (at `16`), its

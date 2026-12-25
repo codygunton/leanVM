@@ -113,7 +113,7 @@ theorem MemFullAt.readMid (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
         (cellAddr_noWrap (hnwP c hcp) hcp) hap hp (hcntIn p h1)
   rw [readMid_of_lt hc]
   refine H.agree_cells hD hE hEp (fun p hf hp h2 ↦ hag p hf (fun h1 ↦ hp (cell_inPages hD hcp
-    (hcntIn p h1))) h2) (fun k hk ↦ ?_) (fun k hk ↦ ?_) (fun k hk ↦ ?_) hmax
+    (hcntIn p h1))) h2) (fun k hk ↦ ?_) (fun k hk ↦ ?_) hmax
   · by_cases he : k = c
     · subst he
       have hy := H.mem.pages.cell k hk
@@ -133,11 +133,6 @@ theorem MemFullAt.readMid (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBytes
   · have := H.fresh k hk
     have hkc : k ≠ c := by omega
     simp only [hkc, ↓reduceIte, this]
-  · by_cases he : k = c
-    · subst he
-      simp only [↓reduceIte] at hk
-      exact absurd hk (by decide)
-    · simp only [he, ↓reduceIte] at hk; exact H.linkedLt k hk
 
 end
 
@@ -250,7 +245,7 @@ theorem MemFullAt.agree_reads (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
       usedLe := hM.usedLe
       counts := hM48 (o := 760) (by decide) (by decide) hM.counts }
     fresh := H.fresh
-    linkedLt := H.linkedLt
+    linksLt := H.linksLt
     linksGen := SegWalk.GenTableAt.agree H.linksGen
       (fun _ _ ↦ by simp [ProverAsm.Runtime.HashTable.enc32, ProverAsm.Runtime.HashTable.u32Bytes])
       (hL696.sub0 (by decide)) tLinks.1 tLinks.2

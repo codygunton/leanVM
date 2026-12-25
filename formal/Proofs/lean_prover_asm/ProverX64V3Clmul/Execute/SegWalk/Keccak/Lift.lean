@@ -326,7 +326,8 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
   · -- An error exit, then the walk's.
     have hscF : ∀ e ∈ errExits, FwFree (exitScratch e) = true := by decide
     have hk2 := EO.toOpEnd.keeps h hfw
-    obtain ⟨σ', h', s'', tb', rs', hk', ks', eb, hstep, hra, hLS, hlr, herr, -, hfresh⟩ := EO.err
+    obtain ⟨σ', h', s'', tb', rs', hk', ks', eb, hstep, hra, hLS, hlr, herr, -, hfresh, hownE⟩ :=
+      EO.err
     obtain ⟨hon, hstp, hebK⟩ := h.of_opStepL (X := fun _ ↦ False)
       (LA := fun p ↦ InRange c.la 24 p) (K := hk.block lanesBytes) (Kr := [])
       (K' := hk'.block lanesBytes) (r' := s.r) (fun _ h ↦ h.elim) (fun _ h ↦ h)
@@ -338,7 +339,7 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
       ⟨rfl, rfl⟩ (fun _ ↦ hLanes hLS) (htk rfl rfl)
     refine (exits_ok hpl e he c _ (c.opc s m) st eb rfl hon hpc herr EO.regs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr⟩ ↦ .inl ⟨fun p hp ↦ ?_,
-        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hE⟩⟩
+        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hE, hownE⟩⟩
     · rw [hfr p (keepB_inFrame hnw (.inl hp))
         (keepB_scratch (hscF e he) hnw (.inl hp))]
       exact hk2 p (.inl hp)

@@ -101,7 +101,7 @@ theorem SegFullAt.of_over (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   have inB : ∀ {b : Region}, b ∈ overBefore h ++ overAfter h → AgreeAt d d' b.1 b.2 :=
     fun hb ↦ hB _ hb
   have hvecs : VecsAgree d d' h.x.linkCtrl h.x.links := fun i hi hf v hv ↦ by
-    obtain ⟨v', hv', hin⟩ := hF.linkVecs i hi hf
+    obtain ⟨v', hv', hin⟩ := hF.linkVecs.mem i hi hf
     rw [vecHdr_unique hv' hv] at hin
     exact vec_agree (fun b hb ↦ hB b (by simp [overAfter, hin b hb])) hv.2.2.2
   have hSc := Scalars.of_full hF

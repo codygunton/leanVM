@@ -112,10 +112,10 @@ theorem segOn_of_segWalkPre (H : SegWalkPre K rt S σ plan x stop pg pgt ga n bl
     obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hz
     rw [walkConsts, List.mem_append] at hr
     rcases hr with hr | hr
-    · have h0 : r.2 ∈ [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 272, 192, 24, 32, 8, 8,
-          8, 8, 8] := List.mem_map_of_mem (f := Prod.snd) hr
-      exact (by decide : ∀ z ∈ [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 272, 192, 24, 32,
-        8, 8, 8, 8, 8], 0 < z) _ h0
+    · have h0 : r.2 ∈ [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 16, 16, 272, 192, 24,
+          32, 8, 8, 8, 8, 8] := List.mem_map_of_mem (f := Prod.snd) hr
+      exact (by decide : ∀ z ∈ [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 16, 16, 272,
+        192, 24, 32, 8, 8, 8, 8, 8], 0 < z) _ h0
     · exact errConstRegion_pos r hr
   -- a region of the read-only data the walk's callees read is apart from the machine's regions
   have ro : ∀ c ∈ walkConsts, ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c.1 c.2 r.1 r.2 :=

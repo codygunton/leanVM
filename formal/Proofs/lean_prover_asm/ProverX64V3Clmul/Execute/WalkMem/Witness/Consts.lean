@@ -95,6 +95,24 @@ theorem tableDataAt_pv {k : Nat} (hk : k < 6) {t : Label × List UInt8}
   refine ⟨bytesAt_wmem (by rw [e]; simp only [pvAddr, roAddr, roBase]; omega) fun i hi ↦ ?_, hal⟩
   rw [e, byteAt_pv hk (by omega), ht, getD_of_lt _ hi]
 
+/-- **`linkSecs`' pool `k`** at `linkAddr k`: its bytes (`linkBytes`), 16-aligned. -/
+theorem linkPool_w {k : Nat} (hk : k < 3) {bs : List UInt8} (hb : linkBytes.getD k [] = bs)
+    (hl : bs.length ≤ 0x40) :
+    BytesAt wmem (BitVec.ofNat 64 (linkAddr k)) bs ∧
+      (BitVec.ofNat 64 (linkAddr k)).toNat % 16 = 0 := by
+  have e : (BitVec.ofNat 64 (linkAddr k)).toNat = linkAddr k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [linkAddr, srAddr, roAddr, roBase]; omega)]
+  refine ⟨bytesAt_wmem (by rw [e]; simp only [linkAddr, srAddr, roAddr, roBase]; omega) fun i hi ↦ ?_,
+    by rw [e]; simp only [linkAddr, srAddr, roAddr, roBase]; omega⟩
+  rw [e, show linkAddr k + i = roAddr 9 + (0x400 + 0x40 * (20 + k) + i) by
+      simp only [linkAddr, srAddr]; omega,
+    byteAt_ro (by decide) (by omega), roByte_9, pvByte, ite_eq_left (by omega),
+    ite_eq_left (by omega), show (0x400 + 0x40 * (20 + k) + i - 0x400) / 0x40 = 20 + k by omega,
+    show (0x400 + 0x40 * (20 + k) + i - 0x400) % 0x40 = i by omega, srByte,
+    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_left (by omega), Nat.add_sub_cancel_left, hb, getD_of_lt _ hi]
+
 /-! ## The jump tables -/
 
 /-- **The jump tables**, the code placed at `k`. -/
@@ -118,7 +136,7 @@ theorem cells_lt : ∀ c < 17, (keccakCells.getD c (0, 0)).1 < 256 ^ 8 ∧
 
 /-- **The walk's own read-only data.** -/
 theorem walkConsts : WalkConsts wmem := by
-  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_, fun t ht ↦ ?_⟩⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_, fun t ht ↦ ?_⟩, fun p hp ↦ ?_⟩
   · rw [addr_lcpi1]
     exact bytesAt_sec (by decide) (by decide) fun i _ ↦ roByte_spill (.inl rfl)
   · rw [addr_lcpi1]; decide
@@ -154,6 +172,13 @@ theorem walkConsts : WalkConsts wmem := by
     · exact tableDataAt_pv (k := 3) (by decide) rfl addr_pv3 (by decide) (by decide +kernel)
     · exact tableDataAt_pv (k := 4) (by decide) rfl addr_pv4 (by decide) (by decide +kernel)
     · exact tableDataAt_pv (k := 5) (by decide) rfl addr_pv5 (by decide) (by decide +kernel)
+  · simp only [memLinkPools, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · show BytesAt wmem (addrOf memLinkPoolLabel) _ ∧ (addrOf memLinkPoolLabel).toNat % 16 = 0
+      rw [addr_memLinkPool]; exact linkPool_w (k := 0) (by decide) rfl (by decide)
+    · show BytesAt wmem (addrOf HashTable.linksPoolLabel) _ ∧
+        (addrOf HashTable.linksPoolLabel).toNat % 16 = 0
+      rw [addr_linksRehashPool]; exact linkPool_w (k := 1) (by decide) rfl (by decide)
 
 /-! ## The hints' callees' constants -/
 
@@ -269,18 +294,27 @@ theorem inSec_pv {k n : Nat} (hk : k < 6) (hn : n ≤ 0x20) :
   simp only [pvAddr, roAddr, roBase, BitVec.toNat_ofNat]
   omega
 
+/-- `linkSecs`' pool `k` lies in section `9`'s slot. -/
+theorem inSec_link {k n : Nat} (hk : k < 3) (hn : n ≤ 0x40) :
+    InSec 9 (BitVec.ofNat 64 (linkAddr k), n) := by
+  unfold InSec
+  simp only [linkAddr, srAddr, roAddr, roBase, BitVec.toNat_ofNat]
+  omega
+
 /-- The walk's read-only data in sections `0` to `9`. -/
 theorem roData_sec : ∀ r ∈ roData, ∃ j < 10, InSec j r := by
   intro r hr
   simp only [roData, keccakRoLabels_eq, List.mem_append, List.mem_map, List.mem_range,
     List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with ((⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩)
+  rcases hr with ((⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩)
   · have : jtSize t ≤ 16 := by match t, ht with | 0, _ | 1, _ | 2, _ => decide
     exact ⟨t, by omega, by rw [addr_jt ht]; exact inSec_at (by omega) (by omega)⟩
   · exact ⟨3, by decide, by rw [addr_names]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨4, by decide, by rw [addr_namesRel]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨5, by decide, by rw [addr_lcpi0]; exact inSec_at (by decide) (by decide)⟩
   · exact ⟨6, by decide, by rw [addr_lcpi1]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨9, by decide, by rw [addr_memLinkPool]; exact inSec_link (by decide) (by decide)⟩
+  · exact ⟨9, by decide, by rw [addr_linksRehashPool]; exact inSec_link (by decide) (by decide)⟩
   · rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact ⟨7, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
     · exact ⟨8, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩

@@ -274,6 +274,16 @@ theorem addr_fmtDigits : addrOf fmtDigitsLabel = BitVec.ofNat 64 (fmtAddr 0) :=
 theorem addr_strWriteVt : addrOf strWriteVtLabel = BitVec.ofNat 64 (fmtAddr 1) :=
   host_sec (i := 64) (by decide)
 
+/-! ## `Mem::link`'s pool, the links' and the overlay's `reserve_rehash`'s -/
+
+theorem addr_memLinkPool : addrOf memLinkPoolLabel = BitVec.ofNat 64 (linkAddr 0) :=
+  host_sec (i := 65) (by decide)
+theorem addr_linksRehashPool :
+    addrOf HashTable.linksPoolLabel = BitVec.ofNat 64 (linkAddr 1) :=
+  host_sec (i := 66) (by decide)
+theorem addr_overRehashPool : addrOf SegWalk.overRehashPoolLabel = BitVec.ofNat 64 (linkAddr 2) :=
+  host_sec (i := 67) (by decide)
+
 /-- The fixups' trampoline is placed. -/
 theorem host_placedFix : ∃ k, Placed ExecuteRunClosure02.code k :=
   (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)

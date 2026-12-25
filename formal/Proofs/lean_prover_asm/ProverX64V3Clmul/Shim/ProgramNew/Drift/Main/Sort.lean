@@ -139,7 +139,14 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InV m0 a ∨ InBuf σ0 m0 σ a ∨
       (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σ', ys, hpost, hlive, hno, hys, hperm, hdf2, hh2⟩
+  intro st2 ⟨ys, hpost, hys, hperm, hdf2, hh2⟩
+  have hno : ∀ p, SlScr st1.data xs.length p → ¬σ.own p := fun p h => by
+    rcases h with h | h
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Bus.X64.LayoutOf.StackOffsets.inRange_elim h
+      rw [hrdi]; exact hvo.2 i hi
+    · rw [hrdx, hrcx] at h
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Bus.X64.LayoutOf.StackOffsets.inRange_elim h
+      exact hso.2 i hi
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_, hk2, hpost.1.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -147,7 +154,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => (h : False).elim),
     hdf2, h20, ⟨ys, hperm, by rw [← hrdi]; exact hys⟩,
-    (hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide))).trans hh2, σ',
+    (hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide))).trans hh2, σ,
     ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
   · -- the footprint
     rcases h with h | h | h | h
@@ -184,8 +191,8 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
     · exact absurd h (hno a h')
   · -- the scratch after the call
     rcases hscr with ⟨h1, e23, e21, hl⟩ | ⟨h1, e21, h0, hl, hnb⟩
-    · exact .inl ⟨h1, e23, e21, hlive.trans hl⟩
-    · refine .inr ⟨h1, e21, h0, hlive.trans hl, ?_⟩
+    · exact .inl ⟨h1, e23, e21, hl⟩
+    · refine .inr ⟨h1, e21, h0, hl, ?_⟩
       have hnb2 := hnb.kept (hk1.trans hk2)
       refine ⟨hnb2.1, hnb2.2.1, fun i hi => ⟨(hnb2.2.2 i hi).1, fun ho => hno _ (.inr ?_) ho⟩⟩
       rw [hrdx, hrcx, e21]

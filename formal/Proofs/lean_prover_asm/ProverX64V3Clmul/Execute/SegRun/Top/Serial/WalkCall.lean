@@ -59,7 +59,7 @@ end
 
 /-! ## The stacks as numbers -/
 
-section
+public section
 variable [Kraken.Labels] {c : Ctx}
 
 theorem virt_rsp (d : DataMem) : rspOf (c.virt d) = rspOf c.m0 := rfl
@@ -237,7 +237,7 @@ end
 
 /-! ## Bytes of the frame and of the stack -/
 
-section
+public section
 variable [Kraken.Labels] {c : Ctx} (hn : Nums c)
 include hn
 
@@ -278,7 +278,7 @@ end
 
 /-! ## What the walk writes -/
 
-section
+public section
 variable [Kraken.Labels] {c : Ctx}
 
 /-- **The walk's writes at the call**: the result in the frame, or what `segments::run`'s own
@@ -312,7 +312,7 @@ theorem mem4 : d ∈ [a, b, c, d, e] ++ l := by simp
 theorem mem5 : e ∈ [a, b, c, d, e] ++ l := by simp
 end
 
-section
+public section
 variable [Host] {c : Ctx}
 
 /-- **`walk::<Mem>`'s precondition at a call from `segments::run`**: `SegRunPre` for the objects'

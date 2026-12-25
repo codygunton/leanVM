@@ -14,7 +14,7 @@ at the ghost `51`, `len` (the ghost `52`) of them, `B` the ghost `73`:
   frame's word `176`;
 - `BFill`: `B`'s first `m` entries hold the streams' words at `40 i + 32` (`StreamAt.next`);
 - `StrWin`: the streams' `Vec`'s block, of the function's, apart from output `j`'s bytes (from
-  `HeadB.strWin` and `StreamsOff`, that block not the outputs' block);
+  `HeadB.strWin` and `HeadB.strOff`, that block not the outputs' block);
 - `LoopB`: the loops' invariant; `VecB16P`, `VecB4P`, `OneBP` at `cVecB16`, `cVecB4`, `cOneB`,
   with the windows (ghosts `46`, `47`) at stream `i` and entry `i`; `CmpBP` at `cCmp`;
 - `LoopB.step`, `LoopB.congr`, `LoopB.cmp`: a leaf's entries, the ghosts across an edge, the end;
@@ -190,7 +190,7 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
   refine ⟨hso0.write (W := InRange b N) (fun x hx ↦ .inr ⟨(b, N),
       List.mem_append_right _ (List.mem_append_left _ hbx), hx⟩) hso hk, ?_, hH.pass, hH.passE,
     ?_, ⟨hH.env.1.agree hk agR, hH.env.2.agree hk agA⟩, hH.fit, ?_, ?_, ?_, ?_, hH.ownLive, hH.disj,
-    ?_⟩
+    ?_, ?_⟩
   · -- the saved words
     exact saved_of_frame (fun hw hon _ ↦ fw hw hon) hH.saved
   · -- the slots
@@ -219,7 +219,7 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
         d.get? x = d0.get? x := fun i hi x hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact agLive _ (List.mem_append_right _ hob) x hx
-      · exact inOwn _ (hobl i hi) x hx
+      · exact inOwn _ (hobl.sub i hi) x hx
       · exact agK x (.inl hx)
       · exact agK x (.inr hx)
     have agO : ∀ x, ObjsFoot c tb d0 bl x → d.get? x = d0.get? x := fun x hx ↦ by
@@ -236,7 +236,8 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
           (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hBlive))) a1
           (hnwO _ (List.mem_append_right _ hbx)) hx hin
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.agree hk agO, fun i g hg ↦ ?_,
-      hob, hobl, fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
+      hob, OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) inOwn,
+      fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by
       by_contra hn
@@ -251,6 +252,11 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
         (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
+  · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
+    obtain ⟨_, _, _, _, _, _, -, -, hg, -, -, -, -, hob, -, h24, -, -, -, -⟩ := hH.model
+    exact StreamsOff.agree hH.strOff (fa (o := 24) (k := 8) (by omega))
+      (fa (o := 16) (k := 8) (by omega)) h24 (List.getElem?_eq_some_iff.mp hg).1
+      fun x hx ↦ agLive _ (List.mem_append_right _ hob) x hx
 
 /-- **The loops' facts across `B`'s writes**: with `B = (b, N)` last of the extra blocks after
 `end`'s `ab`, `HeadB` (`HeadB.keep`), `end`'s block (`AEnd.agree`: the frame and `ab` are apart
@@ -367,28 +373,17 @@ blocks `own`, apart from output `j`'s `584` bytes at `o`. -/
 @[expose] def StrWin (own : List Region) (o sp : BitVec 64) (len : Nat) : Prop :=
   ∃ N, (sp, N) ∈ own ∧ 40 * len ≤ N ∧ Apart sp N o 584
 
-/-- **Output `j`'s streams' block is not the outputs' block** (memory `d`; the outputs' base and
-count at the frame's words `24` and `16`, as `HeadA.pred`'s last conjunct for the prediction's
-blocks): an internal fact of the cuts the merge's window over the streams needs. Its producer is
-the segments' launch (output `j`'s run's `Vec` is allocated by its worker while the outputs' block
-is live, so it is a different block), through part (d) (`Ran` to `MergeHead 0`) and part (e)
-(`MergeHead (j+1)`), as for `MergeHead.pred`; open until `MergeHead` carries it. -/
-@[expose] def StreamsOff [Kraken.Labels] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
-  ∀ (ob : BitVec 64) (L : Nat) (hs : VecHdr) (len : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
-    WordAt d (c.R + 16#64) 8 L → VecHdrAt d (slot ob j) hs len →
-    ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)
-
 section
 variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
   {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {tb : Option GPowHdr}
   {lines : Nat → BitVec 64 × Nat}
 
-/-- **`StrWin` from `HeadB`** (memory `d`) and `StreamsOff`: output `j` at `o` (the frame's word
-`176`), its streams' pointer `sp` and count `len > 0` (its words `8`, `16`); the streams' `Vec`'s
-block is one of output `j`'s (`WalkKit.heap_streams`), so the function's, of at least `40 len`
-bytes, not the outputs' block (`StreamsOff`), so apart from it. -/
+/-- **`StrWin` from `HeadB`** (memory `d`): output `j` at `o` (the frame's word `176`), its
+streams' pointer `sp` and count `len > 0` (its words `8`, `16`); the streams' `Vec`'s block is
+one of output `j`'s (`WalkKit.heap_streams`), so the function's, of at least `40 len` bytes, not
+the outputs' block (`HeadB.strOff`), so apart from it. -/
 theorem HeadB.strWin {σ : RtState} {xb : List Region} {d : DataMem}
-    (hH : HeadB c s t yp p n j es' bl own xb σ tb d) (hSO : StreamsOff c j d) {o sp : BitVec 64}
+    (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o sp : BitVec 64}
     {len : Nat} (hlen : 0 < len) (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (h8 : WordAt d (o + 8#64) 8 sp.toNat) (h16 : WordAt d (o + 16#64) 8 len) :
     StrWin own o sp len := by
@@ -416,8 +411,8 @@ theorem HeadB.strWin {σ : RtState} {xb : List Region} {d : DataMem}
   have hmem : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ x.streams.block 40 := by
     rw [VecHdr.block, ite_eq_right hcap]
     exact List.mem_singleton_self _
-  have hK : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := hobl j hj (hblk _ hmem)
-  have hne := hSO ob gs.length x.streams gj.1.streams.size h24 h16' hv0 _ hmem
+  have hK : (x.streams.ptr, 40 * x.streams.cap.toNat) ∈ own := hobl.sub j hj (hblk _ hmem)
+  have hne := hH.strOff.1 ob gs.length x.streams gj.1.streams.size h24 h16' hv0 _ hmem
   have hpw2 := List.pairwise_append.mp (List.pairwise_append.mp hH.objs.1.2).1
   have hap := pairwise_apart hpw2.2.1 hK hob hne
   have nwO : NoWrap ob (outBytes * gs.length) :=

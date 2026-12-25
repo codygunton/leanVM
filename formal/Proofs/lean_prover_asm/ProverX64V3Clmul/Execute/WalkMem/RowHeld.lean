@@ -433,7 +433,8 @@ theorem Step.of_same {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept 
     Step c s s' [] m m' := by
   have hr := Step.refl h
   have ht : Hints.tableNew s.tb s'.tb = [] := by rw [htb]; cases s.tb <;> rfl
-  refine ⟨?_, ?_, fun b hb' ↦ .inl ?_, htb ▸ hr.table, hg, fun h0 ↦ by rw [hhm] at h0 ⊢; exact ⟨h0, rfl⟩⟩
+  refine ⟨?_, ?_, fun b hb' ↦ .inl ?_, htb ▸ hr.table, hg, fun h0 ↦ by rw [hhm] at h0 ⊢; exact ⟨h0, rfl⟩,
+    fun _ hb ↦ absurd hb List.not_mem_nil⟩
   · rw [hσ]
     exact (h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
       (fun p hp ↦ .inl hp) fun p hp ↦ hp

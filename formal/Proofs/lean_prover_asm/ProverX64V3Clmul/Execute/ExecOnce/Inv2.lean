@@ -189,13 +189,17 @@ structure PEnd (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : Bit
   cap : (hs = [] ∧ g 34 = 8#64 ∧ g 35 = 0#64) ∨ (hs ≠ [] ∧ g 35 = BitVec.ofNat 64 hs.length)
   evTab : hs ≠ [] → EvTab nc hs.length g
 
+/-- **The chunks' block and the table's are apart**, `n` chunks (the table a block when `nc ≠ 0`). -/
+def ChTab (nc n : Nat) (g : Nat → BitVec 64) : Prop :=
+  n ≠ 0 → nc ≠ 0 → Apart (g 48) (56 * n) (g 32) (4 * nc)
+
 /-- **After `malloc(56 ⌈h / 1024⌉)`** (`mr2`): its result (ghost 48), the chunks (ghost 49). -/
 structure PMr2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop extends PEnd c nc hs ctrl N g d where
   ne : hs ≠ []
   g49 : g 49 = BitVec.ofNat 64 ((hs.length + 1023) / 1024)
   blk : g 48 ≠ 0 → ∃ σ' bl, c.fr.RtNow σ' ((g 48, 56 * ((hs.length + 1023) / 1024)) ::
-    (g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl
+    (g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl ∧ ChTab nc ((hs.length + 1023) / 1024) g
 
 /-- **At `p231`**: the chunks' buffer (ghost 48) and count (49), R14's low byte `1` exactly when
 there is no chunk (ghost 50); the function's blocks the chunks', the events' and the table's. -/
@@ -204,6 +208,7 @@ structure P231 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : Bit
   g49 : g 49 = BitVec.ofNat 64 ((hs.length + 1023) / 1024)
   chunks : ((hs.length + 1023) / 1024 = 0 ∧ g 48 = 8#64 ∧ (g 50).toNat % 256 = 1) ∨
     ((hs.length + 1023) / 1024 ≠ 0 ∧ (g 50).toNat % 256 = 0)
+  chTab : ChTab nc ((hs.length + 1023) / 1024) g
   rt : ∃ σ' bl, c.fr.RtNow σ' (chBlk ((hs.length + 1023) / 1024) g ++ evBlk hs.length g ++ bl) d ∧
     TabBlk nc g bl
 

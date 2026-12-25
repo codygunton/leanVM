@@ -37,9 +37,9 @@ open ProverX64V3Clmul.Execute.WalkMem (PlanHdr PlanAt)
 
 /-- **What `walk::<Segment>`'s precondition opens at the entry `m`**: the plan's layout `ph`
 (`SharedLaws.shared_plan`), the g-power table's header `gh` (`shared_gpow`), `TABLE`'s state `tb`
-(`SegWalkPre.table`'s), the run's taken streams `hs` (entries `es`) and counts `hc` (`pcs` of
-them) (`ObjsAt.run`), the segment's tables `h`, the rows `rs` and the steps' blocks `lb`
-(`HeapLaws.heap_open`), with their facts. -/
+(`SegWalkPre.table`'s), the run's taken streams `hs` (entries `es`, names `SegWalkPre.names`) and
+counts `hc` (`pcs` of them) (`ObjsAt.run`), the segment's tables `h`, the rows `rs` and the steps'
+blocks `lb` (`HeapLaws.heap_open`), with their facts. -/
 structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ : RtState)
     (plan : Plan) (x : WalkState GPow × SegOut) (pg : Nat → BitVec 64) (pgt ga : BitVec 64)
     (n : Nat) (bl : List Region) (m : MachineData) where
@@ -69,6 +69,8 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
     ∀ p, TableMem tb p → ¬ WalkT m bl x.2.2.1 pg pgt n p
   run : RunAt m.dmem (reg m .rcx) hs es hc pcs x.2.1
   entries : ∀ i (hi : i < x.2.1.streams.size), K.Entries m.dmem (es i) x.2.1.streams[i]
+  names : ∀ i < x.2.1.streams.size,
+    StreamNameIn K.reads m.dmem (hs.ptr + BitVec.ofNat 64 (40 * i))
   hsCap : hs.cap.toNat < 2 ^ 63
   seg : SegAt m.dmem (reg m .rdx) h.x x.2.2.1
   parts : HeapParts LK m.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) x.2.2.1 x.2.2.2 h.x h rs lb
@@ -119,6 +121,7 @@ theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
       table := htab
       run := hrun
       entries := hent
+      names := P.names hs es hc pcs hrun
       hsCap := hcap
       seg := hseg
       parts := hparts'

@@ -29,9 +29,12 @@ The frame's words (region `0`, the code's `o(%rsp)` at `o + 8`; run P1j to P1n,
   growth at `720`; `hint_streams` at `216` (capacity 69, buffer 70, length 66); `printing` at `416`
   (67); the part's names' capacity at `440` (71); the witness's bytes `48 len` at `792`.
 
+A part's window (region 12) is born: the parts' buffer is a block of the function's.
+
 The cuts:
 - `post` (381): RBX the parts (49), RBP `k` (43), R13 `n`; its walk sets the empty `Vec`s and
-  `stream_of` and tests `4 k` (`handle_error` at 405 on an overflow, an allocation failure's stop);
+  `stream_of` and tests `4 k` (`handle_error` at 405 with RDI zero on a capacity overflow, an internal panic
+  and no allocation failure: to be shown dead from `4 k ≤ 2^63 - 4`);
 - `al4` (407): `k = 0` to `p451` with the dangling `4`, else `malloc(4 k)` (413);
 - `hsRet` (414): `malloc`'s result (53); null to `handle_error` (405 by `.LExecuteExecuteOnce_606`);
 - `p451` (451): `hint_streams` (capacity 54, buffer 53); no part to `c893`, else `p470`;
@@ -165,6 +168,7 @@ def p470 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- FxHash's multiplier `0x9e3779b97f4a7c15`. -/
 def fxK : Sym := .lit 11400714819323198485
@@ -201,6 +205,7 @@ def lp79 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- The loop's words without the part's and the caches the paths without a part skip. -/
 def lpBase : List Write :=
@@ -235,6 +240,7 @@ def c910 : Cut2 where
   labels := labels2
   ro := ro2 ++ [12]
   dirty := lim0
+  born := [12]
 
 /-- `.LExecuteExecuteOnce_146` (916): after the names' buffer's `free`. -/
 def c916 : Cut2 := { c910 with i := 916, ret := 922 }

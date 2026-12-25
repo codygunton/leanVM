@@ -93,11 +93,16 @@ def workerBytes : List (List UInt8) :=
   SegRun.workerConsts.map (·.2) ++ [SegWalk.poolBytes, SegWalk.poolBytes, List.replicate 32 0] ++
     SegWalk.cachePools.map (·.2) ++ SegWalk.segConsts.map (·.2)
 
+/-- `linkSecs`' pools' bytes. -/
+def linkBytes : List (List UInt8) :=
+  [SegWalk.poolBytes, List.replicate 16 HashTable.ctrlDeleted,
+    List.replicate 16 HashTable.ctrlDeleted]
+
 /-- `srSecs`' object `k`'s byte `o` (`srAddr`): the segment worker's job vtable (no drop, size `8`,
 align `8`, `call_once` the shim, `call_mut` and `call` the worker), the `call` words of the fixups'
 and the counts' jobs' vtables, the fixups' jump table's offsets (`fixJtVal`), `runRoData`, the
 `call` words of `RowSet::append`'s vtables (`appendVts`: their tables' trampolines); `0` for
-`IN_TASK`'s TLS descriptor. -/
+`IN_TASK`'s TLS descriptor; from `20`, `linkSecs`' pools (`linkBytes`). -/
 def srByte (k o : Nat) : UInt8 :=
   if k = 0 then
     (if o < 8 then 0 else if o < 24 then wb 8 (o % 8)
@@ -112,6 +117,7 @@ def srByte (k o : Nat) : UInt8 :=
   else if k < 13 then
     (if 40 ≤ o then wb (Kraken.label! (appendVts.getD (k - 7) ("", .drow)).2.trampoline).toBitVec.toNat
       (o - 40) else 0)
+  else if 20 ≤ k then (linkBytes.getD (k - 20) []).getD o 0
   else 0
 
 /-- Section `9`'s slot past the absent cell's 24 zero bytes: from `0x100`, `place_value`'s pools
@@ -170,10 +176,10 @@ def pageWords : List (Nat × Nat) :=
 def pageByte (q : Nat) : UInt8 := if q < 64 then wordsByte pageWords q else 0
 
 /-- The nonzero words of blocks `6` to `10`, by heap offset: the page table's pointer, the links'
-bucket `1` (key `1`, its `Vec<u32>`'s capacity, pointer and length), the link (cell `2`), the
+bucket `1` (key `1`, its `Vec<u32>`'s capacity, pointer and length), the link (cell `1`), the
 unwritten read (cell `1`), the stream's entries' slice (pointer and length; its cursor `0`). -/
 def blkWords : List (Nat × Nat) :=
-  [(0xC20, blkAddr 11), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 2),
+  [(0xC20, blkAddr 11), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 1),
     (0x1220, 1), (0x1430, entA), (0x1438, 1)]
 
 /-- The heap's byte `o`: the bump word, the page, each block's size word below it, the strides' one

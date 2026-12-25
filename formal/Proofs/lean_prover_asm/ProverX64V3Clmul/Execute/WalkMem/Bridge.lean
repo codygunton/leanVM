@@ -507,7 +507,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
       d'.get? p = d.get? p := fun hl p hp ↦ hag p (.inr (.inl (inRegions_mono hl hp)))
   have hsub : ∀ {o N : Nat} {p : BitVec 64}, o + N ≤ 744 → InRange (a + BitVec.ofNat 64 o) N p →
       d'.get? p = d.get? p := fun hN hp ↦ hA _ (inRange_sub hN hp)
-  obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinked, hgen,
+  obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinksLt, hgen,
     hpt, ⟨lvh, hlvh, hlv⟩⟩ := H
   have hlv' : ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 → ∃ v : VecHdr,
       VecHdrAt d (linkBucket hm.ctrl i + 8#64) v (hm.t.val i).length ∧ ∀ b ∈ v.block 4, b ∈ hm.lv :=
@@ -525,7 +525,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
     WordAt.of_agreeIn (o := 736) hused (by decide) hA, hle,
     wordAt_of_agree0 hcounts (le_refl _) fun p hp ↦ hag p (.inl (.inr hp))⟩, hg.of_agree fun p hp ↦ ?_, hinv,
     ⟨VecHdrAt.of_agree hrd fun p hp ↦ hsub (o := 24) (by decide) hp,
-      fun i hi ↦ (hrds i hi).of_agree fun j hj ↦ ?_⟩, hfresh, hlinked,
+      fun i hi ↦ (hrds i hi).of_agree fun j hj ↦ ?_⟩, hfresh, hlinksLt,
     genTableAt_of_agree hgen (fun p hp ↦ hsub (o := 696) (by decide) hp)
       (fun p hp ↦ hag p (.inr (.inr (.inl hp)))) hbk, hpt,
     ⟨lvh, hlvh, fun i hi hf ↦ ⟨VecHdrAt.of_agree (hlv i hi hf).1 fun p hp ↦ hbk p ⟨i, hi, hf,
@@ -586,14 +586,20 @@ theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k) (hk : Kept d d')
 /-- **The walk's constants stay** where memory agrees on the read-only data. -/
 theorem walkConsts_of_agree [Kraken.Labels] (h : WalkConsts d)
     (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) : WalkConsts d' := by
-  obtain ⟨h1, a1, h0, a0, hk⟩ := h
+  obtain ⟨h1, a1, h0, a0, hk, hp⟩ := h
   have hb : ∀ {l : Label} {bs : List UInt8}, (addrOf l, 16) ∈ roData → bs.length = 16 →
       BytesAt d (addrOf l) bs → BytesAt d' (addrOf l) bs := fun hq hl hb ↦
     ProverX64V3Clmul.Hints.BytesAt.of_agree hb fun i hi ↦ hag _ ⟨_, hq, inRange_off0 (by omega)⟩
   refine ⟨hb (by simp [roData]) rfl h1, a1, hb (by simp [roData]) rfl h0, a0,
-    keccakConsts_of_agree hk fun o ho i hi ↦ hag _ ⟨(addrOf o.1, o.2), ?_, inRange_off0 hi⟩⟩
-  simp only [roData, List.mem_append, List.mem_map]
-  exact .inr ⟨_, ho, rfl⟩
+    keccakConsts_of_agree hk fun o ho i hi ↦ hag _ ⟨(addrOf o.1, o.2), ?_, inRange_off0 hi⟩,
+    fun p hpm ↦ ⟨?_, (hp p hpm).2⟩⟩
+  · simp only [roData, List.mem_append, List.mem_map]
+    exact .inr ⟨_, ho, rfl⟩
+  · have hpb := (hp p hpm).1
+    simp only [memLinkPools, List.mem_cons, List.not_mem_nil, or_false] at hpm
+    rcases hpm with rfl | rfl
+    · exact hb (l := memLinkPoolLabel) (by simp [roData]) rfl hpb
+    · exact hb (l := ProverAsm.Runtime.HashTable.linksPoolLabel) (by simp [roData]) rfl hpb
 
 
 /-- A byte of element `i < cap` of a `Vec`'s elements is in its block. -/
@@ -703,7 +709,8 @@ theorem takenAt_of_agree (h : TakenAt c s d)
   obtain ⟨hsz, hst, hpc, hpl, hcnt⟩ := h
   refine ⟨hsz, fun i hi ↦ ⟨streamAt_of_agree (hst i hi).1 fun p hp ↦
       hag p (.inl (VecHdr.inBlock_of (by omega) hp)),
-    c.K.entries_frame _ _ _ _ (hst i hi).2 fun p hp ↦ hag p (.inr (.inr hp))⟩, hpc, hpl,
+    c.K.entries_frame _ _ _ _ (hst i hi).2.1 fun p hp ↦ hag p (.inr (.inr hp)),
+    (hst i hi).2.2.agree fun p hp ↦ hag p (.inl (VecHdr.inBlock_of (by omega) hp))⟩, hpc, hpl,
     fun i hi ↦ (hcnt i hi).of_agree fun j hj ↦ hag _ (.inr (.inl (VecHdr.inBlock (by omega) hj)))⟩
 
 omit [Host] in

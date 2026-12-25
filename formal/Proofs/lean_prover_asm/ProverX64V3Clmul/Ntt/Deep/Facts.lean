@@ -122,14 +122,21 @@ theorem Ok.stk_safe {p : BitVec 64} (hp : x.Stk p) : Safe x.σ0 x.T x.lines x.m0
 theorem Ok.stk_got {p : BitVec 64} (hp : x.Stk p) : GotApart p 1 :=
   hp.elim (fun h ↦ (hx.offRt p (.inr (hx.scratch_ret h))).2.1) fun h ↦ hx.cellGot.at_byte h
 
-/-- **The job's regions and the window are `Safe`.** -/
-theorem Ok.jb_safe {p : BitVec 64} (hp : InRegions (x.rs ++ [x.win]) p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p := by
+/-- **The job's regions and the window are `Safe`**, up to the tables' bytes among the sink's (`Jw`). -/
+theorem Ok.jb_safe {p : BitVec 64} (hp : InRegions (x.rs ++ [x.win]) p) : Safe x.σ0 x.T x.lines x.m0 x.Jw x.H p := by
   have hor := hx.offRt p (.inl (.inl hp))
   have hi := DArgs.inv_iff.mp hx.inv
-  refine ⟨fun ⟨hs, hj⟩ ↦ ?_, hor.1, ?_, fun b hb hin ↦ ?_, fun i hi' hin ↦ hor.2.2 i hi' (.inr hin)⟩
+  refine ⟨fun ⟨⟨hs, hj⟩, hnt⟩ ↦ ?_, hor.1, ?_, fun b hb hin ↦ ?_, fun i hi' hin ↦ hor.2.2 i hi' (.inr hin)⟩
   · cases hss : x.sink with
     | none => rw [hss] at hs; cases hs
-    | some s => exact (hx.ctx hss).1.apart p hp hj
+    | some s =>
+      refine (hx.ctx hss).1.apart p ?_ hj
+      obtain ⟨r, hr, hin⟩ := hp
+      rcases List.mem_append.mp hr with hr | hr
+      · rcases DArgs.mem_rs_split hr with ht | hr
+        · exact absurd ⟨r, ht, hin⟩ hnt
+        · exact ⟨r, List.mem_append_left _ hr, hin⟩
+      · exact ⟨r, List.mem_append_right _ hr, hin⟩
   · obtain ⟨r, hr, hin⟩ := hp
     rcases List.mem_append.mp hr with hr | hr
     · exact hi.1.rs_mapped ⟨r, hr, hin⟩
@@ -144,7 +151,18 @@ theorem Ok.jb_safe {p : BitVec 64} (hp : InRegions (x.rs ++ [x.win]) p) : Safe x
       obtain ⟨e, hlt⟩ := inRange_base hin
       exact hi.2.2 s (by rw [hss]; rfl) b hb _ hlt (by rw [e]; exact hp)
 
+/-- **The window is `Safe`.** -/
+theorem Ok.win_safe {p : BitVec 64} (hp : InRange x.w (8 * x.len) p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p :=
+  have h := hx.jb_safe (win_mem hp)
+  ⟨fun hj ↦ h.1 ⟨hj, fun ⟨r, hr, hin⟩ ↦ hx.winApart p ⟨r, DArgs.tables_sub hr, hin⟩ hp⟩, h.2⟩
+
 end
+
+omit [Host] in
+/-- A `Safe` byte off fewer of the sink's bytes. -/
+theorem safe_jw [Kraken.Labels] {p : BitVec 64} (h : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p) :
+    Safe x.σ0 x.T x.lines x.m0 x.Jw x.H p :=
+  ⟨fun hj ↦ h.1 hj.1, h.2⟩
 
 end DCtx
 

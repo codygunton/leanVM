@@ -100,8 +100,8 @@ theorem pop_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hO : Over
         hA3).mono fun _ h ↦ h.elim .inl fun h ↦ .inr (.inr h))
       fun h ↦ .done _ (.inr (.inr h))
   | error f =>
-    exact (pop_fail hfail H Q hl hA hsid hmod hm2 hL hpc2).bind fun st3 h3 ↦ h3.elim
-      (fun hA3 ↦ (fail_err hp hE H Q hsid hA3).mono fun _ h ↦
+    exact (pop_fail hfail H Q hl hA hsid hmod hm2 hL hpc2 ho).bind fun st3 h3 ↦ h3.elim
+      (fun hA3 ↦ (fail_err hp hE H Q ho hsid hA3).mono fun _ h ↦
         h.elim (fun ⟨hrun, f, hmod, hA4⟩ ↦ .inr (.inl ⟨hsid, hrun, f, hmod, _, hA4⟩))
           fun h ↦ .inr (.inr h))
       fun h ↦ .done _ (.inr (.inr h))

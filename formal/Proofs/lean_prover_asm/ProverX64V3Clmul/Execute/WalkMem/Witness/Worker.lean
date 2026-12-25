@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostSegJt
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.Pre
+public import ProverAsm.Runtime.DispatchRt
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 
 /-!
@@ -251,6 +252,13 @@ theorem wkStreamAt : StreamAt wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) (wEs 0) 
   ⟨dataWord (o := 0x970) (by waddr) (by omega) (lt256 _) (by decide),
     dataWord (o := 0x978) (by waddr) (by omega) (by decide) (by decide), by decide,
     fun es h ↦ by cases h; rfl, dataWord (o := 0x980) (by waddr) (by omega) (by decide) (by decide)⟩
+
+/-- **The stream's name**, on any reads: the empty `&str` (its pointer and length `0`). -/
+theorem wkStreamNameIn (R : BitVec 64 → Prop) :
+    SegWalk.StreamNameIn R wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) :=
+  ⟨0, 0, dataWord (o := 0x960) (by waddr) (by omega) (by decide) (by decide),
+    dataWord (o := 0x968) (by waddr) (by omega) (by decide) (by decide), by decide,
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
 
 /-- A byte of the entries' 48 bytes is a shared read. -/
 theorem ent_reads {p : BitVec 64} (h1 : wkEsA ≤ p.toNat) (h2 : p.toNat < wkEsA + 0x30) : wwReads p :=
@@ -586,8 +594,14 @@ theorem segPool_sec : ∀ r ∈ SegWalk.segPoolRegions, ∃ j < 37, j ≠ 19 ∧
       · exact at_ addr_cacheRehashPool (by decide) (by decide) (by decide)
   · simp only [HashTable.poolRegions, SegWalk.segConsts, List.map_cons, List.map_nil,
       List.mem_cons, List.not_mem_nil, or_false] at hr
-    subst hr
-    exact at_ addr_segConst (by decide) (by decide) (by decide)
+    rcases hr with rfl | rfl | rfl
+    · exact at_ addr_segConst (by decide) (by decide) (by decide)
+    · refine ⟨9, by decide, by decide, ?_⟩
+      show InSec 9 (addrOf HashTable.linksPoolLabel, _)
+      rw [addr_linksRehashPool]; exact inSec_link (by decide) (by decide)
+    · refine ⟨9, by decide, by decide, ?_⟩
+      show InSec 9 (addrOf SegWalk.overRehashPoolLabel, _)
+      rw [addr_overRehashPool]; exact inSec_link (by decide) (by decide)
 
 /-- The sections of `walkConsts` and `segConsts`: `KECCAK`'s tables (`7`–`9`, `place_value`'s pools
 in `9`'s slot), the lookups
@@ -906,10 +920,16 @@ theorem segConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Na
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, ConstArea wσ (wwm hi) (S + workerFrame) r.1 r.2 := by
   refine ⟨fun q hq ↦ ?_, fun r hr ↦ (constOk hS hhi (List.mem_append_right _ hr)).1⟩
   simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
-  subst hq
-  show BytesAt wmem (addrOf ".LCPI520_1") _ ∧ (addrOf ".LCPI520_1").toNat % 16 = 0
-  rw [addr_segConst]
-  exact ⟨wkBytes (j := 36) (by omega) (by omega) rfl (by decide), by decide⟩
+  rcases hq with rfl | rfl | rfl
+  · show BytesAt wmem (addrOf ".LCPI520_1") _ ∧ (addrOf ".LCPI520_1").toNat % 16 = 0
+    rw [addr_segConst]
+    exact ⟨wkBytes (j := 36) (by omega) (by omega) rfl (by decide), by decide⟩
+  · show BytesAt wmem (addrOf HashTable.linksPoolLabel) _ ∧
+      (addrOf HashTable.linksPoolLabel).toNat % 16 = 0
+    rw [addr_linksRehashPool]; exact linkPool_w (k := 1) (by decide) rfl (by decide)
+  · show BytesAt wmem (addrOf SegWalk.overRehashPoolLabel) _ ∧
+      (addrOf SegWalk.overRehashPoolLabel).toNat % 16 = 0
+    rw [addr_overRehashPool]; exact linkPool_w (k := 2) (by decide) rfl (by decide)
 
 theorem errConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} : ErrConstsAt wσ (wwm hi) (S + workerFrame) ∧
     ∀ tb, DlogTableAt wσ (wwm hi).dmem tb → OffTable tb errConstRegions := by
@@ -927,7 +947,7 @@ theorem keccakConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi :
   have km : ∀ {r : Region}, r ∈ SegRun.keccakRoRegions →
       r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts := fun hr ↦
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hr)))
-  refine ⟨by rw [wwm_dmem]; exact Witness.walkConsts.2.2.2.2, fun r hr ↦ (constOk hS hhi (km hr)).1,
+  refine ⟨by rw [wwm_dmem]; exact Witness.walkConsts.2.2.2.2.1, fun r hr ↦ (constOk hS hhi (km hr)).1,
     fun tb htb r hr ↦ (constOk hS hhi (km hr)).2.2.2 tb htb r (List.mem_singleton_self _)⟩
 
 theorem roApart_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
@@ -1023,7 +1043,6 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   nodup := List.nodup_nil
   offs _ h := by simp [wPred] at h
   fits := by decide
-  cursorsFit _ _ x hx := by simp [wPred, Prediction.start] at hx
   pages := wkPagesAt
   pageCount := rfl
   owned := owned_w hhi
@@ -1035,6 +1054,9 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   stream i hi := by
     obtain rfl : i = 0 := by rw [wS_streams_size] at hi; omega
     exact ⟨wkStreamAt, entriesAt_w⟩
+  names i hi := by
+    obtain rfl : i = 0 := by rw [wS_streams_size] at hi; omega
+    exact wkStreamNameIn _
   counts := countsAt
   countsLow := by decide
   countsLen := by decide
@@ -1046,7 +1068,13 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   cells _ _ _ _ hk _ := cellAt_page hk
   rOk := rOk_w hS hhi
   rNoWrap := rNoWrap_w
-  readsTable := readsTable_w
+  readsTable tb htb q hq ht := by
+    obtain ⟨r, hr, hin⟩ := hq
+    obtain rfl := dlog_none htb
+    rcases ht with ht | ⟨_, h, -⟩
+    · exact ProverAsm.Runtime.not_both_of_apart (readsTable_w none htb r hr).1
+        (rNoWrap_w r hr) htb.2.1 hin ht
+    · cases h
   empty := empty_w'
   consts := consts_w
   aligned := aligned_w

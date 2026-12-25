@@ -10,9 +10,9 @@ import Mathlib.Tactic.IntervalCases
 - `faultTag_pop`, `popStream_err`: a stream's pop fails with a `Witness` fault (tag `5`);
 - `EntryVecAt.transfer`: an entry's `Vec<F192>` on more reads, in memory that agrees on the reads;
 - `pop_fail`: over a `PopCode`, the model's pop failing with `f`, the call (`PopFailHoleOk`, on the
-  shared reads and the stream's 40 bytes: the entry at the cursor, the three templates) returns
-  at `popRet` with `PFail`: the fault in the result at `ro(%rsp)` (`FaultAt`), the machine stepped
-  from the entry handing out the blocks of its message;
+  shared reads and the stream's 40 bytes: the entry at the cursor, the stream's name, the three
+  templates) returns at `popRet` with `PFail`: the fault in the result at `ro(%rsp)` (`FaultAt`),
+  the machine stepped from the entry handing out the blocks of its message;
 - `fail_err`: from there `ExecError::new` of the fault (`ErrStep.err_callCore`), back at `errP`;
 - `pop_exit`, `fail_exit`: `WitnessStack`'s error exit 9849 from its `errP` (9734).
 -/
@@ -109,7 +109,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrBodyS.opStep {s' : SegMem GPo
   have hlive : ∀ b ∈ h'.blocks ++ tableNew c.tb tb' ++ eb, b ∈ σ'.live := fun b hb ↦
     (hls b).2 (.inr hb)
   refine ⟨σ', h', tb', ⟨hf.mono (fun _ hp ↦ hp.imp_right (Or.imp_right .inl)) fun _ hp ↦ .inl hp,
-    hH, hg, hts, fun b ↦ ?_, fun b hb ↦ ?_,
+    hH, hg.1, hts, fun b ↦ ?_, fun b hb ↦ ?_,
     fun b hb ↦ (hth b hb).mono_gift fun _ h ↦ .inl h, hem, fun b hb x hx ↦ ?_, hhk⟩⟩
   · rw [hls b]
     simp only [List.mem_append, List.not_mem_nil, or_false]
@@ -142,14 +142,15 @@ theorem scratchRet_W (H : HFrame c) {m1 : MachineData} (hr1 : rspOf m1 = c.R - 8
 
 /-- **The pop's call, failing**: the model's pop failing with `f`; `Stream::pop`'s failing call
 (`PopFailHoleOk`, on the shared reads and the stream's 40 bytes) returns at `popRet` with `PFail`,
-or stops. Its precondition's entry and templates come from `WitnessPre` (`entries`) and the strings
-`ExecError::new` reads beside them (`PieceCore.errConsts`, `popTemplates`). -/
+or stops. Its precondition's entry, name and templates come from `WitnessPre` (`entries`, `names`)
+and the strings `ExecError::new` reads beside them (`PieceCore.errConsts`, `popTemplates`). -/
 theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
     (hl : len < 2 ^ 32) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH Q.chk (PC c r sp b len s0) g st)
     (hsid : c.sid < r.streams.size) {f : Fault} (hmod : popStream r.streams c.sid len = .error f)
     {S : SState} (hm : Match (Q.chk.envAt k g st.data) S st1.data) (hL : ChkPop Q.toPopAt S)
-    (hpc : Stop.Ok (Q.chk.envAt k g st.data) k st1 (.call popLabel Q.pr)) :
+    (hpc : Stop.Ok (Q.chk.envAt k g st.data) k st1 (.call popLabel Q.pr))
+    (ho : s0.seg.own = c.s.seg.own) :
     Eventually (step1 Host.exe) (fun st2 ↦
       At2 k c.m0 8 (Out c) NoH Q.popRet (PFail c r sp b len Q.ro s0)
         (gC [] [] (resPopAt Q.ro) (Q.chk.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
@@ -191,6 +192,8 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
       streamAt_of_agree (H.streams.stream c.sid hsid) hagB, ?_, fun q hq ↦ .inr (inRange_off0 hq),
       fun ents he hn ↦ (H.entries c.sid hsid ents he _ hn).transfer (fun _ h ↦ .inl h)
         fun p hp ↦ hag p (.inl hp),
+      (H.names c.sid hsid).transfer (fun _ h ↦ .inl h)
+        fun i hi ↦ hag _ (.inr (inRange_off0 (show i < 40 by omega))),
       (H.toPieceCore.errConstsAt_stepO hop1 hr1 fun _ _ ↦ rfl).popTemplatesAt,
       fun p hp ↦ ?_⟩
     · rw [List.mem_singleton.1 hx] at hin
@@ -264,7 +267,7 @@ theorem pop_fail (hfail : PopFailHoleOk c.rt c.S) (H : WitnessPre c rd r sp es) 
     rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all
     omega
   have hbody := errBody_callO HF (eo := Q.ro) (by show Q.ro + 8 + 104 ≤ 2808; omega) hop1
-    (fun _ h ↦ h) (fun b hb ↦ by cases hb) hP.toSegOn hF1 hr1 hrt' hno' hls hha hpos hhk
+    (fun _ h ↦ h) (fun b hb ↦ by cases hb) hP.toSegOn hF1 hr1 hrt' hno' hls hha hpos hhk ho
   obtain ⟨σ2, h2, tb2, hop⟩ := hbody.opStep
   -- The fault: tag `5`, its message the new `String`.
   have hfault : FaultAt st2.data.dmem (c.R + BitVec.ofNat 64 Q.ro) (faultTag f) (eb ++ []) := by
@@ -436,8 +439,8 @@ theorem cut_rsp {B : Cut2} {ex : List (Nat × Nat)} (hrs : B.rs = rsH3 ++ ex)
 (`err_callCore`), back at `errP` with the error stored, or a stop entry in the call. The walk's
 other leaves test the result's tag for `-1` (an `Ok`): the fault's is `5`. -/
 theorem fail_err (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
-    (H : WitnessPre c rd r sp es) (Q : PopCode) (hsid : c.sid < r.streams.size)
-    {g : Nat → BitVec 64} {st : MachineState}
+    (H : WitnessPre c rd r sp es) (Q : PopCode) (ho : s0.seg.own = c.s.seg.own)
+    (hsid : c.sid < r.streams.size) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH Q.popRet (PFail c r sp b len Q.ro s0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (b + len ≤ maxCells ∧
       ∃ f, popStream r.streams c.sid len = .error f ∧
@@ -506,7 +509,7 @@ theorem fail_err (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     ⟨by omega, by show Q.ro + 8 + 72 ≤ 2808; omega⟩ (.inl (by show 192 + 104 ≤ Q.ro; omega)) hA rfl
     (by rw [hreg]; rfl) (rs_mapped H rfl (Or.inr ⟨rfl, hsid⟩) hg.toGhR) hm hpc rfl hok hcov hrsp hrdi
     hrcx
-    ((hm.regs .rsi _ hrsi).trans hg.prog) hs1 hPc
+    ((hm.regs .rsi _ hrsi).trans hg.prog) hs1 ho hPc
     (FrameOk.of_opStep H.on H.frame H.lookupsOff hs1 (fun _ _ ↦ not_inRegions_nil)
       (fun _ _ ↦ not_inRegions_nil)).1
     (H.toPieceCore.sitesOff_stepO hs1 hr1 fun _ _ ↦ rfl)
@@ -525,7 +528,7 @@ theorem fail_exit (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 9849) ∧
       b + len ≤ maxCells ∧ ∃ f, popStream r.streams c.sid len = .error f ∧
         ErrOut c (fw c) kept c.s (ErrStored c (faultTag f)) st'.data) ∨ AtStop st') st :=
-  (fail_err hp hE H popCode hsid hA).bind fun _ h ↦ h.elim
+  (fail_err hp hE H popCode rfl hsid hA).bind fun _ h ↦ h.elim
     (fun ⟨hrun, f, hmod, hA1⟩ ↦ (pop_exit hp H hsid hA1).mono fun _ h ↦ .inl ⟨h.1, hrun, f, hmod, h.2⟩)
     fun h ↦ .done _ (.inr h)
 

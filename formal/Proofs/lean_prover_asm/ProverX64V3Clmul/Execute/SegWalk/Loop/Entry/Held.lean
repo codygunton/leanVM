@@ -323,7 +323,7 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
         segConsts := fun r hr ↦ caF (P.segConsts.2 r hr).1 (by
           simp only [HashTable.poolRegions, SegWalk.segConsts, List.map_cons, List.map_nil,
             List.mem_cons, List.not_mem_nil, or_false] at hr
-          rw [hr]; simp) }
+          rcases hr with rfl | rfl | rfl <;> simp) }
     lookupsOff := fun l hl r hr ↦ by
       rw [List.mem_singleton.1 hr]
       refine ⟨P.roOff.1.1 l hl, fun hb e b hbb ↦ ?_⟩
@@ -345,7 +345,10 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
       refine ⟨hle, E.hsCap, fun i hi ↦ ⟨LoopEnv.streamAt_of_agree (E.run.stream i hi) fun p hp ↦
           agB p (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks)
           (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hle) hp)),
-        K.entries_frame _ _ _ _ (E.entries i hi) agR⟩, hpcs, hk0le, fun i hi ↦ ?_⟩
+        K.entries_frame _ _ _ _ (E.entries i hi) agR⟩, hpcs, hk0le, fun i hi ↦ ?_,
+        fun i hi ↦ (E.names i hi).agree fun p hp ↦
+          agB p (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks)
+          (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hle) hp))⟩
       exact (E.run.count i hi).of_agree fun j hj ↦
         agB _ (LoopEnv.inRegions_mono (fun _ ↦ LS.hc_blocks)
           (LoopEnv.VecHdr.inBlock (Nat.lt_of_lt_of_le hi hpcs) hj))

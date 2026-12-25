@@ -354,7 +354,7 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk K LK rt S t) (hpl : Placed Segme
   refine (hok ⟨hintTag h, hintTag_lt h⟩ k hpl c s i l.hints.length _ _ h sid st.data hc rfl
     pre).mono fun st' hpost ↦ ?_
   rcases hpost with ⟨hkeep, ⟨hpc', s', hon', hstp, hrun, hks', hrows'⟩ |
-    ⟨hpc', s', eb, f, hon', hstp, herr, heb, hrun⟩⟩ | hstop
+    ⟨hpc', s', eb, f, hon', hstp, herr, heb, hrun, hownE⟩⟩ | hstop
   · refine .inl ⟨hpc', s', l, hi, pass, hl, ?_, hks'.trans hks,
       ⟨hrows'.1.trans hrows.1, hrows'.2.1.trans hrows.2.1, hrows'.2.2.trans hrows.2.2⟩, hon',
       acc.step pre.on hown hstp, ?_, pre.loop.keep hkeep⟩
@@ -363,7 +363,7 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk K LK rt S t) (hpl : Placed Segme
     · have := pre.iter.keep hkeep
       rwa [hregs.1, hregs.2.1] at this
   · refine .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr, ?_,
-      eb_offTable pre.on hstp heb⟩)
+      eb_offTable pre.on hstp heb, hownE.trans hown⟩)
     have hf : (c.plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .error f := by
       rw [hintsAt_of hl]
       refine hints_error hi hup ?_
@@ -445,7 +445,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
   refine (hok ⟨opTag op, opTag_lt op⟩ k hpl c s op st.data hc rfl pre hmodel).mono
     fun st' hpost ↦ ?_
   rcases hpost with ⟨-, ⟨hpc', s', hon', hstp, hrun, hrows', hrbp, hpclt, hfplt⟩ |
-    ⟨hpc', s', eb, f, hon', hstp, herr, heb, hrun⟩⟩ | hstop
+    ⟨hpc', s', eb, f, hon', hstp, herr, heb, hrun, hownE⟩⟩ | hstop
   · have hy := step_ok (a := a) pass.lim pass.notAbandoned hf (hrun_eq _ hrun)
     have hs' : s'.r.steps = s0.r.steps :=
       (runOpS_steps c.plan s.ks s.r op s.mem _ _ hrun).trans hsteps
@@ -462,7 +462,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     omega
   · exact .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr,
       ⟨_, pass.walk_err (step_opErr pass.lim pass.notAbandoned hf (hrun_eq _ hrun))⟩,
-      eb_offTable pre.on hstp heb⟩)
+      eb_offTable pre.on hstp heb, hownE.trans hown⟩)
   · exact .inr (.inr hstop)
 
 /-- **The loop**, by induction on the steps left: from the head, the return. -/

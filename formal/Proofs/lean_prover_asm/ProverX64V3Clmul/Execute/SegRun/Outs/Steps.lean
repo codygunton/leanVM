@@ -696,6 +696,42 @@ theorem bl_disj (he : c.Entry) {i : Nat} (hi : i < c.n) : Disjoint (c.bl i) := b
   exact ⟨fun b hb ↦ he.disj.1 b (hsub.subset hb), he.disj.2.sublist hsub⟩
 
 
+/-- **Output `i` and its blocks lie where its drop asks** (`OutPlace`), at a call from the frame's base:
+the output in the buffer's block. -/
+theorem out_place (he : c.Entry) {i : Nat} (hi : i < c.n) {σ' : RtState} {d : MachineData}
+    (hI : Inv c i σ' d) (hd : rspOf d = c.fr.base) (hrdi : reg d .rdi = slot c.h.ptr i) :
+    OutPlace σ' d c.S (c.bl i) := by
+  have hcap := he.cap_ne (by omega)
+  have hmem : c.blk ∈ c.all := by rw [c.all_cons hcap]; exact List.mem_cons_self ..
+  obtain ⟨hl, -, hnw⟩ := he.all_live hmem
+  have hsub : ∀ q, InRegions (c.bl i) q → InRegions (outsBlocks c.bl c.n) q :=
+    fun q ⟨b, hb, hq⟩ ↦ ⟨b, mem_outsBlocks.mpr ⟨i, hi, hb⟩, hq⟩
+  unfold OutPlace
+  rw [hrdi]
+  refine ⟨fun j hj ↦ hI.kept _ (he.slot_facts hi hj).1, ?_, fun l hl' j hj h ↦ ?_, fun p hp ↦ ?_,
+    fun p hp h ↦ (he.all_in (inRegions_mono (fun b hb ↦ List.mem_append_right _ hb)
+      (hsub p hp))).2.2 (he.ok.scratch_sub hd h)⟩
+  · have h1 := (he.slot_eq hi (j := 583) (by decide)).2
+    have hnw' : c.h.ptr.toNat + c.blk.2 ≤ 2 ^ 64 := hnw
+    have e : (slot c.h.ptr i).toNat = c.h.ptr.toNat + outBytes * i :=
+      Sym.toNat_add_ofNat _ _ (by omega)
+    unfold NoWrap
+    rw [e]
+    unfold outBytes at h1 ⊢
+    omega
+  · obtain ⟨t, ht, e⟩ := inRange_addr h
+    obtain ⟨e', hlt⟩ := he.slot_eq hi ht
+    refine he.rt.2.2.2.2.1.2.1 c.blk hl l hl' j hj ?_
+    rw [e, e']
+    exact inRange_of_lt _ hlt
+  · obtain ⟨j, hj, rfl⟩ := inRange_addr hp
+    obtain ⟨h1, h2, h3, h4⟩ := he.slot_facts hi hj
+    refine ⟨fun ho ↦ ?_, fun h ↦ h3 (he.ok.scratch_sub hd h), fun h ↦ h4 (hsub _ h)⟩
+    rcases hI.own _ ho with h | h | h
+    · exact h2 h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h1; cases h1
+    · exact h4 (inRegions_mono (fun b hb ↦ outsBlocks_mono hi.le hb) h)
+
 /-- **The loop's regions at the entry**: data memory. -/
 theorem loop_mapped (he : c.Entry) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 frameSize c.Out (heap 1) loop (Pl c) g st) {i : Nat} (hg : LoopG c g i)
@@ -896,9 +932,11 @@ theorem loop_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.
         (∃ x, OutAt st1.data.dmem (reg st1.data .rdi) x og) ∧
         c.K.Heap st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdi + 288#64)
           (reg st1.data .rdi + 560#64) og.1 og.2.1 og.2.2 (c.bl i) ∧
-        BlocksLive σ' st1.data.dmem (c.bl i) ∧ Disjoint (c.bl i) := by
+        BlocksLive σ' st1.data.dmem (c.bl i) ∧ Disjoint (c.bl i) ∧
+        OutPlace σ' st1.data c.S (c.bl i) := by
+      have hpl := out_place he hi hI1 hd1 hrdi
       rw [hrdi]
-      exact ⟨Inv.rtPre he hi.le hI1 hd1, hI1.df, hout, hheap, he.bl_live hi hI1, bl_disj he hi⟩
+      exact ⟨Inv.rtPre he hi.le hI1 hd1, hI1.df, hout, hheap, he.bl_live hi hI1, bl_disj he hi, hpl⟩
     have hpc' : Stop.Ok E k st1 (.call ExecuteRunVec2.entryLabel 23) := hpc
     have hspec := hdrop σ' og (c.bl i)
     unfold SpecOrStop at hspec
@@ -906,7 +944,8 @@ theorem loop_step (hp : Placed code k) (he : c.Entry) (hfree : FreeSpec c.rt (c.
       (Pc := fun m ↦ RtPre c.rt c.S σ' m ∧ m.df = false ∧
         (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧
         c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64)
-          og.1 og.2.1 og.2.2 (c.bl i) ∧ BlocksLive σ' m.dmem (c.bl i) ∧ Disjoint (c.bl i))
+          og.1 og.2.1 og.2.2 (c.bl i) ∧ BlocksLive σ' m.dmem (c.bl i) ∧ Disjoint (c.bl i) ∧
+          OutPlace σ' m c.S (c.bl i))
       (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions (c.bl i)) m m' ∧
         LiveSwap σ' σ'' (c.bl i) [] ∧ m'.df = false ∧ HoleKept m m')
       hspec hPc rfl (σ := []) (res := []) (resM := []) (p := 3)

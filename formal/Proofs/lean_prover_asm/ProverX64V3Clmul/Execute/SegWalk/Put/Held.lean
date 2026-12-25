@@ -217,7 +217,7 @@ theorem SegHeld.event (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d
     (fun hm ↦ by simp [restBlocks, hblk 16 _ _ (by decide) hm])
     (fun hm ↦ by dsimp only at hm; simp [emptyCtrls, hm]) hcg.ctrlBytes
   have hvecs : VecsAgree d d' h.x.linkCtrl h.x.links := fun i hi hf v hv ↦ by
-    obtain ⟨v', hv', hin⟩ := hF.linkVecs i hi hf
+    obtain ⟨v', hv', hin⟩ := hF.linkVecs.mem i hi hf
     rw [vecHdr_unique hv' hv] at hin
     exact vec_agree (fun b hb ↦ agB b (by simp [restBlocks, hin b hb])) hv.2.2.2
   have sc := Scalars.of_full hF

@@ -368,7 +368,7 @@ theorem PushDone.roundsPre {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : 
   have hrc : ((addrOf ProverAsm.Statement.Keccak.rcLabel, 192) : Region) ∈ roData := by
     simp [roData, keccakRoLabels_eq]
   obtain ⟨hmrc, hnwrc, -⟩ := H.roOk _ hrc
-  refine ⟨?_, ?_, hmrc, hnwrc, ?_, rcWords_of_rcAt H.wconsts.2.2.2.2.2.1, fun i hi ↦ ?_⟩ <;>
+  refine ⟨?_, ?_, hmrc, hnwrc, ?_, rcWords_of_rcAt H.wconsts.2.2.2.2.1.2.1, fun i hi ↦ ?_⟩ <;>
     rw [hon.rsp]
   · exact H.mapped _ List.mem_cons_self
   · exact hon.frame_noWrap

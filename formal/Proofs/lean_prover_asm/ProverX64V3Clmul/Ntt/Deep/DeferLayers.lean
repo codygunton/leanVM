@@ -252,7 +252,7 @@ theorem Ok.layersPreD (hx : x.Ok)
   have hwin_stk : ∀ i < 8 * x.chunk, ¬ scratchRet x.m0 x.S (x.taddr t + BitVec.ofNat 64 i) := fun i hi hs ↦
     hx.stackJ _ hs (.inl (win_mem (htw i hi)))
   -- a byte of the job's regions (`Safe`) is none of the line's
-  have hsafeL : ∀ {q : BitVec 64}, Safe x.σ0 x.T x.lines x.m0 x.Jx x.H q → ∀ i < 8 * x.chunk,
+  have hsafeL : ∀ {q : BitVec 64}, Safe x.σ0 x.T x.lines x.m0 x.Jw x.H q → ∀ i < 8 * x.chunk,
       q ≠ l.1 + BitVec.ofNat 64 i := fun hq i hi e ↦ hq.not_rtMem (e ▸ hrmL i hi)
   have hstackOk : StackOk d x.Sr :=
     ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun j hj ↦ acc.kept _ (hx.stack_safe (hstk _ (inRange_add' hj))).2.2.1⟩

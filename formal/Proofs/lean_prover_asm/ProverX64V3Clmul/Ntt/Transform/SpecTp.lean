@@ -25,12 +25,8 @@ Premises of `transform_spec_tp` for the deep pass with no sink (each with its pr
   `transform_spec`'s own `htls`, `hplt`; the allocator's stack bound `hres` from `Deep.deep_budget`'s instance.
 - `hdd`: the pool's race-free contract at the deep job's stack `Deep.deepSd S0 Ss`, as `hd` and `hdg`.
 - `hSdp`: that stack within `transform`'s below its frame, as `hSd` and `hSg`.
-- `hdpF`: the deep pass's segment when the plan fuses rows. OPEN: the sink route (`Call.dp_hout`'s fused
-  premises, a fused `KitIn`). Its producer owes, besides, the window's address not `0` (`Call.dp_jobSpec`'s `hw0`,
-  asked only when the job defers, which is when the plan fuses rows: `run_layers`' source pointer). `TransformPre`
-  does not state it and `TransformSpec` binds the call's arguments inside its conclusion; its discharge route is the
-  held trusted draft `docs/ai/prover-fv/drafts/transformpre-wnz-held.diff` (`TransformPre`'s window clause
-  `∧ a.w ≠ 0`, pending review), which `transform`'s caller supplies from `commit_keeping`'s allocation null test.
+- `hdpF`: the deep pass's segment when the plan fuses rows. Producer: `Call.seg_dpF` (`ValDpFin`), CONDITIONAL on the
+  entry's facts (`Call.DpOpen`) and on `drain`'s contract for a job that calls the sink.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -102,13 +98,9 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
       have hcS := hc.hS
       have hSd' : Deep.deepSd S0 Ss + drainFrame + 8 + fsz ≤ c.S := by rw [hcS]; exact hSdp
       have hSw' : Sw + 8 + fsz ≤ c.S := by rw [hcS]; exact hSw
-      have hS8 : fsz + 8 ≤ c.S := by unfold drainFrame at hSd'; omega
-      exact Call.seg_dpE (B := fun _ _ ↦ False) (P := fun _ ↦ False) hk
+      exact Call.seg_dpE hk
         (fun g st hA ↦ c.dp_hin hp hf hc hkd (by rw [hc.htb]; exact htlsD) hplt hset hpr hdk hcxa hpa hpf hpm hcpy
           hfree hres hrl (by rw [hc.hcell, hc.hoff]; exact hdd) hw hSd' hSw' g st hA)
-        hS8 (fun _ _ _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
-        (fun h' ↦ by rw [hf] at h'; cases h') (fun _ _ h' ↦ False.elim h') (fun _ h' ↦ False.elim h')
-        (fun _ ↦ hc.composes.1) hc.composes.2 (fun _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
         (fun _ _ _ _ _ _ _ _ h' ↦ by rw [hf] at h'; cases h')
     · exact hdpF c hp hc hE hf
 

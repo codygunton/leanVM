@@ -45,7 +45,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (RHint numberTask listsPerTask)
 open ProverX64V3Clmul.Execute.WalkMem (MemFullAt MemHdrs memBytes hintTag)
 open ProverX64V3Clmul.Execute.WalkMem.Glue (GluePre GluePost)
-open ProverAsm.Model.End (StrRefAt)
+open ProverAsm.Model.End (StrRefAt ReadsIn)
 
 @[expose] public section
 
@@ -100,18 +100,26 @@ def strRehashLabel : Label := ProverX64V3Clmul.Execute.ExecuteFoldClosure0.entry
 /-- The names' `reserve_rehash` constant pools. -/
 def strPools : List (Label × List UInt8) := [(".LCPI273_0", List.replicate 16 HashTable.ctrlDeleted)]
 
+/-- No control byte of a table is `DELETED`. -/
+def NoDeleted {K V : Type} (t : HashTable.RawTable K V) : Prop :=
+  t.count (some HashTable.ctrlDeleted) = 0
+
 /-- **The names' `reserve_rehash` contract**: one more entry, for the 24-byte entries of
 `(&str, u32)` hashed by `Fold` over the name's bytes, the keys' bytes in a region `R` the copy
 neither writes nor hands back (`strRehashExtra`): it copies each entry's 24 bytes as they are, so
 the keys still name their bytes in `R`; `HashTable.RehashSpecFor`'s pre and post with an
-allocation failure's entry its only stop, the hole left alone (`HoleKept`). -/
+allocation failure's entry its only stop, the hole left alone (`HoleKept`). As `next` calls it, the
+table has no room left (`growth_left` `0`) and no `DELETED` byte (the names' map is only inserted
+into), so the copy resizes; the new table has no `DELETED` byte either (`NoDeleted` of every table
+the header names in `m'`). -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (R : BitVec 64 → Prop) σ ctrl (t : HashTable.RawTable String Nat) mp,
     ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! strRehashLabel)
       (HashTable.TablePre 24 (strEntryIn R) strFoldHash strPools
-        (strRehashExtra R σ S ctrl t.mask) rt S σ ctrl t mp)
+        (fun m ↦ strRehashExtra R σ S ctrl t.mask m ∧ t.growth = 0 ∧ NoDeleted t) rt S σ ctrl t mp)
       (fun m m' ↦ HashTable.TablePost 24 (strEntryIn R) strFoldHash 1 rt S σ ctrl t mp m m' ∧
-        HoleKept m m')
+        HoleKept m m' ∧ ∀ (ctrl' : BitVec 64) (t' : HashTable.RawTable String Nat),
+          HashTable.RawTableAtBy 24 (strEntryIn R) m'.dmem (reg m .rdi) ctrl' t' → NoDeleted t')
 
 /-! ## `Plan::new::{closure#0}` -/
 
@@ -180,6 +188,20 @@ def PlanReads (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : 
           WordAt d (hp i + BitVec.ofNat 64 (40 * j) + 32#64) 8 len ∧
           (ls[i].1[j]).streamName.isSome ∧ InRange (BitVec.ofNat 64 q) len p
 
+/-- **The hints' names' bytes** in `d`: what a witness hint's `&str` at `24` points to. They are the
+program's, where `PlanReads` holds the lists' headers too (a buffer of `Plan::new`'s own). -/
+def HintNames (d : DataMem) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64)
+    (p : BitVec 64) : Prop :=
+  ∃ i, ∃ hi : i < ls.length, ∃ j, ∃ hj : j < ls[i].1.length, ∃ q : Nat, ∃ len : Nat,
+    WordAt d (hp i + BitVec.ofNat 64 (40 * j) + 24#64) 8 q ∧
+      WordAt d (hp i + BitVec.ofNat 64 (40 * j) + 32#64) 8 len ∧
+      (ls[i].1[j]).streamName.isSome ∧ InRange (BitVec.ofNat 64 q) len p
+
+theorem HintNames.reads {d : DataMem} {e : PlanEnv} {ls : List (List RHint × Nat)}
+    {hp : Nat → BitVec 64} {p : BitVec 64} (h : HintNames d ls hp p) : PlanReads d e ls hp p := by
+  obtain ⟨i, hi, j, hj, h⟩ := h
+  exact .inr ⟨i, hi, .inr ⟨j, hj, h⟩⟩
+
 /-- Task `t`'s hints: those of the lists `[1024 t, 1024 (t + 1))`. -/
 def taskHints (ls : List (List RHint × Nat)) (t : Nat) : List RHint :=
   ((ls.drop (t * listsPerTask)).take listsPerTask).flatMap (·.1)
@@ -204,6 +226,15 @@ def PartAt (d : DataMem) (a : BitVec 64) (h : PartHdr)
     VecHdrAt d (a + 24#64) h.ids part.2.1.length ∧ 4 * h.ids.cap.toNat < 2 ^ 63 ∧
     (∀ i (hi : i < part.2.1.length), WordAt d (h.ids.ptr + BitVec.ofNat 64 (4 * i)) 4 part.2.1[i]) ∧
     WordAt d (a + 48#64) 1 part.2.2.toNat
+
+/-- **A part's names' bytes among `R`**: each entry's `&str` (the `Vec` `h.names`) points at bytes
+of `R`. Under `HintNames`, they are bytes of a hint's name (`HintNameAt`): the first hint's of the
+task's to pop the stream. -/
+def PartNamesIn (R : BitVec 64 → Prop) (d : DataMem) (h : PartHdr) (names : List (String × Nat)) :
+    Prop :=
+  ∀ i (hi : i < names.length), ∃ p : BitVec 64,
+    WordAt d (h.names.ptr + BitVec.ofNat 64 (24 * i)) 8 p.toNat ∧
+      ReadsIn R p names[i].1.utf8ByteSize
 
 /-- `.LCPI557_0`, the names' `next`'s constant: eight `0` bytes, eight `0xff` (it lowers
 `growth_left` by the slot's `EMPTY` bit and adds one to `items`). -/
@@ -252,16 +283,19 @@ def PlanClaimPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : Pl
 
 /-- **The closure's postcondition**: the runtime from `σ` to some `σ'`, memory changed only in the
 tasks' slots (and the runtime's, the stack, the handed-out blocks: `RtPost`), the slots not the
-runtime's; task `t`'s slot holds `numberTask` of its hints in the parts `hs t`, whose blocks are
+runtime's; task `t`'s slot holds `numberTask` of its hints in the parts `hs t`, their names' bytes
+the hints' names' the closure read (`PartNamesIn` of `HintNames`), whose blocks are
 handed out, now live, pairwise apart (the closure's own `FastMap` freed); the hole left alone, the
 direction flag clear. -/
 def PlanClaimPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : PlanEnv)
-    (ls : List (List RHint × Nat)) (start stop : Nat) (m m' : MachineData) : Prop :=
+    (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (start stop : Nat)
+    (m m' : MachineData) : Prop :=
   ∃ σ', ∃ hs : Nat → PartHdr,
     let nb := (List.range' start (stop - start)).flatMap fun t ↦ (hs t).blocks
     RtPost rt S σ σ' (e.Slots start stop) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
       NotOwned σ' [(e.slot start, 56 * (stop - start))] ∧
-      (∀ t, start ≤ t → t < stop → PartAt m'.dmem (e.slot t) (hs t) (numberTask (taskHints ls t))) ∧
+      (∀ t, start ≤ t → t < stop → PartAt m'.dmem (e.slot t) (hs t) (numberTask (taskHints ls t)) ∧
+        PartNamesIn (HintNames m.dmem ls hp) m'.dmem (hs t) (numberTask (taskHints ls t)).1) ∧
       LiveSwap σ σ' [] nb ∧ ProverX64V3Clmul.Hints.HandedAll S σ σ' m m' nb ∧ Disjoint nb
 
 /-- **`Plan::new::{closure#0}`'s contract** on a claim of the tasks `[start, stop)`; an allocation
@@ -269,7 +303,7 @@ that fails reaches an allocation failure's entry. -/
 def PlanClaimSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ e ls hp start stop, ProverX64V3Clmul.Shim.SpecOrAlloc
     (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel)
-    (PlanClaimPre rt S σ e ls hp start stop) (PlanClaimPost rt S σ e ls start stop)
+    (PlanClaimPre rt S σ e ls hp start stop) (PlanClaimPost rt S σ e ls hp start stop)
 
 end
 

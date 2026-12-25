@@ -13,7 +13,7 @@ instances of the one contract `ProverAsm.Runtime.FormatInnerSpec`, at any larger
 
 The sites do not read the text, so their arguments' texts are whatever memory holds.
 
-NOT A CLOSED LINK: `FormatInnerSpec` is an open hypothesis (`ProverAsm/Contract/Runtime/Format.lean`).
+`formatInner_spec` (`ProverAsm/Runtime/X64/Fmt/Spec.lean`) proves `FormatInnerSpec` from the pinned code.
 -/
 
 namespace ProverX64V3Clmul.Execute

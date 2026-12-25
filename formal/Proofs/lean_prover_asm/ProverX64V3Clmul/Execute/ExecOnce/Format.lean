@@ -50,8 +50,7 @@ def TwiceFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : 
 
 /-- **`format_inner`'s contract on `format!("witness stream `{}` given twice", name)`**: as
 `SiteFormatSpec`'s, a fresh `String`, the hole left alone (`SiteFormatPost`). A failed allocation
-ends at a stop entry. An instance of `FormatInnerSpec` (`Execute/FormatOf.lean`), an open
-hypothesis. -/
+ends at a stop entry. An instance of `FormatInnerSpec` (`Execute/FormatOf.lean`). -/
 def TwiceFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (TwiceFormatPre rt S σ) (SiteFormatPost rt S σ)
 

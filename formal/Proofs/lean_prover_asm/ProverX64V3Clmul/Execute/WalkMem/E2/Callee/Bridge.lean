@@ -329,7 +329,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.of_gpow (P : MemCall
       · rw [he] at hb
         exact .inl (mem_blocks_gh hb)
       · exact .inr (Handed.mono (hall b hb) fun p ⟨b0, hb0, hp⟩ ↦ ⟨b0, mem_blocks_gh hb0, hp⟩)
-  · exact Handed.mono (G.handed b hb) fun _ h ↦ h.elim
+  · exact ⟨Handed.mono (G.handed b hb) fun _ h ↦ h.elim, List.not_mem_nil⟩
 
 end
 

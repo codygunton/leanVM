@@ -31,10 +31,11 @@ open ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 @[expose] public section
 
 /-- The drop's precondition: the `SkipBlock`'s (`DropPre`), the box a live block of `nBox` bytes at
-RDI, other than the vectors' buffers. -/
+RDI, off the stack and the return address, other than the vectors' buffers. -/
 def BoxPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf) (nBox : Nat)
     (m : MachineData) : Prop :=
   DropPre 30016 rt S σ v1 v2 v3 m ∧ (reg m .rdi, nBox) ∈ σ.live ∧
+    (∀ i < nBox, ¬ scratchRet m (S + 16) (reg m .rdi + BitVec.ofNat 64 i)) ∧
     (v1.cap ≠ 0 → v1.buf ≠ reg m .rdi) ∧ (v2.cap ≠ 0 → v2.buf ≠ reg m .rdi) ∧
     (v3.cap ≠ 0 → v3.buf ≠ reg m .rdi)
 
@@ -223,7 +224,7 @@ theorem phase1 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
 /-- **The drop of a `Box<SkipBlock>` meets its contract**, using `free`'s (`FreeSpec`). -/
 theorem drop_box_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (BoxPre rt S σ v1 v2 v3 nBox) (BoxPost rt S σ v1 v2 v3 nBox) := by
-  intro m0 ⟨⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, hv3, h12, h13, h23⟩, hbox, hb1, hb2, hb3⟩
+  intro m0 ⟨⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, hv3, h12, h13, h23⟩, hbox, _, hb1, hb2, hb3⟩
   have C : Ctx 30016 rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
   have hG : ∀ a, Gall v1 v2 v3 a → Off 30016 m0 S a := fun a h ↦
     h.elim (vec_off C hv1) fun h ↦ h.elim (vec_off C hv2) (vec_off C hv3)

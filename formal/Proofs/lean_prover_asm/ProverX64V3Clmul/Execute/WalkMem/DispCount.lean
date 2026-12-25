@@ -160,10 +160,13 @@ theorem Held.of_cnt (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
     exact (H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask).2.1
   have htaken : TakenAt c { s with r := { s.r with bytecodeCount := f } } d' := by
     obtain ⟨hsz, hst, hpc, hpl, -⟩ := H.taken
-    refine ⟨hsz, fun i hi ↦ ⟨streamAt_of_agree (hst i hi).1 fun p hp ↦ ?_,
-      c.K.entries_frame _ _ _ _ (hst i hi).2 hreads⟩, hpc, hpl, hcnt⟩
-    obtain ⟨x, hx, hpx⟩ := VecHdr.inBlock_of (lt_of_lt_of_le hi hsz) hp
-    exact hob (by simp only [List.mem_append]; exact .inl (.inl (.inr hx))) p hpx
+    have hsB : ∀ i < s.r.streams.size, ∀ p, InRange (s.hs.ptr + BitVec.ofNat 64 (40 * i)) 40 p →
+        d'.get? p = d.get? p := fun i hi p hp ↦ by
+      obtain ⟨x, hx, hpx⟩ := VecHdr.inBlock_of (lt_of_lt_of_le hi hsz) hp
+      exact hob (by simp only [List.mem_append]; exact .inl (.inl (.inr hx))) p hpx
+    exact ⟨hsz, fun i hi ↦ ⟨streamAt_of_agree (hst i hi).1 (hsB i hi),
+      c.K.entries_frame _ _ _ _ (hst i hi).2.1 hreads, (hst i hi).2.2.agree (hsB i hi)⟩,
+      hpc, hpl, hcnt⟩
   have hemp : EmptyGroupOk s.σ d' c.ma (s.regions c) := fun ctrl h1 h2 ↦ by
     have hc : ctrl = s.hm.ctrl := BitVec.eq_of_toNat_eq (wordAt_unique h1 hM.mem.links.hdr.ptr)
     have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by
@@ -318,7 +321,7 @@ theorem Step.of_cnt {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept m
   have hbl : ({ s with r := { s.r with bytecodeCount := f } } : LS).blocks = s.blocks := rfl
   refine ⟨(h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
       (fun p hp ↦ .inl hp) (fun _ h ↦ h), fun x ↦ ?_, fun x hx ↦ ?_, fun _ ↦ rfl,
-    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩⟩
+    ⟨rfl, rfl, rfl, rfl⟩, fun h ↦ ⟨h, rfl⟩, fun _ hb ↦ absurd hb List.not_mem_nil⟩
   · simp only [hbl, ht, List.append_nil]
     constructor
     · intro hx

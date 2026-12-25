@@ -336,11 +336,19 @@ def DriftsortBcSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ es, SpecOrAlloc (Kraken.label! driftsortBcLabel) (DriftsortBcPre rt S σ es)
     (DriftsortBcPost rt S σ es)
 
-/-- The stack `driftsort_main`'s frames take below its return address on the deepest path, the
-callee's return slots included: its own `4176`; lazy `drift::sort`'s `784`; `quicksort` at each of
-the `29` limits from `2 ilog2 (2^14) = 28` down to `0`, `144` each; eager `drift::sort` from the
-limit `0`, `784`. `memcpy`'s stack comes below it. -/
-def driftsortBcFrames : Nat := 4176 + 784 + 29 * 144 + 784
+/-- The stack the sorts' frames take below `driftsort_main`'s return address on the deepest path of
+calls, `10064` bytes. Each frame is its six pushes, its locals and a callee's return slot:
+* `driftsort_main`, `48 + 4120 + 8 = 4176`;
+* lazy `drift::sort`, `48 + 728 + 8 = 784`;
+* `quicksort`, `48 + 88 + 8 = 144`, at each of the `29` limits from `2 ilog2 (2^14) = 28` down to `0`;
+* at the limit `0`, above `32` elements, eager `drift::sort`, `784`;
+* its call of `quicksort` for a run of at most `32` elements, `144`: the small sort, taken before the
+  limit is tested, so the path ends there.
+
+The small sort calls no `memcpy`: the deepest call of one is the eager `drift::sort`'s, `144` bytes
+higher, so `driftsortBcFrames` and `memcpy`'s stack are enough for it. `median3_rec` is called only at
+a positive limit and takes less than the frames below that limit. -/
+def driftsortBcFrames : Nat := 4176 + 784 + 29 * 144 + 784 + 144
 
 /-! ## `drop_glue::<CompiledProgram>` -/
 

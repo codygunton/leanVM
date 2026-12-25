@@ -15,7 +15,7 @@ whose first 24 bytes are the name's `String`, and `<String as Display>::fmt`).
 - `cmp_step`: `cmp`'s four leaves.
 
 `TwiceFormatSpec`, `format_inner`'s contract on this template, is a hypothesis of `fmt_leaf` and
-`cmp_step` only, an instance of the one open contract `FormatInnerSpec` (`Execute/FormatOf.lean`).
+`cmp_step` only, an instance of the one contract `FormatInnerSpec` (`Execute/FormatOf.lean`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

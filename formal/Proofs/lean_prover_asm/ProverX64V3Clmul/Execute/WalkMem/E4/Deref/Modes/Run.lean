@@ -131,7 +131,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.panic {k : Nat} (hpl : Placed
     ⟨fun st1 ⟨_, _, hpc1⟩ ↦ hstop st1 (stop_call hpc1 hl), trivial⟩
 
 /-- **A call on the `Mem` at a cut of the modes**: the cut at the `call` (`j`), its walk only the
-call (the registers but RSP as at the cut); `ModeRun.memCall`. -/
+call (the registers but RSP as at the cut, RSP `R - 8`, the objects held); `ModeRun.memCall`. -/
 theorem ModeRun.call {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     {st : MachineState} (h : ModeRun c s0 L m0 o1 a2 a3 s st.data) {j i : Nat} {l : Label}
     {S : SState} (hw : NativeRustcX64.Sym.run ExecuteMem.code jt [] j sNone = some [⟨[], S, .call l i⟩])
@@ -139,8 +139,8 @@ theorem ModeRun.call {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L 
     (hpc : st.pc = Host.addrOf (k + j))
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : SpecOrStop (Kraken.label! l) P Q)
-    (hP : ∀ m1, (∀ r, r ≠ .rsp → reg m1 r = reg st.data r) →
-      MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb m1 → P m1)
+    (hP : ∀ m1, (∀ r, r ≠ .rsp → reg m1 r = reg st.data r) → rspOf m1 = c.R - 8#64 →
+      Held c s m1.dmem → MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb m1 → P m1)
     {x' : ProverAsm.Model.Execute.Mem GPow} {Wc : BitVec 64 → Prop} {eb : List Region}
     {rt : MemHdrs → MachineData → Prop}
     (hQ : ∀ m1 m', (∀ r, r ≠ .rsp → reg m1 r = reg st.data r) → Q m1 m' →
@@ -170,8 +170,18 @@ theorem ModeRun.call {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L 
     simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq, hr, false_or] at this
     exact hm1.regs r _ this
   have hs1 := hm1.sameOutside_within hwf hwr
+  have hrspV : rspOf st1.data = c.R - 8#64 := by
+    show st1.data.regs.get64 .rsp = _
+    rw [hm1.regs .rsp _ hrsp]
+    have := eval_ptr (env := c.env st.data [] [] (Host.addrOf (k + i)).toBitVec) (r := 0)
+      (b := c.R - 8#64) (sz := frameBytes) rfl 0
+    simpa using this
+  have hok0 : frameFree false [] [(0, 0, 8)] = true := by decide
+  obtain ⟨hkL, hsL, hWL, -⟩ := h.run.on.leafW hwf hm1 hwr hok0
+  have H1 : Held c s st1.data.dmem :=
+    h.run.on.held.of_agree hkL fun p hp ↦ hsL p fun hw' ↦ (hWL p hw').2.1 hp
   refine h.memCall h0 hwf hm1 hrsp hwr (by decide) (by simp) (by decide) (by decide) hpc1 hspec
-    (hP _ hr1) (fun m' hq ↦ hQ _ _ hr1 hq) hWc hbaby hstop
+    (hP _ hr1 hrspV H1) (fun m' hq ↦ hQ _ _ hr1 hq) hWc hbaby hstop
     fun st2 hpc2 σ' hm' tb' hrun hon hstep hkeeps hret hkeep hsaved ↦
       cont st2 hpc2 σ' hm' tb' hrun hon hstep hkeeps hret (fun p hp hc ↦ ?_)
         fun r hr ↦ (hsaved r hr).trans (hr1 r (by rintro rfl; cases hr))

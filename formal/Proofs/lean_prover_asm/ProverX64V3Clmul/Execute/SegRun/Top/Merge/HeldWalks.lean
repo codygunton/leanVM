@@ -51,6 +51,15 @@ theorem wHeld0_cov :
     (cHeld0.dirty ++ Serial.writable).all (covered [(46, .var 54)] [] cHeld0 cDelta0) = true := by
   decide +kernel
 
+/-- `wHeld0`'s writes to `cDelta0`: `held`'s ends, both `0`. -/
+theorem wHeld0_within : writesWithin wHeld0.S0 [(0, 44, 48), (0, 168, 172)] = true := by
+  decide +kernel
+
+theorem wHeld0_store :
+    (∀ i < 4, findWrite 0 (44 + i) wHeld0.S0.mem = some (.lit 0, i)) ∧
+      ∀ i < 4, findWrite 0 (168 + i) wHeld0.S0.mem = some (.lit 0, i) := by
+  decide +kernel
+
 /-- The ghosts of `wArgsRet`'s leaf at `2551` (`cHeldLoop`). -/
 def wArgsRet_σ0 : List (Nat × Sym) :=
   [(90, .load 0 168 4),

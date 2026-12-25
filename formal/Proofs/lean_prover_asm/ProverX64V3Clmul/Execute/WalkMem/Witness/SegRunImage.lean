@@ -11,8 +11,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostFixJt
 `ExecOnce.SegRunImage` asks of the linked image: `walk::<Mem>`'s and the hints' data (as
 `walkMemPre_sat` has them), `segments::run`'s pools (`runRoData`), the segment worker's job
 vtable, hashbrown's empty `RawTable`, the constants of `Prediction::args` and `Prediction::own`,
-and `finish`'s vtables' `call` words and jump table (`srSecs`, at `srAddr`). So the image part of
-`SegRunPre.of_image`'s hypotheses is not vacuous.
+`walk::<Segment>`'s jump tables (`jt_w`, sections `22` and `23`), and `finish`'s vtables' `call`
+words and jump table (`srSecs`, at `srAddr`). So the image part of `SegRunPre.of_image`'s
+hypotheses is not vacuous.
 -/
 
 @[expose] public section
@@ -165,7 +166,8 @@ theorem appendRoAt_w : ExecOnce.AppendRoAt wmem := by
     refine srWord (k := 13) (o := 8) (toNat_sr (k := 13) (o := 8) (by decide) (by decide))
       (by decide) (by decide) (by decide) fun i hi ↦ ?_
     rw [srByte, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega)]
     simp [wb]
 
 /-- **`segments::run`'s other read-only objects.** -/
@@ -173,7 +175,8 @@ theorem segRunRoAt_w : SegRunRoAt wmem :=
   ⟨segWorkerVtAt_w, emptyRawTableAt_w,
     fun q hq ↦ ⟨consts_w (hi := 0) q (List.mem_append_left _ hq), aligned_w q hq⟩,
     consts_w (hi := 0) (SegRun.ownLowLabel, [0, 0, 1, 0])
-      (List.mem_append_right _ List.mem_cons_self), finishRoAt_w, appendRoAt_w⟩
+      (List.mem_append_right _ List.mem_cons_self), finishRoAt_w, appendRoAt_w,
+    (jt_w (S := 0) (by unfold SegRun.workerFrame; decide) (hi := 0) (by decide)).1⟩
 
 /-- A pool of `runRoData`, `srSecs`' object `k`: its bytes, aligned (`TableDataAt`). -/
 theorem tableDataAt_sr {k : Nat} (h1 : 4 ≤ k) (h2 : k < 7) {t : Label × List UInt8}
@@ -214,6 +217,9 @@ theorem segRunImage_w : SegRunImage wmem where
   runRo := runRo_w
   segRo := segRunRoAt_w
   groupPool := groupPool_w
+  segPools :=
+    have h := pools_w (S := 0) (by decide) (hi := 0) (by decide)
+    ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, (segConsts_w (S := 0) (by decide) (hi := 0) (by decide)).1⟩
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 

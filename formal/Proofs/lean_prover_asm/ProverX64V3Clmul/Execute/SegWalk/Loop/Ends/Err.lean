@@ -16,7 +16,9 @@ the Keccak steps' (`s.lb`), and the segment's are untouched.
 
 The objects at the end hold the `Run`'s placeholders (`Held.places`: no streams, no counts, six
 empty tables, the profile `None`), the segment (its rows `0`, which `SegAt` does not read) and the
-Keccak steps; `HeapLaws.heap_close` closes the heap, owning the segment's blocks and the steps'.
+Keccak steps; `HeapLaws.heap_close` closes the heap, owning the segment's blocks and the steps'. The
+memory at the end is the loop's, whose own cells the segment's pages still hold: a segment that
+gives up leaves every own cell holding a cell.
 
 - `group_run`: group `g` of the frees, from `DroppingH` with `preFree s g` given back to
   `preFree s (g + 1)`, by induction on the chunks left;
@@ -455,27 +457,6 @@ public section
 
 theorem errN_succ (g : Nat) : errN g = errH (g + 1) := by unfold errN errH; omega
 
-/-- **An error's blocks have no repeats** (`ErrAt`'s two `String`s at distinct addresses). -/
-theorem ErrAt.nodup {d : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt d a eb) : eb.Nodup := by
-  obtain ⟨cap, ptr, tag, cap', ptr', -, -, h8, -, h5, hne, rfl⟩ := h
-  rw [List.nodup_append]
-  refine ⟨by split <;> simp, by split <;> simp, fun x hx y hy e ↦ ?_⟩
-  subst e
-  split at hx
-  · cases hx
-  rename_i hc
-  split at hy
-  · rename_i ht
-    simp only [List.mem_singleton] at hx hy
-    rw [hx, Prod.mk.injEq] at hy
-    have h1 := LoopEnv.lt_of_wordAt h8
-    have h2 := LoopEnv.lt_of_wordAt (h5 ht.1).2
-    have e := congrArg BitVec.toNat hy.1
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simpa using h1),
-      Nat.mod_eq_of_lt (by simpa using h2)] at e
-    exact hne hc ht.1 ht.2 e
-  · cases hy
-
 /-- The `Run`'s placeholder `RowSet` and the steps' blocks: the objects' blocks after the error
 exit. -/
 theorem heapBlocks_empty (h : SegHdrs) (lb : List Region) :
@@ -558,11 +539,12 @@ public section
 variable [Host] {k : Nat} {c : Ctx} {a : Start}
 
 /-- **The error exit from 10251**: the run's taken parts and rows freed, returned in
-`SegWalkPost`'s error branch, the objects the `Run`'s placeholders, the segment and the steps. -/
+`SegWalkPost`'s error branch, the objects the loop's memory (whose own cells the pages hold), the
+`Run`'s placeholders, the segment and the steps. -/
 theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.LK)
     (hfree : FreeSpec c.rt c.hS) {st : MachineState} (h : ErrSt k c a st) :
     Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
-  obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe⟩, heb⟩ := h
+  obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe⟩, heb, hownS⟩ := h
   obtain ⟨hF, hFs, hlb⟩ := errFree_facts hon.held
   have B := hon.base
   have hF8 : frameRegBytes = 2808 := rfl
@@ -696,6 +678,14 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
   -- **The segment**, its rows `0`.
   have hseg := Dropping.segFull D4.toDropping hon hdA
   rw [← hd5] at hseg
+  -- **The segment's own cells**, the start's own ranges.
+  have hcells5 : ∀ kk < pageCells * c.n, segOwn a.x0.2.2.1 kk = true →
+      CellAt d (cellAddr c.pg kk) (s.mem.mem.cells kk) := fun kk hkk hown0 ↦ by
+    have hc := Dropping.cells D4.toDropping hon hdA hkk (by
+      unfold segOwn at hown0 ⊢
+      rw [hownS]
+      exact hown0)
+    rwa [← hd5] at hc
   set g' : ProverAsm.Model.Segments.Segment := { s.mem.seg with rows := fun _ ↦ 0 } with hg'
   have hS := hseg.seg
   have hsegAt : SegAt d c.sa s.h.x g' :=
@@ -738,7 +728,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
       (List.Sublist.refl _)
   have hndAll : (bl' ++ eb ++ tableNew a.tb0 s.tb).Nodup := by
     rw [hbl'e, List.nodup_append, List.nodup_append]
-    refine ⟨⟨hnd1, ErrAt.nodup herr, fun x hx y hy e ↦ ?_⟩, hon.tableNew_nodup, fun x hx y hy e ↦ ?_⟩
+    refine ⟨⟨hnd1, Ends.ErrAt.nodup herr, fun x hx y hy e ↦ ?_⟩, hon.tableNew_nodup, fun x hx y hy e ↦ ?_⟩
     · subst e
       rcases List.mem_append.mp hx with hx | hx
       · exact heb x hy (by simp [hx])
@@ -750,13 +740,13 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
         · exact hon.tableNew_not_block hy (LS.lb_blocks hx)
       · exact heb x hx (by simp [hy])
   have hret : WordAt st.data.dmem (c.slot 2792) 8 (retOf c.m0).toBitVec.toNat := hss.2.2.2.2.2.2.2.2
-  refine .done _ (.inl ⟨?_, ?_, σ4, .error e, (a.x0.1, (r0, g', s.ks)), bl', eb,
-    tableNew a.tb0 s.tb, s.tb, hwe, hRt, hm5.df.trans D4.df, hown,
+  refine .done _ (.inl ⟨?_, ?_, σ4, .error e, ((s.mem.mem, a.x0.1.2), (r0, g', s.ks)),
+    bl', eb, tableNew a.tb0 s.tb, s.tb, hwe, hRt, hm5.df.trans D4.df, hown,
     ⟨⟨⟨0#64, 8#64⟩, fun _ ↦ (0#64, 0), ⟨0#64, 4#64⟩, 0, hrunAt, by decide,
       fun i hi ↦ absurd hi (by simp [hr0])⟩, ⟨s.h.x, hsegAt⟩, c.LK.lanes_hdr _ _ _ _ hlanes5,
       hheap, hseg.pages, hseg.g⟩,
     hswap, Ends.disjoint_of_live hRt.2.2.1 (fun x hx ↦ (hswap x).mpr (.inr hx)) hndAll,
-    fun b hb ↦ ?_, hhand, fun tb htb ↦ ?_, ?_, hhk5⟩)
+    fun b hb ↦ ?_, hhand, fun tb htb ↦ ?_, ?_, hcells5, hhk5⟩)
   · rw [his.2.1] at hst5
     rw [hst5]
     show Int64.ofBitVec ((Sym.load 0 (2792 + 8) 8).eval

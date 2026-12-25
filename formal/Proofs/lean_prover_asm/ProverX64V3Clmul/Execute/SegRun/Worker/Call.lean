@@ -183,13 +183,7 @@ theorem read_notTab {q : BitVec 64}
   obtain ⟨tb0, h0, -, -, -, -, hTW⟩ := he.table
   rw [← Hints.dlog_unique h0 h1 fun _ _ ↦ rfl] at hT
   rcases hq with ⟨r, hr, hin⟩ | hK | ⟨c', -, -, k, hk, -, -, hin⟩
-  · have hoff := he.readsTable tb0 h0 r hr
-    have hnw := he.rNoWrap r hr
-    rcases hT with hT | ⟨g, rfl, b, hb, hT⟩
-    · exact apart_not_both hoff.1 hnw h0.2.1 hin hT
-    · have hb' := hoff.2 g rfl b hb
-      obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h0
-      exact apart_not_both hb' hnw (hbl b hb).2.2 hin hT
+  · exact he.readsTable tb0 h0 q ⟨r, hr, hin⟩ hT
   · exact (he.readsOk q hK).2 tb0 h0 hT
   · exact hTW q hT (.inr (.inr (cell_inPage hk hin)))
 

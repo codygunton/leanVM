@@ -380,7 +380,7 @@ theorem SegFullAt.of_vec (v : SegVec) (H : SegHeld σ d sa h s pg pgt ga n gh tb
     (fun hm ↦ by simp [SegVec.tableBlocks, block_of_dvd (show 16 % 16 = 0 by decide) hm])
     (fun hm ↦ by dsimp only at hm; simp [emptyCtrls, hm]) hcg.ctrlBytes
   have hvecs : VecsAgree d d' h.x.linkCtrl h.x.links := fun i hi hf w hw ↦ by
-    obtain ⟨w', hw', hin⟩ := hF.linkVecs i hi hf
+    obtain ⟨w', hw', hin⟩ := hF.linkVecs.mem i hi hf
     rw [vecHdr_unique hw' hw] at hin
     exact vec_agree (fun b hb ↦ inT (by simp [SegVec.tableBlocks, hin b hb])) hw.2.2.2
   have hSc := Scalars.of_full hF

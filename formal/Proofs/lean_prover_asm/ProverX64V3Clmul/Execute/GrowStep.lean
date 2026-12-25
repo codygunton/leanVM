@@ -67,7 +67,7 @@ theorem Carry.push (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 len0
   refine c.extend h fr hk (fun q hq ↦ hso q fun hin ↦ (c.tracked_off h hr hq).2.2 ?_)
     (fun i hi ↦ ⟨hi, rfl⟩) le_rfl (fun i hi hle ↦ absurd hi (by omega)) (fun b hb ↦ hb) c.liveIff
     c.fresh (fun i hi hle ↦ absurd hi (by omega)) (fun i hi hle ↦ absurd hi (by omega)) c.memOwn
-    c.memLive
+    c.memLive c.nodup
   rw [inRange_iff (by rw [hfr]; have := h.top; omega), hfr] at hin
   rw [scratchRet_iff (by rw [hr, hfr]; omega) (by rw [hr, hfr]; have := h.top; omega), hr, hfr]
   omega
@@ -124,6 +124,7 @@ theorem Carry.calloc (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 le
     (by simp) (fun i hi hle ↦ ?_) (fun b hb ↦ by rw [hl]; exact List.mem_cons_of_mem _ hb)
     (fun b ↦ ?_) (fun b hb hb0 i hi ↦ ?_) (fun i hi hle j hj ↦ by rw [hlast i hi hle]; exact hpf j hj)
     (fun i hi hle hb ↦ ?_) (fun q hq ho ↦ ?_) (fun b hb ↦ ?_)
+    (List.nodup_append.2 ⟨c.nodup, List.nodup_singleton p, fun a ha b hb hab ↦ ?_⟩)
   · rw [hlast i hi hle, hl]
     exact ⟨List.mem_cons_self .., hz⟩
   · rw [hl, List.mem_cons, c.liveIff, List.map_append, List.mem_append]
@@ -152,6 +153,16 @@ theorem Carry.calloc (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 le
       exact fun _ ↦ apart_of_not_mem (by show 0 < pageBytes; decide) (by decide) hh.2.1 fun i hi hin ↦
         hpm i hi ((inRange_iff (by unfold memBytes; omega)).2 hin)
     · exact c.memLive b hb
+  · -- The new page is live beside the old ones, so apart from each.
+    rw [List.mem_singleton] at hb
+    subst hab hb
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
+    have hd := hpost.2.2.1.2.1
+    unfold LiveDisjoint at hd
+    rw [hl, List.pairwise_cons] at hd
+    have := hd.1 _ (c.pages i hi).1
+    unfold Apart pageBytes at this
+    omega
 
 /-! ## The bytes a step changes, and those it keeps -/
 
@@ -394,7 +405,8 @@ theorem Carry.regrow (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 le
         · exact c.memLive b hb.1
       blockStack := fun b hb ↦ (hap b hb).2
       blk := hblk'
-      pageNe := fun i hi hb ↦ ?_ }
+      pageNe := fun i hi hb ↦ ?_
+      nodup := c.nodup }
   -- A page is no block grown from the table's.
   have hla := c.fr.2.2.1
   rcases hmv with he | hmv
@@ -519,7 +531,8 @@ theorem Carry.store (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 len
       memLive := c.memLive
       blockStack := c.blockStack
       blk := c.blk
-      pageNe := c.pageNe }
+      pageNe := c.pageNe
+      nodup := c.nodup }
 
 end
 

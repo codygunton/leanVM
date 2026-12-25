@@ -87,13 +87,20 @@ theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {c
         tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
         (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
+    let rsT : List (BitVec 64 × Nat) :=
+      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 80#64, 1),
+        (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
+        nttRegions ntt ev tb p.logD ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+        (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
+        (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
     0 < p.numNtts → p.deepStart ≤ p.logD →
     p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
     firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S → ScratchDtpoff off → CxaThreadAtexitLinked →
     (∀ r ∈ rs ++ [win], NoWrap r.1 r.2) → (∀ q, InRegions rs q → ¬ InRange win.1 win.2 q) →
     ApartTables w (8 * (held * p.numNtts)) runLayersTables → HeapReads (fun q ↦ sink.isSome ∧ J q) H →
     (sink = none → ∀ d, H d = []) →
-    (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rs ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H) →
+    (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rsT ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H ∧
+      TablesKept s.2 J) →
     let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
     JobSpecInLive rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
@@ -108,7 +115,7 @@ theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {c
         (match (generalizing := false) sink with | some s => s.2.Same | none => Eq)) H
       (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
       (LiveInHeap T H) := by
-  intro _ _ hn hds hlt1 hlt2 hlog hdf hdh hfr hss hdtp hcxa hnw hwa htab hHR hHn hctx _ hcg c hc σ lines m hpre
+  intro _ _ _ hn hds hlt1 hlt2 hlog hdf hdh hfr hss hdtp hcxa hnw hwa htab hHR hHn hctx _ hcg c hc σ lines m hpre
   obtain ⟨Sc, Sr, Srg, hSc, hSr, hSrg, htls, hplt, hset, hreg, hres, hrl⟩ := hcal
   let x : DCtx :=
     { p := p, lt := lt, firstRow := firstRow, held := held, defer := defer, env := env, e := e, clp := clp,

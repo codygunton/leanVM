@@ -151,7 +151,7 @@ theorem SegFullAt.of_cacheInsert (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   have inB : ∀ {b : Region}, b ∈ blocksBeforeCache h → AgreeAt d d' b.1 b.2 := fun hb' ↦
     agB _ (by simp [hb'])
   have hvecs : VecsAgree d d' h.x.linkCtrl h.x.links := fun i hi hf v hv ↦ by
-    obtain ⟨v', hv', hin⟩ := hF.linkVecs i hi hf
+    obtain ⟨v', hv', hin⟩ := hF.linkVecs.mem i hi hf
     rw [vecHdr_unique hv' hv] at hin
     exact vec_agree (fun b hb' ↦ agB b (by simp [hin b hb'])) hv.2.2.2
   have hS := Scalars.of_full hF

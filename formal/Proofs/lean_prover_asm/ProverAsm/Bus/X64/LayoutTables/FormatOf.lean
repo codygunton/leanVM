@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 `FormatSpec` (`format!("{}_{}", s, n)`, `format!("out_{}", n)`) is an instance of the one contract
 `ProverAsm.Runtime.FormatInnerSpec`, at any larger stack budget: `formatSpec_of_inner`.
 
-NOT A CLOSED LINK: `FormatInnerSpec` is an open hypothesis (`ProverAsm/Contract/Runtime/Format.lean`).
+`formatInner_spec` (`ProverAsm/Runtime/X64/Fmt/Spec.lean`) proves `FormatInnerSpec` from the pinned code.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables

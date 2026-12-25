@@ -46,12 +46,24 @@ def cachePools : List (Label × List UInt8) :=
   [(cachePoolLabel, List.replicate 8 0 ++ List.replicate 8 0xFF),
     (cacheRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
 
+/-- The overlay's `reserve_rehash` constant pool, `.LCPI277_0`: sixteen `DELETED` bytes, which its
+in-place rehash ors into the control bytes. `Segment::over` calls it. -/
+def overRehashPoolLabel : Label := ".LCPI277_0"
+
+/-- The constant pools the overlay's `reserve_rehash` reads. -/
+def overRehashPools : List (Label × List UInt8) :=
+  [(overRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
+
 /-- **The constants `walk::<Segment>`'s own code reads** beside `cpu::hints`' lookups
-(`lookupLabels`): `.LCPI520_1`, the `G_SPILL` nibble table of the inlined field products
+(`lookupLabels`), and those of the tables' `reserve_rehash` copies its callees call:
+`.LCPI520_1`, the `G_SPILL` nibble table of the inlined field products
 (`vmovdqa .LCPI520_1(%rip)`, `MUL`'s product in the handler; its 16 bytes `gSpillLo`, `gSpillHi`
-of `Field/Powers/Exec.lean`, as the assembly's `.byte` directives at `.LCPI520_1` give them). -/
+of `Field/Powers/Exec.lean`, as the assembly's `.byte` directives at `.LCPI520_1` give them); the
+links' `reserve_rehash`'s (`HashTable.linksPools`, `Segment::link`) and the overlay's (`overRehashPools`, `Segment::over`). -/
 def segConsts : List (Label × List UInt8) :=
-  [(".LCPI520_1", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195])]
+  [(".LCPI520_1", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
+    (HashTable.linksPoolLabel, List.replicate 16 HashTable.ctrlDeleted),
+    (overRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
 
 /-- The pools' regions: over's and link's, the cache insert's, `walk::<Segment>`'s own. -/
 def segPoolRegions [Kraken.Labels] : List Region :=
