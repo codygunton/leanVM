@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Write
 public import ProverX64V3Clmul.Execute.SegRun.Top.LinesOff
+public import ProverX64V3Clmul.Execute.SegRun.Top.FinApp
 public import ProverX64V3Clmul.Pool.FinishCall.AtSite
 public import ProverX64V3Clmul.Pool.FinishCall.Finish
 import ProverAsm.Heavy
@@ -661,7 +662,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite hpre.align hchain)
     (h.finEnv hpre htb).roSite hL (h.slotsOffLive hpre htb hs0) hs.la wMask hs.ra (h.wEnd hcut.head)
     rsTot rsP hs.rows hhdr F C St (h.stepsApart hcut.head hhdr) O (h.blkLine hhdr hlo)
-    (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) N
+    (h.quietBase hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hsrc) (fun _ hw ↦ h.appRowSet hw) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/

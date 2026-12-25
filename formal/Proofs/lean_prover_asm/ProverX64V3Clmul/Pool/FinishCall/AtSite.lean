@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Pool.FinishCall.App
+public import ProverX64V3Clmul.Pool.FinishCall.AppParts
 public import ProverX64V3Clmul.Runtime.PoolSite
 public import ProverX64V3Clmul.Runtime.PoolSiteSlots
 
@@ -199,7 +199,7 @@ structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → Bit
 the cut** (`FinishPre` but `fix`, `cnt`, `cellOff`, `statM`, `L55`, `wSv`, `wMask`, `wRows`, `hdr`,
 `stkLive`, `vtOff`'s scratch part (`cntVtScr` from `TlsLayout`, `TlsScratch` and `SlotsOffLive`),
 `StepsSite`'s, `StepsApart`'s and `OutsSite`'s, `blkLine`, `steps`' block no worker's line, and
-`quiet`'s `QuietBase` part). -/
+`quiet`'s `QuietBase` part, and `app`'s `AppRowSet` part, `AppRest` holding the rest). -/
 structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 64)
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (fx : Nat → List (BitVec 64 × Nat)) (sv : BitVec 64) (h0 : VecHdr)
@@ -214,7 +214,7 @@ structure FinRest (S Sw Sd Sr Sm Sap Sf : Nat) (R it cell base rs tot : BitVec 6
   sf : Sf + 8 ≤ S
   quietRest : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
     QuietRest it T tbs off fx L tot seg P d q
-  app : ∃ A : ASrc, AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
+  app : ∃ A : ASrc, AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd
 
 omit [Kraken.Labels] in
 /-- `L < 2 ^ 55` from the outputs below `2 ^ 63`. -/
@@ -250,6 +250,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (hblk : ∀ b ∈ h0.block 200, ∀ i < T, b ≠ lineBlock (lines i))
     (Qb : ∀ q, InRange sv 24 q ∨ InRegions (h0.block 200) q ∨ (∃ j < L, InRange (ln j) (200 * nl j) q) →
       QuietBase R S T σ lines d q)
+    (hrs : ∀ A : ASrc, RsWords A d rows → AppRowSet A)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
@@ -317,7 +318,9 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   outSteps := Ap.outSteps
   srcSteps := O.srcSteps
   stkLive := Fr.stkLive
-  app := N.app
+  app := by
+    obtain ⟨A, hA⟩ := N.app
+    exact ⟨A, appSite_of (hrs A hA.words) hA⟩
 
 end
 
