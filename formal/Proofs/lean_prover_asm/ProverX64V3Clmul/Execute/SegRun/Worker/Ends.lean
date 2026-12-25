@@ -149,7 +149,7 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
     ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2⟩,
     hm.df.trans hdf, ?_, (fun c' h1 h2 ↦ hb'.done c' h1 (by omega)), fun b ↦ ?_,
     fun b hb hn ↦ ?_, fun b hbt hb0 ↦ ?_, hb'.rt.hole,
-    fun c' h1 h2 b hbc ↦ ?_⟩
+    fun c' h1 h2 b hbc ↦ ?_, ?_⟩
   · refine hb'.frame.mono fun q h ↦ ?_
     rcases h with (h | h) | h | ⟨c', h1, h2, h⟩ | h
     · exact .inl h
@@ -208,6 +208,10 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
       · exact h
     · exact hb'.tabApart b.1 ⟨b, mem_segBlocks.mpr ⟨c', h1, by omega, hbc⟩, hself⟩
         ⟨b, by rw [hnew]; exact hbt, hself⟩
+  · have hd := hb'.segDisj
+    unfold segBlocks at hd
+    rw [show max c.lo c.hi - c.lo = c.hi - c.lo by omega] at hd
+    exact hd
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The writes of a leaf an `edgeOk2` checks. -/

@@ -188,18 +188,6 @@ end
 
 /-! ## The worker's read-only data -/
 
-/-- Two blocks of a pairwise apart list, not one, are apart. -/
-theorem pw_apart {l : List Region} (h : l.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) {a b : Region}
-    (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : Apart a.1 a.2 b.1 b.2 := by
-  induction h with
-  | nil => cases ha
-  | cons hr _ ih =>
-    rcases List.mem_cons.mp ha with h1 | h1 <;> rcases List.mem_cons.mp hb with h2 | h2
-    · exact absurd (h1.trans h2.symm) hne
-    · subst h1; exact hr _ h2
-    · subst h2; exact Apart.symm' (hr _ h1)
-    · exact ih h1 h2
-
 /-- **The program's sites' bytes in `d`** are theirs in `d0`, the two agreeing on `d0`'s. -/
 theorem sitesFoot_back {d d0 : DataMem} {p q : BitVec 64}
     (hag : ∀ q, SegWalk.sitesFoot d0 p q → d.get? q = d0.get? q) (h : SegWalk.sitesFoot d p q) :

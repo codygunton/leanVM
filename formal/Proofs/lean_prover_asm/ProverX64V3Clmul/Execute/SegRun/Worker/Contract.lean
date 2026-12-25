@@ -933,7 +933,8 @@ each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`
 blocks `bl c`); the other live blocks stay, and the blocks of the table built (`tableNew tb tb'`)
 are live too; the direction flag stays clear; each block live at the end that was not live at the entry
 was handed out by the runtime from the entry (`Handed`, nothing given: `Fr.RtNow.handed`). The hole is
-left alone (`HoleKept m m'`: `Fr.RtNow.hole` at the return). -/
+left alone (`HoleKept m m'`: `Fr.RtNow.hole` at the return). The outputs' blocks are pairwise apart,
+within an output and between two (the merge drops them output by output). -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
@@ -951,7 +952,8 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
       b ∈ Hints.tableNew tb tb') ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → Handed (S + workerFrame) σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
     (∀ b ∈ Hints.tableNew tb tb', b ∉ σ.live) ∧ HoleKept m m' ∧
-    (∀ c, lo ≤ c → c < hi → ∀ b ∈ bl c, b ∉ σ.live ∧ b ∉ Hints.tableNew tb tb')
+    (∀ c, lo ≤ c → c < hi → ∀ b ∈ bl c, b ∉ σ.live ∧ b ∉ Hints.tableNew tb tb') ∧
+    Disjoint ((List.range' lo (hi - lo)).flatMap bl)
 
 /-- **Room for every segment's walk**, at the worker's entry `m`: each segment `c` of `lo..hi`
 starts (`segMachine`'s `init`) with room for its count bumps (`CountsRoom`), as `walk::<Segment>`

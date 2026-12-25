@@ -38,6 +38,18 @@ theorem blU_ne {bl : Nat → List Region} {cc c' : Nat} {xb : List Region} (h : 
     blU bl cc xb c' = bl c' := by
   simp [blU, h]
 
+/-- The outputs' blocks up to segment `cc`, with its `xb`. -/
+theorem segBlocks_blU {bl : Nat → List Region} {lo cc : Nat} {xb : List Region} (h : lo ≤ cc) :
+    segBlocks (blU bl cc xb) lo (cc + 1) = segBlocks bl lo cc ++ xb := by
+  have e1 : cc + 1 - lo = cc - lo + 1 := by omega
+  have e2 : lo + (cc - lo) = cc := by omega
+  have e3 : (List.range' lo (cc - lo)).flatMap (blU bl cc xb) =
+      (List.range' lo (cc - lo)).flatMap bl := List.flatMap_congr fun c' hc' ↦ blU_ne (by
+    rw [List.mem_range'_1] at hc'
+    omega)
+  unfold segBlocks
+  rw [e1, List.range'_1_concat, List.flatMap_append, List.flatMap_singleton, e2, blU_self, e3]
+
 section
 variable [Kraken.Labels]
 
@@ -103,6 +115,19 @@ theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : L
       exact h.xbFoot b hb i hi (.inr (.inl ⟨t, mem_doneBlocks_tab ht, htin⟩))
     · rw [blU_ne e] at hb
       exact h.tabApart q ⟨b, mem_segBlocks.mpr ⟨c', a, by omega, hb⟩, hin⟩ hT
+  segDisj := by
+    rw [segBlocks_blU h1]
+    refine ⟨fun r hr ↦ (List.mem_append.mp hr).elim (h.segDisj.1 r) (h.xbDisj.1.1 r),
+      List.pairwise_append.mpr ⟨h.segDisj.2, h.xbDisj.1.2, fun a ha b hb ↦ ?_⟩⟩
+    -- `a` is a done output's block, `b` the segment's: two live blocks, `b` off the footprint
+    have hal : a ∈ σ'.live := (h.rt.live a).mpr
+      (.inl (List.mem_append_right _ (List.mem_append_left _ ha)))
+    have hbl : b ∈ σ'.live := (h.rt.live b).mpr (.inl (List.mem_append_left _ hb))
+    refine pw_apart h.rt.at'.2.1.2.1 hal hbl ?_
+    rintro rfl
+    have hpos := h.xbDisj.2 a hb
+    exact h.xbFoot a hb 0 hpos
+      (.inr (.inl ⟨a, List.mem_append_left _ ha, inRange_of_lt _ hpos⟩))
 
 omit [Kraken.Labels] [GPowTable T] [SharedGPowTable T] in
 /-- **The walk's objects' image is an out** (`objs_out`) owning the walk's blocks (`heap_move`),

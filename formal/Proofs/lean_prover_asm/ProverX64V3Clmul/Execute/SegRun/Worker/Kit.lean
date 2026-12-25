@@ -320,6 +320,7 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
   done := hb.done
   table := hb.table
   tabApart := hb.tabApart
+  segDisj := hb.segDisj
   cells F' hF k hk ho := by
     cases hF
     have h0 := he.cells cc h1 h2 k hk (by simp [SegRun.segReads, ho])
@@ -359,6 +360,7 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
   done := done_keep h.done hs hfoot
   table := h.table.keep hrt hk hs hfoot
   tabApart := h.tabApart
+  segDisj := h.segDisj
   cells F' hF k hk' ho := cellAt_of_same (h.cells F' hF k hk' ho) fun i hi ↦ hs _ fun hr ↦ by
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk' ho hi
     rcases hR _ hr with hH | hS

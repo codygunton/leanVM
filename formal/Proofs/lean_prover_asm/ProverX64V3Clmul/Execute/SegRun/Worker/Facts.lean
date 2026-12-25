@@ -101,6 +101,8 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
   done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
   table : TabNow c σ' bl d
   tabApart : ∀ q, InRegions (segBlocks bl c.lo cc) q → ¬InRegions (bl tabIdx) q
+  /-- The outputs' blocks pairwise apart, within an output and between two. -/
+  segDisj : ProverAsm.Statement.TranscriptTier.Disjoint (segBlocks bl c.lo cc)
   cells : ∀ F', F = some F' → ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
     CellAt d.dmem (cellAddr c.pg k) (F' k)
   xbFoot : ∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)

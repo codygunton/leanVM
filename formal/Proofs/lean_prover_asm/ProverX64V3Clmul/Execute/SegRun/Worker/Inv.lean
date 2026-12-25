@@ -89,12 +89,27 @@ structure Between [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
   table : TabNow c σ' bl d
   /-- The outputs' blocks apart from the table's: the walks write the table's. -/
   tabApart : ∀ q, InRegions (segBlocks bl c.lo cc) q → ¬InRegions (bl tabIdx) q
+  /-- The outputs' blocks pairwise apart, within an output and between two (`WorkerPost`'s last
+  clause). -/
+  segDisj : ProverAsm.Statement.TranscriptTier.Disjoint (segBlocks bl c.lo cc)
 
 end
 
 public section
 
 variable {T : Type}
+
+/-- Two blocks of a pairwise apart list, not one, are apart. -/
+theorem pw_apart {l : List Region} (h : l.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) {a b : Region}
+    (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : Apart a.1 a.2 b.1 b.2 := by
+  induction h with
+  | nil => cases ha
+  | cons hr _ ih =>
+    rcases List.mem_cons.mp ha with h1 | h1 <;> rcases List.mem_cons.mp hb with h2 | h2
+    · exact absurd (h1.trans h2.symm) hne
+    · subst h1; exact hr _ h2
+    · subst h2; exact Apart.symm' (hr _ h1)
+    · exact ih h1 h2
 
 /-- A word whose bytes are unchanged. -/
 theorem wordAt_of_same {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
@@ -287,6 +302,10 @@ theorem Between.start (he : c.Entry) : Between c c.lo c.σ (fun _ ↦ []) c.m0 w
   tabApart _ h := by
     obtain ⟨b, hb, -⟩ := h
     simp [segBlocks] at hb
+  segDisj := by
+    have e : segBlocks (fun _ ↦ []) c.lo c.lo = [] := by simp [segBlocks]
+    rw [e]
+    exact ⟨fun _ h ↦ (List.not_mem_nil h).elim, List.Pairwise.nil⟩
   table := by
     obtain ⟨tb0, h0, -⟩ := he.table
     exact ⟨tb0, tb0, h0, h0, fun _ ↦ rfl, by cases tb0 <;> rfl⟩
@@ -443,6 +462,7 @@ theorem Between.keep {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d'
   done := hb.keep_done hs hfoot
   table := hb.table.keep (xb := []) (hb.rt.keep hs hk hsafe hRm) hk hs hfoot
   tabApart := hb.tabApart
+  segDisj := hb.segDisj
 
 end
 

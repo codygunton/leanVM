@@ -252,7 +252,8 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
   rcases h3 with ⟨hpc3, hrsp3, hpost⟩ | hstop
   swap
   · exact .done _ (.inl hstop)
-  obtain ⟨σ', bl', tbw, tbw', htw, htw', hstw, hrtp, hdf3, hgift, hran, hlive, hnew, htN, hhole, hfresh⟩ := hpost
+  obtain ⟨σ', bl', tbw, tbw', htw, htw', hstw, hrtp, hdf3, hgift, hran, hlive, hnew, htN, hhole, hfresh, hsegD⟩ :=
+    hpost
   obtain ⟨hsv3, hinv3, hla3, hso3, -, hgot3⟩ := hrtp
   have hk3 : Kept dm.dmem s3.data.dmem := hsv3.2
   -- `TABLE`: the worker's entry's is `Launch`'s
@@ -516,16 +517,21 @@ theorem launch_serial (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       step := hstw
       table := htb4
       tableNew := htN }
-  have hsegs : RanSegs c yp p n ob pg bl' (own ++ nb) s4.data.dmem := by
-    refine ⟨List.mem_append_left _ hob, fun j hj b hb ↦ ?_, hslot, hblk, fun j hj ↦ ⟨hranK j hj,
-      (hranK j hj).fixups (workerKit_fixups c.KSreads c.KSentries) (hblk j hj)⟩⟩
+  have hnbm : ∀ j < segmentCount n c.threads, ∀ b ∈ bl' j, b ∈ nb := fun j hj b hb ↦ by
     have hf := hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) b hb
     have hbl : b ∈ σ'.live := (hlive b).2 (.inr (.inl ⟨j, by rw [hlo]; omega, by rw [hhi]; exact hj, hb⟩))
-    exact List.mem_append_right _ (List.mem_filter.mpr ⟨hbl, decide_eq_true hf⟩)
+    exact List.mem_filter.mpr ⟨hbl, decide_eq_true hf⟩
+  have hsegs : RanSegs c yp p n ob pg bl' (own ++ nb) s4.data.dmem :=
+    ⟨List.mem_append_left _ hob, fun j hj b hb ↦ List.mem_append_right _ (hnbm j hj b hb), hslot,
+      hblk, fun j hj ↦ ⟨hranK j hj,
+        (hranK j hj).fixups (workerKit_fixups c.KSreads c.KSentries) (hblk j hj)⟩⟩
+  have hOd : Disjoint (outsBlocks bl' (segmentCount n c.threads)) := by
+    have h := hsegD
+    rw [hlo, hhi, Nat.sub_zero, ← List.range_eq_range'] at h
+    exact h
   refine ⟨own ++ nb, σ', tbw', ⟨⟨⟨hpc4, by rw [hrsp4, hR]⟩, hdf4.trans hdf3, hsaved, ?_⟩, hL.pass,
     hL.passE, hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl', hbx4, hsegs,
-    hK.ran hLy hpre0 hso E (fun _ h ↦ h.elim) hS fun j hj x hx ↦
-      (hfresh j (by rw [hlo]; omega) (by rw [hhi]; exact hj) x hx).1⟩
+    hK.ran hLy hpre0 hso E (fun _ h ↦ h.elim) hS hnbm hOd⟩
   · rw [← List.append_assoc]; exact hS
   · rcases List.mem_append.mp hb with hb | hb
     · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩

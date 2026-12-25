@@ -263,6 +263,9 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
         · exact hmid.tabApart q hq ⟨t, ht, hin⟩
         · obtain ⟨b, hb, hin'⟩ := hq
           exact hfresh q (htnF q ⟨t, ht, hin⟩) (.inr (.inl ⟨b, List.mem_append_left _ hb, hin'⟩))
+      segDisj := by
+        rw [segBlocks_tabGrow hcc]
+        exact hmid.segDisj
       cells := hcells
       xbFoot := ?_
       xbDisj := ?_ }
