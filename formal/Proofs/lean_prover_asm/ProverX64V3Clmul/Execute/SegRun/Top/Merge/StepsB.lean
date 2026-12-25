@@ -16,8 +16,10 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
 - the call of `__rust_alloc(8 len, 8)` returning to `cAllocB` (`steps_allocB`): `HeadBP`, the
   block `B` (none if the result is null) beside `A` (`HeadB.of_step`).
 
-Open (each a hypothesis of `steps_walk`, producer named there): the direction flag at `cSteps`
-(`hdf`), `8 len` below `2 ^ 64` (`hlen`).
+The direction flag stays clear: a field of `StepsP`, `StepsB` and `HeadBP`, carried by the leaves
+(`Match.df`) and `__rust_alloc` (`RustAllocSpec`'s postcondition, `steps_allocB`).
+
+Open (a hypothesis of `steps_walk`, producer named there): `8 len` below `2 ^ 64` (`hlen`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -41,13 +43,14 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-! ## The facts at the leaves -/
 
-/-- **Past `run.steps += r.steps`** (`wSteps`'s leaves): `b = bounds[j + 1]` (ghost `50`);
-`HeadB` with `end`'s block `ab` filled (`AEnd`); the workers' lines off the blocks; `ab`'s bytes
-read by neither environment nor the kit. -/
+/-- **Past `run.steps += r.steps`** (`wSteps`'s leaves): `b = bounds[j + 1]` (ghost `50`); the
+direction flag clear; `HeadB` with `end`'s block `ab` filled (`AEnd`); the workers' lines off the
+blocks; `ab`'s bytes read by neither environment nor the kit. -/
 @[expose] def StepsB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
-  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ ∃ (σ' : RtState) (ab : List Region),
+  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧
+    ∃ (σ' : RtState) (ab : List Region),
     HeadB c s t yp p n j es' bl own ab σ' tb m.dmem ∧ AEnd c p (bnd n c.threads j) ab m.dmem ∧
     LinesOffLv c.threads lines (ab ++ (bl ++ own)) ∧
     ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → XbOff c tb q
@@ -66,14 +69,14 @@ read by neither environment nor the kit. -/
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   StepsB c s t yp p n j es' bl own tb lines g m ∧ g 52 = 0#64
 
-/-- **At `cAllocB`** (`2339`): `b = bounds[j + 1]`; `len` (ghost `52`) not zero; `HeadB` with
-`end`'s block `ab` filled (`AEnd`) and `start_of(r)`'s block `bb` the result's (RAX's) `8 len`
-bytes, none if it is `0`; the workers' lines off `ab` and the function's blocks; `ab`'s and `bb`'s
-bytes read by neither environment nor the kit. -/
+/-- **At `cAllocB`** (`2339`): `b = bounds[j + 1]`; `len` (ghost `52`) not zero; the direction
+flag clear; `HeadB` with `end`'s block `ab` filled (`AEnd`) and `start_of(r)`'s block `bb` the
+result's (RAX's) `8 len` bytes, none if it is `0`; the workers' lines off `ab` and the function's
+blocks; `ab`'s and `bb`'s bytes read by neither environment nor the kit. -/
 @[expose] def HeadBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
-  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧
+  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧ m.df = false ∧
     ∃ (σ' : RtState) (ab bb : List Region), (reg m .rax = 0 ∧ bb = [] ∨
       reg m .rax ≠ 0 ∧ bb = [(reg m .rax, 8 * (g 52).toNat)]) ∧
     HeadB c s t yp p n j es' bl own (ab ++ bb) σ' tb m.dmem ∧
@@ -250,9 +253,7 @@ theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg 
 `cFailA` with `FailAP` (`kF`); with no streams (`len`, ghost `52`, zero) at `cCmp` with `CmpP`
 (`kC`); otherwise `__rust_alloc(8 len, 8)` returns to `cAllocB` with `HeadBP` (`kB`).
 
-Open hypotheses (proof-internal, each with its producer):
-- `hdf`: the direction flag clear at `cSteps`. Producer: `MergeHead.base.df`, carried by the
-  leaves (`Match.df`) through `HeadAP`, `LoopA` and `StepsP` (not yet a field of theirs).
+Open hypothesis (proof-internal, with its producer):
 - `hlen`: `8 len < 2 ^ 64`, `len` output `j`'s run's streams (ghost `52`). Producer: output `j`'s
   streams' `Vec` block (`40 cap` bytes, `len ≤ cap`) among its blocks `obl j` (`KS.Heap`), not
   wrapping. -/
@@ -261,7 +262,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
       g st)
-    (hdf : st.data.df = false) (hlen : 8 * (g 52).toNat < 2 ^ 64)
+    (hlen : 8 * (g 52).toNat < 2 ^ 64)
     {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) (gOf [] (cSteps.envAt c.k g st.data)) st' →
@@ -275,7 +276,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
   set E := cSteps.envAt c.k g st.data
-  obtain ⟨g50, σ, ab, hH, hAE, hlo, hoff⟩ := hA.p
+  obtain ⟨g50, hdf, σ, ab, hH, hAE, hlo, hoff⟩ := hA.p
   have hso := hH.sofar
   have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
     hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
@@ -335,7 +336,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
       (alias _ _ _
         (Env.base_eq (n := 2456) (show (cFailA.regions (gOf [] E))[0]? = _ by rw [hR]; rfl))
         (Env.base_eq (n := 584) (show (cFailA.regions (gOf [] E))[13]? = _ by rw [hR]; rfl))
-        (k176 hsoL)) ⟨⟨g50, σ, ab, hB, hAE', hlo, hoff⟩, _, hn, by rw [hmax]; exact hover⟩)
+        (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, _, hn,
+          by rw [hmax]; exact hover⟩)
   · -- `2437` (`cCmp`): no streams
     obtain ⟨hB, hAE', -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.1 hm hsoL
     have hσ : ∀ q ∈ ([(73, .lit 8)] : List (Nat × Sym)), 45 ≤ q.1 := fun q hq ↦ by
@@ -351,7 +353,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           (show (cCmp.regions (gOf [(73, .lit 8)] E))[0]? = _ by rw [hR]; rfl))
         (Env.base_eq (n := 584) (show (cCmp.regions (gOf [(73, .lit 8)] E))[13]? = _ by
           rw [hR]; rfl))
-        (k176 hsoL)) ⟨⟨g50, σ, ab, hB, hAE', hlo, hoff⟩, h52⟩)
+        (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, h52⟩)
   · -- the call of `__rust_alloc(8 len, 8)`: `HeadB` at the leaf, then the block `B`
     obtain ⟨hB1, hAE1, -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.2 hm hsoL
     have hso1 := hB1.sofar
@@ -362,7 +364,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
       rw [hb0, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
     refine (steps_allocB hL hRA hg hA hso hH.env.1.table.1 hdf hlen h52 h176
       (cSteps_ro hL hso hH.env.1 hg hw45) hm hsoL hpc
-      (P' := HeadBP c s t yp p n j es' bl own tb lines) fun st2 σ2 al hal hcase ↦ ?_).bind
+      (P' := HeadBP c s t yp p n j es' bl own tb lines) fun st2 σ2 al hal hcase hdf2 ↦ ?_).bind
       fun st2 h ↦ kB st2 h
     have hgl : ∀ i, i ≠ 73 → gC [] [(.rax, 73)] [] E st2.data i = g i := fun i h ↦
       gC_rax (fun _ ↦ rfl) h fun q hq ↦ absurd hq List.not_mem_nil
@@ -375,7 +377,8 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           exact hfr _ (hso1.frame_hi (inRange_off0 (by omega))))
         fun x ⟨r, hr, hin⟩ ↦ hS.safe x (hso1.live_safe (hso1.live_of_lv (List.mem_append_left _ hr))
           hin)
-    refine ⟨(hgl 50 (by decide)).trans g50, by rw [hgl 52 (by decide)]; exact h52, σ2, ab, ?_⟩
+    refine ⟨(hgl 50 (by decide)).trans g50, by rw [hgl 52 (by decide)]; exact h52, hdf2, σ2, ab,
+      ?_⟩
     rcases hcase with ⟨h0, hs2⟩ | ⟨hq, hs2⟩
     · -- a null result: no block
       refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS hfr (nb := []) hs2

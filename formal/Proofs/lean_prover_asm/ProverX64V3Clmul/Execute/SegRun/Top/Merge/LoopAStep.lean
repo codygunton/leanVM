@@ -27,13 +27,14 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 
 public section
 
-/-- **At `cSteps`** (`2317`): `b = bounds[j + 1]` (ghost `50`); `HeadA` with `end`'s block `ab`
-filled with `start(b)`'s cursors (`AEnd`); the workers' lines off the blocks; `ab`'s bytes read by
-neither environment nor the kit. -/
+/-- **At `cSteps`** (`2317`): `b = bounds[j + 1]` (ghost `50`); the direction flag clear; `HeadA`
+with `end`'s block `ab` filled with `start(b)`'s cursors (`AEnd`); the workers' lines off the
+blocks; `ab`'s bytes read by neither environment nor the kit. -/
 @[expose] def StepsP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
-  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ ∃ (σ' : RtState) (ab : List Region),
+  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧
+    ∃ (σ' : RtState) (ab : List Region),
     HeadA c s t yp p n j es' bl own ab σ' tb m.dmem ∧ AEnd c p (bnd n c.threads j) ab m.dmem ∧
     LinesOffLv c.threads lines (ab ++ (bl ++ own)) ∧ ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → XbOff c tb q
 
@@ -50,9 +51,9 @@ theorem stepsP_of {g : Nat → BitVec 64} {m : MachineData} {σ' : RtState} {a :
     (hlo : LinesOffLv c.threads lines ([(a, 8 * min p.at2.cursors.length p.dcur.length)] ++
       (bl ++ own)))
     (hoff : ∀ q, InRange a (8 * min p.at2.cursors.length p.dcur.length) q → XbOff c tb q)
-    (h50 : g 50 = BitVec.ofNat 64 (bnd n c.threads j)) :
+    (h50 : g 50 = BitVec.ofNat 64 (bnd n c.threads j)) (hdf : m.df = false) :
     StepsP c s t yp p n j es' bl own tb lines g m :=
-  ⟨h50, σ', _, hH, hAE, hlo, fun b hb q hq ↦ by
+  ⟨h50, hdf, σ', _, hH, hAE, hlo, fun b hb q hq ↦ by
     rw [List.mem_singleton] at hb
     subst hb
     exact hoff q hq⟩
@@ -76,7 +77,7 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
         g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   set E := cAllocA.envAt c.k g st.data
-  obtain ⟨g50, hpos, σ', xb, hxb, hH0, hlo0, hoff0⟩ := hA.p
+  obtain ⟨g50, hpos, hdf, σ', xb, hxb, hH0, hlo0, hoff0⟩ := hA.p
   have hrax : reg st.data .rax = g 70 := hA.m.regs .rax (.var 70) rfl
   have hR0 : cAllocA.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
     hg.regions 2259 ((.rax, .var 70) :: (.r14, .lit 8) :: headRegs) hw [outR] [outAl] [] [] [] 0
@@ -124,7 +125,7 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
       hL hg hA hm rfl hpc hσ wAllocA_edges.1 (fun a h ↦ (covered_cov (H := fun _ ↦ False)
         (H' := fun _ ↦ False) (fun _ _ ↦ rfl) wAllocA_cov.1 (fun _ h ↦ h) a h).elim .inl
         fun h ↦ .inr (.inl h)) (by decide) (by rw [g71]; omega) (ofNat_toNat' _).symm hLA
-      ⟨hLA, h8, by rw [g71], by rw [g71]; omega⟩)
+      ⟨hLA, h8, by rw [g71], by rw [g71]; omega, hm.df.trans hdf⟩)
   · -- `cOneA`, entry `0`
     obtain rfl := xbA hnz
     have hσ : ∀ q ∈ wAllocA_σ2, 45 ≤ q.1 := by decide
@@ -154,7 +155,7 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
       (sz := 8) hL hg hA hm rfl hpc hσ wAllocA_edges.2 (fun a h ↦ (covered_cov
         (H := fun _ ↦ False) (H' := fun _ ↦ False) (fun _ _ ↦ rfl) wAllocA_cov.2 (fun _ h ↦ h) a
         h).elim .inl fun h ↦ .inr (.inl h)) (by decide) (by rw [g72]; omega) (mul8_eval _) hLA
-      ⟨hLA, by rw [g72]; exact hpos⟩)
+      ⟨hLA, by rw [g72]; exact hpos, hm.df.trans hdf⟩)
 
 /-! ## The vector loop -/
 
@@ -177,7 +178,7 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
         g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   set E := cVecA.envAt c.k g st.data
-  obtain ⟨hLA, h8, hx64, hxe⟩ := hA.p
+  obtain ⟨hLA, h8, hx64, hxe, hdf⟩ := hA.p
   obtain ⟨x, hx⟩ : ∃ x, (g 71).toNat = x := ⟨_, rfl⟩
   rw [hx] at hLA hx64 hxe
   have g71x : g 71 = BitVec.ofNat 64 x := by rw [← hx, ofNat_toNat']
@@ -270,7 +271,8 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
           rw [frame_load hb0 w3, ofNat_toNat' a', add_apply, ofNat_toNat' (gOf wVecA_σ0 E 71)]⟩
     exact kV _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cVecA) (X := .var 71) (sz := 64)
       hL hg hA hm rfl hpc hσ wVecA_edges.1 (hcv loopA_cov.1) (by decide) (by omega)
-      (ofNat_toNat' _).symm hLA' ⟨hLA', h8, by omega, by omega⟩) (by rw [g71', hx])
+      (ofNat_toNat' _).symm hLA' ⟨hLA', h8, by omega, by omega, hm.df.trans hdf⟩)
+      (by rw [g71', hx])
   · -- `2317` (`cSteps`): `nn = 8 ⌊nn / 8⌋` and the vector loop's end reached
     have e1 : min p.at2.cursors.length p.dcur.length =
         8 * (min p.at2.cursors.length p.dcur.length / 8) :=
@@ -282,7 +284,7 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
       hLA.final hL hxs hk' hso' hnew (by omega) (by omega)
     exact kS _ st' (hg.of_gOf (fun q hq ↦ by cases hq) fun _ ↦ rfl)
       (steps_next hL hg hA hm hpc wVecA_edges.2.1 (hcv loopA_cov.2.1) h176'
-        (stepsP_of hH' hAE hlo' hoff' h50'))
+        (stepsP_of hH' hAE hlo' hoff' h50' (hm.df.trans hdf)))
   · -- `2306` (`cOneA`): the vector loop's end reached, `nn` not a multiple of `8`
     have hne1 : min p.at2.cursors.length p.dcur.length ≠
         8 * (min p.at2.cursors.length p.dcur.length / 8) := fun e ↦
@@ -312,7 +314,7 @@ theorem vecA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
           rw [frame_load hb0 w3, ofNat_toNat' a', mul8_eval, add_apply]⟩
     exact kO _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cOneA) (X := x8 (.var 72))
       (sz := 8) hL hg hA hm rfl hpc hσ wVecA_edges.2.2 (hcv loopA_cov.2.2.1) (by decide)
-      (by omega) (mul8_eval _) hLA' ⟨hLA', by omega⟩)
+      (by omega) (mul8_eval _) hLA' ⟨hLA', by omega, hm.df.trans hdf⟩)
 
 /-! ## The scalar loop -/
 
@@ -331,7 +333,7 @@ theorem oneA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
         g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   set E := cOneA.envAt c.k g st.data
-  obtain ⟨hLA, hlt⟩ := hA.p
+  obtain ⟨hLA, hlt, hdf⟩ := hA.p
   obtain ⟨i, hi⟩ : ∃ i, (g 72).toNat = i := ⟨_, rfl⟩
   rw [hi] at hLA hlt
   have g72i : g 72 = BitVec.ofNat 64 i := by rw [← hi, ofNat_toNat']
@@ -416,7 +418,7 @@ theorem oneA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
           rw [frame_load hb0 w3, ofNat_toNat' a', mul8_eval, add_apply]⟩
     exact kO _ st' (hg.of_gOf hσ fun _ ↦ rfl) (loopA_next (B := cOneA) (X := x8 (.var 72))
       (sz := 8) hL hg hA hm rfl hpc hσ wOneA_edges.1 (hcv loopA_cov.2.2.2.1) (by decide)
-      (by omega) (mul8_eval _) hLA' ⟨hLA', by omega⟩) (by rw [g72', hi])
+      (by omega) (mul8_eval _) hLA' ⟨hLA', by omega, hm.df.trans hdf⟩) (by rw [g72', hi])
   · -- `2317` (`cSteps`): `nn = i + 1`, all entries filled
     have e : min p.at2.cursors.length p.dcur.length = i + 1 :=
       ofNat_inj64 hn64 (by omega) (l232.symm.trans (((cond_nev hc.1).mpr rfl).trans e72))
@@ -425,7 +427,7 @@ theorem oneA_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
       hLA.final hL hxs hk' hso' hnew (by omega) (by omega)
     exact kS _ st' (hg.of_gOf (fun q hq ↦ by cases hq) fun _ ↦ rfl)
       (steps_next hL hg hA hm hpc wOneA_edges.2 (hcv loopA_cov.2.2.2.2) h176'
-        (stepsP_of hH' hAE hlo' hoff' h50'))
+        (stepsP_of hH' hAE hlo' hoff' h50' (hm.df.trans hdf)))
 
 /-! ## The loops to `cSteps` -/
 
@@ -443,7 +445,7 @@ theorem oneA_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
   induction r with
   | zero =>
     intro g st _ hA hr
-    obtain ⟨-, hlt⟩ := hA.p
+    obtain ⟨-, hlt, -⟩ := hA.p
     omega
   | succ r ih =>
     intro g st hg hA hr
@@ -464,7 +466,7 @@ theorem vecA_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
   induction r with
   | zero =>
     intro g st _ hA hr
-    obtain ⟨-, -, -, hxe⟩ := hA.p
+    obtain ⟨-, -, -, hxe, -⟩ := hA.p
     omega
   | succ r ih =>
     intro g st hg hA hr
@@ -484,7 +486,7 @@ theorem allocA_toSteps (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
   allocA_loops hp hL hg hA hR
     (fun g' st' hg' hB ↦ vecA_loop hp hL kS
       ((64 * (min p.at2.cursors.length p.dcur.length / 8) - (g' 71).toNat) / 64) g' st' hg' hB
-      (by obtain ⟨-, -, hx64, hxe⟩ := hB.p; omega))
+      (by obtain ⟨-, -, hx64, hxe, -⟩ := hB.p; omega))
     (fun g' st' hg' hB ↦ oneA_loop hp hL kS _ g' st' hg' hB rfl)
 
 end

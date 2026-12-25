@@ -179,7 +179,7 @@ theorem allocA_leaves (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
       st'.pc = Host.addrOf (c.k + cOneA.i) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   set E := cAllocA.envAt c.k g st.data
-  obtain ⟨-, -, σ', xb, -, hH, -⟩ := hA.p
+  obtain ⟨-, -, -, σ', xb, -, hH, -⟩ := hA.p
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
   obtain ⟨hn60, h224, -⟩ := hH.setup
   have l232 : E.load 0 232 8 = BitVec.ofNat 64 (min p.at2.cursors.length p.dcur.length) :=

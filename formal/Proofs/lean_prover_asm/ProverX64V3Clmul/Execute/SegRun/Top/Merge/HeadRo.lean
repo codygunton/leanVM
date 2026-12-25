@@ -137,6 +137,7 @@ theorem mergeHead_allocA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMe
       (reg st2.data .rax = 0 ∧ Sofar c σ' (bl ++ own) tb st2.data.dmem ∨
         reg st2.data .rax ≠ 0 ∧ Sofar c σ' ((reg st2.data .rax,
           8 * min p.at2.cursors.length p.dcur.length) :: (bl ++ own)) tb st2.data.dmem) →
+      st2.data.df = false →
       P' (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P'
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2) st1 := by

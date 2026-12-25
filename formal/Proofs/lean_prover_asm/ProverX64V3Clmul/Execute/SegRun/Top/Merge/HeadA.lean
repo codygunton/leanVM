@@ -501,14 +501,15 @@ theorem head_b {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     exact hbs (j + 1) (by omega))
 
 /-- **The facts at `cAllocA`**: `b = bounds[j + 1]` (ghost `50`); `0 < nn` (`wHead` calls
-`__rust_alloc` only then); `HeadA` for some runtime and
+`__rust_alloc` only then); the direction flag clear; `HeadA` for some runtime and
 `end`'s block the result's (RAX's) `8 nn` bytes, none if it is `0`; the workers' lines off the
 blocks; `end`'s bytes read by neither environment nor the kit (`XbOff`). -/
 @[expose] def HeadAP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) ∧
-    0 < min p.at2.cursors.length p.dcur.length ∧ ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
+    0 < min p.at2.cursors.length p.dcur.length ∧ m.df = false ∧
+    ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
       reg m .rax ≠ 0 ∧ xb = [(reg m .rax, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
     HeadA c s t yp p n j es' bl own xb σ' tb m.dmem ∧
     LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
@@ -548,9 +549,9 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
   obtain ⟨L, h240, h424, hjL, -⟩ := mergeHead_words hM
   have h240' := head_240 hA h240 (by have := wordAt8_lt h424; omega) h0 hm wHead_load248
   have hb : E.load 14 0 8 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) := head_b hM hA
-  refine mergeHead_allocA hL hRA hM hA hpos hm hsoL hpc fun st2 σ' al hal _ ↦ ?_
+  refine mergeHead_allocA hL hRA hM hA hpos hm hsoL hpc fun st2 σ' al hal _ hdf2 ↦ ?_
   obtain ⟨xb, hxb, hH, hlo', hoff⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240' hrsp1 hal hlo hlines
-  exact ⟨hb, hpos, σ', xb, hxb, hH, hlo', hoff⟩
+  exact ⟨hb, hpos, hdf2, σ', xb, hxb, hH, hlo', hoff⟩
 
 /-- **The bytes the copy loops change** since `cAllocA`: `end`'s block `A` (`8 nn` bytes) and the
 frame's word `128` (which then holds `A`). -/

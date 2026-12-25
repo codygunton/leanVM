@@ -121,8 +121,9 @@ theorem steps_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineDa
 `8 len < 2 ^ 64`), output `j`'s address (ghost `45`) at the frame's word `176`, and the
 template's regions but the writable ones neither the runtime's nor on the call's stack (`hro`):
 from the leaf, the call returns to `cAllocB` with the facts `P'`, given from the allocation
-(`Allocated`) and `Sofar` after it (`hP'`). As `allocA_step` from `cHead`; the leaf's writes
-(`limS`) are the frame's words (the call's stack) and the `Run`'s word `264` (an object). -/
+(`Allocated`), `Sofar` after it and the direction flag clear (`hP'`). As `allocA_step` from
+`cHead`; the leaf's writes (`limS`) are the frame's words (the call's stack) and the `Run`'s word
+`264` (an object). -/
 theorem steps_allocB (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
@@ -144,6 +145,7 @@ theorem steps_allocB (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wa
       (reg st2.data .rax = 0 ∧ Sofar c σ' lv tb st2.data.dmem ∨
         reg st2.data .rax ≠ 0 ∧
           Sofar c σ' ((reg st2.data .rax, 8 * (g 52).toNat) :: lv) tb st2.data.dmem) →
+      st2.data.df = false →
       P' (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB P'
       (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2) st1 := by
@@ -229,7 +231,7 @@ theorem steps_allocB (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wa
     (σ := []) (res := [(.rax, 73)]) (resM := []) (p := 14)
     (lim := Serial.writable) (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + WalkMem.walkFrame) a ∨ False ∨
-      (st1.data.dmem.get? a).isNone) wSteps_edges.2.2 fun st2 ⟨⟨σ', hal⟩, _⟩ ↦ ?_
+      (st1.data.dmem.get? a).isNone) wSteps_edges.2.2 fun st2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_
   rw [hrdi1] at hal
   have hpost := hal.1
   set g' := gC [] [(.rax, 73)] [] E st2.data
@@ -263,7 +265,7 @@ theorem steps_allocB (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wa
       (labs := []) (bnds := []) (dty := []) hr
   refine ⟨hso1.allocEff hL hrsp1 hpost hmapped happ, (fun q hq ↦ by cases hq),
     fresh2_none (by decide), fun q hq ↦ ?_, fun q hq ↦ ?_, fun a h ↦ ?_,
-    hP' st2 σ' _ hal (hso1.alloc hrsp1 htb1 hal)⟩
+    hP' st2 σ' _ hal (hso1.alloc hrsp1 htb1 hal) hdf2⟩
   · -- the alias: output `j` at the frame's word `176`
     obtain rfl : q = outAl := List.mem_singleton.mp hq
     show (cAllocB.envAt c.k g' st2.data).load 0 (176 + 8) 8 =

@@ -169,13 +169,13 @@ read by neither environment nor the kit (`XbOff`); memory since kept and changed
       g 46 = wd + BitVec.ofNat 64 x ∧ g 47 = wc + BitVec.ofNat 64 x ∧ g 48 = a + BitVec.ofNat 64 x
 
 /-- **At `cVecA`** (`2275`): `LoopA` at the byte offset (ghost `71`), a multiple of `64` below
-the vector loop's end `64 ⌊nn / 8⌋`, `nn ≥ 8`. -/
+the vector loop's end `64 ⌊nn / 8⌋`, `nn ≥ 8`; the direction flag clear. -/
 @[expose] def VecAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopA c s t yp p n j es' bl own tb lines (g 71).toNat g m ∧
     8 ≤ min p.at2.cursors.length p.dcur.length ∧ (g 71).toNat % 64 = 0 ∧
-    (g 71).toNat + 64 ≤ 64 * (min p.at2.cursors.length p.dcur.length / 8)
+    (g 71).toNat + 64 ≤ 64 * (min p.at2.cursors.length p.dcur.length / 8) ∧ m.df = false
 
 /-- **The loops' end** (`x / 8 = nn`, `0 < nn`): `HeadA` at the machine's memory (`HeadA.keep`),
 `end`'s block `[(A, 8 nn)]` holding `start(b)`'s cursors with `A` at the frame's word `128`
@@ -195,12 +195,13 @@ theorem LoopA.aEnd [Host] {c : Ctx} (hL : Layout c) {s t yp : WalkState GPow} {p
   exact ⟨σ', a, hH.keep hL hoff hk hso, aEnd_of_fill h128
     (fun h0 ↦ absurd h0 (Nat.pos_iff_ne_zero.mp hpos)) (fun _ ↦ rfl) (by rw [← hx]; exact hf), hlo⟩
 
-/-- **At `cOneA`** (`2306`): `LoopA` at entry `i` (ghost `72`), `i < nn`. -/
+/-- **At `cOneA`** (`2306`): `LoopA` at entry `i` (ghost `72`), `i < nn`; the direction flag
+clear. -/
 @[expose] def OneAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopA c s t yp p n j es' bl own tb lines (8 * (g 72).toNat) g m ∧
-    (g 72).toNat < min p.at2.cursors.length p.dcur.length
+    (g 72).toNat < min p.at2.cursors.length p.dcur.length ∧ m.df = false
 
 end
 

@@ -52,7 +52,8 @@ theorem head0_stepsP (hL : Layout c) (hM : MergeHead c s t yp p n j es' bl own �
   obtain ⟨hl, -⟩ := hm.loadSym_ro hA.wf h0 (o := 136) (n := 8) (by omega) (by omega)
   have h128 := wordAt_of_loadInt hl
   rw [show BitVec.ofNat 64 136 = BitVec.ofNat 64 (128 + 8) from rfl, frame_add] at h128
-  exact ⟨head_b hM hA, σ, [], HeadA.of_leaf hL hM h0 (hm.kept_ro hA.wf) hso h240',
+  exact ⟨head_b hM hA, hm.df.trans hM.base.df, σ, [],
+    HeadA.of_leaf hL hM h0 (hm.kept_ro hA.wf) hso h240',
     ⟨_, h128, fun _ ↦ rfl, fun h ↦ absurd h0n (Nat.pos_iff_ne_zero.mp h),
       fun i hi ↦ absurd (Nat.lt_of_lt_of_eq hi h0n) (Nat.not_lt_zero i)⟩,
     hlo, fun b hb ↦ absurd hb List.not_mem_nil⟩

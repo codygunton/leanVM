@@ -80,8 +80,8 @@ theorem frameLim_scratch {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
 and `TABLE` in place at the template's machine `st`, `8 nn` at the frame's word `312`
 (`nn < 2 ^ 60`, `0 < nn`), output `j`'s address (ghost `45`) at `176`, and the template's regions
 but the writable ones neither the runtime's nor on the call's stack (`hro`): from the leaf, the
-call returns to `cAllocA` with the facts `P'`, given from the allocation (`Allocated`) and
-`Sofar` after it (`hP'`). -/
+call returns to `cAllocA` with the facts `P'`, given from the allocation (`Allocated`), `Sofar`
+after it and the direction flag clear (`RustAllocSpec`'s postcondition; `hP'`). -/
 theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
@@ -103,6 +103,7 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
         (8 * nn) al →
       (reg st2.data .rax = 0 ∧ Sofar c σ' lv tb st2.data.dmem ∨
         reg st2.data .rax ≠ 0 ∧ Sofar c σ' ((reg st2.data .rax, 8 * nn) :: lv) tb st2.data.dmem) →
+      st2.data.df = false →
       P' (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P'
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2) st1 := by
@@ -168,7 +169,7 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
     (σ := [(50, .load 14 0 8)]) (res := [(.rax, 70)]) (resM := []) (p := 14)
     (lim := Serial.writable) (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + WalkMem.walkFrame) a ∨ False ∨
-      (st1.data.dmem.get? a).isNone) wHead_edges.2 fun st2 ⟨⟨σ', hal⟩, _⟩ ↦ ?_
+      (st1.data.dmem.get? a).isNone) wHead_edges.2 fun st2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_
   rw [hrdi1] at hal
   have hpost := hal.1
   set g' := gC [(50, .load 14 0 8)] [(.rax, 70)] [] E st2.data
@@ -206,7 +207,7 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
       (labs := []) (bnds := []) (dty := []) hr
   refine ⟨hso1.allocEff hL hrsp1 hpost hmapped happ, (fun q hq ↦ by cases hq),
     fresh2_none (by decide), fun q hq ↦ ?_, fun q hq ↦ ?_, fun a h ↦ ?_,
-    hP' st2 σ' _ hal (hso1.alloc hrsp1 htb1 hal)⟩
+    hP' st2 σ' _ hal (hso1.alloc hrsp1 htb1 hal) hdf2⟩
   · -- the alias: output `j` at the frame's word `176`
     obtain rfl : q = outAl := List.mem_singleton.mp hq
     show (cAllocA.envAt c.k g' st2.data).load 0 (176 + 8) 8 =
