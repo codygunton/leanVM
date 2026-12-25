@@ -210,7 +210,7 @@ srcDir = "cli"
 
 [[lean_lib]]
 name = "ProverAsmPlacement"
-roots = ["ProverAsm.Placement", "ProverAsm.PlacementFmt", "ProverAsm.LinkedX64", "ProverAsm.Relro", "ProverAsm.EntryChain", "ProverAsm.EntryChain.ScratchRelease", "ProverAsm.StdEntry",
+roots = ["ProverAsm.PlacementExec", "ProverAsm.Placement", "ProverAsm.PlacementFmt", "ProverAsm.LinkedX64", "ProverAsm.Relro", "ProverAsm.EntryChain", "ProverAsm.EntryChain.ScratchRelease", "ProverAsm.StdEntry",
   "ProverAsm.CommitImage", "ProverAsm.CommitReadOnly", "ProverAsm.CommitLink", "ProverAsm.CommitSinkSlot",
   "ProverAsm.ScratchClause"]
 
