@@ -101,6 +101,10 @@ defaultTargets = [
   "ProverAsmWhirRecDrain",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
+  "ProverAsmBusVFold",
+  "ProverAsmBusScalarClosures",
+  "ProverAsmTranscriptX64TierGrind",
+  "ProverX64V3ClmulCalib",
 ]
 
 [leanOptions]
