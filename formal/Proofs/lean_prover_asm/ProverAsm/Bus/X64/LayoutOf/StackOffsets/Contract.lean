@@ -91,12 +91,16 @@ def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`driftsort_main`'s contract**: the closure at RDX is a pointer to the captured `sizes` at `c`
 (8 bytes; `c`'s 16 bytes apart from the rest, off the stack, none the runtime's); no word of the slice
-repeated (`stack_offsets` sorts `0..n`). -/
+repeated (`stack_offsets` sorts `0..n`); the slice not empty, ending below `2^64` as Rust's
+allocations do (`drift::sort`'s `quicksort` compares its scan with `v + 8 len`). `driftsort_main` has
+no length guard of its own: the length goes from RSI to the buffer's sizing (directives 10 to 15) and
+to `drift::sort` (directive 56), which divides by it. Its callers reach it only past std's inlined
+small-length branch (`stack_offsets` from `21` elements). -/
 def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sizes xs sp (c : BitVec 64), SpecOrStop (Kraken.label! driftsortLabel)
     (fun m ↦ SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8
       sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
-        (reg m .rdx, 8)] ∧ xs.Nodup)
+        (reg m .rdx, 8)] ∧ xs.Nodup ∧ 0 < xs.length ∧ (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64)
     (SortPost rt S σ sizes xs)
 
 /-! ## `stack_offsets` -/

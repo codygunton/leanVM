@@ -8,10 +8,11 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsSpec
 
 `stackOffsets_spec`: the ingested code placed on the host meets `StackOffsetsSpec`, given the
 contracts of `malloc`, `calloc`, `free` and of the sort's two entry points (`InsertionSpec`,
-`DriftsortSpec`, hypotheses until their proofs land) with `Sr` bytes of stack, and `Sr + 80` bytes for
-`stack_offsets`. The cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: the cut's
-rank along the function, then a loop's progress (`prog`). `stackOffsets_spec'`: the same with
-`insertion_sort_shift_left`'s contract discharged by its proof (`Ins.insertion_spec`).
+`DriftsortSpec`) with `Sr` bytes of stack, and `Sr + 80` bytes for `stack_offsets`. The cuts as a
+table (`node`, `fact`), each step strictly decreasing `μ`: the cut's rank along the function, then a
+loop's progress (`prog`). `stackOffsets_spec'`: the same with `insertion_sort_shift_left`'s contract
+discharged by its proof (`Ins.insertion_spec`). `driftsort_main`'s is proved from its code in
+`DriftMain.driftsort_code_spec`, for `Sr ≥ 23328`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
