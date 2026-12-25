@@ -19,6 +19,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
 The direction flag stays clear: a field of `StepsP`, `StepsB` and `HeadBP`, carried by the leaves
 (`Match.df`) and `__rust_alloc` (`RustAllocSpec`'s postcondition, `steps_allocB`).
 
+The leaves at `cCmp` and the call copy output `j`'s `next_free` into the frame's word `88`
+(`NF88`, `nf88_leaf`), which `wCmp` compares; `CmpP` and `HeadBP` carry it.
+
 `8 len` below `2 ^ 64` (`steps_len`): output `j`'s streams' `Vec` block among its blocks.
 -/
 
@@ -63,20 +66,27 @@ blocks; `ab`'s bytes read by neither environment nor the kit. -/
   StepsB c s t yp p n j es' bl own tb lines g m ∧
     ∃ v, WordAt m.dmem (c.ra + 264#64) 8 v ∧ maxSteps < v
 
-/-- **At `cCmp`** (`2437`) with no streams: `StepsB`, `len` (ghost `52`) zero. -/
+/-- **The frame's word `88` holds output `j`'s `next_free`** (output `j` at `o`, its word `280`),
+byte by byte: `wSteps` copies it there (`wSteps_store88`) for `wCmp`'s check. -/
+@[expose] def NF88 (c : Ctx) (o : BitVec 64) (d : DataMem) : Prop :=
+  ∀ i < 4, d.get? (c.R + BitVec.ofNat 64 (88 + i)) = d.get? (o + BitVec.ofNat 64 (280 + i))
+
+/-- **At `cCmp`** (`2437`) with no streams: `StepsB`, `len` (ghost `52`) zero, `next_free` at the
+frame's word `88` (`NF88`, output `j` the ghost `45`). -/
 @[expose] def CmpP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
-  StepsB c s t yp p n j es' bl own tb lines g m ∧ g 52 = 0#64
+  StepsB c s t yp p n j es' bl own tb lines g m ∧ g 52 = 0#64 ∧ NF88 c (g 45) m.dmem
 
 /-- **At `cAllocB`** (`2339`): `b = bounds[j + 1]`; `len` (ghost `52`) not zero; the direction
-flag clear; `HeadB` with `end`'s block `ab` filled (`AEnd`) and `start_of(r)`'s block `bb` the
-result's (RAX's) `8 len` bytes, none if it is `0`; the workers' lines off `ab` and the function's
-blocks; `ab`'s and `bb`'s bytes read by neither environment nor the kit. -/
+flag clear; `next_free` at the frame's word `88` (`NF88`); `HeadB` with `end`'s block `ab` filled
+(`AEnd`) and `start_of(r)`'s block `bb` the result's (RAX's) `8 len` bytes, none if it is `0`; the
+workers' lines off `ab` and the function's blocks; `ab`'s and `bb`'s bytes read by neither
+environment nor the kit. -/
 @[expose] def HeadBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
-  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧ m.df = false ∧
+  g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧ m.df = false ∧ NF88 c (g 45) m.dmem ∧
     ∃ (σ' : RtState) (ab bb : List Region), (reg m .rax = 0 ∧ bb = [] ∨
       reg m .rax ≠ 0 ∧ bb = [(reg m .rax, 8 * (g 52).toNat)]) ∧
     HeadB c s t yp p n j es' bl own (ab ++ bb) σ' tb m.dmem ∧
@@ -248,6 +258,43 @@ theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hfr _ (by omega) (by omega)
 
+/-- **A leaf of `wSteps` that copies output `j`'s `next_free`** (output `j` the ghost `45`, its
+word `280`) to the frame's word `88` (`wSteps_store88`) and writes only `limS`: `NF88` at its
+memory. Output `j`'s bytes are off `limS` (`not_inLim`), and mapped. -/
+theorem nf88_leaf {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
+    (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st) {S : SState}
+    (h88 : ∀ i < 4, findWrite 0 (96 + i) S.mem = some (.load 13 280 4, i)) {st' : MachineState}
+    (hm : Match (cSteps.envAt c.k g st.data) S st'.data)
+    (hsoL : SameOutside st.data.dmem st'.data.dmem (InLim (cSteps.envAt c.k g st.data) limS)) :
+    NF88 c (g 45) st'.data.dmem := by
+  have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
+    hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
+  have hreg0 : (cSteps.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRS]; rfl
+  have hreg13 : (cSteps.regions g)[13]? = some (g 45, 584) := by rw [hRS]; rfl
+  have hb13 : (cSteps.envAt c.k g st.data).base 13 = g 45 := Env.base_eq (n := 584) hreg13
+  have hav : avoid cSteps.toCut 13 280 284 limS = true := by decide
+  -- the leaf's four bytes at the frame's word `88`: output `j`'s at `280`, as at `cSteps`
+  have hw := hm.bytesAt_write (show (cSteps.envAt c.k g st.data).regions[0]? = _ from hreg0)
+    (o := 96) (n := 4) (by omega) h88
+  refine fun i hi ↦ ?_
+  have h1 := hw i (by simpa using hi)
+  simp only [List.getElem_map, List.getElem_range] at h1
+  rw [addr_add, show 96 + i = 88 + i + 8 by omega, frame_add,
+    show (Sym.load 13 280 4).eval (cSteps.envAt c.k g st.data) =
+      (cSteps.envAt c.k g st.data).load 13 280 4 from rfl, byteOf_load hi (by decide), hb13] at h1
+  -- output `j`'s bytes: off `limS`, mapped at `cSteps`
+  rw [h1, hsoL _ (not_inLim hA.wf hreg13 (by decide) hav (by omega) (by omega))]
+  show some ((st.data.dmem.get? (g 45 + BitVec.ofNat 64 (280 + i))).getD 0) =
+    st.data.dmem.get? (g 45 + BitVec.ofNat 64 (280 + i))
+  have hs : (st.data.dmem.get? (g 45 + BitVec.ofNat 64 (280 + i))).isSome :=
+    hA.wf.mapped 13 (g 45) 584 hreg13 (280 + i) (by omega)
+  cases ho : st.data.dmem.get? (g 45 + BitVec.ofNat 64 (280 + i)) with
+  | none =>
+    rw [ho] at hs
+    cases hs
+  | some v => rfl
+
 /-! ## `wSteps`'s three leaves -/
 
 /-- **`8 len` below `2 ^ 64`** at `cSteps` (ghosts `g`, `BaseG`; `HeadA` at its memory): `len`
@@ -412,9 +459,11 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           (show (cCmp.regions (gOf [(73, .lit 8)] E))[0]? = _ by rw [hR]; rfl))
         (Env.base_eq (n := 584) (show (cCmp.regions (gOf [(73, .lit 8)] E))[13]? = _ by
           rw [hR]; rfl))
-        (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, h52⟩)
+        (k176 hsoL)) ⟨⟨g50, hm.df.trans hdf, σ, ab, hB, hAE', hlo, hoff⟩, h52,
+          nf88_leaf hg hA wSteps_store88.1 hm hsoL⟩)
   · -- the call of `__rust_alloc(8 len, 8)`: `HeadB` at the leaf, then the block `B`
     obtain ⟨hB1, hAE1, -⟩ := steps_leaf hL hg hA hH hAE wSteps_store.2.2 hm hsoL
+    have hnf1 := nf88_leaf hg hA wSteps_store88.2 hm hsoL
     have hso1 := hB1.sofar
     have hrsp1 : rspOf st1.data = c.R - 8#64 := by
       show st1.data.regs.get64 .rsp = _
@@ -436,8 +485,14 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
           exact hfr _ (hso1.frame_hi (inRange_off0 (by omega))))
         fun x ⟨r, hr, hin⟩ ↦ hS.safe x (hso1.live_safe (hso1.live_of_lv (List.mem_append_left _ hr))
           hin)
-    refine ⟨(hgl 50 (by decide)).trans g50, by rw [hgl 52 (by decide)]; exact h52, hdf2, σ2, ab,
-      ?_⟩
+    refine ⟨(hgl 50 (by decide)).trans g50, by rw [hgl 52 (by decide)]; exact h52, hdf2, ?_, σ2,
+      ab, ?_⟩
+    · -- output `j`'s `next_free` at the frame's word `88`: the frame and the outputs' block kept
+      rw [hgl 45 (by decide)]
+      refine fun i hi ↦ ?_
+      rw [hfr _ (hso1.frame_hi (inRange_off0 (show 88 + i < 2448 by omega))), hnf1 i hi, e45]
+      exact (hS.safe _ (hso1.live_safe (hB1.ownLive _ (List.mem_append_left _ hob)).1
+        (slot_in hj (show 280 + i < outBytes by unfold outBytes; omega)))).symm
     rcases hcase with ⟨h0, hs2⟩ | ⟨hq, hs2⟩
     · -- a null result: no block
       refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS hfr (nb := []) hs2
