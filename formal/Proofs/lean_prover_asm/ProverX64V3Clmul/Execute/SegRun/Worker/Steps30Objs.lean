@@ -200,7 +200,7 @@ theorem runAt_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell} (hO : Own1
   · rw [hsz, nsv]
   · -- stream `i`: the copy's
     have hi' : i < c.ns := hsz ▸ hi
-    obtain ⟨hs, he'⟩ := x0_stream he (Nat.lt_trans (Nat.lt_succ_self _) hlen) hi
+    obtain ⟨hs, he'⟩ := x0_stream hi
     rw [he']
     rcases hSD with ⟨h0, -, -⟩ | ⟨-, -, -, hcp⟩
     · omega
@@ -232,7 +232,7 @@ theorem names_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell}
   have hptr : hs.ptr = g 134 :=
     BitVec.eq_of_toNat_eq (hrun.streams.2.1.2.symm.trans hr0.streams.2.1.2)
   have hi' : i < c.ns := x0_streams_size (c := c) cc ▸ hi
-  obtain ⟨hsz, -⟩ := x0_stream he (Nat.lt_trans (Nat.lt_succ_self _) (cc_len he hhi)) hi
+  obtain ⟨hsz, -⟩ := x0_stream hi
   rw [hptr]
   rcases hSD with ⟨h0, -, -⟩ | ⟨-, -, -, hcp⟩
   · omega
@@ -547,8 +547,6 @@ theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} 
       (sx ++ xc ++ sb) := by
   have hrun := runAt_of he hhi hv hF hO hSD hCD hR
   have hseg := segAt_of he hhi hv hF hmid hO
-  have hlen := cc_len he hhi
-  have hl0 : cc < c.bs.length := Nat.lt_trans (Nat.lt_succ_self _) hlen
   have hns : c.ns < 2 ^ 60 := Nat.lt_of_le_of_lt (Nat.min_le_right _ _) hO.pred.nlt
   have e : ∀ o : Nat, c.fw 224 + BitVec.ofNat 64 o = c.fw (224 + o) := fun o ↦ fb_add c 224 o
   have hn64 : c.n < 2 ^ (8 * 8) := wordAt_lt8 he.pages.2.2.1
@@ -557,7 +555,7 @@ theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} 
   · show (BitVec.ofNat 64 c.ns).toNat < 2 ^ 63
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
-  · obtain ⟨hs, he'⟩ := x0_stream he hl0 hi
+  · obtain ⟨hs, he'⟩ := x0_stream hi
     rw [he']
     exact c.K.entries_next _ _ _ _ (c.K.entries_frame c.m0.dmem d.dmem _ _ (he.stream _ hs).2
       fun p hp ↦ hmid.read he hhi (.inr (.inl hp)))

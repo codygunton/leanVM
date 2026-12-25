@@ -1030,7 +1030,6 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   nodup := List.nodup_nil
   offs _ h := by simp [wPred] at h
   fits := by decide
-  cursorsFit _ _ x hx := by simp [wPred, Prediction.start] at hx
   pages := wkPagesAt
   pageCount := rfl
   owned := owned_w hhi

@@ -266,7 +266,7 @@ theorem cmp_facts {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {
     eval_load (by rw [hb0, frame_add]; exact h)
   have hfit := hH.fit.1 _ (bnd_mem hjL)
   have hfp : p.at2.fp + (bnd n c.threads j - 2) * p.stride < 2 ^ 32 := hfit.1
-  have hnf : p.at2.nextFree + (bnd n c.threads j - 2) * p.dnf < 2 ^ 32 := hfit.2.1
+  have hnf : p.at2.nextFree + (bnd n c.threads j - 2) * p.dnf < 2 ^ 32 := hfit.2
   refine ⟨_, h276, h280, h8, h16, fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_⟩
   · have h := cond_ne32 hb
     rw [show ((Sym.un (.bytes 0 4) .W64 (.var 53)).eval (cCmp.envAt c.k g st.data)).toNat =

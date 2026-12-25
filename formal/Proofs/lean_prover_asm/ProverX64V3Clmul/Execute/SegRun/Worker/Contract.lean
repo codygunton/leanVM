@@ -680,8 +680,7 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
 - the runtime's precondition, the direction flag clear, RSP `8` modulo `16`;
 - `hi < bs.length` (each segment's bounds are in the slice), the bounds increasing;
 - the environment (`WorkerEnvAt`), the bounds, the prediction (`PredAt`, `ArgsAt`, its offsets
-  distinct and below the stride, the predicted frames and heaps below `2 ^ 32`, the predicted
-  cursors below `2 ^ 64`), the `n` page
+  distinct and below the stride, the predicted frames and heaps below `2 ^ 32`), the `n` page
   pointers `pg` (memory's pages, `s.1.pages = n`, holding every cell a segment owns), `par_lo`
   (`parLo p bs`), the run's streams
   (`StreamAt`, `es`; their first 16 bytes, their names `StreamNameIn`, the worker copies), its
@@ -715,7 +714,6 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   offs : ∀ a ∈ p.args, a.1 < p.stride
   fits : ∀ i < bs.length, (p.start (bs.getD i 0)).fp + p.stride < 2 ^ 32 ∧
     (p.start (bs.getD i 0)).nextFree < 2 ^ 32
-  cursorsFit : ∀ i < bs.length, ∀ x ∈ (p.start (bs.getD i 0)).cursors, x < 2 ^ 64
   pages : VecHdrAt m.dmem E.pv hp n
   pageCount : s.1.pages = n
   owned : ∀ c, (reg m .rsi).toNat ≤ c → c < (reg m .rdx).toNat → ∀ k,

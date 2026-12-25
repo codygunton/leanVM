@@ -13,10 +13,7 @@ prediction's, the bounds' and the table's: those are live at `Ready`, and it was
 (`LaunchFacts.outNew`). The constant pools and `Prediction::args`' data are off `TABLE`'s memory by
 `segments::run`'s precondition at `Ready` (`runRo`, `segRo`).
 
-The predicted starts and arguments fit their words by `Pass.fit`, but for the cursors. OPEN: `hcur`,
-that `start(b)`'s cursors are below `2 ^ 64` (`at2 + (b - 2) dcur`, `b < 2 ^ 28`). Producer: a bound
-`2 ^ 36` on a stream's cursor at iteration 2's start (the entries popped), which the model does not
-state.
+The predicted starts and arguments fit their words by `Pass.fit`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
@@ -88,8 +85,7 @@ theorem ro_notTable {σ : RtState} {yp : WalkState GPow} {es : List ProverAsm.Mo
     exact key (addrOf x.1, 16) (List.mem_append_right _ (List.mem_append_right _
       (List.mem_map.mpr ⟨x, hx, rfl⟩))) h
 
-/-- **`LaunchKeep` at `Launch`**, and RBX the outputs' bytes, from `Ready` and part (b)'s facts.
-`hcur` is OPEN (the module doc). -/
+/-- **`LaunchKeep` at `Launch`**, and RBX the outputs' bytes, from `Ready` and part (b)'s facts. -/
 theorem launch_keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own bl' own' : List Region} {σ σ' : RtState}
     {tb : Option GPowHdr} {st0 st : MachineState} (hR : Ready c s t yp p n es' bl own σ tb st0)
@@ -98,8 +94,7 @@ theorem launch_keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Ar
       (c.es0 ++ es') bl)
     (hLa : Launch c s t yp p n es' bl' own' σ' tb st)
     (hF : LaunchFacts c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
-      (c.es0 ++ es') ob pg bl' own' σ' st.data) (hsub : ∀ b ∈ own, b ∈ own')
-    (hcur : ∀ b ∈ Pass.bs n c.threads, ∀ x ∈ (p.start b).cursors, x < 2 ^ 64) :
+      (c.es0 ++ es') ob pg bl' own' σ' st.data) (hsub : ∀ b ∈ own, b ∈ own') :
     LaunchKeep c yp p n ob pg (c.es0 ++ es') bl' own' σ' tb st.data.dmem ∧
       reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) := by
   have hso := hLa.base.sofar
@@ -115,7 +110,7 @@ theorem launch_keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Ar
   refine ⟨{
     keep := {
       env := hLa.env
-      fit := ⟨fun b hb ↦ ⟨(hst b hb).1, (hst b hb).2, hcur b hb⟩, hargs⟩
+      fit := ⟨hst, hargs⟩
       out := hF.out
       pred := ?_
       bounds := ?_

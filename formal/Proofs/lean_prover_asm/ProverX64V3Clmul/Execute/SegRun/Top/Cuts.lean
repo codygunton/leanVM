@@ -490,11 +490,10 @@ def Fits (m : Mem GPow) (r : Run) (gs : List SegOut) : Prop :=
       o.cell.count + ((ProverAsm.Model.Segments.memCell m x).count - o.init) < 2 ^ 32
 
 /-- **The predicted starts the merge computes fit its words** (`pred.start(b)`, in `u32` for the
-frame and `next_free`, `u64` for the cursors): discharged from `qualifies` (`reach < MAX_CELLS`)
-and `Reserved`. -/
+frame and `next_free`; the cursors are modulo `2 ^ 64`): discharged from `qualifies`
+(`reach < MAX_CELLS`) and `Reserved`. -/
 def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
-  ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32 ∧
-    ∀ x ∈ (p.start b).cursors, x < 2 ^ 64
+  ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32
 
 /-- **The objects hold `w` while the segments run and merge**: as `WalkMem.ObjsAt`, but the `Mem`
 held with the placeholder table (`MemHeld` of `gless`): the `Run` (`RunAt`, its streams' entries

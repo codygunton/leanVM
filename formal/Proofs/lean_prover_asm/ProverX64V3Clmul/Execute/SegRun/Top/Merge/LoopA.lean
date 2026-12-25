@@ -13,8 +13,7 @@ The copy loops (`wVecA`, eight entries a leaf; `wOneA`, one) write
 
 - `laneA_eval`, `oneA_eval`: a store's value (the 32-bit halves' product is the product:
   `SegRun.lane_mul`);
-- `lane_val`, `start_cursor`, `cursor_fit`, `two_le_bnd`: it is `start(b).cursors[i]`, which fits
-  its word (`StartsFit`), `b ≥ 2` (`firstIter = 5`);
+- `lane_val`, `start_cursor`, `two_le_bnd`: it is `start(b).cursors[i]`, `b ≥ 2` (`firstIter = 5`);
 - `AFill`: `A`'s first `m` entries hold `start(b)`'s cursors; `AFill.keep`, `AFill.push`,
   `AFill.ext`; at `nn` with `A` at the frame's word `128`, `AEnd` (`aEnd_of_fill`);
 - `LoopA`: the loops' invariant (`VecAP` at `cVecA`, `OneAP` at `cOneA`): `HeadA` at `cAllocA`'s
@@ -64,7 +63,7 @@ theorem lane_val {cur d b : Nat} (hb : 2 ≤ b) :
 /-- `start(b)`'s cursor `i`, below both lengths. -/
 theorem start_cursor {p : Prediction Arg} {b i : Nat} (h1 : i < p.at2.cursors.length)
     (h2 : i < p.dcur.length) :
-    (p.start b).cursors.getD i 0 = p.at2.cursors.getD i 0 + (b - 2) * p.dcur.getD i 0 := by
+    (p.start b).cursors.getD i 0 = (p.at2.cursors.getD i 0 + (b - 2) * p.dcur.getD i 0) % 2 ^ 64 := by
   have h : i < (p.start b).cursors.length := by
     simp only [Prediction.start, List.length_zipWith]
     omega
@@ -88,22 +87,14 @@ theorem two_le_bnd {n threads j : Nat} (hj : j < segmentCount n threads) : 2 ≤
   unfold bound firstIter
   exact Nat.le_add_right_of_le (by decide)
 
-/-- **`start(b)`'s cursors fit their words**, `b` a bound (`StartsFit`). -/
-theorem cursor_fit {p : Prediction Arg} {bs : List Nat} (hf : StartsFit p bs) {b : Nat}
-    (hb : b ∈ bs) {i : Nat} (hi : i < (p.start b).cursors.length) :
-    (p.start b).cursors.getD i 0 < 2 ^ 64 := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
-  exact (hf b hb).2.2 _ (List.getElem_mem hi)
-
-/-- **Entry `i`'s word**, the store's value `start(b)`'s cursor (`lane_val`, `start_cursor`), which
-fits (`cursor_fit`). -/
+/-- **Entry `i`'s word**, the store's value `start(b)`'s cursor (`lane_val`, `start_cursor`). -/
 theorem entry_word {d : DataMem} {a v : BitVec 64} {p : Prediction Arg} {b i : Nat}
     (hw : WordAt d a 8 v.toNat) (h1 : i < p.at2.cursors.length) (h2 : i < p.dcur.length)
-    (hb : 2 ≤ b) (hfit : (p.start b).cursors.getD i 0 < 2 ^ 64)
+    (hb : 2 ≤ b)
     (hv : v = BitVec.ofNat 64 (p.at2.cursors.getD i 0) + BitVec.ofNat 64 (p.dcur.getD i 0) *
       (BitVec.ofNat 64 b + 18446744073709551614#64)) :
     WordAt d a 8 ((p.start b).cursors.getD i 0) := by
-  rw [hv, lane_val hb, ← start_cursor h1 h2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hfit] at hw
+  rw [hv, lane_val hb, BitVec.toNat_ofNat, ← start_cursor h1 h2] at hw
   exact hw
 
 /-! ## `end`'s block filled -/

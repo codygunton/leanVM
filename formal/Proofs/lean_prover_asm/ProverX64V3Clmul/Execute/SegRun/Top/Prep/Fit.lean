@@ -8,8 +8,8 @@ public import ProverAsm.Model.Execute.Arms
 # `segments::run`'s dispatch (x86-64): the predicted starts fit their words
 
 `Pass.fit`: for the prediction `p` a pass dispatches, at every bound `b`: the arguments fit
-(`ArgsFit`), and `start(b)`'s frame and `next_free` are below `2 ^ 32` (`StartsFit`'s first two
-parts). The frames lie below the heap's start when the loop started (`Reserved`), the heaps below
+(`ArgsFit`), and `start(b)`'s frame and `next_free` are below `2 ^ 32` (`StartsFit`). The
+frames lie below the heap's start when the loop started (`Reserved`), the heaps below
 `reach < MAX_CELLS` (`qualifies`).
 -/
 
@@ -22,11 +22,10 @@ open ProverAsm.Model.Segments (Prediction Arg segmentCount bound reach Reserved 
 
 public section
 
-/-- **The dispatched prediction's arguments and starts fit `u32`**, the cursors aside. -/
+/-- **The dispatched prediction's arguments and starts fit `u32`**. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Pass.fit [Kraken.Labels] {c : Ctx}
     {s t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (hp : Pass c s t p n v) :
-    ArgsFit p (Pass.bs n c.threads) ∧ ∀ b ∈ Pass.bs n c.threads,
-      (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32 := by
+    ArgsFit p (Pass.bs n c.threads) ∧ StartsFit p (Pass.bs n c.threads) := by
   obtain ⟨u, _, hsu, -, hat2, hq, -⟩ := prep_ready hp.prep
   obtain ⟨hs, hres, -, hreach⟩ := qualifies_eq_true.mp hq
   have hres' : Reserved p n t.2.1.nextFree := hres
