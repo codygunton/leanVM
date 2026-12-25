@@ -19,21 +19,14 @@ neither does the call.
 takes the trampoline's `JobSpec`. The closure is the prover's code, whose proofs give its contract;
 `Once::call` is std's, so its contract is the runtime's.
 
-**Concurrency.** `OnceCallSpec` is the sequential view, of one thread. What it assumes:
-
-- a call starts with the word `3` (it initializes) or `0` (it returns, changing nothing but its stack), not
-  with `1` (another thread's initializer running): a caller that finds `1` waits inside `Once::call` and goes
-  on only once the word is `0`;
-- from the call's start to its return, no other thread writes a byte that the call or its closure reads or
-  writes, but the runtime's memory and the word's bit `QUEUED` (`4`), which a waiting caller sets.
-
-It does not say that the initializing call is one step: the word is `1` while the closure runs, and other
-threads go on, allocate and may find that word. Std's code makes one caller the initializer
-(`lock cmpxchgl` from `3` to `1`) and publishes at the end (`xchgl` of `0`); a caller that reads `0` sees what
-the closure wrote. A job whose claims may call `Once::call` on a shared `Once` lists the word among its atomic
-words, and the pool's contract says which other steps may come between (`Runtime/Pool.lean`). A vector read
-of the word after its final value `0` (as `bounded_dlog`'s `vmovdqu` of the giant step, which covers it) is
-allowed (`TCB-runtime.md`, the ownership discipline).
+**Concurrency.** `OnceCallSpec` is the sequential view: one thread runs, so a call starts with the word `3` (it initializes) or
+`0` (it returns at once, changing nothing but its stack). The pool's machine does not take an initializing call as one step: it
+begins, the closure runs as the claim's own code with other workers between its segments, and it publishes (`OnceBeginIn`,
+`OnceEndIn`, `OnceDoneIn` in `Runtime/Pool.lean`, which take `OnceCallback`, `OnceReturn` and `OncePost` apart). A caller that
+finds the word RUNNING (`1`, or `5` with a waiter) has no move until the word is another one. A vector read of the word after its
+final value `0` (as `bounded_dlog`'s `vmovdqu` of the giant step, which covers it) is allowed (`TCB-runtime.md`). It assumes that from the
+call's start to its return no other thread writes a byte that the call or its closure reads or writes, but the runtime's memory and
+the word's bit `QUEUED` (`4`), which a waiting caller sets.
 -/
 
 namespace ProverAsm.Runtime
@@ -67,11 +60,11 @@ def OnceCallback [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 :
 
 /-- The closure's return, from `m1` to `m2`, as `Once::call` needs it: the callee-saved registers
 kept, the direction flag clear, neither `Once::call`'s stack (from the closure's return address to
-the entry's RSP) nor the `Once` word written, and the hole left alone (`HoleKept`: the closure is
+the entry's return address, that one included: std's code returns by it) nor the `Once` word written, and the hole left alone (`HoleKept`: the closure is
 the prover's code, whose contract gives it). -/
 def OnceReturn (m m1 m2 : MachineData) : Prop :=
   Saved m1 m2 ∧ m2.df = false ∧
-    (∀ p, InRange (rspOf m1) (rspOf m - rspOf m1).toNat p ∨ InRange (reg m .rdi) 4 p →
+    (∀ p, InRange (rspOf m1) ((rspOf m - rspOf m1).toNat + 8) p ∨ InRange (reg m .rdi) 4 p →
       m2.dmem.get? p = m1.dmem.get? p) ∧ HoleKept m1 m2
 
 /-- **`Once::call`'s entry**, apart from its closure's, with the runtime at `σ`, `S` bytes of stack

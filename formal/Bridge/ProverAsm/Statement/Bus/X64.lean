@@ -242,7 +242,7 @@ are apart, off the stack, none of the runtime's; so are the vtables of the jobs 
 `drain` reads after the call's allocations), none of the pool's either (`RodataSafe`); the workers' scratches are
 apart from them and from the constants, and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
 writes, the arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL`
-that a dispatch reads do not wrap around).
+that a dispatch reads do not wrap around), and so is the vtable of `fill_eq_table`'s job (`DispatchSafe`).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
@@ -261,7 +261,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     Regions σ m S rs ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
     (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    DispatchSafe σ S pool wp T sc fillEqVtables (a.regions m) m
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
@@ -354,7 +355,8 @@ runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the directio
 `__tls_get_addr` before its first dispatch and its claims' dispatch. The regions, the `tls_index` and `IN_TASK`'s byte
 with them, are apart, off the stack, none of the runtime's. The pool's memory and the statics a dispatch reads are
 safe from the call's other writes, the arguments and the constants among them (`SharedApart`, which also says the
-bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around). -/
+bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around); the vtables of the jobs are off all of these, and
+no byte of a scratch is on the stack (`DispatchSafe`). -/
 def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
   let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
@@ -374,7 +376,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     Regions σ m S rs ∧ ScratchPre T sc rs ∧
     SharedApart σ S pool wp T cell sc (rs ++ tableRegions tableRodata) m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    DispatchSafe σ S pool wp T sc (tableVtables ++ fillEqVtables) rs m
 
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
 rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;

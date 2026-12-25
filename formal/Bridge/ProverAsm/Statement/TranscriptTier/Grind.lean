@@ -164,8 +164,8 @@ def GrindClaimSpec [Host] : Prop :=
 tasks, the closure's `call`. With `GrindInv` as `Inv`, `GrindJ` as `J`, and the effect that
 writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The claims write only
 `best`, by an atomic minimum, and read it by aligned 8-byte loads, so they race only on that word
-(`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): the dispatch takes
-`DrainSpecRaceFree`. -/
+(`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): on the pool's machine each access to `best`
+ends a segment (`SegEnd`). -/
 def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
   ⟨data, addrOf grindVtableLabel, 512, Kraken.label! grindClaimSym⟩
 
@@ -222,9 +222,10 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     Commit.X64.RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)]
       (vtableRegions (dispatchVtables grindVtables)) ∧
     RodataSafe σ p wp T m.dmem (vtableRegions (dispatchVtables grindVtables)) ∧
-    ∀ q, GrindShared p wp T tb cell m.dmem q →
+    (∀ q, GrindShared p wp T tb cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
-        sc.regions T) q ∧ ¬ σ.own q
+        sc.regions T) q ∧ ¬ σ.own q) ∧
+    StartReady σ T sc.tbs m.dmem
 
 /-- The nonce the specification's search finds on `sponge`, if one passes. -/
 def grindFound (sponge : Sponge) : Option E :=
@@ -278,7 +279,7 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
 /-- **The contracts `grind` calls**, with the thread's block at `tb` and its `WORKER_ID` at `cell`:
 `duplex`, `first_nonce`, the closure (whose stack fits the runtime's budget `S`),
 `__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` (`DrainSpec`, as the
-runtime's `Contracts` state it; a window's job takes its race-free route, `grindJob`). `off` is the
+runtime's `Contracts` state it; a window's job is `grindJob`). `off` is the
 workers' `SCRATCH` `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧

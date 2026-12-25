@@ -113,19 +113,25 @@ address (`scratchRet`) and from the runtime's GOT slots. On success (EAX is `0`)
 block of `n` bytes aligned to `align`, now live; the call writes `out` but does not give it to the
 runtime (`NoGift`). On failure memory is as `RtPost` allows and the live
 blocks are unchanged. Either way the hole is left alone (`HoleKept`). -/
+def PosixMemalignPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let out := reg m .rdi; let a := (reg m .rsi).toNat
+  RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
+    (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
+    GotApart out 8 ∧ 0 < (reg m .rdx).toNat
+
+def PosixMemalignPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
+  ∃ σ', (((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
+      RtPost rt S σ σ' (InRange out 8) m m' ∧ NoGift σ σ' m ∧ WordAt m'.dmem out 8 q.toNat ∧
+      Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
+      σ'.live = (q, n) :: σ.live) ∨
+    ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
+      σ'.live = σ.live)) ∧ HoleKept m m'
+
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
-    (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
-      RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
-        (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
-        GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false)
-    (fun m m' ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
-      (∃ σ', (((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
-          RtPost rt S σ σ' (InRange out 8) m m' ∧ NoGift σ σ' m ∧ WordAt m'.dmem out 8 q.toNat ∧
-          Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
-          σ'.live = (q, n) :: σ.live) ∨
-        ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
-          σ'.live = σ.live)) ∧ HoleKept m m') ∧ m'.df = false)
+    (fun m ↦ PosixMemalignPre rt S σ m ∧ m.df = false)
+    (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false)
 
 /-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`, data
 memory that does not wrap around (`free` writes its bookkeeping into the block). -/

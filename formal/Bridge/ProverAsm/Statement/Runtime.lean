@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 public import Bridge.ProverAsm.Statement.Runtime.Once
@@ -23,7 +24,9 @@ at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block
 - std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`);
 - the environment: `DBG_PROF` unset throughout execution, `std::env::var::inner` on that literal
   key returning `Err(VarError::NotPresent)` (`EnvVarDbgProfSpec`, `Runtime/Env.lean`). No other
-  key is constrained.
+  key is constrained;
+- `S` is at least the stack that the runtime's functions may use (`Runtime.budget`), which a call taken as one step
+  has (`LeafCallIn`, `RtCallIn`, `FreeIn`, `ReallocIn`), and `cell` is at `WORKER_ID`'s `@DTPOFF` in the block `tb`.
 
 `RuntimeContracts rt S Sw tb cell off` is what the end statements take: `Contracts` at the budget
 `S`, `drain`'s contract at every budget from `S` to `Sw`, the stack a worker thread gives a job,
@@ -46,7 +49,7 @@ namespace ProverAsm.Runtime
 
 /-- **The runtime's contracts.** -/
 def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
+  rt.budget ≤ S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧

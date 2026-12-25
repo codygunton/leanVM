@@ -14,7 +14,7 @@ A dispatch runs every claim on the dispatcher in its sequential view (`ProverAsm
 so in that view the claims grow the dispatcher's scratch, where in the concurrent run each grows its
 own worker's. What a scratch holds between passes is no result: a job that uses it names the
 workers' scratches, with the runtime's memory they may grow into, as the memory the dispatch leaves
-unstated (`Free` in `DrainSpecRaceFree`, `ScratchFree` here).
+unstated (`ScratchFree`).
 -/
 
 namespace ProverAsm.Runtime
@@ -63,7 +63,50 @@ def InScratch (cell : BitVec 64) (line : BitVec 64 × Nat) (p : BitVec 64) : Pro
 `@DTPOFF`. -/
 def scratchCell (tb : BitVec 64) (off : Nat) : BitVec 64 := tb + BitVec.ofNat 64 off
 
-/-- **The workers' scratches**: worker `i < T`'s block of thread-local storage is at `tbs i` (the
+/-- The label of `WORKER_ID`'s offset in its module's block of thread-local storage in the pinned prover:
+the shim's `…WORKER_ID…@DTPOFF` operand, which the code adds to `__tls_get_addr`'s result. -/
+def workerIdDtpoffLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+/-- A label's address. -/
+def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
+
+/-- The label of `IN_TASK`'s offset in its module's block of thread-local storage in the pinned prover:
+the shim's `…IN_TASK…@DTPOFF` operand, which the code adds to `__tls_get_addr`'s result. -/
+def inTaskDtpoffLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
+/-- **The thread-local words that a worker writes when it starts**, besides its `WORKER_ID`: each its offset's label in the
+block of thread-local storage and its size: `IN_TASK`, and `std`'s `CURRENT`, `ID`, its list of destructors and
+`SPAWN_HOOKS`. These are all that the pinned code of a pool worker's thread names (`worker_main`, `thread_start` and their callees), with
+`SCRATCH` and `WORKER_ID`. -/
+def startLocals : List (Label × Nat) := [
+  (inTaskDtpoffLabel, 1),
+  ("_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF", 8),
+  ("_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2id2ID@DTPOFF", 8),
+  ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors4list5DTORS@DTPOFF", 32),
+  ("_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF", 16)]
+
+/-- **The statics that a worker's thread writes when it starts**: `std`'s counter of thread ids, its key for the destructors,
+and the lock (with its spin lock) of the table of the threads' guard pages. -/
+def startStatics : List (Label × Nat) := [
+  ("_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER", 8),
+  ("_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS", 16),
+  ("_RNvNtNtNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14stack_overflow11thread_info9SPIN_LOCK", 8),
+  ("_RNvNtNtNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14stack_overflow11thread_info4LOCK", 8)]
+
+/-- The functions that the code of the pool's threads calls through the GOT, besides `runtimeSyms`. -/
+def threadSyms : List Label :=
+  ["__errno_location", "pthread_setspecific", "pthread_self", "pthread_setname_np", "pthread_key_create",
+    "pthread_key_delete"]
+
+/-- The byte `p` is in one of worker `i`'s thread-local words that its thread writes: its `WORKER_ID`, and, for a worker
+of the pool (`0 < i`), the words `startLocals`. -/
+def ThreadWord [Kraken.Labels] (tbs : Nat → BitVec 64) (i : Nat) (p : BitVec 64) : Prop :=
+  InRange (tbs i + addrOf workerIdDtpoffLabel) 8 p ∨
+    (0 < i ∧ ∃ l ∈ startLocals, InRange (tbs i + addrOf l.1) l.2 p)
+
+/-- **The workers' scratches and numbers**: worker `i < T`'s block of thread-local storage is at `tbs i` (the
 dispatcher's, worker `0`, is the contracts' `tb`), its `SCRATCH` holds the lines `lines i`, a live
 heap block unless empty, no byte is in the scratches of two workers, and no byte of a `SCRATCH`
 cell is the runtime's or a byte of its own lines.
@@ -75,22 +118,33 @@ lives. The pinned prover links its thread-locals into the executable's static TL
 `.tdata` into; a module loaded by `dlopen` would instead get a block that `__tls_get_addr` allocates
 on the thread's first access, and that block too is handed out to the thread, as `malloc`'s blocks
 are, not kept by the runtime. Its second half holds because the lines are a block `malloc` handed
-out, which never overlaps the thread's block of thread-local storage that holds the cell. -/
-def TlsScratch (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+out, which never overlaps the thread's block of thread-local storage that holds the cell.
+
+Then `tbs i` is worker `i`'s true block (`RtState.tls`). Its thread's words (`ThreadWord`) are mapped, not the runtime's
+and in no worker's `SCRATCH`, and no byte of the cell or of the words is in a live block. The reasons are
+those of the cell: all are in the thread's static TLS block, which is no block that the allocator handed out. A pool
+worker writes the words at its start, which can be during a later dispatch. That the cells and the words are apart from the GOT slots is `CellsGot`, not said here. -/
+def TlsScratch [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
   ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
     (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
     (∀ j < T, i ≠ j → ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p →
       ¬ InScratch (scratchCell (tbs j) off) (lines j) p) ∧
-    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
-      ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+    (∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
+      ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
+    σ.tls i = tbs i ∧
+    (∀ p, ThreadWord tbs i p →
+      (d.get? p).isSome ∧ ¬ σ.own p ∧
+        ∀ j < T, ¬ InRange (scratchCell (tbs j) off) scratchCellBytes p) ∧
+    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p ∨ ThreadWord tbs i p →
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p
 
-/-- **The `SCRATCH` cells of `T` workers are apart from the runtime's GOT slots**: worker `i`'s block
-of thread-local storage at `tbs i`, `SCRATCH` at its `@DTPOFF` `off`. A pass writes its cell, and the
-code calls through the slots. It is a condition on the cells' addresses alone: no dispatch moves a
-cell, so it holds at every dispatch on the same cells once it holds at one. -/
+/-- **The `SCRATCH` cells and the threads' words of `T` workers are apart from the runtime's GOT slots**: worker `i`'s block
+of thread-local storage at `tbs i`, `SCRATCH` at its `@DTPOFF` `off`, its thread's words `ThreadWord`. A pass writes its cell, a
+worker its words, and the code calls through the slots. It is a condition on addresses alone: no dispatch moves a cell or a word,
+so it holds at every dispatch on the same blocks once it holds at one. -/
 def CellsGot [Kraken.Labels] (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) : Prop :=
-  ∀ i < T, GotApart (scratchCell (tbs i) off) scratchCellBytes
+  ∀ i < T, GotApart (scratchCell (tbs i) off) scratchCellBytes ∧ ∀ p, ThreadWord tbs i p → GotApart p 1
 
 /-- **What the workers' scratches may change in a dispatch**: their cells and lines, and the
 memory the runtime owns or that is unmapped, from which a pass regrows its lines. -/
