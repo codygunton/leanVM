@@ -132,7 +132,6 @@ theorem Statics.dispatchReads {q : BitVec 64} (hq : Statics q) : DispatchReads p
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inr h)))
 
-omit [Kraken.Labels] in
 /-- **A byte in no live block is in no worker's lines**: a line of a byte or more is live
 (`TlsScratch`). -/
 theorem not_line_of_offLive {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat}
@@ -218,7 +217,7 @@ theorem poolOff_of_ready {it : BitVec 64} (hla : LiveApart σ d) (h : PoolReady 
   have hL := h.1.2.2.2.2.2.2.1 hq.1
   have hpl := hL.1
   have hwl := hL.2.1
-  have htl := hL.2.2
+  have htl := hL.2.2.1
   have hin : ∃ b ∈ σ.live, InRange b.1 b.2 q := by
     rcases hq with ⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩
     · exact ⟨_, hpl, hq⟩
