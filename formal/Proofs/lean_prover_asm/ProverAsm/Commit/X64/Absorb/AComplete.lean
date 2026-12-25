@@ -357,7 +357,8 @@ theorem completePreC (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
   have hBT : ∀ t ∈ absorbTables, ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions absorbTables :=
     fun t ht => List.mem_map.mpr ⟨t, ht, rfl⟩
-  have hpwT := (List.pairwise_append.mp (apre_regions h).2).2.2
+  have hpwT : ∀ x ∈ aRs m0 st np up ups fp xs, ∀ t ∈ tableRegions absorbTables, Apart x.1 x.2 t.1 t.2 :=
+    fun _ hx _ ht => (apre_regions h).cross' hx ht
   -- the flags, off the stack
   have hfnw : NoWrap fl.1 fl.2 ∧ ∀ i < fl.2, ¬scratchRet m0 S (fl.1 + BitVec.ofNat 64 i) := by
     rcases hfp : fp with _ | f0
@@ -369,7 +370,7 @@ theorem completePreC (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
         (Runtime.inRange_add hi)⟩
   -- the builder's regions without the flags, pairwise apart, apart from the entry's flags
   have hpwB : (builderRegions (reg m0 .rdi) np up ups fp st).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) :=
-    (List.pairwise_cons.mp (List.pairwise_append.mp (apre_regions h).2).1).2
+    (List.pairwise_cons.mp (apre_regions h).pw).2
   have hpwN : (builderRegions (reg m0 .rdi) np up ups none st).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) ∧
       ∀ f0, fp = some f0 → ∀ r ∈ builderRegions (reg m0 .rdi) np up ups none st, Apart r.1 r.2 f0.1 f0.2 := by
     rcases hfp : fp with _ | f0
@@ -398,7 +399,7 @@ theorem completePreC (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
   have hTb : ∀ t ∈ absorbTables, ∀ i < t.2.length,
       (m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome ∧
         ¬σ0.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun t ht i hi =>
-    ⟨(apre_tables h t ht).2.1 i hi, ((apre_regions h).1 _ (List.mem_append_right _ (hBT t ht))).2.1 i hi⟩
+    ⟨(apre_tables h t ht).2.1 i hi, ((apre_regions h).entry (List.mem_append_right _ (hBT t ht))).2.1 i hi⟩
   obtain ⟨hgot, hgown⟩ := apre_got h
   have hmc : "memcpy" ∈ absorbGot := by simp [absorbGot]
   obtain ⟨hgb, hgnw, hgap, hgar⟩ := hgot.1 _ hmc

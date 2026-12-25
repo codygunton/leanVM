@@ -14,10 +14,10 @@ gives:
 
 - `flagsAtW_of_rep`: memory that represents a configuration of the absorbs' run (`MerkleInst.Rep`)
   holds its flags as `FlagsAtW` states them, the blocks done those whose flag is set;
-- `regions_of_rep`: the builder's regions, the flags, the rows, the tables and the `call_mut` slot are
-  `Regions`, from the sink's invariant (`MerkleInv`: the builder's and the tables' regions apart, not
-  wrapping), the flags in `Arena`, each byte of them off the stack, none of the runtime's and apart from
-  its GOT slots (`Safe`), and the rows apart from the builder and the flags;
+- `regions_of_rep`: the builder's regions, the flags and the rows, with the tables and the `call_mut` slot on
+  the read-only side, are `RegionsRo`, from the sink's invariant (`MerkleInv`: the builder's regions apart,
+  each apart from each table, none wrapping), the flags in `Arena`, each byte of them off the stack, none of
+  the runtime's and apart from its GOT slots (`Safe`), and the rows apart from the builder and the flags;
 - `apreW_of_rep`: `AbsorbPreW` at a state whose memory meets the invariant and represents `x`, the
   builder `x`'s (`builderAt_of_rep`), the flags `flagsOf`.
 -/
@@ -212,9 +212,10 @@ theorem flags_of_rep (hL : Layout p np uptr N cut Arena Free)
 
 /-- **`absorb`'s regions from the call's**: the rows (off the stack, none of the runtime's, apart from its
 GOT slots, `hrows`, and none of their bytes the builder's or the flags', `hrb`), the builder's regions and the
-flags (`flagsOf`), the tables and the `call_mut` slot (`absorbTabs`), for memory that meets the sink's
-invariant and represents `x`, each byte of the builder's and the tables' regions (`hown`) and of the flags
-(`hfl`) a byte the call's regions may hold (`Safe`). -/
+flags (`flagsOf`), then the read-only side: the tables and the `call_mut` slot (`absorbTabs`), which may share
+bytes with each other but not with the others, for memory that meets the sink's invariant and represents `x`,
+each byte of the builder's and the tables' regions (`hown`) and of the flags (`hfl`) a byte the call's regions
+may hold (`Safe`). -/
 theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
     (hI : MerkleInv p np up uptr N cut lh (absorbTabs sb) Arena Free m.dmem)
     (hR : Rep cx p np uptr N cut d0 Arena Free f0 (m.dmem, ls) x) (hsb : sb.length = 8)
@@ -227,26 +228,22 @@ theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
     (hrb : ∀ i < 8 * xs.length, ¬ (InRange p mbBytes (off (reg m .rdx) i) ∨
       MerkleOwn p np up uptr N cut (absorbTabs sb) (off (reg m .rdx) i)) ∧
       ¬ (OnceDone p m.dmem ∧ InRange (flagsPtr p m.dmem) (flagsLen p m.dmem) (off (reg m .rdx) i))) :
-    Regions σ m S ((reg m .rdx, 8 * xs.length) :: builderRegions p np up ups (flagsOf p m.dmem) x.1 ++
-      ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) := by
+    RegionsRo σ m S ((reg m .rdx, 8 * xs.length) :: builderRegions p np up ups (flagsOf p m.dmem) x.1)
+      (ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) := by
   have hrep := hR.1
   have hM := hI.2.1
-  rw [builderRegions_eq hrep.numLeaves_eq hrep.cut_eq hlen huptr, List.append_assoc, ← absorbTabs_regions hsb]
+  rw [builderRegions_eq hrep.numLeaves_eq hrep.cut_eq hlen huptr, ← absorbTabs_regions hsb]
   have hMR := merkleRegions_append (p := p) (base := np) (units := up) (uptr := uptr) (N := N) (cut := cut)
     (tabs := absorbTabs sb)
   set B0 := merkleRegions p np up uptr N cut []
   set Tm := (absorbTabs sb).map fun t ↦ (t.1, t.2.length)
   set fp := (flagsOf p m.dmem).toList
-  have hl : (reg m .rdx, 8 * xs.length) :: (B0 ++ fp) ++ Tm = (reg m .rdx, 8 * xs.length) :: (B0 ++ fp ++ Tm) := by
-    simp
-  rw [hl]
   have hpos := absorbTabs_pos hsb
-  -- the builder's and the tables' regions
-  have hmem : ∀ r, r ∈ B0 ++ fp ++ Tm → r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) ∨ r ∈ fp := by
-    intro r hr
-    rw [hMR]
-    simp only [List.mem_append] at hr ⊢
-    tauto
+  -- the builder's and the tables' regions are the sink's
+  have hB0 : ∀ r ∈ B0, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) := fun r hr ↦ by
+    rw [hMR]; exact List.mem_append_left _ hr
+  have hTm : ∀ r ∈ Tm, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) := fun r hr ↦ by
+    rw [hMR]; exact List.mem_append_right _ hr
   have hreg : ∀ r ∈ merkleRegions p np up uptr N cut (absorbTabs sb),
       OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 := fun r hr ↦
     region_of_safe (merkleRegions_pos hM hpos hr) (hI.2.2.2.2.1 r hr) fun i hi ↦
@@ -262,30 +259,45 @@ theorem regions_of_rep (hL : Layout p np uptr N cut Arena Free)
     · rw [eq_add_of_inRange h] at hA
       exact (hL.hdr _ h).2.1 hA
     · exact (hI.1 _ h).1 hA
-  have hsymm : ∀ {r r' : BitVec 64 × Nat}, Apart r.1 r.2 r'.1 r'.2 → Apart r'.1 r'.2 r.1 r.2 :=
-    fun h ↦ h.symm
-  refine ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩⟩
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact hrows
-    · rcases hmem r hr with hr | hr
-      · exact hreg r hr
-      · exact hfreg r hr
-  · -- the rows are apart from every other region
-    rcases hmem r hr with hr | hr
+  -- the rows are apart from the builder's, the tables' and the flags' regions
+  have hrowsAp : ∀ r, r ∈ merkleRegions p np up uptr N cut (absorbTabs sb) ∨ r ∈ fp →
+      Apart (reg m .rdx) (8 * xs.length) r.1 r.2 := by
+    rintro r (hr | hr)
     · exact apart_of_bytes (P := fun q ↦ ¬ (InRange p mbBytes q ∨ MerkleOwn p np up uptr N cut (absorbTabs sb) q))
         (by omega) (merkleRegions_pos hM hpos hr) (fun i hi ↦ (hrb i hi).1)
         fun i hi h ↦ h (merkleRegions_own hr (Runtime.inRange_add hi))
     · obtain ⟨ho, rfl, hp, -, -⟩ := flags_of_rep hL hR hr
       exact apart_of_bytes (P := fun q ↦ ¬ (OnceDone p m.dmem ∧ InRange (flagsPtr p m.dmem) (flagsLen p m.dmem) q))
         (by omega) hp (fun i hi ↦ (hrb i hi).2) fun i hi h ↦ h ⟨ho, Runtime.inRange_add hi⟩
-  · -- the others: the flags, then the builder's and the tables' regions
-    have hperm : (B0 ++ fp ++ Tm).Perm (fp ++ merkleRegions p np up uptr N cut (absorbTabs sb)) := by
-      rw [hMR, ← List.append_assoc]
-      exact List.perm_append_comm.append_right Tm
-    refine (hperm.pairwise_iff hsymm).mpr (List.pairwise_append.mpr ⟨?_, hI.2.2.2.2.2, fun f hf r hr ↦ ?_⟩)
-    · rcases h : flagsOf p m.dmem with _ | f <;> simp [fp, h]
-    · obtain ⟨-, -, hp, -, har⟩ := flags_of_rep hL hR hf
-      exact apart_of_bytes (P := Arena) hp (merkleRegions_pos hM hpos hr) har (hnA r hr)
+  -- the flags are apart from the builder's and the tables' regions
+  have hflAp : ∀ f ∈ fp, ∀ r ∈ merkleRegions p np up uptr N cut (absorbTabs sb), Apart f.1 f.2 r.1 r.2 := by
+    intro f hf r hr
+    obtain ⟨-, -, hp, -, har⟩ := flags_of_rep hL hR hf
+    exact apart_of_bytes (P := Arena) hp (merkleRegions_pos hM hpos hr) har (hnA r hr)
+  have hpwB := hI.2.2.2.2.2.1
+  have hTB := hI.2.2.2.2.2.2
+  refine ⟨⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩⟩, fun t ht ↦ hreg t (hTm t ht),
+    fun t ht r hr ↦ ?_⟩
+  · -- a writable region: the rows, the builder's or the flags
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact hrows
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact hreg r (hB0 r hr)
+      · exact hfreg r hr
+  · -- the rows apart from the builder's and the flags
+    rcases List.mem_append.mp hr with hr | hr
+    · exact hrowsAp r (.inl (hB0 r hr))
+    · exact hrowsAp r (.inr hr)
+  · -- the builder's regions pairwise apart (the invariant), then the flags
+    refine List.pairwise_append.mpr ⟨hpwB, ?_, fun r hr f hf ↦ (hflAp f hf r (hB0 r hr)).symm⟩
+    rcases h : flagsOf p m.dmem with _ | f <;> simp [fp, h]
+  · -- a table apart from each writable region
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact (hrowsAp t (.inl (hTm t ht))).symm
+    · rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨t', ht', rfl⟩ := List.mem_map.mp ht
+        exact (hTB r hr t' ht').symm
+      · exact hflAp r hr t (hTm t ht)
 
 /-- `RtPre` reads only RSP and memory. -/
 theorem rtPre_congr {rt : Runtime} {m1 : MachineData} (h : RtPre rt S σ m) (hrsp : rspOf m1 = rspOf m)
