@@ -38,7 +38,8 @@ sym_walk rB := run code jt [8083, 5620, 5641, 5670, 5691] 5590 E3.Set.s3709
 `Mem`'s largest written (`BumpLeaf`); R12 the count before, R14 kept; at the last chunk (`S2`, Xor's
 table at `1488(%rsp)`; `S4`, Mul's at `1520(%rsp)`) R13 the chunks' pointer, RBX their count. -/
 public theorem rB_leaves : ∀ S ∈ [rB.S1, rB.S2, rB.S3, rB.S4],
-    BumpLeaf S ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r14 = some (.reg .r14) := by
+    BumpLeaf S ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r14 = some (.reg .r14) ∧
+      S.reg .r12 = some (.load 6 24 4) := by
   decide +kernel
 
 public theorem rB_last : rB.S2.reg .r13 = some (.load 0 1504 8) ∧
@@ -63,28 +64,21 @@ sym_walk nX0 := run code jt [5675] 5670 s5309
 sym_walk nX1 := run code jt [8304, 5683] 5675 E3.Set.sNone
 sym_walk nX2 := run code jt [5691] 5683 (s5322 1488)
 
-/-- `Mul`'s copy of the push: its `Drow` table (`1`, `1520(%rsp)`), from `5620` and `5641`. -/
+/-- `Mul`'s copy of the push: its `Drow` table (`1`, `1520(%rsp)`), from `5620` and `5641`; the
+row's counts `aa`'s at `448(%rsp)`, `ab`'s in R14, `ac`'s in R12. -/
 @[expose] public def mulPush : PushCode :=
   { j := 1, iM := 5620, iR := 5625, iH := 5633, i0 := 5641, i1 := 5646, i2 := 5651, iE := 5720,
-    rP := .r13, rN := .rbp, rK := .r14 }
+    rP := .r13, rN := .rbp, rK := .r14, c0 := 448, c1 := none }
 
-/-- `Xor`'s copy of the push: its `Drow` table (`0`, `1488(%rsp)`), from `5670` and `5691`. -/
+/-- `Xor`'s copy of the push: its `Drow` table (`0`, `1488(%rsp)`), from `5670` and `5691`; the
+row's counts as `Mul`'s. -/
 @[expose] public def xorPush : PushCode :=
   { j := 0, iM := 5670, iR := 5675, iH := 5683, i0 := 5691, i1 := 5696, i2 := 5701, iE := 5720,
-    rP := .r13, rN := .rbp, rK := .r14 }
+    rP := .r13, rN := .rbp, rK := .r14, c0 := 448, c1 := none }
 
 /-- `Mul`'s push into the last chunk of its table. -/
 public theorem rowWalks_mul : RowWalksAt mulPush :=
-  ⟨⟨_, rM0, by decide +kernel⟩, ⟨_, _, _, rM1, by decide +kernel⟩,
-    ⟨_, rM2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by
-        intro o ho
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl | rfl
-        · exact ⟨.load 0 456 8, by decide +kernel⟩
-        · exact ⟨.reg .r14, by decide +kernel⟩
-        · exact ⟨.reg .r12, by decide +kernel⟩
-        · exact ⟨.load 0 1272 8, by decide +kernel⟩⟩⟩
+  ⟨⟨_, rM0, by decide +kernel⟩, ⟨_, _, _, rM1, by decide +kernel⟩, ⟨_, rM2, by decide +kernel⟩⟩
 
 /-- `Mul`'s push into a new chunk of its table. -/
 public theorem newChunkWalks_mul : NewChunkWalksAt mulPush :=
@@ -92,16 +86,7 @@ public theorem newChunkWalks_mul : NewChunkWalksAt mulPush :=
 
 /-- `Xor`'s push into the last chunk of its table. -/
 public theorem rowWalks_xor : RowWalksAt xorPush :=
-  ⟨⟨_, rX0, by decide +kernel⟩, ⟨_, _, _, rX1, by decide +kernel⟩,
-    ⟨_, rX2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by
-        intro o ho
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl | rfl
-        · exact ⟨.load 0 456 8, by decide +kernel⟩
-        · exact ⟨.reg .r14, by decide +kernel⟩
-        · exact ⟨.reg .r12, by decide +kernel⟩
-        · exact ⟨.load 0 1272 8, by decide +kernel⟩⟩⟩
+  ⟨⟨_, rX0, by decide +kernel⟩, ⟨_, _, _, rX1, by decide +kernel⟩, ⟨_, rX2, by decide +kernel⟩⟩
 
 /-- `Xor`'s push into a new chunk of its table. -/
 public theorem newChunkWalks_xor : NewChunkWalksAt xorPush :=

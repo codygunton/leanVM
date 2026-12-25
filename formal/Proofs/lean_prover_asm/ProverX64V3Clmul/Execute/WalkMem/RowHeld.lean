@@ -22,6 +22,9 @@ An op handler's push of its row (`RowPush.lean`) writes only the `RowSet` in the
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverX64V3Clmul.Hints (TableMem)
@@ -203,7 +206,8 @@ theorem Held.rowW_off (H : Held c s d) {p : BitVec 64} (hp : RowW c s p) :
 the rows pushed (`RowsPushed`) to the shape `rh'` of the same blocks; the steps handed the trace
 one more, `e`. -/
 theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
-    {e : ProverAsm.Model.Trace.Emit} (hrp : RowsPushed d d' c.rows s.rh rh' e)
+    {e : ProverAsm.Model.Trace.Emit}
+    (hrp : RowsPushed d d' c.rows s.rh rh' (esCnt s.es) (esBc s.es) e)
     (hbl : rowSetBlocks rh' = rowSetBlocks s.rh)
     (hag : ∀ p, ¬ RowW c s p → (HeldReads c s p ∨ ¬ InRange (c.R - 8#64) frameBytes p) →
       d'.get? p = d.get? p) :
@@ -232,15 +236,15 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
       ((List.pairwise_cons.mp hd.2).1 x hxT) hpf hpx
   have off := fun {p : BitVec 64} (h : RowW c s p) ↦ H.rowW_off h
   -- The rows' new shape, from the push.
-  obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
-  have hlanes : LanesPushed d d' c.la s.hk s.hk s.ks s.ks :=
-    .inl ⟨rfl, rfl, fun p hp ↦ by
+  obtain ⟨n, -, hrs', -⟩ := id hrp
+  have hlanes : ∀ p, InRange c.la 24 p ∨ InRegions (s.hk.block lanesBytes) p →
+      d'.get? p = d.get? p := fun p hp ↦ by
       rcases hp with hp | ⟨y, hy, hpy⟩
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inl hp)))))) fun hw ↦ (off hw).2.2.2.1 hp
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           ⟨y, LS.mem_blocks.2.2.2.2 hy, hpy⟩))))))) fun hw ↦
-          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩⟩
-  have hheld := c.K.held_push _ _ _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
+          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩
+  have hheld := c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
   have hMemR : ∀ p, InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (fun hw ↦ (off hw).1 hp) (.inr (memF p hp))
   have hM : MemFullAt d' c.ma s.hm s.mem := by
@@ -349,7 +353,7 @@ theorem On.of_rows {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf
     (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) ∨
       RowW c s p)
     {rh' : List RowsHdr} {e : ProverAsm.Model.Trace.Emit}
-    (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' e)
+    (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' (esCnt s.es) (esBc s.es) e)
     (hbl : rowSetBlocks rh' = rowSetBlocks s.rh) :
     On c { s with es := s.es ++ [e], rh := rh' } L m' := by
   have H := h.held
@@ -424,11 +428,12 @@ memory changed only in the loop's regions. -/
 theorem Step.of_same {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem W)
     (hW : ∀ p, W p → InRegions (s.regions c) p) {s' : LS} (hσ : s'.σ = s.σ) (htb : s'.tb = s.tb)
-    (hbl : s'.blocks = s.blocks) (hg : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs) :
+    (hbl : s'.blocks = s.blocks) (hg : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs)
+    (hhm : s'.hm = s.hm) :
     Step c s s' [] m m' := by
   have hr := Step.refl h
   have ht : Hints.tableNew s.tb s'.tb = [] := by rw [htb]; cases s.tb <;> rfl
-  refine ⟨?_, ?_, fun b hb' ↦ .inl ?_, htb ▸ hr.table, hg⟩
+  refine ⟨?_, ?_, fun b hb' ↦ .inl ?_, htb ▸ hr.table, hg, fun h0 ↦ by rw [hhm] at h0 ⊢; exact ⟨h0, rfl⟩⟩
   · rw [hσ]
     exact (h.frame_of_same hk fun p hp ↦ hs p fun hw ↦ hp (hW p hw)).mono
       (fun p hp ↦ .inl hp) fun p hp ↦ hp
@@ -445,6 +450,7 @@ theorem Step.of_rows {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept 
     {es' : List ProverAsm.Model.Trace.Emit} (hbl : rowSetBlocks rh' = rowSetBlocks s.rh) :
     Step c s { s with es := es', rh := rh' } [] m m' :=
   Step.of_same h hk hs hW rfl rfl (by simp only [LS.blocks, hbl]) ⟨rfl, rfl, rfl, rfl⟩
+    rfl
 
 end
 

@@ -23,6 +23,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.MemCall
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Mem Run Op hintStep maxSteps)
 open ProverX64V3Clmul.Execute.Word (add64_eval ofNat_inj)
@@ -222,7 +225,7 @@ theorem cnt_step (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st : MachineSt
   have hms : maxSteps < 2 ^ 32 - 1 := by
     show min (2 ^ 30 / 8) ((2 ^ 32 - 2) / 30) < 2 ^ 32 - 1; norm_num
   set v := s.r.bytecodeCount pc with hvdef
-  have hv : v ≤ s0.r.steps := by have := hco.2.2 pc; rw [hregs.2.2] at this; exact this
+  have hv : v ≤ s0.r.steps := by have := hco.1.2.2 pc; rw [hregs.2.2] at this; exact this
   have hc0 : WordAt m.dmem (s1.hc.ptr + BitVec.ofNat 64 (4 * pc)) 4 v := by
     have := hcnt0 pc hpcPcs; rwa [hr1] at this
   -- The word `i` of the counts lies in the block; two words are apart.
@@ -581,7 +584,7 @@ theorem cnt_step (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st : MachineSt
   have hst0 : s.r.steps = s0.r.steps := hregs.2.2
   have hs1pc : s1.r.pc = pc := by rw [hr1, hpcs']
   refine .done _ (.inl ⟨{ s1 with r := { s1.r with bytecodeCount := f } }, s.mem, s.r, op, pass, hf,
-    hgetOp, hfrom, hks, hes, ⟨hon', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hacc.step hon hstep, ?_⟩)
+    hgetOp, hfrom, hks, hes, ⟨hon', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hacc.step hon hstep, ?_⟩)
   · show IterLocals c s1.r.pc s1.r.steps s1.r.fp st'.data.dmem
     rw [hs1pc, hr1, hst0, hregs.2.1]
     exact hit.keep hkeepL
@@ -619,12 +622,25 @@ theorem cnt_step (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st : MachineSt
   · show s1.mem.CountsLe ∧ s1.mem.counts ≤ 30 * s1.r.steps ∧ (∀ i, f i ≤ s1.r.steps + 1) ∧
       s1.r.steps < maxSteps
     rw [hm1, hr1, hst0]
-    have hst := hco.2.1
+    have hst := hco.1.2.1
     rw [hst0] at hst
-    refine ⟨hco.1, by rw [counts_gGrow]; exact hst, fun i ↦ ?_, hlim⟩
+    refine ⟨hco.1.1, by rw [counts_gGrow]; exact hst, fun i ↦ ?_, hlim⟩
     by_cases hi : i = pc
     · rw [hi, hfpc]; omega
-    · rw [hfne i hi]; have := hco.2.2 i; omega
+    · rw [hfne i hi]; have := hco.1.2.2 i; omega
+  · -- The counts: the hints keep them, the pc's one more.
+    show s1.mem.cnt = esCnt s1.es ∧ f = cntBump (esBc s1.es) s1.r.pc
+    obtain ⟨hc, -, hb⟩ := fold_counts hf
+    refine ⟨by rw [hm1, ProverAsm.Model.Execute.Mem.cnt_gGrow, hc, hes, pass.rows.1], ?_⟩
+    rw [hfeq, hs1pc, hes, hpcs']
+    funext i
+    unfold cntBump
+    rw [hb, pass.rows.2]
+    by_cases hi : i = pc
+    · rw [hi]
+    · simp [hi]
+  · show s1.mem.Clean
+    rw [hm1]; exact hco.2.gGrow _
   · rw [hpc']
     show Int64.ofBitVec (dCntJmp.eval env) = _
     rw [hJ, Int64.ofBitVec_toBitVec]

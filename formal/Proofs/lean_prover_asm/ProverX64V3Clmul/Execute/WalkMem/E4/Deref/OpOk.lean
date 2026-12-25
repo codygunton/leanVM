@@ -13,6 +13,9 @@ counts `runOp_deref_counts`; the mode's error is `runOp`'s.
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Semantics (DerefMode)
 open ProverAsm.Model.Execute (Op Mem asBase derefA2 derefMode emitOf runOp maxCells)
@@ -90,7 +93,15 @@ theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt
     obtain ⟨hle2, hc2⟩ := mode_counts hpre.cnt.1 hq hmode
     have := hpre.cnt.2.1
     exact ⟨hle2, by omega, hpre.cnt.2.2.2⟩
-  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hpre.on hT htgt rfl hpre.ins hcnt2).mono ?_
+  -- The counts at the bumps: `a1`'s read's (`derefA2` and the mode keep them).
+  have hmc : s2.mem.cnt = cntBump s.mem.cnt (a1Of s o1) := by
+    obtain ⟨pAddr, hp', hq⟩ := hA.log
+    have h1 : s1.mem.cnt = (mReadOf s o1).cnt :=
+      (ProverAsm.Model.Execute.okP_cnt_derefA2 _ _ _ _ hp' _ hq).2
+    rw [ProverAsm.Model.Execute.okP_cnt_derefMode _ _ _ _ _ _ hmode, h1]
+    exact read_cnt _ _
+  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hpre.on hT htgt rfl hpre.ins hcnt2 hpre
+    hmc).mono ?_
   rintro st (⟨hpc3, hkeep, s', hon, hstep, hmem, hr, hks, hes, hrdi, h1232⟩ | hstop)
   swap
   · unfold OpPost

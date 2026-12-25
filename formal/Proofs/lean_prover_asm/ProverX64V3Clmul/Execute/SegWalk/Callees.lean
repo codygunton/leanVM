@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.Execute.ErrConsts
+public import ProverAsm.Model.Execute.Emit
 
 /-!
 # `walk::<Segment>`'s callees without a contract elsewhere (x86-64)
@@ -36,7 +37,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute (lineTemplateLabel ErrBytesAt ErrConstsAt)
-open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue)
+open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue keccakFill placeFillsOf)
 open ProverAsm.Model.Segments (Segment SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -104,12 +105,13 @@ def NewErrAt (d : DataMem) (out : BitVec 64) (f : Nat → Option UInt8) (pc : Na
     WordAt d (out + 96#64) 4 pc
 
 /-- **`ExecError::new`'s postcondition**, the fault's bytes `f`: memory changed only in the
-result, which the runtime does not take; the new site `String`'s block `eb` handed out and live. -/
+result, which the runtime does not take; the new site `String`'s block `eb` handed out and live;
+the hole left alone (`HoleKept`). -/
 def ErrNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Nat → Option UInt8)
     (m m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ' (InRange (reg m .rdi) errBytes) m m' ∧
     NotOwned σ' [(reg m .rdi, errBytes)] ∧ NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ LiveSwap σ σ' [] eb ∧
-    HandedAll S σ σ' m m' eb
+    HandedAll S σ σ' m m' eb ∧ HoleKept m m'
 
 /-! ## `ExecError::new` and `KECCAK`'s fault -/
 
@@ -158,12 +160,13 @@ def NewStringAt (d : DataMem) (out : BitVec 64) (eb : List Region) : Prop :=
 
 /-- `format_inner`'s postcondition: memory changed only in the result, which the runtime does not
 take, the runtime's memory, the stack and what was unmapped; the result a new `String`
-(`NewStringAt`), its block, if any, handed out and live; the direction flag clear. -/
+(`NewStringAt`), its block, if any, handed out and live; the direction flag clear; the hole left
+alone (`HoleKept`). -/
 def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) :
     Prop :=
   m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     NotOwned σ' [(reg m .rdi, 24)] ∧ NewStringAt m'.dmem (reg m .rdi) eb ∧ LiveSwap σ σ' [] eb ∧
-    HandedAll S σ σ' m m' eb
+    HandedAll S σ σ' m m' eb ∧ HoleKept m m'
 
 /-- **`format_inner`'s contract on `format!("{} (line {})", name, line)`**, standard library code
 (`alloc::fmt`) left as a contract, as lane A's `FormatSpec` on `format!("{}_{}", s, n)`: a fresh
@@ -245,7 +248,8 @@ def SitesOffStack (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
 the error of `KeccakInput { cell: cells[c] }` (`cells` 17 `u32`s), as `ExecError::new` makes it;
 `c ≤ 16`, the cell's 4 bytes apart from the stack; the program's sites (`SitesOffStack`, and their
 bytes `SitesOff`) and the strings `ExecError::new` reads (`ErrConstsAt`), as its precondition
-asks; the result not the runtime's after. Only the fault's first 8 bytes are stated. -/
+asks; the result not the runtime's after, the hole left alone (`HoleKept`). Only the fault's first 8
+bytes are stated. -/
 def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (cell : Nat), SpecOrStop (Kraken.label! keccakFaultLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -257,7 +261,8 @@ def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       SitesOffStack m S (reg m .rsi) ∧ SitesOff σ m S (reg m .rsi) ∧ ErrConstsAt σ m S)
     (fun m m' ↦ m'.df = false ∧ ∃ σ' eb f, RtPost rt S σ σ' (InRange (reg m .rdi) errBytes) m m' ∧
       NotOwned σ' [(reg m .rdi, errBytes)] ∧ NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧
-      (∀ i < 8, f i = keccakFaultBytes cell i) ∧ LiveSwap σ σ' [] eb ∧ HandedAll S σ σ' m m' eb)
+      (∀ i < 8, f i = keccakFaultBytes cell i) ∧ LiveSwap σ σ' [] eb ∧ HandedAll S σ σ' m m' eb ∧
+      HoleKept m m')
 
 /-! ## The segment's functions -/
 
@@ -352,18 +357,21 @@ def LimbsAt (d : DataMem) (a : BitVec 64) (rs : List (K × K)) : Prop :=
 def inputBytes : Nat := 216
 
 /-- **`keccak_input(out, flags, &reads)`** (RDI, RSI, RDX; `keccak.rs:117`), 17 reads: memory
-changed only in the result; `Ok` (tag `0` at `0`) of `keccakInputOf`'s lanes at `8`, or `Err`
-(tag `1`) of a cell's index, below 17, at `8`, where `keccakInputOf` has none. -/
+changed only in the result, the hole left alone (`HoleKept`); `Ok` (tag `0` at `0`) of `keccakInputOf`'s lanes at `8` and of the
+`fill` (`keccak.rs:121-125`, the read limb that holds no lane: `keccakFill`) at `208`, or `Err`
+(tag `1`) of a cell's index, below 17, at `8`, where `keccakInputOf` has none. (`walk::<Mem>`'s
+`KECCAK` copies the fill from `672(%rsp)`, its result's `208`, to `2072(%rsp)` for the row.) -/
 def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (fl : KeccakFlags) (reads : List (K × K)), SpecOrStop (Kraken.label! keccakInputLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ OutOk σ m S (reg m .rdi) inputBytes ∧
       FlagsArg (reg m .rsi) fl ∧ reads.length = 17 ∧ LimbsAt m.dmem (reg m .rdx) reads ∧
       Apart (reg m .rdx) (16 * 17) (reg m .rdi) inputBytes)
     (fun m m' ↦ m'.df = false ∧ RtPost rt S σ σ (InRange (reg m .rdi) inputBytes) m m' ∧
-      match keccakInputOf fl reads with
+      HoleKept m m' ∧ match keccakInputOf fl reads with
       | some lanes => WordAt m'.dmem (reg m .rdi) 8 0 ∧
-          ∀ l (hl : l < 25), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (8 + 8 * l)) 8
-            (lanes[l]'hl).toNat
+          (∀ l (hl : l < 25), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (8 + 8 * l)) 8
+            (lanes[l]'hl).toNat) ∧
+          WordAt m'.dmem (reg m .rdi + 208#64) 8 (keccakFill fl reads).lane.toNat
       | none => WordAt m'.dmem (reg m .rdi) 8 1 ∧
           ∃ c < 17, WordAt m'.dmem (reg m .rdi + 8#64) 8 c)
 
@@ -372,8 +380,10 @@ def placedBytes : Nat := 56
 
 /-- **`place_value(out, prior, &lanes, o)`** (RDI, RSI:RDX, RCX, R8; `keccak.rs:153`), `o = 2 c`:
 the cells `placeValue` gives, a new `Vec<[u64; 2]>` at `out` (its block, if any, handed out and
-live); memory changed only in the result, which the runtime does not take. A `prior` of another length than the placed cells'
-panics (a stop). -/
+live), and the fills `[fill_b, part_b, part_a, fill_a]` (`keccak.rs:158-172`, `placeFillsOf`) at
+`out + 24`; memory changed only in the result, none of it the runtime's. A `prior` of another
+length than the placed cells' panics (a stop). (`walk::<Mem>`'s `KECCAK` copies the fills from
+`488(%rsp)`, its result's `24`, to `2176(%rsp)` for the row.) -/
 def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (prior : List (K × K)) (lanes : KeccakState) (c : Fin 8),
     SpecOrStop (Kraken.label! placeValueLabel)
@@ -384,8 +394,10 @@ def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       (reg m .r8).toNat = 2 * c.val)
     (fun m m' ↦ m'.df = false ∧ ∃ (σ' : RtState) (hv : VecHdr), let ws := placeValue prior lanes c
       RtPost rt S σ σ' (InRange (reg m .rdi) placedBytes) m m' ∧
-      NotOwned σ' [(reg m .rdi, placedBytes)] ∧
-      VecHdrAt m'.dmem (reg m .rdi) hv ws.length ∧ LimbsAt m'.dmem hv.ptr ws ∧
+      NotOwned σ' [(reg m .rdi, placedBytes)] ∧ VecHdrAt m'.dmem (reg m .rdi) hv ws.length ∧
+      LimbsAt m'.dmem hv.ptr ws ∧
+      (∀ i (hi : i < 4), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (24 + 8 * i)) 8
+        (placeFillsOf prior (2 * c.val))[i].toNat) ∧
       LiveSwap σ σ' [] (hv.block 16) ∧ HandedAll S σ σ' m m' (hv.block 16))
 
 end

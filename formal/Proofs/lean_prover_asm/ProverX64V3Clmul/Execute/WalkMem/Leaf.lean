@@ -66,7 +66,8 @@ theorem Step.of_fixed (h : On c s L m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64
     Step c s s [] m m' := by
   have ht : tableNew s.tb s.tb = [] := by cases s.tb <;> rfl
   refine ⟨(h.frame_of_fixed hk hs hW).mono (fun p hp ↦ .inl (hW p hp)) (fun _ h ↦ h.elim),
-    fun b ↦ ?_, fun b hb ↦ ?_, fun _ ↦ rfl, rfl, rfl, rfl, rfl⟩
+    fun b ↦ ?_, fun b hb ↦ ?_, fun _ ↦ rfl, ⟨rfl, rfl, rfl, rfl⟩,
+    fun h ↦ ⟨h, rfl⟩⟩
   · simp only [ht, List.append_nil]
     constructor
     · intro hb
@@ -306,8 +307,8 @@ theorem On.env_wf_ro (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : 
 theorem Step.congr {eb : List Region} {s' : LS} {m1 m' : MachineData}
     (h : Step c s s' eb m m') (hd : m1.dmem = m.dmem) (hr : rspOf m1 = rspOf m) :
     Step c s s' eb m1 m' := by
-  obtain ⟨hf, hl, hh, ht, hg⟩ := h
-  refine ⟨?_, hl, fun b hb ↦ ?_, ht, hg⟩
+  obtain ⟨hf, hl, hh, ht, hg, hmk⟩ := h
+  refine ⟨?_, hl, fun b hb ↦ ?_, ht, hg, hmk⟩
   · unfold KeccakGkr.Frame at hf ⊢; rw [hd]; exact hf
   · rcases hh b hb with h | h
     · exact .inl h
@@ -327,7 +328,7 @@ theorem Step.then_fixed {eb : List Region} {s' : LS} {L' : Nat} {m1 m2 : Machine
     (hW : ∀ p, W p → InRegions c.fixedRegs p) : Step c s s' eb m m2 := by
   have hf2 := hon.frame_of_fixed hk hs hW
   refine ⟨(KeccakGkr.Frame.trans h.frame hf2).mono (fun p hp ↦ ?_) (fun p hp ↦ ?_), h.live,
-    fun b hb ↦ ?_, h.table, h.g⟩
+    fun b hb ↦ ?_, h.table, h.g, h.mask⟩
   · rcases hp with hp | hp
     · exact hp
     · exact .inl (hW p hp)

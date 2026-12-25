@@ -16,6 +16,9 @@ From `3955` (the `Srow` table's `n` rows a multiple of `CHUNK`, after the bump: 
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Set
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverAsm.Statement.RawVec (GrowOneSpecFor GrowOnePostFor RawVecAt)
@@ -43,7 +46,9 @@ the fixed regions and the chunk; RBX the chunks' count, R15 the chunk, R14 as at
 edge with the row pushed (`PushPost`), or a stop. -/
 theorem set_hdrFinish (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
     (hit : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem) {o : Nat} {kv : E}
-    (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc)) {n : Nat}
+    (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc))
+    (hcs : [(reg m .r14).toNat % 2 ^ 32] = rowCounts (emitOf c.prog s.mem s.r (.set o kv)) (esCnt s.es))
+    (hbc : (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32 = esBc s.es s.r.pc) {n : Nat}
     (hn : RowsAt m.dmem (tableAddr c 2) (tableHdr s'.rh 2) n) (hmod : n % chunkRows = 0)
     {m1 m2 M5 m5 : MachineData} (hsl1 : SpillLeaf c s' m m1) (hce1 : CallEntry c m1)
     (hrdi1 : reg m1 .rdi = BitVec.ofNat 64 (rowBytes.getD 2 0 * chunkRows)) {σ1 : RtState}
@@ -152,10 +157,12 @@ theorem set_hdrFinish (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' 
   have hrf : rowFields e (setCs m) br = [(0, 4, e.pc.toNat), (4, 4, e.fp.toNat),
       (8, 4, (setCs m).getD 0 0), (12, 4, br)] := by
     simp only [rowFields, hEins]; rfl
-  have hcs : (setCs m).length = countsOf e.ins := by rw [hEins]; rfl
   have htabOf : tableOf e.ins = 2 := by rw [hEins]; rfl
-  obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s' L m m1 2 n e (setCs m) br rfl rfl hon
-    (by decide) htabOf hcs hn hmod hsl1 hce1 hrdi1
+  -- The row's counts: R14 the cell's before the bump, `1264` the pc's, the steps' (`hcs`, `hbc`).
+  have hcsE : rowCounts e (esCnt s'.es) = setCs m := by rw [hes]; exact hcs.symm
+  have hbrE : esBc s'.es e.pc.toNat = br := by rw [hes, hepc]; exact hbc.symm
+  obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s' L m m1 2 n e rfl rfl hon
+    (by decide) htabOf hn hmod hsl1 hce1 hrdi1
   have hNC2 := (hNC σ1 m2 hal hrax hrsp2 hdf2).2
   refine (set_hdrTail hpl hon hk5 hsl5 hrsp5 hdf5 hPw hnw5 hpcW hfpW hbcW hbx h15 hlen64 hn64
     hH hC hHC).mono ?_
@@ -192,9 +199,9 @@ theorem set_hdrFinish (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' 
     · rw [htab, ← c.slot_shift]; exact hlenW
   have hcnt : WordAt st.data.dmem (tableAddr c 2 + 24#64) 8 (n + 1) := by
     rw [htab, ← c.slot_shift]; exact hcntW
-  have hfs : ∀ f ∈ rowFields e (setCs m) br,
+  have hfs : ∀ f ∈ rowFields e (rowCounts e (esCnt s'.es)) (esBc s'.es e.pc.toNat),
       WordAt st.data.dmem (reg m2 .rax + BitVec.ofNat 64 f.1) f.2.1 f.2.2 := by
-    rw [hrf]
+    rw [hcsE, hbrE, hrf]
     intro f hf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
     rcases hf with rfl | rfl | rfl | rfl
@@ -230,7 +237,9 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
     (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 c.rt c.S) (hP : PostSt c s L m0 s' m)
     (hit : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem)
     (hmod : ∀ n, WordAt m.dmem (c.slot 1576) 8 n → n % chunkRows = 0)
-    {o : Nat} {kv : E} (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc)) :
+    {o : Nat} {kv : E} (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc))
+    (hcs : [(reg m .r14).toNat % 2 ^ 32] = rowCounts (emitOf c.prog s.mem s.r (.set o kv)) (esCnt s.es))
+    (hbc : (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32 = esBc s.es s.r.pc) :
     Eventually (step1 Host.exe) (fun st ↦
       PushPost c k s L m0 (emitOf c.prog s.mem s.r (.set o kv)) s'.mem st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3955)⟩ := by
@@ -274,15 +283,13 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
       (LeafW c m [(gotAddr "malloc", 8)] [5] ret1 [(0, 0, 8)]) :=
     hm1.sameOutside_within hwf malloc_leaf.2.1
   have h14_1 : reg st1.data .r14 = reg m .r14 := hm1.regs .r14 _ malloc_r14
-  set br := (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32
   obtain ⟨i1, i2, hI⟩ : ∃ a b, ProverAsm.Model.Trace.insAt c.prog s.r.pc = .setConstant a b := by
     revert hins
     cases ProverAsm.Model.Trace.insAt c.prog s.r.pc <;> simp [OpIns]
   have hEins : e.ins = .setConstant i1 i2 := by rw [he]; simp only [emitOf]; exact hI
-  have hcs : (setCs m).length = countsOf e.ins := by rw [hEins]; rfl
   have htabOf : tableOf e.ins = 2 := by rw [hEins]; rfl
-  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data 2 n e (setCs m) br rfl rfl hon
-    (by decide) htabOf hcs hn' hmodn hsl1 hce1 hrdi1
+  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data 2 n e rfl rfl hon
+    (by decide) htabOf hn' hmodn hsl1 hce1 hrdi1
   have hN : (reg st1.data .rdi).toNat = rowBytes.getD 2 0 * chunkRows := by rw [hrdi1]; decide
   refine call_leaf hpc1 (hmal s'.σ) ⟨hpre.1, by rw [hN]; decide, hpre.2⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
@@ -361,7 +368,7 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
         (by rw [show (1560 : Nat) = 1552 + 8 from rfl, c.slot_shift]; exact hvO.2.1)
       rwa [show (1560 : Nat) = 1552 + 8 from rfl, c.slot_shift] at h1
     rw [show sB = ⟨sB.data, Host.addrOf (k + 3968)⟩ by rw [← hpcB]]
-    exact set_hdrFinish hpl hP hit hins hn' hmodn
+    exact set_hdrFinish hpl hP hit hins hcs hbc hn' hmodn
       hsl1 hce1 hrdi1 hal hrax hrsp2' hdf2 (M5 := st2.data) (.inl rfl) hdB
       (fun p hp ↦ by rw [hdB]; exact hp) (fun p hp ↦ by rw [hdB]; exact hk2 p hp)
       (fun p hp _ ↦ by rw [hdB]; exact hfrA p hp) hrspB hdfB (o' := T.outer)
@@ -405,7 +412,7 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
       hk34 p (hm3.kept_ro hwfA p (show (sA.data.dmem.get? p).isSome by rw [hdA]; exact hp))
     have heq' : (tableHdr s'.rh 2).outer.cap.toNat = (tableHdr s'.rh 2).chunks.length := heq
     rw [show st4 = ⟨st4.data, Host.addrOf (k + 3968)⟩ by rw [← hpc4]]
-    exact set_hdrFinish hpl hP hit hins hn' hmodn
+    exact set_hdrFinish hpl hP hit hins hcs hbc hn' hmodn
       hsl1 hce1 hrdi1 hal hrax hrsp2' hdf2 (M5 := st4.data)
       (.inr ⟨st3.data, hsl3, hce3, hrdi3', heq, hpost, hrsp4'⟩) rfl hk24
       (fun p hp ↦ hk24 p (hk2 p hp))

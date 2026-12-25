@@ -23,8 +23,9 @@ When `n` fills the chunks (`n % CHUNK = 0`), the inlined `Rows::push` (for `Set`
 
 The handler's walks prove each step's code; what they cannot prove alone is the loop's state
 after it, because the `RowSet`'s blocks change (a new chunk, perhaps a moved chunks' `Vec`), and
-`MemWalkKit.Held` changes its blocks only through `held_push`. `NewChunkPushOk` states that, as a
-hypothesis the handlers take until it is proved (WalkMem's RowChunk agent): from the loop at `s`
+`MemWalkKit.Held` changes its blocks only through `held_rows` (and `held_lanes`).
+`NewChunkPushOk` states that, as a hypothesis the handlers take until it is proved (WalkMem's
+RowChunk agent): from the loop at `s`
 before the `malloc` call's leaf, through the calls' contracts' postconditions, to the push's last
 write:
 
@@ -40,6 +41,9 @@ chunk's bytes.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
+
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.RawVec (GrowOnePreFor GrowOnePostFor)
@@ -71,7 +75,8 @@ def LS.withChunk (s : LS) (σ' : RtState) (e : ProverAsm.Model.Trace.Emit) (j : 
   { s with σ := σ', es := s.es ++ [e], rh := s.rh.set j ((tableHdr s.rh j).withChunk o' cp) }
 
 /-- **The push into a new chunk, from the loop's state** (see the module's docstring), for the
-loop's runtime `rt` and callees' stack `S` and the step `e` (its row's fields from `cs`, `br`):
+loop's runtime `rt` and callees' stack `S` and the step `e` (its row's fields from the steps'
+counts, `rowCounts` of `esCnt`, and `esBc`):
 
 from `On c s L m`, table `j < 6` (`tableOf e.ins = j`) with `n` rows, `n % CHUNK = 0`, and
 `malloc`'s call at `m1` (a spill leaf from `m`, RDI `size · CHUNK`):
@@ -88,9 +93,8 @@ from `On c s L m`, table `j < 6` (`tableOf e.ins = j`) with `n` rows, `n % CHUNK
     the loop holds `s` with the runtime at some `σ'`, the step appended and table `j` of the shape
     `withChunk o' cp`, a `Step` from `m` handing nothing out, the locals kept. -/
 def NewChunkPushOk [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ (c : Ctx) (s : LS) (L : Nat) (m m1 : MachineData) (j n : Nat) (e : ProverAsm.Model.Trace.Emit)
-    (cs : List Nat) (br : Nat),
-    c.rt = rt → c.S = S → On c s L m → j < 6 → tableOf e.ins = j → cs.length = countsOf e.ins →
+  ∀ (c : Ctx) (s : LS) (L : Nat) (m m1 : MachineData) (j n : Nat) (e : ProverAsm.Model.Trace.Emit),
+    c.rt = rt → c.S = S → On c s L m → j < 6 → tableOf e.ins = j →
     RowsAt m.dmem (tableAddr c j) (tableHdr s.rh j) n → n % chunkRows = 0 →
     SpillLeaf c s m m1 → CallEntry c m1 →
     reg m1 .rdi = BitVec.ofNat 64 (rowBytes.getD j 0 * chunkRows) →
@@ -116,7 +120,8 @@ def NewChunkPushOk [Host] (rt : Runtime) (S : Nat) : Prop :=
           VecHdrAt m'.dmem (o'.ptr + BitVec.ofNat 64 (24 * (tableHdr s.rh j).chunks.length))
             ⟨BitVec.ofNat 64 chunkRows, reg m2 .rax⟩ 1 →
           WordAt m'.dmem (tableAddr c j + 24#64) 8 (n + 1) →
-          (∀ f ∈ rowFields e cs br, WordAt m'.dmem (reg m2 .rax + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
+          (∀ f ∈ rowFields e (rowCounts e (esCnt s.es)) (esBc s.es e.pc.toNat),
+            WordAt m'.dmem (reg m2 .rax + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
           (∀ p, m'.dmem.get? p ≠ m5.dmem.get? p → OpScratch c s p ∨ InRange (tableAddr c j) 32 p ∨
             InRange (o'.ptr + BitVec.ofNat 64 (24 * (tableHdr s.rh j).chunks.length)) 24 p ∨
             InRange (reg m2 .rax) (rowBytes.getD j 0 * chunkRows) p) →

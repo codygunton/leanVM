@@ -167,7 +167,7 @@ theorem input_err (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       by rw [hrsi4]; exact hsoff, hconsts⟩
     (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (.inr h)
   -- Back from `{closure#20}` (10485).
-  obtain ⟨hdf5, σ5, eb, f, hrt5, hno5, hnew5, hf8, hls5, hha5⟩ := hQ
+  obtain ⟨hdf5, σ5, eb, f, hrt5, hno5, hnew5, hf8, hls5, hha5, -⟩ := hQ
   rw [hrdi4] at hrt5 hno5 hnew5
   have hrsp5 : rspOf st5.data = c.R := by rw [hrsp5, hrsp4]; exact BitVec.sub_add_cancel _ _
   have hfE : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ5 (FrOff c lE) (fun _ ↦ False)

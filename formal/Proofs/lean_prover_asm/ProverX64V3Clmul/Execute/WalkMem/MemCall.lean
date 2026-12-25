@@ -719,7 +719,7 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     omega
   -- **The step.**
   have hstep : Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } eb m0 m' := by
-    refine ⟨hF, ?_, fun b hb ↦ ?_, hts, rfl, rfl, rfl, rfl⟩
+    refine ⟨hF, ?_, fun b hb ↦ ?_, hts, ⟨rfl, rfl, rfl, rfl⟩, hemp⟩
     · have e2 : ({ s with σ := σ', mem := x', hm := hm', tb := tb' } : LS).blocks =
           hm'.blocks x' ++ s.otherBlocks := LS.blocks_eq _
       rw [LS.blocks_eq s, e2]

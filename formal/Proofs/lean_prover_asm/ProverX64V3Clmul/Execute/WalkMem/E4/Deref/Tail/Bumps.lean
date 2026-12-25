@@ -154,8 +154,9 @@ structure Bumped (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (x : Mem GPow)
   same : s'.r = s0.r ∧ s'.ks = s0.ks ∧ s'.es = s0.es ∧ s'.rh = s0.rh ∧ s'.hk = s0.hk
 
 /-- **At a bump of the cell `a` in register `r`**: the loop at `s` (`OpRun`), `a` covered, the
-machine bumped there the bumps' so far; R13 `a2`, R15 `a3`. -/
-structure AtBump (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (a2 a3 : Nat) (s : LS)
+machine bumped there the bumps' so far; R13 `a2`, R15 `a3`; the read's count `u0` at `720(%rsp)`
+(`Drow`'s first). -/
+structure AtBump (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (u0 a2 a3 : Nat) (s : LS)
     (m : MachineData) : Prop where
   run : OpRun c s0 L m0 s m
   same : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ∧ s.rh = s0.rh ∧ s.hk = s0.hk
@@ -163,6 +164,14 @@ structure AtBump (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (a2 a3 : Nat) 
   lt3 : a3 < maxCells
   r13 : reg m .r13 = BitVec.ofNat 64 a2
   r15 : reg m .r15 = BitVec.ofNat 64 a3
+  w720 : WordAt m.dmem (c.slot 720) 8 u0
+
+omit [Host] in
+/-- `720(%rsp)`'s word, carried by a step that keeps the frame above `R`. -/
+theorem w720_keep {m m' : MachineData} (hnw : NoWrap (c.R - 8#64) frameBytes) {u0 : Nat}
+    (hf : ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p)
+    (h : WordAt m.dmem (c.slot 720) 8 u0) : WordAt m'.dmem (c.slot 720) 8 u0 :=
+  wordAt_keep h fun p hp ↦ hf p (slot_above hnw (by decide) (by decide) hp)
 
 omit [Host] in
 /-- The cell's page within the table: `a < used ≤ CELLS · pages`. -/
@@ -222,11 +231,11 @@ end
 /-- **From `5262` to the bump of `a2`** (`5265`): `Mem::grow(a2)` first when `used ≤ a2`. At `5265`
 the loop at `s1`, `a2` covered, the machine bumped there `x`'s. -/
 theorem to_bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (h0 : On c s0 L m0) {a2 a3 : Nat} (h : AtBump c s0 L m0 a2 a3 s m)
+    (h0 : On c s0 L m0) {u0 a2 a3 : Nat} (h : AtBump c s0 L m0 u0 a2 a3 s m)
     (hrsi : reg m .rsi = c.ma) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5265) → ∀ s1 : LS,
-      AtBump c s0 L m0 a2 a3 s1 st.data → a2 < s1.mem.used →
+      AtBump c s0 L m0 u0 a2 a3 s1 st.data → a2 < s1.mem.used →
       (s1.mem.bump a2).2 = (s.mem.bump a2).2 → s1.mem.cells = s.mem.cells →
       s1.mem.counts = s.mem.counts → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5262)⟩ := by
@@ -273,27 +282,30 @@ theorem to_bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwf2 hmem3
     have hrun3 := hrun2.same h0 hd3 (rsp_R hm3 hrsp3) hm3.df
     exact cont st3 hpc3 _ ⟨hrun3, h.same, h.lt2, h.lt3, (reg_kept hm3 h13c).trans h13,
-      (reg_kept hm3 h15c).trans h15⟩ (by rw [grow_used]; omega) (grow_bump hge) grow_cells
-      grow_counts
+      (reg_kept hm3 h15c).trans h15,
+      by rw [hd3]; exact w720_keep hon.frame_noWrap hfr2 (w720_keep hon.frame_noWrap hfrv h.w720)⟩
+      (by rw [grow_used]; omega) (grow_bump hge) grow_cells grow_counts
   · -- `a2 < used`: on to the bump.
     have hlt : a2 < s.mem.used := by
       have := hle.symm.trans hc.1; simpa using this
     have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hmem1
     exact cont st1 hpc1 s ⟨h.run.same h0 hd1 (rsp_R hm1 hrsp1) hm1.df, h.same, h.lt2, h.lt3,
-      (reg_kept hm1 h13b).trans h.r13, (reg_kept hm1 h15b).trans h.r15⟩ hlt rfl rfl rfl
+      (reg_kept hm1 h13b).trans h.r13, (reg_kept hm1 h15b).trans h.r15, by rw [hd1]; exact h.w720⟩
+      hlt rfl rfl rfl
 
 
 /-! ## The bump of `a2`, then `a3` -/
 
 /-- **The bump of `a2`** (`5265`), `a2` covered, its count below `2^32 - 1`; then `Mem::grow(a3)`
 when `used ≤ a3`. At `5285` the loop at `s2`, `a3` covered, the machine bumped there the bumps' of
-`a2` then `a3` of `s1`'s. -/
+`a2` then `a3` of `s1`'s; R14 `a2`'s count before its bump. -/
 theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (h0 : On c s0 L m0) {a2 a3 : Nat} (h : AtBump c s0 L m0 a2 a3 s m)
+    (h0 : On c s0 L m0) {u0 a2 a3 : Nat} (h : AtBump c s0 L m0 u0 a2 a3 s m)
     (hlt : a2 < s.mem.used) (hcnt : (s.mem.cells a2).count + 1 < 2 ^ 32) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5285) → ∀ s2 : LS,
-      AtBump c s0 L m0 a2 a3 s2 st.data → a3 < s2.mem.used →
+      AtBump c s0 L m0 u0 a2 a3 s2 st.data →
+      reg st.data .r14 = BitVec.ofNat 64 (s.mem.cells a2).count → a3 < s2.mem.used →
       (s2.mem.bump a3).2 = ((s.mem.bump a2).2.bump a3).2 → s2.mem.cells = (s.mem.bump a2).2.cells →
       s2.mem.counts = (s.mem.bump a2).2.counts → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5265)⟩ := by
@@ -311,7 +323,9 @@ theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hpg := pageLt_eval (env := env) (r := .r13) h.r13 ha2 hpages hp64
   have hpgi := page_lt H.mem hlt
   have hbu := bump_used_of_lt hlt
-  obtain ⟨-, hb1, hrsp1, hrdi1, hrsi1, h13a, h15a, -, hb2, hrsp2, -, h13b, h15b, -⟩ := l5265
+  obtain ⟨-, hb1, hrsp1, hrdi1, hrsi1, h13a, h15a, h14a, hb2, hrsp2, -, h13b, h15b, h14b⟩ := l5265
+  have hc4 : env.load 6 24 4 = BitVec.ofNat 64 (s.mem.cells a2).count :=
+    hon.cell_count hlt (Host.addrOf (k + 6763)).toBitVec
   refine walk_then hpl w5265 hwf ⟨trivial, rfl, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · -- The page past the table: excluded.
@@ -335,21 +349,26 @@ theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     have hwf2 : (c.env st2.data [] [] 0).WFRo := hon2.env_wf (by simp) (by simp) (by simp)
     have hm2 : Match (c.env st2.data [] [] 0) sNone st2.data :=
       hon2.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
-    obtain ⟨hmem3, hrsp3, h13c, h15c, -⟩ := l6763
+    have h14 : reg st2.data .r14 = BitVec.ofNat 64 (s.mem.cells a2).count :=
+      (hcs .r14 rfl).trans ((hm1.regs .r14 _ h14a).trans hc4)
+    obtain ⟨hmem3, hrsp3, h13c, h15c, h14c⟩ := l6763
     refine walk_then hpl w6763 hwf2 ⟨trivial, trivial⟩ hpc2 hm2
       ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
     have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwf2 hmem3
     have hge' : (s.mem.bump a2).2.used ≤ a3 := by rw [hbu]; exact hge
     exact cont st3 hpc3 _ ⟨hrun2.same h0 hd3 (rsp_R hm3 hrsp3) hm3.df, h.same, h.lt2, h.lt3,
-      (reg_kept hm3 h13c).trans h13, (reg_kept hm3 h15c).trans h15⟩ (by rw [grow_used]; omega)
+      (reg_kept hm3 h13c).trans h13, (reg_kept hm3 h15c).trans h15,
+      by rw [hd3]; exact w720_keep hon.frame_noWrap hfr2 (w720_keep hon.frame_noWrap hfrv h.w720)⟩
+      ((reg_kept hm3 h14c).trans h14) (by rw [grow_used]; omega)
       (grow_bump hge') grow_cells grow_counts
   · -- Bumped; `a3 < used`: on to the bump of `a3`.
     have hlt3 : a3 < s.mem.used := by have := hle.symm.trans hc.1; simpa using this
     obtain ⟨hon1, hst1, -, hfr1⟩ := hon.bumpLeaf hlt hcnt hm1 hb2 (m' := st1.data) rfl rfl
       (rsp_R hm1 hrsp2)
     exact cont st1 hpc1 _ ⟨h.run.next h0 hon1 hst1 hfr1, h.same, h.lt2, h.lt3,
-      (reg_kept hm1 h13b).trans h.r13, (reg_kept hm1 h15b).trans h.r15⟩ (by rw [hbu]; exact hlt3)
-      rfl rfl rfl
+      (reg_kept hm1 h13b).trans h.r13, (reg_kept hm1 h15b).trans h.r15,
+      w720_keep hon.frame_noWrap hfr1 h.w720⟩ ((hm1.regs .r14 _ h14b).trans hc4)
+      (by rw [hbu]; exact hlt3) rfl rfl rfl
 
 omit [Host] in
 /-- The row count's test (`movzwl 1608(%rsp)`; `test $16383`): its low 14 bits zero. -/
@@ -378,9 +397,10 @@ theorem chunkTest_eval [Kraken.Labels] {env : Env} {n : Nat}
 
 /-- **The bump of `a3`** (`5285`), `a3` covered, its count below `2^32 - 1`: at `5309` (the `Drow`
 table's `n` rows a multiple of `CHUNK`) or `5330` (else, R13 the chunks' pointer, RBX their count)
-the loop at `s` with the machine bumped at `a3`. -/
-theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
-    (h : AtBump c s0 L m0 a2 a3 s m) (hlt : a3 < s.mem.used)
+the loop at `s` with the machine bumped at `a3`; `720(%rsp)` kept, R14 kept, R12 `a3`'s count before
+its bump. -/
+theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {u0 a2 a3 : Nat}
+    (h : AtBump c s0 L m0 u0 a2 a3 s m) (hlt : a3 < s.mem.used)
     (hcnt : (s.mem.cells a3).count + 1 < 2 ^ 32) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, ∀ n, RowsAt st.data.dmem (c.slot 1584) (tableHdr s.rh 3) n →
       (st.pc = Host.addrOf (k + 5309) ∧ n % chunkRows = 0 ∨
@@ -388,6 +408,8 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
           reg st.data .r13 = (tableHdr s.rh 3).outer.ptr ∧
           reg st.data .rbx = BitVec.ofNat 64 (tableHdr s.rh 3).chunks.length) →
       OpRun c s0 L m0 { s with mem := (s.mem.bump a3).2 } st.data →
+      WordAt st.data.dmem (c.slot 720) 8 u0 → reg st.data .r14 = reg m .r14 →
+      reg st.data .r12 = BitVec.ofNat 64 (s.mem.cells a3).count →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5285)⟩ := by
   have hon := h.run.on
@@ -411,12 +433,14 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
     have := hn.2.1; rwa [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, hsl] at this
   have htest := chunkTest_eval (env := env) (n := n)
     (slot_load (o := 1608) (wordAt_low (n := 2) (m := 6) hcount))
-  obtain ⟨-, hb1, hrsp1, -, -, hb2, hrsp2, -, -, h13, hbx⟩ := l5285
+  obtain ⟨-, hb1, hrsp1, h12a, h14a, hb2, hrsp2, h12b, h14b, h13, hbx⟩ := l5285
+  have hc4 : env.load 6 24 4 = BitVec.ofNat 64 (s.mem.cells a3).count := hon.cell_count hlt 0
   -- After the bump: the rows' header as before (the frame above `R` kept).
   have after : ∀ st1 : MachineState, ∀ S, Match env S st1.data → BumpLeaf S →
       S.reg .rsp = some (.ptr 0 8) →
       OpRun c s0 L m0 { s with mem := (s.mem.bump a3).2 } st1.data ∧
-        RowsAt st1.data.dmem (c.slot 1584) (tableHdr s.rh 3) n := by
+        RowsAt st1.data.dmem (c.slot 1584) (tableHdr s.rh 3) n ∧
+        WordAt st1.data.dmem (c.slot 720) 8 u0 := by
     intro st1 S hm1 hb hrsp
     obtain ⟨hon1, hst1, -, hfr1⟩ := hon.bumpLeaf hlt hcnt hm1 hb (m' := st1.data) rfl rfl
       (rsp_R hm1 hrsp)
@@ -426,19 +450,21 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
     have hc'' : WordAt st1.data.dmem (c.slot 1608) 8 n' := by
       have := hn'.2.1; rwa [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, hsl] at this
     have e : n' = n := wordAt_unique hc'' hc'
-    exact ⟨h.run.next h0 hon1 hst1 hfr1, e ▸ hn'⟩
+    exact ⟨h.run.next h0 hon1 hst1 hfr1, e ▸ hn', w720_keep hon.frame_noWrap hfr1 h.w720⟩
   refine walk_then hpl w5285 hwf ⟨trivial, trivial, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · have h1 : (!((pageLt .r15).eval env)) = true := hc.1
     rw [hpg] at h1
     simp at h1
     omega
-  · obtain ⟨hrun, hrows⟩ := after st1 _ hm1 hb1 hrsp1
+  · obtain ⟨hrun, hrows, hw⟩ := after st1 _ hm1 hb1 hrsp1
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
-    exact cont st1 n hrows (.inl ⟨hpc1, hz⟩) hrun
-  · obtain ⟨hrun, hrows⟩ := after st1 _ hm1 hb2 hrsp2
+    exact cont st1 n hrows (.inl ⟨hpc1, hz⟩) hrun hw (reg_kept hm1 h14a)
+      ((hm1.regs .r12 _ h12a).trans hc4)
+  · obtain ⟨hrun, hrows, hw⟩ := after st1 _ hm1 hb2 hrsp2
     have hz : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
-    refine cont st1 n hrows (.inr ⟨hpc1, hz, ?_, ?_⟩) hrun
+    refine cont st1 n hrows (.inr ⟨hpc1, hz, ?_, ?_⟩) hrun hw (reg_kept hm1 h14b)
+      ((hm1.regs .r12 _ h12b).trans hc4)
     · refine (hm1.regs .r13 _ h13).trans ?_
       rw [show (Sym.load 0 1600 8).eval env = env.load 0 1600 8 from rfl,
         slot_load (o := 1592) hptr, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -450,7 +476,8 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {a2 a3 : Nat}
 
 /-- **The bumps** (`5262`–`5285`): from `AtTail`, the counts below `2^32 - 2`; at `5309` (the
 `Drow` table's `n` rows a multiple of `CHUNK`) or `5330` (else, R13 the chunks' pointer, RBX
-their count), `Bumped` with the machine `derefBumps`; or a stop. -/
+their count), `Bumped` with the machine `derefBumps`, the row's counts in place: `a1`'s read at
+`720(%rsp)`, `a2`'s count before its bump in R14, `a3`'s in R12; or a stop. -/
 theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (h0 : On c s0 L m0) {o1 a2 a3 : Nat}
     (h : AtTail c s0 L m0 o1 a2 a3 s m) (hcnt : s.mem.CountsLe ∧ s.mem.counts + 2 < 2 ^ 32)
@@ -460,14 +487,18 @@ theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
         st.pc = Host.addrOf (k + 5330) ∧ n % chunkRows ≠ 0 ∧
           reg st.data .r13 = (tableHdr s0.rh 3).outer.ptr ∧
           reg st.data .rbx = BitVec.ofNat 64 (tableHdr s0.rh 3).chunks.length) →
-      ∀ s', Bumped c s0 L m0 (derefBumps s.mem a2 a3) s' st.data → Eventually (step1 Host.exe) R st) :
+      ∀ s', Bumped c s0 L m0 (derefBumps s.mem a2 a3) s' st.data →
+      WordAt st.data.dmem (c.slot 720) 8 (s0.mem.read (a1Of s0 o1)).2.1 →
+      reg st.data .r14 = BitVec.ofNat 64 (s.mem.cells a2).count →
+      reg st.data .r12 = BitVec.ofNat 64 ((s.mem.bump a2).2.cells a3).count →
+      Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5262)⟩ := by
-  refine to_bump2 hpl hg h0 ⟨h.run, h.same, h.lt2, h.lt3, h.regs.2.1, h.regs.2.2⟩ h.regs.1
+  refine to_bump2 hpl hg h0 ⟨h.run, h.same, h.lt2, h.lt3, h.regs.2.1, h.regs.2.2, h.r1⟩ h.regs.1
     hstop fun st1 hpc1 s1 hb1 hlt1 he1 hc1 hn1 ↦ ?_
   rw [state_eta hpc1]
   have hc2 : (s1.mem.cells a2).count + 1 < 2 ^ 32 := by
     rw [hc1]; have := hcnt.1 a2; omega
-  refine bump2 hpl hg h0 hb1 hlt1 hc2 hstop fun st2 hpc2 s2 hb2 hlt2 he2 hc2' hn2 ↦ ?_
+  refine bump2 hpl hg h0 hb1 hlt1 hc2 hstop fun st2 hpc2 s2 hb2 h14 hlt2 he2 hc2' hn2 ↦ ?_
   rw [state_eta hpc2]
   have hc3 : (s2.mem.cells a3).count + 1 < 2 ^ 32 := by
     rw [hc2', bump_cells]
@@ -478,10 +509,11 @@ theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     split
     · simp only; omega
     · omega
-  refine bump3 hpl h0 hb2 hlt2 hc3 fun st3 n hrows hpc3 hrun3 ↦ ?_
+  refine bump3 hpl h0 hb2 hlt2 hc3 fun st3 n hrows hpc3 hrun3 hw h14' h12 ↦ ?_
   have hrh : s2.rh = s0.rh := hb2.same.2.2.2.1
   rw [hrh] at hrows hpc3
-  refine cont st3 n hrows hpc3 _ ⟨hrun3, ?_, hb2.same⟩
+  refine cont st3 n hrows hpc3 _ ⟨hrun3, ?_, hb2.same⟩ hw (h14'.trans (by rw [h14, hc1]))
+    (by rw [h12, hc2', he1])
   show (s2.mem.bump a3).2 = derefBumps s.mem a2 a3
   rw [he2, he1]
   rfl

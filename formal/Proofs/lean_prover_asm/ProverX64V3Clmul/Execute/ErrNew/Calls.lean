@@ -135,7 +135,7 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := call_rsp h0 hm rfl
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hP1 : P0 rt σ0 g st1.data := P0.step (g := g) hpre hS0 hP0 hm hA.wf rfl rfl h0
+  have hP1 : P0 rt σ0 m0 g st1.data := P0.step (g := g) hpre hS0 hP0 hm hA.wf rfl rfl h0
     (lim := [(0, 0, 96)]) (by decide +kernel) (by decide)
   have hro1 : ∀ {a}, RoByte σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a :=
     fun ha ↦ mk_ro' hpre hS0 hA hm (lim := [(0, 0, 96)]) (by decide +kernel) (by decide) ha
@@ -169,7 +169,7 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     rw [hrdx, hrdi, hrsi]
     refine ⟨(rspOf m0 - BitVec.ofNat 64 144 + BitVec.ofNat 64 48).toNat,
       (rspOf m0 - BitVec.ofNat 64 144 + BitVec.ofNat 64 20).toNat, (g 24).toNat, (g 25).toNat,
-      callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2, hP1.1, ?_, rfl, errBytes_at hpre hro1,
+      callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2.1, hP1.1, ?_, rfl, errBytes_at hpre hro1,
       by rw [← e48]; exact w64, by rw [addr_add2]; exact w72, by rw [addr_add2, ← e20]; exact w80,
       by rw [addr_add2]; exact w88, ?_, ?_, hlt63, frame_outOk hpre hS hrsp hk1, ?_⟩
     · rw [hrsp, hbt]
@@ -194,7 +194,7 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     (clim := [(0, 24, 48)]) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h ↦ h.elim (hnext _ _) fun h ↦ .done _ (.inr h)
-  rintro st2 ⟨hdf2, σ', eb, hpost, hno, ⟨cap, pt, hcap, hcap63, hptr, heb⟩, hls, hha⟩
+  rintro st2 ⟨hdf2, σ', eb, hpost, hno, ⟨cap, pt, hcap, hcap63, hptr, heb⟩, hls, hha, hhk⟩
   have hG : ∀ a, InRange (reg st1.data .rdi) 24 a → InLim (fmt.envAt k g st.data) [(0, 24, 48)] a :=
     fun a h ↦ by
       rw [hrdi, frame_range hpre hS0 (o := 24) (n := 24) (by decide) (by decide)] at h
@@ -219,7 +219,7 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     fun a h ↦ .inl (covered_all (ex := exOf [] [(0, 24, 27), (0, 32, 28), (0, 40, 29)])
       (l := fmt.dirty ++ [(0, 0, 96)] ++ [(0, 24, 48)]) (gC_gok _ _ _ _ _) (by decide +kernel)
       (h.elim id False.elim)), hdf2, σ', eb, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
-      fun a ha ↦ ?_⟩, ?_, hls, fun b hb ↦ handed_up hpre hk1 (hha b hb)⟩
+      fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, ?_, hls, fun b hb ↦ handed_up hpre hk1 (hha b hb)⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact .inl h
     · exact .inr (unm_of_kept hk1 h)
@@ -293,16 +293,16 @@ theorem mal_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := call_rsp h0 hm rfl
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hP1 : P0 rt σ0 g st1.data := P0.step (g := g) hpre hS0 hP0 hm hA.wf rfl rfl h0
+  have hP1 : P0 rt σ0 m0 g st1.data := P0.step (g := g) hpre hS0 hP0 hm hA.wf rfl rfl h0
     (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
   have hrdi : reg st1.data .rdi = g 25 := hm.regs .rdi (.var 25) rfl
   refine Eventually.bind (At2.call hA hm hpc (hmal σ0)
-    ⟨callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2,
+    ⟨callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2.1,
       by rw [hrdi]; exact Nat.pos_of_ne_zero fun h ↦ hne (BitVec.eq_of_toNat_eq h), hP1.1⟩ rfl (σ := [])
     (res := [(.rax, 26)]) (resM := []) (p := 4) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h ↦ hnext _ _ h
-  rintro st2 ⟨⟨σ', hpost, hres⟩, hdf2⟩
+  rintro st2 ⟨⟨σ', hpost, hres, hhk⟩, hdf2⟩
   rw [hrdi] at hres
   refine ⟨callEff_rt hpre hS hreg hk1 hrsp hpost (fun a h ↦ h.elim), (fun c hc ↦ by cases hc),
     fresh2_none (by decide), (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
@@ -310,7 +310,7 @@ theorem mal_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
       (gC_gok _ _ _ _ _) (by decide +kernel) (h.elim id False.elim)), hdf2, hname, hne, ?_⟩
   rcases hres with ⟨h0', -⟩ | ⟨hne', hH, -, hl⟩
   · exact .inl h0'
-  · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, hne',
+  · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, hne',
       handed_up hpre hk1 hH, fun b ↦ ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
@@ -403,7 +403,7 @@ theorem mcp_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (l := mcp.dirty ++ [(0, 0, 8)] ++ [])
       (gC_gok _ _ _ _ _) (by decide +kernel) (h.elim id False.elim)),
-    hdf2, σ1, [(g 26, (g 25).toNat)], hrt.step (hso0.trans hso12) hk2 fun a h ↦ ?_,
+    hdf2, σ1, [(g 26, (g 25).toNat)], hrt.step (hso0.trans hso12) hk2 (fun a h ↦ ?_) (fun a h ↦ ?_),
     ⟨hlt63, .inr ⟨hne, rfl⟩⟩, hls, fun b hb ↦ ?_⟩
   · rcases h with h | h
     · obtain ⟨j, hj, rfl⟩ := hinb h
@@ -421,6 +421,11 @@ theorem mcp_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     · obtain ⟨j, hj, rfl⟩ := hinb h
       exact ⟨(hH.2.2 j hj).2.1, fun l hl i hi he ↦ hgot _ hlive l hl i hi (he ▸ h)⟩
     · exact mine_rt hpre hrt (.inl (scr_callee hpre hS hrsp (scratch_ret h)))
+  · rcases h with h | h | h
+    · exact .inl (mine_ok hpre (.inl (inLim_frame hpre hS0 h0 (by decide) h))).1
+    · obtain ⟨j, hj, rfl⟩ := hinb h
+      exact .inr (hH.1 j hj)
+    · exact .inl (mine_ok hpre (.inl (scr_callee hpre hS hrsp (scratch_ret h)))).1
   · simp only [List.mem_singleton] at hb
     subst hb
     exact handed_kept hk2 hH
@@ -480,7 +485,8 @@ theorem tail_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 
     rw [inRange_nat hnwo]
     unfold errBytes
     omega
-  have hrt' := hrt.step hso (hm.kept_ro hA.wf) fun a h ↦ mine_rt hpre hrt (.inr (hout h))
+  have hrt' := hrt.step hso (hm.kept_ro hA.wf) (fun a h ↦ mine_rt hpre hrt (.inr (hout h)))
+    fun a h ↦ .inl (mine_ok hpre (.inr (hout h))).1
   have hk2 : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have w0 := wordAt_wr hm hb4 (o := 0) (n := 8) (v := .var 27) (by decide) (by decide +kernel)
     (lt8 _)
@@ -493,13 +499,14 @@ theorem tail_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 
   rw [pcS_eval] at w96
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
   refine .done _ (.inl ⟨h1, h2, hm.df.trans hdf, σ1, eb, ⟨h3, hrt'.1, hrt'.2.1, h4.mono ?_,
-    fun a ha ↦ (hrt'.2.2.2 a ha).imp_right .inl, hrt'.2.2.1⟩, fun a h ↦ (mine_rt hpre hrt' (by
+    fun a ha ↦ (hrt'.2.2.2.1 a ha).imp_right .inl, hrt'.2.2.1⟩, fun a h ↦ (mine_rt hpre hrt' (by
       obtain ⟨r, hr, hin⟩ := h
       simp only [List.mem_singleton] at hr
       subst hr
       exact .inr hin)).1, ⟨(g 27).toNat, (g 28).toNat, w0, hc63, w8, ?_,
       fault_copy hpre hm hb4 (by decide +kernel) hb1 fun j hj ↦
-        mk_ro hpre hS hA (fault_ro hpre hj), ?_⟩, hls, fun b hb ↦ handed_kept hk2 (hha b hb)⟩)
+        mk_ro hpre hS hA (fault_ro hpre hj), ?_⟩, hls, fun b hb ↦ handed_kept hk2 (hha b hb),
+      hrt'.2.2.2.2⟩)
   · intro a h
     rcases h with h | h | h | h
     · rcases inLim_append.mp h with h | h

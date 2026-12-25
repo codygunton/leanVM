@@ -445,7 +445,7 @@ theorem linksAt_of_agree {a ctrl : BitVec 64} {t : RawTable (List Nat)} {links :
   have hA : ∀ p, InRange a 32 p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
   refine ⟨⟨wordAt_of_agree0 H.hdr.ptr (by decide) hA, WordAt.of_agreeIn (o := 8) H.hdr.mask
     (by decide) hA, WordAt.of_agreeIn (o := 24) H.hdr.items (by decide) hA, fun j hj ↦ ?_⟩,
-    fun i hi hf ↦ ?_, H.rep⟩
+    fun i hi hf ↦ ?_, H.rep, H.nonempty⟩
   · rw [hag _ (.inr (.inl (inRange_off0 hj)))]
     exact H.hdr.ctrlBytes j hj
   · obtain ⟨hk, hv, hvh, hcont⟩ := H.full i hi hf

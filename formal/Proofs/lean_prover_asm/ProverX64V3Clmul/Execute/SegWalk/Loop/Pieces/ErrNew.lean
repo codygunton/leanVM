@@ -439,7 +439,7 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
       (∀ b ∈ eb, b ∉ s.σ.live) ∧
       ∀ p, c.inFrame p → ¬ W0 p → ¬ InRange (reg m .rdi) errBytes p →
         m'.dmem.get? p = m0.dmem.get? p := by
-  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand⟩ := hpost
+  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand, -⟩ := hpost
   have H := h.held
   have O := h.on
   have hPc := SegOn.call O H.frame h.rsp h.align hrsp hdf hk0

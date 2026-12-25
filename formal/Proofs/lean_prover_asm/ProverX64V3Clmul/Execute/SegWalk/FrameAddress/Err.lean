@@ -275,7 +275,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     (resM := resErr) (p := 5) (cp := []) (H' := NoH) (P' := PE c o)
     (Rc := RcIns (E0 k c o) c) hm hpc (hE c.σ) key rfl ok_entryErr.1 ?_) ?_
   · intro st2 hq
-    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha⟩ := hq
+    obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, -⟩ := hq
     rw [hrdi1] at hrt hno' hnew
     -- What the call changes: the error, the callees' outer memory, unmapped bytes.
     have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →

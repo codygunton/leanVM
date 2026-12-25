@@ -23,6 +23,9 @@ proves `Deref`'s `NewChunkOk` with it.
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3
@@ -36,13 +39,17 @@ open LeanVM.Semantics (DerefMode)
 variable [Host]
 
 /-- **The push into a new chunk** (`5309`): the `Drow` table's `n` rows a multiple of `CHUNK`, the
-loop after the bumps (`Bumped`); the back edge `5720` (`TailPost`) or a stop. -/
+loop after the bumps (`Bumped`), the row's counts' sources (`CountsAt`) the steps' counts; the
+back edge `5720` (`TailPost`) or a stop. -/
 def NewChunkOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L m0 (s s' : LS) a2 a3 m n o1 o2 o3 mode,
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 →
     Bumped c s0 L m0 (derefBumps s.mem a2 a3) s' m →
     RowsAt m.dmem (c.slot 1584) (tableHdr s0.rh 3) n → n % chunkRows = 0 →
     OpIns (.deref o1 o2 o3 mode) (ProverAsm.Model.Trace.insAt c.prog s0.r.pc) →
+    ∀ u0 u1 u2 ub, derefPush.CountsAt c m u0 u1 u2 ub →
+    [u0, u1, u2] = rowCounts (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) (esCnt s0.es) →
+    ub = esBc s0.es s0.r.pc →
     Eventually (step1 Host.exe) (fun st ↦
       TailPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) a2 a3 s st ∨
         AtStop st) ⟨m, Host.addrOf (k + 5309)⟩
@@ -115,7 +122,10 @@ theorem hdrFinish {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
       (∀ r ∈ c.fixedRegs, Apart o'.ptr (24 * o'.cap.toNat) r.1 r.2) ∧
       Apart o'.ptr (24 * o'.cap.toNat) (reg m2 .rax) (rowBytes.getD D.j 0 * chunkRows))
     (hbx : reg x .rbx = BitVec.ofNat 64 (tableHdr s'.rh D.j).chunks.length)
-    (h15 : reg x .r15 = reg m2 .rax) (hrK : reg x D.rK = reg m D.rK) :
+    (h15 : reg x .r15 = reg m2 .rax) (hrK : reg x D.rK = reg m D.rK)
+    (h12x : reg x .r12 = reg m .r12) (hL : D.Low) {u0 u1 u2 ub : Nat}
+    (hC : D.CountsAt c m u0 u1 u2 ub) (hcsE : [u0, u1, u2] = rowCounts e (esCnt s0.es))
+    (hbrE : ub = esBc s0.es e.pc.toNat) :
     Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AtStop st)
       ⟨x, Host.addrOf (k + D.iH)⟩ := by
   have hon := hb.on
@@ -129,12 +139,17 @@ theorem hdrFinish {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
   refine atHdr hNW hRW hj hsz hpl h0 hb hn hrsp hdf hk hfk hraw hcnt hlt hO.1 hO.2.1 hO.2.2.1
     (fun i hi ↦ hk2 _ (hCm i hi)) hCnw (fun r hr ↦ hCap r (List.mem_append_left _ hr)) hOC hbx h15 hrK
     (hfk.slotWord hj hnw (o := 20) (by decide) (by decide) (by omega) hb.pc)
-    (hfk.slotWord hj hnw (o := 92) (by decide) (by decide) (by omega) hfpW) he3 hepc hefp
-    fun cs br m' hcs hrsp' hdf' hk' hvec hag hnewH hcnt' hfs hchg ↦ ?_
-  obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s' L m m1 D.j n e cs br rfl rfl hon hj htab
-    (by rw [he3.1]; exact hcs) hn hmod hsl1 hce1 hrdi1
+    (hfk.slotWord hj hnw (o := 92) (by decide) (by decide) (by omega) hfpW) he3 hepc hefp hL
+    (hC.of_frame (fun hle hw ↦ hfk.slotWord hj hnw (by have : frameBytes = 2696 := rfl; omega)
+      (by decide) (.inl (by omega)) hw) hrK h12x hL)
+    fun m' hrsp' hdf' hk' hvec hag hnewH hcnt' hfs hchg ↦ ?_
+  obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s' L m m1 D.j n e rfl rfl hon hj htab
+    hn hmod hsl1 hce1 hrdi1
+  have hfs' : ∀ f ∈ rowFields e (rowCounts e (esCnt s'.es)) (esBc s'.es e.pc.toNat),
+      WordAt m'.dmem (reg m2 .rax + BitVec.ofNat 64 f.1) f.2.1 f.2.2 := by
+    rw [hb.same.2.2.1, ← hcsE, ← hbrE]; exact hfs
   exact (hNC σ1 m2 hal hrax hrsp2 hdf2).2 M5 m' hM5 hrsp' hdf' (by rw [← hd]; exact hk') o' hvec
-    (fun i hi ↦ by rw [← hd]; exact hag i hi) hnewH hcnt' hfs (fun p hp ↦ hchg p (by rwa [hd]))
+    (fun i hi ↦ by rw [← hd]; exact hag i hi) hnewH hcnt' hfs' (fun p hp ↦ hchg p (by rwa [hd]))
 
 /-- **The push into a new chunk** (`D.iM`, `NewChunkWalksAt D`), from `malloc`'s and
 `grow_one`'s contracts: table `D.j`'s `n` rows (24 bytes each) a multiple of `CHUNK`, the loop at
@@ -147,7 +162,9 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
     (h0 : On c s0 L m0) (hb : PushRun c s0 L m0 s' m) {n : Nat}
     (hrows : RowsAt m.dmem (tableAddr c D.j) (tableHdr s0.rh D.j) n) (hmod : n % chunkRows = 0)
     {e : ProverAsm.Model.Trace.Emit} (htab : tableOf e.ins = D.j) (he3 : RowOf3 e)
-    (hepc : e.pc.toNat = s0.r.pc) (hefp : e.fp.toNat = s0.r.fp) :
+    (hepc : e.pc.toNat = s0.r.pc) (hefp : e.fp.toNat = s0.r.fp) (hL : D.Low) {u0 u1 u2 ub : Nat}
+    (hC : D.CountsAt c m u0 u1 u2 ub) (hcsE : [u0, u1, u2] = rowCounts e (esCnt s0.es))
+    (hbrE : ub = esBc s0.es e.pc.toNat) :
     Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AtStop st)
       ⟨m, Host.addrOf (k + D.iM)⟩ := by
   have hon := hb.on
@@ -161,8 +178,8 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
   set T := tableHdr s'.rh D.j with hT
   set len := T.chunks.length with hlen
   have hNW' := hNW
-  obtain ⟨⟨_, w5309, hw1, hrsp1, hrdi1, hK1⟩, ⟨_, _, _, w5314, hmem0, hrsp0, hmemB, hrspB, hbxB,
-    h15B, hKB, hwA, hrspA, hrdiA, hbxA, h15A, hKA⟩, -⟩ := hNW
+  obtain ⟨⟨_, w5309, hw1, hrsp1, hrdi1, hK1, h12_1⟩, ⟨_, _, _, w5314, hmem0, hrsp0, hmemB, hrspB,
+    hbxB, h15B, hKB, h12B, hwA, hrspA, hrdiA, hbxA, h15A, hKA, h12A⟩, -⟩ := hNW
   -- `D.iM`: `malloc`'s call, through its GOT slot.
   have hmS : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨hgw, hgnw, -⟩ := hon.rt.2.2.2.2.1.1 "malloc" hmS
@@ -196,15 +213,16 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
   have hs1 : SameOutside m.dmem st1.data.dmem
       (LeafW c m [(gotAddr "malloc", 8)] [5] ret1 [(0, 0, 8)]) :=
     hm1.sameOutside_within hwf hw1
-  -- `newChunkPushOk`'s call premises; its row's counts are the push's, `[0, 0, 0]` stands in.
-  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data D.j n e [0, 0, 0] 0 rfl rfl hon
-    hj htab (by rw [he3.1]; rfl) hn hmod hsl1 hce1 hrdi1'
+  -- `newChunkPushOk`'s call premises.
+  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data D.j n e rfl rfl hon
+    hj htab hn hmod hsl1 hce1 hrdi1'
   have hN : (reg st1.data .rdi).toNat = rowBytes.getD D.j 0 * chunkRows := by
     rw [hrdi1', hsz]; decide
   refine call_leaf hpc1 (hmal s'.σ) ⟨hpre.1, by rw [hN, hsz]; decide, hpre.2⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [hN] at hal
   have hrK2 : reg st2.data D.rK = reg m D.rK := (hal.1.1.1 D.rK hcs).trans (reg_kept hm1 hK1)
+  have h12_2 : reg st2.data .r12 = reg m .r12 := (hal.1.1.1 .r12 rfl).trans (reg_kept hm1 h12_1)
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hce1.1]; exact BitVec.sub_add_cancel _ _
   obtain ⟨hk2, hfr21⟩ := hon.malloc_frame hsl1 hce1 hal.1
   have hfrA : ∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = m.dmem.get? p := fun p hp ↦
@@ -289,7 +307,7 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
       ⟨fun i hi ↦ by rw [hdB]; exact hk2 _ (hliveO.2.1 i hi), hliveO.2.2, hfixO,
         (hCap _ (List.mem_append_right _ hOb)).symm⟩
       ((hmB.regs .rbx _ hbxB).trans hl1608) (hmB.regs .r15 _ h15B)
-      ((reg_kept hmB hKB).trans hrK2)
+      ((reg_kept hmB hKB).trans hrK2) ((reg_kept hmB h12B).trans h12_2) hL hC hcsE hbrE
   · -- The chunks' `Vec` full: `grow_one`.
     have hrax : reg st2.data .rax ≠ 0 := null_eval' hcA.2.1
     have heq : T.outer.cap.toNat = len := by
@@ -341,11 +359,13 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
       ((hsv .rbx rfl).trans ((hmA.regs .rbx _ hbxA).trans hl1608))
       ((hsv .r15 rfl).trans (hmA.regs .r15 _ h15A))
       ((hsv D.rK hcs).trans ((reg_kept hmA hKA).trans hrK2))
+      ((hsv .r12 rfl).trans ((reg_kept hmA h12A).trans h12_2)) hL hC hcsE hbrE
 
 /-- **`Deref`'s push into a new chunk** (`5309`): `newChunkG` of `derefPush`. -/
 theorem newChunkOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S) : NewChunkOk K rt S := by
-  intro k hpl c s0 L m0 s s' a2 a3 m n o1 o2 o3 mode _ hrt hS h0 hb hrows hmod hins
+  intro k hpl c s0 L m0 s s' a2 a3 m n o1 o2 o3 mode _ hrt hS h0 hb hrows hmod hins u0 u1 u2 ub hC
+    hcsE hbrE
   subst hrt hS
   have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := hb.same.1 ▸ hb.run.on.held.fp
   obtain ⟨-, hepc, hefp⟩ := emit_deref (c := c) (s0 := s0) hins (E1.wordAt_lt hb.run.iter.1)
@@ -353,7 +373,7 @@ theorem newChunkOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec 
   obtain ⟨htab, he3⟩ := emit_deref3 (c := c) (s0 := s0) hins
   refine (newChunkG newChunkWalks_deref rowWalks_deref (by decide) rfl rfl hmal hgo hpl h0 hb.pushRun
     (by show RowsAt _ (tableAddr c 3) _ _; rw [tableAddr_three]; exact hrows) hmod htab he3 hepc
-    hefp).mono fun st ↦ Or.imp_left fun h ↦ ?_
+    hefp derefPush_low hC hcsE (by rw [hepc]; exact hbrE)).mono fun st ↦ Or.imp_left fun h ↦ ?_
   have H := h.post rfl
   rwa [hb.mem] at H
 

@@ -158,7 +158,7 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     ⟨hCP.rt, hdf1, by rw [hrdi]; exact out_ok H hF hk1 hrspE1 (by decide) (by decide), hflags,
       M.len, hlimbs, hap⟩ (fun st2 hpc2 hrsp2 hpost ↦ ?_) hstop
   -- Back from `keccak_input` (5697).
-  obtain ⟨hdf2, hrt2, hres⟩ := hpost
+  obtain ⟨hdf2, hrt2, -, hres⟩ := hpost
   rw [hrdi] at hres hrt2
   have hrspE2 : rspOf st2.data = c.R := by rw [hrsp2, hrspE1]; exact BitVec.sub_add_cancel _ _
   have hf2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ1 (FrOff c lIn) (fun _ ↦ False) m st2.data :=
@@ -235,7 +235,7 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       have hb0 : env2.regions[0]? = some (c.R - 8#64, 2808) := reg0 (X := cRes) rfl
       have hload : ∀ l (hl : l < 25), (Sym.load 0 (544 + 8 * l) 8).eval env2 =
           BitVec.ofNat 64 lanes[l].toNat := fun l hl ↦ by
-        have hv := hres.2 l hl
+        have hv := hres.2.1 l hl
         rw [addr_off, show 528 + (8 + 8 * l) = 536 + 8 * l by omega] at hv
         show env2.load 0 (544 + 8 * l) 8 = _
         rw [show 544 + 8 * l = (536 + 8 * l) + 8 by omega]

@@ -198,6 +198,23 @@ theorem countsS_eval {env : Env} {x c : Nat} (hx : (Sym.load 3 24 4).eval env = 
     simp only [decide_eq_false_iff_not, not_and, Decidable.not_not] at h
     rw [Nat.max_eq_left (by omega), trunc32 hcl]
 
+/-- **A write of the cell's count plus one** (`u32`), as `cntS` or a code's other form of it. -/
+@[expose] def CntOk (v : Sym) : Prop :=
+  ∀ (env : Env) (x : Nat), (Sym.load 3 24 4).eval env = BitVec.ofNat 64 x → x + 1 < 2 ^ 32 →
+    v.eval env = BitVec.ofNat 64 (x + 1)
+
+/-- **A write of `counts = max(counts, count + 1)`** (`u32`), as `trunc32 countsS` or a code's
+other form of it. -/
+@[expose] def CountsOk (v : Sym) : Prop :=
+  ∀ (env : Env) (x c : Nat), (Sym.load 3 24 4).eval env = BitVec.ofNat 64 x →
+    (Sym.load 1 260 4).eval env = BitVec.ofNat 64 c → x + 1 < 2 ^ 32 → c < 2 ^ 32 →
+    v.eval env = BitVec.ofNat 64 (max c (x + 1))
+
+theorem cntS_ok : CntOk cntS := fun _ _ hx h1 ↦ cntS_eval hx h1
+
+theorem countsS_ok : CountsOk (.un .trunc .W32 countsS) := fun _ _ _ hx hc h1 hcl ↦
+  countsS_eval hx hc h1 hcl
+
 /-- `nbump + 1` (`u8`). -/
 theorem nbumpS_eval {env : Env} {b : Nat} (hb : (Sym.load 1 265 1).eval env = BitVec.ofNat 64 b)
     (h1 : b + 1 < 2 ^ 8) : nbumpW.v.eval env = BitVec.ofNat 64 (b + 1) := by

@@ -273,9 +273,12 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
     obtain rfl : i = 0 := by simp [wPlan] at hi; omega
     exact trivial
   readsOk := readsOk_w hS
-  counts := ⟨fun k ↦ by
+  counts := ⟨⟨fun k ↦ by
       show (wCells k).count ≤ 1
-      unfold wCells; split_ifs <;> decide, by decide, fun _ ↦ Nat.zero_le _⟩
+      unfold wCells; split_ifs <;> decide, by decide, fun _ ↦ Nat.zero_le _⟩, fun c hc ↦ by
+    show wCells c = _
+    have hc : 2 ≤ c := hc
+    simp only [wCells, show c ≠ 0 by omega, show c ≠ 1 by omega, ↓reduceIte]⟩
   empty := empty_w
   objs := objsAt wKit trivial ⟨rfl, rfl, fun _ _ ↦ rfl⟩
   live b hb := ⟨hb, wmem_mapped _ _, (liveApart.2.2 b hb).2.1⟩
@@ -302,6 +305,8 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   wOk := wOk_w hS
   wGot := wGot_w
   errConsts := walkMemErrConsts_sat hS
+  cnts := ⟨funext fun k ↦ by show (wCells k).count = 0; unfold wCells; split_ifs <;> rfl,
+    funext fun _ ↦ rfl⟩
 
 #guard_axioms walkMemPre_sat
 #guard_axioms walkMemErrConsts_sat

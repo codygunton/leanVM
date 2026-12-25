@@ -40,8 +40,9 @@ abbrev A (n : Nat) : BitVec 64 := BitVec.ofNat 64 n
 /-- The g-power table: one stride, the first powers, both indices empty. -/
 def wGPow : GPow := ⟨#[1], Array.ofFn fun i : Fin 64 ↦ g ^ i.val, Index.new, Index.new⟩
 
-/-- The written cell: the limbs `5`, `7`, `11`, accessed once. -/
-def wCell0 : Cell := ⟨.ofLimbs (K.ofBits 5) (K.ofBits 7) (K.ofBits 11), 1, .written⟩
+/-- The written cell: the limbs `5`, `7`, `11`, its access count `0` (no step handed yet,
+`WalkMemPre.cnts`). -/
+def wCell0 : Cell := ⟨.ofLimbs (K.ofBits 5) (K.ofBits 7) (K.ofBits 11), 0, .written⟩
 
 /-- The cells: `0` written, `1` linked, the rest unwritten. -/
 def wCells (c : Nat) : Cell :=
@@ -341,6 +342,7 @@ theorem linksAt : LinksAt wmem (A memA + 696#64) (A ctrlA) wLinks wLinksF where
     obtain rfl : k = 1 := by by_contra hk; simp [hk] at h
     exact ⟨0, by decide, 0, by decide, by decide, by decide,
       fun _ hn ↦ absurd hn (Nat.not_lt_zero _)⟩
+  nonempty _ _ _ := List.cons_ne_nil _ _
 
 /-- The links' map, as the generic model has it. -/
 def wLinksM (k : UInt32) : Option (Vector UInt8 28) := if k = 1 then some wLinkVal else none

@@ -40,6 +40,9 @@ it writes the frame only elsewhere, and `fp`, `next_free` and the rows through `
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault runHint runOp hintWF)
@@ -294,7 +297,8 @@ structure On [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) : Prop where
 memory changed only in the frame, the objects, the result, the old blocks, `TABLE`'s memory and
 the callees' stack below the frame;
 the runtime owns only what it owned, what was unmapped and the old blocks; the blocks swapped,
-each new one (and `TABLE`'s, if built, and `eb`) handed out; the taken parts' headers kept. -/
+each new one (and `TABLE`'s, if built, and `eb`) handed out; the taken parts' headers kept; the
+links' table back at the static empty group only if it was there. -/
 structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : MachineData) :
     Prop where
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt s.σ s'.σ (fun p ↦ InRegions c.fixedRegs p ∨ TableMem s'.tb p ∨
@@ -304,6 +308,8 @@ structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : 
     b ∈ s.blocks ∨ Handed (c.S + 8) s.σ s'.σ (InRegions s.blocks) m m' b.1 b.2
   table : TableStep s.tb s'.tb
   g : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs
+  /-- The links' table is empty after only if it was before, at the same static group. -/
+  mask : s'.hm.t.mask = 0 → s.hm.t.mask = 0 ∧ s'.hm.ctrl = s.hm.ctrl
 
 /-- A handler leaves the frame's locals: the fixed ones, the iteration's (`hl`: the hint loop's
 too). -/
@@ -381,7 +387,8 @@ def OpRegs (d : DataMem) (ops : BitVec 64) (pc : Nat) (m : MachineData) : Prop :
 /-- **At an op handler's entry**, the op `op` at the pc, the loop in `s` (the model past the hints,
 the g-power cover and the bytecode count: the state the op runs from): RSP `R` (`On`), RAX and RCX
 the op's place, its bytes in R15, R10, R9, RBX, R8, RBP, R14 (`OpRegs`); the iteration's locals, the count before
-(`1264`); the counts in range, the step count below the limit. -/
+(`1264`); the counts in range, the step count below the limit; the cells' counts the steps handed
+so far's (`esCnt`), the pc's count theirs and this step's (`esBc`); nothing past `used` (`clean`). -/
 structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) : Prop where
   on : On c s L m
   iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
@@ -394,6 +401,8 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
   count : WordAt m.dmem (c.slot 1264) 8 (s.r.bytecodeCount s.r.pc - 1)
   cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s.r.steps ∧ (∀ i, s.r.bytecodeCount i ≤ s.r.steps + 1) ∧
     s.r.steps < ProverAsm.Model.Execute.maxSteps
+  rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = cntBump (esBc s.es) s.r.pc
+  clean : s.mem.Clean
 
 /-- The loop's head's registers: EDI the pc, EDX `ending_pc`, RCX the step count, RAX the lists'
 count, RBP the `Mem`, R14 the `Run`. -/
@@ -406,7 +415,7 @@ def HeadRegs (c : Ctx) (r : Run) (m : MachineData) : Prop :=
 and the step's row is handed the trace (`emitOf`); then either at the back edge `.LBB484_856`
 (5720), EDI the pc, the loop in `s'` with that model, `r'`'s pc the next one; or at the loop's head
 (126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s, the counts in range
-(`CountsOk`, the step counted); or at the error
+(`CountsIn`, the step counted); or at the error
 exit with `runOp` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
     (st : MachineState) : Prop :=
@@ -416,12 +425,12 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
       st.pc = Host.addrOf (k + 5720) ∧ reg st.data .rdi = BitVec.ofNat 64 s.r.pc ∧
       s'.r.pc = s.r.pc + 1 ∧ s'.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s.r.steps ∧
-      CountsOk s'.mem { s'.r with steps := s.r.steps + 1 }) ∨
+      CountsIn s'.mem { s'.r with steps := s.r.steps + 1 }) ∨
     (∃ (s' : LS) (r' : Run), On c s' L st.data ∧ Step c s s' [] m st.data ∧
       runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, r', s'.ks) ∧ s'.r = { r' with steps := s.r.steps + 1 } ∧
       s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
       st.pc = Host.addrOf (k + 126) ∧ HeadRegs c s'.r st.data ∧ s'.r.pc < 2 ^ 32 ∧
-      s'.r.fp < 2 ^ 32 ∧ CountsOk s'.mem s'.r) ∨
+      s'.r.fp < 2 ^ 32 ∧ CountsIn s'.mem s'.r) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f))) ∨
@@ -443,6 +452,18 @@ inductive Handler where
 def HandlerOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop
   | .hint t => HintOk K rt S t
   | .op t => OpOk K rt S t
+
+/-- **The pc's count before the step** (as `1264` holds it) is the steps' (`esBc`), below `2^32`. -/
+theorem OpPre.bc_prev [Host] {c : Ctx} {s : LS} {L : Nat} {op : Op} {m : MachineData}
+    (h : OpPre c s L op m) :
+    s.r.bytecodeCount s.r.pc - 1 = esBc s.es s.r.pc ∧ s.r.bytecodeCount s.r.pc - 1 < 2 ^ 32 := by
+  have h1 : s.r.bytecodeCount s.r.pc = esBc s.es s.r.pc + 1 := by rw [h.rows.2]; simp [cntBump]
+  have h2 := h.cnt.2.2.1 s.r.pc
+  have h3 := h.cnt.2.2.2
+  have hm : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
+  rw [hm] at h3
+  rw [h1, Nat.add_sub_cancel]
+  exact ⟨rfl, by omega⟩
 
 end
 

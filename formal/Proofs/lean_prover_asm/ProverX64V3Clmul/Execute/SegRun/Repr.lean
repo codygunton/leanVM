@@ -96,8 +96,8 @@ structure TableHdrAt {V : Type} (d : DataMem) (a ctrl : BitVec 64) (t : RawTable
 def linkBucket (ctrl : BitVec 64) (i : Nat) : BitVec 64 := ctrl - BitVec.ofNat 64 (32 * (i + 1))
 
 /-- **The `RawTable<(u32, Vec<u32>)>` at `a` holds the links `links`**: its header; each full
-bucket's key (`u32`, first) and its `Vec<u32>` (at `8`) holding the bucket's value; and `t` holds a
-map whose entries, an absent one read as empty, are `links`. -/
+bucket's key (`u32`, first) and its `Vec<u32>` (at `8`) holding the bucket's value, not empty; and
+`t` holds a map whose entries, an absent one read as empty, are `links`. -/
 structure LinksAt (d : DataMem) (a ctrl : BitVec 64) (t : RawTable (List Nat))
     (links : Nat → List Nat) : Prop where
   hdr : TableHdrAt d a ctrl t
@@ -107,6 +107,8 @@ structure LinksAt (d : DataMem) (a ctrl : BitVec 64) (t : RawTable (List Nat))
       ∀ j (hj : j < (t.val i).length),
         WordAt d (h.ptr + BitVec.ofNat 64 (4 * j)) 4 (t.val i)[j]
   rep : ∃ mp : Nat → Option (List Nat), t.Rep mp ∧ ∀ k, (mp k).getD [] = links k
+  /-- Each full bucket's `Vec` is not empty: `link` pushes onto it, and `spread` erases the bucket. -/
+  nonempty : ∀ i ≤ t.mask, (t.ctrl i).toNat < 0x80 → t.val i ≠ []
 
 /-! ## Memory -/
 
