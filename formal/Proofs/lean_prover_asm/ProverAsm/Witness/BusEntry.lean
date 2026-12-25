@@ -64,7 +64,8 @@ def labelTab : List (Label × Int64) :=
     (".LCPI382_1", 0x84080), (".LCPI382_2", 0x840A0), (".LCPI383_0", 0x840B0), (".LCPI385_0", 0x840C0),
     (".LCPI386_0", 0x840D0), (".LCPI756_0", 0x840E0), (".LCPI763_1", 0x840F0), (".LCPI763_2", 0x84100),
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
-    (".LCPI1167_4", 0x84158), (ProverAsm.Contract.Bus.pushTermsJT, 0x87000)]
+    (".LCPI1167_4", 0x84158), (ProverAsm.Contract.Bus.pushTermsJT, 0x87000)] ++
+    (startStatics.map (·.1) ++ threadSyms.map gotLabel).map (·, 0x2000)
 
 /-- The vtables the entry points read. -/
 def vtE : List (Label × Label) :=
@@ -440,7 +441,8 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
 /-- The runtime: it owns nothing; the `Pool` at `0x4000`, its workers' array at `0x5000` and the trees' buffers
 are live. -/
 def σE : RtState :=
-  ⟨fun _ ↦ False, (0x4000, 640) :: (0x5000, 24) :: (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
+  ⟨fun _ ↦ False, (0x4000, 640) :: (0x5000, 24) :: (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks,
+    fun _ ↦ 0x37000, fun _ ↦ 0⟩
 
 /-- A region's bytes are mapped. -/
 theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.1)) : Mapped dmE b.1 b.2 := by
@@ -512,7 +514,7 @@ theorem vtablesAtE_balance : VtablesAt dmE (balanceVtables ++ gkrVtables ++ mleE
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
     RtPre rt 0 σE m :=
-  ⟨h, trivial,
+  ⟨h, ⟨rfl, rfl⟩,
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
@@ -548,7 +550,14 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
   intro i hi
   obtain rfl : i = 0 := by omega
   refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ _ ↦ ⟨fun h ↦ h,
+      fun h ↦ absurd h (Nat.not_lt_zero _)⟩, rfl,
+    tls_word (c := sc) (cell := 0x6000) (by decide) (by decide) (fun _ h ↦ h) (mapped_of (holdE 7 (by decide)) 8 (by decide))
+      (fun p h1 h2 ↦ regionsApart_of [(0x6000, 8)] [(sc, scratchCellBytes)] (by decide) p
+        ⟨_, List.mem_singleton_self _, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩)
+      fun p hp b hb h ↦ regionsApart_of [(sc, scratchCellBytes), (0x6000, 8)] σE.live (by decide) p
+        (hp.elim (fun h ↦ ⟨_, List.mem_cons_self .., h⟩) fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩)
+        ⟨b, hb, h⟩⟩
   rw [show scratchCell (scr.tbs 0) scr.off = sc by decide]
   exact ⟨⟨mapped_of (holdE 10 (by decide)) 8 (by decide), (word0E 10 (by decide) 8 (by decide)).trans (by decide)⟩,
     ⟨mapped_of (holdE 11 (by decide)) 8 (by decide), (word0E 11 (by decide) 8 (by decide)).trans (by decide)⟩,
@@ -567,53 +576,32 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
     noWrap_of (by decide)⟩
 
 /-- The worker's `SCRATCH` cell is apart from the GOT slots. -/
-theorem cellsGotE : CellsGot 1 scr.tbs scr.off := by
-  intro i hi
-  obtain rfl : i = 0 := by omega
-  exact gotApart_at (g := 0x91000) (by decide +kernel) (by decide) (by decide) (.inr (by decide))
+theorem cellsGotE : CellsGot 1 scr.tbs scr.off :=
+  cellsGot_one (g := 0x91000) (cell := 0x6000) (c := sc) (by decide) (by decide) (by decide +kernel) (by decide) (by decide) (by decide)
+    (.inr (by decide))
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, `sc` plus its
 `@DTPOFF`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
-  have honce : ¬ WordAt dmE (onceAddr 0x5000 0) 4 0 := by
-    rintro ⟨-, hz⟩
-    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  have hat : PoolAt 0x4000 0x5000 1 dmE := by
-    unfold PoolAt
-    rw [addrE_pool]
-    have hp := mapped_of (holdE 5 (by decide)) 640 (by decide)
-    have hw := mapped_of (holdE 6 (by decide)) 24 (by decide)
-    refine ⟨⟨mapped_of (holdE 3 (by decide)) 8 (by decide), (word0E 3 (by decide) 8 (by decide)).trans (by decide)⟩,
-      ⟨mapped_of (holdE 4 (by decide)) 4 (by decide), (word0E 4 (by decide) 4 (by decide)).trans (by decide)⟩,
-      hp, noWrap_of (by decide),
-      ⟨mapped_at (holdE 5 (by decide)) 536 5 (by decide), (wordE 5 (by decide) 536 5 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (holdE 5 (by decide)) 544 5 (by decide), (wordE 5 (by decide) 544 5 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (holdE 5 (by decide)) 552 8 (by decide), (wordE 5 (by decide) 552 8 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (holdE 5 (by decide)) 576 8 (by decide), (wordE 5 (by decide) 576 8 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (holdE 5 (by decide)) 584 8 (by decide), (wordE 5 (by decide) 584 8 (by decide)).trans (by decide)⟩,
-      hw, noWrap_of (by decide), ?_, ?_⟩
-    · rintro q ⟨-, hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩⟩
-      · exact mapped_inRange hp hq
-      · exact mapped_inRange hw hq
-      · obtain rfl : i = 0 := by omega
-        have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
-        exact absurd this (by decide)
-    · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
-      exact wordAtE 8 (by decide) rfl rfl (by decide)
-  obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := id hat
-  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun _ ↦ poolPre_one (g := 0x91000) hat honce (fun _ h ↦ h) addrE_topology
-    addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
-    (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
-    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, by decide,
-    by unfold NoWrap; decide, fun _ ↦ ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi ho ↦ by
-      obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩, ProverAsm.Witness.TranscriptTier.mapped_pool hw0 hw1, hpan⟩, cellsGotE⟩
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun h ↦ absurd h (by decide),
+    ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
+    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchE, by decide,
+    by unfold NoWrap; decide, fun h ↦ absurd h (by decide), ?_, ?_⟩, cellsGotE⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 1 (by decide)) 8 (by decide), (word0E 1 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 2 (by decide)) 4 (by decide), (word0E 2 (by decide) 4 (by decide)).trans (by decide)⟩
+  · rw [addrE_pool]
+    intro i hi
+    by_cases h8 : i < 8
+    · exact mapped_of (holdE 3 (by decide)) 8 (by decide) i h8
+    · have := (show Mapped dmE 0x3008 4 from mapped_of (holdE 4 (by decide)) 4 (by decide)) (i - 8)
+        (by unfold poolStaticBytes at hi; omega)
+      rwa [show (0x3008 : BitVec 64) + BitVec.ofNat 64 (i - 8) = 0x3000 + BitVec.ofNat 64 i by bv_omega] at this
+  · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
+    exact wordAtE 8 (by decide) rfl rfl (by decide)
 
 /-- The scratch is apart from the regions `rs`. -/
 theorem scratchPreE (rs : List (BitVec 64 × Nat))
@@ -638,12 +626,27 @@ theorem rodataSafeE (rs : List (BitVec 64 × Nat))
   refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
-  rintro ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
-  · simp only [InRange, poolBytes] at hq; bv_omega
-  · simp only [InRange, workerBytes] at hq; bv_omega
-  · obtain rfl : j = 0 := by omega
-    have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
-    exact absurd this (by decide)
+  exact fun h ↦ absurd h.1 (by decide)
+
+/-- The threads' statics are at `TOPOLOGY`'s address, -/
+theorem startE : ∀ l ∈ startStatics, addrOf l.1 = (0x2000 : BitVec 64) ∧ l.2 ≤ 16 := by decide +kernel
+
+/-- and so are their GOT slots. -/
+theorem threadGotE : ∀ l ∈ threadSyms, gotAddr l = (0x2000 : BitVec 64) := by decide +kernel
+
+/-- What a worker's start writes is data memory. -/
+theorem startReadyE {τ : RtState} : StartReady τ 1 scr.tbs dmE := by
+  refine startReady_one (cell := 0x6000) startE threadGotE (fun q h ↦ ?_) (by decide) fun q h h' ↦ by
+    unfold InRange at h h'; bv_omega
+  by_cases h8 : InRange 0x2000 8 q
+  · exact mapped_inRange (mapped_of (holdE 0 (by decide)) 8 (by decide)) h8
+  · refine mapped_inRange (a := 0x2008) (mapped_of (holdE 1 (by decide)) 8 (by decide)) ?_
+    unfold InRange at h h8 ⊢
+    bv_omega
+
+/-- The memory of the pool's threads is in `WORKER_ID`'s word and `TOPOLOGY`. -/
+theorem workerMemE {q : BitVec 64} (h : WorkerMem σE 0x5000 1 scr.tbs dmE q) : InRange 0x6000 8 q ∨ InRange 0x2000 16 q :=
+  workerMem_one startE threadGotE (by decide) h
 
 /-- **The pool's memory and the statics are safe** at `m` (memory `dmE`, `S` bytes of stack) from the scratch
 and the regions `rs`: the bytes a dispatch reads are below `0x6500` and outside `[0x3900, 0x4000)` (the round
@@ -658,21 +661,19 @@ theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List 
   rw [SharedApart, hd]
   have hpc : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
   have hpool : ∀ q, PoolMem 0x4000 0x5000 1 dmE q → InRange 0x4000 640 q ∨ InRange 0x5000 24 q := by
-    rintro q ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
-    · exact .inl hq
-    · exact .inr hq
-    · obtain rfl : j = 0 := by omega
-      exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  have hlt : ∀ q, DispatchReads 0x4000 0x5000 1 0x6000 dmE q →
+    exact fun q h ↦ absurd h.1 (by decide)
+  have hlt : ∀ q, DispatchReads 0x4000 0x5000 1 0x6000 dmE q ∨ WorkerMem σE 0x5000 1 scr.tbs dmE q →
       q.toNat < 0x6500 ∧ (q.toNat < 0x3900 ∨ 0x4000 ≤ q.toNat) := by
-    rintro q (hq | hq | hq | hq | hq)
+    rintro q ((hq | hq | hq | hq | hq) | hq)
     · rcases hpool q hq with hq | hq <;> simp only [InRange] at hq <;> bv_omega
     · rw [addrE_topology] at hq; simp only [InRange, topoBytes] at hq; bv_omega
     · rw [addrE_pool] at hq; simp only [InRange, poolStaticBytes] at hq; bv_omega
     · simp only [InRange] at hq; bv_omega
     · rw [hpc] at hq; simp only [InRange] at hq; bv_omega
+    · rcases workerMemE hq with hq | hq <;> simp only [InRange] at hq <;> bv_omega
   refine ⟨fun q hq hs => ?_, by rw [addrE_topology]; exact noWrap_of (by decide),
-    by rw [addrE_pool]; exact noWrap_of (by decide), fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩⟩
+    by rw [addrE_pool]; exact noWrap_of (by decide), fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩,
+    startReadyE⟩
   · rw [addrE_topology, addrE_pool, hpc] at hs
     rcases hpool q hq with hq | hq <;> rcases hs with hs | hs | hs | hs <;>
       simp only [InRange, topoBytes, poolStaticBytes] at hq hs <;> bv_omega
@@ -691,12 +692,7 @@ theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List 
 /-- The pool's memory is the `Pool` at `0x4000` and its worker at `0x5000`: the worker is not started (no parker
 word). -/
 theorem poolMemE_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dmE q) : InRegions poolLay q := by
-  rcases h with ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
-  · exact ⟨_, List.mem_cons_self .., hq⟩
-  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
-  · obtain rfl : j = 0 := by omega
-    have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
-    exact absurd this (by decide)
+  exact absurd h.1 (by decide)
 
 /-- **The pool's memory and the statics are safe**, at `m` with no stack, from the regions `rs`: their regions,
 below the GOT, apart from the stack's return address, the scratch and `rs`. -/
@@ -709,9 +705,12 @@ theorem sharedApartRegionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd
       InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions staticE q :=
     fun _ h ↦ statics_in addrE_topology addrE_pool addrE_panic h
   refine ⟨fun q h1 h2 ↦ regionsApart_of poolLay staticE (by decide) q (hp q h1) (hs q h2),
-    by rw [addrE_topology]; unfold NoWrap; decide, by rw [addrE_pool]; unfold NoWrap; decide, fun q hq ↦ ?_⟩
+    by rw [addrE_topology]; unfold NoWrap; decide, by rw [addrE_pool]; unfold NoWrap; decide, fun q hq ↦ ?_,
+    hd ▸ startReadyE⟩
   have hin : InRegions (poolLay ++ staticE) q :=
-    hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)
+    hq.elim (fun hq ↦ hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h))
+      fun h ↦ inRegions_append_right ((workerMemE (hd ▸ h)).elim (fun h ↦ hs q (.inr (.inr (.inl h))))
+        fun h ↦ ⟨(0x2000, topoBytes), List.mem_cons_self .., by unfold InRange at h ⊢; simp only [topoBytes]; omega⟩)
   refine ⟨fun h ↦ hst q hin ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_, hrs q hin⟩
   obtain ⟨r, hr, hq'⟩ := hin
   have h1 : r.1.toNat + r.2 ≤ 0x91000 :=
@@ -777,6 +776,19 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
   rw [TableAt, TableDataAt, BufAt, hd, ha, hl]
   exact ⟨⟨hh, by decide⟩, mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩
 
+/-- **The vtables `vs` of `vtE` and the scratch are safe** (`DispatchSafe`) at `m` with no stack, from the regions `rs`. -/
+theorem dispatchSafeE (m : MachineData) (hd : m.dmem = dmE) (vs : List (Label × Label)) (rs : List (BitVec 64 × Nat))
+    (hs : ∀ v ∈ vs, v ∈ vtE)
+    (hb : ∀ r ∈ vtableRegions (dispatchVtables vs), r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+      (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧ (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat))
+    (ho : ∀ r ∈ vtableRegions (dispatchVtables vs), OffStack m 0 r.1 r.2)
+    (hsc : ScratchPre 1 scr (vtableRegions (dispatchVtables vs)))
+    (hrs : RegionsApart (vtableRegions (dispatchVtables vs)) rs) (hstk : StackOk m 0)
+    (hoff : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2) :
+    DispatchSafe σE 0 0x4000 0x5000 1 scr vs rs m :=
+  ⟨by rw [hd]; exact rodataSafeE _ hb (mapped_vts hs), ho, hsc, hrs,
+    ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks hstk hoff⟩
+
 /-! ## `prove_products_with` -/
 
 /-- Its arguments: three trees of depth `4`, each sixteen identities of which nine are stored. -/
@@ -836,7 +848,10 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
-       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
+       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩,
+    dispatchSafeE _ rfl _ _ (fun _ h ↦ by simp only [vtE, List.mem_append]; tauto) (by decide)
+      (by unfold OffStack NoWrap Apart; decide) (scratchPreE _ (by decide)) (regionsApart_of _ _ (by decide))
+      (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -913,7 +928,10 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     sharedApartE 0 sT rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]
-       exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩⟩
+       exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩,
+    dispatchSafeE _ rfl _ _ (fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto) (by decide)
+      (by unfold OffStack NoWrap Apart; decide) (scratchPreE _ (by decide)) (regionsApart_of _ _ (by decide))
+      (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt
   · exact oneRowAt 1 (by decide) (holdE 60 (by decide)) (holdE 70 (by decide))
