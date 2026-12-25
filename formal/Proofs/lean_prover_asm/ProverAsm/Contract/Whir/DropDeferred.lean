@@ -90,7 +90,8 @@ def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : Iter) (
 
 /-- **The drop's return**: memory as `RtPost` allows with the freed blocks given, and those
 blocks no longer live. -/
-def DropPost (rt : Runtime) (S : Nat) (σ : RtState) (x : Iter) (m m' : MachineData) : Prop :=
+def DropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : Iter) (m m' : MachineData) :
+    Prop :=
   ∃ σ', RtPost rt (dropStack S) σ σ' (fun p ↦ ∃ b ∈ blocks x, InRange b.1 b.2 p) m m' ∧
     σ'.live = (blocks x).foldl List.erase σ.live
 

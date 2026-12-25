@@ -115,7 +115,8 @@ the runtime's live blocks kept; else, `run` the model's first run (`firstRun`), 
 the result `Some((run[0] / 2^g, next..next + L, v))`, `v` a `Vec<usize>` of length and capacity `L`
 in a heap block `malloc` handed out, now live, holding the group rows `run[j] % 2^g`, the slice advanced by `L`, `next`
 increased by `L` (wrapping, as `usize` arithmetic in release). -/
-def NextPost (rt : Runtime) (S : Nat) (σ : RtState) (x : Iter) (g next : Nat) (m m' : MachineData) :
+def NextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : Iter) (g next : Nat)
+    (m m' : MachineData) :
     Prop :=
   let n := nextStack S; let out := reg m .rdi; let it := reg m .rsi
   ∃ σ', RtPost rt n σ σ' (written m x) m m' ∧
