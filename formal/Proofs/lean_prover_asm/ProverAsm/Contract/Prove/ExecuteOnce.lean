@@ -46,7 +46,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement Pr
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.ExecOrch (toOrch blocksOf)
 open ProverAsm.Statement.Commit.X64 (Scratches InRegions)
-open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt TableMem TableStep)
+open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt TableMem TableStep tableNew)
 
 @[expose] public section
 
@@ -124,7 +124,8 @@ block), the error (the niche `-2`, `ResultAt`'s `ProveError::Execution` one word
 execution `r` with some trace (`execAt`, its first word neither niche, its trace's `bytecode_count`
 one count per instruction) and `ks` its lanes; the slot's blocks `ebl` handed out since the call;
 no block of the slot's or the `Vec`'s holding a byte a dispatch reads or writes (`Next`), nor one of `E'`'s scratches'
-lines. -/
+lines, nor twice among them. `TABLE`'s new blocks (`tableNew`) and the scratches' new lines come from the same memory as
+the new blocks (`SourceOf`): a rerun may free those lines. -/
 def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (σ : RtState) (E : PoolEnv) (dt : Option GPowHdr) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (seg : Bool) (m m' : MachineData) : Prop :=
@@ -136,11 +137,14 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
     (∀ p, σ'.own p → SourceOf σ m (OnceFreed E kbl0) p) ∧
     (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, SourceOf σ m (OnceFreed E kbl0) (b.1 + BitVec.ofNat 64 i)) ∧
     DlogTableAt σ' m'.dmem dt' ∧ TableStep dt dt' ∧
+    (∀ b ∈ tableNew dt dt', ∀ i < b.2, SourceOf σ m (OnceFreed E kbl0) (b.1 + BitVec.ofNat 64 i)) ∧
     m'.df = false ∧ HoleKept m m' ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
     (∀ b ∈ σ.live, ¬ OnceFreed E kbl0 b → b ∈ σ'.live) ∧
     ∃ E' : PoolEnv, ∃ o, OnceRel E'.threads x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
       OwnedFrom σ m (OnceFreed E kbl0) σ' (ebl ++ kbl.filter (· ∉ kbl0)) ∧ (∀ b ∈ kbl, b ∈ kbl0 → b ∈ σ'.live) ∧
       E.Next E' (InRegions kbl0) σ σ' m m' (ebl ++ kbl) ∧ (∀ b ∈ ebl ++ kbl, b ∉ E'.sc.blocks E'.T) ∧
+      (∀ b ∈ E'.sc.blocks E'.T, b ∈ E.sc.blocks E.T ∨
+        ∀ i < b.2, SourceOf σ m (OnceFreed E kbl0) (b.1 + BitVec.ofNat 64 i)) ∧ (ebl ++ kbl).Nodup ∧
       (∀ p, TableMem dt' p → ¬ E'.Bytes m'.dmem p ∧ ¬ InRegions (ebl ++ kbl) p) ∧
       match o with
       | .ok none => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ ebl = []
