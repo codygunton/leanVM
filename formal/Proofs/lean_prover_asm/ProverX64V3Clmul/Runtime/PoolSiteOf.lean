@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Runtime.FinishSite
 
 /-!
 # The pool's and the thread's facts at a dispatch, from the pool's readiness
@@ -62,7 +63,10 @@ shapes:
   (`Commit/X64`), and `TopologyInitSpec`'s `NoWrap (addrOf topologyLabel) 24`.
 - `topoGot`: `TopologyInitSpec`'s `GotApart (addrOf topologyLabel) 24`. `poolGot`: `PoolInitSpec`'s
   `GotApart (addrOf poolLabel) 16`. `itGot`: `GrindPre`'s `GotApart (tb + addrOf inTaskDtpoffLabel) 1`.
-- Stated nowhere else: `panicGot`, `cellGot`, `itStatics`, `itCell`, `cells`.
+- Stated nowhere else: `panicGot`, `cellGot`, `itStatics`, `itCell`, `cells`, `finSlots`.
+
+`finSlots`: the `call` slots of `finish`'s two jobs' vtables (`fixVt`, `cntVt`, `.rodata`) are not
+`IN_TASK`'s byte and hold no byte of a worker's `SCRATCH` cell (`PoolSiteSlots`).
 
 `PoolReady` already gives `cell = sc.tbs 0 + addrOf workerIdDtpoffLabel` and `NoWrap cell 8`. The
 per-byte form the producers use (`TlsLayout.got`) follows from the shape of `Statics`.
@@ -81,6 +85,9 @@ structure TlsLayout (T : Nat) (it cell : BitVec 64) (tbs : Nat → BitVec 64) (o
   cellGot : GotApart cell 8
   cells : ∀ q, Statics q ∨ InRange it 1 q ∨ InRange cell 8 q →
     ∀ i < T, ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q
+  finSlots : ∀ q, InRange (addrOf fixVt + BitVec.ofNat 64 vtableCall) 8 q ∨
+      InRange (addrOf cntVt + BitVec.ofNat 64 vtableCall) 8 q →
+    ¬ InRange it 1 q ∧ ∀ i < T, ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q
 
 /-- A byte of `n` bytes from `a` that hold no byte of a GOT slot holds none. -/
 theorem gotApart_one {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :

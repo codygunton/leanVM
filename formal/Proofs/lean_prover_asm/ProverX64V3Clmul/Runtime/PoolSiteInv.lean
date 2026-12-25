@@ -22,8 +22,10 @@ live before (`FromRt`), and the fixed bytes are mapped and none of the runtime's
 - `OffLive.of_init`: across the pool's setup, given the dispatcher's own fixed bytes off the live
   blocks before it, the workers' cells the runtime's or unmapped before it (`WorkersFresh`), and every
   block new after it `FromRt` and apart from the workers' cells (`hnew`). `PoolInitSpec` does not
-  state `hnew`: its post leaves the blocks it hands out unconstrained beyond `PoolLive`, so `hnew`
-  is this lemma's explicit hypothesis, the one fact the invariant takes from outside the contracts.
+  state `hnew` (nor `TopologyInitSpec` its first half): their posts leave the blocks they hand out
+  unconstrained beyond `PoolLive`. `hnew` is a named local premise, not a contract change (both
+  contracts are statement-side): its producer is the machine proof of the pool's and the topology's
+  setup, which shows where their blocks come from.
 
 `LinesOffPool`:
 - `LinesOffPool.of_apart`: from the lines holding no byte of the pool's memory.
@@ -169,7 +171,8 @@ theorem fixed_of_ready {pool wp : BitVec 64} {sc : Scratches} (h : PoolReady σ 
 fixed bytes (worker `0`'s cell among them) off the live blocks before it, mapped and none of the
 runtime's; the workers' cells the runtime's or unmapped before it (`WorkersFresh`); the live blocks
 before it apart and mapped (`LiveApart`); and every block new after it `FromRt` and apart from the
-workers' cells (`hnew`, which `PoolInitSpec` does not state). -/
+workers' cells (`hnew`: a named local premise, which `PoolInitSpec` does not state; its producer is
+the machine proof of the pool's setup, and of the topology's for the blocks that setup hands out). -/
 theorem OffLive.of_init (h1 : OffLive σ 1 it cell tbs off)
     (hfix : ∀ q, Statics q ∨ InRange it 1 q ∨ InRange cell 8 q ∨
       (∃ i < 1, InRange (scratchCell (tbs i) off) scratchCellBytes q) → (d.get? q).isSome ∧ ¬ σ.own q)
