@@ -59,9 +59,9 @@ theorem once_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
     ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) := fun i hi => by
   simp only [off]; rw [addr_add]; exact (p_mine h (show 288 + i < 328 by omega)).2.2.1
 
-/-- **From `cO` to `c13`**; under any step relation that takes the steps within `absorb`'s accesses. -/
+/-- **From `cO` to `c13`**; under any step relation that takes `absorb`'s own steps up to the claim (`LiftL`). -/
 theorem cO_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftL S m0 tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
@@ -70,7 +70,7 @@ theorem cO_stepR {tr : MachineState → (MachineState → Prop) → Prop}
         (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inL h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   exact .done _ ⟨_, hA.nextF (B := c13) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limF) eO13_ok
@@ -88,13 +88,13 @@ theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
         (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  cO_stepR lift_step1 hp h hS hA
+  cO_stepR liftL_step1 hp h hS hA
 
 /-- **From `c13` to `cX`**, for a block that fits (`MerkleFits`), under any step relation that takes the steps within
 `absorb`'s accesses. The claim's panics are unreachable: the flags' count is the blocks' `N >> log2 n` (`w13P296`)
 and the block's index `first >> log2 n` is below it (`w13P321`). -/
 theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hlift : LiftL S m0 tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
@@ -128,7 +128,7 @@ theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop}
     simp only [off] at this
     rw [addr_add] at this
     exact this
-  have hin := cut_in h hS hA rfl rfl rfl
+  have hin := cut_inL h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) w13 ⟨trivial, trivial, trivial, trivial⟩ ?_
   have hcnt : CmpOp.apply .eq .W64 ((c13.envAt k g s0.data).load 1 296 8) (g 24) = true := by
     rw [l296, eq_apply, decide_eq_true_iff, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu8.1]
@@ -260,7 +260,7 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     {kb : Nat} (hfit : MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
         (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  c13_stepR lift_step1 hp h hS hA hfit
+  c13_stepR liftL_step1 hp h hS hA hfit
 
 end
 

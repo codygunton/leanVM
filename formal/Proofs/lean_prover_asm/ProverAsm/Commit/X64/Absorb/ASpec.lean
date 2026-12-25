@@ -205,9 +205,28 @@ theorem to_xchgR {tr : MachineState → (MachineState → Prop) → Prop}
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨kb, hfit⟩ := hfit
+  refine (aentry_stepR (Lift.lead hlift) hp h hS).bindR fun s ⟨g, hA⟩ => ?_
+  refine (c4_stepR (Lift.lead hlift) hp h hS hA hfit).bindR fun s ⟨g, hA⟩ => ?_
+  refine (c8_stepR (Lift.lead hlift) hp h hS (fun _ => honce) hSr hA hfit).bindR fun s hs => ?_
+  rcases hs with hs | ⟨g, hA | hA⟩
+  · exact .done _ (.inl hs)
+  · exact (cO_stepR (Lift.lead hlift) hp h hS hA).bindR fun s ⟨g, hA⟩ =>
+      (c13_stepR (Lift.lead hlift) hp h hS hA hfit).monoR fun _ h => .inr h
+  · exact (c13_stepR (Lift.lead hlift) hp h hS hA hfit).monoR fun _ h => .inr h
+
+/-- **To the claim's swap with the flags allocated** (`fp` not `none`): the `OnceLock` is complete at the entry, so the
+run calls nothing: it writes only its stack, and reads besides the builder and `memcpy`'s slot (`leadRd`). -/
+theorem to_xchgL {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftL S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hfp : fp ≠ none) (hS : fsz ≤ S)
+    (hfit : ∃ kb, MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
+    Eventually tr (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
+      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
+      ⟨m0, Host.addrOf k⟩ := by
+  obtain ⟨kb, hfit⟩ := hfit
   refine (aentry_stepR hlift hp h hS).bindR fun s ⟨g, hA⟩ => ?_
   refine (c4_stepR hlift hp h hS hA hfit).bindR fun s ⟨g, hA⟩ => ?_
-  refine (c8_stepR hlift hp h hS honce hSr hA hfit).bindR fun s hs => ?_
+  refine (c8_stepR hlift hp h hS (Sr := 0) (fun e => (hfp e).elim) (by omega) hA hfit).bindR fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inl hs)
   · exact (cO_stepR hlift hp h hS hA).bindR fun s ⟨g, hA⟩ => (c13_stepR hlift hp h hS hA hfit).monoR

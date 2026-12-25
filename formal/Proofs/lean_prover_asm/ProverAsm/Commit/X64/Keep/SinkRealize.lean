@@ -14,7 +14,8 @@ task `first0 + i` cut in 66 segments (`mSegs`); the sets `merkleRd` and `merkleW
 - at every boundary, the claim and block, the builder's address in the closure's environment, the call's stack off
   `Arena`, the call's precondition at the memory there (`CallAtM`), memory representing the model, and the claim holding
   no later task;
-- at boundary `0`, the entry, the block's task not held and the block ready (`BlockReady`); at `1` to `66`, a machine
+- at boundary `0`, the entry, the block's task not held and the block ready (`BlockReady`), and what the call needs of
+  the entry `m0` itself (`Entry`); at `1` to `66`, a machine
   predicate `Case`.
 
 `SinkWin.realize` proves every clause of `SinkCodeStepsIn` from `SinkWin.Ok` (the window's layout and arithmetic),
@@ -152,10 +153,18 @@ def Common (W : SinkWin) (c : Claim) (i : Nat) (m0 : MachineData) (st : MachineS
     (∀ q, scratchRet m0 W.S q → ¬ W.Arena q) ∧ (∃ σ₀, W.CallAt i m0 σ₀ st.data.dmem) ∧ W.Rep st.data.dmem s ∧
     ∀ t, W.first0 + i < t → s.2 c t = none
 
-/-- **The boundary `0`**: the machine at the sink's entry, the block's task not held and the block ready. -/
+/-- The bytes of memory that no other claim's step changes while a call waits at its entry, and that the call reads back
+later: its stack and return address, the builder's header but its `OnceLock`, and `memcpy`'s GOT slot. -/
+def EntryB (W : SinkWin) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m0 W.S q ∨ HdrRead W.p q ∨ InRange (gotAddr "memcpy") 8 q
+
+/-- **The boundary `0`**: the machine at the sink's entry, the block's task not held and the block ready; at the entry
+`m0` itself the call's precondition held and memory represented a state of the model, and `EntryB` is as there. -/
 def Entry (W : SinkWin) (c : Claim) (i : Nat) (m0 : MachineData) (st : MachineState) (s : St) : Prop :=
   st = ⟨{ m0 with dmem := st.data.dmem }, W.sink.entry⟩ ∧ s.2 c (W.first0 + i) = none ∧
-    BlockReady W.job W.cx.sh.b (W.row i) (W.blkR (W.row i)) s.1
+    BlockReady W.job W.cx.sh.b (W.row i) (W.blkR (W.row i)) s.1 ∧
+    (∃ σ s₀, W.CallAt i m0 σ m0.dmem ∧ W.Rep m0.dmem s₀) ∧ Kept m0.dmem st.data.dmem ∧
+    ∀ q, W.EntryB m0 q → st.data.dmem.get? q = m0.dmem.get? q
 
 /-- **The boundary `b`** of the call for block `i` of claim `c`: at `0` the entry, after it `Case`. -/
 def At (W : SinkWin) (Case : Claim → Nat → MachineData → Nat → MachineState → St → Prop) (c : Claim) (i : Nat)
@@ -276,15 +285,21 @@ theorem Ok.at_move (h : W.Ok) (hS : W.Segs exe Case) {c : Claim} {i : Nat} {m0 :
     W.At Case c i m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   have hloc := otherStep_loc ho
   obtain ⟨hC, hB⟩ := id hA
-  obtain ⟨⟨h1, h2, h3⟩, hp, hstk, -, hR0, hl⟩ := hC
+  obtain ⟨⟨h1, h2, h3⟩, hp, hstk, hcall0, hR0, hl⟩ := hC
   have hC' : W.Common c i m0 ⟨{ st.data with dmem := M' }, st.pc⟩ s' :=
     ⟨⟨h1, h2, h3⟩, hp, hstk, ⟨σ₁, hc⟩, hR, by rw [hloc]; exact hl⟩
   refine ⟨hC', ?_⟩
   by_cases hb0 : b = 0
   · rw [ite_eq_left hb0] at hB ⊢
-    obtain ⟨he, hn, hr⟩ := hB
-    refine ⟨?_, by rw [hloc]; exact hn, h.ready_other h1 h2 h3 hR0.1 ho hr⟩
-    rw [he]
+    obtain ⟨he, hn, hr, h0, hk0, hB⟩ := hB
+    refine ⟨by rw [he], by rw [hloc]; exact hn, h.ready_other h1 h2 h3 hR0.1 ho hr, h0,
+      fun q hq ↦ hk q (hk0 q hq), fun q hq ↦ Eq.trans ?_ (hB q hq)⟩
+    rcases hq with hq | ⟨j, hj, hO, rfl⟩ | hq
+    · exact hs q (.inl hq)
+    · exact hdr_otherStep h.layout h.place.2 h.hdr hR0 hR ho hj hO
+    · obtain ⟨σ₀, hc0⟩ := hcall0
+      exact got_of_rtAt ⟨hc0.1.1.2.1, hc0.1.1.2.2.1, hc0.1.1.2.2.2.2.1⟩
+        ⟨hc.1.1.2.1, hc.1.1.2.2.1, hc.1.1.2.2.2.2.1⟩ hq
   · rw [ite_eq_right hb0]
     exact hS.stable c i m0 b st s s' M' (by omega) hb hA hC' ho hk hs
 
@@ -328,7 +343,7 @@ theorem realize (h : W.Ok) (hS : W.Segs Host.exe Case) (h0 : W.Seg0 Host.exe Cas
       ⟨⟨hc, h1, h2⟩, ?_, hoff i σ m0 hcall hf, ⟨σ, hcall, hf⟩, hR, fun t ht ↦ hbl t (by omega)⟩, ?_⟩
     · rw [hcall.2.1]; exact h.env _ s hR
     · rw [ite_eq_left rfl]
-      exact ⟨rfl, hbl _ (Nat.le_refl _), hnd, hfit, hpre⟩
+      exact ⟨rfl, hbl _ (Nat.le_refl _), ⟨hnd, hfit, hpre⟩, ⟨σ, s, ⟨hcall, hf⟩, hR⟩, fun _ hq ↦ hq, fun _ _ ↦ rfl⟩
   rep c i σ m0 b st s hA := hA.2.1.2.2.2.2.1
   seg c i σ m0 b st s hb hA := by
     have hb' : b < 66 := by rwa [mSegs, blockSegs_length] at hb
