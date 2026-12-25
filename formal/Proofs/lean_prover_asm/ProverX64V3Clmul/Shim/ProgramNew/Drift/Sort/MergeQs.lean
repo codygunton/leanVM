@@ -117,7 +117,8 @@ theorem done_ps (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
     omega
   refine ⟨_, leaf0b hb hS hA hcA frameCut_ps rfl rfl rfl rfl (by decide) hm hpc hok (Kit.base17 hA) e18
     (fun q hq => ?_) ⟨hmg, h49, merged_next hb hS hA hcA hbn hr0 hv hp hW hhd hst hds hm
-      (Kit.ww_of_edgeOkF hok).1 hs hZ hN hNR h23 h26 ⟨hN49, .inl (by omega)⟩⟩, rfl⟩
+      (Kit.ww_of_edgeOkF hok).1 hs (g' := gOf (σMerged (.lit 1)) (A.envAt k g st.data)) hZ hN hNR h23 h26
+      ⟨hN49, .inl (by omega)⟩⟩, rfl⟩
   simp only [ps, mcut, List.mem_singleton] at hq
   subst hq
   show (BitVec.ofNat 64 1).toNat < 66
@@ -147,7 +148,8 @@ theorem done_mh (hpre : DriftPre rt S σ eager xs m0) (hS : F ≤ S) {A : Cut2}
     exact runOk_sorted Z
   refine ⟨_, leaf0b hb hS hA hcA frameCut_mh rfl rfl rfl rfl (by decide) hm hpc hok (Kit.base17 hA) e18
     (fun q hq => ?_) ⟨hmg, h49, merged_next hb hS hA hcA hbn hr0 hv hp hW hhd hst hds hm
-      (Kit.ww_of_edgeOkF hok).1 hs hZ hN hNR h23 h50 ⟨hN49, by omega⟩⟩, rfl, rfl⟩
+      (Kit.ww_of_edgeOkF hok).1 hs (g' := gOf (σMerged (.var 50)) (A.envAt k g st.data)) hZ hN hNR h23 h50
+      ⟨hN49, by omega⟩⟩, rfl, rfl⟩
   simp only [mh, mcut, List.mem_singleton] at hq
   subst hq
   show (g 50).toNat < 67

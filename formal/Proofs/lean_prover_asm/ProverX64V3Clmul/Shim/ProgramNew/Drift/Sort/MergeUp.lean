@@ -250,7 +250,9 @@ theorem mu_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
         reg m0 .rdi + BitVec.ofNat 64 (32 * (W.length + A.length + V.length + B.length)) :=
       base_shl5 (E := mu.envAt k g st.data) (a := .var 5) (i := .var 23) (hA.fixed.regs .rdi) h.scan (by omega)
     rw [e12, hend, addr_eq _ (by omega) (by omega), Bool.not_eq_true', decide_eq_false_iff_not] at t1
-    rw [esi, e66, addr_eq _ (by omega) (by omega), decide_eq_false_iff_not] at t2
+    have hV : V.length ≠ 0 := fun h0 => by
+      rw [esi, e66, h0, Nat.add_zero] at t2
+      simp [CmpOp.apply] at t2
     exact ⟨_, hn, _, to_mu hb hS hA frameCut_mu hm hpc hok e17 e18
       ⟨W, A, G, V, B, N, R, rs, ds, o, h.ghost rfl rfl rfl rfl rfl rfl, rfl, by omega, by omega, e12, esi, e66,
         e65⟩, rfl, rfl⟩

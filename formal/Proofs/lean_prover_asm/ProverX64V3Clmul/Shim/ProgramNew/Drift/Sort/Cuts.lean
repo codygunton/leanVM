@@ -194,7 +194,7 @@ index, RDX the scratch. -/
 def rstR : List (Reg64 × Sym) := [(.rdi, .var 49), (.rsi, .var 33), (.r9, .var 50), (.rdx, .var 3)]
 
 /-- `ql` (302): after `quicksort` of the left run. -/
-def ql : Cut2 := mcut 302 mrgR wordsP
+def ql : Cut2 := mcut 302 mrgR wordsP (ret := 323)
 
 /-- `qr` (323): after `quicksort` of the right run. -/
 def qr : Cut2 := mcut 323 mrgR wordsP
