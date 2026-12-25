@@ -44,7 +44,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Pool.FinishCall (FinishPre FinishPost FrameSite FinishRoSite FixRest CntRest FinRest
   StepsSite stepsBytes bytesAt_stepsBytes stepsBytes_length finishPre_of finish_spec)
-open ProverX64V3Clmul.Runtime (PoolSite)
+open ProverX64V3Clmul.Runtime (PoolSite TlsLayout)
 open ProverX64V3Clmul.Hints (GPowHdr OffTable TableMem)
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre FinishRoAt segRunRoRegions)
 
@@ -326,6 +326,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat}
     {B0 : List UInt8} {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem) (FE : FinEnv c σ st.data.dmem)
+    (hL : TlsLayout c.threads it cell tbs off)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -343,8 +344,8 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
   have e40 : c.ra + 24#64 + 16#64 = c.ra + 40#64 := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   have rsTot : WordAt st.data.dmem (c.ra + 32#64) 8 hc.ptr.toNat := by rw [← e32]; exact hcnt.2.1
   have rsP : WordAt st.data.dmem (c.ra + 40#64) 8 P := by rw [← e40]; exact hcnt.2.2.1
-  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) FE.roSite hs.la wMask
-    hs.ra (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C St N
+  exact finishPre_of hcut.head hcut.outs PS h.rtAt (h.frameSite halign hchain) FE.roSite hL hs.la
+    wMask hs.ra (h.wEnd hcut.head) rsTot rsP hs.rows hhdr F C St N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -365,6 +366,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     {lines : Nat → BitVec 64 × Nat} {h0 hc : VecHdr} {len0 P : Nat} {B0 : List UInt8}
     {ln : Nat → BitVec 64} {nl : Nat → Nat}
     (PS : PoolSite c.threads it cell w0 σ tbs off lines st.data.dmem) (FE : FinEnv c σ st.data.dmem)
+    (hL : TlsLayout c.threads it cell tbs off)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -376,7 +378,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut halign hchain PS FE hhdr hcnt F C St N) h.base.at'.1 h.base.at'.2 h.base.df
+    (h.finishPre hcut halign hchain PS FE hL hhdr hcnt F C St N) h.base.at'.1 h.base.at'.2 h.base.df
 
 end
 

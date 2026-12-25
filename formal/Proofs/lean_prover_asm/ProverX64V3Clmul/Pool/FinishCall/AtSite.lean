@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCall.App
 public import ProverX64V3Clmul.Runtime.PoolSite
+public import ProverX64V3Clmul.Runtime.PoolSiteSlots
 
 /-!
 # `finish`'s precondition from its call site's facts (x86-64)
@@ -93,8 +94,8 @@ structure FinishRoSite (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : 
 /-- **The fixups' dispatch's facts beyond the cut, the thread, the runtime, the frame and the
 read-only objects** (`FixSite` but `head`, `pub`, `rt`, `outs`, `tls`, `statOff`, `FrameSite`'s and
 `FinishRoSite`'s; its `pool` the separations of the site's bytes from a pool `PoolPre` gives): the
-futex wake's and `drain`'s stacks, the statics, the cell and `IN_TASK` off the stack, the vtable's
-`call` slot off `IN_TASK`, the jump table no count, the job's bytes. -/
+futex wake's and `drain`'s stacks, the statics, the cell and `IN_TASK` off the stack, the jump table
+no count, the job's bytes (the vtables' slots off `IN_TASK` from `TlsLayout`). -/
 structure FixRest (S Sw Sd : Nat) (R it cell base : BitVec 64) (L T : Nat) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (sb : BitVec 64 → Prop) (d : DataMem) : Prop where
@@ -103,7 +104,6 @@ structure FixRest (S Sw Sd : Nat) (R it cell base : BitVec 64) (L T : Nat) (σ :
   statLow : ∀ q, ProverX64V3Clmul.Runtime.Statics q → ¬ stk R S q
   cellLow : ∀ i < 8, ¬ stk R S (cell + BitVec.ofNat 64 i)
   itLow : ¬ stk R S it
-  vtIt : ∀ i < 8, ¬ InRange it 1 (fixVtA + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   jtSeg : ∀ q, InRange (addrOf fixupsJT) 24 q → ∀ k < L, ¬ segReg fx k q
   frameSeg : ∀ q, stk R S q → ∀ k < L, ¬ segReg fx k q
   far : ∀ q, FixFar fx base L sb q → ¬ stk R S q ∧ ¬ InRange it 1 q
@@ -123,7 +123,6 @@ structure CntRest (S Sa : Nat) (R it base rs tot : BitVec 64) (seg : Nat → Bit
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (cell : BitVec 64)
     (d : DataMem) : Prop where
   sa : Sa ≤ S
-  vtIt : ∀ i < 8, ¬ InRange it 1 (cntVtSlot + BitVec.ofNat 64 i)
   rsNw : NoWrap (rs + 32#64) 16
   segW : ∀ k < L, WordAt d (outW base k) 8 (seg k).toNat
   cnt : CountsApart tot seg L P cell
@@ -191,7 +190,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     {nl : Nat → Nat} {tbk rows : BitVec 64} {d : DataMem}
     (hh : HeadPre R it base L T d) (ho : FixOuts fx base L sb d)
     (PS : PoolSite T it cell w0 σ tbs off lines d) (hrt : RtAt rt σ d) (Fr : FrameSite S R σ d)
-    (Ro : FinishRoSite S R σ d)
+    (Ro : FinishRoSite S R σ d) (hL : TlsLayout T it cell tbs off)
     (wSv : WordAt d (R + 272#64) 8 sv.toNat) (wMask : WordAt d (R + 984#64) 8 (2 ^ 55 - 2))
     (wRs : WordAt d (R + 120#64) 8 rs.toNat)
     (wEnd : WordAt d (R + 104#64) 8 (base + BitVec.ofNat 64 (584 * L)).toNat)
@@ -208,7 +207,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     { head := hh, pub := PS.pub, frame := Fr.frame, align := Fr.align, frameLow := Fr.frameLow
       sw := F.sw, sd := F.sd, lowOk := Fr.lowOk, got := Fr.got, rt := hrt, statLow := F.statLow
       cellLow := F.cellLow, itLow := F.itLow, vt := Ro.fvt, vtNw := Ro.fvtNw
-      vtOff := fun i hi ↦ ⟨Ro.fvtStk i hi, F.vtIt i hi⟩
+      vtOff := fun i hi ↦ ⟨Ro.fvtStk i hi, hL.fixVtIt i hi⟩
       outs := ho, jt := Ro.jt, jtLow := fun q hq ↦ ⟨Ro.jtLow q hq, F.jtSeg q hq⟩
       frameSeg := F.frameSeg, far := F.far, tls := PS.tls
       rtOff := F.rtOff, statOff := PS.statOff, statSeg := F.statSeg
@@ -226,7 +225,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
       itGot := PS.pub.itGot, statLow := F.statLow, cellLow := F.cellLow
       cellOwn := fun i hi ↦ (PS.cellOff i hi).1
       itLow := F.itLow, vt := Ro.cvt, vtNw := Ro.cvtNw
-      vtOff := fun i hi ↦ ⟨Ro.cvtStk i hi, C.vtIt i hi, Ro.cvtOwn i hi⟩, wL := hh.wL, wBase := hh.wBase
+      vtOff := fun i hi ↦ ⟨Ro.cvtStk i hi, hL.cntVtIt i hi, Ro.cvtOwn i hi⟩, wL := hh.wL, wBase := hh.wBase
       wEnd := wEnd, wIt := hh.wIt, wRs := wRs, rsTot := rsTot, rsP := rsP, rsNw := C.rsNw
       outs := ho.outs
       outNw := by have := ho.outLow; omega
