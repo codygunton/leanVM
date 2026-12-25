@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Whir.X64.DropDeferred.Facts
+public import ProverAsm.Heavy
 public meta import ProverAsm.Whir.X64.DropDeferred.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -977,5 +978,7 @@ theorem drop_spec [Host] {rt : Runtime} {S k : Nat} (hfree : FreeSpec rt S)
   exact entry_spec (c := ⟨rt, S, σ, x, m⟩) hp hfree (Entry.of hpre)
 
 end
+
+#guard_axioms drop_spec
 
 end ProverAsm.Whir.X64.DropDeferred

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Ntt.Drivers.Openings
 public import Bridge.ProverAsm.Statement.Commit.Layout
+public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.Elf.X64.Spec.Got
 
@@ -45,13 +46,11 @@ def nextLabel : Label :=
 
 /-! ## Regions
 
-`OffStack` and `Regions` as `ProverAsm.Statement.Commit.X64` has them; that module does not
-build on this branch's runtime statement, so they are restated here until the union port. -/
+`OffStack` is `ProverAsm.Statement.Commit.X64`'s. `Regions` here is that module's `Regions` without
+its `GotApart` conjunct (each region apart from every GOT slot of the runtime): `NextPre` asks only
+`malloc`'s GOT slot apart from its regions (`GotAt`). -/
 
-/-- The `n` bytes from `a` do not wrap around and are apart from the `S` bytes below RSP and the
-return address. -/
-def OffStack (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
-  NoWrap a n ∧ Apart a n (rspOf m - BitVec.ofNat 64 S) (S + 8)
+export ProverAsm.Statement.Commit.X64 (OffStack)
 
 /-- The regions `rs` are pairwise apart, each off the stack and none of the runtime's. -/
 def Regions (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=

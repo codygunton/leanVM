@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Ntt.X64.RebuildNext.Malloc
+public import ProverAsm.Heavy
 public meta import ProverAsm.Ntt.X64.RebuildNext.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -444,5 +445,7 @@ theorem next_spec [Host] {rt : Runtime} {S k : Nat} (hmal : MallocSpec rt S)
   exact entry_spec (c := ⟨rt, S, σ, x, g, next, m⟩) hp hmal (Entry.of hpre)
 
 end
+
+#guard_axioms next_spec
 
 end ProverAsm.Ntt.X64.RebuildNext
