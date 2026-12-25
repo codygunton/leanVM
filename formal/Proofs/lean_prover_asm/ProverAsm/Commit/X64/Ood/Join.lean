@@ -199,6 +199,7 @@ theorem cM_step (hp : Placed code k)
     have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
+    have hreg := ood_regs h
     have hrcOff := (hreg _ hrcM).1
     have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := ps_apart h (r := rcR) (by simp)
     have h480rc : Apart (frameAt m0 480) 24 rcR.1 rcR.2 :=

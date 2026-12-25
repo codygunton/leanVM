@@ -142,7 +142,7 @@ theorem ps_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
             exact hw r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
               (List.mem_append_left _ hl))))
           · -- a table
-            exact hR.cross' hps ht
+            exact hR.cross' (r := (proveOodLoc.ps m0, 288)) hps ht
         · exact hw r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
             (List.mem_append_right _ hv))))
       · exact hw r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hrc)))

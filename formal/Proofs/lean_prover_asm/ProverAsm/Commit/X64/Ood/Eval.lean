@@ -125,9 +125,10 @@ theorem kr_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     omega
   simp only [restT, List.mem_append] at hr
   rcases hr with (((hr | hr) | hr) | hr) | hr
-  · exact ⟨hR.cross' (hW _ List.mem_cons_self) hr,
-      hR.cross' (hW _ (List.mem_cons_of_mem _ List.mem_cons_self)) hr,
-      hR.cross' (hW _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hr⟩
+  · exact ⟨hR.cross' (r := (proveOodLoc.ps m0, 288)) (hW _ List.mem_cons_self) hr,
+      hR.cross' (r := (buf, cap0)) (hW _ (List.mem_cons_of_mem _ List.mem_cons_self)) hr,
+      hR.cross' (r := (proveOodLoc.claim m0, stackClaimBytes))
+        (hW _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hr⟩
   all_goals
     have hrW : r ∈ restW (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
       simp only [restW, List.mem_append]
@@ -624,7 +625,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
           · rcases List.mem_cons.mp hr with rfl | hr
             · exact ProverAsm.Commit.X64.Apart.symm (hAK t htK)
             · rcases List.mem_cons.mp hr with rfl | hr
-              · exact hR.cross ht (hWK _ List.mem_cons_self)
+              · exact hR.cross (r := (proveOodLoc.stack m0, 8 * stack.length)) ht (hWK _ List.mem_cons_self)
               · rcases List.mem_cons.mp hr with rfl | hr
                 · exact ProverAsm.Commit.X64.Apart.symm (hZK t htK)
                 · exact absurd hr List.not_mem_nil
