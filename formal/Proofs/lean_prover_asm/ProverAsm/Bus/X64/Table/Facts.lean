@@ -38,9 +38,9 @@ set_option Elab.async false
 
 /-! ## Memory -/
 
-/-- The regions `TablePre` keeps apart: the arguments', `IN_TASK`'s byte and the `tls_index`. -/
+/-- The regions `TablePre` keeps pairwise apart: the arguments' and `IN_TASK`'s byte. -/
 def preRs [Kraken.Labels] (sc : Scratches) (a : TableArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
-  a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
 
 /-- The function's outer memory: the runtime's at the entry and the stack below the frame of 48 bytes. -/
 def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (x : BitVec 64) : Prop :=
@@ -112,10 +112,10 @@ theorem pre_rodataSafe (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_regions (hpre : TablePre rt S σ0 T pool wp cell sc a m0) : Regions σ0 m0 S (preRs sc a m0) :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1
 
 theorem pre_shared (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
-    SharedApart σ0 S pool wp T cell sc (preRs sc a m0 ++ tableRegions tableRodata) m0 :=
+    SharedApart σ0 S pool wp T cell sc (preRs sc a m0) m0 :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem pre_topoNW (hpre : TablePre rt S σ0 T pool wp cell sc a m0) :
@@ -237,8 +237,8 @@ theorem static_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) {l : Label} 
     rw [rsp_sub_toNat hs le_rfl]
     dsimp only
     omega
-  · have hlr : inputsR m0 ∈ sc.regions T ++ (preRs sc a m0 ++ tableRegions tableRodata) :=
-      List.mem_append_right _ (List.mem_append_left _ inputsR_mem)
+  · have hlr : inputsR m0 ∈ sc.regions T ++ preRs sc a m0 :=
+      List.mem_append_right _ inputsR_mem
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 576) hnw hn (by omega)
       fun i hi h => (hsa _ (hd i hi)).2.2.2 ⟨_, hlr, (inRange_iff (by omega)).mpr ⟨h.1, h.2⟩⟩
     unfold Apart addrOf at *

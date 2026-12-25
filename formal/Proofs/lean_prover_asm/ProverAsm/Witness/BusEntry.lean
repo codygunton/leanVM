@@ -794,8 +794,9 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
         subst hr
         rw [hta]
         exact mapped_of htl 16 (by decide))),
-    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
-    by unfold OffStack NoWrap Apart; decide,
+    RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), scratchPreE _ (by decide),
+    fun p hp h ↦ regionsApart_of (scr.regions 1) [(rspOf sP - BitVec.ofNat 64 0, 0 + 8)] (by decide) p hp
+      ⟨_, List.mem_singleton_self _, h⟩,
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
@@ -868,7 +869,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
         subst hr
         rw [hta]
         exact mapped_of htl 16 (by decide))),
-    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    RegionsRo.of_regions (regionsE _ _ (by decide) (by decide) (by decide)), scratchPreE _ (by decide),
     sharedApartE 0 sT rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]

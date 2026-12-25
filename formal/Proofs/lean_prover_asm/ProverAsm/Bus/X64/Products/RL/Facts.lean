@@ -100,7 +100,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 /-- `IN_TASK`'s byte is off the stack. -/
 theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     ¬scratchRet m0 S (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
     (by simp)
   have hs := pre_stack hpre
   have := hs.1
@@ -146,11 +146,9 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     ¬(RtMem σ0 T sc.lines m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∨ InRegions (freedB a) (sc.tbs 0 + addrOf inTaskDtpoffLabel)) ∧
       ¬PoolFoot T pool wp cell sc (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
-  have hin : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
-  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hin
+  have hin : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] :=
+    List.mem_append_right _ (List.mem_singleton_self _)
+  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 _ hin
   have hself : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
   have hsp := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
@@ -161,16 +159,16 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     · rw [Option.isNone_iff_eq_none.mp h] at hmap
       cases hmap
     · exact hsp _ ⟨lineBlock (sc.lines i), List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-        List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩ ⟨_, List.mem_append_left _ hin, hself⟩
+        List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩
+        ⟨_, List.mem_append_left _ (List.mem_append_left _ hin), hself⟩
     · have hr' : r ∈ a.regions m0 := freed_mem hr
-      have hap := (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp
-        hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).2.2 r hr' _ (List.mem_singleton_self _)
+      have hap := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).2.2 r hr' _ (List.mem_singleton_self _)
       exact ProverAsm.Commit.X64.not_inRange_of_apart' hap (region_ok hpre hr').1 hreg.1.1 h hself
   · rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
     · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hD).2.2.2
-        ⟨_, List.mem_append_right _ (List.mem_append_left _ hin), hself⟩
+        ⟨_, List.mem_append_right _ hin, hself⟩
     · exact hsp _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hc⟩
-        ⟨_, List.mem_append_left _ hin, hself⟩
+        ⟨_, List.mem_append_left _ (List.mem_append_left _ hin), hself⟩
 
 /-- **`PR` at `d'` from `PR` at `d`**: the ghosts `g'` keep `PR`'s (`PRG`), `Base` at `d'`; the
 runtime at `σ` with the entry's live blocks and the pool ready at `d'`, and `X'`. -/

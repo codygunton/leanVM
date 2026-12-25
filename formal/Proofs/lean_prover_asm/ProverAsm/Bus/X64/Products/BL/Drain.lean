@@ -147,27 +147,28 @@ theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat}
       nlVt.1 + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
   have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_cons_of_mem _ nlVt_mem
-  have hrs : nlVt ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+  have hro : nlVt ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_right _ hR
   have hregs := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨⟨hnw, hst⟩, hown, -⟩ := hregs.1 _ hrs
+  obtain ⟨⟨hnw, hst⟩, hown, -⟩ := hregs.2.1 _ hro
   have hsafe := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 nlVt
     (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ nlVt_mem)))
   have hin : InRange nlVt.1 nlVt.2 (nlVt.1 + BitVec.ofNat 64 i) := inRange_add_self hi
-  have hap : ∀ r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel],
+  have hap : ∀ r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)],
       ¬InRange r.1 r.2 (nlVt.1 + BitVec.ofNat 64 i) := fun r hr hx =>
-    not_both (hregs.1 r (List.mem_append_left _ hr)).1.1 hnw ((List.pairwise_append.mp hregs.2).2.2 r hr _ hR) hx hin
+    not_both (hregs.1.1 r hr).1.1 hnw (ro_apart hpre hr hro) hx hin
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
   refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hin h, hown i hi, hsafe.1 i hi,
-    (hsafe.2 i hi).2, fun ⟨r, hr, hx⟩ => hap r (List.mem_append_left _ (List.mem_append_left _ hr)) hx,
-    fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_left _ hrs, hin⟩, fun e => ?_⟩
+    (hsafe.2 i hi).2, fun ⟨r, hr, hx⟩ => hap r (List.mem_append_left _ hr) hx,
+    fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_left _
+      (List.mem_append_right _ hro), hin⟩, fun e => ?_⟩
   · unfold NoWrap
     rw [rsp_sub_toNat hs le_rfl]
     omega
-  · exact hap _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+  · exact hap _ (List.mem_append_right _ (List.mem_singleton_self _))
       (by rw [e]; unfold InRange; simp)
 
 /-- **`next_level`'s vtable's `call` slot holds its trampoline** at a dispatch's cut (`VtablesAt` at

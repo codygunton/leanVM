@@ -803,16 +803,14 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
 regions miss `PoolReady`'s bytes. -/
 theorem Blk.freed (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {b : BitVec 64 × Nat}
     (hb : b ∈ freedB a) : Blk σ0 m0 T pool wp cell sc a b := by
-  have hin : b ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (freed_mem hb)))
+  have hin : b ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] :=
+    List.mem_append_left _ (freed_mem hb)
   refine ⟨fun x hx => ⟨fun hf => ?_, .inr ⟨_, hb, hx⟩⟩, fun b' _ hb' _ he => hb' (he ▸ hb)⟩
   rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
   · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hD).2.2.2
-      ⟨_, List.mem_append_right _ (List.mem_append_left _ hin), hx⟩
+      ⟨_, List.mem_append_right _ hin, hx⟩
   · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-      List.mem_cons_self ..⟩, hc⟩ ⟨_, List.mem_append_left _ hin, hx⟩
+      List.mem_cons_self ..⟩, hc⟩ ⟨_, List.mem_append_left _ (List.mem_append_left _ hin), hx⟩
 
 /-- **A block the runtime hands out** (`Handed`, the caller giving it `G`) by a call entered at `d1`
 from the local area's base, the runtime at `σ` along the dispatch (`RtAtM`, `PoolNow`), is a `Blk`:

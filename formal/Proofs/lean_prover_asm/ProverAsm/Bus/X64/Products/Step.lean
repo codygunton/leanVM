@@ -767,8 +767,7 @@ theorem poolMem_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {q
   obtain ⟨-, hno, -, hnr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q (.inl hq)
   have hm := (pre_poolAt hpre hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq
   refine ⟨hno, fun h => ?_, fun ⟨b, hb, h⟩ => ?_, fun ⟨b, hb, h⟩ => hnr ⟨b, List.mem_append_right _
-    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (freed_mem hb))))), h⟩⟩
+    (List.mem_append_left _ (freed_mem hb)), h⟩⟩
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hm
     cases hm
@@ -813,13 +812,7 @@ theorem poolBlk_of (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : Rt
 /-- No byte of the stack is one `PoolReady` reads. -/
 theorem PoolFoot.not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {q : BitVec 64} (hsr : scratchRet m0 S q) (hf : PoolFoot T pool wp cell sc q) : False := by
-  have hst := pre_stack hpre
-  have := hst.1
-  have := hst.2.1
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hcells := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
-    unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
   have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd => (hsa.2.2.2 q hd).1 hsr
   rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
   · exact sh (.inl ⟨h2, .inl h⟩)
@@ -828,8 +821,8 @@ theorem PoolFoot.not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   · exact sh (.inr (.inr (.inl h)))
   · exact sh (.inr (.inr (.inr (.inr h))))
   · exact sh (.inr (.inr (.inr (.inl h))))
-  · have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)
-    exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
+  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q
+      ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hsr
 
 omit [Host] in
 /-- A byte `PoolReady` reads (`PoolFoot`): one a dispatch reads, or a worker's scratch cell. -/
@@ -882,8 +875,7 @@ theorem foot_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr :
         cases this
       · exact hnr ⟨lineBlock (sc.lines i), List.mem_append_left _ (List.mem_flatMap.mpr
           ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), h⟩
-      · exact hnr ⟨b, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_left _ (freed_mem hb))))), h⟩
+      · exact hnr ⟨b, List.mem_append_right _ (List.mem_append_left _ (freed_mem hb)), h⟩
     · exact ((hp.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
   · exact PoolFoot.not_stack hpre (callee_stack hpre hSr hl hd
       (show scratchRet d1 Sr q from Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _))).1 hq

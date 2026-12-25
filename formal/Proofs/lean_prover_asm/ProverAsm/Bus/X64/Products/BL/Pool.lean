@@ -112,10 +112,7 @@ theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x
   have hd : DispatchReads pool wp T cell m0.dmem x := .inl hx
   rcases h with h | ⟨r, hr, hxr⟩ | ⟨l, hl, h⟩ | ⟨c, hc, h⟩
   · exact (hsa.2.2.2 x hd).1 h
-  · have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
-      List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
-    exact (hsa.2.2.2 x hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
+  · exact (hsa.2.2.2 x hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
     exact (hsa.2.2.2 _ hd).2.2.1 l (gots_runtime l hl) i hi (by unfold InRange; simp)
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h

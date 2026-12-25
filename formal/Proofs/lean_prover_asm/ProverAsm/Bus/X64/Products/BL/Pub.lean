@@ -57,14 +57,16 @@ memory (`PoolAt`). -/
 theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 ≤ T) {x : BitVec 64}
     (hx : InRange pool poolBytes x) : HeapFree σ0 m0 T sc a x := by
   have hd := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl ⟨h2, .inl hx⟩)
-  refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
+  refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => ?_, fun hb => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
   · have := poolFoot_mapped hpre.2.2.2.1 (q := x) (.inl ⟨h2, hx⟩)
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
-  · simp only [List.mem_append, List.mem_cons] at hr ⊢
-    tauto
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact hd.2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
+    · obtain rfl := List.mem_singleton.mp hr
+      exact poolMem_not_rc hpre ⟨h2, .inl hx⟩ hxr
   · obtain ⟨r, hr, hxr⟩ := blocks_regions hb
     exact hd.2.2.2 ⟨r, List.mem_append_left _ hr, hxr⟩
 
@@ -73,14 +75,16 @@ theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 �
 theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : ParkerW T m0.dmem x) : HeapFree σ0 m0 T sc a x := by
   have hd := parker_shared hpre hx
-  refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
+  refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => ?_, fun hb => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
   · have := (pre_poolAt hpre hx.1).2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem (pre_poolAt hpre) hx)
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
-  · simp only [List.mem_append, List.mem_cons] at hr ⊢
-    tauto
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact hd.2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
+    · obtain rfl := List.mem_singleton.mp hr
+      exact poolMem_not_rc hpre (ParkerW.poolMem (pre_poolAt hpre) hx) hxr
   · obtain ⟨r, hr, hxr⟩ := blocks_regions hb
     exact hd.2.2.2 ⟨r, List.mem_append_left _ hr, hxr⟩
 

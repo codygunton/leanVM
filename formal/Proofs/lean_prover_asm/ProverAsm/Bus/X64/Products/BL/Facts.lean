@@ -168,8 +168,7 @@ theorem proof_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bit
   obtain ⟨c, hc, hxc⟩ := hx
   have hcf : c ∈ freedB a := List.mem_append_right _ hc
   refine ⟨R.regions_not_rtMem hpre ⟨c, freed_mem hcf, hxc⟩, fun ⟨b, hb, hxb⟩ => ?_⟩
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).1
   simp only [ProductsArgs.regions] at hP
   have hap := (List.pairwise_append.mp hP).2.2 c
     (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hc)))) b hb
@@ -341,8 +340,7 @@ theorem apart_live {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : Bi
 theorem leaves_not_freed (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : InRange (reg m0 .rsi) (3 * leavesBytes) x) : ¬InRegions (freedB a) x := by
   rintro ⟨y, hy, hxy⟩
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).1
   simp only [ProductsArgs.regions] at hP
   have hPa := List.pairwise_append.mp hP
   have hPb := List.pairwise_append.mp hPa.1

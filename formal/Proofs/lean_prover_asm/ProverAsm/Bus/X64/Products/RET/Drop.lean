@@ -187,8 +187,7 @@ are apart. -/
 theorem psBlk_not_taken (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : BitVec 64 × Nat}
     (hc : c ∈ a.ps.heap.blocks) {x : BitVec 64} (hx : InRange c.1 c.2 x) : ¬InRegions a.taken x := by
   rintro ⟨r, hr, hxr⟩
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).1
   simp only [ProductsArgs.regions] at hP
   have hcm : c ∈ [(reg m0 .rdi, productsBytes), (reg m0 .rsi, 3 * leavesBytes)] ++ a.ps.regions (reg m0 .rdx) :=
     List.mem_append_right _ (List.mem_cons_of_mem _ hc)
@@ -241,8 +240,7 @@ theorem res_not_ps (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Bit
     (hc : c = (reg m0 .rdx, 288) ∨ c ∈ a.ps.heap.blocks) {x : BitVec 64} (hx : InRange c.1 c.2 x) :
     ¬InRange (reg m0 .rdi) 96 x := by
   intro hr
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
-    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
+  have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).1
   simp only [ProductsArgs.regions] at hP
   have hPa := (List.pairwise_append.mp (List.pairwise_append.mp hP).1).2.2
   have hcm : c ∈ a.ps.regions (reg m0 .rdx) := by

@@ -405,11 +405,7 @@ theorem parker_lim (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Nat
 /-- **`IN_TASK`'s byte is no parker word** (`parker_shared`). -/
 theorem task_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     ¬ParkerW T m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) := fun hP => by
-  have hrs : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
-  exact (parker_shared hpre hP).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_left _ hrs),
+  exact (parker_shared hpre hP).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _)),
     by unfold InRange; simp⟩
 
 /-- **A started worker** (`c1013`'s leaf at `c1021`, its `Once` word `0`: `onceC` false): started at

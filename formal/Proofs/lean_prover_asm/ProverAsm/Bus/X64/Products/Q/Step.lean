@@ -57,13 +57,12 @@ theorem pool_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVe
       ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ x := by
   have hd := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl ⟨hx.1, .inl hx.2⟩))
-  refine ⟨fun h => R.heap_not_pool hpre h (.inl hx), fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩,
+  refine ⟨fun h => R.heap_not_pool hpre h (.inl hx), fun ⟨r, hr, hxr⟩ => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
   rcases List.mem_append.mp hr with hr | hr
-  · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ hr))))
+  · exact hd.2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
   · obtain rfl := List.mem_singleton.mp hr
-    exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))
+    exact poolMem_not_rc hpre ⟨hx.1, .inl hx.2⟩ hxr
 
 /-- **`PQP` across writes to the stack, off the heap (`BL.OffHeap`: `IN_TASK`'s byte, the wake
 loop's parker words) and to the `Pool`** (a publication's, the join's), under ghosts `g'` that keep
@@ -436,8 +435,7 @@ theorem poolMem_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hs
     cases hs
-  · exact hr ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ hr')))), hxr⟩
+  · exact hr ⟨r, List.mem_append_right _ (List.mem_append_left _ hr'), hxr⟩
   · obtain ⟨r, hr', hxr⟩ := blocks_regions h
     exact hr ⟨r, List.mem_append_left _ hr', hxr⟩
 
