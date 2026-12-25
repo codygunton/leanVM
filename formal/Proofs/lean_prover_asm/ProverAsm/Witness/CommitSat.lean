@@ -465,17 +465,9 @@ theorem poolReady1 : PoolReady σ1 1 0x4000 0x5000 0x6000 scr dm1 :=
   PoolReady.of_agree_lines poolReady grown1.kept (fun _ hq _ ↦ agree1 hq) (fun _ _ h ↦ absurd h (Nat.lt_irrefl 0))
     (fun _ hb _ ↦ List.mem_cons_of_mem _ hb) fun _ _ h ↦ h.elim
 
-theorem poolMem1 {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm1 q) : InRegions poolLay q := by
-  rcases h with h | h | ⟨i, hi, ho, -⟩
-  · exact poolMem_in (.inl h)
-  · exact poolMem_in (.inr (.inl h))
-  · obtain rfl : i = 0 := by omega
-    have hz : wordOf dm1 (0x5000 + BitVec.ofNat 64 8) 4 = wordOf dm (0x5000 + BitVec.ofNat 64 8) 4 :=
-      wordOf_congr fun j hj ↦ agree1 (.inl (.inl (.inr (.inl (by
-        rw [add_ofNat_add]
-        exact inRange_off (n := 24) (by omega))))))
-    exact absurd ((word 6 (by decide +kernel) 8 4 (by decide +kernel)).symm.trans (hz.symm.trans ho.2))
-      (by decide +kernel)
+/-- With one thread a dispatch reads no byte of the pool. -/
+theorem poolMem1 {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm1 q) : InRegions poolLay q :=
+  absurd h.1 (by decide)
 
 theorem env1 : Env dm1 σ1 1 0x4000 0x5000 scr poolLay where
   own _ h := h
@@ -583,7 +575,7 @@ theorem started2 {i : Nat} (hi : i < 2) (h : ProverAsm.Runtime.WordAt dm2 (onceA
   · rfl
 
 theorem poolMem2 {q : BitVec 64} (h : PoolMem 0x100000 0x101000 2 dm2 q) : InRegions poolLay2 q := by
-  rcases h with h | h | ⟨i, hi, ho, h⟩
+  rcases h with ⟨-, h | h | ⟨i, hi, ho, h⟩⟩
   · exact ⟨_, List.mem_cons_self, h⟩
   · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩
   · obtain rfl := started2 hi ho
@@ -598,7 +590,7 @@ def oldLay : List (BitVec 64 × Nat) := [(0x2008, 12), (0x3008, 4), (0x6000, 16)
 theorem old2 : Num oldLay ovLay2 := by decide +kernel
 
 theorem topology2 : TopologyAt 2 dm2 := by
-  obtain ⟨p, f, h1, h2, h3, h4, -⟩ := poolReady.1
+  obtain ⟨p, f, h1, h2, h3, h4, -⟩ := poolReady.1.1
   have hp : p = 1 := by
     have := h1.2
     rw [addr_topology] at this
@@ -617,9 +609,8 @@ theorem topology2 : TopologyAt 2 dm2 := by
 theorem poolAt2 : PoolAt 0x100000 0x101000 2 dm2 := by
   have hp := mapped_of holdPool 640 (by decide +kernel)
   have hw := mapped_of holdWorkers 48 (by decide +kernel)
-  have h0 := poolReady.2.1.pool
-  unfold PoolAt at h0 ⊢
-  rw [addr_pool] at h0 ⊢
+  unfold PoolAt
+  rw [addr_pool]
   refine ⟨?_, ?_, hp, noWrap_of (by decide +kernel), wordAt_hold holdPool 536 5 0 (by decide +kernel)
     (by decide +kernel),
     wordAt_hold holdPool 544 5 0 (by decide +kernel) (by decide +kernel), wordAt_hold holdPool 552 8 0
@@ -631,8 +622,10 @@ theorem poolAt2 : PoolAt 0x100000 0x101000 2 dm2 := by
       (by decide +kernel)
       (by decide +kernel)
     rwa [show (0x3000 : BitVec 64) + BitVec.ofNat 64 0 = 0x3000 by decide] at this
-  · have h2 := h0.2.1
-    rw [show (0x3000 : BitVec 64) + 8#64 = 0x3008 by decide] at h2 ⊢
+  · have h2 : ProverAsm.Runtime.WordAt dm 0x3008 4 0 :=
+      ⟨mapped_of (hold 4 (by decide +kernel)) 4 (by decide +kernel),
+        (word0 4 (by decide +kernel) 4 (by decide +kernel)).trans (by decide +kernel)⟩
+    rw [show (0x3000 : BitVec 64) + 8#64 = 0x3008 by decide]
     exact h2.of_agree (grown2.ag old2 (by simp [oldLay]))
   · obtain ⟨r, hr, hin⟩ := poolMem2 hq
     simp only [poolLay2, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -640,7 +633,7 @@ theorem poolAt2 : PoolAt 0x100000 0x101000 2 dm2 := by
     · exact mapped_inRange hp hin
     · exact mapped_inRange hw hin
     · exact mapped_inRange (show Mapped dm2 0x104028 4 from mapped_at holdThread 40 4 (by decide +kernel)) hin
-  · have hn := h0.2.2.2.2.2.2.2.2.2.2.2.2
+  · have hn := poolReady.1.2.2.2.2.2.2.2.2
     unfold NoPanic at hn ⊢
     rw [show addrOf globalPanicCountLabel = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide] at hn ⊢
     exact hn.of_agree (ag_sub (grown2.ag old2 (a := 0x6000) (n := 16) (by simp [oldLay])) (by decide +kernel))
@@ -704,21 +697,32 @@ theorem tlsScratch2 : TlsScratch σ2 2 scr2.tbs scr2.off scr2.lines dm2 := by
       [(scratchCell (scr2.tbs j) scr2.off, 40)]) by decide +kernel) i hi j hj |>.resolve_left hij)
   have hno : ∀ {p : BitVec 64}, ¬ InRange (0x40#64) (lineBytes * 0) p := fun h ↦ absurd h (Nat.not_lt_zero _)
   intro i hi
-  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_, fun p hp ↦ ⟨fun h ↦ h, ?_, hno⟩⟩
+  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_, fun p _ ↦ ⟨fun h ↦ h, hno⟩⟩
   · rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl
     · exact h0
     · rw [show scratchCell (scr2.tbs 1) scr2.off = 0x105000 by decide]
       exact scratch2
   · exact hap i hi j hj hij p ⟨_, List.mem_singleton_self _, hp.resolve_right hno⟩
       ⟨_, List.mem_singleton_self _, hq.resolve_right hno⟩
-  · obtain ⟨h1, h2⟩ := (show ∀ i < 2, (scratchCell (scr2.tbs i) scr2.off).toNat + scratchCellBytes ≤ 2 ^ 64 ∧
+
+/-- Both cells are apart from the GOT. -/
+theorem cellsGot2 : CellsGot 2 scr2.tbs scr2.off := fun i hi ↦ by
+  obtain ⟨h1, h2⟩ := (show ∀ i < 2, (scratchCell (scr2.tbs i) scr2.off).toNat + scratchCellBytes ≤ 2 ^ 64 ∧
       0 + 104 ≤ (scratchCell (scr2.tbs i) scr2.off).toNat by decide +kernel) i hi
-    exact gotApart_cell gotAddr_dm h1 (by decide +kernel) (.inl h2) hp
+  exact gotApart_at gotAddr_dm h1 (by decide +kernel) (.inl h2)
 
 theorem poolReady2 : PoolReady σ2 2 0x100000 0x101000 0x6000 scr2 dm2 := by
-  obtain ⟨-, -, ⟨w0, hw, hlt⟩, -, hc, hn, -⟩ := poolReady
-  refine ⟨topology2, poolPre2, ⟨w0, hw.of_agree fun i hi ↦ grown2.ag old2 (a := 0x6000) (n := 16) (by simp [oldLay]) i
-    (by omega), by omega⟩, tlsScratch2, hc, hn, by simp [σ2, poolBytes], by simp [σ2, workerBytes], fun i hi ho ↦ ?_⟩
+  obtain ⟨⟨-, -, ⟨w0, hw, hlt⟩, -, hc, hn, -, -, -⟩, -⟩ := poolReady
+  have hpool := poolAt2
+  have hm : Mapped dm2 (addrOf poolLabel) poolStaticBytes := fun i hi ↦ by
+    by_cases h : i < 8
+    · exact hpool.1.1 i h
+    · have := hpool.2.1.1 (i - 8) (by simp only [poolStaticBytes] at hi; omega)
+      rwa [show addrOf poolLabel + 8#64 = addrOf poolLabel + BitVec.ofNat 64 8 from rfl, add_ofNat_add,
+        Nat.add_sub_cancel' (by omega)] at this
+  refine ⟨⟨topology2, fun _ ↦ poolPre2, ⟨w0, hw.of_agree fun i hi ↦ grown2.ag old2 (a := 0x6000) (n := 16)
+    (by simp [oldLay]) i (by omega), by omega⟩, tlsScratch2, hc, hn, fun _ ↦ ⟨by simp [σ2, poolBytes],
+    by simp [σ2, workerBytes], fun i hi ho ↦ ?_⟩, hm, hpool.2.2.2.2.2.2.2.2.2.2.2.2⟩, cellsGot2⟩
   obtain rfl := started2 hi ho
   rw [thread2]
   exact ⟨by simp [σ2, threadBytes], by decide +kernel⟩
