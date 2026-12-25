@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountsOff
 public import ProverX64V3Clmul.Execute.SegRun.Top.OfContracts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Progress
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkStep
 public import ProverX64V3Clmul.Execute.SegRun.Own.Spec
 
 /-!
@@ -19,8 +20,9 @@ proved are the fields of `SegRunParts`, one named hypothesis each; a proof of th
 proof of each field and `segRun_of_parts`.
 
 `SegRunPre` does not give two facts of the loop's head, so the join takes them at the entry: the
-counts' bound `CountsBy` (`SegRunPre.counts` is weaker) and `EnvOff` (what the pool reads and the
-plan's first word are not `TABLE`'s). `execute_once`'s call gives both for a fresh run.
+counts' bound `CountsBy` (`SegRunPre.counts` is weaker) and `Serial.TableOff` (what the pool reads and the
+plan's first word are not `TABLE`'s). `execute_once`'s call gives both for a fresh run. `TableOff` then
+holds at every cut (`tableOff_of_entry`, from `Sofar`), so no part has to show it again.
 
 The conclusion allows any stop entry (`AtStop`), as the open parts do; parts (b) and (d) stop only on an
 allocation failure. `execute_once`'s contract allows only that (`ExecOnce/Join.lean`, `noPanic`).
@@ -40,6 +42,7 @@ open ProverX64V3Clmul.Execute.WalkMem (MemHdrs)
 open ProverX64V3Clmul.Execute.ExecOnce (SegRunPre SegRunPost)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (CountsBy FxOk fxOf LaunchFacts)
 open ProverX64V3Clmul.Execute.SegRun.Top.Merge
+open ProverX64V3Clmul.Execute.SegRun.Top.Serial (TableOff)
 
 @[expose] public section
 
@@ -47,18 +50,13 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Merge
 def Upto [Host] (Q : MachineState → Prop) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Q st') st
 
-/-- What the pool's environment reads is not `TABLE`'s, nor is the plan's first word (a walk keeps the
-plan's header only off `TABLE`). -/
-def EnvOff [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) : Prop :=
-  (∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q) ∧ ∀ q, InRange c.pl 8 q → ¬ TableMem tb q
-
-/-- **The loop's head**, with what the pass needs beside `Head`. -/
+/-- **The loop's head.** -/
 def AtHead [Host] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop :=
-  ∃ es' bl σ tb, Head c s es' bl σ tb st ∧ EnvOff c tb st.data.dmem
+  ∃ es' bl σ tb, Head c s es' bl σ tb st
 
 /-- `continue 'loops` at `s`. -/
 def AtAgain [Host] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop :=
-  ∃ i es' bl σ tb, Again c i s es' bl σ tb st ∧ EnvOff c tb st.data.dmem
+  ∃ i es' bl σ tb, Again c i s es' bl σ tb st
 
 /-- The epilogue. -/
 def AtRet [Host] (c : Ctx) (st : MachineState) : Prop := ∃ σ bl eb tb, Ret c σ bl eb tb st
@@ -81,11 +79,12 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
   layout : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 → Layout c
   /-- **The entry** to the loop's head. Owner: PartB3 (part (a)). -/
   entry : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 →
-    EnvOff c c.tb0 c.m0.dmem → Upto (AtHead c c.x0) ⟨c.m0, Host.addrOf c.k⟩
+    TableOff c c.tb0 c.m0.dmem → Upto (AtHead c c.x0) ⟨c.m0, Host.addrOf c.k⟩
   /-- **Part (a)**, `Head` to a dispatch, to `continue`, or to the return (the walk ended or failed).
   Owner: PartB3. -/
-  head : ∀ s st, CountsBy s → AtHead c s st → Upto (fun st' ↦
-    (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧ EnvOff c tb st'.data.dmem) ∨
+  head : ∀ s es' bl σ tb st, CountsBy s → Head c s es' bl σ tb st → TableOff c tb st.data.dmem →
+    Upto (fun st' ↦
+    (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st') ∨
     (∃ t u, Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) ∧
       prep (execDriver c.plan) c.threads t (.exit (.cont u)) ∧ AtAgain c u st') ∨ AtRet c st') st
   /-- `continue 'loops` to the loop's head (`frame1`'s buffer freed). Owner: PartB3 (part (a)). -/
@@ -94,7 +93,7 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
   `Launch.launch_pool` prove it from the worker's contract, the pool's and the kit's facts. Owner:
   PartB3 (`WorkerPre` at the two entries), with lane A's pool contract version 3 for the pool. -/
   launch : ∀ s t yp p n es' bl own σ tb st0 it bp ob hm pg bl' own' σ' st, CountsBy s →
-    Ready c s t yp p n es' bl own σ tb st0 → EnvOff c tb st0.data.dmem →
+    Ready c s t yp p n es' bl own σ tb st0 → TableOff c tb st0.data.dmem →
     FxOk c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl →
     Launch c s t yp p n es' bl' own' σ' tb st →
     LaunchFacts c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp
@@ -143,6 +142,27 @@ theorem Upto.ofAlloc (h : Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Sta
 
 theorem Upto.of (h : Q st) : Upto Q st := .done _ (.inr h)
 
+/-- **`TABLE`'s memory is off what the pool reads and the plan's first word at every cut**, if it is at the entry:
+the first by `Sofar.tabReads`; a `TABLE` built since the entry is in bytes free then (`Sofar.tabSrc`), and the
+plan's first word is in none (`SegRunPre.planHead`). -/
+theorem tableOff_of_entry
+    (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (h0 : TableOff c c.tb0 c.m0.dmem) {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : DataMem}
+    (h : Sofar c σ lv tb d) : TableOff c tb d := by
+  refine ⟨h.tabReads, fun q hq ht ↦ ?_⟩
+  rcases ht with ht | ⟨g, e, x, hx, hin⟩
+  · exact h0.2 q hq (.inl ht)
+  obtain ⟨-, hstep, -⟩ := h.table c.tb0 hpre.table.1
+  by_cases hs : c.tb0.isSome
+  · exact h0.2 q hq (.inr ⟨g, (hstep hs).symm.trans e, x, hx, hin⟩)
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+    obtain ⟨h1, h2, h3, -⟩ := hpre.planHead _ hq
+    rcases h.tabSrc x (by rw [Option.not_isSome_iff_eq_none.mp hs, e]; exact hx) i hi with h' | h' | h'
+    · exact h1 h'
+    · rw [Option.isNone_iff_eq_none.mp h'] at h3
+      cases h3
+    · exact h2 h'
+
 /-- **The merges**: from output `j`'s to the tail, output after output. -/
 theorem merges_tail (hp : Placed code c.k) (hL : Layout c) (hP : SegRunParts c)
     {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} (hs : CountsBy s) :
@@ -176,7 +196,7 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (hN : GPowNewAllocSpec c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
     (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    (hcnt : CountsBy c.x0) (hoff : EnvOff c c.tb0 c.m0.dmem) :
+    (hcnt : CountsBy c.x0) (hoff : TableOff c c.tb0 c.m0.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads
         c.x0 c.es0 c.bl0 c.m0 st'.data) ∨ AtStop st') ⟨c.m0, Host.addrOf c.k⟩ := by
@@ -189,13 +209,13 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
   obtain ⟨-, -, -, hcpy⟩ := Worker.Site.alloc_fields hc (S := c.S + WalkMem.walkFrame) (by omega)
   -- a pass that dispatches, to the tail
   have pass : ∀ {s t yp p n es' bl own σ tb st}, CountsBy s →
-      Ready c s t yp p n es' bl own σ tb st → EnvOff c tb st.data.dmem →
-      Upto (AtTail c s t yp p n) st := by
-    intro s t yp p n es' bl own σ tb st hs hR hE
+      Ready c s t yp p n es' bl own σ tb st → Upto (AtTail c s t yp p n) st := by
+    intro s t yp p n es' bl own σ tb st hs hR
     refine Upto.bind (.ofAlloc (Prep.ready_launch hp hL hown (rustAlloc_run hpa hc hS) hcpy hN hR))
       fun st1 ⟨bl', own', σ', it, bp, ob, hm, pg, hr, hLa, hF, hsub⟩ ↦ ?_
     obtain ⟨hK, hbx⟩ := Prep.launch_keep hL hR hr hLa hF hsub
-    refine (hP.launch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hR hE hr hLa hF hK hbx).bind
+    have hT := tableOff_of_entry hpre hoff hR.base.sofar
+    refine (hP.launch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hR hT hr hLa hF hK hbx).bind
       fun st2 ⟨own'', σ'', tb'', hRan, ob', pg', obl, hbx', hRS, hRK⟩ ↦ ?_
     refine Upto.bind (.ofAlloc (ran_merge_of_contracts hp hL hpd hps hpr hdk hc hS hs hRan hbx' hRS hRK))
       fun st3 h3 ↦ ?_
@@ -214,9 +234,10 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
       have next : ∀ {u st}, s.2.1.steps < u.2.1.steps → CountsBy u → AtAgain c u st →
           Upto (AtRet c) st := fun hlt hu hA ↦ (hP.again _ _ hA).bind fun st' hH' ↦
         ih (by have := hu.2; omega) hu hH'
-      refine (hP.head s st hs hH).bind fun st1 h1 ↦ ?_
-      rcases h1 with ⟨t, yp, p, n, es', bl, own, σ, tb, hR, hE⟩ | ⟨t, u, hwk, hq, hA⟩ | hret
-      · refine (pass hs hR hE).bind fun st2 h2 ↦ ?_
+      obtain ⟨es', bl, σ, tb, hH⟩ := hH
+      refine (hP.head s es' bl σ tb st hs hH (tableOff_of_entry hpre hoff hH.base.sofar)).bind fun st1 h1 ↦ ?_
+      rcases h1 with ⟨t, yp, p, n, es', bl, own, σ, tb, hR⟩ | ⟨t, u, hwk, hq, hA⟩ | hret
+      · refine (pass hs hR).bind fun st2 h2 ↦ ?_
         refine (hP.tail _ _ _ _ _ _ hs h2).bind fun st3 h3 ↦ ?_
         rcases h3 with ⟨w, hd, hA⟩ | hret
         · obtain ⟨v, hv, hy⟩ := hR.pass
