@@ -346,13 +346,15 @@ omit [Host] in
 theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 := by
   intro r hr
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hr
-  unfold errConsts at hq
-  repeat
-    rcases List.mem_cons.mp hq with rfl | hq
-    · first
-      | exact Nat.lt_of_lt_of_eq (Nat.succ_pos 31) ProverAsm.Runtime.strWriteVtBytes_length.symm
-      | exact Nat.succ_pos _
-  exact absurd hq List.not_mem_nil
+  simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  iterate 5 exact Nat.succ_pos _
+  · show 0 < ProverAsm.Runtime.fmtDigits.length
+    rw [ProverAsm.Runtime.fmtDigits_length]
+    exact Nat.succ_pos _
+  · show 0 < ProverAsm.Runtime.strWriteVtBytes.length
+    rw [ProverAsm.Runtime.strWriteVtBytes_length]
+    exact Nat.succ_pos _
 
 /-- **The callees' environment across a dispatch that may build `TABLE`**: the runtime stepped,
 memory kept mapped and the same on the constant data and the `Mem`'s plan word, `TABLE` now `tb'`
