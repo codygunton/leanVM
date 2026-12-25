@@ -33,6 +33,54 @@ namespace ProverAsm.Statement.X64
 
 open NativeRustc NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
+/-! ## The stop entries that the checker tells apart (decision 14 (c)'s sites, for the checker alone)
+
+No contract and no end statement names these: the end statements stop at `AtAllocFailure`. The checker takes
+them so that a linked file in which two of these entries share an address is refused, and so that each site is
+one actual call of the placed code. -/
+
+/-- `raw_vec::handle_error`, which a failed growth of a `Vec` reaches with its `TryReserveError` in RDI
+and RSI. On the `AllocError` arm RDI is the layout's alignment, never zero, and the function calls
+`handle_alloc_error`; on the `CapacityOverflow` arm RDI is zero and it calls `capacity_overflow`, an
+internal panic (`raw_vec/mod.rs`, the pinned assembly's `testq %rdi, %rdi`). -/
+def handleErrorLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
+
+/-- A call site of a stop entry: the entry `entry`, and the return address the call pushes, `back`
+bytes below the label `ret` (the label of the directive after the call, or of the one after the `ud2`
+that rustc puts after a call that does not return). -/
+structure EnvSite where
+  entry : Label
+  ret : Label
+  back : Nat
+
+/-- **The environmental failures past allocation**, each a stop entry called at one site of the
+pinned prover's code (`formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s`):
+
+- A thread the pool cannot create: `parallel::pool`'s setup (the `Once` closure of
+  `OnceLock<&Pool>::initialize`) calls `std::process::abort` after printing the error when
+  `pthread_create` fails (`EAGAIN`: the thread limits, or no memory for the thread's stack), or when
+  `pthread_attr_setstacksize` refuses the stack size rounded to pages.
+- No entropy: `hashmap_random_keys` (`std::sys::random::linux`) panics when the `getrandom` system
+  call fails with an error other than the ones it retries or falls back on (`panic_fmt`), or when
+  opening or reading `/dev/urandom` fails (`Result::unwrap_failed`, "failed to generate random data").
+- A write to stderr fails: `std::io::stdio::_eprint` panics with "failed printing to stderr"
+  (`panic_fmt`) when the write returns an error other than `EBADF`. The prover prints to stderr only
+  on its error paths (the executor's diagnostics, the pool's spawn failure). -/
+def envSites : List EnvSite := [
+    ⟨"_RNvNtCs8ZKwes1zzDd_3std7process5abort", ".LParallelPoolClosure02_144", 0⟩,
+    ⟨"_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", ".LLinuxHashmapRandomKeys_46", 0⟩,
+    ⟨"_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed", ".LLinuxHashmapRandomKeys_41", 2⟩,
+    ⟨"_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", ".LStdioEprint_15", 0⟩]
+
+/-- The machine at the stop entry of the site `s`, called from it. -/
+def AtEnvSite [Kraken.Labels] (st : MachineState) (s : EnvSite) : Prop :=
+  st.pc = Kraken.label! s.entry ∧ retOf st.data = Kraken.label! s.ret - Int64.ofNat s.back
+
+/-- The stop entries the checker tells apart: `raw_vec::handle_error` first, the other allocation failures'
+entries (`allocFailureEntries`, which has `handle_error` too) and the listed sites' entries. -/
+def envStopEntries : List Label :=
+  handleErrorLabel :: allocFailureEntries.filter (· ≠ handleErrorLabel) ++ envSites.map (·.entry)
+
 /-- The C library's functions that the ingested code reads through a GOT slot (`sym@GOTPCREL`), each
 bound by the dynamic loader: the runtime's (`runtimeSyms` but `__tls_get_addr`, whose relaxed calls
 read no slot; `__cxa_thread_atexit_impl` is read by the ingested prefix of
