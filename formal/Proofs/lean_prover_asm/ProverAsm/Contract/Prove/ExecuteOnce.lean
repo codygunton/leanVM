@@ -110,7 +110,7 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
     (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
     ∃ E' : PoolEnv, ∃ o, OnceRel E'.threads x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
       Owned σ m σ' (ebl ++ kbl.filter (· ∉ kbl0)) ∧ (∀ b ∈ kbl, b ∈ kbl0 → b ∈ σ'.live) ∧
-      E.Next E' σ σ' m m' (ebl ++ kbl) ∧ (∀ b ∈ ebl ++ kbl, b ∉ E'.sc.blocks E'.T) ∧
+      E.Next E' (InRegions kbl0) σ σ' m m' (ebl ++ kbl) ∧ (∀ b ∈ ebl ++ kbl, b ∉ E'.sc.blocks E'.T) ∧
       match o with
       | .ok none => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ ebl = []
       | .ok (some r) => ks = blocksOf r ∧ fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧

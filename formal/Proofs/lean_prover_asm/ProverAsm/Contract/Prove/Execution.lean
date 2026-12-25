@@ -116,7 +116,7 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTyp
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨ E.Writes m.dmem p) m m' ∧
     m'.df = false ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧
     ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
-    (∃ E' : PoolEnv, E.Next E' σ σ' m m' (ebl ++ kbl)) ∧
+    (∃ E' : PoolEnv, E.Next E' (fun _ ↦ False) σ σ' m m' (ebl ++ kbl)) ∧
     match run.1 with
     | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl
     | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧

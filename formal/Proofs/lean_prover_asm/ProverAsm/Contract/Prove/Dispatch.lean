@@ -80,15 +80,18 @@ def Off (E : PoolEnv) (S : Nat) (rs : List (BitVec 64 × Nat)) (σ : RtState) (m
 def On (E : PoolEnv) (cell tb : BitVec 64) (off : Nat) : Prop := E.cell = cell ∧ E.tb = tb ∧ E.sc.off = off
 
 /-- **The pool `E'` a call leaves**, given `E`, from `m` (the runtime `σ`) to `m'` (at `σ'`), the call handing out the
-blocks `bl`: held (`Held`: ready, or still not set up), on the same dispatcher and on `m`'s threads if `TOPOLOGY` was
-initialized there; the bytes its dispatches will read or write none of the runtime's nor of `bl`'s, and each one of
-`E`'s, the runtime's or unmapped at `m`, and the written ones from the written ones. A setup during the call takes the
-pool and the workers' blocks from the runtime's or unmapped memory, so `E'` may name another pool than `E`. -/
-def Next (E E' : PoolEnv) (σ σ' : RtState) (m m' : MachineData) (bl : List (BitVec 64 × Nat)) : Prop :=
+blocks `bl` and freeing memory `Fd` that was no pool's (a buffer it reallocates): held (`Held`: ready, or still not set
+up), on the same dispatcher and on `m`'s threads if `TOPOLOGY` was initialized there; the bytes its dispatches will read
+or write none of the runtime's nor of `bl`'s, and each one of `E`'s, the runtime's, unmapped at `m` or in `Fd`, and the
+written ones from the written ones. A setup during the call takes the pool and the workers' blocks from the runtime's,
+unmapped or freed memory, so `E'` may name another pool than `E`. The scratch lines a dispatch frees are among `E`'s
+bytes. -/
+def Next (E E' : PoolEnv) (Fd : BitVec 64 → Prop) (σ σ' : RtState) (m m' : MachineData)
+    (bl : List (BitVec 64 × Nat)) : Prop :=
   (∀ T, TopologyAt T m.dmem → E'.threads = T) ∧ E'.On E.cell E.tb E.sc.off ∧ E'.Held σ' m'.dmem ∧
     (∀ p, E'.Bytes m'.dmem p → ¬ σ'.own p ∧ ¬ InRegions bl p ∧
-      (E.Bytes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone)) ∧
-    ∀ p, E'.Writes m'.dmem p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone
+      (E.Bytes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd p)) ∧
+    ∀ p, E'.Writes m'.dmem p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd p
 
 /-- **`DispatchMem` is `Writes` with the frame of any call into the runtime** (`RtPost`'s: the stack, the runtime's
 memory, what was unmapped). -/

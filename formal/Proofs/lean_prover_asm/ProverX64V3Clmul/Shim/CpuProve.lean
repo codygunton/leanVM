@@ -1002,6 +1002,10 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc E.c
       fun st2 h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) fun h ↦ .inr (.inl h)
     intro st2 hq
     obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl, ebl, kbl, hvec, hO, ⟨E1, -, hon1, hst1, hby1, hwr1⟩, hrun⟩ := hq
+    -- `execute_with` frees nothing the pool may take: its `Vec` starts empty.
+    replace hby1 := fun p hp ↦ (hby1 p hp).imp_right (And.imp_right (Or.imp_right (Or.imp_right
+      fun h ↦ h.elim id False.elim)))
+    replace hwr1 := fun p hp ↦ (hwr1 p hp).imp_right (Or.imp_right fun h ↦ h.elim id False.elim)
     have hk2 : Kept m0.dmem st2.data.dmem := hk1.trans hpost.1.2
     refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_, hpost.1.2,
         hpost.1.1⟩,

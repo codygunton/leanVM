@@ -89,12 +89,17 @@ theorem Held.poolState (h : E.Held σ d) (hm : m.dmem = d) :
 
 /-- **Two calls leave one pool**: a call from `E` at `m` that leaves `E1` in `m1`, the runtime at `σ1`, then a call from
 `E1` at `m1'` that leaves `E2`. Between them the caller keeps the bytes a dispatch reads or writes (`hb`, `hw`, from its
-writes to its own stack, `Bytes`' off it) and the data memory; it may give the runtime the first call's blocks `bl1`. -/
-theorem Next.trans {bl1 bl2 : List (BitVec 64 × Nat)} (h1 : E.Next E1 σ σ1 m m1 bl1)
-    (h2 : E1.Next E2 σ1' σ2 m1' m2 bl2) (ht : ∀ T, TopologyAt T m1.dmem → TopologyAt T m1'.dmem)
+writes to its own stack, `Bytes`' off it) and the data memory; it may give the runtime the first call's blocks `bl1`.
+What the runtime then owns (`hown`), and what the second call may free (`hfd`: a buffer the first one handed out), was
+at `m` a byte a dispatch writes, the runtime's, unmapped or in `Fd1`. -/
+theorem Next.trans {Fd1 Fd2 : BitVec 64 → Prop} {bl1 bl2 : List (BitVec 64 × Nat)}
+    (h1 : E.Next E1 Fd1 σ σ1 m m1 bl1) (h2 : E1.Next E2 Fd2 σ1' σ2 m1' m2 bl2)
+    (ht : ∀ T, TopologyAt T m1.dmem → TopologyAt T m1'.dmem)
     (hb : ∀ p, E1.Bytes m1'.dmem p → E1.Bytes m1.dmem p) (hw : ∀ p, E1.Writes m1'.dmem p → E1.Writes m1.dmem p)
     (hk : ∀ p, (m1'.dmem.get? p).isNone → (m.dmem.get? p).isNone)
-    (hown : ∀ p, σ1'.own p → σ.own p ∨ (m.dmem.get? p).isNone) : E.Next E2 σ σ2 m m2 bl2 := by
+    (hown : ∀ p, σ1'.own p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd1 p)
+    (hfd : ∀ p, Fd2 p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd1 p) :
+    E.Next E2 Fd1 σ σ2 m m2 bl2 := by
   obtain ⟨hT1, ⟨hc1, htb1, ho1⟩, hh1, hby1, hwr1⟩ := h1
   obtain ⟨hT2, ⟨hc2, htb2, ho2⟩, hh2, hby2, hwr2⟩ := h2
   refine ⟨fun T hT ↦ ?_, ⟨hc2.trans hc1, htb2.trans htb1, ho2.trans ho1⟩, hh2, fun p hp ↦ ?_, fun p hp ↦ ?_⟩
@@ -102,14 +107,16 @@ theorem Next.trans {bl1 bl2 : List (BitVec 64 × Nat)} (h1 : E.Next E1 σ σ1 m 
     exact hT1 T hT
   · obtain ⟨hno, hbl, h⟩ := hby2 p hp
     refine ⟨hno, hbl, ?_⟩
-    rcases h with h | h | h
+    rcases h with h | h | h | h
     · exact (hby1 p (hb p h)).2.2
-    · exact .inr (hown p h)
-    · exact .inr (.inr (hk p h))
-  · rcases hwr2 p hp with h | h | h
+    · exact (hown p h).imp_left .inr
+    · exact .inr (.inr (.inl (hk p h)))
+    · exact (hfd p h).imp_left .inr
+  · rcases hwr2 p hp with h | h | h | h
     · exact hwr1 p (hw p h)
-    · exact .inr (hown p h)
-    · exact .inr (.inr (hk p h))
+    · exact hown p h
+    · exact .inr (.inr (.inl (hk p h)))
+    · exact hfd p h
 
 end PoolEnv
 
