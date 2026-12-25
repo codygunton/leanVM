@@ -377,6 +377,7 @@ abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   ProverAsm.Witness.X64.Tramp.RtNow x.rt 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) x.σ0 x.m0 bs d ∧
     HoleNow x.m0 d
 
+omit [Kraken.Labels] in
 /-- No workers' scratches. -/
 theorem tls0 (σ : RtState) (d : DataMem) : TlsScratch σ 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) d :=
   fun _ hi ↦ absurd hi (Nat.not_lt_zero _)

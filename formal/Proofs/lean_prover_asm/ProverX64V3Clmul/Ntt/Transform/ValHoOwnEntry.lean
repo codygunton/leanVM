@@ -30,7 +30,7 @@ theorem Call.headInv_drain (h : Pre c) (hS : fsz + 8 ≤ c.S) {k Sd w0 : Nat} {�
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} {st' : MachineState} (hdn : c.DoneAt [] σc lines d)
     (hit : WordAt d.dmem c.itA 1 0) (hro : c.RoAt d.dmem)
     (hA' : AtDrain hoK k (c.kctx w0) c.hoN Sd d st') : HeadInv hoK (c.kctx w0) σc lines d := by
-  obtain ⟨w1, hw1, hlt1⟩ := hdn.choose_spec.1.2.2.1.2.2.1
+  obtain ⟨w1, hw1, hlt1⟩ := hdn.choose_spec.1.2.2.1.1.2.2.1
   have hI : HeadInv hoK (c.kctx w1) σc lines d := h.headInv hS rfl hoK_vt hdn hit hro hw1 hlt1
   have hw0 : WordAt d.dmem c.cell 8 w0 := hA'.pre.2.2.2.2.2.2.1.of_agree fun i hi ↦ by
     have hin : InRange c.cell 8 (c.cell + BitVec.ofNat 64 i) :=
@@ -105,9 +105,12 @@ theorem Call.hoDrainAt_entry {k Sd w0 : Nat} (h : Pre c) (hSd : Sd + drainFrame 
     rcases hq with hq | hq
     · exact ⟨offRt_of_stk hI hcell (stk q hq), hk.kept q (hI.stkMapped q (stk q hq))⟩
     · have hsh := cnt q hq
-      exact ⟨⟨(hI.own q hsh).1, hI.got hsh, fun i hi hs ↦ hs.elim (fun h1 ↦ (hcell i hi q h1).2 hsh)
-        fun h1 ↦ hI.linesApart i hi q h1 (.inl ⟨hA'.T2, .inl (cnt_pool (p := c.pool) (by
-          rw [← show reg st'.data .rdi = c.pool from hA'.rdi]; exact hq))⟩)⟩, hk.kept q (hI.mapped q hsh)⟩
+      have hpm : 2 ≤ (c.kctx w0).X.T ∧
+          PoolMem (c.kctx w0).X.p (c.kctx w0).X.wp (c.kctx w0).X.T st.data.dmem q :=
+        ⟨hA'.T2, .inl (cnt_pool (p := c.pool) (by
+          rw [← show reg st'.data .rdi = c.pool from hA'.rdi]; exact hq))⟩
+      exact ⟨⟨(hI.own q hsh).1, hI.got (.inr hpm), fun i hi hs ↦ hs.elim (fun h1 ↦ (hcell i hi q h1).2 hsh)
+        fun h1 ↦ hI.linesApart i hi q h1 (.inl hpm)⟩, hk.kept q (hI.mapped q hsh)⟩
   · -- the regions mapped: `transform`'s frame, the sink's `call` slot, the window's words
     have frm : ∀ {o n : Nat}, o + n ≤ 624 → InRange (c.tpB + BitVec.ofNat 64 o) n q →
         (st'.data.dmem.get? q).isSome := fun hon hq' ↦ by
