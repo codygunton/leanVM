@@ -264,6 +264,8 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
     (hvb : ∀ A : ASrc, A.Bs = Bs0 → OutWords A d base L → AppVecs A base L)
     (hof : ∀ A : ASrc, A.Bs = Bs0 →
       AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd → AppOffs A base L)
+    (hpb : ∀ A : ASrc, A.Bs = Bs0 → RsWords A d rows → 2 ≤ T → ∀ p wp, PoolAt p wp T d →
+      ∀ q, PoolMem p wp T d q → ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs)
     (N : FinRest S Sw Sd Sr Sm Sap Sf R it cell base rs tot seg L P T σ tbs off lines fx sv h0 len0 ln nl
       tbk rows Bs0 d) :
     FinishPre rt S Sw Sd Sa Sr Sm Sap Sf R it cell base rs tot seg L P T w0 σ tbs off lines fx sb sv h0
@@ -334,7 +336,7 @@ theorem finishPre_of {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell b
   app := by
     obtain ⟨A, hB, hA⟩ := N.app
     exact ⟨A, appSite_of (hrs A hA.words) hrnw (hsfb A hA.words) (hbs A hB hA.words)
-      (hvb A hB hA.owords) (hof A hB hA) Ar Fx hA⟩
+      (hvb A hB hA.owords) (hof A hB hA) Ar Fx (hpb A hB hA.words) hA⟩
 
 end
 

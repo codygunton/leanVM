@@ -26,7 +26,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt RowSetAt rowSetBlocks rowBytes)
-open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs AppOffs outA
+open ProverX64V3Clmul.Pool.FinishCall (ASrc RsWords AppRowSet AppSfBlks OutWords AppVecs AppOffs PoolBlks outA
   mem_vecBlock)
 open ProverX64V3Clmul.Trace.Append (Tbl centry chunksOf SrcRow)
 open ProverX64V3Clmul.Hints (GPowHdr)
@@ -319,6 +319,22 @@ theorem AtFin.appSfBlks (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
   refine ⟨fun b hb ↦ ⟨hL b hb, hP b hb⟩, fun b hb hs ↦ ?_, fun b hb i hi q hq ↦
     hlo.not_inRange so.apart (fun x hx ↦ so.live_of_lv hx) hlive (hlv b hb) hi hq⟩
   exact start_ne_of_apart ((key b hb).2 b hs) (hP b hb) (hP b hb) rfl
+
+/-- **The pool's memory at `AtFin`** (`AppSite`'s `poolBlk`): in live blocks, none of the `RowSet`'s
+(each of `bl`, `AtFin.sfBlk_sep`) nor of `Bs` (`own`), from `PoolBlks` for the run's blocks
+`bl ++ own`. -/
+theorem AtFin.appPool (h : AtFin c s t yp p n es' bl own σ tb st) {A : ASrc}
+    (hw : RsWords A st.data.dmem (c.ra + 48#64)) {h0 : VecHdr} {len0 : Nat}
+    (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hB : A.Bs = own)
+    (hpb : PoolBlks c.threads σ (bl ++ own) st.data.dmem) :
+    2 ≤ c.threads → ∀ p wp, PoolAt p wp c.threads st.data.dmem → ∀ q, PoolMem p wp c.threads st.data.dmem q →
+      ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs :=
+  hpb.poolBlk fun b hb ↦ by
+    rcases List.mem_append.1 hb with hb | hb
+    · obtain ⟨tb', -, hb⟩ := List.mem_flatMap.1 hb
+      exact List.mem_append_left _ (h.sfBlk_sep hw hhdr tb' b hb).1
+    · rw [hB] at hb
+      exact List.mem_append_right _ hb
 
 /-- **The `RowSet`'s 192 bytes at `ra + 48` do not wrap**: inside the run's 288 at `ra`
 (`AtFin.objs`). -/

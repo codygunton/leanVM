@@ -18,6 +18,8 @@ public import ProverX64V3Clmul.Pool.FinishCall.App
 - `AppFixed`: the fixed bytes `RowSet::append` keeps (the `RowSet`'s words, the vtables' slots, the
   statics, `IN_TASK`, `WORKER_ID`, the TLS descriptor, the workers' cells) in no live block, the cells
   off the GOT slots, the `RowSet`'s words apart from the other fixed bytes (`AtFin.appFixed`);
+- `poolBlk`: the pool's memory in live blocks none of the `RowSet`'s or `Bs`, from `PoolBlks` for
+  blocks holding them (`PoolBlks.poolBlk`; `AtFin.appPool`);
 - `AppRest`: the rest of `AppSite`, still explicit.
 -/
 
@@ -133,9 +135,25 @@ structure AppFixed (σ : RtState) (it cell : BitVec 64) (T : Nat) (tbs : Nat →
     ¬ (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∧ ¬ Statics q ∧ ¬ InRange cell 8 q ∧
       ¬ InRange (addrOf inTaskTlsld) 16 q
 
+/-- **The pool's memory in live blocks none of `Bl`'s**, with two threads or more, for the pool at
+`p` (its workers at `wp`) between two dispatches in memory `d`, the runtime at `σ`: each byte of its
+memory in a live block (`live`: the pool's own blocks, `PoolLive`), none of `Bl`'s blocks holding one
+(`off`). -/
+structure PoolBlks (T : Nat) (σ : RtState) (Bl : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+  live : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q → InLive σ q
+  off : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ b ∈ Bl, ∀ q, InRange b.1 b.2 q → ¬ PoolMem p wp T d q
+
+/-- **`AppSite`'s `poolBlk`** from `PoolBlks`, for blocks `Bl'` among `Bl`. -/
+theorem PoolBlks.poolBlk {T : Nat} {σ : RtState} {Bl Bl' : List (BitVec 64 × Nat)} {d : DataMem}
+    (h : PoolBlks T σ Bl d) (hsub : ∀ b ∈ Bl', b ∈ Bl) :
+    2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
+      ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ Bl' := fun hT p wp hpa q hq ↦ by
+  obtain ⟨b, hb, hin⟩ := h.live hT p wp hpa q hq
+  exact ⟨b, hb, hin, fun hb' ↦ h.off hT p wp hpa b (hsub b hb') q hin hq⟩
+
 /-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`',
-`OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s, `AppFixed`'s and `sfNw`; each byte of the pool's
-memory in a live block none of the `RowSet`'s or `Bs` (`poolBlk`); and `RsWords`, `OutWords`. -/
+`OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s, `AppFixed`'s, `poolBlk` and `sfNw`; and `RsWords`,
+`OutWords`. -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -152,8 +170,6 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   srcRows : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
     SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
-  poolBlk : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
-    ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs
 
 /-- **`AppSite` from its parts.** -/
 theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 64} {T : Nat}
@@ -162,7 +178,10 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
     {d : DataMem} {sv : BitVec 64} {h0 : VecHdr} {rows tbk : BitVec 64} {Sap Sw Sd : Nat}
     (hs : AppRowSet A) (hnw : NoWrap rows 192) (hsf : AppSfBlks A σ h0 T lines)
     (hbs : AppBs A σ h0 T lines base L) (hv : AppVecs A base L) (ho : AppOffs A base L)
-    (hro : AppRo d) (hfx : AppFixed σ it cell T tbs off rows) (hr : AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd) :
+    (hro : AppRo d) (hfx : AppFixed σ it cell T tbs off rows)
+    (hpb : 2 ≤ T → ∀ p wp, PoolAt p wp T d → ∀ q, PoolMem p wp T d q →
+      ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ b ∉ A.sfBlks ++ A.Bs)
+    (hr : AppRest A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd) :
     AppSite A R S it cell base T σ tbs off lines fx L tot seg P d sv h0 rows tbk Sap Sw Sd where
   itTbk := hr.itTbk
   sw := hr.sw
@@ -199,7 +218,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   offsB := ho.offsB
   calm := hr.calm
   noLive := hfx.noLive
-  poolBlk := hr.poolBlk
+  poolBlk := hpb
   cellGot := hfx.cellGot
   hdrApart := hfx.hdrApart
   vt := hro.vt

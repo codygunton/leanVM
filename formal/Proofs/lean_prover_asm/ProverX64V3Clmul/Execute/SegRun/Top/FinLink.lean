@@ -31,8 +31,9 @@ precondition `FinishPre` is assembled by `FinishCall.finishPre_of` from:
 - `finish`'s read-only objects (`AtFin.finEnv`) and its vtables' slots in no live block
   (`AtFin.slotsOffLive`), carried from the entry's `SegRunPre` (`segRo`: the regions in no live
   block at the entry);
-- the dispatching thread's pool environment (`PoolSite`) and the rest by dispatch (`FixRest`,
-  `CntRest`, `FinRest`): explicit hypotheses.
+- the dispatching thread's pool environment (`PoolSite`), the pool's memory in its own live blocks,
+  none of the run's blocks (`PoolBlks`, which gives `RowSet::append`'s `poolBlk`, `AtFin.appPool`),
+  and the rest by dispatch (`FixRest`, `CntRest`, `FinRest`): explicit hypotheses.
 
 **The pair mask.** The prologue stores `2 ^ 55 - 2` at `R + 984` (asm lines 194641-194643:
 `movabsq $36028797018963952, %rax; leaq 14(%rax), %rax; movq %rax, 984(%rsp)`; template
@@ -844,7 +845,8 @@ theorem AtFin.appFixed (h : AtFin c s t yp p n es' bl own σ tb st)
 the entry's precondition (`SegRunPre`: RSP `8` past a multiple of `16`; `finish`'s read-only objects,
 `AtFin.finEnv`; the vtables' slots in no live block, `AtFin.slotsOffLive`; `RowSet::append`'s fixed
 bytes, `AtFin.appFixed`, with the pool's `OffLive` (`hol`) and the `Run` apart from the statics and
-`WORKER_ID` (`hra`)),
+`WORKER_ID` (`hra`); the pool's memory in its own live blocks, none of the run's blocks `bl ++ own`
+(`hpb`, `AtFin.appPool`)),
 the thread's pool environment (`PoolSite`, `TlsLayout`), `steps`' header and block
 (`AtFin.steps`) and the rest by dispatch (`FixRest`, `CntRest`, `FinRest`); the frame's words and
 the runtime's state from `AtFin`. `finish`'s stack is `finS c`, the run's state `ra`, `steps` `la`,
@@ -862,6 +864,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     (hL : TlsLayout c.threads it cell tbs off)
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q)
+    (hpb : Pool.FinishCall.PoolBlks c.threads σ (bl ++ own) st.data.dmem)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -888,7 +891,8 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo)
     (fun _ hB hw ↦ h.appBs hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hcut.head hB hw)
     (fun _ hB hw ↦ h.appVecs hcut.head hB hw)
-    (fun _ hB hr ↦ h.appOffs hcut.head hB hr.owords hr.op hr.ol hr.srcRows) N
+    (fun _ hB hr ↦ h.appOffs hcut.head hB hr.owords hr.op hr.ol hr.srcRows)
+    (fun _ hB hw ↦ h.appPool hw hhdr hB hpb) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`
 from `AtFin.finishPre`, the machine stops or reaches `FinishPost`. -/
@@ -913,6 +917,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (hL : TlsLayout c.threads it cell tbs off)
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q)
+    (hpb : Pool.FinishCall.PoolBlks c.threads σ (bl ++ own) st.data.dmem)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -925,7 +930,7 @@ theorem AtFin.finish (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
       c.R it cell base c.ra hc.ptr seg L P c.threads w0 σ tbs off lines fx c.la h0 len0 B0 ln nl tbk
       st.data.dmem st') st :=
   finish_spec hp hdk hwake hdrain htrF htrC hS halloc hres hcpy happ hfree
-    (h.finishPre hcut hpre htb hchain PS hL hol hra hhdr hcnt F C St O hsrc hlo N) h.base.at'.1
+    (h.finishPre hcut hpre htb hchain PS hL hol hra hpb hhdr hcnt F C St O hsrc hlo N) h.base.at'.1
     h.base.at'.2 h.base.df
 
 end
