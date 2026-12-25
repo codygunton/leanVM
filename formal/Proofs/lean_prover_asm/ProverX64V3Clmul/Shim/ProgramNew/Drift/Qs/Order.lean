@@ -222,7 +222,8 @@ theorem ins_at {cur : List Ent} {o i h : Nat} {ps : List Nat} (hr : Run cur o i 
   have e : holeAt (ps ++ [o + i]) h i (o + i) = insAt ps h (o + i) := by
     unfold holeAt insAt
     rw [List.take_append_of_le_length (by omega), List.drop_append_of_le_length (by omega),
-      List.take_left' (by rw [List.length_drop, hl]), List.drop_of_length_le (by simp [hl]), List.append_nil]
+      List.take_left' (by rw [List.length_drop, hl]),
+      show (ps ++ [o + i]).drop (i + 1) = [] from List.drop_of_length_le (by simp [hl]), List.append_nil]
   rw [← e]
   exact ins_done hr hi hh hlo hhi
 

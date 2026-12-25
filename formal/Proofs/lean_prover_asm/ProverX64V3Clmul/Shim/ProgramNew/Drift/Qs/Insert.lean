@@ -261,8 +261,8 @@ theorem to_I (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok) (H : Hf m0 
     rfl
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
-    · exact ⟨by decide, by show 32 * (A.length + (o + i)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (o + i - 1) + 64 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (o + i)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (o + i - 1) + 64 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
   · have hal : c.I.aliases =
       [(add64 (.var c.sj) (shl5 (.var 42)), 2, 0), (add64 (.var c.dj) (shl5 (.var 42)), 3, 32)] := rfl
     rw [hal] at hp
@@ -273,9 +273,11 @@ theorem to_I (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok) (H : Hf m0 
       exact shl5_ofNat (by omega)
     rcases hp with rfl | rfl
     · refine al0 (j := 45) (n := 32) rfl ?_
+      show _ = g' 45
       rw [ev_add64, hsh, e45]
       exact add_c' ((hg c.sj hc.js.1).trans H.src) (by omega)
     · refine alc (j := 47) (n := 64) rfl (c := 32) rfl ?_
+      show _ = g' 47 + BitVec.ofNat 64 32
       rw [ev_add64, hsh, e47, addr_add]
       exact add_c' ((hg c.dj hc.js.2.1).trans H.dst) (by omega)
 
@@ -302,8 +304,8 @@ theorem to_H1 (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok) (H : Hf m0
     rfl
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
-    · exact ⟨by decide, by show 32 * (A.length + (o + i)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * o + 64 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (o + i)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * o + 64 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
   · have hal : c.H1.aliases = [(.var 45, 2, 0), (.var c.dj, 3, 0), (add64 (.var c.dj) (.var 46), 3, 32)] := rfl
     rw [hal] at hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -339,8 +341,8 @@ theorem to_H2 (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok) (H : Hf m0
     rfl
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
-    · exact ⟨by decide, by show 32 * (A.length + (o + i)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (o + j - 2) + 96 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (o + i)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (o + j - 2) + 96 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
   · have hal : c.H2.aliases = [(.var 45, 2, 0), (add64 (.var c.dj) (.var 46), 3, 64),
       (add64 (.var c.dj) (add64 (.var 46) m32), 3, 32)] := rfl
     rw [hal] at hp
@@ -349,12 +351,12 @@ theorem to_H2 (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok) (H : Hf m0
     · exact al0 (j := 45) (n := 32) rfl rfl
     · refine alc (j := 48) (n := 96) rfl (c := 64) rfl ?_
       rw [ev_add64]
-      show g' c.dj + g' 46 = _
+      show g' c.dj + g' 46 = g' 48 + BitVec.ofNat 64 64
       rw [e46, e48, addr_add]
       exact add_c' hd (by omega)
     · refine alc (j := 48) (n := 96) rfl (c := 32) rfl ?_
       rw [ev_add64, ev_add64]
-      show g' c.dj + (g' 46 + BitVec.ofNat 64 18446744073709551584) = _
+      show g' c.dj + (g' 46 + BitVec.ofNat 64 18446744073709551584) = g' 48 + BitVec.ofNat 64 32
       rw [e46, e48, addr_add, ← BitVec.add_assoc, add_c' hd rfl]
       exact m32_add (by omega)
 

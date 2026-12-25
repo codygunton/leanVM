@@ -158,7 +158,8 @@ theorem ih_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
       rw [ev_add64, ev_add64, hsh, hsH, addr_add]
       exact m32_add (by omega)
     have H : Hf m0 xs A cur B halfJ (cur.length / 2) (cur.length - cur.length / 2) 0 l g0 :=
-      ⟨hsm.ghost rfl rfl rfl, Kit.base17 hA, e18, hcH, hsH, e41, by omega, .inl (by omega), by omega⟩
+      ⟨hsm.ghost rfl rfl rfl,
+      (show g 17 = _ from Kit.base17 hA), e18, hcH, hsH, e41, by omega, .inl (by omega), by omega⟩
     refine (ins_run hp hb hS halfJ_ok H _ p rfl (to_I hb hS halfJ_ok H hA frameCut_ih hm hpc okIhJa
       ⟨⟨fun _ _ => rfl, h1, h2'⟩, hp1, hc1, ⟨e42, e43, e45, e47⟩, q, hq, h3⟩)).mono fun s' ⟨g', hX⟩ => ⟨g', ?_⟩
     refine at2_imp hX fun ⟨⟨hg, hs1, hs2⟩, r, hr, hs3⟩ => ⟨?_, hs1, ⟨l, hl, hs2⟩, ⟨r, hr, hs3⟩, ?_⟩
@@ -198,7 +199,8 @@ theorem two_ia (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
   have hql := hq.length
   have hrest := rest_eval (E := C.envAt k g st.data) hsm.n hsm.h
   have H : Hf m0 xs A cur B halfI 0 (cur.length / 2) (cur.length / 2) q (gOf (σFst p a b) (C.envAt k g st.data)) :=
-    ⟨hsm.ghost rfl rfl rfl, Kit.base17 hA, e18, hsm.c, e3.trans (BitVec.add_zero _).symm, hsm.h, by omega,
+    ⟨hsm.ghost rfl rfl rfl,
+      (show g 17 = _ from Kit.base17 hA), e18, hsm.c, e3.trans (BitVec.add_zero _).symm, hsm.h, by omega,
       .inr (by omega), by omega⟩
   have hidx : IdxI m0 A.length 0 p (gOf (σFst p a b) (C.envAt k g st.data)) := by
     refine ⟨rfl, ?_, ?_, ?_⟩

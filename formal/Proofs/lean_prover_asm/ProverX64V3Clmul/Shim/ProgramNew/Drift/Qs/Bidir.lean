@@ -156,7 +156,7 @@ theorem eq_self (x : BitVec 64) : CmpOp.apply .eq .W64 x x = true := by
 
 /-- `32` added to an address less 32. -/
 theorem up_m32 {y v : BitVec 64} (h : y = v + BitVec.ofNat 64 18446744073709551584) : BitVec.ofNat 64 32 + y = v := by
-  rw [h, m32_eq, BitVec.add_comm, BitVec.add_assoc, BitVec.neg_add_cancel]
+  rw [h, m32_eq, BitVec.add_comm, BitVec.add_assoc, BitVec.add_left_neg]
   exact BitVec.add_zero v
 
 /-- An address less 32, past the first entry. -/
@@ -192,7 +192,7 @@ theorem Mst.keep (h : Mst m0 xs A cur B l r d) {p : Nat} (hp : p < cur.length)
   exact hk.v _ (by omega) (.inr (by omega))
 
 /-- The output with one more entry. -/
-theorem Put.add (hM : Mst m0 xs A cur B l r d) {i j i' j' p : Nat} (h : Put m0 A cur l r i j d) (hp : p < cur.length)
+theorem Put.add (hM : Mst m0 xs A cur B l r d) {i j i' j' p : Nat} (h : Put m0 A cur l r i j d)
     (hk : Same m0 xs.length (reg m0 .rcx).toNat (32 * (A.length + p)) (32 * (A.length + p) + 32) 0 0 0 0 d d')
     (hput : EntAt d' (reg m0 .rdi + BitVec.ofNat 64 (32 * (A.length + p))) (ent cur ((mrg cur l r).getD p 0)))
     (hij : ∀ t < cur.length, (t < i' ∨ j' ≤ t) → t = p ∨ t < i ∨ j ≤ t) : Put m0 A cur l r i' j' d' := by
@@ -240,16 +240,16 @@ theorem win3 (hlen : A.length + cur.length + B.length = xs.length) (hkk : xs.len
   · intro w hw
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl
-    · exact ⟨by decide, by show 32 * t + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
-    · exact ⟨by decide, by show 32 * t' + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + p) + 32 ≤ 32 * xs.length; omega⟩
-  · refine List.Pairwise.cons (fun w hw => ?_) (List.pairwise_pair.mpr (.inl (by decide)))
+    · exact ⟨Nat.succ_pos _, by show 32 * t + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * t' + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + p) + 32 ≤ 32 * xs.length; omega⟩
+  · refine List.Pairwise.cons (fun w hw => ?_) (List.pairwise_pair.mpr (.inl Bool.false_ne_true.symm))
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
     · refine .inr ?_
       show 32 * t + 32 ≤ 32 * t' ∨ 32 * t' + 32 ≤ 32 * t
       omega
-    · exact .inl (by decide)
+    · exact .inl Bool.false_ne_true.symm
 
 end
 
@@ -378,7 +378,7 @@ theorem bi_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     have hput0 := ent_put hm r4 (by omega) hput (lds_eval hr' (at0 hy)) (entW hy)
     rw [add_c' (b := 32 * (A.length + i)) e64 (by omega)] at hput0
     have hQ : PBk m0 xs A cur B l r i (gOf σBk E) s.data := by
-      refine ⟨hM.keep (by omega) hk, hi, hP.add hM (by omega) hk hput0 fun t _ h => by omega, e21, a1, b1, a', b', hF',
+      refine ⟨hM.keep (by omega) hk, hi, hP.add hM hk hput0 fun t _ h => by omega, e21, a1, b1, a', b', hF',
         hB, fun E' hE' => ⟨?_, ?_⟩, e62, e63, e64, e65, e66⟩
       · rw [ev_add64]
         have h67 : E'.vars 67 = BinOp.apply .merge .W8 ((ld 2 24).eval E)
@@ -535,13 +535,13 @@ theorem bk_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     rcases h with ⟨hz, hpc, hok⟩ | ⟨hz, hpc, hok⟩ <;> rw [hlast] at hz
     · have hz' := of_decide_eq_true hz
       refine .inr ⟨_, leaf0 hb hS hA frameCut_bk frameCut_bo rfl rfl rfl rfl rfl (List.mem_singleton_self _) hm hpc hok
-        rfl rfl e18 ⟨hM', hP.add hM (by omega) hk hput0 fun t _ h => by omega, e21, a, b, a1, b1, ?_, ?_, ?_⟩⟩
+        rfl rfl e18 ⟨hM', hP.add hM hk hput0 fun t _ h => by omega, e21, a, b, a1, b1, ?_, ?_, ?_⟩⟩
       · rwa [hz'] at hF
       · rwa [show cur.length - i - 1 = cur.length - cur.length / 2 by omega] at hB'
       · rwa [hz'] at g1
     · have hz' := of_decide_eq_false hz
       refine .inl ⟨by omega, _, to_bi hb hS hA frameCut_bk e18 hm hpc hok rfl rfl ⟨hM', by omega,
-        hP.add hM (by omega) hk hput0 fun t _ h => by omega, e21, a, b, a1, b1, hF, ?_, g1, g3 (by omega), g2⟩⟩
+        hP.add hM hk hput0 fun t _ h => by omega, e21, a, b, a1, b1, hF, ?_, g1, g3 (by omega), g2⟩⟩
       rwa [Nat.sub_sub] at hB'
   refine At2.walk hp hA (cuts := cutsS) (jt := jumpTable code) wBk ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hcd, hpc⟩ => .done _ ?_, fun s ⟨hm, hcd, hpc⟩ => .done _ ?_, fun s ⟨hm, hcd, hpc⟩ => .done _ ?_,
@@ -684,7 +684,7 @@ theorem bo_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     obtain ⟨m1, m2⟩ := middle hM.hl hM.hr hF hB (by omega)
     have hL : ltL.eval E = decide (a < a') := by
       show CmpOp.apply .ult .W64 (g 61) ((add64 (.lit 32) (.var 62)).eval E) = _
-      rw [u62, e61, ult_toNat, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
+      rw [u62, e61, ProverAsm.Commit.X64.ult_toNat, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
       exact decide_eq_decide.mpr (by omega)
     -- the middle entry's place in the scratch, and the fronts past it
     have mid : ∃ t < cur.length, gOf σBp E 71 = reg m0 .rdx + BitVec.ofNat 64 (32 * t) ∧
@@ -730,14 +730,14 @@ theorem bo_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
         exact add_c e61 (by omega)
     refine ⟨_, leafW hb hS hA frameCut_bo frameCut_bp rfl rfl (List.mem_singleton_self _)
       (ws := [⟨true, 32 * t, 32⟩, ⟨false, 32 * (A.length + cur.length / 2), 32⟩]) rfl hm hpc okBoBp ?_ (fun w hw => ?_)
-      (List.pairwise_pair.mpr (.inl (by decide))) (fun p hp => ?_) hQ⟩
+      (List.pairwise_pair.mpr (.inl Bool.false_ne_true.symm)) (fun p hp => ?_) hQ⟩
     · show [(g 17, 152), (g 18, 8), (gOf σBp E 71, 32), (g 64, 32)] = _
       rw [e17, e18, e71, e64]
       rfl
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl
-      · exact ⟨by decide, by show 32 * t + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
-      · exact ⟨by decide, by show 32 * (A.length + cur.length / 2) + 32 ≤ 32 * xs.length; omega⟩
+      · exact ⟨Nat.succ_pos _, by show 32 * t + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+      · exact ⟨Nat.succ_pos _, by show 32 * (A.length + cur.length / 2) + 32 ≤ 32 * xs.length; omega⟩
     · have hal : bp.aliases = [(.var 64, 3, 0)] := rfl
       rw [hal] at hp
       obtain rfl := List.mem_singleton.mp hp
@@ -790,7 +790,7 @@ theorem bp_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     have hput0 := ent_put hm r3 (by omega) wBp_put.2.2.1 (lds_eval r2 (at0 hx)) (entW hx)
     rw [add_c' (b := 32 * (A.length + cur.length / 2)) e64 (by omega)] at hput0
     have hP' : Put m0 A cur l r (cur.length / 2 + 1) (cur.length / 2 + 1) s.data.dmem :=
-      hP.add hM (by omega) hk hput0 fun t _ h => by omega
+      hP.add hM hk hput0 fun t _ h => by omega
     exact ⟨_, leaf0 hb hS hA frameCut_bp frameCut_x rfl rfl rfl rfl rfl (List.mem_singleton_self _) hm hpc
       okBpX2 rfl rfl e18 ((hM.keep (by omega) hk).done hP' (Nat.le_refl _))⟩
 

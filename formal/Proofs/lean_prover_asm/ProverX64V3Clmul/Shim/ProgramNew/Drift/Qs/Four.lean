@@ -215,12 +215,12 @@ theorem s8_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     rfl
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨by decide, by show 32 * (A.length + q0) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + q1) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + q2) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + q3) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + cur.length / 2) + 128 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 0 + 128 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + q0) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + q1) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + q2) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + q3) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + cur.length / 2) + 128 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 0 + 128 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
   · refine wins_app (l := [⟨false, 32 * (A.length + q0), 32⟩, ⟨false, 32 * (A.length + q1), 32⟩,
       ⟨false, 32 * (A.length + q2), 32⟩, ⟨false, 32 * (A.length + q3), 32⟩,
       ⟨false, 32 * (A.length + cur.length / 2), 128⟩]) (r := [⟨true, 0, 128⟩]) ?_ (List.pairwise_singleton _ _)
@@ -329,13 +329,13 @@ theorem n1_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     rfl
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨by decide, by show 32 * (A.length + p3) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + (cur.length / 2 + q0)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + (cur.length / 2 + q1)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + (cur.length / 2 + q2)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * (A.length + (cur.length / 2 + q3)) + 32 ≤ 32 * xs.length; omega⟩
-    · exact ⟨by decide, by show 32 * 0 + 128 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
-    · exact ⟨by decide, by show 32 * (cur.length / 2) + 128 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + p3) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (cur.length / 2 + q0)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (cur.length / 2 + q1)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (cur.length / 2 + q2)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (A.length + (cur.length / 2 + q3)) + 32 ≤ 32 * xs.length; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * 0 + 128 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+    · exact ⟨Nat.succ_pos _, by show 32 * (cur.length / 2) + 128 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
   · refine wins_app (l := [⟨false, 32 * (A.length + p3), 32⟩, ⟨false, 32 * (A.length + (cur.length / 2 + q0)), 32⟩,
       ⟨false, 32 * (A.length + (cur.length / 2 + q1)), 32⟩, ⟨false, 32 * (A.length + (cur.length / 2 + q2)), 32⟩,
       ⟨false, 32 * (A.length + (cur.length / 2 + q3)), 32⟩])

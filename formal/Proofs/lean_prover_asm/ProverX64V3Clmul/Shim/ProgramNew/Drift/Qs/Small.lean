@@ -26,12 +26,14 @@ set_option Elab.async false
 
 @[expose] public section
 
+theorem frameCut_entry : FrameCut entry := ⟨rfl, fun _ hq => absurd hq List.not_mem_nil⟩
+
 /-- `n / 2`, by the code's shift. -/
 theorem shr1_ofNat {n : Nat} (h : n < 2 ^ 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (n / 2) := by
   apply BitVec.eq_of_toNat_eq
-  rw [ProverAsm.Commit.X64.shr_toNat _ (by decide), ofNat_toNat' h, ofNat_toNat' (by omega),
-    show (BitVec.ofNat 64 1).toNat = 1 from rfl, Nat.shiftRight_eq_div_pow, Nat.pow_one]
+  rw [ProverAsm.Commit.X64.shr_toNat _ (by decide), ofNat_toNat' h, ofNat_toNat' (n := 1) (by omega),
+    ofNat_toNat' (n := n / 2) (by omega), Nat.shiftRight_eq_div_pow, Nat.pow_one]
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Ent} {rm : List (BitVec 64 × Nat)}
@@ -96,10 +98,10 @@ theorem ss_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
       rfl
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl
-      · exact ⟨by decide, by show 32 * A.length + 32 ≤ 32 * xs.length; omega⟩
-      · exact ⟨by decide, by show 32 * (A.length + cur.length / 2) + 32 ≤ 32 * xs.length; omega⟩
-      · exact ⟨by decide, by show 32 * 0 + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
-      · exact ⟨by decide, by show 32 * (cur.length / 2) + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+      · exact ⟨Nat.succ_pos _, by show 32 * A.length + 32 ≤ 32 * xs.length; omega⟩
+      · exact ⟨Nat.succ_pos _, by show 32 * (A.length + cur.length / 2) + 32 ≤ 32 * xs.length; omega⟩
+      · exact ⟨Nat.succ_pos _, by show 32 * 0 + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
+      · exact ⟨Nat.succ_pos _, by show 32 * (cur.length / 2) + 32 ≤ 32 * (reg m0 .rcx).toNat; omega⟩
     · refine wins_app (l := [⟨false, 32 * A.length, 32⟩, ⟨false, 32 * (A.length + cur.length / 2), 32⟩])
         (r := [⟨true, 32 * 0, 32⟩, ⟨true, 32 * (cur.length / 2), 32⟩]) (List.pairwise_pair.mpr (.inr (.inl ?_)))
         (List.pairwise_pair.mpr (.inr (.inl ?_))) (fun w hw => ?_) fun w hw => ?_
@@ -130,13 +132,11 @@ theorem ss_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
       rw [e17, e18, e20]
       rfl
     · obtain rfl := List.mem_singleton.mp hw
-      exact ⟨by decide, by show 32 * A.length + 128 ≤ 32 * xs.length; omega⟩
+      exact ⟨Nat.succ_pos _, by show 32 * A.length + 128 ≤ 32 * xs.length; omega⟩
     · have hal : s8.aliases = [(curS, 2, 0)] := rfl
       rw [hal] at hp
       obtain rfl := List.mem_singleton.mp hp
       exact al0 (j := 20) (n := 128) rfl rfl
-
-theorem frameCut_entry : FrameCut entry := ⟨rfl, fun _ hq => absurd hq List.not_mem_nil⟩
 
 /-- **`quicksort`'s contract on at most 32 entries**, from its code, with 144 bytes of stack; the limit does not
 matter. -/
