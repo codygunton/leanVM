@@ -53,6 +53,20 @@ RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "ECs2L9M1WNSt1a_8verifier", "ReserveVerifier"),
     ("_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecjE8grow_oneCs2L9M1WNSt1a_8verifier", "GrowOneVerifier"),
+    # `alloc::fmt::format::format_inner` and what it reaches on templates without options.
+    ("_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner", "FormatInner"),
+    ("_RNvNtCskADBYZwJmSU_4core3fmt5write", "FmtWrite"),
+    ("_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str", "StringWriteStr"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "EBa_", "ReserveAlloc"),
+    ("_RNvMsa_NtCskADBYZwJmSU_4core3fmtNtB5_9Formatter3pad", "FmtPad"),
+    ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier", "FmtStrVerifier"),
+    ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "FmtStrCore"),
+    ("_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294", "FmtString"),
+    ("_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt", "FmtUsize"),
+    ("_RNvXs8_NtNtNtCskADBYZwJmSU_4core3fmt3num3impmNtB9_7Display3fmt", "FmtU32"),
+    ("_RNvMsa_NtCskADBYZwJmSU_4core3fmtNtB5_9Formatter12pad_integral", "FmtPadIntegral"),
+    ("_RNvNvMsa_NtCskADBYZwJmSU_4core3fmtNtB7_9Formatter12pad_integral12write_prefix", "FmtWritePrefix"),
 ]
 
 
