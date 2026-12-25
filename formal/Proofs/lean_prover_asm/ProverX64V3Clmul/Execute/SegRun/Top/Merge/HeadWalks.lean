@@ -72,6 +72,10 @@ there is `j1`'s eight bytes. -/
 theorem wHead_load248 : loadSym wHead.S2.mem 0 248 8 = mkBytes j1 0 8 := by
   decide +kernel
 
+/-- **`wHead`'s leaf at `2317` (`nn = 0`) writes `j + 1` at the frame's word `240`** too. -/
+theorem wHead_load248_0 : loadSym wHead.S1.mem 0 248 8 = mkBytes j1 0 8 := by
+  decide +kernel
+
 /-- `wHead`'s dirty ranges lie in `cAllocA`'s, past the call (its result `70`). -/
 theorem wHead_covA :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [70] cHead cAllocA) = true := by

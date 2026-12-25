@@ -214,39 +214,26 @@ or unmapped, and what those read is safe (`HeadA.of_head`). -/
 @[expose] def XbOff (c : Ctx) (tb : Option GPowHdr) (q : BitVec 64) : Prop :=
   ¬ RunFoot c tb q ∧ ¬ ArgsFoot q ∧ ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
 
-/-- **`HeadA` from `MergeHead`** (memory `st`'s), the head's leaf (memory `m1`'s: kept, changed
-only in `limH` of the template's environment `E`, region `0` the frame; `j + 1` at `240`,
-`h240`) and `__rust_alloc(8 nn, 8)` from RSP `R - 8` (`hal`): `end`'s block `xb` the result's
-`8 nn` bytes, none if it is `0`, apart from the frame, the objects and the function's blocks (its
-bytes were the runtime's or unmapped), none of its bytes read by the environments or the kit
-(`XbOff`). The workers' lines stay off the blocks (`LinesOffLv.of_handed`, the lines live:
-`hlive`). -/
-theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+/-- **`HeadA` from `MergeHead` across a step** (memory `st`'s to `m2`'s, runtime `σ` to `σ'`):
+the head's leaf (memory `m1`'s: changed only in `limH` of the template's environment `E`, region
+`0` the frame; `j + 1` at `240`, `h240`), then a step that keeps the frame (`hfr12`); `Sofar` at
+`m2` with `end`'s block `xb` (`hsoX`), its blocks live, disjoint and new (their bytes were the
+runtime's or unmapped, `hxbA`). The frame's words off `limH` by `FrameKeep`; the bytes of the
+function's own blocks, the outputs' and the kit's data by `Safe`. -/
+theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     {E : Env} (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {m1 m2 : MachineData}
-    (hk1 : Kept st.data.dmem m1.dmem) (hsoL : SameOutside st.data.dmem m1.dmem (InLim E limH))
-    (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) (hrsp : rspOf m1 = c.R - 8#64)
-    {σ' : RtState} {q : BitVec 64} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m1 m2 q
-      (8 * min p.at2.cursors.length p.dcur.length) al)
-    {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
-    (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
-    ∃ xb, (q = 0 ∧ xb = [] ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
-      HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem ∧
-      LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
-      (∀ b ∈ xb, ∀ x, InRange b.1 b.2 x → XbOff c tb x) := by
+    (hsoL : SameOutside st.data.dmem m1.dmem (InLim E limH))
+    (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) {σ' : RtState}
+    (hS : Step c σ st.data.dmem σ' m2.dmem)
+    (hfr12 : ∀ x, InRange (c.R - 8#64) 2456 x → m2.dmem.get? x = m1.dmem.get? x)
+    {xb : List Region} (hsoX : Sofar c σ' (xb ++ (bl ++ own)) tb m2.dmem)
+    (hxb : ∀ b ∈ xb, b ∈ σ'.live ∧ 0 < b.2) (hxbD : Disjoint xb)
+    (hxbA : ∀ b ∈ xb, 0 < b.2 ∧ ∀ x, InRange b.1 b.2 x → σ.own x ∨ (st.data.dmem.get? x).isNone) :
+    HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem := by
   set d := st.data.dmem
   have hso := hM.base.sofar
-  have hW : ∀ x, InLim E limH x → scratch c.m0 (c.S + segRunFrame) x := fun x hx ↦
-    frameLim_scratch hso h0 (by decide) hx
-  have hS1 : Step c σ d σ m1.dmem :=
-    Step.leaf hk1 hsoL fun x hx ↦ scratchRet_of_scratch (hW x hx)
-  have hso1 : Sofar c σ (bl ++ own) tb m1.dmem := hso.write (fun x hx ↦ .inl (hW x hx)) hsoL hk1
-  have henv1 := hM.env.1.step hL hso hS1
-  have hS : Step c σ d σ' m2.dmem := Step.trans hS1 (Step.alloc hrsp hal)
-  have hfr12 : ∀ x, InRange (c.R - 8#64) 2456 x → m2.dmem.get? x = m1.dmem.get? x :=
-    fun x hx ↦ alloc_frame hL hso1 hrsp hal.1 hx
   have hfr : FrameKeep c d m2.dmem := frameKeep_head hso h0 hsoL hfr12
   have fw : ∀ {o k v : Nat}, WordAt d (c.R + BitVec.ofNat 64 o) k v → o + k ≤ 2448 →
       (o + k ≤ 128 ∨ 136 ≤ o) ∧ (o + k ≤ 168 ∨ 176 ≤ o) ∧ (o + k ≤ 240 ∨ 248 ≤ o) →
@@ -359,6 +346,47 @@ theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     · obtain ⟨hdj, hm1, hm2, hm3⟩ := hM.objs
       exact ⟨LoopEntry.disjoint_append_iff.mpr ⟨hdj, hxbD, apN⟩, fun i hi ↦ hS.kept _ (hm1 i hi),
         fun i hi ↦ hS.kept _ (hm2 i hi), fun i hi ↦ hS.kept _ (hm3 i hi)⟩
+  exact hcore xb hsoX hxb hxbD hxbA
+
+/-- **`HeadA` from `MergeHead`** (memory `st`'s), the head's leaf (memory `m1`'s: kept, changed
+only in `limH` of the template's environment `E`, region `0` the frame; `j + 1` at `240`,
+`h240`) and `__rust_alloc(8 nn, 8)` from RSP `R - 8` (`hal`): `end`'s block `xb` the result's
+`8 nn` bytes, none if it is `0`, apart from the frame, the objects and the function's blocks (its
+bytes were the runtime's or unmapped), none of its bytes read by the environments or the kit
+(`XbOff`). The leaf and the call are steps (`Step.leaf`, `Step.alloc`, composed by `Step.trans`;
+`HeadA.of_step`). The workers' lines stay off the blocks (`LinesOffLv.of_handed`, the lines live:
+`hlive`). -/
+theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+    {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
+    {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
+    {E : Env} (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {m1 m2 : MachineData}
+    (hk1 : Kept st.data.dmem m1.dmem) (hsoL : SameOutside st.data.dmem m1.dmem (InLim E limH))
+    (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) (hrsp : rspOf m1 = c.R - 8#64)
+    {σ' : RtState} {q : BitVec 64} {al : BitVec 64 → Prop}
+    (hal : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m1 m2 q
+      (8 * min p.at2.cursors.length p.dcur.length) al)
+    {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
+    (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
+    ∃ xb, (q = 0 ∧ xb = [] ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
+      HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem ∧
+      LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
+      (∀ b ∈ xb, ∀ x, InRange b.1 b.2 x → XbOff c tb x) := by
+  set d := st.data.dmem
+  have hso := hM.base.sofar
+  have hW : ∀ x, InLim E limH x → scratch c.m0 (c.S + segRunFrame) x := fun x hx ↦
+    frameLim_scratch hso h0 (by decide) hx
+  have hS1 : Step c σ d σ m1.dmem :=
+    Step.leaf hk1 hsoL fun x hx ↦ scratchRet_of_scratch (hW x hx)
+  have hso1 : Sofar c σ (bl ++ own) tb m1.dmem := hso.write (fun x hx ↦ .inl (hW x hx)) hsoL hk1
+  have henv1 := hM.env.1.step hL hso hS1
+  have hS : Step c σ d σ' m2.dmem := Step.trans hS1 (Step.alloc hrsp hal)
+  have hfr12 : ∀ x, InRange (c.R - 8#64) 2456 x → m2.dmem.get? x = m1.dmem.get? x :=
+    fun x hx ↦ alloc_frame hL hso1 hrsp hal.1 hx
+  have hcore : ∀ xb, Sofar c σ' (xb ++ (bl ++ own)) tb m2.dmem →
+      (∀ b ∈ xb, b ∈ σ'.live ∧ 0 < b.2) → Disjoint xb →
+      (∀ b ∈ xb, 0 < b.2 ∧ ∀ x, InRange b.1 b.2 x → σ.own x ∨ (d.get? x).isNone) →
+      HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem :=
+    fun _ hsoX hxb hxbD hxbA ↦ HeadA.of_step hL hM h0 hsoL h240 hS hfr12 hsoX hxb hxbD hxbA
   rcases hso1.alloc hrsp henv1.table.1 hal with ⟨hq, hs2⟩ | ⟨hq, hs2⟩
   · exact ⟨[], .inl ⟨hq, rfl⟩,
       hcore [] hs2 (fun b hb ↦ absurd hb List.not_mem_nil)
@@ -408,17 +436,18 @@ theorem wordAt_of_loadInt {d : DataMem} {a x : BitVec 64}
   have := hb i (by simpa using hi)
   rw [this, List.getElem_map, List.getElem_range, NativeRustcX64.Sym.byteOf, Nat.pow_mul]
 
-/-- **The call leaf's `j + 1` at the frame's word `240`** (`wHead_load248`), from `j` there at
-`cHead`, `j + 1` below `2 ^ 64`. -/
+/-- **A leaf's `j + 1` at the frame's word `240`** (a leaf of `wHead` whose load there is `j1`'s
+bytes: `wHead_load248`, `wHead_load248_0`), from `j` there at `cHead`, `j + 1` below `2 ^ 64`. -/
 theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineData → Prop}
     {st : MachineState} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead P g st) {j : Nat}
     (h240 : WordAt st.data.dmem (c.R + 240#64) 8 j) (hj : j + 1 < 2 ^ 64)
-    (h0 : (cHead.envAt c.k g st.data).regions[0]? = some (c.R - 8#64, 2456))
-    {st1 : MachineState} (hm : Match (cHead.envAt c.k g st.data) wHead.S2 st1.data) :
+    (h0 : (cHead.envAt c.k g st.data).regions[0]? = some (c.R - 8#64, 2456)) {S : SState}
+    {st1 : MachineState} (hm : Match (cHead.envAt c.k g st.data) S st1.data)
+    (hl248 : loadSym S.mem 0 248 8 = mkBytes j1 0 8) :
     WordAt st1.data.dmem (c.R + 240#64) 8 (j + 1) := by
   have hb0 : (cHead.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA rfl).2
   obtain ⟨hl, -⟩ := hm.loadSym_ro hA.wf h0 (o := 248) (n := 8) (by omega) (by omega)
-  rw [wHead_load248, eval_mkBytes] at hl
+  rw [hl248, eval_mkBytes] at hl
   have hv : Sym.bytesOf (j1.eval (cHead.envAt c.k g st.data)) 0 8 = BitVec.ofNat 64 (j + 1) := by
     unfold Sym.bytesOf
     show BitVec.ofNat 64 ((BinOp.apply .add .W64 ((cHead.envAt c.k g st.data).load 0 (240 + 8) 8)
@@ -430,6 +459,46 @@ theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineDat
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj] at hw
   rw [← frame_add c 240]
   exact hw
+
+/-- **`HeadA` at `wHead`'s leaf with no block** (`nn = 0`, no call): the leaf is a step
+(`Step.leaf`, memory changed only in `limH`, the call's stack), `Sofar` by `Sofar.write`; `end`'s
+block none (`HeadA.of_step`). -/
+theorem HeadA.of_leaf (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+    {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
+    {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
+    {E : Env} (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {m1 : MachineData}
+    (hk1 : Kept st.data.dmem m1.dmem) (hsoL : SameOutside st.data.dmem m1.dmem (InLim E limH))
+    (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) :
+    HeadA c s t yp p n j es' bl own [] σ tb m1.dmem := by
+  have hso := hM.base.sofar
+  have hW : ∀ x, InLim E limH x → scratch c.m0 (c.S + segRunFrame) x := fun x hx ↦
+    frameLim_scratch hso h0 (by decide) hx
+  exact HeadA.of_step hL hM h0 hsoL h240
+    (Step.leaf hk1 hsoL fun x hx ↦ scratchRet_of_scratch (hW x hx)) (fun _ _ ↦ rfl)
+    (hso.write (fun x hx ↦ .inl (hW x hx)) hsoL hk1) (fun b hb ↦ absurd hb List.not_mem_nil)
+    ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
+    (fun b hb ↦ absurd hb List.not_mem_nil)
+
+/-- **`b = bounds[j + 1]`** at `cHead` (`headP`): the load of the bounds' window (region `14`, at
+`bp + 8 (j + 1)`, `j < L`). -/
+theorem head_b {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+    {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
+    {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
+    {g : Nat → BitVec 64} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead (headP c j) g st) :
+    (cHead.envAt c.k g st.data).load 14 0 8 =
+      BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) := by
+  obtain ⟨⟨it, hg⟩, -, bp, h112, hg46⟩ := hA.p
+  have hRH : cHead.regions g = Top.baseRegions c ++ [(g 45, 584), (g 46, 8)] :=
+    hg.regions 2241 [] mw [outR, (46, 8)] [outAl, (boundAddr, 14, 0)] [14] [] [] 2259 [] [] []
+  obtain ⟨L, -, h424, hjL, -⟩ := mergeHead_words hM
+  have hb14 : (cHead.envAt c.k g st.data).base 14 = g 46 :=
+    Env.base_eq (n := 8) (show (cHead.regions g)[14]? = _ by rw [hRH]; rfl)
+  obtain ⟨bp', h112', -, hbs, -, h424', -⟩ := hM.bounds
+  have hbp : bp = bp' := BitVec.eq_of_toNat_eq (h112.2.symm.trans h112'.2)
+  have hLs : L = segmentCount n c.threads := h424.2.symm.trans h424'.2
+  exact ProverX64V3Clmul.Trace.eval_load (by
+    rw [hb14, hg46, BitVec.add_zero, hbp]
+    exact hbs (j + 1) (by omega))
 
 /-- **The facts at `cAllocA`**: `b = bounds[j + 1]` (ghost `50`); `0 < nn` (`wHead` calls
 `__rust_alloc` only then); `HeadA` for some runtime and
@@ -464,7 +533,7 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
       (HeadAP c s t yp p n j es' bl own tb lines)
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2) st1 := by
   set E := cHead.envAt c.k g st.data
-  obtain ⟨⟨it, hg⟩, -, bp, h112, hg46⟩ := hA.p
+  obtain ⟨⟨it, hg⟩, -⟩ := hA.p
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
   have hRH : cHead.regions g = Top.baseRegions c ++ [(g 45, 584), (g 46, 8)] :=
     hg.regions 2241 [] mw [outR, (46, 8)] [outAl, (boundAddr, 14, 0)] [14] [] [] 2259 [] [] []
@@ -477,17 +546,8 @@ theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.w
     rw [hb0, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   obtain ⟨L, h240, h424, hjL, -⟩ := mergeHead_words hM
-  have h240' := head_240 hA h240 (by have := wordAt8_lt h424; omega) h0 hm
-  -- `b = bounds[j + 1]`, the bounds' window (region `14`) at `bp + 8 (j + 1)`
-  have hb14 : E.base 14 = g 46 :=
-    Env.base_eq (n := 8) (show (cHead.regions g)[14]? = _ by rw [hRH]; rfl)
-  obtain ⟨bp', h112', -, hbs, -, h424', -⟩ := hM.bounds
-  have hbp : bp = bp' := BitVec.eq_of_toNat_eq (h112.2.symm.trans h112'.2)
-  have hLs : L = segmentCount n c.threads := h424.2.symm.trans h424'.2
-  have hb : E.load 14 0 8 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) :=
-    ProverX64V3Clmul.Trace.eval_load (by
-      rw [hb14, hg46, BitVec.add_zero, hbp]
-      exact hbs (j + 1) (by omega))
+  have h240' := head_240 hA h240 (by have := wordAt8_lt h424; omega) h0 hm wHead_load248
+  have hb : E.load 14 0 8 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) := head_b hM hA
   refine mergeHead_allocA hL hRA hM hA hpos hm hsoL hpc fun st2 σ' al hal _ ↦ ?_
   obtain ⟨xb, hxb, hH, hlo', hoff⟩ := HeadA.of_head hL hM h0 hk1 hsoL h240' hrsp1 hal hlo hlines
   exact ⟨hb, hpos, σ', xb, hxb, hH, hlo', hoff⟩
