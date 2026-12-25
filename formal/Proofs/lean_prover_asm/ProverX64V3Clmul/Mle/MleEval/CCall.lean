@@ -247,7 +247,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
   refine call_leafS (l := Field.MultilinearPackedEq.entryLabel) hpc1
     (hPE (S - 160) σ sc.lines (X.W sc.lines mc.dmem) (point.take lv)) hpreP
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
-  obtain ⟨hsv2, hdf2, σp, p, Fp, h0, h8, h16, hwts, hpos, hlive, Lp, hD, hnlA, hnlP, harr, hnl⟩ := hpost
+  obtain ⟨hsv2, hdf2, hhk2, σp, p, Fp, h0, h8, h16, hwts, hpos, hlive, Lp, hD, hnlA, hnlP, harr, hnl⟩ := hpost
   set m2 := st2.data with hm2def
   have hW : 2 ^ (point.take lv).length / 8 = wOf n := by rw [hlen]
   simp only [hW] at h0 h8 h16 hwts hpos hnlP hnl
@@ -347,7 +347,8 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
         · exact .inr (.inl (KeccakGkr.isNone_of_kept hkc h))
         · exact .inr (.inr ((hWc q).mp h)))
       disp := hD
-      arr := harr02 }
+      arr := harr02
+      hole := (hole_writes (d := 160) (n := 160) hrt.1 hsame le_rfl (by omega)).trans hhk2 }
     nl := hnl
     wts := hwts 0
     p0 := (hpos (wOf_pos hn3)).1

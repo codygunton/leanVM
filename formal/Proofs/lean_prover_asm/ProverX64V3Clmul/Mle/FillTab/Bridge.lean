@@ -583,7 +583,7 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : 
     · exact .inl ⟨.inr (.inr (.inl hc)), hnl p⟩
 
 /-- **`mle_eval_par`'s return** (`MleEvalParPost`) from the composed effect, as `dispatchPost`, the result's 24
-bytes a region of `rs`, with `IN_TASK` clear again and the value at the result. -/
+bytes a region of `rs`, with the hole left alone, `IN_TASK` clear again and the value at the result. -/
 theorem post (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} {Wf G : BitVec 64 → Prop} {m' : MachineData} {table : List K}
     {point : List E} (hrdi : (reg m .rdi, 24) ∈ rs) (hf : Frame rt σ σ' Wf G m m')
@@ -595,13 +595,13 @@ theorem post (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {w0 : Nat} {σ
     (harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q)
     (hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ T sc.lines m.dmem q)
-    (hkept : LinesKept σ σ' T sc.lines lines')
+    (hkept : LinesKept σ σ' T sc.lines lines') (hhk : HoleKept m m')
     (hin : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0)
     (hval : BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m m' :=
-  ⟨σ', h.dispatchPost (fun _ hq ↦ hq.elim (fun hq ↦ ⟨_, hrdi, hq⟩) fun hq ↦ ⟨_, h.itMem, hq⟩)
+  ⟨⟨σ', h.dispatchPost (fun _ hq ↦ hq.elim (fun hq ↦ ⟨_, hrdi, hq⟩) fun hq ↦ ⟨_, h.itMem, hq⟩)
       (fun _ hq ↦ .inr hq) hf (fun q hq ↦ (hWf q hq).imp_right (Or.imp_left .inl)) hG hsv hdf hlive hD harr
-      hlines hkept, hin, hval⟩
+      hlines hkept, hin, hval⟩, hhk⟩
 
 end DispParts
 

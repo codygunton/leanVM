@@ -126,6 +126,14 @@ theorem frame_writes {S d n : Nat} (h : RtPre rt S σ m0) (hk : Kept m0.dmem m.d
       (Trace.scratchRet_of_scratch (hin q hq))) fun l hl i hi hq ↦
     hgo l hl i hi (Trace.scratchRet_of_scratch (hin _ hq))).mono (fun q hq ↦ hin q hq) fun _ h ↦ h
 
+omit [Kraken.Labels] in
+/-- **The caller's writes in its frame leave the hole alone**: the frame, as in `frame_writes`, is
+mapped at the entry. -/
+theorem hole_writes {S d n : Nat} (h : StackOk m0 S)
+    (hs : SameOutside m0.dmem m.dmem (InRange (rspOf m0 - BitVec.ofNat 64 d) n)) (hnd : n ≤ d)
+    (hdS : d ≤ S) : HoleKept m0 m :=
+  HoleKept.of_sameOutside hs fun _ hq ↦ h.isSome_of_scratch hdS (by unfold scratch InRange at *; omega)
+
 /-- Every live block has a byte. -/
 @[expose] def LivePos (σ : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2
 

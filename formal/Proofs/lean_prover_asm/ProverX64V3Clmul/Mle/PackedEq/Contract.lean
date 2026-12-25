@@ -27,7 +27,7 @@ block live and `64`-aligned, its bytes the runtime's, unmapped or a line at the 
 may hand the lines back before `posix_memalign` runs); the live blocks other
 than the lines kept; the dispatch's shared memory again, its new lines apart from `p`'s block, the
 workers' array kept; no block newly live but `p`'s and the scratches' new lines (`NewLiveIn`: `buf`
-is freed).
+is freed); the hole left alone (`HoleKept`).
 -/
 
 namespace ProverX64V3Clmul.Mle.PackedEq
@@ -48,7 +48,7 @@ def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m m' : MachineData) :
     Prop :=
   let W := 2 ^ r.length / 8; let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (p : BitVec 64),
+  Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧ ∃ (σ' : RtState) (p : BitVec 64),
     Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange out 24 q ∨ D q)
       (fun q ↦ ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m m' ∧
     WordAt m'.dmem out 8 W ∧ WordAt m'.dmem (out + 8#64) 8 p.toNat ∧

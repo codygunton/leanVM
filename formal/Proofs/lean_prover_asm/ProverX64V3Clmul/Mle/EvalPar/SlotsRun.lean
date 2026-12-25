@@ -249,7 +249,8 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   -- The walk after it, the frame's base.
   have hfm2 : ∀ {d : DataMem}, Kept st1.data.dmem d → Mapped d (fb m0) 312 := fun hk i hi ↦
     hk _ (hmid1.fb_mapped hb0 i hi)
-  rcases hpost with ⟨heax, q, hrp, hng, hqw, hha, hqal, hlive2⟩ | ⟨heax, hrp, hlive2⟩
+  have hhk2 := hpost.2
+  rcases hpost.1 with ⟨heax, q, hrp, hng, hqw, hha, hqal, hlive2⟩ | ⟨heax, hrp, hlive2⟩
   swap
   · -- Failure: `handle_error`.
     refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
@@ -270,7 +271,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   -- Success: the slots at `q`.
   have hng' := frame_of_noGift hrp hng
   have hsub2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hlive2]; exact List.mem_cons_of_mem _ hb
-  have hmid2 := hmid1.step hb0 hrsp1' hTc hng' (fun q hq ↦ hq.imp_right fun hq ↦ by
+  have hmid2 := hmid1.step hb0 hrsp1' hTc hng' hhk2 (fun q hq ↦ hq.imp_right fun hq ↦ by
       rw [hrdi1', hout] at hq
       exact FillTab.inRange_of_sub (N := 256) (by unfold NoWrap; omega) (by decide) (by decide) hq) hsub2
   have hla1 : LiveApart σc st1.data.dmem := hmid1.frame.2.2.1
@@ -493,7 +494,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   have fin : ∀ st', ZOut 193 k m0 q X.T st3.data.dmem (BitVec.ofNat 64 (2 ^ 63)) (reg m0 .rdx) X.T st' →
       Eventually (step1 Host.exe) R st' := fun st' hz ↦ by
     have hz' := hz.mem
-    have hmidF := hmid3.writes hz'.kept hz'.same fun x hx ↦ by
+    have hmidF := hmid3.writes hz'.kept hz'.same (fun x hx ↦ (hslB.byte hla3 hx).2.1) fun x hx ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
       have hg := hqGf j hj
       have hb := hslB.byte hla3 hx

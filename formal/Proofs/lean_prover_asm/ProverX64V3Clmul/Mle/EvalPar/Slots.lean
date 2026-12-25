@@ -124,12 +124,12 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
 
 /-- **`Mid` across a callee** from the frame's base, with `T ≤ S - 304` bytes of stack: its effect a
-`Frame` that writes its stack and the frame's first `256` bytes, gives nothing and keeps the live
-blocks. -/
+`Frame` that writes its stack and the frame's first `256` bytes, gives nothing, keeps the live
+blocks and leaves the hole alone. -/
 theorem Mid.step {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
     (hrsp : rspOf m = fb m0) {T : Nat} (hT : T + 304 ≤ S) {σc' : RtState} {Wc : BitVec 64 → Prop}
-    {m' : MachineData} (hf : Frame rt σc σc' Wc (fun _ ↦ False) m m')
+    {m' : MachineData} (hf : Frame rt σc σc' Wc (fun _ ↦ False) m m') (hhk : HoleKept m m')
     (hW : ∀ q, Wc q → scratch m T q ∨ InRange (fb m0) 256 q)
     (hsub : ∀ b ∈ σc.live, b ∈ σc'.live) : Mid rt S σ X lines m0 σc' linesc m' := by
   have hWst : ∀ q, Wc q → scratchRet m0 S q := fun q hq ↦ by
@@ -139,7 +139,7 @@ theorem Mid.step {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machin
   have hag : ∀ q, X.Shared linesc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
     KeccakGkr.Frame.get_eq hf (h.disp.own q hq).1 (fun hw ↦ (h.stack hb0 (hWst q hw)).2.2.1 hq)
       (fun h ↦ h) (h.disp.mapped q hq)
-  exact h.compose hb0 hrsp hT hf (fun q hq ↦ (hW q hq).imp_right .inl) (fun _ h ↦ h.elim)
+  exact h.compose hb0 hrsp hT hf hhk (fun q hq ↦ (hW q hq).imp_right .inl) (fun _ h ↦ h.elim)
     (fun b hb _ _ ↦ hsub b hb) (fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩))
     (DispAt.of_agree h.disp hf.1 hag
       (fun q hq ↦ FillTab.Frame.not_own hf (h.disp.mapped q hq) (h.disp.own q hq).1 fun g ↦ g)

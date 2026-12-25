@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Mle.EqEval.Contract
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Mle.Eval
 public import ProverAsm.Runtime.Sites.MleEvalParSite
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFoldLadder
@@ -35,7 +36,8 @@ the buffer's block apart from the stack.
 
 `FoldPost`: the callee-saved registers and mapped memory kept, the direction flag clear; `out`
 holds `foldLadder c len point`; the run's effect a `Frame` that writes the stack, `out` and the
-buffer, and hands the buffer's block back to the runtime, which no longer has it live.
+buffer, and hands the buffer's block back to the runtime, which no longer has it live; the hole left
+alone (`HoleKept`).
 -/
 
 namespace ProverX64V3Clmul.Mle.FoldLadder
@@ -92,7 +94,7 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (c 
 def FoldPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Mle.Buf E)
     (point : List E) (buf : BitVec 64) (cap len : Nat) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧
+  Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     EAt m'.dmem out (ProverAsm.Mle.foldLadder c len point) ∧
     ∃ σ' : RtState,
       Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange out 24 q ∨ InRange buf (24 * cap) q)

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.MleEvalJump
 public import ProverX64V3Clmul.Runtime.Publish
+public import ProverAsm.Runtime.Hole
 import ProverAsm.Heavy
 
 /-!
@@ -103,13 +104,14 @@ theorem MleEvalParPost.of_jump {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
     (hpost : MleEvalParPost rt S σ T pool wp cell sc table point m' m'') :
     MleEvalParPost rt S σ T pool wp cell sc table point m m'' := by
   obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, hsa, hss, -⟩ := h
-  obtain ⟨σ', hdp, hit, hval⟩ := hpost
+  obtain ⟨⟨σ', hdp, hit, hval⟩, hhk⟩ := hpost
   rw [hrdi] at hdp hval
-  refine ⟨σ', DispatchPost.of_stack hrt.1 (fun p hp ↦ hrt.2.2.2.1 p (scratchRet_of_scratch hp))
+  refine ⟨⟨σ', DispatchPost.of_stack hrt.1 (fun p hp ↦ hrt.2.2.2.1 p (scratchRet_of_scratch hp))
     (fun i hi p hp hs ↦ hss p ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
       List.mem_cons_of_mem _ List.mem_cons_self⟩, hp⟩ (scratchRet_of_scratch hs))
     (fun q hq hs ↦ (hsa.2.2.2 q (.inl (.inr (.inl hq)))).1 (scratchRet_of_scratch hs))
-    hrsp hsv hk hd hdp, hit, hval⟩
+    hrsp hsv hk hd hdp, hit, hval⟩,
+    (HoleKept.of_sameOutside hd fun _ hp ↦ hrt.1.isSome_of_scratch le_rfl hp).trans hhk⟩
 
 end
 

@@ -75,7 +75,7 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 theorem Mid.congr (h : Mid rt S σ X lines r m0 σc linesc m) (hd : m'.dmem = m.dmem) :
     Mid rt S σ X lines r m0 σc linesc m' :=
   ⟨h.frame.congr hd, h.live, h.newLines, hd ▸ h.disp, fun hT q hq ↦ by rw [hd]; exact h.arr hT q hq,
-    hd ▸ h.saves⟩
+    hd ▸ h.saves, fun q hq hn ↦ by rw [hd]; exact h.hole q hq hn⟩
 
 /-- A block of `m0`'s live ones of at least one byte is none of the run's blocks. -/
 theorem Block.ne_live {a : BitVec 64} {n : Nat} (hb : Block σ m0 X σc linesc a n)
@@ -127,7 +127,8 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
   refine Eventually.bind (Spec.apply (hfree σc n) hpc
     ⟨⟨hmid.rtPre hpre hrsp hT, .inr ⟨by rw [hrdi]; exact hb.live, by rw [hrdi]; exact hbm,
       by rw [hrdi]; exact hbnw⟩⟩, hdf⟩) fun st' ⟨hpc', hrsp', ⟨σ', hp⟩, hdf'⟩ ↦ ?_
-  rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
+  have hhk := hp.2
+  rcases hp.1 with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
   · exact absurd (h0.symm.trans hrdi) (fun he ↦ by
       have := (hla.2.2 _ hb.live).2.2.1; exact this he.symm)
   rw [hrdi] at hpost hlive
@@ -135,7 +136,7 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     exact ⟨hb.born i hi, hmid.born_not_shared hpre (hb.born i hi)
       fun ⟨j, hj, hin⟩ ↦ hb.offLines j hj i hi hin⟩
-  have hmid' := hmid.call hpre hrsp hpost hG
+  have hmid' := hmid.call hpre hrsp hpost hhk hG
     (fun b hbl hpos hne ↦ by
       rw [hlive]
       exact List.mem_erase_of_ne (hb.ne_live hpre hbl hpos) |>.mpr (hmid.live b hbl hpos hne))

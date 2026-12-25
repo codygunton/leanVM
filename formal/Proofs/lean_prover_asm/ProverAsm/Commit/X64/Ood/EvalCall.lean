@@ -364,7 +364,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
     hA hm ⟨hpc, hret⟩ (hmle σ T pool wp sc stack (zOf sponge m0).1 rfl rfl) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩ := hq
+  obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, -⟩ := hq
   rw [hrdi] at hso2 hval
   rw [mleValue_eq] at hval
   have hk2 : Kept st1.data.dmem st2.data.dmem := hsv2.2

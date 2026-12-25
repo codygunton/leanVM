@@ -233,7 +233,9 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       all_goals exact hq (.inr ((Runtime.inRange_iff hrnw).mpr ⟨by omega, by simp at hw1 hw2; omega⟩))
   have hk45 : Kept st4.data.dmem st5.data.dmem := hm5'.kept_ro hwf5
   have hmid5 : Mid rt S σ X lines m0 σ1 linesc st5.data := by
-    refine hmid4.writes hk45 hs45 fun q hq ↦ ?_
+    refine hmid4.writes hk45 hs45 (fun q hq ↦ hq.elim (fun h' ↦ (hmid4.stack hb0 (hb0.fb_scratch (q := q)
+      (by unfold InRange at h' ⊢; omega))).1) fun h' ↦ hmid4.frame.1 _ (hout.1.isSome_of_inRange h'))
+      fun q hq ↦ ?_
     rcases hq with hq | hq
     · have hq0 : scratchRet m0 S q := hb0.fb_scratch (by unfold InRange at hq ⊢; omega)
       obtain ⟨-, h2', h3, h4⟩ := hmid4.stack hb0 hq0

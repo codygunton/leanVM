@@ -82,8 +82,8 @@ theorem PoolOwn.poolMem [Kraken.Labels] {d : DataMem} {q : BitVec 64} (h : PoolO
 
 /-- **After the claims**, on either path: from `AtDisp`'s memory `dz`, the dispatch's own writes
 `B` before (`d1`) and after (`st2`) the claims, the claims run in index order from `d1` to `d2`
-outside `K` with the runtime stepped, the pool between two dispatches again; at the frees
-(directive 278) with RBX `IN_TASK`, the machine reaches `Goal`. -/
+outside `K` with the runtime stepped and the hole left alone, the pool between two dispatches again;
+at the frees (directive 278) with RBX `IN_TASK`, the machine reaches `Goal`. -/
 theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {i : Nat} {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem}
@@ -98,7 +98,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
       d1.dmem K d2.dmem)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2)
-    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem)
+    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem) (hhk : HoleKept d1 d2)
     {st2 : MachineState} (hag2 : ∀ q, q ≠ X.it → ¬ B q → st2.data.dmem.get? q = d2.dmem.get? q)
     (hk2 : Kept d2.dmem st2.data.dmem)
     (hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem)
@@ -252,7 +252,9 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hin
     omega
   have hmid2 : Mid rt S σ X lines r m0 σ' lines' { st2.data with dmem := dz2 } := by
-    refine hmid.of_rtStep hpre (mM := d1) (mM' := d2) (B := B) rfl hag1 hk1 hstep hk12 hso12
+    refine hmid.of_rtStep hpre (mM := d1) (mM' := d2) (B := B) rfl hag1 hk1 hstep hk12 hhk
+      (fun q hq ↦ (hB q hq).elim (fun h' ↦ (hmid.stack hpre (hsr h'.1)).1) fun h' ↦
+        hdisp.mapped q (hPS h')) hso12
       (fun q hq ↦ ?_) (fun q hq ↦ ?_) rfl (fun q hq hb ↦ hso2z q fun h' ↦ h'.elim hb hq) hk2z hdisp2
       (fun hT q hq ↦ (harr2 hT q hq).trans (hmid.arr hT q hq))
     · rcases hq with hout | ⟨hsc, hlt⟩ | hpo

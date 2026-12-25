@@ -232,7 +232,9 @@ theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     · rcases hq with hq | hq
       · exact hgo l hl i hi (FillTab.scratchRet_of_scratch hq)
       · exact hrgot l hl i hi hq
-  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf rfl hsv (hm'.df.trans (H.df.trans hdf0)) hval⟩)
+  have hhk : HoleKept m0 m' := HoleKept.of_sameOutside hso fun q hq ↦
+    hq.elim (fun h ↦ hst.isSome_of_scratch le_rfl h) fun h ↦ hmo.isSome_of_inRange h
+  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf rfl hsv (hm'.df.trans (H.df.trans hdf0)) hhk hval⟩)
   · rw [hpc']
     exact ProverX64V3Clmul.Calib.load_ret (rest := [(reg m0 .rsi, 8), (reg m0 .rdi, 24)]) hst160 hret
   · show reg m' .rsp = _

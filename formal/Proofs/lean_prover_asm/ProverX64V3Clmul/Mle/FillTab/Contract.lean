@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Runtime.Publish
 public import ProverAsm.Runtime.Sites.FillEqTableSite
 public import ProverX64V3Clmul.Runtime.Live
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `fill_eq_table`'s contract (x86-64)
@@ -34,7 +35,7 @@ runtime's effect a `Frame` that writes the stack, `out` and `dispW`, and hands t
 to the runtime; the live blocks of at least one byte kept but the scratches' lines; the scratches' new lines
 in the memory the runtime could change (`RtMem`); `DispAt` again, the workers' array kept; no block
 newly live but the scratches' new lines (`NewLiveIn … []`: `low` and `high` are freed, and the
-dispatch's claims keep the live blocks).
+dispatch's claims keep the live blocks); the hole left alone (`HoleKept`).
 -/
 
 namespace ProverX64V3Clmul.Mle.FillTab
@@ -205,7 +206,7 @@ structure FillTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) 
 def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (r : List E) (m m' : MachineData) : Prop :=
   let out := reg m .rdx
-  Saved m m' ∧ m'.df = false ∧
+  Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     (∀ x < 2 ^ r.length, EAt m'.dmem (out + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
     ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat),
       Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange out (24 * 2 ^ r.length) q ∨ X.W lines m.dmem q)

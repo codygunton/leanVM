@@ -333,7 +333,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
   refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc1
     (hfold (S - 160) σc (rowsFn table point) (point.drop L) buf (rOf n) (rOf n))
     hfpre fun st2 hpc2 hrsp2 hpost ↦ ?_
-  obtain ⟨hsv2, hdf2, hval2, σ2, Ff, hl2⟩ := hpost
+  obtain ⟨hsv2, hdf2, hhk2, hval2, σ2, Ff, hl2⟩ := hpost
   set m2 := st2.data with hm2def
   rw [hk1 .rdi (by simp), H.rdi] at hval2 Ff
   have hscm : ∀ {q : BitVec 64}, scratch m1 (S - 160) q → scratch m0 S q := fun {q} hq ↦ by
@@ -344,7 +344,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
     obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq
     exact H.bufBorn j hj
   have hdj : σc.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := C1.frame.2.2.1.2.1
-  have C2 : CRun rt S σ X sc.lines m0 σ2 Lc m2 := C1.step Ff
+  have C2 : CRun rt S σ X sc.lines m0 σ2 Lc m2 := C1.step Ff hhk2
     (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inl (.inl (hscm hq))

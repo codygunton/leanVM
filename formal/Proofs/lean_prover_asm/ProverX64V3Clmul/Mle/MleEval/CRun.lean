@@ -49,6 +49,7 @@ structure CRun [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp
     RtMem σ X.T L0 m0.dmem q
   disp : DispAt X σc Lc m.dmem
   arr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m.dmem.get? q = m0.dmem.get? q
+  hole : HoleKept m0 m
 
 end
 
@@ -75,10 +76,10 @@ theorem wc_of_gf {q : BitVec 64} (h : Gf σ X L0 m0 q) : WC S σ X L0 m0 q := by
   · exact .inr (.inr (.inr h))
 
 /-- **A later step**: a run from `m` whose writes are the run's, the runtime's or unmapped bytes,
-and whose gifts are such bytes, missing the dispatch's shared bytes, which keeps the scratches'
-lines live. -/
+and whose gifts are such bytes, missing the dispatch's shared bytes, which leaves the hole alone and
+keeps the scratches' lines live. -/
 theorem CRun.step (C : CRun rt S σ X L0 m0 σc Lc m) {W G : BitVec 64 → Prop}
-    (F : Frame rt σc σc' W G m m')
+    (F : Frame rt σc σc' W G m m') (hhk : HoleKept m m')
     (hW : ∀ q, W q → WC S σ X L0 m0 q ∨ σc.own q ∨ (m.dmem.get? q).isNone)
     (hG : ∀ q, G q → Gf σ X L0 m0 q ∨ σc.own q ∨ (m.dmem.get? q).isNone)
     (hsh : ∀ q, X.Shared Lc m.dmem q → ¬ W q ∧ ¬ G q)
@@ -89,7 +90,7 @@ theorem CRun.step (C : CRun rt S σ X L0 m0 σc Lc m) {W G : BitVec 64 → Prop}
     KeccakGkr.Frame.get_eq F (C.disp.own q hq).1 (hsh q hq).1 (hsh q hq).2 (C.disp.mapped q hq)
   refine ⟨(C.frame.trans F).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlive, C.newLines,
     DispAt.of_agree C.disp F.1 hag (fun q hq ↦ FillTab.Frame.not_own F (C.disp.mapped q hq)
-      (C.disp.own q hq).1 (hsh q hq).2) hlines, fun hT q hq ↦ ?_⟩
+      (C.disp.own q hq).1 (hsh q hq).2) hlines, fun hT q hq ↦ ?_, C.hole.trans hhk⟩
   · rcases hq with hq | hq
     · exact hq
     · rcases hW q hq with h | h
@@ -205,7 +206,9 @@ theorem CRun.walk (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
     EqTab.frame_of_rtAt (EqTab.rtAt_of_frame C.frame) hk hs
       (fun q hq ↦ C.stack_own hrt hsh0 (FillTab.scratchRet_of_scratch (hWr q hq)))
       fun l hl i hi hq ↦ hrt.2.2.2.2.2 l hl i hi (FillTab.scratchRet_of_scratch (hWr _ hq))
-  exact C.step F (fun q hq ↦ .inl (.inl (hWr q hq))) (fun _ h ↦ h.elim)
+  exact C.step F (HoleKept.of_sameOutside hs fun q hq ↦
+      C.frame.1 q (stack_mapped hrt (FillTab.scratchRet_of_scratch (hWr q hq))))
+    (fun q hq ↦ .inl (.inl (hWr q hq))) (fun _ h ↦ h.elim)
     (fun q hq ↦ ⟨fun hw ↦ C.shared_off hrt hsh0 hq (FillTab.scratchRet_of_scratch (hWr q hw)), id⟩)
     C.live fun i hi hpos ↦ (C.disp.tls i hi).2.1 hpos
 
@@ -319,7 +322,7 @@ theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Na
     rwa [FillTab.mleDisp_it] at this
   exact hP.post hrdi hf (fun q hq ↦ hq) (fun q hq ↦ hq) hsv hdf
     (live_of_pos hpos C.live) C.disp C.arr C.newLines
-    (fun b hb hc ↦ (hnl b hb hc).resolve_left (by simp)) hin hval
+    (fun b hb hc ↦ (hnl b hb hc).resolve_left (by simp)) C.hole hin hval
 
 end
 

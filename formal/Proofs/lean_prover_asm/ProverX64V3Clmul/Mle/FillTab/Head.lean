@@ -146,7 +146,9 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     unfold scratchRet
     unfold InRange at hq ⊢
     omega
-  refine ⟨hsv, hdf, hval, σ, lines, frame_of_same h.rt hsv.2 (fun q hq ↦ hs q fun h' ↦ hq (h'.elim .inl fun h ↦ .inr (.inl h)))
+  have hhk : HoleKept m0 m' := HoleKept.of_sameOutside hs fun q hq ↦
+    hq.elim (fun h' ↦ h.rt.1.isSome_of_scratch le_rfl h') fun h' ↦ h.out.1.isSome_of_inRange h'
+  refine ⟨hsv, hdf, hhk, hval, σ, lines, frame_of_same h.rt hsv.2 (fun q hq ↦ hs q fun h' ↦ hq (h'.elim .inl fun h ↦ .inr (.inl h)))
     (fun q hq ↦ ?_) (fun l hl i hi hq ↦ ?_), fun b hb _ _ ↦ hb,
     fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩), ?_⟩
   · rcases hq with hq | hq | hq

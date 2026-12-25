@@ -85,13 +85,13 @@ def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
 
 /-- `mle_eval_par`'s return: the table's multilinear at the point (`mleValue`) at the result; `IN_TASK` clear
 again; memory changed only in the result, `IN_TASK` and what code that dispatches may write; the pool ready for
-the next dispatch (`DispatchPost`). -/
+the next dispatch (`DispatchPost`); no byte of the hole mapped that was not (`HoleKept`). -/
 def MleEvalParPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m m' : MachineData) : Prop :=
-  ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
+  (∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
       (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 p) m.dmem m m' ∧
     WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
-    BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes
+    BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes) ∧ HoleKept m m'
 
 /-- `primitives::multilinear::mle_eval`. -/
 def mleEvalLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear8mle_eval"

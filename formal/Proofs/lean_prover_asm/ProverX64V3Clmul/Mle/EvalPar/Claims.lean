@@ -84,13 +84,15 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {linesc : Nat → BitVec 64 × Nat}
 
 /-- **The run's state after the claims**: the claims' step `mM` to `mM'` writes `A` and the
-runtime's memory; before it and after it the machine's memory is `dz` and `dz'` but at `IN_TASK`
-and the bytes `B` (the pool's publication and join, the frame's low words, the wake's stack). -/
+runtime's memory and leaves the hole alone; before it and after it the machine's memory is `dz` and
+`dz'` but at `IN_TASK` and the mapped bytes `B` (the pool's publication and join, the frame's low
+words, the wake's stack). -/
 theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec 64 → Prop}
     (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
     (hdz : m.dmem = dz) (hag : ∀ q, q ≠ X.it → ¬ B q → mM.dmem.get? q = dz.get? q)
     (hkM : Kept dz mM.dmem) {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hst : RtStep rt X.T X.tbs X.off σc linesc σ' lines' mM mM') (hk : Kept mM.dmem mM'.dmem)
+    (hhk : HoleKept mM mM') (hBm : ∀ q, B q → (dz.get? q).isSome)
     {A : BitVec 64 → Prop}
     (hso : SameOutside mM.dmem mM'.dmem (fun q ↦ A q ∨ RtMem σc X.T linesc mM.dmem q))
     (hA : ∀ q, A q → Wf S σ X lines m0 q ∧ GotApart q 1 ∧ ¬ σc.own q ∧
@@ -134,7 +136,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
   have hlivec : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live :=
     fun b hb hpos hne ↦ hlv b (h.live b hb hpos hne) (h.live_ne_line hb0 hb hpos hne)
   refine ⟨(h.frame.trans hf2).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlivec, fun i hi q hq ↦ ?_,
-    hdisp, harr, h.saves.of_agree fun q hq ↦ ?_⟩
+    hdisp, harr, h.saves.of_agree fun q hq ↦ ?_, fun q hq hn ↦ ?_⟩
   · rcases hq with hq | hq | hq | hq
     · exact hq
     · exact (hA q hq).1
@@ -166,6 +168,12 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
     · exact hoq h'
     · exact KeccakGkr.not_isNone_of_isSome hmq (KeccakGkr.isNone_of_kept hkM h')
     · exact hsq (.inl (.inr (.inr h')))
+  · -- The hole: `IN_TASK`'s byte and `B`'s are mapped, the rest is the claims'.
+    have hn1 := h.hole q hq hn
+    have hqi : q ≠ X.it := fun he ↦ KeccakGkr.not_isNone_of_isSome hitM (by rw [← he]; exact hn1)
+    have hqB : ¬ B q := fun hb ↦ KeccakGkr.not_isNone_of_isSome (hBm q hb) hn1
+    rw [hag' q hqi hqB]
+    exact hhk q hq (by rw [hag q hqi hqB]; exact hn1)
 
 end
 
@@ -195,7 +203,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       d1.dmem K d2.dmem)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2)
-    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem)
+    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem) (hhk : HoleKept d1 d2)
     {st2 : MachineState} (hag2 : ∀ q, q ≠ X.it → ¬ B q → st2.data.dmem.get? q = d2.dmem.get? q)
     (hk2 : Kept d2.dmem st2.data.dmem) (hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem)
     (hpc : st2.pc = Host.addrOf (k + 340)) (hrsp : rspOf st2.data = fb m0 + 8#64)
@@ -362,7 +370,9 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     · exact .inr (.inr (.inl (.inr (.inr hl))))
     · exact .inr (.inr (.inr hb))
   have hmid2 : Mid rt S σ X lines m0 σ' lines' { st2.data with dmem := dz2 } := by
-    refine hmid.of_rtStep hb0 (mM := d1) (mM' := d2) (B := B) rfl hag1 hk1 hstep hk12 hso12
+    refine hmid.of_rtStep hb0 (mM := d1) (mM' := d2) (B := B) rfl hag1 hk1 hstep hk12 hhk
+      (fun q hq ↦ (hB q hq).elim (fun h' ↦ (hmid.stack hb0 (hsr h'.1)).1) fun h' ↦
+        hdisp.mapped q (hPS h')) hso12
       (fun q hq ↦ ?_) (fun q hq ↦ ?_) rfl (fun q hq hb ↦ hso2z q fun h' ↦ h'.elim hb hq) hk2z hdisp2
       (fun hT q hq ↦ (harr2 hT q hq).trans (hmid.arr hT q hq))
     · rcases hq with hsl | ⟨hsc, hlt⟩ | hpo
