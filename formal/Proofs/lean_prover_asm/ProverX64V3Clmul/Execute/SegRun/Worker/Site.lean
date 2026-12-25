@@ -13,10 +13,12 @@ public import ProverAsm.Runtime.X64.GrowOneCopies
 
 NOT A CLOSED WORKER LINK. Nothing calls these producers yet (the Launch→Ran part and the segment job's
 `JobSpec` are not built), and the pool entry's `liveOff` is an explicit local hypothesis `hsl`:
-no current assumption derives it (`drafts/proof-b/WorkerSite-liveOff-note.md`: a state satisfying `JobPre`
-with a live block on the trampoline's stack). Producer of `hsl`: `Runtime.hsl_of_offLiveOn`
-(`Runtime/PoolSiteStacks.lean`), from the named premise `hws`, whose producer is the machine proof of the
-pool's setup. `hsl` is a tracked auxiliary hypothesis, not a requirement added to a trusted statement.
+no current assumption derives it (a state satisfying `JobPre` can have a live block on the trampoline's
+stack). **`hsl` has no producer at the trampoline's contract** (`JobSpecIn`): that contract quantifies an
+arbitrary runtime state `σ` satisfying `JobPre`, and `DrainSpecRaceFree` consumes the job's proof for every
+such `σ`, so an invariant `drain`'s caller holds about the actual `σ` (`Runtime.PoolSiteStacks`) cannot
+flow into it. `hsl` is a tracked auxiliary hypothesis, not a requirement added to a trusted statement;
+closing it needs the trampoline's contract to state it (owner: Agent B / the reviewer, the pool contract).
 
 The worker (`ExecuteRunClosure0`, `WorkerPre`) is entered from two places of the pinned assembly:
 
@@ -223,8 +225,9 @@ theorem rtPre_of_jobPre [Kraken.Labels] {rt : Runtime} {S T off : Nat} {tbs : Na
 /-- **`StackPre` at the shim's call of the worker**, `16` bytes below the trampoline's entry `mj` (the shim's
 pushed word and the return address), from `JobPre`'s facts, the budget `S + workerFrame + 16 ≤ S_job`, and the
 trampoline's stack off every live block (`hsl`), which `JobPre` does not state. `hsl` is a LOCAL AUXILIARY
-HYPOTHESIS, produced by `Runtime.hsl_of_offLiveOn` from the named premise `hws` (producer: the machine proof
-of the pool's setup); this is not a closed worker link. -/
+HYPOTHESIS with no producer at the trampoline's contract: `JobSpecIn` quantifies every `σ` meeting `JobPre`,
+so `Runtime.hsl_of_offLiveOn`, which needs an invariant about the actual `σ`, does not apply there; this is
+not a closed worker link. -/
 theorem StackPre.shim [Kraken.Labels] {rt : Runtime} {Sj S T off : Nat} {tbs : Nat → BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {mj m : MachineData} (hs : StackOk mj Sj)
     (hrt : RtAt rt σ mj.dmem) (hoff : ∀ p, scratchRet mj Sj p → OffRt σ T tbs off lines p)

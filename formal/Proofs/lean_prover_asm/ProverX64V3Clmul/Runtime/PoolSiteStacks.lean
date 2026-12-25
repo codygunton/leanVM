@@ -7,17 +7,26 @@ public import ProverX64V3Clmul.Runtime.PoolSiteSlots
 
 A claim's code (the segment worker through the shim, `Execute/SegRun/Worker/Site.lean`'s `StackPre.shim`)
 needs its stack off every live heap block at the claim's entry: `StackOffLive σ (rspOf mj - Sj) (Sj + 8)`,
-the `hsl` that `JobPre` does not give (`drafts/proof-b/WorkerSite-liveOff-note.md`). This module carries
-"every thread's stack in no live block" along the run as an invariant (`OffLiveOn`, `PoolSiteSlots`), and
-produces `hsl` from it at a claim's entry (`hsl_of_offLiveOn`).
+the `hsl` that `JobPre` does not give. This module carries "every thread's stack in no live block, mapped and
+none of the runtime's" along a run as an invariant about the ACTUAL runtime state (`StacksOff`, built on
+`OffLiveOn`, `PoolSiteSlots`), and turns it into `StackOffLive` at a point of that run (`hsl_of_offLiveOn`).
+
+**It does not produce `hsl` at the trampoline's contract.** `JobSpecIn` (and `JobSpec`, `JobSpecInLive`)
+quantifies every runtime state `σ` that meets `JobPre`, and `DrainSpecRaceFree` consumes the job's proof for
+every such `σ`: a proof of the job's contract must handle a `σ` with a live block on the claim's stack, and
+nothing `drain`'s caller knows about the actual `σ` reaches it. The invariant here serves code that runs at
+a known state of the run (a call that is not a pool claim, the inline worker); for the pool's claims, the
+trampoline's contract itself would have to state it.
 
 - `OffLiveOn.of_stackOffLive`, `stackOffLive_of_offLiveOn`: `StackOffLive` and `OffLiveOn` of the range
   agree for a range that does not wrap around and holds a byte, the live blocks apart (`LiveApart`).
 - The steps: `OffLiveOn` reads only the live set, so the stack's own pushes and every write that keeps the
   runtime's state keep it; the runtime's steps are `OffLiveOn.of_new` (any step whose new blocks are
   `FromRt`), `of_sub`, `of_rtStep`, `of_handed`, `of_allocated`, `of_regrown`. Each takes the stack's bytes
-  mapped and none of the runtime's at the step (a thread's stack is: `RtPre`'s `scratchRet` clause, `OffRt` on
-  the claim's stack).
+  mapped and none of the runtime's at the step. `StacksOff` carries that too, across every step, any
+  thread's: mapped memory stays mapped (`Kept`) and the runtime gains only what it owned, unmapped bytes or
+  the step's `G` (`RtPost`'s ownership clause, `RtStep`'s with the old scratch lines as `G`), none of the
+  stack's (`StacksOff.of_step`, `of_rtPost`, `of_rtStep`).
 - The dispatcher's stack: `drain` runs on the caller's stack, whose `StackOffLive` the caller holds
   (`segments::run`'s `Sofar.stackLive`); `OffLiveOn.of_stackOffLive` turns it into the invariant, which the
   dispatch's steps keep.
@@ -27,8 +36,8 @@ produces `hsl` from it at a claim's entry (`hsl_of_offLiveOn`).
   contract names a worker thread's stack (`PoolInitSpec`'s `WorkersFresh` names only the `SCRATCH` cells).
   Its producer is the machine proof of the pool's setup (the threads' stacks are `pthread_create`'s mapped
   areas, never heap blocks); no statement is changed.
-- `hsl_of_offLiveOn`: at a claim's entry `mj` with `Sj` bytes of stack, the stack within the bytes the
-  invariant covers, `StackOffLive` of the claim's stack.
+- `hsl_of_offLiveOn`: at a point `mj` of the run with `Sj` bytes of stack, the stack within the bytes the
+  invariant covers, `StackOffLive` of that stack.
 -/
 
 namespace ProverX64V3Clmul.Runtime
@@ -92,9 +101,10 @@ theorem stack_noWrap {m : MachineData} {S : Nat} (hs : StackOk m S) :
   omega
 
 omit [Kraken.Labels] in
-/-- **The claim's stack off the live blocks** (`StackPre.shim`'s `hsl`), at its entry `mj` with `Sj` bytes
-of stack below RSP, from the invariant `OffLiveOn σ P` on bytes `P` that hold the claim's stack (the
-dispatcher's or the worker's extent). -/
+/-- **A stack off the live blocks**, at a point `mj` of a run with `Sj` bytes of stack below RSP, from the
+invariant `OffLiveOn σ P` on the actual runtime state `σ`, on bytes `P` that hold that stack (the
+dispatcher's or a worker's extent). Not a producer of `StackPre.shim`'s `hsl` at the trampoline's contract,
+which quantifies every `σ` meeting `JobPre` (see the module's docstring). -/
 theorem hsl_of_offLiveOn {mj : MachineData} {Sj : Nat} (hla : LiveApart σ mj.dmem) (hs : StackOk mj Sj)
     (h : OffLiveOn σ P) (hin : ∀ q, InRange (rspOf mj - BitVec.ofNat 64 Sj) (Sj + 8) q → P q) :
     StackOffLive σ (rspOf mj - BitVec.ofNat 64 Sj) (Sj + 8) :=
@@ -111,6 +121,48 @@ theorem OffLiveOn.of_init_stacks {D W : BitVec 64 → Prop} (hD : OffLiveOn σ D
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → FromRt σ d q)
     (hws : OffLiveOn σ' W) : OffLiveOn σ' (fun q ↦ D q ∨ W q) :=
   (hD.of_new hfix hnew).union hws
+
+/-! ## The stacks mapped and none of the runtime's, along the run -/
+
+/-- **The stack bytes `P` held apart from the runtime**, at the runtime state `σ` and memory `d`: in no live
+block (`OffLiveOn`), mapped and none of the runtime's. -/
+def StacksOff (σ : RtState) (d : DataMem) (P : BitVec 64 → Prop) : Prop :=
+  OffLiveOn σ P ∧ ∀ q, P q → (d.get? q).isSome ∧ ¬ σ.own q
+
+omit [Kraken.Labels] in
+/-- **`StacksOff` across any step** from `σ`, `d` to `σ'`, `d'`, of any thread: the bytes in no live block
+after it (an `OffLiveOn` step lemma), mapped memory kept, and the runtime owning after it only what it owned,
+unmapped bytes or the step's `G`, which holds none of the stack's bytes. -/
+theorem StacksOff.of_step {d' : DataMem} (h : StacksOff σ d P) (hlv : OffLiveOn σ' P) (hk : Kept d d')
+    {G : BitVec 64 → Prop} (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ G q)
+    (hG : ∀ q, P q → ¬ G q) : StacksOff σ' d' P := by
+  refine ⟨hlv, fun q hq ↦ ⟨hk q (h.2 q hq).1, fun ho ↦ ?_⟩⟩
+  rcases hown q ho with h1 | h1 | h1
+  · exact (h.2 q hq).2 h1
+  · have hs := (h.2 q hq).1
+    rw [Option.isNone_iff_eq_none.mp h1] at hs
+    cases hs
+  · exact hG q hq h1
+
+/-- **`StacksOff` across a runtime call** (`RtPost`, the caller giving `G`, none of the stack's bytes), the
+bytes in no live block after it (`OffLiveOn.of_allocated`, `of_handed`, `of_regrown`, `of_sub`). -/
+theorem StacksOff.of_rtPost {rt : Runtime} {S : Nat} {G : BitVec 64 → Prop} {m m' : MachineData}
+    (h : StacksOff σ m.dmem P) (hlv : OffLiveOn σ' P) (hp : RtPost rt S σ σ' G m m')
+    (hk : Kept m.dmem m'.dmem) (hG : ∀ q, P q → ¬ G q) : StacksOff σ' m'.dmem P :=
+  h.of_step hlv hk hp.2.2.2.2.1 hG
+
+/-- **`StacksOff` across a dispatch** (`RtStep`, from `m`, the scratches holding `lines`): its new blocks are
+`FromRt`, and the runtime gains only what it owned, unmapped bytes or old scratch lines, which are live
+blocks and so hold none of the stack's bytes. -/
+theorem StacksOff.of_rtStep {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} (h : StacksOff σ m.dmem P)
+    (htls : TlsScratch σ T tbs off lines m.dmem) (hs : RtStep rt T tbs off σ lines σ' lines' m m')
+    (hk : Kept m.dmem m'.dmem) : StacksOff σ' m'.dmem P :=
+  h.of_step (h.1.of_rtStep htls h.2 hs) hk
+    (G := fun q ↦ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) hs.2.2.2.2.1
+    fun q hq hg ↦ by
+      obtain ⟨i, hi, hl⟩ := hg
+      exact not_line_of_offLive htls (h.1 q hq) hi hl
 
 end
 
