@@ -77,10 +77,13 @@ theorem relroWordIn_of_check {l s : Label} {off : Nat} : ∀ {ts : List (Label �
     · obtain ⟨u, hu, hw⟩ := relroWordIn_of_check h
       exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
-/-- The slot at `off` of each vtable of `vs`, by the check. -/
-theorem relroWords_of_check {vs : List (Label × Label)} {off : Nat}
-    (h : vs.all (fun v ↦ relroCheck (labelKey v.1) (labelKey v.2) off proverRelro) = true) :
-    ∀ v ∈ vs, RelroWord v.1 v.2 off :=
+/-- Whether `proverRelro` has, at the `call` slot of each vtable of `vs`, a word naming its function. -/
+def callSlotsOk (vs : List (Label × Label)) : Bool :=
+  vs.all fun v ↦ relroCheck (labelKey v.1) (labelKey v.2) Runtime.vtableCall proverRelro
+
+/-- The `call` slot of each vtable of `vs`, by the check. -/
+theorem relroWords_of_check {vs : List (Label × Label)} (h : callSlotsOk vs = true) :
+    ∀ v ∈ vs, RelroWord v.1 v.2 Runtime.vtableCall :=
   fun v hv ↦ relroWordIn_of_check (List.all_eq_true.1 h v hv)
 
 /-- Proves `RelroRel32 l s off` for literal `l`, `s` and `off`: the first table of `proverRelro` whose
@@ -88,6 +91,34 @@ label and relative word match. -/
 macro "relro_rel32" : tactic => `(tactic| (
   unfold RelroRel32
   repeat (first | exact ⟨_, List.mem_cons_self .., rfl, rfl⟩ | refine RelroRel32In.tail ?_)))
+
+/-! One kernel check per list, each its own declaration: each walks all of `proverRelro`. -/
+
+private theorem transform_check : callSlotsOk Commit.X64.transformVtables = true := by decide +kernel
+
+private theorem rows_check : callSlotsOk Commit.X64.rowsVtables = true := by decide +kernel
+
+private theorem fillEq_check : callSlotsOk Commit.X64.fillEqVtables = true := by decide +kernel
+
+private theorem mleEval_check : callSlotsOk Commit.X64.mleEvalVtables = true := by decide +kernel
+
+private theorem commit_check : callSlotsOk Commit.X64.commitVtables = true := by decide +kernel
+
+private theorem gkr_check : callSlotsOk Bus.X64.gkrVtables = true := by decide +kernel
+
+private theorem busTable_check : callSlotsOk Bus.X64.tableVtables = true := by decide +kernel
+
+private theorem balance_check : callSlotsOk Bus.X64.balanceVtables = true := by decide +kernel
+
+private theorem whir_check : callSlotsOk Whir.X64.whirVtables = true := by decide +kernel
+
+private theorem open_check : callSlotsOk Whir.X64.openVtables = true := by decide +kernel
+
+private theorem grind_check : callSlotsOk TranscriptTier.grindVtables = true := by decide +kernel
+
+private theorem buildJob_check : callSlotsOk Build.X64.buildJobVtables = true := by decide +kernel
+
+private theorem tableFill_check : callSlotsOk Build.X64.tableFillVtables = true := by decide +kernel
 
 /-- The vtables of `VtablesAt`, each list's `call` slot. -/
 theorem vtables_relro :
@@ -98,7 +129,19 @@ theorem vtables_relro :
       RelroWord v.1 v.2 Runtime.vtableCall := by
   simp only [List.forall_mem_append]
   and_intros
-  all_goals exact relroWords_of_check (by decide +kernel)
+  · exact relroWords_of_check transform_check
+  · exact relroWords_of_check rows_check
+  · exact relroWords_of_check fillEq_check
+  · exact relroWords_of_check mleEval_check
+  · exact relroWords_of_check commit_check
+  · exact relroWords_of_check gkr_check
+  · exact relroWords_of_check busTable_check
+  · exact relroWords_of_check balance_check
+  · exact relroWords_of_check whir_check
+  · exact relroWords_of_check open_check
+  · exact relroWords_of_check grind_check
+  · exact relroWords_of_check buildJob_check
+  · exact relroWords_of_check tableFill_check
 
 /-- The `dyn Table` vtables of `TableVtablesAt`, at their three slots. -/
 theorem tableVtables_relro : ∀ v ∈ Build.X64.tableVtables,
