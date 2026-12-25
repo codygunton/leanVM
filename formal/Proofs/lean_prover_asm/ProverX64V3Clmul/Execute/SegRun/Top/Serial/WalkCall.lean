@@ -443,7 +443,7 @@ theorem walkPre_of {σ : RtState} {x : WalkState GPow} {es : List ProverAsm.Mode
       · exact hn.not_inStack hp.table.1.2.1 hp.table.2.1 hin hs
       · obtain ⟨-, -, -, -, -, ⟨-, -, -, hdj, -⟩⟩ := hp.table.1
         exact hn.not_inStack (hdj.1 r (List.mem_cons_of_mem _ hr')) (hp.table.2.2 h rfl r hr') hin hs
-    · obtain ⟨a, b, c', d', e, f, g, h', i'⟩ := hp.wOk p h2
+    · obtain ⟨a, b, c', d', e, f, g, h', i', -⟩ := hp.wOk p h2
       exact ⟨a, fun hs => b (hn.inStack_of_callee hr hs), c', d', e, f, g, h', i'⟩
   · intro l hl i hi hw
     rcases walkW_split hc hw with h1 | h2

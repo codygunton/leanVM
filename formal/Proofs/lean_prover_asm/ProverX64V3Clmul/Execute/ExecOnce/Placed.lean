@@ -85,7 +85,10 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
       exact List.mem_append_left _ (List.mem_append_right _ hr)
   have mSr : ∀ r ∈ segRunRoRegions, r ∈ segRunImageRegions := fun r hr ↦ by
     unfold segRunImageRegions
-    exact List.mem_append_right _ hr
+    exact List.mem_append_right _ (List.mem_append_left _ hr)
+  have mPl : ∀ r ∈ SegWalk.segPoolRegions, r ∈ segRunImageRegions := fun r hr ↦ by
+    unfold segRunImageRegions
+    exact List.mem_append_right _ (List.mem_append_right _ hr)
   -- The table's blocks are live and do not wrap around; `TABLE` does not wrap around.
   have hTnw : NoWrap (addrOf tableLabel) tableBytes := by
     obtain ⟨-, h, -⟩ := hTab
@@ -151,7 +154,8 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
         ⟨offS r hr' i hi, hS.notOwned _ (inR r hr' i hi), offW _ (inR r hr' i hi),
           offTM _ (inR r hr' i hi), (hE _ (inR r hr' i hi)).1, (hE _ (inR r hr' i hi)).2,
           fun b hb hin ↦ notIn_of_apart (hS.noWrap r hr') (hLM b hb).2.1 (hS.offLive r hr' b hb)
-            (inRange_off0 hi) hin⟩⟩ }
+            (inRange_off0 hi) hin⟩⟩
+    pools := fun p hp ↦ offW p (inRegions_sub mPl hp) }
 
 /-- **`segments::run`'s precondition at `execute_once`'s call**: `SegRunPre.of_image` with the
 image's data and their places from `ExecOnceStatics` (`SegRunPlaced.of_statics`). -/
