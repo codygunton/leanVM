@@ -5,7 +5,6 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Cuts
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadLoop
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadLoop
 public import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.ByteNorm
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.Cuts
@@ -100,36 +99,36 @@ theorem wA64_head : PushesOk64 wA64.S0 ∧ (∀ w ∈ wA64.S0.mem, w.r = 0 ∧ w
     wA64.S0.reg .rsp = some (.ptr 0 8) ∧ wA64.S0.reg .rbx = some (.ptr 0 632) ∧
     wA64.S0.reg .r14 = some (.lit 0) ∧ wA64.S0.reg .r10 = some (.lit 8) ∧
     wA64.S0.reg .r11 = some (.load 0 5832 8) ∧
-    keeps wA64.S0 [.rdx, .rbp, .rsi, .rdi, .rcx, .r8, .r12, .r13, .r15] = true := by heavy_decide
+    keeps wA64.S0 [.rdx, .rbp, .rsi, .rdi, .rcx, .r8, .r12, .r13, .r15] = true := by decide +kernel
 
 /-- The registers the slot loop keeps. -/
 def loopRegs : List Reg64 := [.rdx, .rbp, .rsi, .rdi, .rcx, .r8, .r12, .r13, .r15]
 
-theorem wL1_stops : keeps wL1.S0 [.rsp] = true ∧ keeps wL1.S1 [.rsp] = true := by heavy_decide
+theorem wL1_stops : keeps wL1.S0 [.rsp] = true ∧ keeps wL1.S1 [.rsp] = true := by decide +kernel
 
 theorem wL1_load : wL1.S1.mem = [] ∧ wL1.S1.reg .rax = some idxS64 ∧
-    keeps wL1.S1 ([.rsp, .rbx, .r14, .r10, .r11] ++ loopRegs) = true := by heavy_decide
+    keeps wL1.S1 ([.rsp, .rbx, .r14, .r10, .r11] ++ loopRegs) = true := by decide +kernel
 
 theorem wL2_next : colsOkAt wL2.S0 1 0 2 = true ∧
     (∀ w ∈ wL2.S0.mem, (w.r = 0 ∧ w.off + w.n ≤ 152) ∨ (w.r = 1 ∧ w.off + w.n ≤ 512)) ∧
     wL2.S0.reg .rsp = some (.ptr 0 8) ∧ wL2.S0.reg .rbx = some (.ptr 1 992) ∧
     wL2.S0.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
-    keeps wL2.S0 ([.r10, .r11] ++ loopRegs) = true := by heavy_decide
+    keeps wL2.S0 ([.r10, .r11] ++ loopRegs) = true := by decide +kernel
 
 theorem wM64_stops : wM64.S0.reg .rsp = some (.ptr 0 8) ∧ wM64.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem wM64_memset : (∀ w ∈ wM64.S2.mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     wM64.S2.reg .rsp = some (.ptr 0 0) ∧ wM64.S2.reg .rdi = some (.ptr 0 4256) ∧
     wM64.S2.reg .rdx = some (.lit 1536) ∧ wM64.S2.reg .rsi = some (.lit 0) ∧
     wM64.S2.reg .rbx = some (.load 0 5840 8) ∧ wM64.S2.reg .r14 = some (.load 1 0 8) ∧
     wM64.S2.reg .r12 = some (.lit 0) ∧ wM64.S2.reg .r15 = some (.ptr 0 184) ∧
-    keeps wM64.S2 [.rbp, .r13] = true := by heavy_decide
+    keeps wM64.S2 [.rbp, .r13] = true := by decide +kernel
 
 theorem wC64_head : wC64.S0.mem = [] ∧ wC64.S0.reg .rsp = some (.ptr 0 8) ∧
     wC64.S0.reg .r14 = some (.bin .add .W64 (.lit 480) (.reg .r14)) ∧
     keeps wC64.S0 [.rbx, .rbp, .r12, .r13, .r15] = true ∧ wC64.S0.vreg .mm0 = some maskLanes := by
-  heavy_decide
+  decide +kernel
 
 end
 

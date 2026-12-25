@@ -24,24 +24,9 @@ open ProverAsm.Statement (VecEAt at')
 
 @[expose] public section
 
-/-- The walk's writes `ws` give region `0`'s `n` bytes from `od` the cut's known words' bytes from
-`os`. -/
-def movedOk (ws known : List Write) (od os n : Nat) : Bool :=
-  (List.range n).all fun i ↦ match findWrite 0 (od + i) ws with
-    | some (v, t) => known.any fun w ↦ w.r == 0 && Nat.ble w.off (os + i) &&
-        Nat.blt (os + i) (w.off + w.n) && w.v == v && os + i - w.off == t
-    | none => false
-
-/-- The ranges the moves write: the `AtInstance`'s and `eq`'s new places, the span's fields. -/
-def limMove : List (Nat × Nat × Nat) := [(0, 592, 664), (0, 208, 232), (0, 136, 144), (0, 104, 112)]
-
 end
 
 public section
-
-theorem mv_eq : movedOk w2020.S0.mem c2020.S.known 208 512 24 = true := by heavy_decide
-theorem mv_ai : movedOk w2020.S0.mem c2020.S.known 592 360 72 = true := by heavy_decide
-theorem ww2020 : writesWithin w2020.S0 limMove = true := by heavy_decide
 
 variable [Host] {k : Nat} {c : Call}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →

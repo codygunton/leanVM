@@ -211,6 +211,57 @@ theorem fresh_ro {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {B
     rw [Nat.add_sub_cancel' h14] at h
     exact absurd (List.mem_append_right _ h) hr2
 
+/-- **A leaf into a template whose windows are fresh** (`Fresh2` from region 14; none for a template
+with output `j`'s region only), its writes in `lim`; a byte `A` may have changed is one `B` lets change
+or outer memory (`hcov`): `At2.next_out` with the windows' aliases `al` and the bounds `bd` past the
+spills'. Output `j` (ghost `45`) at the frame's word `176` of the leaf's memory. -/
+theorem win_next_of (hL : Layout c) {it : BitVec 64} {A B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hg : BaseG c it g) (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st) {S : SState}
+    (hm : Match (A.envAt c.k g st.data) S st'.data) {rest : List (Nat × Nat)}
+    {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)}
+    (hrs : B.rs = Serial.baseRs ++ outR :: rest)
+    (hal : B.aliases = outAl :: al) (hbd : B.bounds = Serial.spillAligned ++ bd)
+    (hpc : st'.pc = Host.addrOf (c.k + B.i)) {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 45 ≤ q.1)
+    {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 14 S lim = true)
+    (hcov : ∀ a, InLim (A.envAt c.k g st.data) (A.dirty ++ lim) a →
+      InLim (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data) B.dirty a ∨ Out c a)
+    (h176 : WordAt st'.data.dmem (c.R + 176#64) 8 ((gOf σ (A.envAt c.k g st.data)) 45).toNat)
+    (hfr : Fresh2 c.m0 st'.data (Out c) B (gOf σ (A.envAt c.k g st.data)) 14)
+    (hals : ∀ q ∈ al, q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data) =
+      (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbds : ∀ q ∈ bd,
+      (q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data)).toNat < q.2)
+    (hP : P' (gOf σ (A.envAt c.k g st.data)) st'.data) :
+    At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' (gOf σ (A.envAt c.k g st.data)) st' := by
+  have hg' : BaseG c it (gOf σ (A.envAt c.k g st.data)) := hg.of_gOf hσ fun _ ↦ rfl
+  have hR := regions_of hg' hrs
+  have hb0 : (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).base 0 = c.R - 8#64 :=
+    Env.base_eq (n := 2456) (show (B.regions _)[0]? = _ by rw [hR]; rfl)
+  have hb13 : (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).base 13 =
+      (gOf σ (A.envAt c.k g st.data)) 45 :=
+    Env.base_eq (n := 584) (show (B.regions _)[13]? = _ by rw [hR]; rfl)
+  refine hA.next_out hm hpc hok hfr (fun q hq ↦ ?_)
+    (fun q hq ↦ ?_) (fun a h ↦ h.elim (fun h ↦ (hcov a h).imp id .inr) fun h ↦ False.elim h) hP
+  · rw [hal] at hq
+    rcases List.mem_cons.mp hq with e | hq
+    · subst e
+      show (B.envAt c.k _ st'.data).load 0 (176 + 8) 8 =
+        (B.envAt c.k _ st'.data).base 13 + BitVec.ofInt 64 0
+      rw [frame_load hb0 h176, hb13, ofNat_toNat', show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl,
+        BitVec.add_zero]
+    · exact hals q hq
+  · rw [hbd] at hq
+    rcases List.mem_append.mp hq with hq | hq
+    · have h0 : ∀ r, r < 13 →
+          (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).regions[r]? =
+            (Top.baseRegions c)[r]? := fun r hr ↦ by
+        show (B.regions (gOf σ (A.envAt c.k g st.data)))[r]? = _
+        rw [hR, List.getElem?_append_left (by rw [baseRegions_length]; exact hr)]
+      exact spill_ok hg' hL ((h0 0 (by decide)).trans rfl) ((h0 10 (by decide)).trans rfl)
+        ((h0 11 (by decide)).trans rfl) q hq
+    · exact hbds q hq
+
 /-- **A leaf into a template with read-only windows** `rest` from region 14 (none for a template
 with output `j`'s region only), its writes in `Serial.writable`: `At2.next_out` with the windows
 (`WinOk`), the windows' aliases `al` and the bounds `bd` past the spills'. Output `j` (ghost `45`)
@@ -234,35 +285,11 @@ theorem win_next (hL : Layout c) {it : BitVec 64} {A B : Cut2}
     (hbds : ∀ q ∈ bd,
       (q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt c.k g st.data)) st'.data) :
-    At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' (gOf σ (A.envAt c.k g st.data)) st' := by
-  have hg' : BaseG c it (gOf σ (A.envAt c.k g st.data)) := hg.of_gOf hσ fun _ ↦ rfl
-  have hR := regions_of hg' hrs
-  have hb0 : (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).base 0 = c.R - 8#64 :=
-    Env.base_eq (n := 2456) (show (B.regions _)[0]? = _ by rw [hR]; rfl)
-  have hb13 : (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).base 13 =
-      (gOf σ (A.envAt c.k g st.data)) 45 :=
-    Env.base_eq (n := 584) (show (B.regions _)[13]? = _ by rw [hR]; rfl)
-  refine hA.next_out hm hpc hok (fresh_ro hg' hrs hro hin hborn hW) (fun q hq ↦ ?_)
-    (fun q hq ↦ ?_) (fun a h ↦ (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False)
-      (fun _ _ ↦ rfl) hcov (fun _ h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h)) hP
-  · rw [hal] at hq
-    rcases List.mem_cons.mp hq with e | hq
-    · subst e
-      show (B.envAt c.k _ st'.data).load 0 (176 + 8) 8 =
-        (B.envAt c.k _ st'.data).base 13 + BitVec.ofInt 64 0
-      rw [frame_load hb0 h176, hb13, ofNat_toNat', show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl,
-        BitVec.add_zero]
-    · exact hals q hq
-  · rw [hbd] at hq
-    rcases List.mem_append.mp hq with hq | hq
-    · have h0 : ∀ r, r < 13 →
-          (B.envAt c.k (gOf σ (A.envAt c.k g st.data)) st'.data).regions[r]? =
-            (Top.baseRegions c)[r]? := fun r hr ↦ by
-        show (B.regions (gOf σ (A.envAt c.k g st.data)))[r]? = _
-        rw [hR, List.getElem?_append_left (by rw [baseRegions_length]; exact hr)]
-      exact spill_ok hg' hL ((h0 0 (by decide)).trans rfl) ((h0 10 (by decide)).trans rfl)
-        ((h0 11 (by decide)).trans rfl) q hq
-    · exact hbds q hq
+    At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' (gOf σ (A.envAt c.k g st.data)) st' :=
+  win_next_of hL hg hA hm hrs hal hbd hpc hσ hok
+    (fun a h ↦ (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False) (fun _ _ ↦ rfl) hcov
+      (fun _ h ↦ h) a (.inl h)).elim .inl fun h ↦ False.elim h) h176
+    (fresh_ro (hg.of_gOf hσ fun _ ↦ rfl) hrs hro hin hborn hW) hals hbds hP
 
 end
 

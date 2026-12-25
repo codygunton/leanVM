@@ -5,7 +5,6 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Cuts
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadFacts
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadFacts
 public import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.ByteNorm
 public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.Cuts
@@ -92,15 +91,15 @@ abbrev PushesOk (S : SState) : Prop :=
 /-- The mask's lanes: the byte at the label in each byte. -/
 def maskLanes : List Sym := mkLanes 4 fun _ ↦ rep8 (mkUn .trunc .W8 (.load 1 0 1))
 
-theorem wA_stops : wA.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wA_stops : wA.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem wB_stops : wB.S0.reg .rsp = some (.ptr 0 8) ∧ wB.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem wA_at13 : PushesOk wA.S1 ∧ (∀ w ∈ wA.S1.mem, w.r = 0 ∧ 2208 ≤ w.off ∧ w.off + w.n ≤ 2240) ∧
     wA.S1.reg .rsp = some (.ptr 0 8) ∧ wA.S1.reg .rcx = some idxS ∧
     keeps wA.S1 [.rdx, .rbx, .rbp, .rsi, .r8, .r9, .r12, .r13, .r14, .r15] = true ∧
-    wA.S1.reg .rdi = some (.ptr 1 (-32)) := by heavy_decide
+    wA.S1.reg .rdi = some (.ptr 1 (-32)) := by decide +kernel
 
 theorem wB_memset : colsOk wB.S2 = true ∧
     (∀ w ∈ wB.S2.mem, w.r = 0 ∧ w.off + w.n ≤ 672) ∧
@@ -109,12 +108,12 @@ theorem wB_memset : colsOk wB.S2 = true ∧
     wB.S2.reg .rdx = some (.lit 1536) ∧ wB.S2.reg .rsi = some (.lit 0) ∧
     wB.S2.reg .rbx = some (.load 0 2248 8) ∧ wB.S2.reg .r14 = some (.load 1 0 8) ∧
     wB.S2.reg .r12 = some (.lit 0) ∧ wB.S2.reg .r15 = some (.ptr 0 192) ∧
-    keeps wB.S2 [.rbp, .r13] = true := by heavy_decide
+    keeps wB.S2 [.rbp, .r13] = true := by decide +kernel
 
 theorem wC_head : wC.S0.mem = [] ∧ wC.S0.reg .rsp = some (.ptr 0 8) ∧
     wC.S0.reg .r14 = some (.bin .add .W64 (.lit 480) (.reg .r14)) ∧
     keeps wC.S0 [.rbx, .rbp, .r12, .r13, .r15] = true ∧ wC.S0.vreg .mm0 = some maskLanes := by
-  heavy_decide
+  decide +kernel
 
 end
 

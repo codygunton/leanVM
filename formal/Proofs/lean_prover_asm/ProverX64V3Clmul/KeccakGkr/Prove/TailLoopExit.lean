@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopCopy
-public import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoopRegs
 
 /-!
 # `Witness::prove`'s layer loop: the test and the scratch's drops (x86-64)

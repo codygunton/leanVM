@@ -179,7 +179,8 @@ theorem wDeltaSub_edges :
 
 /-- `wDeltaSub`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wDeltaSub_cov :
-    (cDeltaSub.dirty ++ Serial.writable).all (covered [] [] cDeltaSub cFailA) = true := by
+    (cDeltaSub.dirty ++ Serial.writable).all (covered [] [] cDeltaSub cFailA) = true ∧
+    (cDeltaSub.dirty ++ Serial.writable).all (covered [] [] cDeltaSub cDeltaNext) = true := by
   decide +kernel
 
 /-- The ghosts of `wDeltaNext`'s leaf at `2726` (`cDeltaTest`). -/
@@ -210,6 +211,31 @@ theorem wEnsure_edges :
 theorem wEnsure_cov :
     (cEnsure.dirty ++ Serial.writable).all (covered [] [] cEnsure cLinks0) = true := by
   decide +kernel
+
+/-! ## The leaves without writes -/
+
+theorem wDelta0_mem : wDelta0.S0.mem = [] ∧ wDelta0.S1.mem = [] := by decide +kernel
+
+theorem wDeltaTest_mem : wDeltaTest.S0.mem = [] ∧ wDeltaTest.S1.mem = [] := by decide +kernel
+
+theorem wDeltaGroup_mem : wDeltaGroup.S0.mem = [] ∧ wDeltaGroup.S1.mem = [] := by decide +kernel
+
+theorem wDeltaBucket_mem : wDeltaBucket.S0.mem = [] ∧ wDeltaBucket.S1.mem = [] ∧
+    wDeltaBucket.S3.mem = [] := by decide +kernel
+
+theorem wDeltaPage_mem : wDeltaPage.S0.mem = [] := by decide +kernel
+
+theorem wDeltaCell_mem : wDeltaCell.S0.mem = [] := by decide +kernel
+
+theorem wDeltaSub_mem : wDeltaSub.S0.mem = [] := by decide +kernel
+
+/-- The bucket's `delta` is all that is written. -/
+theorem wDeltaSub_within : writesWithin wDeltaSub.S1 [(14, 44, 48)] = true := by decide +kernel
+
+theorem wDeltaSub_store : ∀ i < 4, findWrite 14 (44 + i) wDeltaSub.S1.mem =
+    some (.bin .sub .W32 (.var 89) (.load 14 40 4), i) := by decide +kernel
+
+theorem wDeltaNext_mem : wDeltaNext.S0.mem = [] := by decide +kernel
 
 end
 

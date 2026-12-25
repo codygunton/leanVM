@@ -316,6 +316,12 @@ theorem w993 : writesWithin wk993.S0 lim0 = true ∧ writesWithin wk993.S1 lim0 
 theorem ok_c1009F : edgeOk2 [] c1009 c1026 12 wk1009.S0 lim0 = true := by
   decide +kernel
 
+/-- `c1026`'s call with `GPow::new`'s result in the frame (808 to 1456); its leaf writes the frame alone. -/
+theorem ok_c1026F :
+    callOk2 [] [] [] c1026 c1052 12 wk1026.S0 lim0 [(0, 808, 1456)] [] = true ∧
+    (c1026.dirty ++ lim0 ++ [(0, 808, 1456)]).all (covered [] (exOf [] []) c1026 c1052) = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

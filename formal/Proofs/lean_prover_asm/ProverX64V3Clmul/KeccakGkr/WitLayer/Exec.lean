@@ -3,7 +3,6 @@ module
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Pool.GPowers.Exec
-public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverX64V3Clmul.Pool.GPowers.Exec
@@ -98,10 +97,10 @@ theorem entry_ok :
     keepsAll wEntry.S1 (.rsi :: .rdx :: savedRegs) = true ∧
     wEntry.S1.reg .rcx = some (.bin .add .W64 (.lit 18446744073709551576) (.load 1 8 8)) ∧
     wEntry.S1.reg .rax = some (.bin .add .W64 (.bin .shl .W64 (.load 1 16 8) (.lit 3))
-      (.bin .mul .W64 (.bin .shl .W64 (.load 1 16 8) (.lit 3)) (.lit 4))) := by heavy_decide
+      (.bin .mul .W64 (.bin .shl .W64 (.load 1 16 8) (.lit 3)) (.lit 4))) := by decide +kernel
 
 theorem test_ok : wTest.S0.reg .rsp = some (.ptr 0 0) ∧ wTest.S0.mem = [] ∧
-    keepsAll wTest.S0 (.rax :: .rcx :: .rsi :: .rdx :: savedRegs) = true := by heavy_decide
+    keepsAll wTest.S0 (.rax :: .rcx :: .rsi :: .rdx :: savedRegs) = true := by decide +kernel
 
 theorem load_ok :
     wLoad.S0.reg .rsp = some (.ptr 0 0) ∧ wLoad.S0.mem = [] ∧
@@ -109,14 +108,14 @@ theorem load_ok :
     wLoad.S0.reg .rcx = some (.bin .add .W64 (.lit 40) (.reg .rcx)) ∧
     wLoad.S0.reg .rax = some (.bin .add .W64 (.lit 18446744073709551576) (.reg .rax)) ∧
     wLoad.S0.reg .rdi = some (.load 1 24 8) ∧ wLoad.S0.reg .r8 = some (.load 1 32 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem found_ok :
     wFound.S0.reg .rsp = some (.ptr 0 0) ∧ wFound.S0.mem = [] ∧
     wFound.S1.reg .rsp = some (.ptr 0 0) ∧ wFound.S1.mem = [] ∧
     wFound.S2.reg .rsp = some (.ptr 0 16) ∧ wFound.S2.mem = [] ∧
     wFound.S2.reg .rax = some (.bin .add .W64 (.load 1 8 8) (.bin .shl .W64 offS (.lit 3))) ∧
-    keepsAll wFound.S2 savedRegs = true := by heavy_decide
+    keepsAll wFound.S2 savedRegs = true := by decide +kernel
 
 theorem pad_ok :
     wPad.S0.reg .rsp = some (.ptr 0 0) ∧ wPad.S0.mem = [] ∧
@@ -124,7 +123,7 @@ theorem pad_ok :
     wPad.S2.reg .rsp = some (.ptr 0 0) ∧ wPad.S2.mem = [] ∧
     wPad.S3.reg .rsp = some (.ptr 0 16) ∧ wPad.S3.mem = [] ∧
     wPad.S3.reg .rax = some (.bin .add .W64 (.load 1 32 8) (.bin .shl .W64 padOffS (.lit 3))) ∧
-    keepsAll wPad.S3 savedRegs = true := by heavy_decide
+    keepsAll wPad.S3 savedRegs = true := by decide +kernel
 
 end
 
