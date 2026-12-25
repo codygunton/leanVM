@@ -19,10 +19,18 @@ hypotheses on the entry state hold at once, at `prove_execution`'s location (`pr
 The runtime is one whose invariant always holds, owning nothing, with no live block; no worker (the fragment does
 not dispatch). The labels (`labelsF`) are `ProverAsm.Witness.Commit`'s (the runtime's GOT slots the 13 words from
 `0`, `TOPOLOGY` at `0x2000`) but for what `layout_of` reads of the image (`LayoutOfImage`): its read-only tables
-(`imgTabs`, `layoutOfRodata` without repeats) from `0x400000`, `0x1000` apart (`OUTPUT_WINDOWS`, the largest, is
-`2592` bytes); `E::ONE` and `E::GEN` at `0x4A0000` and `0x4A0020`; `KECCAK_HEAD` at `0x4A1000` and `JUMP_COLUMNS`
-at `0x4A2000`, each name's address and length; the tables' vtables from `0x4B0000`, `0x40` apart, each `56` zero
-bytes (every function's label is `0`). The memory is the bytes of a list of apart regions (`storeAll`).
+(`imgTabs`, `layoutOfRodata` without repeats, then `value_column`'s jump table) from `0x400000`, `0x1000` apart
+(`OUTPUT_WINDOWS`, the largest, is `2592` bytes); `E::ONE` and `E::GEN` at `0x4A0000` and `0x4A0020`;
+`KECCAK_HEAD` at `0x4A1000` and `JUMP_COLUMNS` at `0x4A2000`, each name's address and length; `DEREF_COLUMNS`,
+`SET_COLUMNS`, `ARITH_COLUMNS` and `TOWER_LANES` from `0x4A4000`, `0x1000` apart; `stack_offsets`' constant pools
+from `0x4A8000`, `0x40` apart, their words; the tables' vtables from `0x4B0000`, `0x40` apart, each `56` zero bytes
+(every function's label is `0`, so `ValueColumnJtElf` holds by computation). The memory is the bytes of a list of
+apart regions (`storeAll`).
+
+**Synthetic nonvacuity only.** These labels and this memory are made up here, not the pinned image's: the witness
+shows that `LayoutOfFragPre` (with `LayoutOfImage`) can hold of some image, not that the linked prover's image
+meets it. No claim may rest on it as evidence about the pinned image. The pinned image's producer (the linked
+ELF's labels and read-only bytes meeting `LayoutOfImage`) is open, with the linked-host checks (F2).
 -/
 
 @[expose] public section
@@ -37,14 +45,25 @@ open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of map
   regionsApart_of OffStackD rt w z gotSlots_at gotWords_of gotApart_at wordOf_at staticLay statics_in
   sharedApart_regions)
 open ProverAsm.Witness.LayoutBuild (length_ws usz_ws wordAt_z)
-open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs E_toBytes_length)
+open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs E_toBytes_length valueColumnRodata
+  valueColumnJtLabel ValueColumnJtElf)
+open ProverAsm.Bus.X64.LayoutOf.StackOffsets (PoolsAt poolWords labelAddr stackOffsetsGot)
 
 set_option maxRecDepth 100000
 
 /-! ## The labels -/
 
-/-- What `layout_of` reads as bytes, each label once. -/
-def imgTabs : List (Label × List UInt8) := layoutOfRodata.eraseDups
+/-- What `layout_of` reads as bytes with labels of their own, each label once. -/
+def imgTabs0 : List (Label × List UInt8) := layoutOfRodata.eraseDups
+
+/-- The tables' labels: `imgTabs0`'s, then `value_column`'s jump table's. -/
+def imgLabs : List Label := imgTabs0.map (·.1) ++ [valueColumnJtLabel]
+
+/-- `stack_offsets`' constant pools' labels. -/
+def poolLabs : List Label := poolWords.map (·.1)
+
+/-- The four slice tables of `flushes_deref`, `flushes_set` and `flushes_arith`. -/
+def refLabs : List Label := [derefColumnsLabel, setColumnsLabel, arithColumnsLabel, towerLanesLabel]
 
 /-- The tables' vtables' labels. -/
 def tableVtLabelsF : List Label :=
@@ -53,8 +72,10 @@ def tableVtLabelsF : List Label :=
 /-- `ProverAsm.Witness.Commit`'s labels, but for what `layout_of` reads of the image (see the module's
 docstring). -/
 @[irreducible] def labF (l : Label) : Int64 :=
-    if l ∈ imgTabs.map (·.1) then Int64.ofNat (0x400000 + 0x1000 * (imgTabs.map (·.1)).idxOf l)
+    if l ∈ imgLabs then Int64.ofNat (0x400000 + 0x1000 * imgLabs.idxOf l)
     else if l ∈ tableVtLabelsF then Int64.ofNat (0x4B0000 + 0x40 * tableVtLabelsF.idxOf l)
+    else if l ∈ poolLabs then Int64.ofNat (0x4A8000 + 0x40 * poolLabs.idxOf l)
+    else if l ∈ refLabs then Int64.ofNat (0x4A4000 + 0x1000 * refLabs.idxOf l)
     else if l = oneLabel then 0x4A0000
     else if l = genLabel then 0x4A0020
     else if l = keccakHeadLabel then 0x4A1000
@@ -64,6 +85,9 @@ docstring). -/
 /-- The labels: `labF`, irreducible so that elaboration never evaluates it (the kernel's checks do). -/
 instance (priority := high) labelsF : Kraken.Labels where
   label? l := some (labF l)
+
+/-- The tables `layout_of` reads as bytes, `value_column`'s jump table last (its bytes depend on the labels). -/
+def imgTabs : List (Label × List UInt8) := imgTabs0 ++ valueColumnRodata
 
 theorem gotAddr_F : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
   decide +kernel
@@ -76,6 +100,38 @@ theorem addr_panic : addrOf globalPanicCountLabel = (0x6008 : BitVec 64) := by d
 
 /-- Every table of `layoutOfRodata` is one of `imgTabs`. -/
 theorem imgTabs_all : ∀ t ∈ layoutOfRodata, t ∈ imgTabs := by decide +kernel
+
+/-- `value_column`'s jump table is one of `imgTabs`. -/
+theorem imgTabs_vc : ∀ t ∈ valueColumnRodata, t ∈ imgTabs := by decide +kernel
+
+/-- Pool `i` at `0x4A8000 + 0x40 i`, at most four words. -/
+theorem pool_ok : ∀ i (h : i < poolWords.length),
+    labelAddr poolWords[i].1 = BitVec.ofNat 64 (0x4A8000 + 0x40 * i) ∧ i < 5 ∧ poolWords[i].2.length ≤ 4 := by
+  decide +kernel
+
+theorem pool_lt : ∀ p ∈ poolWords, ∀ x ∈ p.2, x < 2 ^ 64 := by decide
+
+theorem pool_got : ∀ l ∈ stackOffsetsGot, (gotAddr l).toNat + 8 ≤ 104 := by decide +kernel
+
+theorem pools_apart : poolWords.Pairwise fun p q ↦
+    Apart (labelAddr p.1) (8 * p.2.length) (labelAddr q.1) (8 * q.2.length) := by
+  unfold Apart
+  decide +kernel
+
+theorem pool_align : (labelAddr ".LCPI1167_0").toNat % 32 = 0 := by decide +kernel
+
+theorem addr_dc : addrOf derefColumnsLabel = BitVec.ofNat 64 0x4A4000 := by decide +kernel
+theorem addr_sc : addrOf setColumnsLabel = BitVec.ofNat 64 0x4A5000 := by decide +kernel
+theorem addr_ac : addrOf arithColumnsLabel = BitVec.ofNat 64 0x4A6000 := by decide +kernel
+theorem addr_tl : addrOf towerLanesLabel = BitVec.ofNat 64 0x4A7000 := by decide +kernel
+
+theorem vcElfL : ValueColumnJtElf := by
+  unfold ValueColumnJtElf
+  decide +kernel
+
+theorem khEndL :
+    (Kraken.label! keccakHeadLabel).toBitVec.toNat + 16 * (strRefs keccakHeadNames).length < 2 ^ 64 := by
+  decide +kernel
 
 /-- Table `i` at `0x400000 + 0x1000 i`, at most `0x1000` bytes, aligned. -/
 theorem tab_ok : ∀ i (h : i < imgTabs.length),
@@ -157,13 +213,21 @@ def entsLit : List Ent := [
   (0x4A0000, 24, (ProverAsm.Model.Layout.Verifier.eNew 1 0 0).toBytes),
   (0x4A0020, 24, ProverAsm.Model.Layout.Verifier.eGen.toBytes),
   (0x4A1000, 16 * keccakHeadNames.length, (refWs (strRefs keccakHeadNames)).flatMap w),
-  (0x4A2000, 16 * jumpColumnNames.length, (refWs (strRefs jumpColumnNames)).flatMap w)]
+  (0x4A2000, 16 * jumpColumnNames.length, (refWs (strRefs jumpColumnNames)).flatMap w),
+  (0x4A4000, 16 * derefColumnNames.length, (refWs (strRefs derefColumnNames)).flatMap w),
+  (0x4A5000, 16 * setColumnNames.length, (refWs (strRefs setColumnNames)).flatMap w),
+  (0x4A6000, 16 * arithColumnNames.length, (refWs (strRefs arithColumnNames)).flatMap w),
+  (0x4A7000, 16 * towerLanesSlices.length,
+    (refWs (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16))).flatMap w)]
 
-/-- The regions: `entsLit`, the tables' vtables, the read-only tables. -/
+/-- The regions: `entsLit`, the tables' vtables, the read-only tables, `stack_offsets`' constant pools. -/
 def entsL : List Ent := entsLit ++
   (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x4B0000 + 0x40 * j), 56, z 56)) ++
-  (List.range imgTabs.length).map fun i ↦
-    (BitVec.ofNat 64 (0x400000 + 0x1000 * i), (imgTabs.getD i default).2.length, (imgTabs.getD i default).2)
+  (List.range imgTabs.length).map (fun i ↦
+    (BitVec.ofNat 64 (0x400000 + 0x1000 * i), (imgTabs.getD i default).2.length, (imgTabs.getD i default).2)) ++
+  (List.range poolWords.length).map fun i ↦
+    (BitVec.ofNat 64 (0x4A8000 + 0x40 * i), 8 * (poolWords.getD i default).2.length,
+      (poolWords.getD i default).2.flatMap w)
 
 theorem layOkL : LayOk (entsL.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -176,17 +240,25 @@ theorem holdIn {e : Ent} (he : e ∈ entsL) : HoldsAt dmL e.1 e.2.2 := by
   unfold dmL; exact holdsAt_storeAll entsL {} entsL_len layOkL e he
 
 theorem holdL (i : Nat) (h : i < entsLit.length) : HoldsAt dmL entsLit[i].1 entsLit[i].2.2 :=
-  holdIn (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem h)))
+  holdIn (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem h))))
 
 theorem tabHold (i : Nat) (hi : i < imgTabs.length) :
     HoldsAt dmL (BitVec.ofNat 64 (0x400000 + 0x1000 * i)) imgTabs[i].2 := by
   have h : HoldsAt dmL (BitVec.ofNat 64 (0x400000 + 0x1000 * i)) (imgTabs.getD i default).2 :=
-    holdIn (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
+    holdIn (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)))
   have hg : imgTabs.getD i default = imgTabs[i] := by simp [List.getD_eq_getElem?_getD, hi]
   rwa [hg] at h
 
 theorem vtHold (j : Nat) (hj : j < 5) : HoldsAt dmL (BitVec.ofNat 64 (0x4B0000 + 0x40 * j)) (z 56) :=
-  holdIn (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)))
+  holdIn (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))
+
+theorem poolHold (i : Nat) (hi : i < poolWords.length) :
+    HoldsAt dmL (BitVec.ofNat 64 (0x4A8000 + 0x40 * i)) (poolWords[i].2.flatMap w) := by
+  have h : HoldsAt dmL (BitVec.ofNat 64 (0x4A8000 + 0x40 * i)) ((poolWords.getD i default).2.flatMap w) :=
+    holdIn (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
+  have hg : poolWords.getD i default = poolWords[i] := by simp [List.getD_eq_getElem?_getD, hi]
+  rwa [hg] at h
 
 /-- The entry state of the `layout_of` fragment: `program` in RSI, the result in R14. -/
 def sL : MachineData :=
@@ -220,29 +292,27 @@ theorem toNat_img {i : Nat} (hi : i < 0x800) :
     (BitVec.ofNat 64 (0x400000 + 0x1000 * i)).toNat = 0x400000 + 0x1000 * i := by
   rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
 
-/-- A slice table at `a`, of the names `names`, held at `a`. -/
-theorem refTableL {l : Label} {names : List (Label × List UInt8)} {A : Nat} (ha : addrOf l = BitVec.ofNat 64 A)
-    (hA : A + 16 * names.length ≤ 0x500000) (hA0 : 0x400000 ≤ A) (hA8 : A % 8 = 0)
-    (hh : HoldsAt dmL (BitVec.ofNat 64 A) ((refWs (strRefs names)).flatMap w))
-    (hlen : ∀ r ∈ strRefs names, r.2 < 2 ^ 64) :
-    RefTableAt σL 0 l (strRefs names) sL := by
+/-- A slice table at `a`, of the slices `refs`, held at `a`. -/
+theorem refTableL {l : Label} {refs : List (Label × Nat)} {A : Nat} (ha : addrOf l = BitVec.ofNat 64 A)
+    (hA : A + 16 * refs.length ≤ 0x500000) (hA0 : 0x400000 ≤ A) (hA8 : A % 8 = 0)
+    (hh : HoldsAt dmL (BitVec.ofNat 64 A) ((refWs refs).flatMap w))
+    (hlen : ∀ r ∈ refs, r.2 < 2 ^ 64) :
+    RefTableAt σL 0 l refs sL := by
   have hn : (BitVec.ofNat 64 A).toNat = A := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  have hl : ((refWs (strRefs names)).flatMap w).length = 16 * (strRefs names).length := by
+  have hl : ((refWs refs).flatMap w).length = 16 * refs.length := by
     rw [length_ws, length_refWs]; omega
-  have hsl : (strRefs names).length = names.length := by simp [strRefs]
-  show RefTableAt σL 0 l (strRefs names) sL
   unfold RefTableAt
   rw [show (Kraken.label! l).toBitVec = addrOf l from rfl, ha]
   refine ⟨⟨mapped_of hh _ (by rw [hl]), ?_, ?_⟩, by rw [hn]; exact hA8, fun _ _ h ↦ h, fun i hi ↦ ?_⟩
-  · unfold NoWrap; rw [hn, hsl]; omega
-  · unfold Apart stackOf; rw [hn, rsp_sL, hsl]
+  · unfold NoWrap; rw [hn]; omega
+  · unfold Apart stackOf; rw [hn, rsp_sL]
     have h0 : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
     rw [h0]; omega
-  · obtain ⟨g1, g2⟩ := refWs_get (strRefs names) i hi
+  · obtain ⟨g1, g2⟩ := refWs_get refs i hi
     obtain ⟨h1, e1⟩ := List.getElem?_eq_some_iff.1 g1
     obtain ⟨h2, e2⟩ := List.getElem?_eq_some_iff.1 g2
-    have hlt := (addrOf (strRefs names)[i].1).isLt
-    have hr2 : (strRefs names)[i].2 < 2 ^ 64 := hlen _ (List.getElem_mem hi)
+    have hlt := (addrOf refs[i].1).isLt
+    have hr2 : refs[i].2 < 2 ^ 64 := hlen _ (List.getElem_mem hi)
     exact ⟨usz_ws hh (2 * i) _ h1 (by rw [show 8 * (2 * i) = 16 * i by omega]) e1 hlt,
       usz_ws hh (2 * i + 1) _ h2 (by rw [show 8 * (2 * i + 1) = 16 * i + 8 by omega]) e2 hr2⟩
 
@@ -264,9 +334,9 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
   have hrows : proveLayoutOfLoc.rowsArg sL = 0x1001E0 := by
     simp only [proveLayoutOfLoc, frameAt, off, rsp_sL]; decide
   rw [hlay, hrows]
-  refine ⟨fun t ht ↦ ?_, fun _ _ _ _ h ↦ h, fun c hc ↦ ?_, ?_, ?_, fun v hv ↦ ?_, fun v hv ↦ ?_⟩
-  · -- a table: at `0x400000 + 0x1000 i`
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (imgTabs_all t ht)
+  -- a table: at `0x400000 + 0x1000 i`
+  have htabL : ∀ t ∈ imgTabs, TableAt sL 0 t := fun t ht ↦ by
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
     obtain ⟨ha, hi8, hlen, hal⟩ := tab_ok i hi
     have hh := tabHold i hi
     have hn := toNat_img hi8
@@ -276,6 +346,13 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
     · unfold Apart stackOf; rw [hn, rsp_sL]
       have : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
       rw [this]; omega
+  refine ⟨fun t ht ↦ htabL t (imgTabs_all t ht), fun _ _ _ _ h ↦ h, fun c hc ↦ ?_, ?_, ?_, fun v hv ↦ ?_,
+    fun v hv ↦ ?_, fun t ht ↦ htabL t (imgTabs_vc t ht), fun _ _ _ _ h ↦ h, vcElfL,
+    refTableL addr_dc (by decide) (by decide) (by decide) (holdL 9 (by decide)) (by decide +kernel),
+    refTableL addr_sc (by decide) (by decide) (by decide) (holdL 10 (by decide)) (by decide +kernel),
+    refTableL addr_ac (by decide) (by decide) (by decide) (holdL 11 (by decide)) (by decide +kernel),
+    refTableL addr_tl (by decide) (by decide) (by decide) (holdL 12 (by decide)) (by decide +kernel), khEndL,
+    fun p hp ↦ ?_, pools_apart, pool_align⟩
   · -- `E::ONE` and `E::GEN`
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     have e1 : (0x100980 : BitVec 64).toNat = 0x100980 := rfl
@@ -321,6 +398,25 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
     unfold Apart; rw [hn, rsp_sL]
     have : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
     rw [this]; omega
+  · -- a constant pool: at `0x4A8000 + 0x40 i`, its words
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+    obtain ⟨ha, hi5, hlen⟩ := pool_ok i hi
+    have hh := poolHold i hi
+    have hn : (BitVec.ofNat 64 (0x4A8000 + 0x40 * i)).toNat = 0x4A8000 + 0x40 * i := by
+      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+    have e1 : (0x100980 : BitVec 64).toNat = 0x100980 := rfl
+    have e2 : (0x1001E0 : BitVec 64).toNat = 0x1001E0 := rfl
+    rw [ha]
+    refine ⟨⟨by unfold NoWrap; rw [hn]; omega, fun j hj ↦ usz_ws hh j _ hj rfl rfl
+        (pool_lt _ (List.getElem_mem hi) _ (List.getElem_mem hj))⟩,
+      ⟨by unfold NoWrap; rw [hn]; omega, ?_⟩, fun r hr ↦ ?_, fun l hl ↦ ?_, fun _ _ h ↦ h⟩
+    · unfold Apart; rw [hn, rsp_sL]
+      have : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
+      rw [this]; omega
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl <;> (unfold Apart; rw [hn]; simp only [e1, e2]; omega)
+    · have := pool_got l hl
+      unfold Apart; rw [hn]; omega
 
 /-- What `layout_of` reads of the image is apart from the frame and its callees' return slot. -/
 theorem imageApartL : RegionsApart layoutOfImageRegions [(rspOf sL - BitVec.ofNat 64 8, 2888 + 8)] := by

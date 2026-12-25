@@ -585,8 +585,8 @@ theorem regionsRo_of (m : MachineData) (S : Nat) (rs ts : List (BitVec 64 × Nat
     (h4 : ∀ r ∈ rs ++ ts, 104 ≤ r.1.toNat) :
     RegionsRo σ m S rs ts :=
   ⟨regions_of m S rs (fun r hr ↦ h1 r (List.mem_append_left _ hr)) h2 fun r hr ↦ h4 r (List.mem_append_left _ hr),
-    fun t ht ↦ (regions_of m S [t] (fun r hr ↦ List.mem_singleton.mp hr ▸ h1 t (List.mem_append_right _ ht))
-      (List.pairwise_singleton _ _) fun r hr ↦ List.mem_singleton.mp hr ▸ h4 t (List.mem_append_right _ ht)).1 t
+    fun t ht ↦ (regions_of m S [t] (fun _r hr ↦ List.mem_singleton.mp hr ▸ h1 t (List.mem_append_right _ ht))
+      (List.pairwise_singleton _ _) fun _r hr ↦ List.mem_singleton.mp hr ▸ h4 t (List.mem_append_right _ ht)).1 t
       List.mem_cons_self,
     h3⟩
 
@@ -1699,6 +1699,7 @@ theorem transformPre_table_window [Kraken.Labels] {exe : Executable} {rt' : Runt
   have hap := hR.cross ht (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
   rw [hw] at hap
   unfold Apart at hap
+  dsimp only at hap
   omega
 
 end ProverAsm.Witness.Pooled

@@ -54,10 +54,10 @@ theorem tab_facts (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
     List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)
   have h1 := arg_apart h hS (List.mem_append_right _ hro) (by simp [hl])
   have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
-  obtain ⟨-, -, -, -, htab, -, -, -, -, -, -, ⟨-, hpw⟩, -⟩ := h
+  obtain ⟨-, -, -, -, htab, -, -, -, -, -, -, ⟨-, hro'⟩, -⟩ := h
   have hps : (openRingLoc.ps m0, proverStateBytes) ∈ openRingLoc.regions b point sHat m0 :=
     by simp [RingLoc.regions, RingLoc.args]
-  have h3 := (List.pairwise_append.mp hpw).2.2 _ hps _ hro
+  have h3 := (hro' _ hro).2 _ hps
   obtain ⟨⟨hby, halg⟩, ⟨hmap, hnw, -⟩⟩ := htab t ht
   rw [hl] at h1 h3 hmap hnw
   rw [hal] at halg

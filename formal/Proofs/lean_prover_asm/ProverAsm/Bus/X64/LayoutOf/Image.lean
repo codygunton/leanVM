@@ -19,7 +19,9 @@ namespace ProverAsm.Bus.X64.LayoutOf
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Callees
-open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs rsp_sub E_toBytes_length tablesAt_below)
+open ProverAsm.Bus.X64.LayoutTables (ConstsAt RefTableAt strRefs rsp_sub E_toBytes_length tablesAt_below
+  valueColumnRodata)
+open ProverAsm.Bus.X64.LayoutOf.StackOffsets (PoolsAt poolWords labelAddr)
 
 section
 variable [Kraken.Labels]
@@ -44,11 +46,12 @@ theorem inImage {a : BitVec 64} {len i : Nat} (hm : (a, len) ∈ layoutOfImageRe
 
 theorem mem_tables {t : Label × List UInt8} (ht : t ∈ layoutOfRodata) :
     ((Kraken.label! t.1).toBitVec, t.2.length) ∈ layoutOfImageRegions :=
-  List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem ht))
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem ht)))
 
 theorem mem_vtables {v : Label × Nat} (hv : v ∈ Statement.Build.X64.tableVtableSizes) :
     (addrOf v.1, v.2) ∈ layoutOfImageRegions :=
-  List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun v ↦ (addrOf v.1, v.2)) hv))
+  List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map_of_mem (f := fun v ↦ (addrOf v.1, v.2)) hv)))
 
 omit [Kraken.Labels] in
 /-- Each of `tables()`' vtables is one of the five, 56 bytes. -/
@@ -59,7 +62,53 @@ theorem mem_tail {r : BitVec 64 × Nat}
     (hr : r ∈ [(addrOf oneLabel, 24), (addrOf genLabel, 24), (addrOf keccakHeadLabel, 16 * keccakHeadNames.length),
       (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)]) :
     r ∈ layoutOfImageRegions :=
-  List.mem_append_right _ hr
+  List.mem_append_left _ (List.mem_append_right _ hr)
+
+theorem mem_vc {t : Label × List UInt8} (ht : t ∈ valueColumnRodata) :
+    ((Kraken.label! t.1).toBitVec, t.2.length) ∈ layoutOfImageRegions :=
+  List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem ht)))
+
+theorem mem_refs {r : BitVec 64 × Nat}
+    (hr : r ∈ [(addrOf derefColumnsLabel, 16 * derefColumnNames.length),
+      (addrOf setColumnsLabel, 16 * setColumnNames.length), (addrOf arithColumnsLabel, 16 * arithColumnNames.length),
+      (addrOf towerLanesLabel, 16 * towerLanesSlices.length)]) :
+    r ∈ layoutOfImageRegions :=
+  List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hr))
+
+theorem mem_pools {p : Label × List Nat} (hp : p ∈ poolWords) :
+    (labelAddr p.1, 8 * p.2.length) ∈ layoutOfImageRegions :=
+  List.mem_append_right _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun p : Label × List Nat ↦ (labelAddr p.1, 8 * p.2.length)) hp))
+
+omit [Kraken.Labels] in
+/-- A byte of words is data memory. -/
+theorem usizesAt_isSome {d : DataMem} {a : BitVec 64} {ns : List Nat} (h : ProverAsm.Statement.Whir.UsizesAt d a ns)
+    {i : Nat} (hi : i < 8 * ns.length) : (d.get? (a + BitVec.ofNat 64 i)).isSome := by
+  have hb := (h.2 (i / 8) (by omega)).2 (i % 8) (by simp [NativeRustc.length_wordBytes]; omega)
+  rw [off, NativeRustcX64.Sym.addr_add, show 8 * (i / 8) + i % 8 = i by omega] at hb
+  rw [hb]
+  rfl
+
+/-- **`stack_offsets`' constant pools at a callee**, `n` bytes further down the stack with `S' + n ≤ S` bytes, their
+bytes as at `m`, the runtime owning none of their bytes it did not own, the areas some of `m`'s. -/
+theorem poolsAt_callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : List (BitVec 64 × Nat)} {m m' : MachineData}
+    (h : PoolsAt σ S areas m) (hS : S ≤ (rspOf m).toNat) (hn : S' + n ≤ S)
+    (hrsp : rspOf m' = rspOf m - BitVec.ofNat 64 n)
+    (hsame : ∀ p ∈ poolWords, ∀ i < 8 * p.2.length,
+      m'.dmem.get? (labelAddr p.1 + BitVec.ofNat 64 i) = m.dmem.get? (labelAddr p.1 + BitVec.ofNat 64 i))
+    (hown : ∀ p, (m.dmem.get? p).isSome → ¬ σ.own p → ¬ σ'.own p) (hareas : ∀ r ∈ areas', r ∈ areas) :
+    PoolsAt σ' S' areas' m' := by
+  obtain ⟨hp, hpw, hal⟩ := h
+  refine ⟨fun p hpm => ?_, hpw, hal⟩
+  obtain ⟨hu, ⟨hnw, hap⟩, har, hgot, hno⟩ := hp p hpm
+  refine ⟨⟨hu.1, fun i hi => ⟨(hu.2 i hi).1, fun t ht => ?_⟩⟩,
+    ⟨hnw, apart_below hap hS hn hrsp⟩, fun a ha => har a (hareas a ha), hgot,
+    fun i hi => hown _ (usizesAt_isSome hu hi) (hno i hi)⟩
+  have ht8 : t < 8 := by simpa [NativeRustc.length_wordBytes] using ht
+  have he : off (labelAddr p.1) (8 * i) + BitVec.ofNat 64 t = labelAddr p.1 + BitVec.ofNat 64 (8 * i + t) := by
+    rw [off, NativeRustcX64.Sym.addr_add]
+  rw [he, hsame p hpm _ (by omega), ← he]
+  exact (hu.2 i hi).2 t ht
 
 /-- **A slice table at a callee**, `n` bytes further down the stack with `S' + n ≤ S` bytes, its bytes as at `m`, the
 runtime owning none of its mapped bytes it did not own. -/
@@ -92,7 +141,7 @@ theorem LayoutOfImage.callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : L
     (hsame : ∀ p, InRegions layoutOfImageRegions p → m'.dmem.get? p = m.dmem.get? p)
     (hown : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hareas : ∀ r ∈ areas', r ∈ areas) :
     LayoutOfImage σ' S' areas' m' := by
-  obtain ⟨htab, hnot, hcon, hkh, hjc, hvt, hvo⟩ := h
+  obtain ⟨htab, hnot, hcon, hkh, hjc, hvt, hvo, hvc, hvcn, helf, hdr, hst, har, htl, hkhb, hpools⟩ := h
   -- a byte of the image mapped at `m` is none of the runtime's at `m'`
   have hown' : ∀ p, (m.dmem.get? p).isSome → ¬ σ.own p → ¬ σ'.own p := fun p hs hno ho =>
     (hown p ho).elim hno fun hu => by rw [Option.isNone_iff_eq_none.mp hu] at hs; cases hs
@@ -100,7 +149,18 @@ theorem LayoutOfImage.callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : L
       (m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome := fun t ht i hi =>
     (htab t ht).2.1 i hi
   refine ⟨tablesAt_below htab hS hn hrsp fun t ht i hi => hsame _ (inImage (mem_tables ht) hi),
-    fun t ht i hi => hown' _ (hmapT t ht i hi) (hnot t ht i hi), ?_, ?_, ?_, ?_, ?_⟩
+    fun t ht i hi => hown' _ (hmapT t ht i hi) (hnot t ht i hi), ?_, ?_, ?_, ?_, ?_,
+    tablesAt_below hvc hS hn hrsp fun t ht i hi => hsame _ (inImage (mem_vc ht) hi),
+    fun t ht i hi => hown' _ ((hvc t ht).2.1 i hi) (hvcn t ht i hi), helf,
+    refTable_callee hdr hS hn hrsp (fun i hi => hsame _ (inImage (mem_refs List.mem_cons_self)
+      (by simpa [strRefs] using hi))) hown',
+    refTable_callee hst hS hn hrsp (fun i hi => hsame _ (inImage (mem_refs (List.mem_cons_of_mem _
+      List.mem_cons_self)) (by simpa [strRefs] using hi))) hown',
+    refTable_callee har hS hn hrsp (fun i hi => hsame _ (inImage (mem_refs (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self))) (by simpa [strRefs] using hi))) hown',
+    refTable_callee htl hS hn hrsp (fun i hi => hsame _ (inImage (mem_refs (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))) (by simpa using hi))) hown',
+    hkhb, poolsAt_callee hpools hS hn hrsp (fun p hp i hi => hsame _ (inImage (mem_pools hp) hi)) hown' hareas⟩
   · -- `tables()`' constants
     intro c hc
     obtain ⟨⟨hnw, hby⟩, hoff, hap, hno⟩ := hcon c hc

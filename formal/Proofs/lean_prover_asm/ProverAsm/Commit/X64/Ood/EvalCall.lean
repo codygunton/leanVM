@@ -131,7 +131,7 @@ theorem it_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   simp only [List.mem_append] at hr
   rcases hr with ((hr | hr) | hr) | hr
   · exact h1 r (List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_singleton_self _)
-  · exact hR.cross hr hIT
+  · exact hR.cross (r := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) hr hIT
   · exact h1 r (List.mem_append_left _ (List.mem_append_right _ hr)) _ (List.mem_singleton_self _)
   · exact h1 r (List.mem_append_right _ hr) _ (List.mem_singleton_self _)
 
