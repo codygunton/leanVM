@@ -260,7 +260,7 @@ def layoutOfTables : List (Label × List UInt8) :=
 
 /-! ## What the tables' fills and paddings read -/
 
-/-- `verifier::field::clmul`'s constants (`.LCPI1155_*`, assembly lines 423612 to 423709), which the fills' `F64`
+/-- `verifier::field::clmul`'s constants (`.LCPI1155_*`, assembly lines 423612 to 423710), which the fills' `F64`
 products call it for: the byte reversal and nibble masks of its table lookups and the four 2-bit masks of its
 interleaved products. -/
 def clmulTables : List (Label × List UInt8) :=
