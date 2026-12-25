@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Mutation tests of `rodata-closure.py --check` on the pinned assembly and the output of `dump-tables`.
+
+Usage: rodata-closure-test.py ASM DUMP
+
+Each case changes one input (the assembly, the dump or `rodata-contracts.json`), runs the check with
+`--fail-on-missing` and expects its exit status and a phrase of its report. The cases:
+
+* the base inputs pass;
+* jump tables: a Lean target changed, a Lean target dropped, an extra, a missing, a foreign and a reordered assembly entry,
+  a table twice in the assembly, a Lean target outside the table's function, a directive-index target that is not a
+  label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
+  `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
+* table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
+* `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`): `place_value` clean,
+  `segments::run` not clean, then clean without `assumes` (its callees' labels missing), with its callees assumed but no
+  entries (MISSING), with entries not clean (OUT OF SCOPE), with clean entries that fail (FAILING); and the rule on
+  synthetic results (covered, a cycle).
+"""
+
+import contextlib
+import copy
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("rodata_closure", os.path.join(HERE, "rodata-closure.py"))
+rc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rc)
+
+with open(os.path.join(HERE, "rodata-contracts.json"), encoding="utf-8") as f:
+    CFG = json.load(f)
+
+
+def check(asm, cfg: dict, dump: list[str] | None) -> tuple[int, str]:
+    """The check's exit status and report (stdout and stderr) on `asm` (an `Asm`), `cfg` and the dump's lines."""
+    with tempfile.TemporaryDirectory() as d:
+        cp = os.path.join(d, "contracts.json")
+        with open(cp, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            lean = rc.Lean(rc.DEFAULT_LEAN)
+            if dump is not None:
+                dp = os.path.join(d, "tables.tsv")
+                with open(dp, "w", encoding="utf-8") as f:
+                    f.write("\n".join(dump) + "\n")
+                lean.load_dump(dp)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = rc.mode_check(asm, lean, cp, None, False, True)
+        except SystemExit as e:
+            return 1, out.getvalue() + err.getvalue() + str(e)
+        return code, out.getvalue() + err.getvalue()
+
+
+def asm_with(lines: list[str], d: str):
+    p = os.path.join(d, "mutated.s")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return rc.Asm(p)
+
+
+def jt_line(dump: list[str], label: str, src_part: str = "") -> int:
+    return next(i for i, ln in enumerate(dump) if ln.startswith("@jt\t") and ln.split("\t")[2] == label
+                and src_part in ln.split("\t")[1])
+
+
+def set_targets(dump: list[str], label: str, f) -> list[str]:
+    out = list(dump)
+    i = jt_line(out, label)
+    tag, src, lab, _, ts = out[i].split("\t")
+    new = f(ts.split(" "))
+    out[i] = "\t".join([tag, src, lab, str(len(new)), " ".join(new)])
+    return out
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    asm_path, dump_path = sys.argv[1:]
+    with open(asm_path, encoding="utf-8", errors="replace") as f:
+        text = f.read().split("\n")
+    with open(dump_path, encoding="utf-8") as f:
+        dump = [ln for ln in f.read().split("\n") if ln]
+    asm = rc.Asm(asm_path)
+    results: list[tuple[str, bool, str]] = []
+
+    def case(name: str, got: tuple[int, str], rc_want: int, phrase: str | None = None) -> str:
+        code, rep = got
+        ok = code == rc_want and (phrase is None or phrase in rep)
+        results.append((name, ok, f"rc {code}, want {rc_want}" + (f", phrase {phrase!r}" if phrase else "")))
+        return rep
+
+    def no_jt(label):
+        c = copy.deepcopy(CFG)
+        c["jump_tables"] = [t for t in c["jump_tables"] if t["label"] != label]
+        return c
+
+    case("base", check(asm, CFG, dump), 0)
+
+    # Jump tables: the Lean's side (the dump).
+    case("Lean: .LJTI11_0's last target to block 9",
+         check(asm, CFG, set_targets(dump, ".LJTI11_0", lambda ts: ts[:-1] + [".LIsaRHintHashMap_9"])), 1,
+         "different targets")
+    case("Lean: .LJTI11_0 with 15 targets", check(asm, CFG, set_targets(dump, ".LJTI11_0", lambda ts: ts[:-1])), 1,
+         "extra entries")
+    case("Lean: a .LJTI12_0 target in another function",
+         check(asm, CFG, set_targets(dump, ".LJTI12_0", lambda ts: [".LIsaRHintHashMap_2"] + ts[1:])), 1,
+         "not blocks of function 12")
+    case("Lean: a .LJTI20_0 directive-index target that is not a label",
+         check(asm, CFG, set_targets(dump, ".LJTI20_0", lambda ts: ["?directive13"] + ts[1:])), 1,
+         "not blocks of function 20")
+    case("Lean: a .LJTI label named with no table",
+         check(asm, CFG, dump + ["@jtlabel\t.LJTI77_0\tFixture.decl"]), 1,
+         "`.LJTI77_0`: named by `Fixture.decl`")
+    gone = [ln for ln in dump if not (ln.startswith("@jt\t") and ln.split("\t")[2] == ".LJTI506_0")]
+    case("Lean: .LJTI506_0's hypothesis gone, its label still named", check(asm, CFG, gone), 1,
+         "`.LJTI506_0`: named by")
+    case("Lean drift: .LJTI506_0 no longer stated, the config still lists it", check(asm, CFG, gone), 1,
+         "config `jump_tables` `.LJTI506_0`: no jump-table hypothesis")
+
+    # Jump tables: the assembly's side.
+    with tempfile.TemporaryDirectory() as d:
+        i11 = text.index(".LJTI11_0:")
+        i18 = text.index(".LJTI18_0:")
+        mut = text[:i11 + 17] + ["\t.long\t.LBB11_11-.LJTI11_0"] + text[i11 + 17:]
+        case("asm: a 17th .LJTI11_0 entry", check(asm_with(mut, d), CFG, dump), 1, "extra entries")
+        mut = text[:i11 + 16] + text[i11 + 17:]
+        case("asm: .LJTI11_0's last entry missing", check(asm_with(mut, d), CFG, dump), 1, "entries missing")
+        mut = list(text)
+        mut[i11 + 1] = "\t.long\t.LBB12_8-.LJTI11_0"
+        case("asm: a .LJTI11_0 entry in another function", check(asm_with(mut, d), CFG, dump), 1,
+             "different targets")
+        mut = list(text)
+        mut[i18 + 1], mut[i18 + 2] = mut[i18 + 2], mut[i18 + 1]
+        case("asm: two .LJTI18_0 entries swapped", check(asm_with(mut, d), CFG, dump), 1, "entries reordered")
+        mut = text + text[i18:i18 + 17]
+        case("asm: .LJTI18_0 twice", check(asm_with(mut, d), CFG, dump), 1, "2 jump tables under the label")
+
+    # Jump tables: the config's side.
+    c = copy.deepcopy(CFG)
+    del c["jump_tables"]
+    case("config: no jump_tables key", check(asm, c, dump), 1, "with no config `jump_tables` entry")
+    case("config: no .LJTI506_0 entry", check(asm, no_jt(".LJTI506_0"), dump), 1,
+         "`.LJTI506_0`: a jump table the Lean states, with no config")
+    c = copy.deepcopy(CFG)
+    c["jump_tables"].append({"label": ".LJTI999_0", "note": "fixture"})
+    case("config: an extra label", check(asm, c, dump), 1, "`.LJTI999_0`: no jump-table hypothesis")
+    c = copy.deepcopy(CFG)
+    c["jump_tables"].append(dict(c["jump_tables"][0]))
+    case("config: a label twice", check(asm, c, dump), 1, "lists `.LJTI11_0` twice")
+    c = copy.deepcopy(CFG)
+    c["jump_tables"][0]["targets"] = [11] * 16
+    case("config: targets in the config", check(asm, c, dump), 1, "has `targets`")
+
+    # A `.LJTI` literal in a source the dump does not import.
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "Stray.lean"), "w", encoding="utf-8") as f:
+            f.write('def strayJt : Label := ".LJTI77_0"\n')
+        lean = rc.Lean(rc.DEFAULT_LEAN)
+        dp = os.path.join(d, "tables.tsv")
+        with open(dp, "w", encoding="utf-8") as f:
+            f.write("\n".join(dump) + "\n")
+        lean.load_dump(dp)
+        names = rc.function_numbers(asm_path, os.path.join(HERE, "prover-names.txt"))
+        _, bad = rc.check_jump_tables(asm, lean, CFG["jump_tables"], names, rc.source_jt_labels([d]))
+        results.append(("source: a .LJTI literal no hypothesis of the dump states",
+                        any("`.LJTI77_0`: named at" in b for b in bad), f"{len(bad)} failures"))
+
+    # Table lists.
+    stray = asm.data[".LCPI5_0"]
+    case("Lean: a list label no contract states",
+         check(asm, CFG, dump + [f"strayTables\t.LCPI5_0\t16\t{len(stray['bytes'])}\t{bytes(stray['bytes']).hex()}"]),
+         1, "Lean list `strayTables`: labels no contract entry states (table-specific omission): .LCPI5_0")
+    case("Lean drift: a list the config names is not in the dump",
+         check(asm, CFG, [ln for ln in dump if not ln.startswith("oodTables\t")]), 1, "'oodTables' is not in the dump")
+    case("no dump", check(asm, CFG, None), 1, "no dump of the Lean")
+
+    # `assumes`, on lane B's fixture.
+    with open(os.path.join(HERE, "rodata-closure-fixtures", "lane-b-9fe3bfaa40.json"), encoding="utf-8") as f:
+        fx = json.load(f)
+    lean0 = rc.Lean(rc.DEFAULT_LEAN)
+    extra = []
+    for name, labs in fx["lean_lists"].items():
+        for lab in labs:
+            b = bytes(asm.data[lab]["bytes"])
+            extra.append(f"{name}\t{lab}\t{lean0.table_align(lab)}\t{len(b)}\t{b.hex()}")
+    fdump = dump + extra
+
+    def fixture(*entries) -> dict:
+        c = copy.deepcopy(CFG)
+        for e in entries:
+            e = copy.deepcopy(e)
+            e["entry"] = fx["lean_labels"][e.pop("entry_def")]
+            e.pop("lean")
+            c["contracts"].append(e)
+        return c
+
+    run_e, pv_e = fx["contracts"]
+
+    def section(rep: str, name: str) -> str:
+        return rep.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0]
+
+    case("fixture: place_value clean", check(asm, fixture(pv_e), fdump), 0)
+    rep = case("fixture: segments::run not clean", check(asm, fixture(run_e, pv_e), fdump), 0)
+    own_missing = section(rep, "cpu::segments::run").split("**missing from the lists: ", 1)[1].split("**")[0]
+    seg = asm.resolve(fx["lean_labels"]["segRunLabel"])
+    stops = lean0.stops()
+    callees = sorted(g for g in asm.calls[seg] if g not in stops and g in asm.reads
+                     and asm.labels_of(asm.closure(g, False, stops)[0]))
+    clean_run = dict(run_e, clean=True)
+    case("fixture: segments::run clean, no assumes", check(asm, fixture(clean_run, pv_e), fdump), 1,
+         "cpu::segments::run: " + own_missing + " missing")
+    assumed = dict(clean_run, assumes=callees)
+    rep = case("fixture: segments::run assumes its callees, no entries for them",
+               check(asm, fixture(assumed, pv_e), fdump), 1, "MISSING: no whole-function contract entry")
+    results.append(("fixture: segments::run's own labels all stated under assumes",
+                    "**missing from the lists: 0**" in section(rep, "cpu::segments::run"), "its own missing 0"))
+
+    def with_callees(clean: bool) -> dict:
+        c = fixture(assumed, pv_e)
+        c["contracts"] += [{"name": f"callee {g[:40]}", "entry": g, "tables": [], "clean": clean} for g in callees]
+        return c
+
+    case("fixture: assumed callees' entries not clean", check(asm, with_callees(False), fdump), 1, "OUT OF SCOPE")
+    case("fixture: assumed callees' entries clean but failing", check(asm, with_callees(True), fdump), 1, "FAILING")
+
+    # The rule on synthetic results.
+    def res(entry, clean=True, missing=(), assumed=()):
+        return dict(entry=entry, clean=clean, missing=list(missing), mism=[], assumed=list(assumed), whole=True)
+    _, bad = rc.check_assumes([({"name": "a"}, res("A", assumed=["B"])), ({"name": "b"}, res("B"))])
+    results.append(("assumes: a clean passing callee entry covers", not bad, f"{bad}"))
+    _, bad = rc.check_assumes([({"name": "a"}, res("A", assumed=["B"])), ({"name": "b"}, res("B", assumed=["A"]))])
+    results.append(("assumes: a cycle fails", len(bad) == 2 and all("FAILING" in b for b in bad), f"{bad}"))
+
+    width = max(len(n) for n, _, _ in results)
+    for name, ok, detail in results:
+        print(f"{'PASS' if ok else 'FAIL'}  {name:<{width}}  {detail}")
+    failed = sum(not ok for _, ok, _ in results)
+    print(f"{len(results) - failed}/{len(results)} cases pass; segments::run assumes {len(callees)} callees, "
+          f"{own_missing} labels missing without them")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

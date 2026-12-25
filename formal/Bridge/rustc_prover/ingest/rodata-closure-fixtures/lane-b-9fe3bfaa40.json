@@ -1,0 +1,15 @@
+{
+  "source": "lane B's rodata-contracts.json hunk of 9fe3bfaa40 (docs/ai/prover-fv/drafts/rodata-contracts-9fe3bfaa40.patch, md5 3630862100da709a2b3d87f9638e08c7), and the Lean values its entries name at 9fe3bfaa40 (Execute/ExecOnce/Contract.lean, Execute/SegWalk/Callees.lean), which union 9a does not hold",
+  "contracts": [
+    {"name": "cpu::segments::run", "entry_def": "segRunLabel", "tables": ["runRoData"], "lean": ["../../../Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce"], "note": "`SegmentsRunPre` states its own constant pools (`runRoData`); the closure's other labels are its callees' (walk, Mem, hints, the pool, RowSet::append), whose contracts the proof takes: not `assumes` yet, so not clean"},
+    {"name": "isa::keccak::place_value", "entry_def": "placeValueLabel", "tables": ["placeValueTables"], "lean": ["../../../Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk"], "note": "`PlaceValueSpec` states its constant pools (`placeValueTables`)", "clean": true}
+  ],
+  "lean_labels": {
+    "segRunLabel": "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run",
+    "placeValueLabel": "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value"
+  },
+  "lean_lists": {
+    "runRoData": [".LCPI485_0", ".LCPI485_1", ".LCPI485_2"],
+    "placeValueTables": [".LCPI195_0", ".LCPI195_1", ".LCPI195_2", ".LCPI195_3", ".LCPI195_4", ".LCPI195_5"]
+  }
+}
