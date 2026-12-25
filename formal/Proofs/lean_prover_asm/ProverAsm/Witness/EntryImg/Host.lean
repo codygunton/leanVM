@@ -201,7 +201,7 @@ theorem runtimeContracts (neg : Bool) (S Sw : Nat) (cell : BitVec 64) (off : Nat
       @addrOf (jlabels neg) l = BitVec.ofNat 64 (datAddr i) := by
     intro i l hi hl
     rw [← hl]
-    exact (labelPlan neg).dat i hi
+    exact @LabelPlan.dat (jlabels neg) (labelPlan neg) i hi
   exact @contracts_of (jhost neg) _ _ _ hp hmc hms (jhost_dfKept neg) (hat (i := 1) (by decide) dat1_eq)
     (hat (i := 5) (by decide) (congrArg Prod.fst dat5_eq)) (hat (i := 2) (by decide) (congrArg Prod.fst dat2_eq))
     S Sw cell off

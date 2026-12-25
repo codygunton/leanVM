@@ -145,6 +145,9 @@ theorem encodes : Encodes xJ ⟨[zeros 12], [], [], [], [], [], []⟩ := by
   obtain rfl : i = 0 := Nat.lt_one_iff.1 h
   exact ⟨0, 0, 0, ⟨by decide, rfl⟩, ⟨by decide, rfl⟩, ⟨by decide, rfl⟩, rfl⟩
 
+-- `mem` is a concrete memory: where `(mJ r).dmem` meets `mem r`, only `mJ` may unfold.
+seal mem
+
 section Labels
 variable [Kraken.Labels]
 
@@ -266,6 +269,7 @@ theorem heapInv {r : Path} : HeapInv (σJ r) (mem r) (bump r) := by
   rw [hbv] at hw
   refine ⟨hw, hb0.1, hb0.2.1, hb0.2.2, fun i hi ↦ ?_, fun p h1 h2 ↦ ?_, fun b hb ↦ ?_⟩
   · have e := toNat_byte (a := BitVec.ofNat 64 0x10000000) (i := i) (hi := 0x10000010) (by omega) (by decide)
+    show (σJ r).own (BitVec.ofNat 64 0x10000000 + BitVec.ofNat 64 i)
     exact own_of (by omega) (by omega) (by omega)
   · have h2' : p.toNat < 0x20000000 := h2
     exact ⟨own_of (by omega) h2' (by omega), heap_mapped (by omega) h2'⟩
@@ -353,7 +357,8 @@ structure Premises [Host] (r : Path) (S Sw n unit : Nat) : Prop where
 theorem premises_of [Host] (P : LabelPlan) (r : Path) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
     (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 (hostWorkerCell tb0) hostScratchOff) :
     Premises r S Sw n unit := by
-  refine ⟨validInput, by decide, imageData P rfl, ?_, fun _ _ h ↦ staticsOk_needs P h⟩
+  refine ⟨validInput, by decide, imageData P (r := r) rfl, ?_,
+    fun _ _ h ↦ staticsOk_needs P h⟩
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
     ⟨hc, σJ r, rtPre P (le_trans hS hn), rfl, entryImg P r hn hu⟩, fun p hp ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ ?_,

@@ -500,8 +500,13 @@ theorem data_regions (P : LabelPlan) :
     have e : proverData[i] = dat i := by simp [dat, List.getD_eq_getElem?_getD, hi]
     have hr : (relroRegions proverData)[i] = (addrOf proverData[i].1, (proverData[i].2.map RelroItem.size).sum) :=
       List.getElem_map _
-    rw [hr, e, P.dat i (hl ▸ h1), List.getElem_map, List.getElem_range]
-    rfl
+    have ht : (relroRegions proverData)[i] = (addrOf (dat i).1, datSize i) :=
+      hr.trans (congrArg (fun t : Label × List RelroItem ↦ (addrOf t.1, (t.2.map RelroItem.size).sum)) e)
+    rw [P.dat i (hl ▸ h1)] at ht
+    have hm : ((List.range 15).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i))[i]'h2 =
+        (BitVec.ofNat 64 (datAddr i), datSize i) := by
+      rw [List.getElem_map, List.getElem_range]
+    exact ht.trans hm.symm
 
 /-- The five thread-locals' offsets: `SCRATCH`'s plus their places after it. -/
 theorem tlsCellOffs_eq (P : LabelPlan) : tlsCellOffs =
@@ -1047,6 +1052,9 @@ theorem mj_iff {r : Path} (hr : r ≠ .two) {p : BitVec 64} :
       exact absurd hp (Nat.not_lt_zero _)
 
 /-! ## The premise -/
+
+-- `mem` is a concrete memory: where `(mJ r).dmem` meets `mem r`, only `mJ` may unfold.
+seal mem
 
 /-- **`EntryImg` from `StaticsOk`** on the path `r`, for a call with `n ≤ 2 ^ 30` bytes of stack and a buffer of one
 unit, of one byte (`prove`) or eight (`execute`), whatever scratches `L` the statics name, their memory `MJ r` and
