@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Handlers
 public import ProverX64V3Clmul.Execute.ErrNew.Spec
+public import ProverX64V3Clmul.Execute.FormatSites
 public import ProverX64V3Clmul.Execute.PlaceValue.Spec
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Closure20
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
@@ -17,8 +18,7 @@ machine proof of the callee that exists. Owner: ProofC12Alloc (WorkerSite-2); co
 `SegWalkCallees` at the worker's budget (the worker line's composition). Each hypothesis that stays is
 named by its producer:
 
-* `SiteFormatSpec rt (S - 144)` (`format_inner`, `alloc::fmt`): a std contract with no machine proof
-  (`SegWalk.Callees`), left as a hypothesis by design.
+* `FmtPlaced` (the code of `format!`, for `SegWalkCallees.errNewFormat`): the host's placement, as below.
 * `Placed ... k` of the callee's code: the host's placement (`Placed`), from the linked image.
 * `DfKept`: the direction flag kept by every step (`Elf.X64.Frame`).
 
@@ -35,12 +35,18 @@ public section
 
 variable [Host] {rt : Runtime} {S0 S : Nat} {tb cell : BitVec 64} {off : Nat}
 
-/-- **`ExecError::new` at the budget `S`**, from `malloc`'s and `memcpy`'s contracts at `S0 ≤ S - 144` and
-`format_inner`'s at `S - 144`: serves `SegWalkCallees.errNew*` (`ExecErrorNewSpec rt S`) and
+/-- **`SegWalkCallees.errNewFormat`** at `S - 144`: `format_inner`'s contract from its proof. -/
+theorem errNewFormat_of_contracts (hf : ProverAsm.Runtime.X64.Fmt.FmtPlaced) (hc : Contracts rt S0 tb cell off)
+    (hS : S0 + 544 ≤ S) (hS' : 560 ≤ S) : SiteFormatSpec rt (S - 144) :=
+  siteFormat_of_contracts hf hc (by omega) (by omega)
+
+/-- **`ExecError::new` at the budget `S`**, from the runtime's contracts at `S0` and the placed code, its own and
+`format!`'s: its 144 bytes, and 400 for `format_inner`. Serves `SegWalkCallees.errNew*` (`ExecErrorNewSpec rt S`) and
 `shuntNextErrNew` (`ExecErrorNewSpec rt (S' - 224)`, take `S := S' - 224`). -/
 theorem execErrorNew_of_contracts {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code k) (hc : Contracts rt S0 tb cell off)
-    (hfmt : SiteFormatSpec rt (S - 144)) (hS : S0 + 144 ≤ S) : ExecErrorNewSpec rt S := by
+    (hp : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code k) (hf : ProverAsm.Runtime.X64.Fmt.FmtPlaced)
+    (hc : Contracts rt S0 tb cell off) (hS : S0 + 544 ≤ S) (hS' : 560 ≤ S) : ExecErrorNewSpec rt S := by
+  have hfmt := errNewFormat_of_contracts hf hc hS hS'
   obtain ⟨hcpy, -, -, -, hmal, -⟩ := hc
   have h := ProverX64V3Clmul.Execute.ErrNew.execErrorNew_spec hp (S' := S - 144)
     (hmal.up (by omega)) (hcpy.up (by omega)) hfmt
