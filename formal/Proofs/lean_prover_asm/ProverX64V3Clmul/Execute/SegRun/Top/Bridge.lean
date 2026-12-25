@@ -75,6 +75,11 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   runRo0 : ∀ q ∈ runRoData, ∀ i < 16, ¬ c.σ0.own (addrOf q.1 + BitVec.ofNat 64 i) ∧
     ¬ InRegions c.bl0 (addrOf q.1 + BitVec.ofNat 64 i) ∧
     (c.m0.dmem.get? (addrOf q.1 + BitVec.ofNat 64 i)).isSome
+  /-- The plan's header (region 2) and `TOPOLOGY` (region 12) at the entry: data memory, neither
+  the runtime's nor the caller's blocks', so apart from every block the call hands out
+  (`Sofar.lv_not_entry`). -/
+  entry0 : ∀ p, InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p →
+    ¬ c.σ0.own p ∧ ¬ InRegions c.bl0 p ∧ (c.m0.dmem.get? p).isSome
 
 /-- **The templates' shared ghosts**: the entry's (`Fixed`), the label regions' bases, the plan's
 words `8`, `16`, `40`, `32` (40 to 43), `IN_TASK`'s address (44). -/
@@ -139,14 +144,14 @@ theorem Layout.objs_noWrap (hL : Layout c) : ∀ r ∈ objRegions c, NoWrap r.1 
   · exact hL.noWrap (c.ra, 288) (by simp [baseRegions])
   · exact hL.noWrap (c.la, 24) (by simp [baseRegions])
 
-/-- **A live block of the call holds no constant pool's byte** (`.LCPI485_*`): it is the caller's,
-or was the runtime's or unmapped at the entry (`Sofar.handed`). -/
-theorem Sofar.lv_not_runRo (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
-    {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {q : Label × List UInt8}
-    (hq : q ∈ runRoData) {i : Nat} (hi : i < 16) :
-    ¬ InRange b.1 b.2 (addrOf q.1 + BitVec.ofNat 64 i) := by
+/-- **A live block of the call holds no byte that was data memory at the entry, neither the
+runtime's nor the caller's blocks'**: it is the caller's, or was the runtime's or unmapped at the
+entry (`Sofar.handed`). -/
+theorem Sofar.lv_not_entry {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+    {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {p : BitVec 64}
+    (h1 : ¬ c.σ0.own p) (h2 : ¬ InRegions c.bl0 p) (h3 : (c.m0.dmem.get? p).isSome) :
+    ¬ InRange b.1 b.2 p := by
   intro hin
-  obtain ⟨h1, h2, h3⟩ := hL.runRo0 q hq i hi
   rcases h.handed b hb with hb0 | hh
   · exact h2 ⟨b, hb0, hin⟩
   · obtain ⟨hj, he⟩ := eq_add_of_inRange hin
@@ -157,6 +162,22 @@ theorem Sofar.lv_not_runRo (hL : Layout c) {σ : RtState} {lv : List Region} {tb
     · rw [Option.isNone_iff_eq_none.mp hx] at h3
       exact absurd h3 (by decide)
     · exact h2 hx
+
+/-- **A live block of the call holds no constant pool's byte** (`.LCPI485_*`). -/
+theorem Sofar.lv_not_runRo (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+    {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {q : Label × List UInt8}
+    (hq : q ∈ runRoData) {i : Nat} (hi : i < 16) :
+    ¬ InRange b.1 b.2 (addrOf q.1 + BitVec.ofNat 64 i) :=
+  let ⟨h1, h2, h3⟩ := hL.runRo0 q hq i hi
+  h.lv_not_entry hb h1 h2 h3
+
+/-- **A live block of the call holds no byte of the plan's header or of `TOPOLOGY`.** -/
+theorem Sofar.lv_not_entry0 (hL : Layout c) {σ : RtState} {lv : List Region}
+    {tb : Option GPowHdr} {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv)
+    {p : BitVec 64} (hp : InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p) :
+    ¬ InRange b.1 b.2 p :=
+  let ⟨h1, h2, h3⟩ := hL.entry0 p hp
+  h.lv_not_entry hb h1 h2 h3
 
 omit [Kraken.Labels] in
 /-- A byte of two apart ranges is in at most one. -/
