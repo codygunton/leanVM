@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.R.Walks
+public import ProverAsm.Heavy
 public meta import ProverAsm.Bus.X64.Products.R.Walks
 
 /-!

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.CH.Cuts
 public import ProverAsm.Bus.X64.Products.R.Walks
+public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.CH.Cuts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
