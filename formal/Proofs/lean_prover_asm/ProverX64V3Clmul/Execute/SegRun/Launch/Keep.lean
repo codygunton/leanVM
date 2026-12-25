@@ -195,14 +195,14 @@ structure LaunchEff [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
 /-- **The constant data the callees' environment reads**: the plan's shared reads, the walk's
 read-only data, the hints' constants, the vtable's word, the error strings, the constant pools,
 `Prediction::args`' data. -/
-def ConstRead [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop :=
+def ConstRead [Host] (c : Ctx) (p : BitVec 64) : Prop :=
   c.K.reads p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨ ConstByte p ∨
     InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions errConstRegions p ∨
     (∃ q ∈ runRoData, InRange (addrOf q.1) q.2.length p) ∨ ArgsFoot p
 
 /-- **The pool's bytes `Wp` are none of the ones the merge reads**: none of the constant data, of
 the objects and the call's blocks, or of the links' static empty group. -/
-def PoolOff [Kraken.Labels] (c : Ctx) (lv : List Region) (d : DataMem) (Wp : BitVec 64 → Prop) :
+def PoolOff [Host] (c : Ctx) (lv : List Region) (d : DataMem) (Wp : BitVec 64 → Prop) :
     Prop :=
   ∀ q, Wp q → ¬ ConstRead c q ∧ ¬ InRegions (objRegions c ++ lv) q ∧
     ∀ ctrl : BitVec 64, WordAt d (c.ma + 696#64) 8 ctrl.toNat → WordAt d (c.ma + 704#64) 8 0 →
@@ -223,9 +223,9 @@ written by the call. -/
 theorem constRead_entry
     (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     {p : BitVec 64} (hp : ConstRead c p) :
-    ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ WalkW c.m0 c.bl0 p := by
+    ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 p := by
   have seg : ∀ r ∈ segRunRoRegions, InRange r.1 r.2 p →
-      ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ WalkW c.m0 c.bl0 p := fun r hr hin ↦ by
+      ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 p := fun r hr hin ↦ by
     obtain ⟨hm, -, -, hi⟩ := h.segRo.2.1 r hr
     obtain ⟨i, hi', rfl⟩ := InRange.exists hin
     exact ⟨(hi i hi').2.1, hm i hi', (hi i hi').2.2.1⟩
@@ -233,22 +233,22 @@ theorem constRead_entry
   · obtain ⟨h1, h2, -, -⟩ := h.readsOk p hp
     exact ⟨h2, h1, fun hw ↦ (h.wOk p hw).2.2.1 hp⟩
   · obtain ⟨hm, -, -, hno⟩ := h.ro r hr
-    have hw : ¬ WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.1 r hr hin
+    have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.1 r hr hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact ⟨hno i hi, hm i hi, hw⟩
   · obtain ⟨hb, -, hca⟩ := h.consts.1.1 l hl
-    have hw : ¬ WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.1 l hl hin
+    have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.1 l hl hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     refine ⟨hca.2.2 i hi, ?_, hw⟩
     rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]
     rfl
-  · have hw : ¬ WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.1 hin
+  · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.1 hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact ⟨h.consts.1.2.2.2.2 i hi, frob_mapped h.consts.1.2.1 hi, hw⟩
-  · have hw : ¬ WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.2.1 hin
+  · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.2.1 hin
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact ⟨h.consts.2.2.1.2.2 i hi, h.consts.2.1.1.1 i hi, hw⟩
-  · have hw : ¬ WalkW c.m0 c.bl0 p := (h.errConsts.2.2 p hp).1
+  · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := (h.errConsts.2.2 p hp).1
     obtain ⟨r, hr, hin⟩ := hp
     obtain ⟨i, hi, rfl⟩ := InRange.exists hin
     exact ⟨(h.errConsts.1.2 r hr).2.2 i hi, errBytesAt_mapped h.errConsts.1.1 hr i hi, hw⟩
@@ -323,14 +323,14 @@ theorem roData_pos [Kraken.Labels] : ∀ r ∈ roData, 0 < r.2 := by
   · rcases t with _ | _ | t <;> simp [jtSize]
   all_goals first
     | exact keccakRoLabels_pos q hq
-    | decide
+    | exact Nat.succ_pos _
 
 omit [Host] in
 theorem constRegs_pos [Kraken.Labels] : ∀ r ∈ constRegs, 0 < r.2 := by
   intro r hr
   simp only [constRegs, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
     or_false] at hr
-  rcases hr with ⟨l, -, rfl⟩ | rfl | rfl <;> decide
+  rcases hr with ⟨l, -, rfl⟩ | rfl | rfl <;> exact Nat.succ_pos _
 
 omit [Host] in
 theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 := by
@@ -360,9 +360,9 @@ theorem RunEnv.built (hL : Layout c) (hso : Sofar c σ lv tb d) (h : RunEnv c σ
       WordAt.of_agree hw fun i hi ↦ hag _ (.inr (inRange_off0 hi))⟩,
     fun p hp ↦ ?_, fun k hpl ↦ jtAt_of_agree (h1.jt k hpl) hk fun p hp ↦ ag p (.inr (.inl hp)),
     walkConsts_of_agree h1.wconsts fun p hp ↦ ag p (.inr (.inl hp)),
-    h.roTable.built hstep hnew roData_pos fun r hr q hq ↦
+    OffTable.built h.roTable hstep hnew roData_pos fun r hr q hq ↦
       hg q (.inr (.inr (.inr (.inl ⟨r, hr, hq⟩)))),
-    h.constsTable.built hstep hnew constRegs_pos fun r hr q hq ↦ ?_,
+    OffTable.built h.constsTable hstep hnew constRegs_pos fun r hr q hq ↦ ?_,
     fun r hr ↦ (h1.ro r hr).kept hk,
     ⟨hintsConsts_agree h1.consts.1 fun p hp ↦ ag p (.inr (.inr (.inl hp))),
       ⟨WordAt.of_agree h1.consts.2.1.1 fun i hi ↦
@@ -371,7 +371,7 @@ theorem RunEnv.built (hL : Layout c) (hso : Sofar c σ lv tb d) (h : RunEnv c σ
     ⟨htab, h1.table.2.1, hstk⟩,
     ⟨⟨errBytesAt_of_agree h1.errConsts.1.1 fun p hp ↦
       ag p (.inr (.inr (.inr (.inr (.inl hp))))), h1.errConsts.1.2⟩,
-      h.errConsts.2.built hstep hnew errConstRegions_pos fun r hr q hq ↦
+      OffTable.built h.errConsts.2 hstep hnew errConstRegions_pos fun r hr q hq ↦
         hg q (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨r, hr, hq⟩)))))))⟩,
     fun q hq ↦ ?_, fun p hp ↦ ?_⟩
   · obtain ⟨a1, a2, a3, a4⟩ := h.readsOk p hp
@@ -508,13 +508,13 @@ theorem ConstRead.notTable (henv : RunEnv c σ tb d)
     List.mem_append_left _ (List.mem_map_of_mem hl)
   rcases hq with hq | ⟨r, hr, hq⟩ | (⟨l, hl, hq⟩ | hq) | hq | ⟨r, hr, hq⟩ | hq | hq
   · exact (henv.readsOk q hq).2.2.2
-  · exact henv.roTable.notMem ht hr (henv.ro r hr).2.1 hq
-  · exact henv.constsTable.notMem ht (mem l hl) (henv.consts.1.1 l hl).2.2.1 hq
-  · exact henv.constsTable.notMem (r := (addrOf Field.Inv.frobLabel, 6144)) ht
+  · exact OffTable.notMem henv.roTable ht hr (henv.ro r hr).2.1 hq
+  · exact OffTable.notMem henv.constsTable ht (mem l hl) (henv.consts.1.1 l hl).2.2.1 hq
+  · exact OffTable.notMem henv.constsTable (r := (addrOf Field.Inv.frobLabel, 6144)) ht
       (List.mem_append_right _ List.mem_cons_self) henv.consts.1.2.2.1 hq
-  · exact henv.constsTable.notMem (r := (addrOf vtableLabel + 32#64, 8)) ht
+  · exact OffTable.notMem henv.constsTable (r := (addrOf vtableLabel + 32#64, 8)) ht
       (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)) henv.consts.2.2.1.1 hq
-  · exact henv.errConsts.2.notMem ht hr (henv.errConsts.1.2 r hr).1 hq
+  · exact OffTable.notMem henv.errConsts.2 ht hr (henv.errConsts.1.2 r hr).1 hq
   · exact hro q (.inl hq)
   · exact hro q (.inr hq)
 
@@ -542,15 +542,14 @@ theorem ObjsHeld.pages_in (h : ObjsHeld c σ tb d yp es bl) (hpg : PgIs c d yp.1
     ∀ q ∈ pageRegs pg yp.1.pages, q ∈ bl := by
   obtain ⟨hm, hs, ent, hc, pcs, rh, hk, hM, -, -, -, -, -, -, hbl, -⟩ := h
   intro q hq
-  rw [pageRegs_congr (pg_eq (x := gless yp.1) hM.full hpg)] at hq
+  rw [pageRegs_congr (m := yp.1.pages) (pg' := hm.pg) (pg_eq (x := gless yp.1) hM.full hpg)] at hq
   have : q ∈ hm.blocks (gless yp.1) :=
     (hm.blocks_perm (gless yp.1)).mem_iff.mpr (List.mem_append_left _ hq)
   rw [hbl]
   simp [this]
 
-omit [Host] in
 /-- **What the segments write** is the outputs' block or a page's, `pg`'s pages not wrapping. -/
-theorem workerW_in [Kraken.Labels] {m : Nat} (hnw : ∀ i < m, NoWrap (pg i) pageBytes) {q : BitVec 64}
+theorem worker_in {m : Nat} (hnw : ∀ i < m, NoWrap (pg i) pageBytes) {q : BitVec 64}
     (h : WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg m q) :
     InRange (outBlock c n ob).1 (outBlock c n ob).2 q ∨ InRegions (pageRegs pg m) q := by
   rcases h with ⟨j, -, hj, hin⟩ | ⟨j, -, -, k, hk, -, hin⟩
@@ -576,7 +575,7 @@ theorem segOwn_iff {s : WalkState GPow} {bs : List Nat} {j k : Nat} :
 
 /-- **The table's new blocks hold no good byte.** -/
 theorem LaunchEff.built (E : LaunchEff c yp p n ob pg bl own nb Wp σ tb d σ' tb' d') :
-    ∀ b ∈ tableNew tb tb', 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → ¬ Good σ d q := fun b hb ↦ by
+    ∀ b ∈ Hints.tableNew tb tb', 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → ¬ Good σ d q := fun b hb ↦ by
   obtain ⟨g, e, hx⟩ := mem_tableNew hb
   obtain ⟨hp, hq⟩ := E.fresh b (table_live E.table e hx) (E.tableNew b hb)
   exact ⟨hp, fun q hin hg ↦ (hq q hin).elim hg.1 (isSome_isNone hg.2)⟩
@@ -622,7 +621,7 @@ theorem LaunchKeep.agree (hL : Layout c)
   have off : ∀ q, ¬ InRange (outBlock c n ob).1 (outBlock c n ob).2 q →
       ¬ InRegions (pageRegs pg yp.1.pages) q →
       ¬ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q :=
-    fun q h1 h2 h ↦ (workerW_in hpnw h).elim h1 h2
+    fun q h1 h2 h ↦ (worker_in hpnw h).elim h1 h2
   have obj5 : ∀ r ∈ objRegions c, r ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes),
       (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] := fun r hr ↦ List.mem_cons_of_mem _ hr
   refine ⟨fun x hx hne q hq ↦ ?_, fun x hx q hq hnp ↦ ?_, fun r hr q hq ↦ ?_, fun q hq ↦ ?_,
@@ -671,7 +670,7 @@ theorem LaunchKeep.agree (hL : Layout c)
       (.inr (.inr (.inr (.inr (.inr (.inr ⟨ctrl, h1, h2, hq⟩))))))) ?_
       (fun hw ↦ (hP q hw).2.2 ctrl h1 h2 hq) (off q ?_ ?_)
     · rw [hctrl] at hq a1
-      exact (hM.empty.2 hmask).notMem hK.keep.env.1.table.1 List.mem_cons_self a1 hq
+      exact OffTable.notMem (hM.empty.2 hmask) hK.keep.env.1.table.1 List.mem_cons_self a1 hq
     · exact hlv' _ (List.mem_append_right _ hK.keep.out)
     · rintro ⟨y, hy, h⟩
       exact hlv' y (List.mem_append_left _ (hpgs y hy)) h
@@ -733,7 +732,7 @@ theorem LaunchKeep.workerW_in (hK : LaunchKeep c yp p n ob pg es bl own σ tb d)
     (h : WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q) :
     InRegions (bl ++ own) q := by
   have hpgs := hK.objs.pages_in hK.pages
-  rcases Top.workerW_in (fun i hi ↦ hK.keep.disj.1 _ (List.mem_append_left _
+  rcases worker_in (fun i hi ↦ hK.keep.disj.1 _ (List.mem_append_left _
     (hpgs _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)))) h with h | ⟨y, hy, h⟩
   · exact ⟨_, List.mem_append_right _ hK.keep.out, h⟩
   · exact ⟨y, List.mem_append_left _ (hpgs y hy), h⟩
@@ -804,9 +803,9 @@ theorem LaunchKeep.objsCells (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
       · obtain ⟨hl1, hl2⟩ := links_words hM.full
         rw [hz] at hl2
         exact hgO q (.inr (.inr (.inr (.inr (.inr (.inr ⟨hm.ctrl, hl1, hl2, hin⟩))))))
-    refine hM.cells (x := gless yp.1) (f := f) E.kept (fun q hq hnp ↦ ?_) (fun k hk ↦ ?_) hfr
-      E.table (hM.offTable.built E.step hbT (fun r hr ↦ ?_) fun r hr q hq ↦ hgM q (.inl ⟨r, hr, hq⟩))
-      fun hz ↦ (hM.empty.2 hz).built E.step hbT (fun r hr ↦ ?_) fun r hr q hq ↦ ?_
+    refine MemHeld.cells hM (x := gless yp.1) (f := f) E.kept (fun q hq hnp ↦ ?_) (fun k hk ↦ ?_) hfr
+      E.table (OffTable.built hM.offTable E.step hbT (fun r hr ↦ ?_) fun r hr q hq ↦ hgM q (.inl ⟨r, hr, hq⟩))
+      fun hz ↦ OffTable.built (hM.empty.2 hz) E.step hbT (fun r hr ↦ ?_) fun r hr q hq ↦ ?_
     · rcases hq with ⟨r, hr, hin⟩ | ⟨hz, hin⟩
       · rcases List.mem_cons.mp hr with rfl | hr
         · exact A.objs (c.ma, memBytes) (by simp [objRegions]) q hin
@@ -817,11 +816,11 @@ theorem LaunchKeep.objsCells (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
     · rw [← cellAddr_congr hpge hk]
       exact hf k hk
     · rcases List.mem_cons.mp hr with rfl | hr
-      · decide
+      · exact Nat.succ_pos _
       · exact hM.pos r hr
     · rw [List.mem_singleton] at hr
       subst hr
-      decide
+      exact Nat.succ_pos _
     · rw [List.mem_singleton] at hr
       subst hr
       exact hgM q (.inr ⟨hz, hq⟩)
@@ -916,7 +915,7 @@ theorem LaunchKeep.cellsRest (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
   · -- an output's slot: the outputs' block
     have hs : WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg 0 q :=
       .inl ⟨j, h1, hj, hin⟩
-    rcases workerW_in (fun i hi ↦ absurd hi (Nat.not_lt_zero i)) hs with h | ⟨y, hy', -⟩
+    rcases worker_in (fun i hi ↦ absurd hi (Nat.not_lt_zero i)) hs with h | ⟨y, hy', -⟩
     · exact not_inRange_both (Dx _ hy _ hK.keep.out) (Dbl.1 _ hy) (Down.1 _ hK.keep.out) hqp h
     · simp [pageRegs] at hy'
   · -- another cell
@@ -985,7 +984,7 @@ theorem LaunchKeep.mergeKeep (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
     obtain ⟨hc, hd, ha, hp, hA, hcs, hds, has, hne⟩ := hG.pred
     refine ⟨hc, hd, ha, hp.agree (fa (by decide) (by decide)) (fun i hi k hk ↦ ?_)
       (fun i hi k hk ↦ ?_), hA.agree (fa (by decide) (by decide)) (fun i hi k hk ↦ ?_),
-      hcs.trans hsub, hds.trans hsub, has.trans hsub, hne⟩
+      List.Subset.trans hcs hsub, List.Subset.trans hds hsub, List.Subset.trans has hsub, hne⟩
     · exact inOwn _ hcs (fun x hx ↦ hne x (by simp [hx])) _ (vec_elem_in hp.cursors hi hk)
     · exact inOwn _ hds (fun x hx ↦ hne x (by simp [hx])) _ (vec_elem_in hp.dcurs hi hk)
     · exact inOwn _ has (fun x hx ↦ hne x (by simp [hx])) _ (vec_elem_in hA.hdr hi hk)
@@ -996,7 +995,7 @@ theorem LaunchKeep.mergeKeep (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
         A.own _ hbo hne _ (inRange_off (by show 8 * i + k < _; omega)), hsub hbo, hne⟩
   · -- the g-power table
     obtain ⟨hg, hgA, hgs, hne⟩ := hG.table
-    refine ⟨hg, hgA.of_agree fun q hq ↦ ?_, hgs.trans hsub, hne⟩
+    refine ⟨hg, hgA.of_agree fun q hq ↦ ?_, List.Subset.trans hgs hsub, hne⟩
     rcases hq with hq | hq
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
       exact fa (o := 1744) (k := gpowBytes) (by decide) (by decide) i hi
@@ -1012,10 +1011,10 @@ theorem LaunchKeep.mergeKeep (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
     swap
     · exact hXn r (List.mem_append_left _ hr) x hx
     rcases List.mem_cons.mp hr with rfl | hr
-    · exact hbad x hx _ (by decide) fun q hq ↦ hso.stack_good (hso.frame_stack hq)
+    · exact hbad x hx _ (Nat.succ_pos _) fun q hq ↦ hso.stack_good (hso.frame_stack hq)
     · refine hbad x hx r ?_ fun q hq ↦ (hso.obj_safe hL (r := r) hr hq).1
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl <;> decide
+      rcases hr with rfl | rfl | rfl | rfl <;> exact Nat.succ_pos _
   · exact fun i hi ↦ E.kept _ (hm1 i hi)
   · exact fun i hi ↦ E.kept _ (hm2 i hi)
   · exact fun i hi ↦ E.kept _ (hm3 i hi)
