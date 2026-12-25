@@ -186,18 +186,13 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
     Prop :=
   TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
 
-/-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
-some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the
-runtime's memory and from each other and mapped, the runtime's GOT slots hold its functions (`GotSlots`), the
-workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
-memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
-`W`. -/
-def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
-    (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
-  rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
-    (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
-    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
-    Saved m m' ∧ Kept m.dmem m'.dmem ∧
+/-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime and the pool after it as
+`DispatchRt` states, the workers' scratches holding some lines (the pool ready for the caller's next dispatch), the
+callee-saved registers and the mapped memory are kept, and memory changes only where code that dispatches may write
+(`DispatchMem`, the workers' scratches among it) and in `W`. -/
+def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
+    (sc : Scratches) (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
+  (∃ lines', DispatchRt rt σ σ' pool wp cell T sc taken lines' m m') ∧ Saved m m' ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
 /-! ## `gkr::prove_products_with` -/
@@ -268,11 +263,11 @@ values there, which the result holds, its point in a heap block it handed out (`
 others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
 the scratches' lines kept; memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
 leaves' buffers and where code that dispatches may write; the direction flag clear. -/
-def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m m' : MachineData) : Prop :=
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions (a.regions m)) (a.taken ++ a.ps.proofBlock) m m' ∧
+    FreesPost rt S σ σ' pool wp cell T sc (InRegions (a.regions m)) (a.taken ++ a.ps.proofBlock) m m' ∧
     PsPost S σ σ' (a.freed T sc) (reg m .rdx) a.ps sp' bytes m m' ∧
     ProductsAt m'.dmem (reg m .rdi) zp point values ∧ UsizeAt m'.dmem (reg m .rdi) zcap ∧
     Owned S σ σ' (a.freed T sc) m m' zp (24 * zcap)
@@ -281,7 +276,7 @@ def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveProductsLabel)
-    (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp sc a)
+    (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp cell sc a)
 
 /-! ## `gkr::products_into` -/
 
@@ -381,11 +376,11 @@ rounds bound and the evaluations it sent, which are, in table order, each table'
 the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
 transcript after it (`PsPost`); every live block but the proof's and the scratches' lines kept; memory changed only in
 the result, the `ProverState` and its blocks and where code that dispatches may write; the direction flag clear. -/
-def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions (a.written m)) a.ps.proofBlock m m' ∧
+    FreesPost rt S σ σ' pool wp cell T sc (InRegions (a.written m)) a.ps.proofBlock m m' ∧
     PsPost S σ σ' (a.freed T sc) (reg m .r8) a.ps sp' bytes m m' ∧
     evals = a.ts.flatMap (fun t ↦ (tableClaim chi t).2) ∧
     VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧
@@ -400,7 +395,7 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
 at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! tableProveLabel)
-    (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp sc a)
+    (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp cell sc a)
 
 /-! ## The theorems -/
 
