@@ -710,7 +710,10 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
       rw [hits s hs] at hw0 ⊢
       refine WordAt.of_agree hw0 fun i hi ↦ ?_
       show d.get? (c.base + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i) = _
-      rw [add_add_ofNat]
+      have e : (topoCtx c T).base + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i = c.base + BitVec.ofNat 64 (s.1 + i) := by
+        show c.base + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i = _
+        rw [add_add_ofNat]
+      rw [add_add_ofNat, e]
       obtain ⟨f1, f2, f3⟩ := frame_hi hf (o := s.1 + i) (by omega) (by omega)
       exact (hd _).trans (hk2 _ (hT.stkMapped _ f1) (hT.stkOwn _ f1) f2 f3
         fun hx ↦ (hT.topoOff _ hx).1 f1)
