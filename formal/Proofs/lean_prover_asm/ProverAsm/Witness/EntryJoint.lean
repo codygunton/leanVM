@@ -43,10 +43,11 @@ budget `S'` (the job's frames above `S`) below `Sw`, and the entry's frames down
 call or dispatch below `frames`.
 
 **Evidence.** The witness host decides its layout with `heavy_decide` (`LibcWitness/Host.lean`).
-The default build runs it by compiled evaluation: there these theorems depend on its auxiliary axioms
-(dev evidence, native axioms), which `#guard_axioms` below admits in that mode. The kernel-mode build
-(`lake-build.py --kernel-checks`) runs it as `decide +kernel`, and there the guards admit only
-`propext`, `Classical.choice` and `Quot.sound`: only that build is the kernel-checked claim.
+The default build runs it by compiled evaluation: there these theorems depend on its auxiliary
+axioms (dev evidence, native axioms), which `#guard_axioms` below admits in that mode. The
+kernel-mode build (`lake-build.py --kernel-checks`) runs it as `decide +kernel`, and there the
+guards admit only `propext`, `Classical.choice` and `Quot.sound`: only that build is the
+kernel-checked claim.
 -/
 
 @[expose] public section
@@ -241,7 +242,8 @@ theorem outputAt (n unit : Nat) (hn : n ≤ 2 ^ 30) :
   refine ⟨by decide, by decide, ?_, fun i hi => ?_, fun h => (h rfl).elim⟩
   · exact wordsAt_obj hn (fun _ ↦ True) 0x200 [(0#64 : BitVec 64).toNat, 0] rfl (by decide)
       (by decide) (by decide) (fun _ _ _ => trivial)
-  · show ((mem n).get? (objA + BitVec.ofNat 64 0x200 + BitVec.ofNat 64 16 + BitVec.ofNat 64 i)).isSome
+  · show ((mem n).get?
+      (objA + BitVec.ofNat 64 0x200 + BitVec.ofNat 64 16 + BitVec.ofNat 64 i)).isSome
     rw [addr3, mem_get_obj hn (by omega)]
     rfl
 
@@ -256,7 +258,8 @@ theorem stackOk (n : Nat) (hn : n ≤ 2 ^ 30) {S : Nat} (hS : S ≤ n) : StackOk
 /-- `m0`'s memory: no byte above `0x40000008` is mapped. -/
 theorem m0_none {p : BitVec 64} (h : 0x40000008 ≤ p.toNat) :
     (Runtime.LibcWitness.m0.dmem.get? p) = none := by
-  show (Runtime.LibcWitness.memOf Runtime.LibcWitness.rsvByte Runtime.LibcWitness.heapByte).get? p = none
+  show (Runtime.LibcWitness.memOf Runtime.LibcWitness.rsvByte
+    Runtime.LibcWitness.heapByte).get? p = none
   rw [Runtime.LibcWitness.memOf_get]
   have h1 : ¬ (p - Runtime.LibcWitness.stk).toNat < 24 := by
     simp only [Runtime.LibcWitness.stk]; bv_omega
