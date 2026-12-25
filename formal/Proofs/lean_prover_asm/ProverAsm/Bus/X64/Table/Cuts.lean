@@ -117,8 +117,7 @@ def roRs : List Nat := [1, 2, 3, 4, 5, 6, 7, 8]
 /-- The local area's alignment. -/
 def alignB : List (Sym × Nat) := [alignFact 9 64, alignFact 9 32, alignFact 9 16]
 
-/-- After the realignment (directive 10): RSP the local area's base; the arguments in their registers.
-The first walk from it ends at `malloc(1344)` (directive 33), which returns to 34. -/
+/-- After the realignment (directive 10): RSP the local area's base; the arguments in their registers. -/
 def f : Cut2 where
   i := 10
   rs := baseRs ++ constRs
@@ -130,7 +129,6 @@ def f : Cut2 where
   bounds := alignB ++ constAl 11
   ro := roRs ++ constRo 11
   born := [9, 10]
-  ret := 34
   dirty := [(0, 0, 48)]
 
 /-- A cut from `f` on: the frame, the `TableInput`s, the GOT slots, the local area and the return slot
@@ -156,12 +154,12 @@ abbrev taskG : Nat := 35
 
 /-- **A cut from the rounds' loop on** (`E`'s `__tls_get_addr` of `IN_TASK`, directive 1280, on):
 `cut2` with `IN_TASK`'s byte the shared region 22 (ghost 35, one byte, writable: a dispatch sets it
-and clears it), its address the word at `slot(%rsp)` (`88`; the claims keep it at `32`), the byte
-`task` (`0` outside a dispatch). A cut's own regions follow, from 23. -/
+and clears it), its address the word at `88(%rsp)`, the byte `task` (`0` outside a dispatch). A
+cut's own regions follow, from 23. -/
 def cut3 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0)
-    (ret : Nat := 0) (dirty : List (Nat × Nat × Nat) := []) (slot : Nat := 88) : Cut2 :=
-  cut2 i regs (⟨9, slot, 8, .ptr 22 0⟩ :: ⟨22, 0, 1, task⟩ :: words) ((taskG, 1) :: rs) al ro born ret
+    (ret : Nat := 0) (dirty : List (Nat × Nat × Nat) := []) : Cut2 :=
+  cut2 i regs (⟨9, 88, 8, .ptr 22 0⟩ :: ⟨22, 0, 1, task⟩ :: words) ((taskG, 1) :: rs) al ro born ret
     (dirty ++ [(22, 0, 1)])
 
 /-- The cuts' directives. -/
