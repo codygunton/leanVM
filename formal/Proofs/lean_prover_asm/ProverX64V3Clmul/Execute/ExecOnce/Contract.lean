@@ -303,9 +303,10 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   The pool's environment may read the image's data. Producers: `SegRunPlaced.poolRo`, `SegRunCaller.poolOff`. -/
   poolOff : (∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p) ∧
     ∀ p, E.writes σ m p → ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
-  /-- The word of the segment worker's vtable that a dispatch calls through is none of the pool's variables: with
-  `poolOff`, none of the bytes that the site's setup reads or writes (`SetupSite.vtOff`). -/
-  vtVars : ∀ i < 8, ¬ PoolVars σ (addrOf SegRun.segWorkerVt + BitVec.ofNat 64 (vtableCall + i))
+  /-- The run's read-only objects are none of the pool's variables, which are writable: with `poolOff`, no byte that the
+  segment site's setup reads or writes is of its vtable (`SetupSite.vtOff`), and a claim of `finish` may read the
+  fixups' jump table and the vtables. -/
+  roVars : ∀ q, InRegions segRunRoRegions q → ¬ PoolVars σ q
   /-- What the pool's environment reads is none of `TABLE`'s memory, which the run writes. -/
   tabReads : ∀ p, E.reads σ m p → ¬ TableMem tb p
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
@@ -343,6 +344,15 @@ theorem SegRunPre.segRoArea [Host] {K E rt S σ plan prog threads x es bl tb m}
       ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) :=
   let ⟨hm, hn, _, hi⟩ := h.segRo.2.1 r hr
   ⟨hm, hn, fun i hi' ↦ (hi i hi').1, fun i hi' ↦ (hi i hi').2.1⟩
+
+/-- The word of the segment worker's vtable that a dispatch calls through is none of the pool's variables. -/
+theorem SegRunPre.vtVars [Host] {K E rt S σ plan prog threads x es bl tb m}
+    (h : SegRunPre K E rt S σ plan prog threads x es bl tb m) :
+    ∀ i < 8, ¬ PoolVars σ (addrOf SegRun.segWorkerVt + BitVec.ofNat 64 (vtableCall + i)) := fun i hi ↦
+  h.roVars _ ⟨(addrOf SegRun.segWorkerVt, vtableCall + 8), List.mem_append_left _ List.mem_cons_self, by
+    unfold InRange
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.add_lt_add_left hi _)⟩
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemRet`), the pool's writes
 besides, the runtime as a call that dispatches leaves it (`CallPost`: a run may set the pool up, which

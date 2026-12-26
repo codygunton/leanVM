@@ -260,7 +260,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     poolNeeds := fun b hb hn ↦ h.poolNeeds b hb ((hE.2 b).1.mp hn)
     poolOff := ⟨fun q hq hw ↦ h.poolOff.1 q hq ((hEw q).mp hw),
       fun q hq ↦ h.poolOff.2 q ((hEw q).mp hq)⟩
-    vtVars := h.vtVars
+    roVars := h.roVars
     tabReads := fun q hq ↦ h.tabReads q ((hEr q).mp hq)
     stackLive := h.stackLive
     planHead := fun q hq ↦
