@@ -186,6 +186,12 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
     Prop :=
   TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
 
+/-- **The pool's threads do not write the regions `rs`**, with two threads or more: a worker can start or go to sleep at
+any time after the setup (`LateMem`). For the data that a call which dispatches only reads: no other clause keeps these
+writes off it. -/
+def LateApart [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (rs : List (BitVec 64 × Nat)) : Prop :=
+  2 ≤ T → ∀ p, LateMem σ T tbs p → ¬ InRegions rs p
+
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime and the pool after it as
 `DispatchRt` states, the workers' scratches holding some lines (the pool ready for the caller's next dispatch), the
 callee-saved registers and the mapped memory are kept, and memory changes only where code that dispatches may write
@@ -236,8 +242,9 @@ which the code reaches through
 runtime's. What no code writes during the call (the `tls_index`, the round constants and the vtables of the jobs it
 publishes, `vtableRegions`, which `drain` reads after the call's allocations) is off the stack, none of the runtime's or
 the pool's (`RodataSafe`) and apart from the regions and `IN_TASK`'s byte, but two of these may share bytes
-(`RegionsRo`, as in `CommitPre`). The workers' scratches are apart from all of them and from the constants, and none of
-their bytes is on the stack (by byte: a line of capacity `0` has no byte, and its address is not stated). The pool's
+(`RegionsRo`, as in `CommitPre`); the pool's threads write neither it nor the constants (`LateApart`). The workers'
+scratches are apart from all of them and from the constants, and none of their bytes is on the stack (by byte: a line of
+capacity `0` has no byte, and its address is not stated). The pool's
 memory and the statics a dispatch reads are safe from the call's other writes, the arguments and `IN_TASK`'s byte among
 them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a dispatch reads do not wrap around).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
@@ -260,7 +267,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     RegionsRo σ m S rw ro ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
     (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧ SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    LateApart σ T sc.tbs (tableRegions productsRodata ++ ro)
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
@@ -353,7 +361,8 @@ clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); t
 `__tls_get_addr` before its first dispatch and its claims' dispatch. The regions and `IN_TASK`'s byte are apart, off
 the stack, none of the runtime's. What no code writes during the call (the `tls_index`, the round constants and the
 vtables `tableVtables` and `fillEqVtables`, which the code and its jobs read after the call's allocations and
-dispatches) is so too and apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`). The
+dispatches) is so too and apart from them, but two of these may share bytes (`RegionsRo`, as in `ProductsPre`),
+and the pool's threads write neither these nor the constants (`LateApart`). The
 constants are apart from the regions and `IN_TASK`'s byte (`RodataPre`), but may share bytes with what no code writes.
 The workers' scratches are apart from all of these, and none of their bytes is on the stack.
 The pool's memory and the statics a dispatch reads are safe from the call's other writes, the arguments and
@@ -381,7 +390,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     SharedApart σ S pool wp T cell sc rw m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    LateApart σ T sc.tbs (tableRegions tableRodata ++ ro)
 
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
 rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;
