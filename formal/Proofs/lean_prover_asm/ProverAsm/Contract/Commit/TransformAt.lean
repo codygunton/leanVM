@@ -114,14 +114,14 @@ def TransformPreOf [Kraken.Labels] (Adm : List (BitVec 64 × Nat) → Prop) (rt 
     ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p ∨ (2 ≤ T ∧ ThreadRo p) → ¬ J p) ∧
     Adm (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) ∧
     HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧
     HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ p, J p → (m.dmem.get? p).isSome) ∧
     (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
-    (∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ PoolMem pool wp T m.dmem p) ∧
+    (∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ (PoolMem pool wp T m.dmem p ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p)) ∧
     (∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p) ∧ a.numNtts ≤ 4096
 
 /-- **`transform`'s precondition as our proof takes it** (`TransformSpecAt`): `TransformPre` with `SinkAdmissibleAt` for
