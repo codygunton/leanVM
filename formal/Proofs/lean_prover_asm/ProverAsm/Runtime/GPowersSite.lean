@@ -281,7 +281,7 @@ clear. -/
 def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p =
-    if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ Saved m m' ∧
+    if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧
     m'.df = false
 
 /-- **`g_powers`'s dispatch**: from `drain`'s return on the job (`DrainReturnAt`, a hypothesis) and the trampoline's

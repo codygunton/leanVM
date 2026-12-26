@@ -310,7 +310,7 @@ registers are kept. -/
 def RegionsPost (f : Nat → DataMem → DataMem) (n S : Nat) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p = (tasksRun f n m.dmem).get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- **An invariant that reads only bytes apart from the tasks' regions** reads no byte that a
 claim writes: it holds of every memory that agrees with one where it holds on the bytes `U` and

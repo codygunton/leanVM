@@ -273,7 +273,8 @@ theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : B
   refine (entry_step h hp).mono fun _ h' ↦ ?_
   rcases h' with hs | ⟨hpc, hrsp, hf⟩
   · exact .inr hs
-  · exact .inl ⟨hpc, hrsp, post_of_final h hf⟩
+  · obtain ⟨σ', lines', h1, h2, h3, h4, -⟩ := post_of_final h hf
+    exact .inl ⟨hpc, hrsp, σ', lines', h1, h2, h3, h4⟩
 
 end
 

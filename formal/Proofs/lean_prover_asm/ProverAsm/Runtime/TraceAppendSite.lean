@@ -276,7 +276,7 @@ def AppendBytes (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Na
 def AppendPost (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Nat → UInt8)
     (pos : Nat → Nat) (n S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
-  AppendBytes k chunkPtr bytes pos n (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ Saved m m' ∧
+  AppendBytes k chunkPtr bytes pos n (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧
     m'.df = false
 
 theorem Consecutive.pos_zero_le {pos len : Nat → Nat} (hc : Consecutive pos len) (t : Nat) :
