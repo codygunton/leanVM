@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValHoLin
-public import ProverX64V3Clmul.Ntt.Transform.ValKitRF
+public import ProverX64V3Clmul.Ntt.Transform.ValKitRFDrain
 
 /-!
 # `drain`'s contract for the hand-over's job

@@ -1,8 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.Run
-public import ProverX64V3Clmul.Ntt.Transform.ValTpHin
-public import ProverX64V3Clmul.Ntt.Transform.ValGaHin
+public import ProverX64V3Clmul.Ntt.Transform.ValTpHinDrain
+public import ProverX64V3Clmul.Ntt.Transform.ValGaHinDrain
 public import ProverX64V3Clmul.Ntt.Transform.ValDpHin
 public import ProverX64V3Clmul.Ntt.Transform.ValDpDone
 

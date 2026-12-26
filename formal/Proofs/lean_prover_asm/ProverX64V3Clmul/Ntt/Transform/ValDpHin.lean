@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValGaHin
+public import ProverX64V3Clmul.Ntt.Transform.ValKitDrain
 public import ProverX64V3Clmul.Ntt.Transform.ValDpJob
 public import ProverX64V3Clmul.Ntt.Transform.ValDpSeg
 
