@@ -43,6 +43,16 @@ def Out [Kraken.Labels] (V : EnvVocab) (E : V.Env) (dt : Option GPowHdr) (σ0 : 
     (a : BitVec 64) : Prop :=
   σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - CpuProve.frameSize) a ∨ V.Writes E m0.dmem a ∨ TableMem dt a
 
+/-- **What the calls may release** to the operating system: the runtime's memory at the entry and the blocks that a call
+which is given nothing may free, the scratches' lines. -/
+abbrev Rel [Kraken.Labels] (V : EnvVocab) (E : V.Env) (σ0 : RtState) (a : BitVec 64) : Prop :=
+  σ0.own a ∨ ∃ b, Freed V E [] b ∧ InRange b.1 b.2 a
+
+/-- At a cut of the function (`At2`), its calls having released no byte outside `Rel`. -/
+abbrev AtC [Host] (V : EnvVocab) (E : V.Env) (dt : Option GPowHdr) (σ0 : RtState) (S k : Nat) (m0 : MachineData)
+    (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+  At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH c P g st (some (Rel V E σ0))
+
 /-- A byte the function owns at the entry: data memory, not outer memory. -/
 def Ent [Kraken.Labels] (V : EnvVocab) (E : V.Env) (dt : Option GPowHdr) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (a : BitVec 64) : Prop :=
@@ -60,6 +70,7 @@ structure In [Host] (V : EnvVocab) (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
   objsOk : CallerObjs σ0 m0 S (objs m0)
   disj : TranscriptTier.Disjoint (objs m0)
   got : GotApart (reg m0 .rdi) 296
+  gotP : GotApart (reg m0 .rsi) 216
   reads : Form.Reads V S σ0 E dt PW program (objs m0) m0
   state : V.State E σ0 m0.dmem
   off : V.Off E S (objs m0 ++ bl) σ0 m0
@@ -79,8 +90,8 @@ variable [Host] {V : EnvVocab} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {E : 
 
 theorem In.of_pre {ρ : Nat} (hV : V.Laws) (hI : V.ImageKeeps)
     (h : Form.CpuProvePre V PR rt S σ0 E dt x PW program bl ρ m0) : In V PR rt S σ0 E dt x PW program bl m0 := by
-  obtain ⟨h1, h2, h3, -, h5, h6, h7, h8, h9, h10⟩ := h
-  exact ⟨hV, hI, h1, h2, h3, h5, h6, h7, h8, h9, h10⟩
+  obtain ⟨h1, h2, h3, -, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  exact ⟨hV, hI, h1, h2, h3, h5, h6, h7, h8, h9, h10, h11⟩
 
 /-- **A byte of the function's stack or of its objects**: data memory, not the runtime's, none a dispatch reads or
 writes, none of `TABLE`'s. -/
@@ -286,15 +297,15 @@ theorem entry_wf (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : CpuProve.f
 
 /-- **The entry.** -/
 theorem entry_at (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : CpuProve.frameSize ≤ S) {k : Nat} :
-    At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH CpuProve.entry
+    AtC V E dt σ0 S k m0 CpuProve.entry
       (fun _ d ↦ d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩ :=
-  At2.entry2 (rest := [(5, 296)]) (labs := gotLabs ["memcpy", "free"])
+  At2.toRel (At2.entry2 (rest := [(5, 296)]) (labs := gotLabs ["memcpy", "free"])
     (lw := gotWords 1 ["memcpy", "free"]) (ret := 23) (ro := gotRo 1 2) (entry_wf H hS)
     (entryGot_words (rest := [(5, 296)]) (syms := ["memcpy", "free"]) (ret := 23) (k := k)
       (fun l hl i hi ↦ (H.rt.gotAt (by decide : ["free", "memcpy"].Sublist runtimeSyms)
         (areas := []) (fun _ h ↦ by cases h)).1.byte
         (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hl ⊢; exact hl.symm) hi))
-    (fun _ _ _ hr i hi ↦ (regions_ent H hS (entry_regions m0) hr).2 i hi |>.2) H.df
+    (fun _ _ _ hr i hi ↦ (regions_ent H hS (entry_regions m0) hr).2 i hi |>.2) H.df)
 
 /-! ## The state between the calls -/
 
@@ -305,11 +316,56 @@ theorem In.now (H : In V PR rt S σ0 E dt x PW program bl m0) : Now V rt S E dt 
   ⟨Leaves.start H.laws H.rt H.df H.state (fun p hp ↦ (H.off.1 p hp).1) H.reads.table
     fun p hp ↦ (H.reads.tableOff p hp).2.2, H.df⟩
 
+/-- A byte that was data memory at the entry and that the calls may not take is still data memory. -/
+theorem Now.mapped (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) {a : BitVec 64} (hm : (m0.dmem.get? a).isSome)
+    (h : ¬Source σ0 m0 (Freed V E []) a) : (d.dmem.get? a).isSome :=
+  N.leaves.post.1.2 a (fun hx ↦ h (hx.imp_right .inr)) hm
+
+/-- A byte of the function's stack or objects is. -/
+theorem Now.mine_mapped (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (H : In V PR rt S σ0 E dt x PW program bl m0)
+    {a : BitVec 64} (h : scratchRet m0 S a ∨ InRegions (objs m0) a) : (d.dmem.get? a).isSome :=
+  N.mapped (H.mine h).1 (H.not_src h)
+
+/-- A byte that is not data memory now is one that the calls might take. -/
+theorem Now.unm_src (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) {a : BitVec 64} (h : (d.dmem.get? a).isNone) :
+    Source σ0 m0 (Freed V E []) a := by
+  by_contra hs
+  have hm : (m0.dmem.get? a).isSome :=
+    Option.isSome_iff_ne_none.mpr fun hn ↦ hs (.inr (.inl (by rw [hn]; rfl)))
+  have h1 := N.mapped hm hs
+  rw [Option.isNone_iff_eq_none.mp h] at h1
+  cases h1
+
+/-- What the function keeps from its entry, in memory that keeps `d`'s bytes. -/
+theorem Now.saved (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (hk : Kept d.dmem d'.dmem) :
+    SavedOff (Rel V E σ0) m0 { m0 with dmem := d'.dmem } :=
+  ⟨fun _ _ ↦ rfl, fun p h hp ↦ hk p (N.leaves.post.1.2 p h hp)⟩
+
+/-- What a callee may take of what is given to it, the function might. -/
+theorem Now.src_trans (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) {Gv : List HeapBlock} (hg : ∀ b ∈ Gv, b ∈ hd)
+    {a : BitVec 64} (h : Source σ1 d (Freed V E1 Gv) a) : Source σ0 m0 (Freed V E []) a :=
+  N.leaves.source_trans (Gv1 := Gv) (fun p hp ↦ by
+    by_cases hs : Source σ0 m0 (Freed V E []) p
+    · exact .inr hs
+    · exact .inl (N.mapped hp hs)) (fun b hb ↦ .inl (hg b hb)) h
+
+/-- **What a callee keeps**, for `CallEff`, its footprint `Out` and what was not data memory: it releases no byte (`R`)
+but those that the function might take. -/
+theorem In.kept_call (H : In V PR rt S σ0 E dt x PW program bl m0) {R : BitVec 64 → Prop} {d1 d2 : DataMem}
+    (hk : KeptOff R d1 d2) (hR : ∀ p, R p → Source σ0 m0 (Freed V E []) p) :
+    KeptRel ((some (Rel V E σ0)).map fun R a ↦ (Out V E dt σ0 S m0 a ∨ Unm m0 a) ∧ (R a ∨ Unm m0 a)) d1 d2 := by
+  intro p hn hp
+  refine hk p (fun hr ↦ hn ⟨H.src_out (hR p hr), ?_⟩) hp
+  rcases hR p hr with h | h | h
+  · exact .inl (.inl h)
+  · exact .inr h
+  · exact .inl (.inr h)
+
 /-- **The state across the function's own writes.** -/
 theorem Now.walk (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (H : In V PR rt S σ0 E dt x PW program bl m0)
     (hS : CpuProve.frameSize ≤ S) (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem)
     (hso : SameOutside d.dmem d'.dmem (W0 m0)) : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d' :=
-  ⟨Leaves.write H.laws N.leaves hso hk ⟨fun _ _ ↦ rfl, N.leaves.post.1.2.trans hk⟩ H.df fun _ hp ↦ H.w0 hS hp,
+  ⟨Leaves.write H.laws N.leaves hso hk (N.saved hk) H.df fun _ hp ↦ H.w0 hS hp,
     hdf.trans N.df⟩
 
 /-- `TABLE`'s bytes, built or not, are outer memory or were not data memory. -/
@@ -333,14 +389,17 @@ theorem Now.not_own (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (H : In V PR rt
 /-- **A callee's runtime precondition**: entered at the frame's base. -/
 theorem rtpre_callee (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuProve.frameSize ≤ S)
     (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (hrsp : rspOf d = base m0) : RtPre rt Sc σ1 d := by
-  obtain ⟨⟨hS0, hS1, hmap⟩, -, -, -, -, hoff⟩ := id H.rt
-  obtain ⟨⟨-, hk⟩, hinv, hla, -, -, hgs⟩ := N.leaves.post
+  obtain ⟨⟨hS0, hS1, -⟩, -, -, -, -, hoff⟩ := id H.rt
+  obtain ⟨-, hinv, hla, -, -, hgs⟩ := N.leaves.post
   have hb := base_toNat (m0 := m0) (by omega)
   have hlo := rsp_sub (x := rspOf m0) hS0
   refine ⟨⟨by rw [hrsp, hb]; omega, by rw [hrsp, hb]; omega, fun i hi ↦ ?_⟩, hinv, hla,
     fun a ha ↦ N.not_own H (.inl (scratchRet_callee H.rt hS hrsp ha)), hgs,
     fun l hl i hi h ↦ hoff l hl i hi (scratchRet_callee H.rt hS hrsp h)⟩
-  have := hk _ (hmap (S - CpuProve.frameSize - Sc + i) (by omega))
+  have : (d.dmem.get? (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - CpuProve.frameSize - Sc + i))).isSome :=
+    N.mine_mapped H (.inl (by
+      unfold scratchRet
+      exact ProverAsm.Runtime.inRange_add (by omega)))
   have he : base m0 - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i =
       rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - CpuProve.frameSize - Sc + i) := by
     apply BitVec.eq_of_toNat_eq
@@ -362,7 +421,7 @@ theorem frame_obj (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuP
   have hb := base_toNat (m0 := m0) (by omega)
   have hs : ∀ i < n, scratchRet m0 S (base m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun i hi ↦ by rw [addr_add]; exact scratchRet_frame H.rt (by omega) (by omega)
-  refine ⟨fun i hi ↦ N.leaves.post.1.2 _ (H.mine (.inl (hs i hi))).1,
+  refine ⟨fun i hi ↦ N.mine_mapped H (.inl (hs i hi)),
     by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega,
     fun i hi ↦ ⟨N.not_own H (.inl (hs i hi)), fun h ↦ ?_⟩⟩
   unfold scratchRet at h
@@ -375,8 +434,8 @@ theorem caller_obj (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + Cpu
     (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (hrsp : rspOf d = base m0) {q : BitVec 64 × Nat} (hq : q ∈ objs m0) :
     Mapped d.dmem q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ i < q.2, ¬σ1.own (q.1 + BitVec.ofNat 64 i) ∧
       ¬scratchRet d Sc (q.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨hmap, hnw, ho⟩ := H.objsOk q hq
-  exact ⟨fun i hi ↦ N.leaves.post.1.2 _ (hmap i hi), hnw,
+  obtain ⟨-, hnw, ho⟩ := H.objsOk q hq
+  exact ⟨fun i hi ↦ N.mine_mapped H (.inr ⟨q, hq, inRange_of hnw hi⟩), hnw,
     fun i hi ↦ ⟨N.not_own H (.inr ⟨q, hq, inRange_of hnw hi⟩),
       fun h ↦ (ho i hi).2 (scratchRet_callee H.rt hS hrsp h)⟩⟩
 
@@ -395,7 +454,7 @@ theorem scratch_callee (hrt : RtPre rt S σ0 m0) (hS : Sc + CpuProve.frameSize �
 function's writable bytes. -/
 theorem exit_now (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : CpuProve.frameSize ≤ S) {k : Nat} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
-    {lim : List (Nat × Nat × Nat)} (hA : At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH c P g st)
+    {lim : List (Nat × Nat × Nat)} (hA : AtC V E dt σ0 S k m0 c P g st)
     (hreg : c.regions g = frameRs m0) (hm : Match (c.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     (hok : exitOk CpuProve.frameSize c.toCut S' (.var 16) lim = true) (hL : lim.all okq = true)

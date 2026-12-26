@@ -50,13 +50,13 @@ structure EnvVocab.Laws [Kraken.Labels] (V : EnvVocab) : Prop where
   same_trans : ∀ {E E' E'' : V.Env}, V.Same E E' → V.Same E' E'' → V.Same E E''
 
 /-- **The law of `Image`**, which each line's producer proves: what the link and the loader fix holds again at a callee
-whose stack is on the caller's, for a pool of the same dispatcher, in memory that keeps the mapped bytes and agrees on
-the read-only data `proveRo`. So every byte that `Image` reads must be in `proveRo`: `Reads.frameOff` keeps `proveRo`
+whose stack is on the caller's, for a pool of the same dispatcher, in memory that agrees on the read-only data
+`proveRo`. So every byte that `Image` reads must be in `proveRo`: `Reads.frameOff` keeps `proveRo`
 off what the calls write, and no other clause does it for `Image`. -/
 @[expose] def EnvVocab.ImageKeeps [Kraken.Labels] (V : EnvVocab) : Prop :=
   ∀ {E E' : V.Env} {S S' : Nat} {m m' : MachineData}, V.Image E S m →
     (∀ cell tb off, V.On E cell tb off → V.On E' cell tb off) →
-    (∀ p, scratchRet m' S' p → scratchRet m S p) → Kept m.dmem m'.dmem →
+    (∀ p, scratchRet m' S' p → scratchRet m S p) →
     (∀ p, InRegions proveRo p → m'.dmem.get? p = m.dmem.get? p) → V.Image E' S' m'
 
 /-- **The laws hold of this line's words.** -/
