@@ -72,7 +72,7 @@ def DispatchCounts [Kraken.Labels] (c : Ctx) : Prop :=
 
 /-- **What a dispatch carries for the tail**, from the outputs' `Vec`'s allocation on, beside the cuts,
 memory `d`, the runtime at `σ`: the callees' environment; the model's facts at the dispatch's start
-`yp`; the length of the `Run`'s bytecode counts; the function's own blocks `own`, exactly the ones the
+`yp`; the `Run`'s bytecode counts as many as the program's ops; the function's own blocks `own`, exactly the ones the
 tail frees or puts back, `frame1`'s buffer `buf` and the blocks `obl` the outputs own (none left at the
 tail), pairwise apart and apart from the objects' `bl`.
 
@@ -83,7 +83,7 @@ structure Carry [Host] (c : Ctx) (yp : WalkState GPow) (es : List ProverAsm.Mode
   env : RunEnv c σ tb d
   off : StatOff c tb d
   go : GoOk c yp es
-  len : ∃ n, WordAt d (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n
+  len : WordAt d (c.ra + 40#64) 8 c.plan.prog.size
   flag : BufAt c buf d
   own : ∃ h : Hdrs, h.At c yp.1.g d ∧
     (∀ b, b ∈ own ↔ b ∈ h.vecs ∨ b ∈ h.hg.blocks yp.1.g ∨ b ∈ buf ∨ b ∈ obl) ∧

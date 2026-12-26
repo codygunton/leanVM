@@ -26,14 +26,14 @@ open ProverAsm.Commit.X64 (InRange.exists)
 
 /-- **The objects and the model's facts at a loop's state** `w` with the steps `es`, the runtime at
 `σ`, memory `d`, `TABLE` at `tb`: the objects' `ObjsAt` in `bl`; the model's `GoOk`; the plan's program
-pointer in the `Mem`; the bytecode counts' length; the links' static empty group, apart from the call's
+pointer in the `Mem`; as many bytecode counts as the program's ops; the links' static empty group, apart from the call's
 stack, every live block, the objects and `TABLE`. -/
 structure Going [Host] (c : Ctx) (w : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (bl : List Region) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
   objs : WalkMem.ObjsAt c.K d c.ma c.ra c.la w es bl
   go : GoOk c w es
   prog : ∃ ph, c.K.Shared d c.pl c.plan c.prog ph ∧ WordAt d (c.ma + 728#64) 8 ph.program.toNat
-  len : ∃ n, WordAt d (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n
+  len : WordAt d (c.ra + 40#64) 8 c.plan.prog.size
   group : EmptyGroupOk σ d c.ma
     (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
       objRegions c)
