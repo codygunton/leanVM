@@ -277,7 +277,7 @@ section
 variable [Host] {S S0 k : Nat} {p : BitVec 64} {n len R : Nat} {m0 : MachineData}
 
 /-- **A walk from a state of the body**, that reads `Rs` of the path. -/
-theorem Bs.walk (hp : Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
+theorem Bs.walk (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
     (h : Bs S m0 st.data) (Rs : List (BitVec 64 × Nat))
     (hRs : ∀ r ∈ Rs, (Off S m0 r.1 r.2 ∧ 0 < r.2) ∧ Apart (reg m0 .rdi) 56 r.1 r.2 ∧ Apart (reg m0 .rsi) 59 r.1 r.2)
     {sizes ro cuts : List Nat} {i : Nat} (regs' : List (Reg64 × Sym)) {lv : List Leaf}
@@ -316,7 +316,7 @@ theorem Bs.walk (hp : Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) 
       exact .inr ((Sym.inRange_iff hP.self.2.1).mpr (by omega))
 
 /-- **The return**, the result's tag written. -/
-theorem at263 (hp : Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
+theorem at263 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 263)) (h : Bs S m0 st.data) {n' t : Nat} (hc : Cp m0 p n' R st.data)
     (hq : NextPost n (bts m0.dmem p) n' t) (ho : WordAt st.data.dmem (reg m0 .rdi) 1 t) :
     Eventually (step1 Host.exe) (Goal S p n R m0) st := by
@@ -331,7 +331,7 @@ theorem at263 (hp : Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {s
   exact hE.wordKeep hm (r := 1) rfl (by decide) (by decide) ho
 
 /-- **The return with a tag**, in CL. -/
-theorem at261 (hp : Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
+theorem at261 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 261)) (h : Bs S m0 st.data) {n' t : Nat} (hc : Cp m0 p n' R st.data)
     (hq : NextPost n (bts m0.dmem p) n' t) (hcx : (reg st.data .rcx).toNat % 256 = t) :
     Eventually (step1 Host.exe) (Goal S p n R m0) st := by

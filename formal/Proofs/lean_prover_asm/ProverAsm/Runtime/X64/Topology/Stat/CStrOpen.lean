@@ -246,7 +246,7 @@ theorem fin (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0) (hS : 80 + S0
     fun st2 ⟨k1, k2, ⟨σ1, ef⟩, hk⟩ ↦ .inl ⟨k1, k2, σ1, ef, file_keep he hk hr⟩
 
 /-- **After `open_c`.** -/
-theorem from29 (hp : Placed code k) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0) (hS : 80 + S0 ≤ S)
+theorem from29 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0) (hS : 80 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 29))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) (hr : FileRes st.data.dmem (reg m0 .rdi)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -309,7 +309,7 @@ theorem zb_walk (hf : Fn rt S 80 σ0 [] (wsO m0) rsO m0)
     not_inBlks_nil).trans hz
 
 /-- **The call of `open_c`.** -/
-theorem from25 (hp : Placed code k) (hop : OpenCSpec rt S0 tb) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0)
+theorem from25 (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S0 tb) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0)
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 25))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q ++ [(.r15, reg m0 .rcx)]) st.data)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 (len m0)) = some 0) :
@@ -371,7 +371,7 @@ def GotC (m0 : MachineData) (q : BitVec 64) (d : DataMem) : Prop :=
       WordAt d (frm 80 m0 + BitVec.ofNat 64 8) 8 (len m0 + 1))
 
 /-- **After `CString::new`.** -/
-theorem from12 (hp : Placed code k) (hop : OpenCSpec rt S0 tb) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0)
+theorem from12 (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S0 tb) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0)
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 12))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) [(.r15, reg m0 .rcx)] st.data) (hr : GotC m0 q st.data.dmem) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -420,7 +420,7 @@ theorem from12 (hp : Placed code k) (hop : OpenCSpec rt S0 tb) (hfree : FreeSpec
           out_word hm (r := 1) (sz := 16) (o := 8) rfl (by decide) (.label nulMsgLabel) (by decide +kernel)⟩)
 
 /-- **`run_with_cstr_allocating::<File>` meets its contract**, with 80 bytes of stack besides its calls' `S0`. -/
-theorem cstr_open_spec (hp : Placed code k) (hcn : CStrNewSpec rt S0) (hop : OpenCSpec rt S0 tb)
+theorem cstr_open_spec (hp : NativeRustcX64.Placed code k) (hcn : CStrNewSpec rt S0) (hop : OpenCSpec rt S0 tb)
     (hfree : FreeSpec rt S0) (hS : 80 + S0 ≤ S) : CStrOpenSpec rt S tb := by
   rintro σ0 a m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
   rw [show Kraken.label! cstrOpenLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

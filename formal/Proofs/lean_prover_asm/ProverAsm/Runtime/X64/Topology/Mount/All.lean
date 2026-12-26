@@ -48,22 +48,22 @@ open NativeRustcX64.Sym hiding toNat_sub_of_le
 
 /-- **The code** of `find_mountpoint` and its callees, each at some address. -/
 structure MountCode [Host] : Prop where
-  find : ∃ k, Placed FindMountpoint.code k
-  openC : ∃ k, Placed FileOpenC.code k
-  intr : ∃ k, Placed IsInterrupted.code k
-  reserve : ∃ k, Placed ReserveStd.code k
-  grow : ∃ k, Placed FinishGrowStd.code k
-  utf8 : ∃ k, Placed ProverX64V3Clmul.Isa.ConvertsFromUtf8.code k
-  trim : ∃ k, Placed TrimStd.code k
-  memchr : ∃ k, Placed MemchrAligned.code k
-  split : ∃ k, Placed SplitNextBack.code k
-  strip : ∃ k, Placed PathStripPrefix.code k
-  starts : ∃ k, Placed PathStartsWith.code k
-  next : ∃ k, Placed PathNext.code k
-  eq : ∃ k, Placed PathComponentEq.code k
-  asPath : ∃ k, Placed PathAsPath.code k
-  parse : ∃ k, Placed PathParseBack.code k
-  toVec : ∃ k, Placed ToVecU8.code k
+  find : ∃ k, NativeRustcX64.Placed FindMountpoint.code k
+  openC : ∃ k, NativeRustcX64.Placed FileOpenC.code k
+  intr : ∃ k, NativeRustcX64.Placed IsInterrupted.code k
+  reserve : ∃ k, NativeRustcX64.Placed ReserveStd.code k
+  grow : ∃ k, NativeRustcX64.Placed FinishGrowStd.code k
+  utf8 : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.ConvertsFromUtf8.code k
+  trim : ∃ k, NativeRustcX64.Placed TrimStd.code k
+  memchr : ∃ k, NativeRustcX64.Placed MemchrAligned.code k
+  split : ∃ k, NativeRustcX64.Placed SplitNextBack.code k
+  strip : ∃ k, NativeRustcX64.Placed PathStripPrefix.code k
+  starts : ∃ k, NativeRustcX64.Placed PathStartsWith.code k
+  next : ∃ k, NativeRustcX64.Placed PathNext.code k
+  eq : ∃ k, NativeRustcX64.Placed PathComponentEq.code k
+  asPath : ∃ k, NativeRustcX64.Placed PathAsPath.code k
+  parse : ∃ k, NativeRustcX64.Placed PathParseBack.code k
+  toVec : ∃ k, NativeRustcX64.Placed ToVecU8.code k
 
 /-- **What `find_mountpoint` takes of the C library and the kernel**, `S` bytes of stack for each function and `errno`
 at `e`. `file` has no producer: it is the open hypothesis D1 on `/proc/self/mountinfo`. -/
@@ -84,12 +84,12 @@ public section
 variable [Host] {rt : Runtime} {R : Retries rt} {M : MountInfo rt} {S S0 Sc : Nat} {tb e : BitVec 64}
 
 /-- `is_interrupted`. -/
-theorem intr_spec {k : Nat} (hp : Placed IsInterrupted.code k) : IntrSpec := fun m hs ↦
+theorem intr_spec {k : Nat} (hp : NativeRustcX64.Placed IsInterrupted.code k) : IntrSpec := fun m hs ↦
   intr_ok hp (st := ⟨m, _⟩) rfl hs fun st' h1 h2 h3 h4 h5 h6 ↦ .done _ ⟨h1, h2, h3,
     fun r hr hsp ↦ h4 r hsp (by rintro rfl; exact absurd hr (by decide)), h5, h6⟩
 
 /-- **`open_c` of `/proc/self/mountinfo`**: the descriptor it gives reads the file. -/
-theorem open_mount_spec {k ki : Nat} (hp : Placed FileOpenC.code k) (hi : Placed IsInterrupted.code ki)
+theorem open_mount_spec {k ki : Nat} (hp : NativeRustcX64.Placed FileOpenC.code k) (hi : NativeRustcX64.Placed IsInterrupted.code ki)
     (hL : MountInfoOpenSpec R M S0 e) (hE : ErrnoLocationSpec rt S0 e) (hS : 80 + S0 ≤ S) : OpenMountSpec M S tb := by
   rintro σ m0 ⟨h1, h2, ⟨o1, o2, o3, o4⟩, h4, h5, h6⟩
   rw [show Kraken.label! openCLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
@@ -122,8 +122,8 @@ theorem open_mount_spec {k ki : Nat} (hp : Placed FileOpenC.code k) (hi : Placed
     exact ⟨fun i hi ↦ b.1 i (by omega), Nat.le_trans (Nat.add_le_add_left hn _) b.2.1, fun i hi ↦ b.2.2 i (by omega)⟩
   refine (Open.open_gen (st := ⟨m0, Host.addrOf (k + 0)⟩) hS hp hi hL' rfl hpre fun σ m hr ↦ ?_).mono
     fun st ⟨g1, g2, σ', hr, g4, g5, g6⟩ ↦ .inl ⟨g1, g2, σ', ⟨⟨⟨g4, hr.kept⟩, hr.inv, hr.live, fun p hp ↦ ?_,
-      fun p hp ↦ (hr.gift p hp).imp id .inl, hr.got⟩, fun p hp ↦ (hr.gift p hp).imp id .inl, fun L hL ↦ ⟨[], ?_⟩,
-      fun _ hb ↦ (nomatch hb), hr.hole, g5⟩, ?_⟩
+      fun p hp ↦ (hr.gift p hp).imp id .inl, hr.got, hr.thr⟩, fun p hp ↦ (hr.gift p hp).imp id .inl, fun L hL ↦ ⟨[], ?_⟩,
+      fun _ hb ↦ (nomatch hb), hr.hole, g5, fun _ h ↦ .inl (hr.liveEq ▸ h)⟩, ?_⟩
   · intro i hi
     exact (hr.get_eq (hpath.1 i hi) (hpath.2.2 i hi).1 (hpath.not_wo hb hi)).trans (h6 i hi)
   · refine hr.same p fun h ↦ hp ?_

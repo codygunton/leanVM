@@ -100,7 +100,7 @@ section
 variable [Host] {k n : Nat} {p : BitVec 64} {st : MachineState}
 
 /-- **The start.** -/
-theorem start (hp : Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13 = p)
+theorem start (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13 = p)
     (hpc : st.pc = Host.addrOf (k + 24)) : Eventually (step1 Host.exe) (Nx k p n (16 * n + 33) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   have h23 := h.h23
@@ -124,7 +124,7 @@ theorem start (hp : Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13
     exact .done _ ⟨hk, .inr ⟨16 * n + 20, by omega, .inl ⟨0, by rw [e3]; exact nlit (by omega), e5,
       .inr (.inl ⟨by omega, hs, rfl⟩)⟩⟩⟩
 
-theorem step33 (hp : Placed code k) (h : Ctx p n st.data) {e i : Nat} (he : (reg st.data .rax).toNat = e)
+theorem step33 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (hi : i < e) (he7 : e ≤ 7) (h3 : (reg st.data .rcx).toNat = i)
     (hpc : st.pc = Host.addrOf (k + 33)) : Eventually (step1 Host.exe) (Nx k p n (16 * n + 32 - i) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
@@ -144,7 +144,7 @@ theorem step33 (hp : Placed code k) (h : Ctx p n st.data) {e i : Nat} (he : (reg
       .inl ⟨i + 1, by omega, he7, by rw [e4, ninc (by omega), h3], hs, rfl⟩⟩⟩⟩
   · exact .done _ ⟨hk, .inr ⟨16 * n + 20, by omega, .inl ⟨e, x3, e5, .inr (.inl ⟨he7, hs, rfl⟩)⟩⟩⟩
 
-theorem step39 (hp : Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
+theorem step39 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (he7 : e ≤ 7) (hpc : st.pc = Host.addrOf (k + 39)) :
     Eventually (step1 Host.exe) (Nx k p n (16 * n + 20) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
@@ -168,7 +168,7 @@ theorem step39 (hp : Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg s
       (congrArg BitVec.toNat (hr .rax (.reg .rax) rfl)).trans he, (hr .r13 (.reg .r13) rfl).trans h13,
       .inr (.inr (.inl ⟨by omega, by rw [e4, nneg16 (by omega), hn], hs, rfl⟩))⟩⟩⟩
 
-theorem step44 (hp : Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
+theorem step44 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (hle : e + 16 ≤ n) (h3 : (reg st.data .rdx).toNat = n - 16)
     (hpc : st.pc = Host.addrOf (k + 44)) : Eventually (step1 Host.exe) (Nx k p n (16 * (n - e) + 4) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
@@ -191,7 +191,7 @@ theorem step44 (hp : Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg s
   · exact .done _ ⟨hk, .inr ⟨16 * (n - (e + 16)) + 3, by omega, .inl ⟨e + 16, by rw [e3]; exact x0, e5,
       .inr (.inr (.inr ⟨by omega, hs, rfl⟩))⟩⟩⟩
 
-theorem step57 (hp : Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
+theorem step57 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (hle : e ≤ n) (hpc : st.pc = Host.addrOf (k + 57)) :
     Eventually (step1 Host.exe) (Nx k p n (16 * (n - e) + 3) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
@@ -208,7 +208,7 @@ theorem step57 (hp : Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg s
   exact .done _ ⟨hk, .inr ⟨16 * (n - e - 0) + 2, by omega, .inr ⟨e, 0, by omega, by rw [e3]; exact nlit (by omega),
     by rw [e1, nadd (by omega)]; omega, by rw [e2, nsub (by omega)]; omega, hs, rfl⟩⟩⟩
 
-theorem step64 (hp : Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + i < n)
+theorem step64 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + i < n)
     (h3 : (reg st.data .rcx).toNat = i) (h4 : (reg st.data .r13).toNat = p.toNat + e)
     (h5 : (reg st.data .rdx).toNat = n - e) (hpc : st.pc = Host.addrOf (k + 64)) :
     Eventually (step1 Host.exe) (Nx k p n (16 * (n - e - i) + 2) st) st := by
@@ -227,7 +227,7 @@ theorem step64 (hp : Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + 
     (congrArg BitVec.toNat (hr .rdx (.reg .rdx) rfl)).trans h5, hs, rfl⟩⟩⟩
 
 /-- **One step of the search.** -/
-theorem step (hp : Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p n μ st) :
+theorem step (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p n μ st) :
     Eventually (step1 Host.exe) (Nx k p n μ st) st := by
   rcases ha with ⟨e, he, h13, ⟨i, hi, he7, h3, hpc, rfl⟩ | ⟨he7, hpc, rfl⟩ | ⟨hle, h3, hpc, rfl⟩ | ⟨hle, hpc, rfl⟩⟩ |
     ⟨e, i, hi, h3, h4, h5, hpc, rfl⟩
@@ -238,7 +238,7 @@ theorem step (hp : Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p 
   · exact step64 hp h hi h3 h4 h5 hpc
 
 /-- **The search ends**, with memory as it was. -/
-theorem scan (hp : Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13 = p)
+theorem scan (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13 = p)
     (hpc : st.pc = Host.addrOf (k + 24)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp scanCl st.data st'.data ∧ Done k st') st := by
   refine Eventually.bind (start hp h h13 hpc) fun s1 ⟨hk1, h1⟩ ↦ ?_

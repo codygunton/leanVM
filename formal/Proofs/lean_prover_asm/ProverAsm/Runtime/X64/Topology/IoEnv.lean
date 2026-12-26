@@ -169,11 +169,12 @@ theorem _root_.ProverAsm.Runtime.TopoKeys.read_static (h : TopoKeys S σ tb m)
     (hp : (∃ r ∈ topoImageReads, InRange r.1 r.2 p) ∨ ∃ r ∈ hrkReads, InRange r.1 r.2 p) : ¬ Statics tb p := by
   obtain ⟨-, -, -, k4, -, ⟨-, -, -, -, -, ap, ns, -⟩, ⟨-, -, s3⟩, im⟩ := h
   rcases hp with ⟨r, hr, hq⟩ | ⟨r, hr, hq⟩
-  · obtain ⟨-, -, -, h6, h7, h8⟩ := (im.1 r hr).2.2 p hq
-    exact fun h ↦ h.elim (fun ⟨w, hw, h⟩ ↦ h8 w hw h) fun h ↦ h.elim h7 h6
+  · have h6 := ((im.1 r hr).2.2 p hq).2.2.2
+    exact fun h ↦ h.elim (fun ⟨w, hw, h⟩ ↦ h6 ⟨w, mem_hrk hw, h⟩) fun h ↦
+      h.elim (fun ⟨w, hw, h⟩ ↦ h6 ⟨w, mem_std hw, h⟩) fun h ↦ h6 ⟨_, mem_keys, h⟩
   · have hrr := hrkRegions_read hr
-    refine fun h ↦ h.elim (fun ⟨w, hw, h⟩ ↦ ?_) fun h ↦ h.elim (fun h ↦ (s3 p h).2.2 (.inr (.inr ⟨r, hrr, hq⟩)))
-      fun h ↦ (k4 p h).2.2.2.2 r hrr hq
+    refine fun h ↦ h.elim (fun ⟨w, hw, h⟩ ↦ ?_) fun h ↦ h.elim (fun h ↦ (s3 p h).2.2 (.inr ⟨r, hrr, hq⟩))
+      fun h ↦ (k4 p h).2.2.2 r hrr hq
     exact not_inRange_of_apart (ns w (hrkRegions_write hw)).1 (ns r hrr).1 (ap w hw r hr) h hq
 
 /-- What the file functions write is static. -/
@@ -245,7 +246,7 @@ theorem Body.keysIo (hB : Body rt σ0 take W R m0 σ L m) (h0 : RtPre rt S σ0 m
       · exact hp hn
       · exact not_inRange_of_apart hnw (h.2.2.2.2.1 _ hosf).2.1 (pw r hr) hin hp
       · exact (h.2.2.2.2.2.2.1.2.2 _ ⟨(addrOf statxStateLabel, 1), by simp [stdStatics], hp⟩).2.2
-          (.inr (.inr ⟨r, hrkRegions_write (hw r hr), hin⟩))
+          (.inr ⟨r, hrkRegions_write (hw r hr), hin⟩)
   obtain ⟨⟨b, hb, h1⟩, ⟨c, hc, h2⟩, h3⟩ := h.2.2.2.2.2.1.1
   have m1 : ((Kraken.label! hrkAvail).toBitVec, 1) ∈ getrandomStatics := by simp [getrandomStatics, hrkAvail]
   have m2 : ((Kraken.label! hrkInsecure).toBitVec, 1) ∈ getrandomStatics := by simp [getrandomStatics, hrkInsecure]

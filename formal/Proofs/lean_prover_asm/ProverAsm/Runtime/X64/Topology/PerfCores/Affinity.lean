@@ -11,7 +11,7 @@ public meta import Elf.X64.Sym.WalkCmd
 # `perf_cores`: the count of the CPUs in the affinity mask (x86-64)
 
 Directives `557` to `612` count the set bits of the `128` bytes that `sched_getaffinity` filled, `320` bytes above RSP.
-The contract asks of the count only that it is positive and below `2 ^ 32`, and it is moved out of the low half of a
+The contract asks of the count only that it is positive, and it is moved out of the low half of a
 vector register, so its value does not matter: `vec_block` runs a block of instructions between vector registers
 whatever they compute (the executor has no form for `vpsadbw`, `vpackusdw` and `vpaddb`), and `affinity_run` is the
 whole count, to `612` with it in R14, or to `546` when it is `0`.
@@ -71,7 +71,7 @@ section
 variable [Host] {k : Nat}
 
 /-- **A block between vector registers** runs to its end and changes them only. -/
-theorem vec_block {code : List Directive} (hp : Placed code k) {i : Nat} :
+theorem vec_block {code : List Directive} (hp : NativeRustcX64.Placed code k) {i : Nat} :
     ∀ {n : Nat} (_ : vecBlock code i n = true) {st : MachineState} (_ : st.pc = Host.addrOf (k + i)),
       Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (i + n)) ∧
         ∃ z, st'.data = { st.data with zmms := z }) st := by
@@ -99,15 +99,15 @@ theorem vec_block {code : List Directive} (hp : Placed code k) {i : Nat} :
     · cases hl
 
 /-- **The count of the CPUs**: from directive `557`, the mask `320` bytes above RSP; to `546` when it is `0`, else to
-`612` with a count from `1` to `2 ^ 32 - 1` in R14. -/
-theorem affinity_run (hp : Placed code k) {st : MachineState}
+`612` with a count of at least `1` in R14. -/
+theorem affinity_run (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hm : Rd st.data.dmem (reg st.data .rsp + BitVec.ofNat 64 320) 128)
     (h18 : Rd st.data.dmem (Kraken.label! ".LCPI584_18").toBitVec 1)
     (h9 : Rd st.data.dmem (Kraken.label! ".LCPI584_9").toBitVec 32)
     (hal : (Kraken.label! ".LCPI584_9").toBitVec.toNat % 32 = 0) (hpc : st.pc = Host.addrOf (k + 557)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp [.rax, .r14] st.data st'.data ∧
       (st'.pc = Host.addrOf (k + 546) ∨ (st'.pc = Host.addrOf (k + 612) ∧ 1 ≤ (reg st'.data .r14).toNat ∧
-        (reg st'.data .r14).toNat < 2 ^ 32))) st := by
+        (reg st'.data .r14).toNat < 2 ^ 64))) st := by
   refine ro_walk hp wMask (by decide +kernel) [.rax, .r14] (by decide +kernel) hpc
     [(reg st.data .rsp + BitVec.ofNat 64 320, 128), ((Kraken.label! ".LCPI584_18").toBitVec, 1),
       ((Kraken.label! ".LCPI584_9").toBitVec, 32)] ⟨rfl, rfl, rfl, trivial⟩ rfl ⟨hm, h18, h9, trivial⟩
@@ -126,9 +126,7 @@ theorem affinity_run (hp : Placed code k) {st : MachineState}
     simp only [SBool.eval, Sym.eval, CmpOp.apply, beq_eq_false_iff_ne, ne_eq] at c e
     rw [← e, h1] at c
     exact c (by decide)
-  · rw [e]
-    simp only [Sym.eval, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
-    omega
+  · exact (reg st'.data .r14).isLt
 
 end
 

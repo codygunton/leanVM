@@ -60,7 +60,7 @@ variable [Host] {k : Nat} {st : MachineState} {A : BitVec 64} {n i0 : Nat}
   Kp cl m st.data ∧ st.pc = Host.addrOf (k + 211)
 
 /-- **At most 16 digits**: RDI the counter, RDX and the length add up to `0`. -/
-theorem short_run (hp : Placed code k) {m : MachineData} (hk0 : Kp cl m st.data) (hn : n < 2 ^ 64)
+theorem short_run (hp : NativeRustcX64.Placed code k) {m : MachineData} (hk0 : Kp cl m st.data) (hn : n < 2 ^ 64)
     (hrd : Rd st.data.dmem A n) (hi : i0 < n) (hA : reg st.data .rcx = A)
     (hC : reg st.data .rdi = 0#64 + BitVec.ofNat 64 i0) (hL : 0#64 + BitVec.ofNat 64 n + reg st.data .rdx = 0#64)
     (hpc : st.pc = Host.addrOf (k + 262)) : Eventually (step1 Host.exe) (Done k m) st := by
@@ -89,7 +89,7 @@ theorem short_run (hp : Placed code k) {m : MachineData} (hk0 : Kp cl m st.data)
   exact .done _ (.inr ⟨n - (i + 1), by omega, hk.trans hk', i + 1, by omega, rfl, hC', hs⟩)
 
 /-- **More digits**: R8 the counter. -/
-theorem long_run (hp : Placed code k) {m : MachineData} (hk0 : Kp cl m st.data) (hn : n < 2 ^ 64)
+theorem long_run (hp : NativeRustcX64.Placed code k) {m : MachineData} (hk0 : Kp cl m st.data) (hn : n < 2 ^ 64)
     (hrd : Rd st.data.dmem A n) (hi : i0 ≤ n) (hA : reg st.data .rcx = A)
     (hC : reg st.data .r8 = 0#64 + BitVec.ofNat 64 i0) (hL : 0#64 + BitVec.ofNat 64 n + reg st.data .rdx = 0#64)
     (hpc : st.pc = Host.addrOf (k + 281)) : Eventually (step1 Host.exe) (Done k m) st := by
@@ -128,7 +128,7 @@ theorem long_run (hp : Placed code k) {m : MachineData} (hk0 : Kp cl m st.data) 
     by rw [e, roE_regs, hC1, adv1], hs'⟩)
 
 /-- From the first digit or sign. -/
-theorem sign_run (hp : Placed code k) {m : MachineData} (hk0 : Kp cl m st.data)
+theorem sign_run (hp : NativeRustcX64.Placed code k) {m : MachineData} (hk0 : Kp cl m st.data)
     (hrd : Rd st.data.dmem (reg st.data .rcx) (reg st.data .rdx).toNat) (hpos : 0 < (reg st.data .rdx).toNat)
     (hpc : st.pc = Host.addrOf (k + 244)) : Eventually (step1 Host.exe) (Done k m) st := by
   have hn64 := (reg st.data .rdx).isLt
@@ -169,7 +169,7 @@ theorem sign_run (hp : Placed code k) {m : MachineData} (hk0 : Kp cl m st.data)
       (Nat.pos_of_ne_zero fun h ↦ ne64 hc.1 (BitVec.eq_of_toNat_eq (h4.trans h))) rfl (hr .rdi _ rfl) h2 hs
 
 /-- **The number**, from its text at RAX, RDX bytes. -/
-theorem num_run (hp : Placed code k) (hrd : Rd st.data.dmem (reg st.data .rax) (reg st.data .rdx).toNat)
+theorem num_run (hp : NativeRustcX64.Placed code k) (hrd : Rd st.data.dmem (reg st.data .rax) (reg st.data .rdx).toNat)
     (hpc : st.pc = Host.addrOf (k + 227)) : Eventually (step1 Host.exe) (Done k st.data) st := by
   refine ro_walk hp w227 (by decide +kernel) cl (by decide +kernel) hpc [] trivial rfl trivial trivial trivial trivial
     ⟨fun s1 _ _ hs hk ↦ .done _ ⟨hk, hs⟩, fun s1 hr hc hs hk ↦ ?_, trivial⟩

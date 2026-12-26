@@ -68,7 +68,7 @@ public section
 
 /-- **A function whose walk is one path that writes the result** meets `MountConstSpec`. -/
 theorem mount_const [Host] {code : List Directive} {jt : List (Nat × Nat)} {k n : Nat} {f s : Label} {S' : SState}
-    (hp : Placed code k) (hf : Kraken.label! f = Host.addrOf (k + 0))
+    (hp : NativeRustcX64.Placed code k) (hf : Kraken.label! f = Host.addrOf (k + 0))
     (hw : run code jt [] 0 entryS = some [⟨[], S', .ret (.load 0 0 8)⟩]) (hmem : S'.mem = writes s n)
     (hrsp : S'.reg .rsp = some (.ptr 0 8)) (hrax : S'.reg .rax = some (.ptr 1 0))
     (hsaved : ∀ r, calleeSaved r = true → S'.reg r = some (.reg r)) (hn : n < 2 ^ 64) {rt : Runtime} {S : Nat} :
@@ -149,13 +149,13 @@ theorem mount_const [Host] {code : List Directive} {jt : List (Nat × Nat)} {k n
   · exact wd 32 _ (by decide) (fw 0 _ 32 rfl rfl (by decide))
 
 /-- **The first closure meets its contract.** -/
-theorem mount0_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k) {rt : Runtime}
+theorem mount0_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k) {rt : Runtime}
     {S : Nat} : MountConstSpec mount0Label mount0Str 18 rt S :=
   mount_const hp (hp.label (j := 0) rfl) wConst0 rfl rfl rfl
     (fun r hr ↦ by cases r <;> first | (cases hr; done) | rfl) (by decide)
 
 /-- **The second closure meets its contract.** -/
-theorem mount1_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Runtime.CgroupMount1.code k) {rt : Runtime}
+theorem mount1_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.CgroupMount1.code k) {rt : Runtime}
     {S : Nat} : MountConstSpec mount1Label mount1Str 26 rt S :=
   mount_const hp (hp.label (j := 0) rfl) wConst1 rfl rfl rfl
     (fun r hr ↦ by cases r <;> first | (cases hr; done) | rfl) (by decide)

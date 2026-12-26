@@ -38,7 +38,7 @@ def At (j : Nat) (L : List Blk) (ex : List (Nat × BitVec 64)) (st : MachineStat
   st.pc = Host.addrOf (k + j) ∧ ∃ σ, Cr rt S σ0 tb R m0 8 σ L ex st.data
 
 /-- A count of CPUs. -/
-def CountOk (x : BitVec 64) : Prop := 1 ≤ x.toNat ∧ x.toNat < 2 ^ 32
+def CountOk (x : BitVec 64) : Prop := 1 ≤ x.toNat ∧ x.toNat < 2 ^ 64
 
 /-- At `j` with the cgroup file's buffer only, as `count_run` takes it. -/
 def BufOnly (j : Nat) (st : MachineState) : Prop :=

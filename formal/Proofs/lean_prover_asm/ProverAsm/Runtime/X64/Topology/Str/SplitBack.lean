@@ -205,7 +205,7 @@ theorem same_byte (hs : ∀ q, ¬ scratchRet m0 S q → m.dmem.get? q = m0.dmem.
     m.dmem.get? (b + BitVec.ofNat 64 o) = m0.dmem.get? (b + BitVec.ofNat 64 o) := hs _ (hc.2.2 o ho).2
 
 /-- **A walk of the function**, with the known bytes `kn`. -/
-theorem walkS (hp : Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
+theorem walkS (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
     (hk0 : Kept m0.dmem st.data.dmem) (hs0 : ∀ q, ¬ scratchRet m0 S q → st.data.dmem.get? q = m0.dmem.get? q)
     {i : Nat} (j : Nat) {kn : List Write} {regs : List (Reg64 × Sym)} {lv : List Leaf}
     (hw : run code jumpTargets cuts i (cut (base ++ kn) regs) = some lv) (hpc : st.pc = Host.addrOf (k + i))
@@ -328,7 +328,7 @@ theorem ra_same (he : Entry rt S σ p n a e x m0) {d : Nat} {ex : List (Nat × B
 /-! ## The returns -/
 
 /-- **From `165`**: there is no separator. -/
-theorem from165 (hp : Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
+theorem from165 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
     (hM : Mid S m0 8 (exs m0 n a) st.data) (hdi : reg st.data .rdi = reg m0 .rdi) (h15 : reg st.data .r15 = 0#64)
     (hax : reg st.data .rax = p) (hno : NoSep m0.dmem p x a e) (hpc : st.pc = Host.addrOf (k + 165)) :
     Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) st := by
@@ -354,7 +354,7 @@ theorem from165 (hp : Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128
     exact this.trans (show some (UInt8.ofNat ((1#64).toNat / 256 ^ 0)) = some 1 by decide)
 
 /-- **From `138`**, `bcmp`'s return: the character is there. -/
-theorem from138 (hp : Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
+theorem from138 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
     (hM : Mid S m0 8 ((32, reg m0 .rdi) :: (40, p) :: exs m0 n a) st.data) {i : Nat} (hai : a ≤ i) (hie : i < e)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 i) (h15 : reg st.data .r15 = BitVec.ofNat 64 (i + 1))
     (hax : (reg st.data .rax).setWidth 32 = 0) (hx : m0.dmem.get? (p + BitVec.ofNat 64 i) = some x)
@@ -426,7 +426,7 @@ theorem bytes_one {d : DataMem} {b : BitVec 64} {y : UInt8} (h : d.get? b = some
     Option.getD_some]
 
 /-- **From `119`**: the separator is at `i`; the call of `bcmp`. -/
-theorem from119 (hp : Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : Entry rt S σ p n a e x m0)
+theorem from119 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : Entry rt S σ p n a e x m0)
     (hS : 128 + S0 ≤ S) {st : MachineState} (hM : Mid S m0 8 (exs m0 n a) st.data)
     (hdi : reg st.data .rdi = reg m0 .rdi) (h15 : reg st.data .r15 = 0#64) (hax : reg st.data .rax = p) {i : Nat}
     (hai : a ≤ i) (hie : i < e) (h10 : reg st.data .r10 = BitVec.ofNat 64 a)
@@ -515,7 +515,7 @@ theorem from119 (hp : Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : E
 /-! ## The entry -/
 
 /-- **The entry**: from the search on, by its end. -/
-theorem from0 (hp : Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : Entry rt S σ p n a e x m0)
+theorem from0 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : Entry rt S σ p n a e x m0)
     (hS : 128 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 128 ≤ S := by omega
@@ -641,14 +641,14 @@ end
 
 /-- **`next_back` of a split that is not finished**, with 128 bytes of stack besides `bcmp`'s `S0`. The direction flag
 through `bcmp` is the host's (`DfKept`): `bcmp`'s contract does not state it. -/
-theorem split_back_spec [Host] {k : Nat} (hp : Placed code k) (hdf : DfKept) {rt : Runtime} {S S0 : Nat}
+theorem split_back_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) (hdf : DfKept) {rt : Runtime} {S S0 : Nat}
     (hcmp : BcmpSpec S0) (hS : 128 + S0 ≤ S) : SplitBackSpec rt S := by
   intro σ p n a e x m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
   rw [show Kraken.label! splitBackLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   exact (from0 hp hdf hcmp ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ hS).mono fun st hg ↦ .inl hg
 
 /-- **`next_back` of a finished split**, with 128 bytes of stack. -/
-theorem split_done_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat} (hS : 128 ≤ S) :
+theorem split_done_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Nat} (hS : 128 ≤ S) :
     SplitDoneSpec rt S := by
   intro σ m0 ⟨h0, ho, hd⟩
   rw [show Kraken.label! splitBackLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

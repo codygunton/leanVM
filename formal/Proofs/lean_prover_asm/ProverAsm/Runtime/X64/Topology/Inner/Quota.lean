@@ -186,7 +186,7 @@ theorem reserve_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E 
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp ((h.st.bufRd h.memP).1 i (by omega))
   simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, hx, Option.getD_some]
 
-variable (hp : Placed code k)
+variable (hp : NativeRustcX64.Placed code k)
 include hp
 
 /-- **The name copied** after the path. -/
@@ -493,7 +493,7 @@ theorem at44 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C 0#64 L D N
 end
 
 /-- **`quota_v1`'s closure meets its contract.** The function takes 496 bytes of stack besides its callees'. -/
-theorem quota_read_spec [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {s : Stk} (hp : Placed code k)
+theorem quota_read_spec [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {s : Stk} (hp : NativeRustcX64.Placed code k)
     (D' : Deps rt S tb s) (hS : 496 ≤ S) : QuotaReadSpec rt S tb := by
   rintro σ0 p cap n q cap2 n2 m0 ⟨hio, ho1, hb1, ho2, hb2, hap, hv1, hv2, hnm, hlen, hoff, ha1, ha2, hio', hne⟩
   rw [show Kraken.label! quotaReadLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

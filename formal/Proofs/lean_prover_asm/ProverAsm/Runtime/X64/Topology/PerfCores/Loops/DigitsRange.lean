@@ -35,7 +35,7 @@ public section
 /-- **The digits of the first CPU of a range, at most `16`**: from directive `1099`, the counter `rax`, the counter
 and `r10` add up to `0` at the end; to `1112` past the last byte, or to
 `1333` where the text is not a number. -/
-theorem loShort_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem loShort_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rcx + reg st.data .rax = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rax = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .r10 = 0#64)
@@ -88,7 +88,7 @@ public section
 /-- **The digits of the first CPU of a range, more than `16`**: from directive `1118`, the counter `r11`, the counter
 and `r10` add up to `0` at the end; to `1139` past the last byte, or to
 `1333` where the text is not a number. -/
-theorem loLong_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem loLong_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 ≤ n)
     (hB : reg st.data .rcx + reg st.data .r11 = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .r11 = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .r10 = 0#64)
@@ -150,7 +150,7 @@ public section
 /-- **The digits of the last CPU of a range, at most `16`**: from directive `1169`, the counter `rax`, the counter and
 `r8` add up to `0` at the end; to `1182` past the last byte, or to
 `1333` where the text is not a number. -/
-theorem hiShort_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem hiShort_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .r9 + reg st.data .rax = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rax = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .r8 = 0#64)
@@ -203,7 +203,7 @@ public section
 /-- **The digits of the last CPU of a range, more than `16`**: from directive `1188`, the counter `rcx`, the counter
 and `r8` add up to `0` at the end; to `1209` past the last byte, or to
 `1333` where the text is not a number. -/
-theorem hiLong_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem hiLong_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 ≤ n)
     (hB : reg st.data .r9 + reg st.data .rcx = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rcx = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .r8 = 0#64)

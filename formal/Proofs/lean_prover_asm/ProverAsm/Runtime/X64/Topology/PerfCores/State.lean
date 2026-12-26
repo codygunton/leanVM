@@ -67,7 +67,7 @@ def missOk (ks : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
 def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ', Eff rt S σ0 σ' (CoreWrites tb m0) [] [] m0 st.data ∧
-    1 ≤ (reg st.data .rax).toNat ∧ (reg st.data .rax).toNat < 2 ^ 32 ∧
+    1 ≤ (reg st.data .rax).toNat ∧ (reg st.data .rax).toNat < 2 ^ 64 ∧
     (RandomStatics m0.dmem → RandomStatics st.data.dmem)) ∨ AtStop st
 
 /-- **What a call's return gives**: the directive after it and the state. -/
@@ -110,8 +110,7 @@ theorem Ent.stk (he : Ent rt S σ0 tb m0) : StackOk m0 S := he.call.1.1
 theorem Ent.random (he : Ent rt S σ0 tb m0) : RandomInit S σ0 m0 := he.keys.2.2.2.2.2.1
 
 theorem Ent.std (he : Ent rt S σ0 tb m0) :
-    StdReady S σ0 tb (fun p ↦ InRange (addrOf topoOnceVtableLabel + 32#64) 8 p ∨ InRange (keysCell tb) keysBytes p ∨
-      ∃ r ∈ hrkRegions, InRange r.1 r.2 p) m0 := he.keys.2.2.2.2.2.2.1
+    StdReady S σ0 tb (fun p ↦ InRange (keysCell tb) keysBytes p ∨ ∃ r ∈ hrkRegions, InRange r.1 r.2 p) m0 := he.keys.2.2.2.2.2.2.1
 
 theorem Ent.img (he : Ent rt S σ0 tb m0) : TopoImage S σ0 tb m0 := he.keys.2.2.2.2.2.2.2
 
@@ -386,7 +385,7 @@ variable [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {
 ranges it only reads, `lim` its writes, which miss the words `ex'` that are kept. -/
 theorem Cr.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List (Reg64 × Sym)}
     {labs : List (Label × Nat)} {kn : List Write} {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)}
-    {lv : List Leaf} (hp : Placed code k)
+    {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst sizes ro regs labs kn al bd) = some lv) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (Ws Rs : List Blk) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true) (hro : ro = List.range' (Ws.length + 1) Rs.length)
@@ -440,7 +439,7 @@ theorem Cr.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List
 
 /-- **A walk that reads and writes its frame only.** -/
 theorem Cr.step0 {cuts : List Nat} {i j : Nat} {regs : List (Reg64 × Sym)} {bd : List (Sym × Nat)}
-    {lv : List Leaf} (hp : Placed code k)
+    {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [840] [] regs [] [] [] bd) = some lv) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true)
@@ -678,7 +677,7 @@ theorem _root_.ProverAsm.Runtime.Topo.OncePost.eff (h : OncePost rt S' σ G m m1
     ∃ σ', Eff rt S' σ σ' G [] [] m m1 := by
   obtain ⟨⟨σ', h1, h2, h3, h4⟩, h5⟩ := h
   exact ⟨σ', rtPost_mono h1 fun _ h ↦ .inl h, fun p hp ↦ (h2 p hp).imp id .inl,
-    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5⟩
+    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩
 
 /-- A call that writes its stack only. -/
 theorem eff_scratch (h : CallPre rt S' σ m) (hn : NoEffectPost S' m m1) (hd : m1.df = false) :

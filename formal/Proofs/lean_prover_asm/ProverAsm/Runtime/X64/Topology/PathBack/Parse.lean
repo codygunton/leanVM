@@ -156,7 +156,7 @@ theorem Found.start {m : MachineData} {l c s : Nat} (h : Found S p n l m0 c s m)
   exact congrArg (p + ·) (eq_ofNat h.rax)
 
 /-- **A component of one byte.** -/
-theorem at68 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
+theorem at68 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 68)) (h : Tail S p n (lbe F R n (bts m0.dmem p)) m0 c s st.data) (hc : n - c = 1) :
     Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
   have hn := n_lt hP
@@ -204,7 +204,7 @@ theorem at68 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c
     · exact congrArg BitVec.toNat (trunc_merge _ _)
 
 /-- **A component of two bytes.** -/
-theorem at51 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
+theorem at51 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 51)) (h : Tail S p n (lbe F R n (bts m0.dmem p)) m0 c s st.data) (hc : n - c = 2) :
     Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
   have hn := n_lt hP
@@ -262,7 +262,7 @@ theorem at51 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c
     · exact congrArg BitVec.toNat (trunc_merge _ _)
 
 /-- **The component is found**: its size and its tag. -/
-theorem at43 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
+theorem at43 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 43)) (h : Found S p n (lbe F R n (bts m0.dmem p)) m0 c s st.data)
     (hdx : (reg st.data .rdx).toNat = n) : Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
   have hn := n_lt hP
@@ -333,7 +333,7 @@ theorem at43 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c
       (Classical.not_not.mp (of_decide_eq_false (e2.symm.trans hc1.1)))
 
 /-- **The search for the last separator.** -/
-theorem at27 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (e : Nat) :
+theorem at27 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (e : Nat) :
     ∀ st : MachineState, st.pc = Host.addrOf (k + 27) → Scan S p n (lbe F R n (bts m0.dmem p)) m0 e st.data →
       Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
   induction e using Nat.strongRecOn with

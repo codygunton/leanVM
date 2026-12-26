@@ -200,14 +200,14 @@ theorem LS.walk {lim : List (Nat × Nat × Nat)} {env : Env} {lf : Leaf} {st1 : 
     by rw [r .rbx (by simp), r .rbp (by simp)]; exact h.sum, h.lt, h.le⟩
 
 /-- **To the next parent.** -/
-theorem e2293_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2293_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (hpc : st.pc = Host.addrOf (k + 2293)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st :=
   h.pv.go0 hp w2293 he hS hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
     ⟨fun _ h1 ↦ .done _ (.inl ⟨.inl h1.pc, h.move (h1.pv rfl 8 rfl) (h1.same0.sub mem_path)⟩), trivial⟩
 
 /-- **The quotient**, if the period is not `0`. -/
-theorem e2257_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2257_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (hpc : st.pc = Host.addrOf (k + 2257)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
   have hne : ∀ {ret : BitVec 64} {a x : Sym}, (SBool.not (.cmp .eq .W8 (.bin .or .W8 a (.bin .merge .W8 x (.ite (.cmp
@@ -245,7 +245,7 @@ theorem e2257_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
       ⟨fun _ h4 ↦ .done _ (.inl ⟨.inl h4.pc, hF3.move (h4.pv rfl 8 rfl) (h4.same0.sub mem_path)⟩), trivial⟩
 
 /-- **The period's digits**, after its first byte was looked at. -/
-theorem e2229_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2229_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : LS rt S σ0 tb R m0 l C P E D Q N e i n st.data) (h10 : reg st.data .r10 = BitVec.ofNat 64 i)
     (hax : reg st.data .rax = BitVec.ofNat 64 (n - (i + 1))) (hlt : i + 1 < n) (hpc : st.pc = Host.addrOf (k + 2229)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
@@ -318,7 +318,7 @@ theorem e2229_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     exact h3.elim (fun h3 ↦ e2257_run hp he hS (hF.kp hk rfl) h3.1) fun h3 ↦ e2293_run hp he hS (hF.kp hk rfl) h3
 
 /-- **The period**, from directive `2218`: there are bytes after the space. -/
-theorem e2218_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2218_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : LS rt S σ0 tb R m0 l C P E D Q N e i n st.data) (h10 : reg st.data .r10 = BitVec.ofNat 64 i)
     (hax : reg st.data .rax = BitVec.ofNat 64 (n - (i + 1))) (hcx : reg st.data .rcx = BitVec.ofNat 64 (i + 1))
     (hlt : i + 1 < n) (hpc : st.pc = Host.addrOf (k + 2218)) :
@@ -355,7 +355,7 @@ theorem LS.more {m : MachineData} (h : LS rt S σ0 tb R m0 l C P E D Q N e i n m
   exact Nat.lt_of_le_of_ne h.lt fun h3 ↦ h2 (by rw [h3])
 
 /-- **After a quota that is no number.** -/
-theorem e2212_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2212_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : LS rt S σ0 tb R m0 l C P E D Q N e i n st.data) (h10 : reg st.data .r10 = BitVec.ofNat 64 i)
     (hpc : st.pc = Host.addrOf (k + 2212)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st :=
@@ -367,7 +367,7 @@ theorem e2212_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
         (h.more h1.hc.1) h1.pc, trivial⟩
 
 /-- **The quota's digits**, its first byte in RAX. -/
-theorem e2131_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2131_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : LS rt S σ0 tb R m0 l C P E D Q N e i n st.data) (h10 : reg st.data .r10 = BitVec.ofNat 64 i) (h0 : 0 < i)
     (hpc : st.pc = Host.addrOf (k + 2131)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
@@ -444,7 +444,7 @@ theorem e2131_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     · exact e2212_run hp he hS hL3 e103 h3
 
 /-- **The quota**, from directive `2108`, its length in RAX. -/
-theorem e2108_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2108_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : LS rt S σ0 tb R m0 l C P E D Q N e i n st.data) (hax : reg st.data .rax = BitVec.ofNat 64 i)
     (hpc : st.pc = Host.addrOf (k + 2108)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
@@ -483,7 +483,7 @@ theorem e2108_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
         e10) h0 h2.pc
 
 /-- The quota, from directive `2106`. -/
-theorem e2106_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e2106_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : LS rt S σ0 tb R m0 l C P E D Q N e i n st.data) (hpc : st.pc = Host.addrOf (k + 2106)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st :=
   h.fb.pv.go0 hp w2106 he hS hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
@@ -491,7 +491,7 @@ theorem e2106_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
       ((h1.hm.rg .rax _ rfl).trans (by rw [add64, cenv_reg, cenv_reg]; exact h.sum)) h1.pc, trivial⟩
 
 /-- **The second space**, from the position `s` in R14, which is after the first. -/
-theorem e2069_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) :
+theorem e2069_run (hp : NativeRustcX64.Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) :
     ∀ (w s : Nat) (st : MachineState), LS rt S σ0 tb R m0 l C P E D Q N e i n st.data → i < s → s + w = n →
       reg st.data .r14 = BitVec.ofNat 64 s → st.pc = Host.addrOf (k + 2069) →
       Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
@@ -610,7 +610,7 @@ theorem e2069_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S �
     · exact found st2 j h4 hj ((hk.regs .r14 rfl).trans e14) (by rw [h5, BitVec.zero_add]) h3
 
 /-- **The first line's fields**: `n` bytes of the text, from directive `1979`. -/
-theorem e1979_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1979_run (hp : NativeRustcX64.Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (h12 : reg st.data .r12 = Q)
     (h15 : (reg st.data .r15).toNat = n) (hn : n ≤ N.toNat) (hpc : st.pc = Host.addrOf (k + 1979)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
@@ -645,7 +645,7 @@ theorem e1979_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S �
 
 /-- **The line's end**: `n` bytes with the line feed, if there is one, the last one's position in RAX. A carriage return
 before the line feed goes with it. -/
-theorem e1962_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1962_run (hp : NativeRustcX64.Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (h12 : reg st.data .r12 = Q)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 n) (hax : reg st.data .rax = BitVec.ofNat 64 (n - 1)) (h0 : 0 < n)
     (hn : n ≤ N.toNat) (hpc : st.pc = Host.addrOf (k + 1962)) :
@@ -721,7 +721,7 @@ theorem e1962_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S �
     · exact .inr ⟨e122, h2n, (h3.hm.rg .r15 _ rfl).trans e152⟩
 
 /-- **The text is parsed**, from directive `1872`. -/
-theorem parse_run (hp : Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem parse_run (hp : NativeRustcX64.Placed code k) (hmc : MemchrSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (hpc : st.pc = Host.addrOf (k + 1872)) :
     Eventually (step1 Host.exe) (ParseEnd rt S k σ0 tb R m0 l C P E D Q N e) st := by
   have hS1 : fsz ≤ S := by omega

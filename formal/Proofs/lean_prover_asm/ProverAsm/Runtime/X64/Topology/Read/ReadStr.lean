@@ -84,7 +84,7 @@ theorem Ent.rd (he : Ent rt S σ0 tb p cap R v fd m0) (hk : Kept m0.dmem m.dmem)
   ⟨caller_win hk he.fdc (Nat.succ_pos 3), fun g hg ↦ by rw [List.mem_singleton] at hg; subst hg; exact he.fda⟩
 
 /-- **A walk of the function.** -/
-theorem walk (hp : Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
+theorem walk (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
     (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ L ex ws st.data) {i : Nat} (j : Nat) {regs : List (Reg64 × Sym)}
     {lv : List Leaf} (hw : run code jumpTargets cuts i (cut regs) = some lv) (hpc : st.pc = Host.addrOf (k + i))
     (ex' : List (Nat × BitVec 64)) (ws' : List (Nat × Nat × BitVec 64)) (lim : List (Nat × Nat × Nat))
@@ -150,7 +150,7 @@ theorem str_keep [Kraken.Labels] {d d' : DataMem} (h : StrAt d p1 len1) (hl : le
   exact ⟨_, hb, inRange_at (hB.at_.2.1.2.2 _ (hB.mem_live hb)).2.1 (by simp only; omega)⟩
 
 /-- **The return**: RCX is the result's tag. -/
-theorem from77 (hp : Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
+theorem from77 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
     (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk p1 cap1) [] (hw p1 cap1 len1) st.data)
     (hc : cap1 < 2 ^ 64) (hl : len1 ≤ cap1) (hbx : reg st.data .rbx = v) (hstr : StrAt st.data.dmem p1 len1)
     (herr : reg st.data .rcx ≠ 0#64 → IoErrOk (reg st.data .rdx)) (hpc : st.pc = Host.addrOf (k + 77)) :
@@ -173,7 +173,7 @@ theorem from77 (hp : Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
     exact herr
 
 /-- **From `48`**: the read, and the check of the bytes. -/
-theorem from48 (hp : Placed code k) (hte : ToEndSpec rt Se) (hu : ProverX64V3Clmul.Shim.Start.FromUtf8Spec Su)
+theorem from48 (hp : NativeRustcX64.Placed code k) (hte : ToEndSpec rt Se) (hu : ProverX64V3Clmul.Shim.Start.FromUtf8Spec Su)
     (h24 : 24 ≤ Su) (he : Ent rt S σ0 tb p cap R v fd m0) (hSe : 96 + Se ≤ S) (hSu : 96 + Su ≤ S)
     (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk p1 cap1) [] (hw p1 cap1 0) st.data) (hc : cap1 < 2 ^ 64)
     (hbx : reg st.data .rbx = v) (h14 : reg st.data .r14 = fd) (h13 : reg st.data .r13 = 0#64)
@@ -296,7 +296,7 @@ theorem from48 (hp : Placed code k) (hte : ToEndSpec rt Se) (hu : ProverX64V3Clm
       exact h2
 
 /-- **The entry**: the prologue, to the call of `buffer_capacity_required`. -/
-theorem entry (hp : Placed code k) (he : Ent rt S σ0 tb p cap R (reg m0 .rsi) (reg m0 .rdi) m0)
+theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R (reg m0 .rsi) (reg m0 .rdi) m0)
     (hv : VecAt m0.dmem (reg m0 .rsi) p cap 0) {Q : MachineState → Prop}
     (cont : ∀ st, St rt S 96 σ0 (bufBlk p cap) R [reg m0 .rsi] m0 0 σ0 (bufBlk p cap) [] (hw p cap 0) st.data →
       reg st.data .rbx = reg m0 .rsi → reg st.data .r14 = reg m0 .rdi →
@@ -386,7 +386,7 @@ theorem oom_ok : IoErrOk (BitVec.ofNat 64 163208757251) := by
   decide
 
 /-- **From `38`, the growth failed**: the `String` is as it was. -/
-theorem failed38 {st3 : MachineState} (hp : Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
+theorem failed38 {st3 : MachineState} (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R v fd m0)
     (s4 : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk p cap) [] (hw p cap 0) st3.data) (hc : cap < 2 ^ 64)
     (hbx4 : reg st3.data .rbx = v) (h144 : reg st3.data .r14 = fd)
     (w1 : WordAt st3.data.dmem (fr 96 m0 + BitVec.ofNat 64 16) 8 1) (hpc3 : st3.pc = Host.addrOf (k + 38)) :
@@ -444,7 +444,7 @@ theorem header38 {q ret : BitVec 64} {n : Nat} {lim : List (Nat × Nat × Nat)} 
   exact (h.gadd (Nat.succ_pos 0) (by decide) hw8).gadd (Nat.succ_pos 0) (by decide) hw0
 
 /-- **From `38`, there is a new block** of `n` bytes at `q`: the header has it. -/
-theorem grown38 {st3 : MachineState} {q : BitVec 64} {n : Nat} (hp : Placed code k) (hte : ToEndSpec rt Se)
+theorem grown38 {st3 : MachineState} {q : BitVec 64} {n : Nat} (hp : NativeRustcX64.Placed code k) (hte : ToEndSpec rt Se)
     (hu : ProverX64V3Clmul.Shim.Start.FromUtf8Spec Su) (h24 : 24 ≤ Su) (he : Ent rt S σ0 tb p cap R v fd m0)
     (hSe : 96 + Se ≤ S) (hSu : 96 + Su ≤ S)
     (s4 : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk q n) [] (hw p cap 0) st3.data) (hn : n < 2 ^ 64)
@@ -465,7 +465,7 @@ theorem grown38 {st3 : MachineState} {q : BitVec 64} {n : Nat} (hp : Placed code
     ((regV f4.hm .r14 (.ptr 2 0)).trans (hz _)) ((regK f4.hm .r13).trans h134) f4.pc
 
 /-- **The whole function**, from its entry. -/
-theorem from0 (hp : Placed code k) (hbc : BufferCapacitySpec rt Sb tb) (hga : GrowAllocSpec rt Sg)
+theorem from0 (hp : NativeRustcX64.Placed code k) (hbc : BufferCapacitySpec rt Sb tb) (hga : GrowAllocSpec rt Sg)
     (hte : ToEndSpec rt Se) (hu : ProverX64V3Clmul.Shim.Start.FromUtf8Spec Su) (h24 : 24 ≤ Su)
     (he : Ent rt S σ0 tb p cap R (reg m0 .rsi) (reg m0 .rdi) m0) (hv : VecAt m0.dmem (reg m0 .rsi) p cap 0)
     (hSb : 96 + Sb ≤ S) (hSg : 96 + Sg ≤ S) (hSe : 96 + Se ≤ S) (hSu : 96 + Su ≤ S) :
@@ -543,7 +543,7 @@ theorem from0 (hp : Placed code k) (hbc : BufferCapacitySpec rt Sb tb) (hga : Gr
 end
 
 /-- **`<&File as Read>::read_to_string` meets its contract**, with 96 bytes of stack besides its calls'. -/
-theorem fileRead_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sb Sg Se Su : Nat} {tb : BitVec 64}
+theorem fileRead_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sb Sg Se Su : Nat} {tb : BitVec 64}
     (hbc : BufferCapacitySpec rt Sb tb) (hga : GrowAllocSpec rt Sg) (hte : ToEndSpec rt Se)
     (hu : ProverX64V3Clmul.Shim.Start.FromUtf8Spec Su) (h24 : 24 ≤ Su) (hSb : 96 + Sb ≤ S) (hSg : 96 + Sg ≤ S)
     (hSe : 96 + Se ≤ S) (hSu : 96 + Su ≤ S) : FileReadSpec rt S tb := by

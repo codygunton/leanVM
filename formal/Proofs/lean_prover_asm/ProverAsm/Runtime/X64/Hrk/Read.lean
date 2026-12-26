@@ -30,8 +30,8 @@ theorem Buf.ne_zero {m : MachineData} (h : Buf m0 m) : reg m .rbx ≠ 0#64 := fu
   exact absurd this (by decide)
 
 /-- **The look-up of an error**, its low half that of `x`: `EINTR` goes back to the read, any other error stops. -/
-theorem os_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {st : MachineState}
+theorem os_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 129)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data) {x : BitVec 64}
     (hx : reg st.data .r15 = ((x.setWidth 32).signExtend 64).setWidth 64)
     (hos : WordAt st.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat)
@@ -79,8 +79,8 @@ theorem os_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code 
     exact h4
 
 /-- **After a failed `read`.** -/
-theorem read_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hE : ErrnoLocationSpec rt S0 e) {st : MachineState}
+theorem read_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hE : ErrnoLocationSpec rt S0 e) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 122)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st'.data → Quiet σ st.data st'.data →
       SameR st.data st'.data → Interrupted st'.data.dmem e → (∀ i < 4, σ.own (e + BitVec.ofNat 64 i)) →
@@ -153,8 +153,8 @@ theorem read_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed cod
     exact hw
 
 /-- **The loop reading `/dev/urandom`**, `a` bounding the bytes left and `n` the interrupted calls. -/
-theorem read_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) (a : Nat) :
+theorem read_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) (a : Nat) :
     ∀ (n : Nat) (σ : RtState) (st : MachineState), (reg st.data .rbx).toNat ≤ a → R.Left σ st.data.dmem n →
       st.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st := by

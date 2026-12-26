@@ -203,7 +203,7 @@ theorem look_match {m : MachineData} (h : At I m) {w : Nat} {u : BitVec 64} {al 
     rcases hp with rfl | rfl <;> exact lanes_ok _ _
 
 /-- **A walk of the search.** -/
-theorem walk (hp : Placed code k) (hO : I.Ok) {st : MachineState} (h : At I st.data) (w : Nat) (u : BitVec 64)
+theorem walk (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {st : MachineState} (h : At I st.data) (w : Nat) (u : BitVec 64)
     (hu : w = 0 ∨ (Mapped I.d u w ∧ NoWrap u w)) {i : Nat} {al : List (Sym × Nat × Int)} {lv : List Leaf}
     (hw : run code jumpTargets cuts i (look w al) = some lv) (hpc : st.pc = Host.addrOf (k + i))
     (ha : AllOf (fun p ↦ p.1.eval (E I st.data w u) = (E I st.data w u).base p.2.1 + BitVec.ofInt 64 p.2.2) al)
@@ -242,7 +242,7 @@ theorem Off.pred {j : Nat} {b : UInt8} (h : Off I (j + 1)) (hb : I.d.get? (I.q j
 /-! ## The loops, from the last -/
 
 /-- **From `112`**: `s` bytes are left. -/
-theorem from112 (hp : Placed code k) (hO : I.Ok) : ∀ (s : Nat) {st : MachineState}, Go I st.data →
+theorem from112 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) : ∀ (s : Nat) {st : MachineState}, Go I st.data →
     st.pc = Host.addrOf (k + 112) → reg st.data .r10 = BitVec.ofNat 64 I.a → reg st.data .r11 = BitVec.ofNat 64 I.n →
     reg st.data .rsi = BitVec.ofNat 64 s → s ≤ I.L → Off I s → Eventually (step1 Host.exe) (Out I k) st := by
   intro s
@@ -286,7 +286,7 @@ theorem from112 (hp : Placed code k) (hO : I.Ok) : ∀ (s : Nat) {st : MachineSt
       · rw [hb, of_decide_eq_true ((sep_val h hb).symm.trans (of_not_f hc.1))]
 
 /-- **From `106`.** -/
-theorem from106 (hp : Placed code k) (hO : I.Ok) {s : Nat} {st : MachineState} (h : Go I st.data)
+theorem from106 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {s : Nat} {st : MachineState} (h : Go I st.data)
     (hpc : st.pc = Host.addrOf (k + 106)) (hsi : reg st.data .rsi = BitVec.ofNat 64 s) (hs : s ≤ I.L)
     (hoff : Off I s) : Eventually (step1 Host.exe) (Out I k) st := by
   have hlt := hO.lt
@@ -305,7 +305,7 @@ theorem from106 (hp : Placed code k) (hO : I.Ok) {s : Nat} {st : MachineState} (
     · exact (regV hm .r11 (.load 0 56 8)).trans ((load_word rfl m56).trans (ofNat_self _))
 
 /-- **From `92`**: `c` blocks of 16 bytes above the offset `t`. -/
-theorem from92 (hp : Placed code k) (hO : I.Ok) {t : Nat} : ∀ (c : Nat) {st : MachineState}, Go I st.data →
+theorem from92 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t : Nat} : ∀ (c : Nat) {st : MachineState}, Go I st.data →
     st.pc = Host.addrOf (k + 92) → reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c) →
     reg st.data .r9 = BitVec.ofNat 64 t → lane64 (st.data.zmms.get512 .mm0) 0 = splat I.x.toNat →
     lane64 (st.data.zmms.get512 .mm0) 1 = splat I.x.toNat → t + 16 * c ≤ I.L → Off I (t + 16 * c) →
@@ -367,7 +367,7 @@ theorem from92 (hp : Placed code k) (hO : I.Ok) {t : Nat} : ∀ (c : Nat) {st : 
         ((regV hm .rsi (.reg .r8)).trans h8) ht hoff
 
 /-- **From `85`**: the separator in every place. -/
-theorem from85 (hp : Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} (h : Go I st.data)
+theorem from85 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} (h : Go I st.data)
     (hpc : st.pc = Host.addrOf (k + 85)) (h8 : reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c))
     (h9 : reg st.data .r9 = BitVec.ofNat 64 t) (ht : t + 16 * c ≤ I.L) (hoff : Off I (t + 16 * c)) :
     Eventually (step1 Host.exe) (Out I k) st := by
@@ -385,7 +385,7 @@ theorem from85 (hp : Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} 
     ht hoff
 
 /-- **From `74`**: `s` bytes above the offset in R8. -/
-theorem from74 (hp : Placed code k) (hO : I.Ok) {t c : Nat} : ∀ (s : Nat) {st : MachineState}, Go I st.data →
+theorem from74 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} : ∀ (s : Nat) {st : MachineState}, Go I st.data →
     st.pc = Host.addrOf (k + 74) → reg st.data .r10 = BitVec.ofNat 64 I.a → reg st.data .r11 = BitVec.ofNat 64 I.n →
     reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c) → reg st.data .r9 = BitVec.ofNat 64 t →
     reg st.data .rsi = BitVec.ofNat 64 s → t + 16 * c + s ≤ I.L → reg st.data .r12 + 1#64 = I.q (t + 16 * c + s) →
@@ -443,7 +443,7 @@ theorem from74 (hp : Placed code k) (hO : I.Ok) {t c : Nat} : ∀ (s : Nat) {st 
       · rw [hb, of_decide_eq_true ((sep_val h hb).symm.trans (of_not_f hc.1))]
 
 /-- **From `69`.** -/
-theorem from69 (hp : Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} (h : Go I st.data)
+theorem from69 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} (h : Go I st.data)
     (hpc : st.pc = Host.addrOf (k + 69)) (h10 : reg st.data .r10 = BitVec.ofNat 64 I.a)
     (h11 : reg st.data .r11 = BitVec.ofNat 64 I.n) (h12 : reg st.data .r12 = BitVec.ofNat 64 (I.a + I.L))
     (h8 : reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c)) (h9 : reg st.data .r9 = BitVec.ofNat 64 t)
@@ -470,7 +470,7 @@ theorem from69 (hp : Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} 
     exact fun i h1 h2 ↦ absurd h1 (Nat.not_le.mpr h2)
 
 /-- **The search**, from `51`. -/
-theorem scan (hp : Placed code k) (hO : I.Ok) {st : MachineState} (h : At I st.data)
+theorem scan (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {st : MachineState} (h : At I st.data)
     (hpc : st.pc = Host.addrOf (k + 51)) (h10 : reg st.data .r10 = BitVec.ofNat 64 I.a)
     (h11 : reg st.data .r11 = BitVec.ofNat 64 I.n) (h12 : reg st.data .r12 = BitVec.ofNat 64 (I.a + I.L)) :
     Eventually (step1 Host.exe) (Out I k) st := by

@@ -178,7 +178,7 @@ theorem hit_of (he : Entry m0) {m : MachineData} (h : St m0 m) {a x : BitVec 64}
   exact ⟨hx, b, hb, of_decide_eq_true ((test_val h (ha ▸ hb)).symm.trans hc)⟩
 
 /-- **A byte found** at the offset in RCX. -/
-theorem from63 (hp : Placed code k) (he : Entry m0) {st : MachineState} (h : St m0 st.data)
+theorem from63 (hp : NativeRustcX64.Placed code k) (he : Entry m0) {st : MachineState} (h : St m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 63)) (hx : Hit m0 (reg st.data .rcx))
     (hf : Free m0 (reg st.data .rcx).toNat) :
     Eventually (step1 Host.exe) (Goal m0) st := by
@@ -194,7 +194,7 @@ theorem succ_toNat {x : BitVec 64} {n : Nat} (h : x.toNat < n) (hn : n < 2 ^ 64)
   toNat_add_of_lt (i := 1) (Nat.lt_of_le_of_lt h hn)
 
 /-- **The last bytes**: RSI at the offset `o`, RDX of them left, RCX the one tested. -/
-theorem from53 (hp : Placed code k) (he : Entry m0) (o : Nat) : ∀ (d : Nat) {st : MachineState},
+theorem from53 (hp : NativeRustcX64.Placed code k) (he : Entry m0) (o : Nat) : ∀ (d : Nat) {st : MachineState},
     St m0 st.data → st.pc = Host.addrOf (k + 53) → reg st.data .rsi = reg m0 .rsi + BitVec.ofNat 64 o →
     reg st.data .r8 = BitVec.ofNat 64 o → o + (reg st.data .rdx).toNat = (reg m0 .rdx).toNat →
     (reg st.data .rcx).toNat < (reg st.data .rdx).toNat → reg st.data .rax = 0#64 →
@@ -251,7 +251,7 @@ theorem from53 (hp : Placed code k) (he : Entry m0) (o : Nat) : ∀ (d : Nat) {s
       exact free_next h ha (by rw [ho]; exact hf) hc.2.1
 
 /-- **The bytes from the offset in R8**, at most `n`. -/
-theorem from42 (hp : Placed code k) (he : Entry m0) {st : MachineState} (h : St m0 st.data)
+theorem from42 (hp : NativeRustcX64.Placed code k) (he : Entry m0) {st : MachineState} (h : St m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 42)) (hsi : reg st.data .rsi = reg m0 .rsi) (hdx : reg st.data .rdx = reg m0 .rdx)
     (h8 : (reg st.data .r8).toNat ≤ (reg m0 .rdx).toNat) (hf : Free m0 (reg st.data .r8).toNat) :
     Eventually (step1 Host.exe) (Goal m0) st := by
@@ -322,7 +322,7 @@ theorem const_of (he : Entry m0) {m m1 : MachineData} (h : St m0 m) {w : Nat} {a
     (lane_of hm (by decide) h2.2).trans l8⟩
 
 /-- **The pairs of words**: 16 bytes at the offset in R8, RAX `n - 16`. -/
-theorem from16 (hp : Placed code k) (he : Entry m0) : ∀ (d : Nat) {st : MachineState},
+theorem from16 (hp : NativeRustcX64.Placed code k) (he : Entry m0) : ∀ (d : Nat) {st : MachineState},
     St m0 st.data → st.pc = Host.addrOf (k + 16) → reg st.data .rsi = reg m0 .rsi → reg st.data .rdx = reg m0 .rdx →
     (reg st.data .rax).toNat = (reg m0 .rdx).toNat - 16 → (reg st.data .r8).toNat + 16 ≤ (reg m0 .rdx).toNat →
     Const m0 st.data → Free m0 (reg st.data .r8).toNat →
@@ -393,7 +393,7 @@ theorem from16 (hp : Placed code k) (he : Entry m0) : ∀ (d : Nat) {st : Machin
       · exact hf16 rfl (of_not_f hc.2.1)
 
 /-- **The bytes before the first aligned one**: R8 of them, at most 7, RCX the one tested. -/
-theorem from33 (hp : Placed code k) (he : Entry m0) : ∀ (d : Nat) {st : MachineState},
+theorem from33 (hp : NativeRustcX64.Placed code k) (he : Entry m0) : ∀ (d : Nat) {st : MachineState},
     St m0 st.data → st.pc = Host.addrOf (k + 33) → reg st.data .rsi = reg m0 .rsi → reg st.data .rdx = reg m0 .rdx →
     (reg st.data .r8).toNat ≤ 7 → (reg st.data .rcx).toNat < (reg st.data .r8).toNat →
     Free m0 (reg st.data .rcx).toNat → (reg st.data .r8).toNat - (reg st.data .rcx).toNat = d →
@@ -493,7 +493,7 @@ theorem to_aligned (x : BitVec 64) :
   bv_omega
 
 /-- **The entry.** -/
-theorem from0 (hp : Placed code k) (he : Entry m0) :
+theorem from0 (hp : NativeRustcX64.Placed code k) (he : Entry m0) :
     Eventually (step1 Host.exe) (Goal m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have h : St m0 m0 := ⟨rfl, rfl, fun _ _ ↦ rfl, rfl⟩
   refine ro_walk (st := ⟨m0, Host.addrOf (k + 0)⟩) hp wEntry (regs_ok he h (.inl rfl)) (cut_match he h 0 .rcx) rfl
@@ -529,7 +529,7 @@ theorem from0 (hp : Placed code k) (he : Entry m0) :
 end
 
 /-- **`memchr_aligned` meets its contract.** -/
-theorem memchr_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat} : MemchrSpec rt S := by
+theorem memchr_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Nat} : MemchrSpec rt S := by
   intro σ m0 ⟨h0, hs, hn, ⟨hpool, hal⟩, hk0, hk8⟩
   rw [show Kraken.label! memchrLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   obtain ⟨hr1, hr2⟩ := ret_word h0.1.1.1

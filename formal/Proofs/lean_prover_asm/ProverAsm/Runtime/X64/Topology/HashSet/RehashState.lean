@@ -296,7 +296,7 @@ variable [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {ctrl : BitVec 64}
   {R L : List Blk} {ex : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **A walk that writes at most a return address**, with the ranges `Rs` to read. -/
-theorem walkB (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem walkB (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true) {Rs : List Blk}
     (hRs : ∀ r ∈ Rs, Win S m0 st.data r) {rs : List Nat} (hrs : rs = Rs.map (·.2)) {i j d : Nat}
     {regs : List (Reg64 × Sym)} {labs : List (Label × Nat)} {kn : List Write} {al : List (Sym × Nat × Int)}
@@ -343,7 +343,7 @@ theorem walkB (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
       (of_decide_eq_true (List.all_eq_true.mp hd lf hlf)) rfl
 
 /-- **The overflow's panic**: a stop. -/
-theorem at94 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at94 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true)
     (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h hex (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 99) (d := 0) w94 hpc (by decide +kernel)
@@ -354,7 +354,7 @@ theorem at94 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
   exact .done _ (.inr ⟨"_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", by simp [stopEntries], hh.2.2.1⟩)
 
 /-- **A failed allocation**: a stop. -/
-theorem at402 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at402 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true)
     (hpc : st.pc = Host.addrOf (k + 402)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h hex (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 406) (d := 0) w402 hpc (by decide +kernel)

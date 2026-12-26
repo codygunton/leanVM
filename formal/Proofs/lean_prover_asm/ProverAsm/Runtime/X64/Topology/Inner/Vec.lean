@@ -40,7 +40,7 @@ variable [Host] {rt : Runtime} {S F k : Nat} {σ0 : RtState} {tb : BitVec 64} {t
 
 /-- **The prologue**, from the entry: the words `ws` of the headers are the caller's. -/
 theorem Ctx.start (c : Ctx rt S F σ0 tb take R gs m0) {cuts : List Nat} {sizes ro : List Nat}
-    {regs : List (Reg64 × Sym)} {al : List (Sym × Nat × Int)} {lv : List Leaf} (hp : Placed code k)
+    {regs : List (Reg64 × Sym)} {al : List (Sym × Nat × Int)} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts 0 (wst sizes ro regs [] [] al) = some lv) (Rs : List Blk)
     (ws : List (Nat × Nat × BitVec 64)) (lim : List (Nat × Nat × Nat))
     (hws : ∀ q ∈ ws, q.1 < gs.length ∧ q.2.1 + 8 ≤ 24 ∧

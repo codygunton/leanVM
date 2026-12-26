@@ -93,7 +93,7 @@ theorem read_call {o j n : Nat} {l : Label} (hr : ReadStrSpec rt S' tb) (he : En
       exact absurd hcap (by decide)
 
 /-- **The result is looked at**, from directive `665`. -/
-theorem e665_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hr : Res rt S σ0 tb R m0 72 st.data)
+theorem e665_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hr : Res rt S σ0 tb R m0 72 st.data)
     (hc : CountOk (reg st.data .r14)) (hpc : st.pc = Host.addrOf (k + 665)) :
     Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st := by
   have m4 : (".LCPI584_4", 16) ∈ topoImageOwn := by simp [topoImageOwn]
@@ -161,7 +161,7 @@ theorem e665_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
       exact List.mem_singleton_self _
 
 /-- **The status is read**, from directive `637`. -/
-theorem status_run (hp : Placed code k) (hr : ReadStrSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem status_run (hp : NativeRustcX64.Placed code k) (hr : ReadStrSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Counted rt S k σ0 tb R m0 st) : Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨hpc, σ, hC⟩, hc⟩ := h
@@ -246,7 +246,7 @@ theorem status_run (hp : Placed code k) (hr : ReadStrSpec rt S' tb) (he : Ent rt
 end
 
 /-- **The segment `status`.** -/
-theorem status_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : Placed code k)
+theorem status_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k)
     (hr : ReadStrSpec rt S' tb) (hS : fsz + S' ≤ S) :
     Seg rt S tb (fun σ0 R m0 ↦ Counted rt S k σ0 tb R m0) (fun σ0 R m0 ↦ StatusEnd rt S k σ0 tb R m0) :=
   fun _ _ _ he _ _ h ↦ status_run hp hr he hS h

@@ -74,42 +74,42 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverX64V3Clmul.Run
 
 /-- **The code** of `TOPOLOGY`'s setup and its callees, each at some address. -/
 structure SetupCode [Host] : Prop where
-  init : ∃ k, Placed Init.codeI k
-  closure : ∃ k, Placed Init.codeC k
-  core : ∃ k, Placed ProverX64V3Clmul.Pool.TopologyPerfCores.code k
+  init : ∃ k, NativeRustcX64.Placed Init.codeI k
+  closure : ∃ k, NativeRustcX64.Placed Init.codeC k
+  core : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Pool.TopologyPerfCores.code k
   mount : Mount.MountCode
   format : X64.Fmt.FmtPlaced
-  alloc : ∃ k, Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code k
-  once : ∃ k, Placed ProverX64V3Clmul.Isa.OnceCall.code k
-  keys : ∃ k, Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k
-  error : ∃ k, Placed ProverX64V3Clmul.Isa.ErrorError.code k
-  device : ∃ k, Placed DeviceInit.code k
-  fromVec : ∃ k, Placed CStringFromVec.code k
-  cstrNew : ∃ k, Placed CStringNew.code k
-  cstrOpen : ∃ k, Placed CStrOpen.code k
-  cstrStat : ∃ k, Placed CStrStat.code k
-  statx : ∃ k, Placed TryStatx.code k
-  metadata : ∃ k, Placed FsMetadata.code k
-  kind : ∃ k, Placed DecodeErrorKind.code k
-  fsExists : ∃ k, Placed FsExists.code k
-  capacity : ∃ k, Placed BufferCapacity.code k
-  probeRef : ∃ k, Placed SmallProbeRef.code k
-  probeFile : ∃ k, Placed SmallProbeFile.code k
-  toEnd : ∃ k, Placed ReadToEnd.code k
-  fileRead : ∃ k, Placed FileReadToString.code k
-  readInner : ∃ k, Placed ReadToStringInner.code k
-  quota : ∃ k, Placed CgroupQuotaV1.code k
-  mount0 : ∃ k, Placed CgroupMount0.code k
-  mount1 : ∃ k, Placed CgroupMount1.code k
-  nextBack : ∃ k, Placed PathNextBack.code k
-  boundary : ∃ k, Placed OsStrBoundary.code k
-  pop : ∃ k, Placed PathBufPop.code k
-  trim : ∃ k, Placed ProverX64V3Clmul.Std.TrimMatchesIsWhitespace.code k
-  hashOne : ∃ k, Placed ProverX64V3Clmul.Std.StringString2.code k
-  hashWrite : ∃ k, Placed ProverX64V3Clmul.Std.HasherWrite.code k
-  rehash : ∃ k, Placed ProverX64V3Clmul.Std.MakeHasherClosure0.code k
-  reserveUsize : ∃ k, Placed ProverX64V3Clmul.Std.AllocGlobal3.code k
-  growUsize : ∃ k, Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow3.code k
+  alloc : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code k
+  once : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k
+  keys : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k
+  error : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code k
+  device : ∃ k, NativeRustcX64.Placed DeviceInit.code k
+  fromVec : ∃ k, NativeRustcX64.Placed CStringFromVec.code k
+  cstrNew : ∃ k, NativeRustcX64.Placed CStringNew.code k
+  cstrOpen : ∃ k, NativeRustcX64.Placed CStrOpen.code k
+  cstrStat : ∃ k, NativeRustcX64.Placed CStrStat.code k
+  statx : ∃ k, NativeRustcX64.Placed TryStatx.code k
+  metadata : ∃ k, NativeRustcX64.Placed FsMetadata.code k
+  kind : ∃ k, NativeRustcX64.Placed DecodeErrorKind.code k
+  fsExists : ∃ k, NativeRustcX64.Placed FsExists.code k
+  capacity : ∃ k, NativeRustcX64.Placed BufferCapacity.code k
+  probeRef : ∃ k, NativeRustcX64.Placed SmallProbeRef.code k
+  probeFile : ∃ k, NativeRustcX64.Placed SmallProbeFile.code k
+  toEnd : ∃ k, NativeRustcX64.Placed ReadToEnd.code k
+  fileRead : ∃ k, NativeRustcX64.Placed FileReadToString.code k
+  readInner : ∃ k, NativeRustcX64.Placed ReadToStringInner.code k
+  quota : ∃ k, NativeRustcX64.Placed CgroupQuotaV1.code k
+  mount0 : ∃ k, NativeRustcX64.Placed CgroupMount0.code k
+  mount1 : ∃ k, NativeRustcX64.Placed CgroupMount1.code k
+  nextBack : ∃ k, NativeRustcX64.Placed PathNextBack.code k
+  boundary : ∃ k, NativeRustcX64.Placed OsStrBoundary.code k
+  pop : ∃ k, NativeRustcX64.Placed PathBufPop.code k
+  trim : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.TrimMatchesIsWhitespace.code k
+  hashOne : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.StringString2.code k
+  hashWrite : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.HasherWrite.code k
+  rehash : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.MakeHasherClosure0.code k
+  reserveUsize : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal3.code k
+  growUsize : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow3.code k
 
 /-- **What the setup takes of the C library and the kernel**, `S` bytes of stack for each function, `errno` at `e` and
 the thread's block at `tb`. `file` is the open hypothesis D1 on `/proc/self/mountinfo`. -/

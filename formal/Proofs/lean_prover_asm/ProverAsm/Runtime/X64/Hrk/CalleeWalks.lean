@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Bridge.ProverX64V3Clmul.Code.Isa.ErrorError
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ErrorError
 public import Bridge.ProverX64V3Clmul.Code.Runtime.DeviceInit
@@ -11,7 +11,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.IsInterrupted
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.IsInterrupted
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import Bridge.ProverAsm.Statement.Runtime.Libc
+public meta import Bridge.ProverAsm.Statement.Runtime.Setup
 
 /-!
 # The callees of `hashmap_random_keys`: the walks

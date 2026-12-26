@@ -185,7 +185,7 @@ section
 variable [Host] {S f lo k : Nat} {rs : List (Nat × Reg64)} {m0 : MachineData} {r1 : Reg64}
 
 /-- **The entry's walk**, for paths that are empty or not as `a` and `b` say. -/
-theorem entry_walk {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) (F : Fn S f f NoG [] m0)
+theorem entry_walk {code : List Directive} {jt : List (Nat × Nat)} (hp : NativeRustcX64.Placed code k) (F : Fn S f f NoG [] m0)
     (h : TwoPre S m0) {l : Int64} (hk : l = Host.addrOf k) (hoff : ∀ q ∈ rs, q.1 + 8 ≤ f) (a b : Bool)
     (ha : if a then 0 < (reg m0 .rsi).toNat else reg m0 .rsi = 0#64)
     (hb : if b then 0 < (reg m0 .rcx).toNat else reg m0 .rcx = 0#64) {lv : List Leaf}

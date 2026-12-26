@@ -412,7 +412,7 @@ theorem setAvxReg_keep (m : MachineData) {w : AvxWidth} (r : AvxReg w) (v : w.ty
   ⟨rfl, rfl, rfl⟩
 
 /-- **The two vector instructions the executor has no rule for** write their register only. -/
-theorem step_zx (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 26)) :
+theorem step_zx (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 26)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 27) ∧ st'.data.regs = st.data.regs ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df) st := by
   obtain ⟨m, pc⟩ := st
@@ -424,7 +424,7 @@ theorem step_zx (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
   simp only [Directive.interp, Instr.interp, AvxOperation.interp, AvxRegOrMem.interpLowBytes]
   exact ⟨rfl, setAvxReg_keep m _ _⟩
 
-theorem step_pack (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 34)) :
+theorem step_pack (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 34)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ st'.data.regs = st.data.regs ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df) st := by
   obtain ⟨m, pc⟩ := st
@@ -451,7 +451,7 @@ theorem Mid.same (hM : Mid rt S σ0 mi m1 σ m) (hr : m'.regs = m.regs) (hd : m'
   · exact hM.word
 
 /-- **A walk of the body**, the error's slot `0`, `kn` the other known words. -/
-theorem dwalk (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem dwalk (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hM : Mid rt S σ0 mi m1 σ st.data) {i : Nat} {kn : List Write} {vs : List RegMm} {lv : List Leaf}
     (hw : run code jumpTargets [] i { bodyS vs with known := kn ++ (bodyS vs).known } = some lv) (j : Nat)
     (lim : List (Nat × Nat × Nat)) (hret : rets j lv = true) (hlim : lv.all (fun lf ↦ writesWithin lf.S lim) = true)
@@ -589,7 +589,7 @@ theorem err_written {S1 : SState} {ret : BitVec 64} {t : Sym} (hm : Match (env m
   exact ⟨_, h2, .inr ⟨_, ht, h3⟩⟩
 
 /-- **After `open_c`.** -/
-theorem dev_back (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem dev_back (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 45)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (h : WordAt st.data.dmem (sa mi 224) 4 0 ∨ WordAt st.data.dmem (sa mi 224) 4 1 ∧ ∃ v : BitVec 64, v ≠ 0#64 ∧
       WordAt st.data.dmem (sa mi 216) 8 v.toNat) : Eventually (step1 Host.exe) (Goal rt S σ0 mi m1) st := by
@@ -637,9 +637,9 @@ theorem dev_back (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : Placed code k)
     exact hl.symm.trans h0
 
 /-- **The body**, from the first vector instruction. -/
-theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : Placed code k)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) {st : MachineState}
+theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 26)) (hM : Mid rt S σ0 mi m1 σ st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 mi m1) st := by
   have hS' : 640 ≤ S := by omega
@@ -727,9 +727,9 @@ theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : Pl
     ⟨h1, v, fun h0 ↦ absurd (h0 ▸ hv) (by decide), h2⟩)
 
 /-- **The closure.** -/
-theorem dev_ok (hS : 640 + (80 + S0) ≤ S) (hp : Placed code k)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) {st : MachineState}
+theorem dev_ok (hS : 640 + (80 + S0) ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) {st : MachineState}
     (hpc : st.pc = Kraken.label! hrkDeviceClosure) (he : Pre rt S σ0 mi st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 mi st.data) st := by
   have hS' : 640 ≤ S := by omega

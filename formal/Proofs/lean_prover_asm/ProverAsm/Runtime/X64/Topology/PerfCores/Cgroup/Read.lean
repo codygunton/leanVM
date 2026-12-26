@@ -114,7 +114,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
   {cap p len : BitVec 64} {st : MachineState}
 
 /-- **The end of the read**, from directive `141`. -/
-theorem e141_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e141_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) (bufW cap p len) st.data) (hle : len.toNat ≤ cap.toNat)
     (hpc : st.pc = Host.addrOf (k + 141)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
   have ld : ∀ {o x}, (o, x) ∈ bufW cap p len → (Sym.load 0 o 8).eval
@@ -129,7 +129,7 @@ theorem e141_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
   exact hle
 
 /-- **The reader's return**, `137`: an error, or the file is closed. -/
-theorem e137_run (hp : Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e137_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) (bufW cap p len) st.data) (hle : len.toNat ≤ cap.toNat)
     (hr : reg st.data .rax = 0#64 ∨ (reg st.data .rax = 1#64 ∧ IoErrOk (reg st.data .rdx)))
     (hpc : st.pc = Host.addrOf (k + 137)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
@@ -156,7 +156,7 @@ theorem e137_run (hp : Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0
       fun _ _ _ _ h ↦ h) hle (g1.trans h.pc.2)
 
 /-- **The file is read**, from directive `131`, into the empty buffer. -/
-theorem e131_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (he : Ent rt S σ0 tb m0)
+theorem e131_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) (bufW cap p 0#64) st.data)
     (hpc : st.pc = Host.addrOf (k + 131)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
@@ -201,7 +201,7 @@ theorem e131_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndS
     (x := cap') w0) hle hr (g1.trans h.pc.2)
 
 /-- **The buffer grown**, from `realloc`'s return, `125`. -/
-theorem e125_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (he : Ent rt S σ0 tb m0)
+theorem e125_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) {q : BitVec 64} (h13 : 0 < (reg st.data .r13).toNat) (hax : reg st.data .rax = q)
     (hC : Cr rt S σ0 tb R m0 8 σ [if q = 0 then (p, 128) else (q, (reg st.data .r13).toNat)] (bufW 128#64 p 0#64)
       st.data)
@@ -232,7 +232,7 @@ theorem e125_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndS
     exact hC2
 
 /-- **The size hint**, from directive `104`: a hint above 128 bytes grows the buffer. -/
-theorem e104_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hre : ReallocSpec rt S')
+theorem e104_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hre : ReallocSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st.data) (hbx : reg st.data .rbx = p)
     (h15 : reg st.data .r15 = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hpc : st.pc = Host.addrOf (k + 104)) :
@@ -279,7 +279,7 @@ theorem e104_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndS
     exact show ¬ (BitVec.ofNat 64 163208757251).toNat % 4 = 1 by decide
 
 /-- **`open_c`'s return**, `82`. -/
-theorem e82_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hre : ReallocSpec rt S')
+theorem e82_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hre : ReallocSpec rt S')
     (hbc : BufferCapacitySpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st.data) (hbx : reg st.data .rbx = p)
     (h15 : reg st.data .r15 = HashSet.fr fsz m0 + BitVec.ofNat 64 328)
@@ -318,7 +318,7 @@ theorem e82_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSp
       exact absurd ((congrArg (fun x : BitVec 64 ↦ x.toNat % 4) hl).symm.trans (boxed h.hc.2.1 h.hc.1)) hv
 
 /-- **A path with a zero byte**, from directive `86`: its error is a constant message. -/
-theorem e86_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e86_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st.data) (hpc : st.pc = Host.addrOf (k + 86)) :
     Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
   have hn : ((Kraken.label! nulL).toBitVec, 24) ∈ topoImageReads := topoReads_lab (by decide +kernel)
@@ -341,7 +341,7 @@ theorem e86_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
   exact absurd (h2.symm.trans h1) (by decide)
 
 /-- **From `malloc`'s return**, `10`: the path is copied and looked through, and the file opened. -/
-theorem e10_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hre : ReallocSpec rt S')
+theorem e10_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hre : ReallocSpec rt S')
     (hbc : BufferCapacitySpec rt S' tb) (hop : OpenCSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {lv : List Leaf} (hw : run code jumpTargets [86, 2729] 10 pathS = some lv) (hok : lv.all okLeaf = true)
     (hj : retsTo 82 lv = true)
@@ -439,7 +439,7 @@ theorem e10_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSp
   · exact absurd hlo (by decide)
 
 /-- **The entry.** -/
-theorem e0_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hmal : MallocSpec rt S')
+theorem e0_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hmal : MallocSpec rt S')
     (hre : ReallocSpec rt S') (hbc : BufferCapacitySpec rt S' tb) (hop : OpenCSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hR : σ0.live.Perm R) (hS : fsz + S' ≤ S) (h : Start k m0 st) :
     Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
@@ -486,7 +486,7 @@ theorem e0_run (hp : Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpe
 end
 
 /-- **The segment `read`.** -/
-theorem read_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : Placed code k) (hcl : CloseSpec rt S')
+theorem read_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S')
     (hte : Read.ToEndSpec rt S') (hmal : MallocSpec rt S') (hre : ReallocSpec rt S') (hbc : BufferCapacitySpec rt S' tb)
     (hop : OpenCSpec rt S' tb) (hS : fsz + S' ≤ S) :
     Seg rt S tb (fun _ _ m0 ↦ Start k m0) (fun σ0 R m0 ↦ ReadEnd rt S k σ0 tb R m0) :=

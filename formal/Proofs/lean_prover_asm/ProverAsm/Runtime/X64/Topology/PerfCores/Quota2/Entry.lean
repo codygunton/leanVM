@@ -138,7 +138,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
   {u : JU} {C P E D Q N : BitVec 64} {st : MachineState}
 
 /-- **There is no such file**: the error is dropped, and the text and the path are freed. -/
-theorem e2325_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2325_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data) (h15 : reg st.data .r15 = P)
     (hx : reg st.data .rax = 0#64 ∨ ∃ x : BitVec 64, IoErrOk x ∧
       WordAt st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 336) 8 x.toNat) (hpc : st.pc = Host.addrOf (k + 2325)) :
@@ -188,7 +188,7 @@ theorem e2325_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
       exact hx
 
 /-- **The aligned address**: the words that the parents' loop keeps. -/
-theorem e1711_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1711_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data)
     (h13 : reg st.data .r13 = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hpc : st.pc = Host.addrOf (k + 1711)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -228,7 +228,7 @@ theorem e1711_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     rw [BitVec.add_comm, BitVec.sub_add_cancel]
 
 /-- **`exists`' answer.** -/
-theorem e1704_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1704_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data) (h15 : reg st.data .r15 = P)
     (h13 : reg st.data .r13 = HashSet.fr fsz m0 + BitVec.ofNat 64 328)
     (ht : WordAt st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 0 ∨
@@ -255,7 +255,7 @@ theorem e1704_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     exact e1711_run hp hd he hS g3 ((g1.2 .r13 rfl).trans ((h1.hm.rg .r13 _ rfl).trans h13)) g1.1
 
 /-- **`cgroup.controllers` is appended** to the path. -/
-theorem e1693_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1693_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data) (h15 : reg st.data .r15 = P) (hbx : reg st.data .rbx = E)
     (hroom : E.toNat + 18 ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1693)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -303,7 +303,7 @@ theorem e1693_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     ((g1.2 .r13 rfl).trans (h1.hm.rg .r13 _ rfl)) g4 g1.1
 
 /-- **Room for `cgroup.controllers`.** -/
-theorem e1689_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1689_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data) (h15 : reg st.data .r15 = P) (hbx : reg st.data .rbx = E)
     (hax : reg st.data .rax = C) (hpc : st.pc = Host.addrOf (k + 1689)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -336,7 +336,7 @@ theorem e1689_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     exact e1693_run hp hd he hS (h1.pv rfl 8 rfl) e15 ebx (by omega) h1.pc
 
 /-- **A `/` is written.** -/
-theorem e1681_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1681_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data) (h15 : reg st.data .r15 = P) (hbx : reg st.data .rbx = E)
     (hax : reg st.data .rax = C) (hlt : E.toNat < C.toNat) (hpc : st.pc = Host.addrOf (k + 1681)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -352,7 +352,7 @@ theorem e1681_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     ((h1.hm.rg .rax _ rfl).trans hax) h1.pc
 
 /-- **The path's end**: `E` bytes, a `/` last or not. -/
-theorem e1672_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1672_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Pre rt S σ0 tb R m0 u C P D Q N st.data) (h15 : reg st.data .r15 = P)
     (hE : reg st.data .rdx + reg st.data .rbx = E) (hle : E.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1672)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -412,7 +412,7 @@ theorem e1672_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
       ((BitVec.eq_of_toNat_eq h5).symm.trans ebx.symm))
 
 /-- **The cgroup's path is appended.** -/
-theorem e1667_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1667_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hu : u.len.toNat ≤ u.cg.toNat) (h0 : 0 < u.len.toNat) (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data)
     (h15 : reg st.data .r15 = P) (hbx : reg st.data .rbx = E) (hdx : reg st.data .rdx = u.len)
     (hroom : E.toNat + u.len.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1667)) :
@@ -445,7 +445,7 @@ theorem e1667_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
       hbx))]
 
 /-- **Room for the cgroup's path.** -/
-theorem e2708_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2708_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hu : u.len.toNat ≤ u.cg.toNat) (h0 : 0 < u.len.toNat) (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data)
     (hbx : reg st.data .rbx = E) (hdx : reg st.data .rdx = u.len) (hroom : C.toNat < E.toNat + u.len.toNat)
     (hpc : st.pc = Host.addrOf (k + 2708)) : Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -470,7 +470,7 @@ theorem alias14 : P = P + BitVec.ofNat 64 14 + BitVec.ofInt 64 (-14) := by
   bv_omega
 
 /-- **Is the cgroup's path absolute?** -/
-theorem e498_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e498_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hu : u.len.toNat ≤ u.cg.toNat) (h0 : 0 < u.len.toNat) (h : Pre rt S σ0 tb R m0 u 128#64 P D Q N st.data)
     (h15 : reg st.data .r15 = P) (hdx : reg st.data .rdx = u.len) (hpc : st.pc = Host.addrOf (k + 498)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
@@ -521,7 +521,7 @@ theorem e498_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S �
     exact e2708_run hp hd he hS hu h0 hv (h1.hm.rg .rbx _ rfl) edx (by omega) h1.pc
 
 /-- **cgroup v2's quota**, from directive `476`. -/
-theorem quota2_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem quota2_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hu : u.len.toNat ≤ u.cg.toNat) (hC : Cr rt S σ0 tb R m0 8 σ u.B u.ws st.data)
     (hpc : st.pc = Host.addrOf (k + 476)) : Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
@@ -606,7 +606,7 @@ theorem quota2_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S
     exact BitVec.eq_of_toNat_eq h0
 
 /-- **The quota's segment**, `Segments.quota`. -/
-theorem quota_seg (hp : Placed code k) (hd : QuotaDeps rt S' tb) (hS : fsz + S' ≤ S) :
+theorem quota_seg (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (hS : fsz + S' ≤ S) :
     Seg rt S tb (fun σ0 R m0 ↦ QuotaIn rt S k σ0 tb R m0) (fun σ0 R m0 ↦ QuotaEnd rt S k σ0 tb R m0) := by
   rintro σ0 R m0 he - st ⟨j, hj, cap, p, c, q, len, ⟨hpc, σ, hC⟩, hlen⟩
   let u : JU := ⟨len, cap, p, c, q⟩

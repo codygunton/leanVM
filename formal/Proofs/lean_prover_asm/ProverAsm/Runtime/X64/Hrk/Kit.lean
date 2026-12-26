@@ -140,6 +140,7 @@ structure Run [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (W : BitVec 64 �
   got : GotSlots σ' m'.dmem
   liveEq : σ'.live = σ.live
   hole : HoleKept m m'
+  thr : SameThreads σ σ'
 
 section
 variable [Kraken.Labels] {rt : Runtime} {σ σ' σ1 σ2 : RtState} {W W' G : BitVec 64 → Prop}
@@ -149,7 +150,7 @@ theorem Run.rtAt (h : Run rt σ σ' W m m') : RtAt rt σ' m'.dmem := ⟨h.inv, h
 
 /-- No step. -/
 theorem Run.refl (h : RtPre rt S σ m) : Run rt σ σ W m m :=
-  ⟨fun _ h ↦ h, h.2.1, h.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, h.2.2.2.2.1, rfl, HoleKept.refl m⟩
+  ⟨fun _ h ↦ h, h.2.1, h.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, h.2.2.2.2.1, rfl, HoleKept.refl m, rfl, rfl⟩
 
 /-- A callee's return. -/
 theorem Run.of_post (h : RtPost rt S σ σ' G m m') (hg : NoGift σ σ' m) (hl : σ'.live = σ.live)
@@ -164,9 +165,10 @@ theorem Run.of_post (h : RtPost rt S σ σ' G m m') (hg : NoGift σ σ' m) (hl :
     · exact .inr (.inl (hW p (.inr h')))
     · exact .inr (.inr h'))
   gift := hg
-  got := h.2.2.2.2.2
+  got := h.got
   liveEq := hl
   hole := hh
+  thr := h.threads
 
 /-- The code's own writes, in data memory that is not the runtime's. -/
 theorem Run.of_writes (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
@@ -180,6 +182,7 @@ theorem Run.of_writes (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem) (hw : S
   got := GotSlots.of_sameOutside h.2.2 hw hgot
   liveEq := rfl
   hole := HoleKept.of_sameOutside hw hmap
+  thr := ⟨rfl, rfl⟩
 
 theorem Run.trans (h1 : Run rt σ σ1 W m m1) (h2 : Run rt σ1 σ2 W m1 m2) : Run rt σ σ2 W m m2 where
   kept := fun p hp ↦ h2.kept p (h1.kept p hp)
@@ -194,6 +197,7 @@ theorem Run.trans (h1 : Run rt σ σ1 W m m1) (h2 : Run rt σ1 σ2 W m1 m2) : Ru
   got := h2.got
   liveEq := h2.liveEq.trans h1.liveEq
   hole := h1.hole.trans h2.hole
+  thr := ⟨h2.thr.1.trans h1.thr.1, h2.thr.2.trans h1.thr.2⟩
 
 theorem Run.mono (h : Run rt σ σ' W m m') (hW : ∀ p, W p → W' p) : Run rt σ σ' W' m m' :=
   { h with same := fun p hp ↦ h.same p fun h' ↦ hp (h'.imp id fun h' ↦ h'.imp (hW p) id) }
@@ -208,6 +212,7 @@ theorem Run.congr (h : Run rt σ σ' W m m1) (hd : m2.dmem = m1.dmem) : Run rt �
   got := by rw [hd]; exact h.got
   liveEq := h.liveEq
   hole := fun p hp hn ↦ by rw [hd]; exact h.hole p hp hn
+  thr := h.thr
 
 /-- A byte of the caller's that the run does not write. -/
 theorem Run.get_eq (h : Run rt σ σ' W m m') {p : BitVec 64} (hm : (m.dmem.get? p).isSome) (ho : ¬ σ.own p)
@@ -256,7 +261,7 @@ theorem Run.post (h : Run rt σ σ' W m m') (hs : ∀ r, calleeSaved r = true �
     rcases h' with h' | h' | h'
     · exact .inl h'
     · exact (hW p h').elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
-    · exact .inr (.inr (.inr h'))), fun p hp ↦ (h.gift p hp).imp id .inl, h.got⟩
+    · exact .inr (.inr (.inr h'))), fun p hp ↦ (h.gift p hp).imp id .inl, h.got, h.thr⟩
 
 end
 
@@ -316,7 +321,7 @@ theorem wfRo_split {env : Env} (Ws Rs : List (BitVec 64 × Nat)) (hr : env.regio
 /-- **A walk's leaves**, with what each keeps of memory: the mapped bytes, and every byte outside the ranges `lim`
 of the walk's regions. -/
 theorem walk_run [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat}
-    {S : SState} {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S = some lv) {env : Env}
+    {S : SState} {lv : List Leaf} (hp : NativeRustcX64.Placed code k) (hw : run code jt cuts i S = some lv) {env : Env}
     (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) (lim : List (Nat × Nat × Nat))
     (hlim : ∀ lf ∈ lv, writesWithin lf.S lim = true) {R : MachineState → Prop}

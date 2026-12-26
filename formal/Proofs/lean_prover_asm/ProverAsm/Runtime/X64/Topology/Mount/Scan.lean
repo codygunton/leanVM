@@ -161,7 +161,7 @@ section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- **A loop that compares one byte per round** of the text `T` at `b`, from `a + j` to `e`. -/
-theorem byte_loop (hp : Placed code k) {A I N : Reg64} {x i f g : Nat} {lv : List Leaf}
+theorem byte_loop (hp : NativeRustcX64.Placed code k) {A I N : Reg64} {x i f g : Nat} {lv : List Leaf}
     (hw : run code jt cuts i (roS [1] [] [] [(.bin .add .W64 (.reg A) (.reg I), 0, 0)] []) = some lv)
     (hs : loopShape A I N x i f g lv = true) (hx : x < 256) {b : BitVec 64} {T : List UInt8} {a e : Nat}
     (he : e ≤ T.length ∧ T.length < 2 ^ 64) {Q : MachineState → Prop} :
@@ -296,7 +296,7 @@ section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- **A loop that tests 16 bytes per round** of the text `T` at `b`, from `a + j` on, while 16 are left before `e`. -/
-theorem vec_loop (hp : Placed code k) {cl : List Reg64} {A I L : Reg64} {x i g : Nat} {l0 l1 l2 : Label}
+theorem vec_loop (hp : NativeRustcX64.Placed code k) {cl : List Reg64} {A I L : Reg64} {x i g : Nat} {l0 l1 l2 : Label}
     {lv : List Leaf} (hw : run code jt cuts i (roS [16, 16, 16, 16] [(l0, 1), (l1, 2), (l2, 3)] []
       [(.bin .add .W64 (.reg A) (.reg I), 0, 0)] []) = some lv)
     (hs : vecShape cl A I L i g lv = true) (hx : x < 128) {b : BitVec 64} {T : List UInt8} {a e : Nat}
@@ -402,7 +402,7 @@ theorem num16 {n : Nat} (h : 16 ≤ n) :
     BitVec.add_zero]
 
 /-- The rest, byte by byte. -/
-theorem nl242 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem nl242 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (h13 : reg st.data .r13 = b) (h15 : reg st.data .r15 = BitVec.ofNat 64 T.length) {e : Nat} (he : e ≤ T.length)
     (hax : reg st.data .rax = BitVec.ofNat 64 e) (hf : Free T 10 0 e) (hpc : st.pc = Host.addrOf (k + 242))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 260) → Kp nlCl st.data st'.data → m < T.length →
@@ -440,7 +440,7 @@ theorem nl242 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.lengt
     rw [p4, p2.regs .rax rfl, show reg st'.data .rax = reg st.data .rax from hr .rax _ rfl, hax, ofNat_add']
 
 /-- The 16-byte loop, and the rest. -/
-theorem nl227 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem nl227 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (hK : VecKs st.data.dmem ".LCPI1115_0" ".LCPI1115_1" ".LCPI1115_2" 10)
     (h13 : reg st.data .r13 = b) (h15 : reg st.data .r15 = BitVec.ofNat 64 T.length) {e : Nat} (he : e + 16 ≤ T.length)
     (hax : reg st.data .rax = BitVec.ofNat 64 e) (hcx : reg st.data .rcx = BitVec.ofNat 64 (T.length - 16))
@@ -460,7 +460,7 @@ theorem nl227 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.lengt
 
 /-- **The search for a line feed** in the text `T` at R13, from one of the three places where it starts: to `260` with
 its offset in RCX, or to `255`. -/
-theorem nl_scan (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem nl_scan (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (hK : VecKs st.data.dmem ".LCPI1115_0" ".LCPI1115_1" ".LCPI1115_2" 10) (h13 : reg st.data .r13 = b)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 T.length)
     (hs : (0 < T.length ∧ reg st.data .rcx = 0#64 ∧ st.pc = Host.addrOf (k + 192)) ∨
@@ -514,7 +514,7 @@ theorem nl_scan (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.len
 @[expose] def spCl : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r14]
 
 /-- A space is found: the next search starts behind it. The code compares the byte again. -/
-theorem sp415 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem sp415 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (_ : reg st.data .r11 = b) (h12 : reg st.data .r12 = BitVec.ofNat 64 T.length) (hax : reg st.data .rax = 0#64)
     (hcx : reg st.data .rcx = b) {m : Nat} (hm : m < T.length) (hdi : reg st.data .rdi = BitVec.ofNat 64 m)
     (hg : T[m]? = some 32) (hf : Free T 32 0 m) (hpc : st.pc = Host.addrOf (k + 415))
@@ -554,7 +554,7 @@ theorem sp415 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.lengt
   · exact found st' m hs hk hm ((hr .r14 _ rfl).trans e2) hg hf
 
 /-- The rest, byte by byte. -/
-theorem sp397 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem sp397 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (h11 : reg st.data .r11 = b) (h12 : reg st.data .r12 = BitVec.ofNat 64 T.length) (hax : reg st.data .rax = 0#64)
     (hcx : reg st.data .rcx = b) (hdx : reg st.data .rdx = BitVec.ofNat 64 T.length) {e : Nat} (he : e ≤ T.length)
     (hsi : reg st.data .rsi = BitVec.ofNat 64 e) (hf : Free T 32 0 e) (hpc : st.pc = Host.addrOf (k + 397))
@@ -595,7 +595,7 @@ theorem sp397 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.lengt
   rw [p4, g .rsi rfl _ rfl hsi, ofNat_add']
 
 /-- The 16-byte loop, and the rest. -/
-theorem sp382 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem sp382 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (hK : VecKs st.data.dmem ".LCPI1115_3" ".LCPI1115_4" ".LCPI1115_2" 32)
     (h11 : reg st.data .r11 = b) (h12 : reg st.data .r12 = BitVec.ofNat 64 T.length) (hax : reg st.data .rax = 0#64)
     (hcx : reg st.data .rcx = b) (hdx : reg st.data .rdx = BitVec.ofNat 64 T.length) {e : Nat} (he : e + 16 ≤ T.length)
@@ -617,7 +617,7 @@ theorem sp382 (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.lengt
     (fun st2 m q1 q2 ↦ found st2 m q1 (hk.trans q2)) fun st2 q1 q2 ↦ none st2 q1 (hk.trans q2)
 
 /-- **The search for the first space** of the text `T` at R11: to `428`, R14 behind it, or to `727`. -/
-theorem sp_scan (hp : Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
+theorem sp_scan (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T) (hlt : T.length < 2 ^ 64)
     (hK : VecKs st.data.dmem ".LCPI1115_3" ".LCPI1115_4" ".LCPI1115_2" 32)
     (h11 : reg st.data .r11 = b) (h12 : reg st.data .r12 = BitVec.ofNat 64 T.length) (hax : reg st.data .rax = 0#64)
     (hpc : st.pc = Host.addrOf (k + 343))

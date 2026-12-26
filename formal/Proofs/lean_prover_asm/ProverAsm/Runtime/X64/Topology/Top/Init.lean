@@ -53,6 +53,8 @@ structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : B
   nw : NoWrap (addrOf topologyLabel) 24
   off : ∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m0 (Sc + 176) p ∧ ¬ StdStatic tb p ∧
     ∀ r ∈ hrkRegions, ¬ InRange r.1 r.2 p
+  std : StaticsReady (Sc + 176) σ (topoKeptStatics tb)
+    (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics tb) p) m0
   got : GotApart (addrOf topologyLabel) 24
   err : OnceErrnoSlot (Sc + 176) m0
   errOff : Apart (addrOf topologyLabel) 24 (gotAddr "__errno_location") 8
@@ -87,7 +89,7 @@ structure AtOnce [Kraken.Labels] (m0 m : MachineData) : Prop where
 /-- **After the closure**: the setup's state, the counts in `TOPOLOGY`, the statics of `hashmap_random_keys` valid. -/
 def ClosPost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 m2 : MachineData) : Prop :=
   ∃ σ' T, Body rt σ [] (W Sc tb m0) σ.live m0 σ' [] m2 ∧ WordAt m2.dmem (addrOf topologyLabel) 8 T ∧
-    WordAt m2.dmem (addrOf topologyLabel + 8#64) 8 0 ∧ 1 ≤ T ∧ T < 2 ^ 32 ∧ RandomStatics m2.dmem
+    WordAt m2.dmem (addrOf topologyLabel + 8#64) 8 0 ∧ 1 ≤ T ∧ T < 2 ^ 64 ∧ RandomStatics m2.dmem
 
 /-- The setup's entry: region `0` its 48 bytes of frame and the return address, `1` `TOPOLOGY`, its `Once` word `v`. -/
 def iS (v : Nat) : SState :=
@@ -241,45 +243,47 @@ theorem Entry.ret_off (h : Entry rt Sc σ tb m0) {i : Nat} (hi : i < 8) :
   · exact (h.off _ hw).1 hs
   · exact (h.core hw).2.2.1 hs
 
-/-- **std's private statics** but `STATX_SAVED_STATE` are not written. -/
-theorem Entry.std_off (h : Entry rt Sc σ tb m0) (hp : StdStatic tb p) (hx : ¬ InRange (addrOf statxStateLabel) 1 p) :
-    ¬ Zone σ [] m0 p ∧ ¬ W Sc tb m0 p := by
-  obtain ⟨h1, -, h3⟩ := h.keys.2.2.2.2.2.2.1
-  obtain ⟨a, b, c⟩ := h3 p hp
-  have hm : (m0.dmem.get? p).isSome := by
-    obtain ⟨r, hr, hin⟩ := hp
-    obtain ⟨i, hi, rfl⟩ := inRange_off hin
-    exact (h1 r hr).1 i hi
-  refine ⟨fun hz ↦ hz.elim b fun hz ↦ hz.elim (not_isNone_of_isSome hm) not_inBlks_nil, fun hw ↦ ?_⟩
-  rcases hw with hw | hw | hw | hw | hw | ⟨-, hw | ⟨r, hr, hw⟩⟩
-  · exact a (h.scr_ret hw)
-  · exact (h.off p hw).2.1 hp
-  · exact c (.inr (.inr ⟨_, hrkRegions_write osf_mem, hw⟩))
-  · exact c (.inr (.inl (Nat.lt_of_lt_of_le hw (by decide))))
-  · exact hx hw
-  · exact c (.inr (.inl hw))
-  · exact c (.inr (.inr ⟨r, hrkRegions_write hr, hw⟩))
+/-- What `perf_cores` writes is one of the setup's statics. -/
+theorem core_statics (hp : CoreWrites tb m0 p) : InStatics (topoStatics tb) p := by
+  rcases hp with hp | hp | hp | ⟨-, hp | ⟨r, hr, hp⟩⟩
+  · exact ⟨_, mem_hrk osf_mem, hp⟩
+  · exact ⟨_, mem_keys, Nat.lt_of_lt_of_le hp (show 8 ≤ keysBytes by decide)⟩
+  · exact ⟨_, mem_std statx_mem, hp⟩
+  · exact ⟨_, mem_keys, hp⟩
+  · exact ⟨r, mem_hrk hr, hp⟩
 
-/-- They stay usable. -/
+/-- **std's private statics stay usable**: the setup leaves the environment's lock and `topoKeptStatics` alone. -/
 theorem Entry.usable (h : Entry rt Sc σ tb m0) {R L : List Blk} {σ' : RtState}
     (hB : Body rt σ [] (W Sc tb m0) R m0 σ' L m) (hu : StdUsable tb m0.dmem) : StdUsable tb m.dmem := by
-  obtain ⟨h1, h2, -⟩ := h.keys.2.2.2.2.2.2.1
-  have hx := h1 _ (statx_mem (tb := tb))
-  have go : ∀ r ∈ stdStatics tb, Apart r.1 r.2 (addrOf statxStateLabel) 1 → ∀ i < r.2,
-      m.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := fun r hr ha i hi ↦ by
-    have hin := inRange_at (h1 r hr).2.1 hi
-    have := h.std_off ⟨r, hr, hin⟩ (not_inRange_of_apart (h1 r hr).2.1 hx.2.1 ha hin)
-    exact hB.get_eq this.1 this.2
-  have pw := List.pairwise_iff_getElem.mp h2
-  have aD : Apart (addrOf minStackDlsymLabel) 8 (addrOf statxStateLabel) 1 :=
-    pw 2 4 (show 2 < 7 by decide) (show 4 < 7 by decide) (by decide)
+  obtain ⟨h1, -, h3⟩ := h.std
+  have go : ∀ r ∈ topoKeptStatics tb, ∀ i < r.2,
+      m.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ by
+    obtain ⟨a, b, c⟩ := h3 r hr _ (inRange_at (h1 r hr).2.1 hi)
+    refine hB.get_eq (fun hz ↦ hz.elim b fun hz ↦ hz.elim (not_isNone_of_isSome ((h1 r hr).1 i hi)) not_inBlks_nil)
+      fun hw ↦ ?_
+    rcases hw with hw | hw | hw
+    · exact a (h.scr_ret hw)
+    · exact c (.inl hw)
+    · exact c (.inr (core_statics hw))
+  obtain ⟨-, -, -, -, -, -, ⟨s1, s2, s3⟩, -⟩ := h.keys
+  have hE : (addrOf envLockLabel, 12) ∈ stdStatics tb := by simp [stdStatics]
+  have hx : (addrOf statxStateLabel, 1) ∈ stdStatics tb := statx_mem
   have aE : Apart (addrOf envLockLabel) 12 (addrOf statxStateLabel) 1 :=
-    pw 3 4 (show 3 < 7 by decide) (show 4 < 7 by decide) (by decide)
-  have aH : Apart (addrOf statxStateLabel) 1 (spawnHooksCell tb) 16 :=
-    pw 4 6 (show 4 < 7 by decide) (show 6 < 7 by decide) (by decide)
-  exact stdUsable_of_agree hu (go (addrOf envLockLabel, 12) (by simp [stdStatics]) aE)
-    (go (addrOf minStackDlsymLabel, 8) (by simp [stdStatics]) aD)
-    (go (spawnHooksCell tb, 16) (by simp [stdStatics]) (Or.symm aH))
+    (List.pairwise_cons.mp s2).1 _ (List.mem_singleton_self _)
+  refine stdUsable_of_agree hu (fun i hi ↦ ?_) (go (addrOf minStackDlsymLabel, 8) (by simp [topoKeptStatics]))
+    (go (spawnHooksCell tb, 16) (by simp [topoKeptStatics])) (go (addrOf spawnMinLabel, 8) (by simp [topoKeptStatics]))
+  have hin := inRange_at (s1 _ hE).2.1 hi
+  obtain ⟨a, b, c⟩ := s3 _ ⟨_, hE, hin⟩
+  refine hB.get_eq (fun hz ↦ hz.elim b fun hz ↦ hz.elim (not_isNone_of_isSome ((s1 _ hE).1 i hi)) not_inBlks_nil)
+    fun hw ↦ ?_
+  rcases hw with hw | hw | hw | hw | hw | ⟨-, hw | ⟨r, hr, hw⟩⟩
+  · exact a (h.scr_ret hw)
+  · exact (h.off _ hw).2.1 ⟨_, hE, hin⟩
+  · exact c (.inr ⟨_, hrkRegions_write osf_mem, hw⟩)
+  · exact c (.inl (Nat.lt_of_lt_of_le hw (show 8 ≤ keysBytes by decide)))
+  · exact apart_not (s1 _ hE).2.1 (s1 _ hx).2.1 aE hin hw
+  · exact c (.inl hw)
+  · exact c (.inr ⟨r, hrkRegions_write hr, hw⟩)
 
 /-- `hashmap_random_keys`' statics keep their values through a change on the stack and in `TOPOLOGY`. -/
 theorem Entry.random (h : Entry rt Sc σ tb m0) (hr : RandomStatics m.dmem)
@@ -375,7 +379,7 @@ theorem run_at {R : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc
   exact h
 
 /-- **From the entry to `Once::call`.** -/
-theorem to_once (hp : Placed codeI k) (h : Entry rt Sc σ tb m0) :
+theorem to_once (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧
       retOf st.data = Host.addrOf (k + 17) ∧ AtOnce m0 st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hr := h.r0
@@ -406,7 +410,7 @@ theorem to_once (hp : Placed codeI k) (h : Entry rt Sc σ tb m0) :
     exact hm.regs r _ sv
 
 /-- **The closure**, from where `Once::call` calls it. -/
-theorem closure (hp : Placed codeC k') (hcore : PerfCoresSpec rt Sc tb) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m)
+theorem closure (hp : NativeRustcX64.Placed codeC k') (hcore : PerfCoresSpec rt Sc tb) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m)
     (hcb : OnceCallback rt (Sc + 16) σ m m1) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧
       OnceReturn m m1 st.data ∧ ClosPost rt Sc σ tb m0 st.data) ∨ AtStop st) ⟨m1, Host.addrOf (k' + 0)⟩ := by
@@ -717,13 +721,13 @@ theorem closure (hp : Placed codeC k') (hcore : PerfCoresSpec rt Sc tb) (h : Ent
 /-- What the setup's run reaches. -/
 def Goal (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' T,
-    RtPost rt (Sc + 176) σ σ' (TopoWrites tb m0) m0 st.data ∧
-    NoGift σ σ' m0 ∧ KeepsLive σ σ' ∧ TopologyAt T st.data.dmem ∧ HoleKept m0 st.data ∧ st.data.df = false ∧
-    (RandomStatics m0.dmem → RandomStatics st.data.dmem) ∧ (StdUsable tb m0.dmem → StdUsable tb st.data.dmem)) ∨
+    RtPost rt (Sc + 176) σ σ' (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics tb) p) m0 st.data ∧
+    NoGift σ σ' m0 ∧ KeepsLive σ σ' ∧ TopologyAt T st.data.dmem ∧ T < 2 ^ 64 ∧ HoleKept m0 st.data ∧ NewFromRt σ σ' m0 ∧
+    (StdUsable tb m0.dmem → StdUsable tb st.data.dmem) ∧ (RandomStatics m0.dmem → RandomStatics st.data.dmem)) ∨
     AtStop st
 
 /-- **From `Once::call`'s return** to the setup's. -/
-theorem back (hp : Placed codeI k) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m) {st : MachineState}
+theorem back (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 17)) (hrs : rspOf st.data = rspOf m + 8#64) (hsv : Saved m st.data)
     (hdf : st.data.df = false) {m2 : MachineData} (hc : ClosPost rt Sc σ tb m0 m2) (hk2 : Kept m2.dmem st.data.dmem)
     (hw0 : WordAt st.data.dmem (reg m .rdi) 4 0)
@@ -780,11 +784,9 @@ theorem back (hp : Placed codeI k) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m) 
       · exact (h.off _ (inRange_at h.nw (by omega))).1 (h.scr_ret (h.once_scr a hq)))
   have c0 := cnt 0 T (by decide) (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact w1)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at c0
-  have hfresh : ¬ WordAt m0.dmem (addrOf topologyLabel + 16#64) 4 0 := fun h0 ↦
-    absurd (h0.2.symm.trans h.word.2) (by decide)
   refine .done _ (.inl ⟨?_, ?_, σ', T, rtPost_mono e.post fun p hp ↦ ?_, e.noGift, e.keepsLive,
-    ⟨T, 0, c0, cnt 8 0 (by decide) w2, hw0.of_agree fun i hi ↦ hsm _ id, rfl, hT1, hT2⟩, e.hole, e.df, fun _ ↦ ?_,
-    h.usable hB7⟩)
+    ⟨T, 0, c0, cnt 8 0 (by decide) w2, hw0.of_agree fun i hi ↦ hsm _ id, rfl, hT1⟩, hT2, e.hole, e.newFromRt,
+    h.usable hB7, fun _ ↦ ?_⟩)
   · refine (show st'.pc = Int64.ofBitVec _ from hpc').trans ?_
     rw [hret]
     exact Int64.ofBitVec_toBitVec _
@@ -793,18 +795,13 @@ theorem back (hp : Placed codeI k) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m) 
     rw [show BitVec.ofInt 64 56 = BitVec.ofNat 64 (48 + 8) by decide, ← addr_add, BitVec.sub_add_cancel]
   · rcases hp with (hp | hp) | hp
     · exact .inl hp
-    · refine .inr ⟨hfresh, ?_⟩
-      rcases hp with hp | hp | hp | hp
-      · exact .inl hp
-      · exact .inr (.inl hp)
-      · exact .inr (.inr (.inl ⟨_, statx_mem, hp⟩))
-      · exact .inr (.inr (.inr hp))
+    · exact .inr (core_statics hp)
     · exact absurd hp not_inBlks_nil
   · refine h.random (h.random hrand (SameOutside.mono hs2 fun p hp ↦ ?_)) (SameOutside.mono hsm fun _ hp ↦ hp.elim)
     exact hp.elim (fun hp ↦ .inr (word_part h hp).1) fun hp ↦ .inl (h.scr_ret (h.once_scr a hp))
 
 /-- **The setup with `TOPOLOGY` fresh.** -/
-theorem init_fresh (hp : Placed codeI k) (hp' : Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
+theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
     (hcore : PerfCoresSpec rt Sc tb) (h : Entry rt Sc σ tb m0) :
     Eventually (step1 Host.exe) (Goal rt Sc σ tb m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine Eventually.bind (to_once hp h) fun st1 ⟨hpc1, hret1, a⟩ ↦ ?_
@@ -860,10 +857,10 @@ theorem init_fresh (hp : Placed codeI k) (hp' : Placed codeC k') (honce : OnceCa
     · exact .done _ (.inr hs)
 
 /-- **The setup with `TOPOLOGY` complete** returns at once. -/
-theorem init_done {S T : Nat} (hp : Placed codeI k) (h0 : RtPre rt (Sc + 176) σ m0)
+theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre rt (Sc + 176) σ m0)
     (hmp : Mapped m0.dmem (addrOf topologyLabel) 24) (hnw : NoWrap (addrOf topologyLabel) 24)
     (hoff : ∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m0 (Sc + 176) p) (hdf : m0.df = false)
-    (ht : TopologyAt T m0.dmem) (hS : S = Sc) :
+    (ht : TopologyAt T m0.dmem) (hT : T < 2 ^ 64) (hS : S = Sc) :
     Eventually (step1 Host.exe) (Goal rt S σ tb m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   subst hS
   have h1 := h0.1.1
@@ -894,9 +891,9 @@ theorem init_done {S T : Nat} (hp : Placed codeI k) (h0 : RtPre rt (Sc + 176) σ
     rw [scratchRet_iff h1 h2, toNat_add_of_lt (by omega)]
     omega
   refine .done _ (.inl ⟨?_, ?_, σ, T, rtPost_mono e.post fun p hp ↦ ?_, e.noGift, e.keepsLive,
-    ⟨pf, ef, t1.of_agree fun i _ ↦ hsm _ id, t2.of_agree fun i _ ↦ hsm _ id, t3.of_agree fun i _ ↦ hsm _ id, t4⟩,
-    e.hole, e.df, fun h ↦ randomStatics_of_agree h fun _ _ _ _ ↦ hsm _ id,
-    fun h ↦ h.of_agree fun _ _ ↦ hsm _ id⟩)
+    ⟨pf, ef, t1.of_agree fun i _ ↦ hsm _ id, t2.of_agree fun i _ ↦ hsm _ id, t3.of_agree fun i _ ↦ hsm _ id, t4⟩, hT,
+    e.hole, e.newFromRt, fun h ↦ stdUsable_of_agree h (fun _ _ ↦ hsm _ id) (fun _ _ ↦ hsm _ id)
+      fun _ _ ↦ hsm _ id, fun h ↦ randomStatics_of_agree h fun _ _ _ _ ↦ hsm _ id⟩)
   · refine (show st.pc = Int64.ofBitVec _ from hpc).trans ?_
     rw [hret]
     exact Int64.ofBitVec_toBitVec _
@@ -907,15 +904,22 @@ theorem init_done {S T : Nat} (hp : Placed codeI k) (h0 : RtPre rt (Sc + 176) σ
 
 /-- **`TOPOLOGY`'s setup meets its contract**, with 176 bytes of stack besides `perf_cores`' `Sc`, from `Once::call`'s
 contract and `perf_cores`'. -/
-theorem topologyInit_spec (hp : Placed codeI k) (hp' : Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
+theorem topologyInit_spec (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
     (hcore : PerfCoresSpec rt Sc tb) : TopologyInitSpec rt (Sc + 176) tb := by
-  rintro σ m0 ⟨pre, map, nw, off, got, err, errOff, df, al, rdy, ks⟩
+  rintro σ m0 ⟨pre, rfl, map, nw, off, got, rdy, srdy, kept, us, ⟨vt, vnw, voff⟩, rnd, im, err, errOff, df, al⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  rcases rdy with ⟨word, own, vt, vnw, voff⟩ | ⟨T, ht⟩
-  · have keys := ks.resolve_left fun ⟨_, _, _, _, _, h0, _⟩ ↦ absurd (h0.2.symm.trans word.2) (by decide)
-    exact init_fresh hp hp' honce hcore
-      ⟨pre, map, nw, off, got, err, errOff, df, al, word, own, vt, vnw, voff, keys⟩
-  · exact init_done hp pre map nw (fun p hp ↦ (off p hp).1) df ht rfl
+  have fin : Eventually (step1 Host.exe) (Goal rt Sc σ (σ.tls 0) m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    rcases rdy with word | ⟨T, hT, ht⟩
+    · refine init_fresh hp hp' honce hcore ⟨pre, map, nw, fun p hp ↦ ⟨(off p hp).1, fun ⟨r, hr, h⟩ ↦ ?_, fun r hr h ↦ ?_⟩,
+        kept, got, err, errOff, df, al, word, fun p hp ↦ (off p hp).2.1, vt, vnw,
+        fun p hp ↦ ⟨(voff p hp).1, (voff p hp).2.2⟩, .of_ready srdy rnd im⟩
+      · exact (srdy.2.2 r (mem_std hr) p h).2.2 (.inl hp)
+      · rcases List.mem_append.mp hr with hr | hr
+        · exact (srdy.2.2 r (mem_hrk hr) p h).2.2 (.inl hp)
+        · exact (off p hp).2.2 r hr h
+    · exact init_done hp pre map nw (fun p hp ↦ (off p hp).1) df ht hT rfl
+  exact fin.mono fun _ h ↦ Or.imp (fun ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v⟩ ↦
+    ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u us, v rnd.1⟩) id h
 
 end Run
 

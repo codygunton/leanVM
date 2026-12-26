@@ -67,7 +67,7 @@ section
 variable [Host] {k n : Nat} {st : MachineState} {A : BitVec 64}
 
 /-- **The zero byte after the path.** -/
-theorem store_run (hp : Placed code k) (hrd : Rd st.data.dmem A (n + 1)) (hn : n ≤ 383)
+theorem store_run (hp : NativeRustcX64.Placed code k) (hrd : Rd st.data.dmem A (n + 1)) (hn : n ≤ 383)
     (hA : reg st.data .rbp = A + BitVec.ofNat 64 544) (hN : (reg st.data .r14).toNat = n)
     (hpc : st.pc = Host.addrOf (k + 22)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 23) ∧
@@ -111,7 +111,7 @@ theorem store_run (hp : Placed code k) (hrd : Rd st.data.dmem A (n + 1)) (hn : n
 /-- **A zero byte in a path of at most `14` bytes**: from directive `28`, the counter RDX, RAX the last count; to `112`
 past the last byte,
 or to `88` at a zero byte. -/
-theorem short_run (hp : Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd st.data.dmem A m) (hi : i0 < m)
+theorem short_run (hp : NativeRustcX64.Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd st.data.dmem A m) (hi : i0 < m)
     (hA : reg st.data .rbp = A + BitVec.ofNat 64 544) (hC : reg st.data .rdx = 0#64 + BitVec.ofNat 64 i0)
     (hL : reg st.data .rax = 0#64 + BitVec.ofNat 64 m) (hpc : st.pc = Host.addrOf (k + 28)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp [.rdx] st.data st'.data ∧
@@ -143,7 +143,7 @@ theorem short_run (hp : Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd 
 /-- **A zero byte up to an aligned address**: from directive `63`, the counter RDX, RCX the last count; to `69`
 past the last byte,
 or to `88` at a zero byte. -/
-theorem head_run (hp : Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd st.data.dmem A m) (hi : i0 < m)
+theorem head_run (hp : NativeRustcX64.Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd st.data.dmem A m) (hi : i0 < m)
     (hA : reg st.data .rbp = A + BitVec.ofNat 64 544) (hC : reg st.data .rdx = 0#64 + BitVec.ofNat 64 i0)
     (hL : reg st.data .rcx = 0#64 + BitVec.ofNat 64 m) (hpc : st.pc = Host.addrOf (k + 63)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp [.rdx] st.data st'.data ∧
@@ -174,7 +174,7 @@ theorem head_run (hp : Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd s
 
 /-- **A zero byte in the rest of the path**: from directive `79`, the counter RDX, RAX the last count, RSI the
 address; to `112` past the last byte, or to `86` at a zero byte. -/
-theorem tail_run (hp : Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd st.data.dmem A m) (hi : i0 < m)
+theorem tail_run (hp : NativeRustcX64.Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd st.data.dmem A m) (hi : i0 < m)
     (hA : reg st.data .rsi = A) (hC : reg st.data .rdx = 0#64 + BitVec.ofNat 64 i0)
     (hL : reg st.data .rax = 0#64 + BitVec.ofNat 64 m) (hpc : st.pc = Host.addrOf (k + 79)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp [.rdx] st.data st'.data ∧
@@ -204,7 +204,7 @@ theorem tail_run (hp : Placed code k) {m i0 : Nat} (hm : m < 2 ^ 64) (hrd : Rd s
 
 /-- **`16` bytes at a time**: from directive `46`, RCX a position at most `n - 15`, which is in RDX; to `72`, the
 position at most `n + 1`. -/
-theorem vec_run (hp : Placed code k) (hn : n ≤ 383) (h15 : 15 ≤ n) (hrd : Rd st.data.dmem A (n + 1))
+theorem vec_run (hp : NativeRustcX64.Placed code k) (hn : n ≤ 383) (h15 : 15 ≤ n) (hrd : Rd st.data.dmem A (n + 1))
     (hA : reg st.data .rbp = A + BitVec.ofNat 64 544) (hL : (reg st.data .rdx).toNat = n - 15)
     (hi : (reg st.data .rcx).toNat ≤ n - 15) (hpc : st.pc = Host.addrOf (k + 46)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp [.rcx, .rdi, .r8] st.data st'.data ∧ st'.pc = Host.addrOf (k + 72) ∧
@@ -244,14 +244,14 @@ theorem vec_run (hp : Placed code k) (hn : n ≤ 383) (h15 : 15 ≤ n) (hrd : Rd
   Kp cl m st.data ∧ (st.pc = Host.addrOf (k + 91) ∨ st.pc = Host.addrOf (k + 112))
 
 /-- From a zero byte: whether it is the last. -/
-theorem found_run (hp : Placed code k) {m : MachineData} (hk : Kp cl m st.data)
+theorem found_run (hp : NativeRustcX64.Placed code k) {m : MachineData} (hk : Kp cl m st.data)
     (hpc : st.pc = Host.addrOf (k + 88)) :
     Eventually (step1 Host.exe) (Ends k m) st :=
   ro_walk hp wFound (by decide +kernel) cl (by decide +kernel) hpc [] trivial rfl trivial trivial trivial trivial
     ⟨fun _ _ _ hs hk' ↦ .done _ ⟨hk.trans hk', .inr hs⟩, fun _ _ _ hs hk' ↦ .done _ ⟨hk.trans hk', .inl hs⟩, trivial⟩
 
 /-- From the last part, RCX at most `n + 1`. -/
-theorem rest_run (hp : Placed code k) {m : MachineData} (_hn : n ≤ 383) (hrd : Rd st.data.dmem A (n + 1))
+theorem rest_run (hp : NativeRustcX64.Placed code k) {m : MachineData} (_hn : n ≤ 383) (hrd : Rd st.data.dmem A (n + 1))
     (hA : reg st.data .rbp = A + BitVec.ofNat 64 544) (hX : (reg st.data .rax).toNat = n + 1)
     (hi : (reg st.data .rcx).toNat ≤ n + 1) (hk : Kp cl m st.data) (hpc : st.pc = Host.addrOf (k + 72)) :
     Eventually (step1 Host.exe) (Ends k m) st := by
@@ -277,7 +277,7 @@ theorem rest_run (hp : Placed code k) {m : MachineData} (_hn : n ≤ 383) (hrd :
       ⟨fun s3 _ _ hs3 hk5 ↦ found_run hp (hk4.trans hk5) hs3, trivial⟩
 
 /-- From the vector loop's constant. -/
-theorem const_run (hp : Placed code k) {m : MachineData} (hn : n ≤ 383) (h15 : 15 ≤ n)
+theorem const_run (hp : NativeRustcX64.Placed code k) {m : MachineData} (hn : n ≤ 383) (h15 : 15 ≤ n)
     (hrd : Rd st.data.dmem A (n + 1)) (hc3 : Rd st.data.dmem (Kraken.label! ".LCPI1125_0").toBitVec 16)
     (hal : (Kraken.label! ".LCPI1125_0").toBitVec.toNat % 16 = 0) (hA : reg st.data .rbp = A + BitVec.ofNat 64 544)
     (hX : (reg st.data .rax).toNat = n + 1) (hD : (reg st.data .rdx).toNat = n - 15)
@@ -300,7 +300,7 @@ theorem sub15 {x : BitVec 64} (hx : x.toNat = n) (h15 : 15 ≤ n) :
   rw [nneg (j := 15) (by decide) (by decide) (by omega), hx]
 
 /-- **The search for a zero byte**, from the byte after the path. -/
-theorem scan_run (hp : Placed code k) (hn : n ≤ 383) (hrd : Rd st.data.dmem A (n + 1))
+theorem scan_run (hp : NativeRustcX64.Placed code k) (hn : n ≤ 383) (hrd : Rd st.data.dmem A (n + 1))
     (hc3 : Rd st.data.dmem (Kraken.label! ".LCPI1125_0").toBitVec 16)
     (hal : (Kraken.label! ".LCPI1125_0").toBitVec.toNat % 16 = 0) (hA : reg st.data .rbp = A + BitVec.ofNat 64 544)
     (hB : reg st.data .rbx = A) (hN : (reg st.data .r14).toNat = n) (hpc : st.pc = Host.addrOf (k + 23)) :

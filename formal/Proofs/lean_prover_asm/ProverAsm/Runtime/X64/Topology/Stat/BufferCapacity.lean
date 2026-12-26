@@ -146,7 +146,7 @@ theorem leaf {d : Nat} (hf : Fn rt S 208 σ0 [] (wsF none) rsI m0) (hM : M rt S 
   hM.leaf hf wins_nil hm hB hs hl (b := 184) ho rfl h1 hc ⟨(hm.regs .rbp _ h2).trans (ptr_frm 200), trivial⟩
 
 /-- **An error in RCX**, a code: nothing to drop. -/
-theorem from69 (hp : Placed code k) (h : IoOk rt S σ0 tb [] m0) (hS : 208 ≤ S) (hpc : st.pc = Host.addrOf (k + 69))
+theorem from69 (hp : NativeRustcX64.Placed code k) (h : IoOk rt S σ0 tb [] m0) (hS : 208 ≤ S) (hpc : st.pc = Host.addrOf (k + 69))
     (hM : M rt S σ0 m0 8 σ st.data) (hv : (reg st.data .rcx).toNat % 4 = 2) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h hS
@@ -167,7 +167,7 @@ theorem from69 (hp : Placed code k) (h : IoOk rt S σ0 tb [] m0) (hS : 208 ≤ S
     (by rw [show reg st2.data .rax = _ from hm2.regs .rax (.lit 0) rfl, lit_nat (by decide)]; exact Nat.zero_le _)
 
 /-- **`fstat64`'s error.** -/
-theorem from59 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (h : IoOk rt S σ0 tb [] m0) (hS : 208 + S0 ≤ S)
+theorem from59 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (h : IoOk rt S σ0 tb [] m0) (hS : 208 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 59)) (hM : M rt S σ0 m0 8 σ st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 208 ≤ S := by omega
@@ -188,7 +188,7 @@ theorem from59 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (h : IoOk
       ((congrArg (fun x : BitVec 64 ↦ x.toNat % 4) (hm3.regs .rcx (errOf 16) rfl)).trans os_code)
 
 /-- **The call of `lseek64`.** -/
-theorem from36 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hls : Lseek64Spec rt S0)
+theorem from36 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hls : Lseek64Spec rt S0)
     (h : IoOk rt S σ0 tb [] m0) (hS : 208 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 36))
     (hM : M rt S σ0 m0 8 σ st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 208 ≤ S := by omega
@@ -228,7 +228,7 @@ def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
       ∃ v, OsErr d v ∧ WordAt d (frm 208 m0 + BitVec.ofNat 64 16) 8 v.toNat)
 
 /-- **After `try_statx`.** -/
-theorem from12 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hfs : Fstat64Spec rt S0)
+theorem from12 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hfs : Fstat64Spec rt S0)
     (hls : Lseek64Spec rt S0) (h : IoOk rt S σ0 tb [] m0) (hS : 208 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 12))
     (hM : M rt S σ0 m0 8 σ st.data) (hr : Got m0 st.data.dmem) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -272,7 +272,7 @@ theorem from12 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hfs : Fs
       ((congrArg (fun x : BitVec 64 ↦ x.toNat % 4) (hm.regs .rcx (.var 1) rfl)).trans hv.1)
 
 /-- **`buffer_capacity_required` meets its contract**, with 208 bytes of stack besides its calls' `S0`. -/
-theorem buffer_capacity_spec (hp : Placed code k) (hts : TryStatxOsSpec rt S0 tb) (herr : ErrnoLocationSpec rt S0 c)
+theorem buffer_capacity_spec (hp : NativeRustcX64.Placed code k) (hts : TryStatxOsSpec rt S0 tb) (herr : ErrnoLocationSpec rt S0 c)
     (hfs : Fstat64Spec rt S0) (hls : Lseek64Spec rt S0) (hS : 208 + S0 ≤ S) : BufferCapacitySpec rt S tb := by
   rintro σ0 m0 h
   rw [show Kraken.label! bufferCapacityLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

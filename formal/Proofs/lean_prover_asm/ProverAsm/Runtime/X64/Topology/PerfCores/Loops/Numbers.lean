@@ -59,7 +59,7 @@ variable [Host] {k : Nat} {st : MachineState}
 /-- **The first number of a range**, from directive `1067`: the `r10` bytes at `rcx`, a sign allowed; to `1139`, or to
     `1333` for an
 error. -/
-theorem first_run (hp : Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.data .rcx) n)
+theorem first_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.data .rcx) n)
     (hn : (reg st.data .r10).toNat = n) (hpc : st.pc = Host.addrOf (k + 1067)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
       (st'.pc = Host.addrOf (k + 1139) ∧ reg st'.data .rbx = reg st.data .rax))) st := by
@@ -155,7 +155,7 @@ theorem first_run (hp : Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.
 /-- **The last number of a range**, from directive `1139`: the `r8` bytes at `r9`, a sign allowed; to `1209`, or to
     `1333` for an
 error. -/
-theorem last_run (hp : Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.data .r9) n)
+theorem last_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.data .r9) n)
     (hn : (reg st.data .r8).toNat = n) (hpc : st.pc = Host.addrOf (k + 1139)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
       st'.pc = Host.addrOf (k + 1209))) st := by

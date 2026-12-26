@@ -372,7 +372,7 @@ variable [Host] {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ σ' : RtSta
 variable {P : DataMem → BitVec 64 → Prop} {K : RtState → DataMem → BitVec 32 → Prop}
 
 /-- **A walk of the loop.** -/
-theorem owalk (he : Pre rt S σ0 m0) (hS : 80 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem owalk (he : Pre rt S σ0 m0) (hS : 80 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hr : Run rt σ0 σ (Wo S m0) m0 st.data) (ex : Option (BitVec 64))
     (hex : ∀ a, ex = some a → ErrnoOwned σ st.data.dmem a) {cuts : List Nat} {i : Nat} {regs : List (Reg64 × Sym)}
     {kn : List Write} {lv : List Leaf} (hw : run code jumpTargets cuts i (cut ex.toList.length regs kn) = some lv)
@@ -481,8 +481,8 @@ theorem path_ok (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hr : Run rt σ0 σ 
     exact h0
 
 /-- **After a failed `open64`**: an interrupted call goes back to the loop's head, any other error is the result. -/
-theorem open_err (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {st : MachineState}
+theorem open_err (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 102)) (hM : Mid rt S σ0 m0 σ st.data) {x : BitVec 64}
     (hx : reg st.data .r13 = ((x.setWidth 32).signExtend 64).setWidth 64)
     (hos : WordAt st.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat)
@@ -558,8 +558,8 @@ theorem open_err (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : Placed code k
       rfl
 
 /-- **The loop**, `n` bounding the interrupted calls. -/
-theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : Calls R S0 e P K)
+theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : Calls R S0 e P K)
     (hP : ∀ σ m, Run rt σ0 σ (Wo S m0) m0 m → P m.dmem (reg m0 .rsi)) :
     ∀ (n : Nat) (σ : RtState) (st : MachineState), R.Left σ st.data.dmem n → st.pc = Host.addrOf (k + 89) →
       Mid rt S σ0 m0 σ st.data → Eventually (step1 Host.exe) (GoalK K rt S σ0 m0) st := by
@@ -719,8 +719,8 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : Placed code 
     exact hw
 
 /-- **`File::open_c`**, for a path that meets `P` until `open64` is called. -/
-theorem open_gen (hS : 80 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : Calls R S0 e P K) {st : MachineState}
+theorem open_gen (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : Calls R S0 e P K) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 0)) (he : Pre rt S σ0 st.data)
     (hP : ∀ σ m, Run rt σ0 σ (Wo S st.data) st.data m → P m.dmem (reg st.data .rsi)) :
     Eventually (step1 Host.exe) (GoalK K rt S σ0 st.data) st := by
@@ -782,8 +782,8 @@ theorem open_gen (hS : 80 + S0 ≤ S) (hp : Placed code k)
   · exact hret
 
 /-- **`File::open_c`** for `getrandom::DEVICE`. -/
-theorem open_ok (hS : 80 + S0 ≤ S) (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) {st : MachineState}
+theorem open_ok (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 0)) (he : Pre rt S σ0 st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 st.data) st :=
   Eventually.mono (open_gen (P := fun _ _ ↦ True) (K := fun _ _ _ ↦ True) hS hp hi

@@ -355,7 +355,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb ctrl : BitV
 
 /-- **A walk that writes the frame only**: `Rs` are the ranges it reads besides. -/
 theorem Hs.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {labs : List (Label × Nat)} {kn : List Write}
-    {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)} {lv : List Leaf} (hp : Placed code k)
+    {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst sizes ro [(.rsp, .ptr 0 8)] labs kn al bd) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h : Hs rt S σ0 tb R m0 8 σ ctrl t Lx ex st.data) (Rs : List Blk)
     (hpc : st.pc = Host.addrOf (k + i)) (hj : retsTo j lv = true) (hro : ro = List.range' 1 Rs.length)

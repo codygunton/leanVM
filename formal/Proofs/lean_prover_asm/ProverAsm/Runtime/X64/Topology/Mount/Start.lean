@@ -390,7 +390,7 @@ theorem at0 (c : Cx Rt M S S0 k σ0 tb e R m0) :
     (b.sv .r14 rfl).trans (hm.regs .r14 _ rfl)⟩ b.pc
 
 /-- **`find_mountpoint`** meets its contract. `S0` is the stack of each callee. -/
-theorem find_mount_spec (hp : Placed code k) (hD : MountDeps Rt M S0 tb e) (h24 : 24 ≤ S0) (hS : 656 + S0 ≤ S) :
+theorem find_mount_spec (hp : NativeRustcX64.Placed code k) (hD : MountDeps Rt M S0 tb e) (h24 : 24 ≤ S0) (hS : 656 + S0 ≤ S) :
     FindMountSpec rt S tb := by
   rintro σ0 m0 ⟨h1, h2, h3⟩
   rw [show Kraken.label! findMountLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

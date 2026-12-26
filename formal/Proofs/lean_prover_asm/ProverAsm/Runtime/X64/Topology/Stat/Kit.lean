@@ -133,8 +133,8 @@ theorem io_ws (h : IoOk rt S σ tb take m) : OutOk σ S m osF 8 ∧ OutOk σ S m
   have h7 : ∀ i < 1, StdStatic tb (stSt + BitVec.ofNat 64 i) := fun i hi ↦ ⟨_, stSt_mem, inRange_at h5 hi⟩
   refine ⟨⟨⟨h1, h2, fun i hi ↦ ⟨(h3 i hi).2, (h3 i hi).1⟩⟩, hrn.2.2.2.2.2.2.2.2.1 _ osF_mem⟩,
     ⟨⟨h4, h5, fun i hi ↦ ⟨(hsd.2.2 _ (h7 i hi)).2.1, (hsd.2.2 _ (h7 i hi)).1⟩⟩, h6⟩,
-    Or.symm (apart_of_off (by decide) (by decide) h5 h2 fun i hi hp ↦ (hsd.2.2 _ (h7 i hi)).2.2 (.inr (.inr
-      ⟨_, List.mem_append_left _ osF_mem, hp⟩)))⟩
+    Or.symm (apart_of_off (by decide) (by decide) h5 h2 fun i hi hp ↦ (hsd.2.2 _ (h7 i hi)).2.2 (.inr
+      ⟨_, List.mem_append_left _ osF_mem, hp⟩))⟩
 
 /-- A region of the image that the functions read. -/
 theorem io_img_rs (h : IoOk rt S σ tb take m) {r : Blk} (hr : r ∈ topoImageReads) (h0 : 0 < r.2) :
@@ -728,7 +728,7 @@ variable [Host] {rt : Runtime} {S F : Nat} {σ0 σ : RtState} {take ws rs wins L
   {cuts : List Nat} {C : SState} {lv : List Leaf} {e : Option (BitVec 64)}
 
 /-- **A walk from a state of the body** that may read `errno`. -/
-theorem stepE (h : Fn rt S F σ0 take ws rs m0) (hp : Placed code k) {st : MachineState}
+theorem stepE (h : Fn rt S F σ0 take ws rs m0) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hB : Body rt σ0 take (Wr S ws m0) R m0 σ L st.data) (hw : Wins L wins)
     (he : ∀ a ∈ e, ErrCell σ0 take m0 wins st.data a) (hrun : run code jt cuts i C = some lv)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (env F ws wins (rs ++ exL e) m0 vars ret st.data) k) lv)
@@ -750,7 +750,7 @@ theorem stepE (h : Fn rt S F σ0 take ws rs m0) (hp : Placed code k) {st : Machi
 /-- **A walk of the function**, by its leaves: `out` its result, `win` the window, `e` the thread's `errno`, `j` the
 directive its calls return to. -/
 theorem walkI {tb : BitVec 64} {out : Option Blk} (h : IoOk rt S σ0 tb [] m0)
-    (hf : Fn rt S F σ0 [] (wsF out) rsI m0) (hp : Placed code k) {st : MachineState}
+    (hf : Fn rt S F σ0 [] (wsF out) rsI m0) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hB : Body rt σ0 [] (Wr S (wsF out) m0) R m0 σ L st.data) (win : Option Blk) (hw : Wins L win.toList)
     (e : Option (BitVec 64)) (he : ∀ a ∈ e, ErrCell σ0 [] m0 win.toList st.data a) (a b : BitVec 64) (j : Nat)
     {regs : List (Reg64 × Sym)} {bounds : List (Sym × Nat)} {kn : List Write}

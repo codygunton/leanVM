@@ -65,7 +65,7 @@ section
 variable [Host] {k : Nat} {st : MachineState} {A : BitVec 64} {c : Nat}
 
 /-- **One word a round**: from directive `1295`, `d` words, at `rsi` and on. -/
-theorem push1_run (hp : Placed code k) {s v d : Nat} (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
+theorem push1_run (hp : NativeRustcX64.Placed code k) {s v d : Nat} (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
     (hs : (reg st.data .rsi).toNat = s) (hv : (reg st.data .rcx).toNat = v)
     (he : (reg st.data .r13).toNat = v + d) (hd : 0 < d) (hc : s + d ≤ c) (hpc : st.pc = Host.addrOf (k + 1295)) :
     Eventually (step1 Host.exe) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
@@ -100,7 +100,7 @@ theorem push1_run (hp : Placed code k) {s v d : Nat} (hrd : Rd st.data.dmem A (8
   · exact .done _ (.inl ⟨hk2, hs', by rw [x1]; omega⟩)
 
 /-- **Four words a round**: from directive `1283`, the words `i` to `d` at `rcx = A + 8 * s`. -/
-theorem push4_run (hp : Placed code k) {s i d : Nat} (hrd : Rd st.data.dmem A (8 * c))
+theorem push4_run (hp : NativeRustcX64.Placed code k) {s i d : Nat} (hrd : Rd st.data.dmem A (8 * c))
     (hA : reg st.data .rcx = A + BitVec.ofNat 64 (8 * s)) (hi : (reg st.data .rdx).toNat = i)
     (he : (reg st.data .r9).toNat = d) (h4 : i % 4 = 0) (hd4 : d % 4 = 0) (hd : i < d) (hc : s + d ≤ c)
     (hpc : st.pc = Host.addrOf (k + 1283)) :
@@ -140,7 +140,7 @@ theorem alias96 {x y b : BitVec 64} (h : x = y + BitVec.ofNat 64 96) (hb : b = y
   rfl
 
 /-- **Sixteen words a round**: from directive `1254`, the words `0` to `d` at `r9 - 96 = A + 8 * s`. -/
-theorem push16_run (hp : Placed code k) {s d : Nat} (hrd : Rd st.data.dmem A (8 * c))
+theorem push16_run (hp : NativeRustcX64.Placed code k) {s d : Nat} (hrd : Rd st.data.dmem A (8 * c))
     (hA : reg st.data .r9 = A + BitVec.ofNat 64 (8 * s) + BitVec.ofNat 64 96) (hi : (reg st.data .r10).toNat = 0)
     (he : (reg st.data .rdx).toNat = d) (hd16 : d % 16 = 0) (hd : 0 < d) (hc : s + d ≤ c)
     (hpc : st.pc = Host.addrOf (k + 1254)) :
@@ -196,7 +196,7 @@ abbrev PushEnd [Host] (k : Nat) (m0 : MachineData) (A : BitVec 64) (c s d : Nat)
 variable {m0 : MachineData} {s d v : Nat}
 
 /-- The words left after the first `i`, one a round. -/
-theorem push_rest1 (hp : Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (hA : reg m0 .rdi = A)
+theorem push_rest1 (hp : NativeRustcX64.Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (hA : reg m0 .rdi = A)
     (he : (reg m0 .r13).toNat = v + d) (hi : i < d) (hc : s + d ≤ c) (h1 : (reg st.data .r8).toNat = s + i)
     (h2 : (reg st.data .rcx).toNat = v + i) (hpc : st.pc = Host.addrOf (k + 1293)) :
     Eventually (step1 Host.exe) (PushEnd k m0 A c s d) st := by
@@ -209,7 +209,7 @@ theorem push_rest1 (hp : Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (h
       ⟨h.next h''.1, h''.2.1, by rw [h''.2.2]; omega⟩
 
 /-- The words left after the first `i`, a multiple of `4`, four a round. -/
-theorem push_rest4 (hp : Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (hA : reg m0 .rdi = A)
+theorem push_rest4 (hp : NativeRustcX64.Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (hA : reg m0 .rdi = A)
     (he : (reg m0 .r13).toNat = v + d) (hx : (reg m0 .rax).toNat = d) (hi : i + 4 ≤ d) (h4 : i % 4 = 0)
     (hc : s + d ≤ c) (h1 : (reg st.data .rdx).toNat = i) (h2 : (reg st.data .rsi).toNat = s)
     (h3 : (reg st.data .rbp).toNat = v) (hpc : st.pc = Host.addrOf (k + 1273)) :
@@ -258,7 +258,7 @@ theorem push_rest4 (hp : Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (h
       ((congrArg BitVec.toNat (hr .r8 _ rfl)).trans y2) ((congrArg BitVec.toNat (hr .rcx _ rfl)).trans y3) hs3
 
 /-- The last word, from directive `1301`. -/
-theorem push_last (hp : Placed code k) (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
+theorem push_last (hp : NativeRustcX64.Placed code k) (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
     (hs : (reg st.data .rsi).toNat = s) (hc : s < c) (hpc : st.pc = Host.addrOf (k + 1301)) :
     Eventually (step1 Host.exe) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
       st'.pc = Host.addrOf (k + 1304) ∧ (reg st'.data .rsi).toNat = s + 1) st := by
@@ -276,7 +276,7 @@ theorem push_last (hp : Placed code k) (hrd : Rd st.data.dmem A (8 * c)) (hA : r
     by rw [e1, ninc (by omega), hs]⟩
 
 /-- **A range of CPUs into the `Vec`**: from directive `1222`, `d + 1` words from `rsi` on, `d > 0` in RAX. -/
-theorem push_run (hp : Placed code k) (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
+theorem push_run (hp : NativeRustcX64.Placed code k) (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
     (hstk : Rd st.data.dmem (reg st.data .rsp + BitVec.ofNat 64 144) 624)
     (hcst : Rd st.data.dmem (Kraken.label! pushConst).toBitVec 32)
     (hs : (reg st.data .rsi).toNat = s) (hv : (reg st.data .rbp).toNat = v) (he : (reg st.data .r13).toNat = v + d)

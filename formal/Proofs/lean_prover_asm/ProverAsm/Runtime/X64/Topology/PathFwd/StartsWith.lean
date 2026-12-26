@@ -78,7 +78,7 @@ omit [Host] in
 theorem base (h : Rg 448 m0 st.data [(.rsp, 0)]) : rspOf st.data = fr 448 m0 := h.1.trans (BitVec.add_zero _)
 
 /-- **After `eq`**: a return with AL at `0`, or the next round. -/
-theorem after_eq (hp : Placed code k) (F : Fn S 448 400 NoG rs m0) (hI : In S 448 NoG rs [] m0 st.data)
+theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 448 400 NoG rs m0) (hI : In S 448 NoG rs [] m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 81)) (hr : Rg 448 m0 st.data ((.rsp, 8) :: sv)) (h2 : Its m0 st.data s 2 h s' t' h')
     (cont : ∀ st', (reg st.data .rax).toNat % 2 ^ 8 ≠ 0 → In S 448 NoG rs [] m0 st'.data → Its m0 st'.data s 2 h s' t'
         h' →
@@ -127,7 +127,7 @@ theorem after_eq (hp : Placed code k) (F : Fn S 448 400 NoG rs m0) (hI : In S 44
           (by decide +kernel), trivial⟩
 
 /-- **The rounds**, from the call of `next` on `p`, by the bytes left of `p`. -/
-theorem rounds (hH : Hyp S S') (hp : Placed code k) (F : Fn S 448 400 NoG rs m0) (h : TwoPre S m0) (c : Nat) :
+theorem rounds (hH : Hyp S S') (hp : NativeRustcX64.Placed code k) (F : Fn S 448 400 NoG rs m0) (h : TwoPre S m0) (c : Nat) :
     ∀ s t h1 s' t' h2 st, (reg m0 .rsi).toNat - s ≤ c → In S 448 NoG rs [] m0 st.data →
       Its m0 st.data s t h1 s' t' h2 → Rg 448 m0 st.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 336) :: sv) → Inv m0 s' →
       st.pc = Kraken.label! nextLabel → retOf st.data = Host.addrOf (k + 61) →
@@ -247,7 +247,7 @@ theorem rounds (hH : Hyp S S') (hp : Placed code k) (F : Fn S 448 400 NoG rs m0)
     · exact .inl (res5.resolve_left h6 h9 h10)
 
 /-- **From the entry to the first call.** -/
-theorem starts_mem (hH : Hyp S S') (hp : Placed code k) (hk : Kraken.label! startsWithLabel = Host.addrOf k)
+theorem starts_mem (hH : Hyp S S') (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! startsWithLabel = Host.addrOf k)
     (h : TwoPre S m0) : Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Kraken.label! startsWithLabel⟩ := by
   have F0 : Fn S 448 448 NoG [] m0 :=
     ⟨h.stk, Nat.le_trans (Nat.le_add_right _ _) hH.stk, Nat.le_refl _, fun _ h ↦ (nomatch h), fun _ h ↦ h.elim⟩
@@ -272,7 +272,7 @@ theorem starts_mem (hH : Hyp S S') (hp : Placed code k) (hk : Kraken.label! star
   · exact entry_walk hp F0 h hk (by decide) true true hn hn' wE11 (by decide +kernel) (by decide +kernel) rest
 
 /-- **`Path::_starts_with` meets its contract**, from those of `next` and `eq`. -/
-theorem starts_with_spec (hH : Hyp S S') (hp : Placed code k) (hk : Kraken.label! startsWithLabel = Host.addrOf k)
+theorem starts_with_spec (hH : Hyp S S') (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! startsWithLabel = Host.addrOf k)
     (rt : Runtime) : StartsWithSpec rt S := fun _ _ h ↦
   Eventually.mono (starts_mem hH hp hk (.of h)) fun _ hs ↦
     hs.imp_left fun ⟨a, b, e, h1, h2⟩ ↦ ⟨a, b, eff_noG h e, h1, h2⟩

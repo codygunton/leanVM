@@ -235,7 +235,7 @@ def Found (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List 
     st.pc = Host.addrOf (k + 2643)
 
 /-- **The next groups**, until one has a full bucket. -/
-theorem group_run (hp : Placed code k) (hT : Tb ctrl t Lx) (hl : l ≠ []) : ∀ (f : Nat) {G : Nat} {st : MachineState},
+theorem group_run (hp : NativeRustcX64.Placed code k) (hT : Tb ctrl t Lx) (hl : l ≠ []) : ∀ (f : Nat) {G : Nat} {st : MachineState},
     Fl rt S σ0 tb R m0 ctrl t Lx ex σ G l l.length st.data → l = rest t (16 * (G + 1)) → t.mask < 16 * G + 16 * f →
     st.pc = Host.addrOf (k + 2636) →
     Eventually (step1 Host.exe) (Found rt S k σ0 tb R m0 ctrl t Lx ex σ l) st
@@ -300,7 +300,7 @@ theorem group_run (hp : Placed code k) (hT : Tb ctrl t Lx) (hl : l ≠ []) : ∀
       exact .done _ ⟨G + 1, _, 0, h1, he, Nat.add_zero _, nlo_fulls hgrp h14, by rw [h14]; exact hz, hs⟩
 
 /-- **The loop's head**, from directive `2633`. -/
-theorem head_run (hp : Placed code k) (hT : Tb ctrl t Lx) (hl : l ≠ [])
+theorem head_run (hp : NativeRustcX64.Placed code k) (hT : Tb ctrl t Lx) (hl : l ≠ [])
     (h : Fl rt S σ0 tb R m0 ctrl t Lx ex σ G l l.length st.data) (he : l = rest t n) {c : Nat} (hc : 16 * G + c = n)
     (hc16 : c ≤ 16) (hx : Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14))
     (hpc : st.pc = Host.addrOf (k + 2633)) :
@@ -327,7 +327,7 @@ def Freed (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List 
     (UnOp.apply .ctz .W32 (reg st.data .r14)).toNat = c ∧ c < 16 ∧ st.pc = Host.addrOf (k + 2627)
 
 /-- **A string goes back to `free`**, if it has a block. -/
-theorem slot_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem slot_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hT : Tb ctrl t Lx) (hks : keptOk ex = true) (hms : missOk (kept ex) [(0, 0, 8)] = true)
     (h : Found rt S k σ0 tb R m0 ctrl t Lx ex σ l st) :
     ∃ i l', l = i :: l' ∧ Eventually (step1 Host.exe) (Freed rt S k σ0 tb R m0 ctrl t Lx ex l') st := by
@@ -440,7 +440,7 @@ def Emptied (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : Lis
     ∃ σ, Cr rt S σ0 tb R m0 8 σ Lx ex st.data
 
 /-- **All the strings**, from the loop's head. -/
-theorem strings_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem strings_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hT : Tb ctrl t Lx) (hks : keptOk ex = true) (hms : missOk (kept ex) [(0, 0, 8)] = true) : ∀ (N : Nat)
     {σ : RtState} {G n c : Nat} {l : List Nat} {st : MachineState}, l.length = N → l ≠ [] →
     Fl rt S σ0 tb R m0 ctrl t Lx ex σ G l l.length st.data → l = rest t n → 16 * G + c = n → c ≤ 16 →
@@ -495,7 +495,7 @@ theorem strings_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S �
   st.pc = Host.addrOf (k + 2667) ∧ reg st.data .r15 = n ∧ ∃ σ, Cr rt S σ0 tb R m0 8 σ Lx ex st.data
 
 /-- **The table's block goes back to `free`**, from directive `2654`. -/
-theorem table_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem table_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hT : Tb ctrl t (tabBlk (oldAt ctrl t) (t.mask + 1) :: Lx)) (hks : keptOk ex = true)
     (hms : missOk (kept ex) [(0, 0, 8)] = true) {n : BitVec 64} (hn : (16, n) ∈ ex) (hct : (328, ctrl) ∈ ex)
     (h : Emptied rt S k σ0 tb R m0 t (tabBlk (oldAt ctrl t) (t.mask + 1) :: Lx) ex st) :
@@ -527,7 +527,7 @@ theorem table_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0
 
 /-- **The set is freed**, from directive `2612`: the set's words are in the frame, and its strings' blocks and its own
 are the function's. Of the empty table's bytes nothing is needed. -/
-theorem e2612_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2612_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hct : (328, ctrl) ∈ ex) (hmk : (336, BitVec.ofNat 64 t.mask) ∈ ex)
     (hit : (352, BitVec.ofNat 64 t.items) ∈ ex) (hks : keptOk ex = true)
     (hms : missOk (kept ex) [(0, 0, 8), (0, 16, 24)] = true) (hms8 : missOk (kept ex) [(0, 0, 8)] = true)

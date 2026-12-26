@@ -144,7 +144,7 @@ theorem vec_lt {d : DataMem} (h : VecAt d v p1 cap1 len1) : cap1 < 2 ^ 64 ∧ le
   ⟨h.1.2 ▸ Nat.lt_of_lt_of_eq (wordOf_lt_pow _ _ 8) (by decide), h.2.2.2⟩
 
 /-- **A walk of the function**, `xs` its ranges besides the descriptor. -/
-theorem walk (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 144 ≤ S) {d : Nat}
+theorem walk (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 144 ≤ S) {d : Nat}
     (hC : St rt S σ0 (bufBlk p cap) v R m0 144 pu d σ L ex st.data) (hfd : (56, fd) ∈ ex) {i : Nat} (j : Nat)
     (xs : List Blk) {xz : List Nat}
     (hxz : xs.map (·.2) = xz) (hxs : ∀ r ∈ xs, Rdy S m0 st.data v r) {regs : List (Reg64 × Sym)} {kx : List Write}
@@ -311,7 +311,7 @@ theorem probed (hpr : ProbeRefSpec rt Sp) (he : Ent rt S σ0 (bufBlk p cap) v [(
 /-! ## A read -/
 
 /-- **After a failed read**: `errno` says whether std reads again. -/
-theorem failed (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem failed (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 144 ≤ S) {e : BitVec 64}
     (hL : Rd rt S σ0 v p cap len fd R m0 l0 M 8 σ p1 cap1 len1 st.data) (hax : reg st.data .rax = e)
     (hen : ErrnoOwned σ st.data.dmem e) (hpc : st.pc = Host.addrOf (k + 172))
@@ -416,7 +416,7 @@ theorem ask_twice {env : Env} {a : Sym} (h : a.eval env ≠ 0#64)
 
 /-- **The read**, by the results that std may still repeat: at the end of the file the function returns, else it goes on
 with a longer `Vec`. -/
-theorem reads (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem reads (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     {Rt : Retries rt} {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
     (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 144 + Sl ≤ S)
     (more : More rt S k σ0 v p cap len fd R m0 len1) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
@@ -602,7 +602,7 @@ theorem below {env : Env} {a b : Sym} (h : (SBool.or (.cmp .ult .W64 a b) (.cmp 
   exact Nat.lt_of_le_of_ne h1 fun h3 ↦ h2 (BitVec.eq_of_toNat_eq h3.symm)
 
 /-- **From `131`**: there are at least 32 free bytes; the size of the read. -/
-theorem from131 (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem from131 (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     {Rt : Retries rt} {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
     (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 144 + Sl ≤ S)
     (more : More rt S k σ0 v p cap len fd R m0 len1) (hH : Hd rt S σ0 v p cap len fd R m0 8 σ p1 cap1 len1 st.data)
@@ -705,7 +705,7 @@ theorem grown_val {env : Env} {a b : Sym} (hb : (b.eval env).toNat = len1)
   omega
 
 /-- **From `100`**: fewer than 32 bytes are free, so the `Vec` grows. -/
-theorem from100 (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem from100 (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     {Rt : Retries rt} {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
     (hfg : FinishGrowStdSpec rt Sg) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 144 + Sl ≤ S)
     (hSg : 144 + Sg ≤ S) (more : More rt S k σ0 v p cap len fd R m0 len1)
@@ -863,7 +863,7 @@ theorem from100 (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
     exact (ofNat_self _).symm
 
 /-- **From `66` and from `76`**, by the bytes that the `Vec` can still take. -/
-theorem rounds (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem rounds (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     {Rt : Retries rt} {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
     (hfg : FinishGrowStdSpec rt Sg) (hpr : ProbeRefSpec rt Sp) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
     (hS : 144 + Sl ≤ S) (hSg : 144 + Sg ≤ S) (hSp : 144 + Sp ≤ S) : ∀ a len1, 2 ^ 64 - len1 ≤ a →
@@ -1004,7 +1004,7 @@ theorem rounds (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Run
   · exact p76 σ p1 cap1 st3 hn.1 f3.pc
 
 /-- **From `37`**: the first probe, if fewer than 32 bytes are free. -/
-theorem from37 (hp : Placed code k) (hpr : ProbeRefSpec rt Sp) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
+theorem from37 (hp : NativeRustcX64.Placed code k) (hpr : ProbeRefSpec rt Sp) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
     (hS : 144 + Sp ≤ S) (hH : Hd rt S σ0 v p cap len fd R m0 8 σ p1 cap1 len1 st.data)
     (hdi : (reg st.data .rdi).toNat = cap1) (h15 : (reg st.data .r15).toNat = len1) (hpc : st.pc = Host.addrOf (k + 37))
     (next : ∀ σ p2 cap2 len2 (st' : MachineState), Hd rt S σ0 v p cap len fd R m0 8 σ p2 cap2 len2 st'.data →
@@ -1060,7 +1060,7 @@ theorem hint_ne {env : Env} {c : SBool} {a b : Sym} (ha : (a.eval env).toNat ≠
     exact ha rfl
 
 /-- **The entry**: the prologue, to the first probe or to the loop. -/
-theorem entry (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rsi) [(reg m0 .rdi, 4)] R m0)
+theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rsi) [(reg m0 .rdi, 4)] R m0)
     (hS : 144 ≤ S) (hv : VecAt m0.dmem (reg m0 .rsi) p cap len) {Q : MachineState → Prop}
     (cont : ∀ st, Hd rt S σ0 (reg m0 .rsi) p cap len (reg m0 .rdi) R m0 8 σ0 p cap len st.data →
       (st.pc = Host.addrOf (k + 37) ∧ (reg st.data .rdi).toNat = cap ∧ (reg st.data .r15).toNat = len) ∨
@@ -1136,8 +1136,8 @@ theorem entry (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rs
 end
 
 /-- **`default_read_to_end::<&File>` meets its contract**, with 144 bytes of stack besides its calls'. -/
-theorem toEnd_spec [Host] {k ki : Nat} (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sg Sp : Nat} {Rt : Retries rt}
+theorem toEnd_spec [Host] {k ki : Nat} (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sg Sp : Nat} {Rt : Retries rt}
     {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e) (hfg : FinishGrowStdSpec rt Sg)
     (hpr : ProbeRefSpec rt Sp) (hS : 144 + Sl ≤ S) (hSg : 144 + Sg ≤ S) (hSp : 144 + Sp ≤ S) : ToEndSpec rt S := by
   intro σ0 p cap len m0 ⟨h1, h2, h3⟩

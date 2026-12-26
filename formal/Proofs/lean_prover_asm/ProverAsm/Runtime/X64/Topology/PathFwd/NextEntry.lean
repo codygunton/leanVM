@@ -49,7 +49,7 @@ section
 variable [Host] {S k : Nat} {p : BitVec 64} {n f0 h0 : Nat} {m0 : MachineData} {st : MachineState}
 
 /-- **A path without a root, before its first component.** -/
-theorem start (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 132))
+theorem start (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 132))
     (hL : Loc S p n m0 st.data 1 0) (h8 : reg st.data .r8 = BitVec.ofNat 64 2) (hax : reg st.data .rax = p)
     (h9 : (reg st.data .r9).toNat = n) (hdx : (reg st.data .rdx).toNat = n) :
     Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -139,7 +139,7 @@ theorem start (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = H
 /-! ## Past the entry's tests -/
 
 /-- **Past the tests of `front` and `back`**: `front` in R10, `back` in R8. -/
-theorem head (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 24))
+theorem head (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 24))
     (hL : Loc S p n m0 st.data f0 0) (h8 : reg st.data .r8 = BitVec.ofNat 64 2)
     (h10 : reg st.data .r10 = BitVec.ofNat 64 f0) (hh : WordAt st.data.dmem (reg m0 .rsi + 58#64) 1 h0) :
     Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -233,7 +233,7 @@ theorem entry_leaf (h : NextPre S p n f0 h0 m0) {E : Env} {L : SState}
     (Nat.zero_le _) fun ho ↦ by rw [hp0]; exact ho
 
 /-- **`<Components as Iterator>::next` meets its contract.** -/
-theorem next_spec (hp : Placed code k) (hk : Kraken.label! nextLabel = Host.addrOf k) (hS : 32 ≤ S) : NextSpec S := by
+theorem next_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! nextLabel = Host.addrOf k) (hS : 32 ≤ S) : NextSpec S := by
   intro p n f0 h0 m0 h
   have F : Fn S 32 32 (NextG m0) [] m0 := ⟨h.stk, hS, Nat.le_refl _, fun _ h ↦ (nomatch h), (fn h).out⟩
   obtain ⟨h1, h2, h3⟩ := win_ok h (Rs := []) win_nil

@@ -141,7 +141,7 @@ theorem add_592 (x : BitVec 64) : x + BitVec.ofNat 64 18446744073709551024 + Bit
     BitVec.add_zero]
 
 /-- **The start.** -/
-theorem start (hp : Placed code k) (h : Ctx p n st.data) (hpc : st.pc = Host.addrOf (k + 16)) :
+theorem start (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (hpc : st.pc = Host.addrOf (k + 16)) :
     Eventually (step1 Host.exe) (Nx k p n (16 * n + 61) st) st := by
   have hlt := h.lt
   have hn := h.hn
@@ -184,7 +184,7 @@ theorem start (hp : Placed code k) (h : Ctx p n st.data) (hpc : st.pc = Host.add
     exact .done _ ⟨hk, .inr ⟨n + 1 - 0, by omega, .inl ⟨e1, .inl ⟨0, by omega, by rw [e4]; exact nlit (by omega), hs,
       rfl⟩⟩⟩⟩
 
-theorem step21 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) {i : Nat}
+theorem step21 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) {i : Nat}
     (hi : i < n + 1) (h3 : (reg st.data .rdx).toNat = i) (hpc : st.pc = Host.addrOf (k + 21)) :
     Eventually (step1 Host.exe) (Nx k p n (n + 1 - i) st) st := by
   have hsm := h.small
@@ -201,7 +201,7 @@ theorem step21 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .ra
   exact .done _ ⟨hk, .inr ⟨n + 1 - (i + 1), by omega, .inl ⟨(congrArg BitVec.toNat (hr .rax (.reg .rax) rfl)).trans h1,
     .inl ⟨i + 1, by omega, by rw [e4, ninc (by omega), h3], hs, rfl⟩⟩⟩⟩
 
-theorem step56 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) (hbig : 15 ≤ n)
+theorem step56 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) (hbig : 15 ≤ n)
     {e i : Nat} (he : (reg st.data .rcx).toNat = e) (hi : i < e) (he7 : e ≤ 7) (h3 : (reg st.data .rdx).toNat = i)
     (hpc : st.pc = Host.addrOf (k + 56)) : Eventually (step1 Host.exe) (Nx k p n (16 * n + 60 - i) st) st := by
   have hsm := h.small
@@ -229,7 +229,7 @@ theorem step56 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .ra
   · exact .done _ ⟨hk, .inr ⟨16 * (n + 1 - e) + 3, by omega, .inl ⟨x1, .inr ⟨hbig, e, x3,
       .inr (.inr (.inr ⟨by omega, hs, rfl⟩))⟩⟩⟩⟩
 
-theorem step35 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) (hbig : 15 ≤ n)
+theorem step35 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) (hbig : 15 ≤ n)
     {e : Nat} (he : (reg st.data .rcx).toNat = e) (hle : e + 15 ≤ n) (h3 : (reg st.data .rdx).toNat = n - 15)
     (hpc : st.pc = Host.addrOf (k + 35)) : Eventually (step1 Host.exe) (Nx k p n (16 * (n - e) + 30) st) st := by
   refine ro_walk hp w35 (by decide +kernel) scanCl (by decide +kernel) hpc [(poolA, 16)] ⟨rfl, trivial⟩ rfl
@@ -249,7 +249,7 @@ theorem step35 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .ra
       (congrArg BitVec.toNat (hr .rcx (.reg .rcx) rfl)).trans he, .inr (.inr (.inl ⟨hle,
         (congrArg BitVec.toNat (hr .rdx (.reg .rdx) rfl)).trans h3, hs, rfl⟩))⟩⟩⟩⟩
 
-theorem step39 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) (hbig : 15 ≤ n)
+theorem step39 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) (hbig : 15 ≤ n)
     {e : Nat} (he : (reg st.data .rcx).toNat = e) (hle : e + 15 ≤ n) (h3 : (reg st.data .rdx).toNat = n - 15)
     (hpc : st.pc = Host.addrOf (k + 39)) : Eventually (step1 Host.exe) (Nx k p n (16 * (n - e) + 25) st) st := by
   have hsm := h.small
@@ -275,7 +275,7 @@ theorem step39 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .ra
   · exact .done _ ⟨hk, .inr ⟨16 * (n + 1 - (e + 16)) + 3, by omega, .inl ⟨x1, .inr ⟨hbig, e + 16,
       by rw [e3]; exact x0, .inr (.inr (.inr ⟨by omega, hs, rfl⟩))⟩⟩⟩⟩
 
-theorem step65 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) {e : Nat}
+theorem step65 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .rax).toNat = n + 1) {e : Nat}
     (he : (reg st.data .rcx).toNat = e) (hle : e ≤ n + 1) (hpc : st.pc = Host.addrOf (k + 65)) :
     Eventually (step1 Host.exe) (Nx k p n (16 * (n + 1 - e) + 3) st) st := by
   have hsm := h.small
@@ -292,7 +292,7 @@ theorem step65 (hp : Placed code k) (h : Ctx p n st.data) (h1 : (reg st.data .ra
     by rw [e3]; exact nlit (by omega), (congrArg BitVec.toNat (hr .rcx (.reg .rcx) rfl)).trans he,
     by rw [e1]; exact h.adr he (by omega), by rw [e2, nsub (by omega)]; omega, hs, rfl⟩⟩⟩
 
-theorem step72 (hp : Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + i < n + 1)
+theorem step72 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + i < n + 1)
     (h3 : (reg st.data .rdx).toNat = i) (he : (reg st.data .rcx).toNat = e)
     (h4 : (reg st.data .rsi).toNat = p.toNat + e) (h5 : (reg st.data .rax).toNat = n + 1 - e)
     (hpc : st.pc = Host.addrOf (k + 72)) :
@@ -314,7 +314,7 @@ theorem step72 (hp : Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + 
     (congrArg BitVec.toNat (hr .rax (.reg .rax) rfl)).trans h5, hs, rfl⟩⟩⟩
 
 /-- **One step of the search.** -/
-theorem step (hp : Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p n μ st) :
+theorem step (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p n μ st) :
     Eventually (step1 Host.exe) (Nx k p n μ st) st := by
   rcases ha with ⟨h1, ⟨i, hi, h3, hpc, rfl⟩ | ⟨hbig, e, he, ⟨i, hi, he7, h3, hpc, rfl⟩ | ⟨hle, h3, hpc, rfl⟩ |
     ⟨hle, h3, hpc, rfl⟩ | ⟨hle, hpc, rfl⟩⟩⟩ | ⟨e, i, hi, h3, he, h4, h5, hpc, rfl⟩
@@ -326,7 +326,7 @@ theorem step (hp : Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p 
   · exact step72 hp h hi h3 he h4 h5 hpc
 
 /-- **The search ends**, with memory as it was. -/
-theorem scan (hp : Placed code k) (h : Ctx p n st.data) (hpc : st.pc = Host.addrOf (k + 16)) :
+theorem scan (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (hpc : st.pc = Host.addrOf (k + 16)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp scanCl st.data st'.data ∧ Done k st') st := by
   refine Eventually.bind (start hp h hpc) fun s1 ⟨hk1, h1⟩ ↦ ?_
   rcases h1 with h1 | ⟨μ, -, h1⟩

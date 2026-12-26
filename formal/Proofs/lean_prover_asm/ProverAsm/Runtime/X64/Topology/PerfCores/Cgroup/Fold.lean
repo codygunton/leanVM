@@ -223,7 +223,7 @@ theorem next152 (hF : Fs rt S σ0 tb R m0 N [(48, c)] cap p c q len st.data) (hn
   .inr ⟨_, hF.rest.lt hn, rfl, cap, p, c, q, len, .inr (.inr ⟨hpc, h8, pos_of_ne h15, hF.now⟩)⟩
 
 /-- From `466`: no line is left, the cgroup's capacity is in R8. -/
-theorem e466_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e466_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N' xs cap p c q len st.data) (h8 : reg st.data .r8 = c)
     (hpc : st.pc = Host.addrOf (k + 466)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, -⟩ := hF
@@ -239,7 +239,7 @@ theorem e466_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
       (h.word (by decide) (v := .reg .r8) (by decide +kernel) h8)) fun _ h ↦ h))
 
 /-- From `471`: a cgroup, its capacity in R13. -/
-theorem e471_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e471_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N' xs cap p c q len st.data) (h13 : reg st.data .r13 = c) (hc : c ≠ noCg)
     (hpc : st.pc = Host.addrOf (k + 471)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, -⟩ := hF
@@ -252,7 +252,7 @@ theorem e471_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
       (h.word (by decide) (v := .reg .r13) (by decide +kernel) h13)) fun _ h ↦ h))
 
 /-- From `474`: a cgroup, its capacity in the frame. -/
-theorem e474_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e474_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N' [(48, c)] cap p c q len st.data) (hc : c ≠ noCg)
     (hpc : st.pc = Host.addrOf (k + 474)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, -⟩ := hF
@@ -263,7 +263,7 @@ theorem e474_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
       fun st1 h ↦ .done _ (.inl (found (.inl h.pc) hc (hle hc) (h.cr 8 rfl) fun _ h ↦ h)), trivial⟩
 
 /-- From `1413`: a cgroup, its capacity in R8, after a line without a newline. -/
-theorem e1413_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e1413_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N' xs cap p c q len st.data) (h8 : reg st.data .r8 = c) (hc : c ≠ noCg)
     (hpc : st.pc = Host.addrOf (k + 1413)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, -⟩ := hF
@@ -283,7 +283,7 @@ theorem e1413_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     rcases hx with h | h | h | h | h <;> simp [h]
 
 /-- From `434`: no cgroup, the next line. -/
-theorem e434_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e434_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N xs cap p noCg q len st.data) (hpc : st.pc = Host.addrOf (k + 434)) :
     Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, hr⟩ := hF
@@ -297,7 +297,7 @@ theorem e434_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
   exact .done _ (next144 ⟨⟨σ, h.cr 8 rfl⟩, hle, hr.leaf h.hm (by decide +kernel)⟩ hn (h.hm.regs .r13 _ rfl) h.pc)
 
 /-- From `436`: the line's cgroup, its capacity in R13; the next line. -/
-theorem e436_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e436_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N xs cap p c q len st.data) (h13 : reg st.data .r13 = c)
     (hpc : st.pc = Host.addrOf (k + 436)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, hr⟩ := hF

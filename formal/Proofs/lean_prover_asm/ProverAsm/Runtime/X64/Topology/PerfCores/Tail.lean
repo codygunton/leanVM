@@ -51,9 +51,9 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
   {ex : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **The return**: the count is in R14, and no block is left. -/
-theorem e1402_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e1402_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ [] ex st.data)
-    (hR : σ0.live.Perm ([] ++ R)) (h1 : 1 ≤ (reg st.data .r14).toNat) (h2 : (reg st.data .r14).toNat < 2 ^ 32)
+    (hR : σ0.live.Perm ([] ++ R)) (h1 : 1 ≤ (reg st.data .r14).toNat) (h2 : (reg st.data .r14).toNat < 2 ^ 64)
     (hpc : st.pc = Host.addrOf (k + 1402)) : Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   refine Cr.step0 (j := 0) (ex' := []) hp w1402 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial []
     (by decide +kernel) rfl (fun _ h ↦ nomatch h) (by decide +kernel) ⟨fun st' h ↦ ?_, trivial⟩
@@ -64,10 +64,10 @@ theorem e1402_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     by rw [e]; exact h2, hC1.rnd⟩)
 
 /-- **The status freed**, from directive `1395`: its address is in RSI, its capacity and the count in their slots. -/
-theorem e1395_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1395_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {sp sc cnt : BitVec 64} (hsc : (104, sc) ∈ ex) (hcnt : (64, cnt) ∈ ex)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk sp sc.toNat) ex st.data) (hR : σ0.live.Perm ([] ++ R))
-    (hsi : reg st.data .rsi = sp) (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 32)
+    (hsi : reg st.data .rsi = sp) (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 64)
     (hpc : st.pc = Host.addrOf (k + 1395)) : Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -106,15 +106,15 @@ theorem min2 [Kraken.Labels] {env : Env} {a b : Sym} : (Sym.ite (.cmp .ult .W64 
   · exact .inr ⟨ite_true h, lt64 h⟩
 
 /-- **The count**, from directive `2673` or `2686`: R15 is the set's, the slot `64` the CPUs'. -/
-theorem count_end (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {cnt : BitVec 64} (hcnt : (64, cnt) ∈ ex)
+theorem count_end (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {cnt : BitVec 64} (hcnt : (64, cnt) ∈ ex)
     (hC : Cr rt S σ0 tb R m0 8 σ [] ex st.data) (hR : σ0.live.Perm ([] ++ R)) (h1 : 1 ≤ cnt.toNat)
-    (h2 : cnt.toNat < 2 ^ 32) (hpc : st.pc = Host.addrOf (k + 2673) ∨ st.pc = Host.addrOf (k + 2686)) :
+    (h2 : cnt.toNat < 2 ^ 64) (hpc : st.pc = Host.addrOf (k + 2673) ∨ st.pc = Host.addrOf (k + 2686)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   have en : (Sym.load 0 64 8).eval (cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec) = cnt :=
     hC.fr.load (List.mem_append_left _ hcnt)
   -- Both leaves of each walk, by RAX's value.
   have fin : ∀ {st1 : MachineState}, Cr rt S σ0 tb R m0 8 σ [] [] st1.data → 1 ≤ (reg st1.data .r14).toNat →
-      (reg st1.data .r14).toNat < 2 ^ 32 → st1.pc = Host.addrOf (k + 1402) →
+      (reg st1.data .r14).toNat < 2 ^ 64 → st1.pc = Host.addrOf (k + 1402) →
       Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st1 := fun h3 h4 h5 h6 ↦ e1402_run hp he hS h3 hR h4 h5 h6
   have small : ∀ {st1 : MachineState}, Cr rt S σ0 tb R m0 8 σ [] [] st1.data → reg st.data .r15 ≠ 0 →
       reg st1.data .r14 = (Sym.ite (.cmp .ult .W64 (.reg .r15) (.load 0 64 8)) (.reg .r15) (.load 0 64 8)).eval
@@ -143,11 +143,11 @@ theorem count_end (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
           exact fin (h.cr 8 rfl) (by rw [e]; exact h1) (by rw [e]; exact h2) h.pc), trivial⟩
 
 /-- **The end after the set is freed**, from directive `2667`: the status is freed, then the count. -/
-theorem e2667_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2667_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {sp sc cnt : BitVec 64} (hsp : (56, sp) ∈ ex) (hsc : (104, sc) ∈ ex) (hcnt : (64, cnt) ∈ ex)
     (hms : missOk (kept ex) [(0, 0, 8)] = true) (hks : keptOk ex = true)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk sp sc.toNat) ex st.data) (hR : σ0.live.Perm ([] ++ R))
-    (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 32) (hpc : st.pc = Host.addrOf (k + 2667)) :
+    (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 64) (hpc : st.pc = Host.addrOf (k + 2667)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -176,7 +176,7 @@ theorem e2667_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0
 
 /-- **The CPUs' `Vec` freed**, from directive `2605`: its address is in RBX, R13 is `0` if it has no block. The other
 blocks stay as they are. -/
-theorem e2605_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2605_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {q : BitVec 64} {cap : Nat} (hms : missOk (kept ex) [(0, 0, 8)] = true)
     (hks : keptOk ex = true) (hms0 : missOk (kept ex) [] = true)
     (hC : Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap ++ Lx) ex st.data)
@@ -209,11 +209,11 @@ theorem e2605_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0
       ((g3 b hb _ (inRange_at (hC2.blkRd hb).2 ho)).trans (h.keeps he hC (List.mem_append_right _ hb) o ho))⟩
 
 /-- From directive `1338`: the set is empty (its mask is `0`), so only the status is left to free. -/
-theorem e1338_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1338_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {sp sc cnt : BitVec 64} (hsp : (56, sp) ∈ ex) (hsc : (104, sc) ∈ ex) (hcnt : (64, cnt) ∈ ex)
     (hmk : (336, 0#64) ∈ ex)
     (hms : missOk (kept ex) [] = true) (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk sp sc.toNat) ex st.data)
-    (hR : σ0.live.Perm ([] ++ R)) (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 32)
+    (hR : σ0.live.Perm ([] ++ R)) (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 64)
     (hpc : st.pc = Host.addrOf (k + 1338)) : Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   have hS1 : fsz ≤ S := by omega
   have em : (Sym.load 0 336 8).eval (cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec) = 0#64 :=
@@ -226,12 +226,12 @@ theorem e1338_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0
       fun st1 h ↦ absurd em (ne64 h.hc.1), trivial⟩
 
 /-- **The list's error arm**, from directive `1333`: the `Vec`'s address is in RDI. -/
-theorem e1333_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1333_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {sp sc cnt cap q : BitVec 64} (hsp : (56, sp) ∈ ex) (hsc : (104, sc) ∈ ex) (hcnt : (64, cnt) ∈ ex)
     (hmk : (336, 0#64) ∈ ex) (hcap : (72, cap) ∈ ex) (hms : missOk (kept ex) [(0, 0, 8)] = true)
     (hks : keptOk ex = true) (hms0 : missOk (kept ex) [] = true)
     (hC : Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap.toNat ++ bufBlk sp sc.toNat) ex st.data)
-    (hR : σ0.live.Perm ([] ++ R)) (hdi : reg st.data .rdi = q) (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 32)
+    (hR : σ0.live.Perm ([] ++ R)) (hdi : reg st.data .rdi = q) (h1 : 1 ≤ cnt.toNat) (h2 : cnt.toNat < 2 ^ 64)
     (hpc : st.pc = Host.addrOf (k + 1333)) : Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]

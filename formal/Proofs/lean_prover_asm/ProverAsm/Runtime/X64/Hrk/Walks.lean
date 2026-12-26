@@ -1,11 +1,11 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Bridge.ProverX64V3Clmul.Code.Isa.LinuxHashmapRandomKeys
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.LinuxHashmapRandomKeys
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import Bridge.ProverAsm.Statement.Runtime.Libc
+public meta import Bridge.ProverAsm.Statement.Runtime.Setup
 
 /-!
 # `hashmap_random_keys`: the walks

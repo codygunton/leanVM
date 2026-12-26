@@ -41,7 +41,7 @@ theorem comps_at (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {m : MachineData} (
     (fun i hi ↦ by rw [addr_add]; exact hG _ (by omega)) hP.comps.len⟩
 
 /-- **The start of the search**, from a leaf that loaded the path. -/
-theorem start (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {st : MachineState}
+theorem start (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 27)) (h : Regs S m0 st.data) (h8 : reg st.data .r8 = p)
     (hdx : (reg st.data .rdx).toNat = n) (hax : (reg st.data .rax).toNat = lbe F R n (bts m0.dmem p))
     (hcx : reg st.data .rcx = p + reg st.data .rax) (hsi : reg st.data .rsi = 0#64)
@@ -63,7 +63,7 @@ theorem start (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {
       nos := fun i h1 h2 ↦ absurd h1 (Nat.not_le.mpr h2) }
 
 /-- What every walk to the search leaves, from its leaf. -/
-theorem start_leaf (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {st st1 : MachineState}
+theorem start_leaf (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {st st1 : MachineState}
     (h : Pre S m0 st.data) {E : Env} {regs : List (BitVec 64 × Nat)} {fsz : Nat} (hE : EnvOf E st.data regs)
     (h0 : regs[0]? = some (fr 8 m0, fsz)) {q sz : Nat} (hq : regs[q]? = some (reg m0 .rsi, sz)) {L : SState}
     (hm : Match E L st1.data) (h1 : In S 8 (G m0) rs kp m0 st1.data) (hpc : st1.pc = Host.addrOf (k + 27)) {v : Sym}
@@ -91,7 +91,7 @@ theorem start_leaf (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤
     exact w8
 
 /-- **The test of a first `.`**, in a path without a root whose front is at the start. -/
-theorem dot (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF : F < 2) (hR : R = 0)
+theorem dot (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF : F < 2) (hR : R = 0)
     {st : MachineState} (h : Pre S m0 st.data) (hdx : reg st.data .rdx = p) (hcx : (reg st.data .rcx).toNat = 0)
     (hpc : n = 1 ∧ st.pc = Host.addrOf (k + 64) ∨ 1 < n ∧ st.pc = Host.addrOf (k + 81)) :
     Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
@@ -177,7 +177,7 @@ theorem dot (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF
       rw [(cx 2 E hE).2, hl, ite_eq_left ⟨by omega, h4, .inr h3⟩]
 
 /-- **After the root byte.** -/
-theorem at9 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF : F < 256) {st : MachineState}
+theorem at9 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF : F < 256) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 9)) (h : Pre S m0 st.data) (hdx : (reg st.data .rdx).toNat = F)
     (hax : (reg st.data .rax).toNat = R) (hcx : (reg st.data .rcx).toNat = (if F < 2 then 1 else 0) * R) :
     Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
@@ -262,7 +262,7 @@ theorem at9 (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF
 def frontBit : Sym := .ite (.cmp .ult .W8 (.un (.zext .W8) .W32 (.load 2 56 1)) (.lit 2)) (.lit 1) (.lit 0)
 
 /-- **The function's run.** -/
-theorem run_ok (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) :
+theorem run_ok (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) :
     Eventually (step1 Host.exe) (Goal S p n F R m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hF : F < 256 := by
     rw [← hP.comps.front.2]
@@ -312,7 +312,7 @@ theorem run_ok (hp : Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) 
 end
 
 /-- **`Components::parse_next_component_back` meets its contract.** -/
-theorem parse_spec [Host] {k S : Nat} (hp : Placed code k) (hS : 8 ≤ S) : ParseSpec S := by
+theorem parse_spec [Host] {k S : Nat} (hp : NativeRustcX64.Placed code k) (hS : 8 ≤ S) : ParseSpec S := by
   intro p n F R m0 hP
   rw [show Kraken.label! parseLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   exact run_ok hp hP hS

@@ -170,7 +170,7 @@ theorem ret_leaf (hf : Fn rt S 304 σ0 [] (wsF (ou m0)) rsI m0) {d : Nat} (hM : 
   exact .done _ (.inl ⟨h1, h2, σ, h3, hr⟩)
 
 /-- **After the question whether the kernel has the call** (`148`; `160` is the same code). -/
-theorem probe {i : Nat} (hp : Placed code k) (he : Entry rt S σ0 tb m0) (hS : 304 ≤ S)
+theorem probe {i : Nat} (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 tb m0) (hS : 304 ≤ S)
     (hi : run code jumpTargets [] i (stS 304 [176] [] body2 [] [] true) =
       run code jumpTargets [] 148 (stS 304 [176] [] body2 [] [] true)) (hpc : st.pc = Host.addrOf (k + i))
     (hM : M rt S σ0 m0 8 σ (kr0 m0 ++ [(.r12, osT), (.r14, c), (.r15, b)]) st.data) (hb4 : b.toNat % 4 = 2)
@@ -222,7 +222,7 @@ theorem sx_pc (he : Entry rt S σ0 tb m0) (h0 : sxV m0 ≠ 0#64) (hpc : st.pc = 
   exact Int64.ofBitVec_toBitVec _
 
 /-- **The question, through `statx`.** -/
-theorem from142 (hp : Placed code k) (hsx : StatxSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
+theorem from142 (hp : NativeRustcX64.Placed code k) (hsx : StatxSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 142)) (h0 : sxV m0 ≠ 0#64)
     (hM : M rt S σ0 m0 8 σ (kr0 m0 ++ [(.r12, osT), (.r14, c), (.r15, b)]) st.data) (hb4 : b.toNat % 4 = 2)
     (hc : ErrCell σ0 [] m0 [] st.data c) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -249,7 +249,7 @@ theorem from142 (hp : Placed code k) (hsx : StatxSpec rt S0) (he : Entry rt S σ
   exact probe hp he hS' rfl (h1.trans hpc'.2) hM2 hb4 ((hc.kept hk).kept ef.post.1.2)
 
 /-- **The question, through `syscall`.** -/
-theorem from151 (hp : Placed code k) (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
+theorem from151 (hp : NativeRustcX64.Placed code k) (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 151))
     (hM : M rt S σ0 m0 8 σ (kr0 m0 ++ [(.r12, osT), (.r14, c), (.r15, b)]) st.data) (hb4 : b.toNat % 4 = 2)
     (hc : ErrCell σ0 [] m0 [] st.data c) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -279,7 +279,7 @@ theorem from151 (hp : Placed code k) (hsy : StatxSyscallSpec rt S0) (he : Entry 
   exact probe hp he hS' (w160.trans w148.symm) (h1.trans hpc'.2) hM2 hb4 ((hc.kept hk).kept ef.post.1.2)
 
 /-- **After `__errno_location`**: the error, or the question. -/
-theorem from116 (hp : Placed code k) (hsx : StatxSpec rt S0) (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0)
+theorem from116 (hp : NativeRustcX64.Placed code k) (hsx : StatxSpec rt S0) (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0)
     (hS : 304 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 116)) (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data)
     (hax : reg st.data .rax = c) (hc : ErrCell σ0 [] m0 [] st.data c) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -332,7 +332,7 @@ theorem from116 (hp : Placed code k) (hsx : StatxSpec rt S0) (hsy : StatxSyscall
         (os_word hm (r := 2) rfl hos (.inr ⟨by decide +kernel, cond_of hcd (by decide +kernel)⟩)))
 
 /-- **The call of `__errno_location`**, from a state at its leaf. -/
-theorem to_errno (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
+theorem to_errno (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
     (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
     (hpc : st.pc = Kraken.label! "__errno_location") (hra : retOf st.data = Host.addrOf (k + 116))
     (hM : M rt S σ0 m0 0 σ (kr0 m0) st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -343,7 +343,7 @@ theorem to_errno (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : 
   exact from116 hp hsx hsy he hS (h1.trans hra) hM2 h3 (.of_owned hM2.body wins_nil h4)
 
 /-- **After the first call, through `statx`.** -/
-theorem from34 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
+theorem from34 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
     (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 34))
     (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn (show 304 ≤ S by omega)
@@ -361,7 +361,7 @@ theorem from34 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : St
       (.inr (.inl (out_lit hm (r := 1) (sz := 176) rfl (by decide) (by decide) (by decide +kernel))))
 
 /-- **After the first call, through `syscall`.** -/
-theorem from112 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
+theorem from112 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
     (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 112)) (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -381,7 +381,7 @@ theorem from112 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : S
       (.inr (.inl (out_lit hm (r := 1) (sz := 176) rfl (by decide) (by decide) (by decide +kernel))))
 
 /-- **The first call, through `statx`.** -/
-theorem from27 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
+theorem from27 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
     (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 27))
     (h0 : sxV m0 ≠ 0#64) (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data) (hdx : reg st.data .rdx = reg m0 .rdx)
     (hpa : Path S σ0 m0 st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -408,7 +408,7 @@ theorem from27 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : St
     (fun p hp ↦ (buf_ok hf hp.2).1) (fun o o1 o2 hp ↦ (buf_ok hf hp.2).2 o o1 o2 rfl) (b := 264) rfl rfl rfl)
 
 /-- **The first call, through `syscall`.** -/
-theorem from105 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
+theorem from105 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
     (hsy : StatxSyscallSpec rt S0) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 105)) (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data)
     (hdx : reg st.data .rdx = reg m0 .rdx) (hpa : Path S σ0 m0 st.data) :
@@ -439,7 +439,7 @@ theorem from105 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : S
     (fun p hp ↦ (buf_ok hf hp.2).1) (fun o o1 o2 hp ↦ (buf_ok hf hp.2).2 o o1 o2 rfl) (b := 264) rfl rfl rfl)
 
 /-- **`try_statx` meets its contract**, with 304 bytes of stack besides its calls' `S0`. -/
-theorem try_statx_spec (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
+theorem try_statx_spec (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hsx : StatxSpec rt S0)
     (hsy : StatxSyscallSpec rt S0) (hS : 304 + S0 ≤ S) : TryStatxOsSpec rt S tb := by
   rintro σ0 m0 ⟨h1, h2, h3⟩
   rw [show Kraken.label! tryStatxLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

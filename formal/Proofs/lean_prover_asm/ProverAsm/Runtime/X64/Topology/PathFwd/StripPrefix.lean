@@ -87,7 +87,7 @@ omit [Host] in
 theorem base (h : Rg 528 m0 st.data [(.rsp, 0)]) : rspOf st.data = fr 528 m0 := h.1.trans (BitVec.add_zero _)
 
 /-- **`as_path` on the saved iterator**, and the return. -/
-theorem as_path (hH : Hyp S S' A) (hp : Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0)
+theorem as_path (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0)
     (hI : In S 528 NoG rs [] m0 st.data) (hr : Rg 528 m0 st.data ((.rsp, 0) :: (.rdi, 280) :: sv))
     (hs : s ≤ (reg m0 .rsi).toNat) (hp1 : Fw 528 m0 st.data 280 8 (reg m0 .rdi + BitVec.ofNat 64 s).toNat)
     (hp2 : Fw 528 m0 st.data 288 8 ((reg m0 .rsi).toNat - s)) {fr1 : Nat} (hp3 : Fw 528 m0 st.data 336 1 fr1) {rt : Nat}
@@ -115,7 +115,7 @@ theorem as_path (hH : Hyp S S' A) (hp : Placed code k) (F : Fn S 528 480 NoG rs 
   · exact (congrArg BitVec.toNat (hE.keepR hm (q := .rdx) rfl)).trans (h4.trans (by omega))
 
 /-- **Nothing left of `q`**: `as_path` on the saved iterator, if its root flag is not that of no iterator, `2`. -/
-theorem give (hH : Hyp S S' A) (hp : Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0)
+theorem give (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0)
     (hI : In S 528 NoG rs [] m0 st.data) (hpc : st.pc = Host.addrOf (k + 109))
       (hr : Rg 528 m0 st.data ((.rsp, 8) :: sv))
     (hs : s ≤ (reg m0 .rsi).toNat) (hS : Sv m0 st.data s) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -128,7 +128,7 @@ theorem give (hH : Hyp S S' A) (hp : Placed code k) (F : Fn S 528 480 NoG rs m0)
       fun _ _ hE hm _ hpc' hI' ↦ ret0 hI hE hm hI' (by decide +kernel) hpc' rfl, trivial⟩
 
 /-- **After `eq`**: a return of nothing, or the next round. -/
-theorem after_eq (hp : Placed code k) (F : Fn S 528 480 NoG rs m0) (hI : In S 528 NoG rs [] m0 st.data)
+theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0) (hI : In S 528 NoG rs [] m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 86)) (hr : Rg 528 m0 st.data ((.rsp, 8) :: sv)) (h2 : Its m0 st.data s 2 h s' t' h')
     (cont : ∀ st', In S 528 NoG rs [] m0 st'.data → Its m0 st'.data s 2 h s' t' h' → Sv m0 st'.data s →
       Rg 528 m0 st'.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 392) :: sv) → st'.pc = Kraken.label! nextLabel →
@@ -164,7 +164,7 @@ theorem after_eq (hp : Placed code k) (F : Fn S 528 480 NoG rs m0) (hI : In S 52
           (by decide +kernel) (by decide +kernel) rfl (by subst h0; rfl), trivial⟩
 
 /-- **The rounds**, from the call of `next` on `p`, by the bytes left of `p`. -/
-theorem rounds (hH : Hyp S S' A) (hp : Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0) (c : Nat) :
+theorem rounds (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0) (c : Nat) :
     ∀ s t h1 s' t' h2 st, (reg m0 .rsi).toNat - s ≤ c → In S 528 NoG rs [] m0 st.data →
       Its m0 st.data s t h1 s' t' h2 → Sv m0 st.data s →
       Rg 528 m0 st.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 392) :: sv) → st.pc = Kraken.label! nextLabel →
@@ -263,7 +263,7 @@ theorem rounds (hH : Hyp S S' A) (hp : Placed code k) (F : Fn S 528 480 NoG rs m
         hret6
 
 /-- **From the entry to the first call.** -/
-theorem strip_mem (hH : Hyp S S' A) (hp : Placed code k) (hk : Kraken.label! stripPrefixLabel = Host.addrOf k)
+theorem strip_mem (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! stripPrefixLabel = Host.addrOf k)
     (h : TwoPre S m0) : Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Kraken.label! stripPrefixLabel⟩ := by
   have F0 : Fn S 528 528 NoG [] m0 :=
     ⟨h.stk, Nat.le_trans (Nat.le_add_right _ _) hH.stk, Nat.le_refl _, fun _ h ↦ (nomatch h), fun _ h ↦ h.elim⟩
@@ -295,7 +295,7 @@ theorem strip_mem (hH : Hyp S S' A) (hp : Placed code k) (hk : Kraken.label! str
   · exact entry_walk hp F0 h hk (by decide) true true hn hn' wE11 (by decide +kernel) (by decide +kernel) rest
 
 /-- **`Path::_strip_prefix` meets its contract**, from those of `next`, `eq` and `as_path`. -/
-theorem strip_prefix_spec (hH : Hyp S S' A) (hp : Placed code k) (hk : Kraken.label! stripPrefixLabel = Host.addrOf k)
+theorem strip_prefix_spec (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! stripPrefixLabel = Host.addrOf k)
     (rt : Runtime) : StripPrefixSpec rt S := fun _ _ h ↦
   Eventually.mono (strip_mem hH hp hk (.of h)) fun _ hs ↦
     hs.imp_left fun ⟨a, b, e, h1⟩ ↦ ⟨a, b, eff_noG h e, h1⟩

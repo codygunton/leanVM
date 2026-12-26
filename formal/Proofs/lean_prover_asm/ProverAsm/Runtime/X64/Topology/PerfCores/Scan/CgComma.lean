@@ -80,7 +80,7 @@ section
 variable [Host] {k n p : Nat} {B o : BitVec 64} {m0 : MachineData} {st : MachineState}
 
 /-- The rest after the vector loop, from directive `319`: `e` bytes are done. -/
-theorem tail_run (hp : Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.data) (hpn : p ≤ n)
+theorem tail_run (hp : NativeRustcX64.Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.data) (hpn : p ≤ n)
     (hv : Vec B o n p st.data) {e : Nat} (he : (reg st.data .rsi).toNat = e) (hen : e ≤ n - p)
     (hpc : st.pc = Host.addrOf (k + 319)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp cl m0 st'.data ∧ Hit k n p B o st') st := by
@@ -131,7 +131,7 @@ theorem tail_run (hp : Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.da
       rw [e8, nadd (by omega), y1, y2]
 
 /-- The vector loop, from directive `305`. -/
-theorem vec_run (hp : Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.data) (hpn : p + 16 ≤ n)
+theorem vec_run (hp : NativeRustcX64.Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.data) (hpn : p + 16 ≤ n)
     (hv : Vec B o n p st.data) (he : (reg st.data .rsi).toNat ≤ n - p - 16)
     (hl : (reg st.data .r8).toNat = n - p - 16) (hpc : st.pc = Host.addrOf (k + 305)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp cl m0 st'.data ∧ Hit k n p B o st') st := by
@@ -149,7 +149,7 @@ theorem vec_run (hp : Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.dat
       (congrArg BitVec.toNat (hkr .rdx rfl)).trans hv.d, (congrArg BitVec.toNat (hkr .rax rfl)).trans hv.p⟩ rfl h1 hs
 
 /-- **One search**, from directive `263`. -/
-theorem find_run (hp : Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.data) (hm : Home B o st.data)
+theorem find_run (hp : NativeRustcX64.Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.data) (hm : Home B o st.data)
     (hP : (reg st.data .rax).toNat = p) (hpn : p ≤ n) (hpc : st.pc = Host.addrOf (k + 263)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp cl m0 st'.data ∧ Hit k n p B o st') st := by
   have hw := h.rd.2
@@ -245,7 +245,7 @@ theorem find_run (hp : Placed code k) (h : Ctx B n st.data) (h0 : Kp cl m0 st.da
 
 /-- **The next `,`**: from directive `263`, at a position `p0` of the slice; to `347` at a `,` at a position `q ≥ p0`,
 which is in R8 and the next one in R14, or to the search's end. -/
-theorem search (hp : Placed code k) (h : Ctx B n st.data) (hm : Home B o st.data) {p0 : Nat}
+theorem search (hp : NativeRustcX64.Placed code k) (h : Ctx B n st.data) (hm : Home B o st.data) {p0 : Nat}
     (hP : (reg st.data .rax).toNat = p0) (hpn : p0 ≤ n) (hpc : st.pc = Host.addrOf (k + 263)) :
     Eventually (step1 Host.exe) (fun st' ↦ Kp cl st.data st'.data ∧
       ((st'.pc = Host.addrOf (k + 347) ∧ Home B o st'.data ∧ ∃ q, p0 ≤ q ∧ q < n ∧ (reg st'.data .r8).toNat = q ∧

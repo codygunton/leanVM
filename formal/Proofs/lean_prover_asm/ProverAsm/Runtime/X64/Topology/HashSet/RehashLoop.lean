@@ -233,7 +233,7 @@ theorem eff_of_noEffect (h : RtPre rt S' σ m1) (hp : NoEffectPost S' m1 m2) (hd
   have hr : Run rt σ σ (scratch m1 S') m1 m2 := Run.of_writes ⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩ hp.2.2 hp.1
     (fun p hp ↦ h.2.2.2.1 p (hs p hp)) (fun p hp ↦ stackOk_mapped h.1 (hs p hp))
     fun l hl i hi hp ↦ h.2.2.2.2.2 l hl i hi (hs _ hp)
-  exact ⟨hr.post hp.2.1 fun _ h ↦ .inl h, fun _ h ↦ .inl h, fun _ h ↦ ⟨[], h⟩, fun _ h ↦ (nomatch h), hr.hole, hd⟩
+  exact ⟨hr.post hp.2.1 fun _ h ↦ .inl h, fun _ h ↦ .inl h, fun _ h ↦ ⟨[], h⟩, fun _ h ↦ (nomatch h), hr.hole, hd, fun _ h ↦ .inl h⟩
 
 end
 
@@ -244,7 +244,7 @@ variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {ctrl : BitVec 
 /-! ## The next full bucket -/
 
 /-- **A bucket is found**: from `144`. -/
-theorem at144 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at144 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Lp rt S σ0 R ctrl t m0 σ nb b G n u l st.data) {c : Nat} (hc : 16 * G + c = n)
     (hx : Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14)) (h0 : (reg st.data .r14).toNat % 2 ^ 16 ≠ 0)
     (hpc : st.pc = Host.addrOf (k + 144))
@@ -280,7 +280,7 @@ theorem at144 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
     rw [hrest, List.length_cons]
 
 /-- **The next groups**, until one has a full bucket. The buckets left start after the group `G`. -/
-theorem at137 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) : ∀ (f : Nat) {G : Nat}
+theorem at137 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) : ∀ (f : Nat) {G : Nat}
     {st : MachineState}, Lp rt S σ0 R ctrl t m0 σ nb b G (16 * (G + 1)) u l st.data → t.mask < 16 * G + 16 * f →
     st.pc = Host.addrOf (k + 137) →
     (∀ st1 G', Lp rt S σ0 R ctrl t m0 σ nb b G' (16 * G') u l st1.data → rest t (16 * G') = rest t (16 * (G + 1)) →
@@ -366,7 +366,7 @@ theorem at137 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
         (by decide +kernel)) rfl (nlo_fulls hgrp h14) (by rw [h14]; exact hz) hpc1
 
 /-- **The loop's head.** -/
-theorem at133 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at133 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Lp rt S σ0 R ctrl t m0 σ nb b G n u l st.data) {c : Nat} (hc : 16 * G + c = n)
     (hc16 : c ≤ 16) (hx : Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14))
     (hpc : st.pc = Host.addrOf (k + 133))
@@ -471,7 +471,7 @@ theorem slot_test {env : Env} {a : BitVec 64} {c : UInt8} (hb : env.regions[1]? 
   exact this
 
 /-- **The slot is found**: from `163`, the probe at a group `q` with a byte that is not full. -/
-theorem at163 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at163 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hpr : Pr t b st.data) {q : Nat} (hq : q ≤ b - 1)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 q) (hsp : Specials (fun j ↦ u.ctrl (q + j)) (reg st.data .rdx))
     (h0 : (reg st.data .rdx).toNat ≠ 0) (hpc : st.pc = Host.addrOf (k + 163))
@@ -557,7 +557,7 @@ theorem at163 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
       hpc2
 
 /-- **The probe's next groups.** Group `n` of the probe from `w` had no bucket that is not full; group `N` has one. -/
-theorem at200 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) {w N : Nat} (hN : N < 2 ^ 59)
+theorem at200 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) {w N : Nat} (hN : N < 2 ^ 59)
     (hNs : ∃ j < 16, 0x80 ≤ (u.ctrl (u.probeAt w N + j)).toNat) : ∀ (f : Nat) {n : Nat} {st : MachineState},
     Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data → Pr t b st.data →
     reg st.data .rcx = BitVec.ofNat 64 (u.probeAt w n) → reg st.data .rsi = BitVec.ofNat 64 (16 * n + 16) →
@@ -624,7 +624,7 @@ theorem at200 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
       omega
 
 /-- **The probe**, from the hash in RAX: a bucket of the new table that is not full. -/
-theorem at155 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at155 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hpc : st.pc = Host.addrOf (k + 155))
     (cont : ∀ st1 s, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → Pr t b st1.data → s ≤ b - 1 → ¬ u.Full s →
       reg st1.data .rdx = BitVec.ofNat 64 s → reg st1.data .rdi = ctrl → st1.pc = Host.addrOf (k + 170) →
@@ -684,7 +684,7 @@ theorem at155 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
 /-! ## The hash -/
 
 /-- **The bucket's string is hashed**: `hash_one` reads it and has no effect. -/
-theorem at147 (hp : Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
+theorem at147 (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hdi : reg st.data .rdi = ctrl)
     (hpc : st.pc = Host.addrOf (k + 147))
     (cont : ∀ st1, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → st1.pc = Host.addrOf (k + 155) →

@@ -176,7 +176,7 @@ theorem one {Sy : SState} (hm : Match (EI 224 (ou m0) none none m0 a b ret m) Sy
   rwa [lit_nat (by decide), show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h
 
 /-- **After `decode_error_kind`.** -/
-theorem from32 (hp : Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hpc : st.pc = Host.addrOf (k + 32))
+theorem from32 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hpc : st.pc = Host.addrOf (k + 32))
     (hM : M rt S σ0 m0 8 σ (krv v 2) st.data) (hv : OsErr st.data.dmem v) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn hS
@@ -196,7 +196,7 @@ theorem from32 (hp : Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S)
       (.inr ⟨one hm (by decide +kernel), v, .inl ⟨hv.1, hos⟩, h8⟩)
 
 /-- **A code**: the call of `decode_error_kind`. -/
-theorem from27 (hp : Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S σ0 tb m0) (hS : 224 + S0 ≤ S)
+theorem from27 (hp : NativeRustcX64.Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S σ0 tb m0) (hS : 224 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 27)) (hM : M rt S σ0 m0 8 σ (krv v 2) st.data) (hv : OsErr st.data.dmem v) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 224 ≤ S := by omega
@@ -226,7 +226,7 @@ theorem from27 (hp : Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S �
       (fun i hi ↦ io_ws_in (.inl (inRange_at hnw hi))) (fun _ _ h ↦ h) hos⟩
 
 /-- **The constant message**: its kind at `16`. -/
-theorem from19 (hp : Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hpc : st.pc = Host.addrOf (k + 19))
+theorem from19 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hpc : st.pc = Host.addrOf (k + 19))
     (hM : M rt S σ0 m0 8 σ (krv (Kraken.label! nulMsgLabel).toBitVec 0) st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn hS
@@ -261,7 +261,7 @@ def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
       ∃ v, StatErr d v ∧ WordAt d (frm 224 m0 + BitVec.ofNat 64 24) 8 v.toNat)
 
 /-- **After `metadata`.** -/
-theorem from10 (hp : Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S σ0 tb m0) (hS : 224 + S0 ≤ S)
+theorem from10 (hp : NativeRustcX64.Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S σ0 tb m0) (hS : 224 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 10)) (hM : M rt S σ0 m0 8 σ [] st.data) (hr : Got m0 st.data.dmem) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 224 ≤ S := by omega
@@ -330,7 +330,7 @@ theorem from10 (hp : Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S �
             (hm2.regs .r14 (.reg .r14) rfl).trans hM1.kr.2.2.1, hm2.regs .r15 (.lit 0) rfl, trivial⟩)
 
 /-- **`exists` meets its contract**, with 224 bytes of stack besides its calls' `S0`. -/
-theorem fs_exists_spec (hp : Placed code k) (hmd : MetadataSpec rt S0 tb) (hdk : DecodeKindSpec S0)
+theorem fs_exists_spec (hp : NativeRustcX64.Placed code k) (hmd : MetadataSpec rt S0 tb) (hdk : DecodeKindSpec S0)
     (hS : 224 + S0 ≤ S) : FsExistsSpec rt S tb := by
   rintro σ0 m0 ⟨h1, h2, h3⟩
   rw [show Kraken.label! fsExistsLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

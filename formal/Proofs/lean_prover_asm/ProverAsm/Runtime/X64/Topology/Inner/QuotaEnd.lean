@@ -185,7 +185,7 @@ theorem Q.ret (h : Q rt S σ0 take R m0 8 σ P C E L D N ex m) (e : Ent rt S σ0
     (vecW_at (i := 0) h.st (by simp) rfl h.le).of_eq h6, (vecW_at (i := 1) h.st (by simp) rfl h.le2).of_eq h6,
     hF.keep fun i _ ↦ h6 _⟩
 
-variable (hp : Placed code k) (e : Ent rt S σ0 tb take R m0)
+variable (hp : NativeRustcX64.Placed code k) (e : Ent rt S σ0 tb take R m0)
 include hp e
 
 /-- **The epilogue.** -/

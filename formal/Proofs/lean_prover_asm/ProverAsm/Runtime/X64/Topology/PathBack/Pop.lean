@@ -142,7 +142,7 @@ theorem ret_len {st st1 : MachineState} (h : In S 176 NoG rs kp m0 st.data) {E :
   exact .done _ (.inl ⟨h2, h3, h4, x, h5, hl⟩)
 
 /-- The regions of a walk that writes the length and reads `Rs` of the path. -/
-theorem walk_len (hp : Placed code k) (hP : Pre S p n m0) (hS : 176 ≤ S) {st : MachineState}
+theorem walk_len (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 176 ≤ S) {st : MachineState}
     (h : In S 176 NoG rs kp m0 st.data) (Rs : List (BitVec 64 × Nat))
     (hRs : ∀ r ∈ Rs, (Off S m0 r.1 r.2 ∧ 0 < r.2) ∧ Apart (reg m0 .rdi + BitVec.ofNat 64 16) 8 r.1 r.2)
     {sizes ro cuts : List Nat} {i : Nat} {regs : List (Reg64 × Sym)} {als : List (Sym × Nat × Int)} {lv : List Leaf}
@@ -172,7 +172,7 @@ theorem walk_len (hp : Placed code k) (hP : Pre S p n m0) (hS : 176 ≤ S) {st :
     exact (Sym.inRange_iff (len_off hP).2.1).mpr (by omega)
 
 /-- **After `slow_path`**: the cut, or the stop. -/
-theorem at51 (hp : Placed code k) (hP : Pre S p n m0) (hS : 176 ≤ S) {st : MachineState}
+theorem at51 (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 176 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 51)) (h : Bs S m0 st.data) (h14 : (reg st.data .r14).toNat = x)
     (hl : Len n (bts m0.dmem p) x) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   refine walk_len hp hP hS h.i [] (fun _ hr ↦ nomatch hr) w51 72 (by decide) ⟨rfl, rfl, trivial⟩ rfl hpc
@@ -185,7 +185,7 @@ theorem at51 (hp : Placed code k) (hP : Pre S p n m0) (hS : 176 ≤ S) {st : Mac
   · exact ret_len h.i hE hm h1 (by decide) hpc1 (v := .reg .r14) (hE.regN h14) (by decide) hl
 
 /-- **The call of `slow_path`.** -/
-theorem slow_call (hp : Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S)
+theorem slow_call (hp : NativeRustcX64.Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S)
     {st : MachineState} {E : Env} (h : In S 176 NoG rs kp m0 st.data) (hsp : reg st.data .rsp = fr 176 m0)
     (hbp : reg st.data .rbp = fr 176 m0 + 168#64) (hbx : reg st.data .rbx = reg m0 .rdi) (hdi : reg st.data .rdi = p)
     (hsi : (reg st.data .rsi).toNat = n) (hdx : (reg st.data .rdx).toNat = x) (h14 : (reg st.data .r14).toNat = x)
@@ -201,7 +201,7 @@ theorem slow_call (hp : Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0
     ((congrArg BitVec.toNat (h3.saved.1 .r14 rfl)).trans h14) hl
 
 /-- **The bytes around the cut.** -/
-theorem at42 (hp : Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState}
+theorem at42 (hp : NativeRustcX64.Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 42)) (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p)
     (h15 : (reg st.data .r15).toNat = n) (hdx : (reg st.data .rdx).toNat = x) (h0 : 0 < x) (hx : x < n)
     (hl : Len n (bts m0.dmem p) x) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -241,7 +241,7 @@ theorem at42 (hp : Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS
       exact hE.regN hdx
 
 /-- **After `as_path`**: the new length `x` is in RDX. -/
-theorem at34 (hp : Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState}
+theorem at34 (hp : NativeRustcX64.Placed code k) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 34)) (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p)
     (h15 : (reg st.data .r15).toNat = n) (hdx : (reg st.data .rdx).toNat = x) (hx : x < n)
     (hl : Len n (bts m0.dmem p) x) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -276,7 +276,7 @@ omit [Host] in
 theorem tag_test {t : Nat} (ht : t < 256) : (249 + t) % 256 < 248 ↔ 7 ≤ t ∧ t < 255 := by omega
 
 /-- **After `next_back`**: the function returns, or takes what is left of the path. -/
-theorem at28 (hp : Placed code k) (hA : AsPathMem S0) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S)
+theorem at28 (hp : NativeRustcX64.Placed code k) (hA : AsPathMem S0) (hL : SlowPathSpec S0) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 28)) (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p)
     (h15 : (reg st.data .r15).toNat = n) {n' t : Nat} (hR : R ≤ 1) (hq : NextPost n (bts m0.dmem p) n' t)
     (hc : CompsAt st.data.dmem (fr 176 m0 + BitVec.ofNat 64 72) p n' 1 R)
@@ -351,7 +351,7 @@ theorem at28 (hp : Placed code k) (hA : AsPathMem S0) (hL : SlowPathSpec S0) (hP
       omega
 
 /-- **The call of `next_back`.** -/
-theorem next_call (hp : Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL : SlowPathSpec S0)
+theorem next_call (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL : SlowPathSpec S0)
     (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState} {E : Env} (h : Cn S p n R m0 st.data)
     (hpc : Stop.Ok E k st (.call nextBackLabel 28)) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
@@ -453,7 +453,7 @@ theorem Cn.of {st st1 : MachineState} {E : Env} {Os Rs : List (BitVec 64 × Nat)
       slash := hs }
 
 /-- **A path that is not empty**: its first byte says whether it has a root. -/
-theorem at13 (hp : Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL : SlowPathSpec S0)
+theorem at13 (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL : SlowPathSpec S0)
     (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 13))
     (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p) (h15 : (reg st.data .r15).toNat = n) (h0 : 0 < n) :
     Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -494,7 +494,7 @@ theorem at13 (hp : Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL
   exact absurd h2 (by decide)
 
 /-- **The run from the entry.** -/
-theorem run_ok (hp : Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL : SlowPathSpec S0)
+theorem run_ok (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (hL : SlowPathSpec S0)
     (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal S p n m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
@@ -552,7 +552,7 @@ theorem run_ok (hp : Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0) (
 end
 
 /-- **`PathBuf::pop` meets its contract.** -/
-theorem pop_spec [Host] {rt : Runtime} {k S S0 : Nat} (hp : Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0)
+theorem pop_spec [Host] {rt : Runtime} {k S S0 : Nat} (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0)
     (hL : SlowPathSpec S0) (hS : 176 + S0 ≤ S) : PopSpec rt S := by
   intro σ p cap n m0 ⟨h0, h1, h2, h3, h4, h5⟩
   rw [show Kraken.label! popLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

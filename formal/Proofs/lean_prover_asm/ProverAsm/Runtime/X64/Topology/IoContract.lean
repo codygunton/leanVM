@@ -3,7 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Topology.External
 public import ProverAsm.Runtime.X64.Topology.Str.Contract
 public import ProverAsm.Runtime.X64.Topology.Read.Contract
-public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 
 /-!
 # The contracts of std's file functions in `TOPOLOGY`'s setup

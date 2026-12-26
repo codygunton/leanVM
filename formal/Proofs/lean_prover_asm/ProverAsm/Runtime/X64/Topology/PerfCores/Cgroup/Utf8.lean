@@ -16,7 +16,7 @@ open NativeRustcX64
 public section
 
 /-- **`core::str::from_utf8`**, placed at `k`, writes the tag `0` or `1`. -/
-theorem utf8_tag_spec [Host] {S k : Nat} (hp : Placed ProverX64V3Clmul.Isa.ConvertsFromUtf8.code k) : Utf8TagSpec S :=
+theorem utf8_tag_spec [Host] {S k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ConvertsFromUtf8.code k) : Utf8TagSpec S :=
   fun bs ↦ ProverX64V3Clmul.Shim.Start.FromUtf8.fromUtf8_tag hp bs
 
 #guard_axioms utf8_tag_spec

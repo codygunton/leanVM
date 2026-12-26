@@ -36,7 +36,7 @@ structure Cx [Host] {rt : Runtime} (Rt : Retries rt) (M : MountInfo rt) (S S0 k 
   hR : σ0.live.Perm ([] ++ R)
   hS : fsz + S0 ≤ S
   h24 : 24 ≤ S0
-  hp : Placed code k
+  hp : NativeRustcX64.Placed code k
   hD : MountDeps Rt M S0 tb e
 
 end

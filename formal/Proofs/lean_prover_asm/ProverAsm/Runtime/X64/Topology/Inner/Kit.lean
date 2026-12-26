@@ -392,7 +392,7 @@ read-only ranges `Rs`; `lim` its writes, which miss the words that are kept. -/
 theorem St.go (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt S F σ0 tb take R gs m0)
     {cuts : List Nat} {i : Nat} {sizes ro : List Nat} {regs : List (Reg64 × Sym)}
     {labs : List (Label × Nat)} {kn : List Write} {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)}
-    {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i (wst sizes ro regs labs kn al bd) = some lv)
+    {lv : List Leaf} (hp : NativeRustcX64.Placed code k) (hw : run code jt cuts i (wst sizes ro regs labs kn al bd) = some lv)
     (Xs Rs : List Blk) (hpc : st.pc = Host.addrOf (k + i)) (j : Nat) (ex' : List (Nat × BitVec 64))
     (ws' : List (Nat × Nat × BitVec 64)) (lim : List (Nat × Nat × Nat))
     (hr : AllOf (fun p ↦ st.data.regs.get64 p.1 =
@@ -451,7 +451,7 @@ theorem St.go (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt 
 
 /-- **A walk that reads and writes the frame and the headers only.** -/
 theorem St.go0 (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt S F σ0 tb take R gs m0)
-    {cuts : List Nat} {i n : Nat} {regs : List (Reg64 × Sym)} {lv : List Leaf} (hp : Placed code k)
+    {cuts : List Nat} {i n : Nat} {regs : List (Reg64 × Sym)} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i (cut0 F n regs) = some lv) (hpc : st.pc = Host.addrOf (k + i)) (j : Nat)
     (ex' : List (Nat × BitVec 64)) (ws' : List (Nat × Nat × BitVec 64)) (lim : List (Nat × Nat × Nat))
     (hr : AllOf (fun p ↦ st.data.regs.get64 p.1 =
@@ -472,7 +472,7 @@ theorem St.go0 (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt
 
 /-- **A walk that calls through a GOT slot.** -/
 theorem St.goS (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt S F σ0 tb take R gs m0)
-    {cuts : List Nat} {i n : Nat} {l : Label} {regs : List (Reg64 × Sym)} {lv : List Leaf} (hp : Placed code k)
+    {cuts : List Nat} {i n : Nat} {l : Label} {regs : List (Reg64 × Sym)} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i (cutS F n l regs) = some lv) (hl : Slot l) (hn : n = gs.length)
     (hpc : st.pc = Host.addrOf (k + i)) (j : Nat)
     (ex' : List (Nat × BitVec 64)) (ws' : List (Nat × Nat × BitVec 64)) (lim : List (Nat × Nat × Nat))
@@ -828,7 +828,7 @@ theorem _root_.ProverAsm.Runtime.Topo.OncePost.toEff {G : BitVec 64 → Prop} {m
     (h : OncePost rt S' σ G m m1) : ∃ σ', Eff rt S' σ σ' G [] [] m m1 := by
   obtain ⟨⟨σ', h1, h2, h3, h4⟩, h5⟩ := h
   exact ⟨σ', rtPost_mono h1 fun _ h ↦ .inl h, fun p hp ↦ (h2 p hp).imp id .inl,
-    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5⟩
+    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩
 
 omit [Host] in
 theorem pu_all (r : Reg64) (h : calleeSaved r = true) : r ∈ ([] : List Reg64) ∨ r ∈ (pu F).map (·.1) := by

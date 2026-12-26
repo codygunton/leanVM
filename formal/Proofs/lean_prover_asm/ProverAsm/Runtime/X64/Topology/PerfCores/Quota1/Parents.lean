@@ -58,7 +58,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {v : JV} {C P E D Q N : BitVec 64} {st : MachineState}
 
 /-- **The end**: the text, the path and the cgroup's path are freed. -/
-theorem free_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem free_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st.data) (hb : reg st.data .rbp = P)
     (hpc : st.pc = Host.addrOf (k + 1651)) : Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
   obtain ⟨σ, hC⟩ := h.cr
@@ -83,7 +83,7 @@ theorem free_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 
   exact close_run hp hfr he hS hC2 (g4.elim id id)
 
 /-- **The path no longer starts with the mount point.** -/
-theorem e1646_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1646_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JS rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h15 : reg st.data .r15 = v.M) (hb : reg st.data .rbp = P)
     (hpc : st.pc = Host.addrOf (k + 1646)) : Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
   obtain ⟨σ, hC⟩ := h.pv.cr
@@ -115,7 +115,7 @@ theorem pop_run (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' �
     exact (pathOrd_eq fun i hi ↦ g2.bytes hC mem_path i (by omega)).mp h3
 
 /-- **After the two files**: the quotient, if the period is not `0`, then the parent. -/
-theorem e1632_run (hp : Placed code k) (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JS rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h15 : reg st.data .r15 = v.M) {n : Nat} (hn : E.toNat ≤ n)
     (hpc : st.pc = Host.addrOf (k + 1632)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
@@ -187,7 +187,7 @@ theorem e1632_run (hp : Placed code k) (hpo : PopSpec rt S') (he : Ent rt S σ0 
           h1.pc (.inr rfl)
 
 /-- **One parent.** -/
-theorem parent_run (hp : Placed code k) (hfr : FreeSpec rt S') (hpo : PopSpec rt S') (hst : StartsWithSpec rt S')
+theorem parent_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hpo : PopSpec rt S') (hst : StartsWithSpec rt S')
     (hqr : QuotaReadSpec rt S' tb) (hn1 : BytesAt m0.dmem (Kraken.label!
         ".Lanon.d74135bdccc798679365a46b1d65ca28.480").toBitVec
       quotaName) (hn2 : BytesAt m0.dmem (Kraken.label! ".Lanon.d74135bdccc798679365a46b1d65ca28.481").toBitVec
@@ -256,7 +256,7 @@ theorem parent_run (hp : Placed code k) (hfr : FreeSpec rt S') (hpo : PopSpec rt
       h.imp .inr id
 
 /-- **The parents**, from the directory that exists. -/
-theorem parents_run (hp : Placed code k) (hfr : FreeSpec rt S') (hpo : PopSpec rt S') (hst : StartsWithSpec rt S')
+theorem parents_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hpo : PopSpec rt S') (hst : StartsWithSpec rt S')
     (hqr : QuotaReadSpec rt S' tb) (hn1 : BytesAt m0.dmem (Kraken.label!
         ".Lanon.d74135bdccc798679365a46b1d65ca28.480").toBitVec
       quotaName) (hn2 : BytesAt m0.dmem (Kraken.label! ".Lanon.d74135bdccc798679365a46b1d65ca28.481").toBitVec

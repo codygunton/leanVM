@@ -34,7 +34,7 @@ public section
 /-- **The digits of the quota in `cpu.max`, at most `16`**: from directive `2149`, the counter `rax`, the counter and
 `rdi` add up to `0` at the end; to `2161` past the last byte, or to
 `2212` where the text is not a number. -/
-theorem limShort_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem limShort_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rcx + reg st.data .rax = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rax = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .rdi = 0#64)
@@ -87,7 +87,7 @@ public section
 /-- **The digits of the quota in `cpu.max`, more than `16`**: from directive `2175`, the counter `r8`, the counter and
 `rdi` add up to `0` at the end; to `2317` past the last byte, or to
 `2212` where the text is not a number. -/
-theorem limLong_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem limLong_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 ≤ n)
     (hB : reg st.data .rcx + reg st.data .r8 = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .r8 = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .rdi = 0#64)
@@ -149,7 +149,7 @@ public section
 /-- **The digits of the period in `cpu.max`, at most `16`**: from directive `2246`, the counter `rbx`, `rdx` holds the
 last count; to `2257` past the last byte, or to
 `2293` where the text is not a number. -/
-theorem perShort_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem perShort_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rax + reg st.data .rbx = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rbx = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rdx = C0 + BitVec.ofNat 64 n)
@@ -202,7 +202,7 @@ public section
 /-- **The digits of the period in `cpu.max`, more than `16`**: from directive `2276`, the counter `r10`, `rdi` holds
 the last count; to `2257` past the last byte, or to
 `2293` where the text is not a number. -/
-theorem perLong_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem perLong_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 ≤ n)
     (hB : reg st.data .r8 + reg st.data .r10 = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .r10 = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rdi = C0 + BitVec.ofNat 64 n)

@@ -82,13 +82,13 @@ variable [Host] {rt : Runtime} {S k n : Nat} {s : Stk} {σ0 σ : RtState} {tb e 
   {R : List Blk} {m0 m : MachineData} {P C N M H : BitVec 64} {ex : List (Nat × BitVec 64)} {st : MachineState}
   {ki : Nat}
 
-variable (hp : Placed code k) (c : Ctx rt S 560 σ0 tb [] R (hd m0) m0)
+variable (hp : NativeRustcX64.Placed code k) (c : Ctx rt S 560 σ0 tb [] R (hd m0) m0)
 include hp c
 
 /-! ## The `Vec` and the first size -/
 
 /-- **The first probe**, for a `Vec` with little or no memory. -/
-theorem at200 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at200 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exL P C N M) [] st.data) (hle : N.toNat ≤ C.toNat)
     (hM : M ≠ 0#64) (h13 : reg st.data .r13 = reg m0 .rdi) (hpc : st.pc = Host.addrOf (k + 200)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -122,7 +122,7 @@ theorem at200 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
     · exact h4
 
 /-- No reason for a probe. -/
-theorem at165 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at165 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exL P C 0#64 M) [] st.data) (hM : M ≠ 0#64)
     (h13 : reg st.data .r13 = reg m0 .rdi) (h12 : reg st.data .r12 = C) (hpc : st.pc = Host.addrOf (k + 165)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
@@ -131,7 +131,7 @@ theorem at165 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
       (hf.hm.regs .rbx _ rfl).trans h12, hf.hm.regs .r14 _ rfl⟩ (.inl hf.pc), trivial⟩
 
 /-- **The size of the first read**, from the hint `H`. -/
-theorem at147 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at147 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C 0#64) [] st.data)
     (hH : (reg st.data .rbx).toNat < 2 ^ 63) (h13 : reg st.data .r13 = reg m0 .rdi) (h12 : reg st.data .r12 = C)
     (hpc : st.pc = Host.addrOf (k + 147)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -155,7 +155,7 @@ theorem at147 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
         ((hf.hm.regs .r12 _ rfl).trans h12) hf.pc, trivial⟩
 
 /-- **A block of the size that the file has**, or an error. -/
-theorem at385 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at385 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] (exW 1#64 0#64 0#64) [] st.data)
     (hH : reg st.data .rbx ≠ 0#64) (h13 : reg st.data .r13 = reg m0 .rdi) (hpc : st.pc = Host.addrOf (k + 385)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -234,7 +234,7 @@ theorem at385 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
     · exact absurd (no hf3.hc.2.1) (by decide)
 
 /-- **The hint is in RBX**: any number. -/
-theorem at140 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at140 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] [] [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpc : st.pc = Host.addrOf (k + 140)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have key : ∀ {lf : Leaf} {st1 : MachineState}, Lf rt S 560 σ0 [] R (hd m0) m0 σ [] [] []
@@ -258,7 +258,7 @@ theorem at140 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
     decide
 
 /-- No hint. -/
-theorem at192 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at192 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] [] [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpc : st.pc = Host.addrOf (k + 192)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.go0 (n := 1) c hp w192 hpc 0 [] [] [(0, 472, 480), (0, 488, 512)] (hr0 h) ⟨fun st1 hf ↦ ?_, trivial⟩
@@ -273,7 +273,7 @@ theorem at192 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
 /-! ## The file's size -/
 
 /-- An error of the C library's is dropped: its drop runs no code. -/
-theorem at179 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at179 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] [] [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpc : st.pc = Host.addrOf (k + 179)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.go0 (n := 1) c hp w179 hpc 0 [] [] [] (hr0 h) ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
@@ -284,7 +284,7 @@ theorem at179 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
     exact absurd h1 (by decide)
 
 /-- **`fstat64`'s return.** -/
-theorem at134 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at134 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] [] [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpc : st.pc = Host.addrOf (k + 134)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.goS (n := 1) (l := "__errno_location") c hp w134 (by unfold Slot; decide +kernel) rfl hpc 174 [] []
@@ -313,7 +313,7 @@ theorem at134 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
   · exact at179 hp c D hi (hf3.state 8 rfl rfl) ((hf3.hm.regs .r13 _ rfl).trans h132) hf3.pc
 
 /-- **`fstat64`**, in a buffer of zeros. -/
-theorem at123 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at123 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] [] [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpc : st.pc = Host.addrOf (k + 123)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.goS (n := 1) (l := "fstat64") c hp w123 (by unfold Slot; decide +kernel) rfl hpc 134 [] [] [(0, 0, 152)]
@@ -332,7 +332,7 @@ theorem at123 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
     (((ef.post.1.1 .r13 rfl).trans (hf.hm.regs .r13 _ rfl)).trans h13) (g1.trans hf.pc.2)
 
 /-- **The file is open**: `try_statx`. -/
-theorem at97 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at97 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] ex [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpc : st.pc = Host.addrOf (k + 97)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.go0 (n := 1) c hp w97 hpc 104 [] [] [(0, 0, 8)] (hr0 h) ⟨fun st1 hf ↦ ?_, trivial⟩
@@ -406,7 +406,7 @@ theorem at112 (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] ex [] st.data) (h13 :
   decide
 
 /-- **The open call's result**, at either call's return. -/
-theorem opened (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem opened (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] [] [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hr : FileRes st.data.dmem (fr 560 m0 + BitVec.ofNat 64 488))
     (hpc : st.pc = Host.addrOf (k + 95) ∨ st.pc = Host.addrOf (k + 463)) :
@@ -440,7 +440,7 @@ theorem open_wr {q : BitVec 64} (h : InRange (fr 560 m0 + BitVec.ofNat 64 488) 1
   h.elim (fun h ↦ .inl ⟨_, List.mem_singleton_self _, h⟩) fun h ↦ .inr (.inr (.inl h))
 
 /-- **`open_c`** of the path in the frame. -/
-theorem at91 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at91 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] (exO m0) [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hn : n ≤ 383) (hz : st.data.dmem.get? (fr 560 m0 + BitVec.ofNat 64 (8 + n)) = some 0)
     (hpc : st.pc = Host.addrOf (k + 91)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -479,7 +479,7 @@ theorem at91 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInte
     (.inl (h2.trans hf.pc.2))
 
 /-- **A long path.** -/
-theorem at458 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at458 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] (exO m0) [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpa : CallerBytes σ0 S m0 (reg m0 .rsi) (reg m0 .rdx).toNat) (hn : 384 ≤ (reg m0 .rdx).toNat)
     (hsi : reg st.data .rsi = reg m0 .rsi) (h14 : reg st.data .r14 = reg m0 .rdx)
@@ -516,7 +516,7 @@ theorem at458 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInt
     (.inr (h2.trans hf.pc.2))
 
 /-- **The zero byte and the search for another.** -/
-theorem at22 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at22 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] (exO m0) [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hn : n ≤ 383) (h14 : (reg st.data .r14).toNat = n) (hbx : reg st.data .rbx = fr 560 m0 + BitVec.ofNat 64 8)
     (hpc : st.pc = Host.addrOf (k + 22)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -551,7 +551,7 @@ theorem at22 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInte
   · exact at112 hp c h11 h132 h10
 
 /-- **A short path** is copied to the frame. -/
-theorem at18 (D : Deps Rt S tb e s) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at18 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ [] (exO m0) [] st.data) (h13 : reg st.data .r13 = reg m0 .rdi)
     (hpa : CallerBytes σ0 S m0 (reg m0 .rsi) (reg m0 .rdx).toNat) (hn : (reg m0 .rdx).toNat ≤ 383)
     (hsi : reg st.data .rsi = reg m0 .rsi) (h14 : reg st.data .r14 = reg m0 .rdx)
@@ -572,7 +572,7 @@ end
 
 /-- **`fs::read_to_string` meets its contract.** The function takes 560 bytes of stack besides its callees'. -/
 theorem read_str_spec [Host] {rt : Runtime} {S k ki : Nat} {tb e : BitVec 64} {s : Stk} {Rt : Retries rt}
-    (hp : Placed code k) (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (D : Deps Rt S tb e s)
+    (hp : NativeRustcX64.Placed code k) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (D : Deps Rt S tb e s)
     (hS : 560 ≤ S) : ReadStrSpec rt S tb := by
   rintro σ0 m0 ⟨hio, ho, hpa⟩
   rw [show Kraken.label! readStrLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

@@ -35,7 +35,7 @@ public section
 /-- **The end of a line of `/proc/self/cgroup`**: from directive `158`, the counter `rcx`, `rdx` points to the end; to
 `167` past the last byte, or to
 `173` at the byte `10`. -/
-theorem lineEnd_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem lineEnd_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rax + reg st.data .rcx = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rcx = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rdx = A + BitVec.ofNat 64 n)
@@ -92,7 +92,7 @@ public section
 /-- **The first `:` of a line of `/proc/self/cgroup`**: from directive `183`, the counter `rdi`, `rcx` holds the last
 count; to `189` past the last byte, or to
 `196` at the byte `58`. -/
-theorem colon1_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem colon1_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rax + reg st.data .rdi = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rdi = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rcx = C0 + BitVec.ofNat 64 n)
@@ -144,7 +144,7 @@ public section
 /-- **The second `:` of a line of `/proc/self/cgroup`**: from directive `207`, the counter `rdx`, the counter and
 `rdi` add up to `0` at the end; to `215` past the last byte, or to
 `233` at the byte `58`. -/
-theorem colon2_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem colon2_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rsi + reg st.data .rdx = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rdx = C0 + BitVec.ofNat 64 i0) (hL : C0 + BitVec.ofNat 64 n + reg st.data .rdi = 0#64)
@@ -196,7 +196,7 @@ public section
 /-- **A space in the last `15` bytes of the first line of `cpu.max`**: from directive `2078`, the counter `rdx`, `rax`
 holds the last count; to `2106` past the last byte, or to
 `2091` at the byte `32`. -/
-theorem splitSp_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem splitSp_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rsi + reg st.data .rdx = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rdx = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rax = C0 + BitVec.ofNat 64 n)

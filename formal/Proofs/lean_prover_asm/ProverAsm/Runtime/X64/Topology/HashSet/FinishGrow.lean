@@ -154,7 +154,7 @@ theorem ret_leaf (he : Ent rt S σ0 m0) (hS : 32 ≤ S) (hR : σ0.live.Perm (old
   exact ⟨h3, h4, (body_leaf he hS hM.body hk hs (b := 0) rfl (by decide)).eff hR hg (fun _ h ↦ h) h5 h6⟩
 
 /-- **From `realloc`'s return.** -/
-theorem back23 (hp : Placed code k) (he : Ent rt S σ0 m0) (hS : 32 ≤ S) (hR : σ0.live.Perm (old m0 ++ R))
+theorem back23 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 32 ≤ S) (hR : σ0.live.Perm (old m0 ++ R))
     (hM : Mid rt S σ0 R m0 σ L st.data) (hpc : st.pc = Host.addrOf (k + 23))
     (h0 : reg st.data .rax = 0 → L.Perm (old m0))
     (h1 : reg st.data .rax ≠ 0 → L.Perm (wordsBlk (reg st.data .rax) (reg m0 .rcx).toNat)) :
@@ -180,7 +180,7 @@ theorem back23 (hp : Placed code k) (he : Ent rt S σ0 m0) (hS : 32 ≤ S) (hR :
     exact .done _ ⟨h3, h4, σ, .inr ⟨reg st.data .rax, h5, w0, w8⟩⟩
 
 /-- **From `malloc`'s return.** -/
-theorem back33 (hp : Placed code k) (he : Ent rt S σ0 m0) (hS : 32 ≤ S) (hR : σ0.live.Perm (old m0 ++ R))
+theorem back33 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 32 ≤ S) (hR : σ0.live.Perm (old m0 ++ R))
     (hM : Mid rt S σ0 R m0 σ L st.data) (hpc : st.pc = Host.addrOf (k + 33))
     (h0 : reg st.data .rax = 0 → L.Perm (old m0))
     (h1 : reg st.data .rax ≠ 0 → L.Perm (wordsBlk (reg st.data .rax) (reg m0 .rcx).toNat)) :
@@ -222,7 +222,7 @@ theorem mid_call (he : Ent rt S σ0 m0) (hS : 32 + S0 ≤ S) {m1 m2 : MachineDat
   exact ⟨h1, h2, (hc .rbx rfl).trans hbx, by rw [hc .r14 rfl]; exact h14, (hc .r15 rfl).trans h15⟩
 
 /-- **`malloc`'s call**: there is no old block. -/
-theorem at30 (hp : Placed code k) (hmal : MallocSpec rt S0) (he : Ent rt S σ0 m0) (hS : 32 + S0 ≤ S)
+theorem at30 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (he : Ent rt S σ0 m0) (hS : 32 + S0 ≤ S)
     (hR : σ0.live.Perm (old m0 ++ R)) (h0 : old m0 = []) (hM : Mid rt S σ0 R m0 σ [] st.data)
     (hpc : st.pc = Host.addrOf (k + 30)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 32 ≤ S := by omega
@@ -252,7 +252,7 @@ theorem at30 (hp : Placed code k) (hmal : MallocSpec rt S0) (he : Ent rt S σ0 m
     exact .refl _
 
 /-- **After the size's check.** -/
-theorem at17 (hp : Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
+theorem at17 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
     (hS : 32 + S0 ≤ S) (hR : σ0.live.Perm (old m0 ++ R)) (hM : Mid rt S σ0 R m0 σ (old m0) st.data)
     (hsi : reg st.data .rsi = reg m0 .rsi) (hdx : reg st.data .rdx = reg m0 .rdx)
     (hpc : st.pc = Host.addrOf (k + 17)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -304,7 +304,7 @@ theorem at17 (hp : Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec 
       exact .refl _
 
 /-- **The entry**: the size's check. -/
-theorem at0 (hp : Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
+theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
     (hS : 32 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 32 ≤ S := by omega
   obtain ⟨R, hR⟩ := he.ok.2.1
@@ -347,7 +347,7 @@ theorem at0 (hp : Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec r
         | rfl
 
 /-- **`finish_grow` meets its contract**, with 32 bytes of stack besides its calls' `S0`. -/
-theorem grow_usize_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0)
+theorem grow_usize_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0)
     (hS : 32 + S0 ≤ S) : GrowUsizeSpec rt S := by
   rintro σ0 m0 ⟨h1, h2, h3, h4⟩
   rw [show Kraken.label! growUsizeLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

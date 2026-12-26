@@ -66,7 +66,7 @@ theorem capW_miss {lim : List (Nat × Nat × Nat)}
     missOk (kept ([(48, c)] ++ base cap p q len)) lim = true := miss_of [48, 112, 120, 104, 16] rfl h
 
 /-- **The line gave no cgroup**, `378`: the next one. -/
-theorem e378_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {a kk : BitVec 64}
+theorem e378_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {a kk : BitVec 64}
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) (hpc : st.pc = Host.addrOf (k + 378)) :
     Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
   obtain ⟨⟨σ, hC⟩, hle, hr⟩ := hF.sub (ys := [(48, c)]) (fun _ h ↦ List.mem_append_right [(248, a), (64, kk)] h)
@@ -85,7 +85,7 @@ theorem e378_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
       h.pc
 
 /-- **The controllers and the path are found**, `241`. -/
-theorem e241_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e241_run (hp : NativeRustcX64.Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N [(48, c)] cap p c q len st.data) {o1 n o2 kk : Nat}
     (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o1) (hdx : (reg st.data .rdx).toNat = n) (hle : o1 + n ≤ cap.toNat)
     (hcx : reg st.data .rcx = p + BitVec.ofNat 64 o2) (h13 : (reg st.data .r13).toNat = kk) (hle2 : o2 + kk ≤ cap.toNat)
@@ -95,7 +95,7 @@ theorem e241_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : 
       fun h1 ↦ e378_run hp he (Nat.le_trans (Nat.le_add_right _ _) hS) h2 h1
 
 /-- **After the first `:`**, from directive `207`: `m` bytes at `o1`. -/
-theorem e207_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e207_run (hp : NativeRustcX64.Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N [(48, c)] cap p c q len st.data) (h8 : reg st.data .r8 = c) {o1 m : Nat}
     (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o1) (h13 : (reg st.data .r13).toNat = m) (hm : 0 < m)
     (hle : o1 + m ≤ cap.toNat) (hdx : reg st.data .rdx = 0#64) (hdi : reg st.data .r13 + reg st.data .rdi = 0#64)
@@ -153,7 +153,7 @@ theorem e207_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : 
         (by omega) h.pc
 
 /-- **A line of `n` bytes at `o`**, from directive `183`. -/
-theorem e183_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e183_run (hp : NativeRustcX64.Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N [(48, c)] cap p c q len st.data) (h8 : reg st.data .r8 = c) {o n : Nat}
     (hax : reg st.data .rax = p + BitVec.ofNat 64 o) (hcx : (reg st.data .rcx).toNat = n) (hn : 0 < n)
     (hle : o + n ≤ cap.toNat) (hdi : reg st.data .rdi = 0#64) (hpc : st.pc = Host.addrOf (k + 183)) :
@@ -227,7 +227,7 @@ theorem e183_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : 
         bv_omega
 
 /-- **The line's end is looked for**, from directive `158`: `n` bytes are left. -/
-theorem e158_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e158_run (hp : NativeRustcX64.Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {N' n : Nat} (hF : Fs rt S σ0 tb R m0 N' [(48, c)] cap p c q len st.data) (h8 : reg st.data .r8 = c)
     (h15 : (reg st.data .r15).toNat = n) (hn : 0 < n) (hax : reg st.data .rax = reg st.data .rbx)
     (hcx : reg st.data .rcx = 0#64) (hdx : reg st.data .rdx = reg st.data .rbx + reg st.data .r15)
@@ -287,7 +287,7 @@ theorem e158_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : 
         (h.hm.regs .rdi _ rfl) h.pc
 
 /-- **A line.** -/
-theorem line_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem line_run (hp : NativeRustcX64.Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {n : Nat} (h : Line rt S k σ0 tb R m0 n st) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 n) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨h15, cap, p, c, q, len, h⟩ := h
@@ -330,7 +330,7 @@ theorem line_run (hp : Placed code k) (hd : Deps rt S') (h24 : 24 ≤ S') (he : 
 end
 
 /-- **The segment `fold`.** -/
-theorem fold_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : Placed code k) (hd : Deps rt S')
+theorem fold_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k) (hd : Deps rt S')
     (h24 : 24 ≤ S') (hS : fsz + S' ≤ S) :
     Seg rt S tb (fun σ0 R m0 ↦ FoldStart rt S k σ0 tb R m0) (fun σ0 R m0 ↦ FoldEnd rt S k σ0 tb R m0) := by
   rintro σ0 R m0 he - st ⟨cap, p, ⟨hpc, σ, hC⟩, hbx, hle, h13⟩

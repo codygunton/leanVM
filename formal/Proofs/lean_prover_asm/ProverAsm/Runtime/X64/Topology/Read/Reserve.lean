@@ -137,7 +137,7 @@ theorem hdr_win (he : Entry rt S σ0 cap p R m0) (hk : Kept m0.dmem m.dmem) : �
     exact ⟨Nat.succ_pos _, fun i hi ↦ hk _ (he.out.1.1 i hi), he.out.1.2.1, fun i hi ↦ (he.out.1.2.2 i hi).2⟩
 
 /-- **A walk of the function.** -/
-theorem walk (hp : Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
+theorem walk (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
     (hk0 : Kept m0.dmem st.data.dmem) {i : Nat} (j : Nat) {regs : List (Reg64 × Sym)}
     {lv : List Leaf} (hw : run code jumpTargets cuts i (cut regs) = some lv) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true) (hr : AllOf (fun p ↦ st.data.regs.get64 p.1 = p.2.eval (envR k j m0 st.data)) regs)
@@ -206,7 +206,7 @@ theorem stop_goal {st : MachineState} (h : st.pc = Kraken.label! "_RNvNtCsgFX3ja
   .done _ (.inr ⟨_, by simp [stopEntries], h⟩)
 
 /-- **From `36`**: the sum overflowed. -/
-theorem from36 (hp : Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
+theorem from36 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
     (hM : Mid rt S σ0 cap p R m0 σ L st.data) (hpc : st.pc = Host.addrOf (k + 36)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 cap p m0) st :=
   walk hp he hS hM.body.kept 39 w36 hpc rfl ⟨hM.frame.rsp, trivial⟩ [(0, 0, 8)] (by decide +kernel)
@@ -214,7 +214,7 @@ theorem from36 (hp : Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 �
 
 /-- **From `26`**, `finish_grow`'s return: the result's tag is `1` and the function stops, or the new block, `n` bytes
 at `q`, is stored. -/
-theorem from26 (hp : Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
+theorem from26 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
     (hM : Mid rt S σ0 cap p R m0 σ L st.data) (hbx : reg st.data .rbx = reg m0 .rdi)
     (hres : WordAt st.data.dmem (res m0) 8 1 ∨ ∃ q n : BitVec 64, L = [(q, n.toNat)] ∧
       WordAt st.data.dmem (res m0 + 8#64) 8 q.toNat ∧ reg st.data .r14 = n ∧
@@ -260,7 +260,7 @@ theorem from26 (hp : Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 �
     exact hby i hi
 
 /-- **From `8`**: the call of `finish_grow`. -/
-theorem from8 (hp : Placed code k) (hfg : FinishGrowStdSpec rt S0) (he : Entry rt S σ0 cap p R m0) (hS : 64 + S0 ≤ S)
+theorem from8 (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowStdSpec rt S0) (he : Entry rt S σ0 cap p R m0) (hS : 64 + S0 ≤ S)
     {st : MachineState} (hM : Mid rt S σ0 cap p R m0 σ0 (bufBlk p cap) st.data)
     (hdi : reg st.data .rdi = reg m0 .rdi) (hcx : reg st.data .rcx = 1#64) (h8 : reg st.data .r8 = 1#64)
     (hsi : (reg st.data .rsi).toNat = (reg m0 .rsi).toNat + (reg m0 .rdx).toNat)
@@ -376,7 +376,7 @@ theorem sum_val {x y : BitVec 64} (h : CmpOp.apply .addC .W64 x y = false) : (x 
   omega
 
 /-- **The entry.** -/
-theorem from0 (hp : Placed code k) (hfg : FinishGrowStdSpec rt S0) (he : Entry rt S σ0 cap p R m0) (hS : 64 + S0 ≤ S) :
+theorem from0 (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowStdSpec rt S0) (he : Entry rt S σ0 cap p R m0) (hS : 64 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal rt S σ0 cap p m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 64 ≤ S := by omega
   have hB0 : Body rt σ0 (bufBlk p cap) (Wr S m0) R m0 σ0 (bufBlk p cap) m0 := Body.start he.pre he.live
@@ -412,7 +412,7 @@ theorem from0 (hp : Placed code k) (hfg : FinishGrowStdSpec rt S0) (he : Entry r
 end
 
 /-- **`do_reserve_and_handle` meets its contract**, with 64 bytes of stack besides `finish_grow`'s `S0`. -/
-theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S S0 : Nat}
+theorem reserve_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S S0 : Nat}
     (hfg : FinishGrowStdSpec rt S0) (hS : 64 + S0 ≤ S) : ReserveStdSpec rt S := by
   intro σ0 cap p m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
   obtain ⟨R, hR⟩ := h1.2.1

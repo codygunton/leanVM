@@ -1,13 +1,12 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Pool
-public import ProverAsm.Runtime.StdStatics
+public import ProverAsm.Runtime.X64.Topology.Premises
 public import ProverAsm.Runtime.X64.Hrk.Kit
 
 /-!
 # The image facts of `TOPOLOGY`'s setup, from its entry to `perf_cores`
 
-`TopologyInitSpec` states what the setup reads of the loaded image (`TopoKeys`) at the setup's entry. `perf_cores` is
+`TopologyInitSpec` states what the setup reads of the loaded image at the setup's entry (`TopoKeys`). `perf_cores` is
 called two frames deeper, after writes on the stack and in `TOPOLOGY`. `TopoKeys.frame` carries the facts there: none of
 the bytes they speak of is on the stack or in `TOPOLOGY`.
 -/
@@ -92,18 +91,20 @@ theorem randomStatics_of_agree (h : RandomStatics d)
       WordAt d' (Kraken.label! hrkDevice).toBitVec 4 v := fun hw ↦ word_sub0 hw (show 4 ≤ 8 by decide) (he _ m3)
   exact ⟨⟨b, hb, h1.of_agree (he _ m1)⟩, ⟨c, hc, h2.of_agree (he _ m2)⟩, h3.imp w3 w3⟩
 
-/-- std's private statics stay usable while the lock, `min_stack_size`'s word and `SPAWN_HOOKS` do not change. -/
+/-- std's private statics stay usable while the lock and the statics of `topoKeptStatics` do not change. -/
 theorem stdUsable_of_agree (h : StdUsable tb d)
     (hE : ∀ i < 12, d'.get? (addrOf envLockLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf envLockLabel + BitVec.ofNat 64 i))
     (hD : ∀ i < 8, d'.get? (addrOf minStackDlsymLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf minStackDlsymLabel + BitVec.ofNat 64 i))
-    (hH : ∀ i < 16, d'.get? (spawnHooksCell tb + BitVec.ofNat 64 i) = d.get? (spawnHooksCell tb + BitVec.ofNat 64 i)) :
+    (hH : ∀ i < 16, d'.get? (spawnHooksCell tb + BitVec.ofNat 64 i) = d.get? (spawnHooksCell tb + BitVec.ofNat 64 i))
+    (hM : ∀ i < 8, d'.get? (addrOf spawnMinLabel + BitVec.ofNat 64 i) = d.get? (addrOf spawnMinLabel + BitVec.ofNat 64 i)) :
     StdUsable tb d' := by
-  obtain ⟨h1, h2, h3, b, hb, h4⟩ := h
+  obtain ⟨h1, h2, h3, ⟨b, hb, h4⟩, h5⟩ := h
   exact ⟨word_sub0 h1 (show 4 ≤ 12 by decide) hE,
     h2.imp (fun h ↦ h.of_agree hD) fun h ↦ h.imp (fun h ↦ h.of_agree hD) fun h ↦ h.of_agree hD,
-    word_sub0 h3 (show 8 ≤ 16 by decide) hH, b, hb, word_sub (o := 8) h4 (show 8 + 1 ≤ 16 by decide) hH⟩
+    word_sub0 h3 (show 8 ≤ 16 by decide) hH, ⟨b, hb, word_sub (o := 8) h4 (show 8 + 1 ≤ 16 by decide) hH⟩,
+    h5.imp (fun h ↦ h.of_agree hM) fun h ↦ h.of_agree hM⟩
 
 /-- **The image facts at a deeper call**: from `m` to `m'` nothing is unmapped, memory changed only on `m`'s stack and
 in `TOPOLOGY`, and the stack of the call at `m'` is inside `m`'s. -/
@@ -137,7 +138,8 @@ theorem _root_.ProverAsm.Runtime.TopoKeys.frame (h : TopoKeys S σ tb m) (hk : K
       jumpTab_sub j2 (show 4 * 38 ≤ 152 by decide)
         (hH ((Kraken.label! ".LJTI1119_1").toBitVec, 152) (hrkRegions_image ?_)), fun i hi ↦ hk _ (mc i hi),
       fun i hi ↦ hk _ (mo i hi), pe⟩,
-    std.frame hk (fun _ h ↦ .inl h) hr fun _ h ↦ h, fun r hm ↦ ?_,
+    ⟨fun r hm ↦ ⟨fun i hi ↦ hk _ ((std.1 r hm).1 i hi), (std.1 r hm).2⟩, std.2.1, fun p hp ↦
+      ⟨fun s ↦ (std.2.2 p hp).1 (hr p s), (std.2.2 p hp).2⟩⟩, fun r hm ↦ ?_,
     fun l hl ↦ WordAt.of_agree (i2 l hl) (hI _ (topoReads_got (List.mem_append_left _ hl))), ?_,
     word_sub (o := 8) i4 (show 8 + 8 ≤ 16 by decide) (hI _ topoReads_tls), i5, i6, i7, fun l hl ↦ ?_, fun i hi ↦ ?_,
     bytes_sub i10 (N := 61) (by decide +kernel) (hL (by decide +kernel)),

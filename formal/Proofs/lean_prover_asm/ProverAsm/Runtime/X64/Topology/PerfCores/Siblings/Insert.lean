@@ -101,7 +101,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
   {P : Pm} {K : Ky} {ctrl : BitVec 64} {t : SetTab} {st : MachineState}
 
 /-- **The slot's bucket is not full**, from `2546`. -/
-theorem e2546_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hroom : 1 ≤ t.growth)
+theorem e2546_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hroom : 1 ≤ t.growth)
     (h : Sl rt S σ0 tb R m0 P K ctrl t st.data) (hpc : st.pc = Host.addrOf (k + 2546)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2551) ∧
       Em rt S σ0 tb R m0 P K ctrl t st'.data) st := by
@@ -183,7 +183,7 @@ theorem e2546_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     rfl
 
 /-- **The key's string goes into its bucket**, from `2551`. -/
-theorem e2551_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hroom : 1 ≤ t.growth)
+theorem e2551_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hroom : 1 ≤ t.growth)
     (h : Em rt S σ0 tb R m0 P K ctrl t st.data) (hpc : st.pc = Host.addrOf (k + 2551)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
   obtain ⟨⟨σ, i, hH, him, hif⟩, hk, hdx, hax⟩ := h
@@ -430,7 +430,7 @@ theorem e2551_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
   · exact (h2.hm.regs .r14 (.reg .r14) rfl).trans hkr.r14
 
 /-- **The string is there**, from `2538`: the key's block goes back to `free`. -/
-theorem e2538_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2538_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Fd rt S σ0 tb R m0 P K ctrl t st.data) (hpc : st.pc = Host.addrOf (k + 2538)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
   have hS1 : fsz ≤ S := by omega
@@ -468,7 +468,7 @@ theorem e2538_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0
       (h3.hm.regs .r14 (.reg .r14) rfl).trans ((g2 .r14 rfl).trans r14)⟩
 
 /-- **The insert**, from `2465`: the hash in R15, a table with room. -/
-theorem insert_run (hp : Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (hfr : FreeSpec rt S')
+theorem insert_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (hfr : FreeSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hroom : 1 ≤ t.growth)
     (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data) (hbx : reg st.data .rbx = K.ks)
     (hbp : reg st.data .rbp = K.l) (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i))

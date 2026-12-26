@@ -70,7 +70,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {C P E D Q N : BitVec 64} {e n : Nat} {st : MachineState}
 
 /-- **The end**: the text and the path are freed. -/
-theorem e2351_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2351_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : PV rt S σ0 tb R m0 l.B l.ws 8 C P E D Q N st.data) (hpc : st.pc = Host.addrOf (k + 2351)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
   obtain ⟨σ, hC⟩ := h.cr
@@ -95,7 +95,7 @@ theorem e2351_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
   exact close_run hp hd.free he hS hC2 (g4.elim id id)
 
 /-- **The last two names are dropped.** -/
-theorem e1866_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1866_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (hn : e ≤ n) (hpc : st.pc = Host.addrOf (k + 1866)) :
     Eventually (step1 Host.exe) (Next2 rt S k σ0 tb R m0 l n) st := by
   have hS1 : fsz ≤ S := by omega
@@ -127,7 +127,7 @@ theorem e1866_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     exact (pathOrd_eq fun i hi ↦ f2.bytes hC mem_path i (by omega)).mp h7
 
 /-- **`cpu.max` is appended** to the path, which ends in the `/` at `e`; the file is read and parsed. -/
-theorem e1747_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1747_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hl : l.Ok m0) (h : PV rt S σ0 tb R m0 l.B l.ws 8 C P E D Q N st.data) (hbx : reg st.data .rbx = E)
     (h15 : reg st.data .r15 = P) (hroom : E.toNat + 7 ≤ C.toNat) (hE : E.toNat = e + 1) (h1e : 1 ≤ e)
     (hsl : bt st.data.dmem (P + BitVec.ofNat 64 e) = 47) (hn : e ≤ n) (hpc : st.pc = Host.addrOf (k + 1747)) :
@@ -212,7 +212,7 @@ theorem e1747_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
   · exact .done _ (.inl (.inr h4))
 
 /-- **Room for `cpu.max`.** -/
-theorem e1743_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1743_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hl : l.Ok m0) (h : PV rt S σ0 tb R m0 l.B l.ws 8 C P E D Q N st.data) (hbx : reg st.data .rbx = E)
     (h15 : reg st.data .r15 = P) (hax : reg st.data .rax = C) (hE : E.toNat = e + 1) (h1e : 1 ≤ e)
     (hsl : bt st.data.dmem (P + BitVec.ofNat 64 e) = 47) (hn : e ≤ n) (hpc : st.pc = Host.addrOf (k + 1743)) :
@@ -252,7 +252,7 @@ theorem e1743_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
     exact e1747_run hp hd he hS hl (h1.pv rfl 8 rfl) ebx e15 (by omega) hE h1e (by rw [h1.ro rfl]; exact hsl) hn h1.pc
 
 /-- **A `/` is written.** -/
-theorem e1735_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1735_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hl : l.Ok m0) (h : PV rt S σ0 tb R m0 l.B l.ws 8 C P E D Q N st.data) (hbx : reg st.data .rbx = E)
     (h15 : reg st.data .r15 = P) (hax : reg st.data .rax = C) (hlt : E.toNat < C.toNat) (h0 : 0 < E.toNat)
     (hpc : st.pc = Host.addrOf (k + 1735)) : Eventually (step1 Host.exe) (Next2 rt S k σ0 tb R m0 l E.toNat) st := by
@@ -275,7 +275,7 @@ theorem e1735_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S 
   exact (by decide : (byteOf (BitVec.ofNat 64 47) 0).toNat = 47)
 
 /-- **One parent.** -/
-theorem parent2_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem parent2_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hl : l.Ok m0) {μ : Nat} (h : AtHead2 rt S k σ0 tb R m0 l μ st) :
     Eventually (step1 Host.exe) (fun st' ↦ QuotaEnd rt S k σ0 tb R m0 st' ∨
       ∃ μ' < μ, AtHead2 rt S k σ0 tb R m0 l μ' st') st := by
@@ -385,7 +385,7 @@ theorem parent2_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt 
       ((BitVec.eq_of_toNat_eq h5).symm.trans ebx3.symm))
 
 /-- **The parents**, from directive `1718`. -/
-theorem parents2_run (hp : Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem parents2_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hl : l.Ok m0) (h : PV rt S σ0 tb R m0 l.B l.ws 8 C P E D Q N st.data) (hpc : st.pc = Host.addrOf (k + 1718)) :
     Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st :=
   loop (fun μ s ↦ AtHead2 rt S k σ0 tb R m0 l μ s) (fun _ _ hs ↦ parent2_run hp hd he hS hl hs) (n := 2 * E.toNat + 1)

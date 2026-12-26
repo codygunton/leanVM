@@ -119,7 +119,7 @@ theorem win_byte [Kraken.Labels] (h : NextPre S p n f0 h0 m0) {m : MachineData}
 /-! ## The scan -/
 
 /-- **`A`'s scan**, from the piece's byte `i`. -/
-theorem scanA (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (c : Nat) :
+theorem scanA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (c : Nat) :
     ∀ i st, (n - s) - i ≤ c → i < n - s → st.pc = Host.addrOf (k + 44) → Loc S p n m0 st.data 2 s →
       reg st.data .r9 = p + BitVec.ofNat 64 s → (reg st.data .r8).toNat = i → (reg st.data .rdx).toNat = n - s →
       (∀ st' i e, Loc S p n m0 st'.data 2 s → Pc rA p n m0 st'.data s i e → (reg st'.data .rcx).toNat % 2 ^ 8 = 255 →
@@ -218,7 +218,7 @@ theorem Pc.keep [Kraken.Labels] {R : Roles} {m m1 : MachineData} (hP : Pc R p n 
     hP.sl⟩
 
 /-- **`A`: the class of a piece that is not empty.** -/
-theorem clsA (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 63))
+theorem clsA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 63))
     (hL : Loc S p n m0 st.data 2 s) (hP : Pc rA p n m0 st.data s i e) (hi0 : i ≠ 0)
     (hcx : (reg st.data .rcx).toNat % 2 ^ 8 = 255) (hf : (reg st.data .r10).toNat % 2 ^ 8 = 1)
     (cont : ∀ st' t f, Loc S p n m0 st'.data 2 s → Pc rA p n m0 st'.data s i e →
@@ -297,7 +297,7 @@ theorem clsA (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Ho
 /-! ## The end of a piece -/
 
 /-- **`A`: the piece off the path**, and the return or the loop's head. -/
-theorem endA (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 82))
+theorem endA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 82))
     (hL : Loc S p n m0 st.data 2 s) (hP : Pc rA p n m0 st.data s i e)
     (hC : Cls m0.dmem (p + BitVec.ofNat 64 s) (i + e) t f) (hcx : (reg st.data .rcx).toNat % 2 ^ 8 = t)
     (hf : (reg st.data .r10).toNat % 2 ^ 8 = f)
@@ -372,7 +372,7 @@ theorem endA (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Ho
 /-! ## The loop -/
 
 /-- **`A`'s loop**, by the bytes left. -/
-theorem loopA (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (c : Nat) :
+theorem loopA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (c : Nat) :
     ∀ s st, n - s ≤ c → st.pc = Host.addrOf (k + 38) → Loc S p n m0 st.data 2 s →
       reg st.data .rax = p + BitVec.ofNat 64 s → (reg st.data .rdx).toNat = n - s →
       Eventually (step1 Host.exe) (Goal S p n m0) st := by

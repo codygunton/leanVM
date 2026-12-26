@@ -607,7 +607,7 @@ theorem eff_of_io {Rt : Retries rt} {again : MachineData → Prop} (h : IoPost R
     ∃ σ', Eff rt S' σ σ' G [] [] m m1 ∧ (again m1 → ∀ n, Rt.Left σ m.dmem n → ∃ n' < n, Rt.Left σ' m1.dmem n') := by
   obtain ⟨⟨σ', h1, h2, h3, h4, h6⟩, h5⟩ := h
   exact ⟨σ', ⟨rtPost_mono h1 fun _ h ↦ .inl h, fun p hp ↦ (h2 p hp).imp id .inl,
-    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5⟩, h6⟩
+    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩, h6⟩
 
 end
 
@@ -620,7 +620,7 @@ variable [Host] {rt : Runtime} {S F k : Nat} {σ0 σ : RtState} {take L R fds : 
 /-- **A walk** from a state of the body: `Ys` the walk's own ranges, `lim` its writes, which miss the words `ex'` that
 are kept. -/
 theorem St.step {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {ys : List Nat}
-    {regs : List (Reg64 × Sym)} {lx : List (Label × Nat)} {kx : List Write} {lv : List Leaf} (hp : Placed code k)
+    {regs : List (Reg64 × Sym)} {lx : List (Label × Nat)} {kx : List Write} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i (iocut F ys regs lx kx) = some lv) (he : Ent rt S σ0 take v fds R m0) (hF : F ≤ S)
     {d : Nat} (hC : St rt S σ0 take v R m0 F pu d σ L ex st.data) (j : Nat) (Ys : List Blk)
     (hys : Ys.map (·.2) = ys) (hY : ∀ r ∈ Ys, Rdy S m0 st.data v r) (hpc : st.pc = Host.addrOf (k + i))
@@ -668,7 +668,7 @@ theorem St.step {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
 
 /-- **A function's prologue**, by its leaves: it pushes `pu`, and writes nothing below the callee's return address. -/
 theorem St.enter {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {ys : List Nat}
-    {regs : List (Reg64 × Sym)} {lx : List (Label × Nat)} {kx : List Write} {lv : List Leaf} (hp : Placed code k)
+    {regs : List (Reg64 × Sym)} {lx : List (Label × Nat)} {kx : List Write} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts 0 (iocut F ys regs lx kx) = some lv) (he : Ent rt S σ0 take v fds R m0) (hF : F ≤ S)
     (j : Nat) (Ys : List Blk) (hys : Ys.map (·.2) = ys) (hY : ∀ r ∈ Ys, Rdy S m0 m0 v r) (hj : retsTo j lv = true)
     (hr : AllOf (fun p ↦ m0.regs.get64 p.1 = p.2.eval (ienv F m0 v Ys m0 (Host.addrOf (k + j)).toBitVec)) regs)
@@ -758,7 +758,7 @@ theorem St.errno {S0 : Nat} {e : BitVec 64} (h : St rt S σ0 take v R m0 F pu 0 
 
 /-- **`is_interrupted`**: AL says whether `errno`, in EDI, is `EINTR`; nothing else changes. -/
 theorem St.intr {ki : Nat} (h : St rt S σ0 take v R m0 F pu 0 σ L ex st.data)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (he : Ent rt S σ0 take v fds R m0) (hF : F ≤ S)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (he : Ent rt S σ0 take v fds R m0) (hF : F ≤ S)
     {j : Nat} (hpc : st.pc = Kraken.label! hrkIsInterrupted ∧ retOf st.data = Host.addrOf (k + j))
     {Q : MachineState → Prop} (cont : ∀ st', st'.pc = Host.addrOf (k + j) →
       St rt S σ0 take v R m0 F pu 8 σ L ex st'.data →

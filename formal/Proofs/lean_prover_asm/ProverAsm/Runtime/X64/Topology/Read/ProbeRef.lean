@@ -91,7 +91,7 @@ theorem vec_kn {d : Nat} (h : St rt S σ0 (bufBlk p cap) v R m0 96 pu d σ L [(4
   exact WordAt.bytes (h.fr.saved (40, v) (List.mem_append_left _ (List.mem_singleton_self _)))
 
 /-- **A walk of the function**, `xs` its ranges besides `ys`. -/
-theorem walk (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 ≤ S) {d : Nat}
+theorem walk (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 ≤ S) {d : Nat}
     (hC : St rt S σ0 (bufBlk p cap) v R m0 96 pu d σ L ex st.data) {i : Nat} (j : Nat) (xs : List Blk) {xz : List Nat}
     (hxz : xs.map (·.2) = xz) (hxs : ∀ r ∈ xs, Rdy S m0 st.data v r) {regs : List (Reg64 × Sym)} {kx : List Write}
     {lv : List Leaf} (hw : run code jumpTargets cuts i (iocut 96 (4 :: 8 :: xz) regs lx (cpyW :: kx)) = some lv)
@@ -167,7 +167,7 @@ theorem len_eval {S1 : SState} {m' : MachineData} {Ys : List Blk} {ret : BitVec 
   rw [h1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- **From `58`**: the new length, and the return. -/
-theorem from58 (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 ≤ S)
+theorem from58 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 ≤ S)
     (hM : Md rt S σ0 v p cap len R m0 σ p1 cap1 st.data) (hroom : len + (reg st.data .rbx).toNat ≤ cap1)
     (hpc : st.pc = Host.addrOf (k + 58)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
@@ -192,7 +192,7 @@ theorem from58 (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)
     .inl ⟨regV f.hm .rax (.lit 0), by rw [hdx], by rw [hdx]; exact hM.le⟩⟩)
 
 /-- **From `52`**: the bytes read are copied behind the `Vec`'s. -/
-theorem from52 (hp : Placed code k) (hcpy : MemcpySpec Sl) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
+theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
     (hS : 96 + Sl ≤ S) (hM : Md rt S σ0 v p cap len R m0 σ p1 cap1 st.data) (hn : (reg st.data .rbx).toNat ≠ 0)
     (hroom : len + (reg st.data .rbx).toNat ≤ cap1) (hpc : st.pc = Host.addrOf (k + 52)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
@@ -270,7 +270,7 @@ theorem from52 (hp : Placed code k) (hcpy : MemcpySpec Sl) (he : Ent rt S σ0 (b
   exact hM.r15
 
 /-- **From `83`**: the `Vec` has no room for the bytes read, so it grows first. -/
-theorem from83 (hp : Placed code k) (hcpy : MemcpySpec Sl) (hres : ReserveStdSpec rt Sr)
+theorem from83 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (hres : ReserveStdSpec rt Sr)
     (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S)
     (hM : Md rt S σ0 v p cap len R m0 σ p cap st.data) (hroom : cap < len + (reg st.data .rbx).toNat)
     (hpc : st.pc = Host.addrOf (k + 83)) : Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
@@ -332,7 +332,7 @@ theorem from83 (hp : Placed code k) (hcpy : MemcpySpec Sl) (hres : ReserveStdSpe
     f3.pc
 
 /-- **After a failed read**: `errno` says whether std reads again. -/
-theorem failed (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem failed (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 ≤ S) {e : BitVec 64}
     (hL : Lp rt S σ0 v p cap len fd R m0 8 σ st.data) (hax : reg st.data .rax = e) (hen : ErrnoOwned σ st.data.dmem e)
     (hpc : st.pc = Host.addrOf (k + 26))
@@ -401,7 +401,7 @@ theorem failed (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Run
       fun i hi ↦ f.within [] (by decide +kernel) _ fun ⟨_, h, _⟩ ↦ nomatch h
 
 /-- **The entry**: the prologue, to the loop. -/
-theorem entry (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rsi) [(reg m0 .rdi, 4)] R m0) (hS : 96 ≤ S)
+theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rsi) [(reg m0 .rdi, 4)] R m0) (hS : 96 ≤ S)
     (hv : VecAt m0.dmem (reg m0 .rsi) p cap len) {Q : MachineState → Prop}
     (cont : ∀ st, Lp rt S σ0 (reg m0 .rsi) p cap len (reg m0 .rdi) R m0 8 σ0 st.data → st.pc = Host.addrOf (k + 17) →
       Eventually (step1 Host.exe) Q st) : Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
@@ -425,7 +425,7 @@ theorem entry (hp : Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rs
     (regV f.hm .r15 (.ptr 6 0)).trans (BitVec.add_zero _)⟩ f.pc
 
 /-- **The read loop**, by the results that std may still repeat. -/
-theorem loop (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     {Rt : Retries rt} {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
     (hcpy : MemcpySpec Sl) (hres : ReserveStdSpec rt Sr) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
     (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
@@ -539,8 +539,8 @@ theorem loop (hp : Placed code k) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runti
 end
 
 /-- **`small_probe_read::<&File>` meets its contract**, with 96 bytes of stack besides its calls'. -/
-theorem probe_spec [Host] {k ki : Nat} (hp : Placed code k)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sr : Nat} {Rt : Retries rt}
+theorem probe_spec [Host] {k ki : Nat} (hp : NativeRustcX64.Placed code k)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sr : Nat} {Rt : Retries rt}
     {e : BitVec 64} (hread : ReadSpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e) (hcpy : MemcpySpec Sl)
     (hres : ReserveStdSpec rt Sr) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ProbeRefSpec rt S := by
   intro σ0 p cap len m0 ⟨h1, h2, h3⟩

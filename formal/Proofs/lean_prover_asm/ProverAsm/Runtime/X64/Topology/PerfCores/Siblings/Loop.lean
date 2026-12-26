@@ -36,7 +36,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {P : Pm} {K : Ky} {i : Nat} {st : MachineState}
 
 /-- **The hash and the room**, from `2454`. -/
-theorem e2454_run (hp : Placed code k) (hh : HashOneSpec S') (hre : SetRehashSpec rt S') (he : Ent rt S σ0 tb m0)
+theorem e2454_run (hp : NativeRustcX64.Placed code k) (hh : HashOneSpec S') (hre : SetRehashSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : Kk rt S σ0 tb R m0 P K st.data) (hpc : st.pc = Host.addrOf (k + 2454)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2465) ∧ (∃ σ ctrl t, 1 ≤ t.growth ∧
       Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st'.data) ∧ reg st'.data .rbx = K.ks ∧ reg st'.data .rbp = K.l ∧
@@ -147,7 +147,7 @@ theorem e2454_run (hp : Placed code k) (hh : HashOneSpec S') (hre : SetRehashSpe
       (r3 .rbp (by simp)).trans hbp, (r3 .r14 (by simp)).trans h14⟩)
 
 /-- **The file's string is freed**, from `2572`. -/
-theorem e2572_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2572_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Dn rt S σ0 tb R m0 P K st.data) (hpc : st.pc = Host.addrOf (k + 2572)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2387) ∧
       Cp rt S σ0 tb R m0 P K.i [] [] st'.data) st := by
@@ -203,7 +203,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {P : Pm} {i : Nat} {st : MachineState}
 
 /-- **One CPU**, from `2391` to `2387`. -/
-theorem cpu_run (hp : Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem cpu_run (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2387) ∧
@@ -241,7 +241,7 @@ theorem to_end (hs : ∃ σ ctrl t, Hs rt S σ0 tb R m0 8 σ ctrl t P.L [(56, P.
   .inl ⟨P.sp, P.sc, P.cnt, P.cap, P.q, hpc, h.held, hc, hbx, h13⟩
 
 /-- **The CPUs left**, from `2391`. -/
-theorem cpus_run (hp : Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem cpus_run (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hcnt : CountOk P.cnt) (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
     Eventually (step1 Host.exe) (SiblingsEnd rt S k σ0 tb R m0) st := by
@@ -281,7 +281,7 @@ theorem cpus_run (hp : Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 t
 end
 
 /-- **The loop over the CPUs**: `perf_cores`' segment `siblings`. -/
-theorem siblings_run [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : Placed code k) (hc : Calls rt S' tb)
+theorem siblings_run [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb)
     (hS : fsz + S' ≤ S) : Seg rt S tb (fun σ0 R m0 ↦ SiblingsStart rt S k σ0 tb R m0)
       (fun σ0 R m0 ↦ SiblingsEnd rt S k σ0 tb R m0) := by
   rintro σ0 R m0 he - st ⟨sp, sc, cnt, cap, q, hpc, h, hle, hcnt⟩

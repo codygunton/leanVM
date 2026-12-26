@@ -133,7 +133,7 @@ section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- **A walk that only reads**: from each leaf, the values its state says and what it keeps. -/
-theorem ro_walk (hp : Placed code k) {i : Nat} {sizes : List Nat} {labels : List (Label × Nat)}
+theorem ro_walk (hp : NativeRustcX64.Placed code k) {i : Nat} {sizes : List Nat} {labels : List (Label × Nat)}
     {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)} {vs : List RegMm} {lv : List Leaf}
     (hw : run code jt cuts i (roS sizes labels bounds aliases vs) = some lv) (hok : roOk lv = true)
     (cl : List Reg64) (hcl : lv.all (fun lf ↦ keepsR cl lf.S) = true)

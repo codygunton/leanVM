@@ -36,7 +36,7 @@ public section
 variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 : MachineData}
   {st : MachineState}
 
-theorem e524_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h : BufOnly rt S k σ0 tb R m0 524 st) :
+theorem e524_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h : BufOnly rt S k σ0 tb R m0 524 st) :
     Eventually (step1 Host.exe) (BufOnly rt S k σ0 tb R m0 526) st := by
   obtain ⟨cap, p, hpc, σ, hC⟩ := h
   exact Cr.step0 (j := 0) (ex' := [(112, cap), (120, p)]) hp wNone he hS hC hpc (by decide +kernel)
@@ -44,7 +44,7 @@ theorem e524_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (by show missOk ([112, 120] ++ pu.map (·.2) ++ [fsz]) _ = true; decide +kernel)
     ⟨fun st1 h ↦ .done _ ⟨cap, p, h.pc, σ, h.cr 8 rfl⟩, trivial⟩
 
-theorem e511_run (hp : Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e511_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : BufOnly rt S k σ0 tb R m0 511 st) (hd : IoErrOk (reg st.data .rdx)) :
     Eventually (step1 Host.exe) (BufOnly rt S k σ0 tb R m0 526) st := by
   have hS1 : fsz ≤ S := by omega

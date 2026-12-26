@@ -80,7 +80,7 @@ theorem same_next {m m1 : MachineData} {ret : BitVec 64} {b : Nat} {lim : List (
   · exact nomatch h
 
 /-- **A cut to the next**, when the code only computes. -/
-theorem pass {i j : Nat} {S1 : SState} (hp : Placed code k) (he : Ent S m0) (hS : 96 ≤ S)
+theorem pass {i j : Nat} {S1 : SState} (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 96 ≤ S)
     (hw : run code jumpTargets cuts i (cutH body) = some [⟨[], S1, .at j⟩]) (h : St S 8 m0 st.data)
     (hpc : st.pc = Host.addrOf (k + i))
     (hlim : ([⟨[], S1, .at j⟩] : List Leaf).all (fun lf ↦ writesWithin lf.S []) = true)
@@ -96,7 +96,7 @@ theorem pass {i j : Nat} {S1 : SState} (hp : Placed code k) (he : Ent S m0) (hS 
     fun p hp ↦ hk p (h.kept p hp), same_next he hS h.same hs (b := 0) rfl (by decide)⟩ hh.2.2
 
 /-- The end: the hash in RAX, and the return. -/
-theorem at71 (hp : Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0 st.data)
+theorem at71 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 71)) : Eventually (step1 Host.exe) (Goal S m0) st := by
   refine wstep (Ws := []) (Rs := [((Kraken.label! sipInitLabel).toBitVec, 32)]) (j := 0) hp w71 (env_wf he hS h.kept)
     hpc (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩ ⟨h.fr.rsp, trivial⟩ ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) trivial
@@ -107,7 +107,7 @@ theorem at71 (hp : Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0
   exact .done _ ⟨h1, h2, ⟨same_next he hS h.same hs (b := 0) rfl (by decide), h3, fun p hp ↦ hk p (h.kept p hp)⟩, h4⟩
 
 /-- **From the second `write`'s return**: the last rounds. -/
-theorem at25 (hp : Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0 st.data)
+theorem at25 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 25)) : Eventually (step1 Host.exe) (Goal S m0) st :=
   pass hp he hS w25 h hpc (by decide +kernel) rfl (by decide +kernel) fun _ h1 hpc1 ↦
   pass hp he hS w42 h1 hpc1 (by decide +kernel) rfl (by decide +kernel) fun _ h2 hpc2 ↦
@@ -150,7 +150,7 @@ theorem call_write (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) (
     omega
 
 /-- **From the first `write`'s return**: the byte `0xFF` that ends the string. -/
-theorem at20 (hp : Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) (h : St S 8 m0 st.data)
+theorem at20 (hp : NativeRustcX64.Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) (h : St S 8 m0 st.data)
     (hbx : reg st.data .rbx = fr 96 m0 + BitVec.ofNat 64 16) (hpc : st.pc = Host.addrOf (k + 20)) :
     Eventually (step1 Host.exe) (Goal S m0) st := by
   have hS' : 96 ≤ S := by omega
@@ -175,7 +175,7 @@ theorem at20 (hp : Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 9
   omega
 
 /-- **The entry**: the hasher's start, and the string's `write`. -/
-theorem at0 (hp : Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) :
+theorem at0 (hp : NativeRustcX64.Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 96 ≤ S := by omega
   have hk0 : Kept m0.dmem m0.dmem := fun _ h ↦ h
@@ -199,7 +199,7 @@ theorem at0 (hp : Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96
   exact frame_scr he.stack hS' (by omega)
 
 /-- **`hash_one` meets its contract**, with 96 bytes of stack besides `write`'s. -/
-theorem hash_one_spec (hp : Placed code k) (hw : SipWriteSpec S0) (hS : 96 + S0 ≤ S) : HashOneSpec S := by
+theorem hash_one_spec (hp : NativeRustcX64.Placed code k) (hw : SipWriteSpec S0) (hS : 96 + S0 ≤ S) : HashOneSpec S := by
   rintro m0 ⟨h1, h2, h3, h4⟩
   rw [show Kraken.label! hashOneLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   exact at0 hp hw ⟨h1, h2, h3, h4⟩ hS

@@ -3,7 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Topology.PerfCores.IoErr
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Loops.ZeroByte
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Quota2.State
-public meta import Bridge.ProverAsm.Statement.Runtime.Pool
+public meta import Bridge.ProverAsm.Statement.Runtime.Setup
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public meta import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Elf.X64.Sym.WalkCmd
@@ -72,7 +72,7 @@ theorem PLf.path {B : List Blk} {lim : List (Nat × Nat × Nat)} {env : Env} {m 
   h.same0.sub mem_path
 
 /-- **An error is dropped.** -/
-theorem e1856_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e1856_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) (hx : IoErrOk (reg st.data .rbx))
     (hpc : st.pc = Host.addrOf (k + 1856)) : Eventually (step1 Host.exe) (FileEnd rt S k σ0 tb R m0 l C P E e) st := by
   refine h.pv.go0 hp w1856 he hS hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
@@ -80,7 +80,7 @@ theorem e1856_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
   all_goals exact .done _ (.inl ⟨.inl h1.pc, D, Q, N, h.move (h1.pv rfl 8 rfl) h1.path⟩)
 
 /-- **The file is open, or not**: it is read and closed. -/
-theorem e1839_run (hp : Placed code k) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0)
+theorem e1839_run (hp : NativeRustcX64.Placed code k) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q 0#64 e st.data)
     (hf : FileRes st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 136)) (hpc : st.pc = Host.addrOf (k + 1839)) :
     Eventually (step1 Host.exe) (FileEnd rt S k σ0 tb R m0 l C P E e) st := by
@@ -156,7 +156,7 @@ theorem e1839_run (hp : Placed code k) (hrd : FileReadSpec rt S' tb) (hcl : Clos
   exact hx fun h0 ↦ ne64 h5.hc.1 (e15.trans h0)
 
 /-- **A path with a zero byte in it**: a constant error. -/
-theorem e1835_run (hp : Placed code k) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0)
+theorem e1835_run (hp : NativeRustcX64.Placed code k) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q 0#64 e st.data)
     (hpc : st.pc = Host.addrOf (k + 1835)) : Eventually (step1 Host.exe) (FileEnd rt S k σ0 tb R m0 l C P E e) st := by
   refine h.pv.go0 hp w1835 he (by omega) hpc 0 (by decide +kernel) [(0, 136, 140), (0, 144, 152)] (by decide +kernel)
@@ -195,7 +195,7 @@ theorem opts_ok {σ : RtState} {L : List Blk} {ex : List (Nat × BitVec 64)} {m 
     all_goals rfl
 
 /-- **The zero byte's position**, in RDX: if it is the path's length, the file is opened. -/
-theorem e1827_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
+theorem e1827_run (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (h : Nul rt S σ0 tb R m0 l C P E D Q e st.data) (hE : E.toNat < 384)
     (hpc : st.pc = Host.addrOf (k + 1827)) : Eventually (step1 Host.exe) (FileEnd rt S k σ0 tb R m0 l C P E e) st := by
   obtain ⟨h, hbp, hz⟩ := h
@@ -238,7 +238,7 @@ theorem e1827_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileRea
   exact e1839_run hp hrd hcl he hS (hF.move (h3.pv rfl 8 rfl) h3.path) (by rw [h3.ro rfl]; exact hf) h3.pc
 
 /-- **A long path** goes through the heap. -/
-theorem e2202_run (hp : Placed code k) (hcs : CStrOpenSpec rt S' tb) (hrd : FileReadSpec rt S' tb)
+theorem e2202_run (hp : NativeRustcX64.Placed code k) (hcs : CStrOpenSpec rt S' tb) (hrd : FileReadSpec rt S' tb)
     (hcl : CloseSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (h : FB rt S σ0 tb R m0 l (l.fs m0) 8 C P E D Q 0#64 e st.data)
     (hbp : reg st.data .rbp = E) (h15 : reg st.data .r15 = P) (hE : 384 ≤ E.toNat) (hpc : st.pc = Host.addrOf (k +
@@ -297,7 +297,7 @@ theorem Nul.walk {lim : List (Nat × Nat × Nat)} {ret : BitVec 64} {lf : Leaf} 
   ⟨h.1.move hv h1.path, (h1.hm.rg .rbp _ h2).trans h.2.1, by rw [h1.ro hr]; exact h.2.2⟩
 
 /-- **The last bytes of the search**: `c` of `n` bytes are done. -/
-theorem e1812_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
+theorem e1812_run (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (h : Nul rt S σ0 tb R m0 l C P E D Q e st.data) (hE : E.toNat < 384)
     (hax : (reg st.data .rax).toNat = E.toNat + 1) (hcx : (reg st.data .rcx).toNat ≤ E.toNat + 1)
     (hpc : st.pc = Host.addrOf (k + 1812)) : Eventually (step1 Host.exe) (FileEnd rt S k σ0 tb R m0 l C P E e) st := by
@@ -336,7 +336,7 @@ theorem e1812_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileRea
     exact e1827_run hp hop hrd hcl he hS (h4.walk h5 rfl rfl (h5.pv rfl 8 rfl)) hE h5.pc
 
 /-- **Sixteen bytes at a time.** -/
-theorem e1784_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
+theorem e1784_run (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (h : Nul rt S σ0 tb R m0 l C P E D Q e st.data) (hE : E.toNat < 384)
     (h16 : 16 ≤ E.toNat + 1) (hax : (reg st.data .rax).toNat = E.toNat + 1)
     (hbx : (reg st.data .rbx).toNat = E.toNat + 1 - 16) (hcx : (reg st.data .rcx).toNat ≤ E.toNat + 1 - 16)
@@ -350,7 +350,7 @@ theorem e1784_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileRea
   exact e1812_run hp hop hrd hcl he hS (h.kp hk rfl rfl) hE (by rw [hk.regs .rax rfl]; exact hax) h2 h1
 
 /-- **The search for a zero byte**, from its start: RBX is the path's length less seven. -/
-theorem e1767_run (hp : Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
+theorem e1767_run (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S' tb) (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hl : l.Ok m0) (h : Nul rt S σ0 tb R m0 l C P E D Q e st.data)
     (hE : E.toNat < 384) (hbx : (reg st.data .rbx).toNat + 7 = E.toNat)
     (h12 : reg st.data .r12 = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hpc : st.pc = Host.addrOf (k + 1767)) :
@@ -449,7 +449,7 @@ omit [Host] in
 theorem nul_off {a b : Nat} (h : a + 7 = b) : 8 + (a + 327) = 328 + b := by omega
 
 /-- **A file is opened and read**, from directive `1759`. -/
-theorem file_run (hp : Placed code k) (hcp : MemcpySpec S') (hop : OpenCSpec rt S' tb) (hcs : CStrOpenSpec rt S' tb)
+theorem file_run (hp : NativeRustcX64.Placed code k) (hcp : MemcpySpec S') (hop : OpenCSpec rt S' tb) (hcs : CStrOpenSpec rt S' tb)
     (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hl : l.Ok m0)
     (h : FB rt S σ0 tb R m0 l (l.fs m0) 8 C P E D Q 0#64 e st.data) (hbp : reg st.data .rbp = E)
     (hbx : (reg st.data .rbx).toNat + 7 = E.toNat) (h15 : reg st.data .r15 = P) (hpc : st.pc = Host.addrOf (k + 1759)) :

@@ -66,7 +66,7 @@ theorem fieldW_ok {ys : List (Nat × BitVec 64)} {ks : List Nat} (hk : ys.map (�
   keptOk_of (ks ++ [248, 64, 48, 112, 120, 104, 16]) (by rw [List.map_append, hk]; rfl) h
 
 /-- **The last name's comparison**, from `bcmp`'s return, `376`. -/
-theorem e376_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+theorem e376_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) (hpc : st.pc = Host.addrOf (k + 376)) :
     Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
   obtain ⟨⟨σ, hC⟩, hle, hr⟩ := hF
@@ -77,7 +77,7 @@ theorem e376_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
       fun st1 h ↦ .done _ ⟨.inr h.pc, ⟨σ, h.cr 8 rfl⟩, hle, hr.leaf h.hm (by decide +kernel)⟩, trivial⟩
 
 /-- **The last name**, of `n - x` bytes: `364` or `386`, by where the scan left its registers. -/
-theorem last_run (hp : Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem last_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o1 n x : Nat} (hle : o1 + n ≤ cap.toNat)
     (h13 : (reg st.data .r13).toNat = n) (hx : x ≤ n)
     (hf : CgComma.Fin k (p + BitVec.ofNat 64 o1) (BitVec.ofNat 64 x) st) :
@@ -137,7 +137,7 @@ theorem last_run (hp : Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : E
     · exact .done _ ⟨.inr h.pc, ⟨σ, h.cr 8 rfl⟩, hle', hr.leaf h.hm (by decide +kernel)⟩
 
 /-- **The names**, from directive `254`: the next one starts at R14. -/
-theorem e254_run (hp : Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e254_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o1 n : Nat} (hle : o1 + n ≤ cap.toNat)
     (h9 : reg st.data .r9 = p + BitVec.ofNat 64 o1) (h13 : (reg st.data .r13).toNat = n)
     (h14 : (reg st.data .r14).toNat ≤ n) (hpc : st.pc = Host.addrOf (k + 254)) :
@@ -229,7 +229,7 @@ theorem e254_run (hp : Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : E
       omega
 
 /-- **The controllers**, from directive `241`: `n` bytes at `o1` in the buffer; the path's `kk` bytes at `a`. -/
-theorem names_run (hp : Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (hu : Utf8TagSpec S') (h24 : 24 ≤ S')
+theorem names_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (hu : Utf8TagSpec S') (h24 : 24 ≤ S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hF : Fs rt S σ0 tb R m0 N [(48, c)] cap p c q len st.data)
     {o1 n : Nat} (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o1) (hdx : (reg st.data .rdx).toNat = n)
     (hle : o1 + n ≤ cap.toNat) (hcx : reg st.data .rcx = a) (h13 : reg st.data .r13 = kk)

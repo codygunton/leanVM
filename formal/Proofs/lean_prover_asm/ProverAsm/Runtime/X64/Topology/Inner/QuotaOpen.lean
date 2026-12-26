@@ -91,7 +91,7 @@ theorem Lf.fbyte (e : Ent rt S σ0 tb take R m0) (hk : Kept m0.dmem m.dmem) {Rs 
       obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hw
       exact win_off (e.c.hdr_win hk hg) (frame_scr e.c.stk e.c.hF ho) h
 
-variable (hp : Placed code k) (e : Ent rt S σ0 tb take R m0)
+variable (hp : NativeRustcX64.Placed code k) (e : Ent rt S σ0 tb take R m0)
 include hp e
 
 /-- **The name popped**, and on: R13 is `0`, or R12 an error whose drop runs no code. -/

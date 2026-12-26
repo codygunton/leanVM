@@ -208,7 +208,7 @@ theorem ret_leaf (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hM : M rt S σ0 m0 8 
   exact .done _ (.inl ⟨h1, h2, σ, q, h3, hn, hr⟩)
 
 /-- **From `_from_vec_unchecked`'s return.** -/
-theorem from76 (hp : Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn : len m0 + 1 < 2 ^ 63)
+theorem from76 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn : len m0 + 1 < 2 ^ 63)
     (hpc : st.pc = Host.addrOf (k + 76)) (hax : reg st.data .rax = q) (hdx : (reg st.data .rdx).toNat = len m0 + 1)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 (len m0)) = some 0)
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] kr st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -231,7 +231,7 @@ theorem from76 (hp : Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn
     not_inBlks_nil).trans hz
 
 /-- **No zero byte**: the call of `_from_vec_unchecked`. -/
-theorem from70 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0) (hS : 80 + S0 ≤ S)
+theorem from70 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0) (hS : 80 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 70))
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] [(.r12, q)] st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -273,7 +273,7 @@ theorem from70 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt
     (fun _ h ↦ h.elim) (fun _ _ _ h ↦ h) (b := 32) rfl rfl rfl)
 
 /-- **A zero byte found**: the block back in the error. -/
-theorem from82 (hp : Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn : len m0 + 1 < 2 ^ 63)
+theorem from82 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn : len m0 + 1 < 2 ^ 63)
     (hpc : st.pc = Host.addrOf (k + 80) ∨ st.pc = Host.addrOf (k + 82))
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] [(.r12, q)] st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -299,7 +299,7 @@ theorem from82 (hp : Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn
     exact ret_leaf he hS hM hm hB hpc' rfl (by decide +kernel) hn ⟨w8, .inr w0⟩
 
 /-- **From `memcpy`'s return**: the search. -/
-theorem from24 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0) (hS : 80 + S0 ≤ S)
+theorem from24 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0) (hS : 80 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 24))
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] [(.r12, q), (.r13, reg m0 .rsi)] st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -316,7 +316,7 @@ theorem from24 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt
   · exact from82 hp he (by omega) hn hd hM1
 
 /-- **From `malloc`'s return**: a stop, or the call of `memcpy`. -/
-theorem from17 (hp : Placed code k) (hcpy : MemcpySpec S0) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0)
+theorem from17 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0)
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 17))
     (hM : M rt S σ0 m0 8 σ (if reg st.data .rax = 0 then [] else [(reg st.data .rax, len m0 + 1)])
       [(.r13, reg m0 .rsi)] st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -368,7 +368,7 @@ theorem from17 (hp : Placed code k) (hcpy : MemcpySpec S0) (hcs : CStrFromVecSpe
     (fun p hp ↦ .inr ⟨_, hL, hlt hp⟩) (fun o _ ho h ↦ hf.scr_zone (hf.frm_scr ho) (hzn _ h)) (b := 32) rfl rfl rfl)
 
 /-- **`CString::new` meets its contract**, with 80 bytes of stack besides its calls' `S0`. -/
-theorem cstr_new_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0)
+theorem cstr_new_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0)
     (hcs : CStrFromVecSpec rt S0)
     (hS : 80 + S0 ≤ S) : CStrNewSpec rt S := by
   rintro σ0 m0 ⟨h1, h2, h3, h4, h5, h6⟩

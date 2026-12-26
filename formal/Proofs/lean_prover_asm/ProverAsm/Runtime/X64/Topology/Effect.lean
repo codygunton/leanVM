@@ -2,19 +2,21 @@ module
 
 public import ProverAsm.Runtime.X64.Hrk.Contract
 public import ProverAsm.Runtime.X64.Hrk.Kit
+public import ProverAsm.Runtime.X64.Topology.Premises
 
 /-!
 # What a callee of `TOPOLOGY`'s setup does to memory and the heap
 
 `parallel::topology::perf_cores` and its callees are code of the pinned prover. The setup's contract says of its
-result only that the thread count is positive and below `2 ^ 32`, so their contracts are free of content but for the
+result only that the thread count is positive, so their contracts are free of content but for the
 few facts that memory safety or the end of a loop needs. They share one precondition, `CallOk`, and one
 effect, `Eff`:
 
 - a call writes the bytes `G` (its out words, a static), its stack, the runtime's memory and the blocks `take`
   that its caller hands over;
 - the blocks `take` leave the live blocks, the blocks `give` join them. A block that a callee grows is in both. The
-  callee may leak: the setup's contract asks only that its caller's blocks stay live (`KeepsLive`).
+  callee may leak: the setup's contract asks only that its caller's blocks stay live (`KeepsLive`) and that a new live
+  block comes from the runtime (`NewFromRt`).
 
 `Body` (`Topology/Body.lean`) is the state between two calls of a function that meets such a contract.
 -/
@@ -48,6 +50,7 @@ structure Eff [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : B
   fresh : ∀ b ∈ give, ∀ p, InRange b.1 b.2 p → Zone σ take m p
   hole : HoleKept m m'
   df : m'.df = false
+  new : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ p, InRange b.1 b.2 p → Zone σ take m p
 
 /-- **The entry of a call** that takes the blocks `take`: they are live, each once, and off the call's stack. -/
 def CallOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (take : List Blk) (m : MachineData) : Prop :=
@@ -111,6 +114,10 @@ theorem Eff.keepsLive (h : Eff rt S σ σ' G [] give m m') : KeepsLive σ σ' :=
 theorem Eff.noGift (h : Eff rt S σ σ' G [] give m m') : NoGift σ σ' m := fun p hp ↦
   (h.own p hp).imp id fun h' ↦ h'.elim id fun h' ↦ absurd h' not_inBlks_nil
 
+/-- A new live block of a call that takes nothing comes from the runtime. -/
+theorem Eff.newFromRt (h : Eff rt S σ σ' G [] give m m') : NewFromRt σ σ' m := fun b hb hn p hp ↦
+  ((h.new b hb).resolve_left hn p hp).imp id fun h' ↦ h'.elim id fun h' ↦ absurd h' not_inBlks_nil
+
 /-- **A byte of a given block is off the stack** of the call that takes `take`, and of any deeper part of it. -/
 theorem zone_off_stack (h : RtPre rt S σ m) (ht : ∀ p, InBlks take p → ¬ scratchRet m S p)
     (hs : scratchRet m S p) : ¬ Zone σ take m p := by
@@ -127,7 +134,7 @@ theorem Eff.of_allocated {A : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m
   obtain ⟨hp, hc, hh⟩ := h
   have hz : ∀ q, σ'.own q → Zone σ [] m q := fun q hq ↦
     (hp.2.2.2.2.1 q hq).imp id fun h ↦ h.elim .inl fun h ↦ h.elim
-  refine ⟨rtPost_mono hp fun _ h ↦ h.elim, hz, fun R hR ↦ ⟨[], ?_⟩, fun b hb q hq ↦ ?_, hh, hd⟩
+  refine ⟨rtPost_mono hp fun _ h ↦ h.elim, hz, fun R hR ↦ ⟨[], ?_⟩, fun b hb q hq ↦ ?_, hh, hd, fun b hb ↦ ?_⟩
   · rcases hc with ⟨h0, hl⟩ | ⟨h0, -, -, hl⟩
     · rw [ite_eq_left h0, hl]
       exact hR
@@ -140,6 +147,13 @@ theorem Eff.of_allocated {A : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m
       subst hb
       obtain ⟨i, hi, rfl⟩ := inRange_off hq
       exact (hH.2.2 i hi).1.imp id fun h ↦ h.elim .inl fun h ↦ h.elim
+  · rcases hc with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+    · exact .inl (hl ▸ hb)
+    · rw [hl] at hb
+      refine (List.mem_cons.mp hb).symm.imp id fun hb q hq ↦ ?_
+      subst hb
+      obtain ⟨i, hi, rfl⟩ := inRange_off hq
+      exact (hH.2.2 i hi).1.imp id fun h ↦ h.elim .inl fun h ↦ h.elim
 
 /-- `free` of a live block. -/
 theorem Eff.of_free (h : FreePost rt S σ n m m') (h0 : reg m .rdi ≠ 0) (hd : m'.df = false) :
@@ -148,7 +162,7 @@ theorem Eff.of_free (h : FreePost rt S σ n m m') (h0 : reg m .rdi ≠ 0) (hd : 
   rcases hc with ⟨h, -⟩ | ⟨-, hp, hl⟩
   · exact absurd h h0
   refine ⟨σ', rtPost_mono hp fun _ h ↦ .inr (inBlks_single.mpr h), fun q hq ↦ ?_, fun R hR ↦ ⟨[], ?_⟩,
-    fun _ hb ↦ (nomatch hb), hh, hd⟩
+    fun _ hb ↦ (nomatch hb), hh, hd, fun b hb ↦ .inl (List.mem_of_mem_erase (hl ▸ hb))⟩
   · exact (hp.2.2.2.2.1 q hq).imp id fun h ↦ h.imp id inBlks_single.mpr
   · rw [hl]
     have := hR.erase (reg m .rdi, n)
@@ -164,18 +178,23 @@ theorem Eff.of_realloc {a q : BitVec 64} {n0 : Nat} (hh : HoleKept m m') (hd : m
   rcases h with ⟨h0, hp, hl⟩ | ⟨h0, hp, hH, hl⟩
   · rw [ite_eq_left h0]
     refine ⟨rtPost_mono hp fun _ h ↦ h.elim, fun p hp' ↦ ?_, fun R hR ↦ ⟨[], by rw [hl]; exact hR⟩,
-      fun b hb p hp' ↦ ?_, hh, hd⟩
+      fun b hb p hp' ↦ ?_, hh, hd, fun b hb ↦ .inl (hl ▸ hb)⟩
     · exact (hp.2.2.2.2.1 p hp').imp id fun h ↦ h.imp id fun h ↦ h.elim
     · exact .inr (.inr ⟨b, hb, hp'⟩)
   · rw [ite_eq_right h0]
     refine ⟨rtPost_mono hp fun _ h ↦ .inr (inBlks_single.mpr h), fun p hp' ↦ ?_, fun R hR ↦ ⟨[], ?_⟩,
-      fun b hb p hp' ↦ ?_, hh, hd⟩
+      fun b hb p hp' ↦ ?_, hh, hd, fun b hb ↦ ?_⟩
     · exact (hp.2.2.2.2.1 p hp').imp id fun h ↦ h.imp id inBlks_single.mpr
     · rw [hl]
       have := hR.erase (a, n0)
       rw [List.singleton_append, List.erase_cons_head] at this
       exact this.cons _
     · rw [List.mem_singleton] at hb
+      subst hb
+      obtain ⟨i, hi, rfl⟩ := inRange_off hp'
+      exact (hH.2.2 i hi).1.imp id fun h ↦ h.imp id inBlks_single.mpr
+    · rw [hl] at hb
+      refine (List.mem_cons.mp hb).symm.imp List.mem_of_mem_erase fun hb p hp' ↦ ?_
       subst hb
       obtain ⟨i, hi, rfl⟩ := inRange_off hp'
       exact (hH.2.2 i hi).1.imp id fun h ↦ h.imp id inBlks_single.mpr

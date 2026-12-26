@@ -239,7 +239,7 @@ theorem Cr.tls (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (ht : TlsGetAddrSpec 
     fun st' ⟨h1, h2, ⟨σ', h3, h4, h5, h6⟩, h7⟩ ↦ ?_
   have e : Eff rt S' σ σ' NoG [] [] st.data st'.data := ⟨rtPost_mono h3 fun _ h ↦ h.elim,
     fun p hp ↦ (h3.2.2.2.2.1 p hp).imp id fun h ↦ h.imp id fun h ↦ h.elim, fun R hR ↦ ⟨[], by rw [h4]; exact hR⟩,
-    fun _ hb ↦ (nomatch hb), h6, h7⟩
+    fun _ hb ↦ (nomatch hb), h6, h7, fun _ h ↦ .inl (h4 ▸ h)⟩
   refine ⟨⟨h1.trans hpc.2, σ', h.call he hS e h2 (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩,
     e.post.1.1, fun b hb q hq ↦ h.call_keeps he hS e (.refl _) hb hq id, ?_⟩
   rw [h5, hdi, hw.2]

@@ -176,7 +176,7 @@ theorem cenv_reg [Kraken.Labels] {Ws Rs : List Blk} {m : MachineData} {ret : Bit
 /-- **A walk** from a state that holds the path and the text. -/
 theorem PV.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {labs : List (Label × Nat)} {kn : List Write}
     {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)} {lv : List Leaf}
-    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) {w : List Nat} (hww : ∀ q ∈ ws, q.1 ∈ w) (hp : Placed code k)
+    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) {w : List Nat} (hww : ∀ q ∈ ws, q.1 ∈ w) (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst sizes ro [(.rsp, .ptr 0 8)] labs kn al bd) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (Ws Rs : List Blk) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true)
@@ -288,7 +288,7 @@ theorem PV.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {labs : List
 
 /-- **A walk on the frame.** -/
 theorem PV.go0 {cuts : List Nat} {i : Nat} {lv : List Leaf} (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data)
-    (hp : Placed code k) (hw : run code jumpTargets cuts i frameS = some lv) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
+    (hp : NativeRustcX64.Placed code k) (hw : run code jumpTargets cuts i frameS = some lv) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hpc : st.pc = Host.addrOf (k + i)) (j : Nat) (hj : retsTo j lv = true) (lim : List (Nat × Nat × Nat))
     (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true) (hlo : limOk fsz [] lim = true)
     (hms : missOk (([24, 32] ++ ([72, 80, 88] ++ PerfCores.wk)) ++ pu.map (·.2) ++ [fsz]) lim = true)
@@ -301,7 +301,7 @@ theorem PV.go0 {cuts : List Nat} {i : Nat} {lv : List Leaf} (h : PV rt S σ0 tb 
 
 /-- A walk on the frame where only the words at `w` are kept besides the path and the text. -/
 theorem PV.go0' {cuts : List Nat} {i : Nat} {lv : List Leaf} (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data)
-    {w : List Nat} (hww : ∀ q ∈ ws, q.1 ∈ w) (hp : Placed code k) (hw : run code jumpTargets cuts i frameS = some lv)
+    {w : List Nat} (hww : ∀ q ∈ ws, q.1 ∈ w) (hp : NativeRustcX64.Placed code k) (hw : run code jumpTargets cuts i frameS = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hpc : st.pc = Host.addrOf (k + i)) (j : Nat) (hj : retsTo j lv = true)
     (lim : List (Nat × Nat × Nat)) (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true)
     (hlo : limOk fsz [] lim = true)
@@ -314,7 +314,7 @@ theorem PV.go0' {cuts : List Nat} {i : Nat} {lv : List Leaf} (h : PV rt S σ0 tb
 
 /-- **A walk that reads one byte** at `a`, the value `s` less `z`. -/
 theorem PV.goR {cuts : List Nat} {i : Nat} {s : Sym} {z : Int} {lv : List Leaf}
-    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) (hp : Placed code k)
+    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [840, 1] [1] [(.rsp, .ptr 0 8)] [] [] [(s, 1, z)]) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hpc : st.pc = Host.addrOf (k + i)) (j : Nat) (hj : retsTo j lv = true)
     {a : BitVec 64} (ha : InBlks (pL C P D Q B) a)
@@ -336,7 +336,7 @@ theorem PV.goR {cuts : List Nat} {i : Nat} {s : Sym} {z : Int} {lv : List Leaf}
 
 /-- **A walk that writes the `n` bytes at `o` of the path's buffer.** -/
 theorem PV.goW {cuts : List Nat} {i n : Nat} {s : Sym} {z : Int} {lv : List Leaf}
-    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) (hp : Placed code k)
+    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [840, n] [] [(.rsp, .ptr 0 8)] [] [] [(s, 1, z)]) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hpc : st.pc = Host.addrOf (k + i)) (j : Nat) (hj : retsTo j lv = true)
     (h0 : 0 < n) {o : Nat} (ho : o + n ≤ C.toNat)
@@ -365,7 +365,7 @@ theorem PV.goW {cuts : List Nat} {i n : Nat} {s : Sym} {z : Int} {lv : List Leaf
 
 /-- **A walk to a call through a GOT slot.** -/
 theorem PV.goS {cuts : List Nat} {i : Nat} {l : Label} {lv : List Leaf}
-    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) (hp : Placed code k)
+    (h : PV rt S σ0 tb R m0 B ws 8 C P E D Q N st.data) (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (slotS l) = some lv) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hpc : st.pc = Host.addrOf (k + i)) (hl : l ∈ runtimeSyms ∨ l ∈ topoLibcSyms) (j : Nat) (hj : retsTo j lv = true)
     (lim : List (Nat × Nat × Nat)) (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true)
@@ -386,7 +386,7 @@ theorem PV.goS {cuts : List Nat} {i : Nat} {l : Label} {lv : List Leaf}
     exact hl.elim (slot_known hC.body.at_) fun hl ↦ he.libc_known hC.body hl
 
 /-- **A walk to a stop.** -/
-theorem stop_run {cuts : List Nat} {i j : Nat} {l : Label} {S1 : SState} {cs : List (SBool × Bool)} (hp : Placed code k)
+theorem stop_run {cuts : List Nat} {i j : Nat} {l : Label} {S1 : SState} {cs : List (SBool × Bool)} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i frameS = some [⟨cs, S1, .call l j⟩]) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hl : l ∈ stopEntries)
     (hlim : ([⟨cs, S1, .call l j⟩].all fun lf : Leaf ↦ writesWithin lf.S [(0, 0, 8)]) = true) :
@@ -707,7 +707,7 @@ theorem low32_ne {x : BitVec 64} (h : x.toNat < 2 ^ 32) (h0 : x ≠ 0) : low .W3
 
 /-- **A buffer freed if it has a block**: the walk's condition `c` is that it has none. The walk is at directive `j'`
 if it has none, and returns to `j` from `free`. -/
-theorem Cr.freeIf {cuts : List Nat} {i j' : Nat} {c : SBool} {S1 S2 : SState} {v : Sym} (hp : Placed code k)
+theorem Cr.freeIf {cuts : List Nat} {i j' : Nat} {c : SBool} {S1 S2 : SState} {v : Sym} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (slotS "free") =
       some [⟨[(c, true)], S1, .at j'⟩, ⟨[(c, false)], S2, .call "free" j⟩])
     (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data)
@@ -742,7 +742,7 @@ theorem Cr.freeIf {cuts : List Nat} {i j' : Nat} {c : SBool} {S1 S2 : SState} {v
         hx).2.2), fun q ⟨b, hx, hq⟩ ↦ (h4 b hx q hq).trans (h.keepsL he hC (hin ⟨b, hx, hq⟩))⟩
 
 /-- **The end**: the cgroup's path is freed. -/
-theorem close_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem close_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {cb pb cg ag : BitVec 64} (hC : Cr rt S σ0 tb R m0 8 σ (endB cb pb cg ag) (endW cb pb cg ag) st.data)
     (hpc : st.pc = Host.addrOf (k + 2362)) : Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega

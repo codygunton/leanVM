@@ -119,7 +119,7 @@ variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb 
 /-- The blocks in another order. -/
 theorem Fm.perm (h : Fm rt S σ0 R m0 d σ L ex m) (hL : L.Perm L') : Fm rt S σ0 R m0 d σ L' ex m :=
   ⟨⟨h.body.kept, h.body.at_, h.body.same, h.body.own, h.body.live.imp fun _ hK ↦ hK.trans (hL.append_right _),
-    fun p ⟨b, hb, hp⟩ ↦ h.body.zone p ⟨b, hL.mem_iff.mpr hb, hp⟩, h.body.hole⟩, h.fr, h.rbp⟩
+    fun p ⟨b, hb, hp⟩ ↦ h.body.zone p ⟨b, hL.mem_iff.mpr hb, hp⟩, h.body.hole, h.body.thr, h.body.new⟩, h.fr, h.rbp⟩
 
 /-- Two of the function's blocks are apart. -/
 theorem Fm.apart {b c : Blk} (h : Fm rt S σ0 R m0 d σ (b :: c :: L) ex m) : Apart b.1 b.2 c.1 c.2 := by

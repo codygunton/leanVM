@@ -154,7 +154,7 @@ theorem leaf_step {m : MachineData} {wl : List (Nat × Nat)} {b : Nat} {lim : Li
     exact .done _ ⟨h4, h5, ⟨h6, hk'⟩, hs1, h7⟩
 
 /-- **A walk between two cuts**, which reads the bytes `wl` of the message. -/
-theorem step (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data) (wl : List (Nat × Nat))
+theorem step (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data) (wl : List (Nat × Nat))
     (hwl : ∀ q ∈ wl, 0 < q.2 ∧ q.1 + q.2 ≤ (reg m0 .rdx).toNat) {i : Nat} {al : List (Sym × Nat × Int)}
     {lv : List Leaf} (hw : run code jumpTargets cuts i (cutW (wl.map (·.2)) al) = some lv)
     (hpc : st.pc = Host.addrOf (k + i))
@@ -183,13 +183,13 @@ theorem al_one {m : MachineData} {n : Nat} {r : Reg64} (hr : reg m .rsi = reg m0
   rw [hr, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- The end: the rest is stored. -/
-theorem at146 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at146 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 146)) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w146 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel) ⟨trivial, trivial⟩
 
 /-- The rest's last byte. -/
-theorem at140 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at140 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 140)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat)
     (hax : (reg st.data .rax).toNat < (reg st.data .r9).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -203,7 +203,7 @@ theorem at140 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 s
     ⟨fun _ h1 hpc1 _ _ ↦ at146 hp he hS h1 hpc1, trivial⟩
 
 /-- Is there one more byte. -/
-theorem at137 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at137 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 137)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat) (h8 : (reg st.data .r9).toNat < 8)
     (hax : (reg st.data .rax).toNat < 8) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -225,7 +225,7 @@ theorem or2 {env : Env} (h : (env.regs .rax).toNat = 0 ∨ (env.regs .rax).toNat
   rcases h with h | h <;> rw [h] at hx ⊢ <;> rw [hx] <;> decide
 
 /-- The rest's two bytes. -/
-theorem at130 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at130 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 130)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat) (h8 : (reg st.data .r9).toNat < 8)
     (hax : (reg st.data .rax).toNat = 0 ∨ (reg st.data .rax).toNat = 4)
@@ -247,7 +247,7 @@ theorem at130 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 s
         (by omega), trivial⟩
 
 /-- The rest's four bytes. -/
-theorem at118 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at118 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 118)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat) (h8 : (reg st.data .r9).toNat < 8)
     (h4 : 4 ≤ (reg st.data .r9).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -268,7 +268,7 @@ theorem at118 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 s
         (by omega), trivial⟩
 
 /-- The rest, `r9 < 8` bytes at `r8`. -/
-theorem at115 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at115 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 115)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat)
     (h8 : (reg st.data .r9).toNat < 8) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -297,7 +297,7 @@ theorem at115 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 s
 /-! ## The whole words -/
 
 /-- **The loop over the message's words**: `rdx` bytes of them are left at `nd`, `r8` is `n` words on. -/
-theorem at90 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) {nd q : Nat} : ∀ (f : Nat) {n : Nat}
+theorem at90 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) {nd q : Nat} : ∀ (f : Nat) {n : Nat}
     {st : MachineState}, St S m0 st.data → st.pc = Host.addrOf (k + 90) → reg st.data .rsi = reg m0 .rsi →
     (reg st.data .r8).toNat = nd + 8 * n → (reg st.data .rdx).toNat = 8 * q → nd + 8 * n < 8 * q →
     nd + 8 * q + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat → (reg st.data .r9).toNat < 8 → q ≤ n + f →
@@ -329,7 +329,7 @@ theorem at90 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) {nd q : Nat} : 
       exact at115 hp he hS h1 hpc1 ((hm.regs .rsi _ rfl).trans hsi) (by rw [e8, e9]; omega) (by rw [e9]; exact h8)
 
 /-- The message's bytes from `r8`: its words and the rest. -/
-theorem at78 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at78 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 78)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h8 : (reg st.data .r8).toNat ≤ (reg m0 .rdx).toNat) :
     Eventually (step1 Host.exe) (Goal S m0) st := by
@@ -368,7 +368,7 @@ theorem at78 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st
 /-! ## The pending word -/
 
 /-- The pending word is compressed. -/
-theorem at53 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at53 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 53)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h8 : (reg st.data .r8).toNat ≤ (reg m0 .rdx).toNat) :
     Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -380,7 +380,7 @@ theorem at53 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st
         (by rw [e8]; exact h8), trivial⟩
 
 /-- Is the pending word complete. -/
-theorem at42 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at42 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 42)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w42 hpc trivial (by decide +kernel) (by decide +kernel)
@@ -392,7 +392,7 @@ theorem at42 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st
         (by rw [e8, ← hdx]; exact hle), trivial, trivial⟩
 
 /-- Its last byte. -/
-theorem at37 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at37 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 37)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (hax : (reg st.data .rax).toNat < (reg m0 .rdx).toNat) :
     Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -402,7 +402,7 @@ theorem at37 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st
       trivial⟩
 
 /-- Is there one more byte. -/
-theorem at34 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at34 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 34)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h11 : (reg st.data .r11).toNat ≤ (reg m0 .rdx).toNat) :
     Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -416,7 +416,7 @@ theorem at34 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st
         (by rw [ea]; omega), trivial⟩
 
 /-- Two bytes of it. -/
-theorem at28 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at28 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 28)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h11 : (reg st.data .r11).toNat ≤ (reg m0 .rdx).toNat)
     (hax : (reg st.data .rax).toNat + 1 < (reg st.data .r11).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -428,7 +428,7 @@ theorem at28 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st
         (by rw [e11]; exact h11), trivial⟩
 
 /-- Four bytes of it. -/
-theorem at13 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
+theorem at13 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 13)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h11 : (reg st.data .r11).toNat ≤ (reg m0 .rdx).toNat)
     (h4 : 4 ≤ (reg st.data .r11).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
@@ -458,7 +458,7 @@ theorem min_le [Kraken.Labels] {env : Env} {x y : Sym} :
   · exact Nat.le_refl _
 
 /-- **The walk from the entry**, whose leaves are cuts. -/
-theorem step0 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) {lv : List Leaf}
+theorem step0 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) {lv : List Leaf}
     (hw : run code jumpTargets cuts 0 cutE = some lv)
     (hj : retsTo 0 lv = true) (hlim : (lv.all fun lf ↦ writesWithin lf.S [(0, 0, 8), (1, 0, 72)]) = true)
     (hok : (lv.all fun lf ↦ leafOk lf && pushedOk 8 puW lf.S && decide (lf.stop ≠ .ret (.load 0 8 8))) = true)
@@ -476,7 +476,7 @@ theorem step0 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) {lv : List Lea
     (fun h2 ↦ absurd h2 h1.2) hh hk hs (mem_of_allOf cont hlf)
 
 /-- **The entry.** -/
-theorem at0 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) :
+theorem at0 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) :
     Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine step0 hp he hS w0 (by decide +kernel) (by decide +kernel) (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm _ ↦ ?_, fun st1 h1 hpc1 hm _ ↦ ?_, fun st1 h1 hpc1 hm hc ↦ ?_,
@@ -500,7 +500,7 @@ theorem at0 (hp : Placed code k) (he : Ent S m0) (hS : 8 ≤ S) :
     exact at13 hp he hS h1 hpc1 (hm.regs .rsi _ rfl) (hm.regs .rdx _ rfl) e11 hle
 
 /-- **`Hasher::write` meets its contract**, with 8 bytes of stack. -/
-theorem sip_write_spec (hp : Placed code k) (hS : 8 ≤ S) : SipWriteSpec S := by
+theorem sip_write_spec (hp : NativeRustcX64.Placed code k) (hS : 8 ≤ S) : SipWriteSpec S := by
   rintro m0 ⟨h1, h2, h3, h4, h5⟩
   rw [show Kraken.label! sipWriteLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   refine (at0 hp ⟨h1, h2, h3, h4, h5⟩ hS).mono fun st h ↦ ?_

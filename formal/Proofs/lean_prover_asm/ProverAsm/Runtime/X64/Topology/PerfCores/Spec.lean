@@ -38,7 +38,7 @@ public structure CoreDeps [Host] (rt : Runtime) (S : Nat) (tb e : BitVec 64) : P
   reserve : ReserveUsizeSpec rt S
 
 /-- **`perf_cores`**, from its callees' contracts. -/
-public theorem perf_cores_spec [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitVec 64} (hp : Placed code k)
+public theorem perf_cores_spec [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitVec 64} (hp : NativeRustcX64.Placed code k)
     (hd : CoreDeps rt S' tb e) (h24 : 24 ≤ S') (hS : fsz + S' ≤ S) : PerfCoresSpec rt S tb :=
   have c := hd.calls
   have q := hd.quota

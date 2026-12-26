@@ -128,7 +128,7 @@ theorem env_wf (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) (hk : Kept m0.dmem m.d
       he.out.2 l hl i hi).symm
 
 /-- **A walk of the function.** -/
-theorem walk (hp : Placed code k) (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st : MachineState}
+theorem walk (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st : MachineState}
     (hB : Body rt σ0 (Take m0) (Wr S m0) R m0 σ L st.data) {i : Nat} (j : Nat) {regs : List (Reg64 × Sym)}
     {lv : List Leaf} (hw : run code jumpTargets cuts i (cut regs) = some lv) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true) (hr : AllOf (fun p ↦ st.data.regs.get64 p.1 = p.2.eval (envG k j m0 st.data)) regs)
@@ -304,7 +304,7 @@ theorem mid_regs (hM : Mid rt S σ0 R m0 σ L ex m) {j : Nat} :
   ⟨hM.frame.rsp, hM.rbp, hM.rbx.trans (BitVec.add_zero _).symm, trivial⟩
 
 /-- **The call of `realloc`** and what follows it. -/
-theorem callR (hp : Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
+theorem callR (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
     (hc : (reg m0 .rsi).toNat ≠ 0) {st : MachineState} (hM : Pre rt S σ0 R m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 28)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
@@ -357,7 +357,7 @@ theorem callR (hp : Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S σ
       (by decide +kernel)
 
 /-- **The call of `malloc`** and what follows it: the buffer had no block. -/
-theorem callM (hp : Placed code k) (hma : MallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
+theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
     (hc : (reg m0 .rsi).toNat = 0) {st : MachineState} (hM : Pre rt S σ0 R m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 56)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
@@ -394,7 +394,7 @@ theorem callM (hp : Placed code k) (hma : MallocSpec rt S0) (he : Entry rt S σ0
     exact absurd hi (Nat.not_lt_zero i)
 
 /-- **The entry.** -/
-theorem from0 (hp : Placed code k) (hma : MallocSpec rt S0) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0)
+theorem from0 (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0)
     (hS : 80 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 80 ≤ S := by omega
   have hB0 : Body rt σ0 (Take m0) (Wr S m0) R m0 σ0 (Take m0) m0 := Body.start he.pre he.live
@@ -447,7 +447,7 @@ theorem from0 (hp : Placed code k) (hma : MallocSpec rt S0) (hre : ReallocSpec r
 end
 
 /-- **`finish_grow` meets its contract**, with 80 bytes of stack besides its calls' `S0`. -/
-theorem finishGrow_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S S0 : Nat} (hma : MallocSpec rt S0)
+theorem finishGrow_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S S0 : Nat} (hma : MallocSpec rt S0)
     (hre : ReallocSpec rt S0) (hS : 80 + S0 ≤ S) : FinishGrowStdSpec rt S := by
   intro σ0 m0 ⟨h1, h2, h3, h4, h5, h6, h7⟩
   obtain ⟨R, hR⟩ := h1.2.1

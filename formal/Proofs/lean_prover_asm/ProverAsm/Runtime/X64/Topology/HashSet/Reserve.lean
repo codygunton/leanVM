@@ -108,7 +108,7 @@ variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {p : BitVec 64}
   {m0 : MachineData} {st : MachineState}
 
 /-- The overflow's call of `handle_error`. -/
-theorem at28 (hp : Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S) (hk : Kept m0.dmem st.data.dmem)
+theorem at28 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S) (hk : Kept m0.dmem st.data.dmem)
     (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) (hpc : st.pc = Host.addrOf (k + 28)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 31) hp w28 (env_wf he hS hk) hpc (by decide +kernel) rfl
@@ -119,7 +119,7 @@ theorem at28 (hp : Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S) (
   exact .done _ (.inr ⟨"_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error", by simp [stopEntries], h.2.2.1⟩)
 
 /-- The error's call of `handle_error`. -/
-theorem at31 (hp : Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S) (hk : Kept m0.dmem st.data.dmem)
+theorem at31 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S) (hk : Kept m0.dmem st.data.dmem)
     (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) (hpc : st.pc = Host.addrOf (k + 31)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 35) hp w31 (env_wf he hS hk) hpc (by decide +kernel) rfl
@@ -130,7 +130,7 @@ theorem at31 (hp : Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S) (
   exact .done _ (.inr ⟨"_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error", by simp [stopEntries], h.2.2.1⟩)
 
 /-- **From `finish_grow`'s return**: `n` words are asked for; its result is at `8` in the frame. -/
-theorem back19 (hp : Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
+theorem back19 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
     (hR : σ0.live.Perm (wordsBlk p cap ++ R)) {n : BitVec 64}
     (hB : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ L st.data) (hf : Fr 48 8 [] pu cs m0 st.data)
     (hbx : reg st.data .rbx = reg m0 .rdi) (h14 : reg st.data .r14 = n) (hpc : st.pc = Host.addrOf (k + 19))
@@ -172,7 +172,7 @@ theorem back19 (hp : Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
   exact .done _ (.inl ⟨h4, h5, σ, q, n.toNat, hB1.eff hR hL (fun _ h ↦ h) h6 h7, w0, w8, h1, h2, h3⟩)
 
 /-- **The entry**: the new capacity, and `finish_grow`'s call. -/
-theorem at0 (hp : Placed code k) (hg : GrowUsizeSpec rt S0) (he : Ent rt S σ0 p cap m0) (hS : 48 + S0 ≤ S) :
+theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he : Ent rt S σ0 p cap m0) (hS : 48 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 48 ≤ S := by omega
   obtain ⟨R, hR⟩ := he.ok.2.1
@@ -258,7 +258,7 @@ theorem at0 (hp : Placed code k) (hg : GrowUsizeSpec rt S0) (he : Ent rt S σ0 p
     rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add] at hw
 
 /-- **`do_reserve_and_handle` meets its contract**, with 48 bytes of stack besides `finish_grow`'s. -/
-theorem reserve_usize_spec (hp : Placed code k) (hg : GrowUsizeSpec rt S0) (hS : 48 + S0 ≤ S) :
+theorem reserve_usize_spec (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (hS : 48 + S0 ≤ S) :
     ReserveUsizeSpec rt S := by
   rintro σ0 p cap m0 ⟨h1, h2, h3, h4, h5⟩
   rw [show Kraken.label! reserveUsizeLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

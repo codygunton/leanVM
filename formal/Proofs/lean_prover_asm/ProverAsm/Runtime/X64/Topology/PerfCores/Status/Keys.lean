@@ -2,8 +2,8 @@ module
 
 public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
-public import Bridge.ProverAsm.Statement.Runtime.Pool
-public meta import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Setup
+public meta import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
@@ -182,7 +182,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {B cnt cap : BitVec 64} {p c : Nat} {st : MachineState}
 
 /-- **The thread's `KEYS`**, from `834`: at `841` their address is in RBX. -/
-theorem at834 (hp : Placed code k) (ht : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
+theorem at834 (hp : NativeRustcX64.Placed code k) (ht : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
     (hh : HashmapRandomKeysSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Rest rt S σ0 tb R m0 B cnt cap p c st.data) (hpc : st.pc = Host.addrOf (k + 834)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 841) ∧ reg st'.data .rbx = keysCell tb ∧
@@ -245,7 +245,7 @@ theorem at834 (hp : Placed code k) (ht : TlsGetAddrSpec rt S' tb) (hplt : PltJmp
       (h3.hm.regs .r13 _ rfl) (h3.hm.regs .r12 _ rfl)⟩)
 
 /-- **The set and the text**, from `841`: at `855` the set is empty, and the trimmed text is in RAX and RDX. -/
-theorem at841 (hp : Placed code k) (htr : TrimSpec trimParallelLabel rt S') (he : Ent rt S σ0 tb m0)
+theorem at841 (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParallelLabel rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : Rest rt S σ0 tb R m0 B cnt cap p c st.data) (hbx : reg st.data .rbx = keysCell tb)
     (hpc : st.pc = Host.addrOf (k + 841)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c0 k0 k1, Back rt S k σ0 tb R m0 (listW B cnt cap c0 0#64 0#64 0#64 k0 k1)
@@ -326,7 +326,7 @@ theorem at841 (hp : Placed code k) (htr : TrimSpec trimParallelLabel rt S') (he 
     h2.imp (fun ⟨g1, i, g2, g3⟩ ↦ ⟨_, _, _, g1, p + 18 + i, g2, by omega⟩) id
 
 /-- **The empty `Vec`**, from `855`: the CPU list's start. -/
-theorem at855 (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {c0 k0 k1 : BitVec 64} {o : Nat}
+theorem at855 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {c0 k0 k1 : BitVec 64} {o : Nat}
     (h : Back rt S k σ0 tb R m0 (listW B cnt cap c0 0#64 0#64 0#64 k0 k1) 855 (bufBlk B cap.toNat) st)
     (hax : reg st.data .rax = B + BitVec.ofNat 64 o) (hle : o + (reg st.data .rdx).toNat ≤ cap.toNat) :
     Eventually (step1 Host.exe) (AtPart rt S k σ0 tb R m0 (listW B cnt cap c0 0#64 0#64 0#64 k0 k1)
@@ -366,7 +366,7 @@ end
 
 /-- **The segment `key`**: from the status read, to the CPU list's start, to `1395` if no line has the key, or to a
 stop. -/
-theorem key_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : Placed code k) (hdf : DfKept)
+theorem key_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k) (hdf : DfKept)
     (hb : BcmpSpec S') (ht : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
     (hh : HashmapRandomKeysSpec rt S') (htr : TrimSpec trimParallelLabel rt S') (hS : fsz + S' ≤ S) :
     Seg rt S tb (fun σ0 R m0 ↦ StatusIn rt S k σ0 tb R m0) (fun σ0 R m0 ↦ KeyEnd rt S k σ0 tb R m0) := by

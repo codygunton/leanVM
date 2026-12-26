@@ -35,7 +35,7 @@ public section
 /-- **A zero byte in a path of at most `15` bytes**: from directive `1772`, the counter `rdx`, `rax` holds the last
 count; to `1835` past the last byte, or to
 `1827` at the byte `0`. -/
-theorem nulShort_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A : BitVec 64} {n i0 : Nat}
+theorem nulShort_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hA : reg st.data .rsp + BitVec.ofNat 64 320 = A)
     (hC : reg st.data .rdx = 0#64 + BitVec.ofNat 64 i0) (hL : reg st.data .rax = 0#64 + BitVec.ofNat 64 n)
@@ -89,7 +89,7 @@ public section
 /-- **A zero byte in the path up to an aligned address**: from directive `1802`, the counter `rdx`, `r12` holds the
 last count; to `1808` past the last byte, or to
 `1827` at the byte `0`. -/
-theorem nulHead_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A : BitVec 64} {n i0 : Nat}
+theorem nulHead_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hA : reg st.data .rsp + BitVec.ofNat 64 320 = A)
     (hC : reg st.data .rdx = 0#64 + BitVec.ofNat 64 i0) (hL : reg st.data .r12 = 0#64 + BitVec.ofNat 64 n)
@@ -143,7 +143,7 @@ public section
 /-- **A zero byte in the rest of the path**: from directive `1818`, the counter `rdx`, `rax` holds the last count; to
 `1835` past the last byte, or to
 `1825` at the byte `0`. -/
-theorem nulTail_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
+theorem nulTail_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A C0 : BitVec 64} {n i0 : Nat}
     (hn : n < 2 ^ 64) (hrd : Rd st.data.dmem A n) (hi : i0 < n)
     (hB : reg st.data .rsi + reg st.data .rdx = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .rdx = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rax = C0 + BitVec.ofNat 64 n)
@@ -194,7 +194,7 @@ public section
 
 /-- **`16` bytes at a time**: from directive `1784`, `rcx` a position at most `n - 16`, which is in `rbx`; to `1812`,
 the position at most `n`. -/
-theorem nulVec_run [Host] {k : Nat} (hp : Placed code k) {st : MachineState} {A : BitVec 64} {n : Nat} (hn : 16 ≤ n)
+theorem nulVec_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : MachineState} {A : BitVec 64} {n : Nat} (hn : 16 ≤ n)
     (hn64 : n < 2 ^ 64)
     (hrd : Rd st.data.dmem A n) (hA : reg st.data .rsp + BitVec.ofNat 64 320 = A)
     (hc3 : Rd st.data.dmem (Kraken.label! ".LCPI584_3").toBitVec 16)

@@ -126,7 +126,7 @@ theorem rets_ok [Host] {env : Env} {k j : Nat} {lv : List Leaf} (h : rets j lv =
 /-! ## `is_interrupted` -/
 
 /-- **`is_interrupted`**: AL is whether EDI is `EINTR`; it changes no memory and no other register but the flags. -/
-theorem intr_ok [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code k) {st : MachineState}
+theorem intr_ok [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code k) {st : MachineState}
     (hpc : st.pc = Kraken.label! hrkIsInterrupted) (hs : StackOk st.data 0) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → st'.data.dmem = st.data.dmem →
       (∀ r, r ≠ .rsp → r ≠ .rax → reg st'.data r = reg st.data r) → st'.data.df = st.data.df →
@@ -197,7 +197,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 m m1 : MachineDa
   {ex : Option (BitVec 64)} {k : Nat}
 
 /-- **A walk of the body**, `errno` at `ex` where it reads it, its calls returning to directive `j`. -/
-theorem mwalk (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem mwalk (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hM : Body rt S σ0 m0 σ st.data) (ex : Option (BitVec 64)) (hex : ∀ a, ex = some a → ErrnoOwned σ st.data.dmem a)
     {cuts : List Nat} {i : Nat} {regs : List (Reg64 × Sym)} {bd : List (Sym × Nat)} {kn : List Write} {lv : List Leaf}
     (hw : run code jumpTargets cuts i (cut ex.toList.length regs bd kn) = some lv) (j : Nat)
@@ -295,7 +295,7 @@ theorem leaf_stat (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hM : Mid rt S σ0 m
       · exact ⟨b, hb, hkeep 2 (la hrkInsecure, 1) 1 b rfl (by omega) (by simp) h5⟩
 
 /-- **The first real stop**: the panic for an error of `getrandom` std does not handle. -/
-theorem panic_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem panic_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hM : Body rt S σ0 m0 σ st.data) (hpc : st.pc = Host.addrOf (k + 168)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st :=
   mwalk he hS hp hM none (fun _ h ↦ nomatch h) w168 182 [(0, 0, 64)] rfl rfl hpc (body_ok hM) trivial
@@ -305,7 +305,7 @@ theorem panic_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k)
       exact stopped_of h.2.2 (.inl ⟨rfl, rfl⟩)
 
 /-- **The second real stop**: `/dev/urandom` does not open or cannot be read. -/
-theorem fail_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem fail_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hM : Body rt S σ0 m0 σ st.data) (hpc : st.pc = Host.addrOf (k + 194)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st :=
   mwalk he hS hp hM none (fun _ h ↦ nomatch h) w194 202 [(0, 0, 64)] rfl rfl hpc (body_ok hM) trivial

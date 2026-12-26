@@ -126,7 +126,7 @@ section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- **A walk that writes one region**: from each leaf, the values its state says and what it keeps. -/
-theorem wr_walk (hp : Placed code k) {i n : Nat} {aliases : List (Sym × Nat × Int)} {vs : List RegMm} {lv : List Leaf}
+theorem wr_walk (hp : NativeRustcX64.Placed code k) {i n : Nat} {aliases : List (Sym × Nat × Int)} {vs : List RegMm} {lv : List Leaf}
     (hw : run code jt cuts i (wrS n aliases vs) = some lv) (hok : wrOk n lv = true)
     (cl : List Reg64) (hcl : lv.all (fun lf ↦ keepsR cl lf.S) = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (a : BitVec 64) (hrd : Rd st.data.dmem a n)

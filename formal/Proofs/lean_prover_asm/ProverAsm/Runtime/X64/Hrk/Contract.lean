@@ -1,6 +1,7 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.SetupDefs
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.OnceState
 
 /-!
@@ -123,6 +124,22 @@ structure HrkLibc [Host] {rt : Runtime} (R : Retries rt) (S : Nat) (e : BitVec 6
   syscall : GetrandomSyscallSpec R S e
   read : ReadSpec R S e
   open64 : Open64Spec R S e
+
+/-- `hashmap_random_keys`'s return: memory changed only in the runtime's memory, the scratch stack and `hrkWrites`
+(`RtPost` with `G` those bytes), the statics still valid for the next call (`RandomStatics`), the runtime given nothing,
+its live blocks unchanged, the hole left alone (`HoleKept`), the direction flag clear. RAX and RDX are any two words. -/
+def HrkPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  (∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ hrkWrites, InRange r.1 r.2 p) m m' ∧
+    NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false
+
+/-- **What `hashmap_random_keys` does**: with the runtime's precondition, `hrkWrites` mapped, off the call's stack and none
+of the runtime's memory (`HrkStatics`), and in a valid entry state (`RandomInit`), it returns as `HrkPost` says, or
+reaches a stop entry (`SpecOrStop`): `panic_fmt` after an error of `getrandom` that std neither retries nor falls back on,
+or `unwrap_failed` when `/dev/urandom` cannot be opened or read. -/
+def HashmapRandomKeysSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! hashmapRandomKeysLabel)
+    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ HrkStatics S σ m ∧ RandomInit S σ m)
+    (HrkPost rt S σ)
 
 end
 

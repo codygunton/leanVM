@@ -102,7 +102,7 @@ theorem lanes_ok [Kraken.Labels] (env : Env) (r : RegMm) : VecOk env (mkLanes 8 
 
 /-- **The leaves of a walk that writes nothing**: each leaves the memory as it was. -/
 theorem ro_walk [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat}
-    {S : SState} {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S = some lv) {st : MachineState}
+    {S : SState} {lv : List Leaf} (hp : NativeRustcX64.Placed code k) (hw : run code jt cuts i S = some lv) {st : MachineState}
     {rs : List (BitVec 64 × Nat)} (hwf : ∀ r ∈ rs, Mapped st.data.dmem r.1 r.2 ∧ NoWrap r.1 r.2)
     (hm : Match (roEnv st.data rs) S st.data) (hpc : st.pc = Host.addrOf (k + i)) (hq : lv.all quiet = true)
     {R : MachineState → Prop}
@@ -157,7 +157,7 @@ theorem atOne_iff {is : List Nat} {s : Stop} (h : atOne is s = true) : ∃ i ∈
 
 /-- `ro_walk` where every leaf is as the test `P` says. -/
 theorem ro_walk_all [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat}
-    {S : SState} {lv : List Leaf} (P : Leaf → Bool) (hp : Placed code k) (hw : run code jt cuts i S = some lv)
+    {S : SState} {lv : List Leaf} (P : Leaf → Bool) (hp : NativeRustcX64.Placed code k) (hw : run code jt cuts i S = some lv)
     {st : MachineState} {rs : List (BitVec 64 × Nat)} (hwf : ∀ r ∈ rs, Mapped st.data.dmem r.1 r.2 ∧ NoWrap r.1 r.2)
     (hm : Match (roEnv st.data rs) S st.data) (hpc : st.pc = Host.addrOf (k + i)) (hq : lv.all quiet = true)
     (hP : lv.all P = true) {R : MachineState → Prop}

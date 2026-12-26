@@ -335,7 +335,7 @@ variable [Host] {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ : RtState} {mi 
   {k kd ko ki : Nat}
 
 /-- **To the call of `Once::call`.** -/
-theorem to_once (hS : 64 ≤ S) (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
+theorem to_once (hS : 64 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
     (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Kraken.label! onceCallLabel → retOf st'.data = Host.addrOf (k + 26) →
       AtOnce rt S σ st.data st'.data → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
@@ -431,9 +431,9 @@ theorem to_once (hS : 64 ≤ S) (hp : Placed code k) {st : MachineState} (hpc : 
     · exact (h.1.regs .r15 _ rfl).trans (by rw [← hE]; rfl)
 
 /-- **`OnceLock<File>::initialize`** for `getrandom::DEVICE`, from the word `3`. -/
-theorem init_ok (hS : 720 + S0 ≤ S) (hp : Placed code k) (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
+theorem init_ok (hS : 720 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
     (hO : OnceCallStateSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
     (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) :
     Eventually (step1 Host.exe) (Goal rt S σ st.data) st := by

@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Topology.Effect
-public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 
 /-!
 # The path of a CPU's siblings: `format!("/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list")`

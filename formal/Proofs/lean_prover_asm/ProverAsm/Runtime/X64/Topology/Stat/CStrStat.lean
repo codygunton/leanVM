@@ -188,7 +188,7 @@ theorem fin (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0
     fun st2 ⟨k1, k2, ⟨σ1, ef⟩, hk⟩ ↦ .inl ⟨k1, k2, σ1, ef, attr_keep hf hk hr⟩
 
 /-- **After `__errno_location`.** -/
-theorem from84 (hp : Placed code k) (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0 ≤ S)
+theorem from84 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 84))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) (hax : reg st.data .rax = c)
     (hc : ErrCell σ0 [] m0 [(q, 1)] st.data c) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -228,7 +228,7 @@ theorem call_leaf (hf : Fn rt S 256 σ0 [] (wsF (ou m0)) rsI m0)
     (hm.regs .r15 _ h5).trans hM.kr.2.2.2.1, trivial⟩
 
 /-- **After `stat64`.** -/
-theorem from57 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hfree : FreeSpec rt S0)
+theorem from57 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hfree : FreeSpec rt S0)
     (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 57))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
@@ -294,7 +294,7 @@ theorem zb_call {G : BitVec 64 → Prop} {σ' : RtState} {m1 m2 : MachineData}
   · exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome (hM.body.blk_byte hin).1 hp
 
 /-- **After `try_statx`.** -/
-theorem from28 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
+theorem from28 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hbig : 384 ≤ len m0) (hS : 256 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 28))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) (hz : Zb m0 q st.data.dmem) (hr : Got m0 st.data.dmem) :
@@ -357,7 +357,7 @@ def GotC (m0 : MachineData) (q : BitVec 64) (d : DataMem) : Prop :=
       WordAt d (frm 256 m0 + BitVec.ofNat 64 192) 8 (len m0 + 1))
 
 /-- **After `CString::new`.** -/
-theorem from10 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
+theorem from10 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (hts : TryStatxOsSpec rt S0 tb) (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hbig : 384 ≤ len m0)
     (hS : 256 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 10))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) [] st.data) (hr : GotC m0 q st.data.dmem) :
@@ -413,7 +413,7 @@ theorem from10 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : St
           out_word hm (r := 1) (sz := 176) (o := 8) rfl (by decide) (.label nulMsgLabel) (by decide +kernel)⟩))
 
 /-- **`run_with_cstr_allocating::<FileAttr>` meets its contract**, with 256 bytes of stack besides its calls' `S0`. -/
-theorem cstr_stat_spec (hp : Placed code k) (hcn : CStrNewSpec rt S0) (herr : ErrnoLocationSpec rt S0 c)
+theorem cstr_stat_spec (hp : NativeRustcX64.Placed code k) (hcn : CStrNewSpec rt S0) (herr : ErrnoLocationSpec rt S0 c)
     (hst : Stat64Spec rt S0) (hts : TryStatxOsSpec rt S0 tb) (hfree : FreeSpec rt S0) (hS : 256 + S0 ≤ S) :
     CStrStatSpec rt S tb := by
   rintro σ0 m0 ⟨h, hbig⟩

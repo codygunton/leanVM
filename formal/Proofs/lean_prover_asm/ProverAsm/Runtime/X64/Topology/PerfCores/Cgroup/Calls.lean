@@ -108,7 +108,7 @@ variable [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {
   {ex ex' : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **A walk that reads one of the runtime's GOT slots**, and writes its frame only. -/
-theorem Cr.stepSlot {l : Label} {cuts : List Nat} {i j : Nat} {lv : List Leaf} (hp : Placed code k)
+theorem Cr.stepSlot {l : Label} {cuts : List Nat} {i j : Nat} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (slotS l) = some lv) (hl : l ∈ runtimeSyms) (he : Ent rt S σ0 tb m0)
         (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hj : retsTo j lv = true)
@@ -126,7 +126,7 @@ theorem Cr.stepSlot {l : Label} {cuts : List Nat} {i j : Nat} {lv : List Leaf} (
       exact slot_known hC.body.at_ hl) trivial trivial lim hlim hlo hsub hms (fun _ h ↦ nomatch h) cont
 
 /-- **A walk that loads the constants of the comma scan**, and writes nothing. -/
-theorem Cr.stepC {cuts : List Nat} {i : Nat} {lv : List Leaf} (hp : Placed code k)
+theorem Cr.stepC {cuts : List Nat} {i : Nat} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i constS = some lv) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hj : retsTo 0 lv = true)
     (hlim : (lv.all fun lf ↦ writesWithin lf.S []) = true) (hsub : ∀ q ∈ ex', q ∈ ex)

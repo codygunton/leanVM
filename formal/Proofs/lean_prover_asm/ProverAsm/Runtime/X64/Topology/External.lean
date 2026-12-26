@@ -13,7 +13,7 @@ request (group F of the trust packet). `getrandom`, `syscall` number `318`, `rea
 in `Hrk/Contract.lean`.
 
 1. **The calls** (`TopoLibc`): each returns and writes only its buffer. std repeats none of them, so nothing is said of
-   progress. Only `sysconf`'s result is bounded: it is the thread count where `sched_getaffinity` fails.
+   progress. `sysconf`'s result, the thread count where `sched_getaffinity` fails, is any word.
 2. **`/proc/self/mountinfo`** (`MountInfo`): std reads this file only on a host whose `/proc/self/cgroup` names a cgroup
    v1 `cpu` controller that is at neither of the two usual places. The file is a finite string, consumed by the reads;
    its lines have the kernel's form; and a cgroup v1 `cpu` line's mount point is not the root (`MountPointOk`). That the
@@ -45,10 +45,10 @@ def SchedGetaffinitySpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       GotApart (reg m .rdx) (reg m .rsi).toNat)
     (fun m m' ↦ OncePost rt S σ (InRange (reg m .rdx) (reg m .rsi).toNat) m m')
 
-/-- **`sysconf(_SC_NPROCESSORS_ONLN)`** (EDI `84`): `-1`, or a number of processors below `2 ^ 32`. -/
+/-- **`sysconf(_SC_NPROCESSORS_ONLN)`** (EDI `84`): any result. -/
 def SysconfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "sysconf") (fun m ↦ CallPre rt S σ m ∧ (reg m .rdi).toNat = 84)
-    (fun m m' ↦ OncePost rt S σ (fun _ ↦ False) m m' ∧ (reg m' .rax = -1#64 ∨ (reg m' .rax).toNat < 2 ^ 32))
+    (fun m m' ↦ OncePost rt S σ (fun _ ↦ False) m m')
 
 /-- **`lseek64(fd, offset, whence)`**: any result. -/
 def Lseek64Spec [Host] (rt : Runtime) (S : Nat) : Prop :=

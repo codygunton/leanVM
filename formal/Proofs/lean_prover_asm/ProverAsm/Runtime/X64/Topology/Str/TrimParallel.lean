@@ -193,7 +193,7 @@ theorem byte_load (hM : Mid m0 cs m1) {m : MachineData} (h : St m0 m1 m) {A Z : 
 /-! ## The return -/
 
 /-- **From `197`**: the part from RCX to RDX. -/
-theorem from197 (hp : Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h : St m0 m1 st.data)
+theorem from197 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h : St m0 m1 st.data)
     (hpc : st.pc = Host.addrOf (k + 197)) {A N Z : List Char} (hc : cs = A ++ (N ++ Z)) (ht : Trimmed A N Z)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 (len A)) (hdx : reg st.data .rdx = BitVec.ofNat 64 (len (A ++ N))) :
     Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
@@ -226,7 +226,7 @@ theorem from197 (hp : Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h 
 /-! ## The loop over the last characters -/
 
 /-- **From `194`**: the last character is kept. -/
-theorem from194 (hp : Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h : St m0 m1 st.data)
+theorem from194 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h : St m0 m1 st.data)
     (hpc : st.pc = Host.addrOf (k + 194)) {A M R Z : List Char} (hc : cs = A ++ ((M ++ R) ++ Z))
     (ht : Trimmed A (M ++ R) Z)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 (len A)) (hdx : reg st.data .rdx = BitVec.ofNat 64 (len (A ++ M)))
@@ -246,7 +246,7 @@ theorem from194 (hp : Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h 
   bv_omega
 
 /-- **From `120`**: at the end of `R`, or its last character is next (`ih`). -/
-theorem from120 (hp : Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} (hc : cs = A ++ (M ++ (R ++ Z)))
+theorem from120 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} (hc : cs = A ++ (M ++ (R ++ Z)))
     (ht : Trimmed A M Z)
     (ih : ∀ R' c, R = R' ++ [c] → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
       st.pc = Host.addrOf (k + 123) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
@@ -272,7 +272,7 @@ theorem from120 (hp : Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} (
         (regK hm .rsi).trans h.rsi, (regK hm .rdi).trans h.rdi⟩ ((regK hm .r8).trans h8) hs
 
 /-- **From `166`**: the last character, before RDI, is dropped or kept. -/
-theorem from166 (hp : Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} {c : Char}
+theorem from166 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} {c : Char}
     (hc : cs = A ++ (M ++ (R ++ ([c] ++ Z)))) (ht : Trimmed A M Z) (hlf : ¬ LfC c)
     (h120 : ¬ InkC c → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
       st.pc = Host.addrOf (k + 120) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
@@ -316,7 +316,7 @@ theorem leaf123 {A M R : List Char} {c : Char} {st st' : MachineState} (h : Tail
   rw [BitVec.ofInt_natCast, addr_add, ← List.append_assoc (A ++ M), len_append (A ++ M ++ R), hw]
 
 /-- One character of the loop over the last characters. -/
-theorem step123 {A M R Z : List Char} {c : Char} (hp : Placed code k) (hM : Mid m0 cs m1)
+theorem step123 {A M R Z : List Char} {c : Char} (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1)
     (ht : Trimmed A M Z)
     (ih : ¬ InkC c → ∀ R' c', R = R' ++ [c'] → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
       st.pc = Host.addrOf (k + 123) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
@@ -407,7 +407,7 @@ theorem step123 {A M R Z : List Char} {c : Char} (hp : Placed code k) (hM : Mid 
     · exact no' (neg_val l3) (by omega) hcd.2.1
 
 /-- **From `123`**: the loop over the last characters, at the end of `R` and `c`. -/
-theorem from123 (hp : Placed code k) (hM : Mid m0 cs m1) {A M : List Char} : ∀ (d : Nat) {R Z : List Char} {c : Char},
+theorem from123 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M : List Char} : ∀ (d : Nat) {R Z : List Char} {c : Char},
     R.length = d → cs = A ++ (M ++ (R ++ ([c] ++ Z))) → Trimmed A M Z →
       ∀ st : MachineState, Tail m0 m1 A M (R ++ [c]) st.data →
       reg st.data .r8 = mapA → st.pc = Host.addrOf (k + 123) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
@@ -427,7 +427,7 @@ theorem from123 (hp : Placed code k) (hM : Mid m0 cs m1) {A M : List Char} : ∀
     simp only [List.append_assoc]
 
 /-- **From `107`**: `A` dropped, `M` the first kept character or none, `R` the rest. -/
-theorem from107 (hp : Placed code k) (hM : Mid m0 cs m1) {A M R : List Char} (hc : cs = A ++ (M ++ R))
+theorem from107 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R : List Char} (hc : cs = A ++ (M ++ R))
     (ht : Trimmed A M [])
     {st : MachineState} (h : Tail m0 m1 A M R st.data) (hpc : st.pc = Host.addrOf (k + 107)) :
     Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
@@ -454,7 +454,7 @@ theorem from107 (hp : Placed code k) (hM : Mid m0 cs m1) {A M R : List Char} (hc
 /-! ## The loop over the first characters -/
 
 /-- **From `19`**: the first character is dropped; the string ends, or the next one is next (`ih`). -/
-theorem from19 (hp : Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} (hc : cs = A ++ Z)
+theorem from19 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} (hc : cs = A ++ Z)
     (hA : ∀ c ∈ A, ¬ InkC c)
     (ih : ∀ c Z', Z = c :: Z' → ∀ st : MachineState, At22 m0 m1 cs A st.data → st.pc = Host.addrOf (k + 22) →
       Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
@@ -481,7 +481,7 @@ theorem from19 (hp : Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} (hc : 
         (regK hm .rsi).trans hsi, (regK hm .rdi).trans hdi⟩ hs
 
 /-- **From `65`**: the character `c` after `A` is dropped or kept. -/
-theorem from65 (hp : Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} {c : Char} (hc : cs = A ++ ([c] ++ Z))
+theorem from65 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} {c : Char} (hc : cs = A ++ ([c] ++ Z))
     (hA : ∀ c ∈ A, ¬ InkC c)
     (ih : ¬ InkC c → ∀ c' Z', Z = c' :: Z' → ∀ st : MachineState, At22 m0 m1 cs (A ++ [c]) st.data →
       st.pc = Host.addrOf (k + 22) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
@@ -536,7 +536,7 @@ theorem leaf22 {A : List Char} {c : Char} {st st' : MachineState} (h : At22 m0 m
   rw [BitVec.ofInt_natCast, addr_add]
 
 /-- One character of the loop over the first characters. -/
-theorem step22 {A Z : List Char} {c : Char} (hp : Placed code k) (hM : Mid m0 cs m1)
+theorem step22 {A Z : List Char} {c : Char} (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1)
     (hc : cs = A ++ (c :: Z)) (hA : ∀ c ∈ A, ¬ InkC c)
     (ih : ¬ InkC c → ∀ c' Z', Z = c' :: Z' → ∀ st : MachineState, At22 m0 m1 cs (A ++ [c]) st.data →
       st.pc = Host.addrOf (k + 22) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
@@ -590,7 +590,7 @@ theorem step22 {A Z : List Char} {c : Char} (hp : Placed code k) (hM : Mid m0 cs
     · exact no' (hi_val l0) (by omega) hcd.1
 
 /-- **From `22`**: the loop over the first characters. -/
-theorem from22 (hp : Placed code k) (hM : Mid m0 cs m1) : ∀ (Z A : List Char) (c : Char), cs = A ++ (c :: Z) →
+theorem from22 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) : ∀ (Z A : List Char) (c : Char), cs = A ++ (c :: Z) →
     (∀ c ∈ A, ¬ InkC c) → ∀ st : MachineState, At22 m0 m1 cs A st.data → st.pc = Host.addrOf (k + 22) →
       Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   intro Z
@@ -627,7 +627,7 @@ theorem not_pushed (h1 : 16 ≤ (rspOf m0).toNat) {S : Nat} (hS : 16 ≤ S) (h2 
 def env0 (m0 : MachineData) : Env := { Env.ofMachine m0 (rg m0) (fun _ ↦ 0) 0 with roRegions := [1] }
 
 /-- **The entry's walk.** -/
-theorem from0 (hp : Placed code k) (he : Entry rt S σ m0 cs) (hS : 16 ≤ S) {R : MachineState → Prop}
+theorem from0 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ m0 cs) (hS : 16 ≤ S) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, Mid m0 cs st.data → Kept m0.dmem st.data.dmem →
       SameOutside m0.dmem st.data.dmem (scratch m0 S) → st.data.df = m0.df →
       (∀ r ∈ [Reg64.r14, .r12, .r13, .r15], reg st.data r = reg m0 r) →
@@ -746,7 +746,7 @@ theorem from0 (hp : Placed code k) (he : Entry rt S σ m0 cs) (hS : 16 ≤ S) {R
 end
 
 /-- **`trim_matches` meets its contract**, with 16 bytes of stack. -/
-theorem trim_spec_parallel [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat} (hS : 16 ≤ S) :
+theorem trim_spec_parallel [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Nat} (hS : 16 ≤ S) :
     TrimSpec trimParallelLabel rt S := by
   rintro σ m0 ⟨h0, hs, ⟨cs, ht, hn⟩, hmap, -⟩
   rw [show Kraken.label! trimParallelLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

@@ -466,7 +466,7 @@ variable [Host] {S F : Nat} {m0 m m1 : MachineData} {Ws Rs : List Blk} {ret : Bi
 /-- **A walk** from `st`, by its leaves: what each keeps of memory. -/
 theorem wstep {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i j : Nat}
     {sizes ro : List Nat} {regs : List (Reg64 × Sym)} {labs : List (Label × Nat)} {kn : List Write}
-    {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)} {lv : List Leaf} (hp : Placed code k)
+    {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i (wst sizes ro regs labs kn al bd) = some lv) {st : MachineState}
     (hwf : (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec).WFRo) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true) (hro : ro = List.range' (Ws.length + 1) Rs.length)

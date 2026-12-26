@@ -22,12 +22,12 @@ public section
 variable [Host] {rt : Runtime} {k1 k2 k3 k4 k5 : Nat}
 
 /-- **`Components::as_path`.** -/
-theorem asPath_all (h1 : Placed PathParseBack.code k1) (h2 : Placed PathAsPath.code k2) : AsPathSpec rt 200 :=
+theorem asPath_all (h1 : NativeRustcX64.Placed PathParseBack.code k1) (h2 : NativeRustcX64.Placed PathAsPath.code k2) : AsPathSpec rt 200 :=
   AsPath.asPath_spec (AsPath.asPath_mem (S0 := 8) h2 (Parse.parse_spec h1 (Nat.le_refl 8)) (by decide))
 
 /-- **`PathBuf::pop`.** -/
-theorem pop_all (h1 : Placed PathParseBack.code k1) (h2 : Placed PathAsPath.code k2) (h3 : Placed PathNextBack.code k3)
-    (h4 : Placed OsStrBoundary.code k4) (h5 : Placed PathBufPop.code k5)
+theorem pop_all (h1 : NativeRustcX64.Placed PathParseBack.code k1) (h2 : NativeRustcX64.Placed PathAsPath.code k2) (h3 : NativeRustcX64.Placed PathNextBack.code k3)
+    (h4 : NativeRustcX64.Placed OsStrBoundary.code k4) (h5 : NativeRustcX64.Placed PathBufPop.code k5)
     (hU : ProverX64V3Clmul.Shim.Start.FromUtf8Spec 24) : PopSpec rt 376 :=
   have hp := Parse.parse_spec h1 (Nat.le_refl 8)
   Pop.pop_spec (S0 := 200) h5 (Next.next_spec (S0 := 8) h3 hp (by decide)) (AsPath.asPath_mem (S0 := 8) h2 hp (by decide))

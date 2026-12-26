@@ -150,7 +150,7 @@ section
 variable [Host] {S S0 k : Nat} {p q : BitVec 64} {n len F R : Nat} {m0 : MachineData}
 
 /-- **The return**, the part of the path that is left. -/
-theorem at128 (hp : Placed code k) (hs : StackOk m0 S) (hS : 192 ≤ S) {st : MachineState}
+theorem at128 (hp : NativeRustcX64.Placed code k) (hs : StackOk m0 S) (hS : 192 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 128)) (h : St S p n m0 q len st.data) :
     Eventually (step1 Host.exe) (Goal S p n m0) st := by
   refine h.i.walk hp (fn hs hS) [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w128 0 [] (by decide)
@@ -246,7 +246,7 @@ theorem parse_call (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S)
     exact h6
 
 /-- **The loop of a path with a root before its front.** -/
-theorem at88 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
+theorem at88 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (hl : ∀ len, lbe F R len (bts m0.dmem q) = 1) (len : Nat) : ∀ st : MachineState, 1 < len →
       st.pc = Host.addrOf (k + 88) → Lp S p n F R m0 q len st.data → (reg st.data .r13).toNat = 1 →
       Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -322,7 +322,7 @@ theorem at88 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 
   · exact at128 hp hs hS' hpc3 (hS3 _ hm rfl rfl rfl rfl)
 
 /-- **The loop of a path whose front is past the root.** -/
-theorem at109 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
+theorem at109 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (hl : ∀ len, lbe F R len (bts m0.dmem q) = 0) (len : Nat) : ∀ st : MachineState, 0 < len →
       st.pc = Host.addrOf (k + 109) → Lp S p n F R m0 q len st.data → (reg st.data .r13).toNat = 0 →
       Eventually (step1 Host.exe) (Goal S p n m0) st := by
@@ -400,7 +400,7 @@ theorem at109 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS :
 /-! ### The loop of a path without a root -/
 
 /-- **The call and its answer**, `IH` the loop for a shorter path. -/
-theorem at175 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
+theorem at175 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hb : lbe F 0 len (bts m0.dmem q) < len)
     (IH : ∀ len' < len, ∀ st : MachineState, 0 < len' → st.pc = Host.addrOf (k + 147) →
       Lp S p n F 0 m0 q len' st.data → Eventually (step1 Host.exe) (Goal S p n m0) st)
@@ -473,7 +473,7 @@ theorem at175 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS :
     rw [show reg st3.data .rax = _ from hm.regs .rax _ rfl, vd, h7]
 
 /-- The end of the loop on an empty path. -/
-theorem at172_empty (hp : Placed code k) (hs : StackOk m0 S) (hS : 192 ≤ S) (st : MachineState)
+theorem at172_empty (hp : NativeRustcX64.Placed code k) (hs : StackOk m0 S) (hS : 192 ≤ S) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + 172)) (h : St S p n m0 q 0 st.data) (hax : (reg st.data .rax).toNat = 0) :
     Eventually (step1 Host.exe) (Goal S p n m0) st := by
   refine h.i.walk hp (fn hs hS) [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w172 0 [] (by decide)
@@ -487,7 +487,7 @@ theorem at172_empty (hp : Placed code k) (hs : StackOk m0 S) (hS : 192 ≤ S) (s
   · exact absurd (Nat.le_refl 0) (of_decide_eq_false (e0.symm.trans hc.1))
 
 /-- **The loop**: the test of a first `.`, then the call. -/
-theorem at147 (hp : Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
+theorem at147 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hF : F < 2) (len : Nat) : ∀ st : MachineState, 0 < len → st.pc = Host.addrOf (k + 147) →
       Lp S p n F 0 m0 q len st.data → Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS

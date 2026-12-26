@@ -104,7 +104,7 @@ variable [Host] {rt : Runtime} {S S' k N : Nat} {σ0 σ : RtState} {tb : BitVec 
   {xs ex : List (Nat × BitVec 64)} {cap p c q len : BitVec 64} {st : MachineState}
 
 /-- **After the old block is freed**, from directive `447`: the new cgroup in R12 and R13. -/
-theorem e447_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {q2 k2 : BitVec 64}
+theorem e447_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {q2 k2 : BitVec 64}
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat ++ bufBlk q2 k2.toNat) [(112, cap), (120, p)] st.data)
     (hr : Rest cap p N st.data) (h12 : reg st.data .r12 = q2) (h13 : reg st.data .r13 = k2) (hk : k2 ≠ noCg)
     (hpc : st.pc = Host.addrOf (k + 447)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
@@ -134,7 +134,7 @@ theorem e447_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
 
 /-- **The new cgroup**, from directive `442`: its block at R12, its length in R13; the old one's block is freed if DL is
 set. -/
-theorem e442_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e442_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {q2 k2 : BitVec 64}
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk q2 k2.toNat ++ (bufBlk p cap.toNat ++ cgB c q)) (xs ++ base cap p q len)
       st.data)
@@ -171,7 +171,7 @@ theorem e442_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 
       g1
 
 /-- **`memcpy`'s return**, `432`: the flag is reloaded. -/
-theorem e432_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e432_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {q2 k2 f : BitVec 64} (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk q2 k2.toNat ++ (bufBlk p cap.toNat ++ cgB c q))
       ([(64, f)] ++ base cap p q len) st.data)
     (hr : Rest cap p N st.data) (h12 : reg st.data .r12 = q2) (h13 : reg st.data .r13 = k2) (hk : k2 ≠ noCg)
@@ -196,7 +196,7 @@ theorem e432_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 
   exact hf
 
 /-- **The path's copy**, from directive `414`: `k` bytes at RCX. -/
-theorem e414_run (hp : Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpec rt S') (hcp : MemcpySpec S')
+theorem e414_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpec rt S') (hcp : MemcpySpec S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hF : Fs rt S σ0 tb R m0 N xs cap p c q len st.data)
     (hf : Flag c (reg st.data .rdx)) {o kk : Nat} (hcx : reg st.data .rcx = p + BitVec.ofNat 64 o)
     (h13 : (reg st.data .r13).toNat = kk) (hle : o + kk ≤ cap.toNat) (hpc : st.pc = Host.addrOf (k + 414)) :
@@ -281,7 +281,7 @@ theorem e414_run (hp : Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpe
         exact hC4
 
 /-- **No cgroup yet**, from directive `409`: a line of version 2 gives one. -/
-theorem e409_run (hp : Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpec rt S') (hcp : MemcpySpec S')
+theorem e409_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpec rt S') (hcp : MemcpySpec S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hF : Fs rt S σ0 tb R m0 N xs cap p noCg q len st.data)
     {o kk : Nat} (hcx : reg st.data .rcx = p + BitVec.ofNat 64 o) (h13 : (reg st.data .r13).toNat = kk)
     (hle : o + kk ≤ cap.toNat) (hpc : st.pc = Host.addrOf (k + 409)) :
@@ -298,7 +298,7 @@ theorem e409_run (hp : Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpe
     exact fun h0 ↦ absurd (show byteOf (BitVec.ofNat 64 0) 0 = 0 by decide) h0
 
 /-- **The controller `cpu` is named**, from directive `392`: a line of version 1. -/
-theorem e392_run (hp : Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpec rt S') (hcp : MemcpySpec S')
+theorem e392_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal : RustAllocSpec rt S') (hcp : MemcpySpec S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) {a kk : BitVec 64}
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o : Nat} (ha : a = p + BitVec.ofNat 64 o)
     (hle : o + kk.toNat ≤ cap.toNat) (hpc : st.pc = Host.addrOf (k + 392)) :

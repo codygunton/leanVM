@@ -32,7 +32,8 @@ variable [Kraken.Labels] {rt : Runtime} {S S' F d : Nat} {σ0 σ σ' : RtState} 
 theorem eff_hold (h : Eff rt S' σ σ' G [] [] m m1) (hG : ∀ p, G p → InBlks L p) : Eff rt S' σ σ' NoG L L m m1 := by
   refine ⟨rtPost_mono h.post fun p hp ↦ hp.elim (fun h ↦ .inr (hG p h)) fun h ↦ absurd h not_inBlks_nil,
     fun p hp ↦ (h.own p hp).imp id fun h ↦ h.imp id fun h ↦ absurd h not_inBlks_nil, fun R hR ↦ ?_,
-    fun b hb p hp ↦ .inr (.inr ⟨b, hb, hp⟩), h.hole, h.df⟩
+    fun b hb p hp ↦ .inr (.inr ⟨b, hb, hp⟩), h.hole, h.df,
+    fun b hb ↦ (h.new b hb).imp id fun hn p hp ↦ (hn p hp).imp id fun h ↦ h.imp id fun h ↦ absurd h not_inBlks_nil⟩
   obtain ⟨lk, hlk⟩ := h.live σ.live (.refl _)
   refine ⟨lk, hlk.trans ?_⟩
   rw [List.nil_append]
@@ -130,7 +131,7 @@ theorem St.errnoC (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx
 
 /-- **`is_interrupted`**: AL says whether EDI is `EINTR`; nothing else changes. -/
 theorem St.intrC {ki : Nat} (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data)
-    (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (c : Ctx rt S F σ0 tb take R gs m0)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (c : Ctx rt S F σ0 tb take R gs m0)
     (hpc : st.pc = Kraken.label! hrkIsInterrupted ∧ retOf st.data = Host.addrOf (k + j)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
         St rt S F σ0 take R gs m0 8 σ L ex ws st'.data) ∧

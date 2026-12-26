@@ -51,7 +51,7 @@ theorem low_sext (x : BitVec 64) :
     show i < 64 by omega, ite_true]
 
 /-- **`is_interrupted`**: AL is whether EDI is `EINTR`; it changes no memory and no other register but the flags. -/
-theorem intr_ok [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code k) {st : MachineState}
+theorem intr_ok [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code k) {st : MachineState}
     (hpc : st.pc = Kraken.label! hrkIsInterrupted) (hs : StackOk st.data 0) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → st'.data.dmem = st.data.dmem →
       (∀ r, r ≠ .rsp → r ≠ .rax → reg st'.data r = reg st.data r) → st'.data.df = st.data.df →

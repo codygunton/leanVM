@@ -124,7 +124,7 @@ theorem Ins.low {b : Nat} (h : Ins m b) (he : Entry rt S σ0 m0) (hM : Body rt S
     (he.stat_ok (hs i hi)).2.2 (he.scr (low_scratch he.rt.1.1 hl))⟩
 
 /-- **The jump on `errno`**, through the table `t`, region `r`. -/
-theorem jump (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) {j r : Nat} {t : Label} {tg : Nat → Label}
+theorem jump (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {j r : Nat} {t : Label} {tg : Nat → Label}
     {S1 : SState} (hw : run code jumpTargets [] j jumpS = some [⟨[], S1, .jmpAt (jumpT t r)⟩])
     (hmem : writesWithin S1 [(0, 0, 64)] = true) (hsp : S1.reg .rsp = some (.ptr 0 8))
     (hbp : S1.reg .rbp = some (.ptr 0 104)) (h15 : S1.reg .r15 = some (.reg .r15))
@@ -191,7 +191,7 @@ structure Arm (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : N
     tg i = ".LLinuxHashmapRandomKeys_10"
 
 /-- `EINVAL` from a clear flag panics, from a set one clears it. -/
-theorem inval_step (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) {j h : Nat} {Sa Sb : SState}
+theorem inval_step (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {j h : Nat} {Sa Sb : SState}
     (ha : run code jumpTargets [h, 168] j (cut 0 (body ++ [(.r15, .lit 0)]) [] []) = some [⟨[], Sa, .at 168⟩])
     (hb : run code jumpTargets [h, 168] j (cut 0 (body ++ [(.r15, .lit 1)]) [] []) = some [⟨[], Sb, .at h⟩])
     (hma : writesWithin Sa [(0, 0, 64)] = true) (hmb : Sb.mem = [⟨2, 0, 1, .lit 0⟩])
@@ -232,7 +232,7 @@ theorem inval_step (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k
       (fun v hv ↦ h1.1.regs .rcx v hv) rfl ⟨by decide, hw⟩
 
 /-- The targets of the first jump. -/
-theorem arm_lib (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) : Arm rt S σ0 m0 k (Found m0) hrkJump where
+theorem arm_lib (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) : Arm rt S σ0 m0 k (Found m0) hrkJump where
   intr σ st hpc hM hg cont := by
     have hpc' : st.pc = Host.addrOf (k + 48) := hpc.trans (hp.label (j := 48) rfl)
     refine mwalk he hS hp hM.toBody none (fun _ h ↦ nomatch h) w48 0 [(0, 0, 64)] rfl rfl hpc' (body_ok hM.toBody)
@@ -258,7 +258,7 @@ theorem arm_lib (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) :
       · exact .inr (.inr rfl)
 
 /-- The targets of the second jump. -/
-theorem arm_sys (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) :
+theorem arm_sys (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) :
     Arm rt S σ0 m0 k (Weak m0) hrkJumpSys where
   intr σ st hpc hM hg cont :=
     cont st (.inr (.inr ⟨hpc.trans (hp.label (j := 54) rfl), hg⟩)) hM (fun _ _ ↦ rfl)
@@ -277,7 +277,7 @@ theorem arm_sys (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) :
       · exact .inr (.inr rfl)
 
 /-- The way to `/dev/urandom` after `ENOSYS` or `EPERM`, which `getrandom` returns where it does not exist. -/
-theorem to_urandom (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k) {st : MachineState}
+theorem to_urandom (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 102)) (hM : Mid rt S σ0 m0 σ st.data) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st'.data → SameR st.data st'.data →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
@@ -295,7 +295,7 @@ theorem to_urandom (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : Placed code k
   exact cont st1 h.2.2 hM1 ⟨h.1.regs .rbx _ rfl, h.1.regs .r12 _ rfl, h.1.regs .r14 _ rfl⟩
 
 /-- **After a call of `getrandom` or of the system call** at `st`, its count `CountOk`, the flag `b` in R15. -/
-theorem after_call (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k) (hE : ErrnoLocationSpec rt S0 e)
+theorem after_call (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hE : ErrnoLocationSpec rt S0 e)
     {i c j r : Nat} {t : Label} {tg : Nat → Label} {S1 : SState}
     {P : BitVec 64 → Prop} (hP : ∀ g, P g → Weak m0 g)
     (hwc : run code jumpTargets [17, 182] i (cut 0 body [] []) = some (callLeaves c))
@@ -439,7 +439,7 @@ def Again (R : Retries rt) (σ : RtState) (m : MachineData) (σ' : RtState) (m' 
   ∀ n, R.Left σ m.dmem n → ∃ n' < n, R.Left σ' m'.dmem n'
 
 /-- **The C library's `getrandom`**, from its head after the test of its address. -/
-theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k) (hL : HrkLibc R S0 e)
+theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : HrkLibc R S0 e)
     (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 20)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
@@ -499,7 +499,7 @@ theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k)
       (h.1.regs .r14 _ rfl) (h.1.regs .rsi _ rfl) (h.1.regs .rdi _ rfl) (h.1.regs .r12 _ rfl) (h.1.regs .r15 _ rfl)
 
 /-- **The system call**, from its loop's head. -/
-theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k) (hL : HrkLibc R S0 e)
+theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : HrkLibc R S0 e)
     (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 54)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
@@ -552,7 +552,7 @@ theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k)
       (h.1.regs .r15 _ rfl)
 
 /-- **One turn**, from a head. -/
-theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k) (hL : HrkLibc R S0 e)
+theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : HrkLibc R S0 e)
     (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st)
     {st : MachineState} (hl : Loop m0 k st) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data) {b : Nat}
@@ -589,7 +589,7 @@ theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code
   · exact at54 he hS hp hL hrest hpc hM hB hg hins H
 
 /-- **The `getrandom` loops**, `a` bounding the bytes left plus the flag and `n` the retried results. -/
-theorem rand_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : Placed code k) (hL : HrkLibc R S0 e)
+theorem rand_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : HrkLibc R S0 e)
     (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st) (a : Nat) :
     ∀ (n : Nat) (σ : RtState) (st : MachineState) (b : Nat), (reg st.data .rbx).toNat + b = a →

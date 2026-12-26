@@ -189,7 +189,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {P : Pm} {i : Nat} {st : MachineState}
 
 /-- **The path**, from `2391`. -/
-theorem e2391_run (hp : Placed code k) (hfm : CpuFormatSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2391_run (hp : NativeRustcX64.Placed code k) (hfm : CpuFormatSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2402) ∧ ∃ c p l : BitVec 64, c.toNat ≠ 0 ∧
@@ -270,7 +270,7 @@ theorem e2391_run (hp : Placed code k) (hfm : CpuFormatSpec rt S') (he : Ent rt 
     (x := BitVec.ofNat 64 c) (by rw [ec]; exact w1)
 
 /-- **The file is read**, from `2402`. -/
-theorem e2402_run (hp : Placed code k) (hrs : ReadStrSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2402_run (hp : NativeRustcX64.Placed code k) (hrs : ReadStrSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {c p l : BitVec 64} (hl : l.toNat ≤ c.toNat)
     (h : Cp rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st.data)
     (hpc : st.pc = Host.addrOf (k + 2402)) :
@@ -338,7 +338,7 @@ theorem e2402_run (hp : Placed code k) (hrs : ReadStrSpec rt S' tb) (he : Ent rt
         (x := BitVec.ofNat 64 c') (by rw [ec]; exact w1)
 
 /-- **The path is freed**, from `2407`. -/
-theorem e2407_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2407_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {c p l : BitVec 64} (hc : c.toNat ≠ 0) (h15 : reg st.data .r15 = p)
     (h : Rr rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st.data)
     (hpc : st.pc = Host.addrOf (k + 2407)) :
@@ -402,7 +402,7 @@ theorem e2407_run (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0
       exact List.perm_append_comm_assoc _ _ _
 
 /-- **The file's text is trimmed**, from `2411`; an error is dropped. -/
-theorem e2411_run (hp : Placed code k) (htr : TrimSpec trimParallelLabel rt S') (he : Ent rt S σ0 tb m0)
+theorem e2411_run (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParallelLabel rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : Rr rt S σ0 tb R m0 P i [] [] st.data) (hpc : st.pc = Host.addrOf (k + 2411)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 2387) ∧ Cp rt S σ0 tb R m0 P i [] [] st'.data) ∨
@@ -466,7 +466,7 @@ theorem e2411_run (hp : Placed code k) (htr : TrimSpec trimParallelLabel rt S') 
       (hk.next (leaf_regs h1 _ (by decide +kernel))).call ef.post.1.1⟩, j, g3, Nat.le_trans g4 hl'⟩))
 
 /-- **The allocation's failure**, from `2596`. -/
-theorem e2596_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {σ : RtState} {ctrl : BitVec 64}
+theorem e2596_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {σ : RtState} {ctrl : BitVec 64}
     {t : SetTab} {Lx : List Blk} (h : Hs rt S σ0 tb R m0 8 σ ctrl t Lx [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2596)) : Eventually (step1 Host.exe) AtStop st :=
   h.step (j := 2601) (ex' := []) hp w2596 he hS [] hpc (by decide +kernel) rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h)
@@ -474,7 +474,7 @@ theorem e2596_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     (by decide +kernel) ⟨fun st1 h1 ↦ .done _ ⟨_, by simp [stopEntries], h1.pc.1⟩, trivial⟩
 
 /-- **The key's block and its copy**, from `2420`: `n` bytes of the file's string. -/
-theorem e2420_run (hp : Placed code k) (hal : RustAllocSpec rt S') (hmc : MemcpySpec S') (he : Ent rt S σ0 tb m0)
+theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S') (hmc : MemcpySpec S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) {c' p' : BitVec 64}
     (h : Cp rt S σ0 tb R m0 P i (bufBlk p' c'.toNat) [(16, c'), (248, p')] st.data) {j : Nat}
     (hax : reg st.data .rax = p' + BitVec.ofNat 64 j) (hj : j + (reg st.data .rdx).toNat ≤ c'.toNat)

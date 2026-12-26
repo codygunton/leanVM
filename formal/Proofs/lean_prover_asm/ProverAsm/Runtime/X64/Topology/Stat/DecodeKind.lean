@@ -85,7 +85,7 @@ theorem idx_lt {env : Env} {m : MachineData} (h : outS.eval env = false)
 end
 
 /-- **`decode_error_kind` meets its contract**, with no stack of its own. -/
-theorem decode_kind_spec [Host] {k S : Nat} (hp : Placed code k) : DecodeKindSpec S := by
+theorem decode_kind_spec [Host] {k S : Nat} (hp : NativeRustcX64.Placed code k) : DecodeKindSpec S := by
   rintro m0 ⟨hst, hdf, hmap, hnw⟩
   rw [show Kraken.label! decodeKindLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have hr0 : WordAt m0.dmem (rspOf m0 + BitVec.ofNat 64 0) 8 (retOf m0).toBitVec.toNat := by

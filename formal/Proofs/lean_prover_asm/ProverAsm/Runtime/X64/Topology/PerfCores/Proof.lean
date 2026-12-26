@@ -51,7 +51,7 @@ theorem siblings_start {sp sc cnt c0 k0 k1 cap q : BitVec 64} (hpc : st.pc = Hos
 
 /-- **The end**: the CPUs' list, the set and the status are freed; the count is the lesser of the set's and the
 CPUs'. -/
-theorem set_end (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem set_end (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hR : σ0.live.Perm ([] ++ R)) {sp sc cnt cap q : BitVec 64} (hpc : st.pc = Host.addrOf (k + 2605))
     (h : SetHeld rt S σ0 tb R m0 (wordsBlk q cap.toNat ++ bufBlk sp sc.toNat) [(56, sp), (64, cnt), (104, sc)] st.data)
     (hc : CountOk cnt) (hbx : reg st.data .rbx = q) (h13 : reg st.data .r13 = cap) :
@@ -102,7 +102,7 @@ theorem set_end (hp : Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 t
       (ms _ (by decide +kernel)) ks hC3 hR hc.1 hc.2 g3
 
 /-- **The CPU list and what follows**, from its first part. -/
-theorem list_end (hp : Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsizeSpec rt S') (hs : Segments rt S k tb)
+theorem list_end (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsizeSpec rt S') (hs : Segments rt S k tb)
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hR : σ0.live.Perm ([] ++ R))
     {sp sc cnt c0 k0 k1 A : BitVec 64} {n : Nat} (hc : CountOk cnt)
     (h : AtPart rt S k σ0 tb R m0 (listW sp cnt sc c0 0#64 0#64 0#64 k0 k1) (bufBlk sp sc.toNat) A n 0 st) :
@@ -125,7 +125,7 @@ theorem list_end (hp : Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsize
   · exact .done _ (.inr h1)
 
 /-- **From the count**, at `637`. -/
-theorem count_end' (hp : Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsizeSpec rt S') (hs : Segments rt S k tb)
+theorem count_end' (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsizeSpec rt S') (hs : Segments rt S k tb)
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hR : σ0.live.Perm ([] ++ R)) (h : Counted rt S k σ0 tb R m0 st) :
     Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
   refine Eventually.bind (hs.status σ0 R m0 he hR st h) fun st1 h1 ↦ ?_
@@ -141,7 +141,7 @@ theorem count_end' (hp : Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsi
 end
 
 /-- **`perf_cores`, from its segments.** -/
-theorem perf_cores_of_segments [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitVec 64} (hp : Placed code k)
+theorem perf_cores_of_segments [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitVec 64} (hp : NativeRustcX64.Placed code k)
     (hfr : FreeSpec rt S') (hcl : CloseSpec rt S') (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (hre : ReserveUsizeSpec rt S') (hS : fsz + S' ≤ S) (hs : Segments rt S k tb) :
     PerfCoresSpec rt S tb := by

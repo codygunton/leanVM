@@ -123,10 +123,10 @@ theorem init_back (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hM : Mid rt S 
     exact ⟨⟨a, ha, key (la hrkAvail, 1) (by simp) a h4⟩, ⟨b, hb, key (la hrkInsecure, 1) (by simp) b h5⟩, .inr (hdv h0)⟩
 
 /-- **`/dev/urandom`**: the file opened if it is not, then read. -/
-theorem urandom (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hp : Placed code k)
-    (hpn : Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
+theorem urandom (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
     (hO : OnceCallStateSpec rt (544 + S0)) (σ : RtState) (st : MachineState) (hpc : st.pc = Host.addrOf (k + 112))
     (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0 k) st := by
@@ -227,10 +227,10 @@ theorem entry_mid (he : Entry rt S σ0 m0) (hS : 112 ≤ S) {m1 : MachineData} {
     omega
 
 /-- **`hashmap_random_keys`**, from its entry. -/
-theorem main_ok (hS : 832 + S0 ≤ S) (hp : Placed code k)
-    (hpn : Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
+theorem main_ok (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+    (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
     (hO : OnceCallStateSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
     (he : Entry rt S σ0 st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 st.data k) st := by
   have hS1 : 112 ≤ S := by omega
@@ -281,10 +281,10 @@ variable [Host] {rt : Runtime} {R : Retries rt} {S S0 : Nat} {e : BitVec 64} {k 
 /-- **`hashmap_random_keys` from its pinned code**: from its entry state (`HashmapRandomKeysSpec`'s) it returns as
 `HrkPost` says, or is at one of its two real stops. -/
 theorem hashmap_random_keys_spec (hS : 832 + S0 ≤ S)
-    (hp : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
-    (hpn : Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
+    (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : HrkLibc R S0 e)
     (hO : OnceCallStateSpec rt (544 + S0)) : ∀ σ, SpecOr (Stopped k) (Kraken.label! hashmapRandomKeysLabel)
       (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ HrkStatics S σ m ∧ RandomInit S σ m) (HrkPost rt S σ) :=
   fun _ m ⟨h1, h2, h3, h4⟩ ↦
@@ -293,10 +293,10 @@ theorem hashmap_random_keys_spec (hS : 832 + S0 ≤ S)
 /-- **`HashmapRandomKeysSpec`**, `Once::call` placed at `kc`: the contracts of the C library's functions (`HrkLibc`)
 are what is left of it. -/
 theorem hashmapRandomKeysSpec (hS : 832 + S0 ≤ S)
-    (hp : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
-    (hpn : Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
-    (hpo : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
+    (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkLibc R S0 e) : HashmapRandomKeysSpec rt S := fun σ m hm ↦
   (hashmap_random_keys_spec hS hp hpn hpd hpo hpi hL (OnceWalk.onceCallState_spec hpc) σ m hm).mono fun _ h ↦
     h.imp id fun h ↦ h.elim (fun h ↦ ⟨panicFmtLabel, by simp [stopEntries, panicFmtLabel], h.1⟩)

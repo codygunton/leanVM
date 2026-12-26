@@ -172,7 +172,7 @@ theorem last_iff {r t i : Nat} (ht : t ≤ 4) (hi : i ≤ 4) (hr : r = i) :
   rcases h1 with rfl | rfl | rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- **The loop**, `d` lengths left after this one. -/
-theorem at39 (hp : Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (hS : 80 + S0 ≤ S) (hx : x ≤ n) (t : Nat)
+theorem at39 (hp : NativeRustcX64.Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (hS : 80 + S0 ≤ S) (hx : x ≤ n) (t : Nat)
     (d : Nat) : ∀ i (st : MachineState), i + d = t → st.pc = Host.addrOf (k + 39) → At39 S p x m0 t i st.data →
       Eventually (step1 Host.exe) (Goal S m0) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
@@ -253,7 +253,7 @@ theorem first_start (p : BitVec 64) {x : Nat} (h : 2 ≤ x) :
   bv_omega
 
 /-- **After the first call.** -/
-theorem at22 (hp : Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (hS : 80 + S0 ≤ S) (hx : x ≤ n)
+theorem at22 (hp : NativeRustcX64.Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (hS : 80 + S0 ≤ S) (hx : x ≤ n)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 22)) (h : St S m0 st.data) (hbx : reg st.data .rbx = p)
     (h14 : (reg st.data .r14).toNat = x) : Eventually (step1 Host.exe) (Goal S m0) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
@@ -307,7 +307,7 @@ theorem at22 (hp : Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (h
       tx := by omega }
 
 /-- **The function's run.** -/
-theorem run_ok (hp : Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (hS : 80 + S0 ≤ S) :
+theorem run_ok (hp : NativeRustcX64.Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) (hS : 80 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   have F0 := fn0 hP.stk hS'
@@ -358,7 +358,7 @@ theorem run_ok (hp : Placed code k) (hU : Utf8Mem S0) (hP : SlowPre S p n x m0) 
       (by decide) hpc1)
 
 /-- **`slow_path` meets its contract.** -/
-theorem slow_spec (hp : Placed code k) (hU : Utf8Mem S0) (hS : 80 + S0 ≤ S) : SlowPathSpec S := by
+theorem slow_spec (hp : NativeRustcX64.Placed code k) (hU : Utf8Mem S0) (hS : 80 + S0 ≤ S) : SlowPathSpec S := by
   intro p n x m0 hP
   rw [show Kraken.label! slowPathLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   exact run_ok hp hU hP hS

@@ -505,7 +505,7 @@ section
 variable [Host] {S f lo k i : Nat} {rs : List (Nat × Reg64)} {kp : List Reg64} {m0 : MachineData} {st : MachineState}
 
 /-- **A walk of the frame's own memory**, one goal per leaf. -/
-theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
+theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : NativeRustcX64.Placed code k)
     (F : Fn S f lo NoG rs m0) (hI : In S f NoG rs kp m0 st.data) {l : List (Reg64 × Nat)} (hl : Rg f m0 st.data l)
     {kn : List Write} {lv : List Leaf}
     (hw : run code jt cuts i (cutS [f + 8] [] (l.map fun q ↦ (q.1, Sym.ptr 0 (q.2 : Int))) [] kn) = some lv) (j : Nat)

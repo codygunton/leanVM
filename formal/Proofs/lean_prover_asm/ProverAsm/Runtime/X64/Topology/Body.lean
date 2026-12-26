@@ -41,6 +41,8 @@ structure Body [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (take : List Blk) 
   live : ∃ K, σ.live.Perm (L ++ (K ++ R))
   zone : ∀ p, InBlks L p → Zone σ0 take m0 p
   hole : HoleKept m0 m
+  thr : SameThreads σ0 σ
+  new : ∀ b ∈ σ.live, b ∈ σ0.live ∨ ∀ p, InRange b.1 b.2 p → Zone σ0 take m0 p
 
 end
 
@@ -59,6 +61,8 @@ theorem Body.start (h : RtPre rt S σ0 m0) (hl : σ0.live.Perm (take ++ R)) : Bo
   live := ⟨[], hl⟩
   zone := fun _ h ↦ .inr (.inr h)
   hole := HoleKept.refl m0
+  thr := ⟨rfl, rfl⟩
+  new := fun _ h ↦ .inl h
 
 /-- What a callee may find is what the function may. -/
 theorem Body.up (h : Body rt σ0 take W R m0 σ L m) (ht : ∀ p, InBlks tk p → InBlks L p) (hz : Zone σ tk m p) :
@@ -97,7 +101,9 @@ theorem Body.write (h : Body rt σ0 take W R m0 σ L m) (hW : WrOk σ0 take m0 W
     own := h.own
     live := h.live
     zone := h.zone
-    hole := h.hole.trans (HoleKept.of_sameOutside hs fun p hp ↦ (hown p hp).1) }
+    hole := h.hole.trans (HoleKept.of_sameOutside hs fun p hp ↦ (hown p hp).1)
+    thr := h.thr
+    new := h.new }
 
 /-- A state with the same memory. -/
 theorem Body.congr (h : Body rt σ0 take W R m0 σ L m) (hd : m'.dmem = m.dmem) : Body rt σ0 take W R m0 σ L m' where
@@ -108,14 +114,18 @@ theorem Body.congr (h : Body rt σ0 take W R m0 σ L m) (hd : m'.dmem = m.dmem) 
   live := h.live
   zone := h.zone
   hole := fun p hp hn ↦ by rw [hd]; exact h.hole p hp hn
+  thr := h.thr
+  new := h.new
 
 /-- **A call** that takes the blocks `tk` of `L` and gives `gv`; it writes what the function may write. -/
 theorem Body.call (h : Body rt σ0 take W R m0 σ L m) (e : Eff rt S' σ σ' G tk gv m m') (hL : L.Perm (tk ++ L'))
     (hG : ∀ p, G p ∨ scratch m S' p → W p ∨ InBlks L p) : Body rt σ0 take W R m0 σ' (gv ++ L') m' := by
   have ht : ∀ p, InBlks tk p → InBlks L p := fun p ⟨b, hb, hp⟩ ↦
     ⟨b, hL.mem_iff.mpr (List.mem_append_left _ hb), hp⟩
-  refine ⟨fun p hp ↦ e.post.1.2 p (h.kept p hp), ⟨e.post.2.1, e.post.2.2.1, e.post.2.2.2.2.2.1⟩, fun p hp ↦ ?_,
-    fun p hp ↦ h.up ht (e.own p hp), ?_, fun p ⟨b, hb, hp⟩ ↦ ?_, h.hole.trans e.hole⟩
+  refine ⟨fun p hp ↦ e.post.1.2 p (h.kept p hp), ⟨e.post.2.1, e.post.2.2.1, e.post.got⟩, fun p hp ↦ ?_,
+    fun p hp ↦ h.up ht (e.own p hp), ?_, fun p ⟨b, hb, hp⟩ ↦ ?_, h.hole.trans e.hole,
+    ⟨e.post.threads.1.trans h.thr.1, e.post.threads.2.trans h.thr.2⟩,
+    fun b hb ↦ (e.new b hb).elim (h.new b) fun hn ↦ .inr fun p hp ↦ h.up ht (hn p hp)⟩
   · refine (e.post.2.2.2.1 p fun h' ↦ hp ?_).trans (h.same p hp)
     have hgo : G p ∨ scratch m S' p → Zone σ0 take m0 p ∨ W p := fun hg ↦
       (hG p hg).elim .inr fun hb ↦ .inl (h.zone p hb)
@@ -150,6 +160,8 @@ theorem Body.leak (h : Body rt σ0 take W R m0 σ L m) (hL : L.Perm (tk ++ L')) 
     exact List.perm_append_comm_assoc tk L' (K ++ R)
   zone := fun p ⟨b, hb, hp⟩ ↦ h.zone p ⟨b, hL.mem_iff.mpr (List.mem_append_right _ hb), hp⟩
   hole := h.hole
+  thr := h.thr
+  new := h.new
 
 /-- **The bytes a function writes**: its stack and its out bytes `o`. -/
 theorem WrOk.of (h0 : CallOk rt S σ0 take m0) (ho : OutOk σ0 S m0 a n)
@@ -280,8 +292,8 @@ theorem Body.frame (h : Body rt σ0 take W R m0 σ L m) (h0 : RtPre rt S σ0 m0)
 theorem Body.eff (h : Body rt σ0 take W R m0 σ L m) (hl : σ0.live.Perm (take ++ R)) (hL : L.Perm give)
     (hW : ∀ p, W p → scratch m0 S p ∨ G p) (hs : ∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r)
     (hd : m.df = false) : Eff rt S σ0 σ G take give m0 m := by
-  refine ⟨⟨⟨hs, h.kept⟩, h.at_.1, h.at_.2.1, fun p hp ↦ h.same p fun h' ↦ hp ?_, fun p hp ↦ ?_, h.at_.2.2⟩, h.own,
-    fun R' hR ↦ ?_, fun b hb p hp ↦ h.zone p ⟨b, hL.mem_iff.mpr hb, hp⟩, h.hole, hd⟩
+  refine ⟨⟨⟨hs, h.kept⟩, h.at_.1, h.at_.2.1, fun p hp ↦ h.same p fun h' ↦ hp ?_, fun p hp ↦ ?_, h.at_.2.2, h.thr⟩, h.own,
+    fun R' hR ↦ ?_, fun b hb p hp ↦ h.zone p ⟨b, hL.mem_iff.mpr hb, hp⟩, h.hole, hd, h.new⟩
   · rcases h' with (h' | h' | h') | h'
     · exact .inl h'
     · exact .inr (.inr (.inr h'))

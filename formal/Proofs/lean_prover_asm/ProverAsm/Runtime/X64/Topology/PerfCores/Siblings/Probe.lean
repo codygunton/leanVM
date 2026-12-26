@@ -273,7 +273,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
   {P : Pm} {K : Ky} {ctrl : BitVec 64} {t : SetTab} {x N n v : Nat} {st : MachineState}
 
 /-- **The first group**, from `2465`: the hash in R15. -/
-theorem e2465_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t (reg st.data .r15).toNat N)
+theorem e2465_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t (reg st.data .r15).toNat N)
     (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data) (hbx : reg st.data .rbx = K.ks)
     (hbp : reg st.data .rbp = K.l) (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i))
     (hpc : st.pc = Host.addrOf (k + 2465)) :
@@ -383,7 +383,7 @@ theorem e2465_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     exact hcd.2.1
 
 /-- **The next group**, from `2535`. -/
-theorem e2535_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t x N) (hn : n ≤ N)
+theorem e2535_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t x N) (hn : n ≤ N)
     (h : Nx rt S σ0 tb R m0 P K ctrl t x n st.data) (hpc : st.pc = Host.addrOf (k + 2535)) :
     Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
       (st'.pc = Host.addrOf (k + 2535) ∧ n + 1 ≤ N ∧ Nx rt S σ0 tb R m0 P K ctrl t x (n + 1) st'.data) ∨
@@ -496,7 +496,7 @@ theorem e2535_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     exact hcd.2.1
 
 /-- **Another string**, from `2501`: the next byte of the group that is the key's, or the next group. -/
-theorem e2501_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t x N) (hn : n ≤ N)
+theorem e2501_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t x N) (hn : n ≤ N)
     (h : Cd rt S σ0 tb R m0 P K ctrl t x n v st.data) (hpc : st.pc = Host.addrOf (k + 2501)) :
     Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
       (st'.pc = Host.addrOf (k + 2535) ∧ n + 1 ≤ N ∧ Nx rt S σ0 tb R m0 P K ctrl t x (n + 1) st'.data) ∨
@@ -591,7 +591,7 @@ theorem e2501_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     rfl
 
 /-- **A byte that is the key's**, from `2486`: its bucket's string is compared with the key. -/
-theorem e2486_run (hp : Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2486_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h0 : Pr0 t x N) (h : Cd rt S σ0 tb R m0 P K ctrl t x n v st.data)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 t.mask) (hpc : st.pc = Host.addrOf (k + 2486)) :
     Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
@@ -699,7 +699,7 @@ def PI (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk
       μ = (N - n) * 131072 + v ∧ Cd rt S σ0 tb R m0 P K ctrl t x n v st.data)
 
 /-- **The probe**, from `2465`: the key is there, or a bucket for it is found. -/
-theorem probe_run (hp : Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem probe_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hroom : 1 ≤ t.growth) (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data)
     (hbx : reg st.data .rbx = K.ks) (hbp : reg st.data .rbp = K.l)
     (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i)) (hpc : st.pc = Host.addrOf (k + 2465)) :

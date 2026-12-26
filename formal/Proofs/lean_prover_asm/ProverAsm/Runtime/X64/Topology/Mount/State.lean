@@ -345,7 +345,7 @@ ranges it only reads, `lim` its writes, which miss the words `ex'` that are kept
 theorem Fm.stepB {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List (Reg64 × Sym)}
     {labs : List (Label × Nat)} {kn : List Write} {al : List (Sym × Nat × Int)}
     {bd : List (Sym × Nat)}
-    {lv : List Leaf} (hp : Placed code k)
+    {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst sizes ro ((.rsp, .ptr 0 8) :: (.rbp, .ptr 0 648) :: regs) labs kn al bd) =
       some lv) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Fm rt S σ0 R m0 8 σ L ex st.data) (Ws Rs : List Blk) (hpc : st.pc = Host.addrOf (k + i))
@@ -393,7 +393,7 @@ theorem Fm.stepB {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : Lis
 @[inherit_doc Fm.stepB]
 theorem Fm.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List (Reg64 × Sym)}
     {labs : List (Label × Nat)} {kn : List Write} {al : List (Sym × Nat × Int)}
-    {lv : List Leaf} (hp : Placed code k)
+    {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst sizes ro ((.rsp, .ptr 0 8) :: (.rbp, .ptr 0 648) :: regs) labs kn al []) =
       some lv) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Fm rt S σ0 R m0 8 σ L ex st.data) (Ws Rs : List Blk) (hpc : st.pc = Host.addrOf (k + i))
@@ -420,7 +420,7 @@ theorem Fm.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List
 /-- **A walk that writes its frame only**, and reads the ranges `Rs`. -/
 theorem Fm.stepR {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List (Reg64 × Sym)}
     {labs : List (Label × Nat)} {kn : List Write} {al : List (Sym × Nat × Int)}
-    {lv : List Leaf} (hp : Placed code k)
+    {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst sizes ro ((.rsp, .ptr 0 8) :: (.rbp, .ptr 0 648) :: regs) labs kn al []) =
       some lv) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Fm rt S σ0 R m0 8 σ L ex st.data) (Rs : List Blk) (hpc : st.pc = Host.addrOf (k + i))
@@ -445,7 +445,7 @@ theorem Fm.stepR {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : Lis
     (fun _ h ↦ nomatch h) cont
 
 /-- **A walk on the frame only.** -/
-theorem Fm.step0 {cuts : List Nat} {i j : Nat} {lv : List Leaf} (hp : Placed code k)
+theorem Fm.step0 {cuts : List Nat} {i j : Nat} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [664] [] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 648)] [] [] [] []) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hC : Fm rt S σ0 R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i))
     (hj : retsTo j lv = true)
@@ -459,7 +459,7 @@ theorem Fm.step0 {cuts : List Nat} {i j : Nat} {lv : List Leaf} (hp : Placed cod
     trivial lim hlim hlo hsub hms cont
 
 /-- **A walk on the frame that calls through the slot of `l`.** -/
-theorem Fm.stepS {cuts : List Nat} {i j : Nat} {l : Label} {lv : List Leaf} (hp : Placed code k)
+theorem Fm.stepS {cuts : List Nat} {i j : Nat} {l : Label} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [664, 8] [1] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 648)] [(gotLabel l, 1)]
       [⟨1, 0, 8, .label l⟩] [] []) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hC : Fm rt S σ0 R m0 8 σ L ex st.data)
@@ -769,7 +769,7 @@ theorem eff_writes {G : BitVec 64 → Prop} (h : CallPre rt S' σ m) (hs : Saved
 theorem once_eff {G : BitVec 64 → Prop} (h : OncePost rt S' σ G m m1) : ∃ σ', Eff rt S' σ σ' G [] [] m m1 := by
   obtain ⟨⟨σ', h1, h2, h3, h4⟩, h5⟩ := h
   exact ⟨σ', rtPost_mono h1 fun _ h ↦ .inl h, fun p hp ↦ (h2 p hp).imp id .inl,
-    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5⟩
+    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩
 
 /-! ## The open file -/
 
@@ -780,7 +780,7 @@ theorem with_ok (h : CallOk rt S' σ tk m) (hr : M.Rest σ m.dmem fd bs) : CallO
 
 theorem with_eff (h : Eff (M.with fd bs) S' σ σ' G tk gv m m1) :
     Eff rt S' σ σ' G tk gv m m1 ∧ M.Rest σ' m1.dmem fd bs :=
-  ⟨⟨⟨h.post.1, h.post.2.1.1, h.post.2.2⟩, h.own, h.live, h.fresh, h.hole, h.df⟩, h.post.2.1.2⟩
+  ⟨⟨⟨h.post.1, h.post.2.1.1, h.post.2.2⟩, h.own, h.live, h.fresh, h.hole, h.df, h.new⟩, h.post.2.1.2⟩
 
 end
 

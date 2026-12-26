@@ -105,6 +105,8 @@ theorem _root_.ProverAsm.Runtime.Topo.Body.perm {W : BitVec 64 → Prop} {tk L' 
   live := let ⟨K, hK⟩ := h.live; ⟨K, hK.trans (hp.append_right _)⟩
   zone := fun p hq ↦ h.zone p (hq.of_perm hp.symm)
   hole := h.hole
+  thr := h.thr
+  new := h.new
 
 /-- Two blocks the function holds are apart. -/
 theorem blk_apart {W : BitVec 64 → Prop} {tk : List Blk} {x y : Blk} {L' : List Blk}
@@ -283,7 +285,7 @@ variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {ctrl : BitVec 
   {R L : List Blk} {nb : BitVec 64} {b : Nat} {u : SetTab} {l : List Str} {st : MachineState}
 
 /-- **From `free`'s return.** -/
-theorem at401 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) (hR : σ0.live.Perm (setBlk ctrl t ++ R))
+theorem at401 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) (hR : σ0.live.Perm (setBlk ctrl t ++ R))
     (hB : Body rt σ0 (setBlk ctrl t) (Wr S m0) R m0 σ [tabBlk nb b] st.data) (hf : Fr 128 8 [] pu [] m0 st.data)
     (hpost : ∀ m : MachineData, m.dmem = st.data.dmem →
       Eff rt S σ0 σ (InRange (reg m0 .rdi) 32) (setBlk ctrl t) [tabBlk nb b] m0 m → SetRehashPost rt S σ0 ctrl t m0 m)
@@ -300,7 +302,7 @@ theorem at401 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
   exact .done _ (.inl ⟨h1, h2, hpost _ hdm (hB1.eff hR (.refl _) (fun _ h ↦ h) h3 h4)⟩)
 
 /-- **The old block goes back to `free`.** -/
-theorem free_end (hp : Placed code k) (hfree : FreeSpec rt S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
+theorem free_end (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (hR : σ0.live.Perm (setBlk ctrl t ++ R)) (h0 : t.mask ≠ 0) (hroom : Room t nb b) (hfill : Filled (b - 1) u l)
     (hall : l.Perm (setStrs t))
     (hB1 : Body rt σ0 (setBlk ctrl t) (Wr S m0) R m0 σ (tabBlk nb b :: setBlk ctrl t) st.data)
@@ -390,7 +392,7 @@ theorem end_size (he : Ent rt S σ0 ctrl t m0) (h0 : t.mask ≠ 0) {m : MachineD
   exact no_wrap he.mask_lt (show ¬ (BitVec.ofNat 64 18446744073709551599).toNat < 25 * 2 ^ 59 by decide) h1
 
 /-- **The end.** -/
-theorem at386 (hp : Placed code k) (hfree : FreeSpec rt S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
+theorem at386 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (hR : σ0.live.Perm (setBlk ctrl t ++ R)) (h : Done rt S σ0 R ctrl t m0 σ nb b u l st.data)
     (hpc : st.pc = Host.addrOf (k + 386)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega

@@ -131,7 +131,7 @@ theorem MemEff.eff [Kraken.Labels] {rt : Runtime} {σ : RtState} (h0 : CallOk rt
       (fun p hp ↦ hp.elim (fun hs ↦ stackOk_mapped hpre.1 (scr_ret hpre.1 hs)) fun hs ↦ (hG p hs).1)
       fun l hl i hi hp ↦ hp.elim (fun hs ↦ hpre.2.2.2.2.2 l hl i hi (scr_ret hpre.1 hs)) (hg l hl i hi)
   exact ⟨hr.post h.saved.1 fun p hp ↦ hp.imp id .inl, fun p hp ↦ .inl hp, fun R hR ↦ ⟨[], hR⟩,
-    fun _ hb ↦ (nomatch hb), hr.hole, h.df⟩
+    fun _ hb ↦ (nomatch hb), hr.hole, h.df, fun _ h ↦ .inl h⟩
 
 theorem out_mono {d d' : DataMem} (h : SameOutside d d' V) (hV : ∀ p, V p → G p) : SameOutside d d' G :=
   fun p hp ↦ h p fun h1 ↦ hp (hV p h1)
@@ -516,7 +516,7 @@ variable [Host] {code : List Directive} {k i : Nat} {jt : List (Nat × Nat)} {cu
 
 /-- **A walk from a state of the body.** Its regions besides the frame are `Os` (written) and `Rs` (read); it writes
 the locals and the ranges `lim`, which are the caller's `G`. -/
-theorem In.walk (hp : Placed code k) (F : Fn S f lo G rs m0) {st : MachineState} (h : In S f G rs kp m0 st.data)
+theorem In.walk (hp : NativeRustcX64.Placed code k) (F : Fn S f lo G rs m0) {st : MachineState} (h : In S f G rs kp m0 st.data)
     (Os Rs : List (BitVec 64 × Nat)) (ho : ∀ r ∈ Os ++ Rs, Off S m0 r.1 r.2 ∧ 0 < r.2)
     (hap : Os.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hx : ∀ w ∈ Os, ∀ r ∈ Rs, Apart w.1 w.2 r.1 r.2)
     {sizes ro : List Nat} {regs : List (Reg64 × Sym)} {als : List (Sym × Nat × Int)} {kn : List Write}

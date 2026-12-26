@@ -116,7 +116,7 @@ theorem twice [Kraken.Labels] {env : Env} {a : Sym} (h : a.eval env ≠ 0#64)
 omit [Host] in
 theorem neg1_ne : neg1 ≠ 0#64 := by decide
 
-variable (hp : Placed code k) (c : Ctx rt S 560 σ0 tb [] R (hd m0) m0)
+variable (hp : NativeRustcX64.Placed code k) (c : Ctx rt S 560 σ0 tb [] R (hd m0) m0)
 include hp c
 
 /-! ## The size of the next read -/
@@ -216,7 +216,7 @@ theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
 /-! ## A read that fails -/
 
 /-- **After a failure**: read again if `errno` is `EINTR`, else the reads end with an error. -/
-theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : Rd rt S σ0 R m0 8 σ P C N M st.data) (h12 : reg st.data .r12 = P + BitVec.ofNat 64 N.toNat)
     (hax : reg st.data .rax = e) (hen : ErrnoOwned σ st.data.dmem e) (hpc : st.pc = Host.addrOf (k + 313))
     (again : ∀ st', st'.pc = Host.addrOf (k + 304) → Rd rt S σ0 R m0 8 σ P C N M st'.data →
@@ -317,7 +317,7 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.R
 /-! ## The read -/
 
 /-- **The read**, by the results that std may still repeat. -/
-theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
       Rd rt S σ0 R m0 8 σ P C N M st.data → reg st.data .r12 = P + BitVec.ofNat 64 N.toNat →
       st.pc = Host.addrOf (k + 304) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -381,7 +381,7 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
 /-! ## The size of the read, and the growth -/
 
 /-- The address and the size, at most `2 ^ 63 - 1`. -/
-theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 296)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w296 hpc 0 (exR P C N M (reg m0 .rdi)) [] [(0, 448, 456)] (hr0 h.st)
@@ -405,7 +405,7 @@ theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
   exact reads hp c D hi more n σ st1 hn h1 h12 hf.pc
 
 /-- The size, at most the next read's. -/
-theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 290)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w290 hpc 0 (exR P C N M (reg m0 .rdi)) [] [(0, 440, 448)] (hr0 h.st)
@@ -422,7 +422,7 @@ theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
     (hf.hm.regs .r14 _ rfl).trans h.r14, p2', by omega⟩ hf.pc
 
 /-- **At least 32 bytes are free.** -/
-theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hfree : 32 ≤ C.toNat - N.toNat)
     (hpc : st.pc = Host.addrOf (k + 274)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨hle, hlt⟩ := h.lt
@@ -478,7 +478,7 @@ theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
     exact at296 hp c D hi more (mk hf rfl rfl rfl rfl (by decide +kernel) (by omega) (by omega)) hf.pc
 
 /-- **The new block**, of `X` bytes at `q`, is the `Vec`'s. -/
-theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) {q X : BitVec 64}
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk q X.toNat) [(504, N), (472, M), (16, q)] [] st.data)
     (hM : M ≠ 0#64) (hX : N.toNat + 32 ≤ X.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (h14 : reg st.data .r14 = N)
@@ -504,7 +504,7 @@ theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.
   rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **The growth succeeded**: the word at `8` is `0`. -/
-theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) {q X : BitVec 64}
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk q X.toNat) [(504, N), (472, M), (16, q)] [] st.data)
     (hw : WordAt st.data.dmem (fr 560 m0 + BitVec.ofNat 64 8) 8 0) (hM : M ≠ 0#64) (hX : N.toNat + 32 ≤ X.toNat)
@@ -522,7 +522,7 @@ theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
     ((hf.hm.regs .r14 _ rfl).trans h14) ((hf.hm.regs .r15 _ rfl).trans h15) hf.pc
 
 /-- **Fewer than 32 bytes free**: the `Vec` grows. AL says whether they are. -/
-theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
     (hal : (reg st.data .rax).setWidth 8 = 0#8 → 32 ≤ C.toNat - N.toNat) (hpc : st.pc = Host.addrOf (k + 245)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -651,7 +651,7 @@ theorem probe (D : Deps Rt S tb e s) {j : Nat}
     hr.imp (fun h ↦ ⟨h.1, h.2.1⟩) id⟩
 
 /-- **One more probe**, when the first allocation is full. -/
-theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 226)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w226 hpc 230 (exL P C N M) [] [(0, 0, 8)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
@@ -722,7 +722,7 @@ theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
 
 /-! ## The rounds -/
 
-theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 216)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have room : ∀ {st1 : MachineState}, reg st1.data .rax = (Sym.bin .merge .W8 (.reg .rax) (.ite (.cmp .ult .W64
@@ -741,7 +741,7 @@ theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Ru
       fun st1 hf ↦ at226 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) hf.pc, trivial⟩
 
 /-- **The rounds end**: each makes the `Vec` longer, and a block has fewer than `2 ^ 63` bytes. -/
-theorem rounds (D : Deps Rt S tb e s) {ki : Nat} (hi : Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
+theorem rounds (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
     ∀ μ σ P C N M (st : MachineState), 2 ^ 63 - N.toNat = μ → Lp rt S σ0 R m0 8 σ P C N M st.data →
       (st.pc = Host.addrOf (k + 216) ∨ st.pc = Host.addrOf (k + 226)) →
         Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by

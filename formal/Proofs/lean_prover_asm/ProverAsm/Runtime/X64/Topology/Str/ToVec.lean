@@ -269,7 +269,7 @@ theorem stop_goal {st : MachineState} {l : Label} (hl : l ∈ stopEntries) (h : 
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := .done _ (.inr ⟨l, hl, h⟩)
 
 /-- **From `memcpy`'s return**: the length, and the function's return. -/
-theorem back22 (hp : Placed code k) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S) {p : BitVec 64}
+theorem back22 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S) {p : BitVec 64}
     (hn : (reg m0 .rdx).toNat ≠ 0) {st : MachineState}
     (hM : Mid rt S σ0 m0 σ [(p, (reg m0 .rdx).toNat)] st.data) (hpc : st.pc = Host.addrOf (k + 22))
     (h0 : WordAt st.data.dmem (reg m0 .rdi) 8 (reg m0 .rdx).toNat)
@@ -337,7 +337,7 @@ theorem back22 (hp : Placed code k) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S
       (hM.body.zone _ ⟨_, List.mem_singleton_self _, inRange_at hb.2.1 hi'⟩)
 
 /-- **From `malloc`'s return**: the stop, or the call of `memcpy`. -/
-theorem back14 (hp : Placed code k) (hcpy : MemcpySpec S0) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S)
+theorem back14 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S)
     (hn : (reg m0 .rdx).toNat ≠ 0) {st : MachineState}
     (hM : Mid rt S σ0 m0 σ (if reg st.data .rax = 0 then [] else [(reg st.data .rax, (reg m0 .rdx).toNat)]) st.data)
     (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -478,7 +478,7 @@ theorem back14 (hp : Placed code k) (hcpy : MemcpySpec S0) (he : Entry rt S σ0 
   · exact (reg2 .r13 rfl).trans ((hm.regs .r13 (.reg .r13) rfl).trans hM.r13)
 
 /-- **The entry**: an empty slice at once, or the call of `malloc`. -/
-theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0) (he : Entry rt S σ0 m0)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0) (he : Entry rt S σ0 m0)
     (hS : 48 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 48 ≤ S := by omega
   have hr0 := he.pre.1.1
@@ -600,7 +600,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S0) (hcpy : Memcpy
   · exact (reg2 .r13 rfl).trans (hm.regs .r13 (.reg .r13) rfl)
 
 /-- **`<[u8]>::to_vec` meets its contract**, with 48 bytes of stack besides its calls' `S0`. -/
-theorem to_vec_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0) (hS : 48 + S0 ≤ S) :
+theorem to_vec_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0) (hS : 48 + S0 ≤ S) :
     ToVecSpec rt S := by
   rintro σ0 m0 ⟨h1, h2, h3⟩
   rw [show Kraken.label! toVecLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

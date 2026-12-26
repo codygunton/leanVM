@@ -126,7 +126,7 @@ theorem byte_zero [Kraken.Labels] {env : Env} {r o : Nat} {x : UInt8}
 
 /-- **The panic of `perf_cores`** (a range of `2 ^ 64` CPUs) is a stop. -/
 theorem e2691_run [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
-    {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState} (hp : Placed code k) (he : Ent rt S σ0 tb m0)
+    {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState} (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + 2691)) :
     Eventually (step1 Host.exe) AtStop st :=
   Cr.step0 (j := 2697) (ex' := []) hp w2691 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)]
@@ -206,7 +206,7 @@ theorem Nxt.eq {m m1 : MachineData} (h : Nxt f pos p n m) (hr : reg m1 .r12 = re
   fun h0 ↦ by rw [hr]; exact h h0
 
 /-- **The part's end**, from directive `1304`: the `Vec`'s length is stored; the next part, or the list's end. -/
-theorem e1304_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws)
+theorem e1304_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws)
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(16, f), (48, pos)] st.data) (hN : Nxt f pos p n st.data)
     (hb : reg st.data .rbx = A) (hpc : st.pc = Host.addrOf (k + 1304)) :
     Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
@@ -243,7 +243,7 @@ theorem e1304_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
       Nat.le_trans (Nat.le_of_eq (congrArg BitVec.toNat (h.hm.regs .rsi _ rfl))) hL.rsi⟩))
 
 /-- **The range into the `Vec`**, from its first word: there is room. -/
-theorem push_part (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws)
+theorem push_part (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws)
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(16, f), (48, pos)] st.data) (hN : Nxt f pos p n st.data)
     (hb : reg st.data .rbx = A) {d : Nat} (hd : (reg st.data .r13).toNat = (reg st.data .rbp).toNat + d)
     (hroom : (reg st.data .rsi).toNat + d < cap.toNat)
@@ -272,7 +272,7 @@ theorem push_part (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
   · exact Eventually.bind (push_last hp hrd hL.rdi rfl (by omega) hpc) fun s1 ⟨hk, hs, h1⟩ ↦ key s1 hk hs (by omega)
 
 /-- After the `Vec` has grown, from directive `1315`. -/
-theorem e1315_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws) {σ : RtState}
+theorem e1315_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws) {σ : RtState}
     {len : BitVec 64} (hC : Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap.toNat ++ Lx)
       ([(88, len), (16, f), (48, pos)] ++ ((72, cap) :: (80, q) :: ws)) st.data)
     (h15 : (reg st.data .r15).toNat = n) (ht : Rd st.data.dmem A n) (hN : Nxt f pos p n st.data)
@@ -306,7 +306,7 @@ theorem e1315_run (hp : Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S
     exact .inr ⟨h.pc, by omega⟩
 
 /-- **Room in the `Vec`**, from directive `1209`: the range is empty, or it fits, or the `Vec` grows. -/
-theorem e1209_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e1209_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hw : IsListW ws)
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(88, reg st.data .rsi), (16, f), (48, pos)] st.data)
     (hN : Nxt f pos p n st.data) (hb : reg st.data .rbx = A) (hpc : st.pc = Host.addrOf (k + 1209)) :
@@ -444,7 +444,7 @@ theorem e1209_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent 
     exact .inl ⟨h.pc, by omega, by rw [show reg s1.data .rax = _ from h.hm.regs .rax _ rfl, hsub, nsub hge]⟩
 
 /-- **The two numbers of a part**, from directive `980`: the part's `e` bytes at RCX. -/
-theorem e980_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e980_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hw : IsListW ws)
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(88, reg st.data .rsi), (16, f), (48, pos)] st.data)
     (hN : Nxt f pos p n st.data) (ha : reg st.data .rax = A) {e : Nat} (hrd : Rd st.data.dmem (reg st.data .rcx) e)
@@ -507,7 +507,7 @@ theorem e980_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent r
       exact hrd1.sub (by omega) (by omega)
 
 /-- **One part**, from directive `871`. -/
-theorem part_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem part_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hw : IsListW ws) (h : AtPart rt S k σ0 tb R m0 ws Lx A n p st) :
     Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   have hS1 : fsz ≤ S := by omega
@@ -594,7 +594,7 @@ theorem part_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent r
 
 /-- **The CPU list**: every part, to `2374` with the `Vec` filled, to `1333` for a part that is no range, or to a stop.
 -/
-theorem list_run (hp : Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem list_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hw : IsListW ws) (h : AtPart rt S k σ0 tb R m0 ws Lx A n p st) :
     Eventually (step1 Host.exe) (ListEnd rt S k σ0 tb R m0 ws Lx) st := by
   refine loop (fun μ s ↦ ∃ p, μ = n - p ∧ p ≤ n ∧ AtPart rt S k σ0 tb R m0 ws Lx A n p s) ?_ ⟨p, rfl, h.2.1, h⟩

@@ -121,7 +121,7 @@ theorem gs_out {q : BitVec 64} (h : Gs (hd m0) q) : InRange (reg m0 .rdi) 24 q �
     exact .inl h
   · exact .inr h
 
-variable (hp : Placed code k) (c : Ctx rt S 560 σ0 tb [] R (hd m0) m0)
+variable (hp : NativeRustcX64.Placed code k) (c : Ctx rt S 560 σ0 tb [] R (hd m0) m0)
 include hp c
 
 /-- **The epilogue.** -/

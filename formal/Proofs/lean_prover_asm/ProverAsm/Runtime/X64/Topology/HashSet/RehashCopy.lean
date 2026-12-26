@@ -113,7 +113,7 @@ variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {ctrl : BitVec 
   {R : List Blk} {nb : BitVec 64} {b G n i : Nat} {u : SetTab} {l : List Str} {st : MachineState}
 
 /-- **The bucket `s` of the new table gets the string of the old bucket `i`.** -/
-theorem at170 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
+theorem at170 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hpr : Pr t b st.data) {s : Nat} (hs : s ≤ b - 1)
     (hsf : ¬ u.Full s) (hdx : reg st.data .rdx = BitVec.ofNat 64 s) (hdi : reg st.data .rdi = ctrl)
     (hpc : st.pc = Host.addrOf (k + 170)) (cont : Next rt S k σ0 R ctrl t m0 nb b i) :
@@ -378,7 +378,7 @@ theorem at170 (hp : Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S
       (hm.regs .r15 _ rfl).trans (ld (by simp [exD]))⟩ hpc2
 
 /-- **The loop**, from its head: every full bucket left is moved, then the end. -/
-theorem loop (hp : Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
+theorem loop (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (fin : ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
       Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st) : ∀ (f : Nat) {σ : RtState} {G n c : Nat} {u : SetTab}
     {l : List Str} {st : MachineState}, Lp rt S σ0 R ctrl t m0 σ nb b G n u l st.data → (rest t n).length ≤ f →

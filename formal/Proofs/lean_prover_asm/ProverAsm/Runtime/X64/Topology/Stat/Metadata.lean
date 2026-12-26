@@ -145,7 +145,7 @@ theorem ret_leaf (hf : Fn rt S 608 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ0
   exact .done _ (.inl ⟨h1, h2, σ, h3, hr⟩)
 
 /-- **A path with a zero byte in it.** -/
-theorem from104 (hp : Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ S) (hpc : st.pc = Host.addrOf (k + 104))
+theorem from104 (hp : NativeRustcX64.Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ S) (hpc : st.pc = Host.addrOf (k + 104))
     (hM : M rt S σ0 m0 8 σ kr st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h hS
   refine walkI h.1 hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 0 w104 hpc rfl (body_ok hM) trivial
@@ -157,7 +157,7 @@ theorem from104 (hp : Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ 
       out_word hm (r := 1) (sz := 176) (o := 8) rfl (by decide) (.label nulMsgLabel) (by decide +kernel)⟩))
 
 /-- **After `__errno_location`.** -/
-theorem from144 (hp : Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ S) (hpc : st.pc = Host.addrOf (k + 144))
+theorem from144 (hp : NativeRustcX64.Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ S) (hpc : st.pc = Host.addrOf (k + 144))
     (hM : M rt S σ0 m0 8 σ kr st.data) (hax : reg st.data .rax = c) (hc : ErrCell σ0 [] m0 [] st.data c) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h hS
@@ -188,7 +188,7 @@ theorem call_leaf (hf : Fn rt S 608 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ
     (hm.regs .rbx _ h3).trans (BitVec.add_zero _), trivial⟩
 
 /-- **After `stat64`.** -/
-theorem from128 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (h : AttrPre rt S σ0 tb m0) (hS : 608 + S0 ≤ S)
+theorem from128 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (h : AttrPre rt S σ0 tb m0) (hS : 608 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 128)) (hM : M rt S σ0 m0 8 σ kr st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 608 ≤ S := by omega
@@ -210,7 +210,7 @@ def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
       ∃ v, OsErr d v ∧ WordAt d (frm 608 m0 + BitVec.ofNat 64 400) 8 v.toNat)
 
 /-- **After `try_statx`.** -/
-theorem from89 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
+theorem from89 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (h : AttrPre rt S σ0 tb m0) (hn : len m0 < 384) (hS : 608 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 89))
     (hM : M rt S σ0 m0 8 σ kr st.data) (hz : Zb m0 st.data) (hr : Got m0 st.data.dmem) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -266,7 +266,7 @@ theorem from89 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : St
         out_word hm (r := 1) (sz := 176) (o := 8) rfl (by decide) (.var 1) (by decide +kernel)⟩))
 
 /-- **The call of `try_statx`.** -/
-theorem from84 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
+theorem from84 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (hts : TryStatxOsSpec rt S0 tb) (h : AttrPre rt S σ0 tb m0) (hn : len m0 < 384) (hS : 608 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 84)) (hM : M rt S σ0 m0 8 σ kr st.data) (hz : Zb m0 st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -299,7 +299,7 @@ theorem from84 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : St
     exact hr
 
 /-- **The zero byte after the copy.** -/
-theorem from15 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
+theorem from15 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (hts : TryStatxOsSpec rt S0 tb) (h : AttrPre rt S σ0 tb m0) (hn : len m0 < 384) (hS : 608 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 15)) (hM : M rt S σ0 m0 8 σ (krc m0) st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -393,7 +393,7 @@ theorem from15 (hp : Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : St
   · exact from104 hp h hS' hd hM2
 
 /-- **`metadata` meets its contract**, with 608 bytes of stack besides its calls' `S0`. -/
-theorem metadata_spec (hp : Placed code k) (hcpy : MemcpySpec S0) (herr : ErrnoLocationSpec rt S0 c)
+theorem metadata_spec (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (herr : ErrnoLocationSpec rt S0 c)
     (hst : Stat64Spec rt S0) (hts : TryStatxOsSpec rt S0 tb) (hcs : CStrStatSpec rt S0 tb) (hS : 608 + S0 ≤ S) :
     MetadataSpec rt S tb := by
   rintro σ0 m0 h

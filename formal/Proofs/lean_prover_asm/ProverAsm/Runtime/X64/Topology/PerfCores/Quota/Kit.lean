@@ -206,7 +206,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
   {m0 m : MachineData} {ex ex' : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **A walk to a call through a GOT slot.** -/
-theorem Cr.slot {cuts : List Nat} {i j : Nat} {l : Label} {lv : List Leaf} (hp : Placed code k)
+theorem Cr.slot {cuts : List Nat} {i j : Nat} {l : Label} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (slotS l) = some lv) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hl : l ∈ runtimeSyms ∨ l ∈ topoLibcSyms)
     (hpc : st.pc = Host.addrOf (k + i)) (hj : retsTo j lv = true) (lim : List (Nat × Nat × Nat))
@@ -252,7 +252,7 @@ theorem CrLeaf.keepsL {Rs : List Blk} {ret : BitVec 64} {lf : Leaf} {d : Nat}
   exact h.keeps he hC hb i hi
 
 /-- **A walk that reads `n` bytes at `a`**, where the address is the value `s` less `z`. -/
-theorem Cr.rd1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 64} {lv : List Leaf} (hp : Placed code k)
+theorem Cr.rd1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 64} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [840, n] [1] [(.rsp, .ptr 0 8)] [] [] [(s, 1, z)]) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data)
     (hpc : st.pc = Host.addrOf (k + i)) (hj : retsTo j lv = true) (hwin : Win S m0 st.data (a, n))
@@ -269,7 +269,7 @@ theorem Cr.rd1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 6
     cont
 
 /-- **A walk that writes in the `n` bytes at `a`**, a part of a block, where the address is the value `s` less `z`. -/
-theorem Cr.wr1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 64} {lv : List Leaf} (hp : Placed code k)
+theorem Cr.wr1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 64} {lv : List Leaf} (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i (wst [840, n] [] [(.rsp, .ptr 0 8)] [] [] [(s, 1, z)]) = some lv)
     (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data)
     (hpc : st.pc = Host.addrOf (k + i)) (hj : retsTo j lv = true) (hwin : Win S m0 st.data (a, n))
@@ -483,7 +483,7 @@ theorem Cr.wrF [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb :
 /-! ## Division -/
 
 /-- **A division** of the word in RAX by the register `r`, RDX zero: RAX and RDX change. -/
-theorem div_run [Host] {k i : Nat} (hp : Placed ProverX64V3Clmul.Pool.TopologyPerfCores.code k) {w : Width}
+theorem div_run [Host] {k i : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.TopologyPerfCores.code k) {w : Width}
     (hw : w = .W32 ∨ w = .W64) {r : Reg64} (hd : ProverX64V3Clmul.Pool.TopologyPerfCores.code[i]? = some (divDir w r))
     {st : MachineState} (hdx : reg st.data .rdx = 0#64)
     (hr : low w (reg st.data r) ≠ 0) (hpc : st.pc = Host.addrOf (k + i)) :

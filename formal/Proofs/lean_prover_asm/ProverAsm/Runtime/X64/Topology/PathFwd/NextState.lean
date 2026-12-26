@@ -171,7 +171,7 @@ section
 variable [Host] {S k : Nat} {p : BitVec 64} {n f0 h0 : Nat} {m0 m m1 : MachineData} {f s : Nat} {st : MachineState}
 
 /-- **A walk of the body**, one goal per leaf: the environment, the leaf's state, its conditions, its stop. -/
-theorem nwalk (hp : Placed code k) (h : NextPre S p n f0 h0 m0) (hI : In S 32 (NextG m0) rs kp m0 st.data)
+theorem nwalk (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hI : In S 32 (NextG m0) rs kp m0 st.data)
     {Rs : List (BitVec 64 × Nat)} (hRs : Win p n Rs) {sizes ro : List Nat} {regs : List (Reg64 × Sym)}
     {als : List (Sym × Nat × Int)} {kn : List Write} {lv : List Leaf} {i : Nat}
     (hw : run code jumpTargets cuts i (cutS sizes ro regs als kn) = some lv) (j : Nat)

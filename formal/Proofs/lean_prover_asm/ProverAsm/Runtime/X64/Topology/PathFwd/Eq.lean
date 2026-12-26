@@ -86,7 +86,7 @@ theorem early (F : Fn S 32 32 NoG [] m0) (hd : m0.df = false) {E : Env} {L : SSt
   exact beq_iff_eq.mp (List.all_eq_true.mp h1.1.2 r hr)
 
 /-- **After `bcmp`.** -/
-theorem back (hp : Placed code k) (F : Fn S 32 8 NoG rs m0) (hI : In S 32 NoG rs kp m0 st.data)
+theorem back (hp : NativeRustcX64.Placed code k) (F : Fn S 32 8 NoG rs m0) (hI : In S 32 NoG rs kp m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 29)) (hsp : reg st.data .rsp = fr 32 m0 + BitVec.ofNat 64 8) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       MemEff S NoG m0 st'.data ∧ ((reg st'.data .rax).toNat % 2 ^ 8 = 0 ∨ (reg st.data .rax).setWidth 32 = 0)) st := by
@@ -116,7 +116,7 @@ theorem back (hp : Placed code k) (F : Fn S 32 8 NoG rs m0) (hI : In S 32 NoG rs
 
 /-- **`<Component as PartialEq>::eq` meets its contract.** The direction flag through `bcmp` is the host's (`DfKept`):
 `bcmp`'s contract does not state it. -/
-theorem eq_spec (hp : Placed code k) (hk : Kraken.label! eqLabel = Host.addrOf k) (hdf : DfKept) (hb : BcmpSpec S0)
+theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel = Host.addrOf k) (hdf : DfKept) (hb : BcmpSpec S0)
     (hS : 32 + S0 ≤ S) : EqSpec S := by
   intro t t' q q' l l' m0 h
   have F : Fn S 32 32 NoG [] m0 :=
