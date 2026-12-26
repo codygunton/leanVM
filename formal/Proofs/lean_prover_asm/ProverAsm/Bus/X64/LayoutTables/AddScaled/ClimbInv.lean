@@ -237,7 +237,8 @@ theorem worldM_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hS
     refine (h1.cons _).trans ?_
     simp only [List.append_assoc, List.singleton_append]
     exact List.perm_middle.symm
-  refine .inr ⟨hp0, halign, ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hal.2.2⟩, hdf,
+  refine .inr ⟨hp0, halign, ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hal.2.2,
+      hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩, hdf,
     ⟨r1, h0, by rw [hlive]; exact hperm⟩, fun b hb => ?_, ?_⟩⟩
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt.2 a h
