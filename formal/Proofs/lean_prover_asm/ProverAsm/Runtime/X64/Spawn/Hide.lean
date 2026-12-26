@@ -56,6 +56,7 @@ structure Hid (rt : Runtime) (N : BitVec 64 → Prop) (H : List Blk) (d0 : DataM
 def hideRt (rt : Runtime) (N : BitVec 64 → Prop) (H : List Blk) (d0 : DataMem) : Runtime where
   budget := rt.budget
   current := rt.current
+  pre _ := True
   Inv σ d := ∃ σ1, Hid rt N H d0 σ σ1 d
   inv_frame := fun _ _ _ ⟨σ1, h⟩ hs ↦ ⟨σ1, { h with
     inv := rt.inv_frame σ1 _ _ h.inv fun p hp ↦ hs p ((h.own p).mpr (.inl hp))
