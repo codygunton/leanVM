@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpeningIntoPcsClaims
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 import ProverAsm.Heavy
-import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `Opening::into_pcs_claims` meets `IntoPcsSpec`
@@ -198,8 +198,8 @@ theorem entry_regions (m0 : MachineData) : entry.regions (g0 m0) = frameRs m0 :=
 theorem mid_regions {i : Nat} {rax : Sym} {extra : List (Nat × Nat)} {ret : Nat}
     {O : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 O H (mid i rax extra ret) P g st) :
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 80 O H (mid i rax extra ret) P g st rel) :
     (mid i rax extra ret).regions g = frameRs m0 ++ extra.map fun p ↦ (g p.1, p.2) := by
   have h18 := hA.m.labels (gotLabel "malloc") 3 rfl
   have hb3 : ((mid i rax extra ret).envAt k g st.data).base 3 = g 18 :=
@@ -380,9 +380,10 @@ theorem wordOf_at [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (h
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 ≤ S)
     (hpre : IntoPcsPre rt S σ0 m0) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
-      At2 k m0 80 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g' st') ⟨m0, Host.addrOf k⟩ := by
+      At2 k m0 80 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g' st' (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS80 : 80 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS80
+  have hA : At2 k m0 80 (Out σ0 S m0) NoH entry (fun _ d ↦ d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩
+      (rtRel σ0.own) := (entry_at (k := k) hpre hS80).toRel
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
   have h0 : (entry.envAt k (g0 m0) m0).regions[0]? = some (base m0, 88) := by rw [hreg]; rfl
   obtain ⟨hrt, hdf, -⟩ := id hpre
@@ -425,7 +426,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
     show g0 m0 17 = _
     rw [g0, entryG_low (by decide)]
     rfl
-  refine ⟨CallEff.of_rtpost hpost hk1 (fun a h ↦ .inl (.inl h))
+  refine ⟨CallEff.of_rt hpost hk1.toRel (fun a h ↦ .inl h) (fun a h ↦ .inl (.inl h))
       (fun a h ↦ .inl (scratch_out hrt hS hrsp h)) (fun a h ↦ h.elim)
       (fun r b n hr i hi ↦ hk1 _ (hA.wf.mapped r b n hr i hi))
       (fun r b n hr i hi h ↦ ?_),
@@ -483,9 +484,9 @@ theorem gOf_nil {c : Cut2} {g : Nat → BitVec 64} {d : MachineData} :
 /-- **The test of `malloc`'s result**: `0` stops at `handle_alloc_error`, else the block. -/
 theorem post_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 80 (Out σ0 S m0) NoH got (GotP rt σ0 S m0) g' st') ∨ AtAllocFailure st')
+      (∃ g', At2 k m0 80 (Out σ0 S m0) NoH got (GotP rt σ0 S m0) g' st' (rtRel σ0.own)) ∨ AtAllocFailure st')
       st := by
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := by
     have := mid_regions (k := k) (i := 10) (rax := .var 20) (extra := []) (ret := 45) hA
@@ -518,8 +519,8 @@ theorem post_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 
       (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (h.elim id False.elim))) ?_⟩)
     · rw [gOf_nil]
-      refine fresh2_handed (σ := σ0) (σ' := σ1) (d1 := m0) (d2 := st'.data) (S := S)
-        (by rfl) (by decide) (Kept.refl _) (fun a h ↦ .inl (.inl h))
+      refine fresh2_rt (Rel := σ0.own) (σ := σ0) (σ' := σ1) (d1 := m0) (d2 := st'.data) (S := S)
+        (by rfl) (by decide) (Kept.refl _).toRel (fun a h ↦ .inl h) (fun a h ↦ .inl (.inl h))
         (b := g 20) (n := 48) (by rw [hgot']; rfl) (by decide)
         ⟨fun i hi ↦ hk _ (hH.1 i hi), hH.2.1, hH.2.2⟩ fun r2 b2 n2 hne hb2 ↦ ?_
       rw [hgot'] at hb2
@@ -550,7 +551,7 @@ def blockOk (S' : SState) : Bool :=
 /-- **The return**: the result `(1, block, 1, offset)`, the block the `Opening`'s bytes. -/
 theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S m0) NoH got (GotP rt σ0 S m0) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) NoH got (GotP rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hgot : (got.envAt k g st.data).regions = frameRs m0 ++ [(g 20, 48)] := mid_regions hA
   have hb0 : (got.envAt k g st.data).regions[0]? = some (base m0, 88) := by rw [hgot]; rfl
@@ -624,7 +625,7 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs1 hso fun l hl i hi h ↦
       (hnot _ (hcases _ (hlimw _ h))).2 l hl i hi rfl
   have hpost : RtPost rt S σ0 σ1 (InRange (reg m0 .rdi) 32) m0 st'.data := by
-    refine ⟨h3, hrt', ProverX64V3Clmul.Runtime.LiveApart.of_kept hla1 hk,
+    refine ⟨rtPost_saved h3 fun _ h ↦ h, hrt', ProverX64V3Clmul.Runtime.LiveApart.of_kept hla1 hk,
       h4.mono fun a h ↦ ?_, fun a ha ↦ ?_, hgs', hth1⟩
     · rcases h with h | h | h | h
       · rcases hcases a h with ⟨i, hi, rfl⟩ | h | ⟨i, hi, rfl⟩
