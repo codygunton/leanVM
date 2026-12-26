@@ -29,7 +29,7 @@ the merge's writes (`v`) meet a born region of the cut, they are in the call's w
 theorem final_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call mergeLabel i)) (hi : x.i = i)
@@ -46,9 +46,9 @@ theorem final_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hr : Piece m0 st1.data (xs.length / 2)
       (keySort sizes (W xs (xs.length / 2) (xs.length - xs.length / 2))))
     (hinv1 : rt.Inv σ st1.data.dmem) (hdf1 : st1.data.df = false)
-    (hkeep1 : Keeps σ S m0 st1.data.dmem) (hk01 : Kept m0.dmem st1.data.dmem) :
+    (hkeep1 : Keeps σ S m0 st1.data.dmem) (hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g' st2) ∨
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g' st2 (rtRel σ.own)) ∨
         AtStop st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
@@ -63,10 +63,10 @@ theorem final_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
   have hrsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
-    rw [base_of (B := A) (j := 17) (n := 136) hcA.1, base17 hA]
+    rw [base_of (B := A) (j := 17) (n := 136) hcA.1, base17_rt hA]
     exact BitVec.add_zero _
   have e17 : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-    rw [← base17 hA]
+    rw [← base17_rt hA]
     show (sv σ' 17).eval _ = _
     rw [fixed_sv hfx (by decide)]
     rfl

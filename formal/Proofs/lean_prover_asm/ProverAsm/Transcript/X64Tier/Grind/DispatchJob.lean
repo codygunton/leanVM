@@ -17,9 +17,9 @@ commute because their scans do (`findClaim_commute`, `grindEff_commute`).
 
 - `grind_jobSpec`: the closure's contract (`GrindClaimSpec`) gives the pool's `JobSpec` of the job,
   the runtime unchanged.
-- `grind_drain`: `DrainSpecRaceFree` gives `drain`'s return on the job (`DrainPost`), with every
-  side condition discharged.
 - `word_runClaims`: the claims run in any order leave in `best` their scans from its word.
+
+`DispatchDrain` has `drain`'s return on the job.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -261,14 +261,14 @@ theorem grind_jobSpec (hcl : GrindClaimSpec) {rt : Runtime} {S : Nat} (hS : grin
     (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) :
     JobSpec rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
       (fun _ _ ↦ True) (grindEff (windowPred tmpl pos bits w) e.best) Eq (fun _ ↦ []) := by
-  rintro c ⟨-, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, hinv, -, hdf⟩, -, hrt, htls, hoff⟩
+  rintro - c ⟨-, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, hinv, -, hdf⟩, -, hrt, htls, hoff⟩
   have hdata : reg m .rdi = data := hrdi
   have hpre : GrindClaimPre e tmpl pos bits w (wordOf m.dmem e.best 8) c.start c.stop m := by
     refine ⟨hdf, hrsi, hrdx, hcn, StackOk.mono hst hS, fun p hp ↦ ?_, ?_, ⟨hinv.2.1, rfl⟩⟩
     · rw [hdata]; exact hJ p (scratchRet_mono hst hS hp)
     · rw [hdata]; exact hinv
   refine (hcl e tmpl pos bits w _ c.start c.stop m hpre).mono fun st ⟨hpc, hrsp, hw, hso, hsv, hdf'⟩ ↦
-    .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun q hq ↦ ?_⟩, hsv, hdf',
+    .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun q hq ↦ ?_⟩, ⟨hsv.1, fun q _ ↦ hsv.2 q⟩, hdf',
       HoleKept.of_sameOutside hso fun q hq ↦ hq.elim hinv.2.1.isSome_of_inRange (hst.isSome_of_scratch hS)⟩,
       ?_, jobHeap_nil⟩
   · -- Outside the scratch stack, memory is the effect's.
@@ -286,51 +286,7 @@ theorem grind_jobSpec (hcl : GrindClaimSpec) {rt : Runtime} {S : Nat} (hS : grin
 
 end
 
-/-! ## `drain` on the job -/
-
-public section
-
-variable [Host]
-
-/-- **`drain` on a window's job**: under the pool's contract for race-free jobs and the closure's,
-with `best` 8-aligned, the job's bytes off the dispatcher's `WORKER_ID`, `drain` entered as
-`DrainPre` with the job's invariant, the runtime's state and the scratches in place, the job's
-bytes and the stack off the runtime's state, and the stack apart from the job's bytes, returns with
-`DrainPost` or stops. -/
-theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S)
-    {T w0 : Nat} {data : BitVec 64} {e : GrindEnv} {tmpl : KeccakState} {pos bits w : Nat}
-    (hal : e.best.toNat % 8 = 0) (hcell : ∀ i < 8, ¬ GrindJ e data (cell + BitVec.ofNat 64 i))
-    {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (grindJob data) cell 0 w0 m ∧ GrindInv data e tmpl pos bits w m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, GrindJ e data p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ GrindJ e data p)
-      (DrainPost S T (grindJob data) 0 (grindEff (windowPred tmpl pos bits w) e.best) Eq
-        (fun _ ↦ False) rt σ tbs off lines (fun _ ↦ [])
-        (KeepsLiveJob rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
-          (fun _ _ ↦ True) (grindEff (windowPred tmpl pos bits w) e.best) Eq (fun _ ↦ []))) := by
-  intro m ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
-  have hbJ : ∀ q, InRange e.best 8 q → GrindJ e data q := fun q hq ↦ ⟨_, List.mem_cons_self .., hq⟩
-  refine hd T (grindJob data) 0 w0 _ Eq _ _ (grindW e.best) (fun _ ↦ GrindJ e data)
-    (InRange e.best 8) _ _ (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True)
-    (upToBlocks_eq _) ((grind_jobSpec hcl hS T tbs off cell data e tmpl pos bits w).in _)
-    (fun _ _ _ ↦ rfl)
-    ⟨fun c d ↦ sameOutside_grindEff _ _ c d, fun c d d' hdd q hq ↦ ?_,
-      fun c i hi ↦ ⟨fun h ↦ hcell i hi (hbJ _ h), hcell i hi⟩⟩
-    grindInv_frame (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (fun c c' _ q hq _ ↦ hq)
-    (fun q hq ↦ ⟨e.best, hal, hq, fun i hi ↦ inRange_add (by decide) hi⟩)
-    (grindEff_commute _ _).upTo m
-    ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, fun _ _ ↦ trivial⟩
-  rw [get?_grindEff_in _ _ _ _ hq, get?_grindEff_in _ _ _ _ hq,
-    wordOf_congr (d' := d') fun i hi ↦ hdd _ (.inr (inRange_add (by decide) hi))]
-
-end
-
 #guard_axioms word_runClaims
 #guard_axioms grind_jobSpec
-#guard_axioms grind_drain
 
 end ProverAsm.Transcript.X64Tier.Grind

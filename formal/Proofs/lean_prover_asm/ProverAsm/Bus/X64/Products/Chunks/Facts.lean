@@ -371,7 +371,7 @@ theorem Done.post [Kraken.Labels] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y
   have hhole : HoleKept m m' := HoleKept.of_sameOutside hout fun p hp ↦ hp.elim
     (fun hw ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hmD (W_dst hw))
     fun hs ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hst.2.2 (hsc p hs)
-  refine ⟨σ, lines, ⟨⟨_, rfl, fun p hp ↦ h.1 p fun h' ↦ hp (.inl h')⟩, hsv, hdf, hhole⟩,
+  refine ⟨σ, lines, ⟨⟨_, rfl, fun p hp ↦ h.1 p fun h' ↦ hp (.inl h')⟩, ⟨hsv.1, fun p _ ↦ hsv.2 p⟩, hdf, hhole⟩,
     ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt hts hsv.2 (W := fun p ↦ y.W c p ∨ scratch m S p)
       (fun p hp ↦ ?_) (fun p hp ↦ ?_), jobHeap_nil⟩
   · exact hout p hp

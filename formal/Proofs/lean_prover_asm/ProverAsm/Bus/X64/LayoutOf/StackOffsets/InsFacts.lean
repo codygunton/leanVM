@@ -137,7 +137,7 @@ theorem area_apart_closure (hpre : Pre rt S σ sizes xs sp m0) {x : BitVec 64 ×
 /-- **The regions beyond the frame and the closure are new at an edge**: words of an area,
 apart from the frame and the closure, and from each other unless both read-only. -/
 theorem fresh_ins (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {B : Cut2}
-    {g' : Nat → BitVec 64} {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    {g' : Nat → BitVec 64} {d : MachineData} (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (h0 : (B.regions g')[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
     (h1 : (B.regions g')[1]? = some (reg m0 .rdx, 16)) (hborn : B.born = [])
     (hx : ∀ r b n, 2 ≤ r → (B.regions g')[r]? = some (b, n) → 0 < n ∧ InArea sp sizes xs m0 b n)
@@ -153,7 +153,8 @@ theorem fresh_ins (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {B : Cut2}
   unfold Apart at hapS
   rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hapS
   have hb' : (x.1 + BitVec.ofNat 64 o).toNat = x.1.toNat + o := toNat_add_ofNat _ _ (by omega)
-  refine ⟨fun i hi => hk _ (by rw [addr_add]; exact hmapx _ (by omega)),
+  refine ⟨fun i hi => hk.getRt (by rw [addr_add]; exact (area_off hpre hxm).2 _ (by omega))
+      (by rw [addr_add]; exact hmapx _ (by omega)),
     by unfold NoWrap; rw [hb']; omega, fun r2 b2 n2 hne hb2 hro' => ?_, fun _ i hi hout => ?_,
     fun h => by rw [hborn] at h; cases h⟩
   · by_cases h2 : 2 ≤ r2
@@ -209,13 +210,13 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) :
+theorem base17 (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) :
     g 17 = rspOf m0 - BitVec.ofNat 64 48 := by
   rw [← hA.fixed.base, BitVec.add_sub_cancel]
 
 /-- **`sizes` and the closure are as at the entry.** -/
 theorem other_kept (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) (hrs0 : c.rs[0]? = some (17, 56))
     (hd : c.dirty = [(0, 0, 48)]) {x : BitVec 64 × Nat}
     (hx : x = (sp, 8 * sizes.length) ∨ x = (reg m0 .rdx, 16)) {i : Nat} (hi : i < x.2) :
     st.data.dmem.get? (x.1 + BitVec.ofNat 64 i) = m0.dmem.get? (x.1 + BitVec.ofNat 64 i) := by
@@ -258,7 +259,7 @@ theorem other_kept (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
 
 /-- **The closure at a cut**: `sizes`' pointer and length. -/
 theorem closure_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) (hrs0 : c.rs[0]? = some (17, 56))
     (hd : c.dirty = [(0, 0, 48)]) :
     UsizeAt st.data.dmem (reg m0 .rdx) sp.toNat ∧
       UsizeAt st.data.dmem (reg m0 .rdx + BitVec.ofNat 64 8) sizes.length := by
@@ -273,7 +274,7 @@ def Fr (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && d
 
 /-- **A byte of a frame range.** -/
 theorem inLim_fr (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) (hrs0 : c.rs[0]? = some (17, 56))
     {lim : List (Nat × Nat × Nat)} (hl : Fr lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
     (rspOf m0).toNat - 48 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
@@ -304,7 +305,7 @@ theorem slice_off_frame (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {i :
 
 /-- **The runtime and the slice across a leaf** that writes the frame only. -/
 theorem leaf_fr (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) (hrs0 : c.rs[0]? = some (17, 56))
     {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : Fr lim = true)
     (hinv : rt.Inv σ st.data.dmem) {L : List Nat} (hL : L.length = xs.length)
@@ -318,7 +319,7 @@ theorem leaf_fr (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
 
 /-- **`sizes` at a cut.** -/
 theorem sizes_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) (hrs0 : c.rs[0]? = some (17, 56))
     (hd : c.dirty = [(0, 0, 48)]) : UsizesAt st.data.dmem sp sizes :=
   UsizesAt.of_eq (pre_parts hpre).2.2.2.2.2.1 fun _ hi =>
     other_kept (x := (sp, 8 * sizes.length)) hpre hS hA hrs0 hd (.inl rfl) hi

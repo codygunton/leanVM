@@ -23,14 +23,14 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A padding lane of more rows**: its first row zeroed, to `c210` at its second. -/
 theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st) (hPL : PL x g st.data)
+    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.scr.Rel)) (hPL : PL x g st.data)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {st' : MachineState}
     (hm : Match (c192.envAt k g st.data) w192.S7 st'.data) (hpc : st'.pc = Host.addrOf (k + 210))
     (hpd : (g 47).toNat < x.c.pad) (hrc : x.c.rowWords - 1 < x.c.chunk - 1 - (g 47).toNat)
     (hrow : (∀ a, InLim (c192.envAt k g st.data) [(14, 0, 8)] a → InRange (g 54) (8 * x.c.chunk) a) ∧
       Filled x (g 54) (g 30).toNat (g 47).toNat st'.data.dmem ∧
       Rows x (g 54) (g 30).toNat (g 47).toNat 1 st'.data.dmem) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' ∧ g' 47 = g 47 := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.scr.Rel) ∧ g' 47 = g 47 := by
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, -⟩ := hPL
   obtain ⟨hW, hF', hR'⟩ := hrow
   have hTS0 := hTS
@@ -43,7 +43,7 @@ theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
@@ -59,7 +59,7 @@ theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       rw [this, Nat.one_mul] at hchunk
       omega
     · omega
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.scr.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hr1 : 1 * x.c.rowWords + lane < x.c.chunk := by omega
   have hcL : x.c.chunk ≤ 8 * l.2 := by omega
   have e56 : g' 56 = g 54 + BitVec.ofNat 64 (8 * (1 * x.c.rowWords + lane)) := by
@@ -74,7 +74,7 @@ theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       have cov := lane_cov
       simp only [Bool.and_eq_true] at cov
       exact cov.1.1.1.1.1.1.1.2) rfl
-    (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim .inl .inr) ?_ ?_
+    (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim .inl .inr) ?_ ?_
     (fun q hq ↦ by simp [c210, base] at hq) ⟨⟨hTS', h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn',
       hle, e54, hF'⟩, hpd, 1, le_refl _, htr2, e56, ?_, hR'⟩, rfl⟩
   · refine fresh_lane hx (B := c210) (g := g') rfl hHG hVG (g17_eq hA : g 17 = x.fb)

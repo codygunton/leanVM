@@ -113,9 +113,9 @@ theorem entry_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
 /-- **From the entry**: the outer loop's head at step `1`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g st)
+      (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g st (rtRel σ.own))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ.own)
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
   obtain ⟨hrt, hxs, hrsi, -, -, -, -, hdf, hn2⟩ := pre_parts hpre
   have hnw := slice_nw hpre
@@ -124,7 +124,7 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS 
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hw : writesWithin wEntry.S0 [(0, 0, 48)] = true := by decide +kernel
   obtain ⟨hinv, hv⟩ := leaf_fr hpre hS hA rfl hm hw (by decide) hrt.2.1 rfl hxs
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have e5 : g0 m0 5 = reg m0 .rdi := g0_reg .rdi
   have e3 : g0 m0 3 = reg m0 .rdx := g0_reg .rdx
   have e4 : g0 m0 4 = reg m0 .rsi := g0_reg .rsi
@@ -138,7 +138,8 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS 
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
-    ⟨⟨(Coarsen.df_leaf hm).trans hA.p, hinv, ?_⟩, 1, xs, ⟨le_rfl, by omega, ?_, ?_, by show BitVec.ofNat 64 0 = _; rfl,
+    ⟨⟨(Coarsen.df_leaf hm).trans hA.p, hinv, ?_, hk_leaf (HoleKept.refl m0) hm hA.wf rfl⟩, 1, xs,
+      ⟨le_rfl, by omega, ?_, ?_, by show BitVec.ofNat 64 0 = _; rfl,
       List.Perm.refl _, ?_⟩, hv⟩⟩
   · have hr3 := regions_lt (B := h.toCut) hb
     have : r = 2 := by simp [h, rs0] at hr3; omega
