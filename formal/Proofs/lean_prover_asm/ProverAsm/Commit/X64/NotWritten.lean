@@ -21,11 +21,10 @@ public section
 
 variable [Kraken.Labels] {S : Nat} {σ : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {m : MachineData}
 
-omit [Kraken.Labels] in
-/-- **A mapped byte that is neither the stack's, the runtime's, the pool's nor a scratch's** is none that code that
-dispatches may write for itself, in any of its threads. -/
+/-- **A mapped byte that is neither the stack's, the runtime's, the pool's or its threads' nor a scratch's** is none that
+code that dispatches may write for itself, in any of its threads. -/
 theorem not_dispatchMem {p : BitVec 64} (hs : ¬ scratchRet m S p) (hm : (m.dmem.get? p).isSome) (ho : ¬ σ.own p)
-    (hpm : ¬ PoolMem pool wp T m.dmem p) (hsc : ¬ InRegions (sc.regions T) p) :
+    (hpm : ¬ (PoolMem pool wp T m.dmem p ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p)) (hsc : ¬ InRegions (sc.regions T) p) :
     ¬ DispatchMem S σ pool wp T sc m p := by
   have hu : ¬ (m.dmem.get? p).isNone := fun h ↦ by
     rw [Option.isNone_iff_eq_none.mp h] at hm
@@ -48,7 +47,7 @@ theorem not_dispatchMem {p : BitVec 64} (hs : ¬ scratchRet m S p) (hm : (m.dmem
 in no writable region. -/
 theorem RegionsRo.not_written {rs ts : List (BitVec 64 × Nat)} (hR : RegionsRo σ m S rs ts) (hst : StackOk m S)
     {t : BitVec 64 × Nat} (ht : t ∈ ts) (hm : Mapped m.dmem t.1 t.2) {p : BitVec 64} (hp : InRange t.1 t.2 p)
-    (hpm : ¬ PoolMem pool wp T m.dmem p) (hsc : ¬ InRegions (sc.regions T) p) :
+    (hpm : ¬ (PoolMem pool wp T m.dmem p ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p)) (hsc : ¬ InRegions (sc.regions T) p) :
     ¬ DispatchMem S σ pool wp T sc m p ∧ ¬ InRegions rs p := by
   obtain ⟨hos, hno, -⟩ := hR.entry (List.mem_append_right _ ht)
   refine ⟨?_, fun ⟨r, hr, hin⟩ ↦ Fragment.not_apart hos.1 (hR.1.1 r hr).1.1 hp hin (hR.cross ht hr)⟩
