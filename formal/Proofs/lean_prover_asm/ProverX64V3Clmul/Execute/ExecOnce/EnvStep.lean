@@ -149,7 +149,7 @@ theorem ObjsAt.prof_none {K d ma ra la x es bl}
 theorem SegRunPost.prof_none [Kraken.Labels] {K E rt S σ plan prog threads x es bl m m'}
     (h : SegRunPost K E rt S σ plan prog threads x es bl m m') :
     WordAt m'.dmem (reg m .rcx + 240#64) 8 (2 ^ 64 - 1) := by
-  obtain ⟨_, _, _, _, _, -, -, -, -, -, -, -, -, -, r, -, hr⟩ := h
+  obtain ⟨_, _, _, _, _, -, -, -, -, -, -, -, r, -, hr⟩ := h
   match r, hr with
   | .ok (some _), ⟨_, ⟨_, _, ho⟩, _⟩ => exact ObjsAt.prof_none ho
   | .ok none, ⟨_, ⟨_, _, ho⟩, _⟩ => exact ObjsAt.prof_none ho
