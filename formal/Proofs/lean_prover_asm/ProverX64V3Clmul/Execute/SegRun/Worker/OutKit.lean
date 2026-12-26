@@ -162,7 +162,7 @@ theorem Fr.RtNow.take (he : f.Ok) {σ' σ'' : RtState} {bo bl : List Region} {d1
       · exact ⟨.inl (.inr h), hnot b h⟩
       · exact ⟨.inr h, fun hb ↦ hσ b hb h⟩
   refine ⟨hpost.rtAt, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_,
-    hrt.hole.trans hh⟩
+    hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩
   · rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)

@@ -32,7 +32,8 @@ include he
 
 /-- The runtime at the entry. -/
 theorem Entry.rtNow : RtNow c c.σ [] c.m0 :=
-  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, .refl _, (fun _ h => nomatch h), HoleKept.refl _⟩
+  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, .refl _, (fun _ h => nomatch h),
+    HoleKept.refl _, rfl, rfl⟩
 
 /-- **The empty table in the frame**, as `reserve_rehash` takes it. -/
 theorem rehash_pre {d : MachineData} (hrt : RtNow c c.σ [] d) (hd : rspOf d = c.base) (hk : Kept c.m0.dmem d.dmem)
@@ -225,7 +226,7 @@ theorem rehash_rt (he : Entry c) {d1 d2 : MachineData} (hrt : RtNow c c.σ [] d1
     (hlive : σ'.live.Perm (q :: c.σ.live)) (hH : Handed c.S c.σ σ' (fun _ ↦ False) d1 d2 q.1 q.2) (hh : HoleKept d1 d2) :
     RtNow c σ' [q] d2 := by
   have hown' : ∀ p, σ'.own p → Heapish c p := fun p hp => (hown p hp).imp id fun h => unm_of_kept hk h
-  refine ⟨hpost.rtAt, hown', hlive, fun b hb => ?_, hrt.hole.trans hh⟩
+  refine ⟨hpost.rtAt, hown', hlive, fun b hb => ?_, hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩
   rw [List.mem_singleton.mp hb]
   refine ⟨hH.1, hH.2.1, fun i hi => ?_⟩
   obtain ⟨ho, hno, -⟩ := hH.2.2 i hi

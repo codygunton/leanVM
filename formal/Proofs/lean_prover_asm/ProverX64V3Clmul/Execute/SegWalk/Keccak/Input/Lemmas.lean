@@ -129,7 +129,7 @@ theorem frame_extend (H : OpPre c) {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GP
   exact ⟨fun p hp ↦ hk p (hk0 p hp), c.rt.inv_frame σ1 _ _ hinv fun p ho ↦
       hs p fun hx ↦ hno p hx ho, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
     fun p hp ↦ (hs p fun hx ↦ hp (.inr (.inl hx))).trans (hso p hp), hown,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hs hgot⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot, hgs.2⟩
 
 omit [Kraken.Labels] in
 /-- `FrOff` grows with its ranges. -/

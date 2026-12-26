@@ -53,7 +53,7 @@ theorem OpStep.extend' (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ1 h1
     refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σ1 _ _ hinv fun p ho ↦
         hw p fun hx ↦ hown p hx ho, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
       fun p hp ↦ (hw p fun hx ↦ hp (.inr (.inl (.inr (.inr (.inl (hX p hx))))))).trans (hso p hp),
-      hown', ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
+      hown', ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hw hgot, hgs.2⟩
   held := hh
   g := hs.g
   table := hs.table

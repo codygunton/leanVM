@@ -88,8 +88,8 @@ theorem ErrBodyS.of_frameW (H : HFrame c) {s' : SegMem GPow}
   obtain ⟨hk0, hinv, hla, hso, hown, hgs⟩ := hF
   refine ⟨σ', h', tb', eb, ⟨hk0.trans hk, c.rt.inv_frame σ' _ _ hinv fun p ho ↦ he p fun hy ↦
       hnoY p hy ho, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ ?_, hown,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := Y) hgs (fun p hp ↦ he p hp)
-        fun l hl i hi hy ↦ H.frame.got l hl i hi (hY _ hy)⟩,
+      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := Y) hgs.1 (fun p hp ↦ he p hp)
+        (fun l hl i hi hy ↦ H.frame.got l hl i hi (hY _ hy)), hgs.2⟩,
     hH.agree hk fun p hp ↦ he p fun hy ↦ foot_not_frame hH hFO hp (hY p hy), hg, hts, hls,
     fun b hb ↦ (hhd b hb).imp_right fun hd ↦ ⟨fun i hi ↦ hk _ (hd.1 i hi), hd.2⟩,
     fun b hb ↦ ⟨fun i hi ↦ hk _ ((hth b hb).1 i hi), (hth b hb).2⟩, hem, hfr,

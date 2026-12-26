@@ -234,7 +234,7 @@ theorem RtX.leaf (he : Entry c) (hX : XOff c X R) {σ' : RtState} {d d' : Machin
     (hW : ∀ a, W a → scratchRet c.m0 (c.S + frameSize) a) : RtX c X Lr σ' bl d' := by
   have h0 : Fr.RtNow ⟨c.rt, c.S, frameSize, σ', d⟩ σ' [] d :=
     ⟨hrt.at', fun _ h ↦ .inl h, fun _ ↦ ⟨.inr, fun h ↦ h.resolve_left List.not_mem_nil⟩,
-      (fun _ h ↦ nomatch h), HoleKept.refl _⟩
+      (fun _ h ↦ nomatch h), HoleKept.refl _, rfl, rfl⟩
   have h1 := h0.keep hs hk (fun a ha ↦ ?_) fun a ha ↦ he.ok.mapped_scratchRet hk0 (hW a ha)
   · exact { at' := h1.at', own := hrt.own, live := hrt.live, sep := hrt.sep, nodup := hrt.nodup,
             src := hrt.src, hole := hrt.hole.trans h1.hole }

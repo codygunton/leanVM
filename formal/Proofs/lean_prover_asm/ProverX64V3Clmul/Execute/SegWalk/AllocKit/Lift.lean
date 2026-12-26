@@ -187,7 +187,8 @@ theorem ErrOut.of_step (H : HFrame c) {fw fw' : BitVec 64 → Prop} {kept : List
       df := hE.df
       keep := fun p hp hf ↦ (hE.keep p hp fun h ↦ hf (hfw p h)).trans (hkeep p hp hf)
       err := ⟨σ', h', tb', eb, ⟨fun p hp ↦ hF2.1 p (hk1 p hp), hF2.2.1, hF2.2.2.1, ?_, ?_,
-        hF2.2.2.2.2.2⟩, hheld, ⟨hg.1.trans hs.g, hg.2.trans hown⟩, hts, ?_, ?_, ?_,
+        hF2.2.2.2.2.2.1, hs.frame.2.2.2.2.2.2.trans hF2.2.2.2.2.2.2⟩,
+        hheld, ⟨hg.1.trans hs.g, hg.2.trans hown⟩, hts, ?_, ?_, ?_,
         fun e he ↦ hs.empty e (hem e he), ?_, hs.hole.trans hhk, hres⟩ }
   · -- memory
     intro p hp

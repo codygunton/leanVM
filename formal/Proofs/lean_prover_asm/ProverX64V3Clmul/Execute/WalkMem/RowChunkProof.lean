@@ -47,7 +47,7 @@ theorem frame_of_safe [Kraken.Labels] {rt : Runtime} {σ : RtState} {W : BitVec 
     KeccakGkr.Frame rt σ σ W (fun _ ↦ False) m m' :=
   ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hs p fun h ↦ hW p h hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ hs p fun h ↦ hp (.inr (.inl h)),
-    fun _ hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hs hg⟩
+    fun _ hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hs hg, rfl, rfl⟩
 
 /-- **A gift the runtime does not keep is a write**: a byte given (`G`) is given still (`G'`), or
 written (`W'`) and not the runtime's after. -/

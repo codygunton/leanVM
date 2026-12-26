@@ -389,7 +389,7 @@ theorem frame_extend [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {W G Y : 
     · exact h3 h'
   refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σ _ _ hinv fun p hp ↦ hs p fun hy ↦ hno p hy hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ ?_, ho,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hs hgot⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot, hgs.2⟩
   refine (hs p fun hy ↦ hp (.inr (.inl (.inr hy)))).trans (hs0 p fun h' ↦ hp ?_)
   rcases h' with h' | h' | h' | h'
   · exact .inl h'

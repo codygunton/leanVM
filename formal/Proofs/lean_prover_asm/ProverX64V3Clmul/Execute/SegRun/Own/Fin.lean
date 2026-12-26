@@ -76,7 +76,7 @@ theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVe
   have hl : σ''.live = bl ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.erase_cons_head]
   refine ⟨hpost.rtAt, fun p hp => ?_, hl, fun b hb => ?_,
-    hrt.hole.trans hh⟩
+    hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h
     · exact .inr (unm_of_kept hk h)
@@ -144,7 +144,8 @@ theorem frame_of {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData
     (hs : SameOutside c.m0.dmem d.dmem (fun a => R a ∨ Heapish c a ∨ Out c a ∨ Unm c.m0 a)) :
     Frame c.rt c.σ σ' (scratch c.m0 (c.S + ownFrame)) (InRange c.out 16) c.m0 d := by
   obtain ⟨r1, r2, r3, r4⟩ := he.rsp_toNat
-  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2⟩
+  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2,
+    hrt.threads⟩
   · rcases h with h | h | h | h
     · rcases hR p h with h | h
       · exact .inr (.inl h)

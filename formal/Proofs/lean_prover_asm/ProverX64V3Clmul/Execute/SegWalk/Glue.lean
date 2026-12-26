@@ -65,7 +65,7 @@ theorem Frame.of_safe (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs
   ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot, rfl, rfl⟩
 
 /-- **The machine's own writes are a step, in new tables**: memory changed only in `X`, inside
 what a call on the segment writes and `W`, data memory (so the hole is left alone), none of it the
@@ -129,8 +129,8 @@ theorem SegStep.of_same {m1 : MachineData} (hs : SegStep rt S σ sa h s pg pgt g
     fun hd ↦ ⟨fun i hi ↦ by rw [he]; exact hd.1 i hi, hd.2⟩
   exact ⟨⟨fun p hp ↦ hk12 p (hk p hp), rt.inv_frame σ' _ _ hinv fun p _ ↦ he p,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk12, fun p hp ↦ (he p).trans (hso p hp), hown,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs (fun p _ ↦ he p)
-      fun _ _ _ _ h ↦ h⟩,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs.1 (fun p _ ↦ he p)
+      (fun _ _ _ _ h ↦ h), hgs.2⟩,
     hheld.agree hk12 fun p _ ↦ he p, hg, hts, hlv, fun b hb ↦ (hhd b hb).imp_right hhand,
     fun b hb ↦ hhand (hth b hb), hem, fun p hp hn ↦ by rw [he]; exact hhk p hp hn⟩
 

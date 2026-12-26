@@ -218,7 +218,7 @@ theorem OpStep.extend {m' : MachineData}
     refine ⟨fun p hp ↦ hk p (hk0 p hp), c.rt.inv_frame σ1 _ _ hinv fun p ho ↦
         hw p fun hx ↦ hown p hx ho, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
       fun p hp ↦ (hw p fun hx ↦ hp (.inr (.inl (.inr (.inr (.inl (hX p hx))))))).trans (hso p hp),
-      hown', ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩
+      hown', ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hw hgot, hgs.2⟩
   held := hh
   g := hs.g
   table := hs.table
@@ -270,7 +270,8 @@ theorem errBody_callO (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ fram
   have hfresh : ∀ b ∈ eb, b ∉ h1.blocks ++ tableNew c.tb tb1 ++ ef :=
     fresh_not_mem hO1.rt.2.2.1 hL1 hpos fun b hb p hp ↦ (hha b hb).fresh hp
   refine ⟨σ', h1, tb1, eb ++ ef, ⟨fun p hp ↦ hk12 p (hk01 p hp), hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-    fun p ho ↦ ?_, hrt.got⟩, ?_, ⟨hs1.g, hown1⟩, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
+    fun p ho ↦ ?_, hrt.got, hs1.frame.2.2.2.2.2.2.trans hrt.threads⟩, ?_,
+    ⟨hs1.g, hown1⟩, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
     fun b hb ↦ ?_, hs1.empty, fun b hb hbm ↦ ?_, hs1.hole.trans hhk, rfl⟩
   · -- memory: the step's writes, then the call's
     have hp' : ¬ (c.σ.own p ∨ (SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) ∨
@@ -880,8 +881,8 @@ theorem ErrBodyS.of_same {s' : SegMem GPow} {Res : List Region → MachineData �
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   exact ⟨σ', h', tb', eb, ⟨fun p hp ↦ hk12 p (hk p hp), c.rt.inv_frame σ' _ _ hinv fun p _ ↦ he p,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk12, fun p hp ↦ (he p).trans (hso p hp), hown,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs (fun p _ ↦ he p)
-      fun _ _ _ _ h ↦ h⟩,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs.1 (fun p _ ↦ he p)
+      (fun _ _ _ _ h ↦ h), hgs.2⟩,
     hH.agree hk12 fun p _ ↦ he p, hg, hts, hls,
     fun b hb ↦ (hfr b hb).imp_right fun hd ↦ ⟨fun i hi ↦ by rw [he]; exact hd.1 i hi, hd.2⟩,
     fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (htf b hb).1 i hi, (htf b hb).2⟩, hem, hnot,

@@ -222,7 +222,7 @@ theorem Done.post (he : c.Entry) {d : MachineData} {σ' : RtState} {hs : Nat →
     · exact .inr h
     · exact absurd h not_inBlocks_nil
   refine ⟨σ', hs, ⟨hsv, hrt.at'.1, hrt.at'.2.1, ?_, fun q hq => (hown q hq).elim .inl fun h => .inr (.inl h),
-      hrt.at'.2.2⟩, hdf, hd.hole, ?_, fun t h1 h2 => ⟨(hd.parts t h1 h2).at',
+      hrt.at'.2.2, hrt.threads⟩, hdf, hd.hole, ?_, fun t h1 h2 => ⟨(hd.parts t h1 h2).at',
       fun i hi => ((hd.parts t h1 h2).names i hi).2⟩, ?_, ?_, ?_⟩
   · refine hso.mono fun q h => ?_
     rcases h with h | (h | h | h) | h

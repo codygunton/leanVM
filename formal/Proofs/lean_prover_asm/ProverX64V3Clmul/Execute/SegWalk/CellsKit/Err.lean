@@ -391,8 +391,8 @@ theorem errBody_of_frame (H : HFrame z) {slot : Nat} (hs : slot + 8 ≤ 192) {ta
   refine ⟨σ', eb, ⟨hk0.trans hk, z.rt.inv_frame σ' _ _ hinv fun p ho ↦ he p fun hx ↦ hXo p hx ho,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ ?_, hown,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside
-      (W := InRange (z.R + BitVec.ofNat 64 slot) 8) hgs (fun p hp ↦ he p hp)
-      fun l hl i hi hx ↦ H.frame.got l hl i hi (hsF _ hx)⟩,
+      (W := InRange (z.R + BitVec.ofNat 64 slot) 8) hgs.1 (fun p hp ↦ he p hp)
+      (fun l hl i hi hx ↦ H.frame.got l hl i hi (hsF _ hx)), hgs.2⟩,
     hH.agree hk fun p hp ↦ he p fun hx ↦ foot_not_frame H.on.held H.frame hp (hsF p hx),
     hls, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hfr b hb).1 i hi), (hfr b hb).2⟩,
     hhk.trans (HoleKept.of_sameOutside (R := InRange (z.R + BitVec.ofNat 64 slot) 8) he

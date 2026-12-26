@@ -35,7 +35,7 @@ variable [Kraken.Labels]
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Fr.RtNow.perm {f : Fr} {σ' : RtState} {bl bl' : List Region} {d : MachineData}
     (h : f.RtNow σ' bl d) (hp : bl.Perm bl') : f.RtNow σ' bl' d :=
   ⟨h.at', h.own, fun b ↦ by rw [h.live b, hp.mem_iff], fun b hb ↦ h.handed b (hp.mem_iff.mpr hb),
-    h.hole⟩
+    h.hole, h.threads⟩
 
 variable [GPowTable T] [SharedGPowTable T] {c : Call T}
 

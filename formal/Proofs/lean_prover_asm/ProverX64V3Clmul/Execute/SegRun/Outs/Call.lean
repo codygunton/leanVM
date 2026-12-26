@@ -85,6 +85,7 @@ structure Inv [Kraken.Labels] {T : Type} (c : Call T) (j : Nat) (σ' : RtState) 
   own : ∀ q, σ'.own q → c.σ.own q ∨ Unm c.m0 q ∨ InRegions (outsBlocks c.bl j) q
   live : LiveSwap c.σ σ' (outsBlocks c.bl j) []
   df : d.df = false
+  threads : SameThreads c.σ σ'
 
 end
 
@@ -225,6 +226,7 @@ theorem Inv.start (he : c.Entry) : Inv c 0 c.σ c.m0 where
   own _ h := .inl h
   live := by rw [outsBlocks_zero]; exact liveSwap_nil _
   df := he.df
+  threads := ⟨rfl, rfl⟩
 
 /-- **After writes to the stack below the entry's RSP** (a leaf's frame). -/
 theorem Inv.keep (he : c.Entry) {j : Nat} (hj : j ≤ c.n) {σ' : RtState} {d d' : MachineData}
@@ -248,13 +250,14 @@ theorem Inv.keep (he : c.Entry) {j : Nat} (hj : j ≤ c.n) {σ' : RtState} {d d'
   own := hI.own
   live := hI.live
   df := hdf
+  threads := hI.threads
 
 /-- **Past a `None` output** (no blocks). -/
 theorem Inv.skip {j : Nat} {σ' : RtState} {d : MachineData} (hI : Inv c j σ' d)
     (hb : c.bl j = []) : Inv c (j + 1) σ' d := by
   have e : outsBlocks c.bl (j + 1) = outsBlocks c.bl j := by rw [outsBlocks_succ, hb, List.append_nil]
   exact ⟨hI.inv, hI.apart, hI.got, hI.kept, hI.same.mono fun q h ↦ by unfold Call.Chg at *; rwa [e],
-    fun q hq ↦ by rw [e]; exact hI.own q hq, by rw [e]; exact hI.live, hI.df⟩
+    fun q hq ↦ by rw [e]; exact hI.own q hq, by rw [e]; exact hI.live, hI.df, hI.threads⟩
 
 /-- **After `drop_glue::<Out>` of output `j`**, called from the frame's base: its `RtPost` with the
 output's blocks given, the runtime taking them back. -/
@@ -265,6 +268,7 @@ theorem Inv.drop (he : c.Entry) {j : Nat} {σ' σ'' : RtState} {d1 d2 : MachineD
   inv := hpost.2.1
   apart := hpost.2.2.1
   got := hpost.got
+  threads := hI.threads.trans hpost.threads
   kept := hI.kept.trans hpost.1.2
   same := (hI.same.trans hpost.2.2.2.1).mono fun q h ↦ by
     have sub : InRegions (outsBlocks c.bl j) q → InRegions (outsBlocks c.bl (j + 1)) q :=

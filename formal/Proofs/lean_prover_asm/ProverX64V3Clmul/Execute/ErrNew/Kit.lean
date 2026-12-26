@@ -397,7 +397,7 @@ theorem RtAt.step {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ1
     RtAt rt σ0 m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha ↦ hso a fun hw ↦ (hW a hw).1 ha,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso fun l hl i hi hw ↦
+    RtTail.frame hrt.2.2.1 hso fun l hl i hi hw ↦
       (hW _ hw).2 l hl i hi rfl,
     hrt.2.2.2.1, holeKept_step hrt.2.2.2.2 hso hM⟩
 

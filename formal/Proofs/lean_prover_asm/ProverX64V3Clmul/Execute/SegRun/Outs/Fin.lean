@@ -189,7 +189,7 @@ theorem Call.Entry.blk_not (he : c.Entry) (hcap : c.h.cap ≠ 0) :
 theorem post_ret {σ' : RtState} {d : MachineData} (hI : Inv c c.n σ' d) (hsv : Saved c.m0 d) (hcap : c.h.cap = 0) :
     OutsDropPost c.rt c.S c.σ c.h c.bl c.n c.m0 d := by
   have hall : outsAll c.h c.bl c.n = outsBlocks c.bl c.n := c.all_nil hcap
-  refine ⟨σ', ⟨hsv, hI.inv, hI.apart, hI.same.mono fun q h ↦ ?_, fun q hq ↦ ?_, hI.got⟩,
+  refine ⟨σ', ⟨hsv, hI.inv, hI.apart, hI.same.mono fun q h ↦ ?_, fun q hq ↦ ?_, hI.got, hI.threads⟩,
     by rw [hall]; exact hI.live, hI.df⟩
   · rw [hall]
     rcases h with h | h | h | h
@@ -237,7 +237,8 @@ theorem post_free (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame)) {σ' 
   · exact absurd (by rw [← hrdi]; exact h0) hp0
   rw [hrdi] at hpost hlive
   refine ⟨hpc2.trans hret, by rw [hsp2, hrsp], σ'', ⟨⟨fun r hr ↦ (hpost.1.1 r hr).trans (hsv.1 r hr),
-      hsv.2.trans hpost.1.2⟩, hpost.2.1, hpost.2.2.1, ?_, fun q hq ↦ ?_, hpost.got⟩, ?_, hdf2⟩
+      hsv.2.trans hpost.1.2⟩, hpost.2.1, hpost.2.2.1, ?_, fun q hq ↦ ?_, hpost.got,
+      hI.threads.trans hpost.threads⟩, ?_, hdf2⟩
   · refine (hI.same.trans hpost.2.2.2.1).mono fun q h ↦ ?_
     have sub : InRegions (outsBlocks c.bl c.n) q → InRegions (outsAll c.h c.bl c.n) q :=
       inRegions_mono fun b hb ↦ List.mem_append_right _ hb

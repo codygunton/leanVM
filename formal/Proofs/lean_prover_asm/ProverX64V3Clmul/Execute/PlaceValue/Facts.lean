@@ -307,7 +307,7 @@ variable [Kraken.Labels]
 /-- The runtime at the entry. -/
 theorem Entry.rtNow {c : Call} (he : Entry c) : RtNow c c.σ [] c.m0 :=
   ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, (fun _ h => nomatch h),
-    HoleKept.refl _⟩
+    HoleKept.refl _, rfl, rfl⟩
 
 /-- A pointer tested against null (`nz`). -/
 theorem cond_nz {E : Env} {j : Nat} {b : Bool} (h : (nz j).eval E = b) :

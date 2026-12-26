@@ -228,7 +228,8 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
       (h3 i hi).2.2⟩⟩
   have hrt : c.fr.RtNow σ'' (bl' ++ eb ++ cb ++ doneBlocks (tabGrow bl0 tn) c.lo cc) d2 := by
     refine ⟨hpost.rtAt, fun q hq ↦ hheap q (hown q hq),
-      hlive, fun b hb ↦ ?_, hmid.rt.hole.trans hh⟩
+      hlive, fun b hb ↦ ?_, hmid.rt.hole.trans hh,
+      hmid.rt.threads.trans hpost.threads⟩
     have hl : b ∈ σ''.live := (hlive b).mpr (.inl hb)
     have key : b ∈ bl' ++ eb ++ tn ∨ b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := by
       rcases List.mem_append.mp hb with hb | hb

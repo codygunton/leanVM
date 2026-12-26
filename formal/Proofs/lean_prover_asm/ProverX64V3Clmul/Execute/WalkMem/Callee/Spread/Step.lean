@@ -122,7 +122,7 @@ theorem BStep.trans (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem B)
     · exact .inr (.inl (hunm p hp))
     · exact hs1.src hp
   refine ⟨⟨fun p hp ↦ hs2.frame.1 p (hk1 p hp), hs2.frame.2.1, hs2.frame.2.2.1, ?_, ?_,
-    hs2.frame.2.2.2.2.2⟩, hts, ?_, ?_, ?_⟩
+    hs2.frame.2.2.2.2.2.1, hs1.frame.2.2.2.2.2.2.trans hs2.frame.2.2.2.2.2.2⟩, hts, ?_, ?_, ?_⟩
   · -- memory
     intro p hp
     have hp' : ¬ (σ.own p ∨ (InRegions B p ∨ TableMem tb2 p ∨ W1 p ∨ W2 p) ∨
@@ -210,7 +210,7 @@ theorem BStep.of_writes {B' : List Region} (hinv : rt.Inv σ m.dmem) (hla : Live
   refine ⟨⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ hw p fun h ↦ hp
       (.inr (.inl (.inr (.inr h)))), fun p hp ↦ .inl hp,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩, fun _ ↦ rfl, fun b ↦ ?_,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot, rfl, rfl⟩, fun _ ↦ rfl, fun b ↦ ?_,
     fun b hb ↦ .inl ((hB b).1 hb), fun b hb ↦ ?_⟩
   · rw [ProverX64V3Clmul.Execute.WalkMem.tableNew_self]
     simp only [List.append_nil, hB b]

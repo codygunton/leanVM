@@ -66,7 +66,7 @@ theorem HeapCore.ret_frame (H : HeapCore rt S σ0 h t tb m0) {st : MachineState}
   obtain ⟨-, hinv, hla, hsc, hgs, hgo⟩ := H.rt
   refine ⟨R.kept, rt.inv_frame σ0 _ _ hinv fun p hp ↦ R.same p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla R.kept, fun p hp ↦ R.same p fun hw ↦ hp (.inr (.inl hw)),
-    fun p hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs R.same fun l hl i hi hw ↦ ?_⟩
+    fun p hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs R.same fun l hl i hi hw ↦ ?_, rfl, rfl⟩
   · rcases hw with hw | hw
     · exact hsc p (H.push_win hw).1 hp
     · exact H.outOwn p ⟨_, List.mem_singleton_self _, hw⟩ hp

@@ -338,7 +338,8 @@ theorem insert_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} 
   have hg34 : gOf σMirror E 34 = g 34 := hkp 34 (by decide)
   have hit' : Iter c (gOf σMirror E) { st'.data with dmem := st.data.dmem } i t σ' :=
     hit.keep (fun j hj => hkp j (by simp [slotJs] at hj ⊢; omega)) (hm.df.trans hit.base.df) (fun _ _ => rfl)
-      ⟨hit.tbl.rt.at', hit.tbl.rt.own, hit.tbl.rt.live, hit.tbl.rt.handed, hit.tbl.rt.hole⟩
+      ⟨hit.tbl.rt.at', hit.tbl.rt.own, hit.tbl.rt.live, hit.tbl.rt.handed, hit.tbl.rt.hole,
+        hit.tbl.rt.threads⟩
   have hmir := eval_mirrorS (E := E) h57 hit.tbl.mask hb (by omega)
   have h66 : gOf σMirror E 66 = g 34 + BitVec.ofNat 64 (mirrorPos t.mask s) := by
     show BinOp.apply .add .W64 (BinOp.apply .add .W64 (g 34) (mirrorS.eval E)) (BitVec.ofNat 64 16) = _

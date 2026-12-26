@@ -304,7 +304,7 @@ theorem SwapRun.trans (P : MemCallPre0 rt n σ ma hm x tb m)
     df := R2.df
     rt := ⟨⟨fun r hr ↦ (R2.rt.1.1 r hr).trans (R1.rt.1.1 r hr), fun p hp ↦
         R2.rt.1.2 p (R1.rt.1.2 p hp)⟩, R2.rt.2.1, R2.rt.2.2.1, fun p hp ↦ ?_, fun p hp ↦ ?_,
-      R2.rt.2.2.2.2.2⟩
+      R2.rt.got, R1.rt.threads.trans R2.rt.threads⟩
     wm := R1.wm
     site := R1.site
     wmOwn := fun p hp ho ↦ ?_
@@ -407,7 +407,7 @@ theorem SwapRun.writes (P : MemCallPre0 rt n σ ma hm x tb m)
         (h.elim (fun h ↦ .inr (.inr (.inl (.inr h)))) fun h ↦ .inr (.inl h)), fun p hp ↦ .inl hp,
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside P.rt.2.2.2.2.1 hw fun l hl i hi h ↦
         h.elim (fun ⟨b, hb, hp⟩ ↦ P.got b (List.mem_cons_of_mem _ (hob hb)) l hl i hi hp)
-          fun h ↦ P.rt.2.2.2.2.2 l hl i hi (hsr h)⟩
+          fun h ↦ P.rt.2.2.2.2.2 l hl i hi (hsr h), rfl, rfl⟩
     wm := fun _ h ↦ h.elim
     site := fun _ _ h ↦ h
     wmOwn := fun _ h ↦ h.elim

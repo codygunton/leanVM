@@ -169,7 +169,7 @@ def mW : MachineData where
   dmem := mem
 
 /-- The runtime owns `0xA000` to `0xB000`; no block is live. -/
-def σW : RtState := ⟨fun p ↦ 0xA000 ≤ p.toNat ∧ p.toNat < 0xB000, []⟩
+def σW : RtState := ⟨fun p ↦ 0xA000 ≤ p.toNat ∧ p.toNat < 0xB000, [], fun _ ↦ 0, fun _ ↦ 0⟩
 
 theorem rspW : rspOf mW = 0x2008#64 := rfl
 

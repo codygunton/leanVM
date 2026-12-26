@@ -367,7 +367,7 @@ theorem pop_call (hpop : Spec (Kraken.Labels.label! popLabel) Pop.PopPre Pop.Pop
       (InRange (c.slot oo) 24) st1.data m'' := by
     refine ⟨hk'', c.rt.inv_frame _ _ _ hinv fun p ho ↦ hsame'' p fun h' ↦ ?_,
       LiveApart.of_kept hla hk'', fun p hp ↦ hsame'' p fun h' ↦ hp ?_, fun p hp ↦ .inl hp,
-      GotSlots.of_sameOutside hgs hsame'' fun l hl j hj h' ↦ ?_⟩
+      GotSlots.of_sameOutside hgs hsame'' fun l hl j hj h' ↦ ?_, rfl, rfl⟩
     · rcases h' with h' | h'
       · exact hsc p (scrRet p h') ho
       · exact (H1.frame_mapped (outOk p h').1.1).2 ho

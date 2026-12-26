@@ -95,7 +95,8 @@ theorem rtNow_swap (he : f.Ok) (hrt : f.RtNow σ' (old ++ rest) d1) (hk : Kept f
     fun b hb hl ↦ by
       obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
       exact ⟨mapped_kept hk2 h1, h2, fun i hi ↦ ⟨(h3 i hi).1, hpost.2.2.1.1 b hl i hi, (h3 i hi).2.2⟩⟩
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_, hrt.hole.trans hh⟩
+  refine ⟨hpost.rtAt, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_, hrt.hole.trans hh,
+    hrt.threads.trans hpost.threads⟩
   · rcases hown q hq with h | h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)

@@ -53,7 +53,7 @@ theorem frame_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs 
     Frame rt σ σ W G m m' :=
   ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
     fun p hp ↦ hw p fun h ↦ hp (h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))),
-    fun _ hp ↦ .inl hp, GotSlots.of_sameOutside hgs hw hgot⟩
+    fun _ hp ↦ .inl hp, GotSlots.of_sameOutside hgs hw hgot, rfl, rfl⟩
 
 /-- **The writes and the gifts renamed**: a write may be named a gift, and a gift that the runtime
 does not own at the end a write. -/

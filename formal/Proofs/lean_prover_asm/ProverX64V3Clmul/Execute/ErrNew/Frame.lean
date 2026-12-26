@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ErrNew.Cuts
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
@@ -48,11 +49,11 @@ return address), the fault, the GOT slots of `malloc` and `memcpy`. -/
     (gotAddr "memcpy", 8)]
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory and mapped,
-its GOT slots, its memory what it owned at the entry or what was not data memory then; the hole as
-at the entry (`HoleKept`). -/
+its GOT slots and the threads (`RtTail`), its memory what it owned at the entry or what was not data
+memory then; the hole as at the entry (`HoleKept`). -/
 @[expose] def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     (∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) ∧ HoleKept m0 d
 
 /-- No heap memory is dirty. -/

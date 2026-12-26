@@ -351,7 +351,7 @@ theorem leaf_frame (hsh : K.Shared m.dmem (reg m .rsi) plan prog ph) {m' : Machi
   refine ⟨hk, rt.inv_frame σ _ _ P.rt.2.1 fun p ho ↦ hag p (.inl (hno p ho)),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept P.rt.2.2.1 hk,
     fun p hp ↦ hs p fun h ↦ hp (.inr (.inl h)), fun p h ↦ .inl h,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside P.rt.2.2.2.2.1 hs fun l hl i hi h ↦ ?_⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside P.rt.2.2.2.2.1 hs fun l hl i hi h ↦ ?_, rfl, rfl⟩
   rcases h with h | h
   · exact P.rt.2.2.2.2.2 l hl i hi (P.frame_scratch h)
   · exact P.wGot l hl i hi (run_walkW h)

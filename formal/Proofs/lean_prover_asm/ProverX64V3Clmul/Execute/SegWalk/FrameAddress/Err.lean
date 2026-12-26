@@ -85,8 +85,8 @@ theorem ErrBody.of_same {tag : Nat} {m1 m2 : MachineData} (h : ErrBody c tag m1)
     fun _ _ ↦ he _
   exact ⟨σ', eb, ⟨fun p hp ↦ hk12 p (hk p hp), c.rt.inv_frame σ' _ _ hinv fun p _ ↦ he p,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk12, fun p hp ↦ (he p).trans (hso p hp), hown,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs (fun p _ ↦ he p)
-      fun _ _ _ _ h ↦ h⟩,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ ↦ False) hgs.1 (fun p _ ↦ he p)
+      (fun _ _ _ _ h ↦ h), hgs.2⟩,
     hH.agree hk12 fun p _ ↦ he p, hls,
     fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (hfr b hb).1 i hi, (hfr b hb).2⟩,
     fun p hp hn ↦ by rw [he]; exact hhk p hp hn,

@@ -168,7 +168,7 @@ theorem RtNow.free2 {σ' σ'' : RtState} {q1 q : BitVec 64 × Nat} {d1 d2 : Mach
       List.erase_cons_tail (by simpa using hne), List.erase_cons_head, List.cons_append,
       List.nil_append]
   refine ⟨hpost.rtAt, fun p hp => ?_, hl, fun b hb => ?_,
-    hrt.hole.trans hhk⟩
+    hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h
     · exact .inr (unm_of_kept hk h)
@@ -206,7 +206,8 @@ theorem frame_of {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData
     (hs : SameOutside c.m0.dmem d.dmem (fun a => R a ∨ Heapish c a ∨ Out c a ∨ Unm c.m0 a)) :
     Frame c.rt c.σ σ' (scratch c.m0 c.T) (InRange c.out placedBytes) c.m0 d := by
   have hT : c.T = c.S + fsz := rfl
-  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2⟩
+  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2,
+    hrt.threads⟩
   · rcases h with h | h | h | h
     · rcases hR p h with h | h
       · exact .inr (.inl h)

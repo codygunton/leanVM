@@ -238,7 +238,7 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     fresh2_none (by decide), (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] [(0, 24, 27), (0, 32, 28), (0, 40, 29)])
       (l := fmt.dirty ++ [(0, 0, 96)] ++ [(0, 24, 48)]) (gC_gok _ _ _ _ _) (by decide +kernel)
-      (h.elim id False.elim)), hdf2, σ', eb, ⟨hpost.2.1, hpost.2.2.1, hpost.got,
+      (h.elim id False.elim)), hdf2, σ', eb, ⟨hpost.2.1, hpost.2.2.1, hpost.tail,
       fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, ?_, hls, fun b hb ↦ handed_up hpre hk1 (hha b hb)⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact .inl h
@@ -330,7 +330,7 @@ theorem mal_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
       (gC_gok _ _ _ _ _) (by decide +kernel) (h.elim id False.elim)), hdf2, hname, hne, ?_⟩
   rcases hres with ⟨h0', -⟩ | ⟨hne', hH, -, hl⟩
   · exact .inl h0'
-  · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, hne',
+  · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, hne',
       handed_up hpre hk1 hH, fun b ↦ ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
@@ -414,7 +414,7 @@ theorem mcp_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
       (fun a ↦ InRange (g 26) (g 25).toNat a ∨ scratch st1.data S' a) := hsame.trans hsd
   have hinb : ∀ {a}, InRange (g 26) (g 25).toNat a → ∃ j < (g 25).toNat, a = g 26 + BitVec.ofNat 64 j :=
     fun {a} h ↦ ⟨_, h, addr_sub (g 26) a⟩
-  have hgot : ∀ b ∈ σ1.live, GotApart b.1 b.2 := hrt.2.2.1.2.1
+  have hgot : ∀ b ∈ σ1.live, GotApart b.1 b.2 := hrt.2.2.1.1.2.1
   have hlive : (g 26, (g 25).toNat) ∈ σ1.live := (hls _).mpr (.inr (List.mem_singleton_self _))
   have hso0 := hm.sameOutside_within hA.wf (lim := [(0, 0, 8)]) (by decide +kernel)
   have hk2 : Kept st.data.dmem st2.data.dmem := hk01.trans hk12

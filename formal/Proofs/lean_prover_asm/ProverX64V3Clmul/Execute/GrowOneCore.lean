@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.Reserve
 public import ProverX64V3Clmul.Execute.GrowLoop
 public meta import ProverAsm.Runtime.X64.Reserve
@@ -484,7 +485,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec fgSym rt Sf 8) (hS : Sf + 
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, hhk2,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, hhk2,
       by omega, hq, hal 3 (by decide) hnb, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
@@ -558,7 +559,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 8 rt S σ0 h m0)
   have hrt' : RtAtR rt σ0 8 h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_gotG hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_gotG hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)

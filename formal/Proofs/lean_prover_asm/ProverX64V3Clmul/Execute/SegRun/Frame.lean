@@ -77,6 +77,7 @@ structure RtNow [Kraken.Labels] (f : Fr) (σ' : RtState) (blocks : List (BitVec 
   live : ∀ b, b ∈ σ'.live ↔ b ∈ blocks ∨ b ∈ f.σ.live
   handed : ∀ b ∈ blocks, Handed (f.S + f.F) f.σ σ' (fun _ ↦ False) f.m0 d b.1 b.2
   hole : HoleKept f.m0 d
+  threads : SameThreads f.σ σ'
 
 /-- The footprint of a call into the runtime at `σ'` from `d1`. -/
 def rtFoot (f : Fr) (σ' : RtState) (d1 : MachineData) (G : BitVec 64 → Prop) (a : BitVec 64) :
@@ -327,7 +328,7 @@ theorem safe_frame {σ' : RtState} (hown : ∀ p, σ'.own p → f.Heapish p) {i 
 /-- The runtime at the entry. -/
 theorem rtNow : f.RtNow f.σ [] f.m0 :=
   ⟨⟨he.2.1, he.2.2.1, he.2.2.2.2.1⟩, fun _ h => .inl h, fun _ => by simp, (fun _ h => nomatch h),
-    HoleKept.refl _⟩
+    HoleKept.refl _, rfl, rfl⟩
 
 /-- A byte of the entry's stack (the callees', the frame's and the return address) is data memory
 in memory that keeps the entry's data memory (`StackOk`). -/
@@ -347,12 +348,12 @@ theorem RtNow.keep {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : Machin
     (h : f.RtNow σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ByteSafe σ' a)
     (hRm : ∀ a, R a → (d.dmem.get? a).isSome) : f.RtNow σ' bl d' := by
-  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand, hhole⟩ := h
+  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand, hhole, hth⟩ := h
   refine ⟨⟨f.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
     ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hlive,
     fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩,
-    hhole.trans (HoleKept.of_sameOutside hs hRm)⟩
+    hhole.trans (HoleKept.of_sameOutside hs hRm), hth⟩
   rw [← (hg1 l hl).1.2]
   unfold wordOf
   congr 1
@@ -397,7 +398,7 @@ theorem RtNow.same_mem {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
   refine ⟨hpost.rtAt, hown, fun b => (hlive b).trans (hrt.live b),
-    fun b hb => ?_, hrt.hole.trans hh⟩
+    fun b hb => ?_, hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
   have hbl : b ∈ σ''.live := (hlive b).mpr ((hrt.live b).mpr (.inl hb))
@@ -437,7 +438,7 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     · exact .inr (unm_of_kept hk h)
   refine ⟨hpost.rtAt, hown,
     fun b => by rw [hlive.mem_iff, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_,
-    hrt.hole.trans hh⟩
+    hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb
   · refine ⟨hH.1, hH.2.1, fun i hi => ?_⟩

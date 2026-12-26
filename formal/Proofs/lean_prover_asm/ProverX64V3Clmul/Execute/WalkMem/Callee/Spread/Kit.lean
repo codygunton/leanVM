@@ -48,7 +48,7 @@ theorem BStep.write {W' : BitVec 64 → Prop} (hs : BStep rt S σ B tb W σ1 B1 
   obtain ⟨hk1, hinv, hla, hs1, ho, hgs⟩ := hs.frame
   refine ⟨⟨fun p hp ↦ hk p (hk1 p hp), rt.inv_frame σ1 _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ (hw p fun h ↦ hp ?_).trans (hs1 p hp),
-    ho, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hw hgot⟩, hs.table, hs.live,
+    ho, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hw hgot, hgs.2⟩, hs.table, hs.live,
     fun b hb ↦ (hs.handed b hb).imp_right fun h ↦ handed_kept h hk,
     fun b hb ↦ handed_kept (hs.tableHanded b hb) hk⟩
   rcases hW p h with h | h | h | h

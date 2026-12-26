@@ -55,7 +55,8 @@ theorem frame_of {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData
     (hs : SameOutside c.m0.dmem d.dmem (fun a => R a ∨ Heapish c a ∨ Out c a ∨ Unm c.m0 a)) :
     Frame c.rt c.σ σ' (scratch c.m0 (c.S + argsFrame)) (InRange c.out 32) c.m0 d := by
   obtain ⟨r1, r2, r3, r4⟩ := he.rsp_toNat
-  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2⟩
+  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2,
+    hrt.threads⟩
   · rcases h with h | h | h | h
     · rcases hR p h with h | h
       · exact .inr (.inl h)

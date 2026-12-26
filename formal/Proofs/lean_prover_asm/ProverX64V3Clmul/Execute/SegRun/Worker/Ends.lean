@@ -146,7 +146,7 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
     · exact .inl hq
     · exact .inr ⟨g, hst rfl, hq⟩
   refine .done _ ⟨e1, e2, σ', bl, tb0, tb, ht0, ht1, hst,
-    ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2⟩,
+    ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2, hb'.rt.threads⟩,
     hm.df.trans hdf, ?_, (fun c' h1 h2 ↦ ⟨(hb'.done c' h1 (by omega)).1, fun k hk ↦ by
       rw [hk.2.symm.trans he.counts.2.2.1.2]; exact (hb'.done c' h1 (by omega)).2⟩), fun b ↦ ?_,
     fun b hb hn ↦ ?_, fun b hbt hb0 ↦ ?_, hb'.rt.hole,

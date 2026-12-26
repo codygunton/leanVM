@@ -186,7 +186,7 @@ theorem RtNow.fresh {f : Fr} (he : f.Ok) {σ' σ'' : RtState} {bl : List Region}
     · exact .inr (unm_of_kept hk h)
     · exact absurd hq (hG q h)
   refine ⟨hpost.rtAt, hown, fun b => ?_, fun b hb => ?_,
-    hrt.hole.trans hh⟩
+    hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩
   · rw [hls b, hrt.live b, List.mem_append]
     constructor
     · rintro (⟨h | h, -⟩ | h)

@@ -83,6 +83,7 @@ structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (cur : List (BitVec 6
   own : ∀ p, σ'.own p → Heapish c p
   live : ∀ b, b ∈ σ'.live ↔ (b ∈ c.σ.live ∧ b ∉ c.old) ∨ b ∈ cur
   cur : ∀ b ∈ cur, b ∈ c.old ∨ Handed (c.S + c.F) c.σ σ' (InBlocks c.old) c.m0 d b.1 b.2
+  threads : SameThreads c.σ σ'
 
 end
 
@@ -320,6 +321,7 @@ theorem rtNow : RtNow c c.σ c.old c.m0 where
   live b := ⟨fun h => if hb : b ∈ c.old then .inr hb else .inl ⟨h, hb⟩,
     fun h => h.elim (·.1) (he.old_live b)⟩
   cur _ hb := .inl hb
+  threads := ⟨rfl, rfl⟩
 
 end Entry
 
@@ -332,11 +334,11 @@ slot's. -/
 theorem RtNow.keepW {σ' : RtState} {cur : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : RtNow c σ' cur d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ByteSafe σ' a) : RtNow c σ' cur d' := by
-  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hcur⟩ := h
+  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hcur, hth⟩ := h
   refine ⟨⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
     ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hlive,
-    fun b hb => (hcur b hb).imp id fun hh => ⟨mapped_kept hk hh.1, hh.2⟩⟩
+    fun b hb => (hcur b hb).imp id fun hh => ⟨mapped_kept hk hh.1, hh.2⟩, hth⟩
   rw [← (hg1 l hl).1.2]
   unfold wordOf
   congr 1
@@ -407,7 +409,7 @@ theorem RtNow.step (he : Entry c) {σ' σ'' : RtState} {cur cur' : List (BitVec 
     (hcur : ∀ b ∈ cur', b ∈ cur ∨ Handed S σ' σ'' G d1 d2 b.1 b.2) : RtNow c σ'' cur' d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   refine ⟨hpost.rtAt, own_after hrt.own hk hG hpost, hlive,
-    fun b hb => ?_⟩
+    fun b hb => ?_, hrt.threads.trans hpost.threads⟩
   have hbl : b ∈ σ''.live := (hlive b).mpr (.inr hb)
   rcases hcur b hb with hb' | hH
   · rcases hrt.cur b hb' with h | ⟨h1, h2, h3⟩

@@ -271,7 +271,7 @@ theorem memcpy_ret {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ hso p fun h ↦ hp ?_,
       fun p hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hso
         fun l hl i hi h ↦ h.elim (hgot l hl i hi) fun h ↦
-          hgo l hl i hi (scratchRet_of_scratch h)⟩, fun i hi ↦ ?_, hso⟩
+          hgo l hl i hi (scratchRet_of_scratch h), rfl, rfl⟩, fun i hi ↦ ?_, hso⟩
   · exact h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)
   · refine (hsc _ (hscr i hi)).trans ?_
     have h1 := hb i (by simpa only [NativeRustcX64.bytesOf, List.length_map, List.length_range] using hi)
