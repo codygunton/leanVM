@@ -63,7 +63,7 @@ theorem segFixups : SegFixupsAt mem 0x11000#64 segment 0x11600#64 0x11800#64 tab
     { ptr := by w_at
       mask := by show WordAt mem _ 8 1; w_at
       items := by show WordAt mem _ 8 1; w_at
-      ctrlBytes := fun j hj ↦ by
+      ctrlBytes := fun _ j hj ↦ by
         have hj' : j < 17 := hj
         rw [get_low (by bv_omega) (by bv_omega), show (0x11800#64 + BitVec.ofNat 64 j).toNat - 0x10000 = 0x1800 + j by bv_omega]
         congr 1
