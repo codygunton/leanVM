@@ -98,8 +98,9 @@ theorem RtPre.down (hle : S ≤ S') (h : RtPre rt S' σ m) : RtPre rt S σ m :=
 
 theorem RtPost.up {G : BitVec 64 → Prop} (hs : StackOk m S') (hle : S ≤ S')
     (h : RtPost rt S σ σ' G m m') : RtPost rt S' σ σ' G m m' :=
-  let ⟨hsv, hi, hl, hso, ho, hg⟩ := h
-  ⟨hsv, hi, hl, SameOutside.mono hso fun _ hp => hp.imp_right (Or.imp_left (scratch_mono' hs hle)), ho, hg⟩
+  let ⟨hsv, hi, hl, hso, ho, hg, ht, hst, hk⟩ := h
+  ⟨hsv, hi, hl, SameOutside.mono hso fun _ hp => hp.imp_right (Or.imp_left (scratch_mono' hs hle)), ho, hg, ht, hst,
+    fun i h0 h1 hx => hk i h0 h1 fun q hq => ⟨(hx q hq).1, fun hX => (hx q hq).2 (hX.imp_left (scratch_mono' hs hle))⟩⟩
 
 /-- **A byte the runtime hands out is off the scratch stack**: it was the runtime's or unmapped at
 the call, and the scratch stack and the return address are neither (`RtPre`). -/
@@ -283,11 +284,11 @@ theorem TopologyInitSpec.up {tb : BitVec 64} (h : TopologyInitSpec rt S tb) (hle
 theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb off) (hle : S ≤ S') :
     PoolInitSpec rt S' tb off := fun σ T =>
   SpecOrStop.weaken (h σ T)
-    (fun _ ⟨a, tl, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ =>
-      ⟨RtPre.down hle a, tl, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
+    (fun _ ⟨a, tl, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ =>
+      ⟨RtPre.down hle a, tl, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
         fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
-        fun hT => let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
-          ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
+        fun hT => let ⟨x0, x, y, z, sr, si, sl, im, wi⟩ := st hT
+          ⟨x0, x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
             WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩)
     fun _ _ hm ⟨σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩ =>
       ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
