@@ -7,13 +7,10 @@ public import ProverAsm.CommitImage
 # Which tables of a checked layout are apart
 
 `structuralOk` accepts a layout only if its sections, sorted by address, follow each other without sharing a byte
-(`flatSecsOk`). So on the host of a layout checked against `proverX64ElfSpec`:
+(`flatSecsOk`). So on the host of a layout checked against `proverX64ElfSpec`,
+two relocated tables of different labels are apart (`relroApart_of_layout`).
 
-- two relocated tables of different labels are apart (`relroApart_of_layout`);
-- the round constants are apart from `CommitPre`'s tables (`rcOffTables_of_layout`): this one only while
-  `structuralOk` rejects two read-only tables that share bytes.
-
-Neither reads the ELF's bytes: `verifyX64Elf` runs `structuralOk` on the real file's layout
+It does not read the ELF's bytes: `verifyX64Elf` runs `structuralOk` on the real file's layout
 (`verifyX64Elf_structuralOk`). The `tls_index`es are not sections of the layout, so it says nothing of them.
 -/
 
@@ -79,18 +76,6 @@ theorem X64ElfLayout.relroSec_mem (spec : X64ElfSpec) (lay : X64ElfLayout)
   refine List.mem_map.mpr ⟨(spec.relroSecs.zip lay.relroAddrs)[j], List.getElem_mem hz, ?_⟩
   simp [List.getElem_zip]
 
-/-- Table `j` of `spec.rodataSecs` is a section of a layout as long as the list. -/
-theorem X64ElfLayout.rodataSec_mem (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hlen : lay.rodataAddrs.length = spec.rodataSecs.length) {j : Nat} (hj : j < spec.rodataSecs.length) :
-    x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 (lay.rodataAddrs.getD j 0) ∈
-      lay.rawSections spec := by
-  have hj2 : j < lay.rodataAddrs.length := by omega
-  rw [show lay.rodataAddrs.getD j 0 = lay.rodataAddrs[j] by simp [List.getD, hj2]]
-  refine List.mem_append_right _ (List.mem_append_left _ ?_)
-  have hz : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by rw [List.length_zip]; omega
-  refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hz, ?_⟩
-  simp [List.getElem_zip]
-
 /-- Address ranges below `2 ^ 64` that do not overlap, as `Apart`. -/
 private theorem apart_ofNat {a b n k : Nat} (ha : a + n < 2 ^ 64) (hb : b + k < 2 ^ 64)
     (h : a + n ≤ b ∨ b + k ≤ a) : Apart (Int64.ofNat a).toBitVec n (Int64.ofNat b).toBitVec k := by
@@ -119,25 +104,6 @@ theorem X64ElfLayout.relro_apart (spec : X64ElfSpec) (lay : X64ElfLayout)
   rw [X64ElfLayout.structuralOk_relro spec lay hst i hi, X64ElfLayout.structuralOk_relro spec lay hst j hj]
   exact apart_ofNat h1 h2 h3
 
-/-- **Two read-only tables of a checked layout, of different labels, are apart** on its host. -/
-theorem X64ElfLayout.rodata_apart (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hst : lay.structuralOk spec = true) {i j : Nat} (hi : i < spec.rodataSecs.length)
-    (hj : j < spec.rodataSecs.length) (hne : spec.rodataSecs[i].1 ≠ spec.rodataSecs[j].1) :
-    letI : Host := mkX64Host spec lay hst
-    Apart (label! spec.rodataSecs[i].1).toBitVec spec.rodataSecs[i].2.length
-      (label! spec.rodataSecs[j].1).toBitVec spec.rodataSecs[j].2.length := by
-  letI : Host := mkX64Host spec lay hst
-  have hst' := hst
-  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
-  obtain ⟨⟨⟨⟨⟨⟨_, hlen⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hst'
-  obtain ⟨h1, h2, h3⟩ := X64ElfLayout.sections_apart spec lay hst (X64ElfLayout.rodataSec_mem spec lay hlen hi)
-    (X64ElfLayout.rodataSec_mem spec lay hlen hj) fun e ↦ hne (by
-      have h := congrArg (fun s : FlatSec Instr ConstExpr ↦ s.prog.head?) e
-      simpa [x64RodataFlatSec] using h)
-  have hro := (X64ElfLayout.structuralOk_layout spec lay hst).2.1
-  rw [hro i hi, hro j hj]
-  exact apart_ofNat h1 h2 h3
-
 end
 
 end NativeRustcX64.BinaryBridge
@@ -148,15 +114,9 @@ open NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm
 
 public section
 
--- `dsimp` reads the fields off the spec: matching them by unfolding could evaluate `proverRodata`'s `eraseDups`.
-private theorem spec_rodata : proverX64ElfSpec.rodataSecs = proverRodata := by
-  dsimp only [proverX64ElfSpec]
-
+-- `dsimp` reads the fields off the spec: matching them by unfolding could evaluate the lists.
 private theorem spec_relro : proverX64ElfSpec.relroSecs = proverRelro := by
   dsimp only [proverX64ElfSpec]
-
-private theorem tables_ne_rc : ∀ t ∈ Commit.X64.commitTables, labelKey t.1 ≠ labelKey Keccak.rcLabel := by
-  decide +kernel
 
 /-- **Two relocated tables of different labels are apart** on the host of a checked layout. -/
 theorem relroApart_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk proverX64ElfSpec = true) :
@@ -166,21 +126,6 @@ theorem relroApart_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk prover
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ht
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 ht'
   exact X64ElfLayout.relro_apart proverX64ElfSpec lay hst hi hj hne
-
-/-- **The round constants are apart from `CommitPre`'s tables** on the host of a checked layout. -/
-theorem rcOffTables_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk proverX64ElfSpec = true) :
-    @RcOffTables (@instLabelsOfHost (mkX64Host proverX64ElfSpec lay hst)) := by
-  intro t ht
-  have hne : t.1 ≠ Keccak.rcLabel := fun e ↦ tables_ne_rc t ht (congrArg labelKey e)
-  have hr := rcTable_mem
-  have htR := commitTables_mem ht
-  rw [← spec_rodata] at hr htR
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 htR
-  obtain ⟨j, hj, e⟩ := List.mem_iff_getElem.1 hr
-  have h := X64ElfLayout.rodata_apart proverX64ElfSpec lay hst hi hj (by rw [e]; exact hne)
-  rw [e] at h
-  simp only [rc_length] at h
-  exact h
 
 end
 
