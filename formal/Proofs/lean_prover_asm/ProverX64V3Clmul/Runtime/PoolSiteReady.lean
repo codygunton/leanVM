@@ -48,7 +48,7 @@ inductive CellsFrom (T : Nat) (cell : BitVec 64) : (Nat → BitVec 64) → Nat �
 theorem CellsFrom.cellsGot {T off : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} (h : CellsFrom T cell tbs off) :
     CellsGot T tbs off := by
   cases h with
-  | ready h => exact h.2
+  | ready h => exact h.2.1
   | setup h0 hg hw => exact cellsGot_of_poolInit (h0 0 Nat.zero_lt_one).1 (fun q hq ↦ (h0 0 Nat.zero_lt_one).2 q (.inl hq)) hg hw
 
 end
