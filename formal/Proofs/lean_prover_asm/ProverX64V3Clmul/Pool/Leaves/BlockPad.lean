@@ -193,7 +193,7 @@ the bound's register `E`, slots `so + o ..< so + E` of the frame) to the cut `B`
 slot `F192::ONE`, memory changed only there, the registers but RAX kept. -/
 theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw : P.Walk)
     {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH A PA g st (rtRel x.σ0.own)) (hAi : A.i = P.head) (hBi : B.i = P.out)
+    (hA : At2 k x.m0 fsz x.Out NoH A PA g st) (hAi : A.i = P.head) (hBi : B.i = P.out)
     {so o E : Nat} (hso : P.o0 + 8 = so) (hrsp : st.data.regs.get64 .rsp = x.fb + 8#64)
     (hrax : st.data.regs.get64 .rax = BitVec.ofNat 64 o) (hbnd : st.data.regs.get64 P.bnd = BitVec.ofNat 64 E)
     (hoE : o + 24 ≤ E) (hmod : (E - o) % 24 = 0) (hfit : so + E ≤ fsz)
@@ -202,8 +202,8 @@ theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw
       (∀ i < E - o, st'.data.dmem.get? (off x.fb (so + o) + BitVec.ofNat 64 i) = some (oneByte (i % 24))) →
       SameOutside st.data.dmem st'.data.dmem (InRange (off x.fb (so + o)) (E - o)) →
       Kept st.data.dmem st'.data.dmem → (∀ r, r ≠ .rax → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      st'.data.df = st.data.df → At2 k x.m0 fsz x.Out NoH B PB g st' (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g · (rtRel x.σ0.own)) st := by
+      st'.data.df = st.data.df → At2 k x.m0 fsz x.Out NoH B PB g st') :
+    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g ·) st := by
   have hf : fsz = 64752 := rfl
   have hnw := hx.frameNoWrap
   unfold NoWrap at hnw

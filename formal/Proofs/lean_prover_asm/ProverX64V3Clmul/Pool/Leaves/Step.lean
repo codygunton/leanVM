@@ -67,7 +67,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **An edge between frame cuts.** -/
 theorem frameEdge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
     (hA0 : A.rs[0]? = some (17, fsz + 8)) (hAd : ∀ q ∈ A.dirty, q.1 = 0 ∧ q.2.2 ≤ fsz)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} (hok : edgeOk2 σ A B p S limF = true)
@@ -78,7 +78,7 @@ theorem frameEdge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     (hbd : ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k x.m0 fsz x.Out NoH B P' (gOf σ (A.envAt k g st.data)) st' (rtRel x.σ0.own) := by
+    At2 k x.m0 fsz x.Out NoH B P' (gOf σ (A.envAt k g st.data)) st' := by
   have hσ : σ.all (fun q => decide (18 ≤ q.1)) = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.1.1.1.1
@@ -94,7 +94,7 @@ theorem frameEdge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
 
 /-- **What a leaf writing only the frame keeps**: the runtime, the output's bytes, the inputs. -/
 theorem Ok.leaf (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH c P g st (rtRel x.σ0.own))
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH c P g st)
     (hd : c.dirty = [(0, 0, fsz)] ∨ c.dirty = []) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d')
     (hw : writesWithin S limF = true) :
@@ -128,7 +128,7 @@ theorem Ok.leaf (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData 
 /-- **A leaf at a panic's block**, RSP the frame's word `8`: the machine reaches the stop entry. -/
 theorem Ok.stopLeaf (hp : Placed code k) (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8)) {S : SState}
+    (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8)) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {i : Nat}
     (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) : Eventually (step1 Host.exe) AtStop st' := by
   have h17 : g 17 = x.fb := by

@@ -131,7 +131,7 @@ theorem fresh_in (hx : Ok x) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineDat
 /-- **A leaf that writes only the frame**: memory changes only on the claim's stack. -/
 theorem Ok.frameWrites {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limF = true) :
     SameOutside st.data.dmem d'.dmem (scratchRet x.m0 x.S) ∧ Kept st.data.dmem d'.dmem := by
   have h17 : g 17 = x.fb := by

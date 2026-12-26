@@ -89,7 +89,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The entry's walk**: the claim not empty, the captures' cut `k21`. -/
 theorem to_k21 (hp : Placed code k) (hx : Ok x) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH k21 (P21 x) g' st' (rtRel x.σ0.own))
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH k21 (P21 x) g' st')
       ⟨x.m0, Host.addrOf (k + entry.i)⟩ := by
   have hA := entry_at (k := k) hx
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial⟩ ?_
@@ -139,8 +139,8 @@ theorem to_k21 (hp : Placed code k) (hx : Ok x) :
 
 /-- **The captures' walk**: the tasks' `Vec`, the cut before the task loop. -/
 theorem k21_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH k21 (P21 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH k24 (P24 x) g' st' (rtRel x.σ0.own)) st := by
+    (hA : At2 k x.m0 fsz x.Out NoH k21 (P21 x) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH k24 (P24 x) g' st') st := by
   obtain ⟨f20, hrt, hmem, hdf⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK21 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -184,8 +184,8 @@ theorem k21_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
 
 /-- **The walk before the task loop**: the claim's first task, the loop's head. -/
 theorem k24_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH k24 (P24 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
+    (hA : At2 k x.m0 fsz x.Out NoH k24 (P24 x) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' ∧
       (g' 22).toNat = x.start) st := by
   obtain ⟨⟨f20, f21, f81⟩, hrt, hmem, hdf⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK24 ⟨trivial, trivial⟩ ?_
@@ -241,7 +241,7 @@ theorem k24_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
 
 /-- **From the entry to the task loop's head**, at the claim's first task. -/
 theorem to_head (hp : Placed code k) (hx : Ok x) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' ∧
       (g' 22).toNat = x.start) ⟨x.m0, Host.addrOf (k + entry.i)⟩ :=
   (to_k21 hp hx).bind fun _ ⟨_, h1⟩ ↦ (k21_step hp hx h1).bind fun _ ⟨_, h2⟩ ↦ k24_step hp hx h2
 

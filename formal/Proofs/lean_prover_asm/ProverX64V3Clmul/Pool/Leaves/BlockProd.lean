@@ -184,7 +184,7 @@ theorem blkRows_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : 
 
 /-- **A leaf writing the frame's words below the stages keeps a block's facts.** -/
 theorem Ok.bpLow (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true)
     {ci j : Nat} {lv : Levels} {s1 s4 s16 : Array (Option E)} (h : BP x ci j lv s1 s4 s16 g st.data)
     (h1 : s1.size ≤ 2048) (h4 : s4.size ≤ 512) (h16 : s16.size ≤ 128) :
@@ -219,9 +219,9 @@ theorem ro_prod1 : ∀ r < prod1.rs.length, r ∉ prod1.ro → r = 0 := by decid
 
 /-- **After `fill`**: the products of four, then `prod1`, or a stop entry. -/
 theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st (rtRel x.σ0.own)) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, f40, f41⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
@@ -363,9 +363,9 @@ theorem ro_prod2 : ∀ r < prod2.rs.length, r ∉ prod2.ro → r = 0 := by decid
 
 /-- **After the products of four**: the products of sixteen, then `prod2`, or a stop entry. -/
 theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st (rtRel x.σ0.own)) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩, f42, f43⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA

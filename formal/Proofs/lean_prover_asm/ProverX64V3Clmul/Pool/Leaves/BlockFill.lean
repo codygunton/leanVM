@@ -109,7 +109,7 @@ theorem stepW_mono [Kraken.Labels] {lo hi lo' hi' : Nat} {a : BitVec 64} (h : St
 /-- A block cut's region bytes are data memory at the entry. -/
 theorem Ok.blockMap (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.regions g)[r]? = some (b, n) → ∀ i < n,
       ¬ Unm x.m0 (b + BitVec.ofNat 64 i) :=
@@ -157,9 +157,9 @@ theorem block_blkAt {d : DataMem} (hr : x.y.ReadsAt d) {g : Nat → BitVec 64} {
 
 /-- **A block's head**: `fill`, then `filled`, or a stop entry. -/
 theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, hC, hrt, hst, hdf⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
