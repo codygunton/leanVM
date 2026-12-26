@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Hash.Entry
 
 /-!
-# The links' `reserve_rehash`, x86v3clmul: the runtime along the run
+# hashbrown's `reserve_rehash` copies, x86v3clmul: the runtime along the run
 
 `RtNow c σ' L bl d`: the runtime at `σ'` in `d`; it owns only what an allocator may hand out
 (`Heapish`) and the old block (after `free`); its live blocks the function's `bl` (the new table's,
@@ -33,7 +33,7 @@ def Safe [Kraken.Labels] (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a �
 
 /-- **The runtime at `σ'` in `d`**: its state; it owns only heapish bytes and the old block; its
 live blocks `bl` then `L`, each of `bl` handed out from the entry. -/
-structure RtNow [Kraken.Labels] (c : Ctx) (σ' : RtState) (L bl : List Region) (d : MachineData) :
+structure RtNow [Kraken.Labels] {C : Copy} (c : Ctx C) (σ' : RtState) (L bl : List Region) (d : MachineData) :
     Prop where
   at' : RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p ∨ InRegions c.blk p
@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Kraken.Labels] {C : Copy} {c : Ctx C}
 
 theorem mapped_kept {d d' : DataMem} (hk : Kept d d') {a : BitVec 64} {n : Nat}
     (h : Mapped d a n) : Mapped d' a n := fun i hi => hk _ (h i hi)
