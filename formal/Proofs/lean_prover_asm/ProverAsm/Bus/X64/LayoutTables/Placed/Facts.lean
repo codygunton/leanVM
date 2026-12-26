@@ -29,7 +29,7 @@ set_option Elab.async false
 
 /-- The runtime at the entry with the blocks `bs` (`base`'s tree) its own and off its live blocks. -/
 def σB (σ0 : RtState) (bs : List (BitVec 64 × Nat)) : RtState :=
-  ⟨fun a => σ0.own a ∨ InRegions bs a, bs.foldl List.erase σ0.live⟩
+  { σ0 with own := fun a => σ0.own a ∨ InRegions bs a, live := bs.foldl List.erase σ0.live }
 
 section
 variable [Kraken.Labels]
@@ -136,7 +136,7 @@ theorem live_perm (h : KeccakPlacedPre rt S σ0 place fb tb m0) :
 
 /-- **The runtime at the entry**, its memory `σB`'s. -/
 theorem rtOk0 (h : KeccakPlacedPre rt S σ0 place fb tb m0) : RtOk rt (σB σ0 (formBlocks tb)) m0 σ0 m0 :=
-  ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl (.inl ha), HoleKept.refl m0⟩
+  ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl (.inl ha), HoleKept.refl m0, rfl, rfl⟩
 
 /-- **The tree's blocks are new** at the entry, for `σB`. -/
 theorem tb_new (h : KeccakPlacedPre rt S σ0 place fb tb m0) :

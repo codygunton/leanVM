@@ -174,7 +174,7 @@ abbrev wRows : BitVec 64 := 0x10500#64
 def wrt : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
 
 /-- The runtime owns nothing, nothing is live. -/
-abbrev wσ : RtState := ⟨fun _ ↦ False, []⟩
+abbrev wσ : RtState := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- The thread's scratch at `0x10300`, no lines. -/
 abbrev wTbs : Nat → BitVec 64 := fun _ ↦ 0x10300#64

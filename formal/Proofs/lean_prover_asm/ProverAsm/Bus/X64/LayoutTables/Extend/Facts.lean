@@ -34,7 +34,7 @@ abbrev rsP (v p : BitVec 64) (fs : List FormRs) : List (BitVec 64 × Nat) :=
   (v, 24) :: if fs = [] then [] else [(p, 24 * fs.length)]
 
 /-- The runtime's memory at the entry with the old buffer `b`, which `do_reserve_and_handle` may take back. -/
-def σX (σ0 : RtState) (b : Buf) : RtState := ⟨fun a => σ0.own a ∨ InRegions (b.block 24) a, σ0.live⟩
+def σX (σ0 : RtState) (b : Buf) : RtState := { σ0 with own := fun a => σ0.own a ∨ InRegions (b.block 24) a }
 
 section
 variable [Host] {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}

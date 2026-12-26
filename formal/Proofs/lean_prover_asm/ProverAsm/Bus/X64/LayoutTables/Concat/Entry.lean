@@ -150,7 +150,7 @@ theorem entry_at (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ 
   have m2 : (reg m0 .rsi, 48) ∈ objs sa sb m0 := by simp [objs]
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_)
     ⟨hpre.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0, rfl, rfl⟩, rfl, fun _ hb => by cases hb⟩
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
     simp only at hi ⊢

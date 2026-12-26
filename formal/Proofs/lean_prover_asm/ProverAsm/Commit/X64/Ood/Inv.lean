@@ -219,7 +219,7 @@ theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 28
 /-- **What the runtime may own along the fragment**, as a runtime state: the start's memory and the `T` workers'
 scratches' lines, which a dispatch may hand it (`DispatchRt`); the start's live blocks. -/
 def rtL (σ0 : RtState) (T : Nat) (sc : Scratches) : RtState :=
-  ⟨fun a => σ0.own a ∨ InRegions (sc.blocks T) a, σ0.live⟩
+  { σ0 with own := fun a => σ0.own a ∨ InRegions (sc.blocks T) a }
 
 omit [Kraken.Labels] in
 /-- A byte of a scratch's line is one of the scratches' regions. -/

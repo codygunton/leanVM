@@ -99,7 +99,8 @@ theorem wordFrame {o v : Nat} (ho : o % 8 = 0) (hlt : o + 8 ≤ 2448) (hv : fram
 /-- The runtime owns nothing; the outputs' block, its counts', its chunks' `Vec`'s, its rows', the `Pool`
 and its workers are live. -/
 def σ : RtState := ⟨fun _ ↦ False, [(0x11000#64, 584), (0x11300#64, 4), (0x11400#64, 24), (0x11500#64, 24),
-  (0x12000#64, poolBytes), (0x12300#64, workerBytes * 2)]⟩
+  (0x12000#64, poolBytes), (0x12300#64, workerBytes * 2)],
+  fun i ↦ if i = 0 then 0x10300#64 else 0x10340#64, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- The two workers' thread-local storage. -/
 def tbs (i : Nat) : BitVec 64 := if i = 0 then 0x10300#64 else 0x10340#64

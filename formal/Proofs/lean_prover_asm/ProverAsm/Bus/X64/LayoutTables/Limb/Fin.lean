@@ -197,7 +197,8 @@ theorem fin_add (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
             by rw [hrdx1]; exact h'⟩)
         · exact hgone h'
     have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
-    refine ⟨σ', n, ⟨hpost.rtAt, hown', hrt.hole.trans hhk⟩,
+    refine ⟨σ', n, ⟨hpost.rtAt, hown', hrt.hole.trans hhk,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩,
       hr2.trans (hrest.append_left _),
       fun x hx => ⟨(hhand x hx).1, (hhand x hx).2.1, fun i hi => ⟨?_, ((hhand x hx).2.2 i hi).2.1⟩⟩, hpwn, hform,
       ?_, fun p ⟨r, hr, hp⟩ => hno p ⟨r, List.mem_cons.mpr (.inl (List.mem_singleton.mp hr)), hp⟩, hdf2⟩

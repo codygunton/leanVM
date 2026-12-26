@@ -63,7 +63,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
   have hS : 192 ≤ S := by omega
   have hA := entry_at (k := k) hpre hS
   obtain ⟨hrt0, hdf, -, hrsi, hrdx, hn, -⟩ := pre_parts hpre
-  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩
+  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0, rfl, rfl⟩
   have hC := ctx hpre hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hstd : Std0 entry = true := by decide +kernel

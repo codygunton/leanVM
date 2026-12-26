@@ -49,7 +49,7 @@ theorem hold (i : Nat) (h : i < ents.length) : HoldsAt dm ents[i].1 ents[i].2.2 
   holdsAt_storeAll ents {} ents_len layOk _ (List.getElem_mem h)
 
 /-- The runtime owns nothing; the two buffers are live. -/
-def σ : RtState := ⟨fun _ ↦ False, [(0x20000, 24), (0x21000, 48)]⟩
+def σ : RtState := ⟨fun _ ↦ False, [(0x20000, 24), (0x21000, 48)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- `push`'s buffer: capacity `1`. -/
 def bP : Buf := ⟨1, 0x20000⟩

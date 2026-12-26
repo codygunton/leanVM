@@ -435,7 +435,7 @@ end
 def stkE : Ent := (rspO - BitVec.ofNat 64 SJ, SJ, z SJ)
 
 /-- `σ` with the message's block live. -/
-def σ1 : RtState := ⟨fun _ ↦ False, [(0x50000, 16), (0x61000, 8), (0x4000, 640), (0x5000, 24)]⟩
+def σ1 : RtState := ⟨fun _ ↦ False, [(0x50000, 16), (0x61000, 8), (0x4000, 640), (0x5000, 24)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- `dm` with the stack below the frame. -/
 def dm1 : DataMem := storeAll dm [stkE]
@@ -524,7 +524,7 @@ def ovLay2 : List (BitVec 64 × Nat) := [(rspO - BitVec.ofNat 64 SJ, SJ), (0x200
 def poolLay2 : List (BitVec 64 × Nat) := [(0x100000, 640), (0x101000, 48), (0x104028, 4)]
 
 /-- The live blocks with two threads: the message's, the proof's, the pool's three. -/
-def σ2 : RtState := ⟨fun _ ↦ False, [(0x50000, 16), (0x61000, 8), (0x100000, 640), (0x101000, 48), (0x104000, 48)]⟩
+def σ2 : RtState := ⟨fun _ ↦ False, [(0x50000, 16), (0x61000, 8), (0x100000, 640), (0x101000, 48), (0x104000, 48)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- The memory with two threads. -/
 def dm2 : DataMem := storeAll dm ov2

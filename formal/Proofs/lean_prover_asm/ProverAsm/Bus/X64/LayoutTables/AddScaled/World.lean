@@ -143,7 +143,8 @@ theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr :
     · exact ha.elim (hG a h).2.1 (hG a h).2.2
     · rw [Option.isNone_iff_eq_none.mp h] at hb; exact absurd hb.1 (by simp)
   have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
-  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh⟩, hdf,
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩, hdf,
     formAt_congr hfa fun p hp => hpost.2.2.2.1 p fun h => hp fun h' => hnot p h' h,
     hso, swapLive_trans hsw0 hsw, fun b hb => ?_, hpw, fun h0 => (hht.1 h0).imp_left hHk,
     fun h0 => (hht.2.1 h0).imp_left hHk, hht.2.2⟩
