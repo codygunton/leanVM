@@ -113,9 +113,9 @@ theorem RtPre.holed (h : RtPre rt S σ m) (hH : ∀ p, H p → m.dmem.get? p = n
 theorem RtPost.holed (h : RtPost rt S σ σ' G m m') (hH : ∀ p, H p → m.dmem.get? p = none)
     (hH' : ∀ p, H p → m'.dmem.get? p = none) :
     RtPost (rt.holed H) S (σ.holed H) (σ'.holed H) G m m' := by
-  obtain ⟨hsv, hi, hla, hso, ho, hg⟩ := h
+  obtain ⟨hsv, hi, hla, hso, ho, hg, ht⟩ := h
   refine ⟨hsv, ⟨hH', σ', hi, rfl⟩, hla.holed hH', SameOutside.mono hso fun p hp => hp.imp_left Or.inl,
-    fun p hp => ?_, hg.holed hH'⟩
+    fun p hp => ?_, hg.holed hH', ht⟩
   rcases hp with hp | hp
   · exact (ho p hp).imp_left Or.inl
   · exact .inr (.inl (Option.isNone_iff_eq_none.mpr (hH p hp)))
@@ -124,9 +124,9 @@ theorem RtPost.holed (h : RtPost rt S σ σ' G m m') (hH : ∀ p, H p → m.dmem
 theorem RtPost.unholed (h : RtPost (rt.holed H) S (σ.holed H) σ' G m m')
     (hH : ∀ p, H p → m.dmem.get? p = none) :
     (∀ p, H p → m'.dmem.get? p = none) ∧ ∃ σ1, σ' = σ1.holed H ∧ RtPost rt S σ σ1 G m m' := by
-  obtain ⟨hsv, ⟨hH', σ1, hi, rfl⟩, hla, hso, ho, hg⟩ := h
+  obtain ⟨hsv, ⟨hH', σ1, hi, rfl⟩, hla, hso, ho, hg, ht⟩ := h
   refine ⟨hH', σ1, rfl, hsv, hi, hla.unholed, SameOutside.mono hso fun p hp => ?_,
-    fun p hp => RtState.unholed_src hH (ho p (Or.inl hp)), hg.unholed⟩
+    fun p hp => RtState.unholed_src hH (ho p (Or.inl hp)), hg.unholed, ht⟩
   rcases hp with (hp | hp) | hp
   · exact .inl hp
   · exact .inr (.inr (.inr (Option.isNone_iff_eq_none.mpr (hH p hp))))

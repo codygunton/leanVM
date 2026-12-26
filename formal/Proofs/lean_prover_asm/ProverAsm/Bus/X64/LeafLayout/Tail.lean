@@ -53,7 +53,8 @@ theorem RtPost.trans_heap [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 �
   have hG' : ∀ a, G' a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := fun a h =>
     (hG a h).elim (fun h => .inr (.inr h)) fun h => h.elim .inl fun h => .inr (.inl h)
   refine ⟨⟨fun r hr => (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.got⟩
+    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.got,
+    h2.threads.1.trans h1.threads.1, h2.threads.2.trans h1.threads.2⟩
   · rcases h with (h | h | h | h) | (h | h | h | h)
     · exact .inl h
     · exact .inr (.inl h)
