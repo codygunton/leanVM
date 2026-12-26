@@ -355,7 +355,7 @@ theorem quiet_ro (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m
   rcases List.mem_append.mp hr' with h' | h'
   · obtain ⟨q, hq, hqp⟩ := h
     exact hA.1.2.1 p ⟨r', h', hp'⟩ ⟨q, List.mem_append_right _ hq, hqp⟩
-  · exact hA.1.2.2.1 p ⟨r', h', hp'⟩ h
+  · exact hA.1.2.2.1 p ⟨r', List.mem_append_right _ h', hp'⟩ h
 
 omit [Kraken.Labels] in
 theorem keysTls_mem : keysTlsIndexLabel ∈ tlsIndexSyms := by
@@ -373,8 +373,8 @@ theorem quiet_tls (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ 
     refine ⟨Nat.succ_pos 15, (addrOf l, 16), ?_, 0, Nat.le_of_eq (Nat.zero_add _),
       (BitVec.add_zero _).symm⟩
     unfold imageRegions ProverAsm.Statement.tlsIndexRegions
-    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem hl))))
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem hl)))))
   obtain ⟨h1, h2, -, h3⟩ := image_place hA hr
   refine ⟨h1, h2, fun p hp ↦ ?_⟩
   obtain ⟨hI, hc, ho⟩ := h3 p hp
