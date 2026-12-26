@@ -58,7 +58,7 @@ variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {Fresh : BitVec 64 → Pro
 
 omit [Kraken.Labels] in
 /-- A `Vec`'s 24 bytes, in memory restricted to `R`, are bytes `R`. -/
-theorem vec_mem {R : BitVec 64 → Prop} {b p : BitVec 64} {n : Nat} (h : VecAt (restrictTo d R) b p n) {i : Nat}
+theorem vec_mem {R : BitVec 64 → Prop} {b p : BitVec 64} {n : Nat} (h : VecIn (restrictTo d R) b p n) {i : Nat}
     (hi : i < 24) : R (b + BitVec.ofNat 64 i) := by
   obtain ⟨cap, hc, hp, hl, -⟩ := h
   have hR : ∀ o, ∀ {n}, UsizeAt (restrictTo d R) (off b o) n → ∀ j < 8, R (b + BitVec.ofNat 64 (o + j)) :=

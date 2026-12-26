@@ -116,7 +116,8 @@ theorem rowsEmpty {α : Type} (size : Nat) (rowAt : DataMem → BitVec 64 → α
     {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k : Nat) (hk : k + 3 < l.length)
     (hb : b = a + BitVec.ofNat 64 (8 * k)) (h0 : l[k] = 0) (h1 : l[k + 1] = 8) (h2 : l[k + 2] = 0)
     (h3 : l[k + 3] = 0) (hw : NoWrap b 32) : RowsAt size rowAt d b #[] :=
-  ⟨hw, usz_ws h (k + 3) 0 hk (addr_step hb 3) h3 (by decide), 8, 0, vecEmpty h k (by omega) hb h0 h1 h2,
+  ⟨hw, usz_ws h (k + 3) 0 hk (addr_step hb 3) h3 (by decide), 8, 0,
+    .of_vecAt (vecEmpty h k (by omega) hb h0 h1 h2),
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 theorem holds_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)) (j k : Nat) (hjk : j + k ≤ n)
@@ -758,7 +759,8 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
     argsB.At proveBuildLoc sB d := by
   rw [BuildArgs.At, exec_sB]
   refine ⟨⟨⟨by unfold NoWrap; decide, usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide),
-      vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide), by unfold NoWrap; decide,
+      .of_vecAt (vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide)),
+      by unfold NoWrap; decide,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     usz_ws hex 0 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 4 _ (by decide) (by decide) (by decide) (by decide),
@@ -778,8 +780,7 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
         (by unfold NoWrap; decide),
       ⟨bc, ⟨1, usz_ws hex 31 _ (by decide) (by decide) (by decide) (by decide),
         usz_ws hex 32 _ (by decide) (by decide) (by decide) (by decide),
-        usz_ws hex 33 _ (by decide) (by decide) (by decide) (by decide), by decide, by decide, by decide,
-        by decide⟩, fun i hi ↦ ?_⟩,
+        usz_ws hex 33 _ (by decide) (by decide) (by decide) (by decide), by decide, by decide⟩, fun i hi ↦ ?_⟩,
       usz_ws hex 34 _ (by decide) (by decide) (by decide) (by decide)⟩,
     usz_ws hex 35 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 36 _ (by decide) (by decide) (by decide) (by decide)⟩, ?_, ?_,

@@ -92,8 +92,8 @@ theorem usize_wordOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
     wordOf d a 8 = n :=
   (wordAt_of_usizeAt h).2
 
-theorem vec_agree {d d' : DataMem} {a a' p : BitVec 64} {n : Nat} (h : VecAt d a p n)
-    (he : Agree d d' a a' 24) : VecAt d' a' p n := by
+theorem vec_agree {d d' : DataMem} {a a' p : BitVec 64} {n : Nat} (h : VecIn d a p n)
+    (he : Agree d d' a a' 24) : VecIn d' a' p n := by
   obtain ⟨cap, h0, h1, h2, rest⟩ := h
   exact ⟨cap, usize_agree h0 (he.mono (by omega)), usize_agree h1 (he.off (by omega)),
     usize_agree h2 (he.off (by omega)), rest⟩
@@ -155,8 +155,8 @@ theorem flatMap_congr' {α β : Type} {l : List α} {f g : α → List β} (h : 
     rw [List.flatMap_cons, List.flatMap_cons, h x List.mem_cons_self,
       ih fun y hy ↦ h y (List.mem_cons_of_mem _ hy)]
 
-/-- A `Vec` owns its buffer: `ownedBlock` of a `VecAt`. -/
-theorem ownedBlock_of_vec {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a p n) (elem : Nat) :
+/-- A `Vec` owns its buffer: `ownedBlock` of a `VecIn`. -/
+theorem ownedBlock_of_vec {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecIn d a p n) (elem : Nat) :
     ∃ cap, n ≤ cap ∧ ownedBlock d a elem = if cap = 0 then [] else [(p, elem * cap)] := by
   obtain ⟨cap, h0, h1, -, hle, -⟩ := h
   refine ⟨cap, hle, ?_⟩

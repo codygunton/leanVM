@@ -63,13 +63,24 @@ def U32At (d : DataMem) (a : BitVec 64) (n : Nat) : Prop := ProverAsm.Runtime.Wo
 def CellAt (d : DataMem) (a : BitVec 64) (c : ProverAsm.Model.Witness.Columns.Cell) : Prop :=
   BytesAt d a c.word.toBytes ∧ U32At d (off a 24) c.count
 
+/-- **A `Vec` of the execution at `a`** (`(cap, ptr, len)`), its buffer at `ptr`, `len` entries: `Commit.VecAt`
+without what no reader of the execution uses, that `ptr` is not null and a multiple of 8. The executor's walks do
+not keep them, and a table without rows has no buffer. -/
+def VecIn (d : DataMem) (a ptr : BitVec 64) (len : Nat) : Prop :=
+  ∃ cap, UsizeAt d a cap ∧ UsizeAt d (off a 8) ptr.toNat ∧ UsizeAt d (off a 16) len ∧ len ≤ cap ∧ cap < 2 ^ 63
+
+theorem VecIn.of_vecAt {d : DataMem} {a ptr : BitVec 64} {len : Nat} (h : VecAt d a ptr len) :
+    VecIn d a ptr len :=
+  let ⟨cap, h0, h8, h16, hle, hcap, _⟩ := h
+  ⟨cap, h0, h8, h16, hle, hcap⟩
+
 /-- `cpu::Memory` at `a`, 32 bytes: its pages, a `Vec<Box<[Cell; 2^16]>>`, at `0`, its buffer at `buf` holding the
 pages' addresses `pages`, none of them null (a `Box`'s), and its length at `24`. None of its bytes wraps around: the
 struct's 32, the buffer's 8-byte words (`movq (%r8,%rdi,8), %rdi`, assembly line 171131) and each page's `2^16` cells of 32 bytes (`movzwl
 %si, %esi; shll $5, %esi`, lines 171138 and 171139, `DerefTable`'s fill). -/
 def CellsAt (d : DataMem) (a : BitVec 64) (mem : ProverAsm.Model.Witness.Columns.Memory) (pages : Nat → BitVec 64)
     (buf : BitVec 64) : Prop :=
-  NoWrap a 32 ∧ UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧ NoWrap buf (8 * mem.pages.size) ∧
+  NoWrap a 32 ∧ UsizeAt d (off a 24) mem.len ∧ VecIn d a buf mem.pages.size ∧ NoWrap buf (8 * mem.pages.size) ∧
     ∀ p (h : p < mem.pages.size), mem.pages[p].size = 2 ^ 16 ∧ UsizeAt d (off buf (8 * p)) (pages p).toNat ∧
       (pages p).toNat ≠ 0 ∧
       NoWrap (pages p) (32 * 2 ^ 16) ∧
@@ -82,9 +93,9 @@ goes through wraps around: the struct's 32 (`Trace`'s rows `32` apart), the chun
 and the row's `size` bytes (`imulq $176, %rax, %r15`, line 165065, a `Krow`'s). -/
 def RowsAt {α : Type} (size : Nat) (rowAt : DataMem → BitVec 64 → α → Prop) (d : DataMem) (a : BitVec 64)
     (rows : Array α) : Prop :=
-  NoWrap a 32 ∧ UsizeAt d (off a 24) rows.size ∧ ∃ cp nc, VecAt d a cp nc ∧ ∀ i (h : i < rows.size), i / 2 ^ 14 < nc ∧
+  NoWrap a 32 ∧ UsizeAt d (off a 24) rows.size ∧ ∃ cp nc, VecIn d a cp nc ∧ ∀ i (h : i < rows.size), i / 2 ^ 14 < nc ∧
     NoWrap (off cp (24 * (i / 2 ^ 14))) 24 ∧
-    ∃ p len, VecAt d (off cp (24 * (i / 2 ^ 14))) p len ∧ i % 2 ^ 14 < len ∧
+    ∃ p len, VecIn d (off cp (24 * (i / 2 ^ 14))) p len ∧ i % 2 ^ 14 < len ∧
       NoWrap (off p (size * (i % 2 ^ 14))) size ∧ rowAt d (off p (size * (i % 2 ^ 14))) rows[i]
 
 /-- `Xrow`, 24 bytes: `pc`, `fp`, `ra`, `rb`, `rc`, `bytecode_read`, `u32`s in that order. -/
@@ -121,7 +132,7 @@ def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.T
   RowsAt 24 XrowAt d a tr.xor ∧ RowsAt 24 XrowAt d (off a 32) tr.mul ∧ RowsAt 16 SrowAt d (off a 64) tr.set ∧
     RowsAt 24 DrowAt d (off a 96) tr.deref ∧ RowsAt 24 JrowAt d (off a 128) tr.jump ∧
     RowsAt 176 KrowAt d (off a 160) tr.keccak ∧
-    (∃ p, VecAt d (off a 192) p bytecodeCount.size ∧
+    (∃ p, VecIn d (off a 192) p bytecodeCount.size ∧
       ∀ i (h : i < bytecodeCount.size), U32At d (off p (4 * i)) bytecodeCount[i]) ∧
     UsizeAt d (off a 216) counts
 
