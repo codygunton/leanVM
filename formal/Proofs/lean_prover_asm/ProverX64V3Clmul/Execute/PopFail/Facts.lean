@@ -290,8 +290,8 @@ theorem fault_done (he : Entry rt S σ0 m0) (hF : fsz ≤ S) {o : Nat} (ho : o +
     have := copied16_spec hc (i := 8 + i) (by omega)
     rwa [← Nat.add_assoc, ← Nat.add_assoc] at this) hptr
   refine .inl ⟨e1, e2, fun f hf ↦ ⟨⟨hm.df.trans hdf, σ1, eb, ⟨e3, hrt1.1.1.1, hrt1.1.1.2.1, e4.mono fun p h ↦ ?_,
-    fun p hp ↦ ?_, hrt1.1.1.2.2, hth⟩, fun p ⟨r, hr, hp⟩ ho ↦ ?_, by rw [hf]; exact w0, ⟨cap, ptr, w8, h63, ?_, heb⟩, hls,
-    fun b hb ↦ ?_⟩, hhk⟩⟩
+    fun p hp ↦ ?_, hrt1.1.1.2.2, hth⟩, fun p ⟨r, hr, hp⟩ ho ↦ ?_, by rw [hf]; exact w0,
+    ⟨cap, ptr, w8, h63, ?_, heb⟩, hls, fun b hb ↦ ?_⟩, hhk⟩⟩
   · exact h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left fun h ↦ h.elim id False.elim
   · exact (hrt1.2 p hp).imp_right fun h ↦ h.elim .inl fun h ↦ h.elim
   · rw [List.mem_singleton] at hr

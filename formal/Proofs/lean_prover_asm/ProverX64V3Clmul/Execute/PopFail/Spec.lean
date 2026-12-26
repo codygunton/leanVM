@@ -501,7 +501,7 @@ theorem name_leaf (he : Entry rt S σ0 m0) (hF : fsz ≤ S) {Sy : SState} {st1 :
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   have hl : limOk [] entry [(0, 0, fsz)] = true := by decide +kernel
   refine ⟨hm.df.trans he.df, rtIn_leaf he.rt hF (fun _ h ↦ h) hA rfl rfl (W := []) (fun _ h ↦ by cases h) hm hw
-    hl ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h ↦ .inl h⟩,
+    hl ⟨⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩,
     HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun p h ↦ mapped_of_not_out
       (lim_ok he.rt hF hA rfl rfl (W := []) (fun _ h ↦ by cases h) hl h).1, ?_, ?_⟩
   · rw [e1, e2, l0, l8, hsl64]
