@@ -101,7 +101,7 @@ structure SFix (rt : Runtime) (C : SCtx) : Prop where
 /-- **The loop's memory** with `steps` of length `len` holding `B`, the runtime at `σ`, `steps`'
 header `h`: the runtime's state; the runtime owning only `Born` bytes; the live blocks of the start
 but `steps`' still live; `steps`' header, its block live and `Born`, its bytes; memory kept, changed
-only in `Chg`; every live block live at the start or made of `Born` bytes. -/
+only in `Chg`; every live block live at the start or made of `Born` bytes; the threads as at the start. -/
 structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtState) (h : VecHdr)
     (d : DataMem) : Prop where
   rt : RtAt rt σ d
@@ -116,6 +116,7 @@ structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtSt
   kept : Kept C.d0 d
   same : SameOutside C.d0 d C.Chg
   liveIn : ∀ b ∈ σ.live, b ∈ C.σ0.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i)
+  thr : SameThreads C.σ0 σ
 
 end
 
@@ -360,7 +361,7 @@ theorem mid_next (hp : Placed code k) (h : SFix rt C) {j : Nat} (hj : j < C.L) {
         hlw, hcap⟩,
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
       hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_,
-      hs.liveIn⟩
+      hs.liveIn, hs.thr⟩
     · rw [hd _ fun hin ↦ hnot _ hin (hs.born _ (hs.inBlock hi))]
       exact hs.bytes i hi
     · rw [hd q fun hin ↦ hq (.inr (.inl (hdr_sub hin)))]
@@ -583,7 +584,7 @@ theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {
       hs.hdr.2.2.1.of_agree fun i hi ↦ hso _ (hsvW _ (inRange_sub (m := 16)
         (inRange_add (a := C.sv + 16#64) (by decide) hi) (by decide) (by decide))), hs.hdr.2.2.2⟩,
     fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
-    hs.cap63, hs.born, ?_, ?_, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_, hs.liveIn⟩
+    hs.cap63, hs.born, ?_, ?_, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_, hs.liveIn, hs.thr⟩
   · rw [hB']
     refine bytesAt_append (fun i hi ↦ ?_) ?_
     · have hin := hs.inBlock hi
@@ -821,7 +822,7 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
   refine call_leafS (env := env) (l := coreReserveSym) hpc1 (hres σ hh) hpre ?_ fun st' hs' ↦ .done _ (.inl hs')
   rintro st2 hpc2 hrsp2 ⟨σ', h', hrp, hrw, hP, h63', hal, hbl', hby, hlv, hmv, hno, hdj, -, hdf2⟩
   simp only [hrdi] at hrp hrw hno hdj
-  obtain ⟨hsv, hinv, hla, hso, hown, hgs⟩ := hrp
+  obtain ⟨hsv, hinv, hla, hso, hown, hgs, hthr⟩ := hrp
   have hrsp2' : reg st2.data .rsp = C.R := by
     show rspOf st2.data = C.R
     rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
@@ -954,7 +955,7 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
   have hs2 : SMem rt C len B σ' h' st2.data.dmem :=
     ⟨⟨hinv, hla, hgs⟩, hBorn', hlive', ⟨hrw.1, hrw.2, hlen16, by omega⟩, hbl', h63', hborn',
       hbytes', by omega, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ (hkeep q hq).trans (hs.same q hq),
-      hliveIn⟩
+      hliveIn, ⟨hthr.1.trans hs.thr.1, hthr.2.trans hs.thr.2⟩⟩
   -- `L737`'s end: `steps`' length and capacity reloaded.
   set ret2 : BitVec 64 := 0
   have hwf2 := (hs_wf h hs2 ret2).toWFRo

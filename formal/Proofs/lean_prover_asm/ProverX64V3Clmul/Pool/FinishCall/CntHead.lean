@@ -101,7 +101,7 @@ what was unmapped; the live blocks still live; for `L ≥ 1` outputs, the buffer
 new live block not wrapping around, each byte the runtime's or unmapped before and not the
 runtime's now; mapped
 memory kept; memory changed only where the runtime owned it, where it was unmapped, `IN_TASK`, the
-call's stack and the frame's word at `312`; `IN_TASK` clear. -/
+call's stack and the frame's word at `312`; `IN_TASK` clear; the threads the same. -/
 structure AllocOut (rt : Runtime) (Sa : Nat) (R it : BitVec 64) (σ σ' : RtState) (b : BitVec 64) (L : Nat)
     (d d1 : DataMem) : Prop where
   rt : RtAt rt σ' d1
@@ -115,6 +115,7 @@ structure AllocOut (rt : Runtime) (Sa : Nat) (R it : BitVec 64) (σ σ' : RtStat
     ¬ InRange (R + 312#64) 8 q → d1.get? q = d.get? q
   it0 : WordAt d1 it 1 0
   liveNew : ∀ x ∈ σ'.live, x ∈ σ.live ∨ x = (b, 8 * L)
+  thr : SameThreads σ σ'
 
 end
 
@@ -303,7 +304,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
       (hm'.regs .rsp _ hs0).trans (renv_rsp hrsp).symm |>.trans hrsp, hdf1,
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk0 hr, σ, st1.data.dmem, ?_, ?_⟩)
     · exact ⟨RtAt.of_same h.rt hk hso hwOwn hwGot, fun _ h ↦ .inl h, fun _ h ↦ h, .inl rfl, hk,
-        fun q _ _ hq _ _ ↦ hso q hq, hit0, fun _ h ↦ .inl h⟩
+        fun q _ _ hq _ _ ↦ hso q hq, hit0, fun _ h ↦ .inl h, rfl, rfl⟩
     · exact ⟨fun i hi ↦ absurd hi (by omega), fun _ _ ↦ rfl, fun _ h ↦ h⟩
   · -- `__rust_alloc(8 L, 8)`.
     rintro st1 ⟨hm', ⟨hc, -⟩, hpc1⟩
@@ -361,7 +362,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
       ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, hm'.df.trans hdf⟩ ?_
     rintro st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres, -⟩, -⟩
     rw [hdi] at hres
-    obtain ⟨hsv, hinv2, hla2, hso2, hown2, hgs2⟩ := hpost
+    obtain ⟨hsv, hinv2, hla2, hso2, hown2, hgs2, hthr2⟩ := hpost
     have hk12 : Kept st1.data.dmem st2.data.dmem := hsv.2
     have hrsp2' : reg st2.data .rsp = R := by
       show rspOf st2.data = R
@@ -466,7 +467,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd Sa 
     · rw [hax]
       refine ⟨⟨hinv2, hla2, hgs2⟩, fun p hp ↦ ?_, fun x hx ↦ by rw [hlive]; exact List.mem_cons_of_mem _ hx,
         .inr ⟨by rw [hlive]; exact List.mem_cons_self .., hhand.2.1, fun i hi ↦ ⟨?_, (hhand.2.2 i hi).2.1⟩⟩,
-        hk2, hsame, hit2, fun x hx ↦ ?_⟩
+        hk2, hsame, hit2, fun x hx ↦ ?_, hthr2⟩
       · rcases hown2 p hp with h' | h' | h'
         · exact .inl h'
         · exact .inr (hun p h')

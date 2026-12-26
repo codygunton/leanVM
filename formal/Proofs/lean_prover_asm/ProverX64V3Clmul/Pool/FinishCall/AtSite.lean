@@ -233,7 +233,7 @@ theorem PoolBlks.of_site {T w0 : Nat} {it cell : BitVec 64} {σ : RtState} {tbs 
       ¬ PoolMem p wp T d q) :
     PoolBlks T σ Bl d where
   live := fun hT p wp hpa q hq ↦ by
-    obtain ⟨p0, wp0, hpa0, hp, hw, ht⟩ := PS.poolLive hT
+    obtain ⟨p0, wp0, hpa0, hp, hw, ht, -⟩ := PS.poolLive hT
     obtain ⟨rfl, rfl⟩ := poolAt_unique hpa hpa0
     rcases hq with ⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩
     · exact ⟨_, hp, hq⟩
