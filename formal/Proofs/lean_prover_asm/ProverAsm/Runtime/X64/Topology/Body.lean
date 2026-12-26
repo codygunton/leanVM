@@ -114,7 +114,7 @@ theorem Body.call (h : Body rt σ0 take W R m0 σ L m) (e : Eff rt S' σ σ' G t
     (hG : ∀ p, G p ∨ scratch m S' p → W p ∨ InBlks L p) : Body rt σ0 take W R m0 σ' (gv ++ L') m' := by
   have ht : ∀ p, InBlks tk p → InBlks L p := fun p ⟨b, hb, hp⟩ ↦
     ⟨b, hL.mem_iff.mpr (List.mem_append_left _ hb), hp⟩
-  refine ⟨fun p hp ↦ e.post.1.2 p (h.kept p hp), ⟨e.post.2.1, e.post.2.2.1, e.post.2.2.2.2.2⟩, fun p hp ↦ ?_,
+  refine ⟨fun p hp ↦ e.post.1.2 p (h.kept p hp), ⟨e.post.2.1, e.post.2.2.1, e.post.2.2.2.2.2.1⟩, fun p hp ↦ ?_,
     fun p hp ↦ h.up ht (e.own p hp), ?_, fun p ⟨b, hb, hp⟩ ↦ ?_, h.hole.trans e.hole⟩
   · refine (e.post.2.2.2.1 p fun h' ↦ hp ?_).trans (h.same p hp)
     have hgo : G p ∨ scratch m S' p → Zone σ0 take m0 p ∨ W p := fun hg ↦
