@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.DecodeHint.Alloc.Kit
 public import ProverX64V3Clmul.Shim.DecodeHint.Names.Call
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `decode_hint`'s arm `AllocArm`: the call of `vec_with::<u32>`
@@ -299,7 +300,7 @@ theorem vw_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `VwP`: the count, the runtime, the result's words
-    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2,
+    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.got,
       fun a ha ↦ (hown a ha).elim .inl fun h ↦ .inr (.inl (unm_of_kept hk1 h))⟩, hrt1.2.trans hhole⟩
     have hng' : NoGift σ0 σ1 m0 := fun a ha ↦ (hown a ha).imp_right (unm_of_kept hk1)
     set o := reg st1.data .rdi with hodef

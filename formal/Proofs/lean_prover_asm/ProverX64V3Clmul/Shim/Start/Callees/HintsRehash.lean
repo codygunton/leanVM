@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.Start.Callees.HintsRehash.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.IsaRHintClosure0
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `reserve_rehash` (the hint map's copy) meets `HintsRehashSpec`
@@ -212,7 +213,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
       unfold Ppm
       rw [hg20, hg21]
       refine ⟨hdf2, holeKept_trans hp1.2.2.2 hal.2.2, hbok, σ1,
-        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, ?_⟩
+        ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with hx | hx | hx
         · exact .inl hx
         · exact .inr (.inl (unm_of_kept hk1 hx))

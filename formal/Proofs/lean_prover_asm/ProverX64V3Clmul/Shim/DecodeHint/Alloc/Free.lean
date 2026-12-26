@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.DecodeHint.Alloc.LoopKit
 public meta import ProverX64V3Clmul.Shim.DecodeHint.Cuts
 public meta import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `decode_hint`'s arm `AllocArm`: `BAD_INPUT` past the allocation
@@ -164,7 +165,7 @@ theorem e108_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
         · exact .inr (unm_of_kept hk1 h)
         · exact hblk a h
       refine ⟨hdf2, hcons, status_congr hout1 fun i hi ↦ hrp.2.2.2.1 _ fun h ↦ ?_, σ2,
-        ⟨⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2, fun a ha ↦ (hown2 a ha).elim .inl fun h ↦ .inr (.inl h)⟩,
+        ⟨⟨hrp.2.1, hrp.2.2.1, hrp.got, fun a ha ↦ (hown2 a ha).elim .inl fun h ↦ .inr (.inl h)⟩,
           hrt1.2.trans hhole⟩, hown2, by rw [hlv2, hlv, List.erase_cons_head]⟩
       exact hnotRc _ (hentE 1 _ _ hr1 i (by omega)) h
 
