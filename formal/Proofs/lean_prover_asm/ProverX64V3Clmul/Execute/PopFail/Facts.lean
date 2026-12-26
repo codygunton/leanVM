@@ -346,7 +346,7 @@ theorem fmt_call (he : Entry rt S σ0 m0) (hS : Sr + fsz ≤ S) (hfmt : FormatIn
       · exact .inl h
       · exact .inr (.inl (unm_of_kept hk1 h))
       · exact absurd hp (hno p h)
-    refine ⟨hdf2, hh1.trans hhk, σ1, eb, cap, ptr.toNat, ⟨hpost.rtAt, hown⟩, w0, ?_,
+    refine ⟨hdf2, hh1.trans hhk, σ1, eb, cap, ptr.toNat, ⟨⟨hpost.rtAt, hpost.threads⟩, hown⟩, w0, ?_,
       h63, ?_, fun b ↦ ?_, fun b hb ↦ ?_, hpost.threads⟩
     · rw [← fr_add]
       exact w8

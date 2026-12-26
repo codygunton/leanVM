@@ -180,7 +180,8 @@ theorem rtPost_trans [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ1 σ2 : RtS
       cases this
   have hown : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := h1.2.2.2.2.1
   refine ⟨⟨fun r hr ↦ (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h ↦ ?_, fun a ha ↦ ?_, h2.got⟩
+    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h ↦ ?_, fun a ha ↦ ?_, h2.got,
+    h2.threads.1.trans h1.threads.1, h2.threads.2.trans h1.threads.2⟩
   · rcases h with (h | h | h | h) | (h | h | h | h)
     · exact .inl h
     · exact .inr (.inl h)
@@ -201,7 +202,7 @@ theorem rtPost_mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState}
     {G G' : BitVec 64 → Prop} {m m' : MachineData} (h : RtPost rt S σ σ' G m m')
     (hG : ∀ a, G a → G' a) : RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h ↦ h.imp id fun h ↦ h.imp id fun h ↦ h.imp (hG a) id,
-    fun a ha ↦ (h.2.2.2.2.1 a ha).imp id fun h ↦ h.imp id (hG a), h.got⟩
+    fun a ha ↦ (h.2.2.2.2.1 a ha).imp id fun h ↦ h.imp id (hG a), h.got, h.threads⟩
 
 /-! ## A new entry memory -/
 
@@ -547,7 +548,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
     fun p hp ↦ (inLim_ent F.fpre F.old hS32 hreg (wr := []) rfl hp).1
   have hrt1 : RtAt rt σ m0 (h.block c.size) σ st1.data :=
     RtAt.frame (S := S) (fsz := 32)
-      ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩ hso1 hk1
+      ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, .refl F.fpre.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩ hso1 hk1
       (fun p hp ↦ inLim_ent F.fpre F.old hS32 hreg (wr := []) rfl hp)
       (inLim_not_got F.fpre hS32 hreg (wr := []) rfl)
   have hv1 : ∀ i < 24, st1.data.dmem.get? (vecA m0 + BitVec.ofNat 64 i) =

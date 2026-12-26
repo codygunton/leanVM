@@ -141,7 +141,7 @@ theorem Disp.shared_of_array {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : 
 theorem Disp.shared_of_thread {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem} {i : Nat} (hi : i < X.T)
     {q : BitVec 64} (h : ThreadWord X.tbs i q) : X.Shared lines d q :=
   .inr (.inr (.inr (.inr (.inr (.inr (h.elim (fun h ↦ .inl ⟨i, hi, .inr h⟩)
-    fun ⟨h0, h⟩ ↦ .inr ⟨by omega, .inl (.inl ⟨i, h0, hi, .inr h⟩)⟩))))))
+    fun ⟨h0, h⟩ ↦ .inr ⟨by omega, .inl ⟨i, h0, hi, .inr h⟩⟩))))))
 
 /-- **The dispatch's shared memory survives** a change of memory that keeps the shared bytes, to a
 runtime state with the same threads that owns none of them, keeps the threads' words mapped and
