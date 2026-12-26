@@ -299,12 +299,13 @@ theorem plan_keepSpec (hcl : PlanClaimSpec rt Sd) {job : Job}
       exact ⟨(hoff q (.inl hj)).1, fun hs ↦ hsJ q hs hj, fun hs ↦
         ⟨fun hr ↦ (h.slotsApart q (sub hs)).1 (hrd q hr), (h.slotsApart q (sub hs)).2.2⟩⟩
   refine ((hcl σ1 e ls hp c.start c.stop).orStop m1 hpre).mono fun st hst' ↦ hst'.imp_left ?_
-  rintro ⟨hpc, hsp, σ', hs, ⟨hsv, hinv, hla, hso, hown, hgot⟩, hdf', hhole, hno, hpart, hlive, hhand, hdis⟩
+  rintro ⟨hpc, hsp, σ', hs, ⟨hsv, hinv, hla, hso, hown, hgot, hthr⟩, hdf', hhole, hno, hpart, hlive, hhand, hdis⟩
   refine ⟨hpc, hsp, σ', (List.range' c.start (c.stop - c.start)).flatMap (fun t ↦ (hs t).blocks),
     { saved := hsv
       df := hdf'
       hole := hhole
       rt := ⟨hinv, hla, hgot⟩
+      threads := hthr
       gift := fun q hq ↦ ?_
       same := fun q hq ↦ hso q ?_
       live := hlive

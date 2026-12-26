@@ -169,7 +169,10 @@ theorem Env.frame (hr : HeapReads Js H)
         fun l hl i hi h ↦ (hoff _ h).1.2.1 l hl i hi (hin1 _)⟩,
       fun i hi ↦ ⟨ScratchAt.of_sameOutside (htls i hi).1 hk hs fun k hk' _ h ↦ (hoff _ h).1.2.2 i hi
         (.inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hk')), (htls i hi).2.1, (htls i hi).2.2.1,
-        (htls i hi).2.2.2⟩, h3, h4, h5, h6⟩, ?_, fun q hq ↦ ?_, fun q hq hg ↦ ?_, fun q hq ↦ ?_,
+        (htls i hi).2.2.2.1, (htls i hi).2.2.2.2.1,
+        fun p hp ↦ ⟨hk p ((htls i hi).2.2.2.2.2.1 p hp).1,
+          ((htls i hi).2.2.2.2.2.1 p hp).2⟩, (htls i hi).2.2.2.2.2.2⟩, h3, h4, h5, h6⟩,
+    ?_, fun q hq ↦ ?_, fun q hq hg ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ he.pool q ((hjb q).mp hq), fun q hq ↦ hk q (he.kept q hq),
     hH ▸ he.ok, hH ▸ he.newIn, he.grow⟩⟩
   · intro b hb
@@ -194,7 +197,7 @@ theorem Env.init (hrt : RtAt rt σ m.dmem) (htls : TlsScratch σ T tbs off lines
     (hpool : ∀ q, JobByte Js H m.dmem q → ¬ (scratch m (S + drainFrame) q ∨ Ctr m q)) (l0 : Claim → Loc) :
     Env rt S T tbs off σ lines H m Js Free j m.dmem (m.dmem, l0) :=
   ⟨σ, lines, ⟨⟨hrt, htls, fun i hi _ hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun _ hb _ ↦ hb, fun _ hp ↦ .inl hp,
-    fun _ hb hn ↦ absurd hb hn⟩, hheap,
+    fun _ hb hn ↦ absurd hb hn, rfl, rfl⟩, hheap,
     fun q hq ↦ hfr q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun ⟨i, hi, _⟩ ↦ absurd hi
       (Nat.not_lt_zero i)),
     fun _ _ _ ↦ rfl, fun _ hq ↦ .inl (.inr hq), hpool, fun _ h ↦ h, fun _ hb ↦ .inl hb,

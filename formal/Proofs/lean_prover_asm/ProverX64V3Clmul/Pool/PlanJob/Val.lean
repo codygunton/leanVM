@@ -198,7 +198,7 @@ theorem PlanMem.rtStep [Kraken.Labels] {σ' : RtState} {m' : MachineData} {nb : 
     (hpost : RtPost rt S σ σ' (e.Slots 0 n) m m') (hno : NotOwned σ' [(e.slot 0, 56 * n)])
     (hlive : LiveSwap σ σ' [] nb) (hhand : ∀ b ∈ nb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) :
     RtStep rt T tbs off σ lines σ' lines m m' := by
-  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso, hown, hgot, hthr⟩ := hpost
   have hown' : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone := fun q hq ↦ by
     rcases hown q hq with h' | h' | h'
     · exact .inl h'
@@ -206,12 +206,12 @@ theorem PlanMem.rtStep [Kraken.Labels] {σ' : RtState} {m' : MachineData} {nb : 
     · exact absurd hq (hno q ⟨_, List.mem_singleton_self _, h'⟩)
   refine ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩),
     fun b hb _ ↦ (hlive b).2 (.inl ⟨hb, List.not_mem_nil⟩),
-    fun q hq ↦ (hown' q hq).imp_right .inl, fun b hb hn q hq ↦ ?_⟩
-  · obtain ⟨hsc, hl, hdis, hcell⟩ := h.tls i hi
+    fun q hq ↦ (hown' q hq).imp_right .inl, fun b hb hn q hq ↦ ?_, hthr⟩
+  · obtain ⟨hsc, hl, hdis, hcell, htb, htw, hoff⟩ := h.tls i hi
     have hmap : Mapped m.dmem (scratchCell (tbs i) off) scratchCellBytes := hsc.2.2.2.2.2.2.2.2.1
     refine ⟨hsc.of_sameOutside hsv.2 hso fun j hj _ hW ↦ ?_,
       fun h0 ↦ (hlive _).2 (.inl ⟨hl h0, List.not_mem_nil⟩), hdis, fun q hq ↦
-        ⟨fun ho ↦ ?_, (hcell q hq).2⟩⟩
+        ⟨fun ho ↦ ?_, (hcell q hq).2⟩, (congrFun hthr.1 i).trans htb, fun p hp ↦ ?_, fun p hp b hb hin ↦ ?_⟩
     · have hq := inRange_of_lt (scratchCell (tbs i) off) hj
       rcases hW with hW | hW | hW | hW
       · exact (hcell _ hq).1 hW
@@ -225,6 +225,18 @@ theorem PlanMem.rtStep [Kraken.Labels] {σ' : RtState} {m' : MachineData} {nb : 
     · rcases hown' q ho with h' | h'
       · exact (hcell q hq).1 h'
       · exact not_isNone_of_isSome (hmap.isSome_of_inRange hq) h'
+    · obtain ⟨h1, h2, h3⟩ := htw p hp
+      exact ⟨hsv.2 p h1, fun ho ↦ (hown' p ho).elim h2 (not_isNone_of_isSome h1), h3⟩
+    · -- a new block is made of memory the runtime owned or that was unmapped
+      rcases (hlive b).1 hb with h' | h'
+      · exact hoff p hp b h'.1 hin
+      · have hpm : (m.dmem.get? p).isSome ∧ ¬ σ.own p := hp.elim
+          (fun h1 ↦ ⟨hmap.isSome_of_inRange h1, (hcell p h1).1⟩) fun h1 ↦ ⟨(htw p h1).1, (htw p h1).2.1⟩
+        obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+        rcases ((hhand b h').2.2 j hj).1 with h1 | h1 | h1
+        · exact hpm.2 h1
+        · exact not_isNone_of_isSome hpm.1 h1
+        · exact h1
   · have hbn : b ∈ nb := ((hlive b).1 hb).resolve_left fun h' ↦ hn h'.1
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     rcases ((hhand b hbn).2.2 i hi).1 with h' | h' | h'
