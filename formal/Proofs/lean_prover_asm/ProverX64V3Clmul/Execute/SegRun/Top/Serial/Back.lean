@@ -24,7 +24,7 @@ what the walk writes next (`wOk`) come back from `Sofar` and from the static byt
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Statement.TranscriptTier (Region InRegions LiveSwap)
+open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt TableStep tableNew OffTable ConstArea
@@ -42,12 +42,12 @@ def St [Host] (c : Ctx) (σ : RtState) (bl : List Region) (tb : Option GPowHdr) 
   Good σ d p ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) p ∧ ¬ WalkMem.WalkW (c.virt d) bl p ∧
     ¬ TableMem tb p
 
-/-- **What a call that changes the objects leaves**: the objects' blocks `bl` swapped for `nb`, the
-function's `own` kept, `TABLE` from `tb` to `tb'`, memory from `d` to `d'`. -/
-structure Back [Host] (c : Ctx) (σ σ' : RtState) (bl own nb : List Region)
+/-- **What a call that may change the objects leaves**: the objects' blocks `bl` swapped for `nb`, the
+function's own from `own` to `own'`, `TABLE` from `tb` to `tb'`, memory from `d` to `d'`. -/
+structure Back [Host] (c : Ctx) (σ σ' : RtState) (bl own own' nb : List Region)
     (tb tb' : Option GPowHdr) (d d' : DataMem) : Prop where
   before : Sofar c σ (bl ++ own) tb d
-  after : Sofar c σ' (own ++ nb) tb' d'
+  after : Sofar c σ' (own' ++ nb) tb' d'
   kept : Kept d d'
   thr : SameThreads σ σ'
   same : ∀ p, Good σ d p → ¬ scratchRet c.m0 (c.S + segRunFrame) p →
@@ -57,18 +57,21 @@ structure Back [Host] (c : Ctx) (σ σ' : RtState) (bl own nb : List Region)
   table : DlogTableAt σ' d' tb'
   src : ∀ b ∈ nb ++ tableNew tb tb', b ∈ bl ∨
     ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d.get? p).isNone ∨ InRegions bl p
-  swap : LiveSwap σ σ' bl (nb ++ tableNew tb tb')
+  /-- A block live after the call: an old one but the objects', one of the objects' new ones, or one that
+  holds only bytes new memory comes from. -/
+  live : ∀ b ∈ σ'.live, (b ∈ σ.live ∧ b ∉ bl) ∨ b ∈ nb ++ tableNew tb tb' ∨
+    ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d.get? p).isNone ∨ InRegions bl p
   disj : ProverAsm.Statement.TranscriptTier.Disjoint (nb ++ tableNew tb tb')
 
 end
 
 public section
 
-variable [Host] {c : Ctx} {σ σ' : RtState} {bl own nb : List Region} {tb tb' : Option GPowHdr}
+variable [Host] {c : Ctx} {σ σ' : RtState} {bl own own' nb : List Region} {tb tb' : Option GPowHdr}
   {d d' : DataMem} {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {p : BitVec 64}
 
 /-- A block after the call that was not live before, or was the objects', holds no static byte. -/
-theorem Back.not_new (hB : Back c σ σ' bl own nb tb tb' d d') (hp : St c σ bl tb d p) {b : Region}
+theorem Back.not_new (hB : Back c σ σ' bl own own' nb tb tb' d d') (hp : St c σ bl tb d p) {b : Region}
     (hb : b ∈ nb ++ tableNew tb tb') : ¬ InRange b.1 b.2 p := fun hin ↦ by
   have hbl : ¬ InRegions bl p := fun ⟨r, hr, hin⟩ ↦
     hp.2.2.1 ⟨r, List.mem_append_right _ hr, hin⟩
@@ -81,7 +84,7 @@ theorem Back.not_new (hB : Back c σ σ' bl own nb tb tb' d d') (hp : St c σ bl
 
 /-- **A static byte stays static**, with its value; a block live after the call that holds it was
 live before and not the objects'. -/
-theorem Back.static (hB : Back c σ σ' bl own nb tb tb' d d') (hp : St c σ bl tb d p) :
+theorem Back.static (hB : Back c σ σ' bl own own' nb tb tb' d d') (hp : St c σ bl tb d p) :
     d'.get? p = d.get? p ∧ St c σ' nb tb' d' p ∧
       ∀ b ∈ σ'.live, InRange b.1 b.2 p → b ∈ σ.live ∧ b ∉ bl := by
   have ht : ¬ TableMem tb' p := by
@@ -102,7 +105,13 @@ theorem Back.static (hB : Back c σ σ' bl own nb tb tb' d d') (hp : St c σ bl 
     rcases List.mem_append.mp hr with hr | hr
     · exact hp.2.2.1 ⟨r, List.mem_append_left _ hr, hin⟩
     · exact hB.not_new hp (List.mem_append_left _ hr) hin
-  · exact ((hB.swap b).1 hb).elim id fun h ↦ absurd hin (hB.not_new hp h)
+  · rcases hB.live b hb with h | h | h
+    · exact h
+    · exact absurd hin (hB.not_new hp h)
+    · rcases h p hin with h | h | ⟨r, hr, hq⟩
+      · exact absurd h hp.1.1
+      · exact (isSome_isNone hp.1.2 h).elim
+      · exact absurd ⟨r, List.mem_append_right _ hr, hq⟩ hp.2.2.1
 
 /-- A byte of regions off `TABLE` is none of its memory. -/
 theorem offTable_byte (ht : DlogTableAt σ d tb) (hla : LiveApart σ d) {rs : List Region}
@@ -225,7 +234,7 @@ counts as many as the program's ops (`len`), the streams' entries as before (`en
 `MAX_CELLS` (`fpLt`). -/
 theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
-    (hB : Back c σ σ' bl own nb tb tb' d d') {y : WalkState GPow}
+    (hB : Back c σ σ' bl own own' nb tb tb' d d') {y : WalkState GPow}
     {es' : List ProverAsm.Model.Trace.Emit} (objs : WalkMem.ObjsAt c.K d' c.ma c.ra c.la y es' nb)
     (counts : CountsOk y.1 y.2.1) (cnts : y.1.cnt = ProverAsm.Model.Trace.esCnt es' ∧
       y.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es')
@@ -277,7 +286,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
         fun b hb hin ↦ k6 b (s5 b hb hin).1 hin⟩
   -- the new blocks
   have hlv : ∀ b ∈ nb, b ∈ σ'.live := fun b hb ↦ hso'.live_of_lv (List.mem_append_right _ hb)
-  have hW : ∀ {q}, WalkMem.WalkW (c.virt d') nb q → Wable c (own ++ nb) q := fun ⟨r, hr, hin⟩ ↦
+  have hW : ∀ {q}, WalkMem.WalkW (c.virt d') nb q → Wable c (own' ++ nb) q := fun ⟨r, hr, hin⟩ ↦
     .inr ⟨r, by
       rcases List.mem_append.mp hr with hr | hr
       · exact List.mem_append_left _ hr
