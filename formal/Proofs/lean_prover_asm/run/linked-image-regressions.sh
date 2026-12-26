@@ -58,9 +58,9 @@ if [[ $c -ne 0 || $g -ne 0 ]]; then
 fi
 echo "PASS real: accepted"
 
-# One byte of a read-only table changed in a copy: of one that only AVX instructions read, and of one that no ingested
-# function reads, which the checker finds by its bytes.
-python3 - "$pin" "$work" real.elf avxbyte.elf .LCPI615_0 unreadbyte.elf .LCPI114_0 <<'EOF'
+# One byte of a read-only table changed in a copy: of one that only AVX instructions read, and of one that only
+# `memchr_aligned` reads.
+python3 - "$pin" "$work" real.elf avxbyte.elf .LCPI615_0 memchrbyte.elf .LCPI114_0 <<'EOF'
 import struct, sys
 pin, work, real, *cases = sys.argv[1:]
 lines = [l.strip().split() for l in open(pin)]
@@ -82,7 +82,8 @@ for name, label in zip(cases[::2], cases[1::2]):
 EOF
 refused avxbyte check-linked-elf-prover-x64 "rodata table \`.LCPI615_0\`"
 refused avxbyte check-linked-elf-prover-x64 "its bytes are not at its address"
-refused unreadbyte check-linked-elf-prover-x64 "could not locate x86-64 rodata section \`.LCPI114_0\`"
+refused memchrbyte check-linked-elf-prover-x64 "rodata table \`.LCPI114_0\`"
+refused memchrbyte check-linked-elf-prover-x64 "its bytes are not at its address"
 
 # The sizes of the opening's rounds, which a relocated table names by an assembler local with two of its words: one byte of
 # them changed, and one of the two words moved to the bytes after them.
@@ -173,6 +174,10 @@ refused twice check-linked-elf-prover-x64 "\`$run\` has 2 entries in .symtab"
 # The image linked at 0x10000: its first PT_LOAD, with the ELF header, is not at the address 0.
 "$here/link-prover.sh" "$work/base.elf" -Wl,-Ttext-segment=0x10000
 refused base check-linked-elf-prover-x64 "does not map the file's ELF header at the address 0"
+
+# The read-only data moved up, so that relocated tables lie across 2^31: a relative word may not reach its target.
+"$here/link-prover.sh" "$work/high.elf" -Wl,--section-start=.rodata=0x7ffd3000
+refused high check-linked-elf-prover-x64 "it must end below 2^31, for the relative words"
 
 # The key of the thread-local destructors' guard one byte past a multiple of 8.
 python3 - "$pin" "$work/misaligned.s" "$key" <<'EOF'
