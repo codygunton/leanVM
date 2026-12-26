@@ -159,7 +159,9 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
       ⟨offW p hp', offTM p hp', (hE p hp').1⟩
     segRo := placed mSr
     pools := placed mPl
-    roReads := hK }
+    roReads := hK
+    errno := ⟨⟨hS.errno.1, hS.errno.2.1, fun _ hi ↦ notIn_of_apart hS.errno.2.1 hstk hS.errno.2.2.1 (inRange_off0 hi)⟩,
+      hS.errno.2.2.2⟩ }
 
 /-- **The links' table, where empty, is at the static group**: the `Mem` at `ma`'s control pointer (`696`), with
 no bucket mask (`704`), is `emptyGroupLabel`'s address. Producer: `execute_once`'s steps, which store that
