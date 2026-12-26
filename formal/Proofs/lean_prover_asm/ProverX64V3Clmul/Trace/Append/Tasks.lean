@@ -1415,7 +1415,7 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
     ⟨h1.2.1, by rw [h1.1]; exact hy.keepMapped q hq, h1.2.2⟩
   refine ⟨σ', h', ⟨⟨hinv, hla, hgs.1⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_⟩, hraw, hP, ?_, ?_,
-    ⟨hsr, hkept⟩, hdf⟩
+    ⟨hsr, hkept⟩, hdf.2⟩
   · obtain ⟨h1, h2, h3⟩ := hl.lowOk q hq
     refine ⟨hkept q (fun h ↦ h.elim h2 h3) h1, fun ho ↦ ?_, not_moved hmv h2 h1 h3⟩
     by_cases hv : InRange (slot F 56) 16 q

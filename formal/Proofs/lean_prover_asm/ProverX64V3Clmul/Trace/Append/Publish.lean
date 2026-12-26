@@ -1102,7 +1102,7 @@ theorem wctx_of {rt : Runtime} {S Sw Sd : Nat} {F it cell : BitVec 64} {T w0 : N
     exact hpp.lowPool _ ⟨hpp.two, .inr (.inr ⟨i, hi, ho0, inRange_off0 hj (by decide)⟩)⟩ hl
   · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
     rw [parkerOf_congr hi harr]
-    exact hpa.2.2.2.2.1 _ (PoolAt.parkerMapped hpool hi ho0 j hj)
+    exact hpa.2.2.2.2.1 _ (PoolAt.parkerMapped hpp.two hpool hi ho0 j hj)
 
 /-- **`drain`'s call** (`.LBB507_264`): after the wake loop, `drain(p)`, its precondition met. -/
 theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
@@ -1212,12 +1212,12 @@ theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
   · refine hfr.of_agree fun o i hoi ↦ ?_
     have hnl : ¬ wakeSt F Sw (slot F o + BitVec.ofNat 64 i) := slot_not_wakeSt hF hy.sw (by omega)
     rw [h23 _ hnl]
-    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ (hpk _ h).poolMem hpp.two (hF.slot_low (by omega))) hnl
+    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpp.lowPool _ ((hpk _ h).poolMem hpp.two) (hF.slot_low (by omega))) hnl
   · refine hit1.of_agree fun i hi ↦ ?_
     have hit : InRange it 1 (it + BitVec.ofNat 64 i) := inRange_off0 hi (by decide)
     have hnl : ¬ low F S (it + BitVec.ofNat 64 i) := fun hl ↦ hy.lowPub _ hl (.inr (.inl hit))
     rw [h23 _ fun h ↦ hnl (hst _ h)]
-    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpre.itApart (eq_of_inRange_one hit ▸ (hpk _ h).poolMem hpp.two))
+    exact hwk.2 _ fun h ↦ h.elim (fun h ↦ hpre.itApart (eq_of_inRange_one hit ▸ ((hpk _ h).poolMem hpp.two)))
       fun h ↦ hnl (hst _ h)
 
 /-- **The job published** (the `SET` dispatch's, from `.LBB507_254`): with two tasks and two threads or

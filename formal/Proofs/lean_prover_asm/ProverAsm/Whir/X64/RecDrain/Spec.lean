@@ -56,20 +56,27 @@ theorem tls_keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → Bit
         · rw [h0] at hj; simp at hj
         · exact h0)) j hj) (hml j hj),
       ⟨fun j hj => by rw [hcb j hj]; exact hmc.1 j hj, hmc.2⟩⟩, fun h => hlive ▸ hl h, hdis,
-    fun p hp => ⟨fun ho => ?_, (hno p hp).2⟩, by rw [hth.1]; exact htl,
-    fun p hp => by
-      obtain ⟨hs0, hn0, hj⟩ := hTW p hp
-      refine ⟨hk.getRt hn0 hs0, fun ho => ?_, hj⟩
-      rcases hown p ho with h | h
-      · exact hn0 h
-      · rw [Option.isNone_iff_eq_none.mp h] at hs0
-        cases hs0,
-    fun p hp b hb => hLv p hp b (hlive ▸ hb)⟩
-  rcases hown p ho with h | h
-  · exact (hno p hp).1 h
-  · have hm := hmc.1 _ hp
-    rw [← eq_base_add cell p, Option.isNone_iff_eq_none.mp h] at hm
-    cases hm
+    ?cellown, ?tlsEq, ?tw, ?lv⟩
+  case cellown =>
+    intro p hp
+    refine ⟨fun ho => ?_, (hno p hp).2⟩
+    rcases hown p ho with h | h
+    · exact (hno p hp).1 h
+    · have hm := hmc.1 _ hp
+      rw [← eq_base_add cell p, Option.isNone_iff_eq_none.mp h] at hm
+      cases hm
+  case tlsEq => rw [hth.1]; exact htl
+  case tw =>
+    intro p hp
+    obtain ⟨hs0, hn0, hj⟩ := hTW p hp
+    refine ⟨hk.getRt hn0 hs0, fun ho => ?_, hj⟩
+    rcases hown p ho with h | h
+    · exact hn0 h
+    · rw [Option.isNone_iff_eq_none.mp h] at hs0
+      cases hs0
+  case lv =>
+    intro p hp b hb
+    exact hLv p hp b (hlive ▸ hb)
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
@@ -124,7 +131,7 @@ theorem recDrainSpec (hp : Placed code k)
     rcases hR with ⟨j, hj, rfl⟩ | h | h | h
     · exact (hoffr _ (.inl (.inr (.inr (.inr (.inl (slot_inRange hcl.2.2 hj))))))).2.2 i hi hin
     · exact (hoffr _ (.inr (Nat.lt_of_lt_of_le h (by omega)))).2.2 i hi hin
-    · exact ((hts i hi).2.2.2 a ha).1 h
+    · exact ((hts i hi).2.2.2.1 a ha).1 h
     · have hm := (hts i hi).1.2.2.2.2.2.2.2.2.1 _ ha
       unfold Unm at h
       rw [← eq_base_add _ a, Option.isNone_iff_eq_none.mp h] at hm

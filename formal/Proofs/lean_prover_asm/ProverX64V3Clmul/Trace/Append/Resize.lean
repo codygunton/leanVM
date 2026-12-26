@@ -550,7 +550,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     ⟨hhw (fun i hi ↦ by simpa only [add_ofNat_zero] using hHd (o := 0) (i := i) (by omega)) hs.vec.1,
       hhw (fun i hi ↦ by rw [e72]; exact hHd (by omega)) hs.vec.2⟩,
     hhw (fun i hi ↦ by rw [e80]; exact hHd (by omega)) hs.len, hs.capC, hs.jle, hs.cap63,
-    fun b hb ↦ ⟨hsub b (hs.live b hb).1, fun i hi ↦ hsv.2 _ (fun h ↦ h.elim (InLive.not_own hla ⟨b, (hs.live b hb).1, inRange_add b.1 hi⟩) False.elim)
+    fun b hb ↦ ⟨hsub b (hs.live b hb).1, fun i hi ↦ hsv.2 _ (fun h ↦ h.elim (InLive.not_own hla ⟨b, (hs.live b hb).1, NativeRustcX64.inRange_lt hi⟩) False.elim)
         ((hs.live b hb).2.1 i hi),
       (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
@@ -1470,7 +1470,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
   refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
     fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_⟩,
-    hdf, hsv⟩
+    hdf.2, hsv⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.lowOk q hq
     exact ⟨hsv.2 q (fun h ↦ h.elim h2 (fun h' ↦ h3 (inLive_of_block hi.live h'))) h1,
       hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩
