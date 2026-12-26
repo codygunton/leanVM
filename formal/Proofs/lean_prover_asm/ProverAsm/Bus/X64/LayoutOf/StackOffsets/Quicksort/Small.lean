@@ -97,19 +97,14 @@ theorem vs_keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' + 1
       cases this
 
 /-- The scratch's words `[o, o + m)` are its bytes. -/
-theorem piece_s (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {o m : Nat}
-    (h : o + m ≤ (reg m0 .rcx).toNat) {i : Nat} (hi : i < 8 * m) :
-    InRange (reg m0 .rdx) (8 * (reg m0 .rcx).toNat)
-      (reg m0 .rdx + BitVec.ofNat 64 (8 * o) + BitVec.ofNat 64 i) := by
-  have hnw := (s_region hpre).1.1
-  unfold NoWrap at hnw
-  rw [inRange_iff hnw, addr_add, toNat_add_ofNat _ _ (by omega)]
-  omega
-
 theorem piece_vs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {o m : Nat}
     (h : o + m ≤ (reg m0 .rcx).toNat) {i : Nat} (hi : i < 8 * m) :
-    VS m0 (reg m0 .rdx + BitVec.ofNat 64 (8 * o) + BitVec.ofNat 64 i) :=
-  .inr (piece_s hpre h hi)
+    VS m0 (reg m0 .rdx + BitVec.ofNat 64 (8 * o) + BitVec.ofNat 64 i) := by
+  have hnw := (s_region hpre).1.1
+  unfold NoWrap at hnw
+  refine .inr ?_
+  rw [inRange_iff hnw, addr_add, toNat_add_ofNat _ _ (by omega)]
+  omega
 
 /-- `v`'s words are its bytes. -/
 theorem v_vs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {i : Nat} (hi : i < 8 * xs.length) :
@@ -245,7 +240,7 @@ theorem kcall (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
   have hcA : FrameCut A := ⟨by rw [hAs]; rfl, fun q hq => by rw [hAd] at hq; simpa using hq⟩
   have hcB : FrameCut B := ⟨by rw [hBs]; rfl, fun q hq => by rw [hBd] at hq; simpa using hq⟩
-  have e17 := base17_rt hA
+  have e17 := base17 hA
   obtain ⟨-, hfx⟩ := ww_of_callOk2 hok
   have e17' : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 128 := by
     rw [← e17]

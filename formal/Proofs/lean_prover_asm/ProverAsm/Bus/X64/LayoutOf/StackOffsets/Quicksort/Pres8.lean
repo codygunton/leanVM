@@ -76,7 +76,7 @@ theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
     obtain ⟨hww, -⟩ := ww_of_edgeOkF okS4T1
     obtain ⟨-, -, hk', hsf', -⟩ := sf_leaf hpre hS128 hA frameCut_s4 rfl hm hww hsf
     set g' := gOf σT1 (s4.envAt k g st.data)
-    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
     have e24 : g' 24 = reg m0 .rdi + BitVec.ofNat 64 (8 * (xs.length / 2)) := by
       show (add64 (.var 22) (mul8 half)).eval _ = _
       rw [ev_add, e22, ehalf]

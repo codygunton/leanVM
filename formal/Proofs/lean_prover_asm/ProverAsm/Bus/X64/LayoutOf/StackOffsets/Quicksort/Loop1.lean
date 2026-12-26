@@ -149,7 +149,7 @@ theorem ia_next (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
   set E := A.envAt k g st.data
   set g' := gOf σIaN E
   have hclo' : Clo m0 e c g' := hclo
-  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
   have e3 : g' 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have e22' : g' 22 = reg m0 .rdi := e22
   have hx' : Idx1 m0 (i + 1) g' := by
@@ -257,7 +257,7 @@ theorem z1_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   have hclo := hP.1.1.1
   have hroom := room hpre hP.1.1.2.2.2.2.1
   set g' := gOf [] (A.envAt k g st.data)
-  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
   have e3 : g' 3 = reg m0 .rdx + BitVec.ofNat 64 (8 * 0) := by
     show g 3 = _; rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; simp
   have r5 : RegionOk σ S m0 z1 5 (g' 3) 8 := by
@@ -315,7 +315,7 @@ theorem ic_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   have hroom := room hpre hN
   set g' := gOf σ' (A.envAt k g st.data)
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-    rw [← base17_rt hA]; show (sv σ' 17).eval _ = _; rw [fixed_sv hfx (by decide)]; rfl
+    rw [← base17 hA]; show (sv σ' 17).eval _ = _; rw [fixed_sv hfx (by decide)]; rfl
   have e3 : g' 3 = reg m0 .rdx := by
     show (sv σ' 3).eval _ = _; rw [fixed_sv hfx (by decide)]; exact hA.fixed.regs .rdx
   have r5 : RegionOk σ S m0 ic 5 (g' 35) 16 := by
@@ -592,7 +592,7 @@ theorem ic_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     have hR : ∀ a, InLim E [] a → FrameByte m0 a := fun a ⟨_, hq, _⟩ => by cases hq
     have hk' := keeps_leaf hpre hS hA frameCut_ic hregA.bornVS hm (ww_of_edgeOkF okIcId).1
     set g' := gOf σId E with hg'
-    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
     have e3 : g' 3 = reg m0 .rdx := hA.fixed.regs .rdx
     have e37 : g' 37 = BitVec.ofNat 64 ((L1 sizes xs i).getD (j - 2) 0) := L5
     have e36 : g' 36 = sp + BitVec.ofNat 64 ((L1 sizes xs i).getD (j - 2) 0) * BitVec.ofNat 64 8 := by

@@ -92,7 +92,7 @@ theorem to_ia (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   set E := A.envAt k g st.data
   set g' := gOf (σIa p) E
   have hclo' : Clo m0 e c g' := hclo
-  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
   have e3 : g' 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have e22' : g' 22 = reg m0 .rdi := e22
   have hx : Idx1 m0 p g' := by
@@ -133,7 +133,7 @@ theorem to_ja (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   set E := A.envAt k g st.data
   set g' := gOf (σJa pres pres8) E
   have hclo' : Clo m0 e c g' := hclo
-  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
   have e3 : g' 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have e22' : g' 22 = reg m0 .rdi := e22
   have e23' : g' 23 = reg m0 .rsi := e23

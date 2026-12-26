@@ -198,7 +198,7 @@ theorem ja_next2 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
   set E := A.envAt k g st.data
   set g' := gOf σJaN E
   have hclo' : Clo m0 e c g' := hclo
-  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+  have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
   have e3 : g' 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have e22' : g' 22 = reg m0 .rdi := e22
   have e23' : g' 23 = reg m0 .rsi := e23
@@ -243,7 +243,7 @@ theorem z2_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   have hroom := room hpre hN
   set g' := gOf σ' (A.envAt k g st.data)
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-    rw [← base17_rt hA]; show (sv σ' 17).eval _ = _; rw [fixed_sv hfx (by decide)]; rfl
+    rw [← base17 hA]; show (sv σ' 17).eval _ = _; rw [fixed_sv hfx (by decide)]; rfl
   have e3 : g' 3 = reg m0 .rdx := by
     show (sv σ' 3).eval _ = _; rw [fixed_sv hfx (by decide)]; exact hA.fixed.regs .rdx
   have r5 : RegionOk σ S m0 z2 5 (g' 35) 8 := by
@@ -305,7 +305,7 @@ theorem jc_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   have hroom := room hpre hN
   set g' := gOf σ' (A.envAt k g st.data)
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-    rw [← base17_rt hA]; show (sv σ' 17).eval _ = _; rw [fixed_sv hfx (by decide)]; rfl
+    rw [← base17 hA]; show (sv σ' 17).eval _ = _; rw [fixed_sv hfx (by decide)]; rfl
   have r5 : RegionOk σ S m0 jc 5 (g' 39) 16 := by
     rw [e39]
     exact s_born hpre (j := xs.length / 2 + j - 2) (m := 2) (by decide) (by decide) (by decide)
@@ -339,7 +339,7 @@ theorem ja_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
   have hnws := (s_region hpre).1.1
   unfold NoWrap at hnws
   have hkeep := keeps_at hpre hS hA frameCut_ja
-  have e17 := base17_rt hA
+  have e17 := base17 hA
   have e3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have h1 : 1 ≤ i := by omega
   have hilen : xs.length / 2 + i < xs.length := by omega
@@ -683,7 +683,7 @@ theorem jc_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     have hR : ∀ a, InLim E [] a → FrameByte m0 a := fun a ⟨_, hq, _⟩ => by cases hq
     have hk' := keeps_leaf hpre hS hA frameCut_jc hregA.bornVS hm (ww_of_edgeOkF okJcJd).1
     set g' := gOf σJd E with hg'
-    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
+    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
     have e40 : g' 40 = BitVec.ofNat 64 ((L2 sizes xs i).getD (j - 2) 0) := L5
     have e41 : g' 41 = sp + BitVec.ofNat 64 ((L2 sizes xs i).getD (j - 2) 0) * BitVec.ofNat 64 8 := by
       show (sizeAt (.load 5 0 8)).eval E = _

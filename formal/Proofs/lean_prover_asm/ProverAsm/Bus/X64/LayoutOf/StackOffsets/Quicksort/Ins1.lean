@@ -225,7 +225,7 @@ theorem ia_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
   obtain ⟨e24, e25, e26, e27⟩ := hx
   have hroom := room hpre hN
   have hkeep := keeps_at hpre hS hA frameCut_ia
-  have e17 := base17_rt hA
+  have e17 := base17 hA
   have e3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have h1 : 1 ≤ i := by omega
   have hilen : i < xs.length := by omega

@@ -70,7 +70,7 @@ theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, hhk, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
+  obtain ⟨hdf, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRi ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -96,7 +96,7 @@ theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       rcases (hnb1.2.2 i hi).1 with h' | h'
       · exact ho h'
       · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'
-  have hPc := callee_rtPre_rt hpre hSr hrsp hk0 hrt1
+  have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hcal σ1) ⟨hPc, by rw [hrdi, hrsi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 32)]) (resM := []) (p := 10) (lim := [(0, 0, 80)])
     (clim := []) (cp := [])
@@ -114,7 +114,7 @@ theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 32)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
     calloc_pc hrt1 hbuf.2.1 hnb1 hbuf.2.2.2.1 hbuf.2.2.2.2 hord1 h27 hnpos hrdi hrsi hk0
-      (hk_leaf hhk hm hA.wf rfl) hscr
+      hscr
       ⟨σ2, hal, hz⟩ hdf2 rfl⟩
 
 /-- **After `driftsort_main`**: `calloc(8 n, 1)`, to `pc`. -/
@@ -124,7 +124,7 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, hhk, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
+  obtain ⟨hdf, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRd ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -150,7 +150,7 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       rcases (hnb1.2.2 i hi).1 with h' | h'
       · exact ho h'
       · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'
-  have hPc := callee_rtPre_rt hpre hSr hrsp hk0 hrt1
+  have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hcal σ1) ⟨hPc, by rw [hrdi, hrsi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 32)]) (resM := []) (p := 10) (lim := [(0, 0, 80)])
     (clim := []) (cp := [])
@@ -168,7 +168,7 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 32)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
     calloc_pc hrt1 hbuf.2.1 hnb1 hbuf.2.2.2.1 hbuf.2.2.2.2 hord1 h27 hnpos hrdi hrsi hk0
-      (hk_leaf hhk hm hA.wf rfl) hscr
+      hscr
       ⟨σ2, hal, hz⟩ hdf2 rfl⟩
 
 /-- **After `calloc`**: a null buffer ends at `handle_error`; else the fold's head, no step done. -/
@@ -176,7 +176,7 @@ theorem pc_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
-  obtain ⟨hdf, hhk, h27, hnpos, hord, σ1, hrt, hnb, h0, h8, hcase⟩ := hA.p
+  obtain ⟨hdf, h27, hnpos, hord, σ1, hrt, hnb, h0, h8, hcase⟩ := hA.p
   have hn8 := len8 hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPc ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -200,7 +200,7 @@ theorem pc_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, 0, hnpos, rfl, by show g 26 = g 26 + 0#64; simp,
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, 0, hnpos, rfl, by show g 26 = g 26 + 0#64; simp,
         σ1, rtAt_leaf hpre hS hA rfl hm hw (by decide) hrt, hlive, hnb', hnb32.kept hk, h0, h8,
         hz, h8',
         heap_usizes hpre hS hA rfl hm hw (by decide) (by rw [order_length]; exact hnb) hord,

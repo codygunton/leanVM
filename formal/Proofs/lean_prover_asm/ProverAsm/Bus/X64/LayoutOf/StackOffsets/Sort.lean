@@ -173,7 +173,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hS : 80 ≤ S := by omega
-  obtain ⟨hdf, hhk, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
+  obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
@@ -265,7 +265,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
       rcases hx with rfl | rfl | rfl
       · exact ⟨by omega, hnwB, 2, by decide, hbk, by intro h; cases h⟩
       · exact ⟨by omega, hnwS, 1, by decide, hmine, fun _ =>
-          (pre_parts hpre).2.2.2.2.2.2.2.2.1.1⟩
+          ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rsi, 8 * sizes.length) (by simp)).2.2⟩
       · exact ⟨Nat.lt_of_sub_eq_succ rfl, hnwC, 0, by decide, hcl, by intro h; cases h⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
         forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
@@ -274,7 +274,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
         ⟨by omega, Nat.lt_of_sub_eq_succ rfl, 1, by decide, 0, by decide, by decide, hmine, hcl⟩⟩
   have hPc : SortPre rt Sr σ1 (fun d e ↦ SizesRefAt d e (reg m0 .rsi) sizes) 16 sizes
       (List.range sizes.length) (reg m0 .rsi) st1.data := by
-    refine ⟨callee_rtPre_rt hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
+    refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
       (Coarsen.df_leaf hm).trans hdf⟩
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
@@ -284,7 +284,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
       InRange (reg st1.data .rdi) (8 * (List.range sizes.length).length) a ∨
       (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  intro st2 ⟨σ2, ys, hpost, hnown, hlive, hys, hperm, hsorted, hhk2, hdf2⟩
+  intro st2 ⟨σ2, ys, hpost, hnown, hlive, hys, hperm, hsorted, hdf2⟩
   simp only [List.length_range] at hpost hnown ⊢
   have hbufG : ∀ a, InRange (reg st1.data .rdi) (8 * sizes.length) a → σ0.own a ∨ Unm m0 a :=
     fun a h => by
@@ -299,7 +299,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, (hk_leaf hhk hm hA.wf rfl).trans hhk2, h27, by omega, σ2,
+    hdf2, h27, by omega, σ2,
     ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl

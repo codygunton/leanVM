@@ -79,7 +79,7 @@ theorem ss_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
   obtain ⟨-, -, hn, -, -, -, -, h48, -⟩ := pre_parts hpre
-  have e17 := base17_rt hA
+  have e17 := base17 hA
   have hrsi := rsi_eq hpre
   have hn64 : xs.length < 2 ^ 64 := by omega
   have hkeep := keeps_at hpre hS128 hA frameCut_ss

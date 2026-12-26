@@ -43,45 +43,28 @@ def Parts (m0 : MachineData) (q : Nat → Bool) (n : Nat) (ys : List Nat) (d : M
   Piece m0 d 0 (ys.filter q) ∧
     Piece m0 d (n - (ys.filter fun x => !q x).length) (ys.filter fun x => !q x).reverse
 
-/-- **A partition's scan after `i` words** with the side `q`, its end `t`: the loop's facts, the
-pivot `pp` and its word (ghost 28), `sizes` (ghosts 43, 44), the scan's registers (ghosts 30 to 32,
-34), the scratch's parts. -/
-def ScanW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+/-- **The scan after `i` words**, its end `t`: the loop's facts, the pivot `pp` and its word (ghost
+28), `sizes` (ghosts 43, 44), the scan's registers (ghosts 30 to 32, 34), the scratch's parts. -/
+def Scan [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
     g 30 = g 22 + BitVec.ofNat 64 (8 * i) ∧
     g 31 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - i)) ∧
-    g 32 = BitVec.ofNat 64 ((cur.take i).filter q).length ∧
+    g 32 = BitVec.ofNat 64 ((cur.take i).filter (qP sizes cur pp)).length ∧
     g 34 = BitVec.ofNat 64 t ∧ i ≤ t ∧ (t = pp ∨ t = cur.length ∧ pp < i) ∧
-    Parts m0 q cur.length (cur.take i) d
+    Parts m0 (qP sizes cur pp) cur.length (cur.take i) d
 
-/-- **The first partition's scan after `i` words**: the side `is_less(x, cur[pp])`. -/
-abbrev Scan [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+/-- At the unrolled loop's head (`a0`): four words left before the end, R10 at `v + 8 (t - 3)`. -/
+def PA0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ScanW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
-
-/-- At a partition's unrolled loop's head with the side `q`: four words left before the end, R10
-at `v + 8 (t - 3)`. -/
-def PA0W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
-    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * (t - 3)) ∧
+  Scan L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * (t - 3)) ∧
     i + 4 ≤ t
 
-/-- At a partition's single-word loop's head with the side `q`: a word left, R10 at `v + 8 t`. -/
-def PB0W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+/-- At the single-word loop's head (`b0`): a word left, R10 at `v + 8 t`. -/
+def PB0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * t) ∧ i < t
-
-/-- At the first partition's unrolled loop's head (`a0`). -/
-abbrev PA0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
-    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PA0W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
-
-/-- At the first partition's single-word loop's head (`b0`). -/
-abbrev PB0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
-    (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
+  Scan L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * t) ∧ i < t
 
 /-- At the pivot's turn (`pv`): the scan at the pivot, its slot below the right part (ghost 57). -/
 def PPV [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
@@ -232,7 +215,7 @@ theorem e17_edge {A' B' : Cut2} {Q : (Nat → BitVec 64) → MachineData → Pro
     {st : MachineState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st (rtRel σ.own))
     {σ' : List (Nat × Sym)} {p : Nat} {Sy : SState} (hok : edgeOkF 18 σ' A' B' p Sy (writable A') = true) :
     gOf σ' (A'.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-  rw [← base17_rt hA]
+  rw [← base17 hA]
   show (sv σ' 17).eval _ = _
   rw [fixed_sv (ww_of_edgeOkF hok).2 (by decide)]
   rfl

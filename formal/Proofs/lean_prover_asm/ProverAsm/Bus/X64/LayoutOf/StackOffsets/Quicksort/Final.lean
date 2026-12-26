@@ -63,10 +63,10 @@ theorem final_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
   have hrsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
-    rw [base_of (B := A) (j := 17) (n := 136) hcA.1, base17_rt hA]
+    rw [base_of (B := A) (j := 17) (n := 136) hcA.1, base17 hA]
     exact BitVec.add_zero _
   have e17 : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-    rw [← base17_rt hA]
+    rw [← base17 hA]
     show (sv σ' 17).eval _ = _
     rw [fixed_sv hfx (by decide)]
     rfl

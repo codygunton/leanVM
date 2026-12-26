@@ -78,7 +78,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 80 ≤ S := by omega
   have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
-  obtain ⟨hrt0, -, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
+  obtain ⟨hrt0, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h3 := g0_3 hpre
@@ -94,7 +94,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf (HoleKept.refl m0) hm hA.wf rfl, .inl ⟨hn0, rfl, rfl,
+      ⟨(Coarsen.df_leaf hm).trans hdf, .inl ⟨hn0, rfl, rfl,
         rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA⟩⟩⟩)
   · -- `malloc(8 n)`
     have hc1 : (BinOp.apply .and .W64 (g0 m0 3) (g0 m0 3) == 0#64) = false := by
@@ -118,7 +118,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       exact e27
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA
-    have hPc := callee_rtPre_rt hpre hSr hrsp hk0 hrt1
+    have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
     have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
       (σ := σM) (res := [(.rax, 26)]) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := [])
@@ -154,7 +154,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
     · -- the pools' alignment
       simp only [pm, List.mem_singleton] at hq
       subst hq
-      obtain ⟨-, -, -, -, -, -, -, -, -, ⟨-, -, hal32⟩, -⟩ := pre_parts hpre
+      obtain ⟨-, -, -, -, -, -, -, -, ⟨-, -, hal32⟩, -⟩ := pre_parts hpre
       have hb : (pm.envAt k (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data) st2.data).base 5 =
           labelAddr ".LCPI1167_0" := by
         rw [Env.base_eq (b := gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 21) (n := 32) rfl]
@@ -168,7 +168,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       have e22 : gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 26 = reg st2.data .rax := rfl
       have e27' : (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 27).toNat =
           8 * sizes.length := e27
-      refine ⟨hdf2, (hk_leaf (HoleKept.refl m0) hm hA.wf rfl).trans hal.2.2, e27', hnpos, σ1,
+      refine ⟨hdf2, e27', hnpos, σ1,
         ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h

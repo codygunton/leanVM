@@ -71,7 +71,7 @@ theorem to_pk (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
   obtain ⟨hww, hfx⟩ := ww_of_edgeOkF hok
   set g' := gOf σ' (A'.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by
-    rw [← base17_rt hA]
+    rw [← base17 hA]
     show (sv σ' 17).eval _ = _
     rw [fixed_sv hfx (by decide)]
     rfl
@@ -166,7 +166,7 @@ theorem d0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, hv⟩ := hA.p
-  have e17 := base17_rt hA
+  have e17 := base17 hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD0 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ⟨gOf [] (d0.envAt k g st.data), ?_⟩), trivial⟩
   obtain ⟨hreg', hba'⟩ :=

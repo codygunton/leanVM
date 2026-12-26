@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.ScratchSort.Call
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Small32
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Revar
 
@@ -57,6 +56,23 @@ theorem virt_rsp (m0 : MachineData) (v n : BitVec 64) (d : DataMem) :
 theorem virt_saved {m0 : MachineData} {v n : BitVec 64} {d : DataMem} {r : Reg64}
     (h : calleeSaved r = true) : (virt m0 v n d).regs.get64 r = m0.regs.get64 r := by
   cases r <;> first | rfl | cases h
+
+/-- `usize`s side by side, apart. -/
+theorem UsizesAt.split {d : DataMem} {b : BitVec 64} {l r : List Nat} (h : UsizesAt d b (l ++ r)) :
+    UsizesAt d b l ∧ UsizesAt d (b + BitVec.ofNat 64 (8 * l.length)) r := by
+  obtain ⟨hnw, hw⟩ := h
+  unfold NoWrap at hnw
+  simp only [List.length_append] at hnw
+  refine ⟨⟨by unfold NoWrap; omega, fun i hi => by
+    have := hw i (by simp; omega)
+    rwa [List.getElem_append_left hi] at this⟩, ⟨?_, fun i hi => ?_⟩⟩
+  · rcases Nat.eq_zero_or_pos r.length with h0 | h0
+    · unfold NoWrap; rw [h0]; have := (b + BitVec.ofNat 64 (8 * l.length)).isLt; omega
+    · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · have := hw (l.length + i) (by simp; omega)
+    rw [List.getElem_append_right (by omega)] at this
+    rw [off, addr_add, ← Nat.mul_add]
+    simpa only [Nat.add_sub_cancel_left] using this
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -318,7 +334,7 @@ theorem small_from_loop (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt
   set m' := virt m0 v n st.data.dmem
   have hpre' := virt_pre hpre hA.kept hinv hkeep h0 hv hperm
   set g' := vg g v n
-  have e17 := base17_rt hA
+  have e17 := base17 hA
   have hclo' : Clo m' e c g' := hclo
   obtain ⟨hreg, hba⟩ := rs0_regsOk hpre' (B := ss) (g := g') rfl (by decide) rfl e17 hclo'
   have hA' : At2 k m' 128 (Out σ S m') (Hv m') ss (Pq rt σ S m' ss (PS m' cur e c)) g' st (rtRel σ.own) := by
