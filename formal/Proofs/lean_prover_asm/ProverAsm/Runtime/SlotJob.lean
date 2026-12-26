@@ -861,7 +861,7 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     rw [ht]
     exact ⟨id, id⟩
   case stable =>
-    rintro c c' m0 i γ γ' on st s s' M' ⟨hon, hc, hi, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ ⟨hc', hra, j, rfl⟩ hne hrep hgs _ hsame
+    rintro c c' m0 i γ γ' on st s s' M' ⟨hon, hc, hi, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ ⟨hc', hra, j, rfl⟩ _ hne hrep hgs _ hsame
     have ht : γ'.tok c.worker = γ.tok c.worker := hgs.2.1 _ hne
     have hcc := ne_of_apart hc.1 hc'.1 hra
     have hrun : ∀ x, x ≠ c' → (runSteps (((List.replicate (n c') [tick]).getD j []).map (liftStep c')) s).2 x = s.2 x := by

@@ -275,7 +275,7 @@ def InlineDispatchPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool w
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
 dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes); and the memory of the pool's
-threads (`WorkerMem`: their thread blocks, thread-local words, statics and GOT slots), ready for the dispatch (`StartReady`); and the `tls_index`es that a worker's start reads (`threadTlsIndexes`): each is in none of the regions but, where a contract names an index at the same address, that one. The pool's memory is none
+threads (`WorkerMem`: their thread blocks, thread-local words and statics), ready for the dispatch (`StartReady`); and the words that only the threads' code reads (`ThreadRo`: GOT slots, two vtables, `tls_index`es): each is in none of the regions but, perhaps, the read-only ones `ro`. The pool's memory is none
 of the other four; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 do not wrap around; and no byte read is on the `S`
 bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
 `malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
@@ -284,18 +284,19 @@ claim may regrow), or in one of the regions `rs` the call writes. Without it a c
 (`DispatchRt`). The statics' padding (`TOPOLOGY`'s last 4 bytes, `POOL`'s last 4) is not covered: in the
 whole pinned assembly every reference to `TOPOLOGY` and `POOL` is at a fixed offset within `[0, 20)` and
 `[0, 12)`; the only sites that take their address are the cold `OnceLock::initialize` paths, which run only
-when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. `ix` are the `tls_index`es that the contract lists among `rs` as data that no code writes (`tlsIndexRegions`): one of them may lie at the address of an index that a worker's
-start reads, for the linker can make one index for the whole module. A region that the call writes may not. -/
+when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. `ro` are the regions among `rs` that the
+contract lists as data that no code writes (tables, vtables, `tls_index`es). They are off all that the pool's threads write, but may share bytes with what these only read (`ThreadRo`): the linker can make one
+index for the whole module, and nothing is lost, as nobody writes there. A region that the call writes may not. -/
 def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
-    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ix : List (BitVec 64 × Nat) := []) : Prop :=
+    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ro : List (BitVec 64 × Nat) := []) : Prop :=
   (∀ q, PoolMem pool wp T m.dmem q →
       ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
         InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) ∧
     NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
     (∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q) ∧
-    (2 ≤ T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
-      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16) ∧ r ∈ ix) ∧
+    (2 ≤ T → ∀ q, ThreadRo q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r ∈ ro) ∧
     StartReady σ T sc.tbs m.dmem
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes
@@ -967,7 +968,7 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
 `At c i σ m0` and access sets `Rd`, `Wr`.
 
 - `init`, `reads`, `final`: `Rep` holds of every memory in `Pre` with the first local states, survives
-  any change outside the job's bytes that keeps mapped memory mapped (the dispatching function's own
+  any change outside the job's bytes (the dispatching function's own
   writes, the pool's), and gives the model's memory up to `Same` on the job's bytes;
 - `split`, `bl0`, `flat`: the claim's steps are its blocks', its first block starts at `l0 c`, and the
   segments of a block's call run one after the other are the block's steps;
@@ -982,7 +983,9 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
   or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`),
   every block the heap gained off the call's stack and rows;
-- `seg`: for every state `σ₀` that the pool's machine can be in (`SinkSees`), the segment's calls of the C library start from `σ₀`;
+- `seg`: for every state `σ₀` that the pool's machine can be in (`SinkSees`), the segment's calls of the C library start from `σ₀`. A call that uses
+  the runtime's memory (`calloc`, `Once::call`; not `memcpy` and its kind) must be the last step of its segment, one for each segment: the pool's machine lets other workers move at each
+  such call, so the proof of `transform` fails for another cut;
 - `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and bytes of the
   job's `Fresh` that are not in a block of its heap in the model's state (`HeapAt`): the memory the runtime gives
   to the call. Three facts make this runtime part safe: `Fresh` holds no byte of `J`; `Fresh` is apart from the
@@ -1268,7 +1271,8 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m (tableRegions transformTables ++
+        vtableRegions (dispatchVtables transformVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p ∨ (2 ≤ T ∧ ThreadRo p) → ¬ J p) ∧
     SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
@@ -1408,7 +1412,8 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ inlineDispatchRegions sc rowsVtables ++
       tableRegions runLayersTables ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rowsRegions m msg.length positions.length ev tb N ++
-      inlineDispatchRegions sc rowsVtables ++ tableRegions runLayersTables) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+      inlineDispatchRegions sc rowsVtables ++ tableRegions runLayersTables) m
+        (tableRegions runLayersTables ++ vtableRegions (dispatchVtables rowsVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     ScratchIndexPre S σ T pool wp cell sc (rowsRegions m msg.length positions.length ev tb N ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
@@ -1458,17 +1463,17 @@ with the 8 bytes below RSP (where each callee's return address goes) are none of
 worker's scratch; the pool's memory and the statics a dispatch reads are off the `S` bytes of stack its callees
 may write and the return address, none of the runtime's, and apart from the frame and the regions `rs` the
 fragment writes, and `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do
-not wrap (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
+not wrap (`SharedApart`, `ro` the regions of `rs` that no code writes); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
 `Regions` ask of the frame's slots they are given); the `S` bytes of stack below RSP and the return address are
 in no worker's scratch (a callee writes them, and the pool's next dispatch reads the scratches, `PoolReady`; stated
 by byte, as a line of capacity `0` holds none and its pointer is not stated); the frame with the return slot is off every live heap block (`StackOffLive`: a block the fragment
 writes, such as a `Vec`'s buffer it appends to, does not alias the frame's slots). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
-    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ix : List (BitVec 64 × Nat) := []) : Prop :=
+    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ro : List (BitVec 64 × Nat) := []) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
-    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ix ∧
+    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ro ∧
     GotApart f (size + 8) ∧ (∀ p, scratchRet m S p → ¬ InRegions (sc.regions T) p) ∧ StackOffLive σ f (size + 8)
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
@@ -1548,7 +1553,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
+  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ro ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 57 ∧
@@ -1685,7 +1690,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
   let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ro ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧

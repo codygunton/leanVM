@@ -746,7 +746,7 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
       | call i b => obtain ⟨m1, h1, h2⟩ := hq; exact ⟨m1, h1, (h.keep _ _ _ _ _ _ _ _ hloc).2 h2⟩
       | ret => exact hq
   case stable =>
-    rintro c c' m0 p γ γ' on st s s' M' ⟨hwT, hcnt, θ, pt, rfl, hv, rfl, ha⟩ ho hw ⟨θ', rfl, hr'⟩ hgs - hpv
+    rintro c c' m0 p γ γ' on st s s' M' ⟨hwT, hcnt, θ, pt, rfl, hv, rfl, ha⟩ ho _ hw ⟨θ', rfl, hr'⟩ hgs - hpv
     obtain ⟨ho', hloc⟩ := other_of hw ho
     have hloc1 : (er s').2 c = (er s).2 c := congrArg Prod.fst hloc
     have hext := ext_of_step hw hgs

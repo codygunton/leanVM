@@ -181,12 +181,14 @@ abbrev grindStack (S : Nat) : Nat :=
 
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
 thread-local storage at `tb`: a dispatch's (`DispatchShared`: the pool, `TOPOLOGY`, `POOL` and its
-`WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT`, the closure's vtable, the `tls_index` at
-`inTaskTlsIndexLabel` and the thread's `IN_TASK` byte at `tb + addrOf inTaskDtpoffLabel`. -/
+`WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT` and the thread's `IN_TASK` byte at `tb + addrOf inTaskDtpoffLabel`. What no code writes is in `GrindRo`. -/
 def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell : BitVec 64) (d : DataMem)
     (q : BitVec 64) : Prop :=
-  DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
-    InRange (addrOf inTaskTlsIndexLabel) 16 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
+  DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
+
+/-- **What `grind` reads besides and no code writes**: the closure's vtable and the `tls_index` of `IN_TASK`. They may share bytes with the tables, which nobody writes either. -/
+def GrindRo [Kraken.Labels] (q : BitVec 64) : Prop :=
+  InRange (addrOf grindVtableLabel) 48 q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q
 
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
@@ -200,8 +202,8 @@ statics not wrapping around, the scratches apart from the stack, the tables, the
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at
 `inTaskTlsIndexLabel`, not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`); the
-pool's threads write neither the vtable nor `IN_TASK`'s `tls_index` (`LateMem`); the `tls_index`es that a worker's start reads off the call's memory; that shared memory apart
-from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
+pool's threads write neither the vtable nor `IN_TASK`'s `tls_index` (`LateMem`); the words that only the threads' code reads (`ThreadRo`) off the memory that the call writes (the tables, which nobody writes, may share bytes with them); that shared memory apart
+from the stack, the tables, the state, its blocks and the scratches, and not the runtime's; the vtable and the `tls_index` too (`GrindRo`), but for the tables. With `T < 2` the code scans
 on the calling thread and never reads the pool, and `PoolReady` states none. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
@@ -226,9 +228,10 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     (∀ q, GrindShared p wp T tb cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
         sc.regions T) q ∧ ¬ σ.own q) ∧
+    (∀ q, GrindRo q → ¬ InRegions (stackRegion m n :: (ps, psSize) :: h.blocks ++ sc.regions T) q ∧ ¬ σ.own q) ∧
     StartReady σ T sc.tbs m.dmem ∧
-    (2 ≤ T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q →
-      ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++ sc.regions T) q ∧ ¬ σ.own q ∧ GotApart q 1) ∧
+    (2 ≤ T → ∀ q, ThreadRo q →
+      ¬ InRegions (stackRegion m n :: (ps, psSize) :: h.blocks ++ sc.regions T) q ∧ ¬ σ.own q ∧ GotApart q 1) ∧
     (2 ≤ T → ∀ q, LateMem σ T sc.tbs q → ¬ InRegions (vtableRegions (dispatchVtables grindVtables) ++ [(addrOf inTaskTlsIndexLabel, 16)]) q)
 
 /-- The nonce the specification's search finds on `sponge`, if one passes. -/

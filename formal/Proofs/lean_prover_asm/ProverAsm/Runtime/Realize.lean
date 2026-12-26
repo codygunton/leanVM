@@ -85,6 +85,8 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     c.worker ≠ c'.worker → γ'.tok c.worker = γ.tok c.worker →
     (Rd c m0 i γ s q → Rd c m0 i γ' s' q) ∧ (Wr c m0 i γ s q → Wr c m0 i γ' s' q)
   stable : ∀ c c' m0 i γ γ' on st s s' M', At c m0 i γ on st s → OtherSeg D.T D.job.tasks segs c c' s s' →
+    (∃ m0' i' on' st', i' < (segs c').length ∧ At c' m0' i' γ on' st' s ∧
+      s' = runSteps (((segs c').getD i' []).map (liftStep c')) s) →
     c.worker ≠ c'.worker → Rep M' γ' s' → GhostStep c'.worker γ γ' st.data.dmem M' →
     (A → Kept st.data.dmem M') →
     (∀ q, D.Local q ∨ Priv c m0 γ q → M'.get? q = st.data.dmem.get? q) →
@@ -635,7 +637,7 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
           have hlocM := (h.ghost _ _ _ hpool.1).2
           refine ⟨r₀, rfl, rfl, rfl, rfl, R₀.worker, R₀.of, by rw [hn]; exact R₀.taken, hVM, R₀.left, ?_⟩
           rw [hγ]
-          refine h.stable _ r.c _ _ _ _ _ _ _ _ M R₀.at_ ⟨R.of, hap, i, rfl⟩ hne (h.pool _ _ _ _ hpool.1 hVM).1 ?_ ?_ ?_
+          refine h.stable _ r.c _ _ _ _ _ _ _ _ M R₀.at_ ⟨R.of, hap, i, rfl⟩ ⟨r.m0, i, r.once, r.st, hilt, hat0, rfl⟩ hne (h.pool _ _ _ _ hpool.1 hVM).1 ?_ ?_ ?_
           · rw [R.worker]
             exact ghostStep_congr hgsM (view_isSome R₀.view hloc) (view_isSome hVM hlocM)
           · intro ha q hq

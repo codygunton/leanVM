@@ -712,7 +712,7 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
     · exact absurd hb hn
   · -- The runtime owns none of the threads' memory.
     have hh := hI.own_heap ho
-    rcases hq with ⟨i, hi', ⟨-, -, hw, -⟩ | hq⟩ | ⟨-, hq | ⟨l, hl, hq⟩ | hq | hq⟩
+    rcases hq with ⟨i, hi', ⟨-, -, hw, -⟩ | hq⟩ | ⟨-, hq⟩
     · exact honce i hi' hw
     · have : i = 0 ∨ i = 1 := by omega
       rcases this with rfl | rfl
@@ -722,20 +722,6 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
       by_cases h9 : q.toNat < 0x9300
       · omega
       · exact hgone q (by omega) ho
-    · obtain ⟨a, h1, h2, h3⟩ := host_threadGot l hl
-      rw [h3] at hq
-      have := rgN hq (by omega)
-      omega
-    · have e : addrOf startVtableLabel = BitVec.ofNat 64 (imgAt startVtableLabel) := host_img (r := (startVtableLabel, imgAt startVtableLabel)) (by decide +kernel)
-      have h1 : imgAt startVtableLabel < 0x21000 := by decide +kernel
-      rw [e] at hq
-      have := rgN hq (by omega)
-      omega
-    · have e : addrOf handleVtableLabel = BitVec.ofNat 64 (imgAt handleVtableLabel) := host_img (r := (handleVtableLabel, imgAt handleVtableLabel)) (by decide +kernel)
-      have h1 : imgAt handleVtableLabel < 0x21000 := by decide +kernel
-      rw [e] at hq
-      have := rgN hq (by omega)
-      omega
 
 /-! ## The setup's test with two threads -/
 
