@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.StatementX64.BinaryX64
+public meta import Bridge.Elf.ElfWitness
 import Std.Data.HashSet.Basic
 
 /-!
