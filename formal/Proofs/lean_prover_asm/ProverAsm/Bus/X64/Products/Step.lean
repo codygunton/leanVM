@@ -807,7 +807,7 @@ theorem poolMem_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {q
   have hst : ∀ i, 0 < i → i < T → InRange (σ0.thr i) threadBytes q → StartMem σ0 T sc.tbs q :=
     fun i h0 hi h => .inl ⟨i, h0, hi, .inl h⟩
   obtain ⟨-, hno, -, hnr⟩ := pre_sharedW hpre q (hq.elim (fun hq => .inl (.inl hq)) fun ⟨h2, i, h0, hi, h⟩ =>
-    .inr (.inr ⟨h2, .inl (hst i h0 hi h)⟩))
+    .inr (.inr ⟨h2, hst i h0 hi h⟩))
   have hm : (m0.dmem.get? q).isSome := hq.elim (fun hq => (pre_poolAt hpre hq.1).2.2.2.2.2.2.2.2.2.2.2.1 q hq)
     fun ⟨h2, i, h0, hi, h⟩ => (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2.2.2 h2).1 q (.inl (hst i h0 hi h))
   refine ⟨hno, fun h => ?_, fun ⟨b, hb, h⟩ => ?_, fun ⟨b, hb, h⟩ => hnr ⟨b, List.mem_append_right _
@@ -858,7 +858,7 @@ theorem threadWord_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
     (h : ThreadWord sc.tbs i q) : ¬scratchRet m0 S q ∧ ¬σ0.own q ∧ GotApart q 1 ∧
       ¬InRegions (sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])) q :=
   pre_sharedW hpre q (.inr (h.elim (fun h => .inl ⟨i, hi, .inr h⟩) fun ⟨h0, h⟩ =>
-    .inr ⟨by omega, .inl (.inl ⟨i, h0, hi, .inr h⟩)⟩))
+    .inr ⟨by omega, .inl ⟨i, h0, hi, .inr h⟩⟩))
 
 /-- **A worker's scratch cell and thread-locals are in no argument and not `IN_TASK`'s byte.** -/
 theorem TlsCell.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < T) {q : BitVec 64}

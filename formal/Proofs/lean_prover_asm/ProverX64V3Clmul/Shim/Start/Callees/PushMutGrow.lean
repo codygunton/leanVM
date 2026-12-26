@@ -563,7 +563,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
     unfold NoWrap; rw [rsp_sub h0]; have := hst.2.1; omega
   -- `grow_one`'s precondition
   have hPc : GrowOnePreFor c.size rt Sg σ h st1.data := by
-    refine ⟨hm.df.trans hA.p, rtpre_callee F.fpre hS (by decide) hrsp1 hk1 hrt1.1 hrt1.2.2.1, ?_,
+    refine ⟨hm.df.trans hA.p, rtpre_callee F.fpre hS (by decide) hrsp1 hk1 hrt1.1 hrt1.2.2.1.1, ?_,
       F.capB, fun b hb ↦ ⟨(F.bl b hb).1, fun i hi ↦ hk1 _ ((F.bl b hb).2.1 i hi), (F.bl b hb).2.2⟩,
       ⟨?_, ?_⟩, fun p ⟨q, hq, hin⟩ ho ↦ ?_, fun l hl i hi hin ↦ hV.2.2.2.2 l hl i hi ?_⟩
     · rw [hrdi1]
@@ -832,7 +832,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
   have R1 : RtPost rt S σ σ1 (fun p ↦ InRange (vecA m0) 24 p ∨ InRegions (h.block c.size) p ∨
       InRegions (h'.block c.size) p) m0 m1 := by
     refine ⟨⟨fun _ _ ↦ rfl, hk2⟩, hrtp.2.1, hrtp.2.2.1, hframe.mono fun p hp ↦ ?_,
-      fun p hp ↦ ?_, hrtp.got⟩
+      fun p hp ↦ ?_, hrtp.got, hrtp.threads⟩
     · rcases hp with ⟨qq, hq, b, sz, hb, h1, h2⟩ | hp | (hp | hp | hp) | hp
       · change qq ∈ [(0, 0, 32)] at hq
         rw [List.mem_singleton] at hq
