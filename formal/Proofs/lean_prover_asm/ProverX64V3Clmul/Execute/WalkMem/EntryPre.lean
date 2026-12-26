@@ -428,13 +428,12 @@ theorem held_entry (hbaby : BabyBlocksPos) {s : LS} (hσ : s.σ = σ) (htb : s.t
     hag p (P.memRead_off O.mem (fun r hr ↦ hsb r (LS.mem_blocks.1 hr)) hp)
   -- The taken streams and counts.
   have htaken0 : TakenAt cE s m.dmem := by
-    obtain ⟨n, hn, hle⟩ := P.countsLen
     have e : reg m .rcx + 24#64 + 16#64 = reg m .rcx + 40#64 := by rw [BitVec.add_assoc]; rfl
     have hpcs := O.run.counts.2.2.1
     rw [e] at hpcs
     refine ⟨O.run.streams.2.2.2, fun i hi ↦ ⟨O.run.stream i hi, O.entries i hi⟩,
       O.run.counts.2.2.2, ?_, O.run.count⟩
-    rw [wordAt_unique hpcs hn]; exact hle
+    exact wordAt_unique hpcs P.countsLen
   have htaken : TakenAt cE s d := takenAt_of_agree htaken0 fun p hp ↦ by
     rcases hp with hp | hp | hp
     · exact hag p (hblk (fun r hr ↦ LS.mem_blocks.2.1 hr) p hp)

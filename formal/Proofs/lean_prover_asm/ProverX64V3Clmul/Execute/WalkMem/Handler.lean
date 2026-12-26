@@ -248,15 +248,15 @@ def hintLoopBytes (c : Ctx) (p : BitVec 64) : Prop :=
 /-! ## The objects -/
 
 /-- **The taken streams and bytecode counts**: stream `i` at `hs.ptr + 40 i` (`StreamAt`, its
-entries `K.Entries`, its name on the shared reads `StreamNameIn`), the counts' `pcs` words, at
-least one per op. -/
+entries `K.Entries`, its name on the shared reads `StreamNameIn`), the counts' `pcs` words,
+one per op. -/
 def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
   s.r.streams.size ≤ s.hs.cap.toNat ∧
     (∀ i (hi : i < s.r.streams.size),
       StreamAt d (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) s.r.streams[i] ∧
       c.K.Entries d (s.ent i) s.r.streams[i] ∧
       SegWalk.StreamNameIn c.K.reads d (s.hs.ptr + BitVec.ofNat 64 (40 * i))) ∧
-    s.pcs ≤ s.hc.cap.toNat ∧ c.plan.prog.size ≤ s.pcs ∧
+    s.pcs ≤ s.hc.cap.toNat ∧ s.pcs = c.plan.prog.size ∧
     ∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)
 
 /-- **The objects hold the loop's state `s`** in `d`: the `Mem` (`MemFullAt`), `fp` and
