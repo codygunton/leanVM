@@ -25,8 +25,8 @@ Each field is a fact about the linked layout or the loader. None follows from `I
 stated, and none is a change of the trusted statement:
 
 - `near`: `ImageData`'s `.rel32` word is the offset truncated to 32 bits, and no premise bounds the distance
-  of the code from the jump tables. `RelroNear` holds on every accepted layout below `2^31`
-  (`relroNear_of_layout`, `EntryLink.lean`);
+  of the code from the jump tables. `RelroNear` holds on the host of every accepted ELF
+  (`relro_near`, `ProverAsm/LinkedRelro.lean`);
 - `tlsWord`: `IN_TASK`'s `tls_index`'s offset word is the loader's, not part of `ImageData`: the end
   statements' `LoaderTls` (`LoaderTls.index_at`, `ProverAsm/LoaderTlsWord.lean`);
 - `tlsStatics`: `ImageSectionsApart` does not name the `tls_index` words. On a linked ELF the linker has removed

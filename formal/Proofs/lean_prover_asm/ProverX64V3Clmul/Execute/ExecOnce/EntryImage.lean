@@ -99,7 +99,8 @@ def RelroNear [Kraken.Labels] : Prop :=
   ∀ t ∈ proverRelro, ∀ l, RelroItem.rel32 l ∈ t.2 → Rel32Near t.1 l
 
 /-- **Every relocated table is off the address `0` and aligned** (`tableAlign`, the assembly's `.p2align` for the
-tables whose addresses the code tags). A fact of the link: `relroPlaced_of_layout`, for a checked layout. -/
+tables whose addresses the code tags). A fact of the link: `relro_placed` (`ProverAsm/LinkedRelro.lean`), on an
+accepted ELF. -/
 def RelroPlaced [Kraken.Labels] : Prop :=
   ∀ t ∈ proverRelro, 0 < (addrOf t.1).toNat ∧ (addrOf t.1).toNat % ProverAsm.Statement.tableAlign t.1 = 0
 

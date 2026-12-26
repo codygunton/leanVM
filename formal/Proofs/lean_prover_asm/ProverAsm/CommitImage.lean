@@ -24,8 +24,10 @@ The entries' premise `EntryImg` gives the pairs of a read-only and a relocated t
 
 - `word`: the offset words are the loader's, from the end statements' `LoaderTls`
   (`LoaderTls.index_at`, `ProverAsm/LoaderTlsWord.lean`);
-- `relro`, `rc`: `ImageSectionsApart` says nothing of two relocated tables or of two read-only ones. They hold on
-  every layout that passes `structuralOk` (`relroApart_of_layout`, `rcOffTables_of_layout`, `CommitLink.lean`);
+- `relro`, `rc`: `ImageSectionsApart` says nothing of two relocated tables or of two read-only ones. `relro` holds
+  on the host of an accepted ELF (`relro_apart`, `LinkedRelro.lean`). Nothing gives `rc`: the checker accepts two
+  read-only tables that share bytes. It is needed only while `CommitPre` lists the round constants among the regions
+  that its read-only tables are apart from;
 - `tlsTables`, `tlsTls`: nor of a `tls_index`. A linked ELF has none (the linker relaxes the accesses), so its place
   is the model's, chosen by whoever builds the host.
 

@@ -19,8 +19,8 @@ runtime (`ImageSafe`) and its relative words near their tables (`RelroNear`):
   `StartStatics`' form;
 - `entryJt_of_image`: the fields of `EntryHyp` about the two tables it names (`EntryJt`).
 
-`RelroNear` is an open premise: `ImageData` does not give it (`relroNear_of_layout` proves it of a linked
-layout below `2^31`).
+`RelroNear` is an open premise: `ImageData` does not give it (`relro_near`, `ProverAsm/LinkedRelro.lean`, proves it of
+an accepted ELF).
 -/
 
 namespace ProverX64V3Clmul.Shim
