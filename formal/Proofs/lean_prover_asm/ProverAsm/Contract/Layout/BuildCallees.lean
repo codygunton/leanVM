@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.Sites.Common
 public import ProverAsm.Contract.Sort.Specs
+public import ProverAsm.Contract.Runtime.PoolAfter
 
 /-!
 # The build fragment's callees, and its contract
@@ -330,8 +331,9 @@ def SelfAt (d : DataMem) (a : BitVec 64) : TableKind → Prop
   | _ => True
 
 /-- `Table::fill`'s entry state (RDI the table, RSI the `FillCtx`, RDX and RCX the windows' slice), with `S` bytes of
-stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the pool set up with the workers' scratches
-`sc` (`FillCtx::runs` dispatches), the thread's `tls_index` at `inTaskTlsIndexLabel` and its `IN_TASK` at
+stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the pool of `T` threads set up or
+not (`PoolState`: `FillCtx::runs` dispatches, and sets it up itself where it is not) with the `Tv` workers that exist,
+their scratches `sc`, the thread's `tls_index` at `inTaskTlsIndexLabel` and its `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear; the
 table's receiver; one window per committed column (a nonempty window not of the height makes `FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` panic, `crates/prover/lean_vm_core/src/tables.rs:165`, so the call may stop); the
@@ -356,8 +358,9 @@ the stack and apart from `ws`, the read-only data not wrapping around and apart 
 built, `gPowBlocks m` is empty, so the buffers' half is vacuous); `TABLES`' buffers apart from the fills' read-only data
 (`fillRodata`) and from `TABLES`' 56 bytes (vacuous before `TABLES` is built); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`); `TABLES`' buffers hold no byte of the pool's memory
-(`BlocksOffPool`, the build's from `BuildPre`'s). -/
-def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+(`BlocksOffPool`, the build's from `BuildPre`'s); and, where the pool is not set up, `POOL`'s 16 bytes, which the setup
+writes, apart from all of that (`PoolSlotApart`; a ready pool's 12 bytes read are `SharedApart`'s). -/
+def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T Tv : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
     (m : MachineData) : Prop :=
   let ctx := reg m .rsi
@@ -368,7 +371,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     ProverAsm.Statement.TranscriptTier.rcSize), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (gt, 56)]
   let rd := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize), (gt, 56)]
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolState σ T Tv pool wp cell sc m.dmem ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ SelfAt m.dmem (reg m .rdi) kind ∧
     (reg m .rcx).toNat = kind.nCommittedColumns ∧ a.windows.length = kind.nCommittedColumns ∧
@@ -383,29 +386,37 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ p, a.reads p → (m.dmem.get? p).isSome) ∧
     (kind = .keccak → 25 * a.height ≤ a.inputs.size) ∧
     (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧ fillRows kind a.trace ≤ a.height ∧
-    (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
-      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
+    (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp Tv m.dmem p ∧
+      ¬ InRegions (sc.regions Tv) p ∧ GotApart p 1 ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
     RegionsNonempty σ m S (ws ++ vt ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    (∀ r ∈ ws, Mapped m.dmem r.1 r.2) ∧ ScratchPre T sc (ws ++ vt) ∧ RegionsOffStack m S (sc.regions T) ∧
+    (∀ r ∈ ws, Mapped m.dmem r.1 r.2) ∧ ScratchPre Tv sc (ws ++ vt) ∧ RegionsOffStack m S (sc.regions Tv) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
-    PanicFree S (ws ++ rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    PanicFree S (ws ++ rd ++ sc.regions Tv) m ∧ RodataSafe σ pool wp Tv m.dmem ro ∧
     (∀ p, InRegions (tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
           (addrOf gPowInitVtableLabel, 40), (gt, 56)] ++ gPowBlocks m.dmem) p →
-      OffRt σ T sc.tbs sc.off sc.lines p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p) ∧
+      OffRt σ Tv sc.tbs sc.off sc.lines p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p) ∧
     FillRodataPlaced ∧ RegionsApart (gPowBlocks m.dmem) (fillRodata ++ [(gt, 56)]) ∧
-    BlocksOffPool pool wp T m.dmem (gPowBlocks m.dmem) ∧
-    SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
+    BlocksOffPool pool wp Tv m.dmem (gPowBlocks m.dmem) ∧
+    SharedApart σ S pool wp Tv cell sc (ws ++ [(gt, 56)] ++ vt) m ∧
+    (Tv ≠ T → PoolSlotApart σ S cell sc (fun p ↦ a.reads p ∨ InRegions (ws ++ ro ++
+      tableRegions ProverAsm.Statement.Keccak.keccakFTables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      gPowBlocks m.dmem) p) m)
 
 /-- A byte the context determines is not `IN_TASK`'s: `IN_TASK`'s byte is among `TableFillPre`'s `ws`. -/
 theorem not_inTask_of_ws {a : FillArgs} {ctx it p : BitVec 64}
     (h : ¬ InRegions (a.regions ++ [(off ctx 96, 8), (it, 1)]) p) : ¬ InRange it 1 p :=
   fun hp ↦ h ⟨(it, 1), List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hp⟩
 
-/-- `Table::fill`'s return: the runtime and the pool after a dispatch (`DispatchPost`), memory changed only where
+/-- The tasks of a fill's dispatch: blocks of `RUN` (`32`) rows of the height. -/
+abbrev FillArgs.tasks (a : FillArgs) : Nat :=
+  (a.height + ProverAsm.Model.Witness.Tables.runRows - 1) / ProverAsm.Model.Witness.Tables.runRows
+
+/-- `Table::fill`'s return: the runtime and the pool after a dispatch, the pool set up or not at the entry
+(`DispatchAfter`, `DispatchPost`'s where it was: `TableFillPost.ready`), memory changed only where
 code that dispatches may write, in the windows, in `filled` and, when it was not built at the entry, in `TABLES`;
 `IN_TASK` clear; `TABLES` built or not;
 `filled` the column count (`fill_table`'s `assert_eq!`); every window empty or of the height (`FillCtx::runs`'
@@ -416,27 +427,62 @@ the entry (`TablesBuilt`): a claim that builds `TABLES` writes them in blocks th
 (`GPowBuiltFresh`: each was not live at the entry, or was a worker's scratch line there), and after the call `TABLES`'
 buffers are off the workers' scratches (`OffScratchAt`); a call that finds it built writes neither `TABLES` nor its buffers
 (`OnceLock::get_or_init` on a complete `Once` returns the value without a write). -/
-def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def TableFillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T Tv : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (kind : TableKind) (a : FillArgs) (m m' : MachineData) : Prop :=
   let ctx := reg m .rsi
   let cols := kind.fill (a.ctx kind) a.out
-  ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
+  ∃ σ' Tv' pool' wp' sc', DispatchAfter rt S σ σ' T Tv Tv' a.tasks pool wp pool' wp' cell sc sc'
       (fun p ↦ InRegions a.regions p ∨ InRange (off ctx 96) 8 p ∨
+        (¬ TablesBuilt m.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 p ∨ InRegions (gPowBlocks m'.dmem) p)))
+      m.dmem m m' ∧
+    ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
+    GPowBuiltFresh σ Tv sc.lines m.dmem m'.dmem ∧
+    (∀ b ∈ gPowBlocks m'.dmem, OffScratchAt m'.dmem Tv' sc'.tbs sc'.off b) ∧
+    UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
+    ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height → KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList
+
+/-- **`Table::fill`'s return on a pool ready at the entry**: `DispatchPostAt`'s, on the same pool. -/
+theorem TableFillPost.ready [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {kind : TableKind} {a : FillArgs} {m m' : MachineData}
+    (h : TableFillPost rt S σ T T pool wp cell tb sc kind a m m') :
+    ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc
+      (fun p ↦ InRegions a.regions p ∨ InRange (off (reg m .rsi) 96) 8 p ∨
         (¬ TablesBuilt m.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 p ∨ InRegions (gPowBlocks m'.dmem) p)))
       m.dmem m m' ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     GPowBuiltFresh σ T sc.lines m.dmem m'.dmem ∧
     (∀ b ∈ gPowBlocks m'.dmem, OffScratchAt m'.dmem T sc.tbs sc.off b) ∧
-    UsizeAt m'.dmem (off ctx 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
-    ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height → KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList
+    UsizeAt m'.dmem (off (reg m .rsi) 96) kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
+    ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height →
+      KsAt m'.dmem a.windows[i].1 ((kind.fill (a.ctx kind) a.out).getD i #[]).toList := by
+  obtain ⟨σ', Tv', pool', wp', sc', hD, hit, hgt, hfr, hoff, hrest⟩ := h
+  obtain ⟨rfl, -, -, he, hP⟩ := hD.ready
+  rw [he] at hoff
+  exact ⟨σ', ⟨_, hP⟩, hit, hgt, hfr, hoff, hrest⟩
 
-/-- **`Table::fill`'s contract**, each table's, on a pool whose dispatcher's `WORKER_ID` is at `cell`, its block of
-thread-local storage at `tb` (`IN_TASK` at `tb + addrOf inTaskDtpoffLabel`, the `tls_index` at
-`inTaskTlsIndexLabel`) and `SCRATCH` at its `@DTPOFF` `off`. -/
+/-- **`Table::fill`'s contract with `T` threads and `Tv` workers that exist**, each table's, on a pool whose
+dispatcher's `WORKER_ID` is at `cell`, its block of thread-local storage at `tb` (`IN_TASK` at
+`tb + addrOf inTaskDtpoffLabel`, the `tls_index` at `inTaskTlsIndexLabel`) and `SCRATCH` at its `@DTPOFF` `off`. -/
+def TableFillSpecAt [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off T Tv : Nat) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
+    SpecOrStop (Kraken.label! v.fill) (TableFillPre rt S σ T Tv pool wp cell tb sc kind a)
+      (TableFillPost rt S σ T Tv pool wp cell tb sc kind a)
+
+/-- **`Table::fill`'s contract** on a pool set up or not (`TableFillSpecAt`). -/
 def TableFillSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! v.fill) (TableFillPre rt S σ T pool wp cell tb sc kind a)
-      (TableFillPost rt S σ T pool wp cell tb sc kind a)
+  ∀ T Tv, TableFillSpecAt rt S cell tb off T Tv
+
+/-- **The contract from its two states' halves**: the pool ready (`Tv = T`), and not set up with two threads or more
+(`Tv = 1`). `PoolState` has no other. -/
+theorem TableFillSpec.of_states [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+    (hr : ∀ T, TableFillSpecAt rt S cell tb off T T) (hc : ∀ T, 2 ≤ T → TableFillSpecAt rt S cell tb off T 1) :
+    TableFillSpec rt S cell tb off := fun T Tv v kind hk σ pool wp sc a htb hoff m hpre ↦ by
+  have hs : PoolState σ T Tv pool wp cell sc m.dmem := hpre.2.2.2.1
+  by_cases h : Tv = T
+  · subst h
+    exact hr Tv v kind hk σ pool wp sc a htb hoff m hpre
+  · obtain ⟨rfl, h2, -⟩ := hs.fresh h
+    exact hc T h2 v kind hk σ pool wp sc a htb hoff m hpre
 
 /-! ## The fills' jobs -/
 

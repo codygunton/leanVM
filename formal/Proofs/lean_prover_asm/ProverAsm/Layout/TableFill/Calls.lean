@@ -110,7 +110,7 @@ theorem ro_notPub {p : BitVec 64}
 
 omit he hO hK hd in
 /-- **The memory the runtime could change at `d`** (kept from the head) holds no byte the publication writes. -/
-theorem rtMem_notPub (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {d : DataMem} (hk : Kept d0.dmem d)
+theorem rtMem_notPub (hI : HeadOff K (kctx O c w0) σc c.sc.lines d0) {d : DataMem} (hk : Kept d0.dmem d)
     {q : BitVec 64} (hq : RtMem σc c.T c.sc.lines d q) : ¬ PubSet K (kctx O c w0) d0 q := by
   have hf := hI.fr
   have hfix : (kctx O c w0).X.Fixed d0.dmem q → False := fun hx ↦ by
@@ -173,7 +173,7 @@ theorem OffRt.head {p : BitVec 64} (h : OffRt c.σ c.T c.sc.tbs c.sc.off c.sc.li
 
 omit he hO hK hd in
 /-- **A byte the publication writes**: none of the head's runtime's, no GOT slot's. -/
-theorem pubSet_off (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {q : BitVec 64}
+theorem pubSet_off (hI : HeadOff K (kctx O c w0) σc c.sc.lines d0) {q : BitVec 64}
     (hq : PubSet K (kctx O c w0) d0 q) : ¬ σc.own q ∧ GotApart q 1 := by
   have hf := hI.fr
   have hst : K.Stk (kctx O c w0) q → ¬ σc.own q ∧ GotApart q 1 := fun h ↦
@@ -185,10 +185,10 @@ theorem pubSet_off (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {q : BitVec 
   rcases hq with h | h | h | h
   · have hs : (kctx O c w0).X.Shared c.sc.lines d0.dmem q :=
       DispPool.shared_of_fixed (.inr (.inl (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)))
-    exact ⟨(hI.own q hs).1, hI.got (.inl h)⟩
+    exact ⟨(hI.own q hs).1, hI.got q (.inl h)⟩
   · exact hst (hf.frame_stk h)
   · have hs : (kctx O c w0).X.Shared c.sc.lines d0.dmem q := DispPool.shared_of_fixed (.inl h)
-    exact ⟨(hI.own q hs).1, hI.got (.inr h)⟩
+    exact ⟨(hI.own q hs).1, hI.got q (.inr h)⟩
   · exact hst (hf.out_stack h).1
 
 omit [Kraken.Labels] he hO hK hd in

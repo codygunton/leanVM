@@ -32,7 +32,7 @@ with `TableFillPost`. -/
 theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c (fun g d => AfterTls c Sr 63 g d ∧ KX c g d)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
+      TableFillPost c.rt c.S c.σ c.Th c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
   refine (toK he hk hS hp h1).bind fun st2 h2 => ?_
@@ -67,18 +67,18 @@ theorem keccak_spec (hp : Placed code k) {rt : Runtime} {S Sr Sj Sw : Nat} (hSr 
     (hSj : Sj + drainFrame + 8 ≤ S - O.fsz) (hSw : Sw + 8 ≤ S - O.fsz) {cell tb : BitVec 64} {off : Nat}
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hdrain : FillDrainSpec rt Sj off cell) (hjob : FillJobSpec rt Sj off cell) (hwake : FutexWakeSpec Sw)
-    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) :
-    SpecOrStop (Kraken.label! keccakVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc .keccak a)
-      (TableFillPost rt S σ T pool wp cell tb sc .keccak a) := by
+    (σ : RtState) (T Tv : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) (hr : T = Tv ∨ a.tasks < 2) :
+    SpecOrStop (Kraken.label! keccakVtable.fill) (TableFillPre rt S σ T Tv pool wp cell tb sc .keccak a)
+      (TableFillPost rt S σ T Tv pool wp cell tb sc .keccak a) := by
   intro m hpre
   have hl : Kraken.label! keccakVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .keccak, a, m⟩
+  let c : Call := ⟨rt, S, σ, T, Tv, pool, wp, cell, tb, sc, .keccak, a, m⟩
   have he : Entry c := Entry.of_pre hpre
   subst hoff
   exact run he rfl (show O.fsz ≤ S by omega) hp hSr hmc htls hplt
-    (keccakDisp hp he rfl hSj hSw htb hdrain hjob hwake)
+    (keccakDisp hp he hr rfl hSj hSw htb hdrain hjob hwake)
 
 end
 

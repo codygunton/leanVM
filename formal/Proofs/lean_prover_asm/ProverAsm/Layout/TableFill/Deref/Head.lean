@@ -89,8 +89,7 @@ theorem headCols (hO : FrameNums O c) (hfs : O.fsz = 8176) (hkind : c.kind = .de
     (h64 : g 64 = BitVec.ofNat 64 ((c.a.height + runRows - 1) / runRows)) :
     ∃ y, FillHead O K c y st.data ∧ y.data = K.e (kctx O c 0) ∧
       (c.a.height + runRows - 1) / runRows < 2 ^ 64 ∧
-      ∀ w0 σc, HeadInv K (kctx O c w0) σc c.sc.lines st.data →
-        AtHeadK K k (kctx O c w0) σc c.sc.lines ((c.a.height + runRows - 1) / runRows) st := by
+      ∀ w0 T, AtHeadR K k (kctxT O c w0 T) ((c.a.height + runRows - 1) / runRows) st := by
   obtain ⟨-, -, -, -, -, hdf, h63⟩ := hT
   have hn : c.kind.nCommittedColumns = 15 := by
     rcases hkind with h | ⟨x, h⟩ <;> simp [h, TableKind.nCommittedColumns]
@@ -106,7 +105,7 @@ theorem headCols (hO : FrameNums O c) (hfs : O.fsz = 8176) (hkind : c.kind = .de
   have hitR : K.itRegs ≠ [] := by rw [hK.itRegs]; exact List.cons_ne_nil _ _
   have hreg : ∀ r v, B.S.reg r = some v → st.data.regs.get64 r = v.eval (B.envAt k g st.data) := hA.m.regs
   refine ⟨yOf O c ta, ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl, ?_, ?_, he.winsH, ?_⟩,
-    by rw [DispSite.e, hK.data]; exact (fb_off (fb O c) 4288).symm, hlt, fun w0 σc hI => ?_⟩
+    by rw [DispSite.e, hK.data]; exact (fb_off (fb O c) 4288).symm, hlt, fun w0 T => ?_⟩
   -- the environment
   · exact b_ptr hsh.rs hA (o := 4288) (x := 88) (z := 88) (hmem (memE (by decide))) rfl
   · show WordAt _ (off (fb O c + BitVec.ofNat 64 4288) 8) 8 _
@@ -209,8 +208,8 @@ theorem headCols (hO : FrameNums O c) (hfs : O.fsz = 8176) (hkind : c.kind = .de
     show UsizeAt _ _ c.kind.nCommittedColumns
     rw [hn]; exact h
   -- the kit's head
-  · refine ⟨by rw [← hBi]; exact hA.pc, ?_, ?_, ?_, hlt, hI, hdf, ?_, .inr (.inr (.inr hitR)),
-      .inr fun env' hz => ?_, fun _ h ↦ by rw [hK.nt] at h; cases h⟩
+  · refine ⟨by rw [← hBi]; exact hA.pc, ?_, ?_, ?_, hlt, hdf, ?_, .inr (.inr (.inr hitR)),
+      fun env' hz => ?_, fun _ h ↦ by rw [hK.nt] at h; cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hreg .rsp _ hrsp]
       show (B.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
@@ -256,8 +255,7 @@ theorem fillHead (hS : O.fsz ≤ c.S) (hO : FrameNums O c) {Sr : Nat} {g : Nat �
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (TP c Sr) g st) :
     ∃ y, FillHead O derefK c y st.data ∧ y.data = derefK.e (kctx O c 0) ∧
       (c.a.height + runRows - 1) / runRows < 2 ^ 64 ∧
-      ∀ w0 σc, HeadInv derefK (kctx O c w0) σc c.sc.lines st.data →
-        AtHeadK derefK k (kctx O c w0) σc c.sc.lines ((c.a.height + runRows - 1) / runRows) st := by
+      ∀ w0 T, AtHeadR derefK k (kctxT O c w0 T) ((c.a.height + runRows - 1) / runRows) st := by
   obtain ⟨hT, hW, ⟨h61, ta, hta, h62⟩, hpad, h64⟩ := hA.p
   exact headCols he hS hO rfl (.inl hk) derefK_like
     ⟨rfl, rfl, rfl, fun q hq => by simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩ rfl rfl
@@ -265,13 +263,13 @@ theorem fillHead (hS : O.fsz ≤ c.S) (hO : FrameNums O c) {Sr : Nat} {g : Nat �
 
 /-- **`DEREF`'s dispatch**, lane B's kit at its site (`fillDisp_of derefD derefI`, the head's facts `fillHead`),
 under `drain`'s contract on a fill's job (`Sj` bytes of stack), the trampolines' and the futex wake's (`Sw`). -/
-theorem derefDisp (hp : Placed code k) {Sr Sj Sw : Nat}
+theorem derefDisp (hr : c.Th = c.T ∨ c.a.tasks < 2) (hp : Placed code k) {Sr Sj Sw : Nat}
     (hSj : Sj + drainFrame + 8 ≤ c.S - O.fsz) (hSw : Sw + 8 ≤ c.S - O.fsz) (htb : c.sc.tbs 0 = c.tb)
     (hdrain : FillDrainSpec c.rt Sj c.sc.off c.cell) (hjob : FillJobSpec c.rt Sj c.sc.off c.cell)
     (hwake : FutexWakeSpec Sw) : FillDisp k O cT cD c (TP c Sr) := by
   have hS : O.fsz ≤ c.S := by have : O.fsz = 8176 := rfl; omega
   have hO : FrameNums O c := ⟨by decide, by decide, by omega⟩
-  exact fillDisp_of derefD derefI hp he hO rfl (by decide) htb
+  exact fillDisp_of derefD derefI hp he hr hO rfl (by decide) (by decide) htb
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) (by rw [hk]; rfl)
     (v := derefVtable) (by rw [hk]; simp [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables])
     (by decide)
@@ -288,18 +286,18 @@ theorem deref_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr Sj
     (hSj : Sj + drainFrame + 8 ≤ S - O.fsz) (hSw : Sw + 8 ≤ S - O.fsz) {cell tb : BitVec 64} {off : Nat}
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hdrain : FillDrainSpec rt Sj off cell) (hjob : FillJobSpec rt Sj off cell) (hwake : FutexWakeSpec Sw)
-    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) :
-    SpecOrStop (Kraken.label! derefVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc .deref a)
-      (TableFillPost rt S σ T pool wp cell tb sc .deref a) := by
+    (σ : RtState) (T Tv : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) (hr : T = Tv ∨ a.tasks < 2) :
+    SpecOrStop (Kraken.label! derefVtable.fill) (TableFillPre rt S σ T Tv pool wp cell tb sc .deref a)
+      (TableFillPost rt S σ T Tv pool wp cell tb sc .deref a) := by
   intro m hpre
   have hl : Kraken.label! derefVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .deref, a, m⟩
+  let c : Call := ⟨rt, S, σ, T, Tv, pool, wp, cell, tb, sc, .deref, a, m⟩
   have he : Entry c := Entry.of_pre hpre
   subst hoff
   exact run he rfl (show O.fsz ≤ S by omega) hp hSr hmc htls hplt
-    (derefDisp he rfl hp hSj hSw htb hdrain hjob hwake)
+    (derefDisp he rfl hr hp hSj hSw htb hdrain hjob hwake)
 
 end
 

@@ -37,6 +37,12 @@ def kctx (O : Offs) (c : Call) (w0 : Nat) : DispCtx :=
   ⟨c.rt, ⟨c.T, c.pool, c.wp, c.it, c.cell, w0, c.sc.tbs, c.sc.off⟩, fb O c - 8#64,
     rspOf c.m0 - BitVec.ofNat 64 c.S, c.S - O.fsz⟩
 
+/-- **The kit's context of a fill's dispatch with `T` threads**, `WORKER_ID` holding `w0`: `kctx`'s with the workers that
+exist for `T`, and, the pool not set up, with `TOPOLOGY`'s threads. -/
+def kctxT (O : Offs) (c : Call) (w0 T : Nat) : DispCtx :=
+  ⟨c.rt, ⟨T, c.pool, c.wp, c.it, c.cell, w0, c.sc.tbs, c.sc.off⟩, fb O c - 8#64,
+    rspOf c.m0 - BitVec.ofNat 64 c.S, c.S - O.fsz⟩
+
 /-- **Memory at the head**, the runtime at `σc`: data memory kept since the entry; the entry's data memory changed only
 on the `S` bytes of stack, in `filled` and in the runtime's memory; the runtime in memory (`RtAt`), with the entry's
 live blocks, owning only what it owned or was unmapped at the entry (`__tls_get_addr`'s call, `AfterTls`). -/
@@ -45,6 +51,23 @@ def HeadMem (c : Call) (σc : RtState) (d : DataMem) : Prop :=
     (∀ p, ¬ scratch c.m0 c.S p → ¬ InRange (off c.ctx 96) 8 p → ¬ c.σ.own p → (c.m0.dmem.get? p).isSome →
       d.get? p = c.m0.dmem.get? p) ∧
     RtAt c.rt σc d ∧ σc.live = c.σ.live ∧ ∀ p, σc.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone
+
+/-- **`HeadInv` but the pool's state**, of a dispatch's head with the pool set up or not: the call's stack, the runtime,
+the scratches of the workers that exist and the shared bytes. What the calls' premises and the dispatch's end need. -/
+structure HeadOff (K : DispSite) (x : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData) :
+    Prop where
+  fr : FrameOk K x
+  stkMapped : ∀ q, K.Stk x q → (d.dmem.get? q).isSome
+  stackX : ∀ q, K.Stk x q → ¬ x.X.Shared lines d.dmem q
+  stkOwn : ∀ q, K.Stk x q → ¬ σc.own q
+  stkGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ K.Stk x (gotAddr l + BitVec.ofNat 64 i)
+  rt : RtAt x.rt σc d.dmem
+  tls : TlsScratch σc x.X.T x.X.tbs x.X.off lines d.dmem
+  own : ∀ q, x.X.Shared lines d.dmem q → ¬ σc.own q ∧
+    ((∀ i < x.X.T, ¬ InRange (scratchCell (x.X.tbs i) x.X.off) scratchCellBytes q) → GotApart q 1)
+  mapped : ∀ q, x.X.Shared lines d.dmem q → (d.dmem.get? q).isSome
+  linesApart : ∀ i < x.X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → ¬ x.X.Fixed d.dmem q
+  got : ∀ q, q = x.X.it ∨ (2 ≤ x.X.T ∧ PoolMem x.X.p x.X.wp x.X.T d.dmem q) → GotApart q 1
 
 /-- The frame's numbers the kit asks: `16`-aligned, nonempty, with `8` bytes of callees' stack below. -/
 structure FrameNums (O : Offs) (c : Call) : Prop where
@@ -185,7 +208,7 @@ theorem dr_reads {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.
 /-- A byte the dispatch reads is data memory at the entry. -/
 theorem dr_mapped {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
     (c.m0.dmem.get? q).isSome :=
-  ProverAsm.Runtime.PoolReady.reads_mapped he.ready (dr_reads h)
+  he.pool.reads_mapped (dr_reads h)
 
 /-- A byte the dispatch reads is kept at the head. -/
 theorem keep_dr {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec 64}
@@ -207,8 +230,8 @@ theorem keep_cell {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {i : Nat}
     (h : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) : d.get? q = c.m0.dmem.get? q := by
   have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
   exact hd.2.1 q (fun hs ↦ (sc_off he hsc).1 (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)))
-    (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.ready.1.2.2.2.1 i hi).2.2.2 q h).1
-    (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inr ⟨i, hi, h⟩))
+    (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.tls i hi).2.2.2 q h).1
+    (he.pool.reads_mapped (.inr ⟨i, hi, h⟩))
 
 /-- `IN_TASK`'s byte is kept at the head. -/
 theorem keep_it {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec 64} (h : InRange c.it 1 q) :
@@ -218,9 +241,9 @@ theorem keep_it {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec
     exact he.wsMapped _ it_ws_mem j hj)
 
 /-- The pool ready at the head. -/
-theorem ready_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
+theorem ready_head (hr : c.Th = c.T) {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
     PoolReady σc c.T c.pool c.wp c.cell c.sc d := by
-  refine PoolReady.of_agree he.ready hd.1 (fun q hq _ ↦ ?_) (fun b h ↦ hd.2.2.2.1 ▸ h)
+  refine PoolReady.of_agree (he.ready hr) hd.1 (fun q hq _ ↦ ?_) (fun b h ↦ hd.2.2.2.1 ▸ h)
     (fun b h ↦ hd.2.2.2.1 ▸ h) hd.2.2.2.2
   rcases hq with h | ⟨i, hi, h⟩
   · exact keep_dr he hd h
@@ -243,34 +266,45 @@ theorem line_facts {i : Nat} (hi : i < c.T) {q : BitVec 64}
   have hpos : 0 < (c.sc.lines i).2 := by
     have : 0 < (lineBlock (c.sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) h
     exact Nat.pos_of_mul_pos_left this
-  have hl := (he.ready.1.2.2.2.1 i hi).2.1 hpos
+  have hl := (he.tls i hi).2.1 hpos
   have hla := he.rtPre.2.2.1
   obtain ⟨j, hj, rfl⟩ := InRange.exists h
   exact ⟨hla.1 _ hl j hj, gotApart_in (he.rtPre.2.2.2.2.1.2.1 _ hl) h, (hla.2.2 _ hl).1 j hj, fun _ _ _ _ ↦ hl⟩
 
-/-- **The kit's context at the head**, the runtime the entry's and the scratches holding the entry's lines, in
-memory changed since the entry only on the call's stack and in `filled`, `WORKER_ID` holding the entry's `w0`. -/
-theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = O.fsz + 16)
-    (htb : c.sc.tbs 0 = c.tb) (hvt : (K.vt, K.tramp) ∈ tableFillVtables) {d : MachineData}
-    {σc : RtState} (hd : HeadMem c σc d.dmem) {w0 : Nat} (hw0 : ProverAsm.Runtime.WordAt c.m0.dmem c.cell 8 w0)
-    (hlt : w0 < c.T) : HeadInv K (kctx O c w0) σc c.sc.lines d := by
-  have hpr := ready_head he hd
+/-- **The workers' scratches at the head**, those of the workers that exist. -/
+theorem tls_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
+    TlsScratch σc c.T c.sc.tbs c.sc.off c.sc.lines d := fun i hi ↦ by
+  obtain ⟨h1, h2, h3, h4⟩ := he.tls i hi
+  refine ⟨h1.of_sameOutside (R := fun q ↦ d.get? q ≠ c.m0.dmem.get? q) hd.1 (fun q hq ↦ by_contra hq)
+    (fun j hj _ hne ↦ hne (keep_cell he hd hi (inRange_add _ hj))), fun h ↦ hd.2.2.2.1 ▸ h2 h, h3,
+    fun q hq ↦ ⟨fun ho ↦ ?_, (h4 q hq).2⟩⟩
+  exact (hd.2.2.2.2 q ho).elim (h4 q hq).1 (not_isNone_of_isSome (he.pool.reads_mapped (.inr ⟨i, hi, hq⟩)))
+
+/-- **A shared byte at the head**, the pool set up or not: one the dispatch reads, `IN_TASK`'s or a scratch line's. -/
+theorem shared_head {O : Offs} {w0 : Nat} {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) (q : BitVec 64)
+    (h : (kctx O c w0).X.Shared c.sc.lines d q) :
+    DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q ∨
+      ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q := by
+  rcases h with (⟨-, h⟩ | h | h) | (h | h | h) | h | h
+  · exact .inl (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr_of
+      (fun hT _ hq ↦ keep_dr he hd (.inl ⟨hT, .inr (.inl hq)⟩)) q).mp h))
+  · exact .inr (.inl h)
+  · exact .inr (.inr h)
+  · exact .inl (.inr (.inl h))
+  · exact .inl (.inr (.inr (.inl h)))
+  · exact .inl (.inr (.inr (.inr (.inr h))))
+  · exact .inr (.inl h)
+  · exact .inl (.inr (.inr (.inr (.inl h))))
+
+/-- **The kit's context at the head but the pool's state** (`HeadOff`), the pool set up or not, the runtime the entry's
+and the scratches holding the entry's lines, in memory changed since the entry only on the call's stack and in
+`filled`. -/
+theorem headOff_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = O.fsz + 16) {d : MachineData}
+    {σc : RtState} (hd : HeadMem c σc d.dmem) (w0 : Nat) : HeadOff K (kctx O c w0) σc c.sc.lines d := by
   have hst : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
-  have harr : 2 ≤ c.T → ∀ q, InRange c.wp (workerBytes * c.T) q → d.dmem.get? q = c.m0.dmem.get? q :=
-    fun hT q hq ↦ keep_dr he hd (.inl ⟨hT, .inr (.inl hq)⟩)
-  -- the shared bytes: the dispatch's reads, `IN_TASK`, the lines
-  have hsh : ∀ q, (kctx O c w0).X.Shared c.sc.lines d.dmem q →
-      DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q ∨
-        ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q := by
-    rintro q ((⟨-, h⟩ | h | h) | (h | h | h) | h | h)
-    · exact .inl (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp h))
-    · exact .inr (.inl h)
-    · exact .inr (.inr h)
-    · exact .inl (.inr (.inl h))
-    · exact .inl (.inr (.inr (.inl h)))
-    · exact .inl (.inr (.inr (.inr (.inr h))))
-    · exact .inr (.inl h)
-    · exact .inl (.inr (.inr (.inr (.inl h))))
+  have hpm : ∀ q, PoolMem c.pool c.wp c.T d.dmem q → PoolMem c.pool c.wp c.T c.m0.dmem q := fun q h ↦
+    (ProverX64V3Clmul.Runtime.poolMem_congr_of (fun hT _ hq ↦ keep_dr he hd (.inl ⟨hT, .inr (.inl hq)⟩)) q).mp h
+  have hsh := shared_head he hd (O := O) (w0 := w0)
   have itR : ∀ {q}, InRange c.it 1 q → InRegions c.ws q := fun h ↦ ⟨_, it_ws_mem, h⟩
   have itStk : ∀ {q}, InRange c.it 1 q → ¬ scratchRet c.m0 c.S q := fun h ↦
     not_inRange_of_apart' (he.reg it_mem Nat.one_pos).1.2 (he.reg it_mem Nat.one_pos).1.1 (stack_nw he) h
@@ -280,74 +314,122 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
     obtain ⟨j, hj, rfl⟩ := InRange.exists hq
     exact he.rtPre.1.2.2 j hj
   have hdr := fun {q} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) ↦ dr_off he h
-  refine ⟨kframeOk he hO hK w0, fun q hq ↦ ?_, fun q hq hs ↦ ?_,
-    fun q hq ↦ ownc q (he.rtPre.2.2.2.1 q (hst hq)) (stkm q (hst hq)),
-    fun l hl i hi hq ↦ he.rtPre.2.2.2.2.2 l hl i hi (hst hq), hd.2.2.1, ?_, ?_, hpr.1.2.2.2.1, fun q hs ↦ ?_,
-    fun q hs ↦ ?_, fun i hi q hq hf ↦ ?_, ?_⟩
-  · obtain ⟨j, hj, rfl⟩ := InRange.exists (hst hq)
-    exact hd.1 _ (he.rtPre.1.2.2 j hj)
-  · rcases hsh q hs with h | h | ⟨i, hi, h⟩
-    · exact (hdr h).1 (hst hq)
-    · exact itStk h (hst hq)
-    · exact (sc_off he ⟨_, line_mem hi, h⟩).1 (hst hq)
-  · refine ⟨hpr.1.1, he.inTask.of_agree fun i hi ↦ keep_it he hd (inRange_add _ hi),
-      hw0.of_agree fun i hi ↦ keep_dr he hd (.inr (.inr (.inr (.inl (inRange_add _ hi))))), hlt,
-      he.shared.2.1, he.shared.2.2.1, he.panic.1.1, fun h ↦ ?_, fun h ↦ ?_,
-      ownc _ (ws_own he (itR (ProverX64V3Clmul.DispKit.inRange_self _))).1 (by
-        have := he.wsMapped _ it_ws_mem 0 Nat.one_pos
-        rwa [show (c.it, 1).1 + 0#64 = c.it from BitVec.add_zero _] at this),
-      (ws_own he (itR (ProverX64V3Clmul.DispKit.inRange_self _))).2⟩
-    · have hd' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem c.it := by
-        rcases h with h | h | h
-        · exact .inr (.inl h)
-        · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr (.inr h)))
-      exact (hdr hd').2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
-    · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
-  · intro hT
-    have := hpr.1.2.1 hT
-    rw [htb] at this
-    exact this
-  · rcases hsh q hs with h | h | ⟨i, hi, h⟩
-    · exact ⟨ownc q (hdr h).2.1 (dr_mapped he h), fun _ ↦ (hdr h).2.2.1⟩
-    · refine ⟨ownc q (ws_own he (itR h)).1 ?_, fun _ ↦ (ws_own he (itR h)).2⟩
-      obtain ⟨j, hj, rfl⟩ := InRange.exists h
-      exact he.wsMapped _ it_ws_mem j hj
-    · exact ⟨ownc q (line_facts he hi h).1 (line_facts he hi h).2.2.1, fun _ ↦ (line_facts he hi h).2.1⟩
-  · rcases hsh q hs with h | h | ⟨i, hi, h⟩
-    · exact hd.1 _ (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl h))
-    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
-      exact hd.1 _ (he.wsMapped _ it_ws_mem j hj)
-    · exact hd.1 _ (line_facts he hi h).2.2.1
-  · have hsc : InRegions (c.sc.regions c.T) q := ⟨_, line_mem hi, hq⟩
-    rcases hf with ⟨-, h⟩ | h | h
-    · exact (hdr (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp h))).2.2.2.1 hsc
-    · exact (sc_off he hsc).2 (itR h)
-    · rcases h with (h | h | h) | h | h
-      · exact (hdr (.inr (.inl h))).2.2.2.1 hsc
-      · exact (hdr (.inr (.inr (.inl h)))).2.2.2.1 hsc
-      · exact (hdr (.inr (.inr (.inr (.inr h))))).2.2.2.1 hsc
+  have itm : ∀ {q}, InRange c.it 1 q → (c.m0.dmem.get? q).isSome := fun h ↦ by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists h
+    exact he.wsMapped _ it_ws_mem j hj
+  exact {
+    fr := kframeOk he hO hK w0
+    stkMapped := fun q hq ↦ hd.1 _ (stkm q (hst hq))
+    stackX := fun q hq hs ↦ by
+      rcases hsh q hs with h | h | ⟨i, hi, h⟩
+      · exact (hdr h).1 (hst hq)
+      · exact itStk h (hst hq)
+      · exact (sc_off he ⟨_, line_mem hi, h⟩).1 (hst hq)
+    stkOwn := fun q hq ↦ ownc q (he.rtPre.2.2.2.1 q (hst hq)) (stkm q (hst hq))
+    stkGot := fun l hl i hi hq ↦ he.rtPre.2.2.2.2.2 l hl i hi (hst hq)
+    rt := hd.2.2.1
+    tls := tls_head he hd
+    own := fun q hs ↦ by
+      rcases hsh q hs with h | h | ⟨i, hi, h⟩
+      · exact ⟨ownc q (hdr h).2.1 (dr_mapped he h), fun _ ↦ (hdr h).2.2.1⟩
+      · exact ⟨ownc q (ws_own he (itR h)).1 (itm h), fun _ ↦ (ws_own he (itR h)).2⟩
+      · exact ⟨ownc q (line_facts he hi h).1 (line_facts he hi h).2.2.1, fun _ ↦ (line_facts he hi h).2.1⟩
+    mapped := fun q hs ↦ by
+      rcases hsh q hs with h | h | ⟨i, hi, h⟩
+      · exact hd.1 _ (dr_mapped he h)
+      · exact hd.1 _ (itm h)
+      · exact hd.1 _ (line_facts he hi h).2.2.1
+    linesApart := fun i hi q hq hf ↦ by
+      have hsc : InRegions (c.sc.regions c.T) q := ⟨_, line_mem hi, hq⟩
+      rcases hf with ⟨-, h⟩ | h | h
+      · exact (hdr (.inl (hpm q h))).2.2.2.1 hsc
       · exact (sc_off he hsc).2 (itR h)
-      · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.1 hsc
-  · -- the closure's vtable
-    have hvr : (addrOf K.vt, vtableCall + 8) ∈ vtR := by
-      simp only [vtR, ProverAsm.Statement.vtableRegions, ProverAsm.Statement.dispatchVtables, List.map_append,
-        List.map_map, List.mem_append, List.mem_map]
-      exact .inl ⟨_, hvt, rfl⟩
-    have hvr' : (addrOf K.vt, vtableCall + 8) ∈ c.ws ++ vtR ++ tlR := List.mem_append_left _ (List.mem_append_right _ hvr)
-    have hin : ∀ i < 8, InRange (addrOf K.vt) (vtableCall + 8)
-        (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := fun i hi ↦ by
-      rw [add_add_ofNat]; exact inRange_add _ (by unfold vtableCall; omega)
-    have hvs := he.vts _ hvt
-    have hvp : 0 < (addrOf K.vt, vtableCall + 8).2 := Nat.succ_pos _
-    refine ⟨⟨hvs.1.of_agree fun i hi ↦ keep_reg he hd hvr' (ws_vt he filled_ws_mem hvr (Nat.succ_pos _) hvp |>.elim .inr .inl) (hin i hi)
-        (by rw [add_add_ofNat] at *; exact (by have := hvs.1.1 i hi; rwa [add_add_ofNat] at this)),
-      hvs.2⟩, fun i hi ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩
-    · exact not_inRange_of_apart' (he.reg hvr' hvp).1.2 (he.reg hvr' hvp).1.1 (stack_nw he) (hin i hi) (hst h)
-    · rcases hsh _ h with h | h | ⟨j, hj, h⟩
-      · exact (he.shared.2.2.2 _ h).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ hvr), hin i hi⟩
-      · exact not_in_of_apart he hvr' it_mem (ws_vt he it_ws_mem hvr Nat.one_pos hvp |>.elim .inr .inl) (hin i hi) h
-      · exact he.scratch _ ⟨_, line_mem hj, h⟩ ⟨_, List.mem_append_right _ hvr, hin i hi⟩
+      · rcases h with (h | h | h) | h | h
+        · exact (hdr (.inr (.inl h))).2.2.2.1 hsc
+        · exact (hdr (.inr (.inr (.inl h)))).2.2.2.1 hsc
+        · exact (hdr (.inr (.inr (.inr (.inr h))))).2.2.2.1 hsc
+        · exact (sc_off he hsc).2 (itR h)
+        · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.1 hsc
+    got := fun q h ↦ by
+      rcases h with rfl | ⟨-, h⟩
+      · exact (ws_own he (itR (ProverX64V3Clmul.DispKit.inRange_self _))).2
+      · exact (hdr (.inl (hpm q h))).2.2.1 }
+
+/-- **The statics, `IN_TASK` and `WORKER_ID` at the head**, `T` threads. -/
+theorem pub_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {T : Nat} (ht : TopologyAt T d) {w0 : Nat}
+    (hw0 : ProverAsm.Runtime.WordAt c.m0.dmem c.cell 8 w0) (hlt : w0 < T) : PubPre T c.it c.cell w0 σc d := by
+  have itw : InRegions c.ws c.it := ⟨_, it_ws_mem, ProverX64V3Clmul.DispKit.inRange_self _⟩
+  have hdr := fun {q} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) ↦ dr_off he h
+  refine ⟨ht, he.inTask.of_agree fun i hi ↦ keep_it he hd (inRange_add _ hi),
+    hw0.of_agree fun i hi ↦ keep_dr he hd (.inr (.inr (.inr (.inl (inRange_add _ hi))))), hlt,
+    he.shared.2.1, he.shared.2.2.1, he.panic.1.1, fun h ↦ ?_, fun h ↦ ?_, fun ho ↦ ?_, (ws_own he itw).2⟩
+  · have hd' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem c.it := by
+      rcases h with h | h | h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr (.inr h)))
+    exact (hdr hd').2.2.2.2 itw
+  · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 itw
+  · refine (hd.2.2.2.2 _ ho).elim (ws_own he itw).1 (not_isNone_of_isSome ?_)
+    have := he.wsMapped _ it_ws_mem 0 Nat.one_pos
+    rwa [show (c.it, 1).1 + 0#64 = c.it from BitVec.add_zero _] at this
+
+omit [Kraken.Labels] he in
+/-- The bytes of the closure's vtable's slot `call`, in the vtable. -/
+theorem vt_slot {a : BitVec 64} {i : Nat} (hi : i < 8) :
+    InRange a (vtableCall + 8) (a + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := by
+  rw [add_add_ofNat]; exact inRange_add _ (by unfold vtableCall; omega)
+
+omit [Kraken.Labels] he in
+/-- A fill's job's vtable is one of `vtR`. -/
+theorem vt_mem [Kraken.Labels] {K : DispSite} (hvt : (K.vt, K.tramp) ∈ tableFillVtables) :
+    (addrOf K.vt, vtableCall + 8) ∈ vtR := by
+  simp only [vtR, ProverAsm.Statement.vtableRegions, ProverAsm.Statement.dispatchVtables, List.map_append,
+    List.map_map, List.mem_append, List.mem_map]
+  exact .inl ⟨_, hvt, rfl⟩
+
+/-- **The closure's vtable at the head**: its slot the trampoline, off the call's stack, the shared bytes and the
+runtime's memory. -/
+theorem vt_head {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = O.fsz + 16)
+    (hvt : (K.vt, K.tramp) ∈ tableFillVtables) {d : MachineData} {σc : RtState} (hd : HeadMem c σc d.dmem) (w0 : Nat) :
+    VtableSlotAt d.dmem (addrOf K.vt) vtableCall (Kraken.label! K.tramp) ∧
+      ∀ i < 8, ¬ K.Stk (kctx O c w0) (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
+        ¬ (kctx O c w0).X.Shared c.sc.lines d.dmem (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
+        ¬ σc.own (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := by
+  have hst : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
+  have hvr : (addrOf K.vt, vtableCall + 8) ∈ vtR := vt_mem hvt
+  have hvr' : (addrOf K.vt, vtableCall + 8) ∈ c.ws ++ vtR ++ tlR := List.mem_append_left _ (List.mem_append_right _ hvr)
+  have hin : ∀ i < 8, InRange (addrOf K.vt) (vtableCall + 8)
+      (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := fun i hi ↦ vt_slot hi
+  have hvs := he.vts _ hvt
+  have hvp : 0 < (addrOf K.vt, vtableCall + 8).2 := Nat.succ_pos _
+  refine ⟨⟨hvs.1.of_agree fun i hi ↦ keep_reg he hd hvr' (ws_vt he filled_ws_mem hvr (Nat.succ_pos _) hvp |>.elim .inr .inl) (hin i hi)
+      (hvs.1.1 i hi), hvs.2⟩, fun i hi ↦ ⟨fun h ↦ ?_, fun h ↦ ?_, fun ho ↦ ?_⟩⟩
+  · exact not_inRange_of_apart' (he.reg hvr' hvp).1.2 (he.reg hvr' hvp).1.1 (stack_nw he) (hin i hi) (hst h)
+  · rcases shared_head he hd _ h with h | h | ⟨j, hj, h⟩
+    · exact (he.shared.2.2.2 _ h).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ hvr), hin i hi⟩
+    · exact not_in_of_apart he hvr' it_mem (ws_vt he it_ws_mem hvr Nat.one_pos hvp |>.elim .inr .inl) (hin i hi) h
+    · exact he.scratch _ ⟨_, line_mem hj, h⟩ ⟨_, List.mem_append_right _ hvr, hin i hi⟩
+  · refine (hd.2.2.2.2 _ ho).elim ?_ (not_isNone_of_isSome (hvs.1.1 i hi))
+    obtain ⟨j, hj, e⟩ := InRange.exists (hin i hi)
+    rw [e]
+    exact (he.reg hvr' hvp).2.1 j hj
+
+/-- **The kit's context at the head**, the runtime the entry's and the scratches holding the entry's lines, in
+memory changed since the entry only on the call's stack and in `filled`, `WORKER_ID` holding the entry's `w0`. -/
+theorem headInv_of (hr : c.Th = c.T) {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = O.fsz + 16)
+    (htb : c.sc.tbs 0 = c.tb) (hvt : (K.vt, K.tramp) ∈ tableFillVtables) {d : MachineData}
+    {σc : RtState} (hd : HeadMem c σc d.dmem) {w0 : Nat} (hw0 : ProverAsm.Runtime.WordAt c.m0.dmem c.cell 8 w0)
+    (hlt : w0 < c.T) : HeadInv K (kctx O c w0) σc c.sc.lines d := by
+  have hpr := ready_head he hr hd
+  have hF := headOff_of he hO hK hd w0
+  have hvt' := vt_head he hO hK hvt hd w0
+  refine ⟨hF.fr, hF.stkMapped, hF.stackX, hF.stkOwn, hF.stkGot, hF.rt, pub_head he hd hpr.1.1 hw0 hlt, ?_, hF.tls,
+    hF.own, hF.mapped, hF.linesApart, hvt'.1, fun i hi ↦ ⟨(hvt'.2 i hi).1, (hvt'.2 i hi).2.1⟩⟩
+  intro hT
+  have := hpr.1.2.1 hT
+  rw [htb] at this
+  exact this
 
 end
 

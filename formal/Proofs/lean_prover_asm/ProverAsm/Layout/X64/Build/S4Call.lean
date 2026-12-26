@@ -638,7 +638,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hdm : ∀ q, DispatchMem Sl σ pool wp T { sc with lines } st1.data q → ¬ Fragment.InFrag m0 2888 q ∧
       ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q ∧ ¬ InRegions buildRod q ∧
       ∀ b, FreshB σs T sc (tkB a) σ m0 b st1.data → ¬ InRange b.1 b.2 q) :
-    TableFillPre rt Sl σ T pool wp cell tb { sc with lines } (kindOf t) (fa4 a M t m0 g st1.data.dmem) st1.data := by
+    TableFillPre rt Sl σ T T pool wp cell tb { sc with lines } (kindOf t) (fa4 a M t m0 g st1.data.dmem) st1.data := by
   obtain ⟨⟨hPR, h165⟩, h222⟩ := hA.p
   obtain ⟨⟨⟨hB, -⟩, -⟩, -, h86, hT, h87⟩ := id hPR
   obtain ⟨hr, hb3, hpr, hB4⟩ := hP
@@ -1033,13 +1033,13 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   unfold TableFillPre
   dsimp only
   rw [hrsi', hrdx']
-  refine ⟨hm.df.trans hB.1, ?_, hpre1, hready, fun i hi => hk0 _ (b6 i hi), wordAt_agree b7 fun i hi =>
+  refine ⟨hm.df.trans hB.1, ?_, hpre1, .of_ready hready, fun i hi => hk0 _ (b6 i hi), wordAt_agree b7 fun i hi =>
       hrk _ ⟨(addrOf inTaskTlsIndexLabel, 16), List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), inR2 (k := 8) (j := i) _ (by omega)⟩ (b7.1 i hi), ?_, ?_, ?_, by simp [fa4, winsOf],
     (hdet _ fun _ _ => rfl).1, (hdet _ fun _ _ => rfl).2, ?_, ?_, fun i hi => .inl (inR _ hi),
     fun i hi => .inr (.inl (inR _ hi)), harith, ?_, ?_, hdet, ?_, fa4_keccak a M ht m0 g st1.data.dmem,
     winsH_fa4 hwh ht, h.rowsFit t ht, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrodOff, h.rodataPlaced, hgbRod,
-    gpow_notPool h htkB hr1 fun _ hp => hD1.2.2.2.1 _ hp, ?_, ?_⟩
+    gpow_notPool h htkB hr1 fun _ hp => hD1.2.2.2.1 _ hp, ?_, fun h => absurd rfl h⟩
   · rw [hrsp1, hfbN]
     have := h.2.1
     have := h.frame.1
@@ -1386,8 +1386,7 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       · exact ⟨by simp [buildRo], fun i hi => hgpt.1 i hi⟩
     obtain ⟨hmap0, hno0⟩ := b28 r hr0
     exact ⟨fun i hi => hk0 _ (hmap0 i hi), fun i hi => ⟨hown i hi, fun hp => (hno0 i hi).2 (hD1.2.2.2.1 _ hp)⟩⟩
-  · exact hSA.1
-  · exact hSA.2
+  · exact hSA
 
 /-- **The fill cut's facts with `RunG` are those with `RunD`.** -/
 theorem PPd.runD {M : Model4} {t : Nat} {d : MachineData}
