@@ -46,6 +46,11 @@ theorem twiceTemplate_mem : (twiceTemplateLabel, twiceTemplateBytes) ∈ proverR
 theorem insertPool_mem : (insertPoolLabel, insertPoolBytes) ∈ proverRodata :=
   mem_constants (by decide +kernel)
 
+/-- `Plan::new`'s constants are tables of the image. -/
+theorem planPools_mem : ∀ p ∈ planPools, p ∈ proverRodata := by
+  have h : ∀ p ∈ planPools, p ∈ proverConstants := by decide +kernel
+  exact fun p hp ↦ mem_constants (h p hp)
+
 /-- `walk::<Mem>`'s product's lookups. -/
 theorem lcpi0_mem : (lcpi0Label, lcpi0Bytes) ∈ proverRodata := mem_constants (by decide +kernel)
 

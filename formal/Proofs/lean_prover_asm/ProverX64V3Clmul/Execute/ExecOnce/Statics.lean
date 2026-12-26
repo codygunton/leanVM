@@ -60,24 +60,46 @@ def insertPoolLabel : Label := ".LCPI475_0"
 /-- Its bytes. -/
 def insertPoolBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]
 
+/-- The two constants of `Plan::new`'s closure (`PlanConsts`) that `segments::run` does not read: `.LCPI557_0`, by which
+the names' `next` lowers `growth_left` and raises `items`, and `.LCPI273_0`, sixteen `DELETED` bytes, which the names'
+`reserve_rehash` reads. -/
+def planPools : List (Label × List UInt8) :=
+  [(".LCPI557_0", List.replicate 8 0 ++ List.replicate 8 HashTable.ctrlEmpty),
+    (".LCPI273_0", List.replicate 16 HashTable.ctrlDeleted)]
+
+/-- What `Plan::new`'s closure reads of the image (`planConstRegions`): hashbrown's empty table and its static empty
+group, which `segments::run` reads too, and `planPools`. -/
+def planRegions [Kraken.Labels] : List Region :=
+  [(addrOf SegRun.Args.emptyTableLabel, 32), (addrOf SegRun.Args.emptyGroupLabel, 16), (addrOf ".LCPI557_0", 16),
+    (addrOf ".LCPI273_0", 16)]
+
 /-- `execute_once`'s own read-only data: the "given twice" template (`format_inner`'s, `Fmt0`), the
-key `DBG_PROF` and the constant `.LCPI475_0`. -/
+key `DBG_PROF`, the constant `.LCPI475_0` and `planPools`. -/
 def execOnceRoRegions [Kraken.Labels] : List Region :=
   [(addrOf twiceTemplateLabel, twiceTemplateBytes.length), (addrOf dbgProfKeyLabel, dbgProfKey.length),
-    (addrOf insertPoolLabel, insertPoolBytes.length)]
+    (addrOf insertPoolLabel, insertPoolBytes.length), (addrOf ".LCPI557_0", 16), (addrOf ".LCPI273_0", 16)]
+
+/-- `planPools` are among them. -/
+theorem planPool_ro [Kraken.Labels] {p : Label × List UInt8} (hp : p ∈ planPools) :
+    (addrOf p.1, p.2.length) ∈ execOnceRoRegions := by
+  simp only [planPools, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl <;> simp [execOnceRoRegions]
 
 /-- Every region the statics place: the image's and `execute_once`'s own. -/
 def staticRegions [Kraken.Labels] : List Region := segRunImageRegions ++ execOnceRoRegions
 
 /-- **`execute_once`'s own read-only data, where they lie**: the template's, the key's and the constant's
-bytes, the constant 16-aligned (an aligned move reads it), each region of `execOnceRoRegions` not wrapping
-around, none of the runtime's, apart from the stack, the objects and every live block. -/
+bytes, the constant 16-aligned (an aligned move reads it); `Plan::new`'s constants (`planPools`), 16-aligned, what
+its closure reads pairwise apart (`planRegions`); each region of `execOnceRoRegions` not wrapping around, none of the
+runtime's, apart from the stack, the objects and every live block. -/
 structure ExecOnceRo [Kraken.Labels] (σ : RtState) (d : DataMem) (stk : Region) (objs : List Region) :
     Prop where
   tmpl : BytesAt d (addrOf twiceTemplateLabel) twiceTemplateBytes
   key : BytesAt d (addrOf dbgProfKeyLabel) dbgProfKey
   /-- `.LCPI475_0`, from the image (`execOnceRo_of_entry`, `EntryStatics.lean`). -/
   pool : BytesAt d (addrOf insertPoolLabel) insertPoolBytes ∧ (addrOf insertPoolLabel).toNat % 16 = 0
+  plan : HashTable.PoolsAt d planPools
+  planDisj : Disjoint planRegions
   noWrap : ∀ r ∈ execOnceRoRegions, NoWrap r.1 r.2
   notOwned : NotOwned σ execOnceRoRegions
   offStack : ∀ r ∈ execOnceRoRegions, Apart r.1 r.2 stk.1 stk.2
@@ -167,6 +189,10 @@ theorem ExecOnceStatics.frame [Host] {σ σ' : RtState} {d d' : DataMem} {stk st
           pool := ⟨fun i hi ↦ by
             rw [hd _ (iR ⟨_, pm, inRange_of_lt (h.ro.noWrap _ pm) hi⟩)]
             exact h.ro.pool.1 i hi, h.ro.pool.2⟩
+          plan := fun p hp ↦ ⟨fun i hi ↦
+            (hd _ (iR ⟨_, planPool_ro hp, inRange_of_lt (h.ro.noWrap _ (planPool_ro hp)) hi⟩)).trans
+              ((h.ro.plan p hp).1 i hi), (h.ro.plan p hp).2⟩
+          planDisj := h.ro.planDisj
           noWrap := h.ro.noWrap
           notOwned := fun p hp ho ↦ (hown p ho).elim (h.ro.notOwned p hp) fun hn ↦ hn (iR hp)
           offStack := fun r hr ↦ apart_regionIn (h.ro.offStack r hr) hstk

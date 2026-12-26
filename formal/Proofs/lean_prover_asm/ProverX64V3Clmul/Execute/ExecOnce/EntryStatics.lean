@@ -52,7 +52,7 @@ open ProverX64V3Clmul.Execute.WalkMem
 def roAlign16 : List Label :=
   [".LCPI484_0", ".LCPI484_1", ".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0",
     ".LCPI747_0", ".LCPI520_0", ".LCPI502_0", ".LCPI502_1", ".LCPI502_2", ".LCPI276_0",
-    ".Lanon.607ba1a7bd7acfc380732952602b524f.14", ".LCPI475_0"]
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.14", ".LCPI475_0", ".LCPI557_0", ".LCPI273_0"]
 
 /-- The image aligns them to 16 (`tableAlign`). -/
 theorem roAlign16_table : ∀ l ∈ roAlign16, ProverAsm.Statement.tableAlign l = 16 := by
@@ -87,6 +87,12 @@ private theorem argsConsts_align : ∀ t ∈ SegRun.Args.argsConsts, t.1 ∈ roA
   decide +kernel
 
 private theorem insertPool_align : insertPoolLabel ∈ roAlign16 := by
+  decide +kernel
+
+private theorem planPools_align : ∀ p ∈ planPools, p.1 ∈ roAlign16 := by
+  decide +kernel
+
+private theorem emptyGroup_align : SegRun.Args.emptyGroupLabel ∈ roAlign16 := by
   decide +kernel
 
 private theorem lcpi_align : lcpi0Label ∈ roAlign16 ∧ lcpi1Label ∈ roAlign16 := by
@@ -233,10 +239,12 @@ theorem segRunImage_cases {r : Region} (hr : r ∈ segRunImageRegions) :
 /-- Each region of `execute_once`'s own read-only data is a table of the image. -/
 theorem execOnceRo_ro {r : Region} (hr : r ∈ execOnceRoRegions) : InRo r := by
   simp only [execOnceRoRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl
   · exact inRo_table twiceTemplate_mem rfl (by decide +kernel)
   · exact inRo_table dbgProfKey_mem rfl (by decide)
   · exact inRo_table insertPool_mem rfl (by decide)
+  · exact inRo_table (planPools_mem _ List.mem_cons_self) rfl (by decide)
+  · exact inRo_table (planPools_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) rfl (by decide)
 
 end Regions
 
@@ -413,8 +421,76 @@ section Entry
 variable {σ : RtState} {m : MachineData} {stackSize unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {objs : List Region}
 
+/-- Two tables of 16 bytes at multiples of 16 whose first bytes differ are apart. -/
+private theorem apart16 {d : DataMem} {a b : BitVec 64} {xs ys : List UInt8} (ha : a.toNat % 16 = 0)
+    (hb : b.toNat % 16 = 0) (hx : BytesAt d a xs) (hy : BytesAt d b ys) (h1 : 0 < xs.length) (h2 : 0 < ys.length)
+    (hne : xs[0] ≠ ys[0]) : Apart a 16 b 16 := by
+  have hab : a.toNat ≠ b.toNat := fun e ↦ by
+    have h := hx 0 h1
+    rw [BitVec.eq_of_toNat_eq e, hy 0 h2, Option.some.injEq] at h
+    exact hne h.symm
+  unfold Apart
+  omega
+
+/-- hashbrown's empty table, a relocated one, is apart from a read-only table (`ImageSectionsApart`). -/
+private theorem emptyTable_apart [Kraken.Labels] {σ : RtState} {d : DataMem} (hS : ImageSafe σ d) {l : Label}
+    {bs : List UInt8} (hl : (l, bs) ∈ proverRodata) (h0 : 0 < bs.length)
+    (hw : NoWrap (addrOf SegRun.Args.emptyTableLabel) 32) (hw' : NoWrap (addrOf l) bs.length) :
+    Apart (addrOf SegRun.Args.emptyTableLabel) 32 (addrOf l) bs.length := by
+  refine apart_of_disjoint hw hw' (by decide) h0 fun i hi hin ↦ ?_
+  have hT : (addrOf SegRun.Args.emptyTableLabel, 32) ∈ relroRegions proverRelro :=
+    List.mem_map_of_mem (f := fun t : Label × List RelroItem ↦
+      ((Kraken.label! t.1).toBitVec, (t.2.map RelroItem.size).sum)) emptyTable_relro
+  have hL : (addrOf l, bs.length) ∈ ProverAsm.Statement.tableRegions proverRodata :=
+    List.mem_map_of_mem (f := fun t : Label × List UInt8 ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) hl
+  exact hS.2.1 _ ⟨_, hL, hin⟩ ⟨_, List.mem_append_left _ hT, ProverAsm.Runtime.inRange_add hi⟩
+
+/-- **What `Plan::new`'s closure reads is pairwise apart**: the empty table by its section, the three constants of 16
+bytes by their alignment and their first bytes. -/
+theorem planRegions_disjoint [Kraken.Labels] (hI : ImageData m) (h : EntryCtx σ m stackSize unit R buf cap objs) :
+    Disjoint planRegions := by
+  have hw : ∀ {r}, InRo r → NoWrap r.1 r.2 := fun hr ↦ (h.place hr.image).noWrap
+  have p1 := planPools_mem _ List.mem_cons_self
+  have p2 := planPools_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have wt := hw (inRo_relro (N := 32) (w := 32) emptyTable_relro rfl (by decide) (by decide))
+  have wg := hw (inRo_table (n := 16) emptyGroup_mem rfl (by decide))
+  have w1 := hw (inRo_table (n := 16) p1 rfl (by decide))
+  have w2 := hw (inRo_table (n := 16) p2 rfl (by decide))
+  have bg := hI.1 _ emptyGroup_mem
+  have b1 := hI.1 _ p1
+  have b2 := hI.1 _ p2
+  have ag := align16 bg emptyGroup_align
+  have a1 := align16 b1 (planPools_align _ List.mem_cons_self)
+  have a2 := align16 b2 (planPools_align _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have tg := emptyTable_apart h.img.1 emptyGroup_mem (by decide) wt wg
+  have t1 := emptyTable_apart h.img.1 p1 (by decide) wt w1
+  have t2 := emptyTable_apart h.img.1 p2 (by decide) wt w2
+  have g1 := apart16 ag a1 bg.1 b1.1 (by decide) (by decide) (by decide)
+  have g2 := apart16 ag a2 bg.1 b2.1 (by decide) (by decide) (by decide)
+  have h12 := apart16 a1 a2 b1.1 b2.1 (by decide) (by decide) (by decide)
+  refine ⟨fun r hr ↦ ?_, ?_⟩
+  · simp only [planRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    · exact wt
+    · exact wg
+    · exact w1
+    · exact w2
+  · refine .cons (fun r hr ↦ ?_) (.cons (fun r hr ↦ ?_) (.cons (fun r hr ↦ ?_) (List.pairwise_singleton _ _)))
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl
+      · exact tg
+      · exact t1
+      · exact t2
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · exact g1
+      · exact g2
+    · rw [List.mem_singleton] at hr
+      subst hr
+      exact h12
+
 /-- **`execute_once`'s own read-only data at an entry**: the template's, the key `DBG_PROF`'s and
-`.LCPI475_0`'s bytes, where they lie, and the constant's alignment. -/
+`.LCPI475_0`'s bytes, `Plan::new`'s constants, where they lie, and the constants' alignment. -/
 theorem execOnceRo_of_entry [Kraken.Labels] (hI : ImageData m)
     (h : EntryCtx σ m stackSize unit R buf cap objs) :
     ExecOnceRo σ m.dmem (stackRegion m stackSize) objs := by
@@ -424,6 +500,8 @@ theorem execOnceRo_of_entry [Kraken.Labels] (hI : ImageData m)
     { tmpl := (hI.1 _ twiceTemplate_mem).1
       key := (hI.1 _ dbgProfKey_mem).1
       pool := ⟨(hI.1 _ insertPool_mem).1, align16 (hI.1 _ insertPool_mem) insertPool_align⟩
+      plan := fun p hp ↦ ⟨(hI.1 _ (planPools_mem p hp)).1, align16 (hI.1 _ (planPools_mem p hp)) (planPools_align p hp)⟩
+      planDisj := planRegions_disjoint hI h
       noWrap := fun r hr ↦ (hP r hr).noWrap
       notOwned := notOwned_of_place hP
       offStack := fun r hr ↦ (hP r hr).offStack
