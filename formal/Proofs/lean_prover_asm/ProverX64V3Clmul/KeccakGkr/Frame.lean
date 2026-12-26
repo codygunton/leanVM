@@ -234,18 +234,16 @@ theorem RtPre.of_frame {T S : Nat} (h : RtPre rt T σ m0) (hf : Frame rt σ σ' 
     · exact hG p h hp0
 
 /-- **At the function's return**: its `RtPost`, with the callee-saved registers kept and every write
-on its scratch stack; what the run keeps of the threads' start blocks is asked (`ht`), as a `Frame` says only that the
-threads are the same. -/
+on its scratch stack. -/
 theorem RtPost.of_frame {S : Nat}
     (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
-    (hf : Frame rt σ σ' W G m m') (hW : ∀ p, W p → scratch m S p)
-    (ht : ThreadsKept (fun p ↦ scratch m S p ∨ G p) σ σ' m.dmem m'.dmem) : RtPost rt S σ σ' G m m' :=
+    (hf : Frame rt σ σ' W G m m') (hW : ∀ p, W p → scratch m S p) : RtPost rt S σ σ' G m m' :=
   ⟨⟨hs, hf.1⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hf.2.2.2.1 p fun h ↦ hp (by
       rcases h with h | h | h | h
       · exact .inl h
       · exact .inr (.inl (hW p h))
       · exact .inr (.inr (.inl h))
-      · exact .inr (.inr (.inr h))), hf.2.2.2.2.1, hf.2.2.2.2.2.1, ht⟩
+      · exact .inr (.inr (.inr h))), hf.2.2.2.2.1, hf.2.2.2.2.2⟩
 
 end
 

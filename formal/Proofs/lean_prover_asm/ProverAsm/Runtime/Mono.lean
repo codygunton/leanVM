@@ -98,9 +98,8 @@ theorem RtPre.down (hle : S ≤ S') (h : RtPre rt S' σ m) : RtPre rt S σ m :=
 
 theorem RtPost.up {G : BitVec 64 → Prop} (hs : StackOk m S') (hle : S ≤ S')
     (h : RtPost rt S σ σ' G m m') : RtPost rt S' σ σ' G m m' :=
-  let ⟨hsv, hi, hl, hso, ho, hg, ht, hst, hk⟩ := h
-  ⟨hsv, hi, hl, SameOutside.mono hso fun _ hp => hp.imp_right (Or.imp_left (scratch_mono' hs hle)), ho, hg, ht, hst,
-    fun i h0 h1 hx => hk i h0 h1 fun q hq => ⟨(hx q hq).1, fun hX => (hx q hq).2 (hX.imp_left (scratch_mono' hs hle))⟩⟩
+  let ⟨hsv, hi, hl, hso, ho, hg⟩ := h
+  ⟨hsv, hi, hl, SameOutside.mono hso fun _ hp => hp.imp_right (Or.imp_left (scratch_mono' hs hle)), ho, hg⟩
 
 /-- **A byte the runtime hands out is off the scratch stack**: it was the runtime's or unmapped at
 the call, and the scratch stack and the return address are neither (`RtPre`). -/

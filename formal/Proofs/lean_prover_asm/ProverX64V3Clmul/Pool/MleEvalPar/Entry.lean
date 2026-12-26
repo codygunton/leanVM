@@ -458,7 +458,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
     by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
-  have hthr := hpost.2.2.2.2.2.2.1
+  have hthr := hpost.2.2.2.2.2.2
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (fb m + 8#64).toNat ≤ p.toNat → ¬ σ.own p → (st1.data.dmem.get? p).isSome →
