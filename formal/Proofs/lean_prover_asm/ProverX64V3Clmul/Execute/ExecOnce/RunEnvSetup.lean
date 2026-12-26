@@ -502,6 +502,9 @@ theorem next (I : SetupDone rt off S T σ σ' m m' p wp line) {tb : BitVec 64} (
         fun hb ↦ .inr fun q hin ↦ src (I.blk_fresh (I.onPool.mp hb) hin)
       line := fun b hb ↦ .inl (I.line' hb)
       own := fun q hq ↦ src (I.noGift q hq)
+      late := fun q hq ↦
+        have ⟨_, h0, hi, hq⟩ := I.onPool.mp hq
+        .inr ⟨I.cold.uninit, src (I.thr_tls h0 hi hq).1⟩
       live := ⟨[], σ'.live.filter fun b ↦ decide (b ∉ σ.live), fun _ hb ↦ absurd hb List.not_mem_nil, hlive,
         fun b hb hl ↦ by
           rw [List.append_nil]
