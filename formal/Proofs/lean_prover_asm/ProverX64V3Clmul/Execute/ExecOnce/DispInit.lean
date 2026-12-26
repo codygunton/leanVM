@@ -13,7 +13,7 @@ the code calls `OnceLock<&Pool>::initialize` (3129 to 3130, back at 3131), jumps
 and goes on as with a pool. With fewer than two tasks or threads it never reads `POOL`.
 
 - `Disp.dIni`, `Disp.dIniB`, `Disp.dLock2`: the walks from the test to the call, from its return to
-  the lock, and from the lock to the wake loop's setup, with their checks;
+  the lock, and from the lock to the opening store, with their checks;
 - `eo_initPre`: `PoolInitSpec`'s precondition at the call;
 - `eo_disp_ends`: the second half of `eo_disp_uninit`, from the head's walk's ends, against head data
   with `tlsC`'s registers;
@@ -29,8 +29,9 @@ The hypotheses this file names, each open:
   image, stated at the function's entry;
 - `PoolInitSpecDf`: the setup's contract with the direction flag. Producer:
   `PoolInitSpecDf.of_dfKept`, from the trusted `PoolInitSpec` and `DfKept`.
-- `EoDrainInit`: the drain set (`eo_disp`'s `hdrain`, `hpreD`) for the pool the setup made, whichever
-  it is. Producer: that of `eo_disp`'s, the `SegRun` launch's and `PlanJob` owners.
+- `EoPoolInit`: what the pool's part takes (`HeadThere`, `PoolRun`) for the pool the setup made, whichever it is.
+  Producer: that of `eo_disp`'s; `PoolRun` waits for `QuietOpen` and `QuietWait` (the pool's owners), so this
+  dispatch is not proved before them.
 - The trampoline's contract with the dispatcher's scratch only (`htr`, `hpreI`), the job's output
   bytes mapped and none of the runtime's at the head (`hBf`): the `PlanJob` owner.
 -/
@@ -52,9 +53,9 @@ namespace Disp
 def initKr : List Reg64 := [.rbx, .rbp, .r13, .r14]
 
 /-- The cuts of the walk from `POOL`'s test to the setup's call: the slow paths but the call's
-(3129), the lock (262), the wake loop's setup. -/
+(3129), the lock (262), the opening store (288). -/
 def iCuts : List Nat :=
-  [3132, 3139, 3146, 3157, 3164, 3171, 3177, 3187, 3201, 3288, 3298, 369, 262, 418]
+  [3132, 3139, 3146, 3157, 3164, 3171, 3177, 3187, 3201, 3288, 3298, 369, 262, 288]
 
 sym_walk dIni := run code jt iCuts 259 (onceS 2912)
 sym_walk dIniB := run code jt [262] 3131 (callS 2912)
@@ -73,8 +74,8 @@ theorem ok_dIni : initOk poolInitLabel initKr 3131
 theorem ok_dIniB : jmpOk 262 initKr (lvOf (run code jt [262] 3131 (callS 2912))) = true := by
   rw [dIniB]; decide +kernel
 
-/-- The lock from 262: `eoD`'s checks. -/
-theorem ok_dLock2 : leavesOk (lockGood eoK eoRs .r15 .r14 [.rbx] 418 .rcx false) lockBad
+/-- The lock from 262 to the opening store: `eoD`'s checks. -/
+theorem ok_dLock2 : leavesOk (openGood eoK eoRs .r15 [.rbx] 288) lockBad
     (lvOf (run code jt pCuts 262 (lockS 2912))) = true := by
   rw [dLock2]; decide +kernel
 
@@ -93,20 +94,16 @@ def EoUninitSite [Host] (k : Nat) (c : Call) (X : DispPool) (nc : Nat) (hs : Lis
   ∀ g st, AtC k c tlsC (PTls c nc hs ctrl N tb) g st →
     ∃ σc line, HeadInvU eoK (eoCtx c X) σc line st.data
 
-/-- **The drain set for the pool the setup made**, `n` tasks, from the head's data `d0`: for each head
-after the setup (`SetupHead`), `drain`'s contract on the job in `DispPost`'s shape and its site
-precondition. -/
-def EoDrainInit [Host] (k : Nat) (c : Call) (X : DispPool) (σc : RtState) (line : BitVec 64 × Nat)
+/-- **What the pool's part takes for the pool the setup made**, `n` tasks and two threads or more, from the head's data
+`d0`: for each head after the setup (`SetupHead`), the threads' facts (`HeadThere`) and the part from the opening store
+to the end of the wait (`PoolRun`). -/
+def EoPoolInit [Host] (k : Nat) (c : Call) (X : DispPool) (σc : RtState) (line : BitVec 64 × Nat)
     (n Sd : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
-      MachineData → MachineData → Prop)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d0 : MachineData) : Prop :=
-  ∀ σ1 p wp d1, SetupHead eoK (eoCtx c X) σc line d0 σ1 p wp d1 →
-    CallOrStop AtStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd X.T (eoK.job (eoCtx c X) n) X.cell 0 X.w0 m ∧ PreD σ1 (initLines line) m)
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        Bf c.rt σ1 X.T (initCtx (eoCtx c X) p wp σ1.tls).X.tbs X.off (initLines line) Val m m') ∧
-    ∀ st', AtDrain eoK k (initCtx (eoCtx c X) p wp σ1.tls) n Sd d1 st' → PreD σ1 (initLines line) st'.data
+      MachineData → MachineData → Prop) (d0 : MachineData) : Prop :=
+  2 ≤ X.T → ∀ σ1 p wp d1, SetupHead eoK (eoCtx c X) σc line d0 σ1 p wp d1 →
+    HeadThere eoK (initCtx (eoCtx c X) p wp σ1.tls) σ1 (initLines line) d1 ∧
+      PoolRun AtStop eoD.O k (initCtx (eoCtx c X) p wp σ1.tls) n Sd σ1 (initLines line) Bf Val d1
 
 end
 
@@ -144,12 +141,12 @@ theorem eo_setup56 {X : DispPool} {σc σ1 : RtState} {line : BitVec 64 × Nat} 
 path's head or `POOL`'s test, against head data `d0` with `tlsC`'s registers, flag and frame word at the
 kit's `56` (`tlsC`'s own data, or the memory after `TOPOLOGY`'s setup), to `eo_disp_uninit`'s ends. -/
 theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64}
-    {X : DispPool} (hit : TlsIt X tb) {Sp Sd Si Sw : Nat} (hSp : Sp + 8 ≤ c.S)
-    (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S)
-    (hinit : PoolInitSpecDf c.rt Sp (X.tbs 0) X.off) (hwake : FutexWakeSpec Sw) {Bf : BitVec 64 → Prop}
+    {X : DispPool} (hit : TlsIt X tb) {Sp Sd Si : Nat} (hSp : Sp + 8 ≤ c.S)
+    (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S)
+    (hinit : PoolInitSpecDf c.rt Sp (X.tbs 0) X.off) {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     {d0 : MachineData} (hrg : d0.regs = st.data.regs) (hdf : d0.df = st.data.df)
     (hw : ∀ i < 8, d0.dmem.get? ((eoCtx c X).base + BitVec.ofNat 64 (56 + i)) =
@@ -158,7 +155,7 @@ theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
     (hE : PoolSetupHead eoK (eoCtx c X) σc line d0)
     (hBf : ∀ q, Bf q → ¬ eoK.Stk (eoCtx c X) q ∧ ¬ SharedU (eoCtx c X) line q ∧
       (d0.dmem.get? q).isSome ∧ ¬ σc.own q)
-    (hdrain : EoDrainInit k c X σc line ((hs.length + 1023) / 1024) Sd Bf Val PreD d0)
+    (hrun : EoPoolInit k c X σc line ((hs.length + 1023) / 1024) Sd Bf Val d0)
     (htr : CallOrStop AtStop (Kraken.label! eoK.tramp)
       (fun m ↦ reg m .rdi = eoK.e (eoCtx c X) ∧ reg m .rsi = 0#64 ∧
         reg m .rdx = BitVec.ofNat 64 ((hs.length + 1023) / 1024) ∧ 0 < (hs.length + 1023) / 1024 ∧
@@ -179,14 +176,14 @@ theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
   obtain ⟨-, r2, r3, -, -, r6, r7, -⟩ := eo_headRegs he2 hit hA hrg hdf hw
   rcases h1 with h1 | h1
   · -- the inline path: the pool stays not set up
-    exact (inl_doneU eoI hp hU ⟨r2, r3, r6, r7⟩ eoD.okSl eoD.okHs eoD.okN (by decide)
+    exact (inl_doneU eoI hp hU ⟨r2, r3, r6, r7⟩ eoD.O.okSl eoD.O.okHs eoD.O.okN (by decide)
       (fun q hq => ⟨(hBf q hq).1, (hBf q hq).2.1⟩) hSi htr hpreI hempty h1).mono
       fun _ h => h.imp_right .inl
   · -- the setup, then the pool's path from the lock
     refine Eventually.bind (poolSetup_step hp (lv := lvOf (run code jt Disp.iCuts 259 (onceS 2912)))
       (lv' := lvOf (run code jt [262] 3131 (callS 2912)))
       (Disp.dIni.trans (by rw [Disp.dIni]; rfl)) Disp.ok_dIni
-      (Disp.dIniB.trans (by rw [Disp.dIniB]; rfl)) Disp.ok_dIniB Disp.ok_initKr eoD.okSl eoD.okHs hSp
+      (Disp.dIniB.trans (by rw [Disp.dIniB]; rfl)) Disp.ok_dIniB Disp.ok_initKr eoD.O.okSl eoD.O.okHs hSp
       hinit hU hE h1) fun s2 h2 => ?_
     rcases h2 with h2 | ⟨σ1, p, wp, d1, hS, hT⟩
     · exact .done _ (.inl h2)
@@ -194,12 +191,12 @@ theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
         ((hs.length + 1023) / 1024) ⟨d1, st.pc⟩ :=
       eo_headK_of (X := (initCtx (eoCtx c X) p wp σ1.tls).X) he2 hit hA (hS.regs.trans hrg)
         (hS.df.trans hdf) (fun i hi => (eo_setup56 hU hE hS hi).trans (hw i hi)) hS.inv
-    obtain ⟨hd, hpreD⟩ := hdrain σ1 p wp d1 hS
+    obtain ⟨hth, hpr⟩ := hrun h1.T2 σ1 p wp d1 hS
     refine (disp_spec_atK (c := initCtx (eoCtx c X) p wp σ1.tls) (σc := σ1) (lines := initLines line)
-      (n := (hs.length + 1023) / 1024) (sh := ⟨d1, st.pc⟩) (Bf := Bf) (Val := Val) (PreD := PreD) eoD hp
+      (n := (hs.length + 1023) / 1024) (sh := ⟨d1, st.pc⟩) (Bf := Bf) (Val := Val) eoD hp
       (lv := lvOf (run code jt pCuts 262 (lockS 2912)))
-      (Disp.dLock2.trans (by rw [Disp.dLock2]; rfl)) Disp.ok_dLock2 hSd hSw hwake
-      (fun q hq => ⟨(hBf q hq).1, fun hsh => ?_⟩) hd hpreD ⟨hK, hT⟩).mono
+      (Disp.dLock2.trans (by rw [Disp.dLock2]; rfl)) Disp.ok_dLock2 hSd
+      (fun q hq => ⟨(hBf q hq).1, fun hsh => ?_⟩) hth hpr ⟨hK, hT⟩).mono
       fun _ h => h.imp_right fun h => .inr ⟨σ1, p, wp, d1, hS, h⟩
     -- the job's output bytes are none of the shared bytes after the setup
     obtain ⟨-, h2, h3, h4⟩ := hBf q hq
@@ -216,18 +213,18 @@ theorem eo_disp_ends (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
 the inline path with `POOL` still not initialized (`AtDoneU`), or its end with the pool the setup
 made (`AtDoneK` from the head's data after the setup). -/
 theorem eo_disp_uninit (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64}
-    {X : DispPool} (hit : TlsIt X tb) {Sp Sd Si Sw : Nat} (hSp : Sp + 8 ≤ c.S)
-    (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S)
-    (hinit : PoolInitSpecDf c.rt Sp (X.tbs 0) X.off) (hwake : FutexWakeSpec Sw) {Bf : BitVec 64 → Prop}
+    {X : DispPool} (hit : TlsIt X tb) {Sp Sd Si : Nat} (hSp : Sp + 8 ≤ c.S)
+    (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S)
+    (hinit : PoolInitSpecDf c.rt Sp (X.tbs 0) X.off) {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     {σc : RtState} {line : BitVec 64 × Nat} (hU : HeadInvU eoK (eoCtx c X) σc line st.data)
     (hE : PoolSetupHead eoK (eoCtx c X) σc line st.data)
     (hBf : ∀ q, Bf q → ¬ eoK.Stk (eoCtx c X) q ∧ ¬ SharedU (eoCtx c X) line q ∧
       (st.data.dmem.get? q).isSome ∧ ¬ σc.own q)
-    (hdrain : EoDrainInit k c X σc line ((hs.length + 1023) / 1024) Sd Bf Val PreD st.data)
+    (hrun : EoPoolInit k c X σc line ((hs.length + 1023) / 1024) Sd Bf Val st.data)
     (htr : CallOrStop AtStop (Kraken.label! eoK.tramp)
       (fun m ↦ reg m .rdi = eoK.e (eoCtx c X) ∧ reg m .rsi = 0#64 ∧
         reg m .rdx = BitVec.ofNat 64 ((hs.length + 1023) / 1024) ∧ 0 < (hs.length + 1023) / 1024 ∧
@@ -264,7 +261,7 @@ theorem eo_disp_uninit (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : 
       topoNw := hU.pub.topoNw
       itStatics := hU.pub.itStatics }
   exact Eventually.bind (head_stepU eoH hp hH) fun _ h1 =>
-    eo_disp_ends hp he2 hit hSp hSd hSi hSw hinit hwake hA rfl rfl (fun _ _ => rfl) hU hE hBf hdrain htr
+    eo_disp_ends hp he2 hit hSp hSd hSi hinit hA rfl rfl (fun _ _ => rfl) hU hE hBf hrun htr
       hpreI hempty h1
 
 end

@@ -19,7 +19,7 @@ initializer's call (3067, back at 3068) and the jump to the test's join (252, `.
 - `eo_topo`: from `tlsC` to a stop or the ends of the path with `TOPOLOGY` initialized (`AtInlU`,
   `AtPoolU`), against the head's data after the initializer (`TopoHead`), where `TOPOLOGY` holds the
   `T` threads it detected (`HeadInvU.pub.topo`);
-- `eo_disp_topo`: with the pool's setup and the drain set, to the dispatch's ends of
+- `eo_disp_topo`: with the pool's setup and the pool's part, to the dispatch's ends of
   `eo_disp_uninit`.
 
 The hypotheses this file names, each open:
@@ -102,16 +102,16 @@ def EoTopoSite [Host] (k : Nat) (c : Call) (X : DispPool) (nc : Nat) (hs : List 
 abbrev withT (X : DispPool) (T : Nat) : DispPool := { X with T := T }
 
 /-- **What `eo_disp_uninit` takes of the job, after the initializer**, `n` tasks, for each thread count
-`T` and head's data `d1` it may leave (`TopoHead` from the head's `d0`): the drain set for the pool the
-setup then makes (`EoDrainInit`), the trampoline's contract with the dispatcher's scratch, its site
+`T` and head's data `d1` it may leave (`TopoHead` from the head's `d0`): the pool's part for the pool the
+setup then makes (`EoPoolInit`), the trampoline's contract with the dispatcher's scratch, its site
 precondition, and the site's facts with no task. -/
 def EoAfterTopo [Host] (k : Nat) (c : Call) (X : DispPool) (σc : RtState) (line : BitVec 64 × Nat)
     (G : BitVec 64 → Prop) (n Sd Si : Nat) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
-    (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d0 : MachineData) : Prop :=
+    (PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d0 : MachineData) : Prop :=
   ∀ σ1 T d1, TopoHead eoK (eoCtx c X) σc line G d0 σ1 T d1 →
-    EoDrainInit k c (withT X T) σ1 line n Sd Bf Val PreD d1 ∧
+    EoPoolInit k c (withT X T) σ1 line n Sd Bf Val d1 ∧
     CallOrStop AtStop (Kraken.label! eoK.tramp)
       (fun m ↦ reg m .rdi = eoK.e (eoCtx c (withT X T)) ∧ reg m .rsi = 0#64 ∧
         reg m .rdx = BitVec.ofNat 64 n ∧ 0 < n ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -164,7 +164,7 @@ theorem eo_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 
     (Disp.dTopoC.trans (by rw [Disp.dTopoC]; rfl)) Disp.ok_dTopoC
     (Disp.dTopoB.trans (by rw [Disp.dTopoB]; rfl)) Disp.ok_dTopoB
     (Disp.dRest.trans (by rw [Disp.dRest]; rfl)) Disp.ok_dRest
-    Disp.ok_topoKr eoD.okSl eoD.okHs hSt hinit
+    Disp.ok_topoKr eoD.O.okSl eoD.O.okHs hSt hinit
     (fun env henv => by
       show CmpOp.apply .ult .W64 (env.regs .r15) (BitVec.ofNat 64 1025) = _
       rw [henv .r15 (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
@@ -175,14 +175,14 @@ theorem eo_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 
 /-- **`Plan::new`'s dispatch from `tlsC` with neither static initialized**, the first of a process:
 `TOPOLOGY`'s initializer, then as `eo_disp_uninit` for the `T` threads it detected. -/
 theorem eo_disp_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64}
-    {X : DispPool} (hit : TlsIt X tb) {St Sp Sd Si Sw : Nat} (hSt : St + 8 ≤ c.S)
-    (hSp : Sp + 8 ≤ c.S) (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S)
+    {X : DispPool} (hit : TlsIt X tb) {St Sp Sd Si : Nat} (hSt : St + 8 ≤ c.S)
+    (hSp : Sp + 8 ≤ c.S) (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S)
     {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop}
     (htopo : TopoInitIn AtStop c.rt St Rd G) (hinit : PoolInitSpecDf c.rt Sp (X.tbs 0) X.off)
-    (hwake : FutexWakeSpec Sw) {Bf : BitVec 64 → Prop}
+    {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     {σc : RtState} {line : BitVec 64 × Nat} (hT : HeadInvT eoK (eoCtx c X) σc line G st.data)
     (hRd : ∀ m : MachineData, Kept st.data.dmem m.dmem →
@@ -192,7 +192,7 @@ theorem eo_disp_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
       (st.data.dmem.get? q).isSome ∧ ¬ σc.own q)
     (hpool : ∀ σ1 T d1, TopoHead eoK (eoCtx c X) σc line G st.data σ1 T d1 →
       PoolSetupHead eoK (eoCtx c (withT X T)) σ1 line d1)
-    (hafter : EoAfterTopo k c X σc line G ((hs.length + 1023) / 1024) Sd Si Bf Val PreD PreI st.data) :
+    (hafter : EoAfterTopo k c X σc line G ((hs.length + 1023) / 1024) Sd Si Bf Val PreI st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ σ1 T d1,
       TopoHead eoK (eoCtx c X) σc line G st.data σ1 T d1 ∧
       ((∃ σ' lines', AtDoneU eoK k (eoCtx c (withT X T)) σ1 line Bf Val d1 σ' lines' st') ∨
@@ -202,10 +202,10 @@ theorem eo_disp_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
   refine Eventually.bind (eo_topo hp he2 hit hSt htopo hA hT hRd) fun s1 h1 => ?_
   rcases h1 with h1 | ⟨σ1, T, d1, hH, h1⟩
   · exact .done _ (.inl h1)
-  obtain ⟨hdrain, htr, hpreI, hempty⟩ := hafter σ1 T d1 hH
-  refine (eo_disp_ends hp he2 (X := withT X T) hit hSp hSd hSi hSw hinit hwake hA hH.regs hH.df
+  obtain ⟨hrun, htr, hpreI, hempty⟩ := hafter σ1 T d1 hH
+  refine (eo_disp_ends hp he2 (X := withT X T) hit hSp hSd hSi hinit hA hH.regs hH.df
     (fun i hi => eo_topo56 hT hH hi) hH.inv
-    (hpool σ1 T d1 hH) (fun q hq => ?_) hdrain htr hpreI hempty h1).mono
+    (hpool σ1 T d1 hH) (fun q hq => ?_) hrun htr hpreI hempty h1).mono
     fun _ h => h.imp_right fun h => ⟨σ1, T, d1, hH, h⟩
   obtain ⟨h2, h3, h4, h5⟩ := hBf q hq
   exact ⟨h2, h3, hH.kept q h5 h4, fun ho => (hH.own q ho).elim h5 (not_isNone_of_isSome h4)⟩
