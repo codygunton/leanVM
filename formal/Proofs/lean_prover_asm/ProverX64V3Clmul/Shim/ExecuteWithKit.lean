@@ -222,10 +222,12 @@ theorem statics_byte [Host] {σ : RtState} {d : DataMem} {stk : BitVec 64 × Nat
       fun hnw ↦ off (h.ro.noWrap r hr) hnw (h.ro.offStack r hr),
       fun o ho hnw ↦ off (h.ro.noWrap r hr) hnw (h.ro.offObjs r hr o ho)⟩
     simp only [execOnceRoRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl
+    rcases hr with rfl | rfl | rfl | rfl | rfl
     · exact mapped_of_inRange (hb h.ro.tmpl) hin
     · exact mapped_of_inRange (hb h.ro.key) hin
     · exact mapped_of_inRange (hb h.ro.pool.1) hin
+    · exact mapped_of_inRange (hb (h.ro.plan _ List.mem_cons_self).1) hin
+    · exact mapped_of_inRange (hb (h.ro.plan _ (List.mem_cons_of_mem _ List.mem_cons_self)).1) hin
 
 /-- A byte of a range that does not wrap. -/
 theorem inRange_of {b : BitVec 64} {n i : Nat} (hnw : NoWrap b n) (hi : i < n) :
