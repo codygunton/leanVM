@@ -417,7 +417,8 @@ real call: there the counter, `Pool::entry` and `Pool::exited` can have moved, a
 at `o` (`mapped`). A worker that has started in `m` had started at `o`, with the same handle (`woken`): `m` invents no start, so each end that is reached from `o` is one that `Late` admits from `m`. And the site's slots hold in it what they hold at the real call (`last`). No footprint holds a byte of `priv` or of `drain`'s
 stack, so each input of the job is the same at the opening, at the view and at each moment between.
 The parker words that a site's step may change are named by the handle that the state's memory holds. In the real run a started worker's handle is `σ.thr i`
-or was there at `o` (`Woken`); a site whose proof needs this carries it in its `J` (`others` keeps it). -/
+or was there at `o` (`Woken`); a site whose proof needs this carries it in its `J` (`others` keeps it).
+`last` asks RDI too: at a futex wake the site stands at `syscall`'s entry with the same RSP, and no clause says that the two entries differ; there RDI is `202`, which is no `Pool`'s address (aligned to 128). -/
 structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat) (wp : BitVec 64) (σ : RtState)
     (slot priv : BitVec 64 → Prop) (o : MachineState) (m : MachineData) (J : MachineState → Prop) (μ : MachineState → Nat) : Prop where
   shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 v
