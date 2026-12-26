@@ -35,15 +35,21 @@ theorem logBelow_lt {t : GPow} {x : K} {b k : Nat} (h : (t.logBelow x b).1 = som
     rw [Option.filter_eq_some_iff] at h'
     exact of_decide_eq_true h'.2
 
-theorem gLogOrS_lt (x : K) (b : Nat) (f : Fault) :
-    ResS (· < b) (gLogOrS x b f : MachineM (Mem GPow) Nat) := by
+/-- `gLogOrS` returns below its bound over any table whose `log_below` does. -/
+theorem gLogOrS_lt_of {T : Type} [GPowTable T] {x : K} {b : Nat}
+    (hT : ∀ (t : T) (k : Nat), (GPowTable.logBelow t x b).1 = some k → k < b) (f : Fault) :
+    ResS (· < b) (gLogOrS x b f : MachineM (Mem T) Nat) := by
   unfold gLogOrS
   refine ResS.bind (P := fun o ↦ ∀ k, o = some k → k < b) (fun m o m' h k hk ↦ ?_) fun o ho ↦ ?_
   · cases h
-    exact logBelow_lt (t := m.g) (x := x) hk
+    exact hT m.g k hk
   · cases o with
     | none => exact ResS.throw _
     | some k => exact ResS.pure (ho k rfl)
+
+theorem gLogOrS_lt (x : K) (b : Nat) (f : Fault) :
+    ResS (· < b) (gLogOrS x b f : MachineM (Mem GPow) Nat) :=
+  gLogOrS_lt_of (fun _ _ h ↦ logBelow_lt h) f
 
 /-- One step of `fpr`: a split, a pure, a throw, a logarithm, or a bind past a value `fp` does not read. -/
 local macro "fp_step" : tactic => `(tactic| first
