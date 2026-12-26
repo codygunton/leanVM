@@ -11,7 +11,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Step
 (`UpAt`). The dispatch changes memory only at the runtime's bytes, on the call's stack, in the call's blocks, in
 `TABLE`'s memory, in the pool's, and where a worker writes that starts or waits (`LateFree`). None of these is a byte
 the environment reads but the pool's own and the workers' (`Sofar.reads`, `not_reads`, `tabReads`), and the dispatcher's
-fixed bytes are in no block of the pool and none that a worker's start writes (`UpAt`, `hsf`). So `runEnv_dispatch` applies.
+fixed bytes are in no block of the pool and none that a worker's start writes (`PoolReady`). So `runEnv_dispatch`
+applies.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Launch
@@ -35,12 +36,10 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {lv nb : List Region} {tb tb' : Opt
 
 /-- **The dispatch as a step of `runEnv`**: `launch_pool`'s `hEnv`. The scratches hold the same lines after it
 (`htls'`); of the workers' array the dispatcher's entry is kept (`harr0`), and the others hold what workers that started
-since wrote (`hwk`). `hsf`: the statics that a worker's start writes are none of the dispatcher's fixed bytes; OPEN,
-producer: `ColdLayout.statOff` at the pool's setup. -/
+since wrote (`hwk`). -/
 theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
     (hE : c.E = runEnv tb0 off) {p wp : BitVec 64} {lines : Nat → BitVec 64 × Nat}
-    (hu : UpAt off σ d c.threads p wp lines) (hT : 2 ≤ c.threads)
-    (hsf : ∀ q, DispFix off σ q → ∀ l ∈ startStatics, ¬ InRange (addrOf l.1) l.2 q) (hpool : PoolAt p wp c.threads d')
+    (hu : UpAt off σ d c.threads p wp lines) (hT : 2 ≤ c.threads) (hpool : PoolAt p wp c.threads d')
     (hcl : ∃ v, entryClosed ≤ v ∧ WordAt d' (p + BitVec.ofNat 64 poolEntry) 8 v)
     (hwk : Woken c.threads wp σ.thr d d')
     (harr0 : ∀ q, InRange wp workerBytes q → d'.get? q = d.get? q)
@@ -66,9 +65,8 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       have h := hnew b hb hn _ hi
       rwa [he] at h
   have htls : TlsScratch σ c.threads σ.tls off lines d := hu.ready.1.2.2.2.1
-  -- a byte the environment reads that is in no block of the pool, and that no worker's start writes, keeps its value
-  have keep : ∀ q, RunReads off σ d q → ¬ LateMem σ c.threads σ.tls q →
-      (∀ b, PoolNeeds σ c.threads p wp d b → ¬ InRange b.1 b.2 q) →
+  -- a byte the environment reads that is none of the pool's, and that no worker's start writes, keeps its value
+  have keep : ∀ q, RunReads off σ d q → ¬ LateMem σ c.threads σ.tls q → ¬ PoolMem p wp c.threads d q →
       d'.get? q = d.get? q := fun q hq hlt hb ↦ hso q fun hx ↦ by
     obtain ⟨r1, r2, r3⟩ := so.reads q (hR hq)
     rcases hx with h | h | ⟨b, h, hin⟩ | h | (h | h | ⟨i, -, hi, h⟩) | h
@@ -78,20 +76,26 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
     · rcases tableMem_split hstep h with h | ⟨x, h, hin⟩
       · exact so.tabReads q (hR hq) h
       · exact (hfresh x ((hlive x).mpr (.inr (.inr h))) (htN x h) q hin).elim r1 (isSome_isNone r3)
-    · obtain ⟨b, hn, hin⟩ := poolMem_needs (σ := σ) h
-      exact hb b hn hin
+    · exact hb h
     · exact hlt h
-    · exact hb _ (.inr (.inl rfl)) (inRange_entry hi h)
+    · exact hb ⟨hT, .inr (.inl (inRange_entry hi h))⟩
     · exact isSome_isNone r3 h
-  -- no worker's start writes the dispatcher's words
-  have fixLate : ∀ q, DispFix off σ q → ¬ LateMem σ c.threads σ.tls q := by
-    rintro q hq ((⟨i, h0, hi, h | ⟨l, hl, h⟩⟩ | ⟨l, hl, h⟩) | ⟨i, h0, hi, h⟩)
-    · exact hu.fixOff hT q hq _ (.inr (.inr (.inr ⟨i, h0, hi, rfl⟩))) h
-    · exact hu.apart i h0 hi q (.inr (.inr ⟨h0, l, hl, h⟩)) hq
-    · exact hsf q hq l hl h
-    · exact hu.apart i h0 hi q (.inr (.inl h)) hq
-  have fixK : ∀ q, DispFix off σ q → d'.get? q = d.get? q := fun q hq ↦
-    keep q (.inl hq) (fixLate q hq) (hu.fixOff hT q hq)
+  have fixK : ∀ q, DispFix off σ q → ¬ LateMem σ c.threads σ.tls q → d'.get? q = d.get? q := fun q hq hlt ↦
+    keep q (.inl hq) hlt fun h ↦ by
+      obtain ⟨b, hn, hin⟩ := poolMem_needs (σ := σ) h
+      exact hu.fixOff hT q hq b hn hin
+  -- no worker's start writes what a dispatch reads of the statics
+  have fixLate : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (itOf σ) 1 q ∨ InRange (cellOf σ) 8 q →
+      ¬ LateMem σ c.threads σ.tls q := fun q hq hl ↦ by
+    obtain ⟨-, -, h3, h4⟩ := hu.ready.2.2.1 hT q hl
+    rcases hq with h | h | h | h | h
+    · exact h3 (.inl h)
+    · exact h3 (.inr (.inl h))
+    · exact h4 h
+    · obtain rfl := ProverX64V3Clmul.Runtime.eq_of_inRange_one h
+      exact (hu.ready.2.2.2 hT).1 hl
+    · exact h3 (.inr (.inr h))
   -- the new blocks
   have hnew' : ∀ b ∈ nb ++ tableNew tb tb', b ∈ σ'.live ∧ b ∉ σ.live := fun b hb ↦
     (List.mem_append.mp hb).elim (fun h ↦ ⟨(hlive b).mpr (.inl h), hnb b h⟩)
@@ -113,7 +117,9 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       woken := hwk
       arr0 := harr0
       got := so.got
-      fix := fun q hq ↦ fixK q (hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right .inl))))
+      fix := fun q hq ↦ fixK q (hq.imp (fun h ↦ Nat.lt_of_lt_of_le h (by decide)) (Or.imp
+        (fun h ↦ Nat.lt_of_lt_of_le h (by decide)) (Or.imp_right (Or.imp_right .inl)))) (fixLate q hq)
+      env := fun q hq ↦ keep q (env_reads hok.topo hT hq) (hu.env_pool hT hq).2 (hu.env_pool hT hq).1
       mapped := fun q hq ↦ hk q (hok.reads q hq).2.1
       nbLive := fun b hb ↦ ⟨(hnew' b hb).1, fun i hi e ↦ by
         have hpos : 0 < b.2 := (hla'.2.2 b (hnew' b hb).1).2.2.2.2.1

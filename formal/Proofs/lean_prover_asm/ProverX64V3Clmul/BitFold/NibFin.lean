@@ -146,7 +146,7 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w22
   refine .inl ⟨h1, h2, hP.rows.1, hP.rows.2, σ', g 21, g 26,
     ⟨h3, hrt.at'.1, hrt.at'.2.1, h4.mono fun q h => ?_, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h),
-      hrt.at'.2.2⟩, hrt.handed (g 21, tabsLen c) (by simp), hrt.handed (g 26, nibsLen c) (by simp), hrt.live,
+      hrt.at'.2.2, hrt.threads⟩, hrt.handed (g 21, tabsLen c) (by simp), hrt.handed (g 26, nibsLen c) (by simp), hrt.live,
     usize_of w22 g22, usize_of (hwords 8 (.var 21) (by simp [outWords])) rfl,
     usize_of (hwords 16 (.var 22) (by simp [outWords])) g22,
     usize_of (hwords 24 (.var 34) (by simp [outWords]))

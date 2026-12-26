@@ -93,7 +93,7 @@ theorem reads_shared {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 
   rcases h with h | h
   · exact ⟨he.pool_off (.of_later hrt h), he.pool_mapped (.of_later hrt h)⟩
   · have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q := .inr h
-    exact ⟨he.shared q (grindShared_of_reads he (.inl h0)), reads_mapped he h0⟩
+    exact ⟨he.shared q (grindShared_of_reads (.inl h0)), reads_mapped he h0⟩
 
 /-- **A byte `PoolReady` reads, after calls that dispatch** and may hand back some of the proof's
 old block: none of the runtime's, in none of the stack, the tables, the state and its blocks. -/
