@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **A block cut's words miss a frame range** `[lo, hi)` that their frame offsets avoid. -/
 theorem Ok.bwordsOff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) {ws : List Write} {lo hi : Nat} (hlo : lo ≤ hi) (hhi : hi < fsz + 8)
     (hwd : ∀ w ∈ ws, w.off + w.n ≤ sizeAt c.toCut w.r ∧ (w.r = 0 → w.off + w.n ≤ lo ∨ hi ≤ w.off)) :
     ∀ w ∈ ws, ∀ i < w.n, ¬ InRange (off x.fb lo) (hi - lo)
@@ -88,9 +88,9 @@ theorem z0_lt' (hx : Ok x) {t ci : Nat} (htl : t < x.y.tasks.length) (hci : ci <
 
 /-- **After the products of sixteen**: the fours' padding, then `ones4`. -/
 theorem prod2_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g' st' ∧ KeepCtx g g') st := by
+      ∃ g', At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
@@ -213,9 +213,9 @@ theorem ones16_labels : ∀ p ∈ ones16.labels, pad16.labels.lookup p.1 = some 
 
 /-- **After the fours' padding**: the sixteens' padding, then `ones16`. -/
 theorem ones16_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g' st' ∧ KeepCtx g g') st := by
+      ∃ g', At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA

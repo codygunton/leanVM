@@ -98,7 +98,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **A block cut's region bytes**: the frame's, `memcpy`'s GOT slot's, or input bytes. -/
 theorem Ok.blockIn (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) {r : Nat} {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) :
     (r = 0 ∧ b = x.fb ∧ i < fsz + 8) ∨ (b = gotAddr "memcpy" ∧ i < 8) ∨ x.y.inputs (b + BitVec.ofNat 64 i) := by
@@ -154,7 +154,7 @@ theorem Ok.blockIn (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
 /-- **A block cut's region bytes were data memory at the entry**, off the runtime then. -/
 theorem Ok.blockMapped (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) {r : Nat} {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) : ¬ Unm x.m0 (b + BitVec.ofNat 64 i) ∧ ¬ x.σ0.own (b + BitVec.ofNat 64 i) := by
   have hn : ∀ a, (x.m0.dmem.get? a).isSome → ¬ Unm x.m0 a := fun a h hu ↦ by
@@ -223,7 +223,7 @@ variable [Host] {k : Nat} {x : Ctx}
 the frame's ranges `clim`, the outer memory and what was not data memory, keeping the callee-saved
 registers and the mapped memory; `B` then under the call's ghosts. -/
 theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {st st1 : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hA0 : A.rs[0]? = some (17, fsz + 8)) (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = [])
     (hmap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
       ¬ Unm x.m0 (b + BitVec.ofNat 64 i))
@@ -247,7 +247,7 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
         (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k x.m0 fsz x.Out NoH B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
+      At2 k x.m0 fsz x.Out NoH B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 (rtRel x.σ0.own) ∨ Stp st2) st1 := by
   obtain ⟨hσ, hres⟩ := call_fixed hok
   refine At2.callS hA hm hpc hspec hPc hi (Rc := fun a ↦ x.Out a ∨ Unm x.m0 a) hok fun st2 hq ↦ ?_
   obtain ⟨hso, hk, hsv, hfr, hal, hbd, hP⟩ := hB st2 hq
@@ -414,7 +414,7 @@ variable [Host] {k : Nat} {x : Ctx}
 ranges, labels and read-only regions, its words pure and `A`'s, at the run's end, given its
 registers, aliases and bounds there. -/
 theorem At2.stay {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born) (hd : B.dirty = A.dirty)
     (hlu : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hv : B.vregs = [])
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ pureS w.v = true)
@@ -426,7 +426,7 @@ theorem At2.stay {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pr
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' := by
+    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' (rtRel x.σ0.own) := by
   have hreg : (B.envAt k g st'.data).regions = (A.envAt k g st.data).regions := by
     show B.regions g = A.regions g
     unfold Cut.regions; rw [hrs]
@@ -461,7 +461,7 @@ theorem At2.stay {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pr
 
 /-- **`At2.stay` for a run that keeps the registers `kp`**: `B`'s registers are `A`'s, pure, kept. -/
 theorem At2.stayR {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st) (kp : Reg64 → Prop)
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (kp : Reg64 → Prop)
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born) (hd : B.dirty = A.dirty)
     (hlu : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hv : B.vregs = [])
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ pureS w.v = true)
@@ -474,7 +474,7 @@ theorem At2.stayR {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' := by
+    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' (rtRel x.σ0.own) := by
   have hreg : (B.envAt k g st'.data).regions = (A.envAt k g st.data).regions := by
     show B.regions g = A.regions g
     unfold Cut.regions; rw [hrs]
@@ -484,7 +484,7 @@ theorem At2.stayR {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
 
 /-- **`At2.stay` for a run that keeps every register but RAX.** -/
 theorem At2.stayK {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born) (hd : B.dirty = A.dirty)
     (hlu : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hv : B.vregs = [])
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ pureS w.v = true)
@@ -497,7 +497,7 @@ theorem At2.stayK {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' :=
+    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' (rtRel x.σ0.own) :=
   At2.stayR hA (· ≠ .rax) hrs hro hborn hd hlu hv hw hBr hpc hk hso hR hwR hkr hal hbd hP
 
 end

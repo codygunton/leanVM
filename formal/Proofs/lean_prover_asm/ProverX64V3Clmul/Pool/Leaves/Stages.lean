@@ -96,7 +96,7 @@ theorem StAt.low (hx : Ok x) {t : Nat} {st : Levels × Stages} {d d' : MachineDa
 /-- **A leaf that writes only the frame's words below the stages.** -/
 theorem Ok.lowWrites {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true) :
     SameOutside st.data.dmem d'.dmem (InRange x.fb 192) ∧ Kept st.data.dmem d'.dmem := by
   have h17 : g 17 = x.fb := by
@@ -118,7 +118,7 @@ theorem Ok.lowWrites {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 6
 /-- A leaf writing below the stages keeps the runtime, the stages and the output. -/
 theorem Ok.lowKeep {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true)
     (hrt : Rt x st.data) {t : Nat} {sm : Levels × Stages} (hst : StAt x t sm st.data) :
     Rt x d' ∧ StAt x t sm d' := by
