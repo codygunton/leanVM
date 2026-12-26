@@ -13,7 +13,8 @@ runtime's contracts, `leanvm_prover_prove` and
 `leanvm_prover_execute` called on an input that spells a valid `x` return one of the statuses of
 `ProveOutcome` and `ExecuteOutcome` (`Bridge.ProverAsm.Statement.Prove`), or stop at an allocation
 failure; a return leaves the program's statics in a state the next call accepts. The premises take the
-loaded image's bytes (`ImageData`), the image apart from the call's objects and the runtime
+loaded image's bytes (`ImageData`), the thread-locals' offset words (`LoaderTls`), the image apart from the call's
+objects and the runtime
 (`ImageApart`) and the statics' state (`StaticsOk`), and a return gives what the next call needs of them
 (`LeftForNext`, `Bridge.ProverAsm.StatementX64.Image`). The runtime's
 contracts hold at the stack budget `S` (`drain`'s up to the workers' `Sw`), and the entries get
@@ -35,7 +36,8 @@ the code looks for them (`hostWorkerCell tb`, `hostScratchOff`: the linked `…@
 and in what the call leaves; the statement says nothing of a runtime that keeps them at other addresses);
 the entry has `stackSize` bytes of stack; the loaded image holds its bytes
 (`ImageData`) and the setups' GOT slots the loader's words (`SetupSlots`), apart from the call's objects and the
-runtime, and the statics are as the image or an
+runtime, the offset word of each `tls_index` that the pinned assembly names is `0` (`LoaderTls`), and the statics are
+as the image or an
 earlier call left them, with the scratches `L`, their memory `M` apart from the call's objects, and the live heap
 blocks within `Lv`, apart from the stack (`EntryImg`). -/
 def ProveCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
@@ -44,6 +46,7 @@ def ProveCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
     (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb : BitVec 64)
     (L : ScratchList) (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
     (_hSlots : SetupSlots initState)
+    (_hLd : LoaderTls initState)
     (_hPre : EntryPre S Sw stackSize 1 rt tb (hostWorkerCell tb) hostScratchOff
       (EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize 1 R buf cap)
       x R own buf cap initState retAddr),
@@ -62,6 +65,7 @@ def ExecuteCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
     (initState : MachineData) (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb : BitVec 64)
     (L : ScratchList) (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
     (_hSlots : SetupSlots initState)
+    (_hLd : LoaderTls initState)
     (_hPre : EntryPre S Sw stackSize 8 rt tb (hostWorkerCell tb) hostScratchOff
       (EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize 8 R buf cap)
       x R own buf cap initState retAddr),
