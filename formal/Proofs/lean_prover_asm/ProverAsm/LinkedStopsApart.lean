@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.StatementX64.BinaryX64
+import Std.Data.HashSet.Basic
 
 /-!
 # Efficient evidence for `StopsApart` (untrusted)

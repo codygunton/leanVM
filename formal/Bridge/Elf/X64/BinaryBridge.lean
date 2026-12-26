@@ -4,7 +4,6 @@ public import Bridge.Elf.X64.Basic
 public import Bridge.Elf.ElfWitness
 public import Bridge.Elf.Binary.Elf64
 public import Bridge.Elf.Binary.DecodeX64
-public import Std.Data.HashSet.Basic
 
 /-!
 # Linked-ELF layout bridge for x86-64
@@ -1541,26 +1540,22 @@ def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Na
   | [va] => some va
   | _ => none
 
-/-- The labels that an instruction of `spec.codeFns` or a word of a table of `spec.relroSecs` or `spec.dataSecs`
-names. -/
-def x64NamedLabels (spec : X64ElfSpec) : Std.HashSet Label := Id.run do
-  let mut s : Std.HashSet Label := {}
+/-- The read-only tables of `spec` that nothing checked names: no instruction of `spec.codeFns` and no word of a table of
+`spec.relroSecs` or `spec.dataSecs`. `discoverX64ElfLayout` places these, and no others, by their bytes
+(`findX64BytesInLoads`). -/
+def x64UnreadTables (spec : X64ElfSpec) : List Label := Id.run do
+  let mut unread := spec.rodataSecs.map (·.1)
   for (_, prog) in spec.codeFns do
     for d in prog do
       if let .instr i := d then
-        for l in i.usedLabels do s := s.insert l
+        for l in i.usedLabels do
+          if unread.contains l then unread := unread.filter (· != l)
   for (_, items) in spec.relroSecs ++ spec.dataSecs do
     for item in items do
       match item with
-      | .sym l | .rel32 l => s := s.insert l
+      | .sym l | .rel32 l => if unread.contains l then unread := unread.filter (· != l)
       | .bytes _ => pure ()
-  return s
-
-/-- The read-only tables of `spec` that nothing checked names (`x64NamedLabels`). `discoverX64ElfLayout` places these,
-and no others, by their bytes (`findX64BytesInLoads`). -/
-def x64UnreadTables (spec : X64ElfSpec) : List Label :=
-  let named := x64NamedLabels spec
-  (spec.rodataSecs.map (·.1)).filter (!named.contains ·)
+  return unread
 
 /-- The one address, a multiple of `align`, at which a `PT_LOAD` segment that is neither writable nor executable holds
 `bs`, for a table of `x64UnreadTables`. -/
