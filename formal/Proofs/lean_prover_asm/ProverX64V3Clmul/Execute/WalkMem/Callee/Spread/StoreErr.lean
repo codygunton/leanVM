@@ -30,7 +30,7 @@ variable [Host] {c : SCtx} {k : Nat}
 /-- **The error's end**: from `253`, the contract's end of an error, or a stop. -/
 theorem err_end_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (e : Fault)
     {st : MachineState} (h : AtErrEnd c k st) : Eventually (step1 Host.exe) (Post c (.error e)) st := by
-  obtain ⟨hpc, s, th, todo, eb, I, hregs, hstk, hsaved, hebM, f, pc, hnew, hf0⟩ := h
+  obtain ⟨hpc, s, th, todo, eb, I, hregs, hstk, hsaved, hebM, f, pc, hnew, hpcw, hf0⟩ := h
   have hgot : "free" ∈ runtimeSyms := by decide
   let env := senv c.F c.ma c.vp st.data [(gotAddr "free", 8)] [3] (fun _ ↦ 0)
   have hwf : env.WFRo := senv_wf (I.base hP) (fun e he ↦ by
@@ -44,9 +44,9 @@ theorem err_end_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.
   -- The error's result, at a later memory agreeing on `out`.
   have hret : ∀ (hm' : MemHdrs) (m' : MachineData), (∀ q, InRange c.out errBytes q →
       m'.dmem.get? q = st.data.dmem.get? q) → (∀ b ∈ eb, b ∉ hm'.blocks s.x) →
-      ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧ (∀ i < 4, f i = some 0) ∧
-        ∀ b ∈ eb, b ∉ hm'.blocks s.x := fun hm' m' hag hM ↦
-    ⟨f, pc, NewErrAt.of_copy hnew fun i hi ↦ hag _ (inRange_of_lt _ hi), hf0, hM⟩
+      ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧ WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧
+        (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks s.x := fun hm' m' hag hM ↦
+    ⟨f, pc, NewErrAt.of_copy hnew fun i hi ↦ hag _ (inRange_of_lt _ hi), hpcw, hf0, hM⟩
   obtain ⟨hp0, hrsp0, hrdi0, hmem0⟩ := wErrEnd_S0
   obtain ⟨hp1, hrsp1, hmem1⟩ := wErrEnd_S1
   refine walk_then hp wErrEnd_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
@@ -74,8 +74,8 @@ theorem err_end_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.
     have hb2 : (reg st2.data .rdi, 4 * th.cap.toNat) ∈ th.block 4 ++ eb := by
       rw [hblk, hrdi]; exact List.mem_cons_self
     refine (fin_tail hP hfree I2 hpc' hrsp (pops_saved hm2 rfl hsaved hp0) hsaved2 hb2
-      (ret := fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧ (∀ i < 4, f i = some 0) ∧
-        ∀ b ∈ eb, b ∉ hm'.blocks s.x)
+      (ret := fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧ WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧
+        (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks s.x)
       fun m' hag ↦ hret s.hm m' (fun q hq ↦ by rw [hag q hq, hd]) hebM).mono fun st3 h3 ↦ .inl ?_
     rw [hblk, hrdi, List.cons_append, List.erase_cons_head] at h3
     exact ⟨h3.1, h3.2.1, s.x, eb, h3.2.2⟩

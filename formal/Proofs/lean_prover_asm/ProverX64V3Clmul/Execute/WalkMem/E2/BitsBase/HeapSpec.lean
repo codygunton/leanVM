@@ -59,8 +59,8 @@ def UnwrittenOk [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
 
 /-- **`heap_base::<Mem>(out, self, cell, what)`** (RDI, RSI, EDX, RCX:R8): the model's
 `heapBase` of the cell. `Ok (k, x')`: the `Mem` `x'`, at `out` the niche `-1` (`u32`) and `k` at
-`4`; an error: the `Mem` `heapMem`, at `out` the fault's tag (`u32`), neither `Stop`'s `5` nor the
-niche. Only the result's 48 bytes are written in the frame. -/
+`4`; an error: the `Mem` `heapMem`, at `out` the fault's tag (`u32`, `faultTag`), neither `Stop`'s
+`5` nor the niche. Only the result's 48 bytes are written in the frame. -/
 def MemHeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! heapBaseLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧
@@ -69,9 +69,9 @@ def MemHeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       match heapBase x (u32Arg m .rdx) with
       | .ok (k, x') => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out 48) []
           (fun _ m' ↦ WordAt m'.dmem out 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (out + 4#64) 4 k) m m'
-      | .error _ => MemCallPost rt S σ (reg m .rsi) hm x tb (heapMem x (u32Arg m .rdx))
+      | .error e => MemCallPost rt S σ (reg m .rsi) hm x tb (heapMem x (u32Arg m .rdx))
           (InRange out 48) [] (fun _ m' ↦ ∃ ft, WordAt m'.dmem out 4 ft ∧ ft ≠ 5 ∧
-            ft ≠ 2 ^ 32 - 1) m m')
+            ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) m m')
 
 end
 

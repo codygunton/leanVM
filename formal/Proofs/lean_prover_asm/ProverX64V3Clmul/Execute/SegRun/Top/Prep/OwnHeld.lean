@@ -108,8 +108,7 @@ theorem launch_ownHeld (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       exact .inr ⟨h0, b, e, hgo.word (o := 48) hw fun i hi ↦ by unfold KeepO; omega⟩
     · exact .inl ⟨h0, hf1 h0⟩
   · -- the counts' length, in the `Run`
-    obtain ⟨k, hk, hle⟩ := hR.pre.countsLen
-    refine ⟨k, hk.of_agree fun i hi ↦ ?_, hle⟩
+    refine WordAt.of_agree hR.pre.countsLen fun i hi ↦ ?_
     have hra : (c.ra, 288) ∈ objRegions c :=
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
     have hma : (c.ma, 768) ∈ objRegions c := List.mem_cons_of_mem _ List.mem_cons_self

@@ -265,10 +265,12 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
-  countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  countsLen : WordAt m.dmem (reg m .rcx + 40#64) 8 plan.prog.size
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `fp` below `MAX_CELLS`: with `K.shared_size`, `walk::<Mem>`'s `g_grow(max(pc + 2, fp))` is below `MAX_INDEX`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + segRunFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + segRunFrame) ∧
     ConstsOffTable
@@ -346,9 +348,9 @@ besides, the runtime as a call that dispatches leaves it (`CallPost`: a run may 
 creates threads), the pool's environment and the live blocks as `DispatchEnv.Next` says, the hole left alone
 (`HoleKept`); the returned blocks pairwise
 apart (producer: `SegRun.Top.Ret.disjoint`); the model `Loops` from `x`
-ends in `r`: `Ok(true)` with the objects holding `y` and the rows of the run with segments
-(`LoopsRows`), `Ok(false)` with the objects holding some state for the caller's drop, an error `e`
-with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
+ends in `r`: `Ok(true)` with the objects holding `y`, the rows of the run with segments
+(`LoopsRows`) and as many bytecode counts as the program has ops, `Ok(false)` with the objects
+holding some state for the caller's drop, an error `e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
 def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
@@ -366,7 +368,8 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
       | .ok (some y) => eb = [] ∧
           (∃ rows, ProverAsm.Model.Segments.LoopsRows plan prog threads x y rows ∧
             ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y (es ++ rows.map (·.emit)) bl') ∧
-          WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 1
+          WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 1 ∧
+          WordAt m'.dmem (reg m .rcx + 40#64) 8 plan.prog.size
       | .ok none => eb = [] ∧ (∃ y es', ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y
           (es ++ es') bl') ∧
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 0

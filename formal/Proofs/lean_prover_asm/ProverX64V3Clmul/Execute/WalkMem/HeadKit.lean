@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 The loop's head (`.LBB484_1` to `.LBB484_27`) writes the iteration's locals (the pc at `20`, `80`
 and `432`, the step count at `1232`, `fp` at `48`, the program at `72`, the reduction constant at
 `128`), which a handler's leaf must not (`frameFree`). `headFree` checks a leaf's writes against
-the fixed locals and what `Held` reads only (`slotRanges`, `spillRanges`); `On.headLeaf` is
+the fixed locals and what `Held` reads only (`headRanges`, `spillRanges`); `On.headLeaf` is
 `On.leaf` for such a leaf: the loop's state kept and a `Step` from `s` to itself.
 -/
 
@@ -19,12 +19,12 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 @[expose] public section
 
 /-- **A head's leaf's writes**: the frame is not read-only; each range of `lim` is in region `0`,
-inside the frame, off `spillRanges` and `slotRanges`, or in the `Mem`'s hint name or pc
+inside the frame, off `spillRanges` and `headRanges`, or in the `Mem`'s hint name or pc
 (`Ctx.memScratch`). -/
 def headFree (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   !ro.contains 0 && lim.all fun q ↦
     (q.1 == 0 && decide (q.2.2 ≤ frameBytes) &&
-      (spillRanges ++ slotRanges).all fun r ↦ decide (q.2.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.2.1)) ||
+      (spillRanges ++ headRanges).all fun r ↦ decide (q.2.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.2.1)) ||
     (q.1 == 2 && (decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760) ||
       decide (764 ≤ q.2.1) && decide (q.2.2 ≤ 768)))
 
@@ -32,10 +32,10 @@ section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m m' : MachineData}
 
 /-- **A head's leaf's writes**: from the loop's state `s` at `m` (the walk's environment
-`c.env m ex ro ret`), a byte of a range of `lim` that `headFree` passes is a frame byte or one of
+`c.env m ex ro ret`), no pc in place, a byte of a range of `lim` that `headFree` passes is a frame byte or one of
 the `Mem`'s scratch bytes (`Ctx.memScratch`), off `fp`, `next_free`, the rows and the fixed locals,
 and none `Held` reads. -/
-theorem On.headW (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+theorem On.headW (h : On c s L m) (hpc : c.pc = none) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} (hok : headFree ro lim = true) :
     ∀ p, limW (c.env m ex ro ret) lim p →
       (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧ ¬ InRange (c.slot 92) 4 p ∧
@@ -55,7 +55,7 @@ theorem On.headW (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitV
   -- A written byte is in the frame, in a range of `lim` that misses `rs`'s, or the `Mem`'s
   -- scratch and not the frame's.
   have hin : ∀ p, limW (c.env m ex ro ret) lim p →
-      (InRange (c.R - 8#64) frameBytes p ∧ ∀ r, r ∈ spillRanges ∨ r ∈ slotRanges →
+      (InRange (c.R - 8#64) frameBytes p ∧ ∀ r, r ∈ spillRanges ∨ r ∈ headRanges →
         ¬ ((c.R - 8#64).toNat + r.1 ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + r.1 + r.2)) ∨
       (c.memScratch p ∧ ¬ InRange (c.R - 8#64) frameBytes p) := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
@@ -90,10 +90,10 @@ theorem On.headW (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitV
         unfold NoWrap at hnwM
         rw [inRange_iff hnwM, hM]
         omega
-      exact .inr ⟨.inr hn, fun hf ↦ not_inRange_of_apart hap.symm hnwM hnw hpM hf⟩
+      exact .inr ⟨.inr ⟨hpc, hn⟩, fun hf ↦ not_inRange_of_apart hap.symm hnwM hnw hpM hf⟩
   -- A frame byte of a local or of what `Held` reads there is not written.
   have hspill : ∀ p, limW (c.env m ex ro ret) lim p → ∀ r : Nat × Nat,
-      (r ∈ spillRanges ∨ r ∈ slotRanges) →
+      (r ∈ spillRanges ∨ r ∈ headRanges) →
       ¬ ((c.R - 8#64).toNat + r.1 ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + r.1 + r.2) := by
     intro p hw r hr hr'
     rcases hin p hw with ⟨-, hmiss⟩ | ⟨-, hnf⟩
@@ -101,7 +101,7 @@ theorem On.headW (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitV
     · have hle : r.1 + r.2 ≤ frameBytes := by
         rcases hr with hr | hr
         · exact spillRanges_le r hr
-        · exact slotRanges_le r hr
+        · exact headRanges_le r hr
       have hnw' := hnw
       unfold NoWrap at hnw'
       exact hnf (by rw [inRange_iff hnw']; omega)
@@ -114,14 +114,14 @@ theorem On.headW (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitV
   have hrows : ¬ InRange c.rows 192 p := fun h1 ↦ by
     obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inr h1)); exact hspill p hp r (.inl hr) hr'
   refine ⟨hW, h92, h956, hrows, fun h1 ↦ ?_, h.not_heldReads hW h92 h956 hrows⟩
-  obtain ⟨r, hr, hr'⟩ := slot_ranges hnw h1
+  obtain ⟨r, hr, hr'⟩ := head_ranges hpc hnw h1
   exact hspill p hp r (.inr hr) hr'
 
 /-- **A walk's leaf that wrote only the head's locals**: from the loop's state `s` at `m` (the
 walk's environment `c.env m ex ro ret`), a machine `m'` the leaf's state `S` describes, with RSP
 `R` (`.ptr 0 8`), whose writes lie in `lim` (`writesWithin`), which `headFree` checks, is at the
 loop's state `s` again, and the run is a step from `s` to itself. -/
-theorem On.headLeaf (h : On c s L m) {ex : List Region} {ro : List Nat}
+theorem On.headLeaf (h : On c s L m) (hpc : c.pc = none) {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
     (hm : Match (c.env m ex ro ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
@@ -136,10 +136,55 @@ theorem On.headLeaf (h : On c s L m) {ex : List Region} {ro : List Nat}
     show m'.regs.get64 .rsp = c.R
     rw [this]
     exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
-  have hW := h.headW (ex := ex) (ret := ret) hok
+  have hW := h.headW hpc (ex := ex) (ret := ret) hok
   exact ⟨h.of_spills hrs hdf hk hs fun p hp ↦
       ⟨(hW p hp).1, (hW p hp).2.1, (hW p hp).2.2.1, (hW p hp).2.2.2.1, (hW p hp).2.2.2.2.1⟩,
     Step.of_fixed h hk hs fun p hp ↦ c.frame_or_name (hW p hp).1⟩
+
+/-- **A walk's leaf of a pass that wrote only frame scratch** off the fixed locals and the pc
+(`slotFree`): `On.headLeaf` once the pc's words are in place. -/
+theorem On.passLeaf (h : On c s L m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
+    (hm : Match (c.env m ex ro ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
+    (hok : slotFree ro lim = true) :
+    On c s L m' ∧ Step c s s [] m m' := by
+  have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
+  have hs := hm.sameOutside_within hwf hw
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hrs : rspOf m' = c.R := by
+    show m'.regs.get64 .rsp = c.R
+    rw [hm.regs .rsp _ hrsp]
+    exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
+  have hW := h.spills_okS (ex := ex) (ret := ret) hok
+  exact ⟨h.of_frame hrs (hm.df.trans h.df) hk hs hW,
+    Step.of_fixed h hk hs fun p hp ↦ c.frame_or_name (hW p hp).1⟩
+
+/-! ## The pc's words -/
+
+/-- **`Held` with the pc's words `o`**: the conflict's pc in the `Mem`. -/
+theorem Held.withCtxPc {d : DataMem} (H : Held c s d) {o : Option Nat}
+    (ho : ∀ q, o = some q → WordAt d (c.ma + 764#64) 4 q) : Held (c.withPc o) s d :=
+  { H with pcAt := ho }
+
+/-- **The loop's state with the pc's words `o`**: in the frame (`20`, `80`) and in the `Mem`; none
+asked for `none`. -/
+theorem On.withCtxPc (h : On c s L m) {o : Option Nat}
+    (ho : ∀ q, o = some q → WordAt m.dmem (c.slot 20) 4 q ∧ WordAt m.dmem (c.slot 80) 4 q ∧
+      WordAt m.dmem (c.ma + 764#64) 4 q) : On (c.withPc o) s L m := by
+  refine ⟨h.rsp, h.align, h.df, h.rt, h.consts, h.tableOff,
+    h.held.withCtxPc fun q hq ↦ (ho q hq).2.2, fun w hw ↦ ?_, h.slots.2⟩
+  unfold slotWords at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact h.slots.1 w (by unfold slotWords; exact List.mem_append_left _ hw)
+  · cases o with
+    | none => exact absurd hw List.not_mem_nil
+    | some q =>
+      have hw' : w ∈ [(20, 4, q), (80, 4, q)] := hw
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw'
+      rcases hw' with rfl | rfl
+      · exact (ho q rfl).1
+      · exact (ho q rfl).2.1
 
 end
 

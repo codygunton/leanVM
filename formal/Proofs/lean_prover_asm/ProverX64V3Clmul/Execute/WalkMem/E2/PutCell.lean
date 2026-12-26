@@ -234,7 +234,7 @@ def PutPostAt (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineD
   AtStop st ∨
   (st.pc = Host.addrOf (k + tE) ∧ KeepsLocals c hl m0 st.data ∧
     ∃ (s' : LS) (eb : List Region) (f : Fault), On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧
-      ErrAt st.data.dmem c.res eb ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s.mem.put a v = .error f ∧
+      ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s.mem.put a v = .error f ∧
       s'.ks = s0.ks ∧ s'.es = s0.es) ∨
   ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧
     ∃ s' : LS, PutSt c hl s0 L m0 P.rs m1 s' st.data eo ∧ s.mem.put a v = .ok s'.mem ∧

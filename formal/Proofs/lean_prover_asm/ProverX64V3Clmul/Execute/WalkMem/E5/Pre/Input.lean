@@ -568,6 +568,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
   -- The error's copy and the error exit (7658).
   obtain ⟨lvE, hwE, hlvE⟩ := inEr_ok
   refine (err_tailG hpl hon5 hpc5 (oo := 1680) (by decide) hnew6 htag5 (by decide)
+    (hon3.pcIs_dx hm4 (by simp [dxOk, hrdxE]))
     (bd := []) (fun _ h ↦ absurd h List.not_mem_nil) hwE hlvE).mono ?_
   rintro st6 (⟨hpc6, hon6, kl6, hlift, herrAt⟩ | hstop6)
   · refine herr st6 (.inl ⟨fun p hp ↦ ?_,

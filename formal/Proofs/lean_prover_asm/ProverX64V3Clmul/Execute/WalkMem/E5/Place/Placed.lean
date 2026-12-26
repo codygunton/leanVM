@@ -259,7 +259,8 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
   rcases hC.out with ⟨rfl, hbn, hst1, w464⟩ | ⟨hjn, hge, ee, f, hst1, hfresh, hcbn, hnew, htag⟩
   swap
   · -- A cell past `MAX_CELLS`: `OutOfMemory`.
-    refine (collect_err hpl C.free h0 hpc1 hC hjn hst1 hfresh hcbn hnew htag).mono ?_
+    refine (collect_err hpl C.free h0 hpc1 hC hjn hst1 hfresh hcbn hnew htag
+      (hD.on.pcIs_word h20)).mono ?_
     rintro st2 (⟨hpc2, hks2, s2, eb, hon2, hst2, herr2, hfresh2⟩ | hstop)
     · refine .inl ⟨hks2, .inr (.inr ⟨hpc2, s2, eb, .outOfMemory, hon2, hst2, herr2, hfresh2, ?_⟩)⟩
       rw [hrun, keccakWrite_place_error hx hlt (by rw [hwr]; omega)]

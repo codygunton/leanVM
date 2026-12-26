@@ -288,6 +288,52 @@ theorem limW_of_slot {env : Env} (hb0 : env.regions[0]? = some (c.R - 8#64, fram
   exact ⟨(0, o + 8, o + 8 + n), List.mem_singleton_self _, c.R - 8#64, frameBytes, hb0, h1, by
     simp only; omega⟩
 
+/-! ## The error's pc -/
+
+/-- **EDX at a call is the pass's pc**: from the loop at `m`, a leaf that loaded it from its slot. -/
+theorem On.pcIs_dx {m m' : MachineData} (h : On c s L m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {S : SState} (hm : Match (c.env m ex ro ret) S m') (hdx : dxOk S = true) :
+    c.PcIs (u32Arg m' .rdx) := by
+  intro q hq
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have key : ∀ o, (o, 4, q) ∈ slotWords c s L → S.reg .rdx = some (.load 0 (o + 8) 4) →
+      u32Arg m' .rdx = q := by
+    intro o ho hr
+    have hw : WordAt m.dmem (c.slot o) 4 q := h.slots.1 _ ho
+    have hlt : q < 256 ^ 4 := by rw [← hw.2]; exact ProverX64V3Clmul.Trace.wordOf_lt' _ _ _
+    have he : reg m' .rdx = BitVec.ofNat 64 q := by
+      rw [show reg m' .rdx = _ from hm.regs .rdx _ hr]
+      show (c.env m ex ro ret).load 0 (o + 8) 4 = _
+      rw [ProverX64V3Clmul.Pool.load_eq_wordOf, Env.base_eq hb0,
+        show c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o by simpa using (c.slot_add o 0).symm]
+      exact congrArg _ hw.2
+    unfold u32Arg
+    rw [he, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    omega
+  simp only [dxOk, Bool.or_eq_true, beq_iff_eq] at hdx
+  rcases hdx with hdx | hdx
+  · exact key 20 (List.mem_append_right _ (by simp [Ctx.pcWords, hq])) hdx
+  · exact key 80 (List.mem_append_right _ (by simp [Ctx.pcWords, hq])) hdx
+
+/-- **A word of the slot `20` is the pass's pc.** -/
+theorem On.pcIs_word {m : MachineData} (h : On c s L m) {pc : Nat}
+    (hw : WordAt m.dmem (c.slot 20) 4 pc) : c.PcIs pc := fun q hq ↦
+  hw.2.symm.trans (h.slots.1 (20, 4, q) (List.mem_append_right _ (by simp [Ctx.pcWords, hq]))).2
+
+/-- **A conflict's pc is the pass's**: the `Mem`'s word `764`. -/
+theorem pcIs_of_mem {d : DataMem} (H : Held c s d) {pc : Nat}
+    (hw : WordAt d (c.ma + 764#64) 4 pc) : c.PcIs pc :=
+  fun q hq ↦ hw.2.symm.trans (H.pcAt q hq).2
+
+/-- **The pc of a call on the `Mem`**, read at the call past the leaf's spills, is the pass's. -/
+theorem On.pcIs_call {m m1 : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
+    {lim : List (Nat × Nat × Nat)} {hl : Bool} (hwf : (c.env m [] [] ret).WFRo)
+    (hm : Match (c.env m [] [] ret) S m1) (hw : writesWithin S lim = true)
+    (hf : frameFree hl [] lim = true) {pc : Nat} (hpc : WordAt m1.dmem (c.ma + 764#64) 4 pc) :
+    c.PcIs pc :=
+  pcIs_of_mem (h.held.of_agree (hm.kept_ro hwf) fun p hp ↦ hm.sameOutside_within hwf hw p fun hl' ↦
+    (h.spills_ok (ex := []) (ret := ret) hf p hl').1.2.1 hp) hpc
+
 /-! ## The error's exit -/
 
 omit [Host] in
@@ -313,19 +359,19 @@ theorem limW_cons {env : Env} {a : Nat × Nat × Nat} {l : List (Nat × Nat × N
 /-- **The error written to the result, the leaf also writing frame scratch**: from the loop at
 `s` at `m`, a walk's leaf (from `sNone`'s environment) whose RSP is `R` and which wrote only the
 result's 104 bytes and frame scratch `lim` off the locals (`frameFree`), holding the bytes of the
-`NewErrAt` at `src` of the memory `d0` (its tag not `5`): the loop still at `s`, the locals kept,
+`NewErrAt` at `src` of the memory `d0` (its tag not `5`, its pc the pass's): the loop still at `s`, the locals kept,
 every step to `m` a step to the leaf, and the error at the result. -/
 theorem On.err_exit_scr {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
     (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
     {lim : List (Nat × Nat × Nat)} (hww : writesWithin S ((1, 0, 104) :: lim) = true)
     (hff : frameFree true [] lim = true) {d0 : DataMem} {f : Nat → Option UInt8}
     {pc t : Nat} {eb : List Region} {src : BitVec 64} (hnew : NewErrAt d0 src f pc eb)
-    (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5)
+    (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5) (hpcI : c.PcIs pc)
     (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
       d0.get? (src + BitVec.ofNat 64 i)) :
     On c s L m' ∧ KeepsLocals c true m m' ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
-        Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
+        Step c s0 s eb0 m0 m') ∧ ErrFor c m'.dmem eb t := by
   set env := c.env m [] [] ret with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
@@ -363,7 +409,7 @@ theorem On.err_exit_scr {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} 
     · exact ⟨_, hmemR, hres' p hp⟩
     · exact c.frame_or_name (hok p hp).1.1
   refine ⟨h.of_fixed hrsp' hdf hk hs fun p hp ↦ ?_, fun p hp ↦ hs p fun hw ↦ ?_,
-    fun hst ↦ hst.then_fixed h hk hs hfix, ErrAt.of_copy hnew ht h5 fun i hi ↦ hres i hi⟩
+    fun hst ↦ hst.then_fixed h hk hs hfix, ErrFor.of_copy hnew ht h5 hpcI fun i hi ↦ hres i hi⟩
   · refine ⟨hfix p hp, ?_⟩
     rcases limW_cons hp with hp | hp
     · exact ⟨h.res_not_heldReads (hres' p hp),
@@ -379,13 +425,13 @@ theorem On.err_exit {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S :
     (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
     (hww : writesWithin S [(1, 0, 104)] = true) {d0 : DataMem} {f : Nat → Option UInt8}
     {pc t : Nat} {eb : List Region} {src : BitVec 64} (hnew : NewErrAt d0 src f pc eb)
-    (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5)
+    (ht : WordAt d0 (src + 24#64) 4 t) (h5 : t ≠ 5) (hpcI : c.PcIs pc)
     (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
       d0.get? (src + BitVec.ofNat 64 i)) :
     On c s L m' ∧ KeepsLocals c true m m' ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
-        Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb :=
-  h.err_exit_scr hm hrsp (lim := []) hww rfl hnew ht h5 hres
+        Step c s0 s eb0 m0 m') ∧ ErrFor c m'.dmem eb t :=
+  h.err_exit_scr hm hrsp (lim := []) hww rfl hnew ht h5 hpcI hres
 
 end
 

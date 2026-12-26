@@ -190,6 +190,9 @@ public theorem o_leaf : (∀ t < 4, findWrite 0 (1680 + 8 + t) wO.S0.mem = some 
     frameFree true [] [(0, 0, 8), (0, 1680 + 8, 1680 + 12)] = true := by
   decide +kernel
 
+/-- The error's call has the pc in EDX. -/
+public theorem o_dx : dxOk wO.S0 = true := by decide +kernel
+
 /-- **The error's return** (`exitLeafOk`: the result's copy and the error exit, or on). -/
 public theorem oR_ok : ∃ lv, run code jt [5962, 7658] 5958 (handlerS [] [] [] []) = some lv ∧
     lv.all (exitLeafOk 1024 []) = true :=

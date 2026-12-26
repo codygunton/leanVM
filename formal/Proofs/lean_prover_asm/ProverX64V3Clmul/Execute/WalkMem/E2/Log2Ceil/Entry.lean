@@ -186,10 +186,10 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
               (InRange (c.slot 144) 48) []
               (fun _ m' ↦ WordAt m'.dmem (c.slot 144) 4 (2 ^ 32 - 1) ∧
                 WordAt m'.dmem (c.slot 144 + 4#64) 4 kk) st1.data m'
-          | .error _ => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb
+          | .error e => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb
               (heapMem s.mem (s.r.fp + ptr))
               (InRange (c.slot 144) 48) [] (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧
-                ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1) st1.data m') →
+                ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 144) 48) [] R
           st1.data m') →
       Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st1 := by
@@ -247,11 +247,12 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
     have hbb : bitsBase s.mem s.r.fp (.heap ptr) nbits = .error e := by
       rw [bitsBase_heap_lt _ _ hlt, hhb]
     refine after (x' := heapMem s.mem (s.r.fp + ptr))
-      (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1)
+      (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧
+        ft = SegWalk.faultTag e)
       (fun st2 hpc2 σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr ↦ ?_)
       (fun m' hq ↦ by rw [hhb] at hq; exact hq)
     obtain ⟨kl2, -, hm2, hwf2, -, -⟩ := common st2 σ' hm' tb' hon2 hstep2 hkeep hsv hfr
-    obtain ⟨ft, hft, hft5, hftn⟩ := hret
+    obtain ⟨ft, hft, hft5, hftn, htf⟩ := hret
     have hftl : ft < 2 ^ 32 := by have := lt_of_wordAt hft; simpa using this
     have htag : (c.env st2.data (hintEx hp i) [5] 0).load 0 152 4 = BitVec.ofNat 64 ft :=
       E3.slot_load (o := 144) hft
@@ -269,7 +270,7 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
         wHeapErr heapErr_leaf hon3 hpc3 (fun r ↦ ?_) hftl hft5 (hprog hon3) (.inl rfl) wFaultRet
         (by have h := faultRet_leaf; unfold FaultRet at h; exact h)).mono fun st hf ↦
           .inr (.inl ⟨e, hbb, EndAt.of_fault H.on hon2 hstep2 kl2 ⟨rfl, rfl⟩ hf
-            hd3.symm hr3.symm⟩)
+            hd3.symm hr3.symm htf⟩)
       show UnOp.apply .trunc .W32 (st3.data.regs.get64 .rax) = _
       apply BitVec.eq_of_toNat_eq
       simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
@@ -401,10 +402,10 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
     (fun p _ ↦ rfl) (fun _ hp ↦ hp.elim)
   have kl0 : KeepsLocals c true m m := fun _ _ ↦ rfl
   -- A fault past `MAX_CELLS` from a quiet leaf of the entry.
-  have oomAt : ∀ {f : Fault} (st1 : MachineState), Match env wEnt.S0 st1.data ∨ Match env wEnt.S3 st1.data →
-      st1.pc = Host.addrOf (k + 7094) → bitsBase s.mem s.r.fp bits nbits = .error f →
+  have oomAt : ∀ (st1 : MachineState), Match env wEnt.S0 st1.data ∨ Match env wEnt.S3 st1.data →
+      st1.pc = Host.addrOf (k + 7094) → bitsBase s.mem s.r.fp bits nbits = .error .outOfMemory →
       Eventually (step1 Host.exe) (BitsOut c k s L m bits nbits (hintAt hp i)) st1 := by
-    intro f st1 hm1 hpc1 hbb
+    intro st1 hm1 hpc1 hbb
     obtain ⟨hm0, hr0, hm3, hr3, -⟩ := ent_leaf
     have hq : st1.data.dmem = m.dmem ∧ rspOf st1.data = rspOf m ∧ st1.data.df = m.df ∧
         On c s L st1.data := by
@@ -437,7 +438,7 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
     have h' : (gtC frameEndS).eval env = true := hcg
     rw [hg] at h'
     have hgt : maxCells < s.r.fp + off + nbits := of_decide_eq_true h'
-    refine oomAt (f := .outOfMemory) st1 (.inl hm1) hpc1 ?_
+    refine oomAt st1 (.inl hm1) hpc1 ?_
     rw [bitsBase_stack]
     simp only [show ¬ s.r.fp + off + nbits ≤ maxCells by omega, ↓reduceIte]
   · -- A frame run within, `nbits = 0`: `cl`'s block.

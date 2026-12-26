@@ -188,11 +188,12 @@ public theorem errCalls : ∀ S ∈ [wE1.S0, wE2.S0, wE3.S0], ErrCallLeaf S 40 2
   have h : ∀ S ∈ [wE1.S0, wE2.S0, wE3.S0], S.reg .rsp = some (.ptr 0 0) ∧
       S.reg .rdi = some (.ptr 0 152) ∧ S.reg .rcx = some (.ptr 0 472) ∧
       S.reg .rsi = some (.load 0 (40 + 8) 8) ∧ writesWithin S limE = true ∧
-      frameFree false [] limE = true ∧ ∀ i < 4, findWrite 0 (472 + i) S.mem = some (.lit 2, i) := by
+      frameFree false [] limE = true ∧ (∀ i < 4, findWrite 0 (472 + i) S.mem = some (.lit 2, i)) ∧
+      dxOk S = true := by
     decide +kernel
   intro S hS
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h S hS
-  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h S hS
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 public theorem errRet1 : ((run code jt [7658] 7374 (errRetS true)).getD []).all errRetLeaf = true := by
   rw [wE1r]; decide +kernel

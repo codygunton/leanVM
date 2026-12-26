@@ -660,9 +660,12 @@ theorem disp_step (hpl : Placed ExecuteMem.code k) (hext : MemExtendSpec c.rt c.
   have hPA := c.K.shared_plan _ _ _ _ _ H.shared
   have hpcLt : pc < c.plan.prog.size := pass.pcLt
   have hfits : c.plan.prog.size < 2 ^ 32 := hPA.fits
-  have hfpLt : s0.r.fp < 2 ^ 32 := pass.fpLt
+  have hfpLt : s0.r.fp < 2 ^ 32 := u32_of_cell pass.fpLt
   set U := max (pc + 2) s0.r.fp with hUdef
   have hU64 : U < 2 ^ 64 := by omega
+  have hUI : U < ProverAsm.Model.Hints.maxIndex := Nat.max_lt.mpr
+    ⟨Nat.lt_trans (Nat.add_lt_add_right hpcLt 2) (c.K.shared_size _ _ _ _ _ H.shared),
+      Nat.lt_of_lt_of_le pass.fpLt ProverAsm.Model.Execute.maxCells_le_maxIndex⟩
   set N := s.mem.g.strides.size with hNdef
   -- The environment.
   set env := c.env m [] [] (Host.addrOf (k + 6636)).toBitVec with henv
@@ -742,8 +745,9 @@ theorem disp_step (hpl : Placed ExecuteMem.code k) (hext : MemExtendSpec c.rt c.
     have hrsi1 : (reg st1.data .rsi).toNat = U := by
       show (st1.data.regs.get64 .rsi).toNat = _
       rw [hm1.regs .rsi _ hrsi0, hUpto, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU64]
-    refine call_leafS (env := env) (Stp := AtStop) hpc1 (hext s.σ s.hm s.mem s.tb c.ma)
-      ⟨P, hrdi1, by rw [hrsi1]; exact hcov⟩ (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
+    refine call_leafS (env := env) (Stp := AtStop) hpc1 (hext s.σ s.hm s.mem s.tb c.ma).orStop
+      ⟨P, hrdi1, by rw [hrsi1]; exact hcov, by rw [hrsi1]; exact hUI⟩
+      (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
     simp only [hrsi1] at hQ
     have hsaved : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r := by
       obtain ⟨-, _, _, _, hrp, -⟩ := hQ

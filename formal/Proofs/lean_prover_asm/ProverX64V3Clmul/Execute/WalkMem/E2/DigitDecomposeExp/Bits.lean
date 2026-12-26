@@ -129,11 +129,11 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
   obtain ⟨hS01, hr130, hr150, hS02, hww2, hff2, hrsp2, hrdi2, hrsi2, hrdx2, hr152⟩ := w2628_leaf
   have hFk : FaultRet w7866.S0 [] := faultRet_leaf
   -- A fault past `MAX_CELLS` from a quiet leaf.
-  have oomAt : ∀ {f : Fault} (st1 : MachineState) {S : SState}, S ∈ [w2628.S0, w2628.S1] →
+  have oomAt : ∀ (st1 : MachineState) {S : SState}, S ∈ [w2628.S0, w2628.S1] →
       Match env S st1.data → st1.pc = Host.addrOf (k + 7105) →
-      bitsBase s.mem s.r.fp dst ndigits = .error f →
+      bitsBase s.mem s.r.fp dst ndigits = .error .outOfMemory →
       Eventually (step1 Host.exe) (BitsOutD c k s L m (hintAt hp i) dst nv sv ndigits) st1 := by
-    intro f st1 S hS hm1 hpc1 hbb
+    intro st1 S hS hm1 hpc1 hbb
     obtain ⟨hmem, hrsp⟩ := hS01 S hS
     obtain ⟨hd1, hr1, -, hon1⟩ := hon.leaf_quiet hwf hm1 hmem hrsp
     exact (BitsBase.fault_exit_at (tv := .lit 6) (ft := 6) hpl hE hbaby w7105
@@ -151,7 +151,7 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
     rw [hg] at h'
     have hgt : maxCells < ndigits + (s.r.fp + off) := by
       have := of_decide_eq_true h'; simpa [bitsOff] using this
-    refine oomAt (f := .outOfMemory) st1 (by simp) hm1 hpc1 ?_
+    refine oomAt st1 (by simp) hm1 hpc1 ?_
     rw [bitsBase_stack]
     simp only [show ¬ s.r.fp + off + ndigits ≤ maxCells by omega, ↓reduceIte]
   · -- A frame run within: the loop's start.
@@ -245,10 +245,10 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
                 (InRange (c.slot 144) 48) []
                 (fun _ m' ↦ WordAt m'.dmem (c.slot 144) 4 (2 ^ 32 - 1) ∧
                   WordAt m'.dmem (c.slot 144 + 4#64) 4 kk) st1.data m'
-            | .error _ => MemCallPost c.rt c.S s1.σ c.ma s1.hm s1.mem s1.tb
+            | .error e => MemCallPost c.rt c.S s1.σ c.ma s1.hm s1.mem s1.tb
                 (heapMem s1.mem (s.r.fp + ptr))
                 (InRange (c.slot 144) 48) [] (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧
-                  ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1) st1.data m') →
+                  ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
           MemCallPost c.rt c.S s1.σ c.ma s1.hm s1.mem s1.tb x' (InRange (c.slot 144) 48) [] R
             st1.data m') →
         Eventually (step1 Host.exe) (BitsOutD c k s L m (hintAt hp i) (.heap ptr) nv sv ndigits)
@@ -307,11 +307,12 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
       have hbb : bitsBase s.mem s.r.fp (.heap ptr) ndigits = .error e := by
         rw [bitsBase_heap_lt _ _ hlt, hhb]
       refine after (x' := heapMem s1.mem (s.r.fp + ptr))
-        (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1)
+        (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧
+          ft = SegWalk.faultTag e)
         (fun st2 hpc2 σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr ↦ ?_)
         (fun m' hq ↦ by rw [hs1, hhb] at hq; rw [hs1]; exact hq)
       obtain ⟨hst2, kl2, -, -, -, hm2, hwf2, -, -⟩ := common st2 σ' hm' tb' hon2 hstep2 hkeep hsv hfr
-      obtain ⟨ft, hft, hft5, hftn⟩ := hret
+      obtain ⟨ft, hft, hft5, hftn, htf⟩ := hret
       have hftl : ft < 2 ^ 32 := by have := lt_of_wordAt hft; simpa using this
       have htag : (c.env st2.data (hintEx hp i) [5] 0).load 0 152 4 = BitVec.ofNat 64 ft :=
         E3.slot_load (o := 144) hft
@@ -330,7 +331,7 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
           w7846 heapErr_leaf hon3 hpc3 (fun r ↦ ?_) hftl hft5 (hprog hon3) (.inl rfl) w7866
           (by unfold FaultRet at hFk; exact hFk)).mono fun st hf ↦
             .inr (.inl ⟨e, hbb, EndAt.of_fault H.on hon2 hst2 kl2 ⟨hsame.1, hsame.2.1⟩ hf
-              hd3.symm hr3.symm⟩)
+              hd3.symm hr3.symm htf⟩)
         show UnOp.apply .trunc .W32 (st3.data.regs.get64 .rax) = _
         apply BitVec.eq_of_toNat_eq
         simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]

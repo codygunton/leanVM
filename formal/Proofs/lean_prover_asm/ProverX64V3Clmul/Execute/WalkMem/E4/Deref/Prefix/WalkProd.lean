@@ -126,7 +126,7 @@ public theorem wild2_leaves :
     run code jt [] 7833 sNone = some [⟨[], pWild2.S0, .call execErrorNewLabel 7845⟩] ∧
     ErrCallLeaf pWild2.S0 40 1 wildLim ∧
     ((run code jt [7658] 7845 (errRetS false)).getD []).all errRetLeaf = true := by
-  refine ⟨pWild2, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨pWild2, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   rotate_right
   · rw [show errRetS false = sNone from rfl, pWild2Ret]; decide +kernel
   all_goals decide +kernel

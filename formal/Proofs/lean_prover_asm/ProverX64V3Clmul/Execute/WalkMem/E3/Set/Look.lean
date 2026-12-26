@@ -306,7 +306,7 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
     have hon1 := On.of_mem h.on hrsp1 hdf1 hk1 hs (fun p hw' ↦ .inr (hmemB p (hinC p hw'))) hM rfl
       fun p hp ↦ hag p fun hc ↦ page_not_mem H.memHeld.disj
         ⟨_, List.mem_map.mpr ⟨_, List.mem_range.mpr hpgi, rfl⟩, cell_in_page hnwPg hc⟩
-        (Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp)
+        hp.inMem
     have hstep1 := Step.of_mem h.on hk1 hs (fun p hw' ↦ ⟨_, List.mem_append_right _
       (page_block hpg), cell_in_page hnwPg (hinC p hw')⟩)
       (x := s'.mem.setCell a ({ s'.mem.cells a with word := kv, state := .written } : Cell)) rfl

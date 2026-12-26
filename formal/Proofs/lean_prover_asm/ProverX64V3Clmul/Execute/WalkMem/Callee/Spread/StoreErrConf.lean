@@ -43,7 +43,8 @@ structure ErrSt [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List N
 /-- **Back from `Mem::conflict`** (`196`): the error's path, the error at the frame's `200`. -/
 def AtConf [Host] (c : SCtx) (k : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 196) ∧ ∃ s th todo mh eb f pc, ErrSt c s th todo mh eb st.data ∧
-    NewErrAt st.data.dmem (c.F + 200#64) f pc eb ∧ ∀ i < 4, f i = some 0
+    NewErrAt st.data.dmem (c.F + 200#64) f pc eb ∧
+    WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧ ∀ i < 4, f i = some 0
 
 end
 
@@ -102,7 +103,7 @@ theorem conf_step (hP : c.Pre) (hconf : MemConflictSpec c.rt c.S) {x : Mem GPow}
   rw [hrsi, hrdi] at hpost
   have hWc : ∀ q, InRange (c.F + 200#64) errBytes q → scratch c.m0 c.T q := fun q hq ↦
     hP.frame_scratch (o := 200) (by decide) hq
-  obtain ⟨σ', hm', I2, ⟨f, pc, hnew, -, hf0, hebM, -⟩, hsv, hfr, hkeep⟩ :=
+  obtain ⟨σ', hm', I2, ⟨f, pc, hnew, hpcw, hf0, hebM, -⟩, hsv, hfr, hkeep⟩ :=
     I.callPost hP hrsp hWc hpost (fun hm'' ⟨f, pc, hnew, _, _, hebM, _⟩ ↦ by
       obtain ⟨cap, ptr, -, -, -, heb, -, -⟩ := hnew
       refine ⟨?_, fun b hb ↦ ?_, hebM⟩
@@ -113,6 +114,10 @@ theorem conf_step (hP : c.Pre) (hconf : MemConflictSpec c.rt c.S) {x : Mem GPow}
         · cases hb
         · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc)
       fun _ σ' tb' ⟨_, _, _, _, _, _, hw⟩ ht hts ↦ hOnce σ' st2.data tb' ht hts hw
+  -- The conflict's pc, the `Mem`'s `764`, the entry's.
+  have hpc0 : WordAt c.m0.dmem (c.ma + 764#64) 4 pc := WordAt.of_agree hpcw fun j hj ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (I.kept (764 + j) (.inr (.inr ⟨by omega, by omega⟩))).symm
   -- The frame but the error's bytes, from `m0`.
   have hag : ∀ o, 8 ≤ o → o < frameBytes → (o < 200 ∨ 304 ≤ o) →
       st2.data.dmem.get? (c.F + BitVec.ofNat 64 o) = m0.dmem.get? (c.F + BitVec.ofNat 64 o) := by
@@ -145,7 +150,7 @@ theorem conf_step (hP : c.Pre) (hconf : MemConflictSpec c.rt c.S) {x : Mem GPow}
     W (o := 56) (by decide) (by decide) (by decide) E.out,
     hstk, E.saved.agree (lo := 304) (fun o h1 h2 ↦ hag o (by omega) h2 (.inr h1)) le_rfl,
     W (o := 8) le_rfl (by decide) (by decide) E.cap, W (o := 24) (by decide) (by decide) (by decide) E.ptr,
-    hebM⟩, hnew, hf0⟩)
+    hebM⟩, hnew, hpc0, hf0⟩)
 
 end
 

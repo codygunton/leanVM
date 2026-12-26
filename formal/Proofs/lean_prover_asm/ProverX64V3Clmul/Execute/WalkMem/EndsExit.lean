@@ -631,7 +631,7 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : Glue.RowSetDropSpec 
     refine ⟨rfl, ⟨⟨s.hm, s.hs, s.ent, s.hc, s.pcs, s.rh, s.hk,
       D3.memFull hon hnil (fun x hx ↦ by cases hx), hrunAt, hent3, w240, hrs3, hlanes3, ?_, rfl⟩⟩,
       wr0, wr8, memFull_linksKept (D3.memFull hon hnil (fun x hx ↦ by cases hx)) acc.links,
-      fun v hv ↦ (acc.prog.2.symm.trans hv.2) ▸ hprog3, ⟨s.pcs, w40, hT.2.2.2.1⟩, hcnt, ?_⟩
+      fun v hv ↦ (acc.prog.2.symm.trans hv.2) ▸ hprog3, hT.2.2.2.1 ▸ w40, hcnt, ?_⟩
     · rw [rel.2, he, List.append_nil]
       exact hheld3
     · rw [rel.2, he, List.append_nil]

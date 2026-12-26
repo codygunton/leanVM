@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Next
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Blocks
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Model
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Counts
+public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Fp
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Ret
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Prep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Site
@@ -233,14 +234,14 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     have hdj3 : Disjoint ((hm.base w.1 ++ (h.hg.blocks yp.1.g ++ rest)) ++ buf) :=
       ⟨fun x hx ↦ (hs3.apart.2.2 x (hs3.live_of_lv hx)).2.1,
         pairwise_live hs3 (fun x hx ↦ hs3.live_of_lv hx) n2⟩
-    have hra : ∃ k, WordAt st3.data.dmem (c.ra + 40#64) 8 k ∧ c.plan.prog.size ≤ k := by
-      obtain ⟨k, hk, hle⟩ := hT.into.len
-      exact ⟨k, hk.of_agree fun i hi ↦ ((Quiet.runVec hL hso hsub (r := (c.ra, SegRun.runBytes))
-        List.mem_cons_self (Hints.inRange_off (o := 40) (n := 288) (by omega))).eq D3).1, hle⟩
+    have hra : WordAt st3.data.dmem (c.ra + 40#64) 8 c.plan.prog.size :=
+      hT.into.len.of_agree fun i hi ↦ ((Quiet.runVec hL hso hsub (r := (c.ra, SegRun.runBytes))
+        List.mem_cons_self (Hints.inRange_off (o := 40) (n := 288) (by omega))).eq D3).1
     exact
       { site := .inr rfl
         base := ⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso hsub D3 hT.base.saved, hs3⟩
-        pre := pre_of hpre hL hs3 hoff ⟨o1, hgo, o2, hra, o3, o4⟩ (List.pairwise_append.mp hdj3.2).1
+        pre := pre_of hpre hL hs3 hoff ⟨o1, hgo, o2, hra, dispatch_fp hP.prep hd, o3, o4⟩
+          (List.pairwise_append.mp hdj3.2).1
         off := hoff
         slots := ⟨it, slots_along hL hso hsub D3 hsl⟩
         cont := fun r hr' ↦ hP.cont r (Loops.cont hP.walk (body_of_ready hP.prep (d := some w)

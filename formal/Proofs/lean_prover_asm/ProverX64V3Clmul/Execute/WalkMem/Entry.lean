@@ -554,7 +554,8 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
   -- The slots.
   have hslots : Slots cE (entryLS σ x es tb hm0 hs ent hc pcs rh hk) (stepLimit x.2.1.steps) m'.dmem := by
     refine ⟨fun w hw ↦ ?_, ?_, ?_⟩
-    · simp only [slotWords, List.mem_cons, List.not_mem_nil, or_false] at hw
+    · replace hw := (List.mem_append.mp hw).resolve_right List.not_mem_nil
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only
       · exact sl w8 (by decide) (pt0 h2) (lt256 _)
@@ -620,7 +621,7 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
   refine ⟨hon, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨⟨P.rt.2.2.1, P.live, P.rt.1, P.table.1⟩, ?_, fun _ ↦ rfl, ?_, ?_,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun h0 ↦ memFull_emptyWords O.mem h0,
       hprog⟩,
-    ⟨rfl, rfl⟩, limitOk_stepLimit _, hpc.2, hfp.2, P.planWF, P.ins, P.counts, P.cnts, P.streamsLen⟩
+    ⟨rfl, rfl⟩, limitOk_stepLimit _, hpc.2, P.fpLt, P.planWF, P.ins, P.counts, P.cnts, P.streamsLen⟩
   · rw [rg rdi, load_eq (Env.base_eq h3) rfl hR.pc]
   · rw [rg rdx, hend]; rfl
   · rw [rg rcx, load_eq (Env.base_eq h3) rfl hR.steps]

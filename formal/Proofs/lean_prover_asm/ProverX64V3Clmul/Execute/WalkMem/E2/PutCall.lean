@@ -292,15 +292,15 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       exact h.on.errArgs hrsp hk hs hW0 hrdi (by omega) hrcx (by omega) (.inl (by omega))
         (wordE_leaf hnw hs (by omega) hvm), by rw [hrdx]; exact hlt⟩)
     (ret' := fun x' eb hm' m' ↦ x' = s.mem ∧ ∃ f pc, NewErrAt m'.dmem (c.slot P.eo) f pc eb ∧
-      (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x')
+      c.PcIs pc ∧ (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x')
     (Wc := InRange (c.slot P.eo) errBytes) (fun m' hQ ↦ ?_) (slotRes_ok h.on heo (hff true))
     (fun st hs ↦ .done _ (PutPostF.stop hs)) ?_
   · dsimp only at hQ
     rw [hrdi, hrsi] at hQ
-    obtain ⟨eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, f, pc, hnew, -, htag, hfr⟩ := hQ
-    exact ⟨s.mem, eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl, f, pc, hnew, htag,
-      hfr.1⟩
-  intro st2 hpc2 x' eb σ' hm' tb' hon hstep ⟨hx', f, pc, hnew, htag, hfr⟩ hfo hkeep hsv hfrm hs
+    obtain ⟨eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, f, pc, hnew, hpcw, htag, hfr⟩ := hQ
+    exact ⟨s.mem, eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl, f, pc, hnew,
+      h.on.pcIs_call hwf hm1 hw1 hff1 hpcw, htag, hfr.1⟩
+  intro st2 hpc2 x' eb σ' hm' tb' hon hstep ⟨hx', f, pc, hnew, hpcI, htag, hfr⟩ hfo hkeep hsv hfrm hs
   subst hx'
   have kl2 : KeepsLocals c hl m0 st2.data :=
     (h.keeps.trans hkeep).trans (keeps_call h.on heo (hff hl) (fun p hp ↦ hp) hfrm)
@@ -314,7 +314,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       · exact hD
     exact err_direct hpl (by omega) hput hpc2 hon hst2 kl2 (fresh_blocks hfr hfo) h.same.2.1
       h.same.2.2.1 (fun p hp hn ↦ (hfrm p hp hn).trans ((hs p (E3.not_leafW_ret hnw hp)).trans
-        (h.frame p hp hn))) hnew htag hwD hcD
+        (h.frame p hp hn))) hnew htag hpcI hwD hcD
   have hdir' : P.direct = false := by simpa using hdir
   have he144 : P.eo = 144 := h144.resolve_left hdir
   have hwf2 : (c.env st2.data [] [] 0).WFRo :=
@@ -349,7 +349,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       simp only [Bool.false_eq_true, ↓reduceIte] at hst
       obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
       exact (err_472 hpl hwSt hcSt hwE hcE hput hpc3 hon3 (hlift3 hst2) (kl2.trans kl3)
-        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag).mono
+        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag hpcI).mono
         fun _ h ↦ PutPostF.of_nDirect h hdir'
     · rw [he] at hst
       rw [htE]
@@ -357,7 +357,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       rw [hiSt] at hpc3
       obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leafE hon hm3 hst (by decide)
       exact (err_472E hpl hput hpc3 hon3 (hlift3 hst2) (kl2.trans kl3)
-        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag).mono
+        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag hpcI).mono
         fun _ h ↦ PutPostF.of_nDirect h hdir'
     · rw [hd] at hdir'; cases hdir'
 
@@ -474,7 +474,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     (ret' := fun x' eb hm' m' ↦
       (s1.mem.spread a v = .ok x' ∧ eb = [] ∧ WordAt m'.dmem (c.slot P.eo) 8 (2 ^ 64 - 1)) ∨
       (∃ fl, s1.mem.spread a v = .error fl ∧ ∃ f pc, NewErrAt m'.dmem (c.slot P.eo) f pc eb ∧
-        (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x'))
+        c.PcIs pc ∧ (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x'))
     (Wc := InRange (c.slot P.eo) errBytes) (fun m' hQ ↦ ?_) (slotRes_ok h.on heo (hff true))
     (fun st hs ↦ .done _ (PutPostF.stop hs)) ?_
   · dsimp only at hQ
@@ -486,10 +486,10 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
       exact ⟨x', [], hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, .inl ⟨rfl, rfl, hr⟩⟩
     | error fl =>
       rw [hsp] at hQ
-      obtain ⟨x', eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, f, pc, hnew, htag,
-        hfr⟩ := hQ
+      obtain ⟨x', eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, f, pc, hnew, hpcw,
+        htag, hfr⟩ := hQ
       exact ⟨x', eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9,
-        .inr ⟨fl, rfl, f, pc, hnew, htag, hfr⟩⟩
+        .inr ⟨fl, rfl, f, pc, hnew, h.on.pcIs_call hwf hm1 hw1 hff1 hpcw, htag, hfr⟩⟩
   intro st2 hpc2 x' eb σ' hm' tb' hon hstep hret hfo hkeep hsv hfrm hs
   have kl2 : KeepsLocals c hl m0 st2.data :=
     (h.keeps.trans hkeep).trans (keeps_call h.on heo (hff hl) (fun p hp ↦ hp) hfrm)
@@ -497,7 +497,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
   -- Direct tails: an error, the return's walk to the error exit.
   by_cases hdE : P.direct = true ∧ ∃ fl, s1.mem.spread a v = .error fl
   · obtain ⟨hdir, fl0, hfl0⟩ := hdE
-    rcases hret with ⟨hsp, -, -⟩ | ⟨fl, hsp, f, pc, hnew, htag, hfr⟩
+    rcases hret with ⟨hsp, -, -⟩ | ⟨fl, hsp, f, pc, hnew, hpcI, htag, hfr⟩
     · rw [hsp] at hfl0; cases hfl0
     · obtain ⟨-, ⟨lvD, hwD, hcD⟩⟩ : DirectWalks P := by
         rcases hT with ⟨hd, -⟩ | ⟨hd, -⟩ | ⟨-, -, -, hD⟩
@@ -506,7 +506,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         · exact hD
       exact err_direct hpl (by omega) (hput.trans hsp) hpc2 hon hst2 kl2 (fresh_blocks hfr hfo)
         h.same.2.1 h.same.2.2.1 (fun p hp hn ↦ (hfrm p hp hn).trans
-          ((hs p (E3.not_leafW_ret hnw hp)).trans (h.frame p hp hn))) hnew htag hwD hcD
+          ((hs p (E3.not_leafW_ret hnw hp)).trans (h.frame p hp hn))) hnew htag hpcI hwD hcD
   have hwf2 : (c.env st2.data [] [] 0).WFRo :=
     hon.env_wf (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
       fun _ _ _ _ _ _ hj _ ↦ by simp at hj
@@ -550,7 +550,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
       · exact cond_of hcs3 hc'
       · have := cond_of hcs3 hc'
         simpa [SBool.eval] using this
-    rcases hret with ⟨-, -, hok1⟩ | ⟨fl, hsp, f, pc, hnew, htag, hfr⟩
+    rcases hret with ⟨-, -, hok1⟩ | ⟨fl, hsp, f, pc, hnew, hpcI, htag, hfr⟩
     · rw [okAt_of_ok hok1] at hokF
       cases hokF
     · have hdir' : P.direct = false := by
@@ -568,7 +568,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         simp only [Bool.false_eq_true, ↓reduceIte] at hst
         obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
         exact (err_760 hpl hwE hcE (hput.trans hsp) hpc3 hon3 (hlift3 hst2) (kl2.trans kl3)
-          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag).mono
+          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag hpcI).mono
           fun _ h ↦ PutPostF.of_nDirect h hdir'
       · rw [he] at hst
         rw [htE]
@@ -576,7 +576,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         rw [hiE] at hpc3
         obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leafE hon hm3 hst (by decide)
         exact (err_760E hpl (hput.trans hsp) hpc3 hon3 (hlift3 hst2) (kl2.trans kl3)
-          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag).mono
+          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag hpcI).mono
           fun _ h ↦ PutPostF.of_nDirect h hdir'
       · rw [hd] at hdir'; cases hdir'
 

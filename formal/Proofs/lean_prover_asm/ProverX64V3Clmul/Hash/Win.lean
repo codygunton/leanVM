@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Hash.Ctx
 
 /-!
-# The links' `reserve_rehash`, x86v3clmul: windows
+# hashbrown's `reserve_rehash` copies, x86v3clmul: windows
 
 Every cut's regions are the five of `base5` (the frame, the header, the GOT slots, the pool) and
 windows into the tables (`born`). `LabG g`: the label regions' ghosts are their labels' addresses.
@@ -21,17 +21,19 @@ open ProverAsm.Runtime.HashTable ProverAsm.Statement.TranscriptTier
 
 @[expose] public section
 
+variable {C : Copy}
+
 /-- The label regions' ghosts: the GOT slots of `free` and `memmove`, the pool. -/
-def LabG [Kraken.Labels] (g : Nat → BitVec 64) : Prop :=
-  g 18 = gotAddr "free" ∧ g 19 = gotAddr "memmove" ∧ g 20 = poolAddr
+def LabG (C : Copy) [Kraken.Labels] (g : Nat → BitVec 64) : Prop :=
+  g 18 = gotAddr "free" ∧ g 19 = gotAddr "memmove" ∧ g 20 = poolAddr C
 
 /-- The base regions at the entry: the frame, the header, the GOT slots, the pool. -/
-def baseRegs [Kraken.Labels] (c : Ctx) : List Region :=
-  [(c.base, 120), (c.hdr, 32), (gotAddr "free", 8), (gotAddr "memmove", 8), (poolAddr, 16)]
+def baseRegs [Kraken.Labels] (c : Ctx C) : List Region :=
+  [(c.base, 120), (c.hdr, 32), (gotAddr "free", 8), (gotAddr "memmove", 8), (poolAddr C, 16)]
 
 /-- **A window** of `n` bytes at `b` in `d`: data memory, not wrapping, each byte outer memory or
 not data memory at the entry, apart from the base regions. -/
-structure Win [Kraken.Labels] (c : Ctx) (d : MachineData) (b : BitVec 64) (n : Nat) : Prop where
+structure Win [Kraken.Labels] (c : Ctx C) (d : MachineData) (b : BitVec 64) (n : Nat) : Prop where
   mapped : Mapped d.dmem b n
   noWrap : NoWrap b n
   born : ∀ i < n, Out c (b + BitVec.ofNat 64 i) ∨ c.m0.dmem.get? (b + BitVec.ofNat 64 i) = none
@@ -41,11 +43,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Kraken.Labels] {C : Copy} {c : Ctx C}
 
 /-- A cut's base regions at ghosts placing them. -/
 theorem base_regions {B : Cut2} {ws : List (Nat × Nat)} (hrs : B.rs = base5 ++ ws)
-    {g : Nat → BitVec 64} (h17 : g 17 = c.base) (h5 : g 5 = c.hdr) (hl : LabG g) {r : Nat}
+    {g : Nat → BitVec 64} (h17 : g 17 = c.base) (h5 : g 5 = c.hdr) (hl : LabG C g) {r : Nat}
     (hr : r < 5) : (B.regions g)[r]? = (baseRegs c)[r]? := by
   obtain ⟨h18, h19, h20⟩ := hl
   rw [Cut.regions_get, hrs, List.getElem?_append_left (by simp [base5]; omega)]
@@ -59,7 +61,7 @@ theorem base_regions {B : Cut2} {ws : List (Nat × Nat)} (hrs : B.rs = base5 ++ 
 /-- **A cut's windows are fresh**: each a `Win`, two of them apart unless both read-only. -/
 theorem fresh_win {d : MachineData} {B : Cut2} {ws : List (Nat × Nat)} (hrs : B.rs = base5 ++ ws)
     (hborn : ∀ r, 5 ≤ r → r < B.rs.length → r ∈ B.born) {g : Nat → BitVec 64}
-    (h17 : g 17 = c.base) (h5 : g 5 = c.hdr) (hl : LabG g)
+    (h17 : g 17 = c.base) (h5 : g 5 = c.hdr) (hl : LabG C g)
     (hwin : ∀ r b n, 5 ≤ r → (B.regions g)[r]? = some (b, n) → Win c d b n)
     (happ : ∀ r r2 b n b2 n2, 5 ≤ r → 5 ≤ r2 → r ≠ r2 → (B.regions g)[r]? = some (b, n) →
       (B.regions g)[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart b n b2 n2) :

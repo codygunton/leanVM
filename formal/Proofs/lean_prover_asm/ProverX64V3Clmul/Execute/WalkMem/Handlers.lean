@@ -64,7 +64,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
-open ProverX64V3Clmul.Hints (ExtendSpec LogMissSpec DlogSpec extendFrame logMissFrame dlogFrame)
+open ProverX64V3Clmul.Hints (ExtendAllocSpec LogMissSpec DlogSpec extendFrame logMissFrame dlogFrame)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase (MemHeapBaseSpec)
 open ProverX64V3Clmul.Execute.HeapBase (budget)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
@@ -79,7 +79,7 @@ below a call from the loop. A callee entered through its bridge has the stack it
 `Mem::conflict` (80), `Mem::spread` (352, its own callees there, `Mem::conflict` placed as
 `conflict`'s), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`), `bounded_dlog`
 (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
-`GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`). `F64::inv`
+`GPow::extend` is called below `MAX_INDEX` (`ExtendAllocSpec`; `extend_alloc_spec`). `F64::inv`
 (`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`, `Stream::pop`
 (the witness hints') with its frame (`popStack`). -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
@@ -97,7 +97,7 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   spread : ∃ k Ss, Placed ProverX64V3Clmul.Execute.MemSpread.code k ∧ Ss + 352 = S ∧
     MallocSpec rt Ss ∧ FreeSpec rt Ss ∧ MemGrowSpec rt Ss ∧
     GrowOneSpecFor u32GrowOneLabel 4 4 rt Ss ∧ ∃ Sc, Sc + 80 = Ss ∧ ExecErrorNewSpec rt Sc
-  extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendSpec rt Sx ∧ E2.Callee.ExtendStopSpec rt Sx
+  extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendAllocSpec rt Sx
   logMiss : ∃ Sl, Sl + logMissFrame = S ∧ LogMissSpec rt Sl
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
   heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh
@@ -130,8 +130,8 @@ theorem memSpread : MemSpreadSpec rt S := by
   exact Spread.mem_spread_spec hp hmal hfree hg (Conflict.memConflict_spec hpc he) hgo
 
 theorem memExtend : MemExtendSpec rt S := by
-  obtain ⟨Sx, rfl, hx, hs⟩ := C.extend
-  exact E2.Callee.memExtend_spec hx hs
+  obtain ⟨Sx, rfl, hx⟩ := C.extend
+  exact E2.Callee.memExtend_spec hx
 
 theorem memLogMiss : MemLogMissSpec rt S := by
   obtain ⟨Sl, rfl, hl⟩ := C.logMiss

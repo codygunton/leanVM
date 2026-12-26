@@ -151,10 +151,10 @@ theorem ext_step (hpl : Placed ExecuteMem.code k) (hX : MemExtendSpec c.rt c.S)
     (hnc : s1.mem.g.strides.size ≤ K / 64) (hrdx : reg st.data .rdx = BitVec.ofNat 64 K)
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 (K / 64)) :
     Eventually (step1 Host.exe) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
-  have hK32 : K < 2 ^ 32 := by unfold maxCells at hK; omega
   obtain ⟨hcw, hrdi, hrsi, hrbx⟩ := ext_leaf
   refine h.extend hpl (kr := [.r15]) (by decide) (fun _ hx ↦ absurd hx List.not_mem_nil) hcw hpc hX
-    hrdi hrsi (K := K) (by omega) hrdx (by rw [stride_eq]; exact hnc)
+    hrdi hrsi (K := K) (Nat.lt_of_lt_of_le hK ProverAsm.Model.Execute.maxCells_le_maxIndex) hrdx
+    (by rw [stride_eq]; exact hnc)
     (fun st hs ↦ .done _ (.inr hs)) fun st2 hpc2 s2 H2 hx hk2 hsv ↦ ?_
   have hbx : reg st2.data .rbx = BitVec.ofNat 64 K := (hsv .rbx _ rfl hrbx).trans hrdx
   have h15 : reg st2.data .r15 = BitVec.ofNat 64 (K / 64) := (hk2 .r15 (by simp)).trans hr15

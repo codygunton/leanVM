@@ -88,7 +88,7 @@ def ModeErr (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (mode : D
     (a2 a3 : Nat) (mA : Mem GPow) (st : MachineState) : Prop :=
   KeepsSlots c m0 st.data ∧ st.pc = Host.addrOf (k + 7658) ∧
     ∃ (s' : LS) (eb : List Region) (f : ProverAsm.Model.Execute.Fault),
-      On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧ SegRun.ErrAt st.data.dmem c.res eb ∧
+      On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ derefMode mA s0.r a2 a3 mode = .error f
 
 /-! ## The segments' obligations -/

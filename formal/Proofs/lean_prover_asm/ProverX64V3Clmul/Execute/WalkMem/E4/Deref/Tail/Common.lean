@@ -272,14 +272,11 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeafW (h : On c s L m) {a
     rcases hw' with h1 | h1
     · exact ⟨_, List.mem_cons_self, hmaxIn p h1⟩
     · exact ⟨_, List.mem_cons_of_mem _ (mem_blocks_page hpgi), cell_in_page hnwPg (hcellIn p h1)⟩
-  have hprog : ∀ p, InRange (c.ma + 728#64) 8 p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦
-    hag p (.inl ⟨_, List.mem_cons_self, Hints.inRange_sub (o := 728) (N := 8) (M := memBytes)
-        (by decide) hp⟩)
+  have hprog : ∀ p, c.MemKeep p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦
+    hag p (.inl ⟨_, List.mem_cons_self, hp.inMem⟩)
       (fun hc ↦ page_not_mem H.memHeld.disj
         ⟨_, List.mem_map.mpr ⟨_, List.mem_range.mpr hpgi, rfl⟩, cell_in_page hnwPg (hcellIn p hc)⟩
-        (Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp))
-      (SegWalk.not_both_off hnwM (o := 728) (k := 8) (o' := 760) (k' := 4) (by decide) (by decide)
-        (by decide) hp)
+        hp.inMem) (hp.not_max hnwM)
   have hon1 := On.of_mem h hrsp hdf1 hk1 hs (fun p hw' ↦ (hinW p hw').elim (fun hr ↦ .inl (retF p hr))
     fun h ↦ .inr (hInM p h)) hM hblk hprog
   have hstep1 := Step.of_mem h hk1 hs (fun p hw' ↦ (hinW p hw').elim

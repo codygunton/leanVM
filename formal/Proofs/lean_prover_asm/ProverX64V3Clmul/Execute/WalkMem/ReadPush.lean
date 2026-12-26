@@ -256,7 +256,8 @@ theorem On.push_leaf {m m' : MachineData} (h : On c s L m)
     · exact ⟨_, List.mem_cons_self, m40 h7⟩
     · exact ⟨_, List.mem_cons_of_mem _ hBm, hslotB hc⟩
   refine ⟨On.of_mem h hrsp' (hm.df.trans h.df) hk hs (fun p hw ↦ .inr (inMem p hw)) hfull rfl
-      fun p hp ↦ keepMa (o := 728) (len := 8) (by decide) (.inl (by decide)) p hp,
+      fun p hp ↦ hp.elim (keepMa (o := 728) (len := 8) (by decide) (.inl (by decide)) p)
+        fun hp ↦ keepMa (o := 764) (len := 4) (by decide) (.inl (by decide)) p hp.2,
     Step.of_mem h hk hs (fun p hw ↦ by
       obtain ⟨q, hq, hpq⟩ := inMem p hw
       exact ⟨q, inRegs hq, hpq⟩) rfl, hframe⟩

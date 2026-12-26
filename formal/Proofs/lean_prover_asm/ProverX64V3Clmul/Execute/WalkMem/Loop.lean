@@ -41,7 +41,7 @@ open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault HintLis
   walkEmits walkHead hintStep maxSteps emitOf PlanWF)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegRun (RunAt StreamAt runBytes walkResBytes ErrAt)
+open ProverX64V3Clmul.Execute.SegRun (RunAt StreamAt runBytes walkResBytes ErrAt ErrIs)
 
 @[expose] public section
 
@@ -58,6 +58,10 @@ def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
 head's test `steps == L` is the model's `MAX_STEPS ≤ steps`. -/
 def LimitOk (L steps : Nat) : Prop := maxSteps ≤ L ∧ steps ≤ L ∧ (steps < L → L = maxSteps)
 
+/-- A cell index is a `u32`. -/
+theorem u32_of_cell {n : Nat} (h : n < ProverAsm.Model.Execute.maxCells) : n < 2 ^ 32 :=
+  Nat.lt_trans h (Nat.pow_lt_pow_right (by decide) (by decide))
+
 /-- **The loop's invariant at its head** (`.LBB484_1`). -/
 structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
   on : On c s L m
@@ -66,7 +70,7 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   rel : Rel c a s
   lim : LimitOk L s.r.steps
   pcLt : s.r.pc < 2 ^ 32
-  fpLt : s.r.fp < 2 ^ 32
+  fpLt : s.r.fp < ProverAsm.Model.Execute.maxCells
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
@@ -75,14 +79,15 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   /-- The run has the plan's streams: with `PlanWF.streams`, a mark and a hint's stream number are in range. -/
   streams : c.plan.streams.size ≤ s.r.streams.size
 
-/-- **A pass from the head's state `s0`**: the head's tests passed. -/
+/-- **A pass from the head's state `s0`**: the head's tests passed, the pc's words in place. -/
 structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
+  pcAt : c.pc = some s0.r.pc
   rel : Rel c a s0
   head : walkHead c.plan s0.r = .ok false
   notReached : c.plan.reached c.stop s0.r = false
   lim : s0.r.steps < L ∧ L = maxSteps
   pcLt : s0.r.pc < c.plan.prog.size
-  fpLt : s0.r.fp < 2 ^ 32
+  fpLt : s0.r.fp < ProverAsm.Model.Execute.maxCells
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s0.mem s0.r
@@ -163,7 +168,8 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 5720) ∧
   ∃ s : LS, Pass c a L s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
-    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
+    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < ProverAsm.Model.Execute.maxCells ∧
+    WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
     CountsOk s.mem { s.r with steps := s0.r.steps + 1 } ∧
     (s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es) ∧ s.r.streams.size = s0.r.streams.size
 
@@ -184,11 +190,12 @@ def ExitSt (st : MachineState) : Prop :=
       (st.pc = Host.addrOf (k + 7390) ∧ b = true ∧ ∃ q n, c.stop = .at s.r.pc q n))
 
 /-- **At the error exit** (`.LBB484_1099`): the result an error owning `eb`, none of the loop's
-blocks, the model's walk failing. -/
+blocks, the model's walk failing with that error (`ErrIs`). -/
 def ErrSt (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 7658) ∧
   ∃ (s : LS) (eb : List Region), On c s L st.data ∧ Acc c a s eb st.data ∧
-    ErrAt st.data.dmem c.res eb ∧ (∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e) ∧
+    ErrAt st.data.dmem c.res eb ∧
+    (∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e ∧ ErrIs st.data.dmem c.res e) ∧
     ∀ b ∈ eb, b ∉ s.blocks
 
 /-- **Returned** from the walk, `WalkMemRet` holding. -/
@@ -204,7 +211,8 @@ end
 
 - `entry`: the prologue, from the walk's entry to the head, the context and start the entry's;
 - `head`: the head's tests: the halt or the stop (the write-back), the error exits, or a pass's
-  first state (the hint loop's body, or the dispatch where the pc has no hints);
+  first state (the hint loop's body, or the dispatch where the pc has no hints), its pc's words in
+  place (`Ctx.pc`);
 - `top`: the hint loop's body to the hint's handler;
 - `next`: the hint loop's next hint, or the dispatch;
 - `disp`: the dispatch to the op's handler;
@@ -217,8 +225,10 @@ structure Pieces [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Pr
       c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
       HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
   head : ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
-    Eventually (step1 Host.exe) (fun st ↦ ExitSt k c a L st ∨ ErrSt k c a L st ∨ AtStop st ∨
-      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a L s0 0 st ∨ DispSt k c a L s0 st)) st
+    Eventually (step1 Host.exe) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
+      ErrSt k (c.withPc none) a L st ∨ AtStop st ∨
+      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
+        DispSt k (c.withPc (some s0.r.pc)) a L s0 st)) st
   top : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → TopSt k c a L s0 i st →
     Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ AtStop st) st
   next : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → NextSt k c a L s0 i st →

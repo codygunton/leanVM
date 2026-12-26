@@ -55,7 +55,9 @@ open ProverX64V3Clmul.Execute.SegRun (RunAt StreamAt runBytes walkResBytes ErrAt
 /-! ## The call -/
 
 /-- **A call of `walk::<Mem>`**: the kit, the runtime and the callees' stack `S`, the entry state
-`m0`, the plan, its program, its layout `ph`, the stop. -/
+`m0`, the plan, its program, its layout `ph`, the stop; and the pc `pc` of the pass the loop is in,
+if its words are in place (`Ctx.pcWords`, `Held.pcAt`): `none` in the head's tests, which write
+them, `some` the pc from there to the pass's end. -/
 structure Ctx where
   K : MemWalkKit
   rt : Runtime
@@ -65,6 +67,7 @@ structure Ctx where
   prog : LeanIsaProgram
   ph : PlanHdr
   stop : Stop
+  pc : Option Nat
 
 namespace Ctx
 
@@ -101,6 +104,15 @@ def slot (o : Nat) : BitVec 64 := c.R + BitVec.ofNat 64 o
 `Vec<Lanes>`'s header. (The `Run` it writes only at the exits.) -/
 def fixedRegs : List Region :=
   [c.frameReg, (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)]
+
+/-- The call with the pass's pc's words `o`. -/
+def withPc (o : Option Nat) : Ctx := { c with pc := o }
+
+/-- **The pass's pc in the frame** (`20`, `80`, `u32`), which an error's call reads. -/
+def pcWords : List (Nat × Nat × Nat) :=
+  match c.pc with
+  | none => []
+  | some pc => [(20, 4, pc), (80, 4, pc)]
 
 end Ctx
 
@@ -150,7 +162,7 @@ def slotWords (c : Ctx) (s : LS) (L : Nat) : List (Nat × Nat × Nat) :=
     (1432, 8, s.hc.cap.toNat), (1376, 8, s.hc.ptr.toNat), (1456, 8, s.pcs),
     (1384, 8, 2 ^ 64 - 1), (1824, 8, c.ph.atp.toNat), (1816, 8, c.plan.prog.size),
     (1808, 8, c.ph.lists.toNat), (2120, 8, c.ph.streams.toNat), (1800, 8, c.ph.nStreams),
-    (2128, 8, L), (2088, 8, 2 ^ 60 - 1)]
+    (2128, 8, L), (2088, 8, 2 ^ 60 - 1)] ++ c.pcWords
 
 /-- The stop's tag word. -/
 def stopTag : Stop → Nat
@@ -185,10 +197,25 @@ def slotOffs : List (Nat × Nat) :=
     (992, 8), (1424, 8), (1440, 8), (1272, 8), (712, 8), (1432, 8), (1376, 8), (1456, 8),
     (1384, 8), (1824, 8), (1816, 8), (1808, 8), (2120, 8), (1800, 8), (2128, 8), (2088, 8)]
 
+/-- The pass's pc's words' (`Ctx.pcWords`'). -/
+def pcOffs : List (Nat × Nat) := [(20, 4), (80, 4)]
+
+/-- The offsets and sizes of `slotWords`: the pc's only in a pass. -/
+def Ctx.slotOffs (c : Ctx) : List (Nat × Nat) :=
+  WalkMem.slotOffs ++ if c.pc.isSome then pcOffs else []
+
+/-- A word of `c.slotOffs` is one of all the offsets. -/
+theorem Ctx.slotOffs_sub (c : Ctx) {w : Nat × Nat} (h : w ∈ c.slotOffs) :
+    w ∈ WalkMem.slotOffs ++ pcOffs := by
+  unfold Ctx.slotOffs at h
+  split at h
+  · exact h
+  · exact List.mem_append_left _ (by simpa using h)
+
 /-- The frame bytes of the fixed locals, the stop's, the saved registers and the rows: a handler
 leaves them. -/
 def slotBytes (c : Ctx) (p : BitVec 64) : Prop :=
-  (∃ w ∈ slotOffs, InRange (c.slot w.1) w.2 p) ∨
+  (∃ w ∈ c.slotOffs, InRange (c.slot w.1) w.2 p) ∨
     InRange (c.slot 1480) 4 p ∨ InRange (c.slot 1356) 4 p ∨ InRange (c.slot 1792) 8 p ∨
     InRange (c.slot 2112) 8 p ∨ InRange (c.slot 2104) 8 p ∨ InRange (c.slot 2632) 56 p
 
@@ -221,15 +248,15 @@ def hintLoopBytes (c : Ctx) (p : BitVec 64) : Prop :=
 /-! ## The objects -/
 
 /-- **The taken streams and bytecode counts**: stream `i` at `hs.ptr + 40 i` (`StreamAt`, its
-entries `K.Entries`, its name on the shared reads `StreamNameIn`), the counts' `pcs` words, at
-least one per op. -/
+entries `K.Entries`, its name on the shared reads `StreamNameIn`), the counts' `pcs` words,
+one per op. -/
 def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
   s.r.streams.size ≤ s.hs.cap.toNat ∧
     (∀ i (hi : i < s.r.streams.size),
       StreamAt d (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) s.r.streams[i] ∧
       c.K.Entries d (s.ent i) s.r.streams[i] ∧
       SegWalk.StreamNameIn c.K.reads d (s.hs.ptr + BitVec.ofNat 64 (40 * i))) ∧
-    s.pcs ≤ s.hc.cap.toNat ∧ c.plan.prog.size ≤ s.pcs ∧
+    s.pcs ≤ s.hc.cap.toNat ∧ s.pcs = c.plan.prog.size ∧
     ∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)
 
 /-- **The objects hold the loop's state `s`** in `d`: the `Mem` (`MemFullAt`), `fp` and
@@ -249,6 +276,8 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   places : RunTaken d c.ra
   shared : c.K.Shared d c.pl c.plan c.prog c.ph
   prog : WordAt d (c.ma + 728#64) 8 c.ph.program.toNat
+  /-- The pc a conflict reports, in a pass. -/
+  pcAt : ∀ pc, c.pc = some pc → WordAt d (c.ma + 764#64) 4 pc
   table : DlogTableAt s.σ d s.tb
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
@@ -327,6 +356,13 @@ them again). -/
 def KeepsSlots (c : Ctx) (m m' : MachineData) : Prop :=
   ∀ p, slotBytes c p → m'.dmem.get? p = m.dmem.get? p
 
+/-- **An error at the result that names its fault's variant and its pc**: `ErrAt` owning `eb`, the
+fault's tag `t` and, in a pass, the pass's pc at the words `ErrIs` reads. -/
+def ErrFor (c : Ctx) (d : DataMem) (eb : List Region) (t : Nat) : Prop :=
+  ErrAt d c.res eb ∧ ∀ q, c.pc = some q →
+    wordOf d (c.res + BitVec.ofNat 64 (8 * 3)) 8 % 2 ^ 32 = t ∧
+      wordOf d (c.res + BitVec.ofNat 64 (8 * 12)) 8 % 2 ^ 32 = q
+
 /-! ## The hint handlers -/
 
 /-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp + 40 i` in the plan's list
@@ -356,7 +392,8 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB484_26`, 242) with RSP `R`, the
 loop in a state `s'` whose model is `runHint`'s, the Keccak steps, the steps handed and the rows'
 headers kept; or at the error exit (`.LBB484_1099`, 7658) with the error, owning `eb`, written to
-the result and `runHint` failing; either way a `Step`, the locals kept. -/
+the result, its fault the model's and its pc the pass's (`ErrFor`), and `runHint` failing; either
+way a `Step`, the locals kept. -/
 def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Nat)
     (m : MachineData) (st : MachineState) : Prop :=
   (KeepsLocals c true m st.data ∧
@@ -364,7 +401,7 @@ def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Na
       runHint s.mem s.r h sid = .ok (s'.mem, s'.r) ∧ s'.ks = s.ks ∧ s'.es = s.es ∧
       s'.rh = s.rh ∧ s'.hk = s.hk) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
-      On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
+      On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
     AtStop st
 
@@ -438,7 +475,7 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
       st.pc = Host.addrOf (k + 126) ∧ HeadRegs c s'.r st.data ∧ s'.r.pc < 2 ^ 32 ∧
       s'.r.fp < 2 ^ 32 ∧ CountsIn s'.mem s'.r) ∨
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
-      On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
+      On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f))) ∨
     AtStop st
 

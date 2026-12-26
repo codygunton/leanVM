@@ -123,6 +123,7 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
     (hbaby : BabyBlocksPos)
     (hcs : ∀ q ∈ constRegs, Safe s.σ d (InRegions (s.hm.blocks s.mem)) q)
     (hprog : WordAt d' (c.ma + 728#64) 8 c.ph.program.toNat)
+    (hpcAt : ∀ pc, c.pc = some pc → WordAt d' (c.ma + 764#64) 4 pc)
     (hag : ∀ p, HeldReadsY c s p → d'.get? p = d.get? p) :
     Held c { s with σ := σ', mem := x', hm := hm', tb := tb' } d' := by
   -- The regions: the others and the `Mem`'s, before and after.
@@ -301,6 +302,7 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       places := runTaken_of_agree H.places fun p hp ↦ hag p (.inr (.inr (.inr (.inl hp))))
       shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
       prog := hprog
+      pcAt := hpcAt
       table := hM.table
       live := ?live
       mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
@@ -839,9 +841,13 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     H1.prog.of_agree fun i hi ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hkept (728 + i) (.inl ⟨by omega, by omega⟩)
-  have hheld := H1.of_call hk1 hM hown hls hnwOld hnewS hts hemp hbaby hcs hprog hag
+  have hpcAt : ∀ pc, c.pc = some pc → WordAt m'.dmem (c.ma + 764#64) 4 pc := fun pc hpc ↦
+    (H1.pcAt pc hpc).of_agree fun i hi ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hkept (764 + i) (.inr (.inr ⟨by omega, by omega⟩))
+  have hheld := H1.of_call hk1 hM hown hls hnwOld hnewS hts hemp hbaby hcs hprog hpcAt hag
   -- The fixed locals.
-  have hso8 : ∀ w ∈ slotOffs, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2688 := by decide
+  have hso8 : ∀ w ∈ slotOffs ++ pcOffs, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2688 := by decide
   have hslots : ∀ p, slotBytes c p → m'.dmem.get? p = m0.dmem.get? p := by
     intro p hp
     have hn0 : ¬ W0 p := fun hw ↦ (hW0 p hw).2.2 hp
@@ -853,7 +859,8 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       obtain ⟨a1, a2, a3, a4, a5⟩ := frameOk p hf
       exact (keep0 p a1 a2 a3 a4 hnS a5 hnc hn0).1
     rcases hp with ⟨w, hw, h1⟩ | h1 | h1 | h1 | h1 | h1 | h1
-    · exact slotK (hso8 w hw).1 (hso8 w hw).2 h1
+    · have hw := c.slotOffs_sub hw
+      exact slotK (hso8 w hw).1 (hso8 w hw).2 h1
     all_goals exact slotK (by decide) (by decide) h1
   -- The frame above `R` is kept but for the callee's own writes.
   have hframe : ∀ p, InRange c.R walkFrame p → ¬ Wc p → m'.dmem.get? p = m.dmem.get? p := by

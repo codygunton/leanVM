@@ -294,7 +294,7 @@ theorem jerr (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (wEr : run code jt [7658] i1 (errRetS true) = some lvr)
     (hEr : ((run code jt [7658] i1 (errRetS true)).getD []).all errRetLeaf = true)
     (hpc : st.pc = Host.addrOf (k + i)) {f : Fault}
-    (hrun : runOp c.plan s0.ks s0.mem s0.r op = .error f) :
+    (hrun : runOp c.plan s0.ks s0.mem s0.r op = .error f) (htf : 3 = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st := by
   set env1 := c.env st.data [] [] (Host.addrOf (k + i1)).toBitVec with henv1
   have hwf1 : env1.WFRo := hon.env_wf (by simp) (by simp) (by simp)
@@ -306,7 +306,7 @@ theorem jerr (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
       (by simp [slotWords]))).mono ?_
   rintro st' (⟨hpc3, kl, s', eb, hon3, hstep3, herrAt, hfresh, -⟩ | hst3)
   · exact .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (hk p hp),
-      .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon hst hstep3, herrAt, hfresh, hrun⟩)⟩
+      .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon hst hstep3, herrAt.congr htf, hfresh, hrun⟩)⟩
   · exact .inr hst3
 
 end

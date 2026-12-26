@@ -33,10 +33,11 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat}
 
 /-- **At the error exit** (7658) after an op entered at `m0` from `s0`: the fixed slots kept, the
 loop at some `s'`, a step from the entry handing out the error's blocks `eb`, none the loop's, and
-the error at the result. -/
-def ErrOut (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
+the error (its fault's tag `ft`, its pc the pass's) at the result. -/
+def ErrOut (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (ft : Nat)
+    (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 7658) ∧ KeepsSlots c m0 st.data ∧ ∃ (s' : LS) (eb : List Region),
-    On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧ ErrAt st.data.dmem c.res eb ∧
+    On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧ ErrFor c st.data.dmem eb ft ∧
     ∀ b ∈ eb, b ∉ s'.blocks
 
 /-! ## A runtime function's GOT slot as a walk's region -/
@@ -88,8 +89,8 @@ theorem collect_err (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     {f : Nat → Option UInt8} (hst : Step c s0 s ([(cb, 16)] ++ ee) m0 st.data)
     (hfresh : ∀ b ∈ ee, b ∉ s.blocks) (hcb : (cb, 16) ∉ ee)
     (hnew : NewErrAt st.data.dmem (c.slot 464) f pc ee)
-    (htag : WordAt st.data.dmem (c.slot 464 + 24#64) 4 6) :
-    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 st' ∨ AtStop st') st := by
+    (htag : WordAt st.data.dmem (c.slot 464 + 24#64) 4 6) (hpcI : c.PcIs pc) :
+    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 6 st' ∨ AtStop st') st := by
   have hon := hC.on
   have hnw := hon.frame_noWrap
   have hF : frameBytes = 2696 := rfl
@@ -213,7 +214,7 @@ theorem collect_err (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       rw [e2, c.slot_add, show 464 + 8 + i = 504 + (i - 32) by omega]
       rfl
   obtain ⟨hon3, kl3, hlift, herr⟩ := On.err_exit_scr hon2 hm3' hrsp3 (lim := [])
-    (by simpa using hww3) rfl hnew htag (by decide) hres3
+    (by simpa using hww3) rfl hnew htag (by decide) hpcI hres3
   exact ⟨hpc3, fun p hp ↦ (kl3 p (.inl hp)).trans ((kl2 p (.inl hp)).trans (hC.keeps p hp)),
     _, ee, hon3, hlift hst2, herr, hfresh⟩
 

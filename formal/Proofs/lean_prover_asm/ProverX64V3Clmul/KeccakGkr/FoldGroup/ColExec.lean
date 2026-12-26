@@ -80,6 +80,48 @@ def colEndOk (h lim : Nat) (lbl : Label) : Option (SState × Exit) → Bool
 def colOk (blk : List Directive) (h colsOff : Nat) (nibR : Reg64) (lim : Nat) (lbl : Label) : Bool :=
   colEndOk h lim lbl (exec blk (colS0 h colsOff nibR))
 
+/-- `colEndOk` but the accumulators: the check of a run's end, split off so that the accumulators' symbolic terms
+(about `4 · 400 000` nodes each) are compared one at a time (`colAccOk`), not all eight in one kernel check. -/
+def colBaseOk (h lim : Nat) (lbl : Label) : Option (SState × Exit) → Bool
+  | some (S, .cond c l) =>
+    l == lbl && c == cntCond h lim && S.mem.isEmpty &&
+    S.reg .rcx == some (.bin .add .W64 (.lit 64) (.reg .rcx)) &&
+    S.reg .rax == some (.bin .add .W64 (.lit 1536) (.reg .rax)) &&
+    allRegs.all (fun r ↦ r == .rcx || r == .rax || S.reg r == some (.reg r)) &&
+    S.vreg .mm0 == some (atomsL .mm0)
+  | _ => false
+
+/-- Accumulator `i`'s check of a run's end. -/
+def colAccOk (i : Nat) : Option (SState × Exit) → Bool
+  | some (S, .cond _ _) => S.vreg (accReg i) == some (colTwin i)
+  | _ => false
+
+/-- `colEndOk` from its parts. -/
+theorem colEndOk_of_parts {h lim : Nat} {lbl : Label} {r : Option (SState × Exit)}
+    (hb : colBaseOk h lim lbl r = true) (ha : ∀ i < 8, colAccOk i r = true) :
+    colEndOk h lim lbl r = true := by
+  match r, hb with
+  | some (S, .cond c l), hb =>
+    simp only [colBaseOk, colEndOk, Bool.and_eq_true] at hb ⊢
+    exact ⟨hb, List.all_eq_true.mpr fun i hi ↦ by simpa [colAccOk] using ha i (List.mem_range.mp hi)⟩
+
+/-- `colOk` from its parts: the run's end but the accumulators, and each accumulator. -/
+theorem colOk_of_parts {blk : List Directive} {h colsOff : Nat} {nibR : Reg64} {lim : Nat} {lbl : Label}
+    (hb : colBaseOk h lim lbl (exec blk (colS0 h colsOff nibR)) = true)
+    (a0 : colAccOk 0 (exec blk (colS0 h colsOff nibR)) = true)
+    (a1 : colAccOk 1 (exec blk (colS0 h colsOff nibR)) = true)
+    (a2 : colAccOk 2 (exec blk (colS0 h colsOff nibR)) = true)
+    (a3 : colAccOk 3 (exec blk (colS0 h colsOff nibR)) = true)
+    (a4 : colAccOk 4 (exec blk (colS0 h colsOff nibR)) = true)
+    (a5 : colAccOk 5 (exec blk (colS0 h colsOff nibR)) = true)
+    (a6 : colAccOk 6 (exec blk (colS0 h colsOff nibR)) = true)
+    (a7 : colAccOk 7 (exec blk (colS0 h colsOff nibR)) = true) :
+    colOk blk h colsOff nibR lim lbl = true :=
+  colEndOk_of_parts hb fun i hi ↦ by
+    match i, hi with
+    | 0, _ => exact a0 | 1, _ => exact a1 | 2, _ => exact a2 | 3, _ => exact a3
+    | 4, _ => exact a4 | 5, _ => exact a5 | 6, _ => exact a6 | 7, _ => exact a7
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.FoldGroup

@@ -44,7 +44,7 @@ open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt)
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutAt OutHdrs SlotAt mergedSeg mergeMems PredAt
-  ArgsAt SegRan SegRanFix cellAddr pageCells CellAt outsBlocks)
+  ArgsAt OutRowsRan SegRan SegRanFix cellAddr pageCells CellAt outsBlocks)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
 open ProverAsm.Commit.X64 (InRange.exists)
 
@@ -101,7 +101,7 @@ structure Merged [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n 
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
         InRange (slot ob i) outBytes q ∨ InRegions (obl i) q
-  held : OutsHeld c yp own ob obl gs.length d
+  held : OutsRan c yp p n own ob obl gs.length d
   own : (ob, outBytes * gs.length) ∈ own
   base : WordAt d (c.R + 24#64) 8 ob.toNat
   stop : WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat
@@ -493,7 +493,7 @@ theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k e
     refine ⟨s', gs, w, ob, obl, hM.run, hM.len, hM.le, hM.merged, hM.fits,
       hM.objs.step hL hso h.env.1 (fun r hr ↦ hso.live_of_lv (List.mem_append_left _ hr)) hS,
       hM.outs_agree fun i hi q hq ↦ ?_,
-      OutsHeld.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsRan.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ frameW_agree hso hW hs (heldW_le r hr) (hhw r hr))
         (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
           (by simp [objRegions]) (countsLen_in hi))) inOwn, hM.own,
@@ -669,6 +669,17 @@ theorem ran_first {d : DataMem} (hS : RanSegs c yp p n ob pg obl own d) {j : Nat
     exact .inl ⟨hsl, hnil ho⟩
   | some y => exact .inr (hhp y ho).2
 
+/-- **An output that is `Some` holds its walk's rows.** -/
+theorem ran_rows {d : DataMem} (hS : RanSegs c yp p n ob pg obl own d) {j : Nat}
+    (hj : j < segmentCount n c.threads) (hn : ¬ WordAt d (slot ob j) 8 (2 ^ 64 - 1)) :
+    OutRowsRan c.plan yp p (Pass.bs n c.threads) j (slot ob j) (obl j) d := by
+  obtain ⟨⟨r, -, hsl, -, -, -, -, -, hrows⟩, -⟩ := hS.2.2.2.2 j hj
+  cases ho : (segOut (segMachine c.plan) r).map (·.2) with
+  | none =>
+    rw [ho] at hsl
+    exact (hn hsl).elim
+  | some y => exact hrows y ho
+
 /-- **What directives 2131 to 2240 read, at `Ran`** (`InPre`). -/
 theorem ran_inPre (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
@@ -804,8 +815,12 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
         · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
           exact fa (o := 1744) (m := gpowBytes) (by decide) (by decide) i hi
         · exact inOwn _ hgs q hq
+      have hrows : OutsRan c yp p n own ob obl gs.length st'.data.dmem :=
+        ⟨hheld, fun i hi ↦ (ran_rows hS (hlen ▸ hi) (hall i (hlen ▸ hi))).keep fun q hq ↦ hq.elim
+          (fun hq ↦ hSt.safe q (hso.live_safe (lvO hob) (slot_sub hi hq)))
+          fun hq ↦ inOwn _ (hS.2.1 i (hlen ▸ hi)) q hq⟩
       refine ⟨s', gs, s', ob, obl, hrun, hlen, Nat.zero_le _, rfl, hF s' gs hrun,
-        hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hheld, hob, q24,
+        hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hrows, hob, q24,
         by rw [hlen]; exact q104, by rw [hlen]; exact q16⟩
       have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg).1
       obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hH, fx, fp, ctrl, tt, cp, nch, addr, hFx, hin⟩ := houts i g hg

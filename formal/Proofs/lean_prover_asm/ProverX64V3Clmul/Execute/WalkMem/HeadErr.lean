@@ -19,8 +19,8 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec ErrNewPost NewErrAt errBytes faultBytes
   execErrorNewLabel)
-open ProverX64V3Clmul.Execute.SegRun (ErrAt walkResBytes)
-open ProverAsm.Model.Execute (walk)
+open ProverX64V3Clmul.Execute.SegRun (ErrAt ErrIs walkResBytes)
+open ProverAsm.Model.Execute (walk ExecError)
 
 @[expose] public section
 
@@ -29,9 +29,10 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 /-- **A head's error**: from the loop's state `s` at `m0` (`HeadCore`), a walk's leaf at
 `ExecError::new`'s call, returning to `i`: `out` the slot `144` (RDI), the fault the slot `464`
 (RCX) whose tag `t` (not `5`) the leaf wrote, the program from the slot `40` (RSI), the leaf's
-other writes in `lim` (frame bytes or the `Mem`'s scratch, none `Held` reads, none a fixed local).
+other writes in `lim` (frame bytes or the `Mem`'s scratch, none `Held` reads, none a fixed local),
+EDX the pc of the model's error `e`, `t` its fault's tag.
 From `i` the walk `hw'` copies the error to the result and reaches the error exit. With the model's
-walk failing at `s`: `ErrSt`, or a stop. -/
+walk failing with `e` at `s`: `ErrSt`, or a stop. -/
 theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {s : LS} {m0 : MachineData} (H : HeadCore c a L s m0)
     {ex : List Region} {ro : List Nat} {i : Nat}
@@ -49,7 +50,10 @@ theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     (hw' : run ExecuteMem.code jt [7658] i (handlerS [] [] [] []) = some [⟨[], S', .at 7658⟩])
     (hleaf : copiesAt S'.mem 1 0 104 152 = true ∧ writesWithin S' [(1, 0, 104)] = true ∧
       S'.reg .rsp = some (.ptr 0 8))
-    (hfail : ∃ e, walk c.plan c.stop s.ks s.mem s.r = .error e) {n : Nat} :
+    {e : ExecError} (hfail : walk c.plan c.stop s.ks s.mem s.r = .error e) {vp : Sym}
+    (hrdx1 : S.reg .rdx = some vp)
+    (hvp : vp.eval (c.env m0 ex ro (Host.addrOf (k + i)).toBitVec) = BitVec.ofNat 64 e.pc)
+    (hpe : e.pc < 2 ^ 32) (hte : t = SegWalk.faultTag e.fault) {n : Nat} :
     Eventually (step1 Host.exe) (HeadGoal k c a L n) st1 := by
   have hon0 := H.on
   have hnw := hon0.frame_noWrap
@@ -155,15 +159,21 @@ theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
       (by have : frameBytes = 2696 := rfl; omega))).1
   have hstep3 := hstep2.then_fixed hon2 hk3 hs3 fun p hp ↦ ⟨_, hmemR, hres p hp⟩
-  obtain ⟨e, he⟩ := hfail
+  have hcp : ∀ j < errBytes, st3.data.dmem.get? (c.res + BitVec.ofNat 64 j) =
+      st2.data.dmem.get? (reg st1.data .rdi + BitVec.ofNat 64 j) := fun j hj ↦ by
+    have hc := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap j hj
+    rw [Nat.zero_add] at hc
+    rw [hc, hrdi, c.slot_add 144 j, Env.base_eq hb0₂]
+    rfl
   refine ⟨{ s with σ := σ', tb := tb' }, eb, hon2.of_res hrsp3' hdf3 hk3 (hs3.mono hres),
     H.acc.step hon0 hstep3,
-    ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) h5 fun j hj ↦ ?_, ⟨e, H.rel.1.symm.trans he⟩,
-    hfresh⟩
-  have hc := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap j hj
-  rw [Nat.zero_add] at hc
-  rw [hc, hrdi, c.slot_add 144 j, Env.base_eq hb0₂]
-  rfl
+    ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) h5 hcp,
+    ⟨e, H.rel.1.symm.trans hfail, ErrIs.of_copy hnew (by rw [hrdi]; exact htag2) hcp hte ?_⟩, hfresh⟩
+  -- EDX at the call, the error's pc.
+  show ((reg st1.data .rdx).setWidth 32).toNat = e.pc
+  rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hrdx1, hvp, BitVec.toNat_setWidth,
+    BitVec.toNat_ofNat]
+  omega
 
 end
 

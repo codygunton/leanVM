@@ -85,7 +85,8 @@ theorem base_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     obtain ⟨lv, hw2, hl2⟩ := bEr_ok
     refine (oom_exitAt hpl hS hbaby (oo := 464) (of := 1024) (by decide) (by decide)
       (.inl (by decide)) (by decide) bE_eq bE_leaf hw2 hl2 hD1.on hpc1
-      (prog_load (op := 72) (hD1.keep (by decide) (by decide) (by decide) hprM))).mono ?_
+      (prog_load (op := 72) (hD1.keep (by decide) (by decide) (by decide) hprM))
+      fun _ hm ↦ hD1.on.pcIs_dx hm bE_dx).mono ?_
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)
     · refine herr st' (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hD1.keeps p hp), .inr (.inr
         ⟨hpc', s', eb, .outOfMemory, hon', Step.trans h0 hD1.on hD1.step hstep', herrAt, hfresh,

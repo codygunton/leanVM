@@ -237,10 +237,13 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   res : Mapped m.dmem (reg m .rdi) walkResBytes
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
-  countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  countsLen : WordAt m.dmem (reg m .rcx + 40#64) 8 plan.prog.size
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `SegRunPre.fpLt`. Producer: `execute_once` past its test `main_frame < MAX_CELLS` (the run starts at
+  `fp = main_frame`), and `walk_fp`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
   pos : ∀ b ∈ bl, 0 < b.2
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + segRunFrame) ∧
     TableBlocksOffStack tb m (S + segRunFrame)
@@ -295,6 +298,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   objsMapped := hC.objsMapped
   countsLen := hC.countsLen
   streamsLen := hC.streamsLen
+  fpLt := hC.fpLt
   pos := hC.pos
   consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, hP.lookups l hl⟩, ⟨hI.frob, hP.errno⟩,
     hP.frob⟩, hI.vtable, hP.vtable, hI.constsOffTable⟩
