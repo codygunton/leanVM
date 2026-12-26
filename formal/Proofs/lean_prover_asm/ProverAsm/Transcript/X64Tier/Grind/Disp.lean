@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.Grind.Reserve
-public import ProverAsm.Transcript.X64Tier.Grind.DispatchProof
+public import ProverAsm.Transcript.X64Tier.Grind.DispatchCall
 public import ProverAsm.Witness.X64.Tramp.Run.Kit
 
 /-!
@@ -15,8 +15,8 @@ the join's cut (`joinW`) with window `n`'s first hit in `best`, which `find_firs
 `DispatchRt.trans`. `disp_step` is the
 window's dispatch, as `loop_spec` asks it.
 
-What the dispatch writes (`DispatchMem`, the lock's slots and `best`) is, off the workers' array,
-the frame, outer memory (`Out`) or memory unmapped at the entry (`disp_cover`). It writes no byte of
+What the dispatch writes (`DispatchMem`, the lock's slots and `best`) is the frame, outer memory
+(`Out`) or memory unmapped at the entry (`disp_cover`). It writes no byte of
 the tables, the state, its blocks, or the frame from `F` but those slots (`disp_keep`).
 -/
 
@@ -76,6 +76,11 @@ theorem rest_not_shared {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) :
   let ⟨r, hr, hin⟩ := hq
   (he.shared q h).1 ⟨r, List.mem_append_left _ hr, hin⟩
 
+/-- A byte of the stack, the tables, the state or its blocks is none of the pool's or its threads'. -/
+theorem rest_not_pool {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) : ¬PoolByte c q := fun h =>
+  let ⟨r, hr, hin⟩ := hq
+  (he.pool_off h).1 ⟨r, List.mem_append_left _ hr, hin⟩
+
 /-- A byte of the stack, the tables, the state or its blocks is in none of the entry's scratches. -/
 theorem rest_not_sc {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) :
     ¬InRegions (c.sc.regions c.T) q := fun h => he.scratch q h hq
@@ -121,7 +126,7 @@ theorem disp_keep {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : Machi
   · exact hlo hs
   · exact hown' ho
   · exact hnone hn
-  · exact rest_not_shared he hq (.inl (.inl (hrt.2.2.2.1 q hp)))
+  · exact rest_not_pool he hq (hp.elim (.of_later hrt) (.of_late hrt))
   · rcases hsc with h | h
     · exact rest_not_sc he hq (cell_sc hi h)
     · exact rest_not_sc he hq (line_src hrt hi h hown hmap)
@@ -172,14 +177,14 @@ section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
 
-/-- **A byte of the shared memory at a window cut**, but `IN_TASK` and the pool's memory, mapped
-at the entry, is as at the entry. -/
+/-- **A byte of the shared memory at a window cut**, but `IN_TASK` and the pool's and its threads' memory,
+mapped at the entry, is as at the entry. -/
 theorem shared_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH A P g st)
     (hdirty : ∀ a, InLim (A.envAt k g st.data) A.dirty a →
       InRange c.stk.1 c.stk.2 a ∨ InRange c.it 1 a) {q : BitVec 64}
     (hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q)
-    (hit : ¬InRange c.it 1 q) (hp : ¬PoolMem c.p c.wp c.T c.m0.dmem q)
+    (hit : ¬InRange c.it 1 q) (hp : ¬PoolByte c q)
     (hmap : (c.m0.dmem.get? q).isSome) : st.data.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨hreg, hown⟩ := he.shared q hg
   have hnone : ¬(c.m0.dmem.get? q).isNone := by
@@ -195,7 +200,7 @@ theorem shared_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
     · exact hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..),
         InRange.mono h (by show c.n - 672 ≤ c.n + 8; omega)⟩
     · exact hown h
-    · exact hp h.2.1
+    · exact hp h.2
     · rcases hs with hs | hs
       · exact hsc (cell_sc hi hs)
       · exact hsc ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
@@ -373,9 +378,9 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
       rwa [hb0] at this
   have E0 := dispatchPre_of_grindPre he
   have hitR : ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem c.it := he.itReads
-  -- Bytes of the shared memory but `IN_TASK` and the pool's are as at the entry.
+  -- Bytes of the shared memory but `IN_TASK`, the pool's and its threads' are as at the entry.
   have keepS : ∀ {q : BitVec 64}, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q →
-      ¬InRange c.it 1 q → ¬PoolMem c.p c.wp c.T c.m0.dmem q → (c.m0.dmem.get? q).isSome →
+      ¬InRange c.it 1 q → ¬PoolByte c q → (c.m0.dmem.get? q).isSome →
       st.data.dmem.get? q = c.m0.dmem.get? q := fun hg hit hp hmap => shared_keep he hA hdirty hg hit hp hmap
   have hvt40 : ∀ i < 8, InRange (addrOf grindVtableLabel) 48
       (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := fun i hi => by
@@ -450,40 +455,39 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
           rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]] at this
         rw [hrspF]; exact this
       vt := ⟨he.vt.1.of_agree fun i hi => keepS (.inr (.inr (.inl (hvt40 i hi)))) (vtNotIt (hvt40 i hi))
-          (by have hvp := he.vtPool (vtableCall + i) (by unfold vtableCall; omega); rwa [← addr_add] at hvp)
+          (by have hvp := he.pool_vt (vtableCall + i) (by unfold vtableCall; omega); rwa [← addr_add] at hvp)
           (he.vt.1.1 i hi),
         he.vt.2⟩
-      vtPool := fun i hi hp => he.vtPool i hi (hrt.2.2.2.1 _ hp)
+      vtPool := fun i hi hp => he.pool_vt i hi (.of_later hrt hp)
       tablesOff := by rw [hrspF]; exact E0.2.2.1
       shared := fun q hq => by
-        have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
-            InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q :=
-          hq.imp_left (Or.imp_left (hrt.2.2.2.1 q))
-        obtain ⟨hr0, ho0, ha0⟩ := E0.2.2.2 q h0
-        have hg := grindShared_of_reads he h0
-        have hmap : (c.m0.dmem.get? q).isSome := by
-          rcases h0 with h | h | h
-          · exact reads_mapped he h
-          · obtain ⟨j, hj, rfl⟩ := InRange.exists h
-            exact he.vt.1.1 j hj
-          · rw [eq_of_inRange1 h]
-            have := he.inTask.1 0 (by decide)
-            rwa [BitVec.add_zero] at this
-        refine ⟨fun ⟨r, hr, hin⟩ => ?_, shared_rt he hg hmap hrt (by simp), by rwa [hrspF]⟩
+        obtain ⟨hoff, hmap⟩ : (¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) ∧
+            (c.m0.dmem.get? q).isSome := by
+          rcases hq with h | h
+          · exact reads_shared he hrt h
+          · refine ⟨he.shared q (grindShared_of_reads he (.inr h)), ?_⟩
+            rcases h with h | h
+            · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+              exact he.vt.1.1 j hj
+            · rw [eq_of_inRange1 h]
+              have := he.inTask.1 0 (by decide)
+              rwa [BitVec.add_zero] at this
+        refine ⟨fun ⟨r, hr, hin⟩ => ?_, shared_rt hoff hmap hrt (by simp),
+          fun ha => hoff.1 ⟨_, List.mem_append_left _ (List.mem_cons_self ..), areaF q ha⟩⟩
         rcases List.mem_append.mp hr with hr | hr
         · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
           rcases List.mem_cons.mp hr with rfl | hr
-          · exact hr0 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_self ..⟩), hin⟩
+          · exact hoff.1 ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_self ..⟩), hin⟩
           · rw [List.mem_singleton.mp hr] at hin
-            obtain ⟨r', hr', hin'⟩ := line_src hrt (List.mem_range.mp hi) hin ho0 hmap
-            exact hr0 ⟨r', List.mem_append_left _ hr', hin'⟩
-        · exact hr0 ⟨r, List.mem_append_right _ hr, hin⟩
+            obtain ⟨r', hr', hin'⟩ := line_src hrt (List.mem_range.mp hi) hin hoff.2 hmap
+            exact hoff.1 ⟨r', List.mem_append_right _ hr', hin'⟩
+        · exact hoff.1 ⟨r, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr)), hin⟩
       off := fun q hq => by
         obtain ⟨hreg, hown0, hmap⟩ := offReg q hq
         refine ⟨⟨(rest_rt he hreg hown0 hrt hmap fun ⟨_, h, _⟩ => by cases h).1, fun l hl j hj hin => ?_,
           fun i hi hs => hs.elim (fun h => rest_not_sc he hreg (cell_sc hi h))
             (fun h => rest_not_sc he hreg (line_src hrt hi h hown0 hmap))⟩,
-          fun hp => rest_not_shared he hreg (.inl (.inl (hrt.2.2.2.1 q hp))), fun hs => ?_,
+          fun hp => rest_not_pool he hreg (.of_later hrt hp), fun hs => ?_,
           fun h => rest_not_shared he hreg (.inr (.inr (.inr (.inr h)))),
           fun h => rest_not_shared he hreg (.inl (.inr (.inr (.inr h))))⟩
         · have e := eq_of_inRange1 hin
@@ -496,7 +500,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
           · exact rest_not_shared he hreg (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
           · exact rest_not_shared he hreg (.inr (.inl h)) }
 
-/-- **What the dispatch writes** off the workers' array (`DispatchMem`, the lock's slots and
+/-- **What the dispatch writes** (`DispatchMem`, the lock's slots and
 `best`) is the frame's first `672` bytes, outer memory or memory unmapped at the entry. -/
 theorem disp_cover {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
@@ -504,8 +508,7 @@ theorem disp_cover {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st.data)
     {a : BitVec 64}
     (hw : DispatchMem (dispatchStack c.S) σ' c.p c.wp c.T (scOf c lines') st.data a ∨
-      dispatchFrameW (rspOf st.data) a)
-    (hna : ¬InRange c.wp (workerBytes * c.T) a) :
+      dispatchFrameW (rspOf st.data) a) :
     InRange (rspOf c.m0 - BitVec.ofNat 64 672) 672 a ∨ Out c a ∨ Unm c.m0 a := by
   obtain ⟨-, -, hrspF⟩ := win_frame he hA rfl rfl
   have h2 := hA.p.2
@@ -528,7 +531,7 @@ theorem disp_cover {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
       rw [h] at this
       cases this
   have hown : σ'.own a → Out c a ∨ Unm c.m0 a := fun ho => by
-    rcases hrt.2.2.2.2.2.2 a ho with h | h | ⟨r, hr, h⟩
+    rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
     · exact .inl (.inr (.inl h))
     · exact .inr h
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (List.mem_append.mp hr |>.resolve_left (by simp))
@@ -542,7 +545,7 @@ theorem disp_cover {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     · refine .inr (.inl (.inl ((DispCall.inRange_toNat _ hsT (by omega)).mpr ⟨by omega, by omega⟩)))
   · exact .inr (hown ho)
   · exact .inr (.inr (hunm hn))
-  · exact .inr (.inl (.inr (.inr (.inl ⟨h2, hrt.2.2.2.1 a hp, hna⟩))))
+  · exact .inr (.inl (.inr (.inr (.inl ⟨h2, hp.elim (.of_later hrt) (.of_late hrt)⟩))))
   · rcases hsc with h | h
     · exact .inr (.inl (.inr (.inr (.inr (.inl (.inl ⟨i, hi, .inl h⟩))))))
     · rcases hrt.2.2.2.2.1 i hi a h with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, -⟩
@@ -618,7 +621,7 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
       (posOf c.sponge) Whir.queryGrindingBits (512 * n) st st') :
     At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st' := by
   obtain ⟨hpc, hrsp, hr15, hr14, hrbp, hdf', -, ⟨cs, ρ, hti, hre, hbest⟩, ⟨σ'', lines'', hrt2⟩, hkept,
-    hso, harr, -⟩ := hpost
+    hframe, -⟩ := hpost
   obtain ⟨⟨hfs, -, htm, hpos30, h34, hn, h32, h33, hno, hold, -⟩, -⟩ := hA.p
   obtain ⟨hb0, hFo, hrspF⟩ := win_frame he hA rfl rfl
   have hb0' : (joinW.envAt k g st'.data).base 0 = g 17 := hb0
@@ -628,30 +631,25 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
   have hb := base_toNat he
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
-  -- What the dispatch writes, off the workers' array.
+  -- What the dispatch writes.
   let W : BitVec 64 → Prop := fun q =>
-    (DispatchMem (dispatchStack c.S) σ' c.p c.wp c.T (scOf c lines') st.data q ∨
-      dispatchFrameW (rspOf st.data) q) ∧ ¬InRange c.wp (workerBytes * c.T) q
-  have hframe : SameOutside st.data.dmem st'.data.dmem W := fun q hq => by
-    by_cases ha : InRange c.wp (workerBytes * c.T) q
-    · exact harr q ha
-    · exact hso q fun hw => hq ⟨hw, ha⟩
+    DispatchMem (dispatchStack c.S) σ' c.p c.wp c.T (scOf c lines') st.data q ∨ dispatchFrameW (rspOf st.data) q
   -- A frame byte from `F` off the lock's slots and `best`, as at the dispatch.
   have keepF : ∀ o, o < 672 → ¬(12 ≤ o ∧ o < 24) → ¬(80 ≤ o ∧ o < 88) →
       ¬W (Fd c + BitVec.ofNat 64 o) := fun o ho h1 h2 hw => by
     obtain ⟨hreg, hown, hmap, -, -⟩ := frame_byte he hrspF ho
-    exact disp_keep' he hA hrt hreg hown hmap (.inr ⟨o, ho, rfl, h1, h2⟩) hw.1
+    exact disp_keep' he hA hrt hreg hown hmap (.inr ⟨o, ho, rfl, h1, h2⟩) hw
   -- A byte of the tables, the state or its blocks, not the runtime's, mapped, as at the dispatch.
   have keepR : ∀ q, InRegions (c.stk :: c.rest) q → ¬InRange c.stk.1 c.stk.2 q → ¬c.σ.own q →
       (c.m0.dmem.get? q).isSome → ¬W q := fun q hreg hns hown hmap hw =>
-    disp_keep' he hA hrt hreg hown hmap (.inl hns) hw.1
+    disp_keep' he hA hrt hreg hown hmap (.inl hns) hw
   refine hA.ofPiece hpc rfl rfl rfl (fun _ h => h) (fun _ h => h) hkept hframe
-    (fun a ⟨hw, hna⟩ => ?_) (fun p hp => ?_) (fun w hw => ⟨List.mem_append_left _ hw,
+    (fun a hw => ?_) (fun p hp => ?_) (fun w hw => ⟨List.mem_append_left _ hw,
       winWords_eval w hw, fun i hi hW => ?_⟩) (fun p hp => by
         simp only [joinW, disp, List.mem_singleton] at hp ⊢; subst hp; rfl)
     (fun q hq => by cases hq) (fun q hq => by cases hq) rfl ⟨⟨?_, hdf', ?_, ?_, ?_, hn, ?_, ?_, hno, ?_, ?_⟩, ?_⟩
   · -- The dispatch's writes: the frame, outer memory or unmapped at the entry.
-    rcases disp_cover he hA hrt hw hna with h | h
+    rcases disp_cover he hA hrt hw with h | h
     · have := (DispCall.inRange_toNat 672 hb (by omega)).mp h
       refine .inl ⟨(0, 0, 672), List.mem_cons_self .., g 17, 680, rfl, ?_, ?_⟩ <;> dsimp only <;>
         rw [hg17, hb] <;> omega
@@ -701,7 +699,7 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     exact (hframe q (keepR q ⟨b, old_rest hb', hin⟩ hns hown hmap)).trans (hold q ⟨b, hb', hin⟩)
   · -- The runtime: the windows so far, then this one.
     refine ⟨σ'', lines'', ?_⟩
-    have h := hrt.trans hrt2 hA.kept ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
+    have h := hrt.trans hrt2 (Kept.off hA.kept) ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
     rwa [List.nil_append] at h
   · -- `best`: `find_first`'s word, the window's first hit.
     rw [findFirst_deterministic _ hti hre (by decide), hrspF] at hbest
@@ -710,14 +708,14 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **The window's dispatch in the loop** (`loop_spec`'s `kD`): from `disp` with two threads or
 more, `DispatchSpec` from `disp_pre`, to the join (`join_at`) or a stop entry. -/
-theorem disp_step (hDS : DispatchSpec k c.rt c.S c.cell) (htb : c.sc.tbs 0 = c.tb)
+theorem disp_step (hDS : DispatchSpec k c.rt c.S c.cell c.sc.off) (htb : c.sc.tbs 0 = c.tb)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st) {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2
-  exact (hDS _ _ _ _ _ _ _ _ _ _ _ (disp_pre he htb hA hrt)).bind fun st' h =>
+  exact (hDS _ _ _ _ (scOf c lines') _ _ _ _ _ _ rfl (disp_pre he htb hA hrt)).bind fun st' h =>
     h.elim (fun hpost => kN g st' (join_at he hA hrt hpost)) fun hs => .done _ (hstop st' hs)
 
 end

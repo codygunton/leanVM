@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchLock
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchCall
+public import ProverAsm.Transcript.X64Tier.Grind.DispatchDrain
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchJoin
 import ProverAsm.Heavy
 import ProverAsm.Runtime.DispatchRt
@@ -36,10 +37,10 @@ open ProverAsm.Statement.Commit.X64 (Scratches DispatchMem DispatchRt)
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 open ProverX64V3Clmul.Runtime (inRange_add Parkers Woken parkerOf_congr once_congr mul24_lt RtAt.of_same
   PoolAt.bytes PoolAt.array PoolAt.parkerMapped PoolAt.staticMapped PoolAt.noPanic TopologyAt.mapped
-  TopologyAt.of_agree JoinAt JoinAt.of_lock JoinAt.of_agree PoolAt.of_join PubOff JoinOff poolEntry
+  TopologyAt.of_agree JoinAt JoinAt.of_lock JoinAt.of_agree PoolAt.of_join PubOff JoinOff
   addr_of_sub' poolMem_congr worker_inRange not_inRange_of_apart WakeOk.of_agree Statics)
 open ProverX64V3Clmul.Runtime.WakeLoop (wakeSt slot_wakeSt)
-open DispCall (inRange_toNat inArea wakeSt_iff frame_in toNat_addN toNat_subN rebase tlsScratch_rebase)
+open DispCall (inRange_toNat inArea wakeSt_iff frame_in toNat_addN toNat_subN)
 
 @[expose] public section
 
@@ -150,8 +151,8 @@ contract with a stack of `S ≥ grindClaimStack` bytes and the futex wake's on `
 reaches directive 259 with `DispatchPost`, or a stop entry. -/
 theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree rt S cell off)
     (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S) (hwake : FutexWakeSpec S) :
-    DispatchSpec k rt S cell := by
-  intro σ T p wp sc it tmpl pos bits w st h
+    DispatchSpec k rt S cell off := by
+  rintro σ T p wp sc it tmpl pos bits w st rfl h
   set F := rspOf st.data with hF
   set d0 := st.data.dmem with hd0
   have PP := h.pool
@@ -240,12 +241,12 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     exact keep01 q h12 fun h' ↦ hPM ⟨h.two, .inl h'⟩
   -- 4. `drain` on the window's job.
   obtain ⟨w0, hw0, hlt⟩ := h.ready.1.2.2.1
-  have hpre := DispCall.drain_pre h off hw0 hlt hrsp3 hrdi (hdf3.trans hdf2) hk03 hs03
+  have hpre := DispCall.drain_pre h hw0 hlt hrsp3 hrdi (hdf3.trans hdf2) hk03 hs03
     (hPw (by decide) hl1.data) (hPw (by decide) hl1.vt) (hPw (by decide) hl1.tasks)
     (hPw (by decide) hl1.counter)
   refine Eventually.bind (grind_drain hd hcl hS (DispCall.best_align h) (DispCall.cell_notJ h)
-    (σ := σ) (tbs := rebase sc off) (lines := sc.lines)
-    (fun i hi ↦ by rw [DispCall.scratchCell_rebase]; exact h.ready.2 i hi) d3 hpre) fun st4 h4 ↦ ?_
+    (σ := σ) (tbs := sc.tbs) (lines := sc.lines)
+    h.ready.2.1 d3 hpre) fun st4 h4 ↦ ?_
   rcases h4 with ⟨hpc4, hrsp4, hpost⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
@@ -418,9 +419,8 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     hr.imp_right (Or.imp_left (none03 q))
   -- The scratches' cells are none of the `Pool`'s bytes.
   have htls5 : TlsScratch σ' T sc.tbs sc.off lines' d5 := by
-    have ht := (tlsScratch_rebase sc off lines' d4).mp htls4
     intro i hi
-    obtain ⟨hsa, hl, hdj, ho⟩ := ht i hi
+    obtain ⟨hsa, hl, hdj, ho⟩ := htls4 i hi
     exact ⟨hsa.of_sameOutside hk45 hs45 fun j hj _ hp' ↦ cell_notPool h hi (inRange_add (by decide) hj) hp',
       hl, hdj, ho⟩
   refine ⟨hpc5, hrsp5, hr15_5.trans ((hsave .r15 rfl).trans ((hv .r15 (by simp [Wake.keep])).trans h.r15)),

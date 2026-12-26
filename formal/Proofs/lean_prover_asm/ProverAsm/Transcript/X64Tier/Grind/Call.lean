@@ -88,6 +88,14 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   vtRo : RodataSafe c.σ c.p c.wp c.T c.m0.dmem (vtableRegions (dispatchVtables grindVtables))
   shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q →
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
+  workers : ∀ q, WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q →
+    ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
+  start : StartReady c.σ c.T c.sc.tbs c.m0.dmem
+  threadTls : 2 ≤ c.T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q →
+    ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q ∧ GotApart q 1
+  lateVt : 2 ≤ c.T → ∀ q, LateMem c.σ c.T c.sc.tbs q →
+    ¬InRegions (vtableRegions (dispatchVtables grindVtables) ++ [(addrOf inTaskTlsIndexLabel, 16)]) q
+  lateIt : 2 ≤ c.T → ¬LateMem c.σ c.T c.sc.tbs c.it
 
 namespace Entry
 
@@ -98,16 +106,17 @@ theorem vtPool {c : Call} (he : Entry c) :
     ∀ i < 48, ¬PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i) :=
   fun i hi ↦ ((he.vtRo _ (List.mem_singleton_self _)).2 i hi).2
 
-/-- `GrindPre` gives the entry's facts. -/
+/-- `GrindPre` gives the entry's facts, `tb` the dispatcher's block of thread-local storage. -/
 theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T : Nat}
     {p wp : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
     {openings : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
-    (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
+    (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ := by
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, htg, hgr, hnp,
-    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩ := hpre
+    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh, hstart, hwid, hlate⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
-    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩
+    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp,
+    fun q h ↦ hsh q (.inl h), fun q h ↦ hsh q (.inr h), hstart, hwid, hlate, fun h2 ↦ htb ▸ (hready.2.2.2 h2).1⟩
 
 variable {c : Call} (he : Entry c)
 include he
@@ -208,14 +217,96 @@ theorem old_rest [Kraken.Labels] {c : Call} {b : Region} (hb : b ∈ c.old) : b 
   List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
     (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))
 
+/-! ## The memory of the pool and its threads -/
+
+/-- **A byte of the pool's memory or of what its threads write** at their start or while they wait (`LateMem`), at the
+entry: what a dispatch may write of theirs. -/
+abbrev PoolByte [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+  PoolMem c.p c.wp c.T c.m0.dmem q ∨ 2 ≤ c.T ∧ LateMem c.σ c.T c.sc.tbs q
+
+section
+variable [Kraken.Labels] {c : Call} {q : BitVec 64}
+
+/-- A byte of a thread's record. -/
+theorem PoolByte.of_record {i : Nat} (h0 : 0 < i) (hi : i < c.T) (h : InRange (c.σ.thr i) threadBytes q) :
+    PoolByte c q := .inr ⟨by omega, .inl (.inl ⟨i, h0, hi, .inl h⟩)⟩
+
+section
+variable {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+  (hrt : Commit.X64.DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+include hrt
+
+/-- The threads after calls that dispatch are the entry's. -/
+theorem disp_threads : SameThreads c.σ σ' := hrt.2.2.2.2.2.2.2
+
+/-- What the runtime owns after calls that dispatch: what it owned, the unmapped, the blocks they may hand back, the
+scratches' old lines. -/
+theorem disp_owns {q : BitVec 64} (h : σ'.own q) : c.σ.own q ∨ (c.m0.dmem.get? q).isNone ∨
+    Commit.X64.InRegions (f ++ c.sc.blocks c.T) q := hrt.2.2.2.2.2.2.1 q h
+
+/-- **The pool's memory after calls that dispatch**: a worker that started since adds its record. -/
+theorem PoolByte.of_later (h : PoolMem c.p c.wp c.T d.dmem q) : PoolByte c q :=
+  (hrt.2.2.2.1 q h).elim .inl fun ⟨_, h0, hi, h⟩ ↦ .of_record h0 hi h
+
+/-- What the threads write after calls that dispatch is what they write at the entry. -/
+theorem PoolByte.of_late (h : 2 ≤ c.T ∧ LateMem σ' c.T c.sc.tbs q) : PoolByte c q := by
+  refine .inr ⟨h.1, ?_⟩
+  have h' := h.2
+  unfold LateMem StartMem at h' ⊢
+  rwa [(disp_threads hrt).2] at h'
+
+end
+
+variable (he : Entry c)
+include he
+
+/-- **The pool's and its threads' bytes** are none of the call's stack, tables, state, blocks and scratches, and not
+the runtime's. -/
+theorem Entry.pool_off (h : PoolByte c q) :
+    ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q := by
+  rcases h with h | ⟨h2, h | ⟨i, -, hi, h⟩⟩
+  · exact he.shared q (.inl (.inl h))
+  · exact he.workers q (.inr ⟨h2, .inl h⟩)
+  · exact he.workers q (.inl ⟨i, hi, .inr h⟩)
+
+/-- They are data memory at the entry. -/
+theorem Entry.pool_mapped (h : PoolByte c q) : (c.m0.dmem.get? q).isSome := by
+  rcases h with h | ⟨h2, h | ⟨i, -, hi, h⟩⟩
+  · exact (he.poolPre h.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q h
+  · exact (he.start h2).1 q (.inl h)
+  · exact ((he.ready.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl h)).1
+
+/-- They are off the statics a dispatch reads, the dispatcher's `WORKER_ID` and `GLOBAL_PANIC_COUNT`. -/
+theorem Entry.pool_statics (h : PoolByte c q) :
+    ¬DispatchStatics c.cell q ∧ ¬InRange (addrOf globalPanicCountLabel) 8 q :=
+  h.elim (fun h ↦ (he.poolPre h.1).statics q h) fun ⟨h2, h⟩ ↦ (he.ready.2.2.1 h2 q h).2.2
+
+/-- `IN_TASK` is none of them. -/
+theorem Entry.pool_it : ¬PoolByte c c.it :=
+  fun h ↦ h.elim (fun h ↦ (he.poolPre h.1).itApart h) fun ⟨h2, h⟩ ↦ he.lateIt h2 h
+
+/-- The closure's vtable's 48 bytes are none of them. -/
+theorem Entry.pool_vt : ∀ i < 48, ¬PoolByte c (addrOf grindVtableLabel + BitVec.ofNat 64 i) :=
+  fun i hi h ↦ h.elim (he.vtPool i hi) fun ⟨h2, h⟩ ↦ he.lateVt h2 _ h
+    ⟨(addrOf grindVtableLabel, 48), List.mem_append_left _ (List.mem_singleton_self _), inRange_add _ hi⟩
+
+/-- **The threads' own words** (`ThreadWord`) are off the call's memory and the runtime's too. -/
+theorem Entry.threadWord_off {i : Nat} (hi : i < c.T) (h : ThreadWord c.sc.tbs i q) :
+    ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q := by
+  rcases h with h | ⟨h0, l, hl, h⟩
+  · exact he.workers q (.inl ⟨i, hi, .inr h⟩)
+  · exact he.workers q (.inr ⟨by omega, .inl (.inl ⟨i, h0, hi, .inr ⟨l, hl, h⟩⟩)⟩)
+
+end
+
 /-! ## The outer memory -/
 
 /-- **What a run may write besides `grind`'s frame**: the stack below the frame, the runtime's
-memory, the pool's but the workers' array (with two threads or more: with one the code never
-dispatches), the workers' scratches and what they regrow into, and the proof's old block. -/
+memory, the pool's and its threads' (`PoolByte`; with two threads or more: with one the code never dispatches), the
+workers' scratches and what they regrow into, and the proof's old block. -/
 def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
   InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨
-    (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q ∧ ¬InRange c.wp (workerBytes * c.T) q) ∨
+    (2 ≤ c.T ∧ PoolByte c q) ∨
     ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
 
 /-- **The proof's old block as at the entry**: `Out` lets the proof's growth write it; nothing
@@ -257,8 +348,7 @@ theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hlow h
   · exact hown h
-  · exact (he.shared q (.inl (.inl h.2.1))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
-      hreg.choose_spec.2⟩ |>.elim
+  · exact (he.pool_off h.2).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1, hreg.choose_spec.2⟩
   · exact he.not_scratch hreg hi hs
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h
@@ -295,7 +385,7 @@ theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 6
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hstk (InRange.mono h (by show c.n - 672 ≤ c.n + 8; omega))
   · exact hown h
-  · exact (he.shared q (.inl (.inl h.2.1))).1 hin'
+  · exact (he.pool_off h.2).1 hin'
   · exact he.not_scratch hreg hi hs
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h

@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Grind.Entry
 public import ProverX64V3Clmul.Mle.FillTab.Exec
 public import ProverAsm.Runtime.DispatchRt
@@ -284,7 +285,7 @@ theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   ⟨fun hs => he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
       ⟨_, List.mem_cons_self .., hs⟩,
-    ((he.ready.1.2.2.2.1 i hi).2.2.2 q h).1⟩
+    ((he.ready.1.2.2.2.1 i hi).2.2.2.1 q h).1⟩
 
 end
 
@@ -369,7 +370,8 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     (σ := σLane) (res := [(.rax, 31)]) (resM := []) (p := 3) (lim := [(0, 0, 672)]) (clim := [])
     (cp := []) (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ Unm st1.data a) hok
     (fun st2 hq => ?_) |>.mono fun st2 h => ⟨_, h⟩
-  obtain ⟨⟨σ', ⟨hsv, hinv', hlive', hso, hown', hgot'⟩, hkl, hrax, -⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ', hrt2, hkl, hrax, -⟩, hdf2⟩ := hq
+  obtain ⟨hsv, hinv', hlive', hso, hown', -⟩ := id hrt2
   have hk2 : Kept c.m0.dmem st2.data.dmem := fun q h => hsv.2 _ (hk1 q h)
   have unm1 : ∀ {a : BitVec 64}, Unm st1.data a → Unm c.m0 a := fun {a} h => by
     unfold Unm at h ⊢
@@ -498,7 +500,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     · obtain ⟨hs, -, -, ho, hmap⟩ := he.old_off hq
       rw [keep2 q ho (fun h => hs (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))))
         (by rw [off1 q hs]; exact hmap), off1 q hs]
-    · refine DispatchRt.of_agree ⟨hinv', hlive', hgot'⟩ he.ready hk2 (fun q hq hq0 => ?_) hkl
+    · refine DispatchRt.of_agree hrt2.rtAt he.ready hrt2.threads (Kept.off hk2) (fun q hq hq0 => ?_) hkl
         (fun q hq => ?_)
       · have hoff : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q := by
           rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
@@ -595,7 +597,7 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hstk (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))
   · exact hown h
-  · exact (he.poolPre h.1).itApart h.2.1
+  · exact he.pool_it h.2
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _
@@ -625,7 +627,7 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
     obtain ⟨r, hr, hin⟩ := hq
     exact (he.shared _ h).1 ⟨r, List.mem_append_left _ hr, hin⟩
   refine ⟨fun ho => ?_, fun hr => ?_⟩
-  · rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
+  · rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
     · exact hown h
     · rw [Option.isNone_iff_eq_none] at h
       rw [h] at hmap
@@ -636,7 +638,8 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
       exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
         h⟩ hq
   · rcases hr with (h | h | h | h | h) | ⟨i, hi, h⟩
-    · exact off hq (.inl (.inl (hrt.2.2.2.1 q h)))
+    · exact (he.pool_off (.of_later hrt h)).1
+        ⟨_, List.mem_append_left _ hq.choose_spec.1, hq.choose_spec.2⟩
     · exact off hq (.inl (.inr (.inl (InRange.mono h (by decide)))))
     · exact off hq (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
     · exact off hq (.inl (.inr (.inr (.inr h))))

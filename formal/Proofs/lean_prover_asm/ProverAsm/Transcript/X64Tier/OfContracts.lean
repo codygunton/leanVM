@@ -49,7 +49,7 @@ theorem intoProof_of_contracts (hp : Placed ProverX64V3Clmul.Transcript.ProverSt
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 80 ≤ S) : IntoProofSpec rt S := by
   have hR := reserveFs_of_contracts hpr hpf hc hS
-  obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩ := hc
   exact IntoProof.intoProof_spec hp rt S hR (hfree.up (by omega))
 
 /-- **`grind`'s callees** from the runtime's contracts at a budget `S` between `S0 + 80` and the
@@ -66,7 +66,7 @@ theorem grindCallees_of_contracts {kn kc Sw : Nat}
   have hR := reserveFs_of_contracts hpr hpf hc hS
   have h0 : S0 ≤ S := by omega
   have hFN := ProverAsm.Keccak.X64.FirstNonce.firstNonce_correct hpn
-  obtain ⟨-, -, -, -, -, -, -, -, -, hwake, htls, hplt, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hwake, htls, hplt, -⟩ := hc
   exact ⟨hg, Duplex.duplex_spec hpd, hFN, GrindClaim.grind_claim_spec hpc hFN, htls.up h0, hplt,
     hwake.up h0, hdr S h0 hSw, hR⟩
 

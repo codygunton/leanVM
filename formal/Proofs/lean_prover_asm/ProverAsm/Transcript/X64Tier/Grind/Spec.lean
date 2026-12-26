@@ -6,14 +6,14 @@ import ProverAsm.Heavy
 /-!
 # `ProverState::grind` of the x86v3clmul tier meets its contract
 
-`grind_spec`: from the entry (`entry_win`) the window loop (`loop_spec`), each window scanned on
+`grind_of_dispatch`: from the entry (`entry_win`) the window loop (`loop_spec`), each window scanned on
 the calling thread or dispatched to its join (`join_spec`); after the last window with no hit the
 return with AL `1` (`miss_exit`); at the first hitting window `first_nonce` on its first hitting
 batch (`join_call`), the hit (`batch_hit`, `hit_join`), the nonce bound into the state
 (`join1_ground`), the challenge kept as the ground (`ground_spec`), the proof's block grown if it has
 fewer than 24 bytes free (`reserve_leaf`), and the nonce sent (`push_exit`). With two threads or
-more a window is dispatched (`disp_step`), by `dispatch_spec` from `drain`'s, the closure's and the
-futex wake's contracts.
+more a window is dispatched (`disp_step`), by the interface `DispatchSpec`, which `dispatch_spec` proves from
+`drain`'s, the closure's and the futex wake's contracts (`GrindPlaced` joins the two).
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -51,24 +51,22 @@ theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) 
 
 end
 
-/-- **`grind` meets its contract** on the placed code, given its callees' contracts. -/
-theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
-    (off : Nat) (hC : GrindCallees rt S tb cell off) :
-    ∀ σ T p wp (sc : Commit.X64.Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
-      SpecOrStop (Kraken.label! grindSym)
-        (GrindPre rt S tb cell σ T p wp sc sponge proof openings h)
-        (GrindPost rt S tb cell σ T p wp sc sponge proof openings h) := by
-  obtain ⟨hS, hD, hFN, hcl, hT, hplt, hwake, hdr, hR⟩ := hC
-  have hDS := dispatch_spec hp hdr.1 hcl hS hwake
-  intro σ T p wp sc sponge proof openings h htb _ m0 hpre
+/-- **`grind` meets its contract** on the placed code, given its callees' contracts and the window's dispatch
+(`DispatchSpec`). -/
+theorem grind_of_dispatch [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
+    (off : Nat) (hC : GrindCallees rt S tb cell off) (hDS : DispatchSpec k rt S cell off) :
+    GrindSpec rt S tb cell off := by
+  obtain ⟨-, hD, hFN, -, hT, hplt, -, -, hR⟩ := hC
+  intro σ T p wp sc sponge proof openings h htb hoff m0 hpre
+  subst hoff
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  have he := Entry.of_pre hpre
+  have he := Entry.of_pre htb hpre
   exact entry_win he hp hD hT hplt
     (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step he hDS htb (fun _ h => .inr h) hA kN)
       (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)
 
-#guard_axioms grind_spec
+#guard_axioms grind_of_dispatch
 
 end
 
