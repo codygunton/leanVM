@@ -718,7 +718,7 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
         refine ⟨θ'.ghost D.lines, ⟨hwT, hc', θ', pt', rfl, hv', hp', hatn hr'⟩, hgs, fun q hq ↦ (hfr q hq).elim,
           fun hf ↦ hf.elim, fun v hvT hne ha ↦ ?_, fun c' _ q hl hq ↦ ?_⟩
         · exact (atRest_iff h hr' hvT).mpr ((ext_of_step hne hgs).trans ((atRest_iff h hr hvT).mp ha))
-        · rcases hq with ⟨⟨m0', hq⟩, -⟩ | hq
+        · rcases hq with ⟨-, m0', _, _, _, -, -, hq⟩ | hq
           · exact hpv c' m0' q hl hq
           · exact hq.elim
     | ret =>
@@ -727,7 +727,8 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
       simp only [posOf] at hp
       omega
   case excl =>
-    rintro c c' m0 m0' p p' γ on on' st st' s q hcc ⟨-, -, θ, pt, rfl, hv, rfl, ha⟩ ⟨-, -, θ', pt', e, hv', rfl, ha'⟩ hw hl
+    rintro c c' m0 m0' p p' γ on on' st st' s q hcc ⟨-, -, θ, pt, rfl, hv, rfl, ha⟩ ⟨-, -, θ', pt', e, hv', rfl, ha'⟩ -
+      hw hl
     obtain rfl := Hand.ghost_inj e
     have hn := h.excl c c' m0 m0' pt pt' θ on on' st st' s q hcc hv hv' ha ha' (wrP_of hv hw) hl
     exact ⟨fun hq ↦ hn.1 (rdP_of hv' hq), fun hq ↦ hn.2 (wrP_of hv' hq)⟩

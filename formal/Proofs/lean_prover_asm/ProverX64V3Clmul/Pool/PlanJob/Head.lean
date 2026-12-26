@@ -252,12 +252,13 @@ theorem PlanHead.mem (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : HeadInv 
   · intro q hq
     exact ⟨fun hr ↦ (h.slotsApart q hq).1 (hrd q hr), (h.slotsApart q hq).2, fun hw ↦
       (h.off q (.inl hq)).2.1 (hf.frame_stk (hwS q hw).1)⟩
-  · obtain ⟨hsc, hl, hdis, hcell⟩ := hI.tls i hi
+  · obtain ⟨hsc, hl, hdis, hcell, htb, htw, hoff'⟩ := hI.tls i hi
     exact ⟨hsc.of_sameOutside hk.kept
       (R := fun q ↦ ¬ InRange (scratchCell (cx.X.tbs i) cx.X.off) scratchCellBytes q)
       (fun q hq ↦ keep_same hf hk (h.cells i hi q (Classical.not_not.mp hq)).1
         (h.cells i hi q (Classical.not_not.mp hq)).2)
-      fun j hj _ hn ↦ hn (inRange_of_lt _ hj), hl, hdis, hcell⟩
+      fun j hj _ hn ↦ hn (inRange_of_lt _ hj), hl, hdis, hcell, htb,
+      fun p hp ↦ ⟨hk.kept p (htw p hp).1, (htw p hp).2⟩, hoff'⟩
 
 /-- A byte of the call's stack is off the runtime's state. -/
 theorem PlanHead.stk_offRt (h : PlanHead K cx σc lines Nm e ls hp n d) (hI : HeadInv K cx σc lines d)
