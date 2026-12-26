@@ -94,8 +94,8 @@ theorem rtCall_misses (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr :
       inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))
     rcases hR _ hx with hx | hx
     · obtain ⟨_, hpr, _⟩ := hpool
-      exact foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))) hx
-    · exact hGp _ hx (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+      exact foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩)))) hx
+    · exact hGp _ hx (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
 
 /-- **`PR` across a runtime call that keeps the live blocks**, entered at `d1` from the local area's
 base (RSP `g 24 - 8`, `Sr` bytes of stack), to `d2` under ghosts `g'` that keep `PR`'s: the runtime
@@ -126,7 +126,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
     h.ones.keep fun j h1 h2 => hg j (.inr (.inr (.inr (.inr ⟨h1, h2⟩)))), h.rest, hpa, hca, σ', hrt',
     fun b hb0 h1 h2 => hkl b (hlive b hb0 h1 h2),
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
-      (fun _ _ _ _ _ => trivial) hGp (fun _ _ _ => trivial), fun t => ?_,
+      (fun _ _ _ _ _ => trivial) hGp (fun _ _ _ => trivial) hrt', fun t => ?_,
     PsAt.rtCall hpre hSr hl hd hpsAt hrt hpost hkl fun x hx => ⟨hGa x hx, hGl x hx⟩, fun t => ?_, hx'⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     refine (hcl t).keepF hpost.1.2 hpost.2.2.2.1 (fun hn hlv i hi hx => ?_)

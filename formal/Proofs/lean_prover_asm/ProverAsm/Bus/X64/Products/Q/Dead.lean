@@ -73,15 +73,15 @@ bytes `0`, the workers' count `T`, and the workers' array not wrapping (so `24 T
 theorem QPl.words (h2 : 2 ≤ T) {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool wp cell sc a i σ d) :
     TopologyAt T d ∧ WordAt d (pool + BitVec.ofNat 64 540) 1 0 ∧ WordAt d (pool + BitVec.ofNat 64 548) 1 0 ∧
       WordAt d (pool + BitVec.ofNat 64 poolWorkersLen) 8 T ∧ wp.toNat + workerBytes * T ≤ 2 ^ 64 := by
-  obtain ⟨h1, -⟩ := h
+  have h1 := h
+  unfold QPl at h1
   split at h1
   · obtain ⟨_, ⟨⟨htop, hpp, -⟩, -⟩, -⟩ := h1
     have hpa := (hpp h2).pool
     exact ⟨htop, zero_atQ (b := 540) hpa.2.2.2.2.1 (o := 4) rfl (by decide),
       zero_atQ (b := 548) hpa.2.2.2.2.2.1 (o := 4) rfl (by decide), hpa.2.2.2.2.2.2.2.2.1,
       hpa.2.2.2.2.2.2.2.2.2.2.1⟩
-  · obtain ⟨-, d0, ⟨htop, hpp, -⟩, -, hag, hst, -⟩ := h1
-    have hpa := hpp.pool
+  · obtain ⟨d0, htop, hpa, hag, hst⟩ := h1.base
     have hw : ∀ {o n v : Nat}, o + n ≤ poolBytes → (∀ j, o ≤ j → j < o + n → ¬PhOff (qPhase i) j) →
         WordAt d0 (pool + BitVec.ofNat 64 o) n v → WordAt d (pool + BitVec.ofNat 64 o) n v :=
       fun {o n v} hon hx h0 => h0.of_agree fun j hj => by

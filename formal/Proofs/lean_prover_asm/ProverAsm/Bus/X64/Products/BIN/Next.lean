@@ -639,7 +639,7 @@ theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         exact regions_not_stack hpre (hRr i hi) ((scratchRet_iff hs).mpr ⟨h.1, by omega⟩)
       · exact hF i hi h
       · exact line_not_regions hpre h hr (inRange_add_self hi)
-      · exact ParkerW.not_regions hpre h hr (inRange_add_self hi)
+      · exact WakeW.not_regions hpre h hr (inRange_add_self hi)
   · -- the alias: the result's pointer at 2912
     intro q hq
     simp only [res, cut3, cut2, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hq

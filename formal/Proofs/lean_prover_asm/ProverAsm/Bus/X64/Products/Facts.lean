@@ -51,15 +51,22 @@ def ParkerW [Kraken.Labels] (T : Nat) (d : DataMem) (x : BitVec 64) : Prop :=
     InRange (BitVec.ofNat 64 (wordOf d (workersOf d + BitVec.ofNat 64 (workerBytes * i)) 8) +
       BitVec.ofNat 64 threadParker) 4 x
 
+/-- **What a dispatch writes besides its job's**: the started workers' parker words, and with two threads the memory
+that
+a worker that starts late fills in (`LateFree`: its record, its thread-locals, the start's statics, its entry of the
+workers' array). -/
+def WakeW [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (x : BitVec 64) : Prop :=
+  ParkerW T m0.dmem x ∨ 2 ≤ T ∧ LateFree σ0 (workersOf m0.dmem) T sc.tbs x
+
 /-- The outer memory: the runtime's at the entry, the stack below the frame, the blocks the call
-may free (`freedB`), the scratches' lines at the entry and the started workers' parker words
-(`ParkerW`): once freed they are the runtime's, a dispatch hands a line back to it, and a callee
+may free (`freedB`), the scratches' lines at the entry and what a dispatch writes besides
+(`WakeW`): once freed they are the runtime's, a dispatch hands a line back to it, and a callee
 that dispatches wakes the workers, so a later call's footprint is outer memory. A cut's region in
 one of those blocks is born. -/
 def Out [Kraken.Labels] (σ0 : RtState) (S : Nat) (m0 : MachineData) (T : Nat) (sc : Scratches) (a : ProductsArgs)
     (x : BitVec 64) : Prop :=
   σ0.own x ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) x ∨ InRegions (freedB a) x ∨
-    InRegions (sc.blocks T) x ∨ ParkerW T m0.dmem x
+    InRegions (sc.blocks T) x ∨ WakeW σ0 T sc m0 x
 
 /-- An entry line's byte is outer memory. -/
 theorem Out.line [Kraken.Labels] {σ0 : RtState} {S : Nat} {m0 : MachineData} {T : Nat} {sc : Scratches}
@@ -82,7 +89,7 @@ theorem ParkerW.poolMem [Kraken.Labels] {pool wp : BitVec 64} {T : Nat} {d : Dat
 /-- The frame's heap part: what `ProductsPost` lets the body change besides the stack, the frame's
 writes `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the
 arguments' regions. -/
-def Hp (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
+def Hp [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
     (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ p => DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.regions m0) p
 
@@ -199,13 +206,57 @@ theorem pre_df (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : m0.df = fa
 theorem pre_poolAt (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 ≤ T) : PoolAt pool wp T m0.dmem :=
   (hpre.2.2.2.1.1.2.1 h2).pool
 
-/-- **A parker word is safe from the call's other writes** (`SharedApart`, the pool's memory): off
-the stack, none of the runtime's or of its GOT slots', in no scratch or argument, not `IN_TASK`'s byte. -/
-theorem parker_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
-    (hx : ParkerW T m0.dmem x) :
+/-- **What a dispatch reads and what a worker holds are apart from the call's memory** (`SharedApart`): off the stack,
+none of the runtime's or of its GOT slots', in no scratch or argument, not `IN_TASK`'s byte. -/
+theorem pre_sharedW (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ x,
+    DispatchReads pool wp T cell m0.dmem x ∨ WorkerMem σ0 wp T sc.tbs m0.dmem x →
     ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ GotApart x 1 ∧
       ¬InRegions (sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])) x :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem (pre_poolAt hpre) hx))
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2.1
+
+/-- `pre_sharedW` for what a dispatch reads. -/
+theorem pre_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (x : BitVec 64)
+    (h : DispatchReads pool wp T cell m0.dmem x) :
+    ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ GotApart x 1 ∧
+      ¬InRegions (sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])) x :=
+  pre_sharedW hpre x (.inl h)
+
+omit [Host] in
+/-- A worker's entry lies in the workers' array. -/
+theorem entry_array {T i : Nat} (hi : i < T) {x : BitVec 64}
+    (h : InRange (wp + BitVec.ofNat 64 (workerBytes * i)) workerBytes x) : InRange wp (workerBytes * T) x := by
+  have : workerBytes * (i + 1) ≤ workerBytes * T := Nat.mul_le_mul_left _ hi
+  unfold InRange workerBytes at *
+  bv_omega
+
+/-- A late worker's memory is a worker's. -/
+theorem late_worker {d : DataMem} {x : BitVec 64} (h2 : 2 ≤ T) (h : LateMem σ0 T sc.tbs x) :
+    WorkerMem σ0 wp T sc.tbs d x :=
+  h.elim (fun h => .inr ⟨h2, .inl h⟩) fun ⟨i, _, hi, hx⟩ => .inl ⟨i, hi, .inr hx⟩
+
+/-- **What a late worker writes is apart from what the call reads and nobody writes** (`LateApart`): the products'
+tables, the `tls_index`, the round constants and the job vtables. -/
+theorem pre_late (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    LateApart σ0 T sc.tbs (tableRegions productsRodata ++
+      (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ (TranscriptTier.rcAddr, TranscriptTier.rcSize) ::
+        vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)))) :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- What a dispatch writes besides its job's is the pool's memory or a late worker's. -/
+theorem WakeW.poolMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
+    (h : WakeW σ0 T sc m0 x) : PoolMem pool wp T m0.dmem x ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs x := by
+  rcases h with h | ⟨h2, h | ⟨i, -, hi, h⟩⟩
+  · exact .inl (ParkerW.poolMem (pre_poolAt hpre) h)
+  · exact .inr ⟨h2, h⟩
+  · rw [workersOf_eq (pre_poolAt hpre h2)] at h
+    exact .inl ⟨h2, .inr (.inl (entry_array hi h))⟩
+
+/-- **What a dispatch writes besides its job's is safe from the call's other writes** (`pre_sharedW`). -/
+theorem wake_shared (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
+    (hx : WakeW σ0 T sc m0 x) :
+    ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ GotApart x 1 ∧
+      ¬InRegions (sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])) x :=
+  pre_sharedW hpre x ((WakeW.poolMem hpre hx).elim (fun h => .inl (.inl h)) fun h => .inr (late_worker h.1 h.2))
 
 /-- **What no code writes** (the `tls_index`, the round constants, the job vtables) **is apart from what the
 call writes** (`RegionsRo`): an argument's region or `IN_TASK`'s byte. -/
@@ -346,10 +397,10 @@ theorem line_not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 x (blocks_regions h)
     ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)), hx⟩
 
-/-- **An argument's byte is no parker word's** (`SharedApart`). -/
-theorem ParkerW.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
-    (h : ParkerW T m0.dmem x) {r : BitVec 64 × Nat} (hr : r ∈ a.regions m0) (hx : InRange r.1 r.2 x) : False :=
-  (parker_shared hpre h).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hx⟩
+/-- **An argument's byte is none that a dispatch writes besides its job's** (`SharedApart`). -/
+theorem WakeW.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
+    (h : WakeW σ0 T sc m0 x) {r : BitVec 64 × Nat} (hr : r ∈ a.regions m0) (hx : InRange r.1 r.2 x) : False :=
+  (wake_shared hpre h).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hx⟩
 
 /-- **A frame byte**: data memory at the entry, not outer memory. -/
 theorem frame_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S) {x : BitVec 64}
@@ -367,7 +418,7 @@ theorem frame_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 �
     omega
   · exact regions_not_stack hpre (freed_regions h) hx
   · exact line_not_stack hpre h hx
-  · exact (parker_shared hpre h).1 hx
+  · exact (wake_shared hpre h).1 hx
 
 /-- **A GOT byte** is not outer memory. -/
 theorem got_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S) {l : Label}
@@ -383,7 +434,7 @@ theorem got_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 4
     exact (region_ok hpre hr).2 l (gots_sublist.subset hl) i hi hx
   · obtain ⟨b, hb, hx⟩ := line_live hpre h
     exact (pre_rt hpre).2.2.2.2.1.2.1 b hb l (gots_sublist.subset hl) i hi hx
-  · exact (parker_shared hpre h).2.2.1 l (gots_sublist.subset hl) i hi (by unfold InRange; simp)
+  · exact (wake_shared hpre h).2.2.1 l (gots_sublist.subset hl) i hi (by unfold InRange; simp)
   unfold Apart at hap
   unfold NoWrap at hnw
   rw [rsp_sub_toNat hs le_rfl] at hap
@@ -405,7 +456,7 @@ theorem leaves_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS 
       (leaves_freed hpre hr) (by unfold leavesBytes; exact inRange_add_self hi) hx
   · exact line_not_regions hpre h (r := (reg m0 .rsi, 3 * leavesBytes)) (by simp [ProductsArgs.regions])
       (inRange_add_self (by unfold leavesBytes; omega))
-  · exact ParkerW.not_regions hpre h (r := (reg m0 .rsi, 3 * leavesBytes)) (by simp [ProductsArgs.regions])
+  · exact WakeW.not_regions hpre h (r := (reg m0 .rsi, 3 * leavesBytes)) (by simp [ProductsArgs.regions])
       (inRange_add_self (by unfold leavesBytes; omega))
   unfold Apart at hap
   unfold NoWrap at hnw
@@ -453,7 +504,7 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {l : Labe
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2
+  have hsa := pre_shared hpre
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hnw hlnw
   have hx : ∀ i < n, (addrOf l + BitVec.ofNat 64 i).toNat = (addrOf l).toNat + i :=
@@ -542,7 +593,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
 by `SharedApart`, the panic counter by `PanicFree`. -/
 theorem const_not_scratch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Label × Nat}
     (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬InRegions (sc.regions T) (addrOf c.1 + BitVec.ofNat 64 i) := by
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2
+  have hsa := pre_shared hpre
   rintro ⟨r, hr, hx⟩
   simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
@@ -555,20 +606,29 @@ theorem const_not_scratch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
   · exact hpre.2.2.2.2.2.2.2.2.2.2.2.1.2 _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
       ⟨r, List.mem_append_right _ hr, hx⟩
 
-/-- **A constant's byte is no parker word's**: the tables by `RodataSafe`, the statics a dispatch
-reads and the panic counter by `SharedApart`. -/
-theorem const_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Label × Nat}
-    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬ParkerW T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := by
+/-- **A constant's byte is none that a dispatch writes besides its job's**: a parker word is none by `RodataSafe` (the
+tables) and `SharedApart` (the statics a dispatch reads and the panic counter), a late worker's memory by `LateApart`
+and
+the ready pool (`LateOff`). -/
+theorem const_not_wake (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Label × Nat}
+    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬WakeW σ0 T sc m0 (addrOf c.1 + BitVec.ofNat 64 i) := by
   intro hp
-  have hm := ParkerW.poolMem (pre_poolAt hpre) hp
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
-  · exact ((hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_map_of_mem (List.mem_of_mem_take ht))))).2 i hi).2 hm
-  · exact hsa.1 _ hm (.inl (inRange_add_self hi))
-  · exact hsa.1 _ hm (.inr (.inl (inRange_add_self hi)))
-  · exact hsa.1 _ hm (.inr (.inr (.inr (inRange_add_self hi))))
+  rcases WakeW.poolMem hpre hp with hm | ⟨h2, hm⟩
+  · rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
+    · exact ((hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_map_of_mem (List.mem_of_mem_take ht))))).2 i hi).2 hm
+    · exact hsa.1 _ hm (.inl (inRange_add_self hi))
+    · exact hsa.1 _ hm (.inr (.inl (inRange_add_self hi)))
+    · exact hsa.1 _ hm (.inr (.inr (.inr (inRange_add_self hi))))
+  · have ho := hpre.2.2.2.1.2.2.1 h2 _ hm
+    rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
+    · exact pre_late hpre h2 _ hm ⟨_, List.mem_append_left _ (List.mem_map_of_mem (List.mem_of_mem_take ht)),
+        inRange_add_self hi⟩
+    · exact ho.2.2.1 (.inl (inRange_add_self hi))
+    · exact ho.2.2.1 (.inr (.inl (inRange_add_self hi)))
+    · exact ho.2.2.2 (inRange_add_self hi)
 
 /-- **A constant's byte** is not outer memory. -/
 theorem const_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S) {c : Label × Nat}
@@ -581,7 +641,7 @@ theorem const_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS :
   rotate_left
   · exact (consts_ok hpre c hc).regs i hi (freed_regions h)
   · exact const_not_scratch hpre hc hi (blocks_regions h)
-  · exact const_not_parker hpre hc hi h
+  · exact const_not_wake hpre hc hi h
   unfold Apart at hst
   unfold NoWrap at hnw
   rw [rsp_sub_toNat hs le_rfl] at hst

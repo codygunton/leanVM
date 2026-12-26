@@ -239,8 +239,8 @@ theorem PRet.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {s : Gkr
     h.sep.keep (fun j hj => hg j (.inr (hj.elim .inl fun h => .inr (h.elim .inl fun h => .inr (.inl h))))) hs
       (psHdr_not hpre fun x hr => .inl (hR x hr))
       (fun j hj o _ ho hr => PoolFoot.not_stack hpre (hR _ hr)
-        (.inr (.inr (.inr (.inr ⟨j, hj, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩))))),
-    σ, hrt', hlive, PoolNow.stack hpre hpool hk hs hR, fun t ht => ?_, PsAt.stack hpre hps hs hk hR, ?_⟩
+        (.inr (.inr (.inr (.inr ⟨j, hj, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩))))),
+    σ, hrt', hlive, PoolNow.stack hpre hpool hk hs hR hrt'.2.1, fun t ht => ?_, PsAt.stack hpre hps hs hk hR, ?_⟩
   · rw [h151] at hr
     obtain ⟨-, -, hh, hi'⟩ := h.res.pt hpt hi
     exact (hh.2.2 i hi').2.2 (hR _ hr)
@@ -418,7 +418,7 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       InRange (g (E.blkG t)) (16 * (a.leaves t).ones.length) (scratchCell (sc.tbs j) sc.off + BitVec.ofNat 64 o) ∨
       (st1.data.dmem.get? (scratchCell (sc.tbs j) sc.off + BitVec.ofNat 64 o)).isNone) := fun j hj o _ ho hx => by
     have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs j) sc.off + BitVec.ofNat 64 o) :=
-      .inr (.inr (.inr (.inr ⟨j, hj, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      .inr (.inr (.inr (.inr ⟨j, hj, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩)))
     rcases hx with h | h | h | h
     · exact foot_not_pool hpre hSr hl hr hrt hpr hf (.inl h)
     · exact foot_not_pool hpre hSr hl hr hrt hpr hf (.inr (.inl h))
@@ -433,7 +433,7 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     σ', hrt2, fun b hb h1 h2 => hkl b (hlive b hb h1 h2) fun e => ?_,
     PoolNow.rtCall hpre hSr hl hr hrt hpool hpost (F := fun b => b ≠ (g (E.blkG t), 16 * (a.leaves t).ones.length))
       hkl (fun lines hpr j hj hpos' => ?_) (fun x h => heap_not_pool hpre (hE x h))
-      (fun b _ ⟨q, hq, hm⟩ e => poolMem_not_rtMem hpre hm (hE q (by rw [e] at hq; exact hq))), fun t' ht' => ?_,
+      (fun b _ ⟨q, hq, hm⟩ e => poolMem_not_rtMem hpre hm (hE q (by rw [e] at hq; exact hq))) hrt2, fun t' ht' => ?_,
     PsAt.rtCallF hpre hSr hl hr hps hrt hpost (F := fun b => b ≠ (g (E.blkG t), 16 * (a.leaves t).ones.length))
       hkl (fun pv w0 w8 b hb => hp1.sep.ps pv w0 w8 b hb t le_rfl hne)
       (fun x hx => ⟨fun h => psRc_not_heap hpre h (hE x hx), fun b hb hne' => live_not_in hla hb hlv hne' hx⟩), ?_⟩
@@ -538,7 +538,7 @@ theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 
   · obtain ⟨r, hr, hxr⟩ := h
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
     exact .inl (.inr (.inr (.inr (.inr (.inl ⟨i, List.mem_range.mp hi, .inr hxr⟩)))))
-  · exact .inl (.inr (.inr (.inr (.inl (ParkerW.poolMem (pre_poolAt hpre) h)))))
+  · exact .inl (.inr (.inr (.inr (.inl (WakeW.poolMem hpre h)))))
   · exact .inl (.inr (.inr (.inl h)))
 
 omit [Host] in
@@ -549,9 +549,9 @@ theorem dispatchRt_of_now [Kraken.Labels] {σ : RtState} {d : MachineData}
     (hlive : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live)
     (hpool : PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem) :
     ∃ lines, DispatchRt rt σ0 σ pool wp cell T sc (freedB a) lines m0 d := by
-  obtain ⟨lines, hpr, hli, ha⟩ := hpool
+  obtain ⟨lines, hpr, hli, ha, ht⟩ := hpool
   refine ⟨lines, ⟨hrt.1.1, hrt.2.1⟩, fun b hb h1 h2 => hlive b hb h2 h1, hpr,
-    fun q hq => (ProverX64V3Clmul.Runtime.poolMem_congr_of ha q).mp hq, fun i hi p hp => ?_, hrt.1.2, fun p hp => ?_⟩
+    fun q hq => (ha.poolMem hq).imp_right And.right, fun i hi p hp => ?_, hrt.1.2, fun p hp => ?_, ht⟩
   · rcases hli i hi p hp with h | h | ⟨r, hr, h⟩ | h
     · exact .inl (.inl h)
     · exact .inl (.inr (.inl h))

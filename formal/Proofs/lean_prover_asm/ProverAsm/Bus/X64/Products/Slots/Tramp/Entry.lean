@@ -218,7 +218,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     (HoleKept.of_sameOutside (m' := st1.data) (R := InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3))) hso1
       fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hx.frame_mapped
         (by unfold InRange at h ⊢; omega)).trans hhole2
-  obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
+  obtain ⟨hsv, hinv', hlive', hso2, hown', hgot', -⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (rspOf m).toNat - fr (3 * tc.m3) ≤ p.toNat → ¬ σ.own p →
       (st1.data.dmem.get? p).isSome → st2.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ho hs ↦

@@ -132,7 +132,10 @@ runtime's nor the pool's at the entry (`RodataPre`, `RodataSafe`), no argument's
 worker's scratch's (`ScratchPre`). -/
 theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : RodataBytes x) : ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ (m0.dmem.get? x).isSome ∧
-      ¬PoolMem pool wp T m0.dmem x ∧ ¬InRegions (a.regions m0) x ∧ ¬InRegions (sc.regions T) x := by
+      ¬(PoolMem pool wp T m0.dmem x ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs x) ∧ ¬InRegions (a.regions m0) x ∧
+      ¬InRegions (sc.regions T) x := by
+  have hlate : 2 ≤ T → ¬LateMem σ0 T sc.tbs x := fun h2 h =>
+    pre_late hpre h2 x h (let ⟨r, hr, hxr⟩ := hx; ⟨r, List.mem_append_left _ hr, hxr⟩)
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
   obtain ⟨⟨-, -, hnw, hst⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
@@ -141,7 +144,8 @@ theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bit
   have := hs.1
   have := hs.2.1
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxr
-  refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hxr h, (hno i hi).1, ?_, (hno i hi).2,
+  refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hxr h, (hno i hi).1, ?_,
+    fun h => h.elim (hno i hi).2 fun h => hlate h.1 h.2,
     hRA _ ⟨_, hr, hxr⟩, fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_right _ hr, hxr⟩⟩
   · unfold NoWrap stackOf
     rw [rsp_sub_toNat hs le_rfl]
@@ -188,7 +192,7 @@ theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
-    · exact hnp (ParkerW.poolMem (pre_poolAt hpre) h)
+    · exact hnp (WakeW.poolMem hpre h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap

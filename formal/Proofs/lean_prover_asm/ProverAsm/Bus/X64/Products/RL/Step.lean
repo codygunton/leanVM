@@ -790,14 +790,15 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
     (hN : LiveStep σ0 m0 T sc.lines (freedB a) σ σ')
     (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
     PR rt σ0 m0 T pool wp cell sc a X' g' d2 := by
-  have hpool' := PoolNow.rtCall hpre hSr hl hd hrt hpool hpost hkl hFl hGp (poolBlk_of hpre hrt hlive hF0)
-  obtain ⟨-, hinv, hla, -, hown, hgot⟩ := hpost
-  refine h.at hb hg ⟨⟨hinv, hrt.1.2.step hN⟩, ⟨hla, hgot⟩, fun p hp => ?_⟩
-    (fun b hb h1 h2 => hkl b (hlive b hb h1 h2) (hF0 b hb h1 h2)) hpool' hX
-  rcases hown p hp with h | h | h
-  · exact hrt.2.2 p h
-  · exact .inl (.inr (.inl (unm_of_kept hk0 h)))
-  · exact hGo p h hp
+  obtain ⟨-, hinv, hla, -, hown, hgot, -⟩ := id hpost
+  have hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2 := by
+    refine ⟨⟨hinv, hrt.1.2.step hN⟩, ⟨hla, hgot⟩, fun p hp => ?_⟩
+    rcases hown p hp with h | h | h
+    · exact hrt.2.2 p h
+    · exact .inl (.inr (.inl (unm_of_kept hk0 h)))
+    · exact hGo p h hp
+  exact h.at hb hg hrt' (fun b hb h1 h2 => hkl b (hlive b hb h1 h2) (hF0 b hb h1 h2))
+    (PoolNow.rtCall hpre hSr hl hd hrt hpool hpost hkl hFl hGp (poolBlk_of hpre hrt hlive hF0) hrt') hX
 
 /-- **A block the call may free** (`freedB`: a `Leaves`' or the proof's) is a `Blk`: the entry's
 regions miss `PoolReady`'s bytes. -/
@@ -807,10 +808,9 @@ theorem Blk.freed (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {b : BitV
     List.mem_append_left _ (freed_mem hb)
   refine ⟨fun x hx => ⟨fun hf => ?_, .inr ⟨_, hb, hx⟩⟩, fun b' _ hb' _ he => hb' (he ▸ hb)⟩
   rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
-  · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hD).2.2.2
+  · exact (pre_shared hpre _ hD).2.2.2
       ⟨_, List.mem_append_right _ hin, hx⟩
-  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-      List.mem_cons_self ..⟩, hc⟩ ⟨_, List.mem_append_left _ (List.mem_append_left _ hin), hx⟩
+  · exact hc.not_regions hpre hi ⟨_, hin, hx⟩
 
 /-- **A block the runtime hands out** (`Handed`, the caller giving it `G`) by a call entered at `d1`
 from the local area's base, the runtime at `σ` along the dispatch (`RtAtM`, `PoolNow`), is a `Blk`:
@@ -1496,12 +1496,11 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     fun σ hrt hlive hpool _ hx => ?_
   obtain ⟨hmap, hnw, hown, hgot⟩ := stack_out hpre hS hSr hAp.std hA hk1 hr hrt ho
   refine ⟨_, _, hpm σ, ?_, fun st2 hq => ?_⟩
-  · dsimp only
+  · unfold PosixMemalignPre
     rw [hrdi']
-    exact ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hrsi, hmap, hnw, hown, hgot, hn,
+    exact ⟨⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hrsi, hmap, hnw, hown, hgot, hn⟩,
       hm.df.trans hA.p.1.df⟩
-  dsimp only at hq
-  obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq
+  obtain ⟨⟨σ', hσ, -⟩, hdf⟩ := hq
   rcases hσ with ⟨hrax, q, hpost, hng, hwo, hh, -, hlv⟩ | ⟨hrax, hpost, hlv⟩
   · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb
     refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost,
@@ -1618,7 +1617,7 @@ theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
         · rw [off, hin i hi] at h
           exact hrt.2.1.1.1 b hb _ (by omega) h
         · rw [inRange_iff (by omega)] at h
-          exact hrt.2.1.2.1.2.1 b hb l hl i hi ((inRange_iff hbnw).mpr (by omega))
+          exact hrt.2.1.2.2.1 b hb l hl i hi ((inRange_iff hbnw).mpr (by omega))
     · dsimp only
       unfold Apart at hap ⊢; omega
   refine ⟨CoarsenPre rt Sr σ ones, CoarsenPost rt Sr σ ones, fun m h => hco σ ones m h, ?_, fun st2 hq => ?_⟩

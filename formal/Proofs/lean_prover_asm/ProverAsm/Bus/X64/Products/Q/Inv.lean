@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Q.Facts
 public import ProverAsm.Bus.X64.Products.R.Facts
+public import ProverAsm.Bus.X64.Products.BL.Facts
 
 /-!
 # `gkr::prove_products_with`: what every cut of `Q` carries
@@ -179,7 +180,7 @@ theorem PQP.frameH {Pl Pl' : RtState → DataMem → Prop}
     (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬W (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
     (hhdr : ∀ i < 16, ¬W (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
     (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
-    (hPl : ∀ σ, Pl σ d.dmem → Pl' σ d'.dmem)
+    (hPl : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → Pl σ d.dmem → Pl' σ d'.dmem)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
     PQP Pl' rt S σ0 m0 T sc a k' sp' bytes' held' X' g' d' := by
   have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy => hH y (.inl hy)
@@ -196,7 +197,7 @@ theorem PQP.frameH {Pl Pl' : RtState → DataMem → Prop}
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
-    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, hca, σ, hrt', hlive, hlo, hPl σ hpool,
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, hca, σ, hrt', hlive, hlo, hPl σ hrt' hpool,
     fun t => ?_, hps σ hpsAt, fun t => ?_, hX σ hrt' hx⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     exact (hcl t).keep hk hs (fun x hx _ _ hr => hN x (hx.imp_right .inl) hr) (fun _ h => h) hrt'.2.1.1.1
@@ -209,7 +210,7 @@ theorem PQP.frameH {Pl Pl' : RtState → DataMem → Prop}
 
 /-- **`PQ` across writes to the stack and to arguments' bytes** in no block the call may free, under
 ghosts `g'` that keep `PQ`'s (`PQG`): `Base`, the run, the `ProverState` and `X` after the writes
-given (`PQP.frameH`, the pool ready now by `R.PoolNow.keep`). -/
+given (`PQP.frameH`, the pool ready now by `PoolNow.write`). -/
 theorem PQ.frame (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
@@ -227,24 +228,25 @@ theorem PQ.frame (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
       ((pre_rt hpre).2.2.2.2.2 l hl i hi) fun h => let ⟨r, hr, hxr⟩ := h.1; (region_ok hpre hr).2 l hl i hi hxr)
     (fun i hi o _ ho hr => by
       have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
-        .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+        .inr (.inr (.inr (.inr ⟨i, hi, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩)))
       exact (hR _ hr).elim (fun h => PoolFoot.not_stack hpre h hf) fun h => R.PoolFoot.not_regions hpre h.1 hf)
     hhdr hrest hps
-    (fun _ hpool => R.PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim
-      (fun h => PoolFoot.not_stack hpre h hf) fun h => R.PoolFoot.not_regions hpre h.1 hf) hX
+    (fun _ hrt hpool => hpool.write hk hs (fun q hr hf => (hR q hr).elim
+      (fun h => PoolFoot.not_stack hpre h hf) fun h => R.PoolFoot.not_regions hpre h.1 hf) hrt.2.1) hX
 
 omit [Host] in
-/-- **A pool fact kept across writes to the stack** (`PoolNow.stack`, `PoolMid.stack`). -/
+/-- **A pool fact kept across writes to the stack**, the runtime in place after them (`PoolNow.stack`,
+`PoolMid.stack`). -/
 def PlStack (m0 : MachineData) (S : Nat) (Pl : RtState → DataMem → Prop) : Prop :=
   ∀ σ (d d' : DataMem) (R : BitVec 64 → Prop), Pl σ d → Kept d d' → SameOutside d d' R →
-    (∀ x, R x → scratchRet m0 S x) → Pl σ d'
+    (∀ x, R x → scratchRet m0 S x) → LiveApart σ d' ∧ GotSlots σ d' → Pl σ d'
 
 theorem plStack_now (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
-    PlStack m0 S (PlNow σ0 m0 T pool wp cell sc a) := fun _ _ _ _ h hk hs hR => PoolNow.stack hpre h hk hs hR
+    PlStack m0 S (PlNow σ0 m0 T pool wp cell sc a) := fun _ _ _ _ h hk hs => PoolNow.stack hpre h hk hs
 
 theorem plStack_mid (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Xo : Nat → Prop} :
     PlStack m0 S (fun σ d => PoolMid Xo σ0 m0 σ T pool wp cell sc (freedB a) d) :=
-  fun _ _ _ _ h hk hs hR => PoolMid.stack hpre h hk hs hR
+  fun _ _ _ _ h hk hs => PoolMid.stack hpre h hk hs
 
 /-- **`PQP` across writes to the stack**, the pool fact kept there (`PlStack`), under ghosts `g'`
 that keep `PQ`'s: `Base` and `X` given (`PQP.frameH`). -/
@@ -261,9 +263,9 @@ theorem PQP.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   h.frameH hb hg hs hk (fun y hy hr => rtMemT_not_stack hpre hy (hR y hr))
     (fun l hl i hi hr => (pre_rt hpre).2.2.2.2.2 l hl i hi (hR _ hr))
     (fun i hi o _ ho hr => PoolFoot.not_stack hpre (hR _ hr)
-      (.inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))))
+      (.inr (.inr (.inr (.inr ⟨i, hi, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩)))))
     (R.psHdr_not hpre fun x hr => .inl (hR x hr)) h.rest (fun _ hps => R.PsAt.stack hpre hps hs hk hR)
-    (fun σ hp => hPS σ _ _ _ hp hk hs hR) hX
+    (fun σ hrt hp => hPS σ _ _ _ hp hk hs hR hrt.2.1) hX
 
 /-- **`PQ` across writes to the stack**, under ghosts `g'` that keep `PQ`'s: `Base` and `X` given. -/
 theorem PQ.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
@@ -391,7 +393,7 @@ theorem PQ.frameL (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
       · exact (pre_rt hpre).2.2.2.2.2 l hl i hi h
       · obtain ⟨r, hr, hxr⟩ := h.1
         exact (region_ok hpre hr).2 l hl i hi hxr
-      · exact hrt.2.1.2.1.2.1 mb hmb l hl i hi h
+      · exact hrt.2.1.2.2.1 mb hmb l hl i hi h
   obtain ⟨hpa, hca⟩ := apartFrame h.proofApart h.callApart
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h))))) hs hhdr
     (fun t j hj i hi hr => by
@@ -400,13 +402,13 @@ theorem PQ.frameL (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
       rw [off, addr_add] at hr
       exact hcb _ (.inl ⟨t, .inl rfl⟩) hlv _ (inRange_add_self hi')
         ((hnew.2.2 _ hi').1.imp_right taken_freed) hr)
-    fun i hi o _ ho hr => hpool' _ hr (.inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho
-      (by decide))⟩))))
+    fun i hi o _ ho hr => hpool' _ hr (.inr (.inr (.inr (.inr ⟨i, hi, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho
+      (by decide)))⟩))))
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
     by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, hca, σ, hrt', hlive, hlo,
-    R.PoolNow.keep hpool hk hs hpool', fun t => ?_, hps hpsAt, fun t => ?_, hX hrt' hx⟩
+    hpool.write hk hs hpool' hrt'.2.1, fun t => ?_, hps hpsAt, fun t => ?_, hX hrt' hx⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     refine (hcl t).keepF hk hs (fun hne hl i hi hr => ?_) (fun _ h => h) hrt'.2.1.1.1
     rcases hcl t with h0 | ⟨-, -, ⟨hmp, -, hbn⟩, -⟩
@@ -570,7 +572,7 @@ theorem PQ.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
   PQP.rtCallF hpre hSr h hd hb hg hσ hF ⟨σ', hpost, hkl, fun x hx b hb hq => hGF x hx b hb (hF b (.inr hq)), hrest⟩
     hGa hGc fun i hi _ hc =>
     let ⟨_, hpr, _⟩ := hσ.2.2.2.1
-    foot_not_pool hpre hSr h.base.loc hd hσ.1 hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    foot_not_pool hpre hSr h.base.loc hd hσ.1 hpr (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
 
 /-- **`PQ` across a runtime call that keeps the live blocks** (`PQ.rtCallF`, `F` every block), `G`
 missing them; the pool ready after it by `PoolNow.rtCall`. -/
@@ -590,10 +592,10 @@ theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
   h.rtCallF hpre hSr hd hb hg hσ (F := fun _ => True) (fun _ _ => trivial)
     ⟨σ', hpost, fun b hb _ => hkl b hb, fun x hx b hb _ hin => hGl x hx ⟨b, hb, hin⟩, hnl, hrt',
       PoolNow.rtCall hpre hSr h.base.loc hd hσ.1 hσ.2.2.2.1 hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
-        (fun _ _ _ _ _ => trivial) hGp (fun _ _ _ => trivial), hx'⟩
+        (fun _ _ _ _ _ => trivial) hGp (fun _ _ _ => trivial) hrt', hx'⟩
     (fun x hx h => hGa x hx (h.elim (fun h => ⟨_, List.mem_append_left _ R.ps_mem, h⟩)
       fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩))
-    fun x hx i hi hc => hGp x hx (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    fun x hx i hi hc => hGp x hx (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
 
 /-- **`PQP` across a dispatch** (`RtStep` from the scratches' lines `L` (`hts`, `hLi`) to `L'`),
 entered at `d1` from the local area's base with memory kept mapped since the entry: the
@@ -635,7 +637,7 @@ theorem PQP.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
     ⟨σ', hpost, fun b hb hF => hs.2.2.2.1 b hb (hne b hF), fun x hx b hb hF hin => ?_, fun b hb => ?_,
       (RtStep.entry hrt hLi hk0 hs).1, hpl, hx'⟩
     (fun x hx => hx.elim (fun h hp => R.psRc_not_heap hpre hp (hE x h)) (hWa x)) (fun x hx => hx.elim
-      (fun h i hi hc => R.heap_not_pool hpre (hE x h) (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))))
+      (fun h i hi hc => R.heap_not_pool hpre (hE x h) (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩)))))
       (hWc x)) hfc
   · rcases hx with ⟨i, hi, hx⟩ | hx
     · by_cases h0 : (L i).2 = 0
@@ -648,7 +650,7 @@ theorem PQP.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
   · by_cases hbl : b ∈ σ.live
     · exact .inl hbl
     · exact .inr fun i hi hst => rtMemT_not_stack hpre
-        (RtMem.entry hrt hLi hk0 (hs.2.2.2.2.2 b hb hbl _ (inRange_add_self hi))) hst
+        (RtMem.entry hrt hLi hk0 (hs.2.2.2.2.2.1 b hb hbl _ (inRange_add_self hi))) hst
 
 /-- **`PQ` across a dispatch** (`PQP.dispatch`, the lines `L` those `PoolNow` holds at `d1`
 (`hpr`, `hLi`)): `W` misses the pool's bytes (`hWp`), the dispatch's footprint misses them by
@@ -672,16 +674,18 @@ theorem PQ.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : N
   have hrt := hσ.1
   obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
   refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.1.2.2.2.1 hLi hne
-    ⟨σ', L', hs, hsv, hso, PoolNow.dispatch hpre hrt hk0 hpr hLi hσ.2.2.2.1.choose_spec.2.2 hsv.2 hso (fun q hq hf => ?_) hs, hx'⟩ hWa
-    (fun x h i hi hc => hWp x h (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))) hWF
-    fun i hi q hc => foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    ⟨σ', L', hs, hsv, hso, PoolNow.dispatch hpre hrt hk0 hpr hLi hσ.2.2.2.1.choose_spec.2.2.1
+      hσ.2.2.2.1.choose_spec.2.2.2 hso (fun q hq hf => ?_) hs, hx'⟩ hWa
+    (fun x h i hi hc => hWp x h (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))) hWF
+    fun i hi q hc => foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
   rcases hq with hq | hq | hq
   · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inl hq))
   · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hf
   · exact hWp q hq hf
 
 /-- **`PQM` across `drain`** (`PQP.dispatch`, the lines `L` those `PoolMid` holds at `d1`): `W`
-touches `PoolReady`'s bytes only at the `Pool`'s offsets `Xo` (`PoolW`, `drain`'s counter), the
+touches `PoolReady`'s bytes only at the `Pool`'s offsets `Xo` (`PoolW`, `drain`'s counter), a late worker may write its
+memory too (`LateW`, `Woken`), the
 dispatch's footprint misses the workers' `SCRATCH` cells (`TlsScratch`, the callee's stack, data
 memory), the pool between the publication and the join after it by `PoolMid.dispatch`. -/
 theorem PQM.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
@@ -695,26 +699,38 @@ theorem PQM.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
     {W : BitVec 64 → Prop} {L : Nat → BitVec 64 × Nat} (hts : TlsScratch σ T sc.tbs sc.off L d1.dmem)
     (hLi : LinesIn σ0 m0 T sc (freedB a) L) (hne : ∀ b, QBlk σ0 m0 T sc a g d1 b → ∀ i < T, b ≠ lineBlock (L i))
     (hstep : ∃ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' d1 d2 ∧ Saved d1 d2 ∧
-      SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ W p) ∧ X' σ' g' d2)
+      SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ LateW σ T wp sc W p) ∧
+        X' σ' g' d2)
+    (hwk : Woken T wp σ.thr d1.dmem d2.dmem)
     (hWa : ∀ x, W x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x))
     (hWp : PoolW Xo T pool wp cell sc W)
-    (hWF : ∀ x, W x → ∀ b ∈ σ.live, QRd m0 a g d1 b → ¬InRange b.1 b.2 x) :
+    (hWF : ∀ x, LateW σ T wp sc W x → ∀ b ∈ σ.live, QRd m0 a g d1 b → ¬InRange b.1 b.2 x) :
     PQM Xo rt S σ0 m0 T pool wp cell sc a k sp bytes held X' g' d2 := by
   have hl := h.base.loc
   have hrt := hσ.1
   have hmid := hσ.2.2.2.1
   obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
   refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hts hLi hne
-    ⟨σ', L', hs, hsv, hso, PoolMid.dispatch hpre hpw hrt hk0 hmid hLi hsv.2 hso (fun q hq hf => ?pw) hs, hx'⟩ hWa
-    (fun x hx i hi hc => (PoolW.agree hpre hmid.1 hpw hWp
-      (d := d1.dmem) (d' := d1.dmem) fun _ _ => rfl).2.2 i hi x hc hx)
+    ⟨σ', L', hs, hsv, hso, PoolMid.dispatch hpre hrt hk0 hmid hLi
+      (W := fun q => scratch d1 Sr q ∨ RtMem σ T L d1.dmem q ∨ W q) (hso.mono fun q hq => by
+      rcases hq with hq | hq | hq | hq
+      exacts [.inl (.inl hq), .inl (.inr (.inl hq)), .inl (.inr (.inr hq)), .inr hq])
+      (fun q hq hf => ?pw) hwk hs, hx'⟩
+    (fun x hx h => hx.elim (fun hx => hWa x hx h) fun hx =>
+      (BL.wake_free hpre (late_wake hpre hmid.threads hx)).2.2.1 (h.elim
+        (fun h => ⟨_, List.mem_append_left _ R.ps_mem, h⟩)
+        fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩))
+    (fun x hx i hi hc => hx.elim (fun hx => (PoolW.agree hpre hmid.1 hpw hWp
+      (d := d1.dmem) (d' := d1.dmem) fun _ _ => rfl).2.2 i hi x (.inl hc) hx) fun hx =>
+        (wake_shared hpre (late_wake hpre hmid.threads hx)).2.2.2
+          ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩), hc⟩)
     hWF fun i hi q hc hf => ?fc
   case fc =>
     rcases hf with ho | hst | hn
-    · exact ((hts i hi).2.2.2 q hc).1 ho
+    · exact ((hts i hi).2.2.2.1 q hc).1 ho
     · exact PoolFoot.not_stack hpre (callee_stack hpre hSr hl hd
         (show scratchRet d1 Sr q from Nat.lt_of_lt_of_le hst (Nat.le_add_right _ _))).1
-        (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+        (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
     · have := (hts i hi).1.2.2.2.2.2.2.2.2.1 _ (show (q - scratchCell (sc.tbs i) sc.off).toNat < scratchCellBytes from hc)
       rw [ProverX64V3Clmul.Runtime.addr_of_sub', Option.isNone_iff_eq_none.mp hn] at this
       cases this
