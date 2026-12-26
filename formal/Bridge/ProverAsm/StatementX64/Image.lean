@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Prove
 public import Bridge.ProverAsm.Statement.Hints
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Tables
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 
 /-!
@@ -81,12 +82,33 @@ words' offset word is the loader's (`LoaderTls`, user decision 20 (a)), not part
 def ImageData [Kraken.Labels] (m : MachineData) : Prop :=
   (∀ t ∈ proverRodata, TableDataAt m.dmem t) ∧ ∀ t ∈ proverRelro, RelroAt m.dmem t
 
-/-- The image's regions: the `tls_index` words (16 read-only bytes per label: the loader's on the
-assembly-level host, chosen witnesses on a linked ELF, where the linker relaxes the accesses), the
+/-- The C library's functions that the first call's setups (`TOPOLOGY`'s, `POOL`'s, the hash keys') and a new worker's
+start call through a GOT slot, besides `runtimeSyms`: `__errno_location`; the files and the counts of cores; the
+environment; the threads; a thread's name and the key of its destructors' guard. -/
+def setupSlotSyms : List Label :=
+  ["__errno_location", "read", "open64", "close", "lseek64", "fstat64", "stat64", "sched_getaffinity", "sysconf",
+    "getenv", "strlen", "dlsym", "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy",
+    "pthread_create", "pthread_detach", "pthread_setspecific", "pthread_self", "pthread_setname_np",
+    "pthread_key_create", "pthread_key_delete"]
+
+/-- The two of the setups' functions that the C library may lack: weak symbols, whose slot then holds `0`. -/
+def setupWeakSyms : List Label := ["getrandom", "statx"]
+
+/-- **The setups' GOT slots** at the call: each of `setupSlotSyms` holds the function the loader binds (`SlotBound`),
+and each of `setupWeakSyms` holds it or `0` (`WeakSlot`). The dynamic loader's, not the binary's bytes. -/
+def SetupSlots [Kraken.Labels] (m : MachineData) : Prop :=
+  (∀ l ∈ setupSlotSyms, SlotBound m l) ∧ ∀ l ∈ setupWeakSyms, WeakSlot m l
+
+/-- The setups' GOT slots, 8 bytes each. -/
+def setupSlotRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  (setupSlotSyms ++ setupWeakSyms).map fun l ↦ (gotAddr l, 8)
+
+/-- The image's regions: the setups' GOT slots (`setupSlotRegions`), the `tls_index` words (16 read-only bytes per label:
+the loader's on the assembly-level host, chosen witnesses on a linked ELF, where the linker relaxes the accesses), the
 read-only tables, the relocated tables and the statics (`proverData`). -/
 def imageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  tlsIndexRegions (tlsIndexSyms.map addrOf) ++ tableRegions proverRodata ++ relroRegions proverRelro ++
-    relroRegions proverData
+  setupSlotRegions ++ tlsIndexRegions (tlsIndexSyms.map addrOf) ++ tableRegions proverRodata ++
+    relroRegions proverRelro ++ relroRegions proverData
 
 /-! ## The image against the call's objects and the runtime -/
 
@@ -97,13 +119,14 @@ def tlsCellOffs [Kraken.Labels] : List (BitVec 64 × Nat) :=
     (addrOf keysDtpoffLabel, keysBytes), (addrOf spawnHooksDtpoffLabel, 16)]
 
 /-- **The image's sections are apart**: no byte of a read-only table is in a relocated table or a
-static, no byte of a relocated table is in a static, the statics are pairwise apart, and so are the thread-locals
+static, no byte of a setup's GOT slot or of a relocated table is in a static,
+the statics are pairwise apart, and so are the thread-locals
 in their block (`tlsCellOffs`, by bytes: an offset may be negative, modulo `2 ^ 64`). (Two read-only
 tables may share bytes: the linker merges equal constants.) A fact about the link, of `ImageData`'s kind. -/
 def ImageSectionsApart [Kraken.Labels] : Prop :=
   (∀ p, InRegions (tableRegions proverRodata) p →
     ¬ InRegions (relroRegions proverRelro ++ relroRegions proverData) p) ∧
-  (∀ p, InRegions (relroRegions proverRelro) p → ¬ InRegions (relroRegions proverData) p) ∧
+  (∀ p, InRegions (setupSlotRegions ++ relroRegions proverRelro) p → ¬ InRegions (relroRegions proverData) p) ∧
   Disjoint (relroRegions proverData) ∧
   tlsCellOffs.Pairwise fun a b ↦ ∀ p, InRange a.1 a.2 p → ¬ InRange b.1 b.2 p
 

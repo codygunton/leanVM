@@ -34,7 +34,8 @@ stack budgets `S` and `Sw` with the dispatcher's thread-local block `tb`, and it
 the code looks for them (`hostWorkerCell tb`, `hostScratchOff`: the linked `…@DTPOFF`s, the same in the premises
 and in what the call leaves; the statement says nothing of a runtime that keeps them at other addresses);
 the entry has `stackSize` bytes of stack; the loaded image holds its bytes
-(`ImageData`) apart from the call's objects and the runtime, and the statics are as the image or an
+(`ImageData`) and the setups' GOT slots the loader's words (`SetupSlots`), apart from the call's objects and the
+runtime, and the statics are as the image or an
 earlier call left them, with the scratches `L`, their memory `M` apart from the call's objects, and the live heap
 blocks within `Lv`, apart from the stack (`EntryImg`). -/
 def ProveCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
@@ -42,6 +43,7 @@ def ProveCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
     (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
     (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb : BitVec 64)
     (L : ScratchList) (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
+    (_hSlots : SetupSlots initState)
     (_hPre : EntryPre S Sw stackSize 1 rt tb (hostWorkerCell tb) hostScratchOff
       (EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize 1 R buf cap)
       x R own buf cap initState retAddr),
@@ -59,6 +61,7 @@ def ExecuteCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
     (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (_hCap : cap < 2 ^ 32)
     (initState : MachineData) (retAddr : Int64) (rt : ProverAsm.Runtime.Runtime) (tb : BitVec 64)
     (L : ScratchList) (M Lv : BitVec 64 → Prop) (_hImg : ImageData initState)
+    (_hSlots : SetupSlots initState)
     (_hPre : EntryPre S Sw stackSize 8 rt tb (hostWorkerCell tb) hostScratchOff
       (EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize 8 R buf cap)
       x R own buf cap initState retAddr),
