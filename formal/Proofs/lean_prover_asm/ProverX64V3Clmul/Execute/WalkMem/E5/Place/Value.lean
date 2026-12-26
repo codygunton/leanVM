@@ -95,7 +95,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.of_callOut {L : Nat} {m m1 m'
       · exact .inr (.inl (hout p hp)))
     (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
     (fun p hp ↦ (hp.elim id fun ⟨_, hr, _⟩ ↦ hnil hr).elim)
-    (fun ag ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
+    (fun ag _ ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
       ⟨H'.rows, H'.lanes, H'.held⟩)
     hrsp' hdf (by rw [List.nil_append]) (by rw [List.nil_append]; exact List.Perm.refl _) hls
     (fun _ hr ↦ absurd hr hnil) (fun _ hr ↦ absurd hr hnil) List.Pairwise.nil

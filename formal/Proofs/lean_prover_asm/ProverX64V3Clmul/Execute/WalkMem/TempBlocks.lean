@@ -170,7 +170,7 @@ theorem On.of_free {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : Spi
     (fun p hp ↦ hp.elim (fun hp ↦ .inr (.inl (hW' p hp))) fun hp ↦ .inl (scratch_callee' hrsp hp))
     (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
     (fun p hp ↦ (hp.elim id fun ⟨_, hr, _⟩ ↦ hnil hr).elim)
-    (fun ag ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
+    (fun ag _ ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
       ⟨H'.rows, H'.lanes, H'.held⟩)
     hrsp' hdf (by rw [List.nil_append]) (by rw [List.nil_append]; exact List.Perm.refl _) hls
     (fun _ hr ↦ absurd hr hnil) (fun _ hr ↦ absurd hr hnil) List.Pairwise.nil
@@ -345,7 +345,7 @@ theorem On.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : Sp
     (fun p hp ↦ hp.elim (fun hp ↦ .inr (.inl (hW' p hp))) fun hp ↦ .inl (scratch_callee' hrsp hp))
     (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
     (fun p hp ↦ (hp.elim id fun ⟨_, hr, _⟩ ↦ hnil hr).elim)
-    (fun ag ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
+    (fun ag _ ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
       ⟨H'.rows, H'.lanes, H'.held⟩)
     hrsp' hdf (by rw [List.nil_append]) (by rw [List.nil_append]; exact List.Perm.refl _) key.1
     (fun _ hr ↦ absurd hr hnil) (fun _ hr ↦ absurd hr hnil) List.Pairwise.nil

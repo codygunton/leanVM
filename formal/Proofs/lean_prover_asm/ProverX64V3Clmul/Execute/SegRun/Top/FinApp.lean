@@ -455,19 +455,11 @@ theorem AtFin.appVecs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
       exact Nat.add_le_add_left (Nat.mul_le_mul_left _ hle) _
 
 
-omit [Host] in
-/-- A chunk below the chunk count holds a row: `c < ⌈N / 2 ^ 14⌉` gives `2 ^ 14 c < N`. -/
-private theorem chunk_pos {N c : Nat} (h : c < (N + 16384 - 1) / 16384) :
-    0 < min 16384 (N - 16384 * c) := by
-  have h2 := (Nat.le_div_iff_mul_le (by decide : 0 < 16384)).1 h
-  omega
-
 /-- **The outputs' chunks' `Vec`s' ends and offsets at `AtFin`** (`AppOffs`, `Bs` the blocks `own`):
 - `vecNw`: output `j`'s table `tb` chunks' `Vec` (its `Rows`' outer header, `rowSetAt_tbl` of
   `WalkKit.heap_rows`; `A`'s by `OutWords`) of a chunk or more has a block of `24 cap` bytes, among
   `own`, live, so ending below `2 ^ 64` (`LiveMapped`), `nc ≤ cap`;
-- `offsB`: a chunk `c < nc` holds a row (`RowsAt`: `min (2 ^ 14) (N - 2 ^ 14 c)` of them), whose
-  offset index is below `ol j` (`SrcRow`), so `ol j > 0`; output `j`'s offsets are its run's counts'
+- `offsB`: an output with a chunk has an offset (`AppRest.olPos`); output `j`'s offsets are its run's counts'
   `Vec` (`OutAt.run.counts`: pointer at `32`, length at `40`, `A`'s by its words), its block among
   `own` (`WalkKit.heap_counts`), `ol ≤ cap`. -/
 theorem AtFin.appOffs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : BitVec 64} {L T : Nat}
@@ -475,8 +467,7 @@ theorem AtFin.appOffs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
     (hw : OutWords A st.data.dmem base L)
     (hop : ∀ j < L, WordAt st.data.dmem (outA base j + 32#64) 8 (A.op j).toNat)
     (hol : ∀ j < L, WordAt st.data.dmem (outA base j + 40#64) 8 (A.ol j))
-    (hsr : ∀ tb' : Tbl, ∀ j < L, ∀ cc < A.nc tb' j, ∀ i < A.cl tb' j cc,
-      SrcRow tb'.kind (A.Q base L 0 tb') (A.start tb') (A.src tb') (A.bytes tb') st.data.dmem j cc i) :
+    (hsr : ∀ tb' : Tbl, ∀ j < L, 0 < A.nc tb' j → 0 < A.ol j) :
     AppOffs A base L := by
   have so := h.base.sofar
   obtain ⟨_, gs, _, ob, obl, -, -, -, -, -, hout, -, hobl, h24, -, h16, -⟩ := h.model
@@ -515,24 +506,7 @@ theorem AtFin.appOffs (h : AtFin c s t yp p n es' bl own σ tb st) {it base : Bi
     have hlt := (so.apart.2.2 _ (hlv _ hm)).2.2.2.2.2
     rw [ecp]
     exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hle) _) hlt
-  · obtain ⟨hr, N, hR, -, ecp, enc⟩ := key tb' j hj
-    have hc' : cc < hr.chunks.length := enc ▸ hc
-    obtain ⟨-, hv⟩ := hR.2.2.2 cc hc'
-    have evec : (A.Q base L 0 tb').vec j cc = hr.outer.ptr + BitVec.ofNat 64 (24 * cc) := by
-      show A.cp tb' j + BitVec.ofNat 64 (24 * cc) = _
-      rw [ecp]
-    have hl := hw.cl tb' j hj cc hc
-    rw [evec] at hl
-    have ecl : A.cl tb' j cc = min 16384 (N - 16384 * cc) := hl.2.symm.trans hv.2.2.1.2
-    have hnc : cc < (N + 16384 - 1) / 16384 := by
-      have hc2 := hc'
-      rw [hR.2.2.1] at hc2
-      exact hc2
-    have hcl : 0 < A.cl tb' j cc := by
-      rw [ecl]
-      exact chunk_pos hnc
-    obtain ⟨pc, -, -, -, -, hpc, -⟩ := hsr tb' j hj cc hc 0 hcl
-    have hol0 : 0 < A.ol j := Nat.lt_of_le_of_lt (Nat.zero_le _) hpc
+  · have hol0 : 0 < A.ol j := hsr tb' j hj (Nat.lt_of_le_of_lt (Nat.zero_le _) hc)
     -- output `j`'s counts' `Vec`
     have hj' := hj
     rw [eL] at hj'

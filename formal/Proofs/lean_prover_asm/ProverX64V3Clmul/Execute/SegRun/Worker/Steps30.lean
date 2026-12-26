@@ -779,9 +779,19 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) (hroom : WorkerRoom c.plan 
   have hresG : ResG g' r y eb := resG_of hmap (fun i hi ↦ by
       rw [hg', gW_res _ _ hi, Env.base_eq h0]
       show _ = word _ (c.fr.base + BitVec.ofNat 64 784 + BitVec.ofNat 64 (8 * i))
-      rw [addr_add]) hres
+      rw [addr_add]) (by
+      rcases r with e | ⟨b, y'⟩
+      · exact hres
+      · exact ⟨hres.1, hres.2.1, hres.2.2.1, hres.2.2.2.1⟩)
+  have hkept : (∃ v, r = .ok v) → RunKept c cc bl' st2.data.dmem := by
+    rintro ⟨⟨b, y'⟩, rfl⟩
+    obtain ⟨-, -, -, -, hrw, hln⟩ := hres
+    rw [hrcx] at hrw hln
+    refine ⟨hrw, hln c.pcs ?_⟩
+    have h := (runAt_of he hhi hv hF hO1 hSD1 hCD1 hR).counts.2.2.1
+    rwa [BitVec.add_assoc] at h
   exact ⟨cc, cb, r, y, bl', eb, ⟨hlo, hhi, hg2, hdf2, σ'', _, hmid2⟩, hpg', hcurs,
-    ⟨hwk, hobjs, hresG, hdj', fun p hp ↦ hmid2.same_ro hhi (kitRo_safe he hp)⟩⟩
+    ⟨hwk, hobjs, hresG, hdj', fun p hp ↦ hmid2.same_ro hhi (kitRo_safe he hp), hkept⟩⟩
 
 #guard_axioms atW_step
 

@@ -226,6 +226,17 @@ theorem keccakConsts_of_agree [Kraken.Labels] {d d' : DataMem} (h : KeccakConsts
     (by rw [rcBytes_length] at hi; exact hi)
   exact this.trans (hrc i hi)
 
+/-- **The lane states `new` appended**, from `d` to `d'`, to the `Vec<Lanes>` at `la` of the states `ks`,
+going from `hk` to `hk'`: its length, the new elements' lanes, the old elements' bytes carried to the
+(perhaps grown) block. -/
+def LanesAppended (d d' : DataMem) (la : BitVec 64) (hk hk' : VecHdr) (ks new : Array KeccakState) :
+    Prop :=
+  VecHdrAt d la hk ks.size ∧ VecHdrAt d' la hk' (ks ++ new).size ∧
+    (∀ j (hj : j < new.size) i (hi : i < 25),
+      WordAt d' (hk'.ptr + BitVec.ofNat 64 (lanesBytes * (ks.size + j) + 8 * i)) 8 new[j][i].toNat) ∧
+    ∀ i < lanesBytes * ks.size,
+      d'.get? (hk'.ptr + BitVec.ofNat 64 i) = d.get? (hk.ptr + BitVec.ofNat 64 i)
+
 /-- **A step's Keccak lanes pushed**, from `d` to `d'`, the `Vec<Lanes>` at `la` going from `hk` and
 `ks` to `hk'` and `ks'`: none (a step other than `KECCAK`: the `Vec`'s 24 bytes and its block
 unchanged), or one lane state `lanes` (`keccak_steps.push`, `execute.rs:1436`): the `Vec` grown to

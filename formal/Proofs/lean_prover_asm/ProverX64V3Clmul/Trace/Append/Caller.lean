@@ -290,9 +290,6 @@ theorem Tbl.H_eq : ∀ tb : Tbl, tb.H = 32 * tb.idx
 theorem Tbl.idx_le : ∀ tb : Tbl, tb.idx ≤ 5
   | .xor | .mul | .set | .deref | .jump | .kec => by decide
 
-theorem Tbl.idx_inj : ∀ {tb t : Tbl}, tb.idx = t.idx → tb = t := by
-  intro tb t h; cases tb <;> cases t <;> first | rfl | exact absurd h (by decide)
-
 namespace CallG
 
 variable {C : CallG}
@@ -800,6 +797,26 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           · exact h.sfApart tb t hne b hbs h'
           · exact h.bpOther b h' (CallG.mem_sfBlks hbs)
         · exact h.pool_apart h2 hp (List.mem_append_left _ (CallG.mem_sfBlks hbs)) hin
+      wrApart := fun tb t q hne hw hw' ↦ by
+        -- A table's bytes: its `RowSet` words, or its blocks'.
+        have hc : ∀ {t : Tbl}, ((C.ghost m.dmem).g t).Wr t C.sf q →
+            C.Hdr t q ∨ ∃ b ∈ C.sfBlk t, InRange b.1 b.2 q := by
+          rintro t (h' | ⟨b, hb, hin⟩ | ⟨c, hc, hin⟩)
+          · exact .inl h'
+          · exact .inr ⟨b, CallG.buf_sfBlk hb, hin⟩
+          · exact .inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩), hin⟩
+        have hl : ∀ {t : Tbl} {b}, b ∈ C.sfBlk t → b ∈ C.σ.live := fun hb ↦
+          h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks hb))
+        have hn : ∀ {t t' : Tbl}, C.Hdr t q → ¬ ∃ b ∈ C.sfBlk t', InRange b.1 b.2 q := fun hh ⟨b, hb, hin⟩ ↦
+          h.fixed_noLive (.inl ⟨_, .inl hh⟩) ⟨b, hl hb, hin⟩
+        rcases hc hw with h1 | h1 <;> rcases hc hw' with h2 | h2
+        · exact hne (h.hdr_eq h1 h2)
+        · exact hn h1 h2
+        · exact hn h2 h1
+        · obtain ⟨b, hb, hin⟩ := h1
+          obtain ⟨b', hb', hin'⟩ := h2
+          exact inRange_live_apart h.la (hl hb) (hl hb')
+            (fun e ↦ h.sfApart tb t hne b hb (e ▸ hb')) hin hin'
       scratch := fun h2 ↦ ⟨h.scratch h2, fun i hi q hq ↦ h.lineOff h2 hi hq⟩ }
 
 end

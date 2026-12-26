@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.LibcWitness.Code
 public import NativeRustcX64.Mem.Common
 public import ProverAsm.Runtime.Bytes
@@ -107,6 +108,25 @@ theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m 
   obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
   refine ⟨hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h,
     GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
+  rintro (h | h | h | h)
+  · exact (hg.1 l hl).2.2 i hi h
+  · exact hgo l hl i hi (scratch_scratchRet h)
+  · exact hG l hl i hi h
+  · have hm := (hg.1 l hl).1.1 i hi
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+
+/-- `rtPost_frame` for a run that states what it keeps with `rtRel`. -/
+theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+    {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : SavedRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m m')
+    (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem)
+    (hinv : rt.Inv σ m'.dmem)
+    (hso : SameOutside m.dmem m'.dmem
+      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone))
+    (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
+    RtPost rt S σ σ G m m' := by
+  obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
+  refine ⟨NativeRustcX64.Sym.Cfg.rtPost_saved hs fun _ h => h, hinv, hla.kept_rt hk, hso, fun _ h => .inl h, GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
   rintro (h | h | h | h)
   · exact (hg.1 l hl).2.2 i hi h
   · exact hgo l hl i hi (scratch_scratchRet h)

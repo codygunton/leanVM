@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Model
 public import ProverX64V3Clmul.Trace.Append.Epilogue
-public import ProverX64V3Clmul.Trace.Append.Links
+public import ProverX64V3Clmul.Trace.Append.RowsStep
 public import ProverX64V3Clmul.Trace.Append.Contract
 public import ProverX64V3Clmul.Trace.Append.DLink
 public import ProverX64V3Clmul.Trace.Append.DLinkEnd
@@ -240,16 +240,18 @@ theorem join_next (hcode : Placed code K0) (hfree : FreeSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
     {A : AGhost} {m0 : MachineData} (hpre : AppendPre rt S Sw Sd A m0)
     {tb : Tbl} (hk : tb ≠ .kec) (hdisp : TableDispatch tb.next)
-    (hjoin : HJoin tb.next K0 rt S Sw Sd A m0) {st : MachineState} (h : BJoin tb K0 rt S A m0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ BJoin tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
-  Eventually.bind (link_next hcode hfree hpre hk h) fun st1 ⟨σ, hl, hy, ht, hj, he, hkp, hen⟩ ↦
+    (hjoin : HJoin tb.next K0 rt S Sw Sd A m0) {st : MachineState} (h : BJoinA tb K0 rt S A m0 st) :
+    Eventually (step1 Host.exe) (fun st' ↦ BJoinA tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
+  Eventually.bind (link_next hcode hfree hpre hk h) fun st1 ⟨σ, hl, ha, hT, hy, ht, hj, he, hkp, hen⟩ ↦
     Eventually.bind (hdisp hcode hgrow hmal hres hwake hy ht hj he hkp hen) fun st2 h2 ↦
-      hjoin hpre σ st1 st2 hl ⟨hy, ht, hj, he, hkp, hen⟩ h2
+      (hjoin hpre σ st1 st2 hl hT ⟨hy, ht, hj, he, hkp, hen⟩ h2).mono fun _ h3 ↦
+        h3.imp_left fun h3 ↦ ⟨σ, st1.data.dmem, ha, hT, h3⟩
 
 /-- **`RowSet::append` to its last table's join**: from the function's entry `m0` with its
 precondition, the prologue (`prologue_spec`), the `XOR` table's dispatch (`xor_dispatch`) and its
 join (`HJoinX`), then for each other table the step to it and its dispatch and join (`join_next`),
-reach the `KECCAK` table's join's end (`BJoin`), or a stop. -/
+reach the `KECCAK` table's join's end, with what the tables before it have appended (`BJoinA`), or a
+stop. -/
 theorem chain_spec (hcode : Placed code K0)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
@@ -257,9 +259,9 @@ theorem chain_spec (hcode : Placed code K0)
     {m0 : MachineData} (hpre : AppendPre rt S Sw Sd A m0)
     (hJoinX : HJoinX K0 rt S Sw Sd A m0) (hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0)
     {st : MachineState} (hst : st.data = m0) (hpc : st.pc = Host.addrOf (K0 + Tbl.xor.tOff + 0)) :
-    Eventually (step1 Host.exe) (fun st' ↦ BJoin .kec K0 rt S A m0 st' ∨ AtStop st') st := by
-  have step : ∀ {tb : Tbl}, tb ≠ .kec → TableDispatch tb.next → ∀ st, BJoin tb K0 rt S A m0 st →
-      Eventually (step1 Host.exe) (fun st' ↦ BJoin tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ BJoinA .kec K0 rt S A m0 st' ∨ AtStop st') st := by
+  have step : ∀ {tb : Tbl}, tb ≠ .kec → TableDispatch tb.next → ∀ st, BJoinA tb K0 rt S A m0 st →
+      Eventually (step1 Host.exe) (fun st' ↦ BJoinA tb.next K0 rt S A m0 st' ∨ AtStop st') st :=
     fun {tb} hk hd st h ↦ join_next hcode hfree hgrow hmal hres hwake hpre hk hd
       (hJ _ (by cases tb <;> simp_all [Tbl.next])) h
   refine Eventually.bind (prologue_spec hcode hpre.pro hst hpc) fun st1 h1 ↦ ?_
@@ -270,9 +272,12 @@ theorem chain_spec (hcode : Placed code K0)
     · exact hfr.last
   have hl0 := hpre.link0 hk hso hsv hw hlast
   obtain ⟨hmap0, hgs0⟩ := hpre.pro_end hk hso
-  refine stop_bind (Eventually.bind (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
+  obtain ⟨hT0, ha0⟩ := hpre.todo0 hl0 hso
+  refine stop_bind (P := BJoinA .xor K0 rt S A m0) (Eventually.bind
+    (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
     (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) (fun _ hq ↦ hpre.kp0 .xor hq) hpre.xtls hcut) fun st2 h2 ↦
-      hJoinX hpre _ st2 hl0 hmap0 hgs0 h2)
+      (hJoinX hpre _ st2 hl0 hmap0 hgs0 hT0 h2).mono fun _ h3 ↦
+        h3.imp_left fun h3 ↦ ⟨A.σ0, st1.data.dmem, ha0, hT0, h3⟩)
     fun st2 h2 ↦ ?_
   refine stop_bind (step (tb := .xor) (by decide) mul_dispatch st2 h2) fun st3 h3 ↦ ?_
   refine stop_bind (step (tb := .mul) (by decide) set_dispatch st3 h3) fun st4 h4 ↦ ?_
@@ -284,7 +289,8 @@ theorem chain_spec (hcode : Placed code K0)
 dispatches call (`grow_one`, `malloc`, `do_reserve_and_handle`, the futex wake, `__tls_get_addr`,
 `free`, `drain`) and each table's trampoline's (`TblJob`): `chain_spec` to the `KECCAK` table's join,
 each dispatch's end to its join's end by `hjoinX_spec` and `hjoin_spec`, then the epilogue
-(`epilogue_spec`), whose frees and writes keep the run's frame (`run_step`). -/
+(`epilogue_spec`), whose frees and writes keep the run's frame (`run_step`) and complete the last
+table (`AppendPre.appended_step`). -/
 theorem append_spec (hcode : Placed code K0)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hwake : FutexWakeSpec Sw)
@@ -301,12 +307,15 @@ theorem append_spec (hcode : Placed code K0)
   have hJX : HJoinX K0 rt S Sw Sd A m0 := hjoinX_spec hcode hd (hjob A hA .xor)
   have hJ : ∀ tb, tb ≠ .xor → HJoin tb K0 rt S Sw Sd A m0 := fun tb _ ↦ hjoin_spec tb hcode hd (hjob A hA tb)
   refine stop_bind (chain_spec hcode hgrow hmal hres hwake (hA ▸ htls) hplt hfree hpre hJX hJ rfl rfl)
-    fun st7 ⟨hpc7, σ7, X7, hH7, hXF, _, hXtls, hb7, hl7, hW7, hWm7, hFr7⟩ ↦ ?_
+    fun st7 ⟨σL, dS, haL, hTL, hpc7, σ7, X7, hH7, hXF, hXsf, hXtls, hb7, hl7, hW7, hWm7, hFr7, hc7, cp7, hs7, hr7,
+      ht7⟩ ↦ ?_
   obtain ⟨hsv, hup, hFn, hrsp0⟩ := tail_hyps hpre hXF hb7 hl7 fun q h ↦ (hW7 q h).1
   refine (epilogue_spec hfree hcode hH7 hb7 hpc7 hrsp0 hsv hup hFn).mono
     fun st8 ⟨h1, h2, h4, h5, hmem, σ', hfr, hlive⟩ ↦ .inl ⟨h1, h2, ?_⟩
   obtain ⟨hkd, hsc, hsm, hos, hlk⟩ :=
     run_step hpre hXF hb7 hl7 (fun q h ↦ (hW7 q h).2.2) hWm7 hFr7 hfr hlive
+  have happ := (hpre.appended_step hH7 hXF hXsf hXtls hb7 hl7 (fun q h ↦ (hW7 q h).2.2) hs7 hr7 ht7 haL hTL
+    hfr hlive hmem).1
   have hfresh : ∀ q, A.FreshN (Tbl.kec.idx + 1) m0 q →
       A.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ AppW A m0 q := by
     rintro q ((h | h | ⟨h2, i, hi, h⟩) | ⟨t, -, h⟩)
@@ -321,7 +330,8 @@ theorem append_spec (hcode : Placed code K0)
     · exact ⟨A.lines0, fun h ↦ absurd h h2⟩
   obtain ⟨lines', hts⟩ := hlines
   refine ⟨⟨h4, hkd⟩, h5, σ', lines', ⟨⟨h4, hkd⟩, hfr.2.1, hfr.2.2.1, fun q hq ↦ ?_, fun q ho ↦ ?_,
-    hfr.2.2.2.2.2⟩, hos, hts, hlk⟩
+    hfr.2.2.2.2.2⟩, hos, hts, hlk,
+    fun b hb hn q hq ↦ hl7.liveNew b (X7.mem_of_liveAfter (hlive ▸ hb)) hn q hq, happ⟩
   · by_cases hit : InRange A.it 1 q
     · rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hit, hpre.it0, ← hXtls]
       exact hmem.tls

@@ -192,14 +192,16 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- **A dirty byte** is on the stack, in `TABLES`' region (region 8), the runtime's at the entry, or
 was not data memory then. -/
-theorem dirty_cases (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+theorem dirty_cases {rel : Option (BitVec 64 → Prop)}
+    (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk c = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) c.dirty a) :
     scratchRet m0 S a ∨ InRange (g 23) 56 a ∨ σ0.own a ∨ Unm m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

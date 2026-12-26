@@ -913,7 +913,7 @@ theorem AtFin.finishPre (h : AtFin c s t yp p n es' bl own σ tb st) {it base : 
     h.rowsNw (fun _ hw ↦ h.appSfBlks hw hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo)
     (fun _ hB hw ↦ h.appBs hhdr (fun i hi ↦ (PS.tls i hi).2.1) hlo hcut.head hB hw)
     (fun _ hB hw ↦ h.appVecs hcut.head hB hw)
-    (fun _ hB hr ↦ h.appOffs hcut.head hB hr.owords hr.op hr.ol hr.srcRows)
+    (fun _ hB hr ↦ h.appOffs hcut.head hB hr.owords hr.op hr.ol hr.olPos)
     (fun _ hB hw ↦ h.appPool hw hhdr hB (h.poolBlks PS hEr)) N
 
 /-- **`finish` from `AtFin`** (`L567` to `L752`): under `finish_spec`'s contracts, with `FinishPre`

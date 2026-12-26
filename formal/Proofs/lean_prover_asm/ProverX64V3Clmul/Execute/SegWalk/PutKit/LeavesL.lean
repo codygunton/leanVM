@@ -367,22 +367,25 @@ theorem spread_leafL (hSp : SpreadSpec X.d.rt X.d.S) (H : LPre X fr os) {A B : C
     SB.rs hBa H.osOk SB.bounds hA hg hdf (Q := fun h ↦ h = h0) ⟨σ0, h0, tb0, hs0, rfl⟩
     (SA.rsp_at hA hg) s3_seg_own hm hpc rfl hok hlim hcov hrsp
     (Pc := fun σ2 h2 tb2 m ↦ SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt
-      X.d.ga X.d.n X.d.gh tb2 m ∧ WordE m.dmem (reg m .rdx) X.v ∧
-      ∀ r ∈ segRegions (reg m .rdi) X.d.ga X.d.pgt X.d.n X.d.pg h2 X.d.gh (s3 X).mem.g,
-        Apart (reg m .rdx) 24 r.1 r.2)
+      X.d.ga X.d.n X.d.gh tb2 m ∧ SpreadArgs σ2 m X.d.S (reg m .rdi) X.d.ga X.d.pgt X.d.n X.d.pg h2
+        (s3 X) X.d.gh tb2 X.v)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')
     (P' := PX X fr) (fun σ2 h2 tb2 m hm' ↦ hS σ2 h2 tb2 m hm') ?_ ?_).mono
     fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
-  · rintro σ2 h2 tb2 rfl hpre
-    refine ⟨by rw [hrdi1]; exact hpre, by rw [hrdx1]; exact hval1, fun r hr ↦ ?_⟩
-    rw [hrdi1] at hr
-    have hF := (FrameOk.of_step H.on H.frame H.lookupsOff hs0).1
-    rw [hrdx1]
-    exact apart_sub hnwF (o := vo + 8) (n := 24) (by omega) (by decide) (hF.seg r hr) |>.imp
-      (fun h ↦ by rwa [FrameAddress.sub8_add _ (vo + 8) (by omega), Nat.add_sub_cancel] at h)
-      (fun h ↦ by rwa [FrameAddress.sub8_add _ (vo + 8) (by omega), Nat.add_sub_cancel] at h)
+  · rintro σ2 h2 tb2 rfl hF hpre
+    have hr1 : rspOf st1.data = X.d.R - 8#64 := by
+      show st1.data.regs.get64 .rsp = _
+      rw [hm.regs .rsp _ hrsp]
+      show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+      rw [hb0]
+      exact BitVec.add_zero _
+    exact ⟨by rw [hrdi1]; exact hpre, by
+      rw [hrdi1]
+      exact .of_frame (j := vo + 8) hF hpre hr1 (by omega) (by omega)
+        (by rw [hrdx1, FrameAddress.sub8_add _ (vo + 8) (by omega), Nat.add_sub_cancel])
+        (by rw [hrdx1]; exact hval1) (ownPaged_of_own H.toHFrame.ownPaged s3_seg_own)⟩
   · rintro σ2 h2 tb2 d2 rfl hq
     refine ⟨(s3 X).spread X.t X.v, fun _ _ ↦ True, ?_, fun σ3 h3 tb3 hs3 _ hdf2 ↦
       ⟨hg', SB.fresh, hg', hdf2, σ3, h3, tb3, by rw [hput]; exact hs3, trivial⟩⟩

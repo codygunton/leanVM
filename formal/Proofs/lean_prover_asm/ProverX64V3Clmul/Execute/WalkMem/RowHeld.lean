@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Put
-public import ProverX64V3Clmul.Execute.WalkMem.RowPush
+public import ProverX64V3Clmul.Execute.WalkMem.RowsAppend
 public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
@@ -202,6 +202,41 @@ theorem Held.rowW_off (H : Held c s d) {p : BitVec 64} (hp : RowW c s p) :
         omega
       exact H.frame_not_block hpF ⟨b, LS.mem_blocks.2.2.2.1 hb, hpb⟩
 
+omit [Host] in
+/-- **The `RowSet` and its blocks are apart**, where the loop's regions are. -/
+theorem rowSet_disjoint (hd : Disjoint (s.regions c)) : Disjoint ((c.rows, 192) :: rowSetBlocks s.rh) := by
+  have hnwF : NoWrap (c.R - 8#64) frameBytes := hd.1 c.frameReg (List.mem_append_left _
+    List.mem_cons_self)
+  rw [LS.regions_rows] at hd
+  have hsub : (rowSetBlocks s.rh).Sublist ([(c.res, SegRun.walkResBytes), (c.ma, memBytes), (c.ra, SegRun.runBytes),
+      (c.la, 24)] ++ (((s.hm.blocks s.mem ++ s.hs.block 40 ++ s.hc.block 4) ++ rowSetBlocks s.rh) ++
+        s.hk.block lanesBytes)) :=
+    ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_right _ _)
+  obtain ⟨hF, hp⟩ := List.pairwise_cons.mp hd.2
+  have hr : (c.rows).toNat = (c.R - 8#64).toNat + 1496 := by
+    have h0 := (rows_frame (c := c) hnwF (p := c.rows) (by simp [InRange])).2.1
+    have h1 := (rows_frame (c := c) hnwF (p := c.rows + BitVec.ofNat 64 191)
+      (ProverX64V3Clmul.Hints.inRange_off0 (by decide))).2
+    have h2 := (rows_frame (c := c) hnwF (p := c.rows) (by simp [InRange])).2.2
+    have e : (c.rows + BitVec.ofNat 64 191).toNat = c.rows.toNat + 191 := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+      unfold NoWrap at hnwF
+      have hB : frameBytes = 2696 := rfl
+      omega
+    omega
+  have hB : frameBytes = 2696 := rfl
+  unfold NoWrap at hnwF
+  refine ⟨fun r hr' ↦ ?_, List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hp.sublist hsub⟩⟩
+  · rcases List.mem_cons.mp hr' with rfl | hr'
+    · unfold NoWrap; dsimp only; omega
+    · exact hd.1 r (List.mem_cons_of_mem _ (hsub.subset hr'))
+  · have h := hF b (hsub.subset hb)
+    have hR : c.frameReg = (c.R - 8#64, frameBytes) := rfl
+    rw [hR] at h
+    unfold Apart at h ⊢
+    dsimp only at h ⊢
+    omega
+
 /-- **`Held` after a push in place**: memory changed only in `RowW` (the `RowSet` and its blocks),
 the rows pushed (`RowsPushed`) to the shape `rh'` of the same blocks; the steps handed the trace
 one more, `e`. -/
@@ -244,7 +279,8 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           ⟨y, LS.mem_blocks.2.2.2.2 hy, hpy⟩))))))) fun hw ↦
           (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩
-  have hheld := c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
+  have hsep := rowSet_disjoint H.disj
+  have hheld := c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hsep (by rw [hbl]; exact hsep) hlanes
   have hMemR : ∀ p, InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (fun hw ↦ (off hw).1 hp) (.inr (memF p hp))
   have hM : MemFullAt d' c.ma s.hm s.mem := by

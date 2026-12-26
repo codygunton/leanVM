@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.FinishGrow
@@ -444,6 +445,54 @@ theorem exit_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS 
     (inLim_not_got hpre hS hreg hlimq)
   have hS0 := hpre.2.1.1.1
   refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h => ?_,
+    fun a ha => ?_, hrt'.2.2.1⟩, hso.mono fun a h => inLim_ent hpre hold hS hreg hlimq h,
+    hm.kept_ro hA.wf⟩
+  · rcases h with h | h | h | h
+    · rcases (inLim_out hpre hS hreg hL h).2 hL' with h | h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl (.inl h)))
+    · exact h.elim
+    · rcases h with h | h | h
+      · exact .inl h
+      · refine .inr (.inl ?_)
+        unfold scratch
+        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h ⊢
+        omega
+      · exact .inr (.inr (.inl (.inr h)))
+    · exact .inr (.inr (.inr h))
+  · rcases hrt'.2.2.2 a ha with h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inr h))
+
+/-- `exit_rt` for cuts that state what they keep with `rtRel`. -/
+theorem exit_rt_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS : fsz ≤ S)
+    {wr : List Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 fsz (Out σ0 S fsz m0 old) NoH c P g st (NativeRustcX64.Sym.Cfg.rtRel σ0.own)) (hreg : c.regions g = frameRs fsz objs m0)
+    (hm : Match (c.envAt k g st.data) S' st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
+    (hok : exitOk fsz c.toCut S' (.var 16) lim = true)
+    (hL : (c.dirty ++ lim).all (okq fsz objs wr) = true)
+    (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ fsz)) = true)
+    (hdf : st.data.df = false) {σ1 : RtState} (hrt : RtAt rt σ0 m0 old σ1 st.data) :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.df = false ∧
+      RtAt rt σ0 m0 old σ1 st'.data ∧
+      RtPost rt S σ0 σ1 (fun a ↦ WrIn objs wr m0 a ∨ InRegions old a) m0 st'.data ∧
+      SameOutside st.data.dmem st'.data.dmem (Ent σ0 S fsz m0 old) ∧
+      Kept st.data.dmem st'.data.dmem := by
+  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
+  have hwl : writesWithin S' lim = true := by
+    simp only [exitOk, Bool.and_eq_true] at hok
+    exact hok.2
+  have hso := hm.sameOutside_within hA.wf hwl
+  have hlimq : lim.all (okq fsz objs wr) = true := by
+    rw [List.all_eq_true] at hL ⊢
+    exact fun q hq => hL q (List.mem_append_right _ hq)
+  have hrt' := hrt.frame hso (hm.kept_ro hA.wf) (fun a h => inLim_ent hpre hold hS hreg hlimq h)
+    (inLim_not_got hpre hS hreg hlimq)
+  have hS0 := hpre.2.1.1.1
+  refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨NativeRustcX64.Sym.Cfg.rtPost_saved h3 fun _ h => h, hrt'.1, hrt'.2.1, h4.mono fun a h => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, hso.mono fun a h => inLim_ent hpre hold hS hreg hlimq h,
     hm.kept_ro hA.wf⟩
   · rcases h with h | h | h | h

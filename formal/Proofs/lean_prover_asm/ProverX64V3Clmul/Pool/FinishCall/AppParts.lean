@@ -153,7 +153,7 @@ theorem PoolBlks.poolBlk {T : Nat} {σ : RtState} {Bl Bl' : List (BitVec 64 × N
 
 /-- **The rest of `AppSite`**: its fields but `RsWords`', `AppRowSet`'s, `AppSfBlks`', `AppBs`',
 `OutWords`', `AppVecs`', `AppOffs`', `AppRo`'s, `AppFixed`'s, `poolBlk` and `sfNw`; and `RsWords`,
-`OutWords`. -/
+`OutWords`; an output with a chunk of rows has an offset (`olPos`, for `AppOffs`). -/
 structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64) (T : Nat)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (tot : BitVec 64) (seg : Nat → BitVec 64) (P : Nat)
@@ -167,8 +167,12 @@ structure AppRest (A : ASrc) (R : BitVec 64) (S : Nat) (it cell base : BitVec 64
   owords : OutWords A d base L
   tasks : ∀ tb : Tbl, 32 * (A.Q base L 0 tb).chunksBefore L < 2 ^ 62
   rowsLt : ∀ tb : Tbl, A.start tb + (A.Q base L 0 tb).rowsBefore L 0 < 2 ^ 62
-  srcRows : ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
-    SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) d j c i
+  olPos : ∀ tb : Tbl, ∀ j < L, 0 < A.nc tb j → 0 < A.ol j
+  srcRows : ∀ m2, Passed R S it T σ tbs off lines fx L tot seg P d m2 →
+    ∀ tb : Tbl, ∀ j < L, ∀ c < A.nc tb j, ∀ i < A.cl tb j c,
+      SrcRow tb.kind (A.Q base L 0 tb) (A.start tb) (A.src tb) (A.bytes tb) m2 j c i
+  srcStill : ∀ q, A.SrcReads L q → Still R S it T σ tbs off lines d q ∧ ¬ InRegions (h0.block 200) q ∧
+    ¬ InRange sv 24 q
   calm : ∀ q, A.Reads rows base L cell q → Calm R S it T σ tbs off lines fx L tot seg P d sv h0 q
 
 /-- **`AppSite` from its parts.** -/
@@ -205,6 +209,7 @@ theorem appSite_of {A : ASrc} {R : BitVec 64} {S : Nat} {it cell base : BitVec 6
   rowsLt := hr.rowsLt
   srcW := hr.owords.srcW
   srcRows := hr.srcRows
+  srcStill := hr.srcStill
   live := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.live b) (hbs.liveBs b)
   blkSteps := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkSteps b) (hbs.blkStepsBs b)
   blkLines := fun b hb ↦ (List.mem_append.1 hb).elim (hsf.blkLines b) (hbs.blkLinesBs b)

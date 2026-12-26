@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.Hole
 public import Elf.X64.Frame
 public import Elf.X64.Got
@@ -144,9 +145,9 @@ theorem RtPre.of_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m
 /-- **The runtime's precondition after a push and writes `W`**: RSP `j` bytes lower, the mapped bytes
 kept, and memory changed only in the `j` bytes below the old RSP, the old scratch stack's top, and in `W`,
 none of the runtime's and apart from its GOT slots. -/
-theorem RtPre.of_pushW [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_pushW_rt [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     {W : BitVec 64 → Prop} (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
-    (hk : Kept m.dmem m'.dmem)
+    (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (fun q ↦ InRange (rspOf m - BitVec.ofNat 64 j) j q ∨ W q))
     (hown : ∀ q, W q → ¬ σ.own q)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
@@ -169,20 +170,34 @@ theorem RtPre.of_pushW [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState}
       omega
   refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hW.elim (fun hW ↦ hsc p (hin p hW) hp)
       fun hW ↦ hown p hW hp,
-    LiveApart.of_kept hla hk, fun p hp ↦ hsc p (hnew p hp),
+    hla.kept_rt hk, fun p hp ↦ hsc p (hnew p hp),
     GotSlots.of_sameOutside hgs hw fun l hl i hi hW ↦ hW.elim (fun hW ↦ hgo l hl i hi (hin _ hW))
       (hgot l hl i hi),
     fun l hl i hi hp ↦ hgo l hl i hi (hnew _ hp)⟩
+  have hoff : ∀ i < S + 8, ¬ σ.own (rspOf m - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i) := fun i hi ↦
+    hsc _ (by
+      rw [InRange, show ∀ a b : BitVec 64, a + b - a = b from fun a b ↦ by bv_omega, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
   rw [StackOk, hr]
   clear hinv hla hsc hw hgs hgo hin hnew hown hgot
   generalize rspOf m = r at *
   have hj : (r - BitVec.ofNat 64 j).toNat = r.toNat - j := by
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  refine ⟨by omega, by omega, fun i hi ↦ hk _ ?_⟩
-  have := hmap i (by omega)
+  refine ⟨by omega, by omega, fun i hi ↦ ?_⟩
+  have := hk.getRt (hoff i hi) (hmap i (by omega))
   rwa [show r - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =
     r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
       rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
+
+/-- `RtPre.of_pushW_rt` where all data memory is kept. -/
+theorem RtPre.of_pushW [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+    {W : BitVec 64 → Prop} (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
+    (hk : Kept m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem (fun q ↦ InRange (rspOf m - BitVec.ofNat 64 j) j q ∨ W q))
+    (hown : ∀ q, W q → ¬ σ.own q)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
+    RtPre rt S σ m' :=
+  RtPre.of_pushW_rt h hr (Kept.toRel hk) hw hown hgot
 
 /-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
 memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
@@ -192,6 +207,15 @@ theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} 
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
     RtPre rt S σ m' :=
   RtPre.of_pushW (W := fun _ ↦ False) h hr hk (fun p hp ↦ hw p fun h ↦ hp (.inl h)) (fun _ h ↦ h.elim)
+    fun _ _ _ _ h ↦ h
+
+/-- `RtPre.of_push` in a function that states what it keeps with `rtRel`. -/
+theorem RtPre.of_push_rt [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+    (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
+    (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
+    RtPre rt S σ m' :=
+  RtPre.of_pushW_rt (W := fun _ ↦ False) h hr hk (fun p hp ↦ hw p fun h ↦ hp (.inl h)) (fun _ h ↦ h.elim)
     fun _ _ _ _ h ↦ h
 
 /-- **A call through a procedure linkage table entry**: `l@PLT` jumps through `l`'s GOT slot

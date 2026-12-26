@@ -160,7 +160,7 @@ theorem grow_leaf (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor
       X.c.n X.c.gh tb2 (s2 X) (fun _ ↦ False) (fun h' _ ↦ GrownVec .events h2 (s2 X).seg h') m m')
     (P' := PG X)
     (fun σ2 h2 tb2 m hm' ↦ hS σ2 X.c.sa h2 (s2 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 m hm')
-    (fun σ2 h2 tb2 _ hpre ↦ ⟨hpre, hrdi1⟩) ?_).mono fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+    (fun σ2 h2 tb2 _ _ hpre ↦ ⟨hpre, hrdi1⟩) ?_).mono fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   rintro σ2 h2 tb2 d2 ⟨rfl, -⟩ hq
   refine ⟨s2 X, _, hq, fun σ3 h3 tb3 hs3 hret hdf2 ↦ ⟨hg', fresh2_none (by decide), hg', hdf2,
     σ3, h3, tb3, hs3, ?_⟩⟩

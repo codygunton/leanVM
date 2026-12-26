@@ -300,14 +300,31 @@ def OverSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
           h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
           CellAt m'.dmem (reg m' .rax) r.1) m m')
 
-/-- **`Segment::spread(self, c, &v)`** (RDI, ESI, RDX, `segments.rs:606`): the model's `spread`;
-the word's 24 bytes apart from what the call writes. -/
-def SpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb (v : E), SpecOrStop (Kraken.label! spreadLabel)
-    (fun m ↦ SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ WordE m.dmem (reg m .rdx) v ∧
-      ∀ r ∈ segRegions (reg m .rdi) ga pgt n pg h gh s.mem.g, Apart (reg m .rdx) 24 r.1 r.2)
-    (fun m m' ↦ SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb
-      (s.spread (u32Arg m .rsi) v) (fun _ ↦ False) (fun _ _ ↦ True) m m')
+/-- **`Segment::spread`'s arguments besides the segment** at `sa`: the word `v` at RDX, which the call
+reads again after each of its own calls, so its 24 bytes are none of the runtime's, off the callees'
+stack, and apart from the machine's regions and from `TABLE` and its blocks; and the segment's own
+cells in its `n` pages, so that no store is to a cell without a page (`segments.rs:539`). -/
+def SpreadArgs [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (sa ga pgt : BitVec 64)
+    (n : Nat) (pg : Nat → BitVec 64) (h : SegHdrs) (s : SegMem GPow) (gh : GPowHdr)
+    (tb : Option GPowHdr) (v : E) : Prop :=
+  WordE m.dmem (reg m .rdx) v ∧
+    (∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart (reg m .rdx) 24 r.1 r.2) ∧
+    ConstArea σ m S (reg m .rdx) 24 ∧ OffTable tb [(reg m .rdx, 24)] ∧
+    ∀ t, s.own t = true → t < pageCells * n
+
+/-- **`Segment::spread(self, c, &v)`** (RDI, ESI, RDX, `segments.rs:606`): the model's `spread`
+(`SpreadArgs`), or a stop `Stp`: `spread` stops itself only where its first allocation fails, else
+where a callee stops. -/
+def SpreadSpecIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb (v : E) (m : MachineData),
+    SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧
+      SpreadArgs σ m S (reg m .rdi) ga pgt n pg h s gh tb v →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb (s.spread (u32Arg m .rsi) v)
+        (fun _ ↦ False) (fun _ _ ↦ True) m st.data) ∨ Stp st) ⟨m, Kraken.label! spreadLabel⟩
+
+/-- `Segment::spread`'s contract with any stop (`SpreadSpecIn`). -/
+def SpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop := SpreadSpecIn AtStop rt S
 
 /-- **`Segment::link(self, a, b)`** (RDI, ESI, EDX, `segments.rs:617`): the model's `link`. -/
 def LinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

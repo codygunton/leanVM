@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Setup
+public import ProverX64V3Clmul.Execute.SegWalk.SpreadArgs
 
 /-!
 # An inlined `Machine::put` of `walk::<Segment>` (x86-64): the steps' glue
@@ -827,7 +828,7 @@ theorem seg_callWS (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {
     fun a ha ↦ Or.inl (covered_all (gC_gok _ _ _ _ _) hcov (ha.elim id False.elim)), hP'⟩
 
 /-- **A call on the segment from a cut over the frame and the segment, writing `W'`**
-(`seg_callWS`), the callee's precondition from `SegCallPre` alone. -/
+(`seg_callWS`), the callee's precondition from the frame (`FrameOk`) and `SegCallPre`. -/
 theorem seg_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A B : Cut2}
     {restA : List (Nat × Nat)} (hArs : A.rs = rs ++ restA) (hAb : A.born = [])
     {rest : List (Nat × Nat)} (hBrs : B.rs = rs ++ rest)
@@ -859,6 +860,7 @@ theorem seg_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σ2 h2 tb2 m st.data) ∨ AtStop st)
       ⟨m, Kraken.Labels.label! l⟩)
     (hPc : ∀ σ2 h2 tb2, Q h2 →
+      FrameOk σ2 st.data.dmem X.d.R X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 →
       SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 st1.data →
       Pc σ2 h2 tb2 st1.data)
     (hB : ∀ σ2 h2 tb2 d2, Q h2 → Qc σ2 h2 tb2 st1.data d2 → ∃ (s'' : SegMem GPow)
@@ -873,7 +875,8 @@ theorem seg_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k X.d.m0 8 (Out X.d) NoH B P'
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
   seg_callWS H hfr hArs hAb hBrs hos hBb hA hg hdf hmapA hst hr0 ho hm hpc hi hok hlim hcov hrsp
-    hclS hW' hWc hBal hspec (fun σ2 h2 tb2 hq _ hpre ↦ hPc σ2 h2 tb2 hq hpre) hB
+    hclS hW' hWc hBal hspec (fun σ2 h2 tb2 hq hs hpre ↦
+      hPc σ2 h2 tb2 hq (FrameOk.of_step H.on H.frame H.lookupsOff hs).1 hpre) hB
 
 /-- **A call on the segment from a cut over the frame and the segment** (`seg_callW`), the callee
 writing the segment alone, no memory result. -/
@@ -899,6 +902,7 @@ theorem seg_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {A 
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σ2 h2 tb2 m st.data) ∨ AtStop st)
       ⟨m, Kraken.Labels.label! l⟩)
     (hPc : ∀ σ2 h2 tb2, Q h2 →
+      FrameOk σ2 st.data.dmem X.d.R X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 →
       SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 st1.data →
       Pc σ2 h2 tb2 st1.data)
     (hB : ∀ σ2 h2 tb2 d2, Q h2 → Qc σ2 h2 tb2 st1.data d2 → ∃ (s'' : SegMem GPow)

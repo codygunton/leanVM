@@ -172,7 +172,7 @@ theorem AState.of_live {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 6
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
     hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR,
     fun q hq ↦ (hag q fun h ↦ hq (.inr (.inr (hs.new_w (hD q h).1 (hD q h).2.2)))).trans (hs.same q hq),
-    hs.sep⟩
+    hs.sep, fun c h1 h2 i hi ↦ (hbuf _ (centry_inBlock (by omega) hi hcap)).trans (hs.ents c h1 h2 i hi)⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by omega) (by omega) hcap
   · rw [← add_ofNat_zero (centry hc.ptr c), add_ofNat_add_ofNat]

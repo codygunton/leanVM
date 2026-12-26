@@ -64,7 +64,7 @@ theorem AppendPre.link0 (hpre : AppendPre rt S Sw Sd A m0) {d : DataMem} (hk : K
     fun q hq ↦ ⟨hpre.pro.pre.2.2.2.1 q (hsr q hq), hpre.pro.stackLive q (hsr q hq)⟩,
     fun h2 ↦ ?_, fun h2 q hq ↦ hKf q (hpre.pool_kd h2 .xor ⟨h2, .inr (.inl hq)⟩),
     hsv, fun _ ↦ hw.pp, fun _ ↦ hlast, hw.P, fun h2 ↦ ?_, fun q hq ↦ ?_, fun q ho ↦ .inl (.inl ho),
-    fun b hb _ ↦ hb⟩
+    fun b hb _ ↦ hb, fun b hb hn ↦ absurd hb hn⟩
   · -- The pool, kept by every table.
     exact PoolAt.of_agree (hpre.pool h2).pool hk (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor ⟨h2, .inl hq⟩))
       (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor ⟨h2, .inr (.inl hq)⟩))

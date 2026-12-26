@@ -33,14 +33,16 @@ structure HeldLaws where
   move : ∀ d d' rw rw' la es ks hb, Held d rw la es ks hb →
     (∀ i < 192, d'.get? (rw' + BitVec.ofNat 64 i) = d.get? (rw + BitVec.ofNat 64 i)) →
     (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) → Held d' rw' la es ks hb
-  lanes : ∀ d d' rw la es ks ks' rb hk hk', Held d rw la es ks (rb ++ hk.block lanesBytes) →
-    LanesPushed d d' la hk hk' ks ks' →
+  lanes : ∀ d d' rw la es ks new rb hk hk', Held d rw la es ks (rb ++ hk.block lanesBytes) →
+    LanesAppended d d' la hk hk' ks new →
     (∀ i < 192, d'.get? (rw + BitVec.ofNat 64 i) = d.get? (rw + BitVec.ofNat 64 i)) →
-    (∀ p, InRegions rb p → d'.get? p = d.get? p) → Held d' rw la es ks' (rb ++ hk'.block lanesBytes)
-  rows : ∀ d d' rw la es ks rh rh' hb e, Held d rw la es ks (rowSetBlocks rh ++ hb) →
-    RowsPushed d d' rw rh rh' (esCnt es) (esBc es) e →
+    (∀ p, InRegions rb p → d'.get? p = d.get? p) →
+    Held d' rw la es (ks ++ new) (rb ++ hk'.block lanesBytes)
+  rows : ∀ d d' rw la es es' ks rh rh' hb, Held d rw la es ks (rowSetBlocks rh ++ hb) →
+    RowsAppended d d' rw rh rh' es es' → Disjoint ((rw, 192) :: rowSetBlocks rh) →
+    Disjoint ((rw, 192) :: rowSetBlocks rh') →
     (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) →
-    Held d' rw la (es ++ [e]) ks (rowSetBlocks rh' ++ hb)
+    Held d' rw la (es ++ es') ks (rowSetBlocks rh' ++ hb)
 
 /-- **The plan at `pl` is `plan`**, its layout `ph`, every byte the walk reads of it among `R`
 (`MemWalkKit.Shared`'s laws, at one memory). -/
@@ -93,8 +95,8 @@ def fixedKit (R : BitVec 64 → Prop) (H : HeldLaws) : MemWalkKit where
   entries_vec d _ _ es h he := h d (fun _ _ ↦ rfl) es he
   Held := H.Held
   held_move := H.move
-  held_lanes := H.lanes
-  held_rows := H.rows
+  held_lanes_append := H.lanes
+  held_append := H.rows
 
 theorem fixedKit_reads (R : BitVec 64 → Prop) (H : HeldLaws) : (fixedKit R H).reads = R := rfl
 

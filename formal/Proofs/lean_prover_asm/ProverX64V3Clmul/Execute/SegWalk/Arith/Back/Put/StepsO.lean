@@ -86,7 +86,7 @@ theorem ens_over (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32)
     · obtain ⟨hr, hf⟩ := lim0_in H (lo := 152) (hi := 160) (by decide) (by decide) hb1 (by omega)
       exact ⟨hf, .inr (.inr ⟨(144, 8), by simp [bFr], hr⟩)⟩
   have hown0 : (s0 X).own X.t = false := hown
-  obtain ⟨σ2, h2, tb2, -, hPc, hpost⟩ := stepped_call H (frIn H) hst
+  obtain ⟨σ2, h2, tb2, -, -, hPc, hpost⟩ := stepped_call H (frIn H) hst
     (cut_rsp (B := ens) (rest := []) rfl rfl hA hg) hdf rfl hr1 (hm.df.trans hdf) hk1 hw1 hY
   have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (X.m.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by

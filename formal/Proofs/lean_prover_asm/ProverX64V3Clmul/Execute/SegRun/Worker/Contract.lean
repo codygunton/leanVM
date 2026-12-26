@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Contract
+public import ProverX64V3Clmul.Execute.SegRun.Worker.OutRows
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
 public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
@@ -532,8 +533,9 @@ runtime goes to `σ'`, memory changing only in what the walk writes (`WalkW`) an
 walk's end if it returned) and own `bl'`, the live blocks `bl` swapped for `bl'`, the error's `eb`
 and the blocks of the table built `tn` (`bl'`, `eb` and `tn` pairwise apart, `bl'` none empty), each new
 one handed out; `TABLE` from its state `tb` at the entry to `tb'`, `tn` its new blocks, none empty
-(as the next segment's `SegWalkPre.table` asks); the result is `Ok(b)` (`-1`, then `b`) or an error
-owning `eb` (`ErrAt`); either way the segment's own cells hold the end's memory's (after an error,
+(as the next segment's `SegWalkPre.table` asks); the result is `Ok(b)` (`-1`, then `b`), the run's
+`RowSet` holding the walk's rows (`RowsRan`) and its bytecode counts as many as at the entry, or an
+error owning `eb` (`ErrAt`); either way the segment's own cells hold the end's memory's (after an error,
 those of the state the walk stopped in); the hole left alone (`HoleKept`). -/
 def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
@@ -553,7 +555,9 @@ def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K 
       ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     (match r with
       | .ok (b, y') => y = y' ∧ eb = [] ∧ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
-          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0)
+          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0) ∧
+          RowsRan plan stop x (reg m .rcx + 48#64) bl' m'.dmem ∧
+          ∀ k, WordAt m.dmem (reg m .rcx + 40#64) 8 k → WordAt m'.dmem (reg m .rcx + 40#64) 8 k
       | .error _ => ErrAt m'.dmem (reg m .rdi) eb) ∧
     (∀ k < pageCells * n, segOwn x.2.2.1 k = true →
       CellAt m'.dmem (cellAddr pg k) (y.1.1.cells k)) ∧
@@ -916,7 +920,8 @@ blocks `bl` (`Heap`) and its first word (the run's streams' capacity) is below `
 `bl` is empty; `bl`'s blocks are not empty (these three are what the outputs' drop asks of an
 output, `OutsDropPre`'s `cap`, `noneBl`, `pos`). Each cell the segment owns holds some cell,
 whatever the walk's end: a segment that gave up leaves the cells it wrote in the pages, so the pages
-hold a memory after the round either way. -/
+hold a memory after the round either way. An output that is `Some` holds the walk's rows
+(`OutRowsRan`). -/
 def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : Plan)
     (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
     (pg : Nat → BitVec 64) (bl : List Region) (d : DataMem) : Prop :=
@@ -929,7 +934,19 @@ def SegRan {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : 
       K.Heap d (slot base c) (slot base c + 288#64) (slot base c + 560#64) g.1 g.2.1 g.2.2 bl ∧
         ∃ v, WordAt d (slot base c) 8 v ∧ v < 2 ^ 63) ∧
     ((segOut (segMachine plan) r).map (·.2) = none → bl = []) ∧ (∀ b ∈ bl, 0 < b.2) ∧
-    ∀ k, p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → ∃ y, CellAt d (cellAddr pg k) y
+    (∀ k, p.Owns (bs.getD c 0) (bs.getD (c + 1) 0) k → ∃ y, CellAt d (cellAddr pg k) y) ∧
+    ∀ g, (segOut (segMachine plan) r).map (·.2) = some g → OutRowsRan plan s p bs c (slot base c) bl d
+
+/-- **Output `c` has `k` bytecode counts**, unless it is `None` (first word `-1`): its counts' `Vec`'s
+length, at `40`. -/
+def OutLen (base : BitVec 64) (c k : Nat) (d : DataMem) : Prop :=
+  ¬ WordAt d (slot base c) 8 (2 ^ 64 - 1) → WordAt d (slot base c + 40#64) 8 k
+
+/-- **Segment `c` ran** (`SegRan`), its output with the run's `k` bytecode counts (`OutLen`). -/
+def SegRanL {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : Plan)
+    (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64)
+    (pg : Nat → BitVec 64) (bl : List Region) (k : Nat) (d : DataMem) : Prop :=
+  SegRan K plan s p bs c base pg bl d ∧ OutLen base c k d
 
 theorem SegRan.done {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T} {plan : Plan}
     {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat} {base : BitVec 64}
@@ -943,9 +960,10 @@ to `tb'` (`DlogTableAt`, `TableStep`: kept if built, perhaps built); the runtime
 memory changing only in what it writes (`WorkerW`) and `TABLE`'s memory (`TableMem tb'`), the
 runtime owning no byte it did not own but unmapped ones (the worker frees only blocks it took);
 each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`, owns the new live
-blocks `bl c`); the other live blocks stay, and the blocks of the table built (`tableNew tb tb'`)
-are live too; the direction flag stays clear; each block live at the end that was not live at the entry
-was handed out by the runtime from the entry (`Handed`, nothing given: `Fr.RtNow.handed`). The hole is
+blocks `bl c`), its output with as many bytecode counts as the run (`OutLen`); the other live blocks
+stay, and the blocks of the table built (`tableNew tb tb'`) are live too; the direction flag stays
+clear; each block live at the end that was not live at the entry was handed out by the runtime from the
+entry (`Handed`, nothing given: `Fr.RtNow.handed`). The hole is
 left alone (`HoleKept m m'`: `Fr.RtNow.hole` at the return). The outputs' blocks are pairwise apart,
 within an output and between two (the merge drops them output by output). -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
@@ -960,7 +978,8 @@ def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K :
       (fun q ↦ WorkerW s p bs E.base lo hi pg n q ∨ Hints.TableMem tb' q) m m' ∧
     m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
-    (∀ c, lo ≤ c → c < hi → SegRan K plan s p bs c E.base pg (bl c) m'.dmem) ∧
+    (∀ c, lo ≤ c → c < hi → SegRan K plan s p bs c E.base pg (bl c) m'.dmem ∧
+      ∀ k, WordAt m.dmem (E.cv + 16#64) 8 k → OutLen E.base c k m'.dmem) ∧
     (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ (∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c) ∨
       b ∈ Hints.tableNew tb tb') ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → Handed (S + workerFrame) σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧

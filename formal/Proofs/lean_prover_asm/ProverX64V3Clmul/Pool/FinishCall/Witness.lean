@@ -418,7 +418,8 @@ theorem finishPre_inhabited :
       cl := fun _ ↦ nil0, rsNw := fun _ ↦ nil0, vecNw := fun _ ↦ nil0
       tasks := fun _ ↦ by simp [Trace.Append.Parts.chunksBefore]
       rowsLt := fun _ ↦ by simp [Trace.Append.Parts.rowsBefore, wA]
-      srcW := fun _ ↦ nil0, srcRows := fun _ ↦ nil0
+      srcW := fun _ ↦ nil0, srcRows := fun _ _ _ ↦ nil0
+      srcStill := fun _ ⟨_, _, hj, _⟩ ↦ absurd hj (Nat.not_lt_zero _)
       live := fun b hb ↦ by rw [wA_blks] at hb; cases hb
       blkSteps := fun b hb ↦ by rw [wA_blks] at hb; cases hb
       blkLines := fun b hb ↦ by rw [wA_blks] at hb; cases hb

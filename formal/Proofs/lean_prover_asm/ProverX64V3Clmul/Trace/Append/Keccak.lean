@@ -301,7 +301,7 @@ theorem kmal_step {k k1 : Nat} (hp : Placed kecTab.seg k) (hp1 : Placed kecTab.f
       fun q hq ↦ (hag q (fun hin ↦ by
         rw [addr_of_sub (centry hc.ptr j) q] at hq
         exact hq (.inr (.inr (hs2.buf_w (hEin _ hin))))) (hnL q fun hh ↦ hq (.inr (.inl hh)))).trans
-        (hs2.same q hq), fun c hc' q hq ↦ ?_⟩
+        (hs2.same q hq), fun c hc' q hq ↦ ?_, fun c hc0 hcE i hi ↦ ?_⟩
     · have hl := hF.low_of_frame (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
@@ -372,6 +372,9 @@ theorem kmal_step {k k1 : Nat} (hp : Placed kecTab.seg k) (hp1 : Placed kecTab.f
         simp only [cp', hne, ↓reduceIte] at hq
         exact hs2.new c h0 (by omega) q hq hl
     · exact AState.sep_step hs1 hs2 hpn hc' hq
+    · exact (hagL _ (inLive_of_block hs2.live (centry_inBlock (by omega) hi hcap))
+        (centry_apart (N := hc.cap.toNat) (by omega) (by omega) (by omega) hi hbnw)).trans
+        (hs2.ents c hc0 hcE i hi)
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.reg .rsp = some (.ptr 0 8) →
       S'.reg .rbp = some (.label "malloc") → S'.reg .r12 = some (.reg .r12) →
       reg d .rsp = X.F ∧ reg d .rbp = (Kraken.label! "malloc").toBitVec ∧ reg d .r12 = hc.ptr :=
