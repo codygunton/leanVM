@@ -144,8 +144,7 @@ theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem :=
         fun q hin ↦ (hpre.poolOff.2 q (.inl (c.E.line_writes _ _ _ _ hb hin))).2.2
       tabSrc := fun b hb ↦ by rw [hn] at hb; cases hb
       image := fun q hq ↦ have ⟨hs, hw⟩ := roByte_static0 hpre hq
-        ⟨⟨hs.1.1, hs.1.2, hs.2.1, hs.2.2.1, hw⟩, hs.2.2.2, rfl⟩
-      roReads := fun q ⟨r, hr, hin⟩ ↦ (hpre.poolOff.1 q ⟨r, List.mem_append_right _ hr, hin⟩).2 }
+        ⟨⟨hs.1.1, hs.1.2, hs.2.1, hs.2.2.1, hw⟩, hs.2.2.2, rfl⟩ }
   · rw [hn, List.append_nil]
     exact ProverX64V3Clmul.Execute.ExecOnce.DispatchEnv.Next.refl hpre.pool hlv fun b hb ↦
       ⟨hpre.poolNeeds b hb, fun q hq hin ↦

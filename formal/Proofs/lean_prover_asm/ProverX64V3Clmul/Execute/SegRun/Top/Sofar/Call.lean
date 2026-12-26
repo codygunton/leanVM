@@ -153,8 +153,7 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_,
     fun q hq ↦ h.tabReads q ((hrf q).mp hq),
     fun b hb ↦ h.tabLine b ((h.line_iff hthr hrd b).mp hb), h.tabSrc,
-    h.image_agree fun q hq ↦ hagree q ⟨(h.ro_quiet hq).1, (h.ro_quiet hq).2.1⟩ (h.ro_quiet hq).2.2.2,
-    h.roReads⟩
+    h.image_agree fun q hq ↦ hagree q ⟨(h.ro_quiet hq).1, (h.ro_quiet hq).2.1⟩ (h.ro_quiet hq).2.2.2⟩
   · -- same
     by_cases hp' : σ.own p ∨ scratch m S' p ∨ G p ∨ (m.dmem.get? p).isNone
     · exact absurd (hR p hp') hp
