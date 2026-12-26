@@ -78,12 +78,6 @@ theorem staticsOk_pool (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe
     exact .inl ⟨line, hu, hn, hmap, hnwp, hgot, hcell, hnw, hw, htl, fun _ _ ↦ hs.cellGot hM⟩
   · exact .inr ⟨T, pool, wp, sc, h0, ho, ⟨hr, hs.cellsGot fun p hp ↦ hMp p (.inr hp)⟩, hro⟩
 
-/-- `TOPOLOGY` names one number of threads. -/
-theorem topologyAt_unique {T T' : Nat} (h : TopologyAt T d) (h' : TopologyAt T' d) : T = T' := by
-  obtain ⟨p, e, hp, he, -, hT, -⟩ := h
-  obtain ⟨p', e', hp', he', -, hT', -⟩ := h'
-  rw [hT, hT', hp.2.symm.trans hp'.2, he.2.symm.trans he'.2]
-
 /-- **At an entry where `TOPOLOGY` names one thread the pool is ready**, whether `POOL` was set up or not. -/
 theorem staticsOk_ready_one (h : StaticsOk σ tb cell off L M d) (hs : StaticsMemSafe σ M) (hi : ImageSafe σ d)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (ht : TopologyAt 1 d) :
