@@ -369,9 +369,10 @@ private theorem byteN (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (hA : AtI k m0 �
   exact (same1 hrt hF hA rfl rfl hA.m rfl hr).trans h1
 
 /-- **Before a piece**: the scan's end, or its first byte. -/
-private theorem stepN (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepN {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', AtI k m0 σ0 S cZ (Sc rt σ0 m0) g' st') ∨
       ps ≠ [] ∧ ∃ g', AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21) ∧
         (g 23).toNat = (fst ps).toNat) g' st') st := by
@@ -382,7 +383,7 @@ private theorem stepN (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
     show (cN.envAt k g st.data).base 3 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (env := cN.envAt k g st.data) (r := 3) (b := g 21) (n := 1) rfl]
     exact BitVec.add_zero _
-  refine At2.walk hp hA (cuts := [33, 68]) (jt := jumpTable code) wN ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO hrt hp hA (cuts := [33, 68]) (jt := jumpTable code) wN ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, _, hpc⟩
     exact .done _ (.inl ⟨_, next1 (B := cZ) hA hm hpc (σs := sNZ) (lim := [(0, 0, 80)]) (by decide +kernel) rfl rfl
       (by decide +kernel) (hs.leaf hrt hF hA rfl rfl hm (by decide +kernel) rfl hs.tpl)⟩)
@@ -396,10 +397,11 @@ private theorem stepN (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **A literal**: the pointer moves over its bytes. -/
-private theorem stepBL (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {bs : List UInt8}
+private theorem stepBL {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {bs : List UInt8}
     (hA : AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 (.lit bs :: ps) (g 21) ∧
       (g 23).toNat = (fst (.lit bs :: ps)).toNat) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       ∃ g', AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g' st') st := by
   obtain ⟨hs, ht, h23⟩ := hA.p
   have hrd := ht.rd
@@ -428,7 +430,7 @@ private theorem stepBL (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
       ((zb hv (by omega)).trans (by rw [BitVec.toNat_ofNat]; omega)), BitVec.ofNat_add]
     show BitVec.ofNat 64 bs.length + (g 21 + BitVec.ofNat 64 1) = _
     rw [BitVec.add_comm, BitVec.add_assoc]
-  refine At2.walk hp hA (cuts := [29, 45]) (jt := jumpTable code) wB ⟨trivial, trivial, trivial, trivial⟩
+  refine walkO hrt hp hA (cuts := [29, 45]) (jt := jumpTable code) wB ⟨trivial, trivial, trivial, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · intro st1 ⟨hm, _, hpc⟩
     refine .done _ (toN hrt hF hA rfl rfl (σs := sB) hm hpc (by decide +kernel) (by decide +kernel)
@@ -447,10 +449,11 @@ private theorem stepBL (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **An argument**: the pointer moves over its byte. -/
-private theorem stepBA (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepBA {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 (.arg :: ps) (g 21) ∧
       (g 23).toNat = (fst (.arg :: ps)).toNat) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       ∃ g', AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g' st') st := by
   obtain ⟨hs, ht, h23⟩ := hA.p
   have hrd := ht.rd
@@ -465,21 +468,21 @@ private theorem stepBA (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
   have hq : (Sym.bin .add .W64 (.var 21) (.lit 1)).eval (cB.envAt k g st.data) = g 21 + BitVec.ofNat 64 1 :=
     add64 _ _
   -- after the options' arithmetic, which adds nothing
-  suffices h : Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtI k m0 σ0 S cO (fun g d ↦ Sc rt σ0 m0 g d ∧
+  suffices h : Eventually tr (fun st' ↦ ∃ g', AtI k m0 σ0 S cO (fun g d ↦ Sc rt σ0 m0 g d ∧
       Tl S σ0 m0 ps (g 21) ∧ g 23 = 192#64) g' st') st by
-    refine Eventually.bind h fun st ⟨g, hA⟩ ↦ ?_
+    refine Eventually.bindR h fun st ⟨g, hA⟩ ↦ ?_
     obtain ⟨hs, ht, h192⟩ := hA.p
     have h0 : sumOf 21 23 192#64 (rg wO.S0 .rcx) = some 0#64 := by decide +kernel
     have hq : (rg wO.S0 .rcx).eval (cO.envAt k g st.data) = g 21 :=
       (sumOf_eq (env := cO.envAt k g st.data) h192 h0).trans (BitVec.add_zero _)
-    refine At2.walk hp hA (cuts := [29]) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+    refine walkO hrt hp hA (cuts := [29]) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ⟨?_, trivial⟩
     intro st1 ⟨hm, _, hpc⟩
     refine .done _ (toN hrt hF hA rfl rfl (σs := sO) hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) rfl hs rfl ?_)
     show Tl S σ0 m0 ps ((rg wO.S0 .rcx).eval (cO.envAt k g st.data))
     rw [hq]
     exact ht
-  refine At2.walk hp hA (cuts := [29, 45]) (jt := jumpTable code) wB ⟨trivial, trivial, trivial, trivial⟩
+  refine walkO hrt hp hA (cuts := [29, 45]) (jt := jumpTable code) wB ⟨trivial, trivial, trivial, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
     have hc2 : (!(SBool.msb .W8 (.bin .and .W8 (.var 23) (.var 23))).eval (cB.envAt k g st.data)) = true := hc.1
@@ -496,41 +499,44 @@ private theorem stepBA (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
       (by decide +kernel)
 
 /-- **A piece**: the pointer moves to the next one. -/
-private theorem stepB (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {p : FmtPiece}
+private theorem stepB {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) {p : FmtPiece}
     (hA : AtI k m0 σ0 S cB (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 (p :: ps) (g 21) ∧
       (g 23).toNat = (fst (p :: ps)).toNat) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       ∃ g', AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g' st') st := by
   cases p with
   | lit bs => exact stepBL hp hrt hF hA
   | arg => exact stepBA hp hrt hF hA
 
 /-- **The scan**, by induction on the pieces. -/
-private theorem scan (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (ps : List FmtPiece) :
+private theorem scan {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (ps : List FmtPiece) :
     ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtI k m0 σ0 S cN (fun g d ↦ Sc rt σ0 m0 g d ∧ Tl S σ0 m0 ps (g 21)) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtI k m0 σ0 S cZ (Sc rt σ0 m0) g' st') st := by
+      Eventually tr (fun st' ↦ ∃ g', AtI k m0 σ0 S cZ (Sc rt σ0 m0) g' st') st := by
   induction ps with
   | nil =>
     intro g st hA
-    refine Eventually.mono (stepN hp hrt hF hA) fun _ h ↦ ?_
+    refine Eventually.monoR (stepN hp hrt hF hA) fun _ h ↦ ?_
     rcases h with h | ⟨h, -⟩
     · exact h
     · exact absurd rfl h
   | cons p ps ih =>
     intro g st hA
-    refine Eventually.bind (stepN hp hrt hF hA) fun _ h ↦ ?_
+    refine Eventually.bindR (stepN hp hrt hF hA) fun _ h ↦ ?_
     rcases h with h | ⟨-, _, h⟩
     · exact .done _ h
-    · exact Eventually.bind (stepB hp hrt hF h) fun _ ⟨_, h⟩ ↦ ih h
+    · exact Eventually.bindR (stepB hp hrt hF h) fun _ ⟨_, h⟩ ↦ ih h
 
 /-- **The capacity**: twice the sum, or none; a sum whose double has its sign bit set stops. -/
-private theorem stepZ (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepZ {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cZ (Sc rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', AtI k m0 σ0 S cM (fun g d ↦ Sc rt σ0 m0 g d ∧ (g 22).toNat < 2 ^ 63) g' st') ∨ AtStop st') st := by
   have hs := hA.p
-  refine At2.walk hp hA (cuts := [78]) (jt := jumpTable code) wZ ⟨rfl, trivial, trivial, trivial⟩
+  refine walkO hrt hp hA (cuts := [78]) (jt := jumpTable code) wZ ⟨rfl, trivial, trivial, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · intro st1 ⟨_, _, hpc⟩
     exact .done _ (.inr ⟨_, by decide +kernel, hpc.1⟩)
@@ -551,11 +557,12 @@ private def WQ (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → Bi
   g 29 = reg m0 .rsi ∧ ∃ σ, Bf rt σ0 m0 σ ⟨(g 22).toNat, g 24, []⟩ d
 
 /-- No buffer: capacity `0`, the pointer `1`. -/
-private theorem stepK (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
+private theorem stepK {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cK (Sc rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0) g' st') st := by
+    Eventually tr (fun st' ↦ ∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0) g' st') st := by
   have hs := hA.p
-  refine At2.walk hp hA (cuts := [91]) (jt := jumpTable code) wK ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine walkO hrt hp hA (cuts := [91]) (jt := jumpTable code) wK ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hs1 := hs.leaf hrt hF hA rfl rfl hm (by decide +kernel) rfl (g' := g) hs.tpl
   refine .done _ ⟨_, next1 (B := cW) hA hm hpc (σs := sK) (lim := [(0, 0, 80)]) (by decide +kernel) rfl rfl
@@ -575,14 +582,15 @@ private theorem stepK (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **The buffer**: `malloc`, unless the capacity is `0`. -/
-private theorem stepM (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
+private theorem stepM {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
     (hA : AtI k m0 σ0 S cM (fun g d ↦ Sc rt σ0 m0 g d ∧ (g 22).toNat < 2 ^ 63) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0) g' st') ∨ AtStop st') st := by
+    Eventually tr (fun st' ↦ (∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0) g' st') ∨ AtStop st') st := by
   have hF : 80 ≤ S := by omega
   obtain ⟨hs, hlt⟩ := hA.p
-  refine At2.walk hp hA (cuts := [88]) (jt := jumpTable code) wM ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO hrt hp hA (cuts := [88]) (jt := jumpTable code) wM ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, _, hpc⟩
-    exact Eventually.mono (stepK hp hrt hF (next1 (B := cK) hA hm hpc (σs := []) (lim := [(0, 0, 80)])
+    exact Eventually.monoR (stepK hp hrt hF (next1 (B := cK) hA hm hpc (σs := []) (lim := [(0, 0, 80)])
       (by decide +kernel) rfl rfl (by decide +kernel) (hs.leaf hrt hF hA rfl rfl hm (by decide +kernel) rfl hs.tpl)))
       fun _ ↦ .inl
   · intro st1 ⟨hm, hc, hpc⟩
@@ -593,13 +601,13 @@ private theorem stepM (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 
     have hd := rsp_leaf hA rfl hm (by decide +kernel)
     have hrdi : reg st1.data .rdi = g 22 := hm.regs .rdi (.var 22) (by decide +kernel)
     -- after `malloc`: a null pointer stops
-    suffices h : Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtI k m0 σ0 S cA (fun g d ↦ g 24 ≠ 0 →
+    suffices h : Eventually tr (fun st2 ↦ (∃ g', AtI k m0 σ0 S cA (fun g d ↦ g 24 ≠ 0 →
         WQ rt σ0 m0 g d) g' st2) ∨ AtStop st2) st1 by
-      refine Eventually.bind h fun st h ↦ ?_
+      refine Eventually.bindR h fun st h ↦ ?_
       rcases h with ⟨g, hA⟩ | h
       swap
       · exact .done _ (.inr h)
-      refine At2.walk hp hA (cuts := [91]) (jt := jumpTable code) wA ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
+      refine walkO hrt hp hA (cuts := [91]) (jt := jumpTable code) wA ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
       · intro st1 ⟨hm, hc, hpc⟩
         have hc' : (!(cZero (.var 24)).eval (cA.envAt k g st.data)) = true := hc.1
         have h0 : g 24 ≠ 0#64 :=
@@ -610,7 +618,7 @@ private theorem stepM (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 
             (lim := [(0, 0, 80)]) (by decide +kernel) rfl⟩⟩)
       · intro st1 ⟨_, _, hpc⟩
         exact .done _ (.inr ⟨_, by decide +kernel, hpc.1⟩)
-    refine Eventually.mono (call1 (B := cA) hA rfl hm hpc (orStop (hmal σ0))
+    refine Eventually.monoR (call1 (B := cA) hA rfl hm hpc (orStopR rt (hmal σ0))
       ⟨rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hs1.rt,
         by rw [hrdi]; exact hpos, hs1.df⟩ rfl (σs := [])
       (res := [(.rax, 24)]) (resM := []) (lim := [(0, 0, 80)]) (clim := []) (by decide +kernel) rfl rfl
@@ -665,15 +673,16 @@ private structure Rds (S : Nat) (σ0 : RtState) (m0 : MachineData) (ps : List Fm
 
 set_option maxHeartbeats 1000000 in
 /-- **The call of `write`** on the `String` on the frame. -/
-private theorem stepW (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 ps xs ts)
-    (hwr : ∀ σ L a b, WSpec writeSym rt Sf σ L a b (fmtText ps ts) (WritePre rt Sf σ L a b ps xs ts))
+private theorem stepW {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 ps xs ts)
+    (hwr : ∀ σ L a b, WSpec tr writeSym rt Sf σ L a b (fmtText ps ts) (WritePre rt Sf σ L a b ps xs ts))
     (hA : AtI k m0 σ0 S cW (WQ rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtI k m0 σ0 S cC (fun g d ↦ (g 25).setWidth 8 = 0#8 ∧
+    Eventually tr (fun st' ↦ (∃ g', AtI k m0 σ0 S cC (fun g d ↦ (g 25).setWidth 8 = 0#8 ∧
       ∃ σ b, b.text = fmtText ps ts ∧ Bf rt σ0 m0 σ b d ∧ g 26 = BitVec.ofNat 64 b.cap ∧ g 27 = b.ptr ∧
         g 28 = BitVec.ofNat 64 b.text.length) g' st') ∨ AtStop st') st := by
   have hF : 80 ≤ S := by omega
   obtain ⟨h29, σ, hb⟩ := hA.p
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wW ⟨rfl, trivial⟩ ⟨?_, trivial⟩
+  refine walkO hrt hp hA (cuts := []) (jt := jumpTable code) wW ⟨rfl, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hb1 := hb.leaf hrt hF hA rfl rfl hm (W := []) (fun _ h ↦ by cases h) (lim := [(0, 0, 80)])
     (by decide +kernel) rfl
@@ -726,7 +735,7 @@ private theorem stepW (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 
   have hdi : reg st1.data .rdi = a := (hm.regs .rdi (.ptr 0 8) (by decide +kernel)).trans ((ptr0 hA rfl 8).trans ha)
   have hdx : reg st1.data .rdx = reg m0 .rsi := (hm.regs .rdx (.var 29) (by decide +kernel)).trans h29
   have hcx : reg st1.data .rcx = reg m0 .rdx := (hm.regs .rcx (.var 3) (by decide +kernel)).trans (hA.fixed.regs .rdx)
-  refine Eventually.mono (call1 (B := cC) hA rfl hm hpc (hwr σ σ0.live a ⟨(g 22).toNat, g 24, []⟩)
+  refine Eventually.monoR (call1 (B := cC) hA rfl hm hpc (hwr σ σ0.live a ⟨(g 22).toNat, g 24, []⟩)
     { w := hW
       rdi := hdi
       rsi := hm.regs .rsi (.label strWriteVtLabel) (by decide +kernel)
@@ -796,15 +805,16 @@ private theorem stepW (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 
     · rw [g28, word_of_wordAt hrun.str.lenW]
 
 /-- **The return**: the `String` moves to the result. -/
-private theorem stepC (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (hgot : GotApart (reg m0 .rdi) 24)
+private theorem stepC {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S) (hgot : GotApart (reg m0 .rdi) 24)
     (hres : ∀ p, InRange (reg m0 .rdi) 24 p → (m0.dmem.get? p).isSome ∧ ¬σ0.own p) {tx : List UInt8}
     (hA : AtI k m0 σ0 S cC (fun g d ↦ (g 25).setWidth 8 = 0#8 ∧
       ∃ σ b, b.text = tx ∧ Bf rt σ0 m0 σ b d ∧ g 26 = BitVec.ofNat 64 b.cap ∧ g 27 = b.ptr ∧
         g 28 = BitVec.ofNat 64 b.text.length) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually tr (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       FormatInnerPost rt S σ0 tx m0 st'.data) st := by
   obtain ⟨hal, σ, b, rfl, hb, h26, h27, h28⟩ := hA.p
-  refine At2.walk hp hA (cuts := [113]) (jt := jumpTable code) wC ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO hrt hp hA (cuts := [113]) (jt := jumpTable code) wC ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
     exact absurd ((okTst (env := cC.envAt k g st.data) (x := .var 25) hal).symm.trans hc.1) (by decide)
   · intro st1 ⟨hm, _, hpc⟩
@@ -858,9 +868,10 @@ private theorem stepC (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 �
 
 set_option maxHeartbeats 1000000 in
 /-- **`format_inner` meets its contract**, given `write`'s and `malloc`'s with 80 bytes less of stack. -/
-public theorem inner_spec (hp : Placed code k) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
-    (hwr : ∀ σ L a b ps xs ts, WSpec writeSym rt Sf σ L a b (fmtText ps ts) (WritePre rt Sf σ L a b ps xs ts)) :
-    FormatInnerSpec rt S := by
+public theorem inner_spec {tr : Steps} [Takes rt tr]
+    (hp : Placed code k) (hS : Sf + 80 ≤ S) (hmal : MallocSpec rt Sf)
+    (hwr : ∀ σ L a b ps xs ts, WSpec tr writeSym rt Sf σ L a b (fmtText ps ts) (WritePre rt Sf σ L a b ps xs ts)) :
+    FormatInnerSpecR tr rt S := by
   intro σ0 ps xs ts m0 hpre
   obtain ⟨hrt, hdf, hev, hok, hn, htm, har, hc, ⟨o1, o2, o3, o4, o5⟩, hr⟩ := hpre
   have hF : 80 ≤ S := by omega
@@ -980,29 +991,29 @@ public theorem inner_spec (hp : Placed code k) (hS : Sf + 80 ≤ S) (hmal : Mall
   have hz := tst0 hb (fst ps).toNat_lt
   -- from the buffer on
   have fin : ∀ {g : Nat → BitVec 64} {st : MachineState}, AtI k m0 σ0 S cW (WQ rt σ0 m0) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         FormatInnerPost rt S σ0 (fmtText ps ts) m0 st'.data) ∨ AtStop st') st := fun h ↦
-    Eventually.bind (stepW hp hrt hS hR (fun σ L a b ↦ hwr σ L a b ps xs ts) h) fun _ h ↦ by
+    Eventually.bindR (stepW hp hrt hS hR (fun σ L a b ↦ hwr σ L a b ps xs ts) h) fun _ h ↦ by
       rcases h with ⟨_, h⟩ | h
-      · exact Eventually.mono (stepC hp hrt hF o4 (fun p h ↦ ⟨(hres p h).1, (hres p h).2.1⟩) h) fun _ ↦ .inl
+      · exact Eventually.monoR (stepC hp hrt hF o4 (fun p h ↦ ⟨(hres p h).1, (hres p h).2.1⟩) h) fun _ ↦ .inl
       · exact .done _ (.inr h)
-  refine At2.walk hp hA (cuts := [33, 78, 88]) (jt := jumpTable code) wE ⟨trivial, trivial, trivial, trivial⟩
+  refine walkO hrt hp hA (cuts := [33, 78, 88]) (jt := jumpTable code) wE ⟨trivial, trivial, trivial, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · intro st1 ⟨hm, _, hpc⟩
-    exact Eventually.bind (stepK hp hrt hF (next1 (B := cK) hA hm hpc (σs := sE) (lim := [(0, 0, 80)])
+    exact Eventually.bindR (stepK hp hrt hF (next1 (B := cK) hA hm hpc (σs := sE) (lim := [(0, 0, 80)])
       (by decide +kernel) rfl rfl (by decide +kernel) (hs1 hm (by decide +kernel) hq))) fun _ ⟨_, h⟩ ↦ fin h
   · intro st1 ⟨hm, hc, hpc⟩
     have hne : ps ≠ [] := fun h ↦ of_decide_eq_false (hz.symm.trans hc.1) ((fst_zero hok).mpr h)
     obtain ⟨p, ps', rfl⟩ := List.exists_cons_of_ne_nil hne
-    refine Eventually.bind (stepB hp hrt hF (p := p) (ps := ps') (next1 (B := cB) hA hm hpc (σs := sE)
+    refine Eventually.bindR (stepB hp hrt hF (p := p) (ps := ps') (next1 (B := cB) hA hm hpc (σs := sE)
       (lim := [(0, 0, 80)]) (by decide +kernel) rfl rfl (by decide +kernel) ⟨hs1 hm (by decide +kernel) hq, ?_, hb⟩))
-      fun _ ⟨_, h⟩ ↦ Eventually.bind (scan hp hrt hF ps' h) fun _ ⟨_, h⟩ ↦
-        Eventually.bind (stepZ hp hrt hF h) fun _ h ↦ ?_
+      fun _ ⟨_, h⟩ ↦ Eventually.bindR (scan hp hrt hF ps' h) fun _ ⟨_, h⟩ ↦
+        Eventually.bindR (stepZ hp hrt hF h) fun _ h ↦ ?_
     · show Tl S σ0 m0 (p :: ps') ((Sym.ptr 2 0).eval (cE.envAt k (entryG m0 80 [(gotLabel "malloc", 8)]) m0))
       rw [hq]
       exact hR.tl
     · rcases h with ⟨_, h⟩ | h
-      · refine Eventually.bind (stepM hp hrt hS hmal h) fun _ h ↦ ?_
+      · refine Eventually.bindR (stepM hp hrt hS hmal h) fun _ h ↦ ?_
         rcases h with ⟨_, h⟩ | h
         · exact fin h
         · exact .done _ (.inr h)

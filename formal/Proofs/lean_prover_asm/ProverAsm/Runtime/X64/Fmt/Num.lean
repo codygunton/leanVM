@@ -618,10 +618,11 @@ private abbrev AtC (k : Nat) (m0 : MachineData) (σ0 : RtState) (S : Nat) (p : B
   At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st
 
 /-- The loop's division by 10000. -/
-private theorem stepL (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
+private theorem stepL {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cL f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k m0 σ0 S p b0 (cQ f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
+    Eventually tr (fun st' ↦ ∃ g', AtC k m0 σ0 S p b0 (cQ f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
       (g 21).toNat = v ∧ (g 23).toNat = v % 10000 ∧ (g 24).toNat = v / 10000 ∧
         NP f rt σ0 L p b0 m0 n v a g d) g' st') st := by
   obtain ⟨l, hw, hl⟩ := one_spec (e.ok.l a ha hl)
@@ -631,7 +632,7 @@ private theorem stepL (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
     show (g 21).toNat < _
     rw [h21]
     exact hn.lt
-  refine At2.walk e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   obtain ⟨t, ht, hby, hd⟩ := hn.buf
@@ -641,11 +642,12 @@ private theorem stepL (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
     buf_keep hA rfl e.w.rt.1 e.F hm hwr (by decide) ht hby, hd⟩⟩
 
 /-- The split of the four digits into two pairs. -/
-private theorem stepQ (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
+private theorem stepQ {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cQ f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
       (g 21).toNat = v ∧ (g 23).toNat = v % 10000 ∧ (g 24).toNat = v / 10000 ∧
         NP f rt σ0 L p b0 m0 n v a g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k m0 σ0 S p b0 (cM f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
+    Eventually tr (fun st' ↦ ∃ g', AtC k m0 σ0 S p b0 (cM f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
       (g 21).toNat = v ∧ (g 24).toNat = v / 10000 ∧ Pair g 25 (v % 10000 / 100) ∧ Pair g 26 (v % 10000 % 100) ∧
         NP f rt σ0 L p b0 m0 n v a g d) g' st') st := by
   obtain ⟨l, hw, hl⟩ := one_spec (e.ok.q a ha hl)
@@ -660,7 +662,7 @@ private theorem stepQ (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
     (i2_eval hlt).trans (congrArg (· % 100) h23)
   have p1 := pair_eval h1
   have p2 := pair_eval ((z16_eval (by omega)).trans h2)
-  refine At2.walk e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   obtain ⟨t, ht, hby, hd⟩ := hn.buf
@@ -685,11 +687,12 @@ private theorem stepQ (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
     · cases hx
 
 /-- **The loop's two pairs**: again the loop's head, or after the loop. -/
-private theorem stepM (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
+private theorem stepM {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cM f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
       (g 21).toNat = v ∧ (g 24).toNat = v / 10000 ∧ Pair g 25 (v % 10000 / 100) ∧ Pair g 26 (v % 10000 % 100) ∧
         NP f rt σ0 L p b0 m0 n v a g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', AtC k m0 σ0 S p b0 (cL f (a - 4)) (fun g d ↦ ∃ v, 1000 ≤ v ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v (a - 4) g d) g' st') ∨
       ∃ g', AtC k m0 σ0 S p b0 (cT f (a - 4)) (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
@@ -752,7 +755,7 @@ private theorem stepM (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
       · exact c3
       · omega
     · rw [← List.append_assoc, ← dig_four hv, hd]
-  refine At2.walk e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst] at hpc
     rw [hcs] at hc
@@ -767,10 +770,11 @@ private theorem stepM (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
       key l' st1 hl2.2 hwr' (edge_writes hok') hm _ hn.n20⟩⟩)
 
 /-- **The loop.** -/
-private theorem loop (e : Env0 f k rt S σ0 L p b0 m0) (a : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState},
+private theorem loop {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (a : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState},
     a < 21 → AtC k m0 σ0 S p b0 (cL f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st →
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ a' g', a' < 21 ∧ f.off ≤ a' ∧
+    Eventually tr (fun st' ↦ ∃ a' g', a' < 21 ∧ f.off ≤ a' ∧
       AtC k m0 σ0 S p b0 (cT f a') (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v a' g d) g' st') st := by
   induction a using Nat.strongRecOn with
@@ -780,17 +784,18 @@ private theorem loop (e : Env0 f k rt S σ0 L p b0 m0) (a : Nat) : ∀ {g : Nat 
       obtain ⟨v, hv, -, hn⟩ := hA.p
       have := pow_ge (j := 3) hn.pow hv
       omega
-    refine Eventually.bind (stepL e ha hl hA) fun _ ⟨_, h⟩ ↦ Eventually.bind (stepQ e ha hl h) fun _ ⟨_, h⟩ ↦
-      Eventually.bind (stepM e ha hl h) fun _ h ↦ ?_
+    refine Eventually.bindR (stepL e ha hl hA) fun _ ⟨_, h⟩ ↦ Eventually.bindR (stepQ e ha hl h) fun _ ⟨_, h⟩ ↦
+      Eventually.bindR (stepM e ha hl h) fun _ h ↦ ?_
     rcases h with ⟨g', h⟩ | ⟨g', h⟩
     · exact ih (a - 4) (by omega) (by omega) h
     · exact .done _ ⟨a - 4, g', by omega, by omega, h⟩
 
 /-- After the loop: the test for a last pair. -/
-private theorem stepT (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off ≤ a)
+private theorem stepT {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cT f a) (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', AtC k m0 σ0 S p b0 (cV f a) (fun g d ↦ ∃ v, v < 10 ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v a g d) g' st') ∨
       ∃ g', AtC k m0 σ0 S p b0 (cU f a) (fun g d ↦ ∃ v, 10 ≤ v ∧ v < 1000 ∧ (g 21).toNat = v / 100 ∧
@@ -805,7 +810,7 @@ private theorem stepT (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
   have p1 := pair_eval ((iU_eval e.sem hlt).trans (congrArg (· % 100) h21'))
   rw [h21'] at ht
   obtain ⟨t, htl, hby, hd⟩ := hn.buf
-  refine At2.walk e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst] at hpc
     rw [hcs] at hc
@@ -832,10 +837,11 @@ private theorem stepT (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
       · cases hx
 
 /-- The last pair. -/
-private theorem stepU (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 2 ≤ a)
+private theorem stepU {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 2 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cU f a) (fun g d ↦ ∃ v, 10 ≤ v ∧ v < 1000 ∧ (g 21).toNat = v / 100 ∧
         Pair g 25 (v % 100) ∧ NP f rt σ0 L p b0 m0 n v a g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       ∃ g', AtC k m0 σ0 S p b0 (cV f (a - 2)) (fun g d ↦ ∃ v, v < 10 ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v (a - 2) g d) g' st') st := by
   obtain ⟨l, hw, hl1⟩ := one_spec (e.ok.u a ha hl)
@@ -851,7 +857,7 @@ private theorem stepU (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
   have b1 := pair_bytes (env := (cU f a).envAt k g st.data) (r := 1)
     ((Env.base_eq (env := (cU f a).envAt k g st.data) (r := 1) (b := g 25) (n := 2) rfl).trans p1) (by omega) htab
   obtain ⟨t, ht, hby, hd⟩ := hn.buf
-  refine At2.walk e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   refine .done _ ⟨_, next1 (B := cV f (a - 2)) hA hm hpc hok rfl rfl hcov ⟨v / 100, by omega,
@@ -878,10 +884,11 @@ private theorem stepU (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
   · rw [← List.append_assoc, ← dig_two h10, hd]
 
 /-- **The last digit's tests**: a last digit `c`, that `0` has too, or the text is written. -/
-private theorem stepV (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off ≤ a)
+private theorem stepV {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cV f a) (fun g d ↦ ∃ v, v < 10 ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (f.off + 1 ≤ a ∧ ∃ g', AtC k m0 σ0 S p b0 (cW f a) (fun g d ↦ ∃ c, c < 10 ∧ Pair g 25 c ∧
         TP rt σ0 L p b0 m0 n a [UInt8.ofNat (48 + c)] d) g' st') ∨
       ∃ g', AtC k m0 σ0 S p b0 (cX f a) (fun _ d ↦ TP rt σ0 L p b0 m0 n a [] d) g' st') st := by
@@ -934,7 +941,7 @@ private theorem stepV (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
       · exact h
       · rw [dig_pos h, text_lt hv] at hv0
         cases hv0
-    refine At2.walk e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
+    refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
       ⟨?_, ?_, ?_, trivial⟩
     · intro st1 ⟨hm, _, hpc⟩
       rw [hst] at hpc
@@ -948,7 +955,7 @@ private theorem stepV (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
       rw [hcs''] at hc
       exact absurd (show true = false from (decide_eq_true h0).symm.trans (z0.symm.trans hc.2.1)) (by decide)
   · have htx : dig v ++ t = text n := by rw [hd, dig_pos (by omega)]
-    refine At2.walk e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
+    refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
       ⟨?_, ?_, ?_, trivial⟩
     · intro st1 ⟨_, hc, _⟩
       rw [hcs] at hc
@@ -970,10 +977,11 @@ private theorem stepV (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
       exact .done _ (.inl ⟨by omega, toW l'' st1 hok'' hcov'' hwr'' hm hpc htx⟩)
 
 /-- The last digit. -/
-private theorem stepW (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 1 ≤ a)
+private theorem stepW {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 1 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cW f a) (fun g d ↦ ∃ c, c < 10 ∧ Pair g 25 c ∧
       TP rt σ0 L p b0 m0 n a [UInt8.ofNat (48 + c)] d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       ∃ g', AtC k m0 σ0 S p b0 (cX f (a - 1)) (fun _ d ↦ TP rt σ0 L p b0 m0 n (a - 1) [] d) g' st') st := by
   obtain ⟨l, hw, hl1⟩ := one_spec (e.ok.w a ha hl)
   rw [Bool.and_eq_true] at hl1
@@ -983,7 +991,7 @@ private theorem stepW (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
   have htab := table_here e.w e.F e.rd e.tab hA rfl rfl
   have b1 := digit_byte (env := (cW f a).envAt k g st.data)
     ((Env.base_eq (env := (cW f a).envAt k g st.data) (r := 1) (b := g 25) (n := 2) rfl).trans p1) hc htab
-  refine At2.walk e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   refine .done _ ⟨_, next1 (B := cX f (a - 1)) hA hm hpc hok rfl rfl hcov
@@ -1002,11 +1010,12 @@ private theorem stepW (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.of
     · omega
 
 /-- **The call of `pad_integral` and the return.** -/
-private theorem stepX {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48 ≤ S) (ha : a < 21) (hl : f.off ≤ a)
+private theorem stepX {tr : Steps} [Takes rt tr]
+    {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48 ≤ S) (ha : a < 21) (hl : f.off ≤ a)
     (hc : FCtx rt S σ0 L p b0 (reg m0 .rsi) m0)
-    (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n)))
+    (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n)))
     (hA : AtC k m0 σ0 S p b0 (cX f a) (fun _ d ↦ TP rt σ0 L p b0 m0 n a [] d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ AtStop st') st := by
   obtain ⟨l, hw, hl1⟩ := one_spec (e.ok.x a ha hl)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hl1
@@ -1017,10 +1026,10 @@ private theorem stepX {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48
   have hw48 : writesWithin l.S [(0, 0, 48)] = true := by
     simp only [callOk2, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.2
-  suffices h : Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtC k m0 σ0 S p b0 (cY f)
+  suffices h : Eventually tr (fun st2 ↦ (∃ g', AtC k m0 σ0 S p b0 (cY f)
       (fun g d ↦ ∃ σ b, b.text = b0.text ++ text n ∧ Run rt σ0 L p b0 m0 σ b d ∧ (g 30).setWidth 8 = 0#8) g' st2) ∨
         AtStop st2) st by
-    refine Eventually.bind h fun st h ↦ ?_
+    refine Eventually.bindR h fun st h ↦ ?_
     rcases h with ⟨g, hA⟩ | h
     swap
     · exact .done _ (.inr h)
@@ -1028,7 +1037,7 @@ private theorem stepX {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hl1
     obtain ⟨-, hst, hok, hax⟩ := hl1
     obtain ⟨σ, b, htx, hr, hal⟩ := hA.p
-    refine At2.walk e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; trivial, trivial⟩ ⟨?_, trivial⟩
+    refine walkO e.w.rt e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; trivial, trivial⟩ ⟨?_, trivial⟩
     intro st1 ⟨hm, _, hpc⟩
     rw [hst] at hpc
     obtain ⟨h1, h2, h3⟩ := wret e.w e.F hA rfl hm hpc hok rfl hr htx
@@ -1036,7 +1045,7 @@ private theorem stepX {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48
     show (reg st1.data .rax).setWidth 8 = 0#8
     rw [show reg st1.data .rax = _ from hm.regs .rax _ hax]
     exact hal
-  refine At2.walk e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; exact rfl, trivial⟩ ⟨?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; exact rfl, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   have hr1 := wleaf e.w e.F hA rfl hm hw48 hr
@@ -1072,9 +1081,10 @@ private theorem stepX {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48
     fun d2 σ' b' ht hr hok ↦ ⟨σ', b', ht, hr, hok⟩
 
 /-- **The entry.** -/
-private theorem stepE (e : Env0 f k rt S σ0 L p b0 m0) (hn : n < f.max) (hnum : WordAt m0.dmem (reg m0 .rdi) f.lo n)
+private theorem stepE {tr : Steps} [Takes rt tr]
+    (e : Env0 f k rt S σ0 L p b0 m0) (hn : n < f.max) (hnum : WordAt m0.dmem (reg m0 .rdi) f.lo n)
     (hrd : RdN S σ0 p b0 m0 (reg m0 .rdi) f.lo) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', AtC k m0 σ0 S p b0 (cT f 20) (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v 20 g d) g' st') ∨
       ∃ g', AtC k m0 σ0 S p b0 (cL f 20) (fun g d ↦ ∃ v, 1000 ≤ v ∧ (g 21).toNat = v ∧
@@ -1094,7 +1104,7 @@ private theorem stepE (e : Env0 f k rt S σ0 L p b0 m0) (hn : n < f.max) (hnum :
       NP f rt σ0 L p b0 m0 n n 20 g' d := fun g' d h20 hr ↦
     ⟨hr, h20, hn, hn, Nat.lt_of_lt_of_le hn e.sem.dec, [], rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i),
       List.append_nil _⟩
-  refine At2.walk e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst] at hpc
     rw [hcs] at hc
@@ -1110,10 +1120,11 @@ private theorem stepE (e : Env0 f k rt S σ0 L p b0 m0) (hn : n < f.max) (hnum :
 /-! ## The contract -/
 
 /-- **A number's `Display::fmt` appends its decimal text**, given `pad_integral`'s contract. -/
-public theorem num_spec {Sf : Nat} (hp : Placed f.code k) (hl : Kraken.label! f.label = Host.addrOf k) (ok : f.Ok)
+public theorem num_spec {tr : Steps} [Takes rt tr]
+    {Sf : Nat} (hp : Placed f.code k) (hl : Kraken.label! f.label = Host.addrOf k) (ok : f.Ok)
     (sem : f.Sem) (hS : Sf + 48 ≤ S)
-    (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n))) :
-    WSpec f.label rt S σ0 L p b0 (text n) (NumPre f rt S σ0 L p b0 n) := by
+    (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n))) :
+    WSpec tr f.label rt S σ0 L p b0 (text n) (NumPre f rt S σ0 L p b0 n) := by
   intro m0 hpre
   rw [hl]
   have e : Env0 f k rt S σ0 L p b0 m0 := ⟨hp, ok, sem, hpre.c.w, by omega, hpre.c.drd, hpre.c.cst.1⟩
@@ -1123,37 +1134,38 @@ public theorem num_spec {Sf : Nat} (hp : Placed f.code k) (hl : Kraken.label! f.
   have tail : ∀ {a : Nat} {g : Nat → BitVec 64} {st : MachineState}, a < 21 → f.off ≤ a →
       AtC k m0 σ0 S p b0 (cT f a) (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v a g d) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ AtStop st') st := by
     intro a g st ha hoff hA
     have last : ∀ {a : Nat} {g : Nat → BitVec 64} {st : MachineState}, a < 21 → f.off ≤ a →
         AtC k m0 σ0 S p b0 (cV f a) (fun g d ↦ ∃ v, v < 10 ∧ (g 21).toNat = v ∧
           NP f rt σ0 L p b0 m0 n v a g d) g st →
-        Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+        Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
           WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ AtStop st') st := by
       intro a g st ha hoff hA
-      refine Eventually.bind (stepV e ha hoff hA) fun _ h ↦ ?_
+      refine Eventually.bindR (stepV e ha hoff hA) fun _ h ↦ ?_
       rcases h with ⟨h1, _, h⟩ | ⟨_, h⟩
-      · exact Eventually.bind (stepW e ha h1 h) fun _ ⟨_, h⟩ ↦
+      · exact Eventually.bindR (stepW e ha h1 h) fun _ ⟨_, h⟩ ↦
           stepX e hS (by omega) (by omega) hpre.c hpad h
       · exact stepX e hS ha hoff hpre.c hpad h
-    refine Eventually.bind (stepT e ha hoff hA) fun _ h ↦ ?_
+    refine Eventually.bindR (stepT e ha hoff hA) fun _ h ↦ ?_
     rcases h with ⟨_, h⟩ | ⟨_, h⟩
     · exact last ha hoff h
     · have h2 : f.off + 2 ≤ a := by
         obtain ⟨v, hv, -, -, -, hn⟩ := h.p
         have := pow_ge (j := 1) hn.pow (by omega)
         omega
-      exact Eventually.bind (stepU e ha h2 h) fun _ ⟨_, h⟩ ↦ last (by omega) (by omega) h
-  refine Eventually.bind (stepE e hn hpre.num hpre.rd) fun _ h ↦ ?_
+      exact Eventually.bindR (stepU e ha h2 h) fun _ ⟨_, h⟩ ↦ last (by omega) (by omega) h
+  refine Eventually.bindR (stepE e hn hpre.num hpre.rd) fun _ h ↦ ?_
   rcases h with ⟨_, h⟩ | ⟨_, h⟩
   · exact tail (by decide) (by have := ok.lo.2; omega) h
-  · exact Eventually.bind (loop e 20 (by decide) h) fun _ ⟨_, _, h1, h2, h⟩ ↦ tail h1 h2 h
+  · exact Eventually.bindR (loop e 20 (by decide) h) fun _ ⟨_, _, h1, h2, h⟩ ↦ tail h1 h2 h
 
 /-- **`<usize as Display>::fmt`.** -/
-public theorem usize_spec {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V3Clmul.Runtime.FmtUsize.code k)
-    (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
-    WSpec fUsize.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.usize q) bs) := by
+public theorem usize_spec {tr : Steps} [Takes rt tr]
+    {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V3Clmul.Runtime.FmtUsize.code k)
+    (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
+    WSpec tr fUsize.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.usize q) bs) := by
   intro m0 hpre
   obtain ⟨v, hv, rfl⟩ := hpre.txt
   have hdi : reg m0 .rdi = BitVec.ofNat 64 q := hpre.rdi
@@ -1161,9 +1173,10 @@ public theorem usize_spec {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V
     ⟨hpre.c, by rw [hdi]; exact hv, by rw [hdi]; exact hpre.rd (BitVec.ofNat 64 q, 8) List.mem_cons_self⟩
 
 /-- **`<u32 as Display>::fmt`.** -/
-public theorem u32_spec {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V3Clmul.Runtime.FmtU32.code k)
-    (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
-    WSpec fU32.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.u32 q) bs) := by
+public theorem u32_spec {tr : Steps} [Takes rt tr]
+    {Sf q : Nat} {bs : List UInt8} (hp : Placed ProverX64V3Clmul.Runtime.FmtU32.code k)
+    (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
+    WSpec tr fU32.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.u32 q) bs) := by
   intro m0 hpre
   obtain ⟨v, hv, rfl⟩ := hpre.txt
   have hdi : reg m0 .rdi = BitVec.ofNat 64 q := hpre.rdi
