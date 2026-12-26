@@ -129,6 +129,37 @@ RUNTIME = [
     ("_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new", "ThreadNew"),
     ("_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
      "", "SpawnHooksDrop"),
+    # What the spawn loop reaches only where a lock is contended, a hook is registered, the C library has no
+    # `__cxa_thread_atexit_impl`, or a thread's creation fails.
+    ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync6rwlock5futexNtB2_6RwLock14read_contended", "RwLockRead"),
+    ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync6rwlock5futexNtB2_6RwLock22wake_writer_or_readers", "RwLockWake"),
+    ("_RNvYNtNtNtNtCs8ZKwes1zzDd_3std3sys5stdio4unix6StderrNtNtNtCskADBYZwJmSU_4core2io5write5Write9write_fmtBa_"
+     "", "StderrWriteFmt"),
+    ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4racyNtB2_7LazyKey9lazy_init", "LazyKeyInit"),
+    ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4unix4fail", "TlsKeyFail"),
+    ("_RNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors4list8register0Bb_", "DtorsRegister"),
+    ("_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecTOhFUKCBN_EuENtNtCs8ZKwes1zzDd_3std5alloc6SystemE8grow_oneB1"
+     "3_", "GrowOneSystem"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_11RawVecInnerNtNtCs8ZKwes1zzDd_3std5alloc6SystemE14grow_amortizedBW"
+     "_", "GrowAmortizedSystem"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_11RawVecInnerNtNtCs8ZKwes1zzDd_3std5alloc6SystemE11finish_growBW_"
+     "", "FinishGrowSystem"),
+    ("_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc5boxed3BoxNtNtNtCs8ZKwes1zzDd_3std6thread9life"
+     "cycle10ThreadInitEEB1g_", "DropThreadInit"),
+    ("_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread6thread5InnerNtNtBM_5alloc6SystemE9"
+     "drop_slowBM_", "ArcThreadDropSlow"),
+    ("_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread9spawnhook9SpawnHookE9drop_slowBM_"
+     "", "ArcHookDropSlow"),
+    ("_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "StdEprint"),
+    ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync5mutex5futexNtB2_5Mutex14lock_contended", "MutexLockContended"),
+    # A thread's id drawn when they are used up: a panic.
+    ("_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted", "ThreadIdExhausted"),
+    # What a pool worker runs from its start to its first wait, besides the above.
+    ("_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start", "ThreadStart"),
+    ("_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueSINtNtCsgFX3jaOk65H_5alloc5boxed3BoxDINtNtNtB4_3ops8function6FnOnceuEp6"
+     "OutputuNtNtB4_6marker4SendEL_EECs8ZKwes1zzDd_3std", "DropHookSlice"),
+    ("_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNt"
+     "NtBc_6thread6thread6ThreadE10initializeNCINvB1a_11get_or_initNCNvB1a_10try_insert0E0zE0E0CsbEINLP2WzYj_8parallel", "OnceThreadHandle"),
 ]
 
 
