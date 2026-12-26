@@ -17,7 +17,7 @@ call of `Segment::over` for a cell outside both own ranges (four), an own cell's
 the page table's bound (three, `.LBB520_1682`, dead: the own cells lie in the pages). Both an own
 cell and any other end at `tagCut` (7330).
 
-`wTg` (`tagB`, 7330): the old count to `2180 + 4 j`, `j + 1`, R13 plus `16`; `j + 1 = written` on
+The tag walk (`tagCut`, 7330), RBP the literal `j` (`tagJ`): the old count to `2180 + 4 j`, `j + 1`, R13 plus `16`; `j + 1 = written` on
 through `.LBB520_1225` (`2080` to `2112` zeroed) to the row (8143), else to the head (7336).
 -/
 
@@ -44,8 +44,6 @@ sym_walk wPd := run code jt [pendStore.i] pendCut.i pendCut.S
 sym_walk wPd2 := run code jt [pendStore.i] pendCut2.i pendCut2.S
 
 sym_walk wPs := run code jt [tagCut.i] pendStore.i pendStore.S
-
-sym_walk wTg := run code jt [head.i, 8143] tagB.i tagB.S
 
 @[expose] public section
 
@@ -84,14 +82,35 @@ def r13N : Sym := .bin .add .W64 (.lit 16) r13S
 `2180 + 4 j`. -/
 def limG : List (Nat × Nat × Nat) := [(0, 2088, 2120), (0, 2188, 2240)]
 
-/-- A tag walk's leaf: its writes, the next iteration's registers. -/
-def TagLeafOk (S : SState) : Bool :=
-  writesWithin S limG && S.reg .rcx == some (.var 51) && S.reg .r13 == some r13N &&
-    S.reg .rbp == some (.bin .add .W64 (.var 50) (.lit 1)) && S.reg .rbx == some (.ptr 1 0) &&
-    S.reg .rsp == some (.ptr 0 8) && S.reg .r15 == some (.var 15)
+/-- The tag walk's writes for the cell `j`. -/
+def limJ (j : Nat) : List (Nat × Nat × Nat) := [(0, 2088, 2120), (0, 2188 + 4 * j, 2192 + 4 * j)]
+
+/-- `tagCut`'s state with RBP the literal `j`. -/
+def tagJ (j : Nat) : SState := tagCut.S.setReg .rbp (some (.lit j))
+
+/-- A tag walk's leaf: its writes, the count stored, the next iteration's registers. -/
+def TagLeafOk (j : Nat) (S : SState) : Bool :=
+  writesWithin S (limJ j) && S.reg .rcx == some (.var 51) && S.reg .r13 == some r13N &&
+    S.reg .rbp == some (.lit (j + 1)) && S.reg .rbx == some (.ptr 1 0) &&
+    S.reg .rsp == some (.ptr 0 8) && S.reg .r15 == some (.var 15) &&
+    (List.range 4).all fun b ↦
+      findWrite 0 (2188 + 4 * j + b) S.mem == some (.un .trunc .W32 (.var 90), b)
+
+/-- The row's placed fills zeroed (`2080` to `2112`). -/
+def ZeroOk (S : SState) : Bool :=
+  (List.range 4).all fun i ↦ (List.range 8).all fun b ↦
+    findWrite 0 (2088 + 8 * i + b) S.mem == some (.lit 0, b)
 
 /-- The tag walk's test, `written = j + 1`. -/
-def lastB : SBool := .cmp .eq .W64 (.var 52) (.bin .add .W64 (.var 50) (.lit 1))
+def lastB (j : Nat) : SBool := .cmp .eq .W64 (.var 52) (.lit (j + 1))
+
+/-- **The tag walk's leaves**: `written = j + 1` to the row (8143), else to the head (7336). -/
+def tagChk (j : Nat) : Option (List Leaf) → Bool
+  | some [l0, l1] =>
+    decide (l0.conds = [(lastB j, true)]) && decide (l0.stop = .at 8143) && TagLeafOk j l0.S &&
+      ZeroOk l0.S && decide (l1.conds = [(lastB j, false)]) && decide (l1.stop = .at 7336) &&
+      TagLeafOk j l1.S
+  | _ => false
 
 end
 
@@ -121,7 +140,7 @@ theorem ok_pageCell : EdgeChk (σCellOf cellOffS) pageCut cellCut 3 wPg.S0 [] = 
   decide +kernel
 
 theorem ok_cellTag :
-    EdgeChk [(40, .load 1 64 8)] cellCut tagCut 3 wCe.S0 (limCellAt oSp) = true := by
+    EdgeChk RowKit.σCnt cellCut tagCut 3 wCe.S0 (limCellAt oSp) = true := by
   decide +kernel
 
 theorem mem_cell : (∀ i < 4, findWrite 3 (24 + i) wCe.S0.mem = some (cntK, i)) ∧
@@ -165,16 +184,9 @@ theorem mem_pendS :
 
 /-! ## The tag walk -/
 
-/-- The tag walk's leaves: `written = j + 1` to the row (8143), else to the head (7336). -/
-theorem wG_leaves : run code jt [head.i, 8143] tagB.i tagB.S = some
-    [⟨[(lastB, true)], wTg.S0, .at 8143⟩, ⟨[(lastB, false)], wTg.S1, .at 7336⟩] := by
-  rw [wTg]; rfl
-
-theorem ok_G : TagLeafOk wTg.S0 = true ∧ TagLeafOk wTg.S1 = true := by
-  decide +kernel
-
-/-- The zero-step edge from the tag cut to its bounded copy. -/
-theorem ok_tagB : edgeOk2 [] tagCut tagB 3 tagCut.S [] = true := by
+/-- **Each cell's tag walk** passes `tagChk`. -/
+theorem ok_G : (List.range 13).all
+    (fun j ↦ tagChk j (run code jt [head.i, 8143] tagCut.i (tagJ j))) = true := by
   decide +kernel
 
 end

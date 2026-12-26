@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Count
@@ -21,8 +22,9 @@ public import ProverAsm.Model.Segments.Frame
 namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Machine MachineM cellAt maxCells keccakWriteS Fault)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Execute (Machine MachineM cellAt maxCells keccakWriteS keccakWriteE Fault)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (cntBump readCountsN)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
@@ -123,6 +125,41 @@ theorem wrun_count (j k : Nat) :
   | succ j ih =>
     rw [wrun_succ, wstep, RowKit.slot_count_bump, SegMem.put_count, ih]
     split_ifs <;> omega
+
+/-- A write's counts: its cell's one more. -/
+theorem segCnt_wstep (j : Nat) :
+    segCnt (wstep base v j s) = cntBump (segCnt s) (base + j) := funext fun k ↦ by
+  unfold segCnt cntBump wstep
+  rw [RowKit.slot_count_bump, SegMem.put_count]
+  split
+  · rename_i h; rw [h]
+  · rfl
+
+/-- **The counts after `j` writes**, as `readCountsN` advances them. -/
+theorem segCnt_wrun (j : Nat) :
+    segCnt (wrun base v s j) = ((List.range j).map (base + ·)).foldl cntBump (segCnt s) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [wrun_succ, segCnt_wstep, ih, List.range_succ, List.map_append, List.foldl_append]
+    rfl
+
+/-- **The write's counts, one more**: the next cell's before its bump. -/
+theorem writeCnts_succ (j : Nat) :
+    readCountsN ((List.range (j + 1)).map (base + ·)) (segCnt s) =
+      readCountsN ((List.range j).map (base + ·)) (segCnt s) ++
+        [segCnt (wrun base v s j) (base + j)] := by
+  rw [List.range_succ, List.map_append, readCountsN_append, segCnt_wrun]
+  rfl
+
+/-- The unplaced write's placed fills are zero. -/
+theorem writeE_none {flags : KeccakFlags} {output : KeccakState} (h : flags.place = none)
+    {s s' : SegMem GPow} (hS : keccakWriteS base flags output s = .ok ((), s')) :
+    keccakWriteE base flags output s = .ok (Vector.replicate 4 0, s') := by
+  rw [keccakWriteS_none output h] at hS
+  simp only [keccakWriteE, h]
+  rw [MachineM.bind_apply, hS]
+  rfl
 
 /-- **The next write's cell has room**: after `j` writes and the `put` of cell `base + j`, its
 count plus one below `2^32`, from the room at the write's entry. -/

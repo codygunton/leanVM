@@ -397,7 +397,14 @@ theorem Opened.leaf_inv :
     · rintro (⟨hb, -⟩ | hb)
       · exact hb
       · exact (P.live b hb).1
-  refine ⟨⟨hon, hacc, modelOk_entry rfl rfl rfl P.fresh P.countsLe P.countsRoom hR P.ownPaged⟩, ?_, ?_, ?_, ?_⟩
+  have haccR : AccR (cE) ⟨σ, x, bl, E.tb⟩ E.s E.s m' :=
+    ⟨hacc, fun _ _ ↦ ⟨[], fun _ h ↦ h, .nil fun t ht ↦
+      (hon.held.rows.counts t ht).trans (congrFun P.fresh.1 t)⟩, fun n hn ↦
+      LoopEnv.wordAt_unique (by
+        have h1 := hR.counts.2.2.1
+        rw [BitVec.add_assoc] at h1
+        exact h1) hn⟩
+  refine ⟨⟨hon, haccR, modelOk_entry rfl rfl rfl P.fresh P.countsLe P.countsRoom hR P.ownPaged⟩, ?_, ?_, ?_, ?_⟩
   · rw [show reg m' .rbp = _ from hm.regs _ _ rbp, E.ev_run_eq hR.pc, BitVec.toNat_ofNat]
     omega
   · rw [show reg m' .r10 = _ from hm.regs _ _ r10]

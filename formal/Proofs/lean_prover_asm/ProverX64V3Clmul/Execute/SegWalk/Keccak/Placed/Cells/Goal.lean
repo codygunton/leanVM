@@ -44,11 +44,12 @@ structure KOk [Host] (k : Nat) (q : PC) : Prop where
   lanesW : LanesW q.r.c q.r.m.dmem (keccakF1600 q.lanes)
   w1320 : WordAt q.r.m.dmem (q.r.c.R + 1320#64) 8 (2 * q.cc.val)
   room : Room q.r.s
+  rowW : RowW q.r.c q.r.m.dmem q.w
 
 /-- **The end of the cells** at `st`. -/
 def Goal [Host] (k : Nat) (q : PC) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 7823) ∧ q.base + placedCells q.cc ≤ maxCells ∧
-      AtCells q.r.c q.la q.hk q.ks q.lanes q.cc q.base q.r.s st.data) ∨
+      AtCells q.r.c q.la q.hk q.ks q.lanes q.cc q.base q.w q.r.s st.data) ∨
     (maxCells < q.base + placedCells q.cc ∧
       ErrAtExit k q.r.c q.la q.hk q.ks [10534, 10562] .outOfMemory st) ∨ AtStop st
 

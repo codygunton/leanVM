@@ -166,7 +166,9 @@ theorem mid_of_seg (P : r.Pre) (hfw : r.fw = fw r.c) {d : MachineData}
     (hfixW : WordAt d.dmem (r.c.R + 488#64) 8 (r.c.sa + 24#64).toNat)
     (hprogW : WordAt d.dmem (r.c.R + 88#64) 8 r.c.prog)
     (hcacheW : WordAt d.dmem (r.c.R + 496#64) 8 (r.c.sa + 192#64).toNat)
-    (hfpW : WordAt d.dmem (r.c.R + 124#64) 4 r.c.fp) : Mid r.c sc d := by
+    (hfpW : WordAt d.dmem (r.c.R + 124#64) 4 r.c.fp)
+    (hcntW : WordAt d.dmem (r.c.R + 160#64) 8
+      (ProverAsm.Model.Segments.segCnt r.c.s (r.c.fp + opWord r.c 4 4))) : Mid r.c sc d := by
   have hrm : rspOf r.m = r.c.R := P.mid.rsp
   have hst : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n
       r.c.gh r.c.tb r.c.W σc hc sc tbc r.c.m0 d := by
@@ -207,7 +209,8 @@ theorem mid_of_seg (P : r.Pre) (hfw : r.fw = fw r.c) {d : MachineData}
     fixW := hfixW
     progW := hprogW
     cacheW := hcacheW
-    fpW := hfpW }
+    fpW := hfpW
+    cntW := hcntW }
 
 /-- **`Mid` at a cut of the piece** without born regions, its machine on its segment as `sc`. -/
 theorem mid_at (P : r.Pre) (hfw : r.fw = fw r.c) {B : Cut2}
@@ -219,7 +222,9 @@ theorem mid_at (P : r.Pre) (hfw : r.fw = fw r.c) {B : Cut2}
     (hrows' : sc.seg.rows = r.s.seg.rows) (hnb : sc.seg.nbump = 1) (hfit : CountsFit 2 sc)
     (hprogW : WordAt r.m.dmem (r.c.R + 88#64) 8 r.c.prog)
     (hcacheW : WordAt r.m.dmem (r.c.R + 496#64) 8 (r.c.sa + 192#64).toNat)
-    (hfpW : WordAt r.m.dmem (r.c.R + 124#64) 4 r.c.fp) : Mid r.c sc st.data := by
+    (hfpW : WordAt r.m.dmem (r.c.R + 124#64) 4 r.c.fp)
+    (hcntW : WordAt st.data.dmem (r.c.R + 160#64) 8
+      (ProverAsm.Model.Segments.segCnt r.c.s (r.c.fp + opWord r.c 4 4))) : Mid r.c sc st.data := by
   have hseg : WordAt st.data.dmem r.c.R 8 r.c.sa.toNat := by
     have h := keep_word P hrs hA (o := 0) (n := 8) (v := r.c.sa.toNat) (by decide)
       (by rw [hd]; decide) (by rw [BitVec.add_zero]; exact P.segW)
@@ -231,7 +236,7 @@ theorem mid_at (P : r.Pre) (hfw : r.fw = fw r.c) {B : Cut2}
     (keep_word P hrs hA (o := 488) (by decide) (by rw [hd]; decide) P.fixW)
     (keep_word P hrs hA (o := 88) (by decide) (by rw [hd]; decide) hprogW)
     (keep_word P hrs hA (o := 496) (by decide) (by rw [hd]; decide) hcacheW)
-    (keep_word P hrs hA (o := 124) (by decide) (by rw [hd]; decide) hfpW)
+    (keep_word P hrs hA (o := 124) (by decide) (by rw [hd]; decide) hfpW) hcntW
 
 end
 

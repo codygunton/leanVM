@@ -376,21 +376,23 @@ theorem Seg.writeH (P : r.Pre) {X X' : SegHdrs → Prop} {sc' : SegMem GPow} {d'
 
 /-- **The overlay cell's count raised, and the push's facts** (`O2` to `G1`/`F1`, `O4` to
 `G2`/`F2`): the leaf's writes exactly `wOverCnt o` (the count, at the cell's `24`, region 3; the
-old count in the frame at `o`), the pending counts full as `full` says. -/
-theorem cnt_edge (H : r.Hyp k) {A B : Cut2} {t : SegMem GPow} {c o : Nat} {full : Bool}
+old count in the frame at `o`, the ghost `v`), the pending counts full as `full` says. -/
+theorem cnt_edge (H : r.Hyp k) {A B : Cut2} {t : SegMem GPow} {c o v : Nat} {full : Bool}
     {Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : r.At k A (r.QO2 t c) g st) (hArs : A.rs = rsFS ++ [(63, 32)])
+    (hA : r.At k A (r.QO2 t c) g st)
+    (hσ : ghKeys.all (fun j ↦ (σpushK v).lookup j == none) = true)
+    (hv : (σpushK v).lookup v = some (.load 3 24 4)) (hArs : A.rs = rsFS ++ [(63, 32)])
     (hAd : A.dirty = dirtyRs ++ A.born.map (bornDirty A.rs))
     (hArsp : A.S.reg .rsp = some (.ptr 0 8)) (hBrs : B.rs = rsFS ++ []) (hBb : B.bounds = bds)
     (hBal : B.aliases = []) (hfit : (t.slot c).1.count + 1 < 2 ^ 32) (ho : o + 8 ≤ 1160)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
-    (hpc : st1.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 σpush A B 3 S A.dirty = true)
-    (hcov : dirtyRs.all (covered σpush [] A B) = true) (hw : wrOk S (wOverCnt o) = true)
+    (hpc : st1.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 (σpushK v) A B 3 S A.dirty = true)
+    (hcov : dirtyRs.all (covered (σpushK v) [] A B) = true) (hw : wrOk S (wOverCnt o) = true)
     (hfull : full = true ↔ (Sym.load 1 64 8).eval (A.envAt k g st.data) =
       (Sym.load 1 48 8).eval (A.envAt k g st.data))
-    (hQ : ∀ g', (∀ j, σpush.lookup j = none → g' j = g j) → r.QG t c full g' st1.data →
-      Q' g' st1.data) :
-    r.At k B Q' (gOf σpush (A.envAt k g st.data)) st1 := by
+    (hQ : ∀ g', (∀ j, (σpushK v).lookup j = none → g' j = g j) → r.QG t c full g' st1.data →
+      g' v = BitVec.ofNat 64 (ProverAsm.Model.Segments.segCnt t c) → Q' g' st1.data) :
+    r.At k B Q' (gOf (σpushK v) (A.envAt k g st.data)) st1 := by
   have P := H.pre
   obtain ⟨hg, hdf, hoc, hS⟩ := hA.p
   have hr := cut_rsp hArs hArsp hA
@@ -420,8 +422,15 @@ theorem cnt_edge (H : r.Hyp k) {A B : Cut2} {t : SegMem GPow} {c o : Nat} {full 
   have hownA : (afterOver t c).own c = false := by
     simp only [SegMem.own, (afterOver_fields t c).2.2.1]; exact hoc
   obtain ⟨hCp, hCn, hCo, hCg⟩ := cntOver_fields (afterOver t c) c
-  refine next P hA hm hpc hok hcov hAd hBrs hBb (by decide) (fresh2_none (by rw [hBrs]; decide))
-    (no_al hBal) (hQ _ (fun j hj ↦ gOf_keep hj) ⟨hoc, ?_⟩)
+  refine next P hA hm hpc hok hcov hAd hBrs hBb hσ (fresh2_none (by rw [hBrs]; decide))
+    (no_al hBal) (hQ _ (fun j hj ↦ gOf_keep hj) ⟨hoc, ?_⟩ ?cnt)
+  case cnt =>
+    obtain ⟨-, -, -, -, -, -, hCell⟩ := hS
+    have hld : (Sym.load 3 24 4).eval (A.envAt k g st.data) =
+        BitVec.ofNat 64 ((afterOver t c).over c).1.count := load_of (Env.base_eq hb3) hCell.count
+    rw [afterOver_over, over_slot hoc] at hld
+    rw [gOf, sv, hv]
+    exact hld
   refine Seg.writeH P hS hr hdf (Y := InRange (g 63 + 24#64) 4) hk
     (fun p hp ↦ hsame p fun hin ↦ hp (hsplit p hin)) hCo hCg fun {σc hc tbc} Hd F ⟨hOv, hCell⟩ ↦ ?_
   obtain ⟨i, hi, hf, hkey, hx63⟩ := hOv
@@ -488,7 +497,7 @@ theorem from_O3 (H : r.Hyp k) (hC2v : r.From k C2v r.qC2v) : r.From k O3 r.qO3 :
     (Q' := r.qC2v) (σ := σown ++ [(63, .var 46), (45, usedS 57)]) H hA' rfl rfl rfl
     rfl (List.mem_singleton_self 3) rfl ho hA.p.1.ab (ab_lt H.pre) hm hpc ok_O3_C2v.1
     ok_O3_C2v.2 (by decide) rfl rfl rfl rfl nw_reads.2.2.2.2.1 rsp_O.2.1 fun g' hk h ↦
-      ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa⟩)
+      ⟨h, laK_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl, hk 64 rfl⟩ hLa⟩)
 
 theorem from_Q1 (H : r.Hyp k) (hO2 : r.From k O2 r.qO2) : r.From k Q1 r.qQ1 := by
   intro g st hA
@@ -518,7 +527,8 @@ theorem from_Q2 (H : r.Hyp k) (hO4 : r.From k O4 r.qO4) : r.From k Q2 r.qQ2 := b
   have hS2 : r.Seg (afterOver r.s2 r.ab) (fun h ↦ OverF (afterOver r.s2 r.ab) r.ab 63 g' h d2) d2 := by
     rw [afterOver_over] at hS'
     exact hS'
-  refine ⟨⟨hown, hS2⟩, lanes_keep ⟨hk 25 (by decide), hk 26 (by decide), hk 27 (by decide)⟩ hLa,
+  refine ⟨⟨hown, hS2⟩, laK_keep ⟨hk 25 (by decide), hk 26 (by decide),
+    hk 27 (by decide), hk 64 (by decide)⟩ hLa,
     lanes_keep ⟨hk 22 (by decide), hk 23 (by decide), hk 24 (by decide)⟩ hLb⟩
 
 theorem from_O2 (H : r.Hyp k) (hG1 : r.From k G1 r.qG1) (hF1 : r.From k F1 r.qF1) :
@@ -531,12 +541,12 @@ theorem from_O2 (H : r.Hyp k) (hG1 : r.From k G1 r.qG1) (hF1 : r.From k F1 r.qF1
   refine hA.walk H.placed wO2 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
-  · exact hG1 _ _ (cnt_edge (B := G1) (full := false) (Q' := r.qG1) H hA' rfl rfl rfl rfl rfl rfl
-      hfit (by decide) hm hpc ok_O2_G1.1 ok_O2_G1.2 wr_O2 (full_iff hcs.1) fun g' hk h ↦
-        ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa⟩)
-  · exact hF1 _ _ (cnt_edge (B := F1) (full := true) (Q' := r.qF1) H hA' rfl rfl rfl rfl rfl rfl
-      hfit (by decide) hm hpc ok_O2_F1.1 ok_O2_F1.2 wr_O2 (full_iff hcs.1) fun g' hk h ↦
-        ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa⟩)
+  · exact hG1 _ _ (cnt_edge (B := G1) (full := false) (v := 64) (Q' := r.qG1) H hA' (by decide) rfl rfl rfl rfl rfl rfl rfl
+      hfit (by decide) hm hpc ok_O2_G1.1 ok_O2_G1.2 wr_O2 (full_iff hcs.1) fun g' hk h hc ↦
+        ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa, hc⟩)
+  · exact hF1 _ _ (cnt_edge (B := F1) (full := true) (v := 64) (Q' := r.qF1) H hA' (by decide) rfl rfl rfl rfl rfl rfl rfl
+      hfit (by decide) hm hpc ok_O2_F1.1 ok_O2_F1.2 wr_O2 (full_iff hcs.1) fun g' hk h hc ↦
+        ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa, hc⟩)
 
 theorem from_O4 (H : r.Hyp k) (hG2 : r.From k G2 r.qG2) (hF2 : r.From k F2 r.qF2) :
     r.From k O4 r.qO4 := by
@@ -549,14 +559,14 @@ theorem from_O4 (H : r.Hyp k) (hG2 : r.From k G2 r.qG2) (hF2 : r.From k F2 r.qF2
   refine hA.walk H.placed wO4 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
-  · exact hG2 _ _ (cnt_edge (B := G2) (full := false) (Q' := r.qG2) H hA' rfl rfl rfl rfl rfl rfl
-      hfit (by decide) hm hpc ok_O4_G2.1 ok_O4_G2.2 wr_O4 (full_iff hcs.1) fun g' hk h ↦
-        ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa,
-          lanes_keep ⟨hk 22 rfl, hk 23 rfl, hk 24 rfl⟩ hLb⟩)
-  · exact hF2 _ _ (cnt_edge (B := F2) (full := true) (Q' := r.qF2) H hA' rfl rfl rfl rfl rfl rfl
-      hfit (by decide) hm hpc ok_O4_F2.1 ok_O4_F2.2 wr_O4 (full_iff hcs.1) fun g' hk h ↦
-        ⟨h, lanes_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl⟩ hLa,
-          lanes_keep ⟨hk 22 rfl, hk 23 rfl, hk 24 rfl⟩ hLb⟩)
+  · exact hG2 _ _ (cnt_edge (B := G2) (full := false) (v := 65) (Q' := r.qG2) H hA' (by decide) rfl rfl rfl rfl rfl rfl rfl
+      hfit (by decide) hm hpc ok_O4_G2.1 ok_O4_G2.2 wr_O4 (full_iff hcs.1) fun g' hk h hc ↦
+        ⟨h, laK_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl, hk 64 rfl⟩ hLa,
+          lanes_keep ⟨hk 22 rfl, hk 23 rfl, hk 24 rfl⟩ hLb, hc⟩)
+  · exact hF2 _ _ (cnt_edge (B := F2) (full := true) (v := 65) (Q' := r.qF2) H hA' (by decide) rfl rfl rfl rfl rfl rfl rfl
+      hfit (by decide) hm hpc ok_O4_F2.1 ok_O4_F2.2 wr_O4 (full_iff hcs.1) fun g' hk h hc ↦
+        ⟨h, laK_keep ⟨hk 25 rfl, hk 26 rfl, hk 27 rfl, hk 64 rfl⟩ hLa,
+          lanes_keep ⟨hk 22 rfl, hk 23 rfl, hk 24 rfl⟩ hLb, hc⟩)
 
 theorem from_G1 (H : r.Hyp k) (hH1 : r.From k H1 r.qH1) : r.From k G1 r.qG1 := by
   intro g st hA
@@ -565,8 +575,8 @@ theorem from_G1 (H : r.Hyp k) (hH1 : r.From k H1 r.qH1) : r.From k G1 r.qG1 := b
   obtain ⟨hm, -, hpc⟩ := hl
   exact hH1 _ _ (push_slot H hA hS rfl rfl rfl rfl (List.mem_singleton_self 3) rfl hm hpc
     ok_G1_H1.1 ok_G1_H1.2 nw_reads.2.2.1 rsp_O.2.2.1 fun g' hk hS' ↦
-      ⟨⟨hown, hS'⟩, lanes_keep ⟨hk 25 (by decide) (by decide), hk 26 (by decide) (by decide),
-        hk 27 (by decide) (by decide)⟩ hLa⟩)
+      ⟨⟨hown, hS'⟩, laK_keep ⟨hk 25 (by decide) (by decide), hk 26 (by decide) (by decide),
+        hk 27 (by decide) (by decide), hk 64 (by decide) (by decide)⟩ hLa⟩)
 
 theorem from_G2 (H : r.Hyp k) (hH2 : r.From k H2 r.qH2) : r.From k G2 r.qG2 := by
   intro g st hA
@@ -575,9 +585,9 @@ theorem from_G2 (H : r.Hyp k) (hH2 : r.From k H2 r.qH2) : r.From k G2 r.qG2 := b
   obtain ⟨hm, -, hpc⟩ := hl
   exact hH2 _ _ (push_slot H hA hS rfl rfl rfl rfl (List.mem_singleton_self 3) rfl hm hpc
     ok_G2_H2.1 ok_G2_H2.2 nw_reads.2.2.2.2.2 rsp_O.2.2.2.1 fun g' hk hS' ↦
-      ⟨⟨hown, hS'⟩, lanes_keep ⟨hk 25 (by decide) (by decide), hk 26 (by decide) (by decide),
-        hk 27 (by decide) (by decide)⟩ hLa, lanes_keep ⟨hk 22 (by decide) (by decide),
-        hk 23 (by decide) (by decide), hk 24 (by decide) (by decide)⟩ hLb⟩)
+      ⟨⟨hown, hS'⟩, laK_keep ⟨hk 25 (by decide) (by decide), hk 26 (by decide) (by decide),
+        hk 27 (by decide) (by decide), hk 64 (by decide) (by decide)⟩ hLa, lbK_keep ⟨hk 22 (by decide) (by decide),
+        hk 23 (by decide) (by decide), hk 24 (by decide) (by decide), hk 65 (by decide) (by decide)⟩ hLb⟩)
 
 end RC
 

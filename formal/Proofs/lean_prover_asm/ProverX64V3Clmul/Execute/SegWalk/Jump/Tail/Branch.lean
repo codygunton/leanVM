@@ -70,7 +70,7 @@ theorem After.pcW (H : OpPre c) (T : After c s m) : WordAt m.dmem (c.R + 12#64) 
 theorem Tail.congr (T : Tail c cv d f s m) {m' : MachineData} (hd : m'.dmem = m.dmem)
     (hrsp : rspOf m' = rspOf m) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
     (hrbp : reg m' .rbp = reg m .rbp) : Tail c cv d f s m' := by
-  obtain ⟨σ', h', tb', rs', hs, hra, hOn, hF, hlk, hro⟩ := T.step
+  obtain ⟨σ', h', tb', rs', hs, hra, hOn, hF, hlk, hro, hnew⟩ := T.step
   exact {
     rsp := hrsp.trans T.rsp
     df := hdf
@@ -78,7 +78,7 @@ theorem Tail.congr (T : Tail c cv d f s m) {m' : MachineData} (hd : m'.dmem = m.
     r15 := hr15.trans T.r15
     step := ⟨σ', h', tb', rs', hs.congr' hd, by rw [hd]; exact hra,
       hOn.of_frame hF hrsp hdf (by rw [hd]; exact fun _ h ↦ h) (fun _ _ ↦ by rw [hd]),
-      by rw [hd]; exact hF, hlk, hro⟩
+      by rw [hd]; exact hF, hlk, hro, by rw [hd]; exact hnew⟩
     entry := T.entry
     own := T.own
     align := T.align
@@ -95,8 +95,8 @@ theorem Tail.congr (T : Tail c cv d f s m) {m' : MachineData} (hd : m'.dmem = m.
 theorem Tail.opNext (T : Tail c cv d f s m) {m' : MachineData} (hd : m'.dmem = m.dmem)
     (hrsp : rspOf m' = rspOf m) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
     {pc' : Nat} (hrbp : (reg m' .rbp).toNat % 2 ^ 32 = pc') :
-    OpNext c (fw c) s pc' c.fp m' := by
-  obtain ⟨σ', h', tb', rs', hs, hra, -⟩ := T.step
+    OpNext c (fw c) s pc' c.fp 4 (rowFs c) m' := by
+  obtain ⟨σ', h', tb', rs', hs, hra, -, -, -, -, hnew⟩ := T.step
   exact {
     rsp := hrsp.trans T.rsp
     df := hdf
@@ -104,7 +104,7 @@ theorem Tail.opNext (T : Tail c cv d f s m) {m' : MachineData} (hd : m'.dmem = m
     r15 := hr15.trans T.r15
     pc := hrbp
     fp := by rw [hd]; exact T.fpW
-    step := ⟨σ', h', tb', rs', hs.congr' hd, by rw [hd]; exact hra⟩ }
+    step := ⟨σ', h', tb', rs', hs.congr' hd, by rw [hd]; exact hra, by rw [hd]; exact hnew⟩ }
 
 /-- **The test of `c`** at `24(%rsp)`: `c = 0`. -/
 theorem zeroC_iff {env : Env} (hb : env.base 0 = c.R - 8#64)
@@ -135,7 +135,8 @@ theorem tail_branch (hp : Placed code k) (H : OpPre c) (hpcLt : c.pc + 1 < 2 ^ 3
     (T : Tail c cv d f s m) :
     Eventually (step1 Host.exe)
       (fun st ↦
-        (cv = 0 ∧ st.pc = Host.addrOf (k + 9534) ∧ OpNext c (fw c) s (c.pc + 1) c.fp st.data) ∨
+        (cv = 0 ∧ st.pc = Host.addrOf (k + 9534) ∧ OpNext c (fw c) s (c.pc + 1) c.fp 4 (rowFs c)
+          st.data) ∨
         (cv ≠ 0 ∧ st.pc = Host.addrOf (k + 5155) ∧ Tail c cv d f s st.data))
       ⟨m, Host.addrOf (k + 5153)⟩ := by
   obtain ⟨σ', h', tb', rs', -, -, hOn, hF, hlk, -⟩ := T.step
@@ -183,7 +184,7 @@ theorem tail_spec (hp : Placed code k) (hK : TakenSpec k c plan ks r) : TailSpec
   rcases h with ⟨hcv, hpc1, hN⟩ | ⟨hcv, hpc1, T'⟩
   · refine .done _ (.inl ⟨hpc1, { r with pc := r.pc + 1 }, s, ?_, ?_⟩)
     · simp only [branchE, hcv, ne_eq, not_true_eq_false, ↓reduceIte]
-    · show OpNext c (fw c) s (r.pc + 1) r.fp st.data
+    · show OpNext c (fw c) s (r.pc + 1) r.fp 4 (rowFs c) st.data
       rw [hpc, hfp]
       exact hN
   · obtain ⟨d', pc'⟩ := st

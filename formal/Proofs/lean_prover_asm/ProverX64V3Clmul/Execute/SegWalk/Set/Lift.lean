@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Assemble
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Exit
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpRowOf
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Plan
 import ProverAsm.Heavy
 
@@ -45,6 +46,16 @@ theorem setMem_rows (s : SegMem GPow) (c : Nat) (k : E) :
     simp
   · simp [ht]
 
+/-- **The cell `SET`'s emit names.** -/
+theorem set_cells {plan : ProverAsm.Model.Execute.Plan} {prog : LeanVM.Semantics.LeanIsaProgram}
+    {ks ks' : Array LeanVM.Semantics.KeccakState} {r r' : ProverAsm.Model.Execute.Run} {o : Nat}
+    {v : E} {mem mem' : SegMem GPow} {e : ProverAsm.Model.Trace.Emit} (ho : r.fp + o < maxCells)
+    (h : ProverAsm.Model.Execute.runOpE plan prog ks r (.set o v) mem =
+      .ok (((r', ks'), e), mem')) : e.cells = [r.fp + o] := by
+  simp only [ProverAsm.Model.Execute.runOpE, Arith.cellAt_ok ho] at h
+  cases h
+  rfl
+
 variable [Host]
 
 /-- **`Set` from the loop**: at the handler's entry (directive 4650) in the loop's `OpPre` for
@@ -69,15 +80,19 @@ theorem set_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {o : Nat} {v
   have hfit : CountsFit 1 s.mem := fun x ↦ by
     have := M.fit x
     omega
-  refine (set_spec hpl hC (P.toOp M) hS0 hfr hfit M.pcNext hrows).bind fun st hst ↦
+  refine (set_spec hpl hC (P.toOp M) hS0 hfr hfit M.pcNext hrows M.cnt_lt).bind fun st hst ↦
     op_post (fw := fw (c.opc s m)) (exits := [10452]) (sc := []) P
       (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide)
       (fun e he ↦ by rw [List.mem_singleton.1 he]; exact exit_10452 hpl) (by decide) ?_
   rcases hst with ⟨hpc, hlt, hN⟩ | ⟨hpc, hge, hE⟩ | hs
   · have hlt' : s.r.fp + o < maxCells := hlt
     obtain ⟨hr, hp, hn⟩ := setMem_rows s.mem (s.r.fp + o) v
-    exact .inl ⟨hpc, { s.r with pc := s.r.pc + 1 }, setMem s.mem (s.r.fp + o) v,
-      by simp only [set_step, hlt', ↓reduceIte], hN, ⟨rfl, rfl, rfl, rfl⟩, M.pcNext, hr, hp, hn⟩
+    exact .inl ⟨hpc, { s.r with pc := s.r.pc + 1 }, setMem s.mem (s.r.fp + o) v, _, _,
+      by simp only [set_step, hlt', ↓reduceIte], hN,
+      opFields_of (by have := M.pcNext; omega) (lt_of_wordAt4 (P.toOp M).opLocals.fp32)
+        (fun _ _ ↦ set_cells hlt') (fun ins hi ↦ by
+          cases ins <;> first | exact ⟨rfl, rfl⟩ | exact False.elim hi) (by decide),
+      ⟨rfl, rfl, rfl, rfl⟩, M.pcNext, hr, hp, hn⟩
   · have hge' : ¬ s.r.fp + o < maxCells := by
       have : maxCells ≤ s.r.fp + o := hge
       omega

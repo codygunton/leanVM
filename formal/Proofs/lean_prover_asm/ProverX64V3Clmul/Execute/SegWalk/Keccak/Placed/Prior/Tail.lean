@@ -33,7 +33,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 public section
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
-  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {s : SegMem GPow} {cp pp : BitVec 64}
+  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {wr : List Nat × UInt64} {s : SegMem GPow}
+  {cp pp : BitVec 64}
 
 omit [Host] in
 theorem take_outs (cc : Fin 8) (base : Nat) :
@@ -77,9 +78,9 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) {mo : Vector
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : SegWalk.Keccak.Pre c mo tail b8 cap out x flags la hk ks)
     (hroom : Room s) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
-    (LA : LoopAt c la hk ks lanes cc base s cp pp (placedCells cc) m) :
+    (LA : LoopAt c la hk ks lanes cc base wr s cp pp (placedCells cc) m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base s st.data) ∨
+      (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base wr s st.data) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 7917)⟩ := by
   obtain ⟨⟨σ1, h1, tb1, hk', M⟩, W, hrbp, -, -⟩ := LA
@@ -359,7 +360,7 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) {mo : Vector
       by rw [hrdi, hrcx]; exact hreads,
       htabs⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) (fun st h ↦ .done _ (.inr h))
-  obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, -, hls, hhand, hhkP⟩ := hpost
+  obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, hfills, hls, hhand, hhkP⟩ := hpost
   rw [hrdi] at hrt hno hvec
   have hrsp2' : rspOf st2.data = c.R := by
     rw [hrsp2, hrspE1]; exact BitVec.sub_add_cancel _ _
@@ -452,10 +453,21 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S) {mo : Vector
   rw [hlenV] at hvec
   have hroom' : Room (getRun (outs cc base) s).2 :=
     ⟨(getRun_keeps _ _).fit hroom.fit, by rw [(getRun_keeps _ _).nbump]; exact hroom.nbump⟩
+  have kHi : ∀ o, 1792 ≤ o → o < 2800 → st2.data.dmem.get? (c.R + BitVec.ofNat 64 o) =
+      m.dmem.get? (c.R + BitVec.ofNat 64 o) := fun o h1 h2 ↦
+    keep2 _ (.inl (pat_R_frame M h2)) (by rw [pat_R_add M h2]; omega)
+      (by rw [pat_R_add M h2]; omega)
+  have hRow : RowW c st2.data.dmem wr :=
+    W.rowW.keep (fun o v h1 h2 hw ↦ hw.of_agree fun t ht ↦ by
+      rw [add_ofNat]; exact kHi _ (by omega) (by omega)) fun v hw ↦ hw.of_agree fun t ht ↦ by
+      rw [show (1792#64 : BitVec 64) = BitVec.ofNat 64 1792 from rfl, add_ofNat]
+      exact kHi _ (by omega) (by omega)
   exact .done _ (.inl ⟨hpc2, σ', h1, tb1, hk', cp, pp, hv, M2,
     ⟨kF (by decide) (by decide) W.hdrs.cellsP, kF (by decide) (by decide) W.hdrs.cellsCap,
       kF (by decide) (by decide) W.hdrs.priorP, kF (by decide) (by decide) W.hdrs.priorCap⟩,
-    hcells, hrbp2, hrbx, hvec, hlimbs2, hroom', hmax⟩)
+    hcells, hrbp2, hrbx, hvec, hlimbs2, hroom', hmax, hRow, fun i hi ↦ by
+      have := hfills i hi
+      rwa [hrdi, add_ofNat, show 528 + (24 + 8 * i) = 552 + 8 * i by omega] at this⟩)
 
 end
 

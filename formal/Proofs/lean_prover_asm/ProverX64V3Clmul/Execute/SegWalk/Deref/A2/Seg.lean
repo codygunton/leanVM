@@ -300,6 +300,7 @@ theorem early_of_seg (H : OpPre c) (E : Early c mode s m) (hw : MidStep c s σ1 
     progW := frame_word H hfr (by decide) (by decide) (by decide) E.progW
     cacheW := frame_word H hfr (by decide) (by decide) (by decide) E.cacheW
     fpW := frame_word H hfr (by decide) (by decide) (by decide) E.fpW
+    cntW := frame_word H hfr (by decide) (by decide) (by decide) E.cntW
     modeW := frame_word H hfr (by decide) (by decide) (by decide) E.modeW
     fp64W := frame_word H hfr (by decide) (by decide) (by decide) E.fp64W
     rbp := by rw [hbp]; exact E.rbp

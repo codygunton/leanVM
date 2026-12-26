@@ -89,17 +89,30 @@ theorem ExitOk.mono [Host] {k e : Nat} {sc sc' : List (Nat × Nat)} (h : ExitOk 
 /-- A scratch range `r` as a walk's write range of region `0` (`limW`). -/
 def scLim (r : Nat × Nat) : Nat × Nat × Nat := (0, r.1 + 8, r.1 + 8 + r.2)
 
+/-- **The row's fields are the model's**: for every step of the op `op` from `s` to `(r', mem')` with its
+emit `e` (`runOpE`, `e`'s instruction the op's kind), table `t` is `e`'s and `fs` its row's fields, the
+counts and the bytecode count those before the step. -/
+def OpFields (c : Ctx) (s : LS) (op : Op) (r' : Run) (ks' : Array LeanVM.Semantics.KeccakState)
+    (mem' : SegMem GPow) (t : Nat) (fs : List (Nat × Nat × Nat)) : Prop :=
+  ∀ prog e, ProverX64V3Clmul.Execute.WalkMem.OpIns op e.ins →
+    ProverAsm.Model.Execute.runOpE c.plan prog s.ks s.r op s.mem = .ok (((r', ks'), e), mem') →
+    ProverX64V3Clmul.Execute.WalkMem.tableOf e.ins = t ∧
+      ProverX64V3Clmul.Execute.WalkMem.rowFields e
+        (ProverAsm.Model.Trace.rowCounts e (ProverAsm.Model.Segments.segCnt s.mem))
+        (s.r.bytecodeCount s.r.pc - 1) = fs
+
 /-- **An op handler's end in the model's terms**, the op `op` run from the loop's state `s` at
 `m`, the handler's frame writes `fw`, its error exits `exits`: at the back edge (9534) with
 `OpNext` to `mem'`, `runOpS` stepping to `(r', mem')` (the Keccak steps kept), `r'` keeping
 `next_free`, the step count, the streams and the bytecode counts, its pc a `u32`, at most one row
-recorded and the pending counts drained; at an error exit with `OpErrOut`, `runOpS` failing; or a
+recorded, its fields the model's (`OpFields`), and the pending counts drained; at an error exit with `OpErrOut`, `runOpS` failing; or a
 stop. -/
 def OpOut [Host] (k : Nat) (c : Ctx) (s : LS) (op : Op) (m : MachineData)
     (fw : BitVec 64 → Prop) (exits : List Nat) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 9534) ∧ ∃ (r' : Run) (mem' : SegMem GPow),
+  (st.pc = Host.addrOf (k + 9534) ∧ ∃ (r' : Run) (mem' : SegMem GPow) (t : Nat) (fs : List (Nat × Nat × Nat)),
       runOpS c.plan s.ks s.r op s.mem = .ok ((r', s.ks), mem') ∧
-      OpNext (c.opc s m) fw mem' r'.pc r'.fp st.data ∧
+      OpNext (c.opc s m) fw mem' r'.pc r'.fp t fs st.data ∧
+      OpFields c s op r' s.ks mem' t fs ∧
       (r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
         r'.bytecodeCount = s.r.bytecodeCount) ∧ r'.pc < 2 ^ 32 ∧
       (∀ t, mem'.seg.rows t ≤ s.mem.seg.rows t + 1) ∧ mem'.seg.pending = #[] ∧
@@ -427,15 +440,19 @@ theorem op_post_fp (P : OpPre c s op m) {fw : BitVec 64 → Prop}
       slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p →
       m'.dmem.get? p = m.dmem.get? p := fun hE p hp ↦
     hE.keep p (keepB_inFrame hnw (sub hp)) fun hf ↦ keepN_fp hnw hp (hfw p hf (sub hp))
-  rcases ho with ⟨hpc, r', mem', hrun, hN, hr', hpcLt, hrows, hpend, hnb⟩ |
+  rcases ho with ⟨hpc, r', mem', t, fs, hrun, hN, hfs, hr', hpcLt, hrows, hpend, hnb⟩ |
     ⟨e, he, hpc, f, tag, hrun, hE⟩ | hs
   · have hk := keepN hN.toOpEnd
-    obtain ⟨σ', h', tb', rs', hstep, hra⟩ := hN.step
+    obtain ⟨σ', h', tb', rs', hstep, hra, hnew⟩ := hN.step
     rw [← List.append_nil (rowBlocks rs')] at hstep
     obtain ⟨hon, hstp, -⟩ := h.of_opStep hstep (fun _ hp ↦ hp) hra
       (fun _ hb ↦ absurd hb List.not_mem_nil) hN.rsp hN.df hN.r15 hk hN.fp hr'
     exact .done _ (.inl ⟨fun p hp ↦ hk p (.inl hp),
-      .inl ⟨hpc, _, hon, hstp, hrun, ⟨hrows, hpend, hnb⟩, hN.pc, hpcLt, lt_of_wordAt4 hN.fp⟩⟩)
+      .inl ⟨hpc, _, hon, hstp, hrun, ⟨hrows, hpend, hnb⟩, hN.pc, hpcLt, lt_of_wordAt4 hN.fp,
+        fun prog e hi he ↦ by
+          obtain ⟨ht, hf⟩ := hfs prog e hi he
+          rw [ht, hf]
+          exact hnew⟩⟩)
   · have hk := keepN hE.toOpEnd
     obtain ⟨σ', h', mem', tb', rs', eb, hstep, hra, herr, -, hfresh, hownE⟩ := hE.err
     -- `fp`'s bytes stay mapped: the run's `fp` is the word there.

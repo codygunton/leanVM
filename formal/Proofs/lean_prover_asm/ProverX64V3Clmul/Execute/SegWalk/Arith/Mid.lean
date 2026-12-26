@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
+public import ProverAsm.Model.Segments.SegEmits
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64): the state between its pieces
@@ -31,7 +32,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Segments (SegMem segCnt)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (maxCells)
 
@@ -124,18 +125,32 @@ def ValRegs (m : MachineData) (v : E) : Prop :=
     (∀ j, 2 ≤ j → j < 8 → lane64 (m.zmms.get512 .mm1) j = 0) ∧
     reg m .r14 = v.c2.lane.toBitVec
 
+/-- **The two reads' counts** `ks`, before each read, where the reads spilled them: `a`'s at
+`144(%rsp)`, `b`'s at `24(%rsp)`; the row takes them. -/
+structure CntsAt (c : OpCtx) (ks : Nat × Nat) (m : MachineData) : Prop where
+  a : WordAt m.dmem (c.R + 144#64) 8 ks.1
+  b : WordAt m.dmem (c.R + 24#64) 8 ks.2
+  aLt : ks.1 < 2 ^ 32
+  bLt : ks.2 < 2 ^ 32
+
+/-- The counts `read aa`, then `read ab` return from `s`. -/
+def cnts2 (s : SegMem GPow) (aa ab : Nat) : Nat × Nat :=
+  (segCnt s aa, segCnt (s.read aa).2.2 ab)
+
 /-- **At `put`'s entry** (directive 9167, `.LBB520_1489`): the value `v` in registers. -/
-structure PutPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
+structure PutPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
     (v : E) (m : MachineData) : Prop extends Mid c isXor ac s m where
   val : ValRegs m v
   rsi : (reg m .rsi).toNat = ac
+  cnts : CntsAt c ks m
   nbump : s.seg.nbump = 2
   fit : CountsFit 1 s
 
 /-- **At `row`'s entry** (directive 9257, `.LBB520_1506`): RBX `ac + 1` (`ensure`'s bound). -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
+structure RowPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c isXor ac s m where
   rbx : (reg m .rbx).toNat = ac + 1
+  cnts : CntsAt c ks m
   nbump : s.seg.nbump = 2
   fit : CountsFit 1 s
 

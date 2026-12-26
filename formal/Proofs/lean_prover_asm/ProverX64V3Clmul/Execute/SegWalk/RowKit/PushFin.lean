@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushCall
+public import ProverX64V3Clmul.Execute.SegWalk.RowIn
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the push's end

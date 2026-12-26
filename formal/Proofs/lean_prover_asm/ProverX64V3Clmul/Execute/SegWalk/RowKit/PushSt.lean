@@ -69,6 +69,21 @@ abbrev oth : List Region := othersOf r.c.rs r.t
 def cB (cs : List (VecHdr × Nat)) : List Region :=
   (cs.map Prod.fst).flatMap fun ch ↦ ch.block (rowBytes r.t)
 
+/-- The table's rows at the drain's end. -/
+abbrev nR : Nat := r.s.seg.rows r.t
+
+/-- The table's chunks' blocks at the drain's end. -/
+abbrev cBk : List Region := r.xT.chunks.flatMap fun ch ↦ ch.1.block (rowBytes r.t)
+
+/-- **The new row's slot in an old chunk**: row `nR` of the table's last chunk, if it has room. -/
+def Slot (p : BitVec 64) : Prop :=
+  r.nR % chunkRows ≠ 0 ∧ InRange (rowAt r.xT r.t r.nR) (rowBytes r.t) p
+
+/-- **The frame's bytes the push writes**: the return slot below `R`, table `t`'s 32 bytes, a new
+chunk's header staged at `1536(%rsp)` (`KECCAK`'s). -/
+def PushFr (p : BitVec 64) : Prop :=
+  InRange (r.c.R - 8#64) 8 p ∨ InRange r.tA 32 p ∨ InRange (r.c.R + BitVec.ofNat 64 1536) 24 p
+
 variable [Kraken.Labels]
 
 /-- **The push's own writes**: the callees' stack, the frame's bytes but the other tables' (table
@@ -77,11 +92,14 @@ def PW (p : BitVec 64) : Prop :=
   scratchRet r.m (r.c.S + 8) p ∨ (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧
     ∀ u < 6, u ≠ r.t → ¬ InRange (r.c.R + BitVec.ofNat 64 (rowsOff u)) 32 p)
 
-/-- **The drain's end**: the machine on its segment as `sZ`, RSP `R`, the direction flag clear. -/
+/-- **The drain's end**: the machine on its segment as `sZ`, RSP `R`, the direction flag clear; the
+row's bytes the table stages in the frame there (`DT.stg`) the entry's. -/
 structure BaseOk (b : PB) : Prop where
   seg : r.Seg b.σ1 b.h1 r.sZ b.tb1 b.m1
   rsp : rspOf b.m1 = r.c.R
   df : b.m1.df = false
+  stage : ∀ s ∈ r.T.stg, ∀ i < s.2.2, b.m1.dmem.get? (r.c.R + BitVec.ofNat 64 (s.1 + i)) =
+    r.m.dmem.get? (r.c.R + BitVec.ofNat 64 (s.2.1 + i))
 
 /-- **The push from `b.m1` to `d`**, the runtime at `σc`, table `t`'s blocks now `nb`. -/
 structure Push (b : PB) (σc : RtState) (nb : List Region) (d : MachineData) : Prop where
@@ -92,6 +110,12 @@ structure Push (b : PB) (σc : RtState) (nb : List Region) (d : MachineData) : P
   pos : ∀ y ∈ nb, 0 < y.2
   /-- The hole left alone: own writes to mapped bytes, each runtime call's post. -/
   hole : HoleKept b.m1 d
+  /-- The old chunks stay the table's, their bytes kept but the new row's slot (`Slot`). -/
+  chunks : ∀ y ∈ r.cBk, y ∈ nb
+  old : ∀ p, InRegions r.cBk p → ¬ r.Slot p → d.dmem.get? p = b.m1.dmem.get? p
+  /-- The frame's bytes the push does not write (`PushFr`) kept. -/
+  fr : ∀ p, InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p → ¬ r.PushFr p →
+    d.dmem.get? p = b.m1.dmem.get? p
 
 end DC
 
@@ -434,6 +458,9 @@ theorem init (P : r.Loc) (hb : r.BaseOk b) : r.Push b b.σ1 r.ob b.m1 where
   disj := oth_disj P
   pos _ hy := rb_pos (mem_ob hy)
   hole := HoleKept.refl _
+  chunks _ hy := List.mem_append_right _ hy
+  old _ _ _ := rfl
+  fr _ _ _ := rfl
 
 /-- The push at a machine of the same memory. -/
 theorem congr (H : r.Push b σc nb d) {d' : MachineData} (he : d'.dmem = d.dmem) :
@@ -444,11 +471,17 @@ theorem congr (H : r.Push b σc nb d) {d' : MachineData} (he : d'.dmem = d.dmem)
   disj := H.disj
   pos := H.pos
   hole p hp hn := by rw [he]; exact H.hole p hp hn
+  chunks := H.chunks
+  old p hp hn := by rw [he]; exact H.old p hp hn
+  fr p hp hn := by rw [he]; exact H.fr p hp hn
 
-/-- **The push after own writes** `X`: the push's writes or bytes of `nb`'s blocks. -/
+/-- **The push after own writes** `X`: the push's writes or bytes of `nb`'s blocks, in the old chunks
+only the new row's slot, in the frame only `PushFr`. -/
 theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : MachineData}
     (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop} (hw : SameOutside d.dmem d'.dmem X)
-    (hX : ∀ p, X p → r.PW p ∨ InRegions nb p) : r.Push b σc nb d' := by
+    (hX : ∀ p, X p → r.PW p ∨ InRegions nb p) (hXo : ∀ p, X p → InRegions r.cBk p → r.Slot p)
+    (hXf : ∀ p, X p → InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p → r.PushFr p) :
+    r.Push b σc nb d' := by
   have hown : ∀ p, X p → ¬ σc.own p := fun p hp ↦ by
     rcases hX p hp with h | ⟨y, hy, hin⟩
     · exact H.pw_not_own P hb h
@@ -459,7 +492,9 @@ theorem write (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) {d' : Machin
       · exact (hb.pw P h).2.2.2 l hl i hi rfl
       · exact H.not_got hy hin l hl i hi rfl
   refine ⟨(KeccakGkr.Frame.ext H.frame hk hw hown hgot).absorb fun p hp ↦ ?_,
-    H.live, fun y hy ↦ ?_, H.disj, H.pos, H.hole.trans (HoleKept.of_sameOutside hw fun p hp ↦ ?_)⟩
+    H.live, fun y hy ↦ ?_, H.disj, H.pos, H.hole.trans (HoleKept.of_sameOutside hw fun p hp ↦ ?_),
+    H.chunks, fun p hp hn ↦ (hw p fun hx ↦ hn (hXo p hx hp)).trans (H.old p hp hn),
+    fun p hp hn ↦ (hw p fun hx ↦ hn (hXf p hx hp)).trans (H.fr p hp hn)⟩
   · rcases hX p hp with h | ⟨y, hy, hin⟩
     · exact .inl (.inl h)
     · rcases H.handed y hy with h | h

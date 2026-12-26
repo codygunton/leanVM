@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Deref.Bumps
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
-open ProverX64V3Clmul.Execute.SegWalk.RowKit (EdgeChk σPageOf σCellOf highBorn tagCut)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (EdgeChk σPageOf σCellOf highBorn)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit (σPend σPendS limCell limOver limCellAt limOverAt
   climOverGrow limPendS usedS cntS countsS nbumpW)
 
@@ -95,7 +95,7 @@ theorem ok_pageCell : EdgeChk (σCellOf cellOffS) pageCut cellCut 3 wPage.S0 [] 
   decide +kernel
 
 theorem ok_cellTag :
-    EdgeChk [(40, .load 1 64 8)] cellCut tag 3 wCell.S0 (limCellAt 72) = true := by
+    EdgeChk RowKit.σCnt cellCut tag 3 wCell.S0 (limCellAt 72) = true := by
   decide +kernel
 
 theorem mem_cell : (∀ i < 4, findWrite 3 (24 + i) wCell.S0.mem = some (cntS, i)) ∧
@@ -155,11 +155,15 @@ theorem rsp2_bump : entry2.S.reg .rsp = some (.ptr 0 8) ∧ pageCut2.S.reg .rsp 
     pendCut2.S.reg .rsp = some (.ptr 0 8) ∧ pendStore2.S.reg .rsp = some (.ptr 0 8) ∧
     wEntry2.S2.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
+/-- `bump(a3)`'s end: its registers. -/
+theorem regs_tag2 : tag2.S.reg .rsp = some (.ptr 0 8) ∧ tag2.S.reg .r15 = some (.var 15) ∧
+    tag2.S.reg .rdx = some (.ptr 1 0) ∧ tag2.S.reg .r14 = some (.var 40) := by decide +kernel
+
 theorem ok2_pageCell : EdgeChk (σCellOf cellOffS) pageCut2 cellCut2 3 wPage2.S0 [] = true := by
   decide +kernel
 
 theorem ok2_cellTag :
-    EdgeChk [(40, .load 1 64 8)] cellCut2 (tagCut derefT) 3 wCell2.S0 limCell = true := by
+    EdgeChk RowKit.σCnt cellCut2 tag2 3 wCell2.S0 limCell = true := by
   decide +kernel
 
 theorem mem2_cell : (∀ i < 4, findWrite 3 (24 + i) wCell2.S0.mem = some (cntS, i)) ∧
@@ -187,7 +191,7 @@ theorem ok2_pendStore : EdgeChk σPendS pendCut2 pendStore2 3 wPend2.S0 [] = tru
   decide +kernel
 
 theorem ok2_pendTag :
-    EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] pendStore2 (tagCut derefT) 3 wPendS2.S0
+    EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] pendStore2 tag2 3 wPendS2.S0
       limPendS = true := by
   decide +kernel
 

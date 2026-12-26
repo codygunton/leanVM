@@ -238,14 +238,33 @@ theorem pc_eval {pc : Nat} (h : pc < 2 ^ 32) :
 
 variable {cv d f : K} {s : SegMem GPow} {m : MachineData}
 
+/-- **The row's fields from the row's entry**: the pc, `fp`, the three counts, the bytecode count,
+each in the frame there. -/
+theorem row_src (H : OpPre c) (hcn : c.cnt < 2 ^ 32) (M : RowPre c cv d f s m) :
+    (dc M.toMid.rc).Src (rowFs c) :=
+  have P : (dc M.toMid.rc).Pre := M.toMid.pre H
+  DC.drow_src (r := dc M.toMid.rc) (os := [64, 112, 144]) (n := 4) rfl (.inl rfl) rfl
+    (word4_lt H.opLocals.pc32) (show offDirty jumpT 124 4 = true by decide)
+    (show offDirty jumpT 816 8 = true by decide) M.fpW
+    (P.toLoc.keepWord (o := 816) rfl H.opLocals.cnt) hcn fun i hi ↦ by
+      match i, hi with
+      | 0, _ => exact ⟨⟨by decide, (show offDirty jumpT 64 4 = true by decide)⟩, M.k0W,
+        FrameAddress.wordAt_lt M.k0W⟩
+      | 1, _ => exact ⟨⟨by decide, (show offDirty jumpT 112 4 = true by decide)⟩, M.k1W,
+        FrameAddress.wordAt_lt M.k1W⟩
+      | 2, _ => exact ⟨⟨by decide, (show offDirty jumpT 144 4 = true by decide)⟩, M.k2W,
+        FrameAddress.wordAt_lt M.k2W⟩
+
 /-- **`Tail` at the row's end**, the read-only data outside the rows' blocks. -/
-theorem tail_of_end (H : OpPre c) (hR : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p)
+theorem tail_of_end (H : OpPre c) (hcn : c.cnt < 2 ^ 32) (hR : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p)
     (M : RowPre c cv d f s m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : (dc M.toMid.rc).At k (endCut jumpT) (dc M.toMid.rc).qEnd g st) :
     Tail c cv d f (s.row 4) st.data := by
   set D := dc M.toMid.rc
   have P : D.Pre := M.toMid.pre H
-  obtain ⟨hg, hdf, b, σc, x, hb, HP, hT, hcnt⟩ := hA.p
+  obtain ⟨hg, hdf, b, σc, x, hb, HP, hT, hcnt, hpost⟩ := hA.p
+  have hnew : RowNew c.m0.dmem st.data.dmem c.rs (Function.update c.rs 4 x) 4 (rowFs c) :=
+    (HP.rowNew P hb hcnt hpost (row_src H hcn M)).from_entry H.rows.tables P.rowByte
   obtain ⟨RA, OS⟩ := HP.finish P hb hT hcnt
   have e : D.sR = s.row 4 := D.sR_eq
   have RO := end_rowsOffR P hb HP
@@ -283,7 +302,7 @@ theorem tail_of_end (H : OpPre c) (hR : ∀ p, RoByte p → ¬ InRegions (rowBlo
     keep := fun p hf hn ↦ (keepM p hf hn).trans (M.keep p hf hn)
     r15 := ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)).trans M.r15
     step := ⟨σc, b.h1, b.tb1, Function.update c.rs 4 x, OS, RA, hOn, hF, hlk,
-      RO⟩
+      RO, hnew⟩
     entry := M.entry
     own := by
       rw [← e, D.sR_sZ]
@@ -307,13 +326,14 @@ theorem tail_of_end (H : OpPre c) (hR : ∀ p, RoByte p → ¬ InRegions (rowBlo
 under `RowPre`, 5153 with `row(4)` done and the row pushed (`Tail`), or a stop entry. -/
 theorem row_spec (hp : Placed code k) (hC : RowKit.Callees jumpT c.rt c.S) (H : OpPre c)
     (hR : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) (hrl : s.seg.rows 4 < 2 ^ 32)
+    (hcn : c.cnt < 2 ^ 32)
     (M : RowPre c cv d f s m) :
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 5153) ∧ Tail c cv d f (s.row 4) st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 4868)⟩ :=
   (row_end (r := M.toMid.rc) hp hC rfl (M.toMid.pre H) hrl).mono fun st h ↦ by
     rcases h with ⟨g, hA⟩ | h
-    · exact .inl ⟨hA.pc, tail_of_end H hR M hA⟩
+    · exact .inl ⟨hA.pc, tail_of_end H hcn hR M hA⟩
     · exact .inr h
 
 end

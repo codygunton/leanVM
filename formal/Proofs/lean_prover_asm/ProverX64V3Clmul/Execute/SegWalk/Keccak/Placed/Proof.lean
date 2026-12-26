@@ -27,6 +27,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverAsm.Model.Execute (maxCells)
+open ProverAsm.Model.Segments (segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 
 public section
 
@@ -37,29 +39,33 @@ variable [Host] {k : Nat}
 theorem placed_of (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
     {ks : Array KeccakState} (Cl : SegKeccakCallees c.rt c.S) (hPr : PriorSpec k c la hk ks)
     (hPu : PutSpec k c la hk ks) : PlacedSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes s base m hpl P sd B
+  intro mo tail b8 cap out x flags lanes w s base m hpl P sd B
   obtain ⟨cc, hcc⟩ := Option.isSome_iff_exists.mp hpl
   have hrun := placed_run B.baseLt (keccakF1600 lanes) hcc s
-  obtain ⟨q, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hcells⟩ := Cells.cells_ok hp Cl P hcc B
+  obtain ⟨q, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hcells⟩ := Cells.cells_ok hp Cl P hcc B
   refine hcells.bind fun st hG ↦ ?_
   rcases hG with ⟨hpc, hle, hAC⟩ | ⟨hgt, hE⟩ | hS
   · -- the prior words, the put, the frees
-    simp only [hle, ↓reduceIte] at hrun
+    have hrunE := placedE_run B.baseLt (keccakF1600 q.lanes) hcc hle q.r.s
+    have hv : (putV q.w q.base (getRun (outs q.cc q.base) q.r.s).2 (placedFills q.cc q.base q.r.s)
+        (placedCells q.cc)) = ⟨q.w.1 ++ readCountsN (outsOf q.base flags) (segCnt q.r.s), q.w.2,
+          placedFills q.cc q.base q.r.s⟩ := by
+      rw [putV, Prior.segCnt_getRun, outsOf, written_some hcc]
     refine Frees.from_pc (fun d hAC ↦ ?_) hpc hAC
-    refine (hPr mo tail b8 cap out x flags q.lanes q.cc q.base q.r.s d P sd hcc hAC).bind
+    refine (hPr mo tail b8 cap out x flags q.lanes q.cc q.base q.w q.r.s d P sd hcc hAC).bind
       fun st2 h2 ↦ ?_
     rcases h2 with ⟨hpc2, hAP⟩ | hS
     swap
     · exact .done _ (.inr (.inr hS))
     refine Frees.from_pc (fun d2 hAP ↦ ?_) hpc2 hAP
-    refine (hPu mo tail b8 cap out x flags q.lanes q.cc q.base q.r.s d2 P sd hcc hAP).bind
+    refine (hPu mo tail b8 cap out x flags q.lanes q.cc q.base q.w q.r.s d2 P sd hcc hAP).bind
       fun st3 h3 ↦ ?_
     rcases h3 with ⟨hpc3, hAU⟩ | hS
     swap
     · exact .done _ (.inr (.inr hS))
     refine Frees.from_pc (fun d3 hAU ↦ ?_) hpc3 hAU
     exact (Frees.frees_run hp P.toOpPre Cl.free P.r15 hAU).mono fun st4 ⟨hpc4, hR⟩ ↦
-      .inl ⟨hpc4, _, hrun, hR⟩
+      .inl ⟨hpc4, _, _, hrunE, hv ▸ hR⟩
   · -- past `MAX_CELLS`: the error exit
     have hnle : ¬ (q.base + placedCells q.cc ≤ maxCells) := Nat.not_le.mpr hgt
     simp only [hnle, ↓reduceIte] at hrun

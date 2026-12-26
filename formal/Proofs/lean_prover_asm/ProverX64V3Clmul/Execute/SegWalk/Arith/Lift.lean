@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Assemble
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Exits
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpRowOf
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64): the loop's obligation
@@ -101,6 +102,20 @@ theorem arith_ok_eq {isXor : Bool} {r r' : Run} {a b c : Nat} {mem mem' : SegMem
         simp
       · simp [ht]
 
+/-- **The cells `Xor`/`Mul`'s emit names.** -/
+theorem arith_cells {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} {ks ks' : Array KeccakState}
+    {r r' : Run} {isXor : Bool} {a b c : Nat} {mem mem' : SegMem GPow}
+    {e : ProverAsm.Model.Trace.Emit}
+    (h : ProverAsm.Model.Execute.runOpE plan prog ks r (arithOp isXor a b c) mem =
+      .ok (((r', ks'), e), mem')) : e.cells = [r.fp + a, r.fp + b, r.fp + c] := by
+  cases isXor <;>
+  · change StateT.bind (σ := SegMem GPow) (m := Except Fault) (runArithS _ r a b c)
+      (fun y ↦ pure ((y, ks), _)) mem = _ at h
+    simp only [StateT.bind] at h
+    rcases hx : runArithS (M := SegMem GPow) _ r a b c mem with f | ⟨r1, m1⟩ <;> rw [hx] at h
+    · cases h
+    · cases h; rfl
+
 variable [Host]
 
 /-- **`Xor`/`Mul` from the loop**: at the handler's entry (directive 4510) in the loop's `OpPre`
@@ -127,13 +142,17 @@ theorem arith_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {isXor : B
       h.slot (w := (88, 8, c.ph.program.toNat)) (by simp [slotWords])⟩
   have hrows : s.mem.seg.rows (if isXor then 0 else 1) < 2 ^ 32 :=
     lt_of_le_of_lt (M.rows _) (lt_trans M.lim (by decide))
-  refine (arith_spec (r := s.r) hpl hC (P.toOp M) hA0 hfr M.pcNext hrows M.fit rfl rfl).bind
+  refine (arith_spec (r := s.r) hpl hC (P.toOp M) hA0 hfr M.pcNext hrows M.fit
+    M.cnt_lt rfl rfl).bind
     fun st hst ↦ op_post (fw := fw (c.opc s m)) (exits := errExits) P
       (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide) (exits_ok hpl) (by decide) ?_
   rcases hst with ⟨hpc, r', s', hrun, hN⟩ | ⟨e, he, hpc, f, hrun, hE⟩ | hs
   all_goals try change runArithS (M := SegMem GPow) isXor s.r a b c' s.mem = _ at hrun
   · obtain ⟨rfl, hrows', hpend, hnb⟩ := arith_ok_eq hrun
-    exact .inl ⟨hpc, _, s', by rw [runOpS_arith, hrun], hN, ⟨rfl, rfl, rfl, rfl⟩, M.pcNext,
+    exact .inl ⟨hpc, _, s', _, _, by rw [runOpS_arith, hrun], hN,
+      opFields_of (by have := M.pcNext; omega) (lt_of_wordAt4 (P.toOp M).opLocals.fp32) (fun _ _ ↦ arith_cells) (fun ins hi ↦ by
+        cases isXor <;> cases ins <;> first | exact ⟨rfl, rfl⟩ | exact False.elim hi)
+        (by cases isXor <;> decide), ⟨rfl, rfl, rfl, rfl⟩, M.pcNext,
       hrows', hpend, hnb⟩
   · exact .inr (.inl ⟨e, he, hpc, f, _, by rw [runOpS_arith, hrun], hE⟩)
   · exact .inr (.inr hs)

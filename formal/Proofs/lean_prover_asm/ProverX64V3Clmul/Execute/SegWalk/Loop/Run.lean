@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Inv
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.AccStep
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Room
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.PassRow
 public import ProverAsm.Model.Segments.E3Facts
 public import ProverAsm.Model.Segments.Frame
 public import ProverAsm.Heavy
@@ -33,12 +34,12 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Run Plan RHint Op Fault HintList walkHead maxSteps runHintS runOpS
   stepAtS walkStepM MachineM ResS PresS allocateS runArithS runHintS_pres runOpS_pres WalkState
   cellBumps three_le_cellBumps)
-open ProverAsm.Model.Segments (SegMem SegOut Walk segInterp reached toSegMem)
+open ProverAsm.Model.Segments (SegMem SegOut Walk segInterp segPassRow reached toSegMem)
 open ProverAsm.Model.Segments.SegMem (Grows grows_preserves gGrow_grows)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegRun
-open ProverX64V3Clmul.Execute.WalkMem (hintTag opTag)
+open ProverX64V3Clmul.Execute.WalkMem (hintTag opTag OpIns)
 
 public section
 
@@ -353,16 +354,16 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk K LK rt S t) (hpl : Placed Segme
   have hregs := hintsUpTo_regs hup
   refine (hok ⟨hintTag h, hintTag_lt h⟩ k hpl c s i l.hints.length _ _ h sid st.data hc rfl
     pre).mono fun st' hpost ↦ ?_
-  rcases hpost with ⟨hkeep, ⟨hpc', s', hon', hstp, hrun, hks', hrows'⟩ |
+  rcases hpost with ⟨hkeep, ⟨hpc', s', hon', hstp, hrun, hks', hrows', hold⟩ |
     ⟨hpc', s', eb, f, hon', hstp, herr, heb, hrun, hownE⟩⟩ | hstop
   · refine .inl ⟨hpc', s', l, hi, pass, hl, ?_, hks'.trans hks,
       ⟨hrows'.1.trans hrows.1, hrows'.2.1.trans hrows.2.1, hrows'.2.2.trans hrows.2.2⟩, hon',
-      acc.step pre.on hown hstp, ?_, pre.loop.keep hkeep⟩
+      acc.step pre.on hown hstp hold hon' hrows'.1, ?_, pre.loop.keep hkeep⟩
     · rw [hintsUpTo_succ hi hup, hh]
       exact hrun
     · have := pre.iter.keep hkeep
       rwa [hregs.1, hregs.2.1] at this
-  · refine .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr, ?_,
+  · refine .inr (.inl ⟨hpc', s', eb, hon', acc.toAcc.step pre.on hown hstp, herr, ?_,
       eb_offTable pre.on hstp heb, hownE.trans hown⟩)
     have hf : (c.plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .error f := by
       rw [hintsAt_of hl]
@@ -434,7 +435,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
   have hmodel : OpModel s :=
     ⟨hsteps ▸ pass.lim, hrows, by
       rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained,
-      hroom.mono (by have := three_le_cellBumps; omega),
+      hroom.mono (by have := three_le_cellBumps; omega), hsteps ▸ hcounts _,
       by have := pre.on.held.plan.fits; have := pre.pcLt; omega,
       hroom.mono (Nat.le_add_left _ _)⟩
   have hrun_eq : ∀ x, runOpS c.plan s.ks s.r op s.mem = x →
@@ -444,7 +445,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     exact hx
   refine (hok ⟨opTag op, opTag_lt op⟩ k hpl c s op st.data hc rfl pre hmodel).mono
     fun st' hpost ↦ ?_
-  rcases hpost with ⟨-, ⟨hpc', s', hon', hstp, hrun, hrows', hrbp, hpclt, hfplt⟩ |
+  rcases hpost with ⟨-, ⟨hpc', s', hon', hstp, hrun, hrows', hrbp, hpclt, hfplt, hrow⟩ |
     ⟨hpc', s', eb, f, hon', hstp, herr, heb, hrun, hownE⟩⟩ | hstop
   · have hy := step_ok (a := a) pass.lim pass.notAbandoned hf (hrun_eq _ hrun)
     have hs' : s'.r.steps = s0.r.steps :=
@@ -452,7 +453,49 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     have hown' : s'.mem.seg.own = a.x0.2.2.1.own :=
       (runOpS_pres (grows_preserves s.mem) c.plan s.ks s.r op s.mem _ _ (Grows.refl _) hrun).1.trans
         hown
-    refine .inl ⟨hpc', s', pass, pass.rel_next hy, hon', acc.step pre.on hown hstp, hs', hrbp,
+    -- The pass's row: its op's emit, the counts and the bytecode counts of the pass's first state.
+    have hmid : RowsMid c a { s' with r := { s'.r with steps := s0.r.steps + 1 } } s'
+        st'.data.dmem := by
+      intro prog hi
+      obtain ⟨l, hl, hh⟩ := acc.rows prog hi
+      have hy' : (segInterp c.plan).step (xOf a s0) =
+          .ok (xOf a { s' with r := { s'.r with steps := s0.r.steps + 1 } }) := hy
+      refine ⟨l ++ [segPassRow c.plan prog (xOf a s0)], fun l' h' ↦ ?_, hh.push ?_⟩
+      · rw [List.append_assoc]
+        exact hl _ (.next pass.head pass.notReached hy' h')
+      obtain ⟨e, he⟩ := runOpE_of_S hrun prog
+      obtain ⟨hepc, -, heins⟩ := runOpE_base c.plan prog s.ks s.r op s.mem _ _ he
+      have hsr : s.r.pc = s0.r.pc := by rw [hr]; exact hregs.1
+      have hpe : (segPassRow c.plan prog (xOf a s0)).emit = e :=
+        passEmit_eq (ks := s0.ks) pass.lim pass.notAbandoned hf (by
+          rw [hop, ← hks, ← hr, ← hm0]; exact he)
+      have hins : OpIns op e.ins := by
+        have h1 := pre.pcLt
+        have h2 := hi s.r.pc h1
+        have h3 : c.plan.prog[s.r.pc] = op := Option.some.inj ((Array.getElem?_eq_getElem h1).symm.trans
+          pre.isOp)
+        rw [h3] at h2
+        rw [heins]
+        exact h2
+      have hnew := hrow prog e hins he
+      have hcnt : ProverAsm.Model.Segments.segCnt s.mem = ProverAsm.Model.Segments.segCnt s0.mem := by
+        rw [hm]
+        exact ((hintsFold_grow _ s0.r s0.mem r1 m1 hf).trans
+          (grow_gGrow m1 (max (r1.pc + 2) r1.fp))).segCnt
+      have hbc : s.r.bytecodeCount s.r.pc - 1 = s0.r.bytecodeCount e.pc.toNat := by
+        have h1 : e.pc.toNat = s.r.pc := by
+          rw [hepc]
+          exact Nat.mod_eq_of_lt (lt_of_lt_of_le pre.pcLt pre.on.held.plan.fits.le)
+        rw [h1, hr]
+        show (if r1.pc = r1.pc then r1.bytecodeCount r1.pc + 1 else _) - 1 = _
+        rw [ite_eq_left rfl, Nat.add_sub_cancel, hregs.2.2.2]
+        rfl
+      rw [hcnt, hbc] at hnew
+      unfold passFields
+      rw [hpe]
+      exact hnew
+    refine .inl ⟨hpc', s', pass, pass.rel_next hy, hon',
+      ⟨acc.toAcc.step pre.on hown hstp, hmid, fun n hn ↦ hstp.taken.2.2.2.trans (acc.pcs n hn)⟩, hs', hrbp,
       hpclt, hfplt, fun t ↦ ?_, hrows'.2, hown', fun i ↦ ?_,
       hroom.of_grow (runOpS_grow c.plan s.ks s.r op s.mem _ _ hrun)⟩
     swap
@@ -460,7 +503,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     have := hrows'.1 t
     have := hrows t
     omega
-  · exact .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr,
+  · exact .inr (.inl ⟨hpc', s', eb, hon', acc.toAcc.step pre.on hown hstp, herr,
       ⟨_, pass.walk_err (step_opErr pass.lim pass.notAbandoned hf (hrun_eq _ hrun))⟩,
       eb_offTable pre.on hstp heb, hownE.trans hown⟩)
   · exact .inr (.inr hstop)

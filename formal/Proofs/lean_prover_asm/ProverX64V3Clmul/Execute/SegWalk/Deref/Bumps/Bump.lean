@@ -363,7 +363,7 @@ theorem page_tag (B : r.BPre a2) (hp : Placed code k) {W : BitVec 64} {g : Nat �
   refine hC.walk hp wCell ⟨trivial, trivial⟩ ⟨fun st2 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   exact .done _ (.inl ⟨_, RowKit.RC.cell_tag B rC hC hm hpc ok_cellTag mc1 mc2 mc3 (by decide),
-    G_of (σ := [(40, .load 1 64 8)]) (env := cellCut.envAt k _ st1.data) (by decide) (by decide)
+    G_of (σ := RowKit.σCnt) (env := cellCut.envAt k _ st1.data) (by decide) (by decide)
       hg1⟩)
 
 /-- **`bump(a2)`**: from the bumps' entry to its end, ghosts 34 and 38 kept, or a stop entry. -/
@@ -395,7 +395,7 @@ theorem to_tag (B : r.BPre a2) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     intro S hok hu st1 hm hpc hown
     simp only [overLeafOk, Bool.and_eq_true, beq_iff_eq] at hok
     obtain ⟨⟨⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hhb⟩, hrsp1⟩, hrdi⟩, hrsi⟩ := hok
-    refine (RowKit.RC.entry_over_of B hO (A := entry) (D := derefDirty) (io := 8355)
+    refine (RowKit.RC.entry_over_of B hO (A := entry) (D := dirty1) (io := 8355)
       (regs := [(.rax, .ptr 3 0)]) (ws := w1) (ret := 8366) rfl rE hA hm hpc hcall hwl hcov hhb
       hrsp1 hrdi hrsi hx hu hown).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2

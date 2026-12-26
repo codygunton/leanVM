@@ -44,10 +44,10 @@ def climK (o : Nat) : List (Nat × Nat × Nat) := [(1, 0, 272), (0, o + 8, o + 8
 /-- `ExecError::new`'s call: the error's 104 bytes at `192(%rsp)`. -/
 def climE : List (Nat × Nat × Nat) := [(0, 200, 304)]
 
-/-- `c`, `d`, `f` stored from the results at `2456`, `2528`, `2600(%rsp)`. -/
-def σc : List (Nat × Sym) := [(43, .load 0 2472 8)]
-def σd : List (Nat × Sym) := [(44, .load 0 2544 8)]
-def σf : List (Nat × Sym) := [(45, .load 0 2616 8)]
+/-- `c`, `d`, `f` and their counts stored from the results at `2456`, `2528`, `2600(%rsp)`. -/
+def σc : List (Nat × Sym) := [(43, .load 0 2472 8), (46, .load 0 2480 4)]
+def σd : List (Nat × Sym) := [(44, .load 0 2544 8), (47, .load 0 2552 4)]
+def σf : List (Nat × Sym) := [(45, .load 0 2616 8), (48, .load 0 2624 4)]
 
 /-- The first read's result's word and count stored (`24`, `64(%rsp)`). -/
 def limC : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 32, 40), (0, 72, 76)]

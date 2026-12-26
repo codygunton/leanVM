@@ -483,29 +483,24 @@ theorem On.opStep_of (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {h'
     · have hbl : b ∈ σ'.live := (hls b).2 (.inr (List.mem_append_right _ hb))
       exact pairwise_apart hla'.2.1 hbl hrl' fun e ↦ hnot b hb (e ▸ hr)
 
-/-- **The rows' tables stay in place** across a hint's run: its frame writes none of their
-blocks (none of the runtime's, unmapped, the segment's, `TABLE`'s, the callees' stack or the
-frame, the taken streams' block), the rows' area kept, the rows' counts the model's. -/
-theorem On.rowsAt_of (h : On c s m) {W : BitVec 64 → Prop}
+/-- **The rows' bytes stay** across a hint's run: its frame writes none of their blocks (none of the
+runtime's, unmapped, the segment's, `TABLE`'s, the callees' stack or the frame, the taken streams'
+block). -/
+theorem On.rowByte_of (h : On c s m) {W : BitVec 64 → Prop}
     (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ InRegions (s.hs.block 40) p)
     {σ' : RtState}
-    {tb' : Option GPowHdr} {mem' : SegMem GPow} {S : Nat}
+    {tb' : Option GPowHdr} {S : Nat}
     (hfr : Frame c.rt s.σ σ' (fun p ↦ SegW c.sa s.h s.mem.seg c.pg c.n p ∨ TableMem tb' p ∨ W p)
       (InRegions s.h.blocks) m m')
     (ht : TableStep s.tb tb')
-    (hth : ∀ b ∈ tableNew s.tb tb', Handed S s.σ σ' (InRegions s.h.blocks) m m' b.1 b.2)
-    (hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live)
-    (harea : ∀ p, rowsArea c.R p → m'.dmem.get? p = m.dmem.get? p)
-    (hrows : mem'.seg.rows = s.mem.seg.rows) : RowsAt σ' m'.dmem c.R mem'.seg s.rs := by
+    (hth : ∀ b ∈ tableNew s.tb tb', Handed S s.σ σ' (InRegions s.h.blocks) m m' b.1 b.2) :
+    ∀ p, InRegions (rowBlocks s.rs) p → m'.dmem.get? p = m.dmem.get? p := by
   have H := h.held
   have hR := H.rows
   have hnwW : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) := by
     have := ProverX64V3Clmul.Execute.SegWalk.stack_noWrap h.on.rt.1
     rwa [h.rsp, c.win_eq] at this
-  refine { hR.agree (d' := m'.dmem) (fun p hp ↦ ?_) hlive with
-    counts := fun t ht' ↦ (hR.counts t ht').trans (by rw [hrows]) }
-  rcases hp with hp | ⟨b, hb, hpb⟩
-  · exact harea p hp
+  rintro p ⟨b, hb, hpb⟩
   have hnwb : NoWrap b.1 b.2 := (hR.live b hb).2.2
   apply hfr.2.2.2.1 p
   rintro (ho | (hs | htm | hw) | hg | hn)
@@ -550,6 +545,28 @@ theorem On.rowsAt_of (h : On c s m) {W : BitVec 64 → Prop}
   · obtain ⟨z, hz, hpz⟩ := hg
     exact h.row_not_handed (m' := m') (S := 0) (σ' := σ') hb (.inl hz) hpb hpz
   · exact not_isNone_of_isSome (mapped_byte (hR.live b hb).2.1 hpb) hn
+
+/-- **The rows' tables stay in place** across a hint's run: its frame writes none of their
+blocks (none of the runtime's, unmapped, the segment's, `TABLE`'s, the callees' stack or the
+frame, the taken streams' block), the rows' area kept, the rows' counts the model's. -/
+theorem On.rowsAt_of (h : On c s m) {W : BitVec 64 → Prop}
+    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ InRegions (s.hs.block 40) p)
+    {σ' : RtState}
+    {tb' : Option GPowHdr} {mem' : SegMem GPow} {S : Nat}
+    (hfr : Frame c.rt s.σ σ' (fun p ↦ SegW c.sa s.h s.mem.seg c.pg c.n p ∨ TableMem tb' p ∨ W p)
+      (InRegions s.h.blocks) m m')
+    (ht : TableStep s.tb tb')
+    (hth : ∀ b ∈ tableNew s.tb tb', Handed S s.σ σ' (InRegions s.h.blocks) m m' b.1 b.2)
+    (hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live)
+    (harea : ∀ p, rowsArea c.R p → m'.dmem.get? p = m.dmem.get? p)
+    (hrows : mem'.seg.rows = s.mem.seg.rows) : RowsAt σ' m'.dmem c.R mem'.seg s.rs := by
+  have H := h.held
+  have hR := H.rows
+  refine { hR.agree (d' := m'.dmem) (fun p hp ↦ ?_) hlive with
+    counts := fun t ht' ↦ (hR.counts t ht').trans (by rw [hrows]) }
+  rcases hp with hp | hp
+  · exact harea p hp
+  · exact h.rowByte_of hW hfr ht hth p hp
 
 end
 
@@ -689,11 +706,13 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
       hstep.empty (fun _ hb ↦ by cases hb) hstep.hole
+    have hold := RowsOld.of_bytes H.rows.tables (hn.rowByte_of (fun p hp ↦ (hW p hp).imp_right .inl)
+      hstep.frame hstep.table hstep.tableHanded)
     obtain ⟨hon, hstp, -⟩ := hn.of_opStepW hos hW hra (fun _ hb ↦ by cases hb) hN.rsp hN.df
       (hN.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (r' := r') (by rw [hfp']; exact hfp hk) hnf
       ⟨hst, hstr, hcnt⟩
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
-      .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
+      .inl ⟨hpc, _, hon, hstp, hrun, rfl, ⟨hrows, hpend, hnb⟩, hold⟩⟩)
   · have hk := keep hE.toHandlerEnd
     obtain ⟨σ', h', tb', eb, hfr, hH, hg, ht, hls, hhd, hth, hem, hnot, hhk, herr, -⟩ := hE.err
     have hpos := ErrAt.pos herr
@@ -758,6 +777,8 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
       hstep.empty (fun _ hb ↦ by cases hb) hstep.hole
+    have hold := RowsOld.of_bytes H.rows.tables (hn.rowByte_of (hW3 hX) hstep.frame hstep.table
+      hstep.tableHanded)
     obtain ⟨hon, hstp, -⟩ := hn.of_opStepT hX hos
       (fun p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr hx)) hra
       (fun _ hb ↦ by cases hb) hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp))
@@ -767,7 +788,7 @@ theorem hint_postNF (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop
             (ProverX64V3Clmul.Hints.inRange_off0 (show j < 40 by omega)), hnX hi hj⟩))
           fun p hp ↦ hag p (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
-      .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
+      .inl ⟨hpc, _, hon, hstp, hrun, rfl, ⟨hrows, hpend, hnb⟩, hold⟩⟩)
   · exact .done _ (.inr hs)
 
 /-- **A hint handler's end lifted to the loop's** (`HintPost`), `next_free` kept: `hint_postNF`

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Keep
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.OpTrans
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Fields
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Entry
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 import ProverAsm.Heavy
@@ -63,7 +64,7 @@ theorem not_segW {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs} {s 
 advanced. -/
 theorem row_spec (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
     {ks : Array KeccakState} (hC : SegKeccakCallees c.rt c.S) : RowSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes s m hpre hside M
+  intro mo tail b8 cap out x flags lanes v s m hpre hside M
   obtain ⟨σ', h', tb', hk', hOS, hRA, hOn, hFr, hlk, hoff, hLS, hBL, hAr, hLoff, hLT, hNO⟩ :=
     M.step
   have HO := hpre.toOpPre
@@ -112,7 +113,15 @@ theorem row_spec (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
   · exact .inr hst
   refine .inl ⟨hE.pc, ?_⟩
   obtain ⟨hg, hdf, -⟩ := hE.p
-  obtain ⟨b, σc, xT, -, RA, OS, hTA⟩ := DC.end_factsL Pd hE
+  obtain ⟨b, σc, xT, -, RA, OS, hTA, hNew⟩ := DC.end_factsL Pd hE
+  -- the row's fields
+  have hrow : RowNew c.m0.dmem st.data.dmem c.rs (Function.update c.rs 5 xT) 5
+      (kFields c.pc c.fp c.cnt v) :=
+    (rowNew_fields (fun t ht ↦ mapped_byte P.fr.mapped (RC.Loc.frame_byte P (by omega)).2) M.rowP
+      (hNew _ (krow_src Pd hTr M.rowP (lt_trans (Nat.lt_succ_self _) hside.pcNext) hside.cntLt
+        (keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.fp32)
+        (keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.cnt)))).from_entry
+      HO.rows.tables M.rowsKept
   have hsR : d.sR = s.row 5 := d.sR_eq
   rw [hsR] at RA OS
   have hrs : (endCut keccakT).rs = rs0 ++ [] := rfl
@@ -217,7 +226,7 @@ theorem row_spec (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
       · exact not_inRange_of_apart' hnw hFr.noWrap hzF hin hw
   refine ⟨⟨RC.rsp_at hrs rfl hE, hdf, endKeep, ((hE.m.regs .r15 _ rfl).trans
     (hE.fixed.regs .r15)).trans M.r15⟩, ?_, ?_, ⟨σc, b.h1, b.tb1, _, hk', ?_, RA,
-      lanesStep_agree hLS hkeep, fun y hy z hz ↦ ?_⟩⟩
+      lanesStep_agree hLS hkeep, fun y hy z hz ↦ ?_, hrow⟩⟩
   · show (st.data.regs.get64 .rbp).toNat % 2 ^ 32 = _
     rw [hE.m.regs .rbp _ rfl]
     show (BinOp.apply .add .W32 (UnOp.apply (.bytes 0 4) .W64 (g 33)) (BitVec.ofNat 64 1)).toNat %

@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC rs0 kitDirty baseWords)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.RC (env_gh)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.RC (gOf_keep)
-open ProverX64V3Clmul.Execute.SegWalk.Deref.Read (copyM copyM_fields copyM_fit read_snd)
+open ProverX64V3Clmul.Execute.SegWalk.Deref.Read (copyM copyM_fields copyM_fit copyM_slot read_snd)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump (sB)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Execute (maxCells cellBumps)
@@ -39,14 +39,15 @@ abbrev rcOf (c : OpCtx) (s : SegMem GPow) (m : MachineData) (σ : RtState) (h : 
   ⟨c, fw c, s, m, σ, h, tb⟩
 
 /-- **The loop's ghosts before read `i`**: R12 `4 i`, the counter `272 - 16 i`, the limbs of the
-reads before it, the cells, the flags' words, `fp`, the flags' shifts, `out`. -/
-structure LoopG (c : OpCtx) (out : Nat) (cells : List Nat) (s : SegMem GPow) (i : Nat)
+reads before it, the cells, the row's counts, the flags' words, `fp`, the flags' shifts, `out`. -/
+structure LoopG (c : OpCtx) (out : Nat) (cs : List Nat) (s : SegMem GPow) (i : Nat)
     (g : Nat → BitVec 64) : Prop where
   g55 : g 55 = BitVec.ofNat 64 (4 * i)
   g56 : g 56 = BitVec.ofNat 64 (272 - 16 * i)
-  limbs : ∀ j < i, g (limbG j) = (rd cells s j).c0.lane.toBitVec ∧
-    g (limbG j + 1) = (rd cells s j).c1.lane.toBitVec
-  cells : ∀ j < 17, g (cellG j) = BitVec.ofNat 64 (cells.getD j 0)
+  limbs : ∀ j < i, g (limbG j) = (rd cs s j).c0.lane.toBitVec ∧
+    g (limbG j + 1) = (rd cs s j).c1.lane.toBitVec
+  cells : ∀ j < 17, g (cellG j) = BitVec.ofNat 64 (cs.getD j 0)
+  cnts : ∀ j < 30, g (cntG j) = BitVec.ofNat 64 (if j < i then cntR cs s j else 0)
   g50 : (g 50).toNat = opWord c 1 4
   g52 : (g 52).toNat = opWord c 4 4 / 2 ^ 8
   g54 : (g 54).toNat = c.fp
@@ -67,11 +68,15 @@ public section
 variable {c : OpCtx} {out : Nat} {cells : List Nat} {s : SegMem GPow} {i : Nat}
 
 theorem limbG_mem {j : Nat} (hj : j < 17) : limbG j ∈ keepG ∧ limbG j + 1 ∈ keepG := by
-  refine ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨2 * j,
-    List.mem_range.2 (by omega), rfl⟩)), List.mem_append_left _ (List.mem_append_right _
-    (List.mem_map.2 ⟨2 * j + 1, List.mem_range.2 (by omega), by simp [limbG]; omega⟩))⟩
+  refine ⟨List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2
+    ⟨2 * j, List.mem_range.2 (by omega), rfl⟩))), List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map.2 ⟨2 * j + 1, List.mem_range.2 (by omega), by
+      simp [limbG]; omega⟩)))⟩
 
 theorem cellG_mem {j : Nat} (hj : j < 17) : cellG j ∈ keepG :=
+  List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))
+
+theorem cntG_mem {j : Nat} (hj : j < 30) : cntG j ∈ keepG :=
   List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)
 
 /-- **The loop's ghosts are `keepG`'s.** -/
@@ -82,6 +87,7 @@ theorem LoopG.of_eq {g g' : Nat → BitVec 64} (h : LoopG c out cells s i g) (hi
   limbs j hj := ⟨(he _ (limbG_mem (by omega)).1).trans (h.limbs j hj).1,
     (he _ (limbG_mem (by omega)).2).trans (h.limbs j hj).2⟩
   cells j hj := (he _ (cellG_mem hj)).trans (h.cells j hj)
+  cnts j hj := (he _ (cntG_mem hj)).trans (h.cnts j hj)
   g50 := by rw [he 50 (by decide)]; exact h.g50
   g52 := by rw [he 52 (by decide)]; exact h.g52
   g54 := by rw [he 54 (by decide)]; exact h.g54
@@ -175,11 +181,12 @@ theorem Match.setReg_same [Kraken.Labels] {env : Env} {S : SState} {m : MachineD
 
 /-! ## Before a read -/
 
-/-- **The loop's ghosts after the last read**: the limbs, the words the later pieces read. -/
+/-- **The loop's ghosts after the last read**: the limbs, the row's counts, the words the later pieces read. -/
 structure DoneG (c : OpCtx) (out : Nat) (cells : List Nat) (s : SegMem GPow)
     (g : Nat → BitVec 64) : Prop where
   limbs : ∀ j < 17, g (limbG j) = (rd cells s j).c0.lane.toBitVec ∧
     g (limbG j + 1) = (rd cells s j).c1.lane.toBitVec
+  cnts : ∀ j < 30, g (cntG j) = BitVec.ofNat 64 (if j < 17 then cntR cells s j else 0)
   g50 : (g 50).toNat = opWord c 1 4
   g52 : (g 52).toNat = opWord c 4 4 / 2 ^ 8
   g54 : (g 54).toNat = c.fp
@@ -200,11 +207,22 @@ structure Loop (k : Nat) (c : OpCtx) (out : Nat) (cells : List Nat) (i : Nat) (m
   tops : ∀ j < i, (rd cells c.s j).c2 = 0
 
 omit [Host] in
-/-- `σX i` names ghosts `30`, `55`, `56` and read `i`'s limbs alone. -/
+/-- `σX i` names ghosts `30`, `55`, `56`, read `i`'s limbs and count alone. -/
 theorem σX_lookup {i j : Nat} (h30 : j ≠ 30) (h55 : j ≠ 55) (h56 : j ≠ 56) (hl0 : j ≠ limbG i)
-    (hl1 : j ≠ limbG i + 1) : (σX i).lookup j = none := by
+    (hl1 : j ≠ limbG i + 1) (hc : j ≠ cntG i) : (σX i).lookup j = none := by
   simp only [σX, List.lookup, beq_false_of_ne h30, beq_false_of_ne h55, beq_false_of_ne h56,
-    beq_false_of_ne hl0, beq_false_of_ne hl1]
+    beq_false_of_ne hl0, beq_false_of_ne hl1, beq_false_of_ne hc]
+
+omit [Host] in
+theorem σX_c {i : Nat} (hi : i < 17) :
+    (σX i).lookup (cntG i) = some (.un .trunc .W32 (.var 90)) := by
+  have h1 : cntG i ≠ 30 := by unfold cntG; omega
+  have h2 : cntG i ≠ 55 := by unfold cntG; omega
+  have h3 : cntG i ≠ 56 := by unfold cntG; omega
+  have h4 : cntG i ≠ limbG i := by unfold cntG limbG; omega
+  have h5 : cntG i ≠ limbG i + 1 := by unfold cntG limbG; omega
+  simp only [σX, List.lookup, beq_false_of_ne h1, beq_false_of_ne h2, beq_false_of_ne h3,
+    beq_false_of_ne h4, beq_false_of_ne h5, beq_self_eq_true]
 
 omit [Host] in
 theorem σX_30 (i : Nat) : (σX i).lookup 30 = some (cellS (i + 1)) := rfl
@@ -241,10 +259,13 @@ omit [Host] in
 theorem σD_l1 : σD.lookup (limbG 16 + 1) = some (.var 26) := by decide
 
 omit [Host] in
-/-- `σD` names the last read's limbs alone. -/
-theorem σD_lookup {j : Nat} (hl0 : j ≠ limbG 16) (hl1 : j ≠ limbG 16 + 1) :
+theorem σD_c : σD.lookup (cntG 16) = some (.un .trunc .W32 (.var 90)) := by decide
+
+omit [Host] in
+/-- `σD` names the last read's limbs and count alone. -/
+theorem σD_lookup {j : Nat} (hl0 : j ≠ limbG 16) (hl1 : j ≠ limbG 16 + 1) (hc : j ≠ cntG 16) :
     σD.lookup j = none := by
-  simp only [σD, List.lookup, beq_false_of_ne hl0, beq_false_of_ne hl1]
+  simp only [σD, List.lookup, beq_false_of_ne hl0, beq_false_of_ne hl1, beq_false_of_ne hc]
 
 omit [Host] in
 theorem cellS_eval [Kraken.Labels] {env : Env} {j a : Nat} (h : env.vars (cellG j) = BitVec.ofNat 64 a)
@@ -329,7 +350,7 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
         ∀ j < i + 1, (rd cells c.s j).c2 = 0) ∨ AtStop ms3) ms2 := by
   set a := cells.getD i 0 with ha
   set r' := rcOf c (copyM (st cells c.s i) a) m' σ' h' tb' with hr'
-  obtain ⟨hg, -, -, σc, hc, tbc, hS, -⟩ := hX.p
+  obtain ⟨hg, -, ⟨-, h90⟩, σc, hc, tbc, hS, -⟩ := hX.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, rX, -, -, -, -, -, rE, -, r15X, -, -, -⟩ := rsp_read
   have rE' : E.S.reg .rsp = some (.ptr 0 8) := rsp_read.1
   have rD : D.S.reg .rsp = some (.ptr 0 8) := rsp_read.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -338,6 +359,16 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
   -- the keepG ghosts at `X`
   have hkX : ∀ j ∈ keepG, gX j = g j := hK.2
   have hgv : LoopG c out cells c.s i gX := hLG.of_eq (by omega) hkX
+  -- read `i`'s count, in R13
+  have hlt : cntR cells c.s i < 2 ^ 32 := by
+    have h1 : ((copyM (st cells c.s i) a).slot a).1.count + 1 < 2 ^ 32 := B'.fit a
+    rw [copyM_slot] at h1
+    show ((st cells c.s i).slot a).1.count < 2 ^ 32
+    omega
+  have h90' : gX 90 = BitVec.ofNat 64 (cntR cells c.s i) :=
+    h90.trans (congrArg (BitVec.ofNat 64) (copyM_slot (st cells c.s i) a a))
+  have hcnt : UnOp.apply .trunc .W32 (gX 90) = BitVec.ofNat 64 (cntR cells c.s i) := by
+    rw [h90', RowKit.trunc32 hlt]
   set env := X.envAt k gX ms2.data with henv
   have hr12 : ms2.data.regs.get64 .r12 = gX 55 := hX.m.regs .r12 (.var 55) (by decide)
   have hrax : ms2.data.regs.get64 .rax = gX 56 := hX.m.regs .rax (.var 56) (by decide)
@@ -374,9 +405,12 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
     simp only [RowKit.EdgeChk, Bool.and_eq_true] at hok
     obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
     have hS3 := hS' hm3 hok
-    have hk : ∀ j, j ≠ 30 → j ≠ 55 → j ≠ 56 → j ≠ limbG i → j ≠ limbG i + 1 →
+    have hk : ∀ j, j ≠ 30 → j ≠ 55 → j ≠ 56 → j ≠ limbG i → j ≠ limbG i + 1 ∧ j < 200 →
         gOf (σX i) env j = gX j := fun j h1 h2 h3 h4 h5 ↦
-      gOf_keep (σX_lookup h1 h2 h3 h4 h5)
+      gOf_keep (σX_lookup h1 h2 h3 h4 h5.1 (by unfold cntG; omega))
+    have hkc : ∀ j, 200 ≤ j → j ≠ cntG i → gOf (σX i) env j = gX j := fun j h1 h2 ↦
+      gOf_keep (σX_lookup (by omega) (by omega) (by omega) (by unfold limbG; omega)
+        (by unfold limbG; omega) h2)
     have hcl1 := hcl (i + 1) (by omega)
     have h30 : gOf (σX i) env 30 = BitVec.ofNat 64 (cells.getD (i + 1) 0) := by
       show (sv (σX i) 30).eval env = _
@@ -388,7 +422,7 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
         (List.all_eq_true.2 fun j hj ↦ by
           simp only [RowKit.ghKeys, List.mem_cons, List.not_mem_nil, or_false] at hj
           rw [σX_lookup (by omega) (by omega) (by omega) (by unfold limbG; omega)
-            (by unfold limbG; omega)]
+            (by unfold limbG; omega) (by unfold cntG; omega)]
           rfl)
         (fresh2_none (by simp [E, RowKit.entryOf, RowKit.mkCut, rs0]))
         (fun q hq ↦ by simp [E, RowKit.entryOf, RowKit.mkCut] at hq) rfl
@@ -408,6 +442,7 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
     refine ⟨by rw [← heq]; exact P'', by rw [← heq]; exact hEr, ?_, fun j hj ↦ ?_⟩
     · refine {
         g55 := ?_, g56 := ?_, limbs := fun j hj ↦ ?_, cells := fun j hj ↦ ?_,
+        cnts := fun j hj ↦ ?_,
         g50 := ?_, g52 := ?_, g54 := ?_, g57 := ?_, g58 := ?_, g59 := ?_ }
       · rw [hgE 55 (by decide)]
         show (sv (σX i) 55).eval env = _
@@ -435,6 +470,15 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
       · rw [hgE _ (cellG_mem hj), hk _ (by unfold cellG; omega) (by unfold cellG; omega)
           (by unfold cellG; omega) (by unfold cellG limbG; omega) (by unfold cellG limbG; omega)]
         exact hgv.cells j hj
+      · rw [hgE _ (cntG_mem hj)]
+        by_cases hji : j = i
+        · subst hji
+          rw [ite_eq_left (Nat.lt_succ_self _)]
+          show (sv (σX j) (cntG j)).eval env = _
+          rw [sv, σX_c hi, Option.getD_some]
+          exact hcnt
+        · rw [hkc _ (by unfold cntG; omega) (by unfold cntG; omega), hgv.cnts j hj]
+          exact congrArg _ (if_congr (by omega) rfl rfl)
       · rw [hgE 50 (by decide), hk 50 (by decide) (by decide) (by decide) (by unfold limbG; omega)
           (by unfold limbG; omega)]
         exact hgv.g50
@@ -469,8 +513,8 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
     simp only [RowKit.EdgeChk, Bool.and_eq_true] at hok
     obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
     have hS3 := hS' hm3 hok
-    have hk : ∀ j, j ≠ limbG 16 → j ≠ limbG 16 + 1 → gOf σD env j = gX j := fun j h1 h2 ↦
-      gOf_keep (σD_lookup h1 h2)
+    have hk : ∀ j, j ≠ limbG 16 → j ≠ limbG 16 + 1 ∧ j ≠ cntG 16 → gOf σD env j = gX j :=
+      fun j h1 h2 ↦ gOf_keep (σD_lookup h1 h2.1 h2.2)
     have hD1 : r'.At k D (fun _ _ ↦ True) (gOf σD env) ms3 :=
       RowKit.RC.next (B := D) hX hm3 hpc3 hok hcov hhi (by decide)
         (fresh2_none (by simp [D, RowKit.tagOf, RowKit.mkCut, rs0]))
@@ -481,11 +525,11 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
     refine .done _ (.inr (.inl ⟨hi', σc, hc, tbc, gOf σD env, by rw [← heq]; exact P'',
       hD1, ?_, fun j hj ↦ ?_⟩))
     · refine {
-        limbs := fun j hj ↦ ?_, g50 := ?_, g52 := ?_, g54 := ?_, g57 := ?_, g58 := ?_,
+        limbs := fun j hj ↦ ?_, cnts := fun j hj ↦ ?_, g50 := ?_, g52 := ?_, g54 := ?_, g57 := ?_, g58 := ?_,
         g59 := ?_ }
       · rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
-        · rw [hk _ (by unfold limbG; omega) (by unfold limbG; omega),
-            hk _ (by unfold limbG; omega) (by unfold limbG; omega)]
+        · rw [hk _ (by unfold limbG; omega) (by unfold limbG cntG; omega),
+            hk _ (by unfold limbG; omega) (by unfold limbG cntG; omega)]
           exact hgv.limbs j (by omega)
         · rw [hj]
           refine ⟨?_, ?_⟩
@@ -495,12 +539,20 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
           · show (sv σD (limbG 16 + 1)).eval env = _
             rw [sv, σD_l1, Option.getD_some]
             exact hi' ▸ hK.1.2.1
-      · rw [hk 50 (by unfold limbG; omega) (by unfold limbG; omega)]; exact hgv.g50
-      · rw [hk 52 (by unfold limbG; omega) (by unfold limbG; omega)]; exact hgv.g52
-      · rw [hk 54 (by unfold limbG; omega) (by unfold limbG; omega)]; exact hgv.g54
-      · rw [hk 57 (by unfold limbG; omega) (by unfold limbG; omega)]; exact hgv.g57
-      · rw [hk 58 (by unfold limbG; omega) (by unfold limbG; omega)]; exact hgv.g58
-      · rw [hk 59 (by unfold limbG; omega) (by unfold limbG; omega)]; exact hgv.g59
+      · by_cases hj16 : j = 16
+        · subst hj16
+          rw [ite_eq_left (by decide)]
+          show (sv σD (cntG 16)).eval env = _
+          rw [sv, σD_c, Option.getD_some]
+          exact hi' ▸ hcnt
+        · rw [hk _ (by unfold cntG limbG; omega) (by unfold cntG limbG; omega), hgv.cnts j hj]
+          exact congrArg _ (if_congr (by omega) rfl rfl)
+      · rw [hk 50 (by unfold limbG; omega) (by unfold limbG cntG; omega)]; exact hgv.g50
+      · rw [hk 52 (by unfold limbG; omega) (by unfold limbG cntG; omega)]; exact hgv.g52
+      · rw [hk 54 (by unfold limbG; omega) (by unfold limbG cntG; omega)]; exact hgv.g54
+      · rw [hk 57 (by unfold limbG; omega) (by unfold limbG cntG; omega)]; exact hgv.g57
+      · rw [hk 58 (by unfold limbG; omega) (by unfold limbG cntG; omega)]; exact hgv.g58
+      · rw [hk 59 (by unfold limbG; omega) (by unfold limbG cntG; omega)]; exact hgv.g59
     · rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
       · exact htops j hj
       · rw [hj]; exact hz

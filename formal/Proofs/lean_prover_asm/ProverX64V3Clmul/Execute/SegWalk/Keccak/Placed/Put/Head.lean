@@ -68,10 +68,10 @@ abbrev tBlocks (cc : Fin 8) (cp pp : BitVec 64) (hv : VecHdr) : List Region :=
 /-- **At the loop's head after `j` words**, at `m`: the placed write's state at the machine `sj`
 holding the three blocks; the frees' words, the words' capacity and pointer at `512`, `160`; the
 cells and the words in their blocks; RAX the word `j`'s address, RCX the words left in bytes,
-R13 `4 j`, RBP `4 n`, RBX the segment. -/
+R13 `4 j`, RBP `4 n`, RBX the segment; the row's words `v`. -/
 structure HeadW [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (ws : List (K × K))
-    (sj : SegMem GPow) (j : Nat) (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr)
+    (v : RowV) (sj : SegMem GPow) (j : Nat) (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr)
     (hk' : VecHdr) (cp pp : BitVec 64) (hv : VecHdr) (m : MachineData) : Prop where
   pat : PAt c la hk ks lanes σ1 h1 sj tb1 hk' (tBlocks cc cp pp hv) m
   hdrs : Hdrs c cc cp pp m.dmem
@@ -88,6 +88,7 @@ structure HeadW [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   rbp : reg m .rbp = BitVec.ofNat 64 (4 * placedCells cc)
   rbx : reg m .rbx = c.sa
   room : base + placedCells cc ≤ maxCells
+  rowP : RowP c m.dmem v
 
 end
 
@@ -174,10 +175,10 @@ theorem r13_eval [Kraken.Labels] {env : Env} {j : Nat} (h50 : env.vars 50 = BitV
   omega
 
 variable {cc : Fin 8} {base : Nat} {ws : List (K × K)} {sj : SegMem GPow} {j : Nat}
-  {cp pp : BitVec 64} {hv : VecHdr}
+  {cp pp : BitVec 64} {hv : VecHdr} {v : RowV}
 
 /-- **The head's machine is at the cut `head`.** -/
-theorem head_at (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp hv m) :
+theorem head_at (W : HeadW c la hk ks lanes cc base ws v sj j σ1 h1 tb1 hk' cp pp hv m) :
     At2 k m 8 (Out (zAt c σ1 h1 sj tb1 m)) NoH head
       (PF (XI c σ1 h1 sj tb1 m base j ws cp pp hv) fr sj fun _ ↦ True)
       (gE (XI c σ1 h1 sj tb1 m base j ws cp pp hv)) ⟨m, Host.addrOf (k + 7965)⟩ := by
@@ -347,7 +348,7 @@ theorem cellX_eval [Kraken.Labels] {env : Env} {b : BitVec 64} (hb : env.base 2 
 /-- **From the head, `put(base + j, wv j)` done at `exit`**, or a stop entry: no words left is
 dead, the cell and the word loaded, `ensure`, the copy's run (its panic dead, `Paged`). -/
 theorem head_run (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S)
-    (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp hv m)
+    (W : HeadW c la hk ks lanes cc base ws v sj j σ1 h1 tb1 hk' cp pp hv m)
     (hpaged : Paged (XI c σ1 h1 sj tb1 m base j ws cp pp hv)) :
     Eventually (step1 Host.exe) (fun st' ↦
       AtP k (XI c σ1 h1 sj tb1 m base j ws cp pp hv) exit

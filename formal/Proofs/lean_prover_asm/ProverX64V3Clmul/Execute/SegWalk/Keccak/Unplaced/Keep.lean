@@ -46,6 +46,20 @@ def OffCells (q : Nat × Nat × Nat) : Bool :=
   (q.1 == 1 && decide (q.2.2 ≤ 272)) ||
     (q.1 == 0 && (decide (q.2.2 ≤ 552) || decide (760 ≤ q.2.1)))
 
+/-- **The frame's bytes an iteration keeps**: the output cells' lanes, the row's fill, its
+counts. -/
+def KeptO (o : Nat) : Prop := (544 ≤ o ∧ o < 752) ∨ (1792 ≤ o ∧ o < 1800) ∨ (2112 ≤ o ∧ o < 2232)
+
+/-- **A dirty range off the kept bytes** (`KeptO`), region 0's offsets from `R - 8`. -/
+def OffKept (q : Nat × Nat × Nat) : Bool :=
+  (q.1 == 1 && decide (q.2.2 ≤ 272)) ||
+    (q.1 == 0 && decide ((q.2.2 ≤ 552 ∨ 760 ≤ q.2.1) ∧ (q.2.2 ≤ 1800 ∨ 1808 ≤ q.2.1) ∧
+      (q.2.2 ≤ 2120 ∨ 2240 ≤ q.2.1)))
+
+/-- **A dirty range below the frame's `1792`**, region 0's offsets from `R - 8`. -/
+def OffHi (q : Nat × Nat × Nat) : Bool :=
+  (q.1 == 1 && decide (q.2.2 ≤ 272)) || (q.1 == 0 && decide (q.2.2 ≤ 1800))
+
 end
 
 public section
@@ -237,6 +251,101 @@ theorem cell_inFrame {R : BitVec 64} (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 
   omega
 
 omit [Host] in
+/-- **The kept words are off dirty ranges `OffKept`**, regions 0 the frame and 1 the segment. -/
+theorem kept_not_lim [Kraken.Labels] {env : Env} {R sa : BitVec 64}
+    (h0 : env.regions[0]? = some (R - 8#64, 2808)) (h1 : env.regions[1]? = some (sa, 272))
+    (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) (hap : Apart (R - 8#64) 2808 sa 272)
+    {D : List (Nat × Nat × Nat)} (hD : D.all OffKept = true) {o : Nat} (ho : KeptO o) :
+    ¬ InLim env D (R + BitVec.ofNat 64 o) := by
+  rintro ⟨q, hq, b, sz, hb, hlo, hhi⟩
+  have hq' := List.all_eq_true.1 hD q hq
+  have ho' : o < 2800 := by unfold KeptO at ho; omega
+  have ep : (R + BitVec.ofNat 64 o).toNat = R.toNat + o :=
+    ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
+  have e8 : (R - 8#64).toNat = R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hR.1
+  rw [ep] at hlo hhi
+  rcases q with ⟨rq, lo, hi'⟩
+  simp only [OffKept, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+  dsimp only at hb hlo hhi
+  rcases hq' with ⟨rfl, hq'⟩ | ⟨rfl, hq'⟩
+  · rw [h1] at hb
+    obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+    unfold Apart at hap
+    rw [e8] at hap
+    omega
+  · rw [h0] at hb
+    obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+    rw [e8] at hlo hhi
+    unfold KeptO at ho
+    omega
+
+omit [Host] in
+/-- A kept byte is a frame byte. -/
+theorem kept_inFrame {R : BitVec 64} (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) {o : Nat}
+    (ho : KeptO o) : InRange (frameReg R).1 (frameReg R).2 (R + BitVec.ofNat 64 o) := by
+  have e8 : (R - 8#64).toNat = R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hR.1
+  unfold KeptO at ho
+  show InRange (R - 8#64) 2808 _
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8,
+    ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)]
+  omega
+
+omit [Host] in
+/-- **A frame byte off a leaf's frame ranges.** -/
+theorem lim_miss [Kraken.Labels] {env : Env} {R : BitVec 64}
+    (h0 : env.regions[0]? = some (R - 8#64, 2808))
+    (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) {lim : List (Nat × Nat × Nat)} {o : Nat}
+    (ho : o < 2800) (h : ∀ q ∈ lim, q.1 = 0 ∧ (q.2.2 ≤ o + 8 ∨ o + 8 < q.2.1)) :
+    ¬ InLim env lim (R + BitVec.ofNat 64 o) := by
+  rintro ⟨q, hq, b, sz, hb, hlo, hhi⟩
+  obtain ⟨hq0, hoff⟩ := h q hq
+  rw [hq0, h0] at hb
+  obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega),
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hR.1] at hlo hhi
+  omega
+
+omit [Host] in
+/-- **The frame from `R + 1792` on is off dirty ranges `OffHi`**, regions 0 the frame and 1 the
+segment. -/
+theorem hi_not_lim [Kraken.Labels] {env : Env} {R sa : BitVec 64}
+    (h0 : env.regions[0]? = some (R - 8#64, 2808)) (h1 : env.regions[1]? = some (sa, 272))
+    (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) (hap : Apart (R - 8#64) 2808 sa 272)
+    {D : List (Nat × Nat × Nat)} (hD : D.all OffHi = true) {o : Nat} (hlo' : 1792 ≤ o)
+    (ho : o < 2800) : ¬ InLim env D (R + BitVec.ofNat 64 o) := by
+  rintro ⟨q, hq, b, sz, hb, hlo, hhi⟩
+  have hq' := List.all_eq_true.1 hD q hq
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)] at hlo hhi
+  have e8 : (R - 8#64).toNat = R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hR.1
+  rcases q with ⟨rq, lo, hi'⟩
+  simp only [OffHi, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+  dsimp only at hb hlo hhi
+  rcases hq' with ⟨rfl, hq'⟩ | ⟨rfl, hq'⟩
+  · rw [h1] at hb
+    obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+    unfold Apart at hap
+    rw [e8] at hap
+    omega
+  · rw [h0] at hb
+    obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+    rw [e8] at hlo hhi
+    omega
+
+omit [Host] in
+/-- A byte at `R + o` is a frame byte. -/
+theorem byte_inFrame {R : BitVec 64} (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) {o : Nat}
+    (ho : o < 2800) : InRange (frameReg R).1 (frameReg R).2 (R + BitVec.ofNat 64 o) := by
+  have e8 : (R - 8#64).toNat = R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hR.1
+  show InRange (R - 8#64) 2808 _
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8,
+    ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)]
+  omega
+
+omit [Host] in
 theorem unframe {R : BitVec 64} (o : Nat) : R - 8#64 + BitVec.ofNat 64 (o + 8) =
     R + BitVec.ofNat 64 o := by
   rw [BitVec.ofNat_add]; ring
@@ -265,6 +374,20 @@ theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64}
     rw [e8, ea] at h1 h2
     have := hR.1
     omega
+
+omit [Host] in
+/-- **A word a leaf wrote** in the frame, at `R + o`. -/
+theorem leaf_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {R : BitVec 64} (hb : env.regions[0]? = some (R - 8#64, 2808)) {o n : Nat}
+    (hle : o + 8 + n ≤ 2808) {v : Sym} {y : Nat}
+    (hw : ∀ i < n, findWrite 0 (o + 8 + i) S.mem = some (v, i)) (hy : (v.eval env).toNat = y)
+    (hlt : y < 256 ^ n) : WordAt m.dmem (R + BitVec.ofNat 64 o) n y := by
+  subst hy
+  have hB := hm.bytesAt_write hb hle hw
+  rw [← unframe]
+  refine wordAt_of_digits hlt fun i hi ↦ ?_
+  rw [hB i (by simpa using hi)]
+  simp [byteOf_eq']
 
 omit [Host] in
 /-- **The output cells' lanes kept** where memory agrees on the frame's `544` to `752`. -/

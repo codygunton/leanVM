@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Pieces
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Emit
 import ProverAsm.Heavy
 
 /-!
@@ -40,7 +41,7 @@ theorem deref_of_pieces (hR : ReadSpec k c o1 o2 o3 mode) (hA : A2Spec k c) (h3 
     (hW : WriteSpec k c) (hB : BumpsSpec k c) (hpre : OpPre c) (hfr : DerefFrame c)
     (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s)
     (hpcLt2 : c.pc + 2 < 2 ^ 32)
-    (hrows : c.s.seg.rows 3 < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    (hrows : c.s.seg.rows 3 < 2 ^ 32) (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c plan ks r o1 o2 o3 mode := by
   have hstep := deref_read plan ks r o1 o2 o3 mode c.s
   rw [hfp] at hstep
@@ -76,13 +77,23 @@ theorem deref_of_pieces (hR : ReadSpec k c o1 o2 o3 mode) (hA : A2Spec k c) (h3 
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hBP
           subst hpc4
-          refine (hB hpre (Nat.lt_of_succ_lt hpcLt2) hrows _ _ _ d4 hBP).mono fun st h ↦ ?_
+          refine (hB hpre (Nat.lt_of_succ_lt hpcLt2) hrows hcnt hfit _ _ _ d4 hBP).mono fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 },
-              bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3, by rw [hrun2, ha3, ok_bind'], ?_⟩
+              bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3, a2, by rw [hrun2, ha3, ok_bind'], ?_,
+              fun prog e he ↦ by
+                rw [← hfp] at hrd ⊢
+                exact deref_emit hrd ha2 he⟩
             -- the run's projections (`Run`, not the machine)
-            show OpNext c (fw c) _ (r.pc + 1) r.fp st.data
+            show OpNext c (fw c) _ (r.pc + 1) r.fp _ _ st.data
             rw [hpc, hfp]
+            have ha3' : a3 = c.fp + o3 := by
+              unfold ProverAsm.Model.Execute.cellAt ProverAsm.Model.Execute.runAt at ha3
+              split at ha3
+              · exact (Except.ok.inj ha3).symm
+              · cases ha3
+            rw [deref_counts (fp := c.fp) (o1 := o1) (by rw [hat.2.1]) hrd ha2, hat.2.1, ha3'] at hN
+            rw [ha3']
             exact hN
           · exact .inr (.inr hs)
         · exact .done _ (.inr (.inr hs))

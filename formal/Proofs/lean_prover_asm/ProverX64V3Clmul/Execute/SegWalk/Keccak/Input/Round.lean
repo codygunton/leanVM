@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Solid
 
 /-!
@@ -48,12 +49,12 @@ theorem lOk_ok : fwOk lOk = true := by decide +kernel
 
 /-- **The lanes' push** (5749 to 5769): `Rounds` of the lanes. -/
 theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
-    {out : Nat} {reads : List (K × K)} (M : ReadsDone c la hk out reads s m)
+    {out : Nat} {reads : List (K × K)} {cs : List Nat} (M : ReadsDone c la hk out reads cs s m)
     (hS : StepAt c hk s m σ1 h1 tb1) (hlaW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat)
-    {lanes : KeccakState} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 5749))
-    (A : AtPush c σ1 m la hk ks lanes σ2 hk2 st.data) :
+    {lanes : KeccakState} {fill : UInt64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 5749))
+    (A : AtPush c σ1 m la hk ks lanes fill.toNat σ2 hk2 st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 5769) ∧
-      Rounds c la hk ks lanes out s lanes st'.data) st := by
+      Rounds c la hk ks lanes out (cs, fill) s lanes st'.data) st := by
   obtain ⟨hs0, hra, hOn, hF, hlk, hro, hbl, hap⟩ := hS
   have hrsp : rspOf m = c.R := M.rsp
   obtain ⟨hS8, htop, e8⟩ := nums H
@@ -306,18 +307,21 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
     have := apart_self_pos (P.rows b (List.mem_cons_of_mem _ hbo) b hb)
     have := rowBlocks_pos hb
     omega
+  have rowsKeep : ∀ p, InRegions (rowBlocks c.rs) p →
+      st'.data.dmem.get? p = m.dmem.get? p := fun p ⟨y, hy, hpy⟩ ↦
+    keepAll p (not_own_of_live hla0 (hra.live y hy).1 hpy)
+      (fr_apart H (by decide) (hra.live y hy).2.2 (hra.frame y hy) (hro.stack y hy) hpy)
+      (fun hl ↦ not_inRange_of_apart' P.noWrap (hra.live y hy).2.2
+        (P.rows _ List.mem_cons_self y hy) hl hpy)
+      (fun ⟨q, hq, hin⟩ ↦ not_inRange_of_apart' (hnwOld q hq) (hra.live y hy).2.2
+        (P.rows q (List.mem_cons_of_mem _ hq) y hy) hin hpy)
+      (fun he ↦ not_inRange_of_apart' hnwE (hra.live y hy).2.2
+        (hbE (solid_rows P hOn hra hy)) he hpy)
+      (mapped_byte (hra.live y hy).2.1 hpy)
   have hrows' : RowsAt σ2 st'.data.dmem c.R s.seg c.rs :=
     hra.agree (fun p hp ↦ hp.elim
       (fun ha ↦ frameKeep' p (Arith.rowsArea_frame ha) fun h ↦ (fr_sound H lOk_ok h).2.2.1 ha)
-      fun ⟨y, hy, hpy⟩ ↦ keepAll p (not_own_of_live hla0 (hra.live y hy).1 hpy)
-        (fr_apart H (by decide) (hra.live y hy).2.2 (hra.frame y hy) (hro.stack y hy) hpy)
-        (fun hl ↦ not_inRange_of_apart' P.noWrap (hra.live y hy).2.2
-          (P.rows _ List.mem_cons_self y hy) hl hpy)
-        (fun ⟨q, hq, hin⟩ ↦ not_inRange_of_apart' (hnwOld q hq) (hra.live y hy).2.2
-          (P.rows q (List.mem_cons_of_mem _ hq) y hy) hin hpy)
-        (fun he ↦ not_inRange_of_apart' hnwE (hra.live y hy).2.2
-          (hbE (solid_rows P hOn hra hy)) he hpy)
-        (mapped_byte (hra.live y hy).2.1 hpy))
+      (rowsKeep p))
       fun b hb ↦ (A.swap b).2 (.inl ⟨(hra.live b hb).1, rowsNotOld b hb⟩)
   -- The step from the entry.
   have hrb : ∀ b ∈ rowBlocks c.rs ++ hk.block lanesBytes, b ∈ c.σ.live ∧ b ∉ c.h.blocks ∧
@@ -451,7 +455,8 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
   refine ⟨⟨⟨hrspE, hdfE, fun p hp hn ↦ ?_, ?_⟩,
     ⟨σ2, h1, tb1, hk2, hst, hrows', hOn', hF', hlk', hro, hLS, hbl2,
       fun b hb r hr ↦ b2 (solid_rows P hOn hra hr) b hb, fun b hb ↦ ?_, fun b hb ↦ ?_, hNO⟩,
-    M.entry, M.own, H.toHFrame.ownPaged, M.rowsEq, M.align, ?_⟩,
+    M.entry, M.own, H.toHFrame.ownPaged, M.rowsEq, M.align, ?_,
+    fun p hp ↦ (rowsKeep p hp).trans (M.toMid.rowsKept H p hp)⟩,
     fun l hl ↦ pushWord (by omega) (by decide) (A.lanesW l hl).2,
     frameWord' (by decide) (by decide) (by decide) M.fpW,
     ⟨frameWord' (by decide) (by decide) (by decide) M.flagsW.w1312,
@@ -459,7 +464,12 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
       frameWord' (by decide) (by decide) (by decide) M.flagsW.w1080,
       frameWord' (by decide) (by decide) (by decide) M.flagsW.w1320,
       frameWord' (by decide) (by decide) (by decide) M.flagsW.outW⟩,
-    M.fit, M.nbump⟩
+    M.fit, M.nbump, M.cntsLen, M.cnts.keep fun o v h1 h2 hw ↦
+      frameWord' (by omega) (by decide) (by
+        simp only [avoids, lOk, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
+          Bool.or_eq_true, decide_eq_true_eq]
+        omega) hw,
+    pushWord (by decide) (by decide) A.fillW⟩
   · rw [frameKeep' p hp (fr_fw H lOk_ok hp hn)]
     exact M.keep p hp hn
   · exact (hm'.regs .r15 _ hr15P).trans (A.r15.trans M.r15)

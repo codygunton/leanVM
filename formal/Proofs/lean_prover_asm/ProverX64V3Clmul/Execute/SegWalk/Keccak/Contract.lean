@@ -160,17 +160,19 @@ def errExits : List Nat := [9604, 9616, 9637, 10485, 10506, 10166, 10534, 10562]
 /-- **At the back edge**: the handler's end, EBP the next pc `pc'`, `124(%rsp)` the next `fp`;
 the machine, the rows and `keccak_steps` stepped (`OpStep` with `keccak_steps`' block among the
 rows', its 24 bytes among the handler's writes), the rows' tables in place, `keccak_steps` from
-`ks` to `ks'` (`LanesStep`), its block apart from the rows'. -/
+`ks` to `ks'` (`LanesStep`), its block apart from the rows'; the row pushed on table `5`, its fields
+`fs` in place (`RowNew`). -/
 structure Next [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
-    (ks ks' : Array KeccakState) (s' : SegMem GPow) (pc' fp' : Nat) (m : MachineData) : Prop
-    extends OpEnd c fw m where
+    (ks ks' : Array KeccakState) (s' : SegMem GPow) (pc' fp' : Nat) (fs : List (Nat × Nat × Nat))
+    (m : MachineData) : Prop extends OpEnd c fw m where
   pc : (reg m .rbp).toNat % 2 ^ 32 = pc'
   fp : WordAt m.dmem (c.R + 124#64) 4 fp'
   step : ∃ σ' h' tb' rs' hk', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh
       c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ' h' s' tb'
       (rowBlocks rs' ++ hk'.block lanesBytes) c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs' ∧
     LanesStep c.m0.dmem m.dmem la hk hk' ks ks' ∧
-    ∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks rs', Apart b.1 b.2 r.1 r.2
+    (∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks rs', Apart b.1 b.2 r.1 r.2) ∧
+    RowNew c.m0.dmem m.dmem c.rs rs' 5 fs
 
 /-- **At the error exit `e`** after `ExecError::new` or `{closure#20}`: the handler's end; the
 machine, the rows and `keccak_steps` stepped to some `s'` with the entry's own ranges, `ks'`, the
@@ -200,10 +202,10 @@ def Spec [Host] (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (plan : Pla
     (x : Vector Nat 2) (flags : KeccakFlags) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦
-      (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' ks' s',
+      (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' ks' s' fs,
         runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s =
           .ok ((r', ks'), s') ∧
-        Next c (fw c) la hk ks ks' s' r'.pc r'.fp st.data) ∨
+        Next c (fw c) la hk ks ks' s' r'.pc r'.fp fs st.data) ∨
       (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f,
         runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s = .error f ∧
         ErrOut c (fw c) la hk ks (faultTag f) e st.data) ∨ AtStop st)

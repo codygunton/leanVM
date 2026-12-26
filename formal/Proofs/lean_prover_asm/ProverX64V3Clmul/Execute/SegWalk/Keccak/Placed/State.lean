@@ -83,6 +83,8 @@ structure PAt [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : A
   rowsEq : s.seg.rows = c.s.seg.rows
   align : c.R.toNat % 16 = 0
   segW : WordAt m.dmem c.R 8 c.sa.toNat
+  /-- The rows' bytes are the entry's (`MidL.rowsKept`). -/
+  rowsKept : ∀ p, InRegions (rowBlocks c.rs) p → m.dmem.get? p = c.m0.dmem.get? p
 
 end
 
@@ -379,7 +381,9 @@ theorem PAt.of_step (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     ownPaged := M.ownPaged
     rowsEq := hrows.trans M.rowsEq
     align := M.align
-    segW := hsegW }
+    segW := hsegW
+    rowsKept := fun p hp ↦ (Arith.rowBytes_of_step hs M.on.held M.on.rt.2.2.1 M.rows M.rowsOff
+      (fun p h ↦ (hW' p h).2) p hp).trans (M.rowsKept p hp) }
 
 end
 

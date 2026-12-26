@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Keep
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Put.Bump
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Step
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Model
@@ -105,7 +107,7 @@ theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64}
 /-! ## `put`'s end to `PAt` -/
 
 variable {cc : Fin 8} {base : Nat} {ws : List (K × K)} {sj : SegMem GPow} {j : Nat}
-  {cp pp : BitVec 64} {hv : VecHdr}
+  {cp pp : BitVec 64} {hv : VecHdr} {v : RowV}
 
 /-- A piece's own writes are the handler's (`c.W`). -/
 theorem wp_W {X : PCtx} (H : HFrame X.d) {fr' : List (Nat × Nat)}
@@ -117,7 +119,7 @@ theorem wp_W {X : PCtx} (H : HFrame X.d) {fr' : List (Nat × Nat)}
 
 /-- **After `put`**: `PAt` at the machine `sj.put t v`, the temporary blocks' bytes, the loop's
 words, the registers the bump reads. -/
-theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp hv m)
+theorem exit_facts (W : HeadW c la hk ks lanes cc base ws v sj j σ1 h1 tb1 hk' cp pp hv m)
     {g : Nat → BitVec 64} {st : MachineState}
     (hE : At2 k m 8 (Out (zAt c σ1 h1 sj tb1 m)) NoH exit
       (PX (XI c σ1 h1 sj tb1 m base j ws cp pp hv) fr) g st) :
@@ -126,7 +128,7 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
       (∀ b ∈ tBlocks cc cp pp hv, ∀ p, InRange b.1 b.2 p → st.data.dmem.get? p = m.dmem.get? p) ∧
       BumpW c cc cp pp hv j st.data.dmem ∧ reg st.data .r13 = BitVec.ofNat 64 (4 * j) ∧
       reg st.data .rbp = BitVec.ofNat 64 (4 * placedCells cc) ∧
-      reg st.data .r12 = BitVec.ofNat 64 (base + j) := by
+      reg st.data .r12 = BitVec.ofNat 64 (base + j) ∧ RowP c st.data.dmem v := by
   set X := XI c σ1 h1 sj tb1 m base j ws cp pp hv with hX
   have M := W.pat
   have H : HFrame X.d := M.hframe
@@ -168,7 +170,9 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
     ((hE.m.regs .r15 _ rfl).trans (hE.fixed.regs .r15))
     (keep_at H rfl (B := exit) (rest := []) rfl hE hg (by decide)) hsegW
   have hu : ∀ {y : BitVec 64}, y.toNat < 256 ^ 8 := fun {y} ↦ lt_of_lt_of_eq y.isLt (by norm_num)
-  refine ⟨σ2, h2, tb2, M1, step_kept M hs hWc, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  have hN : 8 ≤ c.R.toNat ∧ c.R.toNat + 2800 ≤ 2 ^ 64 := frame_nums (d := X.d) H
+  refine ⟨σ2, h2, tb2, M1, step_kept M hs hWc, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_,
+    W.rowP.agree fun o h1 h2 ↦ ?_⟩
   · exact fw' (o := 96) (v := .var 52) (by simp [exit, mkCut, putWords, iterWords])
       (by show (g 52).toNat = _; rw [h52]) hu
   · exact fw' (o := 112) (v := .lit 4) (by simp [exit, mkCut, putWords, keepWords]) rfl
@@ -197,6 +201,11 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
   · show st.data.regs.get64 .r12 = _
     rw [hE.m.regs .r12 _ rfl]
     exact hg.t
+  · have hreg := PutKit.regions_rs (k := k) (B := exit) (rest := []) rfl (g := g) (d := st.data)
+    rw [hg.base, hg.sa] at hreg
+    exact Unplaced.put_keep (X := X) H hE (Unplaced.byte_inFrame hN h2)
+      (Unplaced.hi_not_lim (R := c.R) (sa := c.sa) (by rw [hreg]; rfl) (by rw [hreg]; rfl)
+        hN (H.frame.seg _ List.mem_cons_self) (by decide) h1 h2)
 
 /-! ## The bump's end to `PAt` -/
 
@@ -249,7 +258,9 @@ theorem tag_facts (Pre0 : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T 
       x 59 = pp ∧ x 61 = BitVec.ofNat 64 (placedCells cc)) (Fr : Frame c la) :
     ∃ σ3 h3 tb3, PAt c la hk ks lanes σ3 h3 (s.bump t).2 tb3 hk' T st.data ∧
       (∀ b ∈ T, ∀ p, InRange b.1 b.2 p → st.data.dmem.get? p = m.dmem.get? p) ∧
-      BumpW c cc cp pp hv j st.data.dmem := by
+      BumpW c cc cp pp hv j st.data.dmem ∧
+      ∀ o, 1792 ≤ o → o < 2800 → st.data.dmem.get? (c.R + BitVec.ofNat 64 o) =
+        m.dmem.get? (c.R + BitVec.ofNat 64 o) := by
   set r := rc c s m σ1 h1 tb1 with hr
   have P : r.Loc := loc_of Pre0 Fr M
   obtain ⟨hg, hdf, -, σ3, h3, tb3, hS, -⟩ := hA.p
@@ -289,7 +300,15 @@ theorem tag_facts (Pre0 : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T 
     rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   have hu : ∀ {y : BitVec 64}, y.toNat < 256 ^ 8 := fun {y} ↦ lt_of_lt_of_eq y.isLt (by norm_num)
   have mem : ∀ w ∈ bWords, w ∈ T0.words := fun w hw ↦ hbw w (List.mem_append_right _ hw)
-  refine ⟨σ3, h3, tb3, M3, step_kept M hS.step hWc, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩⟩
+  have kHi : ∀ o, 1792 ≤ o → o < 2800 → st.data.dmem.get? (c.R + BitVec.ofNat 64 o) =
+      m.dmem.get? (c.R + BitVec.ofNat 64 o) := fun o h1 h2 ↦ by
+    obtain ⟨e0, e1, -, -, -⟩ := RC.env_gh (r := r) (k := k) (B := T0) (more := []) hrs hg
+      (d := st.data)
+    have hN := frame_nums M.hframe
+    exact Unplaced.rc_keep P hA (Unplaced.byte_inFrame hN h2)
+      (Unplaced.hi_not_lim (R := c.R) (sa := c.sa) e0 e1 hN (P.fr.seg _ List.mem_cons_self)
+        (by rw [hd]; decide) h1 h2)
+  refine ⟨σ3, h3, tb3, M3, step_kept M hS.step hWc, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩, kHi⟩
   · exact fword (o := 96) (v := .var 52) (mem _ (by simp [bWords, iterWords]))
       (by show (g' 52).toNat = _; rw [gv 52 (by decide), x52]) hu
   · exact fword (o := 112) (v := .lit 4) (mem _ (by simp [bWords, keepWords])) rfl (by norm_num)

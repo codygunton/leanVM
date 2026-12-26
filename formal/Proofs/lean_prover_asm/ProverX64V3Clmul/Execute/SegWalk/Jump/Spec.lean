@@ -40,13 +40,14 @@ theorem jump_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c)
     (hJ : JumpAt c oc od of) (hfr : JumpFrame c) (hplan : PlanLen c plan)
     (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
+    (hcnt : c.cnt < 2 ^ 32)
     (hRo : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) (hpc : r.pc = c.pc)
     (hfp : r.fp = c.fp) :
     Spec k c plan ks r oc od of :=
   jump_of_pieces (Cells.cells_spec hp hE H hJ) (reads_spec hp hK hE)
-    (fun _ _ _ _ _ H' hR hrl M ↦ Row.row_spec hp hC H' hR hrl M)
+    (fun _ _ _ _ _ H' hR hrl hcn M ↦ Row.row_spec hp hC H' hR hrl hcn M)
     (tail_spec hp (taken_spec (dlog hp hF hT hI) (flog hp hF hT hI) (missD_spec hp hE hRd)
-      (missF_spec hp hE hRd))) H hfr hplan
+      (missF_spec hp hE hRd))) hJ hcnt H hfr hplan
     hpcLt hrows hfit hRo hpc hfp
 
 end

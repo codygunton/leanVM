@@ -35,7 +35,7 @@ at `32(%rsp)` (ghost 34), whose low 32 bits alone are `a2` (`BumpsPre.a2W`); `a3
 | `overRet2` | 8415, after `Segment::over` | 23 |
 | `pendCut2` | 8426 (`_1414`) | |
 | `pendStore2` | 8429 | 24 |
-| `tagCut derefT` | 8436, past `nbump`'s increment (`_1415`, 8434): the drain's start | |
+| `tag2` | 8436, past `nbump`'s increment (`_1415`, 8434): the drain's start | |
 
 Then `row(3)` and the row's push (`derefT`) to the back edge 9534 (`_1545`). The bounds panic
 (9665) and the allocation failure (10657, `.LBB520_1699`) are stop entries.
@@ -60,9 +60,15 @@ def a2wS : Sym := .var 34
 /-- `a3` during `bump(a2)` (ghost 38). -/
 def a3S : Sym := .var 38
 
-/-- Where `Deref`'s piece writes besides `RowKit.kitDirty`: the counts' spills at `32` and `64`,
-table `3`'s header and count. -/
-def derefDirty : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 72, 80), (0, 1256, 1288)]
+/-- Where `bump(a2)` writes besides `RowKit.kitDirty`: its count's spill at `64(%rsp)`. -/
+def dirty1 : List (Nat × Nat × Nat) := [(0, 72, 80)]
+
+/-- Where `bump(a3)` writes besides `RowKit.kitDirty`: its count's spill at `32(%rsp)`. -/
+def dirty2 : List (Nat × Nat × Nat) := [(0, 40, 48)]
+
+/-- Where the drain and the row's push write besides `RowKit.kitDirty`: table `3`'s header and
+count. -/
+def tblDirty : List (Nat × Nat × Nat) := [(0, 1256, 1288)]
 
 /-- A cell's page, `c / 2^16`, as the code forms it from the cell's register (`movl %r12d` or
 `movl %r8d`). -/
@@ -76,64 +82,70 @@ def cellOffS : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 acS) (.lit 5)
 /-- `bump(a2)`'s words: the word at `32(%rsp)`, `a3` at `24(%rsp)` and `48(%rsp)`. -/
 def w1 : List Write := [⟨0, 40, 8, a2wS⟩, ⟨0, 32, 8, a3S⟩, ⟨0, 56, 8, a3S⟩]
 
+/-- `a2`'s count, spilled to `64(%rsp)` for the row (ghost 90). -/
+def cw1 : List Write := [⟨0, 72, 8, .var 90⟩]
+
 /-- `.LBB520_1395`, the entry: R12 `a2`, R14 `a2 + 1`; `over` returns to 8355. -/
-def entry : Cut2 := entryOf derefDirty 8317 [(.r12, acS), (.r14, RowKit.ac1S)] w1 8355
+def entry : Cut2 := entryOf dirty1 8317 [(.r12, acS), (.r14, RowKit.ac1S)] w1 8355
 
 /-- `8339`, an own cell below the pages' count: RAX the page, R12 the cell, R8 `a3`; region 3 the
 page's pointer's slot (ghost 21). -/
 def pageCut : Cut2 :=
-  pageOf derefDirty 8339 [(.rax, pageIdx), (.r12, acS), (.rdi, .ptr 1 0), (.r8, a3S)] w1 pageIdx
+  pageOf dirty1 8339 [(.rax, pageIdx), (.r12, acS), (.rdi, .ptr 1 0), (.r8, a3S)] w1 pageIdx
 
 /-- `8343`, an own cell: RAX its page (ghost 31), RCX its offset; region 3 the cell (ghost 22). -/
 def cellCut : Cut2 :=
-  cellOf derefDirty 8343 [(.rax, .var 31), (.rcx, cellOffS), (.rdi, .ptr 1 0), (.r8, a3S)] w1
+  cellOf dirty1 8343 [(.rax, .var 31), (.rcx, cellOffS), (.rdi, .ptr 1 0), (.r8, a3S)] w1
     cellOffS
 
 /-- After `Segment::over` (8355): region 3 the overlay cell (ghost 23, RAX); `grow_one` of the
 pending counts returns to 8366. -/
-def overRet : Cut2 := overOf derefDirty 8355 [(.rax, .ptr 3 0)] w1 8366
+def overRet : Cut2 := overOf dirty1 8355 [(.rax, .ptr 3 0)] w1 8366
 
 /-- The pending count's push (`.LBB520_1404`, 8366), its room there: RBX the length (ghost 36),
 EBP `nbump` (ghost 37). -/
 def pendCut : Cut2 :=
-  pendOf derefDirty 8366 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37))] w1
+  pendOf dirty1 8366 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37))] (w1 ++ cw1)
 
 /-- The pending count's store (8369): RAX the pending counts' pointer (ghost 39), RDI the
 segment; region 3 the count's slot (ghost 24). -/
 def pendStore : Cut2 :=
-  pendSOf derefDirty 8369 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37)),
-    (.rax, .var 39), (.rdi, .ptr 1 0)] w1
+  pendSOf dirty1 8369 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37)),
+    (.rax, .var 39), (.rdi, .ptr 1 0)] (w1 ++ cw1)
 
 /-- `bump(a2)` done (8377): RDI the segment, R8 `a3`, `a3` at `48(%rsp)`. -/
-def tag : Cut2 := tagOf derefDirty 8377 [(.rdi, .ptr 1 0), (.r8, a3S)] [⟨0, 56, 8, a3S⟩]
+def tag : Cut2 := tagOf dirty1 8377 [(.rdi, .ptr 1 0), (.r8, a3S)] (⟨0, 56, 8, a3S⟩ :: cw1)
 
 /-! ## `bump(a3)` -/
 
 /-- `bump(a3)`'s word: `a3` at `48(%rsp)`. -/
 def w2 : List Write := [⟨0, 56, 8, acS⟩]
 
+/-- `a3`'s count, spilled to `32(%rsp)` for the row (ghost 90). -/
+def cw2 : List Write := [⟨0, 40, 8, .var 90⟩]
+
 /-- `bump(a3)`'s entry (8377): RDI the segment, R8 `a3`; `over` returns to 8415. -/
-def entry2 : Cut2 := entryOf derefDirty 8377 [(.rdi, .ptr 1 0), (.r8, acS)] w2 8415
+def entry2 : Cut2 := entryOf dirty2 8377 [(.rdi, .ptr 1 0), (.r8, acS)] w2 8415
 
 /-- `8397`, an own cell below the pages' count. -/
 def pageCut2 : Cut2 :=
-  pageOf derefDirty 8397 [(.rax, pageIdx), (.r8, acS), (.rdi, .ptr 1 0)] w2 pageIdx
+  pageOf dirty2 8397 [(.rax, pageIdx), (.r8, acS), (.rdi, .ptr 1 0)] w2 pageIdx
 
 /-- `8401`, an own cell. -/
 def cellCut2 : Cut2 :=
-  cellOf derefDirty 8401 [(.rax, .var 31), (.rcx, cellOffS), (.rdi, .ptr 1 0)] w2 cellOffS
+  cellOf dirty2 8401 [(.rax, .var 31), (.rcx, cellOffS), (.rdi, .ptr 1 0)] w2 cellOffS
 
 /-- After `Segment::over` (8415); `grow_one` returns to 8426. -/
-def overRet2 : Cut2 := overOf derefDirty 8415 [(.rax, .ptr 3 0)] w2 8426
+def overRet2 : Cut2 := overOf dirty2 8415 [(.rax, .ptr 3 0)] w2 8426
 
 /-- The pending count's push (`.LBB520_1414`, 8426): R14 the length, EBX `nbump`. -/
 def pendCut2 : Cut2 :=
-  pendOf derefDirty 8426 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37))] w2
+  pendOf dirty2 8426 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37))] (w2 ++ cw2)
 
 /-- The pending count's store (8429): RAX the pending counts' pointer, RDX the segment. -/
 def pendStore2 : Cut2 :=
-  pendSOf derefDirty 8429 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37)),
-    (.rax, .var 39), (.rdx, .ptr 1 0)] w2
+  pendSOf dirty2 8429 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37)),
+    (.rax, .var 39), (.rdx, .ptr 1 0)] (w2 ++ cw2)
 
 /-! ## `row(3)` and the row's push -/
 
@@ -175,7 +187,11 @@ def derefT : DT where
   endRegs := [(.rbp, .bin .add .W32 (.un (.bytes 0 4) .W64 (.var 33)) (.lit 1))]
   chunksSym := RowKit.drowChunksSym
   rowGrowSym := drowGrowOneSym
-  dirty := derefDirty
+  dirty := tblDirty
+  flds := RowKit.drowFlds [160, 64, 32]
+
+/-- `bump(a3)`'s end, the drain's start (8436): the count's word. -/
+def tag2 : Cut2 := tagOf dirty2 derefT.tag derefT.tagRegs cw2
 
 /-- The directives the jumps of the piece's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

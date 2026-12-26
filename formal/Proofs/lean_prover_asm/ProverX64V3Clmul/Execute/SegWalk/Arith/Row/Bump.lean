@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC PageIdx CellOff rs0 tagCut own_evals)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC PageIdx CellOff rs0 own_evals)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.RC (gE gE_gh gE_fixed base_gh regions_gh got_facts
   out_frame out_seg env_gh loads stop_at)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads low32_ofNat shr16 add1_64)
@@ -120,7 +120,7 @@ theorem pc_word (H : OpPre c) (M : Mid c isXor ac s m) : WordAt m.dmem (c.R + 12
         omega
 
 /-- **`bump`'s precondition from `RowPre`**, `Mid`'s witnesses. -/
-theorem bpre_of (H : OpPre c) (M : RowPre c isXor ac s m) :
+theorem bpre_of {ks : Nat × Nat} (H : OpPre c) (M : RowPre c isXor ac ks s m) :
     ∃ σ h tb, (rc c s m σ h tb).BPre ac := by
   obtain ⟨σ, h, tb, hs, hr, hon, hfr, hlk, hoff⟩ := M.step
   refine ⟨σ, h, tb, ⟨⟨⟨M.toOpEnd, hr, hon, hfr, hlk, hoff, M.own, H.ownPaged,
@@ -256,7 +256,7 @@ theorem entry_at (B : r.BPre ac) (acW : WordAt r.m.dmem (r.c.R + 96#64) 8 ac)
 
 /-- The goal of `bump`'s run: the op's table's drain start, or a stop entry. -/
 abbrev TagGoal (k : Nat) (r : RC) (isXor : Bool) (ac : Nat) (st : MachineState) : Prop :=
-  (∃ g', r.At k (tagCut (tblOf isXor)) (r.qTag ac) g' st) ∨ AtStop st
+  (∃ g', r.At k (tagC (tblOf isXor)) (r.qTag ac) g' st) ∨ AtStop st
 
 /-- **From the overlay cell to the drain's start**: the overlay cell's count, the pending count
 pushed. -/

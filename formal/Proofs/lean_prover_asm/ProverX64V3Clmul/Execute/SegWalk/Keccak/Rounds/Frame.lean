@@ -136,7 +136,8 @@ theorem MidL.of_frame (H : OpPre c) (P : LanesPre c la hk ks) (M : MidL c la hk 
       ownPaged := M.ownPaged
       rowsEq := M.rowsEq
       align := M.align
-      segW := segW }
+      segW := segW
+      rowsKept := fun p hp ↦ (hs p fun h ↦ (hW' p h).2 hp).trans (M.rowsKept p hp) }
 
 /-- **The lanes at `848(%rsp)`** are kept by writes in `FrOff c L` off them. -/
 theorem LanesW.of_frame (H : OpPre c) {L : List (Nat × Nat)}
@@ -146,20 +147,21 @@ theorem LanesW.of_frame (H : OpPre c) {L : List (Nat × Nat)}
   word_of_frame H hs (by omega) (by decide) (hA i hi) (hw i hi)
 
 /-- The words the rounds keep: the segment's at `0`, `fp` at `64`, the flags' at `1076`, `1080`,
-`1312`, `1320` and `out` at `1800`. -/
+`1312`, `1320` and `out` at `1800`, the row's fill at `1792` and counts at `2112`. -/
 @[expose] def keptOk (L : List (Nat × Nat)) : Bool :=
-  avoids L 0 8 && avoids L 64 8 && avoids L 1076 8 && avoids L 1312 16 && avoids L 1800 8
+  avoids L 0 8 && avoids L 64 8 && avoids L 1076 8 && avoids L 1312 16 && avoids L 1800 8 &&
+    avoids L 1792 8 && avoids L 2112 120
 
 /-- **`Rounds` across frame writes**: as `MidL.of_frame`, the writes off the words `keptOk`
 names, the lanes `a'` at `848(%rsp)` after them. -/
-theorem Rounds.of_frame (H : OpPre c) (P : LanesPre c la hk ks) {out : Nat} {a : KeccakState}
-    (R : Rounds c la hk ks lanes out s a m) {L : List (Nat × Nat)} (hL : fwOk L = true)
+theorem Rounds.of_frame (H : OpPre c) (P : LanesPre c la hk ks) {out : Nat} {w : List Nat × UInt64}
+    {a : KeccakState} (R : Rounds c la hk ks lanes out w s a m) {L : List (Nat × Nat)} (hL : fwOk L = true)
     (hav : keptOk L = true) (hk0 : Kept m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem (FrOff c L)) (hrsp : rspOf m' = c.R) (hdf : m'.df = false)
     (hr15 : reg m' .r15 = reg m .r15) {a' : KeccakState} (hlw : LanesW c m'.dmem a') :
-    Rounds c la hk ks lanes out s a' m' := by
+    Rounds c la hk ks lanes out w s a' m' := by
   simp only [keptOk, Bool.and_eq_true] at hav
-  obtain ⟨⟨⟨⟨h0, h64⟩, h1076⟩, h1312⟩, h1800⟩ := hav
+  obtain ⟨⟨⟨⟨⟨⟨h0, h64⟩, h1076⟩, h1312⟩, h1800⟩, h1792⟩, h2112⟩ := hav
   have keep : ∀ {o n v : Nat}, o + n ≤ 2800 → 0 < n → avoids L o n = true →
       WordAt m.dmem (c.R + BitVec.ofNat 64 o) n v →
       WordAt m'.dmem (c.R + BitVec.ofNat 64 o) n v := fun hon hn hA hw ↦
@@ -182,7 +184,9 @@ theorem Rounds.of_frame (H : OpPre c) (P : LanesPre c la hk ks) {out : Nat} {a :
           w1320 := keep (by decide) (by decide) (sub h1312 (by omega) (by omega)) R.flagsW.w1320
           outW := keep (by decide) (by decide) h1800 R.flagsW.outW }
       fit := R.fit
-      nbump := R.nbump }
+      nbump := R.nbump
+      rowW := R.rowW.keep (fun o v h1 h2 ↦ keep (by omega) (by decide)
+        (sub h2112 h1 (by omega))) fun v ↦ keep (o := 1792) (by decide) (by decide) h1792 }
 
 /-- **The round constants are in memory** after a run from the handler's entry: they lie off its
 writes, the rows' blocks and `keccak_steps`. -/

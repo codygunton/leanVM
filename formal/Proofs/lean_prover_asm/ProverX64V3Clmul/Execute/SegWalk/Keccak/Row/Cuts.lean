@@ -47,6 +47,13 @@ open ProverX64V3Clmul.Execute.SegWalk.RowKit
 bytes (`528` to `680`), table `5`'s 32 bytes (`1424`), the new chunk's staged header (`1536`). -/
 def rowDirty : List (Nat × Nat × Nat) := [(0, 536, 688), (0, 1432, 1464), (0, 1544, 1568)]
 
+/-- **The fields the row's push writes** (`krow`'s store, 8231 to 8256): the 152 staged bytes a word
+at a time, the fill, the pc, `fp`, the bytecode count. -/
+def krowFlds : List (Nat × Nat × Sym) :=
+  (List.range 19).map (fun i ↦ (8 * i, 8, .load 0 (536 + 8 * i) 8)) ++
+    [(152, 8, .load 0 1800 8), (160, 4, .un (.bytes 0 4) .W64 (.var 33)), (164, 4, .load 0 132 4),
+      (168, 4, .un .trunc .W32 (.load 0 824 8))]
+
 /-- **Table `5`'s instance.** -/
 def keccakT : DT where
   t := 5
@@ -83,6 +90,8 @@ def keccakT : DT where
   dirty := rowDirty
   dv := 536
   dReg := .rbx
+  flds := krowFlds
+  stg := [(528, 2080, 152)]
 
 /-- The directives the jumps of the piece's paths go to. -/
 def jt : List (Nat × Nat) :=

@@ -20,7 +20,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
-open ProverX64V3Clmul.Execute.SegWalk.RowKit (EdgeChk σPageOf σCellOf highBorn tagCut σPend σPendS
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (EdgeChk σPageOf σCellOf highBorn σPend σPendS
   limCell limOver climOverGrow limPendS usedS cntS countsS nbumpW)
 
 set_option Elab.async false
@@ -68,13 +68,17 @@ theorem rsp_bump : entry.S.reg .rsp = some (.ptr 0 8) ∧ pageCut.S.reg .rsp = s
     pendCut.S.reg .rsp = some (.ptr 0 8) ∧ pendStore.S.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S2.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
+/-- `bump(c)`'s end: RSP and R15, its words. -/
+theorem tagC_ok : ∀ T ∈ [mulT, xorT], (tagC T).S.reg .rsp = some (.ptr 0 8) ∧
+    (tagC T).S.reg .r15 = some (.var 15) := by decide +kernel
+
 /-! ## An own cell -/
 
 theorem ok_pageCell : EdgeChk (σCellOf cellOffS) pageCut cellCut 3 wPage.S0 [] = true := by
   decide +kernel
 
 theorem ok_cellTag : ∀ T ∈ [mulT, xorT],
-    EdgeChk [(40, .load 1 64 8)] cellCut (tagCut T) 3 wCell.S0 limCell = true := by
+    EdgeChk RowKit.σCnt cellCut (tagC T) 3 wCell.S0 limCell = true := by
   decide +kernel
 
 theorem mem_cell : (∀ i < 4, findWrite 3 (24 + i) wCell.S0.mem = some (cntS, i)) ∧
@@ -104,7 +108,7 @@ theorem ok_pendStore : EdgeChk σPendS pendCut pendStore 3 wPend.S0 [] = true :=
   decide +kernel
 
 theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
-    EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] pendStore (tagCut T) 3 wPendS.S0 limPendS =
+    EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] pendStore (tagC T) 3 wPendS.S0 limPendS =
       true := by
   decide +kernel
 

@@ -39,7 +39,7 @@ RAX as literals to the next iteration's `E` or to `.LBB520_910` (5683, `D`). The
 | `D` | 5683 (`.LBB520_910`) | after the last read |
 
 Every bounds check fails to `.LBB520_898` (9665). Every cut keeps the limbs read so far as words
-(`limbW`: limb `j`'s two words at `192 + 16 j`, ghosts `60 + 2 j`, `61 + 2 j`) and the counter at
+(`limbW`: limb `j`'s two words at `192 + 16 j`, ghosts `120 + 2 j`, `121 + 2 j`) and the counter at
 `48(%rsp)` (ghost 56). The read's lanes are ghosts 25, 26 (at `96(%rsp)`) and 28 (RDI, spilled to
 `32(%rsp)` before the second `over`).
 -/
@@ -72,7 +72,7 @@ def offS : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.var 30)) (.lit 5)
 def ownR : List (Reg64 × Sym) := [(.rdx, .var 41), (.rsi, .var 42), (.rcx, .var 43)]
 
 /-- The ghost of limb `j`'s first word (its second is the next). -/
-def limbG (j : Nat) : Nat := 60 + 2 * j
+def limbG (j : Nat) : Nat := 120 + 2 * j
 
 /-- **The limbs' words**: limb `j`'s two `u64`s at `192 + 16 j` (region 0's `200 + 16 j`). -/
 def limbW : List Write :=
@@ -93,9 +93,15 @@ shifts by `16` at `1080` (57) and by `24` at `1320` (58), `out` at `1800` (59). 
 def midW : List Write :=
   [⟨0, 72, 8, .var 54⟩, ⟨0, 1088, 4, .var 57⟩, ⟨0, 1328, 8, .var 58⟩, ⟨0, 1808, 8, .var 59⟩]
 
-/-- The words every cut after the entry keeps: the limbs, the cells, the counter at `48(%rsp)`,
-the flags' spills, `midW`. -/
-def keepW : List Write := limbW ++ cellW ++ [⟨0, 56, 8, .var 56⟩] ++ flagW ++ midW
+/-- The ghost of the row's count `j`. -/
+def cntG (j : Nat) : Nat := 200 + j
+
+/-- **The row's counts**: count `j`'s `u32` at `2112 + 4 j` (region 0's `2120 + 4 j`). -/
+def cntW : List Write := (List.range 30).map fun j ↦ ⟨0, 2120 + 4 * j, 4, .var (cntG j)⟩
+
+/-- The words every cut after the entry keeps: the row's counts, the limbs, the cells, the counter
+at `48(%rsp)`, the flags' spills, `midW`. -/
+def keepW : List Write := cntW ++ limbW ++ cellW ++ [⟨0, 56, 8, .var 56⟩] ++ flagW ++ midW
 
 /-- R12 `4 i`, ghost 55. -/
 def keepR : List (Reg64 × Sym) := [(.r12, .var 55)]
@@ -113,7 +119,7 @@ def nbB : Sym := .un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))
 def nbW : List Write := [⟨0, 32, 1, nbB⟩]
 
 /-- `.LBB520_887`, the reads' entry: R13 and RBP the flags' words (ghosts 50, 51). -/
-def En : Cut2 := entryOf readDirty 4950 [(.r13, .var 50), (.rbp, .var 51)] (limbW ++ cellW ++ midW) 0
+def En : Cut2 := entryOf readDirty 4950 [(.r13, .var 50), (.rbp, .var 51)] (cntW ++ limbW ++ cellW ++ midW) 0
 
 /-- The cell in RBX and R13 (after `.LBB520_888`'s loads); `over` returns to 5014. -/
 def E : Cut2 := entryOf readDirty 4980 (keepR ++ [(.rbx, .var 30), (.r13, .var 30)]) keepW 5014
@@ -164,28 +170,31 @@ def O2 : Cut2 :=
 
 /-- `.LBB520_908`, the push of `(nbump, cell)`: `nbump` at `24(%rsp)`, RBP the length. -/
 def G : Cut2 :=
-  pendOf readDirty 4957 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rbp, .var 36)])
+  pendOf readDirty 4957 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rbp, .var 36),
+    (.r13, .var 90)])
     (keepW ++ laneW ++ spillW ++ nbW)
 
 /-- Back from `grow_one` (5082, on to `.LBB520_908`): as `G`. -/
 def Gr : Cut2 :=
-  pendOf readDirty 5082 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rbp, .var 36)])
+  pendOf readDirty 5082 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rbp, .var 36),
+    (.r13, .var 90)])
     (keepW ++ laneW ++ spillW ++ nbW)
 
 /-- The push's slot (region 3), RAX the pending counts' pointer (ghost 39). -/
 def H : Cut2 :=
   pendSOf readDirty 4959 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rbp, .var 36),
-    (.rax, .var 39)]) (keepW ++ laneW ++ spillW ++ nbW)
+    (.rax, .var 39), (.r13, .var 90)]) (keepW ++ laneW ++ spillW ++ nbW)
 
-/-- `.LBB520_909`, the read done: RAX the counter (ghost 56). -/
+/-- `.LBB520_909`, the read done: RAX the counter (ghost 56), R13 the cell's count before it
+(ghost 90). -/
 def X : Cut2 :=
-  tagOf readDirty 4969 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rax, .var 56)])
-    (keepW ++ laneW)
+  tagOf readDirty 4969 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30), (.rax, .var 56),
+    (.r13, .var 90)]) (keepW ++ laneW)
 
 /-- `X` at iteration `i`: R12 `4 i`, RAX `272 - 16 i`. -/
 def Xi (i : Nat) : Cut2 :=
   tagOf readDirty 4969 ([(.r12, .lit (4 * i))] ++ [(.r14, .ptr 1 0), (.rbx, .var 30),
-    (.rax, .lit (272 - 16 * i))]) (keepW ++ laneW)
+    (.rax, .lit (272 - 16 * i)), (.r13, .var 90)]) (keepW ++ laneW)
 
 /-- `.LBB520_903`, the top limb not zero. -/
 def W : Cut2 := tagOf readDirty 9628 (keepR ++ [(.r14, .ptr 1 0), (.rbx, .var 30)]) (keepW ++ laneW)

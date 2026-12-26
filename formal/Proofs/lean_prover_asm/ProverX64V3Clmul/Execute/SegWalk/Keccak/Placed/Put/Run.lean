@@ -27,7 +27,8 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH known_of_wordAt toNa
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx gE Gh PF PN PX AtP)
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (maxCells)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced (wrun wstep wrun_succ Paged)
 
@@ -36,6 +37,7 @@ public section
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr} {ks : Array KeccakState}
   {lanes : KeccakState} {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr} {m : MachineData}
   {cc : Fin 8} {base : Nat} {ws : List (K × K)} {cp pp : BitVec 64} {hv : VecHdr}
+  {w : List Nat × UInt64} {pl : Vector UInt64 4}
 
 omit [Host] in
 /-- **The own cells lie in the pages**, for a machine with the entry's own ranges. -/
@@ -61,8 +63,9 @@ theorem iter (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S) {mo : Vector 
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P0 : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) {s0 : SegMem GPow}
     (hfit : CountsFit 1 s0) (hnb : s0.seg.nbump + 13 < 2 ^ 8) {j : Nat}
-    (W : HeadW c la hk ks lanes cc base ws (wrun base (wv ws) s0 j) j σ1 h1 tb1 hk' cp pp hv m) :
-    Eventually (step1 Host.exe) (IterGoal k c la hk ks lanes cc base ws s0 j hk' cp pp hv)
+    (W : HeadW c la hk ks lanes cc base ws (putV w base s0 pl j) (wrun base (wv ws) s0 j) j σ1 h1
+      tb1 hk' cp pp hv m) (hwl : w.1.length = 17) :
+    Eventually (step1 Host.exe) (IterGoal k c la hk ks lanes cc base ws w pl s0 j hk' cp pp hv)
       ⟨m, Host.addrOf (k + 7965)⟩ := by
   set sj := wrun base (wv ws) s0 j with hsj
   have M := W.pat
@@ -75,7 +78,7 @@ theorem iter (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S) {mo : Vector 
   rcases h with ⟨g, hE⟩ | h
   swap
   · exact .done _ (Or.inr (Or.inr h))
-  obtain ⟨σ2, h2, tb2, M1, kept1, BW1, r13, rbp, r12⟩ := exit_facts W hE
+  obtain ⟨σ2, h2, tb2, M1, kept1, BW1, r13, rbp, r12, hrow1⟩ := exit_facts W hE
   have hst1 : st1 = ⟨st1.data, Host.addrOf (k + 8064)⟩ := by
     obtain ⟨d1, pc1⟩ := st1
     have := hE.pc
@@ -103,85 +106,78 @@ theorem iter (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S) {mo : Vector 
   have hwT : (hv.ptr, 16 * hv.cap.toNat) ∈ tBlocks cc cp pp hv :=
     List.mem_append_right _ (by rw [block_eq hcap2]; exact List.mem_singleton_self _)
   have hwords := limbsAt_agree W.words (by rw [hlen]; have := W.cap; omega) (kept1 _ hwT)
-  -- after a tag cut, the bounded copy's walk
-  have after : ∀ {T0 TB : Cut2} {g' : Nat → BitVec 64} {st2 : MachineState},
-      T0 = tagOf bDirty T0.i (loopRegs ++ [(.rbx, .ptr 1 0)]) bWords →
-      TB = { T0 with bounds := [(.var 50, 3)] } → edgeOk2 [] T0 TB 3 T0.S [] = true →
+  -- the cell's count before the bump
+  have hfitj := Unplaced.fit_next (base := base) (v := wv ws) hfit j (wv ws j)
+  have hcntE : segCnt r.s (base + j) = segCnt sj (base + j) :=
+    ProverAsm.Model.Segments.SegMem.put_count _ _ _ _
+  have hcnt : segCnt sj (base + j) < 2 ^ 32 := by
+    rw [← hcntE]
+    exact Nat.lt_of_succ_lt hfitj
+  -- after a tag cut, its walk with R13 the literal `4 j`
+  have fin : ∀ {T0 : Cut2} {g' : Nat → BitVec 64} {st2 : MachineState},
+      T0 = tagOf bDirty T0.i (loopRegs ++ [(.rbx, .ptr 1 0), (.r14, .var 90)]) bWords →
+      tagChk j (run code jt [head.i, 8125, 10687] T0.i (tagJ T0 j)) = true →
       r.At k T0 (r.qTag (base + j)) g' st2 →
       KeepL (r.gE (xL (base + j) j (placedCells cc) cp pp hv)) g' →
-      ∃ σ3 h3 tb3, At2 k r.m 8 r.O r.OutU TB (fun _ _ ↦ True) g' st2 ∧
-        PAt c la hk ks lanes σ3 h3 (wrun base (wv ws) s0 (j + 1)) tb3 hk' (tBlocks cc cp pp hv)
-          st2.data ∧ BumpW c cc cp pp hv j st2.data.dmem ∧ CellsW cc base cp st2.data.dmem ∧
-        LimbsAt st2.data.dmem hv.ptr ws ∧ reg r.m .r15 = reg st2.data .r15 ∧ r.Gh g' := by
-    intro T0 TB g' st2 hT0 hTB hok hT hK
-    obtain ⟨h50, -⟩ := kx hK
-    obtain ⟨σ3, h3, tb3, M2, kept2, BW2⟩ := tag_facts P0.toOpPre M1 (T0 := T0)
-      (by rw [hT0]; rfl) (by rw [hT0]; rfl) (by rw [hT0]; rfl) (by rw [hT0]; rfl)
+      Eventually (step1 Host.exe) (IterGoal k c la hk ks lanes cc base ws w pl s0 j hk' cp pp hv)
+        st2 := by
+    intro T0 g' st2 hT0 hx hT hK
+    obtain ⟨h50, h51, h54, h56⟩ := kx hK
+    have hrs : T0.rs = RowKit.rs0 ++ [] := by rw [hT0]; rfl
+    obtain ⟨σ3, h3, tb3, M2, kept2, BW2, hHi⟩ := tag_facts P0.toOpPre M1 (T0 := T0) hrs
+      (by rw [hT0]; rfl) (by rw [hT0]; rfl) (by rw [hT0]; rfl)
       (fun w hw ↦ by rw [hT0]; exact hw) hT hK ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ P0.frameW
-    refine ⟨σ3, h3, tb3,
-      tagB_at hTB hok (by rw [hT0]; exact Nat.le_refl 3) (by rw [hT0]; rfl) hT h50 (by omega),
-      M2, BW2,
-      cellsW_agree hcells (kept2 _ (List.mem_append_left _ List.mem_cons_self)),
-      limbsAt_agree hwords (by rw [hlen]; have := W.cap; omega) (kept2 _ hwT),
-      M1.r15.trans M2.r15.symm, hT.p.1⟩
-  -- the tag walk's conditions
-  have conds : ∀ {TB : Cut2} {g' : Nat → BitVec 64} {d : MachineData},
-      g' 50 = BitVec.ofNat 64 j → g' 51 = BitVec.ofNat 64 (4 * placedCells cc) →
-      (SBool.cmp .eq .W64 r13S (.lit 52)).eval (TB.envAt k g' d) = false ∧
-      (SBool.cmp .eq .W64 (.var 51) r13N).eval (TB.envAt k g' d) =
-        decide (placedCells cc = j + 1) := by
-    intro TB g' d h50 h51
-    have e13 := r13_eval (env := TB.envAt k g' d) h50
-    refine ⟨?_, ?_⟩
-    · show CmpOp.apply .eq .W64 (r13S.eval _) (BitVec.ofNat 64 52) = false
-      rw [e13, ProverX64V3Clmul.Execute.SegWalk.Arith.Put.eq64 (by omega) (by decide)]
-      simp only [decide_eq_false_iff_not]
-      omega
-    · show CmpOp.apply .eq .W64 (g' 51) (BinOp.apply .add .W64 (BitVec.ofNat 64 4) (r13S.eval _))
-        = _
-      rw [e13, h51]
-      simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
-      rw [← BitVec.ofNat_add, ProverX64V3Clmul.Execute.SegWalk.Arith.Put.eq64 (by omega)
-        (by omega)]
+    have hc2 := cellsW_agree hcells (kept2 _ (List.mem_append_left _ List.mem_cons_self))
+    have hw2 := limbsAt_agree hwords (by rw [hlen]; have := W.cap; omega) (kept2 _ hwT)
+    have hrow2 := hrow1.agree hHi
+    have h90 : g' 90 = BitVec.ofNat 64 (segCnt sj (base + j)) := by
+      rw [← hcntE]
+      exact hT.p.2.2.1.2
+    have hr13T : st2.data.regs.get64 .r13 = r13S.eval (T0.envAt k g' st2.data) :=
+      hT.m.regs .r13 r13S (by rw [hT0]; rfl)
+    have hm0 : Match (T0.envAt k g' st2.data) (tagJ T0 j) st2.data :=
+      Reads.Match.setReg_same hT.m .r13 (u := .lit (4 * j)) (by
+        rw [hr13T, r13_eval (show (T0.envAt k g' st2.data).vars 50 = BitVec.ofNat 64 j from h50)]
+        rfl)
+    generalize hrun : run code jt [head.i, 8125, 10687] T0.i (tagJ T0 j) = res at hx
+    obtain ⟨l0, l1, rfl⟩ : ∃ l0 l1, res = some [l0, l1] := by
+      match res, hx with
+      | some [l0, l1], _ => exact ⟨l0, l1, rfl⟩
+      | none, hx => exact absurd hx (by simp [tagChk])
+      | some [], hx => exact absurd hx (by simp [tagChk])
+      | some [_], hx => exact absurd hx (by simp [tagChk])
+      | some (_ :: _ :: _ :: _), hx => exact absurd hx (by simp [tagChk])
+    simp only [tagChk, Bool.and_eq_true, decide_eq_true_eq] at hx
+    obtain ⟨⟨⟨⟨⟨hc0, hstop0⟩, hok0⟩, hc1⟩, hstop1⟩, hok1⟩ := hx
+    have eL : (lastB j).eval (T0.envAt k g' st2.data) = decide (placedCells cc = j + 1) := by
+      show CmpOp.apply .eq .W64 (g' 51) (BitVec.ofNat 64 (4 * (j + 1))) = _
+      rw [h51, ProverX64V3Clmul.Execute.SegWalk.Arith.Put.eq64 (by omega) (by omega)]
       simp only [decide_eq_decide]
       omega
+    have hr2 : reg r.m .r15 = reg st2.data .r15 := M1.r15.trans M2.r15.symm
+    refine walk_then hp hrun hT.wf ⟨by show Stop.RetOk _ k l0.stop; rw [hstop0]; trivial,
+      by show Stop.RetOk _ k l1.stop; rw [hstop1]; trivial, trivial⟩ hT.pc hm0
+      ⟨fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, trivial⟩
+    · obtain ⟨hm, hcd, hpc⟩ := hl
+      rw [hstop0] at hpc
+      change CondsOk _ l0.conds at hcd
+      rw [hc0] at hcd
+      have hN : placedCells cc = j + 1 := of_decide_eq_true (eL.symm.trans hcd.1)
+      exact .done _ (tag_cont rfl hrs hT M2 BW2 hc2 hw2 hlen W.cap hroom hT.p.1 hm hok0 hwl hrow2
+        h90 hcnt h51 h54 h56 hlt hr2 (.inr ⟨hN.symm, hpc⟩))
+    · obtain ⟨hm, hcd, hpc⟩ := hl
+      rw [hstop1] at hpc
+      change CondsOk _ l1.conds at hcd
+      rw [hc1] at hcd
+      have hN : ¬ placedCells cc = j + 1 := of_decide_eq_false (eL.symm.trans hcd.1)
+      exact .done _ (tag_cont rfl hrs hT M2 BW2 hc2 hw2 hlen W.cap hroom hT.p.1 hm hok1 hwl hrow2
+        h90 hcnt h51 h54 h56 hlt hr2 (.inl ⟨by omega, hpc⟩))
+  have hG := List.all_eq_true.1 ok_G j (List.mem_range.2 (by omega))
+  rw [Bool.and_eq_true] at hG
   refine (to_tag B hp Cl.row.over Cl.row.pend hpagedB hA).bind fun st2 h ↦ ?_
   rcases h with ⟨g', hT, hK⟩ | ⟨g', hT, hK⟩ | h
-  · obtain ⟨h50, h51, h54, h56⟩ := kx hK
-    obtain ⟨σ3, h3, tb3, hB, M2, BW2, hc2, hw2, hr2, hg2⟩ := after rfl rfl ok_tagB.1 hT hK
-    obtain ⟨e52, eN⟩ := conds (TB := { tagCut with bounds := [(.var 50, 3)] }) (d := st2.data)
-      h50 h51
-    refine hB.walk hp wG1 ⟨trivial, trivial, trivial, trivial⟩
-      ⟨fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, trivial⟩
-    · -- `j = 13`, the bounds panic: dead
-      obtain ⟨-, hcd, -⟩ := hl
-      exact absurd (hcd.1.symm.trans e52) (by decide)
-    · obtain ⟨hm, hcd, hpc⟩ := hl
-      have hN : placedCells cc = j + 1 := of_decide_eq_true (eN.symm.trans hcd.1)
-      exact .done _ (tag_cont rfl rfl hB M2 BW2 hc2 hw2 hlen W.cap hroom hg2 hm ok_G.1 h50 h51
-        h54 h56 hlt hr2 (.inr ⟨hN.symm, hpc⟩))
-    · obtain ⟨hm, hcd, hpc⟩ := hl
-      have hN : ¬ placedCells cc = j + 1 := of_decide_eq_false (eN.symm.trans hcd.1)
-      exact .done _ (tag_cont rfl rfl hB M2 BW2 hc2 hw2 hlen W.cap hroom hg2 hm ok_G.1 h50 h51
-        h54 h56 hlt hr2 (.inl ⟨by omega, hpc⟩))
-  · obtain ⟨h50, h51, h54, h56⟩ := kx hK
-    obtain ⟨σ3, h3, tb3, hB, M2, BW2, hc2, hw2, hr2, hg2⟩ := after rfl rfl ok_tagB.2 hT hK
-    obtain ⟨e52, eN⟩ := conds (TB := { tagCut2 with bounds := [(.var 50, 3)] }) (d := st2.data)
-      h50 h51
-    refine hB.walk hp wG2 ⟨trivial, trivial, trivial, trivial⟩
-      ⟨fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, trivial⟩
-    · obtain ⟨hm, hcd, hpc⟩ := hl
-      have hN : placedCells cc = j + 1 := of_decide_eq_true (eN.symm.trans hcd.1)
-      exact .done _ (tag_cont rfl rfl hB M2 BW2 hc2 hw2 hlen W.cap hroom hg2 hm ok_G.2 h50 h51
-        h54 h56 hlt hr2 (.inr ⟨hN.symm, hpc⟩))
-    · obtain ⟨hm, hcd, hpc⟩ := hl
-      have hN : ¬ placedCells cc = j + 1 := of_decide_eq_false (eN.symm.trans hcd.1)
-      exact .done _ (tag_cont rfl rfl hB M2 BW2 hc2 hw2 hlen W.cap hroom hg2 hm ok_G.2 h50 h51
-        h54 h56 hlt hr2 (.inl ⟨by omega, hpc⟩))
-    · -- `j = 13`, the bounds panic: dead
-      obtain ⟨-, hcd, -⟩ := hl
-      exact absurd ((congrArg (fun b ↦ !b) e52).symm.trans ((snot_eval _).symm.trans hcd.1))
-        (by decide)
+  · exact fin rfl hG.1 hT hK
+  · exact fin rfl hG.2 hT hK
   · exact .done _ (Or.inr (Or.inr h))
 
 /-! ## The start -/
@@ -205,9 +201,10 @@ theorem start_head (hp : Placed code k) (H : OpPre c) (Fr : Frame c la) {s : Seg
     (hrbp : (reg m .rbp).toNat = placedCells cc) (hrbx : reg m .rbx = c.sa)
     (hvec : VecHdrAt m.dmem (c.R + 528#64) hv (placedCells cc))
     (hwords : LimbsAt m.dmem hv.ptr ws) (hlen : ws.length = placedCells cc)
-    (hroom : base + placedCells cc ≤ maxCells) :
+    (hroom : base + placedCells cc ≤ maxCells) (hrw : RowW c m.dmem w)
+    (hpl : ∀ i (hi : i < 4), WordAt m.dmem (c.R + BitVec.ofNat 64 (552 + 8 * i)) 8 pl[i].toNat) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7965) ∧
-        HeadW c la hk ks lanes cc base ws s 0 σ1 h1 tb1 hk' cp pp hv st.data) ∨ AtStop st)
+        HeadW c la hk ks lanes cc base ws (putV w base s pl 0) s 0 σ1 h1 tb1 hk' cp pp hv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 7929)⟩ := by
   set r := rc c s m σ1 h1 tb1 with hr
   have P : r.Loc := loc_of H Fr M
@@ -254,7 +251,7 @@ theorem start_head (hp : Placed code k) (H : OpPre c) (Fr : Frame c la) {s : Seg
       · exact known_of_wordAt (FrameAddress.frameW hdrs.cellsP)
           (by show (r.gE x 52).toNat = _; rw [e52]) i hi
   set E := startR.envAt k (r.gE x) m with hE
-  obtain ⟨hwl, hrax, hrcx, hrbp', hr13, hrbx', hrsp, hr15, h168, h520⟩ := ok_S
+  obtain ⟨hwl, hrax, hrcx, hrbp', hr13, hrbx', hrsp, hr15, h168, h520, h2088⟩ := ok_S
   refine hA.walk hp wSt ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · -- `n = 0`: dead
     obtain ⟨-, hcd, -⟩ := hl
@@ -351,7 +348,31 @@ theorem start_head (hp : Placed code k) (H : OpPre c) (Fr : Frame c la) {s : Seg
         rw [hm.regs .rbx _ hrbx']
         show E.base 1 + BitVec.ofInt 64 0 = _
         rw [b1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-      room := hroom }
+      room := hroom
+      rowP := by
+        have kO : ∀ o, (1792 ≤ o ∧ o < 1800) ∨ (2112 ≤ o ∧ o < 2232) →
+            st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) =
+              m.dmem.get? (c.R + BitVec.ofNat 64 o) := fun o ho ↦
+          hso _ (Unplaced.lim_miss h0 hN (by omega) fun q hq ↦ by
+            simp only [limS, List.mem_cons, List.not_mem_nil, or_false] at hq
+            rcases hq with rfl | rfl | rfl <;> exact ⟨rfl, by dsimp only; omega⟩)
+        refine ⟨?_, hrw.fill.of_agree fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+        · show CntsW c st'.data.dmem (w.1 ++ readCountsN [] _)
+          rw [readCountsN, List.append_nil]
+          exact hrw.cnts.agree fun o h1 h2 ↦ kO o (.inr ⟨h1, h2⟩)
+        · rw [show (1792#64 : BitVec 64) = BitVec.ofNat 64 1792 from rfl, BitVec.add_assoc,
+            ← BitVec.ofNat_add]
+          exact kO _ (.inl ⟨by omega, by omega⟩)
+        · have hw := hpl i hi
+          have hld : (Sym.load 0 (560 + 8 * i) 8).eval E = BitVec.ofNat 64 pl[i].toNat :=
+            ProverX64V3Clmul.Execute.SegWalk.Arith.Put.load_word (Env.base_eq h0) (by
+              have := FrameAddress.frameW hw
+              rwa [show 552 + 8 * i + 8 = 560 + 8 * i by omega] at this)
+          exact Unplaced.leaf_word hm h0 (by omega) (v := .load 0 (560 + 8 * i) 8)
+            (fun b hb ↦ by
+              rw [show 2080 + 8 * i + 8 + b = 2088 + 8 * i + b by omega]
+              exact h2088 i hi b hb)
+            (by rw [hld]; exact FrameAddress.toNat_ofNat_of_wordAt hw le_rfl) (UInt64.toNat_lt _) }
 
 /-! ## `PutSpec` -/
 
@@ -359,28 +380,29 @@ theorem start_head (hp : Placed code k) (H : OpPre c) (Fr : Frame c la) {s : Seg
 `place_value`'s word, the bounds panic of `r[17 + j]` and the page table's bound dead. -/
 theorem put_spec (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S) :
     PutSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base s m P0 sd _ hA
+  intro mo tail b8 cap out x flags lanes cc base w s m P0 sd _ hA
   obtain ⟨σ1, h1, tb1, hk', cp, pp, hv, M, hdrs, hcells, hrbp, hrbx, hvec, hwords, room,
-    hroom⟩ := hA
+    hroom, hrw, hpl⟩ := hA
   rw [putRun_placed]
   set s0 := (getRun (outs cc base) s).2 with hs0
   set ws := placedWords lanes cc base s with hws
   have hlen : ws.length = placedCells cc := placedWords_length lanes cc base s
   refine (start_head hp P0.toOpPre P0.frameW M hdrs hcells hrbp hrbx hvec hwords hlen
-    hroom).bind fun st h ↦ ?_
+    hroom hrw hpl).bind fun st h ↦ ?_
   rcases h with ⟨hpc, W⟩ | h
   swap
   · exact .done _ (.inr h)
   refine PutEach.loop (n := placedCells cc)
     (fun j st ↦ st.pc = Host.addrOf (k + 7965) ∧ ∃ σ h tb,
-      HeadW c la hk ks lanes cc base ws (wrun base (wv ws) s0 j) j σ h tb hk' cp pp hv st.data)
+      HeadW c la hk ks lanes cc base ws (putV w base s0 (placedFills cc base s) j)
+        (wrun base (wv ws) s0 j) j σ h tb hk' cp pp hv st.data)
     (fun j _ st hj ↦ ?_) (fun st ⟨_, _, _, _, W⟩ ↦ absurd W.lt (Nat.lt_irrefl _))
     ⟨hpc, σ1, h1, tb1, W⟩
   obtain ⟨hpc, σ, h, tb, W⟩ := hj
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine (iter hp Cl P0 sd room.fit room.nbump W).mono fun st' h' ↦ ?_
+  refine (iter hp Cl P0 sd room.fit room.nbump W hrw.len).mono fun st' h' ↦ ?_
   rcases h' with ⟨-, hpc', σ', h', tb', W'⟩ | ⟨heq, hpc', hput⟩ | hstop
   · exact .inl ⟨hpc', σ', h', tb', W'⟩
   · rw [heq] at hput

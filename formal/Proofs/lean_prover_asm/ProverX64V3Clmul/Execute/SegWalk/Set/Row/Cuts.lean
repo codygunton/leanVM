@@ -54,9 +54,15 @@ def ac1S : Sym := .bin .add .W64 acS (.lit 1)
 /-- `bump`'s words: the cell `c` at `48(%rsp)` and `64(%rsp)`, `c + 1` at `96(%rsp)`. -/
 def acWords : List Write := [⟨0, 56, 8, acS⟩, ⟨0, 72, 8, acS⟩, ⟨0, 104, 8, ac1S⟩]
 
-/-- Where `Set`'s piece writes besides `RowKit.kitDirty`: the scratch at `32`, table `2`'s header
-and count. -/
-def setDirty : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 1224, 1256)]
+/-- After the cell's count is read: `bump`'s words and the count, spilled to `32(%rsp)` (ghost 90). -/
+def cntWords : List Write := acWords ++ [⟨0, 40, 8, .var 90⟩]
+
+/-- Where `Set`'s `bump` writes besides `RowKit.kitDirty`: the count's spill at `32(%rsp)`. -/
+def setDirty : List (Nat × Nat × Nat) := [(0, 40, 48)]
+
+/-- Where the drain and the row's push write besides `RowKit.kitDirty`: table `2`'s header and
+count. -/
+def tblDirty : List (Nat × Nat × Nat) := [(0, 1224, 1256)]
 
 /-! ## `bump(c)` -/
 
@@ -85,21 +91,21 @@ def overRet : Cut2 := overOf setDirty 5560 [(.rax, .ptr 3 0)] acWords 5571
 /-- The pending count's push (`.LBB520_1004`, 5571), its room there: R14 the length (ghost 36),
 EBX `nbump` (ghost 37). -/
 def pendCut : Cut2 :=
-  pendOf setDirty 5571 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37))] acWords
+  pendOf setDirty 5571 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37))] cntWords
 
 /-- The pending count's store (5574): RAX the pending counts' pointer (ghost 39), RDX the segment;
 region 3 the count's slot (ghost 24). -/
 def pendStore : Cut2 :=
   pendSOf setDirty 5574 [(.r14, .var 36), (.rbx, .un (.zext .W8) .W32 (.var 37)),
-    (.rax, .var 39), (.rdx, .ptr 1 0)] acWords
+    (.rax, .var 39), (.rdx, .ptr 1 0)] cntWords
 
 /-- The drain's start (5581, past `nbump`'s increment at `.LBB520_1005`): RDX the segment, R14 the
 pending counts' length (ghost 40). -/
-def tagCut : Cut2 := tagOf setDirty 5581 [(.rdx, .ptr 1 0), (.r14, .var 40)]
+def tagCut : Cut2 := tagOf setDirty 5581 [(.rdx, .ptr 1 0), (.r14, .var 40)] cntWords
 
 /-- The back edge (`.LBB520_1545`, 9534): EBP the pc plus one. -/
 def endCut : Cut2 :=
-  mkCut setDirty 9534 [] [(.rbp, .bin .add .W32 (.un (.bytes 0 4) .W64 (.var 33)) (.lit 1))] []
+  mkCut tblDirty 9534 [] [(.rbp, .bin .add .W32 (.un (.bytes 0 4) .W64 (.var 33)) (.lit 1))] []
 
 /-- The directives the jumps of the piece's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

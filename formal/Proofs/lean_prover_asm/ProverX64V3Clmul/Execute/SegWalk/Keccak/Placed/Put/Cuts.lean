@@ -26,8 +26,8 @@ count }` after `place_value` (directives 7929 to 8125 of
   (8106), `pendCut` (7944, `.LBB520_1362`) or `pendCut2` (8117, where `grow_one` returns),
   `pendStore` (7947), `tagCut` (7954, past the other cell's `nbump` increment) or `tagCut2`
   (8097, past an own cell's);
-- from a tag cut (with `j`'s bound, `tagB`, `tagB2`): `j = 13` to `.LBB520_1358` (10687, the
-  bounds panic of `r[17 + j]`, dead: `j < n ≤ 3`), else the old count to `2180 + 4 j`, R13 plus
+- from a tag cut (R13 the literal `4 j`, `tagJ`): `j = 13` to `.LBB520_1358` (10687, the
+  bounds panic of `r[17 + j]`, dead: `j < n ≤ 3`), else the old count (R14) to `2180 + 4 j`, R13 plus
   `4`, RAX plus `16`, RCX minus `16`; `4 (j + 1) = 4 n` to 8125, else to `head`.
 
 The loop's ghosts, from `50`: `4 j` (`50`, R13), `4 n` (`51`, RBP), the cells' block (`52`, at
@@ -219,25 +219,27 @@ def nbS : Sym := .un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))
 /-- The pending count's push (`.LBB520_1362`, 7944), its room: RBX the length (ghost 36), R12 the
 cell, `nbump` at `48(%rsp)` (ghost 37). -/
 def pendCut : Cut2 :=
-  pendOf bDirty 7944 (loopRegs ++ [(.rbx, .var 36), (.r12, .var 30)])
+  pendOf bDirty 7944 (loopRegs ++ [(.rbx, .var 36), (.r12, .var 30), (.r14, .var 90)])
     (⟨0, 56, 1, nbS⟩ :: bWords)
 
 /-- Where `grow_one<(u8, u32)>` returns (8117, on to `.LBB520_1362`): as `pendCut`. -/
 def pendCut2 : Cut2 :=
-  pendOf bDirty 8117 (loopRegs ++ [(.rbx, .var 36), (.r12, .var 30)])
+  pendOf bDirty 8117 (loopRegs ++ [(.rbx, .var 36), (.r12, .var 30), (.r14, .var 90)])
     (⟨0, 56, 1, nbS⟩ :: bWords)
 
 /-- The pending count's store (7947): RCX the segment, RAX the pending counts' pointer (ghost 39);
 region 3 the count's slot (ghost 24). -/
 def pendStore : Cut2 :=
   pendSOf bDirty 7947 (loopRegs ++ [(.rbx, .var 36), (.r12, .var 30), (.rax, .var 39),
-    (.rcx, .ptr 1 0)]) (⟨0, 56, 1, nbS⟩ :: bWords)
+    (.rcx, .ptr 1 0), (.r14, .var 90)]) (⟨0, 56, 1, nbS⟩ :: bWords)
 
-/-- Directive 7954, past the other cell's `nbump` increment: RBX the segment. -/
-def tagCut : Cut2 := tagOf bDirty 7954 (loopRegs ++ [(.rbx, .ptr 1 0)]) bWords
+/-- Directive 7954, past the other cell's `nbump` increment: RBX the segment, R14 the
+cell's count before the bump (ghost 90). -/
+def tagCut : Cut2 := tagOf bDirty 7954 (loopRegs ++ [(.rbx, .ptr 1 0), (.r14, .var 90)]) bWords
 
-/-- Directive 8097, past an own cell's `nbump` increment: RBX the segment. -/
-def tagCut2 : Cut2 := tagOf bDirty 8097 (loopRegs ++ [(.rbx, .ptr 1 0)]) bWords
+/-- Directive 8097, past an own cell's `nbump` increment: RBX the segment, R14 as at
+`tagCut`. -/
+def tagCut2 : Cut2 := tagOf bDirty 8097 (loopRegs ++ [(.rbx, .ptr 1 0), (.r14, .var 90)]) bWords
 
 
 /-! ## The loop's cuts over `RowKit`'s frame -/
@@ -251,12 +253,6 @@ def startWords : List Write :=
 
 /-- Directive 7929 over `RowKit`'s frame: RBP `n`, RBX the segment. -/
 def startR : Cut2 := RowKit.mkCut [] 7929 [] [(.rbp, .var 61), (.rbx, .ptr 1 0)] startWords
-
-/-- A tag cut with `j`'s bound, for the old count's indexed store. -/
-def tagB : Cut2 := { tagCut with bounds := [(.var 50, 3)] }
-
-/-- The other tag cut with `j`'s bound. -/
-def tagB2 : Cut2 := { tagCut2 with bounds := [(.var 50, 3)] }
 
 /-! ## The jumps -/
 

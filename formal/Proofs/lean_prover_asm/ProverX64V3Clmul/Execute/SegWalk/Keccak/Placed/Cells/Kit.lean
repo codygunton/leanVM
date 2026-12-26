@@ -35,7 +35,8 @@ open LeanVM.Semantics (KeccakState)
 @[expose] public section
 
 /-- **The cells' walk's context**: the piece's (`RowKit.RC`: the handler's, its machine `s` and
-entry `m`), `keccak_steps` (`la`, `hk`, `ks`), the lanes pushed, the placed byte `cc`, the base. -/
+entry `m`), `keccak_steps` (`la`, `hk`, `ks`), the lanes pushed, the placed byte `cc`, the base, the
+row's words so far. -/
 structure PC where
   r : RC
   la : BitVec 64
@@ -44,6 +45,7 @@ structure PC where
   lanes : KeccakState
   cc : Fin 8
   base : Nat
+  w : List Nat × UInt64
 
 /-- **The placed write's state at `d`**, the temporary blocks `T`: `PAt` on the piece's machine,
 its runtime's bytes and `T`'s the piece's entry's outer memory or unmapped then. -/

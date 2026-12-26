@@ -33,15 +33,29 @@ def fwL : List (Nat × Nat) :=
 
 theorem fw_eq (c : OpCtx) : fw c = frameW c fwL := rfl
 
+/-- `fw`'s frame ranges but the read's count's (`160`): what the pieces after the read write. -/
+def fwLR : List (Nat × Nat) :=
+  [(24, 16), (48, 8), (64, 8), (96, 8), (112, 8), (144, 1), (192, errBytes), (528, 32),
+    (rowsOff 3, 32)]
+
+/-- What the pieces after the read write in the frame: `fw` but `160(%rsp)`. -/
+def fwR (c : OpCtx) : BitVec 64 → Prop := frameW c fwLR
+
 end
 
 public section
 
 variable {c : OpCtx}
 
-/-- **A frame byte off `fw`'s ranges** (and off the return slot below `R`) is not `fw`'s. -/
-theorem not_fw (h8 : 8 ≤ c.R.toNat) (htop : c.R.toNat + 2800 ≤ 2 ^ 64) {o : Nat} (ho : o < 2800)
-    (hsep : ∀ q ∈ fwL, o < q.1 ∨ q.1 + q.2 ≤ o) : ¬ fw c (c.R + BitVec.ofNat 64 o) := by
+theorem fwR_fw {p : BitVec 64} (h : fwR c p) : fw c p := by
+  rcases h with h | ⟨q, hq, h⟩
+  · exact .inl h
+  · exact .inr ⟨q, (by decide : ∀ q ∈ fwLR, q ∈ fwL) q hq, h⟩
+
+/-- **A frame byte off the ranges `l`** (and off the return slot below `R`) is not `frameW c l`'s. -/
+theorem not_fw {l : List (Nat × Nat)} (hl : ∀ q ∈ l, 0 < q.2 ∧ q.1 + q.2 ≤ 2800)
+    (h8 : 8 ≤ c.R.toNat) (htop : c.R.toNat + 2800 ≤ 2 ^ 64) {o : Nat} (ho : o < 2800)
+    (hsep : ∀ q ∈ l, o < q.1 ∨ q.1 + q.2 ≤ o) : ¬ frameW c l (c.R + BitVec.ofNat 64 o) := by
   have eo : ∀ j, j < 2800 → (c.R + BitVec.ofNat 64 j).toNat = c.R.toNat + j := fun j hj ↦ by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega),
       Nat.mod_eq_of_lt (show c.R.toNat + j < 2 ^ 64 by omega)]
@@ -52,9 +66,7 @@ theorem not_fw (h8 : 8 ≤ c.R.toNat) (htop : c.R.toNat + 2800 ≤ 2 ^ 64) {o : 
     rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, e8, eo o ho] at hw
     omega
   · have hs := hsep q hq
-    have hq2 : 0 < q.2 ∧ q.1 + q.2 ≤ 2800 := by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+    have hq2 := hl q hq
     have hnw : NoWrap (c.R + BitVec.ofNat 64 q.1) q.2 := by
       unfold NoWrap; rw [eo q.1 (by omega)]; omega
     rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, eo q.1 (by omega), eo o ho] at hw
@@ -71,16 +83,17 @@ theorem frame_byte {j : Nat} (hj : j < 2800) :
   unfold frameRegBytes
   omega
 
-/-- **A frame word off `fw`'s ranges, kept** by memory that agrees on the frame off `fw`. -/
-theorem kept_word (h8 : 8 ≤ c.R.toNat) (htop : c.R.toNat + 2800 ≤ 2 ^ 64) {d d' : DataMem}
-    (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw c p → d'.get? p = d.get? p)
-    {o n v : Nat} (hon : o + n ≤ 2800) (hsep : ∀ q ∈ fwL, o + n ≤ q.1 ∨ q.1 + q.2 ≤ o)
+/-- **A frame word off the ranges `l`, kept** by memory that agrees on the frame off them. -/
+theorem kept_word {l : List (Nat × Nat)} (hl : ∀ q ∈ l, 0 < q.2 ∧ q.1 + q.2 ≤ 2800) (h8 : 8 ≤ c.R.toNat) (htop : c.R.toNat + 2800 ≤ 2 ^ 64) {d d' : DataMem}
+    (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ frameW c l p →
+      d'.get? p = d.get? p)
+    {o n v : Nat} (hon : o + n ≤ 2800) (hsep : ∀ q ∈ l, o + n ≤ q.1 ∨ q.1 + q.2 ≤ o)
     (hw : WordAt d (c.R + BitVec.ofNat 64 o) n v) : WordAt d' (c.R + BitVec.ofNat 64 o) n v :=
   hw.of_agree fun i hi ↦ by
     have e : c.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i = c.R + BitVec.ofNat 64 (o + i) := by
       rw [BitVec.ofNat_add, BitVec.add_assoc]
     rw [e]
-    exact hkeep _ (frame_byte (by omega)) (not_fw h8 htop (by omega) fun q hq ↦ by
+    exact hkeep _ (frame_byte (by omega)) (not_fw hl h8 htop (by omega) fun q hq ↦ by
       have := hsep q hq; omega)
 
 variable [Host] {s s' : SegMem GPow} {m m' : MachineData}
@@ -103,7 +116,8 @@ variable {σ1 σ2 : RtState} {h1 h2 : SegHdrs} {tb1 tb2 : Option GPowHdr} {W : B
 /-- **`Mid` across a piece's step** (`Set.Mid.of_step`'s, for `Deref`'s `fw`): from `Mid` at `m`
 with its step's witnesses, a step to `m'` whose writes `W` are the callees' stack or frame bytes
 off the rows' area, the own ranges and the rows kept, `nbump = 1` and `CountsFit 2` after, RSP,
-the direction flag and R15 kept, the frame kept off `fw`: `Mid` at `m'`. -/
+the direction flag and R15 kept, the frame kept off `fw` and at `160(%rsp)` (`fwR`): `Mid` at
+`m'`. -/
 theorem Mid.of_step (M : Mid c s m)
     (hs0 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ1 h1 s tb1 c.m0 m)
@@ -118,7 +132,7 @@ theorem Mid.of_step (M : Mid c s m)
     (hown : s'.seg.own = s.seg.own) (hrows : s'.seg.rows = s.seg.rows)
     (hnb : s'.seg.nbump = 1) (hfit : CountsFit 2 s')
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
-    (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw c p →
+    (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fwR c p →
       m'.dmem.get? p = m.dmem.get? p) :
     Mid c s' m' := by
   obtain ⟨hR0, hla0, hbl0⟩ := M.entry
@@ -164,8 +178,8 @@ theorem Mid.of_step (M : Mid c s m)
   obtain ⟨hF', hlk'⟩ := FrameOk.of_step hOn hF hlk hs
   have hOn' : SegOn c.rt (c.S + 8) σ2 c.sa h2 s' c.pg c.pgt c.ga c.n c.gh tb2 m' :=
     SegOn.of_step hOn hs (by rw [hrsp, hrspm]) hdf hWro
-  have kw := fun {o n v : Nat} (hon : o + n ≤ 2800) (hsep : ∀ q ∈ fwL, o + n ≤ q.1 ∨ q.1 + q.2 ≤ o)
-    (hw : WordAt m.dmem (c.R + BitVec.ofNat 64 o) n v) ↦ kept_word h8 htop hkeep hon hsep hw
+  have kw := fun {o n v : Nat} (hon : o + n ≤ 2800) (hsep : ∀ q ∈ fwLR, o + n ≤ q.1 ∨ q.1 + q.2 ≤ o)
+    (hw : WordAt m.dmem (c.R + BitVec.ofNat 64 o) n v) ↦ kept_word (l := fwLR) (by decide) h8 htop hkeep hon hsep hw
   have hseg : WordAt m'.dmem c.R 8 c.sa.toNat := by
     have e : c.R = c.R + BitVec.ofNat 64 0 := (BitVec.add_zero _).symm
     have h := M.segW
@@ -174,7 +188,7 @@ theorem Mid.of_step (M : Mid c s m)
   exact {
     rsp := hrsp
     df := hdf
-    keep := fun p hp hfw ↦ (hkeep p hp hfw).trans (M.keep p hp hfw)
+    keep := fun p hp hfw ↦ (hkeep p hp fun h ↦ hfw (fwR_fw h)).trans (M.keep p hp hfw)
     r15 := hr15.trans M.r15
     step := ⟨σ2, h2, tb2, hst, hra', hOn', hF', hlk', hro'⟩
     entry := M.entry
@@ -189,16 +203,17 @@ theorem Mid.of_step (M : Mid c s m)
     fixW := kw (o := 488) (by decide) (by decide) M.fixW
     progW := kw (o := 88) (by decide) (by decide) M.progW
     cacheW := kw (o := 496) (by decide) (by decide) M.cacheW
-    fpW := kw (o := 124) (by decide) (by decide) M.fpW }
+    fpW := kw (o := 124) (by decide) (by decide) M.fpW
+    cntW := kw (o := 160) (by decide) (by decide) M.cntW }
 
 /-- **`Mid` after writes to the frame alone**: memory changed since `m` only in frame bytes off
-the rows' area, RSP, the direction flag and R15 kept, the frame kept off `fw`: `Mid` at `m'`, the
+the rows' area, RSP, the direction flag and R15 kept, the frame kept off `fwR`: `Mid` at `m'`, the
 machine still `s`. -/
 theorem Mid.of_frame (M : Mid c s m) (hk : Kept m.dmem m'.dmem)
     (hsF : SameOutside m.dmem m'.dmem
       fun p ↦ InRange (frameReg c.R).1 (frameReg c.R).2 p ∧ ¬ rowsArea c.R p)
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
-    (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw c p →
+    (hkeep : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fwR c p →
       m'.dmem.get? p = m.dmem.get? p) :
     Mid c s m' := by
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := M.step

@@ -181,9 +181,7 @@ theorem from_P2 (H : r.Hyp k) (hC2o : r.From k C2o r.qC2o) : r.From k P2 r.qP2 :
   have hB := own_cell (A := P2) (B := C2o) (t := r.s2) (c := r.ab) (v := 57) (u := 45) H hA' rfl rfl rfl rfl rfl rfl rfl ho hv (ab_lt H.pre)
     (by decide) (by decide) hm hpc ok_P2_C2o.1 ok_P2_C2o.2 nw_reads.2.2.2.1 rsp_P.2
   refine hC2o _ _ { hB with p := ⟨hB.p.1, hB.p.2.1, hB.p.2.2, ?_⟩ }
-  unfold La LanesAt at *
-  rw [gOf_keep rfl, gOf_keep rfl, gOf_keep rfl]
-  exact hLa
+  exact laK_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa
 
 end RC
 

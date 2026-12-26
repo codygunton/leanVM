@@ -21,8 +21,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- The pending count's slot, `pending.ptr + 8 len` (`(%rax,%rbx,8)`, RAX the pointer, ghost 39). -/
 def pendSlotS : Sym := mkAdd64 (.var 39) (mkBin .mul .W64 (.var 36) (.lit 8))
 
-/-- `pendCut`'s: the pending counts' length, `nbump`. -/
-def σPend : List (Nat × Sym) := [(36, .load 1 64 8), (37, .load 1 265 1)]
+/-- An own cell's leaf's: the pending counts' length, the cell's count. -/
+def σCnt : List (Nat × Sym) := [(40, .load 1 64 8), (90, .load 3 24 4)]
+
+/-- `pendCut`'s: the pending counts' length, `nbump`, the overlay cell's count. -/
+def σPend : List (Nat × Sym) := [(36, .load 1 64 8), (37, .load 1 265 1), (90, .load 3 24 4)]
 
 /-- `pendStore`'s: the pending counts' pointer, the count's slot. -/
 def σPendS : List (Nat × Sym) :=

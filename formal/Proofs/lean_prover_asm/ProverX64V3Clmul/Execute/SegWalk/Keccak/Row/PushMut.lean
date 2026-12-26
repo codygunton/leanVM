@@ -79,8 +79,12 @@ theorem mret_pm (P : r.Loc) (hTr : r.T = keccakT) (hPM : KrowPushMutSpec r.c.rt 
     rw [eX] at h1
     show InRange (r.c.R - 8#64) 2808 a
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]; omega
-  have H1 := H.write P hb hk1 (X := InLim E limPm) hso1 fun a ha ↦
-    (hcls a ha).elim (fun h ↦ .inl (ret_pw P h)) fun h ↦ .inl (hXpw a h)
+  have H1 := H.write P hb hk1 (X := InLim E limPm) hso1
+    (fun a ha ↦ (hcls a ha).elim (fun h ↦ .inl (ret_pw P h)) fun h ↦ .inl (hXpw a h))
+    (fun a ha ⟨y, hy, hin⟩ ↦ ((hcls a ha).elim
+      (fun h ↦ not_ret P hb H (.inr ⟨y, H.chunks y hy, hin⟩) h)
+      fun h ↦ H.not_frame P hb (H.chunks y hy) hin (hXfr a h)).elim)
+    fun a ha _ ↦ (hcls a ha).elim .inl fun h ↦ .inr (.inr h)
   have e : r.ob ++ [(g 48, r.cb)] = r.xT.outer.block 24 ++ (r.cBk ++ [(g 48, r.cb)]) :=
     List.append_assoc _ _ _
   rw [e] at H1
@@ -228,6 +232,8 @@ theorem mret_pm (P : r.Loc) (hTr : r.T = keccakT) (hPM : KrowPushMutSpec r.c.rt 
             fun ⟨y, hy, hin⟩ ↦ ⟨y, List.mem_append_left _ hy, hin⟩)
           (fun q ho hq htA ↦ ?_) (A := []) (B := []) (fun y ↦ by rw [hlv]; simp)
           (fun _ _ _ h ↦ by cases h) (fun y ↦ by simp) (fun y hy ↦ by cases hy) H1.disj H1.pos hhk2
+          (Push.gift_cBk P fun q hq ↦ by rw [hrdi1] at hq; exact inR_mono (by decide) hq)
+          (fun _ _ h ↦ by cases h)
         rcases hq with hq | ⟨y, hy, hin⟩
         · exact hno q ⟨_, List.mem_singleton_self _, hq⟩ ho
         · exact BaseOk.rb_not_frame P (mem_ob (List.mem_append_left _ hy)) hin
@@ -269,7 +275,8 @@ theorem mret_pm (P : r.Loc) (hTr : r.T = keccakT) (hPM : KrowPushMutSpec r.c.rt 
       (fun i hi ↦ vecHdr_moved (bytesAt_left hbytes) (by change i < r.L at hi; omega) (hTa1.chunks i hi))
       hnew hcnt hcap
     refine ⟨fresh2_none (by simp [pmCut, mkCut, rs0]), fun q hq ↦ by simp [pmCut, mkCut] at hq,
-      b, σ', _, hb, by rw [nb_new]; exact H2, pre⟩
+      b, σ', _, hb, by rw [nb_new]; exact H2, pre,
+      List.prefix_append _ _⟩
 
 
 /-- **`push_mut`'s return to the last chunk's header.** -/
@@ -277,7 +284,7 @@ theorem pm_hdr (P : r.Loc) (hTr : r.T = keccakT) {st' : MachineState}
     (hA : r.At k pmCut (qPm r) g st) (hm : Match (pmCut.envAt k g st.data) wPm.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + (hdrCut keccakT).i)) :
     r.At k (hdrCut keccakT) r.qHdr (gOf (σHdr keccakT) (pmCut.envAt k g st.data)) st' := by
-  obtain ⟨hg, hdf, b, σc, y, hb, H, pre⟩ := hA.p
+  obtain ⟨hg, hdf, b, σc, y, hb, H, pre, hpre⟩ := hA.p
   set E := pmCut.envAt k g st.data with hE
   have hrs : pmCut.rs = rs0 ++ [] := rfl
   have hchk := ok_new
@@ -288,6 +295,7 @@ theorem pm_hdr (P : r.Loc) (hTr : r.T = keccakT) {st' : MachineState}
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
     fun a ↦ hso a fun ⟨q, hq, _⟩ ↦ by cases hq
   have H' := H.write P hb hk' (X := fun _ ↦ False) (fun a _ ↦ hsame a) (fun _ h ↦ h.elim)
+    (fun _ h _ ↦ h.elim) (fun _ h _ ↦ h.elim)
   -- the chunks' `Vec` as `σHdr` reads it
   obtain ⟨-, w8, w16, hle⟩ := pre.outer
   have hptr : (Sym.load 0 (keccakT.off + 16) 8).eval E = y.outer.ptr := by
@@ -315,7 +323,7 @@ theorem pm_hdr (P : r.Loc) (hTr : r.T = keccakT) {st' : MachineState}
       (List.mem_append_left _ (by
         simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]))
       (o := 24 * (r.nR / chunkRows)) (by dsimp only; omega) h29) ?_ rfl
-    ⟨b, σc, y, ⟨hb, H', pre.congr hsame⟩, h29⟩
+    ⟨b, σc, y, ⟨hb, H', pre.congr hsame, hpre⟩, h29⟩
   intro q hq
   simp only [hdrCut, mkCut, lastAl, List.mem_cons, List.not_mem_nil, or_false] at hq
   have hb3 : ((hdrCut keccakT).envAt k g' st'.data).base 3 = g' 29 :=

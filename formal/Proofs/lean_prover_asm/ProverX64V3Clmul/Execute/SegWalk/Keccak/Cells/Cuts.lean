@@ -62,6 +62,9 @@ def cellWords (j : Nat) : List Write :=
 def keptWords : List Write :=
   [⟨0, 1088, 4, .var 63⟩, ⟨0, 1328, 8, .var 64⟩, ⟨0, 1808, 8, .var 65⟩]
 
+/-- The row's 30 counts zeroed: `2112..2232`. -/
+def zeroWords : List Write := (List.range 15).map fun i ↦ ⟨0, 2120 + 8 * i, 8, .lit 0⟩
+
 /-- What the piece writes on its way through, ranges `(offset, bytes)` from `R`: the rounds'
 scratch `192..464`, the flags' words at `1080`, `1320`, the offsets and flags `1744..1791`, `out`
 at `1800`, the reads' scratch `2112..2232`, the cells `2240..2308`. -/
@@ -94,16 +97,16 @@ def loopCut (j : Nat) : Cut2 where
   rs := rsL
   regs := [(.rsp, .ptr 0 8), (.rbx, .lit (4 * j)), (.r12, .label WalkMem.cellPartsLabel),
     (.r13, .var 61), (.rbp, .var 62), (.r15, .var 15)]
-  words := frameWords ++ partsWords ++ offWords ++ cellWords j ++ keptWords
+  words := frameWords ++ partsWords ++ offWords ++ cellWords j ++ zeroWords ++ keptWords
   ro := [1]
   labels := labs
   dirty := dirtyK
 
 /-- **After the cells** (4950, `.LBB520_887`): the frame alone; R13, RBP; the 17 cells, the
-offsets and the kept words. -/
+offsets, the zeroed counts and the kept words. -/
 def doneCut : Cut2 :=
   CellsKit.mkCut dirtyK 4950 [(.rsp, .ptr 0 8), (.r13, .var 61), (.rbp, .var 62)]
-    (frameWords ++ offWords ++ cellWords 17 ++ keptWords)
+    (frameWords ++ offWords ++ cellWords 17 ++ zeroWords ++ keptWords)
 
 /-- The cut after cell `j`: the loop's head at `j + 1`, after the last `doneCut`. -/
 def nextCut (j : Nat) : Cut2 := if j < 16 then loopCut (j + 1) else doneCut

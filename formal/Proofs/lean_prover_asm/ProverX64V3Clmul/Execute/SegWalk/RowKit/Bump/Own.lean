@@ -120,8 +120,8 @@ theorem page_cell (B : r.BLoc c) {coff : Sym} (hco : CellOff coff)
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **The cell's cut to `bump(c)`'s end**: the cell's count, `counts` and `nbump` raised,
-`bump(c)` done (`sB_own`); ghost 40 the pending counts' length, the segment's word at `64`. The
-code spills the count to the frame's `o` (region 0's, `32(%rsp)` by default). -/
+`bump(c)` done (`sB_own`); ghost 40 the pending counts' length, the segment's word at `64`, ghost
+90 the cell's count before. The code spills the count to the frame's `o` (region 0's, `32(%rsp)` by default). -/
 theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     {regs regt : List (Reg64 × Sym)} {ws wst : List Write} {coff : Sym} {o : Nat}
     (hrspA : (cellOf D ic regs ws coff).S.reg .rsp = some (.ptr 0 8))
@@ -129,7 +129,7 @@ theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     (hA : r.At k (cellOf D ic regs ws coff) (r.qCell c) g st) {S : SState}
     (hm : Match ((cellOf D ic regs ws coff).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + it))
-    (hok : EdgeChk [(40, .load 1 64 8)] (cellOf D ic regs ws coff) (tagOf D it regt wst) 3 S
+    (hok : EdgeChk σCnt (cellOf D ic regs ws coff) (tagOf D it regt wst) 3 S
       (limCellAt o) = true)
     {vc vt : Sym} (hwc : ∀ i < 4, findWrite 3 (24 + i) S.mem = some (vc, i))
     (hwt : ∀ i < 4, findWrite 1 (260 + i) S.mem = some (vt, i))
@@ -140,7 +140,7 @@ theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     (hvt : CountsOk vt :=
       by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.countsS_ok) :
     r.At k (tagOf D it regt wst) (r.qTag c)
-      (gOf [(40, .load 1 64 8)] ((cellOf D ic regs ws coff).envAt k g st.data)) st' := by
+      (gOf σCnt ((cellOf D ic regs ws coff).envAt k g st.data)) st' := by
   have P := B.pre
   simp only [EdgeChk, Bool.and_eq_true] at hok
   obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
@@ -209,14 +209,18 @@ theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
         refine .inr (.inr ⟨c, hacn, hown, (inRange_toNat hnw3).2
           ⟨by omega, by show a.toNat < _ + cellBytes; unfold cellBytes; omega⟩⟩))
       (by rw [sB_own r.s hown]) (by rw [sB_own r.s hown]; rfl) hH
-  have h40 : gOf [(40, .load 1 64 8)] (A.envAt k g st.data) 40 =
+  have h40 : gOf σCnt (A.envAt k g st.data) 40 =
       BitVec.ofNat 64 (sB r.s c).seg.pending.size := by
     show (Sym.load 1 64 8).eval (A.envAt k g st.data) = _
     rw [L.plen, sB_pending_own r.s hown]
     rfl
+  have h90 : r.CntG c (gOf σCnt (A.envAt k g st.data)) := by
+    show (Sym.load 3 24 4).eval (A.envAt k g st.data) = _
+    rw [hload]
+    simp only [SegMem.slot, hown, ↓reduceIte]
   refine next (B := tagOf D it regt wst) (Q' := r.qTag c) hA hm hpc hok hcov hhi (by decide)
     (fresh2_none (by simp [tagOf, mkCut, rs0])) (fun q hq ↦ by simp [tagOf, mkCut] at hq) (by rfl)
-    ⟨h40, σc, hc, tbc, hSeg, trivial⟩
+    ⟨⟨h40, h90⟩, σc, hc, tbc, hSeg, trivial⟩
 
 end RC
 

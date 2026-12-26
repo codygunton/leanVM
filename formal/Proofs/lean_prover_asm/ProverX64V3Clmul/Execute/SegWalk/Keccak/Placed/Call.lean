@@ -656,7 +656,8 @@ theorem PAt.call (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
-    segW := hsegW }
+    segW := hsegW
+    rowsKept := fun p hp ↦ (rowsKeep p (.inr hp)).trans (M.rowsKept p hp) }
   · -- the live blocks
     rcases List.mem_append.1 hb with hb | hb
     · have hbL : b ∈ hk'.block lanesBytes ++ T := List.mem_append_left _ hb

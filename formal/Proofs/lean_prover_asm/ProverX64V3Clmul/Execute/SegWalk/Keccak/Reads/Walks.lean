@@ -76,13 +76,15 @@ def σEn : List (Nat × Sym) :=
 /-- The entry's writes: the flags' spills, the counter. -/
 def limEn : List (Nat × Nat × Nat) := [(0, 1320, 1328), (0, 1084, 1088), (0, 56, 64)]
 
-/-- The edge from read `i` to read `i + 1`: its cell, R12, the counter, read `i`'s limbs. -/
+/-- The edge from read `i` to read `i + 1`: its cell, R12, the counter, read `i`'s limbs and
+count. -/
 def σX (i : Nat) : List (Nat × Sym) :=
   [(30, cellS (i + 1)), (55, .lit (4 * (i + 1))), (56, .lit (272 - 16 * (i + 1))),
-    (limbG i, .var 25), (limbG i + 1, .var 26)]
+    (limbG i, .var 25), (limbG i + 1, .var 26), (cntG i, .un .trunc .W32 (.var 90))]
 
-/-- The edge after the last read: its limbs. -/
-def σD : List (Nat × Sym) := [(limbG 16, .var 25), (limbG 16 + 1, .var 26)]
+/-- The edge after the last read: its limbs and count. -/
+def σD : List (Nat × Sym) :=
+  [(limbG 16, .var 25), (limbG 16 + 1, .var 26), (cntG 16, .un .trunc .W32 (.var 90))]
 
 /-- An iteration's end's writes: the limbs, the count, the counter. -/
 def limX : List (Nat × Nat × Nat) := [(0, 200, 472), (0, 2120, 2188), (0, 56, 64)]
@@ -207,8 +209,8 @@ theorem keep_R0 : writesWithin wR0.S2 [] = true := by
 
 theorem ok_S2_C2 : EdgeChk (σCellOf offS) S2 C2 3 wS2.S0 [] = true := by decide +kernel
 
-theorem ok_C2 : EdgeChk [(40, .load 1 64 8)] C2 X 3 (fixS wC2.S0) limCl = true ∧
-    EdgeChk [(40, .load 1 64 8)] C2 W 3 (fixS wC2.S0) limCl = true := by
+theorem ok_C2 : EdgeChk RowKit.σCnt C2 X 3 (fixS wC2.S0) limCl = true ∧
+    EdgeChk RowKit.σCnt C2 W 3 (fixS wC2.S0) limCl = true := by
   decide +kernel
 
 theorem mem_C2 : (∀ i < 4, findWrite 3 (24 + i) (fixS wC2.S0).mem = some (cntS, i)) ∧

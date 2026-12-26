@@ -87,7 +87,7 @@ theorem LoopInv.leaf (hI : LoopInv c a s m) {ex : List Region} {ro : List Nat} {
     (hok : frameFree true ro lim = true) :
     LoopInv c a s m' ∧ SameOutside m.dmem m'.dmem (limW (c.env m ex ro ret) lim) := by
   obtain ⟨hon, hstep, hs⟩ := hI.on.leaf hwf hm hrsp hr15 hw hok
-  exact ⟨⟨hon, hI.acc.step hI.on hI.model.own hstep, hI.model⟩, hs⟩
+  exact ⟨⟨hon, hI.acc.step hI.on hI.model.own hstep (hI.on.leaf_rows hwf hm hw hok) hon rfl, hI.model⟩, hs⟩
 
 /-- **A leaf that wrote nothing keeps the loop's invariant**, memory as it was. -/
 theorem LoopInv.quiet (hI : LoopInv c a s m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
@@ -157,7 +157,7 @@ theorem head_a (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.hS) {n : Nat}
       Stop.Ok env k st' (.call execErrorNewLabel 10533) →
       Eventually (step1 Host.exe) (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ AtStop st ∨
         At131 k c a n st) st' := fun st' hgt hm' hpc' ↦
-    (head_err hpl hE hon hI.acc hI.model.own (hI.fail_head hgt) hm' hpc' hwA_S0 (by decide)
+    (head_err hpl hE hon hI.acc.toAcc hI.model.own (hI.fail_head hgt) hm' hpc' hwA_S0 (by decide)
       (by decide) hwE1_leaves hwE1_S0).mono fun _ h ↦ h.elim (fun h ↦ .inr (.inl h))
         fun h ↦ .inr (.inr (.inl h))
   -- On to 131: the model's head test `false`.

@@ -68,7 +68,8 @@ theorem PAt.ofMidL {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2
     ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
-    segW := M.segW }⟩
+    segW := M.segW
+    rowsKept := M.rowsKept }⟩
   rw [List.append_nil]
   refine BlocksOff.mk (fun b hb ↦ (hoff b hb).1) (fun b hb ↦ (hoff b hb).2.1)
     (fun b hb ↦ (hoff b hb).2.2.1) (fun b hb ↦ (hoff b hb).2.2.2) htab fun p hp ho ↦ ?_
@@ -94,12 +95,8 @@ theorem PAt.toMidL (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' [] m) : MidL c la 
     ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
-    segW := M.segW }
-
-/-- **At the row's cut**: `PAt` with no temporary block, RBX the segment, is `RowPre`. -/
-theorem PAt.toRowPre (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' [] m) (hrbx : reg m .rbx = c.sa) :
-    RowPre c la hk ks lanes s m :=
-  { M.toMidL with rbx := hrbx }
+    segW := M.segW
+    rowsKept := M.rowsKept }
 
 end
 

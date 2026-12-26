@@ -41,8 +41,10 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **The ghosts the loop keeps across a read**: the flags' words (50, 52), `midW`'s (54, 57 to 59),
-R12 (55), the counter (56), the limbs' words (60 to 93), the cells' (100 to 116). -/
-def keepG : List Nat := [50, 52, 54, 55, 56, 57, 58, 59] ++ (List.range 34).map (60 + ·) ++ (List.range 17).map (100 + ·)
+R12 (55), the counter (56), the limbs' words (120 to 153), the cells' (100 to 116), the
+row's counts' (200 to 229). -/
+def keepG : List Nat := [50, 52, 54, 55, 56, 57, 58, 59] ++ (List.range 34).map (120 + ·) ++ (List.range 17).map (100 + ·) ++
+  (List.range 30).map (200 + ·)
 
 /-- The ghosts `keepG` hold `v`'s values. -/
 def GV (v g : Nat → BitVec 64) : Prop := ∀ j ∈ keepG, g j = v j

@@ -65,6 +65,7 @@ def keccakR : DWR keccakT where
   ok := ok_row
   born := ok_bornR
   mRow := mem_row
+  mFld := mem_fld
   rsp := rsp_row
 
 end

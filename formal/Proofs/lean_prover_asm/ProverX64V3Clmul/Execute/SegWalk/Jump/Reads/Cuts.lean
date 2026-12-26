@@ -21,7 +21,7 @@ the count to `64`, `112`, `144(%rsp)`. A fault goes to `ExecError::new(192(%rsp)
 
 The cuts are `RowKit.Cuts`' (`mkCut`): the frame, the segment, `malloc`'s GOT slot, the base
 words; and the program (`88(%rsp)`, ghost 31) for `ExecError::new`. Ghosts 40, 41, 42 the cells
-`ac`, `ad`, `af`; 43, 44, 45 the words `c`, `d`, `f` once stored.
+`ac`, `ad`, `af`; 43, 44, 45 the words `c`, `d`, `f` once stored, 46, 47, 48 their counts.
 
 A fault's path is `ErrCall`'s, from `ErrCall.entry 0 i ret` (the cells' frame alone, no fault stored):
 `ExecError::new` returns to 9958, 9965 (then `jmp .LBB520_1600`) or straight to the error exit
@@ -50,6 +50,11 @@ def dW : Write := ⟨0, 168, 8, .var 44⟩
 /-- `f` at `32(%rsp)`. -/
 def fW : Write := ⟨0, 40, 8, .var 45⟩
 
+/-- The reads' counts at `64(%rsp)`, `112(%rsp)`, `144(%rsp)` (ghosts 46, 47, 48). -/
+def k0W : Write := ⟨0, 72, 4, .var 46⟩
+def k1W : Write := ⟨0, 120, 4, .var 47⟩
+def k2W : Write := ⟨0, 152, 4, .var 48⟩
+
 /-- A cut of the piece. -/
 abbrev cut (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 :=
   mkCut D i [] regs (progW :: ws) (ret := ret)
@@ -61,13 +66,13 @@ def E : Cut2 := cut 4830 [(.rbx, .var 40), (.r12, .var 41), (.r14, .var 42)] [] 
 def R1 : Cut2 := cut 4838 [(.r12, .var 41), (.r14, .var 42)] [] 4850
 
 /-- After the second call, `c` stored; the third returns to `4862`. -/
-def R2 : Cut2 := cut 4850 [(.r14, .var 42)] [cW] 4862
+def R2 : Cut2 := cut 4850 [(.r14, .var 42)] [cW, k0W] 4862
 
 /-- After the third call, `c` and `d` stored. -/
-def R3 : Cut2 := cut 4862 [] [cW, dW]
+def R3 : Cut2 := cut 4862 [] [cW, dW, k0W, k1W]
 
 /-- The row's entry: `c`, `d`, `f` stored. -/
-def X : Cut2 := cut 4868 [] [cW, dW, fW]
+def X : Cut2 := cut 4868 [] [cW, dW, fW, k0W, k1W, k2W]
 
 /-- A read's fault, the jump's target. -/
 def F (i : Nat) : Cut2 := cut i [] []

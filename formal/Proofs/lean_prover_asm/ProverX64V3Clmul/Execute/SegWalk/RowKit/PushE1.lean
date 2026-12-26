@@ -80,7 +80,8 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
   have hr' : rspOf st'.data = r.c.R := by
     rw [leaf_rsp hrs hg hm W.rsp.2.1]; exact BitVec.sub_add_cancel _ _
   let b : PB := ⟨σ1, h1, tb1, st'.data⟩
-  have hb : r.BaseOk b := ⟨hS1, hr', hm.df.trans hdf⟩
+  have hb : r.BaseOk b := ⟨hS1, hr', hm.df.trans hdf, fun s hs ↦ by
+    rw [show r.T.stg = [] from hTr ▸ W.noStg] at hs; cases hs⟩
   have H := Push.init P hb
   obtain ⟨RA, -⟩ := hb.rows P
   have hTa : RowTableAt st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
@@ -106,7 +107,7 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
       (fun q hq ↦ by cases hq) (y := (r.xT.outer.ptr, 24 * r.xT.outer.cap.toNat))
       (List.mem_append_left _ (by
         simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton])) (o := 24 * (r.nR / chunkRows))
-      (by dsimp only; omega) h29) ?_ rfl ⟨b, σ1, r.xT, ⟨hb, H, pre⟩, h29⟩
+      (by dsimp only; omega) h29) ?_ rfl ⟨b, σ1, r.xT, ⟨hb, H, pre, List.prefix_refl _⟩, h29⟩
   -- the aliases: the last chunk's header and its end
   intro q hq
   simp only [hdrCut, mkCut, lastAl, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -160,7 +161,8 @@ theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
   have hb : r.BaseOk b :=
     ⟨⟨hS1.own, SegStep.congr' hS1.step rfl⟩,
       show (st1.data.regs.set64 .rsp r.c.R).get64 .rsp = _ from get64_set64_self _ _ _,
-      hm.df.trans hdf⟩
+      hm.df.trans hdf, fun s hs ↦ by
+    rw [show r.T.stg = [] from hTr ▸ W.noStg] at hs; cases hs⟩
   have H0 : r.Push b σ1 r.ob st1.data := (Push.init P hb).congr rfl
   obtain ⟨RA, -⟩ := hb.rows P
   have hTa : RowTableAt st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht

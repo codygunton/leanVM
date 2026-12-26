@@ -87,12 +87,13 @@ theorem next_piece (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
   have hown : s.mem.seg.own = a.x0.2.2.1.own := (hintsUpTo_grows hup).1.trans pass.own
   -- What both leaves keep: the loop's state, memory, R10 the segment, RSI the next index.
   have common : ∀ {st' : MachineState}, Match env wNext.S0 st'.data →
-      On c s st'.data ∧ Acc c a s [] st'.data ∧ st'.data.dmem = st.data.dmem ∧
+      On c s st'.data ∧ AccR c a s0 s st'.data ∧ st'.data.dmem = st.data.dmem ∧
         reg st'.data .r10 = c.sa ∧ reg st'.data .rsi = BitVec.ofNat 64 (i + 1) := by
     intro st' hm'
     obtain ⟨hon', hstep, -⟩ := hon.leaf hwf hm' hrsp hr15 (lim := [])
       (by simp [writesWithin, hmem]) (by decide)
-    refine ⟨hon', acc.step hon hown hstep, hm'.dmem_eq_ro hwf hmem, ?_, ?_⟩
+    refine ⟨hon', acc.step hon hown hstep
+      (hon.leaf_rows hwf hm' (lim := []) (b := true) (by simp [writesWithin, hmem]) (by decide)) hon' rfl, hm'.dmem_eq_ro hwf hmem, ?_, ?_⟩
     · rw [show reg st'.data .r10 = _ from hm'.regs _ _ hr10]
       have := LoopEnv.env_ptr (m := st.data) (ex := []) (ro := []) (ret := 0) (fixed := c.loopRegs)
         (j := 4) (r := (c.sa, segBytes)) rfl 0

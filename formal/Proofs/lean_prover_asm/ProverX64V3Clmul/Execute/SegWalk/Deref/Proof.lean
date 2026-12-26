@@ -37,11 +37,12 @@ theorem deref_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
       c.rt c.S) (hSp : SpreadSpec c.rt c.S) (hL : LinkSpec c.rt c.S)
     (hpre : OpPre c) (hfr : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode)
     (hfit : CountsFit 3 c.s) (hpc2 : c.pc + 2 < 2 ^ 32) (hrows : c.s.seg.rows 3 < 2 ^ 32)
+    (hcnt : c.cnt < 2 ^ 32)
     (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c plan ks r o1 o2 o3 mode :=
   deref_of_pieces (Read.read_spec hp hE hC.over hC.pend) (A2.a2_spec_of hp hE hpre hF hT hI)
     (A3.a3_spec hp hE hpre) (Write.write_spec_proof hp hI hC.over hG hSp hL)
-    (Bumps.bumps_spec hp hC) hpre hfr hat hfit hpc2 hrows hpc hfp
+    (Bumps.bumps_spec hp hC) hpre hfr hat hfit hpc2 hrows hcnt hpc hfp
 
 end
 

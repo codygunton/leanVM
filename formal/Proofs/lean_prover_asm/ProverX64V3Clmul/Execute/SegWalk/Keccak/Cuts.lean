@@ -4,6 +4,9 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Mid
 public import ProverAsm.Model.Execute.CountBound
+public import ProverAsm.Model.Trace.Counts
+public import ProverAsm.Model.Execute.EmitM
+public import ProverAsm.Model.Segments.SegEmits
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64): the cuts between its pieces
@@ -44,9 +47,10 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Keccak
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (cellAt maxCells keccakOffsets keccakInputOf keccakReadsS
-  keccakWriteS cellBumps Fault)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Execute (keccakFill keccakWriteE cellAt maxCells keccakOffsets keccakInputOf
+  keccakReadsS keccakWriteS cellBumps Fault)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
 open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
@@ -72,6 +76,37 @@ structure FlagsKept (c : OpCtx) (out : Nat) (d : DataMem) : Prop where
   w1320 : WordAt d (c.R + 1320#64) 8 (opWord c 4 4 / 2 ^ 24)
   outW : WordAt d (c.R + 1800#64) 8 out
 
+/-- **The row's 30 counts** at `2112(%rsp)`, a `u32` each: `cs`', zero past them. -/
+def CntsW (c : OpCtx) (d : DataMem) (cs : List Nat) : Prop :=
+  ∀ i < 30, WordAt d (c.R + BitVec.ofNat 64 (2112 + 4 * i)) 4 (cs.getD i 0)
+
+/-- **What the row takes from the reads** on (`w`): their 17 counts, the fill (`1792`). -/
+structure RowW (c : OpCtx) (d : DataMem) (w : List Nat × UInt64) : Prop where
+  len : w.1.length = 17
+  cnts : CntsW c d w.1
+  fill : WordAt d (c.R + 1792#64) 8 w.2.toNat
+
+/-- **What the row holds besides the pc, `fp` and the bytecode count**: the counts, the input's
+fill, the placed write's fills. -/
+structure RowV where
+  cs : List Nat
+  fill : UInt64
+  pl : Vector UInt64 4
+
+/-- **The row's words** `v` in the frame: the counts at `2112`, the fill at `1792`, the placed
+write's fills at `2080`. -/
+structure RowP (c : OpCtx) (d : DataMem) (v : RowV) : Prop where
+  cnts : CntsW c d v.cs
+  fillW : WordAt d (c.R + 1792#64) 8 v.fill.toNat
+  placedW : ∀ i (hi : i < 4), WordAt d (c.R + BitVec.ofNat 64 (2080 + 8 * i)) 8 v.pl[i].toNat
+
+/-- **The fields of `KECCAK`'s row** (`WalkMem.rowFields`): the placed write's fills, the 30 counts,
+the input's fill, the pc, `fp`, the bytecode count `br`. -/
+def kFields (pc fp br : Nat) (v : RowV) : List (Nat × Nat × Nat) :=
+  (List.range 4).map (fun i ↦ (8 * i, 8, (v.pl[i]!).toNat)) ++
+    (List.range 30).map (fun i ↦ (32 + 4 * i, 4, v.cs.getD i 0)) ++
+    [(152, 8, v.fill.toNat), (160, 4, pc), (164, 4, fp), (168, 4, br)]
+
 /-- **25 lanes `a`** at `848(%rsp)`, a `u64` each. -/
 def LanesW (c : OpCtx) (d : DataMem) (a : KeccakState) : Prop :=
   ∀ i (hi : i < 25), WordAt d (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 a[i].toNat
@@ -85,6 +120,8 @@ structure Side (c : OpCtx) : Prop where
   /-- The segment's own cells lie in the pages (`Loop.OpPre.ownPaged`): an own cell's page bounds
   check (`.LBB520_898`, 9665) is dead. -/
   ownPaged : ∀ t, segOwn c.s.seg t = true → t < pageCells * c.n
+  /-- The bytecode count the row takes. -/
+  cntLt : c.cnt < 2 ^ 32
 
 /-! ## Between the pieces -/
 
@@ -138,6 +175,8 @@ structure MidL [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   rowsEq : s.seg.rows = c.s.seg.rows
   align : c.R.toNat % 16 = 0
   segW : WordAt m.dmem c.R 8 c.sa.toNat
+  /-- The rows' bytes are the entry's (they are among the run's own blocks). -/
+  rowsKept : ∀ p, InRegions (rowBlocks c.rs) p → m.dmem.get? p = c.m0.dmem.get? p
 
 /-! ## The cuts -/
 
@@ -152,12 +191,18 @@ structure CellsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (
   w1080 : WordAt m.dmem (c.R + 1080#64) 4 (opWord c 4 4 / 2 ^ 16)
   w1320 : WordAt m.dmem (c.R + 1320#64) 8 (opWord c 4 4 / 2 ^ 24)
   outW : WordAt m.dmem (c.R + 1800#64) 8 out
+  /-- The entry zeroes the row's counts. -/
+  cnts : CntsW c m.dmem []
 
 /-- **After the reads** (directive 5683, `.LBB520_910`), the machine at `s`: the reads' two low
 limbs at `192` (`keccak_input`'s argument), the flags' bytes and `out` (`FlagsKept`). -/
 structure ReadsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (out : Nat)
-    (reads : List (K × K)) (s : SegMem GPow) (m : MachineData) : Prop extends Mid c la hk s m where
+    (reads : List (K × K)) (cs : List Nat) (s : SegMem GPow) (m : MachineData) : Prop
+    extends Mid c la hk s m where
   len : reads.length = 17
+  cntsLen : cs.length = 17
+  /-- The reads' counts, for the row. -/
+  cnts : CntsW c m.dmem cs
   limbs : LimbsAt m.dmem (c.R + 192#64) reads
   flagsW : FlagsKept c out m.dmem
   /-- Room for the write's counts: each cell's count one below `2^32` (the written cells are
@@ -167,10 +212,10 @@ structure ReadsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (
 
 /-- **Around the rounds** (directive 5769 with `a` the input's lanes, 6260 with `a` their
 `keccak_f`), the machine at `s`, `lanes` pushed on `keccak_steps`: `a` at `848`, the flags' bytes
-and `out`. -/
+and `out`, the row's words `w`. -/
 structure Rounds [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
-    (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (s : SegMem GPow) (a : KeccakState)
-    (m : MachineData) : Prop extends MidL c la hk ks lanes s m where
+    (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (w : List Nat × UInt64)
+    (s : SegMem GPow) (a : KeccakState) (m : MachineData) : Prop extends MidL c la hk ks lanes s m where
   lanesW : LanesW c m.dmem a
   /-- `fp`'s word at `64`, as `Mid.fpW`, to the base. -/
   fpW : WordAt m.dmem (c.R + 64#64) 8 c.fp
@@ -178,22 +223,26 @@ structure Rounds [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   /-- Room for the write's counts, as `ReadsDone.fit`, `ReadsDone.nbump`. -/
   fit : ProverX64V3Clmul.Execute.SegWalk.CountsFit 1 s
   nbump : s.seg.nbump + 13 < 2 ^ 8
+  rowW : RowW c m.dmem w
 
 /-- **After the base** (directive 6768, `.LBB520_1096`), `base` the output's base cell in range:
 the rounds' end with the output; RCX `base`, below `MAX_CELLS` (the writes keep it as a `u32`,
 directives 6769 and 7313). -/
 structure BaseDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
-    (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (s : SegMem GPow) (base : Nat)
-    (m : MachineData) : Prop extends Rounds c la hk ks lanes out s (keccakF1600 lanes) m where
+    (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (w : List Nat × UInt64)
+    (s : SegMem GPow) (base : Nat) (m : MachineData) : Prop
+    extends Rounds c la hk ks lanes out w s (keccakF1600 lanes) m where
   rcx : (reg m .rcx).toNat = base
   baseLt : base < maxCells
 
 /-- **At the row** (directive 8143, `.LBB520_1370`), after the write, the machine at `s`: RBX the
-segment. -/
+segment; the row's words `v`. -/
 structure RowPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
-    (ks : Array KeccakState) (lanes : KeccakState) (s : SegMem GPow) (m : MachineData) : Prop
+    (ks : Array KeccakState) (lanes : KeccakState) (v : RowV) (s : SegMem GPow)
+    (m : MachineData) : Prop
     extends MidL c la hk ks lanes s m where
   rbx : reg m .rbx = c.sa
+  rowP : RowP c m.dmem v
 
 /-! ## The pieces' obligations -/
 
@@ -229,7 +278,8 @@ def ReadsSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array K
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 5683) ∧ ∃ reads s,
-          keccakReadsS cells c.s = .ok (reads, s) ∧ ReadsDone c la hk out reads s st.data) ∨
+          keccakReadsS cells c.s = .ok (reads, s) ∧
+          ReadsDone c la hk out reads (readCountsN cells (segCnt c.s)) s st.data) ∨
         (∃ f, keccakReadsS cells c.s = .error f ∧ ErrAtExit k c la hk ks [9637] f st) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 4950)⟩
@@ -238,12 +288,12 @@ def ReadsSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array K
 `848`; or `None` (`{closure#20}`'s `KeccakInput`, 10485). -/
 def InputSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags reads s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    ReadsDone c la hk out reads s m →
+  ∀ mo tail b8 cap out x flags reads cs s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
+    ReadsDone c la hk out reads cs s m →
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 5769) ∧ ∃ lanes, keccakInputOf flags reads = some lanes ∧
-          Rounds c la hk ks lanes out s lanes st.data) ∨
+          Rounds c la hk ks lanes out (cs, (keccakFill flags reads).lane) s lanes st.data) ∨
         (keccakInputOf flags reads = none ∧ ErrAtExit k c la hk ks [10485] .keccakInput st) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 5683)⟩
@@ -251,37 +301,43 @@ def InputSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array K
 /-- **The rounds** (5769 to 6260): `keccak_f` of the lanes at `848`, in place. -/
 def RoundsSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes s m, Pre c mo tail b8 cap out x flags la hk ks →
-    Rounds c la hk ks lanes out s lanes m →
+  ∀ mo tail b8 cap out x flags lanes w s m, Pre c mo tail b8 cap out x flags la hk ks →
+    Rounds c la hk ks lanes out w s lanes m →
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = Host.addrOf (k + 6260) ∧
-        Rounds c la hk ks lanes out s (keccakF1600 lanes) st.data)
+        Rounds c la hk ks lanes out w s (keccakF1600 lanes) st.data)
       ⟨m, Host.addrOf (k + 5769)⟩
 
 /-- **The base** (6260 to 6768): `fp + out` in range, or `OutOfMemory` (10506). -/
 def BaseSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    Rounds c la hk ks lanes out s (keccakF1600 lanes) m →
+  ∀ mo tail b8 cap out x flags lanes w s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
+    Rounds c la hk ks lanes out w s (keccakF1600 lanes) m →
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 6768) ∧ ∃ base, cellAt c.fp out = .ok base ∧
-          BaseDone c la hk ks lanes out s base st.data) ∨
+          BaseDone c la hk ks lanes out w s base st.data) ∨
         (∃ f, cellAt c.fp out = .error f ∧ ErrAtExit k c la hk ks [10506] f st) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 6260)⟩
 
+/-- The cells a write writes. -/
+def outsOf (base : Nat) (flags : KeccakFlags) : List Nat :=
+  (List.range flags.written).map (base + ·)
+
 /-- **A write** from 6768 to the row (8143), its error exits `exits`, for the flags `flags` with
-`place` (`none` the unplaced, `some _` the placed): `keccakWriteS` of the output at the base. -/
+`place` (`none` the unplaced, `some _` the placed): `keccakWriteS` of the output at the base, with the
+placed fills its row holds (`keccakWriteE`); the row's counts the reads' then the written cells'. -/
 def WriteSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (place : Bool) (exits : List Nat) : Prop :=
-  ∀ mo tail b8 cap out x flags lanes s base m, flags.place.isSome = place →
+  ∀ mo tail b8 cap out x flags lanes w s base m, flags.place.isSome = place →
     Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    BaseDone c la hk ks lanes out s base m →
+    BaseDone c la hk ks lanes out w s base m →
     Eventually (step1 Host.exe)
       (fun st ↦
-        (st.pc = Host.addrOf (k + 8143) ∧ ∃ s',
-          keccakWriteS base flags (keccakF1600 lanes) s = .ok ((), s') ∧
-          RowPre c la hk ks lanes s' st.data) ∨
+        (st.pc = Host.addrOf (k + 8143) ∧ ∃ pl s',
+          keccakWriteE base flags (keccakF1600 lanes) s = .ok (pl, s') ∧
+          RowPre c la hk ks lanes ⟨w.1 ++ readCountsN (outsOf base flags) (segCnt s), w.2, pl⟩
+            s' st.data) ∨
         (∃ f, keccakWriteS base flags (keccakF1600 lanes) s = .error f ∧
           ErrAtExit k c la hk ks exits f st) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 6768)⟩
@@ -298,15 +354,16 @@ abbrev PlacedSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) : Prop :=
   WriteSpec k c la hk ks true [10534, 10562]
 
-/-- **The row** (8143 to 9534): `Machine::row(5)`, the `Krow` pushed to table `5`, the pc
-advanced. -/
+/-- **The row** (8143 to 9534): `Machine::row(5)`, the `Krow` pushed to table `5`, its
+fields the row's words `v` (`kFields`), the pc advanced. -/
 def RowSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    RowPre c la hk ks lanes s m →
+  ∀ mo tail b8 cap out x flags lanes v s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
+    RowPre c la hk ks lanes v s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
-          Next c (fw c) la hk ks (ks.push lanes) (s.row 5) (c.pc + 1) c.fp st.data) ∨
+          Next c (fw c) la hk ks (ks.push lanes) (s.row 5) (c.pc + 1) c.fp
+            (kFields c.pc c.fp c.cnt v) st.data) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 8143)⟩
 
