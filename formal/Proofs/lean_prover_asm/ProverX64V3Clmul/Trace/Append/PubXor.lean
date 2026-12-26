@@ -53,10 +53,11 @@ end
 /-- **`XOR`'s call of `__tls_get_addr`'s effect**, from the job's memory `d0` (the runtime at `σ`)
 to the memory after the call `d2` (at `σ'`): the live blocks unchanged, the runtime owning only what
 it owned and bytes unmapped in `d0`, data memory kept, and changed only in the frame's words, the
-futex wake's stack, the runtime's memory and bytes unmapped in `d0`. -/
+futex wake's stack, the runtime's memory and bytes unmapped in `d0`; the threads the same. -/
 def XCall (F : BitVec 64) (Sw : Nat) (σ σ' : RtState) (d0 d2 : DataMem) : Prop :=
   σ'.live = σ.live ∧ (∀ q, σ'.own q → σ.own q ∨ (d0.get? q).isNone) ∧ Kept d0 d2 ∧
-    SameOutside d0 d2 (fun q ↦ frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (d0.get? q).isNone)
+    SameOutside d0 d2 (fun q ↦ frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (d0.get? q).isNone) ∧
+    SameThreads σ σ'
 
 theorem inLive_congr {σ σ' : RtState} (h : σ'.live = σ.live) {q : BitVec 64} : InLive σ' q ↔ InLive σ q := by
   unfold InLive; rw [h]
@@ -81,7 +82,7 @@ theorem XCall.keepLive [Kraken.Labels] {rt : Runtime} {S Sw : Nat} {m0 : Machine
     {K : BitVec 64 → Prop} {hb : BitVec 64} {σ σ' : RtState} {d0 d2 : DataMem}
     (hr : RsRt rt S m0 F K hb σ d0) (hF : FrameFit S F) (hsw : Sw ≤ S) (hx : XCall F Sw σ σ' d0 d2)
     {q : BitVec 64} (hl : InLive σ q) (hnl : ¬ low F S q) : d2.get? q = d0.get? q ∧ InLive σ' q :=
-  ⟨hx.2.2.2 q fun h ↦ by
+  ⟨hx.2.2.2.1 q fun h ↦ by
     rcases h with h | h | h | h
     · exact hnl (frameW_low hF h)
     · exact hnl (wakeSt_low hF hsw h)
@@ -111,7 +112,7 @@ theorem RsRt.tls [Kraken.Labels] {rt : Runtime} {S Sw : Nat} {m0 : MachineData} 
     (hp : RtPost rt Sw σ σ' (fun _ ↦ False) m m') (hlive : σ'.live = σ.live) :
     RsRt rt S m0 F K hb σ' m'.dmem ∧ Kept m.dmem m'.dmem ∧
       SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ wakeSt F Sw q ∨ (m.dmem.get? q).isNone) := by
-  obtain ⟨hsv, hinv', hla', hso, hown', hgs'⟩ := hp
+  obtain ⟨hsv, hinv', hla', hso, hown', hgs', -⟩ := hp
   have hF := hy.frame
   have hso' : SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ wakeSt F Sw q ∨ (m.dmem.get? q).isNone) :=
     fun q hq ↦ hso q fun h ↦ by
@@ -299,7 +300,7 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
     · have := hk01 q (by rw [e]; rfl)
       exact absurd h (isSome_not_isNone this)
   have hxc : XCall F Sw σ σ' d0 d2 := by
-    refine ⟨hlive, fun q hq ↦ ?_, fun q hq ↦ hk12 q (hk01 q hq), fun q hq ↦ ?_⟩
+    refine ⟨hlive, fun q hq ↦ ?_, fun q hq ↦ hk12 q (hk01 q hq), fun q hq ↦ ?_, hpost.2.2.2.2.2.2⟩
     · rcases hpost.2.2.2.2.1 q hq with h | h | h
       · exact .inl h
       · exact .inr (hnone q h)

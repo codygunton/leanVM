@@ -608,7 +608,7 @@ theorem kb319_spec (hfree : FreeSpec rt S) {kb : Nat} (hp : Placed kecBSeg kb)
         show st.data.dmem.get? (gotAddr "free" + BitVec.ofNat 64 (0 + i)) =
           some (byteOf (Kraken.label! "free").toBitVec i)
         rw [Nat.zero_add]
-        exact got_bytes hf.2.2.2.2.2 i hi
+        exact got_bytes hf.2.2.2.2.2.1 i hi
     · show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
       rw [hat.rsp, fb_add8]
     · show (Kraken.Labels.label! "free@GOTPCREL").toBitVec = gotAddr "free" + BitVec.ofInt 64 0
