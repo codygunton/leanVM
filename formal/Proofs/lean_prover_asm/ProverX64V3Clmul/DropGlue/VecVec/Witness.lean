@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.DropGlue.Contract
 public import ProverX64V3Clmul.Shim.Drop.Run
 public import ProverAsm.Runtime.LibcWitness.Together
+public import ProverAsm.Runtime.LibcWitness.States
 public import ProverAsm.Heavy
 
 /-!
