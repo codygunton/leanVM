@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.Epilogue
 public import ProverX64V3Clmul.Trace.Append.RowsStep
 public import ProverX64V3Clmul.Trace.Append.Contract
 public import ProverX64V3Clmul.Trace.Append.DLink
-public import ProverX64V3Clmul.Trace.Append.DLinkEnd
+public import ProverX64V3Clmul.Trace.Append.JoinDrain
 public import ProverAsm.Model.Trace.Trace
 public import ProverAsm.Heavy
 
@@ -273,10 +273,12 @@ theorem chain_spec (hcode : Placed code K0)
   have hl0 := hpre.link0 hk hso hsv hw hlast
   obtain ⟨hmap0, hgs0⟩ := hpre.pro_end hk hso
   obtain ⟨hT0, ha0⟩ := hpre.todo0 hl0 hso
+  have harr0 : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → m0.dmem.get? q = st1.data.dmem.get? q :=
+    fun h2 q hq ↦ (hso q (hpre.k_off (hpre.pool_kd h2 .xor (.inl ⟨h2, .inr (.inl hq)⟩))).1).symm
   refine stop_bind (P := BJoinA .xor K0 rt S A m0) (Eventually.bind
     (xor_dispatch hcode hgrow hmal hres hwake htls hplt (hpre.thyp .xor)
     (hpre.rtab .xor) (hpre.job .xor) (hpre.pub .xor) (fun _ hq ↦ hpre.kp0 .xor hq) hpre.xtls hcut) fun st2 h2 ↦
-      (hJoinX hpre _ st2 hl0 hmap0 hgs0 hT0 h2).mono fun _ h3 ↦
+      (hJoinX hpre _ st2 hl0 harr0 hmap0 hgs0 hT0 h2).mono fun _ h3 ↦
         h3.imp_left fun h3 ↦ ⟨A.σ0, st1.data.dmem, ha0, hT0, h3⟩)
     fun st2 h2 ↦ ?_
   refine stop_bind (step (tb := .xor) (by decide) mul_dispatch st2 h2) fun st3 h3 ↦ ?_
@@ -285,7 +287,7 @@ theorem chain_spec (hcode : Placed code K0)
   refine stop_bind (step (tb := .deref) (by decide) jump_dispatch st5 h5) fun st6 h6 ↦ ?_
   exact step (tb := .jump) (by decide) kec_dispatch st6 h6
 
-/-- **`RowSet::append` meets its contract** (`RowSetAppendSpec`), under the runtime's contracts the
+/-- **`RowSet::append`'s run** (`RowSetAppendRun`), under the runtime's contracts the
 dispatches call (`grow_one`, `malloc`, `do_reserve_and_handle`, the futex wake, `__tls_get_addr`,
 `free`, `drain`) and each table's trampoline's (`TblJob`): `chain_spec` to the `KECCAK` table's join,
 each dispatch's end to its join's end by `hjoinX_spec` and `hjoin_spec`, then the epilogue
@@ -297,7 +299,7 @@ theorem append_spec (hcode : Placed code K0)
     {tbk cell : BitVec 64} {off : Nat} (htls : TlsGetAddrSpec rt Sw tbk) (hplt : PltJmp "__tls_get_addr")
     (hfree : FreeSpec rt S) (hdr : DrainSpecRaceFree rt Sd cell off)
     (hjob : ∀ A : AGhost, A.tbk = tbk → ∀ tb, TblJob rt Sd A tb) :
-    RowSetAppendSpec rt S Sw Sd tbk cell off := by
+    RowSetAppendRun rt S Sw Sd tbk cell off := by
   intro A hA hcell hoff m0 hpre
   have hd : DrainSpecRaceFree rt Sd A.cell A.off := by
     rw [hcell, hoff]
@@ -312,8 +314,8 @@ theorem append_spec (hcode : Placed code K0)
   obtain ⟨hsv, hup, hFn, hrsp0⟩ := tail_hyps hpre hXF hb7 hl7 fun q h ↦ (hW7 q h).1
   refine (epilogue_spec hfree hcode hH7 hb7 hpc7 hrsp0 hsv hup hFn).mono
     fun st8 ⟨h1, h2, h4, h5, hmem, σ', hfr, hlive⟩ ↦ .inl ⟨h1, h2, ?_⟩
-  obtain ⟨hkd, hsc, hsm, hos, hlk⟩ :=
-    run_step hpre hXF hb7 hl7 (fun q h ↦ (hW7 q h).2.2) hWm7 hFr7 hfr hlive
+  obtain ⟨hkd, hsc, hsm, hos, hlk, hX⟩ :=
+    run_step hpre hXF hb7 hl7 (fun q h ↦ (hW7 q h).2.2) (fun q h ↦ (hW7 q h).2.1.2) hWm7 hFr7 hfr hlive
   have happ := (hpre.appended_step hH7 hXF hXsf hXtls hb7 hl7 (fun q h ↦ (hW7 q h).2.2) hs7 hr7 ht7 haL hTL
     hfr hlive hmem).1
   have hfresh : ∀ q, A.FreshN (Tbl.kec.idx + 1) m0 q →
@@ -323,15 +325,18 @@ theorem append_spec (hcode : Placed code K0)
     · exact .inr (.inl h)
     · exact .inr (.inr (.inr (.inr ⟨h2, i, hi, .inr h⟩)))
     · exact .inr (.inr (.inl ⟨t, .inr (.inl h)⟩))
-  have hlines : ∃ lines', 2 ≤ A.T → TlsScratch σ' A.T A.tbs A.off lines' st8.data.dmem := by
+  have hlines : ∃ lines', (2 ≤ A.T → TlsScratch σ' A.T A.tbs A.off lines' st8.data.dmem) ∧
+      (2 ≤ A.T → ∀ i < A.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+        A.FreshN (Tbl.kec.idx + 1) m0 q) := by
     by_cases h2 : 2 ≤ A.T
-    · obtain ⟨lines, hts, -⟩ := hsc h2
-      exact ⟨lines, fun _ ↦ hts⟩
-    · exact ⟨A.lines0, fun h ↦ absurd h h2⟩
-  obtain ⟨lines', hts⟩ := hlines
-  refine ⟨⟨h4, hkd⟩, h5, σ', lines', ⟨⟨h4, hkd⟩, hfr.2.1, hfr.2.2.1, fun q hq ↦ ?_, fun q ho ↦ ?_,
-    hfr.2.2.2.2.2⟩, hos, hts, hlk,
-    fun b hb hn q hq ↦ hl7.liveNew b (X7.mem_of_liveAfter (hlive ▸ hb)) hn q hq, happ⟩
+    · obtain ⟨lines, hts, -, hln⟩ := hsc h2
+      exact ⟨lines, fun _ ↦ hts, fun _ ↦ hln⟩
+    · exact ⟨A.lines0, fun h ↦ absurd h h2, fun h ↦ absurd h h2⟩
+  obtain ⟨lines', hts, hln⟩ := hlines
+  refine ⟨SavedRel.of h4 (Kept.toRel hkd), h5, σ', lines', ⟨⟨h4, hkd⟩, hfr.2.1, hfr.2.2.1, fun q hq ↦ ?_, fun q ho ↦ ?_,
+    hfr.2.2.2.2.2.1, ⟨hfr.threads.1.trans hl7.thr.1, hfr.threads.2.trans hl7.thr.2⟩⟩, hos, hts, hlk,
+    fun b hb hn q hq ↦ hl7.liveNew b (X7.mem_of_liveAfter (hlive ▸ hb)) hn q hq, happ,
+    fun h2 ↦ hpre.pool_move h2 hl7 hfr.1 (hX h2) hsm, hln⟩
   · by_cases hit : InRange A.it 1 q
     · rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hit, hpre.it0, ← hXtls]
       exact hmem.tls

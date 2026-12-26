@@ -128,7 +128,8 @@ as at the entry `m0`, not the runtime's and apart from the block; `m0`'s data me
 `Z` in no live block; the blocks `B` live. Against the runtime at the entry `σL` (its live blocks
 apart and mapped at `m0`): its live blocks still live; the runtime owning only bytes it owned at the
 entry or that were unmapped (fresh bytes), a block live since and the tasks' block made of such
-bytes (the loop's blocks are `grow_one`'s). Against the memory `dS` at the loop's start: memory
+bytes (the loop's blocks are `grow_one`'s); the threads as at the entry. Against the memory
+`dS` at the loop's start: memory
 changed only in the frame and the stack below it (`low`), the runtime's bytes at the entry and the
 unmapped. -/
 structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS : DataMem) (F : BitVec 64)
@@ -147,6 +148,7 @@ structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (σL : RtState) (dS
   liveL : ∀ b ∈ σL.live, b ∈ σ.live
   ownL : ∀ q, σ.own q → σL.own q ∨ (m0.dmem.get? q).isNone
   growL : ∀ b ∈ σ.live, b ∉ σL.live → ∀ q, InRange b.1 b.2 q → σL.own q ∨ (m0.dmem.get? q).isNone
+  thr : SameThreads σL σ
   freshT : ∀ q, InRegions (h.block 32) q → σL.own q ∨ (m0.dmem.get? q).isNone
   same : SameOutside dS d (fun q ↦ low F S q ∨ σL.own q ∨ (m0.dmem.get? q).isNone)
 
@@ -308,13 +310,14 @@ theorem LoopRt.of_agree [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineDa
     (hgot : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 176)) (hKl : ∀ q, K q → ¬ low F S q)
     (hag : ∀ q, ¬ low F S q → ¬ InRegions (h.block 32) q → d'.get? q = d.get? q) :
     LoopRt rt S m0 σL dS F K Z B σ h d' := by
-  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hkept, hll, hzl, hbl, hlaL, hlL, hoL, hgL, hfT, hsm⟩ := hl
+  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hkept, hll, hzl, hbl, hlaL, hlL, hoL, hgL, hth, hfT, hsm⟩ := hl
   have hown : ∀ q, σ.own q → d'.get? q = d.get? q := fun q hq ↦
     hag q (fun hq' ↦ (hlow q hq').2.1 hq) fun hb ↦ by
       obtain ⟨b, hb', hin⟩ := hb
       exact not_own_of_live hla (hlive b hb').1 hin hq
   refine ⟨⟨rt.inv_frame σ d d' hinv hown, ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, ⟨fun l hl ↦ ?_, hgs.2⟩⟩,
-    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq), hll, hzl, hbl, hlaL, hlL, hoL, hgL, hfT,
+    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq), hll, hzl, hbl,
+    hlaL, hlL, hoL, hgL, hth, hfT,
     fun q hq ↦ (hag q (fun h ↦ hq (.inl h)) fun hb ↦ hq (.inr (hfT q hb))).trans (hsm q hq)⟩
   · obtain ⟨h1, h2, h3⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3⟩
@@ -1594,7 +1597,8 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
     · exact isSome_not_isNone hm h1
   refine ⟨σ', h', ⟨⟨hinv, hla, hgs.1⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hkept q (hl.kept q hq), fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_, hl.laL,
-    fun b hb ↦ ?_, fun q ho ↦ ?_, fun b hb hbL q hq ↦ ?_, hfresh', fun q hq ↦ (hso q fun hw ↦ ?_).trans
+    fun b hb ↦ ?_, fun q ho ↦ ?_, fun b hb hbL q hq ↦ ?_, ⟨hgs.2.1.trans hl.thr.1, hgs.2.2.trans hl.thr.2⟩, hfresh',
+    fun q hq ↦ (hso q fun hw ↦ ?_).trans
       (hl.same q hq)⟩, hraw, hP, ?_, ?_,
     ⟨hsr, hkept⟩, hdf⟩
   · obtain ⟨h1, h2, h3⟩ := hl.lowOk q hq

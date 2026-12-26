@@ -60,7 +60,7 @@ theorem krd_not_low (tb : Tbl) {q : BitVec 64} (hq : A.Krd tb q) : ¬ low A.F S 
 /-- The pool's memory is off the frame and the stack below it. -/
 theorem pool_not_low (hT : 2 ≤ A.T) {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
     ¬ low A.F S q :=
-  (hpre.thyp .xor).keepLow q (hpre.pool_kd hT .xor hq)
+  fun h ↦ hpre.x_frame hT (.inl hq) (.inl h)
 
 /-- **`GLOBAL_PANIC_COUNT` is apart from the frame**: the statics are bytes the resize keeps. -/
 theorem frameG : Apart (A.F - 8#64) 176 (addrOf globalPanicCountLabel) 8 :=
@@ -109,48 +109,38 @@ theorem dpool (hT : 2 ≤ A.T) {σd : RtState} {d : DataMem}
   · exact apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
       hpool.not_statics ⟨hT, .inl hin⟩ (.inr (.inr (inRange_off0 hi (by decide))))
 
-/-- **A `Pool` byte is none of the bytes a join's end keeps**, two threads at least, for table
-`tb`'s step context `X` (the frame `A.F`, the `RowSet` `A.sf`, the table's header, `IN_TASK` at `A.it`)
-whose chunks' `Vec`s hold no byte of the pool's memory: not a word the step reads (`BCtx.R`), no
-table's footprint, not the saved registers' words, the parts' end or count, the workers' array or the
-statics. -/
+/-- **What the pool's threads may write is none of the bytes a join's end keeps**, two threads at least, for
+table `tb`'s step context `X` (the frame `A.F`, the `RowSet` `A.sf`, the table's header, `IN_TASK` at `A.it`)
+whose chunks' `Vec`s hold no such byte: not a word the step reads (`BCtx.R`), no
+table's footprint, not the saved registers' words, the parts' end or count, or the statics. -/
 theorem pool_off_keep (tb : Tbl) (hT : 2 ≤ A.T) {X : BCtx} (hXF : X.F = A.F) (hXsf : X.sf = A.sf)
     (hXH : X.H = tb.H) (hXt : X.tls = A.it)
-    (hcpN : ∀ q, InRange X.cp (24 * X.C) q → ¬ PoolMem A.p A.wp A.T m0.dmem q)
-    {q : BitVec 64} (hq : InRange A.p poolBytes q) :
+    (hcpN : ∀ q, InRange X.cp (24 * X.C) q → ¬ A.PoolX m0.dmem q)
+    {q : BitVec 64} (hq : A.PoolX m0.dmem q) :
     ¬ X.R q ∧ (∀ t, ¬ (A.g t).FP q) ∧ ¬ upper A.F q ∧ ¬ InRange (slot A.F 128) 8 q ∧
-      ¬ InRange (slot A.F 152) 8 q ∧ ¬ InRange A.wp (workerBytes * A.T) q ∧ ¬ Statics q := by
-  have hpool := hpre.pool hT
-  have hnl := hpre.pool_not_low hT ⟨hT, .inl hq⟩
+      ¬ InRange (slot A.F 152) 8 q ∧ ¬ Statics q := by
   have hF := (hpre.thyp tb).frame
-  -- A frame word below `F + 168` is off the `Pool`: it is low.
+  -- A frame word below `F + 168` is low.
   have hslot : ∀ o, o + 8 ≤ 168 → ¬ InRange (slot A.F o) 8 q := fun o ho h ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
-    exact hnl (hF.slot_low (by omega))
-  -- A byte of the table's header is a footprint byte, off the pool's memory.
+    exact hpre.x_frame hT hq (.inl (hF.slot_low (by omega)))
+  -- A byte of the table's header is a footprint byte.
   have hhdr : ∀ o n, o + n ≤ 32 → ¬ InRange (A.sf + BitVec.ofNat 64 (tb.H + o)) n q := fun o n hon h ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
-    refine hpre.fpPool hT tb _ (hpre.fpHdr tb _ ?_) ⟨hT, .inl hq⟩
+    refine hpre.fpPool hT tb _ (hpre.fpHdr tb _ ?_) hq
     rw [add_ofNat_add_ofNat, show tb.H + o + j = tb.H + (o + j) by omega, ← add_ofNat_add_ofNat]
     exact inRange_off0 (by omega) (by decide)
-  refine ⟨?_, fun t ht ↦ hpre.fpPool hT t q ht ⟨hT, .inl hq⟩, fun hu ↦ ?_, hslot 128 (by omega),
-    hslot 152 (by omega), fun hw ↦ not_inRange_of_apart hpool.workers (PoolAt.bytes hpool.pool).2
-      (PoolAt.array hpool.pool).2 hw hq, hpool.not_statics ⟨hT, .inl hq⟩⟩
-  · intro h
-    unfold BCtx.R at h
-    rcases h with ⟨o, ho, h⟩ | h | h | h | h
-    · rw [hXF] at h
-      simp only [bSlots, List.mem_cons, List.not_mem_nil, or_false] at ho
-      exact hslot o (by omega) h
-    · rw [BCtx.r1, hXsf, hXH] at h; exact hhdr 8 24 (by omega) h
-    · rw [BCtx.lenA, hXsf, hXH] at h; exact hhdr 24 8 (by omega) h
-    · have e : q = A.it := hXt ▸ eq_of_inRange_one h
-      subst e
-      exact hpool.itApart ⟨hT, .inl hq⟩
-    · exact hcpN q h ⟨hT, .inl hq⟩
-  · obtain ⟨eF, hFn, -, -⟩ := hpre.pro.nums
-    have := upper_nums hFn hu
-    exact (hpre.k_off (hpre.pool_kd hT tb ⟨hT, .inl hq⟩)).1 ((Runtime.inRange_iff (by omega)).mpr (by omega))
+  refine ⟨fun h ↦ ?_, fun t ht ↦ hpre.fpPool hT t q ht hq, fun hu ↦ hpre.x_frame hT hq (.inr hu),
+    hslot 128 (by omega), hslot 152 (by omega), fun h ↦ hpre.x_pub hT hq (.inl h)⟩
+  unfold BCtx.R at h
+  rcases h with ⟨o, ho, h⟩ | h | h | h | h
+  · rw [hXF] at h
+    simp only [bSlots, List.mem_cons, List.not_mem_nil, or_false] at ho
+    exact hslot o (by omega) h
+  · rw [BCtx.r1, hXsf, hXH] at h; exact hhdr 8 24 (by omega) h
+  · rw [BCtx.lenA, hXsf, hXH] at h; exact hhdr 24 8 (by omega) h
+  · rw [hXt] at h; exact hpre.x_it hT hq h
+  · exact hcpN q h hq
 
 end AppendPre
 
@@ -177,7 +167,7 @@ theorem pool_ds (tb : Tbl) (hT : 2 ≤ A.T) {mE : MachineData} {σL : RtState} {
     {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dC d : DataMem}
     (hds : DState tb rt S mE σL dS A.F (A.Kd tb) (A.Zd tb) (A.Krd tb) (A.Bd tb) (A.g tb).Q
       (A.g tb).start tls A.sf (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0 σT hv dT σ hc cp dp dC d)
-    {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
+    {q : BitVec 64} (hq : A.PoolR m0.dmem q) :
     InLive σL q ∧ ¬ InRegions ((A.g tb).hc0.block 24) q ∧ dT.get? q = mE.dmem.get? q ∧
       InLive σ q ∧ ¬ InRegions (hc.block 24) q ∧ dC.get? q = dT.get? q := by
   obtain ⟨b, hb, hin, hn⟩ := hpre.pool_live hT hl hq

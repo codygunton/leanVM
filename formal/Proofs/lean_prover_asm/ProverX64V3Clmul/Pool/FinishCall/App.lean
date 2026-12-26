@@ -504,7 +504,8 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     (hpass : Passed R S it T σ tbs off lines fx L tot seg P d m2)
     (hrt2 : RtAt rt σ2 m2) (htls2 : TlsScratch σ2 T tbs off l2 m2)
     (hpool2 : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T m2 ∧
-      ∀ q, InRange wp (workerBytes * T) q → m2.get? q = d.get? q)
+      (∀ q, InRange wp (workerBytes * T) q → m2.get? q = d.get? q) ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt m2 (p + BitVec.ofNat 64 poolEntry) 8 v)
     (hbl : L ≠ 0 → (b, 8 * L) ∈ σ2.live ∧ ∀ i < 8 * L, RtMem σ T lines d (b + BitVec.ofNat 64 i))
     (hbline : L ≠ 0 → ∀ i < T, (b, 8 * L) ≠ lineBlock (l2 i))
     {d1 : DataMem} (hk1 : Kept m2 d1) (hs1 : SameOutside m2 d1 (InRange it 1)) (hz1 : WordAt d1 it 1 0)
@@ -678,23 +679,27 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
   have poolArr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = d.get? q := fun hT q hq ↦ by
     obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q ⟨hT, .inr (.inl hq)⟩
     rw [unch hm (not_rtMem ho hm) hst hsv hstk, hs1 _ hi]
-    exact (hpool2 hT p wp (hpp hT).1).2 q hq
+    exact (hpool2 hT p wp (hpp hT).1).2.1 q hq
   have poolIff : 2 ≤ T → ∀ q, PoolMem p wp T m1.dmem q ↔ PoolMem p wp T d q := fun hT ↦
     poolMem_congr (poolArr hT)
   have statM1 : ∀ {q}, Statics q → m1.dmem.get? q = m2.get? q := fun hq ↦ by
     have hc' := rd (.inr (.inr (.inr (.inr (.inl hq)))))
     rw [calm1 hc', keep _ hc'.1]
   have poolAt1 : 2 ≤ T → PoolAt p wp T m1.dmem := fun hT ↦ by
-    obtain ⟨hpa2, harr2⟩ := hpool2 hT p wp (hpp hT).1
+    obtain ⟨hpa2, harr2, -⟩ := hpool2 hT p wp (hpp hT).1
     refine Trace.Append.PoolAt.of_agree hpa2 hk21 (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun q hq ↦ statM1 hq
     · obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q ⟨hT, .inl hq⟩
       rw [unch hm (not_rtMem ho hm) hst hsv hstk, hs1 _ hi]
     · rw [poolArr hT q hq, harr2 q hq]
+  have poolShut1 : 2 ≤ T → ∃ v, entryClosed ≤ v ∧ WordAt m1.dmem (p + BitVec.ofNat 64 poolEntry) 8 v := fun hT ↦
+    Trace.Append.closed_of_agree (hpool2 hT p wp (hpp hT).1).2.2 fun q hq ↦ by
+      obtain ⟨hm, ho, hst, hsv, hstk, hi⟩ := poolSt hT q ⟨hT, .inl hq⟩
+      rw [unch hm (not_rtMem ho hm) hst hsv hstk, hs1 _ hi]
   -- The workers' cells.
   have cellSt : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
       (d.get? q).isSome ∧ ¬ RtMem σ T lines d q ∧ ¬ InRegions (h0.block 200) q ∧ ¬ InRange sv 24 q ∧
         ¬ stk R S q ∧ ¬ InRange it 1 q := fun i hi q hq ↦ by
-    obtain ⟨hsc, hl0, hdis, hown⟩ := hf.tls i hi
+    obtain ⟨hsc, hl0, hdis, hown, -⟩ := hf.tls i hi
     have hm : (d.get? q).isSome := by
       have := hsc.2.2.2.2.2.2.2.2.1 _ hq
       rwa [addr_of_sub'] at this
@@ -716,12 +721,36 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       m1.dmem.get? q = m2.get? q := fun i hi q hq ↦ by
     obtain ⟨hm, hr, hst, hsv, hstk, hit⟩ := cellSt i hi q hq
     rw [unch hm hr hst hsv hstk, hs1 _ hit]
+  -- The threads' words: in no live block, so neither in a line nor in `steps`' block.
+  have thrSt : ∀ i < T, ∀ q, ThreadWord tbs i q →
+      (d.get? q).isSome ∧ ¬ RtMem σ T lines d q ∧ ¬ InRegions (h0.block 200) q := fun i hi q hq ↦ by
+    obtain ⟨-, -, -, -, -, hth, hnl⟩ := hf.tls i hi
+    obtain ⟨hm, ho, -⟩ := hth q hq
+    refine ⟨hm, ?_, fun ⟨sb, hsb, hin⟩ ↦ hnl q (.inr hq) sb (hstepsL sb hsb) hin⟩
+    rintro (ho' | hu | ⟨j, hj, hline⟩)
+    · exact ho ho'
+    · rw [Option.isNone_iff_eq_none.mp hu] at hm; exact absurd hm (by simp)
+    · have hpos : 0 < (lines j).2 := by
+        rcases Nat.eq_zero_or_pos (lines j).2 with h0' | h0'
+        · simp [InRange, lineBlock, h0'] at hline
+        · exact h0'
+      exact hnl q (.inr hq) _ ((hf.tls j hj).2.1 hpos) hline
   have tls1 : TlsScratch σ' T tbs off l2 m1.dmem := fun i hi ↦ by
-    obtain ⟨hsc, hl0, hdis, hown⟩ := htls2 i hi
-    refine ⟨Trace.Append.ScratchAt.of_agree hsc hk21 (cellM1 i hi), fun hpos ↦ ?_, hdis, fun q hq ↦ ?_⟩
+    obtain ⟨hsc, hl0, hdis, hown, htb, hth, -⟩ := htls2 i hi
+    have hnl : ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q ∨ ThreadWord tbs i q → ¬ InLive σ q :=
+      fun q hq ⟨bb, hb, hin⟩ ↦ (hf.tls i hi).2.2.2.2.2.2 q hq bb hb hin
+    refine ⟨Trace.Append.ScratchAt.of_agree hsc hk21 (cellM1 i hi), fun hpos ↦ ?_, hdis, fun q hq ↦ ?_,
+      (congrFun hs.thr.1 i).trans htb, fun q hq ↦ ?_, fun q hq bb hb hin ↦ ?_⟩
     · exact hs.live _ (hl0 hpos) (lineNotSteps i hi hpos)
     · obtain ⟨hm, hr, hst, -⟩ := cellSt i hi q hq
       exact ⟨notOwn' (nb hm hr hst), (hown q hq).2⟩
+    · obtain ⟨hm, hr, hst⟩ := thrSt i hi q hq
+      exact ⟨hk21 q (hth q hq).1, notOwn' (nb hm hr hst), (hth q hq).2.2⟩
+    · rcases hq with hq | hq
+      · obtain ⟨hm, hr, hst, -⟩ := cellSt i hi q hq
+        exact notLive' hr (hnl q (.inl hq)) (nb hm hr hst) ⟨bb, hb, hin⟩
+      · obtain ⟨hm, hr, hst⟩ := thrSt i hi q hq
+        exact notLive' hr (hnl q (.inr hq)) (nb hm hr hst) ⟨bb, hb, hin⟩
   -- `IN_TASK`.
   have itm : (d.get? it).isSome := by have := hc.itm 0 (by decide); rwa [BitVec.add_zero] at this
   have itOff : OffRt σ T tbs off lines it := hc.rtOff _ (.inr (.inl (inRange_self1 _)))
@@ -936,9 +965,9 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
       xtlsOff := wk (fun i hi ↦ rd (.inr (.inr (.inr (.inl (inRange_word (o := 8) (by decide) (by omega)))))))
         ha.xtlsOff
       pool := fun hT ↦ by
-        have := PoolPre.of_pool (hpp hT).1.pre (poolAt1 hT) (poolArr hT) fun q hq ↦ by
+        have := PoolPre.of_pool (hpp hT).1.pre (poolAt1 hT) (poolArr hT) (fun q hq ↦ by
           obtain ⟨hm, ho, hst, -⟩ := poolSt hT q hq
-          exact notOwn' (nb hm (not_rtMem ho hm) hst)
+          exact notOwn' (nb hm (not_rtMem ho hm) hst)) (poolShut1 hT)
         rwa [ha.itTbk] at this
       poolBlk := fun hT q hq ↦ by
         have hq' := (poolIff hT q).mp hq

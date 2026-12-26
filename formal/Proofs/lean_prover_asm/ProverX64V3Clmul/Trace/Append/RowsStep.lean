@@ -94,7 +94,7 @@ theorem TabHdr.of_agree {tb : Tbl} {sf : BitVec 64} {g : TG} {d0 d d' : DataMem}
   oldRows := fun c hc q hq hn ↦ (h3 c hc q hq hn).trans (h.oldRows c hc q hq hn)
 
 /-- The workers' lines are the same where memory keeps their cells. -/
-theorem lines_same {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem lines_same [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem} (h : TlsScratch σ T tbs off l d)
     (h' : TlsScratch σ' T tbs off l' d')
     (hc : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → d'.get? q = d.get? q)
@@ -231,7 +231,7 @@ theorem keep_fresh {n : Nat} {b : BitVec 64 × Nat} (hb : b ∈ A.σ0.live) (hk 
       simp only [lineBlock, lineBytes] at h
       unfold InRange at h
       omega
-    exact inRange_live_apart hla hb (((hpre.scratch h2).1 i hi).2.1 hpos) (hk.2.2 h2 i hi) hin h
+    exact inRange_live_apart hla hb ((hpre.scr0 h2 i hi).2.1 hpos) (hk.2.2 h2 i hi) hin h
   · obtain ⟨t', -, hbt⟩ := A.of_mem_Bd ((hpre.rtab t).bBuf b' hb')
     exact inRange_live_apart hla hb (hpre.pro.bLive b' (A.mem_Bd (Nat.zero_le _) hbt))
       (fun e ↦ hk.2.1 t (e ▸ hb')) hin h
@@ -255,7 +255,7 @@ theorem appended_after {n : Nat} {σ σ' : RtState} {W G : BitVec 64 → Prop} {
   have hlin : 2 ≤ A.T → ∀ l', TlsScratch σ' A.T A.tbs A.off l' m'.dmem →
       ∃ l, TlsScratch σ A.T A.tbs A.off l m.dmem ∧ ∀ i < A.T, l' i = l i := fun h2 l' h' ↦
     ⟨lines, hts h2, fun i hi ↦ lines_same (hts h2) h' (fun j hj q hq ↦
-      hfr.get_eq ((hts h2 j hj).2.2.2 q hq).1
+      hfr.get_eq ((hts h2 j hj).2.2.2.1 q hq).1
         (fun hw ↦ (hW q hw).1 (.inr (.inr ⟨h2, j, hj, .inl hq⟩)))
         (fun hg ↦ by
           obtain ⟨b, hb, -, hin⟩ := (hG q hg).1
@@ -306,9 +306,7 @@ theorem todo0 {d : DataMem} (hl : Link rt S 0 A m0 A.σ0 d)
       obtain ⟨t2, -, hbt⟩ := A.of_mem_Bd hb
       exact hpre.pro.zLive A.it ⟨t', Nat.zero_le _, hz⟩
         ⟨b, hpre.pro.bLive b (A.mem_Bd (Nat.zero_le _) hbt), h⟩
-  · rcases hblk with h | ⟨b, hb, h⟩
-    · exact hpre.fpPool h2 t q (hpre.fpHdr t q h) hp
-    · exact (hpre.kp0 t ⟨h2, hp⟩).2.2 b hb h
+  · exact hpre.x_wr h2 hp t hq
   · obtain ⟨l0, hts0, hoff, -⟩ := hl.scratch h2
     rw [lines_same hts0 hts (fun _ _ _ _ ↦ rfl) hi] at hin
     obtain ⟨t', -, hK'⟩ := hK
@@ -371,7 +369,7 @@ theorem AppendPre.appended_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} {�
     obtain ⟨l0, hts0, hoff, -⟩ := hl.scratch h2
     refine ⟨l0, hts0, fun i hi ↦ lines_same hts0 h' (fun j hj q hq ↦ ?_) hi⟩
     have hL := hoff j hj q (.inl hq)
-    exact hsame q ((hts0 j hj).2.2.2 q hq).1 (mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq) hL.1
+    exact hsame q ((hts0 j hj).2.2.2.1 q hq).1 (mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq) hL.1
       (fun h ↦ hW q (.inl ⟨h, hL.2.2.2.2.1⟩) h2 l0 hts0 j hj (.inl hq))
       fun h ↦ hW q (.inr h) h2 l0 hts0 j hj (.inl hq)
   have hoff : ∀ q, AOff S A m0 σ m.dmem q → ¬ X.Freed q → AOff S A m0 σ' d.dmem q := fun q h hf ↦

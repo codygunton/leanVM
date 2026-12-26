@@ -16,7 +16,7 @@ blocks but the old lines still live. It holds across a dispatch (`RtReach.of_rtS
 stays off it (`RtReach.offRt`).
 
 `CntSite.reach`: the count pass's precondition carried across such a stretch, the bytes it reads
-kept and the pool between two dispatches again.
+kept and the pool between two dispatches again, its entry closed.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -105,7 +105,7 @@ theorem RtReach.trans (h1 : RtReach T σ lines d σ' lines' d') (h2 : RtReach T 
 theorem RtReach.of_rtStep [Kraken.Labels] {rt : Runtime} {tbs : Nat → BitVec 64} {off : Nat}
     {m m' : MachineData} (h : RtStep rt T tbs off σ lines σ' lines' m m') (hk : Kept m.dmem m'.dmem) :
     RtReach T σ lines m.dmem σ' lines' m'.dmem :=
-  ⟨hk, h.2.2.2.2.1, h.2.2.1, h.2.2.2.2.2, fun b hb _ hnl ↦ h.2.2.2.1 b hb hnl⟩
+  ⟨hk, h.2.2.2.2.1, h.2.2.1, h.2.2.2.2.2.1, fun b hb _ hnl ↦ h.2.2.2.1 b hb hnl⟩
 
 /-- **The count pass's allocation**, then mapped memory kept. -/
 theorem RtReach.of_alloc [Kraken.Labels] {rt : Runtime} {Sa : Nat} {R it b : BitVec 64} {L : Nat} {d1 : DataMem}
@@ -136,21 +136,6 @@ theorem RtReach.offRt [Kraken.Labels] {tbs : Nat → BitVec 64} {off : Nat}
   rcases hs with hs | hs
   · exact ho.2.2 i hi (.inl hs)
   · exact hn (h.newLines i hi q hs)
-
-/-! ## The pool between two dispatches again -/
-
-/-- **The pool's facts** at a memory where the pool is between two dispatches and the workers'
-array as before, for a runtime that does not own the pool's memory. -/
-theorem PoolPre.of_pool {p wp : BitVec 64} {it cell : BitVec 64} {σ σ' : RtState} {d d' : DataMem}
-    [Kraken.Labels] (h : PoolPre p wp T it cell σ d) (hpa : PoolAt p wp T d')
-    (harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q)
-    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
-  have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
-  exact ⟨hpa, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
-    fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
-    fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
-      rw [parkerOf_congr hi harr]
-      exact h.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
 
 /-! ## The count pass's precondition carried -/
 
@@ -184,7 +169,8 @@ theorem CntSite.reach {rt : Runtime} {S Sw Sd Sa : Nat} {R it cell base rs tot :
     (hvt : ∀ i < 8, OffRt σ T tbs off lines (cntVtSlot + BitVec.ofNat 64 i))
     (hstatM : ∀ q, Statics q → (d.get? q).isSome)
     (hpool : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T d' ∧
-      ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) :
+      (∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt d' (p + BitVec.ofNat 64 poolEntry) 8 v) :
     CntSite rt S Sw Sd Sa R it cell base rs tot seg L P T w0 σ' tbs off lines' d' := by
   have hit1 : InRange it 1 it := by unfold InRange; simp
   have hitm : (d.get? it).isSome := by have := h.itm 0 (by decide); rwa [BitVec.add_zero] at this
@@ -245,10 +231,10 @@ theorem CntSite.reach {rt : Runtime} {S Sw Sd Sa : Nat} {R it cell base rs tot :
     statCnt := h.statCnt
     pool := fun hT ↦ by
       obtain ⟨p, wp, hpp, hoff, hfar⟩ := h.pool hT
-      obtain ⟨hpa, harr⟩ := hpool hT p wp hpp
+      obtain ⟨hpa, harr, hcl⟩ := hpool hT p wp hpp
       have hiff : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
       have hM : ∀ q, PoolMem p wp T d q → (d.get? q).isSome := fun q hq ↦ PoolAt.memMapped hpp.pre.pool hq
-      exact ⟨p, wp, ⟨PoolPre.of_pool hpp.pre hpa harr fun q hq ↦ (hr.offRt (hoff q hq) (hM q hq)).1,
+      exact ⟨p, wp, ⟨PoolPre.of_pool hpp.pre hpa harr (fun q hq ↦ (hr.offRt (hoff q hq) (hM q hq)).1) hcl,
           fun q hq ↦ hpp.lowPool q ((hiff q).mp hq), fun i hi hq ↦ hpp.vtPool i hi ((hiff _).mp hq)⟩,
         fun q hq ↦ hr.offRt (hoff q ((hiff q).mp hq)) (hM q ((hiff q).mp hq)),
         fun q hq hq' ↦ hfar q hq ((hiff q).mp hq')⟩ }
