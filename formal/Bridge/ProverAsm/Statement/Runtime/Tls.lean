@@ -76,12 +76,11 @@ def inTaskDtpoffLabel : Label :=
   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
 /-- **The thread-local words that a worker writes when it starts**, besides its `WORKER_ID`: each its offset's label in the
-block of thread-local storage and its size: `IN_TASK`, and `std`'s `CURRENT`, `ID`, its list of destructors and
+block of thread-local storage and its size: `IN_TASK`, and `std`'s `ID`, its list of destructors and
 `SPAWN_HOOKS`. These are all that the pinned code of a pool worker's thread names (`worker_main`, `thread_start` and their callees), with
-`SCRATCH` and `WORKER_ID`. -/
+`SCRATCH` and `WORKER_ID`. `CURRENT` is not among them: it counts as the runtime's memory (`TCB-runtime.md`, StartBlocks). -/
 def startLocals : List (Label × Nat) := [
   (inTaskDtpoffLabel, 1),
-  (currentDtpoffLabel, 8),
   ("_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2id2ID@DTPOFF", 8),
   ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors4list5DTORS@DTPOFF", 32),
   ("_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF", 16)]

@@ -54,7 +54,7 @@ among those that may have changed, and the entries of the workers' array as `Wok
 def LocalReal [Kraken.Labels] (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (d : DataMem) : Prop :=
   LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q) D U A W Q γ d ∧
-    Woken D.T D.wp D.σ.thr D.m.dmem d ∧ ∀ i, 0 < i → i < D.T → ThreadRec γ.rt d i
+    Woken D.T D.wp D.σ.thr D.m.dmem d
 
 /-- The footprint of claim `c`. -/
 def jWr (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (γ : Ghost) (q : BitVec 64) : Prop :=
@@ -112,6 +112,7 @@ structure LocalJob [Host] (D : Disp) (U A : Prop) (R W : Claim → BitVec 64 →
     GhostOk D.rt D.T γ st.data.dmem → rspOf m0 = D.stk c.worker →
     (∀ q, (D.mem.get? q).isSome → ¬ RtMem D.σ D.T D.lines D.mem q →
       (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q) →
+    (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
     (¬ U → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) →
     Eventually (RunStepIn Host.exe D.rt (jRd D U R W c m0 γ) (jWr D U W c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U A W Q n B c m0 i γ st (fun _ ↦ False) st₁ ∨
@@ -608,7 +609,7 @@ theorem codeSteps (E : EntryOk D) (J : LocalJob D U A R W Q n B) :
     rw [getD_rep hi']
     refine Eventually.monoR (J.walk c m0 i γ st hc hi' hb hr.ghost hstk (fun q hm hn ↦
       let hp := hr.plain (fun h ↦ hn (src_iff.1 h)) hm
-      ⟨hp.1, hp.2.1, hp.2.2.1⟩) fun hu ↦ (hr.unused hu).1 _ hw) fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
+      ⟨hp.1, hp.2.1, hp.2.2.1⟩) (fun q hq ↦ src_iff.1 (hr.tok hw hq)) fun hu ↦ (hr.unused hu).1 _ hw) fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
     refine segEnd_of (fun fr st' hG ↦ ?_) hs₁
     obtain ⟨γ', bs, k1, k2, k3, k4, k4', ka, k5, k6, k7, k8, k9, k10⟩ := hG
     have hrep := hr.step E J hc hi' hsi hstk hap k2 k3 k4' ka k5 k6 k7 k8 k9 k10

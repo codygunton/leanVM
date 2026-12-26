@@ -524,7 +524,7 @@ Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity
 goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
 memory, a large `T` ends in `capacity_overflow` and nothing keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
-address, apart from the GOT slots; and, with two threads or more, no pool worker yet (`σ.tls i = 0`), `__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`: else std lists
+address, apart from the GOT slots; and, no pool worker yet (`σ.tls i = 0`), with two threads or more `__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`: else std lists
 `SPAWN_HOOKS`' destructor in a thread-local of the dispatcher that is not in `spawnStatics`), `off` the
 `@DTPOFF` of `SCRATCH` (`ScratchDtpoff`), std's statics in place
 (`StaticsReady`, `StdUsable`), none of them in
@@ -534,19 +534,19 @@ address, apart from the GOT slots; and, with two threads or more, no pool worker
 (`WorkerMem`), follows: `NoGift`. -/
 def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ σ.tls 0 = tb ∧
+    (fun m ↦ RtPre rt S σ m ∧ σ.tls 0 = tb ∧ (∀ i, 0 < i → σ.tls i = 0) ∧
       (∀ q, InRange (tb + addrOf workerIdDtpoffLabel) 8 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ∀ l ∈ startStatics, ¬ InRange (addrOf l.1) l.2 q) ∧
       TopologyAt T m.dmem ∧ T < 2 ^ 64 ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧ PoolInitSep S σ m ∧
       OnceVtable S σ poolOnceVtableLabel poolOnceClosureLabel (addrOf poolLabel + 8#64) m ∧
       Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
       (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p ∧ ¬ σ.own p) ∧
       GotApart (addrOf poolLabel) 16 ∧
-      (2 ≤ T → (∀ i, 0 < i → σ.tls i = 0) ∧ CxaThreadAtexitLinked ∧ ScratchDtpoff off ∧ StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
+      (2 ≤ T → CxaThreadAtexitLinked ∧ ScratchDtpoff off ∧ StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) (fun p ↦ InRange (addrOf poolLabel) 16 p ∨
         InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p ∨
           InRange (addrOf poolOnceVtableLabel + 32#64) 8 p) m ∧
         SpawnHooksIndex S σ (σ.tls 0) m ∧ PoolSlots S σ (σ.tls 0) m ∧ PoolImage S σ (σ.tls 0) m ∧ WorkerImage S σ (σ.tls 0) m) ∧
       OnceErrnoSlot S m ∧ Apart (addrOf poolLabel) 16 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
-    (fun m m' ↦ ∃ σ' p wp, RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr, start := σ'.start } σ'
+    (fun m m' ↦ ∃ σ' p wp, RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
         (fun p ↦ InRange (addrOf poolLabel) 16 p ∨ (2 ≤ T ∧ InStatics (spawnStatics (σ.tls 0)) p)) m m' ∧
       σ'.tls 0 = σ.tls 0 ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧ p.toNat % 128 = 0 ∧
@@ -554,7 +554,7 @@ def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : 
       (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
       PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
-      (StartApart σ' T σ'.tls ∧ (∀ i, 0 < i → i < T → ThreadRec σ' m'.dmem i) ∧ ∀ i, T ≤ i → σ'.tls i = 0 ∧ σ'.start i = 0) ∧ HoleKept m m' ∧
+      (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧
       NewFromRt σ σ' m)
 
 end

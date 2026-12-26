@@ -28,11 +28,19 @@ def RtState.guard (σ : RtState) (H : BitVec 64 → Prop) : RtState :=
 the state names `σ`'s threads. -/
 def Runtime.guard (rt : Runtime) (σ : RtState) (H : BitVec 64 → Prop) : Runtime where
   budget := rt.budget
-  Inv σ' d := (∀ p, σ.own p ∨ H p → σ'.own p) ∧ rt.Inv σ d ∧ (∀ p, H p → (d.get? p).isNone) ∧ SameThreads σ σ'
+  current := rt.current
+  Inv σ' d := (∀ p, σ.own p ∨ H p → σ'.own p) ∧ rt.Inv σ d ∧ (∀ p, H p → (d.get? p).isNone) ∧ SameThreads σ σ' ∧
+    σ'.arg = σ.arg
   inv_frame := fun _ d d' ⟨ho, hi, hh, ht⟩ hs =>
     ⟨ho, rt.inv_frame σ d d' hi fun p hp => hs p (ho p (.inl hp)), fun p hp => by
       rw [hs p (ho p (.inr hp))]; exact hh p hp, ht⟩
-  inv_tls := fun _ _ _ ⟨_, _, _, h1, h2⟩ ⟨_, _, _, h3, h4⟩ => ⟨h3.trans h1.symm, h4.trans h2.symm⟩
+  inv_rec := fun σ' d ⟨ho, hi, _, ⟨ht, hr⟩, ha⟩ i h0 hn => by
+    obtain ⟨o, v, hw, h1, h2⟩ := rt.inv_rec σ d hi i h0 (by rwa [ht] at hn)
+    unfold ThreadRec
+    rw [ht, hr, ha]
+    exact ⟨fun q hq => ho q (.inl (o q hq)), v, hw, h1, fun hv => ⟨fun q hq => ho q (.inl ((h2 hv).1 q hq)), (h2 hv).2⟩⟩
+  inv_tls := fun _ _ _ ⟨_, _, _, ⟨h1, h2⟩, _⟩ ⟨_, _, _, ⟨h3, h4⟩, _⟩ i _ _ =>
+    ⟨congrFun (h3.trans h1.symm) i, congrFun (h4.trans h2.symm) i⟩
 
 variable {σ : RtState} {H : BitVec 64 → Prop} {m : MachineData}
 
@@ -48,7 +56,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat}
 theorem RtPre.guard (h : RtPre rt S σ m) (hH : ∀ p, H p → (m.dmem.get? p).isNone) :
     RtPre (rt.guard σ H) S (σ.guard H) m := by
   obtain ⟨hst, hi, ⟨ho, hd, hl⟩, hs, ⟨hg, hgl, hgp⟩, hgs⟩ := h
-  exact ⟨hst, ⟨fun _ h => h, hi, hH, rfl, rfl⟩,
+  exact ⟨hst, ⟨fun _ h => h, hi, hH, ⟨rfl, rfl⟩, rfl⟩,
     ⟨fun b hb i hin => RtState.not_guard hH ((hl b hb).1 i hin) (ho b hb i hin), hd, hl⟩,
     fun p hp => RtState.not_guard hH (hst.2.2.isSome_of_inRange hp) (hs p hp),
     ⟨fun l hl => ⟨(hg l hl).1, (hg l hl).2.1, fun i hin =>

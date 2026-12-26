@@ -48,9 +48,16 @@ namespace ProverAsm.Runtime
 
 @[expose] public section
 
+/-- The `@DTPOFF` operand of std's thread-local `CURRENT`, a thread's own handle. -/
+def currentDtpoffLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF"
+
+/-- The runtime `rt` fits the budget `S` and the pinned code: its functions need at most `S` bytes of stack, and its law on the threads' records (`Runtime.inv_rec`) speaks of
+the pinned code's `CURRENT`. -/
+def RuntimeFits [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop := rt.budget ≤ S ∧ rt.current = addrOf currentDtpoffLabel
+
 /-- **The runtime's contracts.** -/
 def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  rt.budget ≤ S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
+  RuntimeFits rt S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧

@@ -283,11 +283,11 @@ theorem TopologyInitSpec.up {tb : BitVec 64} (h : TopologyInitSpec rt S tb) (hle
 theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb off) (hle : S ≤ S') :
     PoolInitSpec rt S' tb off := fun σ T =>
   SpecOrStop.weaken (h σ T)
-    (fun _ ⟨a, tl, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ =>
-      ⟨RtPre.down hle a, tl, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
+    (fun _ ⟨a, tl, ti, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ =>
+      ⟨RtPre.down hle a, tl, ti, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
         fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
-        fun hT => let ⟨x0, x, y, z, sr, si, sl, im, wi⟩ := st hT
-          ⟨x0, x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
+        fun hT => let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
+          ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
             WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩)
     fun _ _ hm ⟨σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩ =>
       ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
@@ -330,7 +330,7 @@ theorem RuntimeContracts.contracts {Sw : Nat} {tb cell : BitVec 64} {off : Nat}
     (h : RuntimeContracts rt S Sw tb cell off) (hle : S ≤ S') (hw : S' ≤ Sw) :
     Contracts rt S' tb cell off :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := contracts_up h.1 hle
-  ⟨Nat.le_trans h.1.1 hle, h.1.2.1, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
+  ⟨⟨Nat.le_trans h.1.1.1 hle, h.1.1.2⟩, h.1.2.1, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
     h.2.1 S' hle hw, h.2.2 S', h17⟩
 
 end

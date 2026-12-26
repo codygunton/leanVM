@@ -74,7 +74,7 @@ counter. Five parts of it are NAMED ASSUMPTIONS of their own, because no clause 
   library call returns or stops, and a caller that waits in `Once::call` is woken after the word is published, whatever
   other wake-ups come before;
 - **WaitEnds**: from some moment of the site's wait on, no other thread writes `Pool::entry` or `Pool::exited`, and at that moment `AllLeft` holds: finitely many joins happen (a worker joins a dispatch only when it
-  sees a new generation, and the generation is fixed after the opening), each is followed by one add to `Pool::exited` after the worker's last claim, and none happens after
+  sees a new generation, and the generation is fixed from the site's one add to it on, after the store that opens `entry`), each is followed by one add to `Pool::exited` after the worker's last claim, and none happens after
   `Pool::entry` is closed. From such a moment on the site's steps are those of `QuietWait.ends`, which each site proves: it reads only the counts and its slots, which nobody writes any more. So the wait ends.
   (Before the call of `drain` nothing is assumed: `QuietOpen` has a bound on the steps that holds against all writes of the others);
 - **LateStartFails**: the start of a worker, or its wait, can fail and end the process. It is no stop of a claim and is not in `stop`. It is assumed that it does not happen (`TCB-runtime.md`).
@@ -259,7 +259,8 @@ freed and the open call, meets `G`, and is
 
 The `Once` word is a shared word as an atomic instruction's: no other claim may write it, and none may read it plainly when it is
 changed. A cut is no synchronization, and needs none: no footprints conflict in the state before the cut and in the state after it, and
-another claim's code runs in both of them. A plain access to a word that another claim may touch is never an end. -/
+another claim's code runs in both of them. A caller that waits has begun no access that the
+machine records: `OnceDoneIn`, its only way on, asks the call's precondition (its stack, the GOT slots) when it returns. A plain access to a word that another claim may touch is never an end. -/
 def SegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (on : Option OnceRun)
     (Rd Wr oR oW held Sh : BitVec 64 → Prop) (st : MachineState)
     (G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop) : Prop :=
@@ -348,7 +349,7 @@ structure Placed (S T : Nat) (stk : Nat → BitVec 64) (σ : RtState) (m : Machi
 
 /-- **The pool that `drain` runs is there**, its workers' array at `wp`, at the entry `m`. Two threads or more: with one no site calls
 `drain`. The `Pool` is aligned to 128 bytes; it, its array and each worker's record are live blocks (`PoolLive`); what the threads write
-is data memory (`StartReady`), the records are the real ones (`ThreadRec`), and each worker's number in its place (`WorkerIdsOk`). All that the pool's code reads or writes, `drain`'s and the threads',
+is data memory (`StartReady`), the workers' threads exist (`σ.tls i ≠ 0`), and each worker's number in its place (`WorkerIdsOk`). All that the pool's code reads or writes, `drain`'s and the threads',
 is off the memory that the runtime, `drain`'s stack and the scratches use, and what the threads write is off what is read. Without these facts the pool's
 own code could change the pool, or have no memory to run on, and the contract would be false. -/
 structure PoolThere [Kraken.Labels] (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (cell : BitVec 64) (σ : RtState)
@@ -359,13 +360,14 @@ structure PoolThere [Kraken.Labels] (S T : Nat) (tbs : Nat → BitVec 64) (off :
     WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkersLen) 8 T
   live : PoolLive σ (reg m .rdi) wp T m.dmem
   start : StartReady σ T tbs m.dmem
-  recs : ∀ i, 0 < i → i < T → ThreadRec σ m.dmem i
+  made : ∀ i, 0 < i → i < T → σ.tls i ≠ 0
   ids : WorkerIdsOk S T tbs off cell σ lines m
   far : ∀ q, PoolMem (reg m .rdi) wp T m.dmem q ∨ DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
       LateMem σ T tbs q ∨ ThreadRo q →
     OffRt σ T tbs off lines q ∧ ¬ scratchRet m (S + drainFrame) q
   apart : ∀ q, PoolMem (reg m .rdi) wp T m.dmem q → ¬ DispatchStatics cell q ∧ ¬ InRange (addrOf globalPanicCountLabel) 8 q
   late : LateOff σ (reg m .rdi) wp T tbs cell
+  ro : ∀ q, ThreadRo q → ¬ PoolMem (reg m .rdi) wp T m.dmem q ∧ ¬ LateMem σ T tbs q
   vtable : ∀ q, InRange (job.vtable + BitVec.ofNat 64 vtableCall) 8 q →
     ¬ σ.own q ∧ (∀ i < T, ¬ InScratch (scratchCell (tbs i) off) (lines i) q) ∧ ¬ scratchRet m (S + drainFrame) q ∧
       ¬ PoolMem (reg m .rdi) wp T m.dmem q ∧ ¬ LateMem σ T tbs q
@@ -413,7 +415,9 @@ makes it smaller, and no write of the others makes it larger. The site has no lo
 real call: there the counter, `Pool::entry` and `Pool::exited` can have moved, and claims can have run. The clauses permit the view: `m`'s memory is `o`'s, but for the site's own slots,
 `drain`'s stack, and the pool's words that the site itself writes in the window: `Pool::entry`, the generation, and the parker words of workers that have started (`same`). All that is data memory in `m` is so
 at `o` (`mapped`). A worker that has started in `m` had started at `o`, with the same handle (`woken`): `m` invents no start, so each end that is reached from `o` is one that `Late` admits from `m`. And the site's slots hold in it what they hold at the real call (`last`). No footprint holds a byte of `priv` or of `drain`'s
-stack, so each input of the job is the same at the opening, at the view and at each moment between. -/
+stack, so each input of the job is the same at the opening, at the view and at each moment between.
+The parker words that a site's step may change are named by the handle that the state's memory holds. In the real run a started worker's handle is `σ.thr i`
+or was there at `o` (`Woken`); a site whose proof needs this carries it in its `J` (`others` keeps it). -/
 structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat) (wp : BitVec 64) (σ : RtState)
     (slot priv : BitVec 64 → Prop) (o : MachineState) (m : MachineData) (J : MachineState → Prop) (μ : MachineState → Nat) : Prop where
   shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 v

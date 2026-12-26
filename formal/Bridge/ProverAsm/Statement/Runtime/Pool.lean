@@ -717,7 +717,8 @@ structure OnceRun where
 def OnceRunning (d : DataMem) (a : BitVec 64) : Prop := WordAt d a 4 1 ∨ WordAt d a 4 5
 
 /-- **`Once::call` begins**: at its entry, with the word INCOMPLETE (`3`), it sets the word RUNNING and enters the closure
-at `f`, as `OnceCallback` says. One atomic action, the exchange of the word (`lock cmpxchgl`). Its stack, its return address
+at `f`, as `OnceCallback` says. One atomic action, the exchange of the word (`lock cmpxchgl`). The entry of `Once::call` also reads the GOT slots of `syscall` and
+`__errno_location`; no `Rd` lists them, because no claim can write them (`Disp.Fixed`: `GotApart` and `ThreadRo`). Its stack, its return address
 and the vtable's word are within `Rd`, and the stack within `Wr`. -/
 def OnceBeginIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : OnceRun → MachineState → Prop) : Prop :=
@@ -1166,7 +1167,7 @@ def Woken (T : Nat) (wp : BitVec 64) (thr : Nat → BitVec 64) (d d' : DataMem) 
 /-- **What the pool's threads may do while no claim runs**, from the runtime at `σ` in `d` to `σ'` in `d'`: workers start, or go to sleep
 and wake up. They write only `LateFree` (which stays data memory, the array as `Woken` says), the runtime's memory and memory that was
 unmapped. The runtime's memory holds what such a thread uses besides: its stack, its descriptor, and the blocks of its spawn that
-it frees or keeps. Each worker's record is still the one that `σ'` names (`ThreadRec`), started, not started, or in the middle of its start. So the live blocks stay the same, and the runtime gains only what was unmapped.
+it frees or keeps. So the live blocks stay the same, and the runtime gains only what was unmapped.
 `d'` is the memory of a linearized view (LibraryView, `TCB-runtime.md`): a thread can be inside a call of the C library when the site's wait ends, and then the real bytes
 of the runtime need not meet its invariant. View and real memory agree on every byte that the runtime does not own. Nothing says that the threads are quiet.
 It holds when nothing happens (`Late.refl`), and one such change after another is one (`Late.trans`). -/
@@ -1180,8 +1181,6 @@ structure Late (rt : Runtime) (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 6
   same : SameOutside d d' fun q ↦ LateFree σ wp T tbs q ∨ σ.own q ∨ (d.get? q).isNone
   hole : ∀ q, InHole q → (d.get? q).isNone → (d'.get? q).isNone
   woken : Woken T wp σ.thr d d'
-  recs : ∀ i, 0 < i → i < T → ThreadRec σ' d' i
-  taken : ∀ i, σ'.start i = σ.start i ∨ σ'.start i = 0
 
 /-- **What the pool's threads may write is off what a dispatch reads**, with two threads or more: the `Pool` at `p`, the workers' array at
 `wp`, `TOPOLOGY`, `POOL`, the dispatcher's `WORKER_ID` at `cell`, and `GLOBAL_PANIC_COUNT`. It speaks of addresses only. -/

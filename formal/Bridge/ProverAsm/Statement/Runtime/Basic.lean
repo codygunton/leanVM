@@ -67,51 +67,50 @@ structure RtState where
   changes them. -/
   tls : Nat → BitVec 64
   /-- The pool's worker `i`'s thread record (`std`'s `Arc` of the thread, `threadBytes`): the spawn allocates it, so it is
-  there before the worker starts and sets its handle. The runtime's memory does NOT determine it: the library never reads the block in which it
-  stands. What ties it to the memory is `ThreadRec`. No call changes it after the pool's setup has returned. -/
+  there before the worker starts and sets its handle. The runtime's invariant names it (`Runtime.inv_tls`): the creation makes the thread one of the state's
+  when the runtime takes the start block, whose first word is the record's address. The invariant ties it to the memory (`Runtime.inv_rec`). No call changes it. -/
   thr : Nat → BitVec 64
-  /-- The start block of the pool's worker `i`, the argument that `pthread_create` took from its caller, WHILE the thread has not taken it: a block of the
-  runtime's memory that the library neither writes nor hands out. `0` for an `i` with no thread, and from the moment on at which the thread takes it. -/
-  start : Nat → BitVec 64
+  /-- The argument that `pthread_create` was called with for the pool's worker `i`, the address of its start block, kept in the thread's descriptor. Only
+  `ThreadRec` speaks of it, and only while the thread is PENDING (its `CURRENT` is `0`); after that the block may be freed and used again, and the address says nothing. -/
+  arg : Nat → BitVec 64
 
-/-- Two runtime states name the same threads: their blocks of thread-local storage and their records. (`start` is not among them: a worker that starts
-takes its block.) -/
+/-- Two runtime states name the same threads: their blocks of thread-local storage and their records. (`arg` is not among them: `ThreadRec`
+fixes what it says of a pending thread, and it says nothing of a started one.) -/
 def SameThreads (σ σ' : RtState) : Prop := σ'.tls = σ.tls ∧ σ'.thr = σ.thr
+
+/-- **The record that `σ` names for the pool's worker `i` is its real one**, in the memory `d`; `cur` is the offset of std's `CURRENT` in a thread's block of
+thread-local storage. By cases on the thread's `CURRENT`, a word of the runtime's memory:
+- not `0`, the thread has set it: it holds the record's address plus `16`. The start block is not read: it may be freed and used again;
+- `0`, the thread is pending: the start block that the thread was created with (`σ.arg i`) is the runtime's, and its first word is the record's address. -/
+def ThreadRec (cur : BitVec 64) (σ : RtState) (d : DataMem) (i : Nat) : Prop :=
+  (∀ q, InRange (σ.tls i + cur) 8 q → σ.own q) ∧ ∃ v, WordAt d (σ.tls i + cur) 8 v ∧
+    (v ≠ 0 → v = (σ.thr i + 16#64).toNat) ∧
+    (v = 0 → (∀ q, InRange (σ.arg i) 8 q → σ.own q) ∧ WordAt d (σ.arg i) 8 (σ.thr i).toNat)
 
 /-- The runtime: `Inv σ d` says that the runtime's data in `d` matches `σ`. A write outside the
 memory the runtime owns keeps it (`inv_frame`), so the prover writes its own memory freely. The invariant names the
-threads' blocks of thread-local storage (`inv_tls`): two states that both match `d` have the same. The C library's
-list of threads gives them, and a thread's descriptor keeps the argument that the thread was created with: the address of its start block. The
-library does not name the records (`ThreadRec`). The C
+threads' blocks of thread-local storage and their records (`inv_tls`): two states that both match `d` and name the thread `i` (`tls i ≠ 0`) have the
+same for it. A state need not name every thread: a thread's own code sees its stack and its `CURRENT` as its own memory, so in its view it is not named. The C
 library that the prover is linked with is one runtime; the contracts hold for any runtime. -/
 structure Runtime where
   /-- The stack that the C library's functions may use below their RSP: a call taken as one step in a claim has at
   least this, and `Contracts` holds only at budgets of at least this. -/
   budget : Nat
+  /-- The offset of std's thread-local `CURRENT` in a thread's block: `Contracts` asks that it is the `@DTPOFF` operand of the pinned code (`RuntimeFits`). -/
+  current : BitVec 64
   Inv : RtState → DataMem → Prop
   inv_frame : ∀ σ d d', Inv σ d → (∀ p, σ.own p → d'.get? p = d.get? p) → Inv σ d'
-  inv_tls : ∀ σ σ' d, Inv σ d → Inv σ' d → σ'.tls = σ.tls ∧ ∀ i, σ.start i ≠ 0 → σ'.start i ≠ 0 → σ'.start i = σ.start i
-
-/-- The `@DTPOFF` operand of std's thread-local `CURRENT`: `0` until the thread has started, then its record's address plus `16`. -/
-def currentDtpoffLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF"
-
-/-- The word `CURRENT` of the pool's worker `i`. -/
-def currentCell [Kraken.Labels] (σ : RtState) (i : Nat) : BitVec 64 := σ.tls i + (Kraken.label! currentDtpoffLabel).toBitVec
-
-/-- **The record that `σ` names for worker `i` is its real one**, in the memory `d`: `CURRENT` says so (the record's address plus `16`), or `CURRENT` is
-still `0` and the start block says so, whose first word is the record's address. One of the two holds at every moment from the end of the
-creation on, also in the middle of a start: std sets `CURRENT` (`prover-x86v3clmul.s`, 406695) before it frees the block (406757), and no code of a pool's
-thread clears it. The creation gives it: `start i` is the argument that `pthread_create` was called with, and the block's first word, which the caller wrote, is the
-record. Together with `Runtime.inv_tls` the memory then allows ONE record for each worker, so no proof chooses it (`ThreadRec.unique`). No code of the prover writes `CURRENT` of a pool's thread (it is in `LateMem`) or a byte of the block (it is in `own`). -/
-def ThreadRec [Kraken.Labels] (σ : RtState) (d : DataMem) (i : Nat) : Prop :=
-  (σ.thr i + 16#64 ≠ 0 ∧ WordAt d (currentCell σ i) 8 (σ.thr i + 16#64).toNat) ∨
-    WordAt d (currentCell σ i) 8 0 ∧ σ.start i ≠ 0 ∧ WordAt d (σ.start i) 8 (σ.thr i).toNat ∧ ∀ q, InRange (σ.start i) 8 q → σ.own q
-
-/-- **What a call of the C library, which writes at most `X` for its caller, does to the threads**: they are the same, and the library keeps the record's address in the start block of a thread
-that has not taken it. It has no other condition, so it holds of two calls one after the other. -/
-def ThreadsKept (X : BitVec 64 → Prop) (σ σ' : RtState) (d d' : DataMem) : Prop :=
-  SameThreads σ σ' ∧ σ'.start = σ.start ∧ ∀ i, 0 < i → σ.start i ≠ 0 → (∀ q, InRange (σ.start i) 8 q → σ.own q ∧ ¬ X q) →
-    WordAt d (σ.start i) 8 (σ.thr i).toNat → WordAt d' (σ.start i) 8 (σ.thr i).toNat ∧ ∀ q, InRange (σ.start i) 8 q → σ'.own q
+  /-- **The record law** (PROPOSED, for the user's decision): a state that names the pool's worker `i` (`tls i ≠ 0`) names its real record (`ThreadRec`). A contract's post
+  gives `Inv` of the new state, so each call of the library keeps this; no post says it again.
+  Why the real process has it. The creation: the caller wrote the record's address in the block's first word and passed the block to `pthread_create`; a state names the thread
+  only once the block is the runtime's. The contract of `pthread_create` says this, and `PoolInitSpec`'s post, `tls i ≠ 0` for each worker, is where the setup's proof hands it on.
+  While the thread is pending: the descriptor keeps the argument until the start uses it (glibc 2.41, commit 74f59e9271cb, `nptl/pthread_create.c`: stored at 685 to 692, read for the
+  start's call at 432 to 449; not checked: the binary of the host's package), and the library neither writes nor frees the block. The start: it sets `CURRENT`
+  (`prover-x86v3clmul.s`, 406695) BEFORE it frees the block (406757), and no pool's thread clears `CURRENT`. So a call of the library may hand out the freed block at once: in the view
+  `CURRENT` is then set. -/
+  inv_rec : ∀ σ d, Inv σ d → ∀ i, 0 < i → σ.tls i ≠ 0 → ThreadRec current σ d i
+  /-- One memory gives one block of thread-local storage and one record for each thread that both states name. This is uniqueness only: `inv_rec` says WHICH record it is. -/
+  inv_tls : ∀ σ σ' d, Inv σ d → Inv σ' d → ∀ i, σ.tls i ≠ 0 → σ'.tls i ≠ 0 → σ'.tls i = σ.tls i ∧ σ'.thr i = σ.thr i
 
 /-- The live heap blocks are pairwise apart: two blocks handed out, in one call or in two, share no
 byte. -/
@@ -232,7 +231,7 @@ def RtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitV
     SameOutside m.dmem m'.dmem
       (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem ∧
-    ThreadsKept (fun p ↦ scratch m S p ∨ G p) σ σ' m.dmem m'.dmem
+    SameThreads σ σ'
 
 /-- The call gives the runtime nothing: at its return the runtime owns only what it owned or what
 was unmapped at its entry `m`. A contract whose `RtPost` names bytes `G` that the call only writes

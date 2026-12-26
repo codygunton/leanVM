@@ -38,12 +38,17 @@ def withHole (σ : RtState) (d0 : DataMem) : RtState :=
 /-- The runtime `rt`, whose invariant also says that the hole's bytes unmapped in `d0` still are. -/
 def holeRt (rt : Runtime) (d0 : DataMem) : Runtime where
   budget := rt.budget
+  current := rt.current
   Inv σ d := ∃ σ0, σ = withHole σ0 d0 ∧ rt.Inv σ0 d ∧ ∀ p, HoleFree d0 p → (d.get? p).isNone
   inv_frame := by
     rintro _ d d' ⟨σ0, rfl, hi, hn⟩ h
     refine ⟨σ0, rfl, rt.inv_frame σ0 d d' hi fun p hp ↦ h p (Or.inl hp), fun p hp ↦ ?_⟩
     rw [h p (Or.inr hp)]
     exact hn p hp
+  inv_rec := by
+    rintro _ d ⟨σ0, rfl, hi, -⟩ i h0 hn
+    obtain ⟨o, v, hw, h1, h2⟩ := rt.inv_rec σ0 d hi i h0 hn
+    exact ⟨fun q hq ↦ .inl (o q hq), v, hw, h1, fun hv ↦ ⟨fun q hq ↦ .inl ((h2 hv).1 q hq), (h2 hv).2⟩⟩
   inv_tls := by
     rintro _ _ d ⟨σ0, rfl, hi, -⟩ ⟨σ1, rfl, hi', -⟩
     exact rt.inv_tls σ0 σ1 d hi hi'

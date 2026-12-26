@@ -28,15 +28,24 @@ open NativeRustcX64
 
 /-- `σ` with the bytes `H` among what the runtime owns. -/
 def RtState.holed (σ : RtState) (H : BitVec 64 → Prop) : RtState :=
-  ⟨fun p => σ.own p ∨ H p, σ.live⟩
+  { σ with own := fun p => σ.own p ∨ H p }
 
 /-- **The runtime `rt` that also owns the bytes `H`**, unmapped. -/
 def Runtime.holed (rt : Runtime) (H : BitVec 64 → Prop) : Runtime where
+  budget := rt.budget
+  current := rt.current
   Inv σ d := (∀ p, H p → d.get? p = none) ∧ ∃ σ0, rt.Inv σ0 d ∧ σ = σ0.holed H
   inv_frame := by
     rintro σ d d' ⟨hH, σ0, hi, rfl⟩ hs
     exact ⟨fun p hp => (hs p (Or.inr hp)).trans (hH p hp), σ0,
       rt.inv_frame σ0 d d' hi fun p hp => hs p (Or.inl hp), rfl⟩
+  inv_rec := by
+    rintro _ d ⟨-, σ0, hi, rfl⟩ i h0 hn
+    obtain ⟨o, v, hw, h1, h2⟩ := rt.inv_rec σ0 d hi i h0 hn
+    exact ⟨fun q hq => .inl (o q hq), v, hw, h1, fun hv => ⟨fun q hq => .inl ((h2 hv).1 q hq), (h2 hv).2⟩⟩
+  inv_tls := by
+    rintro _ _ d ⟨-, σ0, hi, rfl⟩ ⟨-, σ1, hi', rfl⟩
+    exact rt.inv_tls σ0 σ1 d hi hi'
 
 section
 variable {H : BitVec 64 → Prop} {σ σ' : RtState} {S : Nat} {m m' : MachineData} {d : DataMem}

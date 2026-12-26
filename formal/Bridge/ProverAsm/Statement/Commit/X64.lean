@@ -238,15 +238,16 @@ def PoolReadyCore [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVe
 
 /-- **The pool ready for a call that dispatches**: `PoolReadyCore`, and the `T` workers' `SCRATCH` cells apart from
 the runtime's GOT slots (`CellsGot`, a condition on the cells' addresses that `drain`'s contract takes), and what the pool's
-threads write (`LateMem`) off the pool, the statics that a dispatch reads (`LateOff`) and the dispatcher's `IN_TASK`; and the threads' records are the ones that `σ` names (`ThreadRec`: this one speaks of the
-memory; the setup gives it, each call of the library keeps it, `ThreadsKept`, and a dispatch gives it back, `Late.recs`). The end
+threads write (`LateMem`) off the pool, the statics that a dispatch reads (`LateOff`) and the dispatcher's `IN_TASK`; each worker's thread exists (`σ.tls i ≠ 0`), and what a
+worker's start only reads (`ThreadRo`) is none of what the pool's code writes. The end
 theorems' premises state only the core (`StaticsOk`): there the cells lie in the statics' memory, which holds no
 GOT slot (`StaticsMemSafe`), and a worker that the pool's setup starts has its cell where the runtime's memory or
 none was (`WorkersFresh`), so the second part is proved, not asked; and so are the two after it: they too speak of addresses only. -/
 def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
   PoolReadyCore σ T pool wp cell sc d ∧ CellsGot T sc.tbs sc.off ∧ LateOff σ pool wp T sc.tbs cell ∧
-    (2 ≤ T → ¬ LateMem σ T sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧ ∀ i, 0 < i → i < T → ThreadRec σ d i)
+    (2 ≤ T → ¬ LateMem σ T sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧ (∀ i, 0 < i → i < T → σ.tls i ≠ 0) ∧
+      ∀ q, ThreadRo q → ¬ PoolMem pool wp T d q ∧ ¬ LateMem σ T sc.tbs q)
 
 /-- The regions a dispatch inlined in the call's own code reads besides the pool's: the dispatcher's `IN_TASK`
 byte (`sc.tbs 0 + IN_TASK@DTPOFF`), the vtables `vts` of the jobs it publishes and the `tls_index` of
@@ -306,6 +307,12 @@ def PanicFree [Kraken.Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (m : Mach
 arguments' regions `rs`. -/
 def ScratchPre (T : Nat) (sc : Scratches) (rs : List (BitVec 64 × Nat)) : Prop :=
   RegionsApart (sc.regions T) rs
+
+/-- **The pool's threads do not write the regions `rs`**, with two threads or more: a worker can start or go to sleep at
+any time after the setup (`LateMem`). For the data that a call which dispatches only reads: no other clause keeps these
+writes off it. -/
+def LateApart [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (rs : List (BitVec 64 × Nat)) : Prop :=
+  2 ≤ T → ∀ p, LateMem σ T tbs p → ¬ InRegions rs p
 
 /-- **What `drain` needs of the vtables `vts` of the jobs that a call and its callees publish, and of the scratches**, with
 `S` bytes of stack: the vtables (up to the `call` slot's end, which `drain` reads while claims run) are mapped, none of the
@@ -1641,9 +1648,10 @@ which `mle_eval_par`'s dispatch path reaches through `__tls_get_addr`; the `tls_
 (`TlsIndexAt`: offset `0`, local-dynamic, not wrapping around), through which `mle_eval_par`'s trampolines read
 `WORKER_ID` (`MleEvalParPre`); the workers' scratches off the stack (the callees write it, and a dispatch reads the
 scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables, the round constants and the `tls_index`es
-are off the stack, none of the runtime's, and apart, but two tables may share bytes (`RegionsRo`: the linker merges
-equal constants; each table's bytes are still at its label, `TablesAt`); the `tls_index`es none of the runtime's or
-the pool's (`RodataSafe`). -/
+are off the stack, none of the runtime's, and apart, but two of those that no code writes (the tables, the vtables,
+the round constants, the `tls_index`es) may share bytes (`RegionsRo`: the linker merges equal constants, and may make
+one `tls_index` for the whole program; each still holds its bytes at its label); the `tls_index`es none of the
+runtime's or the pool's (`RodataSafe`). -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
@@ -1651,9 +1659,9 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
-  let rw := loc.regions m buf cap0 stack.length ++
-    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+  let rw := loc.regions m buf cap0 stack.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
@@ -1665,7 +1673,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ 1 ≤ stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
-    RegionsRo σ m S rw (tableRegions oodTables) ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧
+    RegionsRo σ m S rw ro ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧
     RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
