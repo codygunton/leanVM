@@ -13,7 +13,7 @@ public import Bridge.ProverAsm.Statement.KeccakGkr.Layer
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
 assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 155
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1137 labels the
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1138 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -556,7 +556,7 @@ def proverRelro4 : List (Label × List RelroItem) := [
 def proverRelro : List (Label × List RelroItem) :=
   List.flatten [proverRelro0, proverRelro1, proverRelro2, proverRelro3, proverRelro4]
 
-/-- Entries 0 to 14 of `proverData`. -/
+/-- Entries 0 to 15 of `proverData`. -/
 def proverData0 : List (Label × List RelroItem) := [
     ("_RNvNCNvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_unchecked03MIN.0", [.bytes [0, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]),
@@ -572,7 +572,8 @@ def proverData0 : List (Label × List RelroItem) := [
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom23GRND_INSECURE_AVAILABLE.0", [.bytes [1]]),
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE", [.bytes [3, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix14min_stack_size5DLSYM.1", [.bytes [1, 0, 0, 0, 0, 0, 0, 0]]),
-    ("_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS", [.bytes [0, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run"]) ]
+    ("_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS", [.bytes [0, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run"]),
+    ("_rust_extern_with_linkage_68c81ae915296b05___dso_handle", [.sym "__dso_handle"]) ]
 
 /-- The writable statics (`.data`, `.bss`) that the ingested code names, and `rodata-contracts.json`'s `statics`, which a contract names and code that is not ingested reads, each the bytes it holds when the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's address, the assembly's. -/
 def proverData : List (Label × List RelroItem) :=
@@ -675,8 +676,6 @@ def externCallee : List Label := [
     "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort6stable14driftsort_mainTjyENCINvMNtCsgFX3jaOk65H_5alloc5sliceSBZ_7sort_byNCINvXs1o_NtNtNtB1b_11collections5btree3mapINtB1X_8BTreeMapjyEINtNtNtNtB8_4iter6traits7collect12FromIteratorBZ_E9from_iterINtNtNtB2U_8adapters3zip3ZipINtNtNtB1b_3vec9into_iter8IntoIterjEIB4e_yEEE0E0INtB4i_3VecBZ_EECs2L9M1WNSt1a_8verifier",
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECs4d0hOShpCcT_17leanvm_prover_pin",
     "_RINvNvNtNtCsgFX3jaOk65H_5alloc2io5error21custom_owner_from_box12drop_box_rawDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB1h_6marker4SendNtB1O_4SyncEL_EB8_",
-    "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc",
-    "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed",
     "_RNvMNtNtCs8ZKwes1zzDd_3std6thread6scopedNtB2_9ScopeData8overflow",
     "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4racyNtB2_7LazyKey9lazy_init",
     "_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync5mutex5futexNtB2_5Mutex14lock_contended",
@@ -689,8 +688,6 @@ def externCallee : List Label := [
     "_RNvNtCs2L9M1WNSt1a_8verifier6keccak10weights_of",
     "_RNvNtCs8ZKwes1zzDd_3std5panic13resume_unwind",
     "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
-    "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value",
-    "_RNvNtCsd8h9mZOP97a_3isa6keccak12keccak_input",
     "_RNvNtCskADBYZwJmSU_4core3str16slice_error_fail",
     "_RNvNtCskADBYZwJmSU_4core4cell22panic_already_borrowed",
     "_RNvNtCskADBYZwJmSU_4core6option13expect_failed",
@@ -708,7 +705,6 @@ def externCallee : List Label := [
     "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_div_by_zero",
     "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_rem_by_zero",
     "_RNvNtNtNtCskADBYZwJmSU_4core3num3imp9int_log1030panic_for_nonpositive_argument",
-    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register",
     "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4unix4fail",
     "_RNvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared9smallsort22panic_on_ord_violation",
     "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted",
@@ -1372,11 +1368,16 @@ def externPanic : List Label := [
     ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.7",
     ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.72",
     ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.9",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.32",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.34",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.52",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.53",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.57",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.58",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.59",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.60",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.61",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.62",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.67",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.69",
     ".Lanon.956c2138a7bb8df15f36d286a72196fe.70",
@@ -1796,7 +1797,8 @@ def externRelro : List Label := [
     "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_11descriptionCs8ZKwes1zzDd_3std",
     "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_5causeCs8ZKwes1zzDd_3std",
     "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7provideCs8ZKwes1zzDd_3std",
-    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7type_idCs8ZKwes1zzDd_3std" ]
+    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7type_idCs8ZKwes1zzDd_3std",
+    "__dso_handle" ]
 
 /-- Labels the ingested code reads that no contract states yet: not checked against the binary. -/
 def externUnlisted : List Label := [

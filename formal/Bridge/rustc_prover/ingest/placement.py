@@ -74,13 +74,7 @@ UNLISTED: dict[str, list[str]] = {}
 # Ingested functions `proverFunctions` does not place: `AllPlaced`, a premise of the end statements, grows with each,
 # so an entry leaves this set only with the statement change reviewed. The ingested code calls them as external
 # (`externCallee`), and a constant they read is stated all the same. Every run reports them.
-UNPLACED = frozenset({
-    "_RNvNtCsd8h9mZOP97a_3isa6keccak12keccak_input",
-    "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value",
-    "_RNvCs5fGHjzWXRav_7___rustc19___rust_alloc_zeroed",
-    "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc",
-    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register",
-})
+UNPLACED: frozenset[str] = frozenset()
 # The functions ingested up to a label (`prover-names.txt`'s fifth column): symbol -> the cut label.
 CUTS: dict[str, str] = {}
 

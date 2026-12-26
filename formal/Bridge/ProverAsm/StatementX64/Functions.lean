@@ -150,6 +150,8 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.HintsGPowShim
 public import Bridge.ProverX64V3Clmul.Code.Execute.HintsIndexIndex
 public import Bridge.ProverX64V3Clmul.Code.Execute.IndexInsert
 public import Bridge.ProverX64V3Clmul.Code.Execute.IndexNew
+public import Bridge.ProverX64V3Clmul.Code.Execute.KeccakKeccakInput
+public import Bridge.ProverX64V3Clmul.Code.Execute.KeccakPlaceValue
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemClosure20
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemGrow
@@ -263,6 +265,8 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.ResultResult
 public import Bridge.ProverX64V3Clmul.Code.Isa.ResultUnwrapFailed
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocErrorHandler
+public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
+public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustRealloc
 public import Bridge.ProverX64V3Clmul.Code.Keccak.Keccak256KeccakF
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesFirstNonce
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
@@ -439,6 +443,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.PathStartsWith
 public import Bridge.ProverX64V3Clmul.Code.Runtime.PathStripPrefix
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReadToEnd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReadToStringInner
+public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
@@ -716,7 +721,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 711 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 716 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -886,6 +891,8 @@ def executeFns : List (String × Program) := [
     (ProverX64V3Clmul.Execute.HintsIndexIndex.entryLabel, ProverX64V3Clmul.Execute.HintsIndexIndex.code),
     (ProverX64V3Clmul.Execute.IndexInsert.entryLabel, ProverX64V3Clmul.Execute.IndexInsert.code),
     (ProverX64V3Clmul.Execute.IndexNew.entryLabel, ProverX64V3Clmul.Execute.IndexNew.code),
+    (ProverX64V3Clmul.Execute.KeccakKeccakInput.entryLabel, ProverX64V3Clmul.Execute.KeccakKeccakInput.code),
+    (ProverX64V3Clmul.Execute.KeccakPlaceValue.entryLabel, ProverX64V3Clmul.Execute.KeccakPlaceValue.code),
     (ProverX64V3Clmul.Execute.MemClosure20.entryLabel, ProverX64V3Clmul.Execute.MemClosure20.code),
     (ProverX64V3Clmul.Execute.MemConflict.entryLabel, ProverX64V3Clmul.Execute.MemConflict.code),
     (ProverX64V3Clmul.Execute.MemGrow.entryLabel, ProverX64V3Clmul.Execute.MemGrow.code),
@@ -1004,7 +1011,9 @@ def isaFns : List (String × Program) := [
     (ProverX64V3Clmul.Isa.ResultResult.entryLabel, ProverX64V3Clmul.Isa.ResultResult.code),
     (ProverX64V3Clmul.Isa.ResultUnwrapFailed.entryLabel, ProverX64V3Clmul.Isa.ResultUnwrapFailed.code),
     (ProverX64V3Clmul.Isa.RustcRustAlloc.entryLabel, ProverX64V3Clmul.Isa.RustcRustAlloc.code),
-    (ProverX64V3Clmul.Isa.RustcRustAllocErrorHandler.entryLabel, ProverX64V3Clmul.Isa.RustcRustAllocErrorHandler.code) ]
+    (ProverX64V3Clmul.Isa.RustcRustAllocErrorHandler.entryLabel, ProverX64V3Clmul.Isa.RustcRustAllocErrorHandler.code),
+    (ProverX64V3Clmul.Isa.RustcRustAllocZeroed.entryLabel, ProverX64V3Clmul.Isa.RustcRustAllocZeroed.code),
+    (ProverX64V3Clmul.Isa.RustcRustRealloc.entryLabel, ProverX64V3Clmul.Isa.RustcRustRealloc.code) ]
 
 /-- The ingested functions of `Keccak`. -/
 def keccakFns : List (String × Program) := [
@@ -1199,6 +1208,7 @@ def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.PathStripPrefix.entryLabel, ProverX64V3Clmul.Runtime.PathStripPrefix.code),
     (ProverX64V3Clmul.Runtime.ReadToEnd.entryLabel, ProverX64V3Clmul.Runtime.ReadToEnd.code),
     (ProverX64V3Clmul.Runtime.ReadToStringInner.entryLabel, ProverX64V3Clmul.Runtime.ReadToStringInner.code),
+    (ProverX64V3Clmul.Runtime.Register.entryLabel, ProverX64V3Clmul.Runtime.Register.code),
     (ProverX64V3Clmul.Runtime.ReserveAlloc.entryLabel, ProverX64V3Clmul.Runtime.ReserveAlloc.code),
     (ProverX64V3Clmul.Runtime.ReserveCore.entryLabel, ProverX64V3Clmul.Runtime.ReserveCore.code),
     (ProverX64V3Clmul.Runtime.ReserveFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.ReserveFiatShamir.code),
