@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushE3
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushSrc
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the row's push
@@ -77,7 +77,7 @@ theorem pre_blocks {d : DataMem} (pre : PreRow d r.tA y r.nR) :
 /-- **The last chunk has room**: `rowRoomC` at the last chunk's header. -/
 theorem hdr_room (hA : r.At k (hdrCut T) r.qHdr g st) :
     rowRoomC.eval ((hdrCut T).envAt k g st.data) = true := by
-  obtain ⟨hg, -, b, σc, y, ⟨-, -, pre⟩, h29⟩ := hA.p
+  obtain ⟨hg, -, b, σc, y, ⟨-, -, pre, -⟩, h29⟩ := hA.p
   obtain ⟨hk, hcap, hlen, w0, -, w16, -⟩ := last_chunk pre
   have hreg := RC.regions_gh (k := k) (B := hdrCut T) (more := [(29, 24)]) rfl hg (d := st.data)
   have hb3 : ((hdrCut T).envAt k g st.data).base 3 = g 29 := Env.base_eq (by rw [hreg]; rfl)
@@ -105,7 +105,7 @@ theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DWR T) {st' : MachineState}
     (hpc : st'.pc = Host.addrOf (k + (rowCut T).i)) :
     r.At k (rowCut T) r.qRow (gOf (σRow T) ((hdrCut T).envAt k g st.data)) st' := by
   subst hTr
-  obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre⟩, h29⟩ := hA.p
+  obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre, hpre⟩, h29⟩ := hA.p
   set E := (hdrCut r.T).envAt k g st.data with hE
   have hchk := W.ok
   simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
@@ -115,6 +115,7 @@ theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DWR T) {st' : MachineState}
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
     fun a ↦ hso a fun ⟨q, hq, _⟩ ↦ by cases hq
   have H' := H.write P hb hk' (X := fun _ ↦ False) (fun a _ ↦ hsame a) (fun _ h ↦ h.elim)
+    (fun _ h _ ↦ h.elim) (fun _ h _ ↦ h.elim)
   obtain ⟨hk, hcap, hlen, -, w8, w16, -⟩ := last_chunk pre
   obtain ⟨hOm, _hk2, hCm, hOo, hCc⟩ := pre_blocks pre
   have hreg := RC.regions_gh (k := k) (B := hdrCut r.T) (more := [(29, 24)]) rfl hg (d := st.data)
@@ -158,7 +159,7 @@ theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DWR T) {st' : MachineState}
       (fun q hq ↦ by rw [List.mem_singleton.1 hq, hrb]; exact hap) hCm
       (o := rowBytes r.t * (r.nR % chunkRows)) (by dsimp only; rw [hcap, hrb]; exact slot_le _ hmod)
       h35) ?_ rfl
-    ⟨b, σc, y, ⟨hb, H', pre.congr hsame⟩, h29'.trans h29, h51, by rw [lastHdr_eq hk]; exact h35⟩
+    ⟨b, σc, y, ⟨hb, H', pre.congr hsame, hpre⟩, h29'.trans h29, h51, by rw [lastHdr_eq hk]; exact h35⟩
   intro q hq
   simp only [rowCut, mkCut, lastAl, List.cons_append, List.nil_append, List.mem_cons,
     List.not_mem_nil, or_false] at hq
@@ -186,7 +187,7 @@ theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
     (hpc : st'.pc = Host.addrOf (k + (endCut T).i)) :
     r.At k (endCut T) r.qEnd (gOf [] ((rowCut T).envAt k g st.data)) st' := by
   subst hTr
-  obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre⟩, h29, h51, h35⟩ := hA.p
+  obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre, hpre⟩, h29, h51, h35⟩ := hA.p
   set E := (rowCut r.T).envAt k g st.data with hE
   have hrb : r.T.rb = rowBytes r.t := r.Tok.hrb
   have hrs : (rowCut r.T).rs = rs0 ++ [(29, 24), (35, r.T.rb)] := rfl
@@ -235,7 +236,34 @@ theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
     · exact .inr ⟨_, hOm, inRange_of_off hnbO.2.1 (o := 24 * (r.nR / chunkRows) + 16) (k := 8) (by omega) h⟩
     · exact .inr ⟨_, hCm, inRange_of_off hnbC.2.1 (o := rowBytes r.t * (r.nR % chunkRows))
         (k := rowBytes r.t) (by rw [hcap]; exact slot_le _ hmod) h⟩
-  have H' := H.write P hb hk' hso hX
+  have hTin : ∀ a, InRange (r.tA + BitVec.ofNat 64 24) 8 a → InRange r.tA 32 a := fun a h ↦
+    inRange_of_off hnwA (o := 24) (k := 8) (by decide) h
+  have hOin : ∀ a, InRange (y.outer.ptr + BitVec.ofNat 64 (24 * (r.nR / chunkRows) + 16)) 8 a →
+      InRange y.outer.ptr (24 * y.outer.cap.toNat) a := fun a h ↦
+    inRange_of_off hnbO.2.1 (o := 24 * (r.nR / chunkRows) + 16) (k := 8) (by omega) h
+  have hCin : ∀ a, InRange (y.chunks[(r.nR / chunkRows)].1.ptr +
+      BitVec.ofNat 64 (rowBytes r.t * (r.nR % chunkRows))) (rowBytes r.t) a →
+      InRange y.chunks[(r.nR / chunkRows)].1.ptr
+        (rowBytes r.t * y.chunks[(r.nR / chunkRows)].1.cap.toNat) a := fun a h ↦
+    inRange_of_off hnbC.2.1 (o := rowBytes r.t * (r.nR % chunkRows)) (k := rowBytes r.t)
+      (by rw [hcap]; exact slot_le _ hmod) h
+  have H' := H.write P hb hk' hso hX (fun a ha hc ↦ by
+      rcases hcls a ha with h | h | h
+      · obtain ⟨z, hz, hin⟩ := hc
+        exact (BaseOk.rb_not_frame P (mem_ob (List.mem_append_right _ hz)) hin
+          (BaseOk.tA_frame P (hTin a h))).elim
+      · obtain ⟨z, hz, hin⟩ := hc
+        obtain ⟨ch, hch, hz⟩ := List.mem_flatMap.1 hz
+        have hzc : z ∈ y.chunks.flatMap fun ch ↦ ch.1.block (rowBytes r.t) :=
+          List.mem_flatMap.2 ⟨ch, hpre.subset hch, hz⟩
+        exact (not_inRange_of_apart' hnbO.2.1 (H.blk (List.mem_append_right _ hzc)).2.1
+          ((List.pairwise_append.1 hpw).2.2 _ hOo z hzc) (hOin a h) hin).elim
+      · exact cBk_slot P H pre hpre hk h hc)
+    fun a ha hf ↦ by
+      rcases hcls a ha with h | h | h
+      · exact .inr (.inl (hTin a h))
+      · exact (H.not_frame P hb hOm (hOin a h) hf).elim
+      · exact (H.not_frame P hb hCm (hCin a h) hf).elim
   -- the words
   have hcnt : WordAt st'.data.dmem (r.tA + 24#64) 8 (r.nR + 1) := by
     have hl : (Sym.load 0 (r.T.off + 32) 8).eval E = BitVec.ofNat 64 r.nR :=
@@ -287,7 +315,17 @@ theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
   have post := postRow_at pre hnwOL hcnt hlen' hagA hagO
   refine RC.next hA hm hpc hok hcov W.hb_row (by decide)
     (fresh2_none (by simp [endCut, mkCut, rs0])) (fun q hq ↦ by simp [endCut, mkCut] at hq) rfl
-    ⟨b, σc, postRow y r.nR, hb, by rw [postRow_blocks (by omega)]; exact H', post, rfl⟩
+    ⟨b, σc, postRow y r.nR, hb, by rw [postRow_blocks (by omega)]; exact H', post, rfl,
+      by rw [postRow_fst hk]; exact hpre.map _, fun fs hfs f hf ↦ ?_⟩
+  -- the row's fields
+  obtain ⟨s, hs, hv, hlt⟩ := hfs k g st.data hg (row_frame P hA) f hf
+  have hfl := List.all_eq_true.1 W.mFld _ hs
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hfl
+  obtain ⟨⟨hle, h8⟩, hw⟩ := hfl
+  refine ⟨hrb ▸ hle, ?_⟩
+  have := Pool.Fixups.wordAt_of_write hm h4 (r := 4) (off := f.1) (n := f.2.1) (hrb ▸ hle) (v := s)
+    (fun i hi ↦ by simpa using List.all_eq_true.1 hw i (List.mem_range.2 hi)) hv hlt h8
+  rwa [h35, ← lastHdr_eq hk, ← rowAt_post hk] at this
 
 end DC
 

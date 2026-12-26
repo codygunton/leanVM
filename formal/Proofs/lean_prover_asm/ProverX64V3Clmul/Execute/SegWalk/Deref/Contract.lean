@@ -1,5 +1,8 @@
 module
 
+public import ProverAsm.Model.Execute.EmitM
+public import ProverAsm.Model.Trace.Counts
+public import ProverAsm.Model.Segments.SegEmits
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
@@ -62,14 +65,20 @@ def errExits : List Nat := [9660, 9884, 9580, 10190]
 def pieceAt : List Nat := [4602, 5456, 6485, 6503, 8317, 9534]
 
 /-- **`Deref`'s contract**, its code placed at `k`: from the entry (directive 4602), the model's
-step at the back edge, its fault at an error exit, or a stop entry. -/
+step at the back edge, its row's fields the pc, `fp`, the counts of the three cells its emit names
+and the bytecode count, all before the step; its fault at an error exit, or a stop entry. -/
 def Spec [Host] (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState) (r : Run)
     (o1 o2 o3 : Nat) (mode : DerefMode) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦
-      (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s',
+      (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s' a2,
         runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) c.s = .ok ((r', ks), s') ∧
-        OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
+        OpNext c (fw c) s' r'.pc r'.fp 3
+          (drowFields c.pc c.fp (ProverAsm.Model.Trace.readCountsN [c.fp + o1, a2, c.fp + o3]
+            (ProverAsm.Model.Segments.segCnt c.s)) c.cnt) st.data ∧
+        ∀ prog e, ProverAsm.Model.Execute.runOpE (M := SegMem GPow) plan prog ks r
+          (.deref o1 o2 o3 mode) c.s = .ok (((r', ks), e), s') →
+          e.cells = [c.fp + o1, a2, c.fp + o3]) ∨
       (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f,
         runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) c.s = .error f ∧
         OpErrOut c (fw c) (faultTag f) e st.data) ∨ AtStop st)

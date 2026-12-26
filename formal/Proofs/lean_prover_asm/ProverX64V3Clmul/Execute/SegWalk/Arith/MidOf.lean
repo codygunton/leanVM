@@ -236,6 +236,31 @@ public section
 variable [Host] {c : OpCtx} {S : Nat} {σ σ' : RtState} {h h' : SegHdrs} {s s' : SegMem GPow}
   {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
 
+/-- **The rows' bytes across a step of the machine**: no block of the rows' is written, the rows apart
+from the machine (`RowsOff`), the step's own writes `W` missing them. -/
+theorem rowBytes_of_step
+    (hs : SegStep c.rt S σ c.sa h s c.pg c.pgt c.ga c.n c.gh tb W σ' h' s' tb' m m')
+    (H : SegHeld σ m.dmem c.sa h s c.pg c.pgt c.ga c.n c.gh tb) (hla : LiveApart σ m.dmem)
+    (hr : RowsAt σ m.dmem c.R s.seg c.rs) (ho : RowsOff c h s tb)
+    (hW : ∀ p, W p → ¬ InRegions (rowBlocks c.rs) p) :
+    ∀ p, InRegions (rowBlocks c.rs) p → m'.dmem.get? p = m.dmem.get? p := by
+  have hnwR : ∀ b ∈ rowBlocks c.rs, NoWrap b.1 b.2 := fun b hb ↦ (hr.live b hb).2.2
+  have hnwTb : ∀ x, tb = some x → ∀ q ∈ x.blocks babyTable, NoWrap q.1 q.2 := fun x hx q hq ↦ by
+    have ht := H.table
+    rw [hx] at ht
+    exact ht.2.2.2.2.2.2.2.2.1.1 q (List.mem_cons_of_mem _ hq)
+  -- A row block's bytes: not written.
+  have rowByte : ∀ b ∈ rowBlocks c.rs, ∀ p, InRange b.1 b.2 p → m'.dmem.get? p = m.dmem.get? p :=
+    fun b hb p hp ↦ hs.byte_kept H (mapped_byte (hr.live b hb).2.1 hp)
+      (not_own_of_live hla (hr.live b hb).1 hp)
+      (fun r hr' hpr ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hnwR b hb) (H.disj.1 r hr')
+        (ho.seg b hb r hr') hp hpr)
+      (ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hnwR b hb) H.table.2.1 (ho.table b hb).1 hp)
+      (fun x hx ⟨q, hq, hpq⟩ ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hnwR b hb)
+        (hnwTb x hx q hq) ((ho.table b hb).2 x hx q hq) hp hpq)
+      fun hw ↦ hW p hw ⟨b, hb, hp⟩
+  exact fun p ⟨b, hb, hp⟩ ↦ rowByte b hb p hp
+
 /-- **The rows across a step of the machine**: the rows' tables in place at `m` and apart from the
 machine (`RowsOff`), the frame apart from it (`FrameOk`), a step whose own writes `W` miss the
 rows' area and blocks, the rows' counts kept: the rows' tables in place at `m'`, apart from the
@@ -255,14 +280,7 @@ theorem rows_of_step (hs : SegStep c.rt S σ c.sa h s c.pg c.pgt c.ga c.n c.gh t
     exact ht.2.2.2.2.2.2.2.2.1.1 q (List.mem_cons_of_mem _ hq)
   -- A row block's bytes: not written.
   have rowByte : ∀ b ∈ rowBlocks c.rs, ∀ p, InRange b.1 b.2 p → m'.dmem.get? p = m.dmem.get? p :=
-    fun b hb p hp ↦ hs.byte_kept H (mapped_byte (hr.live b hb).2.1 hp)
-      (not_own_of_live hla (hr.live b hb).1 hp)
-      (fun r hr' hpr ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hnwR b hb) (H.disj.1 r hr')
-        (ho.seg b hb r hr') hp hpr)
-      (ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hnwR b hb) H.table.2.1 (ho.table b hb).1 hp)
-      (fun x hx ⟨q, hq, hpq⟩ ↦ ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (hnwR b hb)
-        (hnwTb x hx q hq) ((ho.table b hb).2 x hx q hq) hp hpq)
-      fun hw ↦ (hW p hw).2 ⟨b, hb, hp⟩
+    fun b hb p hp ↦ rowBytes_of_step hs H hla hr ho (fun p h ↦ (hW p h).2) p ⟨b, hb, hp⟩
   -- A byte of the rows' area, the frame's: not written.
   have areaByte : ∀ p, rowsArea c.R p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦ by
     have hpF := rowsArea_frame hp

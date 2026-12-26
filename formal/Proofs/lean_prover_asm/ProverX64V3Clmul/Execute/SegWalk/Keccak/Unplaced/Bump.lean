@@ -330,7 +330,7 @@ theorem page_tag {ac : Nat} (B : r.BLoc ac) (hp : Placed code k) {x : Nat → Bi
   exact .done _ (.inl ⟨_, RowKit.RC.cell_tag B rC hC hm hpc ok_cellTag mc1 mc2 mc3
     (by decide) cntK_ok countsK_ok,
     (hgx.trans (keepL_gOf (σ := σCellOf cellOffS) (by decide))).trans
-      (keepL_gOf (σ := [(40, .load 1 64 8)]) (by decide))⟩)
+      (keepL_gOf (σ := RowKit.σCnt) (by decide))⟩)
 
 /-- **`bump(c)`**: from the cut `bump` to `tagCut`, or a stop entry; the page table's bound is
 dead, the cell's page in the table when it is own (`hpaged`). -/

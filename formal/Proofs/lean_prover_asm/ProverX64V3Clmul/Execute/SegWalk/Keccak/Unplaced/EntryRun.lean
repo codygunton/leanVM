@@ -33,6 +33,7 @@ open ProverX64V3Clmul.Execute.SegWalk.CellsKit (wordOf_add)
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (maxCells)
 open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
@@ -159,7 +160,7 @@ theorem head0 {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
     {flags : KeccakFlags} {lanes : KeccakState} {s : SegMem GPow} {base : Nat} {m : MachineData}
     (hOF : OfFrame c la hk ks)
     (hpl : flags.place = none) (P : Pre c mo tail b8 cap out x flags la hk ks)
-    (B : BaseDone c la hk ks lanes out s base m)
+    {w : List Nat × UInt64} (B : BaseDone c la hk ks lanes out w s base m)
     {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr} {hk' : VecHdr}
     (W : MidW c la hk ks lanes s σ1 h1 tb1 hk' m)
     (hA : At2 k m 8 (Out (RowKit.pctx c σ1 h1 s tb1 m)) NoH entry
@@ -172,7 +173,7 @@ theorem head0 {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
       findWrite 0 (552 + 16 * i + b) S.mem == some (laneSym odd false i, b) &&
       findWrite 0 (560 + 16 * i + b) S.mem == some (laneSym odd true i, b)) = true)
     (hodd : flags.outOdd = odd) :
-    HeadAt k c la hk ks lanes flags base s 0 st' := by
+    HeadAt k c la hk ks lanes flags w base s 0 st' := by
   have M : MidL c la hk ks lanes s m := B.toMidL
   have H := MidW.hframe M W
   obtain ⟨rcx, rbx, rbp, r13, rsp, r15, hwl, w72, w120⟩ := hR
@@ -204,6 +205,19 @@ theorem head0 {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
     show E.base 0 + BitVec.ofInt 64 8 = c.R
     rw [hb0]
     exact BitVec.sub_add_cancel _ _
+  -- The row's words.
+  have hN' : 8 ≤ c.R.toNat ∧ c.R.toNat + 2800 ≤ 2 ^ 64 := hN
+  have hkept : ∀ o, (1792 ≤ o ∧ o < 1800) ∨ (2112 ≤ o ∧ o < 2232) →
+      st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = m.dmem.get? (c.R + BitVec.ofNat 64 o) :=
+    fun o ho ↦ hm.sameOutside_within hA.wf hwl _ fun ⟨q, hq, b, sz, hbq, h1, h2⟩ ↦ by
+      have hq' : ∀ q ∈ limE, q.1 = 0 ∧ q.2.2 ≤ 1408 := by decide
+      obtain ⟨h0, hle⟩ := hq' q hq
+      rw [h0, hr0] at hbq
+      obtain ⟨rfl, rfl⟩ := Option.some.inj hbq |> Prod.mk.inj
+      rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hN'.1,
+        ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by have := hN'.2; omega)] at h2
+      have := hN'.1
+      omega
   -- The flags.
   have hF := B.flagsW
   have l1084 : (Sym.load 0 1084 1).eval E = BitVec.ofNat 64 (opWord c 4 4 / 2 ^ 8 % 256 ^ 1) :=
@@ -241,7 +255,15 @@ theorem head0 {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
       writtenW := ?_
       baseW := ?_
       cellsW := ?_
-      room := by have := B.baseLt; omega }
+      room := by have := B.baseLt; omega
+      wLen := B.rowW.len
+      cnts := by
+        rw [List.range_zero, List.map_nil, readCountsN, List.append_nil]
+        exact B.rowW.cnts.agree fun o h1 h2 ↦ hkept o (.inr ⟨h1, h2⟩)
+      fillW := B.rowW.fill.of_agree fun i hi ↦ by
+        rw [show (1792#64 : BitVec 64) = BitVec.ofNat 64 1792 from rfl, BitVec.add_assoc,
+          ← BitVec.ofNat_add]
+        exact hkept _ (.inl ⟨by omega, by omega⟩) }
   · refine (hm.regs .r13 _ r13).trans ?_
     show E.base 0 + BitVec.ofInt 64 560 = _
     rw [hb0, show BitVec.ofInt 64 560 = 552#64 + 8#64 from rfl]
@@ -282,7 +304,7 @@ variable {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
 
 /-- **From the write's entry** (6768) to the loop's head at `j = 0`, or a stop entry. -/
 theorem entry_head (hp : Placed code k) (hOF : OfFrame c la hk ks) : EntryOk k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes s base m hpl P B
+  intro mo tail b8 cap out x flags lanes w s base m hpl P B
   have M : MidL c la hk ks lanes s m := B.toMidL
   obtain ⟨σ1, h1, tb1, hk', W⟩ := MidL.witness M
   have H := MidW.hframe M W

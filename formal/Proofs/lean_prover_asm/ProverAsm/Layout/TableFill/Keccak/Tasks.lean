@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.TableFill.Keccak.Disp
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Model.Layout.LayoutOf
+public import ProverAsm.Contract.Runtime.PoolAfter
 
 /-!
 # `KeccakTable::fill` takes the pool's path
@@ -44,14 +45,13 @@ theorem keccak_tasks_ge {height tau : Nat} (hh : height = 2 ^ tau) (ht : 9 ≤ t
   unfold runRows
   omega
 
-/-- **`KECCAK`'s fill takes the pool's path** with two threads. `T < 2^64` is the caller's: `PoolAt` gives it for a
-pool set up; for one not set up its producer is open (`TopologyAt` does not bound the sum of its two words). -/
+/-- **`KECCAK`'s fill takes the pool's path** with two threads, on a ready pool (`HeadInv`), whose workers' array
+bounds `T` (`PoolPre.threads_lt`). -/
 theorem keccak_fill_pool [Host] {k : Nat} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
     {st : MachineState} {height tau : Nat} (hp : Placed code k) (hh : height = 2 ^ tau) (ht : 9 ≤ tau)
-    (h : AtHeadK keccakK k c σc lines ((height + runRows - 1) / runRows) st) (hT : 2 ≤ c.X.T)
-    (hTlt : c.X.T < 2 ^ 64) :
+    (h : AtHeadK keccakK k c σc lines ((height + runRows - 1) / runRows) st) (hT : 2 ≤ c.X.T) :
     Eventually (step1 Host.exe) (AtPool keccakH k c ((height + runRows - 1) / runRows) st.data) st :=
-  head_pool keccakH hp h (Nat.le_trans (by decide) (keccak_tasks_ge hh ht)) hT hTlt
+  head_pool keccakH hp h (Nat.le_trans (by decide) (keccak_tasks_ge hh ht)) hT (h.inv.pool hT).threads_lt
 
 end
 

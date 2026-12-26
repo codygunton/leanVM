@@ -28,11 +28,11 @@ open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh WP FrIn)
 @[expose] public section
 
 /-- **A dirty range of a cut that `keep_at` allows**: the segment's (region 1), or the frame's
-callee slot or a range of `fw` (region 0, offsets from `R - 8`). -/
+callee slot or a range of `fwR` (region 0, offsets from `R - 8`). -/
 def DirtyOk (q : Nat × Nat × Nat) : Bool :=
   (q.1 == 1 && decide (q.2.2 ≤ 272)) ||
     (q.1 == 0 && (decide (q.2.2 ≤ 8) ||
-      fwL.any fun f ↦ decide (f.1 + 8 ≤ q.2.1) && decide (q.2.2 ≤ f.1 + 8 + f.2)))
+      fwLR.any fun f ↦ decide (f.1 + 8 ≤ q.2.1) && decide (q.2.2 ≤ f.1 + 8 + f.2)))
 
 end
 
@@ -41,7 +41,7 @@ public section
 variable [Host] {k : Nat} {X : PCtx} {c : OpCtx}
 
 omit [Host] in
-theorem fwL_le : ∀ f ∈ fwL, 0 < f.2 ∧ f.1 + f.2 ≤ 2800 := by decide
+theorem fwL_le : ∀ f ∈ fwLR, 0 < f.2 ∧ f.1 + f.2 ≤ 2800 := by decide
 
 /-- **The frame's place as numbers.** -/
 theorem frame_nums (H : HFrame X.d) : 8 ≤ X.d.R.toNat ∧ X.d.R.toNat + 2800 ≤ 2 ^ 64 := by
@@ -100,13 +100,13 @@ theorem wp_mid (H : HFrame X.d) (hR : X.d.R = c.R) (hS : X.d.S = c.S)
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hin
     omega
 
-/-- **The frame off `fw` kept** from a piece's entry to a cut whose dirty ranges are `DirtyOk`. -/
+/-- **The frame off `fwR` kept** from a piece's entry to a cut whose dirty ranges are `DirtyOk`. -/
 theorem keep_at (H : HFrame X.d) (hR : X.d.R = c.R) {B : Cut2}
     {rest : List (Nat × Nat)} (hrs : B.rs = PutKit.rs ++ rest)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH B P g st) (hg : Gh X g)
     (hd : B.dirty.all DirtyOk = true) :
-    ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw c p →
+    ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fwR c p →
       st.data.dmem.get? p = X.d.m0.dmem.get? p := by
   intro p hp hfw
   obtain ⟨h8, htop⟩ := frame_nums H
@@ -140,7 +140,7 @@ theorem keep_at (H : HFrame X.d) (hR : X.d.R = c.R) {B : Cut2}
       obtain ⟨rfl, rfl⟩ := hb
       rw [hR, e8] at hq1 hq2
       apply hfw
-      rw [fw_eq]
+      unfold fwR
       rcases hok with hs | ⟨f, hf, hf1, hf2⟩
       · left
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]

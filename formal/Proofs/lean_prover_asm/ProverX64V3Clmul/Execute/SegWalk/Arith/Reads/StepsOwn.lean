@@ -215,6 +215,13 @@ theorem not_own {t : SegMem GPow} {c : Nat} (hown : t.own c = true)
     False := by
   rcases (own_iff t c).1 hown with h' | h' <;> omega
 
+/-- **An own cell's count**, as its region 4 reads. -/
+theorem own_cnt {env : Env} {a : BitVec 64} {t : SegMem GPow} {c : Nat} (hown : t.own c = true)
+    (hb : env.base 4 = a) (hC : CellAt env.mem0 a (t.mem.cells c)) :
+    (Sym.load 4 24 4).eval env = BitVec.ofNat 64 (ProverAsm.Model.Segments.segCnt t c) := by
+  rw [load_of hb hC.count, ProverAsm.Model.Segments.segCnt, slot_fst]
+  simp only [hown, ↓reduceIte]
+
 theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := by
   intro g st hA
   have P := H.pre
@@ -279,7 +286,7 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
           (by simp [wCopy]) (by simp [wOwnCnt]) (by simp [wCopy]) (by decide)
           (keep_word hA.wf hsame hreg1 (by decide) (by decide) sc.nbump)
     refine hJ _ _ (next P hA hm hpc ok_C1o_J.1 ok_C1o_J.2 rfl rfl rfl (by decide)
-      (fresh2_none (by decide)) (no_al rfl) ⟨hS1, ?_⟩)
+      (fresh2_none (by decide)) (no_al rfl) ⟨hS1, ?_, own_cnt hown hb4 hC⟩)
     have hl := lanes_cell hb4 hC
     unfold La LanesAt RC.va
     rw [read_own hown]
@@ -429,23 +436,24 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
       exact own_scalars (A := C2o) rfl hA h63 h45 hfit Hd' hcn hown hm hw hsame
         (by simp [wCopy]) (by simp [wOwnCnt]) (by simp [wCopy]) (by decide) hnb
   have toX : ∀ {S : SState}, wrOk S (wNb ++ wOwnCnt 32 ++ wCopy 4 45 40) = true →
-      edgeOk2 (σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8)) C2o X 3 S C2o.dirty = true ∧
-        dirtyRs.all (covered (σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8)) [] C2o X) = true →
+      edgeOk2 σxK C2o X 3 S C2o.dirty = true ∧
+        dirtyRs.all (covered σxK [] C2o X) = true →
       r.isXor = true → ∀ st1 : MachineState, Match (C2o.envAt k g st.data) S st1.data →
       st1.pc = Host.addrOf (k + X.i) → Eventually (step1 Host.exe) (r.Goal k) st1 := by
     intro S hw hok hx st1 hm hpc
     refine hX _ _ (next P hA hm hpc hok.1 hok.2 rfl rfl rfl (by decide) (fresh2_none (by decide))
-      (no_al rfl) ⟨segOut hm hw, ?_⟩)
+      (no_al rfl) ⟨segOut hm hw, ?_, (gOf_keep rfl).trans hLa.2, own_cnt hown hb4 hC⟩)
     unfold LanesAt
     rw [show arithVal r.isXor r.va r.vb = r.va + r.vb by simp [arithVal, hx]]
-    exact lanes_xor hvb hLa
+    exact lanes_xor hvb hLa.1
   have toM : r.isXor = false → ∀ st1 : MachineState,
       Match (C2o.envAt k g st.data) wC2o.S4 st1.data → st1.pc = Host.addrOf (k + M.i) →
       Eventually (step1 Host.exe) (r.Goal k) st1 := by
     intro hx st1 hm hpc
     exact hM _ _ (next P hA hm hpc ok_C2o_M.1 ok_C2o_M.2 rfl rfl rfl (by decide)
       (fresh2_none (by decide)) (no_al rfl)
-      ⟨segOut hm wr_C2o.2, hx, lanes_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa, hvb⟩)
+      ⟨segOut hm wr_C2o.2, hx, laK_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa,
+        hvb, own_cnt hown hb4 hC⟩)
   have htag : (SBool.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 59)) (.lit 0)).eval
       (C2o.envAt k g st.data) = r.isXor := tag_eval hg.tag
   refine hA.walk H.placed wC2o

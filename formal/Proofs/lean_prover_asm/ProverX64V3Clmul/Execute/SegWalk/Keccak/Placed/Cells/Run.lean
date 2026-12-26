@@ -70,11 +70,11 @@ theorem l1_run (K : KOk k q) {g : Nat → BitVec 64} {st : MachineState}
 theorem cells_ok (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
     {ks : Array KeccakState} (Cl : SegKeccakCallees c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState}
-    {s : SegMem GPow} {base : Nat} {m : MachineData} {cc : Fin 8}
+    {w : List Nat × UInt64} {s : SegMem GPow} {base : Nat} {m : MachineData} {cc : Fin 8}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (hcc : flags.place = some cc)
-    (B : BaseDone c la hk ks lanes out s base m) :
+    (B : BaseDone c la hk ks lanes out w s base m) :
     ∃ q : PC, q.r.c = c ∧ q.r.s = s ∧ q.la = la ∧ q.hk = hk ∧ q.ks = ks ∧ q.lanes = lanes ∧
-      q.cc = cc ∧ q.base = base ∧
+      q.cc = cc ∧ q.base = base ∧ q.w = w ∧
       Eventually (step1 Host.exe) (Goal k q) ⟨m, Host.addrOf (k + 6768)⟩ := by
   have HO := P.toOpPre
   obtain ⟨σ1, h1, tb1, hk', M0⟩ := PAt.ofMidL P B.toMidL
@@ -97,7 +97,7 @@ theorem cells_ok (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
       pendW := kw (o := 176) (by decide) (by decide) (by decide) P.frameW.pendW
       fixW := kw (o := 488) (by decide) (by decide) (by decide) P.frameW.fixW
       pcW := kw (o := 12) (by decide) (by decide) (by decide) HO.opLocals.pc32 }
-  let q : PC := ⟨r, la, hk, ks, lanes, cc, base⟩
+  let q : PC := ⟨r, la, hk, ks, lanes, cc, base, w⟩
   have K : KOk k q :=
     { op := HO
       readsOff := P.readsOff
@@ -109,14 +109,15 @@ theorem cells_ok (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
       w1320 := by
         have := B.flagsW.w1320
         rwa [placed_byte P.op hcc] at this
-      room := ⟨B.fit, B.nbump⟩ }
+      room := ⟨B.fit, B.nbump⟩
+      rowW := B.rowW }
   have S0 : q.St [] m := ⟨σ1, h1, tb1, hk', M0, fun p hp' ↦ .inl (.inl (.inl hp')),
     fun _ hb ↦ absurd hb List.not_mem_nil⟩
   have hbit : (opWord c 4 4 / 2 ^ 16) % 2 = 1 := by
     rw [place_bitK P.op, hcc]; rfl
   have hA := entry_at K B.flagsW.w1080 hbit B.rcx
     (kw (o := 1808) (by decide) (by decide) (by decide) P.frameW.capW) S0
-  refine ⟨q, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨q, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
   exact e_run K (fun _ _ h ↦ n1_run K (fun _ _ h ↦ m1_run K
     (fun _ _ h ↦ p1_run K (fun _ _ h ↦ l1_run K h) h) h) h) hA
 

@@ -42,19 +42,21 @@ theorem MidL.of_same (M : MidL c la hk ks lanes s m) (hd : m'.dmem = m.dmem)
       ownPaged := M.ownPaged
       rowsEq := M.rowsEq
       align := M.align
-      segW := by rw [hd]; exact M.segW }
+      segW := by rw [hd]; exact M.segW
+      rowsKept := by rw [hd]; exact M.rowsKept }
 
 /-- **`Rounds` where memory, RSP, the direction flag and R15 are the same.** -/
-theorem Rounds.of_same {out : Nat} {a : KeccakState}
-    (R : Rounds c la hk ks lanes out s a m) (hd : m'.dmem = m.dmem)
+theorem Rounds.of_same {out : Nat} {w : List Nat × UInt64} {a : KeccakState}
+    (R : Rounds c la hk ks lanes out w s a m) (hd : m'.dmem = m.dmem)
     (hr : rspOf m' = rspOf m) (hdf : m'.df = m.df) (h15 : reg m' .r15 = reg m .r15) :
-    Rounds c la hk ks lanes out s a m' :=
+    Rounds c la hk ks lanes out w s a m' :=
   { toMidL := R.toMidL.of_same hd hr hdf h15
     lanesW := by rw [hd]; exact R.lanesW
     fpW := by rw [hd]; exact R.fpW
     flagsW := by rw [hd]; exact R.flagsW
     fit := R.fit
-    nbump := R.nbump }
+    nbump := R.nbump
+    rowW := by rw [hd]; exact R.rowW }
 
 end
 

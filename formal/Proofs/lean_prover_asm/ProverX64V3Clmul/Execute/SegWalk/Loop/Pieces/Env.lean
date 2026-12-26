@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Keep
+public import ProverX64V3Clmul.Execute.SegWalk.RowIn
 public import ProverAsm.Runtime.LibcWitness.Heap
 
 /-!
@@ -337,6 +338,20 @@ theorem On.frameFree_ok (h : On c s m) {ex : List Region} {ro : List Nat} {ret :
   obtain ⟨r, hr, h3, h4⟩ := keep_range hnw hp
   have := hmiss r hr
   omega
+
+/-- **Memory kept off the frame keeps the rows.** -/
+theorem On.rowsOld (h : On c s m) (hag : ∀ p, ¬ c.inFrame p → m'.dmem.get? p = m.dmem.get? p) :
+    RowsOld m.dmem m'.dmem s.rs s.rs :=
+  .of_bytes h.held.rows.tables fun p ⟨_, hb, hin⟩ ↦ hag p fun hp ↦
+    h.held.frame_apart (.inr (LS.rows_blocks hb)) hp hin
+
+/-- **A walk's leaf that wrote the frame keeps the rows.** -/
+theorem On.leaf_rows (h : On c s m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hwf : (c.env m ex ro ret).WFRo) {S : SState} (hm : Match (c.env m ex ro ret) S m')
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) {b : Bool}
+    (hok : frameFree b ro lim = true) : RowsOld m.dmem m'.dmem s.rs s.rs :=
+  h.rowsOld fun p hp ↦ hm.sameOutside_within hwf hw p fun hw' ↦
+    hp (h.frameFree_ok (ex := ex) (ret := ret) hok p hw').1
 
 /-- **A walk's leaf that wrote the frame, the step count `n` in its slot**: from the loop's state
 `s` at `m`, a machine `m'` the leaf's state `S` describes, RSP `R` (`.ptr 0 8`), R15 kept, whose

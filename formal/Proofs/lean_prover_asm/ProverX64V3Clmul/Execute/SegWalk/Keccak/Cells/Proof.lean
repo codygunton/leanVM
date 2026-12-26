@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cells.Values
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cells.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cells.Walks
@@ -187,7 +188,7 @@ theorem done_post (H : Pre c mo tail b8 cap out x flags la hk ks) {offs : List N
   have l4 : opWord c 4 4 < 2 ^ 32 := FrameAddress.wordOfN_lt _ _ 4
   have l1 : opWord c 1 4 < 2 ^ 32 := FrameAddress.wordOfN_lt _ _ 4
   have lout := hg.outLt
-  refine ⟨AtK.mid H hA hA0 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨AtK.mid H hA hA0 rfl rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine ⟨by simp, fun i hi ↦ ?_⟩
     have hi' : i < 17 := by simpa using hi
     obtain ⟨h1, h2, -⟩ := hc i hi'
@@ -196,7 +197,7 @@ theorem done_post (H : Pre c mo tail b8 cap out x flags la hk ks) {offs : List N
     · rw [show 2240 + 4 * i + 8 = 2248 + 4 * i by omega]
       simp only [doneCut, CellsKit.mkCut, List.mem_append, cellWords, List.mem_map,
         List.mem_range]
-      exact .inl (.inr ⟨i, hi', rfl⟩)
+      exact .inl (.inl (.inr ⟨i, hi', rfl⟩))
     · show (g (44 + i)).toNat = _
       rw [h1, FrameAddress.toNat_ofNat_lt (by have : maxCells = 2 ^ 28 := rfl; omega)]
     · have : maxCells = 2 ^ 28 := rfl
@@ -216,6 +217,11 @@ theorem done_post (H : Pre c mo tail b8 cap out x flags la hk ks) {offs : List N
     · show (g 65).toNat = _
       rw [hg.w65, FrameAddress.toNat_ofNat_lt (by omega)]
     · simp only [Nat.reducePow]; omega
+  · refine cnts_zero fun i hi ↦ frame_word HF hA hA0 (off := 2112 + 8 * i) (v := .lit 0) ?_ rfl
+      (by decide)
+    rw [show 2112 + 8 * i + 8 = 2120 + 8 * i by omega]
+    simp only [doneCut, CellsKit.mkCut, List.mem_append, zeroWords, List.mem_map, List.mem_range]
+    exact .inl (.inr ⟨i, hi, rfl⟩)
 
 /-! ## The cells -/
 

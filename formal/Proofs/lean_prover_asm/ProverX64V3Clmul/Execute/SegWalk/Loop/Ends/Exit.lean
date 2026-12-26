@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.Base
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.RowsOut
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.ExitWalks
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Env
 
@@ -249,6 +250,26 @@ end
 public section
 variable [Host] {k : Nat} {c : Ctx} {a : Start}
 
+omit [Host] in
+/-- A walk that returns where it starts has no rows. -/
+theorem walkRows_self {plan : ProverAsm.Model.Execute.Plan} {stop : ProverAsm.Model.Segments.Stop}
+    {x : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow × ProverAsm.Model.Segments.SegOut} {b : Bool}
+    {row : _ → ProverAsm.Model.Execute.PassRow}
+    (h : ProverAsm.Model.Segments.Walk (ProverAsm.Model.Segments.segInterp plan) stop x (.ok (b, x))) :
+    ProverAsm.Model.Segments.WalkRows (ProverAsm.Model.Segments.segInterp plan) row stop x [] := by
+  generalize hr : (Except.ok (b, x) : Except ProverAsm.Model.Execute.ExecError _) = r at h
+  cases h with
+  | halt hh => exact .done (.inl (by rw [hh]; simp))
+  | fault hh => exact .done (.inl (by rw [hh]; simp))
+  | stopped _ hrc => exact .done (.inr (.inl hrc))
+  | fail _ _ hs => exact .done (.inr (.inr ⟨_, hs⟩))
+  | next _ _ hs hw =>
+    subst hr
+    obtain ⟨_, hw', -, -⟩ := ProverAsm.Model.Segments.segStep_eq hs
+    have h1 := (ProverAsm.Model.Execute.walkStepM_steps hw').1
+    have h2 := ProverAsm.Model.Segments.segWalk_steps hw
+    omega
+
 /-- **The write-back from 9971**: the run's state put back into the `Run`, its placeholder
 `RowSet` dropped and replaced by the frame's, `Ok(b)`, returned in `SegWalkPost`. -/
 theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.LK)
@@ -491,7 +512,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     · exact h1
     all_goals first | exact h2 | exact h3 | exact h4 | exact h5 | exact h6
   -- **The walk's end.**
-  obtain ⟨hRt, hown', hswap, hhand⟩ := hon.ends acc D3 hnil (mf := st3.data) rfl hsv
+  obtain ⟨hRt, hown', hswap, hhand⟩ := hon.ends acc.toAcc D3 hnil (mf := st3.data) rfl hsv
     (fun b hb ↦ by cases hb) (bl' := heapBlocks s.hs s.hc s.h s.rs s.lb)
     (fun b ↦ by rw [mem_heapBlocks]; simp)
   -- Bytes the exit kept.
@@ -673,7 +694,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     ⟨⟨s.hs, s.ent, s.hc, s.pcs, hrunAt, hT.2.1, hent3⟩, ⟨s.h.x, hseg.seg⟩,
       c.LK.lanes_hdr _ _ _ _ hlanes3, hheap, hseg.pages, hseg.g⟩,
     by simpa using hswap, ?_, hdisj.2, by simpa using hhand, fun tb htb ↦ ?_,
-    ⟨rfl, rfl, wr0, wr8⟩, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_, hhk3⟩)
+    ⟨rfl, rfl, wr0, wr8, fun prog hi ↦ ?_, fun n hn ↦ ?_⟩, fun kk hkk hown0 ↦ D3.cells hon hnil hkk ?_, hhk3⟩)
   · show st3.pc = retOf c.m0
     rw [hpc3]
     show Int64.ofBitVec ((Sym.load 0 (2792 + 8) 8).eval env2) = _
@@ -698,6 +719,17 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
     refine ⟨htab, acc.table, rfl, fun hb hbt b' hb' ↦ ?_⟩
     rw [hbt] at htab
     exact ProverX64V3Clmul.Hints.TableBuilt.blocks_pos htab.2.2.2.2.2 hb'
+  · -- the walk's rows, in the run's `RowSet`
+    obtain ⟨l, hl, hh⟩ := acc.rows prog hi
+    refine ⟨l, Kit.rowHdrs s.rs, ?_, outRows_of hrows3 (hh.keep (.of_bytes hon.held.rows.tables
+      fun p hp ↦ hblk3 (LoopEnv.inRegions_mono (fun _ ↦ LS.rows_blocks) hp)) fun _ _ ↦ rfl), ?_⟩
+    · have := hl [] (walkRows_self hw)
+      rwa [List.append_nil] at this
+    · rw [rowHdrs_blocks]
+      exact (List.sublist_append_right _ _).trans (List.sublist_append_left _ _)
+  · -- the bytecode counts' number
+    rw [← acc.pcs n hn]
+    exact w40
   · unfold segOwn at hown0 ⊢
     rw [hown]
     exact hown0

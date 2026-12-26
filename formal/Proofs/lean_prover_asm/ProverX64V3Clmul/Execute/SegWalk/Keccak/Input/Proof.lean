@@ -21,6 +21,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Semantics (KeccakState)
+open ProverAsm.Model.Execute (keccakFill)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
 
 public section
@@ -45,21 +46,22 @@ theorem old_mem (P : LanesPre c la hk ks) {i : Nat} (hi : i < lanesBytes * ks.si
 theorem input_spec (hpl : Placed code k) (hIn : KeccakInputSpec c.rt c.S)
     (hF20 : KeccakFaultSpec c.rt c.S) (hGrow : GrowOneSpecFor lanesGrowOneSym 200 8 c.rt c.S) :
     InputSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags reads s m Pr _ M
+  intro mo tail b8 cap out x flags reads cs s m Pr _ M
   have H : OpPre c := Pr.toOpPre
   have P : LanesPre c la hk ks := Pr.lanes
   obtain ⟨σ1, h1, tb1, hSt⟩ := M.step
   have hS : StepAt c hk s m σ1 h1 tb1 := hSt
   obtain ⟨hs0, -, -, -, -, -, hbl, -⟩ := hSt
   refine input_call hpl H P Pr.op Pr.frameW.laW hIn M hS (fun st h ↦ .done _ (.inr (.inr h)))
-    (fun st ci hpc hki hci A hcw ↦ ?_) fun st lanes hki hcase A hrbx hw ↦ ?_
+    (fun st ci hpc hki hci A hcw ↦ ?_) fun st lanes hki hcase A hrbx hw hfill ↦ ?_
   · exact (input_err hpl H P Pr.frameW.progW hF20 M.toMid hS hpc A hci hcw).mono fun st' h ↦
       h.elim (fun h ↦ .inr (.inl ⟨hki, h⟩)) fun h ↦ .inr (.inr h)
   have fin : ∀ st', (st'.pc = Host.addrOf (k + 5749) ∧
-      ∃ σ2 hk2, AtPush c σ1 m la hk ks lanes σ2 hk2 st'.data) ∨ AtStop st' →
+      ∃ σ2 hk2, AtPush c σ1 m la hk ks lanes (keccakFill flags reads).lane.toNat σ2 hk2 st'.data) ∨ AtStop st' →
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 5769) ∧ ∃ lanes, ProverAsm.Model.Execute.keccakInputOf flags reads =
-          some lanes ∧ Rounds c la hk ks lanes out s lanes st.data) ∨
+          some lanes ∧ Rounds c la hk ks lanes out (cs, (keccakFill flags reads).lane) s
+            lanes st.data) ∨
         (ProverAsm.Model.Execute.keccakInputOf flags reads = none ∧
           ErrAtExit k c la hk ks [10485] .keccakInput st) ∨ AtStop st) st' := by
     rintro st' (⟨hpc, σ2, hk2, AP⟩ | h)
@@ -88,9 +90,10 @@ theorem input_spec (hpl : Placed code k) (hIn : KeccakInputSpec c.rt c.S)
           fun h ↦ h.elim And.left fun hy ↦ (hbl y hy).1⟩
         handed := .inl rfl
         lanesW := hw
+        fillW := hfill
         hole := A.hole }
   · -- Full: `grow_one`, then the push.
-    exact (input_grow hpl H P M.toMid hS Pr.frameW.laW hGrow hpc A hrbx heq hw).bind fin
+    exact (input_grow hpl H P M.toMid hS Pr.frameW.laW hGrow hpc A hrbx heq hw hfill).bind fin
 
 end
 

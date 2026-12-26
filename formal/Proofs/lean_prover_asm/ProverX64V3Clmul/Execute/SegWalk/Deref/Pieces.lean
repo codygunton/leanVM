@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Mid
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Plan
 
 /-!
 # `walk::<Segment>`'s `Deref` handler (x86-64): the pieces' contracts
@@ -88,15 +89,19 @@ def WriteSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
       ⟨m, Host.addrOf (k + 6503)⟩
 
 /-- **The bumps' contract**: from 8317 under `BumpsPre`, the handler's entry under `OpPre`, the pc's
-successor below `2^32`, table `3`'s rows below `2^32` (the code stores a fixup's row as a `u32`):
-the back edge (9534) with the counts and the row done (`bumpsRow`), the pc advanced, `fp` kept, or
-a stop entry. -/
+successor, table `3`'s rows (the code stores a fixup's row as a `u32`) and the bytecode count below
+`2^32`, the counts with room: the back edge (9534) with the counts and the row done (`bumpsRow`),
+its fields the pc, `fp`, the three cells' counts as the bumps found them and the bytecode count, the
+pc advanced, `fp` kept, or a stop entry. -/
 def BumpsSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
-  OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows 3 < 2 ^ 32 →
+  OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows 3 < 2 ^ 32 → c.cnt < 2 ^ 32 → CountsFit 3 c.s →
     ∀ a2 a3 s m, BumpsPre c a2 a3 s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
-        OpNext c (fw c) (bumpsRow s a2 a3) (c.pc + 1) c.fp st.data) ∨ AtStop st)
+        OpNext c (fw c) (bumpsRow s a2 a3) (c.pc + 1) c.fp 3
+          (drowFields c.pc c.fp [ProverAsm.Model.Segments.segCnt c.s (c.fp + opWord c 4 4),
+            ProverAsm.Model.Segments.segCnt s a2,
+            ProverAsm.Model.Segments.segCnt (RowKit.Bump.sB s a2) a3] c.cnt) st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 8317)⟩
 
 end

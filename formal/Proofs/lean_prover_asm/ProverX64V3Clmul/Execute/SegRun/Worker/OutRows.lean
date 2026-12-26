@@ -12,8 +12,8 @@ public import ProverAsm.Model.Segments.SegEmits
 segment's walk (`SegRows`) and no other, each table's in the order the walk pushed them, with the
 counts the segment reads, before `finish` makes them serial.
 
-`OutRowsRan` is the clause of the worker's postcondition: the output of segment `c` holds the rows of
-`SegRows` from the segment's start. **OPEN**; producer: `walk::<Segment>`'s row pushes.
+`RowsRan` is the clause of `walk::<Segment>`'s postcondition (`SegWalkPost`), `OutRowsRan` the
+worker's: the output of segment `c` holds the rows of `SegRows` from the segment's start.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun

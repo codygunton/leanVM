@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
 public import ProverAsm.Model.Segments.MemInv
+public import ProverAsm.Model.Segments.SegEmits
 public import ProverAsm.Model.Execute.CountBound
 public import ProverAsm.Heavy
 
@@ -17,8 +18,8 @@ room for `cellBumps` bumps of each cell per step left (`ModelOk.room`), which gi
 most `cellBumps` times too).
 
 - `Grow j s s'`: every cell as the segment sees it (`SegMem.view`, `slot`'s cell) has its count at
-  most `j` above `s`'s;
-- `GrowL l s s'`: each cell's count at most its multiplicity in `l` above `s`'s;
+  least `s`'s and at most `j` above it (`Grow 0` keeps every count: `Grow.segCnt`);
+- `GrowL l s s'`: each cell's count at least `s`'s, at most its multiplicity in `l` above it;
 - `GrowS j x`, `GrowSL l x`: `x` raises the counts so where it succeeds;
 - `runHintS_grow`: a hint raises none; `runOpS_grow`: an op at most `cellBumps`; `gGrow_grow`:
   none.
@@ -40,9 +41,10 @@ section Prims
 
 variable {T : Type}
 
-/-- **Every count at most `j` higher**: each cell as `s'` sees it (`view`) has its count at most
-`j` above `s`'s. -/
-def Grow (j : Nat) (s s' : SegMem T) : Prop := ∀ k, (s'.view k).count ≤ (s.view k).count + j
+/-- **Every count at most `j` higher**: each cell as `s'` sees it (`view`) has its count at least
+`s`'s, at most `j` above it. -/
+def Grow (j : Nat) (s s' : SegMem T) : Prop :=
+  ∀ k, (s.view k).count ≤ (s'.view k).count ∧ (s'.view k).count ≤ (s.view k).count + j
 
 namespace Grow
 
@@ -59,10 +61,18 @@ theorem mono (h : Grow i s s') (hij : i ≤ j) : Grow j s s' := fun k ↦ by hav
 
 /-- A step that changes one cell's view, to a count at most `j` higher. -/
 theorem of_setAt {c : Nat} {x : Cell} (h : s'.view = setAt s.view c x)
-    (hx : x.count ≤ (s.view c).count + j) : Grow j s s' := fun k ↦ by
+    (hx : (s.view c).count ≤ x.count ∧ x.count ≤ (s.view c).count + j) : Grow j s s' := fun k ↦ by
   rw [h]; unfold setAt; split
   · subst_vars; exact hx
   · omega
+
+/-- **`Grow 0` keeps every count** (`segCnt`). -/
+theorem segCnt (h : Grow 0 s s') : ProverAsm.Model.Segments.segCnt s' =
+    ProverAsm.Model.Segments.segCnt s := funext fun k ↦ by
+  have := h k
+  unfold ProverAsm.Model.Segments.segCnt
+  rw [slot_fst, slot_fst]
+  omega
 
 end Grow
 
@@ -146,8 +156,10 @@ theorem grow_bump (s : SegMem T) (c : Nat) : Grow 1 s (s.bump c).2 := by
       { ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 }).view =
       setAt s.view c { ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } := by
     rw [setSlot_view _ (slot_entered _ _), slot_view, view_ensure]
-  have hx : ({ ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } : Cell).count
-      ≤ (s.view c).count + 1 := by
+  have hx : (s.view c).count ≤ ({ ((s.ensure c).slot c).1 with
+      count := ((s.ensure c).slot c).1.count + 1 } : Cell).count ∧
+      ({ ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } : Cell).count
+        ≤ (s.view c).count + 1 := by
     simp [slot_fst]
   unfold SegMem.bump
   dsimp only
@@ -170,9 +182,9 @@ theorem grow_row (s : SegMem T) (t : Nat) : Grow 0 s (s.row t) := of_view rfl
 /-! ### Per cell -/
 
 /-- **Each count at most its multiplicity in `l` higher**: each cell as `s'` sees it (`view`) has
-its count at most `l.count k` above `s`'s. -/
+its count at least `s`'s, at most `l.count k` above it. -/
 def GrowL (l : List Nat) (s s' : SegMem T) : Prop :=
-  ∀ k, (s'.view k).count ≤ (s.view k).count + l.count k
+  ∀ k, (s.view k).count ≤ (s'.view k).count ∧ (s'.view k).count ≤ (s.view k).count + l.count k
 
 namespace GrowL
 
@@ -192,10 +204,10 @@ theorem grow (h : GrowL l s s') {j : Nat} (hj : ∀ k, l.count k ≤ j) : Grow j
 
 /-- A step that changes one cell's view, to a count at most one higher. -/
 theorem of_setAt {c : Nat} {x : Cell} (h : s'.view = setAt s.view c x)
-    (hx : x.count ≤ (s.view c).count + 1) : GrowL [c] s s' := fun k ↦ by
+    (hx : (s.view c).count ≤ x.count ∧ x.count ≤ (s.view c).count + 1) : GrowL [c] s s' := fun k ↦ by
   rw [h]; unfold setAt; split
   · subst_vars; rw [List.count_singleton_self]; exact hx
-  · exact Nat.le_add_right _ _
+  · exact ⟨Nat.le_refl _, Nat.le_add_right _ _⟩
 
 end GrowL
 
@@ -204,8 +216,10 @@ theorem growL_bump (s : SegMem T) (c : Nat) : GrowL [c] s (s.bump c).2 := by
       { ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 }).view =
       setAt s.view c { ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } := by
     rw [setSlot_view _ (slot_entered _ _), slot_view, view_ensure]
-  have hx : ({ ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } : Cell).count
-      ≤ (s.view c).count + 1 := by
+  have hx : (s.view c).count ≤ ({ ((s.ensure c).slot c).1 with
+      count := ((s.ensure c).slot c).1.count + 1 } : Cell).count ∧
+      ({ ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } : Cell).count
+        ≤ (s.view c).count + 1 := by
     simp [slot_fst]
   unfold SegMem.bump
   dsimp only

@@ -297,7 +297,7 @@ theorem from_H1 (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k H1 r.qH1 := by
   intro g st hA
   have P := H.pre
   have hQ : r.QH r.s r.aa g st.data := hA.p.2.2.1
-  have hLa : r.La g := hA.p.2.2.2
+  have hLa : r.LaK g := hA.p.2.2.2
   obtain ⟨hown, hS⟩ := hQ
   have eJ := sJ_over' hown
   refine hA.walk H.placed wH1 ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
@@ -306,7 +306,7 @@ theorem from_H1 (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k H1 r.qH1 := by
     push_seg (bump := false) (T := cntOver (afterOver r.s r.aa) r.aa) P (A := H1) rfl rfl
       hA hS (ghost_aa P hA) nofun hm (pre := []) rfl (ws := wPush 12) rfl wr_H1
   have hQ1 : r.qJ (gOf [] (H1.envAt k g st.data)) st1.data :=
-    ⟨by rw [eJ]; exact hS1, lanes_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa⟩
+    ⟨by rw [eJ]; exact hS1, laK_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa⟩
   exact hJ _ _ (next (A := H1) (B := J) P hA hm hpc ok_H1_J.1 ok_H1_J.2 rfl rfl rfl (by decide)
     (fresh2_none (by decide)) (no_al rfl) hQ1)
 
@@ -316,8 +316,8 @@ theorem from_H2 (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
   have P := H.pre
   have hg := hA.p.1
   have hQ : r.QH r.s2 r.ab g st.data := hA.p.2.2.1
-  have hLa : r.La g := hA.p.2.2.2.1
-  have hLb : r.Lb g := hA.p.2.2.2.2
+  have hLa : r.LaK g := hA.p.2.2.2.1
+  have hLb : r.LbK g := hA.p.2.2.2.2
   obtain ⟨hown, hS⟩ := hQ
   have hnb : (cntOver (afterOver r.s2 r.ab) r.ab).seg.nbump + 1 < 256 := by
     rw [cntOver_nbump, s2_nbump P]; decide
@@ -333,8 +333,8 @@ theorem from_H2 (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
       Eventually (step1 Host.exe) (r.Goal k) st1 := by
     intro hx st1 hm hpc
     have hQ : r.qM (gOf [] (H2.envAt k g st.data)) st1.data :=
-      ⟨hseg hm wr_H2.1, hx, lanes_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa,
-        lanes_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLb⟩
+      ⟨hseg hm wr_H2.1, hx, laK_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa,
+        lbK_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLb⟩
     exact hM _ _ (next P hA hm hpc ok_H2_M.1 ok_H2_M.2 rfl rfl rfl (by decide)
       (fresh2_none (by decide)) (no_al rfl) hQ)
   have toX : r.isXor = true → ∀ st1 : MachineState,
@@ -345,9 +345,10 @@ theorem from_H2 (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
         (arithVal r.isXor r.va r.vb) := by
       unfold LanesAt
       rw [show arithVal r.isXor r.va r.vb = r.va + r.vb by simp [arithVal, hx]]
-      exact lanes_xor hLb hLa
+      exact lanes_xor hLb.1 hLa.1
     exact hX _ _ (next P hA hm hpc ok_H2_X.1 ok_H2_X.2 rfl rfl rfl (by decide)
-      (fresh2_none (by decide)) (no_al rfl) ⟨hseg hm wr_H2.2, hL⟩)
+      (fresh2_none (by decide)) (no_al rfl) ⟨hseg hm wr_H2.2, hL, (gOf_keep rfl).trans hLa.2,
+        (gOf_keep rfl).trans hLb.2⟩)
   refine hA.walk H.placed wH2 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl

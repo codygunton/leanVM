@@ -115,6 +115,7 @@ theorem pushed_hdrS (P : r.Loc) (hTr : r.T = T) (W : DW T)
     rw [hg', gOf_of (σ := σHdrS T) (j := 28) rfl, eval_mkAdd64, eval_mkBin, hptr, hn3]
     exact n3_8 _ _
   have H' := N.push.write P N.base hk (X := fun _ ↦ False) (fun a _ ↦ hsame a) (fun _ h ↦ h.elim)
+    (fun _ h _ ↦ h.elim) (fun _ h _ ↦ h.elim)
   have hreg := RC.regions_gh (k := k) (B := hdrStore T) (more := [(28, 24)]) rfl hg2 (d := st'.data)
   refine RC.next hA hm hpc hok (by simpa using hcov) W.hb_pushed (by rfl)
     (fresh2_nb (more := []) P N.base H' (B := hdrStore T) (j := 28) (len := 24) (by decide) rfl
@@ -193,7 +194,20 @@ theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     rcases hcls a ha with h | h
     · exact .inl (pw_tA P (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))
     · exact .inr ⟨_, hoB, inRange_of_off hnwO (o := 24 * r.L) (k := 24) (by omega) h⟩
-  have H' := H.write P hb hk hso hX
+  have hpwN := List.pairwise_append.1 (List.pairwise_append.1 H.disj.2).2.1
+  have H' := H.write P hb hk hso hX (fun a ha ⟨z, hz, hin⟩ ↦ by
+      rcases hcls a ha with h | h
+      · exact (BaseOk.rb_not_frame P (mem_ob (List.mem_append_right _ hz)) hin
+          (BaseOk.tA_frame P (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))).elim
+      · exact (not_inRange_of_apart' hnwO
+          (H.blk (List.mem_append_right _ (List.mem_append_left _ hz))).2.1
+          (hpwN.2.2 _ (block_of_room hroom) z (List.mem_append_left _ hz))
+          (inRange_of_off hnwO (o := 24 * r.L) (k := 24) (by omega) h) hin).elim)
+    fun a ha hf ↦ by
+      rcases hcls a ha with h | h
+      · exact .inr (.inl (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))
+      · exact (H.not_frame P hb hoB (inRange_of_off hnwO (o := 24 * r.L) (k := 24) (by omega) h)
+          hf).elim
   -- the kept bytes: neither `tA + 16` nor the new header
   have hkeep : ∀ a, ¬ InRange (r.tA + BitVec.ofNat 64 16) 8 a →
       ¬ InRange (o'.ptr + BitVec.ofNat 64 (24 * r.L)) 24 a → st'.data.dmem.get? a = st.data.dmem.get? a :=
@@ -293,7 +307,8 @@ theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     (fresh2_nb (more := []) P hb H' (B := hdrCut T) (j := 29) (len := 24) (by decide) rfl
       ro2_mkCut (mem_born (by decide)) hg2
       (fun q hq ↦ by cases hq) hoB (o := 24 * r.L) (by dsimp only; omega) h29) ?_ rfl
-    ⟨b, σc, ⟨o', r.xT.chunks ++ [newChunk (g 48)], r.nR⟩, ⟨hb, by rw [hnb]; exact H', pre⟩,
+    ⟨b, σc, ⟨o', r.xT.chunks ++ [newChunk (g 48)], r.nR⟩, ⟨hb, by rw [hnb]; exact H', pre,
+      List.prefix_append _ _⟩,
       h29.trans (by rw [hLn])⟩
   intro q hq
   simp only [hdrCut, mkCut, lastAl, List.mem_cons, List.not_mem_nil, or_false] at hq

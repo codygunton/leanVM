@@ -59,7 +59,7 @@ counts `3` below `2^32`: the row's entry (4868) with the three words in `K` and 
 (`readsE`), the error exit (10053) with a read's fault, or a stop entry. -/
 def ReadsSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
   ∀ ac ad af m, OpPre c → JumpFrame c → ac < maxCells → ad < maxCells → af < maxCells →
-    CountsFit 3 c.s → CellsDone c ac ad af m →
+    CountsFit 3 c.s → [ac, ad, af] = cellsOf c → CellsDone c ac ad af m →
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 4868) ∧ ∃ cv d f s3, readsE c.s ac ad af = .ok ((cv, d, f), s3) ∧
@@ -70,11 +70,11 @@ def ReadsSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
 
 /-- **`row`'s contract**: from 4868 under `RowPre`, the read-only data outside the rows' blocks
 (the push writes table `4`'s blocks; `SegOn` after it), the table's rows below `2^32` (the code
-stores a fixup's row as a `u32`): 5153 with `row(4)` done and the row pushed (`Tail`), or a stop
+stores a fixup's row as a `u32`), as its bytecode count: 5153 with `row(4)` done and the row pushed (`Tail`), or a stop
 entry. -/
 def RowSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
   ∀ cv d f s m, OpPre c → (∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) →
-    s.seg.rows 4 < 2 ^ 32 → RowPre c cv d f s m →
+    s.seg.rows 4 < 2 ^ 32 → c.cnt < 2 ^ 32 → RowPre c cv d f s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 5153) ∧ Tail c cv d f (s.row 4) st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 4868)⟩
@@ -89,7 +89,7 @@ def TakenSpec [Host] (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s', takenE plan ks r d f s = .ok ((r', ks), s') ∧
-          OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
+          OpNext c (fw c) s' r'.pc r'.fp 4 (rowFs c) st.data) ∨
         (st.pc = Host.addrOf (k + 9580) ∧ ∃ e, takenE plan ks r d f s = .error e ∧
           OpErrOut c (fw c) (faultTag e) 9580 st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5155)⟩
@@ -105,7 +105,7 @@ def TailSpec [Host] (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState)
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s', branchE plan ks r cv d f s = .ok ((r', ks), s') ∧
-          OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
+          OpNext c (fw c) s' r'.pc r'.fp 4 (rowFs c) st.data) ∨
         (st.pc = Host.addrOf (k + 9580) ∧ ∃ e, branchE plan ks r cv d f s = .error e ∧
           OpErrOut c (fw c) (faultTag e) 9580 st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5153)⟩

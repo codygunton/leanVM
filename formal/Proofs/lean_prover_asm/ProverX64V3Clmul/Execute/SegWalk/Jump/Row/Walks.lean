@@ -79,6 +79,7 @@ def jumpT : DT where
   chunksSym := RowKit.drowChunksSym
   rowGrowSym := drowGrowOneSym
   dirty := [(0, 1288, 1320)]
+  flds := RowKit.drowFlds [64, 112, 144] 4
 
 /-- The directives the jumps of the piece's paths go to. -/
 def jt : List (Nat × Nat) :=
@@ -112,6 +113,7 @@ theorem mem_drained : wDrained.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem �
     wDrained.S1.mem = drainedMem := by decide +kernel
 theorem mem_hdrS : wHdrS.S0.mem = hdrSMem jumpT := by decide +kernel
 theorem mem_row : rowMemOk jumpT wRow.S0 := by unfold rowMemOk; decide +kernel
+theorem mem_fld : rowFldOk jumpT wRow.S0 = true := by decide +kernel
 theorem rsp_push : pushRsp wMret.S0 wDrained.S1 wMret.S1 wPushed.S0 wHdrS.S0 wHdr.S0 wRow.S0 := by
   unfold pushRsp; decide +kernel
 

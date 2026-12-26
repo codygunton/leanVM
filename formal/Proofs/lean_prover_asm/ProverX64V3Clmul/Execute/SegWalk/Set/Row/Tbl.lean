@@ -73,10 +73,8 @@ def setT : DT where
   endRegs := [(.rbp, .bin .add .W32 (.un (.bytes 0 4) .W64 (.var 33)) (.lit 1))]
   chunksSym := RowKit.drowChunksSym
   rowGrowSym := srowGrowOneSym
-  dirty := setDirty
-
-/-- `bump`'s last cut is the kit's drain's start. -/
-theorem tagCut_eq : tagCut = RowKit.tagCut setT := rfl
+  dirty := tblDirty
+  flds := RowKit.drowFlds [32]
 
 /-- The back edge is the kit's row's end. -/
 theorem endCut_eq : endCut = RowKit.endCut setT := rfl

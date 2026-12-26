@@ -118,12 +118,34 @@ structure DT where
   dv : Nat := 200
   /-- The register that holds the segment at the drain's end. -/
   dReg : Reg64 := .rdx
+  /-- The new row's fields, `(offset, bytes, the code's value)` at the row's room. -/
+  flds : List (Nat × Nat × Sym) := []
+  /-- The row's bytes the drain's end stages in the frame, `(to, from, bytes)`: `KECCAK`'s. -/
+  stg : List (Nat × Nat × Nat) := []
+
+/-- The frame's bytes `o` to `o + n` are none the drain or the push writes. -/
+def offDirty (T : DT) (o n : Nat) : Bool :=
+  (kitDirty ++ T.dirty).all fun q ↦ (q.1 == 1 && decide (q.2.2 ≤ 272)) ||
+    (q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)))
 
 /-- The cell's `trunc32` and friends are as `Sym`; the drain's words: the row's index
 (`48(%rsp)`, ghost 45), the pending counts' end (`96(%rsp)`, ghost 44). -/
 def drainWords : List Write := [⟨0, 56, 8, .var 45⟩, ⟨0, 104, 8, .var 44⟩]
 
 variable (T : DT)
+
+/-- A row's count from the frame's word of `n` bytes at `o(%rsp)`: `4`, or the low half of `8`. -/
+def cntLd (n o : Nat) : Sym :=
+  if n = 4 then .load 0 (o + 8) 4 else .un .trunc .W32 (.load 0 (o + 8) 8)
+
+/-- **The fields of a row that is no `KECCAK`'s, as the code writes them**: the pc (`12(%rsp)`),
+`fp` (`124(%rsp)`), the reads' counts from the frame's words of `n` bytes at `os`, the bytecode
+count (`816(%rsp)`). -/
+def drowFlds (os : List Nat) (n : Nat := 8) : List (Nat × Nat × Sym) :=
+  [(0, 4, .un (.bytes 0 4) .W64 (.var 33)), (4, 4, .load 0 132 4)] ++
+    (List.range os.length).map (fun i ↦
+      (8 + 4 * i, 4, cntLd n (os.getD i 0))) ++
+    [(8 + 4 * os.length, 4, .un .trunc .W32 (.load 0 824 8))]
 
 /-- The drain's start. -/
 def tagCut : Cut2 := mkCut T.dirty T.tag [] T.tagRegs []
@@ -299,6 +321,11 @@ def rowMemOk (S : SState) : Prop :=
   ∀ i < 8, findWrite 0 (T.off + 32 + i) S.mem =
       some (.bin .add .W64 (.load 0 (T.off + 32) 8) (.lit 1), i) ∧
     findWrite 3 (16 + i) S.mem = some (.bin .add .W64 (.var 51) (.lit 1), i)
+
+/-- **The row's push writes the table's fields** (`DT.flds`), each inside the row. -/
+def rowFldOk (T : DT) (S : SState) : Bool :=
+  T.flds.all fun f ↦ decide (f.1 + f.2.1 ≤ T.rb) && decide (f.2.1 ≤ 8) &&
+    (List.range f.2.1).all fun i ↦ findWrite 4 (f.1 + i) S.mem == some (f.2.2, i)
 
 /-- RSP at the push's leaves: `R` at a cut, `R - 8` at a call, `R` at the allocation failure. -/
 def pushRsp (mret0 drained1 mret1 pushed hdrS hdr0 row : SState) : Prop :=

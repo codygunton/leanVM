@@ -36,7 +36,8 @@ entry). The ghosts: `aa`, `ab`,
 cell (63), the push's slot (61), the own range's ends (40, 41), the pending counts' pointer (49); `a`'s lanes (25, 26,
 27: `64(%rsp)`, `72`, RBX), `b`'s (22, 23, 24: `32(%rsp)`, `40`, R14), as `Field.Powers`' `p` and
 `x`; `used` (44, 45); `over`'s result (46); `nbump`, the pending count's length (47, 48); the
-product's coefficients (31 to 36) and reduced limbs (37, 38); the value's lanes at `X` (50 to 52).
+product's coefficients (31 to 36) and reduced limbs (37, 38); the value's lanes at `X` (50 to 52); `a`'s and `b`'s counts
+before the reads (64, 65).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
@@ -66,14 +67,21 @@ def eW : List Write :=
   [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 40, 8, .var 56⟩, ⟨0, 32, 8, .var 57⟩, ⟨0, 56, 8, .var 58⟩,
     ⟨0, 120, 1, .var 59⟩, ⟨0, 184, 8, .ptr 1 48⟩]
 
-/-- After `read a`'s copy: `32(%rsp)` no longer `aa`. -/
+/-- `a`'s count, spilled to `144(%rsp)` (ghost 64), `b`'s to `24` (65): the row's. -/
+def kaW : List Write := [⟨0, 152, 8, .var 64⟩]
+def kbW : List Write := [⟨0, 32, 8, .var 65⟩]
+
+/-- After `read a`: `32(%rsp)` no longer `aa`, `144` its count. -/
 def eW2 : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 32, 8, .var 57⟩, ⟨0, 56, 8, .var 58⟩, ⟨0, 120, 1, .var 59⟩,
+  kaW ++ [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 32, 8, .var 57⟩, ⟨0, 56, 8, .var 58⟩, ⟨0, 120, 1, .var 59⟩,
     ⟨0, 184, 8, .ptr 1 48⟩]
 
 /-- After `read b`'s copy: `24(%rsp)` no longer `ab`. -/
 def eW3 : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 56, 8, .var 58⟩, ⟨0, 120, 1, .var 59⟩, ⟨0, 184, 8, .ptr 1 48⟩]
+  kaW ++ [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 56, 8, .var 58⟩, ⟨0, 120, 1, .var 59⟩, ⟨0, 184, 8, .ptr 1 48⟩]
+
+/-- After `read b`'s count: `24(%rsp)` holds it. -/
+def eW4 : List Write := kbW ++ eW3
 
 /-- `a`'s lanes `0`, `1` at `64(%rsp)`. -/
 def vaW : List Write := [⟨0, 72, 8, .var 25⟩, ⟨0, 80, 8, .var 26⟩]
@@ -169,17 +177,17 @@ def O2 : Cut2 :=
 /-- The pending counts full: `grow_one`, returning to `8993`. -/
 def F1 : Cut2 :=
   mk 8991 [] [(.r12, .var 12), (.rbp, .var 7), (.rbx, .var 27), (.r13, .var 47), (.r14, .var 48)]
-    (eW ++ vaW) (ret := 8993)
+    (eW ++ kaW ++ vaW) (ret := 8993)
 
 /-- `.LBB520_1468`, the push of `(nbump, aa)`: R13 `nbump`, R14 the length. -/
 def G1 : Cut2 :=
   mk 8993 [] [(.r12, .var 12), (.rbp, .var 7), (.rbx, .var 27), (.r13, .var 47), (.r14, .var 48)]
-    (eW ++ vaW)
+    (eW ++ kaW ++ vaW)
 
 /-- The push's slot (region 3), RAX the pending counts' pointer (ghost 49). -/
 def H1 : Cut2 :=
   mk 8996 [(61, 8)] [(.rdi, .ptr 1 0), (.rax, .var 49), (.r12, .var 12), (.rbp, .var 7),
-    (.rbx, .var 27), (.r13, .var 47), (.r14, .var 48)] (eW ++ vaW) (pendAl 48) [] [3]
+    (.rbx, .var 27), (.r13, .var 47), (.r14, .var 48)] (eW ++ kaW ++ vaW) (pendAl 48) [] [3]
 
 /-! ## `read b` -/
 
@@ -215,15 +223,15 @@ def O4 : Cut2 :=
 
 def F2 : Cut2 :=
   mk 9150 [] [(.rbp, .var 7), (.rbx, .var 27), (.r14, .var 24), (.r13, .var 47), (.r12, .var 48)]
-    (eW3 ++ vaW ++ vbW) (ret := 9152)
+    (eW4 ++ vaW ++ vbW) (ret := 9152)
 
 def G2 : Cut2 :=
   mk 9152 [] [(.rbp, .var 7), (.rbx, .var 27), (.r14, .var 24), (.r13, .var 47), (.r12, .var 48)]
-    (eW3 ++ vaW ++ vbW)
+    (eW4 ++ vaW ++ vbW)
 
 def H2 : Cut2 :=
   mk 9155 [(61, 8)] [(.rdi, .ptr 1 0), (.rax, .var 49), (.rbp, .var 7), (.rbx, .var 27),
-    (.r14, .var 24), (.r13, .var 47), (.r12, .var 48)] (eW3 ++ vaW ++ vbW) (pendAl 48) [] [3]
+    (.r14, .var 24), (.r13, .var 47), (.r12, .var 48)] (eW4 ++ vaW ++ vbW) (pendAl 48) [] [3]
 
 /-! ## The value -/
 
@@ -233,24 +241,24 @@ def mkM (i : Nat) (regs : List (Reg64 × Sym)) (vr : List (RegMm × List Sym)) (
   { mk i [] ((.rsi, .var 58) :: regs) ws with vregs := vr }
 
 /-- `.LBB520_1483`, `MUL`: RBX, R14 the lanes `2`. -/
-def M : Cut2 := mkM 9086 [(.rbx, .var 27), (.r14, .var 24)] [] (eW3 ++ vaW ++ vbW)
+def M : Cut2 := mkM 9086 [(.rbx, .var 27), (.r14, .var 24)] [] (eW4 ++ vaW ++ vbW)
 
 /-- The unreduced product: `d0`, `d1`'s low qwords (XMM3), high (XMM0) and their top nibbles
 (XMM1), `d2` (XMM2), the lookup (XMM4). -/
 def A : Cut2 :=
   mkM 9117 [] [(.mm1, [.bin .shr .W64 (.var 33) (.lit 60), .bin .shr .W64 (.var 34) (.lit 60)]),
     (.mm3, [.var 31, .var 32]), (.mm0, [.var 33, .var 34]), (.mm2, [.var 35, .var 36]),
-    (.mm4, tableLanes)] eW3
+    (.mm4, tableLanes)] eW4
 
 /-- `d0`, `d1` reduced (XMM1); `d2`'s top nibble (XMM0). -/
 def B : Cut2 :=
   mkM 9126 [] [(.mm1, [.var 37, .var 38]), (.mm0, [maskB, maskB]), (.mm2, [.var 35, .var 36]),
-    (.mm4, tableLanes)] eW3
+    (.mm4, tableLanes)] eW4
 
 /-- `.LBB520_1489`, `put`'s entry: the value in XMM1 (lanes `0`, `1`) and R14 (lane `2`), RSI
 `ac`. -/
 def X : Cut2 :=
-  { mk 9167 [] [(.r14, .var 52), (.rsi, .var 58)] eW3 with vregs := [(.mm1, [.var 50, .var 51])] }
+  { mk 9167 [] [(.r14, .var 52), (.rsi, .var 58)] eW4 with vregs := [(.mm1, [.var 50, .var 51])] }
 
 /-! ## The ghosts the edges give -/
 

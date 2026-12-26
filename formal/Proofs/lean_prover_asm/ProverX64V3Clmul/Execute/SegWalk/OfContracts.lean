@@ -1,7 +1,9 @@
 module
 
+public import ProverX64V3Clmul.Execute.Links.OfContracts
 public import ProverX64V3Clmul.Execute.SegRun.Worker.SiteCallees
 public import ProverX64V3Clmul.Execute.SegRun.Worker.SiteGrow
+public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.ShuntNextHole
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 public import ProverX64V3Clmul.Execute.SegWalk.Placed
@@ -24,6 +26,8 @@ runtime's contracts at `S0`, `SegWalkPlaced` and the callees with no proof yet (
 | `GenericShunt::next` | 768: 224, then `ExecError::new` |
 | `{closure#20}` | 624: 80, then `ExecError::new` |
 | `ExecError::new` | 544: 144, then `format_inner` 400 |
+| `{closure#17}` | 224: 96, then `RawVec<(u8, u32)>::grow_one` 128 |
+| `Segment::link` | 192: 64, then `RawVec<u32>::grow_one` 128 |
 | `place_value` | 192 |
 | `Vec<Vec<Krow>>::push_mut` | 160 |
 | the other growing `Vec`s | 128 |
@@ -42,14 +46,14 @@ open ProverX64V3Clmul.Execute.SegWalk.Loop
 @[expose] public section
 
 /-- **`walk::<Segment>`'s callees with no proof yet.** `over` and the cache's insert are also `heap_base`'s, 80 bytes
-lower. Owners: `over` RehashLinks; `link` and `readK` LinkCallee; none for the cache's insert, `spread`, `keccakInput`
+lower; `over` is `link`'s, 64 lower, and `{closure#17}`'s, 96. `linksRehash`: the links' `reserve_rehash`, which
+`link` calls. Owners: `over` and `linksRehash` RehashLinks; none for the cache's insert, `spread`, `keccakInput`
 (`walk::<Mem>` takes it too) and `Stream::pop`'s failing path. -/
 structure SegWalkOpen [Host] (rt : Runtime) (S : Nat) : Prop where
-  over : ∀ T, S ≤ T + 80 → OverSpec rt T
+  over : ∀ T, S ≤ T + 96 → OverSpec rt T
   cacheInsert : ∀ T, S ≤ T + 80 → CacheInsertSpec rt T
   spread : SpreadSpec rt S
-  link : LinkSpec rt S
-  readK : ReadKSpec rt S
+  linksRehash : Links.LinksRehashKept rt (S - 64)
   keccakInput : KeccakInputSpec rt S
   popFailHole : PopFailHoleOk rt S
 
@@ -88,6 +92,9 @@ theorem segWalkCallees_of_contracts (hp : SegWalkPlaced) (hc : RuntimeContracts 
   obtain ⟨_, hkf⟩ := hp.keccakFault
   obtain ⟨_, hsn⟩ := hp.shuntNext
   obtain ⟨_, hpv⟩ := hp.placeValue
+  obtain ⟨_, hlk⟩ := hp.link
+  obtain ⟨_, hrk⟩ := hp.readK
+  obtain ⟨_, hug⟩ := hp.u32GrowOne
   obtain ⟨_, hpo⟩ := hp.pop
   obtain ⟨_, hrs⟩ := hp.rowSetDrop
   obtain ⟨_, hev⟩ := hp.eventGrowOne
@@ -102,6 +109,13 @@ theorem segWalkCallees_of_contracts (hp : SegWalkPlaced) (hc : RuntimeContracts 
   obtain ⟨_, hfr⟩ := hp.hints.frobenius
   obtain ⟨g1, g2, g3, g4⟩ := growFields_of_contracts hev hlg hur hkp hdg hfg hc.1 (S := S) (by omega)
   obtain ⟨e1, e2⟩ := errNew_fields_of_contracts hc.1 (S := S) (by omega)
+  have hLink : LinkSpec rt S := by
+    have h := Links.segmentLink_of_contracts hlk hug hfg hh.malloc hh.realloc (hO.over (S - 64) (by omega))
+      hO.linksRehash (by omega)
+    rwa [Nat.sub_add_cancel (by omega)] at h
+  have hReadK : ReadKSpec rt S := by
+    have h := ReadK.readK_of_contracts hrk hpe hfg hc.1 (hO.over (S - 96) (by omega)) (by omega)
+    rwa [Nat.sub_add_cancel (by omega)] at h
   have hnx : Keccak.ShuntNextHoleSpec rt S := by
     have h := Keccak.shuntNextHole_spec hsn (rt := rt) (S := S - 224) fun _ hH ↦
       execErrorNew_of_calls hp (hh.holed hH) (by omega) (by omega)
@@ -121,8 +135,8 @@ theorem segWalkCallees_of_contracts (hp : SegWalkPlaced) (hc : RuntimeContracts 
         Hints.find_of_calls hp.hints hh hdk h32 (by omega),
         hO.cacheInsert _ (by show S ≤ S - 160 + 80 + 80; omega)⟩
       dlog := ⟨S - 48, by show S - 48 + 48 = S; omega, Hints.dlog_of_calls hp.hints hh hdk h32 (by omega)⟩
-      readK := hO.readK
-      link := hO.link
+      readK := hReadK
+      link := hLink
       rowSetDrop := rowSetDrop_of_contracts hrs hdk hc.1 (by omega)
       free := free_of_contracts hc.1 (by omega)
       pop := Pop.pop_spec hpo

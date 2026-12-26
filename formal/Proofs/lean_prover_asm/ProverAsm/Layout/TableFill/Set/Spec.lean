@@ -40,7 +40,7 @@ theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz 
 theorem run {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hd : FillDisp k O cT cD c (TP c Sr)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
+      TableFillPost c.rt c.S c.σ c.Th c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
   refine (toJ he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
@@ -59,13 +59,13 @@ end
 
 /-- **`SET`'s dispatch**, lane B's kit at its site (`fillDisp_of setD setI`, the head's facts `fillHead`), under
 `drain`'s contract on a fill's job (`Sj` bytes of stack), the trampolines' and the futex wake's (`Sw`). -/
-theorem setDisp {k : Nat} (hp : Placed code k) {c : Call} (he : Entry c) (hk : c.kind = .set) {Sr Sj Sw : Nat}
+theorem setDisp {k : Nat} (hp : Placed code k) {c : Call} (he : Entry c) (hr : c.Th = c.T ∨ c.a.tasks < 2) (hk : c.kind = .set) {Sr Sj Sw : Nat}
     (hSj : Sj + drainFrame + 8 ≤ c.S - O.fsz) (hSw : Sw + 8 ≤ c.S - O.fsz)
     (htb : c.sc.tbs 0 = c.tb) (hdrain : FillDrainSpec c.rt Sj c.sc.off c.cell) (hjob : FillJobSpec c.rt Sj c.sc.off c.cell)
     (hwake : FutexWakeSpec Sw) : FillDisp k O cT cD c (TP c Sr) := by
   have hS : O.fsz ≤ c.S := by have : O.fsz = 2352 := rfl; omega
   have hO : FrameNums O c := ⟨by decide, by decide, by omega⟩
-  exact fillDisp_of setD setI hp he hO rfl (by decide) htb
+  exact fillDisp_of setD setI hp he hr hO rfl (by decide) (by decide) htb
     (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (by rw [hk]; rfl) (v := setVtable)
     (by rw [hk]; simp [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables]) (by decide)
     ⟨rfl, rfl, rfl, fun q hq => by simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩
@@ -78,17 +78,17 @@ theorem set_spec (hp : Placed code k) {rt : Runtime} {S Sr Sj Sw : Nat} (hSr : S
     (hSj : Sj + drainFrame + 8 ≤ S - O.fsz) (hSw : Sw + 8 ≤ S - O.fsz) {cell tb : BitVec 64}
     {off : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hdrain : FillDrainSpec rt Sj off cell)
     (hjob : FillJobSpec rt Sj off cell) (hwake : FutexWakeSpec Sw)
-    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) :
-    SpecOrStop (Kraken.label! setVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc .set a)
-      (TableFillPost rt S σ T pool wp cell tb sc .set a) := by
+    (σ : RtState) (T Tv : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) (hr : T = Tv ∨ a.tasks < 2) :
+    SpecOrStop (Kraken.label! setVtable.fill) (TableFillPre rt S σ T Tv pool wp cell tb sc .set a)
+      (TableFillPost rt S σ T Tv pool wp cell tb sc .set a) := by
   intro m hpre
   have hl : Kraken.label! setVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .set, a, m⟩
+  let c : Call := ⟨rt, S, σ, T, Tv, pool, wp, cell, tb, sc, .set, a, m⟩
   have he : Entry c := Entry.of_pre hpre
   subst hoff
-  exact run he rfl (show O.fsz ≤ S by omega) hp hSr htls hplt (setDisp hp he rfl hSj hSw htb hdrain hjob hwake)
+  exact run he rfl (show O.fsz ≤ S by omega) hp hSr htls hplt (setDisp hp he hr rfl hSj hSw htb hdrain hjob hwake)
 
 end
 

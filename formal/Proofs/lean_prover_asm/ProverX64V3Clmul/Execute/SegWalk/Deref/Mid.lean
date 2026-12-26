@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Mid
+public import ProverAsm.Model.Segments.SegEmits
 
 /-!
 # `walk::<Segment>`'s `Deref` handler (x86-64): the state between its pieces
@@ -129,7 +130,7 @@ handler's end so far (`OpEnd`); the machine stepped from the entry (`SegStep`), 
 in place, the machine on its segment at `m` (`SegOn`, `FrameOk`), the lookups apart from `TABLE`,
 the rows' blocks apart from the machine (`RowsOff`); the read's count pending (`nbump = 1`), the
 two bumps' room (`CountsFit 2`), table `3`'s rows as at the entry; RSP's alignment, the segment's
-pointer at `0(%rsp)`, `DerefFrame`'s words, `fp` at `124(%rsp)`. -/
+pointer at `0(%rsp)`, `DerefFrame`'s words, `fp` at `124(%rsp)`, `a1`'s count at `160(%rsp)`. -/
 structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
@@ -152,6 +153,9 @@ structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : 
   progW : WordAt m.dmem (c.R + 88#64) 8 c.prog
   cacheW : WordAt m.dmem (c.R + 496#64) 8 (c.sa + 192#64).toNat
   fpW : WordAt m.dmem (c.R + 124#64) 4 c.fp
+  /-- The read's count, `a1`'s before the step, where the read spilled it for the row. -/
+  cntW : WordAt m.dmem (c.R + 160#64) 8
+    (ProverAsm.Model.Segments.segCnt c.s (c.fp + opWord c 4 4))
 
 /-- **Before the write**: `Mid`, the mode byte at `144(%rsp)`, `fp` at `64(%rsp)`, RBP the pc's
 `pc + 2`, the field's reduction constant at `96(%rsp)` (`27`, `0`; `HintLocals`' `c27`), which

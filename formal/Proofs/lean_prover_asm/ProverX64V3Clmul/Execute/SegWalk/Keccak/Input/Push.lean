@@ -36,8 +36,8 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
 
 /-- **At the push** (5749), at `d`, from the reads' end `m` in `σ1` (see the module's doc). -/
 structure AtPush [Kraken.Labels] (c : OpCtx) (σ1 : RtState) (m : MachineData) (la : BitVec 64)
-    (hk : VecHdr) (ks : Array KeccakState) (lanes : KeccakState) (σ2 : RtState) (hk2 : VecHdr)
-    (d : MachineData) : Prop where
+    (hk : VecHdr) (ks : Array KeccakState) (lanes : KeccakState) (fill : Nat) (σ2 : RtState)
+    (hk2 : VecHdr) (d : MachineData) : Prop where
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2 (fun p ↦ FrOff c lOk p ∨ InRange la 16 p)
     (InRegions (hk.block lanesBytes)) m d
   rsp : rspOf d = c.R
@@ -56,6 +56,8 @@ structure AtPush [Kraken.Labels] (c : OpCtx) (σ1 : RtState) (m : MachineData) (
   lanesW : ∀ i (hi : i < 25),
     WordAt d.dmem (c.R + BitVec.ofNat 64 (528 + 8 * i)) 8 lanes[i].toNat ∧
       WordAt d.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat
+  /-- The input's fill, for the row. -/
+  fillW : WordAt d.dmem (c.R + BitVec.ofNat 64 1792) 8 fill
   /-- The hole left alone since the reads' end (`AfterIn.hole`, `grow_one`'s `GrownPost`). -/
   hole : HoleKept m d
 

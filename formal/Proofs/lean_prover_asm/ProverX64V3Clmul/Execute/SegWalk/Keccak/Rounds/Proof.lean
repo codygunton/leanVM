@@ -44,8 +44,9 @@ open ProverX64V3Clmul.Execute.SegWalk.Keccak.Input (FrOff fwOk avoids)
 `848(%rsp)`, the counter `8 + 16 j` at `48(%rsp)`, the lanes after `2 j` rounds at `headL`, their
 parities at `headP`. -/
 structure Head [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
-    (lanes : KeccakState) (out : Nat) (s : SegMem GPow) (j : Nat) (m : MachineData) : Prop
-    extends Rounds c la hk ks lanes out s lanes m where
+    (lanes : KeccakState) (out : Nat) (w : List Nat × UInt64) (s : SegMem GPow) (j : Nat)
+    (m : MachineData) : Prop
+    extends Rounds c la hk ks lanes out w s lanes m where
   ctr : WordAt m.dmem (c.R + BitVec.ofNat 64 48) 8 (8 + 16 * j)
   lanesAt : At c.R m headL headP (st lanes j)
 
@@ -248,7 +249,7 @@ end
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
   {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
-  {lanes : KeccakState} {s : SegMem GPow}
+  {lanes : KeccakState} {w : List Nat × UInt64} {s : SegMem GPow}
 
 /-- **Iteration `j`'s cuts are well formed** at `d` after a run from the entry: the frame from
 its `FrameOk`, the round constants' pair from `Consts` and `RcAt`. -/
@@ -281,12 +282,12 @@ theorem wf_iter (Pr : Pre c mo tail b8 cap out x flags la hk ks) {lanes' : Kecca
 after the twelfth, at the base (6260) with `keccakF1600` of the lanes at `848(%rsp)`. -/
 theorem iter (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la hk ks) {j : Nat}
     (hj : j < 12) {st0 : MachineState} (hpc : st0.pc = Host.addrOf (k + 5836))
-    (Hd : Head c la hk ks lanes out s j st0.data) :
+    (Hd : Head c la hk ks lanes out w s j st0.data) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (st'.pc = Host.addrOf (k + 5836) ∧ j + 1 < 12 ∧
-          Head c la hk ks lanes out s (j + 1) st'.data) ∨
+          Head c la hk ks lanes out w s (j + 1) st'.data) ∨
         (st'.pc = Host.addrOf (k + 6260) ∧
-          Rounds c la hk ks lanes out s (keccakF1600 lanes) st'.data)) st0 := by
+          Rounds c la hk ks lanes out w s (keccakF1600 lanes) st'.data)) st0 := by
   have H : OpPre c := Pr.toOpPre
   have P : LanesPre c la hk ks := Pr.lanes
   have h8 : 8 ≤ c.R.toNat := by have := (Input.nums H).1; omega
@@ -310,7 +311,7 @@ theorem iter (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la hk 
   have hrsp1 : rspOf st1.data = c.R := (hm1.regs .rsp _ hrspA).trans (rsp_eval e0A)
   have hdf1 : st1.data.df = false := hm1.df.trans Hd.df
   have hr151 : reg st1.data .r15 = reg st0.data .r15 := hm1.regs .r15 _ hr15A
-  have R1 : Rounds c la hk ks lanes out s lanes st1.data :=
+  have R1 : Rounds c la hk ks lanes out w s lanes st1.data :=
     Hd.toRounds.of_frame H P fwOk_limA kept_limA hk1 hs1 hrsp1 hdf1 hr151
       (LanesW.of_frame H hs1 lanes_limA Hd.lanesW)
   have hctr1 : WordAt st1.data.dmem (c.R + BitVec.ofNat 64 48) 8 (8 + 16 * j) :=
@@ -379,9 +380,9 @@ theorem iter (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la hk 
 
 /-- **The prologue** (5769 to the head): `Head 0`. -/
 theorem prologue (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la hk ks)
-    {m : MachineData} (R : Rounds c la hk ks lanes out s lanes m) :
+    {m : MachineData} (R : Rounds c la hk ks lanes out w s lanes m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = Host.addrOf (k + 5836) ∧ Head c la hk ks lanes out s 0 st.data)
+      (fun st ↦ st.pc = Host.addrOf (k + 5836) ∧ Head c la hk ks lanes out w s 0 st.data)
       ⟨m, Host.addrOf (k + 5769)⟩ := by
   have H : OpPre c := Pr.toOpPre
   have P : LanesPre c la hk ks := Pr.lanes
@@ -413,9 +414,9 @@ theorem prologue (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la
 /-- **The iterations** from the head after `j` of them, `11 - j` more after the next. -/
 theorem loop (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la hk ks) :
     ∀ n j, j + n = 11 → ∀ st0 : MachineState, st0.pc = Host.addrOf (k + 5836) →
-      Head c la hk ks lanes out s j st0.data →
+      Head c la hk ks lanes out w s j st0.data →
       Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 6260) ∧
-        Rounds c la hk ks lanes out s (keccakF1600 lanes) st.data) st0 := by
+        Rounds c la hk ks lanes out w s (keccakF1600 lanes) st.data) st0 := by
   intro n
   induction n with
   | zero =>
@@ -433,7 +434,7 @@ theorem loop (hpl : Placed code k) (Pr : Pre c mo tail b8 cap out x flags la hk 
 
 /-- **`RoundsSpec`** (5769 to 6260): `keccak_f` of the lanes at `848(%rsp)`. -/
 theorem rounds_spec (hpl : Placed code k) : RoundsSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes s m Pr R
+  intro mo tail b8 cap out x flags lanes w s m Pr R
   exact (prologue hpl Pr R).bind fun st ⟨hpc, Hd⟩ ↦ loop hpl Pr 11 0 rfl st hpc Hd
 
 end

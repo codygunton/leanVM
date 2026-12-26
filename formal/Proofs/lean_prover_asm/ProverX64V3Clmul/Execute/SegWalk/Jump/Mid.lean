@@ -44,6 +44,17 @@ the program at `88`), and the segment's cache (`496(%rsp)`, the segment's `192`)
 def JumpFrame (c : OpCtx) : Prop :=
   ArithFrame c ∧ WordAt c.m0.dmem (c.R + 496#64) 8 (c.sa + 192#64).toNat
 
+/-- The cells the op at `c.q` names: `fp + oc`, `fp + od`, `fp + of`. -/
+def cellsOf (c : OpCtx) : List Nat :=
+  [c.fp + opWord c 4 4, c.fp + opWord c 8 4, c.fp + opWord c 12 4]
+
+/-- The counts the op's three reads return. -/
+def cntsOf (c : OpCtx) : List Nat :=
+  ProverAsm.Model.Trace.readCountsN (cellsOf c) (ProverAsm.Model.Segments.segCnt c.s)
+
+/-- **The fields of the row the op pushes.** -/
+def rowFs (c : OpCtx) : List (Nat × Nat × Nat) := drowFields c.pc c.fp (cntsOf c) c.cnt
+
 /-- The three reads on a machine: `c`, `d`, `f` in `K` and the machine after, or the first
 fault. -/
 def readsE (s : SegMem GPow) (ac ad af : Nat) : Except Fault ((K × K × K) × SegMem GPow) :=
@@ -82,13 +93,17 @@ structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : 
   fpW : WordAt m.dmem (c.R + 124#64) 4 c.fp
 
 /-- **At the row's entry** (directive 4868, after the third read): the words `c`, `d`, `f` at
-`24(%rsp)`, `160(%rsp)`, `32(%rsp)`, three counts pending (`nbump = 3`). -/
+`24(%rsp)`, `160(%rsp)`, `32(%rsp)`, their counts at `64(%rsp)`, `112(%rsp)`, `144(%rsp)`, three
+counts pending (`nbump = 3`). -/
 structure RowPre [Kraken.Labels] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c s m where
   cW : WordAt m.dmem (c.R + 24#64) 8 cv.lane.toNat
   dW : WordAt m.dmem (c.R + 160#64) 8 d.lane.toNat
   fW : WordAt m.dmem (c.R + 32#64) 8 f.lane.toNat
   nbump : s.seg.nbump = 3
+  k0W : WordAt m.dmem (c.R + 64#64) 4 ((cntsOf c).getD 0 0)
+  k1W : WordAt m.dmem (c.R + 112#64) 4 ((cntsOf c).getD 1 0)
+  k2W : WordAt m.dmem (c.R + 144#64) 4 ((cntsOf c).getD 2 0)
 
 /-- **The rows' blocks `rs` apart from the segment's machine** in the tables `h`, `s`'s g-power
 table and `TABLE` `tb`, and from the callees' stack (`RowsOff` of other tables). -/
@@ -101,7 +116,8 @@ structure RowsOffR [Kraken.Labels] (c : OpCtx) (rs : Nat → RowTable) (h : SegH
   stack : ∀ b ∈ rowBlocks rs, Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
 
 /-- **After the row's push**, at `m`, the segment's machine at `s`: the handler's end so far; the
-machine and the rows stepped from the entry (`OpStep`, the rows' new tables `rs'` in place), the
+machine and the rows stepped from the entry (`OpStep`, the rows' new tables `rs'` in place, one row
+pushed: `RowNew`, its fields `rowFs`), the
 machine on its segment at `m`, its frame apart, the rows apart; the frame's words the copies of
 `g_log_below` read. `Tail` at 5153, and after each logarithm. -/
 structure After [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
@@ -110,7 +126,8 @@ structure After [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) 
       c.W (rowBlocks c.rs) σ' h' s tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg rs' ∧
     SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m ∧
     FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' ∧
-    (∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) ∧ RowsOffR c rs' h' s tb'
+    (∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) ∧ RowsOffR c rs' h' s tb' ∧
+    RowNew c.m0.dmem m.dmem c.rs rs' 4 (rowFs c)
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   own : s.seg.own = c.s.seg.own
   align : c.R.toNat % 16 = 0

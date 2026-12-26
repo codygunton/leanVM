@@ -117,7 +117,7 @@ theorem entry2_at (B : r.BPre a3) (a3W48 : WordAt r.m.dmem (r.c.R + 48#64) 8 a3)
 
 /-- The goal of `bump(a3)`'s run: the drain's start of table `3`, or a stop entry. -/
 abbrev TagGoal2 (k : Nat) (r : RC) (a3 : Nat) (st : MachineState) : Prop :=
-  (∃ g', r.At k (RowKit.tagCut derefT) (r.qTag a3) g' st) ∨ AtStop st
+  (∃ g', r.At k tag2 (r.qTag a3) g' st) ∨ AtStop st
 
 /-- **From the overlay cell to `bump(a3)`'s end.** -/
 theorem over_tag2 (B : r.BPre a3) (hp : Placed code k)
@@ -185,7 +185,7 @@ theorem to_tag2 (B : r.BPre a3) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S
     intro S hok hu st1 hm hpc hown
     simp only [overLeafOk, Bool.and_eq_true, beq_iff_eq] at hok
     obtain ⟨⟨⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hhb⟩, hrsp1⟩, hrdi⟩, hrsi⟩ := hok
-    refine (RowKit.RC.entry_over B hO (A := entry2) (D := derefDirty) (io := 8415)
+    refine (RowKit.RC.entry_over B hO (A := entry2) (D := dirty2) (io := 8415)
       (regs := [(.rax, .ptr 3 0)]) (ws := w2) (ret := 8426) rfl rE hA hm hpc hcall hwl hcov hhb
       hrsp1 hrdi hrsi hu hown).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2

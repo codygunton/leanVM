@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Pieces
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Counts
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Xor
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Mul
@@ -112,7 +113,7 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
     (hR : ReadsSpec k c isXor) (hP : PutSpec k c isXor) (hW : RowSpec k c isXor)
     (hpre : OpPre c) (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
     (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
-    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c isXor r a b c' := by
   have hstep := arith_step isXor r a b c' c.s
   rw [hfp] at hstep
@@ -137,19 +138,20 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
       · obtain ⟨d3, pc3⟩ := st
         dsimp only at hpc3 hPP
         subst hpc3
-        refine Eventually.bind (hP _ _ _ d3 hPP) fun st h ↦ ?_
+        refine Eventually.bind (hP _ _ _ _ d3 hPP) fun st h ↦ ?_
         rcases h with ⟨hpc4, hRwP⟩ | hs
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hRwP
           subst hpc4
-          refine (hW hpre hpcLt hrows _ _ d4 hRwP).mono fun st h ↦ ?_
+          refine (hW hpre hpcLt hrows hcnt _ _ _ d4 hRwP).mono fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 }, rowOut isXor
               ((readsOut s1 (c.fp + a) (c.fp + b)).2.2.put (c.fp + c')
                 (arithVal isXor (readsOut s1 (c.fp + a) (c.fp + b)).1
                   (readsOut s1 (c.fp + a) (c.fp + b)).2.1)) (c.fp + c'), ?_, ?_⟩
             · rw [hrun, arithRun_eq, hb]
-            · rw [hpc, hfp]
+            · rw [arith_counts, backRun_segCnt hb] at hN
+              rw [hpc, hfp]
               exact hN
           · exact .inr (.inr hs)
         · exact .done _ (.inr (.inr hs))
@@ -173,7 +175,7 @@ at the handler's callees' stack `c.S`). -/
 theorem arith_spec (hp : Placed SegmentsSegment.code k) (hC : Callees c.rt c.S) (hpre : OpPre c)
     (hA0 : ArithAt c isXor a b c') (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
     (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
-    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c isXor r a b c' := by
   have hB : BackSpec k c isXor := by
     cases isXor
@@ -184,7 +186,8 @@ theorem arith_spec (hp : Placed SegmentsSegment.code k) (hC : Callees c.rt c.S) 
     · exact Back.back_xor hp
   exact arith_of_pieces (Cells.cells_spec hp hC.errNew hpre hA0) hB
     (Reads.reads_spec hp hC.over hC.pend) (Put.put_spec hp hC.over hC.event hC.spread)
-    (Row.row_spec hp hC.toCallees) hpre hfr hpcLt hrows hfit hpc hfp
+    (Row.row_spec hp hC.toCallees) hpre hfr hpcLt hrows hfit hcnt
+    hpc hfp
 
 end
 

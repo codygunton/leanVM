@@ -1,5 +1,7 @@
 module
 
+public import ProverAsm.Model.Trace.Counts
+public import ProverAsm.Model.Segments.SegEmits
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverAsm.Model.Execute.Machine
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
@@ -59,14 +61,18 @@ def fw (c : OpCtx) : BitVec 64 → Prop :=
 def errExits : List Nat := [9593, 9660, 10464, 10053, 9580]
 
 /-- **`Jump`'s contract**, its code placed at `k`: from the entry (directive 4782), the model's
-step at the back edge, its fault at an error exit, or a stop entry. -/
+step at the back edge, its row's fields the pc, `fp`, the three cells' counts and the bytecode count
+before the step; its fault at an error exit, or a stop entry. -/
 def Spec [Host] (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState) (r : Run)
     (oc od of : Nat) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦
       (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s',
         runOpS (M := SegMem GPow) plan ks r (.jump oc od of) c.s = .ok ((r', ks), s') ∧
-        OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
+        OpNext c (fw c) s' r'.pc r'.fp 4
+          (drowFields c.pc c.fp (ProverAsm.Model.Trace.readCountsN
+            [c.fp + oc, c.fp + od, c.fp + of] (ProverAsm.Model.Segments.segCnt c.s)) c.cnt)
+          st.data) ∨
       (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f,
         runOpS (M := SegMem GPow) plan ks r (.jump oc od of) c.s = .error f ∧
         OpErrOut c (fw c) (faultTag f) e st.data) ∨ AtStop st)

@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushE4
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Words
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.DrainRun
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Stop
 
@@ -139,20 +139,24 @@ theorem row_runG {T : DT} (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (D : 
   · exact .done _ (.inr h1)
 
 /-- **The row's end**: the rows' tables in place for `sR`, table `t` replaced by the pushed one,
-and the handler's `OpStep` from its entry. -/
+the handler's `OpStep` from its entry, one row pushed, its fields `fs` from the piece's entry
+(`Src`). -/
 theorem end_facts {T : DT} (P : r.Pre) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (endCut T) r.qEnd g st) :
     ∃ b σc x, r.BaseOk b ∧ RowsAt σc st.data.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
       OpStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
         r.c.tb r.c.W (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1
-        (rowBlocks (Function.update r.c.rs r.t x)) r.c.m0 st.data := by
-  obtain ⟨-, -, b, σc, x, hb, H, hT, hcnt⟩ := hA.p
+        (rowBlocks (Function.update r.c.rs r.t x)) r.c.m0 st.data ∧
+      ∀ fs, r.Src fs → RowNew r.c.m0.dmem st.data.dmem r.c.rs (Function.update r.c.rs r.t x) r.t fs := by
+  obtain ⟨-, -, b, σc, x, hb, H, hT, hcnt, hpost⟩ := hA.p
   obtain ⟨RA, OS⟩ := H.finish P hb hT hcnt
-  exact ⟨b, σc, x, hb, RA, OS⟩
+  exact ⟨b, σc, x, hb, RA, OS, fun _ hfs ↦
+    (H.rowNew P hb hcnt hpost hfs).from_entry P.op.rows.tables P.rowByte⟩
 
 /-- **The row's end from the piece's entry**: the rows' tables in place for `sR`, table `t`
 replaced by the pushed one, the `OpStep` from the piece's entry (`Push.finishL`), and the new rows'
-blocks apart from `TABLE`'s blocks there (`Push.tableApart`). -/
+blocks apart from `TABLE`'s blocks there (`Push.tableApart`); one row pushed, its fields `fs` from the
+piece's entry (`Src`). -/
 theorem end_factsL {T : DT} (P : r.Loc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (endCut T) r.qEnd g st) :
     ∃ b σc x, r.BaseOk b ∧ RowsAt σc st.data.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
@@ -160,11 +164,12 @@ theorem end_factsL {T : DT} (P : r.Loc) {g : Nat → BitVec 64} {st : MachineSta
         (fun p ↦ scratchRet r.m (r.c.S + 8) p ∨ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)
         (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1 (rowBlocks (Function.update r.c.rs r.t x)) r.m
         st.data ∧
-      ∀ tb0, ∀ y ∈ rowBlocks (Function.update r.c.rs r.t x), ∀ z ∈ tableNew tb0 r.tb,
-        Apart y.1 y.2 z.1 z.2 := by
-  obtain ⟨-, -, b, σc, x, hb, H, hT, hcnt⟩ := hA.p
+      (∀ tb0, ∀ y ∈ rowBlocks (Function.update r.c.rs r.t x), ∀ z ∈ tableNew tb0 r.tb,
+        Apart y.1 y.2 z.1 z.2) ∧
+      ∀ fs, r.Src fs → RowNew r.m.dmem st.data.dmem r.c.rs (Function.update r.c.rs r.t x) r.t fs := by
+  obtain ⟨-, -, b, σc, x, hb, H, hT, hcnt, hpost⟩ := hA.p
   obtain ⟨RA, OS⟩ := H.finishL P hb hT hcnt
-  exact ⟨b, σc, x, hb, RA, OS, H.tableApart P hb⟩
+  exact ⟨b, σc, x, hb, RA, OS, H.tableApart P hb, fun _ hfs ↦ H.rowNew P hb hcnt hpost hfs⟩
 
 end DC
 

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Tbl
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Stop
+public import ProverX64V3Clmul.Pool.Fixups.Common
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), `row(5)`: the drain's end to the last chunk
@@ -13,6 +14,7 @@ index is a multiple of `2^14`, `malloc` of a chunk (null: `stop10706`), its head
 which returns to `pmCut` (8219); from there, as from the drain's end's other way, the last chunk's
 header.
 
+- `staged`: a leaf's staged bytes are the row's words' at the piece's entry;
 - `drained_hdr`, `drained_mret`: the drain's end's two leaves;
 - `mret_stop`, `mret_pm`: after `malloc`, null or `push_mut`;
 - `pm_hdr`: `push_mut`'s return to the last chunk's header;
@@ -158,6 +160,43 @@ theorem limDrK0_ok : DrainedLim ((0, 0, 8) :: limDrK) := fun q hq ↦ by
   simp only [limDrK, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl <;> simp
 
+/-- **The bytes a leaf of the drain's end stages** (`DT.stg`) are the piece's entry's at their
+source, `2080(%rsp)`. -/
+theorem staged (P : r.Loc) (hTr : r.T = keccakT)
+    (hA : r.At k (drainedCut keccakT) r.qDrained g st) {S : SState} {d : MachineData}
+    (hm : Match ((drainedCut keccakT).envAt k g st.data) S d)
+    (hw : ∀ j < 19, ∀ i < 8, findWrite 0 (536 + 8 * j + i) S.mem =
+      some (.load 0 (2088 + 8 * j) 8, i)) :
+    ∀ s ∈ r.T.stg, ∀ i < s.2.2, d.dmem.get? (r.c.R + BitVec.ofNat 64 (s.1 + i)) =
+      r.m.dmem.get? (r.c.R + BitVec.ofNat 64 (s.2.1 + i)) := by
+  intro s hs i hi
+  rw [hTr] at hs
+  obtain rfl : s = (528, 2080, 152) := List.mem_singleton.1 hs
+  dsimp only at hi ⊢
+  obtain ⟨j, b, hb, e⟩ : ∃ j b, b < 8 ∧ i = 8 * j + b :=
+    ⟨i / 8, i % 8, Nat.mod_lt _ (by decide), (Nat.div_add_mod _ _).symm⟩
+  have hj : j < 19 := by omega
+  obtain ⟨hg, -⟩ := hA.p
+  obtain ⟨h0, -⟩ := RC.env_gh (k := k) (B := drainedCut keccakT) (more := []) rfl hg (d := st.data)
+  -- the source's word at the piece's entry and at the drain's end
+  have w0 : WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 (2080 + 8 * j)) 8
+      (wordOf r.m.dmem (r.c.R + BitVec.ofNat 64 (2080 + 8 * j)) 8) :=
+    ⟨fun t ht ↦ by
+      rw [add_lit_ofNat]
+      exact mapped_byte P.fr.mapped (RC.Loc.frame_byte P (by omega)).2, rfl⟩
+  have w1 := RC.At.keepWord P (B := drainedCut keccakT) rfl hA w0 (by omega)
+    ((by decide : ∀ j < 19, dirtyMiss (drainedCut keccakT).dirty (2080 + 8 * j) 8 = true) j hj)
+  have hv := Arith.Reads.load_of (Env.base_eq h0) (FrameAddress.frameW w1)
+  rw [show 2080 + 8 * j + 8 = 2088 + 8 * j by omega] at hv
+  have hlt := FrameAddress.wordAt_lt w0
+  have w2 := ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm h0 (off := 536 + 8 * j) (n := 8) (by omega) (hw j hj)
+    hv hlt le_rfl
+  rw [show 536 + 8 * j = 528 + 8 * j + 8 by omega, Nat.add_comm (528 + 8 * j) 8, BitVec.ofNat_add,
+    ← BitVec.add_assoc, BitVec.sub_add_cancel] at w2
+  have hx := FrameAddress.toNat_ofNat_lt (lt_of_lt_of_eq hlt (by norm_num))
+  rw [e, ← Nat.add_assoc, ← Nat.add_assoc, FrameAddress.known_of_wordAt w2 hx b hb,
+    FrameAddress.known_of_wordAt w0 hx b hb]
+
 /-- **The drain's end, no new chunk**: to the last chunk's header. -/
 theorem drained_hdr (P : r.Loc) (hTr : r.T = keccakT)
     {st' : MachineState} (hA : r.At k (drainedCut keccakT) r.qDrained g st)
@@ -183,7 +222,7 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = keccakT)
   have hr' : rspOf st'.data = r.c.R := by
     rw [leaf_rsp hrs hg hm mem_drained.2.2.1]; exact BitVec.sub_add_cancel _ _
   let b : PB := ⟨σ1, h1, tb1, st'.data⟩
-  have hb : r.BaseOk b := ⟨hS1, hr', hm.df.trans hdf⟩
+  have hb : r.BaseOk b := ⟨hS1, hr', hm.df.trans hdf, staged P hTr hA hm mem_staged.1⟩
   have H := Push.init P hb
   obtain ⟨RA, -⟩ := hb.rows P
   have hTa : RowTableAt st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
@@ -211,7 +250,7 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = keccakT)
       (List.mem_append_left _ (by
         simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]))
       (o := 24 * (r.nR / chunkRows)) (by dsimp only; omega) h29) ?_ rfl
-    ⟨b, σ1, r.xT, ⟨hb, H, pre⟩, h29⟩
+    ⟨b, σ1, r.xT, ⟨hb, H, pre, List.prefix_refl _⟩, h29⟩
   -- the aliases: the last chunk's header and its end
   intro q hq
   simp only [hdrCut, mkCut, lastAl, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -266,7 +305,7 @@ theorem drained_mret (P : r.Loc) (hTr : r.T = keccakT) (hM : MallocSpec r.c.rt r
   have hb : r.BaseOk b :=
     ⟨⟨hS1.own, SegStep.congr' hS1.step rfl⟩,
       show (st1.data.regs.set64 .rsp r.c.R).get64 .rsp = _ from get64_set64_self _ _ _,
-      hm.df.trans hdf⟩
+      hm.df.trans hdf, fun s hs i hi ↦ staged P hTr hA (d := st1.data) hm mem_staged.2 s hs i hi⟩
   have H0 : r.Push b σ1 r.ob st1.data := (Push.init P hb).congr rfl
   obtain ⟨RA, -⟩ := hb.rows P
   have hTa : RowTableAt st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht

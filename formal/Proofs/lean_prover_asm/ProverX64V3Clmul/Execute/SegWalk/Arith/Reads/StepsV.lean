@@ -250,7 +250,8 @@ theorem from_C2v (H : r.Hyp k) (hQ2 : r.From k Q2 r.qQ2) : r.From k C2v r.qC2v :
     have hS1 := over_seg P (A := C2v) rfl rfl hA hS hcell h45 hm hw (wCopy_split 3 45 40)
       (by decide) (by simp [wCopy]) (by simp [wCopy]) (by decide) (by decide) (by decide)
     refine hQ2 _ _ (next P hA hm hpc hok.1 hok.2 rfl rfl rfl (by decide) (fresh2_none (by decide))
-      (no_al rfl) ⟨⟨hown, hS1⟩, lanes_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl⟩ hLa, ?_⟩)
+      (no_al rfl) ⟨⟨hown, hS1⟩, laK_keep ⟨gOf_keep rfl, gOf_keep rfl, gOf_keep rfl,
+        gOf_keep rfl⟩ hLa, ?_⟩)
     have hl := lanes_cell hb3 hcell
     unfold Lb LanesAt RC.vb
     rw [read_not_own hown]

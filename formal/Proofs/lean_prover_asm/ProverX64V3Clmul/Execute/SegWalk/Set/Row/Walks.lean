@@ -69,12 +69,16 @@ theorem rsp_bump : entry.S.reg .rsp = some (.ptr 0 8) ∧ pageCut.S.reg .rsp = s
     pendCut.S.reg .rsp = some (.ptr 0 8) ∧ pendStore.S.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S2.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
+/-- `bump(c)`'s end: its registers. -/
+theorem rsp_tag : tagCut.S.reg .rsp = some (.ptr 0 8) ∧ tagCut.S.reg .r15 = some (.var 15) ∧
+    tagCut.S.reg .rdx = some (.ptr 1 0) ∧ tagCut.S.reg .r14 = some (.var 40) := by decide +kernel
+
 /-! ## An own cell -/
 
 theorem ok_pageCell : EdgeChk (σCellOf cellOffS) pageCut cellCut 3 wPage.S0 [] = true := by
   decide +kernel
 
-theorem ok_cellTag : EdgeChk [(40, .load 1 64 8)] cellCut tagCut 3 wCell.S0 limCell = true := by
+theorem ok_cellTag : EdgeChk RowKit.σCnt cellCut tagCut 3 wCell.S0 limCell = true := by
   decide +kernel
 
 theorem mem_cell : (∀ i < 4, findWrite 3 (24 + i) wCell.S0.mem = some (cntS, i)) ∧

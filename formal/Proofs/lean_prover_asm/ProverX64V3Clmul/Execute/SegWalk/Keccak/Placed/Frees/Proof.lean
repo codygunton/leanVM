@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Frees.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Next
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Iface
@@ -44,12 +45,12 @@ structure FW (c : OpCtx) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr) (d : DataMe
   w160 : WordAt d (c.R + 160#64) 8 hv.ptr.toNat
   w512 : WordAt d (c.R + 512#64) 8 hv.cap.toNat
 
-/-- **The frees' state** at `d`, the temporary blocks `T`. -/
+/-- **The frees' state** at `d`, the temporary blocks `T`, the row's words `v`. -/
 def FS [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (s : SegMem GPow) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr)
-    (T : List Region) (d : MachineData) : Prop :=
+    (v : RowV) (T : List Region) (d : MachineData) : Prop :=
   ∃ σ1 h1 tb1 hk', PAt c la hk ks lanes σ1 h1 s tb1 hk' T d ∧ FW c cp pp n hv d.dmem ∧
-    reg d .rbx = c.sa
+    reg d .rbx = c.sa ∧ RowP c d.dmem v
 
 /-- The template's ghosts at `m`: R15, RBX and the six words. -/
 def fV (m : MachineData) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr) (j : Nat) : BitVec 64 :=
@@ -98,7 +99,7 @@ public section
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr} {ks : Array KeccakState}
   {lanes : KeccakState} {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow} {tb1 : Option GPowHdr}
-  {T : List Region} {m : MachineData}
+  {T : List Region} {m : MachineData} {v : RowV}
 
 /-- **The template at a state**: well formed, and the state is the template's. -/
 theorem fEnv_ok (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {cp pp : BitVec 64}
@@ -167,6 +168,22 @@ theorem word_keep (H : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     rw [Cells.frame_keep_call M hk1 hr1 hrt hF (hG _ hF)]
     exact hso _ (not_ret H (by decide) ho hp)
 
+/-- **A frame byte at `R + o`**, as `word_keep`. -/
+theorem byte_keep (H : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
+    {m1 m2 : MachineData} (hso : ∀ p, ¬ ((c.R - 8#64).toNat ≤ p.toNat ∧
+      p.toNat < (c.R - 8#64).toNat + 8) → m1.dmem.get? p = m.dmem.get? p)
+    (hk1 : Kept m.dmem m1.dmem) (hr1 : rspOf m1 = c.R - 8#64) {σ2 : RtState}
+    {G : BitVec 64 → Prop} (hrt : RtPost c.rt c.S σ1 σ2 G m1 m2)
+    (hG : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ G p) {o : Nat} (ho : o < 2800) :
+    m2.dmem.get? (c.R + BitVec.ofNat 64 o) = m.dmem.get? (c.R + BitVec.ofNat 64 o) := by
+  obtain ⟨-, -, hin⟩ := Arith.frame_range H.toHFrame (o := o) (k := 1) (by decide) (by omega)
+  have hp : InRange (c.R + BitVec.ofNat 64 o) 1 (c.R + BitVec.ofNat 64 o) := by
+    have := inRange_off0 (b := c.R + BitVec.ofNat 64 o) (n := 1) (i := 0) (by decide)
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  have hF := hin _ hp
+  rw [Cells.frame_keep_call M hk1 hr1 hrt hF (hG _ hF)]
+  exact hso _ (not_ret H (by decide) (by omega) hp)
+
 /-- **At a call**: RSP `R - 8`, memory changed since `m` only in the return slot, R15 and the
 direction flag kept: the state with RSP `R` at the call's memory, and the callee's
 `SegCallPre`. -/
@@ -210,11 +227,11 @@ theorem free_step (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
     (hcv : ∀ m, fV m cp pp n hv cv = vc) (hpv : ∀ m, fV m cp pp n hv pv = vp) {sz : Nat}
     (hblk : vc ≠ 0 → (vp, sz) ∈ T) {T' : List Region} (hT0 : vc = 0 → T' = T)
     (hT1 : vc ≠ 0 → tempsAfter T [(vp, sz)] [] = T') {m : MachineData}
-    (S : FS c la hk ks lanes s cp pp n hv T m) :
+    (S : FS c la hk ks lanes s cp pp n hv v T m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = Host.addrOf (k + i') ∧ FS c la hk ks lanes s cp pp n hv T' st.data)
+      (fun st ↦ st.pc = Host.addrOf (k + i') ∧ FS c la hk ks lanes s cp pp n hv v T' st.data)
       ⟨m, Host.addrOf (k + i)⟩ := by
-  obtain ⟨σ1, h1, tb1, hk', M, W, hrbx⟩ := S
+  obtain ⟨σ1, h1, tb1, hk', M, W, hrbx, hrow⟩ := S
   obtain ⟨hwf, hm⟩ := fEnv_ok (k := k) M W hn i'
   set E := fEnv k c.R m cp pp n hv i' with hE
   have hb0 : E.base 0 = c.R - 8#64 := Env.base_eq rfl
@@ -251,7 +268,8 @@ theorem free_step (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
       (M.segW.of_agree fun i _ ↦ hsame _),
       ⟨W.w96.of_agree fun i _ ↦ hsame _, W.w112.of_agree fun i _ ↦ hsame _,
         W.w144.of_agree fun i _ ↦ hsame _, W.w472.of_agree fun i _ ↦ hsame _,
-        W.w160.of_agree fun i _ ↦ hsame _, W.w512.of_agree fun i _ ↦ hsame _⟩, ?_⟩
+        W.w160.of_agree fun i _ ↦ hsame _, W.w512.of_agree fun i _ ↦ hsame _⟩, ?_,
+      hrow.agree fun o _ _ ↦ hsame _⟩
     show st'.data.regs.get64 .rbx = _
     rw [hm0.regs .rbx _ hrbx']
     exact hrbx
@@ -323,7 +341,8 @@ theorem free_step (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
       word_keep H M hso hk1 hr1 hrt hGf (o := 144) (by decide) W.w144,
       word_keep H M hso hk1 hr1 hrt hGf (o := 472) (by decide) W.w472,
       word_keep H M hso hk1 hr1 hrt hGf (o := 160) (by decide) W.w160,
-      word_keep H M hso hk1 hr1 hrt hGf (o := 512) (by decide) W.w512⟩, ?_⟩
+      word_keep H M hso hk1 hr1 hrt hGf (o := 512) (by decide) W.w512⟩, ?_,
+      hrow.agree fun o _ h2 ↦ byte_keep H M hso hk1 hr1 hrt hGf h2⟩
     exact (hrt.1.1 .rbx (by decide)).trans (hrbxm.trans hrbx)
 
 /-- `Eventually` from a state given by its pc. -/
@@ -339,11 +358,11 @@ theorem from_pc {P : MachineState → Prop} {i : Nat} {Q : MachineData → Prop}
 row with `RowPre`. -/
 theorem frees_run (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
     (hr15 : reg c.m0 .r15 = (Kraken.label! "free").toBitVec) {cc : Fin 8} {m : MachineData}
-    (hA : AtPut c la hk ks lanes cc s m) :
+    (hA : AtPut c la hk ks lanes cc v s m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = Host.addrOf (k + 8143) ∧ RowPre c la hk ks lanes s st.data)
+      (fun st ↦ st.pc = Host.addrOf (k + 8143) ∧ RowPre c la hk ks lanes v s st.data)
       ⟨m, Host.addrOf (k + 8125)⟩ := by
-  obtain ⟨σ1, h1, tb1, hk', cp, pp, hv, M, ⟨wcp, wcap, wpp, wn⟩, w512, w160, hrbx⟩ := hA
+  obtain ⟨σ1, h1, tb1, hk', cp, pp, hv, M, ⟨wcp, wcap, wpp, wn⟩, w512, w160, hrbx, hrow⟩ := hA
   have hn := placedCells_le cc
   have hn64 : placedCells cc < 2 ^ 64 := Nat.lt_of_le_of_lt hn.2 (by decide)
   set n := placedCells cc with hnd
@@ -372,8 +391,8 @@ theorem frees_run (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
     ((List.pairwise_cons.1 (List.pairwise_cons.1 hd).2).1 z (by rw [hblk1 h]; simp))
     (hpos y (by simp))
   have W : FW c cp pp n hv m.dmem := ⟨wcp, wcap, wpp, wn, w160, w512⟩
-  have S0 : FS c la hk ks lanes s cp pp n hv (cpBlocks cc cp pp ++ hv.block 16) m :=
-    ⟨σ1, h1, tb1, hk', M, W, hrbx⟩
+  have S0 : FS c la hk ks lanes s cp pp n hv v (cpBlocks cc cp pp ++ hv.block 16) m :=
+    ⟨σ1, h1, tb1, hk', M, W, hrbx, hrow⟩
   have hn0 : BitVec.ofNat 64 n ≠ 0 := fun h ↦ by
     have := congrArg BitVec.toNat h
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64] at this
@@ -393,7 +412,8 @@ theorem frees_run (hp : Placed code k) (H : OpPre c) (hF : FreeSpec c.rt c.S)
   refine (free_step (i := 8137) (i' := 8143) (cv := 51) (pv := 50) hp H hF hr15 wF2 f2_skip
     f2_call hn64 (vc := 4#64) (vp := cp) (sz := 16) (fun _ ↦ rfl) (fun _ ↦ rfl)
     (fun _ ↦ List.mem_singleton_self _) (T' := []) (fun h ↦ absurd h (by decide)) (fun _ ↦ drop1 x) S).mono
-    fun st ⟨hpc, _, _, _, _, M2, _, hrbx2⟩ ↦ ⟨hpc, M2.toRowPre hrbx2⟩
+    fun st ⟨hpc, _, _, _, _, M2, _, hrbx2, hrow2⟩ ↦
+      ⟨hpc, { M2.toMidL with rbx := hrbx2, rowP := hrow2 }⟩
 
 end
 

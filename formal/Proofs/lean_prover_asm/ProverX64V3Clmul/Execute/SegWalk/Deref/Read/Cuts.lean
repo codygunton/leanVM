@@ -125,20 +125,25 @@ def O2 : Cut2 :=
   overOf readDirty 5432 (keepR ++ [(.r14, T), (.rax, .ptr 3 0), (.rbx, .var 25)]) (keepW ++ laneW)
     5444
 
+/-- The read's count, spilled to `160(%rsp)` for the row (ghost 90). -/
+def cntW : List Write := [⟨0, 168, 8, .var 90⟩]
+
 /-- `.LBB520_981`, the push of `(nbump, a1)`: `nbump` at `32(%rsp)`, R14 the length. -/
 def G : Cut2 := pendOf readDirty 5444 (keepR ++ [(.rbx, .var 25), (.r14, .var 36)])
-  (keepW ++ laneW ++ nbW)
+  (keepW ++ laneW ++ nbW ++ cntW)
 
 /-- The push's slot (region 3), RAX the pending counts' pointer (ghost 39). -/
 def H : Cut2 :=
   pendSOf readDirty 5447 (keepR ++ [(.rdi, .ptr 1 0), (.rax, .var 39), (.rbx, .var 25),
-    (.r14, .var 36)]) (keepW ++ laneW ++ nbW)
+    (.r14, .var 36)]) (keepW ++ laneW ++ nbW ++ cntW)
 
 /-- `.LBB520_982`, `a2`'s entry: `p`'s lanes in RBX, `112(%rsp)`, `24(%rsp)`, RDI the segment. -/
-def X : Cut2 := tagOf readDirty 5456 (keepR ++ [(.rdi, .ptr 1 0), (.rbx, .var 25)]) (keepW ++ laneW)
+def X : Cut2 :=
+  tagOf readDirty 5456 (keepR ++ [(.rdi, .ptr 1 0), (.rbx, .var 25)]) (keepW ++ laneW ++ cntW)
 
 /-- `.LBB520_960`, the `WildPointer`'s path: as `X`. -/
-def W : Cut2 := tagOf readDirty 9938 (keepR ++ [(.rdi, .ptr 1 0), (.rbx, .var 25)]) (keepW ++ laneW)
+def W : Cut2 :=
+  tagOf readDirty 9938 (keepR ++ [(.rdi, .ptr 1 0), (.rbx, .var 25)]) (keepW ++ laneW ++ cntW)
 
 /-- The directives the jumps of the piece's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

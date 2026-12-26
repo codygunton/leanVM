@@ -38,11 +38,11 @@ abbrev wordJ (cc : Fin 8) (base : Nat) (s : SegMem GPow) (j : Nat) : E :=
 /-- **At 7832, iteration `j`'s observe done**: `PAt` with the reads of the first `j + 1` cells, the
 loop's words of the first `j`, the registers, the word's two low lanes at `48(%rsp)`. -/
 structure ObsAt [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
-    (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow)
-    (cp pp : BitVec 64) (j : Nat) (m : MachineData) : Prop where
+    (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (wr : List Nat × UInt64)
+    (s : SegMem GPow) (cp pp : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   pat : ∃ σ1 h1 tb1 hk', PAt c la hk ks lanes σ1 h1 (getRun ((outs cc base).take (j + 1)) s).2
     tb1 hk' (cpBlocks cc cp pp) m
-  words : Words c lanes cc base cp pp (getRun ((outs cc base).take j) s).1 m.dmem
+  words : Words c lanes cc base wr cp pp (getRun ((outs cc base).take j) s).1 m.dmem
   rbp : reg m .rbp = BitVec.ofNat 64 (placedCells cc)
   rbx : reg m .rbx = pp + BitVec.ofNat 64 (16 * j)
   r14 : reg m .r14 = BitVec.ofNat 64 j
@@ -95,7 +95,8 @@ theorem lane_lt (x : UInt64) : x.toBitVec.toNat < 256 ^ 8 :=
   Nat.lt_of_lt_of_eq x.toBitVec.isLt (by decide)
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
-  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {s : SegMem GPow} {cp pp : BitVec 64}
+  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {wr : List Nat × UInt64} {s : SegMem GPow}
+  {cp pp : BitVec 64}
 
 /-! ## To the observe -/
 
@@ -104,7 +105,7 @@ theorem obs_out {j : Nat} (hj : j < placedCells cc) {σ1 : RtState} {h1 : SegHdr
     {tb1 : Option GPowHdr} {hk' : VecHdr} {m : MachineData}
     (M : PAt c la hk ks lanes σ1 h1 (getRun ((outs cc base).take j) s).2 tb1 hk'
       (cpBlocks cc cp pp) m)
-    (W : Words c lanes cc base cp pp (getRun ((outs cc base).take j) s).1 m.dmem)
+    (W : Words c lanes cc base wr cp pp (getRun ((outs cc base).take j) s).1 m.dmem)
     (L : LPre (XP c σ1 h1 (getRun ((outs cc base).take j) s).2 tb1 m (base + j) (exH cc cp pp j))
       fr os)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -112,7 +113,7 @@ theorem obs_out {j : Nat} (hj : j < placedCells cc) {σ1 : RtState} {h1 : SegHdr
       (exH cc cp pp j)).d) NoH obs
       (OD (XP c σ1 h1 (getRun ((outs cc base).take j) s).2 tb1 m (base + j) (exH cc cp pp j)) fr)
       g st) :
-    st.pc = Host.addrOf (k + 7832) ∧ ObsAt c la hk ks lanes cc base s cp pp j st.data := by
+    st.pc = Host.addrOf (k + 7832) ∧ ObsAt c la hk ks lanes cc base wr s cp pp j st.data := by
   set sj := (getRun ((outs cc base).take j) s).2 with hsj
   set X := XP c σ1 h1 sj tb1 m (base + j) (exH cc cp pp j) with hX
   obtain ⟨⟨hg, hdf, σ2, h2, tb2, hs, -⟩, hOW⟩ := hB.p

@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Bumps.Bump2
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Bumps.TblW
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Pieces
-public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Run
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.ToRow
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Row.Proof
 import ProverAsm.Heavy
 
@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC DC Callees rs0)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC DC Callees rs0 dirtyMiss)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.RC (env_gh frame_nums rsp_at base_gh)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump (sB)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' not_isNone_of_isSome)
@@ -51,7 +51,7 @@ public section
 variable [Host] {k : Nat} {r : RC}
 
 /-- **A dirty frame byte at a cut without new regions is `fw`'s.** -/
-theorem dirty_fw (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ []) (hd : B.dirty = cutDirty)
+theorem dirty_fw (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ []) (hd : ∀ q ∈ B.dirty, q ∈ cutDirty)
     {g : Nat → BitVec 64} (hg : r.Gh g) {d : MachineData} {p : BitVec 64}
     (hf : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)
     (hp : InLim (B.envAt k g d) B.dirty p) : fw r.c p := by
@@ -65,7 +65,7 @@ theorem dirty_fw (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ []) (hd : B.dirty =
     fun hm hn hle h1' h2' ↦ .inr ⟨_, hm, by
       obtain ⟨hnw, he, -⟩ := Arith.frame_range HF hn hle
       rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, he]; exact ⟨h1', h2'⟩⟩
-  rw [hd] at hq
+  replace hq := hd q hq
   simp only [cutDirty, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at hb hlo hhi
   all_goals try (rw [h0, Option.some.injEq, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb
@@ -106,25 +106,26 @@ theorem end_keep (P : r.Pre) (hfw : r.fw = fw r.c) {g : Nat → BitVec 64} {st :
   have hU : ¬ Unm r.m p := not_isNone_of_isSome (mapped_byte P.fr.mapped hf)
   rw [hA.frame p fun h ↦ by
     rcases h with h | (h | h) | h | h
-    · exact hn (dirty_fw (r := r.toRC) P rfl rfl hg hf h)
+    · exact hn (dirty_fw (r := r.toRC) P rfl (by decide) hg hf h)
     · exact hO h
     · exact hU h
     · exact hO h
     · exact hU h]
   exact P.mid.keep p hf (by rw [hfw]; exact hn)
 
-/-- **The back edge**: `OpNext` to the row's machine `sD.row t`. -/
+/-- **The back edge**: `OpNext` to the row's machine `sD.row t`, the row's fields `fs` from the
+drain's start (`Src`). -/
 theorem end_next (P : r.Pre) (hfw : r.fw = fw r.c)
-    (hpc1 : r.c.pc + 1 < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
+    (hpc1 : r.c.pc + 1 < 2 ^ 32) {fs : List (Nat × Nat × Nat)} (hfs : r.Src fs) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (RowKit.endCut derefT) r.qEnd g st) :
-    OpNext r.c (fw r.c) (r.sD.row r.t) (r.c.pc + 1) r.c.fp st.data := by
+    OpNext r.c (fw r.c) (r.sD.row r.t) (r.c.pc + 1) r.c.fp r.t fs st.data := by
   obtain ⟨hg, hdf, -⟩ := hA.p
-  obtain ⟨b, σc, x, -, RA, OS⟩ := DC.end_facts (T := derefT) P hA
+  obtain ⟨b, σc, x, -, RA, OS, hnew⟩ := DC.end_facts (T := derefT) P hA
   rw [r.sR_eq] at RA OS
   have hrs : (RowKit.endCut derefT).rs = RowKit.rs0 ++ [] := rfl
   refine ⟨⟨rsp_at hrs rfl hA, hdf, fun p hf hn ↦ end_keep P hfw hA hf hn,
     ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)).trans P.mid.r15⟩,
-    ?_, ?_, ⟨σc, b.h1, b.tb1, _, OS, RA⟩⟩
+    ?_, ?_, ⟨σc, b.h1, b.tb1, _, OS, RA, hnew fs hfs⟩⟩
   · show (st.data.regs.get64 .rbp).toNat % 2 ^ 32 = _
     rw [hA.m.regs .rbp _ rfl]
     show (BinOp.apply .add .W32 (UnOp.apply (.bytes 0 4) .W64 (g 33)) (BitVec.ofNat 64 1)).toNat %
@@ -158,7 +159,7 @@ theorem ofNat_of_toNat {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.
 /-- **The bumps' contract** (8317 → 9534): `bump(a2)`, `bump(a3)`, the row of table `3`. -/
 theorem bumps_spec (hp : Placed code k) {c : OpCtx} (hC : BumpsCallees c.rt c.S) :
     BumpsSpec k c := by
-  intro hop hpc1 hrl a2 a3 s m hpre
+  intro hop hpc1 hrl hcn hfit0 a2 a3 s m hpre
   obtain ⟨σ, h, tb, B⟩ := bpre_of hop hpre
   -- `bump(a2)`: the word at `32(%rsp)`, its low 32 bits `a2`.
   have HF := hop.toHFrame
@@ -184,10 +185,10 @@ theorem bumps_spec (hp : Placed code k) {c : OpCtx} (hC : BumpsCallees c.rt c.S)
     have hnb : r.s.seg.nbump + 2 < 2 ^ 8 := by
       show s.seg.nbump + 2 < 2 ^ 8
       rw [hpre.nbump]; decide
-    obtain ⟨-, -, -, σc, hc, tbc, hS, -⟩ := hA1.p
+    obtain ⟨-, -, ⟨-, h90⟩, σc, hc, tbc, hS, -⟩ := hA1.p
     have B2 : (r.after (sB r.s a2) d1 σc hc tbc).BPre a3 :=
       ⟨B.pre.after rfl rR r15 (fun w hw ↦ List.mem_append_left _ hw) hA1
-          (fun p hf hp ↦ dirty_fw B.pre rfl rfl hA1.p.1 hf hp) hS (RowKit.sB_rows r.s a2),
+          (fun p hf hp ↦ dirty_fw B.pre rfl (by decide) hA1.p.1 hf hp) hS (RowKit.sB_rows r.s a2),
         hpre.a3Lt, RowKit.fit_bump hfit a2, by
           show (sB r.s a2).seg.nbump + 1 < 2 ^ 8
           rw [RowKit.sB_nbump]; omega⟩
@@ -212,24 +213,62 @@ theorem bumps_spec (hp : Placed code k) {c : OpCtx} (hC : BumpsCallees c.rt c.S)
     rcases h2 with ⟨g2, hA2⟩ | h2
     · -- the row
       let r2 : RC := r.after (sB r.s a2) d1 σc hc tbc
-      let dd : DC := ⟨r2, derefT, derefOk, sB r2.s a3, RowKit.sB_rows r2.s a3⟩
-      have P : dd.Pre := B2.pre
-      have hrl' : dd.nR < 2 ^ 32 := by
+      have hk1 : ProverAsm.Model.Segments.segCnt c.s (c.fp + opWord c 4 4) < 2 ^ 32 := by
+        have := hfit0 (c.fp + opWord c 4 4)
+        unfold ProverAsm.Model.Segments.segCnt
+        omega
+      have hk2 : ProverAsm.Model.Segments.segCnt s a2 < 2 ^ 32 := by
+        have := hpre.fit a2
+        unfold ProverAsm.Model.Segments.segCnt
+        omega
+      have w1 : WordAt d1.dmem (c.R + BitVec.ofNat 64 160) 8 _ :=
+        RowKit.RC.At.keepWord (r := r) B.pre.toLoc (B := tag) rfl hA1 (o := 160) hpre.cntW
+      have w2 : WordAt d1.dmem (c.R + BitVec.ofNat 64 64) 8
+          (ProverAsm.Model.Segments.segCnt s a2) :=
+        RowKit.RC.At.frameWord (r := r) (B := tag) rfl hA1 (o := 64) (v := .var 90)
+          (by simp [tag, RowKit.tagOf, RowKit.mkCut, cw1])
+          (by show (g1 90).toNat = _
+              rw [show g1 90 = _ from h90]
+              exact FrameAddress.toNat_ofNat_lt (lt_trans hk2 (by decide)))
+          (lt_trans hk2 (by decide))
+      have w1' := RowKit.RC.At.keepWord (r := r2) B2.pre.toLoc (B := tag2) rfl hA2 (o := 160) w1
+      have w2' := RowKit.RC.At.keepWord (r := r2) B2.pre.toLoc (B := tag2) rfl hA2 (o := 64) w2
+      have hrl' : r2.s.seg.rows 3 < 2 ^ 32 := by
         show (sB s a2).seg.rows 3 < 2 ^ 32
         rw [RowKit.sB_rows, hpre.rows]
         exact hrl
-      obtain ⟨hg, hdf, h40, σ2, hc2, tb2, hS2, -⟩ := hA2.p
-      have hA' : dd.At k (RowKit.tagCut derefT) (dd.qTag k) g2 st :=
-        { hA2 with p := ⟨hg, hdf, ⟨σ2, hc2, tb2, hS2, trivial⟩, h40⟩ }
-      refine (DC.row_run P hp rfl derefW hC.toCallees hrl' hA').mono fun st' h' ↦ ?_
+      obtain ⟨hg, -⟩ := hA2.p
+      obtain ⟨tR, t15, tD, t14⟩ := regs_tag2
+      obtain ⟨σ', h', tb', g', P, hnR, wc, hkc, hA'⟩ := RowKit.RC.BPre.to_row (T := derefT)
+        (r := r2) (D := dirty2) (ws := cw2) derefOk B2 hA2 tR t15
+        (fun p hp ↦ by
+          rcases List.mem_cons.1 hp with rfl | hp
+          · exact ⟨.inl rfl, tD⟩
+          · rw [List.mem_singleton.1 hp]
+            exact ⟨.inr rfl, t14⟩) (.inr rfl)
+        (fun p hf hp ↦ dirty_fw (r := r2) B2.pre rfl (by decide) hg hf hp) (o := 32)
+        List.mem_cons_self hrl'
+      have wfp := P.toLoc.keepWord (o := 124) rfl hop.opLocals.fp32
+      have wn := P.toLoc.keepWord (o := 816) rfl hop.opLocals.cnt
+      have hsrc := DC.drow_src (r := RowKit.rowDC r2 derefT derefOk a3 st.data σ' h' tb')
+        (os := [160, 64, 32]) (cs := [ProverAsm.Model.Segments.segCnt c.s (c.fp + opWord c 4 4),
+          ProverAsm.Model.Segments.segCnt s a2, ProverAsm.Model.Segments.segCnt (sB s a2) a3])
+        rfl (.inr rfl) rfl (lt_trans (Nat.lt_succ_self _) hpc1)
+        (show RowKit.offDirty derefT 124 4 = true by decide)
+        (show RowKit.offDirty derefT 816 8 = true by decide) wfp wn hcn
+        (fun i hi ↦ by
+          match i, hi with
+          | 0, _ => exact ⟨⟨by decide, (show RowKit.offDirty derefT 160 8 = true by decide)⟩, w1', hk1⟩
+          | 1, _ => exact ⟨⟨by decide, (show RowKit.offDirty derefT 64 8 = true by decide)⟩, w2', hk2⟩
+          | 2, _ => exact ⟨⟨by decide, (show RowKit.offDirty derefT 32 8 = true by decide)⟩, wc, hkc⟩)
+      refine (DC.row_run P hp rfl derefW hC.toCallees hnR hA').mono fun st' h' ↦ ?_
       rcases h' with ⟨g', hE⟩ | h'
       · refine .inl ⟨hE.pc, ?_⟩
-        have e : bumpsRow s a2 a3 = dd.sD.row dd.t := by
-          show bumpsRow s a2 a3 = (sB (sB s a2) a3).row 3
+        have e : bumpsRow s a2 a3 = (sB (sB s a2) a3).row 3 := by
           unfold sB bumpsRow
           rfl
         rw [e]
-        exact end_next (r := dd) P rfl hpc1 hE
+        exact end_next P rfl hpc1 hsrc hE
       · exact .inr h'
     · exact .done _ (.inr h2)
   · exact .done _ (.inr h1)

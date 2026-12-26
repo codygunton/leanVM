@@ -28,8 +28,9 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverAsm.Model.Execute (maxCells placeValue)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Execute (maxCells placeValue placeFillsOf)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk (CountsFit LimbsAt)
 
@@ -42,6 +43,16 @@ abbrev outs (cc : Fin 8) (base : Nat) : List Nat := (List.range (placedCells cc)
 abbrev placedWords (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow) :
     List (K × K) :=
   placeValue (priorOf (getRun (outs cc base) s).1) (keccakF1600 lanes) cc
+
+/-- The fills `place_value` gives for the prior words read from `s`. -/
+abbrev placedFills (cc : Fin 8) (base : Nat) (s : SegMem GPow) : Vector UInt64 4 :=
+  placeFillsOf (priorOf (getRun (outs cc base) s).1) (2 * cc.val)
+
+/-- **The row's words after the first `j` puts** from `s0`: the reads' counts and fill `w`, the
+put cells' counts, the placed fills `pl`. -/
+def putV (w : List Nat × UInt64) (base : Nat) (s0 : SegMem GPow) (pl : Vector UInt64 4) (j : Nat) :
+    RowV :=
+  ⟨w.1 ++ readCountsN ((List.range j).map (base + ·)) (segCnt s0), w.2, pl⟩
 
 /-- The temporary blocks before `place_value`: the cells' and the prior words'. -/
 abbrev cpBlocks (cc : Fin 8) (cp pp : BitVec 64) : List Region :=
@@ -68,36 +79,40 @@ structure Room (s : SegMem GPow) : Prop where
 variable [Kraken.Labels]
 
 /-- **At 7823** (`.LBB520_1308`), the machine at `s`: the cells, all below `MAX_CELLS`, in their
-block; the prior words' block; RBP `n`; the output's lanes at `848`, `2 cc` at `1320`. -/
+block; the prior words' block; RBP `n`; the output's lanes at `848`, `2 cc` at `1320`, the row's words so far `w`. -/
 def AtCells (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
-    (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow) (m : MachineData) : Prop :=
+    (lanes : KeccakState) (cc : Fin 8) (base : Nat) (w : List Nat × UInt64) (s : SegMem GPow)
+    (m : MachineData) : Prop :=
   ∃ σ1 h1 tb1 hk' cp pp, PAt c la hk ks lanes σ1 h1 s tb1 hk' (cpBlocks cc cp pp) m ∧
     Hdrs c cc cp pp m.dmem ∧ CellsW cc base cp m.dmem ∧ (reg m .rbp).toNat = placedCells cc ∧
     LanesW c m.dmem (keccakF1600 lanes) ∧ WordAt m.dmem (c.R + 1320#64) 8 (2 * cc.val) ∧
-    Room s ∧ base + placedCells cc ≤ maxCells
+    Room s ∧ base + placedCells cc ≤ maxCells ∧ RowW c m.dmem w
 
 /-- **At 7929**, back from `place_value`, the machine after the prior words' reads from `s`:
 `place_value`'s `Vec` at `528` holding `placedWords`, its block a temporary one; RBP `n`, RBX the
-segment. -/
+segment; its fills at `552`, the row's words so far `w`. -/
 def AtPlaced (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
-    (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow) (m : MachineData) : Prop :=
+    (lanes : KeccakState) (cc : Fin 8) (base : Nat) (w : List Nat × UInt64) (s : SegMem GPow)
+    (m : MachineData) : Prop :=
   ∃ (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr) (hk' : VecHdr) (cp pp : BitVec 64)
       (hv : VecHdr), PAt c la hk ks lanes σ1 h1 (getRun (outs cc base) s).2 tb1 hk'
       (cpBlocks cc cp pp ++ hv.block 16) m ∧
     Hdrs c cc cp pp m.dmem ∧ CellsW cc base cp m.dmem ∧ (reg m .rbp).toNat = placedCells cc ∧
     reg m .rbx = c.sa ∧ VecHdrAt m.dmem (c.R + 528#64) hv (placedCells cc) ∧
     LimbsAt m.dmem hv.ptr (placedWords lanes cc base s) ∧
-    Room (getRun (outs cc base) s).2 ∧ base + placedCells cc ≤ maxCells
+    Room (getRun (outs cc base) s).2 ∧ base + placedCells cc ≤ maxCells ∧ RowW c m.dmem w ∧
+    ∀ i (hi : i < 4), WordAt m.dmem (c.R + BitVec.ofNat 64 (552 + 8 * i)) 8
+      (placedFills cc base s)[i].toNat
 
 /-- **At 8125** (`.LBB520_1364`), after the put, the machine at `s`: the three blocks,
-`place_value`'s capacity at `512` and pointer at `160`; RBX the segment. -/
+`place_value`'s capacity at `512` and pointer at `160`; RBX the segment; the row's words `v`. -/
 def AtPut (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
-    (lanes : KeccakState) (cc : Fin 8) (s : SegMem GPow) (m : MachineData) : Prop :=
+    (lanes : KeccakState) (cc : Fin 8) (v : RowV) (s : SegMem GPow) (m : MachineData) : Prop :=
   ∃ (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr) (hk' : VecHdr) (cp pp : BitVec 64)
       (hv : VecHdr), PAt c la hk ks lanes σ1 h1 s tb1 hk'
       (cpBlocks cc cp pp ++ hv.block 16) m ∧
     Hdrs c cc cp pp m.dmem ∧ WordAt m.dmem (c.R + 512#64) 8 hv.cap.toNat ∧
-    WordAt m.dmem (c.R + 160#64) 8 hv.ptr.toNat ∧ reg m .rbx = c.sa
+    WordAt m.dmem (c.R + 160#64) 8 hv.ptr.toNat ∧ reg m .rbx = c.sa ∧ RowP c m.dmem v
 
 section
 variable [Host]
@@ -106,21 +121,22 @@ variable [Host]
 prior words' block, then `place_value`. -/
 def PriorSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes cc base s m, Pre c mo tail b8 cap out x flags la hk ks →
-    Side c → flags.place = some cc → AtCells c la hk ks lanes cc base s m →
+  ∀ mo tail b8 cap out x flags lanes cc base w s m, Pre c mo tail b8 cap out x flags la hk ks →
+    Side c → flags.place = some cc → AtCells c la hk ks lanes cc base w s m →
     Eventually (step1 Host.exe)
-      (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base s st.data) ∨
+      (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base w s st.data) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 7823)⟩
 
 /-- **The put** (7929 to 8125, K10): `put_counted` of each cell with `place_value`'s word. -/
 def PutSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes cc base s m, Pre c mo tail b8 cap out x flags la hk ks →
-    Side c → flags.place = some cc → AtPlaced c la hk ks lanes cc base s m →
+  ∀ mo tail b8 cap out x flags lanes cc base w s m, Pre c mo tail b8 cap out x flags la hk ks →
+    Side c → flags.place = some cc → AtPlaced c la hk ks lanes cc base w s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 8125) ∧
           AtPut c la hk ks lanes cc
+            (putV w base (getRun (outs cc base) s).2 (placedFills cc base s) (placedCells cc))
             (putRun ((outs cc base).zip (placedWords lanes cc base s)) (getRun (outs cc base) s).2)
             st.data) ∨
         AtStop st)

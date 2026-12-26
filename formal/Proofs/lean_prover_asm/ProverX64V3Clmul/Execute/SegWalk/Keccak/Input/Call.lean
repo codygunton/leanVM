@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Execute (keccakInputOf)
+open ProverAsm.Model.Execute (keccakInputOf keccakFill)
 open LeanVM.Semantics (KeccakState KeccakFlags)
 open LeanVM.Parameters (K)
 
@@ -67,7 +67,7 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {fl : KeccakFlags}
     (hop : KeccakAt c mo tail b8 cap out x fl)
     (hlaW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat) (hIn : KeccakInputSpec c.rt c.S)
-    {reads : List (K × K)} (M : ReadsDone c la hk out reads s m) (hS : StepAt c hk s m σ1 h1 tb1)
+    {reads : List (K × K)} {cs : List Nat} (M : ReadsDone c la hk out reads cs s m) (hS : StepAt c hk s m σ1 h1 tb1)
     {R : MachineState → Prop} (hstop : ∀ st', AtStop st' → Eventually (step1 Host.exe) R st')
     (herr : ∀ (st' : MachineState) (ci : Nat), st'.pc = Host.addrOf (k + 10478) →
       keccakInputOf fl reads = none → ci < 17 → AfterIn c σ1 m lIn st'.data →
@@ -79,6 +79,7 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       (∀ i (hi : i < 25),
         WordAt st'.data.dmem (c.R + BitVec.ofNat 64 (528 + 8 * i)) 8 lanes[i].toNat ∧
           WordAt st'.data.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat) →
+      WordAt st'.data.dmem (c.R + BitVec.ofNat 64 1792) 8 (keccakFill fl reads).lane.toNat →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5683)⟩ := by
   obtain ⟨hs0, -, hOn, hF, -, -, -, -⟩ := hS
@@ -184,7 +185,7 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
   have hwf2 : env2.WFRo := wf_res ⟨fun i hi ↦ hf2.1 _ (hF.mapped i hi), hF.noWrap⟩
     (fun i hi ↦ hf2.1 _ (mapped_byte (hdr_mapped hhdrM) (inRange_off0 hi))) P.noWrap
     (Or.symm (P.frame _ List.mem_cons_self))
-  obtain ⟨⟨hww0, hrsp0, hr150⟩, hwwO, hrspO, hr15O, hrbxO, hcp⟩ := res_leaves
+  obtain ⟨⟨hww0, hrsp0, hr150⟩, hwwO, hrspO, hr15O, hrbxO, hcp, hfl⟩ := res_leaves
   -- The result's tag, `0` or `1`.
   have htagE : ∀ {t : Nat}, t < 2 → WordAt st2.data.dmem (c.R + BitVec.ofNat 64 528) 8 t →
       errC.eval env2 = decide (t = 1) := fun {t} ht hw ↦ by
@@ -225,9 +226,10 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
   have okLeaf : ∀ st3 : MachineState, Match env2 wRes.S1 st3.data → errC.eval env2 = false →
       ∃ lanes, keccakInputOf fl reads = some lanes ∧ AfterIn c σ1 m lOk st3.data ∧
         reg st3.data .rbx = BitVec.ofNat 64 ks.size ∧
-        ∀ i (hi : i < 25),
+        (∀ i (hi : i < 25),
           WordAt st3.data.dmem (c.R + BitVec.ofNat 64 (528 + 8 * i)) 8 lanes[i].toNat ∧
-            WordAt st3.data.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat := by
+            WordAt st3.data.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat) ∧
+        WordAt st3.data.dmem (c.R + BitVec.ofNat 64 1792) 8 (keccakFill fl reads).lane.toNat := by
     intro st3 hm3 hc3
     cases hki : keccakInputOf fl reads with
     | none =>
@@ -255,13 +257,20 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       refine ⟨lanes, rfl, ⟨hf3.mono (fun p hp ↦ hp.mono (by decide)) fun _ h ↦ h,
         hrspL hm3 hrspO, hm3.df.trans hdf2, hr15L hm3 hr15O,
         hhk2.trans (ProverX64V3Clmul.Hints.holeKept_of_match hwf2 rfl hm3)⟩,
-        (hm3.regs .rbx _ hrbxO).trans hlenL, fun l hl ↦ ⟨?_, ?_⟩⟩
+        (hm3.regs .rbx _ hrbxO).trans hlenL, fun l hl ↦ ⟨?_, ?_⟩, ?_⟩
       · have h := match_word hm3 hb0 (o := 528 + 8 * l) (by omega) fun i hi ↦ by
           rw [show 528 + 8 * l + 8 + i = 536 + 8 * l + i by omega]; exact (hcopy l hl i hi).1
         rwa [hload l hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (UInt64.toNat_lt _)] at h
       · have h := match_word hm3 hb0 (o := 848 + 8 * l) (by omega) fun i hi ↦ by
           rw [show 848 + 8 * l + 8 + i = 856 + 8 * l + i by omega]; exact (hcopy l hl i hi).2
         rwa [hload l hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (UInt64.toNat_lt _)] at h
+      · have hv := hres.2.2
+        rw [show (208#64 : BitVec 64) = BitVec.ofNat 64 208 from rfl, addr_off] at hv
+        have hld : (Sym.load 0 744 8).eval env2 =
+            BitVec.ofNat 64 (keccakFill fl reads).lane.toNat :=
+          frame_load (X := cRes) rfl (o := 736) hv
+        have h := match_word hm3 hb0 (o := 1792) (by omega) hfl
+        rwa [hld, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (UInt64.toNat_lt _)] at h
   refine walk_then hpl res_eq hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
@@ -284,15 +293,15 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       exact hcw.of_agree fun i _ ↦
         (hm3.sameOutside_within hwf2 hww0) _ fun ⟨q, hq, _⟩ ↦ by cases hq
   · -- `Ok`, `keccak_steps` with room: the push (5749).
-    obtain ⟨lanes, hki, hA, hrbx, hw⟩ := okLeaf st3 hm3 hc3.2.1
+    obtain ⟨lanes, hki, hA, hrbx, hw, hf⟩ := okLeaf st3 hm3 hc3.2.1
     have h : roomL.eval env2 = true := hc3.1
     rw [hroom] at h
-    exact hok st3 lanes hki (.inl ⟨hpc3, by simpa using h⟩) hA hrbx hw
+    exact hok st3 lanes hki (.inl ⟨hpc3, by simpa using h⟩) hA hrbx hw hf
   · -- `Ok`, `keccak_steps` full: `grow_one` (5746).
-    obtain ⟨lanes, hki, hA, hrbx, hw⟩ := okLeaf st3 hm3 hc3.2.1
+    obtain ⟨lanes, hki, hA, hrbx, hw, hf⟩ := okLeaf st3 hm3 hc3.2.1
     have h : roomL.eval env2 = false := hc3.1
     rw [hroom] at h
-    exact hok st3 lanes hki (.inr ⟨hpc3, by simpa using h⟩) hA hrbx hw
+    exact hok st3 lanes hki (.inr ⟨hpc3, by simpa using h⟩) hA hrbx hw hf
 
 end
 

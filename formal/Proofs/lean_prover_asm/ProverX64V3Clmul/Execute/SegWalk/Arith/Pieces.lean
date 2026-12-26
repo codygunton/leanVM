@@ -53,30 +53,32 @@ def ReadsSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
   ∀ aa ab ac s m, ReadsPre c isXor aa ab ac s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9167) ∧
-        PutPre c isXor ac (readsOut s aa ab).2.2
+        PutPre c isXor ac (cnts2 s aa ab) (readsOut s aa ab).2.2
           (arithVal isXor (readsOut s aa ab).1 (readsOut s aa ab).2.1) st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 8895)⟩
 
 /-- **`put`'s contract**: from 9167 under `PutPre`, `row`'s entry (9257) with `put(c, v)` done,
 or a stop entry. -/
 def PutSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  ∀ ac s v m, PutPre c isXor ac s v m →
+  ∀ ac ks s v m, PutPre c isXor ac ks s v m →
     Eventually (step1 Host.exe)
-      (fun st ↦ (st.pc = Host.addrOf (k + 9257) ∧ RowPre c isXor ac (s.put ac v) st.data) ∨
+      (fun st ↦ (st.pc = Host.addrOf (k + 9257) ∧ RowPre c isXor ac ks (s.put ac v) st.data) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 9167)⟩
 
 /-- **`row`'s contract**: from 9257 under `RowPre`, the back edge (9534) with `put_counted`'s
 count and the row done (`rowOut`), the pc advanced (below `2^32`, as the code's `u32`), `fp`
 kept, or a stop entry. The handler's entry `OpPre` gives the loop's pc and `fp` in the frame,
-which the piece reads (`Mid` keeps them). The table's rows below `2^32`: the code stores a
+which the piece reads (`Mid` keeps them); the row's fields are they, the reads' counts `ks`, `ac`'s
+count and the bytecode count. The table's rows below `2^32`: the code stores a
 fixup's row as a `u32`. -/
 def RowSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
   OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32 →
-    ∀ ac s m, RowPre c isXor ac s m →
+    c.cnt < 2 ^ 32 → ∀ ac ks s m, RowPre c isXor ac ks s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
-        OpNext c (fw c) (rowOut isXor s ac) (c.pc + 1) c.fp st.data) ∨ AtStop st)
+        OpNext c (fw c) (rowOut isXor s ac) (c.pc + 1) c.fp (if isXor then 0 else 1)
+          (drowFields c.pc c.fp [ks.1, ks.2, ProverAsm.Model.Segments.segCnt s ac] c.cnt) st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 9257)⟩
 
 end

@@ -54,7 +54,7 @@ variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array
 /-- **The base** (6260 to 6768, or the error exit 10506), `ExecError::new`'s contract given. -/
 theorem base_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
     BaseSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes s m P _ R
+  intro mo tail b8 cap out x flags lanes w s m P _ R
   have H := P.toOpPre
   have hmc : maxCells = 268435456 := rfl
   have hout : out < 2 ^ 32 := by

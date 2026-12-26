@@ -54,7 +54,7 @@ theorem res_eq : run code jt [10478, 5746, 5749] 5697 cRes.S =
   wRes
 
 /-- **The result's leaves**: `Err`'s nothing written; `Ok`'s the lanes (the result's `8 + 8 l`)
-to `528 + 8 l` and `848 + 8 l`, within `okLim`; RBX `keccak_steps`' length; RSP `R`;
+to `528 + 8 l` and `848 + 8 l`, the fill (the result's `208`) to `1792`, within `okLim`; RBX `keccak_steps`' length; RSP `R`;
 `1328(%rsp)` still `keccak_steps`. -/
 theorem res_leaves : (writesWithin wRes.S0 [] = true ∧ wRes.S0.reg .rsp = some (.ptr 0 8) ∧
       wRes.S0.reg .r15 = some (.reg .r15)) ∧
@@ -64,7 +64,7 @@ theorem res_leaves : (writesWithin wRes.S0 [] = true ∧ wRes.S0.reg .rsp = some
       (List.range 25).all (fun l ↦ (List.range 8).all fun t ↦
         decide (findWrite 0 (536 + 8 * l + t) wRes.S1.mem = some (.load 0 (544 + 8 * l) 8, t)) &&
         decide (findWrite 0 (856 + 8 * l + t) wRes.S1.mem = some (.load 0 (544 + 8 * l) 8, t))) =
-        true) := by
+        true ∧ ∀ t < 8, findWrite 0 (1800 + t) wRes.S1.mem = some (.load 0 744 8, t)) := by
   decide +kernel
 
 /-- `wE`, its call by name. -/

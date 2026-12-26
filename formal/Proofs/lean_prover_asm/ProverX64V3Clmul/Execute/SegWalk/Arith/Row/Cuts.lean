@@ -55,9 +55,15 @@ def acS : Sym := .var 30
 32). -/
 def acWords : List Write := [⟨0, 56, 8, acS⟩, ⟨0, 104, 8, acS⟩, ⟨0, 120, 1, .var 32⟩]
 
-/-- Where `Xor`/`Mul`'s piece writes besides `RowKit.kitDirty`: the scratch at `24`, tables `0`
-and `1`'s headers and counts. -/
-def arithDirty : List (Nat × Nat × Nat) := [(0, 32, 56), (0, 1160, 1224)]
+/-- After the cell's count is read: `bump`'s words and the count, spilled to `32(%rsp)` (ghost 90). -/
+def cntWords : List Write := acWords ++ [⟨0, 40, 8, .var 90⟩]
+
+/-- Where `Xor`/`Mul`'s `bump` writes besides `RowKit.kitDirty`: the count's spill at `32(%rsp)`. -/
+def arithDirty : List (Nat × Nat × Nat) := [(0, 40, 48)]
+
+/-- Where the drain and the row's push write besides `RowKit.kitDirty`: tables `0` and `1`'s headers
+and counts. -/
+def tblDirty : List (Nat × Nat × Nat) := [(0, 1160, 1224)]
 
 /-! ## `bump(c)` -/
 
@@ -86,13 +92,13 @@ def overRet : Cut2 := overOf arithDirty 9352 [(.rax, .ptr 3 0)] acWords 9363
 /-- The pending count's push (`.LBB520_1522`, 9363), its room there: RBX the length (ghost 36),
 EBP `nbump` (ghost 37). -/
 def pendCut : Cut2 :=
-  pendOf arithDirty 9363 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37))] acWords
+  pendOf arithDirty 9363 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37))] cntWords
 
 /-- The pending count's store (9366): RAX the pending counts' pointer (ghost 39), RDX the segment;
 region 3 the count's slot (ghost 24). -/
 def pendStore : Cut2 :=
   pendSOf arithDirty 9366 [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37)), (.rax, .var 39),
-    (.rdx, .ptr 1 0)] acWords
+    (.rdx, .ptr 1 0)] cntWords
 
 /-! ## The drain and the row's push, per table -/
 
@@ -102,6 +108,10 @@ def rowOffS (x : Sym) : Sym := mkBin .mul .W64 (n3Of x) (.lit 8)
 /-- The back edge's registers: EBP the pc plus one. -/
 def endRegs : List (Reg64 × Sym) :=
   [(.rbp, .bin .add .W32 (.un (.bytes 0 4) .W64 (.var 33)) (.lit 1))]
+
+/-- The row's fields: the pc, `fp` (`124(%rsp)`), the counts of `a` (`144`), `b` (`24`), `c` (`32`),
+the bytecode count (`816`). -/
+def rowFlds : List (Nat × Nat × Sym) := RowKit.drowFlds [144, 24, 32]
 
 /-- **`MUL`'s table `1`.** The drain's registers: R13 the cursor, R12 the fixups' length, R14
 its `12 len + 9`, EBX the count's place, EBP its cell; the push's: RBX the block, R13 the chunks'
@@ -138,7 +148,8 @@ def mulT : DT where
   endRegs := endRegs
   chunksSym := RowKit.drowChunksSym
   rowGrowSym := drowGrowOneSym
-  dirty := arithDirty
+  dirty := tblDirty
+  flds := rowFlds
 
 /-- **`XOR`'s table `0`**, `MUL`'s registers. -/
 def xorT : DT :=
@@ -162,6 +173,9 @@ def tblOf (isXor : Bool) : DT := if isXor then xorT else mulT
 theorem tblOf_lenS : ∀ b, (tblOf b).lenS = .load 1 64 8
   | true => rfl
   | false => rfl
+
+/-- `bump(c)` done, at table `T`'s drain: the count's word. -/
+def tagC (T : DT) : Cut2 := RowKit.tagOf arithDirty T.tag T.tagRegs cntWords
 
 /-- The back edge (`.LBB520_1545`, 9534), both tables' row's end. -/
 def endCut : Cut2 := RowKit.endCut mulT

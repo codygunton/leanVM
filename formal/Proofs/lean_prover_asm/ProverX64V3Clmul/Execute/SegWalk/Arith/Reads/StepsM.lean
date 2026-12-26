@@ -33,11 +33,14 @@ theorem from_B (H : r.Hyp k) (hX : r.From k X r.qX) : r.From k B r.qB := by
   refine hA.walk H.placed wB ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   refine hX _ _ (next (A := B) (B := X) H.pre hA hm hpc ok_B_X.1 ok_B_X.2 rfl rfl rfl (by decide) (fresh2_none (by decide))
-    (no_al rfl) ⟨hS.of_same (same_nw hA hm nw_MAB.2.2), ?_⟩)
+    (no_al rfl) ⟨hS.of_same (same_nw hA hm nw_MAB.2.2), ?_, ?_, ?_⟩)
+  rotate_left
+  · exact ((gOf_keep (env := B.envAt k g st.data) rfl).trans (hB' 64)).trans ((hA' 64).trans hLa.2)
+  · exact ((gOf_keep (env := B.envAt k g st.data) rfl).trans (hB' 65)).trans ((hA' 65).trans hLb.2)
   -- `X`'s lanes: the product of `M`'s.
   have hp := prod_lanes eM eA (B.envAt k g st.data) hA' hB'
-  have hpa : pOf eM = lanesOf r.va := hLa
-  have hpb : xOf eM = lanesOf r.vb := hLb
+  have hpa : pOf eM = lanesOf r.va := hLa.1
+  have hpb : xOf eM = lanesOf r.vb := hLb.1
   rw [hpa, hpb, ← lanesOf_mul] at hp
   show (⟨_, _, _⟩ : ProverAsm.FieldE.F192) = lanesOf (arithVal r.isXor r.va r.vb)
   rw [show arithVal r.isXor r.va r.vb = r.va * r.vb by simp [arithVal, hx]]

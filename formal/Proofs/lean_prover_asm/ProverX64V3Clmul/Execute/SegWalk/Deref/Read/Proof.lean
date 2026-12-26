@@ -248,20 +248,27 @@ omit [Host] in
 theorem lane_lt8 (x : K) : x.lane.toNat < 256 ^ 8 :=
   lt_of_lt_of_eq x.lane.toBitVec.isLt (by norm_num)
 
-/-- **`Mid` at the bump's end** (`X` or `W`), the machine `sB` of the copy's. -/
-theorem mid_end (H : OpPre c) (hF : DerefFrame c) (hfit : CountsFit 3 c.s)
+/-- **`Mid` at the bump's end** (`X` or `W`), the machine `sB` of the copy's; the count the bump
+read is `a1`'s before the step (`copyM_slot`). -/
+theorem mid_end (H : OpPre c) (hF : DerefFrame c) (ho1 : opWord c 4 4 = o1) (hfit : CountsFit 3 c.s)
     (D : EntDone c o1 mode m) {g1 : Nat → BitVec 64} {st1 : MachineState}
     (hA1 : (rc0 c m).At k R0 (Q0 (rc0 c m) (c.fp + o1) o3) g1 st1) {σc : RtState} {hc : SegHdrs}
     {tbc : Option GPowHdr} (P' : (rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).Pre) {B : Cut2}
     (hrs : B.rs = rs0 ++ []) (hd : B.dirty = kitDirty ++ readDirty ++ [])
     (hrsp : B.S.reg .rsp = some (.ptr 0 8)) (hr15 : B.S.reg .r15 = some (.var 15))
-    {gB : Nat → BitVec 64} {st : MachineState}
+    (hwB : (⟨0, 160 + 8, 8, .var 90⟩ : Write) ∈ B.words) {gB : Nat → BitVec 64} {st : MachineState}
     (hAB : (rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).At k B
       ((rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).qTag (c.fp + o1)) gB st) :
     Mid c (RowKit.Bump.sB (copyM c.s (c.fp + o1)) (c.fp + o1)) st.data := by
   have P0 := D.pre H hF
-  obtain ⟨-, -, -, σx, hx, tbx, hS, -⟩ := hAB.p
+  obtain ⟨-, -, ⟨-, h90⟩, σx, hx, tbx, hS, -⟩ := hAB.p
   have hf := copyM_fields c.s (c.fp + o1)
+  have hk : ProverAsm.Model.Segments.segCnt c.s (c.fp + o1) < 2 ^ 32 := by
+    have := hfit (c.fp + o1)
+    unfold ProverAsm.Model.Segments.segCnt
+    omega
+  have h90' : gB 90 = BitVec.ofNat 64 (ProverAsm.Model.Segments.segCnt c.s (c.fp + o1)) :=
+    h90.trans (congrArg (BitVec.ofNat 64) (copyM_slot c.s (c.fp + o1) (c.fp + o1)))
   exact mid_at P' rfl hrs hd hrsp hr15 hAB hS
     (by rw [RowKit.sB_rows, hf.2.2.2.1]; rfl) (RowKit.sB_rows _ _)
     (by rw [RowKit.sB_nbump, hf.2.2.2.2.1, H.pending.2]) (RowKit.fit_bump (copyM_fit hfit _) _)
@@ -271,6 +278,12 @@ theorem mid_end (H : OpPre c) (hF : DerefFrame c) (hfit : CountsFit 3 c.s)
       (D.word H (by decide) (by decide) (by decide) hF.2))
     (keep_word P0 rfl hA1 (o := 124) (by decide) (by decide)
       (D.word H (by decide) (by decide) (by decide) H.opLocals.fp32))
+    (by
+      rw [show opWord (rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).c 4 4 = o1 from ho1]
+      exact RowKit.RC.At.frameWord (o := 160) (n := 8) (v := .var 90) hrs hAB hwB
+        (by show (gB 90).toNat = _
+            rw [h90']; exact FrameAddress.toNat_ofNat_lt (lt_trans hk (by decide)))
+        (lt_trans hk (by decide)))
 
 /-- **`a2`'s precondition at `X`.** -/
 theorem a2pre_X (H : OpPre c) (hF : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode)
@@ -286,7 +299,8 @@ theorem a2pre_X (H : OpPre c) (hF : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode
       (c.s.read (c.fp + o1)).2.2 st.data := by
   rw [read_snd]
   obtain ⟨-, -, -, -, -, -, -, -, -, -, rX, -, -, -, -, r15X, -⟩ := rsp_read
-  have M := mid_end H hF hfit D hA1 P' (B := X) rfl rfl rX r15X hAX
+  have M := mid_end H hF hat.2.1 hfit D hA1 P' (B := X) rfl rfl rX r15X
+    (by simp [X, RowKit.tagOf, RowKit.mkCut, cntW]) hAX
   obtain ⟨-, -, -, ho3, ho2⟩ := CellsKit.vals H hat.2.1 hat.2.2.1 hat.2.2.2
   have P0 := D.pre H hF
   obtain ⟨hgX, -⟩ := hAX.p
@@ -332,8 +346,8 @@ theorem a2pre_X (H : OpPre c) (hF : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode
 
 /-- **`p.as_base()`'s `WildPointer`** from `W` (9938): `ExecError::new`, the error exit 10190. -/
 theorem w_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
-    (hF : DerefFrame c) (hfit : CountsFit 3 c.s) (D : EntDone c o1 mode m)
-    {g1 : Nat → BitVec 64} {st1 : MachineState}
+    (hF : DerefFrame c) (ho1 : opWord c 4 4 = o1) (hfit : CountsFit 3 c.s)
+    (D : EntDone c o1 mode m) {g1 : Nat → BitVec 64} {st1 : MachineState}
     (hA1 : (rc0 c m).At k R0 (Q0 (rc0 c m) (c.fp + o1) o3) g1 st1) {σc : RtState} {hc : SegHdrs}
     {tbc : Option GPowHdr} (P' : (rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).Pre)
     {gW : Nat → BitVec 64} {st : MachineState}
@@ -343,7 +357,8 @@ theorem w_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre 
       (fun st ↦ (st.pc = Host.addrOf (k + 10190) ∧ OpErrOut c (fw c) 1 10190 st.data) ∨ AtStop st)
       st := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, rW, -, -, -, -, r15W⟩ := rsp_read
-  have M := mid_end H hF hfit D hA1 P' (B := W) rfl rfl rW r15W hAW
+  have M := mid_end H hF ho1 hfit D hA1 P' (B := W) rfl rfl rW r15W
+    (by simp [W, RowKit.tagOf, RowKit.mkCut, cntW]) hAW
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := M.step
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ := ok_W
   obtain ⟨d, pc⟩ := st
@@ -394,7 +409,7 @@ theorem tail_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hO : Ov
   rcases h with ⟨gX, hAX, hKX, hz⟩ | ⟨gW, hAW, -, hz⟩ | hs
   · exact .done _ (.inl ⟨hAX.pc, _, _, _, readE_ok (A3.cellAt_ok hlt) hz,
       a2pre_X H hF hat hfit D hA1 B'.pre hAX hKX⟩)
-  · refine (w_spec hp hE H hF hfit D hA1 B'.pre hAW).mono fun st h ↦ ?_
+  · refine (w_spec hp hE H hF hat.2.1 hfit D hA1 B'.pre hAW).mono fun st h ↦ ?_
     rcases h with ⟨hpc, hO'⟩ | hs
     · exact .inr (.inl ⟨10190, by decide, hpc, _, readE_wild (A3.cellAt_ok hlt) hz, hO'⟩)
     · exact .inr (.inr hs)

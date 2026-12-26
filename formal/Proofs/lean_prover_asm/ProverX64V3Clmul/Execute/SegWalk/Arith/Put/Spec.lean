@@ -132,10 +132,10 @@ theorem exit_word (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
   exact exit_keep H hA (by omega) (by omega) (by omega) (by omega) (by omega)
 
 /-- **`RowPre` at the exit**: `put(c, v)` done, RBX `c + 1`. -/
-theorem rowPre_of (H : PPre X) (ht : X.t = X.ac) (hnb : X.s.seg.nbump = 2)
-    (hfit : CountsFit 1 X.s) {g : Nat → BitVec 64} {st : MachineState}
+theorem rowPre_of {ks : Nat × Nat} (H : PPre X) (ht : X.t = X.ac) (hnb : X.s.seg.nbump = 2)
+    (hfit : CountsFit 1 X.s) (hks : CntsAt X.c ks X.m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) NoH exit (PX X) g st) :
-    RowPre X.c X.isXor X.ac (X.s.put X.t X.v) st.data := by
+    RowPre X.c X.isXor X.ac ks (X.s.put X.t X.v) st.data := by
   obtain ⟨hg, hdf, σ2, h2, tb2, hs, -⟩ := hA.p
   have M := H.mid
   have hN := frame_num H
@@ -178,6 +178,7 @@ theorem rowPre_of (H : PPre X) (ht : X.t = X.ac) (hnb : X.s.seg.nbump = 2)
       (hw M.acW (by decide) (by decide)) (hw M.acW48 (by decide) (by decide))
       (hw M.tag (by decide) (by decide)) hseg (hw M.pendW (by decide) (by decide))
       (hw M.fixW (by decide) (by decide)), ?_,
+    ⟨hw hks.a (by decide) (by decide), hw hks.b (by decide) (by decide), hks.aLt, hks.bLt⟩,
     by rw [ProverAsm.Model.Segments.SegMem.put_nbump]; exact hnb,
     fun j ↦ by rw [ProverAsm.Model.Segments.SegMem.put_count]; exact hfit j⟩
   · -- A frame byte outside what the handler writes: not the piece's.
@@ -209,10 +210,10 @@ theorem rowPre_of (H : PPre X) (ht : X.t = X.ac) (hnb : X.s.seg.nbump = 2)
 theorem put_spec (hp : Placed code k) {c : OpCtx} {isXor : Bool} (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadSpec c.rt c.S) : PutSpec k c isXor := by
-  intro ac s v m hpre
+  intro ac ks s v m hpre
   obtain ⟨σ1, h1, tb1, H⟩ := exists_ppre (t := ac) (v := v) hpre.toMid
   exact (put_run (X := ⟨c, isXor, ac, ac, s, v, m, σ1, h1, tb1⟩) hp hO hG hSp H rfl hpre.val
-    hpre.rsi).mono fun _ h ↦ h.imp (fun ⟨_, hA⟩ ↦ ⟨hA.pc, rowPre_of H rfl hpre.nbump hpre.fit hA⟩) id
+    hpre.rsi).mono fun _ h ↦ h.imp (fun ⟨_, hA⟩ ↦ ⟨hA.pc, rowPre_of H rfl hpre.nbump hpre.fit hpre.cnts hA⟩) id
 
 end
 

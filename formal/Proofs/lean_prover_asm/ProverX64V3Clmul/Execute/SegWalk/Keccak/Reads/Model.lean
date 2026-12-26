@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Counts
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Model
 public import ProverAsm.Model.Execute.CountBound
@@ -19,7 +20,8 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads
 
 open ProverAsm.Model.Execute (cellAt maxCells keccakReadsS cellBumps keccakReadRuns
   keccakReads_count_le keccakCellsOf_ok keccak_le_cellBumps cellAt_ok')
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Parameters
 
@@ -32,6 +34,10 @@ def st (cells : List Nat) (s : SegMem GPow) : Nat → SegMem GPow
 
 /-- **Read `i`'s word.** -/
 def rd (cells : List Nat) (s : SegMem GPow) (i : Nat) : E := ((st cells s i).read (cells.getD i 0)).1
+
+/-- **Read `i`'s count**: its cell's before it. -/
+def cntR (cells : List Nat) (s : SegMem GPow) (i : Nat) : Nat :=
+  segCnt (st cells s i) (cells.getD i 0)
 
 /-- **The first `i` reads' low limbs.** -/
 def pre (cells : List Nat) (s : SegMem GPow) (i : Nat) : List (K × K) :=
@@ -100,6 +106,36 @@ theorem reads_ok (cells : List Nat) (s : SegMem GPow)
   rw [reads_prefix cells s cells.length le_rfl htop, List.drop_length, keccakReadsS_nil]
   show Except.ok (pre cells s cells.length ++ [], _) = _
   rw [List.append_nil]
+
+/-- The machines of the reads after the first. -/
+theorem st_cons (a : Nat) (cells : List Nat) (s : SegMem GPow) :
+    ∀ i, st (a :: cells) s (i + 1) = st cells (s.read a).2.2 i := by
+  intro i
+  induction i with
+  | zero => simp only [st, List.getD_cons_zero]
+  | succ i ih => rw [st_succ, ih, st_succ, List.getD_cons_succ]
+
+/-- **The reads' counts** are `readCountsN`'s. -/
+theorem cnts_eq (cells : List Nat) : ∀ s : SegMem GPow,
+    readCountsN cells (segCnt s) = (List.range cells.length).map (cntR cells s) := by
+  induction cells with
+  | nil => intro s; rfl
+  | cons a cells ih =>
+    intro s
+    have e0 : cntR (a :: cells) s 0 = segCnt s a := by
+      simp only [cntR, st, List.getD_cons_zero]
+    have e : cntR (a :: cells) s ∘ Nat.succ = cntR cells (s.read a).2.2 := funext fun i ↦ by
+      simp only [Function.comp_apply, cntR, Nat.succ_eq_add_one, st_cons, List.getD_cons_succ]
+    rw [readCountsN, ← Arith.segCnt_read, ih, List.length_cons, List.range_succ_eq_map,
+      List.map_cons, List.map_map, e0, e]
+
+/-- The row's count `j` after the 17 reads. -/
+theorem cnts_getD {cells : List Nat} (hl : cells.length = 17) (s : SegMem GPow) (j : Nat) :
+    (readCountsN cells (segCnt s)).getD j 0 = if j < 17 then cntR cells s j else 0 := by
+  rw [cnts_eq, hl, List.getD_eq_getElem?_getD, List.getElem?_map]
+  by_cases h : j < 17
+  · rw [List.getElem?_range h, ite_eq_left h]; rfl
+  · rw [List.getElem?_eq_none (by simpa using h), ite_eq_right h]; rfl
 
 /-- The reads keep the own ranges. -/
 theorem st_own (cells : List Nat) (s : SegMem GPow) : ∀ i, (st cells s i).seg.own = s.seg.own

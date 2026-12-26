@@ -97,6 +97,12 @@ theorem X_words : (⟨0, 32, 8, .var 43⟩ : Write) ∈ Reads.X.words ∧
     Reads.X.rs.length ≤ 3 := by
   decide +kernel
 
+/-- `X`'s words, the reads' counts. -/
+theorem X_cnts : (⟨0, 72, 4, .var 46⟩ : Write) ∈ Reads.X.words ∧
+    (⟨0, 120, 4, .var 47⟩ : Write) ∈ Reads.X.words ∧
+    (⟨0, 152, 4, .var 48⟩ : Write) ∈ Reads.X.words := by
+  decide +kernel
+
 theorem fwL_ok : fwL.all (fun q ↦ decide (0 < q.2 ∧ q.1 + q.2 ≤ 2800)) = true := by decide
 
 end

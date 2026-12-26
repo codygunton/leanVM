@@ -97,8 +97,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (fun g d => AfterTls c Sr 63 g d ∧ KX c g d) g st) :
     ∃ y, FillHead O keccakK c y st.data ∧ y.data = keccakK.e (kctx O c 0) ∧
       (c.a.height + runRows - 1) / runRows < 2 ^ 64 ∧
-      ∀ w0 σc, HeadInv keccakK (kctx O c w0) σc c.sc.lines st.data →
-        AtHeadK keccakK k (kctx O c w0) σc c.sc.lines ((c.a.height + runRows - 1) / runRows) st := by
+      ∀ w0 T, AtHeadR keccakK k (kctxT O c w0 T) ((c.a.height + runRows - 1) / runRows) st := by
   obtain ⟨⟨-, -, -, -, -, hdf, h63⟩, ⟨h60, h61⟩, h64, hArr, hPad⟩ := hA.p
   obtain ⟨ta, hta, -⟩ := he.ctxAt.2.1
   have hh : c.a.height < 2 ^ 64 := he.ctxAt.2.2.2.2.2.2.1
@@ -108,7 +107,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
   have hdata : off (fb O c + BitVec.ofNat 64 2272) = fun x => fb O c + BitVec.ofNat 64 (2272 + x) := by
     funext x; exact addr_add _ _ _
   refine ⟨yOf c ta, ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl, ?_, ?_, he.winsH, ?_⟩,
-    (fb_off (fb O c) 2272).symm, hlt, fun w0 σc hI => ?_⟩
+    (fb_off (fb O c) 2272).symm, hlt, fun w0 T => ?_⟩
   -- the environment
   · exact cT_ptr hA (o := 2272) (x := 40) (z := 40) (by decide) rfl
   · show WordAt _ (off (fb O c + BitVec.ofNat 64 2272) 8) 8 _
@@ -202,8 +201,8 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     rw [hn]; exact h
   -- the kit's head
   · have hrg : ∀ r v, cT.S.reg r = some v → st.data.regs.get64 r = v.eval (cT.envAt k g st.data) := hA.m.regs
-    refine ⟨hA.pc, ?_, ?_, ?_, hlt, hI, hdf, fun r hr => ?_, .inr (.inr (.inr (List.cons_ne_nil _ _))),
-      .inr fun env' hz => ?_, fun _ h ↦ by cases h⟩
+    refine ⟨hA.pc, ?_, ?_, ?_, hlt, hdf, fun r hr => ?_, .inr (.inr (.inr (List.cons_ne_nil _ _))),
+      fun env' hz => ?_, fun _ h ↦ by cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hrg .rsp (.ptr 0 8) rfl]
       show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
@@ -238,14 +237,14 @@ end
 
 /-- **`KECCAK`'s dispatch**, lane B's kit at its site (`fillDisp_of keccakD keccakI` with `fillHead`), under `drain`'s
 contract on a fill's job (`Sj` bytes of stack), the trampolines' and the futex wake's (`Sw`). -/
-theorem keccakDisp [Host] {k : Nat} (hp : Placed code k) {c : Call} (he : Entry c) (hk : c.kind = .keccak)
+theorem keccakDisp [Host] {k : Nat} (hp : Placed code k) {c : Call} (he : Entry c) (hr : c.Th = c.T ∨ c.a.tasks < 2) (hk : c.kind = .keccak)
     {Sr Sj Sw : Nat} (hSj : Sj + drainFrame + 8 ≤ c.S - O.fsz) (hSw : Sw + 8 ≤ c.S - O.fsz)
     (htb : c.sc.tbs 0 = c.tb) (hdrain : FillDrainSpec c.rt Sj c.sc.off c.cell)
     (hjob : FillJobSpec c.rt Sj c.sc.off c.cell) (hwake : FutexWakeSpec Sw) :
     FillDisp k O cT cD c (fun g d => AfterTls c Sr 63 g d ∧ KX c g d) := by
   have hS : O.fsz ≤ c.S := by have : O.fsz = 72464 := rfl; omega
   have hO : FrameNums O c := ⟨by decide, by decide, by omega⟩
-  exact fillDisp_of keccakD keccakI hp he hO rfl (by decide) htb
+  exact fillDisp_of keccakD keccakI hp he hr hO rfl (by decide) (by decide) htb
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_self ..))))) (by rw [hk]; rfl)
     (v := keccakVtable) (by rw [hk]; simp [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables])

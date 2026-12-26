@@ -260,7 +260,7 @@ theorem sb_iff {q : BitVec 64} (h : sb q) : (0x11000 ≤ q.toNat ∧ q.toNat < 0
   · unfold InRange at h; bv_omega
   · unfold InRange at h; bv_omega
   · unfold InRange at h; bv_omega
-  · subst h; bv_omega
+  · obtain ⟨h1, rfl⟩ := h; bv_omega
   · have : i = 0 ∨ i = 1 := by omega
     rcases this with rfl | rfl <;> unfold bucketAt InRange at h <;> bv_omega
   · have : i = 0 ∨ i = 1 := by omega

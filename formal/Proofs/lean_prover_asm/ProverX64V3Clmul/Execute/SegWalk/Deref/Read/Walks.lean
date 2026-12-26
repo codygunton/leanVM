@@ -133,8 +133,8 @@ theorem keep_R0 : writesWithin wR0.S0 [(0, 0, 8)] = true ∧
 
 theorem ok_S2_C2 : EdgeChk (σCellOf offS) S2 C2 3 wS2.S0 [] = true := by decide +kernel
 
-theorem ok_C2 : EdgeChk [(40, .load 1 64 8)] C2 X 3 wC2.S0 (limCellAt 168) = true ∧
-    EdgeChk [(40, .load 1 64 8)] C2 W 3 wC2.S0 (limCellAt 168) = true := by
+theorem ok_C2 : EdgeChk RowKit.σCnt C2 X 3 wC2.S0 (limCellAt 168) = true ∧
+    EdgeChk RowKit.σCnt C2 W 3 wC2.S0 (limCellAt 168) = true := by
   decide +kernel
 
 theorem mem_C2 : (∀ i < 4, findWrite 3 (24 + i) wC2.S0.mem = some (cntS, i)) ∧

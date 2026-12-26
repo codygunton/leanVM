@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpRowOf
 public import ProverX64V3Clmul.Execute.SegWalk.Jump.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.HintExits
 import ProverAsm.Heavy
@@ -270,7 +271,7 @@ theorem jump_post (hpl : Placed code k) {oc od of : Nat} (hC : Callees c.rt c.hS
     readsOff h (opAddr c s.r.pc) 0
   have hS : Spec k (c.opc s m) c.plan s.ks s.r oc od of :=
     jump_spec hpl hC.errNew hC.readK hC.row hF hT hC.cacheInsert hRd (P.toOp M) hJ hfr
-      (planLen h PL) M.pcNext hrows M.fit hRo rfl rfl
+      (planLen h PL) M.pcNext hrows M.fit M.cnt_lt hRo rfl rfl
   refine hS.bind fun st hst ↦
     op_post_fp (fw := fw (c.opc s m)) (exits := errExits) (sc := []) P
       (fun p hw hk ↦ fw_keep hnw hw hk) (by decide) (exits_ok hpl) (by decide) ?_
@@ -281,7 +282,10 @@ theorem jump_post (hpl : Placed code k) {oc od of : Nat} (hC : Callees c.rt c.hS
       · rw [h1]
         exact M.pcNext
       · exact lt_trans h1 h.held.plan.fits
-    exact .inl ⟨hpc, r', s', hrun, hN, hr', hpcLt, hrows', hpend, hnb⟩
+    exact .inl ⟨hpc, r', s', _, _, hrun, hN,
+      opFields_of (by have := M.pcNext; omega) (lt_of_wordAt4 (P.toOp M).opLocals.fp32)
+        (fun prog e he ↦ runOpE_jump c.plan prog s.ks s.r oc od of s.mem _ _ he)
+        (fun ins hi ↦ by cases ins <;> first | exact ⟨rfl, rfl⟩ | exact False.elim hi) (by decide), hr', hpcLt, hrows', hpend, hnb⟩
   · exact .inr (.inl ⟨e, he, hpc, f, _, hrun, hE⟩)
   · exact .inr (.inr hs)
 

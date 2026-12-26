@@ -33,11 +33,11 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 /-- **The loop's state before iteration `j`** (or after the last, `j = n`) at `m`: `PAt` with the
 reads of the first `j` cells, the loop's words, RBP `n`, RBX the slot `pp + 16 j`, R14 `j`. -/
 structure LoopAt [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
-    (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow)
-    (cp pp : BitVec 64) (j : Nat) (m : MachineData) : Prop where
+    (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (wr : List Nat × UInt64)
+    (s : SegMem GPow) (cp pp : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   pat : ∃ σ1 h1 tb1 hk', PAt c la hk ks lanes σ1 h1 (getRun ((outs cc base).take j) s).2 tb1 hk'
     (cpBlocks cc cp pp) m
-  words : Words c lanes cc base cp pp (getRun ((outs cc base).take j) s).1 m.dmem
+  words : Words c lanes cc base wr cp pp (getRun ((outs cc base).take j) s).1 m.dmem
   rbp : reg m .rbp = BitVec.ofNat 64 (placedCells cc)
   rbx : reg m .rbx = pp + BitVec.ofNat 64 (16 * j)
   r14 : reg m .r14 = BitVec.ofNat 64 j

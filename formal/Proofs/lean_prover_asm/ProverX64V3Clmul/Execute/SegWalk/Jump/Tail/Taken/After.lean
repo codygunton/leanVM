@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.RowIn
 public import ProverX64V3Clmul.Execute.SegWalk.Jump.Tail.Branch
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.Env
@@ -145,7 +146,7 @@ theorem After.glog (H : OpPre c) (A : After c s m) {σ' : RtState} {h' : SegHdrs
     (hOn : SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m)
     (hFr : FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb')
     (hlk : ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) (hro : RowsOffR c rs' h' s tb')
-    {cp : Copy} {s' : SegMem GPow} {m' : MachineData}
+    (hnew : RowNew c.m0.dmem m.dmem c.rs rs' 4 (rowFs c)) {cp : Copy} {s' : SegMem GPow} {m' : MachineData}
     (E : GLogEnd (pctx c σ' h' s tb' m) cp s' m')
     (hdst : ∀ p, cp.dst.Bytes (pctx c σ' h' s tb' m) p → InRange (c.R + 124#64) 4 p)
     (h15 : .r15 ∈ cp.kept) (hrows : s'.seg.rows = s.seg.rows) (hown : s'.seg.own = s.seg.own) :
@@ -169,6 +170,9 @@ theorem After.glog (H : OpPre c) (A : After c s m) {σ' : RtState} {h' : SegHdrs
   -- The rows' tables after the copy, and the rows apart from the machine.
   obtain ⟨hra2, hro2⟩ := Arith.rows_of_step (c := { c with rs := rs' }) hS hOn.held hOn.rt.2.2.1 hFr hra
     ⟨hro.seg, hro.empty, hro.table, hro.stack⟩ hrows fun p hp ↦ (hW p hp).1
+  have hnew2 : RowNew c.m0.dmem m'.dmem c.rs rs' 4 (rowFs c) :=
+    hnew.keep (by decide) hra.tables (Arith.rowBytes_of_step (c := { c with rs := rs' }) hS hOn.held
+      hOn.rt.2.2.1 hra ⟨hro.seg, hro.empty, hro.table, hro.stack⟩ fun p hp ↦ (hW p hp).1.2)
   have notTab : ∀ b ∈ rowBlocks rs', b ∉ h'.blocks := fun b hb hbh ↦ by
     have := apart_self_pos (hro.seg b hb b (mem_segRegions hbh))
     have := rowBlocks_pos hb
@@ -188,7 +192,7 @@ theorem After.glog (H : OpPre c) (A : After c s m) {σ' : RtState} {h' : SegHdrs
     r15 := (E.saved .r15 h15).trans A.r15
     step := ⟨σ2, h2, tb2, rs', hst, hra2,
       hOn.of_step hS (E.rsp.trans hrsp.symm) E.df fun p hp ↦ Row.W_ro H (hW p hp).2, hF2, hlk2,
-      ⟨hro2.seg, hro2.empty, hro2.table, hro2.stack⟩⟩
+      ⟨hro2.seg, hro2.empty, hro2.table, hro2.stack⟩, hnew2⟩
     entry := A.entry
     own := hown.trans A.own
     align := A.align
@@ -201,9 +205,9 @@ theorem After.glog (H : OpPre c) (A : After c s m) {σ' : RtState} {h' : SegHdrs
 
 /-- **`OpNext` at `After`'s machine**: the pc `pc'` in EBP, `fp'` at `124(%rsp)`. -/
 theorem After.opNext (A : After c s m) {pc' fp' : Nat} (hpc : (reg m .rbp).toNat % 2 ^ 32 = pc')
-    (hfp : WordAt m.dmem (c.R + 124#64) 4 fp') : OpNext c (fw c) s pc' fp' m := by
-  obtain ⟨σ', h', tb', rs', hs, hra, -⟩ := A.step
-  exact { A.toOpEnd with pc := hpc, fp := hfp, step := ⟨σ', h', tb', rs', hs, hra⟩ }
+    (hfp : WordAt m.dmem (c.R + 124#64) 4 fp') : OpNext c (fw c) s pc' fp' 4 (rowFs c) m := by
+  obtain ⟨σ', h', tb', rs', hs, hra, -, -, -, -, hnew⟩ := A.step
+  exact { A.toOpEnd with pc := hpc, fp := hfp, step := ⟨σ', h', tb', rs', hs, hra, hnew⟩ }
 
 /-- **The program's length after the handler's step**: none of its bytes the step writes. -/
 theorem After.lenW {plan : Plan} (H : OpPre c) (A : After c s m) (hP : PlanLen c plan) :
