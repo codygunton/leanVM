@@ -45,8 +45,9 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
   subst hTT
   have hev : EvalSpec S' := Eval.eval_spec hpE hS'
   rintro - c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
-  have hx : Ctx S S' y cell σ m c :=
-    ⟨hS, hst, hal, hinv, hc, hcw, hcellNW, hcell, hJ, fun p hp ↦ (hoff p (.inl hp)).1, hrsi, hrdx, hdf⟩
+  have hx : Ctx S S' y cell m c := ⟨hS, hst, hal, hinv, hc, hcw, hcellNW, hcell, hJ, hrsi, hrdx, hdf⟩
+  have ha : MleIn S y cell c.worker m (fun _ ↦ True) (fun _ ↦ True) :=
+    ⟨fun _ _ _ ↦ trivial, fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩⟩
   have hrel : ∀ {a p : BitVec 64}, p = a + BitVec.ofNat 64 (p - a).toNat := fun {a p} ↦ by
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   have hwd : ∀ j < 2, ∃ v, (y.data + BitVec.ofNat 64 (8 * j), v) ∈ y.words := fun j hj ↦ by
@@ -60,23 +61,10 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
     fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, σ', hinv', hlive', hgot', hkl,
       hown', hthr⟩ ↦ ?_
   let dT := st1.data.dmem
-  -- To the epilogue: the first row by the slot's tag bit, then the loop.
-  have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 := by
-    have hafter : ∀ st4, LoopAt k S y c m dT (c.start + 1) st4 ∨ EpiAt k S y c m dT st4 →
-        Eventually (step1 Host.exe) (EpiAt k S y c m dT) st4 := fun st4 h4 ↦
-      h4.elim (fun hl ↦ loop_run hp hev hx hT _ _ _ rfl (Nat.le_succ _) hl) (fun he ↦ .done _ he)
-    by_cases htag : wordOf dT (y.slot c.worker) 8 % 2 = 1
-    · refine Eventually.bind (head_pre hp hx hcellE hT
-        (Host.addrOf (k + b4Offset + b4.length)).toBitVec hpc1 hsp1 hbx1 hr151 hr141 hr121 hrax1)
-        fun st3 ⟨hm3, hpc3⟩ ↦ ?_
-      rw [ite_eq_left htag] at hpc3
-      exact Eventually.bind (head_set hp hev hx hT hdf1 hbx1 hr151 htag hm3 hpc3) hafter
-    · refine Eventually.bind (head_pre hp hx hcellE hT
-        (Host.addrOf (k + b7Offset + b7.length)).toBitVec hpc1 hsp1 hbx1 hr151 hr141 hr121 hrax1)
-        fun st3 ⟨hm3, hpc3⟩ ↦ ?_
-      rw [ite_eq_right htag] at hpc3
-      exact Eventually.bind (head_clear hp hev hx hT hdf1 hbx1 hr151 (Nat.mod_two_ne_one.mp htag) hm3 hpc3) hafter
-  refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx hT hp h2).mono
+  have hTi : MemIn S y cell c.worker m st1.data.dmem := hT.toIn hx fun p hp ↦ (hoff p (.inl hp)).1
+  have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 :=
+    (run_epi hp hev hx ha hcellE hTi hpc1 hsp1 hbx1 hr151 hr141 hr121 hrax1 hdf1).step1
+  refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx ha hTi hp h2).step1.mono
     fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ .inl ⟨hpc', hsp', σ', lines,
       ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf', ?_⟩, ?_⟩
   all_goals

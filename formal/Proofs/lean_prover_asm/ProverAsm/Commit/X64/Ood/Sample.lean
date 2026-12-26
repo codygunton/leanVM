@@ -48,7 +48,7 @@ abbrev zOf (sponge : Sponge) (m0 : MachineData) : List E × Sponge := sampledN s
 as after a call that dispatches and frees nothing; the `ProverState` holding the sponge after the challenges, its
 proof and heap as at the start (`heap0`, the openings' pointer `p`); the challenges in the point's `Vec` at
 `320(%rsp)`, whose capacity `zcap` and pointer `zp` name the one block live since the start, each byte the
-runtime's at the start or not data memory then. -/
+runtime's at the start or not data memory then; the proof's block as at the start. -/
 def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (sponge : Sponge)
     (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
@@ -58,8 +58,9 @@ def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     ProverAsm.Statement.VecEAt (fun _ ↦ True) d.dmem (frameAt m0 320) (zOf sponge m0).1 ∧
     WordAt d.dmem (frameAt m0 320) 8 zcap ∧ WordAt d.dmem (frameAt m0 320 + 8#64) 8 zp ∧
     σ.live = (BitVec.ofNat 64 zp, 24 * zcap) :: σ0.live ∧
-    ∀ i < 24 * zcap, σ0.own (BitVec.ofNat 64 zp + BitVec.ofNat 64 i) ∨
-      Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i)
+    (∀ i < 24 * zcap, σ0.own (BitVec.ofNat 64 zp + BitVec.ofNat 64 i) ∨
+      Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i)) ∧
+    ∀ q, InRange buf cap0 q → d.dmem.get? q = m0.dmem.get? q
 
 omit [Kraken.Labels] in
 /-- A byte of the range `(0, 0, 8)` of the frame region is one of the callees' return slot. -/
@@ -294,7 +295,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, ⟨p, hp⟩, -, -, -, -, -, -, -, hL1, -, -, -, -, -, hsp, -,
+  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, ⟨p, hp⟩, -, hlive0, -, -, -, -, -, hL1, -, -, -, -, hapF, hsp, -,
     -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hS8 : 8 ≤ S := by omega
@@ -346,7 +347,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → st1.data.dmem.get? q = m0.dmem.get? q := fun hT q hq =>
     hs1 q fun hr => (hrdOff q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).2.1 (hretS q hr)
   have hD1 : DispatchRt rt σ0 σ0 pool wp cell T sc [] sc.lines m0 st1.data :=
-    DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready hk1
+    DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready ⟨rfl, rfl⟩ (Kept.off hk1)
       (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl fun _ h => .inl h
   have hG : ∀ a, (InRange (reg st1.data .rdi) 24 a ∨ InRange (reg st1.data .rsi) psSize a) →
       InLim (c0.envAt k (startG m0) m0) [(0, 328, 352), (0, 968, 1256)] a := by
@@ -376,13 +377,37 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   rw [hrdi] at hzc hzp
   rw [hrdx] at hlv
   obtain ⟨-, hlive', hbytes'⟩ := hlv.resolve_left fun h0 => absurd h0.1 (by omega)
+  -- neither the walk nor the call writes the proof's block
+  have hbufK : ∀ q, InRange buf cap0 q → st2.data.dmem.get? q = m0.dmem.get? q := fun q hq => by
+    have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+        (addrOf inTaskTlsIndexLabel) :=
+      List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    have hL := hRt.2.2.1.2.2 _ hlive0
+    obtain ⟨i, hi, he⟩ := Fragment.off_of_inRange hL.2.1 hq
+    have hmq : (m0.dmem.get? q).isSome := by rw [he]; exact hL.1 i hi
+    have hoff := (ood_regs h _ hbufM).1
+    have hs : ¬ scratchRet m0 S q := Fragment.not_scratchRet_of_offStack hstk hoff hq
+    refine (hpost.2.2.2.1 q fun hw => ?_).trans (hs1 q fun hr => hs (hretS q hr))
+    rcases hw with hw | hw | (hw | hw) | hw
+    · rw [he] at hw
+      exact hRt.2.2.1.1 _ hlive0 i hi hw
+    · exact hs (Fragment.callee_scratchRet hstk hSr hrsp
+        (ProverAsm.Transcript.X64Tier.InRange.mono hw (Nat.le_add_right _ _)))
+    · rw [hrdi] at hw
+      exact hapF q ⟨(frameAt m0 320, 24), List.mem_map.mpr ⟨(320, 24), by decide, rfl⟩, hw⟩ ⟨_, hbufM, hq⟩
+    · rw [hrsi] at hw
+      exact Fragment.not_apart (ood_regs h _ hpsM).1.1 hoff.1 hw hq
+        (ps_apart h (r := (buf, cap0)) (by simp [restRegions]))
+    · have := hk1 q hmq
+      rw [Option.isNone_iff_eq_none.mp hw] at this
+      cases this
   have hkl : ∀ b ∈ σ0.live, b ∈ σ'.live := fun b hb => by rw [hlive']; exact List.mem_cons_of_mem _ hb
   refine ⟨CallEff.outO (regionsOff_start h hS8) hstk hSr hA hreg hm hrsp (fun _ h => .inl h) hG hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cS] at hq,
     fun q hq => by simp [cS] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
     hdf2, σ', p, zcap, zp, Fragment.RtF.post hrt1 hk1 hpost hown' hkl, ?_, hps', hvec, hzc, hzp, hlive',
-    fun i hi => (hbytes' _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).imp_right (Fragment.unm_of_kept hk1)⟩
+    fun i hi => (hbytes' _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).imp_right (Fragment.unm_of_kept hk1), hbufK⟩
   -- the walk and the call, one call that dispatches with no new lines
   have hD2 : DispatchRt rt σ0 σ' pool wp cell T sc [] sc.lines st1.data st2.data :=
     DispatchRt.of_rtPost (freed := []) hpost hD1.2.2.1
@@ -397,6 +422,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         · rw [hrsi] at hw
           exact ho.2.2 ⟨_, List.mem_append_left _ hpsM, hw⟩)
       (fun _ h => absurd h List.not_mem_nil) (fun _ _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil)
+      (fun _ _ _ h => absurd h List.not_mem_nil)
       (fun b hb _ => hkl b hb)
       (fun b hb hnb q hq => by
         rw [hlive'] at hb
@@ -404,7 +430,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         · exact (hbytes' q hq).elim .inl fun h => .inr (.inl h)
         · exact absurd hb hnb)
       fun q hq => (hown' q hq).elim .inl fun h => .inr (.inl h)
-  exact hD1.trans_live hD2 hk1 fun b hb _ _ => hkl b hb
+  exact hD1.trans_live hD2 (Kept.off hk1) fun b hb _ _ => hkl b hb
 
 end
 

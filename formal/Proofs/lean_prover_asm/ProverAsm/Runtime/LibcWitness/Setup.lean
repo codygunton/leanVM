@@ -791,7 +791,7 @@ theorem poolTest (hp : NativeRustcX64.Placed libc k) {m : MachineData} {perf eff
     h ≤ 0x1ffffbe0)) hpc1 (by
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
         lp, le, lb, show shiftCount Width.W64 63#64 = 63 from rfl]
-      rw [decide_eq_decide.mpr (not_congr key.symm)]
+      rw [Bool.eq_iff_iff, decide_eq_true_iff, ← not_congr key]
       simp)
   by_cases hab : ¬ (BitVec.ofNat 64 perf = 2#64 ∧ BitVec.ofNat 64 eff = 0#64 ∧ h % 128 = 112 ∧ h ≤ 0x1ffffbe0)
   · rw [ite_eq_left hab] at hpc1

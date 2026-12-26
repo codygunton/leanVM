@@ -534,7 +534,7 @@ theorem PAt.call (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
       (fun p ⟨b, hb, hpb⟩ ↦ Lstk b (hTL (hold b hb)) p hpb)
       (by rw [hrsp, M.rsp]; exact (BitVec.sub_zero _).symm)
   have hOn2 : SegOn c.rt (c.S + 8) σ2 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m2 :=
-    SegOn.of_rt M.on hrt2 (by rw [hrsp, M.rsp]) hdf hH2 fun p hp ↦ by
+    SegOn.of_rt M.on F02b.1 hrt2 (by rw [hrsp, M.rsp]) hdf hH2 fun p hp ↦ by
       obtain ⟨x, hx, hxm, hca, -⟩ := M.on.ro hp
       have hno : ¬ σ1.own p := fun ho ↦ hca.2.2 _ hx
         (by rwa [ProverX64V3Clmul.Execute.SegWalk.base_off])

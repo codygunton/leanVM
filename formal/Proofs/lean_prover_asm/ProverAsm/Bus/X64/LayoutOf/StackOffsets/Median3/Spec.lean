@@ -44,7 +44,7 @@ theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} 
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
   refine ⟨rtPost_saved hs fun _ h => h, hinv, hla.kept_rt hk, hso, fun _ h => .inl h,
-    LibcWitness.GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
+    LibcWitness.GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
   rintro (h | h | h | h)
   · exact (hg.1 l hl).2.2 i hi h
   · exact hgo l hl i hi (LibcWitness.scratch_scratchRet h)

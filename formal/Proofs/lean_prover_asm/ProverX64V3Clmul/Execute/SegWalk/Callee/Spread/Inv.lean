@@ -396,7 +396,7 @@ theorem SInv.wbyte (h : SInv c x tmp m) (P : c.Pre) {p : BitVec 64}
       P.call.rt.2.2.2.2.2 l hl i hi (e ▸ scratchRet_of_scratch' hp)⟩
   · obtain ⟨h1, h2, -⟩ := h.off P (.inr ⟨b, hb, hpb⟩)
     exact ⟨src ⟨b, List.mem_append_right _ hb, hpb⟩, h2, h1, fun l hl i hi e ↦
-      h.step.frame.2.2.2.2.2.2.1 b (h.live (List.mem_append_right _ hb)) l hl i hi (e ▸ hpb)⟩
+      h.step.frame.2.2.2.2.2.1.2.1 b (h.live (List.mem_append_right _ hb)) l hl i hi (e ▸ hpb)⟩
   · obtain ⟨r, hr, hpr⟩ := h.held.segW_notOwned hp
     refine ⟨?_, h.held.notOwned p ⟨r, hr, hpr⟩, h.held.isSome_of_regions ⟨r, hr, hpr⟩,
       fun l hl i hi e ↦ h.held.got r hr l hl i hi (e ▸ hpr)⟩

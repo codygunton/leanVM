@@ -55,7 +55,8 @@ and six drop glues, each freeing the buffers of the `Vec`s it reaches, in B's gl
 
 namespace ProverAsm.Bus.X64.Products
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Model.Gkr
+open NativeRustcX64 LeanVM.Parameters ProverAsm.Model.Gkr
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Bus.Callees ProverAsm.Contract.Bus.Balance
 open ProverAsm.Statement.RawVec ProverX64V3Clmul.Mle.EqTab

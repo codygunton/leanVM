@@ -162,7 +162,7 @@ theorem WalkMemPost.prof_none [Kraken.Labels] {K rt S σ plan prog x es stop bl 
   obtain ⟨⟨_, _, _, _, _, -, -, -, -, -, -, -, hr⟩, -⟩ := h
   split at hr
   · exact ObjsAt.prof_none hr.2.1
-  · exact hr.2.1.2.2.2.2
+  · exact hr.2.2.1.2.2.2.2
 
 /-- **Ghost 185 after the call**: `run.prof`'s first word, at `1048` of the frame (the `Run` is at
 `808`). -/

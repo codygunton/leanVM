@@ -182,7 +182,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
   -- `realloc`'s address in its GOT slot
   have ht15 : Int64.ofBitVec ((Sym.load 8 0 8).eval env) = Kraken.label! "realloc" := by
     obtain ⟨⟨lines0, σ0, hr0⟩, -, -⟩ := hP.sk.run
-    have hgw := (hr0.frame.2.2.2.2.2.1 "realloc" (by simp [runtimeSyms])).1
+    have hgw := (hr0.frame.2.2.2.2.2.1.1 "realloc" (by simp [runtimeSyms])).1
     have hb8 : env.base 8 = g 76 := Env.base_eq (n := 8) (by
       show (A.regions g)[8]? = _
       rw [Cut.regions_get, hArs]
@@ -249,11 +249,12 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
   have hrun : ∀ nb : List Region, (∀ x ∈ σc.live, x ∉ [ob] → x ∈ σ2.live) →
       (∀ x ∈ nb, x ∈ σ2.live ∧ 0 < x.2 ∧ ∀ p, InRange x.1 x.2 p →
         σc.own p ∨ (st1.data.dmem.get? p).isNone ∨ ∃ y ∈ [ob], InRange y.1 y.2 p) →
-      (nb.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) → MidRun c (keep ++ nb) st2.data := by
-    intro nb hlive hnb hnbd
+      (nb.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) → (∀ x ∈ σ2.live, x ∈ σc.live ∨ x ∈ nb) →
+      MidRun c (keep ++ nb) st2.data := by
+    intro nb hlive hnb hnbd hnew
     have hr2 := hr.replace he hr1 hpos (fun x hx ↦ by rw [List.mem_singleton] at hx; rw [hx]; exact hob)
       (G := InRange ob.1 ob.2) hf (fun p h ↦ .inr ⟨ob, List.mem_singleton_self _, h⟩) hlive
-      (fun x hx ↦ ⟨(hnb x hx).1, .inr (hnb x hx).2.2⟩)
+      (fun x hx ↦ ⟨(hnb x hx).1, .inr (hnb x hx).2.2⟩) hnew
     have hdj2 := replace_disj hr hdj hpos
       (fun x hx ↦ by rw [List.mem_singleton] at hx; rw [hx]; exact hob)
       (fun x hx ↦ ⟨(hnb x hx).2.1, .inr (hnb x hx).2.2⟩) hnbd
@@ -312,7 +313,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
   · rcases hcase with ⟨h0, -, hl2⟩ | ⟨hne, -, hh, -, hbytes, hl2⟩
     · -- `realloc` failed: the old block dropped from the scans' blocks
       have hrk := hrun [] (fun x hx _ ↦ by rw [hl2]; exact hx) (fun x hx ↦ by cases hx)
-        List.Pairwise.nil
+        List.Pairwise.nil fun x hx ↦ .inl (by rwa [hl2] at hx)
       rw [List.append_nil] at hrk
       exact hPre (.inl (by rw [hg77]; exact h0)) hrk
     · -- the new block, holding the slots
@@ -329,7 +330,9 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
           refine ⟨by rw [hl2]; exact List.mem_cons_self, by simp only; omega, fun p hp ↦ ?_⟩
           obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
           exact ((hown i hi).1).imp_right (Or.imp_right fun h ↦ ⟨ob, List.mem_singleton_self _, h⟩))
-        (List.pairwise_singleton _ _)
+        (List.pairwise_singleton _ _) fun x hx ↦ by
+          rw [hl2] at hx
+          exact (List.mem_cons.mp hx).elim (fun h ↦ .inr (List.mem_singleton.mpr h)) fun h ↦ .inl (List.mem_of_mem_erase h)
       have hkr : MidRun c keep st2.data := hrk.sublist (List.sublist_append_left _ _)
       have hn78 : 8 * (g' 78).toNat = 16 * cap := by
         rw [hg78, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

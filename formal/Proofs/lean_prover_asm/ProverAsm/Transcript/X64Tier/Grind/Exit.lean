@@ -96,7 +96,7 @@ theorem oblock_off {q : Region} (hq : q ∈ c.oblocks) {i : Nat} (hi : i < q.2) 
   · rintro (h | h | h | (⟨j, hj, hs⟩ | h | h) | h)
     · exact he.not_block (.inl (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))) hB hin
     · exact hown h
-    · exact (he.shared _ (.inl (.inl h.2.1))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+    · exact (he.pool_off h.2).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
         hreg.choose_spec.2⟩
     · exact he.not_scratch hreg hj hs
     · exact hown h
@@ -120,16 +120,17 @@ theorem oblock_live {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : Mac
     (List.mem_cons_of_mem _ (oblock_mem hq))), inRange_add (j := 0) _ hpos⟩ (List.mem_range.mp hi)
     (.inr (inRange_add (j := 0) _ hpos))
 
-/-- **Shared memory after calls that dispatch** and may hand back some of the proof's old block:
-none of the runtime's. -/
+omit he in
+/-- **A byte off the call's memory and the runtime's, after calls that dispatch** and may hand back some of the
+proof's old block: none of the runtime's (the shared memory, the pool's and its threads'). -/
 theorem shared_rt {q : BitVec 64}
-    (hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q)
+    (hoff : ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q)
     (hmap : (c.m0.dmem.get? q).isSome) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old) : ¬σ'.own q := fun ho => by
-  obtain ⟨hreg, hown⟩ := he.shared q hg
-  rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
+  obtain ⟨hreg, hown⟩ := hoff
+  rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h
     rw [h] at hmap
@@ -149,7 +150,7 @@ theorem out_post {q : BitVec 64} (h : Out c q) :
   rcases h with h | h | h | h | h
   · exact .inl (.inl (InRange.mono h (by omega)))
   · exact .inl (.inr (.inl h))
-  · exact .inl (.inr (.inr (.inr (.inl h.2.1))))
+  · exact .inl (.inr (.inr (.inr (.inl h.2))))
   · exact .inl (.inr (.inr (.inr (.inr h))))
   · exact .inr h
 
@@ -395,14 +396,14 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   -- The pool's memory and `IN_TASK`, none of the runtime's.
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
-    · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) ((he.ready.1.2.1 h0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' fun b hb => hb
+    · have h0 := PoolByte.of_later hrt' h
+      exact shared_rt (he.pool_off h0) (he.pool_mapped h0) hrt' fun b hb => hb
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]
       have hmap := he.inTask.1 0 (by decide)
       rw [BitVec.add_zero] at hmap
-      exact shared_rt he hgi (by rw [hmap]) hrt' fun b hb => hb
+      exact shared_rt (he.shared _ hgi) (by rw [hmap]) hrt' fun b hb => hb
   -- The stack apart from the state and its blocks, the proof's block the new one.
   have hdisj : Statement.TranscriptTier.Disjoint
       (stackRegion c.m0 c.n :: (c.ps, psSize) :: ({ c.h with proof := pv } : PsHeap).blocks) := by
@@ -556,14 +557,14 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     .inr (.inr (.inr (.inr hitSelf)))
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
-    · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) ((he.ready.1.2.1 h0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
+    · have h0 := PoolByte.of_later hrt' h
+      exact shared_rt (he.pool_off h0) (he.pool_mapped h0) hrt' (by simp)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]
       have hmap := he.inTask.1 0 (by decide)
       rw [BitVec.add_zero] at hmap
-      exact shared_rt he hgi (by rw [hmap]) hrt' (by simp)
+      exact shared_rt (he.shared _ hgi) (by rw [hmap]) hrt' (by simp)
   -- No nonce.
   have hnone : grindFound c.sponge = none := by
     rw [grindFound_eq (FsAt.count_le he.fs)]

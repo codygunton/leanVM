@@ -73,23 +73,22 @@ theorem vtables_ood {d : DataMem}
     · exact List.mem_append_left _ (List.mem_append_right _ h1)
     · exact List.mem_append_right _ h1)
 
-/-- **What `MleEvalParPre` asks beyond `BalancePre`'s facts**, with the call's arguments' regions `ar`
-(`mleRegions`, `IN_TASK`'s byte, the `tls_index`es): the `tls_index`es and `IN_TASK`, and the clauses over the
-regions, the tables and the vtables. OPEN: its producer and its carry (see the module's header). -/
+/-- `mle_eval_par`'s read-only regions: the tables, the vtables, the `tls_index`es. -/
+abbrev mleRo : List (BitVec 64 × Nat) :=
+  tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
+
+/-- **What `MleEvalParPre` asks beyond `BalancePre`'s facts**, with the regions `ar` that the call writes or reads as
+arguments (`mleRegions`, `IN_TASK`'s byte): the `tls_index`es and `IN_TASK`, and the clauses over these regions and the
+read-only ones (`mleRo`). OPEN: its producer and its carry (see the module's header). -/
 structure MleParEnv (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (ar : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
-  safe : RodataSafe σ pool wp T m.dmem
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-      [(TranscriptTier.panicCountAddr, 8)])
-  regionsRo : RegionsRo σ m S (ar ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))
-    (tableRegions oodTables)
-  scratchPre : ScratchPre T sc (ar ++ (tableRegions oodTables ++
-    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))
-  panicFree : PanicFree S (ar ++ (tableRegions oodTables ++
-    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) ++ sc.regions T) m
-  sharedApart : SharedApart σ S pool wp T cell sc (ar ++ (tableRegions oodTables ++
-    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) m
+  safe : RodataSafe σ pool wp T m.dmem (mleRo ++ [(TranscriptTier.panicCountAddr, 8)])
+  regionsRo : RegionsRo σ m S ar mleRo
+  scratchPre : ScratchPre T sc (ar ++ mleRo)
+  panicFree : PanicFree S (ar ++ mleRo ++ sc.regions T) m
+  sharedApart : SharedApart σ S pool wp T cell sc (ar ++ mleRo) m
+    (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])
   scratchOff : ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p
   tlsMapped : Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16
   tlsOffset : WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0
@@ -105,8 +104,7 @@ theorem mleEvalParPre_of_env {table : List K} {point : List E} {m : MachineData}
     (htab : TablesAt m S balanceRodata)
     (hvt : VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables))
     (henv : MleParEnv S σ0 T pool wp cell sc
-      (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) m) :
+      (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m) :
     MleEvalParPre rt S σ0 T pool wp cell sc table point m :=
   ⟨hdf, hrsp, hrt, hpool, hks, hlen, hpt, hn, h63, hres, tablesAt_ood htab, vtables_ood hvt, henv.safe,
     henv.regionsRo, henv.scratchPre, henv.panicFree, henv.sharedApart, henv.scratchOff, henv.tlsMapped,

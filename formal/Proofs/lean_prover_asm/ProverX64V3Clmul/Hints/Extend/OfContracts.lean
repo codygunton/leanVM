@@ -28,14 +28,14 @@ theorem f64GrowOne_of_contracts {S : Nat}
     (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor growOneLabel 8 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact ProverAsm.Runtime.X64.FinishGrowPcsSmall.growOne_spec hp hpf hmal hre hS
 
 /-- **`Index::insert` meets its contract**, from the runtime's contracts at `S0 ≤ S`. -/
 theorem insert_spec_of_contracts {k S : Nat}
     (hp : Placed ProverX64V3Clmul.Execute.IndexInsert.code k) (hc : Contracts rt S0 tb cell off)
     (hS : S0 ≤ S) : InsertSpec rt S := by
-  obtain ⟨-, -, -, -, hmal, hcal, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, hcal, -, -, hfree, -⟩ := hc
   exact Insert.insert_spec hp (hmal.up hS) (hcal.up hS) (hfree.up hS)
 
 /-- **`GPow::extend` meets its contract**, from the runtime's contracts at `S0` and the placed code:

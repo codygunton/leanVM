@@ -110,7 +110,7 @@ theorem out_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g : 
     ⟨⟨⟨fun r hr ↦ ?_, hkept⟩, rt.inv_frame σ _ _ hpre.1.2.1 fun p hp ↦ hsame p fun hw ↦ hown p hw hp,
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.2.1 hkept, fun p hpn ↦ hsame p fun hw ↦
         hpn (hw.elim (fun hw ↦ .inr (.inl hw)) fun hw ↦ .inr (.inr (.inl hw))),
-      fun p hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.1.2.2.2.2.1 hsame hgot⟩,
+      fun p hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.1.2.2.2.2.1 hsame hgot, rfl, rfl⟩,
       fun p hp ↦ .inl hp⟩, fun _ hb ↦ hb, fun _ hb ↦ hb, fun j hj ↦ ?_,
     HoleKept.of_sameOutside hsame fun p hpw ↦ ?_⟩
   · refine (hm1.regs .rsp _ esp).trans ((eval_ptr h0 536).trans ?_)

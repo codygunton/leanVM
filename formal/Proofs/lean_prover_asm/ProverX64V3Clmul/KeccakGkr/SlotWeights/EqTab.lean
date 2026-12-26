@@ -19,7 +19,8 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Model.KeccakGkr (Shape)
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -180,8 +181,7 @@ theorem eqTabPre_of (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA hpre.one, (AreaX.fill hpre hc hpre.oneA).ro,
     hwd hpre.s32A hpre.s32, hpre.s32Al, (AreaX.fill hpre hc hpre.s32A).ro, hwd hpre.s16A hpre.s16,
     hpre.s16Al, (AreaX.fill hpre hc hpre.s16A).ro,
-    Mle.FillTab.DispAt.of_agree hpre.disp hc.kept (fun q hq ↦ shared_get hpre hc hq)
-      (fun q hq ↦ (hpre.disp.own q hq).1) fun i hi ↦ (hpre.disp.tls i hi).2.1,
+    hpre.disp.of_kept hc.kept fun q hq ↦ shared_get hpre hc hq,
     fun q hq hsh ↦ hpre.stackX q (scratchRet_call hpre hc hq) ((shared_iff hpre hc q).mp hsh),
     fun q hq ↦ hpre.dW q ((w_iff hpre hc q).mp hq)⟩
   -- The `Vec` in the frame and the point in the claim's buffer are apart.

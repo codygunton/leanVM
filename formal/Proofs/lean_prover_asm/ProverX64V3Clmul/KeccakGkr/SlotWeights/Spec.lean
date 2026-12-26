@@ -16,7 +16,8 @@ public import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape slotWeights)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -302,12 +303,8 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     exact (List.mem_erase_of_ne (Ne.symm (hR1.fresh _ List.mem_cons_self b hb hpos hnl))).mpr
       (hR1.keep b hb hpos hnl)
   · -- The dispatch's shared memory.
-    refine Mle.FillTab.DispAt.of_agree hR1.disp hf2.1 (fun q hq ↦ hf2.2.2.2.1 q (hnS q hq))
-      (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_
-    · rcases hf2.2.2.2.2.1 q ho with h | h | h
-      · exact hnS q hq (.inl h)
-      · exact hnS q hq (.inr (.inr (.inr h)))
-      · exact hnS q hq (.inr (.inr (.inl h)))
+    refine hR1.disp.of_run hf2 (fun q hq ↦ hf2.2.2.2.1 q (hnS q hq)) (fun q hg hs ↦ hnS q hs (.inr (.inr (.inl hg))))
+      (fun i hi hpos ↦ ?_) fun b hb ↦ .inl (by rw [hl2] at hb; exact List.mem_of_mem_erase hb)
     · rw [hl2, hrdi1]
       refine (List.mem_erase_of_ne fun he ↦ ?_).mpr ((hR1.disp.tls i hi).2.1 hpos)
       have hp0 : 0 < (lineBlock (l' i)).2 := by

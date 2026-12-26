@@ -163,7 +163,7 @@ theorem lut_loads {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem
   have hsame : ∀ i < 16, st.data.dmem.get? (addrOf ".LCPI426_0" + BitVec.ofNat 64 i) =
       J.m0.dmem.get? (addrOf ".LCPI426_0" + BitVec.ofNat 64 i) := fun i hi =>
     reads_same_pre hJ hS8 hA h0 h5 hd h22 (.inl ⟨_, ml, inRange_off _ hi⟩)
-      fun hT => not_both_of_apart hap htnw hnw hT (inRange_off _ hi)
+      fun hT => Block.not_both_of_apart hap htnw hnw hT (inRange_off _ hi)
   have hb9 : (A.envAt k g st.data).base 9 = addrOf ".LCPI426_0" := by
     have hr9 : (A.envAt k g st.data).regions[9]? = some (addrOf ".LCPI426_0", 16) := by
       show (A.regions g)[9]? = _

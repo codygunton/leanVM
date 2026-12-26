@@ -83,7 +83,7 @@ theorem PoolOwn.poolMem [Kraken.Labels] {d : DataMem} {q : BitVec 64} (h : PoolO
 
 /-- **After the claims**, on either path: from `AtDisp`'s memory `dz`, the dispatch's own writes
 `B` before (`d1`) and after (`st2`) the claims, the claims run in index order from `d1` to `d2`
-outside `K` with the runtime stepped and the hole left alone, the pool between two dispatches again;
+outside `K` with the runtime stepped and the hole left alone, the pool between two dispatches again (`hpool`, `hshut`);
 at the frees (directive 278) with RBX `IN_TASK`, the machine reaches `Goal`. -/
 theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {i : Nat} {σc : RtState}
@@ -103,6 +103,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     {st2 : MachineState} (hag2 : ∀ q, q ≠ X.it → ¬ B q → st2.data.dmem.get? q = d2.dmem.get? q)
     (hk2 : Kept d2.dmem st2.data.dmem)
     (hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem)
+    (hshut : 2 ≤ X.T → ∃ v, entryClosed ≤ v ∧ WordAt st2.data.dmem (X.p + BitVec.ofNat 64 poolEntry) 8 v)
     (hpc : st2.pc = Host.addrOf (k + 278)) (hrsp : rspOf st2.data = fb m0 + 8#64)
     (hdf : st2.data.df = false) (hrbx : reg st2.data .rbx = X.it) :
     Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st2 := by
@@ -206,11 +207,11 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
   have harr2 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz2.get? q = dz.get? q :=
     fun hT q hq ↦ (clearIt_ne fun he ↦ (hdisp.pool hT).itApart ⟨hT, .inr (.inl (he ▸ hq))⟩).trans
       (harrM2 hT q hq)
-  have hpa2 : 2 ≤ X.T → PoolAt X.p X.wp X.T dz2 := fun hT ↦ by
-    have P2 := (hdisp.pool hT).of_pool (σ' := σc) (hpool hT) (harrM2 hT) (hdisp.pool hT).own
-    exact (P2.of_agree hT (d' := dz2) (σ' := σc) (fun q hq ↦ clearIt_ne fun he ↦ by
+  have hpp2 : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc dz2 := fun hT ↦ by
+    have P2 := (hdisp.pool hT).of_pool (σ' := σc) (hpool hT) (harrM2 hT) (hdisp.pool hT).own (hshut hT)
+    exact P2.of_agree hT (d' := dz2) (σ' := σc) (fun q hq ↦ clearIt_ne fun he ↦ by
       subst he
-      exact hq.elim P2.itApart hdisp.pub.itStatics) P2.own).pool
+      exact hq.elim P2.itApart hdisp.pub.itStatics) P2.own
   have hk2z : Kept d2.dmem dz2 := fun q hq ↦ kept_clearIt q (hk2 q hq)
   have hso2z : SameOutside d2.dmem dz2 (fun q ↦ B q ∨ q = X.it) := fun q hq ↦
     (clearIt_ne fun he ↦ hq (.inr he)).trans (hag2 q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb))
@@ -223,7 +224,8 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
       · exact (hdisp.apart q (.inl hpo.poolMem)).2.2.2.1 j hj hq
     · exact (hdisp.apart _ (.inr (.inl (inRange_self _)))).2.2.2.1 j hj (he ▸ hq)
   have hdisp2 : DispAt X σ' lines' dz2 := by
-    refine hdisp.of_step_pool hstep.2.2.2.2.2.2 (fun q hf ↦ hk2z q (hkF q hf)) (fun q hf hnp ↦ ?_) harr2 hpa2
+    refine hdisp.of_step_pool hstep.2.2.2.2.2.2 (fun q hf ↦ hk2z q (hkF q hf)) (fun q hf hnp ↦ ?_) harr2
+      (fun hT ↦ (hpp2 hT).pool) (fun hT ↦ (hpp2 hT).closed)
       (fun q hf ↦ hown' q (hdisp.mapped q (Disp.shared_iff.mpr (.inl hf)))
         (hdisp.own q (Disp.shared_iff.mpr (.inl hf))).1 fun ⟨j, hj, hl⟩ ↦ hdisp.linesApart j hj q hl hf)
       (TlsScratch.of_sameOutside hstep.2.1 hk2z hso2z hcellB)
@@ -240,6 +242,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
         · exact (hmid.stack hpre (hsr hsc)).2.2.2 l hl j hj (inRange_self _)
         · exact (hdisp.pool hpo.1).got l hl j hj hpo.poolMem.2
       · exact hdisp.pub.itGot l hl j hj (by rw [← he]; exact inRange_self _)
+  clear hshut hpp2
   -- What the dispatch and the claims write is the run's.
   have hnsave : ∀ q, X.Shared linesc dz q → ¬ InRange (fb m0 + BitVec.ofNat 64 192) 56 q :=
     fun q hs hin ↦ (hmid.stack hpre (hpre.fb_scratch (by

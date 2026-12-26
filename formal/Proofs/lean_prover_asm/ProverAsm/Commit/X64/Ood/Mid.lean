@@ -218,6 +218,21 @@ theorem midW_noScratch (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge
       · exact hF.inFrag_slot (o := 960) (n := 240) (by decide) hin
     exact (hF.byte hfr).2
 
+/-- **Nor is it one the pool's threads may write** (`LateMem`). -/
+theorem midW_noLate (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    {q : BitVec 64} (hq : MidW S m0 q) : ¬ (2 ≤ T ∧ LateMem σ0 T sc.tbs q) := fun hl => by
+  have hF := h.2.2.1
+  obtain ⟨-, hs, -, -, hin'⟩ := pool_facts h (.inr hl)
+  rcases hq with hq | ⟨r, hr, hin⟩
+  · exact hs hq
+  · have hfr : Fragment.InFrag m0 proveOodLoc.frameBytes q := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl
+      · exact hF.inFrag_slot (o := 480) (n := 40) (by decide) hin
+      · exact hF.inFrag_slot (o := 1344) (n := 24) (by decide) hin
+      · exact hF.inFrag_slot (o := 960) (n := 240) (by decide) hin
+    exact hin' ⟨_, List.mem_append_right _ List.mem_cons_self, hfr⟩
+
 /-- **`Mid` across writes the fragment makes from `mle_eval_par`'s return to the store** (`MidW`), memory kept, the
 sponge's state then a state of `s'`. -/
 theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
@@ -252,8 +267,8 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       cases hm
     · exact h0
   refine ⟨σ, lines, p, zcap, zp, hrt.frame hk hs fun q hq => ⟨hno q hq, fun l hl i hi he => hgot l hl i hi (he ▸ hq)⟩,
-    hD.keep hk hs (fun q hq => ⟨hno q hq, fun hr => (hoff q hq).2.2.2.1
-      (hr.imp_left fun hp => hp.imp_left fun hp => hD.2.2.2.1 q hp)⟩) hgot,
+    hD.keep hk hs (fun q hq => ⟨hno q hq, fun hr => (poolReads_back hD hr).elim (hoff q hq).2.2.2.1
+      (midW_noLate h (hW q hq))⟩) hgot,
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep_fs hps hfs hk hs
       (fun q hq => ⟨(hoff q hq).2.2.2.2.2.1, fun ⟨b, hb, hin⟩ => by
         rw [mem_heap0_blocks buf hc63 p hb] at hin

@@ -33,7 +33,8 @@ sponge `sp'`; the workers' array the entry's.
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
@@ -397,8 +398,7 @@ theorem RunAt.write (he : Entry c) (h : RunAt c lines bl sp' σc d) (hk : Kept d
   refine ⟨Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
       fun p hp ↦ ?_, h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnW q (.inl hq)))
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnW q (.inl hq)),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hk hs (fun p hp ↦ ⟨fun h1 ↦ hnW p (.inr (.inl h1)) hp,
       fun h1 ↦ hnW p (.inr (.inr h1)) hp⟩) (h.psLive he),
@@ -430,7 +430,7 @@ theorem RunAt.keep_call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
 /-- **A call into the runtime** from a state `d` at RSP `2000` below the entry's: its effect a
 `Frame` from the call that writes `W'` (the stack or the transcript) and gives `G'` (bytes the
 runtime's, unmapped or old lines' at the entry, none shared); each live block still live but blocks
-given back; the new blocks `bl'` live, their bytes the runtime's, unmapped or old lines' at the
+given back, no new one with a shared byte (`hnew`); the new blocks `bl'` live, their bytes the runtime's, unmapped or old lines' at the
 entry; the transcript after the call, its sponge `sp''`. -/
 theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtState}
     {W' G' : BitVec 64 → Prop} (hf : Frame c.rt σc σ2 W' G' d d')
@@ -438,6 +438,7 @@ theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtStat
     (hG' : ∀ p, G' p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
@@ -462,14 +463,9 @@ theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtStat
       fun p hp ↦ (hG' p hp).1, h.keep_call he hlive,
     fun b hb ↦ ⟨(hbl' b hb).1, fun p hp ↦ ((hbl' b hb).2 p hp).1⟩,
     fun b hb p hp ↦ by rw [hsh]; exact ((hbl' b hb).2 p hp).2,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hf.1 (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq)
-      (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_,
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hG' q hq).2) (fun i hi hpos ↦ ?_) hnew,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps,
     fun hT q hq ↦ (hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)).trans (h.arr hT q hq)⟩
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact hnS q (.inr (.inr (.inl h'))) hq
   · have hb := (h.disp.tls i hi).2.1 hpos
     rcases hlive _ hb with h' | ⟨hne, hg⟩
     · exact h'

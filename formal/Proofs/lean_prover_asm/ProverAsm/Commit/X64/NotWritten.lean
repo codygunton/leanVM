@@ -43,6 +43,13 @@ theorem not_dispatchMem {p : BitVec 64} (hs : ¬ scratchRet m S p) (hm : (m.dmem
   · exact ho h
   · exact hu h
 
+/-- **The pool's threads write no byte of a region that `SharedApart` names**: what they may write is part of their own memory. -/
+theorem SharedApart.not_late {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)}
+    (h : SharedApart σ S pool wp T cell sc rs m ix) (hT : 2 ≤ T)
+    {p : BitVec 64} (hp : LateMem σ T sc.tbs p) : ¬ InRegions rs p := fun ⟨r, hr, hin⟩ ↦
+  (h.2.2.2.1 p (.inr (hp.elim (fun h ↦ .inr ⟨hT, .inl h⟩) fun ⟨i, _, hi, h⟩ ↦ .inl ⟨i, hi, .inr h⟩))).2.2.2
+    ⟨r, List.mem_append_right _ hr, hin⟩
+
 /-- **A byte of a read-only region is none the call may write**: none that code that dispatches writes for itself, and
 in no writable region. -/
 theorem RegionsRo.not_written {rs ts : List (BitVec 64 × Nat)} (hR : RegionsRo σ m S rs ts) (hst : StackOk m S)

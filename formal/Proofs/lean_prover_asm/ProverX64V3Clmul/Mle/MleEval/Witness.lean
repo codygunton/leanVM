@@ -48,7 +48,7 @@ def sP : MachineData :=
   { regs := { rsp := 0x82758, rdi := 0x827A0, rsi := 0x53000, rdx := 3 }, dmem := dm }
 
 /-- The runtime's state with `fold_ladder`'s buffer of one element, `24` bytes at `0x12000`, live. -/
-def σF : RtState := ⟨fun _ ↦ False, [(0x12000, 24)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
+def σF : RtState := ⟨fun _ ↦ False, [(0x12000, 24)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- `fold_ladder`'s entry on that buffer: the result at `0x64000`, the header at `0x10018`, no coordinate. -/
 def sF : MachineData :=
@@ -94,7 +94,7 @@ theorem stackOk_w : StackOk sW SW := by
   exact mapped_of h (SW + 8) (by rw [length_frobW])
 
 theorem rtPre_w : RtPre rt SW σ sW :=
-  ⟨stackOk_w, trivial,
+  ⟨stackOk_w, ProverAsm.Runtime.Witness.one_inv,
     ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide +kernel, fun b hb ↦ by
       simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl
@@ -176,7 +176,7 @@ theorem gotSlots_F : GotSlots σF dm :=
     (by decide +kernel) (fun _ h ↦ h) (by decide +kernel)
 
 theorem rtPre_F : RtPre rt SW σF sF :=
-  ⟨stackOk_w, trivial,
+  ⟨stackOk_w, ProverAsm.Runtime.Witness.one_inv,
     ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
       obtain rfl : b = (0x12000, 24) := by simpa [σF] using hb
       have h0 : HoldsAt dm 0x12000 ((nttTables 1).flatMap K.toBytes) := hold 15 (by decide +kernel)

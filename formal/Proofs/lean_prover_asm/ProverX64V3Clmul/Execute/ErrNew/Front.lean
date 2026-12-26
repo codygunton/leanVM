@@ -520,7 +520,7 @@ theorem loopN_succ (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144
     refine hstr _ _ (step_to (B := str) hA hm hpc (σ := [(26, .lit 1), (25, .lit 0)]) (p := 4) (lim := [])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) rfl
       (by decide +kernel) ⟨hP.1, σ0, [], ⟨hP.2.1, ProverX64V3Clmul.Runtime.LiveApart.of_kept
-        hpre.1.2.2.1 (hA.kept.trans (hm.kept_ro hA.wf)), hP.2.2.1, fun a h ↦ .inl h, hP.2.2.2⟩,
+        hpre.1.2.2.1 (hA.kept.trans (hm.kept_ro hA.wf)), .refl hP.2.2.1, fun a h ↦ .inl h, hP.2.2.2⟩,
         ⟨show (BitVec.ofNat 64 0).toNat < 2 ^ 63 by decide, .inl ⟨rfl, rfl⟩⟩, fun b ↦ by simp,
         fun b hb ↦ by cases hb⟩)
   · -- a name: `malloc` of its length

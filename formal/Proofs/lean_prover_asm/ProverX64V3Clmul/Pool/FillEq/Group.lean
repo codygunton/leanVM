@@ -22,6 +22,8 @@ open ProverAsm.Runtime (WordAt wordOf byte192 fieldMul writeBytes get?_writeByte
   F192.ofBV_toBV)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn)
+
 public section
 
 /-- Lane `j` of a YMM value written to a ZMM register: its lane below `4`, else `0`. -/
@@ -115,11 +117,11 @@ theorem byte192_toBV (x : ProverAsm.FieldE.F192) {i : Nat} (hi : i < 24) :
     omega
   · simp only [hj, decide_false, Bool.false_and]
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **`b21`'s four products.** -/
-theorem group_spec (hp : Placed Closure0Closure02.code k) : GroupSpec k := by
-  intro st h l hpc hz0 hrr hwl hmo hnwA hnwB hap
+theorem group_spec (hp : Placed Closure0Closure02.code k) : GroupSpec k Rd Wr := by
+  intro st h l hpc hz0 hrr hwl hmo hnwA hnwB hap hRA hWB
   set A := reg st.data .r8 + reg st.data .r15 - 64#64 with hA
   set B := reg st.data .r10 + reg st.data .r15 - 64#64 with hB
   let H := F192.ofBV h
@@ -142,6 +144,7 @@ theorem group_spec (hp : Placed Closure0Closure02.code k) : GroupSpec k := by
     obtain ⟨rfl, rfl⟩ := h1
     obtain ⟨rfl, rfl⟩ := h2
     exact Or.symm hap
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨roIn (ro := [0]) (by decide) hRA, rwIn hWB, trivial⟩
   -- The match at `L19`: the aliases, YMM0 the table, YMM1 to YMM6 the row's packed limbs.
   have hm0 : Match env (initRo [0] [96, 96] [] [] [] [(inAddrS, 0, 64), (outAddrS, 1, 64)])
       st.data := by
@@ -222,25 +225,25 @@ theorem group_spec (hp : Placed Closure0Closure02.code k) : GroupSpec k := by
     fun st5 hm5 r ls h0 h5 ↦ ymm_of_lanes fun j hj ↦ by
       rw [hm5.vregs r ls h5 j (by show 64 * j < 512; omega), lane_ymm _ _ hj,
         h0 j (by show 64 * j < 512; omega)]
-  refine exec_at_ro (hk 0 23 (by decide) (by decide)) ga.run hwf
+  refine exec_atIn (hk 0 23 (by decide) (by decide)) ga.run hwf hin
     (fun _ h ↦ by rw [xa] at h; cases h) hpc hm fun st1 hm1 hp1 ↦ ?_
   rw [xa] at hp1
-  refine exec_at_ro (hk 23 9 (by decide) (by decide)) gb.run hwf
+  refine exec_atIn (hk 23 9 (by decide) (by decide)) gb.run hwf hin
     (fun _ h ↦ by rw [xb] at h; cases h) hp1
     (Match.lookupVars hm1 la (mask1_eval ha) fun j hj ↦ ha.vars (0 + j) (by omega))
     fun st2 hm2 hp2 ↦ ?_
   rw [xb] at hp2
-  refine exec_at_ro (hk 32 28 (by decide) (by decide)) gc.run hwf
+  refine exec_atIn (hk 32 28 (by decide) (by decide)) gc.run hwf hin
     (fun _ h ↦ by rw [xc] at h; cases h) hp2
     (Match.lookupVars hm2 lb (mask2_eval ha) fun j hj ↦ ha.vars (4 + j) (by omega))
     fun st3 hm3 hp3 ↦ ?_
   rw [xc] at hp3
-  refine exec_at_ro (hk 60 9 (by decide) (by decide)) gd.run hwf
+  refine exec_atIn (hk 60 9 (by decide) (by decide)) gd.run hwf hin
     (fun _ h ↦ by rw [xd] at h; cases h) hp3
     (Match.lookupVars hm3 lc (mask3_eval ha) fun j hj ↦ ha.vars (8 + j) (by omega))
     fun st4 hm4 hp4 ↦ ?_
   rw [xd] at hp4
-  refine exec_at_ro (hk 69 18 (by decide) (by decide)) ge.run hwf
+  refine exec_atIn (hk 69 18 (by decide) (by decide)) ge.run hwf hin
     (fun _ h ↦ by rw [xe] at h; cases h) hp4
     (Match.lookupVars hm4 ld (mask4_eval ha) fun j hj ↦ ha.vars (12 + j) (by omega))
     fun st5 hm5 hp5 ↦ .done _ ⟨?_, fun r ↦ ?_, hm5.df, ?_, ?_, ?_⟩

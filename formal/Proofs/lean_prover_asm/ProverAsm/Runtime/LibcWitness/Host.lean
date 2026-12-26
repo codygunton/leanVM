@@ -127,7 +127,7 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by
   apply structuralOk_of_linear <;> decide +kernel
 
 /-- **The witness host.** -/
-@[expose] instance host : Host := mkX64Host spec lay lay_structuralOk
+instance host : Host := mkX64Host spec lay lay_structuralOk
 
 /-- No directive of the host writes the vector registers or the direction flag: none of the code
 functions' does (`noZmmsDf` holds of every label, data word and byte array). -/
@@ -141,34 +141,13 @@ theorem host_plain : host.prog.all plain = true :=
 
 theorem host_dfKept : DfKept := dfKept_of_all host_all
 
-/-- Where a structurally checked layout does not start at `0`, no directive is there. -/
-theorem addrOf_ne_zero (s : X64ElfSpec) (l : X64ElfLayout) (hst : l.structuralOk s = true)
-    (h0 : (NativeRustc.ElfWitness.flatStartAddr (l.sortedSections s)).toBitVec.toNat ≠ 0) (k : Nat) :
-    @Host.addrOf (mkX64Host s l hst) k ≠ 0 := by
-  have hst' := hst
-  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
-  have hne : l.sortedSections s ≠ [] := fun h ↦ h0 (by rw [h]; rfl)
-  have hw := NativeRustc.ElfWitness.flatSecsOk_noWrap (l.flatLayout s) (.int64 0) (l.sortedSections s) hne rfl hst'.1.2
-  dsimp only at hw
-  intro he
-  have he' : ((l.flatLayout s).apply (NativeRustc.ElfWitness.flattenProg (.int64 0) (l.sortedSections s))).addrOf k = 0 := by
-    rw [← NativeRustc.ElfWitness.Sizes.toLayout_apply]
-    exact he
-  have hs := NativeRustc.ElfWitness.sizeBefore_le_total
-    ((l.flatLayout s).apply (NativeRustc.ElfWitness.flattenProg (.int64 0) (l.sortedSections s))) k
-  unfold Kraken.Executable.addrOf at he'
-  have h1 := congrArg (fun x : Int64 ↦ x.toBitVec.toNat) he'
-  dsimp only at h1
-  rw [Int64.toBitVec_add, BitVec.toNat_add] at h1
-  change (_ + (BitVec.ofNat 64 _).toNat) % 2 ^ 64 = 0 at h1
-  rw [BitVec.toNat_ofNat] at h1
-  change (NativeRustc.ElfWitness.flatStartAddr (l.sortedSections s)).toBitVec.toNat + _ < 2 ^ 64 at hw
-  change ((NativeRustc.ElfWitness.flatStartAddr (l.sortedSections s)).toBitVec.toNat + _) % 2 ^ 64 = 0 at h1
-  omega
-
-/-- No directive of the host is at the address `0`. -/
-theorem host_addr_ne (k : Nat) : Host.addrOf k ≠ 0 :=
-  addrOf_ne_zero spec lay lay_structuralOk (by decide +kernel) k
+/-- `__cxa_thread_atexit_impl`'s code is not at the address `0`, where only `SCRATCH`'s `@DTPOFF` has its label. -/
+theorem host_cxa : addrOf "__cxa_thread_atexit_impl" ≠ 0 := by
+  obtain ⟨k, hp, hA⟩ := X64ElfLayout.structuralOk_addrOf spec lay lay_structuralOk (i := 0) (by decide)
+  have e : Kraken.label! "__cxa_thread_atexit_impl" = Host.addrOf (k + off 56) := lbl (k := k) hp (i := 56) rfl
+  have hj : off 56 ≤ spec.codeFns[0].2.length := by decide +kernel
+  have h := congrArg Int64.toBitVec (e.trans (hA _ hj))
+  exact fun h0 ↦ absurd (h.symm.trans h0) (by decide +kernel)
 
 theorem host_libc : ∃ k, NativeRustcX64.Placed libc k :=
   (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)

@@ -95,16 +95,11 @@ theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs)))
       (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q hq p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hf.1
-      (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ho ↦ ?_)
-      fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos',
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun _ h ↦ h.elim)
+      (fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos') fun _ hb ↦ .inl hb,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hf.1 hsame (fun p hp ↦ ⟨fun hin ↦ ?_, fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
     fun hT q hq ↦ (hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)).trans (h.arr hT q hq)⟩
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact h'
   · rcases hp with hp | hp | hp | hp
     · exact he.ps_not_prov hin (h.born (.inl hp))
     · exact (he.psBytes_off (.inl hin)).1 (he.scratch_call hr hp)

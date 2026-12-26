@@ -48,7 +48,7 @@ theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × N
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨fun ho => ?_, fun hr => he.itReads ?_⟩
-  · rcases hrt.2.2.2.2.2.2 _ ho with h | h | ⟨r, hr, h⟩
+  · rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
     · exact (it_off he).2.1 h
     · have := he.inTask.1 0 (by decide)
       rw [show c.it + BitVec.ofNat 64 0 = c.it from BitVec.add_zero _] at this
@@ -63,7 +63,7 @@ theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × N
       exact (he.shared _ hg).1 ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), h⟩
   · rcases hr with (h | h) | h
-    · exact .inl (.inl (hrt.2.2.2.1 _ h))
+    · exact (he.pool_it (.of_later hrt h)).elim
     · exact .inl (.inr h)
     · exact .inr h
 

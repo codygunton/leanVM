@@ -131,7 +131,7 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), fun b hb hb0 p hp => ?_,
     h.2.2.2.2.2.2.2.2.1.trans hh, hpost.threads.1.trans h.2.2.2.2.2.2.2.2.2.1,
     hpost.threads.2.trans h.2.2.2.2.2.2.2.2.2.2⟩
-  · obtain ⟨hm, ho⟩ := h.2.2.2.2.2.1.tlsByte hi hq
+  · obtain ⟨hm, ho⟩ := PoolReady.tlsByte h.2.2.2.2.2.1 hi hq
     rcases hnew b hb hn q hin with ho' | hu
     · exact ho ho'
     · rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm

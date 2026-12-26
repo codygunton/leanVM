@@ -214,7 +214,7 @@ theorem drop_leaf (h : Hyp rt S Sc σ0 m0 fr)
     (fun q hq ↦ by rw [hbd] at hq; cases hq),
     fun a h' ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcov (h'.elim id False.elim)), ?_⟩
   -- `TailP` after the call
-  refine ⟨hGh _ hgh, hdf2, ?_, ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩,
+  refine ⟨hGh _ hgh, hdf2, ?_, ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_⟩,
     fun b hb hbF ↦ hkeep' b (hkl b hb hbF) fun hbs ↦ hbF (hbsF b hbs), fun b hb ↦ hsub b (hsub' b hb), ?_⟩
   · refine hhole.trans ((HoleKept.of_sameOutside hso1 fun a ha ↦ ?_).trans hhk)
     obtain ⟨i, hi, rfl⟩ := hfr0 a ha

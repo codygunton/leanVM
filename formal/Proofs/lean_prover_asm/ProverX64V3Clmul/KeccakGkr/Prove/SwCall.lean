@@ -25,7 +25,8 @@ the ghost `56`).
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (ElemsAt SliceAt F192At NatAt)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -150,7 +151,7 @@ theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List R
     : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
   ⟨fun _ hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
     fun _ hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
-    h.frame.2.2.2.2.2.2.1 b (h.blocks b hb).1,
+    h.frame.2.2.2.2.2.1.2.1 b (h.blocks b hb).1,
     fun _ hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
 
 omit [Kraken.Labels] in

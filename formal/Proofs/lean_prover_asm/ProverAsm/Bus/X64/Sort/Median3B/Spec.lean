@@ -140,7 +140,7 @@ theorem ret_post (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S)
   refine ⟨e1, e2, ⟨e3, inv_leaf hpre hS hA rfl hm hw hinv, LiveApart.kept hpre.1.2.2.1 hk,
     e4.mono fun a h => ?_, fun a h => .inl h,
     GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi,
-      (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩⟩, hrax, (Coarsen.df_leaf hm).trans hdf⟩
+      (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩, rfl, rfl⟩, hrax, (Coarsen.df_leaf hm).trans hdf⟩
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
   · simp only [ms, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     have key : ∀ {b : BitVec 64} {sz : Nat}, (ms.envAt k g st.data).regions[0]? = some (b, sz) →

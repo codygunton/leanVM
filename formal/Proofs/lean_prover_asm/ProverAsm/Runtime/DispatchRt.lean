@@ -731,8 +731,8 @@ theorem _root_.ProverAsm.Runtime.StackOffLive.of_dispatchRt {rt : Runtime} {σ �
 blocks `freed` apart from the frame. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatch {rt : Runtime}
     {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S size : Nat}
-    {rs freed : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
-    (hF : FragmentFrame σ pool wp cell T sc S size rs m) (hstk : StackOk m S) (hS : 8 ≤ S)
+    {rs freed ix : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hF : FragmentFrame σ pool wp cell T sc S size rs m ix) (hstk : StackOk m S) (hS : 8 ≤ S)
     (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines' m m')
     (hfreed : ∀ q, Fragment.InFrag m size q → ¬ InRegions freed q) :
     StackOffLive σ' (Fragment.fragBase m) (size + 8) :=
@@ -757,8 +757,8 @@ memory at the start (`DispatchRt`, no block freed): the runtime's, unmapped, or 
 the callee's stack was data memory, none of the runtime's (`RtPre`) and none of the start's lines. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratch_callee_dispatch {rt : Runtime}
     {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S Sr size : Nat}
-    {rs : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m d : MachineData}
-    (hF : FragmentFrame σ pool wp cell T sc S size rs m) (hRt : RtPre rt S σ m) (hSr : Sr + 8 ≤ S)
+    {rs ix : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m d : MachineData}
+    (hF : FragmentFrame σ pool wp cell T sc S size rs m ix) (hRt : RtPre rt S σ m) (hSr : Sr + 8 ≤ S)
     (hd : rspOf d = Fragment.fragBase m) (hD : DispatchRt rt σ σ' pool wp cell T sc [] lines' m d) :
     ∀ p, InRegions ({ sc with lines := lines' }.regions T) p → ¬ scratchRet d Sr p := by
   rintro p ⟨r, hr, hin⟩ hs
@@ -785,8 +785,8 @@ freed), while the start's stack was data memory, none of the runtime's (`RtPre`)
 (`FragmentFrame`). -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_callee {rt : Runtime}
     {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S Sr size : Nat}
-    {rs : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m d : MachineData}
-    (hF : FragmentFrame σ pool wp cell T sc S size rs m) (hRt : RtPre rt S σ m)
+    {rs ix : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m d : MachineData}
+    (hF : FragmentFrame σ pool wp cell T sc S size rs m ix) (hRt : RtPre rt S σ m)
     (hs : StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hSr : Sr + 8 ≤ S)
     (hd : rspOf d = Fragment.fragBase m) (hD : DispatchRt rt σ σ' pool wp cell T sc [] lines' m d) :
     StackOffLive σ' (rspOf d - BitVec.ofNat 64 Sr) (Sr + 8) := by

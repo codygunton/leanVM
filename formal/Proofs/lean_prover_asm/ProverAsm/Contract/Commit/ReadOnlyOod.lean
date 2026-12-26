@@ -51,7 +51,7 @@ variable {loc : OodLoc} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64}
 theorem ood_ro_not_written (h : OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack m)
     {t : BitVec 64 × Nat} (ht : t ∈ oodRoL) {p : BitVec 64} (hp : InRange t.1 t.2 p) :
     ¬ OodMem S σ pool wp T sc loc buf cap0 stack.length m p := by
-  obtain ⟨-, -, -, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -, hap, hsp, -, hro, hin,
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -, hap, hsp, -, hro, hin,
     htl, -⟩ := h
   have hsafe : Mapped m.dmem t.1 t.2 ∧
       ∀ i < t.2, ¬ σ.own (t.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T m.dmem (t.1 + BitVec.ofNat 64 i) := by
@@ -72,7 +72,8 @@ theorem ood_ro_not_written (h : OodPre rt S σ T pool wp cell sc loc sponge proo
   have hpm : ¬ PoolMem pool wp T m.dmem p := by
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hR.entry (List.mem_append_right _ ht)).1.1 hp
     exact (hsafe.2 i hi).2
-  obtain ⟨h1, h2⟩ := hR.not_written (sc := sc) hRt.1 ht hsafe.1 hp hpm fun hs ↦
+  obtain ⟨h1, h2⟩ := hR.not_written (sc := sc) hRt.1 ht hsafe.1 hp (fun h ↦ h.elim hpm fun ⟨hT, h⟩ ↦
+    hF.2.2.2.2.1.not_late hT h ⟨t, List.mem_cons_of_mem _ (List.mem_append_left _ hfull), hp⟩) fun hs ↦
     hsp p hs ⟨t, List.mem_append_left _ hfull, hp⟩
   rintro (hw | hw | hw)
   · exact h1 hw
@@ -118,12 +119,13 @@ variable {table : List K} {point : List E}
 /-- **`mle_eval_par` writes no byte of its read-only regions**, in any thread. -/
 theorem mleEvalPar_ro_not_written (h : MleEvalParPre rt S σ T pool wp cell sc table point m) {t : BitVec 64 × Nat}
     (ht : t ∈ mleEvalParRoL) {p : BitVec 64} (hp : InRange t.1 t.2 p) : ¬ MleEvalParMem S σ pool wp T sc m p := by
-  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, -, -, hro, hR, hsp, -⟩ := h
+  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, -, -, hro, hR, hsp, -, hsa, -⟩ := h
   have hsafe := hro t (List.mem_append_left _ ht)
   have hpm : ¬ PoolMem pool wp T m.dmem p := by
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hR.entry (List.mem_append_right _ ht)).1.1 hp
     exact (hsafe.2 i hi).2
-  obtain ⟨h1, h2⟩ := hR.not_written (sc := sc) hRt.1 ht hsafe.1 hp hpm fun hs ↦
+  obtain ⟨h1, h2⟩ := hR.not_written (sc := sc) hRt.1 ht hsafe.1 hp (fun h ↦ h.elim hpm fun ⟨hT, h⟩ ↦
+    hsa.not_late hT h ⟨t, List.mem_append_right _ ht, hp⟩) fun hs ↦
     hsp p hs ⟨t, List.mem_append_right _ ht, hp⟩
   rintro (hw | ⟨r, hr, hw⟩)
   · exact h1 hw

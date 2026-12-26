@@ -36,7 +36,8 @@ handing out new blocks (`Gv`) apart from the workers' new lines and the transcri
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   stackRegion NotOwned RcAt rcAddr rcSize)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile

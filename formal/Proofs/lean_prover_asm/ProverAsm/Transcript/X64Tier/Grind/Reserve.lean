@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Grind.Exit
 public import ProverAsm.Transcript.X64Tier.Grown
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -83,21 +84,16 @@ theorem reads_mapped {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell c.m0
     (c.m0.dmem.get? q).isSome := by
   exact ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl h)
 
-/-- **A byte a dispatch reads, after calls that dispatch**: shared memory at the entry, mapped
-then. -/
+/-- **A byte a dispatch reads, after calls that dispatch**: off the call's memory and the runtime's at the entry,
+mapped then. -/
 theorem reads_shared {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat}
     {d : MachineData} (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell d.dmem q) :
-    GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q ∧
-      (c.m0.dmem.get? q).isSome := by
-  have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q := h.imp_left (hrt.2.2.2.1 q)
-  refine ⟨?_, reads_mapped he h0⟩
-  rcases h0 with h | h | h | h | h
-  · exact .inl (.inl h)
-  · exact .inl (.inr (.inl (InRange.mono h (by decide))))
-  · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
-  · exact .inl (.inr (.inr (.inr h)))
-  · exact .inr (.inl h)
+    (¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) ∧ (c.m0.dmem.get? q).isSome := by
+  rcases h with h | h
+  · exact ⟨he.pool_off (.of_later hrt h), he.pool_mapped (.of_later hrt h)⟩
+  · have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q := .inr h
+    exact ⟨he.shared q (grindShared_of_reads he (.inl h0)), reads_mapped he h0⟩
 
 /-- **A byte `PoolReady` reads, after calls that dispatch** and may hand back some of the proof's
 old block: none of the runtime's, in none of the stack, the tables, the state and its blocks. -/
@@ -107,9 +103,9 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
     ¬σ'.own q ∧ ¬InRegions (c.stk :: c.rest) q := by
   rcases hq with h | ⟨i, hi, h⟩
   · obtain ⟨hg, hmap⟩ := reads_shared he hrt h
-    exact ⟨shared_rt he hg hmap hrt hf,
-      fun ⟨r, hr, hin⟩ => (he.shared q hg).1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
-  · exact ⟨((hrt.2.2.1.1.2.2.2.1 i hi).2.2.2 q h).1, fun hr => he.scratch q
+    exact ⟨shared_rt hg hmap hrt hf,
+      fun ⟨r, hr, hin⟩ => hg.1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
+  · exact ⟨((hrt.2.2.1.1.2.2.2.1 i hi).2.2.2.1 q h).1, fun hr => he.scratch q
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hr⟩
 
 end
@@ -261,8 +257,8 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
     (Rc := fun q => σ1.own q ∨ scratch st1.data c.S q ∨ InRegions c.old q ∨
       (st1.data.dmem.get? q).isNone) hok fun st2 hq => ?_).mono
     fun st2 h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ2, pv, ⟨hsv, hinv, hla, hso2, hown2, hgot⟩, hraw2, hroom, -, -, hbl2, hby2, hlive2,
-    hmoved, hvno, -, -, hdf2⟩ := hq
+  obtain ⟨σ2, pv, hrtP, hraw2, hroom, -, -, hbl2, hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ := hq
+  obtain ⟨hsv, -, -, hso2, hown2, -⟩ := id hrtP
   rw [hrdi1] at hso2 hown2 hraw2 hvno
   rw [hrsi1] at hby2
   rw [hrsi1, hrdx1] at hroom
@@ -298,12 +294,18 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       ¬InRegions c.old q := fun i hi q hq ⟨b, hb, hin⟩ => he.scratch q
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hq⟩
     ⟨b, old_rest hb, hin⟩
+  have oldReg : ∀ {q}, InRegions c.old q → InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q :=
+    fun ⟨b, hb, hin⟩ => ⟨b, List.mem_append_left _ (old_rest hb), hin⟩
   have hrt2' : DispatchRt c.rt σ1 σ2 c.p c.wp c.cell c.T { c.sc with lines := lines1 } c.old lines1
       st1.data st2.data := by
-    refine DispatchRt.of_swap ⟨hinv, hla, hgot⟩ hrt1.2.2.1 hsv.2 (fun q hq hmap => ?_) hswap
-      (fun b hb _ q hq => hbyNew b hb q hq) (fun q hq => ?_) (fun i hi hpos hb => ?_) hcell
-      fun q hq ⟨b, hb, hin⟩ => (he.shared q (.inl (.inl (hrt1.2.2.2.1 q hq)))).1
-        ⟨b, List.mem_append_left _ (old_rest hb), hin⟩
+    refine DispatchRt.of_swap hrtP.rtAt hrt1.2.2.1 hrtP.threads (Kept.off hsv.2) (fun q hq hmap => ?_) hswap
+      (fun b hb _ q hq => hbyNew b hb q hq) (fun q hq => ?_) (fun i hi hpos hb => ?_)
+      (fun i hi q hq hb => hq.elim (hcell i hi q · hb) fun hw =>
+        (he.threadWord_off hi hw).1 (oldReg hb))
+      (fun q hq hb => (he.pool_off (.of_later hrt1 hq)).1 (oldReg hb))
+      fun i h0 hi hb => (he.pool_off (.of_record h0 hi (inRange_self (show 0 < threadBytes by decide)))).1
+        (oldReg ⟨_, (congrFun (disp_threads hrt1).2 i) ▸ hb,
+          inRange_self (show 0 < threadBytes by decide)⟩)
     · obtain ⟨hno, hreg⟩ := reads_rt he hrt1 (by simp) hq
       refine hG q hmap hno (fun h => hreg ⟨_, List.mem_cons_self .., h⟩) (fun h => hreg ⟨_,
         List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)),
@@ -330,7 +332,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
           List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩ ⟨_, old_rest hb, hq⟩
       · cases hr
   have hrt2 : DispatchRt c.rt c.σ σ2 c.p c.wp c.cell c.T c.sc c.old lines1 c.m0 st2.data := by
-    have h := hrt1.trans hrt2' hk01 ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
+    have h := hrt1.trans hrt2' (Kept.off hk01) ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
     rwa [List.nil_append] at h
   -- The bytes of the new block: the runtime's at the entry, unmapped then, the old block's, or a
   -- scratch line's.
@@ -338,12 +340,12 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       c.σ.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.old q ∨
         ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q := by
     rintro q (h | h | h)
-    · rcases hrt1.2.2.2.2.2.2 q h with h | h | ⟨r, hr, h⟩
+    · rcases disp_owns hrt1 h with h | h | ⟨r, hr, h⟩
       · exact .inl h
       · exact .inr (.inl h)
       · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
         exact .inr (.inr (.inr ⟨i, List.mem_range.mp hi, h⟩))
-    · exact .inr (.inl (none_of_kept' hk01 h))
+    · exact .inr (.inl (none_of_kept hk01 h))
     · exact .inr (.inr (.inl h))
   have hsrcStk : ∀ q, (c.σ.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.old q ∨
       ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q) →
@@ -467,14 +469,14 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       rcases hr with h | ⟨i, hi, h⟩
       · obtain ⟨hg, hmap⟩ := reads_shared he hrt2 h
         rcases hby with h | h | ⟨r, hr, hin⟩
-        · exact shared_rt he hg hmap hrt1 (by simp) h
+        · exact shared_rt hg hmap hrt1 (by simp) h
         · have := hk01 _ hmap
           rw [Option.isNone_iff_eq_none] at h
           rw [h] at this
           exact absurd this (by decide)
-        · exact (he.shared q hg).1 ⟨r, List.mem_append_left _ (old_rest hr), hin⟩
+        · exact hg.1 ⟨r, List.mem_append_left _ (old_rest hr), hin⟩
       · rcases hby with h' | h' | h'
-        · exact ((hrt1.2.2.1.1.2.2.2.1 i hi).2.2.2 q h).1 h'
+        · exact ((hrt1.2.2.1.1.2.2.2.1 i hi).2.2.2.1 q h).1 h'
         · have hm0 := (he.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 _ h
           rw [eq_add_off] at hm0
           have := hk01 _ hm0
@@ -514,7 +516,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · exact .inl (.inr (.inr (.inr (.inl (.inl ⟨j, hj, .inr h⟩)))))
     · exact .inl (callee_out he hrsp1 h)
     · exact .inl (.inr (.inr (.inr (.inr h))))
-    · exact .inr (none_of_kept' hk01 h)
+    · exact .inr (none_of_kept hk01 h)
   · -- The footprint is apart from the frame and the state.
     rw [hL] at hr
     match r, hr with

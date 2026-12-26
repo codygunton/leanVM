@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Ood.Start
+public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Runtime.FragmentCall
 public import ProverAsm.Commit.X64.RegionsRo
 import Mathlib.Tactic.Tauto
@@ -37,7 +38,6 @@ def OutO (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratch
     (m0 : MachineData) (a : BitVec 64) : Prop :=
   (DispatchMem S σ0 pool wp T sc m0 a ∨ InRange buf cap0 a) ∧ ¬ InRegions (oodRegions m0) a
 
-omit [Kraken.Labels] in
 theorem outO_of_outF {S : Nat} {σ0 : RtState} {pool wp : BitVec 64} {T : Nat} {sc : Scratches} {buf : BitVec 64}
     {cap0 : Nat} {m0 : MachineData} {a : BitVec 64} (h : Fragment.OutF S σ0 pool wp T sc m0 (oodRegions m0) a) :
     OutO S σ0 pool wp T sc buf cap0 m0 a :=
@@ -59,7 +59,6 @@ theorem regionsOff_start (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc spon
     (hS : 8 ≤ S) : Fragment.RegionsOff σ0 S m0 (oodRegions m0) :=
   Fragment.regionsOff_frame h.2.2.1 h.2.2.2.1.1 hS
 
-omit [Kraken.Labels] in
 /-- The outer memory holds no byte of the frame. -/
 theorem outO_not {a : BitVec 64} (h : OutO S σ0 pool wp T sc buf cap0 m0 a) : ¬ InRegions (oodRegions m0) a := h.2
 
@@ -220,6 +219,90 @@ theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 28
     rw [inRange_iff (by rw [hfa]; omega), hfa]
     omega
 
+/-! ## The memory of the pool and of its threads
+
+`DispatchMem` lets the pool's threads write the pool's memory and, with two threads or more, their own (`LateMem`), at any
+time. Both are among the bytes that `SharedApart` keeps off the stack, the runtime's memory and the regions. -/
+
+/-- The pool's memory and what its threads may write are bytes of which `SharedApart` speaks. -/
+theorem shared_of_pool {σ : RtState} {d : DataMem} {q : BitVec 64}
+    (h : PoolMem pool wp T d q ∨ 2 ≤ T ∧ LateMem σ T sc.tbs q) :
+    DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q :=
+  h.elim (fun h => .inl (.inl h)) fun ⟨hT, h⟩ =>
+    .inr (h.elim (fun h => .inr ⟨hT, .inl h⟩) fun ⟨i, _, hi, h⟩ => .inl ⟨i, hi, .inr h⟩)
+
+/-- **After code that dispatches** the pool's memory and what its threads may write are the start's: a worker that started
+since then has the record that the start names. -/
+theorem pool_back {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hD : DispatchRt rt σ0 σ pool wp cell T sc fr lines m0 d) {q : BitVec 64}
+    (h : PoolMem pool wp T d.dmem q ∨ 2 ≤ T ∧ LateMem σ T sc.tbs q) :
+    PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q :=
+  h.elim (fun h => (hD.2.2.2.1 q h).imp_right fun ⟨i, h0, hi, h⟩ => ⟨by omega, .inl (.inl ⟨i, h0, hi, .inl h⟩)⟩)
+    fun ⟨hT, h⟩ => .inr ⟨hT, lateMem_threads hD.2.2.2.2.2.2.2 h⟩
+
+/-- What the pool reads after code that dispatches: what it read at the start, or a new worker's record. -/
+theorem poolReads_back {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hD : DispatchRt rt σ0 σ pool wp cell T sc fr lines m0 d) {q : BitVec 64}
+    (h : PoolReads pool wp T cell sc.tbs sc.off d.dmem q) :
+    PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q := by
+  rcases h with (h | h) | h
+  · exact (pool_back hD (.inl h)).imp_left fun h => .inl (.inl h)
+  · exact .inl (.inl (.inr h))
+  · exact .inl (.inr h)
+
+/-- The bytes of `SharedApart` after code that dispatches are the start's. -/
+theorem shared_back {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hD : DispatchRt rt σ0 σ pool wp cell T sc fr lines m0 d) {q : BitVec 64}
+    (h : DispatchReads pool wp T cell d.dmem q ∨ WorkerMem σ wp T sc.tbs d.dmem q) :
+    DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q := by
+  have hs : SameThreads σ0 σ := hD.2.2.2.2.2.2.2
+  rcases h with (h | h) | ⟨i, hi, ⟨hT, h0, ho, h⟩ | h⟩ | ⟨hT, h | h⟩
+  · exact shared_of_pool (pool_back hD (.inl h))
+  · exact .inl (.inr h)
+  · -- a started worker's thread block is its record
+    have he := ((hD.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho
+    rw [he, hs.2] at h
+    exact .inr (.inr ⟨hT, .inl (.inl ⟨i, h0, hi, .inl h⟩)⟩)
+  · exact .inr (.inl ⟨i, hi, .inr h⟩)
+  · refine .inr (.inr ⟨hT, .inl ?_⟩)
+    unfold StartMem at h ⊢
+    rwa [hs.2] at h
+  · exact .inr (.inr ⟨hT, .inr h⟩)
+
+/-- **The bytes of `SharedApart` are data memory at the start.** -/
+theorem shared_mapped (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) {q : BitVec 64}
+    (hq : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) : (m0.dmem.get? q).isSome := by
+  have hready := h.2.2.2.2.1
+  have hst := h.2.2.1.sharedApart.2.2.2.2.2
+  rcases hq with hq | ⟨i, hi, ⟨hT, h0, ho, hq⟩ | hq⟩ | ⟨hT, hq⟩
+  · exact PoolReady.reads_mapped hready (.inl hq)
+  · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hq
+    exact (hst hT).1 q (.inl (.inl ⟨i, h0, hi, .inl hq⟩))
+  · exact (PoolReady.tlsByte hready hi (.inr (.inl hq))).1
+  · exact (hst hT).1 q (hq.imp_right fun h => Or.inl h)
+
+/-- **The pool's memory and what its threads may write** is data memory at the start, off the stack and the return address,
+none of the runtime's and of its GOT slots, in no worker's scratch, and apart from the frame and `OodPre`'s regions. -/
+theorem pool_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) {q : BitVec 64}
+    (hq : PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) :
+    (m0.dmem.get? q).isSome ∧ ¬ scratchRet m0 S q ∧ ¬ σ0.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (sc.regions T ++ (Fragment.fragBase m0, 2896) ::
+        (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++
+          proveOodLoc.frame m0)) q :=
+  ⟨shared_mapped h (shared_of_pool hq), h.2.2.1.sharedApart.2.2.2.1 q (shared_of_pool hq)⟩
+
+/-- What the pool reads at the start and what its threads may write is off a callee's footprint (`Fragment.poolReads_off`). -/
+theorem reads_late_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) {q : BitVec 64}
+    (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) :
+    ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions
+      (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++
+        proveOodLoc.frame m0) q := by
+  rcases hq with hq | hq
+  · obtain ⟨-, -, hF, -, hready, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp, -⟩ := id h
+    exact Fragment.poolReads_off hF hready hsp hq
+  · obtain ⟨-, h1, h2, -, h3⟩ := pool_facts h (.inr hq)
+    exact ⟨h2, h1, fun ⟨r, hr, hin⟩ => h3 ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), hin⟩⟩
+
 /-! ## The runtime's memory along the fragment -/
 
 /-- **What the runtime may own along the fragment**, as a runtime state: the start's memory and the `T` workers'
@@ -251,13 +334,11 @@ theorem scratchFree_of_blocks {σ : RtState} {T : Nat} {sc : Scratches} {d : Dat
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
   exact .inl ⟨i, List.mem_range.mp hi, .inr hin⟩
 
-omit [Kraken.Labels] in
 /-- **What the runtime may own along the fragment is outer memory**, but the frame. -/
 theorem outO_of_rtL {a : BitVec 64} (h : (rtL σ0 T sc).own a) (hn : ¬ InRegions (oodRegions m0) a) :
     OutO S σ0 pool wp T sc buf cap0 m0 a :=
   ⟨.inl (h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr (.inr (scratchFree_of_blocks h))))), hn⟩
 
-omit [Kraken.Labels] in
 /-- **The outer memory along the fragment** (`Fragment.OutF` at `rtL`) is the fragment's. -/
 theorem outO_of_outFL {a : BitVec 64} (h : Fragment.OutF S (rtL σ0 T sc) pool wp T sc m0 (oodRegions m0) a) :
     OutO S σ0 pool wp T sc buf cap0 m0 a := by

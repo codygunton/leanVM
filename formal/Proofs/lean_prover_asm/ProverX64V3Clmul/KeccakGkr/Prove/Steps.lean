@@ -97,12 +97,13 @@ theorem PV.call (he : Entry c) {bl : List Region} {vs : List (Nat × List LeanVM
     (hGb : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬G' p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
     (hdisj : bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) (hdf : d'.df = false)
     (hsub : ∀ b ∈ bl, b ∈ bl') (hpos : ∀ b ∈ bl', 0 < b.2) : PV c bl' vs g d' := by
-  refine ⟨h.pk.call he hr hsg hr1 hf hG' (fun b hb ↦ hGb b (hsg b hb)) hlive hbl' hdisj hdf, hpos,
+  refine ⟨h.pk.call he hr hsg hr1 hf hG' (fun b hb ↦ hGb b (hsg b hb)) hlive hnew hbl' hdisj hdf, hpos,
     vals_agree h.vals fun p hv ↦ ?_, fun p hv ↦ ?_⟩
   · obtain ⟨b, hb, hin⟩ := h.inBl p hv
     obtain ⟨hno, hmap⟩ := hr.block_off hb hin
@@ -225,7 +226,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → (∀ b ∈ bl, b ∈ bl') →
       (∀ b ∈ bl', 0 < b.2) → PV c bl' vs g' st2.data := fun hbl' hdj hsub hpos ↦
     (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
-      (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
+      (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.disp.new_off ⟨hpost, hres⟩) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
         hg i (List.mem_cons_of_mem _ hi)
   have hf2 := Frame.of_post hpost
   -- The stack off the callee's, from the leaf: neither the runtime's nor unmapped.
@@ -470,7 +471,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → (∀ b ∈ bl, b ∈ bl') →
       (∀ b ∈ bl', 0 < b.2) → PV c bl' vs g' st2.data := fun hbl' hdj hsub hpos ↦
     (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
-      (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
+      (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.disp.new_off ⟨hpost, hres⟩) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
         hg i (List.mem_cons_of_mem _ hi)
   have hf2 := Frame.of_post hpost
   have hagS : ∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →

@@ -137,17 +137,22 @@ theorem Disp.shared_of_array {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : 
     (hT : 2 ≤ X.T) {q : BitVec 64} (h : InRange X.wp (workerBytes * X.T) q) : X.Shared lines d q :=
   .inl (.inl ⟨hT, hT, .inr (.inl h)⟩)
 
+/-- The threads' words are shared: a worker's thread writes them at any time. -/
+theorem Disp.shared_of_thread {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem} {i : Nat} (hi : i < X.T)
+    {q : BitVec 64} (h : ThreadWord X.tbs i q) : X.Shared lines d q :=
+  .inr (.inr (.inr (.inr (.inr (.inr (h.elim (fun h ↦ .inl ⟨i, hi, .inr h⟩)
+    fun ⟨h0, h⟩ ↦ .inr ⟨by omega, .inl (.inl ⟨i, h0, hi, .inr h⟩)⟩))))))
+
 /-- **The dispatch's shared memory survives** a change of memory that keeps the shared bytes, to a
 runtime state with the same threads that owns none of them, keeps the threads' words mapped and
-none of its own (`hth`), keeps the scratches' lines live, and takes each new block from its own
-memory or from unmapped memory. -/
+none of its own (`hth`), and keeps the scratches' lines live, and whose new blocks hold no shared byte. -/
 theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
     {d d' : DataMem} (h : DispAt X σ lines d)
     (hag : ∀ q, X.Shared lines d q → d'.get? q = d.get? q)
     (hown : ∀ q, X.Shared lines d q → ¬ σ'.own q)
     (hlive : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ'.live) (hthr : SameThreads σ σ')
     (hth : ∀ i < X.T, ∀ q, ThreadWord X.tbs i q → (d'.get? q).isSome ∧ ¬ σ'.own q)
-    (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone) :
+    (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → ¬ X.Shared lines d q) :
     DispAt X σ' lines d' := by
   have hmp : ∀ q, X.Shared lines d q → (d'.get? q).isSome := fun q hq ↦ by
     rw [hag q hq]; exact h.mapped q hq
@@ -177,9 +182,8 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
     · rcases hnew b hb with hb | hb
       · exact hlv q hq b hb hin
       · rcases hq with hq | hq
-        · exact (hb q hin).elim (h.own q (hcell q hq)).1
-            (KeccakGkr.not_isNone_of_isSome (h.mapped q (hcell q hq)))
-        · exact (hb q hin).elim (hw' q hq).2.1 (KeccakGkr.not_isNone_of_isSome (hw' q hq).1)
+        · exact hb q hin (hcell q hq)
+        · exact hb q hin (Disp.shared_of_thread hi hq)
   · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
     have hti : ∀ j < 16, X.Shared lines d (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 j) :=
       fun j hj ↦ .inr (.inr (.inl (inRange_add (by decide) hj)))
@@ -227,10 +231,45 @@ theorem DispAt.of_frame {X : Disp} {rt : Runtime} {σ σ' : RtState} {lines : Na
     · exact KeccakGkr.not_isNone_of_isSome hm h'
     · exact hg h'
   refine h.of_agree hag (fun q hq ↦ hno q (h.mapped q hq) (h.own q hq).1 fun hg ↦ hGS q hg hq) hlive
-    hf.2.2.2.2.2.2 (fun i hi q hq ↦ ?_) hnew
+    hf.2.2.2.2.2.2 (fun i hi q hq ↦ ?_) fun b hb ↦ (hnew b hb).imp_right fun hb q hin hs ↦
+      (hb q hin).elim (h.own q hs).1 (KeccakGkr.not_isNone_of_isSome (h.mapped q hs))
   obtain ⟨hm, ho, -⟩ := (h.tls i hi).2.2.2.2.2.1 q hq
   have hg := hGT i hi q hq
   exact ⟨KeccakGkr.Frame.kept_at hf hm ho hg, hno q hm ho hg⟩
+
+/-- `of_frame`, given that the new blocks hold no shared byte; the threads' words are shared bytes. -/
+theorem DispAt.of_run {X : Disp} {rt : Runtime} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
+    {W G : BitVec 64 → Prop} {m m' : MachineData} (h : DispAt X σ lines m.dmem)
+    (hf : KeccakGkr.Frame rt σ σ' W G m m')
+    (hag : ∀ q, X.Shared lines m.dmem q → m'.dmem.get? q = m.dmem.get? q)
+    (hG : ∀ q, G q → ¬ X.Shared lines m.dmem q)
+    (hlive : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → ¬ X.Shared lines m.dmem q) :
+    DispAt X σ' lines m'.dmem := by
+  have hno : ∀ q, X.Shared lines m.dmem q → ¬ σ'.own q := fun q hs h' ↦ by
+    rcases hf.2.2.2.2.1 q h' with h' | h' | h'
+    · exact (h.own q hs).1 h'
+    · exact KeccakGkr.not_isNone_of_isSome (h.mapped q hs) h'
+    · exact hG q h' hs
+  refine h.of_agree hag hno hlive hf.2.2.2.2.2.2 (fun i hi q hq ↦ ?_) hnew
+  have hs := Disp.shared_of_thread (lines := lines) (d := m.dmem) hi hq
+  exact ⟨by rw [hag q hs]; exact h.mapped q hs, hno q hs⟩
+
+/-- The block that an allocation hands out holds no shared byte. -/
+theorem DispAt.new_off {X : Disp} {rt : Runtime} {S : Nat} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
+    {m m' : MachineData} {p : BitVec 64} {n : Nat} {A : BitVec 64 → Prop} (h : DispAt X σ lines m.dmem)
+    (ha : Allocated rt S σ σ' m m' p n A) : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → ¬ X.Shared lines m.dmem q := fun b hb ↦ by
+  rcases ha.2.1 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
+  · exact .inl (hl ▸ hb)
+  · rw [hl] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · refine .inr fun q hin hs ↦ ?_
+      obtain ⟨i, hi, rfl⟩ := EqTabSer.eq_add_of_inRange hin
+      rcases (hh.2.2 i hi).1 with h' | h' | h'
+      · exact (h.own _ hs).1 h'
+      · exact KeccakGkr.not_isNone_of_isSome (h.mapped _ hs) h'
+      · exact h'
+    · exact .inl hb
 
 /-- A byte of a live block is none of the threads' words. -/
 theorem DispAt.thread_not_live {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem}

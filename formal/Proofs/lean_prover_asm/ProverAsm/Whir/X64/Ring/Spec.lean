@@ -31,7 +31,7 @@ theorem ring_spec (hp : Placed code k) {Sr : Nat} {tb : BitVec 64} {off : Nat} (
     (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S) (hDup : DuplexSpec)
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) :
     RingSpec rt S cell tlsIndex (Host.addrOf (k + 86)) (Host.addrOf (k + 1627)) openRingLoc := by
-  obtain ⟨hmc, -, -, -, hmal, -, -, -, -, -, htls, hplt, -⟩ := hc
+  obtain ⟨-, -, hmc, -, -, -, hmal, -, -, -, -, -, htls, hplt, -⟩ := hc
   intro σ0 T pool wp sc sponge b offset point sHat m0 h
   have hS : 8 ≤ S := by omega
   have h0 := start_at (k := k) h hS (Out := OutR S σ0 b point.length m0) (H := fun _ _ => False)

@@ -473,37 +473,68 @@ def GroupAt (d : DataMem) (a : BitVec 64) : Option ProverAsm.Model.Gkr.Vertical.
   | none => Mapped d a 1536
   | some g => ∀ j : Fin 8, X8At d (off a (192 * j.val)) fun p ↦ if h : p < 8 then g j ⟨p, h⟩ else 0
 
-/-- **The `QuaternaryLayerState` at `a`** is the model's `st`, its rows in the buffer at `vp` of `vcap` scalars. -/
-def LayerAt (d : DataMem) (a vp : BitVec 64) (vcap : Nat) (st : Layer) : Prop :=
-  VecEAt d a vp st.values.toList ∧ UsizeAt d a vcap ∧
-    (∃ p, VecAt d (off a 24) p st.groups.size ∧
-      ∀ i (h : i < st.groups.size), GroupAt d (off p (1536 * i)) st.groups[i]) ∧
-    (∃ p, VecAt d (off a 72) p st.ones.length ∧ RangesAt d p st.ones) ∧ UsizeAt d (off a 96) st.logicalRows
+/-- **The buffers of a `QuaternaryLayerState`**: the capacities and pointers of its four `Vec`s. -/
+structure LayerBufs where
+  values : Statement.TranscriptTier.VecHdr
+  groups : Statement.TranscriptTier.VecHdr
+  spare : Statement.TranscriptTier.VecHdr
+  ones : Statement.TranscriptTier.VecHdr
 
-/-- `leave_groups`' entry state: the runtime at `σ`; the state `st` at RDI, its rows'
-buffer a live heap block (or none); the state apart, off the stack, none of the runtime's. -/
-def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
-    (vcap : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ LayerAt m.dmem (reg m .rdi) vp vcap st ∧ (vcap = 0 ∨ (vp, 24 * vcap) ∈ σ.live) ∧
-    Regions σ m S [(reg m .rdi, 104)]
+/-- The blocks that `leave_groups` replaces: the rows', the groups' and the spare groups', by their capacities (none for
+capacity `0`). -/
+def LayerBufs.old (b : LayerBufs) : List (BitVec 64 × Nat) :=
+  b.values.block 24 ++ b.groups.block 1536 ++ b.spare.block 1536
 
-/-- `leave_groups`' return: the state is the model's `leaveGroups`, its rows in a buffer of the old one or a fresh
-one; every live block but the old rows' kept; memory changed only in the state, its buffers, the runtime's memory
-and the stack. The runtime does not own the state's 104 bytes: only its old buffers may be freed. -/
-def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
-    (vcap : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' vp' vcap', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 104 p ∨ InRange vp (24 * vcap) p ∨
-      ∃ g, BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rdi) 32) 8) = g ∧ InRange g (1536 * st.groups.size) p)
-      m m' ∧
-    (∀ b ∈ σ.live, b ≠ (vp, 24 * vcap) → b ∈ σ'.live) ∧
-    Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧
-    LayerAt m'.dmem (reg m .rdi) vp' vcap' (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
-    ((vp', vcap') = (vp, vcap) ∨ Owned S σ σ' (InRange vp (24 * vcap)) m m' vp' (24 * vcap'))
+/-- The blocks of a `QuaternaryLayerState`. -/
+def LayerBufs.blocks (b : LayerBufs) : List (BitVec 64 × Nat) := b.old ++ b.ones.block 16
+
+/-- **The `QuaternaryLayerState` at `a`** is the model's `st`, its `Vec`s in the buffers `b`. The spare groups' contents
+are not the model's: any length up to the capacity. -/
+def LayerAt (d : DataMem) (a : BitVec 64) (b : LayerBufs) (st : Layer) : Prop :=
+  Statement.TranscriptTier.VecHdrAt d a b.values st.values.size ∧ EsAt d b.values.ptr st.values.toList ∧
+    Statement.TranscriptTier.VecHdrAt d (off a 24) b.groups st.groups.size ∧
+    (∀ i (h : i < st.groups.size), GroupAt d (off b.groups.ptr (1536 * i)) st.groups[i]) ∧
+    (∃ n, Statement.TranscriptTier.VecHdrAt d (off a 48) b.spare n) ∧
+    Statement.TranscriptTier.VecHdrAt d (off a 72) b.ones st.ones.length ∧ RangesAt d b.ones.ptr st.ones ∧
+    UsizeAt d (off a 96) st.logicalRows
+
+/-- `leave_groups`' entry state: the runtime at `σ`; the state `st` at RDI, in the buffers `b`, each a live heap block
+(or none, for capacity `0`); the state and its blocks pairwise apart, off the stack, none of the runtime's. The identity's
+runs are sorted by their start (`covered` finds a run by a binary search), and a group they do not cover is written: the
+code reads its bytes, which the model has only for a written group. The constant `1`, which the code copies into a covered
+group's rows, in place, off the stack and none of the runtime's (the code reads it before it writes the state). -/
+def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (b : LayerBufs)
+    (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ LayerAt m.dmem (reg m .rdi) b st ∧ Statement.TranscriptTier.BlocksLive σ m.dmem b.blocks ∧
+    Regions σ m S ((reg m .rdi, 104) :: b.blocks) ∧ st.ones.Pairwise (fun r r' ↦ r.1 ≤ r'.1) ∧
+    (∀ i (h : i < st.groups.size), ProverAsm.Model.Gkr.Vertical.covered st.ones (16 * i) (16 * i + 16) = false →
+      st.groups[i] ≠ none) ∧ m.df = false ∧ ConstsAt σ S [] [(oneLabel, (1 : E))] m
+
+/-- `leave_groups`' return, for a state with groups: the state is the model's `leaveGroups`, its rows in a fresh block of
+`1536` bytes a group (`64` rows' values), the groups' and the spare groups' `Vec`s empty, the runs' buffer the old one. The
+three old blocks (`LayerBufs.old`) are given back; every other live block is kept, and the only new one is the rows';
+memory changed only in the state, the old blocks, the runtime's memory and the stack. The runtime does not own the state's
+104 bytes. -/
+def LeftGroups [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (b : LayerBufs)
+    (m m' : MachineData) : Prop :=
+  let n := st.groups.size
+  ∃ σ' q, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 104 p ∨ InRegions b.old p) m m' ∧ HoleKept m m' ∧
+    Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧ (∀ c ∈ σ.live, c ∉ b.old → c ∈ σ'.live) ∧
+    (∀ c ∈ σ'.live, c ∈ σ.live ∨ c = (q, 1536 * n)) ∧ (q, 1536 * n) ∈ σ'.live ∧
+    Handed S σ σ' (fun _ ↦ False) m m' q (1536 * n) ∧
+    LayerAt m'.dmem (reg m .rdi) ⟨⟨BitVec.ofNat 64 (64 * n), q⟩, ⟨0, 64⟩, ⟨0, 64⟩, b.ones⟩
+      (ProverAsm.Model.Gkr.LayerState.leaveGroups st)
+
+/-- `leave_groups`' return: a state without groups is left as it is, whatever its capacities: the runtime at the same
+state, only the stack written; else `LeftGroups`. -/
+def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (b : LayerBufs)
+    (m m' : MachineData) : Prop :=
+  (if st.groups.size = 0 then RtPost rt S σ σ (fun _ ↦ False) m m' ∧ SameOutside m.dmem m'.dmem (scratch m S)
+    else LeftGroups rt S σ st b m m') ∧ m'.df = false
 
 /-- **`leave_groups`' contract**. -/
 def LeaveGroupsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ st vp vcap, SpecOrStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre rt S σ st vp vcap)
-    (LeaveGroupsPost rt S σ st vp vcap)
+  ∀ σ st b, SpecOrStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre rt S σ st b) (LeaveGroupsPost rt S σ st b)
 
 /-! ## `vertical::Message::flush` -/
 

@@ -245,9 +245,9 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
         rw [get?_mleEff, ite_eq_right_iff]; intro h; exact absurd (slot_in hok h.1.2.2 h.2) hq)
       (fun c hc ↦ hq (.inl (.inl hc))) _ _
   -- The pool is untouched.
-  have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem := fun hT ↦ by
-    refine ((hdisp.pool hT).of_agree hT (d' := st2.data.dmem) (σ' := σc) (fun q hq ↦ ?_)
-      (hdisp.pool hT).own).pool
+  have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc st2.data.dmem := fun hT ↦ by
+    refine (hdisp.pool hT).of_agree hT (d' := st2.data.dmem) (σ' := σc) (fun q hq ↦ ?_)
+      (hdisp.pool hT).own
     have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
     have hqi : q ≠ X.it := fun he' ↦ by
@@ -275,7 +275,8 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
         RtMem σc X.T linesc d1.dmem q := fun q hq ↦
     hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')
   have hdone := claims_done hb0 he h (B := InRange (fb m0) 8) hB (d1 := d1) (d2 := st2.data) hag1 hkd1 hK
-    hran hstep hnew hsv2.2 hhk2 (st2 := st2) (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1)
+    hran hstep hnew hsv2.2 hhk2 (st2 := st2) (fun _ _ _ ↦ rfl) (fun _ h ↦ h) (fun hT ↦ (hpool hT).pool)
+    (fun hT ↦ (hpool hT).closed) (hpc2.trans hret1)
     (by rw [hrsp2, hrsp1]) hdf2 ((hsv2.1 .r14 rfl).trans hr14) ((hsv2.1 .rbx rfl).trans hrbx)
     ((hsv2.1 .r13 rfl).trans hr13)
   exact tail_spec hp hfree hb0 he.rsp16 hdone

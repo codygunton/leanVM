@@ -170,7 +170,7 @@ theorem memset_cZ (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre 
   obtain ⟨⟨dm, ⟨-, -, hso, hsav⟩, hsc⟩, hk2⟩ := hpost
   -- `memset` as a runtime call that gives the block
   have hpost2 : RtPost rt Sr σ σ (InRange (g 200) (24 * wd t - 24)) st1.data st2.data := by
-    refine ⟨⟨hsav.1, hk2⟩, hs2.1.1, hs2.1.2.1.1, fun q hq => ?_, fun _ h => .inl h, hs2.1.2.1.2, rfl, rfl⟩
+    refine ⟨⟨hsav.1, hk2⟩, hs2.1.1, hs2.1.2.1.1, fun q hq => ?_, fun _ h => .inl h, hs2.1.2.1.2.1, rfl, rfl⟩
     refine (hsc q fun h => hq (.inr (.inl h))).trans (hso q fun h => hq (.inr (.inr (.inl ?_))))
     rwa [hrdi, hrdx] at h
   have hG : ∀ q, InRange (g 200) (24 * wd t - 24) q → Out σ0 S pool wp T sc a m0 q ∨ Unm m0 q := fun q hq => by

@@ -152,9 +152,10 @@ structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   vt : ∀ q, InRange (vt + BitVec.ofNat 64 vtableCall) 8 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m S q ∧
     ¬ InRegions (sc.regions T ++ rs) q
 
-/-- `SharedApart` for fewer regions. -/
+/-- `SharedApart` for fewer regions, none of the read-only `tls_index`es `ix` among them. -/
 theorem SharedApart.of_sub [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scratches}
-    {rs rs' : List (BitVec 64 × Nat)} {m : MachineData} (h : SharedApart σ S pool wp T cell sc rs m) (hs : ∀ r ∈ rs', r ∈ rs) :
+    {rs rs' : List (BitVec 64 × Nat)} {m : MachineData} {ix : List (BitVec 64 × Nat)} (h : SharedApart σ S pool wp T cell sc rs m ix) (hs : ∀ r ∈ rs', r ∈ rs)
+    (hix : ∀ r ∈ rs', r ∉ ix) :
     SharedApart σ S pool wp T cell sc rs' m := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun hT l hl q hq ↦ ?_, h6⟩
@@ -162,7 +163,7 @@ theorem SharedApart.of_sub [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp : B
     refine ⟨a, b, c, fun ⟨r, hr, hin⟩ ↦ d ⟨r, ?_, hin⟩⟩
     exact (List.mem_append.1 hr).elim (List.mem_append_left _) fun hr ↦ List.mem_append_right _ (hs r hr)
   · obtain ⟨a, b, c, d, e⟩ := h5 hT l hl q hq
-    exact ⟨a, b, c, d, fun r hr ↦ e r (hs r hr)⟩
+    exact ⟨a, b, c, d, fun r hr hin ↦ absurd (e r (hs r hr) hin).2 (hix r hr)⟩
 
 /-- **A dispatch at `md` on the stack of a call entered at `m`**: `drain`'s stack is part of the call's, and the slots that the
 site reads (`slot`) or keeps for itself (`priv`) are above it. -/

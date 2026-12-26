@@ -54,6 +54,10 @@ theorem groupsAt_moved {d d' : DataMem} {a a' : BitVec 64} {gs : List (Nat × Li
   rw [hsp]
   exact (hs i hi).sub (by omega)
 
+theorem foldl_erase_sub {x : Region} : ∀ {ob l : List Region}, x ∈ ob.foldl List.erase l → x ∈ l
+  | [], _, h => h
+  | _ :: _, _, h => List.mem_of_mem_erase (foldl_erase_sub h)
+
 theorem foldl_erase_mem {l : List Region} {x : Region} {ob : List Region} (hl : ob.length ≤ 1)
     (hx : x ∈ l) (hxo : x ∉ ob) : x ∈ ob.foldl List.erase l := by
   match ob, hl with
@@ -274,7 +278,9 @@ theorem grow_step (he : Entry c)
       · refine .inr fun p hp ↦ ?_
         obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
         exact ((hh x hx).2.2 i hi).1⟩
-  have hr2 := hr.replace he hr1 hpos hgb hf hG hlive hnb
+  have hr2 := hr.replace he hr1 hpos hgb hf hG hlive hnb fun x hx ↦ by
+    rw [hlv] at hx
+    exact (List.mem_append.mp hx).elim .inr fun hx ↦ .inl (foldl_erase_sub hx)
   have hfilt : bl.filter (fun x ↦ decide (x ∉ grpBl g)) = keep := by
     rw [hbl_eq, List.filter_append, List.filter_eq_self.mpr (fun x hx ↦ by simpa using hko x hx),
       List.filter_eq_nil_iff.mpr (fun x hx ↦ by simpa using hx), List.append_nil]

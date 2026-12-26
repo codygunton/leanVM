@@ -176,7 +176,7 @@ theorem tail_post {Sorted : List α → Prop} (hloc : Local At sz) (hmap : ElemM
     · exact hp (.inr (.inr (.inr h)))
   have h1 : RtPost rt S σ σ (InRange (reg m0 .rdi) (sz * xs.length)) m0 d1 :=
     ⟨hsv, hinv, LiveApart.kept hpre.1.2.2.1 hsv.2, hso', fun p h => .inl h,
-      GotSlots.frame hpre.1.2.2.2.2.1 (got_kept hpre hso)⟩
+      GotSlots.frame hpre.1.2.2.2.2.1 (got_kept hpre hso), rfl, rfl⟩
   have hno : ∀ p, InRange (reg m0 .rdi) (sz * xs.length) p → ¬σ.own p := fun p hp => by
     obtain ⟨i, hi, rfl⟩ := inRange_elim' hp
     exact (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.1 i hi

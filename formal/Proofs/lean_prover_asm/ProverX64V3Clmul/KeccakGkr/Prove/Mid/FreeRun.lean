@@ -40,7 +40,8 @@ theorem RunAt.free (he : Entry c) {b : Region} (h : RunAt c lines (b :: bl) sp' 
   have hneb : ∀ q : Region, 0 < q.2 → ¬InRange b.1 b.2 q.1 → q ≠ b := fun q hq hn he' ↦
     hn (he' ▸ inRange_first hq)
   refine h.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp))
-    (fun p hp ↦ ⟨hb.2 p hp, (hboff p hp).1⟩) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+    (fun p hp ↦ ⟨hb.2 p hp, (hboff p hp).1⟩) (fun q hq ↦ ?_)
+    (fun q hq ↦ .inl (by rw [hl] at hq; exact List.mem_of_mem_erase hq)) (fun q hq ↦ ?_)
     (h.ps_call he hf (fun p hp hps ↦ (he.psBytes_off hps).1 (he.scratch_call hr hp))
       (fun p hp ↦ (hboff p hp).2) fun q hq ↦ hmem q (h.psLive he q hq)
         (hneb q (psBlocks_pos hq) fun hin ↦ (hboff _ hin).2

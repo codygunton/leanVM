@@ -180,8 +180,7 @@ theorem RunT.same (h : RunT c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dm
   refine ⟨(h.frame.trans f2).mono (fun _ h ↦ h.elim id False.elim)
       (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk (fun q _ ↦ hag q)
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q _ ↦ hag q,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hk (W := fun _ ↦ False) (fun p _ ↦ hag p) (fun _ h ↦ h.elim) (psAt_live h.ps),
     h.pvFrom, fun hT q hq ↦ (hag q).trans (h.arr hT q hq)⟩
@@ -201,9 +200,7 @@ theorem RunT.stackWrite (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
   refine ⟨(h.frame.trans f2).mono (fun p hp ↦ hp.elim id fun hw ↦ .inl (.inl (hW p hw)))
       (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk
-      (fun q hq ↦ hs q fun hw ↦ h.stackX q (.inl (hW q hw)) hq)
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q fun hw ↦ h.stackX q (.inl (hW q hw)) hq,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hk hs (fun p hp ↦ ⟨fun hin ↦ (he.psBytes_off (.inl hin)).1 (hW p hp),
       fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
@@ -267,8 +264,8 @@ theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs))) fun _ h ↦ h)
       (fun p hp ↦ ?_), fun q hq hpos' hpf hnl ↦ ?_, fun q hq ↦ ?_,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q (.tail _ hq) p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hf.1
-      (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ho ↦ ?_) fun i hi hpos' ↦ ?_,
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hboff q hq).1) (fun i hi hpos' ↦ ?_)
+      fun q hq ↦ .inl (by rw [hl] at hq; exact List.mem_of_mem_erase hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hf.1 hsame (fun p hp ↦ hpsW p hp) fun q hq ↦ ?_, h.pvFrom,
     fun hT q hq ↦ (hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)).trans (h.arr hT q hq)⟩
@@ -285,10 +282,6 @@ theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf
     have hap := (List.pairwise_cons.mp hdisj).1 q hq
     rw [he'] at hap
     exact not_apart_self (hpos b List.mem_cons_self) hap
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact hnS q (.inr (.inr (.inl h'))) hq
   · refine hmem _ ((h.disp.tls i hi).2.1 hpos') fun he' ↦ ?_
     have h0 := inRange_first (hpos b List.mem_cons_self)
     exact (hboff b.1 h0).1 (.inl (.inr (.inr ⟨i, hi, by rw [he']; exact h0⟩)))

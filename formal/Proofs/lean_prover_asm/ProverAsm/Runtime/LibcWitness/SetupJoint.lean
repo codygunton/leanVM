@@ -440,10 +440,9 @@ theorem writes_eq : hrkWrites = [(0x9330#64, 8), (0x9338#64, 1), (0x9339#64, 1),
 
 theorem writes_std : ∀ r ∈ hrkWrites, okStd r = true := by rw [writes_eq]; decide
 
-/-- Regions without a common byte are apart. -/
-theorem apart_of_disjoint {a c : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hc : NoWrap c k) (hn : 0 < n) (hk : 0 < k)
+/-- Regions with no byte in common are apart. -/
+theorem apart_of_disjoint {a c : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k)
     (h : ∀ q, InRange a n q → ¬ InRange c k q) : Apart a n c k := by
-  unfold NoWrap at ha hc
   unfold Apart
   by_cases h1 : a.toNat ≤ c.toNat
   · refine .inl (Nat.le_of_not_lt fun h2 ↦ h c ?_ ?_)
@@ -466,7 +465,7 @@ theorem randomInit (b : Bool) : RandomInit 64 σJ (mJ b) := by
   have wpos : ∀ r ∈ hrkWrites, 0 < r.2 := by rw [writes_eq]; decide
   refine ⟨⟨⟨1, Nat.le_refl _, ?_⟩, ⟨1, Nat.le_refl _, ?_⟩, .inl ?_⟩, wordF b (o := 32) (by decide +kernel),
     wordF b (o := 16) (by decide +kernel), ⟨fun l hl ↦ ?_, .inl (slot b (by decide +kernel)).2⟩, hw.2.1,
-    fun w hm r hr ↦ apart_of_disjoint (hw.1 w hm).2.1 (reads b r hr).2.1 (wpos w hm) (pos r hr) fun q hq hc ↦ ?_,
+    fun w hm r hr ↦ apart_of_disjoint (wpos w hm) (pos r hr) fun q hq hc ↦ ?_,
     fun r hr ↦ ?_, by rw [rsp_mJ]; decide, fun w hm ↦ (hw.1 w hm).2.2, (slot b (by decide +kernel)).2,
     jump b (by decide +kernel), jump b (by decide +kernel), (reg b (by decide +kernel)).1,
     (reg b (by decide +kernel)).1, fun h0 ↦ ?_⟩
@@ -593,8 +592,8 @@ theorem topology_applies (h : TopologyInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsB
   · have := word_in hq; omega
   · obtain ⟨⟨r1, r2, r3⟩, -⟩ := slot b (l := "__errno_location") (by decide +kernel)
     exact ⟨r1, r2, fun i hi ↦ (r3 _ (inRange_ofNat hi (by unfold NoWrap at r2; omega))).off (b := b) |>.1⟩
-  · obtain ⟨⟨-, r2, r3⟩, -⟩ := slot b (l := "__errno_location") (by decide +kernel)
-    refine apart_of_disjoint (by rw [host_topo]; unfold NoWrap; decide) r2 (by decide) (by decide) fun q hq hc ↦ ?_
+  · obtain ⟨⟨-, -, r3⟩, -⟩ := slot b (l := "__errno_location") (by decide +kernel)
+    refine apart_of_disjoint (by decide) (by decide) fun q hq hc ↦ ?_
     exact (r3 q hc).off (b := b) |>.2.2.1 hq
 
 /-! ## What the pool's setup reads -/
@@ -652,12 +651,7 @@ theorem workerImage (b : Bool) : WorkerImage 64 σJ (σJ.tls 0) (mJ b) := by
   · have e : addrOf dtorsKeyLabel = 0x9208#64 := host_sec 9 (by decide +kernel)
     rw [e]; decide
 
-theorem cxa_linked : CxaThreadAtexitLinked := by
-  obtain ⟨k, hp⟩ := host_libc
-  intro h0
-  have e : Kraken.label! "__cxa_thread_atexit_impl" = Host.addrOf (k + off 56) := lbl hp (i := 56) rfl
-  rw [e] at h0
-  exact host_addr_ne (k + off 56) (Int64.toBitVec_inj.mp (h0.trans (by decide : (0 : BitVec 64) = (0 : Int64).toBitVec)))
+theorem cxa_linked : CxaThreadAtexitLinked := host_cxa
 
 /-- `SCRATCH` is at `@DTPOFF` `0`. -/
 theorem scratch_off : ScratchDtpoff 0 := by
@@ -724,8 +718,8 @@ theorem pool_pre : PoolInitPre (wrt 64) 64 (BitVec.ofNat 64 tlsBase) 0 σJ 2 (mJ
       omega
   · obtain ⟨⟨r1, r2, r3⟩, -⟩ := slot true (l := "__errno_location") (by decide +kernel)
     exact ⟨r1, r2, fun i hi ↦ (r3 _ (inRange_ofNat hi (by unfold NoWrap at r2; omega))).off (b := true) |>.1⟩
-  · obtain ⟨⟨-, r2, r3⟩, -⟩ := slot true (l := "__errno_location") (by decide +kernel)
-    refine apart_of_disjoint (by rw [host_pool]; unfold NoWrap; decide) r2 (by decide) (by decide) fun q hq hc ↦ ?_
+  · obtain ⟨⟨-, -, r3⟩, -⟩ := slot true (l := "__errno_location") (by decide +kernel)
+    refine apart_of_disjoint (by decide) (by decide) fun q hq hc ↦ ?_
     exact (r3 q hc).off (b := true) |>.2.2.2 hq
 
 /-- **The pool's contract applies** there. -/

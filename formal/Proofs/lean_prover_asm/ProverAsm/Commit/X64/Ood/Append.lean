@@ -31,16 +31,18 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
   {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
-/-- **A frame byte is none the pool reads at the start.** -/
+/-- **A frame byte is none the pool reads at the start**, and none its threads may write. -/
 theorem frame_noPR (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) :
-    ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := by
+    ¬ (PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨
+      2 ≤ T ∧ LateMem σ0 T sc.tbs q) := by
   have hF := h.2.2.1
   intro hr
-  rcases PoolReads.cases hr with hr | ⟨i, hi, hc⟩
-  · exact (hF.2.2.2.2.1.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
+  rcases hr with (hr | ⟨i, hi, hc⟩) | hl
+  · exact (hF.sharedApart.2.2.2.1 q (.inl hr)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
   · exact (frame_facts h hS8 hq).2.2.2.2
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
+  · exact (pool_facts h (.inr hl)).2.2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
 
 end
 
@@ -246,8 +248,8 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · rcases hWc q hw with h' | h' | h'
       · have hfr := hWF q (.inl h')
         obtain ⟨hmq, ho, -, -, hsc⟩ := frame_facts h hS8 hfr
-        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (hr.imp_left (Or.imp_left (hD.2.2.2.1 q)))⟩
-        rcases hD.2.2.2.2.2.2 q ho' with h1 | h1 | ⟨r, hr, hin⟩
+        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (poolReads_back hD hr)⟩
+        rcases hD.2.2.2.2.2.2.1 q ho' with h1 | h1 | ⟨r, hr, hin⟩
         · exact ho h1
         · rw [Option.isNone_iff_eq_none.mp h1] at hmq; cases hmq
         · rcases List.mem_append.mp hr with hr | hr
@@ -256,8 +258,8 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
           · exact hsc (blocks_regions ⟨r, hr, hin⟩)
       · have hfr := hWF q (.inr h')
         obtain ⟨hmq, ho, -, -, hsc⟩ := frame_facts h hS8 hfr
-        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (hr.imp_left (Or.imp_left (hD.2.2.2.1 q)))⟩
-        rcases hD.2.2.2.2.2.2 q ho' with h1 | h1 | ⟨r, hr, hin⟩
+        refine ⟨fun ho' => ?_, fun hr => frame_noPR h hS8 hfr (poolReads_back hD hr)⟩
+        rcases hD.2.2.2.2.2.2.1 q ho' with h1 | h1 | ⟨r, hr, hin⟩
         · exact ho h1
         · rw [Option.isNone_iff_eq_none.mp h1] at hmq; cases hmq
         · rcases List.mem_append.mp hr with hr | hr
@@ -265,7 +267,7 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
             exact Fragment.not_apart hnwBuf hF.noWrap hin hfr hbufF
           · exact hsc (blocks_regions ⟨r, hr, hin⟩)
       · have hq := hψ q h'
-        refine ⟨fun ho' => ?_, fun hr => hpr q hq (hr.imp_left (Or.imp_left (hD.2.2.2.1 q)))⟩
+        refine ⟨fun ho' => ?_, fun hr => hpr q hq (poolReads_back hD hr)⟩
         obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwB hq
         exact hD.1.2.1.1 _ hbl.1 i hi ho'
     · rcases hWc _ hw with h' | h' | h'

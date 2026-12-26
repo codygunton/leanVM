@@ -119,23 +119,32 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
     exact ⟨fun hfr => Fragment.not_apart hnwB hF.noWrap hb hfr (hF.stackOffLive _ hlive0),
       fun hs => Fragment.not_apart hnwB hnwS hb hs hoff.2⟩
 
-/-- **A byte the pool reads at the start is none of the runtime's along the fragment**, after code that dispatches:
-not what it owned at the start, nor a scratch's line (`SharedApart`), nor a scratch's cell (`PoolReady`). -/
+/-- **The bytes of `SharedApart` at the start are none of the runtime's along the fragment.** -/
+theorem shared_not_own (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    {σ : RtState} {d : MachineData} (hrt : Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d) {q : BitVec 64}
+    (hq : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) : ¬ σ.own q := fun ho => by
+  obtain ⟨-, ho0, -, hin⟩ := h.2.2.1.sharedApart.2.2.2.1 q hq
+  rcases hrt.2.2.2.1 q ho with (h0 | h0) | h0
+  · exact ho0 h0
+  · obtain ⟨r, hr, hin'⟩ := blocks_regions h0
+    exact hin ⟨r, List.mem_append_left _ hr, hin'⟩
+  · have := shared_mapped h hq
+    unfold Unm at h0
+    rw [Option.isNone_iff_eq_none.mp h0] at this
+    cases this
+
+/-- **A byte the pool reads at the start, or its threads may write, is none of the runtime's along the fragment**, after
+code that dispatches: not what it owned at the start, nor a scratch's line (`SharedApart`), nor a scratch's cell
+(`PoolReady`). -/
 theorem poolReads_not_own (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d) (hD : DispatchRt rt σ0 σ pool wp cell T sc fr lines m0 d)
-    {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) : ¬ σ.own q := fun ho => by
-  rcases PoolReads.cases hq with hs | ⟨i, hi, hc⟩
-  · obtain ⟨-, ho0, -, hin⟩ := h.2.2.1.2.2.2.2.1.2.2.2 q hs
-    rcases hrt.2.2.2.1 q ho with (h0 | h0) | h0
-    · exact ho0 h0
-    · obtain ⟨r, hr, hin'⟩ := blocks_regions h0
-      exact hin ⟨r, List.mem_append_left _ hr, hin'⟩
-    · have := PoolReady.reads_mapped h.2.2.2.2.1 hq
-      unfold Unm at h0
-      rw [Option.isNone_iff_eq_none.mp h0] at this
-      cases this
-  · exact ((hD.2.2.1.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
+    {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) :
+    ¬ σ.own q := by
+  rcases hq with (hs | ⟨i, hi, hc⟩) | hl
+  · exact shared_not_own h hrt (.inl hs)
+  · exact ((hD.2.2.1.1.2.2.2.1 i hi).2.2.2.1 q hc).1
+  · exact shared_not_own h hrt (shared_of_pool (.inr hl))
 end
 
 section
@@ -164,7 +173,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
       (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, -⟩ := hlf
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
     -, -, -, -, -, -, -, -, -, hsp, -, -⟩ := id h
   have hreg := ood_regs h
   have hcc : cap = cap0 :=
@@ -397,15 +406,13 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
   -- the runtime and the pool: the call is one that dispatches, freeing the old block
-  have hpr0 := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hready hsp hq
   have hD2 : DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
       st1.data st2.data := by
     refine DispatchRt.of_rtPost hpost hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
-      (fun q hq ⟨r, hr, hin⟩ => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
+      (fun q hq ⟨r, hr, hin⟩ => ?_) (fun i h0' hi hb => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
       (fun b hb hnb q hq => ?_) (fun q hq => ?_)
-    · have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := hq.imp_left (Or.imp_left (hD.2.2.2.1 q))
-      have ho := hpr0 q hq0
+    · have hq0 := poolReads_back hD hq
+      have ho := reads_late_off h hq0
       rcases hw' with hw' | hw' | hw' | ⟨r, hr, hin⟩
       · exact poolReads_not_own h hrt hD hq0 hw'
       · exact ho.2.1 (Fragment.callee_scratchRet hstk hSr hrsp
@@ -439,10 +446,26 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
           by have := ProverAsm.Transcript.X64Tier.inRange_add buf hc0; rwa [BitVec.add_zero] at this⟩
       · exact absurd hr List.not_mem_nil
     · rw [hob r hr] at hin
-      rcases hq with hq | ⟨i, hi, hq⟩
-      · exact (hpr0 q (.inl (.inl (hD.2.2.2.1 q hq)))).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
+      rcases hq with hq | ⟨i, hi, hq | hq⟩
+      · exact (reads_late_off h (poolReads_back hD (.inl (.inl hq)))).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
       · exact hsp q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
           ⟨_, List.mem_append_left _ hbufM, hin⟩
+      · -- a thread's words are the pool's threads'
+        have hsh : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q := by
+          rcases hq with hq | ⟨hi0, hq⟩
+          · exact .inr (.inl ⟨i, hi, .inr hq⟩)
+          · exact .inr (.inr ⟨by omega, .inl (.inl ⟨i, hi0, hi, .inr hq⟩)⟩)
+        exact (hF.sharedApart.2.2.2.1 q hsh).2.2.2
+          ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hbufM)), hin⟩
+    · -- the old block is no thread's record: the record is off the arguments
+      have he := Prod.mk.inj (hob _ hb)
+      have hin : InRange (σ.thr i) threadBytes (σ.thr i) := inRange_self (by decide)
+      refine (reads_late_off h (.inr ⟨by omega, lateMem_threads hD.2.2.2.2.2.2.2
+        (.inl (.inl ⟨i, h0', hi, .inl hin⟩))⟩)).2.2 ⟨(buf, cap), List.mem_append_left _ hbufM, ?_⟩
+      show InRange buf cap (σ.thr i)
+      rw [he.1, he.2] at hin
+      rw [he.1]
+      exact hin
     · have hbn : b ∈ h'.block 1 := ((hswap b).mp hb).resolve_left fun h => hnb h.1
       rcases hmoved with heq | hh
       · exact .inr (.inr ⟨b, by rw [heq] at hbn; exact hbn, hq⟩)
@@ -454,7 +477,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       · exact absurd hq (hvno q ⟨_, List.mem_singleton_self _, h1⟩)
       · exact .inr (.inr h1)
   have hDall : DispatchRt rt σ0 σ' pool wp cell T sc [(buf, cap)] lines m0 st2.data :=
-    (hD.trans_live hD2 (hk) fun b hb hns hnf => (hswap b).mpr (.inl ⟨hD.2.1 b hb hns List.not_mem_nil,
+    (hD.trans_live hD2 (Kept.off hk) fun b hb hns hnf => (hswap b).mpr (.inl ⟨hD.2.1 b hb hns List.not_mem_nil,
       fun h => hnf (List.mem_append_right _ h)⟩)).freed_mono fun b hb => by
         rw [List.nil_append] at hb
         rw [hob b hb]
@@ -531,7 +554,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   · -- no byte of the new block is one the pool read at the start
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
     have hbufOff : ¬ InRange buf cap (h'.ptr + BitVec.ofNat 64 i) := fun hin =>
-      (hpr0 _ hr).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
+      (reads_late_off h hr).2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
     rcases hmoved with heq | hh
     · have hm' : (h'.ptr, 1 * h'.cap.toNat) ∈ (heap0 buf cap p).proof.block 1 := by
         rw [← heq, hpvb]; exact List.mem_singleton_self _
@@ -543,7 +566,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · rcases ((hh _ (by rw [hpvb]; exact List.mem_singleton_self _)).2.2 i (by simp only; omega)).1 with
         ho | hn | ⟨r, hr', hin⟩
       · exact poolReads_not_own h hrt hD hr ho
-      · have := PoolReady.reads_mapped hready hr
+      · have := hr.elim (PoolReady.reads_mapped h.2.2.2.2.1) fun hl => (pool_facts h (.inr hl)).1
         rw [Option.isNone_iff_eq_none.mp (ProverAsm.Transcript.X64Tier.none_of_kept hk hn)] at this
         cases this
       · rw [hob r hr'] at hin
@@ -606,8 +629,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- **A frame word no cut's write reaches** (`o + 8` off region 0's dirty ranges `dirty`): as at the start
 (`frameWord`), at a cut of the fragment whose region 0 is the frame. -/
 theorem load_frameWord {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} {rs : List (BitVec 64 × Nat)}
-    (hF : FragmentFrame σ0 pool wp cell T sc S 2888 rs m0)
+    {g : Nat → BitVec 64} {st : MachineState} {rs ix : List (BitVec 64 × Nat)}
+    (hF : FragmentFrame σ0 pool wp cell T sc S 2888 rs m0 ix)
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) H c P g st) (hrs : c.rs = rsF)
     (hH : ∀ g a, ¬ H g a) {o : Nat} (ho : o + 8 ≤ 2888)
     (hdir : c.dirty.all (fun q => q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 16 ≤ q.2.1))) = true) :

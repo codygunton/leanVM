@@ -637,11 +637,12 @@ and the regions `rs`: the bytes a dispatch reads are below `0x6500` and outside 
 constants' page), the runtime's GOT slots from `0x91000`, the stack above `0x6500`, the regions above `0x6500` or in
 that page. -/
 theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List (BitVec 64 × Nat))
+    {ix : List (BitVec 64 × Nat)}
     (hst : 0x6500 ≤ (rspOf m - BitVec.ofNat 64 S).toNat ∧
       (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64)
     (hrs : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (r.1.toNat + r.2 ≤ 2 ^ 64 ∧
       (0x6500 ≤ r.1.toNat ∨ (0x3900 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x4000)))) :
-    SharedApart σE S 0x4000 0x5000 1 0x6000 scr rs m := by
+    SharedApart σE S 0x4000 0x5000 1 0x6000 scr rs m ix := by
   rw [SharedApart, hd]
   have hpc : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
   have hpool : ∀ q, PoolMem 0x4000 0x5000 1 dmE q → InRange 0x4000 640 q ∨ InRange 0x5000 24 q := by
@@ -680,10 +681,10 @@ theorem poolMemE_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dmE q) : InRegi
 
 /-- **The pool's memory and the statics are safe**, at `m` with no stack, from the regions `rs`: their regions,
 below the GOT, apart from the stack's return address, the scratch and `rs`. -/
-theorem sharedApartRegionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dmE)
+theorem sharedApartRegionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (hd : m.dmem = dmE)
     (hst : RegionsApart (poolLay ++ staticE) [(rspOf m - BitVec.ofNat 64 0, 0 + 8)])
     (hrs : RegionsApart (poolLay ++ staticE) (scr.regions 1 ++ rs)) :
-    SharedApart σE 0 0x4000 0x5000 1 0x6000 scr rs m := by
+    SharedApart σE 0 0x4000 0x5000 1 0x6000 scr rs m ix := by
   have hp : ∀ q, PoolMem 0x4000 0x5000 1 m.dmem q → InRegions poolLay q := fun q h ↦ poolMemE_in (hd ▸ h)
   have hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions staticE q :=

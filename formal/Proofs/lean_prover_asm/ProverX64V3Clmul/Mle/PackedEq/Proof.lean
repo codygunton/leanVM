@@ -57,7 +57,7 @@ theorem Frame.of_noGift {S : Nat} (h : RtPost rt S σ σ' G m m') (hn : NoGift �
       · exact .inr (.inl (.inl h'))
       · exact .inr (.inl (.inr h'))
       · exact .inr (.inr (.inr h'))),
-    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got⟩
+    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got, h.threads⟩
 
 /-- **A `Frame`'s writes moved to its gifts**: a byte the run writes may be counted among the bytes
 it gives, which the runtime may own after. -/

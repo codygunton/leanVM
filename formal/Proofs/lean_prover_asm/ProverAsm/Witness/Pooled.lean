@@ -66,7 +66,8 @@ open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll_keep holdsAt_
   mapped_cell wordOf_at wordOf_base mapped_inRange usizeAt_of length_nttEvals_one vtEnts vtLay vtEnts_lay
   vtEnts_len vtablesAt_ents vtablesAt_sub rt σ sponge spongeBytes spongeBytes_state length_spongeBytes frameO
   length_frameO rbpO r13O w z zs ks nttP nttEv nttTb sc scr rspTw rspRl rspTr rspRo rspC rspO rspSt rspM frobW
-  frobW_eq length_frobW rcW rcW_eq length_rcW vtHeads vtHeadLay vtHeads_lay vtHeads_len mHdr mUnits)
+  frobW_eq length_frobW rcW rcW_eq length_rcW vtHeads vtHeadLay vtHeads_lay vtHeads_len mHdr mUnits
+  tls_word cellsGot_one workerMem_one sharedApart_regions)
 
 set_option maxRecDepth 100000
 
@@ -400,44 +401,6 @@ theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAd
   simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hgl] at hr
   omega
 
-/-- **The pool at a dispatch** on one worker: the `Pool` at `0x4000`, the worker at `0x5000` not started (its
-`Once` word not `0`), a runtime that owns nothing, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at
-`0x6000`, `GLOBAL_PANIC_COUNT` and the GOT slots (the 13 words from `g`) below the pool or above the worker,
-`IN_TASK` above the worker. -/
-theorem poolPre_one [Kraken.Labels] {d : DataMem} {σ : RtState} {it : BitVec 64} {g : Nat}
-    (hpool : PoolAt 0x4000 0x5000 1 d) (honce : ¬ WordAt d (onceAddr 0x5000 0) 4 0) (hown : ∀ q, ¬ σ.own q)
-    (htopo : addrOf topologyLabel = (0x2000 : BitVec 64)) (hpl : addrOf poolLabel = (0x3000 : BitVec 64))
-    (hpanic : (addrOf globalPanicCountLabel).toNat + 8 ≤ 0x4000 ∨
-      0x5018 ≤ (addrOf globalPanicCountLabel).toNat ∧ (addrOf globalPanicCountLabel).toNat + 8 ≤ 2 ^ 64)
-    (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
-    (hgw : g + 104 ≤ 0x4000 ∨ 0x5018 ≤ g ∧ g + 104 ≤ 2 ^ 64) (hit : 0x5018 ≤ it.toNat) :
-    PoolPre 0x4000 0x5000 1 it 0x6000 σ d := by
-  have hmem : ∀ q, PoolMem 0x4000 0x5000 1 d q → 0x4000 ≤ q.toNat ∧ q.toNat < 0x5018 := by
-    rintro q ⟨-, hq | hq | ⟨i, hi, hz, -⟩⟩
-    · simp only [InRange, poolBytes] at hq
-      bv_omega
-    · simp only [InRange, workerBytes] at hq
-      bv_omega
-    · obtain rfl : i = 0 := by omega
-      exact absurd hz honce
-  have off : ∀ q, (q.toNat < 0x4000 ∨ 0x5018 ≤ q.toNat) → ¬ PoolMem 0x4000 0x5000 1 d q := fun q h hq ↦ by
-    have := hmem q hq
-    omega
-  refine ⟨hpool, by unfold Apart poolBytes workerBytes; decide, fun q hq ↦ ⟨fun hs ↦ ?_, fun hs ↦ ?_⟩,
-    off it (.inr hit), fun i hi ↦ off _ (.inr (by bv_omega)), fun q _ ↦ hown q, fun l hl i hi ↦ off _ ?_,
-    fun i hi h0 ↦ absurd (by obtain rfl : i = 0 := (by omega); exact h0) honce⟩
-  · refine off q ?_ hq
-    unfold DispatchStatics at hs
-    rw [htopo, hpl] at hs
-    rcases hs with hs | hs | hs <;> simp only [InRange, topoBytes, poolStaticBytes] at hs <;> bv_omega
-  · refine off q ?_ hq
-    simp only [InRange] at hs
-    bv_omega
-  · have := runtimeSyms_idxOf_lt l hl
-    have hgl := toNat_gotAddr hg (by omega) hl
-    simp only [BitVec.toNat_add, BitVec.toNat_ofNat, hgl]
-    omega
-
 /-- The 12 words from `g` of a region at `g` whose bytes give `v` in each word. -/
 theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (BitVec.ofNat 64 g) bs)
     (hl : 104 ≤ bs.length) (hv : ∀ j < 13, ((List.range 8).map fun i ↦ (bs.getD (8 * j + i) 0).toNat * 256 ^ i).sum = v) :
@@ -538,7 +501,7 @@ theorem vtablesAt_ood : VtablesAt dm (mleEvalVtables ++ fillEqVtables) :=
     simp only [vtC, List.mem_append] at h ⊢; tauto
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m 0) (h : StackOk m 0) : RtPre rt 0 σ m :=
-  ⟨h, trivial,
+  ⟨h, ProverAsm.Runtime.Witness.one_inv,
     ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ by
       simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl
@@ -610,60 +573,45 @@ theorem scratchAt_dm : ScratchAt dm (scratchCell sc 0) (0x40, 0) := by
       · exact mapped_of (hold 20 (by decide)) 8 (by decide),
     noWrap_of (by decide)⟩
 
+/-- The one worker's `WORKER_ID` word is at `0x6000`. -/
+theorem workerCell : scr.tbs 0 + addrOf workerIdDtpoffLabel = (0x6000 : BitVec 64) := by decide
+
 /-- The one worker's scratch. -/
 theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
-
-/-- The worker's `SCRATCH` cell is apart from the GOT slots. -/
-theorem cellsGot : CellsGot 1 scr.tbs scr.off := by
-  intro i hi
-  obtain rfl : i = 0 := by omega
-  exact gotApart_at gotAddr_dm (by decide) (by decide) (.inl (by decide))
+    fun _ _ ↦ ⟨fun h ↦ h,
+      fun h ↦ absurd h (Nat.not_lt_zero _)⟩, rfl,
+    tls_word (c := sc) workerCell (by decide) (fun _ h ↦ h) (mapped_of (hold 7 (by decide)) 8 (by decide)) (fun p h1 h2 ↦ regionsApart_of [(0x6000, 8)] [(sc, scratchCellBytes)] (by decide) p
+        ⟨_, List.mem_singleton_self _, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩)
+      fun p hp b hb h ↦ regionsApart_of [(sc, scratchCellBytes), (0x6000, 8)] σ.live (by decide) p
+        (hp.elim (fun h ↦ ⟨_, List.mem_cons_self .., h⟩) fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩)
+        ⟨b, hb, h⟩⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, worker `0`;
 `IN_TASK` at `sc + 0x100`, above the worker; `WORKER_ID` at `sc` plus its `@DTPOFF`. -/
 theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
-  have honce : ¬ WordAt dm (onceAddr 0x5000 0) 4 0 := by
-    rintro ⟨-, hz⟩
-    exact absurd ((word 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  have hat : PoolAt 0x4000 0x5000 1 dm := by
-    unfold PoolAt
-    rw [addr_pool]
-    have hp := mapped_of (hold 5 (by decide)) 640 (by decide)
-    have hw := mapped_of (hold 6 (by decide)) 24 (by decide)
-    refine ⟨⟨mapped_of (hold 3 (by decide)) 8 (by decide), (word0 3 (by decide) 8 (by decide)).trans (by decide)⟩,
-      ⟨mapped_of (hold 4 (by decide)) 4 (by decide), (word0 4 (by decide) 4 (by decide)).trans (by decide)⟩,
-      hp, noWrap_of (by decide),
-      ⟨mapped_at (hold 5 (by decide)) 536 5 (by decide), (word 5 (by decide) 536 5 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (hold 5 (by decide)) 544 5 (by decide), (word 5 (by decide) 544 5 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (hold 5 (by decide)) 552 8 (by decide), (word 5 (by decide) 552 8 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (hold 5 (by decide)) 576 8 (by decide), (word 5 (by decide) 576 8 (by decide)).trans (by decide)⟩,
-      ⟨mapped_at (hold 5 (by decide)) 584 8 (by decide), (word 5 (by decide) 584 8 (by decide)).trans (by decide)⟩,
-      hw, noWrap_of (by decide), ?_, ?_⟩
-    · rintro q ⟨-, hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩⟩
-      · exact mapped_inRange hp hq
-      · exact mapped_inRange hw hq
-      · obtain rfl : i = 0 := by omega
-        have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
-        exact absurd this (by decide)
-    · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
-      exact ⟨mapped_at (hold 7 (by decide)) 8 8 (by decide), (word 7 (by decide) 8 8 (by decide)).trans (by decide)⟩
-  obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := id hat
-  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun _ ↦ poolPre_one hat honce (fun _ h ↦ h) addr_topology addr_pool
-    (by rw [addr_panic]; decide) gotAddr_dm (by decide) (by decide), ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide),
-    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
-    by unfold NoWrap; decide, fun _ ↦ ⟨by decide, by decide, fun i hi ho ↦ by
-      obtain rfl : i = 0 := by omega
-      exact absurd ho honce⟩, ProverAsm.Witness.TranscriptTier.mapped_pool hw0 hw1, hpan⟩, cellsGot⟩
+  refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun h ↦ absurd h (by decide), ⟨mapped_of (hold 7 (by decide)) 8 (by decide),
+    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratch, by decide,
+    by unfold NoWrap; decide, fun h ↦ absurd h (by decide), ?_, ?_⟩,
+    cellsGot_one (cell := 0x6000) (c := sc) workerCell (by decide) gotAddr_dm (by decide) (by decide) (by decide) (.inl (by decide)),
+    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 1 (by decide)) 8 (by decide), (word0 1 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 2 (by decide)) 4 (by decide), (word0 2 (by decide) 4 (by decide)).trans (by decide)⟩
+  · rw [addr_pool]
+    intro i hi
+    by_cases h8 : i < 8
+    · exact mapped_of (hold 3 (by decide)) 8 (by decide) i h8
+    · have := (show Mapped dm 0x3008 4 from mapped_of (hold 4 (by decide)) 4 (by decide)) (i - 8)
+        (by unfold poolStaticBytes at hi; omega)
+      rwa [show (0x3008 : BitVec 64) + BitVec.ofNat 64 (i - 8) = 0x3000 + BitVec.ofNat 64 i by bv_omega] at this
+  · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
+    exact ⟨mapped_at (hold 7 (by decide)) 8 8 (by decide), (word 7 (by decide) 8 8 (by decide)).trans (by decide)⟩
 
 /-- The table of `standard(1)`. -/
 theorem nttAt_dm : NttAt dm nttP nttEv nttTb 1 :=
@@ -946,12 +894,7 @@ theorem rodataSafe (rs : List (BitVec 64 × Nat))
   refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
-  rintro ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
-  · simp only [InRange, poolBytes] at hq; bv_omega
-  · simp only [InRange, workerBytes] at hq; bv_omega
-  · obtain rfl : j = 0 := by omega
-    have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
-    exact absurd this (by decide)
+  exact fun h ↦ absurd h.1 (by decide)
 
 /-- The pool's memory (the `Pool` at `0x4000`, its worker at `0x5000`) and the statics a dispatch reads
 (`TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT` at `0x6008`). -/
@@ -965,12 +908,7 @@ def staticsLay (cell gp : BitVec 64) : List (BitVec 64 × Nat) :=
 def staticLay : List (BitVec 64 × Nat) := staticsLay 0x6000 0x6008
 
 theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegions poolLay q := by
-  rcases h with ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
-  · exact ⟨_, List.mem_cons_self .., hq⟩
-  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
-  · obtain rfl : j = 0 := by omega
-    have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
-    exact absurd this (by decide)
+  exact absurd h.1 (by decide)
 
 /-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
 `GLOBAL_PANIC_COUNT` at `gp`, and `WORKER_ID` at `cell`. -/
@@ -1000,42 +938,19 @@ theorem dispatchReads_in {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x60
   h.elim (fun h ↦ inRegions_append_left (poolMem_in h)) fun h ↦
     inRegions_append_right (statics_in addr_topology addr_pool addr_panic h)
 
-/-- **The pool's memory and the statics are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes
-apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `SL` (`TOPOLOGY`'s and `POOL`'s
-not wrapping), apart from each other, none of the runtime's, above the GOT and not wrapping, and apart from the
-stack and the return address, the scratches and `rs`. -/
-theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
-    {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
-    (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
-    (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
-      InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions SL q)
-    (htw : NoWrap (addrOf topologyLabel) topoBytes) (hpw : NoWrap (addrOf poolLabel) poolStaticBytes)
-    (hap : RegionsApart PL SL) (hst : RegionsApart (PL ++ SL) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
-    (hrs : RegionsApart (PL ++ SL) (sc.regions T ++ rs)) (ho : ∀ q, InRegions (PL ++ SL) q → ¬ σ.own q)
-    {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
-    (hgn : g + 104 ≤ 2 ^ 64) (hl : ∀ r ∈ PL ++ SL, g + 104 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64) :
-    SharedApart σ S pool wp T cell sc rs m := by
-  refine ⟨fun q h1 h2 ↦ hap q (hp q h1) (hs q h2), htw, hpw, fun q hq ↦ ?_⟩
-  have hin : InRegions (PL ++ SL) q :=
-    hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)
-  refine ⟨fun h ↦ hst q hin ⟨_, List.mem_singleton_self _, h⟩, ho q hin, ?_, hrs q hin⟩
-  obtain ⟨r, hr, hq'⟩ := hin
-  have hb : g + 104 ≤ q.toNat ∧ q.toNat + 1 ≤ 2 ^ 64 := by
-    obtain ⟨h1, h2⟩ := hl r hr
-    simp only [InRange, BitVec.toNat_sub] at hq'
-    have := r.1.isLt
-    have := q.isLt
-    omega
-  exact gotApart_at hg hb.2 hgn (Or.inl hb.1)
+/-- The memory of the pool's threads is `WORKER_ID`'s word, one of the statics. -/
+theorem workerMem_in {q : BitVec 64} (h : WorkerMem σ 0x5000 1 scr.tbs dm q) : InRegions (poolLay ++ staticLay) q :=
+  inRegions_append_right ⟨(0x6000, 8), by simp [staticLay, staticsLay], workerMem_one workerCell h⟩
 
 /-- **The pool's memory and the statics are safe**, at `m` with `S` bytes of stack, from the regions `rs`:
 their regions apart from the stack and the return address, the scratch and `rs`. -/
-theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
+theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (hd : m.dmem = dm)
     (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
     (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ rs)) :
-    SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m :=
+    SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m ix :=
   sharedApart_regions poolLay staticLay (fun _ h ↦ poolMem_in (hd ▸ h))
-    (fun _ ↦ statics_in addr_topology addr_pool addr_panic)
+    (fun _ ↦ statics_in addr_topology addr_pool addr_panic) (fun _ h ↦ workerMem_in (hd ▸ h))
+    (fun h ↦ absurd h (by decide)) (fun h ↦ absurd h (by decide))
     (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
     (regionsApart_of _ _ (by decide)) hst hrs (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
 
@@ -1069,6 +984,18 @@ theorem mapped_scratchTls : ∀ r ∈ tlsIndexRegions [addrOf scratchTlsIndexLab
   simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
   subst hr
   exact scratchTls_m.1
+
+/-- **`SCRATCH`'s `tls_index` is sound at `m`** over `dm`, for a call that writes the regions `rs`: off the stack and
+apart from `rs` by hypothesis. -/
+theorem scratchIndexPre_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
+    (hst : OffStack m S (addrOf scratchTlsIndexLabel) 16)
+    (hrs : RegionsApart (tlsIndexRegions [addrOf scratchTlsIndexLabel]) rs) :
+    ScratchIndexPre S σ 1 0x4000 0x5000 0x6000 scr rs m := by
+  unfold ScratchIndexPre
+  rw [hd]
+  exact ⟨scratchTls_m, rodataSafe _ (by decide) mapped_scratchTls, hst, scratchPre _ (by decide), hrs,
+    fun q hq ↦ regionsApart_of (poolLay ++ staticLay) _ (by decide) q (hq.elim dispatchReads_in workerMem_in),
+    scratchDtpoff_scr, cxaLinked⟩
 
 /-- The `tls_index`'s region is data memory. -/
 theorem mapped_tls : ∀ r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel], Mapped dm r.1 r.2 := by
@@ -1114,6 +1041,9 @@ theorem mapped_tls₂ :
 /-- The vtables `transform`'s dispatches publish are data memory. -/
 theorem mapped_vt_transform : ∀ r ∈ vtableRegions (dispatchVtables transformVtables), Mapped dm r.1 r.2 :=
   mapped_vt_ood transformVtables fun _ h ↦ by simp only [vtC, List.mem_append] at h ⊢; tauto
+
+theorem mapped_vt_rows : ∀ r ∈ vtableRegions (dispatchVtables rowsVtables), Mapped dm r.1 r.2 :=
+  mapped_vt_ood rowsVtables fun _ h ↦ by simp only [vtC, List.mem_append] at h ⊢; tauto
 
 /-- **What a dispatch inlined in the call's code needs**, at `m` over `dm` with no stack: the vtables `vs` (of
 `vtC`) and the `tls_index` data memory and none of the runtime's or the pool's, the scratch off the stack, the
@@ -1283,7 +1213,7 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     (hstack : ∀ p, scratchRet sTr 0 p → ¬ J p) (hwrites : ∀ p, InRegions (transformWrites sTr aTr scr) p → ¬ J p)
     (hfits : ∀ i < aTr.windowRows / 2 ^ aTr.blockLog 1,
       j.Fits (aTr.blockLog 1) (aTr.firstRow + i * 2 ^ aTr.blockLog 1) (2 ^ aTr.blockLog 1 * aTr.numNtts) dm)
-    (hshared : ∀ p, DispatchReads 0x4000 0x5000 1 0x6000 dm p → ¬ J p)
+    (hshared : ∀ p, DispatchReads 0x4000 0x5000 1 0x6000 dm p ∨ WorkerMem σ 0x5000 1 scr.tbs dm p → ¬ J p)
     (hadm : SinkAdmissible exe rt Ss aTr.sink j aTr.firstRow (aTr.blockLog 1)
       (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) σ 1 scr 0x6000
       (aTr.blockEff j (aTr.blockLog 1)) j.Same
@@ -1323,8 +1253,10 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     inlineDispatchPre sTr rfl _ mapped_vt_transform (by decide)
       (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
     scratchTls_m, scratchDtpoff_scr, cxaLinked,
-    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, hshared,
-    by rw [aTr_regions]; exact hadm, hreads, hheap, hign, stackOffLive_of (by decide), hjmap, hwh, hpool, hfresh,
+    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_,
+    fun p h ↦ hshared p (h.imp_right fun h ↦ h.resolve_right fun h ↦ absurd h.1 (by decide)),
+    by rw [aTr_regions]; exact hadm, hreads, hheap, hign, stackOffLive_of (by decide), hjmap, hwh,
+    fun b hb p hp h ↦ h.elim (hpool b hb p hp) fun h ↦ absurd h.1 (by decide), hfresh,
     by decide⟩
   · rw [aTr_regions]; exact regionsRo_of _ _ _ _ (by decide) (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
@@ -1354,7 +1286,7 @@ theorem transform_pre :
       simp only [jobHeap, List.mem_singleton] at hb; subst hb
       exact not_jobBytes (regionsApart_of poolLay _ (by decide)) (poolMem_in hpm) hp)
     fun _ h ↦ h
-  · exact not_jobBytes (regionsApart_of (poolLay ++ staticLay) _ (by decide)) (dispatchReads_in hp)
+  · exact not_jobBytes (regionsApart_of (poolLay ++ staticLay) _ (by decide)) (hp.elim dispatchReads_in workerMem_in)
   · exact fun h ↦ not_jobBytes (regionsApart_of _ _ (by decide)) h (by unfold jobBytes InRange; decide)
   · rintro ⟨i, hi, hin⟩
     obtain rfl : i = 0 := by omega
@@ -1407,8 +1339,11 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
     by decide, by decide, by decide, mapped_of (hold 39 (by decide)) 24 (by decide),
     mapped_at (hold 38 (by decide)) 8 8 (by decide), ht,
-    vtablesAt_rows, rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic), ?_, ?_, ?_,
-    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_⟩
+    vtablesAt_rows, rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic), ?_, ?_,
+    inlineDispatchPre sRo rfl _ mapped_vt_rows (by decide)
+      (stackOk0 sRo 38 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide), ?_,
+    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_,
+    scratchIndexPre_of _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) ?_⟩
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
@@ -1416,6 +1351,7 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
   · rw [rowsRegions_ro]; exact scratchPre _ (by decide)
   · rw [rowsRegions_ro]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+  · rw [rowsRegions_ro]; exact regionsApart_of _ _ (by decide)
   · rw [rowsRegions_ro]; exact regionsApart_of _ _ (by decide)
 
 /-! ## `commit_keeping` -/
@@ -1428,7 +1364,7 @@ def locC : CommitLoc :=
 /-- An enclosing frame of `size` bytes in the region at entry `i` of the memory, above the GOT slots: its
 bytes and the 8 below them none of the runtime's and in no scratch; the pool's memory and the statics apart from
 the stack, the frame and the regions `rs` (`sharedApart_of`). -/
-theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat)
+theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (m : MachineData) (i : Nat)
     (hi : i < ents.length) (hr : rspOf m = ents[i].1) (hd : m.dmem = dm) (hl : size ≤ ents[i].2.2.length)
     (h8 : 8 ≤ (rspOf m).toNat) (hno : (rspOf m).toNat + size ≤ 2 ^ 64)
     (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, size + 8)] (scr.regions 1))
@@ -1437,7 +1373,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
     (hgot : 104 + 8 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + size ≤ 2 ^ 64)
     (hstk : StackOk m 0) (hss : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2)
     (hlv : StackOffLive σ (rspOf m - BitVec.ofNat 64 8) (size + 8)) :
-    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m := by
+    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m ix := by
   refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩,
       sharedApart_of 0 m _ hd hst hrs,
       gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega)),
@@ -1446,7 +1382,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
   · simp only [InRange, off]
     bv_omega
 
-theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat) (hi : i < ents.length)
+theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (m : MachineData) (i : Nat) (hi : i < ents.length)
     (hr : rspOf m = ents[i].1) (hd : m.dmem = dm) (hl : 8 ≤ ents[i].2.2.length) (h8 : 8 ≤ (rspOf m).toNat)
     (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64)
     (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, 16)] (scr.regions 1))
@@ -1455,7 +1391,7 @@ theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat
     (hgot : 104 + 8 ≤ (rspOf m).toNat)
     (hss : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2)
     (hlv : StackOffLive σ (rspOf m - BitVec.ofNat 64 8) (8 + 8)) :
-    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 8 rs m :=
+    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 8 rs m ix :=
   fragmentFrame_of 8 rs m i hi hr hd hl h8 hno hsc hst hrs ⟨hgot, hno⟩ (stackOk0 m i hi hr hd hl hno) hss hlv
 
 /-- A state whose RSP is at `0x81000`, the start of `FROBENIUS`'s 6144 bytes: a mapped region of more than `2888`
