@@ -1,8 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.ProbeLeaves
-public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Walks
-import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.States
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
 
 /-!
 # `Mem::spread` (x86-64): the erase's leaves
@@ -21,6 +22,17 @@ The leaves of the walks that take the found bucket out of the links' table (`wEr
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Execute.MemSpread
+
+set_option Elab.async false
+
+public section
+
+sym_walk wErase := run code (jumpTable code) cuts 83 eraseS
+sym_walk wSet := run code (jumpTable code) cuts 100 setS
+sym_walk wMirror := run code (jumpTable code) cuts 102 mirrorS
+sym_walk wMiss := run code (jumpTable code) cuts 113 missS
+
+end
 
 @[expose] public section
 
@@ -64,18 +76,18 @@ def mirW : List Write :=
 theorem wErase_eq : run code (jumpTable code) cuts 83 eraseS = some
     [⟨[(zDel, true)], wErase.S0, .at 100⟩, ⟨[(zDel, false)], wErase.S1, .at 100⟩] := by
   rw [wErase]
-  heavy_decide
+  decide +kernel
 
 theorem wErase_S0 : bodyOk wErase.S0 = true ∧ wErase.S0.mem = [] ∧
     keepsAll wErase.S0 [.rax, .rbx, .rbp, .rdi, .r8, .r9, .r10, .r11, .r13, .r14] = true ∧
     wErase.S0.reg .rcx = some befPos ∧ wErase.S0.reg .rdx = some delByte := by
-  heavy_decide
+  decide +kernel
 
 theorem wErase_S1 : bodyOk wErase.S1 = true ∧
     wErase.S1.mem = [⟨1, 712, 8, .bin .add .W64 (.load 1 712 8) (.lit 1)⟩] ∧
     keepsAll wErase.S1 [.rax, .rbx, .rbp, .rdi, .r8, .r9, .r10, .r11, .r13, .r14] = true ∧
     wErase.S1.reg .rcx = some befPos ∧ wErase.S1.reg .rdx = some empByte := by
-  heavy_decide
+  decide +kernel
 
 theorem wSet_eq : run code (jumpTable code) cuts 100 setS = some [⟨[], wSet.S0, .at 102⟩] := by
   rw [wSet]
@@ -83,7 +95,7 @@ theorem wSet_eq : run code (jumpTable code) cuts 100 setS = some [⟨[], wSet.S0
 theorem wSet_S0 : bodyOk wSet.S0 = true ∧ wSet.S0.mem = [⟨3, 0, 1, .un .trunc .W8 (.reg .rdx)⟩] ∧
     keepsAll wSet.S0 [.rax, .rbx, .rcx, .rdx, .rbp, .rdi, .r8, .r9, .r10, .r11, .r13, .r14] =
       true := by
-  heavy_decide
+  decide +kernel
 
 theorem wMirror_eq : run code (jumpTable code) cuts 102 mirrorS = some
     [⟨[(capNone, true)], wMirror.S0, .at 113⟩,
@@ -92,16 +104,16 @@ theorem wMirror_eq : run code (jumpTable code) cuts 102 mirrorS = some
      ⟨[(.cmp .eq .W64 (.bin .and .W64 lenI lenI) (.lit 0), false), (capNone, false)], wMirror.S2,
        .at 144⟩] := by
   rw [wMirror]
-  heavy_decide
+  decide +kernel
 
 theorem wMirror_S1 : bodyOk wMirror.S1 = true ∧ wMirror.S1.mem = vecW ++ mirW ∧
     keepsAll wMirror.S1 [.rbp] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wMirror_S2 : bodyOk wMirror.S2 = true ∧ wMirror.S2.mem = vecW ++ mirW ∧
     keepsAll wMirror.S2 [.rbp] = true ∧ wMirror.S2.reg .rbx = some (.bin .shl .W64 lenI (.lit 2)) ∧
     wMirror.S2.reg .r13 = some (.lit 0) := by
-  heavy_decide
+  decide +kernel
 
 theorem wMiss_eq : run code (jumpTable code) cuts 113 missS = some [⟨[], wMiss.S0, .at 215⟩] := by
   rw [wMiss]
@@ -109,7 +121,7 @@ theorem wMiss_eq : run code (jumpTable code) cuts 113 missS = some [⟨[], wMiss
 theorem wMiss_S0 : bodyOk wMiss.S0 = true ∧ keepsAll wMiss.S0 [.rbp] = true ∧
     wMiss.S0.mem = [⟨0, 24, 8, .lit 4⟩, ⟨0, 72, 8, .reg .r14⟩, ⟨0, 8, 8, .lit 0⟩,
       ⟨0, 64, 8, .load 0 64 8⟩] := by
-  heavy_decide
+  decide +kernel
 
 end
 

@@ -5,7 +5,6 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkLeaves
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public meta import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkLeaves
-import ProverAsm.Heavy
 
 /-!
 # `Mem::spread` (x86-64): the conflict's error copied to the result
@@ -15,7 +14,7 @@ word into RCX and its byte `8` into AL, and moves its bytes `9..104` down to the
 `104..200` (`confW`); `wErr` writes RCX, AL and those bytes to the result (`errW`). So the result
 holds the frame's `200..304` as `Mem::conflict` left them (`NewErrAt.of_copy`).
 
-- `errW_reg`, `errW_al`, `errW_copy`, `confW_copy`: the writes' bytes (checked by `heavy_decide`);
+- `errW_reg`, `errW_al`, `errW_copy`, `confW_copy`: the writes' bytes (checked by `decide +kernel`);
 - `Match.load_byte`: a byte a leaf wrote from a load of region `r0`;
 - `NewErrAt.of_copy`: the error at bytes copied.
 -/
@@ -31,20 +30,20 @@ public section
 
 /-- `errW`'s first 8 bytes: RCX's. -/
 theorem errW_reg : (List.range 8).all (fun i ↦ findWrite 3 i errW == some (.reg .rcx, i)) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `errW`'s byte 8: AL. -/
 theorem errW_al : findWrite 3 8 errW = some (.un .trunc .W8 (.reg .rax), 0) := by
-  heavy_decide
+  decide +kernel
 
 /-- `errW`'s bytes `9..104`: the frame's `104..200`. -/
 theorem errW_copy : (List.range 95).all (fun j ↦ copyByteOk (findWrite 3 (9 + j) errW) 104 j) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `confW`'s bytes `104..199` of the frame: its `209..304`. -/
 theorem confW_copy :
     (List.range 95).all (fun j ↦ copyByteOk (findWrite 0 (104 + j) confW) 209 j) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `findWrite` past a write to another region. -/
 theorem findWrite_other {r i : Nat} {w : Write} {ws : List Write} (h : w.r ≠ r) :

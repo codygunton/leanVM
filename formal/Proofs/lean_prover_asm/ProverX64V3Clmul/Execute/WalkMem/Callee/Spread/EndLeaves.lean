@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EraseLeaves
 public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EraseLeaves
-import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.States
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
 
 /-!
 # `Mem::spread` (x86-64): the leaves of the entry, the loop's head, the free and the ends
@@ -23,6 +25,20 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Execute.MemSpread
+
+set_option Elab.async false
+
+public section
+
+sym_walk wEnt := run code (jumpTable code) cuts 0 entS
+sym_walk wNull := run code (jumpTable code) cuts 14 nullS
+sym_walk wAlloc := run code (jumpTable code) cuts 14 allocS
+sym_walk wFree := run code (jumpTable code) cuts 215 freeS
+sym_walk wFreed := run code (jumpTable code) cuts 221 plainS
+sym_walk wHead := run code (jumpTable code) cuts 29 plainS
+sym_walk wOk := run code (jumpTable code) cuts 222 outS
+
+end
 
 @[expose] public section
 
@@ -52,7 +68,7 @@ theorem wEnt_S0 : wEnt.S0.reg .rsp = some (.ptr 0 0) ∧ wEnt.S0.reg .rbx = some
     wEnt.S0.reg .rbp = some (.un .trunc .W32 (.reg .rdx)) ∧ wEnt.S0.reg .rdi = some (.lit 4) ∧
     wEnt.S0.reg .r12 = some (.ptr 1 0) ∧ wEnt.S0.reg .r15 = some (.ptr 2 0) ∧
     frameBelow wEnt.S0.mem 352 = true ∧ pushesOk wEnt.S0.mem = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wNull_eq : run code (jumpTable code) cuts 14 nullS = some
     [⟨[], wNull.S0, .call "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error" 276⟩] := by
@@ -66,7 +82,7 @@ theorem wAlloc_eq : run code (jumpTable code) cuts 14 allocS = some
 
 theorem wAlloc_S1 : bodyOk wAlloc.S1 = true ∧ wAlloc.S1.reg .rax = some (.ptr 3 0) ∧
     wAlloc.S1.reg .rbp = some (.lit 1) ∧ wAlloc.S1.mem = allocW := by
-  heavy_decide
+  decide +kernel
 
 /-- The registers `Mem::spread` pushes, popped from their frame slots. -/
 def popsOk (S : SState) : Bool :=
@@ -76,28 +92,28 @@ def popsOk (S : SState) : Bool :=
 
 theorem wHead_S0 : bodyOk wHead.S0 = true ∧ wHead.S0.mem = [] ∧ keepsAll wHead.S0 [.rbp] = true ∧
     wHead.S0.reg .rax = some (.load 0 16 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem wFree_S0 : bodyOk wFree.S0 = true ∧ wFree.S0.mem = [] ∧ keepsAll wFree.S0 [.rbp] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wFree_S1 : wFree.S1.reg .rsp = some (.ptr 0 0) ∧ wFree.S1.reg .r12 = some (.ptr 1 0) ∧
     wFree.S1.reg .r15 = some (.ptr 2 0) ∧ wFree.S1.reg .rdi = some (.load 0 24 8) ∧
     keepsAll wFree.S1 [.rbp] = true ∧ wFree.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by
-  heavy_decide
+  decide +kernel
 
 theorem wFreed_S0 : bodyOk wFreed.S0 = true ∧ wFreed.S0.mem = [] ∧
     keepsAll wFreed.S0 [.rbp] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wOk_S0 : popsOk wOk.S0 = true ∧ wOk.S0.reg .rsp = some (.ptr 0 360) ∧
     wOk.S0.mem = [⟨3, 0, 8, .lit 18446744073709551615⟩] := by
-  heavy_decide
+  decide +kernel
 
 theorem wOk_S1 : popsOk wOk.S1 = true ∧ wOk.S1.reg .rsp = some (.ptr 0 352) ∧
     wOk.S1.reg .rdi = some (.load 0 40 8) ∧
     wOk.S1.mem = [⟨3, 0, 8, .lit 18446744073709551615⟩] := by
-  heavy_decide
+  decide +kernel
 
 end
 

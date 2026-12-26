@@ -7,8 +7,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64): the walks from the cuts
@@ -47,19 +45,19 @@ theorem ok_entryErr : callOk2 [] [] resErr entry afterErr 3 wEntry.S5 limErr cli
     (entry.dirty ++ limErr ++ climErr).all (covered [] (exOf [] resErr) entry afterErr) = true ∧
     wEntry.S5.reg .rsp = some (.ptr 0 0) ∧ wEntry.S5.reg .rdi = some (.ptr 0 200) ∧
     wEntry.S5.reg .rcx = some (.ptr 0 536) ∧ wEntry.S5.reg .rsi = some (.var 31) ∧
-    wEntry.S5.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by heavy_decide
+    wEntry.S5.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
 
 /-- The value's cell own: to its page, the page pointer's slot a new region. -/
 theorem ok_entryPg : edgeOk2 σPg entry pgOwn 3 wEntry.S4 [] = true ∧
-    entry.dirty.all (covered σPg [] entry pgOwn) = true := by heavy_decide
+    entry.dirty.all (covered σPg [] entry pgOwn) = true := by decide +kernel
 
 /-- The page pointer read: to the cell, a new region. -/
 theorem ok_pgCell : edgeOk2 σCell pgOwn cellOwn 4 wPgOwn.S0 [] = true ∧
-    pgOwn.dirty.all (covered σCell [] pgOwn cellOwn) = true := by heavy_decide
+    pgOwn.dirty.all (covered σCell [] pgOwn cellOwn) = true := by decide +kernel
 
 /-- After `ExecError::new`, to the error exit. -/
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 3 wAfterErr.S0 [] = true ∧
-    afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by heavy_decide
+    afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
 end
 
