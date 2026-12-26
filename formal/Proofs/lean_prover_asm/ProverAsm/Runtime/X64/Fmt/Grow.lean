@@ -379,7 +379,7 @@ theorem entry_step {tr : Steps} [Takes rt tr]
       rw [hrdi] at hH hby hlv hpost
       have hown : ∀ p, σ1.own p → σ0.own p ∨ Unm m0 p ∨ b.In p := fun p hp ↦
         (hpost.2.2.2.2.1 p hp).imp_right fun h ↦ h.imp_left (unm_of_kept hk1)
-      refine .inr ⟨h0, σ1, ⟨hpost.rtAt, hown⟩, fun i hi ↦ ?_, ?_, fun p hp ↦ ?_⟩
+      refine .inr ⟨h0, σ1, ⟨⟨hpost.rtAt, hpost.threads⟩, hown⟩, fun i hi ↦ ?_, ?_, fun p hp ↦ ?_⟩
       · have hi1 : i < min b.cap (reg m0 .rcx).toNat := Nat.lt_min.mpr ⟨by have := hpre.le; omega,
           by have := hpre.len; omega⟩
         show d2.dmem.get? (reg d2 .rax + BitVec.ofNat 64 i) = _
@@ -438,7 +438,7 @@ theorem mal_step {tr : Steps} [Takes rt tr]
       rcases hcase with ⟨h0, -⟩ | ⟨h0, hH, -, hlv⟩
       · exact .inl h0
       rw [hrdi] at hH hlv
-      refine .inr ⟨h0, σ1, ⟨hpost.rtAt, fun p hp ↦ ?_⟩, ?_, ?_, fun p hp ↦ ?_⟩
+      refine .inr ⟨h0, σ1, ⟨⟨hpost.rtAt, hpost.threads⟩, fun p hp ↦ ?_⟩, ?_, ?_, fun p hp ↦ ?_⟩
       · rcases hpost.2.2.2.2.1 p hp with h | h | h
         · exact .inl h
         · exact .inr (.inl (unm_of_kept hk1 h))

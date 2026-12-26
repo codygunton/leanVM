@@ -48,7 +48,7 @@ variable [Host] {k kf : Nat} {rt : Runtime} {S0 S : Nat} {tb cell : BitVec 64} {
 `posix_memalign`'s with 16 bytes less. -/
 theorem rustAlloc_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code k)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 16 ≤ S) : RustAllocSpec rt S := by
-  obtain ⟨-, -, -, -, hmal, -, -, hpm, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, -, hpm, -⟩ := hc
   exact RustAlloc.rust_alloc_spec hp (hmal.up (by omega)) hpm hS
 
 /-! ## `finish_grow` -/
@@ -57,7 +57,7 @@ theorem rustAlloc_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.
 theorem fgCore_of_contracts {size : Nat}
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 80 ≤ S) : FgSpec FinishGrow.fgSym rt S size := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact FinishGrow.fg_spec hpf hmal hre hS
 
 /-- **`leanvm_prover_pin`'s `finish_grow`** from the runtime's contracts. -/
@@ -65,7 +65,7 @@ theorem fgPin_of_contracts {size : Nat}
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow3.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 80 ≤ S) :
     FgSpec GrowOneCopies.pinFgSym rt S size := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact GrowOneCopies.fg_spec_pin hpf hmal hre hS
 
 /-! ## `do_reserve_and_handle` -/
@@ -76,7 +76,7 @@ theorem reserveCore_of_contracts {size align : Nat}
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8)
     (h0 : 0 < align) : ReserveSpecFor coreReserveSym size align true rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact Reserve.reserve_core_spec hp hpf hmal hre hS hsize hdvd h0
 
 /-- **`isa`'s `do_reserve_and_handle`** from the runtime's contracts. -/
@@ -85,7 +85,7 @@ theorem reserveIsa_of_contracts {size align : Nat}
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8)
     (h0 : 0 < align) : ReserveSpecFor Reserve.isaReserveSym size align true rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact Reserve.reserve_isa_spec hp hpf hmal hre hS hsize hdvd h0
 
 /-- **The transcript's `do_reserve_and_handle`** (`fiat_shamir_prover`'s, on `Vec<u8>`) from the
@@ -94,7 +94,7 @@ theorem reserveFs_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runt
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 80 ≤ S) :
     ProverAsm.Statement.TranscriptTier.ReserveSpec rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact ReserveFs.reserve_fs_spec hp hpf hmal hre hS
 
 /-- **`keccak_gkr`'s `do_reserve_and_handle`** (24-byte elements) from the runtime's contracts. -/
@@ -102,7 +102,7 @@ theorem reserveKg_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     ReserveSpecFor ReserveKg.reserveSym 24 8 false rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact ReserveKg.reserve_kg_spec hp hpf hmal hre hS
 
 /-- **`pcs`'s `do_reserve_and_handle` on `Vec<Line>`** (64-byte elements aligned to 64) from the
@@ -111,7 +111,7 @@ theorem reservePcs_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     ReserveSpecFor ReservePcs.reserveSym lineBytes lineBytes true rt S := by
-  obtain ⟨hcpy, -, -, -, -, -, -, hpm, hfree, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, -, -, -, hpm, hfree, -⟩ := hc
   exact ReservePcs.reserve_pcs_spec hp hpf hpm hcpy hfree hS
 
 /-! ## `grow_one` -/
@@ -194,7 +194,7 @@ theorem f192GrowOne_of_contracts
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     GrowOneSpecFor GrowOneCopies.f192GrowOneSym 24 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact FinishGrowPrim.growOne_spec hp hpf hmal hre hS
 
 /-- **`RawVec<(usize, &[usize])>::grow_one`** (`keccak_gkr`) from the runtime's contracts. -/
@@ -202,7 +202,7 @@ theorem kgGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     GrowOneSpecFor GrowOneKg.growOneSym 24 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact GrowOneKg.grow_one_kg_spec hp hpf hmal hre hS
 
 end

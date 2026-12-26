@@ -315,7 +315,7 @@ theorem copy_step {tr : Steps} [Takes rt tr]
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_add (by omega)
   have hlive := (hr1.str.in_live (hdst 0 hn)).1
-  obtain ⟨-, hbnw, -, -, -, -⟩ := hr1.rt.1.2.1.2.2 _ hlive
+  obtain ⟨-, hbnw, -, -, -, -⟩ := hr1.rt.1.1.2.1.2.2 _ hlive
   have h63 := hr1.str.lt
   have hbt : (b.ptr + BitVec.ofNat 64 b0.text.length).toNat = b.ptr.toNat + b0.text.length := by
     unfold NoWrap at hbnw
@@ -332,7 +332,7 @@ theorem copy_step {tr : Steps} [Takes rt tr]
     refine ⟨?_, hWp.rt.1, hr1.df⟩
     unfold MemcpyPre
     simp only [hdi, hsi, hdx]
-    refine ⟨StackOk.down hWp.rt.1 (Nat.zero_le _), fun i hi ↦ (hr1.str.buf_ok hr1.rt.1 (hdst i hi)).1,
+    refine ⟨StackOk.down hWp.rt.1 (Nat.zero_le _), fun i hi ↦ (hr1.str.buf_ok hr1.rt.1.1 (hdst i hi)).1,
       fun i hi ↦ (hrd.2 i hi).1, hdnw, hrd.1, ?_, ?_⟩
     · exact ProverAsm.Bus.X64.LayoutTables.apart_of_pt hn hn fun i hi j hj he ↦
         (hrd.2 j hj).2.2.2 (.inr (he ▸ hdst i hi))

@@ -849,12 +849,9 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) 
         (reg st1.data .rdi + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - 16 := fun i hi => by
       rw [toNat_add_ofNat _ _ (by omega), hout']
       omega
-    have hPre : (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
-        RtPre rt Sp σ0 m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
-          (∀ i < 8, ¬ σ0.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m Sp (out + BitVec.ofNat 64 i)) ∧
-          GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false) st1.data := by
-      refine ⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hn, hm.df.trans hdf⟩
+    have hPre : PosixMemalignPre rt Sp σ0 st1.data ∧ st1.data.df = false := by
+      refine ⟨⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hn⟩, hm.df.trans hdf⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)

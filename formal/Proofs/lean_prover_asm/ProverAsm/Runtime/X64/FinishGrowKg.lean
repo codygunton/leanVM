@@ -852,7 +852,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
     intro st' ⟨hm, hc, hpc⟩
     obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt hpre hS48 hA hreg hm hpc
       (lim := [(0, 0, 48), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p
-      (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
+      (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, RtTail.refl hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
     refine .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
