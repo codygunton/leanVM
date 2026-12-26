@@ -55,7 +55,7 @@ theorem Frame.of_same (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem)
     Frame rt σ σ W (fun _ ↦ False) m m' :=
   ⟨hk, rt.inv_frame σ _ _ h.1 fun p hp ↦ hw p fun h' ↦ hown p h' hp, LiveApart.of_kept h.2.1 hk,
     fun p hp ↦ hw p fun h' ↦ hp (.inr (.inl h')), fun _ hp ↦ .inl hp,
-    GotSlots.of_sameOutside h.2.2 hw hgot⟩
+    GotSlots.of_sameOutside h.2.2 hw hgot, rfl, rfl⟩
 
 omit [Kraken.Labels] in
 /-- `powers`' frame is in its call's stack. -/
@@ -160,7 +160,7 @@ theorem powers_frame {S : Nat} {x : ProverAsm.FieldE.F192} (hpre : PowersPre rt 
           rcases hp with hp | hp | hp
           · exact hfr_got l hl i hi hp
           · exact hout_got l hl i hi hp
-          · exact hpost.2.2.2.2.2.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hp
+          · exact hpost.got.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hp
     have hS1 : ∀ p, scratch m1 S p → scratch m (S + powersFrame) p := fun p hp ↦ by
       have h1 := hst.1
       have e : (rspOf m1).toNat = (rspOf m).toNat - powersFrame := by
