@@ -29,7 +29,8 @@ fillers):
   its label's alignment (`spec.rodataAlign`), and does not wrap around.
 - `x64Low31Check`: where a relocated table holds a relative word (`RelroItem.rel32`), each code function, read-only
   table and relocated table ends below the link-time address `2 ^ 31`.
-- `x64DataAlignCheck`: each static of `spec.dataSecs` at a multiple of its label's alignment (`spec.dataAlign`).
+- `x64DataAlignCheck`: each static of `spec.dataSecs` at an address other than `0`, a multiple of its label's alignment
+  (`spec.dataAlign`).
 - `x64StaticExtCheck`: each word of a static that names a symbol outside the checked sections, of which the spec lists
   the exact words (`X64ElfSpec.staticExtWords`), holds the address that `.symtab` gives the one symbol of that name.
 - `x64ImageBaseCheck`: with `X64ElfSpec.headerAtZero`, the first `PT_LOAD` maps the file's start, its ELF header, at the
@@ -1217,14 +1218,16 @@ def x64Low31Check (spec : X64ElfSpec) (lay : X64ElfLayout) : Except String Unit 
 
 /-! ## The statics' alignment -/
 
-/-- **The check of the statics' alignment**: each static of `spec.dataSecs` at its address in `lay` is at a multiple of
-`spec.dataAlign` of its label, a positive divisor of 4096 (as in `x64RelroPlaceTableOk`); the error names the first that
-is not. -/
+/-- **The check of the statics' addresses**: each static of `spec.dataSecs` at its address in `lay` is off the address
+`0` (a Rust reference to it is not null) and at a multiple of `spec.dataAlign` of its label, a positive divisor of 4096
+(as in `x64RelroPlaceTableOk`); the error names the first that is not. -/
 def x64DataAlignCheck (spec : X64ElfSpec) (lay : X64ElfLayout) : Except String Unit :=
   match (spec.dataSecs.zip lay.dataAddrs).find? fun t =>
-      !(decide (0 < spec.dataAlign t.1.1) && 4096 % spec.dataAlign t.1.1 == 0 && t.2 % spec.dataAlign t.1.1 == 0) with
+      !(decide (0 < t.2) && decide (0 < spec.dataAlign t.1.1) && 4096 % spec.dataAlign t.1.1 == 0 &&
+        t.2 % spec.dataAlign t.1.1 == 0) with
   | none => .ok ()
-  | some ((l, _), a) => .error s!"static `{l}` at {hexNat a} is not {spec.dataAlign l}-byte aligned (a divisor of 4096)"
+  | some ((l, _), a) => .error s!"static `{l}` at {hexNat a}: at the address 0, or not {spec.dataAlign l}-byte \
+      aligned (a divisor of 4096)"
 
 /-! ## The statics' words that name a symbol outside the checked sections: the check -/
 
@@ -1889,6 +1892,19 @@ theorem verifyX64Elf_dataAlign {spec : X64ElfSpec} {elfBytes : ByteArray} {lay :
     have hok := List.find?_eq_none.mp hn t ht
     simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hok
     exact ⟨Nat.dvd_of_mod_eq_zero hok.1.2, hok.2⟩
+  · exact absurd h (by simp)
+
+/-- **Each static of an accepted ELF is off the address `0`**, in the layout. -/
+theorem verifyX64Elf_dataPos {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) {t : (Label × List RelroItem) × Nat}
+    (ht : t ∈ spec.dataSecs.zip lay.dataAddrs) : 0 < t.2 := by
+  have h := (verifyX64Elf_parts hok).2.2.2.2.1
+  unfold x64DataAlignCheck at h
+  split at h
+  · rename_i hn
+    have hok := List.find?_eq_none.mp hn t ht
+    simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, decide_eq_true_eq] at hok
+    exact hok.1.1.1
   · exact absurd h (by simp)
 
 /-- **The sections of an accepted ELF with a relative word end below `2 ^ 31`**, in the layout. -/

@@ -269,16 +269,17 @@ private def dataSpec (n : Nat) : X64ElfSpec :=
   { spec [] with dataSecs := [("s", [.bytes [2, 1, 1, 0]])], dataAlign := fun l => if l = "s" then n else 1 }
 
 /-- The alignment of a static (`x64DataAlignCheck`): one at `0x40004` passes at the alignments 1 and 4, and one at
-`0x40008` at 8; refused at 8 (misaligned), 3 (no divisor of 4096) and 0. On the check itself: `parse` takes no writable
-segment in this file, an `ET_EXEC` without section headers. That an accepted file passes it is
-`verifyX64Elf_dataAlign`. -/
+`0x40008` at 8; refused at 8 (misaligned), 3 (no divisor of 4096) and 0. One at the address `0` is
+refused too. On the check itself: `parse` takes no writable segment in this file, an `ET_EXEC` without section headers.
+That an accepted file passes it is `verifyX64Elf_dataAlign` and `verifyX64Elf_dataPos`. -/
 theorem dataAlign :
     (x64DataAlignCheck (dataSpec 1) { lay [] with dataAddrs := [0x40004] }).isOk = true ∧
     (x64DataAlignCheck (dataSpec 4) { lay [] with dataAddrs := [0x40004] }).isOk = true ∧
     (x64DataAlignCheck (dataSpec 8) { lay [] with dataAddrs := [0x40008] }).isOk = true ∧
     (x64DataAlignCheck (dataSpec 8) { lay [] with dataAddrs := [0x40004] }).isOk = false ∧
     (x64DataAlignCheck (dataSpec 3) { lay [] with dataAddrs := [0x40002] }).isOk = false ∧
-    (x64DataAlignCheck (dataSpec 0) { lay [] with dataAddrs := [0x40004] }).isOk = false := by
+    (x64DataAlignCheck (dataSpec 0) { lay [] with dataAddrs := [0x40004] }).isOk = false ∧
+    (x64DataAlignCheck (dataSpec 1) { lay [] with dataAddrs := [0] }).isOk = false := by
   decide +kernel
 
 /-- A table past its segment's end, a table that wraps, and a writable segment are rejected. -/

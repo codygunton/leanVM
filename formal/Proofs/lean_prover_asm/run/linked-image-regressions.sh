@@ -192,7 +192,7 @@ open(dst, 'w').write('\n'.join(lines))
 EOF
 ASM=$work/misaligned.s "$here/link-prover.sh" "$work/misaligned.elf"
 refused misaligned check-linked-elf-prover-x64 "static \`$key\`"
-refused misaligned check-linked-elf-prover-x64 "is not 8-byte aligned"
+refused misaligned check-linked-elf-prover-x64 "not 8-byte aligned"
 
 # `open64` defined in the program itself: the loader fills no slot for it.
 echo 'int open64(const char *p, int f, ...) { (void)p; (void)f; return -1; }' >"$work/open64.c"
