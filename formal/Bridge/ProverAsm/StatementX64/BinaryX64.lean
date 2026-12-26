@@ -178,11 +178,11 @@ label bound against the same ELF and layout by lane A's executable checks) and t
 the trusted assumption about that runtime (`TCB-runtime.md`). With `X = []` the runtime's labels are
 unresolved; that the premises can be met on the linked host is NOT ESTABLISHED (F1 may refute them).
 
-Three conjuncts are about the stops, and only about those whose label an ingested function defines
-(`proverFunctions`): `X` may put any other label at any address where it fits, so for those the claim would be
-false. (S) `raw_vec::handle_error`'s address is no other ingested stop entry's; (S*) no ingested function's
-entry other than a stop entry is at an ingested stop entry's address; (R) each environmental site whose return
-label an ingested function defines is the call directive of the placed code that pushes `label! ret − back`, one
+Three conjuncts are about the stops, and only about those that an ingested function defines (`proverFunctions`):
+`X` may put any other label at any address where it fits, so for those the claim would be false. (S)
+`raw_vec::handle_error`'s address is no other ingested stop entry's; (S*) no ingested function's entry other
+than a stop entry is at an ingested stop entry's address; (R) each environmental site but `.LStdioEprint_15`,
+the three in ingested functions, is the call directive of the placed code that pushes `label! ret − back`, one
 step from it reaching the site's entry (decision 14 (c)). Of the other stop entries (`abort`, `_Unwind_Resume`
 and most panic entries) this theorem says NOTHING: that no other callable, and no directive of another section,
 is at their addresses is a condition on the runtime, `StopsApart` in `LinkedRuntimeInstance`. The site in
@@ -209,7 +209,7 @@ def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
     (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, s ∈ proverFunctions.map (·.1) →
       ∀ f ∈ proverFunctions, f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries →
         Kraken.label! f.1 ≠ Kraken.label! s) ∧
-    (∀ s ∈ envSites, (∃ f ∈ proverFunctions, (.label s.ret : Directive) ∈ f.2) → ∃ k,
+    (∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" → ∃ k,
       Host.prog[k]? = some (.instr (.regular .W64 .W64
         (.call (.rel (.sub (.label s.entry) .after_current_instruction))))) ∧
       Host.addrOf (k + 1) = Kraken.label! s.ret - Int64.ofNat s.back ∧
@@ -405,8 +405,8 @@ its class:
 The GOT symbols (34, `proverGotSyms`): the twelve of `runtimeSyms` (contracts trusted, `RuntimeOk`;
 `__cxa_thread_atexit_impl`'s slot read by the `Register` cut, `cmpq $0` and `jmpq *`) and `proverGotStdSyms`
 (twenty-two, behaviour UNVERIFIED). Two counts, kept apart: the INGESTED GOT reads, through the slots of
-`proverGotSyms` (checked by `extGotSyms`, their content the loader row): on the F2 line, with 27 of them, 2975 GOT-indirect instructions in
-DecoderExt3's census of the 653 functions, plus the `Register` cut's two; the census on the 654-function
+`proverGotSyms` (checked by `extGotSyms`, their content the loader row): on the F2 line, with 27 of them, 2975
+GOT-indirect instructions in DecoderExt3's census of the 653 functions, plus the `Register` cut's two; the census on the 654-function
 layout is OWED; versus the loader slots the CONTRACTS need, those of `GotSlots` over the 13 `runtimeSyms`
 (twelve in `proverGotSyms`, and `__tls_get_addr`, model-only). The other instructions of the ingested code that name an `allowExt` label
 (2455 on the link c6576248…) are all `lea` address constants: the 83 of named functions (function pointers,

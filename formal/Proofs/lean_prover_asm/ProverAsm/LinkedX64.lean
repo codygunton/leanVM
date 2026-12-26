@@ -6,7 +6,7 @@ import Elf.X64.Linear
 import Elf.X64.Ud2Size
 import Elf.X64.Sym.Cfg.Step1
 import ProverAsm.LinkedLoader
-import ProverAsm.Runtime.TlsAccess
+import all ProverAsm.Runtime.TlsAccess
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
@@ -51,57 +51,107 @@ def okBefore (p2 p1 : Option Directive) (s : EnvSite) : Bool :=
   if s.back = 0 then p1.bind callLabel? == some s.entry
   else decide (s.back = 2) && (p1.map isUd2 == some true && p2.bind callLabel? == some s.entry)
 
-/-- `okBefore` at every return label of a site in the code, of which `p2` and `p1` are the two directives before. -/
-def sitesWalk : Option Directive → Option Directive → List Directive → Bool
-  | _, _, [] => true
-  | p2, p1, .label l :: ds =>
-    envSites.all (fun s ↦ l != s.ret || okBefore p2 p1 s) && sitesWalk p1 (some (.label l)) ds
-  | _, p1, d :: ds => sitesWalk p1 (some d) ds
+/-- The code defines the return label of the site `s`, with `okBefore` of the two directives before it; `p2` and `p1`
+are those before the code. -/
+def siteIn (s : EnvSite) : Option Directive → Option Directive → List Directive → Bool
+  | _, _, [] => false
+  | p2, p1, .label l :: ds => okBefore p2 p1 s && l == s.ret || siteIn s p1 (some (.label l)) ds
+  | _, p1, d :: ds => siteIn s p1 (some d) ds
 
-/-- The function begins with the label of its name and an instruction. -/
-def headOk (f : String × Program) : Bool :=
-  match f.2 with
-  | .label l :: .instr _ :: _ => l == f.1
-  | _ => false
+/-- The label that a program begins with, if an instruction follows it. -/
+def headLabel : Program → Option Label
+  | .label l :: .instr _ :: _ => some l
+  | _ => none
 
-theorem heads_ok : proverFunctions.all headOk = true := by decide +kernel
+/-- Every function of `d` begins with the label of its name and an instruction. -/
+def HeadsOk (d : List (String × Program)) : Prop := d.map (fun f ↦ headLabel f.2) = d.map (fun f ↦ some f.1)
 
-theorem sites_ok : proverFunctions.all (fun f ↦ sitesWalk none none f.2) = true := by decide +kernel
+/-- Each directory's by `rfl`: a check by `decide` compares the names as strings, which takes gigabytes. -/
+theorem heads_ok : ∀ d ∈ proverDirs, HeadsOk d := by
+  intro d hd
+  simp only [proverDirs, List.mem_cons, List.not_mem_nil, or_false] at hd
+  rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact Eq.refl (busFns.map fun f ↦ some f.1)
+  · exact Eq.refl (commitFns.map fun f ↦ some f.1)
+  · exact Eq.refl (executeFns.map fun f ↦ some f.1)
+  · exact Eq.refl (fieldFns.map fun f ↦ some f.1)
+  · exact Eq.refl (isaFns.map fun f ↦ some f.1)
+  · exact Eq.refl (keccakFns.map fun f ↦ some f.1)
+  · exact Eq.refl (keccakGkrFns.map fun f ↦ some f.1)
+  · exact Eq.refl (nttFns.map fun f ↦ some f.1)
+  · exact Eq.refl (poolFns.map fun f ↦ some f.1)
+  · exact Eq.refl (proveFns.map fun f ↦ some f.1)
+  · exact Eq.refl (runtimeFns.map fun f ↦ some f.1)
+  · exact Eq.refl (stdFns.map fun f ↦ some f.1)
+  · exact Eq.refl (transcriptFns.map fun f ↦ some f.1)
+  · exact Eq.refl (verifierFns.map fun f ↦ some f.1)
+  · exact Eq.refl (whirFns.map fun f ↦ some f.1)
+  · exact Eq.refl (witnessFns.map fun f ↦ some f.1)
+
+/-- **The three sites in ingested functions**: all of `envSites` but the one in `std::io::stdio::_eprint`. -/
+theorem sites_ok : ∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" →
+    ∃ f ∈ proverFunctions, siteIn s none none f.2 = true := by
+  have hp : (ProverX64V3Clmul.Pool.ParallelPoolClosure02.entryLabel,
+      ProverX64V3Clmul.Pool.ParallelPoolClosure02.code) ∈ proverFunctions := List.mem_flatten.mpr
+    ⟨poolFns, List.mem_of_getElem? (i := 8) rfl, List.mem_of_getElem? (i := 12) rfl⟩
+  have hr : (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel,
+      ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code) ∈ proverFunctions := List.mem_flatten.mpr
+    ⟨isaFns, List.mem_of_getElem? (i := 4) rfl, List.mem_of_getElem? (i := 25) rfl⟩
+  intro s hs hne
+  simp only [envSites, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl | rfl
+  · exact ⟨_, hp, by decide +kernel⟩
+  · exact ⟨_, hr, by decide +kernel⟩
+  · exact ⟨_, hr, by decide +kernel⟩
+  · exact absurd rfl hne
+
+/-- `handle_error` is ingested, and its code defines no other stop entry's label. -/
+theorem handleError_fn : ∃ f ∈ proverFunctions, f.1 = handleErrorLabel ∧
+    ∀ l ∈ envStopEntries.tail, (.label l : Directive) ∉ f.2 := by
+  have hf : (ProverX64V3Clmul.Isa.RawVecHandleError.entryLabel,
+      ProverX64V3Clmul.Isa.RawVecHandleError.code) ∈ proverFunctions := List.mem_flatten.mpr
+    ⟨isaFns, List.mem_of_getElem? (i := 4) rfl, List.mem_of_getElem? (i := 36) rfl⟩
+  have h : ProverX64V3Clmul.Isa.RawVecHandleError.code.all (fun d ↦
+      match d with | .label l => !envStopEntries.tail.contains l | _ => true) = true := by decide +kernel
+  refine ⟨_, hf, rfl, fun l hl hm ↦ ?_⟩
+  have h := List.all_eq_true.mp h _ hm
+  simp only [Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h
+  exact h hl
 
 theorem head_of {f : String × Program} (hf : f ∈ proverFunctions) :
     ∃ x rest, f.2 = .label f.1 :: .instr x :: rest := by
-  have h := List.all_eq_true.mp heads_ok f hf
-  unfold headOk at h
+  obtain ⟨d, hd, hf⟩ := List.mem_flatten.mp hf
+  have h : headLabel f.2 = some f.1 := List.map_inj_left.mp (heads_ok d hd) f hf
+  unfold headLabel at h
   split at h
   · rename_i l x rest e
-    rw [beq_iff_eq] at h
+    rw [Option.some.injEq] at h
     exact ⟨x, rest, h ▸ e⟩
-  · exact absurd h (by simp)
+  · cases h
 
-theorem sitesWalk_cons {p2 p1 : Option Directive} {d : Directive} {ds : List Directive}
-    (h : sitesWalk p2 p1 (d :: ds) = true) :
-    (∀ s ∈ envSites, d = .label s.ret → okBefore p2 p1 s = true) ∧
-      sitesWalk p1 (some d) ds = true := by
+theorem siteIn_cons {s : EnvSite} {p2 p1 : Option Directive} {d : Directive} {ds : List Directive}
+    (h : siteIn s p2 p1 (d :: ds) = true) :
+    (d = .label s.ret ∧ okBefore p2 p1 s = true) ∨ siteIn s p1 (some d) ds = true := by
   cases d with
   | label l =>
-    simp only [sitesWalk, Bool.and_eq_true] at h
-    refine ⟨fun s hs e ↦ ?_, h.2⟩
-    have := List.all_eq_true.mp h.1 s hs
-    simpa [Kraken.Directive.label.inj e] using this
-  | instr _ | byteArray _ | word _ _ | align _ _ | nop _ | nops _ =>
-    exact ⟨fun _ _ e ↦ by cases e, by simpa only [sitesWalk] using h⟩
+    simp only [siteIn, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    exact h.imp (fun h ↦ ⟨congrArg _ h.2, h.1⟩) id
+  | instr _ | byteArray _ | word _ _ | align _ _ | nop _ | nops _ => exact .inr (by simpa only [siteIn] using h)
 
-theorem sitesWalk_spec : ∀ {ds : List Directive} {p2 p1 : Option Directive}, sitesWalk p2 p1 ds = true →
-    ∀ {r : Nat} {s : EnvSite}, s ∈ envSites → ds[r]? = some (.label s.ret) →
+theorem siteIn_spec {s : EnvSite} : ∀ {ds : List Directive} {p2 p1 : Option Directive}, siteIn s p2 p1 ds = true →
+    ∃ r : Nat, ds[r]? = some (.label s.ret) ∧
       okBefore (match r with | 0 => p2 | 1 => p1 | r + 2 => ds[r]?) (match r with | 0 => p1 | r + 1 => ds[r]?) s = true
-  | [], _, _, _, _, _, _, hr => by simp at hr
-  | d :: ds, p2, p1, h, r, s, hs, hr => by
-    obtain ⟨h0, h1⟩ := sitesWalk_cons h
-    match r with
-    | 0 => exact h0 s hs (by simpa using hr)
-    | 1 => simpa using sitesWalk_spec h1 (r := 0) hs (by simpa using hr)
-    | 2 => simpa using sitesWalk_spec h1 (r := 1) hs (by simpa using hr)
-    | r + 3 => simpa using sitesWalk_spec h1 (r := r + 2) hs (by simpa using hr)
+  | [], _, _, h => by simp [siteIn] at h
+  | d :: ds, p2, p1, h => by
+    rcases siteIn_cons h with ⟨e, h0⟩ | h1
+    · exact ⟨0, by rw [e]; rfl, h0⟩
+    · obtain ⟨r, hr, hb⟩ := siteIn_spec h1
+      refine ⟨r + 1, by simpa using hr, ?_⟩
+      match r, hb with
+      | 0, hb => simpa using hb
+      | 1, hb => simpa using hb
+      | r + 2, hb => simpa using hb
 
 theorem callLabel?_eq {d : Directive} {l : Label} (h : callLabel? d = some l) :
     d = .instr (.regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))) := by
@@ -123,9 +173,9 @@ theorem isUd2_eq {d : Directive} (h : isUd2 d = true) : d = .instr (.regular .W6
 theorem infix_at [Host] {F : List Directive} {k c : Nat} {d : Directive} (hP : Placed F k) (hd : F[c]? = some d) :
     (d :: F.drop (c + 1)).IsInfixAt Host.prog (k + c) := by
   obtain ⟨hc, rfl⟩ := List.getElem?_eq_some_iff.mp hd
-  have h := List.IsPrefix.drop hP.1 c
-  rw [List.drop_drop, List.drop_eq_getElem_cons hc] at h
-  exact h
+  have h : (F.drop c).IsInfixAt F c := ⟨[], List.append_nil _⟩
+  rw [List.drop_eq_getElem_cons hc] at h
+  exact h.trans hP.1 (List.cons_ne_nil _ _)
 
 /-- **`callq l` is one machine step**: the return address pushed, and the machine at `l`. -/
 theorem call_step1 [Host] {k : Nat} {l : Label} {p : Program}
@@ -169,7 +219,9 @@ theorem functions_apart (hX : lay.structuralOkExt proverX64ElfSpec X = true) {f 
   exact structuralOkExt_codeHeads_ne hX (i := i) (j := j) hi hj e e' (x := x) (x' := y)
     (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..)) (e' ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..)) hne
 
-theorem handleError_mem : handleErrorLabel ∈ proverFunctions.map (·.1) := by decide +kernel
+theorem handleError_mem : handleErrorLabel ∈ proverFunctions.map (·.1) := by
+  obtain ⟨f, hf, e, -⟩ := handleError_fn
+  exact List.mem_map.mpr ⟨f, hf, e⟩
 
 theorem tail_ne_handleError : ∀ l ∈ envStopEntries.tail, l ≠ handleErrorLabel := by decide +kernel
 
@@ -186,16 +238,13 @@ def SiteCall [Host] (s : EnvSite) : Prop :=
 /-- **An environmental site in the ingested code**: the call before its return label. -/
 theorem site_call (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
     (hX : lay.structuralOkExt proverX64ElfSpec X = true) {s : EnvSite}
-    (hs : s ∈ envSites) {f : String × Program} (hf : f ∈ proverFunctions)
-    (hl : (.label s.ret : Directive) ∈ f.2) :
+    {f : String × Program} (hf : f ∈ proverFunctions) (hw : siteIn s none none f.2 = true) :
     @SiteCall (mkX64HostExt proverX64ElfSpec lay X hX) s := by
   letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
-  have hw := List.all_eq_true.mp sites_ok f hf
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hf
   obtain ⟨k, hP, -, hud⟩ := verifyX64Elf_ud2SizeExt hok X hX (i := i) hi
   replace hP : Placed proverFunctions[i].2 k := hP
-  obtain ⟨r, hr⟩ := List.mem_iff_getElem?.mp hl
-  have hb := sitesWalk_spec hw hs hr
+  obtain ⟨r, hr, hb⟩ := siteIn_spec hw
   have hret : Kraken.label! s.ret = Host.addrOf (k + r) := hP.label hr
   -- the call at the function's directive `c`, whose next directive is at the site's return address
   suffices h : ∃ c d, proverFunctions[i].2[c]? = some d ∧ callLabel? d = some s.entry ∧
@@ -267,39 +316,11 @@ public theorem linked_of {S Sw frames : Nat} (hth : Theorems S Sw frames) : Link
   · intro s hs hm f hf hn
     obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hm
     exact functions_apart hX hf hg fun h ↦ hn (h ▸ hs)
-  · rintro s hs ⟨f, hf, hl⟩
-    exact site_call hok hX hs hf hl
+  · intro s hs hne
+    obtain ⟨f, hf, hw⟩ := sites_ok s hs hne
+    exact site_call hok hX hf hw
 
 /-! ## What the restriction leaves to the condition on the runtime -/
-
-theorem handleError_labels : ∀ f ∈ proverFunctions, f.1 = handleErrorLabel →
-    ∀ l ∈ envStopEntries.tail, (.label l : Directive) ∉ f.2 := by
-  have h : proverFunctions.all (fun f ↦ f.1 != handleErrorLabel ||
-      f.2.all fun d ↦ match d with | .label l => !envStopEntries.tail.contains l | _ => true) = true := by
-    decide +kernel
-  intro f hf e l hl hm
-  have h := List.all_eq_true.mp h f hf
-  simp only [e, bne_self_eq_false, Bool.false_or] at h
-  have h := List.all_eq_true.mp h _ hm
-  simp only [Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h
-  exact h hl
-
-theorem sites_ingested : ∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" →
-    ∃ f ∈ proverFunctions, (.label s.ret : Directive) ∈ f.2 := by
-  have h : envSites.all (fun s ↦ s.ret == ".LStdioEprint_15" ||
-      proverFunctions.any fun f ↦ f.2.any fun d ↦ match d with | .label l => l == s.ret | _ => false) = true := by
-    decide +kernel
-  intro s hs hne
-  have h := List.all_eq_true.mp h s hs
-  rw [Bool.or_eq_true, beq_iff_eq] at h
-  obtain ⟨f, hf, h⟩ := List.any_eq_true.mp (h.resolve_left hne)
-  obtain ⟨d, hd, h⟩ := List.any_eq_true.mp h
-  refine ⟨f, hf, ?_⟩
-  split at h
-  · rename_i l
-    rw [beq_iff_eq] at h
-    exact h ▸ hd
-  · cases h
 
 /-- **Every listed stop, from the condition on the runtime.** On the host of a `LinkedRuntimeInstance`,
 `LinkedElfTheorems`' three conjuncts about stops hold as they stood before they were restricted to the stops that
@@ -326,7 +347,7 @@ public theorem stops_of_instance {S Sw frames : Nat} (hth : LinkedElfTheorems S 
   obtain ⟨-, -, -, hS, -, hR, -⟩ := hth elfBytes lay hok X hX
   obtain ⟨-, -, hdef, -, -, -, -, -, -, -, hA1, hA2⟩ := h
   refine ⟨fun l hl ↦ ?_, fun s hs f hf hn ↦ hA1 f.1 (List.mem_append_left _ (List.mem_map_of_mem hf)) hn s hs,
-    fun s hs hne ↦ hR s hs (sites_ingested s hs hne)⟩
+    hR⟩
   by_cases hm : l ∈ proverFunctions.map (·.1)
   · exact hS l hl hm
   -- `l` stands in a section other than `handle_error`'s, whose first instruction is at `handle_error`'s address
@@ -340,7 +361,7 @@ public theorem stops_of_instance {S Sw frames : Nat} (hth : LinkedElfTheorems S 
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hlab
   have hlj := hPn.label hj
   have hprogj := hPn.1.getElem?_of hj rfl
-  obtain ⟨f, hf, e⟩ := List.mem_map.mp handleError_mem
+  obtain ⟨f, hf, e, hno⟩ := handleError_fn
   obtain ⟨x, rest, hfe⟩ := head_of hf
   obtain ⟨i, hi, hfi⟩ := List.mem_iff_getElem.mp hf
   obtain ⟨sf, hsf, hsfp⟩ := exists_codeSec hX (i := i) hi
@@ -367,7 +388,7 @@ public theorem stops_of_instance {S Sw frames : Nat} (hth : LinkedElfTheorems S 
   rw [hO] at hlo hhi
   rw [hsfp] at hhi
   -- so `handle_error`'s code defines `l`
-  refine handleError_labels f hf e l hl ?_
+  refine hno l hl ?_
   generalize flatOffsetOf (lay.sortedSectionsExt proverX64ElfSpec X) n + j = q at hprogj hlo hhi
   obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le hlo
   have ht : t < f.2.length := by omega
