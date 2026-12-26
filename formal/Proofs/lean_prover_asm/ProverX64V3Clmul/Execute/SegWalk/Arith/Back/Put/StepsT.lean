@@ -161,7 +161,7 @@ theorem stored_next (hp : Placed code k) (hG : GrowOneSpecFor eventGrowOneSym 32
       rfl
     have hk1 : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hw1 := hm.sameOutside_within hA.wf hlim
-    obtain ⟨σ2', h2', tb2', hh2, hPc, hpost⟩ := stepped_call H (frIn H)
+    obtain ⟨σ2', h2', tb2', hh2, -, hPc, hpost⟩ := stepped_call H (frIn H)
       (Q := fun h ↦ h = h2) ⟨σ2, h2, tb2, hs, rfl⟩ hrsp hdf hown2 hr1 (hm.df.trans hdf) hk1 hw1
       hYf
     subst hh2

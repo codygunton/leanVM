@@ -156,22 +156,25 @@ theorem spread_leaf (hSp : SpreadSpec X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.a
     (Q := fun h ↦ h = h0) ⟨σ0, h0, tb0, hs0, rfl⟩
     (cut_rsp (B := linked) (rest := []) rfl rfl hA hg) s3_seg_own hm hpc rfl hok hlim hcov hrsp
     (Pc := fun σ2 h2 tb2 m ↦ SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
-      X.c.ga X.c.n X.c.gh tb2 m ∧ WordE m.dmem (reg m .rdx) X.v ∧
-      ∀ r ∈ segRegions (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2 X.c.gh (s3 X).mem.g,
-        Apart (reg m .rdx) 24 r.1 r.2)
+      X.c.ga X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
+        (s3 X) X.c.gh tb2 X.v)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')
     (P' := PX X) (fun σ2 h2 tb2 m hm' ↦ hS σ2 h2 tb2 m hm') ?_ ?_).mono
     fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
-  · rintro σ2 h2 tb2 rfl hpre
-    refine ⟨by rw [hrdi1]; exact hpre, by rw [hrdx1]; exact hval1, fun r hr ↦ ?_⟩
-    rw [hrdi1] at hr
-    have hF := (FrameOk.of_step H.on H.frame H.lk hs0).1
-    rw [hrdx1]
-    exact apart_sub hnwF (o := 2056) (n := 24) (by decide) (by decide) (hF.seg r hr) |>.imp
-      (fun h ↦ by rwa [FrameAddress.sub8_add _ 2056 (by decide)] at h)
-      (fun h ↦ by rwa [FrameAddress.sub8_add _ 2056 (by decide)] at h)
+  · rintro σ2 h2 tb2 rfl hF hpre
+    have hr1 : rspOf st1.data = X.c.R - 8#64 := by
+      show st1.data.regs.get64 .rsp = _
+      rw [hm.regs .rsp _ hrsp]
+      show (linked.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+      rw [hb0]
+      exact BitVec.add_zero _
+    exact ⟨by rw [hrdi1]; exact hpre, by
+      rw [hrdi1]
+      exact .of_frame (j := 2056) hF hpre hr1 (by decide) (by decide)
+        (by rw [hrdx1, FrameAddress.sub8_add _ 2056 (by decide)]) (by rw [hrdx1]; exact hval1)
+        (ownPaged_of_own (ownPaged_of_own H.mid.ownPaged H.mid.own) s3_seg_own)⟩
   · rintro σ2 h2 tb2 d2 rfl hq
     refine ⟨(s3 X).spread X.t X.v, fun _ _ ↦ True, ?_, fun σ3 h3 tb3 hs3 _ hdf2 ↦
       ⟨hg', fresh2_none (by decide), hg', hdf2, σ3, h3, tb3, by rw [hput]; exact hs3, trivial⟩⟩

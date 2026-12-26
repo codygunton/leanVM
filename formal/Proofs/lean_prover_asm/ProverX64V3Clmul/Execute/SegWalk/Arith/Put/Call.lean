@@ -47,6 +47,7 @@ theorem seg_call (H : PPre X) {A B : Cut2} (hArs : A.rs = rs) (hAb : A.born = []
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σ2 h2 tb2 m st.data) ∨ AtStop st)
       ⟨m, Kraken.Labels.label! l⟩)
     (hPc : ∀ σ2 h2 tb2, Q h2 →
+      FrameOk σ2 st.data.dmem X.c.R X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 →
       SegCallPre X.c.rt X.c.S σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 st1.data →
       Pc σ2 h2 tb2 st1.data)
     (hB : ∀ σ2 h2 tb2 d2, Q h2 → Qc σ2 h2 tb2 st1.data d2 → ∃ (s'' : SegMem GPow)
@@ -82,7 +83,7 @@ theorem seg_call (H : PPre X) {A B : Cut2} (hArs : A.rs = rs) (hAb : A.born = []
       dsimp only at h1 h2
       unfold NoWrap at hnwF
       exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).2 ⟨by omega, h2⟩)
-  obtain ⟨σ2, h2, tb2, hq2, hPc2, hpost⟩ :=
+  obtain ⟨σ2, h2, tb2, hq2, hF2, hPc2, hpost⟩ :=
     stepped_call H (putFr_in H) hst hr0 hdf ho hr1 (hm.df.trans hdf) hk1 hw1
       fun p h ↦ ⟨slot_frame H h, .inr (.inl h)⟩
   have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
@@ -102,7 +103,7 @@ theorem seg_call (H : PPre X) {A B : Cut2} (hArs : A.rs = rs) (hAb : A.born = []
   refine hA.callS (Stp := AtStop) (B := B) (σ := σ) (res := res) (resM := []) (p := 2) (cp := [])
     (H' := NoH) (P' := P') (lim := limCall) (clim := climSeg)
     (Rc := FrameAddress.RcIns (A.envAt k g st.data) (pctx X)) hm hpc (hspec σ2 h2 tb2)
-    (hPc σ2 h2 tb2 hq2 hPc2) hi hok ?_
+    (hPc σ2 h2 tb2 hq2 hF2 hPc2) hi hok ?_
   intro st2 hq
   obtain ⟨s'', ret, hcp, hB2⟩ := hB σ2 h2 tb2 st2.data hq2 hq
   obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, hret⟩, hchg⟩ := hpost hcp

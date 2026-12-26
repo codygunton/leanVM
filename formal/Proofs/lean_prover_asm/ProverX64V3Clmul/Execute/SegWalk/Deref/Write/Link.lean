@@ -222,7 +222,7 @@ theorem lk_call (hL : LinkSpec X.d.rt X.d.S) (H : LPre X [] []) (hex : X.ex = pu
       (fun _ _ ↦ True) m m')
     (P' := PLk X (X.d.s.link X.t a3)) (fun σ2 h2 tb2 m hm' ↦ hS σ2 h2 tb2 m hm') ?_ ?_).mono
     fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
-  · rintro σ2 h2 tb2 rfl hpre
+  · rintro σ2 h2 tb2 rfl - hpre
     rw [hrdi1]
     exact hpre
   · rintro σ2 h2 tb2 d2 rfl hq

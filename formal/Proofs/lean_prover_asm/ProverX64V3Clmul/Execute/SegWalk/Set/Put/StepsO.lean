@@ -69,7 +69,7 @@ theorem over_leaf (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.ac)
       dsimp only at h1 h2
       unfold NoWrap at hnwF
       exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).2 ⟨by omega, h2⟩)
-  obtain ⟨σ2, h2, tb2, -, hPc, hpost⟩ :=
+  obtain ⟨σ2, h2, tb2, -, -, hPc, hpost⟩ :=
     stepped_call H (putFr_in H) hst hr0 hdf rfl hr1 (hm.df.trans hdf) hk1 hw1
       fun p h ↦ ⟨slot_frame H h, .inr (.inl h)⟩
   have e : (s0 X).slot X.t = (s0 X).over X.t := slot_over_eq (s := s0 X) hown

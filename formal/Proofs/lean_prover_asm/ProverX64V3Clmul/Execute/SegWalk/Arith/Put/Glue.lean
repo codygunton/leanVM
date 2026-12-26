@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.Put.Held
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
+public import ProverX64V3Clmul.Execute.SegWalk.SpreadArgs
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `put`: the steps' glue
@@ -285,6 +286,7 @@ theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s'
     (hw1 : SameOutside d.dmem d1.dmem Y)
     (hY : ∀ p, Y p → InRange (frameReg X.c.R).1 (frameReg X.c.R).2 p ∧ WP X fr p) :
     ∃ σ2 h2 tb2, Q h2 ∧
+      FrameOk σ2 d.dmem X.c.R X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 ∧
       SegCallPre X.c.rt X.c.S σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 d1 ∧
       ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
         SegCallPost X.c.rt X.c.S σ2 X.c.sa h2 s' X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 s''
@@ -298,7 +300,7 @@ theorem stepped_call (H : PPre X) {fr : List (Nat × Nat)} (hfr : FrIn X fr) {s'
   have F := (FrameOk.of_step H.on H.frame H.lk hs).1
   have hwF : SameOutside d.dmem d1.dmem (InRange (frameReg X.c.R).1 (frameReg X.c.R).2) :=
     fun p hp ↦ hw1 p fun h ↦ hp (hY p h).1
-  refine ⟨σ2, h2, tb2, hq, SegOn.call O F hr H.mid.align hr1 hdf1 hk1 hwF, ?_⟩
+  refine ⟨σ2, h2, tb2, hq, F, SegOn.call O F hr H.mid.align hr1 hdf1 hk1 hwF, ?_⟩
   intro s'' ret d2 hp
   -- The walk's return slot, a step of the machine to itself.
   have hs1 : SegStep X.c.rt (X.c.S + 8) X.σ1 X.c.sa X.h1 X.s X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh

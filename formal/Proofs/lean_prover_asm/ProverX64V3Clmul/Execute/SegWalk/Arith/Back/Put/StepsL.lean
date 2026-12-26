@@ -167,19 +167,11 @@ theorem linked_next (hp : Placed code k) (hSp : SpreadSpec X.c.rt X.c.S) (H : PP
           rw [show X.c.R + 192#64 + 16#64 = X.c.R + BitVec.ofNat 64 (216 - 8) by
             rw [BitVec.add_assoc]; rfl]
           exact this⟩
-    have hst' : Stepped X bFr (s3 X) (fun h2 ↦ ∀ r ∈ segRegions X.c.sa X.c.ga X.c.pgt X.c.n
-        X.c.pg h2 X.c.gh (s3 X).mem.g, Apart (frameReg X.c.R).1 (frameReg X.c.R).2 r.1 r.2)
-        st.data := by
+    have hst' : Stepped X bFr (s3 X) (fun _ ↦ True) st.data := by
       obtain ⟨σ2, h2, tb2, hs, -⟩ := hst
-      exact ⟨σ2, h2, tb2, hs, (FrameOk.of_step H.on H.frame H.lk hs).1.seg⟩
-    obtain ⟨σ2, h2, tb2, hfs, hPc, hpost⟩ := stepped_call H (frIn H) hst' hrsp hdf hown3 hr1
+      exact ⟨σ2, h2, tb2, hs, trivial⟩
+    obtain ⟨σ2, h2, tb2, -, hF, hPc, hpost⟩ := stepped_call H (frIn H) hst' hrsp hdf hown3 hr1
       (hm.df.trans hdf) hk1 hw1 hYs
-    have hF2 : ∀ r ∈ segRegions X.c.sa X.c.ga X.c.pgt X.c.n X.c.pg h2 X.c.gh (s3 X).mem.g,
-        Apart (X.c.R + 192#64) 24 r.1 r.2 := by
-      intro r hr
-      have := apart_sub' (off := 200) (n' := 24) H.frame.noWrap (by
-        simp only [frameReg, frameRegBytes]; omega) (by decide) (hfs r hr)
-      rwa [show (frameReg X.c.R).1 = X.c.R - 8#64 from rfl, sub8_add _ 200 (by decide)] at this
     have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
         ∀ i < n, (X.m.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
       intro r b n hb i hi
@@ -199,17 +191,18 @@ theorem linked_next (hp : Placed code k) (hSp : SpreadSpec X.c.rt X.c.S) (H : PP
     refine Eventually.bind (hA.callS (Stp := AtStop) (B := afterSpread) (σ := []) (res := [])
       (resM := []) (p := 2) (cp := []) (H' := Hn X) (P' := BX X) (Rc := RcIns E (pctx X))
       (Pc := fun m ↦ SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga
-        X.c.n X.c.gh tb2 m ∧ WordE m.dmem (reg m .rdx) X.v ∧
-        ∀ r ∈ segRegions (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2 X.c.gh (s3 X).mem.g,
-          Apart (reg m .rdx) 24 r.1 r.2)
+        X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
+          (s3 X) X.c.gh tb2 X.v)
       (Qc := fun m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
         X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
         (fun _ _ ↦ True) m m') hm hpc
       (fun m hm' ↦ hSp σ2 h2 (s3 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 X.v m hm')
       (by
-        show SegCallPre _ _ _ (reg st1.data .rdi) _ _ _ _ _ _ _ _ _ ∧ _ ∧ _
-        rw [hrdi1, hrdx1]
-        exact ⟨hPc, hwe, hF2⟩)
+        show SegCallPre _ _ _ (reg st1.data .rdi) _ _ _ _ _ _ _ _ _ ∧ SpreadArgs _ _ _ _ _ _ _ _ _ _ _ _ _
+        rw [hrdi1]
+        exact ⟨hPc, .of_frame (j := 200) hF hPc hr1 (by decide) (by decide)
+          (by rw [hrdx1, sub8_add _ 200 (by decide)]) (by rw [hrdx1]; exact hwe)
+          (ownPaged_of_own (ownPaged_of_own H.mid.ownPaged H.mid.own) hown3)⟩)
       rfl ok_LS.1 ?_) ?_
     · intro st2 hq
       rw [hrdi1, hu32] at hq
