@@ -60,7 +60,8 @@ theorem start_spec_of {rt : Runtime} {S : Nat} {H : Hasher} {SM : BitVec 64 → 
   let c : SC := ⟨k, m, rt, S, σ, x, R, buf, cap, H, SM, A, pI, pH, pA, pNB, pNL, pS, pE, pV⟩
   obtain ⟨hE, hFG, hT, hN, hO, hM, hW⟩ :=
     hw c rfl rfl rfl rfl rfl ⟨hpre, henc, hwords, h1, h2, h3, h4, h5, h6, h7, h8⟩ hp hl
-  exact hE (fun g s h ↦ hFG (Final c) (hT hN) hM hW g s h) hM hO hN
+  exact (hE (fun g s h ↦ hFG (Final c) (hT hN) hM hW g s h) hM hO hN).mono fun _ hf ↦
+    hf.imp (fun hr ↦ ⟨hr.1, hr.2.1, hr.2.2.1⟩) id
 
 end
 

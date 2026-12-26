@@ -89,7 +89,7 @@ theorem nw_got (h : SHyp c) : NoWrap (gotAddr "free") 8 :=
 theorem table_mem : (tableA, 32) ∈ staticRegions := by simp [staticRegions, startRo]
 
 theorem nw_table (h : SHyp c) : NoWrap tableA 32 := by
-  obtain ⟨-, gb, -, hr, -⟩ := h.statics
+  obtain ⟨-, -, hr, -⟩ := h.statics
   exact (hr _ (List.mem_append_left _ table_mem)).1
 
 /-- The table's bytes: off the stack and the objects. -/
@@ -97,7 +97,7 @@ theorem table_apart (h : SHyp c) {i : Nat} (hi : i < 32) :
     ¬ scratchRet c.m0 (c.S + fsz) (tableA + BitVec.ofNat 64 i) ∧
       ¬ InRange c.res 296 (tableA + BitVec.ofNat 64 i) ∧
       ¬ InRange c.outp 32 (tableA + BitVec.ofNat 64 i) := by
-  obtain ⟨-, gb, -, hr, -⟩ := h.statics
+  obtain ⟨-, -, hr, -⟩ := h.statics
   obtain ⟨-, -, hb⟩ := hr _ (List.mem_append_left _ table_mem)
   obtain ⟨hs, ho⟩ := hb i hi
   refine ⟨hs, ho (c.res, 296) List.mem_cons_self,
@@ -275,7 +275,7 @@ theorem entry_words (h : SHyp c) :
 theorem sbase_entry (h : SHyp c) : SBase c [] c.m0 := by
   refine ⟨h.pre.2.1, ⟨c.σ₀, ⟨h.rtpre.2.1, h.rtpre.2.2.1, h.rtpre.2.2.2.2.1, fun a ha ↦ .inl ha⟩,
     ⟨List.nodup_nil, fun b hb ↦ (List.not_mem_nil hb).elim⟩, fun b hb ↦ hb, fun b hb ↦ .inl hb⟩,
-    fun _ _ _ ↦ rfl⟩
+    fun _ _ _ ↦ rfl, HoleKept.refl _, fun _ _ _ _ ↦ rfl⟩
 
 /-- **The entry**: the caller's state at `start`'s address is at `entry` with `SBase`. -/
 theorem entry_at (h : SHyp c) :

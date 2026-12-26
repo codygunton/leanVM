@@ -72,6 +72,9 @@ theorem gPowTables_data : ∃ t ∈ proverData, t.1 = gPowTablesLabel ∧
     (t.2.map RelroItem.size).sum = 56 := by
   decide +kernel
 
+/-- `KEYS`' `tls_index` is one of the program's. -/
+theorem keysTlsIndex_mem : keysTlsIndexLabel ∈ tlsIndexSyms := by decide +kernel
+
 /-! ## The regions -/
 
 section Regions
@@ -115,10 +118,13 @@ theorem staticRegions_image : ∀ r ∈ staticRegions, InImage r := by
       (BitVec.add_zero _).symm⟩
     exact h.image
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
+    rcases hr with rfl | rfl | rfl
     · exact tablesRegion_image
     · obtain ⟨once, h⟩ := gPowInitVt_relro
       exact (inRo_relroAt (N := 40) (o := 32) (w := 8) h rfl (by decide) (by decide)).image
+    · refine ⟨Nat.succ_pos 15, _, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem keysTlsIndex_mem)))), 0,
+        Nat.le_of_eq (Nat.zero_add _), (BitVec.add_zero _).symm⟩
 
 end Regions
 
@@ -227,7 +233,7 @@ theorem emptyTableAt_agree [Kraken.Labels] (h : EmptyTableAt d)
 
 /-- **What the data hold, in memory that agrees on their regions** and on `TABLES`' buffers. -/
 theorem staticsContent_agree [Host] (h : StaticsContent σ d)
-    (hag : AgreeOn d d' (staticRegions ++ gPowBlocks d)) : StaticsContent σ d' := by
+    (hag : AgreeOn d d' (staticsIn d)) : StaticsContent σ d' := by
   obtain ⟨hG, hV, hT, h11, h180, h181, h12, h191, h20, hP, hU, hC, hE⟩ := h
   have ro : ∀ {r : BitVec 64 × Nat}, r ∈ startRo → ∀ i < r.2,
       d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i) := fun hr ↦
@@ -238,7 +244,7 @@ theorem staticsContent_agree [Host] (h : StaticsContent σ d)
         d.get? ((Kraken.label! l).toBitVec + BitVec.ofNat 64 i) := fun hr hk i hi ↦
     ro hr i (Nat.lt_of_lt_of_eq hi hk)
   have own : ∀ {r : BitVec 64 × Nat}, r ∈ [ProgramNew.tablesRegion,
-      (addrOf gPowInitVtableLabel + 32#64, 8)] → ∀ i < r.2,
+      (addrOf gPowInitVtableLabel + 32#64, 8), (addrOf keysTlsIndexLabel, 16)] → ∀ i < r.2,
       d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i) := fun hr ↦
     hag _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ hr))))
@@ -315,15 +321,19 @@ theorem startStatics_of_image [Host] (hI : ImageData m) (hN : RelroNear)
       ¬ InRange (stackRegion m stackSize).1 (stackRegion m stackSize).2 p ∧
         ∀ o ∈ objs, ¬ InRange o.1 o.2 p := fun hp ↦
     ⟨fun hs ↦ hp (.inr (.inr (.inr hs))), fun o ho hin ↦ hp (hobj o ho _ hin)⟩
-  refine ⟨hc, gPowBlocks m.dmem, fun d' ↦ staticsContent_agree hc, fun r hr ↦ ?_,
-    fun r hr ↦ (h.place (staticRegions_image r hr)).own⟩
-  rcases List.mem_append.mp hr with hr | hr
-  · have hi := staticRegions_image r hr
-    have hP := h.place hi
-    exact ⟨hP.noWrap, hP.got, fun i hlt ↦ off (h.img.2.1 _ (inImage_byte hi hlt))⟩
-  · have hl := ProverAsm.Contract.Layout.gPowBlocks_live hG.tables.2 r hr
-    exact ⟨(h.live.2.2 r hl).2.1, hG.got r hr, fun i hlt ↦
-      off (hG.off r hr _ (ProverAsm.Runtime.inRange_add hlt))⟩
+  refine ⟨hc, fun d' ↦ staticsContent_agree hc, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
+  · rcases List.mem_append.mp hr with hr | hr
+    · have hi := staticRegions_image r hr
+      have hP := h.place hi
+      exact ⟨hP.noWrap, hP.got, fun i hlt ↦ off (h.img.2.1 _ (inImage_byte hi hlt))⟩
+    · have hl := ProverAsm.Contract.Layout.gPowBlocks_live hG.tables.2 r hr
+      exact ⟨(h.live.2.2 r hl).2.1, hG.got r hr, fun i hlt ↦
+        off (hG.off r hr _ (ProverAsm.Runtime.inRange_add hlt))⟩
+  · rcases List.mem_append.mp hr with hr | hr
+    · have hP := h.place (staticRegions_image r hr)
+      exact ⟨hP.mapped, hP.own⟩
+    · have hl := ProverAsm.Contract.Layout.gPowBlocks_live hG.tables.2 r hr
+      exact ⟨(h.live.2.2 r hl).1, h.live.1 r hl⟩
 
 /-- **`EntryHyp.statics`**, from the end statements' premises on the image (`EntryImg`), the live blocks
 (`RtPre`'s), the stack and the input, and the relative words near their tables (`RelroNear`, open). The

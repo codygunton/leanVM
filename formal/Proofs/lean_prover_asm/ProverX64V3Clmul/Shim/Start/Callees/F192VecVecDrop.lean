@@ -47,6 +47,11 @@ theorem f192VecVecDrop_spec (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec.c
     (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : F192VecVecDropSpec rt S :=
   drop_spec_one (sh := vvPin) vvPin_ok rfl hp hdk hfree hS
 
+/-- `f192VecVecDrop_spec` with the hole left alone. -/
+theorem f192VecVecDrop_specH (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec.code k)
+    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : F192VecVecDropSpecH rt S :=
+  drop_spec_oneH (sh := vvPin) vvPin_ok rfl hp hdk hfree hS
+
 end
 
 #guard_axioms f192VecVecDrop_spec
