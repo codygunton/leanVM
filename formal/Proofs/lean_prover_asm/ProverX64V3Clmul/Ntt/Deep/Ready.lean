@@ -90,7 +90,8 @@ theorem Ok.ready (hx : x.Ok) : x.Ready x.c x.m0.dmem := hx.pre.1.2.2.2.2.2.2.2.2
 theorem win_mem {p : BitVec 64} (hp : InRange x.w (8 * x.len) p) : InRegions (x.rs ++ [x.win]) p :=
   ⟨x.win, List.mem_append_right _ (List.mem_singleton_self _), hp⟩
 
-/-- The window's bytes, over the regions but the tables. -/
+omit [Host] in
+/-- The window's bytes, over the regions but the read-only ones. -/
 theorem win_memT {p : BitVec 64} (hp : InRange x.w (8 * x.len) p) :
     InRegions (x.rsT ++ [x.win]) p :=
   ⟨x.win, List.mem_append_right _ (List.mem_singleton_self _), hp⟩

@@ -358,11 +358,15 @@ def SinkInv [Kraken.Labels] (s : Sink) (j : SinkJob) (H : DataMem → List (BitV
 
 /-! ## `DeepPass::in_place` -/
 
-/-- **The sink's job keeps the tables' bytes among its own** (`J`): two memories with its invariant agree on
-`transformTables`' bytes in `J`. The Merkle sink's `J` may hold such bytes (its `absorb`'s constants, which the
-linker may merge with the tables), and its invariant fixes their values. -/
+/-- The regions of the deep pass's job that no code writes: `twiddle`'s tables and `SCRATCH`'s `tls_index`. -/
+abbrev deepRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions transformTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]
+
+/-- **The sink's job keeps the read-only bytes among its own** (`J`): two memories with its invariant agree on
+`deepRo`'s bytes in `J`. The Merkle sink's `J` may hold such bytes (its `absorb`'s constants, which the
+linker may merge with the job's read-only data), and its invariant fixes their values. -/
 def TablesKept [Kraken.Labels] (j : SinkJob) (J : BitVec 64 → Prop) : Prop :=
-  ∀ d d' p, j.Inv d → j.Inv d' → InRegions (tableRegions transformTables) p → J p → d.get? p = d'.get? p
+  ∀ d d' p, j.Inv d → j.Inv d' → InRegions deepRo p → J p → d.get? p = d'.get? p
 
 /-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963), the
 addresses `a0` to `a9` (`a3` the table `ntt`): the addresses of the window's first task, the plan's copy (of which
@@ -418,9 +422,9 @@ def deepReady (p : Plan) (lt firstRow : Nat) (w : BitVec 64) (sink : Option Sink
 /-- **`DeepPass::in_place`'s `chunks_mut` closure**, on a pool of `T` threads: for the plan `p` (its
 deep pass `log_task = lt`, at least the deep layers, `log_d ≤ 63`), the window of `held` rows from
 `firstRow` at `w`, inside the domain, a table of `standard(log_d)` at `ntt`, and the sink `sink` (in the
-context of a claim that calls it, `SinkCallCtx`, over the job's regions but `twiddle`'s tables (`rsT`), with the
-job `j`, its bytes `J` and heap `H`, its `Same` surviving the window's write, `SinkJob.SameWrite`, its invariant
-fixing the tables' bytes in `J`, `TablesKept`) or none, the job (the environment `env`, the vtable
+context of a claim that calls it, `SinkCallCtx`, over the job's regions but the read-only ones, `deepRo` (`rsT`), with
+the job `j`, its bytes `J` and heap `H`, its `Same` surviving the window's write, `SinkJob.SameWrite`, its invariant
+fixing the read-only bytes in `J`, `TablesKept`) or none, the job (the environment `env`, the vtable
 `deepInPlaceVtableLabel`, `held / 2^lt` tasks) meets the pool's `JobSpec`, the blocks its claims hand out
 and keep in the heap (`JobSpecInLive` at `LiveInHeap`): memory holds the environment, the captures (their targets `a0` to `a9`
 named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, `SCRATCH`'s `tls_index`
@@ -465,7 +469,7 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
     let rsT : List (BitVec 64 × Nat) :=
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 80#64, 1),
         (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
-        nttRegions ntt ev tb p.logD ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+        nttRegions ntt ev tb p.logD ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
         (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
     0 < p.numNtts → p.deepStart ≤ p.logD →

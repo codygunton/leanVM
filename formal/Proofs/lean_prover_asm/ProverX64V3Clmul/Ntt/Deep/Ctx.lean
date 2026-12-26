@@ -96,10 +96,10 @@ def job : Job := ⟨x.env, addrOf deepInPlaceVtableLabel, x.held / 2 ^ x.lt, vtE
 /-- The job's bytes: the regions, the window and with a sink `J`. -/
 def Jb (q : BitVec 64) : Prop := InRegions (x.rs ++ [x.win]) q ∨ (x.sink.isSome ∧ x.J q)
 
-/-- A byte of `twiddle`'s tables. -/
-def Tab (q : BitVec 64) : Prop := InRegions (tableRegions transformTables) q
+/-- A byte of the job's read-only regions: `twiddle`'s tables and `SCRATCH`'s `tls_index`. -/
+def Tab (q : BitVec 64) : Prop := InRegions deepRo q
 
-/-- The sink's bytes but `twiddle`'s tables: what the sink's calls may change of `J` (`Ok.sink_frame`). -/
+/-- The sink's bytes but the job's read-only ones: what the sink's calls may change of `J` (`Ok.sink_frame`). -/
 def Jw (q : BitVec 64) : Prop := x.Jx q ∧ ¬ Tab q
 
 /-- The claims' readiness (`deepReady`). -/

@@ -155,15 +155,16 @@ theorem fresh_off_of_entry {X Fresh : BitVec 64 → Prop} {d0 : DataMem} (hM : �
   hF p (hM p hp) hp
 
 /-- **The generic `ReadySteps` lift**: from `ReadySteps` on the sink's invariant `Inv`, for a part `E` of the job's
-invariant that reads only the bytes `X` (`hE`), steps that keep `X` while the heap is off `X` (`hX`), and a heap
-whose new bytes are `Fresh`, off `X`: `ReadySteps` on `Inv`, `E` and the heap off `X`, from memory with `Pre` and
-those. The deep pass's job takes it with its own steps (its window write, off `X`) beside the sink's. -/
+invariant that reads only the bytes `X` (`hE`), steps that keep `X` while the heap is off `X`, with `Inv` before and
+after the step (`hX`), and a heap whose new bytes are `Fresh`, off `X`: `ReadySteps` on `Inv`, `E` and the heap off
+`X`, from memory with `Pre` and those. The deep pass's job takes it with its own steps (its window write, off `X`)
+beside the sink's. -/
 theorem readySteps_lift_gen {L : Type} {Pre Inv E : DataMem → Prop} {l0 : Claim → L}
     {Ready : Claim → DataMem → Prop} {steps : Claim → List (DataMem × L → DataMem × L)} {n : Nat}
     {H : DataMem → List (BitVec 64 × Nat)} {X Fresh : BitVec 64 → Prop}
     (h : ReadySteps Pre Inv l0 Ready steps n)
     (hE : ∀ d d', E d → (∀ p, X p → d'.get? p = d.get? p) → E d')
-    (hX : ∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s, (∀ p, HeapAt H s.1 p → ¬ X p) →
+    (hX : ∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s, Inv s.1 → Inv (f s).1 → (∀ p, HeapAt H s.1 p → ¬ X p) →
       ∀ p, X p → (f s).1.get? p = s.1.get? p)
     (hheap : ∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s p, HeapAt H (f s).1 p → HeapAt H s.1 p ∨ Fresh p)
     (hFX : ∀ p, X p → ¬ Fresh p) :
@@ -173,7 +174,8 @@ theorem readySteps_lift_gen {L : Type} {Pre Inv E : DataMem → Prop} {l0 : Clai
   refine ⟨fun s ↦ Q s ∧ E s.1 ∧ ∀ p, HeapAt H s.1 p → ¬ X p, fun d ⟨hp, he, ho⟩ ↦ ⟨h0 d hp, he, ho⟩,
     fun s ⟨hq, he, ho⟩ ↦ ⟨hQI s hq, he, ho⟩, fun c hc f hf s ⟨hq, he, ho⟩ ↦ ?_,
     fun c c' hc hc' hap f hf s hq hr ↦ hR c c' hc hc' hap f hf s hq.1 hr⟩
-  refine ⟨hQs c hc f hf s hq, hE _ _ he (hX c hc f hf (s.1, s.2 c) ho), fun p hh hp ↦ ?_⟩
+  refine ⟨hQs c hc f hf s hq, hE _ _ he (hX c hc f hf (s.1, s.2 c) (hQI s hq) (hQI _ (hQs c hc f hf s hq)) ho),
+    fun p hh hp ↦ ?_⟩
   exact (hheap c hc f hf (s.1, s.2 c) p hh).elim (ho p · hp) (hFX p hp)
 
 /-- **The generic lift with a part carried apart** (the deep pass's window, mapped: `E` reads the regions `X` and
@@ -215,7 +217,7 @@ theorem readySteps_lift {L : Type} {Pre : DataMem → Prop} {l0 : Claim → L} {
     ReadySteps (fun d ↦ Pre d ∧ x.Inv d) x.Inv l0 Ready steps n := by
   have hg := readySteps_lift_gen (E := x.Env) (H := x.H) (X := InRegions x.rs) (Fresh := Fresh) h
     (fun _ _ he hag ↦ he.of_agree hag)
-    (fun c _ f hf s ho p hp ↦ hfoot c f hf s p fun hw ↦ hw.elim (fun hw ↦ hJrs p hp (hWJ c p hw)) fun hb ↦
+    (fun c _ f hf s _ _ ho p hp ↦ hfoot c f hf s p fun hw ↦ hw.elim (fun hw ↦ hJrs p hp (hWJ c p hw)) fun hb ↦
       ((hheap c f hf s p (hBH _ p hb)).elim (ho p · hp) (hFrs p hp)))
     (fun c _ f hf s p hh ↦ hheap c f hf s p hh) hFrs
   obtain ⟨Q, h0, hQI, hQs, hR⟩ := hg

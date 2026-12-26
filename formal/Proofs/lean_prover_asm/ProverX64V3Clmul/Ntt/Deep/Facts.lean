@@ -154,7 +154,7 @@ theorem Ok.jb_safe {p : BitVec 64} (hp : InRegions (x.rs ++ [x.win]) p) : Safe x
 /-- **The window is `Safe`.** -/
 theorem Ok.win_safe {p : BitVec 64} (hp : InRange x.w (8 * x.len) p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p :=
   have h := hx.jb_safe (win_mem hp)
-  ⟨fun hj ↦ h.1 ⟨hj, fun ⟨r, hr, hin⟩ ↦ hx.winApart p ⟨r, DArgs.tables_sub hr, hin⟩ hp⟩, h.2⟩
+  ⟨fun hj ↦ h.1 ⟨hj, fun ⟨r, hr, hin⟩ ↦ hx.winApart p ⟨r, DArgs.deepRo_sub hr, hin⟩ hp⟩, h.2⟩
 
 end
 

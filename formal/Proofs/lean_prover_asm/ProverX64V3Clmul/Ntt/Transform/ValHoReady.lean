@@ -48,7 +48,7 @@ theorem Call.ho_readyStepsG (hnf : c.plan.fusesRows = false) {x : HoLinW} (hx : 
     (H := c.H) (X := InRegions c.hoArgs.rs) (Fresh := c.j.Fresh) hrs
     (fun d d' ⟨he, hw⟩ hag ↦ ⟨he.of_agree hag, fun r hr l hl ↦
       (winBuf_congr (fun p hp ↦ hag p ⟨_, Call.win_rs, hp⟩) hr hl).trans (hw r hr l hl)⟩)
-    (fun cl _ f hf s _ p hp ↦ hx.stepW cl f hf s p fun hw ↦ hw.elim (fun hw ↦ hJrs p hp (hx.hWJ cl p hw))
+    (fun cl _ f hf s _ _ _ p hp ↦ hx.stepW cl f hf s p fun hw ↦ hw.elim (fun hw ↦ hJrs p hp (hx.hWJ cl p hw))
       fun hb ↦ hFrs p hp (hx.hB _ p hb))
     (fun cl _ f hf s p hh ↦ hx.stepH cl f hf s p hh) hFrs
   have hg : ∀ s, Q s → c.hoG s.1 := fun s hq ↦ by

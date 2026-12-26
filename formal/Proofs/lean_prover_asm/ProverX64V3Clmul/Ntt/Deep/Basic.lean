@@ -86,11 +86,12 @@ def rs : List (BitVec 64 × Nat) :=
     (x.sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
     (x.sink.map fun _ ↦ (x.a8 + 8#64, 8)).toList
 
-/-- The job's regions but the window and `twiddle`'s tables (`DeepInPlaceSpec`'s `rsT`): none of the sink's. -/
+/-- The job's regions but the window and the read-only ones, `deepRo` (`DeepInPlaceSpec`'s `rsT`): none of the
+sink's. -/
 def rsT : List (BitVec 64 × Nat) :=
   [(x.env, 8), (x.e, 16), (x.clp, 8), (x.view, 24), (x.cl, 80), (x.a0, 8), (x.a1 + 80#64, 1),
     (x.a2, 8), (x.a4, 8), (x.a5, 8), (x.a6, 8), (x.a7, 8), (x.a8, 8), (x.a9, 8)] ++
-    nttRegions x.ntt x.ev x.tb x.p.logD ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+    nttRegions x.ntt x.ev x.tb x.p.logD ++
     (x.sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
     (x.sink.map fun _ ↦ (x.a8 + 8#64, 8)).toList
 
@@ -122,17 +123,17 @@ theorem inv_iff {d : DataMem} :
       fun s hs ↦ (k s hs).2.2⟩,
     fun ⟨⟨a, b, c, e, f, g, k⟩, l, n⟩ ↦ ⟨a, b, c, e, f, g, fun s hs ↦ ⟨k s hs, l s hs, n s hs⟩⟩⟩
 
-/-- A region of the job is one of `twiddle`'s tables or one of `rsT`. -/
+/-- A region of the job is a read-only one or one of `rsT`. -/
 theorem mem_rs_split {r : BitVec 64 × Nat} (h : r ∈ x.rs) :
-    r ∈ tableRegions transformTables ∨ r ∈ x.rsT := by
+    r ∈ deepRo ∨ r ∈ x.rsT := by
   unfold rs at h
   unfold rsT
-  simp only [List.mem_append] at h ⊢
+  simp only [deepRo, List.mem_append] at h ⊢
   rcases h with ((((h | h) | h) | h) | h) | h
-  · exact .inr (.inl (.inl (.inl (.inl h))))
-  · exact .inr (.inl (.inl (.inl (.inr h))))
-  · exact .inl h
+  · exact .inr (.inl (.inl (.inl h)))
   · exact .inr (.inl (.inl (.inr h)))
+  · exact .inl (.inl h)
+  · exact .inl (.inr h)
   · exact .inr (.inl (.inr h))
   · exact .inr (.inr h)
 
@@ -141,18 +142,19 @@ theorem rsT_sub {r : BitVec 64 × Nat} (h : r ∈ x.rsT) : r ∈ x.rs := by
   unfold rsT at h
   unfold rs
   simp only [List.mem_append] at h ⊢
-  rcases h with (((h | h) | h) | h) | h
+  rcases h with ((h | h) | h) | h
   · exact .inl (.inl (.inl (.inl (.inl h))))
   · exact .inl (.inl (.inl (.inl (.inr h))))
-  · exact .inl (.inl (.inr h))
   · exact .inl (.inr h)
   · exact .inr h
 
-/-- `twiddle`'s tables are among the job's regions. -/
-theorem tables_sub {r : BitVec 64 × Nat} (h : r ∈ tableRegions transformTables) : r ∈ x.rs := by
+/-- The read-only regions are among the job's. -/
+theorem deepRo_sub {r : BitVec 64 × Nat} (h : r ∈ deepRo) : r ∈ x.rs := by
   unfold rs
-  simp only [List.mem_append]
-  exact .inl (.inl (.inl (.inr h)))
+  simp only [deepRo, List.mem_append] at h ⊢
+  rcases h with h | h
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inl (.inl (.inr h))
 
 /-- With a sink `s`, its `call` slot and `a8`'s second word are regions. -/
 theorem mem_rs_sink {s : Sink × SinkJob} (hs : s ∈ x.sink) :

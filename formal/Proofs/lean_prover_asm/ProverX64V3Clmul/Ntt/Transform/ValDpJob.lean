@@ -25,12 +25,12 @@ Named hypotheses of `Call.dp_jobSpec` beyond the callees and the allocator (each
   (the hand-over's `hslot`).
 - `hslotW`: with a sink, its `call` slot off the window. OPEN. Producer: the held draft R1'(a) rev 4, which puts the
   slot among `TransformPre`'s regions (apart from the window's words).
-- `hJro`: with a sink, the table with its buffers and `SCRATCH`'s `tls_index` off the sink's bytes. OPEN.
+- `hJro`: with a sink, the table with its buffers off the sink's bytes. OPEN.
   `SinkAdmissible` does not give it: its region list (`a.regions … ++ tableRegions transformTables ++ sc.regions T`)
   bounds only the claims' writes (`W c p → J p ∧ ¬ InRegions rs p`), and of `J` it states only `OffRt`. Producer:
   the proof-side entry contract (`TransformEntryAt`'s `offJ`, lane A).
-- `hJt`: with a sink, its invariant fixes the bytes of `twiddle`'s tables among its own (`TablesKept`). OPEN.
-  Producer: `TransformEntryAt`'s `roJ` (the Merkle sink's `absorb` constants may lie in those tables).
+- `hJt`: with a sink, its invariant fixes the bytes of `twiddle`'s tables and of `SCRATCH`'s `tls_index` among its own
+  (`TablesKept`). OPEN. Producer: `TransformEntryAt`'s `roJ` (the Merkle sink's `absorb` constants may lie there).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -61,8 +61,7 @@ theorem Call.dp_jobSpec (h : Pre c) {rt : Runtime} {St Ss : Nat} {cl tbk : BitVe
     (hrl : Deep.RunLayersSpecD (Deep.deepSr S0 Ss)) (hw0 : c.plan.fusesRows = true → c.a.w ≠ 0)
     (hslot : c.plan.fusesRows = true → ∀ p, InRange c.slotA 8 p → ¬ c.J p)
     (hslotW : c.plan.fusesRows = true → ∀ p, InRange c.slotA 8 p → ¬ c.dpWin p)
-    (hJro : c.plan.fusesRows = true → ∀ p, InRegions (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]) p → ¬ c.J p)
+    (hJro : c.plan.fusesRows = true → ∀ p, InRegions (nttRegions (reg c.m0 .rsi) ev tb c.a.N) p → ¬ c.J p)
     (hJt : c.plan.fusesRows = true → TablesKept c.j c.J) :
     JobSpecInLive rt (Deep.deepSd S0 Ss) c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell (c.dpArgs ev tb).Inv
       ((c.dpArgs ev tb).bytes c.J) (c.dpArgs ev tb).ready c.dpEff (SameAfterCell (c.sc.tbs 0) c.sc.off c.dpBase)

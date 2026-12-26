@@ -240,7 +240,7 @@ theorem Ok.sinkPre (hx : x.Ok) (hdef : x.defer = false) {s : Sink × SinkJob} (h
     rw [hrdx] at hin
     exact acc.safe_not_heap (hsafe i hi) b hb' hin
 
-/-- **The sink's call keeps the tables**: its writes of the sink's bytes are off `twiddle`'s tables. A table's byte
+/-- **The sink's call keeps the read-only regions**: its writes of the sink's bytes are off them. A read-only byte
 among the sink's is fixed by the sink's invariant (`Ok.jtab`), which holds before the call and after it (the
 effects' at task `t + 1`, moved to the memory); the others are `Safe`. -/
 theorem Ok.sink_frame (hx : x.Ok) {t : Nat} (hlo : x.c.start ≤ t) (hhi : t < x.c.stop) {σ σ' σ1 : RtState}
@@ -261,7 +261,7 @@ theorem Ok.sink_frame (hx : x.Ok) {t : Nat} (hlo : x.c.start ≤ t) (hhi : t < x
   · by_cases hj : x.Jx p
     · exact (hx.jtab hinv1 hinv2 ht hj).symm
     · have hrs : InRegions (x.rs ++ [x.win]) p :=
-        let ⟨r, hr, hin⟩ := ht; ⟨r, List.mem_append_left _ (DArgs.tables_sub hr), hin⟩
+        let ⟨r, hr, hin⟩ := ht; ⟨r, List.mem_append_left _ (DArgs.deepRo_sub hr), hin⟩
       exact hkeep p ⟨hj, (hx.jb_safe hrs).2⟩ fun hsc ↦ hx.stackJ p (hx.scratch_ret (hstk p hsc)) (.inl hrs)
   · exact hfr p fun hw ↦ hp (hw.imp_left fun hj ↦ ⟨hj, ht⟩)
 
