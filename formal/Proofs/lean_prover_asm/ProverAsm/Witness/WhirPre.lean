@@ -62,16 +62,16 @@ def vtW : List (Label × Label) :=
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `grind`'s closure vtable at `0x6100`,
 `GLOBAL_PANIC_COUNT` at `0x6200`, one `tls_index` for `IN_TASK` and `SCRATCH` at `0x6300` (`tlsW`), as a linker can place them,
-`SCRATCH`'s `@DTPOFF` at `0x30C00` (`scW`'s), `__cxa_thread_atexit_impl` at `0x1000`, the vtables `vtW` from `0xE0000`,
+`SCRATCH`'s `@DTPOFF` at `0x30C00` (`scW`'s), the functions of `runtimeSyms` at `0x1000`, the vtables `vtW` from `0xE0000`,
 `64` bytes apart, table `i` at `tableAddr i`, `WORKER_ID`'s `@DTPOFF` at `-0x400` (the block `tbW`, `0x6400`,
-plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` among them) at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `0x6500 + 8 j`, holding `0`. -/
+plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` among them) at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `0x6500 + 8 j`, holding `0x1000`. -/
 instance labelsW : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x6500 + 8 * gotLabels.idxOf l) else if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
     else if l = Statement.TranscriptTier.grindVtableLabel then 0x6100
     else if l = Statement.TranscriptTier.panicCountLabel then 0x6200
     else if l = inTaskTlsIndexLabel ∨ l = scratchTlsIndexLabel then 0x6300
     else if l = scratchDtpoffLabel then 0x30C00
-    else if l = "__cxa_thread_atexit_impl" then 0x1000
+    else if l ∈ runtimeSyms then 0x1000
     else if l = workerIdDtpoffLabel then -0x400
     else if l ∈ vtW.map (·.1) then Int64.ofNat (0xE0000 + 0x40 * (vtW.map (·.1)).idxOf l)
     else if l ∈ tableLabels then Int64.ofNat (0x7000 + 0x100 * tableLabels.idxOf l) else 0
@@ -166,6 +166,11 @@ def termsEnts (t : BitVec 64) : List Ent :=
     [(off t 120, 8, w 10), (off t 128, 8, w 10)]
 
 
+/-- The runtime's GOT slots: each holds its function's address, `0x1000`. -/
+def gotBytes : List UInt8 := (List.replicate 13 (w 0x1000)).flatten
+
+theorem length_gotBytes : gotBytes.length = 104 := by decide
+
 /-- The regions, in groups. -/
 def groups : List (List Ent) := [
   -- 0: `TOPOLOGY`, `POOL`, the pool, its worker and `WORKER_ID`, as `Witness.Commit`'s.
@@ -228,7 +233,7 @@ def groups : List (List Ent) := [
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length, (tbl i).2),
   -- 16: `grind`'s closure vtable (its `call` slot `0`, the closure's label), `GLOBAL_PANIC_COUNT`,
   -- the `tls_index` (offset `0`), `IN_TASK`, the runtime's 13 GOT slots; the other vtables' `call` slots.
-  [(0x6100, 48, z 48), (0x6200, 8, z 8), (tlsW, 16, z 16), (tbW, 1, [0]), (0x6500, 104, z 104)] ++
+  [(0x6100, 48, z 48), (0x6200, 8, z 8), (tlsW, 16, z 16), (tbW, 1, [0]), (0x6500, 104, gotBytes)] ++
     vtEnts 0xE0000 vtW ++ vtHeads 0xE0000 vtW.length,
   -- 17: the fragments' results, a query `0`, a `RingSwitchOpen`'s 32 bytes, its offset `0`.
   [(aOut, 248, z 248), (aWts, 4608, z 4608), (aStates, 24, z 24), (aQ, 8, w 0), (aRB, 24, z 24),
@@ -320,7 +325,7 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   all_goals
     try exact (List.mem_append.mp he).elim (vtEnts_len _ _ _) (by rintro h; obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
   all_goals simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_flatMap_E,
-    length_flatMap_digest, length_nttTables, nttEvals_len, cutNodes_len, length_spongeBytes, stackW_len, slices0,
+    length_flatMap_digest, length_nttTables, nttEvals_len, cutNodes_len, length_spongeBytes, length_gotBytes, stackW_len, slices0,
     List.length_append, List.length_replicate, List.length_cons, List.length_nil, E.toBytes, K.toBytes]
 
 theorem lay_eq : groups.map (·.map fun e ↦ (e.1, e.2.1)) = layGroups := rfl
@@ -504,10 +509,10 @@ theorem mapped_ent (k : Nat) (hk : k < groups.length) (i : Nat) (hi : i < groups
     (ents_len _ (List.mem_flatten.mpr ⟨_, List.getElem_mem hk, List.getElem_mem hi⟩)).ge
 
 theorem gotSlots : GotSlots σ0 dm :=
-  ProverAsm.Witness.Commit.gotSlots_at (g := 0x6500) (v := 0) (by decide +kernel) (by decide +kernel)
+  ProverAsm.Witness.Commit.gotSlots_at (g := 0x6500) (v := 0x1000) (by decide +kernel) (by decide +kernel)
     (ProverAsm.Witness.Commit.gotWords_of
-      (hold 16 (by decide) 4 (by decide) : HoldsAt dm (BitVec.ofNat 64 0x6500) (z 104)) (by decide)
-      (by decide))
+      (hold 16 (by decide) 4 (by decide) : HoldsAt dm (BitVec.ofNat 64 0x6500) gotBytes) (by decide)
+      (by decide +kernel))
     (by decide) (fun _ h ↦ h) (by decide)
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m S0) (hs : StackOk m S0) :
@@ -873,7 +878,8 @@ theorem scratchIndexO : ScratchIndexPre S0 σ0 1 0x4000 0x5000 0x6000 scW
   · rw [ha]
     exact ⟨mapped_of h 16 (by decide), noWrap_of (by decide), ProverAsm.Witness.Commit.mapped_at h 8 8 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at h 8 8 (by decide)).trans (by decide)⟩
-  · simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+  · replace hr : r ∈ [(addrOf scratchTlsIndexLabel, 16)] := hr
+    rw [List.mem_singleton] at hr
     subst hr
     rw [ha]
     exact mapped_of h 16 (by decide)
