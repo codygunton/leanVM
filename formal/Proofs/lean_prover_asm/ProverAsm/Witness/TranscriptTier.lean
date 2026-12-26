@@ -1291,6 +1291,13 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   have hforb : stackRegion (mG e) (grindStack 16) :: tableRegions firstNonceTables ++
       (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
+  -- a byte of the call's memory but the tables is one of the call's memory
+  have hfull : ∀ {q}, InRegions (stackRegion (mG e) (grindStack 16) :: (reg (mG e) .rdi, psSize) :: h0.blocks ++
+      scW.regions (1 + e.toNat)) q → InRegions (grindForb ++ scW.regions (1 + e.toNat)) q := fun ⟨r, hr, hin⟩ ↦ by
+    rw [← hforb]
+    refine ⟨r, ?_, hin⟩
+    simp only [List.cons_append, List.mem_cons, List.mem_append] at hr ⊢
+    tauto
   obtain ⟨hw0, hw1, -, -, -, -, -, -, -, -, -, -, hpan⟩ := poolAt he
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPreG he _ rfl rfl (by decide), proverStateAt, by disj,
     fun q hq ho ↦ not_inRegions_of (BitVec.ofNat 64 curA, 8) ho ((BitVec.ofNat 64 psA, psSize) :: tableRegions firstNonceTables)
@@ -1326,13 +1333,31 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       show Mapped _ (addrOf grindVtableLabel) (vtableCall + 8)
       rw [vtable_eq]
       exact vtMapped,
-    fun q hq ↦ ?_, startReady_w he,
-    fun _ l hl q hq ↦ by
-      rw [threadIdx_w l hl] at hq
-      have hb : 0x19C0 ≤ q.toNat ∧ q.toNat < 0x19D0 := by unfold InRange at hq; bv_omega
+    fun q hq ↦ ?_,
+    fun q hq ↦ by
+      have key : ¬ InRegions (grindForb ++ scCells ++ [(BitVec.ofNat 64 curA, 8)]) q := by
+        unfold GrindRo at hq
+        rw [vtable_eq, tls_eq] at hq
+        rcases hq with hq | hq
+        · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
+        · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
+      exact ⟨fun hf ↦ key (let ⟨r, hr, h⟩ := inRegions_scW (by omega) (hfull hf); ⟨r, List.mem_append_left _ hr, h⟩),
+        fun ho ↦ key ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ho⟩⟩,
+    startReady_w he,
+    fun _ q hq ↦ by
+      have hc : InRange 0x1920#64 8 q ∨ InRange 0x1940#64 32 q ∨ InRange 0x1980#64 40 q ∨ InRange 0x19C0#64 16 q := by
+        rcases hq with h | ⟨l, hl, h⟩
+        · exact (threadGot_w h).imp_right (Or.imp_right .inl)
+        · exact .inr (.inr (.inr (threadIdx_w l hl ▸ h)))
+      have hb : 0x1920 ≤ q.toNat ∧ q.toNat < 0x19D0 := by
+        rcases hc with h | h | h | h <;> (unfold InRange at h; bv_omega)
       refine ⟨fun hf ↦ ?_, fun h ↦ by have := ownG_at h; simp only [curA] at this; omega, ?_⟩
-      · rw [hforb] at hf
-        exact not_inRegions_of (0x19C0#64, 16) hq _ (by decide +kernel) (inRegions_scW (by omega) hf)
+      · have hf' := inRegions_scW (by omega) (hfull hf)
+        rcases hc with h | h | h | h
+        · exact not_inRegions_of (0x1920#64, 8) h _ (by decide +kernel) hf'
+        · exact not_inRegions_of (0x1940#64, 32) h _ (by decide +kernel) hf'
+        · exact not_inRegions_of (0x1980#64, 40) h _ (by decide +kernel) hf'
+        · exact not_inRegions_of (0x19C0#64, 16) h _ (by decide +kernel) hf'
       · rw [show q = BitVec.ofNat 64 q.toNat by simp]
         exact gotApart_above (by omega) (by omega),
     fun _ q hq hv ↦ by
@@ -1352,9 +1377,9 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     ⟨fun hf ↦ key (let ⟨r, hr, h⟩ := inRegions_scW (by omega) hf; ⟨r, List.mem_append_left _ hr, h⟩),
       fun ho ↦ key ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ho⟩⟩
   unfold GrindShared DispatchShared DispatchStatics PoolMem at hq
-  rw [topo_eq, pool_eq, panic_eq, vtable_eq, tls_eq, dtp_eq] at hq
-  rcases hq with ((⟨-, hq | hq | ⟨i, hi, -, hq⟩⟩ | hq | hq | hq) | hq | hq | hq | hq) | ⟨i, hi, ⟨-, -, -, hq⟩ | hq⟩ |
-    ⟨-, (⟨i, h0, hi, hq | hq⟩ | hq) | hq⟩
+  rw [topo_eq, pool_eq, panic_eq, dtp_eq] at hq
+  rcases hq with ((⟨-, hq | hq | ⟨i, hi, -, hq⟩⟩ | hq | hq | hq) | hq | hq) | ⟨i, hi, ⟨-, -, -, hq⟩ | hq⟩ |
+    ⟨-, ⟨i, h0, hi, hq | hq⟩ | hq⟩
   · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
@@ -1370,8 +1395,6 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   · exact not_inRegions_of (0x1780#64, poolStaticBytes) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
-  · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
-  · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
   · change InRange (threadOf (dmT e) _ i) threadBytes q at hq
     unfold threadOf at hq
@@ -1391,10 +1414,6 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     · exact not_inRegions_of (0x10009000#64, 1) hq _ (by decide +kernel)
     · exact not_inRegions_of (0x1000A008#64, 32) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1900#64, 16) (startStatics_w hq) _ (by decide +kernel)
-  · rcases threadGot_w hq with hq | hq | hq
-    · exact not_inRegions_of (0x1920#64, 8) hq _ (by decide +kernel)
-    · exact not_inRegions_of (0x1940#64, 32) hq _ (by decide +kernel)
-    · exact not_inRegions_of (0x1980#64, 40) hq _ (by decide +kernel)
 
 /-- **`grind`'s precondition holds on one thread**, with the thread's block at `tbA`, `IN_TASK`
 at its offset `0`, and the pool set up with its one worker (unused: one thread scans alone). -/

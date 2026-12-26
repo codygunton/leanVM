@@ -112,9 +112,11 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   vtPool : ∀ i < 48, ¬ PoolMem p wp T st.data.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
   tablesOff : ∀ q, InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q →
     ¬ InRegions (tableRegions firstNonceTables) q
-  shared : ∀ q, DispatchReads p wp T cell st.data.dmem q ∨
-      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q →
+  shared : ∀ q, DispatchReads p wp T cell st.data.dmem q ∨ InRange it 1 q →
     ¬ InRegions (sc.regions T ++ tableRegions firstNonceTables) q ∧ ¬ σ.own q ∧
+      ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
+  slotOff : ∀ q, InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q →
+    ¬ InRegions (sc.regions T) q ∧ ¬ σ.own q ∧
       ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
   off : ∀ q, (InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∨
       InRegions (tableRegions firstNonceTables) q) →

@@ -279,6 +279,11 @@ theorem shared_off {q : BitVec 64} (h : GrindShared c.p c.wp c.T c.tb c.cell c.m
   let ⟨hreg, hown⟩ := he.shared q h
   ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
 
+/-- Nor is the closure's vtable or `IN_TASK`'s `tls_index` (`GrindRo`). -/
+theorem ro_off {q : BitVec 64} (h : GrindRo q) : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
+  let ⟨hreg, hown⟩ := he.ro q h
+  ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
+
 /-- A `SCRATCH` cell is no byte of the stack and none of the runtime's. -/
 theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     (h : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) :
@@ -353,10 +358,10 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     fun q hq => hstk1 q fun h => hq (InRange.mono h (Nat.le_add_right _ _))
   have hpre := rtPre_at he hrsp1 hk1 hstk1
   have htls1 : WordAt st1.data.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := he.tlsOff.of_agree fun i hi => off1 _
-    fun h => (shared_off he (.inr (.inr (.inr (.inl (by
+    fun h => (ro_off he (.inr (by
       rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 (8 + i) by
         rw [← BitVec.ofNat_add]]
-      exact inRange_add _ (by omega : 8 + i < 16))))))).1 h
+      exact inRange_add _ (by omega : 8 + i < 16)))).1 h
   have hcnt : (join0.envAt k g st.data).load 0 416 8 = BitVec.ofNat 64 p := by
     rw [← hsp]
     exact load_count_at (r := 0) (o := 184) hcp
@@ -587,7 +592,7 @@ include he
 /-- **The thread's `IN_TASK` byte** is off the stack, none of the runtime's, and no outer memory. -/
 theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   obtain ⟨hreg, hown⟩ := he.shared _ hg
@@ -778,9 +783,9 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
             Prod.mk.injEq] at hb2
           obtain ⟨rfl, rfl⟩ := hb2
           rw [hg' 5 (by decide) (by decide) (by decide), hg5]
-          exact hnot (by decide) fun h => (he.shared _ (.inr (.inr (.inr (.inr (by
+          exact hnot (by decide) fun h => (he.shared _ (.inr (.inr (by
             show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
-            rw [BitVec.sub_self]; decide)))))).1
+            rw [BitVec.sub_self]; decide)))).1
             ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _
               (List.mem_cons_self ..))), h⟩
         | 2, hb2 =>

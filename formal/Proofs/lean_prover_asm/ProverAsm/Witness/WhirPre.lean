@@ -715,10 +715,15 @@ theorem not_inRegions {q : BitVec 64} (hq : q.toNat < 0x6500) (rs : List (BitVec
 theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x4000 0x5000 1 tbW 0x6000 dm q) :
     q.toNat < 0x6500 := by
   unfold Statement.TranscriptTier.GrindShared DispatchShared DispatchStatics PoolMem at h
-  rcases h with ((⟨h, -⟩ | h | h | h) | h | h | h | h)
+  rcases h with ((⟨h, -⟩ | h | h | h) | h | h)
   all_goals first
     | exact absurd h (by decide)
     | exact inRange_lt h (by decide)
+
+/-- And so is what it reads and nobody writes. -/
+theorem ro_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindRo q) : q.toNat < 0x6500 := by
+  unfold Statement.TranscriptTier.GrindRo at h
+  rcases h with h | h <;> exact inRange_lt h (by decide)
 
 /-- What a dispatch reads is below `0x6500`. -/
 theorem reads_lt {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) : q.toNat < 0x6500 := by
@@ -848,7 +853,9 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
       (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,
     ⟨ProverAsm.Witness.Commit.mapped_at hi 0 1 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at hi 0 1 (by decide)).trans (by decide)⟩,
-    fun q hq ↦ ⟨not_inRegions (shared_lt hq) _ hgr, fun h ↦ h⟩⟩
+    fun q hq ↦ ⟨not_inRegions (shared_lt hq) _ hgr, fun h ↦ h⟩,
+    fun q hq ↦ ⟨not_inRegions (ro_lt hq) _ fun r hr ↦ hgr r ((List.mem_cons.mp hr).elim
+      (fun h ↦ h ▸ List.mem_cons_self) fun h ↦ List.mem_cons_of_mem _ (List.mem_append_right _ h)), fun h ↦ h⟩⟩
   · rw [show Statement.TranscriptTier.panicCountAddr = (0x6200 : BitVec 64) by decide]
     refine ⟨noWrap_of (by decide), Or.inl ?_⟩
     unfold stackOf at hs

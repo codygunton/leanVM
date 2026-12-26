@@ -120,7 +120,7 @@ theorem ps_off {i : Nat} (hi : i < psSize) :
   refine ⟨hstk, fun h => ?_, he.not_out (.inr (inRange_add _ hi))
     fun h' => hstk (InRange.mono h' (show c.n - 672 ≤ c.n + 8 by omega)), he.psMap i hi⟩
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   obtain ⟨j, hj, e⟩ := InRange.exists h
@@ -137,7 +137,7 @@ theorem Qh.keep {x : UInt64} {g g' : Nat → BitVec 64} {d d' : MachineData} (hQ
     Qh c x g' d' := by
   obtain ⟨hdf0, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ := hQ
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   have hrcm := rc_tables

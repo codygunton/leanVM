@@ -44,11 +44,20 @@ theorem not_dispatchMem {p : BitVec 64} (hs : ¬ scratchRet m S p) (hm : (m.dmem
   · exact hu h
 
 /-- **The pool's threads write no byte of a region that `SharedApart` names**: what they may write is part of their own memory. -/
-theorem SharedApart.not_late {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)}
-    (h : SharedApart σ S pool wp T cell sc rs m ix) (hT : 2 ≤ T)
+theorem SharedApart.not_late {cell : BitVec 64} {rs ro : List (BitVec 64 × Nat)}
+    (h : SharedApart σ S pool wp T cell sc rs m ro) (hT : 2 ≤ T)
     {p : BitVec 64} (hp : LateMem σ T sc.tbs p) : ¬ InRegions rs p := fun ⟨r, hr, hin⟩ ↦
-  (h.2.2.2.1 p (.inr (hp.elim (fun h ↦ .inr ⟨hT, .inl h⟩) fun ⟨i, _, hi, h⟩ ↦ .inl ⟨i, hi, .inr h⟩))).2.2.2
+  (h.2.2.2.1 p (.inr (hp.elim (fun h ↦ .inr ⟨hT, h⟩) fun ⟨i, _, hi, h⟩ ↦ .inl ⟨i, hi, .inr h⟩))).2.2.2
     ⟨r, List.mem_append_right _ hr, hin⟩
+
+/-- **`SharedApart` for a caller that knows more**: what the threads only read is in none of the regions, read-only ones
+too. Then any list of read-only regions does. -/
+theorem SharedApart.of_apart {cell : BitVec 64} {rs ro : List (BitVec 64 × Nat)}
+    (h : SharedApart σ S pool wp T cell sc rs m) : SharedApart σ S pool wp T cell sc rs m ro := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨h1, h2, h3, h4, fun hT q hq ↦ ?_, h6⟩
+  obtain ⟨a, b, c, d, e⟩ := h5 hT q hq
+  exact ⟨a, b, c, d, fun r hr hin ↦ absurd (e r hr hin) List.not_mem_nil⟩
 
 /-- **A byte of a read-only region is none the call may write**: none that code that dispatches writes for itself, and
 in no writable region. -/

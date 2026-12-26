@@ -103,7 +103,7 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
     ¬σ'.own q ∧ ¬InRegions (c.stk :: c.rest) q := by
   rcases hq with h | ⟨i, hi, h⟩
   · obtain ⟨hg, hmap⟩ := reads_shared he hrt h
-    exact ⟨shared_rt hg hmap hrt hf,
+    exact ⟨shared_rt (off_call hg) hmap hrt hf,
       fun ⟨r, hr, hin⟩ => hg.1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
   · exact ⟨((hrt.2.2.1.1.2.2.2.1 i hi).2.2.2.1 q h).1, fun hr => he.scratch q
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hr⟩
@@ -469,7 +469,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       rcases hr with h | ⟨i, hi, h⟩
       · obtain ⟨hg, hmap⟩ := reads_shared he hrt2 h
         rcases hby with h | h | ⟨r, hr, hin⟩
-        · exact shared_rt hg hmap hrt1 (by simp) h
+        · exact shared_rt (off_call hg) hmap hrt1 (by simp) h
         · have := hk01 _ hmap
           rw [Option.isNone_iff_eq_none] at h
           rw [h] at this

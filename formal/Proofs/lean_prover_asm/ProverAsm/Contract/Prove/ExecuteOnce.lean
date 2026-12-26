@@ -28,8 +28,10 @@ of `Contracts`), so `execute_once`'s proof takes no environment parameter.
   hint may build; no live block on the call's stack or the flag's byte (`StackOffLive`), the objects
   pairwise apart. Producer of the last two: `execute_with`'s frame at the call; of `TABLE`'s state:
   `StaticsOk` at the entry.
-* `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot, the `Vec` and the
-  bytes its dispatches write (`PoolEnv.Writes`: `TOPOLOGY`, `POOL`, the pool's memory, the scratches, `IN_TASK`),
+* `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, with new threads if the call set the pool up (`ThreadsStep`),
+  memory changed in the slot, the `Vec` and the
+  bytes its dispatches write (`PoolEnv.Writes`: `TOPOLOGY`, `POOL`, the pool's memory, the scratches, `IN_TASK`,
+  std's statics that the setups write, the threads' own memory),
   the `Vec`'s buffer at the call (the rerun writes its lanes in place) and `TABLE` with its blocks (`TableMem`),
   the hole left alone, the pool it leaves, ready or still not set up, reading only
   what it read, the runtime's or what the run freed (`PoolEnv.Next`); every live block still live but
@@ -111,7 +113,8 @@ def ExecuteOncePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtSt
       ¬ InRegions [(res, 296), (v, 24), (rspOf m + 8#64, 1)] p ∧ ¬ InRegions kbl0 p) ∧
     ∀ p, InRegions kbl0 p ∨ TableMem dt p → ¬ E.Bytes m.dmem p
 
-/-- `execute_once`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot,
+/-- `execute_once`'s postcondition: the runtime from `σ` to some `σ'`, its threads the same unless the call set the pool
+up (`ThreadsStep`), memory changed in the slot,
 the `Vec`, the bytes its dispatches write (`PoolEnv.Writes`), the `Vec`'s buffer at the call (`kbl0`) and `TABLE`
 with its blocks (`TableMem`), the hole left
 alone, the pool `E'` it leaves, ready or still not set up (`PoolEnv.Next`); every live block still live but those the
@@ -132,8 +135,9 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
   let res := reg m .rdi; let v := reg m .r9
   let kbl0 := vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1)
   ∃ (σ' : RtState) (dt' : Option GPowHdr),
-    RtPost rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨ E.Writes m.dmem p ∨
-      InRegions kbl0 p ∨ TableMem dt' p) m m' ∧
+    CallPost rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p ∨
+      E.Writes m.dmem p ∨ InRegions kbl0 p ∨ TableMem dt' p) (fun p ↦ ∃ b, OnceFreed E kbl0 b ∧ InRange b.1 b.2 p)
+      m m' ∧ ThreadsStep σ σ' m m' ∧
     (∀ p, σ'.own p → SourceOf σ m (OnceFreed E kbl0) p) ∧
     (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, SourceOf σ m (OnceFreed E kbl0) (b.1 + BitVec.ofNat 64 i)) ∧
     DlogTableAt σ' m'.dmem dt' ∧ TableStep dt dt' ∧
