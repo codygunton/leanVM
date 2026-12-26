@@ -256,6 +256,27 @@ theorem decodeX64_vzeroupper :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC5, 0xFC, 0x77]) 0 0x1000).isOk = false := by
   decide +kernel
 
+/-- `vpmovzxbq` from a register (`VEX.256.66.0F38.W0 32 /r`) decodes to the instruction Kraken parses from its text; from
+memory, with `VEX.L = 0`, with `VEX.W = 1` and with a register in `VEX.vvvv` it stays rejected. -/
+theorem decodeX64_vpmovzxbq :
+    decodesTo [0xc4, 0xe2, 0x7d, 0x32, 0xc0] ⸨instr| vpmovzxbq %xmm0, %ymm0 ⸩ 5 = true ∧
+    decodesTo [0xc4, 0xc2, 0x7d, 0x32, 0xda] ⸨instr| vpmovzxbq %xmm10, %ymm3 ⸩ 5 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0x7D, 0x32, 0x00]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0x79, 0x32, 0xC0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0xFD, 0x32, 0xC0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0x75, 0x32, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- `dec r16` of a register (`66 FF /1`) decodes to the instruction Kraken parses from its text; of memory, and the other
+16-bit forms of group `0xFF` but `inc`, stay rejected. -/
+theorem decodeX64_dec16 :
+    decodesTo [0x66, 0xff, 0xcb] ⸨instr| decw %bx ⸩ 3 = true ∧
+    decodesTo [0x66, 0x41, 0xff, 0xce] ⸨instr| decw %r14w ⸩ 4 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xFF, 0x08]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xFF, 0xD0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xFF, 0xF0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
 /-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
 load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination for MOV.
 Group `0x83` accepts only the 16-bit compare and `xor`. -/

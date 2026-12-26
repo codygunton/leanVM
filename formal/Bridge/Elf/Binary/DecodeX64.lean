@@ -474,6 +474,11 @@ def decodeVexAvx (v : Vex) (bs : ByteArray) (off pos : Nat) : Except String (Ins
   | 2, 1, 0x30 =>
     need (some false) false false
     done .W128 (.vpmovzx .W8 .W16 (sw := .W128) (D .W128) (R .W128))
+  -- VPMOVZXBQ ymm1, xmm2 (Intel SDM, PMOVZX: VEX.256.66.0F38.WIG 32 /r), from a register, with W = 0 only
+  | 2, 1, 0x32 =>
+    need (some true) false false
+    if !isReg then unsupported
+    done .W256 (.vpmovzx .W8 .W64 (sw := .W128) (D .W256) (R .W128))
   | 2, 1, 0x35 =>
     need (some true) false false
     done .W256 (.vpmovzx .W32 .W64 (sw := .W128) (D .W256) (R .W128))
@@ -705,14 +710,15 @@ def decodeX64InstrCore (bs : ByteArray) (off pc : Nat) : Except String (Instr ×
   -- 0x66 alone: the 16-bit forms rustc emits, decoded below at width 16: MOV r/m16, r16 (0x89) and
   -- MOV r/m16, imm16 (0xC7 /0), both to memory; CMP (0x39, 0x3B, 0x81 /7, 0x83 /7); XOR r/m16, imm8
   -- (0x83 /6); TEST r/m16, r16 (0x85); AND r/m16, r16 (0x21); ADD r16, r/m16 (0x03); INC r/m16
-  -- (0xFF /0); DIV r/m16 (0xF7 /6); MOV r16, imm16 (0xB8..0xBF).
+  -- (0xFF /0); DEC r16 (0xFF /1, a register only: Intel SDM, DEC r/m16); DIV r/m16 (0xF7 /6);
+  -- MOV r16, imm16 (0xB8..0xBF).
   if p66 then
     let sel := (next >>> 3) &&& 7
     let isMem := next >>> 6 != 3
     let ok :=
       (op == 0x89 && isMem) || (op == 0xC7 && sel == 0 && isMem) || op == 0x39 || op == 0x3B ||
       (op == 0x81 && sel == 7) || (op == 0x83 && (sel == 7 || sel == 6)) || op == 0x85 ||
-      op == 0x21 || op == 0x03 || (op == 0xFF && sel == 0) || (op == 0xF7 && sel == 6) ||
+      op == 0x21 || op == 0x03 || (op == 0xFF && (sel == 0 || (sel == 1 && !isMem))) || (op == 0xF7 && sel == 6) ||
       (0xB8 ≤ op && op ≤ 0xBF)
     if !ok then err s!"unsupported opcode {hexNat op} with the 0x66 prefix"
 
