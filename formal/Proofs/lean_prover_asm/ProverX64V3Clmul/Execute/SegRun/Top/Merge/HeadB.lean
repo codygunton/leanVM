@@ -117,7 +117,7 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsRan c yp p n own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧
@@ -298,7 +298,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
     refine ⟨s', gs, w, gs[j], ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_, hob,
-      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 88 ∨ 92 ≤ r.1) r hr))
         (fun i hi ↦ ag _ (countsLen_off hi) (hso0.obj_safe hL (r := (c.ra, runBytes))
           (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
@@ -423,7 +423,7 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · exact hS.safe x (hB.env.1.kit_safe (.inr hx))
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.step hL hso hB.env.1 hbl hS,
       fun i g hg ↦ ?_, hob,
-      OutsHeld.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 1024 ∨ 1056 ≤ r.1) r hr))
         (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))) inOwn,
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega), fw h16 (by omega) (by omega),

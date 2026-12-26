@@ -57,6 +57,7 @@ open ProverAsm.Model.Trace (CountRow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce
+open ProverX64V3Clmul.Execute.SegRun (OutRowsRan)
 open ProverX64V3Clmul.Execute.SegRun (SegDone SegRan SegRanFix WorkerEnv WorkerEnvAt slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
   RunAt outBytes ErrAt ErrIs WalkKit outsBlocks)
 open ProverAsm.Runtime (SegFixupsAt SegFixupsReads)
@@ -693,6 +694,15 @@ structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List R
   (`OwnHeld.len`): `finish`'s count pass reads them by the `Run`'s length. -/
   counts : ∃ m, WordAt d (c.ra + 40#64) 8 m ∧ ∀ i < L, WordAt d (slot ob i + 40#64) 8 m
 
+/-- **The outputs with their walks' rows**, at every cut from part (d) to `finish`: `OutsHeld`, and output `i`'s
+`RowSet` holds the rows of segment `i`'s walk (`OutRowsRan`, from the dispatch's state `yp`), which `finish` appends
+and the model's rows are read from. Not after `finish`: its fixups change the rows' counts. Producer: part (d), from
+the segment worker's `SegRan`. -/
+structure OutsRan [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+    (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
+    extends OutsHeld c yp own ob obl L d where
+  rows : ∀ i < L, OutRowsRan c.plan yp p (Pass.bs n c.threads) i (slot ob i) (obl i) d
+
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
 `some w`); the `Mem` at `ma` holds `w`'s with the placeholder table (`MemHeld` of `gless`), the
@@ -759,7 +769,7 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length st.data.dmem ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsRan c yp p n own ob obl gs.length st.data.dmem ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧
@@ -779,7 +789,8 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
 /-- **`AtFin` (3625, `.LBB485_567`)**: every output merged (`MergeHead`'s facts at `j = L`):
 `mergeAll` of all of `gs` to `some w`, each output `mergedSeg` with its heap and fixups
 (`SegRun.AtCut`, `finish`'s cut facts, beside); the function's blocks by name, the g-power table taken
-among them (`OutsHeld`); the outputs' `Vec` (base at `24`, end at `104`, length at `16`, capacity at
+among them, and the outputs' rows (`OutsRan`); the outputs'
+`Vec` (base at `24`, end at `104`, length at `16`, capacity at
 `192`); `finish` next. -/
 structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
@@ -807,7 +818,7 @@ structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) 
       c.KS.Heap st.data.dmem (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1
         g'.2.2 (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length st.data.dmem ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsRan c yp p n own ob obl gs.length st.data.dmem ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧

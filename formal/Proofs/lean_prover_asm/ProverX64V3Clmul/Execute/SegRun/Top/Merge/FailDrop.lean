@@ -123,7 +123,7 @@ theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl ow
   refine ⟨h.env.base.sofar, h.env.env.1, h.env.base.saved, h.env.pass, h.passE, h.env.slots, hfail,
     ⟨_, _, hobj⟩, h.env.ownLive, h.env.disj, h.kitOff, ob, obl, ?_⟩
   rw [← hlen]
-  exact ⟨hO.blocks.1, hO.blocks.2, hsome, hO.words.1, hO.words.2.1, hO.words.2.2.1⟩
+  exact ⟨hO.blocks.1, hO.blocks.2.toOutsHeld, hsome, hO.words.1, hO.words.2.1, hO.words.2.2.1⟩
 
 /-- A block to free is none of the function's others. -/
 theorem MergeFail.not_own (h : MergeFail c s t yp p n es' bl own xb σ tb d) {z : Region}

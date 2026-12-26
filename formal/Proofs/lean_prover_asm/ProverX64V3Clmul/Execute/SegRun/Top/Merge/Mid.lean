@@ -239,7 +239,7 @@ structure MergeOuts [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob j) gj.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob j) fp ctrl gj.2.1.fixups.size tt.mask cp nch q →
         InRange (slot ob j) outBytes q ∨ InRegions (obl j) q
-  blocks : (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d
+  blocks : (ob, outBytes * gs.length) ∈ own ∧ OutsRan c yp p n own ob obl gs.length d
   words : WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧ WordAt d (c.R + 240#64) 8 (j + 1) ∧
