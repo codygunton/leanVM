@@ -260,12 +260,13 @@ theorem ProveStatics.valueColumn (h : ProveStatics E S m) :
 /-- **A callee's read-only regions `ro`**, some of `proveRo`, its writable ones `rw`: `RegionsRo`, and the workers'
 scratches and the pool are apart from `ro`. The caller gives: the data none of the runtime's or the pool's
 (`ProveState`), its writable regions as `Regions`, and no byte of the data in them or in what a dispatch writes
-(`Form.Reads.frameOff`). `hrw0`: `RegionsRo` places a region of no byte too (an empty buffer's dangling address), which
-no clause on bytes gives. -/
+(`Form.Reads.frameOff`). `hpos`: each writable region holds a byte, because `RegionsRo` places a region of no byte too,
+which no clause on bytes gives. No call of `prove_execution` has an empty one: a `Vec` without a block adds no region, a
+live block holds a byte (`LiveMapped`), and each table of the sumcheck has a product. -/
 theorem ProveStatics.ro (h : ProveStatics E S m) {σ : RtState} {rw ro : List (BitVec 64 × Nat)}
     (hsafe : RodataSafe σ E.pool E.wp E.T m.dmem proveRo) (hreg : Regions σ m S rw)
     (hrw : ∀ p, InRegions proveRo p → ¬ InRegions rw p)
-    (hrw0 : ∀ t ∈ proveRo, ∀ r ∈ rw, r.2 = 0 → Apart t.1 t.2 r.1 r.2)
+    (hpos : ∀ r ∈ rw, 0 < r.2)
     (hwr : ∀ p, InRegions proveRo p → ¬ E.Writes m.dmem p)
     (hro : ∀ r ∈ ro, r ∈ proveRo) :
     RegionsRo σ m S rw ro ∧ RegionsApart (E.sc.regions E.T) ro ∧ RodataSafe σ E.pool E.wp E.T m.dmem ro := by
@@ -276,9 +277,7 @@ theorem ProveStatics.ro (h : ProveStatics E S m) {σ : RtState} {rw ro : List (B
       (Nat.succ_pos _) (proveRo_image t (hro t ht)).1 fun i hi ↦
         h.offStack t (hro t ht) _ (ProverAsm.Runtime.inRange_add hi))⟩,
       fun i hi ↦ ((hsafe t (hro t ht)).2 i hi).1, hgot⟩
-  · rcases Nat.eq_zero_or_pos r.2 with h0 | h0
-    · exact hrw0 t (hro t ht) r hr h0
-    exact ProverX64V3Clmul.Trace.apart_symm (ProverX64V3Clmul.Trace.apart_of_not_inRange h0
+  · exact ProverX64V3Clmul.Trace.apart_symm (ProverX64V3Clmul.Trace.apart_of_not_inRange (hpos r hr)
       (proveRo_image t (hro t ht)).1 fun i hi hin ↦
         hrw _ ⟨t, hro t ht, ProverAsm.Runtime.inRange_add hi⟩ ⟨r, hr, hin⟩)
 
@@ -330,7 +329,7 @@ theorem tableCall_sub :
 theorem ProveStatics.tableCall (h : ProveStatics E S m) {σ : RtState} {rw : List (BitVec 64 × Nat)}
     (htab : TablesAt m S proveTables) (hsafe : RodataSafe σ E.pool E.wp E.T m.dmem proveRo)
     (hreg : Regions σ m S rw) (hrw : ∀ p, InRegions proveRo p → ¬ InRegions rw p)
-    (hrw0 : ∀ t ∈ proveRo, ∀ r ∈ rw, r.2 = 0 → Apart t.1 t.2 r.1 r.2)
+    (hpos : ∀ r ∈ rw, 0 < r.2)
     (hwr : ∀ p, InRegions proveRo p → ¬ E.Writes m.dmem p) (hsc : RegionsApart (E.sc.regions E.T) rw) :
     ProverAsm.Statement.Bus.X64.RodataPre S ProverAsm.Statement.Bus.tableRodata rw m ∧
       RodataSafe σ E.pool E.wp E.T m.dmem (tableRegions ProverAsm.Statement.Bus.tableRodata ++
@@ -340,8 +339,8 @@ theorem ProveStatics.tableCall (h : ProveStatics E S m) {σ : RtState} {rw : Lis
       RegionsRo σ m S rw tableCallRo ∧
       ScratchPre E.T E.sc (rw ++ tableCallRo ++ tableRegions ProverAsm.Statement.Bus.tableRodata) := by
   have hsub := tableCall_sub
-  obtain ⟨-, hs1, -⟩ := h.ro hsafe hreg hrw hrw0 hwr hsub
-  obtain ⟨hro, -, -⟩ := h.ro hsafe hreg hrw hrw0 hwr fun r hr ↦ hsub r (List.mem_append_right _ hr)
+  obtain ⟨-, hs1, -⟩ := h.ro hsafe hreg hrw hpos hwr hsub
+  obtain ⟨hro, -, -⟩ := h.ro hsafe hreg hrw hpos hwr fun r hr ↦ hsub r (List.mem_append_right _ hr)
   refine ⟨⟨fun t ht ↦ htab t (tableRodata_sub t ht), fun p ⟨t, ht, hp⟩ ↦
     hrw p ⟨t, hsub t (List.mem_append_left _ ht), hp⟩⟩, fun r hr ↦ hsafe r ?_, hro, fun p hp ⟨r, hr, hin⟩ ↦ ?_⟩
   · rcases List.mem_append.mp hr with hr | hr
