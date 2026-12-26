@@ -209,7 +209,7 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
     poolReads := fun q hq ↦ ⟨fun hw ↦ (h.wOk q (.inr (hW hw))).2.2.1 hq, (h.reads q hq).2.1⟩
     poolNeeds := fun b hb ↦ h.not_needs (List.mem_append_left _ hb)
     poolOff := Sofar.poolOff h ht
-    vtVars := fun i hi hv ↦ hpre.vtVars i hi ((PoolVars.congr h.next.tls0).mp hv)
+    roVars := fun q hq hv ↦ hpre.roVars q hq ((PoolVars.congr h.next.tls0).mp hv)
     tabReads := h.tabReads
     stackLive := h.stackLive
     planHead := fun q hq ↦

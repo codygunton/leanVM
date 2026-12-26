@@ -357,7 +357,8 @@ the stack and apart from `ws`, the read-only data not wrapping around and apart 
 (`FillRodataPlaced`, the placed image's): the statics by the placed image, the buffers because no scratch line is one of them (before `TABLES` is
 built, `gPowBlocks m` is empty, so the buffers' half is vacuous); `TABLES`' buffers apart from the fills' read-only data
 (`fillRodata`) and from `TABLES`' 56 bytes (vacuous before `TABLES` is built); the pool's memory and the statics a
-dispatch reads apart from what the call writes (`SharedApart`); `TABLES`' buffers hold no byte of the pool's memory
+dispatch reads apart from what the call writes (`SharedApart`, the vtables its read-only regions; `TABLES`, which the
+call may build, is none of them); `TABLES`' buffers hold no byte of the pool's memory
 (`BlocksOffPool`, the build's from `BuildPre`'s); and, where the pool is not set up, `POOL`'s 16 bytes, which the setup
 writes, apart from all of that (`PoolSlotApart`; a ready pool's 12 bytes read are `SharedApart`'s). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T Tv : Nat)
@@ -401,7 +402,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T Tv :
       OffRt σ Tv sc.tbs sc.off sc.lines p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p) ∧
     FillRodataPlaced ∧ RegionsApart (gPowBlocks m.dmem) (fillRodata ++ [(gt, 56)]) ∧
     BlocksOffPool pool wp Tv m.dmem (gPowBlocks m.dmem) ∧
-    SharedApart σ S pool wp Tv cell sc (ws ++ [(gt, 56)] ++ vt) m ∧
+    SharedApart σ S pool wp Tv cell sc (ws ++ [(gt, 56)] ++ vt) m vt ∧
     (Tv ≠ T → PoolSlotApart σ S cell sc (fun p ↦ a.reads p ∨ InRegions (ws ++ ro ++
       tableRegions ProverAsm.Statement.Keccak.keccakFTables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       gPowBlocks m.dmem) p) m)

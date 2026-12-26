@@ -51,26 +51,24 @@ theorem AppendPre.link0 (hpre : AppendPre rt S Sw Sd A m0) {d : DataMem} (hk : K
   have hKf : ∀ q, A.Kd .xor q → d.get? q = m0.dmem.get? q := fun q hq ↦ hso q (hpre.k_off hq).1
   have hkr : ∀ q, A.Krd .xor q → d.get? q = m0.dmem.get? q := fun q hq ↦ hKf q (hpre.kd_of_krd hq)
   -- The frame through the return address, in the entry's stack.
-  have hsr : ∀ q, low A.F S q ∨ upper A.F q → scratchRet m0 (S + 224) q := fun q hq ↦ by
-    have hn : A.F.toNat - (S + 8) ≤ q.toNat ∧ q.toNat < A.F.toNat + 224 := by
-      rcases hq with hq | hq
-      · have := low_nums hFF hq; omega
-      · have := upper_nums hF224 hq; omega
-    rw [KeccakGkr.scratchRet_iff (by omega) (by omega)]
-    omega
+  have hsr : ∀ q, low A.F S q ∨ upper A.F q → scratchRet m0 (S + 224) q := fun _ hq ↦ hpre.ret_of_frame hq
   refine ⟨hk, fun tb _ q hq ↦ hKf q (hKX tb q (hpre.fpK tb q hq)),
     fun tb _ q hq ↦ (hpre.k_off (hKX tb q hq)).2, fun tb _ q hq ↦ hpre.pro.zLive q ⟨tb, Nat.zero_le _, hq⟩,
     fun tb _ b hb ↦ hpre.pro.bLive b (A.mem_Bd (Nat.zero_le _) hb),
     fun q hq ↦ ⟨hpre.pro.pre.2.2.2.1 q (hsr q hq), hpre.pro.stackLive q (hsr q hq)⟩,
-    fun h2 ↦ ?_, fun h2 q hq ↦ hKf q (hpre.pool_kd h2 .xor ⟨h2, .inr (.inl hq)⟩),
+    fun h2 ↦ ?_, fun h2 ↦ closed_of_agree (hpre.pool h2).closed fun q hq ↦
+      hKf q (hpre.pool_kd h2 .xor (.inl ⟨h2, .inl hq⟩)), ⟨rfl, rfl⟩,
+    fun h2 ↦ Woken.of_kept fun q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inl ⟨h2, .inr (.inl hq)⟩)),
+    fun h2 q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inl ⟨h2, .inr (.inl (arr_zero h2 hq))⟩)),
     hsv, fun _ ↦ hw.pp, fun _ ↦ hlast, hw.P, fun h2 ↦ ?_, fun q hq ↦ ?_, fun q ho ↦ .inl (.inl ho),
     fun b hb _ ↦ hb, fun b hb hn ↦ absurd hb hn⟩
   · -- The pool, kept by every table.
-    exact PoolAt.of_agree (hpre.pool h2).pool hk (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor ⟨h2, .inl hq⟩))
-      (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor ⟨h2, .inr (.inl hq)⟩))
+    exact PoolAt.of_agree (hpre.pool h2).pool hk (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inl ⟨h2, .inl hq⟩)))
+      (fun q hq ↦ hKf q (hpre.pool_kd h2 .xor (.inl ⟨h2, .inr (.inl hq)⟩)))
       fun q hq ↦ hkr q ((hpre.pub .xor).pubK q (.inl hq))
   · -- The workers' scratches, off the frame.
-    obtain ⟨hts, hoff⟩ := hpre.scratch h2
+    have hts := hpre.scr0 h2
+    have hoff := hpre.scratch h2
     refine ⟨A.lines0, TlsScratch.keep hts hk hso fun i hi q hq hin ↦ ?_, hoff,
       fun i hi q hq ↦ .inl (.inr (.inr ⟨h2, i, hi, hq⟩))⟩
     obtain ⟨h1, h2', -⟩ := hoff i hi q (.inl hq)

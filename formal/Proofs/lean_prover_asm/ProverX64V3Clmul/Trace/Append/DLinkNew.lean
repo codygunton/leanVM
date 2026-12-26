@@ -58,9 +58,9 @@ theorem tabSt_end (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {
       exact (hnone this hq).elim
   -- The workers' array, at the copy's end as at the start.
   have hpa : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → dC.get? q = dS.get? q := fun h2 q hq ↦
-    have hp := hpre.pool_ds tb h2 hl h.ds ⟨h2, .inr (.inl hq)⟩
-    (hp.2.2.2.2.2.trans hp.2.2.1).trans ((h.arrE h2 q hq).trans (hl.poolArr h2 q hq).symm)
-  have hm : DMove S A tb σL dS σd d := dmove_of_dstate h.ds h.mapped h.kept h.same h.w hpa h.hσ
+    have hp := hpre.pool_ds tb h2 hl h.ds (.inl ⟨h2, .inr (.inl hq)⟩)
+    (hp.2.2.2.2.2.trans hp.2.2.1).trans (h.arrE h2 q hq)
+  have hm : DMove S A tb σL dS σd d := dmove_of_dstate h.ds h.mapped h.kept h.same h.w hpa h.hσ h.thr
   -- The old buffer and the old chunks are live at the start.
   have hbL : ∀ {b : BitVec 64 × Nat}, b ∈ A.Bd tb → b ∈ σL.live := fun hb ↦ by
     obtain ⟨t, ht, hbt⟩ := A.of_mem_Bd hb
@@ -113,7 +113,7 @@ theorem tabSt_end (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {
     fun q ⟨t, ht, hK⟩ ho ↦ ho.elim (hl.own t ht q hK) fun h1 ↦
       hnone (hl.kept q ((hpre.thyp .xor).keepMapped q ⟨t, Nat.zero_le _, hK⟩)) h1
   have hsoff : ∀ q, (A.g tb).Wr tb A.sf q ∨ σL.own q ∨ (dS.get? q).isNone → ¬ low A.F S q ∧
-      ¬ InRange A.it 1 q ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q) ∧
+      ¬ InRange A.it 1 q ∧ (2 ≤ A.T → ¬ A.PoolX m0.dmem q) ∧
       (2 ≤ A.T → ∀ l, TlsScratch σL A.T A.tbs A.off l dS → ∀ i < A.T,
         ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q) ∧
       ∀ t, tb.idx < t.idx → ¬ (A.g t).Wr t A.sf q := fun q hq ↦ by
@@ -126,9 +126,8 @@ theorem tabSt_end (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {
         exact hq.elim (hl.frame q (.inl hlo)).1 fun h1 ↦ hnone hmS h1
       · rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hit] at hq
         exact hKl _ (hpre.it_kd tb) hq
-      · obtain ⟨b, hb, hin, -⟩ := hpre.pool_live h2 hl hp
-        have hL : InLive σL q := ⟨b, hb, hin⟩
-        exact hq.elim (hL.not_own laL) fun h1 ↦ hnone ((h.mapped q).mpr (hL.mapped laL)) h1
+      · exact hq.elim (fun h1 ↦ hpre.x_fresh h2 hp _ (hl.ownSub q h1)) fun h1 ↦
+          hnone (hl.kept q (hpre.x_ok h2 hp).1) h1
       · have hpos : 0 < (l i).2 := by
           by_contra hz
           simp only [lineBlock, lineBytes] at hin
@@ -140,7 +139,7 @@ theorem tabSt_end (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {
         exact hKl q ⟨t', by omega, hK⟩ hq
   -- A byte the dispatch does not write.
   have hsame : ∀ q, ¬ σL.own q → (dS.get? q).isSome → ¬ low A.F S q → ¬ InRange A.it 1 q →
-      (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q) → ¬ (A.g tb).Wr tb A.sf q → d.get? q = dS.get? q :=
+      (2 ≤ A.T → ¬ A.PoolX m0.dmem q) → ¬ (A.g tb).Wr tb A.sf q → d.get? q = dS.get? q :=
     fun q h1 h2 h3 h4 h5 h6 ↦ hm.same q fun hw ↦ by
       rcases hw with h' | h' | h' | h' | h' | h' | ⟨h2', h'⟩
       · exact h3 h'
@@ -149,14 +148,14 @@ theorem tabSt_end (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {
       · exact h6 (.inl (hdr_wr h'))
       · exact h6 (.inr (.inl h'))
       · exact h4 h'
-      · exact h5 h2' ((poolMem_congr (hl.poolArr h2') q).mp h')
+      · exact h5 h2' (poolR_of_woken (hl.woken h2') (hl.arr0 h2') h').toX
   -- The workers' cells, so their lines.
   have hlin : 2 ≤ A.T → ∀ l', TlsScratch σd A.T A.tbs A.off l' d →
       ∃ l, TlsScratch σL A.T A.tbs A.off l dS ∧ ∀ i < A.T, l' i = l i := fun h2 l' h' ↦ by
     obtain ⟨l0, hts0, hoff, -⟩ := hl.scratch h2
     refine ⟨l0, hts0, fun i hi ↦ lines_same hts0 h' (fun j hj q hq ↦ ?_) hi⟩
     have hL := hoff j hj q (.inl hq)
-    refine hsame q ((hts0 j hj).2.2.2 q hq).1 (mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq) hL.1
+    refine hsame q ((hts0 j hj).2.2.2.1 q hq).1 (mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq) hL.1
       hL.2.2.2.2.1 (fun _ ↦ hL.2.2.2.1) fun hw ↦ ?_
     obtain ⟨t', ht', hK⟩ := hpre.wr_kd tb hw
     exact hL.2.2.1 t' ht' hK
@@ -198,7 +197,7 @@ theorem tabSt_end (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {
     rcases h.w q hw with h' | h' | ⟨h2', h'⟩ | h' | h'
     · exact o1 h'
     · exact o2 h'
-    · exact o3 h2' ((poolMem_congr (fun q hq ↦ (hpa h2' q hq).trans (hl.poolArr h2' q hq)) q).mp h')
+    · exact o3 h2' (poolR_of_woken (hl.woken h2') (hl.arr0 h2') ((poolMem_congr (hpa h2') q).mp h')).toX
     · exact h1 h'
     · exact hnone h2 h'
   have hdH : ∀ i < 24, d.get? (A.sf + BitVec.ofNat 64 tb.H + BitVec.ofNat 64 i) =

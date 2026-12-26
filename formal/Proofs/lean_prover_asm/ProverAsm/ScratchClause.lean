@@ -224,7 +224,7 @@ theorem scratchIndex_of_image {rs : List (BitVec 64 × Nat)} (hI : ImageSafe σ 
     (ho : sc.off = hostScratchOff) (hr : PoolReadyCore σ T pool wp (hostWorkerCell tb) sc m.dmem)
     (hM : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (sc.regions T) p → M p)
     (hW : WorkersMem σ T sc.tbs tb (hostWorkerCell tb) hostScratchOff M)
-    (hsw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hstk : ∀ q, scratchRet m S q → ¬ InRegions imageRegions q)
+    (hstk : ∀ q, scratchRet m S q → ¬ InRegions imageRegions q)
     (hrs : ∀ q, ProverAsm.Statement.Commit.X64.InRegions rs q → ¬ InRegions imageRegions q) :
     ProverAsm.Statement.Commit.X64.ScratchIndexPre S σ T pool wp (hostWorkerCell tb) sc rs m := by
   have hl : scratchTlsIndexLabel ∈ tlsIndexSyms := by decide
@@ -249,7 +249,7 @@ theorem scratchIndex_of_image {rs : List (BitVec 64 × Nat)} (hI : ImageSafe σ 
     by_contra hA
     unfold Apart at hA
     push Not at hA
-    unfold NoWrap at hnw hsw
+    unfold NoWrap at hnw
     have hS := (rspOf m - BitVec.ofNat 64 S).isLt
     have hx := (addrOf scratchTlsIndexLabel).isLt
     by_cases hle : (addrOf scratchTlsIndexLabel).toNat ≤ (rspOf m - BitVec.ofNat 64 S).toNat

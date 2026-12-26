@@ -159,7 +159,7 @@ variable [Kraken.Labels] {E : PoolEnv} {S : Nat} {m : MachineData}
 theorem ProveStatics.inTask_off (h : ProveStatics E S m) {p : BitVec 64} (hp : InRegions proveRo p) :
     ¬ InRange (E.tb + addrOf inTaskDtpoffLabel) 1 p := by
   obtain ⟨r, hr, hin⟩ := hp
-  have hno := h.inTask r (proveRo_image r hr).2
+  have hno := h.inTask r (roHost_mem (proveRo_host r hr).2)
   intro hq
   generalize E.tb + addrOf inTaskDtpoffLabel = a at hno hq
   unfold InRange at hq

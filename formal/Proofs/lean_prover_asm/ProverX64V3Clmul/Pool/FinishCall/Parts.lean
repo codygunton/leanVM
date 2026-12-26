@@ -140,7 +140,7 @@ theorem SMem.rtPost (h : SFix rt C) {len : Nat} {B : List UInt8} {σ σ' : RtSta
     (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i)) :
     SMem rt C len B σ' hh m2.dmem := by
   have hF := h.frame
-  obtain ⟨hsv, hinv, hla, hso2, hown, hgs⟩ := hp
+  obtain ⟨hsv, hinv, hla, hso2, hown, hgs, hthr⟩ := hp
   have hk2 : Kept d m2.dmem := fun q hq ↦ hsv.2 q (hk q hq)
   have hretChg : ∀ q, InRange (C.R - 8#64) 8 q → C.Chg q := fun q hq ↦
     .inr (.inr (wakeSt_of_ret hF le_rfl hq))
@@ -188,7 +188,7 @@ theorem SMem.rtPost (h : SFix rt C) {len : Nat} {B : List UInt8} {σ σ' : RtSta
     ⟨?_, ?_, ?_, hs.hdr.2.2.2⟩,
     fun b hb ↦ ⟨hlive b (hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
     hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk2 q (hs.kept q hq), fun q hq ↦ ?_,
-    fun b hb ↦ (hnew b hb).elim (hs.liveIn b) .inr⟩
+    fun b hb ↦ (hnew b hb).elim (hs.liveIn b) .inr, ⟨hthr.1.trans hs.thr.1, hthr.2.trans hs.thr.2⟩⟩
   · rcases hown q ho with ho | hu | hf
     · exact hs.own q ho
     · exact hunm q hu
@@ -237,7 +237,7 @@ theorem PMem.write (h : SFix rt C) {σ : RtState} {hh : VecHdr} {pp : BitVec 64}
         hs.hdr.2.2.2⟩,
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
       hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hq ↦ hk q (hs.kept q hq),
-      fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq), hs.liveIn⟩,
+      fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq), hs.liveIn, hs.thr⟩,
     hm.live, hm.nw, hm.born, hm.own, hm.notSteps, hok, hm.nw8⟩
   rw [hso _ fun hp ↦ (hin _ hp).2.2 (hs.inBlock hi)]
   exact hs.bytes i hi

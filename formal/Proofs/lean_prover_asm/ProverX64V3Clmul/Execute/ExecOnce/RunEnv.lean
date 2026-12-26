@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.DispEnv
 public import ProverAsm.Runtime.DispatchRt
+public import Bridge.ProverAsm.StatementX64.Image
 
 /-!
 # The pool's environment of `segments::run` (x86-64)
@@ -106,6 +107,11 @@ def PoolNeeds (σ : RtState) (T : Nat) (p wp : BitVec 64) (d : DataMem) (b : Reg
 def RunNeeds (off : Nat) (σ : RtState) (d : DataMem) (b : Region) : Prop :=
   RunLine off σ d b ∨ OnPool d fun T p wp ↦ PoolNeeds σ T p wp d b
 
+/-- **The thread-local storage of the workers that the pool's setup started** (`TlsByte`): their scratches' cells and
+their words. -/
+def RunLate (off : Nat) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop :=
+  OnPool d fun T _ _ ↦ ∃ i, 0 < i ∧ i < T ∧ TlsByte (scOf σ off fun _ ↦ scratchEmpty) i q
+
 /-- **The bytes a dispatch or the pool's setup writes**: `IN_TASK`, the scratches' cells and lines, and with two threads
 or more `POOL`, while no pool is there the statics a setup writes, the pool's memory and what a worker's start
 writes. -/
@@ -155,11 +161,12 @@ structure ColdLayout (off : Nat) (σ : RtState) : Prop where
   errAl : (addrOf hrkPathError).toNat % 4 = 0
   dtorsAl : (addrOf dtorsKeyLabel).toNat % 8 = 0
 
-/-- **The pool not set up**, `T` threads: `POOL`'s `Once` word the image's, the dispatcher no pool task, its number `0`,
+/-- **The pool not set up**, `T` threads: `POOL` all as the image holds it, the dispatcher no pool task, its number `0`,
 its scratch in place, no worker's thread, and with two threads or more a count that is a word (`TOPOLOGY`'s setup
 gives it), std's statics and the image as the setup needs them. -/
 structure Cold (off : Nat) (σ : RtState) (d : DataMem) (T : Nat) : Prop where
   uninit : PoolUninit d
+  fresh : ProverAsm.Statement.X64.Fresh d poolLabel
   noPanic : NoPanic d
   inTask : WordAt d (itOf σ) 1 0
   cell : WordAt d (cellOf σ) 8 0

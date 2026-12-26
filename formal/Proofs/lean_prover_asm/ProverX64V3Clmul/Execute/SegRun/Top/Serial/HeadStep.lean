@@ -55,7 +55,8 @@ variable [Host] {c : Ctx} {σ : RtState} {bl : List Region} {tb : Option GPowHdr
 theorem head_next (hp : Placed code c.k) (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ it g, At2 c.k c.m0 frameSize (Out c) NoH w1
+      ∃ it g, it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel ∧
+        At2 c.k c.m0 frameSize (Out c) NoH w1
         (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb limHead st.data.dmem) g st') st := by
   obtain ⟨it, hs⟩ := hH.slots
   have hg : BaseG c it (baseGhosts c it fun _ ↦ 0) := baseG_baseGhosts c it _
@@ -90,7 +91,7 @@ theorem head_next (hp : Placed code c.k) (hL : Layout c) (hwalk : WalkMemSpec c.
       rw [hR, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)
     (σs := []) (res := []) (resM := resHead) (lim := [(0, 0, 2400)]) (by decide) (by decide)
-    hok hcv).mono fun st' h ↦ h.symm.imp id fun h ↦ ⟨it, _, h⟩
+    hok hcv).mono fun st' h ↦ h.symm.imp id fun h ↦ ⟨it, _, hs.itEq, h⟩
 
 end
 

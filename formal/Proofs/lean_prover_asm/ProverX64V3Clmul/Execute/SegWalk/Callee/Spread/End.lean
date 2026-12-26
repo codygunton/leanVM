@@ -415,7 +415,7 @@ theorem done_step (P : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) {
       rw [O2.rsp, hb0]
       exact (c.F_160 0).trans (add0 _)
     have hpc' : st2.pc = Kraken.label! "free" := hpc2.trans
-      (got_pc (r := 3) (senv_base (r := 0) rfl) (H1.inv.step.frame.2.2.2.2.2.1 _ hgot).1)
+      (got_pc (r := 3) (senv_base (r := 0) rfl) (H1.inv.step.frame.2.2.2.2.2.1.1 _ hgot).1)
     have hbl := I2.live (List.mem_append_right _ (by rw [hblk]; exact List.mem_singleton_self _))
     refine free_call hfree hpc' (I2.rtPre P (.inr hrsp)) I2.df (by rw [hrdi]; exact hbl)
       fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hF hl hhole ↦ ?_

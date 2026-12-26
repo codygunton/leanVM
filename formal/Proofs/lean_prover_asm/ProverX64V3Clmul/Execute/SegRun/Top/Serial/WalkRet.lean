@@ -42,7 +42,7 @@ swapped (`Back`), and by the model's walk to `stop`: `Ok(b)` in the result's slo
 structure Walked [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (stop : ProverAsm.Model.Execute.Stop) (σ σ' : RtState) (bl own nb : List Region)
     (tb tb' : Option GPowHdr) (m m' : MachineData) : Prop where
-  back : Back c σ σ' bl own nb tb tb' m.dmem m'.dmem
+  back : Back c σ σ' bl own own nb tb tb' m.dmem m'.dmem
   df : m'.df = false
   /-- The walk may give back blocks of `bl` and `TABLE`'s (`RtPostFree`). -/
   rt : Sym.Cfg.RtPostFree c.rt (c.S + walkFrame) σ σ' (fun p ↦ WalkMem.WalkW m bl p ∨ TableMem tb' p) m m'
@@ -67,8 +67,8 @@ variable [Host] {c : Ctx} {σ : RtState} {bl own : List Region} {tb : Option GPo
   {stop : ProverAsm.Model.Execute.Stop} {m m' : MachineData}
 
 /-- **The control group after a call that kept it** (`LinksKept`): it is static memory. -/
-theorem Back.groupOff {σ' : RtState} {nb : List Region} {tb' : Option GPowHdr} {d d' : DataMem}
-    (hB : Back c σ σ' bl own nb tb tb' d d')
+theorem Back.groupOff {σ' : RtState} {own' nb : List Region} {tb' : Option GPowHdr} {d d' : DataMem}
+    (hB : Back c σ σ' bl own own' nb tb tb' d d')
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
     (hl : LinksKept c.ma d d') : GroupOff c nb d' := fun ctrl h1 h2 ↦ by
   obtain ⟨w1, w2⟩ := hl ctrl h1 h2
@@ -129,7 +129,7 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
       exact (hh.2.2 i hi).1
   have hso' : Sofar c σ' (own ++ (bl' ++ eb)) tb' m'.dmem :=
     hso.swapT hL rfl hsc hG htb0 hown hstep ht' hrt hgift hhole hdisj hsrc hswap
-  have hB : Back c σ σ' bl own (bl' ++ eb) tb tb' m.dmem m'.dmem :=
+  have hB : Back c σ σ' bl own own (bl' ++ eb) tb tb' m.dmem m'.dmem :=
     { before := hso
       after := hso'
       kept := hrt.1.2
@@ -147,7 +147,7 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
       step := hstep
       table := ht'
       src := hsrc'
-      swap := hswap
+      live := fun b hb ↦ ((hswap b).1 hb).imp_right .inl
       disj := hdisj }
   refine ⟨σ', bl' ++ eb, tb', hB, hdf, hrt, ?_⟩
   rw [hc.rdi, hc.rdx, hc.rcx, hc.r8] at hres

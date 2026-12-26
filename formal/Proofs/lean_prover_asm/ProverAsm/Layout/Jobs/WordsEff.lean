@@ -282,15 +282,17 @@ theorem words_raceFree (hnw : ∀ c ∈ cols, NoWrap c (8 * n))
 /-! ## The site -/
 
 /-- After a chunked word fill of `N` tasks: word `j < min (N·w) n` of each column `c` is `val c j`, when its bytes
-lie outside `DrainFrame` (the scratch stack, the pool's counter and the memory the runtime may change); every byte
-outside `DrainFrame` and those words is as it was; the callee-saved registers are kept and the direction flag is
-clear. -/
-def WordsPost (cols : List (BitVec 64)) (w n N : Nat) (val : Nat → Nat → BitVec 64) (S : Nat) (σ : RtState)
-    (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+lie outside `DrainFrame` (the scratch stack, the pool's counter and the memory the runtime may change) and `Free` (what the
+pool's threads may write, `LateFree`); every byte outside these and those words is as it was; the callee-saved registers are
+kept and the direction flag is clear. -/
+def WordsPost (cols : List (BitVec 64)) (w n N : Nat) (val : Nat → Nat → BitVec 64) (S : Nat) (Free : BitVec 64 → Prop)
+    (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ c < cols.length, ∀ j < min (N * w) n,
-      (∀ i < 8, ¬ DrainFrame S σ T lines m (cols.getD c 0 + BitVec.ofNat 64 (8 * j + i))) →
+      (∀ i < 8, ¬ DrainFrame S σ T lines m (cols.getD c 0 + BitVec.ofNat 64 (8 * j + i)) ∧
+        ¬ Free (cols.getD c 0 + BitVec.ofNat 64 (8 * j + i))) →
       ProverAsm.Runtime.WordAt m'.dmem (cols.getD c 0 + BitVec.ofNat 64 (8 * j)) 8 (val c j).toNat) ∧
-    (∀ p, ¬ DrainFrame S σ T lines m p → ¬ InColumns cols (min (N * w) n) p → m'.dmem.get? p = m.dmem.get? p) ∧
+    (∀ p, ¬ DrainFrame S σ T lines m p → ¬ Free p → ¬ InColumns cols (min (N * w) n) p →
+      m'.dmem.get? p = m.dmem.get? p) ∧
     Saved m m' ∧ m'.df = false
 
 end

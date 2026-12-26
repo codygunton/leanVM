@@ -242,7 +242,7 @@ theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
       fun q hq ↦ ⟨hk q (hmap0 q (hlowS q hq)), hsc q (hlowS q hq), fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩,
       fun q hq ↦ ⟨hso q (h.keep q hq).1, (h.keep q hq).2, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩,
       hk, fun q hq ↦ h.stackLive q (hlowS q hq), h.zLive, h.bLive, hla, fun _ h ↦ h, fun _ h ↦ .inl h,
-      fun _ h hn ↦ absurd h hn, fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb, fun _ _ ↦ rfl⟩,
+      fun _ h hn ↦ absurd h hn, ⟨rfl, rfl⟩, fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb, fun _ _ ↦ rfl⟩,
       fun n e hn he ↦ ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_⟩, hk, hso⟩
     · subst hn he
       refine ⟨(hm'.regs .rsp _ hsp).trans (fb_add8 _), hm'.df.trans h.df, hW (by omega) h64 rfl (by decide),

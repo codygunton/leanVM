@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Link
 public import ProverX64V3Clmul.Trace.Append.Inline
+public import ProverAsm.Runtime.PoolCarry
 
 /-!
 # `RowSet::append`: from a table's join to the next table's dispatch (x86-64)
@@ -243,9 +244,44 @@ theorem AGhost.of_mem_Bd {A : AGhost} {tb : Tbl} {b : BitVec 64 × Nat} (hb : b 
   obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hb
   exact ⟨t, by simpa using (List.mem_filter.mp ht).2, hbt⟩
 
+/-! ## What the pool's threads may write, at the entry of a call that dispatches -/
+
+/-- The workers' scratches as a call's precondition names them (`Scratches` is this file's own). -/
+abbrev CallScratches := ProverAsm.Statement.Commit.X64.Scratches
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {p wp cell vt : BitVec 64} {sc : CallScratches}
+  {rs : List (BitVec 64 × Nat)} {m : MachineData} {q : BitVec 64}
+
+/-- **The pool's memory and what a worker that starts late writes** (`EntryOk`): mapped, off the call's stack,
+the runtime's memory and its GOT slots, the workers' scratches and the regions `rs`. -/
+theorem entry_late (h2 : 2 ≤ T) (E : EntryOk rt S σ T p wp cell sc rs vt m)
+    (hq : PoolMem p wp T m.dmem q ∨ LateMem σ T sc.tbs q) :
+    (m.dmem.get? q).isSome ∧ ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
+      (∀ i < T, ¬ InScratch (scratchCell (sc.tbs i) sc.off) (sc.lines i) q) ∧ ¬ InRegions rs q := by
+  have hb : PoolBytes σ T p wp cell sc.tbs m.dmem q ∧ (m.dmem.get? q).isSome := by
+    rcases hq with hq | hq | ⟨w, -, hw, hq⟩
+    · exact ⟨.inl (.inl hq), (E.ready.1.2.1 h2).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq⟩
+    · exact ⟨.inr (.inr ⟨h2, hq⟩), (E.shared.2.2.2.2.2 h2).1 q (.inl hq)⟩
+    · exact ⟨.inr (.inl ⟨w, hw, .inr hq⟩), ((E.ready.1.2.2.2.1 w hw).2.2.2.2.2.1 q (.inl hq)).1⟩
+  obtain ⟨a, b, c, e⟩ := E.shared.2.2.2.1 q hb.1
+  refine ⟨hb.2, a, b, c, fun i hi h ↦ e ?_, fun ⟨r, hr, h⟩ ↦ e ⟨r, List.mem_append_right _ hr, h⟩⟩
+  rcases h with h | h
+  · exact ⟨_, List.mem_append_left _ (List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩), h⟩
+  · exact ⟨_, List.mem_append_left _ (List.mem_flatMap.2
+      ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩), h⟩
+
+/-- Such a byte is none of the statics that a dispatch reads. -/
+theorem entry_pub (h2 : 2 ≤ T) (E : EntryOk rt S σ T p wp cell sc rs vt m)
+    (hq : PoolMem p wp T m.dmem q ∨ LateMem σ T sc.tbs q) :
+    ¬ DispatchStatics cell q ∧ ¬ InRange (addrOf globalPanicCountLabel) 8 q :=
+  hq.elim ((E.ready.1.2.1 h2).statics q) fun h ↦ (E.ready.2.2.1 h2 q h).2.2
+
+end
+
 /-! ## The pool's blocks
 
-The pool's memory lies in the pool's own heap blocks, live at the entry, which the run keeps live and
+The pool's memory (`PoolR`) lies in the pool's own heap blocks, live at the entry, which the run keeps live and
 no table keeps (`AppendPre.poolLive`). `AppendPre.pool_live` carries this to every link: the run frees
 or moves only the tables' old buffers and the workers' old lines, none of them a pool block
 (`Link.liveKeep`). So no block a table keeps holds a pool byte (`notB_of_pool`). -/
@@ -270,13 +306,13 @@ include hpre
 /-- **The pool's memory after `n` tables**: each of its bytes at the entry in a block live at `σ`
 that no table keeps live. -/
 theorem pool_live (hT : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d : DataMem}
-    (hl : Link rt' S n A m0 σ d) {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
+    (hl : Link rt' S n A m0 σ d) {q : BitVec 64} (hq : A.PoolR m0.dmem q) :
     ∃ b ∈ σ.live, InRange b.1 b.2 q ∧ ∀ tb, b ∉ (A.g tb).B := by
   obtain ⟨b, hb, hin, hk, hn⟩ := hpre.poolLive hT q hq
   exact ⟨b, hl.liveKeep b hb hk, hin, hn⟩
 
 /-- The pool's memory: bytes table `tb`'s dispatch keeps. -/
-theorem pool_kd (hT : 2 ≤ A.T) (tb : Tbl) {q : BitVec 64} (hq : PoolMem A.p A.wp A.T m0.dmem q) :
+theorem pool_kd (hT : 2 ≤ A.T) (tb : Tbl) {q : BitVec 64} (hq : A.PoolR m0.dmem q) :
     A.Kd tb q :=
   hpre.poolK hT tb q hq
 
@@ -285,10 +321,190 @@ runtime and in none of its blocks. -/
 theorem kp0 (tb : Tbl) {q : BitVec 64} (hq : A.PoolQ m0.dmem q) :
     A.Kd tb q ∧ InLive A.σ0 q ∧ ∀ b ∈ A.Bd tb, ¬ InRange b.1 b.2 q := by
   obtain ⟨h2, hq⟩ := hq
-  obtain ⟨b, hb, hin, -, hn⟩ := hpre.poolLive h2 q hq
-  refine ⟨hpre.pool_kd h2 tb hq, ⟨b, hb, hin⟩, fun b' hb' ↦ ?_⟩
+  obtain ⟨b, hb, hin, -, hn⟩ := hpre.poolLive h2 q (.inl hq)
+  refine ⟨hpre.pool_kd h2 tb (.inl hq), ⟨b, hb, hin⟩, fun b' hb' ↦ ?_⟩
   obtain ⟨t, -, hbt⟩ := A.of_mem_Bd hb'
   exact notB_of_pool hpre.pro.pre.2.2.1 hb hin hn hb' (hpre.pro.bLive b' (A.mem_Bd (Nat.zero_le _) hbt))
+
+/-! ### What the pool's threads may write is apart from all else -/
+
+theorem it_tbs (h2 : 2 ≤ A.T) : A.it = A.tbs 0 + addrOf inTaskDtpoffLabel := by
+  rw [hpre.tb0 h2]; rfl
+
+/-- The pool at the entry. -/
+theorem pool (h2 : 2 ≤ A.T) : PoolPre A.p A.wp A.T A.it A.cell A.σ0 m0.dmem := by
+  rw [hpre.it_tbs h2]
+  exact (hpre.entry h2 .xor).ready.1.2.1 h2
+
+/-- The workers' scratches at the entry. -/
+theorem scr0 (h2 : 2 ≤ A.T) : TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem :=
+  (hpre.entry h2 .xor).ready.1.2.2.2.1
+
+/-- The frame, the stack below it and the saved registers' words are the call's stack. -/
+theorem ret_of_frame {q : BitVec 64} (hq : low A.F S q ∨ upper A.F q) : scratchRet m0 (S + 224) q := by
+  obtain ⟨-, hF224, hlo, hrsp0⟩ := hpre.pro.nums
+  rw [KeccakGkr.scratchRet_iff (by omega) (by omega)]
+  rcases hq with hq | hq
+  · have := low_nums (hpre.thyp .xor).frame hq; omega
+  · have := upper_nums hF224 hq; omega
+
+/-- **What the pool's threads may write**: mapped at the entry, off the call's stack, the runtime's
+memory, its GOT slots, the workers' scratches and all that the call writes or gives back. -/
+theorem x_ok (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : A.PoolX m0.dmem q) :
+    (m0.dmem.get? q).isSome ∧ ¬ scratchRet m0 (S + 224) q ∧ ¬ A.σ0.own q ∧ GotApart q 1 ∧
+      (∀ i < A.T, ¬ InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q) ∧ ¬ InRegions A.rs q := by
+  obtain ⟨a, b, c, d, e, f⟩ := entry_late (sc := ⟨A.tbs, A.off, A.lines0⟩) h2 (hpre.entry h2 .xor) hq
+  exact ⟨a, b, c, d, e, f⟩
+
+/-- The runtime never owns or hands out such a byte. -/
+theorem x_fresh (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : A.PoolX m0.dmem q) (n : Nat) : ¬ A.FreshN n m0 q := by
+  obtain ⟨a, -, b, -, c, e⟩ := hpre.x_ok h2 hq
+  rintro ((h | h | ⟨-, i, hi, h⟩) | ⟨t, -, h⟩)
+  · exact b h
+  · exact KeccakGkr.not_isNone_of_isSome a h
+  · exact c i hi (.inr h)
+  · exact e (hpre.rsWr t q (.inr (.inl h)))
+
+/-- No table's run writes such a byte. -/
+theorem x_wr (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : A.PoolX m0.dmem q) (tb : Tbl) : ¬ (A.g tb).Wr tb A.sf q :=
+  fun h ↦ (hpre.x_ok h2 hq).2.2.2.2.2 (hpre.rsWr tb q h)
+
+/-- Such a byte is off the frame, the stack below it and the saved registers' words. -/
+theorem x_frame (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : A.PoolX m0.dmem q) : ¬ (low A.F S q ∨ upper A.F q) :=
+  fun h ↦ (hpre.x_ok h2 hq).2.1 (hpre.ret_of_frame h)
+
+/-- Such a byte is not `IN_TASK`. -/
+theorem x_it (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : A.PoolX m0.dmem q) : ¬ InRange A.it 1 q := fun hit ↦ by
+  rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hit] at hq
+  rcases hq with hq | hq
+  · exact (hpre.pool h2).itApart hq
+  · rw [hpre.it_tbs h2] at hq
+    exact ((hpre.entry h2 .xor).ready.2.2.2 h2).1 hq
+
+/-- Such a byte is none of the statics that a dispatch reads. -/
+theorem x_pub (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : A.PoolX m0.dmem q) : ¬ (Statics q ∨ InRange A.cell 8 q) := by
+  have ⟨a, b⟩ := entry_pub h2 (hpre.entry h2 .xor) hq
+  rintro ((h | h | h) | h)
+  · exact a (.inl h)
+  · exact a (.inr (.inl h))
+  · exact b h
+  · exact a (.inr (.inr h))
+
+/-- The run changes none of the statics that a dispatch reads. -/
+theorem pub_not_may (h2 : 2 ≤ A.T) {q : BitVec 64} (hq : Statics q ∨ InRange A.cell 8 q) : ¬ AppMay S A m0 q := by
+  have hb : PoolBytes A.σ0 A.T A.p A.wp A.cell A.tbs m0.dmem q := by
+    rcases hq with (h | h | h) | h
+    · exact .inl (.inr (.inl h))
+    · exact .inl (.inr (.inr (.inl h)))
+    · exact .inl (.inr (.inr (.inr (.inr h))))
+    · exact .inl (.inr (.inr (.inr (.inl h))))
+  obtain ⟨a, b, -, e⟩ := (hpre.entry h2 .xor).shared.2.2.2.1 q hb
+  have hF := hpre.fpPub .xor q hq
+  rintro (h | h | h | (⟨t, h⟩ | ⟨-, h⟩ | ⟨-, i, hi, h⟩) | h)
+  · exact b h
+  · exact KeccakGkr.not_isNone_of_isSome
+      ((hpre.thyp .xor).keepMapped q ⟨.xor, Nat.le_refl _, hpre.fpK .xor q hF⟩) h
+  · exact a (BarFix.toRet h)
+  · obtain ⟨r, hr, h⟩ := hpre.rsWr t q h
+    exact e ⟨r, List.mem_append_right _ hr, h⟩
+  · exact hpre.x_pub h2 h hq
+  · rcases h with h | h
+    · exact e ⟨_, List.mem_append_left _ (List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩), h⟩
+    · exact e ⟨_, List.mem_append_left _ (List.mem_flatMap.2
+        ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩), h⟩
+  · exact hpre.fpIt .xor q hF h
+
+end AppendPre
+
+/-! ### The workers that have started since the entry -/
+
+omit [Kraken.Labels] in
+/-- Worker 0's entry is in the array. -/
+theorem arr_zero {T : Nat} {wp q : BitVec 64} (h2 : 2 ≤ T) (h : InRange wp workerBytes q) :
+    InRange wp (workerBytes * T) q := by
+  have : workerBytes * 1 ≤ workerBytes * T := Nat.mul_le_mul_left _ (by omega)
+  unfold InRange at *
+  omega
+
+omit [Kraken.Labels] in
+/-- The pool's memory later, in the entry's terms. -/
+theorem poolR_of_woken {d : DataMem} (hw : ProverAsm.Runtime.Woken A.T A.wp A.σ0.thr m0.dmem d)
+    (h0 : ∀ q, InRange A.wp workerBytes q → d.get? q = m0.dmem.get? q) {q : BitVec 64}
+    (hq : PoolMem A.p A.wp A.T d q) : A.PoolR m0.dmem q := by
+  obtain ⟨h2, hq | hq | ⟨i, hi, ho, hq⟩⟩ := hq
+  · exact .inl ⟨h2, .inl hq⟩
+  · exact .inl ⟨h2, .inr (.inl hq)⟩
+  · have hq : InRange (threadOf d A.wp i + BitVec.ofNat 64 threadParker) 4 q := hq
+    rcases hw.started h0 hi ho with ⟨h1, e⟩ | ⟨h1, e⟩
+    · rw [e] at hq
+      exact .inl ⟨h2, .inr (.inr ⟨i, hi, h1, hq⟩)⟩
+    · rw [e] at hq
+      exact .inr ⟨i, h1, hi, BarFix.sub hq (show threadParker + 4 ≤ threadBytes by decide)
+        (show threadBytes ≤ 2 ^ 32 by decide)⟩
+
+namespace AppendPre
+
+variable (hpre : AppendPre rt S Sw Sd A m0)
+include hpre
+
+theorem loose {n : Nat} {q : BitVec 64} (h : A.FreshN n m0 q) : Loose A.σ0 A.T A.lines0 A.rs m0.dmem q := by
+  rcases h with (h | h | ⟨-, h⟩) | ⟨t, -, h⟩
+  · exact .inl (.inl h)
+  · exact .inl (.inr (.inl h))
+  · exact .inl (.inr (.inr h))
+  · exact .inr (hpre.rsWr t q (.inr (.inl h)))
+
+/-- **From the entry to a link**, with two threads at least and the workers' lines at `lines`: what the
+runtime could change at the link, it could change at the entry, or the call gave it. -/
+theorem since (h2 : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d : DataMem} (hl : Link rt' S n A m0 σ d)
+    {lines : Nat → BitVec 64 × Nat}
+    (hln : ∀ i < A.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → A.FreshN n m0 q) :
+    CallSince A.T A.p A.wp A.rs A.σ0 A.lines0 m0.dmem σ lines d where
+  kept q _ hm := hl.kept q hm
+  own q h := hpre.loose (hl.ownSub q h)
+  lines i hi q h := hpre.loose (hln i hi q h)
+  threads := hl.thr
+  workers := (hl.pool h2).2.2.2.2.2.2.2.1.2.trans (hpre.pool h2).pool.2.2.2.2.2.2.2.1.2.symm
+  started _ hi ho := (hl.woken h2).started (hl.arr0 h2) hi ho
+
+/-- **The pool is ready for the next dispatch at a link.** -/
+theorem ready (h2 : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d : DataMem} (hl : Link rt' S n A m0 σ d)
+    {lines : Nat → BitVec 64 × Nat} (hts : TlsScratch σ A.T A.tbs A.off lines d)
+    (hln : ∀ i < A.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → A.FreshN n m0 q) :
+    ProverAsm.Statement.Commit.X64.PoolReady σ A.T A.p A.wp A.cell ⟨A.tbs, A.off, lines⟩ d := by
+  refine poolReady_of_since (hpre.entry h2 .xor) (fun _ ↦ hpre.since h2 hl hln) hl.thr (fun b hb h1 h3 ↦ ?_) hts
+    (fun _ ↦ ?_) fun q hq _ ↦ hl.same q (hpre.pub_not_may h2 ?_)
+  · exact hl.liveKeep b hb ⟨(hpre.pro.pre.2.2.1.2.2 b hb).2.2.2.2.1, fun tb h ↦ h3 (hpre.rsBuf tb b h), fun _ ↦ h1⟩
+  · obtain ⟨-, -, -, -, a, b, c, e, f, -⟩ := hl.pool h2
+    exact ⟨a, b, c, hl.closed h2, e, f⟩
+  · rcases hq with h | h | h | h
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inr h
+    · exact .inl (.inr (.inr h))
+
+/-- **The pool between two dispatches at a link.** -/
+theorem pool_pre (h2 : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d : DataMem} (hl : Link rt' S n A m0 σ d) :
+    PoolPre A.p A.wp A.T A.it A.cell σ d := by
+  obtain ⟨lines, hts, -, hln⟩ := hl.scratch h2
+  rw [hpre.it_tbs h2]
+  exact (hpre.ready h2 hl hts hln).1.2.1 h2
+
+/-- The pool's clauses of a link after a step that keeps what the pool's threads may write. -/
+theorem pool_move (h2 : 2 ≤ A.T) {rt' : Runtime} {n : Nat} {σ : RtState} {d d' : DataMem}
+    (hl : Link rt' S n A m0 σ d) (hk : Kept d d') (hX : ∀ q, A.PoolX m0.dmem q → d'.get? q = d.get? q)
+    (hso : SameOutside m0.dmem d' (AppMay S A m0)) :
+    PoolAt A.p A.wp A.T d' ∧ (∃ v, entryClosed ≤ v ∧ WordAt d' (A.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
+      ProverAsm.Runtime.Woken A.T A.wp A.σ0.thr m0.dmem d' ∧
+      ∀ q, InRange A.wp workerBytes q → d'.get? q = m0.dmem.get? q := by
+  have hP : ∀ q, InRange A.p poolBytes q → d'.get? q = d.get? q := fun q hq ↦ hX q (.inl ⟨h2, .inl hq⟩)
+  have hA : ∀ q, InRange A.wp (workerBytes * A.T) q → d'.get? q = d.get? q := fun q hq ↦
+    hX q (.inl ⟨h2, .inr (.inl hq)⟩)
+  refine ⟨ProverX64V3Clmul.Trace.Append.PoolAt.of_agree (hl.pool h2) hk hP hA fun q hq ↦ ?_,
+    closed_of_agree (hl.closed h2) hP, (hl.woken h2).trans (.of_kept hA),
+    fun q hq ↦ (hA q (arr_zero h2 hq)).trans (hl.arr0 h2 q hq)⟩
+  have h := hpre.pub_not_may h2 (.inl hq)
+  exact (hso q h).trans (hl.same q h).symm
 
 end AppendPre
 
@@ -299,19 +515,27 @@ end
 section
 variable [Host] {K0 : Nat} {rt : Runtime} {S Sw Sd : Nat} {A : AGhost} {m0 : MachineData}
 
+/-- A byte a step frees is in a live block. -/
+theorem BHyp.freed_live {σ : RtState} {X : BCtx} {m : MachineData} (h : BHyp rt S σ X m) {q : BitVec 64}
+    (hq : X.Freed q) : ∃ b ∈ σ.live, InRange b.1 b.2 q :=
+  hq.elim (fun h1 ↦ ⟨_, h.dLive h1.1, h1.2⟩) fun h1 ↦ ⟨_, h.tLive h1.1, h1.2⟩
+
 /-- **What a step keeps of the run's frame**: from a table's join's end `m` with `BJoin`'s facts,
 to the end `d` of a step that writes `X.W1` and frees `X.Freed` (`between_spec`, `epilogue_spec`):
 data memory kept, the workers' scratches, memory changed only where the run may, the runtime owning
-only bytes it may have handed out, the entry's blocks the run keeps still live. -/
+only bytes it may have handed out, the entry's blocks the run keeps still live, what
+the pool's threads may write as before the step. -/
 theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState} {X : BCtx}
     (hXF : X.F = A.F) {m d : MachineData} (hb : BHyp rt S σ X m) (hl : Link rt S n A m0 σ m.dmem)
     (hWs : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → 2 ≤ A.T →
       ∀ lines, TlsScratch σ A.T A.tbs A.off lines m.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)
+    (hWX : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → 2 ≤ A.T → ¬ A.PoolX m0.dmem q)
     (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.FreshN n m0 q)
     (hfr : KeccakGkr.Frame rt σ σ' (X.W1 S m) X.Freed m d) (hlive : σ'.live = X.liveAfter σ.live) :
     Kept m0.dmem d.dmem ∧ Scratches S n A m0 σ' d.dmem ∧ SameOutside m0.dmem d.dmem (AppMay S A m0) ∧
-      (∀ q, σ'.own q → A.FreshN n m0 q) ∧ ∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live := by
+      (∀ q, σ'.own q → A.FreshN n m0 q) ∧ (∀ b ∈ A.σ0.live, A.KeepBlk b → b ∈ σ'.live) ∧
+      (2 ≤ A.T → ∀ q, A.PoolX m0.dmem q → d.dmem.get? q = m.dmem.get? q) := by
   have hFF : FrameFit S A.F := (hpre.thyp .xor).frame
   have hFlo := hFF.lo
   obtain ⟨-, -, -, hrsp0⟩ := hpre.pro.nums
@@ -342,22 +566,30 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
         · exact h4 h
       · exact h3 h
       · exact KeccakGkr.not_isNone_of_isSome h5 h
-  refine ⟨fun q h ↦ hfr.1 q (hl.kept q h), fun h2 ↦ ?_, fun q hq ↦ ?_, fun q ho ↦ ?_, fun b hb0 hK ↦ ?_⟩
+  refine ⟨fun q h ↦ hfr.1 q (hl.kept q h), fun h2 ↦ ?_, fun q hq ↦ ?_, fun q ho ↦ ?_, fun b hb0 hK ↦ ?_,
+    fun h2 q hq ↦ hsame q (fun h ↦ hpre.x_fresh h2 hq n (hl.ownSub q h))
+      (fun h ↦ hWX q (.inl ⟨h, hpre.x_it h2 hq⟩) h2 hq) (fun h ↦ hWX q (.inr h) h2 hq)
+      (fun h ↦ hpre.x_frame h2 hq (.inl (hscr q h))) (hl.kept q (hpre.x_ok h2 hq).1)⟩
   · obtain ⟨lines, hts, hoff, hfr0⟩ := hl.scratch h2
     refine ⟨lines, fun i hi ↦ ?_, hoff, hfr0⟩
-    obtain ⟨hsa, hlv, hdis, hco⟩ := hts i hi
+    obtain ⟨hsa, hlv, hdis, hco, htb, hth, hnl⟩ := hts i hi
     have hnW : ∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → ¬ X.W q ∧ ¬ X.Freed q :=
       fun q hq ↦ ⟨fun h ↦ hWs q (.inl ⟨h, (hoff i hi q hq).2.2.2.2.1⟩) h2 lines hts i hi hq,
         fun h ↦ hWs q (.inr h) h2 lines hts i hi hq⟩
     have hcm : ∀ q, InRange (scratchCell (A.tbs i) A.off) scratchCellBytes q → (m.dmem.get? q).isSome :=
       fun q hq ↦ by rw [addr_of_sub (scratchCell (A.tbs i) A.off) q]; exact hsa.2.2.2.2.2.2.2.2.1 _ hq
-    refine ⟨ScratchAt.of_agree (line := lines i) hsa hfr.1 fun q hq ↦ ?_, fun hpos ↦ ?_, hdis, fun q hq ↦ ?_⟩
+    refine ⟨ScratchAt.of_agree (line := lines i) hsa hfr.1 fun q hq ↦ ?_, fun hpos ↦ ?_, hdis, fun q hq ↦ ?_,
+      (congrFun hfr.threads.1 i).trans htb, fun q hq ↦ ?_, fun q hq b hb' hin ↦ ?_⟩
     · exact hsame q (hco q hq).1 (hnW q (.inl hq)).1 (hnW q (.inl hq)).2
         (fun h ↦ (hoff i hi q (.inl hq)).1 (hscr q h)) (hcm q hq)
     · rw [hlive]
       refine X.mem_liveAfter (hlv hpos) fun hpos' hf ↦ (hnW _ (.inr ?_)).2 hf
       simpa [InRange] using hpos'
     · exact ⟨hown2 q (hco q hq).1 (hcm q hq) (hnW q (.inl hq)).2, (hco q hq).2⟩
+    · obtain ⟨h1, h3, h4⟩ := hth q hq
+      exact ⟨hfr.1 q h1, hown2 q h3 h1 fun hf ↦
+        let ⟨b, hb', hin⟩ := hb.freed_live hf; hnl q (.inr hq) b hb' hin, h4⟩
+    · exact hnl q hq b (X.mem_of_liveAfter (hlive ▸ hb')) hin
   · refine (hfr.2.2.2.1 q fun h ↦ ?_).trans (hl.same q hq)
     rcases h with h | h | h | h
     · rcases hl.ownSub q h with (h | h | h) | ⟨t, -, h⟩
@@ -389,7 +621,7 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
     · exact KeccakGkr.not_isNone_of_isSome (by
         have := (hla0.2.2 b hb0).1 0 hpos; rwa [add_ofNat_zero] at this) h
     · have hne : b ≠ lineBlock (A.lines0 i) := hK.2.2 h2 i hi
-      have hl0 := ((hpre.scratch h2).1 i hi).2.1
+      have hl0 := (hpre.scr0 h2 i hi).2.1
       have hpl : 0 < (A.lines0 i).2 := by
         by_contra h0
         simp only [lineBlock, lineBytes] at h
@@ -409,7 +641,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     {X : BCtx} (hXF : X.F = A.F) (hXsf : X.sf = A.sf) (hXtls : X.tls = A.it) {m : MachineData}
     (hb : BHyp rt S σ X m) (hl : Link rt S (tb.idx + 1) A m0 σ m.dmem)
     (hW : ∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
-      ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q)) ∧
+      ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ A.PoolX m0.dmem q)) ∧
       (2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines m.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q))
     (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q)
@@ -435,7 +667,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
   have hKown : ∀ t q, (A.g t).K q → ¬ A.σ0.own q := fun t q hq ↦ (hpre.k_off (hKX t q hq)).2
   -- The bytes of a worker's lines at the entry.
   have hL0 : ∀ q, (2 ≤ A.T ∧ ∃ i < A.T, InRange (lineBlock (A.lines0 i)).1 (lineBlock (A.lines0 i)).2 q) →
-      LineOff S 0 A m0 q := fun q ⟨h2, i, hi, hin⟩ ↦ (hpre.scratch h2).2 i hi q (.inr hin)
+      LineOff S 0 A m0 q := fun q ⟨h2, i, hi, hin⟩ ↦ hpre.scratch h2 i hi q (.inr hin)
   -- The entry's stack, as numbers.
   have hlowN : ∀ q, low A.F S q ∨ upper A.F q →
       A.F.toNat - (S + 8) ≤ q.toNat ∧ q.toNat < A.F.toNat + 224 := fun q hq ↦ by
@@ -527,20 +759,9 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     exact ⟨hw (by omega) (by omega) hs.rbx, hw (by omega) (by omega) hs.r12, hw (by omega) (by omega) hs.r13,
       hw (by omega) (by omega) hs.r14, hw (by omega) (by omega) hs.r15, hw (by omega) (by omega) hs.rbp,
       fun i hi ↦ (hup _ (upper_slot (by omega) (by omega))).trans (hs.ret i hi)⟩
-  -- `IN_TASK`: the pool's memory is not it.
-  have hKd : ∀ q, A.Kd tb.next q → ∃ t, tb.idx < t.idx ∧ (A.g t).K q := fun q ⟨t, ht, hq⟩ ↦ ⟨t, by omega, hq⟩
-  have hpoolK : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → ∃ t, tb.idx < t.idx ∧ (A.g t).K q :=
-    fun h2 q hq ↦ hKd q (hpre.pool_kd h2 tb.next hq)
-  have hpoolIt : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → ¬ InRange A.it 1 q := fun h2 q hq hit ↦
-    (hpre.pool h2).itApart (by rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hit]; exact hq)
-  have hpoolKeep : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q → d.dmem.get? q = m.dmem.get? q :=
-    fun h2 q hq ↦ by
-      obtain ⟨t, ht, hK⟩ := hpoolK h2 q hq
-      exact hKkeep t ht q hK fun h ↦ (hW q (.inl ⟨h, hpoolIt h2 q hq⟩)).2.1.2 h2 hq
-  have hstat : ∀ q, Statics q → d.dmem.get? q = m.dmem.get? q := fun q hq ↦
-    hFPkeep tb.next (by omega) q (hpre.fpPub tb.next q (.inl hq))
   -- The link after the step.
-  have hrun := run_step hpre hXF hb hl (fun q h ↦ (hW q h).2.2) hWm hFr hfr hlive
+  have hrun := run_step hpre hXF hb hl (fun q h ↦ (hW q h).2.2) (fun q h ↦ (hW q h).2.1.2) hWm hFr hfr hlive
+  have hpl := fun h2 ↦ hpre.pool_move h2 hl hfr.1 (hrun.2.2.2.2.2 h2) hrun.2.2.1
   have hL : Link rt S (tb.idx + 1) A m0 σ' d.dmem := by
     refine
       { kept := hkd
@@ -558,9 +779,11 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
           obtain ⟨hnf, hm0⟩ := hlowF q hq
           exact ⟨(hown3 q hnf hm0).2.2, fun ⟨b, hb', hin⟩ ↦
             (hl.frame q hq).2 ⟨b, X.mem_of_liveAfter (hlive ▸ hb'), hin⟩⟩
-        pool := fun h2 ↦ ProverX64V3Clmul.Trace.Append.PoolAt.of_agree (hl.pool h2) hfr.1
-          (fun q hq ↦ hpoolKeep h2 q ⟨h2, .inl hq⟩) (fun q hq ↦ hpoolKeep h2 q ⟨h2, .inr (.inl hq)⟩) hstat
-        poolArr := fun h2 q hq ↦ (hpoolKeep h2 q ⟨h2, .inr (.inl hq)⟩).trans (hl.poolArr h2 q hq)
+        pool := fun h2 ↦ (hpl h2).1
+        closed := fun h2 ↦ (hpl h2).2.1
+        thr := ⟨hfr.threads.1.trans hl.thr.1, hfr.threads.2.trans hl.thr.2⟩
+        woken := fun h2 ↦ (hpl h2).2.2.1
+        arr0 := fun h2 ↦ (hpl h2).2.2.2
         saved := hsv
         wpp := fun h ↦ hfw (by omega) (hl.wpp h)
         wlast := fun h ↦ hfw (by omega) (hl.wlast h)
@@ -568,7 +791,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         scratch := hrun.2.1
         same := hrun.2.2.1
         ownSub := hrun.2.2.2.1
-        liveKeep := hrun.2.2.2.2
+        liveKeep := hrun.2.2.2.2.1
         liveNew := fun b hb' hn q hq ↦ hl.liveNew b (X.mem_of_liveAfter (hlive ▸ hb')) hn q hq }
   -- The next table's hypotheses.
   have hlt : tb.idx < tb.next.idx := by omega
@@ -620,22 +843,12 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
           · exact hfp' q (hpre.fpPub _ q (.inr hq)))
         he.pub.itOwn
       vt := he.vt.of_agree fun i hi ↦ hfp' _ (hpre.fpVt _ i hi)
-      pool := fun h2 ↦ by
-        have harr : ∀ q, InRange A.wp (workerBytes * A.T) q → d.dmem.get? q = m0.dmem.get? q :=
-          hL.poolArr h2
-        have hpm : ∀ q, PoolMem A.p A.wp A.T d.dmem q ↔ PoolMem A.p A.wp A.T m0.dmem q :=
-          poolMem_congr harr
-        have hpp := hpre.pool h2
-        exact ⟨A.p, A.wp, ⟨hL.pool h2, hpp.workers, fun q hq ↦ hpp.statics q ((hpm q).mp hq),
-          fun hq ↦ hpp.itApart ((hpm _).mp hq), fun i hi hq ↦ hpp.cellApart i hi ((hpm _).mp hq),
-          fun q hq ↦ hpp.own q ((hpm q).mp hq), fun l hl i hi hq ↦ hpp.got l hl i hi ((hpm _).mp hq),
-          fun i hi ho ↦ by
-            rw [parkerOf_congr hi harr]
-            exact hpp.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩,
-          fun q hq ↦ ⟨h2, hq⟩, fun i hi hq ↦ hpre.poolVt h2 _ i hi ((hpm _).mp hq)⟩ }
+      pool := fun h2 ↦ ⟨A.p, A.wp, { hpre.pool_pre h2 hL with own := fun q hq ↦
+        (hpre.x_ok h2 (poolR_of_woken (hL.woken h2) (hL.arr0 h2) hq).toX).2.2.1 }, fun q hq ↦ ⟨h2, hq⟩, fun i hi hq ↦
+        hpre.poolVt h2 _ i hi (poolR_of_woken (hL.woken h2) (hL.arr0 h2) hq).toX⟩ }
   · -- The pool's memory: kept by the dispatch, live, in none of its blocks.
     rintro q ⟨h2, hq⟩
-    have hq0 : PoolMem A.p A.wp A.T m0.dmem q := (poolMem_congr (hL.poolArr h2) q).mp hq
+    have hq0 := poolR_of_woken (hL.woken h2) (hL.arr0 h2) hq
     obtain ⟨b, hb, hin, hn⟩ := hpre.pool_live h2 hL hq0
     refine ⟨hpre.pool_kd h2 _ hq0, ⟨b, hb, hin⟩, fun b' hb' ↦ ?_⟩
     obtain ⟨t, ht, hbt⟩ := A.of_mem_Bd hb'
@@ -683,6 +896,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         liveL := fun _ h ↦ h
         ownL := fun _ h ↦ .inl h
         growL := fun _ h hn ↦ absurd h hn
+        thr := ⟨rfl, rfl⟩
         freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb
         same := fun _ _ ↦ rfl }
 

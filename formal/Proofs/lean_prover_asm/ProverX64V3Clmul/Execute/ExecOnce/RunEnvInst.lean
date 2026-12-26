@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.RunEnv
+public import ProverAsm.EntryChain
 
 /-!
 # `runEnv`: the pool's state is a `DispatchEnv` (x86-64)
@@ -188,6 +189,21 @@ theorem poolPre_of_live {p wp it cell : BitVec 64} (hal : p.toNat % 128 = 0)
     exact ⟨fun hqp ↦ live_not_both hla hb hlive.1 hbp hqt hqp,
       fun hqw ↦ live_not_both hla hb hlive.2.1 hbw hqt hqw⟩
 
+omit [Kraken.Labels] in
+/-- `POOL` is 16 bytes. -/
+theorem pool_size : ∀ t ∈ ProverAsm.Statement.X64.proverData, t.1 = poolLabel →
+    (t.2.map BinaryBridge.RelroItem.size).sum = 16 := by
+  decide +kernel
+
+/-- `POOL` as the image holds it, in memory that agrees on its 16 bytes. -/
+theorem poolFresh_keep (h : ProverAsm.Statement.X64.Fresh d poolLabel)
+    (hag : ∀ q, InRange (addrOf poolLabel) 16 q → d'.get? q = d.get? q) :
+    ProverAsm.Statement.X64.Fresh d' poolLabel := fun t ht hl ↦
+  ProverAsm.Statement.X64.RelroAt.of_agree (h t ht hl) fun i hi ↦ hag _ (by
+    rw [pool_size t ht hl] at hi
+    rw [hl]
+    exact inR hi)
+
 namespace RunOk
 
 /-- Worker `i`'s thread-local storage is read. -/
@@ -228,6 +244,7 @@ theorem keep (h : RunOk off σ d T) (hthr : SameThreads σ σ') (hla' : LiveApar
   rcases h.pool with hc | ⟨p, wp, lines, hu⟩
   · refine .inl
       { uninit := word_in (o := 8) (by decide) (fun q hq ↦ hfix q (.inr (.inl hq))) hc.uninit
+        fresh := poolFresh_keep hc.fresh fun q hq ↦ hfix q (.inr (.inl hq))
         noPanic := word_in0 (by decide) (fun q hq ↦ hfix q (.inr (.inr (.inl hq)))) hc.noPanic
         inTask := hit hc.inTask
         cell := by
@@ -346,6 +363,7 @@ def runEnv [Kraken.Labels] (tb : BitVec 64) (off : Nat) : DispatchEnv where
   writes σ m := RunWrites off σ m.dmem
   needs σ m := RunNeeds off σ m.dmem
   line σ m := RunLine off σ m.dmem
+  late σ m := RunLate off σ m.dmem
   one_le := fun _ _ _ ⟨_, h⟩ ↦ by
     obtain ⟨_, _, -, -, -, -, h1⟩ := h.topo
     exact h1
@@ -372,6 +390,12 @@ def runEnv [Kraken.Labels] (tb : BitVec 64) (off : Nat) : DispatchEnv where
     obtain ⟨eR, eW, eN, eL, -⟩ := of_threads (off := off) hthr
     exact ⟨fun q ↦ ⟨by rw [eR]; exact sR q, by rw [eW]; exact sW q⟩,
       fun b ↦ ⟨by rw [eN]; exact sN b, by rw [eL]; exact sL b⟩⟩
+  late_uninit := fun _ _ _ ⟨_, _, _, _, _, hp, _⟩ hu ↦ no_pool hu hp
+  late_frame := fun _ _ _ _ _ ⟨_, h⟩ hthr hag q hq ↦ by
+    have hs := (of_threads (off := off) hthr).2.2.2.2.2.2.2.1
+    refine (onPool_congr h.topo (topo_congr (fun q hq ↦ hag q (.inl hq)) h.topo) (fun hT ↦ h.pool_iff hag hT)
+      fun _ _ _ _ ↦ ?_).mp hq
+    rw [hs]
   topo := fun _ _ _ h ↦ h.2.topo
   topoReads := fun _ _ _ _ _ hi ↦ .inl (.inl (inR (Nat.lt_of_lt_of_le hi (by decide))))
   poolReads := fun _ _ _ _ i hi ↦ .inl (.inr (.inl (by

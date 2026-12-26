@@ -153,7 +153,7 @@ theorem ProveStatics.roPlace (h : ProveStatics E S m)
     RoPlace σ S m r.1 r.2 := by
   obtain ⟨hm, hnw, hg⟩ := h.place r hr
   exact ⟨hm, ⟨hnw, ProverX64V3Clmul.Trace.apart_symm (ProverX64V3Clmul.Trace.apart_of_not_inRange (Nat.succ_pos _)
-    (proveRo_image r hr).1 fun i hi ↦ h.offStack r hr _ (ProverAsm.Runtime.inRange_add hi))⟩, hg, hno r hr⟩
+    (proveRo_host r hr).1 fun i hi ↦ h.offStack r hr _ (ProverAsm.Runtime.inRange_add hi))⟩, hg, hno r hr⟩
 
 private theorem ro_of_image {r : BitVec 64 × Nat} (h : r ∈ imageRo) : r ∈ proveRo := List.mem_append_right _ h
 
@@ -233,7 +233,7 @@ private theorem ProveStatics.stackPools (h : ProveStatics E S m)
       dsimp only at hx
       rwa [hlen] at hx
     · refine ProverX64V3Clmul.Trace.apart_of_not_inRange ?_ (by decide) fun i hi ↦ hpl.got l (pool_syms l hl) i hi
-      have := (proveRo_image _ hr).1
+      have := (proveRo_host _ hr).1
       dsimp only at this
       rwa [hlen] at this
   have h0 : (labelAddr ".LCPI1167_0").toNat % 32 = 0 := by

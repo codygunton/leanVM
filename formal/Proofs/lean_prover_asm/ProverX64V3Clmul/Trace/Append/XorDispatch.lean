@@ -138,7 +138,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
             (hoff q hq).2⟩
       have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨
           (dC.get? q).isNone) ∨ pubW .xor F Sw (xorIt tb) p wp T d2 q) := fun q hq ↦
-        (hpc.2.2.2.2.2.2.2.2.2.1 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2 q fun h ↦ hq (.inl h))
+        (hpc.2.2.2.2.2.2.2.2.2.1 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2.1 q fun h ↦ hq (.inl h))
       have hrt' := hpc.2.2.2.2.2.1
       have hla : LiveApart σ st'.data.dmem :=
         ⟨hs.rs.rt.2.1.1, hs.rs.rt.2.1.2.1, fun b hb ↦ hrt'.2.1.2.2 b (by rw [hxc.1]; exact hb)⟩
@@ -148,7 +148,7 @@ theorem xor_dispatch {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd
         ⟨hl, ⟨_, rfl, hfr⟩, hdone, hs, hd, ht3.of_pub hF hsw (fun q hq ↦ (hW q hq).2) hso, hfr.le, hdF, hdO, hdL⟩⟩
     · have hso : SameOutside dC st'.data.dmem (fun q ↦ (frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨
           (dC.get? q).isNone) ∨ (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) := fun q hq ↦
-        (hin.2.2.1.2.2.2.2.2 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2 q fun h ↦ hq (.inl h))
+        (hin.2.2.1.2.2.2.2.2 q fun h ↦ hq (.inr h)).trans (hxc.2.2.2.1 q fun h ↦ hq (.inl h))
       -- The call's and the publication's writes: in no live block, below `F + 168` the frame's.
       have hW : ∀ q, ((frameW .xor F q ∨ wakeSt F Sw q ∨ σ.own q ∨ (dC.get? q).isNone) ∨
           (frameW .xor F q ∨ InRange (xorIt tb) 1 q ∨ False)) →

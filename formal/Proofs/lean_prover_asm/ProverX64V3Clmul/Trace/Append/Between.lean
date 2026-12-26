@@ -1324,7 +1324,7 @@ theorem frame_of_same {T : Nat} {W : BitVec 64 → Prop} (h : RtPre rt T σ m) (
     KeccakGkr.Frame rt σ σ W (fun _ ↦ False) m p :=
   ⟨hk, rt.inv_frame σ _ _ h.2.1 fun q hq ↦ hw q fun h' ↦ hown q h' hq, LiveApart.of_kept h.2.2.1 hk,
     fun q hq ↦ hw q fun h' ↦ hq (.inr (.inl h')), fun _ hq ↦ .inl hq,
-    GotSlots.of_sameOutside h.2.2.2.2.1 hw hgot⟩
+    GotSlots.of_sameOutside h.2.2.2.2.1 hw hgot, rfl, rfl⟩
 
 /-- **The runtime's precondition after a run**, at a state with a smaller stack inside the old
 one, where the blocks given back are off the old stack. -/
@@ -1333,7 +1333,7 @@ theorem RtPre.of_frame' {T S' : Nat} {W G : BitVec 64 → Prop} (h : RtPre rt T 
     (hin : ∀ q, scratchRet p S' q → scratchRet m T q) (hG : ∀ q, G q → ¬ scratchRet m T q) :
     RtPre rt S' σ' p := by
   obtain ⟨⟨hT, htop0, hmap⟩, -, -, hsc, -, hgo⟩ := h
-  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  obtain ⟨hk, hinv, hla, -, ho, hgs, -⟩ := hf
   have hmap0 : ∀ q, scratchRet m T q → (m.dmem.get? q).isSome = true := fun q hq ↦ by
     unfold scratchRet InRange at hq
     have := hmap _ hq
@@ -1467,7 +1467,7 @@ theorem frame_of_same' {W0 G0 W : BitVec 64 → Prop} (h0 : KeccakGkr.Frame rt �
     KeccakGkr.Frame rt σ σ W (fun _ ↦ False) s p :=
   ⟨hk, rt.inv_frame σ _ _ h0.2.1 fun q hq ↦ hw q fun h' ↦ hown q h' hq, LiveApart.of_kept h0.2.2.1 hk,
     fun q hq ↦ hw q fun h' ↦ hq (.inr (.inl h')), fun _ hq ↦ .inl hq,
-    GotSlots.of_sameOutside h0.2.2.2.2.2 hw hgot⟩
+    GotSlots.of_sameOutside h0.2.2.2.2.2.1 hw hgot, rfl, rfl⟩
 
 theorem BHyp.lenA_r1 (h : BHyp rt S σ X m) {q : BitVec 64} (hq : InRange X.lenA 8 q) : InRange X.r1 24 q := by
   have hh := h.hdrNw
@@ -1570,7 +1570,7 @@ theorem BAt.mono {G G' : BitVec 64 → Prop} {l : List (BitVec 64 × Nat)} {d : 
 theorem got_free {G : BitVec 64 → Prop} {σ' : RtState} {d : MachineData}
     (hf : KeccakGkr.Frame rt σ σ' (X.W1 S m) G m d) :
     WordAt d.dmem (gotAddr "free") 8 (Kraken.Labels.label! "free").toBitVec.toNat ∧ NoWrap (gotAddr "free") 8 :=
-  let h := (hf.2.2.2.2.2.1 "free" (by simp [runtimeSyms])); ⟨h.1, h.2.1⟩
+  let h := (hf.2.2.2.2.2.1.1 "free" (by simp [runtimeSyms])); ⟨h.1, h.2.1⟩
 
 /-- The return slot, 8 bytes below the frame, is no GOT slot. -/
 theorem BHyp.got_ret (h : BHyp rt S σ X m) : ∀ l ∈ runtimeSyms, ∀ i < 8,
@@ -1773,7 +1773,7 @@ theorem b319_spec (hfree : FreeSpec rt S) {T : BTab} (hT : T.Ok) {kb : Nat} (hp 
         show st.data.dmem.get? (gotAddr "free" + BitVec.ofNat 64 (0 + i)) =
           some (byteOf (Kraken.label! "free").toBitVec i)
         rw [Nat.zero_add]
-        exact got_bytes hf.2.2.2.2.2 i hi
+        exact got_bytes hf.2.2.2.2.2.1 i hi
     · show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
       rw [hat.rsp, fb_add8]
     · show (Kraken.Labels.label! "free@GOTPCREL").toBitVec = gotAddr "free" + BitVec.ofInt 64 0

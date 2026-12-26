@@ -41,6 +41,8 @@ theorem PoolVars.congr [Kraken.Labels] {σ σ' : RtState} (h : σ'.tls 0 = σ.tl
 - `reads`: the bytes `Ok` depends on. Bytes that nothing writes (vtables, TLS descriptors) are not among them: the
   caller states those itself;
 - `writes`: the bytes a dispatch or a setup writes, the runtime's and unmapped memory aside;
+- `late`: the thread-local storage of the workers that the setup started, none while the pool is not set up
+  (`late_uninit`); it is the same after a step as in `keep` (`late_frame`);
 - `needs`: the live blocks `Ok` names; `line`: those among them that a dispatch may free (a worker's scratch line);
   `writes_reads`: what is written is read or in a line;
 - `keep`: `Ok` after a step that keeps the threads, what `Ok` reads and the blocks it needs, the runtime owning none
@@ -53,6 +55,7 @@ structure DispatchEnv [Kraken.Labels] where
   writes : RtState → MachineData → BitVec 64 → Prop
   needs : RtState → MachineData → Region → Prop
   line : RtState → MachineData → Region → Prop
+  late : RtState → MachineData → BitVec 64 → Prop
   one_le : ∀ σ m T, Ok σ m T → 1 ≤ T
   needs_live : ∀ σ m T b, Ok σ m T → needs σ m b → b ∈ σ.live
   line_needs : ∀ σ m b, line σ m b → needs σ m b
@@ -67,6 +70,9 @@ structure DispatchEnv [Kraken.Labels] where
     (∀ q, reads σ m q → m'.dmem.get? q = m.dmem.get? q) →
     (∀ q, (reads σ' m' q ↔ reads σ m q) ∧ (writes σ' m' q ↔ writes σ m q)) ∧
       ∀ b, (needs σ' m' b ↔ needs σ m b) ∧ (line σ' m' b ↔ line σ m b)
+  late_uninit : ∀ σ m q, late σ m q → ¬ PoolUninit m.dmem
+  late_frame : ∀ σ σ' m m' T, Ok σ m T → SameThreads σ σ' →
+    (∀ q, reads σ m q → m'.dmem.get? q = m.dmem.get? q) → ∀ q, late σ' m' q → late σ m q
   topo : ∀ σ m T, Ok σ m T → TopologyAt T m.dmem
   topoReads : ∀ σ m T, Ok σ m T → ∀ i < topoBytes, reads σ m (addrOf topologyLabel + BitVec.ofNat 64 i)
   poolReads : ∀ σ m T, Ok σ m T → ∀ i < 4, reads σ m (addrOf poolLabel + 8#64 + BitVec.ofNat 64 i)
@@ -88,6 +94,7 @@ def Src (E : DispatchEnv) (σ : RtState) (m : MachineData) (bl : List Region) (q
 - `ok`, `tls0`, `stays`: the pool for the next dispatch; the dispatcher's thread is the same, and a pool that is set up
   stays so, on the same threads;
 - `reads`, `writes`, `needs`, `line`, `own`: what the environment and the runtime have more comes from `Src`;
+- `late`: the workers' thread-local storage was theirs before, or the run set the pool up and took it from `Src`;
 - `live`: the live blocks: `gone` are lines that a dispatch freed, `pn` the pool's new blocks (a setup's, what else it
   left live, regrown lines);
 - `off`: the blocks `new` are none of the pool's, so the caller may free them. -/
@@ -101,6 +108,7 @@ structure Next (E : DispatchEnv) (T : Nat) (σ σ' : RtState) (m m' : MachineDat
   line : ∀ b, E.line σ' m' b →
     E.line σ m b ∨ ((b ∉ σ.live ∨ b ∈ bl) ∧ ∀ q, InRange b.1 b.2 q → E.Src σ m bl q)
   own : ∀ q, σ'.own q → E.Src σ m bl q
+  late : ∀ q, E.late σ' m' q → E.late σ m q ∨ (PoolUninit m.dmem ∧ E.Src σ m bl q)
   live : ∃ gone pn : List Region, (∀ b ∈ gone, E.line σ m b) ∧ LiveSwap σ σ' (bl ++ gone) (new ++ pn) ∧
     (∀ b ∈ new ++ pn, b ∈ σ.live → b ∈ bl ++ gone) ∧
     ∀ b ∈ pn, b ∉ new ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → E.Src σ m bl q
@@ -150,6 +158,7 @@ theorem refl (h : E.Ok σ m T) (hl : ∀ b ∈ bl, b ∈ σ.live)
   needs := fun _ ↦ .inl
   line := fun _ ↦ .inl
   own := fun _ ↦ .inl
+  late := fun _ ↦ .inl
   live := by
     refine ⟨[], [], fun _ hb ↦ absurd hb List.not_mem_nil, fun b ↦ ?_, fun b hb _ ↦ hb,
       fun _ hb ↦ absurd hb List.not_mem_nil⟩
@@ -158,6 +167,11 @@ theorem refl (h : E.Ok σ m T) (hl : ∀ b ∈ bl, b ∈ σ.live)
     · exact ⟨fun _ ↦ .inr hb, fun _ ↦ hl b hb⟩
     · exact ⟨fun h1 ↦ .inl ⟨h1, hb⟩, fun h1 ↦ h1.elim And.left fun h2 ↦ absurd h2 hb⟩
   off := hoff
+
+/-- **A run that set the pool up** took its workers' thread-local storage from `Src`. -/
+theorem late_src (h : E.Next T σ σ' m m' bl new) (hu : PoolUninit m.dmem) {q : BitVec 64} (hq : E.late σ' m' q) :
+    E.Src σ m bl q :=
+  (h.late q hq).elim (fun h ↦ absurd hu (E.late_uninit _ _ _ h)) And.right
 
 /-- A source of the second step is one of the whole run: unmapped bytes at the middle were unmapped or the runtime's
 (`hun`), the middle blocks' bytes come from `Src` (`hmid`). -/
@@ -217,6 +231,8 @@ theorem trans (h1 : E.Next T σ σ1 m m1 bl mid) (h2 : E.Next T σ1 σ2 m1 m2 mi
       needs := fun b hb ↦ ?_
       line := fun b hb ↦ ?_
       own := fun q hq ↦ hsrc (h2.own q hq)
+      late := fun q hq ↦ (h2.late q hq).elim (h1.late q) fun ⟨hu, hs⟩ ↦
+        .inr ⟨Classical.byContradiction fun hn ↦ (h1.stays hn).2 hu, hsrc hs⟩
       live := ⟨g1 ++ g2.filter fun b ↦ decide (E.line σ m b),
         (p1.filter fun b ↦ decide (b ∉ g2 ∧ b ∉ new)) ++ p2, fun b hb ↦ ?_, fun b ↦ ?_, fun b hb hl ↦ ?_,
         fun b hb ↦ ?_⟩
@@ -305,6 +321,7 @@ theorem keep (h : E.Ok σ m T) (hthr : SameThreads σ σ') (hla' : LiveApart σ'
       needs := fun b hb ↦ .inl ((hfr b).1.mp hb)
       line := fun b hb ↦ .inl ((hfr b).2.mp hb)
       own := hown
+      late := fun q hq ↦ .inl (E.late_frame σ σ' m m' T h hthr hag q hq)
       live := ⟨[], [], fun _ hb ↦ absurd hb List.not_mem_nil, by simpa only [List.append_nil] using hswap,
         by simpa only [List.append_nil] using hwas, fun _ hb ↦ absurd hb List.not_mem_nil⟩
       off := fun b hb ↦ ⟨fun hn ↦ ?_, fun q hq ↦ hnew b hb q ((hfb q).1.mp hq)⟩ }
