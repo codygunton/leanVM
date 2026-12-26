@@ -657,7 +657,7 @@ theorem witnessDrop_spec (hp : Placed wCode k) (hdk : DfKept) (hfree : FreeSpec 
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv rt (S - 48) σ bl m0 st1.data (nAt m0 0) st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (wordOf_lt8 _ _), sl_len (by omega)] at hpc1

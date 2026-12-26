@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Hand
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -43,7 +42,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {fs : List
 
 /-- **At the first leaf**: its first entry, or the climb to it. -/
 theorem rt_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) DropForms.rt (PRt rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) DropForms.rt (PRt rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 17 g st := by
   obtain ⟨i, n, h, hT, ⟨hk, h23⟩, hfe⟩ := hA.p
   have hc : Std0 DropForms.rt = true := by decide
@@ -62,7 +61,7 @@ theorem rt_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
           (DropForms.rt.envAt k g st.data) = true := hcd.1
       rw [hult] at this; simpa [Sym.eval] using this
     let σ : List (Nat × Sym) := [(24, .lit 0), (28, .lit 1), (31, .lit 0), (30, keyNext (.ptr 2 0) (.lit 0))]
-    have hB := to_kl (σ := σ) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    have hB := to_kl (σ := σ) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       hT hk hfe hlt (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_cut rfl]; exact h23)
       (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl)
       (by rw [gOf_some rfl]; exact keyNext_eval (ptr_eval h2) rfl)
@@ -74,8 +73,8 @@ theorem rt_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       have : (SBool.cmp .ult .W64 (.lit 0) (.un (.zext .W16) .W32 (.load 2 538 2))).eval
           (DropForms.rt.envAt k g st.data) = false := hcd.1
       rw [hult] at this; simpa [Sym.eval] using this
-    have hB := to_cl (σ := [(22, .lit 0)]) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide)
-      (by heavy_decide) hT hk hfe hle (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_some rfl]; rfl)
+    have hB := to_cl (σ := [(22, .lit 0)]) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) hT hk hfe hle (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_some rfl]; rfl)
       (by rw [gOf_cut rfl]; exact h23)
     refine .done _ (.inr ⟨18, _, at_node rt σ0 m0 fs ns node_cl (fact_cl rt σ0 m0 fs ns) hB, ?_⟩)
     rw [μ_cl, μ_rt, gOf_cut (j := 23) rfl]
@@ -115,7 +114,7 @@ theorem key_facts {A : Cut2} {i : Nat} {n : Node} {h kk : Nat} {L : List (BitVec
 
 /-- **The entry `kk`'s key in a leaf.** -/
 theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kl (PKey rt σ0 m0 fs ns true) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kl (PKey rt σ0 m0 fs ns true) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 4 g st := by
   obtain ⟨i, n, h, kk, hT, ⟨hk, h23⟩, hkv1, hkv2, -, -, h30, ⟨sz, hsz, hlive⟩, hfe⟩ := hA.p
   simp only [↓reduceIte] at hkv1 h30 hlive hfe
@@ -143,7 +142,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have hc0 : ((keyBufs n)[kk]).cap = 0 := by have := hcd.2.1; dsimp only at this; rw [hcz] at this; simpa using this
     refine .done _ (.inr ?_)
     rw [μ_kl]
-    exact go_z (σ := []) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    exact go_z (σ := []) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (hT.key_zero hj hc0) (by omega) (by rw [hfe]) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) _
   all_goals try first
     | exact absurd (hnz hcd.2.1) (by decide)
@@ -159,7 +158,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     refine .done _ (.inr ?_)
     rw [μ_kl]
     exact go_cl (σ := [(22, .lit 0), (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (hT.key_zero hj hc0) (by omega) hcn h23 hfe
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (hT.key_zero hj hc0) (by omega) hcn h23 hfe
       (by omega) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_some rfl]; rfl) (e23 _ rfl) _
   · -- the next entry in the leaf
     have hlt : (g 28).toNat < (stepAt n (kk + 1) 0).len := by
@@ -173,7 +172,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     exact go_kl (σ := [(24, .var 28), (28, .bin .add .W64 (.var 28) (.lit 1)),
         (31, .bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))), (30, keyNext (.ptr 2 0) (.var 28)),
         (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (hT.key_zero hj hc0) (by omega) hcn h23 hfe hlt
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (hT.key_zero hj hc0) (by omega) hcn h23 hfe hlt
       (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (e23 _ rfl) (by rw [gOf_some rfl]; rfl)
       (by rw [gOf_some rfl]; exact add_one (x := g 28) (by omega))
       (by rw [gOf_some rfl]; show (BinOp.apply .add .W64 (g 28) (BinOp.apply .mul .W64 (g 28)
@@ -183,9 +182,9 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
   · -- the key's `free`
     have hc0 : ((keyBufs n)[kk]).cap ≠ 0 := by have := hcd.1; dsimp only at this; rw [hcz] at this; simpa using this
     have hB := next_df (B := kf) (P' := PKf rt σ0 m0 fs ns) (σ := [(32, .load 3 8 8)]) (p := 3) (lim := [])
-      hA hm hpc (by heavy_decide) rfl (by heavy_decide) (fresh2_none (by decide)) (fun q hq => by cases hq)
+      hA hm hpc (by decide +kernel) rfl (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
       ⟨i, n, h, kk, hT.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hj, hc0,
+          (by decide +kernel) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hj, hc0,
         by rw [gOf_some rfl]; exact hptr, by rw [gOf_cut rfl, gOf_cut rfl]; exact hfe⟩
     refine .done _ (.inr ⟨6, _, at_node rt σ0 m0 fs ns node_kf (fact_kf rt σ0 m0 fs ns) hB, ?_⟩)
     rw [μ_kf, μ_kl, gOf_cut (j := 23) rfl]
@@ -193,7 +192,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
 
 /-- **The entry `kk`'s key in an internal node** (25), the front at the next leaf's first edge (19). -/
 theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kn (PKey rt σ0 m0 fs ns false) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kn (PKey rt σ0 m0 fs ns false) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 5 g st := by
   obtain ⟨i, n, h, kk, hT, ⟨hk, h23⟩, hkv1, hkv2, -, -, h30, ⟨sz, hsz, hlive⟩, hfe⟩ := hA.p
   simp only [Bool.false_eq_true, ↓reduceIte] at hkv1 h30 hlive hfe
@@ -220,10 +219,10 @@ theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       have : (!(SBool.cmp .eq .W64 (.load 3 0 8) (.lit 0)).eval (kn.envAt k g st.data)) = true := hcd.1
       rw [hcz] at this; simpa using this
     have hB := next_df (B := kf) (P' := PKf rt σ0 m0 fs ns) (σ := [(28, .lit 0), (32, .load 3 8 8)]) (p := 3)
-      (lim := []) hA hm hpc (by heavy_decide) rfl (by heavy_decide) (fresh2_none (by decide))
+      (lim := []) hA hm hpc (by decide +kernel) rfl (by decide +kernel) (fresh2_none (by decide))
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, hT.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm (lim := [])
-          (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hj, hc0,
+          (by decide +kernel) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hj, hc0,
         by rw [gOf_some rfl]; exact hptr, by rw [gOf_cut rfl, gOf_some rfl]; exact hfe⟩
     refine .done _ (.inr ⟨6, _, at_node rt σ0 m0 fs ns node_kf (fact_kf rt σ0 m0 fs ns) hB, ?_⟩)
     rw [μ_kf, μ_kn, gOf_cut (j := 23) rfl]
@@ -235,7 +234,7 @@ theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [hcz] at this; simpa using this
     refine .done _ (.inr ?_)
     rw [μ_kn]
-    exact go_z (σ := []) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    exact go_z (σ := []) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (hT.key_zero hj hc0) (by omega) (by rw [hfe]) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) _
   · exact absurd (hnz hcd.1) (by decide)
   · -- no entry in the leaf: the climb
@@ -251,7 +250,7 @@ theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     refine .done _ (.inr ?_)
     rw [μ_kn]
     exact go_cl (σ := [(22, .lit 0), (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (hT.key_zero hj hc0) (by omega) hcn h23 hfe
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (hT.key_zero hj hc0) (by omega) hcn h23 hfe
       (by omega) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_some rfl]; rfl) (e23 _ rfl) _
   · -- the leaf's first entry
     have hlt : 0 < (stepAt n (kk + 1) 0).len := by
@@ -267,14 +266,14 @@ theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     rw [μ_kn]
     exact go_kl (σ := [(24, .lit 0), (28, .lit 1), (31, .lit 0), (30, keyNext (.ptr 2 0) (.lit 0)),
         (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (hT.key_zero hj hc0) (by omega) hcn h23 hfe hlt
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (hT.key_zero hj hc0) (by omega) hcn h23 hfe hlt
       (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (e23 _ rfl) (by rw [gOf_some rfl]; rfl)
       (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; exact keyNext_eval (ptr_eval h2) rfl) _
 
 /-- **The `free` of the entry `kk`'s key's buffer**, then on (`ka`). -/
 theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kf (PKf rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kf (PKf rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 6 g st := by
   obtain ⟨i, n, h, kk, hT, hl, hj, hcap, h32, hfe⟩ := hA.p
   have hlive : (g 19, 544) ∈ restBlocks n (kk + 1) := by have := leaf_live hT; rwa [hfe] at this
@@ -282,10 +281,10 @@ theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wKf ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := ka) (P' := PKa rt σ0 m0 fs ns) (p := 3) (res := [])
-    hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 32) (by heavy_decide)
+    hfree hSr hpre hA (by decide) hm hpc (by decide +kernel) (by decide +kernel) (v := .var 32) (by decide +kernel)
     (x := (((keyBufs n)[kk]).ptr, 8 * ((keyBufs n)[kk]).cap)) h32 hLx hM
-    (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
-    (fun _ _ => fresh2_none (by decide))
+    (fun r b n' hr2 hb => ?_) rfl (by simp) (by decide +kernel) (by decide +kernel) rfl rfl
+    (fun _ _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, n, h, kk, hcont g d2 rfl hM2, hl, hfe⟩)
     fun st2 hA2 => .inr ⟨7, g, at_node rt σ0 m0 fs ns node_ka (fact_ka rt σ0 m0 fs ns) hA2, ?_⟩
   · have hr2' : r = 2 := by
@@ -304,7 +303,7 @@ theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
 /-- **After the `free` of the entry `kk`'s key**: the climb that frees the path, the climb to the
 next entry, or the next entry in the leaf. -/
 theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) ka (PKa rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) ka (PKa rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 7 g st := by
   obtain ⟨i, n, h, kk, hT, ⟨hk, h23⟩, hfe⟩ := hA.p
   have hc : Std0 ka = true := by decide
@@ -327,7 +326,7 @@ theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have hl0 : count n - kk - 1 = 0 := by have := hcd.1; dsimp only at this; rw [hleft] at this; simpa using this
     refine .done _ (.inr ?_)
     rw [μ_ka]
-    exact go_z (σ := []) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    exact go_z (σ := []) hpre hS hA hc hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       hT (by omega) (by rw [hfe]) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) _
   all_goals try first
     | exact absurd (hnz hcd.2.1) (by decide)
@@ -342,7 +341,7 @@ theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     refine .done _ (.inr ?_)
     rw [μ_ka]
     exact go_cl (σ := [(22, .lit 0), (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) hT (by omega) hcn h23 hfe
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) hT (by omega) hcn h23 hfe
       (by omega) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_some rfl]; rfl) (e23 _ rfl) _
   · -- the next entry in the leaf
     have hlt : (g 28).toNat < (stepAt n (kk + 1) 0).len := by
@@ -355,7 +354,7 @@ theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     exact go_kl (σ := [(24, .var 28), (28, .bin .add .W64 (.var 28) (.lit 1)),
         (31, .bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))), (30, keyNext (.ptr 2 0) (.var 28)),
         (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) hT (by omega) hcn h23 hfe hlt
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) hT (by omega) hcn h23 hfe hlt
       (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (e23 _ rfl) (by rw [gOf_some rfl]; rfl)
       (by rw [gOf_some rfl]; exact add_one (x := g 28) (by omega))
       (by rw [gOf_some rfl]; show (BinOp.apply .add .W64 (g 28) (BinOp.apply .mul .W64 (g 28)

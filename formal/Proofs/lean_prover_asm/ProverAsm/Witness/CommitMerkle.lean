@@ -348,7 +348,7 @@ theorem invM : MerkleInv pM wBase uM wUptr 2 0 lhW [] ArenaM FreeM dm := by
 /-! ## The dispatch's start -/
 
 /-- The start: nothing written, every block at its first step. -/
-noncomputable def xW : Conf := (cxW.emptyBuilder, cxW.pcsOf fun _ ↦ false)
+noncomputable def xW : MerkleConf := (cxW.emptyBuilder, cxW.pcsOf fun _ ↦ false)
 
 theorem G0_W : cxW.G0 = 2 := rfl
 

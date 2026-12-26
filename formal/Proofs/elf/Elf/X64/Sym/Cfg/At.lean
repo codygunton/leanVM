@@ -218,17 +218,17 @@ theorem At.next (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
     wf_inherit hv hA.wf hk (hA.kept.trans hk) hinh hro hfr, match_edge hv hm hr hvr hw hal hbd, hA.kept.trans hk,
     (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono hX, hP⟩
 
-/-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
-theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
+/-- **A `ret` leaf's registers**: the contract's return, RSP and the callee-saved registers, from the
+fixed ghosts. -/
+theorem Fixed.exit (hf : Fixed m0 fsz g) (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : exitOk fsz A S a lim = true) :
-    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Saved m0 st'.data ∧
-      SameOutside m0.dmem st'.data.dmem (fun q => X g q ∨ InLim (A.envAt k g st.data) lim q) := by
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      ∀ q, calleeSaved q = true → st'.data.regs.get64 q = m0.regs.get64 q := by
   simp only [exitOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
-  obtain ⟨⟨⟨rfl, hsp⟩, hcs⟩, hlim⟩ := hok
-  have hk := hm.kept_ro hA.wf
-  refine ⟨hpc.trans (by rw [show (Sym.var 16).eval _ = g 16 from rfl, hA.fixed.ret]; rfl), ?_,
-    ⟨fun q hq => ?_, hA.kept.trans hk⟩, hA.frame.trans (hm.sameOutside_within hA.wf hlim)⟩
+  obtain ⟨⟨⟨rfl, hsp⟩, hcs⟩, -⟩ := hok
+  refine ⟨hpc.trans (by rw [show (Sym.var 16).eval _ = g 16 from rfl, hf.ret]; rfl), ?_,
+    fun q hq => ?_⟩
   · split at hsp
     · rename_i r o h
       simp only [Bool.and_eq_true, beq_iff_eq] at hsp
@@ -244,10 +244,21 @@ theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
           rfl
         rw [show rspOf st'.data = _ from hm.regs .rsp _ h]
         show (A.envAt k g st.data).base r + BitVec.ofInt 64 ((fsz + 8 : Nat) : Int) = _
-        rw [hb, BitVec.ofInt_natCast, BitVec.ofNat_add, ← BitVec.add_assoc, hA.fixed.base]
+        rw [hb, BitVec.ofInt_natCast, BitVec.ofNat_add, ← BitVec.add_assoc, hf.base]
     · cases hsp
   · rw [hm.regs q _ (hcs q (calleeSaved_mem hq))]
-    exact hA.fixed.regs q
+    exact hf.regs q
+
+/-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
+theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
+    (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
+    (hok : exitOk fsz A S a lim = true) :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Saved m0 st'.data ∧
+      SameOutside m0.dmem st'.data.dmem (fun q => X g q ∨ InLim (A.envAt k g st.data) lim q) := by
+  obtain ⟨h1, h2, h3⟩ := hA.fixed.exit hm hpc hok
+  simp only [exitOk, Bool.and_eq_true] at hok
+  exact ⟨h1, h2, ⟨h3, hA.kept.trans (hm.kept_ro hA.wf)⟩,
+    hA.frame.trans (hm.sameOutside_within hA.wf hok.2)⟩
 
 omit [Host] in
 /-- The frame's base, from the fixed ghosts. -/

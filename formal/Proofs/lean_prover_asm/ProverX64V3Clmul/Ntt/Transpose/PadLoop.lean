@@ -49,7 +49,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A padding lane's next row** (`c210` to `c210`), its row `r` zeroed. -/
 theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c210 P g st) (hPL : PL x g st.data)
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c210 P g st (rtRel x.scr.Rel)) (hPL : PL x g st.data)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {st' : MachineState}
     (hm : Match (c210.envAt k g st.data) w210.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + 210))
     (hok : edgeOk2 σ210n c210 c210 15 w210.S0 [(15, 0, 8)] = true)
@@ -60,7 +60,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
     (e57 : g 57 = BitVec.ofNat 64 (8 * (x.c.chunk - 1 - (r * x.c.rowWords + (g 47).toNat))))
     (hR' : Rows x (g 54) (g 30).toNat (g 47).toNat (r + 1) st'.data.dmem)
     (hF' : Filled x (g 54) (g 30).toNat (g 47).toNat st'.data.dmem) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' ∧ g' 47 = g 47 ∧
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.scr.Rel) ∧ g' 47 = g 47 ∧
       (g' 57).toNat < (g 57).toNat := by
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, -⟩ := hPL
   have hTS0 := hTS
@@ -72,7 +72,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
@@ -82,7 +82,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
   have hg := hx.geom
   set lane := (g 47).toNat with hl
   have hj := row_lt hg hr hlane
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.scr.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hcL : x.c.chunk ≤ 8 * l.2 := by omega
   have hnwT : (g 54).toNat + 8 * x.c.chunk ≤ 2 ^ 64 := by rw [e54]; omega
   have hs1 : (r + 1) * x.c.rowWords = r * x.c.rowWords + x.c.rowWords := Nat.succ_mul _ _
@@ -103,7 +103,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
   have hb15 : (c210.regions g')[15]? = some (g' 56, 8) := rfl
   have hr1' : (r + 1) * x.c.rowWords + lane < x.c.chunk := row_lt hg hr hlane
   refine ⟨g', lane_edge hA hm hpc hok hcov rfl
-    (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim .inl .inr) ?_ ?_
+    (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim .inl .inr) ?_ ?_
     (fun q hq ↦ by simp [c210, base] at hq) ⟨⟨hTS', h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn',
       hle, e54, hF'⟩, hpd, r + 1, by omega, hr, e56', e57', hR'⟩, rfl, ?_⟩
   · refine fresh_lane hx (B := c210) (g := g') rfl hHG hVG (g17_eq hA : g 17 = x.fb)
@@ -152,9 +152,9 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
 /-- **A padding lane's row `r ≥ 1`**: zeroed, to the next row (the words left fewer) or the lane's
 end. -/
 theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g st) :
+    (hA : At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g st (rtRel x.scr.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' ∧ g' 47 = g 47 ∧
+      ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.scr.Rel) ∧ g' 47 = g 47 ∧
         (g' 57).toNat < (g 57).toNat) st := by
   obtain ⟨hPL, hpd, r, hr1, hr, e56, e57, hrows⟩ := hA.p
   have hPL0 := hPL
@@ -162,7 +162,7 @@ theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, hmo, -⟩ := hTS0
   let env := c210.envAt k g st.data
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   obtain ⟨hrwc, h8c, -⟩ := lane_bounds hx hTS
@@ -274,7 +274,7 @@ theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
 /-- **A padding lane's rows** to the lane's end, by the words left. -/
 theorem pad_loop (hp : Placed code k) (hx : Ok x) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 57).toNat < n →
-      At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g st →
+      At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g st (rtRel x.scr.Rel) →
       Eventually (step1 Host.exe) (LaneOut k x ((g 47).toNat + 1)) st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, _, hn, hA => Eventually.bind (c210_step hp hx hA) fun _ h ↦ h.elim (.done _)

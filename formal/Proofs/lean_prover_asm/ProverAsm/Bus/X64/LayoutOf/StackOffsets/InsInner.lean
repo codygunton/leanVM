@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : Li
 /-- **A word stored in the slice** by a leaf whose only write is region 2, a word of `v`. -/
 theorem leaf_store {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hpre : Pre rt S σ sizes xs sp m0)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) {p : Nat} {L : List Nat}
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st (rtRel σ.own)) {p : Nat} {L : List Nat}
     (hb2 : (c.envAt k g st.data).regions[2]? = some (reg m0 .rdi + BitVec.ofNat 64 (8 * p), 8))
     (hp : p < L.length) (hL : L.length = xs.length) {st' : MachineState} {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(2, 0, 8)] = true)
@@ -96,13 +96,13 @@ theorem leaf_store {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 
 /-- **The inner loop's store**: the hole one place left; the insert at `0`, or the next read. -/
 theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) i (PI rt σ sizes xs m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) i (PI rt σ sizes xs m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) t (PT rt σ sizes xs m0) g' st' ∧
+      (∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) t (PT rt σ sizes xs m0) g' st' (rtRel σ.own) ∧
         g' 19 = g 19) ∨
-      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g' st' ∧
+      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g' st' (rtRel σ.own) ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
-  obtain ⟨⟨hdf, hinv, h18⟩, i, L, p, y, hIn, hv, h25, h27⟩ := hA.p
+  obtain ⟨⟨hdf, hinv, h18, hhk⟩, i, L, p, y, hIn, hv, h25, h27⟩ := hA.p
   obtain ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, hp1, hpi, h26, h22, htmp, hbig⟩ := hIn
   have hlen : L.length = xs.length := hperm.length_eq
   have hnw := slice_nw hpre
@@ -129,7 +129,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
       have := (neg_eq_iff (by omega) (by omega)).mp this
       omega
     subst hp1'
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have e32 : gOf σIT (Ins.i.envAt k g st.data) 32 = reg m0 .rdi := hA.fixed.regs .rdi
     refine .done _ (.inl ⟨_, hA.next (B := t) hm hpc (σ := σIT) (p := 2) (lim := [(2, 0, 8)])
       (by decide +kernel)
@@ -141,7 +141,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb2
         (Hb := Hs m0 xs.length (gOf σIT (Ins.i.envAt k g st.data)))
         (fun j hj => ?_) h) .inr)
-      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, 0, L.getD 0 0,
+      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18, hk_leaf hhk hm hA.wf rfl⟩, i, L, 0, L.getD 0 0,
         ⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, by omega, hv', h22,
         by rw [e32]; simp, fun h => absurd h (by decide), fun r h1 h2 => hbig r (by omega) h2⟩,
       rfl⟩)
@@ -177,7 +177,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
         ne_eq] at this
       refine Nat.le_of_not_lt fun hlt => this ?_
       rw [show p = 1 by omega]
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have e31 : gOf σIK (Ins.i.envAt k g st.data) 31 = reg m0 .rdi + BitVec.ofNat 64 (8 * (p - 2)) := by
       show BinOp.apply .add .W64 (BinOp.apply .add .W64 (g 19) (g 26))
         (BitVec.ofNat 64 18446744073709551600) = _
@@ -196,7 +196,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb2
         (Hb := Hs m0 xs.length (gOf σIK (Ins.i.envAt k g st.data)))
         (fun j hj => ?_) h) .inr)
-      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, p - 1,
+      ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18, hk_leaf hhk hm hA.wf rfl⟩, i, L, p - 1,
         ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, by omega, by omega,
           by rw [show i - (p - 1 + 1) = i - p by omega]; exact h26, h22, htmp,
           fun r h1 h2 => hbig r (by omega) h2⟩, by omega, hv', by rw [e31]; congr 2⟩,
@@ -228,11 +228,11 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
 
 /-- **The inner loop's read**: `v[h - 1]` and the two bounds checks, then the sizes' words. -/
 theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
-      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) j (PJ rt σ sizes xs sp m0) g' st' ∧
+      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) j (PJ rt σ sizes xs sp m0) g' st' (rtRel σ.own) ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
-  obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p
+  obtain ⟨⟨hdf, hinv, h18, hhk⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p
   have hIn' := hIn
   obtain ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, -, hqi, h26, h22, htmp, hbig⟩ := hIn
   have hlen : L.length = xs.length := hperm.length_eq
@@ -277,7 +277,7 @@ theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     simp only [SBool.eval, Sym.eval, ultW, hl2, hl18, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLp,
       Nat.mod_eq_of_lt hsn] at this
     simpa using this
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have e28 : gOf σKJ (Ins.k.envAt k g st.data) 28 = sp + BitVec.ofNat 64 (8 * L.getD i 0) := by
     show BinOp.apply .add .W64 ((Ins.k.envAt k g st.data).load 1 0 8)
       (BinOp.apply .mul .W64 (g 22) (BitVec.ofNat 64 8)) = _
@@ -294,7 +294,7 @@ theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
-    ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, q, hIn', hq1, hv',
+    ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18, hk_leaf hhk hm hA.wf rfl⟩, i, L, q, hIn', hq1, hv',
       ofNat_toNat_of hLp hl2, hlt, hl10,
       by show gOf σKJ (Ins.k.envAt k g st.data) 28 = sp + g 22 * BitVec.ofNat 64 8
          rw [e28, e22, mul8_ofNat' (by omega)],

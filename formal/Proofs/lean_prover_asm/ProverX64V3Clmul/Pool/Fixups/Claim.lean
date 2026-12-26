@@ -18,10 +18,11 @@ The loops of the fixups trampoline over a claim's tasks and their segments, and 
 
 namespace ProverX64V3Clmul.Pool.Fixups
 
+open ProverAsm.Runtime (EnvIn walk_thenIn walk_casesIn roIn rwIn)
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt AtStop FixupsLayout FixupsInv segFix segReg fixupsTask taskAt
-  regionsEff chunkLo chunkHi rmw32 get?_rmw32 rmws_confined Claim scratch scratchRet)
+  regionsEff chunkLo chunkHi rmw32 get?_rmw32 rmws_confined Claim scratch scratchRet rangeReg)
 
 @[expose] public section
 
@@ -223,7 +224,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- `LoopAt` survives a step that keeps memory, RSP, the direction flag, RBX and R12. -/
 theorem LoopAt.of_same {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)}
@@ -236,7 +237,7 @@ theorem LoopAt.of_same {m : MachineData} {F : FixupsLayout} {fx : Nat → List (
 
 omit [Host] in
 /-- Outputs' addresses: `base + 584·x`, distinct for `x ≤ L`. -/
-theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {x y : Nat}
+theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 64) {x y : Nat}
     (hx : x ≤ F.L) (hy : y ≤ F.L) :
     F.base + BitVec.ofNat 64 (584 * x) = F.base + BitVec.ofNat 64 (584 * y) ↔ x = y := by
   constructor
@@ -368,14 +369,17 @@ theorem chunk_bounds {F : FixupsLayout} {t : Nat} (ht : t < nTasks F) :
 or the `ret` after the claim's last task, or a panic. -/
 theorem segs_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
     {fx : Nat → List (BitVec 64 × Nat)} {S : Nat} {De : DataMem} (hC : Ctx m F fx S De)
-    {c : Claim} {t : Nat} (hcs : c.start ≤ t) (ht : t < c.stop) (hstop : c.stop ≤ nTasks F) :
+    {c : Claim} {t : Nat} (hcs : c.start ≤ t) (ht : t < c.stop) (hstop : c.stop ≤ nTasks F)
+    (hfr : FrameIn Rd Wr m) (hrF : ∀ p, F.Reads p → Rd p)
+    (hwF : ∀ t, c.start ≤ t → t < c.stop → ∀ p,
+      rangeReg (segReg fx) F.L (chunkLo F.w) (chunkHi F.w F.L) t p → Rd p ∧ Wr p) :
     ∀ n e (st : MachineState), chunkHi F.w F.L t - e = n + 1 → chunkLo F.w t ≤ e →
       st.pc = Host.addrOf (k + 59) →
       LoopAt m F fx De (segsTo fx F t e (tasksTo fx F c t m.dmem)) st.data →
       reg st.data .r13 = F.out e →
       reg st.data .rax = F.base + BitVec.ofNat 64 (584 * chunkHi F.w F.L t) →
       reg st.data .rcx = BitVec.ofNat 64 c.stop → reg st.data .rsi = BitVec.ofNat 64 t →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ RetPost m F fx S c st' ∨
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ RetPost m F fx S c st' ∨
         (st'.pc = Host.addrOf (k + 19) ∧ t + 1 < c.stop ∧
           LoopAt m F fx De (tasksTo fx F c (t + 1) m.dmem) st'.data ∧
           reg st'.data .rcx = BitVec.ofNat 64 c.stop ∧
@@ -385,7 +389,8 @@ theorem segs_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
     have he : e < F.L := by omega
     have hL := h.inv.outLow
     have hstopL : c.stop < 2 ^ 64 := by have := nTasks_le F; omega
-    refine Eventually.bind (seg_spec hp hpc h.rsp h.frame hC.nf h.inv hC.apart he hr13 h.rbx)
+    refine Eventually.bindR (seg_spec hp hpc h.rsp h.frame hC.nf h.inv hC.apart he hr13 h.rbx hfr hrF
+      fun p hp ↦ hwF t hcs ht p ⟨e, hlo, by omega, he, hp⟩)
       fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hpc1, hs1⟩
     · exact .done _ (.inl h1)
@@ -417,7 +422,7 @@ theorem segs_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
         simp only [BitVec.toNat_ofNat] at this
         omega
       · intro h'; rw [h']
-    refine walk_then hp wAdv_eq hwf (by simp [AllOf, Stop.RetOk]) hpc1 hm
+    refine walk_thenIn hp wAdv_eq hwf (fenv_in0 hfr) (by simp [AllOf, Stop.RetOk]) hpc1 hm
       ⟨fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_, fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_,
         fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_, trivial⟩
     · -- The next segment.
@@ -427,7 +432,7 @@ theorem segs_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
       have hk : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r12], reg st2.data r = reg st1.data r :=
         fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk2 hr
       obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
-      refine segs_loop hp hC hcs ht hstop n' (e + 1) st2 (by omega) (by omega) hpc2
+      refine segs_loop hp hC hcs ht hstop hfr hrF hwF n' (e + 1) st2 (by omega) (by omega) hpc2
         (hL1.of_same (hm2.dmem_eq_ro hwf hmem2) (leaf_rsp hm2 hrsp2) hm2.df
           (hk .rbx (by simp)) (hk .r12 (by simp)))
         ((hm2.regs .r13 _ hr132).trans ?_) ((hk .rax (by simp)).trans

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
+import all ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
 public import ProverX64V3Clmul.Field.Powers.Mul
 public meta import ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
 
@@ -76,15 +77,15 @@ end
 
 public section
 
-theorem σA_eq : σA = σAx := by heavy_decide
+theorem σA_eq : σA = σAx := by decide +kernel
 
-theorem σB_eq : σB = σBx := by heavy_decide
+theorem σB_eq : σB = σBx := by decide +kernel
 
 /-- **The product's stores**: the output's entry (region 8), its limbs `cB 0`, `cB 1`, `c_2`. -/
 theorem wB_store : ∀ o < 24,
     findWrite 8 o wB.S0.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8) ∧
       findWrite 8 o wB.S1.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8) := by
-  heavy_decide
+  decide +kernel
 
 end
 

@@ -42,7 +42,7 @@ public theorem ok_copied :
     wCopied.S0.reg .rbx = some rbxSym ∧
     edgeOkF 18 [] copied tabDone 5 wCopied.S1 [] = true ∧
     (copied.dirty ++ []).all (covered [] [] copied tabDone) = true ∧ wCopied.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 public section
 
@@ -71,7 +71,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **After `memcpy`**: `memset` for the next chunk, or all the tables. -/
 theorem copied_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH copied (Pc c) g st) : Goal k c 4 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) NoH copied (Pc c) g st (rtRel c.σ.own)) : Goal k c 4 g st := by
   obtain ⟨hok, hcv, hW, hrsp, hrdi, hrdx, hrsi, hrbx, hokD, hcvD, hmemD⟩ := ok_copied
   have hP := hA.p
   have hj := hP.jlt

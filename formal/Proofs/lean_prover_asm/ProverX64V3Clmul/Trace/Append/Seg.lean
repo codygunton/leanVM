@@ -8,10 +8,8 @@ public import Bridge.Elf.X64.Basic
 
 `RowSet::append` (`Execute.RowSetAppend`, 4438 directives) is too long for a walk over the whole
 function: the kernel would evaluate it for every walk. Each dispatch's proof walks a segment of it,
-consecutive blocks placed where the function is (`Placed.infix`).
-
-- `setSeg`: the `SET` table's dispatch, blocks 260 to 340 (from `.LBB507_213`, after the `MUL`
-  dispatch's frees, past the job's publication and `drain`'s call).
+consecutive blocks placed where the function is (`Placed.infix`): here each table's resize and
+copy (`Tab`); its tasks' loop in `Tbl.lean`, its publication in `PubTbl.lean`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -49,109 +47,14 @@ theorem Placed.infix [Host] {F G : List Directive} {k o : Nat} (hp : Placed F k)
   | label l => simp only [labelFirst, Nat.add_assoc]; exact id
   | _ => exact fun _ ↦ trivial
 
-/-- The `SET` table's dispatch. -/
-def setSeg : List Directive := b260 ++ (b261 ++ (b262 ++ (b263 ++ (b264 ++ (b265 ++ (b266 ++ (b267 ++ (b268 ++ (b269 ++ (b270 ++ (b271 ++ (b272 ++ (b273 ++ (b274 ++ (b275 ++ (b276 ++ (b277 ++ (b278 ++ (b279 ++ (b280 ++ (b281 ++ (b282 ++ (b283 ++ (b284 ++ (b285 ++ (b286 ++ (b287 ++ (b288 ++ (b289 ++ (b290 ++ (b291 ++ (b292 ++ (b293 ++ (b294 ++ (b295 ++ (b296 ++ (b297 ++ (b298 ++ (b299 ++ (b300 ++ (b301 ++ (b302 ++ (b303 ++ (b304 ++ (b305 ++ (b306 ++ (b307 ++ (b308 ++ (b309 ++ (b310 ++ (b311 ++ (b312 ++ (b313 ++ (b314 ++ (b315 ++ (b316 ++ (b317 ++ (b318 ++ (b319 ++ (b320 ++ (b321 ++ (b322 ++ (b323 ++ (b324 ++ (b325 ++ (b326 ++ (b327 ++ (b328 ++ (b329 ++ (b330 ++ (b331 ++ (b332 ++ (b333 ++ (b334 ++ (b335 ++ (b336 ++ (b337 ++ (b338 ++ (b339 ++ (b340))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
-
-theorem setSeg_in_code : setSeg.IsInfixAt code b260Offset := by
-  have h340 : b340.IsInfixAt code b340Offset := b340_in_code
-  have h339 := isInfixAt_append_of' b339_in_code b339_next h340
-  have h338 := isInfixAt_append_of' b338_in_code b338_next h339
-  have h337 := isInfixAt_append_of' b337_in_code b337_next h338
-  have h336 := isInfixAt_append_of' b336_in_code b336_next h337
-  have h335 := isInfixAt_append_of' b335_in_code b335_next h336
-  have h334 := isInfixAt_append_of' b334_in_code b334_next h335
-  have h333 := isInfixAt_append_of' b333_in_code b333_next h334
-  have h332 := isInfixAt_append_of' b332_in_code b332_next h333
-  have h331 := isInfixAt_append_of' b331_in_code b331_next h332
-  have h330 := isInfixAt_append_of' b330_in_code b330_next h331
-  have h329 := isInfixAt_append_of' b329_in_code b329_next h330
-  have h328 := isInfixAt_append_of' b328_in_code b328_next h329
-  have h327 := isInfixAt_append_of' b327_in_code b327_next h328
-  have h326 := isInfixAt_append_of' b326_in_code b326_next h327
-  have h325 := isInfixAt_append_of' b325_in_code b325_next h326
-  have h324 := isInfixAt_append_of' b324_in_code b324_next h325
-  have h323 := isInfixAt_append_of' b323_in_code b323_next h324
-  have h322 := isInfixAt_append_of' b322_in_code b322_next h323
-  have h321 := isInfixAt_append_of' b321_in_code b321_next h322
-  have h320 := isInfixAt_append_of' b320_in_code b320_next h321
-  have h319 := isInfixAt_append_of' b319_in_code b319_next h320
-  have h318 := isInfixAt_append_of' b318_in_code b318_next h319
-  have h317 := isInfixAt_append_of' b317_in_code b317_next h318
-  have h316 := isInfixAt_append_of' b316_in_code b316_next h317
-  have h315 := isInfixAt_append_of' b315_in_code b315_next h316
-  have h314 := isInfixAt_append_of' b314_in_code b314_next h315
-  have h313 := isInfixAt_append_of' b313_in_code b313_next h314
-  have h312 := isInfixAt_append_of' b312_in_code b312_next h313
-  have h311 := isInfixAt_append_of' b311_in_code b311_next h312
-  have h310 := isInfixAt_append_of' b310_in_code b310_next h311
-  have h309 := isInfixAt_append_of' b309_in_code b309_next h310
-  have h308 := isInfixAt_append_of' b308_in_code b308_next h309
-  have h307 := isInfixAt_append_of' b307_in_code b307_next h308
-  have h306 := isInfixAt_append_of' b306_in_code b306_next h307
-  have h305 := isInfixAt_append_of' b305_in_code b305_next h306
-  have h304 := isInfixAt_append_of' b304_in_code b304_next h305
-  have h303 := isInfixAt_append_of' b303_in_code b303_next h304
-  have h302 := isInfixAt_append_of' b302_in_code b302_next h303
-  have h301 := isInfixAt_append_of' b301_in_code b301_next h302
-  have h300 := isInfixAt_append_of' b300_in_code b300_next h301
-  have h299 := isInfixAt_append_of' b299_in_code b299_next h300
-  have h298 := isInfixAt_append_of' b298_in_code b298_next h299
-  have h297 := isInfixAt_append_of' b297_in_code b297_next h298
-  have h296 := isInfixAt_append_of' b296_in_code b296_next h297
-  have h295 := isInfixAt_append_of' b295_in_code b295_next h296
-  have h294 := isInfixAt_append_of' b294_in_code b294_next h295
-  have h293 := isInfixAt_append_of' b293_in_code b293_next h294
-  have h292 := isInfixAt_append_of' b292_in_code b292_next h293
-  have h291 := isInfixAt_append_of' b291_in_code b291_next h292
-  have h290 := isInfixAt_append_of' b290_in_code b290_next h291
-  have h289 := isInfixAt_append_of' b289_in_code b289_next h290
-  have h288 := isInfixAt_append_of' b288_in_code b288_next h289
-  have h287 := isInfixAt_append_of' b287_in_code b287_next h288
-  have h286 := isInfixAt_append_of' b286_in_code b286_next h287
-  have h285 := isInfixAt_append_of' b285_in_code b285_next h286
-  have h284 := isInfixAt_append_of' b284_in_code b284_next h285
-  have h283 := isInfixAt_append_of' b283_in_code b283_next h284
-  have h282 := isInfixAt_append_of' b282_in_code b282_next h283
-  have h281 := isInfixAt_append_of' b281_in_code b281_next h282
-  have h280 := isInfixAt_append_of' b280_in_code b280_next h281
-  have h279 := isInfixAt_append_of' b279_in_code b279_next h280
-  have h278 := isInfixAt_append_of' b278_in_code b278_next h279
-  have h277 := isInfixAt_append_of' b277_in_code b277_next h278
-  have h276 := isInfixAt_append_of' b276_in_code b276_next h277
-  have h275 := isInfixAt_append_of' b275_in_code b275_next h276
-  have h274 := isInfixAt_append_of' b274_in_code b274_next h275
-  have h273 := isInfixAt_append_of' b273_in_code b273_next h274
-  have h272 := isInfixAt_append_of' b272_in_code b272_next h273
-  have h271 := isInfixAt_append_of' b271_in_code b271_next h272
-  have h270 := isInfixAt_append_of' b270_in_code b270_next h271
-  have h269 := isInfixAt_append_of' b269_in_code b269_next h270
-  have h268 := isInfixAt_append_of' b268_in_code b268_next h269
-  have h267 := isInfixAt_append_of' b267_in_code b267_next h268
-  have h266 := isInfixAt_append_of' b266_in_code b266_next h267
-  have h265 := isInfixAt_append_of' b265_in_code b265_next h266
-  have h264 := isInfixAt_append_of' b264_in_code b264_next h265
-  have h263 := isInfixAt_append_of' b263_in_code b263_next h264
-  have h262 := isInfixAt_append_of' b262_in_code b262_next h263
-  have h261 := isInfixAt_append_of' b261_in_code b261_next h262
-  have h260 := isInfixAt_append_of' b260_in_code b260_next h261
-  exact h260
-
-/-- **The `SET` dispatch's segment, placed.** -/
-theorem setSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed setSeg (K + b260Offset) :=
-  Placed.infix hp setSeg_in_code fun h ↦ by
-    have := congrArg List.length h
-    rw [setSeg, List.length_append, b260_length] at this
-    unfold b260Length at this
-    rw [List.length_nil] at this
-    omega
-
-
 /-! ## The tables' resizes and copies
 
-Each table's dispatch resizes the table's chunks and collects their pointers by the same code but
-for the table's place in the `RowSet` and its rows' size: the `MUL`, `SET`, `DEREF` and `JUMP`
-tables'. A table's segment runs from its chunk count (the `SET` table's `.LBB507_222`) to its job
-(`.LBB507_254`, directive 203). -/
+Each table's dispatch resizes the table's chunks and collects their pointers (`Tab`). The `MUL`,
+`SET`, `DEREF` and `JUMP` tables' run the same code but for the table's place in the `RowSet` and its
+rows' size; the `XOR` table's copy is that code too, at other directives, its resize not; the
+`KECCAK` table's code is other code, with other registers. A table's
+segment runs from its chunk count (the `SET` table's `.LBB507_222`) to its job (`.LBB507_254`, the
+`SET` table's directive 203). -/
 
 theorem ne_nil_of_length {α : Type} {l : List α} {n : Nat} (h : l.length = n) (hn : 0 < n) : l ≠ [] :=
   fun e ↦ by rw [e] at h; simp at h; omega
@@ -319,9 +222,91 @@ theorem jumpRsz_in_code : jumpRsz.IsInfixAt code b532Offset := by
   have h532 := isInfixAt_append_of' b532_in_code b532_next h533
   exact h532
 
+def xorRsz : List Directive := b11 ++ (b12 ++ (b13 ++ (b14 ++ (b15 ++ (b16 ++ (b17 ++ (b18 ++ (b19 ++ (b20 ++ (b21 ++ (b22 ++ (b23 ++ (b24 ++ (b25 ++ (b26 ++ (b27 ++ (b28 ++ (b29 ++ (b30 ++ (b31 ++ (b32 ++ (b33 ++ (b34 ++ (b35 ++ (b36 ++ (b37 ++ (b38 ++ (b39 ++ (b40 ++ (b41 ++ (b42 ++ (b43 ++ (b44 ++ (b45))))))))))))))))))))))))))))))))))
+
+theorem xorRsz_in_code : xorRsz.IsInfixAt code b11Offset := by
+  have h45 : b45.IsInfixAt code b45Offset := b45_in_code
+  have h44 := isInfixAt_append_of' b44_in_code b44_next h45
+  have h43 := isInfixAt_append_of' b43_in_code b43_next h44
+  have h42 := isInfixAt_append_of' b42_in_code b42_next h43
+  have h41 := isInfixAt_append_of' b41_in_code b41_next h42
+  have h40 := isInfixAt_append_of' b40_in_code b40_next h41
+  have h39 := isInfixAt_append_of' b39_in_code b39_next h40
+  have h38 := isInfixAt_append_of' b38_in_code b38_next h39
+  have h37 := isInfixAt_append_of' b37_in_code b37_next h38
+  have h36 := isInfixAt_append_of' b36_in_code b36_next h37
+  have h35 := isInfixAt_append_of' b35_in_code b35_next h36
+  have h34 := isInfixAt_append_of' b34_in_code b34_next h35
+  have h33 := isInfixAt_append_of' b33_in_code b33_next h34
+  have h32 := isInfixAt_append_of' b32_in_code b32_next h33
+  have h31 := isInfixAt_append_of' b31_in_code b31_next h32
+  have h30 := isInfixAt_append_of' b30_in_code b30_next h31
+  have h29 := isInfixAt_append_of' b29_in_code b29_next h30
+  have h28 := isInfixAt_append_of' b28_in_code b28_next h29
+  have h27 := isInfixAt_append_of' b27_in_code b27_next h28
+  have h26 := isInfixAt_append_of' b26_in_code b26_next h27
+  have h25 := isInfixAt_append_of' b25_in_code b25_next h26
+  have h24 := isInfixAt_append_of' b24_in_code b24_next h25
+  have h23 := isInfixAt_append_of' b23_in_code b23_next h24
+  have h22 := isInfixAt_append_of' b22_in_code b22_next h23
+  have h21 := isInfixAt_append_of' b21_in_code b21_next h22
+  have h20 := isInfixAt_append_of' b20_in_code b20_next h21
+  have h19 := isInfixAt_append_of' b19_in_code b19_next h20
+  have h18 := isInfixAt_append_of' b18_in_code b18_next h19
+  have h17 := isInfixAt_append_of' b17_in_code b17_next h18
+  have h16 := isInfixAt_append_of' b16_in_code b16_next h17
+  have h15 := isInfixAt_append_of' b15_in_code b15_next h16
+  have h14 := isInfixAt_append_of' b14_in_code b14_next h15
+  have h13 := isInfixAt_append_of' b13_in_code b13_next h14
+  have h12 := isInfixAt_append_of' b12_in_code b12_next h13
+  have h11 := isInfixAt_append_of' b11_in_code b11_next h12
+  exact h11
+
+def kecRsz : List Directive := b663 ++ (b664 ++ (b665 ++ (b666 ++ (b667 ++ (b668 ++ (b669 ++ (b670 ++ (b671 ++ (b672 ++ (b673 ++ (b674 ++ (b675 ++ (b676 ++ (b677 ++ (b678 ++ (b679 ++ (b680 ++ (b681 ++ (b682 ++ (b683 ++ (b684 ++ (b685 ++ (b686 ++ (b687 ++ (b688 ++ (b689 ++ (b690 ++ (b691 ++ (b692 ++ (b693 ++ (b694 ++ (b695 ++ (b696 ++ (b697))))))))))))))))))))))))))))))))))
+
+theorem kecRsz_in_code : kecRsz.IsInfixAt code b663Offset := by
+  have h697 : b697.IsInfixAt code b697Offset := b697_in_code
+  have h696 := isInfixAt_append_of' b696_in_code b696_next h697
+  have h695 := isInfixAt_append_of' b695_in_code b695_next h696
+  have h694 := isInfixAt_append_of' b694_in_code b694_next h695
+  have h693 := isInfixAt_append_of' b693_in_code b693_next h694
+  have h692 := isInfixAt_append_of' b692_in_code b692_next h693
+  have h691 := isInfixAt_append_of' b691_in_code b691_next h692
+  have h690 := isInfixAt_append_of' b690_in_code b690_next h691
+  have h689 := isInfixAt_append_of' b689_in_code b689_next h690
+  have h688 := isInfixAt_append_of' b688_in_code b688_next h689
+  have h687 := isInfixAt_append_of' b687_in_code b687_next h688
+  have h686 := isInfixAt_append_of' b686_in_code b686_next h687
+  have h685 := isInfixAt_append_of' b685_in_code b685_next h686
+  have h684 := isInfixAt_append_of' b684_in_code b684_next h685
+  have h683 := isInfixAt_append_of' b683_in_code b683_next h684
+  have h682 := isInfixAt_append_of' b682_in_code b682_next h683
+  have h681 := isInfixAt_append_of' b681_in_code b681_next h682
+  have h680 := isInfixAt_append_of' b680_in_code b680_next h681
+  have h679 := isInfixAt_append_of' b679_in_code b679_next h680
+  have h678 := isInfixAt_append_of' b678_in_code b678_next h679
+  have h677 := isInfixAt_append_of' b677_in_code b677_next h678
+  have h676 := isInfixAt_append_of' b676_in_code b676_next h677
+  have h675 := isInfixAt_append_of' b675_in_code b675_next h676
+  have h674 := isInfixAt_append_of' b674_in_code b674_next h675
+  have h673 := isInfixAt_append_of' b673_in_code b673_next h674
+  have h672 := isInfixAt_append_of' b672_in_code b672_next h673
+  have h671 := isInfixAt_append_of' b671_in_code b671_next h672
+  have h670 := isInfixAt_append_of' b670_in_code b670_next h671
+  have h669 := isInfixAt_append_of' b669_in_code b669_next h670
+  have h668 := isInfixAt_append_of' b668_in_code b668_next h669
+  have h667 := isInfixAt_append_of' b667_in_code b667_next h668
+  have h666 := isInfixAt_append_of' b666_in_code b666_next h667
+  have h665 := isInfixAt_append_of' b665_in_code b665_next h666
+  have h664 := isInfixAt_append_of' b664_in_code b664_next h665
+  have h663 := isInfixAt_append_of' b663_in_code b663_next h664
+  exact h663
+
 /-- `do_reserve_and_handle`'s call on a table's chunks' `Vec` (the `SET` table's `.LBB507_299`). -/
 def setRsv : List Directive := b358 ++ b359
 def mulRsv : List Directive := b227 ++ b228
+def xorRsv : List Directive := b96 ++ b97
+def kecRsv : List Directive := b750 ++ b751
 def derefRsv : List Directive := b488 ++ b489
 def jumpRsv : List Directive := b618 ++ b619
 
@@ -329,7 +314,9 @@ def jumpRsv : List Directive := b618 ++ b619
 the `RowSet`; a chunk's bytes `cb` (`2^14` rows); the segment from its chunk count to its job
 (`seg`); the reserve's call (`rsv`, its label `lRsv`), back at `seg`'s directive 17 (`lAlloc`);
 `raw_vec::handle_error`'s calls for a chunk's allocation (`fail`, `lFail`) and `dst`'s (`fail2`,
-`lFail2`). -/
+`lFail2`); the copy's directives in `seg`: `dst`'s allocation (`iDst`) and its return (`iRet`), the
+loops of 16 (`iV16`) and 4 (`iV4`), the remainder (`iRem`), the loops of 1 (`iS1`) and of 4 unrolled
+(`iS4`), and the job (`iJob`). -/
 structure Tab where
   H : Nat
   cb : Nat
@@ -341,22 +328,50 @@ structure Tab where
   lAlloc : Label
   lFail : Label
   lFail2 : Label
+  iDst : Nat
+  iRet : Nat
+  iV16 : Nat
+  iV4 : Nat
+  iRem : Nat
+  iS1 : Nat
+  iS4 : Nat
+  iJob : Nat
+
+/-- The `XOR` table: `RowSet.xor` at 0, 24-byte rows. Its resize is not the `SET` table's code
+(`Xor.lean`); its copy is, at its own directives. -/
+def xorTab : Tab := ⟨0, 393216, xorRsz, xorRsv, b846, b859, ".LRowSetAppend_83", ".LRowSetAppend_11",
+  ".LRowSetAppend_689", ".LRowSetAppend_696", 47, 50, 105, 144, 154, 167, 182, 195⟩
+
+/-- The `KECCAK` table: `RowSet.keccak` at 160, 176-byte rows. Its resize and copy are not the `SET`
+table's code (`Keccak.lean`, `KeccakCopy.lean`). -/
+def kecTab : Tab := ⟨160, 2883584, kecRsz, kecRsv, b856, b869, ".LRowSetAppend_622", ".LRowSetAppend_548",
+  ".LRowSetAppend_694", ".LRowSetAppend_701", 51, 55, 109, 148, 158, 171, 186, 199⟩
 
 /-- The `MUL` table: `RowSet.mul` at 32, 24-byte rows. -/
 def mulTab : Tab := ⟨32, 393216, mulRsz, mulRsv, b848, b861, ".LRowSetAppend_191", ".LRowSetAppend_116",
-  ".LRowSetAppend_690", ".LRowSetAppend_697"⟩
+  ".LRowSetAppend_690", ".LRowSetAppend_697", 55, 60, 113, 152, 162, 175, 190, 203⟩
 
 /-- The `SET` table: `RowSet.set` at 64, 16-byte rows. -/
 def setTab : Tab := ⟨64, 262144, setRsz, setRsv, b850, b863, ".LRowSetAppend_299", ".LRowSetAppend_224",
-  ".LRowSetAppend_691", ".LRowSetAppend_698"⟩
+  ".LRowSetAppend_691", ".LRowSetAppend_698", 55, 60, 113, 152, 162, 175, 190, 203⟩
 
 /-- The `DEREF` table: `RowSet.deref` at 96, 24-byte rows. -/
 def derefTab : Tab := ⟨96, 393216, derefRsz, derefRsv, b852, b865, ".LRowSetAppend_407",
-  ".LRowSetAppend_332", ".LRowSetAppend_692", ".LRowSetAppend_699"⟩
+  ".LRowSetAppend_332", ".LRowSetAppend_692", ".LRowSetAppend_699", 55, 60, 113, 152, 162, 175, 190, 203⟩
 
 /-- The `JUMP` table: `RowSet.jump` at 128, 24-byte rows. -/
 def jumpTab : Tab := ⟨128, 393216, jumpRsz, jumpRsv, b854, b867, ".LRowSetAppend_515",
-  ".LRowSetAppend_440", ".LRowSetAppend_693", ".LRowSetAppend_700"⟩
+  ".LRowSetAppend_440", ".LRowSetAppend_693", ".LRowSetAppend_700", 55, 60, 113, 152, 162, 175, 190, 203⟩
+
+/-- The `SET` table's copy directives (`setTab`'s) as `T`'s: the walks' leaves of the `SET` table
+stop at these. -/
+def Tab.cmap (T : Tab) (i : Nat) : Nat :=
+  if i = 55 then T.iDst else if i = 60 then T.iRet else if i = 113 then T.iV16 else
+  if i = 152 then T.iV4 else if i = 162 then T.iRem else if i = 175 then T.iS1 else
+  if i = 190 then T.iS4 else if i = 203 then T.iJob else i
+
+/-- `T`'s copy's cuts: its loops' heads, the remainder, the job. -/
+def Tab.cutsC (T : Tab) : List Nat := [T.iV16, T.iV4, T.iRem, T.iS1, T.iS4, T.iJob]
 
 /-- `T`'s segments placed: the dispatch at `k`, a chunk's failure at `k1`, the reserve at `k2`,
 `dst`'s failure at `k3`. -/
@@ -365,6 +380,22 @@ structure Tab.At [Host] (T : Tab) (k k1 k2 k3 : Nat) : Prop where
   fail : Placed T.fail k1
   rsv : Placed T.rsv k2
   fail2 : Placed T.fail2 k3
+
+theorem xorTab_at [Host] {K : Nat} (hp : Placed code K) :
+    xorTab.At (K + b11Offset) (K + b846Offset) (K + b96Offset) (K + b859Offset) :=
+  ⟨Placed.infix hp xorRsz_in_code (append_ne_nil (ne_nil_of_length b11_length (by decide))),
+    Placed.infix hp b846_in_code (ne_nil_of_length b846_length (by decide)),
+    Placed.infix hp (isInfixAt_append_of' b96_in_code b96_next b97_in_code)
+      (append_ne_nil (ne_nil_of_length b96_length (by decide))),
+    Placed.infix hp b859_in_code (ne_nil_of_length b859_length (by decide))⟩
+
+theorem kecTab_at [Host] {K : Nat} (hp : Placed code K) :
+    kecTab.At (K + b663Offset) (K + b856Offset) (K + b750Offset) (K + b869Offset) :=
+  ⟨Placed.infix hp kecRsz_in_code (append_ne_nil (ne_nil_of_length b663_length (by decide))),
+    Placed.infix hp b856_in_code (ne_nil_of_length b856_length (by decide)),
+    Placed.infix hp (isInfixAt_append_of' b750_in_code b750_next b751_in_code)
+      (append_ne_nil (ne_nil_of_length b750_length (by decide))),
+    Placed.infix hp b869_in_code (ne_nil_of_length b869_length (by decide))⟩
 
 theorem mulTab_at [Host] {K : Nat} (hp : Placed code K) :
     mulTab.At (K + b141Offset) (K + b848Offset) (K + b227Offset) (K + b861Offset) :=

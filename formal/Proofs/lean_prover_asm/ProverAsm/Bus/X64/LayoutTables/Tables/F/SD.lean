@@ -80,7 +80,7 @@ theorem fA3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
     (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf _ =>
       colPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi hrdx.le)
-    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, _, hNB, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the born region: the result's buffer
     have hj6 : j = 6 := by simpa [s2A3, sE, cutG] using hj
@@ -160,8 +160,9 @@ theorem fSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
   have hrdx : (reg st1.data .rdx).toNat = 1 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
     rfl
-  exact g_stateDerived (r0 := { rFN with hz := hzF }) (fs0 := storeR) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl
-    rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) fSD_call
+  exact g_stateDerived (r0 := { rFN with hz := hzF }) (fs0 := storeR) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl
+    (by decide) rfl rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide)
+    fSD_call
     (by decide) hr1 hr2 hr5 hr6 hrsi hrdx (by decide) (by decide)
 
 end

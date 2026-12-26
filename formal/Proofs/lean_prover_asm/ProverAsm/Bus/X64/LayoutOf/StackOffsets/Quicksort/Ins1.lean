@@ -215,9 +215,9 @@ theorem usizes_one {d : DataMem} {b : BitVec 64} {x : Nat} (hnw : NoWrap b 8) (h
 are indices of `sizes` (the bounds checks' panics refuted). -/
 theorem ia_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p i m0 sizes xs e c sp)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ib (Pq rt σ S m0 ib (PIB p i m0 sizes xs e c sp)) g st)
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ib (Pq rt σ S m0 ib (PIB p i m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, hp0, hpH⟩ := hA.p
   obtain ⟨hsf, h1p, hpH', hp8, e32, e43, e44⟩ := hb
@@ -225,7 +225,7 @@ theorem ia_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
   obtain ⟨e24, e25, e26, e27⟩ := hx
   have hroom := room hpre hN
   have hkeep := keeps_at hpre hS hA frameCut_ia
-  have e17 := base17 hA
+  have e17 := base17_rt hA
   have e3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have h1 : 1 ≤ i := by omega
   have hilen : i < xs.length := by omega

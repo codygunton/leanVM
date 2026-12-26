@@ -258,6 +258,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
           exact he.psNO j (by simp only [stateSize, psSize] at hj ⊢; omega) hp
       liveApart := LibcWitness.LiveApart.kept he.liveApart hk
       got := he.got_keep he.got hso
+      threads := ⟨rfl, rfl⟩
       vecNO := fun p ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr

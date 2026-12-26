@@ -84,26 +84,6 @@ theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d
   rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
   exact h t' h1 h2 i hi j hj
 
-/-- The runtime at the head stays under writes on the call's stack. -/
-theorem RtNow.trans (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
-    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
-    (hW : ∀ a, W a → scratchRet x.m0 x.n a) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
-  refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩,
-    fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj _ hw ↦
-      hx.scratchOff i hi _ (.inl (inRange_self hj)) (hW _ hw), (hts i hi).2.1, (hts i hi).2.2.1,
-      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
-  have hst := hW p hw
-  rcases h5 p hp with h | h | ⟨i, hi, h⟩
-  · exact hx.stackNotOwn hst h
-  · have := hx.stackMapped hst
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-  · exact hx.scratchOff i hi p (.inr h) hst
-
 end
 
 public section
@@ -147,7 +127,7 @@ theorem v44_eval {env : Env} {c : Nat} {out u : BitVec 64} (hc : c < 2 ^ 64)
 /-- The regions `.L…_13` adds, the five values: data memory, apart from the frame and the cell, off
 the outer memory. -/
 theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG x g') (hVG : VG x g')
-    (e17 : g' 17 = x.fb) (hk' : Kept x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g' 9 := by
+    (e17 : g' 17 = x.fb) (hk' : KeptRel (rtRel x.scr.Rel) x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g' 9 := by
   obtain ⟨h20, h21, h22, h23, h29, h41, -⟩ := hHG
   obtain ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ := hVG
   have hmap := hx.capture
@@ -184,7 +164,7 @@ theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG
         x.m0.dmem.get? (g' q.1 + BitVec.ofNat 64 i) = none) := by
     intro a n hq' hn hma hro hbo _ ha
     rw [ha]
-    exact hx.freshRo hq' hn hro hbo (hma.of_kept hk') (hrw r)
+    exact hx.freshRo hq' hn hro hbo (hx.roKept hq' hma hk') (hrw r)
   rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
   iterate 9 exact absurd hr (by decide)
   rcases r with _ | _ | _ | _ | _ | r
@@ -295,10 +275,10 @@ theorem head_VG (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x
 
 /-- **The head to a tile's start** (`.L…_13`). -/
 theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) {S : SState} {st' : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.scr.Rel)) {S : SState} {st' : MachineState}
     (hok : edgeOk2 σ98 head c98 9 S [(0, 24, 120)] = true)
     (hm : Match (head.envAt k (gD x g) st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 98)) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.scr.Rel) := by
   have hA' := head_gD hA
   have hP := hA'.p
   obtain ⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, hlo, hhi, hdone, hmo, hrt, hdf⟩ := hP
@@ -312,14 +292,14 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hW := hm.sameOutside_within hA'.wf hwi
   have hWs : ∀ a, InLim env [(0, 24, 120)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := head) rfl (g17_eq hA') (by decide) h).1
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA'.kept.trans hk
+  have hk' : KeptRel (rtRel x.scr.Rel) x.m0.dmem st'.data.dmem := hA'.kept.trans hk
   have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
   have e17 : g' 17 = x.fb := (g17_eq hA' : gD x g 17 = x.fb)
   have e30 : g' 30 = gD x g 30 := rfl
   have hVG : VG x g' := head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
   have hP' : PT x g' st'.data :=
     ⟨⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, hlo, hhi,
-      hdone.trans hx (Nat.le_of_lt hhi) hW fun a h ↦ .inl (hWs a h), hmo', hrt.trans hx hk hW hWs,
+      hdone.trans hx (Nat.le_of_lt hhi) hW fun a h ↦ .inl (hWs a h), hmo', hrt.trans hx.scr hk hW hWs,
       hm.df.trans hdf⟩, hVG⟩
   refine hA'.next (S := S) (B := c98) (σ := σ98) (p := 9) (lim := [(0, 24, 120)]) hm hpc hok
     (fresh98 hx ⟨h20, h21, h22, h23, h29, h41, ht⟩ hVG e17 hk')

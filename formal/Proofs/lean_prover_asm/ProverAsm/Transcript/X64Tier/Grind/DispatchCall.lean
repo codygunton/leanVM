@@ -20,8 +20,7 @@ Past the wake loop (`.LBB151_29`, directive 191) `grind` calls `drain(p)`, R12 t
 - `drain_pre`: at `drain`'s entry, from the dispatch's `DispatchPre` and memory changed since only
   where the lock and the wake loop write (`PreW`: the lock guard's slots, the pool's memory, the
   futex wake's stack with the return slot), with the job's words and the counter `0` in the
-  `Pool`: `grind_drain`'s precondition for the window's job, the workers' blocks of thread-local
-  storage rebased to `drain`'s `@DTPOFF` (`rebase`).
+  `Pool`: `grind_drain`'s precondition for the window's job.
 - `best_align`, `cell_notJ`: `grind_drain`'s side conditions.
 
 The dispatch's area (`dispatchArea`) is the bytes from `dispatchStack S` below `F` to the frame's
@@ -143,32 +142,8 @@ theorem wakeSt_iff {F q : BitVec 64} {S : Nat} (h : 8 + S ≤ F.toNat) :
   rw [inRange_toNat (S + 8) e (by have := F.isLt; omega)]
   omega
 
-/-- The workers' blocks of thread-local storage, rebased so that `SCRATCH` is at `@DTPOFF` `off`:
-`scratchCell (rebase sc off i) off` is `scratchCell (sc.tbs i) sc.off`. -/
-def rebase (sc : Scratches) (off : Nat) (i : Nat) : BitVec 64 :=
-  sc.tbs i + BitVec.ofNat 64 sc.off - BitVec.ofNat 64 off
-
-theorem scratchCell_rebase (sc : Scratches) (off i : Nat) :
-    scratchCell (rebase sc off i) off = scratchCell (sc.tbs i) sc.off :=
-  BitVec.sub_add_cancel _ _
-
-theorem rebase_eq (sc : Scratches) (off : Nat) :
-    (fun i ↦ scratchCell (rebase sc off i) off) = fun i ↦ scratchCell (sc.tbs i) sc.off :=
-  funext (scratchCell_rebase sc off)
-
 section
 variable [Kraken.Labels]
-
-theorem offRt_rebase {σ : RtState} {T : Nat} (sc : Scratches) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (q : BitVec 64) :
-    OffRt σ T (rebase sc off) off lines q ↔ OffRt σ T sc.tbs sc.off lines q := by
-  simp only [OffRt, scratchCell_rebase]
-
-omit [Kraken.Labels] in
-theorem tlsScratch_rebase {σ : RtState} {T : Nat} (sc : Scratches) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (d : DataMem) :
-    TlsScratch σ T (rebase sc off) off lines d ↔ TlsScratch σ T sc.tbs sc.off lines d := by
-  simp only [TlsScratch, scratchCell_rebase]
 
 /-- The writes before `drain`'s call, from the dispatch's memory `d0`: the lock guard's slots, the
 pool's memory and the futex wake's stack with the return slot. -/
@@ -254,7 +229,7 @@ theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
 memory changed only where the lock and the wake loop write (`PreW`) and mapped memory kept, RSP the
 return slot `F - 8`, RDI the `Pool`, the direction flag clear, the job's words and the counter `0`
 in the `Pool`. -/
-theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) (off : Nat)
+theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st)
     {w0 : Nat} (hw0 : WordAt st.data.dmem cell 8 w0) (hlt : w0 < T) {m : MachineData}
     (hrsp : rspOf m = rspOf st.data - 8#64) (hrdi : reg m .rdi = p) (hdf : m.df = false)
     (hk : Kept st.data.dmem m.dmem)
@@ -265,9 +240,9 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
     (hctr : WordAt m.dmem (p + BitVec.ofNat 64 poolCounter) 8 0) :
     DrainPre S T (grindJob (frameData (rspOf st.data))) cell 0 w0 m ∧
       GrindInv (frameData (rspOf st.data)) (frameEnv (rspOf st.data)) tmpl pos bits w m.dmem ∧
-      RtAt rt σ m.dmem ∧ TlsScratch σ T (rebase sc off) off sc.lines m.dmem ∧
+      RtAt rt σ m.dmem ∧ TlsScratch σ T sc.tbs sc.off sc.lines m.dmem ∧
       (∀ q, GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data)) q ∨
-          scratchRet m (S + drainFrame) q → OffRt σ T (rebase sc off) off sc.lines q) ∧
+          scratchRet m (S + drainFrame) q → OffRt σ T sc.tbs sc.off sc.lines q) ∧
       ∀ q, scratchRet m (S + drainFrame) q →
         ¬ GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data)) q := by
   set F := rspOf st.data with hF
@@ -311,14 +286,14 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   have hPS : ∀ q, PoolMem p wp T d0 q → ¬ Statics q := fun q ↦ h.pool.not_statics (q := q)
   refine ⟨?_, ?_, ?_, ?_, fun q hq ↦ ?_, hJnS⟩
   · -- `drain`'s precondition.
-    refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.ready.2.1.pool).2,
+    refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.pool.pool).2,
       by rw [hrdi]; exact hctr, ?_, ?_, hlt, hdf⟩
     · have e : rspOf m - BitVec.ofNat 64 (S + drainFrame) = F - BitVec.ofNat 64 (dispatchStack S) :=
         BitVec.eq_of_toNat_eq (by rw [toNat_subN (by omega), toNat_subN h1, hrspN]; omega)
       refine ⟨by omega, by omega, fun i hi ↦ ?_⟩
       rw [e]
       exact hk _ (h.stack.2.2 i (by omega))
-    · exact TopologyAt.of_agree h.ready.1 fun i hi ↦ keep0 _
+    · exact TopologyAt.of_agree h.ready.1.1 fun i hi ↦ keep0 _
         (h.shared _ (.inl (.inr (.inl (inRange_add (by decide) hi))))).2.2
         fun hP ↦ hPS _ hP (.inl (inRange_add (by decide) hi))
     · rw [hrdi]
@@ -332,7 +307,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
             addrOf grindVtableLabel + BitVec.ofNat 64 (vtableCall + i) := by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]
         have hi' : vtableCall + i < 48 := by unfold vtableCall; omega
-        refine keep0 _ (h.shared _ (.inr (.inl (inRange_add (by decide) hi)))).2.2 ?_
+        refine keep0 _ (h.slotOff _ (inRange_add (by decide) hi)).2.2 ?_
         rw [e]
         exact h.vtPool _ hi'
     · exact hw0.of_agree fun i hi ↦ keep0 _
@@ -356,17 +331,16 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
       · exact (h.off _ (.inl (hA _ a (by omega)))).1.2.1 l hl i hi (by simp [InRange])
       · exact h.pool.got l hl i hi hP
   · -- The workers' scratches.
-    rw [tlsScratch_rebase]
     intro i hi
-    obtain ⟨hsa, hl, hd, ho⟩ := h.ready.2.2.2.1 i hi
-    exact ⟨hsa.of_sameOutside hk hs fun j hj _ hw ↦ by
-      rcases preW_cases h hw with ⟨a, b⟩ | hP
+    obtain ⟨hsa, hl, hd, ho, ht, hw, hlv⟩ := h.ready.1.2.2.2.1 i hi
+    exact ⟨hsa.of_sameOutside hk hs fun j hj _ hx ↦ by
+      rcases preW_cases h hx with ⟨a, b⟩ | hP
       · exact (h.off _ (.inl (hA _ a (by omega)))).1.2.2 i hi (.inl (inRange_add (by decide) hj))
       · exact (h.shared _ (.inl (.inl hP))).1 ⟨(scratchCell (sc.tbs i) sc.off, scratchCellBytes),
           List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩),
-          inRange_add (n := scratchCellBytes) (by decide) hj⟩, hl, hd, ho⟩
+          inRange_add (n := scratchCellBytes) (by decide) hj⟩, hl, hd, ho, ht,
+      fun p hp ↦ ⟨hk p (hw p hp).1, (hw p hp).2⟩, hlv⟩
   · -- The job's bytes and `drain`'s stack are off the runtime's state.
-    rw [offRt_rebase]
     rcases hq with hJ | hS'
     · rcases jFrame h2 hJ with ⟨a, b⟩ | ht
       · exact (h.off q (.inl (hA q (by omega) b))).1

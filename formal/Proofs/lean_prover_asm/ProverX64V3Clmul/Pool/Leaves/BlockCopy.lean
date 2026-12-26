@@ -113,7 +113,7 @@ theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) (by rw [hArs]; rfl) hm hrsp, h17]; exact BitVec.add_zero _
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨⟨σr, hrtσ, -, -, hown, -⟩, -⟩ := hrt
+  obtain ⟨σr, hrtσ, -, -, hown, -, -⟩ := hrt
   have hstk : StackOk st1.data x.S' := (hx.rtPreF hrs hk1 hrtσ hown).1
   obtain ⟨hfnw, hfm, -⟩ := hx.framePart (o := o) (n := n) hon
   have hmapD : Mapped st1.data.dmem D n := fun i hi ↦ hx.outKept hk1 (hDo i hi)
@@ -414,7 +414,7 @@ theorem Ok.copyLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (h
     (hB0 : g gB = BitVec.ofNat 64 (cB x.y (tk g) ci j l)) (hpos : 0 < cB x.y (tk g) ci j l)
     (hhead : NtHead L (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l))
       (off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) 0 st.data) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B (Pmx x l gd gh gr gb gB) g) st := by
+    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B (Pmx x l gd gh gr gb gB) g ·) st := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hcHN : cH x.y (tk g) ci j l ≤ cN x.y (tk g) l := Nat.min_le_left _ _
   have hcB : cB x.y (tk g) ci j l = (cN x.y (tk g) l - cH x.y (tk g) ci j l) -
@@ -570,7 +570,7 @@ theorem Ok.midLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hw
         ntVars (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l))
           (off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) 0 jj) :
     Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH X (Pmx x l gd gh gr gb gB)
-      (gOf σ (A.envAt k g st.data))) st1 := by
+      (gOf σ (A.envAt k g st.data)) ·) st1 := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
   let env := A.envAt k g st.data
@@ -631,7 +631,7 @@ theorem m1_loop (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st st1
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var 54) (.lit mask64)) (.lit 0)) = false)
     (hpc : st1.pc = Host.addrOf (k + nt1.i)) :
     Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58)
-      (gOf (σOf wM1.S1 [(.rax, 58), (.rbp, 59), (.rcx, 60)]) (m1.envAt k g st.data))) st1 := by
+      (gOf (σOf wM1.S1 [(.rax, 58), (.rbp, 59), (.rcx, 60)]) (m1.envAt k g st.data)) ·) st1 := by
   obtain ⟨hC, -, -, -, -, -, -, ⟨f40, -, -, -⟩, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
   let env := m1.envAt k g st.data

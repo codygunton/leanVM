@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.Qs.Base
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `quicksort<(usize, Placement)>`: the runtime now
@@ -100,13 +101,13 @@ theorem got_off (hpre : Pre At sz Le rt S L σ xs m0) : ∀ l ∈ runtimeSyms, �
 /-- **At the entry.** -/
 theorem rtNow_entry (hpre : Pre At sz Le rt S L σ xs m0) : RtNow sz rt S σ xs m0 σ m0 :=
   ⟨hpre.1.1.1.2.1, hpre.1.1.1.2.2.1, fun _ _ => rfl, fun _ h => .inl h, hpre.1.1.1.2.2.2.2.1, rfl,
-    fun _ h => (sl_byte hpre h).1⟩
+    fun _ h => (sl_byte hpre h).1, rfl, rfl⟩
 
 /-- **A leaf writing the frame and the slice** keeps the runtime now. -/
 theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtNow sz rt S σ xs m0 σc d)
     (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a)) :
     RtNow sz rt S σ xs m0 σc d' := by
-  obtain ⟨hinv, hla, hso0, hown, hgot, hlive, hno⟩ := h
+  obtain ⟨hinv, hla, hso0, hown, hgot, hlive, hno, hth⟩ := h
   have nown : ∀ a, Fr F m0 a ∨ Sl sz xs m0 a → ¬σc.own a := fun a ha ho => by
     rcases ha with ha | ha
     · obtain ⟨h1, h2⟩ := stack_byte hpre (scratch_scratchRet' (fr_scratch hpre hS ha))
@@ -115,7 +116,7 @@ theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtN
       · revert h h2; cases m0.dmem.get? a <;> simp
     · exact hno a ha ho
   refine ⟨rt.inv_frame σc _ _ hinv fun a ho => hso a fun ha => nown a ha ho, LiveApart.kept hla hk,
-    (hso0.trans hso).mono fun a h => ?_, hown, GotSlots.frame hgot fun l hl i hi => hso _ fun ha => ?_, hlive, hno⟩
+    (hso0.trans hso).mono fun a h => ?_, hown, GotSlots.frame hgot fun l hl i hi => hso _ fun ha => ?_, hlive, hno, hth⟩
   · rcases h with h | h
     · exact h
     · rcases h with h | h
@@ -166,7 +167,7 @@ theorem RtNow.region (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ
   have hsub : ∀ i < sz * n, Sl sz xs m0 (off (off (reg m0 .rdi) (sz * j)) i) := fun i hi => by
     unfold Sl; rw [off, off, addr_add, inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]; omega
   refine ⟨⟨by unfold NoWrap; omega, by unfold Apart; rw [rsp_sub (by omega), er, e]; omega⟩,
-    fun i hi => h.2.2.2.2.2.2 _ (hsub i hi), fun l hl i hi hr => (got_off hpre l hl i hi).2 ?_⟩
+    fun i hi => h.2.2.2.2.2.2.1 _ (hsub i hi), fun l hl i hi hr => (got_off hpre l hl i hi).2 ?_⟩
   obtain ⟨t, ht, he⟩ := inRange_elim' hr
   rw [he]
   have := hsub t ht
@@ -186,7 +187,8 @@ theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h 
       rw [Option.isNone_iff_eq_none.mp h1] at this
       cases this
   refine ⟨hpost.2.1, hpost.2.2.1, (h.2.2.1.trans hpost.2.2.2.1).mono fun a ha => ?_, fun a ho => ?_,
-    hpost.2.2.2.2.2, hlive.trans h.2.2.2.2.2.1, fun a ha ho => ?_⟩
+    hpost.got, hlive.trans h.2.2.2.2.2.1, fun a ha ho => ?_,
+    hpost.2.2.2.2.2.2.1.trans h.2.2.2.2.2.2.2.1, hpost.2.2.2.2.2.2.2.trans h.2.2.2.2.2.2.2.2⟩
   · rcases ha with ha | ha | ha | ha | ha
     · exact ha
     · rcases h.2.2.2.1 a ha with h' | h'
@@ -200,7 +202,7 @@ theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h 
     · exact .inr (unm a h')
     · exact absurd ho (hno a h')
   · rcases hpost.2.2.2.2.1 a ho with h' | h' | h'
-    · exact h.2.2.2.2.2.2 a ha h'
+    · exact h.2.2.2.2.2.2.1 a ha h'
     · have := hk a (sl_byte hpre ha).2.1
       revert h' this; cases d1.dmem.get? a <;> simp
     · exact hno a h' ho
@@ -213,7 +215,7 @@ theorem RtNow.keep (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ x
   hpost.2.2.2.1 a fun h' => by
     obtain ⟨-, h2, h3⟩ := sl_byte hpre ha
     rcases h' with h' | h' | h' | h'
-    · exact h.2.2.2.2.2.2 a ha h'
+    · exact h.2.2.2.2.2.2.1 a ha h'
     · exact h3 (scratch_scratchRet' (scratch_sub hpre hrsp hS h'))
     · exact hG h'
     · have := hk a h2
@@ -222,7 +224,7 @@ theorem RtNow.keep (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ x
 /-- **At a tail call**: the runtime now is `RtPost` from the entry. -/
 theorem RtNow.post (h : RtNow sz rt S σ xs m0 σc d) (hsv : Saved m0 d) :
     RtPost rt S σ σc (Sl sz xs m0) m0 d :=
-  ⟨hsv, h.1, h.2.1, h.2.2.1, fun a ho => (h.2.2.2.1 a ho).elim .inl fun h => .inr (.inl h), h.2.2.2.2.1⟩
+  ⟨hsv, h.1, h.2.1, h.2.2.1, fun a ho => (h.2.2.2.1 a ho).elim .inl fun h => .inr (.inl h), h.2.2.2.2.1, h.2.2.2.2.2.2.2⟩
 
 end
 

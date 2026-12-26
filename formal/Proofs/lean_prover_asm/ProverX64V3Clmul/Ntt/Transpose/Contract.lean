@@ -34,7 +34,9 @@ are its obligations, not assumptions of `transform`'s statement:
 
 - the geometry of `transpose_lane_major`'s asserts and of `chunks_mut`: `0 < n_lanes ≤ row_words`
   (`pad < row_words`), `0 < tile_rows`, `rows` a multiple of `tile_rows`, `chunk = tile_rows ·
-  row_words`, the output `row_words · rows` words and the message `n_lanes · rows`;
+  row_words`, the output `row_words · rows` words and the message `n_lanes · rows`; the tile at most
+  `TILE_WORDS = 4096` words (`stage.rs`: `row_words ≤ TILE_WORDS`, `tile_rows =
+  2^⌊log2(TILE_WORDS / row_words)⌋ ⌊min⌋ rows`);
 - the tiles `[lo, hi)` among the `rows / tile_rows` the job has;
 - the closure's words and the captures in memory (`TCaptureAt`), not wrapping around;
 - the output and the message mapped, not wrapping around;
@@ -51,7 +53,8 @@ are its obligations, not assumptions of `transform`'s statement:
 
 `TlmPost`: each tile of `[lo, hi)` in the output (`tileBytes`); memory as it was but there, on the
 stack below RSP, in worker `0`'s scratch, in the runtime's memory and what was unmapped; the runtime
-and the scratches after the call as the pool's `RtStep` has them, worker `0`'s holding some lines;
+and the scratches after the call as the pool's `RtStep` has them, worker `0`'s holding some lines,
+and no block newly live but the lines (`NewLiveIn` with no `extra`, as the pool's `KeepsLiveJob`);
 the callee-saved registers and the direction flag kept. This is a package contract (untrusted).
 
 `TlmCallees` lists the contracts the closure calls: `memcpy`, `memset`, `__tls_get_addr` on the
@@ -69,9 +72,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.RawVec
 /-- The closure's label in the pinned prover. -/
 abbrev tlmLabel : Label := TransposeLaneMajorClosure0Closure0.entryLabel
 
-/-- `with_scratch`'s thread-local `SCRATCH`. -/
-def scratchSym : Label :=
-  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
+/-- `with_scratch`'s thread-local `SCRATCH` (the statement's `scratchLabel`). -/
+abbrev scratchSym : Label := scratchLabel
 
 /-- `do_reserve_and_handle`'s copy in `pcs`, which takes the element's alignment and size in RCX and R8. -/
 def pcsReserveSym : Label :=
@@ -139,10 +141,16 @@ def reads (a : BitVec 64) : List (BitVec 64 × Nat) :=
   [(a, 8), (c.cl, 16), (c.fp, 8), (c.view, 24), (c.cap, 56), (c.pTileRows, 8), (c.pRowWords, 8),
     (c.pPad, 8), (c.pRows, 8), (c.pStream, 1)]
 
-/-- The geometry of `transpose_lane_major` and `chunks_mut`. -/
+/-- The geometry of `transpose_lane_major` and `chunks_mut`. The last conjunct is the tile's bound:
+`transpose_lane_major` asserts `row_words ≤ TILE_WORDS = 4096` and takes `tile_rows =
+2^⌊log2(TILE_WORDS / row_words)⌋ ⌊min⌋ rows` (`crates/prover/pcs/src/ntt/stage.rs`), so the chunk
+`tile_rows · row_words` is at most `TILE_WORDS` words. -/
 def Geometry : Prop :=
   c.pad < c.rowWords ∧ 0 < c.tileRows ∧ c.rows % c.tileRows = 0 ∧ c.chunk = c.tileRows * c.rowWords ∧
-    c.outLen = c.rowWords * c.rows ∧ c.msgLen = (c.rowWords - c.pad) * c.rows
+    c.outLen = c.rowWords * c.rows ∧ c.msgLen = (c.rowWords - c.pad) * c.rows ∧ c.chunk ≤ 4096
+
+/-- The tile is at most `TILE_WORDS = 4096` words. -/
+theorem Geometry.chunk_le {c : TCapture} (h : c.Geometry) : c.chunk ≤ 4096 := h.2.2.2.2.2.2
 
 end TCapture
 
@@ -207,8 +215,11 @@ def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb
 
 /-- **The closure's return**: each tile of `[lo, hi)` in the output; memory the same but there, on the
 stack below RSP, in worker `0`'s scratch, the runtime's memory and what was unmapped; the runtime and
-the scratches as the pool's `RtStep` has them, every worker's lines but worker `0`'s kept; the
-callee-saved registers and the direction flag kept. -/
+the scratches as the pool's `RtStep` has them, every worker's lines but worker `0`'s kept, and each
+block live after the call that was not live before it or was a scratch line before it a scratch line
+after it (`NewLiveIn` with no `extra`: the closure keeps no block it allocates but worker `0`'s lines);
+the hole left alone (`HoleKept`); the callee-saved registers, all mapped memory but the runtime's (`RtMem`)
+and the direction flag kept. -/
 def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m m' : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
@@ -216,8 +227,9 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
     SameOutside m.dmem m'.dmem (fun p ↦ (∃ t, lo ≤ t ∧ t < hi ∧ InRange (c.outAddr t 0) (8 * c.chunk) p) ∨
       InRange (stackBelow m n) n p ∨ InScratch (scratchCell (tbs 0) off) (lines 0) p ∨ σ.own p ∨
       (m.dmem.get? p).isNone) ∧
-    (∃ σ' l0, RtStep rt T tbs off σ lines σ' (Function.update lines 0 l0) m m') ∧
-    Saved m m' ∧ m'.df = m.df
+    (∃ σ' l0, RtStep rt T tbs off σ lines σ' (Function.update lines 0 l0) m m' ∧
+      NewLiveIn σ σ' T lines (Function.update lines 0 l0) []) ∧
+    HoleKept m m' ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = m.df
 
 /-- The contracts the closure calls, each with `S` bytes of stack: `memcpy`, `memset`,
 `__tls_get_addr` on the thread's block `tb` and its PLT entry, `register`, and `pcs`'s

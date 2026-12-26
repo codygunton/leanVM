@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Contract
+public import ProverX64V3Clmul.Ntt.Scratch.Regrow
 public import ProverX64V3Clmul.Ntt.Transpose.Stops
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Witness.X64.Tramp.Glue
@@ -70,6 +71,12 @@ entry, the dispatcher's lines. -/
 def Out (p : BitVec 64) : Prop :=
   InRange x.lo (x.n - 176) p ∨ x.σ0.own p ∨ InRange (lineBlock (x.lines 0)).1 (lineBlock (x.lines 0)).2 p
 
+/-- **The call's scratch context** (`ScrCtx`): the dispatcher's scratch (worker `0`), the frame's base
+`fb`, the outer memory `Out`. -/
+def scr : ScrCtx :=
+  { m0 := x.m0, rt := x.rt, S := x.S, n := x.n, σ0 := x.σ0, T := x.T, tbs := x.tbs, off := x.off,
+    lines := x.lines, w := 0, fb := x.fb, Out := x.Out }
+
 end Ctx
 
 /-- **The closure's precondition** on a call. -/
@@ -78,11 +85,6 @@ def Ok [Kraken.Labels] (x : Ctx) : Prop :=
 
 end
 
-/-- The byte `a + i` of a range from `a` of more than `i` bytes is in it. -/
-public theorem inRange_self {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
-  unfold InRange
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
 public theorem memcpy_mem : "memcpy" ∈ runtimeSyms := by decide
 public theorem memset_mem : "memset" ∈ runtimeSyms := by decide
@@ -196,10 +198,55 @@ public theorem not_out {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.n p) (h2 : ¬ 
   · exact h2 h
   · exact h3 (.inr h)
 
+/-- The callees' stack is the call's stack below the frame. -/
+public theorem Ok.fb_sub (hx : Ok x) : x.fb - BitVec.ofNat 64 (x.S + 56) = x.lo := by
+  obtain ⟨n1, n2, n3⟩ := hx.n_toNat
+  have hfb := (hx.frameByte (i := 0) (by decide)).1
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hfb
+  apply BitVec.eq_of_toNat_eq
+  simp only [Ctx.lo]
+  rw [BitVec.toNat_sub, BitVec.toNat_sub, hfb, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  simp only [Ctx.n, tlmStack, tlmFrame, Ctx.rsp0] at *
+  omega
+
+/-- **The call's scratch facts** (`ScrCtx.Ok`). -/
+public theorem Ok.scr (hx : Ok x) : x.scr.Ok := by
+  obtain ⟨n1, n2, n3⟩ := hx.n_toNat
+  have hfb := (hx.frameByte (i := 0) (by decide)).1
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, Nat.add_zero] at hfb
+  have hlo : x.scr.lo = x.lo := hx.fb_sub
+  have hn : x.n - 176 = x.S + 56 := by simp only [Ctx.n, tlmStack, tlmFrame]; omega
+  refine ⟨hx.rtPre, hx.2.2.2.1, hx.tlsT, hx.scratchOff, fun p h ↦ (hx.linesOff p h).2, ?_, ?_,
+    fun p hp ↦ ?_, fun p hp ↦ show x.Out p from .inl ?_, fun p h ↦ show x.Out p from .inr (.inl h),
+    fun p h ↦ show x.Out p from .inr (.inr h)⟩
+  · show x.S + 56 ≤ x.fb.toNat
+    simp only [Ctx.n, tlmStack, tlmFrame, Ctx.rsp0] at *; omega
+  · show x.fb.toNat + 8 ≤ 2 ^ 64
+    simp only [Ctx.rsp0] at *; omega
+  · rw [hlo] at hp
+    change InRange x.lo (x.S + 56 + 8) p at hp
+    show InRange (rspOf x.m0 - BitVec.ofNat 64 x.n) (x.n + 8) p
+    unfold InRange at hp ⊢
+    rw [show rspOf x.m0 - BitVec.ofNat 64 x.n = x.lo from rfl]
+    omega
+  · rw [hlo] at hp
+    rw [hn]
+    exact hp
+
 end
 
 public section
 variable [Host] {k : Nat} {x : Ctx}
+
+omit [Host] in
+/-- A byte that is not the runtime's nor the dispatcher's scratch's is none of what the calls may release. -/
+theorem Ok.notRel [Kraken.Labels] {x : Ctx} (_hx : Ok x) {p : BitVec 64} (ho : ¬ x.σ0.own p) (hs : ¬ InScratch x.cell (x.lines 0) p) :
+    ¬ x.scr.Rel p := fun h ↦ h.elim ho fun h ↦ hs (.inr h)
+
+omit [Host] in
+/-- What the calls may release is memory the runtime could change at the entry. -/
+theorem Ok.rel_rtMem [Kraken.Labels] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.scr.Rel p) :
+    RtMem x.σ0 x.T x.lines x.m0.dmem p := h.elim .inl fun h ↦ .inr (.inr ⟨0, hx.tlsT, h⟩)
 
 /-- The entry's regions: the frame, the word at RDI, the GOT slots of `memcpy` and `memset`. -/
 theorem entry_regions {g : Nat → BitVec 64} {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat}
@@ -310,8 +357,8 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- **The entry** is at the cut `entry`. -/
 public theorem entry_at (hx : Ok x) :
-    At2 k x.m0 176 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ :=
-  At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
+    At2 k x.m0 176 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.scr.Rel) :=
+  At2.toRel <| At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
       have hl' : l ∈ runtimeSyms := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
         rcases hl with rfl | rfl <;> decide

@@ -106,7 +106,7 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hs := hm.sameOutside_within hA.wf (exitOk_within h347_exit)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtOk rt σ0 m0 σ st'.data :=
-    RtOk.write hrt hs hk fun a ha => lim_safe hpre hS hA hstd hrt (by decide) hblk ha
+    RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ha => lim_safe hpre hS hA hstd hrt (by decide) hblk ha
   -- a byte the leaf wrote: the caller's, the result's buffer's or the padding's last element's
   have hwr : ∀ {p}, InLim E0 [(0, 0, 2064), (6, 0, 624), (1, 0, 24), (7, 0, 24)] p →
       Mine σ0 S m0 p ∨ InRange (g 22) 624 p ∨ InRange (g 26) 24 p := fun {p} hl => by
@@ -249,12 +249,13 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hnew : ∀ x ∈ (s.result (g 22) (g 23)).blocks, NewBlk σ0 m0 σ st'.data x.1 x.2 := fun x hx =>
     (hnb x (hRp.mem_iff.mp hx)).kept hk
   have hS0' := hS0
-  refine .done _ (.inl ⟨e1, e2, σ, s.result (g 22) (g 23), ⟨e3, hrt'.1.1, hrt'.1.2.1, e4.mono fun a h => ?_,
-    fun a h => (hrt'.2 a h).imp id .inl, hrt'.1.2.2⟩, hres,
+  refine .done _ (.inl ⟨e1, e2, σ, s.result (g 22) (g 23), ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
+    e4.mono fun a h => ?_,
+    fun a h => (hrt'.2 a h).imp id .inl, hrt'.1.2.2, hrt'.threads⟩, hres,
     ⟨fun x hx => ⟨(hnew x hx).1, (hnew x hx).2.1, fun i hi => ⟨((hnew x hx).2.2 i hi).1.imp id .inl,
       ((hnew x hx).2.2 i hi).2, NewBlk.not_stack hpre (hnew x hx) hi⟩⟩,
       (hRp.pairwise_iff fun {a b} h => by unfold Apart at h ⊢; omega).mpr hpw,
-      hperm.trans (List.Perm.append_right _ hRp.symm)⟩, hm.df.trans hdf⟩)
+      hperm.trans (List.Perm.append_right _ hRp.symm)⟩, hm.df.trans hdf, hrt'.hole⟩)
   -- what changed: the frame, the result, the blocks handed out, the outer memory, what was unmapped
   have hout : ∀ {a}, Out σ0 S m0 a → σ0.own a ∨ scratch m0 S a := fun {a} h => h.imp id fun h => by
     unfold scratch

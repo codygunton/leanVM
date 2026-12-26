@@ -60,7 +60,7 @@ def RtNow [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α)
     SameOutside m0.dmem d.dmem
       (fun p ↦ σ.own p ∨ scratch m0 S p ∨ InRange (reg m0 .rdi) (sz * xs.length) p ∨ (m0.dmem.get? p).isNone) ∧
     (∀ p, σc.own p → σ.own p ∨ (m0.dmem.get? p).isNone) ∧ GotSlots σc d.dmem ∧ σc.live = σ.live ∧
-    (∀ p, InRange (reg m0 .rdi) (sz * xs.length) p → ¬σc.own p)
+    (∀ p, InRange (reg m0 .rdi) (sz * xs.length) p → ¬σc.own p) ∧ SameThreads σ σc
 
 /-- The ancestor pivot `a` of the loop over `cur` after `pre`: none; the entry's, before the first partition; or the
 last of `pre`, the pivot the last partition placed. -/

@@ -33,20 +33,20 @@ sym_walk setWRsvPostW := run setTab.rsv (jumpTable setTab.rsv) [] 7 (rsvPostS se
 theorem setWRsvPost : run setTab.rsv (jumpTable setTab.rsv) [] 7 (rsvPostS setTab.H) = some (rsvPostL setTab) := setWRsvPostW.trans rfl
 sym_walk setWFailW := run setTab.fail (jumpTable setTab.fail) [] 0 frS
 theorem setWFail : run setTab.fail (jumpTable setTab.fail) [] 0 frS = some (failL setTab) := setWFailW.trans rfl
-sym_walk setWDstW := run setTab.seg (jumpTable setTab.seg) cutsC 55 dstS
-theorem setWDst : run setTab.seg (jumpTable setTab.seg) cutsC 55 dstS = some dstB := setWDstW.trans rfl
-sym_walk setWDstPostW := run setTab.seg (jumpTable setTab.seg) cutsC 60 frS
-theorem setWDstPost : run setTab.seg (jumpTable setTab.seg) cutsC 60 frS = some (dstPostL setTab) := setWDstPostW.trans rfl
-sym_walk setWV16W := run setTab.seg (jumpTable setTab.seg) cutsC 113 v16S
-theorem setWV16 : run setTab.seg (jumpTable setTab.seg) cutsC 113 v16S = some v16B := setWV16W.trans rfl
-sym_walk setWV4W := run setTab.seg (jumpTable setTab.seg) cutsC 152 v4S
-theorem setWV4 : run setTab.seg (jumpTable setTab.seg) cutsC 152 v4S = some v4B := setWV4W.trans rfl
-sym_walk setWRemW := run setTab.seg (jumpTable setTab.seg) cutsC 162 frS
-theorem setWRem : run setTab.seg (jumpTable setTab.seg) cutsC 162 frS = some remB := setWRemW.trans rfl
-sym_walk setWS1W := run setTab.seg (jumpTable setTab.seg) cutsC 175 s1S
-theorem setWS1 : run setTab.seg (jumpTable setTab.seg) cutsC 175 s1S = some s1B := setWS1W.trans rfl
-sym_walk setWS4W := run setTab.seg (jumpTable setTab.seg) cutsC 190 s4S
-theorem setWS4 : run setTab.seg (jumpTable setTab.seg) cutsC 190 s4S = some s4B := setWS4W.trans rfl
+sym_walk setWDstW := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iDst dstS
+theorem setWDst : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iDst dstS = some (dstL setTab) := setWDstW.trans rfl
+sym_walk setWDstPostW := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iRet frS
+theorem setWDstPost : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iRet frS = some (dstPostL setTab) := setWDstPostW.trans rfl
+sym_walk setWV16W := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iV16 v16S
+theorem setWV16 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iV16 v16S = some (v16L setTab) := setWV16W.trans rfl
+sym_walk setWV4W := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iV4 v4S
+theorem setWV4 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iV4 v4S = some (v4L setTab) := setWV4W.trans rfl
+sym_walk setWRemW := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iRem frS
+theorem setWRem : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iRem frS = some (remL setTab) := setWRemW.trans rfl
+sym_walk setWS1W := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iS1 s1S
+theorem setWS1 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iS1 s1S = some (s1L setTab) := setWS1W.trans rfl
+sym_walk setWS4W := run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iS4 s4S
+theorem setWS4 : run setTab.seg (jumpTable setTab.seg) setTab.cutsC setTab.iS4 s4S = some (s4L setTab) := setWS4W.trans rfl
 sym_walk setWFail2W := run setTab.fail2 (jumpTable setTab.fail2) [] 0 frS
 theorem setWFail2 : run setTab.fail2 (jumpTable setTab.fail2) [] 0 frS = some fail2B := setWFail2W.trans rfl
 

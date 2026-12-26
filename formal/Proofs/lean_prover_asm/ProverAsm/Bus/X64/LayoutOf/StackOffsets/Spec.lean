@@ -8,10 +8,12 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsSpec
 
 `stackOffsets_spec`: the ingested code placed on the host meets `StackOffsetsSpec`, given the
 contracts of `malloc`, `calloc`, `free` and of the sort's two entry points (`InsertionSpec`,
-`DriftsortSpec`, hypotheses until their proofs land) with `Sr` bytes of stack, and `Sr + 80` bytes for
-`stack_offsets`. The cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: the cut's
-rank along the function, then a loop's progress (`prog`). `stackOffsets_spec'`: the same with
-`insertion_sort_shift_left`'s contract discharged by its proof (`Ins.insertion_spec`).
+`DriftsortSpec`) with `Sr` bytes of stack, and `Sr + 80` bytes for `stack_offsets`. The cuts as a
+table (`node`, `fact`), each step strictly decreasing `μ`: the cut's rank along the function, then a
+loop's progress (`prog`). `stackOffsets_spec'`: the same with `insertion_sort_shift_left`'s contract
+discharged by its proof (`Ins.insertion_spec`). `driftsort_main`'s is proved from its code in
+`DriftMain.driftsort_code_spec`, for `Sr ≥ Sc + 22048` with `memcpy`'s
+contract at `Sc`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
@@ -82,9 +84,9 @@ def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (size
 theorem cut_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hins : InsertionSpec rt Sr) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 sizes j) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 sizes j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨ ∃ j' g',
-      At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g') (node j') (fact rt σ0 m0 sizes j') g' st' ∧
+      At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g') (node j') (fact rt σ0 m0 sizes j') g' st' (rtRel σ0.own) ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hS : 80 ≤ S := by omega
   match j, hA with

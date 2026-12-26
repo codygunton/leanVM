@@ -43,12 +43,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
 
 /-- **The fold's body**: one step of the model's fold; the head again, or the fold's end. -/
 theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' ∧
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 33).toNat < (g' 33).toNat) ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g' st') st := by
-  obtain ⟨hdf, h27, j, hj, h33, h36, h35, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z,
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
+  obtain ⟨hdf, hhk, h27, j, hj, h33, h36, h35, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z,
     h32a, hord, hoffs, h34⟩ := hA.p
   obtain ⟨-, -, hsz0, -, hlt64, hsum, -, -⟩ := pre_parts hpre
   have hn8 := len8 hpre
@@ -122,7 +122,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
     · obtain ⟨h1, h2⟩ := hslot _ ha
       obtain ⟨t, ht, he⟩ := addr_of_range (b := g 32) (a := gotAddr l + BitVec.ofNat 64 i)
         (n := 8 * sizes.length) (by omega) (by omega)
-      refine hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+      refine hrt.got.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
       rw [he]
       exact ProverAsm.Commit.X64.inRange_add _ ht
     · refine UsizesAt.of_eq hord fun i hi => hkeep _ fun h => ?_
@@ -170,7 +170,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σGF) (ex := []) (B := f) (r := 11)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb11
         (Hb := Hp σ0 m0 (gOf σGF (gq.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, j + 1, hlt, e33, by rw [← add64]; rfl,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, j + 1, hlt, e33, by rw [← add64]; rfl,
         σ1, hrt', hlive, hnb26.kept hk, hnb32.kept hk, h26z, h26a, h32z, h32a, hord', hoffs',
         by rw [show gOf σGF (gq.envAt k g st.data) 34 = totS.eval (gq.envAt k g st.data) from rfl,
           hTv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]⟩,
@@ -196,7 +196,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σGE) (ex := []) (B := e) (r := 11)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb11
         (Hb := Hp σ0 m0 (gOf σGE (gq.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, by omega, σ1, hrt', hlive, hnb26.kept hk,
+      ⟨(Coarsen.df_leaf hm).trans hdf, hk_leaf hhk hm hA.wf rfl, h27, by omega, σ1, hrt', hlive, hnb26.kept hk,
         hnb32.kept hk, h26z, h26a, h32z, h32a, hord', by rw [← hjn]; exact hoffs',
         by rw [show gOf σGE (gq.envAt k g st.data) 34 = totS.eval (gq.envAt k g st.data) from rfl,
           hTv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hjn]⟩⟩)

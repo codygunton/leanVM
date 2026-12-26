@@ -51,10 +51,10 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 word `0`. -/
 theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) t1 (Pq rt σ S m0 t1 (PT1 m0 xs e c)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) t1 (Pq rt σ S m0 t1 (PT1 m0 xs e c)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
       AtStop st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hsf, h16⟩ := hA.p
@@ -76,7 +76,7 @@ theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
     obtain ⟨hww, -⟩ := ww_of_edgeOkF okS4T1
     obtain ⟨-, -, hk', hsf', -⟩ := sf_leaf hpre hS128 hA frameCut_s4 rfl hm hww hsf
     set g' := gOf σT1 (s4.envAt k g st.data)
-    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17 hA; exact this
+    have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by have := base17_rt hA; exact this
     have e24 : g' 24 = reg m0 .rdi + BitVec.ofNat 64 (8 * (xs.length / 2)) := by
       show (add64 (.var 22) (mul8 half)).eval _ = _
       rw [ev_add, e22, ehalf]
@@ -159,9 +159,9 @@ theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
 /-- **`j1` to `j2`**: the second half's first four words sorted into the scratch's word `n / 2`. -/
 theorem j1_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j2 (Pq rt σ S m0 j2 (PJ2 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j2 (Pq rt σ S m0 j2 (PJ2 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, hsf, h8, h16, hp0⟩ := hA.p
   obtain ⟨e22, e3, -, ehalf⟩ := sf_evals (B := j1) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)

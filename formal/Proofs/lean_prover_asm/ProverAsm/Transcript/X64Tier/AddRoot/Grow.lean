@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.AddRoot.Tail
 public meta import Elf.X64.Sym.Cfg.At
 public meta import ProverAsm.Transcript.X64Tier.AddRoot.Cuts
@@ -243,6 +244,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       inv := hinv'
       liveApart := LibcWitness.LiveApart.kept he.liveApart hk
       got := he.got_keep he.got (hso.mono fun _ h => he.fine_stk h)
+      threads := ⟨rfl, rfl⟩
       vecNO := fun p ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
@@ -424,10 +426,11 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     rw [← hpc.1]
   rw [hst]
   refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, hdf2⟩ | hstop
+  rcases h2 with ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, hroom, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
+  obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
     have h := hso2
     rw [hrdi1] at h
@@ -524,7 +527,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hrt2.got
+    threads := hrt2.threads
     vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
