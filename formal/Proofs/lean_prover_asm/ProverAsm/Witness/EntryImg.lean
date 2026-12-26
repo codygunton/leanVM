@@ -512,8 +512,8 @@ theorem img_win (P : LabelPlan) {p : BitVec 64} (h : InRegions imageRegions p) :
 
 /-- The statics' regions, as addresses and sizes. -/
 theorem data_regions (P : LabelPlan) :
-    relroRegions proverData = (List.range 16).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i) := by
-  have hl : (relroRegions proverData).length = 16 := (List.length_map _).trans data_length
+    relroRegions proverData = (List.range 17).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i) := by
+  have hl : (relroRegions proverData).length = 17 := (List.length_map _).trans data_length
   apply List.ext_getElem
   · rw [hl, List.length_map, List.length_range]
   · intro i h1 h2
@@ -524,7 +524,7 @@ theorem data_regions (P : LabelPlan) :
     have ht : (relroRegions proverData)[i] = (addrOf (dat i).1, datSize i) :=
       hr.trans (congrArg (fun t : Label × List RelroItem ↦ (addrOf t.1, (t.2.map RelroItem.size).sum)) e)
     rw [P.dat i (hl ▸ h1)] at ht
-    have hm : ((List.range 16).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i))[i]'h2 =
+    have hm : ((List.range 17).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i))[i]'h2 =
         (BitVec.ofNat 64 (datAddr i), datSize i) := by
       rw [List.getElem_map, List.getElem_range]
     exact ht.trans hm.symm
@@ -592,7 +592,7 @@ theorem imageSafe (P : LabelPlan) {r : Path} : ImageSafe (σJ r) (mem r) := by
 /-! ## The statics -/
 
 /-- The address of a static, by its label. -/
-theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 16) {l : Label} (hl : (dat i).1 = l) :
+theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 17) {l : Label} (hl : (dat i).1 = l) :
     (addrOf l).toNat = datAddr i := by
   have h := dat_bounds i hi
   rw [← hl, P.dat i hi]
@@ -637,9 +637,9 @@ theorem envLockWord (P : LabelPlan) {r : Path} : ProverAsm.Runtime.WordAt (mem r
 
 /-- `hashmap_random_keys`' statics are as the image holds them, on both paths. -/
 theorem randomStatics (P : LabelPlan) {r : Path} : RandomStatics (mem r) := by
-  have h1 := hold_static P (r := r) (i := 10) (by decide) dat10_eq (.inr hrk_ne.1)
-  have h2 := hold_static P (r := r) (i := 11) (by decide) dat11_eq (.inr hrk_ne.2.1)
-  have h3 := hold_static P (r := r) (i := 12) (by decide) dat12_eq (.inr hrk_ne.2.2)
+  have h1 := hold_static P (r := r) (i := 11) (by decide) dat11_eq (.inr hrk_ne.1)
+  have h2 := hold_static P (r := r) (i := 12) (by decide) dat12_eq (.inr hrk_ne.2.1)
+  have h3 := hold_static P (r := r) (i := 13) (by decide) dat13_eq (.inr hrk_ne.2.2)
   exact ⟨⟨1, le_refl _, mapped_of h1 1 (by decide), (wordOf_base h1 1 (by decide)).trans (by decide +kernel)⟩,
     ⟨1, le_refl _, mapped_of h2 1 (by decide), (wordOf_base h2 1 (by decide)).trans (by decide +kernel)⟩,
     .inl ⟨mapped_of h3 4 (by decide), (wordOf_base h3 4 (by decide)).trans (by decide +kernel)⟩⟩
@@ -762,7 +762,7 @@ theorem poolUninit (P : LabelPlan) : PoolUninit (mem .fresh) :=
 hook, `SPAWN_HOOKS`' state byte the `1` of `.tdata`. -/
 theorem stdIdle (P : LabelPlan) : StdIdle tb0 (mem .fresh) := by
   have hE := hold_static P (r := .fresh) (i := 3) (by decide) dat3_eq (.inl rfl)
-  have hD := hold_static P (r := .fresh) (i := 13) (by decide) dat13_eq (.inl rfl)
+  have hD := hold_static P (r := .fresh) (i := 14) (by decide) dat14_eq (.inl rfl)
   unfold StdIdle
   rw [spawnHooks_eq P]
   refine ⟨⟨mapped_of hE 4 (by decide), (wordOf_base hE 4 (by decide)).trans (by decide +kernel)⟩,

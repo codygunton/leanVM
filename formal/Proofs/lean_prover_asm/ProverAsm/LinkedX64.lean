@@ -24,7 +24,7 @@ import all Kraken.X64.OmniSemantics
   over the ingested code), and one step from it reaches the entry with the site's return address, which gives (R).
 
 `stops_of_instance`: what the statement said before it was restricted to the stops that ingested functions define, for
-every listed stop and every site but `.LStdioEprint_15`: it follows from `LinkedElfTheorems`' conjuncts and
+every listed stop and every site: it follows from `LinkedElfTheorems`' conjuncts and
 `LinkedRuntimeInstance`, whose `StopsApart` is the condition on the runtime.
 -/
 
@@ -91,8 +91,8 @@ theorem heads_ok : ∀ d ∈ proverDirs, HeadsOk d := by
   · exact Eq.refl (whirFns.map fun f ↦ some f.1)
   · exact Eq.refl (witnessFns.map fun f ↦ some f.1)
 
-/-- **The three sites in ingested functions**: all of `envSites` but the one in `std::io::stdio::_eprint`. -/
-theorem sites_ok : ∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" →
+/-- **The environmental sites are in ingested functions**, each after its call. -/
+theorem sites_ok : ∀ s ∈ envSites,
     ∃ f ∈ proverFunctions, siteIn s none none f.2 = true := by
   have hp : (ProverX64V3Clmul.Pool.ParallelPoolClosure02.entryLabel,
       ProverX64V3Clmul.Pool.ParallelPoolClosure02.code) ∈ proverFunctions := List.mem_flatten.mpr
@@ -100,13 +100,16 @@ theorem sites_ok : ∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" →
   have hr : (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel,
       ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code) ∈ proverFunctions := List.mem_flatten.mpr
     ⟨isaFns, List.mem_of_getElem? (i := 4) rfl, List.mem_of_getElem? (i := 25) rfl⟩
-  intro s hs hne
+  have he : (ProverX64V3Clmul.Runtime.StdioEprint.entryLabel,
+      ProverX64V3Clmul.Runtime.StdioEprint.code) ∈ proverFunctions := List.mem_flatten.mpr
+    ⟨runtimeFns, List.mem_of_getElem? (i := 10) rfl, List.mem_of_getElem? (i := 56) rfl⟩
+  intro s hs
   simp only [envSites, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl
   · exact ⟨_, hp, by decide +kernel⟩
   · exact ⟨_, hr, by decide +kernel⟩
   · exact ⟨_, hr, by decide +kernel⟩
-  · exact absurd rfl hne
+  · exact ⟨_, he, by decide +kernel⟩
 
 /-- `handle_error` is ingested, and its code defines no other stop entry's label. -/
 theorem handleError_fn : ∃ f ∈ proverFunctions, f.1 = handleErrorLabel ∧
@@ -329,8 +332,8 @@ public theorem linked_of {S Sw frames : Nat} (hth : Theorems S Sw frames) : Link
   · intro s hs hm f hf hn
     obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hm
     exact functions_apart hX hf hg fun h ↦ hn (h ▸ hs)
-  · intro s hs hne
-    obtain ⟨f, hf, hw⟩ := sites_ok s hs hne
+  · intro s hs
+    obtain ⟨f, hf, hw⟩ := sites_ok s hs
     exact site_call hok hX hf hw
 
 /-! ## What the restriction leaves to the condition on the runtime -/
@@ -338,9 +341,8 @@ public theorem linked_of {S Sw frames : Nat} (hth : Theorems S Sw frames) : Link
 /-- **Every listed stop, from the condition on the runtime.** On the host of a `LinkedRuntimeInstance`,
 `LinkedElfTheorems`' three conjuncts about stops hold as they stood before they were restricted to the stops that
 ingested functions define: `handle_error`'s address is no other stop entry's, and no other ingested function's entry
-is at ANY listed stop's address; and each environmental site but `.LStdioEprint_15` is a call as (R) states. The first
-two take `StopsApart`, a condition on the runtime, for the stops that no ingested function defines. The site in
-`_eprint` has no such claim. -/
+is at ANY listed stop's address; and each environmental site is a call as (R) states. The first two take `StopsApart`,
+a condition on the runtime, for the stops that no ingested function defines. -/
 public theorem stops_of_instance {S Sw frames : Nat} (hth : LinkedElfTheorems S Sw frames)
     (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
     {hX : lay.structuralOkExt proverX64ElfSpec X = true} {bias : Nat} {loaded : Label → Option Nat}
@@ -349,7 +351,7 @@ public theorem stops_of_instance {S Sw frames : Nat} (hth : LinkedElfTheorems S 
     (∀ l ∈ envStopEntries.tail, Kraken.label! handleErrorLabel ≠ Kraken.label! l) ∧
     (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, ∀ f ∈ proverFunctions,
       f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries → Kraken.label! f.1 ≠ Kraken.label! s) ∧
-    (∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" → ∃ k,
+    (∀ s ∈ envSites, ∃ k,
       Host.prog[k]? = some (.instr (.regular .W64 .W64
         (.call (.rel (.sub (.label s.entry) .after_current_instruction))))) ∧
       Host.addrOf (k + 1) = Kraken.label! s.ret - Int64.ofNat s.back ∧

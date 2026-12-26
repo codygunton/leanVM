@@ -206,32 +206,32 @@ def vtItems (once call : Label) : List RelroItem := [.bytes vtHead, .sym once, .
 /-- The segment worker's job's vtable. -/
 theorem segWorkerVt_relro : (SegRun.segWorkerVt,
     vtItems ExecuteRunShim.entryLabel ExecuteRunClosure0.entryLabel) ∈ proverRelro :=
-  mem_relro (i := 3) (j := 16) (L := proverRelro3) rfl rfl
+  mem_relro (i := 3) (j := 17) (L := proverRelro3) rfl rfl
 
 /-- The fixups' job's vtable. -/
 theorem fixVt_relro : (fixVt, vtItems finishFixupsCallOnce finishFixupsTrampoline) ∈ proverRelro :=
-  mem_relro (i := 3) (j := 27) (L := proverRelro3) rfl rfl
+  mem_relro (i := 3) (j := 28) (L := proverRelro3) rfl rfl
 
 /-- The count pass's job's vtable. -/
 theorem cntVt_relro : (cntVt, vtItems finishCountsCallOnce finishCountsTrampoline) ∈ proverRelro :=
-  mem_relro (i := 3) (j := 30) (L := proverRelro3) rfl rfl
+  mem_relro (i := 3) (j := 31) (L := proverRelro3) rfl rfl
 
 /-- `RowSet::append`'s six dispatches' vtables. -/
 theorem appendVts_relro {v : Label × RowKind} (hv : v ∈ appendVts) :
     (v.1, vtItems v.2.callOnce v.2.trampoline) ∈ proverRelro := by
   simp only [appendVts, List.mem_cons, List.not_mem_nil, or_false] at hv
   rcases hv with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact mem_relro (i := 4) (j := 8) (L := proverRelro4) rfl rfl
   · exact mem_relro (i := 4) (j := 9) (L := proverRelro4) rfl rfl
-  · exact mem_relro (i := 4) (j := 5) (L := proverRelro4) rfl rfl
-  · exact mem_relro (i := 3) (j := 31) (L := proverRelro3) rfl rfl
+  · exact mem_relro (i := 4) (j := 10) (L := proverRelro4) rfl rfl
+  · exact mem_relro (i := 4) (j := 6) (L := proverRelro4) rfl rfl
   · exact mem_relro (i := 4) (j := 0) (L := proverRelro4) rfl rfl
   · exact mem_relro (i := 4) (j := 1) (L := proverRelro4) rfl rfl
+  · exact mem_relro (i := 4) (j := 2) (L := proverRelro4) rfl rfl
 
 /-- `TABLE`'s closure's vtable, 40 bytes: `call_mut`, the closure, at `32`. -/
 theorem tableVt_relro : ∃ once : Label,
     (vtableLabel, [RelroItem.bytes vtHead, .sym once, .sym tableClosureLabel]) ∈ proverRelro :=
-  ⟨_, mem_relro (i := 4) (j := 21) (L := proverRelro4) rfl rfl⟩
+  ⟨_, mem_relro (i := 4) (j := 22) (L := proverRelro4) rfl rfl⟩
 
 /-- hashbrown's empty `RawTable`: the static empty group's address, then 24 zero bytes. -/
 theorem emptyTable_relro : (SegRun.Args.emptyTableLabel,
@@ -241,7 +241,7 @@ theorem emptyTable_relro : (SegRun.Args.emptyTableLabel,
 /-- The hints' names' offsets, sixteen relative words. -/
 theorem hintNamesRel_relro : ∃ items : List RelroItem,
     (hintNamesRelLabel, items) ∈ proverRelro ∧ (items.map RelroItem.size).sum = 64 :=
-  ⟨_, mem_relro (i := 4) (j := 26) (L := proverRelro4) rfl rfl, rfl⟩
+  ⟨_, mem_relro (i := 4) (j := 27) (L := proverRelro4) rfl rfl, rfl⟩
 
 /-! ## Jump tables -/
 
