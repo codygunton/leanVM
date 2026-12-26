@@ -141,7 +141,7 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
         (m.dmem.get? (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
       have hm := hx.st.2.2 (S - fr n - S' + j) (by omega)
       have hsr : scratchRet m S (rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fr n - S' + j)) :=
-        inRange_self_add (by omega) (by omega)
+        inRange_add_lt (by omega) (by omega)
       have hof := (hx.offRt _ (.inr hsr)).1
       have e := stack_shift (a := rspOf m) (S := S) (F := fr n) (S' := S') (j := j) (by omega) (by omega)
       rw [e] at hm hof

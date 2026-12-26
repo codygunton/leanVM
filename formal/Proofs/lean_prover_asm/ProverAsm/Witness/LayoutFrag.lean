@@ -43,9 +43,7 @@ abbrev poolL : BitVec 64 := 0x30000000
 
 /-- The pool's memory: the `Pool` alone (no worker). -/
 theorem poolMemL_in {d : DataMem} {q : BitVec 64} (h : PoolMem poolL 0 0 d q) : InRegions [(poolL, 640)] q := by
-  rcases h with h | h
-  · exact ⟨_, List.mem_singleton_self _, h⟩
-  · simp [InRange, workerBytes] at h
+  exact absurd h.1 (by decide)
 
 /-- `prove_execution`'s frame (RSP `0` modulo `16`), the program, the execution, the result. -/
 abbrev rspL : BitVec 64 := 0x100000
@@ -109,7 +107,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   have h3 : HoldsAt dmL execL (z 24 ++ w 1 ++ z 264) := holdL 3 (by decide)
   refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩, ?_,
     gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide)),
-    fun _ hr ↦ by simp [Scratches.regions] at hr, fun _ h ↦ absurd h List.not_mem_nil⟩,
+    fun _ _ ⟨r, hr, -⟩ ↦ by simp [Scratches.regions] at hr, fun _ h ↦ absurd h List.not_mem_nil⟩,
     ⟨⟨Nat.zero_le _, by decide, by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,

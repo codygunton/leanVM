@@ -136,7 +136,7 @@ theorem RtNow.rtPre (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ 
   refine ⟨⟨by omega, by omega, fun i hi => ?_⟩, h.1, h.2.1, fun a ha ho => ?_, h.2.2.2.2.1,
     fun l hl i hi hs => (got_off hpre l hl i hi).1 (scratchRet_sub hpre hrsp hS hs).1⟩
   · have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - c - S' + i)) :=
-      (by unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
+      (by unfold scratchRet InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
     have hown := (stack_byte hpre hsr).1
     have := hpre.1.1.1.1.2.2 (S - c - S' + i) (by omega)
     have e : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - c - S' + i) =

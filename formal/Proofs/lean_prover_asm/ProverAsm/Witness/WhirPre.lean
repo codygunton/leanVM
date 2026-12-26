@@ -706,7 +706,7 @@ theorem not_inRegions {q : BitVec 64} (hq : q.toNat < 0x6500) (rs : List (BitVec
 theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x4000 0x5000 1 tbW 0x6000 dm q) :
     q.toNat < 0x6500 := by
   unfold Statement.TranscriptTier.GrindShared DispatchShared DispatchStatics PoolMem at h
-  rcases h with (((h | h | ⟨i, hi, hw, -⟩) | h | h | h) | h | h | h | h)
+  rcases h with (((⟨-, h | h | ⟨i, hi, hw, -⟩⟩) | h | h | h) | h | h | h | h)
   all_goals first
     | exact inRange_lt h (by decide)
     | (obtain rfl : i = 0 := by omega
@@ -716,7 +716,7 @@ theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x40
 /-- What a dispatch reads is below `0x6500`. -/
 theorem reads_lt {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) : q.toNat < 0x6500 := by
   unfold DispatchReads PoolMem at h
-  rcases h with ((h | h | ⟨i, hi, hw, -⟩) | h | h | h | h)
+  rcases h with ((⟨-, h | h | ⟨i, hi, hw, -⟩⟩) | h | h | h | h)
   all_goals first
     | exact inRange_lt h (by decide)
     | (obtain rfl : i = 0 := by omega
@@ -729,7 +729,7 @@ theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) :
     ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) := by
   rw [addr_topology, addr_pool, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
-  rcases hp with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
+  rcases hp with ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · simp only [InRange, poolBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
   · simp only [InRange, workerBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
   · obtain rfl : j = 0 := by omega
@@ -745,9 +745,12 @@ theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List 
     (hrs : ∀ r ∈ scW.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
     SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m := by
   rw [SharedApart, hd]
+  have hc0 : scW.tbs 0 + addrOf workerIdDtpoffLabel = (0x6000 : BitVec 64) := by decide
   refine ⟨fun _ ↦ pool_not_statics, by rw [addr_topology]; unfold NoWrap; decide,
-    by rw [addr_pool]; unfold NoWrap; decide, fun q hq ↦ ?_⟩
-  have hlt := reads_lt hq
+    by rw [addr_pool]; unfold NoWrap; decide, fun q hq ↦ ?_, fun h ↦ absurd h (by decide),
+    fun h ↦ absurd h (by decide)⟩
+  have hlt : q.toNat < 0x6500 := hq.elim reads_lt fun h ↦
+    inRange_lt (ProverAsm.Witness.Commit.workerMem_one hc0 h) (by decide)
   refine ⟨fun h ↦ not_inRegions hlt _ hst ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_,
     not_inRegions hlt _ hrs⟩
   exact ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by omega) (by decide)
@@ -762,7 +765,7 @@ theorem rodataSafe_of (rs : List (BitVec 64 × Nat))
   refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
-  rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+  rintro ⟨-, hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩⟩
   · simp only [InRange, poolBytes] at hq; bv_omega
   · simp only [InRange, workerBytes] at hq; bv_omega
   · obtain rfl : j = 0 := by omega
