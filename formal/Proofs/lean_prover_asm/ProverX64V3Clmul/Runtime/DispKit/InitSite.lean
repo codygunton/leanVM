@@ -63,7 +63,7 @@ structure SetupLayout (it cell sc : BitVec 64) : Prop where
   itSc : ¬ InRange sc scratchCellBytes it
 
 /-- **The run's state before `POOL`'s setup**, the runtime at `σ`, the dispatcher's block of
-thread-local storage at `tbs 0` with `SCRATCH` at `off` holding `line`. `TOPOLOGY` may be set up or
+thread-local storage at `tbs 0` with its `WORKER_ID` at `cell` and `SCRATCH` at `off` holding `line`. `TOPOLOGY` may be set up or
 not: its `24` bytes are data memory. -/
 structure SetupAt (σ : RtState) (it cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (d : DataMem) : Prop where
@@ -73,6 +73,7 @@ structure SetupAt (σ : RtState) (it cell : BitVec 64) (tbs : Nat → BitVec 64)
   topoMap : Mapped d (addrOf topologyLabel) topoSize
   inTask : WordAt d it 1 0
   cellW : WordAt d cell 8 0
+  cell0 : cell = tbs 0 + addrOf workerIdDtpoffLabel
   tls : TlsScratch σ 1 tbs off (fun _ ↦ line) d
   own : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ¬ σ.own q
   offLive : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
@@ -110,7 +111,7 @@ namespace SetupAt
 /-- Those bytes are data memory. -/
 theorem mapped (h : SetupAt σ it cell tbs off line d) {q : BitVec 64}
     (hq : SetupBytes it cell (scratchCell (tbs 0) off) q) : (d.get? q).isSome := by
-  obtain ⟨-, hnp, hpm, htm, hit, hcw, htls, -, -⟩ := h
+  obtain ⟨-, hnp, hpm, htm, hit, hcw, -, htls, -, -⟩ := h
   obtain ⟨hsa, -⟩ := htls 0 (by decide)
   rcases hq with (hq | hq | hq | rfl | hq) | hq
   · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
@@ -127,23 +128,32 @@ theorem mapped (h : SetupAt σ it cell tbs off line d) {q : BitVec 64}
     exact hsa.2.2.2.2.2.2.2.2.1 j hj
 
 /-- **The state across a step** that keeps those bytes (`hag`) and the mapped ones, to a runtime `σ'`
-that keeps the dispatcher's line live, owns none of those bytes and has none in a new live block. -/
-theorem keep (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
+that keeps the dispatcher's block and its line live, owns none of those bytes and has none in a new live block. -/
+theorem keep (h : SetupAt σ it cell tbs off line d) (ht : σ'.tls 0 = σ.tls 0) (hk : Kept d d')
     (hag : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q)
     (hline : 0 < line.2 → lineBlock line ∈ σ.live → lineBlock line ∈ σ'.live)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q →
       ¬ InRange b.1 b.2 q)
     (hown : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ¬ σ'.own q) :
     SetupAt σ' it cell tbs off line d' := by
-  obtain ⟨⟨s, hs, hs0⟩, hnp, hpm, htm, hit, hcw, htls, -, hlv⟩ := h
-  obtain ⟨hsa, hll, -, hcl⟩ := htls 0 (by decide)
+  obtain ⟨hs, hnp, hpm, htm, hit, hcw, hc0, htls, -, hlv⟩ := h
+  obtain ⟨hsa, hll, -, hcl, ht0, hwd, -⟩ := htls 0 (by decide)
   have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ Classical.not_not.mp hq
-  refine ⟨⟨s, hs.of_agree fun i hi ↦ hag _ (.inl (.inr (.inl ?_))), hs0⟩,
+  -- `WORKER_ID` in the dispatcher's block is the cell.
+  have hwc : ∀ q, ThreadWord tbs 0 q → InRange cell 8 q := fun q hq ↦ by
+    rw [hc0]
+    exact hq.resolve_right fun h ↦ absurd h.1 (Nat.lt_irrefl 0)
+  have hlv' : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q :=
+    fun q hq b hb hin ↦ by
+      by_cases hold : b ∈ σ.live
+      · exact hlv q hq b hold hin
+      · exact hnew b hb hold q hq hin
+  refine ⟨WordAt.of_agree hs fun i hi ↦ hag _ (.inl (.inr (.inl ?_))),
     WordAt.of_agree hnp fun i hi ↦ hag _ (.inl (.inr (.inr (.inl (inRange_of_lt _ hi))))),
     fun i hi ↦ hk _ (hpm i hi), fun i hi ↦ hk _ (htm i hi),
     hit.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inl ?_))))),
-    hcw.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inr (inRange_of_lt _ hi)))))),
-    fun i hi ↦ ?_, hown, fun q hq b hb hin ↦ ?_⟩
+    hcw.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inr (inRange_of_lt _ hi)))))), hc0,
+    fun i hi ↦ ?_, hown, hlv'⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
     exact inRange_of_lt _ (by omega)
   · obtain rfl : i = 0 := by omega
@@ -151,15 +161,14 @@ theorem keep (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
   · obtain rfl : i = 0 := by omega
     exact ⟨hsa.of_sameOutside hk hso fun j hj _ e ↦ e (hag _ (.inr (inRange_of_lt _ hj))),
       fun hp ↦ hline hp (hll hp), fun j hj hne ↦ absurd (by omega) hne,
-      fun q hq ↦ ⟨hown q (.inr hq), (hcl q hq).2⟩⟩
-  · by_cases hold : b ∈ σ.live
-    · exact hlv q hq b hold hin
-    · exact hnew b hb hold q hq hin
+      fun q hq ↦ ⟨hown q (.inr hq), (hcl q hq).2⟩, ht.trans ht0,
+      fun q hq ↦ ⟨hk q (hwd q hq).1, hown q (.inl (.inr (.inr (.inr (.inr (hwc q hq)))))), (hwd q hq).2.2⟩,
+      fun q hq ↦ hlv' q (hq.symm.imp_left fun h ↦ .inr (.inr (.inr (.inr (hwc q h)))))⟩
 
 /-- **The state across a step** (`keep`) to a runtime whose new live blocks are of the runtime's,
 unmapped or live blocks' bytes (`FromRt`), and that owns only such bytes: a call into the runtime
 (`RtPost` with `Handed`), a walk's writes elsewhere. -/
-theorem step (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
+theorem step (h : SetupAt σ it cell tbs off line d) (ht : σ'.tls 0 = σ.tls 0) (hk : Kept d d')
     (hag : ∀ q, SetupBytes it cell (scratchCell (tbs 0) off) q → d'.get? q = d.get? q)
     (hline : lineBlock line ∈ σ.live → lineBlock line ∈ σ'.live)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → FromRt σ d q)
@@ -169,7 +178,7 @@ theorem step (h : SetupAt σ it cell tbs off line d) (hk : Kept d d')
     · exact h.own q hq hf
     · exact not_isNone_of_isSome (h.mapped hq) hf
     · exact h.offLive q hq b hb hf
-  exact h.keep hk hag (fun _ ↦ hline) (fun b hb hn q hq hin ↦ hno q hq (hnew b hb hn q hin))
+  exact h.keep ht hk hag (fun _ ↦ hline) (fun b hb hn q hq hin ↦ hno q hq (hnew b hb hn q hin))
     fun q hq hx ↦ hno q hq (hown q hx)
 
 /-- A byte in no live block is in no byte of the dispatcher's line. -/

@@ -343,9 +343,7 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
       rw [add_add_ofNat] at hq
       exact hU.not_stk hq (hf.frame_stack (by omega))
   have huninit : ∀ d : DataMem, (∀ q, ProverX64V3Clmul.Runtime.Statics q → d.get? q = d0.dmem.get? q) →
-      PoolUninit d := fun d hd ↦ by
-    obtain ⟨s, hs, h0⟩ := hU.uninit
-    exact ⟨s, hs.of_agree fun i hi ↦ hd _ (hPw i hi), h0⟩
+      PoolUninit d := fun d hd ↦ WordAt.of_agree hU.uninit fun i hi ↦ hd _ (hPw i hi)
   have hsIt : ∀ q, ProverX64V3Clmul.Runtime.Statics q → q ≠ c.X.it := fun q hq e ↦
     hU.pub.itStatics (e ▸ hq)
   refine Eventually.bind (inl_stepU hp hU hR hsl hhs hn I.okRs I.wI I.okI h) fun s1 h1 ↦ ?_
@@ -435,7 +433,7 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
       huninit _ fun q hq ↦ hsame q (hWoff q (.inr (.inl hq)) (hsIt q hq)),
       d0, d0, hempty hn0, fun _ hq ↦ hq, fun _ _ ↦ rfl,
       ⟨hU.rt, hU.tls, fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), fun _ hb _ ↦ hb, fun _ hq ↦ .inl hq,
-        fun _ hb hnb ↦ absurd hb hnb⟩, fun _ hq ↦ hq, hsame⟩
+        fun _ hb hnb ↦ absurd hb hnb, rfl, rfl⟩, fun _ hq ↦ hq, hsame⟩
 
 end
 

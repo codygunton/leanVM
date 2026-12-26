@@ -54,7 +54,7 @@ theorem AtDoneU.setupAt (hS : SetupSite K c σ d0)
     (h : AtDoneU K k c σ line Bf Val d0 σ' lines' st) :
     SetupAt σ' c.X.it c.X.cell c.X.tbs c.X.off (lines' 0) st.data.dmem ∧
       ∀ T, TopologyAt T d0.dmem → TopologyAt T st.data.dmem := by
-  obtain ⟨m, m', -, hk0, -, ⟨-, htls, -, -, hown, hnew⟩, -, hsm⟩ := h.eff
+  obtain ⟨m, m', -, hk0, -, ⟨-, htls, -, -, hown, hnew, -⟩, -, hsm⟩ := h.eff
   -- The head's writes hold none of those bytes but `IN_TASK`.
   have hWs : ∀ q, SetupBytes c.X.it c.X.cell (scratchCell (c.X.tbs 0) c.X.off) q → q ≠ c.X.it → ¬ HeadW K c q :=
     fun q hq hi hw ↦ (headW_stk hS.fr hsl hw).elim hi fun hs ↦ (hS.stkOff q hs).1 hq
@@ -80,9 +80,10 @@ theorem AtDoneU.setupAt (hS : SetupSite K c σ d0)
       · exact hS.stkMapped q hs
     · rw [hsm q hw]
       exact hq
-  obtain ⟨hsa, hll, -, hcl⟩ := htls 0 Nat.zero_lt_one
+  obtain ⟨hsa, hll, -, hcl, ht0, hwd, hlv⟩ := htls 0 Nat.zero_lt_one
   refine ⟨{
     uninit := h.uninit
+    cell0 := hA.cell0
     noPanic := WordAt.of_agree hA.noPanic fun i hi ↦ ?_
     poolMap := fun i hi ↦ h.kept _ (hA.poolMap i hi)
     topoMap := fun i hi ↦ h.kept _ (hA.topoMap i hi)
@@ -97,7 +98,8 @@ theorem AtDoneU.setupAt (hS : SetupSite K c σ d0)
   · have hq := inRange_of_lt c.X.cell hi
     exact hag _ (.inl (.inr (.inr (.inr (.inr hq))))) fun e ↦ hL.itCell (e ▸ hq)
   · obtain rfl : i = 0 := by omega
-    refine ⟨hsa.of_sameOutside hk' hsm fun j hj _ hw ↦ ?_, hll, fun j hj hne ↦ absurd (by omega) hne, hcl⟩
+    refine ⟨hsa.of_sameOutside hk' hsm fun j hj _ hw ↦ ?_, hll, fun j hj hne ↦ absurd (by omega) hne, hcl, ht0,
+      fun q hq ↦ ⟨hk' q (hwd q hq).1, (hwd q hq).2⟩, hlv⟩
     have hq := inRange_of_lt (scratchCell (c.X.tbs 0) c.X.off) hj
     exact hWs _ (.inr hq) (fun e ↦ hL.itSc (e ▸ hq)) hw
   · by_cases hold : b ∈ σ.live

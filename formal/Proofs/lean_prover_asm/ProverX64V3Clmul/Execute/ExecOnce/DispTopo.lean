@@ -26,9 +26,9 @@ The hypotheses this file names, each open:
 
 - `EoTopoSite`: the head's facts with neither static initialized (`HeadInvT`) at `tlsC`. Producer: the
   caller's per-thread invariant with `TOPOLOGY` fresh, kept along P0 and P1 (as `EoUninitSite`).
-- `TopoInitIn`: the initializer's contract with the direction flag. Producer: `TopoInitIn.of_spec`, from
-  `TopologyInitSpec`, a contract on pinned code that no proof discharges, and `DfKept`; its held
-  correction gives it at its stops, its premise (`Rd`) and `KEYS`' bytes (`G`).
+- `TopoInitIn`: the initializer's contract, with its premise (`Rd`) and the other bytes it writes (`G`). Producer:
+  `TopoInitIn.of_spec`, from `TopologyInitSpec`.
+- `PoolSetupHead` after the initializer (`hpool`): what `POOL`'s setup asks beyond the head's facts.
 - `EoAfterTopo`: `eo_disp_uninit`'s own open hypotheses, for whatever thread count the initializer
   detects.
 -/
@@ -178,7 +178,7 @@ theorem eo_disp_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
     {X : DispPool} (hit : TlsIt X tb) {St Sp Sd Si Sw : Nat} (hSt : St + 8 ≤ c.S)
     (hSp : Sp + 8 ≤ c.S) (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S)
     {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop}
-    (htopo : TopoInitIn AtStop c.rt St Rd G) (hinit : PoolInitSpecDf c.rt Sp X.off)
+    (htopo : TopoInitIn AtStop c.rt St Rd G) (hinit : PoolInitSpecDf c.rt Sp (X.tbs 0) X.off)
     (hwake : FutexWakeSpec Sw) {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
@@ -190,19 +190,22 @@ theorem eo_disp_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
       rspOf m = (eoCtx c X).base + 8#64 → Rd σc m)
     (hBf : ∀ q, Bf q → ¬ eoK.Stk (eoCtx c X) q ∧ ¬ SharedU (eoCtx c X) line q ∧
       (st.data.dmem.get? q).isSome ∧ ¬ σc.own q)
+    (hpool : ∀ σ1 T d1, TopoHead eoK (eoCtx c X) σc line G st.data σ1 T d1 →
+      PoolSetupHead eoK (eoCtx c (withT X T)) σ1 line d1)
     (hafter : EoAfterTopo k c X σc line G ((hs.length + 1023) / 1024) Sd Si Bf Val PreD PreI st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ σ1 T d1,
       TopoHead eoK (eoCtx c X) σc line G st.data σ1 T d1 ∧
       ((∃ σ' lines', AtDoneU eoK k (eoCtx c (withT X T)) σ1 line Bf Val d1 σ' lines' st') ∨
-        ∃ σ2 p wp tbs d2, SetupHead eoK (eoCtx c (withT X T)) σ1 line d1 σ2 p wp tbs d2 ∧
-          ∃ σ' lines', AtDoneK eoK k (initCtx (eoCtx c (withT X T)) p wp tbs) σ2 (initLines line) Bf
+        ∃ σ2 p wp d2, SetupHead eoK (eoCtx c (withT X T)) σ1 line d1 σ2 p wp d2 ∧
+          ∃ σ' lines', AtDoneK eoK k (initCtx (eoCtx c (withT X T)) p wp σ2.tls) σ2 (initLines line) Bf
             Val d2 σ' lines' st')) st := by
   refine Eventually.bind (eo_topo hp he2 hit hSt htopo hA hT hRd) fun s1 h1 => ?_
   rcases h1 with h1 | ⟨σ1, T, d1, hH, h1⟩
   · exact .done _ (.inl h1)
   obtain ⟨hdrain, htr, hpreI, hempty⟩ := hafter σ1 T d1 hH
   refine (eo_disp_ends hp he2 (X := withT X T) hit hSp hSd hSi hSw hinit hwake hA hH.regs hH.df
-    (fun i hi => eo_topo56 hT hH hi) hH.inv (fun q hq => ?_) hdrain htr hpreI hempty h1).mono
+    (fun i hi => eo_topo56 hT hH hi) hH.inv
+    (hpool σ1 T d1 hH) (fun q hq => ?_) hdrain htr hpreI hempty h1).mono
     fun _ h => h.imp_right fun h => ⟨σ1, T, d1, hH, h⟩
   obtain ⟨h2, h3, h4, h5⟩ := hBf q hq
   exact ⟨h2, h3, hH.kept q h4, fun ho => (hH.own q ho).elim h5 (not_isNone_of_isSome h4)⟩

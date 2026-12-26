@@ -15,10 +15,9 @@ runs that path to the ends of `head_stepU`, the path with `TOPOLOGY` initialized
 
 - `TopoInitIn`: the initializer's contract as this path uses it. It is a hypothesis; nothing here
   proves the pinned initializer. It has the stops `Stp`, a caller's premise `Rd` on the entry state and
-  other bytes `G` the call may write as parameters, so that it covers the contract as stated
-  (`TopologyInitSpec`, `TopoInitIn.of_spec`) and its held correction, which also asks for the fresh
-  or complete `Once` word and `RandomState`'s `KEYS` (in `Rd`), writes `KEYS` (in `G`) and may stop.
-  The direction flag is clear after it: from `DfKept`, or a clause of the held correction;
+  other bytes `G` the call may write as parameters. `TopoInitIn.of_spec` gives it from `TopologyInitSpec`,
+  for an `Rd` with what that contract asks beyond the head's facts (`TopoSetupIn`: the fresh or complete `Once`
+  word, std's statics, the image's constants) and a `G` with the statics it writes besides `TOPOLOGY` (`topoStatics`);
 - `HeadInvT`: the head's facts with neither static initialized;
 - `HeadInvT.headInvU_of_topo`: `HeadInvU` after the call, with the `T` threads it detected (`topoCtx`);
 - `cold_call`: a call on a slow path, back to the main path;
@@ -64,7 +63,8 @@ bytes `G` among those it may write. -/
 def TopoInitPost (rt : Runtime) (S : Nat) (G : BitVec 64 → Prop) (σ : RtState) (m m' : MachineData)
     (σ' : RtState) (T : Nat) : Prop :=
   RtPost rt S σ σ' (fun q ↦ InRange (addrOf topologyLabel) topoSize q ∨ G q) m m' ∧ NoGift σ σ' m ∧
-    KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m'
+    KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ T < 2 ^ 64 ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧
+    StdUsable (σ.tls 0) m'.dmem ∧ RandomStatics m'.dmem
 
 end
 
@@ -136,7 +136,7 @@ def topoCtx (c : DispCtx) (T : Nat) : DispCtx := { c with X := { c.X with T := T
 dispatcher's lines `line` there: the registers and the flag `d0`'s; `HeadInvU` for the `T` threads
 detected; data memory kept; memory changed only at the head's walk's frame bytes, the callees' stack,
 `TOPOLOGY`'s `24` bytes, `G`, the runtime's memory and unmapped bytes; the runtime owns nothing new but
-unmapped bytes and keeps its live blocks; the hole left alone. -/
+unmapped bytes and keeps its live blocks; the hole left alone. `post` is the call's whole postcondition. -/
 structure TopoHead [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
     (G : BitVec 64 → Prop) (d0 : MachineData) (σ' : RtState) (T : Nat) (d1 : MachineData) : Prop where
   regs : d1.regs = d0.regs
@@ -148,6 +148,8 @@ structure TopoHead [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (
   own : ∀ q, σ'.own q → σ.own q ∨ (d0.dmem.get? q).isNone
   live : KeepsLive σ σ'
   hole : HoleKept d0 d1
+  post : ∃ S m m', Kept d0.dmem m.dmem ∧ SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it) ∧
+    TopoInitPost c.rt S G σ m m' σ' T ∧ ∀ q, q ≠ c.X.it → d1.dmem.get? q = m'.dmem.get? q
 
 /-! ## The walks' checks -/
 
@@ -199,17 +201,38 @@ public section
 theorem noWrap_le {a : BitVec 64} {n n' : Nat} (h : NoWrap a n) (hn : n' ≤ n) : NoWrap a n' :=
   Nat.le_trans (Nat.add_le_add_left hn _) h
 
-/-- **The contract as stated gives the slow path's**, in a host whose every step keeps the direction
-flag: no stop, no premise, no other byte written. -/
-theorem TopoInitIn.of_spec [Host] (hdk : DfKept) {rt : Runtime} {S : Nat} (h : TopologyInitSpec rt S)
-    (Stp : MachineState → Prop) (Rd : RtState → MachineData → Prop) (G : BitVec 64 → Prop) :
-    TopoInitIn Stp rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, _⟩ ↦
-  (Eventually.dfKept hdk (h σ m ⟨h1, h2, h3, h4, h5⟩)).mono fun _ h' ↦ by
-    obtain ⟨⟨hpc, hsp, σ', T, ⟨hsv, hinv, hla, hso, hown, hgot⟩, hng, hkl, htopo, hhole⟩, hdf'⟩ := h'
-    refine .inl ⟨hpc, hsp, ⟨σ', T, ⟨hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq ?_,
-      fun q hq ↦ ?_, hgot⟩, hng, hkl, htopo, hhole⟩, hdf'.trans hdf⟩
-    · exact hx.imp_right fun hx ↦ hx.imp_right fun hx ↦ hx.imp_left .inl
-    · exact (hown q hq).imp_right fun hx ↦ hx.imp_right .inl
+/-- **What `TOPOLOGY`'s setup asks of its entry `m` beyond `TopoInitPre`**: `TopologyInitSpec`'s clauses on the loaded image and on
+std's statics, with `S` bytes of stack, the runtime at `σ` and the dispatcher's block of thread-local storage at `tb`. -/
+structure TopoSetupIn [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop where
+  tls0 : σ.tls 0 = tb
+  off : ∀ p, InRange (addrOf topologyLabel) topoSize p → ¬ σ.own p ∧ ∀ r ∈ hrkReads, ¬ InRange r.1 r.2 p
+  once : WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T m.dmem
+  statics : StaticsReady S σ (topoStatics (σ.tls 0))
+    (fun p ↦ InRange (addrOf topologyLabel) topoSize p ∨ ∃ r ∈ hrkReads, InRange r.1 r.2 p) m
+  kept : StaticsReady S σ (topoKeptStatics (σ.tls 0))
+    (fun p ↦ InRange (addrOf topologyLabel) topoSize p ∨ InStatics (topoStatics (σ.tls 0)) p) m
+  std : StdUsable (σ.tls 0) m.dmem
+  vtable : OnceVtable S σ topoOnceVtableLabel topoOnceClosureLabel (addrOf topologyLabel + 16#64) m
+  random : RandomInit S σ m
+  image : TopoImage S σ (σ.tls 0) m
+  errno : OnceErrnoSlot S m
+  errnoTopo : Apart (addrOf topologyLabel) topoSize (gotAddr "__errno_location") 8
+
+/-- **`TopologyInitSpec` gives the slow path's contract**, in a host whose every step keeps the direction flag, for a
+premise `Rd` that gives what it asks (`TopoSetupIn`) and bytes `G` that hold the statics it writes besides `TOPOLOGY`. -/
+theorem TopoInitIn.of_spec [Host] (hdk : DfKept) {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb)
+    {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop} (hRd : ∀ σ m, Rd σ m → TopoSetupIn S σ tb m)
+    (hG : ∀ q, InStatics (topoStatics tb) q → G q) :
+    TopoInitIn AtStop rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
+  have hI := hRd σ m hR
+  have hw : ∀ q, (InRange (addrOf topologyLabel) 24 q ∨ InStatics (topoStatics (σ.tls 0)) q) →
+      InRange (addrOf topologyLabel) topoSize q ∨ G q := fun q hq ↦ hq.imp_right fun hq ↦ hG q (hI.tls0 ▸ hq)
+  refine (Eventually.dfKept hdk (h σ m ⟨h1, hI.tls0, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics,
+    hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno, hI.errnoTopo, hdf, hal⟩)).mono fun _ h' ↦ h'.1.imp_left ?_
+  rintro ⟨hpc, hsp, σ', T, ⟨hsv, hinv, hla, hso, hown, hgot⟩, hpost⟩
+  exact ⟨hpc, hsp, ⟨σ', T, ⟨hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq (hx.imp_right fun hx ↦
+      hx.imp_right fun hx ↦ hx.imp_left (hw q)),
+    fun q hq ↦ (hown q hq).imp_right fun hx ↦ hx.imp_right (hw q), hgot⟩, hpost⟩, h'.2.trans hdf⟩
 
 /-! ## The call on the slow path -/
 
@@ -363,7 +386,7 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
     (hpost : TopoInitPost c.rt S G σ m m' σ' T) (hit : d1.dmem.get? c.X.it = some 0)
     (hd : ∀ q, q ≠ c.X.it → d1.dmem.get? q = m'.dmem.get? q) :
     HeadInvU K (topoCtx c T) σ' line d1 := by
-  obtain ⟨hrtp, hng, hkl, htopo, -⟩ := hpost
+  obtain ⟨hrtp, hng, hkl, htopo, -, -, hnew, -⟩ := hpost
   have hf := hT.fr
   have hs2 := hrtp.2.2.2.1
   have hitT : ¬ InRange (addrOf topologyLabel) topoBytes c.X.it := fun h ↦ hT.itStatics (.inl h)
@@ -456,23 +479,34 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
   · -- the dispatcher's scratch
     intro i hi
     obtain rfl : i = 0 := by omega
-    obtain ⟨hsa, hll, -, hcl⟩ := hT0
+    obtain ⟨hsa, hll, -, hcl, ht0, hwd, hlv⟩ := hT0
     refine ⟨hsa.of_sameOutside hkd (R := fun q ↦ d1.dmem.get? q ≠ d0.dmem.get? q)
       (fun q hq ↦ Classical.not_not.mp hq) fun j hj _ ↦ ?_, fun h ↦ hkl _ (hll h),
-      fun j hj hne ↦ absurd (by omega) hne, fun q hq ↦ ⟨?_, (hcl q hq).2⟩⟩
+      fun j hj hne ↦ absurd (by omega) hne, fun q hq ↦ ⟨?_, (hcl q hq).2⟩,
+      (congrFun hrtp.2.2.2.2.2.2.1 0).trans ht0,
+      fun q hq ↦ ⟨hkd q (hwd q hq).1, ownN q (hwd q hq).1 (hwd q hq).2.1, (hwd q hq).2.2⟩, fun q hq b hb hin ↦ ?_⟩
     · have hin := inRange_of_lt (scratchCell (c.X.tbs 0) c.X.off) hj
       exact not_not_intro (keep _ (hcm j hj) (hcl _ hin).1 (hT.scr _ hin).1
         (fun h ↦ (hT.topoOff _ h).2.2.2.2.2.1 hin) (hT.scr _ hin).2)
     · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
       exact ownN _ (hcm j hj) (hcl _ hq).1
+    · -- a new live block came from the runtime
+      by_cases hb0 : b ∈ σ.live
+      · exact hlv q hq b hb0 hin
+      · have hmo : (d0.dmem.get? q).isSome ∧ ¬ σ.own q := by
+          rcases hq with hq | hq
+          · refine ⟨?_, (hcl q hq).1⟩
+            obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+            exact hcm j hj
+          · exact ⟨(hwd q hq).1, (hwd q hq).2.1⟩
+        exact (hnew b hb hb0 q hin).elim hmo.2 (not_isNone_of_isSome (hkm q hmo.1))
   · -- the vtable's slot
     obtain ⟨h1, h2, h3⟩ := hT.vt.2 i hi
     exact keep _ (hT.vt.1.1.1 i hi) h3 h1 (fun h ↦ (hT.topoOff _ h).2.2.2.2.2.2 i hi rfl)
       fun e ↦ h2 (e ▸ sharedU_it)
   · -- `POOL`'s `Once` word
-    obtain ⟨s, hw, h0⟩ := hT.uninit
-    refine ⟨s, hw.of_agree fun i hi ↦ ?_, h0⟩
-    rw [add_add_ofNat]
+    refine WordAt.of_agree hT.uninit fun i hi ↦ ?_
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
     have h16 : InRange (addrOf poolLabel) 16 (addrOf poolLabel + BitVec.ofNat 64 (8 + i)) :=
       inRange_of_lt _ (by omega)
     exact keepS _ (hP12 _ (inRange_of_lt _ (by unfold poolStaticBytes; omega)))
@@ -485,6 +519,11 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
       fun e ↦ hT.itStatics (e ▸ .inr (.inr hin))
 
 end HeadInvT
+
+/-- **The count of threads is a word**: the initializer's postcondition states it. `POOL`'s setup asks for it. -/
+theorem TopoHead.lt {σ' : RtState} {T : Nat} {d1 : MachineData} (h : TopoHead K c σ line G d0 σ' T d1) : T < 2 ^ 64 :=
+  have ⟨_, _, _, _, _, h, _⟩ := h.post
+  h.2.2.2.2.1
 
 /-- **A frame byte off the head's walk's writes** is the head's after the initializer. -/
 theorem TopoHead.frame (hT : HeadInvT K c σ line G d0) {σ' : RtState} {T : Nat} {d1 : MachineData}
@@ -665,7 +704,7 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
     · rw [hd1 q hi]; exact hpost.1.1.2 q (hkm q hq)
   have hHead : TopoHead K c σ line G st.data σ' T { st.data with dmem := dd } := by
     refine ⟨rfl, rfl, hInv, hkd, fun q hq ↦ ?_, fun q hq ↦ (hpost.2.1 q hq).imp_right (hnoneO q),
-      hpost.2.2.1, fun q hqh hn ↦ ?_⟩
+      hpost.2.2.1, fun q hqh hn ↦ ?_, ⟨S, m, m', hkm, hsm, hpost, hd1⟩⟩
     · by_cases hi : q = c.X.it
       · subst hi
         exact hd0.trans (by
@@ -692,7 +731,7 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
         hx.elim (fun hx ↦ not_isNone_of_isSome (hT.stkMapped q hx) hn) hi
       show (dd.get? q).isNone
       rw [hd1 q hi]
-      exact hpost.2.2.2.2 q hqh (by rw [hsm q hnk]; exact hn)
+      exact hpost.2.2.2.2.2.1 q hqh (by rw [hsm q hnk]; exact hn)
   -- Memory since the head's data after the call.
   have hKU : ∀ d : DataMem, (∀ q, d.get? q = m'.dmem.get? q) →
       KeepU K (topoCtx c T) { st.data with dmem := dd } d := fun d hd ↦ by
