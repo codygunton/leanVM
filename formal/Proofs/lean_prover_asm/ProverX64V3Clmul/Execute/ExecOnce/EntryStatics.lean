@@ -27,8 +27,8 @@ stated, and none is a change of the trusted statement:
 - `near`: `ImageData`'s `.rel32` word is the offset truncated to 32 bits, and no premise bounds the distance
   of the code from the jump tables. `RelroNear` holds on every accepted layout below `2^31`
   (`relroNear_of_layout`, `EntryLink.lean`);
-- `tlsWord`: `IN_TASK`'s `tls_index`'s offset word is the loader's, not part of `ImageData`: `LoaderTls`'s first
-  clause with `AllPlaced`, once the end statements take `LoaderTls`;
+- `tlsWord`: `IN_TASK`'s `tls_index`'s offset word is the loader's, not part of `ImageData`: the end
+  statements' `LoaderTls` (`LoaderTls.index_at`, `ProverAsm/LoaderTlsWord.lean`);
 - `tlsStatics`: `ImageSectionsApart` does not name the `tls_index` words. On a linked ELF the linker has removed
   them, so DecoderExt piece 5 (lane A), which gives them an address in the model (the phantom windows), owes it.
 -/

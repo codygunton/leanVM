@@ -234,7 +234,7 @@ with `S` bytes of stack and the runtime at `σ'`. OPEN, each a fact of the link 
 - `placed`: `relroPlaced_of_layout`, for a layout that passes `relroPlaceOk` too. The four messages' alignment and the
   path error's address other than `0` come from it;
 - `tlsStatics`: `TlsOffStatics` (`EntryStatics.lean`), lane A;
-- `tlsWord`: `LoaderTls`, held, not in the end statements;
+- `tlsWord`: from the end statements' `LoaderTls` (`LoaderTls.index_at`, `ProverAsm/LoaderTlsWord.lean`);
 - `got`: the loader's binding. No producer today: `RtPre` states it of `runtimeSyms` only, and eleven of
   `setupGotSyms` are not in that list. `setupGot_of_slots` gives it once they are. -/
 structure SetupOpen [Kraken.Labels] (S : Nat) (σ' : RtState) (m' : MachineData) (M : BitVec 64 → Prop) : Prop where
@@ -656,7 +656,7 @@ theorem randomInit_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R b
   exact ⟨hR, w6, w5, g, hrkWrites_apart hsafe.2, a, p, hrkImage_of_entry hE hI hC hO hsp⟩
 
 /-- **`SPAWN_HOOKS`' `tls_index` at the entry of `POOL`'s setup**, at a state `m'` of the call: its place from the
-image's (`ImageApart`), its offset word (`hw`) from the loader (`LoaderTls.spawnHooks`, held). -/
+image's (`ImageApart`), its offset word (`hw`) from the loader (`LoaderTls.index_at`). -/
 theorem spawnHooksIndex_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hC : InCall σ m stackSize unit R buf cap S σ' m') (hT : TlsOffStatics)
     (hw : WordAt m'.dmem (addrOf spawnHooksTlsIndexLabel + 8#64) 8 0) : SpawnHooksIndex S σ' tb m' := by

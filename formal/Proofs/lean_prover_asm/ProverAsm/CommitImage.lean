@@ -22,8 +22,8 @@ The entries' premise `EntryImg` gives the pairs of a read-only and a relocated t
 `IN_TASK`'s byte (the statics' memory holds no byte of the image, `StaticsMemSafe`), and where a `tls_index` lies
 (`ImageSafe`). It does not give the rest, `CommitRoOpen`, a hypothesis here:
 
-- `word`: the offset words are the loader's, `LoaderTls`'s first clause once the end statements take it
-  (`ProverAsm/LoaderTlsWord.lean` on the line that has it);
+- `word`: the offset words are the loader's, from the end statements' `LoaderTls`
+  (`LoaderTls.index_at`, `ProverAsm/LoaderTlsWord.lean`);
 - `relro`, `rc`: `ImageSectionsApart` says nothing of two relocated tables or of two read-only ones. They hold on
   every layout that passes `structuralOk` (`relroApart_of_layout`, `rcOffTables_of_layout`, `CommitLink.lean`);
 - `tlsTables`, `tlsTls`: nor of a `tls_index`. A linked ELF has none (the linker relaxes the accesses), so its place
