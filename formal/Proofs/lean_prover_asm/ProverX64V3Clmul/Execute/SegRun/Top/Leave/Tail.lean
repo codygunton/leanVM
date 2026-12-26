@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Next
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Blocks
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Model
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Counts
+public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Fp
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Ret
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Prep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Site
@@ -239,7 +240,8 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     exact
       { site := .inr rfl
         base := ⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso hsub D3 hT.base.saved, hs3⟩
-        pre := pre_of hpre hL hs3 hoff ⟨o1, hgo, o2, hra, o3, o4⟩ (List.pairwise_append.mp hdj3.2).1
+        pre := pre_of hpre hL hs3 hoff ⟨o1, hgo, o2, hra, dispatch_fp hP.prep hd, o3, o4⟩
+          (List.pairwise_append.mp hdj3.2).1
         off := hoff
         slots := ⟨it, slots_along hL hso hsub D3 hsl⟩
         cont := fun r hr' ↦ hP.cont r (Loops.cont hP.walk (body_of_ready hP.prep (d := some w)
