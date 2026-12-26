@@ -92,14 +92,14 @@ def W (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64
 /-- **The threads' own bytes** (`WorkerMem`, of a runtime state with the records `thr`): the records of the workers that have
 started, each worker's `WORKER_ID`, and with two threads what a worker's start writes and the GOT slots of its code. -/
 def Work (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
-  WorkerMem ⟨fun _ ↦ False, [], X.tbs, X.thr⟩ X.wp X.T X.tbs d q
+  WorkerMem ⟨fun _ ↦ False, [], X.tbs, X.thr, fun _ ↦ 0⟩ X.wp X.T X.tbs d q
 
 /-- **The bytes that the pool's threads may write at any time in a dispatch**: the pool's memory, the records of the workers
 that have started, and what a worker's start writes. -/
 def Bar (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
   PoolMem X.p X.wp X.T d q ∨
     (∃ i < X.T, 2 ≤ X.T ∧ 0 < i ∧ WordAt d (onceAddr X.wp i) 4 0 ∧ InRange (threadOf d X.wp i) threadBytes q) ∨
-    (2 ≤ X.T ∧ StartMem ⟨fun _ ↦ False, [], X.tbs, X.thr⟩ X.T X.tbs q)
+    (2 ≤ X.T ∧ StartMem ⟨fun _ ↦ False, [], X.tbs, X.thr, fun _ ↦ 0⟩ X.T X.tbs q)
 
 /-- **The dispatch's shared bytes**: what it writes (`W`), the statics, `WORKER_ID`, the
 `tls_index`, the workers' `SCRATCH` cells, the vtable's `call` slot and the trampoline's constant. -/
