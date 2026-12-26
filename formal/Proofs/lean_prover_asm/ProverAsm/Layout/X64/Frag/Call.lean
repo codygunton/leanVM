@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.Hole
 public import ProverAsm.Layout.X64.Frag.Walks
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Bus.X64.LayoutOf.Image
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Layout.X64.Frag.Walks
 
 /-!
@@ -251,7 +252,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
-    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, hhk1.trans hhk2, hdf2, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
+    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, hhk1.trans hhk2, hdf2, σ', bs, hpost.rtAt, hkl,
       fun p hp => ?_, fun b hb => ?_, hin⟩
     · show UnOp.apply .ctz .W64 (env.load 1 0 8) = _
       rw [hprog, hctz]

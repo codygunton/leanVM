@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.PlaceValue.Facts
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.Ranges
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `place_value` (x86-64): the tail call of `free`
@@ -166,7 +167,7 @@ theorem RtNow.free2 {σ' σ'' : RtState} {q1 q : BitVec 64 × Nat} {d1 d2 : Mach
     rw [hlive, hrt.live, List.cons_append, List.cons_append,
       List.erase_cons_tail (by simpa using hne), List.erase_cons_head, List.cons_append,
       List.nil_append]
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_,
+  refine ⟨hpost.rtAt, fun p hp => ?_, hl, fun b hb => ?_,
     hrt.hole.trans hhk⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h

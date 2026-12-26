@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Cut
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StepsB
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Frees
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `segments::run`'s tail (x86-64): its run
@@ -261,7 +262,7 @@ theorem TRun.ret (D : TRun c σ X me ds σ' m)
   have hF2 : Frame c.rt σ' σ2 (fun p ↦ c.callStk p ∨ X p) (InRegions ds2) (c.virt m1.dmem)
       (c.virt m2.dmem) := by
     refine ⟨hpost.1.2, hpost.2.1, hpost.2.2.1, fun p hp ↦ hpost.2.2.2.1 p fun h ↦ hp ?_, hgift,
-      hpost.2.2.2.2.2⟩
+      hpost.got⟩
     rcases h with h | h | h | h
     · exact .inl h
     · exact .inr (.inl (.inl (c.callStk_of_scratch hr h)))

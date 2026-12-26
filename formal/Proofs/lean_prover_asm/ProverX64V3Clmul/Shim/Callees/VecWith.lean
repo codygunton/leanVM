@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.IsaOp
 public import Bridge.ProverX64V3Clmul.Code.Prove.IsaRHint
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecVec
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecWithU32
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverX64V3Clmul.Shim.Callees.Frame
 public meta import ProverAsm.Runtime.X64.GrowOneCopies
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.IsaOp
@@ -434,7 +435,7 @@ theorem entry_step (hp : Placed code k)
       have he16 : (entry.envAt k (g0 48 m0) m0).base 0 + BitVec.ofNat 64 16 =
           reg st1.data .rdi + 8#64 := by
         rw [hbase0, hrdi]; bv_omega
-      have hrt : RtAt rt σ0 m0 [] σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2, fun a ha ↦ by
+      have hrt : RtAt rt σ0 m0 [] σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, hrp.got, fun a ha ↦ by
         rcases hown a ha with h | h | ⟨r, hr, -⟩
         · exact .inl h
         · exact .inr (.inl (unm_of_kept hk1 h))

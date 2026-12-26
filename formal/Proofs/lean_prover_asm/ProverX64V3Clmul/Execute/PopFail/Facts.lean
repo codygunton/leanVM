@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.FormatOf
 public import ProverX64V3Clmul.Execute.ErrNew.Kit
 import ProverX64V3Clmul.Execute.Pop
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Stream::pop`'s failing paths (x86-64): what the cuts know, and the steps they share
@@ -344,7 +345,7 @@ theorem fmt_call (he : Entry rt S σ0 m0) (hS : Sr + fsz ≤ S) (hfmt : FormatIn
       · exact .inl h
       · exact .inr (.inl (unm_of_kept hk1 h))
       · exact absurd hp (hno p h)
-    refine ⟨hdf2, hh1.trans hhk, σ1, eb, cap, ptr.toNat, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown⟩, w0, ?_,
+    refine ⟨hdf2, hh1.trans hhk, σ1, eb, cap, ptr.toNat, ⟨hpost.rtAt, hown⟩, w0, ?_,
       h63, ?_, fun b ↦ ?_, fun b hb ↦ ?_⟩
     · rw [← fr_add]
       exact w8

@@ -6,6 +6,7 @@ public import ProverAsm.Commit.X64.Keep.Hashed
 public import ProverAsm.Commit.X64.Absorb.AExit
 public import ProverAsm.Commit.X64.Keep.CompleteRep
 public import ProverAsm.Contract.Commit.MerkleComposes
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # From `absorb`'s return to the Merkle sink's postcondition
@@ -605,7 +606,7 @@ theorem merkle_post_of_ret
       · exact absurd hi (Nat.not_lt_zero _)
     · exact hin
   refine ⟨by rw [hpc, Sink.retOf_tail ht], by rw [hrsp, hrsp1], ⟨σ', ⟨d, ?_, fun q hq ↦ (hdo q hq).symm⟩,
-    ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl, fun b hb ↦ ?_, fun q hq ↦ ?_, fun b hb hnb q hq ↦ ?_,
+    hpost.rtAt, hkl, fun b hb ↦ ?_, fun q hq ↦ ?_, fun b hb hnb q hq ↦ ?_,
     fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf,
     fun q hq hn ↦ hhk q hq (hd1 ▸ hn)⟩
   · -- the memory the sink leaves and the model's represent one configuration

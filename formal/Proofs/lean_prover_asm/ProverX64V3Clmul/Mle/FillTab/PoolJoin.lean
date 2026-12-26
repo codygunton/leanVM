@@ -157,7 +157,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     (fun ⟨hsc, _⟩ ↦ ⟨(hmid.stack hpre (hsr hsc)).2.1, (hmid.stack hpre (hsr hsc)).2.2.2⟩)
     fun hpo ↦ hdisp.own_W (.inl ⟨hT, hpo.poolMem.2⟩)
   have hrt1 : RtAt rt σc M1 :=
-    RtAt.of_same (d := dz) ⟨hmid.frame.2.1, hmid.frame.2.2.1, hmid.frame.2.2.2.2.2⟩ hkd1 hsoz
+    RtAt.of_same (d := dz) hmid.frame.rtAt hkd1 hsoz
       (fun q hq ↦ hq.elim (fun hb ↦ (hPBown q hb).1) fun he ↦ he ▸ (hdisp.own _ hitS).1)
       fun l hl i hi hq ↦ hq.elim (fun hb ↦ (hPBown _ hb).2 l hl i hi (inRange_self _))
         fun he ↦ hdisp.pub.itGot l hl i hi (by rw [← he]; exact inRange_self _)

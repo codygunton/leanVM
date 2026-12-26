@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps0
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `execute_once` (x86-64): `cmp`'s step, the call of `format_inner`
@@ -184,7 +185,7 @@ theorem RtNow.fresh {f : Fr} (he : f.Ok) {σ' σ'' : RtState} {bl : List Region}
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact absurd hq (hG q h)
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => ?_, fun b hb => ?_,
+  refine ⟨hpost.rtAt, hown, fun b => ?_, fun b hb => ?_,
     hrt.hole.trans hh⟩
   · rw [hls b, hrt.live b, List.mem_append]
     constructor

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueAlloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopCopy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `AtInstance::value`'s dispatch: the accumulators' buffer (x86-64)
@@ -209,7 +210,7 @@ private theorem frame_noGift {S : Nat} (h : RtPost rt S σ σ' G m m') (hn : NoG
       · exact .inr (.inl (.inl h'))
       · exact .inr (.inl (.inr h'))
       · exact .inr (.inr (.inr h'))),
-    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.2.2.2.2.2⟩
+    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got⟩
 
 end
 

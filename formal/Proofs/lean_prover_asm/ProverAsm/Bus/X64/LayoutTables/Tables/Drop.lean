@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.DFacts
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `tables`' drops before `h343`: one `drop_glue::<[Form]>`
@@ -43,7 +44,7 @@ omit [Host] in
 theorem RtPost.mono [Kraken.Labels] {σ σ' : RtState} {G G' : BitVec 64 → Prop} {d1 d2 : MachineData}
     (h : RtPost rt Sr σ σ' G d1 d2) (hG : ∀ a, G a → G' a) : RtPost rt Sr σ σ' G' d1 d2 :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h' => h'.imp_right (Or.imp_right (Or.imp_left (hG a))),
-    fun a h' => (h.2.2.2.2.1 a h').imp_right (Or.imp_right (hG a)), h.2.2.2.2.2⟩
+    fun a h' => (h.2.2.2.2.1 a h').imp_right (Or.imp_right (hG a)), h.got⟩
 
 /-- **What a call that frees the blocks `F` may write** (its memory, its scratch stack, `F`, what was not data
 memory), entered at the frame's base: no byte of the caller's and none of the new live blocks `K`, apart from
@@ -84,7 +85,7 @@ theorem post_split {σ σ' : RtState} {d1 d2 : MachineData} {F K : List (BitVec 
     (hnb : ∀ x ∈ F ++ K, NewBlk σ0 m0 σ d1 x.1 x.2) (hFK : ∀ x ∈ F, ∀ y ∈ K, Apart x.1 x.2 y.1 y.2) :
     RtOk rt σ0 m0 σ' d2 ∧ ∀ x ∈ K, NewBlk σ0 m0 σ' d2 x.1 x.2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
-  refine ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩, fun x hx => ?_⟩
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh⟩, fun x hx => ?_⟩
   · rcases hpost.2.2.2.2.1 a h with h | h | ⟨x, hx, hxa⟩
     · exact hrt.2 a h
     · exact .inr (unm_of_kept hk0 h)

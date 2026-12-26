@@ -6,6 +6,7 @@ public import ProverAsm.Runtime.X64.CallR
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 public import ProverAsm.Runtime.Word
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `finish_grow` of `pcs`, for the alignment `64`, by its cuts
@@ -1034,7 +1035,7 @@ theorem posix_call {iB rB : Nat} {regsB : List (Reg64 × Sym)} {wordsB : List Wr
     · exact hng
     · exact fun a ha => (h.2.2.2.2.1 a ha).imp_right fun h => h.resolve_right id
   have hrt1 : RtAt rt σ0 size m0 σ1 st2.data :=
-    ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
+    ⟨hpost.2.1, hpost.2.2.1, hpost.got,
       fun a ha => (hgift a ha).imp_right fun h => .inl (unm_of_kept hk1 h)⟩
   have hg30 : gC [] [(.rax, 30)] [(0, 16, 31)] (A.envAt k g st.data) st2.data 30 =
       reg st2.data .rax := rfl
@@ -1662,7 +1663,7 @@ theorem pC_walk (hp : Placed code k) (hin : CallIn C fgSyms σ0 S (fgBlocks size
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
       (h.elim id False.elim)),
-    hdf2, hb, (holeKept_ent hh hso1 hW1).trans hhk, σ2, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
+    hdf2, hb, (holeKept_ent hh hso1 hW1).trans hhk, σ2, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩,
     ⟨hq0, hal, ⟨fun j hj => hpost.1.2 _ (hm.kept_ro hA.wf _ (hH.1 j hj)), hH.2.1, fun j hj =>
       ⟨(hH.2.2 j hj).1, fun ho => ?_, (hH.2.2 j hj).2.2⟩⟩, ?_⟩, fun j hj => ?_⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h

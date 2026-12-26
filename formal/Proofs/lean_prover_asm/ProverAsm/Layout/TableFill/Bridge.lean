@@ -4,6 +4,7 @@ public import ProverAsm.Layout.TableFill.Head
 public import ProverAsm.Layout.TableFill.Drain
 public import ProverAsm.Layout.TableFill.End
 public import ProverX64V3Clmul.Runtime.DispKit.Spec
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Table::fill`'s dispatch from the kit's
@@ -41,7 +42,7 @@ theorem headMem_of {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     unfold scratch
     exact inRange_sub h h1 (by rw [rsp_sub h0]; rw [rsp_sub h0] at h1; omega)
   refine ⟨σ', hA.kept, fun p hs hf ho hm ↦ hA.frame p ?_,
-    ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hlive, fun p hp ↦ ?_⟩
+    hpost.rtAt, hlive, fun p hp ↦ ?_⟩
   · rintro (h | h | h | h)
     · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
       rcases hsh.dirty q hq with rfl | rfl

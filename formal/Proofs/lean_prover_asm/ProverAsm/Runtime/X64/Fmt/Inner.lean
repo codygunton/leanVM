@@ -6,6 +6,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
 public import ProverAsm.Runtime.X64.Fmt.Write
 import ProverAsm.Runtime.Word
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `alloc::fmt::format::format_inner` returns a new `String` of the template's text
@@ -641,7 +642,7 @@ private theorem stepM {tr : Steps} [Takes rt tr]
       show Bf rt σ0 m0 σ1 ⟨(g 22).toNat, reg d2 .rax, []⟩ d2
       exact
         { df := hdf2
-          rt := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp ↦ (hpost.2.2.2.2.1 p hp).imp_right fun h ↦
+          rt := ⟨hpost.rtAt, fun p hp ↦ (hpost.2.2.2.2.1 p hp).imp_right fun h ↦
             h.imp_left (unm_of_kept hk1)⟩
           hole := hs1.hole.trans hhk
           live := by

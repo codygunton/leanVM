@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Contract
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `powers`' call, as a runtime `Frame`
@@ -149,7 +150,7 @@ theorem powers_frame {S : Nat} {x : ProverAsm.FieldE.F192} (hpre : PowersPre rt 
       · exact h
     have f3 : Frame rt σ2 σ2 (fun p ↦ InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame p ∨
         InRange (reg m .rdi) 24 p ∨ InRange buf (24 * n) p) (fun _ ↦ False) m2 m' :=
-      Frame.of_same ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ hk2 hso2
+      Frame.of_same hpost.rtAt hk2 hso2
         (fun p hp ↦ by
           rcases hp with hp | hp | hp
           · exact hown2 p (hfr_map p hp) (hfr_own p hp)

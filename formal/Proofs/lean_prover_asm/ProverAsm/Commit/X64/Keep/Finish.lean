@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Tail
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `commit_keeping`'s `finish` (`cC`, `cC2` to `cX`, `cX2`)
@@ -399,7 +400,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   have hfoot : SameOutside s1.data.dmem st2.data.dmem (fun a => InRange (frameAt m0 240) 40 a ∨
       FinW Sf σ s1.data (builderRegions (frameAt m0 1344) np up ups fp stB).tail a) := fun a ha => by
     by_cases hg : GotB a
-    · exact got_same hrt1.1.2.2 hpost.2.2.2.2.2 hg
+    · exact got_same hrt1.1.2.2 hpost.got hg
     · refine hpost.2.2.2.1 a fun hx => ha ?_
       rcases hx with ho | hs | (ht | hr) | hu
       · exact .inr ⟨hg, .inl ho⟩

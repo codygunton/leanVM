@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Step
 public import ProverAsm.Bus.X64.LayoutTables.Term.Call
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `spec_extend`: `clone_subtree`
@@ -83,7 +84,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     · exact Counted.Buf.block_pos (by decide) x hx
     · obtain ⟨t, -, ht⟩ := List.mem_flatMap.mp hx
       exact Counted.formBlocks_pos x ht
-  refine ⟨⟨σ', ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ho =>
+  refine ⟨⟨σ', ⟨hpost.rtAt, fun a ho =>
       (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu), hrt.hole.trans hh⟩,
     hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, ?_, ?_, ?_,
     fun p hp ho => (hown p ho).elim (hno p hp) fun hu => ?_⟩, hkeep⟩

@@ -6,6 +6,7 @@ public meta import ProverAsm.Runtime.X64.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `do_reserve_and_handle` of `keccak_gkr`, by its cuts
@@ -303,7 +304,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, hhk2,
       by omega, hq, hal 3 (by decide) hFg.2.2.1, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1

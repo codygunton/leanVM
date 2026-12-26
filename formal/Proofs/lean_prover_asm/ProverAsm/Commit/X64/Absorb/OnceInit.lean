@@ -7,6 +7,7 @@ public import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure0
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure0
 
 /-!
@@ -595,7 +596,7 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
       · exact .inl h'
       · exact .inr (.inl (.inl h'))
       · exact h'.elim (fun h' ↦ .inr (.inl (.inr h'))) fun h' ↦ .inr (.inr (.inl h'))
-      · exact .inr (.inr (.inr h'))), fun q hq ↦ (hgift q hq).imp_right .inl, hpost.2.2.2.2.2⟩
+      · exact .inr (.inr (.inr h'))), fun q hq ↦ (hgift q hq).imp_right .inl, hpost.got⟩
   have hF23 : Frame rt σ' σ' (scratch m (Sc + closureFrame + onceFrame)) (InRange (off (reg m0 .rdi) 16) 4) m2 st3.data := by
     have hno : ∀ q, InRange (off (reg m0 .rdi) 16) 4 q ∨ scratch m (Sc + closureFrame + onceFrame) q → ¬ σ'.own q :=
       fun q h' ↦ hmine q (h'.elim (fun h' ↦ .inr (hWL q h')) fun h' ↦ .inl (hscrR q (hs2S q h')))

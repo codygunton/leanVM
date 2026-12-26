@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Small
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `stack_offsets`: the call of `insertion_sort_shift_left`
@@ -299,7 +300,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
     hdf2, (hk_leaf hhk hm hA.wf rfl).trans hhk2, h27, by omega, σ2,
-    ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
+    ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := si.toCut) hb) hb)

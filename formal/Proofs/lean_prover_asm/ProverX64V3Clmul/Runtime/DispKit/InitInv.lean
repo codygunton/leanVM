@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.DispKit.InitCall
 public import ProverX64V3Clmul.Runtime.DispKit.InitEntry
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # Inline pool dispatches: the context's facts across `POOL`'s setup (x86-64)
@@ -284,7 +285,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
   · -- the runtime: `IN_TASK` is none of its bytes
     have hitO : ¬ σ'.own c.X.it := ownN _ (hU.mapped _ sharedU_it) hU.pub.itOwn
     refine ProverX64V3Clmul.Runtime.RtAt.of_same (W := (· = c.X.it))
-      ⟨hrtp.2.1, hrtp.2.2.1, hrtp.2.2.2.2.2⟩
+      hrtp.rtAt
       (fun q hq ↦ ?_) (fun q hq ↦ hd q hq) (fun q hq ↦ hq ▸ hitO)
       fun l hl i hi e ↦ hU.pub.itGot l hl i hi (e ▸ inRange_self _)
     by_cases hi : q = c.X.it

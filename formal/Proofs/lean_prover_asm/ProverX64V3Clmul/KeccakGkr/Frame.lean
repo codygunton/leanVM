@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Common
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # What a run does to the runtime, between two states
@@ -14,6 +15,7 @@ stacks), in `G` (the blocks given to the runtime) and where it was not data memo
 runtime is in state `σ'` in `m'`.
 
 - `Frame.of_post`: a call's `RtPost`.
+- `Frame.rtAt`: the runtime's state at the end, by name, so that a new clause of `Frame` changes no reader.
 - `Frame.of_writes`: the caller's own writes, on the stack its runtime precondition keeps apart.
 - `Frame.trans`, `Frame.mono`, `Frame.congr`: chaining, weakening, and memory equal.
 - `Frame.ext`: the caller's later writes to memory the runtime does not own, none of its GOT slots.
@@ -59,7 +61,10 @@ theorem isNone_of_kept {d d' : DataMem} (hk : Kept d d') {p : BitVec 64}
 
 /-- A call's `RtPost` is a `Frame`, its scratch stack the writes. -/
 theorem Frame.of_post {S : Nat} (h : RtPost rt S σ σ' G m m') : Frame rt σ σ' (scratch m S) G m m' :=
-  ⟨h.1.2, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
+  ⟨h.1.2, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.got⟩
+
+/-- The runtime's state at a `Frame`'s end. -/
+theorem Frame.rtAt (h : Frame rt σ σ' W G m m') : RtAt rt σ' m'.dmem := ⟨h.2.1, h.2.2.1, h.2.2.2.2.2⟩
 
 /-- **The caller's own writes**, in `W` inside the stack that its runtime precondition keeps apart
 from the runtime: the runtime's state is unchanged. -/

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Coarsen.Exit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Coarsen.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrCoarsen
@@ -531,7 +532,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
           ones[j].2 / 2 := by rw [← (hg 24).resolve_right (by decide)]; exact hfloor
       have e22 : gC σM [(.rax, 22)] [] (l1.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
       refine ⟨hdf2, ⟨j + 1, hj, ⟨e19 ▸ hpos.1, e20⟩, ?_⟩, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
       · show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = _
         rw [hstep, show ProverAsm.Model.Gkr.coarsen (ones.take j) 1 = [] from hout, e23, e24]
         simp [hlt]

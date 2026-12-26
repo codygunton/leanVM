@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.Qs.Base
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `quicksort<(usize, Placement)>`: the runtime now
@@ -186,7 +187,7 @@ theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h 
       rw [Option.isNone_iff_eq_none.mp h1] at this
       cases this
   refine ⟨hpost.2.1, hpost.2.2.1, (h.2.2.1.trans hpost.2.2.2.1).mono fun a ha => ?_, fun a ho => ?_,
-    hpost.2.2.2.2.2, hlive.trans h.2.2.2.2.2.1, fun a ha ho => ?_⟩
+    hpost.got, hlive.trans h.2.2.2.2.2.1, fun a ha ho => ?_⟩
   · rcases ha with ha | ha | ha | ha | ha
     · exact ha
     · rcases h.2.2.2.1 a ha with h' | h'

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Reserve
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Runtime.X64.Reserve
 
 /-!
@@ -570,7 +571,7 @@ theorem entry_step {al : Nat} (hp : Placed code k)
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, hhk2,
       by have := hfa.1; omega, hq, hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1

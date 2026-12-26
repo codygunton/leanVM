@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveVerifier
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveVerifier
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `do_reserve_and_handle` of `verifier`, by its cuts
@@ -351,7 +352,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec verifierFgSym rt Sf size) 
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, hhk2,
       by have := hr8; omega, hq, hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1

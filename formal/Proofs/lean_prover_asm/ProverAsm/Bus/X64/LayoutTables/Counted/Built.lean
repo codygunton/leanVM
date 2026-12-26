@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Counted.Facts
 public import ProverAsm.Bus.X64.LayoutTables.Heap
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `counted`'s closure: the result as it grows
@@ -178,7 +179,7 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
       · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h⟩)
       · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
         exact ((hnb x (List.mem_append_left _ hx)).2.2 i hi).1
-  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.2.2.2.2.2⟩, hown, hrt.hole.trans hhk⟩
+  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.got⟩, hown, hrt.hole.trans hhk⟩
   -- the old trees are none of the old buffer's
   have htsb : ∀ x ∈ sh.forms.flatMap formBlocks, ∀ i < x.2,
       ¬InRegions (sh.buf.block 24) (x.1 + BitVec.ofNat 64 i) := fun x hx i hi =>

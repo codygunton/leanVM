@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Runtime.WriteSafe
 public import ProverAsm.Runtime.Hole
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A function's frame and the runtime, for its cut proof (x86-64)
@@ -395,7 +396,7 @@ theorem RtNow.same_mem {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, fun b => (hlive b).trans (hrt.live b),
+  refine ⟨hpost.rtAt, hown, fun b => (hlive b).trans (hrt.live b),
     fun b hb => ?_, hrt.hole.trans hh⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
@@ -434,7 +435,7 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     rcases hown' q hq with h | h
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown,
+  refine ⟨hpost.rtAt, hown,
     fun b => by rw [hlive.mem_iff, List.mem_cons, hrt.live, List.mem_cons, or_assoc], fun b hb => ?_,
     hrt.hole.trans hh⟩
   simp only [List.mem_cons] at hb

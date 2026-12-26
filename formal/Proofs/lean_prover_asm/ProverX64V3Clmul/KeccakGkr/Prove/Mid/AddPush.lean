@@ -93,7 +93,7 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT' q hq ↦ hs q (hnS q (Disp.shared_of_array hT' hq))
   -- the frame
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc W (fun _ ↦ False) d d' :=
     Frame.of_same hrt hk hs (fun p hp ho ↦ by
       rcases hWcls p hp with h' | h' | ⟨b, hb, hin⟩

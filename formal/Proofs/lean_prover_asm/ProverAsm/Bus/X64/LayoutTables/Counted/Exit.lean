@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Counted.Loop
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Counted.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.CountedClosure0
@@ -243,7 +244,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (fun q hq => by simp [retD, mk] at hq), (fun q hq => by simp [retD, mk] at hq),
     (fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h))),
-    hdf2, σf, sh, ⟨hrp'.2.1, hrp'.2.2.1, hrp'.2.2.2.2.2⟩, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw,
+    hdf2, σf, sh, hrp'.rtAt, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw,
     hrt1.hole.trans hhk⟩
   · rcases hrp'.2.2.2.2.1 a ho with h' | h' | h'
     · exact (hrt1.2 a h').imp_right .inl

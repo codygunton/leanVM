@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.Absorb.OnceInit
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Facts
 public import ProverAsm.Mle.GPowers
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure05
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure05
 
 /-!
@@ -238,7 +239,7 @@ theorem frame_call {S : Nat} (h : RtPost rt S σ σ' G m m') (hng : NoGift σ σ
       · exact .inr (.inl (.inl h'))
       · exact .inr (.inl (.inr h'))
       · exact .inr (.inr (.inr h'))),
-    fun p hp ↦ (hng p hp).elim .inl fun h' ↦ .inr (.inl h'), h.2.2.2.2.2⟩
+    fun p hp ↦ (hng p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got⟩
 
 /-- A byte of data memory at `m`, none of the runtime's then, is none of its after a run that gave it nothing. -/
 theorem not_own (hf : Frame rt σ σ' W (fun _ ↦ False) m m') {p : BitVec 64} (hm : (m.dmem.get? p).isSome)

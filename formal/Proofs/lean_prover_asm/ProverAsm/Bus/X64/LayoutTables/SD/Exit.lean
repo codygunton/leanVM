@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.SD.Pair
 public import ProverAsm.Bus.X64.LayoutTables.BytesOf
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.SD.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesStateDerived
@@ -423,7 +424,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     rt.inv_frame σ2 _ _ hpost.2.1 fun p _ => hdd p,
     ProverAsm.Runtime.LibcWitness.LiveApart.kept hpost.2.2.1 hkd,
     hframe.mono fun p hp => ?_, fun p ho => ?_,
-    ProverAsm.Runtime.LibcWitness.GotSlots.frame hpost.2.2.2.2.2 fun _ _ _ _ => hdd _⟩,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame hpost.got fun _ _ _ _ => hdd _⟩,
     ?_, ?_, hcapP, hcapL, ?_, ?_, FormsAt.move hpushF (hrow (by omega) (by omega) hrsi1 hbP) fun _ _ => rfl, rfl,
     FormsAt.move hpullF (hrow (by omega) (by omega) hrdx1 hbL) fun _ _ => rfl, ?_⟩)
   · rcases hp with hp | hp | hp | hp | hp

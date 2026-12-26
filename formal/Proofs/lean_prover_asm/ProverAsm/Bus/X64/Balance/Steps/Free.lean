@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Steps.Reserve
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `prove_balance`'s part B: a block freed
@@ -74,7 +75,7 @@ theorem StateB.shrink (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       rw [he] at hxy
       unfold Apart at hxy
       omega
-  refine ⟨⟨⟨hpost.2.1, ⟨hla, hpost.2.2.2.2.2⟩, hown⟩, hk0.trans hk, ⟨hpL0, fun x hx => ?_⟩, fun q hq => ?_⟩, hblk⟩
+  refine ⟨⟨⟨hpost.2.1, ⟨hla, hpost.got⟩, hown⟩, hk0.trans hk, ⟨hpL0, fun x hx => ?_⟩, fun q hq => ?_⟩, hblk⟩
   · obtain ⟨hxn, ⟨hmx, hnwx, hsx⟩, -⟩ := hB.2 x (List.mem_append_right _ hx)
     exact ⟨hxn, ⟨fun i hi => hk _ (hmx i hi), hnwx, fun i hi => ⟨(hsx i hi).1, hla.1 x (hmemL x hx) i hi⟩⟩,
       hmemL x hx⟩

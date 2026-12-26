@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.GPow.Steps
 public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `g_pow`'s contract
@@ -165,7 +166,7 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
       fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) ini_cov h)) (fun h => .inr (.inl h)),
       rtIn_after hk hdf2 hrtat1 (fun b h => h) (fun b hb hb0 => absurd hb hb0)
         ⟨List.nodup_nil, fun b hb => absurd hb List.not_mem_nil⟩ (fun b hb hb0 => absurd hb hb0)
-        hpost.2.1 hpost.2.2.1 hpost.2.2.2.2.2 hownW hkl' hnew htab' hgb
+        hpost.2.1 hpost.2.2.1 hpost.got hownW hkl' hnew htab' hgb
         (fun b hb => absurd hb List.not_mem_nil)
         (TabFrom.step (fun b hb => .inl (hgb1 ▸ hb)) (fun b h => h) hgbf) (hhk1.trans hhq),
       hbw, fun hB => hn hB.2, he32, ?_⟩

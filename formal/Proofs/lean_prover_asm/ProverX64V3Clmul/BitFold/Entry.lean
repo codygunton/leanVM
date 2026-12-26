@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.BitFold.Head
 public import ProverX64V3Clmul.BitFold.NibEval
 import Mathlib.Tactic.IntervalCases
 public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.BitFold.Cuts
 public meta import Elf.X64.Sym.WalkCmd
@@ -81,7 +82,7 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live], fun b hb => ?_⟩
+  refine ⟨hpost.rtAt, hown, by rw [hlive, hrt.live], fun b hb => ?_⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
   have hbl : b ∈ σ''.live := by rw [hlive, hrt.live]; exact List.mem_append_left _ hb

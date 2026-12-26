@@ -225,7 +225,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
         ∀ i < c.X.T, ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p) :
     RunAt c lines' (nb ++ bl) sp' σ' d' := by
   have hdisp := h.disp
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   obtain ⟨hrt', htls', hnl, hkeep, hown', -⟩ := hst
   -- A line's byte is shared; the fixed bytes are shared.
   have hlS : ∀ q, (∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →

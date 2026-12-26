@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValHead
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `transform`'s phase memory across `__tls_get_addr`
@@ -154,7 +155,7 @@ theorem Call.DoneAt.tls (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.Heap
       · exact hw
       · exact not_isNone_of_isSome hm hw
   have hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines d d' :=
-    DispatchRt.of_agree ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ hD.2.2.1 hk hag hlive
+    DispatchRt.of_agree hpost.rtAt hD.2.2.1 hk hag hlive
       fun q hq ↦ (hpost.2.2.2.2.1 q hq).imp_right fun h1 ↦ h1.elim id False.elim
   refine hd.step h hJH hD2 hk (fun q hs _ _ _ hrt ↦ hpost.2.2.2.1 q fun hw ↦ ?_) fun b hb hn ↦ ?_
   · rcases hw with hw | hw | hw | hw

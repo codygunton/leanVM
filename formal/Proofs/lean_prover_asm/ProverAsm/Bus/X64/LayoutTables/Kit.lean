@@ -8,6 +8,7 @@ public import Bridge.ProverAsm.Statement.Tables
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Runtime.Hole
 public import Bridge.ProverAsm.Statement.Bus.Layout
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # Lemmas the cut proofs of `tables`' callees share
@@ -684,7 +685,7 @@ what was not data memory then. -/
 theorem RtOk.of_post {σ' : RtState} (hk0 : Kept m0.dmem d.dmem)
     (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hh : HoleKept d d') (hrt : RtOk rt σ0 m0 σ d) :
     RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩
+  refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh⟩
   rcases hpost.2.2.2.2.1 a h with h | h | h
   · exact hrt.2 a h
   · exact .inr (unm_of_kept hk0 h)

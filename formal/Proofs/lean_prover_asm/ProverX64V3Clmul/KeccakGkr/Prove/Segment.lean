@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
 public import ProverX64V3Clmul.KeccakGkr.Prove.Run
 public import ProverX64V3Clmul.Runtime.Common
 public import NativeProver.Transcript.Bytes
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Witness::prove`'s segment: `sample_vec` (x86-64)
@@ -321,7 +322,7 @@ theorem seg_call (he : Entry c)
         InRange (reg st1.data .rdi) 24 p ∨ InRange (reg st1.data .rsi) psSize p)
         (fun _ ↦ False) st1.data st2.data := by
       refine ⟨hrp.1.2, hrp.2.1, hrp.2.2.1, fun p hp ↦ hrp.2.2.2.1 p fun h ↦ hp ?_,
-        fun p ho ↦ (hno p ho).elim .inl fun h ↦ .inr (.inl h), hrp.2.2.2.2.2⟩
+        fun p ho ↦ (hno p ho).elim .inl fun h ↦ .inr (.inl h), hrp.got⟩
       rcases h with h | h | h | h
       · exact .inl h
       · exact .inr (.inl (.inl h))

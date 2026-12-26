@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Coarsen.Head2
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Coarsen.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrCoarsen
@@ -421,7 +422,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have hold : ∀ {x : BitVec 64}, InRange (g 25) (16 * (g 27).toNat) x → σ0.own x ∨ Unm m0 x :=
         fun {x} hx => by obtain ⟨i, hi, rfl⟩ := hblk hx; exact (hnb.2.2 i hi).1
       refine ⟨hdf2, j, hj, ⟨hpos.1, hg20⟩,
-        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
+        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
           ?_, ?_, ?_⟩, ?_, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h' | h' | h' | h'
         · exact hrt.2.2 a h'

@@ -172,7 +172,7 @@ theorem RunT.born (h : RunT c lines bl sp' pf' pv σc d) {p : BitVec 64}
 /-- **The run across a stretch that changes no byte.** -/
 theorem RunT.same (h : RunT c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dmem)
     (hag : ∀ p, d'.dmem.get? p = d.dmem.get? p) : RunT c lines bl sp' pf' pv σc d' := by
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc (fun _ ↦ False) (fun _ ↦ False) d d' :=
     Frame.of_same hrt hk (fun p _ ↦ hag p) (fun _ h ↦ h.elim) fun _ _ _ _ h ↦ h
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
@@ -190,7 +190,7 @@ theorem RunT.same (h : RunT c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dm
 theorem RunT.stackWrite (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
     (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p) : RunT c lines bl sp' pf' pv σc d' := by
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc W (fun _ ↦ False) d d' :=
     Frame.of_same hrt hk hs (fun p hp ho ↦ he.prov_off (h.born (.inl ho)) (hW p hp))
       fun l hl i hi hp ↦ he.rt.2.2.2.2.2 l hl i hi (hW _ hp)

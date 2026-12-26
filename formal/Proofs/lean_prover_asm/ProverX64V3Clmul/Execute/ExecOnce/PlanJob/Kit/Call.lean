@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.WriteSafe
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A function's call, its outer memory and the runtime along it (x86-64)
@@ -405,7 +406,7 @@ theorem RtNow.step (he : Entry c) {σ' σ'' : RtState} {cur cur' : List (BitVec 
     (hlive : ∀ b, b ∈ σ''.live ↔ (b ∈ c.σ.live ∧ b ∉ c.old) ∨ b ∈ cur')
     (hcur : ∀ b ∈ cur', b ∈ cur ∨ Handed S σ' σ'' G d1 d2 b.1 b.2) : RtNow c σ'' cur' d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, own_after hrt.own hk hG hpost, hlive,
+  refine ⟨hpost.rtAt, own_after hrt.own hk hG hpost, hlive,
     fun b hb => ?_⟩
   have hbl : b ∈ σ''.live := (hlive b).mpr (.inr hb)
   rcases hcur b hb with hb' | hH

@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Ntt.Deep.Acc
 public import ProverX64V3Clmul.Ntt.Scratch.Ctx
 public import ProverAsm.Runtime.FirstDispatch
 public import Elf.X64.Sym.Cfg.Call2
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `DeepPass::in_place`'s closure: the claim between its steps
@@ -223,7 +224,7 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
   have hH : x.H d2.dmem = x.H d1.dmem :=
     (hx.heapReads d1.dmem d2.dmem fun p hp ↦ (hs p fun hw ↦ hp.elim (hWJ p hw)
       fun ⟨b, hb, hin⟩ ↦ hWH p hw b hb hin).symm).symm
-  refine ⟨acc_rt0 acc ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ hlive (fun p ho ↦ ?_) hk hs hH (fun p hw ↦ ?_)
+  refine ⟨acc_rt0 acc hpost.rtAt hlive (fun p ho ↦ ?_) hk hs hH (fun p hw ↦ ?_)
       hWJ hWH hhole,
     h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_, (h.wr.trans hs).mono fun p hp ↦ ?_, hdf,
     fun b hb ↦ h.lineHeap b (hH ▸ hb), fun hl ↦ (h.lineOld (hlive ▸ hl)).imp_right fun hb ↦ hH ▸ hb⟩

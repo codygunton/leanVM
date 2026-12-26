@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.Deep.DeferZero
 public import ProverX64V3Clmul.Ntt.Deep.Callees
 public import ProverX64V3Clmul.Ntt.Scratch.Regrow
 public import ProverAsm.Runtime.X64.Reserve
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverX64V3Clmul.Ntt.Deep.Walks
 
 /-!
@@ -86,7 +87,7 @@ theorem Ok.runF_regrow (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ :
   have hblk : h'.block lineBytes = [lineBlock (h'.ptr, h'.cap.toNat)] := by unfold lineBytes; exact block_of_pos hc0
   have hmem' : lineBlock (h'.ptr, h'.cap.toNat) ∈ h'.block lineBytes := by rw [hblk]; exact List.mem_singleton_self _
   obtain ⟨hlv', hmap', hnw'⟩ := hbl _ hmem'
-  have hrt' : RtAt x.rt σ' d2.dmem := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩
+  have hrt' : RtAt x.rt σ' d2.dmem := hpost.rtAt
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hstk : ∀ p, scratch d1 Sc' p → scratch x.m0 x.S p := fun p hp ↦ (hx.callee_stk hrsp hn hp).1
   have hcnw : NoWrap x.cell0 scratchCellBytes := h.scr.2.2.2.2.2.2.2.2.2

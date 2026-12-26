@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LeafLayout.Call
 public import ProverAsm.Commit.X64.Finish.Kit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LeafLayout.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafLayout
@@ -52,7 +53,7 @@ theorem RtPost.trans_heap [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 �
   have hG' : ∀ a, G' a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := fun a h =>
     (hG a h).elim (fun h => .inr (.inr h)) fun h => h.elim .inl fun h => .inr (.inl h)
   refine ⟨⟨fun r hr => (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.2.2.2.2.2⟩
+    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.got⟩
   · rcases h with (h | h | h | h) | (h | h | h | h)
     · exact .inl h
     · exact .inr (.inl h)

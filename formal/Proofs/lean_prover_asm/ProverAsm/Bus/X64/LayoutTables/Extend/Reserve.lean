@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Entry
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `spec_extend`: `do_reserve_and_handle`
@@ -161,7 +162,7 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     · exact .inr (unm_of_kept hk h1)
     · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h1⟩)
     · exact .inl (.inr h1)
-  refine ⟨b', σ', ⟨⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, hown, hh0.trans hhk⟩,
+  refine ⟨b', σ', ⟨hrp.rtAt, hown, hh0.trans hhk⟩,
     ⟨?_, ?_, ?_, by show l ≤ h'.cap.toNat; omega, by show h'.cap.toNat < 2 ^ 63; omega,
     (hrp.2.2.1.2.2 _ (hbl _ hmem').1).2.2.1, hal⟩, by show l + fs.length ≤ h'.cap.toNat; omega, hsz, ?_, ?_,
     fun x hx => ?_, ?_, ?_⟩

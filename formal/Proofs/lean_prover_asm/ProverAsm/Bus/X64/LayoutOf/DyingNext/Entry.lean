@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Facts
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `dying_next`: the entry
@@ -278,7 +279,7 @@ theorem mem_free (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
   rw [hrdi] at hcase
   obtain ⟨-, hrp, hlive⟩ := hcase.1.resolve_left fun h => hx0 h.1
   have hpw := blk_apart hpre
-  refine ⟨⟨hdf, ⟨σ', ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, fun a ha => ?_, ?_, hrt.2.2.2.trans hcase.2⟩,
+  refine ⟨⟨hdf, ⟨σ', hrp.rtAt, fun a ha => ?_, ?_, hrt.2.2.2.trans hcase.2⟩,
     fun b hb hbF i hi => ?_⟩,
     σ', hrp⟩
   · rcases hrp.2.2.2.2.1 a ha with h | h | h

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.DispKit.InitInv
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # Inline pool dispatches: the dispatch whose test of `TOPOLOGY` initializes it (x86-64)
@@ -434,7 +435,7 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
       poolGot := hT.poolGot
       poolOff := hT.poolOff }
   · -- the runtime: `IN_TASK` is none of its bytes
-    refine ProverX64V3Clmul.Runtime.RtAt.of_same (W := (· = c.X.it)) ⟨hrtp.2.1, hrtp.2.2.1, hrtp.2.2.2.2.2⟩
+    refine ProverX64V3Clmul.Runtime.RtAt.of_same (W := (· = c.X.it)) hrtp.rtAt
       (fun q hq ↦ ?_) (fun q hq ↦ hd q hq) (fun q hq ↦ hq ▸ hitO)
       fun l hl i hi e ↦ hT.itGot l hl i hi (e ▸ inRange_self _)
     by_cases hi : q = c.X.it

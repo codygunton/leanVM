@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Closure20
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreErrCopy
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `GenericShunt<Map<Range<u32>, walk::<Mem>::{closure#22}>, …>::next` (x86-64): the contract
@@ -668,7 +669,7 @@ theorem copy_rt (h : ShuntNextPre rt (S + 224) σ ep bp res prog pc base j n m)
     · exact not_isNone_of_isSome (A.kept _ (mapped_of_inRange houtr.1 h)) h'
     · have := hout1 h'; have := hresR.1 h; omega
   have F3 : Frame rt σ' σ' (fun _ ↦ False) (InRange res errBytes) d2 d3 :=
-    frame_writes hpost.2.1 hpost.2.2.1 hpost.2.2.2.2.2 hk23
+    frame_writes hpost.2.1 hpost.2.2.1 hpost.got hk23
       (fun p hp ↦ hs23 p fun h ↦ hp (.inr h)) (fun p h ↦ h.elim False.elim (hresOff p))
       fun l hl i hi h ↦ h.elim id (houtr.2.2.2.1 l hl i hi)
   have F := (F1.trans (KeccakGkr.Frame.of_post hpost)).trans F3

@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Balance.PsKeep
 public import ProverAsm.Bus.X64.Balance.Stops
 public import ProverAsm.Commit.X64.Absorb.Div
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `leaf::prove_balance`: from the start to `c46`
@@ -137,7 +138,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
       · exact hb
       · exact List.mem_cons_of_mem _ hb
-    refine ⟨hdf2, fun j hj => ?_, h35, h36, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩,
+    refine ⟨hdf2, fun j hj => ?_, h35, h36, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩,
       (psKept_entry.leaf h hS hA1 rfl hm hw).rtCall h hSr hrt1 hrsp hpost (fun _ _ h => h) hl1 hk1, ?_⟩
     · -- the arguments' ghosts: neither the result's nor rebound
       show gC σ [(.rax, 33)] [] (c0.envAt k (g1 m0) m0) st2.data (23 + j) = _

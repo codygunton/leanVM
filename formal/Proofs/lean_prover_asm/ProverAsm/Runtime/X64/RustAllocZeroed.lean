@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.RustAlloc
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
 public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `__rust_alloc_zeroed` (x86-64)
@@ -926,7 +927,7 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · -- `PostP`
-      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
+      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.got, hown2⟩, ?_⟩
       rw [hg21, hg22]
       rcases hres with ⟨h0, q, -, -, hw, hH, hal, hlv⟩ | ⟨h0, -, hlv⟩
       · have hq : word st2.data.dmem (reg st1.data .rdi) = q := by

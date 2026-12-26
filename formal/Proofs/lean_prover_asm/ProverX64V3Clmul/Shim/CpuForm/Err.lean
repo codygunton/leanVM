@@ -7,6 +7,7 @@ public meta import ProverX64V3Clmul.Shim.CpuProveCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `cpu::prove` on the one form: a run that failed, and the return
@@ -82,7 +83,7 @@ theorem Now.free {F hd' : List HeapBlock} {σ2 : RtState} {d2 : MachineData}
     ⟨fun h ↦ (N.leaves.bytes p h).2.1 hp, fun h ↦ (N.leaves.tableOff p h).2 hp⟩
   refine ⟨Leaves.free H.laws hW N.leaves (m' := { m0 with dmem := d2.dmem }) (R := scratch d Sc) (F := F)
     (hpost.2.2.2.1.mono fun a h ↦ ?_) hpost.1.2 ⟨fun _ _ ↦ rfl, N.leaves.post.1.2.trans hpost.1.2⟩ H.df hhole
-    ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ (fun p hp ↦ ?_) (fun p ⟨b, hb, hp⟩ ↦ ⟨?_, off p ⟨b, hbF b hb, hp⟩⟩)
+    hpost.rtAt (fun p hp ↦ ?_) (fun p ⟨b, hb, hp⟩ ↦ ⟨?_, off p ⟨b, hbF b hb, hp⟩⟩)
     (fun b hb hl ↦ ?_) (fun p hp ↦ hpost.2.2.2.2.1 p hp) hsub hkeep
     ⟨hnd.1, fun b hb ↦ ⟨(N.leaves.out.2 b (hbd b hb)).1, ?_, (N.leaves.out.2 b (hbd b hb)).2.2⟩⟩
     fun p ⟨b, hb, hp⟩ ↦ off p ⟨b, hbd b hb, hp⟩, hdf⟩
@@ -195,7 +196,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hW : V.Swaps)
       · exact .inr (unm_of_kept N1.leaves.post.1.2 h)
     have N2 : Now V rt S E dt σ0 m0 σ' E1 dt1 ebl st2.data := by
       refine N1.free H hW hS hrsp ⟨hpost.1, hpost.2.1, hpost.2.2.1, hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_,
-        hpost.2.2.2.2.2⟩ hdf2 hhole (fun b hb ↦ ?_) fun b hb hn ↦ ?_
+        hpost.got⟩ hdf2 hhole (fun b hb ↦ ?_) fun b hb hn ↦ ?_
       · exact h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left (hin a)
       · exact (hpost.2.2.2.2.1 a h).imp_right fun h ↦ h.imp_right (hin a)
       · rw [hlv] at hb

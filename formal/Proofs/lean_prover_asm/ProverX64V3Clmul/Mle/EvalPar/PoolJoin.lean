@@ -336,7 +336,7 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
     (fun ⟨hsc, _⟩ ↦ ⟨(hmid.stack hb0 (hsr hsc)).2.1, (hmid.stack hb0 (hsr hsc)).2.2.2⟩)
     fun hpo ↦ hdisp.own_W (.inl ⟨hT, hpo.poolMem.2⟩)
   have hrt1 : RtAt rt σc M1 :=
-    RtAt.of_same (d := dz) ⟨hmid.frame.2.1, hmid.frame.2.2.1, hmid.frame.2.2.2.2.2⟩ hkd1 hsoz
+    RtAt.of_same (d := dz) hmid.frame.rtAt hkd1 hsoz
       (fun q hq ↦ hq.elim (fun hb ↦ (hPBown q hb).1) fun he ↦ he ▸ (hdisp.own _ hitS).1)
       fun l hl i hi hq ↦ hq.elim (fun hb ↦ (hPBown _ hb).2 l hl i hi (FillTab.inRange_self _))
         fun he ↦ hdisp.pub.itGot l hl i hi (by rw [← he]; exact FillTab.inRange_self _)

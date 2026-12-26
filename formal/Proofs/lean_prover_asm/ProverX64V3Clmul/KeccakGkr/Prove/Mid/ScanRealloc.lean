@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanPushB
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanLoopG
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Witness::prove`'s slot scans: phase `b`'s growth by `realloc` (x86-64)
@@ -69,7 +70,7 @@ theorem RtPost.monoG {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 
     RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, fun p hp ↦ h.2.2.2.1 p fun hx ↦
       hp (hx.imp_right (Or.imp_right (Or.imp_left (hG p)))),
-    fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.2.2.2.2.2⟩
+    fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.got⟩
 
 omit [Kraken.Labels] in
 /-- **`usize`s at a new address** whose bytes are the old ones'. -/

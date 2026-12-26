@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LeafLayout.Kit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LeafLayout.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafLayout
@@ -131,7 +132,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
     · -- after the call
       have e21 : gC σM [(.rax, 21)] [] (entry.envAt k (g0 m0) m0) st2.data 21 = reg st2.data .rax := rfl
       have e20' : (gC σM [(.rax, 21)] [] (entry.envAt k (g0 m0) m0) st2.data 20).toNat = 8 * bs.length := e20
-      refine ⟨hdf2, e20', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+      refine ⟨hdf2, e20', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
@@ -140,7 +141,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
         · exact .inl ⟨h0, hl⟩
         · rw [hrdi] at hl hH
-          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hl,
+          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, hl,
             ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩, h0⟩
           · rcases hpost.2.2.2.2.1 a h with h | h | h
             · exact .inl h

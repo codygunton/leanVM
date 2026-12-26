@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Finish.DropExit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Finish.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressProgress
@@ -512,7 +513,7 @@ theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)), ?_⟩
-    refine ⟨hdf2, h20, j, hj, h19, h21, σ1, ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2, fun a h => ?_⟩,
+    refine ⟨hdf2, h20, j, hj, h19, h21, σ1, ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.got, fun a h => ?_⟩,
       hpost.2⟩
     rcases hpost.1.2.2.2.2.1 a h with h | h | h
     · exact hσ1.2.2.2 a h

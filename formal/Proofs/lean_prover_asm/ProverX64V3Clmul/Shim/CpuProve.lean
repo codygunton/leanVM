@@ -12,6 +12,7 @@ public import ProverAsm.Runtime.LibcWitness.Heap
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `cpu::prove` from its callees' contracts
@@ -1075,7 +1076,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc E.c
         obtain ⟨h4, h5⟩ := grown_off hpre
           (h3.imp (PoolEnv.bytes_congr hsame1 p).mp (Or.imp_right (unm_of_kept hk1)))
         exact ⟨h1, h4, h5, h2⟩
-      exact ⟨hdf2, hρ.1, hρ.2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
+      exact ⟨hdf2, hρ.1, hρ.2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.got,
         fun a ha ↦ (hown' a ha).imp_right (unm_of_kept hk1)⟩, hkl, ebl, kbl, owned_up hk1 hO,
         henv, hle, hcap, hlanes, hkbl, hrun⟩
 
@@ -1836,7 +1837,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `FinP`
-    have hrt2 : RtAt rt σ0 m0 σ' st2.data := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
+    have hrt2 : RtAt rt σ0 m0 σ' st2.data := ⟨hpost.2.1, hpost.2.2.1, hpost.got,
       fun a ha ↦ (hown' a ha).elim (hfr1' a) fun h ↦ .inr (unm_of_kept hk01 h)⟩
     refine ⟨hdf2, σ', hrt2, fun b hb hpos ↦ ?_, rbl, ?_, owned_trans hk01 hfr1' hO'⟩
     · refine hkl' b (hkl b hb) hpos (not_mem_owned hpre.1.2.2.1 hb hO)
@@ -2011,7 +2012,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
         exact hkeep _ (fun hf ↦ not_ent hf (ent_of_obj hS1 hmap (fun j hj ↦ (ho j hj).1)
           (fun j hj ↦ (ho j hj).2)
           (fun j hj ↦ writes_off_obj hpre (q := (reg m0 .rdi, 296)) (List.mem_cons_self ..) hj) hi)) ((ho i hi).2)
-      refine ⟨hdf2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, fun b hb _ ↦ ?_,
+      refine ⟨hdf2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_⟩, fun b hb _ ↦ ?_,
         ebl, ?_, ⟨hO1.1, fun b hb ↦ ⟨(hO1.2 b hb).1, ?_, (hO1.2 b hb).2.2⟩⟩⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact hfr1' a h
