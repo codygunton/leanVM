@@ -357,7 +357,7 @@ theorem On.frame_of_same (h : On c s L m) {m' : MachineData} (hk : Kept m.dmem m
   refine ⟨hk, c.rt.inv_frame _ _ _ hinv fun p hp ↦ hs p fun hin ↦ h.held.notOwned p hin hp,
     ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, fun p hp ↦ hs p fun hin ↦ hp (.inr ?_), fun p hp ↦ .inl hp,
     ⟨fun l hl ↦ ⟨(hgot.1 l hl).1.of_agree fun i hi ↦ hs _ fun ⟨r, hr, hp⟩ ↦
-      h.held.got r hr l hl i hi hp, (hgot.1 l hl).2⟩, hgot.2⟩⟩
+      h.held.got r hr l hl i hi hp, (hgot.1 l hl).2⟩, hgot.2⟩, rfl, rfl⟩
   · obtain ⟨hm, hnw, h0, hlt⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (hm i hi), hnw, h0, hlt⟩
   · rcases hsplit p hin with h1 | h1
@@ -959,7 +959,7 @@ theorem On.frame_of_fixed {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : 
   refine ⟨hk, c.rt.inv_frame _ _ _ hinv fun p hp ↦ hs p fun hw ↦ h.held.notOwned p (hin p hw) hp,
     ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, fun p hp ↦ hs p fun hw ↦ hp (.inr (.inl hw)),
     fun p hp ↦ .inl hp, ⟨fun l hl ↦ ⟨(hgot.1 l hl).1.of_agree fun i hi ↦ hs _ fun hw ↦ ?_,
-      (hgot.1 l hl).2⟩, hgot.2⟩⟩
+      (hgot.1 l hl).2⟩, hgot.2⟩, rfl, rfl⟩
   · obtain ⟨hm, hnw, h0, hlt⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (hm i hi), hnw, h0, hlt⟩
   · obtain ⟨r, hr, hp⟩ := hin _ hw
@@ -1359,7 +1359,7 @@ theorem On.memCallPre {L : Nat} {m0 m : MachineData} (h : On c s L m0)
   obtain ⟨hc, hv, hvo, hco⟩ := h.consts
   have hm0r : (rspOf m0).toNat = c.R.toNat := by rw [h.rsp]
   refine ⟨⟨⟨by omega, by omega, fun i hi ↦ hk _ (by rw [e]; exact hmap i (by omega))⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hsc p (hsr p hp),
-      hf.2.2.2.2.2, fun l hl i hi hp ↦ hgo l hl i hi (hsr _ hp)⟩, hdf, by omega, hH.memHeld,
+      hf.2.2.2.2.2.1, fun l hl i hi hp ↦ hgo l hl i hi (hsr _ hp)⟩, hdf, by omega, hH.memHeld,
     Hints.HintsConsts.of_agree hc hk (fun p hp ↦ by
       rcases hp with ⟨l, hl, hp⟩ | hp
       · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp

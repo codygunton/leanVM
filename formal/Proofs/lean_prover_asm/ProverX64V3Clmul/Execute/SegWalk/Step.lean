@@ -326,7 +326,8 @@ theorem SegStep.trans (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem h.bl
     · exact .inr (.inl (hunm p hp))
     · exact hs1.src hp
   refine ⟨⟨fun p hp ↦ hs2.frame.1 p (hk1 p hp), hs2.frame.2.1, hs2.frame.2.2.1, ?_, ?_,
-    hs2.frame.2.2.2.2.2⟩, hs2.held, hs2.g.trans hs1.g, hts, ?_, ?_, ?_,
+    hs2.frame.2.2.2.2.2.1, hs2.frame.2.2.2.2.2.2.1.trans hs1.frame.2.2.2.2.2.2.1,
+    hs2.frame.2.2.2.2.2.2.2.trans hs1.frame.2.2.2.2.2.2.2⟩, hs2.held, hs2.g.trans hs1.g, hts, ?_, ?_, ?_,
     fun c hc ↦ hs1.empty c (hs2.empty c hc), hs1.hole.trans hs2.hole⟩
   · -- memory
     intro p hp
