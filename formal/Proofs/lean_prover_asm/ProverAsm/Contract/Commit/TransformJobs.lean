@@ -590,7 +590,8 @@ def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
 the message the words `msgW` or the window's first replica), memory changed only there and in what code
 that dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`); each block live after
 it that was not live before or was a scratch line a scratch line after it (`NewLiveIn` with no `extra`:
-`replicate` keeps no block, its closure only copies); the hole left alone (`HoleKept`, as `drain`'s return). The memory `writeWin` states holds every byte
+`replicate` keeps no block, its closure only copies); the hole left alone (`HoleKept`, as `drain`'s return).
+The memory `writeWin` states holds every byte
 `replicate` writes, so no other byte is left unstated (`W` empty): the window's words are exactly the
 model's. -/
 def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)

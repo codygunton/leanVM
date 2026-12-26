@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Replicate.Values
-public import ProverX64V3Clmul.Ntt.Replicate.Copy
+public import ProverX64V3Clmul.Ntt.Replicate.Acc
 
 /-!
 # `replicate`'s task loop: a task
@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Ntt.Replicate.Copy
 `Next t d`: the machine `d` at `.L…_9` after task `t`: as at the head (`Head`), with memory as after
 the tasks `[lo, t + 1)`. From the head of task `t`:
 
-- `copy_then`: the copy's block `b3` and its call of `memcpy` (`MemcpySpec`) do task `t`'s copy
+- `copy_then`: the copy's block `b3` and its call of `memcpy` (`Acc.copy`) do task `t`'s copy
   (`memInv_copy`), the frame's words kept (`step_same`);
 - `skip_then`: a skipped task leaves memory as it was;
 - `task_step`: the head's tests and the `div` (`step_div`, 64- or 32-bit), then the copy or the skip.
@@ -19,6 +19,7 @@ namespace ProverX64V3Clmul.Ntt.Replicate
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Calib ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0 ProverAsm.Runtime
+open ProverAsm.Commit.X64 (StepRel exec_atR)
 
 namespace Run
 
@@ -139,10 +140,10 @@ include hp
 
 /-- **Task `t`'s copy**: from `b3`, in the environment of task `t`'s head `d0`, the call of `memcpy`
 does the copy and returns to `.L…_9` (`b4`), after task `t`. -/
-theorem copy_then (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.Head t d0) (hns : ¬R.c.Skip t)
+theorem copy_then {tr : StepRel} {Rd Wr : BitVec 64 → Prop} (ha : R.Acc tr Rd Wr) {t : Nat} {d0 : MachineData} (hd : R.Head t d0) (hns : ¬R.c.Skip t)
     {S S' : SState} {x : Exit} (hrun : exec b3 S = some (S', x)) (hok : copyOk S' x = true)
     {st : MachineState} (hm : Match (R.env k t d0) S st.data) (hpc : st.pc = Host.addrOf (k + b3Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
   have hhi := hd.lt_hi
   have hlt : R.lo < R.hi := Nat.lt_of_le_of_lt hd.lo_le hhi
   have ht := tasks_lt h hhi hlt
@@ -157,7 +158,7 @@ theorem copy_then (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
   simp only [copyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨hx, hrdi⟩, hrsi⟩, hrdx⟩, hrsp⟩, hkeep⟩, hmemS⟩ := hok
   subst hx
-  refine exec_at_ro (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) hrun hwf (fun l _ ↦ ?_) hpc hm
+  refine exec_atR ha.step (ha.env_in h k t d0) (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) hrun hwf (fun l _ ↦ ?_) hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   · show (Host.addrOf (k + b4Offset)).toBitVec = (Host.addrOf (k + b3Offset + b3.length)).toBitVec
     rw [Nat.add_assoc, b3_next]
@@ -213,7 +214,19 @@ theorem copy_then (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
     · rw [hrsp1]; omega
     · rw [hrsp1]
       exact fun i hi ↦ hkept1 _ (below_mapped h hd.mem i hi)
-  refine call_then hpc1 hmc hpre fun st2 hpc2 hrsp2 hQ ↦ .done _ ?_
+  have hstk : ∀ {q}, InRange (R.F - BitVec.ofNat 64 R.S) (R.S + 8) q → Rd q ∧ Wr q := fun hq ↦
+    ha.stk _ (stack_in h (below_in h hq))
+  have hrd : ∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data R.S q → Rd q := by
+    intro q hq
+    unfold scratchRet at hq
+    rw [hsrc, hcnt, hn8, hrsp1] at hq
+    exact hq.elim (ha.src t hd.lo_le hhi hns q) fun hq ↦ (hstk hq).1
+  have hwr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data R.S q → Wr q := by
+    intro q hq
+    unfold scratch at hq
+    rw [hdst, hcnt, hn8, hrsp1] at hq
+    exact hq.elim (ha.dst t hd.lo_le hhi hns q) fun hq ↦ (hstk (below_sub h hq)).2
+  refine Cfg.call_thenR hpc1 ha.copy ⟨hpre, hrd, hwr⟩ fun st2 hpc2 hrsp2 hQ ↦ .done _ ?_
   obtain ⟨⟨⟨dd, ⟨-, hcopyd, hsamed, hsaved⟩, hscr⟩, hkept2⟩, hdf2⟩ := hQ
   rw [hdst, hsrc, hcnt, hn8] at hcopyd
   rw [hdst, hcnt, hn8] at hsamed

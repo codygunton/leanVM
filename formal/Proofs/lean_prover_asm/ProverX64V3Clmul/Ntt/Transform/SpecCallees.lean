@@ -75,16 +75,15 @@ theorem tlmSpec_placed {kT kR kA kG : Nat} (hpT : Placed TransposeLaneMajorClosu
       Transpose.reserve_spec hpA hpG hpm hmcA hfree hSA⟩
 
 /-- **`source::replicate` meets its contract** from its placement and its task closure's, under
-`__tls_get_addr` with `St` bytes of stack, `memcpy` with `Smc`, `drain` with the closure's stack and the futex
-wake with `Sw`, each below `replicate`'s frame in its `S` bytes. -/
+`__tls_get_addr` with `St` bytes of stack, `memcpy` with `Smc`, and the pool's dispatch contract with the closure's stack, each below
+`replicate`'s frame in its `S` bytes. -/
 theorem replicateFnSpec_placed {kF kQ : Nat} (hpF : Placed SourceReplicate.code kF)
     (hpQ : Placed ReplicateClosure1Closure0.code kQ) {rt : Runtime} {S : Nat} {cell tb : BitVec 64}
-    {off St Smc Sw : Nat} (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 176 ≤ S)
-    (hmc : MemcpySpec Smc) (hSmc : Smc + 176 ≤ S)
-    (hd : DrainSpecRaceFree rt (Replicate.replStack Smc) cell off)
-    (hSd : Replicate.replStack Smc + drainFrame + 176 ≤ S) (hw : FutexWakeSpec Sw) (hSw : Sw + 176 ≤ S) :
-    ReplicateFnSpec rt S cell tb off :=
-  ReplicateFn.replicateFn_spec hpF htls hplt hSt hmc hSmc (Replicate.repl_spec hpQ hmc) hd hSd hw hSw
+    {off St Smc : Nat} (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 176 ≤ S)
+    (hmc : MemcpySpec Smc) (hb : rt.budget ≤ Smc) (hSmc : Smc + 176 ≤ S)
+    (hd : DrainSpecMachine rt (Replicate.replStack Smc) cell off)
+    (hSd : Replicate.replStack Smc + drainFrame + 176 ≤ S) : ReplicateFnSpec rt S cell tb off :=
+  ReplicateFn.replicateFn_spec hpF htls hplt hSt hmc hb hSmc hpQ hd hSd
 
 end
 

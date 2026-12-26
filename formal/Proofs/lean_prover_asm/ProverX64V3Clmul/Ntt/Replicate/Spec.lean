@@ -22,6 +22,7 @@ namespace ProverX64V3Clmul.Ntt.Replicate
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Calib ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0 ProverAsm.Runtime
+open ProverAsm.Commit.X64 (StepRel MemcpyIn exec_atR)
 
 namespace Run
 
@@ -93,8 +94,8 @@ variable [Host] (h : R.Pre) {k : Nat} (hp : Placed code k)
 include h hp
 
 /-- **The epilogue**: from `.L…_10` after the tasks, the return, `ReplPost`. -/
-theorem epilogue {st : MachineState} (hfin : R.Fin st.data) (hpc : st.pc = Host.addrOf (k + b13Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+theorem epilogue {tr : StepRel} {Rd Wr : BitVec 64 → Prop} (ha : R.Acc tr Rd Wr) {st : MachineState} (hfin : R.Fin st.data) (hpc : st.pc = Host.addrOf (k + b13Offset)) :
+    Eventually tr (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
       ReplPost R.S R.c R.m0 st'.data) st := by
   let env := frameEnv R.m0 st.data replFrame []
   have h64 := stack64 h
@@ -105,7 +106,8 @@ theorem epilogue {st : MachineState} (hfin : R.Fin st.data) (hpc : st.pc = Host.
       show reg st.data .rsp = R.F + BitVec.ofInt 64 8
       rw [hfin.rsp]
       rfl, trivial⟩ trivial trivial trivial
-  refine exec_at (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) epi.run hwf
+  have hei : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ha.frame h), trivial⟩
+  refine exec_atR ha.step hei (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) epi.run hwf.toWFRo
     (fun l hl ↦ by rw [epi_exit] at hl; cases hl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ?_
   have hd2 : st2.data.dmem = st.data.dmem := hm2.dmem_eq hwf epi_mem
   rw [epi_exit] at hpc2
@@ -172,6 +174,12 @@ theorem wf_ent : R.entEnv.WFRo := by
     exact hstk this
 
 omit hp in
+theorem ent_in {tr : StepRel} {Rd Wr : BitVec 64 → Prop} (ha : R.Acc tr Rd Wr) : EnvIn Rd Wr R.entEnv :=
+  EnvIn.of ⟨rwIn (ha.frame h), roIn (ro := [1, 2, 3]) (by decide) (ha.read (by dsimp only; decide) (by simp [reads])),
+    roIn (ro := [1, 2, 3]) (by decide) (ha.read (by dsimp only; decide) (by simp [reads])),
+    roIn (ro := [1, 2, 3]) (by decide) fun _ hi ↦ ha.got _ (inRange_ofNat hi (by decide)), trivial⟩
+
+omit hp in
 /-- The machine at the entry is `entryS`'s. -/
 theorem match_ent : Match R.entEnv entryS R.m0 := by
   have hc := capture h
@@ -227,9 +235,9 @@ theorem head_lo (hlt : R.lo < R.hi) {d : MachineData} (hm : Match R.entEnv ent.o
     rw [inRange_iff (by omega)]
     omega
 
-/-- **The task closure meets its contract.** -/
-theorem repl_main (hmc : MemcpySpec R.S) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+/-- **The task closure's run**, under any step relation that runs its steps (`Acc`). -/
+theorem repl_main {tr : StepRel} {Rd Wr : BitVec 64 → Prop} (ha : R.Acc tr Rd Wr) :
+    Eventually tr (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
       ReplPost R.S R.c R.m0 st'.data) ⟨R.m0, Host.addrOf (k + 0)⟩ := by
   have h64 := stack64 h
   have hc : noTaskC.eval R.entEnv = !decide (R.lo < R.hi) := by
@@ -238,12 +246,12 @@ theorem repl_main (hmc : MemcpySpec R.S) :
       show R.entEnv.regs .rdx = BitVec.ofNat 64 R.hi from (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm),
       ult_ofNat (a := R.lo) (b := R.hi) (reg R.m0 .rsi).isLt (reg R.m0 .rdx).isLt]
   by_cases hlt : R.lo < R.hi
-  · refine part_then hp (wf_ent h) ent.run ent_exit (by
+  · refine part_thenR ha.step hp (wf_ent h) (ent_in h ha) ent.run ent_exit (by
       simp only [List.mem_singleton]
       rintro q rfl
       rw [hc, decide_eq_true hlt]
       rfl) paths_at.2.1 (match_ent h) rfl fun st1 hm1 hpc1 ↦ ?_
-    exact (loop h hp hmc (head_lo h hlt hm1) hpc1).bind fun st2 hs ↦ epilogue h hp hs.2 hs.1
+    exact (loop h hp ha (head_lo h hlt hm1) hpc1).bindR fun st2 hs ↦ epilogue h hp ha hs.2 hs.1
   · -- No task.
     let env := frameEnv R.m0 R.m0 replFrame []
     have hwf : env.WF := Env.wf_of ⟨⟨h64.2.2, frame_noWrap h64⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -256,11 +264,12 @@ theorem repl_main (hmc : MemcpySpec R.S) :
         show env.regs .rdx = BitVec.ofNat 64 R.hi from (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm),
         ult_ofNat (a := R.lo) (b := R.hi) (reg R.m0 .rsi).isLt (reg R.m0 .rdx).isLt, decide_eq_false hlt]
       rfl
-    refine part_then hp hwf.toWFRo entZ.run entZ_exit (by
+    have hei : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ha.frame h), trivial⟩
+    refine part_thenR ha.step hp hwf.toWFRo hei entZ.run entZ_exit (by
       simp only [List.mem_singleton]
       rintro q rfl
       exact hc0) paths_at.1 hm0 rfl fun st1 hm1 hpc1 ↦ ?_
-    refine exec_at (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) zret.run hwf
+    refine exec_atR ha.step hei (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) zret.run hwf.toWFRo
       (fun l hl ↦ by rw [zret_exit] at hl; cases hl) hpc1 hm1 fun st2 hm2 hpc2 ↦ .done _ ?_
     rw [zret_exit] at hpc2
     obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done h64 hwf hm0 hm2 hpc2 zret_rsp zret_keeps zret_mem
@@ -284,13 +293,17 @@ public section
 
 variable [Host] {k : Nat}
 
+/-- The closure's address where it is placed. -/
+theorem repl_entry (hp : Placed code k) : Kraken.label! replLabel = Host.addrOf (k + 0) := hp.label entry_at
+
 /-- **`replicate`'s task closure meets its contract**, given `memcpy`'s. -/
 theorem repl_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : ReplSpec S := by
   intro c m hpre
   let R : Run := ⟨S, c, m⟩
   have h : R.Pre := hpre
   rw [show Kraken.label! replLabel = Host.addrOf (k + 0) from hp.label entry_at]
-  exact Run.repl_main h hp hmc
+  exact Run.repl_main h hp (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) ⟨fun _ _ hs ↦ Kraken.Effects.AllAcc.all hs, MemcpyIn.of hmc,
+    fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial, fun _ _ ↦ ⟨trivial, trivial⟩⟩
 
 end
 
