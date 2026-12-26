@@ -50,7 +50,7 @@ theorem formsGrowOne_of_contracts
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneRest.formsGrowOneSym 24 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact GrowOneRest.forms_spec hp (FinishGrow.fg_spec_verifier hpf hmal hre (Nat.le_refl _))
     (by omega)
 
@@ -59,7 +59,7 @@ theorem f192x4GrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     GrowOneSpecFor GrowOneCopies.f192x4GrowOneSym 96 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact GrowOneCopies.f192x4_spec hp
     (GrowOneRest.fgSpecK_of_kg (FinishGrowKg.fg_spec hpf hmal hre (Nat.le_refl _))) (by omega)
 

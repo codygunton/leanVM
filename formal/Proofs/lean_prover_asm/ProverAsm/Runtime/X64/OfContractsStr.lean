@@ -28,7 +28,7 @@ theorem usizeGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmul.R
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) :
     GrowOneSpecFor GrowOneUsize.usizeGrowOneSym 8 8 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact GrowOneUsize.usize_spec hp (FinishGrow.fg_spec_verifier hpf hmal hre (Nat.le_refl _))
     (by omega)
 
@@ -44,7 +44,7 @@ theorem hashPairGrowOne_of_contracts (hp : NativeRustcX64.Placed ProverX64V3Clmu
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 96 ≤ S) :
     GrowOneSpecFor GrowOneHashPair.hashPairGrowOneSym 64 1 rt S := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact GrowOneHashPair.hashPair_spec hp (FinishGrowPrim.fg_spec hpf hmal hre (Nat.le_refl _))
     (by omega)
 

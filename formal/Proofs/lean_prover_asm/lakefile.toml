@@ -521,7 +521,7 @@ globs = ["ProverAsm.Contract.Runtime.+"]
 [[lean_lib]]
 name = "ProverAsmLayoutFillJob"
 roots = []
-globs = ["ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.Jobs.WordsEff"]
+globs = ["ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.Jobs.WordsEff", "ProverAsm.Layout.Jobs.WordsEffDrain"]
 
 # The tables' fills (`Contract.Layout.TableFillSpec`): the five `Table::fill`s on the machine, their dispatch of the
 # fills' jobs (`ProverAsm/Layout/TableFill/`).
@@ -563,11 +563,11 @@ globs = ["ProverAsm.Runtime.DrainCounter", "ProverAsm.Runtime.CounterSite", "Pro
   "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.StdStatics", "ProverAsm.Runtime.SetupDefs", "ProverAsm.Runtime.PoolInitWitness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
-  "ProverAsm.Runtime.Sites.NextLevelSite",
+  "ProverAsm.Runtime.Sites.NextLevelSite", "ProverAsm.Runtime.Sites.NextLevelSiteDrain",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite", "ProverAsm.Runtime.FinishDrain",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt", "ProverAsm.Runtime.HeapGhost",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.BlocksSiteDrain", "ProverAsm.Runtime.DispatchRt", "ProverAsm.Runtime.HeapGhost",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of

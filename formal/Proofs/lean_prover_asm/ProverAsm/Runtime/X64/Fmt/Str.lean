@@ -159,7 +159,7 @@ theorem WPre.old_off (h : WPre rt S σ0 L a b0 m0) {p : BitVec 64} (hp : σ0.own
 
 theorem WPre.run (h : WPre rt S σ0 L a b0 m0) : Run rt σ0 L a b0 m0 σ0 b0 m0 where
   df := h.df
-  rt := ⟨⟨h.rt.2.1, h.rt.2.2.1, h.rt.2.2.2.2.1⟩, fun _ hp ↦ .inl hp⟩
+  rt := ⟨⟨⟨h.rt.2.1, h.rt.2.2.1, h.rt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ hp ↦ .inl hp⟩
   str := h.str
   buf := fun _ hp ↦ .inr (.inr hp)
   kept := Kept.refl _
@@ -172,10 +172,10 @@ theorem Run.leaf (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b m
   have hown : ∀ p, σ.own p → ¬W p := fun p hp hw ↦ h.old_off (hr.rt.2 p hp) (hW p hw)
   have hbuf : ∀ p, b.In p → ¬W p := fun p hp hw ↦ h.old_off (hr.buf p hp) (hW p hw)
   have hhdr : ∀ p, InRange a 24 p → ¬W p := fun p hp hw ↦ h.off p (.inl hp) (hW p hw)
-  refine ⟨hdf.trans hr.df, ⟨⟨rt.inv_frame σ _ _ hr.rt.1.1 fun p hp ↦ hso p (hown p hp),
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hr.rt.1.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hr.rt.1.2.2 hso fun l hl i hi hw ↦
-      h.rt.2.2.2.2.2 l hl i hi (hW _ hw)⟩, hr.rt.2⟩,
+  refine ⟨hdf.trans hr.df, ⟨⟨⟨rt.inv_frame σ _ _ hr.rt.1.1.1 fun p hp ↦ hso p (hown p hp),
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hr.rt.1.1.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hr.rt.1.1.2.2 hso fun l hl i hi hw ↦
+      h.rt.2.2.2.2.2 l hl i hi (hW _ hw)⟩, hr.rt.1.2⟩, hr.rt.2⟩,
     hr.str.of_same (fun p hp ↦ hso p (hhdr p hp)) fun p hp ↦ hso p (hbuf p hp), hr.buf, hr.kept.trans hk,
     hr.hole.trans (HoleKept.of_sameOutside hso fun p hp ↦ hr.kept p (mapped_of_scratchRet h.rt.1 (hW p hp)))⟩
 
@@ -187,16 +187,16 @@ theorem Run.set (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b m)
     (hp : WordAt m1.dmem (a + 8#64) 8 b.ptr.toNat) (hl : WordAt m1.dmem (a + 16#64) 8 t.length)
     (ht : t.length ≤ b.cap) (hb : BytesAt m1.dmem b.ptr t) : Run rt σ0 L a b0 m0 σ ⟨b.cap, b.ptr, t⟩ m1 := by
   have hown : ∀ p, σ.own p → ¬W p := fun p hp hw ↦ (hW p hw).elim (h.old_off (hr.rt.2 p hp)) fun hg ↦
-    hg.elim (fun hg ↦ hr.str.own p hg hp) fun hg ↦ (hr.str.buf_ok hr.rt.1 hg).2.1 hp
-  refine ⟨hdf, ⟨⟨rt.inv_frame σ _ _ hr.rt.1.1 fun p hp ↦ hso p (hown p hp),
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hr.rt.1.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hr.rt.1.2.2 hso fun l hl i hi hw ↦ ?_⟩, hr.rt.2⟩,
+    hg.elim (fun hg ↦ hr.str.own p hg hp) fun hg ↦ (hr.str.buf_ok hr.rt.1.1 hg).2.1 hp
+  refine ⟨hdf, ⟨⟨⟨rt.inv_frame σ _ _ hr.rt.1.1.1 fun p hp ↦ hso p (hown p hp),
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hr.rt.1.1.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hr.rt.1.1.2.2 hso fun l hl i hi hw ↦ ?_⟩, hr.rt.1.2⟩, hr.rt.2⟩,
     ⟨hc, hp, hl, ht, hr.str.lt, hr.str.ne, hb, hr.str.live, hr.str.own, hr.str.nw, hr.str.got, hr.str.sep⟩, hr.buf,
     hr.kept.trans hk, hr.hole.trans (HoleKept.of_sameOutside hso fun p hp ↦ ?_)⟩
   · exact (hW _ hw).elim (h.rt.2.2.2.2.2 l hl i hi) fun hg ↦ hg.elim (hr.str.got l hl i hi) fun hg ↦
-      (hr.str.buf_ok hr.rt.1 hg).2.2 l hl i hi rfl
+      (hr.str.buf_ok hr.rt.1.1 hg).2.2 l hl i hi rfl
   · refine (hW p hp).elim (fun hs ↦ hr.kept p (mapped_of_scratchRet h.rt.1 hs)) fun hg ↦ hg.elim (fun hg ↦ ?_)
-      fun hg ↦ (hr.str.buf_ok hr.rt.1 hg).1
+      fun hg ↦ (hr.str.buf_ok hr.rt.1.1 hg).1
     obtain ⟨i, hi, rfl⟩ := InRange.offset hg
     exact hr.str.hdr_mapped i hi
 
@@ -208,7 +208,7 @@ theorem Run.trans (h1 : Run rt σ0 L a b0 m0 σ1 b1 m1) (h2 : Run rt σ1 L a b1 
     · exact h1.rt.2 p hp
     · exact .inr (.inl (unm_of_kept h1.kept hp))
     · exact h1.buf p hp
-  exact ⟨h2.df, ⟨h2.rt.1, fun p hp ↦ hold p (h2.rt.2 p hp)⟩, h2.str, fun p hp ↦ hold p (h2.buf p hp),
+  exact ⟨h2.df, ⟨⟨h2.rt.1.1, h1.rt.1.2.trans h2.rt.1.2⟩, fun p hp ↦ hold p (h2.rt.2 p hp)⟩, h2.str, fun p hp ↦ hold p (h2.buf p hp),
     h1.kept.trans h2.kept, h1.hole.trans h2.hole⟩
 
 /-- **A callee's precondition**, entered `F` bytes below the entry's RSP. -/

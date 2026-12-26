@@ -126,7 +126,8 @@ theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} 
     (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
-  refine ⟨NativeRustcX64.Sym.Cfg.rtPost_saved hs fun _ h => h, hinv, hla.kept_rt hk, hso, fun _ h => .inl h, GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
+  refine ⟨NativeRustcX64.Sym.Cfg.rtPost_saved hs fun _ h => h, hinv, hla.kept_rt hk, hso, fun _ h => .inl h,
+    GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
   rintro (h | h | h | h)
   · exact (hg.1 l hl).2.2 i hi h
   · exact hgo l hl i hi (scratch_scratchRet h)

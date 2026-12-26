@@ -50,16 +50,16 @@ theorem aligned16 {q : BitVec 64} {j : Nat} (h : q.toNat % 16 = 0) (hj : j ≤ 4
 
 /-- The heap's state survives dropping live blocks. -/
 theorem HeapInv.sub {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h)
-    {l : List (BitVec 64 × Nat)} (hl : ∀ b ∈ l, b ∈ σ.live) : HeapInv ⟨σ.own, l, σ.tls, σ.thr⟩ d h :=
+    {l : List (BitVec 64 × Nat)} (hl : ∀ b ∈ l, b ∈ σ.live) : HeapInv ⟨σ.own, l, σ.tls, σ.thr, σ.arg⟩ d h :=
   { hi with live := fun b hb => hi.live b (hl b hb) }
 
 theorem liveApart_sub {σ : RtState} {d : DataMem} (h : LiveApart σ d)
-    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : LiveApart ⟨σ.own, l, σ.tls, σ.thr⟩ d :=
+    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : LiveApart ⟨σ.own, l, σ.tls, σ.thr, σ.arg⟩ d :=
   ⟨fun b hb => h.1 b (hl.subset hb), List.Pairwise.sublist hl h.2.1,
     fun b hb => h.2.2 b (hl.subset hb)⟩
 
 theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d)
-    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l, σ.tls, σ.thr⟩ d :=
+    {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l, σ.tls, σ.thr, σ.arg⟩ d :=
   ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
 section
@@ -226,7 +226,7 @@ theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec (wrt B) S := by
   · exact ⟨σ, .inl ⟨h0, rtPost_same hpre.1 h5 h3 _, rfl⟩, holeKept_of_eq h3⟩
   · obtain ⟨h, hi⟩ := hpre.1.2.1
     have hsub : (σ.live.erase (reg m .rdi, n)).Sublist σ.live := List.erase_sublist
-    exact ⟨⟨σ.own, σ.live.erase (reg m .rdi, n), σ.tls, σ.thr⟩, .inr ⟨h0, ⟨h5,
+    exact ⟨⟨σ.own, σ.live.erase (reg m .rdi, n), σ.tls, σ.thr, σ.arg⟩, .inr ⟨h0, ⟨h5,
       ⟨h, by rw [h3]; exact hi.sub fun _ hb => hsub.subset hb⟩,
       by rw [h3]; exact liveApart_sub hpre.1.2.2.1 hsub, fun _ _ => by rw [h3], fun _ h => .inl h,
       by rw [h3]; exact gotSlots_sub hpre.1.2.2.2.2.1 hsub, rfl, rfl⟩, rfl⟩, holeKept_of_eq h3⟩

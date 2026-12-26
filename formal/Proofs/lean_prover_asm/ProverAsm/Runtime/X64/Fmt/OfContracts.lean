@@ -20,7 +20,7 @@ public section
 theorem formatInner_of_contracts [Host] {rt : Runtime} {S0 S : Nat} {tb cell : BitVec 64} {off : Nat}
     (hp : FmtPlaced) (hc : Contracts rt S0 tb cell off) (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) :
     FormatInnerSpec rt S := by
-  obtain ⟨hcpy, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, hmal, -, hre, -⟩ := hc
   exact formatInner_spec hp hmal hre hcpy hS hS'
 
 end

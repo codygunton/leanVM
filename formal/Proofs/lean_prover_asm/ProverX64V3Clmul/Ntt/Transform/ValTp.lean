@@ -495,36 +495,6 @@ def tlmBf (c : TCapture) (tb : BitVec 64) (off : Nat) (q : BitVec 64) : Prop :=
   InRange c.out (8 * c.outLen) q ∨ ScratchCellByte tb off q
 
 section
-variable [Host] {rt : Runtime} {S T : Nat} {tb : BitVec 64} {off : Nat} {tbs : Nat → BitVec 64}
-  {c : TCapture} {job : Job} {cell : BitVec 64} {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-
-/-- **`drain`'s contract at the transpose's site**, from the pool's for race-free jobs and the closure's
-(`TlmSpec`), for a `WORKER_ID` cell off the output and the message. -/
-theorem tp_drain (hd : DrainSpecRaceFree rt (tlmStack S) cell off) (hs : TlmSpec rt S tb off)
-    (ok : TlmOk tb off job.data c)
-    (hwc : ∀ i < 8, ¬ InRange c.out (8 * c.outLen) (cell + BitVec.ofNat 64 i) ∧
-      ¬ InRange c.msg (8 * c.msgLen) (cell + BitVec.ofNat 64 i))
-    (htb : tbs 0 = tb) (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles)
-    (hcg : CellsGot T tbs off) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre (tlmStack S) T job cell 0 w0 m ∧
-        DrainIn rt (tlmStack S) T tbs off job (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
-          (fun _ _ ↦ True) (fun _ ↦ []) (tlmBf c tb off) σ lines m)
-      (fun m m' ↦ DispPost (tlmStack S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        (tlmBf c tb off) rt σ T tbs off lines
-        (JobVal T job.tasks (tlmEff c) (CellSame tb off) (tlmBf c tb off) (fun _ ↦ False) tbs off (fun _ ↦ [])
-          (KeepsLiveJob rt (tlmStack S) T tbs off job cell (TlmInv off job.data c)
-            (InRegions (tlmRegions c job.data)) (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ [])))
-        m m') := by
-  obtain ⟨hu, hcf, hif, hrf, his, hrs, hff, hrace, hat, hcom⟩ := tlm_race ok hwc
-  have hnw : NoWrap c.out (8 * c.outLen) := ok.nowrap _ List.mem_cons_self
-  exact kit_drain hd hu (tlm_jobSpec hs ok htb hje hjt) (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) hcf hif hrf his hrs hff
-    hrace hat hcom (fun q hq ↦
-      ⟨fun _ hw ↦ hq (.inl (tlmW_out ok.geom hnw hw)), id, fun _ h ↦ h, fun h ↦ hq (.inr h)⟩) hcg
-
-end
-
-section
 variable [Host] {cc : Call} {K : DispSite} {k : Nat} {kc : DispCtx} {σc σ' : RtState}
   {lines lines' : Nat → BitVec 64 × Nat} {Bf : BitVec 64 → Prop} {bs : List Nat} {d0 : MachineData}
   {st : MachineState} {n : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}

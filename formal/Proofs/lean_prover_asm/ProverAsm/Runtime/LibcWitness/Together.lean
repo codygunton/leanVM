@@ -27,18 +27,6 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
-/-- `memcpy`'s contract with the scratch stack and the direction flag, from rustc's `memcpy`. -/
-theorem memcpy_contract [Host] (hdf : DfKept) {S : Nat}
-    (h : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : MemcpySpec S :=
-  spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
-    ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
-
-/-- `memset`'s contract with the scratch stack and the direction flag, from rustc's `memset`. -/
-theorem memset_contract [Host] (hdf : DfKept) {S : Nat}
-    (h : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : MemsetSpec S :=
-  spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
-    ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
-
 /-- `WORKER_ID`'s word in the dispatcher's block of thread-local storage. -/
 abbrev widCell : BitVec 64 := BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel
 

@@ -75,6 +75,24 @@ theorem threadBlock_ne_line (a : BitVec 64) (line : BitVec 64 × Nat) :
 section
 variable [Kraken.Labels]
 
+/-- **The threads stay ready to start** (`StartReady`) in memory that keeps the mapped bytes mapped and the read-only
+words that a worker's start reads (`ThreadRo`). -/
+theorem StartReady.of_agree {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {d d' : DataMem}
+    (h : StartReady σ T tbs d) (hk : ∀ q, (d.get? q).isSome → (d'.get? q).isSome)
+    (hag : 2 ≤ T → ∀ q, ThreadRo q → d'.get? q = d.get? q) : StartReady σ T tbs d' := fun hT ↦ by
+  obtain ⟨hm, ha, h1, h2, h3, h4⟩ := h hT
+  -- The word at `o` of a read-only block of `n` bytes.
+  have word : ∀ {a : BitVec 64} {o n v : Nat}, o + 8 ≤ n ∧ n ≤ 64 → (∀ q, InRange a n q → ThreadRo q) →
+      WordAt d (a + BitVec.ofNat 64 o) 8 v → WordAt d' (a + BitVec.ofNat 64 o) 8 v := fun ho hr hw ↦
+    hw.of_agree fun i hi ↦ hag hT _ (hr _ (by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact inRange_add (by omega) (by omega)))
+  exact ⟨fun q hq ↦ hk q (hm q hq), ha,
+    fun l hl ↦ (h1 l hl).of_agree fun i hi ↦ hag hT _ (.inl (.inl ⟨l, hl, inRange_add (by decide) hi⟩)),
+    word (n := 32) (by decide) (fun q hq ↦ .inl (.inr (.inl hq))) h2,
+    word (n := 40) (by decide) (fun q hq ↦ .inl (.inr (.inr hq))) h3,
+    fun l hl ↦ word (n := 16) (by decide) (fun q hq ↦ .inr ⟨l, hl, hq⟩) (h4 l hl)⟩
+
 /-- The bytes that a call which dispatches may unmap: those the runtime could change, and the blocks it
 freed. -/
 abbrev CallRel (σ : RtState) (T : Nat) (sc : Scratches) (f : List (BitVec 64 × Nat)) (d : DataMem)
@@ -501,7 +519,12 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
     (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRange b.1 b.2 q) :
     PoolReady σ' T p wp cell sc d' :=
   ⟨PoolReadyCore.of_agree_lines h.1 hthr hla' hk hag hlines hpool hown hnew, h.2.1, fun hT q hq ↦ h.2.2.1 hT q (lateMem_threads hthr hq),
-    fun hT hq ↦ h.2.2.2 hT (lateMem_threads hthr hq)⟩
+    fun hT ↦ ⟨fun hq ↦ (h.2.2.2 hT).1 (lateMem_threads hthr hq), fun i h0 hi ↦ by rw [hthr.1]; exact (h.2.2.2 hT).2.1 i h0 hi,
+      fun q hr ↦ ((h.2.2.2 hT).2.2 q hr).imp
+        (fun hn hq ↦ hn ((poolMem_congr (fun a ha ↦ hag a (.inl (.inl ⟨hT, .inr (.inl ha)⟩)) (by
+          have hm := (h.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.1 _ ha
+          rwa [eq_add_off] at hm)) q).mp hq))
+        fun hn hq ↦ hn (lateMem_threads hthr hq)⟩⟩
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
 (`PoolReads`), and the mapped memory but the runtime's own, to a runtime with the same threads and live blocks

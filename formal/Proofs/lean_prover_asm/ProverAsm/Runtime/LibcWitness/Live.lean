@@ -62,7 +62,7 @@ theorem inBlk_iff {q : BitVec 64} : InBlk q ↔
 /-- The runtime owns the bump word, the heap from the bump value on and the two live blocks' headers. -/
 def σL : RtState :=
   ⟨fun p ↦ InRange bumpW 16 p ∨ (liveH ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr [0x10000018, 0x100002A8] p,
-    [(liveP, poolBytes), (liveW, workerBytes * 2)], wtls 0, wthr 0⟩
+    [(liveP, poolBytes), (liveW, workerBytes * 2)], wtls 0, wthr 0, fun _ ↦ 0⟩
 
 /-- What the runtime owns, by address. -/
 theorem ownL_iff {p : BitVec 64} : σL.own p ↔ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000010) ∨
@@ -111,9 +111,12 @@ theorem inBlk_mapped {q : BitVec 64} (h : InBlk q) : (mL.dmem.get? q).isSome := 
 /-- **The heap's state with the two blocks live.** -/
 theorem heapInv_live : HeapInv σL mL.dmem liveH := by
   have hb : bumpW.toNat = 0x10000000 := rfl
+  have hz : WordAt mL.dmem thrW 8 0 := by
+    rw [show thrW = bumpW + BitVec.ofNat 64 8 by decide]
+    exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
   refine ⟨?_, by decide, by decide, by decide, fun i hi => .inl (inRange_ofNat hi (by decide)), fun p h1 h2 => ?_,
-    fun b hb' => ?_, ⟨[0x10000018, 0x100002A8], .cons (n := 640) ?_ (by decide) (.cons (n := 48) ?_ (by decide) .nil),
-      fun _ => Iff.rfl⟩, 0, ?_, rfl, rfl⟩
+    fun b hb' => ?_, owns_zero hz (.cons (n := 640) ?_ (by decide) (.cons (n := 48) ?_ (by decide) .nil))
+      fun _ => Iff.rfl, 0, hz, rfl, rfl, fun h => absurd rfl h⟩
   · have := memOf_heapWord liveRsv liveHeap (o := 0) (n := 8) (v := liveH) (by decide)
       (by decide) (by decide)
     simpa [mL, machOf] using this
@@ -146,8 +149,6 @@ theorem heapInv_live : HeapInv σL mL.dmem liveH := by
   · rw [show BitVec.ofNat 64 (heapStart + 8) = bumpW + BitVec.ofNat 64 0x18 by decide]
     exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
   · rw [show BitVec.ofNat 64 (bumpNext heapStart 640 + 8) = bumpW + BitVec.ofNat 64 0x2A8 by decide]
-    exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
-  · rw [show thrW = bumpW + BitVec.ofNat 64 8 by decide]
     exact memOf_heapWord _ _ (by decide) (by decide) (by decide)
 
 /-- The live blocks are apart from the runtime's memory and from each other, and mapped. -/

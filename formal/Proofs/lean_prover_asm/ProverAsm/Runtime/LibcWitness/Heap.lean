@@ -8,12 +8,14 @@ public import ProverAsm.Runtime.Bytes
 
 `wrt S`: the runtime of the witness's C library, with `S` bytes of stack for each call. Its invariant
 (`HeapInv`) says that the bump word at `bumpAddr` holds `h`, a multiple of 16 in the heap; the
-runtime owns the bump word and the 8 bytes after it (`thrW`), every heap byte from `h` on (all of them mapped) and the header of every
+runtime owns the bump word and the 8 bytes after it (`thrW`), every heap byte from `h` on (all of them mapped), worker `1`'s `CURRENT` and the header of every
 block ever handed out (the 8 bytes below it, holding its size; each block lies below `h`), and
 **nothing else**. The headers are found from the heap's start on, each block's size giving the next
 one's place (`Walk`), so memory alone says what the runtime owns (`HeapInv.own_iff`): no two states of
 the runtime fit one memory with different bytes in `own`. The invariant also says where the
-threads' blocks of thread-local storage and their records are (`wtls`, `wthr`), by the word at `thrW`. It reads memory only where the runtime owns
+threads' blocks of thread-local storage and their records are (`wtls`, `wthr`), by the word at `thrW`, and that a
+worker's `CURRENT` (`cells`, 8 bytes that the runtime owns too) holds its record's address plus 16: here a worker has started when the
+pool's setup returns. So `Runtime.inv_rec` holds by its first case. It reads memory only where the runtime owns
 it, so it survives every write elsewhere.
 `TOPOLOGY` and `POOL` are the program's statics, not the runtime's.
 
@@ -129,11 +131,20 @@ theorem Walk.snoc {d d' : DataMem} {h a n : Nat} {hs : List Nat} (w : Walk d h a
 abbrev thrW : BitVec 64 := 0x10000008#64
 
 /-- Each thread's block of thread-local storage, where the word at `thrW` is `v`: the dispatcher's at `tlsBase`, worker `1`'s 64 bytes
-above `v`. -/
-def wtls (v i : Nat) : BitVec 64 := BitVec.ofNat 64 (if i = 0 then tlsBase else v + 64 + 0x200 * (i - 1))
+above `v`; `0` where there is no thread: every worker if `v` is `0`, and the workers from `2` on. -/
+def wtls (v i : Nat) : BitVec 64 := BitVec.ofNat 64 (if i = 0 then tlsBase else if i = 1 ∧ v ≠ 0 then v + 64 else 0)
 
 /-- Each worker's record, where the word at `thrW` is `v`: worker `1`'s at `v`. -/
 def wthr (v i : Nat) : BitVec 64 := BitVec.ofNat 64 (v + 0x200 * (i - 1))
+
+/-- `CURRENT`'s `@DTPOFF` in the witness host. -/
+abbrev curW : BitVec 64 := 0x98#64
+
+/-- The address of worker `1`'s `CURRENT`, where the word at `thrW` is `v`: `0x98` bytes into its block of thread-local storage. -/
+def cells (v : Nat) : List Nat := if v = 0 then [] else [v + 0xD8]
+
+/-- The word at `thrW`. -/
+def thrOf (d : DataMem) : Nat := wordOf d thrW 8
 
 /-- The heap's state at bump value `h`. -/
 structure HeapInv (σ : RtState) (d : DataMem) (h : Nat) : Prop where
@@ -146,8 +157,50 @@ structure HeapInv (σ : RtState) (d : DataMem) (h : Nat) : Prop where
   live : ∀ b ∈ σ.live, heapStart + 16 ≤ b.1.toNat ∧ b.1.toNat ≤ h ∧
     WordAt d (b.1 - 8#64) 8 b.2 ∧ ∀ i < 8, σ.own (b.1 - 8#64 + BitVec.ofNat 64 i)
   owns : ∃ hs, Walk d h heapStart hs ∧
-    ∀ p, σ.own p ↔ InRange bumpW 16 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr hs p
-  threads : ∃ v, WordAt d thrW 8 v ∧ σ.tls = wtls v ∧ σ.thr = wthr v
+    ∀ p, σ.own p ↔ InRange bumpW 16 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr (cells (thrOf d) ++ hs) p
+  threads : ∃ v, WordAt d thrW 8 v ∧ σ.tls = wtls v ∧ σ.thr = wthr v ∧
+    (v ≠ 0 → heapStart + 8 ≤ v + 0xD8 ∧ v + 0xD8 + 8 ≤ h ∧ WordAt d (BitVec.ofNat 64 (v + 0xD8)) 8 (v + 16))
+
+/-- A header's byte, among more headers. -/
+theorem InHdr.right {hs : List Nat} (l : List Nat) {p : BitVec 64} (h : InHdr hs p) : InHdr (l ++ hs) p :=
+  let ⟨a, ha, hr⟩ := h
+  ⟨a, List.mem_append_right _ ha, hr⟩
+
+/-- `HeapInv.owns` where no worker is there. -/
+theorem owns_zero {o : BitVec 64 → Prop} {d : DataMem} {h : Nat} {hs : List Nat} (hz : WordAt d thrW 8 0) (w : Walk d h heapStart hs)
+    (ho : ∀ p, o p ↔ InRange bumpW 16 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr hs p) :
+    ∃ hs, Walk d h heapStart hs ∧
+      ∀ p, o p ↔ InRange bumpW 16 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr (cells (thrOf d) ++ hs) p :=
+  ⟨hs, w, by rw [thrOf, hz.2, show cells 0 = [] from rfl, List.nil_append]; exact ho⟩
+
+/-- Worker `1`'s `CURRENT` is the runtime's. -/
+theorem HeapInv.ownCur {σ : RtState} {d : DataMem} {h v : Nat} (hi : HeapInv σ d h) (hw : WordAt d thrW 8 v) (h0 : v ≠ 0)
+    {q : BitVec 64} (hq : InRange (BitVec.ofNat 64 (v + 0xD8)) 8 q) : σ.own q := by
+  obtain ⟨hs, -, ho⟩ := hi.owns
+  refine (ho q).2 (.inr (.inr ⟨v + 0xD8, List.mem_append_left _ ?_, hq⟩))
+  rw [thrOf, hw.2, cells, ite_eq_right h0]
+  exact List.mem_singleton_self _
+
+/-- Worker `1`'s `CURRENT` and the headers lie between the heap's start and the bump value. -/
+theorem HeapInv.bounds {σ : RtState} {d : DataMem} {h : Nat} {hs : List Nat} (hi : HeapInv σ d h) (w : Walk d h heapStart hs) :
+    ∀ a ∈ cells (thrOf d) ++ hs, heapStart + 8 ≤ a ∧ a + 8 ≤ h := by
+  intro a ha
+  rcases List.mem_append.mp ha with ha | ha
+  · obtain ⟨v, hw, -, -, hc⟩ := hi.threads
+    rw [thrOf, hw.2, cells] at ha
+    by_cases h0 : v = 0
+    · rw [ite_eq_left h0] at ha
+      exact absurd ha List.not_mem_nil
+    · rw [ite_eq_right h0, List.mem_singleton] at ha
+      subst ha
+      exact ⟨(hc h0).1, (hc h0).2.1⟩
+  · exact w.bounds a ha
+
+/-- The word at `thrW` stays where its bytes stay. -/
+theorem HeapInv.thrOf_eq {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ d h)
+    (he : ∀ i < 8, d'.get? (thrW + BitVec.ofNat 64 i) = d.get? (thrW + BitVec.ofNat 64 i)) : thrOf d' = thrOf d := by
+  obtain ⟨v, hw, -⟩ := hi.threads
+  exact (hw.of_agree he).2.trans hw.2.symm
 
 /-- The word at `thrW` is the runtime's. -/
 theorem HeapInv.ownThr {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) {i : Nat} (h8 : i < 8) :
@@ -184,21 +237,46 @@ theorem HeapInv.frame {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ
     exact ⟨h1, h2, h3.of_agree fun i hi' => he _ (h4 i hi'), h4⟩
   owns := by
     obtain ⟨hs, w, ho⟩ := hi.owns
-    exact ⟨hs, w.frame (fun p hp => he p ((ho p).2 (.inr (.inr hp)))), ho⟩
+    refine ⟨hs, w.frame (fun p hp => he p ((ho p).2 (.inr (.inr (hp.right _))))), ?_⟩
+    rw [hi.thrOf_eq fun i hi' => he _ (hi.ownThr hi')]
+    exact ho
   threads := by
-    obtain ⟨v, hw, ht⟩ := hi.threads
-    exact ⟨v, hw.of_agree fun i hi' => he _ (hi.ownThr hi'), ht⟩
+    obtain ⟨v, hw, h1, h2, hc⟩ := hi.threads
+    exact ⟨v, hw.of_agree fun i hi' => he _ (hi.ownThr hi'), h1, h2, fun h0 => ⟨(hc h0).1, (hc h0).2.1,
+      (hc h0).2.2.of_agree fun i hi' => he _ (hi.ownCur hw h0 (inRange_ofNat hi' (by decide)))⟩⟩
+
+/-- **The heap's state names the real record of each worker** (`Runtime.inv_rec`): only worker `1` can be there, and its `CURRENT`, a word of
+the runtime's memory, holds its record's address plus 16. -/
+theorem HeapInv.record {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) {i : Nat} (h0 : 0 < i) (ht : σ.tls i ≠ 0) :
+    ThreadRec curW σ d i := by
+  obtain ⟨v, hw, h1, h2, hc⟩ := hi.threads
+  have hiv : i = 1 ∧ v ≠ 0 := Classical.byContradiction fun hn => ht (by
+    rw [h1, wtls, ite_eq_right (Nat.pos_iff_ne_zero.mp h0), ite_eq_right hn])
+  obtain ⟨rfl, hv⟩ := hiv
+  have hlt : h ≤ 0x20000000 := hi.hi
+  have hc1 := (hc hv).2.1
+  have e : σ.tls 1 + curW = BitVec.ofNat 64 (v + 0xD8) := by
+    rw [h1, wtls, ite_eq_right (by decide), ite_eq_left ⟨rfl, hv⟩, show curW = BitVec.ofNat 64 0x98 from rfl, ← BitVec.ofNat_add,
+      show v + 64 + 0x98 = v + 0xD8 by omega]
+  have e' : σ.thr 1 = BitVec.ofNat 64 v := by rw [h2, wthr, Nat.sub_self, Nat.mul_zero, Nat.add_zero]
+  refine ⟨fun q hq => ?_, v + 16, by rw [e]; exact (hc hv).2.2, fun _ => ?_, fun h => by omega⟩
+  · rw [e] at hq
+    exact hi.ownCur hw hv hq
+  · rw [e', show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, ← BitVec.ofNat_add, BitVec.toNat_ofNat]
+    omega
 
 /-- **The witness's runtime**, `S` bytes of stack for each call. -/
 def wrt (S : Nat) : Runtime where
   budget := S
+  current := curW
   Inv σ d := ∃ h, HeapInv σ d h
   inv_frame _ _ _ := fun ⟨h, hi⟩ he => ⟨h, hi.frame he⟩
-  inv_tls _ _ _ := fun ⟨_, hi⟩ ⟨_, hi'⟩ => by
-    obtain ⟨v, hw, h1, h2⟩ := hi.threads
-    obtain ⟨v', hw', h1', h2'⟩ := hi'.threads
+  inv_rec _ _ := fun ⟨_, hi⟩ _ h0 ht => hi.record h0 ht
+  inv_tls _ _ _ := fun ⟨_, hi⟩ ⟨_, hi'⟩ _ _ _ => by
+    obtain ⟨v, hw, h1, h2, -⟩ := hi.threads
+    obtain ⟨v', hw', h1', h2', -⟩ := hi'.threads
     obtain rfl := hw.2.symm.trans hw'.2
-    exact ⟨h1'.trans h1.symm, h2'.trans h2.symm⟩
+    exact ⟨by rw [h1, h1'], by rw [h2, h2']⟩
 
 /-- The bytes that an allocation of `n` bytes at `q` leaves to nobody: the 8 below the block's header, and those from
 the block's end to the next multiple of 16. -/
@@ -207,7 +285,7 @@ def Pad (q : BitVec 64) (n : Nat) (p : BitVec 64) : Prop :=
 
 /-- The state after handing out the `n` bytes at `q`. -/
 def grant (σ : RtState) (q : BitVec 64) (n : Nat) : RtState :=
-  ⟨fun p => σ.own p ∧ ¬ InRange q n p ∧ ¬ Pad q n p, (q, n) :: σ.live, σ.tls, σ.thr⟩
+  ⟨fun p => σ.own p ∧ ¬ InRange q n p ∧ ¬ Pad q n p, (q, n) :: σ.live, σ.tls, σ.thr, σ.arg⟩
 
 /-- What the runtime owns after an allocation of `n` bytes at `h`, by address. -/
 theorem own_grant {o : BitVec 64 → Prop} {h n : Nat} {hs : List Nat} (hlo : heapStart ≤ h) (hal : h % 16 = 0)

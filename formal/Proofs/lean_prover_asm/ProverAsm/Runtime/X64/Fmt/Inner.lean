@@ -642,7 +642,7 @@ private theorem stepM {tr : Steps} [Takes rt tr]
       show Bf rt σ0 m0 σ1 ⟨(g 22).toNat, reg d2 .rax, []⟩ d2
       exact
         { df := hdf2
-          rt := ⟨hpost.rtAt, fun p hp ↦ (hpost.2.2.2.2.1 p hp).imp_right fun h ↦
+          rt := ⟨⟨hpost.rtAt, hpost.threads⟩, fun p hp ↦ (hpost.2.2.2.2.1 p hp).imp_right fun h ↦
             h.imp_left (unm_of_kept hk1)⟩
           hole := hs1.hole.trans hhk
           live := by
@@ -793,7 +793,7 @@ private theorem stepW {tr : Steps} [Takes rt tr]
     refine ⟨σ2, b2, htx, ?_, ?_, ?_, ?_⟩
     · exact
         { df := hrun.df
-          rt := ⟨hrun.rt.1, fun p h ↦ hback p (hrun.rt.2 p h)⟩
+          rt := ⟨⟨hrun.rt.1.1, hb1.rt.1.2.trans hrun.rt.1.2⟩, fun p h ↦ hback p (hrun.rt.2 p h)⟩
           hole := hb1.hole.trans hrun.hole
           live := hrun.str.live
           buf := fun p h ↦ (hback p (hrun.buf p h)).imp_right fun h ↦ h.resolve_right not_false
@@ -838,7 +838,7 @@ private theorem stepC {tr : Steps} [Takes rt tr]
     rw [show (Sym.var 27).eval (cC.envAt k g st.data) = _ from h27] at w8
     rw [show (Sym.var 28).eval (cC.envAt k g st.data) = _ from h28, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by have := hb.lt; have := hb.le; omega)] at w16
-    refine .done _ ⟨h1, h2, hb1.df, σ, b.blk, b.cap, b.ptr, ⟨h3, hb1.rt.1.1, hb1.rt.1.2.1, ?_, ?_, hb1.rt.1.2.2⟩, ?_,
+    refine .done _ ⟨h1, h2, hb1.df, σ, b.blk, b.cap, b.ptr, ⟨h3, hb1.rt.1.1.1, hb1.rt.1.1.2.1, ?_, ?_, hb1.rt.1.1.2.2, hb1.rt.1.2⟩, ?_,
       ⟨w0, w8, w16, hb1.le, hb1.lt, hb1.ne, hb1.bytes⟩, ?_, hb1.live, ?_, hb1.hole⟩
     · exact h4.mono fun p h ↦ h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left fun h ↦ h.resolve_right not_false
     · exact fun p h ↦ (hb1.rt.2 p h).imp_right fun h ↦ h.imp_right False.elim
@@ -862,8 +862,8 @@ private theorem stepC {tr : Steps} [Takes rt tr]
       have hl : (b.ptr, b.cap) ∈ σ.live := by
         rw [hb1.live, SBuf.blk, ite_eq_right hc0]
         exact List.mem_cons_self
-      obtain ⟨hm1, hm2, -⟩ := hb1.rt.1.2.1.2.2 _ hl
-      refine ⟨hm1, hm2, fun i hi ↦ ⟨?_, hb1.rt.1.2.1.1 _ hl i hi, ?_⟩⟩
+      obtain ⟨hm1, hm2, -⟩ := hb1.rt.1.1.2.1.2.2 _ hl
+      refine ⟨hm1, hm2, fun i hi ↦ ⟨?_, hb1.rt.1.1.2.1.1 _ hl i hi, ?_⟩⟩
       · exact (hb1.buf _ (inRange_add hi)).imp_right .inl
       · exact own_off hrt (Y := fun _ ↦ False) (fun _ h ↦ h.elim) ((hb1.buf _ (inRange_add hi)).imp_right .inl)
 
@@ -970,7 +970,7 @@ public theorem inner_spec {tr : Steps} [Takes rt tr]
       rw [hb3, Nat.zero_add]
       exact ProverAsm.Bus.X64.LayoutTables.GotSlots.byte hrt.2.2.2.2.1 hmc hi
   have hs0 : ∀ g : Nat → BitVec 64, g 29 = reg m0 .rsi → Sc rt σ0 m0 g m0 := fun g h ↦
-    ⟨hdf, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun _ h ↦ .inl h⟩, HoleKept.refl m0, h⟩
+    ⟨hdf, ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩, HoleKept.refl m0, h⟩
   have hq : (Sym.ptr 2 0).eval (cE.envAt k (entryG m0 80 [(gotLabel "malloc", 8)]) m0) = reg m0 .rsi := by
     show (cE.envAt k (entryG m0 80 [(gotLabel "malloc", 8)]) m0).base 2 + BitVec.ofInt 64 0 = _
     rw [hb2]

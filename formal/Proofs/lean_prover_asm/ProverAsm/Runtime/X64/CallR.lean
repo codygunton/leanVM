@@ -230,16 +230,16 @@ def Conf.seg (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (X : RtState → DataMe
   back := back
 
 /-- `memcpy` is one step of a segment. -/
-theorem memcpyR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} :
+theorem memcpyR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} (hS : rt.budget ≤ S) :
     MemcpyR (Conf.seg rt Rd Wr X back) S :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
-    (.inl (.inr (.inl ⟨S, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
+    (.inl (.inr (.inl (.inl ⟨S, hS, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
 
 /-- `memset` is one step of a segment. -/
-theorem memsetR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} :
+theorem memsetR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} (hS : rt.budget ≤ S) :
     MemsetR (Conf.seg rt Rd Wr X back) S :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
-    (.inl (.inr (.inr (.inl ⟨S, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
+    (.inl (.inr (.inl (.inr (.inr (.inl ⟨S, hS, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))))) fun _ h ↦ .done _ h
 
 /-- Each call's bytes are within all bytes. -/
 theorem CallIn.all {gs : List Label} {σ : RtState} {B : List Region} {m : MachineData} :
@@ -247,7 +247,8 @@ theorem CallIn.all {gs : List Label} {σ : RtState} {B : List Region} {m : Machi
   ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ _ ↦ trivial⟩
 
 theorem _root_.ProverAsm.Runtime.PosixMemalignSpec.toR (h : PosixMemalignSpec rt S) :
-    PosixMemalignR Conf.all rt S := fun σ m hm ↦ h σ m hm.1
+    PosixMemalignR Conf.all rt S :=
+  fun σ m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, _⟩ ↦ h σ m ⟨⟨h1, h2, h3, h4, h5, h6, h7⟩, h8⟩
 
 theorem _root_.ProverAsm.Runtime.FreeSpec.toR (h : FreeSpec rt S) :
     FreeR Conf.all rt S := fun σ n m hm ↦ h σ n m hm.1

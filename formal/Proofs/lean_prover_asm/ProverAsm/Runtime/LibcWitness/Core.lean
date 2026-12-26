@@ -319,9 +319,13 @@ theorem core_room (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : 
     exact hi.bump.1 _ (by omega)
   -- What the runtime owns after it: the bump word, the heap from the new bump value on, the headers.
   obtain ⟨hs, hwalk, hown⟩ := hi.owns
-  have hhs := hwalk.bounds
+  have hhs := hi.bounds hwalk
+  have hthr : ∀ i < 8, st3.data.dmem.get? (thrW + BitVec.ofNat 64 i) = m.dmem.get? (thrW + BitVec.ofNat 64 i) := fun i hi' => by
+    have e : (thrW + BitVec.ofNat 64 i).toNat = 0x10000008 + i := by
+      rw [toNat_add_ofNat _ _ (by simp; omega)]; simp
+    exact hout _ (by rw [e]; omega) (by rw [e]; omega)
   have hog : ∀ p, (grant σ q n).own p ↔ InRange bumpW 16 p ∨ (bumpNext h n ≤ p.toNat ∧ p.toNat < heapEnd) ∨
-      InHdr (hs ++ [h + 8]) p :=
+      InHdr (cells (thrOf m.dmem) ++ hs ++ [h + 8]) p :=
     own_grant hi.lo hi.al (by unfold bumpNext; show _ ≤ 0x20000000; omega) hhs hown
   have hhd : ∀ p : BitVec 64, p.toNat < h ∨ (h + 8 ≤ p.toNat ∧ p.toNat < h + 16) → ¬ InRange q n p ∧ ¬ Pad q n p := by
     intro p hp'
@@ -334,7 +338,7 @@ theorem core_room (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : 
         by unfold bumpNext; show _ ≤ 0x20000000; omega, by unfold bumpNext; omega,
         fun i hi' => (hog _).2 (.inl ?_), fun p h1 h2 => ?_, fun b hb => ?_,
         ⟨hs ++ [h + 8], hwalk.snoc (fun p hp' => ?_) (by
-          rw [hq8, ← BitVec.ofNat_add] at hwH; exact hwH), hog⟩, ?_⟩
+          rw [hq8, ← BitVec.ofNat_add] at hwH; exact hwH), by rw [hi.thrOf_eq hthr, ← List.append_assoc]; exact hog⟩, ?_⟩
       · exact inRange_ofNat hi' (by decide)
       · have h2' : p.toNat < 0x20000000 := h2
         have hb' : h ≤ p.toNat := by unfold bumpNext at h1; omega
@@ -353,13 +357,17 @@ theorem core_room (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : 
             exact hout _ (by rw [e]; omega) (by rw [e]; omega)
           · have e := hhdr b.1 i hi' (by omega)
             exact ⟨a4 i hi', hhd _ (.inl (by rw [e]; omega))⟩
-      · have := hp'.addr hhs (by omega)
+      · have := hp'.addr hwalk.bounds (by omega)
         have h3 : heapStart = 0x10000010 := rfl
         exact hout p (by omega) (by omega)
-      · obtain ⟨v, hw, ht⟩ := hi.threads
-        refine ⟨v, hw.of_agree fun i hi' => ?_, ht⟩
-        have e : (thrW + BitVec.ofNat 64 i).toNat = 0x10000008 + i := by
-          rw [toNat_add_ofNat _ _ (by simp; omega)]; simp
+      · obtain ⟨v, hw, h1, h2, hc⟩ := hi.threads
+        refine ⟨v, hw.of_agree hthr, h1, h2, fun h0 => ?_⟩
+        obtain ⟨c1, c2, c3⟩ := hc h0
+        have h3 : heapStart = 0x10000010 := rfl
+        refine ⟨c1, by unfold bumpNext; omega, c3.of_agree fun i hi' => ?_⟩
+        have e0 : (BitVec.ofNat 64 (v + 0xD8)).toNat = v + 0xD8 := by rw [BitVec.toNat_ofNat]; omega
+        have e : (BitVec.ofNat 64 (v + 0xD8) + BitVec.ofNat 64 i).toNat = v + 0xD8 + i := by
+          rw [toNat_add_ofNat _ _ (by rw [e0]; omega), e0]
         exact hout _ (by rw [e]; omega) (by rw [e]; omega)
   refine ⟨⟨⟨bumpNext h n, hI⟩, ?_, hsame3, hunm3, hk3, hmap3, hqn, hown3,
     by rw [hq]; have := hi.al; omega, hne, ?_⟩, h, hi, hI⟩

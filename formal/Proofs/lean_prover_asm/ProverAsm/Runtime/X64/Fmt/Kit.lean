@@ -40,11 +40,11 @@ def Out (σ0 : RtState) (S F : Nat) (X : BitVec 64 → Prop) (m0 : MachineData) 
 /-- No heap memory is dirty. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
-/-- The runtime at `σ` in `d`: its state, and its memory what it owned at the entry, what was not data memory then,
+/-- The runtime at `σ` in `d`: its state, the threads as at the entry, and its memory what it owned at the entry, what was not data memory then,
 or in `Y`. -/
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (Y : BitVec 64 → Prop) (σ : RtState)
     (d : DataMem) : Prop :=
-  RtAt rt σ d ∧ ∀ p, σ.own p → σ0.own p ∨ Unm m0 p ∨ Y p
+  (RtAt rt σ d ∧ SameThreads σ0 σ) ∧ ∀ p, σ.own p → σ0.own p ∨ Unm m0 p ∨ Y p
 
 end
 
@@ -153,10 +153,10 @@ theorem rtIn_leaf (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hYX : ∀ p, Y p �
     RtIn rt σ0 m0 Y σ st1.data.dmem := by
   have hso := hm.sameOutside_within hA.wf hw
   have hlim := fun a (h : InLim (A.envAt k g st.data) lim a) ↦ lim_ok hpre hF hA h0 hb hW hl h
-  refine ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha ↦ hso a fun hin ↦ ?_,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.1.2.1 (hm.kept_ro hA.wf),
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.1.2.2 hso fun l hl i hi hin ↦ (hlim _ hin).2 l hl i hi rfl⟩,
-    h.2⟩
+  refine ⟨⟨⟨rt.inv_frame σ _ _ h.1.1.1 fun a ha ↦ hso a fun hin ↦ ?_,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.1.1.2.1 (hm.kept_ro hA.wf),
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.1.1.2.2 hso fun l hl i hi hin ↦ (hlim _ hin).2 l hl i hi rfl⟩,
+    h.1.2⟩, h.2⟩
   exact (hlim _ hin).1 ((h.2 a ha).elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr h)))
     fun h ↦ .inr (.inr (.inl (hYX a h))))
 
@@ -177,8 +177,8 @@ omit [Host] in
 theorem rtPre_callee [Kraken.Labels] (hpre : RtPre rt S σ0 m0) (hSf : Sf + F ≤ S)
     (hY : ∀ p, Y p → ¬scratchRet m0 S p) {d1 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     (hk : Kept m0.dmem d1.dmem) (h : RtIn rt σ0 m0 Y σ d1.dmem) : RtPre rt Sf σ d1 :=
-  ⟨rtPre_callee_stackOk hpre hSf hd hk, h.1.1, h.1.2.1,
-    fun p hp ho ↦ own_off hpre hY (h.2 p ho) (rtPre_callee_stack hpre hSf hd hp).1, h.1.2.2,
+  ⟨rtPre_callee_stackOk hpre hSf hd hk, h.1.1.1, h.1.1.2.1,
+    fun p hp ho ↦ own_off hpre hY (h.2 p ho) (rtPre_callee_stack hpre hSf hd hp).1, h.1.1.2.2,
     fun l hl i hi hs ↦ hpre.2.2.2.2.2 l hl i hi (rtPre_callee_stack hpre hSf hd hs).1⟩
 
 /-- RSP at a call's leaf. -/
