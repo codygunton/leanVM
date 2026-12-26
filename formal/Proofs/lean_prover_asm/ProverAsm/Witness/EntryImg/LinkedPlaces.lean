@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.EntryImg
+public import ProverAsm.Witness.EntryImg.Host
 public import Elf.X64.Rel32
 
 /-!
@@ -9,9 +10,10 @@ public import Elf.X64.Rel32
 The end statements' premise on the relocated tables' places (`LinkedPlaces`) under any labels that meet the joint
 witness's `LabelPlan`: the tables are `0x800` bytes apart from `0x2000000`.
 
-`near` has a hypothesis: the targets of the relative words are below `2 ^ 31`. The witness's host places none of the
-pinned functions, so it does not resolve the jump tables' targets, and the address of an unresolved label is opaque. So
-this is not yet a witness of `LinkedPlaces` on `jhost`: that needs the 175 targets among the host's labels.
+`linkedPlaces_j` has a hypothesis for `near`: the targets of the relative words are below `2 ^ 31`. `linkedPlaces_jhost`
+is the premise on the joint host, in both link modes, without one. The host gives each target a section of one byte: it
+shows that the premise can hold, and says nothing of the real code's distance from the tables, which the ELF checker
+tests.
 -/
 
 namespace ProverAsm.Witness.EntryImg
@@ -57,7 +59,12 @@ theorem linkedPlaces_j (P : LabelPlan)
     rw [rel_nat P hi, rel_nat P hj]
     omega
 
+/-- **`LinkedPlaces` on the joint host.** -/
+theorem linkedPlaces_jhost (neg : Bool) : @LinkedPlaces (jlabels neg) :=
+  @linkedPlaces_j (jlabels neg) (labelPlan neg) (jhost_rel32_low neg)
+
 #guard_axioms linkedPlaces_j
+#guard_axioms linkedPlaces_jhost
 
 end
 
