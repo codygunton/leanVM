@@ -44,7 +44,7 @@ theorem Frame.live_off (hf : Frame rt σ σc W G m0 d) {b : BitVec 64 × Nat} (h
   have hpi : p = b.1 + BitVec.ofNat 64 (p - b.1).toNat := by
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   refine ⟨fun ho ↦ hf.2.2.1.1 b hb _ hp (hpi ▸ ho), fun l hl i hi he ↦ ?_⟩
-  exact hf.2.2.2.2.2.2.1 b hb l hl i hi (he ▸ hp)
+  exact hf.2.2.2.2.2.1.2.1 b hb l hl i hi (he ▸ hp)
 
 omit [Kraken.Labels] in
 theorem mod_sub_add {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) : (2 ^ 64 - b + a) % 2 ^ 64 = a - b := by
