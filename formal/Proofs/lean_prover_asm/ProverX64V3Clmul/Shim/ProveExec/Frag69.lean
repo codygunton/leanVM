@@ -308,7 +308,7 @@ theorem frag69_pre (H : PrePool PR XR rt S σ E dt x program bl e ks ebl kbl ρ 
       rcases ha with rfl | rfl
       · exact ⟨by show 0 < 208; decide, l5⟩
       · exact ⟨by show 0 < 48; decide, w5⟩
-    refine apart_bytes (proveRo_image r hr).1 hs.1 fun i hi hin ↦ ?_
+    refine apart_bytes (proveRo_host r hr).1 hs.1 fun i hi hin ↦ ?_
     obtain ⟨j, hj, e⟩ := eq_add_of_inRange hin
     exact (hro _ ⟨r, hr, inRange_add hi⟩).2 (e ▸ hs.2 j hj)
   refine ⟨hdf, ?_, ?_, ⟨⟨by omega, by omega, fun i hi ↦ ?_⟩, hrt1.1, hrt1.2.1, fun p hp ↦ (hsc p (hscr p hp)).2.1,
