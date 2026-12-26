@@ -119,6 +119,22 @@ public section
 section
 variable {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {T : Nat}
 
+/-- A result mapped on its error only is the result. -/
+private theorem ok_of_mapError {ε ε' α : Type} {f : ε → ε'} {r : Except ε α} {a : α}
+    (h : r.mapError f = .ok a) : r = .ok a := by
+  cases r <;> simp_all [Except.mapError]
+
+/-- **A fresh memory has no written cell past `used`** (`SegRun.Top.segRun_of_parts`' premise). -/
+theorem Fresh.clean {plan : Plan} (h : Fresh plan x program y) : y.1.Clean := by
+  have hm := h.mem
+  unfold startMem ProverAsm.Model.Segments.initMem at hm
+  simp only [bind, Except.bind] at hm
+  split at hm
+  · cases hm
+  rename_i m1 e1
+  exact ((ProverAsm.Model.Execute.Mem.Clean.ensure (fun _ _ ↦ rfl) _).put (ok_of_mapError e1)).put
+    (ok_of_mapError hm)
+
 /-- **A run with segments from the fresh state** is `execute_once`'s. -/
 theorem Fresh.rel_loops (h : Fresh (planOf program) x program y)
     {r : Except ProverAsm.Model.Execute.ExecError (Option (WalkState GPow))}
@@ -183,6 +199,7 @@ theorem once_run {T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} 
     obtain ⟨hrt, hSs, hk⟩ := hC.site
     have hrun := segRun_of_parts (c := c) (by rw [hk]; exact hp) (hP.segRun c st hC) hpd hps hpr hpo hpa hpg
       hdk (by rw [hrt]; exact hc) (by rw [hSs]; exact hS) (by rw [hrt, hSs]; exact hN) hC.pre hC.counts
+      hC.fresh.clean
       hC.tableOff
     have hst : (⟨c.m0, Host.addrOf c.k⟩ : MachineState) = st := by
       have hl : Kraken.label! segRunLabel = Host.addrOf kseg := hp.label (j := 0) rfl
