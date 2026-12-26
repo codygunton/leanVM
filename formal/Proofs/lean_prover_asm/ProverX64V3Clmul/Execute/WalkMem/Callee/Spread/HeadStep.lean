@@ -200,7 +200,7 @@ theorem done_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) 
       rw [show BitVec.ofInt 64 352 = BitVec.ofNat 64 (352 + 0) from rfl, c.F_add]
       exact BitVec.add_zero _
     have hpc' : st2.pc = Kraken.label! "free" :=
-      hpc2.trans (got_pc (senv_base (r := 1) rfl) ((I1.step.frame.2.2.2.2.2).1 _ hgot).1)
+      hpc2.trans (got_pc (senv_base (r := 1) rfl) ((I1.step.frame.2.2.2.2.2).1.1 _ hgot).1)
     have hb2 : (reg st2.data .rdi, 4 * th.cap.toNat) ∈ th.block 4 := by
       rw [hblk, hrdi]; exact List.mem_singleton_self _
     refine (fin_tail hP hfree I2 hpc' hrsp (pops_saved hm3 rfl hsaved hp1) hs2 hb2
@@ -258,7 +258,7 @@ theorem free_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) 
     exact BitVec.add_zero _
   have hrdi : reg st1.data .rdi = mh.ptr := (hm1.regs .rdi _ hrdi1).trans (eval_load8 E.ptr)
   have hpcf : st1.pc = Kraken.label! "free" := hpc1.1.trans
-    (got_pc (senv_base (r := 0) rfl) ((E.inv.step.frame.2.2.2.2.2).1 _ hgot).1)
+    (got_pc (senv_base (r := 0) rfl) ((E.inv.step.frame.2.2.2.2.2).1.1 _ hgot).1)
   have hF0 := hP.F_toNat
   have hT := hP.1.rt.1.1
   have e : c.T = c.S + 352 := rfl

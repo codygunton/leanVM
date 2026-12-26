@@ -205,7 +205,7 @@ abbrev cpEnv (c : NCall) (d : MachineData) (p ret : BitVec 64) : Env :=
 theorem cpEnv_wf (C : NCtx c) {σ : RtState} {B : List Region} {d : MachineData}
     (cr : NCarry c σ B d) (p ret : BitVec 64) : (cpEnv c d p ret).WF := by
   have hfw := frEnv_wf C cr ret
-  have hg := (cr.fr.2.2.2.2.2.1 "memcpy" memcpy_rt)
+  have hg := (cr.fr.2.2.2.2.2.1.1 "memcpy" memcpy_rt)
   refine Env.wf_of ⟨⟨hfw.mapped 0 _ _ rfl, hfw.noWrap 0 _ _ rfl⟩, ⟨hg.1.1, hg.2.1⟩, trivial⟩
     (.cons (fun e he ↦ by rw [List.mem_singleton] at he; subst he; exact got_apart C memcpy_rt)
       (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
@@ -221,7 +221,7 @@ theorem cpEnv_match {σ : RtState} {B : List Region} {d : MachineData} (cr : NCa
   intro i hi
   simpa only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
     List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
-    using IndexNewProof.got_byte cr.fr.2.2.2.2.2 memcpy_rt hi
+    using IndexNewProof.got_byte cr.fr.2.2.2.2.2.1 memcpy_rt hi
 
 omit [Host] in
 /-- An agreement from a call's `(o, o + 56)`. -/

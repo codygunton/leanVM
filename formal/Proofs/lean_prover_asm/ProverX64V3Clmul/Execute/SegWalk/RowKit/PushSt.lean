@@ -381,7 +381,7 @@ theorem byte (hb : r.BaseOk b) (H : r.Push b σc nb d) {y : Region} (hy : y ∈ 
 /-- A block of `nb` is no GOT slot's. -/
 theorem not_got (H : r.Push b σc nb d) {y : Region} (hy : y ∈ nb) {p : BitVec 64}
     (hp : InRange y.1 y.2 p) : ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i :=
-  fun l hl i hi he ↦ H.frame.2.2.2.2.2.2.1 y (H.mem_live hy) l hl i hi (he ▸ hp)
+  fun l hl i hi he ↦ H.frame.2.2.2.2.2.1.2.1 y (H.mem_live hy) l hl i hi (he ▸ hp)
 
 /-- **The machine on its segment** under the push's runtime. -/
 theorem held (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb d) :

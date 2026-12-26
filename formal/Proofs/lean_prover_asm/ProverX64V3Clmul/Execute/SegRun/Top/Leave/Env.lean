@@ -66,7 +66,7 @@ theorem frame_got (hso : Sofar c σ lv tb me.dmem) {l : Label} (hl : l ∈ runti
 theorem tEnv_wf (hL : Layout c) (hso : Sofar c σ lv tb me.dmem) (D : TRun c σ X me ds σ' m) :
     (tEnv c m ret).WFRo := by
   have hg : ∀ l ∈ runtimeSyms, Mapped m.dmem (gotAddr l) 8 ∧ NoWrap (gotAddr l) 8 := fun l hl ↦
-    have h := D.frame.2.2.2.2.2.1 l hl
+    have h := D.frame.2.2.2.2.2.1.1 l hl
     ⟨h.1.1, h.2.1⟩
   have hf : (("free" : Label)) ∈ runtimeSyms := by decide
   have hm : (("memcpy" : Label)) ∈ runtimeSyms := by decide
@@ -115,7 +115,7 @@ theorem tgot (D : TRun c σ X me ds σ' m) {l : Label} (hl : l ∈ runtimeSyms) 
     (hr : (tEnv c m ret).base r = gotAddr l) :
     (Sym.load r 0 8).eval (tEnv c m ret) = (Kraken.label! l).toBitVec := by
   have h : WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat :=
-    (D.frame.2.2.2.2.2.1 l hl).1
+    (D.frame.2.2.2.2.2.1.1 l hl).1
   show (tEnv c m ret).load r 0 8 = _
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hr, show (tEnv c m ret).mem0 = m.dmem from rfl,
     show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h.2]

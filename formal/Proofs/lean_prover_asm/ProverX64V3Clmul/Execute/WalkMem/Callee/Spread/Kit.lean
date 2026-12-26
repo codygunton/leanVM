@@ -186,7 +186,7 @@ theorem SInv.rtPre (h : SInv c s tmp m) (hP : c.Pre)
   have htop := hP.1.rt.1.2.1
   have e : c.T = c.S + 352 := rfl
   have hfr := h.step.frame
-  refine ⟨⟨by omega, by omega, fun i hi ↦ ?_⟩, hfr.2.1, hfr.2.2.1, fun p hp ↦ ?_, hfr.2.2.2.2.2,
+  refine ⟨⟨by omega, by omega, fun i hi ↦ ?_⟩, hfr.2.1, hfr.2.2.1, fun p hp ↦ ?_, hfr.2.2.2.2.2.1,
     fun l hl i hi hp ↦ hP.1.rt.2.2.2.2.2 l hl i hi (hsubR _ hp)⟩
   · exact hfr.1 _ (hP.stack0 (hsubR _ (inRange_of_lt _ hi))).1
   · obtain ⟨hmap, ho, hB⟩ := hP.stack0 (hsubR p hp)

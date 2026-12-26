@@ -232,7 +232,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.of_gpow (P : MemCall
       disj := ⟨fun r hr ↦ (hmemR hr).elim (hR0nw r) fun hr ↦ G.disj.1 r hr, ?_⟩
       notOwned := ?_
       got := fun r hr ↦ (hmemR hr).elim (fun hr ↦ H.got r (hR0 hr))
-        fun hr ↦ G.rt.2.2.2.2.2.2.1 r (hnewLive r hr)
+        fun hr ↦ G.rt.2.2.2.2.2.1.2.1 r (hnewLive r hr)
       offTable := fun r hr ↦ (hmemR hr).elim (fun hr ↦ hoffOld r hr _ (List.mem_singleton_self _))
         fun hr ↦ G.offTable r (List.mem_cons_of_mem _ hr)
       consts := fun r hr ↦ (hmemR hr).elim (fun hr ↦ H.consts r (hR0 hr)) fun hr ↦ G.consts r hr

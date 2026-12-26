@@ -159,7 +159,7 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
     omega
   have hfP : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ2 σ2
       (fun p ↦ InRange (la + 16#64) 8 p ∨ InRange elA 200 p) (fun _ ↦ False) st.data st'.data :=
-    Frame.of_safe A.frame.2.1 A.frame.2.2.1 A.frame.2.2.2.2.2 hk' hsP (fun p hp ho ↦ by
+    Frame.of_safe A.frame.2.1 A.frame.2.2.1 A.frame.2.2.2.2.2.1 hk' hsP (fun p hp ho ↦ by
       rcases hp with hp | hp
       · rcases A.frame.2.2.2.2.1 p ho with h | h | ⟨q, hq, hin⟩
         · exact (hsla.byte p (l16 hp)).1 h
@@ -169,7 +169,7 @@ theorem push_rounds (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks
       fun l hl i hi hp ↦ by
         rcases hp with hp | hp
         · exact P.got l hl i hi (l16 hp)
-        · exact A.frame.2.2.2.2.2.2.1 _ (A.live _ hblk2).1 l hl i hi (helin _ hp)
+        · exact A.frame.2.2.2.2.2.1.2.1 _ (A.live _ hblk2).1 l hl i hi (helin _ hp)
   have hfA := A.frame.trans hfP
   have keepAll : ∀ p, ¬ σ1.own p → ¬ FrOff c lOk p → ¬ InRange la 24 p →
       ¬ InRegions (hk.block lanesBytes) p → ¬ InRange elA 200 p → (m.dmem.get? p).isSome →

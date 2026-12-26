@@ -249,7 +249,7 @@ theorem stepped_write' (H : HFrame X.d) {fr : List (Nat × Nat)} {s' s'' : SegMe
   obtain ⟨hY, hown, hgot, h3, hbl, hem, hh3, hq'⟩ := hh σ2 h2 tb2 hs hq
   have hs2 : SegStep X.d.rt (X.d.S + 8) σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2
       (WP X fr) σ2 h3 s'' tb2 d1 d2 :=
-    SegStep.of_writes_hdrs hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY
+    SegStep.of_writes_hdrs hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2.1 hs.held.live hk hw hY
       hown hgot hbl hem hh3 hg hYm
   refine ⟨σ2, h3, tb2, (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 ho
     fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id, hq'⟩

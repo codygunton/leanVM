@@ -371,7 +371,7 @@ theorem write (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData} (hk : Kept 
   have hfr := (KeccakGkr.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim
       (fun hq ↦ cr.stk_not_own C (hin q hq)) fun hq ↦ hq.elim cr.blk_not_own (cr.g_not_own C))
     (fun l hl i hi hq ↦ hq.elim (fun hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hin _ hq))
-      fun hq ↦ hq.elim (fun ⟨b, hb', h1⟩ ↦ cr.fr.2.2.2.2.2.2.1 b (cr.live b hb').1 l hl i hi h1)
+      fun hq ↦ hq.elim (fun ⟨b, hb', h1⟩ ↦ cr.fr.2.2.2.2.2.1.2.1 b (cr.live b hb').1 l hl i hi h1)
         (hgot l hl i hi))).mono
     (fun q hq ↦ hq.elim id fun hq ↦ hq.elim (fun hq ↦ .inl (C.loc_scratch hq)) fun hq ↦
       hq.elim (fun ⟨b, hb', h1⟩ ↦ by
@@ -404,7 +404,7 @@ theorem rtPre (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) : RtPr
     rw [C.stk_iff]
     omega
   refine ⟨⟨by rw [hr, hb]; omega, by rw [hr, hb]; omega, fun i hi ↦ ?_⟩, cr.fr.2.1, cr.fr.2.2.1,
-    fun q hq ↦ cr.stk_not_own C (hsub q hq), cr.fr.2.2.2.2.2,
+    fun q hq ↦ cr.stk_not_own C (hsub q hq), cr.fr.2.2.2.2.2.1,
     fun l hl i hi hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hsub _ hq)⟩
   refine cr.stk_mapped C (hsub _ ?_)
   rw [scratchRet_iff (by rw [hr, hb]; omega) (by rw [hr, hb]; omega),

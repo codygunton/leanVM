@@ -441,7 +441,7 @@ theorem held (hfull : MemFullAt m'.dmem ma hm' x') (hperm : (hm'.blocks x').Perm
       (R.new_live hr).2.2, ?_⟩
     notOwned := fun p ⟨r, hr, hp⟩ ↦ ?_
     got := fun r hr ↦ (hmem hr).elim (fun hr ↦ P.got r (R.keep_mem hr)) fun hr ↦
-      R.rt.2.2.2.2.2.2.1 r (R.new_live hr).1
+      R.rt.2.2.2.2.2.1.2.1 r (R.new_live hr).1
     offTable := fun r hr ↦ (hmem hr).elim (fun hr ↦ P.offTable r (R.keep_mem hr))
       (R.new_offTable P r)
     consts := fun r hr ↦ (hmem hr).elim (fun hr ↦ P.constsOff r (R.keep_mem hr)) (R.new_consts P r)

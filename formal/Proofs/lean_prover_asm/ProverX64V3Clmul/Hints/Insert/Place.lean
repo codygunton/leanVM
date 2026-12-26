@@ -134,7 +134,7 @@ theorem Ctx.run_step (hctx : Ctx rt S σ m0 old Q hc tc g d) (hgot : GotApart (a
     (hh : HoleKept d d') : RtI rt S σ m0 old Q (hc.blocks tc.slots.size) d' := by
   obtain ⟨σc, hQ, hF, hbl, hno, hhk⟩ := hctx.run
   have hla : LiveApart σc d.dmem := hF.2.2.1
-  have hgs : GotSlots σc d.dmem := hF.2.2.2.2.2
+  have hgs : GotSlots σc d.dmem := hF.2.2.2.2.2.1
   -- A byte of the blocks: the runtime's at the entry, unmapped or old; not the runtime's now.
   have hblk : ∀ q, InRegions (hc.blocks tc.slots.size) q →
       (σ.own q ∨ WrI S m0 q ∨ GI m0 old q ∨ (m0.dmem.get? q).isNone) ∧ ¬ σc.own q ∧

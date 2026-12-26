@@ -224,7 +224,7 @@ theorem write (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData} {W : BitVec
   have hWgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi hq ↦ by
     rcases hW _ hq with h1 | ⟨b, hb', h1⟩
     · exact C.heap.2.2.2.2 l hl i hi h1
-    · exact cr.fr.2.2.2.2.2.2.1 b (cr.live b hb').1 l hl i hi h1
+    · exact cr.fr.2.2.2.2.2.1.2.1 b (cr.live b hb').1 l hl i hi h1
   have hout : ∀ q, ¬ InRange (stackBelow c.m0 extendFrame) 64 q → ¬ Gg c q →
       d'.dmem.get? q = d.dmem.get? q := fun q hq hg ↦ hso q fun h' ↦ h'.elim hq fun h' ↦ hg (hWg q h')
   have hfr := (KeccakGkr.Frame.ext cr.fr hk hso (fun q hq ↦ hq.elim

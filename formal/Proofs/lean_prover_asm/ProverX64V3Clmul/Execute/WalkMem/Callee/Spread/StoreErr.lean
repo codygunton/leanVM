@@ -70,7 +70,7 @@ theorem err_end_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.
       rw [show BitVec.ofInt 64 352 = BitVec.ofNat 64 (352 + 0) from rfl, c.F_add]
       exact BitVec.add_zero _
     have hpc' : st2.pc = Kraken.label! "free" :=
-      hpc2.trans (got_pc (senv_base (r := 0) rfl) ((I.step.frame.2.2.2.2.2).1 _ hgot).1)
+      hpc2.trans (got_pc (senv_base (r := 0) rfl) ((I.step.frame.2.2.2.2.2).1.1 _ hgot).1)
     have hb2 : (reg st2.data .rdi, 4 * th.cap.toNat) ∈ th.block 4 ++ eb := by
       rw [hblk, hrdi]; exact List.mem_cons_self
     refine (fin_tail hP hfree I2 hpc' hrsp (pops_saved hm2 rfl hsaved hp0) hsaved2 hb2

@@ -189,7 +189,7 @@ theorem mal_edge (hmal : MallocSpec rt S) (hpre : BasePre rt S σ hc t m0)
       · exact not_isNone_of_isSome (hk1 _ (hmap i hi)) h
     · have hl' := syms_rt hl
       rcases h with h | h | h | h
-      · exact (hF1.2.2.2.2.2.1 l hl').2.2 i hi h
+      · exact (hF1.2.2.2.2.2.1.1 l hl').2.2 i hi h
       · exact hrt.2.2.2.2.2 l hl' i hi (callee_scratch hr1 hs hrt.1.2.1 h).2
       · exact h
       · exact not_isNone_of_isSome (hk1 _ ((hrt.2.2.2.2.1.1 l hl').1.1 i hi)) h

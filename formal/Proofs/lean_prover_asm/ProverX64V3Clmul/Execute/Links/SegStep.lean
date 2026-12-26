@@ -283,7 +283,7 @@ theorem SegOn.link_held (O : SegOn rt (S + 64) σ sa h s pg pgt ga n gh tb m)
     (blocks_links h) (blocks_links _) (A.disj H H1.disj (fun b hb ↦ (H1.blk hb).2.1) hcl)
     (fun b hb ↦ ?_) (.inr fun b hb p hp ↦ ?_) hlive
     (fun p hp ↦ (hs.frame.2.2.2.2.1 p hp).imp_right (Or.imp_right hrl)) hs.frame.2.2.1
-    hs.frame.2.2.2.2.2 hs.frame.1 hempt rfl (K.full H ht1 hne)
+    hs.frame.2.2.2.2.2.1 hs.frame.1 hempt rfl (K.full H ht1 hne)
     (fun k hk hr ↦ K.cells H hk (H.cells k hk hr)) fun p hp ↦ ?_
   · rcases (hnwM b).1 hb with hb | hb
     · exact (H1.blk hb).2.2.1

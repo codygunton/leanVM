@@ -63,7 +63,7 @@ theorem SInv.off_out (h : SInv c s tmp m) (hP : c.Pre) : Off c.F c.ma m.dmem c.o
 /-- **A GOT slot of the runtime** is a further region. -/
 theorem SInv.off_got (h : SInv c s tmp m) (hP : c.Pre) {l : Label} (hl : l ∈ runtimeSyms) :
     Off c.F c.ma m.dmem (gotAddr l) 8 := by
-  obtain ⟨hw, hnw, -⟩ := (h.step.frame.2.2.2.2.2).1 l hl
+  obtain ⟨hw, hnw, -⟩ := (h.step.frame.2.2.2.2.2).1.1 l hl
   refine ⟨hw.1, hnw, hP.apart_frame (by decide) fun i hi ↦ hP.1.rt.2.2.2.2.2 l hl i hi, ?_⟩
   exact apart_of_notIn (by decide) (by decide) (hP.1.held.disj.1 _ List.mem_cons_self)
     fun i hi hin ↦ hP.1.held.got _ List.mem_cons_self l hl i hi hin

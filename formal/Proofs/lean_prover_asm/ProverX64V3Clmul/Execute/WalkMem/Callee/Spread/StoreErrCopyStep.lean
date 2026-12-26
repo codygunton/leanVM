@@ -266,7 +266,7 @@ theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c
   have hrdi : reg st5.data .rdi = mh.ptr := (hm5.regs .rdi _ hrdi5).trans (eval_load8
     (k3 (o := 24) (by decide) (by decide) E.ptr))
   have hpcf : st5.pc = Kraken.label! "free" := hpc5.1.trans
-    (got_pc (senv_base (r := 1) rfl) ((I3.step.frame.2.2.2.2.2).1 _ hgot).1)
+    (got_pc (senv_base (r := 1) rfl) ((I3.step.frame.2.2.2.2.2).1.1 _ hgot).1)
   have hsub := hP.sub_frame hrsp5'
   have hpre := I5.rtPre_frame hP hrsp5'
   have hbm : (mh.ptr, 4 * mh.cap.toNat) ∈ th.block 4 ++ mh.block 4 ++ eb :=

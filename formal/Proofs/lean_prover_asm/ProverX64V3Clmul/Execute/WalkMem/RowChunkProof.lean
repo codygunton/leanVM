@@ -326,7 +326,7 @@ theorem On.newChunk_finish {L : Nat} {m m5 m' : MachineData} (h : On c s L m) {j
   have hObR : ∀ b ∈ ((tableHdr s.rh j).outer.block 24), b ∈ rowSetBlocks s.rh := fun b hb ↦
     mem_rowSetBlocks hl hj (by rw [← hT]; exact List.mem_append_left _ hb)
   have hObB : ∀ {b}, b ∈ ((tableHdr s.rh j).outer.block 24) → b ∈ s.blocks := fun hb ↦ LS.mem_blocks.2.2.2.1 (hObR _ hb)
-  obtain ⟨hk5, -, hla5, -, hown5, hgs5⟩ := id hF5
+  obtain ⟨hk5, -, hla5, -, hown5, hgs5, -⟩ := id hF5
   -- **Fresh bytes**: the runtime's, unmapped or `((tableHdr s.rh j).outer.block 24)`'s at `m`; no byte of the loop's frame or of
   -- the blocks but `((tableHdr s.rh j).outer.block 24)` is.
   have freshN : ∀ q, InRegions (o'.block 24 ++ [(cp, rowBytes.getD j 0 * chunkRows)]) q → s.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((tableHdr s.rh j).outer.block 24) q := by
@@ -536,7 +536,7 @@ theorem rtPre_call [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitV
     (hr : rspOf m = rspOf m0 - 8#64) (hS : S + 8 ≤ T) (hG : ∀ p, G p → ¬ scratchRet m0 T p) :
     RtPre rt S σ' m := by
   obtain ⟨⟨hT, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
-  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  obtain ⟨hk, hinv, hla, -, ho, hgs, -⟩ := hf
   have hr8 : (rspOf m).toNat = (rspOf m0).toNat - 8 := by
     rw [hr]; exact toNat_sub_of_le (S := 8) (by omega)
   have hin : ∀ p, scratchRet m S p → scratchRet m0 T p := fun p hp ↦ by
@@ -590,7 +590,7 @@ theorem On.spill_frame {L : Nat} {m mA mB : MachineData} (h : On c s L m) {σ : 
     (hG : ∀ p, G p → InRegions s.blocks p) (hsl : SpillLeaf c s mA mB) :
     ∃ W', KeccakGkr.Frame c.rt σ σ W' (fun _ ↦ False) mA mB ∧ ∀ p, W' p → OpScratch c s p := by
   obtain ⟨hk, W', hs, hW⟩ := hsl
-  obtain ⟨-, hinv, hla, -, ho, hgs⟩ := hF
+  obtain ⟨-, hinv, hla, -, ho, hgs, -⟩ := hF
   refine ⟨W', frame_of_safe hinv hla hgs hk hs (fun p hp hown ↦ ?_) (fun l hl i hi hp ↦ ?_), hW⟩
   · obtain ⟨hm, hno, hnb, -⟩ := h.spill_facts (hW p hp)
     rcases ho p hown with h' | h' | h'

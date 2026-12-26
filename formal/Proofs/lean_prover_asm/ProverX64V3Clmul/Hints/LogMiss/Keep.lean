@@ -231,7 +231,7 @@ theorem rtpre (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) : RtPr
   simp only [Call.N, extendFrame, logMissFrame] at hT
   refine ⟨⟨by rw [hr, hF]; simp only [Call.n, extendFrame]; omega, by rw [hr, hF]; omega,
     fun i hi ↦ (cr.stk C (C.in_stk hr (inRange_off0 hi))).2.2⟩, cr.fr.2.1, cr.fr.2.2.1,
-    fun q hq ↦ (cr.stk C (C.in_stk hr hq)).2.1, cr.fr.2.2.2.2.2,
+    fun q hq ↦ (cr.stk C (C.in_stk hr hq)).2.1, cr.fr.2.2.2.2.2.1,
     fun l hl i hi hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (C.in_stk hr hq)⟩
 
 /-- **The constants at the frame's base**, for a callee with `S + extendFrame` bytes of stack. -/

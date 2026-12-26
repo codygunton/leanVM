@@ -241,7 +241,7 @@ theorem DroppingH.congr (D : DroppingH rt Sc R σ EW X me d σ' m) {m' : Machine
 theorem Dropping.got (D : Dropping rt Sc R σ EW X me d σ' m) :
     WordAt m.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat ∧
       NoWrap (gotAddr "free") 8 :=
-  let h := D.frame.2.2.2.2.2.1 "free" (by decide)
+  let h := D.frame.2.2.2.2.2.1.1 "free" (by decide)
   ⟨h.1, h.2.1⟩
 
 /-- `free`'s GOT slot is apart from the frame. -/

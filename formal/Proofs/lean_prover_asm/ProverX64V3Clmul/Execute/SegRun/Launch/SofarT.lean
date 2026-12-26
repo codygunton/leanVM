@@ -117,7 +117,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb') :
     Sofar c σ' (lv ++ nb) tb' m'.dmem := by
   subst hd
-  obtain ⟨hsv, hinv, hla, hso, -, hgot⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso, -, hgot, -⟩ := hpost
   have hk : Kept m.dmem m'.dmem := hsv.2
   obtain ⟨htb, hs0, -⟩ := h.table c.tb0 htb0
   -- a byte unmapped at the call was unmapped at the entry

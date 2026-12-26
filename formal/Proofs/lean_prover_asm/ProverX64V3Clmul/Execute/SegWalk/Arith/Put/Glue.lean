@@ -39,7 +39,7 @@ theorem SegStep.then_writes {Y : BitVec 64 → Prop}
     (ho : s'.seg.own = s.seg.own) (hYm : ∀ p, Y p → (m1.dmem.get? p).isSome) :
     SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s'' tb' m m2 := by
   have h2 : SegStep rt S σ' sa h' s' pg pgt ga n gh tb' W σ' h' s'' tb' m1 m2 :=
-    SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk hw hY hown
+    SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2.1 hs.held.live hk hw hY hown
       hgot hh hg hYm
   refine (SegStep.trans hl hb hs h2 ho fun p h1 h2 ↦ absurd ?_ h2).mono fun p hp ↦ hp.elim id id
   unfold scratchRet at h1 ⊢

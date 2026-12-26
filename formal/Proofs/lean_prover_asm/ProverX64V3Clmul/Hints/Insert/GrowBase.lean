@@ -39,7 +39,7 @@ theorem RtPre.of_frame_down {T S' j : Nat} {W G : BitVec 64 → Prop} {m : Machi
     (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 j) (hSj : S' + j ≤ T)
     (hG : ∀ p, G p → ¬ scratchRet m0 T p) : RtPre rt S' σ' m := by
   obtain ⟨⟨hT, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
-  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  obtain ⟨hk, hinv, hla, -, ho, hgs, -⟩ := hf
   have hrm : (rspOf m).toNat = (rspOf m0).toNat - j := by rw [hr]; exact toNat_sub_of_le (by omega)
   have hin : ∀ p, scratchRet m S' p → scratchRet m0 T p := fun p hp ↦ by
     rw [scratchRet_iff (by rw [hrm]; omega) (by rw [hrm]; omega), hrm] at hp
@@ -106,7 +106,7 @@ theorem RtI.step (hpre : RtPre rt (S + insertFrame) σ m0) (hrun : RtI rt S σ m
     (hh : HoleKept d d') : RtI rt S σ m0 old Q bs d' := by
   obtain ⟨σc, hQ, hF, hbl, hno, hhk⟩ := hrun
   have hla : LiveApart σc d.dmem := hF.2.2.1
-  have hgs : GotSlots σc d.dmem := hF.2.2.2.2.2
+  have hgs : GotSlots σc d.dmem := hF.2.2.2.2.2.1
   have hblk : ∀ q, InRegions bs q →
       (σ.own q ∨ WrI S m0 q ∨ GI m0 old q ∨ (m0.dmem.get? q).isNone) ∧ ¬ σc.own q ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i := by

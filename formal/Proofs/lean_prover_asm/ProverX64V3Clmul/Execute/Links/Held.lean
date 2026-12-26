@@ -292,7 +292,7 @@ theorem next (h : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo)
       · exact not_inRange_of_apart' hstk hnw h1
           (inRange_mono hw (by simp only [LCtx.stk, frameBytes]; omega)) hp
       · exact not_inRange_of_apart' G.selfNw hnw h2 (inRange_part G.selfNw G.hdrIn hw) hp
-  refine ⟨ht, hs.frame.2.1, hs.frame.2.2.1, hs.frame.2.2.2.2.2, fun b hb ↦ (hs.live b).2 (.inr hb),
+  refine ⟨ht, hs.frame.2.1, hs.frame.2.2.1, hs.frame.2.2.2.2.2.1, fun b hb ↦ (hs.live b).2 (.inr hb),
     hd, fun p hp ↦ hs.clear (h.off p hp), fun i hi ↦ ?_, fun i hi ↦ ?_, he⟩
   · rw [hget _ (.inl rfl) _ (inRange_off0 (by simpa [SegWalk.poolBytes] using hi))]
     exact h.pool i hi

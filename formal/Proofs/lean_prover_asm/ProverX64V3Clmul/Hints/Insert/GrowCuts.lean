@@ -190,7 +190,7 @@ theorem win_fresh {B : Cut2} {g' : Nat → BitVec 64} {d' : MachineData}
         (by decide) hc
       rw [hbo] at h1 h2'
       obtain ⟨j, hj, rfl⟩ := addr_of_range (n := 8) h3 h4
-      exact hF.2.2.2.2.2.2.1 _ hlive l (syms_rt hl) j hj (by
+      exact hF.2.2.2.2.2.1.2.1 _ hlive l (syms_rt hl) j hj (by
         rw [Runtime.inRange_iff hnw]; omega)
   · have hq : InRegions bs (blk + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
       inRegions_of_win hbk hnw how (inRange_off0 hi)

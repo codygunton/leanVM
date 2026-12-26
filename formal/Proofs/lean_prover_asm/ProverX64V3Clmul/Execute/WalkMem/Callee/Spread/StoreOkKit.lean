@@ -112,7 +112,7 @@ theorem SInv.setCell (h : SInv c s tmp m) (hP : c.Pre) {p : Nat}
   have inPage : ∀ q, InRange (cellAddr s.hm.pg p) 32 q →
       InRange (s.hm.pg (p / pageCells)) pageBytes q := fun q hq' ↦ cell_in_page hnwq hq'
   have hla := h.step.frame.2.2.1
-  have hgs := h.step.frame.2.2.2.2.2
+  have hgs := h.step.frame.2.2.2.2.2.1
   refine ⟨h.step.write hk hag (fun q hq' ↦ ?_) (fun q hq' ↦ not_own_of_live hla hql (inPage q hq'))
       (fun l hl i hi hq' ↦ hgs.2.1 _ hql l hl i hi (inPage _ hq')),
     H.setCell hc hk hag hy, fun i hi ↦ ?_, h.mask, h.tmpLive, h.tmpApart, h.tmpTable, hdf⟩

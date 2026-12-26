@@ -119,7 +119,7 @@ theorem gc_effX {c B : Cut2} {g g' : Nat → BitVec 64} {d0 d1 d2 : MachineData}
       · exact not_isNone_of_isSome (ha.f.1 _ (gc.pre.2.2.2.2.1.2.1 i hi)) h
     · have hl' := syms_rt hl
       rcases h with h | h | h | h
-      · exact (ha.f.2.2.2.2.2.1 l hl').2.2 i hi h
+      · exact (ha.f.2.2.2.2.2.1.1 l hl').2.2 i hi h
       · exact hrt.2.2.2.2.2 l hl' i hi (hcs h).2
       · exact hg h
       · exact not_isNone_of_isSome (ha.f.1 _ ((hrt.2.2.2.2.1.1 l hl').1.1 i hi)) h

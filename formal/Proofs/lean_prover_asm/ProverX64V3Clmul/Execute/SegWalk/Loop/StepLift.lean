@@ -366,7 +366,7 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
   -- Memory and the runtime after the run.
   have hk : Kept m.dmem m'.dmem := hs.frame.1
   have hla' : LiveApart σ' m'.dmem := hs.frame.2.2.1
-  have hgs' : GotSlots σ' m'.dmem := hs.frame.2.2.2.2.2
+  have hgs' : GotSlots σ' m'.dmem := hs.frame.2.2.2.2.2.1
   have notOwn' : ∀ p, OldB s.σ m o p → ¬ σ'.own p := fun p hp ho' ↦ by
     rcases hs.frame.2.2.2.2.1 p ho' with h1 | h1 | h1
     · exact hp.1 h1

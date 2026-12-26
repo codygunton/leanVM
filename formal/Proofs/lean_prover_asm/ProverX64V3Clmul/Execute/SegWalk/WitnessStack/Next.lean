@@ -262,7 +262,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     · exact hnb h
   have hs2 : SegStep c.rt (c.S + 8) σ1 c.sa h1 s0 c.pg c.pgt c.ga c.n c.gh tb1 c.W σ1 h1 s0 tb1
       st.data st1.data :=
-    SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk' hw'
+    SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2.1 hs.held.live hk' hw'
       (fun _ hp ↦ .inr (.inr hp)) hnoF (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
       (hs.held.agree hk' fun p hp ↦ hw' p fun hin ↦ foot_not_frame hs.held F hp hin) rfl
       fun p hp ↦ mapped_byte F.mapped hp

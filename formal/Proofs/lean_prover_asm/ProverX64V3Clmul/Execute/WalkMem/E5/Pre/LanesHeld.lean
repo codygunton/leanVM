@@ -370,7 +370,7 @@ theorem On.of_lanesAt {L : Nat} {m M m' : MachineData} (h : On c s L m) {σ' : R
   have hlaNB : ∀ {p}, InRange c.la 24 p → ¬ InRange hk'.ptr (lanesBytes * hk'.cap.toNat) p :=
     fun hp hq ↦ not_inRange_of_apart hapLa hnwB hnwLa hq hp
   -- The push's writes: a runtime frame with nothing given.
-  obtain ⟨-, hinvM, hlaM, -, hownM, hgsM⟩ := hA.frame
+  obtain ⟨-, hinvM, hlaM, -, hownM, hgsM, -⟩ := hA.frame
   have hnoLa : ∀ p, InRange c.la 24 p → ¬ σ'.own p := fun p hp ho ↦ by
     rcases hownM p ho with h1 | h1 | h1
     · exact H.notOwned p ⟨_, List.mem_append_left _ hLaF, hp⟩ h1

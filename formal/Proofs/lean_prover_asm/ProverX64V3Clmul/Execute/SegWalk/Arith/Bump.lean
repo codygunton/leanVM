@@ -966,7 +966,7 @@ theorem SegOn.growOne_post (v : SegVec) {align : Nat} (O : SegOn rt S σ sa h s 
     · exact absurd hp (hno' p ⟨_, List.mem_singleton_self _, h1⟩)
     · exact .inr (.inr h1)
   have held := SegHeld.swap (h' := v.setHdr h y) (s' := s) O
-    (SegVec.caps_setHdr v H.caps hsz) hb hb' nwD nwPos hfr hlive' hown' hla hgs hs.2
+    (SegVec.caps_setHdr v H.caps hsz) hb hb' nwD nwPos hfr hlive' hown' hla hgs.1 hs.2
     (fun c hc ↦ by rwa [SegVec.emptyCtrls_setHdr] at hc) rfl full hcells fun p hp ↦ by
       rcases hp with hp | hp | hp | hp | ⟨c, hc, hp⟩
       · exact agX (pgt, 8 * n) (by simp) (by simp [fixedRegs]) p hp

@@ -205,7 +205,7 @@ theorem SwapRun.pre0 (R : SwapRun rt n σ σ' ma hm x Wm old new keep m m')
     rt := ⟨⟨by rw [hr]; exact P.rt.1.1, by rw [hr]; exact P.rt.1.2.1, fun i hi ↦ by
         rw [hr]; exact R.rt.1.2 _ (P.rt.1.2.2 i hi)⟩, R.rt.2.1, R.rt.2.2.1, fun p hp ↦ by
         obtain ⟨h1, h2, h3⟩ := hstk p ((hsr p).1 hp)
-        exact hno h1 h2 h3, R.rt.2.2.2.2.2, fun l hl i hi hp ↦
+        exact hno h1 h2 h3, R.rt.2.2.2.2.2.1, fun l hl i hi hp ↦
         P.rt.2.2.2.2.2 l hl i hi ((hsr _).1 hp)⟩
     df := R.df
     consts := Spread.hintsConsts_keep P.consts R.rt.1.2 (fun p hp hs ↦ by
@@ -254,7 +254,7 @@ theorem SwapRun.pre0 (R : SwapRun rt n σ σ' ma hm x Wm old new keep m m')
       · intro ho
         exact R.rt.2.2.1.1 r (R.new_live h').1 _ hp (by rwa [add_sub_toNat'])
     got := fun r h' ↦ (hmem h').elim (fun h' ↦ P.got r (R.keep_mem h')) fun h' ↦
-      R.rt.2.2.2.2.2.2.1 r (R.new_live h').1
+      R.rt.2.2.2.2.2.1.2.1 r (R.new_live h').1
     offTable := fun r h' ↦ (hmem h').elim (fun h' ↦ P.offTable r (R.keep_mem h'))
       (R.new_offTable P r)
     constsOff := fun r h' ↦ (hmem h').elim (fun h' ↦ P.constsOff r (R.keep_mem h'))

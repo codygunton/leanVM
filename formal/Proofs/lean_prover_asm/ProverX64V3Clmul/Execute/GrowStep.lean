@@ -462,7 +462,7 @@ theorem Carry.store (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 len
       obtain ⟨i, hi, rfl⟩ := inRange_elim hq
       exact hla.1 b (c.live b hb).1 i hi ho)
     (fun l hl i hi hq ↦ (hW _ hq).elim (fun h' ↦ h.memGot l hl i hi h'.1) fun ⟨⟨b, hb, hq⟩, _⟩ ↦
-      c.fr.2.2.2.2.2.2.1 b (c.live b hb).1 l hl i hi hq)).mono
+      c.fr.2.2.2.2.2.1.2.1 b (c.live b hb).1 l hl i hi hq)).mono
     (fun q hq ↦ hq.elim id fun hq ↦ (hW q hq).elim (fun h' ↦ .inr (.inl (by
         rw [inRange_iff (by omega)]; omega))) fun h' ↦ .inr (.inr (.inr (c.blk q h'.1).gg)))
     (fun q hq ↦ hq.elim id False.elim)

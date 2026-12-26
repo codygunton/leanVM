@@ -98,7 +98,7 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live) :
     Sofar c σ' (nb ++ lv) tb m'.dmem := by
   subst hd
-  obtain ⟨hsv, hinv, hla, hso, -, hgot⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso, -, hgot, -⟩ := hpost
   have hk : Kept m.dmem m'.dmem := hsv.2
   -- a good byte off the callee's stack is unchanged and stays good
   have hagree : ∀ p, Good σ m.dmem p → ¬ Wable c lv p → m'.dmem.get? p = m.dmem.get? p :=

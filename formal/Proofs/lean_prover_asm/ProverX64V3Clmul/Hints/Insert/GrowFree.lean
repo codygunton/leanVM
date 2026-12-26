@@ -154,7 +154,7 @@ theorem gc_gap {c : Cut2} {g : Nat → BitVec 64} {d0 d : MachineData} (hrs : c.
   · rintro ⟨x, hx, hq⟩
     exact not_in_of_apart (gc.idx_apart hx) G.a (gc.blk_nw hx) (inRange_off0 hi) hq
   · rintro ⟨x, hx, hq⟩
-    exact ha.f.2.2.2.2.2.2.1 _ (ha.live x hx).1 l (syms_rt hl) i hi hq
+    exact ha.f.2.2.2.2.2.1.2.1 _ (ha.live x hx).1 l (syms_rt hl) i hi hq
 
 /-- A walk's writes in the frame's first `80` bytes keep the `Index` and the tracked blocks. -/
 theorem walk0_keep {env : Env} {d d' : MachineData} (gc : GC rt S σ hc t m0 Q bs d)

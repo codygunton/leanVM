@@ -102,7 +102,7 @@ theorem SInv.wbyte (h : SInv c s tmp m) (hP : c.Pre) {p : BitVec 64}
       ¬ memFoot c.ma s.hm s.x p ∧ ¬ TableMem s.tb p ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i := by
   have hla := h.step.frame.2.2.1
-  have hgs := h.step.frame.2.2.2.2.2
+  have hgs := h.step.frame.2.2.2.2.2.1
   rcases hp with hp | ⟨b, hb, hpb⟩ | hp
   · obtain ⟨hno, -, -, hf, ht⟩ := h.stack_off hP (scratchRet_of_scratch hp)
     exact ⟨.inr (.inr (.inr (.inl hp))), hno, hf, ht, fun l hl i hi e ↦

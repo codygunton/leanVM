@@ -60,7 +60,7 @@ theorem rtPre (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m
     rw [C.stk_iff]
     omega
   refine ⟨⟨by rw [hr, hb]; omega, by rw [hr, hb]; omega, fun i hi ↦ ?_⟩, cr.fr.2.1, cr.fr.2.2.1,
-    fun q hq ↦ cr.stk_not_own C (hsub q hq), cr.fr.2.2.2.2.2,
+    fun q hq ↦ cr.stk_not_own C (hsub q hq), cr.fr.2.2.2.2.2.1,
     fun l hl i hi hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (hsub _ hq)⟩
   refine cr.stk_mapped C (hsub _ ?_)
   rw [scratchRet_iff (by rw [hr, hb]; omega) (by rw [hr, hb]; omega),

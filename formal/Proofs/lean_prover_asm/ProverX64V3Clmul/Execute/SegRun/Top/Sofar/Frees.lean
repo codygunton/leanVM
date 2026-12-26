@@ -125,7 +125,7 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
       same := fun p hp ↦ ?_
       kept := fun p hp ↦ hf.1 p (h.kept p hp)
       own := fun p hp ↦ hroot p (hf.2.2.2.2.1 p hp)
-      got := hf.2.2.2.2.2
+      got := hf.2.2.2.2.2.1
       stackLive := fun x hx ↦ h.stackLive x ((hmem' x).mp hx).1
       swap := fun x ↦ ?_
       handed := fun x hx ↦ ?_
@@ -196,7 +196,7 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
     · exact absurd h' (hrb q hq)
   · obtain ⟨⟨hs1, hs2, hs3⟩, -, -, hsc, -, hgo⟩ := h.rtPre
     exact ⟨⟨hs1, hs2, fun i hi ↦ hf.1 _ (hs3 i hi)⟩, hf.2.1, hf.2.2.1,
-      fun p hp ↦ hnew p (hsc p hp) (h.stack_mapped hp) (hstk p hp), hf.2.2.2.2.2, hgo⟩
+      fun p hp ↦ hnew p (hsc p hp) (h.stack_mapped hp) (hstk p hp), hf.2.2.2.2.2.1, hgo⟩
   · obtain ⟨hxl, -⟩ := (hlv x).mp hx
     obtain ⟨f1, f2, f3, f4⟩ := h.fresh x hxl
     exact ⟨f1, fun hn ↦ f2 (c.E.needs_frame _ _ x hR hn), f3,
