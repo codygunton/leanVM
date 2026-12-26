@@ -124,6 +124,8 @@ abbrev aPoint : BitVec 64 := 0xA3000
 abbrev aClaims : BitVec 64 := 0xA4000
 abbrev aBasis : BitVec 64 := 0xB0000
 abbrev aTarget : BitVec 64 := 0xB1000
+/-- The buffer of the basis's `a`: room for four entries, none in use. -/
+abbrev aABuf : BitVec 64 := 0xB2000
 abbrev aLanes : BitVec 64 := 0xC0000
 abbrev aP : BitVec 64 := 0xC1000
 abbrev aW : BitVec 64 := 0xC2000
@@ -207,8 +209,9 @@ def groups : List (List Ent) := [
     (off (off aRingClaim 24) 16, 8, w 64)],
   -- 8: the slices.
   [(aSlices, 1536, slices0.flatMap E.toBytes)],
-  -- 9: the basis's `a`, and the target `0`.
-  emptyVec aBasis ++ [(aTarget, 24, (0 : E).toBytes)],
+  -- 9: the basis's `a`, empty with a buffer of four entries, the target `0`, and the buffer.
+  [(aBasis, 8, w 4), (off aBasis 8, 8, w aABuf.toNat), (off aBasis 16, 8, w 0), (aTarget, 24, (0 : E).toBytes),
+    (aABuf, 96, z 96)],
   -- 10: the lane rounds (but their terms), and the results' bytes.
   [(aLanes, 8, w 1024), (off aLanes 8, 8, w aStackBuf.toNat), (off aLanes 16, 8, w 1024)] ++
     emptyVec (off aLanes 160) ++ emptyVec (off aLanes 184) ++ emptyVec (off aLanes 208) ++
@@ -269,7 +272,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
     (off aRingClaim 16, 8), (off aRingClaim 24, 8), (off (off aRingClaim 24) 8, 8),
     (off (off aRingClaim 24) 16, 8)],
   [(aSlices, 1536)],
-  emptyLay aBasis ++ [(aTarget, 24)],
+  emptyLay aBasis ++ [(aTarget, 24), (aABuf, 96)],
   [(aLanes, 8), (off aLanes 8, 8), (off aLanes 16, 8)] ++ emptyLay (off aLanes 160) ++
     emptyLay (off aLanes 184) ++ emptyLay (off aLanes 208) ++
     [(off aLanes 232, 8), (off aLanes 240, 8), (aP, 24), (aW, 24)],
@@ -412,9 +415,12 @@ theorem termsAt_of (t : BitVec 64) (h : ∀ e ∈ termsEnts t, HoldsAt dm e.1 e.
 /-- The runtime state: it owns nothing; the stack's and the `ProverData`'s buffers are live. -/
 def owned0 : List (BitVec 64 × Nat) := [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)]
 
-/-- The live blocks: the stack's and the `ProverData`'s buffers, the `Pool` at `0x4000` and its workers' array at
+/-- The blocks that the recursive prover takes: those and the basis's. -/
+def ownedR : List (BitVec 64 × Nat) := owned0 ++ [(aABuf, 96)]
+
+/-- The live blocks: the stack's, the `ProverData`'s and the basis's buffers, the `Pool` at `0x4000` and its workers' array at
 `0x5000`. -/
-def σ0 : RtState := ⟨fun _ ↦ False, owned0 ++ [(0x4000, 640), (0x5000, 24)], ProverAsm.Runtime.Witness.oneTls tbW, fun _ ↦ 0, fun _ ↦ 0⟩
+def σ0 : RtState := ⟨fun _ ↦ False, ownedR ++ [(0x4000, 640), (0x5000, 24)], ProverAsm.Runtime.Witness.oneTls tbW, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- A runtime whose invariant fixes only the threads' blocks: the one thread's at `tbW`. -/
 abbrev rt : Runtime.Runtime := ProverAsm.Runtime.Witness.oneRuntime tbW
@@ -517,16 +523,17 @@ theorem gotSlots : GotSlots σ0 dm :=
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m S0) (hs : StackOk m S0) :
     RtPre rt S0 σ0 m := by
-  refine ⟨hs, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, by simp only [LiveDisjoint, σ0, owned0, Apart]; decide, ?_⟩,
+  refine ⟨hs, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, by simp only [LiveDisjoint, σ0, ownedR, owned0, Apart]; decide, ?_⟩,
     fun _ _ h ↦ h, hd ▸ gotSlots, hg⟩
   intro b hb
   rw [hd]
-  simp only [σ0, owned0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl
+  simp only [σ0, ownedR, owned0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   exacts [⟨mapped_ent 12 (by decide) 0 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 1 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 2 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 9 (by decide) 4 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 0 (by decide) 5 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 0 (by decide) 6 (by decide), noWrap_of (by decide), by decide⟩]
 
@@ -873,14 +880,18 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
     exact ⟨⟨ProverAsm.Witness.Commit.mapped_at hv vtableCall 8 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at hv vtableCall 8 (by decide)).trans (by decide)⟩, noWrap_of (by decide)⟩
 
-/-- **`SCRATCH`'s `tls_index` at the entry** is sound, and nothing that the call or a dispatch writes. -/
-theorem scratchIndexO : ScratchIndexPre S0 σ0 1 0x4000 0x5000 0x6000 scW
-    (oa.regions ++ oa.owned ++ oa.psBufs.blocks ++ [(scW.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) mO := by
+/-- **`SCRATCH`'s `tls_index` at `m`** over `dm` is sound, and nothing that a dispatch or a call that writes `rs` writes: off the
+stack and apart from `rs` by hypothesis. -/
+theorem scratchIndex_w (m : MachineData) (hd : m.dmem = dm) (rs : List (BitVec 64 × Nat))
+    (hst : OffStack m S0 (addrOf scratchTlsIndexLabel) 16)
+    (hrs : RegionsApart (Statement.tlsIndexRegions [addrOf scratchTlsIndexLabel]) rs) :
+    ScratchIndexPre S0 σ0 1 0x4000 0x5000 0x6000 scW rs m := by
   have ha : addrOf scratchTlsIndexLabel = tlsW := by decide +kernel
   have h := hold 16 (by decide) 2 (by decide)
   unfold ScratchIndexPre
-  refine ⟨?_, rodataSafe_of _ (by decide +kernel) fun r hr ↦ ?_, by unfold OffStack NoWrap Apart; decide +kernel,
-    scratchPre _ (by decide +kernel), regionsApart_of _ _ (by decide +kernel), fun q hq ↦ ?_,
+  rw [hd]
+  refine ⟨?_, rodataSafe_of _ (by decide +kernel) fun r hr ↦ ?_, hst,
+    scratchPre _ (by decide +kernel), hrs, fun q hq ↦ ?_,
     by unfold ScratchDtpoff; decide +kernel, by unfold CxaThreadAtexitLinked; decide +kernel⟩
   · rw [ha]
     exact ⟨mapped_of h 16 (by decide), noWrap_of (by decide), ProverAsm.Witness.Commit.mapped_at h 8 8 (by decide),
@@ -909,10 +920,12 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     (wordOf_hold 11 (by decide) 1 (by decide) (n := 8) (by decide)).trans (by decide),
     ⟨noWrap_of (by decide), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun _ h ↦ absurd h List.not_mem_nil,
     (ProverAsm.Witness.Commit.wordOf_at hs 8 8 (by decide)).trans (by decide), ringAt, by decide, by decide,
-    by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
+    by decide, rfl, by decide, mapped_of hs 16 (by decide),
+    fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h),
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), ?_,
-    fun h ↦ absurd h (by decide), scratchIndexO⟩
+    fun h ↦ absurd h (by decide),
+    scratchIndex_w mO rfl _ (by unfold OffStack NoWrap Apart; decide +kernel) (regionsApart_of _ _ (by decide +kernel))⟩
   · exact regions_of mO S0 _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
   · refine ⟨rodataSafe_of _ (by decide +kernel) (mapped_vt fun _ h ↦ ?_), by unfold OffStack NoWrap Apart; decide +kernel,
@@ -944,7 +957,7 @@ def ra : RecArgs where
   proof := []
   openings := []
   psBufs := ⟨(1, 0), (8, 0), []⟩
-  owned := owned0
+  owned := ownedR
 
 /-- The entry state. -/
 def mR : MachineData :=
@@ -957,10 +970,41 @@ theorem stackOkR : StackOk mR S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (S0 + 8) (by decide)⟩
 
 theorem basisAt0 : ProverAsm.Contract.Whir.BasisAt dm aBasis basis0 :=
-  ⟨⟨8, emptyVecOf 24 8 _ (usz 9 (by decide) 0 (by decide) rfl rfl (by decide))
-      (usz 9 (by decide) 1 (by decide) rfl rfl (by decide)) (usz 9 (by decide) 2 (by decide) rfl rfl (by decide))
-      (by decide)⟩,
+  ⟨⟨aABuf, ⟨4, usz 9 (by decide) 0 (by decide) rfl rfl (by decide), by decide, by decide⟩,
+      usz 9 (by decide) 1 (by decide) rfl rfl (by decide), usz 9 (by decide) 2 (by decide) rfl rfl (by decide),
+      by decide, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     termsAt_of _ fun e he ↦ hold_mem 13 (by decide) e he⟩
+
+/-- **The blocks that the call takes are the five in `owned`**: the stack's, the `ProverData`'s three and the basis's. -/
+theorem taken_rec : ra.taken dm = ownedR := by
+  have g3 := (wordOf_hold 3 (by decide) 0 (by decide) (n := 8) (by decide)).trans
+    (show _ = 1024 by decide)
+  have g4 : ∀ i (hi : i < groups[4].length) {a : BitVec 64} {n : Nat}, groups[4][i].1 = a → groups[4][i].2.2 = w n →
+      n < 2 ^ 64 → wordOf dm a 8 = n :=
+    fun i hi _ _ ha hb hn ↦ (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 4 (by decide) i hi ha hb hn)).2
+  have g9 : ∀ i (hi : i < groups[9].length) {a : BitVec 64} {n : Nat}, groups[9][i].1 = a → groups[9][i].2.2 = w n →
+      n < 2 ^ 64 → wordOf dm a 8 = n :=
+    fun i hi _ _ ha hb hn ↦ (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 9 (by decide) i hi ha hb hn)).2
+  have g13 : ∀ i (hi : i < groups[13].length) {a : BitVec 64} {n : Nat}, groups[13][i].1 = a →
+      groups[13][i].2.2 = w n → n < 2 ^ 64 → wordOf dm a 8 = n :=
+    fun i hi _ _ ha hb hn ↦ (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 13 (by decide) i hi ha hb hn)).2
+  have s0 : wordOf dm ra.stackVec 8 = 1024 := g3
+  have d0 : wordOf dm ra.data 8 = 2 := g4 0 (by decide) rfl rfl (by decide)
+  have d1 : wordOf dm (off ra.data 72) 8 = 66 := g4 7 (by decide) rfl rfl (by decide)
+  have d2 : wordOf dm (off ra.data 96) 8 = 11 := g4 10 (by decide) (by decide) rfl (by decide)
+  have d3 : wordOf dm (off ra.data 120) 8 = 4095 := g4 13 (by decide) rfl rfl (by decide)
+  have b0 : wordOf dm ra.basis 8 = 4 := g9 0 (by decide) rfl rfl (by decide)
+  have b1 : wordOf dm (off ra.basis 8) 8 = aABuf.toNat := g9 1 (by decide) rfl rfl (by decide)
+  have t0 : wordOf dm (off ra.basis 24) 8 = 0 := g13 0 (by decide) rfl rfl (by decide)
+  have t1 : wordOf dm (off (off ra.basis 24) 24) 8 = 0 := g13 3 (by decide) rfl rfl (by decide)
+  have t2 : wordOf dm (off (off ra.basis 24) 48) 8 = 0 := g13 6 (by decide) rfl rfl (by decide)
+  have t3 : wordOf dm (off (off (off ra.basis 24) 48) 16) 8 = 0 := g13 8 (by decide) rfl rfl (by decide)
+  have t4 : wordOf dm (off (off ra.basis 24) 72) 8 = 0 := g13 9 (by decide) rfl rfl (by decide)
+  have t5 : wordOf dm (off (off (off ra.basis 24) 72) 16) 8 = 0 := g13 11 (by decide) rfl rfl (by decide)
+  have t6 : wordOf dm (off (off ra.basis 24) 96) 8 = 0 := g13 12 (by decide) rfl rfl (by decide)
+  simp only [RecArgs.taken, basisBlocks, termsBlocks, vecBlocks, vecBlock, s0, d0, d1, d2, d3, b0, b1, t0, t1, t2, t3,
+    t4, t5, t6]
+  rfl
 
 /-- `recTables`' and the callees' read-only data are among `allTables`. -/
 theorem rec_tables : ∀ t ∈ recTables ++ calleeTables, t ∈ allTables := by
@@ -977,11 +1021,16 @@ theorem rec_pre : RecPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW ra mR := by
       (by decide +kernel), rfl, configAt, ladder_eq, by decide, rfl,
     stackVecAt, by decide, by decide, by decide, rfl, basisAt0, rfl, hold 9 (by decide) 3 (by decide), rfl, dataAt,
     (wordOf_hold 11 (by decide) 3 (by decide) (by decide)).trans (by decide), psAt,
-    mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun _ h ↦ List.mem_append_left _ h, by decide,
-    ?_, ?_,
-    sharedApart_w S0 mR rfl _ (by decide +kernel) (by decide +kernel)⟩
-  · exact regions_of mR S0 _ (by decide) (by decide) (by decide)
-  · exact scratchPre _ (by decide +kernel)
+    mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun _ h ↦ List.mem_append_left _ h,
+    fun b hb ↦ by rw [show mR.dmem = dm from rfl, taken_rec] at hb; exact hb, by decide,
+    regions_of mR S0 _ (by decide) (by decide) (by decide), scratchPre _ (by decide +kernel),
+    sharedApart_w S0 mR rfl _ (by decide +kernel) (by decide +kernel), ?_, fun h ↦ absurd h (by decide),
+    scratchIndex_w mR rfl _ (by unfold OffStack NoWrap Apart; decide +kernel) (regionsApart_of _ _ (by decide +kernel))⟩
+  refine ⟨rodataSafe_of _ (by decide +kernel) (mapped_vt fun _ h ↦ ?_), by unfold OffStack NoWrap Apart; decide +kernel,
+    scratchPre _ (by decide +kernel), regionsApart_of _ _ (by decide +kernel),
+    ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackOkR (by unfold OffStack NoWrap Apart; decide +kernel),
+    fun h ↦ absurd h (by decide)⟩
+  simp only [vtW, List.mem_append] at h ⊢; tauto
 
 /-! ## Level 0's rounds -/
 
@@ -1249,6 +1298,7 @@ theorem foldRows_pre_two : FoldRowsPre rt S0 σ0 [0, 0] 1 0 mFR2 := by
     by decide, hold 9 (by decide) 3 (by decide), regions_of mFR2 S0 _ (by decide) (by decide) (by decide)⟩
 
 #guard_axioms poolReady
+#guard_axioms rec_pre
 
 end ProverAsm.Witness.WhirPre
 

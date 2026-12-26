@@ -37,6 +37,7 @@ namespace ProverAsm.Contract.Whir
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Statement.Commit ProverAsm.Statement.Whir
+open ProverAsm.Runtime (wordOf)
 open ProverAsm.Model.Whir.StackOpen
 
 /-! ## Vectors of anything -/
@@ -148,6 +149,36 @@ abbrev basisBytes : Nat := 160
 /-- **`InitialBasis` at `a`** of the model's `B`. -/
 def BasisAt (d : DataMem) (a : BitVec 64) (B : InitialBasis) : Prop :=
   VecEOf d a B.a.toList ∧ TermsAt d (off a 24) B.terms
+
+/-! ## The heap blocks of an `InitialBasis` -/
+
+/-- The heap block of the `Vec` at `a`, elements of `size` bytes: its buffer and its capacity in bytes, `0` if it holds
+no block. -/
+def vecBlock (d : DataMem) (a : BitVec 64) (size : Nat) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off a 8) 8), size * wordOf d a 8)
+
+/-- The heap blocks of the `Vec` at `a` whose elements, of `size` bytes, hold the blocks `elem` themselves. -/
+def vecBlocks (d : DataMem) (a : BitVec 64) (size : Nat) (elem : BitVec 64 → List (BitVec 64 × Nat)) :
+    List (BitVec 64 × Nat) :=
+  vecBlock d a size :: (List.range (wordOf d (off a 16) 8)).flatMap fun i ↦ elem (off (vecBlock d a size).1 (size * i))
+
+/-- The heap blocks of the `Pattern` at `a` (`PatternAt`). -/
+def patternBlocks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  [vecBlock d a 32, vecBlock d (off a 24) 8, vecBlock d (off a 48) 192, vecBlock d (off a 72) 192,
+    vecBlock d (off a 96) 1]
+
+/-- The heap blocks of the `Ring` at `a` (`RingAt`). -/
+def ringTermBlocks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  [vecBlock d a (24 * 259), vecBlock d (off a 24) 64, vecBlock d (off a 56) 24, vecBlock d (off a 80) 24]
+
+/-- The heap blocks of the `Terms` at `a` (`TermsAt`): what `drop_glue::<Terms>` frees. -/
+def termsBlocks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  vecBlock d a 24 :: vecBlock d (off a 24) 16 :: vecBlocks d (off a 48) 120 (patternBlocks d) ++
+    vecBlocks d (off a 72) 120 (ringTermBlocks d) ++ [vecBlock d (off a 96) 1]
+
+/-- The heap blocks of the `InitialBasis` at `a` (`BasisAt`), those that it does not hold with `0` bytes. -/
+def basisBlocks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  vecBlock d a 24 :: termsBlocks d (off a 24)
 
 /-- Bytes of a `RingWeight`. -/
 abbrev ringWeightBytes : Nat := 4632
