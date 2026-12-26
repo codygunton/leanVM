@@ -327,7 +327,7 @@ theorem workerPre_of (H : AtWorker c σ tb st.data.dmem Ch (segmentCount n c.thr
 /-- **A byte the pool's environment reads is none a worker reads**: the `Run`, the call's blocks
 (`Sofar.wOk`), and the read-only data (`hro`). -/
 theorem chOff_of_reads (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
-    (hE : ∀ q, Ch q → c.E.reads (c.virt st.data.dmem) q)
+    (hE : ∀ q, Ch q → c.E.reads σ (c.virt st.data.dmem) q)
     (hro : ∀ q, ConstRead c q ∨ InRegions SegRun.segJtRegions q ∨
       InRegions SegWalk.segPoolRegions q ∨ InRange (addrOf ownLowLabel) 4 q → ¬ Ch q) :
     ChOff c yp p n ob pg (bl ++ own) Ch lo hi := by

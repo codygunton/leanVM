@@ -13,8 +13,7 @@ public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FailDrop
   (`drop_glue::<Out>` of each, the count in the frame's word `16`), BPL and BL are set, to 4693.
 
 Both end at the tail's cut `TailAt`. The function's blocks are the named ones (`OwnHeld`) there, none an
-output's (`DropPost`), so `Carry` follows (`DropPost.carry`); `StatOff` is part of `Sofar`
-(`StatOff.of_sofar`).
+output's (`DropPost`), so `Carry` follows (`DropPost.carry`).
 
 Open hypothesis: `drop_glue::<Out>`'s contract (`OutDropSpec`), of `fin_to_tail`.
 -/
@@ -130,10 +129,6 @@ variable [Host] {c : Ctx} {s t yp w : WalkState GPow} {p : Prediction Arg} {n i 
 
 /-! ## The cut's facts -/
 
-/-- **`StatOff` is part of `Sofar`.** -/
-theorem StatOff.of_sofar (h : Sofar c σ lv tb d) : StatOff c tb d :=
-  ⟨fun q hq ↦ (h.image q hq).2, h.dispOff.1, h.dispOff.2⟩
-
 /-- **`Carry` where the outputs are dropped** (`DropPost`). -/
 theorem DropPost.carry (h : DropPost c yp n i w es bl own σ tb st) (hgo : GoOk c yp (c.es0 ++ es'))
     (hn : segmentCount n c.threads ≠ 0) :
@@ -145,7 +140,7 @@ theorem DropPost.carry (h : DropPost c yp n i w es bl own σ tb st) (hgo : GoOk 
   have hall : Disjoint (hh.all yp.1.g buf) :=
     ⟨fun b hb ↦ (hla.2.2 b (h.ownLive b (hsub b hb)).1).2.1, hH.nodup.imp_of_mem fun ha hb hne ↦
       apart_of_pairwise hla.2.1 (h.ownLive _ (hsub _ ha)).1 (h.ownLive _ (hsub _ hb)).1 hne⟩
-  refine ⟨buf, h.env, .of_sofar h.base.sofar, hgo, hH.len, hH.flag, hh, ⟨hH.table, hH.pages, hH.cursors,
+  refine ⟨buf, h.env, hgo, hH.len, hH.flag, hh, ⟨hH.table, hH.pages, hH.cursors,
     hH.steps, hH.args, ⟨h192, ecap ▸ hn⟩, h24, hH.bounds⟩, fun b ↦ ?_, ?_⟩
   · rw [hH.mem b, or_false]
     simp only [Hdrs.all, List.mem_append, List.not_mem_nil, or_false]

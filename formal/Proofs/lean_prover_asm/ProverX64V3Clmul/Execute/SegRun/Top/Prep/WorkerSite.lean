@@ -72,6 +72,8 @@ structure AtWorker [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : Da
     (∀ hb, tb1 = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     ∀ q, TableMem tb1 q → ¬ scratchRet m (S + workerFrame) q ∧
       (AtLaunch c σ d q → TableMem tb q)
+  /-- `Once::call`'s GOT slot (`HintsConsts`), off this worker's stack. -/
+  errno : OnceErrnoSlot (S + workerFrame) m
 
 end
 
@@ -91,7 +93,7 @@ theorem poolsRo_of
   have key := fun q (hq : InRegions SegWalk.segPoolRegions q) ↦ h0.segPools.2.byte hq
   have ro := fun q (hq : InRegions SegWalk.segPoolRegions q) ↦
     have ⟨k1, k2, k3, k4, _, k6, _, k8⟩ := key q hq
-    SegRun.Launch.ro_of_sofar h0 hso ⟨k1, k2, k3, k4, k6, k8⟩ (htm q hq)
+    SegRun.Launch.ro_of_sofar hso ⟨k1, k2, k3, k4, k6, k8⟩ (htm q hq)
   refine ⟨h0.segPools.1.of_agree fun q hq ↦ (ro q hq).1,
     fun r hr ↦ (h0.segPools.2 r hr).2.1, fun q hq ↦ ⟨⟨⟨(ro q hq).2.1, ?_⟩, (key q hq).2.1⟩,
       htm q hq, fun ⟨b, hb, hin⟩ ↦ (ro q hq).2.2 ⟨b, hso.live_of_lv hb, hin⟩, hch q hq⟩⟩
@@ -120,7 +122,7 @@ theorem roAt_walk (hL : Layout c)
       (∀ q, InRange r.1 r.2 q → ConstRead c q) → RoAt c σ tb d lv Ch r :=
     fun r hp hn hi hc ↦ ⟨hp, hn, fun q hq ↦ ⟨(hc q hq).safe hL hso henv hargs,
       (hc q hq).notTable henv hro,
-      fun ⟨b, hb, hin⟩ ↦ hso.lv_not_constRead h0 hb (hc q hq) hin,
+      fun ⟨b, hb, hin⟩ ↦ hso.lv_not_constRead hb (hc q hq) hin,
       h0.roReads q ⟨r, hi, hq⟩, hch q (hc q hq)⟩⟩
   have pool : ∀ r ∈ SegWalk.segPoolRegions, RoAt c σ tb d lv Ch r := fun r hr ↦
     ⟨SegWalk.segPoolRegions_pos r hr, hP.noWrap r hr, fun q hq ↦ by

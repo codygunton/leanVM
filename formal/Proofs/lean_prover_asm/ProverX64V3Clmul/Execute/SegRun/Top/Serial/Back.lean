@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Swap
+public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Step
+public import ProverX64V3Clmul.Execute.SegRun.Top.Safe
 public import ProverX64V3Clmul.Execute.SegRun.Top.PreKeep
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverAsm.Model.Segments.WalkEntries
@@ -48,6 +49,7 @@ structure Back [Host] (c : Ctx) (σ σ' : RtState) (bl own nb : List Region)
   before : Sofar c σ (bl ++ own) tb d
   after : Sofar c σ' (own ++ nb) tb' d'
   kept : Kept d d'
+  thr : SameThreads σ σ'
   same : ∀ p, Good σ d p → ¬ scratchRet c.m0 (c.S + segRunFrame) p →
     ¬ WalkMem.WalkW (c.virt d) bl p → ¬ TableMem tb' p → d'.get? p = d.get? p
   gift : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone ∨ InRegions bl p
@@ -185,12 +187,12 @@ theorem reads_static
   have ⟨h1, h2, h3, h4⟩ := h.readsOk p hp
   ⟨⟨h2, h1⟩, h3, fun hw ↦ (h.wOk p hw).2.2.1 hp, h4⟩
 
-/-- **What the pool's environment reads is static**, if none of it is `TABLE`'s. -/
+/-- **What the pool's environment reads is static.** -/
 theorem pool_static (hso : Sofar c σ (bl ++ own) tb d)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
-    (hE : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q) (hp : c.E.reads (c.virt d) p) :
-    St c σ bl tb d p :=
-  ⟨⟨(hso.reads p hp).1, (hso.reads p hp).2.2⟩, (hso.reads p hp).2.1, (h.poolReads p hp).1, hE p hp⟩
+    (hp : c.E.reads σ (c.virt d) p) : St c σ bl tb d p :=
+  ⟨⟨(hso.reads p hp).1, (hso.reads p hp).2.2⟩, (hso.reads p hp).2.1, (h.poolReads p hp).1,
+    hso.tabReads p hp⟩
 
 /-- **The links' static empty group is static.** -/
 theorem group_static (hso : Sofar c σ (bl ++ own) tb d)
@@ -216,14 +218,6 @@ theorem group_static (hso : Sofar c σ (bl ++ own) tb d)
       tauto
     · exact List.mem_append_right _ hr
 
-/-- **`TABLE`'s memory after the call holds no byte the pool's environment reads**, as before. -/
-theorem Back.poolTable (hB : Back c σ σ' bl own nb tb tb' d d')
-    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
-    (hE : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q) :
-    ∀ q, c.E.reads (c.virt d') q → ¬ TableMem tb' q := fun q hq ↦
-  (hB.static (pool_static hB.before h hE ((c.E.reads_frame (c.virt d) (c.virt d')
-    (fun _ hr ↦ (hB.static (pool_static hB.before h hE hr)).1) q).mp hq))).2.1.2.2.2
-
 /-- **`segments::run`'s precondition after a call that changes the objects** (`Back`): the objects
 at `y` with the steps `es'` (`objs`), the counts in range and the steps' (`counts`, `cnts`), an empty
 links' table at the same static group (`links`), the program pointer kept (`prog`), the bytecode
@@ -231,8 +225,7 @@ counts as many as the program's ops (`len`), the streams' entries as before (`en
 `MAX_CELLS` (`fpLt`). -/
 theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
-    (hB : Back c σ σ' bl own nb tb tb' d d')
-    (hE : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q) {y : WalkState GPow}
+    (hB : Back c σ σ' bl own nb tb tb' d d') {y : WalkState GPow}
     {es' : List ProverAsm.Model.Trace.Emit} (objs : WalkMem.ObjsAt c.K d' c.ma c.ra c.la y es' nb)
     (counts : CountsOk y.1 y.2.1) (cnts : y.1.cnt = ProverAsm.Model.Trace.esCnt es' ∧
       y.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es')
@@ -245,10 +238,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
   have hk := hB.kept
   have img : ∀ {q}, InRegions segRunImageRegions q → St c σ bl tb d q := image_static h
   -- the pool's environment
-  have hEs : ∀ q, c.E.reads (c.virt d) q → (c.virt d').dmem.get? q = (c.virt d).dmem.get? q :=
-    fun q hq ↦ (hB.static (pool_static hso h hE hq)).1
-  have hEr := c.E.reads_frame (c.virt d) (c.virt d') hEs
-  have hEw := c.E.writes_frame (c.virt d) (c.virt d') hEs
+  have hE := (c.E.frame σ σ' (c.virt d) (c.virt d') c.threads h.pool hB.thr fun q hq ↦
+    (hB.static (pool_static hso h hq)).1).1
+  have hEr : ∀ q, c.E.reads σ' (c.virt d') q ↔ c.E.reads σ (c.virt d) q := fun q ↦ (hE q).1
+  have hEw : ∀ q, c.E.writes σ' (c.virt d') q ↔ c.E.writes σ (c.virt d) q := fun q ↦ (hE q).2
   have hI : SegRunImage d' := h.image.of_agree hk fun q hq ↦ (hB.static (img hq)).1
   -- the image's parts
   have iRo : ∀ {r}, r ∈ roData → r ∈ segRunImageRegions := fun hr ↦
@@ -281,7 +274,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
       refine ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3, fun i hi ↦ ?_⟩
       obtain ⟨-, -, -, -, k5, k6, k7⟩ := h4 i hi
       obtain ⟨-, ⟨⟨s1, -⟩, s2, s3, s4⟩, s5⟩ := hB.static (img ⟨r, hrs r hr, inRange_off0 hi⟩)
-      exact ⟨s2, s1, s3, s4, fun hw ↦ k5 (hEw _ hw), fun hq ↦ k6 ((hEr _).mp hq),
+      exact ⟨s2, s1, s3, s4, fun hw ↦ k5 ((hEw _).mp hw), fun hq ↦ k6 ((hEr _).mp hq),
         fun b hb hin ↦ k7 b (s5 b hb hin).1 hin⟩
   -- the new blocks
   have hlv : ∀ b ∈ nb, b ∈ σ'.live := fun b hb ↦ hso'.live_of_lv (List.mem_append_right _ hb)
@@ -412,7 +405,11 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
       exact h.marks pc l st hl hm
     pool := hso'.pool
     poolReads := fun q hq ↦ ⟨fun hw ↦ (hso'.wOk q (hW hw)).2.2.1 hq, (hso'.reads q hq).2.1⟩
-    poolNeeds := fun b hb ↦ (hso'.fresh b (List.mem_append_right _ hb)).2.1
+    poolNeeds := fun b hb ↦ hso'.not_needs (List.mem_append_right _ hb)
+    poolOff := ⟨fun q hq ↦ ⟨fun hw ↦ (h.poolOff.1 q hq).1 ((hEw q).mp hw),
+        fun hr ↦ (h.poolOff.1 q hq).2 ((hEr q).mp hr)⟩, fun q hq ↦
+      have ⟨h1, h2, _⟩ := h.poolOff.2 q (hq.imp (hEw q).mp (hEr q).mp)
+      ⟨h1, h2, hq.elim (hso'.tabWrites hB.table) (hso'.tabReads q)⟩⟩
     stackLive := hso'.stackLive
     planHead := fun q hq ↦ by
       obtain ⟨h1, h2, h3, h4⟩ := h.planHead q hq
@@ -432,7 +429,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
       fun q ⟨r, hr, hin⟩ ↦ (hB.static (img ⟨r, iRu hr, hin⟩)).2.1.1.1, fun q hq ↦
         have ⟨r, hr, hin⟩ := hq
         have ⟨_, ⟨_, _, s3, s4⟩, _⟩ := hB.static (img ⟨r, iRu hr, hin⟩)
-        ⟨s3, s4, fun hw ↦ (h.runRo.2.2 q hq).2.2 (hEw q hw)⟩⟩
+        ⟨s3, s4, fun hw ↦ (h.runRo.2.2 q hq).2.2 ((hEw q).mp hw)⟩⟩
     segRo := ⟨hI.segRo, placed (fun _ ↦ iSe) h.segRo.2.1, hI.groupPool⟩
     segPools := ⟨hI.segPools, placed (fun _ ↦ iPo) h.segPools.2⟩ }
 

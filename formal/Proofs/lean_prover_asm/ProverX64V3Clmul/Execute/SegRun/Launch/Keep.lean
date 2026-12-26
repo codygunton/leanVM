@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Launch.SofarT
+public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Step
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Held
@@ -34,9 +34,8 @@ of the pool, and hands out blocks `nb`. After it (`LaunchKeep.step`):
 block** (each was handed out while the outputs' block was live). It gives `StreamsOff` for every
 output, at `MergeHead 0` and at every later merge head.
 
-The constant data the environment reads (`ConstRead`) is data memory at the entry, neither the
-runtime's nor written by the call (`constRead_entry`, from `SegRunPre`), so in no block of the
-call (`Sofar.lv_not_constRead`).
+The constant data the environment reads (`ConstRead`) is read-only (`constRead_ro`), so in no block of
+the call (`Sofar.lv_not_constRead`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -235,60 +234,32 @@ section
 variable [Host] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb' : Option GPowHdr}
   {d d' : DataMem}
 
-/-- **The constant data at the entry** (`SegRunPre`): data memory, neither the runtime's nor
-written by the call. -/
-theorem constRead_entry
-    (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    {p : BitVec 64} (hp : ConstRead c p) :
-    ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 p := by
-  have seg : ∀ r ∈ segRunRoRegions, InRange r.1 r.2 p →
-      ¬ c.σ0.own p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 p := fun r hr hin ↦ by
-    obtain ⟨hm, -, -, hi⟩ := h.segRo.2.1 r hr
-    obtain ⟨i, hi', rfl⟩ := InRange.exists hin
-    exact ⟨(hi i hi').2.1, hm i hi', (hi i hi').2.2.1⟩
-  rcases hp with hp | ⟨r, hr, hin⟩ | (⟨l, hl, hin⟩ | hin) | hin | hp | ⟨q, hq, hin⟩ | hp
-  · obtain ⟨h1, h2, -, -⟩ := h.readsOk p hp
-    exact ⟨h2, h1, fun hw ↦ (h.wOk p hw).2.2.1 hp⟩
-  · obtain ⟨hm, -, -, hno⟩ := h.ro r hr
-    have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.1 r hr hin
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    exact ⟨hno i hi, hm i hi, hw⟩
-  · obtain ⟨hb, -, hca⟩ := h.consts.1.1 l hl
-    have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.1 l hl hin
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    refine ⟨hca.2.2 i hi, ?_, hw⟩
-    rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]
-    rfl
-  · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.1 hin
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    exact ⟨h.consts.1.2.2.2.2 i hi, frob_mapped h.consts.1.2.1.1 hi, hw⟩
-  · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := fun hw ↦ (h.wOk p hw).2.2.2.2.2.2.2.2.1 hin
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    exact ⟨h.consts.2.2.1.2.2 i hi, h.consts.2.1.1.1 i hi, hw⟩
-  · have hw : ¬ WalkMem.WalkW c.m0 c.bl0 p := (h.errConsts.2.2 p hp).1
-    obtain ⟨r, hr, hin⟩ := hp
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    exact ⟨(h.errConsts.1.2 r hr).2.2 i hi, errBytesAt_mapped h.errConsts.1.1 hr i hi, hw⟩
-  · have hreg : InRegions (ProverAsm.Statement.tableRegions runRoData) p :=
-      ⟨_, List.mem_map.mpr ⟨q, hq, rfl⟩, hin⟩
-    refine ⟨h.runRo.2.1 p hreg, ?_, (h.runRo.2.2 p hreg).1⟩
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-    have hb : c.m0.dmem.get? (addrOf q.1 + BitVec.ofNat 64 i) = _ := (h.runRo.1 q hq).1.1 i hi
-    rw [hb]
-    rfl
+/-- **The constant data is read-only** (`RoByte`): the plan's shared reads and the image's regions. -/
+theorem constRead_ro {p : BitVec 64} (hp : ConstRead c p) : RoByte c p := by
+  rcases hp with hp | ⟨r, hr, hin⟩ | (⟨l, hl, hin⟩ | hin) | hin | ⟨r, hr, hin⟩ | ⟨q, hq, hin⟩ | hp
+  · exact .inr (.inl hp)
+  · exact .inl ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ hr))), hin⟩
+  · exact .inl ⟨(addrOf l, 16), List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_append_left _ (List.mem_map_of_mem hl))))), hin⟩
+  · exact .inl ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩
+  · exact .inl ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _
+        List.mem_cons_self))))), hin⟩
+  · exact .inl ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)), hin⟩
+  · exact .inl ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩)), hin⟩
   · rcases hp with hin | ⟨q, hq, hin⟩
-    · exact seg (addrOf emptyTableLabel, 32)
-        (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)) hin
+    · exact .inl ⟨(addrOf emptyTableLabel, 32), List.mem_append_right _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))), hin⟩
     · rw [argsConsts_len q hq] at hin
-      exact seg (addrOf q.1, 16) (List.mem_append_right _ (List.mem_append_right _
-        (List.mem_map.mpr ⟨q, hq, rfl⟩))) hin
+      exact .inl ⟨(addrOf q.1, 16), List.mem_append_right _ (List.mem_append_left _
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩)))), hin⟩
 
 /-- **A block of the call holds no byte of the constant data.** -/
-theorem Sofar.lv_not_constRead (h : Sofar c σ lv tb d)
-    (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    {b : Region} (hb : b ∈ lv) {p : BitVec 64} (hp : ConstRead c p) : ¬ InRange b.1 b.2 p := by
-  obtain ⟨h1, h2, h3⟩ := constRead_entry hpre hp
-  exact h.lv_not_entry hb h1 (fun ⟨r, hr, hin⟩ ↦ h3 ⟨r, List.mem_append_right _ hr, hin⟩) h2
+theorem Sofar.lv_not_constRead (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {p : BitVec 64}
+    (hp : ConstRead c p) : ¬ InRange b.1 b.2 p := fun hin ↦
+  (h.ro_quiet (constRead_ro hp)).2.2.2 (.inr ⟨b, List.mem_append_right _ hb, hin⟩)
 
 /-- What the callees' environment reads: constant data, `TABLE`'s memory or the `Mem`'s plan
 word. -/
@@ -631,7 +602,6 @@ structure LaunchAgree (c : Ctx) (yp : WalkState GPow) (n : Nat) (ob : BitVec 64)
     WordAt d (c.ma + 704#64) 8 0 → ∀ q, InRange ctrl 16 q → d'.get? q = d.get? q
 
 theorem LaunchKeep.agree (hL : Layout c)
-    (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     (hso : Sofar c σ (bl ++ own) tb d) (hK : LaunchKeep c yp p n ob pg es bl own σ tb d)
     (E : LaunchEff c yp p n ob pg bl own nb Wp σ tb d σ' tb' d')
     (hP : PoolOff c (bl ++ own) d Wp) : LaunchAgree c yp n ob pg bl own d d' := by
@@ -677,9 +647,9 @@ theorem LaunchKeep.agree (hL : Layout c)
   · -- the constant data
     refine E.safe_same (hq.safe hL hso hK.keep.env.1 hK.keep.env.2)
       (hq.notTable hK.keep.env.1 hK.keep.roTable) (fun hw ↦ (hP q hw).1 hq) (off q ?_ ?_)
-    · exact hso.lv_not_constRead hpre (List.mem_append_right _ hK.keep.out) hq
+    · exact hso.lv_not_constRead (List.mem_append_right _ hK.keep.out) hq
     · rintro ⟨y, hy, h⟩
-      exact hso.lv_not_constRead hpre (List.mem_append_left _ (hpgs y hy)) hq h
+      exact hso.lv_not_constRead (List.mem_append_left _ (hpgs y hy)) hq h
   · -- the links' static empty group
     obtain ⟨hm, -, -, -, -, -, -, hM, -, -, -, -, -, -, -, hEG⟩ := id hK.objs
     obtain ⟨a1, -, -, -, a5⟩ := hEG ctrl h1 h2
@@ -1058,7 +1028,6 @@ theorem LaunchKeep.mergeKeep (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
 /-- **A dispatch keeps the merge's facts**: from `LaunchKeep` at `Launch` and the dispatch's effect,
 `RanKeep` at `Ran` for outputs owning blocks `obl j`, which are the new ones, pairwise apart. -/
 theorem LaunchKeep.ran (hL : Layout c)
-    (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     (hso : Sofar c σ (bl ++ own) tb d) (hK : LaunchKeep c yp p n ob pg es bl own σ tb d)
     (E : LaunchEff c yp p n ob pg bl own nb Wp σ tb d σ' tb' d')
     (hP : PoolOff c (bl ++ own) d Wp) (hso' : Sofar c σ' (bl ++ own ++ nb) tb' d')
@@ -1066,7 +1035,7 @@ theorem LaunchKeep.ran (hL : Layout c)
     (hnb : ∀ x ∈ nb, ∃ j < segmentCount n c.threads, x ∈ obl j)
     (hOd : Disjoint (outsBlocks obl (segmentCount n c.threads))) :
     RanKeep c yp p n ob pg obl es bl (own ++ nb) σ' tb' d' := by
-  have A := hK.agree hL hpre hso E hP
+  have A := hK.agree hL hso E hP
   obtain ⟨hg, hgA, hgs, -⟩ := hK.tableAt E A
   refine ⟨hK.mergeKeep hL hso E A fun g e b hb ↦ hso'.stackLive b (table_live E.table e hb),
     hK.objsCells hL hso E A, hK.cellsRest hso E hP, ?_,

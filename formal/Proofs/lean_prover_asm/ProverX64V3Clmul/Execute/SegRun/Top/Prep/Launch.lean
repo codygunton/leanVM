@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Launch.SegJt
 /-!
 # `segments::run`'s dispatch's preparation (x86-64): `Ready` to `Launch`
 
-- `Sofar.of_mem`, `launch_perm`: the call's blocks regrouped: the taken table's blocks go to the
+- `launch_perm`: the call's blocks regrouped: the taken table's blocks go to the
   function's own, the new table's to the objects';
 - `launch_wenv`, `launch_parLo`: the closure's environment and `par_lo`, from `cLaunch`'s words;
 - `LaunchFacts`: what the launch gives beside `Launch`, for the segment worker's precondition and
@@ -77,18 +77,6 @@ end
 public section
 
 /-! ## The blocks regrouped -/
-
-/-- **`Sofar` is about the call's blocks as a set.** -/
-theorem Sofar.of_mem [Kraken.Labels] {c : Ctx} {σ : RtState} {lv lv' : List Region}
-    {tb : Option GPowHdr} {d : DataMem} (h : Sofar c σ lv tb d) (he : ∀ b, b ∈ lv' ↔ b ∈ lv) :
-    Sofar c σ lv' tb d :=
-  { h with
-    swap := fun b ↦ (h.swap b).trans (by simp only [List.mem_append, he])
-    handed := fun b hb ↦ h.handed b ((he b).mp hb)
-    fresh := fun b hb ↦ h.fresh b ((he b).mp hb)
-    wOk := fun p hp ↦ h.wOk p (hp.imp id fun ⟨x, hx, hin⟩ ↦
-      ⟨x, (List.mem_append.mp hx).elim (List.mem_append_left _)
-        (fun hx ↦ List.mem_append_right _ ((he x).mp hx)), hin⟩) }
 
 /-- **The call's blocks at the launch**: the outputs' `O`, the new table's `N`, the pages' copy `P`,
 `Ready`'s objects' `X ++ (G ++ T)` (`G` the taken table's) and the function's own `W`, as the

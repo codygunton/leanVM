@@ -11,15 +11,14 @@ back into the `Mem` and goes on: `continue 'loops` after a merged dispatch, the 
 
 - the tail frees every block of the function's own, so the cut must name them all (`Carry.own`:
   the outputs' `Vec`, the pages', the bounds', the prediction's three, the table's, `frame1`'s
-  buffer); a block it does not name would stay live, against `Sofar.swap`;
+  buffer); a block it does not name would stay live, against `Sofar.next`;
 - `frame1`'s buffer may still be live at `continue` (its flag, the byte at `R + 7`, is `0`), so
   there `Sofar` is about the objects' blocks and the buffer (`AgainAt.base`);
 - the code sets the low byte of RBP only (`movb $1, %bpl`);
 - after a failed dispatch the caller drops the `Run` and the steps' `Vec` too, so the objects hold
   some state there too (`TailAt.out`).
 
-`TailAt` and `AgainAt` are the two cuts with these facts, `Carry` the ones the whole dispatch keeps;
-`StatOff` is what a later pass needs of `TABLE` and of the pool's environment beside `Sofar`.
+`TailAt` and `AgainAt` are the two cuts with these facts, `Carry` the ones the whole dispatch keeps.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Leave
@@ -36,22 +35,6 @@ open ProverX64V3Clmul.Execute.WalkMem (CountsOk)
 open ProverX64V3Clmul.Execute.SegRun (outBytes)
 
 @[expose] public section
-
-/-- **What a pass keeps off `TABLE` and off the pool's memory** beside `Sofar`, `TABLE` at `tb`, memory
-`d`:
-
-- `image`: the read-only image, the plan's shared reads and its first word are not `TABLE`'s and hold
-  what they held at the entry;
-- `writes`: no dispatch writes the read-only regions `statRegions`;
-- `noRead`: the pool's environment reads none of them but the constant pools.
-
-Producer: `Sofar` (`image`, `dispOff`), `StatOff.of_sofar`. -/
-structure StatOff [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) : Prop where
-  image : ∀ q, InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q →
-    ¬ TableMem tb q ∧ d.get? q = c.m0.dmem.get? q
-  writes : ∀ q, InRegions statRegions q → ¬ c.E.writes (c.virt d) q
-  noRead : ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q →
-    ¬ c.E.reads (c.virt d) q
 
 /-- **A pass's merged dispatch keeps the counts' facts** (the model): from the pass's dispatch start
 `yp` with the steps `es` to `w`, the counts in range and the steps' with the segments' rows appended
@@ -76,12 +59,11 @@ memory `d`, the runtime at `σ`: the callees' environment; the model's facts at 
 tail frees or puts back, `frame1`'s buffer `buf` and the blocks `obl` the outputs own (none left at the
 tail), pairwise apart and apart from the objects' `bl`.
 
-A step keeps it that keeps the frame's words `Hdrs.At` and `BufAt` name, the blocks of the table and
-what `StatOff` speaks of; one that drops outputs shrinks `obl`. -/
+A step keeps it that keeps the frame's words `Hdrs.At` and `BufAt` name and the blocks of the table;
+one that drops outputs shrinks `obl`. -/
 structure Carry [Host] (c : Ctx) (yp : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (bl own buf obl : List Region) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
   env : RunEnv c σ tb d
-  off : StatOff c tb d
   go : GoOk c yp es
   len : WordAt d (c.ra + 40#64) 8 c.plan.prog.size
   flag : BufAt c buf d
@@ -120,7 +102,6 @@ structure AgainAt [Host] (c : Ctx) (i : Nat) (s : WalkState GPow)
   base : Base c i σ (bl ++ buf) tb st
   pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads s (c.es0 ++ es') bl tb
     (c.virt st.data.dmem)
-  off : StatOff c tb st.data.dmem
   slots : ∃ it, HeadSlots c it st.data.dmem
   cont : Cont c s
   contE : ContE c s es'

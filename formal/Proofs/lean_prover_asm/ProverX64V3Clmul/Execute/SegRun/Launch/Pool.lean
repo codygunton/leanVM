@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Counts
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Serial
-public import ProverX64V3Clmul.Ntt.Transform.ValKit
+public import ProverX64V3Clmul.Runtime.DispKit.Threads
 
 /-!
 # `segments::run` part (c), the pool's path: `Launch` (2006) to `Ran` (2131) with two threads or more
@@ -17,17 +17,14 @@ join and the clear (`pool_doneT`), to `Ran`. `launch_pool` proves it from `Launc
   site's facts `ValP`: the workers' scratch lines kept, the hole kept, nothing given to the runtime,
   the table built (`tb → tb'`, its new blocks not live before) and in place, every segment run
   (`SegRan`), the new live blocks the outputs' and the table's, handed out (`Handed`).
-  `launch_pool_spec` derives it from `DrainSpecRaceFree` (`drain_in`) and the
-  job's obligations, explicit and open: `JobSpecIn`, `UpToBlocks`, `Confined`, `RaceFree`, `CommuteUpTo` and
-  the rest of the race-free side conditions, the pool's precondition at the call (`hpreJ`), the site's
-  facts from the claims' effects (`hVal`, with `SegDone`'s invariance under `Same`);
+  `hdrain` is OPEN; producer: the pool's contract (`DrainSpecMachine`) on this job;
 - the call's blocks and `TABLE`'s bytes off the call's stack and the dispatch's shared bytes (`hBf`;
   the job writes only the outputs and the segments' own cells of them, `WorkerW`);
 - the entry's address facts and precondition (`hLy`, `hpre0`), and what the dispatch keeps for the
   merge (`hK`, `LaunchKeep`: part (b)'s producer), the pool's memory none of it (`hPo`, `PoolOff`:
   `PoolSite`'s placement);
-- the pool's environment: the pool's memory among what `c.E` may write (`hWpW`), `c.E` after the
-  dispatch (`hEnv`): `DispatchEnv`'s pool field, ProofFinishLink;
+- the pool's environment: a dispatch writes the pool's memory (`hWpW`), and the dispatch is a step of the
+  environment (`hEnv`: `DispatchEnv.Next`; producer: `launch_env`);
 - the join's writes (`PubSet`) none of the workers' kit's reads and read-only data (`hFoot`); the
   outputs and the segments' cells lie in the call's blocks (`hBf`) and the outputs' blocks are new,
   so the join keeps the segments' results (`SegRan.keep`). (The pool's memory lies in live blocks,
@@ -80,60 +77,6 @@ def ValP [Kraken.Labels] (K : WalkKit GPow) (plan : Plan) (yp : WalkState GPow) 
 end
 
 
-/-! ## `drain`'s contract from the pool's -/
-
-section
-variable [Host] {rt : Runtime} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
-  {job : Job} {w0 : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
-  {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {W R : Claim → BitVec 64 → Prop}
-  {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
-  {Free : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Bf : BitVec 64 → Prop}
-  {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-
-open ProverX64V3Clmul.Ntt.Transform (JobVal DrainIn) in
-/-- **`drain`'s contract for an allocating job**: `Ntt.Transform.kit_drain` with the trampoline's
-contract on claims from runtime states whose free memory is among `Fresh` (`JobSpecIn`) and any job
-heap `H`, the memory the runtime could change at `drain`'s entry among `Fresh`. -/
-theorem drain_in {Sd : Nat} {A Fresh : BitVec 64 → Prop} (hd : DrainSpecRaceFree rt Sd cell off)
-    (hu : UpToBlocks eff Same B P)
-    (hjob : JobSpecIn rt Sd T tbs off job cell Inv J Ready eff Same H Fresh)
-    (hHR : HeapReads J H) (hcf : Confined eff W R cell) (hif : InvFrame Inv W) (hrf : ReadyFrame Ready W)
-    (his : InvSame Same Inv) (hrs : ReadySame Same Ready) (hff : FreeFrame eff Inv Ready Free)
-    (hrace : RaceFree W R A) (hat : AtomicWords A) (hcom : CommuteUpTo Same eff)
-    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
-    (hcg : CellsGot T tbs off) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd T job cell 0 w0 m ∧ (DrainIn rt Sd T tbs off job Inv J Ready H Bf σ lines m ∧
-        ∀ p, RtMem σ T lines m.dmem p → Fresh p))
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) Bf rt σ
-        T tbs off lines
-        (JobVal T job.tasks eff Same Bf Free tbs off H (KeepsLiveJob rt Sd T tbs off job cell Inv J Ready eff Same H))
-        m m') := by
-  rintro m ⟨hpre, ⟨hinv, hall, hhp, hrt, htls, hoff, hsJ, hstk, hcnt⟩, hfr⟩
-  refine (hd T job 0 w0 eff Same B P W R A Inv J Ready Free σ tbs lines H Fresh hu hjob hHR hcf
-    hif hrf his hrs hff hrace hat hcom hcg m ⟨hpre, hinv, hall, hhp, hrt, htls, hoff, hsJ, hfr⟩).mono
-    fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost⟩
-  have hran := (ProverX64V3Clmul.Runtime.DrainPost.ranInOrder hu hcom hpost).1
-  have hget := fun {q : BitVec 64} ↦ ProverX64V3Clmul.Runtime.DrainPost.get?_eq (q := q) hu hcf.1 hpost
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hst, hjh, hkeep, -⟩, hsv, hdf⟩ := hpost
-  obtain ⟨cs, d, ht, hs, hso⟩ := hran
-  refine ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ ?_,
-    ⟨cs, d, ht, hs, fun q hb hF hR ↦ hso q ?_⟩, hjh, hkeep⟩
-  · obtain ⟨hW, hF, hB, hP⟩ := hBf q fun h ↦ hq (.inr (.inr (.inl h)))
-    refine hget ?_ hF hW hB hP
-    rintro (h | h | h)
-    · exact hq (.inl h)
-    · exact hq (.inr (.inl h))
-    · exact hq (.inr (.inr (.inr h)))
-  · rintro ((h | h | h) | h)
-    · exact hstk q h hb
-    · exact hcnt q h hb
-    · exact hR h
-    · exact hF h
-
-end
-
 public section
 
 variable [Host] {c : Ctx}
@@ -173,19 +116,22 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
         m m'))
     (hpreD : ∀ st', AtDrain segK c.k dc (segmentCount n c.threads) Sd st.data st' →
       PreD σ lines st'.data)
-    (hWpW : ∀ q, PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q → c.E.writes c.m0 q)
-    (hEnv : ∀ (σ' : RtState) (tb' : Option GPowHdr) (d' : DataMem), PoolAt dc.X.p dc.X.wp dc.X.T d' →
+    (hWpW : ∀ q, PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q → c.E.writes σ (c.virt st.data.dmem) q)
+    (hEnv : ∀ (σ' : RtState) (tb' : Option GPowHdr) (d' : DataMem) (nb : List Region),
+      PoolAt dc.X.p dc.X.wp dc.X.T d' →
+      (∃ v, entryClosed ≤ v ∧ WordAt d' (dc.X.p + BitVec.ofNat 64 poolEntry) 8 v) →
+      (∀ q, InRange dc.X.wp (workerBytes * dc.X.T) q →
+        d'.get? q = st.data.dmem.get? q) → SameThreads σ σ' →
       Kept st.data.dmem d' → SameOutside st.data.dmem d' (fun q ↦ σ.own q ∨
         scratch c.m0 (c.S + segRunFrame) q ∨ InRegions (bl ++ own) q ∨ TableMem tb' q ∨
         PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q ∨ (st.data.dmem.get? q).isNone) →
       (∀ q, σ'.own q → σ.own q ∨ (st.data.dmem.get? q).isNone) → (∀ b ∈ σ.live, b ∈ σ'.live) →
       LiveApart σ' d' → (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
         (st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
-      HoleKept (c.virt st.data.dmem) (c.virt d') →
-      c.E.Ok σ' (c.virt d') c.threads ∧
-        (∀ q, c.E.reads (c.virt d') q → c.E.reads (c.virt st.data.dmem) q) ∧
-        (∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b) ∧ DispOff c d')
-    (hWpR : ∀ q, RoByte c q → ¬ PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q)
+      (∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb') → (∀ b ∈ nb, b ∉ σ.live) →
+      (∀ b ∈ tableNew tb tb', b ∉ σ.live) → TableStep tb tb' →
+      c.E.Next c.threads σ σ' (c.virt st.data.dmem) (c.virt d') (bl ++ own ++ tableNew c.tb0 tb)
+        (bl ++ own ++ nb ++ tableNew c.tb0 tb'))
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q)
     (hitRa : ¬ InRange c.ra runBytes dc.X.it) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -300,10 +246,10 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       · exact .inr (.inr (.inr h)))
   have hgift' : ∀ q, σ'.own q → σ.own q ∨ (M.dmem.get? q).isNone := fun q hq ↦
     (hgift q hq).imp_right (isNone_of_kept hE.k1)
-  obtain ⟨⟨hinv', hla', hgot'⟩, -⟩ := hE.step
-  have hpostC : CallPost c.rt 0 σ σ' G M s4.data := by
+  obtain ⟨⟨hinv', hla', hgot'⟩, -, -, -, -, -, hthr⟩ := hE.step
+  have hpostC : RtPost c.rt 0 σ σ' G M s4.data := by
     refine ⟨⟨fun _ _ ↦ rfl, hk⟩, ?_, LiveApart.of_kept hla' hE.k3, hsoC,
-      fun q hq ↦ (hgift' q hq).imp_right .inl, ?_⟩
+      fun q hq ↦ (hgift' q hq).imp_right .inl, ?_, hthr⟩
     · refine c.rt.inv_frame σ' _ _ (by rw [← hrt]; exact hinv') fun q hq ↦ hE.s3 q fun hpb ↦ ?_
       rcases hgift q hq with h | h
       · exact (pubM q hpb).2.1 h
@@ -377,29 +323,34 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
         · exact h2 (.inl (.inl h))
       · exact (pubM q hpb).2.1 ho
       · exact not_isNone_of_isSome (hE.k1 q (pubM q hpb).1) hn
-  have hG : ∀ q, G q → Wable c (bl ++ own) q ∨ TableMem tb' q ∨
-      PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q := fun q hq ↦ by
-    rcases hq with h | ⟨r, hr, hin⟩ | h | h
-    · exact .inl (.inl h)
-    · exact .inl (.inr ⟨r, List.mem_append_right _ hr, hin⟩)
-    · exact .inr (.inl h)
-    · exact .inr (.inr h)
-  have hsc0 : ∀ q, scratch M 0 q → False := fun q hq ↦ by unfold scratch InRange at hq; omega
-  obtain ⟨hpool', hreads, hneeds, hdo'⟩ := hEnv σ' tb' s4.data.dmem (hE.pool hT2).1 hk (fun q hq ↦
-    hsoC q fun hx ↦ hq (by
+  have hN := hEnv σ' tb' s4.data.dmem nb (hE.pool hT2).1 (hE.pool hT2).2
+    (hE.arr hT2) hthr hk (fun q hq ↦ hsame q fun hx ↦ hq (by
       rcases hx with h | h | h | h
       · exact .inl h
-      · exact (hsc0 q h).elim
-      · rcases h with h | h | h | h
-        · exact .inr (.inl h)
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl (hWW q h)))
+      · exact .inr (.inr (.inr h)))) hgift' (fun b hb ↦ (hliveC b).2 (.inr (.inl hb))) hpostC.2.2.1
+    (fun b hb hn i hi ↦ ((hnewC b hb hn).2.2 i hi).1.elim .inl fun h ↦ h.elim .inr False.elim)
+    hliveC (fun b hb ↦ (hnbN b hb).1) htN hstep
+  -- a block live only after the dispatch is new memory
+  have hsrcN : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q →
+      c.E.Src σ (c.virt st.data.dmem) (bl ++ own) q := fun b hb hn q hq ↦
+    (handed_src (hnewC b hb hn) hq).imp_right .inl
+  have hS : Sofar c σ' (bl ++ own ++ nb) tb' s4.data.dmem :=
+    hso.step hLy (hso.table _ htb0).1 hN hpostC.2.1 hpostC.2.2.1 hpostC.2.2.2.2.2.1 hk hholeC
+      (fun q hq ↦ hsame q fun hx ↦ hq (by
+        rcases hx with h | h | h | h | h | h
+        · exact .inl h
+        · exact .inr (.inl (.inl h))
+        · obtain ⟨r, hr, hin⟩ := hWW q h
+          exact .inr (.inl (.inr ⟨r, List.mem_append_right _ hr, hin⟩))
         · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr (.inl h)))
-        · exact .inr (.inr (.inr (.inr (.inl h))))
-      · exact .inr (.inr (.inr (.inr (.inr h))))))
-    hgift' (fun b hb ↦ (hliveC b).2 (.inr (.inl hb))) hpostC.2.2.1
-    (fun b hb hn i hi ↦ ((hnewC b hb hn).2.2 i hi).1.elim .inl fun h ↦ h.elim .inr False.elim) hholeC
-  have hS := hso.callE (S' := 0) (G := G) (m := M) (m' := s4.data) rfl (fun q hq ↦ (hsc0 q hq).elim)
-    hG hWpW htb0 hstep htb4 hpool' hreads hneeds hWpR hdo' hpostC hgift' hholeC hnewC hnbN htN hliveC
+        · exact .inr (.inr (.inr (.inl (hWpW q h))))
+        · exact .inr (.inr (.inr (.inr h)))))
+      (fun b hb ↦ (List.mem_append.mp hb).imp_right fun h ↦
+        hsrcN b ((hliveC b).2 (.inl h)) (hnbN b h).1) hstep htb4
+      fun b hb ↦ ⟨fun h ↦ (List.mem_append.mp h).elim (fun h ↦ htN b hb (hso.live_of_lv h))
+        fun h ↦ (hnbN b h).2 hb, hsrcN b ((hliveC b).2 (.inr (.inr hb))) (htN b hb)⟩
   -- a byte of the call's blocks is none of the join's writes
   have hpubB : ∀ q, InRegions (bl ++ own) q → ¬ PubSet segK dc st.data q := fun q hq hpb ↦ by
     obtain ⟨h1, h2⟩ := hBf q (.inl hq)
@@ -493,7 +444,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     refine ⟨⟨⟨⟨hD.pc, by rw [hD.rsp, hR]⟩, hD.df, hsaved, ?_⟩, hL.pass, hL.passE,
       hslots, ⟨ob, pg, bl', hsegs⟩, fun b hb ↦ ?_⟩, ob, pg, bl',
       (hD.regs (.rbx, .kept .rbx) (List.mem_singleton.mpr rfl)).trans hbx, hsegs,
-      hK.ran hLy hpre0 hso E hPo hS hnbm (fun b hb ↦ ((hlive b).1 (List.mem_filter.mp hb).1).elim
+      hK.ran hLy hso E hPo hS hnbm (fun b hb ↦ ((hlive b).1 (List.mem_filter.mp hb).1).elim
         (fun h ↦ absurd h (hnbN b hb).1) fun h ↦ h.elim (fun ⟨j, hj, hb'⟩ ↦ ⟨j, hj, hb'⟩) fun h ↦
           absurd h (hnbN b hb).2) hOd⟩
     · rw [← List.append_assoc]; exact hS
@@ -501,98 +452,10 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩
       · have hbl := (List.mem_filter.mp hb).1
         exact ⟨hbl, (hla'.2.2 b hbl).2.2.2.2.1⟩
-  exact ⟨_, _, _, hRK, ranCounts_of (hK.agree hLy hpre0 hso E hPo) hkn
+  exact ⟨_, _, _, hRK, ranCounts_of (hK.agree hLy hso E hPo) hkn
     (fw (o := 536) (by decide) (by decide) hK.keep.outVec.2) hlen4⟩
 
 #guard_axioms launch_pool
-
-open ProverX64V3Clmul.Ntt.Transform (JobVal DrainIn) in
-/-- **Part (c), the pool's path, from the pool's contract**: `launch_pool` with `drain`'s contract on
-the segment worker's job from `DrainSpecRaceFree` (`drain_in`) and the job's obligations, each explicit
-and open: the race-free side conditions (`hu` … `hcom`); the job's claims writing only the
-outputs, the segments' own cells and `TABLE`'s memory (`hBfJ`); at `drain`'s call, the pool's
-precondition on the job (`hpreJ`: the `Launch` cut lacks the worker's inputs);
-the site's facts from the claims' effects (`hVal`: each segment run, the new live
-blocks the outputs', handed out, from the claims in index order up to `Same`). -/
-theorem launch_pool_spec (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
-    {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
-    {tb : Option GPowHdr} {st : MachineState}
-    (hL : Launch c s t yp p n es' bl own σ tb st) (hLy : Layout c)
-    (hpre0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    {ob : BitVec 64} {pg : Nat → BitVec 64}
-    (hK : LaunchKeep c yp p n ob pg (c.es0 ++ es') bl own σ tb st.data.dmem)
-    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
-    {dc : DispCtx} (hFr : LaunchFrame c dc) (hrt : dc.rt = c.rt)
-    {lines : Nat → BitVec 64 × Nat}
-    (hI : HeadInv segK dc σ lines st.data) (hT2 : 2 ≤ dc.X.T) (hTlt : dc.X.T < 2 ^ 64)
-    (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
-    {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ dc.S) (hSw : Sw + 8 ≤ dc.S)
-    (hwake : FutexWakeSpec Sw) (hd : DrainSpecRaceFree dc.rt Sd dc.X.cell dc.X.off)
-    (hcg : CellsGot dc.X.T dc.X.tbs dc.X.off)
-    (hBf : ∀ q, InRegions (bl ++ own) q ∨ TableMem tb q →
-      ¬ segK.Stk dc q ∧ ¬ dc.X.Shared lines st.data.dmem q)
-    (hPo : PoolOff c (bl ++ own) st.data.dmem (PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem))
-    {Kr : BitVec 64 → Prop}
-    {KE : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
-    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
-    {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {W R : Claim → BitVec 64 → Prop}
-    {A : BitVec 64 → Prop} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
-    {Ready : Claim → DataMem → Prop} {Free Fresh : BitVec 64 → Prop}
-    {H : DataMem → List (BitVec 64 × Nat)}
-    (hu : UpToBlocks eff Same B P)
-    (hjob : JobSpecIn dc.rt Sd dc.X.T dc.X.tbs dc.X.off (segK.job dc (segmentCount n c.threads))
-      dc.X.cell Inv J Ready eff Same H Fresh)
-    (hHR : HeapReads J H) (hcf : Confined eff W R dc.X.cell) (hif : InvFrame Inv W)
-    (hrf : ReadyFrame Ready W) (his : InvSame Same Inv) (hrs : ReadySame Same Ready)
-    (hff : FreeFrame eff Inv Ready Free) (hrace : RaceFree W R A) (hat : AtomicWords A)
-    (hcom : CommuteUpTo Same eff)
-    (hBfJ : ∀ q, ¬ (WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
-        TableMem tb q) →
-      (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
-    (hpreJ : ∀ st', AtDrain segK c.k dc (segmentCount n c.threads) Sd st.data st' →
-      DrainIn dc.rt Sd dc.X.T dc.X.tbs dc.X.off (segK.job dc (segmentCount n c.threads)) Inv J Ready H
-        (fun q ↦ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
-          TableMem tb q) σ lines st'.data ∧
-      ∀ q, RtMem σ dc.X.T lines st'.data.dmem q → Fresh q)
-    (hVal : ∀ σ' lines' m m', RtStep dc.rt dc.X.T dc.X.tbs dc.X.off σ lines σ' lines' m m' →
-      JobVal dc.X.T (segK.job dc (segmentCount n c.threads)).tasks eff Same
-        (fun q ↦ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
-          TableMem tb q) Free dc.X.tbs dc.X.off H
-        (KeepsLiveJob dc.rt Sd dc.X.T dc.X.tbs dc.X.off (segK.job dc (segmentCount n c.threads))
-          dc.X.cell Inv J Ready eff Same H) σ lines σ' lines' m m' →
-      ValP (SegWalk.Kit.workerKit Kr KE) c.plan yp p (Pass.bs n c.threads) (segmentCount n c.threads)
-        ob (c.ra + 24#64) pg dc.X.T tb σ lines σ' lines' m m')
-    (hWpW : ∀ q, PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q → c.E.writes c.m0 q)
-    (hEnv : ∀ (σ' : RtState) (tb' : Option GPowHdr) (d' : DataMem), PoolAt dc.X.p dc.X.wp dc.X.T d' →
-      Kept st.data.dmem d' → SameOutside st.data.dmem d' (fun q ↦ σ.own q ∨
-        scratch c.m0 (c.S + segRunFrame) q ∨ InRegions (bl ++ own) q ∨ TableMem tb' q ∨
-        PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q ∨ (st.data.dmem.get? q).isNone) →
-      (∀ q, σ'.own q → σ.own q ∨ (st.data.dmem.get? q).isNone) → (∀ b ∈ σ.live, b ∈ σ'.live) →
-      LiveApart σ' d' → (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
-        (st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
-      HoleKept (c.virt st.data.dmem) (c.virt d') →
-      c.E.Ok σ' (c.virt d') c.threads ∧
-        (∀ q, c.E.reads (c.virt d') q → c.E.reads (c.virt st.data.dmem) q) ∧
-        (∀ b, c.E.needs (c.virt d') b → c.E.needs (c.virt st.data.dmem) b) ∧ DispOff c d')
-    (hWpR : ∀ q, RoByte c q → ¬ PoolMem dc.X.p dc.X.wp dc.X.T st.data.dmem q)
-    (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q)
-    (hitRa : ¬ InRange c.ra runBytes dc.X.it) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st' ∧
-        ∀ ob', WordAt st'.data.dmem (c.R + 536#64) 8 ob'.toNat →
-          RanCounts c ob' (segmentCount n c.threads) st'.data.dmem) st :=
-  launch_pool hp hL hLy hpre0 hK hbx hFr hrt hI hT2 hTlt hitW hSd hSw hwake hBf hPo
-    (PreD := fun _ _ m ↦ DrainIn dc.rt Sd dc.X.T dc.X.tbs dc.X.off (segK.job dc (segmentCount n c.threads))
-        Inv J Ready H (fun q ↦ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q ∨
-          TableMem tb q) σ lines m ∧
-      ∀ q, RtMem σ dc.X.T lines m.dmem q → Fresh q)
-    (fun m hm ↦ (drain_in (w0 := dc.X.w0) (σ := σ) (lines := lines) hd hu hjob hHR hcf hif hrf his hrs
-        hff hrace hat hcom hBfJ hcg m hm).mono fun _ h ↦ h.imp_left (by
-      rintro ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hjv⟩
-      exact ⟨hpc, hsp, hsv, hdf, σ', lines', hst, hso, hVal σ' lines' m _ hst hjv⟩))
-    hpreJ hWpW hEnv hWpR hFoot hitRa
-
-#guard_axioms launch_pool_spec
 
 end
 

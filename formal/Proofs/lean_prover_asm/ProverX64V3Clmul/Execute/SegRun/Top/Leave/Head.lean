@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Step
-public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Stat
+public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Objs
 
 /-!
 # `segments::run`'s tail (x86-64): from 4693 to the test of BL (4717)
@@ -85,7 +85,7 @@ theorem tab_slot (hL : Layout c) (hso : Sofar c σ' lv tb m1.dmem) (p : BitVec 6
   safe_not_slot (me := m1) hso (tab_safe hL hso hp)
 
 /-- **From 4693 to 4717.** -/
-theorem head_run (S : TSite c σ me lv tb F K) (hpre : EntryPre c) (off : StatOff c tb me.dmem)
+theorem head_run (S : TSite c σ me lv tb F K) (hpre : EntryPre c)
     (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) {S1 : Nat} (hdrop : GPowDropSpec c.rt S1)
     (hS1 : S1 + ProverX64V3Clmul.Hints.dropFrame = c.S + WalkMem.walkFrame)
     {st : MachineState} (hme : st.data = me) (hpc : st.pc = Host.addrOf (c.k + 4693))
@@ -196,7 +196,7 @@ theorem head_run (S : TSite c σ me lv tb F K) (hpre : EntryPre c) (off : StatOf
   have h04 := gpow_at_leaf h03 hso4 (tab_slot hL A4.sofar) A4.sofar fun b hb ↦
     (D3.mem_live b).mpr ⟨hso.live_of_lv (S.sub b (hb0 b hb)), hn0 b hb⟩
   have hgp4 := gpow_at_leaf hgp3 hso4 (win_slot hL (a := 1024) (by decide)) A4.sofar hgl1
-  refine t_drop hdrop hS1 hpre hL hso D3 A4 (off.along hpre hL hso (S.ds_lv p1) x1_tail A4.frame)
+  refine t_drop hdrop hS1 hpre hL hso D3 A4
     hst4.1 ((his4.reg hm4 (v := .load 0 664 8) (by simp)).trans (hmem p1 D3)) h04 hi0
     (fun x hx ↦ ⟨S.sub x (hb0 x hx), hn0 x hx⟩) hpw hoff fun st5 σ5 hpc5 D5 hsv5 hpost5 ↦ ?_
   have hgp5 : GPowAt st5.data.dmem (c.R + 1024#64) hg t := by

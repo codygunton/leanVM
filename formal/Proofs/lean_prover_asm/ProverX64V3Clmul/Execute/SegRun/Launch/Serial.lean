@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Kit
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Frame
-public import ProverX64V3Clmul.Execute.SegRun.Launch.SofarT
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Hints.DlogUnique

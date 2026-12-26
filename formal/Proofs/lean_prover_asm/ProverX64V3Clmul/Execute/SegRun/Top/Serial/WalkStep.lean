@@ -12,9 +12,6 @@ result at body `1024` and the stop at `1744`, to the template at its return, wit
 objects at the model's state, `segments::run`'s precondition there), or the run stops. The callee
 writes the result's window, the objects, the objects' blocks and `TABLE`'s memory; the template's
 other regions are static (`serial_static`), so the call keeps them.
-
-`TableOff`: neither the pool's environment nor the plan's first word reads `TABLE`'s memory. The loop
-carries it (`Walked.tableOff`). OPEN at the entry; producer: `execute_once`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
@@ -31,10 +28,6 @@ open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 
 @[expose] public section
 
-/-- **`TABLE`'s memory holds nothing the pool's environment reads, nor the plan's first word.** -/
-def TableOff [Host] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) : Prop :=
-  (∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q) ∧ ∀ q, InRange c.pl 8 q → ¬ TableMem tb q
-
 /-- **At a call's return, `walk::<Mem>` run from `x` to `stop`**: the leaf before the call wrote the
 frame's ranges `lim` from memory `d`, the call went from `m1` to `m` (`Walked`). -/
 def AfterWalk [Host] (c : Ctx) (it : BitVec 64) (x : WalkState GPow)
@@ -42,8 +35,7 @@ def AfterWalk [Host] (c : Ctx) (it : BitVec 64) (x : WalkState GPow)
     (bl own : List Region) (tb : Option GPowHdr) (lim : List (Nat × Nat × Nat)) (d : DataMem)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   BaseG c it g ∧ ∃ (m1 : MachineData) (σ' : RtState) (nb : List Region) (tb' : Option GPowHdr),
-    Leaf c σ (bl ++ own) tb lim d m1.dmem ∧ Walked c x es stop σ σ' bl own nb tb tb' m1 m ∧
-      TableOff c tb' m.dmem
+    Leaf c σ (bl ++ own) tb lim d m1.dmem ∧ Walked c x es stop σ σ' bl own nb tb tb' m1 m
 
 /-- The call's registers at a leaf: RSP `R - 8`, the result, the plan, the objects, the stop. -/
 def WalkRegs (S : SState) : Prop :=
@@ -64,13 +56,13 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {bl own nb : List Region} {tb tb' :
 /-! ## The template's read-only regions are static -/
 
 /-- The plan's header is static. -/
-theorem plan_static (hL : Layout c) (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es
-    bl tb (c.virt d)) (hT : TableOff c tb d) {i : Nat} (hi : i < 48) :
-    St c σ bl tb d (c.pl + BitVec.ofNat 64 i) := by
+theorem plan_static (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
+    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d)) {i : Nat}
+    (hi : i < 48) : St c σ bl tb d (c.pl + BitVec.ofNat 64 i) := by
   by_cases h8 : i < 8
   · have hin : InRange c.pl 8 (c.pl + BitVec.ofNat 64 i) := inRange_off0 h8
     obtain ⟨h1, h2, h3, h4⟩ := h.planHead _ hin
-    refine ⟨⟨h1, h3⟩, h4, fun ⟨r, hr, hq⟩ ↦ ?_, hT.2 _ hin⟩
+    refine ⟨⟨h1, h3⟩, h4, fun ⟨r, hr, hq⟩ ↦ ?_, (hso.image _ (.inr (.inr hin))).2.1⟩
     rcases List.mem_append.mp hr with hr | hr
     · exact out_of_not_wIdx hL (r := 2) (b := (c.pl, 48)) (by decide) rfl hi
         ⟨r, List.mem_cons_of_mem _ hr, hq⟩
@@ -98,8 +90,7 @@ theorem got_static (hso : Sofar c σ (bl ++ own) tb d)
 /-- **The base regions but the writable ones are static.** -/
 theorem serial_static (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
-    (hT : TableOff c tb d) {r : Nat} {b : BitVec 64} {n : Nat}
-    (hr : (baseRegions c)[r]? = some (b, n)) (hw : r ∉ wIdx) {i : Nat} (hi : i < n) :
+    {r : Nat} {b : BitVec 64} {n : Nat} (hr : (baseRegions c)[r]? = some (b, n)) (hw : r ∉ wIdx) {i : Nat} (hi : i < n) :
     St c σ bl tb d (b + BitVec.ofNat 64 i) := by
   have hlt : r < 13 := (List.getElem?_eq_some_iff.mp hr).1
   have key : ∀ r < 13, r ∉ wIdx → r = 2 ∨ r = 6 ∨ r = 7 ∨ r = 8 ∨ r = 9 ∨ r = 10 ∨ r = 11 ∨
@@ -109,32 +100,14 @@ theorem serial_static (hL : Layout c) (hso : Sofar c σ (bl ++ own) tb d)
     image_static h ⟨_, List.mem_append_left _ (List.mem_append_right _ ha), inRange_off0 hi⟩
   rcases key r hlt hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
-  · exact plan_static hL h hT hi
+  · exact plan_static hL hso h hi
   · exact got_static hso h (l := "malloc") (by decide) hi
   · exact got_static hso h (l := "free") (by decide) hi
   · exact got_static hso h (l := "calloc") (by decide) hi
   · exact got_static hso h (l := "bcmp") (by decide) hi
   · exact run List.mem_cons_self i hi
   · exact run (List.mem_cons_of_mem _ List.mem_cons_self) i hi
-  · exact pool_static hso h hT.1 (c.E.topoReads σ (c.virt d) c.threads h.pool i hi)
-
-/-! ## `TableOff` along the loop -/
-
-/-- `TableOff` across a leaf. -/
-theorem TableOff.leaf (hT : TableOff c tb d) (hso : Sofar c σ (bl ++ own) tb d)
-    (hout : ∀ q, ¬ scratchRet c.m0 (c.S + segRunFrame) q → d1.get? q = d.get? q) :
-    TableOff c tb d1 :=
-  ⟨fun q hq ↦ hT.1 q ((c.E.reads_frame (c.virt d) (c.virt d1)
-    (fun q hq ↦ hout q (hso.reads q hq).2.1) q).mp hq), hT.2⟩
-
-/-- **`TableOff` after `walk::<Mem>`.** -/
-theorem Walked.tableOff (hL : Layout c)
-    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt m1.dmem))
-    (hT : TableOff c tb m1.dmem) (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m) :
-    TableOff c tb' m.dmem :=
-  ⟨hW.poolTable, fun q hq ↦ by
-    obtain ⟨i, hi, rfl⟩ := InRange.exists hq
-    exact (hW.back.static (plan_static hL h hT (Nat.lt_trans hi (by decide)))).2.1.2.2.2⟩
+  · exact pool_static hso h (c.E.topoReads σ (c.virt d) c.threads h.pool i hi)
 
 /-! ## The call -/
 
@@ -190,7 +163,7 @@ theorem walk_call (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
     (hAr : ∀ r < 13, (A.regions g)[r]? = (baseRegions c)[r]?)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt st.data.dmem))
     (hso : Sofar c σ (bl ++ own) tb st.data.dmem) (hown : ∀ b ∈ own, b ∉ bl)
-    (hT : TableOff c tb st.data.dmem) (hdf : st.data.df = false) {S : SState} {st1 : MachineState}
+    (hdf : st.data.df = false) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt c.k g st.data) S st1.data) (hregs : WalkRegs S)
     {lim0 : List (Nat × Nat × Nat)} (hw : writesWithin S lim0 = true) (hlim0 : FrLim lim0)
     (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call ExecuteMem.entryLabel i'))
@@ -212,7 +185,6 @@ theorem walk_call (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
   have hl := leaf_of hA h0 hso hm hw hlim0
   have hso1 := hl.sofar
   have h1 := h.onStack hL hso hso1 hl.kept hl.out
-  have hT1 : TableOff c tb st1.data.dmem := hT.leaf hso hl.out
   set E := A.envAt c.k g st.data
   have hEr : ∀ r < 13, E.regions[r]? = (baseRegions c)[r]? := hAr
   obtain ⟨s1, s2, s3, s4, s5, s6, s7⟩ := hregs
@@ -239,7 +211,7 @@ theorem walk_call (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + walkFrame) a ∨
       (InRegions bl a ∨ ∃ tb', TableMem tb' a ∧ Out c a ∧ ¬ St c σ bl tb st1.data.dmem a) ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 hpost ↦ ?_
-  obtain ⟨σ', nb, tb', hW⟩ := walk_back hL hc htb0 h1 hso1 hown hT1.1 hpost
+  obtain ⟨σ', nb, tb', hW⟩ := walk_back hL hc htb0 h1 hso1 hown hpost
   set g' := gC σs res resM E st2.data with hg'd
   have hgl : ∀ j < 45, g' j = g j := fun j hj ↦ by
     rw [hg'd, gC_gok σs res resM E st2.data j (Bool.eq_false_iff.mpr fun hc' ↦ by
@@ -272,7 +244,7 @@ theorem walk_call (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
   have hro : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → r ∉ wIdx →
       ∀ j < n, St c σ bl tb st1.data.dmem (b + BitVec.ofNat 64 j) := fun r b n hr hw j hj ↦ by
     by_cases h13 : r < 13
-    · exact serial_static hL hso1 h1 hT1 ((hEr r h13).symm.trans hr) hw hj
+    · exact serial_static hL hso1 h1 ((hEr r h13).symm.trans hr) hw hj
     · exact hwin r b n (by omega) hr j hj
   have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ j < n,
       ¬ (σ.own (b + BitVec.ofNat 64 j) ∨ scratch st1.data (c.S + walkFrame) (b + BitVec.ofNat 64 j) ∨
@@ -296,7 +268,7 @@ theorem walk_call (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
       (fun a ha ↦ .inl (hso1.out_of_calleeScratch hL hc.rsp ha)) (fun a ha ↦ ?_)
       (fun a ha ↦ .inl (ha.elim (fun ha ↦ hOut a (.inl ha)) fun ⟨_, _, ha, _⟩ ↦ ha)) hmapped hap,
     (fun q hq ↦ by cases hq), fresh2_none hlen, (fun q hq ↦ by rw [hBe] at hq; cases hq),
-    fun q hq ↦ ?_, fun a ha ↦ ?_, hg', st1.data, σ', nb, tb', hl, hW, hW.tableOff hL h1 hT1⟩
+    fun q hq ↦ ?_, fun a ha ↦ ?_, hg', st1.data, σ', nb, tb', hl, hW⟩
   · -- what the walk writes
     rcases ha with ⟨r, hr, hin⟩ | ha
     · rcases List.mem_append.mp hr with hr | hr

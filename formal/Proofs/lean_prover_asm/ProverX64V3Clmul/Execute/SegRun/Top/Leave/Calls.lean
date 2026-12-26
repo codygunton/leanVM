@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Run
-public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.FreesW
+public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Frees
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.PreOf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StepsB
 
@@ -169,20 +169,19 @@ theorem const_static (hpre : EntryPre c) {p : BitVec 64} (hp : ConstByte p) :
   · exact hco _ (List.mem_append_right _ List.mem_cons_self) hp
 
 /-- **The hints' constants at a call leaf of the tail.** -/
-theorem AtCall.consts (hpre : EntryPre c)
-    (A : AtCall c σ X me lv ds tb σ' m1) (off : StatOff c tb m1.dmem) :
+theorem AtCall.consts (hpre : EntryPre c) (A : AtCall c σ X me lv ds tb σ' m1) :
     HintsConsts σ' m1 (c.S + WalkMem.walkFrame) := by
   obtain ⟨hsb, hR8, -, h1, -⟩ := A.sofar.toNats
   have hn := segRunFrame_eq
   have hst : ∀ {p}, ConstByte p → m1.dmem.get? p = c.m0.dmem.get? p ∧ ¬ σ'.own p := fun {p} hp ↦
     have hs := const_static hpre hp
-    ⟨(off.image _ (.inl (by
+    ⟨(A.sofar.image _ (.inl (by
       have hco : ∀ r ∈ constRegs, InRange r.1 r.2 p → InRegions segRunImageRegions p :=
         fun r hr hin ↦ ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_right _ hr))), hin⟩
       rcases hp with ⟨l, hl, hp⟩ | hp
       · exact hco _ (List.mem_append_left _ (List.mem_map_of_mem hl)) hp
-      · exact hco _ (List.mem_append_right _ List.mem_cons_self) hp))).2,
+      · exact hco _ (List.mem_append_right _ List.mem_cons_self) hp))).2.2,
       (Sofar.static A.sofar hs).1.1⟩
   have hc : HintsConsts c.σ0 (c.virt m1.dmem) (c.S + segRunFrame) :=
     hintsConsts_agree (d := c.m0.dmem) hpre.consts.1 A.sofar.kept fun p hp ↦ (hst hp).1
@@ -202,7 +201,7 @@ theorem AtCall.consts (hpre : EntryPre c)
 theorem t_drop {S1 : Nat} (hdrop : GPowDropSpec c.rt S1)
     (hS1 : S1 + ProverX64V3Clmul.Hints.dropFrame = c.S + WalkMem.walkFrame)
     (hpre : EntryPre c) (hL : Layout c) (hso : Sofar c σ lv tb me.dmem) (D : TRun c σ X me ds σ' m)
-    {st1 : MachineState} (A : AtCall c σ X me lv ds tb σ' st1.data) (off : StatOff c tb st1.data.dmem)
+    {st1 : MachineState} (A : AtCall c σ X me lv ds tb σ' st1.data)
     (hpc : st1.pc = Kraken.label! gpowDropLabel) (hrdi : reg st1.data .rdi = c.ma + 48#64)
     {hg : GPowHdr} {t : GPow} (hgp : GPowAt st1.data.dmem (c.ma + 48#64) hg t) (hi : t.Inv)
     (hbl : ∀ x ∈ hg.blocks t, x ∈ lv ∧ x ∉ ds)
@@ -230,7 +229,7 @@ theorem t_drop {S1 : Nat} (hdrop : GPowDropSpec c.rt S1)
       st1.data := by
     unfold ProverX64V3Clmul.Hints.GPowPre
     rw [hS1, hrdi]
-    refine ⟨A.sofar.rtPre_callee A.rsp, A.df, ?_, A.consts hpre off, hgp, hi,
+    refine ⟨A.sofar.rtPre_callee A.rsp, A.df, ?_, A.consts hpre, hgp, hi,
       ⟨fun x hx ↦ ⟨hlv x hx, (hla.2.2 x (hlv x hx)).1, (hla.2.2 x (hlv x hx)).2.1⟩,
         fun i hi ↦ (tab_safe hL A.sofar (hobj (inRange_off0 hi))).1.2, ⟨?_, ?_⟩, ?_, ?_⟩, hoff⟩
     · rw [A.rsp, c.R_sub8]
