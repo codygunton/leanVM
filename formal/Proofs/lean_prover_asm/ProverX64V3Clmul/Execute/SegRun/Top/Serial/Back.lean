@@ -417,7 +417,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     poolOff := ⟨fun q hq hw ↦ h.poolOff.1 q hq ((hEw q).mp hw), fun q hq ↦
       have ⟨h1, h2, _⟩ := h.poolOff.2 q ((hEw q).mp hq)
       ⟨h1, h2, hso'.tabWrites hB.table hq⟩⟩
-    vtVars := fun i hi hv ↦ h.vtVars i hi ((PoolVars.congr (congrFun hB.thr.1 0)).mp hv)
+    roVars := fun q hq hv ↦ h.roVars q hq ((PoolVars.congr (congrFun hB.thr.1 0)).mp hv)
     tabReads := hso'.tabReads
     stackLive := hso'.stackLive
     planHead := fun q hq ↦ by

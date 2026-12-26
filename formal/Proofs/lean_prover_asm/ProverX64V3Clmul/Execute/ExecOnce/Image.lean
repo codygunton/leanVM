@@ -261,8 +261,8 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   /-- `SegRunPre.poolOff`'s second half. Producer: `execute_once`, whose precondition keeps `TABLE` off the dispatches'
   bytes and the plan and the shared reads in blocks or data none of the pool's. -/
   poolOff : ∀ p, E.writes σ m p → ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
-  /-- `SegRunPre.vtVars`. Producer: the image's layout, read-only data off writable data. -/
-  vtVars : ∀ i < 8, ¬ PoolVars σ (addrOf SegRun.segWorkerVt + BitVec.ofNat 64 (vtableCall + i))
+  /-- `SegRunPre.roVars`. Producer: the image's layout, read-only data off writable data. -/
+  roVars : ∀ q, InRegions segRunRoRegions q → ¬ PoolVars σ q
   /-- `SegRunPre.tabReads`. Producer: `execute_once`, whose precondition keeps `TABLE` off the pool's bytes. -/
   tabReads : ∀ p, E.reads σ m p → ¬ TableMem tb p
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
@@ -319,7 +319,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   poolReads := hC.poolReads
   poolNeeds := hC.poolNeeds
   poolOff := ⟨hP.poolRo, hC.poolOff⟩
-  vtVars := hC.vtVars
+  roVars := hC.roVars
   tabReads := hC.tabReads
   stackLive := hC.stackLive
   planHead := hC.planHead
