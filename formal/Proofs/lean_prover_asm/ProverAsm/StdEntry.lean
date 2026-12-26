@@ -47,7 +47,7 @@ theorem stdIdle_of_image (hE : Fresh d envLockLabel) (hD : Fresh d minStackDlsym
     (hS : BytesAt d (spawnHooksCell tb) [0, 0, 0, 0, 0, 0, 0, 0, 1]) : StdIdle tb d := by
   have h1 := hE.bytes (bs := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     (List.mem_of_getElem? (i := 3) (by decide +kernel))
-  have h2 := hD.bytes (bs := [1, 0, 0, 0, 0, 0, 0, 0]) (List.mem_of_getElem? (i := 13) (by decide +kernel))
+  have h2 := hD.bytes (bs := [1, 0, 0, 0, 0, 0, 0, 0]) (List.mem_of_getElem? (i := 14) (by decide +kernel))
   refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_, wordAt_of_digits (by decide) fun i hi ↦ ?_,
     wordAt_of_digits (by decide) fun i hi ↦ ?_, 1, le_refl _, wordAt_of_digits (by decide) fun i hi ↦ ?_⟩
   · exact (h1 i (Nat.lt_of_lt_of_le hi (by decide))).trans (congrArg some
