@@ -90,7 +90,7 @@ def W (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64
     ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
 
 /-- **The threads' own bytes** (`WorkerMem`, of a runtime state with the records `thr`): the records of the workers that have
-started, each worker's `WORKER_ID`, and with two threads what a worker's start writes and the GOT slots of its code. -/
+started, each worker's `WORKER_ID`, and with two threads what a worker's start writes. -/
 def Work (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
   WorkerMem ⟨fun _ ↦ False, [], X.tbs, X.thr, fun _ ↦ 0⟩ X.wp X.T X.tbs d q
 

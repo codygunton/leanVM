@@ -177,16 +177,16 @@ section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
 
-/-- **A byte of the shared memory at a window cut**, but `IN_TASK` and the pool's and its threads' memory,
-mapped at the entry, is as at the entry. -/
+/-- **A byte of the shared memory at a window cut**, or of what nobody writes (`GrindRo`), but `IN_TASK` and the pool's
+and its threads' memory, mapped at the entry, is as at the entry. -/
 theorem shared_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH A P g st)
     (hdirty : ∀ a, InLim (A.envAt k g st.data) A.dirty a →
       InRange c.stk.1 c.stk.2 a ∨ InRange c.it 1 a) {q : BitVec 64}
-    (hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q)
+    (hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q ∨ GrindRo q)
     (hit : ¬InRange c.it 1 q) (hp : ¬PoolByte c q)
     (hmap : (c.m0.dmem.get? q).isSome) : st.data.dmem.get? q = c.m0.dmem.get? q := by
-  obtain ⟨hreg, hown⟩ := he.shared q hg
+  obtain ⟨hreg, hown⟩ := hg.elim (fun hg => off_call (he.shared q hg)) (he.ro q)
   have hnone : ¬(c.m0.dmem.get? q).isNone := by
     rw [Option.isNone_iff_eq_none]; intro h; rw [h] at hmap; exact absurd hmap (by decide)
   have hsc : ¬InRegions (c.sc.regions c.T) q := fun ⟨r, hr, h⟩ => hreg ⟨r, List.mem_append_right _ hr, h⟩
@@ -207,7 +207,8 @@ theorem shared_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
           List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
     · exact hown h
     · exact hnone h
-    · exact hreg ⟨b, List.mem_append_left _ (old_rest hb), h⟩
+    · exact hreg ⟨b, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)))), h⟩
   · exact hnone h
 
 omit he in
@@ -379,7 +380,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
   have E0 := dispatchPre_of_grindPre he
   have hitR : ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem c.it := he.itReads
   -- Bytes of the shared memory but `IN_TASK`, the pool's and its threads' are as at the entry.
-  have keepS : ∀ {q : BitVec 64}, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q →
+  have keepS : ∀ {q : BitVec 64}, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q ∨ GrindRo q →
       ¬InRange c.it 1 q → ¬PoolByte c q → (c.m0.dmem.get? q).isSome →
       st.data.dmem.get? q = c.m0.dmem.get? q := fun hg hit hp hmap => shared_keep he hA hdirty hg hit hp hmap
   have hvt40 : ∀ i < 8, InRange (addrOf grindVtableLabel) 48
@@ -454,7 +455,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
           show (disp.envAt k g st.data).base 3 + BitVec.ofInt 64 0 = _
           rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]] at this
         rw [hrspF]; exact this
-      vt := ⟨he.vt.1.of_agree fun i hi => keepS (.inr (.inr (.inl (hvt40 i hi)))) (vtNotIt (hvt40 i hi))
+      vt := ⟨he.vt.1.of_agree fun i hi => keepS (.inr (.inl (hvt40 i hi))) (vtNotIt (hvt40 i hi))
           (by have hvp := he.pool_vt (vtableCall + i) (by unfold vtableCall; omega); rwa [← addr_add] at hvp)
           (he.vt.1.1 i hi),
         he.vt.2⟩
@@ -466,13 +467,10 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
           rcases hq with h | h
           · exact reads_shared he hrt h
           · refine ⟨he.shared q (grindShared_of_reads he (.inr h)), ?_⟩
-            rcases h with h | h
-            · obtain ⟨j, hj, rfl⟩ := InRange.exists h
-              exact he.vt.1.1 j hj
-            · rw [eq_of_inRange1 h]
-              have := he.inTask.1 0 (by decide)
-              rwa [BitVec.add_zero] at this
-        refine ⟨fun ⟨r, hr, hin⟩ => ?_, shared_rt hoff hmap hrt (by simp),
+            rw [eq_of_inRange1 h]
+            have := he.inTask.1 0 (by decide)
+            rwa [BitVec.add_zero] at this
+        refine ⟨fun ⟨r, hr, hin⟩ => ?_, shared_rt (off_call hoff) hmap hrt (by simp),
           fun ha => hoff.1 ⟨_, List.mem_append_left _ (List.mem_cons_self ..), areaF q ha⟩⟩
         rcases List.mem_append.mp hr with hr | hr
         · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
@@ -482,13 +480,26 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
             obtain ⟨r', hr', hin'⟩ := line_src hrt (List.mem_range.mp hi) hin hoff.2 hmap
             exact hoff.1 ⟨r', List.mem_append_right _ hr', hin'⟩
         · exact hoff.1 ⟨r, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr)), hin⟩
+      slotOff := fun q h => by
+        have hoff := he.ro q (.inl (InRange.of_off h (by decide) he.vt.2))
+        have hmap : (c.m0.dmem.get? q).isSome := by
+          obtain ⟨j, hj, rfl⟩ := InRange.exists h
+          exact he.vt.1.1 j hj
+        refine ⟨fun ⟨r, hr, hin⟩ => ?_, shared_rt hoff hmap hrt (by simp),
+          fun ha => hoff.1 ⟨_, List.mem_append_left _ (List.mem_cons_self ..), areaF q ha⟩⟩
+        obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+        rcases List.mem_cons.mp hr with rfl | hr
+        · exact hoff.1 ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_self ..⟩), hin⟩
+        · rw [List.mem_singleton.mp hr] at hin
+          obtain ⟨r', hr', hin'⟩ := line_src hrt (List.mem_range.mp hi) hin hoff.2 hmap
+          exact hoff.1 ⟨r', List.mem_append_right _ hr', hin'⟩
       off := fun q hq => by
         obtain ⟨hreg, hown0, hmap⟩ := offReg q hq
         refine ⟨⟨(rest_rt he hreg hown0 hrt hmap fun ⟨_, h, _⟩ => by cases h).1, fun l hl j hj hin => ?_,
           fun i hi hs => hs.elim (fun h => rest_not_sc he hreg (cell_sc hi h))
             (fun h => rest_not_sc he hreg (line_src hrt hi h hown0 hmap))⟩,
           fun hp => rest_not_pool he hreg (.of_later hrt hp), fun hs => ?_,
-          fun h => rest_not_shared he hreg (.inr (.inr (.inr (.inr h)))),
+          fun h => rest_not_shared he hreg (.inr (.inr h)),
           fun h => rest_not_shared he hreg (.inl (.inr (.inr (.inr h))))⟩
         · have e := eq_of_inRange1 hin
           rcases hq with ha | ⟨r, hr, hin'⟩

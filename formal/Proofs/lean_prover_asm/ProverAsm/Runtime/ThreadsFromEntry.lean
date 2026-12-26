@@ -181,7 +181,7 @@ theorem workerMem_cases (h0 : cell = sc.tbs 0 + addrOf workerIdDtpoffLabel) (hP 
     {q : BitVec 64} (h : WorkerMem σ wp T sc.tbs d q) :
     InRange cell 8 q ∨ (∃ i, 0 < i ∧ i < T ∧ (InRange (σ.thr i) threadBytes q ∨ ThreadWord sc.tbs i q)) ∨
       InRegions imageRegions q := by
-  rcases h with ⟨i, hi, ⟨h2, h0i, ho, hq⟩ | hq⟩ | ⟨-, (⟨i, h0i, hi, hq | hq⟩ | ⟨l, hl, hq⟩) | hq⟩
+  rcases h with ⟨i, hi, ⟨h2, h0i, ho, hq⟩ | hq⟩ | ⟨-, ⟨i, h0i, hi, hq | hq⟩ | ⟨l, hl, hq⟩⟩
   · rw [((hP h2).2.2.2 i h0i hi).2.2 ho] at hq
     exact .inr (.inl ⟨i, h0i, hi, .inl hq⟩)
   · rcases Nat.eq_zero_or_pos i with rfl | h0i
@@ -190,7 +190,6 @@ theorem workerMem_cases (h0 : cell = sc.tbs 0 + addrOf workerIdDtpoffLabel) (hP 
   · exact .inr (.inl ⟨i, h0i, hi, .inl hq⟩)
   · exact .inr (.inl ⟨i, h0i, hi, .inr (.inr ⟨h0i, hq⟩)⟩)
   · exact .inr (.inr ⟨_, startStatics_image hl, hq⟩)
-  · exact .inr (.inr (threadGot_image hq))
 
 /-- **`StartReady` at a call that finds the pool set up.** -/
 theorem startReady_of_entry (hI : ImageSafe σ d) (hla : LiveApart σ d) (hMS : StaticsMemSafe σ M)

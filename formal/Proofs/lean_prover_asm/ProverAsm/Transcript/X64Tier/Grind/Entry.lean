@@ -255,34 +255,30 @@ theorem area_stk {q : BitVec 64}
     show _ + (dispatchStack c.S + 672) ≤ _
     omega
 
-/-- **The bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` are shared memory**
-(`GrindShared`). -/
+/-- **The bytes a dispatch reads and `IN_TASK` are shared memory** (`GrindShared`). -/
 theorem grindShared_of_reads {q : BitVec 64}
-    (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
-      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q) :
+    (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q) :
     GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := by
-  rcases hq with (h | h | h | h | h) | h | h
+  rcases hq with (h | h | h | h | h) | h
   · exact .inl (.inl h)
   · exact .inl (.inr (.inl (InRange.mono h (by decide))))
   · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
   · exact .inl (.inr (.inr (.inr h)))
   · exact .inr (.inl h)
-  · exact .inr (.inr (.inl (InRange.of_off h (by decide) he.vt.2)))
-  · exact .inr (.inr (.inr (.inr h)))
+  · exact .inr (.inr h)
 
 /-- **`grind`'s entry gives the window dispatch's memory facts** (`DispatchPre`'s `vt`, `vtPool`,
 `tablesOff` and `shared`) at the frame `F`, the entry's RSP less 664: the vtable's `call` slot and its
 bytes none of the pool's; the tables apart from the dispatch's stack and frame (`TablesAt`'s stack
-apartness); the bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` apart from the
-scratches, the tables and that area, and not the runtime's (`GrindShared`'s clause). -/
+apartness); the bytes a dispatch reads and `IN_TASK` apart from the scratches,
+the tables and that area, and not the runtime's (`GrindShared`'s clause). -/
 theorem dispatchPre_of_grindPre :
     VtableSlotAt c.m0.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     (∀ i < 48, ¬ PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
         (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q →
       ¬ InRegions (tableRegions firstNonceTables) q) ∧
-    (∀ q, DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
-        InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q →
+    (∀ q, DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q →
       ¬ InRegions (c.sc.regions c.T ++ tableRegions firstNonceTables) q ∧ ¬ c.σ.own q ∧
         ¬ InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
           (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q) := by

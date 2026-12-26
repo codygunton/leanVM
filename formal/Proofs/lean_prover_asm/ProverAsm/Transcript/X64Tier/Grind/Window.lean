@@ -44,7 +44,7 @@ theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × N
     (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own c.it ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨fun ho => ?_, fun hr => he.itReads ?_⟩
@@ -84,7 +84,7 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
   obtain ⟨hfs, hdf0, htm, hpos, h34, hn, h32, h33, hno, hold, σ', lines', hrt⟩ := hP
   have hito := it_off he
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨?_, hdf.trans hdf0, ?_, ?_, ?_, hn, ?_, ?_, hno, fun q hq => (hs q fun h => (hW q h).elim

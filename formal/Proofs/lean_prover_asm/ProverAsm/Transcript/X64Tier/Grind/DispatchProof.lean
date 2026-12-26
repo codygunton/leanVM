@@ -74,9 +74,14 @@ theorem reads_off (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
       InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q) :
     ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∧ ¬ σ.own q ∧
       ∀ i < T, ¬ InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q := by
-  obtain ⟨hr, ho, ha⟩ := h.shared q hq
-  exact ⟨ha, ho, fun i hi hl ↦ hr ⟨lineBlock (sc.lines i), List.mem_append_left _ (List.mem_flatMap.mpr
-    ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), hl⟩⟩
+  obtain ⟨hr, ho, ha⟩ : ¬ InRegions (sc.regions T) q ∧ ¬ σ.own q ∧
+      ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q := by
+    rcases hq with hq | hq | hq
+    · exact (h.shared q (.inl hq)).imp_left fun hn ⟨r, hr, hin⟩ ↦ hn ⟨r, List.mem_append_left _ hr, hin⟩
+    · exact h.slotOff q hq
+    · exact (h.shared q (.inr hq)).imp_left fun hn ⟨r, hr, hin⟩ ↦ hn ⟨r, List.mem_append_left _ hr, hin⟩
+  exact ⟨ha, ho, fun i hi hl ↦ hr ⟨lineBlock (sc.lines i), List.mem_flatMap.mpr
+    ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, hl⟩⟩
 
 /-- No byte of a scratch's cell is the `Pool`'s. -/
 theorem cell_notPool (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {i : Nat} (hi : i < T)

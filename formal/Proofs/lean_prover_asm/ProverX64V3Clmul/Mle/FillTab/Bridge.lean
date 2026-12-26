@@ -149,8 +149,7 @@ structure DispParts (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
   ready : PoolReady σ T pool wp cell sc m.dmem
   regions : RegionsRo σ m S rs ts
   scratchPre : ScratchPre T sc (rs ++ ts)
-  shared : SharedApart σ S pool wp T cell sc (rs ++ ts) m
-    (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])
+  shared : SharedApart σ S pool wp T cell sc (rs ++ ts) m ts
   rodata : RodataSafe σ pool wp T m.dmem ro
   offStack : ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
@@ -197,7 +196,7 @@ theorem work (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64
   · exact mapped_at
       (h.rt.2.2.1.2.2 _ ((h.ready.1.2.2.2.2.2.2.1 hT).2.2.1 i hi ho).1).1 hin
   · exact ((h.ready.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hin)).1
-  · exact (h.shared.2.2.2.2.2 hT).1 q (hq.imp_right fun hq ↦ Or.inl hq)
+  · exact (h.shared.2.2.2.2.2 hT).1 q (.inl hq)
 
 /-- The threads' own bytes are in no region of `rs`, no table of `ts` and no scratch. -/
 theorem work_not (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
