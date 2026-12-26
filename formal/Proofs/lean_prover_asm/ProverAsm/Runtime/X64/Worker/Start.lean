@@ -130,7 +130,8 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c c' : OneThread X}
-  {T B k : Nat} {tb arg t cl np : BitVec 64} {nl : Nat} {Post : OneThread X → Prop} {m0 : MachineData} {ret : BitVec 64}
+  {B k x0 : Nat} {tb arg t cl np : BitVec 64} {nl : Nat} {Post : OneThread X → Prop} {m0 : MachineData}
+  {ret : BitVec 64}
   {b z : Bool} {o : Nat}
 
 omit [Host] in
@@ -280,7 +281,8 @@ theorem no_vs {P : BitVec 64 → Prop} : ∀ q, InWords ([] : List (BitVec 64 ×
 /-- **A walk of the body** from a cut. -/
 theorem At.run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     (hk : Stk M m0 (80 + B)) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t)) (hI : Img H.ro d1 t np nl)
-    (hp : Placed code k) (hA : At M B m0 tb arg t cl b 8 c.st.data) {cs : List Nat} {i j : Nat} {lv : List Leaf}
+    (hp : NativeRustcX64.Placed code k) (hA : At M B m0 tb arg t cl b 8 c.st.data) {cs : List Nat} {i j : Nat}
+    {lv : List Leaf}
     (hw : run code jumpTargets cs i (body 8) = some lv) (hlv : stopsAt j lv = true)
     (hpc : c.st.pc = Host.addrOf (k + i))
     (cont : ∀ lf ∈ lv, ∀ s,
@@ -288,7 +290,7 @@ theorem At.run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I
       ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' →
         Moved M (bodyEnv m0 80 (ws tb arg) (rs t) (fun _ ↦ tb) (Host.addrOf (k + j)).toBitVec c.st.data) lf.S c c' →
         (∀ o' b', atOk lf.S o' b' = true → (b' = true → b = true) → At M B m0 tb arg t cl b' o' c'.st.data) →
-        Runs rt Pk T tb H I J Post c') : Runs rt Pk T tb H I J Post c := by
+        Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   refine h.body hs hK hk hR hp (vars := fun _ ↦ tb) (j := j) hw hlv hpc
     (st_match h hk hR hI hA.loc.blk ⟨hA.loc.frm.rsp, hA.loc.rbp, hA.rbx.trans (BitVec.add_zero _).symm, hA.r14,
       hA.r15.trans (t16 t).symm, trivial⟩) fun lf hlf s hh c' hc' ha hv ↦ cont lf hlf s hh c' hc' ha hv
@@ -330,13 +332,13 @@ theorem scr_ret {m : MachineData} {n : Nat} (h1 : n ≤ (rspOf m).toNat) (h2 : (
 
 /-- **From the copy of the name to the name set**: the copied 16 bytes end with a zero. -/
 theorem from50 (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hk : Stk M m0 (80 + B)) (hT : T ≤ B) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t))
-    (hI : Img H.ro d1 t np nl) (hp : Placed code k) (hA : At M B m0 tb arg t cl true 8 c.st.data)
+    (hk : Stk M m0 (80 + B)) (hT : rt.budget ≤ B) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t))
+    (hI : Img H.ro d1 t np nl) (hp : NativeRustcX64.Placed code k) (hA : At M B m0 tb arg t cl true 8 c.st.data)
     (hpc : c.st.pc = Host.addrOf (k + 50))
     (hz : c.st.data.dmem.get? (frameOf m0 80 + BitVec.ofNat 64 (32 + 7)) = some 0)
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → c'.st.pc = Host.addrOf (k + 57) →
-      At M B m0 tb arg t cl true 8 c'.st.data → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+      At M B m0 tb arg t cl true 8 c'.st.data → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have hf := frame_toNat hk
@@ -382,12 +384,12 @@ theorem from50 (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I
 
 /-- **From the key set to the name set**: `CURRENT` is this thread's. -/
 theorem to_name (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hk : Stk M m0 (80 + B)) (hT : T ≤ B) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t))
-    (hI : Img H.ro d1 t np nl) (hp : Placed code k) (hA : At M B m0 tb arg t cl false 8 c.st.data)
+    (hk : Stk M m0 (80 + B)) (hT : rt.budget ≤ B) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t))
+    (hI : Img H.ro d1 t np nl) (hp : NativeRustcX64.Placed code k) (hA : At M B m0 tb arg t cl false 8 c.st.data)
     (hpc : c.st.pc = Host.addrOf (k + 32))
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → c'.st.pc = Host.addrOf (k + 57) →
-      At M B m0 tb arg t cl true 8 c'.st.data → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+      At M B m0 tb arg t cl true 8 c'.st.data → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have hf := frame_toNat hk
@@ -476,7 +478,7 @@ theorem to_name (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H 
       obtain ⟨i, hi, rfl⟩ := inRange_off hq
       have hi : i < n := hi
       exact ⟨i, hi, by rw [addr_add, toNat_add_of_lt (by omega)]⟩
-  refine h1.memcpy hs hK (hA1.loc.stk hk) hpc1 (a := frameOf m0 80 + BitVec.ofNat 64 24) (b := np) (n := n)
+  refine h1.memcpy hs hK hT (hA1.loc.stk hk) hpc1 (a := frameOf m0 80 + BitVec.ofNat 64 24) (b := np) (n := n)
     (ha.reg hh.1 (r := .rdi) (v := .ptr 0 24) rfl) ((ha.reg hh.1 (r := .rsi) (v := .load 4 8 8) rfl).trans (lnp _)) hdx
     hn.1 (by unfold NoWrap; omega) (by unfold NoWrap at hnw ⊢; omega)
     (fun i hi ↦ by rw [addr_add]; exact frame_own hk (by omega)) (fun i hi hq ↦ ?_) (fun i hi ↦ hro i (by omega))
@@ -499,25 +501,25 @@ end
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {c : OneThread Nat}
-  {T B k : Nat} {tb arg t cl np : BitVec 64} {nl : Nat} {Post : OneThread Nat → Prop} {m0 : MachineData}
+  {B k x0 : Nat} {tb arg t cl np : BitVec 64} {nl : Nat} {Post : OneThread Nat → Prop} {m0 : MachineData}
   {key : Option (BitVec 64)}
 
 /-! ## The end -/
 
 /-- **From the name set to the closure's call**: the reference is dropped and the block freed. -/
-theorem to_shim (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 t 2 key) c)
-    (hk : Stk M m0 (80 + B)) (hT : T ≤ B) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t))
-    (hI : Img H.ro d1 t np nl) (hp : Placed code k) (hA : At M B m0 tb arg t cl true 8 c.st.data)
+theorem to_shim (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 2 key) c)
+    (hk : Stk M m0 (80 + B)) (hT : rt.budget ≤ B) (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t))
+    (hI : Img H.ro d1 t np nl) (hp : NativeRustcX64.Placed code k) (hA : At M B m0 tb arg t cl true 8 c.st.data)
     (hpc : c.st.pc = Host.addrOf (k + 57)) (hal : t.toNat % 8 = 0) (hgt : ∀ q, InRange t 8 q → GotApart q 1)
     (hap : Apart t 8 (addrOf dtorsKeyLabel) 8) (hkn : NoWrap (addrOf dtorsKeyLabel) 8) (ha0 : arg ≠ 0#64)
     (hlive : (arg, 24) ∈ σ1.live)
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 (fun q ↦ M q ∧ ¬ InRange arg 24 q) (Know d1 t 1 key) c' →
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 (fun q ↦ M q ∧ ¬ InRange arg 24 q) (Know d1 x0 t 1 key) c' →
       c'.st.pc = Kraken.label! startCallLabel → reg c'.st.data .rdi = cl →
       Stk (fun q ↦ M q ∧ ¬ InRange arg 24 q) c'.st.data B → rspOf c'.st.data = rspOf m0 - BitVec.ofNat 64 80 →
       WordAt c'.st.data.dmem (curC tb) 8 (t + 16#64).toNat →
       (∀ q, M q → ¬ InRange arg 24 q → ¬ scratch m0 (80 + B) q → ¬ InWords (ws tb arg) q →
-        c'.st.data.dmem.get? q = m0.dmem.get? q) → Runs rt Pk T tb H I (Counted t) Post c') :
-    Runs rt Pk T tb H I (Counted t) Post c := by
+        c'.st.data.dmem.get? q = m0.dmem.get? q) → Runs rt Pk tb H I (Counted t) Post c') :
+    Runs rt Pk tb H I (Counted t) Post c := by
   have hle := hk.le
   have htop := hk.top
   have hf := frame_toNat hk
@@ -537,7 +539,8 @@ theorem to_shim (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I 
   -- The reference is dropped.
   refine h1.count hs hp (i := 60) (r := .r15) (off := 0) (inc := false) (a := t) (by decide +kernel)
     (ha.pc.trans hh.2.2) (r151.trans (z0 _).symm) hal (fun q hq ↦ (hS.atom q).mpr (.inl hq)) hgt
-    (K' := Know d1 t 1 key) hS.stable (fun x d hx ↦ ⟨_, hx.count, by have := hx.le; omega, fun _ ↦ Nat.le_add_left _ _⟩)
+    (K' := Know d1 x0 t 1 key) hS.stable
+    (fun x d hx ↦ ⟨_, hx.count, by have := hx.le; omega, fun _ ↦ Nat.le_add_left _ _⟩)
     (fun x d d' n hx hw hw' hso ↦ ?_) (hS.guar_count hap ht hkn) fun c2 h2 hnx hzf _ ↦ ?_
   · have hn : n = x + 2 := hw.2.symm.trans hx.count.2
     subst hn
@@ -628,29 +631,30 @@ theorem to_shim (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I 
 
 /-- **`pthread_setspecific`** from the body: the key is live, so EAX is `0`. -/
 theorem set_key (hs : Setting rt Pk H I M0) (hS : Shares H t) {v : BitVec 64}
-    (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 t 2 (some v)) c) (hk : Stk M m0 (80 + B)) (hT : T ≤ B)
+    (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 2 (some v)) c) (hk : Stk M m0 (80 + B)) (hT : rt.budget ≤ B)
     (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t)) (hA : At M B m0 tb arg t cl false 0 c.st.data)
     (hpc : c.st.pc = Kraken.label! "pthread_setspecific") (hdi : reg c.st.data .rdi = v)
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M (Know d1 t 2 (some v)) c' → c'.st.pc = retOf c.st.data →
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 2 (some v)) c' → c'.st.pc = retOf c.st.data →
       At M B m0 tb arg t cl false 8 c'.st.data → (reg c'.st.data .rax).setWidth 32 = 0 →
-      Runs rt Pk T tb H I (Counted t) Post c') : Runs rt Pk T tb H I (Counted t) Post c :=
+      Runs rt Pk tb H I (Counted t) Post c') : Runs rt Pk tb H I (Counted t) Post c :=
   h.setspecific hs hS.stable hT (hA.loc.stk hk) hpc hdi (h.know.key_word v rfl).1
     (fun _ _ hx ↦ (hx.key_word v rfl).2) fun c' h' hb hax ↦
       cont c' h' hb.pc (hA.back hk hR (Nat.le_refl _) hb.done no_vs) hax
 
 /-- **From the load of `DTORS` to the key set.** -/
 theorem from87 (hs : Setting rt Pk H I M0) (hS : Shares H t) {v : BitVec 64}
-    (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 t 2 (keyOf v)) c) (hk : Stk M m0 (80 + B)) (hT : 48 + T ≤ B)
-    (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t)) (hI : Img H.ro d1 t np nl) (hp : Placed code k) {kl : Nat}
-    (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyInit.code kl) (hL : LazyKey.Img H.ro d1)
+    (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 2 (keyOf v)) c) (hk : Stk M m0 (80 + B)) (hT : 48 + rt.budget ≤ B)
+    (hR : Ranges H M m0 (80 + B) (ws tb arg) (rs t)) (hI : Img H.ro d1 t np nl) (hp : NativeRustcX64.Placed code k)
+    {kl : Nat}
+    (hpl : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.LazyKeyInit.code kl) (hL : LazyKey.Img H.ro d1)
     (hD : LazyKey.KeyWord H.atom) (ht : NoWrap t 8) (hap : Apart t 8 (addrOf dtorsKeyLabel) 8)
     (hA : At M B m0 tb arg t cl false 8 c.st.data) (hpc : c.st.pc = Host.addrOf (k + 87))
     (hdi : reg c.st.data .rdi = v)
-    (cont : ∀ w c', Ok rt Pk H I M0 σ1 d1 M (Know d1 t 2 (some w)) c' → c'.st.pc = Host.addrOf (k + 32) →
-      At M B m0 tb arg t cl false 8 c'.st.data → Runs rt Pk T tb H I (Counted t) Post c') :
-    Runs rt Pk T tb H I (Counted t) Post c := by
+    (cont : ∀ w c', Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 2 (some w)) c' → c'.st.pc = Host.addrOf (k + 32) →
+      At M B m0 tb arg t cl false 8 c'.st.data → Runs rt Pk tb H I (Counted t) Post c') :
+    Runs rt Pk tb H I (Counted t) Post c := by
   have hkn : NoWrap (addrOf dtorsKeyLabel) 8 := noWrap_aligned hD.align
-  have hTB : T ≤ B := by omega
+  have hTB : rt.budget ≤ B := by omega
   refine hA.run hs hS.stable h hk hR hI hp (j := 0) w87 (by decide +kernel) hpc fun lf hlf s hh c1 h1 ha hv hat ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
@@ -707,10 +711,10 @@ theorem from87 (hs : Setting rt Pk H I M0) (hS : Shares H t) {v : BitVec 64}
     · exact absurd hax (of_decide_eq_false (zero32.symm.trans hh6.2.1.1))
 
 /-- **From the entry to the key set.** -/
-theorem to_key (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 t 1 none) c)
-    (hk : Stk M c.st.data (80 + B)) (hT : 48 + T ≤ B) (hR : Ranges H M c.st.data (80 + B) (ws tb arg) (rs t))
-    (hI : Img H.ro d1 t np nl) (hp : Placed code k) {kl : Nat}
-    (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyInit.code kl) (hL : LazyKey.Img H.ro d1)
+theorem to_key (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 1 none) c)
+    (hk : Stk M c.st.data (80 + B)) (hT : 48 + rt.budget ≤ B) (hR : Ranges H M c.st.data (80 + B) (ws tb arg) (rs t))
+    (hI : Img H.ro d1 t np nl) (hp : NativeRustcX64.Placed code k) {kl : Nat}
+    (hpl : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.LazyKeyInit.code kl) (hL : LazyKey.Img H.ro d1)
     (hD : LazyKey.KeyWord H.atom) (hal : t.toNat % 8 = 0) (hgt : ∀ q, InRange t 8 q → GotApart q 1)
     (hap : Apart t 8 (addrOf dtorsKeyLabel) 8)
     (hti : ∀ q, InRange (addrOf currentTlsIndexLabel) 16 q → H.ro q) (htn : NoWrap (addrOf currentTlsIndexLabel) 16)
@@ -718,9 +722,9 @@ theorem to_key (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M
     (hdi : reg c.st.data .rdi = arg) (hblk : Words c.st.data.dmem arg blkW (blkF t cl))
     (hcur : WordAt c.st.data.dmem (curC tb) 8 0) (hid : WordAt c.st.data.dmem (idC tb) 8 0)
     (hpc : c.st.pc = Host.addrOf (k + 0))
-    (cont : ∀ w c', Ok rt Pk H I M0 σ1 d1 M (Know d1 t 2 (some w)) c' → c'.st.pc = Host.addrOf (k + 32) →
-      At M B c.st.data tb arg t cl false 8 c'.st.data → Runs rt Pk T tb H I (Counted t) Post c') :
-    Runs rt Pk T tb H I (Counted t) Post c := by
+    (cont : ∀ w c', Ok rt Pk H I M0 σ1 d1 M (Know d1 x0 t 2 (some w)) c' → c'.st.pc = Host.addrOf (k + 32) →
+      At M B c.st.data tb arg t cl false 8 c'.st.data → Runs rt Pk tb H I (Counted t) Post c') :
+    Runs rt Pk tb H I (Counted t) Post c := by
   have ht := noWrap_aligned hal
   have hkn : NoWrap (addrOf dtorsKeyLabel) 8 := noWrap_aligned hD.align
   have z0 : ∀ a : BitVec 64, a + BitVec.ofInt 64 0 = a := fun a ↦ BitVec.add_zero a
@@ -743,7 +747,7 @@ theorem to_key (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M
   -- The reference is taken.
   refine h1.count hs hp (i := 9) (r := .r15) (off := 0) (inc := true) (a := t) (by decide +kernel)
     (ha.pc.trans hh.2.2) (r151.trans (z0 _).symm) hal (fun q hq ↦ (hS.atom q).mpr (.inl hq)) hgt
-    (K' := Know d1 t 2 none) hS.stable (fun x d hx ↦ ⟨_, hx.count, by have := hx.le; omega, nofun⟩)
+    (K' := Know d1 x0 t 2 none) hS.stable (fun x d hx ↦ ⟨_, hx.count, by have := hx.le; omega, nofun⟩)
     (fun x d d' n hx hw hw' hso ↦ ?_)
     (hS.guar_count hap ht hkn) fun c2 h2 hnx hzf hsf ↦ ?_
   · have hn : n = x + 1 := hw.2.symm.trans hx.count.2
@@ -788,7 +792,8 @@ theorem to_key (hs : Setting rt Pk H I M0) (hS : Shares H t) (h : Ok rt Pk H I M
       (ha5.reg hh5.1 (r := .r15) (v := .ptr 4 (-16)) rfl).trans (t16 t)⟩
   -- `DTORS` is read.
   refine h5.loadWord hs hp (i := 86) (r := .rdi) (l := dtorsKeyLabel) (by decide +kernel) (ha5.pc.trans hh5.2.2)
-    hD.align hD.atom hD.got hS.stable (K' := fun v ↦ Know d1 t 2 (keyOf v)) (fun _ ↦ hS.stable) (fun x d v hx hw ↦ ?_)
+    hD.align hD.atom hD.got hS.stable (K' := fun v ↦ Know d1 x0 t 2 (keyOf v)) (fun _ ↦ hS.stable)
+    (fun x d v hx hw ↦ ?_)
     fun v c6 h6 hnx6 hdi6 ↦ ?_
   · refine ⟨hx.pos, hx.count, hx.le, hx.key_mapped, fun v' hv' ↦ ?_, hx.since⟩
     by_cases h0 : v = 0#64

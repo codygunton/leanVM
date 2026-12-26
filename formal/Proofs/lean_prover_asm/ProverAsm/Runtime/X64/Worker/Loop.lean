@@ -271,7 +271,7 @@ end
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {c c' : OneThread Nat} {m0 : MachineData}
-  {T B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
+  {B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
 
 /-- A cut's facts, the registers and the worker's own bytes unchanged. -/
 theorem Body.next (hk : Stk M m0 (128 + B)) (hR : Ranges H M m0 (128 + B) (ws tb) (rs pool t)) {m m' : MachineData}
@@ -358,8 +358,8 @@ theorem atom_at (hs : Setting rt Pk H I M0) (hS : LoopShares H pool pk t) (hk : 
       Match (Env.ofMachine c.st.data [a] vars 0) o.1 s.data →
       Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t r) c' → c'.st.pc = Host.addrOf (k + i + 1) →
       (∀ r', c'.st.data.regs.get64 r' = s.data.regs.get64 r') → c'.st.data.status = s.data.status →
-      Body m0 tb pool t num arr nT i c'.st.data → Runs rt Pk T tb H I Any Post c') :
-    Turn rt Pk T tb H I Any Post c := by
+      Body m0 tb pool t num arr nT i c'.st.data → Runs rt Pk tb H I Any Post c') :
+    Turn rt Pk tb H I Any Post c := by
   obtain ⟨hnw, h0, h8⟩ := hS.wrap ha
   have hwf : (Env.ofMachine c.st.data [a] vars 0).WFRo :=
     wfRo_split [a] [] rfl rfl (fun x hx ↦ by
@@ -393,7 +393,7 @@ theorem atom_at (hs : Setting rt Pk H I M0) (hS : LoopShares H pool pk t) (hk : 
     exact (hm'.regs p v (h1.2.trans hv)).trans (hm.regs p v hv).symm
 
 /-- **The code after a cut's access**, to the next cuts. `lv` are the walk's leaves from the directive `i'`. -/
-theorem walk_to (hs : Setting rt Pk H I M0) (hS : LoopShares H pool pk t) (hp : Placed code k)
+theorem walk_to (hs : Setting rt Pk H I M0) (hS : LoopShares H pool pk t) (hp : NativeRustcX64.Placed code k)
     (hk : Stk M m0 (128 + B)) (hR : Ranges H M m0 (128 + B) (ws tb) (rs pool t))
     (harr : WordAt d1 (pool + 576#64) 8 arr.toNat) (hlen : WordAt d1 (pool + 576#64 + BitVec.ofNat 64 8) 8 nT)
     (hnT : nT < 2 ^ 64) {i' j r : Nat} (h : Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t r) c)
@@ -402,8 +402,8 @@ theorem walk_to (hs : Setting rt Pk H I M0) (hS : LoopShares H pool pk t) (hp : 
     (cont : ∀ lf ∈ lv, ∀ s c', lf.Holds (lenv m0 tb pool t num arr nT (Host.addrOf (k + j)).toBitVec c.st.data) k s →
       Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t r) c' → After M s c' →
       (∀ x o, edge (cutWords i) lf.S x o = true → Body m0 tb pool t num arr nT x c'.st.data o) →
-      Runs rt Pk T tb H I Any Post c') :
-    Runs rt Pk T tb H I Any Post c := by
+      Runs rt Pk tb H I Any Post c') :
+    Runs rt Pk tb H I Any Post c := by
   refine h.body hs hS.stable hk hR hp (vars := gh num arr nT) hw hlv hpc (st_match h hb hR harr hlen hnT)
     fun lf hlf s hh c' hc' ha hv ↦ cont lf hlf s c' hh hc' ha fun x o hx ↦ ?_
   have hO : writesOk lf.S = true := by

@@ -219,20 +219,20 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {F B B' k : Nat} {tb : BitVec 64} {Post : OneThread X → Prop} {m0 : MachineData} {ws rs : List (BitVec 64 × Nat)}
+  {F B k : Nat} {tb : BitVec 64} {Post : OneThread X → Prop} {m0 : MachineData} {ws rs : List (BitVec 64 × Nat)}
   {vars : Nat → BitVec 64}
 
 /-- **A walk of the function**, from directive `i` to its leaves; a call among them returns to `j`. -/
 theorem Ok.body (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     (hk : Stk M m0 (F + B)) (hR : Ranges H M m0 (F + B) ws rs) {code : List Directive}
-    (hp : Placed code k) {jt : List (Nat × Nat)} {cs : List Nat} {i j : Nat} {S : SState}
+    (hp : NativeRustcX64.Placed code k) {jt : List (Nat × Nat)} {cs : List Nat} {i j : Nat} {S : SState}
     {lv : List Leaf} (hw : Sym.run code jt cs i S = some lv)
     (hlv : stopsAt j lv = true) (hpc : c.st.pc = Host.addrOf (k + i))
     (hm : Match (bodyEnv m0 F ws rs vars (Host.addrOf (k + j)).toBitVec c.st.data) S c.st.data)
     (cont : ∀ lf ∈ lv, ∀ s, lf.Holds (bodyEnv m0 F ws rs vars (Host.addrOf (k + j)).toBitVec c.st.data) k s →
       ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' →
         Moved M (bodyEnv m0 F ws rs vars (Host.addrOf (k + j)).toBitVec c.st.data) lf.S c c' →
-        Runs rt Pk B' tb H I J Post c') : Runs rt Pk B' tb H I J Post c := by
+        Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   rw [stopsAt, List.all_eq_true] at hlv
   refine h.walk hs hK hp hw (body_wf hs h hk hR) (fun lf hlf ↦ ?_) hpc hm rfl (fun r b n hb i' hi' ↦ ?_)
     (fun lf hlf ↦ ?_) fun lf hlf s hh hso c' hc' ha ↦ cont lf hlf s hh c' hc' ha fun q hq hw' ↦

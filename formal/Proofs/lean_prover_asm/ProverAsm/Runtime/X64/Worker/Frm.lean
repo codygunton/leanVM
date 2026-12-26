@@ -376,7 +376,7 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c c' : OneThread X}
-  {F B B' k : Nat} {m0 : MachineData} {ws rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+  {F B k : Nat} {m0 : MachineData} {ws rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
   {l : List (Nat × Reg64)} {tb : BitVec 64} {Post : OneThread X → Prop}
 
 omit [Host] in
@@ -433,14 +433,14 @@ theorem Frm.atRetKeep (hk : Stk M m0 (F + B)) {lf : Leaf} {s : MachineState} {o 
 /-- **A function that is one walk to its `ret`**, its registers never changed or put back by the walk itself. -/
 theorem Ok.leafFn (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     (hk : Stk M c.st.data (F + B)) (hR : Ranges H M c.st.data (F + B) ws rs) {code : List Directive}
-    (hp : Placed code k) {jt : List (Nat × Nat)} {cs : List Nat} {S : SState} {lf : Leaf}
+    (hp : NativeRustcX64.Placed code k) {jt : List (Nat × Nat)} {cs : List Nat} {S : SState} {lf : Leaf}
     (hw : Sym.run code jt cs 0 S = some [lf])
     (hO : writesOk lf.S = true) (hS : leafFnOk lf F = true) (hpc : c.st.pc = Host.addrOf (k + 0))
     (hm : ∀ ret, Match (bodyEnv c.st.data F ws rs vars ret c.st.data) S c.st.data)
     (cont : ∀ s c' ret, Match (bodyEnv c.st.data F ws rs vars ret c.st.data) lf.S s.data →
       Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → Done M (F + B) ws c.st.data c'.st →
-        Runs rt Pk B' tb H I J Post c') :
-    Runs rt Pk B' tb H I J Post c := by
+        Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   obtain ⟨cs', S', stop⟩ := lf
   simp only [leafFnOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hS
   obtain ⟨⟨⟨h3, h4⟩, h5⟩, h6⟩ := hS

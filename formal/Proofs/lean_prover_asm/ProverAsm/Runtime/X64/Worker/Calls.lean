@@ -47,16 +47,16 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {B S : Nat} {tb : BitVec 64} {Post : OneThread X → Prop}
+  {S : Nat} {tb : BitVec 64} {Post : OneThread X → Prop}
 
 /-- **A run that returns as a library call does**, then the rest from its return. -/
 theorem Ok.run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     (hk : Stk M c.st.data S)
     {Q : MachineData → MachineData → Prop}
-    (hr : Eventually (ThreadStep Host.exe rt Pk B tb (fun q ↦ M q ∨ H.ro q) M)
+    (hr : Eventually (ThreadStep Host.exe rt Pk tb (fun q ↦ M q ∨ H.ro q) M)
       (RetOf (LibPost rt S c.rt (fun _ ↦ False) Q) c.st.data) c.st)
     (cont : ∀ s c', Q c.st.data s.data → Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → Back M S c.st.data c'.st →
-      Runs rt Pk B tb H I J Post c') : Runs rt Pk B tb H I J Post c := by
+      Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   refine h.cut hs hK (Q := RetOf (LibPost rt S c.rt (fun _ ↦ False) Q) c.st.data)
     (hr.monoR fun s hs' ↦ .inr ⟨Ok.adv_lib (fun q hq ↦ hq.elim (fun hq ↦ hk.own q ?_) False.elim) hs'.2.2, hs'⟩)
     fun s c' hs' hc' ha ↦ ?_
@@ -78,19 +78,20 @@ theorem Ok.run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I
 
 /-- **`__tls_get_addr`**, called through its linkage table entry for the read-only `tls_index` at `a`, whose offset word
 is `o`: RAX is `o` bytes into this thread's block. -/
-theorem Ok.tls (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hB : B ≤ S)
+theorem Ok.tls (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hB : rt.budget ≤ S)
     (hk : Stk M c.st.data S) (hpc : c.st.pc = Kraken.label! "__tls_get_addr@PLT") {a : BitVec 64} {o : Nat}
     (ha : reg c.st.data .rdi = a) (hro : ∀ q, InRange a 16 q → H.ro q) (hnw : NoWrap a 16)
     (ho : WordAt d1 (a + 8#64) 8 o)
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M S c.st.data c'.st →
-      reg c'.st.data .rax = tb + BitVec.ofNat 64 o → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+      reg c'.st.data .rax = tb + BitVec.ofNat 64 o → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hin : ∀ i < 16, InRange a 16 (a + BitVec.ofNat 64 i) := fun i hi ↦ Hrk.inRange_at hnw hi
   have ho' : wordOf c.st.data.dmem (a + 8#64) 8 = o := (ho.of_agree fun i hi ↦ h.ro _ (hro _ (by
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
     exact hin _ (by omega)))).2
   refine h.run hs hK hk (Q := fun _ m' ↦ reg m' .rax = tb + BitVec.ofNat 64 o)
-    (.step _ _ (.inr (.inl (.inl ⟨S, c.rt, hB, hpc, h.rtPre hs hk.le hk.top hk.own, ?_, ha ▸ hnw, h.df, fun q hq ↦ ?_,
+    (.step _ _ (.inr (.inl
+    (.inl ⟨S, c.rt, ⟨hB, hs.pre _⟩, hpc, h.rtPre hs hk.le hk.top hk.own, ?_, ha ▸ hnw, h.df, fun q hq ↦ ?_,
       hk.own, fun s hs' ↦ hs'⟩))) fun s ⟨h1, h2, ⟨σ', hp, hl, hx, hh⟩, hdf⟩ ↦ .done _ ⟨h1, h2, ?_⟩)
     fun s c' hQ hc' ha' hb ↦ cont c' hc' hb ?_
   · rw [ha]
@@ -105,15 +106,17 @@ theorem Ok.tls (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I
 /-- **`register`**, called with `S + 56` bytes of stack: it registers a destructor with the C library, and gives nothing
 of it back. -/
 theorem Ok.register (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) {k : Nat}
-    (hp : Placed ProverX64V3Clmul.Runtime.Register.code k) (hB : B ≤ S) (hk : Stk M c.st.data (S + 56))
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code k) (hB : rt.budget ≤ S)
+    (hk : Stk M c.st.data (S + 56))
     (hpc : c.st.pc = Kraken.label! ProverX64V3Clmul.Runtime.Register.entryLabel)
     (hslot : ∀ i < 8, H.ro (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 i))
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M (S + 56) c.st.data c'.st → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M (S + 56) c.st.data c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hpre := h.rtPre hs hk.le hk.top hk.own
   have hgot := (hpre.gotAt (syms := ["__cxa_thread_atexit_impl"]) (by decide) (areas := []) (by simp)).1
-  have hr := ProverX64V3Clmul.Runtime.Register.register_thread hp hB (Pk := Pk) (tb := tb) (σ := c.rt) (m := c.st.data)
+  have hr := ProverX64V3Clmul.Runtime.Register.register_thread hp ⟨hB, hs.pre _⟩ (Pk := Pk) (tb := tb) (σ := c.rt)
+      (m := c.st.data)
     ⟨hpre, h.df, hgot, hnz⟩ (Rd := fun q ↦ M q ∨ H.ro q) (Wr := M) (fun q hq ↦ ⟨.inl (hk.own q hq), hk.own q hq⟩)
     fun i hi ↦ .inr (hslot i hi)
   rw [← hpc] at hr

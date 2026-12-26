@@ -14,7 +14,8 @@ Until its first wait the worker shares two words with the other threads: the cou
 - they only drop references, so the count stays below `2 ^ 62`;
 - they do not change `DTORS` once it is not `0`.
 
-`Know d0 t r key`: the others hold at most the creator's reference, the thread itself holds `r`, and
+`Know d0 x0 t r key`: the others hold at most the creator's `x0` references, one or none, the thread itself holds
+`r`, and
 `DTORS` holds `key`, if it knows one, and what it held in `d0`, if that was a key.
 -/
 
@@ -35,11 +36,11 @@ holds at least one. So the creator's drop of its own reference never leaves `0`,
 def Counted (t : BitVec 64) (x : Nat) (d : DataMem) : Prop := ∃ r, 1 ≤ r ∧ WordAt d t 8 (x + r)
 
 /-- **What the thread knows of them**. -/
-structure Know [Kraken.Labels] (d0 : DataMem) (t : BitVec 64) (r : Nat) (key : Option (BitVec 64)) (x : Nat)
+structure Know [Kraken.Labels] (d0 : DataMem) (x0 : Nat) (t : BitVec 64) (r : Nat) (key : Option (BitVec 64)) (x : Nat)
     (d : DataMem) : Prop where
   pos : 1 ≤ r
   count : WordAt d t 8 (x + r)
-  le : x ≤ 1
+  le : x ≤ x0 ∧ x0 ≤ 1
   key_mapped : Mapped d (addrOf dtorsKeyLabel) 8
   key_word : ∀ v, key = some v → v ≠ 0#64 ∧ WordAt d (addrOf dtorsKeyLabel) 8 v.toNat
   since : ∀ v, v ≠ 0 → WordAt d0 (addrOf dtorsKeyLabel) 8 v → WordAt d (addrOf dtorsKeyLabel) 8 v
@@ -49,7 +50,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {H : Hand Nat} {t : BitVec 64} {r : Nat} {key : Option (BitVec 64)} {d0 : DataMem}
+variable [Kraken.Labels] {H : Hand Nat} {t : BitVec 64} {r x0 : Nat} {key : Option (BitVec 64)} {d0 : DataMem}
 
 omit [Kraken.Labels] in
 theorem toNat_ne {v : BitVec 64} (h : v ≠ 0#64) : v.toNat ≠ 0 := fun h' ↦ h (BitVec.eq_of_toNat_eq h')
@@ -67,11 +68,11 @@ theorem Shares.guar_same (hS : Shares H t) {d d' : DataMem} (h : ∀ i < 8,
   hS.guar _ _ ⟨fun hm i hi ↦ by rw [h i hi]; exact hm i hi, fun _ _ hw ↦ hw.of_agree h⟩
 
 /-- What the thread knows holds however the others run. -/
-theorem Shares.stable (hS : Shares H t) : Stable H (Counted t) (Know d0 t r key) where
+theorem Shares.stable (hS : Shares H t) : Stable H (Counted t) (Know d0 x0 t r key) where
   seen _ _ h := ⟨r, h.pos, h.count⟩
   rely x d x' d' h hr := by
     obtain ⟨h0, h1, h2, h3⟩ := hS.rely _ _ _ _ hr
-    exact ⟨h.pos, h1 r h.count, Nat.le_trans h0 h.le, h2 h.key_mapped, fun v hv ↦
+    exact ⟨h.pos, h1 r h.count, ⟨Nat.le_trans h0 h.le.1, h.le.2⟩, h2 h.key_mapped, fun v hv ↦
       ⟨(h.key_word v hv).1, h3 _ (toNat_ne (h.key_word v hv).1) (h.key_word v hv).2⟩,
       fun v hv hw ↦ h3 v hv (h.since v hv hw)⟩
   own x d d' h he := by
@@ -100,10 +101,10 @@ theorem off_word {a b : BitVec 64} (ha : NoWrap a 8) (hb : NoWrap b 8) (h : Apar
     ¬ InRange b 8 (a + BitVec.ofNat 64 i) := not_inRange_of_apart ha hb h (inRange_at ha hi)
 
 /-- The count changed by the thread itself. -/
-theorem Know.count_put {x r' : Nat} {d d' : DataMem} (h : Know d0 t r key x d) (hr : 1 ≤ r')
+theorem Know.count_put {x r' : Nat} {d d' : DataMem} (h : Know d0 x0 t r key x d) (hr : 1 ≤ r')
     (hap : Apart t 8 (addrOf dtorsKeyLabel) 8)
     (ht : NoWrap t 8) (hk : NoWrap (addrOf dtorsKeyLabel) 8) (hw : WordAt d' t 8 (x + r'))
-    (hso : SameOutside d d' (InRange t 8)) : Know d0 t r' key x d' := by
+    (hso : SameOutside d d' (InRange t 8)) : Know d0 x0 t r' key x d' := by
   have hk' : ∀ i < 8, d'.get? (addrOf dtorsKeyLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf dtorsKeyLabel + BitVec.ofNat 64 i) := fun i hi ↦ hso _ (off_word hk ht hap.symm hi)
   exact ⟨hr, hw, h.le, fun i hi ↦ by rw [hk' i hi]; exact h.key_mapped i hi,
@@ -117,7 +118,7 @@ theorem Shares.guar_count (hS : Shares H t) (hap : Apart t 8 (addrOf dtorsKeyLab
 /-- `lazy_init`'s key. -/
 theorem Shares.keyStep (hS : Shares H t) (hap : Apart t 8 (addrOf dtorsKeyLabel) 8) (ht : NoWrap t 8)
     (hk : NoWrap (addrOf dtorsKeyLabel) 8) :
-    LazyKey.KeyStep H (Counted t) (Know d0 t r none) (fun v ↦ Know d0 t r (some v)) where
+    LazyKey.KeyStep H (Counted t) (Know d0 x0 t r none) (fun v ↦ Know d0 x0 t r (some v)) where
   before := hS.stable
   after _ := hS.stable
   put x d d' v h hv hb hw hso := ⟨h.pos, h.count.of_agree fun i hi ↦ hso _ (off_word ht hk hap hi), h.le, hw.1,

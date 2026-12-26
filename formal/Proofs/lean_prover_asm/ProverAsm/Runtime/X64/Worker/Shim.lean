@@ -56,17 +56,18 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {T N k kh kr kd ks : Nat} {tb p pool i : BitVec 64} {Post : OneThread X → Prop}
+  {N k kh kr kd ks : Nat} {tb p pool i : BitVec 64} {Post : OneThread X → Prop}
 
 /-- **The closure's shim**, called with the closure at `p` in RDI: it reaches the worker's body with the pool in RDI and
 the worker's number in RSI, having registered `SPAWN_HOOKS`' destructor. `N` is the stack left for the body. -/
-theorem shim_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : Placed code k)
-    (hph : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
-    (hpr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hpd : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
-    (hps : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
-    (hk : Stk M c.st.data (176 + (112 + (T + 56)))) (hN : Stk M c.st.data (176 + N))
-    (hR : Ranges H M c.st.data (176 + (112 + (T + 56))) [(spawnHooksCell tb, 16)] [(p, 64)])
+theorem shim_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
+    (hp : NativeRustcX64.Placed code k)
+    (hph : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
+    (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
+    (hps : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
+    (hk : Stk M c.st.data (176 + (112 + (rt.budget + 56)))) (hN : Stk M c.st.data (176 + N))
+    (hR : Ranges H M c.st.data (176 + (112 + (rt.budget + 56))) [(spawnHooksCell tb, 16)] [(p, 64)])
     (hslot : ∀ i < 8, H.ro (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 i))
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
     (hti : ∀ q, InRange (addrOf spawnHooksTlsIndexLabel) 16 q → H.ro q)
@@ -80,9 +81,9 @@ theorem shim_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → c'.st.pc = Kraken.label! mainLabel → reg c'.st.data .rdi = pool →
       reg c'.st.data .rsi = i → Stk M c'.st.data N → rspOf c'.st.data = rspOf c.st.data - BitVec.ofNat 64 176 →
       Words c'.st.data.dmem (spawnHooksCell tb) Hooks.cellW zeros →
-      (∀ q, M q → ¬ scratch c.st.data (176 + (112 + (T + 56))) q → ¬ InWords [(spawnHooksCell tb, 16)] q →
-        c'.st.data.dmem.get? q = c.st.data.dmem.get? q) → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+      (∀ q, M q → ¬ scratch c.st.data (176 + (112 + (rt.budget + 56))) q → ¬ InWords [(spawnHooksCell tb, 16)] q →
+        c'.st.data.dmem.get? q = c.st.data.dmem.get? q) → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have hali := hk.align
@@ -99,7 +100,7 @@ theorem shim_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
         align_fact (hal' 72 (by decide) (by decide)), trivial⟩) fun lf hlf s hh c1 h1 ha hv ↦ ?_
   obtain rfl := List.mem_singleton.mp hlf
   have hwf := body_wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + 24)).toBitVec) hs h hk hR
-  have hF : Frm M 176 (112 + (T + 56)) [(spawnHooksCell tb, 16)] pushed c.st.data 0 c1.st.data :=
+  have hF : Frm M 176 (112 + (rt.budget + 56)) [(spawnHooksCell tb, 16)] pushed c.st.data 0 c1.st.data :=
     .entry hk h hs hR hh.1 ha hv (by decide +kernel) (by decide +kernel)
   -- The copy's words.
   have copy : ∀ (o : Nat) (v : Sym) (x : BitVec 64), o + 8 ≤ 184 →
@@ -128,7 +129,7 @@ theorem shim_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
   have hone1 := hv.words hh.1 hwf (r := 1) rfl (by decide +kernel) (by decide +kernel) (hR.own _ hcell) hone0 (8, 1)
     (by simp)
   obtain ⟨hpc1, hret1⟩ := hF.callPc hk h1 ha hh.2.2
-  have hk1 : Stk M c1.st.data (112 + (T + 56)) := by
+  have hk1 : Stk M c1.st.data (112 + (rt.budget + 56)) := by
     have := hk.call hF.rsp (by decide) (by decide)
     rwa [Nat.zero_add] at this
   -- The hooks' ranges: the copy's first 32 bytes, and `SPAWN_HOOKS`.
@@ -140,7 +141,7 @@ theorem shim_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
       (frameOf c.st.data 176).toNat + (72 + i) := fun i hi ↦ by rw [addr_add, toNat_add_of_lt (by omega)]
   have hnw : NoWrap (frameOf c.st.data 176 + BitVec.ofNat 64 72) 32 := by unfold NoWrap; omega
   have hcw := hR.wrap (spawnHooksCell tb, 16) (List.mem_append_left _ hcell)
-  have hR1 : Ranges H M c1.st.data (112 + (T + 56))
+  have hR1 : Ranges H M c1.st.data (112 + (rt.budget + 56))
       (Hooks.ranges tb (frameOf c.st.data 176 + BitVec.ofNat 64 72)) [] := by
     refine ⟨fun r hr ↦ ?_, fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩,
       fun _ h ↦ absurd h List.not_mem_nil, fun r hr ↦ ?_⟩

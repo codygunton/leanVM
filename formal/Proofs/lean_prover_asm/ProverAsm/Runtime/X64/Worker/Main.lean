@@ -111,7 +111,7 @@ end
 
 /-- **A load, as an atomic access**: of the word at its operand's address. -/
 theorem atomic_load [Host] {code : List Directive} {k i n : Nat} {S : SState} {x : Sym} {env : Env} {st : MachineState}
-    (hp : Placed code k) (h : loadAddr code i S = some (x, n)) (hm : Match env S st.data)
+    (hp : NativeRustcX64.Placed code k) (h : loadAddr code i S = some (x, n)) (hm : Match env S st.data)
     (hpc : st.pc = Host.addrOf (k + i)) : AtomicAt Host.exe [(x.eval env, n)] st := by
   unfold loadAddr at h
   split at h
@@ -129,7 +129,7 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0' M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K K' : X → DataMem → Prop} {c : OneThread X}
-  {T B k ki kc nT : Nat} {tb pool arr i t : BitVec 64} {Post : OneThread X → Prop}
+  {B k ki kc nT : Nat} {tb pool arr i t : BitVec 64} {Post : OneThread X → Prop}
 
 omit [Host] in
 /-- The entry's address, as the code computes it. -/
@@ -142,8 +142,8 @@ generation, `WORKER_ID` is `i`, `IN_TASK` is `1`, the entry holds the handle `t`
 count of `t` is one higher (`K'`). -/
 theorem main_run (hs : Setting rt Pk H I M0') (hK : Stable H J K) (hK' : Stable H J K')
     (h : Ok rt Pk H I M0' σ1 d1 M K c)
-    (hp : Placed code k) (hpI : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
-    (hpC : Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc) (hTB : T ≤ B) (hB : 168 ≤ B)
+    (hp : NativeRustcX64.Placed code k) (hpI : NativeRustcX64.Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
+    (hpC : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc) (hTB : rt.budget ≤ B) (hB : 168 ≤ B)
     (hk : Stk M c.st.data (128 + B))
     (hR : Ranges H M c.st.data (128 + B) (own tb (entryAt arr i)) (reads pool))
     (hpc : c.st.pc = Host.addrOf (k + 0)) (hdi : reg c.st.data .rdi = pool) (hsi : reg c.st.data .rsi = i)
@@ -172,8 +172,8 @@ theorem main_run (hs : Setting rt Pk H I M0') (hK : Stable H J K) (hK' : Stable 
       WordAt c'.st.data.dmem (entryAt arr i + BitVec.ofNat 64 8) 4 0 →
       (∀ q, M q → ¬ scratch c.st.data (128 + B) q → ¬ InWords (own tb (entryAt arr i)) q →
         c'.st.data.dmem.get? q = c.st.data.dmem.get? q) → AtLoop k c.st.data tb pool i d1 c'.st →
-      Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+      Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have hf := frame_toNat hk
@@ -408,7 +408,7 @@ theorem main_run (hs : Setting rt Pk H I M0') (hK : Stable H J K) (hK' : Stable 
       have := congrArg BitVec.toNat h0
       rw [hsn] at this
       have h00 : (0#64).toNat = 0 := rfl
-      omega) once5 (hR.ro (gotAddr "syscall", 8) (by simp [reads]))
+      omega) once5
     (hR.ro (gotAddr "__errno_location", 8) (by simp [reads]))
     (hR.wrap (gotAddr "__errno_location", 8) (List.mem_append_right _ (by simp [reads]))).1 hvr hvw hvt
     fun c6 h6 hd6 e6 s6 o6 ↦ ?_

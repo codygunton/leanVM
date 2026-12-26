@@ -95,7 +95,7 @@ variable [Host] {code : List Directive} {k i n : Nat} {env : Env} {S S' : SState
 
 /-- **A load**: the machine is about to make an atomic access of its operand, and one step takes it to the state the
 executor gives. -/
-theorem load_step (hp : Placed code k) (h : loadOf code i S = some (S', x, n)) (hwf : env.WFRo)
+theorem load_step (hp : NativeRustcX64.Placed code k) (h : loadOf code i S = some (S', x, n)) (hwf : env.WFRo)
     (hm : Match env S st.data) (hpc : st.pc = Host.addrOf (k + i)) :
     AtomicAt Host.exe [(x.eval env, n)] st ∧
       step1 Host.exe st fun s ↦ Match env S' s.data ∧ s.pc = Host.addrOf (k + i + 1) := by
@@ -133,7 +133,7 @@ theorem load_step (hp : Placed code k) (h : loadOf code i S = some (S', x, n)) (
   | _ => none
 
 /-- **A swap**: atomic without a prefix. -/
-theorem xchg_step (hp : Placed code k) (h : xchgAt code i S = some (S', x, n)) (hwf : env.WFRo)
+theorem xchg_step (hp : NativeRustcX64.Placed code k) (h : xchgAt code i S = some (S', x, n)) (hwf : env.WFRo)
     (hm : Match env S st.data) (hpc : st.pc = Host.addrOf (k + i)) :
     AtomicAt Host.exe [(x.eval env, n)] st ∧
       step1 Host.exe st fun s ↦ Match env S' s.data ∧ s.pc = Host.addrOf (k + i + 1) := by
@@ -171,7 +171,7 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {B k i : Nat} {tb a : BitVec 64} {Post : OneThread X → Prop} {code : List Directive}
+  {k i : Nat} {tb a : BitVec 64} {Post : OneThread X → Prop} {code : List Directive}
 
 omit [Host] in
 /-- The environment of one shared word. -/
@@ -184,7 +184,7 @@ theorem word_wf {m : MachineData} (hm : Mapped m.dmem a 8) (hn : NoWrap a 8) :
       exact ⟨hm, hn⟩) (List.pairwise_singleton _ _) fun _ _ _ hr ↦ nomatch hr
 
 /-- **A `lock inc` or `lock dec` of a count**: `K` keeps the count below `2 ^ 62`, and at least `2` before a `dec`. -/
-theorem Ok.countT (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : Placed code k)
+theorem Ok.countT (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : NativeRustcX64.Placed code k)
     {r : Reg64} {off : Int} {inc : Bool} (hc : countOk code i r off inc = true) (hpc : c.st.pc = Host.addrOf (k + i))
     (hr : reg c.st.data r = a + BitVec.ofInt 64 off) (hal : a.toNat % 8 = 0) (haA : ∀ q, InRange a 8 q → H.atom q)
     (hg : ∀ q, InRange a 8 q → GotApart q 1) {K' : X → DataMem → Prop} (hK' : Stable H J K')
@@ -193,8 +193,8 @@ theorem Ok.countT (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c)
       SameOutside d d' (InRange a 8) → K' x d')
     (hgu : ∀ d d', SameOutside d d' (InRange a 8) → H.guar d d')
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K' c' → Next M (k + i + 1) [] c c' → c'.st.data.status.zf = false →
-      c'.st.data.status.sf = c'.st.data.status.of → Runs rt Pk B tb H I J Post c') :
-    Turn rt Pk B tb H I J Post c := by
+      c'.st.data.status.sf = c'.st.data.status.of → Runs rt Pk tb H I J Post c') :
+    Turn rt Pk tb H I J Post c := by
   obtain ⟨n, hw, hlt, h2⟩ := hn _ _ h.know
   have hnw := noWrap_aligned hal
   have hwf := word_wf hw.1 hnw
@@ -283,7 +283,7 @@ theorem Ok.countT (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     · rw [hst']; exact hsf
 
 /-- `Ok.countT`, as a run. -/
-theorem Ok.count (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : Placed code k)
+theorem Ok.count (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : NativeRustcX64.Placed code k)
     {r : Reg64} {off : Int} {inc : Bool} (hc : countOk code i r off inc = true) (hpc : c.st.pc = Host.addrOf (k + i))
     (hr : reg c.st.data r = a + BitVec.ofInt 64 off) (hal : a.toNat % 8 = 0) (haA : ∀ q, InRange a 8 q → H.atom q)
     (hg : ∀ q, InRange a 8 q → GotApart q 1) {K' : X → DataMem → Prop} (hK' : Stable H J K')
@@ -292,19 +292,20 @@ theorem Ok.count (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) 
       SameOutside d d' (InRange a 8) → K' x d')
     (hgu : ∀ d d', SameOutside d d' (InRange a 8) → H.guar d d')
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K' c' → Next M (k + i + 1) [] c c' → c'.st.data.status.zf = false →
-      c'.st.data.status.sf = c'.st.data.status.of → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c :=
+      c'.st.data.status.sf = c'.st.data.status.of → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   .step _ _ (h.countT hs hp hc hpc hr hal haA hg hK' hn hput hgu cont) fun _ h ↦ h
 
 /-- **An atomic load of the shared word at the label `l`** into `r`: the word `v` it had, and what `K` knew of `v`. -/
-theorem Ok.loadWord (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : Placed code k) {r : Reg64}
+theorem Ok.loadWord (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hp : NativeRustcX64.Placed code k)
+    {r : Reg64}
     {l : Label} (hc : loadOk code i r l = true) (hpc : c.st.pc = Host.addrOf (k + i))
     (hal : (addrOf l).toNat % 8 = 0) (haA : ∀ q, InRange (addrOf l) 8 q → H.atom q)
     (hg : ∀ q, InRange (addrOf l) 8 q → GotApart q 1) (hK : Stable H J K)
     {K' : BitVec 64 → X → DataMem → Prop} (hK' : ∀ v, Stable H J (K' v))
     (hput : ∀ x d v, K x d → WordAt d (addrOf l) 8 v.toNat → K' v x d)
     (cont : ∀ v c', Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Next M (k + i + 1) [r] c c' → reg c'.st.data r = v →
-      Runs rt Pk B tb H I J Post c') : Runs rt Pk B tb H I J Post c := by
+      Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   have hnw := noWrap_aligned hal
   have hw : WordAt c.st.data.dmem (addrOf l) 8 (wordOf c.st.data.dmem (addrOf l) 8) :=
     wordAt_self fun j hj ↦ hK.mapped _ _ _ h.know (haA _ (inRange_at hnw hj))

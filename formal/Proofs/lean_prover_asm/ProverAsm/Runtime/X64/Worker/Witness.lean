@@ -26,7 +26,8 @@ def slotLabels : List Label :=
 def places : List (Label × Nat) :=
   [(dtorsKeyLabel, 0x900), (currentTlsIndexLabel, 0x920), (spawnHooksTlsIndexLabel, 0x930),
     (workerIdTlsIndexLabel, 0x940), (startVtableLabel, 0x960), (handleVtableLabel, 0x980), (currentDtpoffLabel, 0),
-    (threadIdDtpoffLabel, 8), (spawnHooksDtpoffLabel, 0x10), (workerIdDtpoffLabel, 0x20), (inTaskDtpoffLabel, 0x28)]
+    (threadIdDtpoffLabel, 8), (spawnHooksDtpoffLabel, 0x10), (workerIdDtpoffLabel, 0x20), (inTaskDtpoffLabel, 0x28),
+    (dtorsListDtpoffLabel, 0x58)]
 
 /-- The labels' addresses: the runtime's GOT slots from `0`, the others from `0x800`, the functions at `0x3000`. -/
 def place (l : Label) : Nat :=
@@ -61,10 +62,18 @@ def m : MachineData where
   dmem := mem
 
 /-- The runtime's memory: every byte from `0x10000`; the start block, the `Thread` and the closure are live. -/
-def σ : RtState := ⟨fun p ↦ 0x10000 ≤ p.toNat, [(0xC00#64, 24), (0xC40#64, 48), (0xC80#64, 64)]⟩
+def σ : RtState := ⟨fun p ↦ 0x10000 ≤ p.toNat, [(0xC00#64, 24), (0xC40#64, 48), (0xC80#64, 64)],
+  fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
-/-- The runtime whose invariant always holds. -/
-def rt : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
+/-- The runtime whose invariant says only that the state names no thread: in its own view a thread is not named. -/
+def rt : Runtime where
+  budget := 0
+  current := 0
+  pre _ := True
+  Inv σ _ := σ.tls = fun _ ↦ 0
+  inv_frame _ _ _ h _ := h
+  inv_rec _ _ h i _ hi := absurd (congrFun h i) hi
+  inv_tls _ _ _ h _ i hi := absurd (congrFun h i) hi
 
 /-- The hand's own bytes, its read-only ones, its shared ones, and the new thread's memory, by address. -/
 def ownL : List (BitVec 64 × Nat) := [(0xC00#64, 24), (0xF78#64, 12)]
@@ -78,7 +87,8 @@ def tabL : List (BitVec 64 × Nat) :=
 def roL : List (BitVec 64 × Nat) := [(0xC80#64, 64), (0xC50#64, 24), (0xCE0#64, 2), (0xF40#64, 16)] ++ tabL
 def atomL : List (BitVec 64 × Nat) := [(0xC40#64, 8), (0x900#64, 8)]
 def cellL : List (BitVec 64 × Nat) :=
-  [(0xA00#64, 8), (0xA08#64, 8), (0xA10#64, 16), (0xA20#64, 8), (0xA28#64, 1), (0xA30#64, 40)]
+  [(0xA00#64, 8), (0xA08#64, 8), (0xA10#64, 16), (0xA20#64, 8), (0xA28#64, 1), (0xA30#64, 40),
+    (0xA58#64, 32)]
 def thrL : List (BitVec 64 × Nat) := cellL ++ [(0x12E0#64, 560)]
 
 /-- No range of `A` meets one of `B`. -/
@@ -160,12 +170,12 @@ theorem tab_eq : startTables = tabL := by
   unfold startTables tabL
   simp only [addr_at, got_at]
 
-theorem own_eq : (workerHand 0xC00#64 mem).own = InWords ownL := by
+theorem own_eq : (workerHand 1 0xC00#64 mem).own = InWords ownL := by
   show InWords [(0xC00#64, 24), (entryOf 0xC00#64 mem, 12)] = _
   rw [entry_eq]
   rfl
 
-theorem ro_eq : (workerHand 0xC00#64 mem).ro = InWords roL := by
+theorem ro_eq : (workerHand 1 0xC00#64 mem).ro = InWords roL := by
   show InWords ([(cloOf 0xC00#64 mem, 64), (tOf 0xC00#64 mem + 16#64, 24),
     (nameOf 0xC00#64 mem, wordOf mem (tOf 0xC00#64 mem + 32#64) 8),
     (poolOf 0xC00#64 mem + BitVec.ofNat 64 poolWorkers, 16)] ++ startTables) = _
@@ -175,17 +185,17 @@ theorem ro_eq : (workerHand 0xC00#64 mem).ro = InWords roL := by
 theorem key_eq : addrOf dtorsKeyLabel = 0x900#64 := by
   rw [addr_at, show place dtorsKeyLabel = 0x900 by decide +kernel]
 
-theorem atom_eq : (workerHand 0xC00#64 mem).atom = InWords atomL := by
+theorem atom_eq : (workerHand 1 0xC00#64 mem).atom = InWords atomL := by
   show InWords [(tOf 0xC00#64 mem, 8), (addrOf dtorsKeyLabel, 8)] = _
   rw [t_eq, key_eq]
   rfl
 
 theorem cells_eq : tlsCells 0xA00#64 0x30 = cellL := by
   unfold tlsCells spawnHooksCell
-  simp only [addr_at, label_at]
+  simp only [addr_at]
   rw [show place currentDtpoffLabel = 0 by decide +kernel, show place threadIdDtpoffLabel = 8 by decide +kernel,
     show place spawnHooksDtpoffLabel = 0x10 by decide +kernel, show place workerIdDtpoffLabel = 0x20 by decide +kernel,
-    show place inTaskDtpoffLabel = 0x28 by decide +kernel]
+    show place inTaskDtpoffLabel = 0x28 by decide +kernel, show place dtorsListDtpoffLabel = 0x58 by decide +kernel]
   rfl
 
 theorem thr_of {q : BitVec 64} (h : ThreadMem 0xA00#64 0x30 0x1508#64 552 q) : InWords thrL q := by
@@ -218,7 +228,7 @@ theorem gotApart_of {a : BitVec 64} {n : Nat} (h1 : 104 ≤ a.toNat) (h2 : a.toN
 
 theorem rtAt : RtAt rt σ mem := by
   have hl : ∀ b ∈ σ.live, 0xC00 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0xCC0 ∧ 0 < b.2 := by decide +kernel
-  refine ⟨trivial, ⟨fun b hb i hi ho ↦ ?_, ?_, fun b hb ↦ ?_⟩, fun l hl ↦ ⟨?_, ?_, fun i hi ho ↦ ?_⟩, fun b hb ↦ ?_,
+  refine ⟨rfl, ⟨fun b hb i hi ho ↦ ?_, ?_, fun b hb ↦ ?_⟩, fun l hl ↦ ⟨?_, ?_, fun i hi ho ↦ ?_⟩, fun b hb ↦ ?_,
     gotPairwise_of (base := 0) fun l hl ↦ by rw [got_nat hl, Nat.zero_add]⟩
   · have := hl b hb
     change 0x10000 ≤ (b.1 + BitVec.ofNat 64 i).toNat at ho
@@ -259,8 +269,8 @@ theorem table {l : Label} {o n v : Nat} (h : place l + o + n ≤ 0x2000) (hv : v
     omega
   exact word (by omega) hv fun i hi ↦ by rw [e]; exact hb i hi
 
-theorem entry : ThreadEntry rt 128 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m := by
-  have hc : ∀ r ∈ cellL, 0xA00 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xA58 := by decide +kernel
+theorem entry : ThreadEntry rt 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m := by
+  have hc : ∀ r ∈ cellL, 0xA00 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xA78 := by decide +kernel
   refine ⟨by decide, rfl, rfl, by decide, rfl, by decide, by decide, ⟨fun r hr ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     fun r hr ↦ ?_, fun q hq ↦ ?_, rtAt⟩
   · have := hc r (cells_eq ▸ hr)
@@ -272,9 +282,9 @@ theorem entry : ThreadEntry rt 128 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m := 
     exact word (by decide) (by decide) (by decide +kernel)
   · rw [addr_at, show place threadIdDtpoffLabel = 8 by decide +kernel]
     exact word (by decide) (by decide) (by decide +kernel)
-  · rw [spawnHooksCell, label_at, show place spawnHooksDtpoffLabel = 0x10 by decide +kernel]
+  · rw [spawnHooksCell, addr_at, show place spawnHooksDtpoffLabel = 0x10 by decide +kernel]
     exact word (by decide) (by decide) (by decide +kernel)
-  · rw [spawnHooksCell, label_at, show place spawnHooksDtpoffLabel = 0x10 by decide +kernel]
+  · rw [spawnHooksCell, addr_at, show place spawnHooksDtpoffLabel = 0x10 by decide +kernel]
     exact word (by decide) (by decide) (by decide +kernel)
   · rw [addr_at, show place workerIdDtpoffLabel = 0x20 by decide +kernel]
     exact word (by decide) (by decide) (by decide +kernel)
@@ -295,7 +305,7 @@ theorem entry : ThreadEntry rt 128 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m := 
     change 0x10000 ≤ q.toNat at ho
     omega
 
-theorem ready : Ready 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ mem := by
+theorem ready : Ready 1 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ mem := by
   have hown : ∀ {q}, InWords ownL q → 104 ≤ q.toNat ∧ q.toNat < 0x2000 := fun hq ↦
     (within_nat (lo := 104) (by decide +kernel) (by decide) hq).elim fun _ h ↦ h.2.2.2
   have hro : ∀ {q}, InWords roL q → 0 ≤ q.toNat ∧ q.toNat < 0x2000 := fun hq ↦
@@ -375,8 +385,8 @@ theorem ready : Ready 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ mem := by
     exact ⟨by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold NoWrap; decide, hnw⟩
 
 /-- **The premises of a worker's start can hold together.** -/
-theorem entry_ready : ThreadEntry rt 128 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m ∧
-    Ready 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m.dmem := ⟨entry, ready⟩
+theorem entry_ready : ThreadEntry rt 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m ∧
+    Ready 1 552 0x30 0xA00#64 0x1508#64 0xC00#64 σ m.dmem := ⟨entry, ready⟩
 
 end
 

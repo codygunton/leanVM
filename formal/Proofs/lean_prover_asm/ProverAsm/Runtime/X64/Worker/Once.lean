@@ -68,10 +68,11 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {T S k kc : Nat} {tb q slot e t : BitVec 64} {Post : OneThread X → Prop} {m m1 : MachineData}
+  {S k kc : Nat} {tb q slot e t : BitVec 64} {Post : OneThread X → Prop} {m m1 : MachineData}
 
 /-- **The closure's run** from a state `m1` where `Once::call`, entered at `m`, calls it. -/
-theorem closure_run (hsep : ∀ q, M q → ¬ H.ro q) (hp : Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc)
+theorem closure_run (hsep : ∀ q, M q → ¬ H.ro q)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc)
     (hS : 8 ≤ S) (hk : Stk M m (S + onceFrame)) (hmap : ∀ q, M q ∨ H.ro q → (m.dmem.get? q).isSome)
     (hR : Ranges H M m (S + onceFrame) (ranges q slot e) []) (hsi : reg m .rsi = q)
     (hdi : reg m .rdi = e + BitVec.ofNat 64 8)
@@ -228,7 +229,7 @@ theorem closure_run (hsep : ∀ q, M q → ¬ H.ro q) (hp : Placed ProverX64V3Cl
 
 /-- **`Once::call`** on the worker's own `Once` word, `3`: one step of the thread, the closure's run inside it. -/
 theorem onceCall (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hp : Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc) (hS : 8 ≤ S)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc) (hS : 8 ≤ S)
     (hk : Stk M c.st.data (S + onceFrame)) (hpc : c.st.pc = Kraken.label! onceCallLabel)
     (hR : Ranges H M c.st.data (S + onceFrame) (ranges q slot e) []) (hsi : reg c.st.data .rsi = q)
     (hdi : reg c.st.data .rdi = e + BitVec.ofNat 64 8) (hdx : reg c.st.data .rdx = addrOf handleVtableLabel)
@@ -240,7 +241,6 @@ theorem onceCall (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     (h1 : WordAt c.st.data.dmem (q + BitVec.ofNat 64 8) 8 slot.toNat)
     (h2 : WordAt c.st.data.dmem (q + BitVec.ofNat 64 16) 8 e.toNat) (h3 : WordAt c.st.data.dmem slot 8 t.toNat)
     (ht : t ≠ 0#64) (hs0 : slot ≠ 0#64) (h4 : WordAt c.st.data.dmem (e + BitVec.ofNat 64 8) 4 3)
-    (hsy : ∀ i < 8, H.ro (gotAddr "syscall" + BitVec.ofNat 64 i))
     (her : ∀ i < 8, H.ro (gotAddr "__errno_location" + BitVec.ofNat 64 i)) (hew : NoWrap (gotAddr "__errno_location") 8)
     (hvr : ∀ i < 8, H.ro (addrOf handleVtableLabel + 32#64 + BitVec.ofNat 64 i))
     (hvw : NoWrap (addrOf handleVtableLabel + 32#64) 8)
@@ -248,8 +248,8 @@ theorem onceCall (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' →
       Done M (S + onceFrame) (ranges q slot e ++ [(e + BitVec.ofNat 64 8, 4)]) c.st.data c'.st →
       WordAt c'.st.data.dmem e 8 t.toNat → WordAt c'.st.data.dmem slot 8 0 →
-      WordAt c'.st.data.dmem (e + BitVec.ofNat 64 8) 4 0 → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+      WordAt c'.st.data.dmem (e + BitVec.ofNat 64 8) 4 0 → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have h112 : onceFrame = 112 := rfl
@@ -296,17 +296,13 @@ theorem onceCall (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
       exact hro _ (her j hj) (he ▸ hwM _ (inRange_at hnw hi))
   have hstep : OnceCallIn Host.exe rt (fun p ↦ M p ∨ H.ro p) M c.st fun s ↦
       RetOf (OncePost rt S c.rt (Moves S q slot e t)) c.st.data s ∨ AtStop s := by
-    refine ⟨S, c.rt, Kraken.label! handleClosureLabel, M, M, Moves S q slot e t, hpc, hpre, fun p hp ↦ ?_,
+    refine ⟨S, c.rt, Kraken.label! handleClosureLabel, M, M, Moves S q slot e t, hpc, ⟨hs.pre _, hpre⟩, fun p hp ↦ ?_,
       fun p hp ↦ ?_,
       fun _ m1 hc ↦ ?_, fun _ h ↦ h⟩
     · rw [hdi, hdx] at hp
-      rcases hp with hp | hp | hp | hp | hp | hp
+      rcases hp with hp | hp | hp | hp
       · exact .inl (hwM p hp)
       · exact .inr (hvro p hp)
-      · obtain ⟨i, hi, rfl⟩ := inRange_off hp
-        exact .inr (hsy i hi)
-      · obtain ⟨i, hi, rfl⟩ := inRange_off hp
-        exact .inr (her i hi)
       · exact .inl (hstM p hp)
       · exact .inl hp
     · rw [hdi] at hp
@@ -364,14 +360,13 @@ theorem onceCall (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
 /-- **`OnceLock::initialize`** on the entry `e`, whose `Once` word is `3`, with the handle `t` in the caller's `slot`:
 the entry holds the handle, its `Once` word is `0`, and the slot is empty. -/
 theorem init_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hp : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code k)
-    (hpC : Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc) (hS : 8 ≤ S)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code k)
+    (hpC : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc) (hS : 8 ≤ S)
     (hk : Stk M c.st.data (48 + (S + onceFrame)))
     (hR : Ranges H M c.st.data (48 + (S + onceFrame)) (initRanges e slot) [])
     (hdi : reg c.st.data .rdi = e) (hsi : reg c.st.data .rsi = slot) (hpc : c.st.pc = Host.addrOf (k + 0))
     (h3 : WordAt c.st.data.dmem slot 8 t.toNat) (ht : t ≠ 0#64) (hs0 : slot ≠ 0#64)
     (h4 : WordAt c.st.data.dmem (e + BitVec.ofNat 64 8) 4 3)
-    (hsy : ∀ i < 8, H.ro (gotAddr "syscall" + BitVec.ofNat 64 i))
     (her : ∀ i < 8, H.ro (gotAddr "__errno_location" + BitVec.ofNat 64 i)) (hew : NoWrap (gotAddr "__errno_location") 8)
     (hvr : ∀ i < 8, H.ro (addrOf handleVtableLabel + 32#64 + BitVec.ofNat 64 i))
     (hvw : NoWrap (addrOf handleVtableLabel + 32#64) 8)
@@ -379,7 +374,7 @@ theorem init_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' →
       Done M (48 + (S + onceFrame)) (initRanges e slot) c.st.data c'.st → WordAt c'.st.data.dmem e 8 t.toNat →
       WordAt c'.st.data.dmem slot 8 0 → WordAt c'.st.data.dmem (e + BitVec.ofNat 64 8) 4 0 →
-      Runs rt Pk T tb H I J Post c') : Runs rt Pk T tb H I J Post c := by
+      Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have hf := frame_toNat hk
@@ -516,7 +511,7 @@ theorem init_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     (ha.reg hh.1 (r := .rdx) (v := .label handleVtableLabel) rfl) hen
     (fun i hi ↦ hR.own _ he (8 + i) (by show 8 + i < 12; omega))
     (fun i hi hq ↦ hR.off _ he (8 + i) (by show 8 + i < 12; omega) (hsub _ hq)) hoff (by rw [a0]; exact p0)
-    (by rw [a0]; exact p1) (by rw [a1]; exact p2) h31 ht hs0 h41 hsy her hew hvr hvw hvt fun c2 hc2 hd w1 w2 w3 ↦ ?_
+    (by rw [a0]; exact p1) (by rw [a1]; exact p2) h31 ht hs0 h41 her hew hvr hvw hvt fun c2 hc2 hd w1 w2 w3 ↦ ?_
   -- Back in `initialize`.
   have hvs : ∀ p, InWords (ranges (frameOf c.st.data 48 + BitVec.ofNat 64 16) slot e ++
       [(e + BitVec.ofNat 64 8, 4)]) p →

@@ -67,12 +67,12 @@ public section
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {c : OneThread Nat} {m0 : MachineData}
-  {T B k ks nT : Nat} {tb pool pk t num arr : BitVec 64}
+  {B k ks nT : Nat} {tb pool pk t num arr : BitVec 64}
 
 /-- **The stub meets what the loop asks of `drain`**: from the call the worker is back at the loop's cut `205`. -/
-theorem stub_back (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) (hp : Placed stub ks)
+theorem stub_back (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) (hp : NativeRustcX64.Placed stub ks)
     (h : DrainAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k c) :
-    Runs rt Pk T tb H I Any (LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 205) c := by
+    Runs rt Pk tb H I Any (LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 205) c := by
   have hrsp : rspOf c.st.data = frameOf m0 128 := h.body.rsp.trans (BitVec.add_zero _)
   have hown : ∀ i < 8, M (rspOf c.st.data + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [hrsp]; exact frame_own hC.stk (by omega)
@@ -112,8 +112,8 @@ theorem stub_back (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) 
       rw [load_eval (BitVec.add_zero _) hself, retOf_eq_word, word_of_wordAt hself]
     have hr : RetOf (LibPost rt B c.rt (fun _ ↦ False) fun _ _ ↦ True) c.st.data s := by
       refine ⟨hpc, hh.1.regs .rsp _ h2, ⟨c.rt, ⟨⟨fun r hr ↦ ?_, fun p hp' ↦ by rw [hd]; exact hp'⟩, ?_, ?_,
-        fun p _ ↦ by rw [hd], fun p hp' ↦ .inl hp', ?_⟩, fun p hp' ↦ .inl hp', rfl⟩, fun p _ hn ↦ by rw [hd]; exact hn,
-        trivial, (hh.1.df.trans hm.df.symm).trans h.ok.df⟩
+        fun p _ ↦ by rw [hd], fun p hp' ↦ .inl hp', ?_, rfl, rfl⟩, fun p hp' ↦ .inl hp', rfl⟩,
+        fun p _ hn ↦ by rw [hd]; exact hn, trivial, (hh.1.df.trans hm.df.symm).trans h.ok.df⟩
       · exact hh.1.regs r _ (h4 r (calleeSaved_mem hr))
       · rw [hd]; exact h.ok.rt.1
       · rw [hd]; exact h.ok.rt.2.1
@@ -126,10 +126,12 @@ end
 instance host : Host := mkX64Host spec lay lay_structuralOk
 
 /-- The pinned `worker_main` is placed. -/
-theorem host_main : ∃ k, Placed code k := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
+theorem host_main : ∃ k, NativeRustcX64.Placed code k := (X64ElfLayout.structuralOk_layout spec lay
+    lay_structuralOk).1 0 (by decide)
 
 /-- The stub is placed. -/
-theorem host_stub : ∃ k, Placed stub k := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
+theorem host_stub : ∃ k, NativeRustcX64.Placed stub k := (X64ElfLayout.structuralOk_layout spec lay
+    lay_structuralOk).1 1 (by decide)
 
 theorem host_sec {i : Nat} (hl : i < spec.rodataSecs.length) :
     addrOf spec.rodataSecs[i].1 = BitVec.ofNat 64 (lay.rodataAddrs.getD i 0) := by

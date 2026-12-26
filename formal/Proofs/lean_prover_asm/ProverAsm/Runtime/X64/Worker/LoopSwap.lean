@@ -86,10 +86,10 @@ theorem LoopShares.ne [Kraken.Labels] {H : Hand Nat} {pool pk t : BitVec 64} (hS
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {c c' : OneThread Nat} {m0 : MachineData}
-  {T B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
+  {B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
 
 /-- The environment of one shared word is well formed. -/
-theorem one_wf (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem one_wf (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k i c) {a : BitVec 64 × Nat} (ha : a ∈ shared pool pk t)
     {vars : Nat → BitVec 64} : (Env.ofMachine c.st.data [a] vars 0).WFRo := by
   obtain ⟨hnw, -, -⟩ := hC.sh.wrap ha
@@ -100,7 +100,7 @@ theorem one_wf (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
     (List.pairwise_singleton _ _) fun _ _ _ hr ↦ nomatch hr
 
 /-- **One write of a shared word at a cut**, the executor's step at hand. -/
-theorem one_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem one_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k i c) {a : BitVec 64 × Nat} (ha : a ∈ shared pool pk t)
     {vars : Nat → BitVec 64} {S0 S' : SState} {x : Sym}
     (hm0 : Match (Env.ofMachine c.st.data [a] vars 0) S0 c.st.data)
@@ -111,8 +111,8 @@ theorem one_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
       SameOutside c.st.data.dmem s.data.dmem (InRange a.1 a.2) → Kept c.st.data.dmem s.data.dmem →
       LoopKnow H t r c.aux s.data.dmem ∧ H.guar c.st.data.dmem s.data.dmem)
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t r) c' → c'.st.pc = Host.addrOf (k + (i + 1)) →
-      Body m0 tb pool t num arr nT i c'.st.data → Runs rt Pk T tb H I Any Post c') :
-    Turn rt Pk T tb H I Any Post c := by
+      Body m0 tb pool t num arr nT i c'.st.data → Runs rt Pk tb H I Any Post c') :
+    Turn rt Pk tb H I Any Post c := by
   rw [hx] at hst
   refine atom_at hC.set hC.sh hC.stk hC.rng h ha (outs := [(S', true)]) (cond := fun _ ↦ True) hm0 hst.1
     (step1_mono hst.2 fun s hs ↦ ⟨⟨_, List.mem_singleton_self _, hs.1, trivial⟩, hs.2⟩)
@@ -122,7 +122,7 @@ theorem one_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
   exact hput s hm' hso hk
 
 /-- `parked` or the parker changed: neither the count nor a word of the pool. -/
-theorem plain_put (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {a : BitVec 64 × Nat}
+theorem plain_put (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {a : BitVec 64 × Nat}
     (ha : a ∈ shared pool pk t) (h8 : a.2 ≠ 8) {r x : Nat} {d d' : DataMem} (h : LoopKnow H t r x d)
     (hso : SameOutside d d' (InRange a.1 a.2)) (hk : Kept d d') : LoopKnow H t r x d' ∧ H.guar d d' :=
   ⟨hC.sh.know_put ha (fun he ↦ h8 (by rw [he])) h hso hk,
@@ -140,9 +140,9 @@ theorem Body.sub {j : Nat} {m : MachineData} (h : Body m0 tb pool t num arr nT i
 
 /-- **The two swaps of the worker's own `parked`**: it sets the byte before it reads the generation again, and clears it
 after its sleep. -/
-theorem turn_parked (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_parked (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k i c) (hi : i = 75 ∨ i = 102) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   have hst : stepOk (parkS i) i 1 parkA (fun _ ↦ true) (xchgAt code i (parkS i)) = true := by
     rcases hi with rfl | rfl <;> decide +kernel
   obtain ⟨S', h1, h2, -⟩ := stepOk_iff hst
@@ -189,7 +189,7 @@ theorem count_put {r r' x n n' : Nat} {d d' : DataMem}
     · rw [hso q hi]
       exact h.mapped q hq
 
-theorem count_guar (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {d d' : DataMem}
+theorem count_guar (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {d d' : DataMem}
     (hso : SameOutside d d' (InRange t 8)) : H.guar d d' :=
   hC.sh.guar_put (a := (t, 8)) (by simp [shared]) hso
     (fun h ↦ absurd h.symm (hC.sh.ne (x := 0) (y := 2) (by decide) (by simp [shared])))
@@ -198,9 +198,9 @@ theorem count_guar (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
     fun h ↦ absurd h (hC.sh.ne (x := 2) (y := 6) (by decide) (by simp [shared]))
 
 /-- **The count of the `Thread` goes up** before the worker sleeps: it does not overflow. -/
-theorem turn_inc (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_inc (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 83 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   have ht : ∀ q, InRange t 8 q → H.atom q ∧ GotApart q 1 := fun q hq ↦
     ⟨hC.sh.atom (t, 8) (by simp [shared]) q hq, hC.sh.got (t, 8) (by simp [shared]) q hq⟩
   refine h.ok.countT hC.set hC.code (i := 83) (r := .r12) (off := 16) (inc := true) (by decide +kernel) h.pc
@@ -224,9 +224,9 @@ theorem turn_inc (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
   · exact to_cut (j := 86) (by decide) h2 (ha.pc.trans hh.2.2) (he _ _ (by decide +kernel)) (by decide)
 
 /-- **The count goes down** after the sleep: the `Thread` stays, `drop_slow` is not called. -/
-theorem turn_dec (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_dec (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 89 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   have ht : ∀ q, InRange t 8 q → H.atom q ∧ GotApart q 1 := fun q hq ↦
     ⟨hC.sh.atom (t, 8) (by simp [shared]) q hq, hC.sh.got (t, 8) (by simp [shared]) q hq⟩
   refine h.ok.countT hC.set hC.code (i := 89) (r := .r12) (off := 0) (inc := false) (by decide +kernel) h.pc
@@ -252,9 +252,9 @@ theorem turn_dec (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
     cases hc
 
 /-- **The worker takes its parker's token**, or finds none and sleeps. -/
-theorem turn_token (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_token (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 86 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   obtain ⟨S', h1, h2, -⟩ := stepOk_iff
     (show stepOk (init [4] [(.r12, .ptr 0 (-40))]) 86 4 (.ptr 0 0) (fun _ ↦ true)
       (lockAt code 86 (init [4] [(.r12, .ptr 0 (-40))])) = true by decide +kernel)
@@ -274,9 +274,9 @@ theorem turn_token (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
   · exact to_cut (j := 89) (by decide) h2 (ha.pc.trans hh.2.2) (he _ _ (by decide +kernel)) (by decide)
 
 /-- **The worker takes the token again after a sleep**, or sleeps again. -/
-theorem turn_take (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_take (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 154 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   obtain ⟨St, Sf, cc, h1, h2, h3, -⟩ := cx_iff (S0 := init [4] [(.r13, .ptr 0 0)]) (i := 154) (n := 4) (x := .ptr 0 0)
     (f := fun _ _ _ ↦ true) (o := cmpxchgAt code 154 (init [4] [(.r13, .ptr 0 0)])) (by decide +kernel)
   have hreg : reg c.st.data .r13 = t + 40#64 + BitVec.ofInt 64 0 :=
@@ -301,9 +301,9 @@ theorem turn_take (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
 
 /-- **The worker joins a dispatch**: `entry` goes up by one, from a value whose top bit is clear, and the worker calls
 `drain`; or it tries again, or finds the dispatch closed. -/
-theorem turn_join (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_join (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 201 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   obtain ⟨hj1, hj2⟩ := h.join rfl
   obtain ⟨St, Sf, cc, h1, h2, h3, h4⟩ := cx_iff (S0 := init [8] [(.r14, .ptr 0 (-256))]) (i := 201) (n := 8)
     (x := .ptr 0 0) (f := fun St Sf cc ↦ St.mem == [⟨0, 0, 8, .reg .rcx⟩] && Sf.mem == [] &&
@@ -373,9 +373,9 @@ theorem turn_join (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
       exact BitVec.add_zero _
 
 /-- **The worker leaves a dispatch**: `exited` goes up by one. -/
-theorem turn_exit (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_exit (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 205 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   obtain ⟨S', h1, h2, h3⟩ := stepOk_iff
     (show stepOk (init [8] [(.r14, .ptr 0 (-384))]) 205 8 (.ptr 0 0)
       (fun S ↦ S.mem == [⟨0, 0, 8, .bin .add .W64 (.load 0 0 8) (.lit 1)⟩])

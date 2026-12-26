@@ -32,21 +32,22 @@ sym_walk w207 := run code jumpTargets stops 208 (st 207)
 @[expose] public section
 
 /-- **The place of the loop**: the setting, the code at `k`, the frame of the body entered at `m0`, the pool's array of
-`nT` workers at `arr`, the worker's number `num` below it, its byte `parked` at `pk`; `T` bytes of stack for a library
+`nT` workers at `arr`, the worker's number `num` below it, its byte `parked` at `pk`; the runtime's `budget` of stack
+for a library
 call. -/
 structure Ctx [Host] (rt : Runtime) (Pk : PthreadKeys) (H : Hand Nat) (I : OneThread Nat → OneThread Nat → Prop)
-    (M0 M : BitVec 64 → Prop) (d1 : DataMem) (m0 : MachineData) (tb pool pk t num arr : BitVec 64) (nT k T B : Nat) :
+    (M0 M : BitVec 64 → Prop) (d1 : DataMem) (m0 : MachineData) (tb pool pk t num arr : BitVec 64) (nT k B : Nat) :
     Prop where
   set : Setting rt Pk H I M0
   sh : LoopShares H pool pk t
-  code : Placed code k
+  code : NativeRustcX64.Placed code k
   stk : Stk M m0 (128 + B)
   rng : Ranges H M m0 (128 + B) (ws tb) (rs pool t)
   arrW : WordAt d1 (pool + 576#64) 8 arr.toNat
   lenW : WordAt d1 (pool + 576#64 + BitVec.ofNat 64 8) 8 nT
   small : nT < 2 ^ 64
   idx : num.toNat < nT
-  lib : T ≤ B
+  lib : rt.budget ≤ B
   parked : pk = arr + num * 24#64 + 16#64
 
 /-- A cut of the loop, or its call of `drain`. -/
@@ -74,16 +75,16 @@ end
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {c c' : OneThread Nat} {m0 : MachineData}
-  {T B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
+  {B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
 
 /-- At a cut. -/
 theorem to_cut {j : Nat} (hj : j ∈ cuts) (hc : Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t (refs j)) c')
     (hpc : c'.st.pc = Host.addrOf (k + j)) (hb : Body m0 tb pool t num arr nT j c'.st.data) (h : j ≠ 201) :
-    Runs rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c' :=
+    Runs rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c' :=
   .done _ (.inl ⟨j, hj, hc, hpc, hb, fun h' ↦ absurd h' h⟩)
 
 /-- The worker's number is in range: the bounds check does not fail. -/
-theorem num_dead (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {ret : BitVec 64} {m : MachineData}
+theorem num_dead (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {ret : BitVec 64} {m : MachineData}
     (hc : (SBool.not (.cmp .ult .W64 (.var 0) (.var 3))).eval (lenv m0 tb pool t num arr nT ret m) = true) : False := by
   have h3 : ((Sym.var 3).eval (lenv m0 tb pool t num arr nT ret m)).toNat = nT := by
     show (BitVec.ofNat 64 nT).toNat = nT
@@ -93,7 +94,7 @@ theorem num_dead (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {
   cases hc
 
 /-- `CURRENT` is the worker's `Thread`: its copy of `init_current` is not reached. -/
-theorem cur_dead (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {ret : BitVec 64} {m : MachineData}
+theorem cur_dead (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {ret : BitVec 64} {m : MachineData}
     (hc : (SBool.or (.cmp .ult .W64 (.ptr 5 0) (.lit 2)) (.cmp .eq .W64 (.ptr 5 0) (.lit 2))).eval
       (lenv m0 tb pool t num arr nT ret m) = true) : False := by
   have h1 := hC.sh.top
@@ -109,15 +110,15 @@ theorem cur_dead (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {
   cases hc
 
 /-- **An atomic load at a cut**, whatever the word holds. -/
-theorem load_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem load_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k i c) {a : BitVec 64} {n : Nat}
     (ha : (a, n) ∈ shared pool pk t) {b : Reg64} {off : Int} {S' : SState}
     (hl : loadOf code i (init [n] [(b, .ptr 0 off)] [] [] []) = some (S', .ptr 0 0, n)) (hm : S'.mem = [])
     (hreg : reg c.st.data b = a + BitVec.ofInt 64 off)
     (hkeep : holds (init [n] [(b, .ptr 0 off)] [] [] []) S' i = true)
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t (refs i)) c' → c'.st.pc = Host.addrOf (k + (i + 1)) →
-      Body m0 tb pool t num arr nT i c'.st.data → Runs rt Pk T tb H I Any Post c') :
-    Turn rt Pk T tb H I Any Post c := by
+      Body m0 tb pool t num arr nT i c'.st.data → Runs rt Pk tb H I Any Post c') :
+    Turn rt Pk tb H I Any Post c := by
   obtain ⟨hnw, -, -⟩ := hC.sh.wrap ha
   have hmap : Mapped c.st.data.dmem a n := fun j hj ↦
     h.ok.know.mapped _ (hC.sh.atom _ ha _ (inRange_at hnw hj))
@@ -163,10 +164,10 @@ theorem join_leaf {env : Env} {S : SState} {s : MachineState} (ha : After M s c'
 
 /-- The turns whose access is a load of the generation, or of `entry` or the parker, and those that swap or count:
 one lemma for each cut follows. -/
-theorem turn_gen (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_gen (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k i c)
     (hi : i = 51 ∨ i = 63 ∨ i = 76 ∨ i = 103 ∨ i = 191 ∨ i = 207) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   have h14 : reg c.st.data .r14 = pool + BitVec.ofInt 64 0 := (r14_eq h.body).trans (BitVec.add_zero _).symm
   rcases hi with rfl | rfl | rfl | rfl | rfl | rfl
   · refine load_at hC h mem_pool (b := .r14) (off := 0) (S' := (init [8] [(.r14, .ptr 0 0)] [] [] []).setReg .r12
@@ -231,9 +232,9 @@ theorem turn_gen (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
     · exact to_cut (j := 195) (by decide) h2 (ha.pc.trans hh.2.2) (he _ _ (by decide +kernel)) (by decide)
 
 /-- The load of `entry`: a worker joins only while its top bit is clear. -/
-theorem turn_entry (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_entry (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 195 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   refine load_at hC h mem_entry (b := .r14) (off := -256) (S' := (init [8] [(.r14, .ptr 0 (-256))] [] [] []).setReg .rax
     (some (.load 0 0 8))) (by decide +kernel) rfl ((r14_eq h.body).trans ?_) (by decide +kernel) fun c1 h1 hpc hb ↦ ?_
   · exact (BitVec.add_zero _).symm.trans ((BitVec.add_zero _).symm.trans (add_off (by decide)))

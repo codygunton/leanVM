@@ -91,16 +91,16 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {T n k kr kd ks : Nat} {tb a : BitVec 64} {Post : OneThread X → Prop} {m0 : MachineData}
+  {n k kr kd ks : Nat} {tb a : BitVec 64} {Post : OneThread X → Prop} {m0 : MachineData}
 
 /-- **`SpawnHooks::drop`** of the empty list at `a`: the list stays empty. -/
 theorem drop_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hp : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd) (hk : Stk M c.st.data (56 + n))
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd) (hk : Stk M c.st.data (56 + n))
     (hpc : c.st.pc = Host.addrOf (kd + 0)) (hdi : reg c.st.data .rdi = a) (hnw : NoWrap a 8)
     (hown : ∀ i < 8, M (a + BitVec.ofNat 64 i))
     (hoff : ∀ i < 8, ¬ scratchRet c.st.data (56 + n) (a + BitVec.ofNat 64 i)) (hw : WordAt c.st.data.dmem a 8 0)
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (56 + n) [(a, 8)] c.st.data c'.st →
-      WordAt c'.st.data.dmem a 8 0 → Runs rt Pk T tb H I J Post c') : Runs rt Pk T tb H I J Post c := by
+      WordAt c'.st.data.dmem a 8 0 → Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   have hR : Ranges H M c.st.data (56 + n) [(a, 8)] [] := by
     refine ⟨fun r hr ↦ ?_, fun r hr ↦ ?_, List.pairwise_singleton _ _,
       fun _ h ↦ absurd h List.not_mem_nil, fun r hr ↦ ?_⟩ <;>
@@ -120,10 +120,10 @@ theorem drop_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
 
 /-- **The drop glue of a slice with no hook.** -/
 theorem slice_run (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hp : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks) (hk : Stk M c.st.data (56 + n))
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks) (hk : Stk M c.st.data (56 + n))
     (hpc : c.st.pc = Host.addrOf (ks + 0)) (hsi : reg c.st.data .rsi = 0#64)
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (56 + n) [] c.st.data c'.st → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (56 + n) [] c.st.data c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hR : Ranges H M c.st.data (56 + n) [] [] := by
     refine ⟨?_, ?_, .nil, ?_, ?_⟩ <;> exact fun _ h ↦ absurd h List.not_mem_nil
   exact h.leafFn hs hK hk hR (vars := fun _ ↦ 0) hp wSlice (by decide +kernel) (by decide +kernel) hpc
@@ -162,16 +162,17 @@ structure At (M : BitVec 64 → Prop) (T : Nat) (tb a : BitVec 64) (m0 : Machine
     cloW.all fun p ↦ decide (p.1 + p.2 ≤ 32) && misses S 1 p.1 p.2
 
 variable (hs : Setting rt Pk H I M0) (hK : Stable H J K)
-  (hp : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code k) (hk : Stk M m0 (112 + (T + 56)))
-  (hR : Ranges H M m0 (112 + (T + 56)) (ranges tb a) [])
+  (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code k)
+  (hk : Stk M m0 (112 + (rt.budget + 56)))
+  (hR : Ranges H M m0 (112 + (rt.budget + 56)) (ranges tb a) [])
 include hs hK hp hk hR
 
 omit hK hp in
-theorem At.walk {o o' : Nat} (hA : At M T tb a m0 o c.st.data) (h : Ok rt Pk H I M0 σ1 d1 M K c)
+theorem At.walk {o o' : Nat} (hA : At M rt.budget tb a m0 o c.st.data) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     {S : SState} {ret : BitVec 64} {s : MachineState} {c' : OneThread X}
     (hm : Match (bodyEnv m0 112 (ranges tb a) [] (fun _ ↦ tb) ret c.st.data) S s.data) (ha : After M s c')
     (hv : Moved M (bodyEnv m0 112 (ranges tb a) [] (fun _ ↦ tb) ret c.st.data) S c c') (hS : atOk S o' = true) :
-    At M T tb a m0 o' c'.st.data := by
+    At M rt.budget tb a m0 o' c'.st.data := by
   simp only [atOk, Bool.and_eq_true, beq_iff_eq] at hS
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hS
   exact ⟨hA.frm.walk hk h hs hR hm ha hv h1 h2, (ha.reg hm h3).trans (BitVec.add_zero _),
@@ -179,11 +180,11 @@ theorem At.walk {o o' : Nat} (hA : At M T tb a m0 o c.st.data) (h : Ok rt Pk H I
 
 omit hs hK hp in
 /-- The frame after a call that wrote at most the frame's bytes below `lo ≤ 64`. -/
-theorem frm_back (hF : Frm M 112 (T + 56) (ranges tb a) pushed m0 0 c.st.data) {S lo : Nat}
-    {vs : List (BitVec 64 × Nat)} {c' : OneThread X} (hS : S ≤ T + 56) (hd : Done M S vs c.st.data c'.st)
+theorem frm_back (hF : Frm M 112 (rt.budget + 56) (ranges tb a) pushed m0 0 c.st.data) {S lo : Nat}
+    {vs : List (BitVec 64 × Nat)} {c' : OneThread X} (hS : S ≤ rt.budget + 56) (hd : Done M S vs c.st.data c'.st)
     (hlo : lo ≤ 64)
     (hvs : ∀ q, InWords vs q → (frameOf m0 112).toNat ≤ q.toNat ∧ q.toNat < (frameOf m0 112).toNat + lo) :
-    Frm M 112 (T + 56) (ranges tb a) pushed m0 8 c'.st.data := by
+    Frm M 112 (rt.budget + 56) (ranges tb a) pushed m0 8 c'.st.data := by
   refine hF.back hk hS hd (lo := lo) ?_ (by omega) (fun q hq ↦ .inr (hvs q hq)) fun i hi ↦ frame_ws hk hR hi
   simp only [saves, pushed, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.all_cons, List.all_nil,
     Bool.and_true, Bool.and_eq_true, decide_eq_true_eq]
@@ -191,18 +192,18 @@ theorem frm_back (hF : Frm M 112 (T + 56) (ranges tb a) pushed m0 0 c.st.data) {
 
 omit hs hK hp in
 /-- The body's state after a call that wrote at most the frame's bytes below `lo ≤ 64`. -/
-theorem At.back (hA : At M T tb a m0 0 c.st.data) {S lo : Nat} {vs : List (BitVec 64 × Nat)} {c' : OneThread X}
-    (hS : S ≤ T + 56) (hd : Done M S vs c.st.data c'.st) (hlo : lo ≤ 64)
+theorem At.back (hA : At M rt.budget tb a m0 0 c.st.data) {S lo : Nat} {vs : List (BitVec 64 × Nat)} {c' : OneThread X}
+    (hS : S ≤ rt.budget + 56) (hd : Done M S vs c.st.data c'.st) (hlo : lo ≤ 64)
     (hvs : ∀ q, InWords vs q → (frameOf m0 112).toNat ≤ q.toNat ∧ q.toNat < (frameOf m0 112).toNat + lo) :
-    At M T tb a m0 8 c'.st.data := by
+    At M rt.budget tb a m0 8 c'.st.data := by
   exact ⟨frm_back hk hR hA.frm hS hd hlo hvs, (hd.saved .rbx rfl).trans hA.rbx, words_back (sz := 32) (lo := 0)
     (fun i hi _ ↦ ws_back hk hR hA.frm.rsp hS hd (lo := lo) (by omega) hvs (r := (a, 32)) (by simp [ranges]) hi)
     (by decide) hA.clo⟩
 
 omit hs hK hp in
 /-- `SPAWN_HOOKS` across such a call. -/
-theorem cell_back (hF : Frm M 112 (T + 56) (ranges tb a) pushed m0 0 c.st.data) {S lo : Nat}
-    {vs : List (BitVec 64 × Nat)} {c' : OneThread X} (hS : S ≤ T + 56) (hd : Done M S vs c.st.data c'.st)
+theorem cell_back (hF : Frm M 112 (rt.budget + 56) (ranges tb a) pushed m0 0 c.st.data) {S lo : Nat}
+    {vs : List (BitVec 64 × Nat)} {c' : OneThread X} (hS : S ≤ rt.budget + 56) (hd : Done M S vs c.st.data c'.st)
     (hlo : lo ≤ 64)
     (hvs : ∀ q, InWords vs q → (frameOf m0 112).toNat ≤ q.toNat ∧ q.toNat < (frameOf m0 112).toNat + lo)
     {os : List (Nat × Nat)} {f : Nat → Nat} (ho : (os.all fun p ↦ decide (0 ≤ p.1) && decide (p.1 + p.2 ≤ 16)) = true)
@@ -212,12 +213,12 @@ theorem cell_back (hF : Frm M 112 (T + 56) (ranges tb a) pushed m0 0 c.st.data) 
 
 /-- From the last drop's return. -/
 theorem from73 (h : Ok rt Pk H I M0 σ1 d1 M K c)
-    (hF : Frm M 112 (T + 56) (ranges tb a) pushed m0 8 c.st.data)
+    (hF : Frm M 112 (rt.budget + 56) (ranges tb a) pushed m0 8 c.st.data)
     (hcell : Words c.st.data.dmem (spawnHooksCell tb) cellW zeros) (h12 : reg c.st.data .r12 = 0#64)
     (hpc : c.st.pc = Host.addrOf (k + 73))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (T + 56)) (ranges tb a) m0 c'.st →
-      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (rt.budget + 56)) (ranges tb a) m0 c'.st →
+      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   refine h.body hs hK hk hR hp (vars := fun _ ↦ tb) (j := 0) w73 (by decide +kernel) hpc
     (body_match rfl ⟨rfl, rfl, rfl, trivial⟩ ⟨hF.rsp, h12, trivial⟩ trivial trivial trivial trivial)
     fun lf hlf s hh c' hc' ha hv ↦ ?_
@@ -227,13 +228,13 @@ theorem from73 (h : Ok rt Pk H I M0 σ1 d1 M K c)
       (hR.own (spawnHooksCell tb, 16) (by simp [ranges])) hcell)
 
 /-- From the return of `SpawnHooks::drop`. -/
-theorem from24 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.data)
-    (hps : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
+theorem from24 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M rt.budget tb a m0 8 c.st.data)
+    (hps : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
     (hcell : Words c.st.data.dmem (spawnHooksCell tb) cellW zeros)
     (hold : WordAt c.st.data.dmem (frameOf m0 112 + BitVec.ofNat 64 16) 8 0) (hpc : c.st.pc = Host.addrOf (k + 24))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (T + 56)) (ranges tb a) m0 c'.st →
-      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (rt.budget + 56)) (ranges tb a) m0 c'.st →
+      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   refine h.body hs hK hk hR hp (vars := fun _ ↦ tb) (j := 73) w24 (by decide +kernel) hpc
     (body_match rfl ⟨rfl, rfl, rfl, trivial⟩ ⟨hA.frm.rsp, hA.rbx.trans (BitVec.add_zero _).symm, trivial⟩ trivial
       trivial ⟨hold, hA.clo (0, 8) (by simp [cloW]), hA.clo (16, 8) (by simp [cloW]), trivial⟩ trivial)
@@ -243,9 +244,9 @@ theorem from24 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.da
   have hcell1 := hv.words hh.1 (body_wf hs h hk hR) (r := 2) rfl (by decide +kernel) (by decide +kernel)
     (hR.own (spawnHooksCell tb, 16) (by simp [ranges])) hcell
   obtain ⟨hpc1, hret1⟩ := hF.callPc hk h1 ha hh.2.2
-  have hk1 : Stk M c1.st.data (56 + T) := by
+  have hk1 : Stk M c1.st.data (56 + rt.budget) := by
     have := hk.call hF.rsp (by decide) (by decide)
-    rwa [show 0 + (T + 56) = 56 + T by omega] at this
+    rwa [show 0 + (rt.budget + 56) = 56 + rt.budget by omega] at this
   refine slice_run hs hK h1 hps hk1 (hpc1.trans (hps.label (j := 0) rfl)) ?_ fun c2 h2 hd ↦ ?_
   · refine (ha.reg hh.1 (r := .rsi) (v := .bin .shr .W64 (.bin .sub .W64 (.load 1 8 8) (.load 1 8 8)) (.lit 4))
       rfl).trans ?_
@@ -258,15 +259,15 @@ theorem from24 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.da
       ((hd.saved .r12 rfl).trans (ha.reg hh.1 (r := .r12) (v := .lit 0) rfl)) (hd.pc.trans hret1) cont
 
 /-- From the return of `register`, or with the state byte `0`. -/
-theorem from92 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.data)
-    (hpd : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
-    (hps : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
+theorem from92 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M rt.budget tb a m0 8 c.st.data)
+    (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
+    (hps : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
     (hal : Words c.st.data.dmem (spawnHooksCell tb) [(0, 8)] zeros)
     (h14 : reg c.st.data .r14 = spawnHooksCell tb) (h15 : reg c.st.data .r15 = 0#64)
     (hpc : c.st.pc = Host.addrOf (k + 92))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (T + 56)) (ranges tb a) m0 c'.st →
-      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (rt.budget + 56)) (ranges tb a) m0 c'.st →
+      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hle := hk.le
   have htop := hk.top
   have hf := frame_toNat hk
@@ -290,9 +291,9 @@ theorem from92 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.da
     · exact c0
     · exact c8
   obtain ⟨hpc1, hret1⟩ := hA1.frm.callPc hk h1 ha hh.2.2
-  have hk1 : Stk M c1.st.data (56 + T) := by
+  have hk1 : Stk M c1.st.data (56 + rt.budget) := by
     have := hk.call hA1.frm.rsp (by decide) (by decide)
-    rwa [show 0 + (T + 56) = 56 + T by omega] at this
+    rwa [show 0 + (rt.budget + 56) = 56 + rt.budget by omega] at this
   have hn : ∀ i < 8, (frameOf m0 112 + BitVec.ofNat 64 16 + BitVec.ofNat 64 i).toNat =
       (frameOf m0 112).toNat + (16 + i) := fun i hi ↦ by rw [addr_add, toNat_add_of_lt (by omega)]
   have hr1 : (rspOf c1.st.data).toNat = (frameOf m0 112).toNat := by
@@ -319,18 +320,18 @@ theorem from92 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.da
       (cell_back hk hR hA1.frm (by omega) hd (by decide) hvs (by decide) hcell1) hold (hd.pc.trans hret1) cont
 
 /-- From the return of `__tls_get_addr`: the state byte is `1`, so the destructor is registered. -/
-theorem from14 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.data)
-    (hpr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hpd : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
-    (hps : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
+theorem from14 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M rt.budget tb a m0 8 c.st.data)
+    (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
+    (hps : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
     (hslot : ∀ i < 8, H.ro (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 i))
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
     (hal : Words c.st.data.dmem (spawnHooksCell tb) [(0, 8)] zeros)
     (hone : WordAt c.st.data.dmem (spawnHooksCell tb + BitVec.ofNat 64 8) 1 1) (hax : reg c.st.data .rax = tb)
     (h15 : reg c.st.data .r15 = 0#64) (hpc : c.st.pc = Host.addrOf (k + 14))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (T + 56)) (ranges tb a) m0 c'.st →
-      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (rt.budget + 56)) (ranges tb a) m0 c'.st →
+      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   refine h.body hs hK hk hR hp (vars := fun _ ↦ tb) (j := 92) w14 (by decide +kernel) hpc
     (body_match rfl ⟨rfl, rfl, rfl, trivial⟩ ⟨hA.frm.rsp, hax, hA.rbx.trans (BitVec.add_zero _).symm, trivial⟩ trivial
       (cell_alias _ _) ⟨hone, trivial⟩ trivial) fun lf hlf s hh c1 h1 ha hv ↦ ?_
@@ -339,10 +340,10 @@ theorem from14 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.da
   have hal1 := hv.words hh.1 (body_wf hs h hk hR) (r := 2) rfl (by decide +kernel) (by decide +kernel)
     (hR.own (spawnHooksCell tb, 16) (by simp [ranges])) hal
   obtain ⟨hpc1, hret1⟩ := hA1.frm.callPc hk h1 ha hh.2.2
-  have hk1 : Stk M c1.st.data (T + 56) := by
+  have hk1 : Stk M c1.st.data (rt.budget + 56) := by
     have := hk.call hA1.frm.rsp (by decide) (by decide)
     rwa [Nat.zero_add] at this
-  refine h1.register hs hK hpr (Nat.le_refl T) hk1 hpc1 hslot hnz fun c2 h2 hb ↦ ?_
+  refine h1.register hs hK hpr (Nat.le_refl rt.budget) hk1 hpc1 hslot hnz fun c2 h2 hb ↦ ?_
   have hd := hb.done
   have hvs : ∀ q, InWords ([] : List (BitVec 64 × Nat)) q →
       (frameOf m0 112).toNat ≤ q.toNat ∧ q.toNat < (frameOf m0 112).toNat + 8 := fun q ⟨r, hr, _⟩ ↦ nomatch hr
@@ -354,11 +355,11 @@ theorem from14 (h : Ok rt Pk H I M0 σ1 d1 M K c) (hA : At M T tb a m0 8 c.st.da
 omit hk hR in
 /-- **The function**, called with the closure at `a` in RDI: `SPAWN_HOOKS` has an empty list and state `0` at its
 return. -/
-theorem hooks_run (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M c.st.data (112 + (T + 56)))
-    (hR : Ranges H M c.st.data (112 + (T + 56)) (ranges tb a) [])
-    (hpr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hpd : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
-    (hps : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
+theorem hooks_run (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M c.st.data (112 + (rt.budget + 56)))
+    (hR : Ranges H M c.st.data (112 + (rt.budget + 56)) (ranges tb a) [])
+    (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
+    (hps : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code ks)
     (hslot : ∀ i < 8, H.ro (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 i))
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
     (hti : ∀ q, InRange (addrOf spawnHooksTlsIndexLabel) 16 q → H.ro q)
@@ -367,16 +368,16 @@ theorem hooks_run (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M c.st.data (112 
     (hclo : Words c.st.data.dmem a [(0, 8), (16, 8), (24, 8)] zeros)
     (hal : WordAt c.st.data.dmem (spawnHooksCell tb) 8 0)
     (hone : WordAt c.st.data.dmem (spawnHooksCell tb + 8#64) 1 1) (hpc : c.st.pc = Host.addrOf (k + 0))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (T + 56)) (ranges tb a) c.st.data c'.st →
-      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M (112 + (rt.budget + 56)) (ranges tb a) c.st.data c'.st →
+      Words c'.st.data.dmem (spawnHooksCell tb) cellW zeros → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hcM := hR.own (spawnHooksCell tb, 16) (by simp [ranges])
   refine h.body hs hK hk hR hp (vars := fun _ ↦ tb) (j := 14) w0 (by decide +kernel) hpc
     (body_match rfl ⟨rfl, rfl, rfl, trivial⟩ ⟨frame_top.symm, hdi.trans (BitVec.add_zero _).symm, trivial⟩ trivial
       trivial ⟨hclo (24, 8) (by simp), trivial⟩ trivial) fun lf hlf s hh c1 h1 ha hv ↦ ?_
   obtain rfl := List.mem_singleton.mp hlf
   have hwf := body_wf (vars := fun _ ↦ tb) (ret := (Host.addrOf (k + 14)).toBitVec) hs h hk hR
-  have hA1 : At M T tb a c.st.data 0 c1.st.data :=
+  have hA1 : At M rt.budget tb a c.st.data 0 c1.st.data :=
     ⟨.entry hk h hs hR hh.1 ha hv (by decide +kernel) (by decide +kernel),
       (ha.reg hh.1 (r := .rbx) (v := .ptr 1 0) rfl).trans (BitVec.add_zero _),
       hv.words hh.1 hwf (r := 1) rfl (by decide +kernel) (by decide +kernel) (hR.own (a, 32) (by simp [ranges]))
@@ -394,10 +395,10 @@ theorem hooks_run (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M c.st.data (112 
   have hal1 := hv.words hh.1 hwf (r := 2) rfl (by decide +kernel) (by decide +kernel) hcM hal0
   have hone1 := hv.words hh.1 hwf (r := 2) rfl (by decide +kernel) (by decide +kernel) hcM hone0
   obtain ⟨hpc1, hret1⟩ := hA1.frm.callPc hk h1 ha hh.2.2
-  have hk1 : Stk M c1.st.data (T + 56) := by
+  have hk1 : Stk M c1.st.data (rt.budget + 56) := by
     have := hk.call hA1.frm.rsp (by decide) (by decide)
     rwa [Nat.zero_add] at this
-  refine h1.tls hs hK (Nat.le_add_right T 56) hk1 hpc1 (a := addrOf spawnHooksTlsIndexLabel)
+  refine h1.tls hs hK (Nat.le_add_right rt.budget 56) hk1 hpc1 (a := addrOf spawnHooksTlsIndexLabel)
     (ha.reg hh.1 (r := .rdi) (v := .label spawnHooksTlsIndexLabel) rfl) hti htn ht0 fun c2 h2 hb hax ↦ ?_
   have hd := hb.done
   have hvs : ∀ q, InWords ([] : List (BitVec 64 × Nat)) q →

@@ -24,9 +24,9 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 /-- **What the creator owes a worker's start**, in the memory `d` where it is created with the start block at `arg`, the
 runtime at `σ`, its thread-locals at `tb`, its RSP `sp` with `n` bytes of stack below:
 
-- the block, live; its third word the closure's vtable; the closure's first words `0`; the count of the `Thread` `2`;
-  the entry's `Once` word incomplete; the worker's number below the array's length; the name, if there is one, at least
-  one byte;
+- the block, live; its third word the closure's vtable; the closure's first words `0`; the count of the `Thread` one
+  more than the creator's references; the entry's `Once` word incomplete; the worker's number below the array's
+  length; the name, if there is one, at least one byte;
 - the image: the vtables' calls, the GOT slots, the `tls_index`es' offset words `0`;
 - the places of the hand (`workerHand`): data memory, none of it the runtime's, none of it the new thread's, and apart
   from each other; aligned words shared; the GOT slots off what the thread writes. -/
@@ -35,7 +35,7 @@ structure ReadyAt [Kraken.Labels] (H : Hand Nat) (t cl pool num arr e np : BitVe
   live : (arg, 24) ∈ σ.live
   vt : WordAt d (arg + 16#64) 8 (addrOf startVtableLabel).toNat
   clo : WordAt d cl 8 0 ∧ WordAt d (cl + 16#64) 8 0 ∧ WordAt d (cl + 24#64) 8 0
-  count : WordAt d t 8 2
+  count : WordAt d t 8 (H.x0 + 1)
   once : WordAt d (e + 8#64) 4 3
   num : num.toNat < nT
   name : np ≠ 0#64 → 1 ≤ nl
@@ -59,8 +59,8 @@ structure ReadyAt [Kraken.Labels] (H : Hand Nat) (t cl pool num arr e np : BitVe
     NoWrap np (nl) ∧ ∀ r ∈ startTables, NoWrap r.1 r.2
 
 /-- `ReadyAt`, for the hand and the places of a worker. -/
-abbrev Ready [Kraken.Labels] (n off : Nat) (tb sp arg : BitVec 64) (σ : RtState) (d : DataMem) : Prop :=
-  ReadyAt (workerHand arg d) (tOf arg d) (cloOf arg d) (poolOf arg d) (numOf arg d) (arrOf arg d) (entryOf arg d)
+abbrev Ready [Kraken.Labels] (x0 n off : Nat) (tb sp arg : BitVec 64) (σ : RtState) (d : DataMem) : Prop :=
+  ReadyAt (workerHand x0 arg d) (tOf arg d) (cloOf arg d) (poolOf arg d) (numOf arg d) (arrOf arg d) (entryOf arg d)
     (nameOf arg d) (wordOf d (tOf arg d + 32#64) 8) (wordOf d (poolOf arg d + 584#64) 8) n off tb sp arg σ d
 
 /-- **The hand, by its places**: `H` is the hand of the worker `num` whose block at `arg` leads to them in `d`. -/
@@ -69,7 +69,7 @@ structure Places [Kraken.Labels] (H : Hand Nat) (t cl pool num arr e np : BitVec
   own : H.own = InWords [(arg, 24), (e, 12)]
   ro : H.ro = InWords ([(cl, 64), (t + 16#64, 24), (np, nl), (pool + 576#64, 16)] ++ startTables)
   atom : H.atom = InWords [(t, 8), (addrOf dtorsKeyLabel, 8)]
-  x0 : H.x0 = 1
+  x0 : H.x0 ≤ 1
   rely : H.rely = StartRely t
   guar : H.guar = StartGuar
   wait : H.wait = (pool, 8)
@@ -83,42 +83,55 @@ structure Places [Kraken.Labels] (H : Hand Nat) (t cl pool num arr e np : BitVec
   name_word : WordAt d (t + 24#64) 8 np.toNat
   size_word : WordAt d (t + 32#64) 8 nl
 
+/-- The thread-locals that a start changes: `CURRENT`, `ID`, `SPAWN_HOOKS`, `WORKER_ID` and `IN_TASK`. -/
+abbrev started [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(tb + addrOf currentDtpoffLabel, 8), (tb + addrOf threadIdDtpoffLabel, 8), (spawnHooksCell tb, 16),
+    (tb + addrOf workerIdDtpoffLabel, 8), (tb + addrOf inTaskDtpoffLabel, 1)]
+
+/-- The others, which it leaves as the image made them: `SCRATCH`, and std's list of destructors. -/
+abbrev idle [Kraken.Labels] (tb : BitVec 64) (off : Nat) : List (BitVec 64 × Nat) :=
+  [(scratchCell tb off, scratchCellBytes), (tb + addrOf dtorsListDtpoffLabel, 32)]
+
 /-- **What a worker's start did**, from the runtime `σ1` and the memory `d1` it was created in, to `σ'` and `d'`, when
-no other thread ran: the runtime is in place and no byte was unmapped; its handle is published, `WORKER_ID` and
-`IN_TASK` are set, its `Thread`'s count is one higher; the runtime took only the start block and keeps every other
-block; `SCRATCH` is as it was made; the memory changed only in the runtime's, the thread's own, the start
-block, the count, the entry's first 12 bytes and `DTORS`. -/
-structure RanAt [Kraken.Labels] (rt : Runtime) (t num e : BitVec 64) (n off : Nat) (tb sp arg : BitVec 64)
+no other thread ran, the creator holding `x0` references to the `Thread`: the runtime is in place, names the same
+threads and left the hole alone, and no byte was unmapped; the worker's handle is published, `WORKER_ID` and `IN_TASK`
+are set, its `Thread`'s count is one higher; the live blocks are those of `σ1` without the start block, and the runtime
+took nothing else; `SCRATCH` is as it was made; the memory changed only in the runtime's, the cells `started`, the
+thread's stack, the start block, the count, the entry's first 12 bytes and `DTORS`. -/
+structure RanAt [Kraken.Labels] (rt : Runtime) (x0 : Nat) (t num e : BitVec 64) (n off : Nat) (tb sp arg : BitVec 64)
     (σ1 : RtState) (d1 : DataMem) (σ' : RtState) (d' : DataMem) : Prop where
   rt : RtAt rt σ' d'
+  threads : SameThreads σ1 σ'
   kept : Kept d1 d'
   published : WordAt d' e 8 t.toNat ∧ WordAt d' (e + 8#64) 4 0
   worker : WordAt d' (tb + addrOf workerIdDtpoffLabel) 8 num.toNat ∧
     WordAt d' (tb + addrOf inTaskDtpoffLabel) 1 1
-  count : WordAt d' t 8 3
-  live : ∀ b ∈ σ1.live, b ≠ (arg, 24) → b ∈ σ'.live
+  count : WordAt d' t 8 (x0 + 2)
+  live : σ'.live = σ1.live.erase (arg, 24)
   own : ∀ q, σ'.own q → σ1.own q ∨ (d1.get? q).isNone ∨ InRange arg 24 q
+  hole : ∀ q, InHole q → (d1.get? q).isNone → (d'.get? q).isNone
   scratch : ∀ q, InRange (scratchCell tb off) scratchCellBytes q → d'.get? q = d1.get? q ∧ ¬ σ'.own q
-  same : SameOutside d1 d' fun q ↦ σ1.own q ∨ (d1.get? q).isNone ∨ ThreadMem tb off sp n q ∨ InRange arg 24 q ∨
-    InRange t 8 q ∨ InRange e 12 q ∨ InRange (addrOf dtorsKeyLabel) 8 q
+  same : SameOutside d1 d' fun q ↦ σ1.own q ∨ (d1.get? q).isNone ∨ InWords (started tb) q ∨
+    InRange (sp - BitVec.ofNat 64 n) (n + 8) q ∨ InRange arg 24 q ∨ InRange t 8 q ∨ InRange e 12 q ∨
+    InRange (addrOf dtorsKeyLabel) 8 q
 
 /-- `RanAt`, for the places of a worker. -/
-abbrev Ran [Kraken.Labels] (rt : Runtime) (n off : Nat) (tb sp arg : BitVec 64) (σ1 : RtState) (d1 : DataMem)
+abbrev Ran [Kraken.Labels] (rt : Runtime) (x0 n off : Nat) (tb sp arg : BitVec 64) (σ1 : RtState) (d1 : DataMem)
     (σ' : RtState) (d' : DataMem) : Prop :=
-  RanAt rt (tOf arg d1) (numOf arg d1) (entryOf arg d1) n off tb sp arg σ1 d1 σ' d'
+  RanAt rt x0 (tOf arg d1) (numOf arg d1) (entryOf arg d1) n off tb sp arg σ1 d1 σ' d'
 
 /-- The pinned functions that a worker's start runs, each at its place in the program. -/
 structure Code [Host] (k kl ks kh kr kd kv km ki kc : Nat) : Prop where
-  start : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k
-  lazy : Placed ProverX64V3Clmul.Runtime.LazyKeyInit.code kl
-  shim : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks
-  hooks : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh
-  register : Placed ProverX64V3Clmul.Runtime.Register.code kr
-  drop : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd
-  slice : Placed ProverX64V3Clmul.Runtime.DropHookSlice.code kv
-  main : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code km
-  init : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki
-  handle : Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc
+  start : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.ThreadStart.code k
+  lazy : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.LazyKeyInit.code kl
+  shim : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks
+  hooks : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh
+  register : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr
+  drop : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd
+  slice : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DropHookSlice.code kv
+  main : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code km
+  init : NativeRustcX64.Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki
+  handle : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.OnceThreadHandle.code kc
 
 end
 
@@ -159,7 +172,7 @@ end
 
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {I : OneThread Nat → OneThread Nat → Prop}
-  {n off B T k kl ks kh kr kd kv km ki kc : Nat} {tb sp arg : BitVec 64} {σ1 : RtState} {m : MachineData}
+  {n off B k kl ks kh kr kd kv km ki kc : Nat} {tb sp arg : BitVec 64} {σ1 : RtState} {m : MachineData}
   {End : OneThread Nat → Prop} {H : Hand Nat} {t cl pool num arr e np : BitVec 64} {nl nT : Nat}
 
 /-- The bytes the thread starts with. -/
@@ -167,7 +180,7 @@ abbrev first [Kraken.Labels] (H : Hand Nat) (n off : Nat) (tb sp q : BitVec 64) 
   ThreadMem tb off sp n q ∨ H.own q
 
 /-- **The setting of a start**, whether the others run or not. -/
-theorem ready_setting (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
+theorem ready_setting (hpre : ∀ σ, rt.pre σ) (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
     (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
     (hI : ∀ c c', RtAt rt c.rt c.st.data.dmem → I c c' → Others rt Pk H c c') :
     Setting rt Pk H I (first H n off tb sp) where
@@ -179,50 +192,51 @@ theorem ready_setting (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
   slot := hF.slotOff
   guar _ _ h := hP.shares.guar_same fun i hi ↦ h _ (hP.shares.dtors i hi)
   dtors := hP.shares.dtors
+  pre := hpre
 
 /-- **The first cut.** -/
 theorem ready_ok {pc : Int64} (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
-    (hE : ThreadEntry rt T n off tb sp arg σ1 m)
+    (hE : ThreadEntry rt n off tb sp arg σ1 m)
     (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem) :
     Ok rt Pk H I (first H n off tb sp) σ1 m.dmem (first H n off tb sp)
-      (Know m.dmem t 1 none) ⟨⟨m, pc⟩, σ1, first H n off tb sp, 1, fun _ ↦ False, fun _ ↦ False⟩ := by
+      (Know m.dmem H.x0 t 1 none) ⟨⟨m, pc⟩, σ1, first H n off tb sp, H.x0, fun _ ↦ False, fun _ ↦ False⟩ := by
   obtain ⟨-, -, -, -, hdf, -, -, -, -, hmem, hrt⟩ := hE
   have ho : ∀ q, H.own q ∨ H.ro q ∨ H.atom q →
       (m.dmem.get? q).isSome ∧ ¬ σ1.own q := fun q hq ↦ ⟨(hF.mem q hq).1, (hF.mem q hq).2.1⟩
   refine ⟨fun _ h ↦ h, fun _ ↦ .rfl, hrt, fun q hq ↦ ?_, fun _ _ ↦ rfl, ⟨Nat.le_refl _, hF.count,
-      Nat.le_refl _, fun i hi ↦ ?_,
+      ⟨Nat.le_refl _, hP.x0⟩, fun i hi ↦ ?_,
       nofun, fun _ _ h ↦ h⟩,
-    hdf, fun _ ↦ ⟨hP.x0.symm, Since.refl⟩, fun _ h _ ↦ h, fun _ h ↦ h.elim, fun _ h ↦ h.elim⟩
+    hdf, fun _ ↦ ⟨rfl, Since.refl⟩, fun _ h _ ↦ h, fun _ h ↦ h.elim, fun _ h ↦ h.elim⟩
   · rcases hq with (hq | hq) | hq
     · exact hmem q hq
     · exact ho q (.inl hq)
     · exact ho q (.inr hq)
   · exact (ho _ (.inr (.inr ((hP.shares.atom _).mpr (.inr (inRange_at (noWrap_aligned hF.align.2) hi)))))).1
 
-/-- **The start of a pool worker**: `thread_start`, the closure's shim, the body, up to the first wait. `T` is the stack
-that a library call takes. -/
+/-- **The start of a pool worker**: `thread_start`, the closure's shim, the body, up to the first wait. A library
+call takes the runtime's `budget` of the stack. -/
 theorem worker_run (hC : Code k kl ks kh kr kd kv km ki kc)
     (hP : Places H t cl pool num arr (Main.entryAt arr num) np nl nT arg m.dmem)
-    (hE : ThreadEntry rt T (80 + B) off tb sp arg σ1 m)
+    (hE : ThreadEntry rt (80 + B) off tb sp arg σ1 m)
     (hF : ReadyAt H t cl pool num arr (Main.entryAt arr num) np nl nT (80 + B) off tb sp arg σ1 m.dmem)
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
-    (hT : 344 + T ≤ B) (hB : 472 ≤ B)
+    (hT : 344 + rt.budget ≤ B) (hB : 472 ≤ B)
     (hs : Setting rt Pk H I (first H (80 + B) off tb sp))
     (cont : ∀ w c', Ok rt Pk H I (first H (80 + B) off tb sp) σ1 m.dmem
-        (fun q ↦ first H (80 + B) off tb sp q ∧ ¬ InRange arg 24 q) (Know m.dmem t 2 (some w)) c' →
+        (fun q ↦ first H (80 + B) off tb sp q ∧ ¬ InRange arg 24 q) (Know m.dmem H.x0 t 2 (some w)) c' →
       AtomicAt Host.exe [H.wait] c'.st →
       WordAt c'.st.data.dmem (tb + addrOf workerIdDtpoffLabel) 8 num.toNat →
       WordAt c'.st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 1 →
       WordAt c'.st.data.dmem (tb + addrOf currentDtpoffLabel) 8 (t + 16#64).toNat →
       WordAt c'.st.data.dmem (Main.entryAt arr num) 8 t.toNat →
       WordAt c'.st.data.dmem ((Main.entryAt arr num) + 8#64) 4 0 →
-      (∀ i < scratchCellBytes, c'.st.data.dmem.get? (scratchCell tb off + BitVec.ofNat 64 i) =
-        m.dmem.get? (scratchCell tb off + BitVec.ofNat 64 i)) →
+      (∀ r ∈ idle tb off, ∀ i < r.2, c'.st.data.dmem.get? (r.1 + BitVec.ofNat 64 i) =
+        m.dmem.get? (r.1 + BitVec.ofNat 64 i)) →
       (∃ m0, Stk (fun q ↦ first H (80 + B) off tb sp q ∧ ¬ InRange arg 24 q) m0 (128 + (B - 304)) ∧
         Main.AtLoop km m0 tb pool num m.dmem c'.st) →
-      Runs rt Pk T tb H I (Counted t) End c') :
-    Runs rt Pk T tb H I (Counted t) End
-      ⟨⟨m, Host.addrOf (k + 0)⟩, σ1, first H (80 + B) off tb sp, 1, fun _ ↦ False, fun _ ↦ False⟩ := by
+      Runs rt Pk tb H I (Counted t) End c') :
+    Runs rt Pk tb H I (Counted t) End
+      ⟨⟨m, Host.addrOf (k + 0)⟩, σ1, first H (80 + B) off tb sp, H.x0, fun _ ↦ False, fun _ ↦ False⟩ := by
   have h0 := ready_ok (rt := rt) (Pk := Pk) (I := I) (pc := Host.addrOf (k + 0)) hP hE hF
   obtain ⟨-, hdi, hsp, hal, -, hle, htop, hI0, hoff, -, hrt⟩ := hE
   obtain ⟨hcell, hpw, zcur, zid, zhk, ohk, -, -, -⟩ := hI0
@@ -283,7 +297,7 @@ theorem worker_run (hC : Code k kl ks kh kr kd kv km ki kc)
   have mhk : (spawnHooksCell tb, 16) ∈ tlsCells tb off := by simp [tlsCells]
   have mwid : (tb + addrOf workerIdDtpoffLabel, 8) ∈ tlsCells tb off := by simp [tlsCells]
   have mitk : (tb + addrOf inTaskDtpoffLabel, 1) ∈ tlsCells tb off := by simp [tlsCells]
-  have mscr : (scratchCell tb off, scratchCellBytes) ∈ tlsCells tb off := by simp [tlsCells]
+  have midle : ∀ r ∈ idle tb off, r ∈ tlsCells tb off := fun _ hr ↦ List.mem_append_right (started tb) hr
   obtain ⟨p1, hpw⟩ := List.pairwise_cons.mp hpw
   obtain ⟨p2, hpw⟩ := List.pairwise_cons.mp hpw
   obtain ⟨p3, hpw⟩ := List.pairwise_cons.mp hpw
@@ -464,7 +478,7 @@ theorem worker_run (hC : Code k kl ks kh kr kd kv km ki kc)
     Or.symm (apart_of_off (by decide) h0 nwe (hcell r hr).2 fun i hi ↦ oC r hr _ (oE i hi))
   have rH := hrt' (addrOf handleVtableLabel, 40) (by simp [startTables])
   have nwh := nwt (addrOf handleVtableLabel, 40) (by simp [startTables])
-  refine Main.main_run (B := B - 304) (t := t) (K' := Know m.dmem t 2 (some w)) hs hS.stable
+  refine Main.main_run (B := B - 304) (t := t) (K' := Know m.dmem H.x0 t 2 (some w)) hs hS.stable
     hS.stable h4 hC.main hC.init hC.handle (by omega) (by omega) (hk4.mono (by omega))
     (mkR c4.st.data _ _ _ (sub4 _ (by omega)) (fun r hr ↦ ?_) ?_ fun r hr ↦ ?_)
     (hpc4.trans (hC.main.label (j := 0) rfl)) hdi4 hsi4 tw1 tw2 (hF.tls _ (by simp))
@@ -481,7 +495,7 @@ theorem worker_run (hC : Code k kl ks kh kr kd kv km ki kc)
     (fun x d hx ↦ ⟨_, hx.count, by have := hx.le; omega⟩)
     (fun x d d' n hx hw hw' hso ↦ ?_) (hS.guar_count hF.atom_apart (noWrap_aligned hF.align.1) nwd)
     fun c5 h5 hat wid5 itk5 cur5 ent5 once5 same5 loop5 ↦ cont w c5 h5 (hP.wait ▸ hat) wid5 itk5 cur5
-      ent5 once5 (fun i hi ↦ ?_) ⟨c4.st.data, hk4.mono (by omega), loop5⟩
+      ent5 once5 (fun r hr i hi ↦ ?_) ⟨c4.st.data, hk4.mono (by omega), loop5⟩
   · simp only [Main.own, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
     · exact .inl ⟨mwid, Nat.succ_pos 7⟩
@@ -508,21 +522,26 @@ theorem worker_run (hC : Code k kl ks kh kr kd kv km ki kc)
   · have hn : n = x + 1 := hw.2.symm.trans hx.count.2
     subst hn
     exact hx.count_put (by decide) hF.atom_apart (noWrap_aligned hF.align.1) nwd hw' hso
-  · -- `SCRATCH`.
-    refine (same5 _ ⟨.inl (cM _ mscr i hi), cA _ mscr i hi⟩
-      (fun h' ↦ cS _ mscr i hi (sub4 _ (by omega) _ (Start.scr_ret (by omega) (by omega) h'))) ?_).trans
-      ((keep4 _ (.inl ⟨mscr, p3 _ (by simp)⟩) i hi).trans
-        (keep3 _ (.inl ⟨mscr, p1 _ (by simp), p2 _ (by simp)⟩) i hi))
+  · -- The cells that a start does not write.
+    have mr := midle r hr
+    have q1 : Apart (Start.curC tb) 8 r.1 r.2 := p1 r (List.mem_append_right [_, _, _, _] hr)
+    have q2 : Apart (Start.idC tb) 8 r.1 r.2 := p2 r (List.mem_append_right [_, _, _] hr)
+    have q3 : Apart (spawnHooksCell tb) 16 r.1 r.2 := p3 r (List.mem_append_right [_, _] hr)
+    have q4 : Apart (tb + addrOf workerIdDtpoffLabel) 8 r.1 r.2 := p4 r (List.mem_append_right [_] hr)
+    have q5 : Apart (tb + addrOf inTaskDtpoffLabel) 1 r.1 r.2 := p5 r hr
+    refine (same5 _ ⟨.inl (cM _ mr i hi), cA _ mr i hi⟩
+      (fun h' ↦ cS _ mr i hi (sub4 _ (by omega) _ (Start.scr_ret (by omega) (by omega) h'))) ?_).trans
+      ((keep4 _ (.inl ⟨mr, q3⟩) i hi).trans (keep3 _ (.inl ⟨mr, q1, q2⟩) i hi))
     rintro ⟨x, hx, hq⟩
     simp only [Main.own, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl
-    · exact not_in (hcell _ mscr).2 (hcell _ mwid).2 (Or.symm (p4 _ (by simp))) hi hq
-    · exact not_in (hcell _ mscr).2 (hcell _ mitk).2 (Or.symm (p5 _ (by simp))) hi hq
-    · exact not_in (hcell _ mscr).2 (hcell _ mcur).2 (Or.symm (p1 _ (by simp))) hi hq
-    · exact oC _ mscr _ (by
+    · exact not_in (hcell _ mr).2 (hcell _ mwid).2 (Or.symm q4) hi hq
+    · exact not_in (hcell _ mr).2 (hcell _ mitk).2 (Or.symm q5) hi hq
+    · exact not_in (hcell _ mr).2 (hcell _ mcur).2 (Or.symm q1) hi hq
+    · exact oC _ mr _ (by
         rw [hP.own]
         exact ⟨(Main.entryAt arr num, 12), List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩)
-        (inRange_at (hcell _ mscr).2 hi)
+        (inRange_at (hcell _ mr).2 hi)
 
 /-- No other thread runs: that is one way for them to run. -/
 theorem others_alone (hP : Places H t cl pool num arr e np nl nT arg m.dmem) {c c' : OneThread Nat}
@@ -534,79 +553,72 @@ theorem others_alone (hP : Places H t cl pool num arr e np nl nT arg m.dmem) {c 
 
 /-- **What the start did**, when no other thread ran. -/
 theorem ran_of (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
-    (hE : ThreadEntry rt T n off tb sp arg σ1 m) (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
+    (hE : ThreadEntry rt n off tb sp arg σ1 m) (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
     {key : Option (BitVec 64)} {c : OneThread Nat}
     (h : Ok rt Pk H Alone (first H n off tb sp) σ1 m.dmem (fun q ↦ first H n off tb sp q ∧ ¬ InRange arg 24 q)
-      (Know m.dmem t 2 key) c)
+      (Know m.dmem H.x0 t 2 key) c)
     (wid : WordAt c.st.data.dmem (tb + addrOf workerIdDtpoffLabel) 8 num.toNat)
     (itk : WordAt c.st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 1) (ent : WordAt c.st.data.dmem e 8 t.toNat)
     (once : WordAt c.st.data.dmem (e + 8#64) 4 0)
-    (scr : ∀ i < scratchCellBytes, c.st.data.dmem.get? (scratchCell tb off + BitVec.ofNat 64 i) =
-      m.dmem.get? (scratchCell tb off + BitVec.ofNat 64 i)) :
-    RanAt rt t num e n off tb sp arg σ1 m.dmem c.rt c.st.data.dmem := by
+    (scr : ∀ r ∈ idle tb off, ∀ i < r.2, c.st.data.dmem.get? (r.1 + BitVec.ofNat 64 i) =
+      m.dmem.get? (r.1 + BitVec.ofNat 64 i)) :
+    RanAt rt H.x0 t num e n off tb sp arg σ1 m.dmem c.rt c.st.data.dmem := by
   obtain ⟨hx, hsince⟩ := h.solo fun _ _ h ↦ h
   have hrt := hE.2.2.2.2.2.2.2.2.2.2
   have hcell := hE.2.2.2.2.2.2.2.1.1
-  have naw := (hrt.2.1.2.2 (arg, 24) hF.live).2.1
   -- What the thread gave back is in the start block.
   have back : ∀ q, first H n off tb sp q ∧
       ¬ (first H n off tb sp q ∧ ¬ InRange arg 24 q) → InRange arg 24 q := fun q hq ↦
     Classical.byContradiction fun h' ↦ hq.2 ⟨hq.1, h'⟩
-  refine ⟨h.rt, hsince.kept, ⟨ent, once⟩, ⟨wid, itk⟩, ?_, fun b hb hne ↦ ?_,
-    fun q hq ↦ (hsince.own q hq).imp id (.imp id (back q)),
-    fun q hq ↦ ?_, fun q hq ↦ hsince.same q fun h' ↦ hq ?_⟩
+  have hblk : ∀ q, first H n off tb sp q ∧
+      ¬ (first H n off tb sp q ∧ ¬ InRange arg 24 q) ↔ InRange arg 24 q := fun q ↦
+    ⟨back q, fun hq ↦ ⟨.inr (by rw [hP.own]; exact ⟨(arg, 24), List.mem_cons_self .., hq⟩), fun h' ↦ h'.2 hq⟩⟩
+  refine ⟨h.rt, hsince.thrs, hsince.kept, ⟨ent, once⟩, ⟨wid, itk⟩, ?_, hsince.freed.one hblk hF.live (fun b hb ↦ ?_)
+    hrt.2.1.2.1, fun q hq ↦ (hsince.own q hq).imp id (.imp id (back q)), hsince.hole, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · have := h.know.count
-    rw [hx, hP.x0] at this
+    rw [hx] at this
     exact this
-  · refine (hsince.live b hb).resolve_right fun h' ↦ ?_
-    obtain ⟨-, nwb, -, -, h0, -⟩ := hrt.2.1.2.2 b hb
-    have hap : Apart b.1 b.2 arg 24 := by
-      have hp : (b :: [(arg, 24)]).Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2 ∨ x = y := by
-        refine List.pairwise_cons.mpr ⟨fun x hx ↦ ?_, List.pairwise_singleton _ _⟩
-        obtain rfl := List.mem_singleton.mp hx
-        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb
-        obtain ⟨j, hj, he⟩ := List.getElem_of_mem hF.live
-        have hd := List.pairwise_iff_getElem.mp hrt.2.1.2.1
-        rw [← he]
-        rcases Nat.lt_trichotomy i j with h1 | h1 | h1
-        · exact .inl (hd i j hi hj h1)
-        · subst h1
-          exact .inr rfl
-        · exact .inl (Or.symm (hd j i hj hi h1))
-      exact ((List.pairwise_cons.mp hp).1 _ (List.mem_singleton_self _)).resolve_right hne
-    have hin := inRange_at nwb h0
-    exact not_inRange_of_apart nwb naw hap hin (back _ (h' _ hin))
+  · obtain ⟨-, h1, -, -, h2, -⟩ := hrt.2.1.2.2 b hb
+    exact ⟨h1, h2⟩
   · obtain ⟨i, hi, rfl⟩ := inRange_off hq
     have ms : (scratchCell tb off, scratchCellBytes) ∈ tlsCells tb off := by simp [tlsCells]
     have hM : ThreadMem tb off sp n (scratchCell tb off + BitVec.ofNat 64 i) := .inl ⟨_, ms, hq⟩
-    exact ⟨scr i hi, (h.mem _ (.inl ⟨.inl hM, fun h' ↦
+    exact ⟨scr _ (List.mem_cons_self ..) i hi, (h.mem _ (.inl ⟨.inl hM, fun h' ↦
       (hF.mem _ (.inl (by rw [hP.own]; exact ⟨(arg, 24), List.mem_cons_self .., h'⟩))).2.2 hM⟩)).2⟩
-  · rcases h' with h' | h' | (h' | h') | h'
+  · by_cases hc : InWords (idle tb off) q
+    · obtain ⟨r, hr, hq'⟩ := hc
+      obtain ⟨i, hi, rfl⟩ := inRange_off hq'
+      exact scr r hr i hi
+    refine hsince.same q fun h' ↦ hq ?_
+    rcases h' with h' | h' | ((⟨r, hr, h'⟩ | h') | h') | h'
     · exact .inl h'
     · exact .inr (.inl h')
-    · exact .inr (.inr (.inl h'))
+    · rcases List.mem_append.mp (show r ∈ started tb ++ idle tb off from hr) with hr | hr
+      · exact .inr (.inr (.inl ⟨r, hr, h'⟩))
+      · exact absurd ⟨r, hr, h'⟩ hc
+    · exact .inr (.inr (.inr (.inl h')))
     · rw [hP.own] at h'
       obtain ⟨r, hr, h'⟩ := h'
       rcases List.mem_cons.mp hr with rfl | hr
-      · exact .inr (.inr (.inr (.inl h')))
-      · obtain rfl := List.mem_singleton.mp hr
-        exact .inr (.inr (.inr (.inr (.inr (.inl h')))))
-    · rcases (hP.shares.atom q).mp h' with h' | h'
       · exact .inr (.inr (.inr (.inr (.inl h'))))
-      · exact .inr (.inr (.inr (.inr (.inr (.inr h')))))
+      · obtain rfl := List.mem_singleton.mp hr
+        exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h'))))))
+    · rcases (hP.shares.atom q).mp h' with h' | h'
+      · exact .inr (.inr (.inr (.inr (.inr (.inl h')))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h'))))))
 
 /-- **What the start did, however the others ran.** -/
 theorem did_of (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
     (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem) (naw : NoWrap arg 24) {w : BitVec 64}
     {c : OneThread Nat}
     (h : Ok rt Pk H I (first H n off tb sp) σ1 m.dmem (fun q ↦ first H n off tb sp q ∧ ¬ InRange arg 24 q)
-      (Know m.dmem t 2 (some w)) c)
+      (Know m.dmem H.x0 t 2 (some w)) c)
     (wid : WordAt c.st.data.dmem (tb + addrOf workerIdDtpoffLabel) 8 num.toNat)
     (itk : WordAt c.st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 1)
     (cur : WordAt c.st.data.dmem (tb + addrOf currentDtpoffLabel) 8 (t + 16#64).toNat)
     (ent : WordAt c.st.data.dmem e 8 t.toNat) (once : WordAt c.st.data.dmem (e + 8#64) 4 0)
-    (scr : ∀ i < scratchCellBytes, c.st.data.dmem.get? (scratchCell tb off + BitVec.ofNat 64 i) =
-      m.dmem.get? (scratchCell tb off + BitVec.ofNat 64 i)) :
+    (scr : ∀ r ∈ idle tb off, ∀ i < r.2, c.st.data.dmem.get? (r.1 + BitVec.ofNat 64 i) =
+      m.dmem.get? (r.1 + BitVec.ofNat 64 i)) :
     WorkerDidAt H t num e n off tb sp arg m.dmem c := by
   have hown : ∀ q, H.own q ↔ InRange arg 24 q ∨ InRange e 12 q := fun q ↦ by
     rw [hP.own]
@@ -618,14 +630,14 @@ theorem did_of (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
     · exact .inr hq
   have thrA : ∀ q, ThreadMem tb off sp n q → ¬ InRange arg 24 q := fun q hq h' ↦
     (hF.mem q (.inl ((hown q).mpr (.inl h')))).2.2 hq
-  refine ⟨⟨ent, once⟩, ⟨cur, wid, itk⟩, fun q hq ↦ ?_, ⟨h.know.le, h.know.count⟩,
+  refine ⟨⟨ent, once⟩, ⟨cur, wid, itk⟩, fun q hq ↦ ?_, ⟨h.know.le.1, h.know.count⟩,
     ⟨⟨_, toNat_ne (h.know.key_word w rfl).1, (h.know.key_word w rfl).2⟩, h.know.since⟩, h.ro, fun q ↦ ?_,
     fun q hq ↦ ?_⟩
   · have ms : (scratchCell tb off, scratchCellBytes) ∈ tlsCells tb off := by simp [tlsCells]
     have hM : ThreadMem tb off sp n q := .inl ⟨_, ms, hq⟩
     refine ⟨?_, (h.mem q (.inl ⟨.inl hM, thrA q hM⟩)).2⟩
     obtain ⟨i, hi, rfl⟩ := inRange_off hq
-    exact scr i hi
+    exact scr _ (List.mem_cons_self ..) i hi
   · rw [h.mine q]
     refine ⟨fun ⟨h1, h2⟩ ↦ h1.imp id fun h1 ↦ ((hown q).mp h1).resolve_left h2, fun h1 ↦ ?_⟩
     rcases h1 with h1 | h1
@@ -637,11 +649,11 @@ theorem did_of (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
     · exact .inr (.inr (.inr ((hP.shares.atom q).mp h1)))
 
 /-- **The hand's places are `workerHand`'s.** -/
-theorem hand_places {d : DataMem} (hF : Ready n off tb sp arg σ1 d) (hA : NoWrap arg 24) :
-    Places (workerHand arg d) (tOf arg d) (cloOf arg d) (poolOf arg d) (numOf arg d) (arrOf arg d) (entryOf arg d)
+theorem hand_places {x0 : Nat} (hx : x0 ≤ 1) {d : DataMem} (hF : Ready x0 n off tb sp arg σ1 d) (hA : NoWrap arg 24) :
+    Places (workerHand x0 arg d) (tOf arg d) (cloOf arg d) (poolOf arg d) (numOf arg d) (arrOf arg d) (entryOf arg d)
       (nameOf arg d) (wordOf d (tOf arg d + 32#64) 8) (wordOf d (poolOf arg d + 584#64) 8) arg d := by
-  have eO : (workerHand arg d).own = InWords [(arg, 24), (entryOf arg d, 12)] := rfl
-  have eR : (workerHand arg d).ro = InWords ([(cloOf arg d, 64), (tOf arg d + 16#64, 24),
+  have eO : (workerHand x0 arg d).own = InWords [(arg, 24), (entryOf arg d, 12)] := rfl
+  have eR : (workerHand x0 arg d).ro = InWords ([(cloOf arg d, 64), (tOf arg d + 16#64, 24),
       (nameOf arg d, wordOf d (tOf arg d + 32#64) 8), (poolOf arg d + 576#64, 16)] ++ startTables) := rfl
   have own : ∀ i < 24, (d.get? (arg + BitVec.ofNat 64 i)).isSome := fun i hi ↦
     (hF.mem _ (.inl (by rw [eO]; exact ⟨(arg, 24), List.mem_cons_self .., inRange_at hA hi⟩))).1
@@ -665,7 +677,7 @@ theorem hand_places {d : DataMem} (hF : Ready n off tb sp arg σ1 d) (hA : NoWra
   have p584 : poolOf arg d + 576#64 + BitVec.ofNat 64 8 = poolOf arg d + 584#64 := by
     generalize poolOf arg d = p
     bv_omega
-  exact ⟨eO, eR, rfl, rfl, rfl, rfl, rfl, rfl, word_self fun i hi ↦ own i (Nat.lt_of_lt_of_le hi (by decide)),
+  exact ⟨eO, eR, rfl, hx, rfl, rfl, rfl, rfl, word_self fun i hi ↦ own i (Nat.lt_of_lt_of_le hi (by decide)),
     word_self (mapped_sub (o := 8) own (Nat.le_of_ble_eq_true rfl)),
     word_self (mapped_sub (o := 32) mC (Nat.le_of_ble_eq_true rfl)),
     word_self (mapped_sub (o := 40) mC (Nat.le_of_ble_eq_true rfl)),
@@ -675,47 +687,45 @@ theorem hand_places {d : DataMem} (hF : Ready n off tb sp arg σ1 d) (hA : NoWra
     wordAt_self (t32 ▸ mapped_sub (o := 16) mT (Nat.le_of_ble_eq_true rfl))⟩
 
 /-- `ThreadMeets`' two runs, for the hand by its places. -/
-theorem worker_both (hC : Code k kl ks kh kr kd kv km ki kc)
+theorem worker_both (hpre : ∀ σ, rt.pre σ) (hC : Code k kl ks kh kr kd kv km ki kc)
     (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
-    (hE : ThreadEntry rt T n off tb sp arg σ1 m) (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
+    (hE : ThreadEntry rt n off tb sp arg σ1 m) (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
-    ThreadRun rt Pk T tb H (Others rt Pk H) (WorkerDidAt H t num e n off tb sp arg m.dmem)
+    ThreadRun rt Pk tb H (Others rt Pk H) (WorkerDidAt H t num e n off tb sp arg m.dmem)
         ⟨⟨m, Host.addrOf (k + 0)⟩, σ1, first H n off tb sp, H.x0, fun _ ↦ False, fun _ ↦ False⟩ ∧
-      ThreadRun rt Pk T tb H Alone (fun c' ↦ RanAt rt t num e n off tb sp arg σ1 m.dmem c'.rt c'.st.data.dmem)
+      ThreadRun rt Pk tb H Alone (fun c' ↦ RanAt rt H.x0 t num e n off tb sp arg σ1 m.dmem c'.rt c'.st.data.dmem)
         ⟨⟨m, Host.addrOf (k + 0)⟩, σ1, first H n off tb sp, H.x0, fun _ ↦ False, fun _ ↦ False⟩ := by
-  have hT : 424 + T ≤ n := Nat.le_trans (Nat.add_comm _ _ ▸ Nat.le_max_left _ _) hE.1
+  have hT : 424 + rt.budget ≤ n := Nat.le_trans (Nat.add_comm _ _ ▸ Nat.le_max_left _ _) hE.1
   have hn : 552 ≤ n := Nat.le_trans (Nat.le_max_right _ _) hE.1
   have naw := (hE.2.2.2.2.2.2.2.2.2.2.2.1.2.2 (arg, 24) hF.live).2.1
   obtain ⟨B, rfl⟩ : ∃ B, n = 80 + B := ⟨n - 80, by omega⟩
   obtain rfl := hP.entry
-  rw [hP.x0]
   exact ⟨(worker_run (End := fun c ↦ AtomicAt Host.exe [H.wait] c.st ∧ c.st.data.df = false ∧
       WorkerDidAt H t num (Main.entryAt arr num) (80 + B) off tb sp arg m.dmem c) hC hP hE hF hnz (by omega) (by omega)
-      (ready_setting hP hF fun _ _ _ h ↦ h)
+      (ready_setting hpre hP hF fun _ _ _ h ↦ h)
       fun _ _ h hat wid itk cur ent once scr _ ↦
         .done _ ⟨hat, h.df, did_of hP hF naw h wid itk cur ent once scr⟩).run,
     (worker_run (End := fun c ↦ AtomicAt Host.exe [H.wait] c.st ∧ c.st.data.df = false ∧
-      RanAt rt t num (Main.entryAt arr num) (80 + B) off tb sp arg σ1 m.dmem c.rt c.st.data.dmem) hC hP hE hF hnz
+      RanAt rt H.x0 t num (Main.entryAt arr num) (80 + B) off tb sp arg σ1 m.dmem c.rt c.st.data.dmem) hC hP hE hF hnz
       (by omega) (by omega)
-      (ready_setting hP hF fun _ _ h hi ↦ others_alone hP h hi)
+      (ready_setting hpre hP hF fun _ _ h hi ↦ others_alone hP h hi)
       fun _ _ h hat wid itk _ ent once scr _ ↦ .done _ ⟨hat, h.df, ran_of hP hE hF h wid itk ent once scr⟩).run⟩
 
 /-- **WHAT THE CREATOR MAY SEE OF THE COUNT WHILE THE START RUNS**: at every cut on the way to the first wait, the
 others having run as the hand allows, the count of the worker's `Thread` is what they hold plus at least one of the
 worker's (`Counted`). `start_drop` draws the conclusion for the creator's own drop. -/
-theorem worker_counted (hC : Code k kl ks kh kr kd kv km ki kc)
+theorem worker_counted (hpre : ∀ σ, rt.pre σ) (hC : Code k kl ks kh kr kd kv km ki kc)
     (hP : Places H t cl pool num arr e np nl nT arg m.dmem)
-    (hE : ThreadEntry rt T n off tb sp arg σ1 m) (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
+    (hE : ThreadEntry rt n off tb sp arg σ1 m) (hF : ReadyAt H t cl pool num arr e np nl nT n off tb sp arg σ1 m.dmem)
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
-    Counted t H.x0 m.dmem ∧ Runs rt Pk T tb H (Others rt Pk H) (Counted t) (fun c ↦ AtomicAt Host.exe [H.wait] c.st)
+    Counted t H.x0 m.dmem ∧ Runs rt Pk tb H (Others rt Pk H) (Counted t) (fun c ↦ AtomicAt Host.exe [H.wait] c.st)
       ⟨⟨m, Host.addrOf (k + 0)⟩, σ1, first H n off tb sp, H.x0, fun _ ↦ False, fun _ ↦ False⟩ := by
-  have hT : 424 + T ≤ n := Nat.le_trans (Nat.add_comm _ _ ▸ Nat.le_max_left _ _) hE.1
+  have hT : 424 + rt.budget ≤ n := Nat.le_trans (Nat.add_comm _ _ ▸ Nat.le_max_left _ _) hE.1
   have hn : 552 ≤ n := Nat.le_trans (Nat.le_max_right _ _) hE.1
   obtain ⟨B, rfl⟩ : ∃ B, n = 80 + B := ⟨n - 80, by omega⟩
   obtain rfl := hP.entry
-  rw [hP.x0]
   exact ⟨⟨1, Nat.le_refl _, hF.count⟩, worker_run hC hP hE hF hnz (by omega) (by omega)
-    (ready_setting hP hF fun _ _ _ h ↦ h) fun _ _ _ hat _ _ _ _ _ _ _ ↦ .done _ hat⟩
+    (ready_setting hpre hP hF fun _ _ _ h ↦ h) fun _ _ _ hat _ _ _ _ _ _ _ ↦ .done _ hat⟩
 
 omit [Host] in
 /-- **The creator's drop never leaves `0`**: with its one reference counted (`x = 1`), the count is at least `2` before
@@ -726,15 +736,17 @@ theorem start_drop {d : DataMem} {v : Nat} (h : Counted t 1 d) (hw : WordAt d t 
   have := h.2.symm.trans hw.2
   omega
 
-/-- **A pool worker's start routine meets `WorkerDid`, however the others run, and `Ran`, when none runs.** `T` is the
-stack that a library call takes, `n` the thread's. The C library has `__cxa_thread_atexit_impl` (`hnz`). -/
-theorem worker_meets (hC : Code k kl ks kh kr kd kv km ki kc)
+/-- **A pool worker's start routine meets `WorkerDid`, however the others run, and `Ran`, when none runs.** `n` is the
+thread's stack, `x0` the creator's references to its `Thread`: one, or none once it dropped its handle. The C library
+has `__cxa_thread_atexit_impl` (`hnz`), and its calls may start from every state (`hpre`): `RuntimeFits` says so of the
+real one. -/
+theorem worker_meets {x0 : Nat} (hx : x0 ≤ 1) (hpre : ∀ σ, rt.pre σ) (hC : Code k kl ks kh kr kd kv km ki kc)
     (hnz : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
-    ThreadMeets rt Pk T n off (Kraken.label! ProverX64V3Clmul.Runtime.ThreadStart.entryLabel) Nat (Ready n off)
-      (fun _ _ arg _ d ↦ workerHand arg d) (WorkerDid n off) (Ran rt n off) := by
+    ThreadMeets rt Pk n off (Kraken.label! ProverX64V3Clmul.Runtime.ThreadStart.entryLabel) Nat (Ready x0 n off)
+      (fun _ _ arg _ d ↦ workerHand x0 arg d) (WorkerDid x0 n off) (Ran rt x0 n off) := by
   intro tb sp arg σ m hE hF
   rw [hC.start.label (j := 0) rfl]
-  exact worker_both hC (hand_places hF (hE.2.2.2.2.2.2.2.2.2.2.2.1.2.2 (arg, 24) hF.live).2.1) hE hF hnz
+  exact worker_both hpre hC (hand_places hx hF (hE.2.2.2.2.2.2.2.2.2.2.2.1.2.2 (arg, 24) hF.live).2.1) hE hF hnz
 
 end
 

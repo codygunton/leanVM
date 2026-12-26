@@ -135,7 +135,8 @@ theorem fr_own (hk : Stk M m0 (48 + B)) {i : Nat} (hi : i < 56) : M (fr m0 + Bit
   omega
 
 /-- The environment of a walk is well formed. -/
-theorem env_wf (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M m0 (48 + B)) (hi : Img H.ro d1)
+theorem env_wf (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M m0 (48 + rt.budget))
+    (hi : Img H.ro d1)
     {ret : BitVec 64} : (envAt m0 c.st.data ret).WFRo := by
   have h2 := hk.top
   have hf := fr_toNat hk
@@ -192,17 +193,18 @@ theorem fr_off (hk : Stk M m0 (48 + B)) {i j : Nat} (hi : i < 56) (hj : i ≤ j)
   omega
 
 /-- **A walk in the body**: to each leaf, with the state in the body there. -/
-theorem body_walk (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hp : Placed code k) (hk : Stk M m0 (48 + B))
+theorem body_walk (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hp : NativeRustcX64.Placed code k)
+    (hk : Stk M m0 (48 + rt.budget))
     (hi : Img H.ro d1) (h : Ok rt Pk H I M0 σ1 d1 M K c) {i j o : Nat} {cs : List Nat} {lv : List Leaf}
     {regs : List (Reg64 × Sym)} (hw : run code jumpTargets cs i (st regs) = some lv) (hlv : leavesOk j lv = true)
     (hr : AllOf (fun p ↦ c.st.data.regs.get64 p.1 =
       p.2.eval (envAt m0 c.st.data (Host.addrOf (k + j)).toBitVec)) regs)
-    (hpc : c.st.pc = Host.addrOf (k + i)) (hM : i ≠ 0 → Mid M B m0 o c.st.data)
+    (hpc : c.st.pc = Host.addrOf (k + i)) (hM : i ≠ 0 → Mid M rt.budget m0 o c.st.data)
     (cont : ∀ lf ∈ lv, ∀ s, lf.Holds (envAt m0 c.st.data (Host.addrOf (k + j)).toBitVec) k s →
       SameOutside c.st.data.dmem s.data.dmem (Written (envAt m0 c.st.data (Host.addrOf (k + j)).toBitVec) lf.S) →
       ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → c'.keys = c.keys →
-      (∀ o', midOk o' lf.S = true → i ≠ 0 → Mid M B m0 o' c'.st.data) → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+      (∀ o', midOk o' lf.S = true → i ≠ 0 → Mid M rt.budget m0 o' c'.st.data) → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hf := fr_toNat hk
   have h1 := hk.le
   have h2 := hk.top
@@ -266,10 +268,10 @@ theorem body_walk (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hp : Placed c
       omega
 
 /-- **After a library call** from the body, which wrote at most the locals below `32`: RSP is `8` above. -/
-theorem Mid.lib (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M m0 (48 + B)) (hM : Mid M B m0 0 c.st.data)
+theorem Mid.lib (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M m0 (48 + rt.budget)) (hM : Mid M rt.budget m0 0 c.st.data)
     {W : BitVec 64 → Prop} {Q : MachineData → MachineData → Prop} {s : MachineState} {c' : OneThread X}
     (hW : ∀ q, W q → (fr m0).toNat ≤ q.toNat ∧ q.toNat < (fr m0).toNat + 32)
-    (hr : RetOf (LibPost rt B c.rt W Q) c.st.data s) (ha : After M s c') : Mid M B m0 8 c'.st.data := by
+    (hr : RetOf (LibPost rt rt.budget c.rt W Q) c.st.data s) (ha : After M s c') : Mid M rt.budget m0 8 c'.st.data := by
   have h1 := hk.le
   have h2 := hk.top
   have hf := fr_toNat hk
@@ -277,7 +279,8 @@ theorem Mid.lib (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M m0 (48 + B)) (hM 
     obtain ⟨-, -, ⟨σ', hp, -⟩, -⟩ := hr
     rw [ha.regs]
     exact hp.1.1 r hr'
-  have hsc : ∀ q, scratch c.st.data B q → scratch m0 (48 + B) q ∧ q.toNat < (fr m0).toNat := fun q hq ↦ by
+  have hsc : ∀ q, scratch c.st.data rt.budget q → scratch m0 (48 + rt.budget) q ∧ q.toNat < (fr m0).toNat := fun q hq
+      ↦ by
     have hr' : (rspOf c.st.data).toNat = (fr m0).toNat := by
       rw [hM.rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     rw [scratch_iff (by omega)] at hq
@@ -312,37 +315,37 @@ theorem Mid.lib (h : Ok rt Pk H I M0 σ1 d1 M K c) (hk : Stk M m0 (48 + B)) (hM 
     omega
 
 /-- **A pthread call from the body**: at a leaf that calls `l`, with `B` bytes of the thread's stack. -/
-theorem body_pthread (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M m0 (48 + B))
-    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M B m0 0 c.st.data) {W : BitVec 64 → Prop}
+theorem body_pthread (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M m0 (48 + rt.budget))
+    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M rt.budget m0 0 c.st.data) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → (fr m0).toNat ≤ q.toNat ∧ q.toNat < (fr m0).toNat + 32)
     {Ret : RtState → RtState → MachineData → MachineData → Prop} {ks : MachineState → Nat → Prop}
     (hax : ∀ σ' m', Ret c.rt σ' c.st.data m' → (reg m' .rax).setWidth 32 = 0)
     (hks : ∀ σ' s, Ret c.rt σ' c.st.data s.data → ∀ n, ks s n →
       Pk.Live σ' s.data.dmem n ∧ (c.keys n ∨ ¬ Pk.Live c.rt c.st.data.dmem n))
-    (hcall : ∀ post : MachineState → Prop, (∀ s, RetOf (CallPost rt B c.rt W Ret) c.st.data s → post s) →
-      RtPre rt B c.rt c.st.data →
-      (rspOf c.st.data).toNat % 16 = 8 → (∀ q, scratchRet c.st.data B q → M q) → (∀ q, W q → M q) →
-      PthreadCallIn rt Pk B (fun q ↦ M q ∨ H.ro q) M c.st post)
+    (hcall : ∀ post : MachineState → Prop, (∀ s, RetOf (CallPost rt rt.budget c.rt W Ret) c.st.data s → post s) →
+      RtPre rt rt.budget c.rt c.st.data →
+      (rspOf c.st.data).toNat % 16 = 8 → (∀ q, scratchRet c.st.data rt.budget q → M q) → (∀ q, W q → M q) →
+      PthreadCallIn rt Pk (fun q ↦ M q ∨ H.ro q) M c.st post)
     (cont : ∀ s c', After M s c' → c'.keys = ks s → (∃ σ', Ret c.rt σ' c.st.data s.data) →
-      Ok rt Pk H I M0 σ1 d1 M K c' → c'.st.pc = retOf c.st.data → Mid M B m0 8 c'.st.data →
+      Ok rt Pk H I M0 σ1 d1 M K c' → c'.st.pc = retOf c.st.data → Mid M rt.budget m0 8 c'.st.data →
       (reg c'.st.data .rax).setWidth 32 = 0 →
-      (∀ r, calleeSaved r = true → reg c'.st.data r = reg c.st.data r) → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+      (∀ r, calleeSaved r = true → reg c'.st.data r = reg c.st.data r) → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hf := fr_toNat hk
   have h1 := hk.le
   have h2 := hk.top
   have hrsp : rspOf c.st.data = rspOf m0 - BitVec.ofNat 64 48 := by
     rw [hM.rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-  obtain ⟨h3, h4, h5⟩ := hk.down hrsp (S := B) (by omega)
+  obtain ⟨h3, h4, h5⟩ := hk.down hrsp (S := rt.budget) (by omega)
   have hWM : ∀ q, W q → M q := fun q hq ↦ by
     have := hW q hq
     refine hk.own q ?_
     rw [scratchRet_iff h1 h2]
     omega
-  refine h.callK hs hK (S := B) (W := W) (Ret := Ret) (ks := ks)
+  refine h.callK hs hK (S := rt.budget) (W := W) (Ret := Ret) (ks := ks)
     (fun post hpost ↦ .inr (.inr (.inl (hcall post hpost (h.rtPre hs h3 h4 h5) ?_ h5 hWM))))
     (fun q hq ↦ hq.elim (fun hq ↦ h5 q ?_) (hWM q)) hks fun s c' hr0 hc' ha hky ↦
-    have hr : RetOf (LibPost rt B c.rt W fun _ m' ↦ (reg m' .rax).setWidth 32 = 0) c.st.data s :=
+    have hr : RetOf (LibPost rt rt.budget c.rt W fun _ m' ↦ (reg m' .rax).setWidth 32 = 0) c.st.data s :=
       ⟨hr0.1, hr0.2.1, hr0.2.2.lib fun σ' h' ↦ hax σ' _ h'⟩
     cont s c' ha hky (hr0.2.2.1.imp fun _ h' ↦ h'.2.2.2) hc' (ha.pc.trans hr.1) (hM.lib h hk hW hr ha) ?_ fun r hr' ↦ ?_
   · rw [hrsp, toNat_sub_of_le (by omega)]
@@ -410,8 +413,9 @@ theorem done_of (hM : Mid M B m0 8 c.st.data) {ret : BitVec 64} {cs : List (SBoo
     cases hw
 
 /-- A call leaf from the body, with the frame's word at RSP. -/
-theorem call_pc (hk : Stk M m0 (48 + B)) {K1 : X → DataMem → Prop} {s : MachineState} {c' : OneThread X}
-    (h' : Ok rt Pk H I M0 σ1 d1 M K1 c') (ha : After M s c') (hM : Mid M B m0 0 c'.st.data) {l : Label} {j : Nat}
+theorem call_pc (hk : Stk M m0 (48 + rt.budget)) {K1 : X → DataMem → Prop} {s : MachineState} {c' : OneThread X}
+    (h' : Ok rt Pk H I M0 σ1 d1 M K1 c') (ha : After M s c') (hM : Mid M rt.budget m0 0 c'.st.data) {l : Label}
+    {j : Nat}
     (hpc : s.pc = Kraken.label! l ∧ retOf s.data = Host.addrOf (k + j)) :
     c'.st.pc = Kraken.label! l ∧ retOf c'.st.data = Host.addrOf (k + j) := by
   refine ⟨ha.pc.trans hpc.1, (ret_after h' ha fun i hi ↦ ?_).trans hpc.2⟩
@@ -424,32 +428,34 @@ theorem call_pc (hk : Stk M m0 (48 + B)) {K1 : X → DataMem → Prop} {s : Mach
   exact fr_own hk (by omega)
 
 /-- `pthread_key_delete` from the body. -/
-theorem delete_step (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M m0 (48 + B))
-    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M B m0 0 c.st.data)
+theorem delete_step (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M m0 (48 + rt.budget))
+    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M rt.budget m0 0 c.st.data)
     (hpc : c.st.pc = Kraken.label! "pthread_key_delete") (hky : c.keys (keyArg c.st.data))
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → (∀ n, c.keys n → n ≠ keyArg c.st.data → c'.keys n) →
-      c'.st.pc = retOf c.st.data → Mid M B m0 8 c'.st.data →
+      c'.st.pc = retOf c.st.data → Mid M rt.budget m0 8 c'.st.data →
       (reg c'.st.data .rax).setWidth 32 = 0 →
-      (∀ r, calleeSaved r = true → reg c'.st.data r = reg c.st.data r) → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c :=
+      (∀ r, calleeSaved r = true → reg c'.st.data r = reg c.st.data r) → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   body_pthread hs hK hk h hM (W := fun _ ↦ False)
     (Ret := fun σ σ' m m' ↦ (reg m' .rax).setWidth 32 = 0 ∧ Pk.Keep (· = keyArg m) σ σ' m m')
     (ks := fun _ n ↦ c.keys n ∧ n ≠ keyArg c.st.data)
     (fun _ hq ↦ hq.elim) (fun _ _ hp ↦ hp.1) (fun _ _ hp n hn ↦ ⟨hp.2 n (h.keys n hn.1) hn.2, .inl hn.1⟩)
-    (fun _ hpost hpre hal hst _ ↦ .inr (.inr (.inr (.inl ⟨B, c.rt, Nat.le_refl _, hpc, hpre, h.df, hal, h.keys _ hky,
+    (fun _ hpost hpre hal hst _ ↦ .inr (.inr (.inr (.inl ⟨rt.budget, c.rt, Nat.le_refl _, hpc, hpre, h.df, hal,
+    h.keys _ hky,
       fun q hq ↦ ⟨.inl (hst q hq), hst q hq⟩, fun _ hq ↦ hq.elim, fun _ hq ↦ hq.elim, hpost⟩))))
     fun _ c' _ hk' _ hc' ↦ cont c' hc' fun _ h1 h2 ↦ by rw [hk']; exact ⟨h1, h2⟩
 
 /-- `pthread_key_create` from the body, its result at the frame's offset `o`. -/
-theorem create_step (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M m0 (48 + B))
-    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M B m0 0 c.st.data)
+theorem create_step (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M m0 (48 + rt.budget))
+    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M rt.budget m0 0 c.st.data)
     (hpc : c.st.pc = Kraken.label! "pthread_key_create") {o : Nat} (ho : 8 ≤ o) (ho' : o + 4 ≤ 32)
     (hrdi : reg c.st.data .rdi = fr m0 + BitVec.ofNat 64 o)
     (cont : ∀ c' n, Ok rt Pk H I M0 σ1 d1 M K c' → (∀ n', c.keys n' → c'.keys n') → c'.keys n → ¬ c.keys n →
-      WordAt c'.st.data.dmem (fr m0 + BitVec.ofNat 64 o) 4 n → c'.st.pc = retOf c.st.data → Mid M B m0 8 c'.st.data →
+      WordAt c'.st.data.dmem
+      (fr m0 + BitVec.ofNat 64 o) 4 n → c'.st.pc = retOf c.st.data → Mid M rt.budget m0 8 c'.st.data →
       (reg c'.st.data .rax).setWidth 32 = 0 →
-      (∀ r, calleeSaved r = true → reg c'.st.data r = reg c.st.data r) → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+      (∀ r, calleeSaved r = true → reg c'.st.data r = reg c.st.data r) → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hf := fr_toNat hk
   have h1 := hk.le
   have h2 := hk.top
@@ -474,7 +480,7 @@ theorem create_step (hs : Setting rt Pk H I M0) (hK : Stable H J K) (hk : Stk M 
       ∃ n, WordAt m'.dmem (reg m .rdi) 4 n ∧ Pk.Live σ' m'.dmem n ∧ ¬ Pk.Live σ m.dmem n)
     (ks := fun s n ↦ c.keys n ∨ WordAt s.data.dmem (reg c.st.data .rdi) 4 n) (fun q hq ↦ ?_) (fun _ _ hp ↦ hp.1)
     (fun _ s hp n hn ↦ hn.elim (fun hn ↦ ⟨hp.2.1 n (h.keys n hn) fun h' ↦ h', .inl hn⟩) fun hw ↦ ?_)
-    (fun _ hpost hpre hal hst hW ↦ .inr (.inr (.inr (.inr ⟨B, c.rt, Nat.le_refl _, hpc, hpre, h.df, hal,
+    (fun _ hpost hpre hal hst hW ↦ .inr (.inr (.inr (.inr ⟨rt.budget, c.rt, Nat.le_refl _, hpc, hpre, h.df, hal,
       ⟨fun i hi ↦ (h.mem _ (.inl (hown _ (inRange_at hnw hi)))).1, hnw, fun l hl i hi hq ↦
         hs.got _ (h.sub _ (hown _ hq)) l hl i hi (by simp [InRange]), fun q hq ↦
         ⟨(h.mem _ (.inl (hown _ hq))).2, fun hq' ↦ ?_⟩⟩,
@@ -502,14 +508,15 @@ theorem low_key {n : Nat} (h : n < 256 ^ 4) : ((BitVec.ofNat 64 n).setWidth 32).
 
 /-- **From the `lock cmpxchg`'s flags to the return**: RDI is the key if it was stored; if not, RAX is the other
 thread's, and the own key is deleted. -/
-theorem from31 (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M m0 (48 + B)) (hi : Img H.ro d1)
-    (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M B m0 8 c.st.data)
+theorem from31 (hs : Setting rt Pk H I M0) (hp : NativeRustcX64.Placed code k) (hk : Stk M m0 (48 + rt.budget))
+    (hi : Img H.ro d1)
+    (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M rt.budget m0 8 c.st.data)
     (hpc : c.st.pc = Host.addrOf (k + 31)) {v : BitVec 64}
     (hv : (c.st.data.status.zf = true ∧ reg c.st.data .rdi = v) ∨
       (c.st.data.status.zf = false ∧ reg c.st.data .rax = v))
     (hkx : c.st.data.status.zf = false → c.keys (keyArg c.st.data))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M B m0 v c'.st → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M rt.budget m0 v c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   refine body_walk hs hK hp hk hi h (j := 34) (o := 8) w31 (by decide +kernel) ⟨hM.rsp, hM.rbp, trivial⟩ hpc
     (fun _ ↦ hM) fun lf hlf s hh hso c' hc' ha hky hmid ↦ ?_
   rcases List.mem_cons.mp hlf with rfl | hlf
@@ -565,14 +572,15 @@ theorem key_sym : ∃ St Sf, cmpxchgAt code 30 keyS =
 
 /-- **The `lock cmpxchg`**, from directive `30` with the own key `x` in RDI: `DTORS` then holds `v`, the own key if the
 word was `0`, and else the word it had. -/
-theorem from30 (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M m0 (48 + B)) (hi : Img H.ro d1)
+theorem from30 (hs : Setting rt Pk H I M0) (hp : NativeRustcX64.Placed code k) (hk : Stk M m0 (48 + rt.budget))
+    (hi : Img H.ro d1)
     (hD : KeyWord H.atom) {K' : BitVec 64 → X → DataMem → Prop} (hKS : KeyStep H J K K')
-    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M B m0 8 c.st.data) (hpc : c.st.pc = Host.addrOf (k + 30))
+    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M rt.budget m0 8 c.st.data) (hpc : c.st.pc = Host.addrOf (k + 30))
     (hax : reg c.st.data .rax = 0#64) {x : BitVec 64} (hdi : reg c.st.data .rdi = x) (hx : x ≠ 0#64)
     (hkx : c.keys (x.setWidth 32).toNat)
-    (cont : ∀ v c', v ≠ 0#64 → Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Done M B m0 v c'.st →
-      Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+    (cont : ∀ v c', v ≠ 0#64 → Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Done M rt.budget m0 v c'.st →
+      Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have hnw : NoWrap (addrOf dtors) 8 := by
     have h1 := hD.align
     have h2 := (addrOf dtors).isLt
@@ -684,15 +692,16 @@ theorem from30 (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M m0 (
 /-! ## The function -/
 
 /-- **From the second `pthread_key_create`'s return**: the key `0` made first is deleted. -/
-theorem from18 (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M m0 (48 + B)) (hi : Img H.ro d1)
+theorem from18 (hs : Setting rt Pk H I M0) (hp : NativeRustcX64.Placed code k) (hk : Stk M m0 (48 + rt.budget))
+    (hi : Img H.ro d1)
     (hD : KeyWord H.atom) {K' : BitVec 64 → X → DataMem → Prop} (hKS : KeyStep H J K K')
-    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M B m0 8 c.st.data) (hpc : c.st.pc = Host.addrOf (k + 18))
+    (h : Ok rt Pk H I M0 σ1 d1 M K c) (hM : Mid M rt.budget m0 8 c.st.data) (hpc : c.st.pc = Host.addrOf (k + 18))
     (hax : (reg c.st.data .rax).setWidth 32 = 0)
     (h0 : c.keys 0) {n : Nat} (hn : c.keys n) (hn0 : n ≠ 0)
     (hw : WordAt c.st.data.dmem (fr m0 + BitVec.ofNat 64 20) 4 n)
-    (cont : ∀ v c', v ≠ 0#64 → Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Done M B m0 v c'.st →
-      Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+    (cont : ∀ v c', v ≠ 0#64 → Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Done M rt.budget m0 v c'.st →
+      Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   refine body_walk hs hKS.before hp hk hi h (j := 23) (o := 8) w18 (by decide +kernel) ⟨hM.rsp, hM.rbp, trivial⟩ hpc
     (fun _ ↦ hM) fun lf hlf s hh hso c1 h1 ha1 hky1 hmid ↦ ?_
   rcases List.mem_cons.mp hlf with rfl | hlf
@@ -742,11 +751,12 @@ theorem from18 (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M m0 (
 /-- **`lazy_init`**, called with `48 + B` bytes of the thread's stack: it returns the nonzero key `v` that `DTORS` holds
 from then on. If the first key is `0`, the second is not:
 the first one is still live when the second is made. -/
-theorem lazy_run (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M c.st.data (48 + B)) (hi : Img H.ro d1)
+theorem lazy_run (hs : Setting rt Pk H I M0) (hp : NativeRustcX64.Placed code k) (hk : Stk M c.st.data (48 + rt.budget))
+    (hi : Img H.ro d1)
     (hD : KeyWord H.atom) {K' : BitVec 64 → X → DataMem → Prop} (hKS : KeyStep H J K K')
     (h : Ok rt Pk H I M0 σ1 d1 M K c) (hpc : c.st.pc = Host.addrOf (k + 0))
-    (cont : ∀ v c', v ≠ 0#64 → Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Done M B c.st.data v c'.st →
-      Runs rt Pk B tb H I J Post c') : Runs rt Pk B tb H I J Post c := by
+    (cont : ∀ v c', v ≠ 0#64 → Ok rt Pk H I M0 σ1 d1 M (K' v) c' → Done M rt.budget c.st.data v c'.st →
+      Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c := by
   have hf := fr_toNat hk
   have hle := hk.le
   have htop := hk.top
@@ -773,7 +783,7 @@ theorem lazy_run (hs : Setting rt Pk H I M0) (hp : Placed code k) (hk : Stk M c.
       (Nat.lt_of_lt_of_eq (BitVec.isLt _) (by decide))) fun i hi' ↦ by
         rw [addr_add]
         exact fr_own hk (by omega)
-  have hM1 : Mid M B c.st.data 0 c1.st.data := by
+  have hM1 : Mid M rt.budget c.st.data 0 c1.st.data := by
     refine ⟨(hrg .rsp).trans (hh.1.regs .rsp (.ptr 0 0) rfl), (hrg .rbp).trans (hh.1.regs .rbp (.ptr 0 40) rfl),
       fun r hr ↦ (hrg r).trans ?_, pushed 32 .rbx (by decide) (by decide +kernel),
       pushed 40 .rbp (by decide) (by decide +kernel), ?_, fun q hq hq' ↦ (ha1.mem q hq).trans (hso q fun hw ↦ hq' ?_)⟩

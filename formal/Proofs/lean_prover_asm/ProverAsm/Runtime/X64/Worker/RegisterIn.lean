@@ -29,8 +29,8 @@ public section
 
 /-- An instruction within `Rd` and `Wr` is a step of the thread. -/
 theorem _root_.ProverAsm.Runtime.ThreadStep.of_acc [Kraken.Labels] {exe : Executable} {rt : Runtime}
-    {Pk : PthreadKeys} {B : Nat} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} (s : MachineState)
-    (P : MachineState → Prop) (h : step1Acc Rd Wr exe s P) : ThreadStep exe rt Pk B tb Rd Wr s P :=
+    {Pk : PthreadKeys} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} (s : MachineState)
+    (P : MachineState → Prop) (h : step1Acc Rd Wr exe s P) : ThreadStep exe rt Pk tb Rd Wr s P :=
   .inl (.inl (.inl (step1Acc_iff.mp h)))
 
 end
@@ -63,11 +63,12 @@ variable [Host] {k : Nat}
 /-- **`register` in a new thread's steps**: from its entry, for a stack of `S + 56` bytes within `Rd` and `Wr` and
 `__cxa_thread_atexit_impl`'s GOT slot within `Rd`, the thread returns as `RegisterPost` says. The host's own
 `__cxa_thread_atexit_impl` is not run: the call is one step of its contract. -/
-theorem register_thread (hp : Placed code k) {rt : Runtime} {Pk : PthreadKeys} {B S : Nat} (hB : B ≤ S)
-    {tb : BitVec 64} {σ : RtState} {m : MachineData} (hpre : RegisterPre rt S σ m) {Rd Wr : BitVec 64 → Prop}
+theorem register_thread (hp : NativeRustcX64.Placed code k) {rt : Runtime} {Pk : PthreadKeys} {S : Nat}
+    {tb : BitVec 64} {σ : RtState} (hB : rt.Takes S σ) {m : MachineData}
+    (hpre : RegisterPre rt S σ m) {Rd Wr : BitVec 64 → Prop}
     (hstk : ∀ q, scratchRet m (S + 56) q → Rd q ∧ Wr q)
     (hslot : ∀ i < 8, Rd (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 i)) :
-    Eventually (ThreadStep Host.exe rt Pk B tb Rd Wr) (RetOf (RegisterPost rt S σ) m)
+    Eventually (ThreadStep Host.exe rt Pk tb Rd Wr) (RetOf (RegisterPost rt S σ) m)
       ⟨m, Kraken.label! entryLabel⟩ := by
   obtain ⟨hrt, hdf, hgot, hnz⟩ := hpre
   rw [hp.label entry_at, entry_eq]
@@ -185,9 +186,9 @@ theorem register_thread (hp : Placed code k) {rt : Runtime} {Pk : PthreadKeys} {
     unfold InRange at hq ⊢
     bv_omega
   -- The library call, one step.
-  refine .step _ (RetOf (RegisterPost rt S σ) m) (.inr (.inl (.inr ⟨S, σ, hB, hpc2, hpre2,
+  refine .step _ (RetOf (RegisterPost rt S σ) m) (.inr (.inl (.inr (.inl ⟨S, σ, hB, hpc2, hpre2,
     (hm2.df.trans hm.df.symm).trans hdf, fun q hq ↦ hstk q (hsub q hq),
-    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩⟩))) fun _ h ↦ .done _ h
+    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩⟩)))) fun _ h ↦ .done _ h
   · rw [h1, hret]
   · rw [h2, hrsp2]
   · exact RtPost.of_frame hpost hsv (by omega) hrsp2 hso

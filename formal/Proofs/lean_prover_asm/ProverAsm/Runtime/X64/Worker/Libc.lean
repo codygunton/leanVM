@@ -28,7 +28,7 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K : X → DataMem → Prop} {c : OneThread X}
-  {T S : Nat} {tb : BitVec 64} {Post : OneThread X → Prop}
+  {S : Nat} {tb : BitVec 64} {Post : OneThread X → Prop}
 
 omit [Host] in
 /-- The stack's bytes below RSP. -/
@@ -41,15 +41,15 @@ theorem Stk.scr {m : MachineData} (hk : Stk M m S) {q : BitVec 64} (hq : scratch
   omega
 
 /-- **`pthread_setspecific`** of std's key. -/
-theorem Ok.setspecific (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hT : T ≤ S)
+theorem Ok.setspecific (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
+    (hT : rt.budget ≤ S)
     (hk : Stk M c.st.data S) (hpc : c.st.pc = Kraken.label! "pthread_setspecific") {v : BitVec 64}
     (hdi : reg c.st.data .rdi = v) (hv : v ≠ 0#64)
     (hw : ∀ x d, K x d → WordAt d (addrOf dtorsKeyLabel) 8 v.toNat)
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M S c.st.data c'.st → (reg c'.st.data .rax).setWidth 32 = 0 →
-      Runs rt Pk T tb H I J Post c') : Runs rt Pk T tb H I J Post c :=
+      Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c :=
   h.run hs hK hk (Q := fun _ m' ↦ (reg m' .rax).setWidth 32 = 0)
     (.step _ _ (.inr (.inr (.inl (.inr (.inr (.inl ⟨S, c.rt, hT, hpc, h.rtPre hs hk.le hk.top hk.own, h.df, hk.align,
-     
       .inr ⟨by rw [hdi]; exact hv, by rw [hdi]; exact hw _ _ h.know⟩, fun q hq ↦ ⟨.inl (hk.own q hq), hk.own q hq⟩,
       fun _ hq ↦ hq.elim, fun _ hq ↦ hq.elim, fun _ hs' ↦ hs'⟩)))))) fun _ hs' ↦ by
       obtain ⟨r1, r2, ⟨σ', h1, h2, h3, h4⟩, h5, h6⟩ := hs'
@@ -60,10 +60,10 @@ theorem Ok.setspecific (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok r
       exact hQ)
 
 /-- **`pthread_self`**. -/
-theorem Ok.pself (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hT : T ≤ S)
+theorem Ok.pself (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hT : rt.budget ≤ S)
     (hk : Stk M c.st.data S) (hpc : c.st.pc = Kraken.label! "pthread_self")
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M S c.st.data c'.st → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c :=
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M S c.st.data c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   h.run hs hK hk (Q := fun _ _ ↦ True)
     (.step _ _ (.inr (.inr (.inl (.inl ⟨S, c.rt, hT, hpc, h.rtPre hs hk.le hk.top hk.own, h.df, hk.align, trivial,
       fun q hq ↦ ⟨.inl (hk.own q hq), hk.own q hq⟩, fun _ hq ↦ hq.elim, fun _ hq ↦ hq.elim, fun _ hs' ↦ hs'⟩))))
@@ -73,12 +73,13 @@ theorem Ok.pself (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     fun _ c' _ hc' _ hb ↦ cont c' hc' hb
 
 /-- **`pthread_setname_np`**, the name in 16 of the thread's bytes at `a`, one of them zero. -/
-theorem Ok.setname (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hT : T ≤ S)
+theorem Ok.setname (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
+    (hT : rt.budget ≤ S)
     (hk : Stk M c.st.data S) (hpc : c.st.pc = Kraken.label! "pthread_setname_np") {a : BitVec 64}
     (hsi : reg c.st.data .rsi = a) (hnw : NoWrap a 16) (hown : ∀ i < 16, M (a + BitVec.ofNat 64 i))
     (hz : ∃ i < 16, c.st.data.dmem.get? (a + BitVec.ofNat 64 i) = some 0)
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M S c.st.data c'.st → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Back M S c.st.data c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   subst hsi
   refine h.run hs hK hk (Q := fun _ _ ↦ True)
     (.step _ _ (.inr (.inr (.inl (.inr (.inl ⟨S, c.rt, hT, hpc, h.rtPre hs hk.le hk.top hk.own, h.df, hk.align, ?_,
@@ -93,13 +94,14 @@ theorem Ok.setname (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk
 
 /-- **`memcpy`** of `n` read-only bytes at `b` to the thread's bytes at `a`. -/
 theorem Ok.memcpy (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
+    (hT : rt.budget ≤ S)
     (hk : Stk M c.st.data S) (hpc : c.st.pc = Kraken.label! "memcpy") {a b : BitVec 64} {n : Nat}
     (hdi : reg c.st.data .rdi = a)
     (hsi : reg c.st.data .rsi = b) (hdx : (reg c.st.data .rdx).toNat = n) (hn : 0 < n) (haw : NoWrap a n)
     (hbw : NoWrap b n) (hown : ∀ i < n, M (a + BitVec.ofNat 64 i))
     (hoff : ∀ i < n, ¬ scratchRet c.st.data S (a + BitVec.ofNat 64 i)) (hro : ∀ i < n, H.ro (b + BitVec.ofNat 64 i))
-    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M S [(a, n)] c.st.data c'.st → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+    (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → Done M S [(a, n)] c.st.data c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have h1 := hk.le
   have h2 := hk.top
   have hstk := (h.rtPre hs h1 h2 hk.own).1
@@ -121,7 +123,8 @@ theorem Ok.memcpy (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk 
     rw [scratchRet_iff h1 h2]
     omega
   refine h.cut hs hK (Q := RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) c.st.data)
-    (.step _ _ (.inl (.inl (.inr (.inl ⟨S, hpc, hpre, hstk, h.df, fun q hq ↦ ?_, fun q hq ↦ ?_, fun _ hs' ↦ hs'⟩))))
+    (.step _ _ (.inl (.inl (.inr (.inl (.inl ⟨S, hT, hpc, hpre, hstk, h.df, fun q hq ↦ ?_, fun q hq ↦ ?_,
+      fun _ hs' ↦ hs'⟩)))))
       fun s hs' ↦ .done _ (.inr ⟨⟨c.rt, ?_⟩, hs'⟩)) fun s c' ⟨r1, r2, hu, _⟩ hc' ha ↦ ?_
   · rw [hsi, hdx] at hq
     exact hq.elim (fun hq ↦ .inr (hbR q hq)) fun hq ↦ .inl (hk.own q hq)
@@ -144,13 +147,13 @@ theorem Ok.memcpy (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk 
       exact hsv.1 r hr
 
 /-- **`free`** of the thread's block of `n` bytes at `a`, live since the start: its bytes are no longer the thread's. -/
-theorem Ok.free (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hT : T ≤ S)
+theorem Ok.free (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) (hT : rt.budget ≤ S)
     (hk : Stk M c.st.data S) (hpc : c.st.pc = Kraken.label! "free") {a : BitVec 64} {n : Nat}
     (hdi : reg c.st.data .rdi = a) (ha0 : a ≠ 0#64) (hn : 0 < n) (haw : NoWrap a n) (hlive : (a, n) ∈ σ1.live)
     (hown : ∀ i < n, M (a + BitVec.ofNat 64 i))
     (cont : ∀ c', Ok rt Pk H I M0 σ1 d1 (fun q ↦ M q ∧ ¬ InRange a n q) K c' →
-      Done (fun q ↦ M q ∧ ¬ InRange a n q) S [] c.st.data c'.st → Runs rt Pk T tb H I J Post c') :
-    Runs rt Pk T tb H I J Post c := by
+      Done (fun q ↦ M q ∧ ¬ InRange a n q) S [] c.st.data c'.st → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   have haM : ∀ q, InRange a n q → M q := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := inRange_off hq
     exact hown i hi
@@ -159,8 +162,9 @@ theorem Ok.free (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H 
     refine ⟨h.rtPre hs hk.le hk.top hk.own, .inr ?_⟩
     rw [hdi]
     exact ⟨hl, fun i hi ↦ (h.mem _ (.inl (hown i hi))).1, haw⟩
-  refine .step _ (fun c' ↦ Runs rt Pk T tb H I J Post c') ⟨⟨fun q ↦ M q ∨ H.ro q, M⟩, fun q hq ↦ ?_,
-    fun q hq ↦ ⟨?_, ?_⟩, fun q hq ↦ (h.mine q).mpr hq, .done _ (.inr (.inr (.inr (.inr ⟨S, c.rt, n, hT, hpc, hpre, h.df,
+  refine .step _ (fun c' ↦ Runs rt Pk tb H I J Post c') ⟨⟨fun q ↦ M q ∨ H.ro q, M⟩, fun q hq ↦ ?_,
+    fun q hq ↦ ⟨?_, ?_⟩, fun q hq ↦ (h.mine q).mpr hq, .done _ (.inr (.inr (.inr (.inr ⟨S, c.rt, n, ⟨hT, hs.pre _⟩,
+    hpc, hpre, h.df,
       fun q hq ↦ ?_, fun s ⟨r1, r2, ⟨σ', hor, hh⟩, hdf⟩ ↦ ?_⟩))))⟩ fun _ h ↦ h
   · exact h.mem q (hq.elim (fun h ↦ h.imp id .inl) .inl)
   · exact hq.imp (h.mine q).mpr id
@@ -177,19 +181,18 @@ theorem Ok.free (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H 
       rcases hor with ⟨h0, -⟩ | ⟨-, h1, h2⟩
       · exact absurd h0 ha0
       · exact ⟨h1, h2⟩
+    have hfr : Freed (fun q ↦ a ≠ 0 ∧ InRange a n q) c.rt.live σ'.live :=
+      ⟨[(a, n)], fun b hb ↦ by rw [List.mem_singleton.mp hb]; exact hl, hlv, fun q ↦
+        ⟨fun hq ↦ ⟨_, List.mem_singleton_self _, hq.2⟩, fun ⟨b, hb, hq⟩ ↦ ⟨ha0, by rwa [List.mem_singleton.mp hb] at
+        hq⟩⟩⟩
     have hadv : Adv rt M (fun q ↦ a ≠ 0 ∧ InRange a n q) c s σ' := by
-      refine ⟨⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2⟩, hp.1.2, fun q hq ↦ hp.2.2.2.1 q fun h' ↦ hq ?_, fun q hq ↦
-        (hp.2.2.2.2.1 q hq).imp id (.imp id fun h' ↦ ⟨ha0, h'⟩), fun b hb ↦ ?_, hh, hdf⟩
-      · rcases h' with h' | h' | h' | h'
-        · exact .inl h'
-        · exact .inr (.inr (hk.scr h'))
-        · exact .inr (.inr (haM q h'))
-        · exact .inr (.inl h')
-      · by_cases hb' : b = (a, n)
-        · subst hb'
-          exact .inr fun q hq ↦ ⟨ha0, hq⟩
-        · rw [hlv]
-          exact .inl ((List.mem_erase_of_ne hb').mpr hb)
+      refine ⟨⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2.1⟩, hp.1.2, fun q hq ↦ hp.2.2.2.1 q fun h' ↦ hq ?_, fun q hq ↦
+        (hp.2.2.2.2.1 q hq).imp id (.imp id fun h' ↦ ⟨ha0, h'⟩), hfr, hh, hdf, hp.2.2.2.2.2.2⟩
+      rcases h' with h' | h' | h' | h'
+      · exact .inl h'
+      · exact .inr (.inr (hk.scr h'))
+      · exact .inr (.inr (haM q h'))
+      · exact .inr (.inl h')
     have hsame : ∀ q, H.atom q → s.data.dmem.get? q = c.st.data.dmem.get? q := fun q hq ↦
       h.get_eq hadv (.inr (.inr hq)) fun hm ↦ (hs.ro q (h.sub q hm)).2 hq
     refine ⟨σ', fun _ ↦ False, ⟨hadv.rt, hadv.own, hadv.live, hadv.hole, fun q hq ↦ (h.mine q).mpr (haM q hq.2),

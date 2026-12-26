@@ -26,19 +26,26 @@ namespace ProverAsm.Runtime.Worker
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome isNone_of_kept)
+open ProverAsm.Runtime.Hrk (inRange_at not_inRange_of_apart)
 
 @[expose] public section
 
 /-- No byte. -/
 def noByte (_ : BitVec 64) : Prop := False
 
+/-- **The live blocks `l'` are `l` without the blocks given back**, whose bytes are `fr`. -/
+def Freed (fr : BitVec 64 → Prop) (l l' : List (BitVec 64 × Nat)) : Prop :=
+  ∃ L : List (BitVec 64 × Nat), (∀ b ∈ L, b ∈ l) ∧ l' = L.foldl (fun l b ↦ l.erase b) l ∧ ∀ q, fr q ↔ InWords L q
+
 /-- What a run did from `σ1` and `d1` to `σ` and `d`, for a thread that first owned `M0` and now owns `M`, the shared
 words `A`. -/
 structure Since (M0 M A : BitVec 64 → Prop) (σ1 σ : RtState) (d1 d : DataMem) : Prop where
   kept : Kept d1 d
   own : ∀ q, σ.own q → σ1.own q ∨ (d1.get? q).isNone ∨ (M0 q ∧ ¬ M q)
-  live : ∀ b ∈ σ1.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → M0 q ∧ ¬ M q
+  freed : Freed (fun q ↦ M0 q ∧ ¬ M q) σ1.live σ.live
   same : SameOutside d1 d fun q ↦ σ1.own q ∨ (d1.get? q).isNone ∨ M0 q ∨ A q
+  thrs : SameThreads σ1 σ
+  hole : ∀ q, InHole q → (d1.get? q).isNone → (d.get? q).isNone
 
 section
 variable {X : Type}
@@ -46,7 +53,7 @@ variable {X : Type}
 /-- **The setting of a start**: what the others do between two segments (`I`) respects the hand; the thread's first
 bytes `M0`, the read-only bytes and the shared words are apart; no byte of the thread is in a GOT slot, and none it may
 read is `__tls_get_addr`'s; a segment that leaves the shared words alone keeps the hand's guarantee; `DTORS` is one of
-them. -/
+them; and a call of the library may start from every state of the runtime. -/
 structure Setting [Kraken.Labels] (rt : Runtime) (Pk : PthreadKeys) (H : Hand X) (I : OneThread X → OneThread X → Prop)
     (M0 : BitVec 64 → Prop) : Prop where
   others : ∀ c c', RtAt rt c.rt c.st.data.dmem → I c c' → Others rt Pk H c c'
@@ -56,6 +63,7 @@ structure Setting [Kraken.Labels] (rt : Runtime) (Pk : PthreadKeys) (H : Hand X)
   slot : ∀ q, H.ro q → ¬ TlsSlot q
   guar : ∀ d d', (∀ q, H.atom q → d'.get? q = d.get? q) → H.guar d d'
   dtors : ∀ i < 8, H.atom (addrOf dtorsKeyLabel + BitVec.ofNat 64 i)
+  pre : ∀ σ, rt.pre σ
 
 /-- Nothing asked of the cuts. -/
 def Any (_ : X) (_ : DataMem) : Prop := True
@@ -93,9 +101,10 @@ structure Adv [Kraken.Labels] (rt : Runtime) (W fr : BitVec 64 → Prop) (c : On
   same : SameOutside c.st.data.dmem s.data.dmem
     fun q ↦ c.rt.own q ∨ (c.st.data.dmem.get? q).isNone ∨ W q
   own : ∀ q, σ'.own q → c.rt.own q ∨ (c.st.data.dmem.get? q).isNone ∨ fr q
-  live : ∀ b ∈ c.rt.live, b ∈ σ'.live ∨ ∀ q, InRange b.1 b.2 q → fr q
+  freed : Freed fr c.rt.live σ'.live
   hole : ∀ q, InHole q → (c.st.data.dmem.get? q).isNone → (s.data.dmem.get? q).isNone
   df : s.data.df = false
+  thrs : SameThreads c.rt σ'
 
 /-- The thread at `c'` is where `s` left it, the others having run: its registers and its own bytes `M` are `s`'s. -/
 structure After (M : BitVec 64 → Prop) (s : MachineState) (c' : OneThread X) : Prop where
@@ -104,18 +113,18 @@ structure After (M : BitVec 64 → Prop) (s : MachineState) (c' : OneThread X) :
 
 /-- **The thread runs from `c`, segment by segment, to a cut where `Post` holds**, and at EVERY cut on the
 way, the others having run, `J` holds: `ThreadRun` with any end (`Runs.run`). -/
-def Runs [Host] (rt : Runtime) (Pk : PthreadKeys) (B : Nat) (tb : BitVec 64) (H : Hand X)
+def Runs [Host] (rt : Runtime) (Pk : PthreadKeys) (tb : BitVec 64) (H : Hand X)
     (I : OneThread X → OneThread X → Prop) (J : X → DataMem → Prop) (Post : OneThread X → Prop) (c : OneThread X) :
     Prop :=
-  Eventually (fun c post ↦ ∃ F, ThreadSeg rt Pk B tb H I F c fun c' ↦ J c'.aux c'.st.data.dmem ∧ post c') Post c
+  Eventually (fun c post ↦ ∃ F, ThreadSeg rt Pk tb H I F c fun c' ↦ J c'.aux c'.st.data.dmem ∧ post c') Post c
 
 /-- The same with at least one segment: what a cut of a loop has to show. -/
-def Turn [Host] (rt : Runtime) (Pk : PthreadKeys) (B : Nat) (tb : BitVec 64) (H : Hand X)
+def Turn [Host] (rt : Runtime) (Pk : PthreadKeys) (tb : BitVec 64) (H : Hand X)
     (I : OneThread X → OneThread X → Prop) (J : X → DataMem → Prop) (Post : OneThread X → Prop) (c : OneThread X) :
     Prop :=
-  ∃ F, ThreadSeg rt Pk B tb H I F c fun c' ↦ J c'.aux c'.st.data.dmem ∧ Runs rt Pk B tb H I J Post c'
+  ∃ F, ThreadSeg rt Pk tb H I F c fun c' ↦ J c'.aux c'.st.data.dmem ∧ Runs rt Pk tb H I J Post c'
 
-/-- What a library call `l` returns, in the common part of `ThreadCallIn` and `RtCallInW`: it wrote `W`. -/
+/-- What a library call `l` returns, in the common part of `ThreadCallIn` and `RtCallIn`: it wrote `W`. -/
 def LibPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (W : BitVec 64 → Prop)
     (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
   (∃ σ', RtPost rt S σ σ' W m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live) ∧ HoleKept m m' ∧ Q m m' ∧ m'.df = false
@@ -134,6 +143,87 @@ end
 end
 
 public section
+
+/-! ## The blocks given back -/
+
+section
+variable {f g h : BitVec 64 → Prop} {l l' l'' : List (BitVec 64 × Nat)}
+
+theorem Freed.none (hf : ∀ q, ¬ f q) : Freed f l l :=
+  ⟨[], fun _ hb ↦ absurd hb List.not_mem_nil, rfl, fun q ↦
+    ⟨fun hq ↦ absurd hq (hf q), fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil⟩⟩
+
+theorem mem_of_erased : ∀ (L l : List (BitVec 64 × Nat)) {b : BitVec 64 × Nat},
+    b ∈ L.foldl (fun l b ↦ l.erase b) l → b ∈ l
+  | [], _, _, h => h
+  | _ :: L, _, _, h => List.mem_of_mem_erase (mem_of_erased L _ h)
+
+theorem mem_erased : ∀ (L l : List (BitVec 64 × Nat)) {b : BitVec 64 × Nat}, b ∈ l → b ∉ L →
+    b ∈ L.foldl (fun l b ↦ l.erase b) l
+  | [], _, _, h, _ => h
+  | _ :: L, _, _, h, hn => mem_erased L _
+      ((List.mem_erase_of_ne fun he ↦ hn (by rw [he]; exact List.mem_cons_self ..)).mpr h) fun h' ↦ hn
+      (List.mem_cons_of_mem _ h')
+
+/-- A block is still live, or its bytes were given back. -/
+theorem Freed.live (hf : Freed f l l') (b : BitVec 64 × Nat) (hb : b ∈ l) : b ∈ l' ∨ ∀ q, InRange b.1 b.2 q → f q := by
+  obtain ⟨L, -, rfl, h3⟩ := hf
+  by_cases hL : b ∈ L
+  · exact .inr fun q hq ↦ (h3 q).mpr ⟨b, hL, hq⟩
+  · exact .inl (mem_erased L l hb hL)
+
+theorem Freed.trans (h1 : Freed f l l') (h2 : Freed g l' l'') (hh : ∀ q, h q ↔ f q ∨ g q) : Freed h l l'' := by
+  obtain ⟨L, a1, rfl, a3⟩ := h1
+  obtain ⟨L', b1, rfl, b3⟩ := h2
+  refine ⟨L ++ L', fun b hb ↦ (List.mem_append.mp hb).elim (a1 b) fun hb ↦ mem_of_erased L l (b1 b hb),
+    List.foldl_append.symm, fun q ↦ ?_⟩
+  rw [hh, a3, b3]
+  exact ⟨fun hq ↦ hq.elim (fun ⟨b, hb, hq⟩ ↦ ⟨b, List.mem_append_left _ hb, hq⟩)
+    fun ⟨b, hb, hq⟩ ↦ ⟨b, List.mem_append_right _ hb, hq⟩,
+    fun ⟨b, hb, hq⟩ ↦ (List.mem_append.mp hb).imp (fun hb ↦ ⟨b, hb, hq⟩) fun hb ↦ ⟨b, hb, hq⟩⟩
+
+theorem erased_rep {a : BitVec 64 × Nat} : ∀ (L l : List (BitVec 64 × Nat)), (∀ b ∈ L, b = a) → a ∉ l →
+    L.foldl (fun l b ↦ l.erase b) l = l
+  | [], _, _, _ => rfl
+  | b :: L, l, h, hn => by
+    rw [List.foldl_cons, h b (List.mem_cons_self ..), List.erase_of_not_mem hn]
+    exact erased_rep L l (fun b hb ↦ h b (List.mem_cons_of_mem _ hb)) hn
+
+/-- **One block was given back**: its bytes are those given back, and the live blocks are apart. -/
+theorem Freed.one {a : BitVec 64} {n : Nat} (hf : Freed f l l') (he : ∀ q, f q ↔ InRange a n q) (ha : (a, n) ∈ l)
+    (hl : ∀ b ∈ l, NoWrap b.1 b.2 ∧ 0 < b.2) (hp : l.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) :
+    l' = l.erase (a, n) := by
+  obtain ⟨L, h1, rfl, h3⟩ := hf
+  have hL : ∀ b ∈ L, b = (a, n) := fun b hb ↦ Classical.byContradiction fun hne ↦ by
+    have hb' := h1 b hb
+    have hap : Apart b.1 b.2 a n := by
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb'
+      obtain ⟨j, hj, hx⟩ := List.getElem_of_mem ha
+      have hd := List.pairwise_iff_getElem.mp hp
+      have hx1 : l[j].1 = a := congrArg Prod.fst hx
+      have hx2 : l[j].2 = n := congrArg Prod.snd hx
+      rw [← hx1, ← hx2]
+      rcases Nat.lt_trichotomy i j with h | h | h
+      · exact hd i j hi hj h
+      · subst h
+        exact absurd hx hne
+      · exact Or.symm (hd j i hj hi h)
+    have hin := inRange_at (hl b hb').1 (hl b hb').2
+    exact not_inRange_of_apart (hl b hb').1 (hl _ ha).1 hap hin ((he _).mp ((h3 _).mpr ⟨b, hb, hin⟩))
+  have hnd : l.Nodup := hp.imp_of_mem fun {b c} hb _ hap hbc ↦ by
+    subst hbc
+    have := (hl b hb).2
+    unfold Apart at hap
+    omega
+  have h0 : InRange a n (a + BitVec.ofNat 64 0) := inRange_at (hl _ ha).1 (hl _ ha).2
+  obtain ⟨b, hb, -⟩ := (h3 _).mp ((he _).mpr h0)
+  cases L with
+  | nil => exact absurd hb List.not_mem_nil
+  | cons c L =>
+    rw [List.foldl_cons, hL c (List.mem_cons_self ..)]
+    exact erased_rep L _ (fun b hb ↦ hL b (List.mem_cons_of_mem _ hb)) hnd.not_mem_erase
+
+end
 
 section
 variable {X : Type} [Kraken.Labels] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X}
@@ -157,7 +247,11 @@ theorem After.word (h : After M s c') {a : BitVec 64} {n v : Nat} (hw : WordAt s
 
 omit [Kraken.Labels] in
 theorem Since.refl {A : BitVec 64 → Prop} {σ : RtState} {d : DataMem} : Since M0 M0 A σ σ d d :=
-  ⟨fun _ h ↦ h, fun _ h ↦ .inl h, fun _ h ↦ .inl h, fun _ _ ↦ rfl⟩
+  ⟨fun _ h ↦ h, fun _ h ↦ .inl h, .none fun _ h ↦ h.2 h.1, fun _ _ ↦ rfl, ⟨rfl, rfl⟩, fun _ _ h ↦ h⟩
+
+/-- A stretch keeps every block but those given back. -/
+theorem Adv.live (h : Adv rt W fr c s σ') (b : BitVec 64 × Nat) (hb : b ∈ c.rt.live) :
+    b ∈ σ'.live ∨ ∀ q, InRange b.1 b.2 q → fr q := h.freed.live b hb
 
 /-- A byte the thread counts on that a stretch did not write. -/
 theorem Ok.get_eq (h : Ok rt Pk H I M0 σ1 d1 M K c) (ha : Adv rt W fr c s σ') {q : BitVec 64}
@@ -201,14 +295,16 @@ theorem Ok.adv (hs : Setting rt Pk H I M0) (h : Ok rt Pk H I M0 σ1 d1 M K c) (h
     obtain ⟨hx, hi⟩ := h.solo hsolo
     have hfr' : ∀ q, fr q → M0 q ∧ ¬ M' q := fun q hq ↦ ⟨h.sub q (hfr q hq), fun h' ↦ ((hM q).mp h').2 hq⟩
     have hM' : ∀ q, M0 q ∧ ¬ M q → M0 q ∧ ¬ M' q := fun q hq ↦ ⟨hq.1, fun h' ↦ hq.2 ((hM q).mp h').1⟩
-    refine ⟨hx, fun q hq ↦ ha.kept q (hi.kept q hq), fun q hq ↦ ?_, fun b hb ↦ ?_, fun q hq ↦ ?_⟩
+    refine ⟨hx, fun q hq ↦ ha.kept q (hi.kept q hq), fun q hq ↦ ?_, hi.freed.trans ha.freed fun q ↦ ?_, fun q hq ↦ ?_,
+      hi.thrs.trans ha.thrs, fun q hq hn ↦ ha.hole q hq (hi.hole q hq hn)⟩
     · rcases ha.own q hq with h1 | h1 | h1
       · exact (hi.own q h1).imp id (.imp id (hM' q))
       · exact .inr (.inl (isNone_of_kept hi.kept h1))
       · exact .inr (.inr (hfr' q h1))
-    · rcases hi.live b hb with h1 | h1
-      · exact (ha.live b h1).imp id fun h2 q hq ↦ hfr' q (h2 q hq)
-      · exact .inr fun q hq ↦ hM' q (h1 q hq)
+    · refine ⟨fun h1 ↦ ?_, fun h1 ↦ h1.elim (hM' q) (hfr' q)⟩
+      by_cases h2 : M q
+      · exact .inr (Classical.byContradiction fun h3 ↦ h1.2 ((hM q).mpr ⟨h2, h3⟩))
+      · exact .inl ⟨h1.1, h2⟩
     · refine (ha.same q fun h1 ↦ hq ?_).trans (hi.same q hq)
       rcases h1 with h1 | h1 | h1
       · rcases hi.own q h1 with h2 | h2 | h2
@@ -275,7 +371,8 @@ theorem Ok.adv_writes (h : Ok rt Pk H I M0 σ1 d1 M K c)
   have hm : ∀ q, W q → M q ∨ H.ro q ∨ H.atom q := fun q hq ↦ (hW q hq).imp id .inr
   refine ⟨⟨rt.inv_frame _ _ _ h.rt.1 fun p hp ↦ hw p fun h' ↦ (h.mem p (hm p h')).2 hp, LiveApart.of_kept h.rt.2.1 hk,
     GotSlots.of_sameOutside h.rt.2.2 hw fun l hl i hi h' ↦ hg _ h' l hl i hi ?_⟩, hk,
-    fun q hq ↦ hw q fun h' ↦ hq (.inr (.inr h')), fun q hq ↦ .inl hq, fun b hb ↦ .inl hb, fun q _ hn ↦ ?_, hdf⟩
+    fun q hq ↦ hw q fun h' ↦ hq (.inr (.inr h')), fun q hq ↦ .inl hq, .none fun _ h ↦ h, fun q _ hn ↦ ?_, hdf, ⟨rfl,
+    rfl⟩⟩
   · simp [InRange]
   · rw [hw q fun h' ↦ not_isNone_of_isSome (h.mem q (hm q h')).1 hn]
     exact hn
@@ -285,12 +382,13 @@ theorem Ok.adv_call {S : Nat} (hst : ∀ q, scratch c.st.data S q ∨ W q → M 
     (hp : RtPost rt S c.rt σ' W c.st.data s.data)
     (hg : NoGift c.rt σ' c.st.data) (hl : σ'.live = c.rt.live) (hh : HoleKept c.st.data s.data)
     (hdf : s.data.df = false) : Adv rt M noByte c s σ' :=
-  ⟨⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2⟩, hp.1.2, fun q hq ↦ hp.2.2.2.1 q fun h' ↦ hq (by
+  ⟨⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2.1⟩, hp.1.2, fun q hq ↦ hp.2.2.2.1 q fun h' ↦ hq (by
     rcases h' with h' | h' | h' | h'
     · exact .inl h'
     · exact .inr (.inr (hst q (.inl h')))
     · exact .inr (.inr (hst q (.inr h')))
-    · exact .inr (.inl h')), fun q hq ↦ (hg q hq).imp id .inl, fun b hb ↦ .inl (hl ▸ hb), hh, hdf⟩
+    · exact .inr (.inl h')), fun q hq ↦ (hg q hq).imp id .inl, by rw [hl]; exact .none fun _ h ↦ h, hh, hdf,
+    hp.2.2.2.2.2.2⟩
 
 /-- A library call's return, its runtime state unknown. -/
 theorem Ok.adv_lib {S : Nat} {Q : MachineData → MachineData → Prop} (hst : ∀ q, scratch c.st.data S q ∨ W q → M q)
@@ -316,7 +414,7 @@ section
 variable {X : Type} [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand X} {I : OneThread X → OneThread X → Prop}
   {J : X → DataMem → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {K K' : X → DataMem → Prop} {c : OneThread X}
-  {B : Nat} {tb : BitVec 64} {Post : OneThread X → Prop}
+   {tb : BitVec 64} {Post : OneThread X → Prop}
 
 omit [Host] in
 theorem allIn_post {Rd Wr : BitVec 64 → Prop} {p q : MachineState → Prop} (h : ∀ s, p s → q s) {e : Effects}
@@ -332,7 +430,7 @@ theorem allIn_post {Rd Wr : BitVec 64 → Prop} {p q : MachineState → Prop} (h
 /-- The end of a segment, with a weaker claim after it. -/
 theorem segEnd_mono {Rd Wr oR oW Sh : BitVec 64 → Prop} {st : MachineState}
     {G G' : (BitVec 64 → Prop) → MachineState → Prop} (h : ∀ fr s, G fr s → G' fr s)
-    (he : SegEndW Host.exe rt B Rd Wr oR oW Sh st G) : SegEndW Host.exe rt B Rd Wr oR oW Sh st G' := by
+    (he : ThreadSegEnd Host.exe rt Rd Wr oR oW Sh st G) : ThreadSegEnd Host.exe rt Rd Wr oR oW Sh st G' := by
   rcases he with he | ⟨a, h1, h2, h3, h4⟩ | ⟨Y, h1, h2, S, σ, f, Rc, Wc, Q, h3, h4, h5, h6, h7, h8⟩ |
     ⟨S, σ, n, h1, h2, h3, h4, h5, h6⟩
   · exact .inl (h _ _ he)
@@ -342,13 +440,13 @@ theorem segEnd_mono {Rd Wr oR oW Sh : BitVec 64 → Prop} {st : MachineState}
 
 /-- A segment, with a weaker claim after it. -/
 theorem threadSeg_mono {F : Reach} {p q : OneThread X → Prop} (h : ∀ c, p c → q c)
-    (hs : ThreadSeg rt Pk B tb H I F c p) : ThreadSeg rt Pk B tb H I F c q :=
+    (hs : ThreadSeg rt Pk tb H I F c p) : ThreadSeg rt Pk tb H I F c q :=
   ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.monoR fun _ ↦ Or.imp id (segEnd_mono fun _ _ ⟨σ', ks, h1, h2⟩ ↦
     ⟨σ', ks, h1, fun c' hi ↦ h _ (h2 c' hi)⟩)⟩
 
 /-- **A run, `J` forgotten**: with the first wait as its end it is `ThreadRun`. -/
-theorem Runs.run (h : Runs rt Pk B tb H I J Post c) :
-    Eventually (fun c post ↦ ∃ F, ThreadSeg rt Pk B tb H I F c post) Post c := by
+theorem Runs.run (h : Runs rt Pk tb H I J Post c) :
+    Eventually (fun c post ↦ ∃ F, ThreadSeg rt Pk tb H I F c post) Post c := by
   induction h with
   | done _ hp => exact .done _ hp
   | step _ mid hs _ ih =>
@@ -359,13 +457,13 @@ theorem Runs.run (h : Runs rt Pk B tb H I J Post c) :
 thread's. At the cut the thread keeps the live keys `ks` that it knows it made. -/
 theorem Ok.cutK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     {Q : MachineState → Prop} {ks : MachineState → Nat → Prop}
-    (hr : Eventually (ThreadStep Host.exe rt Pk B tb (fun q ↦ M q ∨ H.ro q) M)
+    (hr : Eventually (ThreadStep Host.exe rt Pk tb (fun q ↦ M q ∨ H.ro q) M)
       (fun s ↦ AtStop s ∨ ((∃ σ', Adv rt M noByte c s σ' ∧ ∀ n, ks s n →
         Pk.Live σ' s.data.dmem n ∧ (c.keys n ∨ ¬ Pk.Live c.rt c.st.data.dmem n)) ∧ Q s)) c.st)
     (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → c'.keys = ks s →
-      Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
-  refine .step _ (fun c' ↦ Runs rt Pk B tb H I J Post c') ⟨⟨fun q ↦ M q ∨ H.ro q, M⟩, fun q hq ↦ ?_,
+      Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
+  refine .step _ (fun c' ↦ Runs rt Pk tb H I J Post c') ⟨⟨fun q ↦ M q ∨ H.ro q, M⟩, fun q hq ↦ ?_,
     fun q hq ↦ ⟨?_, ?_⟩, fun q hq ↦ (h.mine q).mpr hq, hr.monoR fun s hs' ↦ ?_⟩ fun _ h ↦ h
   · exact h.mem q (hq.elim (fun h ↦ h.imp id .inl) .inl)
   · exact hq.imp (h.mine q).mpr id
@@ -390,10 +488,10 @@ theorem Ok.cutK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H 
 /-- A run to a cut that keeps no key. -/
 theorem Ok.cut (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     {Q : MachineState → Prop}
-    (hr : Eventually (ThreadStep Host.exe rt Pk B tb (fun q ↦ M q ∨ H.ro q) M)
+    (hr : Eventually (ThreadStep Host.exe rt Pk tb (fun q ↦ M q ∨ H.ro q) M)
       (fun s ↦ AtStop s ∨ ((∃ σ', Adv rt M noByte c s σ') ∧ Q s)) c.st)
-    (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c :=
+    (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   h.cutK hs hK (Q := Q) (ks := fun _ _ ↦ False)
     (hr.monoR fun _ hs' ↦ hs'.imp id fun ⟨⟨σ', ha⟩, hQ⟩ ↦ ⟨⟨σ', ha, fun _ hn ↦ hn.elim⟩, hQ⟩)
     fun s c' hQ hc' ha _ ↦ cont s c' hQ hc' ha
@@ -402,7 +500,8 @@ theorem Ok.cut (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I
 ones. The thread keeps its keys. -/
 theorem Ok.walkK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     {code : List Directive}
-    {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} (hp : Placed code k)
+    {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
+    (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     (hpc : c.st.pc = Host.addrOf (k + i)) (hm : Match env S c.st.data) (h0 : env.mem0 = c.st.data.dmem)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
@@ -410,8 +509,8 @@ theorem Ok.walkK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     (hwr : ∀ lf ∈ lv, writesOk lf.S = true)
     (cont : ∀ lf ∈ lv, ∀ s, lf.Holds env k s → SameOutside c.st.data.dmem s.data.dmem (Written env lf.S) →
       ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → c'.keys = c.keys →
-        Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c := by
+        Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c := by
   refine h.cutK hs hK (ks := fun _ ↦ c.keys) (Q := fun s ↦ ∃ lf ∈ lv, lf.Holds env k s ∧
     SameOutside c.st.data.dmem s.data.dmem (Written env lf.S)) ?_ fun s c' ⟨lf, hlf, h1, h2⟩ ↦ cont lf hlf s h1 h2 c'
   have hpc' : c.st = ⟨c.st.data, Host.addrOf (k + i)⟩ := by rw [← hpc]
@@ -447,15 +546,16 @@ theorem Ok.walkK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
 /-- `Ok.walkK`, the keys forgotten. -/
 theorem Ok.walk (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c)
     {code : List Directive}
-    {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} (hp : Placed code k)
+    {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
+    (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     (hpc : c.st.pc = Host.addrOf (k + i)) (hm : Match env S c.st.data) (h0 : env.mem0 = c.st.data.dmem)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
       (M (b + BitVec.ofNat 64 i) ∨ H.ro (b + BitVec.ofNat 64 i)) ∧ (r ∉ env.roRegions → M (b + BitVec.ofNat 64 i)))
     (hwr : ∀ lf ∈ lv, writesOk lf.S = true)
     (cont : ∀ lf ∈ lv, ∀ s, lf.Holds env k s → SameOutside c.st.data.dmem s.data.dmem (Written env lf.S) →
-      ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c :=
+      ∀ c', Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   h.walkK hs hK hp hw hwf hret hpc hm h0 hreg hwr fun lf hlf s hh hso c' hc' ha _ ↦ cont lf hlf s hh hso c' hc' ha
 
 /-- `CallPost`, the runtime's states forgotten. -/
@@ -471,12 +571,12 @@ theorem Ok.callK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
     {W : BitVec 64 → Prop} {Ret : RtState → RtState → MachineData → MachineData → Prop}
     {ks : MachineState → Nat → Prop}
     (hcall : ∀ post : MachineState → Prop, (∀ s, RetOf (CallPost rt S c.rt W Ret) c.st.data s → post s) →
-      ThreadStep Host.exe rt Pk B tb (fun q ↦ M q ∨ H.ro q) M c.st post)
+      ThreadStep Host.exe rt Pk tb (fun q ↦ M q ∨ H.ro q) M c.st post)
     (hst : ∀ q, scratch c.st.data S q ∨ W q → M q)
     (hks : ∀ σ' s, Ret c.rt σ' c.st.data s.data → ∀ n, ks s n →
       Pk.Live σ' s.data.dmem n ∧ (c.keys n ∨ ¬ Pk.Live c.rt c.st.data.dmem n))
     (cont : ∀ s c', RetOf (CallPost rt S c.rt W Ret) c.st.data s → Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' →
-      c'.keys = ks s → Runs rt Pk B tb H I J Post c') : Runs rt Pk B tb H I J Post c :=
+      c'.keys = ks s → Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c :=
   h.cutK hs hK (Q := RetOf (CallPost rt S c.rt W Ret) c.st.data) (ks := ks)
     (.step _ _ (hcall _ fun _ hs' ↦ hs') fun s hs' ↦ by
       obtain ⟨⟨σ', h1, h2, h3, h4⟩, h5, h6⟩ := hs'.2.2
@@ -486,10 +586,10 @@ theorem Ok.callK (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H
 theorem Ok.lib (hs : Setting rt Pk H I M0) (hK : Stable H J K) (h : Ok rt Pk H I M0 σ1 d1 M K c) {S : Nat}
     {W : BitVec 64 → Prop} {Q : MachineData → MachineData → Prop}
     (hcall : ∀ post : MachineState → Prop, (∀ s, RetOf (LibPost rt S c.rt W Q) c.st.data s → post s) →
-      ThreadStep Host.exe rt Pk B tb (fun q ↦ M q ∨ H.ro q) M c.st post)
+      ThreadStep Host.exe rt Pk tb (fun q ↦ M q ∨ H.ro q) M c.st post)
     (hst : ∀ q, scratch c.st.data S q ∨ W q → M q)
     (cont : ∀ s c', RetOf (LibPost rt S c.rt W Q) c.st.data s → Ok rt Pk H I M0 σ1 d1 M K c' → After M s c' →
-      Runs rt Pk B tb H I J Post c') : Runs rt Pk B tb H I J Post c :=
+      Runs rt Pk tb H I J Post c') : Runs rt Pk tb H I J Post c :=
   h.cut hs hK (Q := RetOf (LibPost rt S c.rt W Q) c.st.data)
     (.step _ _ (hcall _ fun _ hs' ↦ hs') fun _ hs' ↦ .done _ (.inr ⟨Ok.adv_lib hst hs'.2.2, hs'⟩)) cont
 
@@ -518,8 +618,8 @@ theorem Ok.atomicT (hs : Setting rt Pk H I M0) (hK' : Stable H J K') (h : Ok rt 
       H.guar c.st.data.dmem s.data.dmem)
     (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K' c' → After M s c' → (∀ n, c.keys n →
       (WordAt s.data.dmem (addrOf dtorsKeyLabel) 8 n → WordAt c.st.data.dmem (addrOf dtorsKeyLabel) 8 n) → c'.keys n) →
-      Runs rt Pk B tb H I J Post c') :
-    Turn rt Pk B tb H I J Post c := by
+      Runs rt Pk tb H I J Post c') :
+    Turn rt Pk tb H I J Post c := by
   refine ⟨⟨noByte, noByte⟩, fun q hq ↦ hq.elim (·.elim) (·.elim),
     fun q hq ↦ hq.elim, fun q hq ↦ hq.elim, .done _ (.inr (.inr (.inl ⟨a, hal, fun q hq ↦ ⟨.inr (haA q hq), fun h' ↦
       h'.2.2 (haA q hq)⟩, hat, .inl ⟨fun q hq h' ↦ h'.2 (haA q hq), ?_⟩⟩)))⟩
@@ -544,8 +644,8 @@ theorem Ok.atomicK (hs : Setting rt Pk H I M0) (hK' : Stable H J K') (h : Ok rt 
       H.guar c.st.data.dmem s.data.dmem)
     (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K' c' → After M s c' → (∀ n, c.keys n →
       (WordAt s.data.dmem (addrOf dtorsKeyLabel) 8 n → WordAt c.st.data.dmem (addrOf dtorsKeyLabel) 8 n) → c'.keys n) →
-      Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c :=
+      Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   .step _ _ (h.atomicT hs hK' hal hat haA hg hstep cont) fun _ h ↦ h
 
 /-- `Ok.atomicK`, the keys forgotten. -/
@@ -555,8 +655,8 @@ theorem Ok.atomic (hs : Setting rt Pk H I M0) (hK' : Stable H J K') (h : Ok rt P
     (hstep : step1 Host.exe c.st fun s ↦ Q s ∧ SameOutside c.st.data.dmem s.data.dmem (InRange a.1 a.2) ∧
       Kept c.st.data.dmem s.data.dmem ∧ s.data.df = false ∧ K' c.aux s.data.dmem ∧
       H.guar c.st.data.dmem s.data.dmem)
-    (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K' c' → After M s c' → Runs rt Pk B tb H I J Post c') :
-    Runs rt Pk B tb H I J Post c :=
+    (cont : ∀ s c', Q s → Ok rt Pk H I M0 σ1 d1 M K' c' → After M s c' → Runs rt Pk tb H I J Post c') :
+    Runs rt Pk tb H I J Post c :=
   h.atomicK hs hK' hal hat haA hg hstep fun s c' hQ hc' ha _ ↦ cont s c' hQ hc' ha
 
 end

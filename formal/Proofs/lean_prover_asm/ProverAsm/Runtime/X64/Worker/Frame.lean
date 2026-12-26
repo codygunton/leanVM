@@ -128,7 +128,7 @@ variable [Host] {code : List Directive} {k i n : Nat} {env : Env} {S S' St Sf : 
 
 /-- **A `lock`-prefixed instruction**: the machine is about to make an atomic access of its operand, and one step takes
 it to the state the executor gives. -/
-theorem lock_step (hp : Placed code k) (h : lockAt code i S = some (S', x, n)) (hwf : env.WFRo)
+theorem lock_step (hp : NativeRustcX64.Placed code k) (h : lockAt code i S = some (S', x, n)) (hwf : env.WFRo)
     (hm : Match env S st.data) (hpc : st.pc = Host.addrOf (k + i)) :
     AtomicAt Host.exe [(x.eval env, n)] st ∧
       step1 Host.exe st fun s ↦ Match env S' s.data ∧ s.pc = Host.addrOf (k + i + 1) := by
@@ -155,7 +155,8 @@ theorem lock_step (hp : Placed code k) (h : lockAt code i S = some (S', x, n)) (
   · cases h
 
 /-- **A `lock cmpxchg`**, either way. -/
-theorem cmpxchg_step (hp : Placed code k) (h : cmpxchgAt code i S = some (St, Sf, c, x, n)) (hwf : env.WFRo)
+theorem cmpxchg_step (hp : NativeRustcX64.Placed code k) (h : cmpxchgAt code i S = some (St, Sf, c, x, n))
+    (hwf : env.WFRo)
     (hm : Match env S st.data) (hpc : st.pc = Host.addrOf (k + i)) :
     AtomicAt Host.exe [(x.eval env, n)] st ∧
       step1 Host.exe st fun s ↦

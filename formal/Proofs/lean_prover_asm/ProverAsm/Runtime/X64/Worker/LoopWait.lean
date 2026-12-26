@@ -41,11 +41,11 @@ public section
 section
 variable [Host] {rt : Runtime} {Pk : PthreadKeys} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop}
   {M0 M : BitVec 64 → Prop} {σ1 : RtState} {d1 : DataMem} {c c' : OneThread Nat} {m0 : MachineData}
-  {T B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
+  {B k i nT : Nat} {tb pool pk t num arr : BitVec 64} {Post : OneThread Nat → Prop}
 
 /-- **The cut's facts at a call's return**: `s1` is where the call returns, and what follows keeps the thread's bytes
 and the cut's registers. -/
-theorem Body.ret (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {K : Nat → DataMem → Prop}
+theorem Body.ret (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {K : Nat → DataMem → Prop}
     (h : Ok rt Pk H I M0 σ1 d1 M K c) (hb : Body m0 tb pool t num arr nT i c.st.data 0)
     {Q : MachineData → MachineData → Prop} {s1 : MachineState}
     (hr : RetOf (LibPost rt B c.rt (fun _ ↦ False) Q) c.st.data s1) {m' : MachineData}
@@ -85,7 +85,7 @@ theorem Body.ret (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {
     exact (hm _ hq.1).trans (lib_get h hr (.inl hq.1) hq.2 id)
 
 /-- A call from the loop's body: its stack, and the runtime's precondition. -/
-theorem call_pre (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {K : Nat → DataMem → Prop}
+theorem call_pre (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {K : Nat → DataMem → Prop}
     (h : Ok rt Pk H I M0 σ1 d1 M K c) (hb : Body m0 tb pool t num arr nT i c.st.data 0) :
     RtPre rt B c.rt c.st.data ∧ (rspOf c.st.data).toNat % 16 = 8 ∧ (∀ q, scratchRet c.st.data B q → M q) ∧
       ∀ q, scratch c.st.data B q ∨ False → M q := by
@@ -107,16 +107,17 @@ theorem Adv.quiet {X : Type} {W fr : BitVec 64 → Prop} {c : OneThread X} {s s'
   kept := by rw [hd]; exact h.kept
   same := by rw [hd]; exact h.same
   own := h.own
-  live := h.live
+  freed := h.freed
   hole := by rw [hd]; exact h.hole
   df := hdf.trans h.df
+  thrs := h.thrs
 
 /-- **`errno` after a failed wait**: the call of `__errno_location` and the code that reads the word, to a cut. The two
 are one segment: between them the thread's `errno` is its own. -/
-theorem err_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem err_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t 3) c) (hb : Body m0 tb pool t num arr nT 174 c.st.data 0)
     (hpc : c.st.pc = Kraken.label! "__errno_location") (hret : retOf c.st.data = Host.addrOf (k + 177)) :
-    Runs rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Runs rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   obtain ⟨hpre, hal, hst, hsc⟩ := call_pre hC h hb
   refine h.cut hC.set hC.sh.stable (Q := fun s ↦ (s.pc = Host.addrOf (k + 160) ∨ s.pc = Host.addrOf (k + 154)) ∧
     ∃ s1, RetOf (LibPost rt B c.rt (fun _ ↦ False) fun _ _ ↦ True) c.st.data s1 ∧ s.data.dmem = s1.data.dmem ∧
@@ -177,7 +178,7 @@ theorem err_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
         (by decide)
 
 /-- The frame's word at RSP is the thread's. -/
-theorem ret_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {K : Nat → DataMem → Prop}
+theorem ret_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) {K : Nat → DataMem → Prop}
     (h : Ok rt Pk H I M0 σ1 d1 M K c) {s : MachineState} (ha : After M s c)
     (hr : rspOf s.data = frameOf m0 128 + BitVec.ofInt 64 0) : retOf c.st.data = retOf s.data :=
   ret_keep h ha fun j hj ↦ by
@@ -185,10 +186,10 @@ theorem ret_at (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) {K 
     exact frame_own hC.stk (by omega)
 
 /-- **After the wait**, woken or not. -/
-theorem woken (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem woken (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t 3) c) (hb : Body m0 tb pool t num arr nT 174 c.st.data)
     (hpc : c.st.pc = Host.addrOf (k + 174)) :
-    Runs rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Runs rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   refine walk_to hC.set hC.sh hC.code hC.stk hC.rng hC.arrW hC.lenW
       hC.small (j := 177) h hpc hb w174 (by decide +kernel)
     fun lf hlf s c2 hh h2 ha he ↦ ?_
@@ -199,9 +200,9 @@ theorem woken (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
       ((ret_at hC h2 ha (hh.1.regs .rsp (.ptr 0 0) rfl)).trans hh.2.2.2)
 
 /-- **The worker sleeps**: it reads its parker, and while that says so it waits on it. The wait may end at any time. -/
-theorem turn_sleep (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem turn_sleep (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k 160 c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   refine load_at hC h mem_parker (b := .r13) (off := 0) (S' := (init [4] [(.r13, .ptr 0 0)] [] [] []).setReg .rax
     (some (.load 0 0 4))) (by decide +kernel) rfl ((h.body.regs (.r13, .ptr 5 24) (by simp [cutRegs])).trans
       (add_off (by decide))) (by decide +kernel) fun c1 h1 hpc hb ↦ ?_
@@ -227,9 +228,9 @@ theorem turn_sleep (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
 /-- **THE WAIT LOOP, one turn**: from every cut the worker comes to a cut, or to its call of `drain`, or stops at a stop
 entry, whatever the shared words hold. On the way it writes only what `LoopGuar` allows of the pool's words, its own
 `parked` and its own `Thread`. -/
-theorem loop_turn (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) (hi : i ∈ cuts)
+theorem loop_turn (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B) (hi : i ∈ cuts)
     (h : LoopAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k i c) :
-    Turn rt Pk T tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
+    Turn rt Pk tb H I Any (Next rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k) c := by
   simp only [cuts, List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact turn_gen hC h (.inl rfl)
@@ -251,7 +252,7 @@ theorem loop_turn (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B) 
 
 /-- **`drain`'s return**: a callee that keeps the callee-saved registers and the thread's bytes off its stack brings the
 worker back to the loop, where it leaves the dispatch. `drain` itself is a parameter here. -/
-theorem drain_back (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k T B)
+theorem drain_back (hC : Ctx rt Pk H I M0 M d1 m0 tb pool pk t num arr nT k B)
     (h : DrainAt rt Pk H I M0 σ1 d1 M m0 tb pool t num arr nT k c) {s1 : MachineState}
     (hr : RetOf (LibPost rt B c.rt (fun _ ↦ False) fun _ _ ↦ True) c.st.data s1) (ha : After M s1 c')
     (hc : Ok rt Pk H I M0 σ1 d1 M (LoopKnow H t 2) c') :

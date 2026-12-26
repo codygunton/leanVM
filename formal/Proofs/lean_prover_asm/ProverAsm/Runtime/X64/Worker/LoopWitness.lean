@@ -52,9 +52,18 @@ def m : MachineData where
             rbp := .ofBitVec (Kraken.label! "__errno_location").toBitVec }
   dmem := mem
 
-/-- The runtime: it owns every byte from `0x10000`, no block is live, and its invariant always holds. -/
-def σ : RtState := ⟨fun p ↦ 0x10000 ≤ p.toNat, []⟩
-def rt : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
+/-- The runtime: it owns every byte from `0x10000`, no block is live, and it names no thread. -/
+def σ : RtState := ⟨fun p ↦ 0x10000 ≤ p.toNat, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
+
+/-- The runtime whose invariant says only that the state names no thread. -/
+def rt : Runtime where
+  budget := 0
+  current := 0
+  pre _ := True
+  Inv σ _ := σ.tls = fun _ ↦ 0
+  inv_frame _ _ _ h _ := h
+  inv_rec _ _ h i _ hi := absurd (congrFun h i) hi
+  inv_tls _ _ _ h _ i hi := absurd (congrFun h i) hi
 
 /-- No key is live; a thread's `errno` is at its block. -/
 def Pk : PthreadKeys := ⟨fun _ _ _ ↦ False, id, fun _ _ _ _ h _ ↦ h⟩
@@ -171,7 +180,7 @@ theorem slot_word {l : Label} (h : l ∈ runtimeSyms) :
     show (0x100 + 8 * runtimeSyms.idxOf l + i - 0x100) % 8 = i by omega, h2]
 
 theorem rtAt : RtAt rt σ mem := by
-  refine ⟨trivial, ⟨fun _ hb ↦ (nomatch hb), List.Pairwise.nil, fun _ hb ↦ (nomatch hb)⟩, fun l hl ↦ ⟨slot_word hl, ?_,
+  refine ⟨rfl, ⟨fun _ hb ↦ (nomatch hb), List.Pairwise.nil, fun _ hb ↦ (nomatch hb)⟩, fun l hl ↦ ⟨slot_word hl, ?_,
     fun i hi ho ↦ ?_⟩, fun _ hb ↦ (nomatch hb), gotPairwise_of (base := 0x100) host_got⟩
   · have h1 := host_got l hl
     have h2 := (got_idx l hl).1
@@ -199,6 +208,7 @@ theorem shares : LoopShares H 0x2000#64 0x2328#64 0x2400#64 := by
     decide
 
 theorem setting : Setting rt Pk H (Others rt Pk H) M where
+  pre _ := trivial
   others _ _ _ h := h
   ro q hq := ⟨off (by decide +kernel) (by decide +kernel) (by decide +kernel) hq, fun h ↦
     off (by decide +kernel) (by decide +kernel) (by decide +kernel) hq (atom_iff.mp h)⟩
@@ -246,8 +256,8 @@ theorem ranges : Ranges H M e0 (128 + 128) (ws 0x1000#64) (rs 0x2000#64 0x2400#6
   unfold Apart
   decide +kernel
 
-theorem ctx {k : Nat} (hk : Placed code k) :
-    Ctx rt Pk H (Others rt Pk H) M M mem e0 0x1000#64 0x2000#64 0x2328#64 0x2400#64 1#64 0x2300#64 2 k 128 128 where
+theorem ctx {k : Nat} (hk : NativeRustcX64.Placed code k) :
+    Ctx rt Pk H (Others rt Pk H) M M mem e0 0x1000#64 0x2000#64 0x2328#64 0x2400#64 1#64 0x2300#64 2 k 128 where
   set := setting
   sh := shares
   code := hk
@@ -257,7 +267,7 @@ theorem ctx {k : Nat} (hk : Placed code k) :
   lenW := word (a := 0x2000#64 + 576#64 + BitVec.ofNat 64 8) (by decide) (by decide) (by decide +kernel)
   small := by decide
   idx := by decide
-  lib := Nat.le_refl _
+  lib := Nat.zero_le _
   parked := by decide
 
 theorem mem_ok {q : BitVec 64} (h : 0x168 ≤ q.toNat ∧ q.toNat < 0x4000) : (mem.get? q).isSome ∧ ¬ σ.own q :=
@@ -322,16 +332,16 @@ theorem at_loop (k : Nat) :
 
 /-- **All premises of the wait loop hold together**, at its first cut, on a host with the pinned `worker_main`. -/
 theorem loop_ready : ∃ k, Ctx rt Pk H (Others rt Pk H) M M mem e0 0x1000#64 0x2000#64 0x2328#64 0x2400#64 1#64 0x2300#64
-      2 k 128 128 ∧
+      2 k 128 ∧
     LoopAt rt Pk H (Others rt Pk H) M σ mem M e0 0x1000#64 0x2000#64 0x2400#64 1#64 0x2300#64 2 k 51 (start k) :=
   host_main.imp fun k hk ↦ ⟨ctx hk, at_loop k⟩
 
 /-- **The loop goes on from there**: to a cut or to the call of `drain`, and from every such call back to the loop, the
 stub in `drain`'s place. -/
-theorem loop_goes : ∃ k, Turn rt Pk 128 0x1000#64 H (Others rt Pk H) Any
+theorem loop_goes : ∃ k, Turn rt Pk 0x1000#64 H (Others rt Pk H) Any
       (Next rt Pk H (Others rt Pk H) M σ mem M e0 0x1000#64 0x2000#64 0x2400#64 1#64 0x2300#64 2 k) (start k) ∧
     ∀ c, DrainAt rt Pk H (Others rt Pk H) M σ mem M e0 0x1000#64 0x2000#64 0x2400#64 1#64 0x2300#64 2 k c →
-      Runs rt Pk 128 0x1000#64 H (Others rt Pk H) Any
+      Runs rt Pk 0x1000#64 H (Others rt Pk H) Any
         (LoopAt rt Pk H (Others rt Pk H) M σ mem M e0 0x1000#64 0x2000#64 0x2400#64 1#64 0x2300#64 2 k 205) c := by
   obtain ⟨k, hC, h⟩ := loop_ready
   obtain ⟨ks, hs⟩ := host_stub
