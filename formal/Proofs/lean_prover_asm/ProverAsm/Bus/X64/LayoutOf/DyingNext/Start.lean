@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Next
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.ZRoot
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Root
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
@@ -130,6 +129,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}
   {st' : MachineState}
 
+/-- **The memory after an entry's leaf**: nothing freed. -/
+theorem mem_entry_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {Sy : SState}
+    (hm : Match (E0 k m0) Sy st'.data) {lim : List (Nat × Nat × Nat)} (hww : writesWithin Sy lim = true)
+    (hl : StdLim lim = true) : Mem rt σ0 m0 fr.blocks [] st'.data :=
+  mem_leaf hpre hS ((entry_at (k := k) hpre hS).toRel (rel := Rl σ0 fr)) (by decide) hm hww hl (by simp)
+    (mem_entry hpre)
+
 /-- **`BaseA` after an entry's leaf** with an entry left. -/
 theorem baseA_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {Sy : SState}
     (hm : Match (E0 k m0) Sy st'.data) (hww : writesWithin Sy lim1 = true)
@@ -137,7 +143,7 @@ theorem baseA_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {Sy : SS
     (hk : kk < count n) {g' : Nat → BitVec 64}
     (h23 : g' 23 = (Sym.bin .sub .W64 (.load 2 64 8) (.lit 1)).eval (E0 k m0)) :
     BaseA rt σ0 m0 fr n h kk [] g' st'.data := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := Rl σ0 fr)
   obtain ⟨-, -, r2, -⟩ := std_regions hA (by decide)
   have hnt : fr ≠ .taken := by rcases hs with rfl | ⟨rfl, -⟩ <;> simp
   have t0 := usize_kept (o := 0) hm r2 (by decide) hn0 (by rw [off0]; exact tag_one hpre hnt)
@@ -161,7 +167,7 @@ theorem baseB_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {Sy : SS
     (hw0 : ∀ t < 8, findWrite 2 (0 + t) Sy.mem = some (.lit 0, t))
     (hn64 : ∀ t < 8, findWrite 2 (64 + t) Sy.mem = none)
     (h64 : UsizeAt m0.dmem (off (reg m0 .rsi) 64) 0) : BaseB rt σ0 m0 fr [] st'.data := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := Rl σ0 fr)
   obtain ⟨-, -, r2, -⟩ := std_regions hA (by decide)
   have t0 := usize_wrote (o := 0) hm r2 (by decide) hw0
   rw [off0] at t0
@@ -176,9 +182,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} 
 /-- **From the entry** to a cut of the table, or the return. -/
 theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 fr m0 st' ∨ ∃ j g',
-      At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (node j) (fact rt σ0 m0 fr j) g' st')
+      At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (node j) (fact rt σ0 m0 fr j) g' st' (Rl σ0 fr))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := Rl σ0 fr)
   have hc : Std entry = true := by decide
   have hfw := front_words (k := k) hpre
   simp only [E0] at hfw
@@ -202,9 +208,9 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
   case refine_1.inl => -- [0] a taken front: the result none
     subst hf
     exact .done _ (.inr ⟨27, _, next_std (B := zf) (P' := PZf rt σ0 m0 .taken) (σ := []) (p := 4)
-      (lim := lim0) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide) (fresh2_none (by decide))
-      ⟨baseB_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (by heavy_decide)
-        (pre_parts hpre).2.2.2.1.2, fun f hf => by simp [Front.step] at hf, rfl, rfl⟩⟩)
+      (lim := lim0) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel) (fresh2_none (by decide))
+      ⟨baseB_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (by decide +kernel)
+        (pre_parts hpre).2.2.2.1.2, fun f hf => by simp [Front.step, BTree.Front.step] at hf, rfl, rfl⟩⟩)
   case refine_2.inr.inl => -- [1] an empty leaf root: the climb that frees it
     have hh : h = 0 := by omega
     have hc0 : count n = 0 := by omega
@@ -212,10 +218,11 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
     obtain ⟨hfe, hL⟩ := nodeD_zero (root_nd hpre hf)
     have g19 : gOf [(19, .load 2 16 8)] (entry.envAt k (g0 m0) m0) 19 = n.addr := by rw [gOf_some rfl]; exact t16
     exact .done _ (.inr ⟨23, _, next_std (B := z) (P' := PZ rt σ0 m0 fr) (σ := [(19, .load 2 16 8)])
-      (p := 4) (lim := lim0) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hL.1 (o := 0) (n := 544) (by decide) (by simp)
+      (p := 4) (lim := lim0) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hL.1 hL.2 (mem_entry_leaf hpre hS hm (lim := lim0)
+        (by decide +kernel) (by decide)) (o := 0) (n := 544) (by decide) (by simp)
         (by show some (gOf _ _ 19, 544) = _; rw [g19, BitVec.add_zero]))
-      (pz_leaf hpre hf hc0 (baseB_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (by heavy_decide)
+      (pz_leaf hpre hf hc0 (baseB_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (by decide +kernel)
         (by have := len_word0 hpre (.inr ⟨hf, rfl⟩); rwa [hc0] at this)) (by rw [hfe, g19]))⟩)
   case refine_4.inr.inl => -- [3] the empty root's descent by 8
     have hc0 : count n = 0 := by omega
@@ -228,11 +235,11 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
     have g22 : (gOf [(19, .load 2 16 8), (22, .load 2 24 8)] (entry.envAt k (g0 m0) m0) 22).toNat = h := by
       rw [gOf_some rfl]; exact t24
     exact .done _ (.inr ⟨29 + 0, _, next_std (B := zx 0) (P' := PZx rt σ0 m0 fr 0)
-      (σ := [(19, .load 2 16 8), (22, .load 2 24 8)]) (p := 4) (lim := lim0) hA hm hpc (by heavy_decide)
-      rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hL.1 (o := 0) (n := 552) (by decide) (by simp)
+      (σ := [(19, .load 2 16 8), (22, .load 2 24 8)]) (p := 4) (lim := lim0) hA hm hpc (by decide +kernel)
+      rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hL.1 hL.2 (mem_entry_leaf hpre hS hm (lim := lim0) (by decide +kernel) (by decide)) (o := 0) (n := 552) (by decide) (by simp)
         (by show some (gOf _ _ 19, 552) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, h, hf, hc0, baseB_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (by heavy_decide)
+      ⟨n, h, hf, hc0, baseB_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (by decide +kernel)
         (by have := len_word0 hpre (.inr ⟨hf, rfl⟩); rwa [hc0] at this),
         by rw [g22]; omega, by rw [g22]; omega, by rw [g22, g19, Nat.sub_zero]; exact hND⟩⟩)
   case refine_5.inr.inl => -- [4] the empty root's descent a step at a time
@@ -252,10 +259,10 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
         (24, .load 2 24 8)] (entry.envAt k (g0 m0) m0) 24).toNat = h := by rw [gOf_some rfl]; exact t24
     exact .done _ (.inr ⟨28, _, next_std (B := zd) (P' := PZd rt σ0 m0 fr)
       (σ := [(19, .load 2 16 8), (21, .lit 0), (22, .bin .and .W64 (.load 2 24 8) (.lit 7)),
-        (24, .load 2 24 8)]) (p := 4) (lim := lim0) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hL.1 (o := 0) (n := 552) (by decide) (by simp)
+        (24, .load 2 24 8)]) (p := 4) (lim := lim0) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hL.1 hL.2 (mem_entry_leaf hpre hS hm (lim := lim0) (by decide +kernel) (by decide)) (o := 0) (n := 552) (by decide) (by simp)
         (by show some (gOf _ _ 19, 552) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, h, hf, hc0, baseB_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (by heavy_decide)
+      ⟨n, h, hf, hc0, baseB_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (by decide +kernel)
         (by have := len_word0 hpre (.inr ⟨hf, rfl⟩); rwa [hc0] at this),
         g24, by rw [g21, g22]; omega, by rw [g22, g24], by rw [g21, g19, Nat.sub_zero]; exact hND⟩⟩)
   case refine_6.inr.inr => -- [5] the front edge with none left: the climb that frees the path
@@ -264,11 +271,11 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
     have hl := (path_facts hpre hs).2.2.2.2.2.1
     have g19 : gOf [(19, .load 2 8 8)] (entry.envAt k (g0 m0) m0) 19 = (frontEdge n kk).1 := by rw [gOf_some rfl]; exact t8e
     exact .done _ (.inr ⟨23, _, next_std (B := z) (P' := PZ rt σ0 m0 fr) (σ := [(19, .load 2 8 8)])
-      (p := 4) (lim := lim0) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hb (o := 0) (n := 544) (by decide) (by simp)
+      (p := 4) (lim := lim0) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hb (by simp) (mem_entry_leaf hpre hS hm (lim := lim0) (by decide +kernel) (by decide)) (o := 0) (n := 544) (by decide) (by simp)
         (by show some (gOf _ _ 19, 544) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, h, kk, 0, hs, by omega, baseB_leaf hpre hS hm (by heavy_decide) (by heavy_decide)
-        (by heavy_decide) (by have := len_word0 hpre hs; rwa [show count n - kk = 0 by omega] at this),
+      ⟨n, h, kk, 0, hs, by omega, baseB_leaf hpre hS hm (by decide +kernel) (by decide +kernel)
+        (by decide +kernel) (by have := len_word0 hpre hs; rwa [show count n - kk = 0 by omega] at this),
         by omega, by rw [g19, ha]⟩⟩)
   case refine_8.inr.inl => -- [7] the leaf root with an entry
     have hh : h = 0 := by omega
@@ -278,10 +285,10 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
       rw [gOf_some rfl]; exact t16
     exact .done _ (.inr ⟨1, _, next_std (B := DyingNext.rt) (P' := PRt rt σ0 m0 fr)
       (σ := [(19, .load 2 16 8), (23, .bin .sub .W64 (.load 2 64 8) (.lit 1))]) (p := 4) (lim := lim1)
-      hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hL.1 (o := 0) (n := 544) (by decide) (by simp)
+      hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hL.1 hL.2 (mem_entry_leaf hpre hS hm (lim := lim1) (by decide +kernel) (by decide)) (o := 0) (n := 544) (by decide) (by simp)
         (by show some (gOf _ _ 19, 544) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, 0, baseA_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (.inr ⟨hf, rfl⟩) (by omega)
+      ⟨n, 0, baseA_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (.inr ⟨hf, rfl⟩) (by omega)
         (gOf_some rfl), hf, by rw [g19, hfe], by rw [hfe]⟩⟩)
   case refine_9.inr.inl => -- [8] the root's descent by 8, with an entry
     have hND := root_nd hpre hf
@@ -294,10 +301,10 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
         (entry.envAt k (g0 m0) m0) 22).toNat = h := by rw [gOf_some rfl]; exact t24
     exact .done _ (.inr ⟨3 + 0, _, next_std (B := rx 0) (P' := PRx rt σ0 m0 fr 0)
       (σ := [(19, .load 2 16 8), (22, .load 2 24 8), (23, .bin .sub .W64 (.load 2 64 8) (.lit 1))])
-      (p := 4) (lim := lim1) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hL.1 (o := 0) (n := 552) (by decide) (by simp)
+      (p := 4) (lim := lim1) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hL.1 hL.2 (mem_entry_leaf hpre hS hm (lim := lim1) (by decide +kernel) (by decide)) (o := 0) (n := 552) (by decide) (by simp)
         (by show some (gOf _ _ 19, 552) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, h, baseA_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (.inr ⟨hf, rfl⟩) (by omega)
+      ⟨n, h, baseA_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (.inr ⟨hf, rfl⟩) (by omega)
         (gOf_some rfl), hf, by rw [g22]; omega, by rw [g22]; omega,
         by rw [g22, g19, Nat.sub_zero]; exact hND⟩⟩)
   case refine_11.inr.inl => -- [10] the root's descent a step at a time, with an entry
@@ -320,10 +327,10 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
     exact .done _ (.inr ⟨2, _, next_std (B := rd) (P' := PRd rt σ0 m0 fr)
       (σ := [(19, .load 2 16 8), (21, .lit 0), (22, .bin .and .W64 (.load 2 24 8) (.lit 7)),
         (24, .load 2 24 8), (23, .bin .sub .W64 (.load 2 64 8) (.lit 1))]) (p := 4) (lim := lim1)
-      hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hL.1 (o := 0) (n := 552) (by decide) (by simp)
+      hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hL.1 hL.2 (mem_entry_leaf hpre hS hm (lim := lim1) (by decide +kernel) (by decide)) (o := 0) (n := 552) (by decide) (by simp)
         (by show some (gOf _ _ 19, 552) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, h, baseA_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (.inr ⟨hf, rfl⟩) (by omega)
+      ⟨n, h, baseA_leaf hpre hS hm (by decide +kernel) (by decide +kernel) (.inr ⟨hf, rfl⟩) (by omega)
         (gOf_some rfl), hf, g24, by rw [g21, g22]; omega, by rw [g22, g24],
         by rw [g21, g19, Nat.sub_zero]; exact hND⟩⟩)
   case refine_12.inr.inr => -- [11] the front edge's leaf, with an entry
@@ -341,10 +348,10 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
     exact .done _ (.inr ⟨0, _, next_std (B := ed) (P' := PEd rt σ0 m0 fr)
       (σ := [(19, .load 2 8 8), (21, .load 2 16 8), (22, .load 2 24 8),
         (23, .bin .sub .W64 (.load 2 64 8) (.lit 1))]) (p := 4) (lim := lim1)
-      hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (fresh_mk hpre hS hA hc hm (by decide) rfl rfl rfl hb (o := 0) (n := 544) (by decide) (by simp)
+      hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
+      (fresh_mk hpre hS hA hc (by decide) rfl rfl rfl hb (by simp) (mem_entry_leaf hpre hS hm (lim := lim1) (by decide +kernel) (by decide)) (o := 0) (n := 544) (by decide) (by simp)
         (by show some (gOf _ _ 19, 544) = _; rw [g19, BitVec.add_zero]))
-      ⟨n, h, kk, baseA_leaf hpre hS hm (by heavy_decide) (by heavy_decide) hs (by omega) (gOf_some rfl),
+      ⟨n, h, kk, baseA_leaf hpre hS hm (by decide +kernel) (by decide +kernel) hs (by omega) (gOf_some rfl),
         hf, g19, g21, g22⟩⟩)
 end
 

@@ -30,7 +30,8 @@ theorem eq_base_add (b a : BitVec 64) : a = b + BitVec.ofNat 64 (a - b).toNat :=
 /-- **The scratches kept**: memory kept but on `R`, which misses every cell. -/
 theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
-    (h : TlsScratch σ T tbs off lines d) (hs : SameOutside d d' R) (hk : Kept d d')
+    (h : TlsScratch σ T tbs off lines d) (hla : LiveApart σ d) (hs : SameOutside d d' R)
+    (hk : KeptRel (rtRel σ.own) d d')
     (hR : ∀ i < T, ∀ a, InRange (scratchCell (tbs i) off) scratchCellBytes a → ¬R a)
     (hlive : σ'.live = σ.live) (hown : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone) :
     TlsScratch σ' T tbs off lines d' := by
@@ -48,7 +49,10 @@ theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : N
     rwa [BitVec.add_zero] at this
   refine ⟨⟨w0', hw (by unfold scratchCellBytes; omega) w8, hw (by unfold scratchCellBytes; omega) w16,
       ⟨len, hw (by unfold scratchCellBytes; omega) w24, hle⟩,
-      ⟨s, hw (by unfold scratchCellBytes; omega) w32, hs01⟩, hal, hnw, fun j hj => hk _ (hml j hj),
+      ⟨s, hw (by unfold scratchCellBytes; omega) w32, hs01⟩, hal, hnw, fun j hj => hk.getRt (hla.1 _ (hl (by
+        rcases Nat.eq_zero_or_pos (lines i).2 with h0 | h0
+        · rw [h0] at hj; simp at hj
+        · exact h0)) j hj) (hml j hj),
       ⟨fun j hj => by rw [hcb j hj]; exact hmc.1 j hj, hmc.2⟩⟩, fun h => hlive ▸ hl h, hdis,
     fun p hp => ⟨fun ho => ?_, (hno p hp).2⟩⟩
   rcases hown p ho with h | h
@@ -67,7 +71,7 @@ theorem recDrainSpec (hp : Placed code k)
     (hplt : PltJmp "__tls_get_addr")
     (htls : TlsGetAddrSpec rt Sr tb) (hcell : cell = tb + dtpA) (hSr : Sr + 112 ≤ S) :
     RecDrainSpec rt S T tbs off cell data vt v rc mc pv ev base pp ep p eq := by
-  intro c hcl σ lines m hm
+  intro _ c hcl σ lines m hm
   obtain ⟨hcp, -, hrta, hts, hoffr⟩ := hm
   let P : Prm := ⟨T, data, v, rc, mc, pv, ev, cell, base, pp, ep, p, eq⟩
   have hpre : Pre rt S P c σ m :=
@@ -91,7 +95,7 @@ theorem recDrainSpec (hp : Placed code k)
       .inl ⟨hpc, hrsp, σ1, lines, ?_, ?_, fun _ hb => nomatch hb⟩
   · have hNL : ∀ a, ¬NewLive σ σ1 T lines lines a := fun a ⟨b, hb, h1, h2, _⟩ =>
       h1.elim (fun h => h (hlive ▸ hb)) fun ⟨i, hi, he⟩ => h2 i hi he
-    refine ⟨⟨_, rfl, hso.mono fun a ha => ?_⟩, hsv, hdf, hrt.2⟩
+    refine ⟨⟨_, rfl, hso.mono fun a ha => ?_⟩, saved_rt (RtMem σ T lines m.dmem) hsv fun _ h => .inl h, hdf, hrt.2⟩
     rcases ha with h | h | h
     · exact .inl h
     · exact .inr ⟨.inl h, hNL a⟩
@@ -101,7 +105,7 @@ theorem recDrainSpec (hp : Placed code k)
         (fun a => ∃ i < 32, a = P.slot c.worker + BitVec.ofNat 64 i) := fun a ha => by
       simp only [recDrainEff, hpre.2.2.2.2.2.2.2.2.2.2.2.1, ↓reduceIte]
       exact put_out fun i hi he => ha ⟨i, by rw [optBytes_length] at hi; exact hi, he.symm⟩
-    refine ⟨⟨hrt.1.1, hrt.1.2.1⟩, tls_keep hts (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
+    refine ⟨⟨hrt.1.1, hrt.1.2.1⟩, tls_keep hts hrta.2.1 (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
         fun q hq => hrt.1.2.2 q hq,
       fun i hi q hq => .inr (.inr ⟨i, hi, hq⟩), fun b hb _ => hlive ▸ hb,
       fun q hq => (hrt.1.2.2 q hq).elim .inl fun h => .inr (.inl h),

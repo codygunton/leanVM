@@ -9,6 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpeningIntoPcsClaims
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Opening::into_pcs_claims` meets `IntoPcsSpec`
@@ -258,10 +259,11 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sm : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart and mapped, its GOT slots, its
-memory what it owned at the entry or what was not data memory then. -/
+memory what it owned at the entry or what was not data memory then, the threads the entry's. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ (∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) ∧
+    SameThreads σ0 σ1
 
 /-- After the call of `malloc`: RAX (ghost 20) `0` and the live blocks as they were, or a block of
 48 bytes handed out, aligned as `malloc` aligns it, live. -/
@@ -339,7 +341,7 @@ theorem rtpre_callee (hpre : RtPre rt S σ0 m0) (hS : Sm + 80 ≤ S) {d : Machin
     unfold scratchRet at hs
     rw [inRange_iff (by omega), hlo] at hs
     obtain ⟨hm, hno⟩ := stack_ok hpre (a := a) (by omega) (by omega)
-    rcases h1.2.2.2 a ho with h | h
+    rcases h1.2.2.2.1 a ho with h | h
     · exact hno h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
@@ -389,11 +391,11 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
   refine ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
   have hrsp : rspOf st1.data = base m0 := by
-    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) (by heavy_decide),
+    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) (by decide +kernel),
       show (0 : Int) = ((0 : Nat) : Int) from rfl, eval_ptr h0 0]
     exact BitVec.add_zero _
   have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by heavy_decide)
+  have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
   have hW : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 80)] a → ∃ i < 80,
       a = base m0 + BitVec.ofNat 64 i := fun a h ↦ inLim0 h0 (by decide) h
   have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hinv0 fun a ha ↦
@@ -405,17 +407,17 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
       obtain ⟨j, hj, he⟩ := hW _ h
       exact hoff l hl i hi (he ▸ (frame_byte hrt hS80 (by omega)).2)
   have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
-    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla0 hk1, hgs, fun _ h ↦ .inl h⟩
+    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla0 hk1, hgs, fun _ h ↦ .inl h, rfl, rfl⟩
   have hPc := rtpre_callee hrt hS hrsp hk1 hrt1
   have hrdi : (reg st1.data .rdi).toNat = 48 := by
     show (st1.data.regs.get64 .rdi).toNat = _
-    rw [hm.regs .rdi (.lit 48) (by heavy_decide)]
+    rw [hm.regs .rdi (.lit 48) (by decide +kernel)]
     rfl
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (B := post) (H' := NoH) (P' := PostP rt σ0 S m0)
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sm a ∨ False ∨ (st1.data.dmem.get? a).isNone)
-    (by heavy_decide) ?_) fun st2 h ↦ ⟨_, h⟩
+    (by decide +kernel) ?_) fun st2 h ↦ ⟨_, h⟩
   rintro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
   have h17 : gC [] [(.rax, 20)] [] (entry.envAt k (g0 m0) m0) st2.data 17 = base m0 := by
@@ -430,7 +432,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
     (fun c hc ↦ by cases hc), fresh2_none (by decide : post.rs.length ≤ 4),
     (fun q hq ↦ by cases hq), fun q hq ↦ ?_,
     fun a h ↦ .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
-      (by heavy_decide) (h.elim id False.elim)), ?_⟩
+      (by decide +kernel) (h.elim id False.elim)), ?_⟩
   · have he := (regions_ent hpre hS80 hreg hr).2 i hi
     rcases h with h | h | h
     · exact he.2 (.inl h)
@@ -440,7 +442,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
     subst hq
     exact align_ok hpre hS80 (n := 88)
       (by show some (gC [] [(.rax, 20)] [] (entry.envAt k (g0 m0) m0) st2.data 17, 88) = _; rw [h17])
-  · refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, ?_⟩
+  · refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_, hpost.threads⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
@@ -502,7 +504,7 @@ theorem post_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 
     have h20 : g 20 ≠ 0 :=
       of_decide_eq_false (ProverAsm.Runtime.X64.FinishGrow.cZero_spec hz).symm
     obtain ⟨-, hH, hal, hlv⟩ := hcase.resolve_left fun h ↦ h20 h.1
-    have hmem : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (by heavy_decide)
+    have hmem : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (by decide +kernel)
     have hk : Kept st.data.dmem st'.data.dmem := by rw [hmem]; exact fun _ h ↦ h
     have hgot' : got.regions g = frameRs m0 ++ [(g 20, 48)] := by
       show [(g 17, 88), (g 5, 32), (g 4, 48), (g 18, 8), (g 20, 48)] = _
@@ -512,8 +514,8 @@ theorem post_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 
       rw [show [(g 17, 88), (g 5, 32), (g 4, 48), (g 18, 8)] = post.regions g from rfl, this]
     obtain ⟨hff, -⟩ := frame_facts hpre hS
     refine .done _ (.inl ⟨_, hA.next (B := got) hm hpc (σ := []) (p := 4) (lim := [])
-      (by heavy_decide) ?_ (fun q hq ↦ by cases hq) (fun q hq ↦ ?_)
-      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by heavy_decide)
+      (by decide +kernel) ?_ (fun q hq ↦ by cases hq) (fun q hq ↦ ?_)
+      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (h.elim id False.elim))) ?_⟩)
     · rw [gOf_nil]
       refine fresh2_handed (σ := σ0) (σ' := σ1) (d1 := m0) (d2 := st'.data) (S := S)
@@ -555,7 +557,7 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
   have hb1 : (got.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 32) := by rw [hgot]; rfl
   have hb2 : (got.envAt k g st.data).regions[2]? = some (reg m0 .rsi, 48) := by rw [hgot]; rfl
   have hb4 : (got.envAt k g st.data).regions[4]? = some (g 20, 48) := by rw [hgot]; rfl
-  obtain ⟨hdf, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, h20, hH, hal, hlv⟩ := hA.p
+  obtain ⟨hdf, σ1, ⟨hinv1, hla1, hgs1, hown1, hth1⟩, h20, hH, hal, hlv⟩ := hA.p
   obtain ⟨hrt, -, -, hobj, -, hgd, -⟩ := id hpre
   obtain ⟨⟨hS0, hS1, -⟩, -, -, -, -, hgoff⟩ := id hrt
   obtain ⟨hmd, hnwd, hod⟩ := hobj _ (List.mem_cons_self ..)
@@ -565,9 +567,9 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wGot ⟨trivial, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   rintro st' ⟨hm, -, hpc⟩
-  have hw : writesWithin wGot.S0 [(0, 0, 80), (1, 0, 32), (4, 0, 48)] = true := by heavy_decide
+  have hw : writesWithin wGot.S0 [(0, 0, 80), (1, 0, 32), (4, 0, 48)] = true := by decide +kernel
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc
-    (lim := [(0, 0, 80), (1, 0, 32), (4, 0, 48)]) (by heavy_decide)
+    (lim := [(0, 0, 80), (1, 0, 32), (4, 0, 48)]) (by decide +kernel)
   have hso := hm.sameOutside_within hA.wf hw
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   -- A byte the walk wrote: the frame's, the result's or the block's.
@@ -623,7 +625,7 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
       (hnot _ (hcases _ (hlimw _ h))).2 l hl i hi rfl
   have hpost : RtPost rt S σ0 σ1 (InRange (reg m0 .rdi) 32) m0 st'.data := by
     refine ⟨h3, hrt', ProverX64V3Clmul.Runtime.LiveApart.of_kept hla1 hk,
-      h4.mono fun a h ↦ ?_, fun a ha ↦ ?_, hgs'⟩
+      h4.mono fun a h ↦ ?_, fun a ha ↦ ?_, hgs', hth1⟩
     · rcases h with h | h | h | h
       · rcases hcases a h with ⟨i, hi, rfl⟩ | h | ⟨i, hi, rfl⟩
         · exact .inr (.inl (frame_scratch hrt hS hi))
@@ -647,11 +649,11 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
   have hres : ∀ j < 4, ∀ v : Sym, (∀ t < 8, findWrite 1 (8 * j + t) wGot.S0.mem = some (v, t)) →
       fieldOf st'.data.dmem (reg m0 .rdi) j = (v.eval (got.envAt k g st.data)).toNat :=
     fun j hj v hv ↦ wordOf_at hm hb1 (by omega) hv
-  have hblock : blockOk wGot.S0 = true := by heavy_decide
+  have hblock : blockOk wGot.S0 = true := by decide +kernel
   refine .done _ ⟨h1, h2, σ1, g 20, ⟨hpost, fun a ha ↦ hown1 a ha⟩, fun i hi ho ↦ ?_,
     hm.df.trans hdf, ⟨fun i hi ↦ hk _ (hH.1 i hi), hH.2.1, hH.2.2⟩, h20,
     hal 4 (by decide) (by decide), hlv, fun t ht ↦ ?_,
-    hres 0 (by decide) (.lit 1) (by heavy_decide), ?_, hres 2 (by decide) (.lit 1) (by heavy_decide),
+    hres 0 (by decide) (.lit 1) (by decide +kernel), ?_, hres 2 (by decide) (.lit 1) (by decide +kernel),
     ?_⟩
   · rcases hown1 _ ho with h | h
     · exact (hod i hi).1 h
@@ -680,9 +682,9 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
     show some _ = some ((NativeRustcX64.bytesOf m0.dmem (reg m0 .rsi) 48)[t]'ht)
     simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
     rw [show (got.envAt k g st.data).mem0 = st.data.dmem from rfl, hsame]
-  · rw [hres 1 (by decide) (.ptr 4 0) (by heavy_decide),
+  · rw [hres 1 (by decide) (.ptr 4 0) (by decide +kernel),
       show ((0 : Int)) = ((0 : Nat) : Int) from rfl, eval_ptr hb4 0, BitVec.add_zero]
-  · rw [hres 3 (by decide) (.var Reg64.rdx.idx) (by heavy_decide)]
+  · rw [hres 3 (by decide) (.var Reg64.rdx.idx) (by decide +kernel)]
     exact congrArg BitVec.toNat (hA.fixed.regs .rdx)
 
 end

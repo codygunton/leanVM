@@ -29,11 +29,10 @@ elements' words are apart (`FixupsApart`, `CountsApart`), and the tasks are chun
 (`rangeTask`, `chunkLo`, `chunkHi`): the claims are confined, race-free and commute
 (`TaskRegions`).
 
-`finishFixups_site`, `finishCounts_site`: under `DrainSpecRaceFree` and the trampoline's contract
-(`JobSpec`), `drain` leaves each element's words as the element alone leaves them, and every other
-byte as it was, outside the scratch stack and the counter. `finishCounts_site_model` and
-`finishFixups_site_model`: those words are the model's of `ProverAsm.Runtime.Sites.Cpu`, on the
-memory's values (`finishCounts_deterministic`, `finishFixups_deterministic`).
+This file has the jobs, the words each task writes and their values: `finishCounts_site_model` and
+`finishFixups_site_model` say that those words are the model's of `ProverAsm.Runtime.Sites.Cpu`, on the memory's
+values (`finishCounts_deterministic`, `finishFixups_deterministic`). It names no contract of the pool, so
+`segments::run`'s proofs do not depend on it; what `drain` leaves is in `ProverAsm.Runtime.FinishDrain`.
 -/
 
 namespace ProverAsm.Runtime
@@ -52,6 +51,12 @@ def finishFixupsTrampoline : Label :=
 /-- The fixups' `call_once` vtable shim. -/
 def finishFixupsCallOnce : Label :=
   "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute3RunNtNtB1d_8segments7SegmentINtNtCsgFX3jaOk65H_5alloc3vec3VecAyj19_EEKj1_NCINvB9_10chunks_mutB18_NCINvB9_12for_each_mutB18_NCNvB2a_6finish0E0E0E0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableB1f_"
+
+/-- The vtable of the fixups' job (`.LBB485_567`'s publication writes it to the job). -/
+def fixVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.21"
+
+/-- The vtable of the count pass's job. -/
+def cntVt : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.22"
 
 /-- The count pass's trampoline. -/
 def finishCountsTrampoline : Label :=
@@ -86,9 +91,12 @@ def fixupsJT : Label := ".LJTI506_0"
 
 /-- The jump table's targets, by the table's discriminant (`Xor`, `Mul`, `Set`, `Deref`, `Jump`,
 `Keccak`): the arms of `Row::count` in the trampoline. -/
-def fixupsArm (i : Nat) : Label :=
+def fixupsArms : List Label :=
   [".LExecuteRunClosure02_19", ".LExecuteRunClosure02_25", ".LExecuteRunClosure02_29",
-    ".LExecuteRunClosure02_36", ".LExecuteRunClosure02_40", ".LExecuteRunClosure02_44"].getD i ""
+    ".LExecuteRunClosure02_36", ".LExecuteRunClosure02_40", ".LExecuteRunClosure02_44"]
+
+/-- The jump table's target for discriminant `i` (`fixupsArms`). -/
+def fixupsArm (i : Nat) : Label := fixupsArms.getD i ""
 
 /-- Entry `i` of the jump table: a `u32` whose sign extension is its target's offset from the
 table (`.long .LBB506_19-.LJTI506_0`). -/
@@ -248,7 +256,8 @@ stack, the counter and the memory the runtime may change (`DrainFrame`); the cal
 are kept. -/
 def FinishFixupsPost (fx : Nat → List (BitVec 64 × Nat)) (L S : Nat) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  FixupsBytes fx L (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ Saved m m' ∧ m'.df = false
+  FixupsBytes fx L (DrainFrame S σ T lines m) m.dmem m'.dmem ∧
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- Memory that is the tasks in order outside `G` holds the segments' words there. -/
 theorem fixupsBytes_of_tasksRun {w L : Nat} (hw : 0 < w) {fx : Nat → List (BitVec 64 × Nat)}
@@ -263,33 +272,6 @@ theorem fixupsBytes_of_tasksRun {w L : Nat} (hw : 0 < w) {fx : Nat → List (Bit
   obtain ⟨t, htn, ht1, ht2⟩ := (chunks_covered hw k).mpr hk
   exact h1 t htn k ht1 ht2 hk hr
 
-/-- **`finish`'s fixups**: under the pool's contract for race-free jobs and the trampoline's
-contract (from the job's invariant `Inv`, which reads no segment's words, and a stack apart from the
-job's bytes `J`), `drain`, entered with the job published, the counter at `0`, the invariant
-holding, the runtime's state and the workers' scratches in place, the job's bytes and its stack off
-them (`OffRt`), and its stack apart from `J`, leaves each segment's words as its fixups leave them
-(`FinishFixupsPost`). `finishFixups_site_env` instantiates the invariant. -/
-theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 w L : Nat} (hw : 0 < w) {data vt : BitVec 64} {fx : Nat → List (BitVec 64 × Nat)}
-    (hf : FixupsApart fx L cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
-    (hinv : InvFrame Inv (fixupsW fx w L))
-    (hjob : JobSpec rt S T tbs off (finishFixupsJob data vt w L) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (FinishFixupsPost fx L S σ T lines) := by
-  have ht := (segs_taskRegions hf).ranges (chunks_disjoint w L) ((L + w - 1) / w)
-  intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost, hsv⟩
-  exact ⟨hpc, hsp, fixupsBytes_of_tasksRun hw hf hpost, hsv⟩
-
 /-- **The fixups' inline path**: with fewer than two tasks or threads, `for_each_mut` runs the
 closure in the dispatcher; where that run meets the closure's contract on all the tasks, it leaves
 the segments' words as the dispatch does, outside the scratch stack and the memory the runtime may
@@ -300,7 +282,7 @@ theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (Bi
     (h : ClaimPost S (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq σ σ' T lines lines'
       ⟨0, (L + w - 1) / w, ww⟩ m m') :
     FixupsBytes fx L (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
-      Saved m m' ∧ m'.df = false := by
+      SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
   exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv, hdf⟩
 
@@ -313,23 +295,32 @@ def FixupsLayout.J [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : F
     (p : BitVec 64) : Prop :=
   F.Reads p ∨ ∃ k < F.L, segReg fx k p
 
+/-- The fixups' bytes but the jump table's: the chain's words, the outputs, `segBytes` and the
+segments' words. None is the last address (`FixupsInv.low`); the table, one object of 24 bytes, only does
+not wrap around. -/
+def FixupsLayout.Low (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (p : BitVec 64) : Prop :=
+  (∃ a, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) ∧
+    InRange a 8 p) ∨ InRange F.base (584 * F.L) p ∨ F.segBytes p ∨ ∃ k < F.L, segReg fx k p
+
 /-- The fixups' invariant: the environment in place; each segment's output holding a segment's
 fixups and overlay of which `fx k` is each fixup's count's address and delta (`SegFixupsAt`), the
-bytes the trampoline reads for it among `F.Reads`; the segments' words mapped and apart from what
-the trampoline reads; the outputs mapped and below `2 ^ 63`; the jump table in place; the job's bytes
-in the lower half of the address space (a user address), so that none of its words wraps around. -/
+bytes the trampoline reads for it among `F.segBytes`; the segments' words mapped and apart from what
+the trampoline reads; the outputs mapped and ending below `2 ^ 64`; the jump table in place, not wrapping
+around; no other byte of the job (`F.Low`) the last address `2 ^ 64 - 1`, so that none of its words wraps
+around. -/
 structure FixupsInv [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
     (d : DataMem) : Prop where
   env : FinishFixupsEnvAt F d
   segs : ∀ k < F.L, ∃ s fp ctrl t cp nch addr,
     SegFixupsAt d (F.out k) s fp ctrl t cp nch addr (fx k) ∧
-      ∀ p, SegFixupsReads (F.out k) fp ctrl s.fixups.size t.mask cp nch p → F.Reads p
+      ∀ p, SegFixupsReads (F.out k) fp ctrl s.fixups.size t.mask cp nch p → F.segBytes p
   mapped : ∀ k < F.L, ∀ x ∈ fx k, Mapped d x.1 4
   apart : ∀ p, F.Reads p → ∀ k < F.L, ¬ segReg fx k p
   outs : Mapped d F.base (584 * F.L)
-  outLow : F.base.toNat + 584 * F.L < 2 ^ 63
+  outLow : F.base.toNat + 584 * F.L < 2 ^ 64
   jt : ∀ i < 6, JTEntryAt d i
-  low : ∀ p, F.J fx p → p.toNat < 2 ^ 63
+  jtNw : NoWrap (addrOf fixupsJT) 24
+  low : ∀ p, F.Low fx p → p.toNat + 1 < 2 ^ 64
 
 theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + BitVec.ofNat 64 i))
     {d d' : DataMem} {v : Nat} (hag : ∀ p, R p → d'.get? p = d.get? p) (h : WordAt d a 8 v) :
@@ -349,14 +340,14 @@ theorem FixupsInv.of_reads [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)
     hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
     fun k hk' ↦ by
       obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
-      exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
+      exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (.inr (.inr (.inl (hr p hp)))), hr⟩,
     fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart,
     fun i hi ↦ hk _ (h.outs i hi), h.outLow,
     fun i hi ↦ by
       obtain ⟨v, hv, he⟩ := h.jt i hi
       refine ⟨v, hv.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr ?_))), he⟩
       rw [add_ofNat_ofNat _ rfl]
-      exact inRange_add_ofNat _ (by omega) (by decide), h.low⟩
+      exact inRange_add_ofNat _ (by omega) (by decide), h.jtNw, h.low⟩
 
 /-- **The fixups' invariant reads no segment's word.** -/
 theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
@@ -365,24 +356,6 @@ theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (
     (fun d h t _ p hp ↦ ?_)
   rintro ⟨e, -, -, he, hr⟩
   exact h.apart p hp e he hr
-
-/-- **`finish`'s fixups, from their environment**: `finishFixups_site` with the job's invariant
-`FixupsInv` and the job's bytes `FixupsLayout.J`. -/
-theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 : Nat} {F : FixupsLayout} (hw : 0 < F.w) {vt : BitVec 64}
-    {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
-    (hjob : JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq
-      (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
-        FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, F.J fx p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ F.J fx p)
-      (FinishFixupsPost fx F.L S σ T lines) :=
-  finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob
 
 /-- **The fixups are the model's**: a segment's word after the dispatch is its value after the
 model of `finish`'s fixups (`finishFixups_deterministic`) on any tiling of the chunks, in any
@@ -497,7 +470,8 @@ def CountsBytes (tot : BitVec 64) (seg : Nat → BitVec 64) (K P : Nat) (G : Bit
 the callee-saved registers are kept. -/
 def FinishCountsPost (tot : BitVec 64) (seg : Nat → BitVec 64) (K P S : Nat) (σ : RtState)
     (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  CountsBytes tot seg K P (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ Saved m m' ∧ m'.df = false
+  CountsBytes tot seg K P (DrainFrame S σ T lines m) m.dmem m'.dmem ∧
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- Memory that is the tasks in order outside `G` holds the serial counts there. -/
 theorem countsBytes_of_tasksRun {tot : BitVec 64} {seg : Nat → BitVec 64} {K P : Nat}
@@ -513,34 +487,6 @@ theorem countsBytes_of_tasksRun {tot : BitVec 64} {seg : Nat → BitVec 64} {K P
   obtain ⟨t, htn, ht1, ht2⟩ := (chunks_covered (w := 4096) (by decide) j).mpr hj
   rw [h1 t htn j ht1 ht2 hj ⟨q, Nat.zero_le _, by omega, hq, hr⟩, get?_slotScan hc hj _ hq hr]
 
-/-- **`finish`'s count pass**: under the pool's contract for race-free jobs and the trampoline's
-contract (from the job's invariant `Inv`, which reads no count, and a stack apart from the job's
-bytes `J`), `drain`, entered with the job published, the counter at `0`, the invariant holding, the
-runtime's state and the workers' scratches in place, the job's bytes and its stack off them
-(`OffRt`), and its stack apart from `J`, makes every pc's counts serial (`FinishCountsPost`).
-`finishCounts_site_env` instantiates the invariant. -/
-theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 K P : Nat} {data vt tot : BitVec 64} {seg : Nat → BitVec 64}
-    (hc : CountsApart tot seg K P cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
-    (hinv : InvFrame Inv (countsW tot seg K P))
-    (hjob : JobSpec rt S T tbs off (finishCountsJob data vt P) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq
-      (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (FinishCountsPost tot seg K P S σ T lines) := by
-  have ht := (slots_taskRegions hc).ranges (chunks_disjoint 4096 P) ((P + 4096 - 1) / 4096)
-  intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost, hsv⟩
-  exact ⟨hpc, hsp, countsBytes_of_tasksRun hc hpost, hsv⟩
-
 /-- **The count pass's inline path**: with fewer than two tasks or threads, `chunks_mut` runs the
 closure in the dispatcher; where that run meets the closure's contract on all the tasks, it makes
 the counts serial as the dispatch does, outside the scratch stack and the memory the runtime may
@@ -551,7 +497,7 @@ theorem finishCounts_inline {S K P ww : Nat} {tot : BitVec 64} {seg : Nat → Bi
     (h : ClaimPost S (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq σ σ' T
       lines lines' ⟨0, (P + 4096 - 1) / 4096, ww⟩ m m') :
     CountsBytes tot seg K P (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
-      Saved m m' ∧ m'.df = false := by
+      SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
   exact ⟨countsBytes_of_tasksRun hc fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv, hdf⟩
 
@@ -564,7 +510,8 @@ structure CountsInv (C : CountsLayout) (d : DataMem) : Prop where
 
 /-- The count pass's words do not wrap around: the environment's word at `data`, the closure's two
 words at `e`, the references at `r` and `cv`, the `Vec`'s buffer and length, the view's three
-words, the segments' arrays' addresses, the run's counts and each count. -/
+words, the segments' arrays' addresses (`8 K` bytes, `8 K` a word), the run's counts and each
+count. -/
 structure CountsNoWrap (C : CountsLayout) : Prop where
   data : C.data.toNat + 8 ≤ 2 ^ 64
   e : C.e.toNat + 16 ≤ 2 ^ 64
@@ -572,7 +519,8 @@ structure CountsNoWrap (C : CountsLayout) : Prop where
   cv : C.cv.toNat + 8 ≤ 2 ^ 64
   vec : (C.vp + 8#64).toNat + 16 ≤ 2 ^ 64
   view : C.v.toNat + 24 ≤ 2 ^ 64
-  sp : C.sp.toNat + 8 * C.K < 2 ^ 64
+  sp : C.sp.toNat + 8 * C.K ≤ 2 ^ 64
+  K8 : 8 * C.K < 2 ^ 64
   tot : C.tot.toNat + 4 * C.P < 2 ^ 64
   count : ∀ j < C.P, ∀ q < C.K + 1, (countAddr C.tot C.seg j q).toNat + 4 ≤ 2 ^ 64
 
@@ -605,23 +553,6 @@ theorem countsInv_frame (C : CountsLayout) :
     (fun d h t _ p hp ↦ ?_)
   rintro ⟨e, -, -, he, hr⟩
   exact h.apart p hp e he hr
-
-/-- **`finish`'s count pass, from its environment**: `finishCounts_site` with the job's invariant
-`CountsInv` and the job's bytes `CountsLayout.J`. -/
-theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
-    (hjob : JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
-      (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq
-      (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, C.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ C.J p)
-      (FinishCountsPost C.tot C.seg C.K C.P S σ T lines) :=
-  finishCounts_site hd hc (countsInv_frame C) hjob
 
 /-- **A count after the pass**: word `q` of pc `j` holds its serial value modulo `2^32`, where its
 bytes are outside the scratch stack and the counter. -/

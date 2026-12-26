@@ -29,15 +29,6 @@ end
 
 public section
 
-/-- `n2` bytes whose bytes are none of `n` bytes', both not wrapping, are apart from them. -/
-theorem apart_of_bytes {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
-    (h : ∀ i < n2, ¬InRange b n (b2 + BitVec.ofNat 64 i)) : Apart b n b2 n2 := by
-  refine Classical.byContradiction fun hap => ?_
-  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
-  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  exact h j hj (by rw [← hj']; exact inRange_of_lt _ hi)
-
 variable [Kraken.Labels] {c : Call}
 
 theorem entry_regions (c : Call) :
@@ -74,7 +65,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **The entry's cut holds at the entry.** -/
 theorem entry_at (he : Entry c) :
-    At2 k c.m0 frameSize (Out c) NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ := by
+    At2 k c.m0 frameSize (Out c) NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ (rtRel c.σ.own) := by
   have hm : gotSyms.all (· ∈ runtimeSyms) = true := by decide
   have hmal : "malloc" ∈ runtimeSyms := by decide
   have hset : "memset" ∈ runtimeSyms := by decide
@@ -88,13 +79,13 @@ theorem entry_at (he : Entry c) :
     | 2, hr => cases hr; exact he.got_clean hmal
     | 3, hr => cases hr; exact he.got_clean hset
     | 4, hr => cases hr; exact he.got_clean hcpy
-  refine At2.entry2 (k := k) (m0 := c.m0) (fsz := frameSize) (rest := [(Reg64.rdi.idx, 56)]) (labs := gotLabs gotSyms)
+  refine At2.toRel <| At2.entry2 (k := k) (m0 := c.m0) (fsz := frameSize) (rest := [(Reg64.rdi.idx, 56)]) (labs := gotLabs gotSyms)
     (lw := gotWords 1 gotSyms) (ret := 38) (ro := gotRo 1 3) ⟨fun r b n hr => (hclean r b n (by exact hr)).1,
       fun r b n hr => (hclean r b n (by exact hr)).2.1, fun r r' b b' n n' hro hne hr hr' => ?_⟩
     (entryGot_words (rest := [(Reg64.rdi.idx, 56)]) (syms := gotSyms) (ret := 38)
       fun l hl i hi => bytes_of_wordAt (he.got.1 l (gotSyms_sub hl)).1 i hi)
     (fun r b n hr i hi => (hclean r b n (by exact hr)).2.2 i hi)
-    ⟨⟨⟨he.inv, he.liveApart, he.got⟩, fun p hp => Or.inl hp, rfl, fun b hb => nomatch hb⟩, he.df⟩
+    ⟨⟨⟨he.inv, he.liveApart, he.got⟩, fun p hp => Or.inl hp, ⟨rfl, rfl⟩, rfl, fun b hb => nomatch hb⟩, he.df⟩
   change (entry.regions (gE c))[r]? = _ at hr
   change (entry.regions (gE c))[r']? = _ at hr'
   rw [entry_regions] at hr hr'

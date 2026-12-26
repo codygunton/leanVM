@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.GPowers
@@ -276,69 +277,19 @@ theorem gPowers_commute (gw : Nat → BitVec 64) {base cell : BitVec 64} {n : Na
 /-- The buffer after the dispatch: every byte of the `n` words at `base` is the word's, every other
 byte as it was, outside `drain`'s unstated bytes (`DrainFrame`: the scratch stack, the counter and
 the memory the runtime may change); the callee-saved registers are kept, and the direction flag is
-clear. -/
-def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (σ : RtState) (T : Nat)
-    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+clear; the runtime goes to some `σ'` and the scratches' lines to some `lines'` (`DrainPost`'s `RtStep`). -/
+def GPowersPost [Kraken.Labels] (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat)
+    (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (rt : Runtime) (tbs : Nat → BitVec 64)
+    (off : Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p =
     if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ Saved m m' ∧
-    m'.df = false
-
-/-- **`g_powers`'s dispatch**: under the pool's contract for race-free jobs and the trampoline's
-contract, `drain`, entered with the job published, the counter at `0`, the environment's chain in
-place (`GPowersInv`), the runtime's state and the workers' scratches in place, the job's bytes and
-its stack off them (`OffRt`), and its stack and return address apart from the job's bytes, leaves
-the buffer's words `gw j` (`GPowersPost`). -/
-theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 n : Nat} {data vt e v base : BitVec 64} (gw : Nat → BitVec 64)
-    (hb : base.toNat + 8 * n < 2 ^ 64)
-    (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec rt S T tbs off (gPowersJob data vt n) cell (GPowersInv data e v base n)
-      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
-        GPowersInv data e v base n m.dmem ∧ RtAt rt σ m.dmem ∧
-        TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, GPowersJ data e v base n p ∨ scratchRet m (S + drainFrame) p →
-          OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ GPowersJ data e v base n p)
-      (GPowersPost gw base n S σ T lines) := by
-  have he := gPowers_commute gw hb hcell
-  intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
-    (fun _ _ _ ↦ rfl)
-    (gPowers_confined gw hb hcell) (gPowers_invFrame data e v base n) (readyFrame_true _)
-    (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (gPowers_raceFree base n)
-    (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
-      hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost⟩
-  refine ⟨hpc, hsp, ?_⟩
-  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
-  refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
-      h.imp_right (·.imp_right (·.resolve_left id))), gPowersEff, ht.runClaims_loop,
-    Nat.sub_zero, get?_gPowersTasks gw hb]
-  have hc : gLo n ((n + 4096 - 1) / 4096) = n := by
-    simp only [gLo]
-    have h1 := Nat.div_add_mod (n + 4096 - 1) 4096
-    have h2 := Nat.mod_lt (n + 4096 - 1) (by decide : 0 < 4096)
-    omega
-  have hiff : InTasks base n 0 (0 + (gPowersJob data vt n).tasks) p ↔ InRange base (8 * n) p := by
-    simp only [InTasks, InRange, Nat.zero_add, gPowersJob]
-    rw [hc]
-    simp [gLo]
-  by_cases h : InRange base (8 * n) p
-  · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
-  · rw [ite_eq_right (fun h' ↦ h (hiff.mp h')), ite_eq_right h]
+    m'.df = false ∧ ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m'
 
 /-- **Word `j` of the buffer is `gw j`**, when its bytes are outside `DrainFrame`. -/
-theorem GPowersPost.word {gw : Nat → BitVec 64} {base : BitVec 64} {n S T : Nat} {σ : RtState}
-    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (hb : base.toNat + 8 * n < 2 ^ 64)
-    (h : GPowersPost gw base n S σ T lines m m') {j : Nat} (hj : j < n)
+theorem GPowersPost.word [Kraken.Labels] {gw : Nat → BitVec 64} {base : BitVec 64} {n S T : Nat}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {off : Nat}
+    {m m' : MachineData} (hb : base.toNat + 8 * n < 2 ^ 64)
+    (h : GPowersPost gw base n S σ T lines rt tbs off m m') {j : Nat} (hj : j < n)
     (hf : ∀ i < 8, ¬ DrainFrame S σ T lines m (base + BitVec.ofNat 64 (8 * j + i))) :
     WordAt m'.dmem (base + BitVec.ofNat 64 (8 * j)) 8 (gw j).toNat := by
   refine wordAt_of_digits (BitVec.isLt (gw j)) fun i hi ↦ ?_
@@ -356,11 +307,13 @@ theorem GPowersPost.word {gw : Nat → BitVec 64} {base : BitVec 64} {n S T : Na
 `mulG (gPow k) = gPow (k + 1)`), word `j < n` of the buffer is the encoding of slot `j` of
 `g_powers`'s model run over any tiling, in any order that keeps each worker's claims in order
 (`gPowers_deterministic`). -/
-theorem gPowers_site_model {F : Type} {gPow : Nat → F} {mulG : F → F} (enc : F → BitVec 64)
-    (hg : ∀ k, mulG (gPow k) = gPow (k + 1)) {base : BitVec 64} {n S T : Nat}
-    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+theorem gPowers_site_model [Kraken.Labels] {F : Type} {gPow : Nat → F} {mulG : F → F}
+    (enc : F → BitVec 64) (hg : ∀ k, mulG (gPow k) = gPow (k + 1)) {base : BitVec 64} {n S T : Nat}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {off : Nat}
+    {m m' : MachineData}
     (hb : base.toNat + 8 * n < 2 ^ 64)
-    (h : GPowersPost (fun j ↦ enc (gPow j)) base n S σ T lines m m') {cs π : List Claim}
+    (h : GPowersPost (fun j ↦ enc (gPow j)) base n S σ T lines rt tbs off m m')
+    {cs π : List Claim}
     (ht : Tiles T 0 ((n + 4096 - 1) / 4096) cs) (hr : Reorder cs π) (v : Nat → F) {j : Nat}
     (hj : j < n) (hf : ∀ i < 8, ¬ DrainFrame S σ T lines m (base + BitVec.ofNat 64 (8 * j + i))) :
     WordAt m'.dmem (base + BitVec.ofNat 64 (8 * j)) 8
@@ -371,5 +324,6 @@ theorem gPowers_site_model {F : Type} {gPow : Nat → F} {mulG : F → F} (enc :
   exact h.word hb hj hf
 
 end
+
 
 end ProverAsm.Runtime

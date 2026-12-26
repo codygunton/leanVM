@@ -69,6 +69,9 @@ variable [Kraken.Labels] {x : Ctx}
 
 theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.2.1
 
+/-- The tile is at most `TILE_WORDS = 4096` words (`TCapture.Geometry`). -/
+theorem Ok.chunk_le (hx : Ok x) : x.c.chunk ≤ 4096 := hx.geom.chunk_le
+
 theorem Ok.tiles (hx : Ok x) : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat →
     (reg x.m0 .rdx).toNat ≤ x.c.tiles := hx.2.2.2.2.2.2.2.1
 
@@ -138,8 +141,8 @@ theorem Hh.congr {g g' : Nat → BitVec 64} (he : ∀ i, i < 50 → g' i = g i) 
 
 /-- **The head with the `div`'s ghosts set.** -/
 theorem head_gD {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) :
-    At2 k x.m0 176 x.Out (Hh x) head (Ph x) (gD x g) st := by
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.scr.Rel)) :
+    At2 k x.m0 176 x.Out (Hh x) head (Ph x) (gD x g) st (rtRel x.scr.Rel) := by
   have hA1 := hA.update (j := 50) (x := BitVec.ofNat 64 (x.c.outLen / x.c.chunk)) (by decide)
     (by decide) head_free.1 (Hh.congr fun i hi ↦ setG_ne (by omega))
     (hA.p.congr fun i hi ↦ setG_ne (by omega))
@@ -159,7 +162,7 @@ theorem head_view (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph
 /-- `SCRATCH`'s words at a cut whose region `8` is the cell: the borrow flag `0`, the state byte `0`
 or `1`. -/
 theorem cell_vals (hx : Ok x) {c : Cut2} {g : Nat → BitVec 64} {d : MachineData}
-    (hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40)) (hrt : RtNow x d) :
+    (hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40)) (hrt : RtNow x.scr d) :
     (Sym.load 8 0 8).eval (c.envAt k g d) = 0#64 ∧
       ∃ s, (Sym.un (.zext .W8) .W32 (.load 8 32 1)).eval (c.envAt k g d) = BitVec.ofNat 64 s ∧
         (s = 0 ∨ s = 1) := by
@@ -304,7 +307,7 @@ theorem rax64 (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x g
 /-- **The task loop's head**: its tests and its `div` (32- or 64-bit) pass, to the call of `register`
 (the thread's first use of `SCRATCH`) or to `.L…_13`, with the `div`'s ghosts set (`gD`). -/
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) {R : MachineState → Prop}
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.scr.Rel)) {R : MachineState → Prop}
     (kReg : ∀ {S : SState} {st' : MachineState},
       callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true → S.reg .rsp = some (.ptr 0 0) →
       Match (head.envAt k (gD x g) st.data) S st'.data →

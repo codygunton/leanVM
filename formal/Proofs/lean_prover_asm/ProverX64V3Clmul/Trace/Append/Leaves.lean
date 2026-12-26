@@ -6,10 +6,10 @@ public import ProverX64V3Clmul.Trace.Common
 # A table's leaves, from the `SET` table's
 
 The tables' dispatches (`Seg.lean`) run the same code but for a few constants. A step's proof is
-stated once, for a table `T`, about the leaves of the `SET` table's walk (`SetLeaves.lean`) adapted
-to `T`: `Leaf.withAl`, `Leaf.withReg`, `Leaf.withStop`. Each table's module checks, by `sym_walk`,
-that its walks give those leaves. `leaf_decide` checks an adapted leaf's writes on the `SET` table's
-leaf.
+stated once, for a table `T`, about the leaves of the `SET` table's walk (`SetLeaves.lean`, written by
+`scripts/rowset-leaves.lean`) adapted to `T`: `Leaf.withAl`, `Leaf.withReg`, `Leaf.withStop`,
+`Leaf.reAt`. Each table's module checks, by `sym_walk`, that its walks give those leaves.
+`leaf_decide` checks an adapted leaf's writes on the `SET` table's leaf.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -27,6 +27,18 @@ def _root_.NativeRustcX64.Sym.Leaf.withReg (lf : Leaf) (r : Reg64) (v : Sym) : L
 
 /-- `lf` at the stop `s`. -/
 def _root_.NativeRustcX64.Sym.Leaf.withStop (lf : Leaf) (s : Stop) : Leaf := { lf with stop := s }
+
+/-- A stop's directive moved by `f`. -/
+def _root_.NativeRustcX64.Sym.Stop.reAt (f : Nat → Nat) : Stop → Stop
+  | .at i => .at (f i)
+  | .call l i => .call l (f i)
+  | .callAt t i => .callAt t (f i)
+  | s => s
+
+/-- `lf` with its stop's directive moved by `f` (a table's directives for the `SET` table's). -/
+def _root_.NativeRustcX64.Sym.Leaf.reAt (lf : Leaf) (f : Nat → Nat) : Leaf := { lf with stop := lf.stop.reAt f }
+
+theorem _root_.NativeRustcX64.Sym.Leaf.reAt_S (lf : Leaf) (f : Nat → Nat) : (lf.reAt f).S = lf.S := rfl
 
 theorem _root_.NativeRustcX64.Sym.Leaf.withAl_mem (lf : Leaf) (al : List (Sym × Nat × Int)) :
     (lf.withAl al).S.mem = lf.S.mem := rfl
@@ -46,6 +58,6 @@ end
 
 /-- A check of an adapted leaf's writes: back to the `SET` table's leaf, then `decide`. -/
 macro "leaf_decide" : tactic => `(tactic| ((try simp only [Leaf.withAl_mem, Leaf.withReg_mem,
-  Leaf.withStop_S, writesIn_withAl, writesIn_withReg]); decide))
+  Leaf.withStop_S, Leaf.reAt_S, writesIn_withAl, writesIn_withReg]); decide))
 
 end ProverX64V3Clmul.Trace.Append

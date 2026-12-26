@@ -209,7 +209,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
       rw [Sym.inRange_iff (by have := hx.frame_noWrap; omega)] at h
       omega) (htlsJ i hi)
   have hdf1 : st1.data.df = false := hm1.df.trans hx.df
-  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.pltHole htls hplt σ
+  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hx.JS_mapped (htlsJ i hi)),
     by rw [hrdi1']; exact hx.inv.2.2.2.2.1.2.1, hdf1⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhole2⟩, hdf2⟩ ↦ ?_
@@ -218,7 +218,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     (HoleKept.of_sameOutside (m' := st1.data) (R := InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3))) hso1
       fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hx.frame_mapped
         (by unfold InRange at h ⊢; omega)).trans hhole2
-  obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
+  obtain ⟨hsv, hinv', hlive', hso2, hown', hgot', -⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (rspOf m).toNat - fr (3 * tc.m3) ≤ p.toNat → ¬ σ.own p →
       (st1.data.dmem.get? p).isSome → st2.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ho hs ↦

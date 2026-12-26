@@ -27,7 +27,7 @@ set_option Elab.async false
 /-- **At the copy out** (`c306`): the tile's facts, the scratch borrowed with the tile in its buffer
 (ghost `54`). -/
 def P306 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  TS x g d ∧ ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
+  TS x g d ∧ ∃ l len, RtIn x.scr d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
     Filled x (g 54) (g 30).toNat x.c.rowWords d.dmem
 
 /-- **A padding lane's row `r ≥ 1`** (`c210`): the lane loop's facts, the row's word (ghost `56`), the
@@ -162,7 +162,7 @@ theorem lane_bounds (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hTS :
   have hcap := hx.capture
   refine ⟨by rw [hg.2.2.2.1]; exact Nat.le_mul_of_pos_left _ hg.2.1, TS.chunk8 hx hTS,
     hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-    hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, ?_, hg.2.2.2.2.2⟩
+    hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, ?_, hg.2.2.2.2.2.1⟩
   have ht := hx.tiles (Nat.lt_of_le_of_lt hTS.2.2.1 hTS.2.2.2.1)
   have := hTS.2.2.2.1
   unfold TCapture.tiles at ht
@@ -190,16 +190,16 @@ theorem pad_rows_loads [Host] {k : Nat} (hx : Ok x) {c : Cut2} (hc : c.rs.take 1
 
 /-- **A write in the lines** keeps the tile's facts and the runtime. -/
 theorem lane_mem (hx : Ok x) {d d' : MachineData} {g : Nat → BitVec 64} (hTS : TS x g d)
-    {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x d l len f) (hk : Kept d.dmem d'.dmem)
+    {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x.scr d l len f) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → InRange (lineBlock l).1 (lineBlock l).2 a) (hdf : d'.df = d.df) :
-    TS x g d' ∧ RtIn x d' l len f := by
+    TS x g d' ∧ RtIn x.scr d' l len f := by
   obtain ⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf0⟩ := hTS
-  obtain ⟨_, _, _, _, hR⟩ := id hIn
+  obtain ⟨_, _, _, _, hR, -⟩ := id hIn
   have hfoot : ∀ a, W a → Foot x a := fun a h ↦
-    (hR.linesOut hx.tlsT (hW a h)).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
+    (hR.linesOut hx.scr (hW a h)).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
   exact ⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs hfoot, hmo.trans hx hs hfoot,
-    hdf.trans hdf0⟩, hIn.frame hx hk hs fun a h ↦ .inr (hW a h)⟩
+    hdf.trans hdf0⟩, hIn.frame hx.scr hk hs fun a h ↦ .inr (hW a h)⟩
 
 end
 
@@ -208,7 +208,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **An edge of the lane loop**: its writes in the lines, its cuts' dirty ranges the same. -/
 theorem lane_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st) {S : SState}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st (rtRel x.scr.Rel)) {S : SState}
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σ A B p S lim = true) (hcov : A.dirty.all (covered σ [] A B) = true)
@@ -219,7 +219,7 @@ theorem lane_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k x.m0 176 x.Out (Hh x) B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k x.m0 176 x.Out (Hh x) B P' (gOf σ (A.envAt k g st.data)) st' (rtRel x.scr.Rel) := by
   refine hA.next_out hm hpc hok hfr hal hbd (fun a h ↦ ?_) hP
   rcases h with h | h
   · rcases inLim_append.mp h with h | h

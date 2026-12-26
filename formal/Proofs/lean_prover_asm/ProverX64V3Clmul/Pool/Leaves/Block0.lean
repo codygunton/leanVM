@@ -285,6 +285,7 @@ theorem RtNow.noGift {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m1 m
     (htls0 : ProverAsm.Runtime.TlsScratch σ0 T tbs off' lines m0.dmem)
     (htls : ProverAsm.Runtime.TlsScratch σ T tbs off' lines m1.dmem)
     (hown : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) (hk0 : Kept m0.dmem m1.dmem)
+    (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone) (hhk : HoleKept m1 m2)
     (hpost : RtPost rt S σ σ' G m1 m2) (hng : NoGift σ σ' m1)
     (hGc : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off') scratchCellBytes p → ¬ G p)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off') scratchCellBytes p → ¬ scratch m1 S p)
@@ -299,7 +300,8 @@ theorem RtNow.noGift {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m1 m
     · rw [h] at hu; exact absurd rfl hu
     · rfl)
   refine ⟨σ', ⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
-    fun p hp ↦ ⟨fun ho ↦ ?_, ((htls i hi).2.2.2 p hp).2⟩⟩, hlive, fun p hp ↦ ?_, hborn⟩
+    fun p hp ↦ ⟨fun ho ↦ ?_, ((htls i hi).2.2.2 p hp).2⟩⟩, hlive, fun p hp ↦ ?_, hborn,
+    fun q hq hu ↦ hhk q hq (hhole q hq hu)⟩
   · refine (htls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
     have hin : InRange (scratchCell (tbs i) off') scratchCellBytes
         (scratchCell (tbs i) off' + BitVec.ofNat 64 j) := by

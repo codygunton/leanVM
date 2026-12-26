@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Tree
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -39,8 +38,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fs : List Fo
 omit [Host] in
 /-- The root's block: a leaf's at height `0`, an internal node's above. -/
 theorem root_size {i : Nat} {n : Node} {h : Nat} (hn : ns[i]? = some (some n))
-    (hnd : NodeAt m0.dmem h none n) : (n.addr, if h = 0 then 544 else 640) ∈ treeBlocks ns := by
-  have hb := root_block hn
+    (hnd : NodeAt m0.dmem h none n) : (n.addr, if h = 0 then 544 else 640) ∈ treeBlocks (ns.drop i) := by
+  have hb := root_block_drop hn
   obtain ⟨a, keys, edges⟩ := n
   rw [NodeAt.eq_def] at hnd
   obtain ⟨-, -, -, -, h0, hint⟩ := hnd
@@ -60,7 +59,7 @@ theorem root_nd {n : Node} {h : Nat} (hnd : NodeAt m0.dmem h none n) :
 
 /-- **At a form's root.** -/
 theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) fo (PFo rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) fo (PFo rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 1 g st := by
   obtain ⟨i, n, hi, hil, hn, h19, h21, hM⟩ := hA.p
   have hc : Std0 fo = true := by decide
@@ -91,7 +90,7 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
   all_goals simp only [CondsOk, AllOf, sb_not, c_zero, c_lt8, c_and7, Bool.not_eq_true',
     Bool.not_eq_false', and_true, Sym.eval, l8, l16, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hh64,
     Nat.mod_eq_of_lt hc64, decide_eq_true_eq, decide_eq_false_iff_not] at hcd
-  all_goals have hM' := memL_leaf hpre hS hA hc hm (lim := [(0, 0, 80)]) (by heavy_decide) (by decide) hM
+  all_goals have hM' := memL_leaf hpre hS hA hc hm (lim := [(0, 0, 80)]) (by decide +kernel) (by decide) hM
   all_goals try (exfalso; omega)
   · -- [0] no entry, the root a leaf: the path's climb
     have hh0 : hh = 0 := hcd.1
@@ -101,8 +100,8 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     obtain ⟨hfe, -⟩ := (descend (shapeAt_of_nodeAt n 0 none hnd)).1 rfl
     obtain ⟨hs0, hl0⟩ := step0_addr (frontAt_zero n 0 none |>.mpr (shapeAt_of_nodeAt n 0 none hnd))
     refine .done _ (.inr ⟨39, _, at_node rt σ0 m0 fs ns node_z (fact_z rt σ0 m0 fs ns) (next_df (B := z)
-      (P' := PZ rt σ0 m0 fs ns) hA hm hpc (σ := []) (p := 2) (lim := [(0, 0, 80)]) (by heavy_decide) rfl
-      (by heavy_decide) (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [keep (by simp)]; exact h17)
+      (P' := PZ rt σ0 m0 fs ns) hA hm hpc (σ := []) (p := 2) (lim := [(0, 0, 80)]) (by decide +kernel) rfl
+      (by decide +kernel) (fresh_node hpre hS hM' (by rw [keep (by simp)]; exact h17)
         rfl rfl rfl hblk (by rw [keep (by simp), h19]) (by simp)) (fun q hq => by cases hq)
       ⟨i, n, 0, 0, 0, by simpa [freedTo] using hT, by omega, hl0, by rw [keep (by simp), h19, hs0, hfe]⟩), ?_⟩)
     rw [μ_z, μ_fo]
@@ -119,8 +118,8 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; simp only [Sym.eval]; rw [l8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hh64]
     refine .done _ (.inr ⟨31 + 0, _, at_node rt σ0 m0 fs ns (node_zx (by decide)) (fact_zx rt σ0 m0 fs ns
       (by decide)) (next_df (B := zx 0) (P' := PZx rt σ0 m0 fs ns 0) hA hm hpc (σ := σ) (p := 2)
-      (lim := [(0, 0, 80)]) (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [keep (by simp [σ])]; exact h17) rfl rfl
+      (lim := [(0, 0, 80)]) (by decide +kernel) rfl (by decide +kernel)
+      (fresh_node hpre hS hM' (by rw [keep (by simp [σ])]; exact h17) rfl rfl
         rfl hblk (by rw [keep (by simp [σ]), h19]) (by simp [hh0])) (fun q hq => by cases hq)
       ⟨i, n, hh, hT, hc0, by rw [g29]; omega, by rw [g29]; omega,
         by rw [g29, Nat.sub_zero, keep (by simp [σ]), h19]; exact hND⟩), ?_⟩)
@@ -141,8 +140,8 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; simp only [Sym.eval]; rw [and7_toNat, l8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hh64]
     refine .done _ (.inr ⟨30, _, at_node rt σ0 m0 fs ns node_zd (fact_zd rt σ0 m0 fs ns)
       (next_df (B := zd) (P' := PZd rt σ0 m0 fs ns) hA hm hpc (σ := σ) (p := 2) (lim := [(0, 0, 80)])
-      (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [keep (by simp [σ])]; exact h17) rfl rfl
+      (by decide +kernel) rfl (by decide +kernel)
+      (fresh_node hpre hS hM' (by rw [keep (by simp [σ])]; exact h17) rfl rfl
         rfl hblk (by rw [keep (by simp [σ]), h19]) (by simp [show hh ≠ 0 by omega]))
       (fun q hq => by cases hq)
       ⟨i, n, hh, hT, hc0, g22, by rw [g27, g28]; omega, g28,
@@ -163,8 +162,8 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     obtain ⟨hfe, -⟩ := (descend (shapeAt_of_nodeAt n 0 none hnd)).1 rfl
     refine .done _ (.inr ⟨17, _, at_node rt σ0 m0 fs ns node_rt (fact_rt rt σ0 m0 fs ns)
       (next_df (B := DropForms.rt) (P' := PRt rt σ0 m0 fs ns) hA hm hpc (σ := σ) (p := 2) (lim := [(0, 0, 80)])
-      (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [keep (by simp [σ])]; exact h17) rfl rfl
+      (by decide +kernel) rfl (by decide +kernel)
+      (fresh_node hpre hS hM' (by rw [keep (by simp [σ])]; exact h17) rfl rfl
         rfl hblk (by rw [keep (by simp [σ]), h19]) (by simp))
       (fun q hq => by cases hq)
       ⟨i, n, 0, hT, ⟨by omega, g23⟩, by rw [hfe, keep (by simp [σ]), h19]⟩), ?_⟩)
@@ -183,8 +182,8 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; simp only [Sym.eval]; rw [l8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hh64]
     refine .done _ (.inr ⟨9 + 0, _, at_node rt σ0 m0 fs ns (node_rx (by decide)) (fact_rx rt σ0 m0 fs ns
       (by decide)) (next_df (B := rx 0) (P' := PRx rt σ0 m0 fs ns 0) hA hm hpc (σ := σ) (p := 2)
-      (lim := [(0, 0, 80)]) (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [keep (by simp [σ])]; exact h17) rfl rfl
+      (lim := [(0, 0, 80)]) (by decide +kernel) rfl (by decide +kernel)
+      (fresh_node hpre hS hM' (by rw [keep (by simp [σ])]; exact h17) rfl rfl
         rfl hblk (by rw [keep (by simp [σ]), h19]) (by simp [show hh ≠ 0 by omega]))
       (fun q hq => by cases hq)
       ⟨i, n, hh, hT, ⟨by omega, g23⟩, by rw [g29]; omega, by rw [g29]; omega,
@@ -210,8 +209,8 @@ theorem fo_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; simp only [Sym.eval]; rw [and7_toNat, l8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hh64]
     refine .done _ (.inr ⟨8, _, at_node rt σ0 m0 fs ns node_rd (fact_rd rt σ0 m0 fs ns)
       (next_df (B := rd) (P' := PRd rt σ0 m0 fs ns) hA hm hpc (σ := σ) (p := 2) (lim := [(0, 0, 80)])
-      (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [keep (by simp [σ])]; exact h17) rfl rfl
+      (by decide +kernel) rfl (by decide +kernel)
+      (fresh_node hpre hS hM' (by rw [keep (by simp [σ])]; exact h17) rfl rfl
         rfl hblk (by rw [keep (by simp [σ]), h19]) (by simp [show hh ≠ 0 by omega]))
       (fun q hq => by cases hq)
       ⟨i, n, hh, hT, ⟨by omega, g23⟩, g22, by rw [g27, g28]; omega, g28,

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Link
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
@@ -42,7 +41,7 @@ theorem split_of (hpre : DyingNextPre rt S σ0 fr m0) {n : Node} {h kk : Nat} (h
   exact path_split n h kk none hF hk
 
 /-- **A word the cut knows**, which the leaf did not write. -/
-theorem known_usize (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) {Sy : SState}
+theorem known_usize (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {r o : Nat} {v : Sym} (hw : ⟨r, o, 8, v⟩ ∈ A.words)
     {b : BitVec 64} {n : Nat} (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) (hon : o + 8 ≤ n)
     (hnone : ∀ t < 8, findWrite r (o + t) Sy.mem = none) :
@@ -55,7 +54,7 @@ theorem known_usize (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) {Sy 
   exact this
 
 /-- The length's new value at a cut of `BaseA`. -/
-theorem len_word (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true)
+theorem len_word (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : lenW ∈ A.words)
     (hnone : ∀ t < 8, findWrite 2 (64 + t) Sy.mem = none) {c : Nat} (hc64 : c < 2 ^ 64)
     (h23 : g 23 = BitVec.ofNat 64 c) : UsizeAt st'.data.dmem (off (reg m0 .rsi) 64) c := by
@@ -80,7 +79,7 @@ theorem load_len {F : List (BitVec 64 × Nat)} (hM : Mem rt σ0 m0 fr.blocks F s
 
 /-- **The leaf's entry**: the function returns its handle, the front the edge after it. -/
 theorem leaf_ret (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true)
     {n : Node} {h kk : Nat} (hs : Sit fr n h kk) (hk : kk < count n) {s : Step} {post : List Step}
     (hsp : Split m0.dmem n h kk [] s post) (hM : Mem rt σ0 m0 fr.blocks [] st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {a : Sym}
@@ -124,7 +123,7 @@ theorem off0 (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
 
 /-- **At the front edge's leaf.** -/
 theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn ed (PEd rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn ed (PEd rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 0 g st := by
   obtain ⟨n, h, kk, ⟨hs, hk, hM, h1, h23⟩, hfr, h19, h21, h22⟩ := hA.p
   have hc : Std ed = true := rfl
@@ -158,10 +157,10 @@ theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       simp only [Bool.not_eq_true', decide_eq_false_iff_not] at this
       omega
     have hpos : 0 < pre.length := List.length_pos_of_ne_nil (hout hle)
-    have hww : writesWithin wEd.S0 [] = true := by heavy_decide
+    have hww : writesWithin wEd.S0 [] = true := by decide +kernel
     have hM' := mem_leaf hpre hS hA hc hm hww (by decide) (by simp) hM
     have hB := next_std (B := cl) (P' := PCl rt σ0 m0 fr) (σ := []) (p := 5) (lim := []) hA hm hpc
-      (by heavy_decide) rfl rfl (by heavy_decide) (fresh2_none (by decide))
+      (by decide +kernel) rfl rfl (by decide +kernel) (fresh2_none (by decide))
       ⟨n, h, kk, pre, s, post, 0, ⟨hs, hk, hM', usize_same hA hm hww h1,
         by rw [gOf_cut rfl]; exact h23⟩, hsp, hpos, by rw [gOf_cut rfl, h19, ha],
         by rw [gOf_cut rfl, h21]; rfl⟩
@@ -177,21 +176,21 @@ theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       omega
     obtain ⟨rfl, rfl⟩ := hin hlt
     have hp4 := ptr4 (A := ed) (k := k) (d := st.data) h4
-    have r0 := usize_wrote (o := 0) (v := .ptr 4 0) hm r1 (by decide) (by heavy_decide)
-    have r8 := usize_wrote (o := 8) (v := .var 21) hm r1 (by decide) (by heavy_decide)
-    have r16 := usize_wrote (o := 16) (v := .var 22) hm r1 (by decide) (by heavy_decide)
-    have i8 := usize_wrote (o := 8) (v := .ptr 4 0) hm r2 (by decide) (by heavy_decide)
-    have i16 := usize_wrote (o := 16) (v := .lit 0) hm r2 (by decide) (by heavy_decide)
+    have r0 := usize_wrote (o := 0) (v := .ptr 4 0) hm r1 (by decide) (by decide +kernel)
+    have r8 := usize_wrote (o := 8) (v := .var 21) hm r1 (by decide) (by decide +kernel)
+    have r16 := usize_wrote (o := 16) (v := .var 22) hm r1 (by decide) (by decide +kernel)
+    have i8 := usize_wrote (o := 8) (v := .ptr 4 0) hm r2 (by decide) (by decide +kernel)
+    have i16 := usize_wrote (o := 16) (v := .lit 0) hm r2 (by decide) (by decide +kernel)
     have i24 := usize_wrote (o := 24) (v := .bin .add .W64 (.var 22) (.lit 1)) hm r2 (by decide)
-      (by heavy_decide)
-    have i0 := usize_kept (o := 0) hm r2 (by decide) (by heavy_decide) (by rw [off0]; exact h1)
-    have i64 := len_word hA hc hm (by decide) (by heavy_decide) hc64 h23
+      (by decide +kernel)
+    have i0 := usize_kept (o := 0) hm r2 (by decide) (by decide +kernel) (by rw [off0]; exact h1)
+    have i64 := len_word hA hc hm (by decide) (by decide +kernel) hc64 h23
     rw [hp4] at r0 i8
     rw [off0] at r0 i0
     simp only [Sym.eval, envAt_vars, h21, h22n] at r8 r16 i24 i16
     rw [add_one (by rw [h22n]; omega), h22n] at i24
     refine .done _ (.inl (leaf_ret hpre hS hA hc hs hk hsp hM hm hpc
-      (lim := [(1, 16, 24), (1, 8, 16), (1, 0, 8), (2, 24, 32), (2, 16, 24), (2, 8, 16)]) (by heavy_decide)
+      (lim := [(1, 16, 24), (1, 8, 16), (1, 0, 8), (2, 24, 32), (2, 16, 24), (2, 8, 16)]) (by decide +kernel)
       (by decide) r0 (by simpa using r8) r16 i0 i8 (by simpa using i16) i24
       (by rw [show count n - (kk + 1) = count n - kk - 1 by omega]; exact i64)))
   all_goals
@@ -202,7 +201,7 @@ theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
 
 /-- **At the first leaf after the lazy root's descent.** -/
 theorem rt_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn DyingNext.rt (PRt rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn DyingNext.rt (PRt rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 1 g st := by
   obtain ⟨n, h, ⟨hs, hk, hM, h1, h23⟩, hfr, h19, hfe0⟩ := hA.p
   have hc : Std DyingNext.rt = true := rfl
@@ -229,19 +228,19 @@ theorem rt_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       omega
     obtain ⟨rfl, rfl⟩ := hin hlt
     have hp4 := ptr4 (A := DyingNext.rt) (k := k) (d := st.data) h4
-    have r0 := usize_wrote (o := 0) (v := .ptr 4 0) hm r1 (by decide) (by heavy_decide)
-    have r8 := usize_wrote (o := 8) (v := .lit 0) hm r1 (by decide) (by heavy_decide)
-    have r16 := usize_wrote (o := 16) (v := .lit 0) hm r1 (by decide) (by heavy_decide)
-    have i0 := usize_wrote (o := 0) (v := .lit 1) hm r2 (by decide) (by heavy_decide)
-    have i8 := usize_wrote (o := 8) (v := .ptr 4 0) hm r2 (by decide) (by heavy_decide)
-    have i16 := usize_wrote (o := 16) (v := .lit 0) hm r2 (by decide) (by heavy_decide)
-    have i24 := usize_wrote (o := 24) (v := .lit 1) hm r2 (by decide) (by heavy_decide)
-    have i64 := len_word hA hc hm (by decide) (by heavy_decide) hc64 h23
+    have r0 := usize_wrote (o := 0) (v := .ptr 4 0) hm r1 (by decide) (by decide +kernel)
+    have r8 := usize_wrote (o := 8) (v := .lit 0) hm r1 (by decide) (by decide +kernel)
+    have r16 := usize_wrote (o := 16) (v := .lit 0) hm r1 (by decide) (by decide +kernel)
+    have i0 := usize_wrote (o := 0) (v := .lit 1) hm r2 (by decide) (by decide +kernel)
+    have i8 := usize_wrote (o := 8) (v := .ptr 4 0) hm r2 (by decide) (by decide +kernel)
+    have i16 := usize_wrote (o := 16) (v := .lit 0) hm r2 (by decide) (by decide +kernel)
+    have i24 := usize_wrote (o := 24) (v := .lit 1) hm r2 (by decide) (by decide +kernel)
+    have i64 := len_word hA hc hm (by decide) (by decide +kernel) hc64 h23
     rw [hp4] at r0 i8
     rw [off0] at r0 i0
     refine .done _ (.inl (leaf_ret hpre hS hA hc hs hk hsp hM hm hpc
       (lim := [(1, 16, 24), (1, 8, 16), (1, 0, 8), (2, 24, 32), (2, 16, 24), (2, 8, 16), (2, 0, 8)])
-      (by heavy_decide) (by decide) r0 (by simpa [Sym.eval] using r8) (by rw [hi0]; simpa [Sym.eval] using r16)
+      (by decide +kernel) (by decide) r0 (by simpa [Sym.eval] using r8) (by rw [hi0]; simpa [Sym.eval] using r16)
       (by simpa [Sym.eval] using i0) i8 (by simpa [Sym.eval] using i16) (by rw [hi0]; simpa [Sym.eval] using i24)
       (by rw [show count n - (0 + 1) = count n - 0 - 1 by omega]; exact i64)))
   · -- no entry: the climb
@@ -252,12 +251,12 @@ theorem rt_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       simp only [Sym.eval, BitVec.toNat_ofNat, decide_eq_false_iff_not] at this
       omega
     have hpos : 0 < pre.length := List.length_pos_of_ne_nil (hout hle)
-    have hww : writesWithin wRt.S1 [(2, 0, 8)] = true := by heavy_decide
+    have hww : writesWithin wRt.S1 [(2, 0, 8)] = true := by decide +kernel
     have hM' := mem_leaf hpre hS hA hc hm hww (by decide) (by simp) hM
-    have i0 := usize_wrote (o := 0) (v := .lit 1) hm r2 (by decide) (by heavy_decide)
+    have i0 := usize_wrote (o := 0) (v := .lit 1) hm r2 (by decide) (by decide +kernel)
     rw [off0] at i0
     have hB := next_std (B := cl) (P' := PCl rt σ0 m0 fr) (σ := [(21, .lit 0)]) (p := 5)
-      (lim := [(2, 0, 8)]) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
+      (lim := [(2, 0, 8)]) hA hm hpc (by decide +kernel) rfl rfl (by decide +kernel)
       (fresh2_none (by decide))
       ⟨n, h, 0, pre, s, post, 0, ⟨hs, hk, hM', by simpa [Sym.eval] using i0, by rw [gOf_cut rfl]; exact h23⟩,
         hsp, hpos, by rw [gOf_cut rfl, h19, ha], by rw [gOf_some rfl]; rfl⟩

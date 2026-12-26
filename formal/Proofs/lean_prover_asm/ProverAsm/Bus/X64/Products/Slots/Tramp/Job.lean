@@ -59,7 +59,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop}
     (hcl : SlotTaskSpec S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
     SlotJobSpec rt S dtp cell i y vt tasks P inputs val out W := by
-  rintro tbs c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, ⟨hinv, hro, hreads, hap, hwsl, hmp⟩, -, hdf⟩,
+  rintro tbs - c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, ⟨hinv, hro, hreads, hap, hwsl, hmp⟩, -, hdf⟩,
     -, hrt, hts, hoff⟩
   have hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m :=
     { hS, hk, cellNW := hcellNW, hn := by have := tc.m3_pos; omega, st := hst, al := hal, inv := hinv, ro := hro,

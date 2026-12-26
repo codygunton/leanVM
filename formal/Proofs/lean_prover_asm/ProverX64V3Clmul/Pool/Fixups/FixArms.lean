@@ -19,6 +19,7 @@ From the jump table's arm for a fixup's table to the fixup's end:
 
 namespace ProverX64V3Clmul.Pool.Fixups
 
+open ProverAsm.Runtime (EnvIn walk_thenIn walk_casesIn roIn rwIn)
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt AtStop wordOf rmw32 get?_rmw32 wordOf_congr)
@@ -115,15 +116,16 @@ theorem not_inRange_fr {m : MachineData} (hnf : NoWrap (stackBelow m 208) 216)
   rw [inRange_iff haw, toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The count's update ends the fixup** (`cnt_spec`): from `AtCnt`, `FixPost`, at `L33` when R8
 reaches the fixups' end `e` (the frame's word at region offset `152`), else at `L12`. -/
 theorem cnt_step (hp : Placed code k) {m st0 : MachineData} {st : MachineState}
     (hnf : NoWrap (stackBelow m 208) 216) (hpc : st.pc = Host.addrOf (k + 277)) {a : BitVec 64}
     {δ e : Nat} (h : AtCnt m st0 a δ st.data) (he : WordAt st0.dmem (fr m 152) 8 e)
-    (ha : Mapped st0.dmem a 4) (haw : NoWrap a 4) (hap : Apart (stackBelow m 208) 216 a 4) :
-    Eventually (step1 Host.exe) (fun st' ↦ FixPost m st0 a δ st'.data ∧
+    (ha : Mapped st0.dmem a 4) (haw : NoWrap a 4) (hap : Apart (stackBelow m 208) 216 a 4)
+    (hfin : FrameIn Rd Wr m) (hwc : ∀ i < 4, Rd (a + BitVec.ofNat 64 i) ∧ Wr (a + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ FixPost m st0 a δ st'.data ∧
       st'.pc = if reg st0 .r8 + 12#64 = BitVec.ofNat 64 e then Host.addrOf (k + 284)
         else Host.addrOf (k + 94)) st := by
   have hs := h.same
@@ -143,7 +145,7 @@ theorem cnt_step (hp : Placed code k) {m st0 : MachineData} {st : MachineState}
   have ha' : Mapped st.data.dmem a 4 := fun i hi ↦ by
     rw [hs.out _ (hout i hi)]
     exact ha i hi
-  refine (cnt_spec hp hpc hs.rsp hs.frame hnf h.rdi h.delta he' ha' haw hap).mono
+  refine (cnt_spec hp hpc hs.rsp hs.frame hnf h.rdi h.delta he' ha' haw hap hfin hwc).monoR
     fun st' ⟨hmem, hr8, hrsp, hk, hdf, hpc'⟩ ↦ ⟨⟨fun q hq ↦ ?_, fun j hj1 hj2 ↦ ?_,
       hrsp.trans hs.rsp, fun i hi ↦ ?_, hdf.trans hs.df, fun r hr ↦ ?_, ?_⟩, ?_⟩
   · have hw : wordOf st.data.dmem a 4 = wordOf st0.dmem a 4 :=
@@ -202,9 +204,10 @@ theorem arm24_spec (hp : Placed code k) {j o oN : Nat} {lv : List Leaf}
     (hent : Mapped st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr cp (f.row / 2 ^ 14)) 16)
+    (hfr : FrameIn Rd Wr m) (hrd : ∀ i < 16, Rd (entAddr cp (f.row / 2 ^ 14) + BitVec.ofNat 64 i))
     {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp)
     (hfield : f.field < 3) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (BitVec.ofNat 64 (dp + 24 * (f.row % 2 ^ 14) + (8 + 4 * f.field))) δ
         st'.data)) st := by
   have hs := h.same
@@ -224,7 +227,7 @@ theorem arm24_spec (hp : Placed code k) {j o oN : Nat} {lv : List Leaf}
   have hdpe : env.load 1 0 8 = BitVec.ofNat 64 dp := load0_eval (by rw [hb1]; exact hdp)
   have hrow : env.regs .r15 = BitVec.ofNat 64 f.row := h.r15
   have h24 := eval_base24 hrow h.rowLt hdpe
-  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf
+  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf hfr (fenv_in1 hfr hrd)
     (fun _ h ↦ .inl h) fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   change Match env lf.S st1.data at hm1
   simp only [arm24Good, Bool.and_eq_true, beq_iff_eq] at hg
@@ -261,7 +264,7 @@ theorem arm24_spec (hp : Placed code k) {j o oN : Nat} {lv : List Leaf}
         exact hfield, trivial⟩ trivial
   have hpk := wPick_ok
   rw [wPick] at hpk
-  refine walk_good hp wPick (by simpa [Shaped] using hpk) hwf2 hpc1 hm2 hf1 hnf
+  refine walk_good hp wPick (by simpa [Shaped] using hpk) hwf2 hpc1 hm2 hf1 hnf hfr (fenv_in0 hfr)
     (fun _ h ↦ .inl h) fun lf _ hg st2 ⟨hm2', _, hpc2⟩ ↦ ?_
   change Match env2 lf.S st2.data at hm2'
   simp only [pickGood, Bool.and_eq_true, beq_iff_eq] at hg
@@ -320,13 +323,13 @@ theorem arm1_spec (hp : Placed code k) {j : Nat} {S : SState} {lv : List Leaf}
     (hkeep : ∀ r ∈ armKeep1, r ∈ keep)
     {m st0 : MachineData} {f : Fixup} {δ : Nat} {st : MachineState}
     {rs : List (BitVec 64 × Nat)} {ro : List Nat} (hwf : (fenv m st.data rs ro).WFRo)
-    (hm : Match (fenv m st.data rs ro) S st.data)
+    (hm : Match (fenv m st.data rs ro) S st.data) (hfr : FrameIn Rd Wr m) (hin : EnvIn Rd Wr (fenv m st.data rs ro))
     (hpc : st.pc = Host.addrOf (k + j)) (hnf : NoWrap (stackBelow m 208) 216)
     (h : AtArm m st0 f δ st.data) {a : BitVec 64} (ha : A.eval (fenv m st.data rs ro) = a) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 a δ st'.data)) st := by
   have hs := h.same
-  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf
+  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf hfr hin
     (fun _ h ↦ .inl h) fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   obtain ⟨hstop, hlok, hr9, hrdi⟩ := hgood lf hg
   rw [hstop] at hpc1
@@ -360,8 +363,9 @@ theorem armSet_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ :
     (hent : Mapped st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr cp (f.row / 2 ^ 14)) 16)
+    (hfr : FrameIn Rd Wr m) (hrd : ∀ i < 16, Rd (entAddr cp (f.row / 2 ^ 14) + BitVec.ofNat 64 i))
     {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (BitVec.ofNat 64 (dp + 16 * (f.row % 2 ^ 14) + 8)) δ st'.data)) st := by
   have hs := h.same
   let env := fenv m st.data [(entAddr cp (f.row / 2 ^ 14), 16)] [1]
@@ -385,7 +389,7 @@ theorem armSet_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ :
     (fun r hr ↦ by simp only [armKeep1, List.mem_cons, List.not_mem_nil, or_false] at hr
                    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
                      simp [armSetKeep])
-    hwf hm hpc hnf h (eval_setAddr h.r15 h.rowLt hdpe)
+    hwf hm hfr (fenv_in1 hfr hrd) hpc hnf h (eval_setAddr h.r15 h.rowLt hdpe)
 
 /-- **`Keccak`'s arm** (directive `256`): its chunks' buffer the frame's word at code offset `104`,
 the count's address `dp + 176·row + 32 + 4·field` in RDI at `L32`. -/
@@ -396,8 +400,9 @@ theorem armK_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ : N
     (hent : Mapped st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr cp (f.row / 2 ^ 14)) 16)
+    (hfr : FrameIn Rd Wr m) (hrd : ∀ i < 16, Rd (entAddr cp (f.row / 2 ^ 14) + BitVec.ofNat 64 i))
     {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (BitVec.ofNat 64 (dp + 176 * (f.row % 2 ^ 14) + (32 + 4 * f.field))) δ
         st'.data)) st := by
   have hs := h.same
@@ -424,7 +429,7 @@ theorem armK_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ : N
     (fun r hr ↦ by simp only [armKeep1, List.mem_cons, List.not_mem_nil, or_false] at hr
                    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
                      simp [armKKeep])
-    hwf hm hpc hnf h (eval_kAddr h.r15 h.rowLt hdpe h.rdi)
+    hwf hm hfr (fenv_in1 hfr hrd) hpc hnf h (eval_kAddr h.r15 h.rowLt hdpe h.rdi)
 
 end
 

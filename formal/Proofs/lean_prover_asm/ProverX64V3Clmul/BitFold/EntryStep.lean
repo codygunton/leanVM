@@ -1,8 +1,7 @@
 module
 
 public import ProverX64V3Clmul.BitFold.Glue
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
+import all ProverX64V3Clmul.BitFold.Entry
 public meta import ProverX64V3Clmul.BitFold.Entry
 import Mathlib.Tactic.IntervalCases
 
@@ -33,7 +32,7 @@ public theorem ok_entry :
     (entry.dirty ++ lim0 ++ []).all (covered σE (exOf [(.rax, 21)] []) entry alloc1) = true ∧
     writesWithin wEntry.S3 lim0 = true ∧
     wEntry.S3.reg .rsp = some (.ptr 0 0) ∧ wEntry.S3.reg .rdi = some tabsSym := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The row's checks -/
 
@@ -140,7 +139,7 @@ theorem entry_region0 {g : Nat → BitVec 64} {d : MachineData} :
 /-- **The entry's step.** -/
 theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st) : Goal k c 0 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st (rtRel c.σ.own)) : Goal k c 0 g st := by
   refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -152,7 +151,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       fun _ h => .inl (.inr h)
   · obtain ⟨hrt0, hdf⟩ := hA.p
     obtain ⟨-, -, -, -, hok, hcv, hW, hrsp, hrdi⟩ := ok_entry
-    have hk1 : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk1 : KeptOff c.σ.own c.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
     have hb : rspOf st'.data = c.base := by
       rw [rsp_of hA rfl hm hrsp]; exact BitVec.add_zero _
     have hrt1 : RtNow c c.σ [] st'.data := RtNow.leaf hA hrt0 hm hW fun q hq b n hbn => by

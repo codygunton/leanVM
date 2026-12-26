@@ -145,8 +145,8 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **The entry's cut holds at the entry.** -/
 theorem entry_at (he : Entry c) :
-    At2 k c.m0 2008 (Out c) NoH entryC Pe (gE c) ⟨c.m0, Host.addrOf k⟩ := by
-  refine At2.entry2 (k := k) (m0 := c.m0) (fsz := 2008) (rest := entryRest)
+    At2 k c.m0 2008 (Out c) NoH entryC Pe (gE c) ⟨c.m0, Host.addrOf k⟩ (rtRel (RelC c)) := by
+  refine At2.toRel <| At2.entry2 (k := k) (m0 := c.m0) (fsz := 2008) (rest := entryRest)
     (labs := gotLabs gotS) (lw := gotWords 4 gotS) (ret := 64) (ro := [2, 4] ++ gotRo 4 3)
     ⟨fun r b n hr ↦ (he.regions_clean (by exact hr)).1,
       fun r b n hr ↦ (he.regions_clean (by exact hr)).2.1,
@@ -163,7 +163,7 @@ theorem entry_at (he : Entry c) :
       (1 + entryRest.length + j) + BitVec.ofNat 64 i) = _
   rw [entry_label_base (ro := [2, 4] ++ gotRo 4 3) hj']
   simp only [gotLabs, List.getElem_map]
-  exact ProverX64V3Clmul.BitFold.bytes_of_wordAt
+  exact ProverAsm.Runtime.bytes_of_wordAt
     (he.rt.2.2.2.2.1.1 _ (gotS_sub (List.getElem_mem hj))).1 i (by simpa using hi)
 
 end
