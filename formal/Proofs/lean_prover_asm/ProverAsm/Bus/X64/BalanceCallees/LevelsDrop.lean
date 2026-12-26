@@ -107,7 +107,7 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
   · -- every range empty: the return
     have hrt : RtAt rt σ m0 [] σ m0 := by
       obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre.1
-      exact ⟨hinv, hla, hg, fun _ h => .inl h⟩
+      exact ⟨hinv, hla, ProverAsm.Runtime.RtTail.refl hg, fun _ h => .inl h⟩
     obtain ⟨h1, h2, h3, -, hpost, -⟩ :=
       exit_rt hf (oldOk_nil S objs m0) hS hA (entry_regions 40 objs 0 [1] m0) hm hpc exit_ok exit_lim
         exit_lim' hpre.2.1 hrt

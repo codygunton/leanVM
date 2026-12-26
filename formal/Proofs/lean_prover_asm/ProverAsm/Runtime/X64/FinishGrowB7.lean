@@ -226,7 +226,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
       rw [← hg2]; exact of_decide_eq_true this.symm
     obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt syms_sub hpre.1 hS48 hA hreg hm hpc
       (lim := [(1, 0, 24)]) (by decide +kernel) (by decide +kernel) hdf
-      ⟨hinv0, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.1.2.2.1 hA.kept, hgs0, fun _ h => .inl h⟩
+      ⟨hinv0, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.1.2.2.1 hA.kept, RtTail.refl hgs0, fun _ h => .inl h⟩
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) (by decide +kernel)
     have hw8 := word_at hm (r := 1) (off := 8) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
@@ -274,7 +274,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
       exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
         (fun h => he.2 (scratch_out hpre.1.2.1 hS hrsp h)) fun h => h.elim
     · refine ⟨hdf2, hhk1.trans hal.2.2, hnz, hn63, σ1,
-        ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, ?_⟩
+        ⟨hpost.2.1, hpost.2.2.1, ⟨hpost.got, hpost.threads⟩, fun a ha => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk1 h)

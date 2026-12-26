@@ -435,7 +435,7 @@ theorem entry_step (hp : Placed code k)
       have he16 : (entry.envAt k (g0 48 m0) m0).base 0 + BitVec.ofNat 64 16 =
           reg st1.data .rdi + 8#64 := by
         rw [hbase0, hrdi]; bv_omega
-      have hrt : RtAt rt σ0 m0 [] σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, hrp.got, fun a ha ↦ by
+      have hrt : RtAt rt σ0 m0 [] σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, ⟨hrp.got, hrp.threads⟩, fun a ha ↦ by
         rcases hown a ha with h | h | ⟨r, hr, -⟩
         · exact .inl h
         · exact .inr (.inl (unm_of_kept hk1 h))
@@ -472,7 +472,7 @@ theorem entry_step (hp : Placed code k)
       rw [← hg4]; exact of_decide_eq_true this.symm
     obtain ⟨h1, h2, hdf', hrt', hpost, hso, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS48 hA hreg hm hpc
       (wr := [1]) (lim := [(0, 0, 48), (1, 0, 24)]) rfl rfl rfl hA.p
-      (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
+      (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, ProverAsm.Runtime.RtTail.refl hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
     -- the leaf's writes hold the alignment `al`, a variable: by cases on the byte, not `decide`
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide)
       (lt8_cases rfl rfl rfl rfl rfl rfl rfl rfl)

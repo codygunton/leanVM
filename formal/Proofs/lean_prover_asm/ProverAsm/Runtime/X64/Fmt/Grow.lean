@@ -298,7 +298,7 @@ theorem entry_step {tr : Steps} [Takes rt tr]
   have hg4 : entryG m0 48 (gotLabs ["malloc", "realloc"]) 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hg3 : entryG m0 48 (gotLabs ["malloc", "realloc"]) 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have hrt0 : RtIn rt σ0 m0 b.In σ0 m0.dmem :=
-    ⟨⟨hpre.rt.2.1, hpre.rt.2.2.1, hpre.rt.2.2.2.2.1⟩, fun _ h ↦ .inl h⟩
+    ⟨⟨⟨hpre.rt.2.1, hpre.rt.2.2.1, hpre.rt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩
   refine walkO hpre.rt hp hA (cuts := [24]) (jt := jumpTable code) wEntry ⟨trivial, trivial, rfl, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · -- the size's sign bit: the error

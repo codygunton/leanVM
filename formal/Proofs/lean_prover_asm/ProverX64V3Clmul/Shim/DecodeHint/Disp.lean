@@ -199,7 +199,7 @@ theorem entry_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     rw [show 8 * (o / 8) = o by omega]
     rfl
   have hrt : RtH rt σ0 m0 σ0 m0 :=
-    ⟨⟨hpre.1.2.1.2.1, hpre.1.2.1.2.2.1, hpre.1.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩, .refl m0⟩
+    ⟨⟨hpre.1.2.1.2.1, hpre.1.2.1.2.2.1, ProverAsm.Runtime.RtTail.refl hpre.1.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩, .refl m0⟩
   have hK : ((Sym.load 3 8 8).eval (entry.envAt k (gE m0) m0)).toNat = w m0 1 := hR 8 rfl (by decide)
   refine At2.walk hp hA wEntry (by simp only [AllOf, Stop.RetOk, and_true]) ?_
   repeat' (first | exact trivial | apply And.intro)

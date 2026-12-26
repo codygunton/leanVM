@@ -400,7 +400,7 @@ theorem to_slot_of {c : Copy} (hc : c.Ok) {σ' : List (Nat × Sym)} {A : Cut2} {
   have hS := F.hS
   have hso := hm.sameOutside_within hA.wf hf.wE0
   have hrt0 : RtAt rt σ m0 [] σ st.data := by
-    refine ⟨?_, ?_, ?_, fun a h => .inl h⟩ <;> rw [hst]
+    refine ⟨?_, ?_, ⟨?_, rfl, rfl⟩, fun a h => .inl h⟩ <;> rw [hst]
     exacts [F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1]
   have hrt : RtAt rt σ m0 [] σ st1.data :=
     hrt0.frame hso (hm.kept_ro hA.wf)

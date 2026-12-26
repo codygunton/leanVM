@@ -148,7 +148,7 @@ theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
     rw [show (ov.envAt k g st.data).vars 8 = 0#64 from hg8]
     decide
   · have hrt0 : RtAt rt σ0 m0 [] σ0 st.data :=
-      ⟨hA.p.2.1, ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1.2.2.1 hA.kept, hA.p.2.2.1,
+      ⟨hA.p.2.1, ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1.2.2.1 hA.kept, ProverAsm.Runtime.RtTail.refl hA.p.2.2.1,
         fun a ha ↦ .inl ha⟩
     obtain ⟨h1, h2, hdf', -, hpost, hsoE, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
       (by decide +kernel) (by decide) (G := fun _ ↦ False)
@@ -213,7 +213,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
       unfold Ppm
       rw [hg20, hg21]
       refine ⟨hdf2, holeKept_trans hp1.2.2.2 hal.2.2, hbok, σ1,
-        ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_⟩, ?_⟩
+        ⟨hpost.2.1, hpost.2.2.1, ⟨hpost.got, hpost.threads⟩, fun a ha ↦ ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with hx | hx | hx
         · exact .inl hx
         · exact .inr (.inl (unm_of_kept hk1 hx))
@@ -355,10 +355,10 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
       unfold Ppz
       rw [hg20, hg21, hg22, hctl]
       have hgot2 : GotSlots σ1 st2.data.dmem :=
-        ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt1.2.2.1 hfr fun l hl i hi hx ↦ by
+        ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt1.2.2.1.1 hfr fun l hl i hi hx ↦ by
           rcases hx with hx | hx
           · obtain ⟨j, hj, hq⟩ := hin hx
-            refine hrt1.2.2.1.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi ?_
+            refine hrt1.2.2.1.1.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi ?_
             rw [hq]
             unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by unfold nbN at hnw hj; omega)]
             exact hj
@@ -371,7 +371,7 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
           · exact hk1 _ (scr_facts h (by omega) hrsp hx).1)
       refine ⟨hdf2, hhole2, hbok, h21, σ1,
         ⟨rt.inv_frame σ1 _ _ hrt1.1 fun a ha ↦ hfr a fun hx ↦ hx.elim (hrc_own · ha) (hscr_ne · ha),
-          ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt1.2.1 hkept, hgot2, hrt1.2.2.2⟩,
+          ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt1.2.1 hkept, ⟨hgot2, hrt1.2.2.1.2⟩, hrt1.2.2.2⟩,
         handed_kept hH (hk0.trans hkept), hal, hlv, fun j hj ↦ ?_, rfl⟩
       simp only [List.length_replicate] at hj
       have hnot : ¬scratch st1.data Sc (ctrlOf g + BitVec.ofNat 64 j) := fun hx ↦ by

@@ -82,10 +82,10 @@ theorem oldOk_nil (S : Nat) (objs : List (Reg64 × Nat)) (m0 : MachineData) : Ol
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory and mapped,
-its GOT slots, its memory what it owned at the entry, was not data memory then or is in `old`. -/
+its GOT slots and the entry's threads (`RtTail`), its memory what it owned at the entry, was not data memory then or is in `old`. -/
 def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (old : List (BitVec 64 × Nat))
     (σ1 : RtState) (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ ProverAsm.Runtime.RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions old a
 
 /-- The entry: the frame, the objects at their registers; the calls of its walks return to `ret`;
@@ -270,7 +270,7 @@ theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 �
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
   refine ⟨⟨by rw [hd, hf']; omega, by rw [hd, hf']; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => ?_, hrt.2.2.1, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
+    fun a ha ho => ?_, hrt.2.2.1.1, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
   · have := hk _ (hmap (S - fsz - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sf + i) := by
@@ -414,7 +414,7 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 ol
     RtAt rt σ0 m0 old σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw => not_ent (hrt.2.2.2 a ha) (hW a hw),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso hgot, hrt.2.2.2⟩
+    ProverAsm.Runtime.RtTail.frame hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- **A `ret` leaf**, its writes in the frame's first `fsz` bytes and the writable objects `wr`:
 the return, DF clear, the runtime at `σ1`, the frame as `RtPost` says. -/
