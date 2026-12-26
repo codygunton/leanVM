@@ -453,7 +453,7 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       obtain ⟨k, hk, he⟩ := ProverX64V3Clmul.Shim.inRange_exists (hn1.2.1.2.2 b' hbl'.1).2.1 hx
       exact live_apart hn1.2.1 hbw.1 hbl'.1 hne hj hk he
   have hspec := C.programNew σ cbs prog hs cbl
-  refine (At2.callS (Stp := AtStop) hA hm hpc
+  refine (At2.callS (Stp := AtAllocFailure) hA hm hpc
     (Pc := ProgramNew.ProgramNewPre c.rt c.S σ cbs prog hs cbl)
     (Qc := ProgramNew.ProgramNewPost c.rt c.S σ cbs prog cbl)
     hspec hpre (B := h694) rfl (σ := []) (res := [])

@@ -24,6 +24,7 @@ environmental stop, never the `CapacityOverflow` panic (decision 14 (c)).
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Iv
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Shim.ProgramNew ProverX64V3Clmul.Isa.ProgramNew
 
@@ -52,13 +53,13 @@ theorem herr_leaf (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code k) {m0 : Mac
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
     (hpc : Stop.Ok (A.envAt k g st.data) k st' (.out ".LProgramNew_348")) :
-    Eventually (step1 Host.exe) AtStop st' :=
-  At2.stop_leaf hA h0 hn hm hrsp (d := label_348Offset)
-    (fun _ hpc h8 hmap => stop_call hp wHerr
+    Eventually (step1 Host.exe) AtAllocFailure st' :=
+  stop_leafAlloc hA h0 hn hm hrsp (d := label_348Offset)
+    (fun _ hpc h8 hmap => stop_callAlloc hp wHerr
       (fun lf hlf => by
         simp only [List.mem_singleton] at hlf
         subst hlf
-        exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap)
+        exact ⟨_, by simp [allocFailureEntries], rfl⟩) hpc h8 hmap)
     (hpc.trans (hp.label label348))
 
 end

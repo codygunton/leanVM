@@ -82,7 +82,8 @@ variable [Host] {rt : Runtime} {S0 Sw S : Nat} {tb cell : BitVec 64} {off : Nat}
 
 /-- **`Program::new`'s contract** from the placed code and the runtime's contracts. -/
 theorem programNew_of_contracts (hp : StartPlaced) (hdk : DfKept)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S) :
+    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S) :
     ProgramNew.ProgramNewSpec rt S := by
   obtain ⟨k, hpn⟩ := hp.programNew
   obtain ⟨kg, hpg⟩ := hp.gPow
@@ -106,16 +107,17 @@ theorem programNew_of_contracts (hp : StartPlaced) (hdk : DfKept)
   have hg : ProgramNew.GPow.fsz = 16 := rfl
   have hd : ProgramNew.driftsortBcFrames = 10064 := rfl
   exact ProgramNew.program_new_spec_of_contracts (Sc := S - 544) (Sd := S - 544) (Sg := S - 560)
-    hpn hpg hpc hpu hpf hpd hpm hps hpq hpa hpI hpC hpF hpr hpG hpD hph hpp hdk h (by omega) (by omega)
+    hpn hpg hpc hpu hpf hpd hpm hps hpq hpa hpI hpC hpF hpr hpG hpD hph hpp hdk h hT0 (by omega) (by omega)
     (by omega) (by omega) (by omega) (by omega) (by omega)
 
 /-- **`start`'s callees meet their contracts**: from their code and the runtime's contracts at `S0`,
 but `RandomState::new`'s keys, a hypothesis. -/
 theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (hdk : DfKept)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S)
+    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S)
     (hrk : RandomStateSpec rt S SM tb) :
     StartCallees rt S ProverAsm.Model.SipHash.sipU32 SM tb := by
-  have hpn := programNew_of_contracts hp hdk h hS hSs
+  have hpn := programNew_of_contracts hp hdk h hT0 hS hSs
   obtain ⟨hc, -⟩ := h
   obtain ⟨hcpy, -, hset, -, hmal, -, hre, -, hfree, -⟩ := hc
   obtain ⟨_, hfgp⟩ := hp.finishGrow
@@ -179,9 +181,10 @@ theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (
 theorem start_spec_of_contracts {SM : BitVec 64 → Prop} {k : Nat}
     (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k)
     (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced) (hdk : DfKept)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S)
+    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S)
     (hrk : RandomStateSpec rt S SM tb) : StartSpecK shimRepr rt (S + fsz) SM tb :=
-  start_spec hps hl (startCallees_of_contracts hp hdk h hS hSs hrk) (by omega)
+  start_spec hps hl (startCallees_of_contracts hp hdk h hT0 hS hSs hrk) (by omega)
 
 end
 

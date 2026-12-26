@@ -69,7 +69,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {e : Nat} {m0 : Mach
 `lo true` or `l3 true`. -/
 theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre rt S σ0 e m0)
     (hS : Sc + fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ (∃ g, AtG k σ0 S m0 ini (PIni rt σ0 m0 e) g st) ∨
+    Eventually (step1 Host.exe) (fun st => AtAllocFailure st ∨ (∃ g, AtG k σ0 S m0 ini (PIni rt σ0 m0 e) g st) ∨
       (∃ g, AtG k σ0 S m0 (lo true) (PLo rt σ0 m0 e true) g st) ∨
       (∃ g, AtG k σ0 S m0 (l3 true) (PL3 rt σ0 m0 e true) g st)) ⟨m0, Host.addrOf k⟩ := by
   have hrt := pre_rt hpre
@@ -146,7 +146,7 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
         (fun a ha => (frame_ok hrt hS' ha).2.1)
         (fun l hl i hi hf => hrt.2.2.2.2.2 l hl i hi (frame_stack hrt hS' hf))
     have hgb1 : gPowBlocks st1.data.dmem = gPowBlocks m0.dmem := gPowBlocks_frame hT1
-    refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (B := ini) (Pc := fun m => m = st1.data)
+    refine Eventually.mono (At2.callS (Stp := AtAllocFailure) hA hm hpc (B := ini) (Pc := fun m => m = st1.data)
       (Qc := TabPost rt Sc σ0) (fun m hm' => by subst hm'; exact hgi σ0 _ ⟨hcp, hn1⟩) rfl rfl
       (σ := σIni) (res := []) (resM := []) (p := 2) (lim := limF) (clim := [(1, 0, 56)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone) ini_ok ?_)
@@ -461,12 +461,12 @@ theorem gPow_spec {k : Nat} (hp : Placed code k) (hgi : GInitCall rt Sc) (hc : C
   rw [hl, Nat.add_zero]
   have hlo : ∀ {b g st}, AtG k σ0 S m0 (lo b) (PLo rt σ0 m0 e b) g st →
       Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        GPowPost rt S σ0 e m0 st.data) ∨ AtStop st) st := fun hL =>
+        GPowPost rt S σ0 e m0 st.data) ∨ AtAllocFailure st) st := fun hL =>
     Eventually.bind (lo_step hp hc hpre hS hL) fun _ ⟨_, hC⟩ =>
       (cl_step hp hpre hS' hC).mono fun _ h => .inl h
   have hl3 : ∀ {b g st}, AtG k σ0 S m0 (l3 b) (PL3 rt σ0 m0 e b) g st →
       Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        GPowPost rt S σ0 e m0 st.data) ∨ AtStop st) st := fun hL =>
+        GPowPost rt S σ0 e m0 st.data) ∨ AtAllocFailure st) st := fun hL =>
     (l3_step hp hpre hS' hL).mono fun _ h => .inl h
   refine Eventually.bind (entry_step hp hgi hpre hS) fun st h => ?_
   rcases h with hs | ⟨g, hI⟩ | ⟨g, hL⟩ | ⟨g, hL3⟩

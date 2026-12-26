@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # `g_pow`'s `TABLES` initializer's contract from the placed code and the runtime's contracts
 
 `gpow_init` takes its callees' contracts as hypotheses. `gpow_init_closed` takes `clmul`'s from its placed code
-(`clmul_spec`), `isa`'s `do_reserve_and_handle`'s from its and `finish_grow`'s (`reserve_isa_spec`), and `malloc`'s,
+(`clmul_spec`), `isa`'s `do_reserve_and_handle`'s from its and `finish_grow`'s (`kReserve_spec`), and `malloc`'s,
 `realloc`'s and `Once::call`'s from the end statements' `RuntimeContracts`. What stays a hypothesis is `DfKept`, the
 host's direction flag kept by every step (`dfKept_stripZmmsDf`, `dfKept_of_all`).
 -/
@@ -43,10 +43,9 @@ theorem gpow_init_closed [Host] {kI kC kF kM kR kG : Nat}
     GPowInitSpec rt (gpowInitStack S0) := by
   obtain ⟨⟨-, -, -, -, hmal, -, hre, -⟩, -, honce⟩ := hC
   unfold gpowInitStack
-  exact gpow_init hpI hpC hpF hdk (Sc := S0 + 128)
+  exact (gpow_init hpI hpC hpF hdk (Sc := S0 + 128)
     (ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_spec hpM (by omega)) (MallocSpec.up hmal (by omega))
-    (ProverAsm.Runtime.X64.Reserve.reserve_isa_spec hpR hpG hmal hre (Nat.le_refl _) (by decide)
-      (Nat.dvd_refl 8) (by decide)) (honce _)
+    (kReserve_spec hpR hpG hmal hre (Nat.le_refl _)) (honce _)).any
 
 end
 

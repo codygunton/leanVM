@@ -13,6 +13,7 @@ induction on the instructions left (`PArm`'s `pc < n`), the blocks' loop on the 
 
 namespace ProverX64V3Clmul.Shim.ProgramNew
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime
 open ProverX64V3Clmul.Isa.ProgramNew
@@ -25,7 +26,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 /-- A stop entry ends the run. -/
-theorem done_of_stop {st : MachineState} (h : AtStop st) :
+theorem done_of_stop {st : MachineState} (h : AtAllocFailure st) :
     Eventually (step1 Host.exe) (r.Done rt S) st :=
   Eventually.done _ (Or.inr h)
 

@@ -610,16 +610,18 @@ theorem entry_step {al : Nat} (hp : Placed code k)
         exact (stack_okG hpre (a := h.ptr + BitVec.ofNat 64 i) (by omega) (by omega)).2.2
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
-/-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
-new capacity and block, and the function returns. -/
+/-- **After `finish_grow`**: its error stops at `handle_error`, which every `Stp` below holds; else the `RawVecInner`
+takes the new capacity and block, and the function returns. -/
 theorem post_step (hp : Placed code k)
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
+    {Stp : MachineState → Prop}
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
-      AtStop st') st := by
+      Stp st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp⟩ := pre_partsG hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : ((post n).envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post n) rfl hA.fixed
@@ -627,7 +629,7 @@ theorem post_step (hp : Placed code k)
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+    exact .done _ (.inr (hpc.call_stop hstp))
   intro st' ⟨hm, hc, hpc⟩
   obtain ⟨hdf, hn, htag⟩ := hA.p
   have hn4 : 4 ≤ (g 20).toNat := by rw [hn]; omega
@@ -746,7 +748,7 @@ theorem grow_one_gen {sym : Label} {al : Nat} (hp : Placed code k)
   intro σ0 h m0 hpre
   rw [show Kraken.label! sym = Host.addrOf k from hp.label (j := 0) hsym]
   exact Eventually.bind (entry_step hp hE hfg hfa (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
-    post_step hp hP hpre (by omega) hsz hdvd hA
+    post_step (Stp := AtStop) hp hP hpre (by omega) hsz hdvd (fun _ h => ⟨_, by simp [stopEntries], h⟩) hA
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**, given
 lane A's contract of the `finish_grow` it calls, for an alignment that divides `8`. -/

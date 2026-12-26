@@ -21,11 +21,11 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
   live), the result is `programNewE prog`: its failure as the niche `-1` and `BytecodeShape` (`24`),
   the compiled program dropped (`cbl` given back); or the program, its first 124 bytes the compiled
   program's, the rest the stacked bytecode (`StackedAt`) with the blocks `nbl` it adds
-  (`stackedBlocks`), handed out by the call. The run may also stop (`SpecOrStop`: an allocation
-  failure, or a stop of `TABLES`' initializer, whose contract `GPowInitSpec` is a `SpecOrStop`).
+  (`stackedBlocks`), handed out by the call. The run may also stop on an allocation
+  failure (`SpecOrAlloc`).
   `g_pow`'s `TABLES` may be built on the way (`GPowTablesAt` before and after).
 * `GPowSpec`: `g_pow(e)` returns `(g^e).lane` (`Model.Shim.gPowWord`), building `TABLES` if needed,
-  or stops (`SpecOrStop`, as its initializer's contract).
+  or stops on an allocation failure (`SpecOrAlloc`), as its initializer (`GPowInitAllocSpec`).
 * `KeccakHashSpec`: `keccak_hash(out, data, len)` writes Keccak-256 of the `len` bytes at `data`.
 * `DriftsortBcSpec`: `driftsort_main` on a slice of `(K, Vec<u16>)` (32 bytes) by its `Vec`'s length:
   the slice ends a permutation of itself, or the run stops on an allocation failure (`SpecOrAlloc`).
@@ -232,7 +232,7 @@ end
 /-- **`Program::new`'s contract**, with `S` bytes of stack, for every runtime state, compiled
 program and its blocks. -/
 def ProgramNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ cbs prog hints cbl, SpecOrStop (Kraken.label! programNewLabel)
+  ∀ σ cbs prog hints cbl, SpecOrAlloc (Kraken.label! programNewLabel)
     (ProgramNewPre rt S σ cbs prog hints cbl) (ProgramNewPost rt S σ cbs prog cbl)
 
 /-! ## `g_pow` -/
@@ -268,7 +268,7 @@ end
 
 /-- **`g_pow`'s contract.** -/
 def GPowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ e, SpecOrStop (Kraken.label! gPowLabel) (GPowPre rt S σ e) (GPowPost rt S σ e)
+  ∀ σ e, SpecOrAlloc (Kraken.label! gPowLabel) (GPowPre rt S σ e) (GPowPost rt S σ e)
 
 /-! ## `keccak_hash` -/
 

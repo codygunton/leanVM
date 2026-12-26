@@ -74,7 +74,7 @@ theorem fg_specAl_verifier [Host] {k : Nat}
 
 /-- **The verifier's `RawVec<u16>::grow_one` meets its contract for a capacity of at most
 `2^15`**, given the contract of the verifier's `finish_grow` for every alignment with 48 bytes less
-of stack. -/
+of stack; it stops only at `handle_error`. -/
 theorem u16_small [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecGrowOne2.code k)
     {rt : Runtime} {S Sf : Nat} (hfg : FgSpecAl verifierFgSym rt Sf 2) (hS : Sf + 48 ≤ S) :
     GrowOneSmallFor u16GrowOneSym 2 2 rt S := by
@@ -96,7 +96,8 @@ theorem u16_small [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Isa.RawVecGrowO
   exact Eventually.bind (GrowOne.entry_step hp
     (u16WE.trans (rfl : _ = some [callLeaf verifierFgSym 2 (some 2) 16])) hfg'
     ⟨by decide, Nat.le_refl _⟩ hbr hS (by decide) hpre) fun st ⟨g, hA⟩ =>
-      GrowOne.post_step hp (u16WP.trans rfl) hpre (by omega) (by decide) (by decide) hA
+      GrowOne.post_step (Stp := ProverAsm.Statement.AtAllocFailure) hp (u16WP.trans rfl) hpre (by omega) (by decide) (by decide)
+        (fun _ h => ⟨handleErrorSym, by simp [ProverAsm.Statement.allocFailureEntries, handleErrorSym], h⟩) hA
 
 /-- **The u16 copy's error is the allocator's**: at the cut after `finish_grow`, for a capacity of at
 most `2^15`, its error leaf calls `handle_error` with RDI, the error's alignment, not `0`: the

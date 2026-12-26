@@ -30,6 +30,7 @@ induction on the height left and on the climb's height.
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Model.End
 open ProverX64V3Clmul.Isa.ProgramNew
@@ -177,12 +178,12 @@ variable [Host] (rt : Runtime) (S : Nat)
 
 /-- The placement's end: a stop entry or the key's entry. -/
 abbrev PlaceEnd (r : Run) (cj w : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ r.In S PG (PPG rt r cj w) st
+  AtAllocFailure st ∨ r.In S PG (PPG rt r cj w) st
 
 /-- **`K` to the descent** at the root. -/
 def KStep : Prop :=
   ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (fun g d ↦ PK rt r cj w g d ∧ g 69 ≠ 0) fun st ↦
-    AtStop st ∨ ∃ L, r.In S (DC L) (PD rt r cj w L) st
+    AtAllocFailure st ∨ ∃ L, r.In S (DC L) (PD rt r cj w L) st
 
 /-- **A level of the descent**: from a node at height `h`, the key found (`PG`), a child below,
 a non-full leaf's insert at `i` (`PG`, or `LM1 i` after the keys' `memmove`), a full leaf's split
@@ -200,7 +201,7 @@ def LeafMove : Prop :=
 
 /-- **A full leaf's split** for a key at `i`: to the climb, or to a new root. -/
 def SplitLeaf : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj w i, r.Reach S (SA i) (PSA rt r cj w i) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj w i, r.Reach S (SA i) (PSA rt r cj w i) fun st ↦ AtAllocFailure st ∨
     r.In S Cl (PC rt r cj w) st ∨ r.In S NR (PNR rt r cj w) st
 
 /-- **A level of the climb**, from a split at height `h` (the root's `H`): the middle entry into a

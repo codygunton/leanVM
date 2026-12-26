@@ -16,6 +16,7 @@ gives a buffer of twice the capacity, at least 4. `push_step`: `PG` to `H`, the 
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive NotOwned stackRegion Disjoint)
@@ -87,7 +88,7 @@ entry. -/
 theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S PG (PPG rt r cj w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S PA (PPA rt r cj w) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ r.In S PA (PPA rt r cj w) st') st := by
   obtain ⟨hp, hpre⟩ := hr
   obtain ⟨ns, n, v, hP, hlo, hvo, ⟨hn, hna, hv, h85⟩⟩ := hA.p
   have hP0 := hP
@@ -569,7 +570,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
 word's index pushed, or a stop entry (`grow_one`'s allocation failure). -/
 theorem push_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) (cj w : Nat) :
-    r.Reach S PG (PPG rt r cj w) fun st ↦ AtStop st ∨ r.In S H (PH rt r cj w) st := by
+    r.Reach S PG (PPG rt r cj w) fun st ↦ AtAllocFailure st ∨ r.In S H (PH rt r cj w) st := by
   intro g st hA
   refine Eventually.bind (pg_step hr hS hSc hgrow hA) fun st1 h => ?_
   rcases h with h | ⟨g1, hA1⟩

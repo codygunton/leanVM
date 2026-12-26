@@ -19,6 +19,7 @@ failure, an allowed environmental stop (decision 14 (c)). `st329_leaf`: a leaf a
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Isa.ProgramNew
 
@@ -40,13 +41,13 @@ theorem st329_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → 
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
     (hpc : st'.pc = Host.addrOf (k + stopAt)) :
-    Eventually (step1 Host.exe) AtStop st' :=
-  At2.stop_leaf hA h0 hn hm hrsp (d := stopAt)
-    (fun _ hpc h8 hmap => stop_call hp wSt
+    Eventually (step1 Host.exe) AtAllocFailure st' :=
+  stop_leafAlloc hA h0 hn hm hrsp (d := stopAt)
+    (fun _ hpc h8 hmap => stop_callAlloc hp wSt
       (fun lf hlf => by
         simp only [List.mem_singleton] at hlf
         subst hlf
-        exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap)
+        exact ⟨_, by simp [allocFailureEntries], rfl⟩) hpc h8 hmap)
     hpc
 
 end

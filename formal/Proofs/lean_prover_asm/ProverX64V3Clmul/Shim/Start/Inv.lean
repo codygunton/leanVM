@@ -376,14 +376,14 @@ def StartPreK [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : Bi
 
 /-- **`start`'s contract with what it leaves**: from `StartPreK`, it returns with `StartPostK` or stops. -/
 def StartSpecK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
-  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPreK rt S SM tb σ x R buf cap)
+  ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPreK rt S SM tb σ x R buf cap)
     (StartPostK PR rt S SM σ x)
 
 /-- **The run's end** `StartSpecK` asks of a call of `start` with `S + fsz` bytes of stack: the
 return with `StartPostK`, or a stop entry. -/
 def Final [Host] (c : SC) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      StartPostK shimRepr c.rt (c.S + fsz) c.SM c.σ₀ c.x c.m0 st.data) ∨ AtStop st
+      StartPostK shimRepr c.rt (c.S + fsz) c.SM c.σ₀ c.x c.m0 st.data) ∨ AtAllocFailure st
 
 /-- **At a cut of `start`'s walk**, `At2` with its frame, outer memory and no heap part. -/
 abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)

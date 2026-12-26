@@ -449,7 +449,7 @@ theorem arm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc j : Nat} {g : Nat → Bit
 theorem ini_step (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgi : GInitCall rt Sc) {pc j : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S (ini j) (Pini rt r pc j) g st) :
     Eventually (step1 Host.exe) (fun s' ↦
-      (∃ g', r.At S (rin j) (F rt r pc j (known0 j) true) g' s') ∨ AtStop s') st := by
+      (∃ g', r.At S (rin j) (F rt r pc j (known0 j) true) g' s') ∨ AtAllocFailure s') st := by
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
   obtain ⟨⟨hcore, hop, htup, -⟩, hn⟩ := hA.p

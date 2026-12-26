@@ -252,7 +252,7 @@ theorem start_call {PR : ProgramRepr} {c : Ctx} {x : Input} (hs : StartSpecK PR 
     (hE : EntryImg tb cell off L M Lv (frameSize + c.S) 1 R c.buf c.cap c.σ₀ c.m0)
     (hSW : ∀ p, InRegions (startWrites tb) p → SW p) (hSM : ∀ p, SW p → c.SM p) (hT : TlsOffStatics)
     (hW : WordAt c.m0.dmem (addrOf keysTlsIndexLabel + 8#64) 8 0) :
-    SpecOrStop (Kraken.label! startLabel) (StartCallPre c x R) (StartPostK PR c.rt c.S SW c.σ₀ x) := fun m h ↦
+    SpecOrAlloc (Kraken.label! startLabel) (StartCallPre c x R) (StartPostK PR c.rt c.S SW c.σ₀ x) := fun m h ↦
   hs _ _ _ _ _ m (startPreK_of_call he hE hSW hSM hT hW h)
 
 /-- The statics `start` writes are the statics' memory (`StaticsMem M`). -/
@@ -274,7 +274,7 @@ theorem start_call_writes {PR : ProgramRepr} {c : Ctx} {x : Input}
     (hE : EntryImg tb cell off L M Lv (frameSize + c.S) 1 R c.buf c.cap c.σ₀ c.m0)
     (hSM : ∀ p, StaticsMem M p → c.SM p) (hT : TlsOffStatics)
     (hW : WordAt c.m0.dmem (addrOf keysTlsIndexLabel + 8#64) 8 0) :
-    SpecOrStop (Kraken.label! startLabel) (StartCallPre c x R)
+    SpecOrAlloc (Kraken.label! startLabel) (StartCallPre c x R)
       (StartPostK PR c.rt c.S (InRegions (startWrites tb)) c.σ₀ x) :=
   start_call hs he hE (fun _ h ↦ h) (fun p h ↦ hSM p (startWrites_statics hE h)) hT hW
 

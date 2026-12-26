@@ -14,14 +14,15 @@ import ProverAsm.Heavy
 `__rust_alloc`, `TABLES`' initializer (at `Program::new`'s and at `g_pow`'s calls,
 `gpow_init_of_contracts`) and the compiled program's drop glue (`compiledDrop_spec`) from
 `RuntimeContracts rt S0 Sw tb cell off`, and `keccak_hash` from its code and `keccak_f`'s (`keccakHash_spec`).
-What stays: the placements, the runtime's contracts and `DfKept`, the host's direction flag kept by every
-step (`dfKept_stripZmmsDf`, `dfKept_of_all`).
+What stays: the placements, the runtime's contracts, `DfKept`, the host's direction flag kept by every
+step (`dfKept_stripZmmsDf`, `dfKept_of_all`), and `TABLES` not at address `0` (`hT0`, a fact of the link): else its
+initializer could stop at `unwrap_failed`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Contract.Layout.GPowInit (GPowInitSpec)
+open ProverAsm.Contract.Layout.GPowInit (GPowInitAllocSpec)
 
 public section
 
@@ -50,11 +51,12 @@ theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : 
     (hph : Placed ProverX64V3Clmul.Isa.HashKeccakHash.code kh)
     (hpp : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kp) (hdk : DfKept)
     (h : RuntimeContracts rt S0 Sw tb cell off)
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSi : S0 + 512 ≤ Sg)
     (hSm : S0 + 9920 ≤ Sd) (hSs : driftsortBcFrames ≤ Sd) (hSk : 1008 ≤ Sc) :
     ProgramNewSpec rt S := by
   have h0 : S0 ≤ Sc := by omega
-  have hgi : ∀ S', S0 + 512 ≤ S' → GPowInitSpec rt S' := fun S' hS' => by
+  have hgi : ∀ S', S0 + 512 ≤ S' → GPowInitAllocSpec rt S' := fun S' hS' => by
     have hi := ProverAsm.Layout.X64.GPowInit.gpow_init_of_contracts (Sc := S' - 384) hpI hpC hpF hpc
       hpr hpG hdk h (by omega)
     have he :
@@ -62,7 +64,8 @@ theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : 
       have hg : ProverAsm.Layout.X64.GPowInit.Closure.gFrame = 128 := rfl
       have ho : onceFrame = 112 := rfl
       omega
-    rwa [he] at hi
+    rw [he] at hi
+    exact hi.alloc hT0
   obtain ⟨hc, -⟩ := h
   have hra : RustAllocSpec rt Sc :=
     ProverAsm.Runtime.X64.OfContracts.rustAlloc_of_contracts hpa hc (by omega)
