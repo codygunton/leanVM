@@ -30,7 +30,10 @@ stated, and none is a change of the trusted statement:
 - `tlsWord`: `IN_TASK`'s `tls_index`'s offset word is the loader's, not part of `ImageData`: `LoaderTls`'s first
   clause with `AllPlaced`, once the end statements take `LoaderTls`;
 - `tlsStatics`: `ImageSectionsApart` does not name the `tls_index` words. On a linked ELF the linker has removed
-  them, so DecoderExt piece 5 (lane A), which gives them an address in the model (the phantom windows), owes it.
+  them, so DecoderExt piece 5 (lane A), which gives them an address in the model (the phantom windows), owes it;
+- `statics`: no premise places a static off the address `0`, which `TABLE`'s closure needs
+  (`ConstsOffTable.linked`). Producer: the end premise `LinkedPlaces.statics`, the same clause (LinkedPlaces-1r4),
+  which the checker's `x64DataAlignCheck` gives on a linked file.
 
 `ErrnoSlotAt` is open too: `__errno_location`'s GOT slot, which `Once::call` loads, mapped, not wrapping around,
 off the entry's stack and `TABLE`. Its label and its word are the loader's (`OnceErrnoSlot.of_loader`); its place
@@ -73,12 +76,13 @@ def TlsOffStatics [Kraken.Labels] : Prop :=
   ∀ l ∈ tlsIndexSyms, ∀ r ∈ relroRegions proverData, Apart (addrOf l) 16 r.1 r.2
 
 /-- **The facts about the image that the end statements' premises do not give** (the module's docstring says
-what gives each): the relative words near their tables, `IN_TASK`'s `tls_index`'s offset word, and the
-`tls_index`es' place against the statics. -/
+what gives each): the relative words near their tables, `IN_TASK`'s `tls_index`'s offset word, the
+`tls_index`es' place against the statics, and the statics off the address `0`. -/
 structure EntryRoOpen [Kraken.Labels] (d : DataMem) : Prop where
   near : RelroNear
   tlsWord : WordAt d (addrOf inTaskTlsld + 8#64) 8 0
   tlsStatics : TlsOffStatics
+  statics : ∀ t ∈ proverData, 0 < (Kraken.label! t.1).toBitVec.toNat
 
 private theorem lookups_align : ∀ l ∈ lookupLabels, l ∈ roAlign16 := by
   decide +kernel
@@ -404,7 +408,10 @@ theorem segRunImage_of_image [Host] {m : MachineData} (hI : ImageData m) (hO : E
       lookups := lookups_of_image hR
       frob := ProverAsm.Commit.X64.Standard.frobeniusAt_of_bytes (hR _ frob_mem).1
       vtable := tableVt_of_image hW hplace
-      constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro, htab tableVt_ro⟩
+      constsOffTable := ⟨fun l hl ↦ htab (lookup_ro hl), htab frob_ro, htab tableVt_ro, by
+        obtain ⟨t, ht, e⟩ := List.mem_map.mp table_data
+        rw [show addrOf tableLabel = addrOf t.1 from (congrArg Prod.fst e).symm]
+        exact hO.statics t ht⟩
       errBytes := errBytes_of_image hR hW
       runRo := fun t ht ↦ hR _ (runRoData_mem ht).1
       segRo := segRunRo_of_image hR hW hO.near (finishRo_of_image hW hO.near hplace)
