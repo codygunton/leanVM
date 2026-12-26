@@ -8,8 +8,8 @@ public import Bridge.ProverAsm.StatementX64.Image
 # End statements of the pinned prover's entry points
 
 `ProveCorrect` and `ExecuteCorrect`: on any x86-64 host that places the pinned prover's ingested
-functions (`AllPlaced`), what the entries do there (`ProveCorrectOn`, `ExecuteCorrectOn`): under the
-runtime's contracts, `leanvm_prover_prove` and
+functions (`AllPlaced`) and its relocated tables where the code needs them (`LinkedPlaces`), what the entries do there
+(`ProveCorrectOn`, `ExecuteCorrectOn`): under the runtime's contracts, `leanvm_prover_prove` and
 `leanvm_prover_execute` called on an input that spells a valid `x` return one of the statuses of
 `ProveOutcome` and `ExecuteOutcome` (`Bridge.ProverAsm.Statement.Prove`), or stop at an allocation
 failure; a return leaves the program's statics in a state the next call accepts. The premises take the
@@ -71,16 +71,16 @@ def ExecuteCorrectOn [Host] (S Sw stackSize : Nat) : Prop :=
         LeftForNext rt tb (hostWorkerCell tb) hostScratchOff L own M Lv initState m.dmem)
 
 /-- **Functional correctness of `leanvm_prover_prove`**, on any host placing the pinned functions
-(`AllPlaced`), with the runtime's contracts at the stack budgets `S` and `Sw` and `S + frames` bytes of
-stack: `ProveCorrectOn`. -/
+(`AllPlaced`) and the relocated tables where the code needs them (`LinkedPlaces`), with the runtime's
+contracts at the stack budgets `S` and `Sw` and `S + frames` bytes of stack: `ProveCorrectOn`. -/
 def ProveCorrect (S Sw frames : Nat) : Prop :=
-  ∀ [Host], AllPlaced → ProveCorrectOn S Sw (S + frames)
+  ∀ [Host], AllPlaced → LinkedPlaces → ProveCorrectOn S Sw (S + frames)
 
 /-- **Functional correctness of `leanvm_prover_execute`**, on any host placing the pinned
-functions (`AllPlaced`), with the runtime's contracts at the stack budgets `S` and `Sw` and
-`S + frames` bytes of stack: `ExecuteCorrectOn`. -/
+functions (`AllPlaced`) and the relocated tables where the code needs them (`LinkedPlaces`), with the runtime's
+contracts at the stack budgets `S` and `Sw` and `S + frames` bytes of stack: `ExecuteCorrectOn`. -/
 def ExecuteCorrect (S Sw frames : Nat) : Prop :=
-  ∀ [Host], AllPlaced → ExecuteCorrectOn S Sw (S + frames)
+  ∀ [Host], AllPlaced → LinkedPlaces → ExecuteCorrectOn S Sw (S + frames)
 
 /-- **The end statements of the pinned prover**, with the runtime's contracts at the stack budget
 `S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. These

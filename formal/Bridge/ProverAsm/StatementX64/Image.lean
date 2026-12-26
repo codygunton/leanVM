@@ -107,6 +107,30 @@ def LoaderTls [Kraken.Labels] (m : MachineData) : Prop :=
     ∀ p, InRegions (tlsIndexRegions (tlsIndexSyms.map addrOf)) p →
       ¬ InRegions (tableRegions proverRodata ++ relroRegions proverRelro ++ relroRegions proverData) p
 
+/-! ## Where the link puts the relocated tables -/
+
+/-- **The relocated tables' places**: what the pinned code needs of the link's addresses beside `ImageData`, whose words
+do not give it. It speaks of labels alone, so a host fixes it before any call. On a linked file `verifyX64Elf` tests each
+of the three (`x64Low31Check`, `x64RelroPlaceCheck`, and the sections' places in `X64ElfLayout.structuralOk`);
+a host whose link puts these tables elsewhere may run the code wrongly, and the end statements say nothing of it. -/
+structure LinkedPlaces [Kraken.Labels] : Prop where
+  /-- Each target of a relative word is within `2 ^ 31` bytes of its table. A jump table holds the offset's low 32 bits
+  alone, and the code reads them back sign-extended (`movslq`): farther away, it jumps to another address. -/
+  near : ∀ t ∈ proverRelro, ∀ l, BinaryBridge.RelroItem.rel32 l ∈ t.2 →
+    (((Kraken.label! l).toBitVec - (Kraken.label! t.1).toBitVec).setWidth 32).signExtend 64 =
+      (Kraken.label! l).toBitVec - (Kraken.label! t.1).toBitVec
+  /-- Each table is off the address `0`, at a multiple of its alignment, and ends below `2 ^ 64`. The code tags the low
+  bits of an error message's address and takes `0` for no error; it walks a slice table to the address after its end,
+  and the slices it makes of one are aligned. -/
+  placed : ∀ t ∈ proverRelro, 0 < (Kraken.label! t.1).toBitVec.toNat ∧
+    (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
+      (Kraken.label! t.1).toBitVec.toNat + (t.2.map BinaryBridge.RelroItem.size).sum < 2 ^ 64
+  /-- Two tables of different labels share no byte (`ImageSectionsApart` compares sections of different kinds only). The
+  hand-over of a Merkle sink reads its vtable while another claim's memory holds a word of another vtable. -/
+  apart : ∀ t ∈ proverRelro, ∀ t' ∈ proverRelro, t.1 ≠ t'.1 →
+    Apart (Kraken.label! t.1).toBitVec (t.2.map BinaryBridge.RelroItem.size).sum
+      (Kraken.label! t'.1).toBitVec (t'.2.map BinaryBridge.RelroItem.size).sum
+
 /-! ## The image against the call's objects and the runtime -/
 
 /-- The thread-locals the contracts name, as the link places them in the program's block of thread-local storage:
