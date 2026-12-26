@@ -45,7 +45,7 @@ theorem witnessCallees_placed {kB kBL kL kLin : Nat}
     {rt : Runtime} {Sj : Nat} {tb cell : BitVec 64} {off : Nat} (hC : Contracts rt Sj tb cell off)
     (hl : linearStack ≤ Sj) :
     ProverAsm.Witness.X64.Lanes.LanesSpec (Sj + 1328) ∧ LinearSpec ∧ BlockLanesIntoSpec rt (Sj + 1400) := by
-  obtain ⟨hcpy, -, -, -, hms, hcs, -, -, hfs, -⟩ := hC
+  obtain ⟨-, -, hcpy, -, -, -, hms, hcs, -, -, hfs, -⟩ := hC
   have hlin := ProverAsm.Witness.X64.Linear.linear_spec hpLin
   have hc : 744 ≤ Sj := Nat.le_trans (by decide) hl
   exact ⟨ProverAsm.Witness.X64.Lanes.lanes_spec hpL hcpy, hlin,

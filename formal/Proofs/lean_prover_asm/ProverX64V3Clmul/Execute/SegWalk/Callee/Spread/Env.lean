@@ -496,7 +496,7 @@ theorem SCtx.Pre.v_fix (P : c.Pre) {r : Region}
 /-- **A GOT slot** is a further region. -/
 theorem SInv.offGot (h : SInv c x tmp m) (P : c.Pre) {l : Label} (hl : l ∈ runtimeSyms) :
     Off c.F c.sa m.dmem (gotAddr l) 8 := by
-  obtain ⟨hw, hnw, -⟩ := h.step.frame.2.2.2.2.2.1 l hl
+  obtain ⟨hw, hnw, -⟩ := h.step.frame.2.2.2.2.2.1.1 l hl
   have e : ∀ {p}, InRange (gotAddr l) 8 p → ∃ i < 8, p = gotAddr l + BitVec.ofNat 64 i := fun hp ↦
     ⟨_, hp, (base_off _ _).symm⟩
   refine h.off_of P hnw (by decide) fun p hp ↦ ?_

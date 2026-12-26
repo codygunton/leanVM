@@ -36,7 +36,7 @@ theorem callees_of_contracts (hpa : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.c
   have halloc := rustAlloc_of_contracts hpa hc hSa
   have hres := reserveCore_of_contracts (size := 200) (align := 8) hpr hpf hc hSr (by decide)
     (by decide) (by decide)
-  obtain ⟨hcpy, -, -, -, -, -, -, -, hfree, hwake, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, -, -, -, -, hfree, hwake, -⟩ := hc
   exact ⟨hwake.up hSw, halloc, hres, hcpy.up hSm, hfree.up hSf⟩
 
 /-- **`FinishSpec`**, with the runtime's callees from its contracts. -/

@@ -95,7 +95,7 @@ theorem keep_spec_placed (h : KeepPlaced k) {Sw : Nat} (hC : RuntimeContracts rt
   have hM := merkleSpecs_placed h.merkle hC
   have hStd := standard_placed h hC
   obtain ⟨hSn, hSd, hSa, hSx⟩ := keep_stacks hSs hfit hSr
-  obtain ⟨⟨hmc, -, -, -, hmal, hcal, -, -, hfree, -⟩, -, honce⟩ := hC
+  obtain ⟨⟨-, -, hmc, -, -, -, hmal, hcal, -, -, hfree, -⟩, -, honce⟩ := hC
   obtain ⟨kc, hpc⟩ := h.sink
   obtain ⟨_, hpa⟩ := h.merkle.absorb
   obtain ⟨_, hpi⟩ := h.merkle.onceInit

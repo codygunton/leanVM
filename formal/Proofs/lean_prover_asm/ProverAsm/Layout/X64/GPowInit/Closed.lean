@@ -41,7 +41,7 @@ theorem gpow_init_closed [Host] {kI kC kF kM kR kG : Nat}
     (hpG : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kG) (hdk : DfKept)
     {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {off : Nat} (hC : RuntimeContracts rt S0 Sw tb cell off) :
     GPowInitSpec rt (gpowInitStack S0) := by
-  obtain ⟨⟨-, -, -, -, hmal, -, hre, -⟩, -, honce⟩ := hC
+  obtain ⟨⟨-, -, -, -, -, -, hmal, -, hre, -⟩, -, honce⟩ := hC
   unfold gpowInitStack
   exact (gpow_init hpI hpC hpF hdk (Sc := S0 + 128)
     (ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_spec hpM (by omega)) (MallocSpec.up hmal (by omega))

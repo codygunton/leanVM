@@ -420,7 +420,7 @@ theorem rtNow_post {σ σ' : RtState} {W : BitVec 64 → Prop} {d1 d2 : MachineD
     (hW : ∀ a, σ'.own a → W a → ¬ σ.own a → (d1.dmem.get? a).isSome → c.rc.Fresh a) :
     RtNow c.rc σ' d2.dmem := by
   obtain ⟨-, hinv, hla, -, hown', hgot⟩ := hpost
-  refine ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩
+  refine ⟨hinv, hla, hgot.1, fun a ha ↦ ?_⟩
   by_cases hs : σ.own a
   · exact hown a hs
   by_cases hm : (d1.dmem.get? a).isNone
