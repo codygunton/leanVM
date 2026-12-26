@@ -90,7 +90,7 @@ theorem deepInPlace_of_facts (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {c
     let rsT : List (BitVec 64 × Nat) :=
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 80#64, 1),
         (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
-        nttRegions ntt ev tb p.logD ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
+        nttRegions ntt ev tb p.logD ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList ++
         (sink.map fun _ ↦ (a8 + 8#64, 8)).toList
     0 < p.numNtts → p.deepStart ≤ p.logD →

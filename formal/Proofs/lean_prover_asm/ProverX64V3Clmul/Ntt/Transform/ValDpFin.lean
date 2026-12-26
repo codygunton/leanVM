@@ -17,7 +17,6 @@ public import ProverX64V3Clmul.Ntt.Transform.ValHoSteps
     `__tls_get_addr`, `__cxa_thread_atexit_impl`, `posix_memalign` and `free`, which the trusted `SegStepIn` does not
     step over. `Call.dp_stepsRealized` gives it from `Call.DpTramp`;
   - `rf`: the sink's race-free branch (`Call.HoRFOk`) and `DrainSpecRaceFree`.
-  On both, the claims' footprints are off `twiddle`'s tables; producer `SinkFrames`.
 
 With one thread the kit does not call `drain`, but the statement covers every thread count, so the route is a premise.
 
@@ -181,7 +180,6 @@ theorem Call.dp_hinG {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true)
 `Call.dp_drainLin`, its precondition at its entry from `drainInLin_of_head`. -/
 theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) (hcomp : c.j.Composes c.J c.H) {x : HoLinW} (hx : c.HoLinOk x)
-    (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
     (hjob : ∀ ev tb, c.DpTab ev tb → c.DpJob ev tb Sd) (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
     (hSR : ∀ ev tb g st w0 st', c.DpTab ev tb →
       At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
@@ -199,7 +197,7 @@ theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = tru
   · -- `drain`'s contract
     rintro m ⟨hpre, ev, tb, htab, hok, ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hsr, hstk, hrdi, hT2⟩
     rw [c.dp_jobEq w0 ev tb] at hpre
-    refine (c.dp_drainLin h hfr hO hWF htab hok (hjob ev tb htab) hd hx hWt hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5,
+    refine (c.dp_drainLin h hfr hO hWF htab hok (hjob ev tb htab) hd hx hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5,
       a6, a7, a8, a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq), fun q hq hb ↦ (hbf q hb).2
         (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, hsr⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, e1, e2, σ', l', e3, e4, e5⟩ ↦ ⟨h1, h2, e1, e2, σ', l', e3, e4, ?_⟩
@@ -221,7 +219,6 @@ theorem Call.dp_hinLin {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = tru
 `Call.dp_drainRF`, its precondition at its entry from `drainInH_of_head`. -/
 theorem Call.dp_hinRF {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) (hcomp : c.j.Composes c.J c.H) {x : HoRFW} (hx : c.HoRFOk x)
-    (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
     (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p)
     (hjob : ∀ ev tb, c.DpTab ev tb → c.DpJob ev tb Sd) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
     (hw : FutexWakeSpec Sw) (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
@@ -235,7 +232,7 @@ theorem Call.dp_hinRF {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true
   · -- `drain`'s contract
     rintro m ⟨hpre, ev, tb, htab, hok, ⟨⟨a1, a2, a3, a4, a5, a6, a7, -, -⟩, a8⟩, hstk, hrdi, hT2⟩
     rw [c.dp_jobEq w0 ev tb] at hpre
-    refine (c.dp_drainRF h hfr hO hWF htab hok (hjob ev tb htab) hd hx hWt hHw hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5,
+    refine (c.dp_drainRF h hfr hO hWF htab hok (hjob ev tb htab) hd hx hHw hdn w0 m ⟨hpre, ⟨a1, a2, a3, a4, a5,
       a6, a7, fun q hq hb ↦ (hbf q hb).1 (hstk q hq), fun q hq hb ↦ (hbf q hb).2
         (.inl (.inl ⟨hT2, hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩, a8⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, e1, e2, σ', l', e3, e4, e5⟩ ↦ ⟨h1, h2, e1, e2, σ', l', e3, e4, ?_⟩
@@ -259,11 +256,12 @@ theorem Call.dp_hinRF {k Sd Sw : Nat} (h : Pre c) (hfr : c.plan.fusesRows = true
 
 /-- **The deep pass's end, fusing rows** (`Call.dp_hout`'s `hEndF`): the return's facts (`Call.Ends`) and the read-only
 bytes. The window's blocks are handed to the sink (`Call.sk_doneDrain`); the window holds `Call.final` and the read-only
-bytes are the entry's at the head, and the dispatch keeps both (`Call.sk_keep`). -/
+bytes are the entry's at the head, and the dispatch keeps both (`Call.sk_keep`); a read-only byte among the sink's is
+the entry's by its invariant (`DpOpen.roJ`). -/
 theorem Call.dp_endF {k : Nat} (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) (hcomp : c.j.Composes c.J c.H) (hst : c.j.Steps) {x : HoEffW}
-    (hx : c.HoEffOk x) {g : Nat → BitVec 64} {st0 st : MachineState} {w0 : Nat} {σc σ' : RtState}
-    {lines lines' : Nat → BitVec 64 × Nat}
+    (hx : c.HoEffOk x) (his : InvSame c.j.Same c.j.Inv) {g : Nat → BitVec 64} {st0 st : MachineState} {w0 : Nat}
+    {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
     (hA : At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st0)
     (hE : c.DpEnd k g w0 σc lines σ' lines' st0.data st) : c.Ends st.data ∧ c.RoAt st.data.dmem := by
   obtain ⟨⟨-, -, hrl, hdn, hJH, -, -⟩, hI, hStk, hD⟩ := hE
@@ -295,7 +293,7 @@ theorem Call.dp_endF {k : Nat} (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.
       · exact h2 (.inl (.inl ⟨h4, h3⟩))
       · exact h1 (hI.fr.out_stack h3).1
     · exact hm.2.1 q h2 h1
-  obtain ⟨bs, hDn, hHp, hBl⟩ := c.sk_doneDrain (K := dpK) rfl h hS hO.fresh hx
+  obtain ⟨bs, hDn, hHp, hBl, dd, hId, hJd⟩ := c.sk_doneDrain (K := dpK) rfl h hS hO.fresh hx his
     (SinkSeq.of_composes hcomp h.heapReads (fun _ hp ↦ h.win_off_J hp) hWF) hst (by rw [hkl]; exact hdf)
     (by rw [hkl]; exact Nat.mod_eq_zero_of_dvd hdw) hpos hH.sk hdn hJH hI hStk hD
     (fun m hm ↦ by
@@ -311,9 +309,11 @@ theorem Call.dp_endF {k : Nat} (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.
   obtain ⟨m, m', -, -, hEf⟩ := hD.eff
   refine ⟨⟨bs, σ', lines', hDn, hHp, hBl, hH.win.congr fun q hq ↦ ?_, wordAt_one_of_get hEf.it⟩, fun q hq ↦ ?_⟩
   · exact c.sk_keep hdn hI hStk hD (h.argSafe (.inl hq)) (h.win_off_J hq) (fun hh ↦ hH.sk.heapWin q hh hq) (hWF q hq)
-  · have hs := (h.argSafe_ro hq).1
-    rw [c.sk_keep hdn hI hStk hD hs (hO.roJ q hq) (hH.roOff q hq)
-      (hO.freshR ev tb htab q hs.mapped (.inr (.inr (.inr hq))))]
+  · by_cases hJ : c.J q
+    · obtain ⟨r, hr, hin⟩ := hq
+      exact (hJd q hJ).trans (hO.roJ dd q hId ⟨r, List.mem_append_right _ hr, hin⟩ hJ)
+    have hs := (h.argSafe_ro hq).1
+    rw [c.sk_keep hdn hI hStk hD hs hJ (hH.roOff q hq) (hO.freshR ev tb htab q hs.mapped (.inr (.inr (.inr hq))))]
     exact hH.ro q hq
 
 /-! ## The segment -/
@@ -321,16 +321,15 @@ theorem Call.dp_endF {k : Nat} (h : Pre c) (hS : fsz + 8 ≤ c.S) (hfr : c.plan.
 /-- **`drain`'s contract for the deep job, fusing rows, on one of two routes** (named; see the module's docstring), with
 `Sd` bytes of stack for the claims, `transform`'s code placed at `k`. -/
 inductive Call.DpRoute (c : Call) (k Sd : Nat) : Prop where
-  | lin (x : HoLinW) (hx : c.HoLinOk x) (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
-      (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
+  | lin (x : HoLinW) (hx : c.HoLinOk x) (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
       (hSR : ∀ ev tb g st w0 st', c.DpTab ev tb →
         At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st →
         AtDrain dpK k (c.kctx w0) c.dpN Sd st.data st' →
         StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off (c.dpArgs ev tb).job c.cell x.L x.O x.steps x.l0 c.j.Same
           c.j.Inv ((c.dpArgs ev tb).bytes c.J) (c.dpReadyS ev tb) c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H
           st'.data)
-  | rf (x : HoRFW) (hx : c.HoRFOk x) (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
-      (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p) (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
+  | rf (x : HoRFW) (hx : c.HoRFOk x) (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p)
+      (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off)
 
 /-- **The deep job's code realizes its steps** (`Call.DpRoute.lin`'s `hSR`) from the trampoline's part
 (`Call.DpTramp`, which holds the route's realization of the sink's steps). -/
@@ -369,13 +368,13 @@ theorem Call.seg_dpF {k Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (
     c.dp_jobSpecS h hfr hO hWF hcomp (c.dp_jobSpec h hc htab hkd htls hplt hset hpr hdk hcxa hpa hpf hpm hcpy hfree
       hres hrl (fun _ ↦ hO.wNz) (fun _ ↦ hO.slotJ) (fun _ p hp hq ↦ hO.slotW p hp (.inr (.inl hq)))
       (fun _ ↦ hO.tabJ ev tb htab) fun _ ↦ hO.tabs)
-  rcases hr with ⟨x, hx, hWt, hd, hSR⟩ | ⟨x, hx, hWt, hHw, hd⟩
+  rcases hr with ⟨x, hx, hd, hSR⟩ | ⟨x, hx, hHw, hd⟩
   · exact Call.seg_dpE hk
-      (fun g st hA ↦ c.dp_hinLin h hfr hO hWF hcomp hx hWt hjob hd hSR hw hSd hSw g st hA)
-      fun _ _ _ _ _ _ _ _ _ hA hE ↦ c.dp_endF h hS hfr hO hWF hcomp hc.steps hx.eff hA hE
+      (fun g st hA ↦ c.dp_hinLin h hfr hO hWF hcomp hx hjob hd hSR hw hSd hSw g st hA)
+      fun _ _ _ _ _ _ _ _ _ hA hE ↦ c.dp_endF h hS hfr hO hWF hcomp hc.steps hx.eff hx.his hA hE
   · exact Call.seg_dpE hk
-      (fun g st hA ↦ c.dp_hinRF h hfr hO hWF hcomp hx hWt hHw hjob hd hw hSd hSw g st hA)
-      fun _ _ _ _ _ _ _ _ _ hA hE ↦ c.dp_endF h hS hfr hO hWF hcomp hc.steps hx.eff hA hE
+      (fun g st hA ↦ c.dp_hinRF h hfr hO hWF hcomp hx hHw hjob hd hw hSd hSw g st hA)
+      fun _ _ _ _ _ _ _ _ _ hA hE ↦ c.dp_endF h hS hfr hO hWF hcomp hc.steps hx.eff hx.his hA hE
 
 end
 

@@ -13,7 +13,9 @@ are the instances at `hoK`; that file belongs to lane A and is unchanged here.
 - `Call.sk_notPub`, `Call.sk_pubJH`, `Call.sk_heapHead`, `Call.sk_mJH`: the publication keeps the sink's bytes and the
   heap's blocks, which the head holds as the entry's memory up to `Same` does;
 - `Call.sk_dispatchRt`: the dispatch is a call that dispatches;
-- `Call.sk_doneDrain`: after it, the window's blocks are handed to the sink;
+- `callRun_inv`, `Call.hoEff_inv`: the sink's calls on the window's blocks keep its invariant;
+- `Call.sk_doneDrain`: after it, the window's blocks are handed to the sink, and the sink's bytes are those of a memory
+  with its invariant;
 - `Call.sk_keep`: a byte of `transform`'s arguments off the sink's, the heap's and `Fresh`'s bytes is kept.
 -/
 
@@ -28,6 +30,46 @@ open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters ProverX64V3Clmul.
 
 section
 variable [Host] {c : Call}
+
+omit [Host] in
+/-- **The sink's calls keep its invariant**, on distinct aligned blocks each not done, fitting and with its `Pre` at the
+start (`callPre_of_steps`' hypotheses). -/
+theorem callRun_inv {j : SinkJob} (hst : j.Steps) {k : Nat} (F : Nat → Nat) (X : Nat → List K) :
+    ∀ (is : List Nat) (d : DataMem), (is.map F).Nodup → j.Inv d →
+      (∀ i ∈ is, 2 ^ k ∣ F i ∧ ¬ j.Done d (F i) ∧ j.Fits k (F i) (X i).length d ∧ j.Pre (F i) (X i) d) →
+      j.Inv (callRun j F X is d)
+  | [], _, _, hinv, _ => hinv
+  | i :: is, d, hnd, hinv, hr => by
+    obtain ⟨hk, hnd0, hfit, hpre⟩ := hr i List.mem_cons_self
+    obtain ⟨hinv', -, hoth⟩ := hst k (F i) (X i) d hk hinv hpre hnd0 hfit
+    have hnd' := List.nodup_cons.mp hnd
+    refine callRun_inv hst (k := k) F X is _ hnd'.2 hinv' fun i' hi' ↦ ?_
+    obtain ⟨hk', hd', hf', hp'⟩ := hr i' (List.mem_cons_of_mem _ hi')
+    have hne : F i' ≠ F i := fun he ↦ hnd'.1 (he ▸ List.mem_map_of_mem hi')
+    obtain ⟨a, b, c⟩ := hoth (F i') (X i') hk' hne
+    exact ⟨hk', a hd', b _ hf', c hp'⟩
+
+omit [Host] in
+/-- **The claims' effects on the window's blocks keep the sink's invariant**, in any order of a tiling of the window's
+tasks, from memory ready for the window. -/
+theorem Call.hoEff_inv (hst : c.j.Steps) {m : DataMem} (hready : c.preS m)
+    (hfit : ∀ i < c.a.windowRows / 2 ^ c.kL, c.j.Fits c.kL (c.blkF i) (2 ^ c.kL * c.a.numNtts) m)
+    (hdvd : 2 ^ c.kL ∣ c.a.firstRow) {cs π : List Claim} (ht : Tiles c.T 0 (c.a.windowRows / 2 ^ c.kL) cs)
+    (hp : π.Perm cs) : c.j.Inv (runClaims c.hoEff π m) := by
+  set X : Nat → List K := fun i ↦ blockRows c.a.N c.a.start c.a.numNtts c.kL c.a.lane (c.blkF i) with hX
+  have hperm := tiles_tasks_perm ht hp
+  have hrun : runClaims c.hoEff π m = callRun c.j c.blkF X (π.flatMap tasksOf) m := runClaims_claimEff _ π m
+  obtain ⟨hinv, hnd, hpre⟩ := hready
+  rw [hrun]
+  refine callRun_inv hst (k := c.kL) c.blkF X _ m (nodup_blocks (hperm.nodup_iff.mpr List.nodup_range)) hinv
+    fun i hi ↦ ?_
+  have hi' : i < c.a.windowRows / 2 ^ c.kL := List.mem_range.mp (hperm.mem_iff.mp hi)
+  have hlt := mul_lt_of_lt_div' hi'
+  refine ⟨Nat.dvd_add hdvd (Nat.dvd_mul_left _ _), hnd _ (Nat.le_add_right _ _) (by unfold Call.blkF; omega), ?_,
+    hpre i hi'⟩
+  have hl : (X i).length = 2 ^ c.kL * c.a.numNtts := by simp [hX, blockRows]
+  rw [hl]
+  exact hfit i hi'
 
 /-- **The heap's place at a dispatch's head** `d`: its blocks off `transform`'s stack, `IN_TASK`, the bytes a dispatch
 reads, `transform`'s arguments' regions and the window. -/
@@ -170,7 +212,8 @@ dispatches' facts with the window's blocks handed to the sink (`Call.DoneAt.sink
 the call (`hready`) and the call's run in the common form `Call.SinkRun` (`hpath`), each from the memory the
 publication left. The site-generic form of `Call.ho_doneDrain`. -/
 theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff)
-    {x : HoEffW} (hx : c.HoEffOk x) {Out : BitVec 64 → Prop} (hseq : SinkSeq c.j c.J c.H Out) (hst : c.j.Steps)
+    {x : HoEffW} (hx : c.HoEffOk x) (his : InvSame c.j.Same c.j.Inv) {Out : BitVec 64 → Prop}
+    (hseq : SinkSeq c.j c.J c.H Out) (hst : c.j.Steps)
     (hdvd : 2 ^ c.kL ∣ c.a.firstRow) (hrows : c.a.windowRows % 2 ^ c.kL = 0)
     (hpos : 0 < c.a.windowRows / 2 ^ c.kL) {w0 k : Nat} {σc σ' : RtState}
     {lines lines' : Nat → BitVec 64 × Nat} {d0 : MachineData} {st : MachineState}
@@ -182,7 +225,8 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
       ∀ i < c.a.windowRows / 2 ^ c.kL, c.j.Fits c.kL (c.blkF i) (2 ^ c.kL * c.a.numNtts) m.dmem)
     (hpath : ∀ m m', Val σc lines σ' lines' m m' → c.PubMem K w0 d0 m → c.SinkRun K σc lines σ' lines' m m') :
     ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
-      Blocks c.a.firstRow c.a.windowRows c.kL bs := by
+      Blocks c.a.firstRow c.a.windowRows c.kL bs ∧
+      ∃ d, c.j.Inv d ∧ ∀ q, c.J q → st.data.dmem.get? q = d.get? q := by
   have hd' := hd
   obtain ⟨e0, hD0, hSame0, hSO0, hK0⟩ := hd'
   obtain ⟨-, -, -, hPR0, -, hsJ, hW, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
@@ -193,6 +237,7 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
   have hPM : c.PubMem K w0 d0 m := ⟨hE.s1, hE.f1, hE.k1⟩
   obtain ⟨⟨cs, π, dd, ht, hp, hdd, hso⟩, hjh', hOld⟩ := hpath m m' hv hPM
   obtain ⟨hready, hfit⟩ := hready m hPM
+  have hId : c.j.Inv dd := his _ _ (hx.hu.symm _ _ hdd) (c.hoEff_inv hst hready hfit hdvd ht hp)
   obtain ⟨e, G, hSe, hGm, hGJ, hSOe, hBlk⟩ := c.ho_model hx hseq hst hSame0.1
     (c.sk_mJH h hH hD0 hSO0 hJH.1 hI hStk hE.s1) hready hfit hdvd hrows hpos ht hp hdd
   -- the kit's stack is `transform`'s stack and return address
@@ -368,7 +413,9 @@ theorem Call.sk_doneDrain {K : DispSite} (hf : K.fsz = 640) (h : Pre c) (hS : fs
       rw [← eqS] at hb
       exact (HM q ⟨b, hb, hin⟩).2.1 (hD2.2.2.2.1 q hpm)
 
-  exact ⟨c.hoBs π, hDn, hHp, hBlk⟩
+  refine ⟨c.hoBs π, hDn, hHp, hBlk, dd, hId, fun q hJ ↦ ?_⟩
+  obtain ⟨n1, n2, n3, n4, n5⟩ := JS q hJ
+  rw [stm' q n3 (fun h1 ↦ n1 (scratch_ret h1)) n2, soOff q n1 n2 n4 fun h ↦ n5 h.1]
 
 /-- **A byte of `transform`'s arguments kept across the sink's dispatch**: off the sink's bytes, the heap's blocks at
 the head and `Fresh`. -/

@@ -14,8 +14,9 @@ When the plan fuses rows the deep pass's claims call the sink on the blocks' fin
 hand-over's (`Call.dpEff_hoEff`), so the sink's facts (`Call.HoLinOk`, `Call.HoRFOk`, `Call.HoEffOk`) serve unchanged.
 
 - `Call.DpOpen`: the entry's facts that `TransformPre` does not state, each with its producer;
-- `Call.dp_X`: a byte of the job's regions or its window: off the sink's bytes but for `twiddle`'s tables, off `Fresh`,
-  the `SCRATCH` cells and the entry's heap;
+- `Call.dp_X`: a byte of the job's regions or its window: off the sink's bytes but for the read-only regions, off
+  `Fresh`, the `SCRATCH` cells and the entry's heap;
+- `Call.dp_agreeX`: two memories with the sink's invariant that agree off its bytes agree on these;
 - `Call.dpGuard_same`, `Call.dpGuard_free`, `Call.dpGuard_wr`: the readiness's guard is kept by the sink's `Same`, by a
   change of the cells, by the race-free claims' writes;
 - `Call.DpJob`, `Call.dp_jobSpecS`: the job's contract for the sink's invariant, the readiness `Call.dpReadyS` and the
@@ -35,9 +36,10 @@ open ProverAsm.Contract.Commit.TransformJobs
 lane A's `TransformEntryAt` (`ProverAsm/Contract/Commit/TransformEntry.lean`), field by field:
 - `wNz`: the window not at address `0` (`wNz`);
 - `slotR`, `slotW`: the sink's `call` slot among the regions, off `transform`'s writes (`rw`, `scr`, `shared`);
-- `slotJ`, `argJ`, `tabJ`, `roJ`: the slot, the cuts' argument regions, the table's buffers and `SCRATCH`'s
-  `tls_index`, and the read-only bytes the dispatches read, off the sink's bytes (`offJ`);
-- `tabs`: the sink's invariant fixes the bytes of `twiddle`'s tables among its own (`roJ` there);
+- `slotJ`, `argJ`, `tabJ`: the slot, the cuts' argument regions and the table's buffers off the sink's bytes (`slotJ`,
+  `offJ`);
+- `roJ`: the sink's bytes may meet `twiddle`'s tables and the read-only regions the dispatches read (`roRs`), and its
+  invariant fixes such a byte to the entry's (`roJ`);
 - `heap`, `heapRo`: the entry's heap off the statics, the arguments, the slot and the read-only regions (`heap`);
 - `fresh`, `freshR`: `Fresh` off the mapped bytes of the stack, `IN_TASK`, the pool's reads and the regions (`fresh`);
 - `heapSame`, `heapFree`: the sink's `Same` moves the heap onto old bytes or `Fresh`, and the heap's list does not read
@@ -50,10 +52,8 @@ structure Call.DpOpen [Host] (c : Call) : Prop where
   slotJ : ∀ p, InRange c.slotA 8 p → ¬ c.J p
   argJ : ∀ q, c.J q → ¬ InRange (off (rspOf c.m0) 8) 8 q ∧ ¬ InRange (reg c.m0 .rdx) 33 q ∧
     ¬ InRange (reg c.m0 .rsi) 48 q
-  tabJ : ∀ ev tb, c.DpTab ev tb → ∀ p, InRegions (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
-    tlsIndexRegions [addrOf scratchTlsIndexLabel]) p → ¬ c.J p
-  roJ : ∀ p, InRegions roRs p → ¬ c.J p
-  tabs : TablesKept c.j c.J
+  tabJ : ∀ ev tb, c.DpTab ev tb → ∀ p, InRegions (nttRegions (reg c.m0 .rsi) ev tb c.a.N) p → ¬ c.J p
+  roJ : ∀ d p, c.j.Inv d → InRegions (tableRegions transformTables ++ roRs) p → c.J p → d.get? p = c.m0.dmem.get? p
   heap : c.HoEntryHeapOff
   heapRo : ∀ ev tb, c.DpTab ev tb → ∀ q, ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q →
     ¬ InRegions (c.dpRo ev tb) q ∧ ¬ InRegions roRs q
@@ -70,6 +70,13 @@ structure Call.DpOpen [Host] (c : Call) : Prop where
 section
 variable [Host] {c : Call}
 
+/-- The sink's invariant fixes the bytes of the job's read-only regions among its own. -/
+theorem Call.DpOpen.tabs (hO : c.DpOpen) : TablesKept c.j c.J := fun d d' p hi hi' ⟨r, hr, hin⟩ hJ ↦
+  have hp : InRegions (tableRegions transformTables ++ roRs) p :=
+    ⟨r, (List.mem_append.mp hr).elim (List.mem_append_left _) fun h ↦
+      List.mem_append_right _ (List.mem_append_right _ h), hin⟩
+  (hO.roJ d p hi hp hJ).trans (hO.roJ d' p hi' hp hJ).symm
+
 /-- A byte of the job's regions or its window. -/
 abbrev Call.dpX (c : Call) (ev tb : BitVec 64) (p : BitVec 64) : Prop :=
   InRegions ((c.dpArgs ev tb).rs ++ [(c.dpArgs ev tb).win]) p
@@ -78,12 +85,12 @@ abbrev Call.dpX (c : Call) (ev tb : BitVec 64) (p : BitVec 64) : Prop :=
 theorem Call.ArgSafe.notCell {q : BitVec 64} (hs : c.ArgSafe q) : ¬ c.cellsF q := fun ⟨i, hi, hc⟩ ↦
   hs.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
 
-/-- **A byte of the job's regions or its window**, at the entry: one of the sink's only in `twiddle`'s tables; not in
+/-- **A byte of the job's regions or its window**, at the entry: one of the sink's only in a read-only region; not in
 `Fresh`; in no `SCRATCH` cell; in no block of the job's heap. -/
 theorem Call.dp_X (h : Pre c) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb)
     {p : BitVec 64} (hp : c.dpX ev tb p) :
-    (c.J p → InRegions (tableRegions transformTables) p) ∧ ¬ c.j.Fresh p ∧ ¬ c.cellsF p ∧
+    (c.J p → InRegions deepRo p) ∧ ¬ c.j.Fresh p ∧ ¬ c.cellsF p ∧
       ¬ ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem p := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, hIDP, -⟩ := h.pre
@@ -99,9 +106,9 @@ theorem Call.dp_X (h : Pre c) (hO : c.DpOpen)
         fun hh ↦ (hO.heapRo ev tb htab p hh).1 ⟨r, hr, hin⟩⟩
       rcases List.mem_append.mp hr with hr | hr
       · rcases List.mem_append.mp hr with hr | hr
-        · exact absurd hJ (hO.tabJ ev tb htab p ⟨r, List.mem_append_left _ hr, hin⟩)
-        · exact ⟨r, hr, hin⟩
-      · exact absurd hJ (hO.tabJ ev tb htab p ⟨r, List.mem_append_right _ hr, hin⟩)
+        · exact absurd hJ (hO.tabJ ev tb htab p ⟨r, hr, hin⟩)
+        · exact ⟨r, List.mem_append_left _ hr, hin⟩
+      · exact ⟨r, List.mem_append_right _ hr, hin⟩
     · have hs := hO.slotR.argSafe h hin
       exact ⟨fun hJ ↦ absurd hJ (hO.slotJ p hin), hO.freshR ev tb htab p hs.mapped (.inr (.inl hin)), hs.notCell,
         fun hh ↦ (hO.heap p hh).2.2.2 hin⟩
@@ -127,7 +134,7 @@ theorem Call.dpGuard_agree {ev tb : BitVec 64} {d d' : DataMem} (hg : c.dpGuard 
   exact hE.2.2.2.2.2.1 i hi
 
 /-- **Two memories with the sink's invariant agree on the job's regions and the window** when they do off the sink's
-bytes: the sink's bytes there are `twiddle`'s tables', which its invariant fixes (`TablesKept`). -/
+bytes: the sink's bytes there are read-only ones, which its invariant fixes (`TablesKept`). -/
 theorem Call.dp_agreeX (h : Pre c) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) {ev tb : BitVec 64} (htab : c.DpTab ev tb)
     (hok : c.TabOk ev tb) {d d' : DataMem} (hi : c.j.Inv d) (hi' : c.j.Inv d')
@@ -159,16 +166,17 @@ theorem Call.dpGuard_free (h : Pre c) (hO : c.DpOpen)
     (fun p hp ↦ hs p (c.dp_X h hO hWF htab hok hp).2.2.1) fun p ⟨b, hb, hin⟩ ↦
       hg.2.2 p ⟨b, by rw [← hO.heapFree d d' hs]; exact hb, hin⟩
 
-/-- **The race-free claims' writes keep the guard**: their footprints are the sink's bytes off `twiddle`'s tables, and
+/-- **The race-free claims' writes keep the guard**: their footprints are the sink's bytes, they keep its invariant, and
 the heap's list does not read them. -/
 theorem Call.dpGuard_wr (h : Pre c) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p) {ev tb : BitVec 64} (htab : c.DpTab ev tb)
     (hok : c.TabOk ev tb) {W : Claim → BitVec 64 → Prop} (hWJ : ∀ cl p, W cl p → c.J p)
-    (hWt : ∀ cl p, W cl p → ¬ InRegions (tableRegions transformTables) p) (hif : InvFrame c.j.Inv W)
+    (hif : InvFrame c.j.Inv W)
     (hHw : HeapIgnores c.H fun p ↦ ∃ cl, W cl p) {d d' : DataMem} (hg : c.dpGuard ev tb d) (hk : Kept d d')
     (hs : SameOutside d d' fun p ↦ ∃ cl, W cl p) : c.dpGuard ev tb d' :=
-  Call.dpGuard_agree hg (hif d d' hg.1 hk hs)
-    (fun p hp ↦ hs p fun ⟨cl, hw⟩ ↦ hWt cl p hw ((c.dp_X h hO hWF htab hok hp).1 (hWJ cl p hw))) fun p ⟨b, hb, hin⟩ ↦
+  have hi' := hif d d' hg.1 hk hs
+  Call.dpGuard_agree hg hi'
+    (c.dp_agreeX h hO hWF htab hok hg.1 hi' fun p _ hJ ↦ hs p fun ⟨cl, hw⟩ ↦ hJ (hWJ cl p hw)) fun p ⟨b, hb, hin⟩ ↦
       hg.2.2 p ⟨b, by rw [← hHw d d' hs]; exact hb, hin⟩
 
 /-! ## The job's contract -/
@@ -225,12 +233,11 @@ theorem Call.dp_bytesJ (hfr : c.plan.fusesRows = true) (ev tb : BitVec 64) {p : 
   .inr ⟨by show c.dpSink.isSome = true; rw [c.dpSink_of_fuses hfr]; rfl, hJ⟩
 
 /-- **`ReadySteps` for the deep job on the linearizable route**: from the sink's (`HoLinOk`), the guard kept along the
-run: a step writes only its footprint (the sink's bytes off `twiddle`'s tables) and the blocks it allocates (in
-`Fresh`), both off the job's regions and the window, and the heap grows only into `Fresh`. -/
+run: a step writes only its footprint (the sink's bytes) and the blocks it allocates (in `Fresh`), and it keeps the
+sink's invariant, which fixes the sink's bytes among the job's regions; the heap grows only into `Fresh`. -/
 theorem Call.dp_readySteps (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOpen)
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p)
-    {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb) {x : HoLinW} (hx : c.HoLinOk x)
-    (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p) :
+    {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb) {x : HoLinW} (hx : c.HoLinOk x) :
     ReadySteps (c.dpPre ev tb) c.j.Inv x.l0 (c.dpReadyS ev tb) x.steps (c.dpArgs ev tb).job.tasks := by
   have hrs := hx.hrs
   rw [c.dp_nEq hfr] at hrs
@@ -243,9 +250,8 @@ theorem Call.dp_readySteps (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.D
       show (d'.get? (c.a.w + BitVec.ofNat 64 i)).isSome = true
       rw [hwin _ (ProverAsm.Commit.X64.inRange_add _ hi)]
       exact hE.2.2.2.2.2.1 i hi)
-    (fun cl _ f hf s _ p hp ↦ hx.stepW cl f hf s p fun hw ↦ hw.elim
-      (fun hw ↦ hWt cl p hw ((c.dp_X h hO hWF htab hok hp).1 (hx.hWJ cl p hw)))
-      fun hb ↦ (c.dp_X h hO hWF htab hok hp).2.1 (hx.hB _ p hb))
+    (fun cl _ f hf s hi hi' _ ↦ c.dp_agreeX h hO hWF htab hok hi hi' fun p hp hJ ↦ hx.stepW cl f hf s p fun hw ↦
+      hw.elim (fun hw ↦ hJ (hx.hWJ cl p hw)) fun hb ↦ (c.dp_X h hO hWF htab hok hp).2.1 (hx.hB _ p hb))
     (fun cl _ f hf s p hh ↦ hx.stepH cl f hf s p hh) fun p hp ↦ (c.dp_X h hO hWF htab hok hp).2.1
   refine ⟨Q, h0, fun s hq ↦ (hQI s hq).1, hQs, fun cl cl' hc hc' hap f hf s hq hrg ↦
     ⟨hR cl cl' hc hc' hap f hf s hq hrg.1, ?_⟩⟩
@@ -257,7 +263,7 @@ theorem Call.dp_drainLin (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpO
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p)
     {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb) {Sd : Nat} (hjob : c.DpJob ev tb Sd)
     (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off) {x : HoLinW} (hx : c.HoLinOk x)
-    (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p) {bs : List Nat} {σc : RtState}
+    {bs : List Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd0 : c.DoneAt bs σc lines d) (w0 : Nat) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd c.T (c.dpArgs ev tb).job c.cell 0 w0 m ∧
@@ -272,7 +278,7 @@ theorem Call.dp_drainLin (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpO
         m m') :=
   kit_drain_lin_ok hd hx.hu hjob
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left (c.dp_bytesJ hfr ev tb))) hx.hcf hx.hif
-    (c.dp_readySteps h hfr hO hWF htab hok hx hWt) hx.his
+    (c.dp_readySteps h hfr hO hWF htab hok hx) hx.his
     (fun cl d d' hs ⟨hr, hg⟩ ↦ ⟨hx.hrsm cl d d' hs hr, c.dpGuard_same h hO hWF htab hok hx.eff hx.his hs hg⟩)
     ⟨hx.hff.inv, fun cl d d' ⟨hr, hg⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso,
       c.dpGuard_free h hO hWF htab hok hx.hff hg hk hso⟩, hx.hff.eff⟩
@@ -284,7 +290,6 @@ theorem Call.dp_drainRF (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOp
     (hWF : ∀ p, c.dpWin p → ¬ c.j.Fresh p)
     {ev tb : BitVec 64} (htab : c.DpTab ev tb) (hok : c.TabOk ev tb) {Sd : Nat} (hjob : c.DpJob ev tb Sd)
     (hd : DrainSpecRaceFree c.rt Sd c.cell c.sc.off) {x : HoRFW} (hx : c.HoRFOk x)
-    (hWt : ∀ cl p, x.W cl p → ¬ InRegions (tableRegions transformTables) p)
     (hHw : HeapIgnores c.H fun p ↦ ∃ cl, x.W cl p) {bs : List Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd0 : c.DoneAt bs σc lines d) (w0 : Nat) :
     SpecOrStop (Kraken.label! drainLabel)
@@ -299,7 +304,7 @@ theorem Call.dp_drainRF (h : Pre c) (hfr : c.plan.fusesRows = true) (hO : c.DpOp
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left (c.dp_bytesJ hfr ev tb)))
     ⟨fun cl d q hq ↦ hx.hcf.1 cl d q fun h ↦ h.elim hq (hx.hBe _ q), hx.hcf.2.1, hx.hcf.2.2⟩ hx.hif
     (fun cl d d' ⟨hr, hg⟩ hk hso ↦ ⟨hx.hrf cl d d' hr hk hso,
-      c.dpGuard_wr h hO hWF htab hok hx.hWJ hWt hx.hif hHw hg hk fun q hq ↦ hso q fun ⟨c', _, h⟩ ↦ hq ⟨c', h⟩⟩) hx.his
+      c.dpGuard_wr h hO hWF htab hok hx.hWJ hx.hif hHw hg hk fun q hq ↦ hso q fun ⟨c', _, h⟩ ↦ hq ⟨c', h⟩⟩) hx.his
     (fun cl d d' hs ⟨hr, hg⟩ ↦ ⟨hx.hrsm cl d d' hs hr, c.dpGuard_same h hO hWF htab hok hx.eff hx.his hs hg⟩)
     ⟨hx.hff.inv, fun cl d d' ⟨hr, hg⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso,
       c.dpGuard_free h hO hWF htab hok hx.hff hg hk hso⟩, hx.hff.eff⟩
