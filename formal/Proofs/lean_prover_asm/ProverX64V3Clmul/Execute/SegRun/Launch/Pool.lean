@@ -255,7 +255,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       · exact (pubM q hpb).2.1 h
       · exact not_isNone_of_isSome (hE.k1 q (pubM q hpb).1) h
     · exact GotSlots.of_sameOutside hgot' hE.s3 fun l hl i hi hpb ↦
-        (pubM _ hpb).2.2 l hl i hi (ProverAsm.Runtime.inRange_self _)
+        (pubM _ hpb).2.2 l hl i hi (ProverAsm.Runtime.inRange_self (by decide))
   have hholeC : HoleKept M s4.data := fun q hq hn ↦ by
     have hn' : (st.data.dmem.get? q).isNone := hn
     have hnp : ¬ PubSet segK dc st.data q := fun h ↦ not_isNone_of_isSome (pubM q h).1 hn'
