@@ -240,7 +240,7 @@ theorem scratchIndex_of_image {rs : List (BitVec 64 × Nat)} (hI : ImageSafe σ 
       obtain rfl := List.mem_singleton.mp hr
       exact hq
   obtain ⟨hmap, hnw, -, hown⟩ := hI.1 _ hmem
-  refine ⟨⟨hmap, hL.1 _ hl⟩, fun r hr' ↦ ?_, ⟨hnw, ?_⟩, fun p hp hq ↦ hnM (h1 hq) (hM p (.inr hp)),
+  refine ⟨⟨hmap, hnw, hL.1 _ hl⟩, fun r hr' ↦ ?_, ⟨hnw, ?_⟩, fun p hp hq ↦ hnM (h1 hq) (hM p (.inr hp)),
     fun p hp hq ↦ hrs p hq (him (h1 hp)), fun q hq hq' ↦ ?_, ho ▸ scratchDtpoff_host, hcx⟩
   · obtain rfl := List.mem_singleton.mp hr'
     exact ⟨hmap, fun i hi ↦ ⟨(hown i hi).1, fun hp ↦
