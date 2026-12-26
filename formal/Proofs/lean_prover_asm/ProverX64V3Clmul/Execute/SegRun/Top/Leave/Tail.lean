@@ -108,6 +108,7 @@ theorem slots_along (hL : Layout c) {lv ds : List Region} {σ' : RtState} {X : B
     {me m : MachineData} (hso : Sofar c σ lv tb me.dmem) (hd : ∀ x ∈ ds, x ∈ lv)
     (D : TRun c σ X me ds σ' m) {it : BitVec 64} (h : HeadSlots c it me.dmem) :
     HeadSlots c it m.dmem where
+  itEq := h.itEq
   ma := D.slot hL hso hd (o := 8) (by decide) h.ma
   ra := D.slot hL hso hd (o := 120) (by decide) h.ra
   la := D.slot hL hso hd (o := 272) (by decide) h.la

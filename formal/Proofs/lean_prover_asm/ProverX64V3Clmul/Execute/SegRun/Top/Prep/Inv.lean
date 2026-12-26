@@ -82,6 +82,8 @@ structure FxOk [Host] (c : Ctx) (r : Fx) (yp : WalkState GPow)
   objs : ∃ hm : WalkMem.MemHdrs, hm.gh = r.gh ∧ hm.pt.ptr = r.pt ∧ yp.1.g = r.t ∧
     yp.1.pages = r.pages ∧ ObjsIn c r.d hm yp es bl
   blLv : bl.Sublist r.lv
+  /-- `IN_TASK`'s address (`HeadSlots.itEq`). -/
+  itEq : r.it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel
 
 /-- **The ghosts every cut of part (b) keeps.** -/
 structure PG [Host] (c : Ctx) (r : Fx) (g : Nat → BitVec 64) : Prop where

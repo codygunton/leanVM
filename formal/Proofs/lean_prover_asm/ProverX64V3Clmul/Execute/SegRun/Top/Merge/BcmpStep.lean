@@ -229,7 +229,8 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
       hob, OutsRan.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
         (fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))
-          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
+          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn
+        (fun i hi ↦ hfs _ (hso.pool_safe hi) (hso.pool_off hi (List.mem_append_right _ hb))),
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by

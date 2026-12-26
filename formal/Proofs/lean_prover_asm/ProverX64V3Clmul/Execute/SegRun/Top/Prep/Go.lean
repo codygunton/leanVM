@@ -166,7 +166,7 @@ theorem Go.slots (h : Go c σ d σ' d') {it : BitVec 64} (hs : HeadSlots c it d)
     w 760 (by decide) hs.plan16, w 752 (by decide) hs.plan40, w 1008 (by decide) hs.plan32,
     w 976 (by decide) hs.links, w 656 (by decide) hs.g, w 968 (by decide) hs.prog,
     w 1000 (by decide) hs.counts, w 992 (by decide) hs.rows, w 64 (by decide) hs.inTask,
-    w 744 (by decide) hs.zero, w 984 (by decide) hs.mask, w 432 (by decide) hs.anon⟩
+    w 744 (by decide) hs.zero, w 984 (by decide) hs.mask, w 432 (by decide) hs.anon, hs.itEq⟩
 
 /-! ## The callees' environments -/
 

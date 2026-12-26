@@ -841,8 +841,8 @@ theorem sc_saved {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g 
 
 /-- **`HeadSlots` from a template** (`Serial.headW`), at the ghosts `BaseG`. -/
 theorem sc_headSlots {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
-    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) (hg : BaseG c it g) :
-    HeadSlots c it st.data.dmem := by
+    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) (hg : BaseG c it g)
+    (hit : it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel) : HeadSlots c it st.data.dmem := by
   have h0 := (sc_at hA hC).2
   have hw : ∀ w ∈ Serial.headW, w ∈ C.words := fun w hw ↦ by
     subst hC
@@ -859,7 +859,7 @@ theorem sc_headSlots {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C 
       rw [hg.region_base hr, hb])]
   have hv : ∀ j, (Sym.var j).eval (C.envAt c.k g st.data) = g j := fun _ ↦ rfl
   have e0 : ∀ x : BitVec 64, x + BitVec.ofInt 64 0 = x := fun x ↦ BitVec.add_zero x
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hit⟩
   · have h := hfw 8 (.ptr 3 0) (by simp [Serial.headW])
     rwa [hp 3 0 _ (by decide) rfl, e0] at h
   · have h := hfw 120 (.ptr 4 0) (by simp [Serial.headW])
