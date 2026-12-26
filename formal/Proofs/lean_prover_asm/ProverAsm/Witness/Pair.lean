@@ -49,7 +49,8 @@ theorem hold (i : Nat) (h : i < ents.length) : HoldsAt dm ents[i].1 ents[i].2.2 
   holdsAt_storeAll ents {} ents_len layOk _ (List.getElem_mem h)
 
 /-- The runtime owns nothing; the two buffers are live. -/
-def σ : RtState := ⟨fun _ ↦ False, [(0x20000, 24), (0x21000, 48)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
+def σ : RtState := ⟨fun _ ↦ False, [(0x20000, 24), (0x21000, 48)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0,
+  fun _ ↦ 0⟩
 
 /-- `push`'s buffer: capacity `1`. -/
 def bP : Buf := ⟨1, 0x20000⟩
@@ -75,7 +76,7 @@ theorem gotSlots : GotSlots σ dm :=
 
 /-- **`Flushes::pair`'s precondition holds**, with 64 bytes of stack. -/
 theorem pair_pre : PairPre rt 64 σ bP bL 1 0 m := by
-  refine ⟨⟨stackOk, trivial, ⟨fun _ _ _ _ h ↦ h, ?_, fun b hb ↦ ?_⟩, fun _ _ h ↦ h, gotSlots,
+  refine ⟨⟨stackOk, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, ?_, fun b hb ↦ ?_⟩, fun _ _ h ↦ h, gotSlots,
       fun l hl i hi h ↦ ?_⟩,
     rfl, ⟨usize 2 (by decide) rfl (by decide), usize 3 (by decide) rfl (by decide),
       usize 4 (by decide) rfl (by decide), by decide, by decide, by decide, by decide⟩,
