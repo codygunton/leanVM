@@ -28,11 +28,19 @@ public section
 /-- The runtime `rt` with a looser invariant: a state may own more than one that `rt` allows, with the same threads. -/
 @[expose] def looseRt (rt : Runtime) : Runtime where
   budget := rt.budget
-  Inv τ d := ∃ σ, rt.Inv σ d ∧ (∀ p, σ.own p → τ.own p) ∧ SameThreads σ τ
+  current := rt.current
+  Inv τ d := ∃ σ, rt.Inv σ d ∧ (∀ p, σ.own p → τ.own p) ∧ SameThreads σ τ ∧ τ.arg = σ.arg
   inv_frame _ d d' := fun ⟨σ, h, ho, ht⟩ hs ↦ ⟨σ, rt.inv_frame σ d d' h fun p hp ↦ hs p (ho p hp), ho, ht⟩
-  inv_tls _ _ d := fun ⟨σ, h, _, ht⟩ ⟨σ', h', _, ht'⟩ ↦
-    have e := rt.inv_tls σ σ' d h h'
-    ⟨ht'.1.trans (e.1.trans ht.1.symm), ht'.2.trans (e.2.trans ht.2.symm)⟩
+  inv_rec τ d := by
+    rintro ⟨σ, h, ho, ⟨e1, e2⟩, e3⟩ i h0 hi
+    obtain ⟨a, v, b, c1, c2⟩ := rt.inv_rec σ d h i h0 (by rwa [← e1])
+    unfold ThreadRec
+    rw [e1, e2, e3]
+    exact ⟨fun q hq ↦ ho q (a q hq), v, b, c1, fun hv ↦ ⟨fun q hq ↦ ho q ((c2 hv).1 q hq), (c2 hv).2⟩⟩
+  inv_tls τ τ' d := by
+    rintro ⟨σ, h, -, ⟨e1, e2⟩, -⟩ ⟨σ', h', -, ⟨e1', e2'⟩, -⟩ i hi hi'
+    rw [e1, e2, e1', e2']
+    exact rt.inv_tls σ σ' d h h' i (by rwa [← e1]) (by rwa [← e1'])
 
 /-- **The runtime's state with the blocks `bl` given back**: it owns their bytes, they are not
 live. -/
@@ -92,7 +100,7 @@ theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
       ho.elim ((h.got.1 l hl).2.2 i hi) fun ⟨b, hb, hin⟩ ↦
         h.got.2.1 b (hbl b hb) l hl i hi hin⟩,
       fun b hb ↦ h.got.2.1 b (mem_freedOf.mp hb).1, h.got.2.2⟩
-  have hinv : (looseRt c.rt).Inv (Top.freedOf σ bl) d := ⟨σ, h.inv, fun _ ho ↦ .inl ho, rfl, rfl⟩
+  have hinv : (looseRt c.rt).Inv (Top.freedOf σ bl) d := ⟨σ, h.inv, fun _ ho ↦ .inl ho, ⟨rfl, rfl⟩, rfl⟩
   refine ⟨hinv, hA, h.same, h.kept, fun p hp ↦ ?_, hgot, fun x ↦ ?_, fun b hb ↦ ?_,
     fun t ht ↦ ?_, h.hole, ?_, fun b hb ↦ h.stackLive b (mem_freedOf.mp hb).1,
     ⟨h.rtPre.1, hinv, hA, fun p hp ho ↦ ho.elim (h.rtPre.2.2.2.1 p hp) (stk p hp), hgot,
@@ -215,7 +223,8 @@ theorem Sofar.swapT (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
   have r : Sofar { c with rt := looseRt c.rt } σ' (own ++ nb) tb' m'.dmem := by
     refine hf.callT (S' := S') (G := fun p ↦ Wable c own p ∨ TableMem tb' p) rfl hsc
       (fun _ h ↦ h) htb0 hstep htb' hEtab
-      ⟨hsv, ⟨σ', hinv, fun _ ho ↦ ho, rfl, rfl⟩, hla, fun p hp ↦ hso p fun hR ↦ hp ?_, fun p hp ↦ ?_, hgot⟩ hgift' hhole
+      ⟨hsv, ⟨σ', hinv, fun _ ho ↦ ho, ⟨rfl, rfl⟩, rfl⟩, hla, fun p hp ↦ hso p fun hR ↦ hp ?_,
+        fun p hp ↦ ?_, hgot⟩ hgift' hhole
       (fun b hb hn ↦ ?_) (fun b hb ↦ ⟨hnot b (List.mem_append_left _ hb), fun hb' ↦ ?_⟩)
       (fun b hb ↦ hnot b (List.mem_append_right _ hb)) fun x ↦ ?_
     · rcases hR with hR | hR | hR | hR
