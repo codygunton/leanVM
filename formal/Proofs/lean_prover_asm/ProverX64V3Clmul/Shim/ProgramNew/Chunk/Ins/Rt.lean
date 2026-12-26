@@ -172,7 +172,7 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
           rw [Option.isNone_iff_eq_none.mp hp] at this
           cases this
       · exact nb_bytes h (hG _ hp)
-  refine ⟨hdf, ⟨hinv', ⟨hla', hgot'⟩, hown0⟩, ⟨fun i hi ho => ?_, ?_⟩, fun b hb => ?_, ?_, ⟨hnd,
+  refine ⟨hdf, ⟨hinv', ⟨hla', hgot'.1, hgot'.2.1.trans hrt.threads.1, hgot'.2.2.trans hrt.threads.2⟩, hown0⟩, ⟨fun i hi ho => ?_, ?_⟩, fun b hb => ?_, ?_, ⟨hnd,
     fun b hb => ⟨(hla'.2.2 b (hlive b hb)).2.2.2.2.1, hlive b hb, hnewB b hb⟩⟩, ?_, ?_, ?_,
     hhk.trans hh⟩
   · have hs := (tables_safe hpre hi).1

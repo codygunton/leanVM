@@ -39,6 +39,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     (hkl : KeepsLive σ0 σ) (hnl : NewLiveIn σ0 σ d1.dmem nb) (how : Owned σ0 m0 σ nb)
     (hnf : NewFrom σ0 m0 σ)
     (hinv : rt.Inv σ' d2.dmem) (hla : LiveApart σ' d2.dmem) (hgs : GotSlots σ' d2.dmem)
+    (hthr : SameThreads σ σ')
     (hown : ∀ p, σ'.own p → σ.own p ∨ (d1.dmem.get? p).isNone)
     (hkl' : KeepsLive σ σ')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks d2.dmem ∧ ∀ i < b.2,
@@ -57,7 +58,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
       cases this
   have hprov : ∀ p, σ.own p ∨ (d1.dmem.get? p).isNone → σ0.own p ∨ Unm m0 p := fun p h =>
     h.elim (hrt.2.2 p) fun h => .inr (hunm p h)
-  refine ⟨hdf, σ', ⟨hinv, ⟨hla, hgs⟩, fun a ha => hprov a (hown a ha)⟩, htab',
+  refine ⟨hdf, σ', ⟨hinv, ⟨hla, hgs, hthr.1.trans hrt.threads.1, hthr.2.trans hrt.threads.2⟩, fun a ha => hprov a (hown a ha)⟩, htab',
     fun b hb => hkl' b (hkl b hb), fun b hb hb0 => ?_, ⟨how.1, fun b hb => ?_⟩, fun b hb hb0 => ?_,
     hnt', htf', hhk'⟩
   · by_cases hs : b ∈ σ.live
