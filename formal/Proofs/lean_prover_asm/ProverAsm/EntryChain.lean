@@ -451,6 +451,38 @@ theorem tablesOffPool_of_build {σ σ' : RtState} {pool wp : BitVec 64} {T : Nat
   · exact (hg c hc).elim (fun hc ↦ (h q hq).1 ⟨c, hc, hqc⟩) fun hn ↦ hno (hn q hqc)
   · exact (hd h' H).elim (fun H ↦ (h q hq).2 h' H ⟨c, hc, hqc⟩) fun hn ↦ hno (hn c hc q hqc)
 
+/-- A byte of a static that is as the image holds it. -/
+theorem Fresh.byte {d : DataMem} {l : Label} (hf : Fresh d l) {k : Nat} {b : UInt8}
+    (h : ∃ t ∈ proverData, t.1 = l ∧ byteOf t.2[0]? k = some b) : d.get? (addrOf l + BitVec.ofNat 64 k) = some b := by
+  obtain ⟨t, ht, hl, hb⟩ := h
+  have hk : 0 < t.2.length := Nat.pos_of_ne_zero fun h0 ↦ by
+    rw [List.eq_nil_of_length_eq_zero h0] at hb
+    exact absurd (show (none : Option UInt8) = _ from hb) nofun
+  have hw := hf t ht hl 0 hk
+  rw [List.getElem?_eq_getElem hk] at hb
+  generalize t.2[0] = it at hb hw
+  cases it with
+  | bytes bs =>
+    obtain ⟨hlt, he⟩ := List.getElem?_eq_some_iff.mp (show bs[k]? = some b from hb)
+    have hg : d.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 0 + BitVec.ofNat 64 k) = some bs[k] := hw k hlt
+    rw [he, hl, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hg
+    exact hg
+  | sym _ => exact absurd (show (none : Option UInt8) = _ from hb) nofun
+  | rel32 _ => exact absurd (show (none : Option UInt8) = _ from hb) nofun
+
+/-- **A detected `TOPOLOGY` counts a number of 64 bits**, at an entry, whether the pool is set up or not. -/
+theorem StaticsOk.threads_lt {σ : RtState} {tb cell : BitVec 64} {off T : Nat} {L : ScratchList}
+    {M : BitVec 64 → Prop} {d : DataMem} (h : StaticsOk σ tb cell off L M d) (hT : TopologyAt T d) : T < 2 ^ 64 := by
+  obtain ⟨p, e, hp, he, hw, hs, -⟩ := hT
+  rcases h.1 with hf | ⟨T', h', ⟨p', e', hp', he', -, hs', -⟩⟩
+  · -- as the image holds it, its `Once` word is `3`, not `0`
+    have hb := hf.byte (k := 16) (b := 3) (by decide +kernel)
+    have h0 := ProverAsm.Runtime.WordAt.byte hw (i := 0) (by decide)
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0
+    exact absurd (hb.symm.trans h0) (by decide)
+  · rw [hs, hp.2.symm.trans hp'.2, he.2.symm.trans he'.2, ← hs']
+    exact h'
+
 /-- **The statics survive** a change of memory that keeps their memory `M` and the image, and the live blocks. -/
 theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {L : ScratchList} {M : BitVec 64 → Prop}
     {d d' : DataMem} (hS : StaticsOk σ tb cell off L M d) (hk : Kept d d') (hla : LiveApart σ d')
@@ -926,22 +958,26 @@ theorem stack_not_held [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cel
   · exact hmap (hhole p h)
   · exact hLv p hp h
 
-/-- **Two calls in a row.** A return's `LeftForNext` (from the first call's entry `m0`, the runtime
-owning `own`, the statics holding `M` and the live blocks within `Lv`, at the memory `d`), the runtime's
-contracts, and a next entry
-state `m` that keeps `d`'s mapped bytes and the bytes `Held` holds, with the next call's input, output,
-buffer, stack and return address in place and its objects (`CallObjects`) none of `Held`'s bytes, give the
-entries' premise `EntryPre` with `EntryImg`, for a runtime owning `own'`, statics holding `M'` and live
-blocks within `Lv'` that again come only from what the runtime owned, what the statics held (for `M'`),
-what the live blocks held (for `Lv'`), or unmapped memory at `m0`; the runtime may also own bytes of a
-scratch line that the call released (`ReleasedLine`), which were the statics'.
+/-- **`LeftForNext` with any condition `X` on the released bytes** in place of `ReleasedLine`: the runtime may own a
+byte of the statics' memory `M` if `X` holds of it. `ReleasedLine` speaks of the memory at the return, so after a change
+of the memory the clause keeps the old one. -/
+@[expose] def LeftWith [Kraken.Labels] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) (own M Lv X : BitVec 64 → Prop)
+    (m0 : MachineData) (d : DataMem) : Prop :=
+  ∃ σ' L' M', RtAt rt σ' d ∧ ImageSafe σ' d ∧ StaticsOk σ' tb cell off L' M' d ∧ StaticsMemSafe σ' M' ∧
+    (∀ p, σ'.own p → own p ∨ (m0.dmem.get? p).isNone ∨ (M p ∧ X p)) ∧
+    (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
+    (∀ b ∈ σ'.live, ∀ p, InRange b.1 b.2 p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
+    (∀ b ∈ σ'.live, ∀ p, InRange b.1 b.2 p → ¬ TlsCells tb cell off p) ∧
+    HoleUnmapped d
 
-Restriction: the next call's objects are memory the caller held at `m0` (none of `Held`'s bytes). A
-caller that allocates new objects between the calls, from memory the runtime owned, is not covered; that
-needs the caller's code between the calls to follow the runtime's contracts. -/
-theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cell : BitVec 64}
-    {off : Nat} {L : ScratchList} {own M Lv : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
-    (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftForNext rt tb cell off L own M Lv m0 d)
+theorem LeftForNext.leftWith [Kraken.Labels] {rt : Runtime} {tb cell : BitVec 64} {off : Nat} {L : ScratchList}
+    {own M Lv : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem} (h : LeftForNext rt tb cell off L own M Lv m0 d) :
+    LeftWith rt tb cell off own M Lv (ReleasedLine off L d) m0 d := h
+
+/-- `entryPre_of_left` from `LeftWith`. -/
+theorem entryPre_of_leftWith [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cell : BitVec 64}
+    {off : Nat} {own M Lv X : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
+    (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftWith rt tb cell off own M Lv X m0 d)
     {x : Input} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} {retAddr : Int64}
     (hk : Kept d m.dmem) (hag : ∀ p, Held own M Lv m0 p → m.dmem.get? p = d.get? p)
     (hobj : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ Held own M Lv m0 p) (hS : S ≤ stackSize)
@@ -956,7 +992,7 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
     (hB : ∀ p, InRange buf (unit * cap) p → ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p) :
     ∃ own' L' M' Lv', EntryPre S Sw stackSize unit rt tb cell off
         (EntryImg tb cell off L' M' Lv' stackSize unit R buf cap) x R own' buf cap m retAddr ∧
-      (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone ∨ (M p ∧ ReleasedLine off L d p)) ∧
+      (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone ∨ (M p ∧ X p)) ∧
       (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
       ∀ p, Lv' p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone := by
   obtain ⟨σ', L', M', hrt, hsafe, hstat, hMsafe, hown, hM, hlive, htlsl, hgap⟩ := hl
@@ -997,6 +1033,41 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
       fun p hp ↦ ⟨hB p hp, hnown p (.inr (.inr (.inl hp)))⟩,
       fun p hp ↦ hnown p (.inr (.inr (.inr hp))),
       fun p hp ↦ by rw [hag p (.inr (.inr (.inr (.inr (.inr (.inl hp))))))]; exact hgap p hp⟩
+
+/-- **Two calls in a row.** A return's `LeftForNext` (from the first call's entry `m0`, the runtime
+owning `own`, the statics holding `M` and the live blocks within `Lv`, at the memory `d`), the runtime's
+contracts, and a next entry
+state `m` that keeps `d`'s mapped bytes and the bytes `Held` holds, with the next call's input, output,
+buffer, stack and return address in place and its objects (`CallObjects`) none of `Held`'s bytes, give the
+entries' premise `EntryPre` with `EntryImg`, for a runtime owning `own'`, statics holding `M'` and live
+blocks within `Lv'` that again come only from what the runtime owned, what the statics held (for `M'`),
+what the live blocks held (for `Lv'`), or unmapped memory at `m0`; the runtime may also own bytes of a
+scratch line that the call released (`ReleasedLine`), which were the statics'.
+
+Restriction: the next call's objects are memory the caller held at `m0` (none of `Held`'s bytes). A
+caller that allocates new objects between the calls, from memory the runtime owned, is not covered; that
+needs the caller's code between the calls to follow the runtime's contracts. -/
+theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cell : BitVec 64}
+    {off : Nat} {L : ScratchList} {own M Lv : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
+    (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftForNext rt tb cell off L own M Lv m0 d)
+    {x : Input} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} {retAddr : Int64}
+    (hk : Kept d m.dmem) (hag : ∀ p, Held own M Lv m0 p → m.dmem.get? p = d.get? p)
+    (hobj : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ Held own M Lv m0 p) (hS : S ≤ stackSize)
+    (hin : InputAt R m.dmem (reg m .rdi) x) (hout : OutputAt m.dmem (reg m .rsi) buf cap unit)
+    (hst : StackOk m stackSize) (halign : (rspOf m).toNat % 16 = 8) (hdf : m.df = false)
+    (hret : BytesAt m.dmem (rspOf m)
+      (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (hR : ∀ p, R p → ¬ InRange (reg m .rsi) 32 p ∧ ¬ InRange buf (unit * cap) p ∧
+      ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p)
+    (hO : ∀ p, InRange (reg m .rsi) 32 p → ¬ InRange buf (unit * cap) p ∧
+      ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p)
+    (hB : ∀ p, InRange buf (unit * cap) p → ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p) :
+    ∃ own' L' M' Lv', EntryPre S Sw stackSize unit rt tb cell off
+        (EntryImg tb cell off L' M' Lv' stackSize unit R buf cap) x R own' buf cap m retAddr ∧
+      (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone ∨ (M p ∧ ReleasedLine off L d p)) ∧
+      (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
+      ∀ p, Lv' p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone :=
+  entryPre_of_leftWith hc hl.leftWith hk hag hobj hS hin hout hst halign hdf hret hR hO hB
 
 end
 
