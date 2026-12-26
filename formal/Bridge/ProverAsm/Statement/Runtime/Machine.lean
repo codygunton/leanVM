@@ -348,7 +348,7 @@ structure Placed (S T : Nat) (stk : Nat → BitVec 64) (σ : RtState) (m : Machi
 
 /-- **The pool that `drain` runs is there**, its workers' array at `wp`, at the entry `m`. Two threads or more: with one no site calls
 `drain`. The `Pool` is aligned to 128 bytes; it, its array and each worker's record are live blocks (`PoolLive`); what the threads write
-is data memory (`StartReady`), and each worker's number in its place (`WorkerIdsOk`). All that the pool's code reads or writes, `drain`'s and the threads',
+is data memory (`StartReady`), the records are the real ones (`ThreadRec`), and each worker's number in its place (`WorkerIdsOk`). All that the pool's code reads or writes, `drain`'s and the threads',
 is off the memory that the runtime, `drain`'s stack and the scratches use, and what the threads write is off what is read. Without these facts the pool's
 own code could change the pool, or have no memory to run on, and the contract would be false. -/
 structure PoolThere [Kraken.Labels] (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (cell : BitVec 64) (σ : RtState)
@@ -359,6 +359,7 @@ structure PoolThere [Kraken.Labels] (S T : Nat) (tbs : Nat → BitVec 64) (off :
     WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkersLen) 8 T
   live : PoolLive σ (reg m .rdi) wp T m.dmem
   start : StartReady σ T tbs m.dmem
+  recs : ∀ i, 0 < i → i < T → ThreadRec σ m.dmem i
   ids : WorkerIdsOk S T tbs off cell σ lines m
   far : ∀ q, PoolMem (reg m .rdi) wp T m.dmem q ∨ DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
       LateMem σ T tbs q ∨ ThreadRo q →

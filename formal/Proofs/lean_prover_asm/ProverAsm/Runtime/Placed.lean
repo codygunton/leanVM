@@ -439,7 +439,7 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
     have := Nat.mul_le_mul_left 24 (Nat.succ_le_of_lt hi)
     omega)
   refine ⟨⟨cs, gs, lines', h1, fun c hc ↦ ⟨J.frame c _ _ _ (h1.claimOf c hc) (h2 c hc).1 fun q hq ↦ ?_, fun b hb ↦ ?_⟩, h3,
-    fun hu ↦ ⟨(h4 hu).1, fun w hw q hq ↦ (cell w hw q hq).trans ((h4 hu).2 w hw q hq)⟩, ⟨hl.rt, fun w hw ↦ ?_, r3, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    fun hu ↦ ⟨(h4 hu).1, fun w hw q hq ↦ (cell w hw q hq).trans ((h4 hu).2 w hw q hq)⟩, ⟨hl.rt, fun w hw ↦ ?_, r3, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_, hl.recs⟩
   · rcases hq with hq | hq | ⟨b, hb, hq⟩
     · exact job c q (h1.claimOf c hc) (.inl hq)
     · exact job c q (h1.claimOf c hc) (.inr hq)

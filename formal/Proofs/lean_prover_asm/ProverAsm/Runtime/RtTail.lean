@@ -23,7 +23,8 @@ public section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ' : RtState} {G W : BitVec 64 → Prop} {d d1 d' : DataMem}
   {m m' : MachineData}
 
-theorem RtPost.tail (h : RtPost rt S σ σ' G m m') : RtTail σ σ' m.dmem m'.dmem := h.2.2.2.2.2
+theorem RtPost.tail (h : RtPost rt S σ σ' G m m') : RtTail σ σ' m.dmem m'.dmem :=
+  ⟨h.got, h.threads⟩
 
 /-- No call yet. -/
 theorem RtTail.refl (h : GotSlots σ d') : RtTail σ σ d d' := ⟨h, rfl, rfl⟩

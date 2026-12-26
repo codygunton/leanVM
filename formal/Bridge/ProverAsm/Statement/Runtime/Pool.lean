@@ -1019,12 +1019,15 @@ def StaticsReady [Kraken.Labels] (S : Nat) (σ : RtState) (rs : List (BitVec 64 
 
 /-- **The statics' values that the setups count on**: `ENV_LOCK` is free (else a reader waits); `DLSYM` is the image's `1`, or `0` (no
 such function), or the address of `__pthread_get_minstack` (the code calls any other word); the dispatcher has no spawn hook, and its
-`SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`. (`getrandom`'s statics: `RandomStatics`.) -/
+`SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`. (`getrandom`'s statics: `RandomStatics`.)
+PROPOSED, for the user's decision: std's stored stack size `MIN` is `0` (not read yet) or 2 MiB plus one, the default. A setup that finds another value takes the stack size from it and
+asks no environment (MinStack, `TCB-runtime.md`). -/
 def StdUsable [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
   WordAt d (addrOf envLockLabel) 4 0 ∧
     (WordAt d (addrOf minStackDlsymLabel) 8 1 ∨ WordAt d (addrOf minStackDlsymLabel) 8 0 ∨
       WordAt d (addrOf minStackDlsymLabel) 8 (addrOf minStackFnLabel).toNat) ∧
-    WordAt d (spawnHooksCell tb) 8 0 ∧ ∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b
+    WordAt d (spawnHooksCell tb) 8 0 ∧ (∃ b ≤ 1, WordAt d (spawnHooksCell tb + 8#64) 1 b) ∧
+    (WordAt d (addrOf spawnMinLabel) 8 0 ∨ WordAt d (addrOf spawnMinLabel) 8 (2097152 + 1))
 
 /-- The byte `p` is in one of the regions `rs`. -/
 def InStatics (rs : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop := ∃ r ∈ rs, InRange r.1 r.2 p
@@ -1095,15 +1098,17 @@ def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
     ∀ i, 0 < i → i < T → (σ.thr i, threadBytes) ∈ σ.live ∧ (σ.thr i, threadBytes) ≠ (wp, workerBytes * T) ∧
       (WordAt d (onceAddr wp i) 4 0 → threadOf d wp i = σ.thr i)
 
-/-- **The read-only words of the loaded image that only the threads' code reads**, the byte `q` of them: the GOT slots of `threadSyms`, the vtables of the
-two closures that a worker's start calls, and the `tls_index`es of `CURRENT` and `SPAWN_HOOKS`. -/
+/-- **The read-only words of the loaded image that only the threads' code reads**, the byte `q` of them: the GOT slots of `threadSyms`, and the vtables of the
+two closures that a worker's start calls. -/
 def ThreadGot (q : BitVec 64) : Prop :=
-  (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ InRange (addrOf startVtableLabel) 32 q ∨ InRange (addrOf handleVtableLabel) 40 q ∨
-    InRange (addrOf currentTlsIndexLabel) 16 q ∨ InRange (addrOf spawnHooksTlsIndexLabel) 16 q
+  (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ InRange (addrOf startVtableLabel) 32 q ∨ InRange (addrOf handleVtableLabel) 40 q
 
-/-- `ThreadGot`, and the `tls_index` of `WORKER_ID`, which a worker's start reads too. It has a name of its own because the prover's code also reads
-that index: contracts list it among their own regions, so `WorkerMem`, which is off these regions, cannot hold it. -/
-def ThreadRo (q : BitVec 64) : Prop := ThreadGot q ∨ InRange (addrOf workerIdTlsIndexLabel) 16 q
+/-- The `tls_index`es that a worker's start reads. -/
+def threadTlsIndexes : List Label := [currentTlsIndexLabel, spawnHooksTlsIndexLabel, workerIdTlsIndexLabel]
+
+/-- `ThreadGot`, and the `tls_index`es that a worker's start reads. They have a name of their own because contracts list `tls_index`es among their own regions, and the linker can make
+ONE index for all local-dynamic accesses of the module. So `WorkerMem`, which is off these regions, cannot hold them. -/
+def ThreadRo (q : BitVec 64) : Prop := ThreadGot q ∨ ∃ l ∈ threadTlsIndexes, InRange (addrOf l) 16 q
 
 /-- **These words' values**: each slot holds its function (the final link binds eagerly, as for `runtimeSyms`), each vtable the closure's code, and
 the offset in each `tls_index` is `0` (a local-dynamic access). -/
@@ -1111,7 +1116,7 @@ def ThreadImage (d : DataMem) : Prop :=
   (∀ l ∈ threadSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) ∧
     WordAt d (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat ∧
     WordAt d (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat ∧
-    ∀ l ∈ [currentTlsIndexLabel, spawnHooksTlsIndexLabel, workerIdTlsIndexLabel], WordAt d (addrOf l + 8#64) 8 0
+    ∀ l ∈ threadTlsIndexes, WordAt d (addrOf l + 8#64) 8 0
 
 /-- **What a worker's thread writes at its start and while it waits, started or not**: its record (`RtState.thr`), its
 thread-local words `startLocals`, and the statics `startStatics`. A worker can start at any time after the setup, so also
@@ -1161,7 +1166,7 @@ def Woken (T : Nat) (wp : BitVec 64) (thr : Nat → BitVec 64) (d d' : DataMem) 
 /-- **What the pool's threads may do while no claim runs**, from the runtime at `σ` in `d` to `σ'` in `d'`: workers start, or go to sleep
 and wake up. They write only `LateFree` (which stays data memory, the array as `Woken` says), the runtime's memory and memory that was
 unmapped. The runtime's memory holds what such a thread uses besides: its stack, its descriptor, and the blocks of its spawn that
-it frees or keeps. So the live blocks stay the same, and the runtime gains only what was unmapped.
+it frees or keeps. Each worker's record is still the one that `σ'` names (`ThreadRec`), started, not started, or in the middle of its start. So the live blocks stay the same, and the runtime gains only what was unmapped.
 `d'` is the memory of a linearized view (LibraryView, `TCB-runtime.md`): a thread can be inside a call of the C library when the site's wait ends, and then the real bytes
 of the runtime need not meet its invariant. View and real memory agree on every byte that the runtime does not own. Nothing says that the threads are quiet.
 It holds when nothing happens (`Late.refl`), and one such change after another is one (`Late.trans`). -/
@@ -1175,6 +1180,8 @@ structure Late (rt : Runtime) (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 6
   same : SameOutside d d' fun q ↦ LateFree σ wp T tbs q ∨ σ.own q ∨ (d.get? q).isNone
   hole : ∀ q, InHole q → (d.get? q).isNone → (d'.get? q).isNone
   woken : Woken T wp σ.thr d d'
+  recs : ∀ i, 0 < i → i < T → ThreadRec σ' d' i
+  taken : ∀ i, σ'.start i = σ.start i ∨ σ'.start i = 0
 
 /-- **What the pool's threads may write is off what a dispatch reads**, with two threads or more: the `Pool` at `p`, the workers' array at
 `wp`, `TOPOLOGY`, `POOL`, the dispatcher's `WORKER_ID` at `cell`, and `GLOBAL_PANIC_COUNT`. It speaks of addresses only. -/

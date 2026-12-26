@@ -28,8 +28,54 @@ theorem Late.eq (h : Late rt T wp tbs σ d σ' d') {q : BitVec 64} (hm : (d.get?
     (hf : ¬ LateFree σ wp T tbs q) : d'.get? q = d.get? q :=
   h.same q fun h' ↦ h'.elim hf fun h' ↦ h'.elim ho fun h' ↦ not_isSome h' hm
 
+/-- **The memory allows one record for each worker**: two runtime states that both match it name the same. -/
+theorem ThreadRec.unique {i : Nat} (hi : rt.Inv σ d) (hi' : rt.Inv σ' d) (h : ThreadRec σ d i) (h' : ThreadRec σ' d i) : σ'.thr i = σ.thr i := by
+  obtain ⟨e1, e2⟩ := rt.inv_tls σ σ' d hi hi'
+  have ec : currentCell σ' i = currentCell σ i := by unfold currentCell; rw [e1]
+  have one : ∀ {a : BitVec 64} {v v' : Nat}, WordAt d a 8 v → WordAt d a 8 v' → v = v' := fun x y ↦ x.2.symm.trans y.2
+  unfold ThreadRec at h'
+  rw [ec] at h'
+  rcases h with ⟨h0, h⟩ | ⟨h1, h2, h3, -⟩ <;> rcases h' with ⟨h0', h'⟩ | ⟨h1', h2', h3', -⟩
+  · have := BitVec.eq_of_toNat_eq (one h' h); bv_omega
+  · exact absurd (BitVec.eq_of_toNat_eq (y := 0#64) (one h h1')) h0
+  · exact absurd (BitVec.eq_of_toNat_eq (y := 0#64) (one h' h1)) h0'
+  · rw [e2 i h2 h2'] at h3'
+    exact BitVec.eq_of_toNat_eq (one h3' h3)
+
+/-- **`ThreadRec` survives each write that keeps the runtime's bytes and the worker's `CURRENT`.** -/
+theorem ThreadRec.frame {i : Nat} (h : ThreadRec σ d i) (ho : ∀ q, σ.own q → d'.get? q = d.get? q)
+    (hc : ∀ q, InRange (currentCell σ i) 8 q → d'.get? q = d.get? q) : ThreadRec σ d' i := by
+  have in8 : ∀ a : BitVec 64, ∀ k < 8, InRange a 8 (a + BitVec.ofNat 64 k) := fun a k hk ↦ inRange_add0 hk (by decide)
+  rcases h with ⟨h0', h⟩ | ⟨h1, h2, h3, h4⟩
+  · exact .inl ⟨h0', wordAt_congr h fun k hk ↦ hc _ (in8 _ k hk)⟩
+  · exact .inr ⟨wordAt_congr h1 fun k hk ↦ hc _ (in8 _ k hk), h2, wordAt_congr h3 fun k hk ↦ ho _ (h4 _ (in8 _ k hk)), h4⟩
+
+/-- **Each call of the C library keeps `ThreadRec`**, if it leaves the worker's `CURRENT` alone and what it writes for its caller, `X`, is off the runtime's memory. -/
+theorem ThreadRec.kept {X : BitVec 64 → Prop} {i : Nat} (h0 : 0 < i) (h : ThreadRec σ d i) (hk : ThreadsKept X σ σ' d d')
+    (hc : ∀ q, InRange (currentCell σ i) 8 q → d'.get? q = d.get? q) (hX : ∀ q, X q → ¬ σ.own q) : ThreadRec σ' d' i := by
+  have in8 : ∀ a : BitVec 64, ∀ k < 8, InRange a 8 (a + BitVec.ofNat 64 k) := fun a k hk ↦ inRange_add0 hk (by decide)
+  obtain ⟨⟨e1, e2⟩, e3, hs⟩ := hk
+  have ec : currentCell σ' i = currentCell σ i := by unfold currentCell; rw [e1]
+  unfold ThreadRec
+  rw [ec, e2, e3]
+  rcases h with ⟨h0', h⟩ | ⟨h1, h2, h3, h4⟩
+  · exact .inl ⟨h0', wordAt_congr h fun k hk ↦ hc _ (in8 _ k hk)⟩
+  · exact .inr ⟨wordAt_congr h1 fun k hk ↦ hc _ (in8 _ k hk), h2, hs i h0 h2 (fun q hq ↦ ⟨h4 q hq, fun hx ↦ hX q hx (h4 q hq)⟩) h3⟩
+
+omit [Kraken.Labels] in
+/-- `ThreadsKept` of two calls, one after the other. -/
+theorem ThreadsKept.trans {X Y Z : BitVec 64 → Prop} (h : ThreadsKept X σ σ' d d') (h' : ThreadsKept Y σ' σ'' d' d'')
+    (hX : ∀ q, X q → Z q) (hY : ∀ q, Y q → Z q) : ThreadsKept Z σ σ'' d d'' := by
+  obtain ⟨⟨a1, a2⟩, a3, a4⟩ := h
+  obtain ⟨⟨b1, b2⟩, b3, b4⟩ := h'
+  refine ⟨⟨b1.trans a1, b2.trans a2⟩, b3.trans a3, fun i h0 hs hz hw ↦ ?_⟩
+  obtain ⟨c1, c2⟩ := a4 i h0 hs (fun q hq ↦ ⟨(hz q hq).1, fun hx ↦ (hz q hq).2 (hX q hx)⟩) hw
+  have := b4 i h0
+  rw [a3, a2] at this
+  exact this hs (fun q hq ↦ ⟨c2 q hq, fun hx ↦ (hz q hq).2 (hY q hx)⟩) c1
+
 /-- Nothing need happen: a worker that does not start in this dispatch. -/
-theorem Late.refl (h : RtAt rt σ d) : Late rt T wp tbs σ d σ d where
+theorem Late.refl (h : RtAt rt σ d) (hr : ∀ i, 0 < i → i < T → ThreadRec σ d i) : Late rt T wp tbs σ d σ d where
   rt := h
   live := rfl
   threads := ⟨rfl, rfl⟩
@@ -38,6 +84,8 @@ theorem Late.refl (h : RtAt rt σ d) : Late rt T wp tbs σ d σ d where
   same := fun _ _ ↦ rfl
   hole := fun _ _ h ↦ h
   woken := fun _ _ _ ↦ ⟨fun h ↦ ⟨h, rfl⟩, fun h h' ↦ absurd h' h⟩
+  recs := hr
+  taken := fun _ ↦ .inl rfl
 
 /-- Two such changes are one: two late starts, or one that goes on through several dispatches. -/
 theorem Late.trans (h : Late rt T wp tbs σ d σ' d') (h' : Late rt T wp tbs σ' d' σ'' d'') : Late rt T wp tbs σ d σ'' d'' := by
@@ -46,7 +94,8 @@ theorem Late.trans (h : Late rt T wp tbs σ d σ' d') (h' : Late rt T wp tbs σ'
     · exact .inl ho
     · exact .inr (isNone_of fun hm ↦ not_isSome hq (h.mapped hm ho))
   refine ⟨h'.rt, h'.live.trans h.live, ⟨h'.threads.1.trans h.threads.1, h'.threads.2.trans h.threads.2⟩,
-    fun q hq ↦ (h'.own q hq).elim (h.own q) (un q), ?_, fun q hq ↦ ?_, fun q hq hn ↦ h'.hole q hq (h.hole q hq hn), fun i h0 hi ↦ ?_⟩
+    fun q hq ↦ (h'.own q hq).elim (h.own q) (un q), ?_, fun q hq ↦ ?_, fun q hq hn ↦ h'.hole q hq (h.hole q hq hn), fun i h0 hi ↦ ?_, h'.recs,
+    fun i ↦ (h'.taken i).elim (fun e ↦ (h.taken i).imp e.trans e.trans) .inr⟩
   · exact fun q hm ↦ h'.kept q (h.kept q hm)
   · refine (h'.same q ?_).trans (h.same q hq)
     rintro (h1 | h1 | h1)
@@ -210,7 +259,7 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
   obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13⟩ := P.pool
   have panic : NoPanic d' := word p13 fun i hi ↦ .inr (.inl (inRange_add0 hi (by decide)))
   refine ⟨⟨?_, fun _ ↦ ⟨P.align, ?_, ⟨?_, ?_, ?_, p4, ?_, ?_, ?_, ?_, ?_, ?_, p11, ?_, panic⟩, P.workers, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, h5, h6,
-    fun _ ↦ ⟨hl.live ▸ L.1, hl.live ▸ L.2.1, fun i hi hw ↦ hl.live ▸ rcd i hi hw, fun i h0 hi ↦ ?_⟩, ?_, panic⟩, h10, fun _ q hq ↦ ?_, fun _ hq ↦ ?_⟩
+    fun _ ↦ ⟨hl.live ▸ L.1, hl.live ▸ L.2.1, fun i hi hw ↦ hl.live ▸ rcd i hi hw, fun i h0 hi ↦ ?_⟩, ?_, panic⟩, h10, fun _ q hq ↦ ?_, fun _ ↦ ⟨fun hq ↦ ?_, hl.recs⟩⟩
   · obtain ⟨a, b, t1, t2, t3, t4⟩ := h1
     refine ⟨a, b, word t1 fun i hi ↦ .inl (.inl ?_), word t2 fun i hi ↦ .inl (.inl ?_), word t3 fun i hi ↦ .inl (.inl ?_), t4⟩
     · simpa using inT (k := 0) (n := 8) (by decide) i hi
@@ -229,7 +278,7 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
   · exact (hl.rt.2.1.2.2 _ (hl.live ▸ L.2.1)).1
   · exact fun q hq ↦ have ⟨_, hb, h'⟩ := live q hq; lmap hb h'
   · exact fun q hq ↦ (grow q hq).elim (P.statics q) fun h' ↦ (O q (late h')).2.2
-  · exact fun hq ↦ (grow _ hq).elim P.itApart fun h' ↦ h12 hT (late h')
+  · exact fun hq ↦ (grow _ hq).elim P.itApart fun h' ↦ (h12 hT).1 (late h')
   · exact fun i hi hq ↦ (grow _ hq).elim (P.cellApart i hi) fun h' ↦ (O _ (late h')).2.2.1 (.inr (.inr (inRange_add0 hi (by decide))))
   · intro q hq ho
     obtain ⟨b, hb, h'⟩ := live q hq
@@ -260,7 +309,7 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
   · intro i hi
     refine hl.mapped (h8 i hi) (off _ (.inr (.inr (.inl (inRange_add0 hi (by decide))))))
   · exact O q (by unfold LateMem StartMem at *; rw [thr] at hq; exact hq)
-  · exact h12 hT (by unfold LateMem StartMem at *; rw [thr] at hq; exact hq)
+  · exact (h12 hT).1 (by unfold LateMem StartMem at *; rw [thr] at hq; exact hq)
 
 end
 

@@ -238,14 +238,15 @@ def PoolReadyCore [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVe
 
 /-- **The pool ready for a call that dispatches**: `PoolReadyCore`, and the `T` workers' `SCRATCH` cells apart from
 the runtime's GOT slots (`CellsGot`, a condition on the cells' addresses that `drain`'s contract takes), and what the pool's
-threads write (`LateMem`) off the pool, the statics that a dispatch reads (`LateOff`) and the dispatcher's `IN_TASK`. The end
+threads write (`LateMem`) off the pool, the statics that a dispatch reads (`LateOff`) and the dispatcher's `IN_TASK`; and the threads' records are the ones that `σ` names (`ThreadRec`: this one speaks of the
+memory; the setup gives it, each call of the library keeps it, `ThreadsKept`, and a dispatch gives it back, `Late.recs`). The end
 theorems' premises state only the core (`StaticsOk`): there the cells lie in the statics' memory, which holds no
 GOT slot (`StaticsMemSafe`), and a worker that the pool's setup starts has its cell where the runtime's memory or
-none was (`WorkersFresh`), so the second part is proved, not asked; and so are the others: they too speak of addresses only. -/
+none was (`WorkersFresh`), so the second part is proved, not asked; and so are the two after it: they too speak of addresses only. -/
 def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
   PoolReadyCore σ T pool wp cell sc d ∧ CellsGot T sc.tbs sc.off ∧ LateOff σ pool wp T sc.tbs cell ∧
-    (2 ≤ T → ¬ LateMem σ T sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel))
+    (2 ≤ T → ¬ LateMem σ T sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧ ∀ i, 0 < i → i < T → ThreadRec σ d i)
 
 /-- The regions a dispatch inlined in the call's own code reads besides the pool's: the dispatcher's `IN_TASK`
 byte (`sc.tbs 0 + IN_TASK@DTPOFF`), the vtables `vts` of the jobs it publishes and the `tls_index` of
@@ -273,7 +274,7 @@ def InlineDispatchPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool w
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
 dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes); and the memory of the pool's
-threads (`WorkerMem`: their thread blocks, thread-local words, statics and GOT slots), ready for the dispatch (`StartReady`); and the `tls_index` of `WORKER_ID`, which a worker's start reads: it is in none of the regions but, where a contract names it, its own. The pool's memory is none
+threads (`WorkerMem`: their thread blocks, thread-local words, statics and GOT slots), ready for the dispatch (`StartReady`); and the `tls_index`es that a worker's start reads (`threadTlsIndexes`): each is in none of the regions but, where a contract names an index at the same address, that one. The pool's memory is none
 of the other four; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 do not wrap around; and no byte read is on the `S`
 bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
 `malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
@@ -291,8 +292,8 @@ def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (
     NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
     (∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q) ∧
-    (2 ≤ T → ∀ q, InRange (addrOf workerIdTlsIndexLabel) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
-      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf workerIdTlsIndexLabel, 16)) ∧
+    (2 ≤ T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16)) ∧
     StartReady σ T sc.tbs m.dmem
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes

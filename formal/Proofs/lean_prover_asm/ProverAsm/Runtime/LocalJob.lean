@@ -54,7 +54,7 @@ among those that may have changed, and the entries of the workers' array as `Wok
 def LocalReal [Kraken.Labels] (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (d : DataMem) : Prop :=
   LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q) D U A W Q γ d ∧
-    Woken D.T D.wp D.σ.thr D.m.dmem d
+    Woken D.T D.wp D.σ.thr D.m.dmem d ∧ ∀ i, 0 < i → i < D.T → ThreadRec γ.rt d i
 
 /-- The footprint of claim `c`. -/
 def jWr (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (γ : Ghost) (q : BitVec 64) : Prop :=

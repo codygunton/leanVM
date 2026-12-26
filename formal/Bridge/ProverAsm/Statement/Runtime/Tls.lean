@@ -81,7 +81,7 @@ block of thread-local storage and its size: `IN_TASK`, and `std`'s `CURRENT`, `I
 `SCRATCH` and `WORKER_ID`. -/
 def startLocals : List (Label × Nat) := [
   (inTaskDtpoffLabel, 1),
-  ("_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF", 8),
+  (currentDtpoffLabel, 8),
   ("_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2id2ID@DTPOFF", 8),
   ("_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors4list5DTORS@DTPOFF", 32),
   ("_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF", 16)]
