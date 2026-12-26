@@ -25,14 +25,68 @@ public section
 theorem checks8_hd : hdOk b6 .r14 = true := by
   decide +kernel
 
-theorem checks8_c0 : colOk b7 0 152 .r14 512 ".LFoldGroup8_6" = true := by
+theorem checks8_c0_base : colBaseOk 0 512 ".LFoldGroup8_6" (exec b7 (colS0 0 152 .r14)) = true := by
   decide +kernel
+
+theorem checks8_c0_a0 : colAccOk 0 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a1 : colAccOk 1 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a2 : colAccOk 2 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a3 : colAccOk 3 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a4 : colAccOk 4 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a5 : colAccOk 5 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a6 : colAccOk 6 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0_a7 : colAccOk 7 (exec b7 (colS0 0 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c0 : colOk b7 0 152 .r14 512 ".LFoldGroup8_6" = true :=
+  colOk_of_parts checks8_c0_base checks8_c0_a0 checks8_c0_a1 checks8_c0_a2 checks8_c0_a3 checks8_c0_a4 checks8_c0_a5 checks8_c0_a6 checks8_c0_a7
 
 theorem checks8_t0 : trOk b8 0 664 .r12 .r15 .r14 ".LFoldGroup8_5" = true := by
   decide +kernel
 
-theorem checks8_c1 : colOk b9 1 152 .r14 12288 ".LFoldGroup8_8" = true := by
+theorem checks8_c1_base : colBaseOk 1 12288 ".LFoldGroup8_8" (exec b9 (colS0 1 152 .r14)) = true := by
   decide +kernel
+
+theorem checks8_c1_a0 : colAccOk 0 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a1 : colAccOk 1 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a2 : colAccOk 2 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a3 : colAccOk 3 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a4 : colAccOk 4 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a5 : colAccOk 5 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a6 : colAccOk 6 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1_a7 : colAccOk 7 (exec b9 (colS0 1 152 .r14)) = true := by
+  decide +kernel
+
+theorem checks8_c1 : colOk b9 1 152 .r14 12288 ".LFoldGroup8_8" = true :=
+  colOk_of_parts checks8_c1_base checks8_c1_a0 checks8_c1_a1 checks8_c1_a2 checks8_c1_a3 checks8_c1_a4 checks8_c1_a5 checks8_c1_a6 checks8_c1_a7
 
 theorem checks8_t1 : trOk b10 1 664 .r12 .r15 .r14 ".LFoldGroup8_5" = true := by
   decide +kernel
