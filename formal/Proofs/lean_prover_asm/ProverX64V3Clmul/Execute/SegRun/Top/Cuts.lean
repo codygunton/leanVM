@@ -661,7 +661,7 @@ structure OwnHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List Re
   bounds : WordAt d (c.R + 112#64) 8 h.bp.toNat
   flag : BufAt c buf d
   /-- The `Run`'s counts are as many as the program's instructions (`SegRunPre.countsLen`). -/
-  len : ∃ n, WordAt d (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n
+  len : WordAt d (c.ra + 40#64) 8 c.plan.prog.size
   mem : ∀ b, b ∈ own ↔ b ∈ h.all yp.1.g buf ∨ outs b
   nodup : (h.all yp.1.g buf).Nodup
   off : ∀ b, outs b → b ∉ h.all yp.1.g buf
@@ -689,7 +689,7 @@ structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List R
     ∀ i < L, ∀ x ∈ obl i, x ∉ hg.blocks yp.1.g
   cap : WordAt d (c.R + 192#64) 8 L
   held : ∃ h buf, OwnHeld c yp own (fun b ↦ ∃ i < L, b ∈ obl i) h buf d ∧ h.ob = ob ∧ h.cap = L
-  /-- Every output's counts are as many as the `Run`'s, so at least the program's instructions
+  /-- Every output's counts are as many as the `Run`'s, one per instruction of the program
   (`OwnHeld.len`): `finish`'s count pass reads them by the `Run`'s length. -/
   counts : ∃ m, WordAt d (c.ra + 40#64) 8 m ∧ ∀ i < L, WordAt d (slot ob i + 40#64) 8 m
 
@@ -880,7 +880,8 @@ structure Ret [Host] (c : Ctx) (σ : RtState) (bl eb : List Region)
     match r with
     | .ok (some y) => eb = [] ∧ (∃ rows, LoopsRows c.plan c.prog c.threads c.x0 y rows ∧
         WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ rows.map (·.emit)) bl) ∧
-        WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 1
+        WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 1 ∧
+        WordAt st.data.dmem (c.ra + 40#64) 8 c.plan.prog.size
     | .ok none => eb = [] ∧ (∃ y es', WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ es') bl) ∧
         WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 0
     | .error e => ErrAt st.data.dmem c.res eb ∧ ErrIs st.data.dmem c.res e ∧
