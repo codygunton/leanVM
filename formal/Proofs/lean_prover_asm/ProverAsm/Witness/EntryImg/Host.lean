@@ -166,7 +166,7 @@ theorem labelPlan (neg : Bool) : @LabelPlan (jlabels neg) := by
         Option.map_some, Option.getD_some]
     rw [e] at hh
     exact hh
-  · have hi' : i < (List.range 15).length := by rw [List.length_range]; exact hi
+  · have hi' : i < (List.range 16).length := by rw [List.length_range]; exact hi
     have hh := @LabelsAt.map (jlabels neg) _ _ _ _ _ hd List.length_range i hi'
     rw [List.getElem_range] at hh
     exact hh
@@ -195,7 +195,7 @@ theorem runtimeContracts (neg : Bool) (S Sw : Nat) (cell : BitVec 64) (off : Nat
   obtain ⟨_, hp⟩ := jhost_libc neg
   obtain ⟨_, hmc⟩ := jhost_memcpy neg
   obtain ⟨_, hms⟩ := jhost_memset neg
-  have hat : ∀ {i : Nat} {l : Label}, i < 15 → (dat i).1 = l →
+  have hat : ∀ {i : Nat} {l : Label}, i < 16 → (dat i).1 = l →
       @addrOf (jlabels neg) l = BitVec.ofNat 64 (datAddr i) := by
     intro i l hi hl
     rw [← hl]

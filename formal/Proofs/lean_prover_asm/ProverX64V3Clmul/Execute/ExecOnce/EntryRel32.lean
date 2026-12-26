@@ -229,7 +229,7 @@ def segmentsSegmentRow : List (Label × Nat) :=
 
 private theorem segmentsSegmentRow_ok : ∀ q ∈ segmentsSegmentRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Execute.SegmentsSegment.code) (w := 58)
-    (fn_mem (d := executeFns) (List.mem_of_getElem? (i := 2) rfl) (i := 66) (by decide))
+    (fn_mem (d := executeFns) (List.mem_of_getElem? (i := 2) rfl) (i := 68) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Ntt.RunClosure0`'s relative words, each with a directive a little before it. -/

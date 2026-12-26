@@ -512,8 +512,8 @@ theorem img_win (P : LabelPlan) {p : BitVec 64} (h : InRegions imageRegions p) :
 
 /-- The statics' regions, as addresses and sizes. -/
 theorem data_regions (P : LabelPlan) :
-    relroRegions proverData = (List.range 15).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i) := by
-  have hl : (relroRegions proverData).length = 15 := (List.length_map _).trans data_length
+    relroRegions proverData = (List.range 16).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i) := by
+  have hl : (relroRegions proverData).length = 16 := (List.length_map _).trans data_length
   apply List.ext_getElem
   · rw [hl, List.length_map, List.length_range]
   · intro i h1 h2
@@ -524,7 +524,7 @@ theorem data_regions (P : LabelPlan) :
     have ht : (relroRegions proverData)[i] = (addrOf (dat i).1, datSize i) :=
       hr.trans (congrArg (fun t : Label × List RelroItem ↦ (addrOf t.1, (t.2.map RelroItem.size).sum)) e)
     rw [P.dat i (hl ▸ h1)] at ht
-    have hm : ((List.range 15).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i))[i]'h2 =
+    have hm : ((List.range 16).map fun i ↦ (BitVec.ofNat 64 (datAddr i), datSize i))[i]'h2 =
         (BitVec.ofNat 64 (datAddr i), datSize i) := by
       rw [List.getElem_map, List.getElem_range]
     exact ht.trans hm.symm
@@ -592,7 +592,7 @@ theorem imageSafe (P : LabelPlan) {r : Path} : ImageSafe (σJ r) (mem r) := by
 /-! ## The statics -/
 
 /-- The address of a static, by its label. -/
-theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 15) {l : Label} (hl : (dat i).1 = l) :
+theorem static_win (P : LabelPlan) {i : Nat} (hi : i < 16) {l : Label} (hl : (dat i).1 = l) :
     (addrOf l).toNat = datAddr i := by
   have h := dat_bounds i hi
   rw [← hl, P.dat i hi]

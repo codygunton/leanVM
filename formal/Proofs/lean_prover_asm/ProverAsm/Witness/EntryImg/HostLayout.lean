@@ -25,13 +25,13 @@ relocated tables. -/
 def secLabels : List Label :=
   [scratchDtpoffLabel, spawnHooksDtpoffLabel, inTaskDtpoffLabel, workerIdDtpoffLabel, keysDtpoffLabel] ++
     (tlsIndexSyms ++
-    ((List.range 15).map (fun i ↦ (dat i).1) ++ (roSecs.map (·.1) ++ proverRelro.map (·.1))))
+    ((List.range 16).map (fun i ↦ (dat i).1) ++ (roSecs.map (·.1) ++ proverRelro.map (·.1))))
 
 /-- Their addresses, in the mode `neg` of the link (`modOff`). -/
 def secAddrs (neg : Bool) : List Nat :=
   [modOff neg, modOff neg + 0x28, modOff neg + 0x58, modOff neg + 0x60, modOff neg + 0x78] ++
     ((List.range 9).map tlsAddr ++
-    ((List.range 15).map datAddr ++ ((List.range roSecs.length).map roAddr ++
+    ((List.range 16).map datAddr ++ ((List.range roSecs.length).map roAddr ++
       (List.range proverRelro.length).map relAddr)))
 
 /-- The host's functions and sections. -/
