@@ -28,6 +28,20 @@ open ProverX64V3Clmul.Hints
 
 @[expose] public section
 
+/-- Entry `i` of the workers' array is in the array. -/
+theorem inRange_entry {wp q : BitVec 64} {T i : Nat} (hi : i < T)
+    (h : InRange (wp + BitVec.ofNat 64 (workerBytes * i)) workerBytes q) : InRange wp (workerBytes * T) q := by
+  obtain ⟨hj, he⟩ := ProverX64V3Clmul.Execute.SegRun.Top.eq_add_of_inRange h
+  generalize (q - (wp + BitVec.ofNat 64 (workerBytes * i))).toNat = j at hj he
+  have e : q - wp = BitVec.ofNat 64 (workerBytes * i + j) := by
+    rw [← he, BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel]
+  show (q - wp).toNat < workerBytes * T
+  rw [e, BitVec.toNat_ofNat]
+  have h1 := Nat.mod_le (workerBytes * i + j) (2 ^ 64)
+  have h2 := Nat.mul_le_mul_left workerBytes hi
+  rw [Nat.mul_succ] at h2
+  omega
+
 /-- **The kit's context `dc` in `segments::run`'s frame**: its frame from `R - 16`, its stack the call's scratch stack
 and return address. -/
 structure LaunchFrame [Kraken.Labels] (c : Ctx) (dc : DispCtx) : Prop where

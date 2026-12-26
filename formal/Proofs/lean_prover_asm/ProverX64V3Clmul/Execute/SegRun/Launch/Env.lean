@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.RunEnvDisp
+public import ProverX64V3Clmul.Execute.SegRun.Launch.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Step
 
 /-!
@@ -8,9 +9,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Step
 
 `launch_env`: `launch_pool`'s hypothesis `hEnv` for the environment `runEnv`, from the pool ready at the launch
 (`UpAt`). The dispatch changes memory only at the runtime's bytes, on the call's stack, in the call's blocks, in
-`TABLE`'s memory and in the pool's. None of these is a byte the environment reads but the pool's own
-(`Sofar.reads`, `not_reads`, `tabReads`), and the dispatcher's fixed bytes and the threads' thread-local storage are
-in no block of the pool. So `runEnv_dispatch` applies.
+`TABLE`'s memory, in the pool's, and where a worker writes that starts or waits (`LateFree`). None of these is a byte
+the environment reads but the pool's own and the workers' (`Sofar.reads`, `not_reads`, `tabReads`), and the dispatcher's
+fixed bytes are in no block of the pool and none that a worker's start writes (`PoolReady`). So `runEnv_dispatch` applies.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Launch
@@ -32,16 +33,19 @@ theorem poolMem_needs [Kraken.Labels] {σ : RtState} {T : Nat} {p wp q : BitVec 
 
 variable [Host] {c : Ctx} {σ σ' : RtState} {lv nb : List Region} {tb tb' : Option GPowHdr} {d d' : DataMem}
 
-/-- **The dispatch as a step of `runEnv`**: `launch_pool`'s `hEnv`. The scratches hold the same lines after it, and
-the workers' array is kept (`harr`). -/
+/-- **The dispatch as a step of `runEnv`**: `launch_pool`'s `hEnv`. The scratches hold the same lines after it
+(`htls'`); of the workers' array the dispatcher's entry is kept (`harr0`), and the others hold what workers that started
+since wrote (`hwk`). -/
 theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
     (hE : c.E = runEnv tb0 off) {p wp : BitVec 64} {lines : Nat → BitVec 64 × Nat}
     (hu : UpAt off σ d c.threads p wp lines) (hT : 2 ≤ c.threads) (hpool : PoolAt p wp c.threads d')
     (hcl : ∃ v, entryClosed ≤ v ∧ WordAt d' (p + BitVec.ofNat 64 poolEntry) 8 v)
+    (hwk : Woken c.threads wp σ.thr d d')
+    (harr0 : ∀ q, InRange wp workerBytes q → d'.get? q = d.get? q)
+    (htls' : TlsScratch σ' c.threads σ.tls off lines d')
     (hthr : SameThreads σ σ') (hk : Kept d d')
     (hso : SameOutside d d' fun q ↦ σ.own q ∨ scratch c.m0 (c.S + segRunFrame) q ∨ InRegions lv q ∨
-      TableMem tb' q ∨ PoolMem p wp c.threads d q ∨ (d.get? q).isNone)
-    (harr : ∀ q, InRange wp (workerBytes * c.threads) q → d'.get? q = d.get? q)
+      TableMem tb' q ∨ (PoolMem p wp c.threads d q ∨ LateFree σ wp c.threads σ.tls q) ∨ (d.get? q).isNone)
     (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) (hlv : ∀ b ∈ σ.live, b ∈ σ'.live)
     (hla' : LiveApart σ' d')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
@@ -60,12 +64,12 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       have h := hnew b hb hn _ hi
       rwa [he] at h
   have htls : TlsScratch σ c.threads σ.tls off lines d := hu.ready.1.2.2.2.1
-  have hpp := hu.ready.1.2.1 hT
-  -- a byte the environment reads that is in no block of the pool keeps its value
-  have keep : ∀ q, RunReads off σ d q → (∀ b, PoolNeeds σ c.threads p wp d b → ¬ InRange b.1 b.2 q) →
-      d'.get? q = d.get? q := fun q hq hb ↦ hso q fun hx ↦ by
+  -- a byte the environment reads that is in no block of the pool, and that no worker's start writes, keeps its value
+  have keep : ∀ q, RunReads off σ d q → ¬ LateMem σ c.threads σ.tls q →
+      (∀ b, PoolNeeds σ c.threads p wp d b → ¬ InRange b.1 b.2 q) →
+      d'.get? q = d.get? q := fun q hq hlt hb ↦ hso q fun hx ↦ by
     obtain ⟨r1, r2, r3⟩ := so.reads q (hR hq)
-    rcases hx with h | h | ⟨b, h, hin⟩ | h | h | h
+    rcases hx with h | h | ⟨b, h, hin⟩ | h | (h | h | ⟨i, -, hi, h⟩) | h
     · exact r1 h
     · exact r2 (scratchRet_of_scratch h)
     · exact so.not_reads h q (hR hq) hin
@@ -74,27 +78,23 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       · exact (hfresh x ((hlive x).mpr (.inr (.inr h))) (htN x h) q hin).elim r1 (isSome_isNone r3)
     · obtain ⟨b, hn, hin⟩ := poolMem_needs (σ := σ) h
       exact hb b hn hin
+    · exact hlt h
+    · exact hb _ (.inr (.inl rfl)) (inRange_entry hi h)
     · exact isSome_isNone r3 h
-  -- the pool's blocks are live
-  have needL : ∀ b, PoolNeeds σ c.threads p wp d b → b ∈ σ.live := fun b hb ↦
-    hok.needs_live (.inr ⟨c.threads, hok.topo, hT, p, wp, hpp.pool, hb⟩)
-  have fixK : ∀ q, DispFix off σ q → d'.get? q = d.get? q := fun q hq ↦
-    keep q (.inl hq) (hu.fixOff hT q hq)
-  have tlsK : ∀ i < c.threads, ∀ q, TlsByte (scOf σ off lines) i q → d'.get? q = d.get? q :=
-    fun i hi q hq ↦ keep q (hok.tls_reads hu hi hq) fun b hb ↦
-      (htls i hi).2.2.2.2.2.2 q hq b (needL b hb)
-  have noOwn : ∀ q, RunReads off σ d q → ¬ σ'.own q := fun q hq ho ↦ by
-    obtain ⟨r1, -, r3⟩ := so.reads q (hR hq)
-    exact (hown q ho).elim r1 (isSome_isNone r3)
-  have htls' : TlsScratch σ' c.threads σ.tls off lines d' := by
-    refine tls_keep htls hthr hla' (fun i hi q hq ↦ ?_) fun i hi hpos ↦ hlv _ ((htls i hi).2.1 hpos)
-    have hr := hok.tls_reads hu hi hq
-    refine ⟨tlsK i hi q hq, noOwn q hr, fun b hb hin ↦ ?_⟩
-    by_cases hl : b ∈ σ.live
-    · exact (htls i hi).2.2.2.2.2.2 q hq b hl hin
-    · obtain ⟨r1, -, r3⟩ := so.reads q (hR hr)
-      exact (hfresh b hb hl q hin).elim r1 (isSome_isNone r3)
-  have hw1 : workerBytes ≤ workerBytes * c.threads := Nat.le_mul_of_pos_right _ (by omega)
+  have fixK : ∀ q, DispFix off σ q → ¬ LateMem σ c.threads σ.tls q → d'.get? q = d.get? q := fun q hq hlt ↦
+    keep q (.inl hq) hlt (hu.fixOff hT q hq)
+  -- no worker's start writes the dispatcher's words
+  have fixLate : ∀ q, InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
+      InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (itOf σ) 1 q ∨ InRange (cellOf σ) 8 q →
+      ¬ LateMem σ c.threads σ.tls q := fun q hq hl ↦ by
+    obtain ⟨-, -, h3, h4⟩ := hu.ready.2.2.1 hT q hl
+    rcases hq with h | h | h | h | h
+    · exact h3 (.inl h)
+    · exact h3 (.inr (.inl h))
+    · exact h4 h
+    · obtain rfl := ProverX64V3Clmul.Runtime.eq_of_inRange_one h
+      exact (hu.ready.2.2.2 hT).1 hl
+    · exact h3 (.inr (.inr h))
   -- the new blocks
   have hnew' : ∀ b ∈ nb ++ tableNew tb tb', b ∈ σ'.live ∧ b ∉ σ.live := fun b hb ↦
     (List.mem_append.mp hb).elim (fun h ↦ ⟨(hlive b).mpr (.inl h), hnb b h⟩)
@@ -113,10 +113,10 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       own := fun q hq ↦ (hown q hq).imp_right .inl
       pool := hpool
       closed := hcl
-      woken := ProverX64V3Clmul.Execute.ExecOnce.Woken.of_kept harr
-      arr0 := fun q hq ↦ harr q (Nat.lt_of_lt_of_le hq hw1)
+      woken := hwk
+      arr0 := harr0
       got := so.got
-      fix := fun q hq ↦ fixK q (hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right .inl))))
+      fix := fun q hq ↦ fixK q (hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right .inl)))) (fixLate q hq)
       mapped := fun q hq ↦ hk q (hok.reads q hq).2.1
       nbLive := fun b hb ↦ ⟨(hnew' b hb).1, fun i hi e ↦ by
         have hpos : 0 < b.2 := (hla'.2.2 b (hnew' b hb).1).2.2.2.2.1

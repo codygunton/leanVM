@@ -23,7 +23,7 @@ workers' array, the threads') are the pool's (`DispatchEnv.Next.live`), in no li
 The hypotheses this file names, each open: `HeadInvU` at `Launch` (producer: `headInvU_launch`,
 `Launch/SetupLaunch`, from `runEnv` with the pool not set up); `PoolInitSpecDf`
 (`PoolInitSpecDf.of_dfKept`); `PoolSetupHead`, what the setup asks beyond `HeadInvU` (the loaded
-image); the drain set for the pool the setup made (`hdrain`, as `launch_pool`'s).
+image); the threads' facts and the pool's part for the pool the setup made (`hrun`, as `launch_pool`'s).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Launch
@@ -65,8 +65,8 @@ theorem ok_segIni : initOk poolInitLabel [.rbx] 4382
 theorem ok_segIniB : jmpOk 2028 [.rbx] (lvOf (run code jtI [2028] 4382 (callS 2464))) = true := by
   rw [segIniB]; decide +kernel
 
-/-- The lock from 2028: `segD`'s checks. -/
-theorem ok_segLock2 : leavesOk (lockGood segK kRs .rbp .r14 [.rbx] 3642 .rdx false) lockBad
+/-- The walk from the lock (2028) to the opening store: `segD`'s checks. -/
+theorem ok_segLock2 : leavesOk (openGood segK kRs .rbp [.rbx] 2054) lockBad
     (lvOf (run code jt kCuts 2028 (lockS 2464))) = true := by
   rw [segLock2]; decide +kernel
 
@@ -96,22 +96,16 @@ theorem seg_disp_uninit (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pr
     {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {line : BitVec 64 × Nat}
     (hU : HeadInvU segK dc σ line st.data) (hT2 : 2 ≤ dc.X.T) (hTlt : dc.X.T < 2 ^ 64)
     (hitW : WordAt st.data.dmem (dc.base + BitVec.ofNat 64 80) 8 dc.X.it.toNat)
-    {Sp Sd Sw : Nat} (hSp : Sp + 8 ≤ dc.S) (hSd : Sd + drainFrame + 8 ≤ dc.S) (hSw : Sw + 8 ≤ dc.S)
-    (hinit : PoolInitSpecDf dc.rt Sp (dc.X.tbs 0) dc.X.off) (hwake : FutexWakeSpec Sw)
+    {Sp Sd : Nat} (hSp : Sp + 8 ≤ dc.S) (hSd : Sd + drainFrame + 8 ≤ dc.S)
+    (hinit : PoolInitSpecDf dc.rt Sp (dc.X.tbs 0) dc.X.off)
     (hE : PoolSetupHead segK dc σ line st.data) {Bf : BitVec 64 → Prop}
     (hBf : ∀ q, Bf q → ¬ segK.Stk dc q ∧ ¬ SharedU dc line q ∧ (st.data.dmem.get? q).isSome ∧
       ¬ σ.own q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hdrain : ∀ σ1 pl wp d1, SetupHead segK dc σ line st.data σ1 pl wp d1 →
-      CallOrStop AtStop (Kraken.label! drainLabel)
-        (fun m ↦ DrainPre Sd dc.X.T (segK.job dc (segmentCount n c.threads)) dc.X.cell 0 dc.X.w0 m ∧
-          PreD σ1 (initLines line) m)
-        (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-          Bf dc.rt σ1 dc.X.T (initCtx dc pl wp σ1.tls).X.tbs dc.X.off (initLines line) Val m m') ∧
-      ∀ st', AtDrain segK c.k (initCtx dc pl wp σ1.tls) (segmentCount n c.threads) Sd d1 st' →
-        PreD σ1 (initLines line) st'.data) :
+    (hrun : ∀ σ1 pl wp d1, SetupHead segK dc σ line st.data σ1 pl wp d1 →
+      HeadThere segK (initCtx dc pl wp σ1.tls) σ1 (initLines line) d1 ∧
+      PoolRun AtStop segD.O c.k (initCtx dc pl wp σ1.tls) (segmentCount n c.threads) Sd σ1 (initLines line) Bf Val d1) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ σ1 pl wp d1, SetupHead segK dc σ line st.data σ1 pl wp d1 ∧
         ∃ σ' lines', AtDoneK segK c.k (initCtx dc pl wp σ1.tls) σ1 (initLines line) Bf Val d1
@@ -154,7 +148,7 @@ theorem seg_disp_uninit (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pr
   refine Eventually.bind (poolSetup_step hp (lv := lvOf (run code jtI iCuts 2024 (onceS 2464)))
     (lv' := lvOf (run code jtI [2028] 4382 (callS 2464)))
     (segIni.trans (by rw [segIni]; rfl)) ok_segIni (segIniB.trans (by rw [segIniB]; rfl)) ok_segIniB
-    ok_segKr segD.okSl segD.okHs hSp hinit hU hE h1) fun s2 h2 ↦ ?_
+    ok_segKr segD.O.okSl segD.O.okHs hSp hinit hU hE h1) fun s2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, pl, wp, d1, hS, hT⟩
   · exact .done _ (.inl h2)
   -- the head's frame words after the setup
@@ -186,12 +180,12 @@ theorem seg_disp_uninit (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pr
       regs := fun _ hr ↦ by rw [hhr] at hr; cases hr
       itW := .inr (.inr (.inl hitW1))
       zt := .inl rfl }
-  obtain ⟨hd, hpreD⟩ := hdrain σ1 pl wp d1 hS
+  obtain ⟨hth, hrun1⟩ := hrun σ1 pl wp d1 hS
   refine (disp_spec_atKT (c := initCtx dc pl wp σ1.tls) (σc := σ1) (lines := initLines line)
-    (n := segmentCount n c.threads) (sh := ⟨d1, st.pc⟩) (Bf := Bf) (Val := Val) (PreD := PreD) segD hp
+    (n := segmentCount n c.threads) (sh := ⟨d1, st.pc⟩) (Bf := Bf) (Val := Val) segD hp
     (lv := lvOf (run code jt kCuts 2028 (lockS 2464)))
-    (segLock2.trans (by rw [segLock2]; rfl)) ok_segLock2 hSd hSw hwake
-    (fun q hq ↦ ⟨(hBf q hq).1, fun hsh ↦ ?_⟩) hd hpreD ⟨hK, hT⟩).mono
+    (segLock2.trans (by rw [segLock2]; rfl)) ok_segLock2 hSd
+    (fun q hq ↦ ⟨(hBf q hq).1, fun hsh ↦ ?_⟩) hth hrun1 ⟨hK, hT⟩).mono
     fun _ h ↦ h.imp_right fun h ↦ ⟨σ1, pl, wp, d1, hS, h⟩
   -- the job's output bytes are none of the shared bytes after the setup
   obtain ⟨-, h2, h3, h4⟩ := hBf q hq

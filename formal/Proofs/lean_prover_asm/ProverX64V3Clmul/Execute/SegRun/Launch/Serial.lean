@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Kit
+public import ProverX64V3Clmul.Runtime.DispKit.View
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
@@ -121,12 +122,12 @@ theorem launch_names {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
 /-- **The frame from `R`, but the dispatch lock's slot (`R + 16`), across a dispatch** to its end
 (`AtDoneK.same`): none of the dispatch's writes (`DispW`), the outputs' bytes `Bf` (off the call's
-stack) or the memory the runtime could change. -/
+stack), the memory the runtime could change or what a worker writes that starts late. -/
 theorem frame_of_done {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {d0 : MachineData} (hI : HeadInv segK dc σ lines d0)
-    {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ segK.Stk dc q) {d : DataMem}
+    (hth : HeadThere segK dc σ lines d0) {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ segK.Stk dc q) {d : DataMem}
     (hs : SameOutside d0.dmem d (fun q ↦ DispW segK dc d0 q ∨ Bf q ∨
-      RtMem σ dc.X.T lines d0.dmem q))
+      RtMem σ dc.X.T lines d0.dmem q ∨ dc.Late σ q))
     {o : Nat} (ho : o < 2448) (h : o < 16 ∨ 24 ≤ o) :
     d.get? (c.R + BitVec.ofNat 64 o) = d0.dmem.get? (c.R + BitVec.ofNat 64 o) := by
   have hf := hI.fr
@@ -144,13 +145,16 @@ theorem frame_of_done {dc : DispCtx} (hbase : dc.base = c.R - 16#64) {σ : RtSta
     subst hs'
     exact offSlot_of hf ho' (by rw [hfsz]; decide) (show o + 16 < 32 ∨ 32 + 8 ≤ o + 16 by omega)
   refine hs _ fun hx ↦ ?_
-  rcases hx with hx | hx | hx
+  rcases hx with hx | hx | hx | hx
   · exact notDispW_frame hI (by omega) ho' hos hx
   · exact hBf _ hx hst
   · rcases hx with hx | hx | ⟨i, hi, hin⟩
     · exact hI.stkOwn _ hst hx
     · exact not_isNone_of_isSome (hI.stkMapped _ hst) hx
     · exact hI.stackX _ hst (.inl (.inr (.inr ⟨i, hi, hin⟩)))
+  · obtain ⟨hT, h | ⟨i, -, hi, h⟩⟩ := hx
+    · exact (hth.thr _ (.inl h)).2.1 hst
+    · exact hI.stackX _ hst (.inl (.inl ⟨hT, hT, .inr (.inl (inRange_entry hi h))⟩))
 
 end
 
