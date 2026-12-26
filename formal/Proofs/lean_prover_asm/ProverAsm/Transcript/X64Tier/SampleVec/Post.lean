@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.SampleVec.Contract
 public import ProverAsm.Transcript.X64Tier.SampleVec.Facts
 import ProverAsm.Runtime.Hole
@@ -177,7 +178,9 @@ theorem rtPost_alloc {Sm : Nat} (h : CallPre rt N σ sp pf os ph m0)
   obtain ⟨-, -, m1, m2, σ', -, hr1, hso1, hk1, ⟨hpost, hc, -⟩, hk2, hso2, -⟩ := hmal
   rcases hc with ⟨h0, -⟩ | ⟨-, hh, -, hlive⟩
   · exact absurd h0 hne
-  obtain ⟨-, hinv, hla, hso12, hown12, hgs⟩ := hpost
+  have hgs := hpost.got
+  have hthr := hpost.threads
+  obtain ⟨-, hinv, hla, hso12, hown12, -⟩ := hpost
   have hown' : ∀ p, σ'.own p → σ.own p ∨ (m0.dmem.get? p).isNone := fun p hp ↦ by
     rcases hown12 p hp with h1 | h1 | h1
     · exact .inl h1
@@ -205,7 +208,7 @@ theorem rtPost_alloc {Sm : Nat} (h : CallPre rt N σ sp pf os ph m0)
   refine ⟨σ', ⟨hsv, rt.inv_frame σ' _ _ hinv fun p hp ↦ hso2 p fun hw ↦ hWown p hw hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk2, fun p hp ↦ ?_,
     fun p hp ↦ (hown' p hp).elim .inl fun h1 ↦ .inr (.inl h1),
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hso2 fun l hl i hi hw ↦ ?_, hgs.2⟩, hown', hlive⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs hso2 fun l hl i hi hw ↦ ?_, hthr⟩, hown', hlive⟩
   · -- Memory changed only where the runtime's postcondition allows.
     have hW : ¬ W N m0 buf p := fun hw ↦ hp (by
       rcases hw with hw | hw | hw | hw | hw

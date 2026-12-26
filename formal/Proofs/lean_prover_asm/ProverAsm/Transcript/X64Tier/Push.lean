@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Common
 
 /-!
@@ -471,8 +472,8 @@ theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
   have hsc : ∀ p, scratch d1 Sr p → InRange (stackRegion c.m0 n).1 (stackRegion c.m0 n).2 p :=
     fun p h => PsPre.scratch_stk (hsc0 p h)
   obtain ⟨-, -, -, hvec1, hopen1⟩ := he.fine hk hso
-  obtain ⟨σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2, hby2, hlive2,
-    hmoved, hvno, -, -⟩ := hpost
+  obtain ⟨σ', pv, hrt2, hraw2, hroom, -, -, hbl2, hby2, hlive2, hmoved, hvno, -, -⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have nP := he.nP
   have nS := he.stk_apart.1
   have hPO : proofOff = 240 := rfl
@@ -569,8 +570,8 @@ theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
       · exact .inr (.inr (.inr (none_of_kept hk h)))
     inv := hinv
     liveApart := hla
-    got := hgot.1
-    threads := hgot.2
+    got := hrt2.got
+    threads := hrt2.threads
     vecNO := by rw [← hrdi]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
