@@ -123,6 +123,20 @@ abbrev RtPostFree (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 →
 theorem _root_.ProverAsm.Runtime.RtPost.keepFree (h : RtPostFree rt S σ σ' G m m') :
     KeptRel (rtRel fun p => σ.own p ∨ G p) m.dmem m'.dmem := Kept.toRel h.1.2
 
+/-- A call that releases nothing it is given, with a larger gift. -/
+theorem _root_.ProverAsm.Runtime.RtPost.mono_rt {G' : BitVec 64 → Prop} (h : RtPost rt S σ σ' G m m')
+    (hG : ∀ a, G a → G' a) : RtPost rt S σ σ' G' m m' :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h' => h'.imp_right (Or.imp_right (Or.imp_left (hG a))),
+    fun a h' => (h.2.2.2.2.1 a h').imp_right (Or.imp_right (hG a)), h.2.2.2.2.2⟩
+
+/-- A call that may release what it is given (`free`, `realloc`), with a larger gift. -/
+theorem RtPostFree.mono_rt {G' : BitVec 64 → Prop} (h : RtPostFree rt S σ σ' G m m')
+    (hG : ∀ a, G a → G' a) : RtPostFree rt S σ σ' G' m m' :=
+  RtPost.mono_rt h hG
+
+/-- A call that releases nothing it is given, as one that may. -/
+theorem _root_.ProverAsm.Runtime.RtPost.toFree (h : RtPost rt S σ σ' G m m') : RtPostFree rt S σ σ' G m m' := h
+
 omit [Kraken.Labels] in
 /-- The first clause of a function's `RtPost`, from its exit (`At2.exit`). -/
 theorem rtPost_saved {R : BitVec 64 → Prop} (h : SavedRel (rtRel R) m m') (_hR : ∀ p, R p → σ.own p) :

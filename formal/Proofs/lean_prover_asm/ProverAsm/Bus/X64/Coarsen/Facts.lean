@@ -194,14 +194,16 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 96 := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- **A byte of ranges on the frame or born regions** (a cut's dirty ranges, a leaf's writes) is on the stack, the
 runtime's at the entry, or was not data memory then. -/
-theorem dirty_cases (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) {lim : List (Nat × Nat × Nat)}
+theorem dirty_cases {rel : Option (BitVec 64 → Prop)}
+    (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) {lim : List (Nat × Nat × Nat)}
     (hc : DirtyIn c lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hB

@@ -221,7 +221,8 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 80 := by
   rw [← hA.fixed.base]; bv_omega
 
@@ -285,8 +286,9 @@ theorem frame_not_own (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 def FrOnly (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 88)
 
 /-- **A byte of a frame range.** -/
-theorem inLim_frame (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+theorem inLim_frame {rel : Option (BitVec 64 → Prop)}
+    (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hrs0 : c.rs[0]? = some (17, 88))
     {lim : List (Nat × Nat × Nat)} (hl : FrOnly lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
     (rspOf m0).toNat - 80 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by

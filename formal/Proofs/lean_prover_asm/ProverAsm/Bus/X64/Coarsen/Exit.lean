@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.Coarsen.Entry
 
 /-!
@@ -149,6 +150,37 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     · exact .inr (.inl h)
   · exact hrt.2.2 a h
 
+/-- `post_of` for a run that states what it keeps with `rtRel`. -/
+theorem post_of_rt (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec 64} {cap len : Nat}
+    (hsv : SavedRel (NativeRustcX64.Sym.Cfg.rtRel σ0.own) m0 m') (hdf : m'.df = false)
+    (hso : SameOutside m0.dmem m'.dmem (fun a => InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨
+      InRange (reg m0 .rdi) 24 a ∨ σ0.own a ∨ Unm m0 a ∨ Out σ0 S m0 a))
+    (hrt : RtAt rt σ0 m0 σ m') (hkl : KeepsLive σ0 σ)
+    (hc : UsizeAt m'.dmem (reg m0 .rdi) cap) (hpw : UsizeAt m'.dmem (off (reg m0 .rdi) 8) p.toNat)
+    (hl : UsizeAt m'.dmem (off (reg m0 .rdi) 16) len)
+    (hlen : len = (ProverAsm.Model.Gkr.coarsen ones 1).length) (hle : len ≤ cap)
+    (hcap : cap < 2 ^ 63) (hp0 : p ≠ 0) (hp8 : p.toNat % 8 = 0)
+    (hr : RangesAt m'.dmem p (ProverAsm.Model.Gkr.coarsen ones 1))
+    (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap))
+    (hlv : (cap = 0 ∧ σ.live = σ0.live) ∨
+      (cap ≠ 0 ∧ Handed S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap) ∧ σ.live = (p, 16 * cap) :: σ0.live)) :
+    CoarsenPost rt S σ0 ones m0 m' := by
+  subst hlen
+  refine ⟨σ, p, cap, hdf, ⟨NativeRustcX64.Sym.Cfg.rtPost_saved hsv fun _ h => h, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, fun a h => ?_, hkl,
+    ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how, hlv⟩
+  · rcases h with h | h | h | h | h
+    · exact .inr (.inl (frame_scratch hpre.base hS h))
+    · exact .inr (.inr (.inl h))
+    · exact .inl h
+    · exact .inr (.inr (.inr h))
+    · rcases out_scratch hpre.base h with h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+  · rcases hrt.2.2 a h with h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+  · exact hrt.2.2 a h
+
 /-- The number of runs read at a cut: from the next run's address, ghost 20. -/
 def jOf (m0 : MachineData) (g : Nat → BitVec 64) : Nat := (g 20 - reg m0 .rsi).toNat / 16
 
@@ -188,8 +220,9 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st st' : MachineState} {Sy : SState}
 
 /-- **A byte of the frame's or the result's range.** -/
-theorem inLim_fr (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
+theorem inLim_fr {rel : Option (BitVec 64 → Prop)}
+    (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)} (hl : FrRes lim = true)
     {a : BitVec 64} (h : InLim (c.envAt k g st.data) lim a) :
     InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨ InRange (reg m0 .rdi) 24 a := by
@@ -248,8 +281,9 @@ theorem df_leaf (hm : Match (c.envAt k g st.data) Sy st'.data) : st'.data.df = s
 
 /-- **The exit's frame**: a return from a cut whose dirty ranges and the exit's writes are the
 frame's and the result's. -/
-theorem exit_frame (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
+theorem exit_frame {rel : Option (BitVec 64 → Prop)}
+    (hB : Base rt S σ0 m0) (hS : 96 ≤ S)
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)}
     (hl : FrRes (c.dirty ++ lim) = true)
     (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨

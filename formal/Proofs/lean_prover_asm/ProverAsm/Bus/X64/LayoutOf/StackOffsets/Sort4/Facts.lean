@@ -138,8 +138,9 @@ def Fr (m0 : MachineData) (a : BitVec 64) : Prop :=
   ((rspOf m0).toNat - 56 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) ∨ Unm m0 a
 
 /-- The frame's region at a cut: its first, from 56 below the entry's RSP. -/
-theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 56 NoOut NoH c P g st)
+theorem frame_region {rel : Option (BitVec 64 → Prop)}
+    {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 56 NoOut NoH c P g st rel)
     (hc : c.rs[0]? = some (17, 64)) {b : BitVec 64} {sz : Nat} {d : MachineData}
     (hb : (c.envAt k g d).regions[0]? = some (b, sz)) {lo hi : Nat} (hhi : hi ≤ 56) {a : BitVec 64}
     (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
