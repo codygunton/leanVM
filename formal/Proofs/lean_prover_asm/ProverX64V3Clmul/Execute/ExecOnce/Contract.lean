@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.CallPost
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import Bridge.ProverAsm.Statement.Tables
@@ -380,7 +381,8 @@ theorem SegRunPre.segRoArea [Host] {K E rt S σ plan prog threads x es bl tb m}
   ⟨hm, hn, fun i hi' ↦ (hi i hi').1, fun i hi' ↦ (hi i hi').2.1⟩
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemRet`), the pool's writes
-besides, the pool's environment kept, the hole left alone (`HoleKept`); the returned blocks pairwise
+besides, the runtime as a call that dispatches leaves it (`CallPost`: a run may set the pool up, which
+creates threads), the pool's environment kept, the hole left alone (`HoleKept`); the returned blocks pairwise
 apart (producer: `SegRun.Top.Ret.disjoint`); the model `Loops` from `x`
 ends in `r`: `Ok(true)` with the objects holding `y` and the rows of the run with segments
 (`LoopsRows`), `Ok(false)` with the objects holding some state for the caller's drop, an error `e`
@@ -389,7 +391,7 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),
-    RtPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes m p) m m' ∧
+    CallPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes m p) m m' ∧
     m'.df = false ∧ HoleKept m m' ∧ E.Ok σ' m' threads ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
     LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb ++ tn) ∧

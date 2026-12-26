@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.PlaceValue.WalkSet
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.WriteSafe
+public import ProverX64V3Clmul.Runtime.Common
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!

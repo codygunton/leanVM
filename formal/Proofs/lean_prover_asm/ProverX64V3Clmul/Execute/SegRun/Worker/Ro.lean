@@ -136,7 +136,7 @@ theorem ro_area {r : Region} (hr : r ∈ walkConsts) :
         exact ⟨ha, fun i hi ↦ BytesAt.mapped hb (by rw [h16]; exact hi)⟩
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hfv
         rcases hfv with rfl | rfl
-        · exact ⟨hfa, fun i hi ↦ frob_mapped hfr (inRange_of_lt _ hi)⟩
+        · exact ⟨hfa, fun i hi ↦ frob_mapped hfr.1 (inRange_of_lt _ hi)⟩
         · exact ⟨hvo, fun i hi ↦ hvt.1.1 i hi⟩
     · unfold SegWalk.segPoolRegions at hs
       rcases List.mem_append.mp hs with hs' | hsc

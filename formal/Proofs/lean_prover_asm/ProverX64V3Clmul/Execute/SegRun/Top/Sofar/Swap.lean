@@ -14,7 +14,8 @@ The proof goes through the state at which `bl` is given back and nothing else ha
 (`freedOf`: the runtime owns `bl`'s bytes, `bl`'s blocks are not live). From there every block of
 `nb` is handed out of the runtime's memory, a kept one of `bl` too, so `Sofar.callT` applies. The
 runtime's own invariant is not known at that state; `Sofar` depends on the context's runtime by that
-invariant only, so the proof takes the runtime without one (`anyRt`) and puts the invariant back.
+invariant only, so the proof takes the runtime whose invariant allows that state (`looseRt`) and puts the
+runtime's own back.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -24,13 +25,19 @@ open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute.ExecOnce
 
 public section
 
-/-- A runtime with no invariant. -/
-@[expose] def anyRt : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
+/-- The runtime `rt` with a looser invariant: a state may own more than one that `rt` allows, with the same threads. -/
+@[expose] def looseRt (rt : Runtime) : Runtime where
+  budget := rt.budget
+  Inv τ d := ∃ σ, rt.Inv σ d ∧ (∀ p, σ.own p → τ.own p) ∧ SameThreads σ τ
+  inv_frame _ d d' := fun ⟨σ, h, ho, ht⟩ hs ↦ ⟨σ, rt.inv_frame σ d d' h fun p hp ↦ hs p (ho p hp), ho, ht⟩
+  inv_tls _ _ d := fun ⟨σ, h, _, ht⟩ ⟨σ', h', _, ht'⟩ ↦
+    have e := rt.inv_tls σ σ' d h h'
+    ⟨ht'.1.trans (e.1.trans ht.1.symm), ht'.2.trans (e.2.trans ht.2.symm)⟩
 
 /-- **The runtime's state with the blocks `bl` given back**: it owns their bytes, they are not
 live. -/
 @[expose] def freedOf (σ : RtState) (bl : List Region) : RtState :=
-  ⟨fun p ↦ σ.own p ∨ InRegions bl p, σ.live.filter fun b ↦ decide (b ∉ bl)⟩
+  { σ with own := fun p ↦ σ.own p ∨ InRegions bl p, live := σ.live.filter fun b ↦ decide (b ∉ bl) }
 
 theorem mem_freedOf {σ : RtState} {bl : List Region} {x : Region} :
     x ∈ (freedOf σ bl).live ↔ x ∈ σ.live ∧ x ∉ bl := by
@@ -60,10 +67,10 @@ theorem freedOf_apart {σ : RtState} {d : DataMem} {bl : List Region} (h : LiveA
 variable [Host] {c : Ctx} {σ σ' : RtState} {bl own nb : List Region}
   {tb tb' : Option GPowHdr} {d : DataMem}
 
-/-- **`Sofar` with the objects' blocks given back** (`freedOf`), but the runtime's invariant. -/
+/-- **`Sofar` with the objects' blocks given back** (`freedOf`), the runtime's invariant loosened (`looseRt`). -/
 theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hown : ∀ b ∈ own, b ∉ bl) :
-    Sofar { c with rt := anyRt } (Top.freedOf σ bl) own tb d := by
+    Sofar { c with rt := looseRt c.rt } (Top.freedOf σ bl) own tb d := by
   have hbL : ∀ b ∈ bl, b ∈ bl ++ own := fun b hb ↦ List.mem_append_left _ hb
   have hbl : ∀ b ∈ bl, b ∈ σ.live := fun b hb ↦ h.live_of_lv (hbL b hb)
   have hnw : ∀ b ∈ bl, NoWrap b.1 b.2 := fun b hb ↦ (h.apart.2.2 b (hbl b hb)).2.1
@@ -85,9 +92,10 @@ theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
       ho.elim ((h.got.1 l hl).2.2 i hi) fun ⟨b, hb, hin⟩ ↦
         h.got.2.1 b (hbl b hb) l hl i hi hin⟩,
       fun b hb ↦ h.got.2.1 b (mem_freedOf.mp hb).1, h.got.2.2⟩
-  refine ⟨trivial, hA, h.same, h.kept, fun p hp ↦ ?_, hgot, fun x ↦ ?_, fun b hb ↦ ?_,
+  have hinv : (looseRt c.rt).Inv (Top.freedOf σ bl) d := ⟨σ, h.inv, fun _ ho ↦ .inl ho, rfl, rfl⟩
+  refine ⟨hinv, hA, h.same, h.kept, fun p hp ↦ ?_, hgot, fun x ↦ ?_, fun b hb ↦ ?_,
     fun t ht ↦ ?_, h.hole, ?_, fun b hb ↦ h.stackLive b (mem_freedOf.mp hb).1,
-    ⟨h.rtPre.1, trivial, hA, fun p hp ho ↦ ho.elim (h.rtPre.2.2.2.1 p hp) (stk p hp), hgot,
+    ⟨h.rtPre.1, hinv, hA, fun p hp ho ↦ ho.elim (h.rtPre.2.2.2.1 p hp) (stk p hp), hgot,
       h.rtPre.2.2.2.2.2⟩,
     fun b hb ↦ h.fresh b (List.mem_append_right _ hb), h.objsOff,
     fun r hr x hx ↦ h.objsLive r hr x (mem_freedOf.mp hx).1,
@@ -178,7 +186,7 @@ theorem Sofar.swapT (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
     (hswap : LiveSwap σ σ' bl (nb ++ tableNew tb tb')) :
     Sofar c σ' (own ++ nb) tb' m'.dmem := by
   subst hd
-  obtain ⟨hsv, hinv, hla, hso, -, hgot⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso, -, hgot, -⟩ := hpost
   have hbl : ∀ b ∈ bl, b ∈ σ.live := fun b hb ↦ h.live_of_lv (List.mem_append_left _ hb)
   have hf := h.freedOf hL htb0 hown
   have hgift' : ∀ p, σ'.own p → (Top.freedOf σ bl).own p ∨ (m.dmem.get? p).isNone := fun p hp ↦
@@ -204,10 +212,10 @@ theorem Sofar.swapT (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
     · exact hf.apart.1 b hx 0 (hpos b hb) h1
     · exact isSome_isNone ((hf.apart.2.2 b hx).1 0 (hpos b hb)) h1
     · exact h1
-  have r : Sofar { c with rt := anyRt } σ' (own ++ nb) tb' m'.dmem := by
+  have r : Sofar { c with rt := looseRt c.rt } σ' (own ++ nb) tb' m'.dmem := by
     refine hf.callT (S' := S') (G := fun p ↦ Wable c own p ∨ TableMem tb' p) rfl hsc
       (fun _ h ↦ h) htb0 hstep htb' hEtab
-      ⟨hsv, trivial, hla, fun p hp ↦ hso p fun hR ↦ hp ?_, fun p hp ↦ ?_, hgot⟩ hgift' hhole
+      ⟨hsv, ⟨σ', hinv, fun _ ho ↦ ho, rfl, rfl⟩, hla, fun p hp ↦ hso p fun hR ↦ hp ?_, fun p hp ↦ ?_, hgot⟩ hgift' hhole
       (fun b hb hn ↦ ?_) (fun b hb ↦ ⟨hnot b (List.mem_append_left _ hb), fun hb' ↦ ?_⟩)
       (fun b hb ↦ hnot b (List.mem_append_right _ hb)) fun x ↦ ?_
     · rcases hR with hR | hR | hR | hR

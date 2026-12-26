@@ -109,7 +109,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hreads : ∀ q, c.E.reads (c.virt m'.dmem) q → c.E.reads (c.virt d) q)
     (hneeds : ∀ b, c.E.needs (c.virt m'.dmem) b → c.E.needs (c.virt d) b)
     (hWpR : ∀ q, RoByte c q → ¬ Wp q) (hdo' : DispOff c m'.dmem)
-    (hpost : RtPost c.rt S' σ σ' G m m')
+    (hpost : CallPost c.rt S' σ σ' G m m')
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hhole : HoleKept m m')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
     {nb : List Region} (hnbN : ∀ b ∈ nb, b ∉ σ.live ∧ b ∉ tableNew tb tb')
@@ -117,7 +117,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb') :
     Sofar c σ' (lv ++ nb) tb' m'.dmem := by
   subst hd
-  obtain ⟨hsv, hinv, hla, hso, -, hgot, -⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso, -, hgot⟩ := hpost
   have hk : Kept m.dmem m'.dmem := hsv.2
   obtain ⟨htb, hs0, -⟩ := h.table c.tb0 htb0
   -- a byte unmapped at the call was unmapped at the entry
@@ -348,7 +348,7 @@ theorem Sofar.callT (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hG : ∀ p, G p → Wable c lv p ∨ TableMem tb' p) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hstep : TableStep tb tb') (htb' : DlogTableAt σ' m'.dmem tb')
     (hEtab : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q)
-    (hpost : RtPost c.rt S' σ σ' G m m')
+    (hpost : CallPost c.rt S' σ σ' G m m')
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hhole : HoleKept m m')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
     {nb : List Region} (hnbN : ∀ b ∈ nb, b ∉ σ.live ∧ b ∉ tableNew tb tb')

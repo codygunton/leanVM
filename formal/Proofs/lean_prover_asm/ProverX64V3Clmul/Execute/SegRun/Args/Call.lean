@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Args.Walks
 public import ProverAsm.Runtime.WriteSafe
+public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Hints.Hole
 import Elf.X64.Sym.Cfg.RtPost
 

@@ -293,7 +293,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
   have hgift' : ∀ q, σ'.own q → σ.own q ∨ (M.dmem.get? q).isNone := fun q hq ↦
     (hgift q hq).imp_right (isNone_of_kept hE.k1)
   obtain ⟨⟨hinv', hla', hgot'⟩, -⟩ := hE.step
-  have hpostC : RtPost c.rt 0 σ σ' G M s4.data := by
+  have hpostC : CallPost c.rt 0 σ σ' G M s4.data := by
     refine ⟨⟨fun _ _ ↦ rfl, hk⟩, ?_, LiveApart.of_kept hla' hE.k3, hsoC,
       fun q hq ↦ (hgift' q hq).imp_right .inl, ?_⟩
     · refine c.rt.inv_frame σ' _ _ (by rw [← hrt]; exact hinv') fun q hq ↦ hE.s3 q fun hpb ↦ ?_

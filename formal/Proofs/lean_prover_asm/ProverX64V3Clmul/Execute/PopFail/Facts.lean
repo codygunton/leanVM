@@ -46,13 +46,13 @@ def NameP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Machine
     ∀ j < (g 24).toNat, RoByte σ0 S m0 (g 23 + BitVec.ofNat 64 j)
 
 /-- **After it**: the message, a `String` at frame offset `o`, its block `eb` handed out and live, the runtime at
-some `σ1`. -/
+some `σ1` with the entry's threads. -/
 def StrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (o : Nat)
     (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ ∃ σ1 eb cap ptr, RtIn rt σ0 m0 NoX σ1 d.dmem ∧
     WordAt d.dmem (fr m0 o) 8 cap ∧ WordAt d.dmem (fr m0 (o + 8)) 8 ptr ∧ cap < 2 ^ 63 ∧
     ((cap = 0 ∧ eb = []) ∨ (cap ≠ 0 ∧ eb = [(BitVec.ofNat 64 ptr, cap)])) ∧ LiveSwap σ0 σ1 [] eb ∧
-    HandedAll S σ0 σ1 m0 d eb
+    HandedAll S σ0 σ1 m0 d eb ∧ SameThreads σ0 σ1
 
 /-- The entry's facts, apart from the entry at the cursor. -/
 structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
@@ -230,7 +230,7 @@ theorem StrP.leaf (he : Entry rt S σ0 m0) (hF : fsz ≤ S)
     (hb : A.born = []) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hw : writesWithin Sy [(0, 0, fsz)] = true) (hl : limOk [] A [(0, 0, fsz)] = true)
     (hc : copied16 Sy.mem 0 36 120 = true) (g' : Nat → BitVec 64) : StrP rt S σ0 m0 36 g' st1.data := by
-  obtain ⟨hdf, hh, σ1, eb, cap, ptr, hrt, hcap, hptr, h63, heb, hls, hha⟩ := hA.p
+  obtain ⟨hdf, hh, σ1, eb, cap, ptr, hrt, hcap, hptr, h63, heb, hls, hha, hth⟩ := hA.p
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
   have hr0 := reg0 hA h0
@@ -238,7 +238,8 @@ theorem StrP.leaf (he : Entry rt S σ0 m0) (hF : fsz ≤ S)
     (lim_ok he.rt hF hA h0 hb (W := []) (fun _ h ↦ by cases h) hl h).1)), σ1, eb, cap, ptr,
     rtIn_leaf he.rt hF (fun _ h ↦ h) hA h0 hb (W := []) (fun _ h ↦ by cases h) hm hw hl hrt,
     copy_word hm hA.wf hr0 hr0 (by decide) (by decide) (fun i hi ↦ copied16_spec hc (by omega)) hcap,
-    copy_word hm hA.wf hr0 hr0 (by decide) (by decide) (fun i hi ↦ ?_) hptr, h63, heb, hls, fun b hb ↦ ?_⟩
+    copy_word hm hA.wf hr0 hr0 (by decide) (by decide) (fun i hi ↦ ?_) hptr, h63, heb, hls,
+    fun b hb ↦ ?_, hth⟩
   · have := copied16_spec hc (i := 8 + i) (by omega)
     rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
   · obtain ⟨h1, h2, h3⟩ := hha b hb
@@ -251,7 +252,7 @@ theorem fault_done (he : Entry rt S σ0 m0) (hF : fsz ≤ S) {o : Nat} (ho : o +
     (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : st1.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
     (hl : limOk [1] A [(1, 0, 72)] = true) (hok : faultOk A Sy o = true) : Done rt S σ0 m0 st1 := by
-  obtain ⟨hdf, hh, σ1, eb, cap, ptr, hrt, hcap, hptr, h63, heb, hls, hha⟩ := hA.p
+  obtain ⟨hdf, hh, σ1, eb, cap, ptr, hrt, hcap, hptr, h63, heb, hls, hha, hth⟩ := hA.p
   unfold faultOk at hok
   simp only [Bool.and_eq_true] at hok
   obtain ⟨⟨hex, htag⟩, hc⟩ := hok
@@ -289,7 +290,7 @@ theorem fault_done (he : Entry rt S σ0 m0) (hF : fsz ≤ S) {o : Nat} (ho : o +
     have := copied16_spec hc (i := 8 + i) (by omega)
     rwa [← Nat.add_assoc, ← Nat.add_assoc] at this) hptr
   refine .inl ⟨e1, e2, fun f hf ↦ ⟨⟨hm.df.trans hdf, σ1, eb, ⟨e3, hrt1.1.1, hrt1.1.2.1, e4.mono fun p h ↦ ?_,
-    fun p hp ↦ ?_, hrt1.1.2.2⟩, fun p ⟨r, hr, hp⟩ ho ↦ ?_, by rw [hf]; exact w0, ⟨cap, ptr, w8, h63, ?_, heb⟩, hls,
+    fun p hp ↦ ?_, hrt1.1.2.2, hth⟩, fun p ⟨r, hr, hp⟩ ho ↦ ?_, by rw [hf]; exact w0, ⟨cap, ptr, w8, h63, ?_, heb⟩, hls,
     fun b hb ↦ ?_⟩, hhk⟩⟩
   · exact h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left fun h ↦ h.elim id False.elim
   · exact (hrt1.2 p hp).imp_right fun h ↦ h.elim .inl fun h ↦ h.elim
@@ -346,7 +347,7 @@ theorem fmt_call (he : Entry rt S σ0 m0) (hS : Sr + fsz ≤ S) (hfmt : FormatIn
       · exact .inr (.inl (unm_of_kept hk1 h))
       · exact absurd hp (hno p h)
     refine ⟨hdf2, hh1.trans hhk, σ1, eb, cap, ptr.toNat, ⟨hpost.rtAt, hown⟩, w0, ?_,
-      h63, ?_, fun b ↦ ?_, fun b hb ↦ ?_⟩
+      h63, ?_, fun b ↦ ?_, fun b hb ↦ ?_, hpost.threads⟩
     · rw [← fr_add]
       exact w8
     · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]

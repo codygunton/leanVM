@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.WriteSafe
+public import ProverX64V3Clmul.Runtime.Common
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!

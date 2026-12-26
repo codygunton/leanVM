@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Runtime.WriteSafe
 public import ProverAsm.Runtime.Hole
+public import ProverX64V3Clmul.Runtime.Common
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
