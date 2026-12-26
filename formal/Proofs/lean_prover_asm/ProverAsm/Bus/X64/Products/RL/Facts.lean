@@ -151,7 +151,7 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 _ hin
   have hself : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
   have hsp := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
+  have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1.1 0 (by decide)
   rw [BitVec.add_zero] at hmap
   refine ⟨?_, fun hf => ?_, fun l hl i hi h => hreg.2.2 l hl i hi (by rw [h]; exact hself)⟩
   · rintro ((h | h | ⟨i, hi, h⟩) | ⟨r, hr, h⟩)

@@ -473,6 +473,22 @@ theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     exact hreg.cross' (List.mem_append_left _ hx) (List.mem_append_left _
       (List.mem_append_right _ (List.mem_singleton_self _)))
 
+/-- **The pool's threads write no table of `prove_balance`'s.** -/
+theorem pre_late (h : BalancePre rt S σ0 T pool wp cell sc a m0) {t : BitVec 64 × Nat}
+    (ht : t ∈ ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) {p : BitVec 64}
+    (hp : InRange t.1 t.2 p) : ¬(2 ≤ T ∧ LateMem σ0 T sc.tbs p) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  exact fun ⟨h2, hl⟩ => hreg.2.2.2 h2 p hl ⟨t, List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ ht))), hp⟩
+
+/-- **The pool's threads do not write the round constants.** -/
+theorem pre_late_rc (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64}
+    (hp : InRange ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize p) :
+    ¬(2 ≤ T ∧ LateMem σ0 T sc.tbs p) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  exact fun ⟨h2, hl⟩ => hreg.2.2.2 h2 p hl ⟨_, List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ List.mem_cons_self)), hp⟩
+
 /-- **`stack_offsets`' pools are at multiples of 8.** -/
 theorem pre_poolAlign (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0 := by

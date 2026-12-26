@@ -41,6 +41,8 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     BytesAt m0.dmem nibAt reduceNibbles ∧ Mapped m0.dmem nibAt 16 ∧ NoWrap nibAt 16 ∧ nibAt.toNat % 16 = 0 ∧
       Apart nibAt 16 (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧ Apart nibAt 16 (reg m0 .rdi) 120 ∧
       ∀ i < 16, ¬Out σ0 S pool wp T sc a m0 (nibAt + BitVec.ofNat 64 i) := by
+  have hlate : ∀ i < 16, ¬(2 ≤ T ∧ LateMem σ0 T sc.tbs (nibAt + BitVec.ofNat 64 i)) := fun i hi =>
+    pre_late h (t := (nibAt, 16)) nib_region (inRange_off hi)
   obtain ⟨-, -, hrt, -, -, h72, -, -, -, -, -, -, -, -, hrod, -, hreg, hscp, -, -, hsafe, -⟩ := h
   obtain ⟨⟨hby, hal⟩, hmap, hnw, hstk⟩ := hrod.1 _ nib_mem
   change BytesAt m0.dmem nibAt reduceNibbles at hby
@@ -85,7 +87,8 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   have hown : ∀ i < 16, ¬σ0.own (nibAt + BitVec.ofNat 64 i) ∧ ¬PoolMem pool wp T m0.dmem (nibAt + BitVec.ofNat 64 i) :=
     fun i hi => (hsafe _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ nib_region)))).2 i hi
   refine ⟨hby, hmap, hnw, by rw [show tableAlign ".LCPI332_6" = 16 by decide] at hal; exact hal,
-    ?_, Or.comm.mp hR, fun i hi => not_out_of (hown i hi).1 (fun hsc => ?_) (hown i hi).2 (fun ⟨x, hx, hr⟩ => ?_)
+    ?_, Or.comm.mp hR, fun i hi => not_out_of (hown i hi).1 (fun hsc => ?_)
+      (not_or.mpr ⟨(hown i hi).2, hlate i hi⟩) (fun ⟨x, hx, hr⟩ => ?_)
       (hoff i hi) (hmap i hi)⟩
   · unfold Apart
     rw [hlf]

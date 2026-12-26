@@ -586,7 +586,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
   obtain ⟨σ, hrt, hlive, hpool, -, ⟨pv, hP, hprov, -⟩, hpt⟩ := hp.rt
   /- `IN_TASK`'s byte: `0`, as at the entry -/
   have htask : m0.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = st'.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
-    have h0 := WordAt.get? (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2) (i := 0) (by decide)
+    have h0 := WordAt.get? (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 (i := 0) (by decide)
     have h24 : env.regions[24]? = some (g taskG, 1) := by
       show (RET.f3.regions g)[24]? = _
       unfold RET.f3; exact cut3_task g

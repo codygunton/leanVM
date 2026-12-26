@@ -201,7 +201,7 @@ theorem task_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     ¬Heapy σ0 m0 T sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
     (List.mem_append_right _ (List.mem_singleton_self _))
-  have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
+  have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1.1 0 (by decide)
   rw [BitVec.add_zero] at hmap
   rintro (h | h | ⟨r, hr, hx⟩ | h)
   · exact hreg.2.1 0 Nat.one_pos (by rw [off, BitVec.add_zero]; exact h)

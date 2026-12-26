@@ -108,10 +108,11 @@ theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
   exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg.1.regions⟩
 
 /-- **An input's byte**: apart from the stack arguments, the result and the `ProverState`'s regions, none of the
-runtime's, the scratches' or the pool's, off the stack, data memory. -/
+runtime's, the scratches', the pool's or its threads', off the stack, data memory. -/
 theorem pre_input (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬InRegions (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p ∧
-      ¬σ0.own p ∧ ¬InRegions (sc.regions T) p ∧ ¬PoolMem pool wp T m0.dmem p ∧ ¬scratchRet m0 S p ∧
+      ¬σ0.own p ∧ ¬InRegions (sc.regions T) p ∧
+      ¬(PoolMem pool wp T m0.dmem p ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs p) ∧ ¬scratchRet m0 S p ∧
       (m0.dmem.get? p).isSome := by
   obtain ⟨hreg, hrest⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   exact ⟨fun ⟨r, hr, hq⟩ => hreg ⟨r, List.mem_append_left _ hr, hq⟩, hrest⟩
@@ -263,10 +264,12 @@ theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : 
     have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
     exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
 
-/-- **A byte is not outer memory** when it is none of the runtime's, of the scratches', of the pool's, of the
+/-- **A byte is not outer memory** when it is none of the runtime's, of the scratches', of the pool's or its
+threads', of the
 `ProverState`'s, off the stack and data memory at the entry. -/
 theorem not_out_of {p : BitVec 64} (hown : ¬σ0.own p) (hsc : ¬InRegions (sc.regions T) p)
-    (hpool : ¬PoolMem pool wp T m0.dmem p) (hps : ¬InRegions (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p)
+    (hpool : ¬(PoolMem pool wp T m0.dmem p ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs p))
+    (hps : ¬InRegions (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p)
     (hret : ¬scratchRet m0 S p) (hmap : (m0.dmem.get? p).isSome) :
     ¬Out σ0 S pool wp T sc a m0 p := by
   have hS : ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n p := fun n hn hi =>

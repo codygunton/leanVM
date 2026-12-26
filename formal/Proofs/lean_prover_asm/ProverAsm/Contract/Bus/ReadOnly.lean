@@ -46,21 +46,20 @@ theorem regionsApart_of_apart {A B : List (BitVec 64 × Nat)} (hA : ∀ r ∈ A,
   rw [NativeRustcX64.Sym.inRange_iff (hB b hb)] at hpb
   omega
 
-omit [Kraken.Labels] in
 /-- **A read-only region holds no byte that the call writes.** -/
 theorem ro_not_written {rw ro : List (BitVec 64 × Nat)} (hst : StackOk m S)
     (hsafe : RodataSafe σ pool wp T m.dmem ro) (hoff : ∀ t ∈ ro, OffStack m S t.1 t.2) (hrw : RegionsApart ro rw)
-    (hsc : RegionsApart (sc.regions T) ro) {p : BitVec 64} (hp : InRegions ro p) :
+    (hsc : RegionsApart (sc.regions T) ro) (hlate : LateApart σ T sc.tbs ro) {p : BitVec 64} (hp : InRegions ro p) :
     ¬ CallWrites S σ pool wp T sc rw m p := by
   obtain ⟨t, ht, hin⟩ := id hp
   obtain ⟨i, hi, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
   have h1 := (hsafe t ht).1 i hi
   have h2 := (hsafe t ht).2 i hi
   rw [← e] at h1 h2
-  exact not_or.mpr ⟨not_dispatchMem (Fragment.not_scratchRet_of_offStack hst (hoff t ht) hin) h1 h2.1 h2.2
+  exact not_or.mpr ⟨not_dispatchMem (Fragment.not_scratchRet_of_offStack hst (hoff t ht) hin) h1 h2.1
+    (not_or.mpr ⟨h2.2, fun ⟨hT, hl⟩ ↦ hlate hT p hl hp⟩)
     fun h ↦ hsc p h hp, hrw p hp⟩
 
-omit [Kraken.Labels] in
 /-- **The read-only regions are unchanged** in any memory that differs from the entry's only in what the call may
 write. -/
 theorem ro_unchanged {rw ro : List (BitVec 64 × Nat)}
@@ -78,13 +77,15 @@ theorem rodata_not_written {rw : List (BitVec 64 × Nat)} {ts : List (Label × L
     (hreg : RegionsRo σ m S rw (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions vs))
     (hsc : ScratchPre T sc (rw ++ (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions vs) ++ tableRegions ts)) :
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions vs) ++ tableRegions ts))
+    (hlate : LateApart σ T sc.tbs (tableRegions ts ++ (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions vs))) :
     ∀ p, InRegions (tableRegions ts ++ (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions vs)) p →
       ¬ CallWrites S σ pool wp T sc rw m p := by
   have hap := regionsApart_of_apart (fun t ht ↦ (hreg.2.1 t ht).1.1) (fun r hr ↦ (hreg.1.1 r hr).1.1) hreg.2.2
   refine fun p hp ↦ ro_not_written hst (fun t ht ↦ hsafe t ?_) (fun t ht ↦ ?_) (fun q ⟨t, ht, hq⟩ ↦ ?_)
-    (fun q hq ⟨t, ht, hq'⟩ ↦ hsc q hq ⟨t, ?_, hq'⟩) hp
+    (fun q hq ⟨t, ht, hq'⟩ ↦ hsc q hq ⟨t, ?_, hq'⟩) hlate hp
   · rcases List.mem_append.mp ht with ht | ht
     · exact List.mem_append_left _ (List.mem_append_left _ ht)
     · rcases List.mem_append.mp ht with ht | ht
@@ -124,8 +125,8 @@ abbrev productsRo : List (BitVec 64 × Nat) :=
 /-- **No byte of `prove_products_with`'s read-only regions is written during the call.** -/
 theorem products_ro_not_written {a : ProductsArgs} (h : ProductsPre rt S σ T pool wp cell sc a m) :
     ∀ p, InRegions productsRo p → ¬ CallWrites S σ pool wp T sc (productsRw a sc m) m p := by
-  obtain ⟨-, -, hrt, -, -, -, -, -, -, hrod, -, -, hsafe, hreg, hsc, -⟩ := h
-  exact rodata_not_written hrt.1 hrod hsafe hreg hsc
+  obtain ⟨-, -, hrt, -, -, -, -, -, -, hrod, -, -, hsafe, hreg, hsc, -, -, -, -, -, hlate⟩ := h
+  exact rodata_not_written hrt.1 hrod hsafe hreg hsc hlate
 
 /-- `prove_products_with`'s read-only regions hold the entry's bytes at the return. -/
 theorem products_ro_kept {a : ProductsArgs} (h : ProductsPre rt S σ T pool wp cell sc a m)
@@ -149,8 +150,8 @@ abbrev tableRo : List (BitVec 64 × Nat) :=
 /-- **No byte of `table_sumcheck::prove`'s read-only regions is written during the call.** -/
 theorem table_ro_not_written {a : TableArgs} (h : TablePre rt S σ T pool wp cell sc a m) :
     ∀ p, InRegions tableRo p → ¬ CallWrites S σ pool wp T sc (tableRw a sc m) m p := by
-  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, hrod, -, -, hsafe, hreg, hsc, -⟩ := h
-  exact rodata_not_written hrt.1 hrod hsafe hreg hsc
+  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, hrod, -, -, hsafe, hreg, hsc, -, -, -, -, -, hlate⟩ := h
+  exact rodata_not_written hrt.1 hrod hsafe hreg hsc hlate
 
 /-- `table_sumcheck::prove`'s read-only regions hold the entry's bytes at the return. -/
 theorem table_ro_kept {a : TableArgs} (h : TablePre rt S σ T pool wp cell sc a m)
@@ -176,17 +177,19 @@ abbrev balanceRo : List (BitVec 64 × Nat) :=
 /-- **No byte of `prove_balance`'s read-only regions is written during the call.** -/
 theorem balance_ro_not_written {a : BalanceArgs} (h : BalancePre rt S σ T pool wp cell sc a m) :
     ∀ p, InRegions balanceRo p → ¬ CallWrites S σ pool wp T sc (balanceRw a sc m) m p := by
-  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -, hvr, hvs, hvc⟩, hsc, -, -, hsafe, -⟩ := h
+  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -, ⟨hvr, hvs, hvc⟩, hlate⟩, hsc, -, -, hsafe, -⟩ := h
   intro p ⟨t, ht, hin⟩
   rcases List.mem_append.mp ht with ht | ht
   swap
   · exact ro_not_written hrt.1 hvs (fun t ht ↦ (hvr.2.1 t ht).1)
-      (regionsApart_of_apart (fun t ht ↦ (hvr.2.1 t ht).1.1) (fun r hr ↦ (hvr.1.1 r hr).1.1) hvr.2.2) hvc ⟨t, ht, hin⟩
+      (regionsApart_of_apart (fun t ht ↦ (hvr.2.1 t ht).1.1) (fun r hr ↦ (hvr.1.1 r hr).1.1) hvr.2.2) hvc
+      (fun hT p hl ⟨t, ht, hq⟩ ↦ hlate hT p hl ⟨t, List.mem_append_right _ ht, hq⟩) ⟨t, ht, hin⟩
   have hp : InRegions (tableRegions balanceRodata ++ [jumpTableRegion pushTermsJT pushTermsArms] ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) p := ⟨t, ht, hin⟩
   refine ro_not_written hrt.1 (fun t ht ↦ hsafe t ?_) (fun t ht ↦ (hreg.2.1 t ht).1)
     (regionsApart_of_apart (fun t ht ↦ (hreg.2.1 t ht).1.1) (fun r hr ↦ (hreg.1.1 r hr).1.1) hreg.2.2)
-    (fun q hq ⟨t, ht, hq'⟩ ↦ hsc q hq ⟨t, ?_, hq'⟩) hp
+    (fun q hq ⟨t, ht, hq'⟩ ↦ hsc q hq ⟨t, ?_, hq'⟩)
+    (fun hT p hl ⟨t, ht, hq⟩ ↦ hlate hT p hl ⟨t, List.mem_append_left _ ht, hq⟩) hp
   · rcases List.mem_append.mp ht with ht | ht
     · rcases List.mem_append.mp ht with ht | ht
       · rcases List.mem_append.mp ht with ht | ht

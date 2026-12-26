@@ -836,7 +836,8 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
-       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
+       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩,
+    fun h ↦ absurd h (by decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -913,7 +914,8 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     sharedApartE 0 sT rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]
-       exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩⟩
+       exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩,
+    fun h ↦ absurd h (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt
   · exact oneRowAt 1 (by decide) (holdE 60 (by decide)) (holdE 70 (by decide))
@@ -1190,7 +1192,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_balance,
     ⟨regionsRoE _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), by decide +kernel,
-      balance_vts⟩,
+      balance_vts, fun h ↦ absurd h (by decide)⟩,
     scratchPreE _ (by decide),
     sharedApartRegionsE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
@@ -1228,8 +1230,8 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     have hm : e ∈ entsE := List.mem_append_right _ (List.mem_append_right _ he)
     refine ⟨regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩, fun h ↦ h, ?_, ?_, ?_, ?_⟩
     · exact regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩
-    · exact fun h ↦ regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) poolLay (by decide) q ⟨_, hr, hq⟩
-        (poolMemE_in h)
+    · exact not_or.mpr ⟨fun h ↦ regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) poolLay (by decide) q ⟨_, hr, hq⟩
+        (poolMemE_in h), fun h ↦ absurd h.1 (by decide)⟩
     · exact fun h ↦ regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) [(rspOf sB - BitVec.ofNat 64 0, 0 + 8)]
         (by decide) q ⟨_, hr, hq⟩ ⟨_, List.mem_singleton_self _, h⟩
     · exact mapped_inRange (mapped_of (holdM e hm) e.2.1 (entsE_len e hm).ge) hq

@@ -171,7 +171,7 @@ theorem rc_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))).2 i hi').2
   rw [← hm0]
   refine byte_kept h hS hA hrs hl hd (fun ⟨x, hx, hq⟩ => hapx x ?_ hq) (hown i hi') hret
-    (not_out_of (hown i hi') hsc hpool (fun ⟨x, hx, hq⟩ => hapx x
+    (not_out_of (hown i hi') hsc (not_or.mpr ⟨hpool, pre_late_rc h hin⟩) (fun ⟨x, hx, hq⟩ => hapx x
       (List.mem_append_right _ (List.mem_cons_of_mem _ hx)) hq) hret hmap) hmap
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl

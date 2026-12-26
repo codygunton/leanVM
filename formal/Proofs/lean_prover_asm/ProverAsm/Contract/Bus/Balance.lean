@@ -207,7 +207,8 @@ framework's five columns, and the table blocks the verifier's on them (`LayoutBu
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
 constants in place (`RodataPre`), `push_terms`' jump table among them (`RelJtAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants, the jump table and the `tls_index` none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`), which no code writes during the call (`VtsKept`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
+`fillEqVtables`), which no code writes during the call (`VtsKept`),
+nor the pool's threads, nor any other data the call only reads (`LateApart`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs); the thread's `tls_index` of `IN_TASK` (`inTaskTlsIndexLabel`, offset
 `0`, local-dynamic) and its `IN_TASK` at `sc.tbs 0` plus `inTaskDtpoffLabel` clear, which `prove_products_with` and
 `mle_eval_par` reach through `__tls_get_addr` (producer: `prove_execution`'s entry, OPEN). The regions, the
 stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and
@@ -220,7 +221,7 @@ that they are pairwise apart (`pools_pairwise_apart`), as its contract takes the
 scratches; the pool's memory and the statics a dispatch keeps apart from the regions, `IN_TASK`'s byte and the stack arguments
 (`SharedApart`). The
 inputs are a byte predicate, which `SharedApart`'s list of regions cannot take: they are apart from the pool's
-memory by their own clause (`¬ PoolMem`). -/
+memory and from what its threads write by their own clause (`¬ (PoolMem ∨ LateMem)`). -/
 def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
@@ -241,7 +242,11 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
           ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
       (∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0) ∧
       VtsKept σ S pool wp T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++
-        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m) ∧
+        [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m ∧
+      LateApart σ T sc.tbs (ProverAsm.Statement.tableRegions balanceRodata ++
+        [jumpTableRegion pushTermsJT pushTermsArms] ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ balanceVts)) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       [jumpTableRegion pushTermsJT pushTermsArms] ++ ts) ∧
@@ -255,7 +260,7 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
     ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs ++ ts) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
-      ¬ PoolMem pool wp T m.dmem p ∧ ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
+      ¬ (PoolMem pool wp T m.dmem p ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p) ∧ ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
 specification's leaves, to the `BusProof` the result holds (its moves are `busFast`'s,

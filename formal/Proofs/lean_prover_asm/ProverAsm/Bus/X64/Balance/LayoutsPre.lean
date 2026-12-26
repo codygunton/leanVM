@@ -366,7 +366,9 @@ theorem table_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) {t : Label �
   have hap : ∀ x ∈ preRs m0 a, ¬InRange x.1 x.2 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     fun x hx hq => not_inRange_of_apart (tables_apart h (List.mem_append_left _ hx) hy)
       ((pre_regs h).entry (List.mem_append_left _ (List.mem_append_left _ hx))).1.1 hoff.1 hin hq
-  exact ⟨hmap, hown i hi, hret, hap, not_out_of (hown i hi) hsc hpool (fun ⟨x, hx, hq⟩ =>
+  have hlate := pre_late h hy hin
+  exact ⟨hmap, hown i hi, hret, hap, not_out_of (hown i hi) hsc
+    (not_or.mpr ⟨hpool, hlate⟩) (fun ⟨x, hx, hq⟩ =>
     hap x (List.mem_append_right _ (List.mem_cons_of_mem _ hx)) hq) hret hmap⟩
 
 end

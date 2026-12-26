@@ -166,7 +166,8 @@ theorem rc_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
   refine not_out_of hown.1 (fun hsc => hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ List.mem_cons_self)),
       inRange_off hi⟩)
-    hown.2 (fun ⟨x, hx, hq⟩ => ProverAsm.Runtime.Fragment.not_apart (hPnw x hx) hnw hq (inRange_off hi) (hP x hx))
+    (not_or.mpr ⟨hown.2, pre_late_rc h (inRange_off hi)⟩)
+    (fun ⟨x, hx, hq⟩ => ProverAsm.Runtime.Fragment.not_apart (hPnw x hx) hnw hq (inRange_off hi) (hP x hx))
     (fun hs => ?_) hmap
   dsimp only at hnw hstk hi
   unfold scratchRet at hs

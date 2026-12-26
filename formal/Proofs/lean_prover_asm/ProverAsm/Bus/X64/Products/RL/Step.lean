@@ -1027,7 +1027,7 @@ theorem Std.notRt (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
       obtain rfl : i = 0 := by omega
-      have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
+      have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1.1 0 (by decide)
       rw [BitVec.add_zero] at hmap
       rw [BitVec.add_zero, h41]
       exact hmap
