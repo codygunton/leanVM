@@ -21,7 +21,7 @@ public import ProverAsm.Layout.X64.Build.S3Keep
 
 `early_of`: `Early` (from the fragment's start to S4's start `c4`, or a stop) from
 
-- **S1 and D1** (`early_c339`, proved);
+- **S1 and D1** (`early_c339`, proved but for `drain`'s call, `SegD1`, a hypothesis);
 - **S2's allocations** (`toC829`, proved): `q` (`c339_step`, `c534_step`), the output and input words' buffers
   (`c574_run`), to `c829`;
 - **the placements' scan** (`scan_run` with its walk checks `scanWalks`, proved): from `c829P` (`c829` with ghost 41
@@ -119,25 +119,24 @@ def SegS2b (k S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : 
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c1038
         (PA R (X1038 σs T sc m0 a) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st
 
-/-- **The segments before S4** (`Early`), from S2 past the scan (`SegS2b`), D2 (`SegD2`) and D3 (`SegD3`), at the
-runtime D1's dispatch leaves; the runtime's contracts at `Sj` (`malloc`, `__tls_get_addr`, the futex wake, `drain`),
-`g_powers`' trampoline's (`GPowersJobSpec`), `do_reserve_and_handle`'s for the placements' pairs and
-`block_lanes_into`'s with `Sb + 8 ≤ S` bytes of stack. -/
+/-- **The segments before S4** (`Early`), from D1's `drain` call (`SegD1`) and, at the runtime D1's dispatch leaves, S2
+past the scan (`SegS2b`), D2 (`SegD2`) and D3 (`SegD3`); the runtime's contracts at `Sj` (`malloc`, `__tls_get_addr`,
+the futex wake), `do_reserve_and_handle`'s for the placements' pairs and `block_lanes_into`'s with `Sb + 8 ≤ S` bytes of stack. -/
 theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {off : Nat} (hoff : sc.off = off) (hC : Contracts rt Sj tb cell off) (hSj : Sj + drainFrame + 8 ≤ S)
-    (hgj : GPowersJobSpec rt Sj off cell) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sj)
+    (hD1 : SegD1 k rt S σs T pool wp cell tb sc m0) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sj)
     (hS2b : SegS2b k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))
     (hD2 : SegD2 k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))
     (hD3 : SegD3 k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))
     {Sb : Nat} (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb) :
     Early k rt S σs T pool wp cell tb sc a m0 := by
   subst hoff
-  obtain ⟨-, -, -, -, hmal, -, -, -, -, hwake, htls, hplt, -, -, -, -, hdr, -⟩ := hC
+  obtain ⟨-, -, -, -, hmal, -, -, -, -, hwake, htls, hplt, -, -, -, -, -, -⟩ := hC
   have hS8 : 8 ≤ S := by unfold drainFrame at hSj; omega
   have hSr : Sj + 8 ≤ S := by unfold drainFrame at hSj; omega
   have hcg : CellsGot T sc.tbs sc.off := h.2.2.2.2.1.2
   have hRO := runD_ok h hS8 (fun _ h => absurd h List.not_mem_nil) hcg
-  refine (early_c339 hp h hSr hmal htls hplt hSr hwake hSj hdr.1 hgj).bind fun s1 h1 => ?_
+  refine (early_c339 hp h hSr hmal htls hplt hSr hwake hD1).bind fun s1 h1 => ?_
   rcases h1 with ⟨_, hA1⟩ | hs
   · refine (toScanEnd hp h hS8 hSr hmal hres hRO hA1).bind fun s2 h2 => (hS2b s2 h2).bind fun s3 h3 => ?_
     rcases h3 with ⟨_, hA3⟩ | hs

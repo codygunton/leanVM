@@ -15,7 +15,7 @@ from (`P339`), or a stop, for any number of threads:
 - `wake_run`: the wake loop from worker `t + 1`'s head with the bound `n ≤ t` (`PWn`) to `drain`'s call, by
   `T - n`;
 - `toC339`: D1, `IN_TASK` set (`cT_step`), then (`cD_step`) the inline path (`inline_run`, `c339_inline`) or, with two
-  threads or more, the pool path (`cPH_pool`): the publication (`cPQ_step`), the wake loop, `drain` (`cS_step`) and the
+  threads or more, the pool path (`cPH_pool`): the publication (`cPQ_step`), the wake loop, `drain` (`SegD1`) and the
   join (`cJ_step`), to `c339` (`c339_join`);
 - `early_c339`: both, from the start.
 -/
@@ -32,7 +32,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr Sw Sj : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr Sw : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **S1**: from the fragment's start, `malloc` and `__tls_get_addr` (with `Sr + 8 ≤ S` bytes of stack) to `cT`,
@@ -89,11 +89,10 @@ theorem wake_run [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
     · exact .done _ hs
 
 /-- **D1**: from `cT` to `split_stack`'s start (`c339`) with the facts S2 starts from (`P339`), or a stop, for any
-number of threads; the futex wake with `Sw + 8 ≤ S` bytes of stack, `drain` and `g_powers`' trampoline with `Sj` below
-`drain`'s frame. -/
+number of threads; the futex wake with `Sw + 8 ≤ S` bytes of stack, `drain`'s call as `SegD1`. -/
 theorem toC339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw) (hSj : Sj + drainFrame + 8 ≤ S)
-    (hd : DrainSpecRaceFree rt Sj cell sc.off) (hgj : GPowersJobSpec rt Sj sc.off cell)
+    (hS8 : 8 ≤ S) (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw)
+    (hD1 : SegD1 k rt S σs T pool wp cell tb sc m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cT
       (PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
@@ -116,7 +115,7 @@ theorem toC339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
         (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
           (P339 rt σs T pool wp cell sc k tb m0) g st2) ∨
         AtStop st2) s := fun s ⟨g, hA⟩ =>
-    (cS_step hp h hS8 hSj hd hgj hA).bind fun s1 h1 =>
+    (hD1 hT _ _ hA).bind fun s1 h1 =>
       h1.elim (fun ⟨_, hA1⟩ => (cJ_step hp h hS8 hA1).mono fun _ ⟨_, hA⟩ => .inl (c339_join h hA))
         fun hs => .done _ (.inr hs)
   obtain ⟨g3, hA3⟩ := cPH_pool h hS8 hT hA2
@@ -131,14 +130,13 @@ theorem toC339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
 theorem early_c339 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hSw : Sw + 8 ≤ S) (hwake : FutexWakeSpec Sw)
-    (hSj : Sj + drainFrame + 8 ≤ S) (hd : DrainSpecRaceFree rt Sj cell sc.off)
-    (hgj : GPowersJobSpec rt Sj sc.off cell) :
+    (hD1 : SegD1 k rt S σs T pool wp cell tb sc m0) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
         (P339 rt σs T pool wp cell sc k tb m0) g st2) ∨
       AtStop st2) ⟨m0, Host.addrOf (k + 118)⟩ :=
   (toCT hp h hSr hmal htls hplt).bind fun _ h1 =>
-    h1.elim (fun ⟨_, hA⟩ => toC339 hp h (by omega) hSw hwake hSj hd hgj hA) fun hs => .done _ (.inr hs)
+    h1.elim (fun ⟨_, hA⟩ => toC339 hp h (by omega) hSw hwake hD1 hA) fun hs => .done _ (.inr hs)
 
 end
 
