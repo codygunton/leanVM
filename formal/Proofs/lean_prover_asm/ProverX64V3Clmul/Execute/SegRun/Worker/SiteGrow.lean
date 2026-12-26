@@ -69,7 +69,7 @@ theorem rowCallees_of_contracts {ku kx kg kf : Nat}
   fixup := fixupGrowOne_of_contracts hpx hpf hc hS
   chunks := drowVecGrowOne_of_contracts hpg hpf hc hS
   malloc := by
-    obtain ⟨-, -, -, -, hmal, -⟩ := hc
+    obtain ⟨-, -, -, -, -, -, hmal, -⟩ := hc
     exact hmal.up (by omega)
 
 end

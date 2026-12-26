@@ -42,7 +42,7 @@ def Iter1 [Host] (c : Ctx) (it : BitVec 64) (s : WalkState GPow)
     (g 61).toNat / 2 ^ 32 = t.2.1.fp ∧ (g 62).toNat % 2 ^ 32 = t.2.1.nextFree ∧
     (g 64).toNat = t.2.1.streams.size ∧ 0 < t.2.1.streams.size ∧
     ∃ σ bl tb, At2 c.k c.m0 frameSize (Out c) NoH w2n (fun g m ↦ BaseG c it g ∧ m.df = false ∧
-      Sofar c σ bl tb m.dmem ∧ TableOff c tb m.dmem ∧
+      Sofar c σ bl tb m.dmem ∧
       SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads t
         (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1 ++
           walkEmits c.plan c.prog (.at y.2.1.pc mk 1) y.2.2 y.1 y.2.1) bl tb (c.virt m.dmem)) g st
@@ -69,7 +69,7 @@ theorem w2_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ bl eb tb, Ret c σ bl eb tb st') ∨
       Iter1 c it s es' st') st := by
   obtain ⟨mk, e, sm, g, d, hmk, hsm, -, hpr, hsz, hMk, hA⟩ := hR
-  obtain ⟨hg, m1, σ', nb, tb', -, hW, hT⟩ := hA.p
+  obtain ⟨hg, m1, σ', nb, tb', -, hW⟩ := hA.p
   have hso : Sofar c σ' nb tb' st.data.dmem := hW.back.after
   have hb : Base c 98 σ' nb tb' st := base_of_at2 hA (C := w2) rfl hL hW.df hso
   have hs := sc_headSlots hA (C := w2) rfl hg
@@ -176,12 +176,12 @@ theorem w2_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
       obtain ⟨hA1, -⟩ := sc_next hL hg (B := w2n) rfl hA hm1 (σs := []) (lim := limN)
         (fun q hq ↦ absurd hq List.not_mem_nil) ged gcv hpc1
         (P' := fun g m ↦ BaseG c it g ∧ m.df = false ∧ Sofar c σ' nb tb' m.dmem ∧
-          TableOff c tb' m.dmem ∧ SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads t
+          SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads t
             (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1 ++
               walkEmits c.plan c.prog (.at y.2.1.pc mk 1) y.2.2 y.1 y.2.1) nb tb'
             (c.virt m.dmem))
         ⟨hg.of_gOf (fun q hq ↦ absurd hq List.not_mem_nil) fun _ ↦ rfl, hm1.df.trans hW.df,
-          hl.sofar, hT.leaf (own := []) (by rw [List.append_nil]; exact hso) hl.out,
+          hl.sofar,
           hpre.onStack hL hso hl.sofar hl.kept hl.out⟩
       exact .done _ (.inr ⟨y, t, mk, e, sm, _, hwk1, hmk, hsm,
         ProverAsm.Model.Segments.walk_entries c.plan (.at y.2.1.pc mk 1) y.2.2 y.1 y.2.1 hw,

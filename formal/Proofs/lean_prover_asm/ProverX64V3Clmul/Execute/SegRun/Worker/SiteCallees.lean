@@ -47,7 +47,7 @@ theorem execErrorNew_of_contracts {k : Nat}
     (hp : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code k) (hf : ProverAsm.Runtime.X64.Fmt.FmtPlaced)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 544 ≤ S) (hS' : 560 ≤ S) : ExecErrorNewSpec rt S := by
   have hfmt := errNewFormat_of_contracts hf hc hS hS'
-  obtain ⟨hcpy, -, -, -, hmal, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, hmal, -⟩ := hc
   have h := ProverX64V3Clmul.Execute.ErrNew.execErrorNew_spec hp (S' := S - 144)
     (hmal.up (by omega)) (hcpy.up (by omega)) hfmt
   rwa [Nat.sub_add_cancel (by omega)] at h
@@ -55,7 +55,7 @@ theorem execErrorNew_of_contracts {k : Nat}
 /-- **`SegWalkCallees.errNewMalloc` and `errNewMemcpy`** at `S - 144`. -/
 theorem errNew_fields_of_contracts (hc : Contracts rt S0 tb cell off) (hS : S0 + 144 ≤ S) :
     MallocSpec rt (S - 144) ∧ MemcpySpec (S - 144) := by
-  obtain ⟨hcpy, -, -, -, hmal, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, hmal, -⟩ := hc
   exact ⟨hmal.up (by omega), hcpy.up (by omega)⟩
 
 /-- **`{closure#20}` (`KeccakFaultSpec rt S`)** from `ExecError::new`'s at `S - 80`. -/
@@ -69,7 +69,7 @@ theorem keccakFault_of_errNew {k : Nat} (hp : Placed ProverX64V3Clmul.Execute.Me
 theorem placeValue_of_contracts {k : Nat}
     (hp : Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k) (hc : Contracts rt S0 tb cell off)
     (hS : S0 + 192 ≤ S) : PlaceValueSpec rt S := by
-  obtain ⟨hcpy, -, -, -, hmal, -, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, hmal, -, -, -, hfree, -⟩ := hc
   have h := ProverX64V3Clmul.Execute.PlaceValue.placeValue_spec hp (S := S - 192)
     (hmal.up (by omega)) (hcpy.up (by omega)) (hfree.up (by omega))
   have e : S - 192 + ProverX64V3Clmul.Execute.PlaceValue.fsz = S := by
@@ -82,7 +82,7 @@ theorem placeValue_of_contracts {k : Nat}
 theorem rowSetDrop_of_contracts {k : Nat} (hp : Placed ProverX64V3Clmul.DropGlue.RowSet.rsCode k)
     (hdk : DfKept) (hc : Contracts rt S0 tb cell off) (hS : S0 + 48 ≤ S) :
     ProverX64V3Clmul.Execute.WalkMem.Glue.RowSetDropSpecH rt S := by
-  obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩ := hc
   exact ProverX64V3Clmul.DropGlue.RowSet.rowSetDropH_spec hp hdk hfree hS
 
 /-- **`drop_glue::<Out>`** (`OutDropSpec`, the worker's `Callees.drop` and the merge's) at the worker's kit, for
@@ -93,12 +93,12 @@ theorem outDrop_of_contracts {k ks kr : Nat} (hp : Placed ProverX64V3Clmul.Execu
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 80 ≤ S) (reads : BitVec 64 → Prop)
     (E : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) :
     OutDropSpec (Kit.workerKit reads E) rt S := by
-  obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩ := hc
   exact ProverX64V3Clmul.Execute.SegDrop.outDrop_placed hp hps hpr hdk hfree hS reads E
 
 /-- **`SegWalkCallees.free`** at the worker's budget. -/
 theorem free_of_contracts (hc : Contracts rt S0 tb cell off) (hS : S0 ≤ S) : FreeSpec rt S := by
-  obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩ := hc
   exact hfree.up hS
 
 end

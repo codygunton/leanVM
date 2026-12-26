@@ -747,7 +747,7 @@ theorem entry_step (hp : Placed code k) (hrt : RtPre rt S σ0 m0) (hF : fsz ≤ 
     Eventually (step1 Host.exe) (Ret rt S σ0 m0 fl reads) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hrt hF hout hrd hap
   have hgot := hout.2.2.2.1
-  have hk : Kp rt σ0 m0 m0 := ⟨hdf, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun _ h ↦ .inl h⟩, .refl m0⟩
+  have hk : Kp rt σ0 m0 m0 := ⟨hdf, ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩, .refl m0⟩
   have h4 : (entry.envAt k (entryG m0 fsz []) m0).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hodd : oddB.eval (entry.envAt k (entryG m0 fsz []) m0) = fl.odd := oddB_eval (by rw [h4]; exact hfl.1)
   have hval : valB.eval (entry.envAt k (entryG m0 fsz []) m0) = fl.val := valB_eval (by rw [h4]; exact hfl.2)

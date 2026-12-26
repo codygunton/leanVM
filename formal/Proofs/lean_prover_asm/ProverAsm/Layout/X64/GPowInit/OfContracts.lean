@@ -32,7 +32,7 @@ theorem gpow_init_of_contracts [Host] {kI kC kF kc kr kf : Nat}
     (h : RuntimeContracts rt S0 Sw tb cell off) (hSc : S0 + 128 ≤ Sc) :
     GPowInitSpecIn rt (Sc + 96 + Closure.gFrame + onceFrame + 48) := by
   obtain ⟨hc, -, honce⟩ := h
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact gpow_init (Sc := Sc) hpI hpC hpF hdk
     (ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_spec hpc (by omega)) (hmal.up (by omega))
     (kReserve_spec hpr hpf hmal hre hSc)

@@ -154,7 +154,7 @@ structure MerkleSpecs (rt : Runtime) (S0 : Nat) : Prop where
 /-- **The Merkle builder meets its contracts**, given its code placed and the runtime's contracts. -/
 theorem merkleSpecs_placed (h : MerklePlaced) {Sw : Nat} {tb cell : BitVec 64} {off : Nat}
     (hC : RuntimeContracts rt S0 Sw tb cell off) : MerkleSpecs rt S0 := by
-  obtain ⟨⟨hmc, -, hms, -, hmal, hcal, hreal, -, hfree, -⟩, -, honce⟩ := hC
+  obtain ⟨⟨-, -, hmc, -, hms, -, hmal, hcal, hreal, -, hfree, -⟩, -, honce⟩ := hC
   exact ⟨hashMany_placed h hmc, leafHash_placed h hms hmc, new_placed h hmal hcal, complete_placed h hmc,
     finish_placed h (by decide) (by decide) hreal hfree, onceInit_placed h (honce _) hcal,
     absorb_placed h hms hmc (honce _) hcal, hashManyIn_placed h, leafHashIn_placed h, onceInitIn_placed h⟩

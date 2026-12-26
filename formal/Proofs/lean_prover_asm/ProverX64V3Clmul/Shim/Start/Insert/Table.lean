@@ -148,8 +148,8 @@ theorem Facts.rtpost (he : Facts c) {i : Nat} (hi : i ≤ c.M) {d : MachineData}
     · exact .inr (.inr (.inl (.inl h)))
     · exact .inr (.inr (.inl (.inr (.inl h))))
     · exact .inr (.inr (.inl (.inr (.inr ⟨(c.blkB, c.blkN), by rw [he.blk_eq]; exact List.mem_singleton_self _, h⟩))))
-  · exact ⟨fun l hl ↦ ⟨(he.got.1 l hl).1.of_agree fun j hj ↦ hL.same _ (he.cover_got hi hmpl hl hj),
-      (he.got.1 l hl).2⟩, he.got.2⟩
+  · exact ⟨⟨fun l hl ↦ ⟨(he.got.1 l hl).1.of_agree fun j hj ↦ hL.same _ (he.cover_got hi hmpl hl hj),
+      (he.got.1 l hl).2⟩, he.got.2⟩, rfl, rfl⟩
 
 /-- **`insert`'s postcondition**, from what the exit leaves. -/
 theorem Facts.post (he : Facts c) {i : Nat} (hfis : c.t.findInsertSlot c.hs = some i)
