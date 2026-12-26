@@ -114,7 +114,7 @@ theorem entry_wf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) :
 /-- **The memory at the entry**: nothing freed. -/
 theorem mem_entry (hpre : DyingNextPre rt S σ0 fr m0) : Mem rt σ0 m0 fr.blocks [] m0 := by
   obtain ⟨hrt, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
-  exact ⟨hdf, ⟨σ0, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, HoleKept.refl m0⟩,
+  exact ⟨hdf, ⟨σ0, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, HoleKept.refl m0, rfl, rfl⟩,
     fun _ _ _ _ _ => rfl⟩
 
 /-- **At the entry.** -/
@@ -279,7 +279,8 @@ theorem mem_free (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
   rw [hrdi] at hcase
   obtain ⟨-, hrp, hlive⟩ := hcase.1.resolve_left fun h => hx0 h.1
   have hpw := blk_apart hpre
-  refine ⟨⟨hdf, ⟨σ', hrp.rtAt, fun a ha => ?_, ?_, hrt.2.2.2.trans hcase.2⟩,
+  refine ⟨⟨hdf, ⟨σ', hrp.rtAt, fun a ha => ?_, ?_, hrt.2.2.2.1.trans hcase.2,
+      hrp.2.2.2.2.2.2.1.trans hrt.2.2.2.2.1, hrp.2.2.2.2.2.2.2.trans hrt.2.2.2.2.2⟩,
     fun b hb hbF i hi => ?_⟩,
     σ', hrp⟩
   · rcases hrp.2.2.2.2.1 a ha with h | h | h

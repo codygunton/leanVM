@@ -58,7 +58,7 @@ tree block's byte. -/
 theorem rtF_own {F : List (BitVec 64 × Nat)} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData}
     (hp : (L ++ F).Perm (treeBlocks ns)) (hrt : RtF rt σ0 m0 F σ d) {a : BitVec 64} (ha : σ.own a) :
     σ0.own a ∨ Unm m0 a ∨ InRegions (treeBlocks ns) a := by
-  rcases hrt.2 a ha with h | h | ⟨f, hf, hin⟩
+  rcases hrt.2.1 a ha with h | h | ⟨f, hf, hin⟩
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr ⟨f, hp.mem_iff.mp (List.mem_append_right _ hf), hin⟩)
@@ -95,10 +95,11 @@ theorem mem_free (hpre : DropFormsPre rt S σ0 fs ns m0) (hSr : Sr + 80 ≤ S) {
     (List.perm_middle.trans ((hLx.append_right F).symm)).trans hp
   have hnd : (treeBlocks ns).Nodup := nodup_of_apart (tree_apart hpre).1 (tree_apart hpre).2
   have hnd' := hp'.nodup_iff.mpr hnd
-  refine ⟨x :: F, hdf, hp', ⟨σ', σr, ⟨hpost.rtAt, fun a ha => ?_⟩, h0, ?_⟩,
+  refine ⟨x :: F, hdf, hp', ⟨σ', σr, ⟨hpost.rtAt, fun a ha => ?_,
+    hpost.2.2.2.2.2.2.1.trans hrt.2.2.1, hpost.2.2.2.2.2.2.2.trans hrt.2.2.2⟩, h0, ?_⟩,
     fun b hb _ i hi => ?_, hhole0.trans hhole⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
-    · rcases hrt.2 a h with h | h | ⟨f, hf, hin⟩
+    · rcases hrt.2.1 a h with h | h | ⟨f, hf, hin⟩
       · exact .inl h
       · exact .inr (.inl h)
       · exact .inr (.inr ⟨f, List.mem_cons_of_mem _ hf, hin⟩)

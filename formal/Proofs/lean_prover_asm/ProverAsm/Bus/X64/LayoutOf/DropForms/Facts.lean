@@ -43,10 +43,10 @@ def Std0 (c : Cut2) : Bool :=
 /-! ## Memory along the function -/
 
 /-- **The runtime at `σ` in `d`**, the blocks `F` freed: its state, and its memory what it owned at
-the entry, what was not data memory then, or a freed block. -/
+the entry, what was not data memory then, or a freed block; the threads those of the entry. -/
 def RtF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
-  RtAt rt σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions F a
+  RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions F a) ∧ SameThreads σ0 σ
 
 /-- **The memory at a cut**: the trees' blocks the live `L` and the freed `F`; the runtime at some
 `σ` after `F`, its live blocks `L` and the others of the entry's; the direction flag clear; the
@@ -204,7 +204,7 @@ theorem live_split (hpre : DropFormsPre rt S σ0 fs ns m0) :
 theorem mem_entry (hpre : DropFormsPre rt S σ0 fs ns m0) : Mem rt σ0 m0 ns (treeBlocks ns) [] m0 := by
   obtain ⟨hrt, hdf, -⟩ := pre_parts hpre
   obtain ⟨σr, hσr⟩ := live_split hpre
-  refine ⟨hdf, by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hσr, hσr⟩,
+  refine ⟨hdf, by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, hσr, hσr⟩,
     fun _ _ _ _ _ => rfl, HoleKept.refl m0⟩
 
 end
