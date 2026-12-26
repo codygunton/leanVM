@@ -465,6 +465,9 @@ theorem runEnv_dispatch (D : DispDone off T σ σ' m.dmem m'.dmem p wp lines lin
       needs := fun b hb ↦ ?_
       line := fun b hb ↦ line' hb
       own := fun q hq ↦ D.src (D.own q hq)
+      late := fun q hq ↦ .inl (D.onPool.mpr (by
+        have h := D.onPool'.mp hq
+        rwa [(of_threads (off := off) D.thr).2.2.2.2.2.2.2.1] at h))
       live := ⟨_, _, fun b hb ↦ of_decide_eq_true (List.mem_filter.mp hb).2, hlive, fun b hb hl ↦ ?_, fun b hb ↦ ?_⟩
       off := fun b hb ↦ ⟨fun hn ↦ ?_, fun q hq hin ↦ ?_⟩ }
   · rcases hb with hb | hb
