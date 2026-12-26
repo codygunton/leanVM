@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.PoolFresh
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Runtime.FirstDispatch
+public import ProverAsm.Contract.Runtime.PoolSetup
 
 /-!
 # A call that dispatches, the pool set up or not
@@ -12,8 +13,8 @@ has two tasks (`PoolState`: `T` threads, `Tv` workers that exist). A contract of
 workers that exist: with `Tv` for `T` its clauses on the pool's memory and the scratches are those of a ready pool where
 the pool is ready (`Tv = T`), and name the dispatcher's scratch and no pool memory where it is not (`Tv = 1`).
 
-- `PoolSlotApart`: what such a call needs besides where the pool is not set up: `POOL`'s 16 bytes, which the setup
-  writes, apart from what the call and its caller use.
+- `PoolSlotApart`: what such a call needs besides where the pool is not set up: the statics that the setup writes, apart
+  from what the call and its caller use.
 - `PoolAfter`: the pool after the call, `n` tasks at its one dispatch: the same one where it was ready; ready where the
   call dispatched on two threads or more; still not set up where it ran in place.
 - `DispatchAfter`: the runtime and the pool (`DispatchRtAfter`) and memory after the call, `DispatchPostAt` for both
@@ -28,13 +29,14 @@ open NativeRustcX64 ProverAsm.Statement.Commit.X64
 
 variable [Kraken.Labels]
 
-/-- **`POOL`'s 16 bytes apart from a call's memory**: off its `S` bytes of stack and its return address, none of the
+/-- **The statics that `POOL`'s setup writes apart from a call's memory** (`PoolWrites` with two threads or more: `POOL`'s 16
+bytes and std's `spawnStatics`): off its `S` bytes of stack and its return address, none of the
 runtime's, of `TOPOLOGY`'s, of `GLOBAL_PANIC_COUNT`'s, of the dispatcher's `WORKER_ID` at `cell` and scratch, or among
 the bytes `X` that the call reads or writes. The setup writes all 16; a dispatch on a ready pool reads the first 12 and
 writes none. -/
 def PoolSlotApart (σ : RtState) (S : Nat) (cell : BitVec 64) (sc : Scratches) (X : BitVec 64 → Prop)
     (m : MachineData) : Prop :=
-  ∀ q, InRange (addrOf poolLabel) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧
+  ∀ q, PoolWrites (sc.tbs 0) 2 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧
     ¬ InRange (addrOf topologyLabel) topoBytes q ∧ ¬ InRange (addrOf globalPanicCountLabel) 8 q ∧
     ¬ InRange cell 8 q ∧ ¬ InRegions (sc.regions 1) q ∧ ¬ X q
 
@@ -49,29 +51,32 @@ def PoolAfter (σ' : RtState) (T Tv Tv' n : Nat) (pool wp pool' wp' cell : BitVe
 
 /-- **The runtime and the pool after a call with one dispatch of `n` tasks**, the pool set up or not at the entry
 (`DispatchRt`), the blocks `tk` freed on the way: the runtime at `σ'` (`RtAt`), every live block but the scratches' old
-lines and `tk` still live, the pool (`PoolAfter`), no pool memory that was not the pool's before or, where the call set
-the pool up, the runtime's, unmapped or in `tk`, as the new workers' cells; the scratches' lines, the new live blocks
-and what the runtime owns as after a dispatch. -/
+lines and `tk` still live, the pool (`PoolAfter`), no pool memory that was not the pool's before or in a worker's
+record or, where the call set the pool up, the runtime's, unmapped or in `tk`, as the new workers' cells, words and
+records; the scratches' lines, the new live blocks
+and what the runtime owns as after a dispatch; the threads the same unless the call set the pool up. -/
 def DispatchRtAfter (rt : Runtime) (σ σ' : RtState) (T Tv Tv' n : Nat) (pool wp pool' wp' cell : BitVec 64)
     (sc sc' : Scratches) (tk : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   PoolAfter σ' T Tv Tv' n pool wp pool' wp' cell sc sc' m'.dmem ∧ RtAt rt σ' m'.dmem ∧
     (∀ b ∈ σ.live, b ∉ sc.blocks Tv → b ∉ tk → b ∈ σ'.live) ∧
     (∀ q, PoolMem pool' wp' Tv' m'.dmem q →
-      PoolMem pool wp Tv m.dmem q ∨ (Tv ≠ T ∧ (σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions tk q))) ∧
-    (∀ i < Tv', Tv ≤ i → ∀ q, InRange (scratchCell (sc'.tbs i) sc'.off) scratchCellBytes q →
+      (PoolMem pool wp Tv m.dmem q ∨ ∃ i, 0 < i ∧ i < Tv ∧ InRange (σ.thr i) threadBytes q) ∨
+        (Tv ≠ T ∧ (σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions tk q))) ∧
+    (∀ i < Tv', Tv ≤ i → ∀ q, InRange (scratchCell (sc'.tbs i) sc'.off) scratchCellBytes q ∨ ThreadWord sc'.tbs i q ∨
+        InRange (σ'.thr i) threadBytes q →
       σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions tk q) ∧
     (∀ i < Tv', ∀ p, InRange (lineBlock (sc'.lines i)).1 (lineBlock (sc'.lines i)).2 p →
       RtMem σ Tv sc.lines m.dmem p ∨ InRegions tk p) ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ Tv sc.lines m.dmem p ∨ InRegions tk p) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (tk ++ sc.blocks Tv) p
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (tk ++ sc.blocks Tv) p) ∧ (Tv' = Tv → SameThreads σ σ')
 
 /-- **What such a call may write besides its arguments**: what code that dispatches may write (`DispatchMem`), but the
 blocks handed out and kept where the pool was not set up in the call (`DispatchPostAt`'s `NewLive`); where it was,
-those too, the pool being among them, and `POOL`'s 16 bytes. -/
+those too, the pool being among them, and the statics that the setup writes (`PoolWrites`). -/
 def DispatchAfterMem (S : Nat) (σ σ' : RtState) (Tv Tv' : Nat) (pool wp : BitVec 64) (sc sc' : Scratches)
     (m : MachineData) (p : BitVec 64) : Prop :=
   (DispatchMem S σ pool wp Tv sc m p ∧ (Tv' = Tv → ¬ NewLive σ σ' Tv sc.lines sc'.lines p)) ∨
-    (Tv' ≠ Tv ∧ InRange (addrOf poolLabel) 16 p)
+    (Tv' ≠ Tv ∧ PoolWrites (sc.tbs 0) 2 p)
 
 /-- **The return of a call with one dispatch of `n` tasks**, the pool set up or not at the entry (`DispatchPostAt`),
 its memory stated against `d`: the runtime and the pool (`DispatchRtAfter`), the registers (`Saved`), the direction
@@ -115,7 +120,10 @@ theorem facts (h : PoolState σ T Tv pool wp cell sc d) :
       (∃ w0, WordAt d cell 8 w0 ∧ w0 < Tv) ∧ TlsScratch σ Tv sc.tbs sc.off sc.lines d ∧
       Mapped d (addrOf poolLabel) poolStaticBytes ∧ NoPanic d ∧ CellsGot Tv sc.tbs sc.off := by
   rcases h with ⟨rfl, ⟨ht, hp, hw, htls, -, -, -, hm, hn⟩, hg⟩ | ⟨rfl, -, -, ht, -, hn, hm, -, -, -, -, hw, htls, hg⟩
-  · exact ⟨ht, hp, hw, htls, hm, hn, hg⟩
+  · have h0 : 0 < Tv := by
+      obtain ⟨_, _, -, -, -, -, h1⟩ := id ht
+      exact h1
+    exact ⟨ht, hp, ⟨0, hw, h0⟩, htls, hm, hn, hg.1⟩
   · exact ⟨ht, fun h2 ↦ absurd h2 (by decide), ⟨0, hw, Nat.one_pos⟩, htls,
       fun i hi ↦ hm i (Nat.lt_of_lt_of_le hi (by decide)), hn, hg⟩
 
@@ -150,23 +158,23 @@ variable {rt : Runtime} {S : Nat} {W : BitVec 64 → Prop} {m m' : MachineData}
 theorem DispatchRtAfter.of_ready {lines' : Nat → BitVec 64 × Nat} {tk : List (BitVec 64 × Nat)}
     (h : DispatchRt rt σ σ' pool wp cell T sc tk lines' m m') :
     DispatchRtAfter rt σ σ' T T T n pool wp pool wp cell sc { sc with lines := lines' } tk m m' := by
-  obtain ⟨hrt, hlive, hready, hpm, hline, hnew, hown⟩ := h
+  obtain ⟨hrt, hlive, hready, hpm, hline, hnew, hown, hthr⟩ := h
   exact ⟨⟨.of_ready hready, rfl, rfl, fun _ ↦ ⟨rfl, rfl, rfl, rfl⟩, fun _ _ ↦ rfl, fun h _ ↦ h⟩, hrt, hlive,
-    fun q hq ↦ .inl (hpm q hq), fun i hi hi' ↦ absurd hi (by omega), hline, hnew, hown⟩
+    fun q hq ↦ .inl (hpm q hq), fun i hi hi' ↦ absurd hi (by omega), hline, hnew, hown, fun _ ↦ hthr⟩
 
 /-- **A pool ready at the entry**: the runtime and the pool after the call are `DispatchRt`'s, on the same pool. -/
 theorem DispatchRtAfter.ready {tk : List (BitVec 64 × Nat)}
     (h : DispatchRtAfter rt σ σ' T T Tv' n pool wp pool' wp' cell sc sc' tk m m') :
     Tv' = T ∧ pool' = pool ∧ wp' = wp ∧ sc' = { sc with lines := sc'.lines } ∧
       DispatchRt rt σ σ' pool wp cell T sc tk sc'.lines m m' := by
-  obtain ⟨⟨hst, -, hoff, hsame, -, -⟩, hrt, hlive, hpm, -, hline, hnew, hown⟩ := h
+  obtain ⟨⟨hst, -, hoff, hsame, -, -⟩, hrt, hlive, hpm, -, hline, hnew, hown, hthr⟩ := h
   obtain ⟨rfl, rfl, rfl, htbs⟩ := hsame rfl
   have he : sc' = { sc with lines := sc'.lines } := by
     obtain ⟨tbs, off, lines⟩ := sc'
     simp only at hoff htbs
     subst hoff htbs
     rfl
-  refine ⟨rfl, rfl, rfl, he, hrt, hlive, ?_, fun q hq ↦ (hpm q hq).resolve_right fun h ↦ h.1 rfl, hline, hnew, hown⟩
+  refine ⟨rfl, rfl, rfl, he, hrt, hlive, ?_, fun q hq ↦ (hpm q hq).resolve_right fun h ↦ h.1 rfl, hline, hnew, hown, hthr rfl⟩
   rw [← he]
   exact hst.ready rfl
 

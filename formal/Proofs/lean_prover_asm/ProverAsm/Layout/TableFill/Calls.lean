@@ -159,7 +159,7 @@ theorem win_facts {p : BitVec 64} (h : InRegions c.ws p) :
   obtain ⟨r, hr, hin⟩ := h
   refine ⟨⟨(ws_own he ⟨r, hr, hin⟩).1, (ws_own he ⟨r, hr, hin⟩).2, not_inScratch fun hs ↦
     he.scratch p hs ⟨r, List.mem_append_left _ hr, hin⟩⟩, ?_, fun hpm ↦
-    (he.shared.2.2.2 p (.inl hpm)).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _
+    (he.reads p (.inl hpm)).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _
       (List.mem_append_left _ hr)), hin⟩⟩
   obtain ⟨j, hj, rfl⟩ := InRange.exists hin
   exact he.wsMapped r hr j hj

@@ -35,7 +35,7 @@ holding the entry's line, in memory changed since the entry only on the call's s
 theorem headInvU_of (he : Entry c) (hu : c.T ≠ c.Th) {O : Offs} (hO : FrameNums O c) {K : DispSite}
     (hK : K.fsz = O.fsz + 16) (hvt : (K.vt, K.tramp) ∈ tableFillVtables) {d : MachineData} {σc : RtState}
     (hd : HeadMem c σc d.dmem) : HeadInvU K (kctxT O c 0 c.Th) σc (c.sc.lines 0) d := by
-  obtain ⟨hT1, hT2, -, ⟨s, hus, hs0⟩, hnp, hpm, hpnw, hpgot, -, -, hwid, -, -⟩ := he.pool.fresh hu
+  obtain ⟨hT1, hT2, -, hus, hnp, hpm, hpnw, hpgot, -, -, hwid, -, -⟩ := he.pool.fresh hu
   have h0T : 0 < c.T := hT1 ▸ Nat.one_pos
   have hst : ∀ {q}, K.Stk (kctxT O c 0 c.Th) q → scratchRet c.m0 c.S q := (kstk_iff hO hK 0).mp
   have hF := headOff_of he hO hK hd 0
@@ -57,7 +57,8 @@ theorem headInvU_of (he : Entry c) (hu : c.T ≠ c.Th) {O : Offs} (hO : FrameNum
     tls := fun i hi ↦ by
       obtain rfl : i = 0 := by omega
       obtain ⟨h1, h2, -, h4⟩ := tls_head he hd 0 h0T
-      exact ⟨h1, h2, fun j hj hij ↦ absurd (show 0 = j by omega) hij, h4⟩
+      exact ⟨h1, h2, fun j hj hij ↦ absurd (show 0 = j by omega) hij, h4.1, h4.2.1,
+        fun q hq ↦ ⟨(h4.2.2.1 q hq).1, (h4.2.2.1 q hq).2.1, fun j hj ↦ (h4.2.2.1 q hq).2.2 j (by omega)⟩, h4.2.2.2⟩
     scr := fun q hq ↦ ⟨fun hs ↦ (sc_off he (cellReg hq)).1 (hst hs), fun e ↦ (sc_off he (cellReg hq)).2 (e ▸ itw)⟩
     own := fun q hs ↦ ⟨(hF.own q (hsh hs)).1, fun hn ↦ (hF.own q (hsh hs)).2 fun i hi ↦ by
       obtain rfl : i = 0 := by have : i < c.T := hi; omega
@@ -65,16 +66,16 @@ theorem headInvU_of (he : Entry c) (hu : c.T ≠ c.Th) {O : Offs} (hO : FrameNum
     mapped := fun q hs ↦ hF.mapped q (hsh hs)
     lineApart := fun q hq hp ↦ hF.linesApart 0 h0T q hq (.inr (.inr hp))
     vt := ⟨hvt'.1, fun i hi ↦ ⟨(hvt'.2 i hi).1, fun h ↦ (hvt'.2 i hi).2.1 (hsh h), (hvt'.2 i hi).2.2⟩⟩
-    uninit := ⟨s, hus.of_agree fun i hi ↦ keep_dr he hd (.inr (.inr (.inl (by
+    uninit := WordAt.of_agree hus fun i hi ↦ keep_dr he hd (.inr (.inr (.inl (by
       rw [show addrOf poolLabel + 8#64 + BitVec.ofNat 64 i = addrOf poolLabel + BitVec.ofNat 64 (8 + i) from
         add_add_ofNat _ _ _]
-      exact inRange_add _ (by unfold poolStaticBytes; omega))))), hs0⟩
+      exact inRange_add _ (by unfold poolStaticBytes; omega)))))
     noPanic := WordAt.of_agree hnp fun i hi ↦ keep_dr he hd (.inr (.inr (.inr (.inr (inRange_add _ hi)))))
     poolMap := fun i hi ↦ hd.1 _ (hpm i hi)
     poolNw := hpnw
     poolGot := hpgot
     poolOff := fun q hq ↦ by
-      obtain ⟨h1, -, h3, -, h5, h6, h7⟩ := he.slot hu q hq
+      obtain ⟨h1, -, h3, -, h5, h6, h7⟩ := he.slot hu q (.inl hq)
       have hreg : ∀ r ∈ c.sc.regions c.T, InRange r.1 r.2 q → False := fun r hr hin ↦
         h6 ⟨r, by rwa [hT1] at hr, hin⟩
       have hws : ∀ {r}, r ∈ c.ws ++ roR → InRange r.1 r.2 q → False := fun {r} hr hin ↦

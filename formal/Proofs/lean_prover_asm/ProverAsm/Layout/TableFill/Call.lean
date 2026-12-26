@@ -139,6 +139,12 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
 theorem Entry.ready [Kraken.Labels] {c : Call} (he : Entry c) (hr : c.Th = c.T) :
     PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hr ▸ he.pool.ready hr.symm
 
+/-- **A byte the dispatch reads** is off the stack, none of the runtime's or of a GOT slot's, and in no scratch and none of
+the regions the fill writes or its vtables. -/
+theorem Entry.reads [Kraken.Labels] {c : Call} (he : Entry c) (q : BitVec 64)
+    (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) : ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (c.sc.regions c.T ++ (c.ws ++ [(gtA, 56)] ++ vtR)) q := he.shared.2.2.2.1 q (.inl h)
+
 /-- **The workers' scratches**, those of the workers that exist. -/
 theorem Entry.tls [Kraken.Labels] {c : Call} (he : Entry c) :
     TlsScratch c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem := he.pool.facts.2.2.2.1
