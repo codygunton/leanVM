@@ -28,8 +28,8 @@ theorem Woken.of_kept {T : Nat} {wp : BitVec 64} {thr : Nat → BitVec 64} {d d'
 `σ'`, `lines'`), which left the new blocks `nb` live: `up`, `T2`: the pool before it; `thr` to `own`: what `RtStep`
 says; `pool`, `closed`, `woken`, `arr0`: the pool after it, closed by the site's wait, its array, where a worker may
 have started (not the dispatcher, worker `0`); `got`: the GOT slots; `fix`: the dispatcher's fixed bytes but its
-`SCRATCH` cell kept; `mapped`: the bytes read are data memory; `nbLive`, `nbNew`: the blocks `nb` are live, and new or
-made of a freed line. -/
+`SCRATCH` cell kept, of `TOPOLOGY` and `POOL` what a dispatch reads; `env`: std's environment lock kept; `mapped`: the
+bytes read are data memory; `nbLive`, `nbNew`: the blocks `nb` are live, and new or made of a freed line. -/
 structure DispDone [Kraken.Labels] (off T : Nat) (σ σ' : RtState) (d d' : DataMem) (p wp : BitVec 64)
     (lines lines' : Nat → BitVec 64 × Nat) (nb : List Region) : Prop where
   ok : RunOk off σ d T
@@ -48,8 +48,9 @@ structure DispDone [Kraken.Labels] (off T : Nat) (σ σ' : RtState) (d d' : Data
   woken : Woken T wp σ.thr d d'
   arr0 : ∀ q, InRange wp workerBytes q → d'.get? q = d.get? q
   got : GotSlots σ d
-  fix : ∀ q, InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
+  fix : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
     InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (itOf σ) 1 q ∨ InRange (cellOf σ) 8 q → d'.get? q = d.get? q
+  env : ∀ q, InRange (addrOf envLockLabel) 12 q → d'.get? q = d.get? q
   mapped : ∀ q, RunReads off σ d q → (d'.get? q).isSome
   nbLive : ∀ b ∈ nb, b ∈ σ'.live ∧ ∀ i < T, b ≠ lineBlock (lines' i)
   nbNew : ∀ b ∈ nb, b ∈ σ.live → ∃ i < T, b = lineBlock (lines i)
@@ -191,11 +192,11 @@ theorem bytes_iff (D : DispDone off T σ σ' d d' p wp lines lines' nb) (q : Bit
   have hT := D.T2
   constructor
   · rintro (hq | hq | ⟨i, hi, ⟨-, h0, ho, hq⟩ | hq⟩ | hq)
-    · exact (D.poolMem_cases hq).imp_right fun h ↦ .inr (.inr ⟨hT, .inl h⟩)
+    · exact (D.poolMem_cases hq).imp_right fun h ↦ .inr (.inr ⟨hT, h⟩)
     · exact .inr (.inl hq)
     · rcases (D.started hi).2 ho with ⟨ho', e⟩ | ⟨-, e⟩
       · exact .inr (.inr (.inl ⟨i, hi, .inl ⟨hT, h0, ho', by rwa [e] at hq⟩⟩))
-      · exact .inr (.inr (.inr ⟨hT, .inl (.inl ⟨i, h0, hi, .inl (by rwa [e] at hq)⟩)⟩))
+      · exact .inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl (by rwa [e] at hq)⟩⟩))
     · exact .inr (.inr (.inl ⟨i, hi, .inr hq⟩))
     · exact .inr (.inr (.inr hq))
   · rintro (⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩ | hq | ⟨i, hi, ⟨-, h0, ho, hq⟩ | hq⟩ | hq)
@@ -301,11 +302,52 @@ theorem line_old (D : DispDone off T σ σ' d d' p wp lines lines' nb) {i : Nat}
     (hb : lineBlock (lines' i) ∈ σ.live) : ∃ j < T, lineBlock (lines' i) = lineBlock (lines j) ∧ 0 < (lines j).2 :=
   D.old_line hb (D.lineSrc i hi)
 
+/-- A line the environment names after the dispatch is a scratch's. -/
+theorem line_run' (D : DispDone off T σ σ' d d' p wp lines lines' nb) (hb : RunLine off σ' d' b) :
+    ∃ i < T, b = lineBlock (lines' i) := by
+  have hT := D.T2
+  have key : ∀ i < T, LineAt d' (scratchCell (σ'.tls i) off) b → ∃ i < T, b = lineBlock (lines' i) := by
+    rintro i hi ⟨l, h1, h2, -, rfl⟩
+    rw [D.thr.1] at h1 h2
+    obtain ⟨⟨-, g1, g2, -⟩, -⟩ := D.tls i hi
+    obtain rfl := line_eq g1 g2 h1 h2
+    exact ⟨i, hi, rfl⟩
+  rcases hb with hb | hb
+  · exact key 0 (by omega) hb
+  · obtain ⟨i, hi, hb⟩ := D.onPool'.mp hb
+    exact key i hi hb
+
+/-- **The bytes a dispatch writes after a dispatch** were written before it, or are what the runtime could change. -/
+theorem writes' (D : DispDone off T σ σ' d d' p wp lines lines' nb) (hq : RunWrites off σ' d' q) :
+    RunWrites off σ d q ∨ RtMem σ T lines d q := by
+  rcases hq with hq | hq | ⟨b, hb, hq⟩ | ⟨_, -, -, hq | ⟨hn, -⟩⟩ | hq
+  · rw [(of_threads (off := off) D.thr).2.2.2.2.2.1] at hq
+    exact .inl (.inl hq)
+  · rw [D.thr.1] at hq
+    exact .inl (.inr (.inl hq))
+  · obtain ⟨i, hi, rfl⟩ := D.line_run' hb
+    exact .inr (D.lineSrc i hi q hq)
+  · exact .inl (.inr (.inr (.inr (.inl ⟨T, D.ok.topo, D.T2, .inl hq⟩))))
+  · exact absurd (D.onPool'.mpr trivial) hn
+  · refine .inl (.inr (.inr (.inr (.inr (D.onPool.mpr ?_)))))
+    have hs : StartMem σ' T σ'.tls q → StartMem σ T σ.tls q := fun h ↦ by
+      unfold StartMem at h ⊢
+      rw [D.thr.1, D.thr.2] at h
+      exact h
+    rcases D.onPool'.mp hq with hq | hq | hq | hq
+    · exact (D.poolMem_cases hq).imp_right fun h ↦ .inr (.inl h)
+    · rw [D.thr.1] at hq
+      exact .inr (.inl hq)
+    · exact .inr (.inr (.inl (hs hq)))
+    · rw [D.thr.1] at hq
+      exact .inr (.inr (.inr hq))
+
 /-- **The pool is ready after the dispatch.** -/
 theorem up' (D : DispDone off T σ σ' d d' p wp lines lines' nb) : UpAt off σ' d' T p wp lines' := by
   obtain ⟨-, -, -, -, -, eI, -, eS, eF, -⟩ := of_threads (off := off) D.thr
   refine ⟨D.ready', ?_, fun _ i hi _ hx ↦ ?_, fun i h0 hi q hq ↦ ?_, fun hT ↦ ?_,
-    fun hT q hq b hb ↦ ?_⟩
+    fun hT q hq b hb ↦ ?_, fun hT ↦ ⟨word_in0 (by decide) D.env (D.up.env hT).1, fun q hq hw ↦
+      (D.writes' hw).elim ((D.up.env hT).2 q hq) (D.reads_off (env_reads D.ok.topo hT hq))⟩⟩
   · rw [eI]
     exact word_in0 (by decide) (fun q hq ↦ D.fix q (.inr (.inr (.inr (.inl hq))))) D.up.inTask
   · obtain ⟨hl, hn⟩ := D.blk_live ((D.same.2 _).mp hx)
@@ -334,21 +376,6 @@ theorem ok' (D : DispDone off T σ σ' d d' p wp lines lines' nb) : RunOk off σ
     · exact absurd (D.fresh b hb hl q hin) (D.reads_off hq0)
   pool := .inr ⟨p, wp, lines', D.up'⟩
 
-/-- A line the environment names after the dispatch is a scratch's. -/
-theorem line_run' (D : DispDone off T σ σ' d d' p wp lines lines' nb) (hb : RunLine off σ' d' b) :
-    ∃ i < T, b = lineBlock (lines' i) := by
-  have hT := D.T2
-  have key : ∀ i < T, LineAt d' (scratchCell (σ'.tls i) off) b → ∃ i < T, b = lineBlock (lines' i) := by
-    rintro i hi ⟨l, h1, h2, -, rfl⟩
-    rw [D.thr.1] at h1 h2
-    obtain ⟨⟨-, g1, g2, -⟩, -⟩ := D.tls i hi
-    obtain rfl := line_eq g1 g2 h1 h2
-    exact ⟨i, hi, rfl⟩
-  rcases hb with hb | hb
-  · exact key 0 (by omega) hb
-  · obtain ⟨i, hi, hb⟩ := D.onPool'.mp hb
-    exact key i hi hb
-
 end DispDone
 
 end
@@ -373,7 +400,6 @@ theorem runEnv_dispatch (D : DispDone off T σ σ' m.dmem m'.dmem p wp lines lin
     (hbl : ∀ b ∈ bl, b ∈ σ.live)
     (hoff : ∀ b ∈ bl, ¬ RunNeeds off σ m.dmem b) : (runEnv tb off).Next T σ σ' m m' bl (bl ++ nb) := by
   classical
-  obtain ⟨-, eW, -, -, -, -, -, -, -, -⟩ := of_threads (off := off) D.thr
   have hT := D.T2
   -- A line there was, and a line there is that was live.
   have isLine : ∀ {b}, b ∈ σ.live → ((runEnv tb off).line σ m b ↔ ∃ i < T, b = lineBlock (lines i)) := fun {b} hb ↦ by
@@ -435,30 +461,12 @@ theorem runEnv_dispatch (D : DispDone off T σ σ' m.dmem m'.dmem p wp lines lin
       tls0 := congrFun D.thr.1 0
       stays := fun _ ↦ ⟨D.thr, fun hu ↦ no_pool hu D.pool⟩
       reads := fun q hq ↦ .inl ((D.same.1 q).mp hq)
-      writes := fun q hq ↦ ?_
+      writes := fun q hq ↦ (D.writes' hq).imp_right D.src
       needs := fun b hb ↦ ?_
       line := fun b hb ↦ line' hb
       own := fun q hq ↦ D.src (D.own q hq)
       live := ⟨_, _, fun b hb ↦ of_decide_eq_true (List.mem_filter.mp hb).2, hlive, fun b hb hl ↦ ?_, fun b hb ↦ ?_⟩
       off := fun b hb ↦ ⟨fun hn ↦ ?_, fun q hq hin ↦ ?_⟩ }
-  · have hq : RunWrites off σ m'.dmem q := by
-      rw [← eW]
-      exact hq
-    rcases hq with hq | hq | ⟨b, hb, hq⟩ | ⟨_, -, -, hq⟩ | hq
-    · exact .inl (.inl hq)
-    · exact .inl (.inr (.inl hq))
-    · have hb' : (runEnv tb off).line σ' m' b := by
-        show RunLine off σ' m'.dmem b
-        rw [(of_threads (off := off) D.thr).2.2.2.1]
-        exact hb
-      rcases lineSrc hb' with h | h
-      · exact .inl (.inr (.inr (.inl ⟨b, h, hq⟩)))
-      · exact .inr (h q hq)
-    · exact .inl (.inr (.inr (.inr (.inl ⟨T, D.ok.topo, D.T2, hq⟩))))
-    · refine .inl (.inr (.inr (.inr (.inr (D.onPool.mpr ?_)))))
-      rcases D.onPool'.mp hq with hq | hq
-      · exact (D.poolMem_cases hq).imp_right fun h ↦ .inr (.inl h)
-      · exact .inr hq
   · rcases hb with hb | hb
     · exact (lineSrc hb).imp_left .inl
     · exact .inl (.inr (D.onPool.mpr ((D.same.2 b).mp (D.onPool'.mp hb))))
