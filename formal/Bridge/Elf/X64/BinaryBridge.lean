@@ -1631,15 +1631,28 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 static `{lbl}`"
-  -- The relocated tables only a static names: at the address its word resolves to.
+  -- The relocated tables only a static names: at the address its word holds.
   for ((_, items), va) in spec.dataSecs.zip dataAddrs do
     let mut off := va
     for item in items do
       if let .sym sym := item then
         if (roMap.find? (fun p => p.1 == sym)).isNone && spec.relroSecs.any (·.1 == sym) then
-          if let .ok target := elf.resolveGotSlot off then
+          if let .ok target := x64StaticWord elf off then
             roMap := (sym, target) :: roMap
       off := off + item.size
+  -- Those only another relocated table names: at the address the word resolves to, until no pass finds one more.
+  for _ in spec.relroSecs do
+    let known := roMap.length
+    for (lbl, items) in spec.relroSecs do
+      if let some (_, va) := roMap.find? (fun p => p.1 == lbl) then
+        let mut off := va
+        for item in items do
+          if let .sym sym := item then
+            if (roMap.find? (fun p => p.1 == sym)).isNone && spec.relroSecs.any (·.1 == sym) then
+              if let .ok target := elf.resolveGotSlot off then
+                roMap := (sym, target) :: roMap
+          off := off + item.size
+    if roMap.length == known then break
   let relroAddrs ← spec.relroSecs.mapM fun (lbl, _) =>
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
