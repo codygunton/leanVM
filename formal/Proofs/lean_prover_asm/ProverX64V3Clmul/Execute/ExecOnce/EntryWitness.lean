@@ -13,7 +13,7 @@ as the targets of the relative words are below `2^31` (`entryRoOpen_j`).
 
 The witness's host `jhost` places none of the pinned functions, so it does not resolve the jump tables'
 targets, and the address of an unresolved label is opaque: the hypothesis on the targets is not provable there.
-`relroNear_of_layout` gives nearness on a host that places the functions.
+`relro_near` (`ProverAsm/LinkedRelro.lean`) gives nearness on the host of an accepted ELF, which places the functions.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.EntryWitness

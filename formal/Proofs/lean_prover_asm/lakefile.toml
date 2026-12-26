@@ -241,7 +241,7 @@ srcDir = "cli"
 name = "ProverAsmPlacement"
 roots = ["ProverAsm.Placement", "ProverAsm.PlacementFmt", "ProverAsm.LinkedX64", "ProverAsm.LinkedStopsApart", "ProverAsm.LinkedLoader",
   "ProverAsm.LinkedAlign", "ProverAsm.LinkedLayout", "ProverAsm.LoaderTlsWord", "ProverAsm.Relro", "ProverAsm.EntryChain", "ProverAsm.EntryChain.ScratchRelease", "ProverAsm.StdEntry",
-  "ProverAsm.CommitImage", "ProverAsm.CommitReadOnly", "ProverAsm.CommitLink", "ProverAsm.ScratchClause"]
+  "ProverAsm.CommitImage", "ProverAsm.CommitReadOnly", "ProverAsm.LinkedRelro", "ProverAsm.ScratchClause"]
 
 # The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
 [[lean_exe]]

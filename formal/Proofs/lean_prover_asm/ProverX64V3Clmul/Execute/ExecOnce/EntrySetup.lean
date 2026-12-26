@@ -230,8 +230,8 @@ structure SetupGot [Kraken.Labels] (S : Nat) (σ' : RtState) (m' : MachineData) 
 
 /-- **What the end statements' premises do not give of the setup's image**, at the state `m'` where the setup starts,
 with `S` bytes of stack and the runtime at `σ'`. OPEN, each a fact of the link or the loader:
-- `near`: `relroNear_of_layout`, for a checked layout;
-- `placed`: `relroPlaced_of_layout`, for a layout that passes `relroPlaceOk` too. The four messages' alignment and the
+- `near`: `relro_near` (`ProverAsm/LinkedRelro.lean`), on an accepted ELF;
+- `placed`: `relro_placed`, there. The four messages' alignment and the
   path error's address other than `0` come from it;
 - `tlsStatics`: `TlsOffStatics` (`EntryStatics.lean`), lane A;
 - `tlsWord`: from the end statements' `LoaderTls` (`LoaderTls.index_at`, `ProverAsm/LoaderTlsWord.lean`);
