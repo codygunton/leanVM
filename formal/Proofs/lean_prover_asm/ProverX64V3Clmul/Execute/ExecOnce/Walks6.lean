@@ -322,6 +322,14 @@ theorem ok_c1026F :
     (c1026.dirty ++ lim0 ++ [(0, 808, 1456)]).all (covered [] (exOf [] []) c1026 c1052) = true := by
   decide +kernel
 
+/-- `c1052`'s call with `memcpy`'s destination in the frame (1544 to 2192); its leaf writes the return address and
+`Mem`'s other fields, none of them from 8 to 1496. -/
+theorem ok_c1052F :
+    callOk2 [] [] [] c1052 c1070 12 wk1052.S0 lim0 [(0, 1544, 2192)] [] = true ∧
+    (c1052.dirty ++ lim0 ++ [(0, 1544, 2192)]).all (covered [] (exOf [] []) c1052 c1070) = true ∧
+    writesWithin wk1052.S0 [(0, 0, 8), (0, 1496, 2904)] = true := by
+  decide +kernel
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
