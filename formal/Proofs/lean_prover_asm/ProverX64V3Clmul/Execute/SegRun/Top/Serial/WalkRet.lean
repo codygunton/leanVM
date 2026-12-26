@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Model.Segments.WalkFp
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Back
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkCall
@@ -43,7 +44,8 @@ structure Walked [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Mode
     (tb tb' : Option GPowHdr) (m m' : MachineData) : Prop where
   back : Back c σ σ' bl own nb tb tb' m.dmem m'.dmem
   df : m'.df = false
-  rt : RtPost c.rt (c.S + walkFrame) σ σ' (fun p ↦ WalkMem.WalkW m bl p ∨ TableMem tb' p) m m'
+  /-- The walk may give back blocks of `bl` and `TABLE`'s (`RtPostFree`). -/
+  rt : Sym.Cfg.RtPostFree c.rt (c.S + walkFrame) σ σ' (fun p ↦ WalkMem.WalkW m bl p ∨ TableMem tb' p) m m'
   res : match (ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1) with
     | .ok (b, y) =>
         WordAt m'.dmem (Ctx.R c + 1024#64) 8 (2 ^ 64 - 1) ∧
