@@ -31,12 +31,12 @@ section
 variable [Host] {k : Nat}
 
 /-- Block `i` of `libc`, placed at `k`, sits at `k + off i` in the program. -/
-theorem blk (hp : Placed libc k) {i : Nat} {b : List Directive} (h : blocks[i]? = some b)
+theorem blk (hp : NativeRustcX64.Placed libc k) {i : Nat} {b : List Directive} (h : blocks[i]? = some b)
     (hne : b ≠ []) : b.IsInfixAt Host.prog (k + off i) :=
   (List.isInfixAt_flatten h).trans hp.1 hne
 
 /-- A label opening block `i` is at the block's address. -/
-theorem lbl (hp : Placed libc k) {i : Nat} {l : Label} {b : List Directive}
+theorem lbl (hp : NativeRustcX64.Placed libc k) {i : Nat} {l : Label} {b : List Directive}
     (h : blocks[i]? = some (.label l :: b)) : Kraken.label! l = Host.addrOf (k + off i) :=
   hp.label (List.isInfixAt_flatten h).cons.1
 

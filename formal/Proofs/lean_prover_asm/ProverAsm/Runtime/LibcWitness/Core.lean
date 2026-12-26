@@ -116,7 +116,7 @@ section
 variable [Host] {k B S : Nat}
 
 /-- The heap is full: `libcw_fail` sets RAX to `0` and goes to `libcw_disp`. -/
-theorem fail_path (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 30))
+theorem fail_path (hp : NativeRustcX64.Placed libc k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 30))
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + off 26) → KeepR st.data st'.data →
       reg st'.data .rax = 0 → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') :
@@ -128,7 +128,7 @@ theorem fail_path (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.a
       (hm.dmem_eq (Env.wf_nil _) rfl)
 
 /-- **The allocator's core**: it fails only with no room, and it moves the bump word to `bumpNext`. -/
-theorem core_room (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
+theorem core_room (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
     (hn0 : 0 < (reg st.data .rdi).toNat) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
@@ -400,7 +400,7 @@ theorem core_room (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : 
     · exact hpre.2.2.2.2.1.2.1 b hb
 
 /-- **The allocator's core.** -/
-theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
+theorem core (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
     (hn0 : 0 < (reg st.data .rdi).toNat) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧

@@ -309,53 +309,10 @@ free:
 
 /-! ## The thread pool -/
 
-/-- `POOL`'s setup: goes to `pt2` unless `TOPOLOGY` holds one performance worker and no efficiency
-worker and the heap has room for the pool (the bump word `h` at most `heapEnd - 704`); else it
-allocates as `malloc` does, from the bump word: the `Pool` (`poolBytes`) at `h + 16`, its size in
-the 8 bytes before it, and its one worker's array (`workerBytes`) at `h + 672`, its size at
-`h + 664`, the bump word moved to `h + 704`. The pool's fields: both locks free, no panic pending,
-the array and its length `1`, the worker's `Once` word not `0` (its thread never started); then
-`POOL` holds the pool, initialized. -/
+/-- `POOL`'s setup's test: aborts unless `TOPOLOGY` holds two performance workers and no efficiency worker, the block that `malloc` would
+hand out next is at a multiple of 128 (the bump word `h` is `112` modulo `128`), and the heap has room (`h` at most `heapEnd - 1056`). -/
 def pl : List Directive := ⸨prog|
 _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_:
-  movq $_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY, %rdx
-  movq (%rdx), %rsi
-  subq $1, %rsi
-  movq 8(%rdx), %rdi
-  orq %rdi, %rsi
-  movq $0x10000000, %rdx
-  movq (%rdx), %rax
-  movq $0x1ffffd40, %rdi
-  subq %rax, %rdi
-  shrq $63, %rdi
-  orq %rdi, %rsi
-  movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
-  testq %rsi, %rsi
-  jne libcw_pool2 ⸩
-
-def pl1 : List Directive := ⸨prog|
-  movq $640, 8(%rax)
-  movq $24, 664(%rax)
-  movq $0, 552(%rax)
-  movq $0, 560(%rax)
-  movq $0, 568(%rax)
-  leaq 672(%rax), %rdi
-  movq %rdi, 592(%rax)
-  movq $1, 600(%rax)
-  movl $1, 680(%rax)
-  leaq 704(%rax), %rdi
-  movq %rdi, (%rdx)
-  leaq 16(%rax), %rdi
-  movq %rdi, (%rcx)
-  movl $0, 8(%rcx) ⸩
-
-def plr : List Directive := ⸨prog|
-  retq ⸩
-
-/-- `POOL`'s setup with two threads, its test: aborts unless `TOPOLOGY` holds two performance workers and no efficiency worker and the
-heap has room (the bump word `h` at most `heapEnd - 1056`). -/
-def pt2 : List Directive := ⸨prog|
-libcw_pool2:
   movq $_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY, %rdx
   movq (%rdx), %rsi
   subq $2, %rsi
@@ -363,6 +320,10 @@ libcw_pool2:
   orq %rdi, %rsi
   movq $0x10000000, %rdx
   movq (%rdx), %rax
+  movq %rax, %rdi
+  andq $127, %rdi
+  subq $112, %rdi
+  orq %rdi, %rsi
   movq $0x1ffffbe0, %rdi
   subq %rax, %rdi
   shrq $63, %rdi
@@ -374,9 +335,10 @@ libcw_pool2:
 
 /-- `POOL`'s setup with two threads: four blocks from the bump word, as `malloc` hands them out: the `Pool` at `h + 16`, the two
 workers' array at `h + 672`, worker `1`'s record at `h + 736` and its block of thread-local storage at `h + 800` (256 bytes), with an
-empty scratch at its start. The word at `thrW` holds the record's address, `ThreadId`'s `COUNTER` goes up by one, and `POOL` holds the
-pool, initialized. Both workers' `Once` words are `1`: worker `1` has not started. -/
-def pl2 : List Directive := ⸨prog|
+empty scratch at its start and its `CURRENT` (`0x98` bytes into it) at its record's address plus 16. The word at `thrW` holds the
+record's address, `ThreadId`'s `COUNTER` goes up by one, `Pool::entry` is closed, and `POOL` holds the pool, initialized. Both workers'
+`Once` words are `1`. -/
+def pl1 : List Directive := ⸨prog|
   movq $640, 8(%rax)
   movq $0, 552(%rax)
   movq $0, 560(%rax)
@@ -396,6 +358,9 @@ def pl2 : List Directive := ⸨prog|
   movq $1, 832(%rax)
   leaq 736(%rax), %rdi
   movq %rdi, 8(%rdx)
+  movq $-1, 272(%rax)
+  leaq 752(%rax), %rdi
+  movq %rdi, 952(%rax)
   leaq 1056(%rax), %rdi
   movq %rdi, (%rdx)
   movq (%r8), %rdi
@@ -404,6 +369,9 @@ def pl2 : List Directive := ⸨prog|
   leaq 16(%rax), %rdi
   movq %rdi, (%rcx)
   movl $0, 8(%rcx) ⸩
+
+def plr : List Directive := ⸨prog|
+  retq ⸩
 
 /-- `drain(pool)`: with the counter `c` below the task count `n`, one claim of `[c, n)` by the
 running worker, a call of the trampoline (`drc` to `drr`) on the stack below `drain`'s frame; else nothing. -/
@@ -514,7 +482,7 @@ def ev2 : List Directive := ⸨prog|
 /-- The blocks, in program order. -/
 def blocks : List (List Directive) :=
   [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, drj, dr4, cxa,
-    oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, ev0, ev1, ev2]
+    oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, ev0, ev1, ev2]
 
 /-- The witness's C library: every routine but `memcpy` and `memset`. -/
 def libc : List Directive := blocks.flatten

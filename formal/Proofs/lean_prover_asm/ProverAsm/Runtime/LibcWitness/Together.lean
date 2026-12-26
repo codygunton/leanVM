@@ -39,7 +39,7 @@ theorem contracts_hold {B S : Nat} (hB : B ≤ S)
   obtain ⟨_, hms⟩ := host_memset
   have hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost := Mem.Memcpy.memcpy_spec hmc
   have hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost := Mem.Memset.memset_spec hms
-  exact ⟨hB, rfl, memcpy_contract host_dfKept hmemcpy, memmove_spec hp host_dfKept,
+  exact ⟨⟨hB, host_current.symm⟩, rfl, memcpy_contract host_dfKept hmemcpy, memmove_spec hp host_dfKept,
     memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept,
     calloc_spec hp host_dfKept hmemset, realloc_spec hp host_dfKept hmemcpy,
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,

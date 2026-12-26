@@ -34,7 +34,7 @@ section
 variable [Host] {k B S : Nat}
 
 /-- **`realloc` meets its contract**, for the witness's runtime, with `memcpy`'s contract. -/
-theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
+theorem realloc_spec (hp : NativeRustcX64.Placed libc k) (hdf : DfKept)
     (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec (wrt B) S := by
   intro σ n0
   refine spec_df' hdf (fun _ h => h.2.2.2.2.2.2) fun m ⟨hpre, hlive, hmap, hnw, _, hpos, _⟩ => ?_
@@ -217,7 +217,7 @@ theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
     exact this
 
 /-- **`posix_memalign` meets its contract**, for the witness's runtime. -/
-theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSpec (wrt B) S := by
+theorem posixMemalign_spec (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) : PosixMemalignSpec (wrt B) S := by
   intro σ
   refine spec_df' hdf (fun _ h => h.2) fun m hm => ?_
   obtain ⟨⟨hpre, ⟨ka, hka, ha⟩, hmo, hno, hout, hga, hpos⟩, -⟩ := hm
