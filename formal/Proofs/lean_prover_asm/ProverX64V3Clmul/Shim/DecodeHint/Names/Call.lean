@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.DecodeHint.NameKit
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `decode_hint`'s name arms: the call of `string_of`
@@ -397,7 +398,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `StrP`: the runtime, the result's words
-    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2,
+    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.got,
       fun a ha ↦ (hng a ha).elim .inl fun h ↦ .inr (.inl (unm_of_kept hk1 h))⟩, hrt1.2.trans hhole⟩
     have hng' : NoGift σ0 σ1 m0 := fun a ha ↦ (hng a ha).imp_right (unm_of_kept hk1)
     set o := reg st1.data .rdi with hodef

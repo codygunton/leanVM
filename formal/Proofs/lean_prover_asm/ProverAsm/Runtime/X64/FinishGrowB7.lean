@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.OutFrame
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `finish_grow` of `alloc` (`finish_growB7_`), its fresh allocations
@@ -273,7 +274,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
       exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
         (fun h => he.2 (scratch_out hpre.1.2.1 hS hrsp h)) fun h => h.elim
     · refine ⟨hdf2, hhk1.trans hal.2.2, hnz, hn63, σ1,
-        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+        ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk1 h)
