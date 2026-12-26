@@ -5,6 +5,7 @@ public meta import ProverX64V3Clmul.Shim.ExecuteWithCuts
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
 import all Init.Data.Nat.Power2.Basic
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `execute_with` from `execute_once`'s contract
@@ -758,7 +759,7 @@ theorem once_post (H : In PR rt S σ0 E dt x PW program bl m0) (N : Now rt E dt 
   · exact
       { df := hdf
         hole := N.hole.trans hhole
-        rt := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun p hp ↦ tr (hown p hp)⟩
+        rt := ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun p hp ↦ tr (hown p hp)⟩
         live := fun b hb ↦ (hlive b hb).elim (N.live b) fun h ↦ .inr fun i hi ↦ tr (h i hi)
         keeps := fun b hb hn ↦ by
           have h0 : 0 < b.2 := (H.rt.2.2.1.2.2 b hb).2.2.2.2.1

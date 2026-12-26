@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Finish.FinLoop
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Finish.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderFinish
@@ -313,7 +314,7 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
     refine ⟨hdf2, by rw [e24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], e26,
       by rw [e27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc64],
       by rw [e28, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hN64], hfin, ⟨_, _, hfp⟩, σ1,
-      ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+      ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
       · exact .inr (.inl (unm_of_kept hk0 h))

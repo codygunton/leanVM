@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Call
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The outputs' drop (x86-64): the frame's writes and the ends
@@ -236,7 +237,7 @@ theorem post_free (he : c.Entry) (hfree : FreeSpec c.rt (c.S + outsFrame)) {σ' 
   · exact absurd (by rw [← hrdi]; exact h0) hp0
   rw [hrdi] at hpost hlive
   refine ⟨hpc2.trans hret, by rw [hsp2, hrsp], σ'', ⟨⟨fun r hr ↦ (hpost.1.1 r hr).trans (hsv.1 r hr),
-      hsv.2.trans hpost.1.2⟩, hpost.2.1, hpost.2.2.1, ?_, fun q hq ↦ ?_, hpost.2.2.2.2.2⟩, ?_, hdf2⟩
+      hsv.2.trans hpost.1.2⟩, hpost.2.1, hpost.2.2.1, ?_, fun q hq ↦ ?_, hpost.got⟩, ?_, hdf2⟩
   · refine (hI.same.trans hpost.2.2.2.1).mono fun q h ↦ ?_
     have sub : InRegions (outsBlocks c.bl c.n) q → InRegions (outsAll c.h c.bl c.n) q :=
       inRegions_mono fun b hb ↦ List.mem_append_right _ hb

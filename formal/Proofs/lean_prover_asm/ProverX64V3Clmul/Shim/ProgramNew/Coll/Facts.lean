@@ -22,6 +22,7 @@ Three steps (`CollectStep`, `SortStep`, `PushStep`) give W5's `CollStep` (`Main.
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Coll
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End ProverAsm.Model.End.Repr
@@ -115,12 +116,12 @@ variable [Host] (rt : Runtime) (S : Nat)
 
 /-- **The collect**: the `Vec` allocated, the map's entries moved into it, its nodes freed. -/
 def CollectStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ AtAllocFailure st ∨
     r.In S srt (PSrt rt r cj) st
 
 /-- **The sort** by the entries' lengths: insertion below 21, `driftsort_main` from 21. -/
 def SortStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S srt (PSrt rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S srt (PSrt rt r cj) fun st ↦ AtAllocFailure st ∨
     r.In S psh (PPsh rt r cj) st
 
 /-- **The push** onto `bytecode.blocks`, to the next block or `fin`. -/

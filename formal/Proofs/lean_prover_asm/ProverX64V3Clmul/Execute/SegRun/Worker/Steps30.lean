@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps30Pre
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps40
 import Mathlib.Tactic.Ring
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The segment worker (x86-64): `walk::<Segment>`'s call (node 30)
@@ -226,7 +227,7 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
     exact ⟨mapped_kept hpost.1.2 h1, h2, fun i hi ↦ ⟨(h3 i hi).1, hpost.2.2.1.1 b hl i hi,
       (h3 i hi).2.2⟩⟩
   have hrt : c.fr.RtNow σ'' (bl' ++ eb ++ cb ++ doneBlocks (tabGrow bl0 tn) c.lo cc) d2 := by
-    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ hheap q (hown q hq),
+    refine ⟨hpost.rtAt, fun q hq ↦ hheap q (hown q hq),
       hlive, fun b hb ↦ ?_, hmid.rt.hole.trans hh⟩
     have hl : b ∈ σ''.live := (hlive b).mpr (.inl hb)
     have key : b ∈ bl' ++ eb ++ tn ∨ b ∈ bw ++ cb ++ doneBlocks bl0 c.lo cc := by

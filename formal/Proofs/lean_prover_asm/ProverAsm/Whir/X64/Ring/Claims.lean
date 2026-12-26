@@ -6,6 +6,7 @@ public import ProverAsm.Whir.X64.Ring.Stops
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Commit.X64.Digests
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Whir.X64.Ring.Walks
 
 /-!
@@ -364,7 +365,7 @@ theorem c0_call (hp : Placed code k)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cM] at hq,
     fun q hq => by simp [cM] at hq,
     fun a ha => .inl (covered_all (ex := exOf [(.rax, 26)] []) (gC_gok _ _ _ _ _) hcov
-      (ha.resolve_right fun h => h)), hdf2, ?_, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_,
+      (ha.resolve_right fun h => h)), hdf2, ?_, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_,
       fun b' hb' _ => ?_⟩, ?_⟩
   · refine ⟨rfl, rfl, rfl, rfl, fun j hj => ?_⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj

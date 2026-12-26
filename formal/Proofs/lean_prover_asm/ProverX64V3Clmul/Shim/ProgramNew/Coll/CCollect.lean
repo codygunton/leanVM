@@ -18,6 +18,7 @@ and `.LBB188_347` (the drop of the rest of the map after a `None` value, which `
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Coll
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Statement.Build.X64
@@ -178,7 +179,7 @@ theorem collect_step (hra : RustAllocSpec rt Sc) (hfree : FreeSpec rt Sc) (hSc :
   intro r hr cj g st hA
   have hS : fsz ≤ S := by omega
   have hz : ∀ st1, (∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st1) →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ r.In S srt (PSrt rt r cj) st') st1 :=
+      Eventually (step1 Host.exe) (fun st' => AtAllocFailure st' ∨ r.In S srt (PSrt rt r cj) st') st1 :=
     fun st1 ⟨g1, t, hh, D, hA1⟩ => Eventually.mono (Eventually.bind (z_run hfree hSc hr hA1)
       fun st2 ⟨g2, hA2⟩ => zf0_run hr hS hA2) fun _ h => .inr h
   refine Eventually.bind (coll_step hr hS hA) fun st1 h1 => ?_

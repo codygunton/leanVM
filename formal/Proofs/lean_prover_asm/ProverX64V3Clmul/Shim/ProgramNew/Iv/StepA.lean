@@ -16,6 +16,7 @@ From `iv`, `__rust_alloc(9 + 128 n, 1)` (`iv_a1`); at `a1`, a null block ends at
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Iv
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
@@ -110,7 +111,7 @@ theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
 /-- **At `a1`**: a null block ends at `raw_vec::handle_error`; a block is `bk`'s born region. -/
 theorem a1_bk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
     (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S a1 (PA1 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', r.At S bk (PBk rt r) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtAllocFailure st' ∨ ∃ g', r.At S bk (PBk rt r) g' st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, h74, hcase⟩ := hA.p

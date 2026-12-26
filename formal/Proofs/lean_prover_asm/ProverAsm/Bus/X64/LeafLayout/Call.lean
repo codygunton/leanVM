@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LeafLayout.Loops
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LeafLayout.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafLayout
@@ -213,7 +214,7 @@ theorem so_step (hp : Placed code k) (hso : StackOffsetsSpec rt Sr) (hSr : Sr + 
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] resM) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h)),
-    hdf2, ?_, ?_, ?_, ?_, ?_, ?_, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+    hdf2, ?_, ?_, ?_, ?_, ?_, ?_, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
   · -- the gift: the frame's slot
     obtain ⟨i, hi, rfl⟩ := inRange_elim h
     refine ⟨(0, 8, 40), List.mem_singleton_self _, g 17, 88, hb0, ?_, ?_⟩ <;>

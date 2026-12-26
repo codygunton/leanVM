@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.Prologue
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.Hole
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -142,7 +143,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
       h | h
     · exact .inl h
     · exact h.elim
-  · refine ⟨?_, ?_, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hlive, fun p hp ↦ ?_,
+  · refine ⟨?_, ?_, ⟨σ', hpost.rtAt, hlive, fun p hp ↦ ?_,
       ScrCtx.HoleIn.of_kept (x := x.scr) (d := st1.data) (fun p _ hu ↦ ?_) hhk⟩, hdf2⟩
     · show gC _ [(.rax, 42)] [] env st2.data 42 = _
       simp only [gC, List.find?, beq_self_eq_true]

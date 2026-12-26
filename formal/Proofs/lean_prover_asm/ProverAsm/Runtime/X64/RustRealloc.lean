@@ -7,6 +7,7 @@ public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustRealloc
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustRealloc
 public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `__rust_realloc` (x86-64)
@@ -846,7 +847,7 @@ theorem post2_step (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt Sp) (h
   · -- `Post3P`
     refine ⟨hdf2, (hhk.trans hhk1).trans hhk2, ?_⟩
     rw [hg23]
-    refine ⟨hne, fun i hi => ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hgs1'.trans hpost.2.2.2.2.2, fun a ha => ?_⟩,
+    refine ⟨hne, fun i hi => ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hgs1'.trans hpost.tail, fun a ha => ?_⟩,
       ⟨fun i hi => hk2 _ (hk1 _ (hH.1 i hi)), hqnw, fun i hi => ?_⟩, hal, hlv'⟩
     · -- the new block's bytes: `free` does not write them
       have hi' : i < (reg m0 .rcx).toNat := by
@@ -1315,7 +1316,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hral : ReallocSpec rt S)
         · obtain ⟨-, h1, h2⟩ := inLim_scratch hS0 hS48 hreg (L := [(0, 0, 48)]) rfl h
           exact blk_stack hpre hold hb (by omega) (by omega)
       refine ⟨hdf2, hhk1.trans hhk2, hpb, σ',
-        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
+        ⟨hpost.2.1, hpost.2.2.1, hpost.tail, hown2⟩, ?_⟩
       rw [hg22, hg23]
       rcases hres with ⟨h0, q, -, -, hw, hH, hal, hlv⟩ | ⟨h0, -, hlv⟩
       · have hq : word st2.data.dmem (reg st1.data .rdi) = q := by

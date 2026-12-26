@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.RtTail
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 
 /-!
@@ -686,7 +687,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
       exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
         (fun h => he.2 (scratch_out hpre hS hrsp h)) fun h => he.2 (.inr (.inr (hG _ h)))
     · refine ⟨hdf2, hb, (HoleKept.of_sameOutside hso1 fun a h => (hW1 a h).1).trans hhk, σ1,
-        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+        ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact .inl h
         · exact .inr (.inl (unm_of_kept hk1 h))
@@ -757,7 +758,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
   · have he := (regions_ent hpre hS32 hreg hr).2 i hi
     exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
       (fun h => he.2 (scratch_out hpre hS hrsp h)) fun h => h.elim
-  · refine ⟨hdf2, hb, hh2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+  · refine ⟨hdf2, hb, hh2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
       · exact .inr (.inl (unm_of_kept hk1 h))

@@ -17,6 +17,7 @@ and the walk's checks as hypotheses; `SplitWalk.lean` gives them for each `i`, d
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End ProverAsm.Model.End.Repr
@@ -252,7 +253,7 @@ theorem sa_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} {S0 S1 : SState
     (rsp0 : S0.reg .rsp = some (.ptr 0 8)) (ok : edgeOk2 [] (SA' i) (SB i) 12 S1 [] = true)
     (hw1 : writesWithin S1 [] = true) (cov : (SA' i).dirty.all (covered [] [] (SA' i) (SB i)) = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S (SA i) (PSA rt r cj w i) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ r.In S (SB i) (SP rt r cj w QSB) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtAllocFailure st' ∨ r.In S (SB i) (SP rt r cj w QSB) st') st := by
   obtain ⟨ns, n, hP, hl, he, hat, hn, hna, hh0, h11, -⟩ := hA.p
   have hnat := hat n hn
   have hb11 : ((SA i).envAt r.k g st.data).base 11 = g 80 := Env.base_eq (n := 368) rfl

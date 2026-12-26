@@ -192,7 +192,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       · exact .inr (.inr hj)
   /- the call as a dispatch -/
   have hs : RtStep rt T sc.tbs sc.off σr L σ' L' st1.data st2.data :=
-    ⟨⟨hf.2.1, hf.2.2.1, hf.2.2.2.2.2⟩, by rw [← hXT, ← hXtbs, ← hXoff]; exact hdisp.tls, hL'm, hkeep,
+    ⟨hf.rtAt, by rw [← hXT, ← hXtbs, ← hXoff]; exact hdisp.tls, hL'm, hkeep,
       hf.2.2.2.2.1, fun b hb hbl q hq => by
         rcases hnl b hb (.inl hbl) with hb' | ⟨i, hi, rfl⟩
         · obtain rfl := List.mem_singleton.mp hb'

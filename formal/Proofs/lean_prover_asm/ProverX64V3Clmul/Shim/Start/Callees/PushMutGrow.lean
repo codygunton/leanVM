@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceKrowPushMut
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.TraceKrowPushMut
 
 /-!
@@ -179,7 +180,7 @@ theorem rtPost_trans [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ1 σ2 : RtS
       cases this
   have hown : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := h1.2.2.2.2.1
   refine ⟨⟨fun r hr ↦ (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h ↦ ?_, fun a ha ↦ ?_, h2.2.2.2.2.2⟩
+    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h ↦ ?_, fun a ha ↦ ?_, h2.got⟩
   · rcases h with (h | h | h | h) | (h | h | h | h)
     · exact .inl h
     · exact .inr (.inl h)
@@ -200,7 +201,7 @@ theorem rtPost_mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState}
     {G G' : BitVec 64 → Prop} {m m' : MachineData} (h : RtPost rt S σ σ' G m m')
     (hG : ∀ a, G a → G' a) : RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h ↦ h.imp id fun h ↦ h.imp id fun h ↦ h.imp (hG a) id,
-    fun a ha ↦ (h.2.2.2.2.1 a ha).imp id fun h ↦ h.imp id (hG a), h.2.2.2.2.2⟩
+    fun a ha ↦ (h.2.2.2.2.1 a ha).imp id fun h ↦ h.imp id (hG a), h.got⟩
 
 /-! ## A new entry memory -/
 
@@ -786,7 +787,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
       · cases ho) hdf'.2
   have F1 : Facts c.size rt S σ1 e m1 := by
     refine ⟨⟨F.fpre.1, ⟨⟨hst.1, hst.2.1, fun i hi ↦ hk2 _ (hst.2.2 i hi)⟩, hrtp.2.1, hrtp.2.2.1,
-      fun p hp ho ↦ ?_, hrtp.2.2.2.2.2, F.fpre.2.1.2.2.2.2.2⟩, fun o ho ↦ ?_, F.fpre.2.2.2⟩,
+      fun p hp ho ↦ ?_, hrtp.got, F.fpre.2.1.2.2.2.2.2⟩, fun o ho ↦ ?_, F.fpre.2.2.2⟩,
       F.len, fun i hi ↦ (he2 i (F.len ▸ hi)).trans (F.bytes i hi), ?_, ?_, ?_, ?_, ?_, ?_, hS32,
       hc.pos⟩
     · obtain ⟨i, hi, rfl⟩ := inRange_exists' hnwS hp
@@ -830,7 +831,7 @@ theorem full_run {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {
   have R1 : RtPost rt S σ σ1 (fun p ↦ InRange (vecA m0) 24 p ∨ InRegions (h.block c.size) p ∨
       InRegions (h'.block c.size) p) m0 m1 := by
     refine ⟨⟨fun _ _ ↦ rfl, hk2⟩, hrtp.2.1, hrtp.2.2.1, hframe.mono fun p hp ↦ ?_,
-      fun p hp ↦ ?_, hrtp.2.2.2.2.2⟩
+      fun p hp ↦ ?_, hrtp.got⟩
     · rcases hp with ⟨qq, hq, b, sz, hb, h1, h2⟩ | hp | (hp | hp | hp) | hp
       · change qq ∈ [(0, 0, 32)] at hq
         rw [List.mem_singleton] at hq

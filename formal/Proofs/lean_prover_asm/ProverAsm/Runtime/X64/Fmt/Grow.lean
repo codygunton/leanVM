@@ -5,6 +5,7 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 public meta import ProverAsm.Runtime.X64.Fmt.Kit
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `finish_grow` of `alloc` (`finish_growB7_`), by its cuts
@@ -285,8 +286,9 @@ theorem post_done (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {i : Nat} {g 
 
 /-- **The entry's walk**: a size with its sign bit set returns the error; with no current buffer, `.LBB43_4`; else the
 call of `realloc`. -/
-theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 L b m0 st' ∨
+theorem entry_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) :
+    Eventually tr (fun st' ↦ Done rt S σ0 L b m0 st' ∨
       (∃ g', At2 k m0 48 (Out σ0 S 48 b.In m0) NoH mal (MalP rt σ0 b m0) g' st') ∨
       (∃ g', At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postR (PostP rt σ0 L b m0) g' st') ∨ AtStop st')
       ⟨m0, Host.addrOf k⟩ := by
@@ -297,7 +299,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
   have hg3 : entryG m0 48 (gotLabs ["malloc", "realloc"]) 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have hrt0 : RtIn rt σ0 m0 b.In σ0 m0.dmem :=
     ⟨⟨hpre.rt.2.1, hpre.rt.2.2.1, hpre.rt.2.2.2.2.1⟩, fun _ h ↦ .inl h⟩
-  refine At2.walk hp hA (cuts := [24]) (jt := jumpTable code) wEntry ⟨trivial, trivial, rfl, trivial⟩
+  refine walkO hpre.rt hp hA (cuts := [24]) (jt := jumpTable code) wEntry ⟨trivial, trivial, rfl, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · -- the size's sign bit: the error
     intro st' ⟨hm, hc, hpc⟩
@@ -341,7 +343,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
     have hRt := rtPre_callee hpre.rt hS hpre.off hd hk1 hrt1
     have hbuf : ∀ p, b.In p → st1.data.dmem.get? p = m0.dmem.get? p := fun p hp ↦
       hso p fun h ↦ (hlim p h).1 (old_out (.inr (.inr hp)))
-    refine Eventually.mono (call1 (B := postR) hA rfl hm hpc (orStop (hre σ0 b.cap)) ?_ rfl (σs := [])
+    refine Eventually.monoR (call1 (B := postR) hA rfl hm hpc (orStopR rt (hre σ0 b.cap)) ?_ rfl (σs := [])
       (res := [(.rax, 20)]) (resM := []) (lim := [(0, 0, 48)]) (clim := []) (by decide +kernel) rfl rfl
       (by decide +kernel) (P' := PostP rt σ0 L b m0) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
       fun st2 h ↦ .inr (.inr (h.imp_left fun h ↦ ⟨_, h⟩))
@@ -377,7 +379,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
       rw [hrdi] at hH hby hlv hpost
       have hown : ∀ p, σ1.own p → σ0.own p ∨ Unm m0 p ∨ b.In p := fun p hp ↦
         (hpost.2.2.2.2.1 p hp).imp_right fun h ↦ h.imp_left (unm_of_kept hk1)
-      refine .inr ⟨h0, σ1, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown⟩, fun i hi ↦ ?_, ?_, fun p hp ↦ ?_⟩
+      refine .inr ⟨h0, σ1, ⟨hpost.rtAt, hown⟩, fun i hi ↦ ?_, ?_, fun p hp ↦ ?_⟩
       · have hi1 : i < min b.cap (reg m0 .rcx).toNat := Nat.lt_min.mpr ⟨by have := hpre.le; omega,
           by have := hpre.len; omega⟩
         show d2.dmem.get? (reg d2 .rax + BitVec.ofNat 64 i) = _
@@ -390,17 +392,18 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
         exact (hH.2.2 i hi).1.imp_right fun h ↦ h.imp_left (unm_of_kept hk1)
 
 /-- **`.LBB43_4`**: the call of `malloc`; the size is not `0`. -/
-theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0)
+theorem mal_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b.In m0) NoH mal (MalP rt σ0 b m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postM (PostP rt σ0 L b m0) g' st') ∨ AtStop st') st := by
   have hF : 48 ≤ S := by omega
   have hg2 : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
   obtain ⟨hdf, hz, hn, hrt0, hh0⟩ := hA.p
   have hpos := hpre.pos
   have htx : b.text = [] := List.eq_nil_of_length_eq_zero (by have := hpre.le; omega)
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wMal ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO hpre.rt hp hA (cuts := []) (jt := jumpTable code) wMal ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
   · -- size `0`: excluded
     intro st' ⟨hm, hc, hpc⟩
     have h : (Sym.var 2).eval (mal.envAt k g st.data) = 0#64 := of_decide_eq_true (cZero_spec hc.1).symm
@@ -416,7 +419,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
       (fun _ h ↦ by cases h) hm (lim := [(0, 0, 48)]) (by decide +kernel) (by decide +kernel) hrt0
     have hd := rsp_leaf hA rfl hm rfl
     have hrdi : reg st1.data .rdi = reg m0 .rcx := (hm.regs .rdi (.var 2) rfl).trans hg2
-    refine Eventually.mono (call1 (B := postM) hA rfl hm hpc (orStop (hmal σ0))
+    refine Eventually.monoR (call1 (B := postM) hA rfl hm hpc (orStopR rt (hmal σ0))
       ⟨rtPre_callee hpre.rt hS hpre.off hd hk1 hrt1, by rw [hrdi]; exact hpos, hm.df.trans hdf⟩ rfl (σs := [])
       (res := [(.rax, 20)]) (resM := []) (lim := [(0, 0, 48)]) (clim := []) (by decide +kernel) rfl rfl
       (by decide +kernel) (P' := PostP rt σ0 L b m0) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
@@ -435,7 +438,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
       rcases hcase with ⟨h0, -⟩ | ⟨h0, hH, -, hlv⟩
       · exact .inl h0
       rw [hrdi] at hH hlv
-      refine .inr ⟨h0, σ1, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp ↦ ?_⟩, ?_, ?_, fun p hp ↦ ?_⟩
+      refine .inr ⟨h0, σ1, ⟨hpost.rtAt, fun p hp ↦ ?_⟩, ?_, ?_, fun p hp ↦ ?_⟩
       · rcases hpost.2.2.2.2.1 p hp with h | h | h
         · exact .inl h
         · exact .inr (.inl (unm_of_kept hk1 h))
@@ -451,41 +454,43 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
         · exact h.elim
 
 /-- The two leaves after the allocator. -/
-theorem post_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {g : Nat → BitVec 64}
+theorem post_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postR (PostP rt σ0 L b m0) g st ∨
       At2 k m0 48 (Out σ0 S 48 b.In m0) NoH postM (PostP rt σ0 L b m0) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 L b m0) st := by
+    Eventually tr (Done rt S σ0 L b m0) st := by
   have hne : ∀ {env : Env}, env.vars 20 = g 20 →
       (SBool.not (cZero (.var 20))).eval env = true → g 20 ≠ 0 := fun hv h ↦ by
     simp only [SBool.eval, Bool.not_eq_true'] at h
     rw [← hv]
     exact of_decide_eq_false (cZero_spec h).symm
   rcases hA with hA | hA
-  · refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩
+  · refine walkO hpre.rt hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel)
         (.inr ⟨hne rfl hc.1, by decide +kernel, by decide +kernel⟩))
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl (by decide +kernel)))
-  · refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩
+  · refine walkO hpre.rt hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel)
         (.inr ⟨hne rfl hc.1, by decide +kernel, by decide +kernel⟩))
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl (by decide +kernel)))
 
 /-- **`finish_growB7_` meets its contract**, given the allocator's with 48 bytes less of stack. -/
-theorem grow_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
-    SpecOrStop (Kraken.label! growSym) (GrowPre rt S σ0 L b) (GrowPost rt S σ0 L b) := by
+theorem grow_spec {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
+    SpecOrStopR tr (Kraken.label! growSym) (GrowPre rt S σ0 L b) (GrowPost rt S σ0 L b) := by
   intro m0 hpre
   have hF : 48 ≤ S := by omega
   rw [show Kraken.label! growSym = Host.addrOf k from hp.label (j := 0) rfl]
-  refine Eventually.bind (entry_step hp hre hS hpre) fun st h ↦ ?_
+  refine Eventually.bindR (entry_step hp hre hS hpre) fun st h ↦ ?_
   rcases h with h | ⟨g, h⟩ | ⟨g, h⟩ | h
   · exact .done _ (.inl h)
-  · refine Eventually.bind (mal_step hp hmal hS hpre h) fun st' h' ↦ ?_
+  · refine Eventually.bindR (mal_step hp hmal hS hpre h) fun st' h' ↦ ?_
     rcases h' with ⟨g', h'⟩ | h'
-    · exact Eventually.mono (post_step hp hF hpre (.inr h')) fun _ ↦ .inl
+    · exact Eventually.monoR (post_step hp hF hpre (.inr h')) fun _ ↦ .inl
     · exact .done _ (.inr h')
-  · exact Eventually.mono (post_step hp hF hpre (.inl h)) fun _ ↦ .inl
+  · exact Eventually.monoR (post_step hp hF hpre (.inl h)) fun _ ↦ .inl
   · exact .done _ (.inr h)
 
 end

@@ -221,7 +221,7 @@ theorem PBuf.keepBuf (he : Entry c) (h : PBuf c g d) (hk : Kept d.dmem d'.dmem)
     (hW : ∀ p, W p → InRange (g 131) (128 * c.X.T) p) (hdf : d'.df = false) : PBuf c g d' := by
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := h.run
   have hb0 : (g 131, 128 * c.X.T) ∈ (g 131, 128 * c.X.T) :: blk1239 c g := List.mem_cons_self
-  have hrt : RtAt c.rt σc d.dmem := ⟨hr.frame.2.1, hr.frame.2.2.1, hr.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := hr.frame.rtAt
   have hf : Frame c.rt σc σc W (fun _ ↦ False) d d' := by
     refine Frame.of_same hrt hk hs (fun p hp ↦ (hr.block_off hb0 (hW p hp)).1) fun l hl i hi hp ↦ ?_
     exact (Frame.live_off hr.frame (hr.blocks _ hb0).1 (hW _ hp)).2 l hl i hi rfl

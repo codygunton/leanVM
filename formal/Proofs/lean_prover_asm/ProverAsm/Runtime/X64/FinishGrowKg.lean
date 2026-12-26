@@ -6,6 +6,7 @@ public meta import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `finish_grow` of `keccak_gkr`, by its cuts
@@ -725,7 +726,7 @@ theorem post_of_alloc (hpre : FgPreKg rt S size σ0 m0) {G : BitVec 64 → Prop}
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧
       σ1.live = (g 20, nbOf size m0) :: (old size m0).foldl List.erase σ0.live)) :
     PostP rt σ0 S size m0 g d2 := by
-  refine ⟨hdf2, hb, hh, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+  refine ⟨hdf2, hb, hh, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, ?_⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact .inl h
     · exact .inr (.inl (unm_of_kept hk1 h))

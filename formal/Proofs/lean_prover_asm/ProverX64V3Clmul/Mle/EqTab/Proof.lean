@@ -57,7 +57,7 @@ theorem frame_of_rtAt (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem)
 
 /-- The runtime's state at a `Frame`'s end. -/
 theorem rtAt_of_frame (h : Frame rt σ σ' W G m m') : RtAt rt σ' m'.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.2.1⟩
+  h.rtAt
 
 /-- **The runtime's precondition below the entry**: at a state `d` bytes below the entry's RSP,
 with `T + d` of the entry's `S` bytes of stack, after a run from the entry whose gifts are off the

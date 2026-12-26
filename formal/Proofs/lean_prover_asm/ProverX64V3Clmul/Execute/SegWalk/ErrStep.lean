@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 import ProverAsm.Heavy
 import Mathlib.Tactic.IntervalCases
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `walk::<Segment>`'s hints: `ExecError::new` after the machine stepped
@@ -269,7 +270,7 @@ theorem errBody_callO (H : HFrame c) {eo : Nat} (hE : eo + 8 + errBytes ≤ fram
   have hfresh : ∀ b ∈ eb, b ∉ h1.blocks ++ tableNew c.tb tb1 ++ ef :=
     fresh_not_mem hO1.rt.2.2.1 hL1 hpos fun b hb p hp ↦ (hha b hb).fresh hp
   refine ⟨σ', h1, tb1, eb ++ ef, ⟨fun p hp ↦ hk12 p (hk01 p hp), hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-    fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, ⟨hs1.g, hown1⟩, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
+    fun p ho ↦ ?_, hrt.got⟩, ?_, ⟨hs1.g, hown1⟩, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
     fun b hb ↦ ?_, hs1.empty, fun b hb hbm ↦ ?_, hs1.hole.trans hhk, rfl⟩
   · -- memory: the step's writes, then the call's
     have hp' : ¬ (c.σ.own p ∨ (SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) ∨

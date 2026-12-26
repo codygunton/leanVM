@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Kit
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A frame's memory

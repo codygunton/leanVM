@@ -1,7 +1,8 @@
 module
 
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Loop
-public import ProverAsm.Runtime.X64.Reserve
+public import ProverAsm.Layout.X64.GPowInit.ReserveAlloc
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `spec_from_iter`: the slot, the `Vec` grown
@@ -13,6 +14,7 @@ block.
 
 namespace ProverAsm.Layout.X64.GPowInit.FromIter
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
@@ -23,7 +25,6 @@ open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive stackRegion)
 open ProverAsm.Statement.RawVec
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverAsm.Bus.X64.LayoutTables (ClmulSpec)
-open ProverAsm.Runtime.X64.Reserve (isaReserveSym)
 
 set_option Elab.async false
 
@@ -105,14 +106,14 @@ theorem slot_alias {g' : Nat → BitVec 64} {d : MachineData}
 
 /-- **At `h`**: room left goes to `t`, the slot after the terms; a full `Vec` grows through `isa`'s
 `do_reserve_and_handle`, whose return is `rv`. -/
-theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sr) (hSr : Sr + 96 ≤ S)
+theorem h_step (hp : Placed code k) (hres : KReserveSpec rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h (PH rt σ0 x s ps n m0) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 x s ps n m0) g' st' ∧
         (g' 33).toNat = (g 33).toNat) ∨
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 x s ps n m0) g' st' ∧
-        (g' 33).toNat = (g 33).toNat) ∨ AtStop st') st := by
+        (g' 33).toNat = (g 33).toNat) ∨ AtAllocFailure st') st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
@@ -355,7 +356,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
       have h37n : (BitVec.ofNat 64 h'.cap.toNat).toNat = h'.cap.toNat := by
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapn]
       refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhk, hdf2, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp,
-        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ha => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a ha => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with hx | hx | hx | hx
         · exact hrt.2.2 a hx
         · exact .inr (unm_of_kept hk0 hx)

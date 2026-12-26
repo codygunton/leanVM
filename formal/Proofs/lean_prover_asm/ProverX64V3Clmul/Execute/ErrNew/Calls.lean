@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ErrNew.Kit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Execute.ErrNew.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecErrorNew
@@ -237,7 +238,7 @@ theorem fmt_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     fresh2_none (by decide), (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] [(0, 24, 27), (0, 32, 28), (0, 40, 29)])
       (l := fmt.dirty ++ [(0, 0, 96)] ++ [(0, 24, 48)]) (gC_gok _ _ _ _ _) (by decide +kernel)
-      (h.elim id False.elim)), hdf2, σ', eb, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
+      (h.elim id False.elim)), hdf2, σ', eb, ⟨hpost.2.1, hpost.2.2.1, hpost.got,
       fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, ?_, hls, fun b hb ↦ handed_up hpre hk1 (hha b hb)⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact .inl h
@@ -329,7 +330,7 @@ theorem mal_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
       (gC_gok _ _ _ _ _) (by decide +kernel) (h.elim id False.elim)), hdf2, hname, hne, ?_⟩
   rcases hres with ⟨h0', -⟩ | ⟨hne', hH, -, hl⟩
   · exact .inl h0'
-  · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, hne',
+  · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, hne',
       handed_up hpre hk1 hH, fun b ↦ ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h

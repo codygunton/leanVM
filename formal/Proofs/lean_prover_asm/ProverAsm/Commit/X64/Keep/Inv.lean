@@ -7,6 +7,7 @@ public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Commit.X64.RegionsRo
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # What `commit_keeping`'s cut proofs carry
@@ -118,7 +119,7 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d1.dmem.get? p).isNone) :
     RtK rt σ0 T pool wp cell sc m0 σ' d2 := by
   have hs := hpost.2.2.2.1
-  refine ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
+  refine ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2.1 b hb hn),
     PoolReady.of_agree_lines h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq)
       (fun _ _ _ hb => hkl _ hb) (fun b hb _ => hkl b hb) fun q _ ho => hng q ho,

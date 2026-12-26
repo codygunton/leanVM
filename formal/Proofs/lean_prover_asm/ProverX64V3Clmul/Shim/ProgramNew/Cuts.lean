@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 public import ProverX64V3Clmul.Shim.ProgramNew.Contract
+public import ProverX64V3Clmul.Shim.AllocStop
 
 /-!
 # `Program::new`'s cuts: the frame, the regions, the ghosts and the phases' boundaries

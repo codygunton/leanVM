@@ -23,12 +23,11 @@ Part (e), the merge of output `j` done (`OutDone j`, 3620, `.LBB485_566`) to the
 - `outDone_next`: the step; the next merge head comes with its `MergeAt`, so with every fact this
   part carries (the names, the links below `used`, the table, `StreamsOff`);
 - `MergeAt.atFin`: `AtFin`, its `AtCut` with `finish`'s facts on the outputs (`FixOuts`):
-  `outLow` and `low` from the live blocks' ends (`LiveMapped`) and the kit's read-only data's
-  (`RoOff`).
+  `outLow` and `low` from the live blocks' ends (`LiveMapped`).
 
 Open hypotheses of `MergeAt.atFin`: `FinSite` (`IN_TASK` clear and the pool's statics off the
 frame, `PoolSite`'s), `CountsSpec` (the counts the fixups change are none of the bytes the fixups
-read: `HeapParts`' blocks), `RoOff` (the kit's read-only data, constants of the image).
+read: `HeapParts`' blocks).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -73,47 +72,42 @@ def nextSp : List LSpec :=
 
 /-! ## `finish`'s facts on the outputs -/
 
-/-- Output `k`'s fixups are `fx k`, read in its slot, its blocks or the kit's read-only data. -/
-def FixAt [Host] (c : Ctx) (d : DataMem) (ob : BitVec 64) (obl : Nat → List Region)
+/-- Output `k`'s fixups are `fx k`, read in its slot or its blocks. -/
+def FixAt (d : DataMem) (ob : BitVec 64) (obl : Nat → List Region)
     (fx : Nat → List (BitVec 64 × Nat)) (k : Nat) (s : Segment) (fp ctrl : BitVec 64)
     (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat) (addr : Nat → BitVec 64) : Prop :=
   SegFixupsAt d (slot ob k) s fp ctrl t cp nch addr (fx k) ∧
     ∀ q, SegFixupsReads (slot ob k) fp ctrl s.fixups.size t.mask cp nch q →
-      InRange (slot ob k) outBytes q ∨ InRegions (obl k) q ∨ InRegions c.KS.ro q
+      InRange (slot ob k) outBytes q ∨ InRegions (obl k) q
 
 /-- The bytes the `L` outputs' fixups read. -/
-def FixBytes [Host] (c : Ctx) (d : DataMem) (ob : BitVec 64) (L : Nat) (obl : Nat → List Region)
+def FixBytes (d : DataMem) (ob : BitVec 64) (L : Nat) (obl : Nat → List Region)
     (fx : Nat → List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
-  ∃ k < L, ∃ s fp ctrl t cp nch addr, FixAt c d ob obl fx k s fp ctrl t cp nch addr ∧
+  ∃ k < L, ∃ s fp ctrl t cp nch addr, FixAt d ob obl fx k s fp ctrl t cp nch addr ∧
     SegFixupsReads (slot ob k) fp ctrl s.fixups.size t.mask cp nch q
 
 /-- **The counts the fixups change** are data memory, none of the bytes the fixups read nor of the
 outputs, and end below `2 ^ 64`. -/
-def CountsOff [Host] (c : Ctx) (d : DataMem) (ob : BitVec 64) (L : Nat) (obl : Nat → List Region)
+def CountsOff (d : DataMem) (ob : BitVec 64) (L : Nat) (obl : Nat → List Region)
     (fx : Nat → List (BitVec 64 × Nat)) : Prop :=
   (∀ k < L, ∀ x ∈ fx k, Mapped d x.1 4) ∧
-    (∀ q, FixBytes c d ob L obl fx q ∨ InRange ob (outBytes * L) q → ∀ k < L, ¬ segReg fx k q) ∧
+    (∀ q, FixBytes d ob L obl fx q ∨ InRange ob (outBytes * L) q → ∀ k < L, ¬ segReg fx k q) ∧
     ∀ q, (∃ k < L, segReg fx k q) → q.toNat + 1 < 2 ^ 64
 
 /-- **`CountsOff` from the outputs' heaps**: a count lies in a chunk of rows, a block of its
 output; the fixups read the slot, other blocks (the fixups' `Vec`, the overlay's table, the chunks'
-`Vec`s) and the kit's read-only data. Producer: `HeapParts` (`Worker.FixupsReads`, whose reads are
+`Vec`s). Producer: `HeapParts` (`Worker.FixupsReads`, whose reads are
 stated block by block) over blocks pairwise apart. **OPEN**. -/
 def CountsSpec [Host] (c : Ctx) : Prop :=
   ∀ (d : DataMem) (ob : BitVec 64) (L : Nat) (obl : Nat → List Region)
     (fx : Nat → List (BitVec 64 × Nat)),
     (∀ k < L, ∃ (g : SegOut), ∃ fp ctrl t cp nch addr,
       c.KS.Heap d (slot ob k) (slot ob k + 288#64) (slot ob k + 560#64) g.1 g.2.1 g.2.2 (obl k) ∧
-        FixAt c d ob obl fx k g.2.1 fp ctrl t cp nch addr) →
+        FixAt d ob obl fx k g.2.1 fp ctrl t cp nch addr) →
     Disjoint (outsBlocks obl L) →
     (∀ k < L, ∀ b ∈ obl k, Apart b.1 b.2 ob (outBytes * L) ∧ Mapped d b.1 b.2 ∧
-      b.1.toNat + b.2 < 2 ^ 64 ∧ ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q) →
-    ob.toNat + outBytes * L < 2 ^ 64 → CountsOff c d ob L obl fx
-
-/-- **The kit's read-only data** is not the last address and in none of the function's blocks
-`own`: constants of the image, data memory at the entry (`ExecOnceStatics`, `kitRo`). -/
-def RoOff [Host] (c : Ctx) (own : List Region) : Prop :=
-  ∀ q, InRegions c.KS.ro q → q.toNat + 1 < 2 ^ 64 ∧ ¬ InRegions own q
+      b.1.toNat + b.2 < 2 ^ 64) →
+    ob.toNat + outBytes * L < 2 ^ 64 → CountsOff d ob L obl fx
 
 /-- **`finish`'s head's site**: `IN_TASK` (at `it`) clear, it and `TOPOLOGY` off the frame and each
 other, fewer than `2 ^ 32` threads (`PoolSite` at 3625). -/
@@ -228,40 +222,10 @@ variable [Host] {c : Ctx} {σ : RtState} {tb : Option GPowHdr} {s t yp : WalkSta
   {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
   {st : MachineState}
 
-omit [Host] in
-/-- The kit's read-only data is of the image `segments::run`'s precondition keeps. -/
-theorem walkConsts_image [Kraken.Labels] : ∀ r ∈ SegRun.walkConsts,
-    r ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun r hr ↦ by
-  have ro : ∀ {x}, x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunRoRegions →
-      x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun h ↦
-    List.mem_append_right _ (List.mem_append_left _ h)
-  have im : ∀ {x}, x ∈ WalkMem.roData ++ WalkMem.constRegs ++ errConstRegions →
-      x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun h ↦
-    List.mem_append_left _ (List.mem_append_left _ h)
-  unfold SegRun.walkConsts at hr
-  rcases List.mem_append.mp hr with hr | hr
-  · rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · exact im (List.mem_append_left _ (List.mem_append_right _ hr))
-      · exact List.mem_append_right _ (List.mem_append_right _ hr)
-    · rcases List.mem_cons.mp hr with rfl | hr
-      · exact ro (List.mem_append_right _ (List.mem_append_right _
-          (List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩)))
-      · exact im (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)))
-  · exact im (List.mem_append_right _ hr)
-
-/-- **`RoOff` at any cut** (`Sofar.ro_quiet`), given that the kit's data is not the last address. -/
-theorem RoOff.of_sofar {lv : List Region} {d : DataMem} (h : Sofar c σ lv tb d) (hs : ∀ b ∈ own, b ∈ lv)
-    (hlow : ∀ q, InRegions c.KS.ro q → q.toNat + 1 < 2 ^ 64) : RoOff c own := fun q hq ↦
-  ⟨hlow q hq, fun ⟨b, hb, hin⟩ ↦ by
-    obtain ⟨r, hr, hq⟩ := hq
-    exact (h.ro_quiet (.inl ⟨r, walkConsts_image r hr, hq⟩)).2.2.2
-      (.inr ⟨b, List.mem_append_right _ (hs b hb), hin⟩)⟩
-
 /-- **`AtFin` from `MergeAt`** at 3625 with every output merged. -/
 theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) es' bl own σ tb st)
-    (hFin : ∀ it, HeadSlots c it st.data.dmem → FinSite c it st.data.dmem) (hCnt : CountsSpec c)
-    (hRo : RoOff c own) : AtFin c s t yp p n es' bl own σ tb st := by
+    (hFin : ∀ it, HeadSlots c it st.data.dmem → FinSite c it st.data.dmem) (hCnt : CountsSpec c) :
+    AtFin c s t yp p n es' bl own σ tb st := by
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
   obtain ⟨it, hsl⟩ := h.slots
   have hso := h.base.sofar
@@ -281,7 +245,7 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       ∃ fx fp ctrl tt cp nch addr,
         SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q := by
+          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q := by
     intro i g hg
     have hi : i < segmentCount n c.threads := hM.len ▸ (List.getElem?_eq_some_iff.mp hg).1
     have ho := hM.outs i g hg
@@ -294,11 +258,11 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
   obtain ⟨fx, hfx⟩ : ∃ fx : Nat → List (BitVec 64 × Nat), ∀ k < gs.length, ∃ (g : SegOut),
       ∃ fp ctrl tt cp nch addr,
       c.KS.Heap st.data.dmem (slot ob k) (slot ob k + 288#64) (slot ob k + 560#64) g.1 g.2.1 g.2.2
-        (obl k) ∧ FixAt c st.data.dmem ob obl fx k g.2.1 fp ctrl tt cp nch addr := by
+        (obl k) ∧ FixAt st.data.dmem ob obl fx k g.2.1 fp ctrl tt cp nch addr := by
     have hk : ∀ k, ∃ l : List (BitVec 64 × Nat), k < gs.length → ∃ (g : SegOut),
         ∃ fp ctrl tt cp nch addr,
         c.KS.Heap st.data.dmem (slot ob k) (slot ob k + 288#64) (slot ob k + 560#64) g.1 g.2.1
-          g.2.2 (obl k) ∧ FixAt c st.data.dmem ob obl (fun _ ↦ l) k g.2.1 fp ctrl tt cp nch addr := by
+          g.2.2 (obl k) ∧ FixAt st.data.dmem ob obl (fun _ ↦ l) k g.2.1 fp ctrl tt cp nch addr := by
       intro k
       by_cases hk : k < gs.length
       · obtain ⟨-, hH, l, fp, ctrl, tt, cp, nch, addr, hA, hin⟩ :=
@@ -308,12 +272,11 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
     choose fx hfx using hk
     exact ⟨fx, hfx⟩
   have hD : ∀ k < gs.length, ∀ b ∈ obl k, Apart b.1 b.2 ob (outBytes * gs.length) ∧
-      Mapped st.data.dmem b.1 b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 ∧
-      ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q := fun k hk b hb ↦ by
+      Mapped st.data.dmem b.1 b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := fun k hk b hb ↦ by
     have hbo := hM.held.sub k hk hb
     have hbl := hso.apart.2.2 b (h.ownLive b hbo).1
     exact ⟨apart_of_ne (List.pairwise_append.mp h.disj.2).2.1 hbo hM.own (hM.held.fresh k hk b hb), hbl.1,
-      hbl.2.2.2.2.2, fun q hq hr ↦ (hRo q hr).2 ⟨b, hbo, hq⟩⟩
+      hbl.2.2.2.2.2⟩
   obtain ⟨c1, c2, c3⟩ := hCnt _ ob gs.length obl fx hfx hM.held.apart hD hlow
   have low_of : ∀ {b : Region}, b ∈ own → ∀ q, InRange b.1 b.2 q → q.toNat + 1 < 2 ^ 64 :=
     fun {b} hb q hq ↦ by
@@ -322,16 +285,15 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       have hend := hbl.2.2.2.2.2
       rw [ProverX64V3Clmul.Runtime.inRange_iff hnw] at hq
       omega
-  have hfix : FixOuts fx ob gs.length (FixBytes c st.data.dmem ob gs.length obl fx) st.data.dmem := by
+  have hfix : FixOuts fx ob gs.length (FixBytes st.data.dmem ob gs.length obl fx) st.data.dmem := by
     refine ⟨fun k hk ↦ ?_, c1, c2, hbk.1, hlow, fun q hq ↦ ?_⟩
     · obtain ⟨g, fp, ctrl, tt, cp, nch, addr, -, hA⟩ := hfx k hk
       exact ⟨g.2.1, fp, ctrl, tt, cp, nch, addr, hA.1, fun q hq ↦
         ⟨k, hk, g.2.1, fp, ctrl, tt, cp, nch, addr, hA, hq⟩⟩
     · rcases hq with ⟨k, hk, s, fp, ctrl, tt, cp, nch, addr, hA, hq⟩ | hq
-      · rcases hA.2 q hq with hq | ⟨b, hb, hq⟩ | hq
+      · rcases hA.2 q hq with hq | ⟨b, hb, hq⟩
         · exact low_of hM.own q (slot_sub hk hq)
         · exact low_of (hM.held.sub k hk hb) q hq
-        · exact (hRo q hq).1
       · exact c3 q hq
   have hhead : HeadPre c.R it ob gs.length c.threads st.data.dmem :=
     { frame := h.objs.2.1
@@ -353,7 +315,7 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
         unfold outBytes at this
         omega }
   have hcut : SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it ob c.ma c.ra gs.length c.threads fx
-      (FixBytes c st.data.dmem ob gs.length obl fx) st.data.dmem := by
+      (FixBytes st.data.dmem ob gs.length obl fx) st.data.dmem := by
     refine ⟨hhead, hfix, s', gs, w, hM.run, rfl, hmg, fun k g hg ↦ (houts k g hg).1, ?_, ?_⟩
     · obtain ⟨hm, -, -, -, -, -, -, hMh, -⟩ := hM.objs
       have hA := hMh.full.mem
@@ -361,7 +323,8 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
     · obtain ⟨-, hs, ent, hc, pcs, -, -, -, hRn, -⟩ := hM.objs
       exact ⟨hs, ent, hc, pcs, hRn⟩
   exact ⟨h.base, h.pass, h.passE, h.slots, h.env,
-    ⟨it, ob, gs.length, fx, _, hcut⟩,
+    ⟨it, ob, gs.length, fx, _, hcut, fun q ⟨k, hk, _, _, _, _, _, _, _, hA, hq⟩ ↦ (hA.2 q hq).elim
+      (fun hq ↦ ⟨_, hM.own, slot_sub hk hq⟩) fun ⟨b, hb, hq⟩ ↦ ⟨b, hM.held.sub k hk hb, hq⟩⟩,
     ⟨s', gs, w, ob, obl, hM.run, hM.len, by rw [hM.len]; omega, hmg, hM.objs,
       fun i g hg ↦ (fun ho ↦ ⟨ho.1, ho.2.1, by
         obtain ⟨fx, fp, ctrl, tt, cp, nch, addr, hA, -⟩ := ho.2.2
@@ -373,7 +336,7 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
 theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
     (hO : OutDone c s t yp p n j es' bl own σ tb st)
     (hFin : ∀ it d, HeadSlots c it d → Sofar c σ (bl ++ own) tb d → FinSite c it d)
-    (hCnt : CountsSpec c) (hRo : RoOff c own) :
+    (hCnt : CountsSpec c) :
     Eventually (step1 Host.exe) (fun st' ↦
       (j + 1 < segmentCount n c.threads ∧
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
@@ -408,7 +371,7 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
   · rw [ite_eq_left (hx.mpr hlast)] at hat
     have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     rw [hlast, hlen] at hA
-    exact .inr ⟨hlast.trans hlen, hA.atFin (fun it hsl ↦ hFin it _ hsl hA.base.sofar) hCnt hRo⟩
+    exact .inr ⟨hlast.trans hlen, hA.atFin (fun it hsl ↦ hFin it _ hsl hA.base.sofar) hCnt⟩
   · rw [ite_eq_right (fun e ↦ hlast (hx.mp e))] at hat
     have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     have hj : j + 1 < segmentCount n c.threads := by omega

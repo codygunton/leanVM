@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCall
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Witness::prove`'s run across a transcript call (x86-64)
@@ -122,7 +123,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
       (fun p ↦ InRegions ((hT c pv).proof.block 1) p ∨ LineByte c.X lines p ∨ InRegions F p)
       d d' := by
     refine ⟨hrp.1.2, hrp.2.1, hrp.2.2.1, fun p hp ↦ hrp.2.2.2.1 p fun hx ↦ hp ?_,
-      fun p hp ↦ ?_, hrp.2.2.2.2.2⟩
+      fun p hp ↦ ?_, hrp.got⟩
     · rcases hx with hx | hx | hx | hx
       · exact .inl hx
       · exact .inr (.inl (.inl hx))

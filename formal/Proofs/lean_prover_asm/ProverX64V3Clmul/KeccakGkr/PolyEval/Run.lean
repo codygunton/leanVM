@@ -142,7 +142,7 @@ theorem Frame.own_fresh {W : BitVec 64 → Prop} (hf : Frame rt σ σc W (fun _ 
 
 variable {pbuf : BitVec 64}
 
-theorem Fr.rtAt (hf : Fr rt S σ m0 σc d) : RtAt rt σc d.dmem := ⟨hf.2.1, hf.2.2.1, hf.2.2.2.2.2⟩
+theorem Fr.rtAt (hf : Fr rt S σ m0 σc d) : RtAt rt σc d.dmem := ProverX64V3Clmul.KeccakGkr.Frame.rtAt hf
 
 /-- The entry's stack is not the runtime's. -/
 theorem Fr.not_own (P : PolyEvalPre rt S σ s m0) (hf : Fr rt S σ m0 σc d) {p : BitVec 64}

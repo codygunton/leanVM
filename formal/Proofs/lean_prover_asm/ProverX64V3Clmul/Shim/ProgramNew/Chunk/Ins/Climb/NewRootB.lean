@@ -15,6 +15,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb.NewRoot
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
@@ -49,16 +50,16 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 `NB`'s region `13`. -/
 theorem nm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S NM (PNM rt r cj w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S NB (PNB rt r cj w) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ r.In S NB (PNB rt r cj w) st') st := by
   refine At2.walk hr.1 hA (cuts := ccuts) (jt := jt) wNM ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 464)`
-    refine (At2.stop_leaf hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_NS (d := nrStop)
-      (fun st1 hpc1 h8 hmap => stop_call hr.1 wNS (d' := 2171) (fun lf hlf => ?_) hpc1 h8 hmap)
+    refine (stop_leafAlloc hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_NS (d := nrStop)
+      (fun st1 hpc1 h8 hmap => stop_callAlloc hr.1 wNS (d' := 2171) (fun lf hlf => ?_) hpc1 h8 hmap)
       hpc).mono fun _ h => .inl h
     simp only [List.mem_singleton] at hlf
     subst hlf
-    exact ⟨_, by simp [stopEntries], rfl⟩
+    exact ⟨_, by simp [allocFailureEntries], rfl⟩
   · -- the block
     have hc1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 96) (g 96)) (BitVec.ofNat 64 0) =
         false := hc.1

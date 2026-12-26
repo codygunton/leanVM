@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Calls
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.X64.GPowInit.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.FieldKFromIter
@@ -15,6 +16,7 @@ block ends at `raw_vec::handle_error`, a stop entry, else the block is `blk`'s b
 
 namespace ProverAsm.Layout.X64.GPowInit.FromIter
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
@@ -215,7 +217,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
       ⟨(e 19 (by decide)).trans hinp.1, (e 20 (by decide)).trans hinp.2.1,
         by rw [e 21 (by decide)]; exact hinp.2.2⟩,
       ⟨(e 22 (by decide)).trans hpr.1, (e 23 (by decide)).trans hpr.2.1, (e 24 (by decide)).trans hpr.2.2⟩,
-      σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+      σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk0 h)
@@ -234,13 +236,13 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
 /-- **After `malloc`**: a null block ends at `handle_error`; a block is `blk`'s born region. -/
 theorem pm_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 x s ps n m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => AtAllocFailure st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 x s ps n m0) g' st') st := by
   have hB := hpre.base
   obtain ⟨hh, hdf, hinp, hpr, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [allocFailureEntries], h⟩))
   · have hc1 : (BinOp.apply .and .W64 (g 25) (g 25) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, ProverAsm.Bus.X64.Coarsen.eq64, ProverAsm.Bus.X64.Coarsen.envAt_vars] using this
     have h0 : g 25 ≠ 0#64 := by simpa [ProverAsm.Bus.X64.Coarsen.and64] using hc1

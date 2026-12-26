@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Loop
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
 /-!
@@ -651,7 +652,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       (TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 (g 38).toNat)
         (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) s1.data) := fun a ha => by
     by_cases hg : GotB a
-    · exact got_same hrt1.1.2.2 hpost.2.2.2.2.2 hg
+    · exact got_same hrt1.1.2.2 hpost.got hg
     · refine hpost.2.2.2.1 a fun hx => ha ⟨hg, ?_⟩
       rcases hx with ho | hs | hg' | hu
       · exact .inl (.inr (.inl ho))

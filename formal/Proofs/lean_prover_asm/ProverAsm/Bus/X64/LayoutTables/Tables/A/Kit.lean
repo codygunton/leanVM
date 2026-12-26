@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Lab
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `tables`' phase A: its records, and a leaf, a runtime call and `malloc` over them
@@ -305,7 +306,7 @@ theorem a_call {l : Label} {Pc : RtState → AShape → MachineData → Prop}
   intro st2 hq
   obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hhk, hext⟩ := hQ' σ st2.data hq
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')

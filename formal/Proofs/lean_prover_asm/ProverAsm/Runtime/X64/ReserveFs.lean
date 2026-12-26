@@ -5,6 +5,7 @@ public meta import ProverAsm.Runtime.X64.Reserve
 public import ProverAsm.Runtime.X64.FinishGrowFs
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
 
 /-!
@@ -301,7 +302,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowFs.FgSpe
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2, hb, hq,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, hhk2, hb, hq,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1

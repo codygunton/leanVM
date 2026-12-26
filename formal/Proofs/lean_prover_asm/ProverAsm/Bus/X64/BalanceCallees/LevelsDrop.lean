@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.Callees.Frame
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
 
 /-!
@@ -111,7 +112,7 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
       exit_rt hf (oldOk_nil S objs m0) hS hA (entry_regions 40 objs 0 [1] m0) hm hpc exit_ok exit_lim
         exit_lim' hpre.2.1 hrt
     refine .done _ (.inl ⟨h1, h2, ⟨hpost.1, hpost.2.1, hpost.2.2.1, hpost.2.2.2.1.mono fun a h => ?_,
-      fun a ha => ?_, hpost.2.2.2.2.2⟩, h3⟩)
+      fun a ha => ?_, hpost.got⟩, h3⟩)
     · rcases h with h | h | (⟨j, hj, -⟩ | ⟨r, hr, -⟩) | h
       · exact .inl h
       · exact .inr (.inl h)

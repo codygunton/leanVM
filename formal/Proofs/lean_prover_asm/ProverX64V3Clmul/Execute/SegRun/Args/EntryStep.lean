@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Args.Edge
 public import ProverX64V3Clmul.Execute.SegRun.Args.Entry
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Prediction::args` (x86-64): the entry's step
@@ -224,7 +225,7 @@ theorem rehash_rt (he : Entry c) {d1 d2 : MachineData} (hrt : RtNow c c.σ [] d1
     (hlive : σ'.live.Perm (q :: c.σ.live)) (hH : Handed c.S c.σ σ' (fun _ ↦ False) d1 d2 q.1 q.2) (hh : HoleKept d1 d2) :
     RtNow c σ' [q] d2 := by
   have hown' : ∀ p, σ'.own p → Heapish c p := fun p hp => (hown p hp).imp id fun h => unm_of_kept hk h
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown', hlive, fun b hb => ?_, hrt.hole.trans hh⟩
+  refine ⟨hpost.rtAt, hown', hlive, fun b hb => ?_, hrt.hole.trans hh⟩
   rw [List.mem_singleton.mp hb]
   refine ⟨hH.1, hH.2.1, fun i hi => ?_⟩
   obtain ⟨ho, hno, -⟩ := hH.2.2 i hi

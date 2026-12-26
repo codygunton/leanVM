@@ -97,7 +97,9 @@ structure RawTableAt (d : DataMem) (a ctrl : BitVec 64) (t : RawTable Over) : Pr
   ptr : WordAt d a 8 ctrl.toNat
   mask : WordAt d (a + 8#64) 8 t.mask
   items : WordAt d (a + 24#64) 8 t.items
-  ctrlBytes : ∀ j < t.mask + 16, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
+  /-- The control bytes of an allocated table (`0 < mask`); those of the static group are not stated: no
+  fixup names a cell of an empty overlay, so none reads them. -/
+  ctrlBytes : 0 < t.mask → ∀ j < t.mask + 16, d.get? (ctrl + BitVec.ofNat 64 j) = some (t.ctrl j)
   /-- The empty table (`mask = 0`, hashbrown's static group, no buckets of its own): its control bytes are
   `EMPTY`, so no byte is full. -/
   emptyCtrl : t.mask = 0 → ∀ j < 16, 0x80 ≤ (t.ctrl j).toNat
@@ -143,14 +145,14 @@ structure SegFixupsAt (d : DataMem) (o : BitVec 64) (s : Segment) (fp ctrl : Bit
     (addr i, ((s.overlay s.fixups[i].cell).map (·.delta)).getD 0 % 2 ^ 32)
 
 /-- The bytes segment output `o`'s fixups read: the output's words (the fixups' `Vec`, the
-overlay's header, the rows' chunk vectors), the fixups, the control bytes, the buckets' keys and
-deltas, and the chunks' entries. -/
+overlay's header, the rows' chunk vectors), the fixups, an allocated overlay's control bytes, buckets'
+keys and deltas, and the chunks' entries. -/
 def SegFixupsReads (o fp ctrl : BitVec 64) (n mask : Nat) (cp : Nat → BitVec 64)
     (nch : Nat → Nat) (p : BitVec 64) : Prop :=
   InRange (o + 320#64) 16 p ∨ InRange (o + 408#64) 32 p ∨
     (∃ tb < 6, InRange (o + BitVec.ofNat 64 (56 + 32 * tb)) 16 p) ∨
     (∃ i < n, InRange (fp + BitVec.ofNat 64 (12 * i)) 10 p) ∨
-    (∃ j < mask + 16, p = ctrl + BitVec.ofNat 64 j) ∨
+    (0 < mask ∧ ∃ j < mask + 16, p = ctrl + BitVec.ofNat 64 j) ∨
     (0 < mask ∧ ∃ i ≤ mask, InRange (bucketAt ctrl i) 4 p ∨ InRange (bucketAt ctrl i + 44#64) 4 p) ∨
     (∃ tb < 6, ∃ c < nch tb, InRange (cp tb + BitVec.ofNat 64 (24 * c + 8)) 16 p)
 
@@ -191,8 +193,8 @@ theorem SegFixupsAt.of_agree {d d' : DataMem} {o : BitVec 64} {s : Segment} {fp 
   have htab : ∀ p, InRange (o + 408#64) 32 p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (.inr (.inl hp))
   refine ⟨h.vecPtr.agree_in0 (by omega) (by decide) hvec, ?_, h.fpLow, fun i hi ↦ ?_, ⟨?_, ?_, ?_,
-    fun j hj ↦ ?_, h.table.emptyCtrl, fun j hj hf ↦ ?_, fun j hj hf ↦ ?_⟩, h.rep, fun tb htb ↦ ?_, fun i hi ↦ ?_, h.cell,
-    h.list⟩
+    fun h0 j hj ↦ ?_, h.table.emptyCtrl, fun j hj hf ↦ ?_, fun j hj hf ↦ ?_⟩, h.rep, fun tb htb ↦ ?_,
+    fun i hi ↦ ?_, h.cell, h.list⟩
   · have := WordAt.agree_in (off := 8) (by
       rw [add_ofNat_ofNat _ (show 320 + 8 = 328 from rfl)]; exact h.vecLen) (by omega) (by decide)
       hvec
@@ -207,8 +209,8 @@ theorem SegFixupsAt.of_agree {d d' : DataMem} {o : BitVec 64} {s : Segment} {fp 
   · exact h.table.ptr.agree_in0 (by omega) (by decide) htab
   · exact h.table.mask.agree_in (b := o + 408#64) (off := 8) (by omega) (by decide) htab
   · exact h.table.items.agree_in (b := o + 408#64) (off := 24) (by omega) (by decide) htab
-  · rw [hag _ (.inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩)))))]
-    exact h.table.ctrlBytes j hj
+  · rw [hag _ (.inr (.inr (.inr (.inr (.inl ⟨h0, j, hj, rfl⟩)))))]
+    exact h.table.ctrlBytes h0 j hj
   · exact (h.table.key j hj hf).agree_in0 (by omega) (by decide)
       fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inr (.inl ⟨h.table.mask_pos hj hf, _,
         Nat.and_le_right, .inl hp⟩))))))

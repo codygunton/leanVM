@@ -6,6 +6,7 @@ public meta import ProverAsm.Runtime.X64.GrowOneFrame
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `RawVec<(usize, &[usize])>::grow_one` of `keccak_gkr` (x86-64)
@@ -241,7 +242,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2, hb, hq,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, hhk2, hb, hq,
       hal 3 (by decide) hnb, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1

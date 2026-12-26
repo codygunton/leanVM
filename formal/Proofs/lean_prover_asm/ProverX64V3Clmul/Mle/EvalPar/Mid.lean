@@ -326,7 +326,7 @@ theorem Mid.writes (h : Mid rt S σ X lines m0 σc linesc m) (hk : Kept m.dmem m
     (hA : ∀ q, A q → Wf S σ X lines m0 q ∧ ¬ σc.own q ∧ GotApart q 1 ∧ ¬ X.Shared linesc m.dmem q ∧
       ¬ InRange (fb m0 + BitVec.ofNat 64 256) 56 q) :
     Mid rt S σ X lines m0 σc linesc m' := by
-  have hrt : RtAt rt σc m.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2.1⟩
+  have hrt : RtAt rt σc m.dmem := h.frame.rtAt
   have hf : Frame rt σc σc A (fun _ ↦ False) m m' :=
     ⟨hk, rt.inv_frame σc _ _ hrt.1 fun q hq ↦ hs q fun hA' ↦ (hA q hA').2.1 hq,
       LiveApart.of_kept hrt.2.1 hk, fun q hq ↦ hs q fun h' ↦ hq (.inr (.inl h')), fun q hq ↦ .inl hq,

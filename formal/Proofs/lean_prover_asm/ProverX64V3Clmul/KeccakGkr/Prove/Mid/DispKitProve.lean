@@ -329,7 +329,7 @@ theorem headInv_of (he : Entry c) (ha : Away k c A P g st0 W lines bl σc d)
     fun q hq hs ↦ hrun.stackX q (.inl (hst hq)) (shared_kit hs),
     fun q hq ↦ KeccakGkr.Frame.not_own he.rt hrun.frame (fun _ hp ↦ (he.oldLine_off hp).1) (hst hq),
     fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi (hst hq),
-    ⟨hrun.frame.2.1, hrun.frame.2.2.1, hrun.frame.2.2.2.2.2⟩, hdisp.pub, hdisp.pool, hdisp.tls,
+    hrun.frame.rtAt, hdisp.pub, hdisp.pool, hdisp.tls,
     fun q hs ↦ hdisp.own q (shared_kit hs), fun q hs ↦ hdisp.mapped q (shared_kit hs),
     fun i hi q hq hf ↦ hdisp.linesApart i hi q hq (fixed_kit hf), ⟨?_, fun i hi ↦ ?_⟩⟩
   · -- the vtable's `call` slot, read bytes the run keeps

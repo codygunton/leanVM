@@ -250,7 +250,7 @@ theorem HeadB.keep {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {
     exact ⟨⟨x, outAt_keep hi hHp hO (hagO i hi), hx⟩, heap_keep hi hHp (hagO i hi), fx, fp,
       ctrl, tt, cp, nch, addr,
       fixups_keep hi hF hin fun x hx ↦ hagO i hi x
-        (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+        (hx.imp_right .inl), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
   · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept

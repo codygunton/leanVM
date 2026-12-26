@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.EnvStep
 public import ProverX64V3Clmul.Execute.ExecOnce.Callees
 public import ProverX64V3Clmul.Execute.ExecOnce.Walks8
 public import ProverX64V3Clmul.Execute.Ends.Basic
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `execute_once` (x86-64): the drops after the run, one step
@@ -274,7 +275,7 @@ theorem RtX.gave {fb bl' : List Region} {σ' σ'' : RtState} {d1 d2 : MachineDat
   have hdj := List.disjoint_of_nodup_append hrt.nodup
   have hsep : ∀ b ∈ fb, b ∉ Lr := fun b hb ↦ hrt.sep b (List.mem_append_left _ hb)
   refine
-    { at' := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩
+    { at' := hpost.rtAt
       own := fun q hq ↦ ?_
       live := fun b ↦ ?_
       sep := fun b hb ↦ hrt.sep b (List.mem_append_right _ hb)

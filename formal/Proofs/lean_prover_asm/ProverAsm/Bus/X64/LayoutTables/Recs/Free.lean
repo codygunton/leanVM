@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Malloc
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A frame's records: `free`
@@ -92,7 +93,7 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
       cases this
     · exact hother h ⟨x, hx, (inRange_iff hxb.2.1).mpr (range_of_addr hxb.2.1 hi)⟩
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')

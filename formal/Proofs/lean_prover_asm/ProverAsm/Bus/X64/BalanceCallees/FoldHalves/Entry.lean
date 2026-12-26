@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Blk
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `from_iter<F192>`: the entry
@@ -243,7 +244,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
         hnS
       have e25 : gC σCall [(.rax, 25)] [] (entry.envAt k (g0 m0) m0) st2.data 25 = reg st2.data .rax := rfl
       refine ⟨hdf2, e20, by rw [e22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], hn, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk1 h)

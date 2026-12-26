@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.Hole
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The runtime across `MerkleBuilder::new`
@@ -80,7 +81,7 @@ theorem rtF_post {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {d1 d2 : 
     (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : Kept m0.dmem d1.dmem) (hp : RtPost rt S σ σ' G d1 d2)
     (hh : HoleKept d1 d2) (hG : ∀ p, G p → σ0.own p ∨ Unm m0 p) (hkeep : KeepsLive σ σ')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2) : RtF rt σ0 m0 σ' d2.dmem := by
-  refine ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2.1, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_,
+  refine ⟨hp.2.1, hp.2.2.1, hp.got, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_,
     fun b hb hb0 => if hbs : b ∈ σ.live then (h.blks b hbs hb0).keep hkeep else hnew b hb hbs,
     fun p hp' hu => hh p hp' (h.hole p hp' hu)⟩
   rcases hp.2.2.2.2.1 p hp' with h1 | h1 | h1

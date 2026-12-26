@@ -4,6 +4,7 @@ public import ProverAsm.Layout.X64.Build.S3Step
 public import ProverAsm.Layout.X64.Build.S4Walks
 public import NativeRustcProverX64.Transcript.Proof.Common
 public import ProverAsm.Runtime.DispatchRt
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The runtime along the fragment after a dispatch (`RunD`)
@@ -495,7 +496,7 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have bk : ∀ {q}, σ.own q ∨ (d.dmem.get? q).isNone → RtMem σs T sc.lines m0.dmem q ∨ InRegions tk q :=
     fun {q} h' => h'.elim (fun ho => rtMem_of_src (src_own hD ho))
       fun hn => .inl (.inr (.inl (none_of_kept' hk0 hn)))
-  refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun b hb hb1 hb2 => hkl b (hD.2.1 b hb hb1 hb2),
+  refine ⟨⟨⟨lines, hpost.rtAt, fun b hb hb1 hb2 => hkl b (hD.2.1 b hb hb1 hb2),
     hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hq), hD.2.2.2.2.1,
     fun b hb hn q hq => ?_, fun q ho => ?_⟩, fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,
     fun tk' b hf hl => hf.keep hl hk hcell⟩
@@ -644,7 +645,7 @@ theorem runD_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     hag q (.inl (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
       exact (hD.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.1 j hj)
-  refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun x hx hx1 hx2 => ?_,
+  refine ⟨⟨⟨lines, hpost.rtAt, fun x hx hx1 hx2 => ?_,
     hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hq), hD.2.2.2.2.1,
     fun x hx hn => hD.2.2.2.2.2.1 x (hsub x hx) hn, fun q ho => ?_⟩,
     fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,
@@ -746,7 +747,7 @@ theorem runD_realloc (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     · exact src_own hD ho
     · exact .inr (.inl (none_of_kept' hk0 hn))
     · exact src_fresh (hold x hx).1 hq
-  refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun x hx hx1 hx2 => ?_,
+  refine ⟨⟨⟨lines, hpost.rtAt, fun x hx hx1 hx2 => ?_,
     hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hq), hD.2.2.2.2.1,
     fun b hb hn q hq => ?_, fun q ho => hsrc (hown q ho)⟩,
     fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,

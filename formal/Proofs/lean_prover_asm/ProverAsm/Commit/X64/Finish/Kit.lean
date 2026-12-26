@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Coarsen.Exit
 public import ProverAsm.Commit.X64.Finish.Cuts
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # What `finish`'s and `drop_in_place::<Progress>`'s cut proofs share
@@ -232,7 +233,7 @@ theorem load_of_wordAt {env : Env} {r o n v : Nat}
 theorem RtPost.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 64 → Prop}
     {m m' : MachineData} (h : RtPost rt S σ σ' G m m') (hG : ∀ a, G a → G' a) : RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h => h.imp id fun h => h.imp id fun h => h.imp (hG a) id,
-    fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.2.2.2.2.2⟩
+    fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.got⟩
 
 /-- **Two runtime calls in a row**, the second with RSP where the first began and no more stack,
 its gift in the first's. -/
@@ -256,7 +257,7 @@ theorem RtPost.trans [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : 
     omega
   have hown : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := h1.2.2.2.2.1
   refine ⟨⟨fun r hr => (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.2.2.2.2.2⟩
+    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.got⟩
   · rcases h with (h | h | h | h) | (h | h | h | h)
     · exact .inl h
     · exact .inr (.inl h)

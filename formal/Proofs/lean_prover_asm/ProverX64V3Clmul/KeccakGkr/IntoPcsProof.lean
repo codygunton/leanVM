@@ -9,6 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpeningIntoPcsClaims
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Opening::into_pcs_claims` meets `IntoPcsSpec`
@@ -440,7 +441,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
     subst hq
     exact align_ok hpre hS80 (n := 88)
       (by show some (gC [] [(.rax, 20)] [] (entry.envAt k (g0 m0) m0) st2.data 17, 88) = _; rw [h17])
-  · refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, ?_⟩
+  · refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)

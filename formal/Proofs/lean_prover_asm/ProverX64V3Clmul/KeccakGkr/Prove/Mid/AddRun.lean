@@ -162,7 +162,7 @@ theorem RunAt.state (he : Entry c) (h : RunAt c lines bl sp σc d) (hk : Kept d.
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p ∨ InRange (reg c.m0 .rdx) stateSize p)
     (hfs : FsAt d'.dmem (reg c.m0 .rdx) sp') : RunAt c lines bl sp' σc d' := by
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have hG : ∀ p, oldLine c p → ¬scratchRet c.m0 c.n p := fun _ hp ↦ (he.oldLine_off hp).1
   have f2 : Frame c.rt σc σc W (fun _ ↦ False) d d' := by
     refine Frame.of_same hrt hk hs (fun p hp ho ↦ ?_) fun l hl i hi hp ↦ ?_

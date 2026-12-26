@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Runtime.Format
+public import ProverAsm.Runtime.X64.FormatConfined
 public import ProverAsm.Runtime.X64.Reserve
 public import ProverAsm.Runtime.Ranges
 public import ProverAsm.Bus.X64.LayoutTables.Kit
@@ -20,6 +20,7 @@ each other and the runtime with the rest of the `S` bytes of stack.
 - `Own`: a region that the function reads or writes besides its frame. `entry1`: the entry.
 - `rtIn_leaf`: a walk's writes keep it; `rtPre_callee`: a callee's precondition; `call1`: a call; `next1`, `nextRd`: an
   edge, the second with new regions that the function only reads.
+- `walkO`: a walk; it stays off the runtime's memory, so it is a run under any step relation that takes such steps.
 -/
 
 namespace ProverAsm.Runtime.X64.Fmt
@@ -392,12 +393,26 @@ theorem nextRd (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out �
     obtain ⟨rfl, rfl⟩ := hq2
     exact frame_apart hpre.1 hF hn fun i hi ↦ (hby i hi).2
 
+/-- **A walk from a cut, under any step relation that takes steps off the runtime's memory**: no region of the cut holds
+a byte left to the callees. -/
+theorem walkO {tr : Steps} [Takes rt tr] (hrt : RtPre rt S σ0 m0) {code : List Directive} {jt : List (Nat × Nat)}
+    {cuts : List Nat} (hp : NativeRustcX64.Placed code k) (hA : At2 k m0 F (Out σ0 Sf F X m0) NoH A P g st) {lv : List Leaf}
+    (hw : run code jt cuts A.i A.S = some lv)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually tr R st') lv)
+    (hb : A.born = [] := by rfl) : Eventually tr R st := by
+  have ho : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
+      ¬ σ0.own (b + BitVec.ofNat 64 i) := fun r b n hr i hi h ↦
+    hA.outer r b n hr (by rw [hb]; exact List.not_mem_nil) i hi (.inl h)
+  exact At2.walkR (Takes.lift (rt := rt) σ0 m0.dmem hrt.2.1) hp hA
+    (fun r b n hr i hi ↦ ⟨ho r b n hr i hi, fun _ ↦ ho r b n hr i hi⟩) hw hret cont
+
 /-- **A call without new regions**: the callee's contract may end at a stop; on its return it changed memory only in the
 ranges `clim` and in the bytes left to it. -/
-theorem call1 (hA : At2 k m0 F (Out σ0 S F X m0) NoH A P g st) (hb : A.born = [])
+theorem call1 {tr : Steps} (hA : At2 k m0 F (Out σ0 S F X m0) NoH A P g st) (hb : A.born = [])
     (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (hspec : SpecOrStop (Kraken.label! l) Pc Qc) (hPc : Pc st1.data)
+    {Qc : MachineData → MachineData → Prop} (hspec : SpecOrStopR tr (Kraken.label! l) Pc Qc) (hPc : Pc st1.data)
     (hi : B.i = i) {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {lim clim : List (Nat × Nat × Nat)}
     (hok : callOk2 σs res resM A B B.rs.length Sy lim clim [] = true) (hal : B.aliases = []) (hbd : B.bounds = [])
@@ -405,9 +420,10 @@ theorem call1 (hA : At2 k m0 F (Out σ0 S F X m0) NoH A P g st) (hb : A.born = [
     (hQ : ∀ d2, Qc st1.data d2 → Saved st1.data d2 ∧ SameOutside st1.data.dmem d2.dmem fun a ↦
       InLim (A.envAt k g st.data) clim a ∨ Out σ0 S F X m0 a)
     (hP : ∀ d2, Qc st1.data d2 → P' (gC σs res resM (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually tr (fun st2 ↦
       At2 k m0 F (Out σ0 S F X m0) NoH B P' (gC σs res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
-  refine At2.callS (Rc := Out σ0 S F X m0) hA hm hpc hspec hPc hi hok fun st2 hq ↦ ?_
+  refine call_leafSR hpc hspec hPc (fun _ hpc2 hsp2 hq ↦ .done _ (.inl
+    (At2.call_result (Rc := Out σ0 S F X m0) hA hm hi hok hpc2 hsp2 hq fun st2 hq ↦ ?_))) fun _ h ↦ .done _ (.inr h)
   obtain ⟨hsv, hso⟩ := hQ st2.data hq
   exact ⟨⟨hso.mono fun a h ↦ h.elim .inl fun h ↦ .inr (.inl h), fun a h ↦ .inl h,
       fun r b n hr j hj ↦ hA.outer r b n hr (by rw [hb]; exact List.not_mem_nil) j hj, hsv.2, hsv.1⟩,

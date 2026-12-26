@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Basic
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A frame's records: `malloc`
@@ -73,7 +74,7 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
     · exact .inl h
     · exact .inr h
     · exact h.elim
-  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h =>
+  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨hpost.rtAt, fun a h =>
     (hown2 a h).elim (hrt.2 a) (fun h => .inr (unm_of_kept hk0 h)), hrt.hole.trans hal.2.2⟩
   have hnb2 : ∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ' st2.data x.1 x.2 := fun x hx =>
     (hnb x hx).step hpost.1.2 hown2

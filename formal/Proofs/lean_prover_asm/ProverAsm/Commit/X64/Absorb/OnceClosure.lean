@@ -14,6 +14,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure02
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure02
 
 /-!
@@ -598,7 +599,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
         exact hq (.inr (.inl ((scratch_iff hS).mpr (by omega))))
       · exact hq (.inr (.inr (.inl (.inl h))))
   · exact fun q ho ↦ (hown' q ho).elim .inl fun h ↦ .inr (.inl h)
-  · exact GotSlots.of_sameOutside hpost.2.2.2.2.2 hso57 hlgot
+  · exact GotSlots.of_sameOutside hpost.got hso57 hlgot
   · exact hown'
   · -- the block, handed out
     obtain ⟨hmap, hnw, hall⟩ := hhand

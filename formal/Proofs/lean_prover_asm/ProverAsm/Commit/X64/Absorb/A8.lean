@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.Absorb.C8
 public import ProverAsm.Commit.X64.Absorb.Bits
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Hole
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `MerkleBuilder::absorb`: from `c8` to the claim
@@ -494,7 +495,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       have hfe := fresh_entry hrt hk0 hfr
       rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩,
         ⟨hkl, hlive, fun i h1 h2 => ?_⟩,
         by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf),
         hhk.trans ((holeKept_of_match hm hA.wf rfl).trans hhk2)⟩,

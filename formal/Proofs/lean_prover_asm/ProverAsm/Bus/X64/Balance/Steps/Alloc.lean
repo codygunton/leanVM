@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Steps.Base
 public import ProverAsm.Bus.X64.Balance.Forms.State
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `prove_balance`'s part B: a call of the allocator
@@ -60,7 +61,7 @@ theorem StateB.alloc (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr 
     rcases hown1 _ ho with h | h
     · exact hno h
     · rw [h] at hmq; cases hmq
-  refine ⟨⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq => ?_⟩, hk0.trans hk, ?_, ?_⟩, hblk⟩
+  refine ⟨⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun q hq => ?_⟩, hk0.trans hk, ?_, ?_⟩, hblk⟩
   · rcases hown1 q hq with h | h
     · exact hrt.2.2 q h
     · exact .inr (unm_of_kept hk0 (by rw [h]; rfl))

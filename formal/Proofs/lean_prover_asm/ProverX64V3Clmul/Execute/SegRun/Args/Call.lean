@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Args.Walks
 public import ProverAsm.Runtime.WriteSafe
 public import ProverX64V3Clmul.Hints.Hole
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Prediction::args` (x86-64): the call and its entry facts
@@ -397,7 +398,7 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive]; exact hrt.live, fun b hb => ?_,
+  refine ⟨hpost.rtAt, hown, by rw [hlive]; exact hrt.live, fun b hb => ?_,
     hrt.hole.trans hh⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
@@ -418,7 +419,7 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive]; exact hrt.live.cons _,
+  refine ⟨hpost.rtAt, hown, by rw [hlive]; exact hrt.live.cons _,
     fun b hb => ?_, hrt.hole.trans hh⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb

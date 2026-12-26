@@ -727,6 +727,15 @@ theorem push_mut_gen {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ 
   exact (push_mut_run (σ := σ) (e := e) (m0 := m0) hc hp hS hpre).mono fun _ h ↦
     ⟨h.1, h.2.1, h.2.2.1⟩
 
+/-- **A copy of `push_mut` meets `PushMutSpecH`**, given its walks' checks (`push_mut_run`). -/
+theorem push_mut_genH {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ S) :
+    PushMutSpecH c.sym c.size rt S := by
+  intro σ e m0 hpre
+  rw [show Kraken.label! c.sym = Host.addrOf k from hp.label (j := 0) hc.sym]
+  refine (push_mut_run (σ := σ) (e := e) (m0 := m0) hc hp hS hpre).mono fun _ h ↦ ?_
+  obtain ⟨hpc, hrsp, ⟨hdf, σ', h1, h2, h3, h4, h5, h6, h7⟩, hh⟩ := h
+  exact ⟨hpc, hrsp, hdf, σ', h1, h2, h3, h4, h5, h6, h7, hh⟩
+
 end
 
 #guard_axioms push_mut_gen

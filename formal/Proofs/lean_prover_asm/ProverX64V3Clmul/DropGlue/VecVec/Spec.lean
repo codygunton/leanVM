@@ -713,11 +713,11 @@ theorem pre_of {S : Nat} (hS : 48 ≤ S)
   subst ho
   exact ⟨hmap, hnw, fun i hi ↦ by rw [eS]; exact hown i hi, hga _ List.mem_cons_self⟩
 
-/-- **A drop of `K` `Vec<Vec<T>>`s meets its contract**, placed at `k`, using `free`'s contract with
-`Sf ≤ S - 48` bytes of stack. -/
-theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+/-- **A drop of `K` `Vec<Vec<T>>`s meets its contract with the hole left alone** (`GlueSpecH`),
+placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
+theorem drop_specH (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
     (hS : Sf + 48 ≤ S) :
-    GlueSpec sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S := by
+    GlueSpecH sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have V := pre_of (by omega) hpre
   have hB : BlOk sh m0 bl :=
@@ -732,7 +732,7 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
   refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
-      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost⟩
+      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost, hd.hole⟩
   -- The prologue (`0` to `11`): the pushes, the value in `rT`, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrT1, hrbp1, h14', h15'⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, (reg m0 .rdi, sh.size)] (fun _ ↦ 0) 0
@@ -781,16 +781,29 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte]
     rw [show k + 0 + 11 = k + (rs 0 + 5) by unfold rs; omega]
 
-/-- **A drop of one `Vec<Vec<T>>` meets its contract** (`drop_spec`, `K = 1`). -/
-theorem drop_spec_one (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
+/-- **A drop of `K` `Vec<Vec<T>>`s meets its contract** (`drop_specH`). -/
+theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 48 ≤ S) :
+    GlueSpec sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S :=
+  (drop_specH hsh hp hdk hfree hS).glue
+
+/-- **A drop of one `Vec<Vec<T>>` meets its contract with the hole left alone** (`drop_specH`,
+`K = 1`). -/
+theorem drop_spec_oneH (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
-    GlueSpec sh.entry sh.size VecOk vecVecFree vecVecReads rt S := by
-  have h := drop_spec hsh hp hdk hfree hS
+    GlueSpecH sh.entry sh.size VecOk vecVecFree vecVecReads rt S := by
+  have h := drop_specH hsh hp hdk hfree hS
   rw [hK] at h
   have hok : FieldsOk 24 1 = VecOk := funext fun d ↦ funext fun a ↦ propext (fieldsOk_one d a)
   have hfr : vecVecsFree 1 = vecVecFree := funext fun d ↦ funext fun a ↦ vecVecsFree_one d a
   have hrd : vecVecsReads 1 = vecVecReads := funext fun d ↦ funext fun a ↦ vecVecsReads_one d a
   rwa [hok, hfr, hrd] at h
+
+/-- **A drop of one `Vec<Vec<T>>` meets its contract** (`drop_spec_oneH`). -/
+theorem drop_spec_one (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+    GlueSpec sh.entry sh.size VecOk vecVecFree vecVecReads rt S :=
+  (drop_spec_oneH hsh hK hp hdk hfree hS).glue
 
 end
 

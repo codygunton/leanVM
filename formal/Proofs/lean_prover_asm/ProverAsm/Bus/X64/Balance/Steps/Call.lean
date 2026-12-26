@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Steps.Reserve
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `prove_balance`'s part B: a call that writes the frame and the blocks
@@ -62,7 +63,7 @@ theorem StateB.call (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   obtain ⟨hrt, hk0, hB, hin⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
-  refine ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq => ?_⟩, hk0.trans hk,
+  refine ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun q hq => ?_⟩, hk0.trans hk,
     hB.step hlive hk fun x hx i hi ho => ?_, fun q hq => ?_⟩
   · rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1
     · exact hrt.2.2 q h1

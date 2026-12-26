@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Ntt.Deep.Acc
 public import ProverX64V3Clmul.Ntt.Scratch.Ctx
 public import ProverAsm.Runtime.FirstDispatch
 public import Elf.X64.Sym.Cfg.Call2
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `DeepPass::in_place`'s closure: the claim between its steps

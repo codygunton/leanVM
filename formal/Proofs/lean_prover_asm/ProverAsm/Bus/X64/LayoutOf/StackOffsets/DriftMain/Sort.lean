@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Malloc
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftHole
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `driftsort_main`: the call of `drift::sort`
@@ -205,7 +206,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSortHoleSpec rt Sr false) (h
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => (h : False).elim),
     hdf2, (hk_leaf hhk hm hA.wf rfl).trans hhk2, h20, by rw [← hrdi]; exact hsort, σ,
-    ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, hrt1.2.2⟩, ?_⟩
+    ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, hrt1.2.2⟩, ?_⟩
   · -- the footprint
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))

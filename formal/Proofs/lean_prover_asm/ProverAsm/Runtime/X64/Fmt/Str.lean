@@ -343,22 +343,23 @@ theorem rd_leaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (O
   · exact hp.not_out h.rt.1 hF (.inr (.inr (.inr hf)))
 
 /-- **A writer's call** at a walk's leaf, to a cut with the same regions. -/
-theorem wcall (h : WPre rt S σ0 L a b0 m0) (hSf : Sf + F ≤ S)
+theorem wcall {tr : Steps} [Takes rt tr]
+    (h : WPre rt S σ0 L a b0 m0) (hSf : Sf + F ≤ S)
     (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st) (h0 : A.rs[0]? = some (17, F + 8)) (hb : A.born = [])
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy [(0, 0, F)] = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hr : Run rt σ0 L a b0 m0 σ b st.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop} {bs : List UInt8}
-    (hspec : SpecOrStop (Kraken.label! l) Pc fun m m' ↦ WPost rt Sf σ L a b bs m m' ∧ OkRet m') (hPc : Pc st1.data)
+    (hspec : SpecOrStopR tr (Kraken.label! l) Pc fun m m' ↦ WPost rt Sf σ L a b bs m m' ∧ OkRet m') (hPc : Pc st1.data)
     (hi : B.i = i) {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     (hok : callOk2 σs res [] A B B.rs.length Sy [(0, 0, F)] [] [] = true) (hal : B.aliases = []) (hbd : B.bounds = [])
     (hcov : (A.dirty ++ [(0, 0, F)]).all (covered σs (exOf res []) A B) = true)
     (hP : ∀ d2 σ' b', b'.text = b.text ++ bs → Run rt σ0 L a b0 m0 σ' b' d2 → OkRet d2 →
       P' (gC σs res [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH B P' g' st2) ∨ AtStop st2)
+    Eventually tr (fun st2 ↦ (∃ g', At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH B P' g' st2) ∨ AtStop st2)
       st1 := by
   have hr1 := wleaf h (by omega) hA h0 hm hw hr
   have hd := rsp_leaf hA h0 hm hrsp
-  refine Eventually.mono (call1 hA hb hm hpc hspec hPc hi hok hal hbd (by rw [List.append_nil]; exact hcov)
+  refine Eventually.monoR (call1 hA hb hm hpc hspec hPc hi hok hal hbd (by rw [List.append_nil]; exact hcov)
     (fun d2 hq ↦ ⟨hq.1.saved, (hq.1.out h hr1 hSf hd).mono fun _ h ↦ .inr h⟩) fun d2 hq ↦ ?_)
     fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩
   obtain ⟨σ', b', ht, hr2⟩ := hq.1.run
@@ -385,15 +386,17 @@ theorem wret (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out 
     hp.imp_left fun hp ↦ hp.resolve_left not_false, σ, b, ht, wleaf h hF hA h0 hm hw hr⟩
 
 /-- **A writer's tail call**: the frame popped, the callee's postcondition is the function's. -/
-theorem wtail (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hSf : Sf ≤ S)
+theorem wtail {tr : Steps} [Takes rt tr]
+    (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hSf : Sf ≤ S)
     (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st) (h0 : A.rs[0]? = some (17, F + 8))
     (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hok : ProverAsm.Commit.X64.Finish.tailOk F A.toCut Sy [(0, 0, F)] = true)
     (hd : A.dirty.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ F)) = true)
     (hr : Run rt σ0 L a b0 m0 σ b st.data) {l : Label} (hpc : st1.pc = Kraken.label! l) {Pc : MachineData → Prop}
-    {bs bs' : List UInt8} (hspec : SpecOrStop (Kraken.label! l) Pc fun m m' ↦ WPost rt Sf σ L a b bs m m' ∧ OkRet m')
+    {bs bs' : List UInt8} (hspec : SpecOrStopR tr (Kraken.label! l) Pc
+      fun m m' ↦ WPost rt Sf σ L a b bs m m' ∧ OkRet m')
     (hPc : Pc st1.data) (ht : b.text ++ bs = b0.text ++ bs') :
-    Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf m0 ∧ rspOf st2.data = rspOf m0 + 8#64 ∧
+    Eventually tr (fun st2 ↦ (st2.pc = retOf m0 ∧ rspOf st2.data = rspOf m0 + 8#64 ∧
       WPost rt S σ0 L a b0 bs' m0 st2.data ∧ OkRet st2.data) ∨ AtStop st2) st1 := by
   have hw : writesWithin Sy [(0, 0, F)] = true := by
     simp only [ProverAsm.Commit.X64.Finish.tailOk, Bool.and_eq_true] at hok
@@ -412,7 +415,7 @@ theorem wtail (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hSf : Sf ≤ S)
       exact ⟨rfl, Nat.le_refl _⟩
   obtain ⟨m1, pc1⟩ := st1
   obtain rfl : pc1 = Kraken.label! l := hpc
-  refine Eventually.mono (hspec m1 hPc) fun st2 hst ↦ hst.imp_left fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans t2, by
+  refine Eventually.monoR (hspec m1 hPc) fun st2 hst ↦ hst.imp_left fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans t2, by
     rw [h2, t1], ⟨⟨fun r hr ↦ (h3.saved.1 r hr).trans (t3.1 r hr), t3.2.trans h3.saved.2⟩, ?_, ?_⟩, h4⟩
   · refine (t4.trans h3.same).mono fun p hp ↦ ?_
     rcases hp with (⟨q, hq, q0, n, hb, hlo, hhi⟩ | hp | hp | hp) | hp | hp | (hp | hp) | hp

@@ -665,7 +665,7 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     · rw [hpc1, Tbl.bt_nxt tb hk]
       rfl
     exact
-      { rt := ⟨hfr.2.1, hfr.2.2.1, hfr.2.2.2.2.2⟩
+      { rt := hfr.rtAt
         live := fun b hb ↦ by simp [VecHdr.block] at hb
         cap := by simp
         lowOk := fun q hq ↦ ⟨hkd q (hlowF q (.inl hq)).2, (hL.frame q (.inl hq)).1,

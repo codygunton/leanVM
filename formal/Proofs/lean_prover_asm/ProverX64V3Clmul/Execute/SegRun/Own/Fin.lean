@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Own.Result
 public import ProverX64V3Clmul.KeccakGkr.Frame
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Prediction::own` (x86-64): the result and the frees
@@ -74,7 +75,7 @@ theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVe
     (hh : HoleKept d1 d2) : RtNow c σ'' bl d2 := by
   have hl : σ''.live = bl ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.erase_cons_head]
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_,
+  refine ⟨hpost.rtAt, fun p hp => ?_, hl, fun b hb => ?_,
     hrt.hole.trans hh⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h

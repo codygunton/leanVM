@@ -251,12 +251,13 @@ theorem not_ent {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a ∨ InRegions old a)
   · have := he.1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   · exact he.2 (.inr (.inr h))
 
-/-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sf` bytes and
-return address are the function's stack. -/
-theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+/-- **A callee's stack after the function's own calls**: entered with RSP `fsz` bytes below the
+entry's, its `Sf` bytes and return address are the function's stack, none of it the runtime's at
+`σ1` (`RtAt`: it owns only what it owned at the entry or what was not data memory). -/
+theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
-    (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d := by
-  obtain ⟨⟨hS0, hS1, hmap⟩, -, hla, -, -, hoff⟩ := hpre.2.1
+    {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 d) : RtPre rt Sf σ1 d := by
+  obtain ⟨⟨hS0, hS1, hmap⟩, -, -, -, -, hoff⟩ := hpre.2.1
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hf' := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
   have hin : ∀ a, scratchRet d Sf a → scratchRet m0 S a := fun a ha => by
@@ -267,9 +268,8 @@ theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
-  refine ⟨⟨by rw [hd, hf']; omega, by rw [hd, hf']; omega, fun i hi => ?_⟩, hinv,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun a ha ho => ?_, hgs,
-    fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
+  refine ⟨⟨by rw [hd, hf']; omega, by rw [hd, hf']; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
+    fun a ha ho => ?_, hrt.2.2.1, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
   · have := hk _ (hmap (S - fsz - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sf + i) := by
@@ -284,7 +284,22 @@ theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 
     have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf).toNat =
         (rspOf m0).toNat - fsz - Sf := by rw [rsp_sub (by omega), hf']
     rw [inRange_iff (by omega), h3] at ha
-    exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
+    have hst := stack_ok hpre (a := a) (by omega) (by omega)
+    rcases hrt.2.2.2 a ho with h | h | ⟨_, hr, _⟩
+    · exact hst.2 h
+    · unfold Unm at h
+      have := hst.1
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+    · cases hr
+
+/-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sf` bytes and
+return address are the function's stack. -/
+theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
+    (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d :=
+  rtpre_at hpre hS hf hd hk
+    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk, hgs, fun _ h ↦ .inl h⟩
 
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem scratch_out (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) {d : MachineData}
@@ -515,6 +530,36 @@ theorem apart_of_disj {x y : BitVec 64} {n n' : Nat} (hy : NoWrap y n')
   obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := NativeRustcX64.Sym.Cfg.common_of_not_apart hn hn' hc
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := x) (a := a) (n := n) h1 h2
   exact h i hi ((inRange_nat hy).mpr ⟨h3, h4⟩)
+
+/-! ## The hole (decision 11) -/
+
+/-- **A walk's leaf leaves the hole as it was**: it changes only its regions, which are data
+memory where it starts (`Match.outside`, `Env.WFRo.mapped`). -/
+theorem hole_match [Kraken.Labels] {m0 d d' : MachineData} {env : Env} {S' : SState} (hh : HoleKept m0 d)
+    (hwf : env.WFRo) (h0 : env.mem0 = d.dmem) (hm : Match env S' d') : HoleKept m0 d' := by
+  intro p hp hn
+  have hnd := hh p hp hn
+  rw [hm.outside p fun r b n hr ⟨h1, h2⟩ ↦ ?_, h0]
+  · exact hnd
+  · have hb := hwf.noWrap r b n hr
+    have := hwf.mapped r b n hr (p.toNat - b.toNat) (by omega)
+    have e : b + BitVec.ofNat 64 (p.toNat - b.toNat) = p := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : p.toNat - b.toNat < 2 ^ 64),
+        show b.toNat + (p.toNat - b.toNat) = p.toNat by omega]
+      exact Nat.mod_eq_of_lt p.isLt
+    rw [h0, e, Option.isNone_iff_eq_none.mp hnd] at this
+    cases this
+
+/-- **A change of bytes that were data memory at the entry leaves the hole as it was.** -/
+theorem hole_ent {m0 d d' : MachineData} {W : BitVec 64 → Prop} (hh : HoleKept m0 d)
+    (hso : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → (m0.dmem.get? a).isSome) :
+    HoleKept m0 d' := fun p hp hn ↦ by
+  rw [hso p fun hw ↦ by
+    have := hW p hw
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    cases this]
+  exact hh p hp hn
 
 end
 

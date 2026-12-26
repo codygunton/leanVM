@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Err.Cuts
 public import ProverAsm.Commit.X64.Finish.Kit
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Program::new`'s failures (P9): the facts
@@ -334,7 +335,7 @@ theorem RtE.drop (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : Lis
     fun b hb => hkeep b (gPowBlocks_live htab hb) (cbl_not_tab hpre htf hb)
   have hnbl : ∀ x ∈ nb, x ∈ σ'.live := fun x hx =>
     hkeep x (how.2 x hx).2.1 (cbl_not_nb hpre how hx)
-  refine ⟨hdf2, σ', ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
+  refine ⟨hdf2, σ', ⟨hp.2.1, hp.2.2.1, hp.got, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
     fun b hb hnc => hkeep b (hkl b hb hnc) hnc, fun b hb => ⟨fun h => absurd h (hgone b hb), nofun⟩,
     fun b hb hb0 => by rw [heq]; exact hnl b (hsub b hb) hb0,
     ⟨how.1, fun x hx => ⟨(how.2 x hx).1, hnbl x hx, (how.2 x hx).2.2⟩⟩,
@@ -373,7 +374,7 @@ theorem RtE.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {dr : Boo
     (hxb _ h).elim (tables_safe hpre hi).1.2.1 (tables_safe hpre hi).1.not_unm
   obtain ⟨htab', heq⟩ := tables_step hpre hp hk0 hsc htab hla hnf hGt hGb
     fun b hb => (hmem b).mpr ⟨fun he => hnt x hx (he ▸ hb), gPowBlocks_live htab hb⟩
-  refine ⟨σ', ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
+  refine ⟨σ', ⟨hp.2.1, hp.2.2.1, hp.got, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
     fun b hb hnc => (hmem b).mpr ⟨fun he => hx0 (he ▸ hb), hkl b hb hnc⟩,
     fun b hb => ?_, fun b hb hb0 => ?_, ⟨List.nodup_nil, nofun⟩,
     fun b hb hb0 => hnf b ((hmem b).mp hb).2 hb0, nofun,

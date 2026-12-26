@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.ArgsStep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.SegStep
 public import ProverAsm.Witness.X64.Tramp.Stream
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Call
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The segment worker (x86-64): the output path's kit
@@ -160,7 +161,7 @@ theorem Fr.RtNow.take (he : f.Ok) {σ' σ'' : RtState} {bo bl : List Region} {d1
     · rintro (h | h)
       · exact ⟨.inl (.inr h), hnot b h⟩
       · exact ⟨.inr h, fun hb ↦ hσ b hb h⟩
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_,
+  refine ⟨hpost.rtAt, fun q hq ↦ ?_, hlive, fun b hb ↦ ?_,
     hrt.hole.trans hh⟩
   · rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h

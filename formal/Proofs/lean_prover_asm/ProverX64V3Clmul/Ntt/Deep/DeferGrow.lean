@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.Deep.DeferZero
 public import ProverX64V3Clmul.Ntt.Deep.Callees
 public import ProverX64V3Clmul.Ntt.Scratch.Regrow
 public import ProverAsm.Runtime.X64.Reserve
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverX64V3Clmul.Ntt.Deep.Walks
 
 /-!

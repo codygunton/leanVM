@@ -60,8 +60,8 @@ def bitByte (x : BitVec 64) (i : Nat) : BitVec 8 := if x.getLsbD i then 1 else 0
 def recon (x : BitVec 64) : BitVec 64 := (x.setWidth 5).setWidth 64 ||| (pByte x).setWidth 64 <<< 5
 
 /-- At `kFlags`: RAX the flag word. -/
-def KP136 (m0 : MachineData) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
-  g 21 = BitVec.ofNat 64 (w m0 11) ∧ Regs136 (g 21) (g 22) (g 23) = true
+def KP136 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  g 21 = BitVec.ofNat 64 (w m0 11) ∧ Regs136 (g 21) (g 22) (g 23) = true ∧ WalkKept m0 d
 
 /-- At `kMid`: R11, R15, RBX, RBP's low bytes the flag bits `1` to `4`, RCX `recon` of the flag
 word. -/
@@ -472,7 +472,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → Machin
 theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (KF : ∀ g s, At2 k m0 frameSize NoOut NoH kFlags (KP136 m0) g s →
       Eventually (step1 Host.exe) (Final m0) s)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) :
+    (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) (hnn : WalkKept m0 s.data) :
     Eventually (step1 Host.exe) (Final m0) s := by
   have hl : ((arm 102).envAt k g s.data).load 2 88 8 = BitVec.ofNat 64 (w m0 11) :=
     rec_load' h rfl rfl hA (o := 88) (by decide) (by decide)
@@ -489,7 +489,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     refine KF _ _ (At2.next (B := kFlags) hA hm hpc' (σ := sigP0) (p := 4)
       (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
-      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨hl, ?_⟩)
+      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨hl, ?_, hnn.of_match hA.wf rfl rfl hm⟩)
     show Regs136 (((arm 102).envAt k g s.data).load 2 88 8) (BitVec.ofNat 64 0)
       (BitVec.ofNat 64 0) = true
     rw [hl]
@@ -513,7 +513,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       revert p
       refine forall_bv ?_
       decide +kernel
-    exact .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel)
+    exact .done _ (exit_final h rfl rfl hA hnn hm hpc (by decide +kernel)
       (err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_keccak_bad _ h0 hw11 (.inl (decodeFlags_bad hw11 hbad)))))
   · -- The placed byte a power of two.
@@ -527,7 +527,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     refine KF _ _ (At2.next (B := kFlags) hA hm hpc' (σ := sigP1) (p := 4)
       (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
-      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨hl, ?_⟩)
+      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨hl, ?_, hnn.of_match hA.wf rfl rfl hm⟩)
     show Regs136 (((arm 102).envAt k g s.data).load 2 88 8)
       (BinOp.apply .merge .W8 (((arm 102).envAt k g s.data).regs .r8) (BitVec.ofNat 64 1))
       (BinOp.apply .shl .W32 (UnOp.apply .ctz .W64 (UnOp.apply (.zext .W8) .W32
@@ -558,7 +558,7 @@ theorem flags_final (hp : Placed code k)
       Eventually (step1 Host.exe) (Final m0) s)
     (hA : At2 k m0 frameSize NoOut NoH kFlags (KP136 m0) g s) :
     Eventually (step1 Host.exe) (Final m0) s := by
-  obtain ⟨h21, hr⟩ := hA.p
+  obtain ⟨h21, hr, hnn⟩ := hA.p
   have hv : ∀ j, (kFlags.envAt k g s.data).vars j = g j := fun _ ↦ rfl
   refine At2.walk hp hA wFlags ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hpc' : s1.pc = Host.addrOf (k + kMid.i) := hpc
@@ -572,7 +572,7 @@ theorem flags_final (hp : Placed code k)
     (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
     (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
     (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h)
-    ⟨⟨h21, hr⟩, bitReg_low _ (by decide), bitReg_low _ (by decide), bitReg_low _ (by decide),
+    ⟨⟨h21, hr, hnn.of_match hA.wf rfl rfl hm⟩, bitReg_low _ (by decide), bitReg_low _ (by decide), bitReg_low _ (by decide),
       bitReg_low _ (by decide), h28⟩)
 
 /-- **`kMid` to `kWords`**: the flag test, else an error. The test reads RCX, `recon` of the flag
@@ -582,7 +582,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       Eventually (step1 Host.exe) (Final m0) s)
     (hA : At2 k m0 frameSize NoOut NoH kMid (KPM m0) g s) :
     Eventually (step1 Host.exe) (Final m0) s := by
-  obtain ⟨⟨h21, hr⟩, h24, h25, h26, h27, h28⟩ := hA.p
+  obtain ⟨⟨h21, hr, hnn⟩, h24, h25, h26, h27, h28⟩ := hA.p
   have hw11 := w_lt m0 11
   have hv : ∀ j, (kMid.envAt k g s.data).vars j = g j := fun _ ↦ rfl
   have ht := midTest_eval (kMid.envAt k g s.data)
@@ -598,7 +598,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       rw [recon_of_ok hf, hf] at h1
       simp [CmpOp.apply] at h1
     rw [h21] at hbad
-    exact .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel)
+    exact .done _ (exit_final h rfl rfl hA hnn hm hpc (by decide +kernel)
       (err_post hm (base1 rfl hA.fixed _ _) (by decide +kernel) (by decide +kernel)
         (decodeOp_keccak_bad _ h0 hw11 (.inl (decodeFlags_bad hw11 hbad)))))
   · -- The test passing: to `kWords`.
@@ -617,13 +617,13 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     exact KW _ _ (At2.next (B := kWords) hA hm hpc' (σ := []) (p := 4)
       (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
-      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨⟨h21, hr⟩, hok, h24, h25, h26, h27⟩)
+      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨⟨h21, hr, hnn.of_match hA.wf rfl rfl hm⟩, hok, h24, h25, h26, h27⟩)
 
 /-- **`kWords` to the end**: the ten offsets below `2 ^ 32`, then the op. -/
 theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (hA : At2 k m0 frameSize NoOut NoH kWords (KP218 m0) g s) :
     Eventually (step1 Host.exe) (Final m0) s := by
-  obtain ⟨⟨h21, hr⟩, hok, h24, h25, h26, h27⟩ := hA.p
+  obtain ⟨⟨h21, hr, hnn⟩, hok, h24, h25, h26, h27⟩ := hA.p
   have hw11 := w_lt m0 11
   rw [h21] at hok
   obtain ⟨f, hf, hfb⟩ := decodeFlags_good hw11 hok
@@ -632,7 +632,7 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals
     rintro s1 ⟨hm, hc, hpc⟩
-    refine .done _ (exit_final h rfl rfl hA hm hpc (by decide +kernel) ?_)
+    refine .done _ (exit_final h rfl rfl hA hnn hm hpc (by decide +kernel) ?_)
     simp (disch := decide) only [CondsOk, AllOf, eval_not, eval_eq0, toNat_shr32,
       toNat_rec h rfl rfl hA, Nat.reduceDiv, Bool.not_eq_eq_eq_not,
       Bool.not_true, Bool.not_false, decide_eq_true_eq, decide_eq_false_iff_not, and_true] at hc
@@ -742,10 +742,10 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
 
 /-- **The `KECCAK` arm.** -/
 theorem keccak_all (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) :
+    (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) (hnn : WalkKept m0 s.data) :
     Eventually (step1 Host.exe) (Final m0) s :=
   keccak_final hp h h0 (fun _ _ hB ↦ flags_final hp
-    (fun _ _ hC ↦ mid_final hp h h0 (fun _ _ hD ↦ words_final hp h h0 hD) hC) hB) hA
+    (fun _ _ hC ↦ mid_final hp h h0 (fun _ _ hD ↦ words_final hp h h0 hD) hC) hB) hA hnn
 
 end
 

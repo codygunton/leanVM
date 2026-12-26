@@ -8,6 +8,7 @@ public import Bridge.ProverAsm.Statement.Tables
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Runtime.Hole
 public import Bridge.ProverAsm.Statement.Bus.Layout
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # Lemmas the cut proofs of `tables`' callees share

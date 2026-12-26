@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.IntoProof.Static
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Transcript.X64Tier.Grown
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `into_proof`: the heap across the function's steps

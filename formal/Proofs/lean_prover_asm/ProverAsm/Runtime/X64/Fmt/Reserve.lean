@@ -162,10 +162,11 @@ theorem entry_at (hpre : RsvPre rt S σ0 L a b m0) (hF : 64 ≤ S) :
     omega
 
 /-- **The entry's walk**: an overflow, or the call of `finish_grow`. -/
-theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
-    (hfg : ∀ σ L b, SpecOrStop (Kraken.label! growSym) (GrowPre rt Sf σ L b) (GrowPost rt Sf σ L b))
+theorem entry_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
+    (hfg : ∀ σ L b, SpecOrStopR tr (Kraken.label! growSym) (GrowPre rt Sf σ L b) (GrowPost rt Sf σ L b))
     (hpre : RsvPre rt S σ0 L a b m0) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', At2 k m0 64 (Out σ0 S 64 b.In m0) NoH ovf (fun _ _ ↦ True) g' st') ∨
       (∃ g', At2 k m0 64 (Out σ0 S 64 b.In m0) NoH post (PostP rt σ0 L b m0) g' st') ∨ AtStop st')
       ⟨m0, Host.addrOf k⟩ := by
@@ -177,7 +178,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
   have hrun := hw.run
   have hb1 : (entry.envAt k (entryG m0 64 []) m0).base 1 = a := by
     rw [Env.base_eq (reg1 hA rfl), hrdi]
-  refine At2.walk hp hA (cuts := [31]) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO hw.rt hp hA (cuts := [31]) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, _, hpc⟩
     exact .done _ (.inl ⟨_, next1 (B := ovf) hA hm hpc (σs := []) (lim := [(0, 0, 64)]) (by decide +kernel) rfl rfl
       (by decide +kernel) trivial⟩)
@@ -239,7 +240,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
             frame_toNat hw.rt.1 hF (by omega)]
           omega)
         out := fun p hp ↦ ⟨(hout p hp).1, (hout p hp).2.1, (hout p hp).2.2.1, fun h ↦ (hout p hp).2.2.2 (.inr h)⟩ }
-    refine Eventually.mono (call1 (B := post) hA rfl hm hpc (hfg σ0 L b) hG rfl (σs := [(20, ncapS)]) (res := [])
+    refine Eventually.monoR (call1 (B := post) hA rfl hm hpc (hfg σ0 L b) hG rfl (σs := [(20, ncapS)]) (res := [])
       (resM := [(0, 16, 21), (0, 24, 22)]) (lim := [(0, 0, 64)]) (clim := [(0, 16, 40)]) (by decide +kernel) rfl rfl
       (by decide +kernel) (P' := PostP rt σ0 L b m0) (fun d2 hq ↦ ⟨hq.saved, hq.same.mono fun p h ↦ ?_⟩)
       fun d2 hq ↦ ?_) fun st2 h ↦ .inr (h.imp_left fun h ↦ ⟨_, h⟩)
@@ -277,19 +278,21 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
           fun p hp ↦ (hbuf p hp).imp_right fun h ↦ h.imp_left (unm_of_kept hk1)⟩
 
 /-- `len + additional` overflowed: `handle_error`. -/
-theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem ovf_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hpre : RsvPre rt S σ0 L a b m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ0 S 64 b.In m0) NoH ovf (fun _ _ ↦ True) g st) :
-    Eventually (step1 Host.exe) AtStop st :=
-  At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩
+    Eventually tr AtStop st :=
+  walkO hpre.1.rt hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ ⟨_, by decide +kernel, hpc.1⟩, trivial⟩
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the header takes the new block. -/
-theorem post_step (hp : NativeRustcX64.Placed code k) (hF : 64 ≤ S) (hpre : RsvPre rt S σ0 L a b m0) {g : Nat → BitVec 64}
+theorem post_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hF : 64 ≤ S) (hpre : RsvPre rt S σ0 L a b m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 64 (Out σ0 S 64 b.In m0) NoH post (PostP rt σ0 L b m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       RsvPost rt S σ0 L a b m0 st'.data) ∨ AtStop st') st := by
   obtain ⟨hw, hrdi, -⟩ := hpre
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st' ⟨_, _, hpc⟩
     exact .done _ (.inr ⟨_, by decide +kernel, hpc.1⟩)
   · intro st' ⟨hm, hc, hpc⟩
@@ -362,14 +365,15 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hF : 64 ≤ S) (hpre : Rs
         sep := fun p hp h ↦ hx p hp (hG'.2.2.2 p h) }
 
 /-- **`do_reserve_and_handle` of `alloc` meets its contract**, given `finish_grow`'s with 64 bytes less of stack. -/
-theorem rsv_spec (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
-    (hfg : ∀ σ L b, SpecOrStop (Kraken.label! growSym) (GrowPre rt Sf σ L b) (GrowPost rt Sf σ L b)) :
-    SpecOrStop (Kraken.label! rsvSym) (RsvPre rt S σ0 L a b) (RsvPost rt S σ0 L a b) := by
+theorem rsv_spec {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hS : Sf + 64 ≤ S)
+    (hfg : ∀ σ L b, SpecOrStopR tr (Kraken.label! growSym) (GrowPre rt Sf σ L b) (GrowPost rt Sf σ L b)) :
+    SpecOrStopR tr (Kraken.label! rsvSym) (RsvPre rt S σ0 L a b) (RsvPost rt S σ0 L a b) := by
   intro m0 hpre
   rw [show Kraken.label! rsvSym = Host.addrOf k from hp.label (j := 0) rfl]
-  refine Eventually.bind (entry_step hp hS hfg hpre) fun st h ↦ ?_
+  refine Eventually.bindR (entry_step hp hS hfg hpre) fun st h ↦ ?_
   rcases h with ⟨g, h⟩ | ⟨g, h⟩ | h
-  · exact Eventually.mono (ovf_step hp h) fun _ ↦ .inr
+  · exact Eventually.monoR (ovf_step hp hpre h) fun _ ↦ .inr
   · exact post_step hp (by omega) hpre h
   · exact .done _ (.inr h)
 

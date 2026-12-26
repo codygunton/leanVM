@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Cols
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `tables`' phase G: a call into the runtime from a cut
@@ -307,7 +308,7 @@ theorem stage_post (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ
     · exact .inl h'
     · exact .inr h'
     · exact absurd h (hno a h')
-  refine ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hh⟩,
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh⟩,
     fun x hx => (hnb x hx).step hpost.1.2 hown',
     fun p hp => hpost.2.2.2.1 p fun h => ?_, fun o l hol hG i hi => hpost.2.2.2.1 _ fun h => ?_⟩
   · rcases hown' a h with h | h
@@ -537,7 +538,7 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')

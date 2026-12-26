@@ -4,6 +4,7 @@ public import ProverAsm.Whir.X64.RecDrain.Entry
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Whir.X64.FoldRows.Body
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.RecDrain.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
@@ -265,7 +266,7 @@ theorem pre_step (hp : Placed code k)
     rw [and15_toNat, hbase (i := 2) (by decide) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero, (inv_tab hpre.2.2.2.2.2.2.1).2.1]
     decide
-  · refine ⟨hdf2, ⟨σ1, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩,
+  · refine ⟨hdf2, ⟨σ1, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩,
       hrt1.2.trans hh⟩, hlive⟩, hb'⟩
     rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact .inl h

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Scratch.Borrow
 public import ProverX64V3Clmul.KeccakGkr.Blocks
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A task closure's `with_scratch`: the lines grown
@@ -297,7 +298,7 @@ theorem RtIn.of_reserve (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact hn hb
     · simp only [List.foldl_cons, List.foldl_nil] at hb
       exact ((List.Nodup.mem_erase_iff hnd).mp hb).1 rfl
-  refine ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, ?_, fun i hi hi0 ↦ ?_, ?_, hh.of_kept hhk⟩
+  refine ⟨σ', hpost.rtAt, ?_, fun i hi hi0 ↦ ?_, ?_, hh.of_kept hhk⟩
   · refine ScratchF.regrow hF hk hpost.2.2.2.1 (fun i hi hi' hRp ↦ ?_) hraw.1
       (by rw [show x.cell + 16#64 = x.cell + 8#64 + 8#64 by rw [BitVec.add_assoc]; rfl]; exact hraw.2)
       hlen hal hnw' hmap'

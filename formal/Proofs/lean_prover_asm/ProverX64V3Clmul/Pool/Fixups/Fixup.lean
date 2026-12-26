@@ -140,11 +140,19 @@ theorem fix_head (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
   have hagR : ∀ q, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch q →
       st1.data.dmem.get? q = st.data.dmem.get? q := fun q _ ↦ hsame q
   have hseg1 := h.seg.of_agree hagR
+  -- the fixup's cell is in the overlay, so the overlay is allocated
+  have hm0 : 0 < t.mask := by
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h.seg.cell i hi)
+    obtain ⟨n, -, j, hj, hb, -⟩ := h.seg.rep.reach _ v hv
+    have hle := t.probeAt_le (foldHash s.fixups[i].cell) n
+    exact h.seg.table.mask_pos (j := t.probeAt (foldHash s.fixups[i].cell) n + j) (by omega)
+      (by rw [hb]; exact ProverAsm.Model.Segments.RawTable.h2_lt _)
   refine .done _ (.inr ⟨hpc1, ⟨fun q _ ↦ hsame q, fun j _ _ ↦ hsame _, hrsp1, hf1, hdf1⟩, hsame,
     ⟨hrsp1, hf1, hnf, (hkeep .rbp (by simp [fixKeep])).trans hrbp,
       (hkeep .r10 (by simp [fixKeep])).trans hr10, (hm1.regs .rdx _ hrdx).trans hcell,
       h2At_of_lanes hrbx hcell hcellLt (hm1.vregs .mm1 _ hmm1),
-      hseg1.table.ctrlBytes, fun j hj ↦ h.reads _ (.inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩))))),
+      hseg1.table.ctrlBytes hm0,
+      fun j hj ↦ h.reads _ (.inr (.inr (.inr (.inr (.inl ⟨hm0, j, hj, rfl⟩))))),
       hseg1.table.emptyCtrl, hseg1.table.key, fun j hj hf q hq ↦ h.reads _ (.inr (.inr (.inr (.inr
         (.inr (.inl ⟨hseg1.table.mask_pos hj hf, _, Nat.and_le_right,
           .inl (inRange_self_add hq (by decide))⟩)))))),

@@ -269,7 +269,7 @@ theorem RunAt.write (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     RunAt rt S σ X lines D m0 bl σc lines' d' := by
   have hst := hpre.rt.1
   have hf := h.frame
-  have hrt : RtAt rt σc d.dmem := ⟨hf.2.1, hf.2.2.1, hf.2.2.2.2.2⟩
+  have hrt : RtAt rt σc d.dmem := hf.rtAt
   have hout : ∀ p, InRange (reg m0 .rdi) 24 p → ¬ σc.own p := fun p hp ho ↦ by
     obtain ⟨i, hi, rfl⟩ := Mle.EqTabSer.eq_add_of_inRange hp
     rcases hf.2.2.2.2.1 _ ho with h' | h' | h'

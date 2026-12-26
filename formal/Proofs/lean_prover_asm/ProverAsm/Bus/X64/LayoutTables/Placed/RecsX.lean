@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Free
 public import ProverAsm.Bus.X64.LayoutTables.Placed.Occ
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A frame's records, with one more fact past a call
@@ -215,7 +216,7 @@ theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')
@@ -362,7 +363,7 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     · exact .inl h
     · exact .inr h
     · exact h.elim
-  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h =>
+  have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨hpost.rtAt, fun a h =>
     (hown2 a h).elim (hrt.2 a) (fun h => .inr (unm_of_kept hk0 h)), hrt.hole.trans hal.2.2⟩
   have hnb2 : ∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ' st2.data x.1 x.2 := fun x hx =>
     (hnb x hx).step hpost.1.2 hown2
@@ -489,7 +490,7 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
       cases this
     · exact hother h ⟨x, hx, (inRange_iff hxb.2.1).mpr (range_of_addr hxb.2.1 hi)⟩
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_, hrt.hole.trans hhk⟩
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')

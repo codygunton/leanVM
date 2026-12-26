@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Walks
 public import ProverX64V3Clmul.Execute.SegRun.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Inv
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The outputs' drop (x86-64): the call and what holds between drops
@@ -263,7 +264,7 @@ theorem Inv.drop (he : c.Entry) {j : Nat} {σ' σ'' : RtState} {d1 d2 : MachineD
     (hdf : d2.df = false) : Inv c (j + 1) σ'' d2 where
   inv := hpost.2.1
   apart := hpost.2.2.1
-  got := hpost.2.2.2.2.2
+  got := hpost.got
   kept := hI.kept.trans hpost.1.2
   same := (hI.same.trans hpost.2.2.2.1).mono fun q h ↦ by
     have sub : InRegions (outsBlocks c.bl j) q → InRegions (outsBlocks c.bl (j + 1)) q :=

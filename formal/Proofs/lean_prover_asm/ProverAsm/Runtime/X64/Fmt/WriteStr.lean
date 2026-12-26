@@ -174,8 +174,9 @@ theorem ja_spec [Kraken.Labels] {env : Env} {c l n : Nat} (hc : (env.load 1 0 8)
   omega
 
 /-- **The entry's walk.** -/
-theorem entry_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) :
-    Eventually (step1 Host.exe) (fun st' ↦
+theorem entry_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) :
+    Eventually tr (fun st' ↦
       (∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grow (PP rt σ0 L a b0 bs m0 true false true false) g' st') ∨
       (∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH fin (PP rt σ0 L a b0 bs m0 true true false true) g' st') ∨
       ∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH copy (PP rt σ0 L a b0 bs m0 true true true false) g' st')
@@ -187,7 +188,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : W
   have hn3 : ((entry.envAt k (entryG m0 48 (gotLabs ["memcpy"])) m0).vars 3).toNat = bs.length := by
     rw [show (entry.envAt k (entryG m0 48 (gotLabs ["memcpy"])) m0).vars 3 = _ from hg3, hpre.len]
   have hle := hw.str.le
-  refine At2.walk hp hA (cuts := [16, 21, 31]) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial, trivial⟩
+  refine walkO hpre.w.rt hp hA (cuts := [16, 21, 31]) (jt := jumpTable code) wEntry ⟨trivial, trivial, trivial, trivial⟩
     ⟨?_, ?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have h := of_decide_eq_true (ja_spec l0 l16 hn3 hle hc.1).symm
@@ -214,18 +215,19 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : W
         fun _ ↦ l16, fun _ ↦ by omega, fun _ ↦ hpos, fun h ↦ (by cases h)⟩⟩))
 
 /-- **The buffer grows**: `do_reserve_and_handle`. -/
-theorem grow_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 48 ≤ S)
-    (hrsv : ∀ σ b, SpecOrStop (Kraken.label! rsvSym) (RsvPre rt Sf σ L a b) (RsvPost rt Sf σ L a b))
+theorem grow_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hS : Sf + 48 ≤ S)
+    (hrsv : ∀ σ b, SpecOrStopR tr (Kraken.label! rsvSym) (RsvPre rt Sf σ L a b) (RsvPost rt Sf σ L a b))
     (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grow (PP rt σ0 L a b0 bs m0 true false true false) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grown (PP rt σ0 L a b0 bs m0 false true true false) g' st') ∨
         AtStop st') st := by
   have hF : 48 ≤ S := by omega
   have hw := hpre.w
   obtain ⟨σ, b, htx, hr, hlen, -, hpos, -⟩ := hA.p
   have hg3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
-  refine At2.walk hp hA (cuts := [16]) (jt := jumpTable code) wGrow ⟨rfl, trivial⟩ ⟨?_, trivial⟩
+  refine walkO hpre.w.rt hp hA (cuts := [16]) (jt := jumpTable code) wGrow ⟨rfl, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hr1 := run_leaf hw hF hA rfl hm (by decide +kernel) hr
   have hd := rsp_leaf hA rfl hm rfl
@@ -243,7 +245,7 @@ theorem grow_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 48 ≤ S)
   have hb1 := reg1 hA rfl
   rw [hpre.rdi] at hb1
   have hnw := hw.str.nw
-  refine Eventually.mono (call1 (B := grown) hA rfl hm hpc (hrsv σ b) ⟨hr1.pre hw hS hd, hdi, hsi⟩ rfl (σs := [])
+  refine Eventually.monoR (call1 (B := grown) hA rfl hm hpc (hrsv σ b) ⟨hr1.pre hw hS hd, hdi, hsi⟩ rfl (σs := [])
     (res := []) (resM := []) (lim := [(0, 0, 48)]) (clim := [(1, 0, 24)]) (by decide +kernel) rfl rfl
     (by decide +kernel) (P' := PP rt σ0 L a b0 bs m0 false true true false)
     (fun d2 hq ↦ ⟨hq.saved, hq.same.mono fun p h ↦ ?_⟩) fun d2 hq ↦ ?_) fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
@@ -262,24 +264,26 @@ theorem grow_step (hp : NativeRustcX64.Placed code k) (hS : Sf + 48 ≤ S)
       fun _ ↦ by rw [← htx, ← hdx]; exact hcap, hpos, fun h ↦ (by cases h)⟩
 
 /-- **After the growth.** -/
-theorem grown_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
+theorem grown_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH grown (PP rt σ0 L a b0 bs m0 false true true false) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       ∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH copy (PP rt σ0 L a b0 bs m0 true true true false) g' st') st := by
   obtain ⟨σ, b, htx, hr, -, hroom, hpos, -⟩ := hA.p
   obtain ⟨-, -, l16⟩ := load_hdr hpre.rdi hA rfl hr
-  refine At2.walk hp hA (cuts := [16]) (jt := jumpTable code) wGrown ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine walkO hpre.w.rt hp hA (cuts := [16]) (jt := jumpTable code) wGrown ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
   exact .done _ ⟨_, next1 (B := copy) hA hm hpc (σs := [(20, .load 1 16 8)]) (lim := [(0, 0, 48)]) (by decide +kernel)
     rfl rfl (by decide +kernel) ⟨σ, b, htx, run_leaf hpre.w hF hA rfl hm (by decide +kernel) hr,
       fun _ ↦ l16.trans (by rw [htx]), hroom, hpos, fun h ↦ (by cases h)⟩⟩
 
 /-- **The copy**: `memcpy`. -/
-theorem copy_step (hp : NativeRustcX64.Placed code k) (hS : Sm + 48 ≤ S) (hmc : MemcpySpec Sm)
+theorem copy_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hS : Sm + 48 ≤ S) (hmc : MemcpySpec Sm)
     (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH copy (PP rt σ0 L a b0 bs m0 true true true false) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH fin (PP rt σ0 L a b0 bs m0 true true false true) g' st') ∨
         AtStop st') st := by
   have hF : 48 ≤ S := by omega
@@ -291,7 +295,7 @@ theorem copy_step (hp : NativeRustcX64.Placed code k) (hS : Sm + 48 ≤ S) (hmc 
   have hl20 := hlen rfl
   have hrm := hroom rfl
   have hn := hpos rfl
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wCopy ⟨rfl, trivial⟩ ⟨?_, trivial⟩
+  refine walkO hpre.w.rt hp hA (cuts := []) (jt := jumpTable code) wCopy ⟨rfl, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hr1 := run_leaf hw hF hA rfl hm (by decide +kernel) hr
   have hd := rsp_leaf hA rfl hm rfl
@@ -378,7 +382,7 @@ theorem copy_step (hp : NativeRustcX64.Placed code k) (hS : Sm + 48 ≤ S) (hmc 
       · exact hno h
       · exact hno (.inr (.inr (.inr h)))
     rw [hs, hpre.bytes i hi, Option.getD_some]
-  refine Eventually.mono (call1 (B := fin) hA rfl hm hpc (orStop hmc) hP rfl (σs := [])
+  refine Eventually.monoR (call1 (B := fin) hA rfl hm hpc (orStopR rt hmc) hP rfl (σs := [])
     (res := []) (resM := []) (lim := [(0, 0, 48)]) (clim := []) (by decide +kernel) rfl rfl
     (by decide +kernel) (P' := PP rt σ0 L a b0 bs m0 true true false true)
     (fun d2 hq ↦ ⟨(hsm d2 hq.1).2.2, (hsm d2 hq.1).1.mono fun p h ↦ .inr ?_⟩) fun d2 hq ↦ ?_)
@@ -419,10 +423,11 @@ theorem copy_step (hp : NativeRustcX64.Placed code k) (hS : Sm + 48 ≤ S) (hmc 
     · exact hWp.off _ (.inr (inRange_add (Nat.lt_of_lt_of_le hi hr1.str.le))) (scratch_ret hWp.rt.1 h)
 
 /-- **The end**: the new length. -/
-theorem fin_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
+theorem fin_step {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WStrPre rt S σ0 L a b0 bs m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH fin (PP rt σ0 L a b0 bs m0 true true false true) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually tr (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       WPost rt S σ0 L a b0 bs m0 st'.data ∧ OkRet st'.data) st := by
   have hw := hpre.w
   obtain ⟨σ, b, htx, hr, hlen, hroom, -, hdone⟩ := hA.p
@@ -430,7 +435,7 @@ theorem fin_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WSt
   have hrm := hroom rfl
   have h63 := hr.str.lt
   have hnw := hw.str.nw
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wFin ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine walkO hpre.w.rt hp hA (cuts := []) (jt := jumpTable code) wFin ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
   obtain ⟨h1, h2, h3, h4⟩ := exitR hw.rt hF hA rfl rfl hm hpc (lim := [(1, 16, 24)]) (by decide +kernel)
     (by decide +kernel)
@@ -483,26 +488,27 @@ theorem fin_step (hp : NativeRustcX64.Placed code k) (hF : 48 ≤ S) (hpre : WSt
     rfl⟩
 
 /-- **`write_str` meets its contract**, given `do_reserve_and_handle`'s and `memcpy`'s with 48 bytes less of stack. -/
-theorem wstr_spec_of (hp : NativeRustcX64.Placed code k) (hSf : Sf + 48 ≤ S) (hSm : Sm + 48 ≤ S)
-    (hrsv : ∀ σ b, SpecOrStop (Kraken.label! rsvSym) (RsvPre rt Sf σ L a b) (RsvPost rt Sf σ L a b))
-    (hmc : MemcpySpec Sm) : SpecOrStop (Kraken.label! writeStrLabel) (WStrPre rt S σ0 L a b0 bs)
+theorem wstr_spec_of {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hSf : Sf + 48 ≤ S) (hSm : Sm + 48 ≤ S)
+    (hrsv : ∀ σ b, SpecOrStopR tr (Kraken.label! rsvSym) (RsvPre rt Sf σ L a b) (RsvPost rt Sf σ L a b))
+    (hmc : MemcpySpec Sm) : SpecOrStopR tr (Kraken.label! writeStrLabel) (WStrPre rt S σ0 L a b0 bs)
       fun m m' ↦ WPost rt S σ0 L a b0 bs m m' ∧ OkRet m' := by
   intro m0 hpre
   have hF : 48 ≤ S := by omega
   rw [show Kraken.label! writeStrLabel = Host.addrOf k from hp.label (j := 0) rfl]
   have hfin : ∀ {g st}, At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH fin (PP rt σ0 L a b0 bs m0 true true false true) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         WPost rt S σ0 L a b0 bs m0 st'.data ∧ OkRet st'.data) ∨ AtStop st') st := fun h ↦
-    Eventually.mono (fin_step hp hF hpre h) fun _ ↦ .inl
+    Eventually.monoR (fin_step hp hF hpre h) fun _ ↦ .inl
   have hcopy : ∀ {g st}, At2 k m0 48 (Out σ0 S 48 b0.In m0) NoH copy (PP rt σ0 L a b0 bs m0 true true true false) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         WPost rt S σ0 L a b0 bs m0 st'.data ∧ OkRet st'.data) ∨ AtStop st') st := fun h ↦
-    Eventually.bind (copy_step hp hSm hmc hpre h) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ hfin h) fun h ↦ .done _ (.inr h)
-  refine Eventually.bind (entry_step hp hF hpre) fun st h ↦ ?_
+    Eventually.bindR (copy_step hp hSm hmc hpre h) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ hfin h) fun h ↦ .done _ (.inr h)
+  refine Eventually.bindR (entry_step hp hF hpre) fun st h ↦ ?_
   rcases h with ⟨g, h⟩ | ⟨g, h⟩ | ⟨g, h⟩
-  · refine Eventually.bind (grow_step hp hSf hrsv hpre h) fun _ h ↦ ?_
+  · refine Eventually.bindR (grow_step hp hSf hrsv hpre h) fun _ h ↦ ?_
     rcases h with ⟨g, h⟩ | h
-    · exact Eventually.bind (grown_step hp hF hpre h) fun _ ⟨_, h⟩ ↦ hcopy h
+    · exact Eventually.bindR (grown_step hp hF hpre h) fun _ ⟨_, h⟩ ↦ hcopy h
     · exact .done _ (.inr h)
   · exact hfin h
   · exact hcopy h

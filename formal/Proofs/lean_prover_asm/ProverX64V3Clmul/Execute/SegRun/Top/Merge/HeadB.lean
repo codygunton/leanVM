@@ -116,7 +116,7 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
         (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q) ∧
+          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
     (ob, outBytes * gs.length) ∈ own ∧ OutsHeld c yp own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
@@ -314,7 +314,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
     exact ⟨⟨x, outAt_keep hi hHp hO (hagO i hi), hx⟩, heap_keep hi hHp (hagO i hi), fx, fp,
       ctrl, tt, cp, nch, addr,
       fixups_keep hi hF hin fun x hx ↦ hagO i hi x
-        (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+        (hx.imp_right .inl), hin⟩
   · obtain ⟨hdj, hm1, hm2, hm3⟩ := hH.objs
     exact ⟨hdj, fun i hi ↦ hk _ (hm1 i hi), fun i hi ↦ hk _ (hm2 i hi), fun i hi ↦ hk _ (hm3 i hi)⟩
   · -- output `j`'s streams' block: the frame's words `24`, `16` and the outputs' block kept
@@ -438,7 +438,7 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
     exact ⟨⟨x, outAt_keep hi hH hO (hagO i hi), hx⟩, heap_keep hi hH (hagO i hi), fx, fp,
       ctrl, tt, cp, nch, addr,
       fixups_keep hi hF hin fun x hx ↦ hagO i hi x
-        (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+        (hx.imp_right .inl), hin⟩
   · -- the function's blocks, `xb` and the new ones
     simp only [List.mem_append] at hb
     rcases hb with hb | hb | hb

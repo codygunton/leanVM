@@ -93,7 +93,7 @@ theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Se
     rw [hgm, hgc] at hm'
     exact hm'
   have htab : RawTableAt d (o + 408#64) x.overCtrl x.over := by
-    refine ⟨hdr.ptr, hdr.mask, hdr.items, hdr.ctrlBytes, ?_, ?_, ?_⟩
+    refine ⟨hdr.ptr, hdr.mask, hdr.items, fun _ ↦ hdr.ctrlBytes, ?_, ?_, ?_⟩
     · intro h0 j hj
       have h1 := (hrepg.empty (by rw [hgm]; exact h0)).2.2 j (by omega)
       have h2 : x.over.ctrl j = ProverAsm.Runtime.HashTable.ctrlEmpty := (hgc j).symm.trans h1

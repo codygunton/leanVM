@@ -16,6 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
 public meta import Elf.X64.Sym.Relabel
 
@@ -804,7 +805,7 @@ theorem rtpost_mono {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 6
     {m m' : MachineData} (h : RtPost rt S σ σ' G m m') (hG : ∀ a, G a → G' a) :
     RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h => h.imp_right (Or.imp_right (Or.imp_left (hG a))),
-    fun a ha => (h.2.2.2.2.1 a ha).imp_right (Or.imp_right (hG a)), h.2.2.2.2.2⟩
+    fun a ha => (h.2.2.2.2.1 a ha).imp_right (Or.imp_right (hG a)), h.tail⟩
 
 /-- The ranges a cut's walk may write: in the frame and the return address, or in `out`. -/
 def okq (F : Nat) (q : Nat × Nat × Nat) : Bool :=
@@ -987,7 +988,7 @@ theorem post_of_alloc (hpre : FgPreAl rt S size σ0 m0) {G : BitVec 64 → Prop}
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧
       σ1.live = (g 20, nbOf size m0) :: (old size m0).foldl List.erase σ0.live)) :
     PostP rt σ0 S size m0 g d2 := by
-  refine ⟨hdf2, hb, hh, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+  refine ⟨hdf2, hb, hh, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, ?_⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact .inl h
     · exact .inr (.inl (unm_of_kept hk1 h))

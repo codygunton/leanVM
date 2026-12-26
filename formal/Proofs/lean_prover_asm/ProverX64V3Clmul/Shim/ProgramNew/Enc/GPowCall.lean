@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Enc.After
 public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Edge
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Contract.Layout.GPowInit
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The calls of the encode loop
@@ -12,7 +13,7 @@ The loop calls `g_pow` and `TABLES`' initializer, which may build `TABLES` and c
 there (`TabPost`: `gpowPost_tab`; the initializer's call `GInitCall`, from its precondition with
 `TABLES` not built). `tab_call`: at such a call leaf from an inner cut `A` of the arm of
 instruction `pc` (`Core`), the machine reaches the cut `B` after the call with `Core`, `TABLES`
-built and the callee's result, or a stop entry (the contracts are `SpecOrStop`).
+built and the callee's result, or a stop entry (the contracts are `SpecOrAlloc`).
 `gInitCall_of_gPowInitSpec`: the initializer's call from lane A's contract of it.
 -/
 
@@ -111,7 +112,7 @@ bytes of stack, for every runtime state: from `CallPre` with `TABLES` not built 
 not `0`), `TABLES` built and memory changed only there (`TabPost`), or a stop entry.
 `gInitCall_of_gPowInitSpec` gives it from the initializer's contract. -/
 def GInitCall [Host] (rt : Runtime) (Sc : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! gInitLabel)
+  ∀ σ, SpecOrAlloc (Kraken.label! gInitLabel)
     (fun m ↦ CallPre rt Sc σ m ∧ wordOf m.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0)
     (TabPost rt Sc σ)
 
@@ -123,14 +124,14 @@ theorem ginit_call (hi : GInitCall rt Sc) {d : MachineData}
     (hn : wordOf d.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0) (σ : RtState)
     (h : CallPre rt Sc σ d) :
     Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf d ∧
-      rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧ True) ∨ AtStop st2)
+      rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧ True) ∨ AtAllocFailure st2)
       ⟨d, Kraken.Labels.label! gInitLabel⟩ :=
   (hi σ d ⟨h, hn⟩).mono fun _ h => h.imp (fun ⟨a, b, c⟩ => ⟨a, b, c, trivial⟩) id
 
 /-- **The loop's call of `TABLES`' initializer from its contract**: `CallPre` holds its
 precondition, and from `TABLES` not built its return is `TabPost` (the newly live blocks its fresh
 buffers, none live at the call, `TABLES`' 56 bytes none of the runtime's). -/
-theorem gInitCall_of_gPowInitSpec (h : ProverAsm.Contract.Layout.GPowInit.GPowInitSpec rt Sc) :
+theorem gInitCall_of_gPowInitSpec (h : ProverAsm.Contract.Layout.GPowInit.GPowInitAllocSpec rt Sc) :
     GInitCall rt Sc := by
   rintro σ m ⟨⟨hrt, hdf, h16, -, htok, hcok⟩, hn⟩
   obtain ⟨htab, hoff, hgot, -, -, hvt, hvoff, -, -, -⟩ := htok
@@ -159,7 +160,7 @@ theorem gpow_call (hg : GPowSpec rt Sc) {d : MachineData} (hb : Built d) {e : Na
     (he : (reg d .rdi).toNat % 2 ^ 32 = e) (σ : RtState) (h : CallPre rt Sc σ d) :
     Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf d ∧
       rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧
-      (reg st2.data .rax).toNat = gPowWord e) ∨ AtStop st2)
+      (reg st2.data .rax).toNat = gPowWord e) ∨ AtAllocFailure st2)
       ⟨d, Kraken.Labels.label! gPowLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   exact (hg σ e d ⟨h1, h2, h3, h4, he, h5, h6⟩).mono fun _ h =>
@@ -192,7 +193,7 @@ def CutOk (A : Cut2) : Prop := (∀ q < 12, A.rs[q]? = rs12[q]?) ∧ A.labels = 
 
 /-- **A call of the loop that may build `TABLES`** from an inner cut `A` of instruction `pc`'s arm
 (`Core`, its regions from `12` on parts of `TABLES`' buffers), its leaf checked (`callEdgeOk`):
-given the callee's run from its precondition (`hcall`, a `SpecOrStop`), to the cut `B` after it
+given the callee's run from its precondition (`hcall`, a `SpecOrAlloc`), to the cut `B` after it
 with `Core`, `TABLES` built and the callee's result `Res`, or a stop entry. -/
 theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     {Pa : (Nat → BitVec 64) → MachineData → Prop} {pc j : Nat} {g : Nat → BitVec 64}
@@ -209,12 +210,12 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     (hcall : ∀ σ, CallPre rt Sc σ st1.data →
       Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf st1.data ∧
         rspOf st2.data = rspOf st1.data + 8#64 ∧ TabPost rt Sc σ st1.data st2.data ∧
-        Res st2.data) ∨ AtStop st2) ⟨st1.data, Kraken.Labels.label! l⟩)
+        Res st2.data) ∨ AtAllocFailure st2) ⟨st1.data, Kraken.Labels.label! l⟩)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ d2 : MachineData, Core rt r pc j (gC σc res [] (A.envAt r.k g st.data) d2) d2 →
       Built d2 → Res d2 → P' (gC σc res [] (A.envAt r.k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', r.At S B P' g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', r.At S B P' g' st2) ∨ AtAllocFailure st2) st1 := by
   obtain ⟨hrs, hlab, hdo⟩ := hAok
   simp only [callEdgeOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff] at hok
   obtain ⟨⟨⟨⟨⟨⟨hcok, hcov⟩, hrsp⟩, hBlen⟩, hBal⟩, hBbd⟩, hkc⟩ := hok
@@ -259,7 +260,7 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     · exact (base_regOk hr hS' hA hrs hlab hpcl h33 h35 hq hb ho).elim .inl (fun h => .inr (.inl h))
     · obtain ⟨blk, hblk, k, hk, he⟩ := hext q b n (by omega) hb o ho
       exact .inr (.inr ⟨blk, gPowBlocks_live htab hblk, k, hk, he⟩)
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (Pc := fun m => m = st1.data)
+  refine Eventually.mono (At2.callS (Stp := AtAllocFailure) hA hm hpc (Pc := fun m => m = st1.data)
     (Qc := fun _ d2 => TabPost rt Sc σ st1.data d2 ∧ Res d2)
     (fun m hm' => by subst hm'; exact hrun.mono fun _ h => h.imp (fun h => ⟨h.1, h.2.1, h.2.2⟩) id)
     rfl hBi (σ := σc) (res := res) (resM := []) (p := 12) (lim := limF) (clim := climT) (cp := [])
@@ -299,7 +300,7 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     have hblk : (g 31, 128 * r.prog.length) ∈ σ.live := (how.2 _ (List.mem_singleton_self _)).2.1
     have hnwb := (hrt.2.1.1.2.2 _ hblk).2.1
     refine core_ghosts hcore1' hg' (rtIn_after hk0 hdf2 hrt hkl hnl how hnf hpost.2.1 hpost.2.2.1
-        hpost.2.2.2.2.2.1 hownW hkl' hnew htab' hgb (fun b hb hb2 => ?_) (fun b hb => ?_)
+        hpost.got hownW hkl' hnew htab' hgb (fun b hb hb2 => ?_) (fun b hb => ?_)
         (hhk1.trans hhq))
       (words_after hpost.2.2.2.1 hrt.2.1.1 hblk
         (fun o ho hsc => regOk_not_scratch hpre hS hnf hrsp1 (.inr (.inr ⟨_, hblk, o, ho, rfl⟩)) hsc)
