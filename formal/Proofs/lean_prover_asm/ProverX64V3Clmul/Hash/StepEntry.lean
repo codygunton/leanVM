@@ -27,7 +27,7 @@ theorem cur_zero (t : Tab C) (nm : Nat) : cur t nm 0 = N0 C nm := by
 
 /-- The runtime at the entry. -/
 theorem rt_entry (he : Entry c) : RtNow c c.σ c.σ.live [] c.m0 :=
-  ⟨⟨he.inv, he.liveApart, he.got⟩, fun _ hp => .inl (.inl hp), rfl, fun _ hb => nomatch hb⟩
+  ⟨⟨he.inv, he.liveApart, he.got⟩, fun _ hp => .inl (.inl hp), ⟨rfl, rfl⟩, rfl, fun _ hb => nomatch hb⟩
 
 /-- **The new table**: `fallible_with_capacity`'s, empty, the old one kept. -/
 theorem empty_table (he : Entry c) {σ' : RtState} {ctrl : BitVec 64} {mask : Nat} {d1 d2 : MachineData}
@@ -70,7 +70,8 @@ theorem empty_table (he : Entry c) {σ' : RtState} {ctrl : BitVec 64} {mask : Na
     · have := hW1.mapped i hi
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
-  refine ⟨hb, hng, ⟨hp, h3, hcap, hal, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp' => ?_, hlive,
+  refine ⟨hb, hng, ⟨hp, h3, hcap, hal, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩, fun p hp' => ?_,
+    hpost.2.2.2.2.2.2, hlive,
     fun b hb' => ?_⟩, hold⟩, ?_⟩
   · rcases hown p hp' with h | h
     · exact .inl (.inl h)

@@ -85,7 +85,7 @@ theorem entry_at (he : Entry c) :
     (entryGot_words (rest := [(Reg64.rdi.idx, 56)]) (syms := gotSyms) (ret := 38)
       fun l hl i hi => bytes_of_wordAt (he.got.1 l (gotSyms_sub hl)).1 i hi)
     (fun r b n hr i hi => (hclean r b n (by exact hr)).2.2 i hi)
-    ⟨⟨⟨he.inv, he.liveApart, he.got⟩, fun p hp => Or.inl hp, rfl, fun b hb => nomatch hb⟩, he.df⟩
+    ⟨⟨⟨he.inv, he.liveApart, he.got⟩, fun p hp => Or.inl hp, ⟨rfl, rfl⟩, rfl, fun b hb => nomatch hb⟩, he.df⟩
   change (entry.regions (gE c))[r]? = _ at hr
   change (entry.regions (gE c))[r']? = _ at hr'
   rw [entry_regions] at hr hr'

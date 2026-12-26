@@ -232,7 +232,7 @@ theorem entry_array {T i : Nat} (hi : i < T) {x : BitVec 64}
 /-- A late worker's memory is a worker's. -/
 theorem late_worker {d : DataMem} {x : BitVec 64} (h2 : 2 ≤ T) (h : LateMem σ0 T sc.tbs x) :
     WorkerMem σ0 wp T sc.tbs d x :=
-  h.elim (fun h => .inr ⟨h2, .inl h⟩) fun ⟨i, _, hi, hx⟩ => .inl ⟨i, hi, .inr hx⟩
+  h.elim (fun h => .inr ⟨h2, h⟩) fun ⟨i, _, hi, hx⟩ => .inl ⟨i, hi, .inr hx⟩
 
 /-- **What a late worker writes is apart from what the call reads and nobody writes** (`LateApart`): the products'
 tables, the `tls_index`, the round constants and the job vtables. -/

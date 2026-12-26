@@ -122,7 +122,7 @@ theorem mleEvalTask_spec_placed {S0 Sw : Nat} {tb cell : BitVec 64} {off : Nat}
     (hpl : Placed Field.MultilinearFoldLadder.code kl) (hpf : Placed Field.MultilinearFillEqTable.code kf)
     (hpd : Placed Field.MultilinearFillEqDoubling.code kd) (hrt : RuntimeContracts rt S0 Sw tb cell off)
     (hS : taskStack S0 ≤ S) : MleEvalTaskSpec rt S := by
-  obtain ⟨-, -, -, -, -, -, hmal, -, -, hpm, hfree, -⟩ := contracts_up hrt.1 (Nat.le_refl S0)
+  obtain ⟨-, -, -, -, hmal, -, -, hpm, hfree, -⟩ := contracts_up hrt.1 (Nat.le_refl S0)
   exact mleEvalTask_spec hpe hpp hpl hpf hpd hmal hpm hfree hS
 
 end

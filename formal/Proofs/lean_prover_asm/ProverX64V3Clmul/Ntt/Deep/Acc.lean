@@ -74,7 +74,7 @@ theorem acc_write {G : BitVec 64 → Prop} {σ : RtState} {m m' E E' : DataMem} 
   have hRH : ∀ p, InRange a n p → ¬ HeapAt H m p := fun p hp ⟨b, hb, hin⟩ ↦ h.safe_not_heap (hR p hp) b hb hin
   have hH : H m' = H m := (hHR m m' fun p hp ↦ (hs p fun hr ↦ hp.elim (hR p hr).1 (hRH p hr)).symm).symm
   refine ⟨sinkRel_write h.rel hsw hHR h.offJ h.offH hn hs hsE heq hmap (fun p hp ↦ (hR p hp).1) hRH hRE,
-    h.sub, h.offJ, fun p hg b hb ↦ h.offH p hg b (hH ▸ hb), fun p hp ↦ hk p (h.kept p hp),
+    h.sub, h.offJ, fun p hg b hb ↦ h.offH p hg b (hH ▸ hb), fun p hr hp ↦ hk p (h.kept p hr hp),
     HandOver.RtAt.frame h.rtAt hk hs (fun p hr ↦ h.safe_not_own (hR p hr)) hRg, h.keeps, h.linesLive, h.linesNew,
     h.own, h.newMem, by rw [hH]; exact h.heapLive, by rw [hH]; exact h.heapOld, h.pos0,
     fun b hb hn ↦ by rw [hH]; exact h.newInH b hb hn, fun b hb ↦ by rw [hH]; exact h.heapMono b hb,
@@ -97,7 +97,7 @@ theorem acc_rt0 {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem}
   have hNL : ∀ p, NewLive σ0 σ' T lines lines' p ↔ NewLive σ0 σ T lines lines' p := fun p ↦ by
     unfold NewLive; rw [hlive]
   refine ⟨⟨d, hd, fun p hp ↦ ?_⟩, fun p hp ↦ ?_, fun p hp ↦ hp.elim (h.offJ p) (hWJ p), fun p hp b hb ↦ ?_,
-    fun p hp ↦ hk p (h.kept p hp), hrt, fun b hb hne ↦ hlive ▸ h.keeps b hb hne,
+    fun p hr hp ↦ hk p (h.kept p hr hp), hrt, fun b hb hne ↦ hlive ▸ h.keeps b hb hne,
     fun i hi hpos ↦ hlive ▸ h.linesLive i hi hpos, h.linesNew, fun p ho' ↦ ?_,
     fun b hb hn ↦ h.newMem b (hlive ▸ hb) hn, fun b hb ↦ hlive ▸ h.heapLive b (hH ▸ hb),
     fun b hb ↦ h.heapOld b (hH ▸ hb), h.pos0, fun b hb hn ↦ ?_, fun b hb ↦ hH ▸ h.heapMono b hb,
@@ -109,7 +109,13 @@ theorem acc_rt0 {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem}
     exact hp.elim (fun hg ↦ h.offH p hg b hb) fun hw ↦ hWH p hw b hb
   · rcases hown p ho' with h1 | h1
     · exact h.own p h1
-    · exact .inr (.inl (isNone_of_kept h.kept h1))
+    · refine Classical.byContradiction fun hr ↦ hr (.inr (.inl ?_))
+      cases hv : m0.dmem.get? p with
+      | none => rfl
+      | some v =>
+        have := h.kept p hr (by rw [hv]; rfl)
+        rw [Option.isNone_iff_eq_none.mp h1] at this
+        cases this
   · rw [hH]; exact h.newInH b (hlive ▸ hb) hn
 
 end

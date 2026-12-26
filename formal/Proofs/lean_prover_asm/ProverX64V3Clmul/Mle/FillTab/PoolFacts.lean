@@ -34,7 +34,7 @@ theorem Disp.Bar.cases (h : X.Bar d q) : PoolMem X.p X.wp X.T d q ∨ X.Work d q
   rcases h with h | ⟨i, hi, hT, h0, ho, hin⟩ | ⟨hT, h⟩
   · exact .inl h
   · exact .inr (.inl ⟨i, hi, .inl ⟨hT, h0, ho, hin⟩⟩)
-  · exact .inr (.inr ⟨hT, .inl h⟩)
+  · exact .inr (.inr ⟨hT, h⟩)
 
 theorem Disp.Work.fixed (h : X.Work d q) : X.Fixed d q := .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
 

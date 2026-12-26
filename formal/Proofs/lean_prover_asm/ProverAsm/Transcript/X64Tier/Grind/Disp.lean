@@ -466,7 +466,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
             (c.m0.dmem.get? q).isSome := by
           rcases hq with h | h
           · exact reads_shared he hrt h
-          · refine ⟨he.shared q (grindShared_of_reads he (.inr h)), ?_⟩
+          · refine ⟨he.shared q (grindShared_of_reads (.inr h)), ?_⟩
             rw [eq_of_inRange1 h]
             have := he.inTask.1 0 (by decide)
             rwa [BitVec.add_zero] at this

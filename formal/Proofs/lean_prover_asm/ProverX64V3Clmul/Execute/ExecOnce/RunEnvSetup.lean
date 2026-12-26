@@ -50,6 +50,7 @@ structure SetupDone [Kraken.Labels] (rt : Runtime) (off S T : Nat) (σ σ' : RtS
   post : RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
     (fun p ↦ InRange (addrOf poolLabel) 16 p ∨ (2 ≤ T ∧ InStatics (spawnStatics (σ.tls 0)) p)) m m'
   tls0 : σ'.tls 0 = σ.tls 0
+  std : StdUsable (σ.tls 0) m'.dmem
   noGift : NoGift σ σ' m
   keeps : KeepsLive σ σ'
   pool : PoolAt p wp T m'.dmem
@@ -209,7 +210,7 @@ theorem reads' (I : SetupDone rt off S T σ σ' m m' p wp line) (hq : RunReads o
   · exact old (.inl (by rw [← (of_tls0 (off := off) I.tls0).1]; exact hq))
   · exact old (I.std_reads hq)
   · rcases I.onPool.mp hq with ⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩ | ⟨i, hi, hq⟩ | ⟨i, hi, ⟨-, h0, ho, hq⟩ | hq⟩ |
-      ⟨-, hq | hq⟩
+      ⟨-, hq⟩
     · exact blk (.inl rfl) hq
     · exact blk (.inr (.inl rfl)) hq
     · exact blk (.inr (.inr (.inl ⟨i, hi, ho, rfl⟩))) (inRange_parker hq)
@@ -220,7 +221,6 @@ theorem reads' (I : SetupDone rt off S T σ σ' m m' p wp line) (hq : RunReads o
       · exact old (I.std_reads (.inl hq))
       · exact blk (.inr (.inr (.inr ⟨i, h0, hi, rfl⟩))) hq
       · exact I.reads_tls hi (.inr hq)
-    · exact old (I.std_reads (.inr (.inr (.inr hq))))
 
 /-- The scratches' lines after the setup are the dispatcher's before it: a new worker's scratch holds none. -/
 theorem line' (I : SetupDone rt off S T σ σ' m m' p wp line) (hb : RunLine off σ' m'.dmem b) :
@@ -381,6 +381,39 @@ theorem ready' (I : SetupDone rt off S T σ σ' m m' p wp line) :
     · exact I.old_reads hro (I.mem q (.inr ⟨i, h0, hi, hr⟩)).1
     · exact I.old_reads hro (I.thr_tls h0 hi (.inr hr)).1
 
+/-- **No dispatch after the setup writes std's environment lock**: it is off the other statics and the dispatcher's
+fixed bytes (`ColdLayout`), and the rest that a dispatch writes was fresh before the setup. -/
+theorem env_off (I : SetupDone rt off S T σ σ' m m' p wp line) (hq : InRange (addrOf envLockLabel) 12 q) :
+    ¬ RunWrites off σ' m'.dmem q := by
+  have hr : RunReads off σ m.dmem q := env_reads I.ok.topo I.T2 hq
+  have hd : ¬ DispFix off σ q := I.lay.statOff q (env_stat hq)
+  have old0 : ¬ InRange (scratchCell (σ'.tls 0) off) scratchCellBytes q := fun hq ↦ by
+    rw [I.tls0] at hq
+    exact hd (.inr (.inr (.inr (.inr (.inr hq)))))
+  have fr : ¬ Fresh σ m.dmem q := I.old_reads hr
+  rintro (hx | hx | ⟨b, hb, hin⟩ | ⟨_, -, -, hx | ⟨hn, -⟩⟩ | hx)
+  · rw [(of_tls0 (off := off) I.tls0).2.2.1] at hx
+    exact hd (.inr (.inr (.inr (.inl hx))))
+  · exact old0 hx
+  · obtain ⟨_, -, -, _, _, hp, -⟩ := (I.ok.reads q hr).2.2 b (I.ok.needs_live (.inl (I.line' hb))) hin
+    exact no_pool I.cold.uninit hp
+  · exact hd (.inr (.inl hx))
+  · exact hn (I.onPool.mpr trivial)
+  · rcases I.onPool.mp hx with hx | ⟨i, hi, hx⟩ | (⟨i, h0, hi, hx | hx⟩ | ⟨l, hl, hx⟩) | ⟨i, h0, hi, hx⟩
+    · exact fr (I.mem q (.inl hx)).1
+    · rcases Nat.eq_zero_or_pos i with rfl | h0
+      · exact old0 hx
+      · exact fr (I.thr_tls h0 hi (.inl hx)).1
+    · exact fr (I.mem q (.inr ⟨i, h0, hi, hx⟩)).1
+    · exact fr (I.thr_tls h0 hi (.inr (.inr ⟨h0, hx⟩))).1
+    · have he : (addrOf envLockLabel, 12) ∈ spawnStatics (σ.tls 0) := List.mem_append_left _ (by simp)
+      have hl : (addrOf l.1, l.2) ∈ spawnStatics (σ.tls 0) :=
+        List.mem_append_right _ (List.mem_map_of_mem (f := fun l ↦ (addrOf l.1, l.2)) hl)
+      exact not_both_of_apart ((List.pairwise_append.mp I.lay.pair).2.2 (addrOf envLockLabel, 12) (by simp) _
+        (List.mem_map_of_mem (f := fun l ↦ (addrOf l.1, l.2)) ‹l ∈ _›)) (I.lay.statics _ he).1
+        (I.lay.statics _ hl).1 hq hx
+    · exact fr (I.thr_tls h0 hi (.inr hx)).1
+
 /-- **The pool is ready after the setup.** -/
 theorem up (I : SetupDone rt off S T σ σ' m m' p wp line) : UpAt off σ' m'.dmem T p wp (lines line) where
   ready := I.ready'
@@ -403,6 +436,7 @@ theorem up (I : SetupDone rt off S T σ σ' m m' p wp line) : UpAt off σ' m'.dm
   fixOff := fun _ q hq b hb hin ↦ by
     rw [(of_tls0 (off := off) I.tls0).1] at hq
     exact I.old_reads (.inl hq) (I.blk_fresh hb hin)
+  env := fun _ ↦ ⟨I.std.1, fun _ hq ↦ I.env_off hq⟩
 
 /-- **The bytes a dispatch writes after the setup** were written before it or fresh. -/
 theorem writes' (I : SetupDone rt off S T σ σ' m m' p wp line) (hq : RunWrites off σ' m'.dmem q) :
@@ -412,8 +446,9 @@ theorem writes' (I : SetupDone rt off S T σ σ' m m' p wp line) (hq : RunWrites
     exact .inr (.inl hq)
   have stat : InStatics (spawnStatics (σ'.tls 0)) q → RunWrites off σ m.dmem q := fun hq ↦ by
     rw [I.tls0] at hq
-    exact .inr (.inr (.inr (.inl ⟨T, I.ok.topo, I.T2, .inr hq⟩)))
-  rcases hq with hq | hq | ⟨b, hb, hq⟩ | ⟨_, -, -, hq | hq⟩ | hq
+    exact .inr (.inr (.inr (.inl ⟨T, I.ok.topo, I.T2, .inr
+      ⟨fun ⟨_, _, _, _, _, hp, _⟩ ↦ no_pool I.cold.uninit hp, hq⟩⟩)))
+  rcases hq with hq | hq | ⟨b, hb, hq⟩ | ⟨_, -, -, hq | ⟨-, hq⟩⟩ | hq
   · exact .inl (.inl (by rw [← (of_tls0 (off := off) I.tls0).2.2.1]; exact hq))
   · exact .inl (old0 hq)
   · exact .inl (.inr (.inr (.inl ⟨b, I.line' hb, hq⟩)))
@@ -559,7 +594,7 @@ theorem runEnv_setup [Host] {rt : Runtime} {S off T : Nat} {σ : RtState} {bl : 
           · exact (lay.roOff q ⟨_, ro_once, hx⟩).1 ⟨r, hr, hq⟩⟩⟩, hhk, hslots, himg, hwi⟩,
       ⟨fun i hi ↦ (h.reads _ (hsR _ (.inr (.inr (.inl (inR hi)))))).2.1, lay.slotNw,
         fun i hi ↦ hstk _ (hsR _ (.inr (.inr (.inl (inR hi)))))⟩, lay.poolSlot, hdf, hal⟩
-  · obtain ⟨σ', p, wp, hpost, ht0, hng, hkl, hpa, hal', hcl, -, hfr, hpl, hwf, ⟨hsa, hmade⟩, hhole, hnew⟩ := hq
+  · obtain ⟨σ', p, wp, hpost, ht0, hng, hkl, hpa, hal', hcl, hstd, hfr, hpl, hwf, ⟨hsa, hmade⟩, hhole, hnew⟩ := hq
     have hsc : ∀ {q}, scratch m S q → scratchRet m S q := fun hx ↦ Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _)
     have offB : ∀ b ∈ σ.live, ∀ q, RunReads off σ m.dmem q → ¬ InRange b.1 b.2 q := fun b hb q hq hin ↦ by
       obtain ⟨_, -, -, _, _, hp, -⟩ := (h.reads q hq).2.2 b hb hin
@@ -571,12 +606,13 @@ theorem runEnv_setup [Host] {rt : Runtime} {S off T : Nat} {σ : RtState} {bl : 
         liveStk := fun b hb q hin hx ↦ hlst b hb q hin (hsc hx)
         stat := fun b hb q hin hx ↦ hx.elim (fun hx ↦ offB b hb q (hpR q hx) hin)
           fun ⟨_, r, hr, hx⟩ ↦ offB b hb q (hstR r hr q hx) hin
-        post := hpost, tls0 := ht0, noGift := hng, keeps := hkl, pool := hpa
+        post := hpost, tls0 := ht0, std := hstd hT, noGift := hng, keeps := hkl, pool := hpa
         align := hal', closed := hcl, mem := hfr, live := hpl
         workers := hwf, start := hsa, made := hmade, fresh := hnew }
     refine ⟨σ', I.next hok.1 hbl fun b hb ↦ ⟨hnb b hb, offB b (hbl b hb)⟩, fun hu ↦ no_pool hu hpa, ?_, hkl, hhole⟩
     · have hG : ∀ q, (InRange (addrOf poolLabel) 16 q ∨ (2 ≤ T ∧ InStatics (spawnStatics (σ.tls 0)) q)) →
-          RunWrites off σ m.dmem q := fun q hq ↦ .inr (.inr (.inr (.inl ⟨T, h.topo, hT, hq.imp_right And.right⟩)))
+          RunWrites off σ m.dmem q := fun q hq ↦ .inr (.inr (.inr (.inl ⟨T, h.topo, hT, hq.imp_right fun h ↦
+            ⟨fun ⟨_, _, _, _, _, hp, _⟩ ↦ no_pool hun hp, h.2⟩⟩)))
       obtain ⟨a, b, c, d, -, f, g⟩ := hpost
       exact ⟨a, b, c, fun q hq ↦ d q fun hx ↦ hq (hx.imp_right fun hx ↦ hx.imp_right fun hx ↦ hx.imp_left (hG q)),
         fun q hq ↦ (hng q hq).imp_right .inl, f, g⟩

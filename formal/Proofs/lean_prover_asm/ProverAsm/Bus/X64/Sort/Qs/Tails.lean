@@ -64,7 +64,7 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
   refine Eventually.mono hcall fun st2 h => ?_
   rcases h with ⟨h1, h2, h3⟩ | h
   · obtain ⟨σ', ys', hrt', hlive, hno, hv', hp, hs, hdf'⟩ := tail_post_sub (post := []) hloc
-      hmap hpre.1.1 (by simpa using hlen) (hrt.post hsv) hrt.2.2.2.2.2.2 (by simpa using hv) hrsp hrdi h3
+      hmap hpre.1.1 (by simpa using hlen) (hrt.post hsv) hrt.2.2.2.2.2.2.1 (by simpa using hv) hrsp hrdi h3
     refine .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), σ', pre ++ ys', hrt', hlive.trans hrt.2.2.2.2.2.1, hno,
       by simpa using hv', ?_, done_fin hdone hp hs, hdf'⟩
     exact ((List.Perm.refl pre).append hp).trans hperm

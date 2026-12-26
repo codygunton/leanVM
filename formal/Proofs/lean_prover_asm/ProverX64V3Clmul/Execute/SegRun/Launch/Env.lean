@@ -61,9 +61,9 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       rwa [he] at h
   have htls : TlsScratch σ c.threads σ.tls off lines d := hu.ready.1.2.2.2.1
   have hpp := hu.ready.1.2.1 hT
-  -- a byte the environment reads that is in no block of the pool keeps its value
-  have keep : ∀ q, RunReads off σ d q → (∀ b, PoolNeeds σ c.threads p wp d b → ¬ InRange b.1 b.2 q) →
-      d'.get? q = d.get? q := fun q hq hb ↦ hso q fun hx ↦ by
+  -- a byte the environment reads that is none of the pool's keeps its value
+  have keepP : ∀ q, RunReads off σ d q → ¬ PoolMem p wp c.threads d q → d'.get? q = d.get? q :=
+    fun q hq hb ↦ hso q fun hx ↦ by
     obtain ⟨r1, r2, r3⟩ := so.reads q (hR hq)
     rcases hx with h | h | ⟨b, h, hin⟩ | h | h | h
     · exact r1 h
@@ -72,9 +72,12 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
     · rcases tableMem_split hstep h with h | ⟨x, h, hin⟩
       · exact so.tabReads q (hR hq) h
       · exact (hfresh x ((hlive x).mpr (.inr (.inr h))) (htN x h) q hin).elim r1 (isSome_isNone r3)
-    · obtain ⟨b, hn, hin⟩ := poolMem_needs (σ := σ) h
-      exact hb b hn hin
+    · exact hb h
     · exact isSome_isNone r3 h
+  have keep : ∀ q, RunReads off σ d q → (∀ b, PoolNeeds σ c.threads p wp d b → ¬ InRange b.1 b.2 q) →
+      d'.get? q = d.get? q := fun q hq hb ↦ keepP q hq fun h ↦ by
+    obtain ⟨b, hn, hin⟩ := poolMem_needs (σ := σ) h
+    exact hb b hn hin
   -- the pool's blocks are live
   have needL : ∀ b, PoolNeeds σ c.threads p wp d b → b ∈ σ.live := fun b hb ↦
     hok.needs_live (.inr ⟨c.threads, hok.topo, hT, p, wp, hpp.pool, hb⟩)
@@ -116,7 +119,9 @@ theorem launch_env (so : Sofar c σ lv tb d) {tb0 : BitVec 64} {off : Nat}
       woken := ProverX64V3Clmul.Execute.ExecOnce.Woken.of_kept harr
       arr0 := fun q hq ↦ harr q (Nat.lt_of_lt_of_le hq hw1)
       got := so.got
-      fix := fun q hq ↦ fixK q (hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right .inl))))
+      fix := fun q hq ↦ fixK q (hq.imp (fun h ↦ Nat.lt_of_lt_of_le h (by decide)) (Or.imp
+        (fun h ↦ Nat.lt_of_lt_of_le h (by decide)) (Or.imp_right (Or.imp_right .inl))))
+      env := fun q hq ↦ keepP q (env_reads hok.topo hT hq) (hu.env_pool hT hq).1
       mapped := fun q hq ↦ hk q (hok.reads q hq).2.1
       nbLive := fun b hb ↦ ⟨(hnew' b hb).1, fun i hi e ↦ by
         have hpos : 0 < b.2 := (hla'.2.2 b (hnew' b hb).1).2.2.2.2.1

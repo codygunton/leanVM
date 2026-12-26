@@ -222,11 +222,11 @@ structure ReadAt [Kraken.Labels] (S : Nat) (σ' : RtState) (m' : MachineData) (M
   off : ∀ p, InRange r.1 r.2 p → ¬ scratchRet m' S p ∧ ¬ σ'.own p ∧ ¬ M p ∧ ¬ InRegions (relroRegions proverData) p
 
 /-- **The GOT slots of the C library's functions that the setup calls** (`setupGotSyms`), at a state `m'`: each a region
-the call only reads, holding the function that the loader binds; `statx`'s, a weak symbol, holding it or `0`. -/
+the call only reads, holding the function that the loader binds; `statx`'s and `getrandom`'s, weak symbols, holding it or `0`. -/
 structure SetupGot [Kraken.Labels] (S : Nat) (σ' : RtState) (m' : MachineData) (M : BitVec 64 → Prop) : Prop where
   slots : ∀ l ∈ setupGotSyms, ReadAt S σ' m' M (gotAddr l, 8)
   bound : ∀ l ∈ topoLibcSyms ++ hrkLibcSyms ++ ["open64"], WordAt m'.dmem (gotAddr l) 8 (addrOf l).toNat
-  statx : WordAt m'.dmem (gotAddr "statx") 8 (addrOf "statx").toNat ∨ WordAt m'.dmem (gotAddr "statx") 8 0
+  weak : ∀ l ∈ setupWeakSyms, WeakSlot m' l
 
 /-- **What the end statements' premises do not give of the setup's image**, at the state `m'` where the setup starts,
 with `S` bytes of stack and the runtime at `σ'`. OPEN, each a fact of the link or the loader:
@@ -234,9 +234,8 @@ with `S` bytes of stack and the runtime at `σ'`. OPEN, each a fact of the link 
 - `placed`: `relroPlaced_of_layout`, for a layout that passes `relroPlaceOk` too. The four messages' alignment and the
   path error's address other than `0` come from it;
 - `tlsStatics`: `TlsOffStatics` (`EntryStatics.lean`), lane A;
-- `tlsWord`: `LoaderTls`, held, not in the end statements;
-- `got`: the loader's binding. No producer today: `RtPre` states it of `runtimeSyms` only, and eleven of
-  `setupGotSyms` are not in that list. `setupGot_of_slots` gives it once they are. -/
+- `tlsWord`: `LoaderTls`;
+- `got`: `setupGot_of_image`. -/
 structure SetupOpen [Kraken.Labels] (S : Nat) (σ' : RtState) (m' : MachineData) (M : BitVec 64 → Prop) : Prop where
   near : RelroNear
   placed : RelroPlaced
@@ -289,30 +288,6 @@ theorem Quiet.readAt {r : Region} (h : Quiet σ m stackSize unit R buf cap M r)
     obtain ⟨h1, h2⟩ := hC.offCall h.mapped hp hc ho
     exact ⟨h1, h2, hM, hD⟩⟩
 
-/-- **The setup's GOT slots, from the runtime's precondition**, once `runtimeSyms` holds each of `setupGotSyms`: the
-slots' words and places are `GotSlots`' and `GotOffStack`'s at the state itself, the image is apart from them
-(`ImageSafe`), and so is the statics' memory (`StaticsMemSafe`). The hypothesis `hsub` is FALSE of today's
-`runtimeSyms`, so today this proves nothing: it says that extending that list is enough. -/
-theorem setupGot_of_slots (hsub : ∀ l ∈ setupGotSyms, l ∈ runtimeSyms) (hG : GotSlots σ' m'.dmem)
-    (hK : GotOffStack m' S) (hS : ImageSafe σ m.dmem) (hM : StaticsMemSafe σ M) : SetupGot S σ' m' M := by
-  have hw : ∀ l ∈ setupGotSyms, WordAt m'.dmem (gotAddr l) 8 (addrOf l).toNat := fun l hl ↦ (hG.1 l (hsub l hl)).1
-  refine ⟨fun l hl ↦ ⟨(hw l hl).1, (hG.1 l (hsub l hl)).2.1, fun p hp ↦ ?_⟩, fun l hl ↦ hw l ?_, .inl (hw _ ?_)⟩
-  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hp
-    refine ⟨hK l (hsub l hl) i hi, (hG.1 l (hsub l hl)).2.2 i hi, fun h ↦ ?_, fun ⟨r, hr, h⟩ ↦ ?_⟩
-    · refine (hM _ h).2.1 l (hsub l hl) i hi ?_
-      unfold InRange
-      rw [BitVec.sub_self]
-      exact Nat.one_pos
-    · exact (hS.1 r (List.mem_append_right _ hr)).2.2.1 l (hsub l hl) i hi h
-  · unfold setupGotSyms
-    rcases List.mem_append.mp hl with h | h
-    · rcases List.mem_append.mp h with h | h
-      · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))
-      · exact List.mem_append_left _ (List.mem_append_right _ h)
-    · exact List.mem_append_right _ h
-  · unfold setupGotSyms
-    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
-
 /-- A region of the image at the entry: mapped, not wrapping around, off the call's objects, the runtime's memory
 and its live blocks. -/
 theorem image_place (hA : ImageApart σ m stackSize unit R buf cap) {r : Region} (hr : InImage r) :
@@ -357,6 +332,31 @@ theorem quiet_ro (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m
     exact hA.1.2.1 p ⟨r', h', hp'⟩ ⟨q, List.mem_append_right _ hq, hqp⟩
   · exact hA.1.2.2.1 p ⟨r', List.mem_append_right _ h', hp'⟩ h
 
+/-- A setup's GOT slot is one of the image's regions. -/
+theorem slot_inImage {l : Label} (hl : l ∈ setupSlotSyms ++ setupWeakSyms) : InImage (gotAddr l, 8) :=
+  ⟨Nat.succ_pos 7, _, slot_mem_image (slot_mem hl), 0, Nat.le_of_eq (Nat.zero_add _), (BitVec.add_zero _).symm⟩
+
+/-- A setup's GOT slot is `Quiet`. -/
+theorem quiet_slot (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m) {l : Label}
+    (hl : l ∈ setupSlotSyms ++ setupWeakSyms) : Quiet σ m stackSize unit R buf cap M (gotAddr l, 8) := by
+  obtain ⟨hA, -, -, hMS, -⟩ := hE
+  obtain ⟨h1, h2, -, h3⟩ := image_place hA (slot_inImage hl)
+  exact ⟨h1, h2, fun p hp ↦ ⟨(h3 p hp).2.1, (h3 p hp).2.2, fun h ↦ (hMS p h).2.2 (h3 p hp).1,
+    hA.1.2.2.1 p ⟨_, List.mem_append_left _ (slot_mem hl), hp⟩⟩⟩
+
+omit [Kraken.Labels] in
+/-- The functions the setup and `hashmap_random_keys` call through a GOT slot are in the end statements' lists. -/
+theorem setupGotSyms_slots : (∀ l ∈ setupGotSyms, l ∈ setupSlotSyms ++ setupWeakSyms) ∧
+    ∀ l ∈ topoLibcSyms ++ hrkLibcSyms ++ ["open64"], l ∈ setupSlotSyms := by
+  decide +kernel
+
+/-- **The setup's GOT slots**, from the end statements' premises on the image (`ImageApart`) and on what the loader binds
+(`SetupSlots`, HELD with the text of `setupSlotRegions`). -/
+theorem setupGot_of_image (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
+    (hC : InCall σ m stackSize unit R buf cap S σ' m') (hS : SetupSlots m') : SetupGot S σ' m' M :=
+  ⟨fun l hl ↦ (quiet_slot hE (setupGotSyms_slots.1 l hl)).readAt hC, fun l hl ↦ hS.1 l (setupGotSyms_slots.2 l hl),
+    hS.2⟩
+
 omit [Kraken.Labels] in
 theorem keysTls_mem : keysTlsIndexLabel ∈ tlsIndexSyms := by
   decide +kernel
@@ -394,21 +394,6 @@ theorem data_region {l : Label} {n : Nat} (h : ∃ t ∈ proverData, t.1 = l ∧
   exact List.mem_map_of_mem (f := fun t : Label × List RelroItem ↦
     ((Kraken.label! t.1).toBitVec, (t.2.map RelroItem.size).sum)) ht
 
-/-- A byte of std's private statics is the statics' memory's or a static's. -/
-theorem stdStatic_data (hM : ∀ p, TlsCells tb cell off p → M p) {p : BitVec 64} (h : StdStatic tb p) :
-    M p ∨ InRegions (relroRegions proverData) p := by
-  obtain ⟨r, hr, hp⟩ := h
-  simp only [stdStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact .inr ⟨_, data_region (l := spawnMinLabel) (n := 8) (by decide +kernel), hp⟩
-  · exact .inr ⟨_, data_region (l := threadIdCounterLabel) (n := 8) (by decide +kernel), hp⟩
-  · exact .inr ⟨_, data_region (l := minStackDlsymLabel) (n := 8) (by decide +kernel), hp⟩
-  · exact .inr ⟨_, data_region (l := envLockLabel) (n := 12) (by decide +kernel), hp⟩
-  · exact .inr ⟨_, data_region (l := statxStateLabel) (n := 1) (by decide +kernel), hp⟩
-  · exact .inr ⟨_, data_region (l := dtorsKeyLabel) (n := 16) (by decide +kernel),
-      Nat.lt_of_lt_of_le hp (Nat.le_add_right 8 8)⟩
-  · exact .inl (hM p (.inr (.inr (.inr (.inr hp)))))
-
 /-- What `hashmap_random_keys` writes are statics. -/
 theorem hrkWrites_data {r : Region} (h : r ∈ hrkWrites) : r ∈ relroRegions proverData := by
   simp only [hrkWrites, getrandomStatics, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -418,6 +403,43 @@ theorem hrkWrites_data {r : Region} (h : r ∈ hrkWrites) : r ∈ relroRegions p
   · exact data_region (l := hrkAvail) (n := 1) (by decide +kernel)
   · exact data_region (l := hrkInsecure) (n := 1) (by decide +kernel)
   · exact data_region (l := hrkOsFunctions) (n := 8) (by decide +kernel)
+
+/-- A byte that `TOPOLOGY`'s setup writes besides `TOPOLOGY` is the statics' memory's or a static's. -/
+theorem topoStatic_data (hM : ∀ p, TlsCells tb cell off p → M p) {p : BitVec 64} (h : InStatics (topoStatics tb) p) :
+    M p ∨ InRegions (relroRegions proverData) p := by
+  obtain ⟨r, hr, hp⟩ := h
+  have hr : r ∈ [(addrOf envLockLabel, 12), (addrOf statxStateLabel, 1), (keysCell tb, keysBytes)] ++
+      (addrOf hrkOsFunctions, 8) :: getrandomStatics := hr
+  rcases List.mem_append.mp hr with hr | hr
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · exact .inr ⟨_, data_region (l := envLockLabel) (n := 12) (by decide +kernel), hp⟩
+    · exact .inr ⟨_, data_region (l := statxStateLabel) (n := 1) (by decide +kernel), hp⟩
+    · exact .inl (hM p (.inr (.inr (.inr (.inl hp)))))
+  · refine .inr ⟨r, hrkWrites_data ?_, hp⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact List.mem_append_right _ (List.mem_singleton_self _)
+    · exact List.mem_append_left _ hr
+
+omit [Kraken.Labels] in
+theorem startStatics_listed : ∀ l ∈ startStatics, ∃ t ∈ proverData, t.1 = l.1 ∧
+    l.2 ≤ (t.2.map RelroItem.size).sum := by
+  decide +kernel
+
+/-- A byte that `POOL`'s setup writes besides `POOL` is the statics' memory's or a static's. -/
+theorem spawnStatic_data (hM : ∀ p, TlsCells tb cell off p → M p) {p : BitVec 64} (h : InStatics (spawnStatics tb) p) :
+    M p ∨ InRegions (relroRegions proverData) p := by
+  obtain ⟨r, hr, hp⟩ := h
+  rcases List.mem_append.mp hr with hr | hr
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    · exact .inr ⟨_, data_region (l := spawnMinLabel) (n := 8) (by decide +kernel), hp⟩
+    · exact .inr ⟨_, data_region (l := minStackDlsymLabel) (n := 8) (by decide +kernel), hp⟩
+    · exact .inr ⟨_, data_region (l := envLockLabel) (n := 12) (by decide +kernel), hp⟩
+    · exact .inl (hM p (.inr (.inr (.inr (.inr hp)))))
+  · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨t, ht, he, hle⟩ := startStatics_listed l hl
+    exact .inr ⟨_, data_region ⟨t, ht, he, rfl⟩, Nat.lt_of_lt_of_le hp hle⟩
 
 /-- The regions of a list of labels that the image's lists hold. -/
 theorem listed_quiet (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
@@ -500,8 +522,7 @@ theorem topoMessage_at (hP : RelroPlaced) {l : Label} (hl : l ∈ topoMessages) 
 theorem topoReads_at (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hC : InCall σ m stackSize unit R buf cap S σ' m') (hO : SetupOpen S σ' m' M) {r : Region}
     (hr : r ∈ topoImageReads) : Mapped m'.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ p, InRange r.1 r.2 p →
-      ¬ scratchRet m' S p ∧ ¬ σ'.own p ∧ ¬ InRange (addrOf topologyLabel) 24 p ∧
-        ¬ InRange (keysCell tb) keysBytes p ∧ ¬ StdStatic tb p ∧ ∀ w ∈ hrkWrites, ¬ InRange w.1 w.2 p := by
+      ¬ scratchRet m' S p ∧ ¬ σ'.own p ∧ ¬ InRange (addrOf topologyLabel) 24 p ∧ ¬ InStatics (topoStatics tb) p := by
   have hM : ∀ p, TlsCells tb cell off p → M p := hE.2.1.2.2.2.2.2.2.2.2.2.2.2
   have hq : ReadAt S σ' m' M r := by
     unfold topoImageReads at hr
@@ -515,9 +536,8 @@ theorem topoReads_at (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap 
       exact (listed_quiet hE (List.mem_append_left _ ht)).readAt hC
   refine ⟨hq.mapped, hq.noWrap, fun p hp ↦ ?_⟩
   obtain ⟨hs, ho, hm, hd⟩ := hq.off p hp
-  refine ⟨hs, ho, fun h ↦ hd ⟨_, data_region (l := topologyLabel) (n := 24) (by decide +kernel), h⟩,
-    fun h ↦ hm (hM p (.inr (.inr (.inr (.inl h))))), fun h ↦ ?_, fun w hw h ↦ hd ⟨w, hrkWrites_data hw, h⟩⟩
-  exact (stdStatic_data hM h).elim hm hd
+  exact ⟨hs, ho, fun h ↦ hd ⟨_, data_region (l := topologyLabel) (n := 24) (by decide +kernel), h⟩,
+    fun h ↦ (topoStatic_data hM h).elim hm hd⟩
 
 /-- **What `TOPOLOGY`'s setup reads of the image**, at a state `m'` of the call. -/
 theorem topoImage_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
@@ -536,7 +556,7 @@ theorem topoImage_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R bu
   have j1 := jumpTab_of hI.2 hO.near (setupListed.jumps (".LJTI977_0", 6, _) (List.mem_of_getElem? (i := 1) rfl))
   have g : ∀ l ∈ topoLibcSyms, WordAt m'.dmem (gotAddr l) 8 (addrOf l).toNat := fun l hl ↦
     hO.got.bound l (List.mem_append_left _ (List.mem_append_left _ hl))
-  exact ⟨fun r hr ↦ topoReads_at hE hC hO hr, g, hO.got.statx, hO.tlsWord, fun l hl ↦ topoAligned_at hI hl,
+  exact ⟨fun r hr ↦ topoReads_at hE hC hO hr, g, hO.got.weak _ (List.mem_cons_of_mem _ List.mem_cons_self), hO.tlsWord, fun l hl ↦ topoAligned_at hI hl,
     topoAligned32_at hI, fun l hl ↦ topoMessage_at hO.placed hl, fun l hl ↦ topoMount_at hI hl, topoMountFn_at hI,
     b0, b1, b2, fun s hs ↦ hB (t := s) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hs))),
     fun v hv ↦ topoVector_at hI hv, w3, fun i hi ↦ topoEmpty_at hI hi, w4, j0, j1⟩
@@ -545,42 +565,60 @@ theorem topoImage_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R bu
 theorem hrkStatics_of_entry (hA : ImageApart σ m stackSize unit R buf cap)
     (hC : InCall σ m stackSize unit R buf cap S σ' m') : HrkStatics S σ' m' := by
   intro r hr
-  have hI := List.mem_append_right (ProverAsm.Statement.tlsIndexRegions (tlsIndexSyms.map addrOf) ++
-    ProverAsm.Statement.tableRegions proverRodata ++ relroRegions proverRelro) (hrkWrites_data hr)
+  have hI : r ∈ imageRegions := List.mem_append_right _ (hrkWrites_data hr)
   obtain ⟨h1, h2, -, h3⟩ := hA.1.1 r hI
   exact ⟨fun i hi ↦ hC.kept _ (h1 i hi), h2, fun i hi ↦
     hC.offCall h1 (ProverAsm.Runtime.inRange_add hi)
       (hA.2.1 _ ⟨r, hI, ProverAsm.Runtime.inRange_add hi⟩) (h3 i hi)⟩
 
-/-- The regions `hashmap_random_keys` only reads, none empty. -/
-theorem hrkReads_readAt (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
-    (hC : InCall σ m stackSize unit R buf cap S σ' m') (hG : SetupGot S σ' m' M) {r : Region} (hr : r ∈ hrkReads) :
-    0 < r.2 ∧ ReadAt S σ' m' M r := by
-  have hreg : ∀ {l : Label} {n : Nat}, (l, n) ∈ setupRegions → ReadAt S σ' m' M (addrOf l, n) :=
-    fun h ↦ (listed_quiet hE h).readAt hC
-  have hlast : ∀ {t : Label × Nat}, t ∈ [((".LCPI1124_0", 16) : Label × Nat), (".LJTI1119_0", 152),
-      (".LJTI1119_1", 152), (hrkOsTable, 24), (hrkDeviceVtable, 40)] → t ∈ setupRegions :=
-    fun h ↦ List.mem_append_right _ h
+/-- The functions `hashmap_random_keys` reaches through a GOT slot besides the runtime's. -/
+def hrkGotSyms : List Label := hrkLibcSyms ++ ["getrandom", "open64"]
+
+omit [Kraken.Labels] in
+/-- They are in the end statements' lists. -/
+theorem hrkGotSyms_slots : ∀ l ∈ hrkGotSyms, l ∈ setupSlotSyms ++ setupWeakSyms := by
+  decide +kernel
+
+/-- **A region that `hashmap_random_keys` only reads** is in a read-only or relocated table, or is a GOT slot. -/
+theorem hrkReads_cases {r : Region} (hr : r ∈ hrkReads) : InRo r ∨ ∃ l ∈ hrkGotSyms, r = (gotAddr l, 8) := by
+  have hreg : ∀ {t : Label × Nat}, t ∈ [((".LCPI1124_0", 16) : Label × Nat), (".LJTI1119_0", 152),
+      (".LJTI1119_1", 152), (hrkOsTable, 24), (hrkDeviceVtable, 40)] → InRo (addrOf t.1, t.2) :=
+    fun h ↦ inRo_of_listed (setupListed.regions _ (List.mem_append_right _ h))
   unfold hrkReads hrkImageReads at hr
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl
-      · refine ⟨Nat.succ_pos 7, (quiet_ro hE ?_).readAt hC⟩
-        obtain ⟨-, r', hr', o, ho, e⟩ :=
-          inRo_of_listed (setupListed.regions _ (hlast (List.mem_of_getElem? (i := 4) rfl)))
-        exact ⟨Nat.succ_pos 7, r', hr', o + 32, by simp only at ho ⊢; omega, by
+      · obtain ⟨-, r', hr', o, ho, e⟩ := hreg (List.mem_of_getElem? (i := 4) rfl)
+        exact .inl ⟨Nat.succ_pos 7, r', hr', o + 32, by simp only at ho ⊢; omega, by
           show addrOf hrkDeviceVtable + BitVec.ofNat 64 32 = _
           rw [show addrOf hrkDeviceVtable = r'.1 + BitVec.ofNat 64 o from e, ProverAsm.Runtime.add_ofNat_add]⟩
-      · exact ⟨Nat.succ_pos 23, hreg (hlast (List.mem_of_getElem? (i := 3) rfl))⟩
+      · exact .inl (hreg (List.mem_of_getElem? (i := 3) rfl))
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-      exact ⟨Nat.succ_pos 7, hG.slots l (List.mem_append_left _ (List.mem_append_right _ hl))⟩
+      refine .inr ⟨l, ?_, rfl⟩
+      rcases List.mem_append.mp hl with hl | hl
+      · exact List.mem_append_left _ hl
+      · exact List.mem_append_right _ (List.mem_singleton.mp hl ▸ List.mem_cons_self)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
-    · exact ⟨Nat.succ_pos 7, hG.slots _ (List.mem_append_right _ (List.mem_singleton_self _))⟩
-    · exact ⟨Nat.succ_pos 151, hreg (hlast (List.mem_of_getElem? (i := 1) rfl))⟩
-    · exact ⟨Nat.succ_pos 151, hreg (hlast (List.mem_of_getElem? (i := 2) rfl))⟩
-    · exact ⟨Nat.succ_pos 15, hreg (hlast (List.mem_of_getElem? (i := 0) rfl))⟩
+    · exact .inr ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl⟩
+    · exact .inl (hreg (List.mem_of_getElem? (i := 1) rfl))
+    · exact .inl (hreg (List.mem_of_getElem? (i := 2) rfl))
+    · exact .inl (hreg (List.mem_of_getElem? (i := 0) rfl))
+
+/-- The regions `hashmap_random_keys` only reads are in the image. -/
+theorem hrkReads_image {r : Region} (hr : r ∈ hrkReads) : InImage r := by
+  rcases hrkReads_cases hr with h | ⟨l, hl, rfl⟩
+  · exact h.image
+  · exact slot_inImage (hrkGotSyms_slots l hl)
+
+/-- The regions `hashmap_random_keys` only reads, none empty. -/
+theorem hrkReads_readAt (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
+    (hC : InCall σ m stackSize unit R buf cap S σ' m') {r : Region} (hr : r ∈ hrkReads) :
+    0 < r.2 ∧ ReadAt S σ' m' M r := by
+  rcases hrkReads_cases hr with h | ⟨l, hl, rfl⟩
+  · exact ⟨h.1, (quiet_ro hE h).readAt hC⟩
+  · exact ⟨Nat.succ_pos 7, (quiet_slot hE (hrkGotSyms_slots l hl)).readAt hC⟩
 
 omit [Kraken.Labels] in
 theorem hrkWrites_labels : ([hrkDevice, hrkAvail, hrkInsecure, hrkOsFunctions] : List Label).Pairwise (· ≠ ·) := by
@@ -613,7 +651,7 @@ theorem hrkWrites_pos {w : Region} (hw : w ∈ hrkWrites) : 0 < w.2 := by
 theorem hrkImage_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R buf cap σ m)
     (hI : ImageData m') (hC : InCall σ m stackSize unit R buf cap S σ' m')
     (hO : SetupOpen S σ' m' M) (hsp : (rspOf m').toNat % 16 = 8) : HrkImage m' := by
-  have hmap : ∀ r ∈ hrkReads, Mapped m'.dmem r.1 r.2 := fun r hr ↦ (hrkReads_readAt hE hC hO.got hr).2.mapped
+  have hmap : ∀ r ∈ hrkReads, Mapped m'.dmem r.1 r.2 := fun r hr ↦ (hrkReads_readAt hE hC hr).2.mapped
   have g : ∀ w ∈ hrkWrites, GotApart w.1 w.2 := fun w hw ↦
     (hE.1.1.1 w (List.mem_append_right _ (hrkWrites_data hw))).2.2.1
   have o := hO.got.bound "open64" (List.mem_append_right _ (List.mem_singleton_self _))
@@ -641,7 +679,7 @@ theorem randomInit_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R b
   have g : ∀ l ∈ hrkLibcSyms, WordAt m'.dmem (gotAddr l) 8 (addrOf l).toNat := fun l hl ↦
     hO.got.bound l (List.mem_append_left _ (List.mem_append_right _ hl))
   have a : ∀ w ∈ hrkWrites, ∀ r ∈ hrkReads, Apart w.1 w.2 r.1 r.2 := fun w hwr r hr ↦ by
-    obtain ⟨h0, hq⟩ := hrkReads_readAt hE hC hO.got hr
+    obtain ⟨h0, hq⟩ := hrkReads_readAt hE hC hr
     have hwn := (hsafe.1 w (List.mem_append_right _ (hrkWrites_data hwr))).2.1
     exact apart_of_disjoint hwn hq.noWrap (hrkWrites_pos hwr) h0 fun i hi hin ↦
       (hq.off _ hin).2.2.2 ⟨w, hrkWrites_data hwr, ProverAsm.Runtime.inRange_add hi⟩
@@ -649,11 +687,11 @@ theorem randomInit_of_entry (hE : EntryImg tb cell off L M Lv stackSize unit R b
       ∀ i < r.2, ¬ scratchRet m' S (r.1 + BitVec.ofNat 64 i) ∧ ¬ σ'.own (r.1 + BitVec.ofNat 64 i) := fun r hr ↦ by
     rcases List.mem_append.mp hr with hr | hr
     · exact (hw r hr).2
-    · obtain ⟨-, hq⟩ := hrkReads_readAt hE hC hO.got hr
+    · obtain ⟨-, hq⟩ := hrkReads_readAt hE hC hr
       refine ⟨hq.noWrap, fun i hi ↦ ?_⟩
       obtain ⟨hs, ho, -⟩ := hq.off _ (ProverAsm.Runtime.inRange_add (a := r.1) hi)
       exact ⟨hs, ho⟩
-  exact ⟨hR, w6, w5, g, hrkWrites_apart hsafe.2, a, p, hrkImage_of_entry hE hI hC hO hsp⟩
+  exact ⟨hR, w6, w5, ⟨g, hO.got.weak _ List.mem_cons_self⟩, hrkWrites_apart hsafe.2, a, p, hrkImage_of_entry hE hI hC hO hsp⟩
 
 /-- **`SPAWN_HOOKS`' `tls_index` at the entry of `POOL`'s setup**, at a state `m'` of the call: its place from the
 image's (`ImageApart`), its offset word (`hw`) from the loader (`LoaderTls.spawnHooks`, held). -/
@@ -664,10 +702,8 @@ theorem spawnHooksIndex_of_entry (hE : EntryImg tb cell off L M Lv stackSize uni
   obtain ⟨h1, h2, h3⟩ := (quiet_tls hE hT spawnHooksTls_mem).readAt hC
   refine ⟨h1, h2, hw, fun q hq ↦ ?_⟩
   obtain ⟨hs, ho, hm, hd⟩ := h3 q hq
-  refine ⟨hs, ho, fun h ↦ ?_, fun h ↦ hd ⟨_, data_region (l := poolLabel) (n := 16) (by decide +kernel), h⟩⟩
-  rcases stdStatic_data hM h with h | h
-  · exact hm h
-  · exact hd h
+  exact ⟨hs, ho, fun h ↦ (spawnStatic_data hM h).elim hm hd,
+    fun h ↦ hd ⟨_, data_region (l := poolLabel) (n := 16) (by decide +kernel), h⟩⟩
 
 end Entry
 
@@ -677,7 +713,7 @@ end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.setupListed
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.setupAligned
-#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.setupGot_of_slots
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.setupGot_of_image
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.spawnHooksIndex_of_entry
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.topoImage_of_entry
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.hrkStatics_of_entry

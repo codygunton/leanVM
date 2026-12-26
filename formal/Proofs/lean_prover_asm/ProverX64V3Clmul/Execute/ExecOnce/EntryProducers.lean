@@ -150,9 +150,8 @@ theorem tls_apart (hS : ImageSafe σ d) {rs : List Region} (hrs : ∀ r ∈ rs, 
     {l : Label} (hl : l ∈ tlsIndexSyms) {r : Region} (hr : r ∈ rs) (h0 : 0 < r.2) :
     Apart (addrOf l) 16 r.1 r.2 := by
   have ht := tls_region hl
-  have hw := (hS.1 (addrOf l, 16) (by
-    simp only [imageRegions, List.mem_append]
-    tauto)).2.1
+  have hw := (hS.1 (addrOf l, 16) 
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ht))))).2.1
   exact apart_of_disjoint hw (hS.1 r (hrs r hr)).2.1 (by decide) h0 fun i hi hin ↦
     h _ ⟨_, ht, ProverAsm.Runtime.inRange_add hi⟩ ⟨r, hr, hin⟩
 

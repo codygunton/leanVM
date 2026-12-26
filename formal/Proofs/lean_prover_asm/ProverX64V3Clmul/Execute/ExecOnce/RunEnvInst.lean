@@ -208,8 +208,8 @@ theorem keep (h : RunOk off σ d T) (hthr : SameThreads σ σ') (hla' : LiveApar
     (hag : ∀ q, RunReads off σ d q → d'.get? q = d.get? q) (hn : ∀ b, RunNeeds off σ d b → b ∈ σ'.live)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, RunReads off σ d q → ¬ InRange b.1 b.2 q)
     (hown : ∀ q, RunReads off σ d q → ¬ σ'.own q) : RunOk off σ' d' T := by
-  obtain ⟨sR, -, -, -, sP⟩ := h.same hag
-  obtain ⟨eR, -, eN, -, eP, eI, eC, eS, eF, eL⟩ := of_threads (off := off) hthr
+  obtain ⟨sR, sW, -, -, sP⟩ := h.same hag
+  obtain ⟨eR, eW, eN, -, eP, eI, eC, eS, eF, eL⟩ := of_threads (off := off) hthr
   have hfix : ∀ q, DispFix off σ q → d'.get? q = d.get? q := fun q hq ↦ hag q (.inl hq)
   -- A byte read is in no live block after the step but the pool's.
   have hblk : ∀ q, RunReads off σ d q → ∀ b ∈ σ'.live, InRange b.1 b.2 q →
@@ -303,7 +303,7 @@ theorem keep (h : RunOk off σ d T) (hthr : SameThreads σ σ') (hla' : LiveApar
             ⟨T, h.topo, hT, p, wp, (hr.1.2.1 hT).pool, .inl ⟨hT, .inr (.inl hq)⟩⟩))) q).mp hm),
             fun hl ↦ ((hr.2.2.2 hT).2.2 q hq).2 (lateMem_threads hthr hl)⟩⟩⟩
     refine .inr ⟨p, wp, lines, ?_, hit hu.inTask, fun hT i hi hpos hx ↦ ?_, fun i h0 hi q hq ↦ ?_, fun hT ↦ ?_,
-      fun hT q hq b hb hin ↦ ?_⟩
+      fun hT q hq b hb hin ↦ ?_, fun hT ↦ ⟨?_, fun q hq hw ↦ ?_⟩⟩
     · rw [eC, eS]
       exact hready
     · have hp' := (hready.1.2.1 hT).pool
@@ -326,6 +326,9 @@ theorem keep (h : RunOk off σ d T) (hthr : SameThreads σ σ') (hla' : LiveApar
       obtain rfl := topo_eq ht h.topo
       obtain ⟨rfl, rfl⟩ := pool_eq hp (hr.1.2.1 h2).pool
       exact hu.fixOff h2 q hq b hy hin
+    · exact word_in0 (by decide) (fun q hq ↦ hag q (env_reads h.topo hT hq)) (hu.env hT).1
+    · rw [eW] at hw
+      exact (hu.env hT).2 q hq ((sW q).mp hw)
 
 end RunOk
 
@@ -350,7 +353,8 @@ def runEnv [Kraken.Labels] (tb : BitVec 64) (off : Nat) : DispatchEnv where
   line_needs := fun _ _ _ hb ↦ .inl hb
   line_writes := fun _ _ b _ hb hq ↦ .inr (.inr (.inl ⟨b, hb, hq⟩))
   writes_reads := fun _ _ _ hq ↦ by
-    rcases hq with h | h | h | ⟨T, ht, h2, h | h⟩ | ⟨T, ht, h2, p, wp, hp, h | ⟨i, hi, h⟩ | h | ⟨i, -, hi, h⟩⟩
+    rcases hq with h | h | h | ⟨T, ht, h2, h | ⟨-, h⟩⟩ |
+      ⟨T, ht, h2, p, wp, hp, h | ⟨i, hi, h⟩ | h | ⟨i, -, hi, h⟩⟩
     · exact .inl (.inl (.inr (.inr (.inr (.inl h)))))
     · exact .inl (.inl (.inr (.inr (.inr (.inr (.inr h))))))
     · exact .inr h

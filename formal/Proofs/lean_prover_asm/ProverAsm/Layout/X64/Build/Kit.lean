@@ -404,7 +404,7 @@ theorem lab_static (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     (hx : InRange (addrOf topologyLabel) topoBytes x ∨ InRange (addrOf poolLabel) poolStaticBytes x ∨
       InRange cell 8 x ∨ InRange (addrOf globalPanicCountLabel) 8 x) :
     ¬ σ.own x ∧ ¬ scratchRet m S x ∧ ¬ InRegions [(rspOf m - BitVec.ofNat 64 8, 2896), (tb + addrOf inTaskDtpoffLabel, 1)] x := by
-  obtain ⟨hret, hown, -, hreg⟩ := h.frame.sharedApart.2.2.2 x (.inr hx)
+  obtain ⟨hret, hown, -, hreg⟩ := h.frame.sharedApart.2.2.2.1 x (.inl (.inr hx))
   refine ⟨hown, hret, fun ⟨q, hq, hin⟩ => hreg ⟨q, ?_, hin⟩⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl

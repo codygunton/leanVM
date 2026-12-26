@@ -107,11 +107,13 @@ def RunNeeds (off : Nat) (σ : RtState) (d : DataMem) (b : Region) : Prop :=
   RunLine off σ d b ∨ OnPool d fun T p wp ↦ PoolNeeds σ T p wp d b
 
 /-- **The bytes a dispatch or the pool's setup writes**: `IN_TASK`, the scratches' cells and lines, and with two threads
-or more `POOL`, the statics a setup writes, the pool's memory and what a worker's start writes. -/
+or more `POOL`, while no pool is there the statics a setup writes, the pool's memory and what a worker's start
+writes. -/
 def RunWrites (off : Nat) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop :=
   InRange (itOf σ) 1 q ∨ InRange (scratchCell (σ.tls 0) off) scratchCellBytes q ∨
     (∃ b, RunLine off σ d b ∧ InRange b.1 b.2 q) ∨
-    OnThreads d (InRange (addrOf poolLabel) 16 q ∨ InStatics (spawnStatics (σ.tls 0)) q) ∨
+    OnThreads d (InRange (addrOf poolLabel) 16 q ∨
+      (¬ OnPool d fun _ _ _ ↦ True) ∧ InStatics (spawnStatics (σ.tls 0)) q) ∨
     OnPool d fun T p wp ↦ PoolMem p wp T d q ∨
       (∃ i < T, InRange (scratchCell (σ.tls i) off) scratchCellBytes q) ∨
       StartMem σ T σ.tls q ∨ ∃ i, 0 < i ∧ i < T ∧ ThreadWord σ.tls i q
@@ -169,7 +171,7 @@ structure Cold (off : Nat) (σ : RtState) (d : DataMem) (T : Nat) : Prop where
 dispatcher no pool task, no line one of the pool's blocks, the other workers' thread-local storage apart from the
 dispatcher's fixed bytes, and what a worker's start writes off every `WORKER_ID` (`StartApart`); none of the
 dispatcher's fixed bytes in a block of the pool (`fixOff`: a worker that starts later makes its record's words the
-pool's). -/
+pool's); std's environment lock free, and written by no dispatch (`env`). -/
 structure UpAt (off : Nat) (σ : RtState) (d : DataMem) (T : Nat) (p wp : BitVec 64)
     (lines : Nat → BitVec 64 × Nat) : Prop where
   ready : PoolReady σ T p wp (cellOf σ) (scOf σ off lines) d
@@ -178,6 +180,8 @@ structure UpAt (off : Nat) (σ : RtState) (d : DataMem) (T : Nat) (p wp : BitVec
   apart : ∀ i, 0 < i → i < T → ∀ q, TlsByte (scOf σ off fun _ ↦ scratchEmpty) i q → ¬ DispFix off σ q
   start : 2 ≤ T → StartApart σ T σ.tls
   fixOff : 2 ≤ T → ∀ q, DispFix off σ q → ∀ b, PoolNeeds σ T p wp d b → ¬ InRange b.1 b.2 q
+  env : 2 ≤ T → WordAt d (addrOf envLockLabel) 4 0 ∧
+    ∀ q, InRange (addrOf envLockLabel) 12 q → ¬ RunWrites off σ d q
 
 /-- The pool ready. -/
 def Up (off : Nat) (σ : RtState) (d : DataMem) (T : Nat) : Prop := ∃ p wp lines, UpAt off σ d T p wp lines
@@ -278,6 +282,27 @@ theorem dispFix_writes (h : TopologyAt T d) (hT : 2 ≤ T) {q : BitVec 64} (hq :
 theorem onThreads_congr {F : Prop} (h : TopologyAt T d) (h' : TopologyAt T d') : OnThreads d' F ↔ OnThreads d F :=
   ⟨fun ⟨_, ht, h2, hf⟩ ↦ ⟨T, h, topo_eq ht h' ▸ h2, hf⟩, fun ⟨_, ht, h2, hf⟩ ↦ ⟨T, h', topo_eq ht h ▸ h2, hf⟩⟩
 
+theorem onThreads_iff {F F' : Prop} (h : F ↔ F') : OnThreads d F ↔ OnThreads d F' := by rw [propext h]
+
+/-- std's environment lock is one of the statics a setup writes. -/
+theorem env_stat {tb q : BitVec 64} (h : InRange (addrOf envLockLabel) 12 q) : InStatics (spawnStatics tb) q :=
+  ⟨(addrOf envLockLabel, 12), List.mem_append_left _ (by simp), h⟩
+
+/-- With two threads or more the environment reads std's environment lock. -/
+theorem env_reads (h : TopologyAt T d) (hT : 2 ≤ T) {q : BitVec 64} (hq : InRange (addrOf envLockLabel) 12 q) :
+    RunReads off σ d q :=
+  .inr (.inl ⟨T, h, hT, .inl (env_stat hq)⟩)
+
+/-- **std's environment lock is none of the pool's bytes and none that a worker's start writes**, started or late. -/
+theorem UpAt.env_pool {lines : Nat → BitVec 64 × Nat} (hu : UpAt off σ d T p wp lines) (hT : 2 ≤ T) {q : BitVec 64}
+    (hq : InRange (addrOf envLockLabel) 12 q) : ¬ PoolMem p wp T d q ∧ ¬ LateMem σ T σ.tls q := by
+  have key : ∀ {F : Prop}, (F → PoolMem p wp T d q ∨
+      (∃ i < T, InRange (scratchCell (σ.tls i) off) scratchCellBytes q) ∨
+      StartMem σ T σ.tls q ∨ ∃ i, 0 < i ∧ i < T ∧ ThreadWord σ.tls i q) → ¬ F := fun h hf ↦
+    (hu.env hT).2 q hq (.inr (.inr (.inr (.inr ⟨T, hu.ready.1.1, hT, p, wp, (hu.ready.1.2.1 hT).pool, h hf⟩))))
+  exact ⟨key .inl, key fun h ↦ h.elim (fun h ↦ .inr (.inr (.inl h)))
+    fun ⟨i, h0, hi, h⟩ ↦ .inr (.inr (.inr ⟨i, h0, hi, .inl h⟩))⟩
+
 /-- `OnPool` on memories that hold the same count and pool. -/
 theorem onPool_congr {F F' : Nat → BitVec 64 → BitVec 64 → Prop} (h : TopologyAt T d) (h' : TopologyAt T d')
     (hp : 2 ≤ T → ∀ p wp, PoolAt p wp T d' ↔ PoolAt p wp T d)
@@ -377,7 +402,8 @@ theorem same_of (h : RunOk off σ d T) (ht' : TopologyAt T d')
         lineAt_congr (hcell hT p wp hp i hi))
   refine ⟨hread, fun q ↦ ?_, fun b ↦ or_congr (hline b) (hneed b), hline, hneed⟩
   refine or_congr Iff.rfl (or_congr Iff.rfl (or_congr (exists_congr fun b ↦ and_congr_left' (hline b)) (or_congr
-      (onThreads_congr h.topo ht') (onPool_congr h.topo ht' hpi fun hT p wp hp ↦ ?_))))
+      ((onThreads_congr h.topo ht').trans (onThreads_iff (or_congr Iff.rfl (and_congr_left' (not_congr
+        (onPool_congr h.topo ht' hpi fun _ _ _ _ ↦ Iff.rfl)))))) (onPool_congr h.topo ht' hpi fun hT p wp hp ↦ ?_))))
   exact or_congr (poolMem_congr (harr hT p wp hp) q) Iff.rfl
 
 /-- **The bytes and blocks after a step that keeps the bytes read** are those before it. -/
