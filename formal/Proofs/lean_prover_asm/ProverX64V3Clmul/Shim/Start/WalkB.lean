@@ -196,7 +196,7 @@ theorem b39_fg (h : SHyp c) (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec Prove
     rw [hb0, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
   rcases hres with ⟨hw1, hl, -, -⟩ | ⟨hw0, hnb8, -, -, hhand, -, hl, -⟩
   · refine ⟨hn0, hg', [], base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
-      (new := []) hl List.nodup_nil (fun _ hb ↦ (List.not_mem_nil hb).elim)
+      (new := []) (.of_eq hl) List.nodup_nil (fun _ hb ↦ (List.not_mem_nil hb).elim)
       (hhole1.trans hhole2) hag1, .inl ⟨?_, rfl⟩⟩
     rw [h125, ← hrdi]
     exact hw1
@@ -205,7 +205,7 @@ theorem b39_fg (h : SHyp c) (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec Prove
       rw [h126, hrdi]
     rw [hq, hnb] at hl hhand
     refine ⟨hn0, hg', _, base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
-      (new := [(_, 16 * c.A.names.length)]) hl (List.nodup_singleton _) (fun b hb ↦ ?_)
+      (new := [(_, 16 * c.A.names.length)]) (.of_eq hl) (List.nodup_singleton _) (fun b hb ↦ ?_)
       (hhole1.trans hhole2) hag1, .inr ⟨?_, by rw [← hnb]; exact hnb8, rfl⟩⟩
     · rw [List.mem_singleton] at hb
       subst hb

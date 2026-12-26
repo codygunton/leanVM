@@ -1556,7 +1556,7 @@ theorem r67_post (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : A
     {s2 : MachineState} {σ' : RtState} {W : BitVec 64 → Prop} {new : List HeapBlock}
     (hrp : RtPost c.rt c.S σ σ' W s1.data s2.data)
     (hWr : ∀ a, W a → InRange (c.base + BitVec.ofNat 64 616) 32 a) (hdf2 : s2.data.df = false)
-    (hown : ∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone) (hlive : σ'.live = new ++ σ.live)
+    (hown : ∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone) (hlive : σ'.live.Perm (new ++ σ.live))
     (hnd : new.Nodup) (hnew : ∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
       (s1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
     (hhole2 : HoleKept s1.data s2.data)
@@ -1670,11 +1670,11 @@ theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c
       · exact .inr h'
       · rw [hblk0] at hr
         cases hr
-    have hlive : σ'.live = HashTable.block 32 ctrl' t'.mask ++ σ.live := by
-      rw [hlive', hblk0]
-      rfl
-    refine ⟨σ', _, hrp, fun a ha ↦ .inl (hW0 hWr a ha), hown, fun b hbm ↦ ⟨by
-      rw [hlive]; exact List.mem_append_right _ (ht.2 b hbm).1, fun j hj hW ↦ hnf b hbm j hj (hWr _ hW)⟩,
+    have hlive : σ'.live.Perm (HashTable.block 32 ctrl' t'.mask ++ σ.live) := by
+      rw [hblk0] at hlive'
+      exact hlive'
+    refine ⟨σ', _, hrp, fun a ha ↦ .inl (hW0 hWr a ha), hown, fun b hbm ↦ ⟨
+      hlive.mem_iff.mpr (List.mem_append_right _ (ht.2 b hbm).1), fun j hj hW ↦ hnf b hbm j hj (hWr _ hW)⟩,
       fun _ htt _ ↦ ?_⟩
     have hnew : ∀ b ∈ HashTable.block 32 ctrl' t'.mask, 0 < b.2 ∧ ∀ i < b.2,
         σ.own (b.1 + BitVec.ofNat 64 i) ∨ (s1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone :=
@@ -1726,7 +1726,7 @@ theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c
     refine ⟨σ', _, hrp, fun a ha ↦ ha.elim, hng, fun b hbm ↦ ⟨by rw [hlive']; exact (ht.2 b hbm).1,
       fun _ _ h ↦ h⟩, fun _ htt _ ↦ ?_⟩
     obtain ⟨-, hJ2⟩ := r67_post h hA hm hsame hn ht hlv hin1 hk1 hrsp hhole1 hag1 hrp
-      (new := []) (fun _ h ↦ h.elim) hdf2 hng (by rw [hlive']; rfl) List.nodup_nil
+      (new := []) (fun _ h ↦ h.elim) hdf2 hng (.of_eq (by rw [hlive']; rfl)) List.nodup_nil
       (fun _ h ↦ by cases h) hhole2 (htt (TodoOk.self ht))
     have h45 : gC σ67R [(.rax, 146)] rrM (r67.envAt c.k g s.data) s2.data 45 =
         word s2.data.dmem (c.base + BitVec.ofNat 64 624) := by
