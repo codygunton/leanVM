@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Loop
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 import ProverX64V3Clmul.Execute.WalkMem.ModelStreams
 
 /-!
@@ -161,15 +162,15 @@ theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 1
     · exact ⟨hks.trans same.1, hes.trans same.2.1, hrh.trans same.2.2.1, hhk.trans same.2.2.2⟩
     · have := pre.iter.keep hkeep
       rwa [hregs.1, hregs.2.2, hregs.2.1] at this
-  · refine .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr, ?_⟩)
+  · refine .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr.1, ?_⟩)
     have hf : (c.plan.hintsAt s0.r.pc).foldlM hintStep (s0.mem, s0.r) = .error f := by
       rw [hintsAt_of hl]
       refine hints_error hi hup ?_
       rw [hh]
       exact hrun
-    obtain ⟨e, he⟩ := walk_hintErr pass.head pass.notReached
+    have he := walk_hintErr pass.head pass.notReached
       (pass.lim.2 ▸ pass.lim.1) hf (ks := s0.ks)
-    exact ⟨⟨e, pass.rel.1 ▸ he⟩, heb⟩
+    exact ⟨⟨_, pass.rel.1 ▸ he, herr.errIs pass.pcAt rfl⟩, heb⟩
   · exact .inr (.inr hstop)
 
 /-- **The hint loop**, by induction on the hints left: the dispatch or the error exit. -/
@@ -254,56 +255,59 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
       exact ⟨hl2 ▸ le_refl _, by omega, fun _ ↦ hl2⟩
   · -- an error
     rw [hks, hm, hr] at hrun
-    obtain ⟨e, he⟩ := walk_opErr pass.head pass.notReached hlim hf hop hrun
-    exact .inr (.inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr, ⟨e, pass.rel.1 ▸ he⟩, heb⟩))
+    have he := walk_opErr pass.head pass.notReached hlim hf hop hrun
+    exact .inr (.inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr.1,
+      ⟨_, pass.rel.1 ▸ he, herr.errIs pass.pcAt rfl⟩, heb⟩))
   · exact .inr (.inr (.inr hstop))
 
 /-- **The loop**, by induction on the steps left: from the head, the return. -/
 theorem head_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k)
     (hh : ∀ t : Fin 16, HintOk K rt S t) (ho : ∀ t : Fin 6, OpOk K rt S t) (hpl : Placed ExecuteMem.code k)
     (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) :
-    ∀ f n st, L ≤ n + f → HeadSt k c a L n st →
+    ∀ f n o st, L ≤ n + f → HeadSt k (c.withPc o) a L n st →
       Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
   intro f
   induction f with
   | zero =>
-    intro n st hf hH
-    refine (hP.head c a L n st hK hrt hS hH).bind fun st1 h1 ↦ ?_
+    intro n o st hf hH
+    refine (hP.head (c.withPc o) a L n st hK hrt hS hH).bind fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1 | h1 | ⟨s0, hn, h1 | h1⟩
-    · exact hP.exit c a L st1 hK hrt hS h1
-    · exact hP.err c a L st1 hK hrt hS h1
+    · exact hP.exit (c.withPc none) a L st1 hK hrt hS h1
+    · exact hP.err (c.withPc none) a L st1 hK hrt hS h1
     · exact .done _ (.inr h1)
     · obtain ⟨-, -, -, -, -, -, pass, -⟩ := h1
       have := pass.lim.1; omega
     · obtain ⟨-, -, pass, -⟩ := h1
       have := pass.lim.1; omega
   | succ f ih =>
-    intro n st hf hH
-    refine (hP.head c a L n st hK hrt hS hH).bind fun st1 h1 ↦ ?_
+    intro n o st hf hH
+    refine (hP.head (c.withPc o) a L n st hK hrt hS hH).bind fun st1 h1 ↦ ?_
     -- a pass from the dispatch on
-    have hdisp : ∀ s0 : LS, s0.r.steps = n → ∀ st2, DispSt k c a L s0 st2 →
+    have hdisp : ∀ s0 : LS, s0.r.steps = n → ∀ st2,
+        DispSt k (c.withPc (some s0.r.pc)) a L s0 st2 →
         Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st2 := by
       intro s0 hn st2 h2
-      refine (hP.disp c a L s0 st2 hK hrt hS h2).bind fun st3 h3 ↦ ?_
+      refine (hP.disp (c.withPc (some s0.r.pc)) a L s0 st2 hK hrt hS h2).bind fun st3 h3 ↦ ?_
       rcases h3 with h3 | h3
-      · refine (op_step ho hpl hK hrt hS h3).bind fun st4 h4 ↦ ?_
+      · refine (op_step (c := c.withPc (some s0.r.pc)) ho hpl hK hrt hS h3).bind fun st4 h4 ↦ ?_
         rcases h4 with h4 | h4 | h4 | h4
-        · refine (hP.back c a L s0 st4 hK hrt hS h4).bind fun st5 h5 ↦ ?_
+        · refine (hP.back (c.withPc (some s0.r.pc)) a L s0 st4 hK hrt hS h4).bind fun st5 h5 ↦ ?_
           rcases h5 with h5 | h5
-          · exact ih (s0.r.steps + 1) st5 (by omega) h5
+          · exact ih (s0.r.steps + 1) _ st5 (by omega) h5
           · exact .done _ (.inr h5)
-        · exact ih (s0.r.steps + 1) st4 (by omega) h4
-        · exact hP.err c a L st4 hK hrt hS h4
+        · exact ih (s0.r.steps + 1) _ st4 (by omega) h4
+        · exact hP.err (c.withPc (some s0.r.pc)) a L st4 hK hrt hS h4
         · exact .done _ (.inr h4)
       · exact .done _ (.inr h3)
     rcases h1 with h1 | h1 | h1 | ⟨s0, hn, h1 | h1⟩
-    · exact hP.exit c a L st1 hK hrt hS h1
-    · exact hP.err c a L st1 hK hrt hS h1
+    · exact hP.exit (c.withPc none) a L st1 hK hrt hS h1
+    · exact hP.err (c.withPc none) a L st1 hK hrt hS h1
     · exact .done _ (.inr h1)
-    · refine (hints_run hP hh hpl hK hrt hS (c.plan.hintsAt s0.r.pc).length 0 st1 (by omega) h1).bind fun st2 h2 ↦ ?_
+    · refine (hints_run (c := c.withPc (some s0.r.pc)) hP hh hpl hK hrt hS
+        (c.plan.hintsAt s0.r.pc).length 0 st1 (by dsimp only [Ctx.withPc]; omega) h1).bind fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2 | h2
       · exact hdisp s0 hn st2 h2
-      · exact hP.err c a L st2 hK hrt hS h2
+      · exact hP.err (c.withPc (some s0.r.pc)) a L st2 hK hrt hS h2
       · exact .done _ (.inr h2)
     · exact hdisp s0 hn st1 h1
 
@@ -323,7 +327,7 @@ theorem walk_spec [Host] {k : Nat} {K : MemWalkKit} {rt : Runtime} {S : Nat}
   refine (hP.entry σ plan prog x es stop bl tb m hpre).bind fun st h ↦ ?_
   rcases h with h | ⟨c, L, hK, hrt, hS, hm, hplan, hprog, hstop, hH⟩
   · exact .done _ (.inr h)
-  refine (head_run hP hh ho hpl hK hrt hS L x.2.1.steps st (by omega) hH).mono fun st' h' ↦ ?_
+  refine (head_run hP hh ho hpl hK hrt hS L x.2.1.steps c.pc st (by omega) hH).mono fun st' h' ↦ ?_
   rcases h' with ⟨hpc, hrsp, hpost⟩ | h'
   · subst hK hrt hS hm hplan hprog hstop
     exact .inl ⟨hpc, hrsp, hpost⟩

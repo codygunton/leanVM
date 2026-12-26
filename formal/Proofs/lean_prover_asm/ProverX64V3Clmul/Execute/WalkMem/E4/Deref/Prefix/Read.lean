@@ -253,11 +253,10 @@ theorem read_store {s : LS} {m : MachineData} (h : AtRead c s0 L m0 o1 o3 mode s
       · exact .inl ⟨hf, (hok0 p hl).1.2⟩
       · exact .inr ⟨_, List.mem_cons_self, m760 h7⟩
       · exact .inr ⟨_, hpgB, cellInPg hc⟩
-    · have hpM : InRange c.ma memBytes p := Hints.inRange_sub (o := 728) (by decide) hp
+    · have hpM : InRange c.ma memBytes p := hp.inMem
       rcases cls p hw with ⟨hf, -⟩ | h7 | hc
       · exact not_inRange_of_apart' hnwF hnwM hapFM hf hpM
-      · exact SegWalk.not_both_off hnwM (o := 728) (k := 8) (o' := 760) (k' := 4) (by decide)
-          (by decide) (by decide) hp h7
+      · exact hp.not_max hnwM h7
       · exact page_not_mem hD ⟨_, page_mem (by simpa using hpg), cellInPg hc⟩ hpM
   have hstep : Step c s { s with mem := readMid x a } [] m m' :=
     Step.of_mem hon hk hs (fun p hw ↦ by

@@ -55,7 +55,7 @@ theorem On.iter_keep {s : LS} {m m' : MachineData} (h : On c s L m) {ex : List R
 /-- **At `.LBB484_20`** (198): a pass's tests passed; the pc, the program and the step count
 written. -/
 structure At198 (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
-  core : HeadCore c a L s m
+  core : PassCore c a L s m
   pass : Pass c a L s
   rcx : reg m .rcx = BitVec.ofNat 64 s.r.pc
   w20 : WordAt m.dmem (c.slot 20) 4 s.r.pc
@@ -66,7 +66,7 @@ structure At198 (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Pro
 
 /-- **At the list** (213): the iteration's locals written; RAX the list's offset, RDX the lists. -/
 structure At213 (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
-  core : HeadCore c a L s m
+  core : PassCore c a L s m
   pass : Pass c a L s
   iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
   rax : reg m .rax = BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1))
@@ -79,7 +79,7 @@ structure At213 (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Pro
 pointers, the first hint's body (`TopSt` 0); or `slice_index_fail`. -/
 theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 213)) (A : At213 c a L s st.data) :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+    Eventually (step1 Host.exe) (PassGoal k c a L s) st := by
   have H := A.core
   have hon := H.on
   obtain ⟨l, hl⟩ := A.some
@@ -156,12 +156,12 @@ theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       trivial⟩ <;>
     simp only [CondsOk, AllOf, SBool.eval, eNS, eFirst, eAndCnt, lit_eval, cF, cZ,
       decide_eq_false_iff_not, decide_eq_true_eq, and_true] at hc
-  · exact .done _ (.inr (.inr (.inl ⟨_, by simp [stopEntries], hpc'.1⟩)))
+  · exact .done _ (.inl ⟨_, by simp [stopEntries], hpc'.1⟩)
   · -- no hints: the dispatch
     have H' := H.leaf hwf hm' r1sp r1bp r114 w1 f1
     have hnil : l.hints = [] := List.eq_nil_of_length_eq_zero hc.1
-    refine .done _ (.inr (.inr (.inr ⟨s, rfl, .inr ⟨hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
-      H'.on, hon.iter_keep hwf hm' w1 (by decide) A.iter, H'.rbp, H'.acc⟩⟩)))
+    refine .done _ (.inr (.inr ⟨hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
+      H'.on, hon.iter_keep hwf hm' w1 (by decide) A.iter, H'.rbp, H'.acc⟩))
     rw [hintsAt_of hl, hnil]
     rfl
   · -- the first hint's body
@@ -179,10 +179,10 @@ theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       (fun j hj ↦ by rw [m2]; interval_cases j <;> rfl) (by decide)
       (by rw [eSp, BitVec.ofNat_toNat, BitVec.setWidth_eq])
       (by have := (c.ph.streams + BitVec.ofNat 64 (4 * first)).isLt; simpa using this) (by decide)
-    exact .done _ (.inr (.inr (.inr ⟨s, rfl, .inl ⟨hpc', s, l, c.ph.lhp (c.ph.atv s.r.pc - 1),
+    exact .done _ (.inr (.inl ⟨hpc', s, l, c.ph.lhp (c.ph.atv s.r.pc - 1),
       c.ph.streams + BitVec.ofNat 64 (4 * first), by omega, A.pass, hl, hintsUpTo_zero _ _ _,
       ⟨rfl, rfl, rfl, rfl⟩, ⟨hat0, rfl, rfl⟩, H'.on, hon.iter_keep hwf hm' w2 (by decide) A.iter,
-      w1016, w744, w968, by rw [rg hm' d2]; rfl, H'.rbp, H'.acc⟩⟩)))
+      w1016, w744, w968, by rw [rg hm' d2]; rfl, H'.rbp, H'.acc⟩))
 
 /-! ## Stage F: `at[pc]` again -/
 
@@ -190,7 +190,7 @@ theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
 (`DispSt`); the list (`head_G`); or `panic_bounds_check`. -/
 theorem head_F (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 198)) (A : At198 c a L s st.data) :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+    Eventually (step1 Host.exe) (PassGoal k c a L s) st := by
   have H := A.core
   have hon := H.on
   have hlt := A.pass.pcLt
@@ -289,11 +289,11 @@ theorem head_F (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       cases hl : c.plan.lists s.r.pc with
       | none => rfl
       | some l => rw [hl] at hatM; omega
-    refine .done _ (.inr (.inr (.inr ⟨s, rfl, .inr ⟨hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
-      H'.on, iterF hm' m0 w0, H'.rbp, H'.acc⟩⟩)))
+    refine .done _ (.inr (.inr ⟨hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
+      H'.on, iterF hm' m0 w0, H'.rbp, H'.acc⟩))
     simp only [Plan.hintsAt, hnone]
     rfl
-  · exact .done _ (.inr (.inr (.inl ⟨_, by simp [stopEntries], hpc'.1⟩)))
+  · exact .done _ (.inl ⟨_, by simp [stopEntries], hpc'.1⟩)
   · -- the list
     have h0 : c.ph.atv s.r.pc ≠ 0 := hc.2
     have hsome : ∃ l, c.plan.lists s.r.pc = some l := by
@@ -318,7 +318,7 @@ theorem head_E (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
   set env := c.env st.data [] [] (Host.addrOf (k + 7951)).toBitVec with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match env (handlerS [] [] hdR []) st.data :=
-    hon.handler_match (by simp) (by simp) (hdR_regs H) (by simp) (by simp)
+    hon.handler_match (by simp) (by simp) (hdR_regs H.toPassCore) (by simp) (by simp)
   have hr0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have wL := hon.slotWord (o := 2128) (n := 8) (v := L) (by simp [slotWords])
   have eL : (Sym.load 0 2136 8).eval env = BitVec.ofNat 64 L := load_slot' wL
@@ -326,7 +326,7 @@ theorem head_E (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
   have hL64 : L < 2 ^ 64 := by have := lt_of_wordAt wL; simpa using this
   have hlim := H.lim
   have cS := eq64 (show s.r.steps < 2 ^ 64 by unfold LimitOk at hlim; omega) hL64
-  obtain ⟨m0, i0, c0, s0, sp0, w0, f0⟩ := wE_S0
+  obtain ⟨m0, i0, c0, s0, dx0, sp0, w0, f0⟩ := wE_S0
   obtain ⟨m1, c1, r1sp, r1bp, r114, w1, f1⟩ := wE_S1
   have rg : ∀ {S : SState} {m' : MachineData}, Match env S m' → ∀ {r : Reg64} {v : Sym},
       S.reg r = some v → reg m' r = v.eval env := fun hm' _ _ h ↦ hm'.regs _ _ h
@@ -337,9 +337,9 @@ theorem head_E (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
   · -- the limit: `StepLimit`
     unfold LimitOk at hlim
     exact head_err hpl hS hbaby H hwf hm' hpc'.1 hpc'.2 i0 c0 s0 sp0 w0
-      (fun p hp ↦ let h := hon.headW f0 p hp; ⟨h.1, h.2.2.2.2.2, h.2.2.2.2.1⟩) (t := 8) (by decide)
+      (fun p hp ↦ let h := hon.headW H.pcNone f0 p hp; ⟨h.1, h.2.2.2.2.2, h.2.2.2.2.1⟩) (t := 8) (by decide)
       (fun j hj ↦ by rw [m0]; interval_cases j <;> rfl) (by decide) wErrS wErrS_leaf
-      (walk_limit (prog := c.prog) A.head A.notReached (by omega)).1
+      (walk_limit (prog := c.prog) A.head A.notReached (by omega)).1 dx0 (load_slot' A.w20) hpcL rfl
   · -- on: the pass's locals
     unfold LimitOk at hlim
     have H' := H.leaf hwf hm' r1sp r1bp r114 w1 f1
@@ -349,36 +349,54 @@ theorem head_E (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
     have kp : ∀ {o n v : Nat}, limMiss [(0, 80, 92), (0, 1240, 1248), (2, 764, 768)] o n = true →
         o + 8 + n ≤ frameBytes → 0 < n → WordAt st.data.dmem (c.slot o) n v →
         WordAt st'.data.dmem (c.slot o) n v := fun hmiss ho hn hv ↦ hon.slot_keep hwf hm' w1 hmiss ho hn hv
-    exact head_F hpl hpc' ⟨H', ⟨H.rel, A.head, A.notReached, ⟨by omega, hlim.2.2 (by omega)⟩, A.pcLt,
-        H.fpLt, H.wf, H.ins, H.cnt, H.rows, H.streams⟩,
-      by rw [rg hm' c1]; show env.load 0 (432 + 8) 8 = _; exact load_slot' A.w432,
-      kp (by decide) (by decide) (by decide) A.w20,
+    have w20 : WordAt st'.data.dmem (c.slot 20) 4 s.r.pc :=
+      kp (by decide) (by decide) (by decide) A.w20
+    have w80 : WordAt st'.data.dmem (c.slot 80) 4 s.r.pc :=
       slot_write' (c := c) hm' hr0 (o := 80) (n := 4) (v := .load 0 28 4)
         (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e28
-        (lt_of_lt_of_le hpcL (by decide)) (by decide),
-      kp (by decide) (by decide) (by decide) A.w432,
+        (lt_of_lt_of_le hpcL (by decide)) (by decide)
+    have w764 : WordAt st'.data.dmem (c.ma + 764#64) 4 s.r.pc :=
+      region_write hm' (r := 2) (b := c.ma) (sz := memBytes) rfl (o := 764) (n := 4)
+        (v := .load 0 28 4) (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e28
+        (lt_of_lt_of_le hpcL (by decide)) (by decide)
+    refine (head_F (c := c.withPc (some s.r.pc)) hpl hpc'
+      ⟨H'.toPassCore.withCtxPc fun q hq ↦ by cases hq; exact ⟨w20, w80, w764⟩,
+        ⟨rfl, H.rel, A.head, A.notReached, ⟨by omega, hlim.2.2 (by omega)⟩, A.pcLt, H.fpLt, H.wf,
+          H.ins, H.cnt, H.rows, H.streams⟩,
+      by rw [rg hm' c1]; show env.load 0 (432 + 8) 8 = _; exact load_slot' A.w432,
+      w20, w80, kp (by decide) (by decide) (by decide) A.w432,
       slot_write' (c := c) hm' hr0 (o := 1232) (n := 8) (v := .reg .rcx)
         (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) eRcx
         (by have : s.r.steps < 2 ^ 64 := by omega
             simpa using this) (by decide),
       slot_write' (c := c) hm' hr0 (o := 72) (n := 8) (v := .load 0 48 8)
         (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e48
-        (by have := c.ph.program.isLt; simpa using this) (by decide)⟩
+        (by have := c.ph.program.isLt; simpa [Ctx.withPc] using this) (by decide)⟩).mono fun _ h ↦ ?_
+    exact h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr ⟨s, rfl, h⟩))
 
 /-! ## The head -/
 
-/-- **The loop's head** (`Pieces.head`): from `HeadSt`, the write-back, the error exit, a stop, or
+/-- **The loop's head with no pc's words in place.** -/
+theorem HeadSt.clear {n : Nat} {st : MachineState} (h : HeadSt k c a L n st) :
+    HeadSt k (c.withPc none) a L n st := by
+  obtain ⟨hpc, s, hI, hn⟩ := h
+  exact ⟨hpc, s, ⟨hI.on.withCtxPc fun _ h ↦ absurd h (by simp), hI.regs,
+    ⟨hI.acc.start, hI.acc.frame, hI.acc.table, hI.acc.live, hI.acc.src, hI.acc.errNew, hI.acc.links,
+      hI.acc.prog⟩, hI.rel, hI.lim, hI.pcLt, hI.fpLt, hI.wf, hI.ins, hI.cnt, hI.rows, hI.streams⟩, hn⟩
+
+/-- **The loop's head**: from `HeadSt` with no pc's words in place, the write-back, the error exit, a stop, or
 a pass's first state. -/
 theorem head_step (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
-    (hpl : Placed ExecuteMem.code k) {n : Nat} {st : MachineState} (h : HeadSt k c a L n st) :
+    (hpl : Placed ExecuteMem.code k) (hnone : c.pc = none) {n : Nat} {st : MachineState}
+    (h : HeadSt k c a L n st) :
     Eventually (step1 Host.exe) (HeadGoal k c a L n) st := by
   obtain ⟨hpc, s, hI, rfl⟩ := h
-  have H : HeadCore c a L s st.data := ⟨hI.on, hI.acc, hI.rel, hI.lim, hI.pcLt, hI.fpLt, hI.wf,
-    hI.ins, hI.cnt, hI.rows, hI.streams, hI.regs.2.2.2.2.1, hI.regs.2.2.2.2.2⟩
+  have H : HeadCore c a L s st.data := ⟨⟨hI.on, hI.acc, hI.rel, hI.lim, hI.pcLt, hI.fpLt, hI.wf,
+    hI.ins, hI.cnt, hI.rows, hI.streams, hI.regs.2.2.2.2.1, hI.regs.2.2.2.2.2⟩, hnone⟩
   have kE : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
       Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st' :=
     fun st' hp A ↦ head_E hS hbaby hpl hp A
-  refine head_A hpl hpc hI (fun st' hp H' hrdi hrcx hrax w20 hlt hhd ↦ ?_)
+  refine head_A hpl hpc hI hnone (fun st' hp H' hrdi hrcx hrax w20 hlt hhd ↦ ?_)
     (fun st' hm' hp hret hgt ↦ ?_)
   · refine head_B hpl hp H' hrdi hrcx hrax w20 hlt hhd kE (fun st2 hp2 A2 hst ↦ ?_)
       (fun st2 hp2 A2 hst hrdi2 hrax2 hr12 ↦ head_C hpl hp2 A2 hst hrdi2 hrax2 hr12 kE
@@ -388,25 +406,30 @@ theorem head_step (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
     exact head_D hpl hp2 A2 hst kE fun st3 hp3 A3 hpe hq hrax3 hrdx3 hrcx3 ↦
       head_D2 hpl hp3 A3 hst hpe hq hrax3 hrdx3 hrcx3 kE
   · -- `HaltOutsideMain`
-    obtain ⟨m1, i1, c1, s1, sp1, w1, f1⟩ := wA_S1
+    obtain ⟨m1, i1, c1, s1, dx1, sp1, w1, f1⟩ := wA_S1
     have hhd : walkHead c.plan s.r = .error ⟨c.plan.prog.size - 1, .haltOutsideMain s.r.fp⟩ := by
       unfold walkHead
       dsimp only
       simp only [show ¬ (s.r.pc = c.plan.prog.size - 1 ∧ s.r.fp = 0) by omega, hgt, ↓reduceIte]
       rfl
     exact head_err hpl hS hbaby H (hI.on.env_wf (by simp) (by simp) (by simp)) hm' hp hret i1 c1 s1
-      sp1 w1 (fun p hp ↦ let h := hI.on.headW f1 p hp; ⟨h.1, h.2.2.2.2.2, h.2.2.2.2.1⟩) (t := 7)
+      sp1 w1 (fun p hp ↦ let h := hI.on.headW hnone f1 p hp; ⟨h.1, h.2.2.2.2.2, h.2.2.2.2.1⟩) (t := 7)
       (by decide) (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) wErrH wErrH_leaf
-      ⟨_, (walk_haltErr (prog := c.prog) hhd).1⟩
+      (walk_haltErr (prog := c.prog) hhd).1 dx1 hI.regs.2.1
+      (show c.plan.prog.size - 1 < 2 ^ 32 by have := H.size; omega) rfl
 
 /-- **`Pieces.head`**, for the runtime `rt` and stack `S` whose `ExecError::new` holds its
 contract. -/
 theorem head_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewSpec rt S)
     (hbaby : BabyBlocksPos) (hpl : Placed ExecuteMem.code k) :
     ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
-      Eventually (step1 Host.exe) (fun st ↦ ExitSt k c a L st ∨ ErrSt k c a L st ∨ AtStop st ∨
-        ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a L s0 0 st ∨ DispSt k c a L s0 st)) st :=
-  fun c _ _ _ _ _ hrt hS' h ↦ head_step (by rw [hrt, hS']; exact hS) hbaby hpl h
+      Eventually (step1 Host.exe) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
+        ErrSt k (c.withPc none) a L st ∨ AtStop st ∨
+        ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
+          DispSt k (c.withPc (some s0.r.pc)) a L s0 st)) st :=
+  fun c _ _ _ _ _ hrt hS' h ↦ head_step (c := c.withPc none)
+    (by rw [show (c.withPc none).rt = _ from hrt, show (c.withPc none).S = _ from hS']; exact hS)
+    hbaby hpl rfl h.clear
 
 end
 

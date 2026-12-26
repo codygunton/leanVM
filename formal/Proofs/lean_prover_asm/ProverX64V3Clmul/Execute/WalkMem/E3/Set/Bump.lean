@@ -269,9 +269,7 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
     have hon1 := On.of_mem hS.on hrsp1 hdf1 hk1 hs (fun p hw' ↦ .inr (hInM p hw')) hM hblk
       fun p hp ↦ hag p (fun hc ↦ page_not_mem H.memHeld.disj
         ⟨_, List.mem_map.mpr ⟨_, List.mem_range.mpr hpgi, rfl⟩, cell_in_page hnwPg (hcellIn p hc)⟩
-        (Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp))
-        (SegWalk.not_both_off hnwM (o := 728) (k := 8) (o' := 760) (k' := 4) (by decide) (by decide)
-          (by decide) hp)
+        hp.inMem) (hp.not_max hnwM)
     have hstep1 := Step.of_mem hS.on hk1 hs (fun p hw' ↦ by
       obtain ⟨r, hr, hpr⟩ := hInM p hw'
       exact ⟨r, (regions_perm c s').mem_iff.mpr (List.mem_append_right _ hr), hpr⟩) hblk

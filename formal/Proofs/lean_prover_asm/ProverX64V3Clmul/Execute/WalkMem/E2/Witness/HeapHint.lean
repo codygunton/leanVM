@@ -71,10 +71,12 @@ theorem local_offSlot (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat}
 at `s` to `s1` (at `m1`), the error exit from `s1` at a machine `m2` of `m1`'s memory and RSP. -/
 theorem post_of_fault {s1 : LS} {m1 m2 : MachineData} (hon : On c s L m) (hon1 : On c s1 L m1)
     (h1 : Step c s s1 [] m m1) (kl1 : KeepsLocals c true m m1)
-    (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState} (h : FaultPost c k s1 L m2 st)
+    (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState} {ft : Nat}
+    (h : FaultPost c k s1 L ft m2 st)
     (hd : m1.dmem = m2.dmem) (hr : rspOf m1 = rspOf m2) {hint : RHint} {f : Fault}
-    (hrun : runHint s.mem s.r hint sid = .error f) : HintPost c k s L hint sid m st :=
-  (EndAt.of_fault hon hon1 h1 kl1 hsame h hd hr (f := f)).post (by rw [hrun]; rfl)
+    (hrun : runHint s.mem s.r hint sid = .error f)
+    (htf : ft = SegWalk.faultTag f := by rfl) : HintPost c k s L hint sid m st :=
+  (EndAt.of_fault hon hon1 h1 kl1 hsame h hd hr (f := f) htf).post (by rw [hrun]; rfl)
 
 /-- **`WitnessHeap`'s handler** (`RHint`'s tag `7`), given the callees' contracts and the pop's
 failure (`PopFailOk`, DECISION 7). -/
@@ -141,9 +143,9 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
     have hrun : runHint s.mem s.r (.witnessHeap name ptr lo len) sid = .error .outOfMemory := by
       rw [runHint_witnessHeap]
       simp [show ¬ (s.r.fp + ptr < maxCells) by omega]
-    obtain ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE⟩ := hErr_leaf
+    obtain ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE, hdxE⟩ := hErr_leaf
     obtain ⟨hcopy, hwwR, hrspR⟩ := hErrRet_leaf
-    refine (oom_exit hpl hE hbaby hErr ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE⟩ hErrRet
+    refine (oom_exit hpl hE hbaby hErr ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE, hdxE⟩ hErrRet
       ⟨hcopy, hwwR, hrspR⟩ hon1 hpc1 (by
         have h72 : WordAt st1.data.dmem (c.slot 72) 8 c.ph.program.toNat := by
           rw [hd1]; exact H.iter.2.2.2.2.2.1
@@ -195,10 +197,10 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
               (InRange (c.slot 2560) 48) []
               (fun _ m' ↦ WordAt m'.dmem (c.slot 2560) 4 (2 ^ 32 - 1) ∧
                 WordAt m'.dmem (c.slot 2560 + 4#64) 4 kk) st1.data m'
-          | .error _ => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb
+          | .error e => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb
               (heapMem s.mem (s.r.fp + ptr)) (InRange (c.slot 2560) 48) []
               (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 2560) 4 ft ∧ ft ≠ 5 ∧
-                ft ≠ 2 ^ 32 - 1) st1.data m') →
+                ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 2560) 48) [] R
           st1.data m') →
       Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st1 := by
@@ -248,17 +250,18 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
   rcases hhb : heapBase s.mem (s.r.fp + ptr) with e | ⟨kk, y⟩
   · -- `heap_base` failed: `ExecError::new` on its fault, then the error exit.
     refine after (x' := heapMem s.mem (s.r.fp + ptr))
-      (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 2560) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1)
+      (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 2560) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧
+        ft = SegWalk.faultTag e)
       (fun st2 hpc2 σ' hm' tb' hon2 hstep2 hret kl2 hsv ↦ ?_)
       (fun m' hq ↦ by rw [hhb] at hq; exact hq)
     obtain ⟨hm2, hwf2, -, -, -⟩ := common st2 σ' hm' tb' hon2 hstep2 hsv
-    obtain ⟨ft, hft, hft5, hftn⟩ := hret
+    obtain ⟨ft, hft, hft5, hftn, htf⟩ := hret
     have hftl : ft < 2 ^ 32 := by have := lt_of_wordAt hft; simpa using this
     have hc := tagC_eval (oo := 2560) (E3.slot_load (ex := hintEx hp i) (ro := [5]) (ret := 0) hft)
       hftl
     have hrun : runHint s.mem s.r (.witnessHeap name ptr lo len) sid = .error e := by
       rw [runHint_witnessHeap, if_pos_eq' hlt, hhb]
-    obtain ⟨hrdiF, hrcxF, hrsiF, hrspF, hwwF, hffF⟩ := hFault_leaf
+    obtain ⟨hrdiF, hrcxF, hrsiF, hrspF, hwwF, hffF, hdxF⟩ := hFault_leaf
     obtain ⟨lvF, hwF, hlvF⟩ := hFaultRet_leaf
     refine walk_then hpl h652 hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2
       ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, fun st3 ⟨_, ⟨_, hn3, _⟩, _⟩ ↦ ?_,
@@ -271,8 +274,8 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
         hpc3 (prog_load (op := 40) (hprog hon3))
         (fun m1 hm1' ↦ hon3.slot_kept hwfF hm1' hwwF (by simp) (by decide) (by decide)
           (by decide) (by rw [hd3]; exact hft)) hft5 (fun _ _ h ↦ absurd h List.not_mem_nil) hwF
-        hlvF).mono
-        fun st hf ↦ post_of_fault hon hon2 hstep2 kl2 ⟨rfl, rfl⟩ hf hd3.symm hr3.symm hrun
+        hlvF fun _ hm ↦ hon3.pcIs_dx hm hdxF).mono
+        fun st hf ↦ post_of_fault hon hon2 hstep2 kl2 ⟨rfl, rfl⟩ hf hd3.symm hr3.symm hrun htf
     all_goals
       have h' : (popErrC 2560).eval (c.env st2.data (hintEx hp i) [5] 0) = false := hn3
       rw [hc] at h'
@@ -344,9 +347,9 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
       have hgt : maxCells < kk + lo + len := by
         have := of_decide_eq_false h'; unfold maxCells; omega
       obtain ⟨hd3, hr3, -, hon3⟩ := hon2.leaf_quiet hwf2 hm3 hm1L hrsp1L
-      obtain ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE⟩ := hErr2_leaf
+      obtain ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE, hdxE⟩ := hErr2_leaf
       obtain ⟨hcopy, hwwR, hrspR⟩ := hErr2Ret_leaf
-      refine (oom_exit hpl hE hbaby hErr2 ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE⟩ hErr2Ret
+      refine (oom_exit hpl hE hbaby hErr2 ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE, hdxE⟩ hErr2Ret
         ⟨hcopy, hwwR, hrspR⟩ hon3 hpc3 (by
           show (c.env st3.data [] [] _).load 0 48 8 = _
           rw [E3.slot_load (o := 40) (hprog hon3)]

@@ -511,7 +511,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
       Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
-  obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe⟩, heb⟩ := h
+  obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe, herrIs⟩, heb⟩ := h
   obtain ⟨hF, hFs, hbl⟩ := errFree_facts hon.held
   have hP6 : preFree s 6 <+: errFree s := (List.prefix_append _ _).trans (List.prefix_append _ _)
   have hss := hon.slots
@@ -611,6 +611,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
     congr 1
   · rw [hwe]
     refine ⟨errAt_of_agree herr fun p hp ↦ hfx (r := (c.res, walkResBytes)) (by simp [Ctx.fixedRegs]) p hp,
+      ErrIs.of_agree herrIs fun p hp ↦ hfx (r := (c.res, walkResBytes)) (by simp [Ctx.fixedRegs]) p hp,
       runTaken_of_agree hon.held.places fun p hp ↦ hfx (r := (c.ra, runBytes)) (by simp [Ctx.fixedRegs]) p hp,
       s.hm, s.mem, s.hk, s.ks.size, ?_,
       ProverX64V3Clmul.Hints.VecHdrAt.of_agree hon.held.lanes fun p hp ↦

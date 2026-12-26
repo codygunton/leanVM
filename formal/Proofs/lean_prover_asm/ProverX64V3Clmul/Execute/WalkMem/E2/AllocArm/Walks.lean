@@ -109,7 +109,8 @@ theorem o_leaf : aO.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] 
     aO.S0.reg .rdi = some (.ptr 0 152) ∧ aO.S0.reg .rcx = some (.ptr 0 472) ∧
     aO.S0.reg .rsi = some (.load 0 80 8) ∧ aO.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin aO.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk aO.S0 = true := by decide +kernel
 
 /-- **`OutOfMemory`'s return** (609): the error exit, or the `Ok` niche to 614. -/
 theorem or_eq : run code jt [7658, 614] 609 (handlerS [] [] [] []) = some

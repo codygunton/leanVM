@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import ProverX64V3Clmul.Hints.Contract
 public import ProverAsm.Model.Execute.Emit
 public import ProverAsm.Model.Execute.GPow
@@ -52,7 +53,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError walk walkEmits PlanWF)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes ErrAt cellBytes pageCells
+open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes ErrAt ErrIs cellBytes pageCells
   linkBucket)
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (RawTable)
@@ -446,7 +447,8 @@ asks); the returned blocks pairwise apart. On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
 `bl'`, the links' table empty only if it was, at the same group (`LinksKept`), the program pointer
 kept (`ProgKept`), the bytecode counts at least the program's length, the counts in range
-(`CountsOk`) and the steps'; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
+(`CountsOk`) and the steps'; on an error (`ErrAt`, owning `eb`; the
+model's, `ErrIs`) the walk has freed the run's taken parts (`RunTaken`),
 and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
 def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
@@ -469,7 +471,8 @@ def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : R
           (∃ n, WordAt m'.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n) ∧ CountsOk m1 r1 ∧
           m1.cnt = esCnt (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) ∧
           r1.bytecodeCount = esBc (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1)
-      | .error _ => ErrAt m'.dmem (reg m .rdi) eb ∧ RunTaken m'.dmem (reg m .rcx) ∧
+      | .error e => ErrAt m'.dmem (reg m .rdi) eb ∧ ErrIs m'.dmem (reg m .rdi) e ∧
+          RunTaken m'.dmem (reg m .rcx) ∧
           ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
             MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧
             bl' = hm.blocks y ++ hk.block lanesBytes)

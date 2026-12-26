@@ -58,7 +58,8 @@ def FaultCallD (S : SState) (oo of op t : Nat) (lim : List (Nat × Nat × Nat)) 
     S.reg .rcx = some (.ptr 0 ((of + 8 : Nat) : Int)) ∧
     S.reg .rsi = some (.load 0 (op + 8) 8) ∧ S.reg .rsp = some (.ptr 0 0) ∧
     writesWithin S lim = true ∧ frameFree true [] lim = true ∧
-    (List.range 4).all (fun j ↦ findWrite 0 (of + 8 + j) S.mem == some (.lit t, j)) = true
+    (List.range 4).all (fun j ↦ findWrite 0 (of + 8 + j) S.mem == some (.lit t, j)) = true ∧
+    dxOk S = true
 
 end
 
@@ -325,15 +326,16 @@ theorem PutSt.faultG (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.r
     (hw2 : ∃ lv, run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv ∧
       lv.all (exitLeafOk oo lim2) = true)
     (hpc : st.pc = Host.addrOf (k + i0)) {f : Fault}
-    (hrun : runHint s0.mem s0.r h sid = .error f) :
+    (hrun : runHint s0.mem s0.r h sid = .error f) (htf : ft = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
   obtain ⟨lv, hw2, hlv⟩ := hw2
-  exact (fault_exitG hpl hE babyBlocksPos hoo hooF hof hap hw1 h1 P.on hpc
+  exact (fault_exitG hpl hE babyBlocksPos hoo hooF hof hap hw1
+    ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1, h1.2.2.2.2.2.2.1⟩ P.on hpc
     (prog_load hprog) (fun _ ↦ rfl) hft hft5 (fun hon ↦ by
       rcases hbd with rfl | rfl
       · exact fun _ h ↦ absurd h List.not_mem_nil
-      · exact BitDecompose.alignW_ok hon) hw2 hlv).mono
-    fun _ hf ↦ P.faultPost hrun hf
+      · exact BitDecompose.alignW_ok hon) hw2 hlv
+    fun _ hm ↦ P.on.pcIs_dx hm h1.2.2.2.2.2.2.2).mono fun _ hf ↦ P.faultPost hrun hf htf
 
 /-- **A fault from `PutSt`**: `ExecError::new` (from `i0`, `FaultCall` of tag `ft`), then the walk
 from its return `i1` to the error exit (`FaultRet`, from `sNone` or `sAlign`):
@@ -349,11 +351,11 @@ theorem PutSt.fault (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt
       some [⟨[], S3, .at 7658⟩])
     (h3 : FaultRet S3 []) (hft : ft < 2 ^ 32) (hft5 : ft ≠ 5)
     (hpc : st.pc = Host.addrOf (k + i0)) {f : Fault}
-    (hrun : runHint s0.mem s0.r h sid = .error f) :
+    (hrun : runHint s0.mem s0.r h sid = .error f) (htf : ft = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st :=
   (BitsBase.fault_exit_at hpl hE babyBlocksPos hw1 (by unfold FaultCall at h1; exact h1) P.on hpc
     (fun _ ↦ rfl) hft hft5 P.on.prog hbd hw3
-    (by unfold FaultRet at h3; exact h3)).mono fun _ hf ↦ P.faultPost hrun hf
+    (by unfold FaultRet at h3; exact h3)).mono fun _ hf ↦ P.faultPost hrun hf htf
 
 #guard_axioms cell_step
 #guard_axioms putSt_at

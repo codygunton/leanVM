@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The environment of a stage that reads the pc's `at` entry and list**: well formed, regions
 `5` and `6` read-only, then any further regions `ex'` of the loop's blocks. -/
-theorem env_at_list_wf {s : LS} {m : MachineData} (H : HeadCore c a L s m) {l : HintList}
+theorem env_at_list_wf {s : LS} {m : MachineData} (H : PassCore c a L s m) {l : HintList}
     (hl : c.plan.lists s.r.pc = some l) (hlt : s.r.pc < c.plan.prog.size) {ex' : List Region}
     (hex' : ∀ e ∈ ex', Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2)
     (hlen : ex'.length ≤ 1) {ro : List Nat} (hro : ro = [5, 6] ++ ex'.map (fun _ ↦ 7))
@@ -88,7 +88,7 @@ theorem env_at_list_wf {s : LS} {m : MachineData} (H : HeadCore c a L s m) {l : 
         · simp only [List.length_cons] at hlen; omega
 
 /-- The `at` entry's and the list's values, as a stage's environment reads them. -/
-theorem at_list_evals {s : LS} {m : MachineData} (H : HeadCore c a L s m) {l : HintList}
+theorem at_list_evals {s : LS} {m : MachineData} (H : PassCore c a L s m) {l : HintList}
     (hl : c.plan.lists s.r.pc = some l) (hlt : s.r.pc < c.plan.prog.size) {env : Env}
     (hb5 : env.base 5 = c.ph.atp + BitVec.ofNat 64 (4 * s.r.pc))
     (hb6 : env.base 6 = c.ph.lists + BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)))
@@ -148,11 +148,11 @@ theorem head_C (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   have hpcL := H.pcLt
   set env := c.env st.data ([atReg c s.r.pc, listReg c (c.ph.atv s.r.pc - 1)] ++ [])
     [5, 6] (Host.addrOf (k + 8090)).toBitVec with henv
-  have hwf : env.WFRo := env_at_list_wf H hl A.pcLt (ex' := []) (by simp) (by simp) rfl
+  have hwf : env.WFRo := env_at_list_wf H.toPassCore hl A.pcLt (ex' := []) (by simp) (by simp) rfl
   have hb5 : env.base 5 = c.ph.atp + BitVec.ofNat 64 (4 * s.r.pc) := Env.base_eq rfl
   have hb6 : env.base 6 = c.ph.lists + BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)) :=
     Env.base_eq rfl
-  obtain ⟨hat0, hatN, hatv, hLA, eAt, eLsI, eMark, -, -, -⟩ := at_list_evals H hl A.pcLt hb5 hb6 rfl
+  obtain ⟨hat0, hatN, hatv, hLA, eAt, eLsI, eMark, -, -, -⟩ := at_list_evals H.toPassCore hl A.pcLt hb5 hb6 rfl
   have hmk := markWord_eq hLA.markLt
   have e1 : (Sym.reg .rdi).eval env = BitVec.ofNat 64 s.r.pc := hrdi
   have e3 : (Sym.un .trunc .W32 (.reg .rdi)).eval env = BitVec.ofNat 64 s.r.pc := by
@@ -176,7 +176,7 @@ theorem head_C (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       [(atA, 5, 0), (lsA, 6, 0)]) st.data := by
     refine hon.handler_match (by simp) (by simp) (fun p hp ↦ ?_) (by simp) fun q hq ↦ ?_
     · rcases List.mem_append.mp hp with hp | hp
-      · exact hdR_regs H p hp
+      · exact hdR_regs H.toPassCore p hp
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl
         · exact hrax.trans eLists.symm
@@ -250,13 +250,13 @@ theorem head_C2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   obtain ⟨hmS, hnwS, hapS⟩ := hon.stream_region hms
   set env := c.env st.data ([atReg c s.r.pc, listReg c (c.ph.atv s.r.pc - 1)] ++ [streamReg s mk])
     [5, 6, 7] 0 with henv
-  have hwf : env.WFRo := env_at_list_wf H hl hlt (fun e he ↦ by
+  have hwf : env.WFRo := env_at_list_wf H.toPassCore hl hlt (fun e he ↦ by
     simp only [List.mem_singleton] at he; subst he; exact ⟨hmS, hnwS, hapS⟩) (by simp) rfl
   have hb5 : env.base 5 = c.ph.atp + BitVec.ofNat 64 (4 * s.r.pc) := Env.base_eq rfl
   have hb6 : env.base 6 = c.ph.lists + BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)) :=
     Env.base_eq rfl
   have hb7 : env.base 7 = s.hs.ptr + BitVec.ofNat 64 (40 * mk) := Env.base_eq rfl
-  obtain ⟨hat0, hatN, hatv, hLA, eAt, eLsI, eMark, -, -, -⟩ := at_list_evals H hl hlt hb5 hb6 rfl
+  obtain ⟨hat0, hatN, hatv, hLA, eAt, eLsI, eMark, -, -, -⟩ := at_list_evals H.toPassCore hl hlt hb5 hb6 rfl
   have hmw : markWord l.mark = mk := by rw [hmkv]; rfl
   have e1 : (Sym.reg .rdi).eval env = BitVec.ofNat 64 s.r.pc := hrdi
   have e3 : (Sym.un .trunc .W32 (.reg .rdi)).eval env = BitVec.ofNat 64 s.r.pc := by
@@ -288,7 +288,7 @@ theorem head_C2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       [] [(atA, 5, 0), (lsA, 6, 0), (msA, 7, 0)]) st.data := by
     refine hon.handler_match (by simp) (by simp) (fun p hp ↦ ?_) (by simp) fun q hq ↦ ?_
     · rcases List.mem_append.mp hp with hp | hp
-      · exact hdR_regs H p hp
+      · exact hdR_regs H.toPassCore p hp
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl
         · exact hrax.trans eMk5.symm
@@ -368,7 +368,7 @@ theorem head_D (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   set env := c.env st.data [] [] (Host.addrOf (k + 8339)).toBitVec with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match env (handlerS [] [] hdR []) st.data :=
-    hon.handler_match (by simp) (by simp) (hdR_regs H) (by simp) (by simp)
+    hon.handler_match (by simp) (by simp) (hdR_regs H.toPassCore) (by simp) (by simp)
   have e28 : (Sym.load 0 28 4).eval env = BitVec.ofNat 64 s.r.pc := load_slot' A.w20
   have e1364 : (Sym.load 0 1364 4).eval env = BitVec.ofNat 64 spc := load_slot' w1356
   have eLen : (Sym.load 0 720 8).eval env = BitVec.ofNat 64 s.r.streams.size :=
@@ -444,7 +444,7 @@ theorem head_D2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   have hxL : s.r.streams[q].next < 2 ^ 64 := by have := lt_of_wordAt hSt.next; simpa using this
   have eRax : (Sym.reg .rax).eval env = BitVec.ofNat 64 pops := hrax
   have hm : Match env (handlerS [40] [5] hdR [] [(.reg .rdx, 5, 0)]) st.data := by
-    refine hon.handler_match (by simp) (by simp) (hdR_regs H) (by simp) fun x hx ↦ ?_
+    refine hon.handler_match (by simp) (by simp) (hdR_regs H.toPassCore) (by simp) fun x hx ↦ ?_
     simp only [List.mem_singleton] at hx
     subst hx
     show reg st.data .rdx = _

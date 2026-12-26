@@ -139,7 +139,8 @@ theorem hErr_leaf : hErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6
     hErr.S0.reg .rdi = some (.ptr 0 152) ∧ hErr.S0.reg .rcx = some (.ptr 0 472) ∧
     hErr.S0.reg .rsi = some (.load 0 80 8) ∧ hErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin hErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk hErr.S0 = true := by decide +kernel
 
 /-- **`hErrRet`'s error leaf** (7658). -/
 theorem hErrRet_leaf : copiesAt hErrRet.S0.mem 1 0 104 152 = true ∧
@@ -158,7 +159,8 @@ theorem hErr2_leaf : hErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit
     hErr2.S0.reg .rdi = some (.ptr 0 152) ∧ hErr2.S0.reg .rcx = some (.ptr 0 472) ∧
     hErr2.S0.reg .rsi = some (.load 0 48 8) ∧ hErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin hErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk hErr2.S0 = true := by decide +kernel
 
 /-- **`hErr2Ret`'s error leaf** (7658). -/
 theorem hErr2Ret_leaf : copiesAt hErr2Ret.S0.mem 1 0 104 152 = true ∧
@@ -170,7 +172,7 @@ from slot `40`; only the return address written. -/
 theorem hFault_leaf : hFault.S0.reg .rdi = some (.ptr 0 152) ∧
     hFault.S0.reg .rcx = some (.ptr 0 2568) ∧ hFault.S0.reg .rsi = some (.load 0 48 8) ∧
     hFault.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin hFault.S0 [(0, 0, 8)] = true ∧
-    frameFree true [] [(0, 0, 8)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8)] = true ∧ dxOk hFault.S0 = true := by decide +kernel
 
 /-- **`hFaultRet`'s leaf**: the error exit, the error copied from slot `144`. -/
 theorem hFaultRet_leaf : ∃ lv, run ExecuteMem.code jt [7658] 7188 sNone = some lv ∧

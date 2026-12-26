@@ -421,7 +421,7 @@ theorem On.of_mem {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf 
       InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p)
     {x : ProverAsm.Model.Execute.Mem GPow} (hM : MemFullAt m'.dmem c.ma s.hm x)
     (hb : s.hm.blocks x = s.hm.blocks s.mem)
-    (hprog : ∀ p, InRange (c.ma + 728#64) 8 p → m'.dmem.get? p = m.dmem.get? p) :
+    (hprog : ∀ p, c.MemKeep p → m'.dmem.get? p = m.dmem.get? p) :
     On c { s with mem := x } L m' := by
   have H := h.held
   have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm

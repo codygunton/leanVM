@@ -256,7 +256,8 @@ theorem k_test (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (cont : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + iN) → CondsOk (c.env m [] [] 0) cN →
       Match (c.env m [] [] 0) S st1.data → On c s L st1.data → st1.data.dmem = m.dmem →
       Step c s0 s [] m0 st1.data → KeepsSlots c m0 st1.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st1) :
+      Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st1)
+    (htf : 2 = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) (OpPost c k s0 L op m0) ⟨m, Host.addrOf (k + iK)⟩ := by
   have hwf : (c.env m [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   -- A leaf that wrote nothing: the loop, the step and the locals as at `m`.
@@ -284,7 +285,7 @@ theorem k_test (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
         (by simp [slotWords]))).mono ?_
     rintro st (⟨hpc3, kl, s', eb, hon3, hstep3, herrAt, hfresh, -⟩ | hst3)
     · exact .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (hk1 p hp),
-        .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon1 hst1 hstep3, herrAt, hfresh, hrun'⟩)⟩
+        .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon1 hst1 hstep3, herrAt.congr htf, hfresh, hrun'⟩)⟩
     · exact .inr hst3
   · -- In `K`: on.
     obtain ⟨hon1, hd1, hst1, hk1⟩ := quiet st1 hm1

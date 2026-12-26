@@ -91,12 +91,11 @@ theorem walk_reached {plan : Plan} {stop : Stop} {ks : Array KeccakState} {m : M
 theorem walk_limit {plan : Plan} {stop : Stop} {ks : Array KeccakState} {m : Mem T} {r : Run}
     (hh : walkHead plan r = .ok false) (hs : plan.reached stop r = false)
     (hl : maxSteps ≤ r.steps) :
-    (∃ e, walk plan stop ks m r = .error e) ∧ walkEmits plan prog stop ks m r = [] := by
+    walk plan stop ks m r = .error ⟨r.pc, .stepLimit⟩ ∧ walkEmits plan prog stop ks m r = [] := by
   have hw : walkStep plan ks m r = .error ⟨r.pc, .stepLimit⟩ := by
     unfold walkStep; simp only [hl, ↓reduceIte]; rfl
   constructor
-  · refine ⟨⟨r.pc, .stepLimit⟩, ?_⟩
-    rw [walk]; simp only [hh, hs, Bool.false_eq_true, ↓reduceIte]
+  · rw [walk]; simp only [hh, hs, Bool.false_eq_true, ↓reduceIte]
     split <;> simp_all; rfl
   · rw [walkEmits]; simp only [hh, hs, Bool.false_eq_true, ↓reduceIte]
     split <;> simp_all
@@ -144,26 +143,26 @@ theorem walk_pass {plan : Plan} {stop : Stop} {ks ks' : Array KeccakState}
       cases h
       rw [he]
 
-/-- **A pass whose hints fail** fails the walk. -/
+/-- **A pass whose hints fail** fails the walk, the fault at the pc. -/
 theorem walk_hintErr {plan : Plan} {stop : Stop} {ks : Array KeccakState}
     {m : Mem T} {r : Run} {f : Fault}
     (hh : walkHead plan r = .ok false) (hs : plan.reached stop r = false)
     (hl : r.steps < maxSteps) (hf : (plan.hintsAt r.pc).foldlM hintStep (m, r) = .error f) :
-    ∃ e, walk plan stop ks m r = .error e := by
+    walk plan stop ks m r = .error ⟨r.pc, f⟩ := by
   have hw : walkStep plan ks m r = .error ⟨r.pc, f⟩ := by
     unfold walkStep
     simp only [show ¬ maxSteps ≤ r.steps by omega, ↓reduceIte, stepAt_eq, hf]
     rfl
-  exact ⟨_, by rw [walk_eq_step hh hs, hw]; rfl⟩
+  rw [walk_eq_step hh hs, hw]; rfl
 
-/-- **A pass whose op fails** fails the walk. -/
+/-- **A pass whose op fails** fails the walk, the fault at the pc. -/
 theorem walk_opErr {plan : Plan} {stop : Stop} {ks : Array KeccakState}
     {m m1 : Mem T} {r r1 : Run} {op : Op} {f : Fault}
     (hh : walkHead plan r = .ok false) (hs : plan.reached stop r = false)
     (hl : r.steps < maxSteps) (hf : (plan.hintsAt r.pc).foldlM hintStep (m, r) = .ok (m1, r1))
     (hop : plan.prog[r1.pc]! = op)
     (hr : runOp plan ks (opFrom m1 r1).1 (opFrom m1 r1).2 op = .error f) :
-    ∃ e, walk plan stop ks m r = .error e := by
+    walk plan stop ks m r = .error ⟨r.pc, f⟩ := by
   have hw : walkStep plan ks m r = .error ⟨r.pc, f⟩ := by
     unfold walkStep
     simp only [show ¬ maxSteps ≤ r.steps by omega, ↓reduceIte, stepAt_eq, hf]
@@ -171,7 +170,7 @@ theorem walk_opErr {plan : Plan} {stop : Stop} {ks : Array KeccakState}
     rw [← hop] at hr
     simp only [bind, Except.bind, hr]
     rfl
-  exact ⟨_, by rw [walk_eq_step hh hs, hw]; rfl⟩
+  rw [walk_eq_step hh hs, hw]; rfl
 
 end
 

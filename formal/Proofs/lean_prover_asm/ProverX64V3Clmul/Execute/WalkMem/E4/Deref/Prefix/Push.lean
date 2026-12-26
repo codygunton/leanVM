@@ -266,7 +266,8 @@ theorem push_step (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     · exact ⟨_, List.mem_cons_of_mem _ hBm, hslotB hc⟩
   have hon' : On c { s with mem := { x with unwrittenReads := x.unwrittenReads.push a } } L st1.data :=
     On.of_mem hon hrsp' (hm1.df.trans hon.df) hk hs (fun p hw ↦ .inr (inMem p hw)) hfull rfl
-      fun p hp ↦ keepMa (o := 728) (len := 8) (by decide) (.inl (by decide)) p hp
+      fun p hp ↦ hp.elim (keepMa (o := 728) (len := 8) (by decide) (.inl (by decide)) p)
+        fun hp ↦ keepMa (o := 764) (len := 4) (by decide) (.inl (by decide)) p hp.2
   have hstep : Step c s { s with mem := { x with unwrittenReads := x.unwrittenReads.push a } } []
       m st1.data :=
     Step.of_mem hon hk hs (fun p hw ↦ by

@@ -438,11 +438,10 @@ theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s
     · exact .inl ⟨hlimF p hw, (hspill p hw).2⟩
     · exact .inr (hInM p hw)
   have hon1 := On.of_mem h hrsp1 hdf1 hk1 hs hW hM hblk fun p hp ↦ hs p fun hw ↦ by
-    have hpM : InRange c.ma memBytes p := inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp
+    have hpM : InRange c.ma memBytes p := hp.inMem
     rcases hinW p hw with hw | hw | hw
     · exact frameNotM p (hlimF p hw) ⟨_, List.mem_cons_self, hpM⟩
-    · exact SegWalk.not_both_off hnwM (o := 728) (k := 8) (o' := 760) (k' := 4) (by decide)
-        (by decide) (by decide) hp hw
+    · exact hp.not_max hnwM hw
     · exact page_not_mem H.memHeld.disj
         ⟨_, List.mem_map.mpr ⟨_, List.mem_range.mpr hpgi, rfl⟩, cell_in_page hnwPg (hcellIn p hw)⟩
         hpM

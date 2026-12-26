@@ -58,7 +58,8 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rdi = some (.ptr 0 152) ∧ wErr.S0.reg .rcx = some (.ptr 0 472) ∧
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk wErr.S0 = true := by decide +kernel
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
@@ -71,7 +72,7 @@ fault at slot `464` of tag `tv`, the program from slot `40`, the writes in the r
   S.reg .rdi = some (.ptr 0 152) ∧ S.reg .rcx = some (.ptr 0 472) ∧
     S.reg .rsi = some (.load 0 48 8) ∧ S.reg .rsp = some (.ptr 0 0) ∧
     writesWithin S [(0, 0, 8), (0, 472, 544)] = true ∧ frameFree true [] [(0, 0, 8), (0, 472, 544)] = true ∧
-    (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S.mem == some (tv, t)) = true
+    (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S.mem == some (tv, t)) = true ∧ dxOk S = true
 
 /-- A fault's return to the error exit (`BitsBase.fault_exit_at`'s `h3`): slot `144` copied to
 the result, frame scratch `lim` written besides. -/

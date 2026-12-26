@@ -139,7 +139,7 @@ public theorem ptr_leaves :
     Quiet pPtr.S2 [.rbx, .rbp, .r13, .r15] ∧ pPtr.S2.reg .rax = some Modes.maskS ∧
     pPtr.S2.reg .rcx = some (.load 2 88 8) ∧ pPtr.S2.reg .rdx = some (shR (.reg .rbp)) ∧
     pPtr.S2.reg .rsi = some (.load 2 104 8) ∧ pPtr.S2.reg .r12 = some (homeR (.reg .rbp)) := by
-  refine ⟨pPtr, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨pPtr, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- The return from `ExecError::new` for `WildPointer` (7347): its leaves `errRetLeaf`s. -/
 public theorem wildRet_leaves :
@@ -205,7 +205,7 @@ public theorem oom_leaves :
     run code jt [] 4842 sNone = some [⟨[], pOomA3.S0, .call execErrorNewLabel 4850⟩] ∧
     ErrCallLeaf pOomA3.S0 72 6 oomLim ∧
     ((run code jt [7658, 4854] 4850 (errRetS false)).getD []).all errRetLeaf = true := by
-  refine ⟨pOomA3, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨pOomA3, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   rotate_right
   · rw [show errRetS false = sNone from rfl, pOomA3Ret]; decide +kernel
   all_goals decide +kernel

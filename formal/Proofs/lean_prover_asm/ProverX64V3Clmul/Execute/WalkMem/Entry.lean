@@ -554,7 +554,8 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
   -- The slots.
   have hslots : Slots cE (entryLS σ x es tb hm0 hs ent hc pcs rh hk) (stepLimit x.2.1.steps) m'.dmem := by
     refine ⟨fun w hw ↦ ?_, ?_, ?_⟩
-    · simp only [slotWords, List.mem_cons, List.not_mem_nil, or_false] at hw
+    · replace hw := (List.mem_append.mp hw).resolve_right List.not_mem_nil
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only
       · exact sl w8 (by decide) (pt0 h2) (lt256 _)

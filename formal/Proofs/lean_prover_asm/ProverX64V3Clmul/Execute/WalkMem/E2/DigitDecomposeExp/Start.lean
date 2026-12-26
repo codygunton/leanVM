@@ -56,7 +56,7 @@ theorem notPow_exit (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt
     (hon : On c s1 L d) (hstep : Step c s s1 [] m d) (kl : KeepsLocals c true m d)
     (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState} (hd : st.data.dmem = d.dmem)
     (hr : rspOf st.data = rspOf d) (hdf : st.data.df = d.df) (hpc : st.pc = Host.addrOf (k + i0))
-    {f : ProverAsm.Model.Execute.Fault} :
+    {f : ProverAsm.Model.Execute.Fault} (htf : 3 = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) (EndAt c k s L m (.error f)) st := by
   have hon1 : On c s1 L st.data := hon.congr hd hr hdf
   have hprog : WordAt st.data.dmem (c.slot 40) 8 c.ph.program.toNat :=
@@ -65,7 +65,7 @@ theorem notPow_exit (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt
   exact (BitsBase.fault_exit_at (tv := .lit 3) (ft := 3) hpl hE hbaby hw1
     (by unfold FaultCall at h1; exact h1) hon1 hpc (fun _ ↦ rfl) (by decide) (by decide) hprog
     (.inl rfl) hw2 (by unfold FaultRet at h3; exact h3)).mono fun st' hf ↦
-      EndAt.of_fault hon0 hon hstep kl hsame hf hd.symm hr.symm
+      EndAt.of_fault hon0 hon hstep kl hsame hf hd.symm hr.symm htf
 
 #guard_axioms dlog_model
 #guard_axioms dlog7_lt

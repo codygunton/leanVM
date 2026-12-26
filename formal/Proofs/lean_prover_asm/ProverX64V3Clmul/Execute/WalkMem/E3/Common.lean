@@ -797,7 +797,7 @@ def OpErr (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m0 : MachineData)
     (st : MachineState) : Prop :=
   KeepsSlots c m0 st.data ∧ st.pc = Host.addrOf (k + 7658) ∧
     ∃ (s' : LS) (eb : List Region) (f : ProverAsm.Model.Execute.Fault),
-      On c s' L st.data ∧ Step c s s' eb m0 st.data ∧ SegRun.ErrAt st.data.dmem c.res eb ∧
+      On c s' L st.data ∧ Step c s s' eb m0 st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ ProverAsm.Model.Execute.runOp c.plan s.ks s.mem s.r op = .error f
 
 end

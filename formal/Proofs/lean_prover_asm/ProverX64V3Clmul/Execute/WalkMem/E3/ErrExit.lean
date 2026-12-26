@@ -206,11 +206,11 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
     (hpc : st.pc = Host.addrOf (k + 8113)) {d0 : DataMem} (hE : ErrStagedE c d0 760 st.data)
     {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (ht : WordAt d0 (c.slot 144 + 24#64) 4 t)
-    (h5 : t ≠ 5) :
+    (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
-        Step c s0 s eb0 m0 st'.data) ∧ ErrAt st'.data.dmem c.res eb) st := by
+        Step c s0 s eb0 m0 st'.data) ∧ ErrFor c st'.data.dmem eb t) st := by
   set env := c.env st.data [] [] 0 with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
@@ -255,7 +255,7 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
       rw [show 12 + (i - 12) = i by omega] at this
       rw [this, Env.base_eq hb0]
       exact (hE12 (i - 12) (by omega)).trans (by rw [show 12 + (i - 12) = i by omega])
-  obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hres
+  obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hpcI hres
   exact ⟨hpc', hon', kl, hlift, herr⟩
 
 end

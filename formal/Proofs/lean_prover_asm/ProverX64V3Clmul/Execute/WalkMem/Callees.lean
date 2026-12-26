@@ -185,8 +185,8 @@ def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
 
 /-- **`Mem::spread(out, self, c, &v)`** (RDI, RSI, EDX, RCX; `execute.rs:622`), into the
 `Result<(), ExecError>` at `out`: the model's `spread`. `Ok` is the niche `-1` at `0`; an error is
-the conflict's `ExecError` (`NewErrAt`, its fault `Fault::Conflict`, tag `0`; its site's block `eb`
-new, none of the `Mem`'s blocks), and the `Mem` is then some `x'` the walk drops. -/
+the conflict's `ExecError` (`NewErrAt`, its fault `Fault::Conflict`, tag `0`, at the `Mem`'s pc (`764`);
+its site's block `eb` new, none of the `Mem`'s blocks), and the `Mem` is then some `x'` the walk drops. -/
 def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memSpreadLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
@@ -195,7 +195,8 @@ def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out errBytes) []
           (fun _ m' ↦ WordAt m'.dmem out 8 (2 ^ 64 - 1)) m m'
       | .error _ => ∃ x' eb, MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out errBytes) eb
-          (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem out f pc eb ∧ (∀ i < 4, f i = some 0) ∧
+          (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem out f pc eb ∧
+            WordAt m.dmem (reg m .rsi + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
             ∀ b ∈ eb, b ∉ hm'.blocks x') m m')
 
 /-- **`Mem::conflict(out, self, c, &v)`** (RDI, RSI, EDX, RCX; `execute.rs:643`), the cell `c`

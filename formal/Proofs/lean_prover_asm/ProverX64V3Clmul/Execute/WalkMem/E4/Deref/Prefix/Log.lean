@@ -85,12 +85,13 @@ theorem PSt.err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S
     {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st) :
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
+    (htf : t = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) R st1 := by
   refine (err_exit hpl hS hbaby hL ht5 htb ht hw2 hlv P.on hm1 hpc1 hprog).bind ?_
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herrAt, hfresh, -⟩ | hst)
   · exact herr st ⟨fun p hp ↦ (kl p (.inl hp)).trans (P.keeps p (.inl hp)), hpc3, s', eb, f, hon,
-      Step.trans P.on0 P.on P.step hstep, herrAt, hfresh, hrun⟩
+      Step.trans P.on0 P.on P.step hstep, herrAt.congr htf, hfresh, hrun⟩
   · exact hstop st hst
 
 /-- **An `ExecError::new` walk** (from `i`, only the call), then the error exit. -/
@@ -108,7 +109,8 @@ theorem PSt.errWalk (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
     {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st) :
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
+    (htf : t = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) R st := by
   set env := c.env st.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
   have hwf : env.WFRo := P.on.env_wf (by simp) (by simp) (by simp)
@@ -116,7 +118,7 @@ theorem PSt.errWalk (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
     P.on.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
   exact walk_then hpl hw hwf ⟨rfl, trivial⟩ hpc hm
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ P.err hpl hS hbaby hL ht5 htb ht hw2 hlv hm1 hpc1 hprog hrun hstop
-      herr, trivial⟩
+      herr htf, trivial⟩
 
 /-- **`OutOfMemory` for `a3`** (4842). -/
 theorem PSt.oom (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
@@ -124,10 +126,11 @@ theorem PSt.oom (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S
     (hpc : st.pc = Host.addrOf (k + 4842)) {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st) :
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
+    (htf : 6 = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) R st :=
   P.errWalk hpl hS hbaby oom_leaves.1 oom_leaves.2.1 (by decide) (by decide) (by decide)
-    (al := false) pOomA3Ret oom_leaves.2.2 hpc (P.iter0.keep P.keeps).2.2.2.2.2.1 hrun hstop herr
+    (al := false) pOomA3Ret oom_leaves.2.2 hpc (P.iter0.keep P.keeps).2.2.2.2.2.1 hrun hstop herr htf
 
 /-- **`WildPointer` for the product** (7833). -/
 theorem PSt.wild2 (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
@@ -135,11 +138,12 @@ theorem PSt.wild2 (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     (hpc : st.pc = Host.addrOf (k + 7833)) {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st) :
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
+    (htf : 1 = SegWalk.faultTag f := by rfl) :
     Eventually (step1 Host.exe) R st :=
   P.errWalk hpl hS hbaby wild2_leaves.1 wild2_leaves.2.1 (by decide) (by decide) (by decide)
     (al := false) pWild2Ret wild2_leaves.2.2 hpc
-    (P.on.slot (w := (40, 8, c.ph.program.toNat)) (by simp [slotWords])) hrun hstop herr
+    (P.on.slot (w := (40, 8, c.ph.program.toNat)) (by simp [slotWords])) hrun hstop herr htf
 
 /-! ## The steps -/
 

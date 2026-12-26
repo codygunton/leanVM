@@ -35,7 +35,8 @@ def Post (c : SCtx) (r : Except Fault (Mem GPow)) (st : MachineState) : Prop :=
         (fun _ m' ↦ WordAt m'.dmem c.out 8 (2 ^ 64 - 1)) c.m0 st.data
     | .error _ => ∃ x' eb, MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x'
         (InRange c.out errBytes) eb (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧
-          (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ AtStop st
+          WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
+          ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ AtStop st
 
 /-- **The entry**: from `Mem::spread`'s first directive, the pop with the stack `[c]`, or a stop. -/
 def Entry (c : SCtx) (k : Nat) : Prop :=

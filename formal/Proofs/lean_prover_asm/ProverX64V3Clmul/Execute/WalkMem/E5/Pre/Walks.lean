@@ -116,10 +116,10 @@ RSP `R`, `cellKeep` kept. -/
     cellKeep.all (fun r ↦ decide (S.reg r = some (.reg r)))
 
 /-- **An error's leaf** of the cells' loop: nothing written (`writesWithin`), RSP `R`, RSI the program
-(`72(%rsp)`). -/
+(`72(%rsp)`), EDX the pc. -/
 @[expose] public def cellErrLeaf (S : SState) : Bool :=
   writesWithin S [] && decide (S.reg .rsp = some (.ptr 0 8)) &&
-    decide (S.reg .rsi = some (.load 0 80 8))
+    decide (S.reg .rsi = some (.load 0 80 8)) && dxOk S
 
 /-- **Cell `c`'s walk's leaves**: on (both sums below `MAX_CELLS`), `fp + offset + step` out
 (3580), `fp + offset` out (3565). -/
@@ -173,6 +173,10 @@ public theorem e2_leaf : (∀ t < 4, findWrite 0 (464 + 8 + t) wE2.S0.mem = some
     wE2.S0.reg .rsi = some (.reg .rsi) ∧ wE2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wE2.S0 [(0, 0, 8), (0, 464 + 8, 464 + 12)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 464 + 8, 464 + 12)] = true := by
+  decide +kernel
+
+/-- The errors' calls keep RDX. -/
+public theorem e_dx : wE1.S0.reg .rdx = some (.reg .rdx) ∧ wE2.S0.reg .rdx = some (.reg .rdx) := by
   decide +kernel
 
 sym_walk wE1r := run code jt [7658, 3574] 3570 sNone

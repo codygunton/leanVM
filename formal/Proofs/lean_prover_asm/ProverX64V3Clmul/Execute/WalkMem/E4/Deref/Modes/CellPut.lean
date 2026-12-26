@@ -316,10 +316,10 @@ step to `m` one to the leaf, the error at the result. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errLeafExit (h : On c s L m) {ret : BitVec 64}
     {S : SState} (hm : Match (c.env m [] [] ret) S m') (hS : errLeaf S) {f : Nat → Option UInt8}
     {pc t : Nat} {eb : List Region} (hnew : NewErrAt m.dmem (c.slot 144) f pc eb)
-    (ht : WordAt m.dmem (c.slot 144 + 24#64) 4 t) (h5 : t ≠ 5) :
+    (ht : WordAt m.dmem (c.slot 144 + 24#64) 4 t) (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
     On c s L m' ∧ KeepsLocals c false m m' ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
-        Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
+        Step c s0 s eb0 m0 m') ∧ ErrFor c m'.dmem eb t := by
   obtain ⟨hrsp, hww, hff, hcp⟩ := hS
   set env := c.env m [] [] ret with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -366,7 +366,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errLeafExit (h : On c s L m) 
   refine ⟨h.of_fixed hrsp' hdf hk hs hW, fun p hp ↦ hs p fun hw' ↦ (split p hw').elim
       (fun hl ↦ (hok p hl).2 hp) (fun hr ↦ h.res_not_frame hr (local_inFrame hnw hp)),
     fun hst ↦ hst.then_fixed h hk hs fun p hp ↦ (hW p hp).1,
-    ErrAt.of_copy hnew ht h5 fun i hi ↦ ?_⟩
+    ErrFor.of_copy hnew ht h5 hpcI fun i hi ↦ ?_⟩
   have := Match.copy_bytes' hm hcp hb1 (by decide) hmap i (by have : errBytes = 104 := rfl; omega)
   rw [Nat.zero_add] at this
   rw [this, Env.base_eq hb0, show 152 + i = 144 + 8 + i by omega, ← c.slot_add]
@@ -406,12 +406,12 @@ theorem retErr {k : Nat} (hpl : Placed ExecuteMem.code k) {st : MachineState}
     (hk : errLeaves t lv = true) (hpc : st.pc = Host.addrOf (k + i))
     (ht : t.eval (c.env st.data [] [] 0) ≠ BitVec.ofNat 64 nicheM) {f : Nat → Option UInt8}
     {pc tag : Nat} {eb : List Region} (hnew : NewErrAt st.data.dmem (c.slot 144) f pc eb)
-    (htag : WordAt st.data.dmem (c.slot 144 + 24#64) 4 tag) (h5 : tag ≠ 5)
+    (htag : WordAt st.data.dmem (c.slot 144 + 24#64) 4 tag) (h5 : tag ≠ 5) (hpcI : c.PcIs pc)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 7658) → On c s L st'.data →
       KeepsLocals c false st.data st'.data →
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
-        Step c s0 s eb0 m0 st'.data) → ErrAt st'.data.dmem c.res eb →
+        Step c s0 s eb0 m0 st'.data) → ErrFor c st'.data.dmem eb tag →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hwf, hm⟩ := hon.none_match 0
@@ -422,7 +422,7 @@ theorem retErr {k : Nat} (hpl : Placed ExecuteMem.code k) {st : MachineState}
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   rcases this with ⟨⟨hst, hE⟩, -⟩ | heq
   · rw [hst] at hpc'
-    obtain ⟨hon', kl, hlift, herr⟩ := hon.errLeafExit hm' hE hnew htag h5
+    obtain ⟨hon', kl, hlift, herr⟩ := hon.errLeafExit hm' hE hnew htag h5 hpcI
     exact cont st' hpc' hon' kl hlift herr
   · exact absurd (saysEq_spec hc heq) ht
 
@@ -546,7 +546,7 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
         ((stored s.mem a v).spread a v = .ok x' ∧ eb = [] ∧
           WordAt m'.dmem (c.slot 144) 8 (2 ^ 64 - 1)) ∨
         ((∃ e, (stored s.mem a v).spread a v = .error e) ∧
-          (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ ∀ i < 4, f i = some 0) ∧
+          (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
           ∀ b ∈ eb, b ∉ ({ s with mem := x', hm := hm' } : LS).blocks))
       (fun m1 m'' hrdi1 hrsi1 hu1 H1 hq ↦ ?_) hbaby ModesPost.stop
       fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hks2 hret hsv hrun ↦ ?_
@@ -559,16 +559,17 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
         rw [hx] at hq
         obtain ⟨x', eb, hpost⟩ := hq
         obtain ⟨σ'', hhd⟩ := hpost.eb_handed
-        exact ⟨x', eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, h0', hnot⟩ ↦
-          .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot⟩⟩
+        exact ⟨x', eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, hpcw, h0', hnot⟩ ↦
+          .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0', pcIs_of_mem H1 hpcw⟩,
+            H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot⟩⟩
     have h13' : reg st2.data .r13 = BitVec.ofNat 64 a2 := (hsv .r13 rfl).trans (k13.trans h13)
     have h15' : reg st2.data .r15 = BitVec.ofNat 64 a3 := (hsv .r15 rfl).trans (k15.trans h15)
-    rcases hret with ⟨hx, rfl, hniche⟩ | ⟨⟨e, hx⟩, ⟨f, pc, hnew, h0'⟩, hfresh⟩
+    rcases hret with ⟨hx, rfl, hniche⟩ | ⟨⟨e, hx⟩, ⟨f, pc, hnew, h0', hpcI⟩, hfresh⟩
     · exact retOk hpl (hrun rfl) hwS hkS.1 hpc2 (load152 hniche) h13' h15'
         fun st3 hpc3 hT ↦ .done _ (.inl ⟨hpc3, _, hT, hmode.trans (hput.trans hx)⟩)
-    · exact retErr hpl hon2 hwS hkS.2 hpc2 (newErr_ne hnew) hnew (newErr_tag hnew h0') (by decide)
+    · exact retErr hpl hon2 hwS hkS.2 hpc2 (newErr_ne hnew) hnew (newErr_tag hnew h0') (by decide) hpcI
         fun st3 hpc3 hon3 kl3 hlift herr ↦ .done _ (.inr (.inl ⟨KeepsSlots.trans hks2
-          (KeepsLocals.slots kl3), hpc3, _, eb, e, hon3, hlift hstep2, herr, hfresh,
+          (KeepsLocals.slots kl3), hpc3, _, eb, e, hon3, hlift hstep2, herr.congr (spread_tag hx), hfresh,
           hmode.trans (hput.trans hx)⟩))
   · -- Written with another word: `Mem::conflict`.
     have hput := put_conflict hlt (conf_sem P hc hcf)
@@ -582,19 +583,19 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
       (fun m1 hrsi1 hu1 hpre hargs ↦ ⟨by rw [hrsi1]; exact hpre, by rw [hrsi1]; exact hargs,
         by rw [hu1]; exact hlt⟩)
       (ret' := fun x' eb hm' m' ↦ x' = s.mem ∧
-        (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ ∀ i < 4, f i = some 0) ∧
+        (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
         ∀ b ∈ eb, b ∉ ({ s with mem := x', hm := hm' } : LS).blocks)
       (fun m1 m'' hrdi1 hrsi1 hu1 H1 hq ↦ ?_) hbaby ModesPost.stop
       fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hks2 hret hsv hrun ↦ ?_
     · obtain ⟨eb, hpost⟩ := hq
       rw [hrsi1, hrdi1] at hpost
       obtain ⟨σ'', hhd⟩ := hpost.eb_handed
-      exact ⟨s.mem, eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, _, h0', hnot⟩ ↦
-        ⟨rfl, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot.1⟩⟩
-    obtain ⟨rfl, ⟨f, pc, hnew, h0'⟩, hfresh⟩ := hret
-    exact retErr hpl hon2 hwC hkC hpc2 (newErr_ne hnew) hnew (newErr_tag hnew h0') (by decide)
+      exact ⟨s.mem, eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, hpcw, h0', hnot⟩ ↦
+        ⟨rfl, ⟨f, pc, hnew, h0', pcIs_of_mem H1 hpcw⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot.1⟩⟩
+    obtain ⟨rfl, ⟨f, pc, hnew, h0', hpcI⟩, hfresh⟩ := hret
+    exact retErr hpl hon2 hwC hkC hpc2 (newErr_ne hnew) hnew (newErr_tag hnew h0') (by decide) hpcI
       fun st3 hpc3 hon3 kl3 hlift herr ↦ .done _ (.inr (.inl ⟨KeepsSlots.trans hks2
-        (KeepsLocals.slots kl3), hpc3, _, eb, _, hon3, hlift hstep2, herr, hfresh,
+        (KeepsLocals.slots kl3), hpc3, _, eb, _, hon3, hlift hstep2, herr.congr (put_tag hput), hfresh,
         hmode.trans hput⟩))
   · -- The bounds panic: a stop.
     rw [hst] at hpc'

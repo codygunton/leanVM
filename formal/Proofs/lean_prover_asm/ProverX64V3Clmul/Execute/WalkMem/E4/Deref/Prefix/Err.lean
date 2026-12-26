@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Execute.SegRun (ErrAt walkResBytes)
 def nicheC : SBool := .not (.cmp .eq .W64 (.load 0 152 8) (.lit 18446744073709551615))
 
 /-- **The call leaf of `ExecError::new`**: RSP `R - 8`, RDI slot `144`, RCX slot `464`, RSI the
-program from slot `q`; writes in `lim`, spills (`frameFree`); the fault's tag `t` at slot `464`. -/
+program from slot `q`; writes in `lim`, spills (`frameFree`); the fault's tag `t` at slot `464`; the pc in EDX. -/
 structure ErrCallLeaf (S : SState) (q t : Nat) (lim : List (Nat × Nat × Nat)) : Prop where
   rsp : S.reg .rsp = some (.ptr 0 0)
   rdi : S.reg .rdi = some (.ptr 0 152)
@@ -45,6 +45,7 @@ structure ErrCallLeaf (S : SState) (q t : Nat) (lim : List (Nat × Nat × Nat)) 
   within : writesWithin S lim = true
   free : frameFree false [] lim = true
   tag : ∀ i < 4, findWrite 0 (472 + i) S.mem = some (.lit t, i)
+  dx : dxOk S = true
 
 /-- **A return walk's leaf**: at the error exit, slot `144`'s 104 bytes copied to the result (its
 only writes), RSP `R`; or at a cut on the niche's branch. -/
@@ -125,7 +126,7 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     (hprog : WordAt st0.data.dmem (c.slot q) 8 c.ph.program.toNat) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7658) ∧
       KeepsLocals c false st0.data st.data ∧ ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧
-        Step c s s' eb st0.data st.data ∧ ErrAt st.data.dmem c.res eb ∧
+        Step c s s' eb st0.data st.data ∧ ErrFor c st.data.dmem eb t ∧
         (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.mem = s.mem ∧ s'.r = s.r ∧ s'.ks = s.ks ∧ s'.es = s.es ∧
         s'.rh = s.rh ∧ s'.hk = s.hk) ∨ AtStop st) st1 := by
   have hnw := hon0.frame_noWrap
@@ -281,7 +282,7 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   refine .done _ (.inl ⟨hpc3, KeepsLocals.trans kl1 (KeepsLocals.trans kl2 kl3), s2, eb,
     hon2.of_res hrsp3' hdf3 hk3 (hs3.mono hres),
     hstep2.then_fixed hon2 hk3 hs3 (fun p hp ↦ ⟨_, hmemR, hres p hp⟩),
-    ErrAt.of_copy hnew (by rw [hrdi]; exact htag2) ht5 fun i hi ↦ ?_, hfresh,
+    ErrFor.of_copy hnew (by rw [hrdi]; exact htag2) ht5 (hon0.pcIs_dx hm1 hL.dx) fun i hi ↦ ?_, hfresh,
     rfl, rfl, rfl, rfl, rfl, rfl⟩)
   have hcp := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
   rw [Nat.zero_add] at hcp

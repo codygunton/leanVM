@@ -36,7 +36,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le scratchRet_iff)
 /-- **The call at the entry `m`**, the plan's layout `ph`. -/
 def entryCtx (K : MemWalkKit) (rt : Runtime) (S : Nat) (m : MachineData) (plan : Plan)
     (prog : LeanIsaProgram) (ph : PlanHdr) (stop : ProverAsm.Model.Execute.Stop) : Ctx :=
-  ⟨K, rt, S, m, plan, prog, ph, stop⟩
+  ⟨K, rt, S, m, plan, prog, ph, stop, none⟩
 
 /-- **The loop's state at the entry**: the runtime's, the model's and the objects' headers
 (`ObjsAt`'s). -/
@@ -485,6 +485,7 @@ theorem held_entry (hbaby : BabyBlocksPos) {s : LS} (hσ : s.σ = σ) (htb : s.t
       shared := K.shared_frame _ _ _ _ _ _ hsh fun p hp ↦ hag p (P.reads_off hp)
       prog := wordAt_of_agree0 hprog (le_refl _) fun p hp ↦ hag p (P.mem_off
         (inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp))
+      pcAt := fun _ h ↦ absurd h (by simp [entryCtx])
       table := DlogTableAt.of_agree hT.1 hk fun p hp ↦ hag p (P.table_off hp)
       live := fun b hb ↦ ⟨(P.live b (hsb b hb)).1, fun i hi ↦ hk _ ((P.live b (hsb b hb)).2.1 i hi),
         (P.live b (hsb b hb)).2.2⟩

@@ -27,7 +27,8 @@ def AtErrEnd [Host] (c : SCtx) (k : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 253) ∧ ∃ s th todo eb, SInv c s (th.block 4 ++ eb) st.data ∧
     BodyRegs c st.data ∧ TodoAt c th todo st.data.dmem ∧ Saved0 c st.data.dmem ∧
     (∀ b ∈ eb, b ∉ s.hm.blocks s.x) ∧
-    ∃ f pc, NewErrAt st.data.dmem c.out f pc eb ∧ ∀ i < 4, f i = some 0
+    ∃ f pc, NewErrAt st.data.dmem c.out f pc eb ∧
+      WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧ ∀ i < 4, f i = some 0
 
 end
 
@@ -39,7 +40,7 @@ variable [Host] {c : SCtx} {k : Nat}
 theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S)
     {st : MachineState} (h : AtConf c k st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtErrEnd c k st' ∨ AtStop st') st := by
-  obtain ⟨hpc, s, th, todo, mh, eb, f, pc, E, hnew, hf0⟩ := h
+  obtain ⟨hpc, s, th, todo, mh, eb, f, pc, E, hnew, hpcw, hf0⟩ := h
   have hF0 := hP.F_toNat
   have hTT := hP.1.rt.1.1
   have e : c.T = c.S + 352 := rfl
@@ -250,7 +251,7 @@ theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c
           List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hb))
         exact keepOff _ st5 hm5 (.inl hmem5) q (heldOff b hbB q hqb).1 (heldOff b hbB q hqb).2),
       hsaved3.agree hA5 (by decide), E.ebM,
-      f, pc, NewErrAt.of_copy hnew3 (hcopy _ st5 hm5 hfw0), hf0⟩)
+      f, pc, NewErrAt.of_copy hnew3 (hcopy _ st5 hm5 hfw0), hpcw, hf0⟩)
   -- The moved `Vec`'s block: `free`.
   have hc : (SBool.cmp .eq .W64 (.load 0 8 8) (.lit 0)).eval env3 = false := hc.1
   rw [eval_eq_lit, hcapv] at hc
@@ -315,4 +316,4 @@ theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c
       (hsv .r15 rfl).trans ((leaf_ptr hm5 hr155).trans (by
       rw [senv_base2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]))⟩,
     hstk3.agree hA (by decide) hT6, hsaved3.agree hA (by decide), E.ebM, f, pc,
-    NewErrAt.of_copy hnew3 fun i hi ↦ (hout6 i hi).trans (hcopy _ st5 hm5 hfw1 i hi), hf0⟩)
+    NewErrAt.of_copy hnew3 fun i hi ↦ (hout6 i hi).trans (hcopy _ st5 hm5 hfw1 i hi), hpcw, hf0⟩)

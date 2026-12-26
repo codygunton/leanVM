@@ -176,9 +176,10 @@ theorem On.heldReads_safe {L : Nat} {m : MachineData} (h : On c s L m) {p : BitV
   · exact ofSlot (o := 956) (by decide) h1
   · exact ofSlot (o := 1488) (n := 192) (by decide) h1
   · refine ofFixed hMem ?_
-    rcases h1 with h1 | h1
+    rcases h1 with (h1 | h1) | ⟨-, h1⟩
     · exact inRange_mono (by decide : 744 ≤ memBytes) h1
     · exact Hints.inRange_sub (o := 760) (N := 4) (M := memBytes) (by decide) h1
+    · exact Hints.inRange_sub (o := 764) (N := 4) (M := memBytes) (by decide) h1
   · exact ofFixed (r := (c.ra, SegRun.runBytes)) (by simp [Ctx.fixedRegs]) h1
   · exact ofFixed (r := (c.la, 24)) (by simp [Ctx.fixedRegs]) h1
   · exact ofBlock h1
@@ -642,6 +643,9 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
         shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
         prog := wordAt_of_agree0 H.prog (le_refl _) fun p hp ↦ hMemR p ⟨(c.ma, memBytes),
           List.mem_cons_self, Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp⟩
+        pcAt := fun pc hpc ↦ wordAt_of_agree0 (H.pcAt pc hpc) (le_refl _) fun p hp ↦
+          hMemR p ⟨(c.ma, memBytes), List.mem_cons_self,
+            Hints.inRange_sub (o := 764) (N := 4) (M := memBytes) (by decide) hp⟩
         table := DlogTableAt.of_rt htab0
           (fun p ⟨r, hr, hp⟩ ↦ by
             rw [List.mem_singleton.1 hr] at hp

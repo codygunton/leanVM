@@ -395,9 +395,9 @@ theorem err2_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   have hrun : runHint s.mem s.r (.fieldLimbs value base len) sid = .error .outOfMemory := by
     rw [runHint_fieldLimbs]
     simp [hlt, show ¬ (s.r.fp + base + len ≤ maxCells) by omega]
-  obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := err2_leaf
+  obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1, hdx1⟩ := err2_leaf
   obtain ⟨hcopy, hww3, hrsp3⟩ := errRet2_leaf
-  refine (oom_exit hpl hS hbaby wErr2 ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ wErr2Ret
+  refine (oom_exit hpl hS hbaby wErr2 ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1, hdx1⟩ wErr2Ret
     ⟨hcopy, hww3, hrsp3⟩ hon0 hpc (by
       show (c.env st0.data [] [] _).load 0 48 8 = _
       rw [load_of_wordAt (o := 48) (b := c.R - 8#64) (Env.base_eq rfl) (by
