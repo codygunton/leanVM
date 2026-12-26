@@ -404,8 +404,8 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   /-- The `Mem`'s, the `Run`'s and the `Vec<Lanes>`' bytes are data memory. -/
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
-  /-- The bytecode counts (the `Run`'s `Vec` at `24`, its length at `40`) one per op at least. -/
-  countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  /-- The bytecode counts (the `Run`'s `Vec` at `24`, its length at `40`), one per op. -/
+  countsLen : WordAt m.dmem (reg m .rcx + 40#64) 8 plan.prog.size
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
@@ -448,7 +448,7 @@ state `tb` at the entry to `tb'`, its new blocks `tn`, none empty, as a next cal
 asks); the returned blocks pairwise apart. On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
 `bl'`, the links' table empty only if it was, at the same group (`LinksKept`), the program pointer
-kept (`ProgKept`), the bytecode counts at least the program's length, the counts in range
+kept (`ProgKept`), the bytecode counts as many as the program's ops, the counts in range
 (`CountsOk`) and the steps'; on an error (`ErrAt`, owning `eb`; the
 model's, `ErrIs`) the walk has freed the run's taken parts (`RunTaken`),
 and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
@@ -470,7 +470,7 @@ def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : R
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
           WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0) ∧
           LinksKept (reg m .rdx) m.dmem m'.dmem ∧ ProgKept (reg m .rdx) m.dmem m'.dmem ∧
-          (∃ n, WordAt m'.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n) ∧ CountsOk m1 r1 ∧
+          WordAt m'.dmem (reg m .rcx + 40#64) 8 plan.prog.size ∧ CountsOk m1 r1 ∧
           m1.cnt = esCnt (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) ∧
           r1.bytecodeCount = esBc (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1)
       | .error e => ErrAt m'.dmem (reg m .rdi) eb ∧ ErrIs m'.dmem (reg m .rdi) e ∧
