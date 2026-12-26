@@ -55,7 +55,7 @@ theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : Df
     (hal : ∀ (g' : Nat → BitVec 64) (d : MachineData), (∀ j, j ≠ z → g' j = g j) → ∀ a ∈ B.aliases,
       a.1.eval (B.envAt k g' d) = (B.envAt k g' d).base a.2.1 + BitVec.ofInt 64 a.2.2)
     (hwin : ∀ r b n, 12 ≤ r → (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, c.fr.Heapish (b + BitVec.ofNat 64 i))
+      ∀ i < n, c.fr.Heapish (b + BitVec.ofNat 64 i) ∨ Held c bl (b + BitVec.ofNat 64 i))
     (hM : HeldM c bl M) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtD k c D A P g st)
     (hP : PAft c g0 bl M g st.data) (hrsp : S.reg .rsp = some (.ptr 0 0)) {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data)
@@ -111,8 +111,9 @@ theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : Df
       fresh2_none (by rw [hrsB, List.length_append]; exact hq), hal _ _ (hgo st2.data), fun a ha ↦ ?_, fun a h ↦ ?_, ?_⟩
     · by_cases h12 : r < 12
       · exact (rs2_base_clean he hl hrsA hlb hA h12 hr).2.2 i hi (he.ok.scratch_out hrsp1 h)
-      · exact he.ok.not_scratchRet_of_heapish (hwin r b n (by omega) hr i hi)
-          (he.ok.scratch_sub hrsp1 (scratchRet_of_scratch' h))
+      · rcases hwin r b n (by omega) hr i hi with h' | h'
+        · exact he.ok.not_scratchRet_of_heapish h' (he.ok.scratch_sub hrsp1 (scratchRet_of_scratch' h))
+        · exact held_scratch he hrt1 hrsp1 h' h
     · exact frameAl_carry (A := A) (B := B) (g := g) (d := st.data) hrsA hrsB (hgo _ 17 (by omega))
         (hgo _ 156 (Ne.symm hz')) (fun a ha ↦ hA.m.bounds a.1 a.2 (show a ∈ A.bounds by rw [hbA]; exact ha)) a
         (by rw [hbB] at ha; exact ha)
@@ -234,10 +235,10 @@ theorem c543_call (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : D
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj
         ((show (c543.envAt k g st.data).regions[12]? = some (g 124, 16) from rfl).symm.trans hr))
       rw [hG.mt.base]
-      exact (group_win hrt hT (probeAt_le t (strFoldHash s) n)).2.2
+      exact fun i hi ↦ .inl ((group_win hrt hT (probeAt_le t (strFoldHash s) n)).2.2 i hi)
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (e13.symm.trans hr))
       rw [hG.bkt]
-      exact (bucket_win hrt hT (i := grpI t s n b) Nat.and_le_right).2.2
+      exact fun i hi ↦ .inl ((bucket_win hrt hT (i := grpI t s n b) Nat.and_le_right).2.2 i hi)
 
 #guard_axioms bcmp_ret
 #guard_axioms c543_call
