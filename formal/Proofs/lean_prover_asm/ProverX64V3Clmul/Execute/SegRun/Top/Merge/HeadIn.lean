@@ -340,7 +340,7 @@ theorem slots_of_words {it : BitVec 64}
     fw hS.g (by decide) (by decide), fw hS.prog (by decide) (by decide),
     fw hS.counts (by decide) (by decide), fw hS.rows (by decide) (by decide),
     fw hS.inTask (by decide) (by decide), fw hS.zero (by decide) (by decide),
-    fw hS.mask (by decide) (by decide), fw hS.anon (by decide) (by decide)⟩
+    fw hS.mask (by decide) (by decide), fw hS.anon (by decide) (by decide), hS.itEq⟩
 
 /-- **The loop head's frame words across a leaf on frame words.** -/
 theorem slots_leafW (h : Sofar c σ lv tb d) {W : List (Nat × Nat)} (hW : Below W)
@@ -496,7 +496,7 @@ theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k e
       OutsRan.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ frameW_agree hso hW hs (heldW_le r hr) (hhw r hr))
         (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
-          (by simp [objRegions]) (countsLen_in hi))) inOwn, hM.own,
+          (by simp [objRegions]) (countsLen_in hi))) inOwn (fun i hi ↦ hS.safe _ (hso.pool_safe hi)), hM.own,
       fw hM.base (by decide) (by decide), fw hM.stop (by decide) (by decide),
       fw hM.num (by decide) (by decide)⟩
     rcases hq with hq | hq | hq | hq
@@ -742,6 +742,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
     (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem)
+    (hU : ¬ ProverAsm.Runtime.PoolUninit st.data.dmem)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
     Eventually (step1 Host.exe) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
@@ -818,7 +819,8 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
       have hrows : OutsRan c yp p n own ob obl gs.length st'.data.dmem :=
         ⟨hheld, fun i hi ↦ (ran_rows hS (hlen ▸ hi) (hall i (hlen ▸ hi))).keep fun q hq ↦ hq.elim
           (fun hq ↦ hSt.safe q (hso.live_safe (lvO hob) (slot_sub hi hq)))
-          fun hq ↦ inOwn _ (hS.2.1 i (hlen ▸ hi)) q hq⟩
+          fun hq ↦ inOwn _ (hS.2.1 i (hlen ▸ hi)) q hq,
+        fun h' ↦ hU (WordAt.of_agree h' fun i hi ↦ (hSt.safe _ (hso.pool_safe hi)).symm)⟩
       refine ⟨s', gs, s', ob, obl, hrun, hlen, Nat.zero_le _, rfl, hF s' gs hrun,
         hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hrows, hob, q24,
         by rw [hlen]; exact q104, by rw [hlen]; exact q16⟩
@@ -855,14 +857,15 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) :
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem)
+    (hU : ¬ ProverAsm.Runtime.PoolUninit st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by
   by_cases hall : ∀ j < segmentCount n c.threads,
       ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)
-  · exact (headIn hL hW hR hbx hS hK hF hC hall).mono fun _ h ↦ .inr (.inl h)
+  · exact (headIn hL hW hR hbx hS hK hF hC hU hall).mono fun _ h ↦ .inr (.inl h)
   · push Not at hall
     obtain ⟨j, hj, hn⟩ := hall
     obtain ⟨hfail, f, hobj⟩ := ran_failed hR hS hK hj hn

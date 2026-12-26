@@ -1424,12 +1424,13 @@ theorem ran_merge (hp : Placed code c.k) (hL : Layout c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) :
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem)
+    (hU : ¬ ProverAsm.Runtime.PoolUninit st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=
-  ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF hC
+  ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF hC hU
 
 end
 

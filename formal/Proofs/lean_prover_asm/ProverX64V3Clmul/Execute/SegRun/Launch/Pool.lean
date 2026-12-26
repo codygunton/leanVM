@@ -424,7 +424,8 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       fw (o := 656) (by decide) (by decide) h.g, fw (o := 968) (by decide) (by decide) h.prog,
       fw (o := 1000) (by decide) (by decide) h.counts, fw (o := 992) (by decide) (by decide) h.rows,
       fw (o := 64) (by decide) (by decide) h.inTask, fw (o := 744) (by decide) (by decide) h.zero,
-      fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon⟩⟩
+      fw (o := 984) (by decide) (by decide) h.mask, fw (o := 432) (by decide) (by decide) h.anon,
+      h.itEq⟩⟩
   -- for the call's kit, which has the worker's kit's heap
   have hranK : ∀ j < segmentCount n c.threads, SegRan c.KS c.plan yp p (Pass.bs n c.threads) j
       ob pg (bl' j) s4.data.dmem := fun j hj ↦ (hran4 j hj).of_heap rfl

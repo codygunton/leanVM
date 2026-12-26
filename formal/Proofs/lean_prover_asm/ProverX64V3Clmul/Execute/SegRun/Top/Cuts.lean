@@ -288,7 +288,8 @@ objects (`8` the `Mem`, `120` the `Run`, `272` the steps' `Vec`), the result (`3
 (`440`) and its slices' words (`1016`, `760`, `752`, `1008`: the plan's words `8`, `16`, `40`,
 `32`), the addresses `976` (`Mem + 696`), `656` (`Mem + 48`), `968` (`Mem + 728`), `1000`
 (`Run + 24`), `992` (`Run + 48`), `64` (`IN_TASK`'s address `it`), and the constants `744` (`0`),
-`984` (`2 ^ 55 - 2`), `432` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.331`). -/
+`984` (`2 ^ 55 - 2`), `432` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.331`); `it` is the byte in the
+dispatcher's block of thread-local storage (`itEq`). Producer of `itEq`: the entry's walk. -/
 structure HeadSlots [Kraken.Labels] (c : Ctx) (it : BitVec 64) (d : DataMem) : Prop where
   ma : WordAt d (c.R + 8#64) 8 c.ma.toNat
   ra : WordAt d (c.R + 120#64) 8 c.ra.toNat
@@ -309,6 +310,7 @@ structure HeadSlots [Kraken.Labels] (c : Ctx) (it : BitVec 64) (d : DataMem) : P
   mask : WordAt d (c.R + 984#64) 8 36028797018963966
   anon : WordAt d (c.R + 432#64) 8
     (addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331").toNat
+  itEq : it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel
 
 /-! ## The environment the calls need -/
 
@@ -691,12 +693,14 @@ structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List R
 
 /-- **The outputs with their walks' rows**, at every cut from part (d) to `finish`: `OutsHeld`, and output `i`'s
 `RowSet` holds the rows of segment `i`'s walk (`OutRowsRan`, from the dispatch's state `yp`), which `finish` appends
-and the model's rows are read from. Not after `finish`: its fixups change the rows' counts. Producer: part (d), from
-the segment worker's `SegRan`. -/
+and the model's rows are read from. Not after `finish`: its fixups change the rows' counts. And the pool is set up
+(`up`), as the segments ran in a dispatch, which has two threads or more; `finish` dispatches again. Producer: part (d),
+from the segment worker's `SegRan` and the dispatch's end. -/
 structure OutsRan [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
     extends OutsHeld c yp own ob obl L d where
   rows : ∀ i < L, OutRowsRan c.plan yp p (Pass.bs n c.threads) i (slot ob i) (obl i) d
+  up : ¬ ProverAsm.Runtime.PoolUninit d
 
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to

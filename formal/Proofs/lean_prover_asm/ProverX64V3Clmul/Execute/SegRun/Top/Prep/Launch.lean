@@ -294,7 +294,7 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
       base := base_of_at2 hA (pc_sc _ _ _ _) hL hM.df hso
       pass := hR.pass
       passE := hR.passE
-      slots := ⟨_, sc_headSlots hA (pc_sc _ _ _ _) hM.ghosts.base⟩
+      slots := ⟨_, sc_headSlots hA (pc_sc _ _ _ _) hM.ghosts.base hr.itEq⟩
       pred := by
         obtain ⟨hc, hd, ha, h1, h2, h3, h4, h5⟩ := hR.pred
         exact ⟨hc, hd, ha, hM.go.pred hL hr.sofar h1 h2 (fun b hb ↦ (hR.ownLive b (h3 hb)).1)
@@ -368,7 +368,7 @@ theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
   have hObj : WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la yp (c.es0 ++ es') bl := hR.pre.objs
   obtain ⟨hm, hO⟩ := hObj.objs
   have hO' : ObjsIn c st.data.dmem hm yp (c.es0 ++ es') bl := hO
-  have hr := fxOk_ready hR it bp hO'
+  have hr := fxOk_ready hR hs.itEq bp hO'
   have hF : MemFullAt st.data.dmem c.ma hm yp.1 := by
     obtain ⟨_, _, _, _, _, _, h, -⟩ := hO'
     exact h
