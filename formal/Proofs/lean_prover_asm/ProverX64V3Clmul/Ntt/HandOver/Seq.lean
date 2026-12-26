@@ -17,11 +17,13 @@ went from `σ0` to `σ` as a claim may take it.
 - `acc_start`: the claim's start; `acc_stack`: the closure's own writes, on its stack; `acc_call`: one
   more call of the sink, from the facts of its return (`SinkPost`); `acc_rt`: a call into the runtime
   that regrows a worker's scratch lines (the workers' lines `lines` at the claim's start, `lines'` now);
+- `Acc.tls_rest`: the workers' threads at the claim's end, for `TlsScratch`;
 - `safe_call`: a byte that is not the sink's, the runtime's or its heap's at the claim's start, nor
   on the sink's stack, is kept by a call (`Safe`).
 
 `SinkPost` holds the facts of the sink's return the calls use (each new live block was the runtime's
-or unmapped memory, is in the job's heap, and the heap's blocks are its old ones or new, none dropped), and `SinkSpecR`
+or unmapped memory, is in the job's heap, the heap's blocks are its old ones or new, none dropped, and the threads are
+the same), and `SinkSpecR`
 the call's writes (only the sink's bytes, the heap's blocks before and after it and its frame):
 `SinkSpecR` is `SinkSpec` with them in this form, and `sinkSpecR_of_sinkSpec` gives it from `SinkSpec`.
 -/
@@ -33,10 +35,21 @@ open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters
 
 @[expose] public section
 
+/-- The runtime's state at a runtime call's return. -/
+theorem rtPost_rtAt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+    {m m' : MachineData} (h : RtPost rt S σ σ' G m m') : RtAt rt σ' m'.dmem :=
+  ⟨h.2.1, h.2.2.1, h.2.2.2.2.2.1⟩
+
+/-- A runtime call keeps the threads. -/
+theorem rtPost_threads [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+    {m m' : MachineData} (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' :=
+  h.2.2.2.2.2.2
+
 /-- **The facts of the sink's return** from the runtime at `σ` and the call's memory `m` to `σ'` and
 `m'`: the runtime holds, keeps every live block and owns only what it owned or was unmapped; the
 job's heap's blocks are live (`SinkSpec`'s); each new live block was the runtime's or unmapped memory
-(`RtStep`'s last clause) and is in the job's heap, and the heap's blocks are its old ones or new. -/
+(`RtStep`'s clause) and is in the job's heap, and the heap's blocks are its old ones or new; the threads are the
+same. -/
 structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 64 × Nat))
     (σ σ' : RtState) (m m' : DataMem) : Prop where
   rtAt : RtAt rt σ' m'
@@ -47,6 +60,7 @@ structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 
   newHeap : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'
   heapOld : ∀ b ∈ H m', b ∈ H m ∨ b ∉ σ.live
   heapMono : ∀ b ∈ H m, b ∈ H m'
+  threads : SameThreads σ σ'
 
 /-- **`SinkSpec` with the facts of the sink's return** `SinkPost` (each new live block the runtime's
 or unmapped memory and in the heap, the heap's blocks old or new) and its writes (memory changed only
@@ -74,11 +88,11 @@ theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j :
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
     SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
   (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
-      hold, hmono, hnh, hfr⟩, hsv, hdf, hh⟩ ↦
+      hold, hmono, hnh, hfr, hth⟩, hsv, hdf, hh⟩ ↦
     ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl
       fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh,
       fun b hb ↦ (hold b hb).imp_right fun h ↦ h.resolve_right fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _),
-      hmono⟩, hfr⟩, hsv, hdf, hh⟩
+      hmono, hth⟩, hfr⟩, hsv, hdf, hh⟩
 
 /-- **What a claim keeps from call to call**, the runtime from `σ0` at its start `m0` (`Stk` the
 bytes of its stack it and the sink may write, the workers' scratches holding `lines` then and `lines'`
@@ -89,7 +103,7 @@ every live block but the old lines kept, the lines now live, owned and new memor
 unmapped or an old line at the start; the heap's blocks the start's, new, or an old line the claim
 freed (and the sink's allocator handed out again); each block new since the start in the heap or a line
 now, and the start's heap kept (`LiveInHeap` at the claim's return); no byte of the hole unmapped at the
-start mapped (`HoleKept` at the claim's return). -/
+start mapped (`HoleKept` at the claim's return); the threads the start's. -/
 structure Acc [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (σ0 : RtState) (T : Nat)
     (lines lines' : Nat → BitVec 64 × Nat) (m0 : MachineData) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (G : BitVec 64 → Prop) (σ : RtState) (m E : DataMem) :
@@ -112,6 +126,7 @@ structure Acc [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (σ0 : R
   newInH : ∀ b ∈ σ.live, b ∉ σ0.live → b ∈ H m ∨ ∃ i < T, b = lineBlock (lines' i)
   heapMono : ∀ b ∈ H m0.dmem, b ∈ H m
   hole : ∀ p, InHole p → (m0.dmem.get? p).isNone → (m.get? p).isNone
+  threads : SameThreads σ0 σ
 
 /-- A byte the claim may keep across the sink's calls: not the sink's, not the runtime's, data memory
 at the claim's start, in none of the heap's blocks and none of the workers' lines (`lines`) then. -/
@@ -185,6 +200,7 @@ theorem acc_start (hrefl : ∀ d, j.Same d d) (hrt : RtAt rt σ0 m0.dmem)
   newInH _ hb hn := absurd hb hn
   heapMono _ h := h
   hole _ _ h := h
+  threads := ⟨rfl, rfl⟩
 
 omit [Kraken.Labels] in
 /-- `RtMem` at the start is none of `Safe`'s. -/
@@ -234,7 +250,7 @@ theorem acc_stack {G : BitVec 64 → Prop} {σ : RtState} {m m' E : DataMem}
     RtAt.frame h.rtAt hk hs (fun p hsc ↦ h.safe_not_own (hss p hsc)) hsg,
     h.keeps, h.linesLive, h.linesNew, h.own, h.newMem, by rw [hH]; exact h.heapLive,
     by rw [hH]; exact h.heapOld, h.pos0, fun b hb hn ↦ by rw [hH]; exact h.newInH b hb hn,
-    fun b hb ↦ by rw [hH]; exact h.heapMono b hb, fun p hh hn ↦ ?_⟩, hH⟩
+    fun b hb ↦ by rw [hH]; exact h.heapMono b hb, fun p hh hn ↦ ?_, h.threads⟩, hH⟩
   · rw [hs p fun hsc ↦ hp (.inr hsc), ho p fun hg ↦ hp (.inl hg)]
   · rw [hH] at hb
     exact hp.elim (h.offH p · b hb) fun hsc hin ↦ hsH b hb p hin hsc
@@ -273,6 +289,37 @@ theorem Acc.j_ok {G : BitVec 64 → Prop} {σ : RtState} {m E : DataMem}
   cases hg : m0.dmem.get? p with
   | none => exact absurd (.inr (.inl (by rw [hg]; rfl))) (hJ p hp)
   | some _ => rfl
+
+/-- **The workers' threads at the claim's end** (`TlsScratch`'s last three clauses): worker `i`'s block is the one it had
+at the start, its thread's words are data memory, none of the runtime's and in no `SCRATCH` cell, and no live block holds
+a byte of its cell or of its words. -/
+theorem Acc.tls_rest {G : BitVec 64 → Prop} {σ : RtState} {m E : DataMem}
+    (h : Acc rt Stk σ0 T lines lines' m0 j J H G σ m E) {tbs : Nat → BitVec 64} {off : Nat}
+    (ht : TlsScratch σ0 T tbs off lines m0.dmem) {i : Nat} (hi : i < T) :
+    σ.tls i = tbs i ∧
+      (∀ p, ThreadWord tbs i p → (m.get? p).isSome ∧ ¬ σ.own p ∧
+        ∀ j < T, ¬ InRange (scratchCell (tbs j) off) scratchCellBytes p) ∧
+      ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p ∨ ThreadWord tbs i p →
+        ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p := by
+  obtain ⟨hat, -, -, hc, htb, hw, hv⟩ := ht i hi
+  have hnr : ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p ∨ ThreadWord tbs i p →
+      ¬ RtMem σ0 T lines m0.dmem p := by
+    rintro p hp (h1 | h1 | ⟨k, hk, h1⟩)
+    · exact hp.elim (fun hp ↦ (hc p hp).1 h1) fun hp ↦ (hw p hp).2.1 h1
+    · refine some_none (hp.elim (fun hp ↦ ?_) fun hp ↦ (hw p hp).1) h1
+      obtain ⟨e, hi'⟩ := inRange_base hp
+      rw [← e]
+      exact hat.2.2.2.2.2.2.2.2.1 _ hi'
+    · have hpos : 0 < (lines k).2 := by
+        rcases Nat.eq_zero_or_pos (lines k).2 with h0 | h0
+        · exfalso; unfold InRange lineBlock at h1; simp [h0] at h1
+        · exact h0
+      exact hv p hp _ ((ht k hk).2.1 hpos) h1
+  refine ⟨by rw [h.threads.1]; exact htb, fun p hp ↦ ⟨h.kept p (hw p hp).1, fun ho ↦ hnr p (.inr hp) (h.own p ho),
+    (hw p hp).2.2⟩, fun p hp b hb hin ↦ ?_⟩
+  by_cases hb0 : b ∈ σ0.live
+  · exact hv p hp b hb0 hin
+  · exact hnr p hp (h.newMem b hb hb0 p hin)
 
 /-- **A call of the sink** keeps `Acc`: the bytes unstated are the old ones outside the heap blocks
 the call allocated, and the call's frame. -/
@@ -318,7 +365,8 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
     (fun p hf ↦ ⟨hFJ p hf, fun ⟨b, hb, hin⟩ ↦ hFH p hf b hb hin⟩) h.rel hrel,
     ?_, ?_, ?_, fun p hp0 ↦ hk p (h.kept p hp0), hp.rtAt, fun b hb hne ↦ hp.keeps b (h.keeps b hb hne),
     fun i hi hpos ↦ hp.keeps _ (h.linesLive i hi hpos), h.linesNew, ?_, ?_, hp.heapLive, ?_, h.pos0, ?_,
-    fun b hb ↦ hp.heapMono b (h.heapMono b hb), fun p hh hn ↦ hhole p hh (h.hole p hh hn)⟩
+    fun b hb ↦ hp.heapMono b (h.heapMono b hb), fun p hh hn ↦ hhole p hh (h.hole p hh hn),
+    ⟨hp.threads.1.trans h.threads.1, hp.threads.2.trans h.threads.2⟩⟩
   · -- sub
     rintro p (⟨hg, hnh⟩ | hsc | ⟨h1, h2⟩)
     · rcases h.sub p hg with hsc | ⟨hr, hn⟩
@@ -400,7 +448,7 @@ theorem acc_rt {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem} 
     (hown : ∀ p, σ'.own p → σ.own p ∨ (m.get? p).isNone ∨
       InRange (lineBlock (lines' w)).1 (lineBlock (lines' w)).2 p)
     (hHl : ∀ b ∈ H m, b ≠ lineBlock (lines' w))
-    (hhole : ∀ p, InHole p → (m.get? p).isNone → (m'.get? p).isNone) :
+    (hhole : ∀ p, InHole p → (m.get? p).isNone → (m'.get? p).isNone) (hth : SameThreads σ σ') :
     Acc rt Stk σ0 T lines lines'' m0 j J H (fun p ↦ G p ∨ W p) σ' m' E := by
   obtain ⟨d, hd, ho⟩ := h.rel
   -- The old line's bytes, and its block's, were the runtime's memory at the claim's start.
@@ -415,7 +463,8 @@ theorem acc_rt {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem} 
       exact .inr (.inr ⟨w, hwT, hp⟩)
     · exact h.newMem _ (h.linesLive w hwT hpos) h0 p hp
   refine ⟨⟨d, hd, fun p hp ↦ ?_⟩, ?_, ?_, ?_, fun p hp ↦ hk p (h.kept p hp), hrt, ?_, hll, ?_, ?_, ?_, ?_, ?_,
-    h.pos0, ?_, fun b hb ↦ by rw [hH]; exact h.heapMono b hb, fun p hh hn ↦ hhole p hh (h.hole p hh hn)⟩
+    h.pos0, ?_, fun b hb ↦ by rw [hH]; exact h.heapMono b hb, fun p hh hn ↦ hhole p hh (h.hole p hh hn),
+    ⟨hth.1.trans h.threads.1, hth.2.trans h.threads.2⟩⟩
   · rw [hs p fun hw ↦ hp (.inr hw), ho p fun hg ↦ hp (.inl hg)]
   · -- sub
     rintro p (hg | hw)

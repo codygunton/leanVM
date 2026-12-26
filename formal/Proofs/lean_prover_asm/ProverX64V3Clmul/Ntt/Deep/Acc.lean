@@ -78,7 +78,7 @@ theorem acc_write {G : BitVec 64 → Prop} {σ : RtState} {m m' E E' : DataMem} 
     HandOver.RtAt.frame h.rtAt hk hs (fun p hr ↦ h.safe_not_own (hR p hr)) hRg, h.keeps, h.linesLive, h.linesNew,
     h.own, h.newMem, by rw [hH]; exact h.heapLive, by rw [hH]; exact h.heapOld, h.pos0,
     fun b hb hn ↦ by rw [hH]; exact h.newInH b hb hn, fun b hb ↦ by rw [hH]; exact h.heapMono b hb,
-    fun p hh hu ↦ ?_⟩
+    fun p hh hu ↦ ?_, h.threads⟩
   by_cases hr : InRange a n p
   · exact (some_none (hR p hr).2.2.1 hu).elim
   · rw [hs p hr]; exact h.hole p hh hu
@@ -91,7 +91,7 @@ theorem acc_rt0 {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem}
     (hH : H m' = H m)
     (hW : ∀ p, W p → Stk p ∨ (RtMem σ0 T lines m0.dmem p ∧ ¬ NewLive σ0 σ T lines lines' p))
     (hWJ : ∀ p, W p → ¬ J p) (hWH : ∀ p, W p → ∀ b ∈ H m, ¬ InRange b.1 b.2 p)
-    (hhole : ∀ p, InHole p → (m.get? p).isNone → (m'.get? p).isNone) :
+    (hhole : ∀ p, InHole p → (m.get? p).isNone → (m'.get? p).isNone) (hth : SameThreads σ σ') :
     Acc rt Stk σ0 T lines lines' m0 j J H (fun p ↦ G p ∨ W p) σ' m' E := by
   obtain ⟨d, hd, ho⟩ := h.rel
   have hNL : ∀ p, NewLive σ0 σ' T lines lines' p ↔ NewLive σ0 σ T lines lines' p := fun p ↦ by
@@ -101,7 +101,7 @@ theorem acc_rt0 {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem}
     fun i hi hpos ↦ hlive ▸ h.linesLive i hi hpos, h.linesNew, fun p ho' ↦ ?_,
     fun b hb hn ↦ h.newMem b (hlive ▸ hb) hn, fun b hb ↦ hlive ▸ h.heapLive b (hH ▸ hb),
     fun b hb ↦ h.heapOld b (hH ▸ hb), h.pos0, fun b hb hn ↦ ?_, fun b hb ↦ hH ▸ h.heapMono b hb,
-    fun p hh hn ↦ hhole p hh (h.hole p hh hn)⟩
+    fun p hh hn ↦ hhole p hh (h.hole p hh hn), ⟨hth.1.trans h.threads.1, hth.2.trans h.threads.2⟩⟩
   · rw [hs p fun hw ↦ hp (.inr hw), ho p fun hg ↦ hp (.inl hg)]
   · rw [hNL]
     exact hp.elim (h.sub p) (hW p)

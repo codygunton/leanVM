@@ -29,7 +29,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs
 open ProverX64V3Clmul.Ntt.DeepDeepPassClosure0
 open ProverX64V3Clmul.Ntt (ScratchF hdrOf block_hdrOf inRegions_hdrOf block_of_pos cell8_sub not_cell8)
-open ProverX64V3Clmul.Ntt.HandOver (Acc acc_rt inRange_add' inRange_one live_not_rtMem isNone_of_kept some_none
+open ProverX64V3Clmul.Ntt.HandOver (rtPost_rtAt rtPost_threads Acc acc_rt inRange_add' inRange_one live_not_rtMem isNone_of_kept some_none
   ofNat_toNat')
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive NotOwned Moved stackRegion)
 open ProverAsm.Statement.RawVec (RawVecAt ReserveSpecFor ReservePreFor ReservePostFor)
@@ -86,7 +86,7 @@ theorem Ok.runF_regrow (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ :
   have hblk : h'.block lineBytes = [lineBlock (h'.ptr, h'.cap.toNat)] := by unfold lineBytes; exact block_of_pos hc0
   have hmem' : lineBlock (h'.ptr, h'.cap.toNat) ∈ h'.block lineBytes := by rw [hblk]; exact List.mem_singleton_self _
   obtain ⟨hlv', hmap', hnw'⟩ := hbl _ hmem'
-  have hrt' : RtAt x.rt σ' d2.dmem := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩
+  have hrt' : RtAt x.rt σ' d2.dmem := rtPost_rtAt hpost
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hstk : ∀ p, scratch d1 Sc' p → scratch x.m0 x.S p := fun p hp ↦ (hx.callee_stk hrsp hn hp).1
   have hcnw : NoWrap x.cell0 scratchCellBytes := h.scr.2.2.2.2.2.2.2.2.2
@@ -250,6 +250,7 @@ theorem Ok.runF_regrow (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ :
     (fun k hk ↦ by show Function.update x.lines 0 (h'.ptr, h'.cap.toNat) k = Function.update x.lines 0 l k
                    rw [Function.update_of_ne hk, Function.update_of_ne hk])
     hlive' hkeep' hll (by rw [hL'0]; exact hfresh) hnew0 hnewl hown hHl hhk
+    (rtPost_threads hpost)
   -- worker `0`'s scratch, the window, the claim's writes
   have hscr : ScratchF d2.dmem x.cell0 (h'.ptr, h'.cap.toNat) f len := by
     refine ScratchF.regrow h.scr hk hs (fun i hi hi' hRp ↦ ?_) hraw.1

@@ -138,10 +138,10 @@ theorem Ok.cell_nw : NoWrap x.cell0 scratchCellBytes := (hx.tls 0 hx.T_pos).1.2.
 theorem Ok.cell_rtMem {p : BitVec 64} (hp : InRange x.cell0 scratchCellBytes p) :
     ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := by
   rintro (h | h | ⟨i, hi, h⟩)
-  · exact ((hx.tls 0 hx.T_pos).2.2.2 p hp).1 h
+  · exact ((hx.tls 0 hx.T_pos).2.2.2.1 p hp).1 h
   · exact some_none (hx.cell_map hp) h
   · by_cases hi0 : i = 0
-    · subst hi0; exact ((hx.tls 0 hx.T_pos).2.2.2 p hp).2 h
+    · subst hi0; exact ((hx.tls 0 hx.T_pos).2.2.2.1 p hp).2 h
     · exact (hx.tls 0 hx.T_pos).2.2.1 i hi (Ne.symm hi0) p (.inl hp) (.inr h)
 
 theorem Ok.cell_stack {p : BitVec 64} (hp : InRange x.cell0 scratchCellBytes p) : ¬ scratchRet x.m0 x.S p :=

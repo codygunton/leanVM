@@ -247,8 +247,8 @@ theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm 
   have hso : SameOutside x.m0.dmem mm.dmem (fun p ↦ ¬ x.Keep p) := fun p hp' ↦ hkeep p (not_not.mp hp')
   refine ⟨⟨d, hd, fun p hp' ↦ ho p fun hg ↦ hp' (acc.sub p hg)⟩,
     ⟨acc.rtAt, fun i hi ↦ ⟨?_, fun hpos ↦ acc.linesLive i hi hpos, (h.tls i hi).2.2.1,
-      fun p hp' ↦ ⟨acc.safe_not_own (h.cell_safe hi hp'), ((h.tls i hi).2.2.2 p hp').2⟩⟩,
-      fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), acc.keeps, acc.own, acc.newMem⟩,
+      fun p hp' ↦ ⟨acc.safe_not_own (h.cell_safe hi hp'), ((h.tls i hi).2.2.2.1 p hp').2⟩, acc.tls_rest h.tls hi⟩,
+      fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), acc.keeps, acc.own, acc.newMem, acc.threads⟩,
     fun b hb ↦ ⟨acc.heapLive b hb, fun p hin ↦ ⟨(live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).1,
       gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩,
     fun b hb ↦ (acc.heapOld b hb).elim .inl fun h' ↦ h'.elim .inr fun ⟨i, hi, he, hne⟩ ↦ absurd he (hne i hi),

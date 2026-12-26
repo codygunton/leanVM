@@ -256,7 +256,9 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
     rtAt := RtAt.frame hI.rt hk1 hs1 (fun p hp ↦ (dispW_stk hI hp).elim (fun h ↦ (hsafe p h).2.1) fun h ↦ (hI.own p h).1)
       fun p hp ↦ (dispW_cases hI hp).elim (got_of_stk hI) hI.got
     tls := fun i hi ↦ ⟨(hI.tls i hi).1.of_sameOutside hk1 hs1 fun u hu _ ↦ hj.cells i hi _ (inRange_add' hu),
-      (hI.tls i hi).2.1, (hI.tls i hi).2.2.1, (hI.tls i hi).2.2.2⟩
+      (hI.tls i hi).2.1, (hI.tls i hi).2.2.1, (hI.tls i hi).2.2.2.1, (hI.tls i hi).2.2.2.2.1,
+      fun q hq ↦ ⟨hk1 q ((hI.tls i hi).2.2.2.2.2.1 q hq).1, ((hI.tls i hi).2.2.2.2.2.1 q hq).2⟩,
+      (hI.tls i hi).2.2.2.2.2.2⟩
     heap := fun b hb ↦ by
       have hb : b ∈ a.H sh.data.dmem := by rw [hH]; exact hb
       have h' := hj.heap b hb

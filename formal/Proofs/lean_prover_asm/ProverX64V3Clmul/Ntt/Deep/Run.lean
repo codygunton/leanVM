@@ -28,7 +28,7 @@ namespace ProverX64V3Clmul.Ntt.Deep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs
-open ProverX64V3Clmul.Ntt.HandOver (Acc Safe acc_stack acc_start some_none live_not_rtMem isNone_of_kept
+open ProverX64V3Clmul.Ntt.HandOver (rtPost_rtAt rtPost_threads Acc Safe acc_stack acc_start some_none live_not_rtMem isNone_of_kept
   inRange_add' inRange_one)
 
 @[expose] public section
@@ -223,8 +223,8 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
   have hH : x.H d2.dmem = x.H d1.dmem :=
     (hx.heapReads d1.dmem d2.dmem fun p hp ↦ (hs p fun hw ↦ hp.elim (hWJ p hw)
       fun ⟨b, hb, hin⟩ ↦ hWH p hw b hb hin).symm).symm
-  refine ⟨acc_rt0 acc ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ hlive (fun p ho ↦ ?_) hk hs hH (fun p hw ↦ ?_)
-      hWJ hWH hhole,
+  refine ⟨acc_rt0 acc (rtPost_rtAt hpost) hlive (fun p ho ↦ ?_) hk hs hH (fun p hw ↦ ?_)
+      hWJ hWH hhole (rtPost_threads hpost),
     h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_, (h.wr.trans hs).mono fun p hp ↦ ?_, hdf,
     fun b hb ↦ h.lineHeap b (hH ▸ hb), fun hl ↦ (h.lineOld (hlive ▸ hl)).imp_right fun hb ↦ hH ▸ hb⟩
   · rcases hpost.2.2.2.2.1 p ho with h1 | h1 | h1

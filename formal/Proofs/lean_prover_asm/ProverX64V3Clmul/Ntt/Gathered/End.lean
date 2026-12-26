@@ -212,7 +212,7 @@ theorem gathered_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : 
     show GRunOk gp src stream (winRegion w gp.numNtts gp.held) (gaInvR gp src env pass win ntt basep ev tb)
     rw [show gaInvR gp src env pass win ntt basep ev tb = [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8)] ++
       ro by simp only [ro, gaInvR, List.append_assoc]; rfl]
-    exact hgr, hc.sc, hc.sr, hcl, hm, hcg 0 (Nat.lt_of_le_of_lt (Nat.zero_le _) hcl.2.2)⟩
+    exact hgr, hc.sc, hc.sr, hcl, hm, (hcg 0 (Nat.lt_of_le_of_lt (Nat.zero_le _) hcl.2.2)).1⟩
   have hI : Inner k x := hx.inner_placed hp hc.rlPlaced hc.rtc hc.s0 hc.scMin
   show Eventually (step1 Host.exe) (fun s ↦ x.Done s ∨ AtStop s) { data := m, pc := vtEntry gatheredRunVtableLabel }
   rw [vtEntry_eq, show Kraken.label! _ = Host.addrOf (k + 0) from hp.label code_0]

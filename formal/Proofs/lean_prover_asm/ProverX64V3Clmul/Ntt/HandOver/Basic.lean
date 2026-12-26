@@ -281,13 +281,13 @@ theorem rs_safe {p : BitVec 64} (hp : InRegions x.rs p) : Safe x.σ0 x.T x.lines
 /-- **The workers' `SCRATCH` cells are `Safe`.** -/
 theorem cell_safe {i : Nat} (hi : i < x.T) {p : BitVec 64}
     (hp : InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p) : Safe x.σ0 x.T x.lines x.m0 x.J x.H p := by
-  refine ⟨fun hj ↦ (h.offRt p (.inr hj)).2.2 i hi (.inl hp), ((h.tls i hi).2.2.2 p hp).1, ?_,
+  refine ⟨fun hj ↦ (h.offRt p (.inr hj)).2.2 i hi (.inl hp), ((h.tls i hi).2.2.2.1 p hp).1, ?_,
     fun b hb hin ↦ ((h.heap b hb).2 p hin).2.2 i hi (.inl hp), fun j hj hin ↦ ?_⟩
   · obtain ⟨e, hi'⟩ := inRange_base hp
     rw [← e]
     exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hi'
   · by_cases hij : i = j
-    · subst hij; exact ((h.tls i hi).2.2.2 p hp).2 hin
+    · subst hij; exact ((h.tls i hi).2.2.2.1 p hp).2 hin
     · exact (h.tls i hi).2.2.1 j hj hij p (.inl hp) (.inr hin)
 
 /-- **The kept bytes are `Safe`.** -/

@@ -113,7 +113,7 @@ theorem Ok.post_of_run (hx : x.Ok) {m' : MachineData} (hsv : Saved x.m0 m') (hru
       · rfl
   refine ⟨σ, Function.update x.lines 0 l,
     ⟨⟨cb, ⟨d, fun p hp ↦ ?_, hd⟩, fun p hp ↦ ?_⟩, hsv, h.df, acc.hole⟩,
-    ⟨acc.rtAt, fun i hi ↦ ?_, fun i hi p hp ↦ ?_, acc.keeps, acc.own, acc.newMem⟩,
+    ⟨acc.rtAt, fun i hi ↦ ?_, fun i hi p hp ↦ ?_, acc.keeps, acc.own, acc.newMem, acc.threads⟩,
     fun b hb ↦ ⟨acc.heapLive b hb, fun p hin ↦ ⟨(live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).1,
       gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩,
     acc.heapOld, fun b hb hn ↦ ?_, acc.heapMono⟩
@@ -137,18 +137,18 @@ theorem Ok.post_of_run (hx : x.Ok) {m' : MachineData} (hsv : Saved x.m0 m') (hru
     · subst hi0
       rw [hL0]
       refine ⟨h.scr, fun hpos ↦ ?_, fun j hj hij p h0 ↦ ?_, fun p hc ↦
-        ⟨acc.safe_not_own (hx.cell_safe hT hc), fun hl ↦ ?_⟩⟩
+        ⟨acc.safe_not_own (hx.cell_safe hT hc), fun hl ↦ ?_⟩, acc.tls_rest hx.tls hT⟩
       · have := acc.linesLive 0 hT (by rw [hL0]; exact hpos)
         rwa [hL0] at this
       · rw [hLi j (Ne.symm hij)]
         exact hsep j hj (Ne.symm hij) p h0
       · rcases hnew p hl with he | ⟨-, -, hrm⟩
-        · exact ((hx.tls 0 hT).2.2.2 p hc).2 (by rw [← he]; exact hl)
+        · exact ((hx.tls 0 hT).2.2.2.1 p hc).2 (by rw [← he]; exact hl)
         · exact (hx.cell_safe hT hc).not_rtMem hrm
     · rw [hLi i hi0]
       refine ⟨(hx.tls i hi).1.of_sameOutside acc.kept h.wr fun j hj _ ↦ hcellW i hi hi0 _ (inRange_add' hj),
         fun hpos ↦ ?_, fun j hj hij p hpi ↦ ?_, fun p hc ↦
-        ⟨acc.safe_not_own (hx.cell_safe hi hc), ((hx.tls i hi).2.2.2 p hc).2⟩⟩
+        ⟨acc.safe_not_own (hx.cell_safe hi hc), ((hx.tls i hi).2.2.2.1 p hc).2⟩, acc.tls_rest hx.tls hi⟩
       · have := acc.linesLive i hi (by rw [hLi i hi0]; exact hpos)
         rwa [hLi i hi0] at this
       · by_cases hj0 : j = 0

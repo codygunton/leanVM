@@ -52,7 +52,7 @@ theorem Call.seg_tp {St Sw : Nat} (hk : Placed code k) (h : Pre c)
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c291 c427 := by
   -- Worker `0`'s `SCRATCH` cell is apart from the GOT slots (`PoolReady`'s `CellsGot`).
   have hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1 :=
-    fun _ hp ↦ (h.cellsGot 0 h.T_pos).at_byte hp
+    fun _ hp ↦ (h.cellsGot 0 h.T_pos).1.at_byte hp
   exact tp_seg hk (fun g st hA ↦ c.tp_hin h hd hs hw hSd hSw hGot g st hA)
     (fun g st d hA hK ↦ c.tp_hout g st d hA hK)
     (fun _ _ h ↦ by
