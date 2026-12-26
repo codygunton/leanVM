@@ -127,6 +127,31 @@ def RowsPushed (d d' : DataMem) (rw : BitVec 64) (rh rh' : List RowsHdr) (mc bc 
     (e : Emit) : Prop :=
   RowPushed d d' rw rh rh' (tableOf e.ins) (rowFields e (rowCounts e mc) (bc e.pc.toNat))
 
+/-- **Table `j`'s rows of the steps `es'`**, after the steps `es`: each step's fields (`rowFields`) with
+the counts of the steps before it, in order. -/
+def stepRows (j : Nat) : List Emit → List Emit → List (List (Nat × Nat × Nat))
+  | _, [] => []
+  | es, e :: es' =>
+    (if tableOf e.ins = j then [rowFields e (rowCounts e (esCnt es)) (esBc es e.pc.toNat)] else []) ++
+      stepRows j (es ++ [e]) es'
+
+/-- **The steps `es'`'s rows appended** after the steps `es`', from `d` to `d'`, the `RowSet` at `rw`
+going from the shape `rh` to `rh'`: each table's rows and theirs (`stepRows`), its old chunks still its
+first; the new rows' fields in place; the old blocks' bytes kept, but the chunks' `Vec`s' and the new
+rows'. One step at a time (`RowsPushed`) or all at once (`RowSet::append`): it does not say in what
+order the rows were written. -/
+def RowsAppended (d d' : DataMem) (rw : BitVec 64) (rh rh' : List RowsHdr) (es es' : List Emit) : Prop :=
+  ∃ n : Nat → Nat, RowSetAt d rw rh ∧ RowSetAt d' rw rh' ∧
+    (∀ j < 6, RowsAt d (rw + BitVec.ofNat 64 (32 * j)) (tableHdr rh j) (n j) ∧
+      RowsAt d' (rw + BitVec.ofNat 64 (32 * j)) (tableHdr rh' j) (n j + (stepRows j es es').length) ∧
+      (tableHdr rh j).chunks <+: (tableHdr rh' j).chunks ∧
+      ∀ i fs, (stepRows j es es')[i]? = some fs → ∀ f ∈ fs,
+        WordAt d' (rowAddr (tableHdr rh' j) (rowBytes.getD j 0) (n j + i) + BitVec.ofNat 64 f.1) f.2.1 f.2.2) ∧
+    ∀ p, InRegions (rowSetBlocks rh) p →
+      (∀ j < 6, ¬ InRegions ((tableHdr rh j).outer.block 24) p ∧ ∀ i < (stepRows j es es').length,
+        ¬ InRange (rowAddr (tableHdr rh' j) (rowBytes.getD j 0) (n j + i)) (rowBytes.getD j 0) p) →
+      d'.get? p = d.get? p
+
 /-- A `Vec<Lanes>`'s element: 25 lanes of 8 bytes. -/
 abbrev lanesBytes : Nat := 200
 

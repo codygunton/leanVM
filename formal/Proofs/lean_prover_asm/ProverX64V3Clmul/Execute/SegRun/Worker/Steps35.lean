@@ -172,8 +172,7 @@ theorem mc3_step (he : c.Entry) (hp : Placed code k) {g : Nat → BitVec 64} {st
           fun p hp ↦ by rw [hd]; exact hout.keep p (hp.imp_left fun ⟨b, hb, h⟩ ↦
             ⟨b, List.mem_append_left _ hb, h⟩), hout.walked.ro,
           fun i h1 h2 ↦ by rw [hd]; exact himg i h1 h2, ?_⟩
-        show g 164 = _
-        exact h164
+        exact ⟨h164, hout.walked.kept ⟨_, rfl⟩⟩
   refine At2.walk hp hA wMc3 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hn : c.nn = 0 := (cond_n hpost.n hpost.nlt hc.1).mpr rfl

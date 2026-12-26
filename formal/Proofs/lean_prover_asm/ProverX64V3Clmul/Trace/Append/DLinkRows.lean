@@ -175,35 +175,9 @@ include hpre
 live: its first byte is the runtime's, unmapped, a worker's line's or an old chunks' buffer's, each
 a live block's it then is, or in no live block. -/
 theorem not_keepBlk {n : Nat} {b : BitVec 64 × Nat} (hb : b ∈ A.σ0.live)
-    (hf : ∀ q, InRange b.1 b.2 q → A.FreshN n m0 q) : ¬ A.KeepBlk b := by
-  rintro ⟨hpos, hbuf, hlin⟩
-  have la : LiveApart A.σ0 m0.dmem := hpre.pro.pre.2.2.1
-  have h0 : InRange b.1 b.2 b.1 := inRange_self hpos
-  rcases hf _ h0 with (h | h | ⟨h2, i, hi, h⟩) | ⟨t, -, h⟩
-  · exact not_own_of_live la hb h0 h
-  · exact isSome_not_isNone (InLive.mapped la ⟨b, hb, h0⟩) h
-  · have hpos' : 0 < (A.lines0 i).2 := Nat.pos_of_ne_zero fun e ↦ by
-      simp only [lineBlock, InRange, e, Nat.mul_zero] at h
-      exact absurd h (Nat.not_lt_zero _)
-    have hl0 := ((hpre.scratch h2).1 i hi).2.1 hpos'
-    by_cases e : b = lineBlock (A.lines0 i)
-    · exact hlin h2 i hi e
-    · exact inRange_live_apart la hb hl0 e h0 h
-  · obtain ⟨b', hb', hin⟩ := h
-    have hbl : b' ∈ A.σ0.live := by
-      obtain ⟨t', -, hbt⟩ := A.of_mem_Bd ((hpre.rtab t).bBuf b' hb')
-      exact hpre.pro.bLive b' (A.mem_Bd (Nat.zero_le _) hbt)
-    by_cases e : b = b'
-    · exact hbuf t (e ▸ hb')
-    · exact inRange_live_apart la hb hbl e h0 hin
-
-/-- What table `tb`'s run writes that a later table may not hold, the table keeps: its `RowSet`
-words, its old chunks' buffer and its old chunks. -/
-theorem wr_kd (tb : Tbl) {q : BitVec 64} (h : (A.g tb).Wr tb A.sf q) : A.Kd tb q := by
-  rcases h with h | h | ⟨c, hc, h⟩
-  · exact ⟨tb, le_rfl, hpre.fpK tb q (hpre.fpHdr tb q h)⟩
-  · exact hpre.hc0_kd tb h
-  · exact (hpre.thyp tb).k_of_B ((hpre.rtab tb).bChunks c hc) h
+    (hf : ∀ q, InRange b.1 b.2 q → A.FreshN n m0 q) : ¬ A.KeepBlk b := fun hk ↦
+  have h0 : InRange b.1 b.2 b.1 := inRange_self hk.1
+  hpre.keep_fresh hb hk h0 (hf _ h0)
 
 /-- **The job's bytes at table `tb`'s dispatch's end** (`DRows`), from the link before the table at
 the tasks' start `dS` (the runtime at `σL`, its GOT slots in place, the bytes unmapped at the

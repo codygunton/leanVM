@@ -65,12 +65,6 @@ variable {rt : Runtime} {S Sw Sd : Nat} {A : AGhost} {m0 : MachineData}
   (hpre : AppendPre rt S Sw Sd A m0)
 include hpre
 
-/-- A byte of table `tb`'s old chunks' buffer is one the table's dispatch keeps. -/
-theorem hc0_kd (tb : Tbl) {q : BitVec 64} (hq : InRegions ((A.g tb).hc0.block 24) q) : A.Kd tb q := by
-  obtain ⟨b, hb, hin⟩ := hq
-  have := ((hpre.thyp tb).bKeep b ((hpre.rtab tb).bBuf b hb)).2 _ hin
-  rwa [addr_of_sub' b.1 q] at this
-
 /-- The table's chunks' header is a byte the table's dispatch keeps. -/
 theorem hdr_kd (tb : Tbl) {q : BitVec 64} (hq : hdr (A.sf + BitVec.ofNat 64 tb.H) q) : A.Kd tb q :=
   (hpre.thyp tb).zKeep q ((hpre.rtab tb).zHdr q hq)
@@ -155,7 +149,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
   refine ⟨fun q hq ↦ hm.kept q (hl.kept q hq), fun t ht q hq ↦ ?_, fun t ht q hq ho ↦ ?_,
     fun t ht q hq ↦ ?_, fun t ht b hb ↦ ?_, fun q hq ↦ ?_, hpa,
     hl.saved.of_agree fun q hq ↦ hupd q hq, hwpp, hwlast, hwP, fun h2 ↦ ?_, fun q hq ↦ ?_,
-    fun q ho ↦ ?_, fun b hb hk ↦ hm.live b (hl.liveKeep b hb hk) (hk.2.1 tb)⟩
+    fun q ho ↦ ?_, fun b hb hk ↦ hm.live b (hl.liveKeep b hb hk) (hk.2.1 tb), fun b hb hn q hq ↦ ?_⟩
   · -- fp
     have hK := hpre.fpK t q hq
     refine (hnDW q (hKlow t q hK) (hl.own t (by omega) q hK) (hKdE t q hK)
@@ -244,6 +238,13 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
     · exact (hl.ownSub q h).succ
     · exact .inl (.inr (.inl (kept_isNone hl.kept h)))
     · exact .inr ⟨tb, by omega, h⟩
+  · -- liveNew
+    by_cases hbL : b ∈ σL.live
+    · exact (hl.liveNew b hbL hn q hq).succ
+    · rcases hm.grow b hb hbL q hq with h | h | h
+      · exact (hl.ownSub q h).succ
+      · exact .inl (.inr (.inl (kept_isNone hl.kept h)))
+      · exact .inr ⟨tb, by omega, h⟩
 
 end AppendPre
 

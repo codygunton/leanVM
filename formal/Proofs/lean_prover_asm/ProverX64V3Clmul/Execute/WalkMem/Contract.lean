@@ -12,6 +12,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.RowCounts
 public import ProverAsm.Model.Execute.Plan
+public import ProverX64V3Clmul.Execute.WalkMem.InsMatch
 
 /-!
 # `walk::<Mem>`'s contract (x86-64)
@@ -145,9 +146,12 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
 - `Held d rw la es ks hb`: the `RowSet` at `rw` holds the rows of the steps `es`, the `Vec<Lanes>`
   at `la` the Keccak steps `ks`, in the blocks `hb`; it reads only the `RowSet`'s 192 bytes, the
   `Vec`'s 24 and `hb`, and moves with the `RowSet`'s bytes (`walk` takes the rows into its frame and
-  puts them back); a step's Keccak lanes pushed (`LanesPushed`) extend it with the `RowSet`'s bytes
-  and the other blocks kept (`held_lanes`), and a step's rows pushed (`RowsPushed`, its row's counts
-  from the steps' `esCnt` and `esBc`) with the `Vec`'s bytes and the other blocks kept (`held_rows`). -/
+  puts them back); Keccak lanes appended (`LanesAppended`) extend it with the `RowSet`'s bytes
+  and the other blocks kept (`held_lanes_append`), and steps' rows appended (`RowsAppended`, each row's
+  counts from the steps before it) with the `Vec`'s bytes and the other blocks kept, where the
+  `RowSet`'s bytes and its blocks are apart before and after (`held_append`). A step pushes one row and
+  at most one lane state (`held_rows`, `held_lanes`, `WalkMem/RowsAppend.lean`); `segments::finish`
+  appends a dispatch's (`RowSet::append`). -/
 structure MemWalkKit where
   Shared : DataMem → BitVec 64 → Plan → LeanIsaProgram → PlanHdr → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -199,14 +203,16 @@ structure MemWalkKit where
   held_move : ∀ d d' rw rw' la es ks hb, Held d rw la es ks hb →
     (∀ i < 192, d'.get? (rw' + BitVec.ofNat 64 i) = d.get? (rw + BitVec.ofNat 64 i)) →
     (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) → Held d' rw' la es ks hb
-  held_lanes : ∀ d d' rw la es ks ks' rb hk hk', Held d rw la es ks (rb ++ hk.block lanesBytes) →
-    LanesPushed d d' la hk hk' ks ks' →
+  held_lanes_append : ∀ d d' rw la es ks new rb hk hk', Held d rw la es ks (rb ++ hk.block lanesBytes) →
+    LanesAppended d d' la hk hk' ks new →
     (∀ i < 192, d'.get? (rw + BitVec.ofNat 64 i) = d.get? (rw + BitVec.ofNat 64 i)) →
-    (∀ p, InRegions rb p → d'.get? p = d.get? p) → Held d' rw la es ks' (rb ++ hk'.block lanesBytes)
-  held_rows : ∀ d d' rw la es ks rh rh' hb e, Held d rw la es ks (rowSetBlocks rh ++ hb) →
-    RowsPushed d d' rw rh rh' (esCnt es) (esBc es) e →
+    (∀ p, InRegions rb p → d'.get? p = d.get? p) →
+    Held d' rw la es (ks ++ new) (rb ++ hk'.block lanesBytes)
+  held_append : ∀ d d' rw la es es' ks rh rh' hb, Held d rw la es ks (rowSetBlocks rh ++ hb) →
+    RowsAppended d d' rw rh rh' es es' → Disjoint ((rw, 192) :: rowSetBlocks rh) →
+    Disjoint ((rw, 192) :: rowSetBlocks rh') →
     (∀ p, InRange la 24 p ∨ InRegions hb p → d'.get? p = d.get? p) →
-    Held d' rw la (es ++ [e]) ks (rowSetBlocks rh' ++ hb)
+    Held d' rw la (es ++ es') ks (rowSetBlocks rh' ++ hb)
 
 /-- **The objects at `ma`, `ra`, `la` hold the walk's state `x`**, owning the blocks `bl`: the `Mem`
 (`MemFullAt`, blocks `hm`), the `Run` (`RunAt`, its streams' entries `Entries` and names on the
@@ -342,22 +348,6 @@ nothing past `used` (`Mem.Clean`: every cell at or past `used` unwritten, so its
 `KECCAK`'s row reads it). An op handler proves `CountsIn`; `Clean` follows from the model's op
 (`runOp_clean`). -/
 def CountsOk (x : Mem GPow) (r : Run) : Prop := CountsIn x r ∧ x.Clean
-
-/-- An op against the program's instruction: the same kind (which picks the step's table and its
-row's shape, `tableOf`, `countsOf`, `rowFields`). -/
-def OpIns : ProverAsm.Model.Execute.Op → LeanIsaInstruction → Prop
-  | .xor .., .xor .. => True
-  | .mul .., .mulNative .. => True
-  | .set .., .setConstant .. => True
-  | .deref .., .deref .. => True
-  | .jump .., .jump .. => True
-  | .keccak .., .keccak .. => True
-  | _, _ => False
-
-/-- **The plan's ops are the program's instructions' kinds** (`PlanRel.ops` and `Exec.Ctx.of_ops`
-give it). -/
-def InsMatch (plan : Plan) (prog : LeanIsaProgram) : Prop :=
-  ∀ i (h : i < plan.prog.size), OpIns plan.prog[i] (ProverAsm.Model.Trace.insAt prog i)
 
 /-- The module's read-only constants the hints' callees read: each lookup's 16 bytes, `FROBENIUS`'
 6144, the closure's vtable word. -/

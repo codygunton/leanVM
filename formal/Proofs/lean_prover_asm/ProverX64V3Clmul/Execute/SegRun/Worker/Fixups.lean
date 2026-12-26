@@ -70,7 +70,7 @@ theorem SegRan.fixups {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit 
     {pg : Nat → BitVec 64} {bl : List Region} {d : DataMem} (h : SegRan K plan s p bs c base pg bl d)
     (hK : KitFixups K) (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) :
     SegRanFix plan s p bs c base bl d := by
-  obtain ⟨r, hw, -, -, hH, -, -⟩ := h
+  obtain ⟨r, hw, -, -, hH, -⟩ := h
   exact ⟨r, hw, fun g hg ↦ hK d (slot base c) g.1 g.2.1 g.2.2 bl (hH g hg).1 hlow (segOut_fixOk hw hg)⟩
 
 end

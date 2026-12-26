@@ -98,7 +98,7 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
   frame : SameOutside c.m0.dmem d.dmem fun q =>
     c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨
       (∃ c', c.lo ≤ c' ∧ c' ≤ cc ∧ SegW c c' q) ∨ c.TabW q
-  done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
+  done : ∀ c', c.lo ≤ c' → c' < cc → SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d.dmem
   table : TabNow c σ' bl d
   tabApart : ∀ q, InRegions (segBlocks bl c.lo cc) q → ¬InRegions (bl tabIdx) q
   /-- The outputs' blocks pairwise apart, within an output and between two. -/
@@ -578,6 +578,11 @@ def ResG (g : Nat → BitVec 64)
 (`SegWalkPost`). -/
 def cellsOf (y : WalkState T × SegOut) : Option (Nat → Cell) := some y.1.1.cells
 
+/-- **What a walk that returned leaves of the run**, in memory `dw`: its `RowSet` holds the walk's rows, in
+the blocks `bo` (`RowsRan`), and its bytecode counts are as many as the caller's run's. -/
+def RunKept (c : Call T) (cc : Nat) (bo : List Region) (dw : DataMem) : Prop :=
+  RowsRan c.plan (c.p.stop (c.kb cc)) (c.x0 cc) (c.runF + 48#64) bo dw ∧ WordAt dw (c.runF + 40#64) 8 c.pcs
+
 /-- **The walk of segment `cc` ended** in `r`, in memory `dw` (the walk's return): its objects at
 the frame holding `y` and owning `bo`, the error's blocks `eb`; the result's ghosts (`ResG`). -/
 structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
@@ -590,6 +595,7 @@ structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
   disj : ProverAsm.Statement.TranscriptTier.Disjoint (bo ++ eb)
   /-- The kit's read-only data as at the entry: the walk writes none of it. -/
   ro : ∀ p, InRegions c.K.ro p → dw.get? p = c.m0.dmem.get? p
+  kept : (∃ v, r = .ok v) → RunKept c cc bo dw
 
 /-- After `walk::<Segment>`: the prediction's ghosts, the cursors' blocks, the walk's end in the
 frame's objects. -/
@@ -715,7 +721,8 @@ structure Decided (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
     | some _ => (∃ b, r = .ok (b, y)) ∧ ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo ∧
         ProverAsm.Statement.TranscriptTier.Disjoint bo ∧ (∀ p, InRegions bo p ∨ c.K.reads p → d.dmem.get? p = dw.get? p) ∧
         (∀ p, InRegions c.K.ro p → dw.get? p = c.m0.dmem.get? p) ∧
-        Img c d.dmem dw (c.fr.base + 1464#64) 8 584 ∧ g 165 = BitVec.ofNat 64 (wordOf dw c.runF 8)
+        Img c d.dmem dw (c.fr.base + 1464#64) 8 584 ∧ g 165 = BitVec.ofNat 64 (wordOf dw c.runF 8) ∧
+        RunKept c cc bo dw
 
 /-- At `fr1` (both cursors' blocks to free), `free1` (`start(a)`'s), `free2` (none), `slot`. -/
 def Pdec (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)

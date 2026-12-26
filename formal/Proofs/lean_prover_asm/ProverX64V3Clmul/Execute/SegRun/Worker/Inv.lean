@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Ro
+public import ProverX64V3Clmul.Execute.WalkMem.RowsMove
 public import ProverX64V3Clmul.Hints.DlogUnique
 
 /-!
@@ -85,7 +86,7 @@ structure Between [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
   frame : SameOutside c.m0.dmem d.dmem fun q =>
     c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨
       (∃ c', c.lo ≤ c' ∧ c' < cc ∧ SegW c c' q) ∨ c.TabW q
-  done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
+  done : ∀ c', c.lo ≤ c' → c' < cc → SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d.dmem
   table : TabNow c σ' bl d
   /-- The outputs' blocks apart from the table's: the walks write the table's. -/
   tabApart : ∀ q, InRegions (segBlocks bl c.lo cc) q → ¬InRegions (bl tabIdx) q
@@ -354,10 +355,10 @@ omit [Kraken.Labels] in
 /-- **The done segments' results stay** under writes off their footprint (`SegFoot`). -/
 theorem done_keepS {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     (hdone : ∀ c', c.lo ≤ c' → c' < cc →
-      SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem)
+      SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d.dmem)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → ¬SegFoot c cc bl q) :
-    ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d'.dmem := by
+    ∀ c', c.lo ≤ c' → c' < cc → SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d'.dmem := by
   intro c' h1 h2
   have eq : ∀ q, SegFoot c cc bl q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦
     hs q fun h ↦ hR q h hq
@@ -365,11 +366,14 @@ theorem done_keepS {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     fun q hq ↦ eq q (.inl ⟨c', h1, h2, .inl hq⟩)
   have blk : ∀ q, InRegions (bl c') q → d'.dmem.get? q = d.dmem.get? q := fun q ⟨b, hb', hq⟩ ↦
     eq q (.inr (.inl ⟨b, mem_segBlocks.mpr ⟨c', h1, h2, hb'⟩, hq⟩))
-  obtain ⟨r, hw, hsl, hcells, hheap, hnone, hpos, hown⟩ := hdone c' h1 h2
-  refine ⟨r, hw, ?_, fun x g hxg k hk ↦ cellAt_of_same (hcells x g hxg k hk) fun i hi ↦
+  obtain ⟨⟨r, hw, hsl, hcells, hheap, hnone, hpos, hown, hrows⟩, hlen⟩ := hdone c' h1 h2
+  have sl8 : ∀ {o n v : Nat}, o + n ≤ outBytes → WordAt d.dmem (SegRun.slot c.E.base c' + BitVec.ofNat 64 o) n v →
+      WordAt d'.dmem (SegRun.slot c.E.base c' + BitVec.ofNat 64 o) n v := fun ho hw ↦
+    wordAt_of_same hw fun i hi ↦ by rw [addr_add]; exact sl _ (inRange_of_lt _ (by omega))
+  refine ⟨⟨r, hw, ?_, fun x g hxg k hk ↦ cellAt_of_same (hcells x g hxg k hk) fun i hi ↦
       eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ⟨?_, ?_⟩, hnone, hpos,
     fun k hk ↦ (hown k hk).imp fun _ hy ↦ cellAt_of_same hy fun i hi ↦
-      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩)⟩
+      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ?_⟩, fun hne ↦ ?_⟩
   · revert hheap hsl
     generalize (ProverAsm.Model.Segments.segOut (ProverAsm.Model.Segments.segMachine c.plan) r).map
       (·.2) = o
@@ -392,21 +396,27 @@ theorem done_keepS {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
   · obtain ⟨v, hv, hlt⟩ := (hheap g hg).2
     exact ⟨v, wordAt_of_same hv fun i hi ↦ sl _ (inRange_of_lt _ (by
       simp only [outBytes]; omega)), hlt⟩
+  · refine (hrows g hg).move (fun i hi ↦ ?_) blk
+    rw [addr_add]
+    exact sl _ (inRange_of_lt _ (by simp only [outBytes]; omega))
+  · refine sl8 (o := 40) (by decide) (hlen fun h ↦ hne ?_)
+    have := sl8 (o := 0) (n := 8) (by decide) (by rw [BitVec.add_zero]; exact h)
+    rwa [BitVec.add_zero] at this
 
 /-- **The done segments' results stay** under writes off the worker's footprint (`DoneFoot`). -/
 theorem done_keep {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     (hdone : ∀ c', c.lo ≤ c' → c' < cc →
-      SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem)
+      SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d.dmem)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → ¬DoneFoot c cc bl q) :
-    ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d'.dmem :=
+    ∀ c', c.lo ≤ c' → c' < cc → SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d'.dmem :=
   done_keepS hdone hs fun q hq hf ↦ hR q hq hf.done
 
 /-- **The done segments' results stay**, for `Between`. -/
 theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}
     (hb : Between c cc σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → ¬DoneFoot c cc bl q) :
-    ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d'.dmem :=
+    ∀ c', c.lo ≤ c' → c' < cc → SegRanL c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') c.pcs d'.dmem :=
   done_keep hb.done hs hR
 
 omit [GPowTable T] [SharedGPowTable T] in

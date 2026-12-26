@@ -160,7 +160,7 @@ theorem On.of_lanes {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtSta
           (fun b hb ↦ List.mem_append_left _ hb) hq), o.2.2.2.2.2.1, o.2.2.2.2.2.2.1,
         o.2.2.2.2.2.2.2.2.1, o.2.2.2.2.2.2.2.2.2.1, o.2.2.2.2.2.2.2.2.2.2.1,
         o.2.2.2.2.2.2.2.2.2.2.2⟩)
-    (fun ag ↦ by
+    (fun ag _ ↦ by
       have agR : ∀ p, HeldReads c s p → (LanesW c s p → False) → m'.dmem.get? p = m.dmem.get? p :=
         fun p hp hw ↦ ag p hp (fun hx ↦ hw (.inl hx)) fun hO ↦ hw (.inr hO)
       have off := fun {p : BitVec 64} (h : LanesW c s p) ↦ H.lanesW_off h

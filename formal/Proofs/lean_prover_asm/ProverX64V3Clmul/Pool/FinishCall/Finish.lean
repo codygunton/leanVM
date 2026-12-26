@@ -106,7 +106,9 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     (hfb : FixupsBytes fx L (FixG R S it T σ lines d) d m1)
     (hpool : 2 ≤ T → ∀ p wp, PPool cntVt S R it cell p wp T σ d → PoolAt p wp T m1 ∧
       ∀ q, InRange wp (workerBytes * T) q → m1.get? q = d.get? q)
-    (ho : CntOutAt rt T tbs off R S it cell tot seg L P σ1 l1 m1 m2 σ2 l2 b) :
+    (ho : CntOutAt rt T tbs off R S it cell tot seg L P σ1 l1 m1 m2 σ2 l2 b)
+    (hcw : ∀ j < P, ∀ q < L + 1,
+      WordAt m2 (countAddr tot seg j q) 4 ((slotNew tot seg L j m1).getD q 0 % 2 ^ 32)) :
     RestPre rt (finC R sv base L ln nl σ2 h0 m2 len0 B0 S Sr Sm) it Sa Sap Sw Sd Sf tbk cell off
       rows b L (8 * L) := by
   obtain ⟨rr2, hrt2, htls2, hs2, hfw2, hcap, hbuf, hbl, hpool2, hbline⟩ := ho
@@ -259,7 +261,7 @@ theorem rest_pre {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
            bufOff := fun hL q hq hR ↦ ?_
            stkLive := fun q hq ⟨bb, hb, hin⟩ ↦ ?_
            call := fun d1 hk1 hs1 hz1 σ' hh pp m hsm hpm hp8 hrsp hrbx hsl ↦
-             app_call h R2 (fun q hq ↦ keep hq) hrt2 htls2 hpool2'
+             app_call h R2 (fun q hq ↦ keep hq) (passed_of hpoolC rr1 hfb hs2 hcw) hrt2 htls2 hpool2'
                (fun hL ↦ ⟨(hbl hL).1, hbufRt hL⟩) hbline hk1 hs1 hz1
                (hfix.at hitNe (hm2 hitm) hc.itGot hk1 hs1) hsm hpm hp8 hrsp hrbx hsl }
   · have hL0 : 0 < 8 * L := by omega
@@ -319,8 +321,8 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
   rcases h2 with hs | ⟨hce, σ2, l2, b, ho⟩
   · exact .done _ (.inl hs)
   have hce' := hce
-  obtain ⟨hpc2, hrsp2, hrax2, hdf2, -⟩ := hce'
-  have hrp := rest_pre h rr1 hfw1 hc1 hfb1 hpool1 ho
+  obtain ⟨hpc2, hrsp2, hrax2, hdf2, -, hcw⟩ := hce'
+  have hrp := rest_pre h rr1 hfw1 hc1 hfb1 hpool1 ho hcw
   exact (rest_spec hp hdk hrp hres hcpy halloc happ hfree hpc2 hrsp2 hrax2 hdf2 rfl).mono fun s3 h3 ↦
     h3.imp id fun ⟨hpc3, hr⟩ ↦ ⟨hpc3, s1, s2, σ1, σ2, l1, l2, b, hfe, hc1, hce, ho, hr⟩
 

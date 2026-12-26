@@ -295,6 +295,7 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
         ¬ InRange (c.slot 956) 4 p ∧ ¬ c.K.reads p ∧ ¬ TableMem s.tb p ∧
         ¬ (∃ q ∈ roData, InRange q.1 q.2 p) ∧ ¬ (s.hm.t.mask = 0 ∧ InRange s.hm.ctrl 16 p))
     (hobj : (∀ p, HeldReads c s p → ¬ X p → ¬ InRegions Ob p → m'.dmem.get? p = m.dmem.get? p) →
+      Disjoint (({ s with σ := σ', es := es', ks := ks', rh := rh', hk := hk' } : LS).regions c) →
       RowSetAt m'.dmem c.rows rh' ∧ VecHdrAt m'.dmem c.la hk' ks'.size ∧
         c.K.Held m'.dmem c.rows c.la es' ks' (rowSetBlocks rh' ++ hk'.block lanesBytes))
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hB : s.blocks.Perm (Ob ++ KB))
@@ -465,7 +466,14 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
     exact (keep p hm ho (fun ⟨b, hb, hpb⟩ ↦ H.frame_not_block hf ⟨b, hObb hb, hpb⟩)
       (tReg (memOld (.inl hFrF)) hf) hst (fun hop ↦ hop.2.2 hp) (fun hx ↦ hXL p hx hp)).1
   -- **The objects.**
-  obtain ⟨hrows, hvec, hheld⟩ := hobj agR
+  have hdisj' : Disjoint (({ s with σ := σ', es := es', ks := ks', rh := rh', hk := hk' } : LS).regions c) :=
+    ⟨fun r hr ↦ ((memNew r).1 hr).elim (fun hr ↦ hnwR (memOld (.inl hr)))
+        fun hr ↦ hr.elim (fun hr ↦ (hNm r hr).2.1) fun hr ↦ hnwR (memOld (.inr (.inr hr))),
+      ((hB'.append_left c.fixedRegs).pairwise_iff hsym).2 (List.pairwise_append.2 ⟨hpF,
+        List.pairwise_append.2 ⟨hNd, hpK, fun a ha b hb ↦ apNK a ha b (.inr hb)⟩,
+        fun a ha b hb ↦ (List.mem_append.1 hb).elim (fun hb ↦ (apNK b hb a (.inl ha)).symm)
+          fun hb ↦ hcF a ha b (List.mem_append_right _ hb)⟩)⟩
+  obtain ⟨hrows, hvec, hheld⟩ := hobj agR hdisj'
   have hMemR : ∀ p, InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p →
       m'.dmem.get? p = m.dmem.get? p := by
     rintro p ⟨r, hr, hp⟩
@@ -648,12 +656,7 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
           · exact ⟨hKlive b hb, fun i hi ↦ hk _ ((H.live b (hKBb hb)).2.1 i hi),
               (H.live b (hKBb hb)).2.2⟩
         mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
-        disj := ⟨fun r hr ↦ ((memNew r).1 hr).elim (fun hr ↦ hnwR (memOld (.inl hr)))
-            fun hr ↦ hr.elim (fun hr ↦ (hNm r hr).2.1) fun hr ↦ hnwR (memOld (.inr (.inr hr))),
-          ((hB'.append_left c.fixedRegs).pairwise_iff hsym).2 (List.pairwise_append.2 ⟨hpF,
-            List.pairwise_append.2 ⟨hNd, hpK, fun a ha b hb ↦ apNK a ha b (.inr hb)⟩,
-            fun a ha b hb ↦ (List.mem_append.1 hb).elim (fun hb ↦ (apNK b hb a (.inl ha)).symm)
-              fun hb ↦ hcF a ha b (List.mem_append_right _ hb)⟩)⟩
+        disj := hdisj'
         notOwned := fun p ⟨r, hr, hp⟩ ↦ by
           rcases (memNew r).1 hr with hr | hr | hr
           · obtain ⟨a1, a2, a3⟩ := (safeK r (.inl hr)).2.2 p hp
@@ -920,7 +923,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
           (fun b hb ↦ List.mem_append_left _ hb) hq), o.2.2.2.2.2.1, o.2.2.2.2.2.2.1,
         o.2.2.2.2.2.2.2.2.1, o.2.2.2.2.2.2.2.2.2.1, o.2.2.2.2.2.2.2.2.2.2.1,
         o.2.2.2.2.2.2.2.2.2.2.2⟩)
-    (fun ag ↦ by
+    (fun ag hdisj' ↦ by
       have agR : ∀ p, HeldReads c s p → (RowW c s p → False) → m'.dmem.get? p = m.dmem.get? p :=
         fun p hp hw ↦ ag p hp (fun hx ↦ hw (.inl hx)) fun hO ↦ hw (hRW (.inr hO))
       have off := fun {p : BitVec 64} (h : RowW c s p) ↦ H.rowW_off h
@@ -933,7 +936,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
             ⟨y, LS.mem_blocks.2.2.2.2 hy, hpy⟩))))))) fun hw ↦
             (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩
       exact ⟨hrs', Hints.VecHdrAt.of_agree H.lanes fun p hp ↦ hlanes p (.inl hp),
-        c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes⟩)
+        c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp (rowSet_disjoint H.disj) (rowSet_disjoint hdisj') hlanes⟩)
     hrsp hdf hB hB' hls' hfresh hNm hNd hNS tempOff_nil (fun _ hb ↦ absurd hb List.not_mem_nil)
     (fun _ hb ↦ absurd hb List.not_mem_nil)
   exact ⟨hon, Step.of_swap h hF hW hX hB hB' hls hfresh hNm hNS, hkeep⟩

@@ -71,7 +71,7 @@ theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : L
       InRange (SegRun.slot c.E.base cc) outBytes q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q)
     (hrt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d')
-    (hran : SegRan c.K c.plan c.s c.p c.bs cc c.E.base c.pg xb d'.dmem) :
+    (hran : SegRanL c.K c.plan c.s c.p c.bs cc c.E.base c.pg xb c.pcs d'.dmem) :
     Between c (cc + 1) σ' (blU bl cc xb) d' where
   rt := hrt.congr fun b ↦ by
     have ht : blU bl cc xb tabIdx = bl tabIdx := blU_ne (ne_tabIdx h2).symm
@@ -419,18 +419,19 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       ∃ z, CellAt st2.data.dmem (cellAddr c.pg k') z := fun k' hk' ↦
     ⟨_, cellsKept _ rfl k' (owns k' hk').1 (owns k' hk').2⟩
   -- segment `cc` ran
-  have hran : SegRan c.K c.plan c.s c.p c.bs cc c.E.base c.pg bo st2.data.dmem := by
+  have hran : SegRanL c.K c.plan c.s c.p c.bs cc c.E.base c.pg bo c.pcs st2.data.dmem := by
     have hw := hdec.walk
     have hout := hdec.out
     revert hout
     cases ho : (segOut (segMachine c.plan) r).map (·.2) with
     | none =>
       rintro ⟨h165, rfl⟩
-      refine ⟨r, hw, ?_, ?_, ?_, ?_, ?_, ownCell⟩
-      · rw [ho]
-        show WordAt _ _ 8 _
+      have hw1 : WordAt st2.data.dmem (SegRun.slot c.E.base cc) 8 (2 ^ 64 - 1) := by
         have := ProverAsm.Witness.X64.Tramp.Round.wordAt_of_wordBytes slot8
         rwa [h165] at this
+      refine ⟨⟨r, hw, ?_, ?_, ?_, ?_, ?_, ownCell, fun g0 h ↦ by rw [ho] at h; cases h⟩, fun h ↦ absurd hw1 h⟩
+      · rw [ho]
+        exact hw1
       · intro x g0 hx
         simp [hx] at ho
       · intro g0 h
@@ -440,7 +441,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · intro b hb
         cases hb
     | some g0 =>
-      rintro ⟨⟨b, rfl⟩, hob, -, hkp, hdro, himg, h165⟩
+      rintro ⟨⟨b, rfl⟩, hob, -, hkp, hdro, himg, h165, hrows, hlen⟩
       have hb : b = true ∧ y.2.2.1.abandoned = false := by
         cases b
         · cases ho
@@ -475,7 +476,14 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
         · exact hq.2.2.1 (hr.scratchRet he)
         · exact hq.2.2.2.1 (slotW hr)
       obtain ⟨hout, hheap, hcap⟩ := objs_img hob hkp2 hro2 himg2
-      refine ⟨.ok (true, y), hw, ?_, ?_, ?_, ?_, hmid.xbDisj.2, ownCell⟩
+      -- a byte of the run in the slot
+      have hrun : ∀ i < 288, st2.data.dmem.get? (SegRun.slot c.E.base cc + BitVec.ofNat 64 i) =
+          dw.get? (c.runF + BitVec.ofNat 64 i) := fun i hi ↦ by
+        have := himg2 i (Nat.zero_le _) (by omega)
+        simpa only [Call.src, hi, ↓reduceIte] using this
+      refine ⟨⟨.ok (true, y), hw, ?_, ?_, ?_, ?_, hmid.xbDisj.2, ownCell, fun _ _ ↦
+        hrows.move (fun i hi ↦ ?_) fun p hp ↦ hkp2 p (.inl hp)⟩, fun _ ↦
+          ⟨fun i hi ↦ ?_, (ProverX64V3Clmul.Execute.SegRun.Worker.wordOf_congr fun i hi ↦ ?_).trans hlen.2⟩⟩
       · rw [ho]; exact hout
       · intro x g1 hx k' hk'
         rw [hsx] at hx
@@ -488,6 +496,11 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · intro h
         rw [ho] at h
         cases h
+      · rw [addr_add, addr_add]
+        exact hrun _ (by omega)
+      · rw [addr_add, hrun _ (by omega), ← addr_add]
+        exact hlen.1 i hi
+      · rw [addr_add, hrun _ (by omega), ← addr_add]
   have hBet : Between c (cc + 1) σ' (blU bl cc bo) st2.data := by
     refine hmid.finish h1 h2 hk2 hs (fun q hq ↦ ?_) (fun q hq hf ↦ ?_) ?_ hran
     · rcases hq with hq | hq

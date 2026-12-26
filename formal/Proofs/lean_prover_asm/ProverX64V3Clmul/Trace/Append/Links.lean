@@ -6,8 +6,8 @@ public import ProverX64V3Clmul.Trace.Append.Inline
 /-!
 # `RowSet::append`: from a table's join to the next table's dispatch (x86-64)
 
-- `link_next`: from a table's join's end (`BJoin`), `between_spec` reaches the next table's dispatch,
-  where its hypotheses hold with the canonical ghosts (`DEntry`, `AGhost.dg`) and the link carries
+- `link_step`: from a table's join's end (`BJoin`), after `between_spec`'s step, the next table's
+  dispatch's hypotheses hold with the canonical ghosts (`DEntry`, `AGhost.dg`) and the link carries
   on (`Link`).
 - `run_step`: what a step (`between_spec`, `epilogue_spec`) keeps of the run's frame.
 - `tail_hyps`: at the `KECCAK` table's join's end, the epilogue's hypotheses.
@@ -403,8 +403,8 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
         (fun e ↦ hK.2.1 t (e ▸ hb')) hin hin'
 
 /-- **The next table's hypotheses after the step**: from a table's join's end `m` (`BJoin`'s facts)
-and the step's end (`BAt`), the link before the next table and its dispatch's hypotheses with the
-canonical ghosts. -/
+and the step's end (`BAt`), at the runtime the step leaves, the link before the next table and its
+dispatch's hypotheses with the canonical ghosts. -/
 theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .kec) {σ : RtState}
     {X : BCtx} (hXF : X.F = A.F) (hXsf : X.sf = A.sf) (hXtls : X.tls = A.it) {m : MachineData}
     (hb : BHyp rt S σ X m) (hl : Link rt S (tb.idx + 1) A m0 σ m.dmem)
@@ -415,7 +415,8 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
     (hWm : ∀ q, X.W q → AppMay S A m0 q) (hFr : ∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q)
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (K0 + tb.bt.nxt))
     (hat : BAt rt S σ X m X.Freed (X.liveAfter σ.live) st1.data) :
-    ∃ σ', Link rt S tb.next.idx A m0 σ' st1.data.dmem ∧
+    ∃ σ', KeccakGkr.Frame rt σ σ' (X.W1 S m) X.Freed m st1.data ∧ σ'.live = X.liveAfter σ.live ∧
+      Link rt S tb.next.idx A m0 σ' st1.data.dmem ∧
       DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st1.data) σ' st1 := by
   have hidx : tb.next.idx = tb.idx + 1 := tb.idx_next hk
   obtain ⟨⟨hrsp, hdf, hmem, ⟨σ', hfr, hlive⟩, -⟩, hrbx, hr14⟩ := hat
@@ -567,13 +568,14 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         scratch := hrun.2.1
         same := hrun.2.2.1
         ownSub := hrun.2.2.2.1
-        liveKeep := hrun.2.2.2.2 }
+        liveKeep := hrun.2.2.2.2
+        liveNew := fun b hb' hn q hq ↦ hl.liveNew b (X.mem_of_liveAfter (hlive ▸ hb')) hn q hq }
   -- The next table's hypotheses.
   have hlt : tb.idx < tb.next.idx := by omega
   have hle : tb.idx + 1 ≤ Tbl.kec.idx := by
     cases tb <;> first | exact absurd rfl hk | decide
   have hfp' := hfp tb.next hlt
-  refine ⟨σ', hidx ▸ hL, ?_⟩
+  refine ⟨σ', hfr, hlive, hidx ▸ hL, ?_⟩
   unfold DEntry
   dsimp only [AGhost.dg]
   have hy := hpre.thyp tb.next
@@ -683,16 +685,6 @@ theorem link_step (hpre : AppendPre rt S Sw Sd A m0) {tb : Tbl} (hk : tb ≠ .ke
         growL := fun _ h hn ↦ absurd h hn
         freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb
         same := fun _ _ ↦ rfl }
-
-/-- **From a table's join's end to the next table's dispatch**: `between_spec`, then the next
-table's hypotheses with the canonical ghosts, the link before it (`link_step`). -/
-theorem link_next (hcode : Placed code K0) (hfree : FreeSpec rt S) (hpre : AppendPre rt S Sw Sd A m0)
-    {tb : Tbl} (hk : tb ≠ .kec) {st : MachineState} (h : BJoin tb K0 rt S A m0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ, Link rt S tb.next.idx A m0 σ st'.data.dmem ∧
-      DEntry tb.next K0 rt S Sw Sd (A.dg tb.next st'.data) σ st') st := by
-  obtain ⟨hpc, σ, X, hH, hXF, hXsf, hXtls, hb, hl, hW, hWm, hFr⟩ := h
-  exact (between_spec hfree (tb.bt_ok hk) hcode (by rw [hH, tb.bt_H hk]) hb (by rw [hpc, tb.bt_off hk])).mono
-    fun st1 ⟨hpc1, hat⟩ ↦ link_step hpre hk hXF hXsf hXtls hb hl hW hWm hFr hpc1 hat
 
 end
 

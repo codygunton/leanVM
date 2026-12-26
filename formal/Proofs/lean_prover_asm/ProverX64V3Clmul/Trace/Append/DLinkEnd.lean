@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.DLinkB
+public import ProverX64V3Clmul.Trace.Append.DLinkNew
 public import ProverAsm.Heavy
 
 /-!
@@ -107,13 +108,15 @@ theorem rtAt_pat (tb : Tbl) {σ : RtState} {d d' : DataMem} (hr : RtAt rt σ d) 
 theorem it_krd (tb : Tbl) : A.Krd tb A.it := (hpre.pub tb).pubK _ (.inr (.inl (inRange_self (by decide))))
 
 /-- **Table `tb`'s dispatch's end, linked**: from the link before the table (memory `st0`'s, the
-runtime at `σ`), the dispatch's entry (`DEntry`) and its end (`DEnd`), `DLink`. -/
+runtime at `σ`), its and the later tables' bytes the entry's (`Todo`), the dispatch's entry (`DEntry`)
+and its end (`DEnd`), `DLink`. -/
 theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
-    (hl : Link rt S tb.idx A m0 σ st0.data.dmem) (he : DEntry tb K0 rt S Sw Sd (A.dg tb st0.data) σ st0)
+    (hl : Link rt S tb.idx A m0 σ st0.data.dmem) (hT : Todo S tb.idx A m0 σ st0.data.dmem)
+    (he : DEntry tb K0 rt S Sw Sd (A.dg tb st0.data) σ st0)
     (h : DEnd tb K0 rt S Sw Sd st0.data σ st0.data.dmem A.F (A.Kd tb) (A.Zd tb) (A.Krd tb) (A.Bd tb)
       (A.g tb).Q (A.g tb).start A.it A.sf (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0 (A.g tb).src (A.g tb).bytes
       A.cell A.T A.w0 st) :
-    DLink tb K0 rt S Sw Sd A m0 st := by
+    DLink tb K0 rt S Sw Sd A m0 σ st0.data.dmem st := by
   have hF : FrameFit S A.F := (hpre.thyp tb).frame
   have hsw : Sw ≤ S := (hpre.pub tb).sw
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hlr⟩ := he.2.2.2.2.2
@@ -151,7 +154,7 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
         it := hit }
     exact .inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, h2, hc1,
       fun hk ↦ h13 (by cases tb <;> first | rfl | exact absurd hk (by decide)), hpool, hinv,
-      hpre.jpre tb hfin st.data rfl⟩
+      hpre.jpre tb hfin st.data rfl, hpre.jnew tb hfin hT _⟩
   · -- The inline path: the frame's words and `IN_TASK` written.
     have ha := hds.ast
     obtain ⟨-, -, hfr, hit, hk, hso⟩ := hin.2.2.1
@@ -183,7 +186,8 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
         arr := fun h2 q hq ↦ hso q (hpre.pool_not_pat tb h2 (.inr hq))
         pfr := hfr
         it := hit }
-    refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, hinv, hpre.jpre tb hfin st.data rfl⟩)
+    refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, hinv, hpre.jpre tb hfin st.data rfl,
+      hpre.jnew tb hfin hT _⟩)
     refine poolAt_pat (A := A) (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
     · have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inl hq⟩
@@ -195,14 +199,15 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
   · exact .inr (.inr hs)
 
 /-- **The `XOR` table's dispatch's end, linked**: from the link before the first table at the
-prologue's end memory `dS` (mapped where the entry is, the GOT slots in place) and the dispatch's end
-(`XEnd`), `DLink`. -/
+prologue's end memory `dS` (mapped where the entry is, the GOT slots in place, the tables' bytes the
+entry's: `Todo`) and the dispatch's end (`XEnd`), `DLink`. -/
 theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 0 A m0 A.σ0 dS)
     (hmap : ∀ q, (dS.get? q).isSome ↔ (m0.dmem.get? q).isSome) (hgs : GotSlots A.σ0 dS)
+    (hT : Todo S 0 A m0 A.σ0 dS)
     (h : XEnd K0 rt S Sw Sd m0 A.σ0 dS A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0
       (A.g .xor).start (ProHyp.tls0 A.F m0) A.sf A.tbk (A.g .xor).c0 (A.g .xor).cp0 (A.g .xor).hc0
       (A.g .xor).src (A.g .xor).bytes A.cell A.T A.w0 st) :
-    DLink .xor K0 rt S Sw Sd A m0 st := by
+    DLink .xor K0 rt S Sw Sd A m0 A.σ0 dS st := by
   have hF : FrameFit S A.F := (hpre.thyp .xor).frame
   have hsw : Sw ≤ S := (hpre.pub .xor).sw
   -- What `__tls_get_addr`'s call writes: the frame's words, the futex wake's stack, the runtime's
@@ -278,7 +283,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
         pfr := hfr
         it := hit }
     exact .inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, h2, hc1, fun hk ↦ absurd hk (by decide), hpool, hinv,
-      hpre.jpre .xor hfin st.data rfl⟩
+      hpre.jpre .xor hfin st.data rfl, hpre.jnew .xor hfin hT _⟩
   · -- The inline path: the frame's words and `IN_TASK` written after the call.
     have ha := hds.ast
     obtain ⟨-, hxl⟩ := hx_ok ha.rs hx
@@ -320,7 +325,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
         pfr := hfr
         it := hit }
     refine .inr (.inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, hin, fun h2 ↦ ?_, hinv,
-      hpre.jpre .xor hfin st.data rfl⟩)
+      hpre.jpre .xor hfin st.data rfl, hpre.jnew .xor hfin hT _⟩)
     refine poolAt_pat (A := A) (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
     · exact (hso q (hpre.pool_not_pat .xor h2 (.inl hq))).trans
@@ -346,17 +351,17 @@ table's trampoline's: `hjoin_of` after `AppendPre.dend_link`. -/
 theorem hjoin_spec (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
     {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off)
     (hjob : TblJob rt Sd A tb) : HJoin tb K0 rt S Sw Sd A m0 :=
-  fun hpre _ _ _ hl he h ↦ hjoin_of tb hcode hdr hjob (hpre.pub tb).align hpre.zK
-    hpre.cellsGot (hpre.dend_link tb hl he h)
+  fun hpre _ _ _ hl hT he h ↦ hjoin_of tb hcode hdr hjob (hpre.pub tb).align hpre.zK
+    hpre.cellsGot (hpre.c0_le tb) (hpre.dend_link tb hl hT he h)
 
 /-- **The `XOR` table's dispatch's end to its join's end** (`HJoinX`), under `drain`'s contract and
 the table's trampoline's: `hjoin_of` after `AppendPre.xend_link`. -/
 theorem hjoinX_spec {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
     {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off)
     (hjob : TblJob rt Sd A .xor) : HJoinX K0 rt S Sw Sd A m0 :=
-  fun hpre _ _ hl hmap hgs h ↦
+  fun hpre _ _ hl hmap hgs hT h ↦
     hjoin_of .xor hcode hdr hjob (hpre.pub .xor).align hpre.zK
-      hpre.cellsGot (hpre.xend_link hl hmap hgs h)
+      hpre.cellsGot (hpre.c0_le .xor) (hpre.xend_link hl hmap hgs hT h)
 
 end
 

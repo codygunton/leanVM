@@ -632,7 +632,7 @@ theorem ran_failed (hR : Ran c s t yp p n es' bl own σ tb st)
       · by_cases ho : ∃ j < segmentCount n c.threads, p.Owns ((Pass.bs n c.threads).getD j 0)
             ((Pass.bs n c.threads).getD (j + 1) 0) k
         · obtain ⟨j, hj, ho⟩ := ho
-          obtain ⟨⟨_, -, -, -, -, -, -, hown⟩, -⟩ := hS.2.2.2.2 j hj
+          obtain ⟨⟨_, -, -, -, -, -, -, hown, -⟩, -⟩ := hS.2.2.2.2 j hj
           obtain ⟨y, hy⟩ := hown k ho
           exact ⟨y, fun _ ↦ hy, fun h ↦ absurd hk (Nat.not_lt.mpr h)⟩
         · exact ⟨_, fun _ ↦ hK.rest k hk fun j hj h ↦ ho ⟨j, hj, h⟩,

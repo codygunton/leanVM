@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.Parts
 public import ProverX64V3Clmul.Trace.Append.Caller
 public import ProverX64V3Clmul.Trace.Append.Between
 public import ProverX64V3Clmul.Trace.Append.Contract
+public import ProverX64V3Clmul.Trace.Append.RowsStep
 
 /-!
 # `finish`'s tail in `segments::run` (x86-64)
@@ -15,9 +16,10 @@ then `free(buffer)` (`[R+536]`) unless its capacity (`[R+528]`) is `0`.
 `TailPre`: the state at the call site. `RowSet::append`'s precondition is the caller's
 (`AppendCallPre`): `TailPre.call` gives it at the call, with the caller's values `G`, together with
 what the frees need from the append: it writes none of the frame and the stack (`AppW`), and keeps
-the parts' and the buffer's blocks live (`KeepBlk`). `TailPost`: the call's state, the append's
-postcondition, the runtime's frame (`KeccakGkr.Frame`) from the call site: memory changes only on
-the stack, in the runtime's memory, in `AppW` and in the blocks freed.
+the parts' and the buffer's blocks live (`KeepBlk`), which hold none of the `RowSet`'s bytes
+(`TG.Wr`). `TailPost`: the call's state, the append's postcondition, the runtime's frame
+(`KeccakGkr.Frame`) from the call site: memory changes only on the stack, in the runtime's memory, in
+`AppW` and in the blocks freed; and the rows appended (`Appended`), after the frees.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -25,7 +27,8 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun
-open ProverX64V3Clmul.Trace.Append (CallG AppendCallPre AppW RowSetAppendPost RowSetAppendSpec append_call_pre)
+open ProverX64V3Clmul.Trace.Append (CallG AppendCallPre AppW RowSetAppendPost RowSetAppendSpec append_call_pre
+  Appended Tbl)
 open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll load_eval)
 
 @[expose] public section
@@ -33,10 +36,15 @@ open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll load_eval)
 section
 variable [Kraken.Labels]
 
+/-- What the frees give the runtime back. -/
+def Freed (pp bp : BitVec 64) (L bc nb : Nat) (q : BitVec 64) : Prop :=
+  (L ≠ 0 ∧ InRange pp (24 * L) q) ∨ (bc ≠ 0 ∧ InRange bp nb q)
+
 /-- **`RowSet::append`'s precondition from the call site** `m`: at the call `m1` (the call site with
 the return address, RDI `rows`, RSI the parts, RDX `L`) the caller's values `G` with `AppendCallPre`,
 its thread's block `tbk`, `WORKER_ID` at `cell`, `SCRATCH` at the `@DTPOFF` `off`; the
-append writes neither the stack nor the frame, and keeps the parts' and the buffer's blocks live. -/
+append writes neither the stack nor the frame, and keeps the parts' and the buffer's blocks live, which
+hold none of the `RowSet`'s bytes. -/
 def AppCall (rt : Runtime) (T Sap Sw Sd : Nat) (tbk cell : BitVec 64) (off : Nat)
     (R rows pp bp : BitVec 64) (σ : RtState) (L bc nb : Nat) (m : MachineData) : Prop :=
   ∀ m1 : MachineData, reg m1 .rsp = R - 8#64 → reg m1 .rdi = rows → reg m1 .rsi = pp →
@@ -45,7 +53,8 @@ def AppCall (rt : Runtime) (T Sap Sw Sd : Nat) (tbk cell : BitVec 64) (off : Nat
     ∃ G : CallG, G.tbk = tbk ∧ G.cell = cell ∧ G.off = off ∧ G.σ = σ ∧
       AppendCallPre rt Sap Sw Sd G m1 ∧
       (∀ q, scratchRet m T q ∨ InRange R 2448 q → ¬ AppW (G.ghost m1.dmem) m1 q) ∧
-      (L ≠ 0 → (G.ghost m1.dmem).KeepBlk (pp, 24 * L)) ∧ (bc ≠ 0 → (G.ghost m1.dmem).KeepBlk (bp, nb))
+      (L ≠ 0 → (G.ghost m1.dmem).KeepBlk (pp, 24 * L)) ∧ (bc ≠ 0 → (G.ghost m1.dmem).KeepBlk (bp, nb)) ∧
+      ∀ q, Freed pp bp L bc nb q → ∀ t : Tbl, ¬ ((G.ghost m1.dmem).g t).Wr t G.sf q
 
 /-- **At `RowSet::append`'s call site** (`4663`), the frame at `R` (RSP), the runtime at `σ`, the
 stack of `T` bytes below RSP; `L` outputs, their base `base`, the parts at `pp` (RBX), the `RowSet`
@@ -77,15 +86,12 @@ structure TailPre (rt : Runtime) (T Sap Sw Sd Sf : Nat) (tbk cell : BitVec 64) (
   ne : L ≠ 0 → bc ≠ 0 → (pp, 24 * L) ≠ (bp, nb)
   call : AppCall rt T Sap Sw Sd tbk cell off R rows pp bp σ L bc nb m
 
-/-- What the frees give the runtime back. -/
-def Freed (pp bp : BitVec 64) (L bc nb : Nat) (q : BitVec 64) : Prop :=
-  (L ≠ 0 ∧ InRange pp (24 * L) q) ∨ (bc ≠ 0 ∧ InRange bp nb q)
-
 /-- **At `L752`** from the call site `m`: RSP the frame, the direction flag clear, the frame's
 words from `8` kept; the append's call `m1` (the call site with the return address) with the
 caller's values `G`, its return `m2`; the runtime's frame from `m`: memory changed only on the
 stack, in the runtime's memory, in what the append writes (`AppW`) and in the blocks freed; the
-blocks the append keeps live, but the freed, live. -/
+blocks the append keeps live, but the freed, live; a block live since made of bytes the runtime may own
+(`FreshN`); the rows appended (`Appended`), all six tables. -/
 def TailPost (rt : Runtime) (T Sap Sw Sd : Nat) (tbk R pp bp : BitVec 64) (σ : RtState)
     (L bc nb : Nat) (m m' : MachineData) : Prop :=
   reg m' .rsp = R ∧ m'.df = false ∧
@@ -96,7 +102,10 @@ def TailPost (rt : Runtime) (T Sap Sw Sd : Nat) (tbk R pp bp : BitVec 64) (σ : 
       RowSetAppendPost rt Sap (G.ghost m1.dmem) m1 m2 ∧
       KeccakGkr.Frame rt σ σ' (scratchRet m T)
         (fun q ↦ AppW (G.ghost m1.dmem) m1 q ∨ Freed pp bp L bc nb q) m m' ∧
-      ∀ b ∈ σ.live, (G.ghost m1.dmem).KeepBlk b → b ≠ (pp, 24 * L) → b ≠ (bp, nb) → b ∈ σ'.live
+      (∀ b ∈ σ.live, (G.ghost m1.dmem).KeepBlk b → b ≠ (pp, 24 * L) → b ≠ (bp, nb) → b ∈ σ'.live) ∧
+      (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q →
+        (G.ghost m1.dmem).FreshN (Tbl.kec.idx + 1) m1 q) ∧
+      Appended Sap (Tbl.kec.idx + 1) (G.ghost m1.dmem) m1 σ' m'.dmem
 
 end
 
@@ -344,12 +353,12 @@ theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf off : Nat}
     show (Sym.load 0 (16 + 8) 8).eval env = _
     exact renv_word h.wL
   have hdf1 : st1.data.df = false := hm1.df.trans h.df
-  obtain ⟨G, hGt, hGc, hGo, hGσ, hcp, happW, hkP, hkB⟩ :=
+  obtain ⟨G, hGt, hGc, hGo, hGσ, hcp, happW, hkP, hkB, hfO⟩ :=
     h.call st1.data hrsp1 hrdi hrsi hrdx hdf1 hk01 hso1
   refine call_leafS (env := env) (l := rowSetAppendL) hpc1 (happ (G.ghost st1.data.dmem) hGt hGc hGo)
     (append_call_pre hcp) ?_ fun st' hs' ↦ .done _ (.inl hs')
   rintro st2 hpc2 hrsp2 hpost
-  obtain ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep⟩ := hpost
+  obtain ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep, hnewL, happd⟩ := hpost
   have hrp' : RtPost rt (Sap + 224) σ σ' (AppW (G.ghost st1.data.dmem) st1.data) st1.data st2.data := by
     rw [← hGσ]; exact hrp
   have hrsp2' : rspOf st2.data = R := by rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
@@ -444,7 +453,8 @@ theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf off : Nat}
       · exact .inr (.inr ⟨hb0, hq⟩)
   refine .done _ (.inr ⟨hpc4, hrsp4, hdf4, tail_frame_keep hsrsp hT hR hfr hf04 fun q hq hg ↦ ?_,
     G, st1.data, st2.data, σc, hGt, hGσ, hcp, hk01, hso1,
-    ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep⟩, hf04, fun b hb hkb hbp hbb ↦ ?_⟩)
+    ⟨hsv2, hdf2, σ', lines', hrp, hfr', hscr', hkeep, hnewL, happd⟩, hf04, fun b hb hkb hbp hbb ↦ ?_,
+    fun b hb hn ↦ hnewL b ?_ (by rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]; exact hn), ?_⟩)
   · rcases hg with hg | hg
     · exact happW q (.inr hq) hg
     · exact hoffF q hq hg
@@ -457,6 +467,48 @@ theorem tail_spec (hp : Placed code k) {T Sap Sw Sd Sf off : Nat}
     split
     · exact h''
     · exact (List.mem_erase_of_ne hbb).mpr h''
+  · -- A block live after the frees was live before them.
+    have hb3 : b ∈ σb.live := by
+      rw [hl4] at hb
+      split at hb
+      · exact hb
+      · exact List.mem_of_mem_erase hb
+    rw [hl3] at hb3
+    split at hb3
+    · exact hb3
+    · exact List.mem_of_mem_erase hb3
+  · -- The rows appended, kept by the frees.
+    have hf24 := (hf23.trans hf34).mono (W' := scratchRet st.data T) (G' := Freed pp bp L bc nb)
+      (fun q hq ↦ hq.elim (hsr2 q) (hsr3 q)) fun q hq ↦ hq
+    refine (append_call_pre hcp).appended_after happd hf24 (fun q hq ↦ ⟨happW q (.inl hq), ?_, ?_⟩)
+      (fun q hq ↦ ⟨?_, hfO q hq⟩) (fun b hb hp hnf ↦ ?_) (fun b hb ↦ ?_) (lines := lines') hscr' ?_
+    · rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]; exact h.pre.2.2.2.1 q hq
+    · refine hk01 q ?_
+      have hq' : InRange (R - BitVec.ofNat 64 T) (T + 8) q := by
+        unfold scratchRet at hq; rwa [hsrsp] at hq
+      have := h.pre.1.2.2 (q - (R - BitVec.ofNat 64 T)).toNat hq'
+      rwa [hsrsp, ← ProverX64V3Clmul.Trace.Append.addr_of_sub] at this
+    · rw [show (G.ghost st1.data.dmem).σ0 = σ from hGσ]
+      rcases hq with ⟨hL0, hq⟩ | ⟨hb0, hq⟩
+      · exact ⟨_, h.partsLive hL0, hkP hL0, hq⟩
+      · exact ⟨_, h.bufLive hb0, hkB hb0, hq⟩
+    · have hne : ∀ {a : BitVec 64} {n : Nat}, (InRange a n b.1 → Freed pp bp L bc nb b.1) → b ≠ (a, n) :=
+        fun hx e ↦ hnf (hx (by rw [e] at hp ⊢; simpa [InRange] using hp))
+      have h1 : b ∈ σb.live := by
+        rw [hl3]; split
+        · exact hb
+        · exact (List.mem_erase_of_ne (hne fun hin ↦ .inl ⟨‹_›, hin⟩)).mpr hb
+      rw [hl4]; split
+      · exact h1
+      · exact (List.mem_erase_of_ne (hne fun hin ↦ .inr ⟨‹_›, hin⟩)).mpr h1
+    · have h1 : b ∈ σb.live := by
+        rw [hl4] at hb; split at hb
+        · exact hb
+        · exact List.mem_of_mem_erase hb
+      rw [hl3] at h1; split at h1
+      · exact h1
+      · exact List.mem_of_mem_erase h1
+    · exact fun h2 i hi q hq ↦ (hcp.fixed q (.inr ⟨h2, i, hi, hq⟩)).2.2.1
 
 end
 
