@@ -25,11 +25,9 @@ The generic part says what such a dispatch does, as the pool's contract sees it:
   memory, each task `g` of the claim writes byte `p` of its ranges `rg g` as `val x p`. `decode`
   reads only the bytes `Rd` (`hdec`), which no task writes;
 - the claims are confined to their tasks' ranges (`blocks_confined`). Concurrent claims do not
-  race, because different tasks' ranges are disjoint and none meets `Rd` (`blocks_raceFree`). So
-  the claims commute (`blocks_commute`);
-- the trampoline's allocations are stated up to a scratch region `H` of the heap: `sameOff H`
-  relates memories that agree outside `H` (`blocks_upToBlocks`), and the claims' blocks are there;
-- `blocks_site` (`BlocksSiteDrain`): `drain`, entered with such a job, leaves the tasks' bytes (`BlocksPost`);
+  race, because different tasks' ranges are disjoint and none meets `Rd` (`blocks_raceFree`);
+- `blocks_site` (`BlocksSiteDrain`): a dispatch of such a job leaves the tasks' bytes (`BlocksPost`), whatever blocks
+  its claims allocate and free;
 - `SiteInv`: the job's invariant, the words the trampoline reads (`runWords`,
   `fromCommittedWords`: the environment's chain, as the trampolines read it) and the regions it
   reads and writes mapped, the words outside the buffers (`siteInv_frame`).
@@ -175,33 +173,8 @@ theorem blocks_raceFree (h : BlocksOk rg decode Rd cell) :
   · simp only [List.mem_range'_1] at hg hg'
     exact h.disjoint g g' p (by rcases hc.2 with h | h <;> omega) hpg hpg'
 
-theorem blocks_commute (h : BlocksOk rg decode Rd cell) : Commute (blocksEff rg decode val) :=
-  commute_of_raceFree (blocks_confined h) (blocks_raceFree h)
-
-/-! ## The allocator's scratch -/
-
-/-- Memories that agree outside `H`. -/
+/-- Memories that agree outside `H` (the trampolines' contracts `JobSpec` hold up to the heap's scratch). -/
 def sameOff (H : BitVec 64 → Prop) (d d' : DataMem) : Prop := ∀ p, ¬ H p → d.get? p = d'.get? p
-
-/-- **The claims' allocations, up to the heap's scratch region `H`**: memories that agree outside
-`H` are a renaming of the blocks there, when `decode` reads nothing of `H`. -/
-theorem blocks_upToBlocks (h : BlocksOk rg decode Rd cell) {H : BitVec 64 → Prop}
-    (hH : ∀ p, Rd p → ¬ H p) :
-    UpToBlocks (blocksEff rg decode val) (sameOff H) (fun _ ↦ H) (fun _ ↦ False) where
-  refl _ _ _ := rfl
-  symm _ _ hs p hp := (hs p hp).symm
-  trans _ _ _ h1 h2 p hp := (h1 p hp).trans (h2 p hp)
-  congr c d d' hs p hp := by
-    rw [get?_blocksEff h.ok, get?_blocksEff h.ok,
-      h.dec d d' fun q hq ↦ hs q (hH q hq)]
-    split
-    · rfl
-    · exact hs p hp
-  agree _ _ hs p hp _ _ := hs p hp
-
-theorem commuteUpTo_sameOff {eff : Claim → DataMem → DataMem} (H : BitVec 64 → Prop)
-    (he : Commute eff) : CommuteUpTo (sameOff H) eff :=
-  fun c c' hc d p _ ↦ by rw [he c c' hc d]
 
 /-! ## The site -/
 
@@ -233,15 +206,15 @@ theorem runClaims_blocks (h : BlocksOk rg decode Rd cell) {T n : Nat} {cs : List
   rw [key 0 cs ht d, Nat.sub_zero, List.range_eq_range']
 
 /-- After the dispatch: every byte outside `DrainFrame` (the scratch stack, the counter and the
-memory the runtime may change) and the heap's scratch `H` is `val x p` where a task below `n` writes
-it, else as it was; `x` the inputs at the start;
-the callee-saved registers are kept. -/
+memory the runtime may change) and `H` (what the pool's threads may write, `LateFree`) is `val x p` where a task below `n`
+writes it, else as it was; `x` the inputs at the start; the callee-saved registers are kept, and no byte is unmapped but
+of the memory the runtime may change. -/
 def BlocksPost (rg : Nat → List (BitVec 64 × Nat)) {I : Type} (decode : DataMem → I)
     (val : I → BitVec 64 → UInt8) (n S : Nat) (H : BitVec 64 → Prop) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → ¬ H p → m'.dmem.get? p =
     if InTasksOf rg (List.range n) p then some (val (decode m.dmem) p) else m.dmem.get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-! ## Strided ranges -/
 
@@ -472,25 +445,14 @@ theorem siteInv_frame {ws rs : List (BitVec 64 × Nat)} {bs : List Buf} (hb : Bu
   exact ⟨fun w hw ↦ (h.words w hw).of_agree (fun i hi ↦ hout _ (fun b hb' ↦ h.apart w hw b hb' i hi)),
     fun r hr i hi ↦ hk _ (h.reads r hr i hi), fun b hb' i hi ↦ hk _ (h.bufs b hb' i hi), h.apart⟩
 
-/-- **The invariant reads no byte of the heap's scratch `H`**: when `H` holds no byte of the job's
-words, regions and buffers, memories that agree outside `H` meet the invariant together. -/
-theorem siteInv_sameOff {ws rs : List (BitVec 64 × Nat)} {bs : List Buf} {H : BitVec 64 → Prop}
-    (hHw : ∀ w ∈ ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
-    (hHr : ∀ r ∈ rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
-    (hHb : ∀ b ∈ bs, ∀ i < b.size, ¬ H (b.base + BitVec.ofNat 64 i)) :
-    InvSame (sameOff H) (SiteInv ws rs bs) := fun d d' hs h ↦
-  ⟨fun w hw ↦ (h.words w hw).of_agree (fun i hi ↦ (hs _ (hHw w hw i hi)).symm),
-    fun r hr i hi ↦ by rw [← hs _ (hHr r hr i hi)]; exact h.reads r hr i hi,
-    fun b hb i hi ↦ by rw [← hs _ (hHb b hb i hi)]; exact h.bufs b hb i hi, h.apart⟩
-
 /-- After a block dispatch over buffers: every byte of a buffer is `val x p`, every other byte as
-it was, outside `DrainFrame` and the heap's scratch `H`. -/
+it was, outside `DrainFrame` and `H`. -/
 def BufsPost (bs : List Buf) {I : Type} (decode : DataMem → I) (val : I → BitVec 64 → UInt8)
     (S : Nat) (H : BitVec 64 → Prop) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → ¬ H p → m'.dmem.get? p =
     if ∃ b ∈ bs, InRange b.base b.size p then some (val (decode m.dmem) p) else m.dmem.get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-! ## The two sites -/
 
