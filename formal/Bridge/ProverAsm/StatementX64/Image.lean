@@ -96,16 +96,15 @@ of the program writes the two words. The premise names the labels and not the ac
 worker's thread also reads `CURRENT`'s, in functions of std that the theorem does not place. That the 16 bytes are data
 memory and do not wrap around is `ImageSafe`'s.
 
-Second part: no byte of a `tls_index` is in a read-only table, a relocated table or a static, so no write to a static
-changes an offset word. Two of these labels may name one `tls_index`: a linker that keeps the accesses makes one for the
-whole program.
+Second part: no byte of a `tls_index` is in a static, so no write to a static changes an offset word. Two of
+these labels may name one `tls_index`: a linker that keeps the accesses makes one for the whole program.
 
 Both parts are an assumption about the model of these accesses, and no check of a linked file gives them: on a linked
 ELF whose linker replaced the accesses, the file has no such word, and the labels name chosen addresses. -/
 def LoaderTls [Kraken.Labels] (m : MachineData) : Prop :=
   (∀ l ∈ tlsIndexSyms, ProverAsm.Runtime.WordAt m.dmem (addrOf l + 8#64) 8 0) ∧
     ∀ p, InRegions (tlsIndexRegions (tlsIndexSyms.map addrOf)) p →
-      ¬ InRegions (tableRegions proverRodata ++ relroRegions proverRelro ++ relroRegions proverData) p
+      ¬ InRegions (relroRegions proverData) p
 
 /-! ## Where the link puts the relocated tables -/
 

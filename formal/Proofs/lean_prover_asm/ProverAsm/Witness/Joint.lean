@@ -357,21 +357,14 @@ structure Premises [Host] (r : Path) (S Sw n unit : Nat) : Prop where
     StaticsOk (σJ r) tb0 (hostWorkerCell tb0) hostScratchOff L M (mJ r).dmem →
     ∀ p, TlsCells tb0 (hostWorkerCell tb0) hostScratchOff p ∨ PoolMem poolJ wpJ (workers r) (mJ r).dmem p → M p
 
-/-- No byte of a `tls_index` is in a table or a static. -/
+/-- No byte of a `tls_index` is in a static. -/
 theorem tls_off [Kraken.Labels] (P : LabelPlan) :
     ∀ p, ProverAsm.Statement.Commit.X64.InRegions (tlsIndexRegions (tlsIndexSyms.map addrOf)) p →
-      ¬ ProverAsm.Statement.Commit.X64.InRegions
-        (tableRegions proverRodata ++ relroRegions proverRelro ++ relroRegions proverData) p := by
+      ¬ ProverAsm.Statement.Commit.X64.InRegions (relroRegions proverData) p := by
   rintro p ⟨a, ha, hpa⟩ ⟨b, hb, hpb⟩
   have h1 := inRange_win (tls_reg P (r := .fresh) ha).1 (by decide) hpa
-  rcases List.mem_append.1 hb with hb | hb
-  · rcases List.mem_append.1 hb with hb | hb
-    · have h2 := inRange_win (ro_reg P (r := .fresh) hb).1 (by decide) hpb
-      omega
-    · have h2 := inRange_win (rel_reg P (r := .fresh) hb).1 (by decide) hpb
-      omega
-  · have h2 := inRange_win (dat_reg P (r := .fresh) hb).1 (by decide) hpb
-    omega
+  have h2 := inRange_win (dat_reg P (r := .fresh) hb).1 (by decide) hpb
+  omega
 
 /-- **The premises hold on any host with the labels of `LabelPlan`**, given the runtime's contracts there
 (`RuntimeContracts`), the premise on the host's code, on every path. -/
