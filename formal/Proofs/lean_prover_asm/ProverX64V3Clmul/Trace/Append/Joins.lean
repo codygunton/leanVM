@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.RowsStep
 public import ProverX64V3Clmul.Trace.Append.InlineAll
+public import ProverX64V3Clmul.Trace.Append.PublishDrain
 
 /-!
 # From a table's dispatch's end to its join's end, linked (x86-64)
