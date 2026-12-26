@@ -49,7 +49,7 @@ runtime's `S0`. -/
 theorem rlSpecs_placed (h : RlPlaced) (hC : RuntimeContracts rt S0 Sw tb cell off) (hS0 : S0 + 1464 ≤ x.Sc)
     (hSc : 1600 ≤ x.Sc) : RlSpecs x.Sc := by
   obtain ⟨⟨_, hO⟩, ⟨_, hQ⟩, ⟨_, hL⟩, ⟨_, hT⟩⟩ := h
-  obtain ⟨⟨hmc, -⟩, -⟩ := hC
+  obtain ⟨⟨-, -, hmc, -⟩, -⟩ := hC
   have htw := twiddle_correct hT
   exact ⟨Oct.oct_spec hO rfl htw hmc hS0 hSc, Quad.quad_spec hQ rfl htw hmc (by omega),
     Lone.lone_spec hL rfl htw hmc (by omega)⟩

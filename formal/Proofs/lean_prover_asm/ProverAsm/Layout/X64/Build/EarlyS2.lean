@@ -131,7 +131,7 @@ theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     {Sb : Nat} (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb) :
     Early k rt S σs T pool wp cell tb sc a m0 := by
   subst hoff
-  obtain ⟨-, -, -, -, hmal, -, -, -, -, hwake, htls, hplt, -, -, -, -, -, -⟩ := hC
+  obtain ⟨-, -, -, -, -, -, hmal, -, -, -, -, hwake, htls, hplt, -, -, -, -, -, -⟩ := hC
   have hS8 : 8 ≤ S := by unfold drainFrame at hSj; omega
   have hSr : Sj + 8 ≤ S := by unfold drainFrame at hSj; omega
   have hcg : CellsGot T sc.tbs sc.off := h.2.2.2.2.1.2

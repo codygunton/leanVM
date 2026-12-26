@@ -163,7 +163,7 @@ theorem rtPost_memcpy [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ : RtState} {
     LibcWitness.LiveApart.kept hrt.2.2.1 hk,
     hso.mono (fun p h => h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inl h)),
     (fun p hp => .inl hp), LibcWitness.GotSlots.frame hrt.2.2.2.2.1 fun l hl i hi => hso _ fun h =>
-      h.elim (hg l hl i hi) fun h => hrt.2.2.2.2.2 l hl i hi (hsr _ h)⟩
+      h.elim (hg l hl i hi) fun h => hrt.2.2.2.2.2 l hl i hi (hsr _ h), rfl, rfl⟩
   rcases h with h | h
   · exact hd p h hp
   · exact hrt.2.2.2.1 p (hsr p h) hp

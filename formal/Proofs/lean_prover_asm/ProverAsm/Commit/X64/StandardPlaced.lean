@@ -31,7 +31,7 @@ theorem standard_spec_placed [Host] {k ki kF : Nat}
     (hC : Contracts rt S0 tb cell off) (hS0 : 6648 + S0 ≤ S) (hSi : 6648 + invStack ≤ S) :
     StandardSpec rt S := by
   have h0 : S0 ≤ max S0 invStack := Nat.le_max_left _ _
-  obtain ⟨hmc, -, hms, -, hmal, -, -, -, hfree, -⟩ := hC
+  obtain ⟨-, -, hmc, -, hms, -, hmal, -, -, -, hfree, -⟩ := hC
   exact standard_spec hp (Sc := max S0 invStack) (by omega) (Nat.le_max_right _ _) (hmal.up h0) (hmc.up h0)
     (hms.up h0) (inv_spec hpi hpF) (hfree.up (by omega))
 

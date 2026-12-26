@@ -469,7 +469,7 @@ theorem over_post (O : SegOn rt (S + 176) σ sa h s pg pgt ga n gh tb m) {g g' :
   have held := SegHeld.swap (h' := setOverH h ctrl' (segO g')) (s' := setOverS s ov ks ab) O H.caps hb hb'
     ⟨fun b hb ↦ (h1.blk (hblk b hb)).2.1, block_pairwise⟩ (fun b hb ↦ (h1.blk (hblk b hb)).2.2.1)
     (.inr fun b hb p hp ↦ hs.src p ⟨b, hb, hp⟩) hs.live hs.frame.2.2.2.2.1
-    hla hs.frame.2.2.2.2.2 hs.frame.1 hemp rfl full hcells fun p hp ↦ by
+    hla hs.frame.2.2.2.2.2.1 hs.frame.1 hemp rfl full hcells fun p hp ↦ by
       rcases hp with hp | hp | hp | hp | ⟨c, hc, hp⟩
       · exact hX p (.inl ⟨(pgt, 8 * n), by simp, hp⟩)
       · exact hX p (.inl ⟨(ga, gpowBytes), by simp, hp⟩)

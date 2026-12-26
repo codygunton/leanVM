@@ -70,7 +70,7 @@ theorem program_new_spec_of_contracts [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : 
   have hra : RustAllocSpec rt Sc :=
     ProverAsm.Runtime.X64.OfContracts.rustAlloc_of_contracts hpa hc (by omega)
   have hfs : GPow.fsz = 16 := rfl
-  obtain ⟨hcpy, hmove, -, -, hmal, hcal, hre, -, hfree, -⟩ := hc
+  obtain ⟨-, -, hcpy, hmove, -, -, hmal, hcal, hre, -, hfree, -⟩ := hc
   have hdrop : CompiledDropSpec rt Sc :=
     ProverX64V3Clmul.Shim.Drop.Compiled.compiledDrop_spec hpD hdk hfree (by omega)
   exact program_new_spec_all (Sf := S0 + 80) hp hpg hpc hpu hpf hpd hpm hps hpq (hcal.up h0) (hmal.up h0) hra

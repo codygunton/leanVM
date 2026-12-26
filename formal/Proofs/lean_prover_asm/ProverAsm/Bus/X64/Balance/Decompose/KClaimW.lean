@@ -245,8 +245,9 @@ theorem PSideG.claim (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s j : Nat
     exact (hkeep p hsc fun hz => input_srcW h hp (hZsrc p hz)).trans (hin p hp)
   · exact rt.inv_frame σ _ _ hrt0.1 fun q ho => hkeep q (fun hs => stack_srcW h hs (hrt0.2.2 q ho))
       fun hz => (blk_byte hB (hZB q hz)).2.1 ho
-  · exact ⟨LibcWitness.LiveApart.kept hrt0.2.1.1 hk, LibcWitness.GotSlots.frame hrt0.2.1.2 fun l hl i hi =>
-      hkeep _ ((pre_rt h).2.2.2.2.2 l hl i hi) fun hz => got_srcW h hl hi (hZsrc _ hz)⟩
+  · exact ⟨LibcWitness.LiveApart.kept hrt0.2.1.1 hk, LibcWitness.GotSlots.frame hrt0.2.1.2.1 fun l hl i hi =>
+      hkeep _ ((pre_rt h).2.2.2.2.2 l hl i hi) fun hz => got_srcW h hl hi (hZsrc _ hz),
+      hrt0.2.1.2.2⟩
   · exact hrt0.2.2
   · -- the data
     refine (hS.frame (fun _ _ _ _ h _ => h) hk (fun _ _ _ _ _ hnb i hi => (hnb.2.2 i hi).2)

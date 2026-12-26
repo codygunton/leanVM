@@ -550,8 +550,7 @@ theorem mark_next (hp : Placed code c.k) (hL : Layout c) (hwalk : WalkMemSpec c.
         by rw [add 1744 16]; exact w3⟩
     refine (walk_call hL hwalk htb0 (own := []) (i' := 98) (ret' := w2.ret) (B := w2) rfl hg1 hB
       hRB h1 (by rw [List.append_nil]; exact hl.sofar)
-      (fun _ h ↦ absurd h List.not_mem_nil) (hM.table.leaf (own := [])
-        (by rw [List.append_nil]; exact hso) hl.out) (hm1.df.trans hM.base.df)
+      (fun _ h ↦ absurd h List.not_mem_nil) (hm1.df.trans hM.base.df)
       hm2 hregs hwB limB_fr hpc2 hstop
       (fun r b n hr h ↦ by
         have h' : mkB.regions g1 = _ := hg1.regions _ _ _ [] _ _ _ _ _ _ _ _

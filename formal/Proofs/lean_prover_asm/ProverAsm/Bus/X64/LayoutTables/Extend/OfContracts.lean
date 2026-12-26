@@ -25,7 +25,7 @@ theorem verifierReserve_of_contracts {size : Nat}
     (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) (hsize : 2 ≤ size) :
     VerifierReserveSpec rt S size := by
-  obtain ⟨-, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   exact verifierReserveSpec hp hpf hmal hre hS hsize
 
 /-- **`spec_extend`** from the runtime's contracts and the placed code. -/
@@ -35,7 +35,7 @@ theorem spec_extend_of_contracts {kc : Nat}
     (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hpc : Placed ProverX64V3Clmul.Verifier.FieldEGlobal.code kc)
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 128 ≤ S) : SpecExtendSpec rt S := by
-  obtain ⟨hcpy, -, -, -, hmal, -, hre, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, hmal, -, hre, -⟩ := hc
   exact spec_extend_of_alloc hp hpr hpf hpc hmal hre hcpy hS
 
 end

@@ -119,7 +119,7 @@ theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (
     StartCallees rt S ProverAsm.Model.SipHash.sipU32 SM tb := by
   have hpn := programNew_of_contracts hp hdk h hT0 hS hSs
   obtain ⟨hc, -⟩ := h
-  obtain ⟨hcpy, -, hset, -, hmal, -, hre, -, hfree, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, hset, -, hmal, -, hre, -, hfree, -⟩ := hc
   obtain ⟨_, hfgp⟩ := hp.finishGrow
   have hfg : ∀ size, ProverAsm.Runtime.X64.FinishGrow.FgSpecAl
       ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt (S0 + 80) size :=

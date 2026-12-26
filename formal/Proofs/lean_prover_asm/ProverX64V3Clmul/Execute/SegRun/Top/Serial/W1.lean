@@ -39,7 +39,6 @@ structure Marked [Host] (c : Ctx) (it : BitVec 64) (s y : WalkState GPow)
   pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads y
     (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) bl tb (c.virt st.data.dmem)
   walk : Walk (execInterp c.plan) .first s (.ok (true, y))
-  table : TableOff c tb st.data.dmem
   pcLt : y.2.1.pc < c.plan.prog.size
   rax : (st.data.regs.get64 .rax).toNat = wordOf c.m0.dmem (c.pl + 8#64) 8
   rbx : st.data.regs.get64 .rbx = BitVec.ofNat 64 y.2.1.pc
@@ -61,7 +60,7 @@ theorem w1_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
       (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb lim d) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ bl eb tb, Ret c σ bl eb tb st') ∨
       ∃ y bl σ tb, Marked c it s y es' bl σ tb st') st := by
-  obtain ⟨hg, m1, σ', nb, tb', -, hW, hT⟩ := hA.p
+  obtain ⟨hg, m1, σ', nb, tb', -, hW⟩ := hA.p
   have hso : Sofar c σ' nb tb' st.data.dmem := hW.back.after
   have hb : Base c 56 σ' nb tb' st := base_of_at2 hA (C := w1) rfl hL hW.df hso
   have hs := sc_headSlots hA (C := w1) rfl hg
@@ -151,7 +150,7 @@ theorem w1_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
           show (w1.regions g)[r]? = _
           rw [hwR]
           exact ha), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-      refine .done _ (.inr ⟨y, nb, σ', tb', hb1, hd ▸ hs, hd ▸ hpre, hwk', hd ▸ hT,
+      refine .done _ (.inr ⟨y, nb, σ', tb', hb1, hd ▸ hs, hd ▸ hpre, hwk',
         stopped_pc hpos hwk', ?_, (hm1.regs .rbx _ mbx).trans (lo32_eval hpc),
         (hm1.regs .r13 _ m13).trans (hreg 3 c.ma 768 rfl),
         (hm1.regs .r15 _ m15).trans (hreg 4 c.ra 288 rfl)⟩)

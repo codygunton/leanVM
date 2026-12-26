@@ -160,7 +160,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 theorem rtIn0 (hr : r.Ok rt S) : RtIn rt r.σ0 r.m0 [] r.m0 := by
   have hpre := hr.2
   have hrt := pre_rt hpre
-  refine ⟨hpre.2.1, r.σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun _ h => .inl h⟩,
+  refine ⟨hpre.2.1, r.σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun _ h => .inl h⟩,
     (tables_ok hpre).1, fun _ h => h, fun _ hb hb0 => absurd hb hb0, ⟨List.nodup_nil, nofun⟩,
     fun _ hb hb0 => absurd hb hb0, nofun, fun _ hb => .inl hb, HoleKept.refl _⟩
 
