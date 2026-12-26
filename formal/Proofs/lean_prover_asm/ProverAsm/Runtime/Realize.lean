@@ -31,7 +31,7 @@ and the ghost state to the model's state; `At c m0 i` holds of a claim entered f
 `Wr` are its footprint there; `Priv` the shared bytes that it needs unchanged while it waits; `Fin c` what a claim that
 has returned leaves behind for the end, and `Keep` the shared bytes that this needs. `seg` is told the words `held` on which
 another claim has a call of `Once::call` open, and where each other claim is that has taken a step: so a claim that finds a word
-RUNNING can show that its holder runs. `A` says that no segment unmaps
+RUNNING can show that its holder runs. `start` is told that the claims taken before are on earlier tasks, and that those of the same worker have returned. `A` says that no segment unmaps
 memory: then the claims that wait may use it (`False` promises nothing). -/
 structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
     (l0 : Claim → Loc) (Inv : DataMem → Prop) (Ready : Claim → DataMem → Prop) (Post : Ghost → DataMem → Prop)
@@ -52,7 +52,7 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     rspOf m0 = D.stk c.worker →
     (D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker) → Rep m0.dmem γ s →
     AtRest D.tbs D.off γ m0.dmem c.worker → s.2 c = l0 c → Inv s.1 → Ready c s.1 →
-    (∀ c', s.2 c' ≠ l0 c' → RangesApart c c') →
+    (∀ c', s.2 c' ≠ l0 c' → c'.stop ≤ c.start ∧ (c'.worker = c.worker → Fin c' γ m0.dmem s)) →
     At c m0 0 γ none ⟨m0, D.job.entry⟩ s
   rep : ∀ c m0 i γ on st s, At c m0 i γ on st s → Rep st.data.dmem γ s
   foot : ∀ c m0 i γ on st s q, At c m0 i γ on st s → Rd c m0 i γ s q ∨ Wr c m0 i γ s q →
@@ -74,10 +74,11 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
             (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
             (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
             ∀ c', RangesApart c c' → ∀ q, ¬ D.Local q →
-              ((∃ m0', Priv c' m0' γ q) ∧ c.worker ≠ c'.worker ∨ Keep c' γ q) →
+              ((c.worker ≠ c'.worker ∧ ∃ m0' i' on₂ st₂, At c' m0' i' γ on₂ st₂ s ∧
+                (∀ p, ¬ D.Local p → st₂.data.dmem.get? p = st.data.dmem.get? p) ∧ Priv c' m0' γ q) ∨ Keep c' γ q) →
               st'.data.dmem.get? q = st.data.dmem.get? q) st
   excl : ∀ c c' m0 m0' i i' γ on on' st st' s q, Concurrent c c' → At c m0 i γ on st s → At c' m0' i' γ on' st' s →
-    Wr c m0 i γ s q → ¬ D.Local q → ¬ Rd c' m0' i' γ s q ∧ ¬ Wr c' m0' i' γ s q
+    (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) → Wr c m0 i γ s q → ¬ D.Local q → ¬ Rd c' m0' i' γ s q ∧ ¬ Wr c' m0' i' γ s q
   held : ∀ c c' m0 m0' i i' γ o on st st' s q, c' = c ∨ Concurrent c c' → At c m0 i γ (some o) st s → At c' m0' i' γ on st' s →
     InRange (reg o.m .rdi) 4 q → ¬ Rd c' m0' i' γ s q ∧ ¬ Wr c' m0' i' γ s q
   keep : ∀ c c' m0 i γ γ' on st s s' q, At c m0 i γ on st s → OtherSeg D.T D.job.tasks segs c c' s s' →
@@ -373,7 +374,8 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
     · rw [feet_some hr']
       have R' := I.run v r' hr'
       exact h.excl _ _ _ _ _ _ _ _ _ _ _ _ q ⟨by rw [R.worker, R'.worker]; exact Ne.symm hv,
-        I.apart w v r r' (Ne.symm hv) hr hr'⟩ R.at_ R'.at_ hq hl
+        I.apart w v r r' (Ne.symm hv) hr hr'⟩ R.at_ R'.at_
+        (fun p hp ↦ ((R'.view p).1 hp).trans ((R.view p).1 hp).symm) hq hl
   case start =>
     rintro s C c m0 ⟨cs, hh, I⟩ hthr hc hs hcp hstk hid hview
     refine ⟨(segs c).length, fun C' hm ↦ ⟨s, ?_, ?_⟩⟩
@@ -386,7 +388,8 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
       have hfr := I.fresh c hc (hs ▸ Nat.le_refl _)
       have hat : At c m0 0 C.gh none ⟨m0, D.job.entry⟩ s := h.start c m0 C.gh s hc (hs ▸ I.first) hcp hstk hid hpool0.1
         (hpool0.2 _ hc.2.2 (I.rest _ hc.2.2 hthr)) hfr.1 (hqi s I.q) hfr.2
-        fun c' hc' ↦ .inr (hs ▸ (I.of c' (I.ran c' hc')).2)
+        fun c' hc' ↦ ⟨hs ▸ (I.of c' (I.ran c' hc')).2, fun hw' ↦ h.finView _ _ _ _ _ I.rep
+          ((I.fin c' (I.ran c' hc')).resolve_left fun ⟨r, hr, _⟩ ↦ by rw [hw', hthr] at hr; cases hr) hview⟩
       have hlt := hc.1
       have hrun' : ∀ w r, C'.thr w = some r → RunOk D segs At s C' w r ∧ (w = c.worker ∧ r.c = c ∨
           w ≠ c.worker ∧ C.thr w = some r) := by
@@ -642,7 +645,8 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
             by_cases hl : D.Local q
             · exact (hq q).2 hl
             · have hp := hq'.resolve_left hl
-              rw [(hq q).1 hl, (hV q).1 hl, hkeep r₀.c (rangesApart_symm hap) q hl (.inl ⟨⟨_, hp⟩, fun e' ↦ hv (R₀.worker.symm.trans e'.symm)⟩),
+              rw [(hq q).1 hl, (hV q).1 hl, hkeep r₀.c (rangesApart_symm hap) q hl (.inl ⟨fun e' ↦ hv (R₀.worker.symm.trans e'.symm),
+                _, _, _, _, R₀.at_, fun p hp' ↦ ((R₀.view p).1 hp').trans ((R.view p).1 hp').symm, hp⟩),
                 (R.view q).1 hl, (R₀.view q).1 hl]
       have hself : RunOk D segs At (runSteps (((segs r.c).getD i []).map (liftStep r.c)) s) C' w
           { r with left := k, st := st', once := on' } :=
