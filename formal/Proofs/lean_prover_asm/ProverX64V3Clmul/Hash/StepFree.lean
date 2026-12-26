@@ -35,8 +35,8 @@ theorem rawTab_same (ok : C.Ok) {ctrl : BitVec 64} {t : Tab C} (h : RawTableAt C
 /-- The end state reads the data memory alone. -/
 theorem Fin.congr {σ' : RtState} {L bl : List Region} {ctrl' : BitVec 64} {t' : Tab C}
     (h : Fin c σ' L bl ctrl' t' d) (he : d'.dmem = d.dmem) : Fin c σ' L bl ctrl' t' d' := by
-  obtain ⟨⟨h1, h2, h3, h4⟩, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  refine ⟨⟨by rw [he]; exact h1, h2, h3, fun b hb => ?_⟩, h5, by rw [he]; exact h6, h7, h8,
+  obtain ⟨⟨h1, h2, hth, h3, h4⟩, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  refine ⟨⟨by rw [he]; exact h1, h2, hth, h3, fun b hb => ?_⟩, h5, by rw [he]; exact h6, h7, h8,
     h9.imp_right fun h b hb => ?_, h10, by rw [he]; exact h11⟩
   · have := h4 b hb
     exact ⟨by rw [he]; exact this.1, this.2⟩

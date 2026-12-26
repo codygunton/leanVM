@@ -227,7 +227,7 @@ theorem static_ok (hpre : TablePre rt S σ0 T pool wp cell sc a m0) {l : Label} 
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  have hsa := (pre_shared hpre).2.2.2
+  have hsa := fun (q : BitVec 64) (hq : DispatchReads pool wp T cell m0.dmem q) => (pre_shared hpre).2.2.2.1 q (.inl hq)
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := inputs_region hpre
   unfold NoWrap at hnw hlnw
   refine ⟨hnw, hm, ?_, ?_, fun i hi => (hsa _ (hd i hi)).2.1,
