@@ -17,9 +17,10 @@ open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome)
 public section
 
 /-- **`finish_grow` meets the spawn loop's contract**, `S0` bytes of stack left to the allocator. -/
-theorem grow_bytes_spec [Host] {rt : Runtime} {S S0 k : Nat}
-    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow.code k) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0)
-    (hS : S0 + 48 ≤ S) : GrowBytesSpec rt S := by
+theorem grow_bytes_spec [Host] {rt : Runtime} {S S0 k : Nat} {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow.code k) (hmal : MallocSpec rt S0)
+    (hre : ReallocSpec rt S0)
+    (hS : S0 + 48 ≤ S) : GrowBytesSpecR tr rt S := by
   rintro σ m ⟨⟨⟨h1, h2, -⟩, ⟨R, hR⟩, h3⟩, h4, h5, h6, h7⟩
   -- The buffer, its bytes read from memory.
   generalize hc : (reg m .rsi).toNat = cap at h3 h5 h6 hR ⊢
@@ -55,7 +56,7 @@ theorem grow_bytes_spec [Host] {rt : Runtime} {S S0 k : Nat}
       out := fun q hq ↦ by
         obtain ⟨i, hi, rfl⟩ := inRange_off hq
         exact ⟨h4.1.1 i hi, (h4.1.2.2 i hi).1, (h4.1.2.2 i hi).2, fun h ↦ h5 i hi (hin _ h)⟩ }
-  refine (Fmt.Grow.grow_spec hp hmal hre hS m hpre).mono fun st h ↦ h.imp (fun ⟨h9, h10, h11⟩ ↦ ⟨h9, h10, ?_⟩) id
+  refine (Fmt.Grow.grow_spec hp hmal hre hS m hpre).monoR fun st h ↦ h.imp (fun ⟨h9, h10, h11⟩ ↦ ⟨h9, h10, ?_⟩) id
   rcases h11.res with h12 | ⟨h12, h13, -, σ', q, h14, h15, ⟨h16, h17⟩, h18, h19, h20⟩
   · exact .inl ⟨h12, h11.saved, h11.df⟩
   refine .inr ⟨h12, σ', q, h14, ?_, fun i hi ↦ ?_⟩

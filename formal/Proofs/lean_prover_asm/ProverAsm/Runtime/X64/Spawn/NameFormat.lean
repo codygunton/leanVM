@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Spawn.Kit
-public import ProverAsm.Contract.Runtime.Format
+public import ProverAsm.Runtime.X64.FormatConfined
 public import ProverAsm.Heavy
 
 /-!
@@ -26,26 +26,36 @@ def namePieces : List FmtPiece := [.lit [0x70, 0x61, 0x72, 0x61, 0x6c, 0x6c, 0x6
 /-- `<usize as Display>::fmt`. -/
 def fmtUsizeLabel : Label := "_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt"
 
+/-- What `NameFormatSpec` asks of the entry. -/
+abbrev NameFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (i : Nat) (a : BitVec 64)
+    (m : MachineData) : Prop :=
+  CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 24 ∧ (reg m .rdx).toNat % 2 = 0 ∧
+    BytesAt m.dmem (reg m .rsi) (fmtTemplate namePieces) ∧
+    (WordAt m.dmem (reg m .rdx) 8 a.toNat ∧ WordAt m.dmem (reg m .rdx + 8#64) 8 (addrOf fmtUsizeLabel).toNat ∧
+      WordAt m.dmem a 8 i) ∧ FmtConstsAt m.dmem ∧
+    ∀ r ∈ (reg m .rsi, 12) :: (reg m .rdx, 16) :: (a, 8) :: fmtConstRegions,
+      CallerBytes σ S m r.1 r.2 ∧ Apart (reg m .rdi) 24 r.1 r.2
+
+/-- What `NameFormatSpec` says of the return. -/
+abbrev NameFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ∃ σ' p c n, Eff rt S σ σ' (InRange (reg m .rdi) 24) [] [(p, c)] m m' ∧ 0 < c ∧ c < 2 ^ 63 ∧
+    VecAt m'.dmem (reg m .rdi) p c n
+
 /-- **`format_inner(out, template, args)`** (RDI, RSI, RDX) for `parallel-{i}`, the argument at `a`: a new `String`, of
 capacity `c` above `0`. -/
-def NameFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ i a, SpecOrStop (Kraken.label! fmtInnerLabel)
-    (fun m ↦ CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 24 ∧ (reg m .rdx).toNat % 2 = 0 ∧
-      BytesAt m.dmem (reg m .rsi) (fmtTemplate namePieces) ∧
-      (WordAt m.dmem (reg m .rdx) 8 a.toNat ∧ WordAt m.dmem (reg m .rdx + 8#64) 8 (addrOf fmtUsizeLabel).toNat ∧
-        WordAt m.dmem a 8 i) ∧ FmtConstsAt m.dmem ∧
-      ∀ r ∈ (reg m .rsi, 12) :: (reg m .rdx, 16) :: (a, 8) :: fmtConstRegions,
-        CallerBytes σ S m r.1 r.2 ∧ Apart (reg m .rdi) 24 r.1 r.2)
-    (fun m m' ↦ ∃ σ' p c n, Eff rt S σ σ' (InRange (reg m .rdi) 24) [] [(p, c)] m m' ∧ 0 < c ∧ c < 2 ^ 63 ∧
-      VecAt m'.dmem (reg m .rdi) p c n)
+def NameFormatSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ i a, SpecOrStopR tr (Kraken.label! fmtInnerLabel) (NameFormatPre rt S σ i a) (NameFormatPost rt S σ)
+
+/-- `NameFormatSpecR` at one machine step. -/
+def NameFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop := NameFormatSpecR (step1 Host.exe) rt S
 
 end
 
 public section
 
-/-- **The name's contract**, from `format!`'s. -/
-theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (h : FormatInnerSpec rt S0) (hle : S0 ≤ S) :
-    NameFormatSpec rt S := by
+/-- **The name's contract**, from `format!`'s, under any step relation. -/
+theorem name_format_specR [Host] {tr : Steps} {rt : Runtime} {S S0 : Nat} (h : FormatInnerSpecR tr rt S0)
+    (hle : S0 ≤ S) : NameFormatSpecR tr rt S := by
   rintro σ i a m ⟨⟨⟨h1, h2, -⟩, -, -⟩, ⟨h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, h10, h11⟩
   have hst := h1.1
   have hsn : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
@@ -69,7 +79,7 @@ theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (h : FormatInnerSpec
       obtain ⟨h12, h13⟩ := h11 r hr'
       exact ⟨h12.1, h12.2.1, fun j hj ↦ ⟨(h12.2.2 j hj).1, (h12.2.2 j hj).2, fun hin ↦
         not_inRange_of_apart h3.2.1 h12.2.1 h13 hin (inRange_at h12.2.1 hj)⟩⟩
-  refine (FormatInnerSpec.up h hle σ _ _ _ m hpre).mono fun st hs ↦ hs.imp_left fun ⟨h12, h13, h14⟩ ↦ ⟨h12, h13, ?_⟩
+  refine (h.up hle σ _ _ _ m hpre).monoR fun st hs ↦ hs.imp_left fun ⟨h12, h13, h14⟩ ↦ ⟨h12, h13, ?_⟩
   obtain ⟨hd, σ', eb, c, p, hpost, hno, ⟨w1, w2, w3, hc, hc', -, -⟩, heb, hl, hh, hk⟩ := h14
   have hpos : 0 < c := Nat.lt_of_lt_of_le (Nat.zero_lt_succ _) hc
   obtain ⟨-, rfl⟩ := heb.resolve_left fun h ↦ absurd h.1 (Nat.ne_of_gt hpos)
@@ -88,6 +98,10 @@ theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (h : FormatInnerSpec
     · exact .inl h
     · exact .inr (.inl h)
     · exact h.elim
+
+/-- **The name's contract**, from `format!`'s. -/
+theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (h : FormatInnerSpec rt S0) (hle : S0 ≤ S) :
+    NameFormatSpec rt S := name_format_specR (tr := step1 Host.exe) h hle
 
 #guard_axioms name_format_spec
 

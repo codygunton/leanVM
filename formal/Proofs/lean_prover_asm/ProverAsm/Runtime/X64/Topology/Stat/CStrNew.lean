@@ -25,8 +25,8 @@ and the two stops, `96` and `98`.
 namespace ProverAsm.Runtime.Topo.Stat.CStrNew
 
 open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverX64V3Clmul.Runtime
-open ProverAsm.Runtime.Spawn (Fn env Wins LimIn frm Wr ptr_frm frm_top wins_nil call_orStop stop_done got_slot apart_got
-  at0 offBlks_nil CStrFromVecSpec cstrFromVecLabel)
+open ProverAsm.Runtime.Spawn (Fn env Wins LimIn frm Wr ptr_frm frm_top wins_nil call_orStopR stop_done got_slot
+  apart_got at0 offBlks_nil CStrFromVecSpec cstrFromVecLabel)
 open NativeRustcX64.Sym hiding toNat_sub_of_le
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff scratch_iff stackOk_mapped)
 open ProverX64V3Clmul.Runtime.CStringNew (code jumpTargets)
@@ -261,7 +261,7 @@ theorem from70 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt
   rw [show 24 = 8 + 16 from rfl, ← addr_add] at v3
   have hL0 : bufBlk q (len m0 + 1) = [(q, len m0 + 1)] := ite_eq_right (Nat.succ_ne_zero _)
   have hfo := hf.frm_out hM1.body hrsp hS (o := 8) (n := 24) (by decide) (by decide)
-  refine Eventually.bind (call_orStop (hcs σ q (len m0 + 1) (len m0)) hpc'.1 (by
+  refine Eventually.bind (call_orStopR (hcs σ q (len m0 + 1) (len m0)) hpc'.1 (by
     rw [hdi, hL0]
     exact ⟨hM1.callOk hf hS (by decide) (L' := []) (.refl _), hfo.1.1, hfo.2, v1, v2, v3, Nat.le_succ _⟩))
     fun st2 h ↦ ?_

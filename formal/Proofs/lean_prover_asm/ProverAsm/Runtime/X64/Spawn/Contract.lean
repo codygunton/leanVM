@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.Confined
 public import ProverAsm.Runtime.X64.Spawn.External
 public import ProverAsm.Runtime.X64.Topology.Effect
 public import Bridge.ProverAsm.Statement.Runtime.Pool
@@ -10,13 +11,15 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 
 One definition per function, in the form of `Topology/Effect.lean`: the entry `CallOk`, the effect `Eff`. None is an
 assumption: each names pinned code and is a hypothesis of its callers' proofs until its own proof lands
-(`spawn/PLAN.md`). `format_inner` is `FormatInner`'s; `from_utf8` is in `Utf8.lean`.
+(`spawn/PLAN.md`). The callees of a later turn are stated for any step relation (`…SpecR`, `Confined.lean`): the
+contract is the case of one machine step. `format_inner` is `FormatInner`'s; `from_utf8` is in `Utf8.lean`.
 
 The statics and constants a function reads are premises of its contract: facts of the image and of the loader.
 -/
 
 namespace ProverAsm.Runtime.Spawn
 
+open NativeRustcX64.Sym.Cfg (SpecR)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Topo
 
 @[expose] public section
@@ -36,11 +39,20 @@ def SlotOk [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) (l : Label
 def hooksDropLabel : Label :=
   "_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
 
+/-- What `HooksDropSpec` asks of the entry. -/
+abbrev HooksDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 8 ∧ WordAt m.dmem (reg m .rdi) 8 0
+
+/-- What `HooksDropSpec` says of the return. -/
+abbrev HooksDropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  Eff rt S σ σ (InRange (reg m .rdi) 8) [] [] m m' ∧ WordAt m'.dmem (reg m .rdi) 8 0
+
 /-- **`SpawnHooks::drop(h)`** (RDI) of a list with no hook: no effect. -/
-def HooksDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! hooksDropLabel)
-    (fun m ↦ CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 8 ∧ WordAt m.dmem (reg m .rdi) 8 0)
-    (fun m m' ↦ Eff rt S σ σ (InRange (reg m .rdi) 8) [] [] m m' ∧ WordAt m'.dmem (reg m .rdi) 8 0)
+def HooksDropSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecR tr (Kraken.label! hooksDropLabel) (HooksDropPre rt S σ) (HooksDropPost rt S σ)
+
+/-- `HooksDropSpecR` at one machine step. -/
+def HooksDropSpec [Host] (rt : Runtime) (S : Nat) : Prop := HooksDropSpecR (step1 Host.exe) rt S
 
 /-! ## `register` -/
 
@@ -86,13 +98,16 @@ def cstrFromVecLabel : Label := "_RNvMs_NtNtCsgFX3jaOk65H_5alloc3ffi5c_strNtB4_7
 
 /-- **`CString::_from_vec_unchecked(v)`** (RDI) of a `Vec` of `n` bytes at `p`, of capacity `cap`: RAX is a block of
 `n + 1` bytes that holds them and a zero byte, RDX is `n + 1`. -/
-def CStrFromVecSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p cap n, SpecOrStop (Kraken.label! cstrFromVecLabel)
+def CStrFromVecSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ p cap n, SpecOrStopR tr (Kraken.label! cstrFromVecLabel)
     (fun m ↦ CallOk rt S σ (bufBlk p cap) m ∧ CallerBytes σ S m (reg m .rdi) 24 ∧
       OffBlks (bufBlk p cap) (reg m .rdi) 24 ∧ VecAt m.dmem (reg m .rdi) p cap n)
     (fun m m' ↦ ∃ σ', Eff rt S σ σ' NoG (bufBlk p cap) [(reg m' .rax, n + 1)] m m' ∧ (reg m' .rdx).toNat = n + 1 ∧
       m'.dmem.get? (reg m' .rax + BitVec.ofNat 64 n) = some 0 ∧
       ∀ i < n, m'.dmem.get? (reg m' .rax + BitVec.ofNat 64 i) = m.dmem.get? (p + BitVec.ofNat 64 i))
+
+/-- `CStrFromVecSpecR` at one machine step. -/
+def CStrFromVecSpec [Host] (rt : Runtime) (S : Nat) : Prop := CStrFromVecSpecR (step1 Host.exe) rt S
 
 /-! ## `RawVecInner::finish_grow` of `alloc` -/
 
@@ -102,8 +117,8 @@ def growBytesLabel : Label := "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawV
 /-- **`finish_grow(out, cap, p, new)`** (RDI, RSI, RDX, RCX) for `0 < new` bytes: the word at `out` is `1`, a
 failure, after which its callers stop, or `0`, and then the word at `out + 8` is a block of `new` bytes that holds the
 first bytes of the old one. -/
-def GrowBytesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! growBytesLabel)
+def GrowBytesSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStopR tr (Kraken.label! growBytesLabel)
     (fun m ↦ CallOk rt S σ (bufBlk (reg m .rdx) (reg m .rsi).toNat) m ∧ OutOk σ S m (reg m .rdi) 24 ∧
       OffBlks (bufBlk (reg m .rdx) (reg m .rsi).toNat) (reg m .rdi) 24 ∧
       (reg m .rsi).toNat ≤ (reg m .rcx).toNat ∧ 0 < (reg m .rcx).toNat)
@@ -114,6 +129,9 @@ def GrowBytesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         ∀ i < (reg m .rsi).toNat,
           m'.dmem.get? (q + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)))
 
+/-- `GrowBytesSpecR` at one machine step. -/
+def GrowBytesSpec [Host] (rt : Runtime) (S : Nat) : Prop := GrowBytesSpecR (step1 Host.exe) rt S
+
 /-! ## `Thread::new` -/
 
 /-- `std::thread::Thread::new`. -/
@@ -122,17 +140,32 @@ def threadNewLabel : Label := "_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6
 /-- The constant `Thread::new` loads with `vmovdqa`. -/
 def tnConst [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LCPI1071_0").toBitVec
 
+/-- What `ThreadNewSpec` asks of the entry. -/
+abbrev ThreadNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
+    (m : MachineData) : Prop :=
+  CallOk rt S σ [(p, cap)] m ∧ CallerBytes σ S m (reg m .rsi) 24 ∧ OffBlks [(p, cap)] (reg m .rsi) 24 ∧
+    VecAt m.dmem (reg m .rsi) p cap n ∧ Mapped m.dmem tnConst 16 ∧ NoWrap tnConst 16 ∧ tnConst.toNat % 16 = 0
+
+/-- The new `Thread` at RAX, its name of `n` bytes at `q`. -/
+abbrev ThreadNewRes (n : Nat) (q : BitVec 64) (m' : MachineData) : Prop :=
+  (reg m' .rax).toNat % 8 = 0 ∧ WordAt m'.dmem (reg m' .rax) 8 1 ∧ WordAt m'.dmem (reg m' .rax + 8#64) 8 1 ∧
+    WordAt m'.dmem (reg m' .rax + 24#64) 8 q.toNat ∧ WordAt m'.dmem (reg m' .rax + 32#64) 8 (n + 1) ∧ q ≠ 0 ∧
+    WordAt m'.dmem (reg m' .rax + 40#64) 4 0
+
+/-- What `ThreadNewSpec` says of the return. -/
+abbrev ThreadNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
+    (m m' : MachineData) : Prop :=
+  ∃ σ' q, Eff rt S σ σ' NoG [(p, cap)] [(reg m' .rax, 48), (q, n + 1)] m m' ∧ ThreadNewRes n q m'
+
 /-- **`Thread::new(id, name)`** (RDI, RSI) for a name of `n` bytes at `p`, a `String` of capacity `cap`: RAX is a new
 `Thread`, a block of 48 bytes at a multiple of 8, its two counts `1` and its parker's word `0`. Its words at `24` and
 `32` are the name as a C string, a new block of `n + 1` bytes at `q`. A zero byte in the name is a stop. -/
-def ThreadNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p cap n, SpecOrStop (Kraken.label! threadNewLabel)
-    (fun m ↦ CallOk rt S σ [(p, cap)] m ∧ CallerBytes σ S m (reg m .rsi) 24 ∧ OffBlks [(p, cap)] (reg m .rsi) 24 ∧
-      VecAt m.dmem (reg m .rsi) p cap n ∧ Mapped m.dmem tnConst 16 ∧ NoWrap tnConst 16 ∧ tnConst.toNat % 16 = 0)
-    (fun m m' ↦ ∃ σ' q, Eff rt S σ σ' NoG [(p, cap)] [(reg m' .rax, 48), (q, n + 1)] m m' ∧
-      (reg m' .rax).toNat % 8 = 0 ∧ WordAt m'.dmem (reg m' .rax) 8 1 ∧ WordAt m'.dmem (reg m' .rax + 8#64) 8 1 ∧
-      WordAt m'.dmem (reg m' .rax + 24#64) 8 q.toNat ∧ WordAt m'.dmem (reg m' .rax + 32#64) 8 (n + 1) ∧ q ≠ 0 ∧
-      WordAt m'.dmem (reg m' .rax + 40#64) 4 0)
+def ThreadNewSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ p cap n, SpecOrStopR tr (Kraken.label! threadNewLabel) (ThreadNewPre rt S σ p cap n)
+    (ThreadNewPost rt S σ p cap n)
+
+/-- `ThreadNewSpecR` at one machine step. -/
+def ThreadNewSpec [Host] (rt : Runtime) (S : Nat) : Prop := ThreadNewSpecR (step1 Host.exe) rt S
 
 end
 

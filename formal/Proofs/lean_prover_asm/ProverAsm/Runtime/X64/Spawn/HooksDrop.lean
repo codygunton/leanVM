@@ -39,7 +39,8 @@ sym_walk wEntry := run code jumpTargets [] 0 entryS
 public section
 
 /-- **`SpawnHooks::drop` meets its contract**, with 56 bytes of stack. -/
-theorem hooks_drop_spec [Host] {rt : Runtime} {S k : Nat} (hp : Placed code k) (hS : 56 ≤ S) : HooksDropSpec rt S := by
+theorem hooks_drop_spec [Host] {rt : Runtime} {S k : Nat} {tr : Steps} [Takes rt tr] (hp : NativeRustcX64.Placed code k)
+    (hS : 56 ≤ S) : HooksDropSpecR tr rt S := by
   rintro σ0 m0 ⟨h1, h2, h3⟩
   rw [show Kraken.label! hooksDropLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have h : Fn rt S 56 σ0 [] [(reg m0 .rdi, 8)] [] m0 :=

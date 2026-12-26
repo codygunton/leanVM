@@ -377,8 +377,34 @@ variable [Host] {rt : Runtime} {S F : Nat} {σ0 σ : RtState} {take ws rs wins L
   {vars : Nat → BitVec 64} {ret : BitVec 64} {code : List Directive} {k i : Nat} {jt : List (Nat × Nat)}
   {cuts : List Nat} {C : SState} {lv : List Leaf}
 
+/-- **No region of a walk of the body holds a byte of the runtime's.** -/
+theorem Fn.regions_off (h : Fn rt S F σ0 take ws rs m0) {m : MachineData}
+    (hB : Body rt σ0 take (Wr S ws m0) R m0 σ L m) (hw : Wins L wins) :
+    ∀ r ∈ (env F ws wins rs m0 vars ret m).regions, ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) := by
+  intro r hr i hi ho
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact h.scr_zone (h.frm_scr hi) (hB.own _ ho)
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (h.ws_byte ⟨r, hr, inRange_at (h.ws r hr).1.1.2.1 hi⟩).2.1 (hB.own _ ho)
+      · exact (hB.blk_byte ((hw.1 r hr).2.2 i hi)).2 ho
+  · exact (h.rs_byte hr hi).1 (hB.own _ ho)
+
+/-- `walk_run` under `tr`, the walk's regions off the runtime's memory. -/
+theorem walk_runO {tr : Steps} [Takes rt tr] {d : DataMem} (hi : rt.Inv σ d) {S : SState}
+    (hp : NativeRustcX64.Placed code k)
+    (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
+    (ho : ∀ r ∈ env.regions, ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) (lim : List (Nat × Nat × Nat))
+    (hlim : ∀ lf ∈ lv, writesWithin lf.S lim = true) {R : MachineState → Prop}
+    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds env k st' → Kept env.mem0 st'.data.dmem →
+      SameOutside env.mem0 st'.data.dmem (InLim env lim) → Eventually tr R st') : Eventually tr R st :=
+  walk_casesO hi hp hw hwf hret ho hpc hm fun lf hlf st' h ↦
+    cont lf hlf st' h (h.1.kept_ro hwf) (h.1.sameOutside_within hwf (hlim lf hlf))
+
 /-- **A walk from a state of the body**: at each leaf a state of the body, its writes in the ranges `lim`. -/
-theorem Fn.step (h : Fn rt S F σ0 take ws rs m0) (hp : Placed code k) {st : MachineState}
+theorem Fn.step {tr : Steps} [Takes rt tr] (h : Fn rt S F σ0 take ws rs m0) (hp : NativeRustcX64.Placed code k)
+    {st : MachineState}
     (hB : Body rt σ0 take (Wr S ws m0) R m0 σ L st.data) (hw : Wins L wins) (hrun : run code jt cuts i C = some lv)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (env F ws wins rs m0 vars ret st.data) k) lv)
     (hpc : st.pc = Host.addrOf (k + i))
@@ -388,24 +414,30 @@ theorem Fn.step (h : Fn rt S F σ0 take ws rs m0) (hp : Placed code k) {st : Mac
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (env F ws wins rs m0 vars ret st.data) k st' →
       Body rt σ0 take (Wr S ws m0) R m0 σ L st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (env F ws wins rs m0 vars ret st.data) lim) →
-      Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
-  walk_run hp hrun (env_wf h hB hw) (fun _ hlf ↦ mem_of_allOf hret hlf) hpc hm lim
+      Eventually tr Q st') lv) : Eventually tr Q st :=
+  walk_runO hB.at_.1 hp hrun (env_wf h hB hw) (fun _ hlf ↦ mem_of_allOf hret hlf) (h.regions_off hB hw) hpc hm lim
     (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf)
     fun _ hlf st' hh hk hs ↦ mem_of_allOf cont hlf st' hh
       (hB.write h.wrOk hk hs fun _ hp ↦ lim_wr h hw hl hp) hs
 
 /-- A callee that may stop. -/
-theorem call_orStop {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {st : MachineState}
-    (h : SpecOrStop entry P Q) (hpc : st.pc = entry) (hp : P st.data) : Eventually (step1 Host.exe) (fun st' ↦
+theorem call_orStopR {tr : Steps} {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    {st : MachineState} (h : SpecOrStopR tr entry P Q) (hpc : st.pc = entry) (hp : P st.data) : Eventually tr (fun st' ↦
       (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ Q st.data st'.data) ∨ AtStop st') st := by
   obtain ⟨d, pc⟩ := st
   have hpc : pc = entry := hpc
   subst hpc
   exact h d hp
 
+/-- `call_orStopR` at one machine step. -/
+theorem call_orStop {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {st : MachineState}
+    (h : SpecOrStop entry P Q) (hpc : st.pc = entry) (hp : P st.data) : Eventually (step1 Host.exe) (fun st' ↦
+      (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ Q st.data st'.data) ∨ AtStop st') st :=
+  call_orStopR h hpc hp
+
 /-- A stop entry. -/
-theorem stop_done {Q : MachineState → Prop} {st : MachineState} {l : Label} (hl : l ∈ stopEntries)
-    (h : st.pc = Kraken.label! l) : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AtStop st) st :=
+theorem stop_done {tr : Steps} {Q : MachineState → Prop} {st : MachineState} {l : Label} (hl : l ∈ stopEntries)
+    (h : st.pc = Kraken.label! l) : Eventually tr (fun st ↦ Q st ∨ AtStop st) st :=
   .done _ (.inr ⟨l, hl, h⟩)
 
 end
@@ -572,7 +604,8 @@ theorem _root_.ProverAsm.Runtime.Topo.Eff.of_noEffect (h : RtPre rt S' σ m1) (h
   have hin : ∀ p, scratch m1 S' p → scratchRet m1 S' p := fun _ ↦ scratch_ret h.1
   refine ⟨⟨hv, rt.inv_frame σ _ _ h.2.1 fun p hp ↦ hs p fun h' ↦ h.2.2.2.1 p (hin p h') hp,
     LiveApart.of_kept h.2.2.1 hv.2, fun p hp ↦ hs p fun h' ↦ hp (.inr (.inl h')), fun p hp ↦ .inl hp,
-    GotSlots.of_sameOutside h.2.2.2.2.1 hs fun l hl i hi h' ↦ h.2.2.2.2.2 l hl i hi (hin _ h')⟩,
+    GotSlots.of_sameOutside h.2.2.2.2.1 hs fun l hl i hi h' ↦ h.2.2.2.2.2 l hl i hi (hin _ h'),
+    rfl, rfl⟩,
     fun p hp ↦ .inl hp, fun R hR ↦ ⟨[], hR⟩, fun b hb ↦ (nomatch hb),
     HoleKept.of_sameOutside hs fun p hp ↦ stackOk_mapped h.1 (hin p hp), hd⟩
 
@@ -591,7 +624,8 @@ theorem _root_.ProverAsm.Runtime.Topo.Eff.of_memcpy (h : RtPre rt S' σ m1) (hp 
     LiveApart.of_kept h.2.2.1 hv.2, fun p hp ↦ hs p fun h' ↦ hp (h'.elim (fun h' ↦ .inr (.inl h'))
       fun h' ↦ .inr (.inr (.inl (.inl h')))), fun p hp ↦ .inl hp,
     GotSlots.of_sameOutside h.2.2.2.2.1 hs fun l hl i hi h' ↦ h'.elim
-      (fun h' ↦ h.2.2.2.2.2 l hl i hi (hin _ h')) fun h' ↦ hg l hl i hi h'⟩,
+      (fun h' ↦ h.2.2.2.2.2 l hl i hi (hin _ h')) fun h' ↦ hg l hl i hi h',
+    rfl, rfl⟩,
     fun p hp ↦ .inl hp, fun R hR ↦ ⟨[], hR⟩, fun b hb ↦ (nomatch hb),
     HoleKept.of_sameOutside hs fun p hp ↦ hp.elim (fun hp ↦ stackOk_mapped h.1 (hin p hp)) fun hp ↦ (hdst p hp).1, hd⟩
 

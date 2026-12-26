@@ -207,7 +207,8 @@ variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {p : BitVec 64}
   {m0 : MachineData}
 
 /-- **The return** from a leaf of a walk: the block `q` in RAX, the length in RDX, the caller's registers popped. -/
-theorem ret_leaf (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S) (hR : σ0.live.Perm (bufBlk p cap ++ R))
+theorem ret_leaf {tr : Steps} [Takes rt tr]
+    (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S) (hR : σ0.live.Perm (bufBlk p cap ++ R))
     {wins rs : List Blk} {vars : Nat → BitVec 64} {ret : BitVec 64} {m : MachineData} {st : MachineState} {Sy : SState}
     (hM : Mid rt S σ0 p cap R m0 σ L m) (hm : Match (env 64 [] wins rs m0 vars ret m) Sy st.data) {q : BitVec 64}
     (hB : Body rt σ0 (bufBlk p cap) (Wr S [] m0) R m0 σ L st.data) (hL : L.Perm [(q, n + 1)])
@@ -218,7 +219,7 @@ theorem ret_leaf (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S) (hR : σ0.live
     (h7 : Sy.reg .r13 = some (.reg .r13)) (hq : reg st.data .rax = q) (hn : (reg st.data .rdx).toNat = n + 1)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 n) = some 0)
     (ht : ∀ i < n, st.data.dmem.get? (q + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap n m0) st := by
+    Eventually tr (Goal rt S σ0 p cap n m0) st := by
   have ld : ∀ q ∈ saves m0, (Sym.load 0 q.1 8).eval (env 64 [] wins rs m0 vars ret m) = q.2 := fun q hq ↦
     load_frm rfl (hM.saved q hq)
   refine .done _ (.inl ⟨ret_pc rfl (hM.saved (64, (retOf m0).toBitVec) (by simp [saves])) hpc,
@@ -284,13 +285,14 @@ theorem zero_written {q : BitVec 64} {rs : List Blk} {vars : Nat → BitVec 64} 
     fun _ ↦ by simp [Sym.eval, byteOf]] using this
 
 /-- **From `realloc`'s return.** -/
-theorem back22 (hp : Placed code k) (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S)
+theorem back22 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S)
     (hR : σ0.live.Perm (bufBlk p cap ++ R)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 22))
     (hM : Mid rt S σ0 p cap R m0 σ [if reg st.data .rax = 0 then (p, cap) else (reg st.data .rax, n + 1)] st.data)
     (hbx : (reg st.data .rbx).toNat = n + 1)
     (hc : reg st.data .rax ≠ 0 → st.data.dmem.get? (reg st.data .rax + BitVec.ofNat 64 n) = some 0 ∧
       ∀ i < n, st.data.dmem.get? (reg st.data .rax + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap n m0) st := by
+    Eventually tr (Goal rt S σ0 p cap n m0) st := by
   have hf := he.fn0 hS
   have hm0 : Match (env 64 [] [] [] m0 (fun _ ↦ 0) (Host.addrOf (k + 27)).toBitVec st.data) backS st.data :=
     cut_match (sizes := [72]) (regs := [(.rsp, .ptr 0 8), (.rbp, .ptr 0 56)]) (labs := []) (bounds := [])
@@ -320,12 +322,13 @@ where
     simpa only [SBool.eval, Bool.not_eq_true'] using h
 
 /-- **A byte to spare.** -/
-theorem back11 (hp : Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 p cap n m0) (hS : 64 + S0 ≤ S)
+theorem back11 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 p cap n m0) (hS : 64 + S0 ≤ S)
     (hR : σ0.live.Perm (bufBlk p cap ++ R)) (hlt : n < cap) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 11))
     (hM : Mid rt S σ0 p cap R m0 σ0 (bufBlk p cap) st.data) (hdi : reg st.data .rdi = reg m0 .rdi)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 cap) (h15 : reg st.data .r15 = BitVec.ofNat 64 n)
     (ht : ∀ i < cap, st.data.dmem.get? (p + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap n m0) st := by
+    Eventually tr (Goal rt S σ0 p cap n m0) st := by
   have hS' : 64 ≤ S := by omega
   have h0 : cap ≠ 0 := by omega
   obtain ⟨-, h63⟩ := he.num
@@ -395,7 +398,7 @@ theorem back11 (hp : Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S �
     have hpm : (bufBlk p cap).Perm ([(p, cap)] ++ []) := .of_eq (blk_pos h0)
     have hok := hf.callOk hB hrsp hS (by decide) hd (tk := bufBlk p cap) (L' := []) (.of_eq (List.append_nil _).symm)
     have hcb := hB.blk hf.pre hf.take_off hrsp hS hL
-    refine Eventually.bind (Spec.apply (hre σ0 cap) hpc'.1 (by
+    refine Eventually.bindR (lib_apply rt (hre σ0 cap) hpc'.1 (by
       refine ⟨hok.1.1, ?_, ?_, ?_, ?_, by rw [hrsi]; omega, hd⟩ <;> rw [hrdi]
       · exact hl
       · exact hcb.1
@@ -430,14 +433,15 @@ theorem back11 (hp : Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S �
       exact ht i (by omega)
 
 /-- **From `finish_grow`'s return**, grown. -/
-theorem back41 (hp : Placed code k) (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S)
+theorem back41 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S)
     (hR : σ0.live.Perm (bufBlk p cap ++ R)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 41)) {q : BitVec 64}
     (hM : Mid rt S σ0 p cap R m0 σ [(q, n + 1)] st.data) (hbx : (reg st.data .rbx).toNat = n + 1)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 n)
     (h8 : WordAt st.data.dmem (frm 64 m0 + BitVec.ofNat 64 8) 8 0)
     (h16 : WordAt st.data.dmem (frm 64 m0 + BitVec.ofNat 64 16) 8 q.toNat)
     (ht : ∀ i < n, st.data.dmem.get? (q + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap n m0) st := by
+    Eventually tr (Goal rt S σ0 p cap n m0) st := by
   have hf := he.fn0 hS
   have hL : (q, n + 1) ∈ [(q, n + 1)] := List.mem_singleton_self _
   have hnw := (hM.body.at_.2.1.2.2 _ (hM.body.mem_live hL)).2.1
@@ -460,12 +464,14 @@ theorem back41 (hp : Placed code k) (he : Entry rt S σ0 p cap n m0) (hS : 64 �
   exact ht i hi
 
 /-- **No byte to spare.** -/
-theorem back33 (hp : Placed code k) (hgr : GrowBytesSpec rt S0) (he : Entry rt S σ0 p cap n m0) (hS : 64 + S0 ≤ S)
+theorem back33 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hgr : GrowBytesSpecR tr rt S0) (he : Entry rt S σ0 p cap n m0)
+    (hS : 64 + S0 ≤ S)
     (hR : σ0.live.Perm (bufBlk p cap ++ R)) (hc : cap = n) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 33))
     (hM : Mid rt S σ0 p cap R m0 σ0 (bufBlk p cap) st.data) (hdi : reg st.data .rdi = reg m0 .rdi)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 cap) (h15 : reg st.data .r15 = BitVec.ofNat 64 n)
     (ht : ∀ i < cap, st.data.dmem.get? (p + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap n m0) st := by
+    Eventually tr (Goal rt S σ0 p cap n m0) st := by
   have hS' : 64 ≤ S := by omega
   obtain ⟨-, h63⟩ := he.num
   have hf := he.fn hS' [] (fun _ h ↦ nomatch h)
@@ -499,7 +505,7 @@ theorem back33 (hp : Placed code k) (hgr : GrowBytesSpec rt S0) (he : Entry rt S
   have hsv := saved_step (lim := [(0, 0, 8)]) hf hM.body wins_nil ⟨⟨_, rfl, rfl⟩, trivial⟩ hs rfl hM.saved
   have hok := hf.callOk hB hrsp hS (by decide) hd (tk := bufBlk p cap) (L' := []) (.of_eq (List.append_nil _).symm)
   obtain ⟨ho1, ho2⟩ := hf.frm_out hB hrsp hS (o := 8) (n := 24) (by decide) (by decide)
-  refine Eventually.bind (call_orStop (hgr σ0) hpc'.1 (by
+  refine Eventually.bindR (call_orStopR (hgr σ0) hpc'.1 (by
     rw [hrdi, hrsi, hrdx, hrcx]
     exact ⟨hok, ho1, ho2, by omega, by omega⟩)) fun st2 h ↦ ?_
   rcases h with ⟨h1, h2, h3⟩ | h
@@ -514,11 +520,20 @@ theorem back33 (hp : Placed code k) (hgr : GrowBytesSpec rt S0) (he : Entry rt S
         (aliases := []) (known := [⟨0, 8, 8, .lit 1⟩]) (ro := []) rfl ⟨rfl, trivial⟩
         ⟨(h2.trans (by rw [hrsp])).trans (ptr_frm 8).symm, (hsv2.1 .rbp rfl).trans (hm.regs .rbp (.ptr 0 56) rfl),
           trivial⟩ trivial trivial trivial ⟨⟨_, 1#64, rfl, rfl, hw1⟩, trivial⟩
-    refine walk_run hp w41f (env_wf_frm hf hk2) (fun lf hlf ↦ ?_) (h1.trans hpc'.2) hm2 [(0, 0, 8)] (fun lf hlf ↦ ?_)
-      fun lf hlf st3 hh _ _ ↦ ?_ <;> rw [List.mem_singleton] at hlf <;> subst hlf
-    · exact rfl
-    · decide +kernel
-    · exact stop_done (l := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (by simp [stopEntries]) hh.2.2.1
+    refine walk_runO hf.pre.2.1 hp w41f (env_wf_frm hf hk2) (fun lf hlf ↦ ?_) (fun r hr i hi ho ↦ ?_)
+      (h1.trans hpc'.2) hm2 [(0, 0, 8)] (fun lf hlf ↦ ?_)
+      fun lf hlf st3 hh _ _ ↦ ?_
+    · rw [List.mem_singleton] at hlf
+      subst hlf
+      exact rfl
+    · obtain rfl := List.mem_singleton.mp hr
+      exact hf.scr_zone (hf.frm_scr hi) (.inl ho)
+    · rw [List.mem_singleton] at hlf
+      subst hlf
+      decide +kernel
+    · rw [List.mem_singleton] at hlf
+      subst hlf
+      exact stop_done (l := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (by simp [stopEntries]) hh.2.2.1
   · -- It grew the block.
     have hG : ∀ x, InRange (frm 64 m0 + BitVec.ofNat 64 8) 24 x → Wr S [] m0 x ∨ InBlks (bufBlk p cap) x :=
       fun x hx ↦ .inl (hf.frm_wr (by decide) hx)
@@ -548,8 +563,9 @@ theorem back33 (hp : Placed code k) (hgr : GrowBytesSpec rt S0) (he : Entry rt S
       exact ht i (by omega)
 
 /-- **`CString::_from_vec_unchecked` meets its contract**, with 64 bytes of stack besides its callees' `S0`. -/
-theorem cstr_from_vec_spec (hp : Placed code k) (hre : ReallocSpec rt S0) (hgr : GrowBytesSpec rt S0)
-    (hS : 64 + S0 ≤ S) : CStrFromVecSpec rt S := by
+theorem cstr_from_vec_spec {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (hgr : GrowBytesSpecR tr rt S0)
+    (hS : 64 + S0 ≤ S) : CStrFromVecSpecR tr rt S := by
   rintro σ0 p cap n m0 ⟨h1, h2, h3, h4⟩
   rw [show Kraken.label! cstrFromVecLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have he : Entry rt S σ0 p cap n m0 := ⟨h1, h2, h3, h4⟩

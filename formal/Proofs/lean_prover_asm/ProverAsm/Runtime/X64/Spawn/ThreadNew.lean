@@ -147,13 +147,14 @@ section
 variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {take R L : List Blk} {m0 : MachineData}
 
 /-- **From `malloc`'s return**, the C string at `q` in R14, its length in R15. -/
-theorem back90 (hp : Placed code k) (hf : Fn rt S 80 σ0 take [] [] m0) (hR : σ0.live.Perm (take ++ R)) {n : Nat}
+theorem back90 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hf : Fn rt S 80 σ0 take [] [] m0) (hR : σ0.live.Perm (take ++ R)) {n : Nat}
     {q : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 90))
     (hM : Mid rt S σ0 take R m0 σ ((if reg st.data .rax = 0 then [] else [(reg st.data .rax, 48)]) ++ [(q, n + 1)])
       st.data)
     (hal : reg st.data .rax ≠ 0 → (reg st.data .rax).toNat % 8 = 0) (h14 : reg st.data .r14 = q)
     (h15 : (reg st.data .r15).toNat = n + 1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 take n m0) st := by
+    Eventually tr (Goal rt S σ0 take n m0) st := by
   by_cases h0 : reg st.data .rax = 0
   · -- It failed.
     refine hf.step (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + 122)).toBitVec) hp hM.body wins_nil w90n
@@ -221,10 +222,11 @@ theorem back90 (hp : Placed code k) (hf : Fn rt S 80 σ0 take [] [] m0) (hR : σ
   · exact wd 40 4 0 (by decide) (by decide) (by decide) (by decide +kernel)
 
 /-- **From `CString::_from_vec_unchecked`'s return**, the C string at `q` in RAX, its length in RDX. -/
-theorem back85 (hp : Placed code k) (hmal : MallocSpec rt S0) (hf : Fn rt S 80 σ0 take [] [] m0) (hS : 80 + S0 ≤ S)
+theorem back85 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hf : Fn rt S 80 σ0 take [] [] m0) (hS : 80 + S0 ≤ S)
     (hR : σ0.live.Perm (take ++ R)) {n : Nat} {q : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 85))
     (hM : Mid rt S σ0 take R m0 σ [(q, n + 1)] st.data) (hax : reg st.data .rax = q)
-    (hdx : (reg st.data .rdx).toNat = n + 1) : Eventually (step1 Host.exe) (Goal rt S σ0 take n m0) st := by
+    (hdx : (reg st.data .rdx).toNat = n + 1) : Eventually tr (Goal rt S σ0 take n m0) st := by
   obtain ⟨g1, g2, g3⟩ := got_slot hf.ok (l := "malloc") (by simp [runtimeSyms])
   have hfr : Fn rt S 80 σ0 take [] [(gotAddr "malloc", 8)] m0 :=
     { hf with
@@ -253,7 +255,7 @@ theorem back85 (hp : Placed code k) (hmal : MallocSpec rt S0) (hf : Fn rt S 80 �
   have hd := hm.df.trans hM.df
   have hok := hfr.callOk hB hrsp hS (by decide) hd (tk := []) (L' := [(q, n + 1)]) (List.Perm.refl _)
   have hsv := saved_step hfr hM.body wins_nil hlim hs rfl hM.saved
-  refine Eventually.bind (Spec.apply (hmal σ) hpc'.1 ⟨hok.1.1, by rw [hrdi]; decide, hd⟩)
+  refine Eventually.bindR (lib_apply rt (hmal σ) hpc'.1 ⟨hok.1.1, by rw [hrdi]; decide, hd⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
   rw [hrdi] at ha
   have hal : reg st2.data .rax ≠ 0 → (reg st2.data .rax).toNat % 8 = 0 := fun h0 ↦
@@ -272,12 +274,13 @@ theorem back85 (hp : Placed code k) (hmal : MallocSpec rt S0) (hf : Fn rt S 80 �
     exact hfr.call_frm hB e hrsp hS (L' := [(_, _)]) (List.Perm.refl _) (by omega) (fun _ _ h ↦ h) (hsv q hq)
 
 /-- **After the search**: a stop, or the C string. -/
-theorem back79 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : MallocSpec rt S0)
+theorem back79 {tr : Steps} [Takes rt tr]
+    (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpecR tr rt S0) (hmal : MallocSpec rt S0)
     (hf : Fn rt S 80 σ0 take [] [] m0) (hS : 80 + S0 ≤ S) (hR : σ0.live.Perm (take ++ R)) {p : BitVec 64} {cap n : Nat}
     (ht : take = bufBlk p cap) (hn : n ≤ cap) (h64 : cap < 2 ^ 64) {st : MachineState} (hd : Done k st)
     (hM : Mid rt S σ0 take R m0 σ take st.data) (hax : reg st.data .rax = BitVec.ofNat 64 cap)
     (hdx : reg st.data .rdx = p) (hcx : reg st.data .rcx = BitVec.ofNat 64 n) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 take n m0) st := by
+    Eventually tr (Goal rt S σ0 take n m0) st := by
   rcases hd with hpc | hpc
   rotate_left
   · -- A zero byte.
@@ -306,7 +309,7 @@ theorem back79 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : Malloc
   rw [hax, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64] at w1
   rw [hdx] at w2
   rw [hcx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at w3
-  refine Eventually.bind (call_orStop (hcs σ p cap n) hpc'.1 (by
+  refine Eventually.bindR (call_orStopR (hcs σ p cap n) hpc'.1 (by
     rw [hrdi, ← ht]
     refine ⟨hok, ho1.1, ho2, w1, ?_, ?_, hn⟩
     · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
@@ -329,8 +332,10 @@ theorem back79 (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : Malloc
     exact hf.call_frm hB e hrsp hS (L' := []) hL0 (by omega) (fun _ _ h ↦ h) (hsv q hq)
 
 /-- **`Thread::new` meets its contract**, with 80 bytes of stack besides its callees' `S0`. -/
-theorem thread_new_spec (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : MallocSpec rt S0)
-    (hS : 80 + S0 ≤ S) : ThreadNewSpec rt S := by
+theorem thread_new_specR {tr : Steps} [Takes rt tr]
+    (hrd : TakesRd rt tr tnConst 16) (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpecR tr rt S0)
+    (hmal : MallocSpec rt S0)
+    (hS : 80 + S0 ≤ S) : ThreadNewSpecR tr rt S := by
   rintro σ0 p cap n m0 ⟨h1, h2, h3, ⟨v1, v2, v3, hn⟩, h5, h6, h7⟩
   rw [show Kraken.label! threadNewLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   obtain ⟨R, hR⟩ := h1.2.1
@@ -381,17 +386,25 @@ theorem thread_new_spec (hp : Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal
   have hdx : reg st'.data .rdx = p := hm.regs .rdx (.var 1) rfl
   have hcx : reg st'.data .rcx = BitVec.ofNat 64 n := hm.regs .rcx (.var 2) rfl
   have hax : reg st'.data .rax = BitVec.ofNat 64 cap := hm.regs .rax (.var 0) rfl
-  have hc : Ctx p.toNat n st'.data :=
+  have hc : Ctx (fun q ↦ ¬ σ0.own q ∨ InRange tnConst 16 q) p.toNat n st'.data :=
     { hb := by rw [hdx], hn := by rw [hcx, e2], al := h7
       cs := ⟨fun i hi ↦ hB.kept _ (h5 i hi), h6⟩
       rd := by
         rw [hdx]
         refine ⟨fun i hi ↦ hB.kept _ (hmp i (by omega)), ?_⟩
         unfold NoWrap at hnw ⊢
-        omega }
-  refine Eventually.bind (scan hp hc hpc') fun st2 ⟨hk, hd⟩ ↦ ?_
+        omega
+      no := fun i hi ↦ .inl (by rw [hdx]; exact h1.1.1.2.2.1.1 _ hlive i (Nat.lt_of_lt_of_le hi hn))
+      co := fun i hi ↦ .inr (inRange_at h6 hi) }
+  refine Eventually.bindR (scan (fun s P h ↦ hrd σ0 m0.dmem h1.1.1.2.1 s P
+    (Kraken.Effects.AllAcc.mono (fun _ h ↦ h) (fun _ h ↦ h.elim) h)) hp hc hpc') fun st2 ⟨hk, hd⟩ ↦ ?_
   exact back79 hp hcs hmal hf0 hS hR (p := p) (n := n) (ite_eq_right (by omega)).symm hn (by omega) hd (hM.kp hk)
     ((hk.regs .rax rfl).trans hax) ((hk.regs .rdx rfl).trans hdx) ((hk.regs .rcx rfl).trans hcx)
+
+/-- **`Thread::new` meets its contract.** -/
+theorem thread_new_spec (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : MallocSpec rt S0)
+    (hS : 80 + S0 ≤ S) : ThreadNewSpec rt S :=
+  thread_new_specR (tr := step1 Host.exe) (fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h) hp hcs hmal hS
 
 #guard_axioms thread_new_spec
 
