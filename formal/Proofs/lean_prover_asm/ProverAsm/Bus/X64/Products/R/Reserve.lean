@@ -604,9 +604,9 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         (st1.data.dmem.get? (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o)).isNone) := by
     intro i hi o _ ho
     have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
-      .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      .inr (.inr (.inr (.inr ⟨i, hi, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩)))
     obtain ⟨lines, hpr0, -⟩ := hpool
-    exact hWn _ (((hpr0.1.2.2.2.1 i hi).2.2.2 _ (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))).1)
+    exact hWn _ (((hpr0.1.2.2.2.1 i hi).2.2.2.1 _ (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))).1)
       (fun h => PoolFoot.not_stack hpre h hf) (fun hy => PoolFoot.not_regions hpre ⟨_, hps, hhdr _ hy⟩ hf)
       (fun hy => heap_not_pool hpre (hold _ hy).1 hf) (hk0 _ (poolFoot_mapped hpre.2.2.2.1 hf))
   have hcb21 : ∀ b, CallBlk T sc a g st2.data b → CallBlk T sc a g st1.data b :=
@@ -664,7 +664,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         · rw [hrdi] at hx
           exact PoolFoot.not_regions hpre ⟨_, hps, hhdr _ hx⟩ hf
         · exact heap_not_pool hpre (hold _ hx).1 hf)
-      fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hold _ ⟨b, hin, hq⟩).1
+      (fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hold _ ⟨b, hin, hq⟩).1) hrt2
   · -- the clones
     refine (hcl t).keepF hk2 hso2 (fun hne hl i hi => ?_) (fun hne hl => hkeep _ hl (hcbNot _ (.inl ⟨t, .inr (.inr
       ⟨hne, rfl⟩)⟩))) hla'.1

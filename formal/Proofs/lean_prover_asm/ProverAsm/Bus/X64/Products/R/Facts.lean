@@ -396,7 +396,7 @@ theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0
     {q : BitVec 64} (hx : InRegions (a.regions m0) q) (hf : PoolFoot T pool wp cell sc q) : False := by
   obtain ⟨r, hr, hxr⟩ := hx
   have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd =>
-    (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hd).2.2.2
+    (pre_shared hpre q hd).2.2.2
       ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
   rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
   · exact sh (.inl ⟨h2, .inl h⟩)
@@ -405,20 +405,7 @@ theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0
   · exact sh (.inr (.inr (.inl h)))
   · exact sh (.inr (.inr (.inr (.inr h))))
   · exact sh (.inr (.inr (.inr (.inl h))))
-  · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q
-      ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
-      ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)), hxr⟩
-
-omit [Host] in
-/-- **The pool ready now across writes** that keep data memory and miss `PoolReady`'s bytes. -/
-theorem PoolNow.keep [Kraken.Labels] {taken : List (BitVec 64 × Nat)} {σ : RtState} {d d' : DataMem}
-    (h : Products.PoolNow σ0 m0 σ T pool wp cell sc taken d) (hk : Kept d d') {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q) :
-    Products.PoolNow σ0 m0 σ T pool wp cell sc taken d' :=
-  let ⟨lines, hr, hl, ha⟩ := h
-  ⟨lines, PoolReady.keep hr hk hs hR (fun i hi h0 => (hr.1.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h)
-    (fun _ hb _ => hb) (fun q hq => (hr.1.2.1 hq.1).own q hq), hl,
-    fun h2 q hq => (hs q fun hx => hR q hx (.inr (.inl ⟨h2, hq⟩))).trans (ha h2 q hq)⟩
+  · exact h.not_regions hpre hi ⟨r, List.mem_append_left _ hr, hxr⟩
 
 omit [Host] in
 /-- A `Vec`'s bytes: in its block, if any. -/
@@ -930,20 +917,13 @@ theorem heap_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : 
   have hmap := poolFoot_mapped hpre.2.2.2.1 hf
   have unm : ¬(m0.dmem.get? x).isNone := fun h => by rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
   rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
-  · obtain ⟨-, hno, -, hnr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x hD
+  · obtain ⟨-, hno, -, hnr⟩ := pre_shared hpre x hD
     rcases hx with h | h | ⟨j, hj, h⟩
     · exact hno h
     · exact unm h
     · exact hnr ⟨lineBlock (sc.lines j), List.mem_append_left _ (List.mem_flatMap.mpr
         ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), h⟩
-  · have htls := hpre.2.2.2.1.1.2.2.2.1 i hi
-    rcases hx with h | h | ⟨j, hj, h⟩
-    · exact (htls.2.2.2 x hc).1 h
-    · exact unm h
-    · by_cases hij : i = j
-      · subst hij
-        exact (htls.2.2.2 x hc).2 h
-      · exact htls.2.2.1 j hj hij x (.inl hc) (.inr h)
+  · exact hc.not_heap hpre hi (.inl hx)
 
 /-- **A block of the call's** (`CallBlk`) of positive size **is live**: a tree's layers' `Vec`'s
 block, a layer's buffer (`LayerAt`), a clone's (`CloneOk`), a worker's current lines
@@ -1099,7 +1079,7 @@ theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
       obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxc
       exact hla.1 c0 (hWl c0 hc0) j hj ho
     · rcases hpb _ hr with ⟨c0, hc0, hxc⟩ | h | h
-      · exact hrt.2.1.2.1.2.1 c0 (hWl c0 hc0) l hl i hi hxc
+      · exact hrt.2.1.2.2.1 c0 (hWl c0 hc0) l hl i hi hxc
       · exact (pre_rt hpre).2.2.2.2.2 l hl i hi h
       · obtain ⟨r, hr, hxr⟩ := h.1
         exact (region_ok hpre hr).2 l hl i hi hxr
@@ -1113,12 +1093,12 @@ theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     exact hcb _ (.inl ⟨t, .inl rfl⟩) hlv _ (inRange_add_self hi')
       (hH _ hr ((hnew.2.2 _ hi').1.imp_right taken_freed))
   have hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
-    fun i hi o _ ho hr => hpool' _ hr (.inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho
-      (by decide))⟩))))
+    fun i hi o _ ho hr => hpool' _ hr (.inr (.inr (.inr (.inr ⟨i, hi, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho
+      (by decide)))⟩))))
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
     h.ones.keep fun j h1 h2 => hg j (.inr (.inr (.inr (.inr ⟨h1, h2⟩)))), hrest,
     h.proofApart.frame hgk hs hhdr hlay hcell, h.callApart.frame hgk hs hlay hcell, σ, hrt', hlive,
-    PoolNow.keep hpool hk hs hpool', fun t => ?_, hps σ hrt hx hpsAt, fun t => ?_,
+    hpool.write hk hs hpool' hrt'.2.1, fun t => ?_, hps σ hrt hx hpsAt, fun t => ?_,
     hX σ hrt (fun _ => CallBlk.frame hgk hs hlay hcell) hx⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     refine (hcl t).keepF hk hs (fun hne hl i hi hr => ?_) (fun _ h => h) hrt'.2.1.1.1

@@ -154,8 +154,8 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       obtain ⟨i, hi, rfl, -⟩ := clim_loc hAs hclim8 hx
       exact R.loc_scratch hpre hS hb hi)
     hown hXl (fun σr hrt _ => ?_) hg fun σr hrt hx1 st2 ⟨⟨σ', hpp⟩, hdf2⟩ => ?_
-  · refine ⟨callee_rtPreM hpre hSr hb.loc hr hk0 hrt, halign, fun i hi => ?_, ?_, fun i hi => ⟨?_, ?_⟩,
-      fun l hl i hi hin => ?_, hrdx0, hdf1⟩
+  · refine ⟨⟨callee_rtPreM hpre hSr hb.loc hr hk0 hrt, halign, fun i hi => ?_, ?_, fun i hi => ⟨?_, ?_⟩,
+      fun l hl i hi hin => ?_, hrdx0⟩, hdf1⟩
     · rw [hle]
       cases h : st1.data.dmem.get? (g 24 + BitVec.ofNat 64 (o + i))
       · exact absurd (.inr (.inr (by rw [h]; rfl))) (hap σr hrt i hi)
@@ -440,7 +440,7 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
           ((hnew.2.2 _ hi').1.imp_right taken_freed))
     fun i hi o _ ho hx => by
       have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
-        .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+        .inr (.inr (.inr (.inr ⟨i, hi, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩)))
       obtain ⟨lines, hpr, -⟩ := hpool
       rcases hR _ hx with hx | hx
       · exact foot_not_pool hpre hSr hl hd hrt hpr hf hx
@@ -465,7 +465,7 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
         fun h => R.heap_not_pool hpre (hmH _ h) hf)
       (fun _ _ ⟨q, hq, hm⟩ e => by
         subst e
-        exact poolMem_not_rtMem hpre hm (hmH q hq)),
+        exact poolMem_not_rtMem hpre hm (hmH q hq)) hrt',
     fun t => ?_, hps', fun t => ?_, hx'⟩
   · -- a block live at the entry the call may not take is not `mb`
     subst e
@@ -716,6 +716,8 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     (hown : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ r, 25 ≤ r → ∀ b n,
       (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
         ¬RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    (hwake : ∀ r ∈ A.born, ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬WakeW σ0 T sc m0 (b + BitVec.ofNat 64 i))
     (hXl : ∀ σr, X σr g st.data → X σr g st1.data)
     (hPc : ∀ σr L, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data →
       PoolMid Xo σ0 m0 σr T pool wp cell sc (freedB a) st1.data.dmem →
@@ -730,7 +732,8 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
           ¬InRange (lineBlock (L j)).1 (lineBlock (L j)).2 (b + BitVec.ofNat 64 i)) ∧
         ∃ σ' L', RtStep rt T sc.tbs sc.off σr L σ' L' st1.data st2.data ∧ Saved st1.data st2.data ∧
         SameOutside st1.data.dmem st2.data.dmem (fun x => scratch st1.data Sr x ∨
-          RtMem σr T L st1.data.dmem x ∨ InLim (A.envAt k g st.data) clim x) ∧
+          RtMem σr T L st1.data.dmem x ∨ LateW σr T wp sc (InLim (A.envAt k g st.data) clim) x) ∧
+        Woken T wp σr.thr st1.data.dmem st2.data.dmem ∧
         st2.data.df = false ∧
         Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
         (∀ q ∈ B.aliases.tail,
@@ -760,9 +763,10 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
   obtain ⟨hrt, -, hlo, hmid, -, -, -, hx1⟩ := id hσ
   obtain ⟨L, hts, hLi⟩ := hmid.lines
   refine pcallS hpre hS hAs hBs hA hm hpc (hspec σr L) (hPc σr L hrt hmid hts hLi hx1) hok hkeys hres hlim
-    (Rc := fun x => RtFoot σr Sr st1.data x ∨ ∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x)
+    (Rc := fun x => RtFoot σr Sr st1.data x ∨
+      ((∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x) ∨ WakeW σ0 T sc m0 x))
     fun st2 hq => ?_
-  obtain ⟨hne, hreg, σ', L', hs, hsv, hso2, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr L hrt hts hx1 st2 hq
+  obtain ⟨hne, hreg, σ', L', hs, hsv, hso2, hwk, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr L hrt hts hx1 st2 hq
   have hpost := RtStep.rtPost hs hsv hso2
   /- the old lines: memory a call may change -/
   have hE : ∀ x, (∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x) →
@@ -770,20 +774,28 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     RtMem.entry hrt hLi hk0 (.inr (.inr hx))
   have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
       ¬(RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∨
-        ∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 (b + BitVec.ofNat 64 i)) :=
+        ((∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 (b + BitVec.ofNat 64 i)) ∨
+          WakeW σ0 T sc m0 (b + BitVec.ofNat 64 i))) :=
     fun r b n hbr i hi h => by
-      rcases h with h | h
+      rcases h with h | h | h
       · exact BL.rt_apart hpre hS hSr hAs hAborn hAt hA hA.p.2.task hk1 hr hrt (hown σr hrt) r b n hbr i hi h
       · by_cases hr25 : r < 25
         · exact R.heap_apart hpre hS hAs hAborn hAt hA hA.p.2.task hr25 hbr hi (hE _ h)
         · obtain ⟨j, hj, hx⟩ := h
           exact hreg r (by omega) b n hbr i hi j hj hx
-  obtain ⟨hce, -⟩ := rt_callEffE (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
-    (List.Subset.refl _) hrt hpost hE (fun x h => h.elim .inr .inl)
+      · by_cases hbn : r ∈ A.born
+        · exact hwake r hbn b n hbr i hi h
+        · exact hA.outer r b n hbr hbn i hi (.inr (.inr (.inr (.inr h))))
+  obtain ⟨hce, -⟩ := rt_callEffO (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
+    (List.Subset.refl _) hrt hpost
+    (E := fun x => (∃ j < T, InRange (lineBlock (L j)).1 (lineBlock (L j)).2 x) ∨ WakeW σ0 T sc m0 x)
+    (fun x h => h.elim (fun h => rtMem_out (List.Subset.refl _) (hE x h)) fun h => .inl (.inr (.inr (.inr (.inr h)))))
+    (fun x h => h.elim (fun h => .inr (.inl h)) fun h => h.elim .inl
+      fun h => .inr (.inr (late_wake hpre hmid.threads h)))
     (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) (RtStep.liveStep hrt hLi hk0 hs) hap
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact PQM.dispatch hpre hSr hpw hq1 hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
-    hts hLi hne ⟨σ', L', hs, hsv, hso2, hX' (RtStep.entry hrt hLi hk0 hs).1⟩
+    hts hLi hne ⟨σ', L', hs, hsv, hso2, hX' (RtStep.entry hrt hLi hk0 hs).1⟩ hwk
     (fun x h hx => by
       rcases hclimP x h with h' | ⟨i, hi, -, rfl⟩
       · exact hx.elim
@@ -797,11 +809,13 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
       · exact (PoolFoot.not_stack hpre h' hf).elim
       · exact h')
     fun x h b hb hQ hin => by
-      rcases hclimP x h with h' | ⟨i, hi, -, rfl⟩
-      · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
-        subst e
-        exact hlo b hb j hj h'
-      · exact qrd_apart hpre hσ hq1.task hQ (.inr ⟨hmid.1, .inl (inRange_add_self hi)⟩) hin
+      rcases h with h | h
+      · rcases hclimP x h with h' | ⟨i, hi, -, rfl⟩
+        · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
+          subst e
+          exact hlo b hb j hj h'
+        · exact qrd_apart hpre hσ hq1.task hQ (.inr (BL.pool_free hpre hmid.1 (inRange_add_self hi))) hin
+      · exact qrd_apart hpre hσ hq1.task hQ (.inr (BL.wake_free hpre (late_wake hpre hmid.threads h))) hin
 end
 
 end

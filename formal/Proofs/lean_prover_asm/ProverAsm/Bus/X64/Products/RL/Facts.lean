@@ -165,10 +165,9 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
       have hap := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.2).2.2 r hr' _ (List.mem_singleton_self _)
       exact ProverAsm.Commit.X64.not_inRange_of_apart' hap (region_ok hpre hr').1 hreg.1.1 h hself
   · rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
-    · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hD).2.2.2
+    · exact (pre_shared hpre _ hD).2.2.2
         ⟨_, List.mem_append_right _ hin, hself⟩
-    · exact hsp _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hc⟩
-        ⟨_, List.mem_append_left _ (List.mem_append_left _ hin), hself⟩
+    · exact hc.not_regions hpre hi ⟨_, hin, hself⟩
 
 /-- **`PR` at `d'` from `PR` at `d`**: the ghosts `g'` keep `PR`'s (`PRG`), `Base` at `d'`; the
 runtime at `σ` with the entry's live blocks and the pool ready at `d'`, and `X'`. -/
@@ -198,13 +197,10 @@ theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Pro
         ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
     PR rt σ0 m0 T pool wp cell sc a X' g' d' := by
-  obtain ⟨σ, hrt, hlive, ⟨lines, hpr, hli⟩, hx⟩ := h.rt
+  obtain ⟨σ, hrt, hlive, hpool, hx⟩ := h.rt
   obtain ⟨hRo, hRg⟩ := hR σ hrt hx
   have hrt' := hrt.frame hs hk (fun x hx => (hRo x hx).1) hRg
-  exact h.at hb hg hrt' hlive ⟨lines, PoolReady.keep hpr hk hs (fun q hr hf => (hRo q hr).2 hf)
-    (fun i hi h0 => (hpr.1.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h) (fun _ hb _ => hb)
-    fun q hq => (hpr.1.2.1 hq.1).own q hq,
-    hli.1, fun h2 q hq => (hs q fun hr => (hRo q hr).2 (.inr (.inl ⟨h2, hq⟩))).trans (hli.2 h2 q hq)⟩
+  exact h.at hb hg hrt' hlive (hpool.write hk hs (fun q hr => (hRo q hr).2) hrt'.2.1)
     (hX σ hrt' hx)
 
 /-- **`PR` across a leaf that writes the stack, `IN_TASK`'s byte and live blocks** (`R`):
@@ -232,7 +228,7 @@ theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   · rcases hR σ hrt hx _ hr with hs | ht | ⟨⟨b, hb, hxb⟩, -⟩
     · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hs
     · exact tg l hl i hi ht
-    · exact hrt.2.1.2.1.2.1 b hb l hl i hi hxb
+    · exact hrt.2.1.2.2.1 b hb l hl i hi hxb
 
 /-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.fresh`. -/
 theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
@@ -338,7 +334,7 @@ theorem CellsKept.line {T : Nat} {sc : Scratches} {d d' : DataMem} (hc : CellsKe
 /-- Writes that miss `PoolReady`'s bytes keep the scratches' cells. -/
 theorem CellsKept.of_pool [Kraken.Labels] {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : ∀ x, PoolFoot T pool wp cell sc x → d'.get? x = d.get? x) : CellsKept T sc d d' :=
-  fun i hi x hx => h x (.inr (.inr (.inr (.inr ⟨i, hi, hx⟩))))
+  fun i hi x hx => h x (.inr (.inr (.inr (.inr ⟨i, hi, .inl hx⟩))))
 
 theorem CellsKept.trans {T : Nat} {sc : Scratches} {d d' d'' : DataMem} (h : CellsKept T sc d d')
     (h' : CellsKept T sc d' d'') : CellsKept T sc d d'' :=

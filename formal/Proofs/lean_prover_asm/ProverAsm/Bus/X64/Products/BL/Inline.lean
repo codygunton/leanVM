@@ -304,7 +304,7 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
       exact not_both hreg.1.1 hnwr hP hin hxr
   · intro hf
     have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) → False := fun hd =>
-      (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hd).2.2.2
+      (pre_shared hpre _ hd).2.2.2
         ⟨_, List.mem_append_right _ hmem, hin⟩
     rcases hf with ⟨h2, h⟩ | ⟨h2, h⟩ | (h | h | h) | h | ⟨i, hi, h⟩
     · exact sh (.inl ⟨h2, .inl h⟩)
@@ -313,9 +313,7 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     · exact sh (.inr (.inr (.inl h)))
     · exact sh (.inr (.inr (.inr (.inr h))))
     · exact sh (.inr (.inr (.inr (.inl h))))
-    · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _
-        ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
-        ⟨_, List.mem_append_left _ (List.mem_append_left _ hmem), hin⟩
+    · exact h.not_regions hpre hi ⟨_, hmem, hin⟩
 
 /-- **A heap byte is none of the `Leaves`'** (their 288 bytes, an argument's region apart from the
 blocks the call may free). -/
@@ -337,12 +335,12 @@ theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : Rt
     (hne : ∀ i < T, 0 < (L i).2 → b ≠ lineBlock (L i)) {p : BitVec 64} (hin : InRange b.1 b.2 p)
     (hp : RtMem σ0 T sc.lines m0.dmem p ∨ InRegions (freedB a) p) : OffRt σ T sc.tbs sc.off L p := by
   have hla := hrt.2.1.1
-  refine ⟨fun ho => ?_, fun l hl i hi h => hrt.2.1.2.1.2.1 b hb l hl i hi (by rw [inRange_one h]; exact hin),
+  refine ⟨fun ho => ?_, fun l hl i hi h => hrt.2.1.2.2.1 b hb l hl i hi (by rw [inRange_one h]; exact hin),
     fun i hi hs => ?_⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     exact hla.1 b hb j hj ho
   rcases hs with hc | hl
-  · exact R.heap_not_pool hpre hp (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+  · exact R.heap_not_pool hpre hp (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
   · by_cases h0 : (L i).2 = 0
     · unfold InRange lineBlock at hl
       simp only [h0, Nat.mul_zero] at hl
@@ -359,7 +357,7 @@ theorem offRt_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : R
   refine ⟨fun ho => rtMemT_not_stack hpre (hrt.2.2 p ho) hp,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (by rw [inRange_one h]; exact hp), fun i hi hs => ?_⟩
   rcases hs with hc | hl
-  · exact PoolFoot.not_stack hpre hp (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+  · exact PoolFoot.not_stack hpre hp (.inr (.inr (.inr (.inr ⟨i, hi, .inl hc⟩))))
   · rcases hLi i hi p hl with h | h | h | h
     · exact new_not_stack hpre (.inl h) hp
     · exact new_not_stack hpre (.inr h) hp
@@ -517,7 +515,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hbig := hxd0.big
   have hrt := hB.rt
   have hla := hrt.2.1.1
-  obtain ⟨⟨L, hpr, hLi, -⟩, harr⟩ := hB.pool
+  obtain ⟨L, hpr, hLi, harr, hthr⟩ := id hB.pool
   have hnb := hxn.next
   simp only [NextBlk] at hnb
   /- the current level's buffer, a block `BL` tracks -/
@@ -579,7 +577,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
           ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m st.data)) ∨ AtStop st)
         ⟨m, Kraken.Labels.label! tramp5⟩ := fun m hm' => by
     rw [e5]
-    exact next_inline hjob hnok hpos hwT hpre.2.2.2.1.2 m hm'
+    exact next_inline hjob hnok hpos hwT hpre.2.2.2.1.2.1 m hm'
   refine pcallS hpre hS hAs hBs hA hm hpc (Stp := AtStop)
     (Qc := fun m d => NextPost (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length) cur (InlineFrame Sr σ T L) m d ∧
       ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m d) hspec ⟨hcp, RtAtM.rtAt hrt, hpr.1.2.2.2.1, hoff⟩
@@ -647,11 +645,11 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inl hq))
     · exact R.heap_not_pool hpre (hE q hq) hf
     · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inr hq))
-  have hpool := PoolNow.dispatch hpre hrt hk0 hpr hLi harr hk2 hpost.2.2.2.1 hW2 hstep
+  have hpool := PoolNow.dispatch hpre hrt hk0 hpr hLi harr hthr hpost.2.2.2.1 hW2 hstep
   have hB2 := hB.rtCallF hpre hSr hlo hr hk0 hpost (fun b hb' hO => hkl b hb' (.inl hO))
     (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx),
       fun b hb' hO => hG x hx b hb' (.inr hO)⟩) hrt2
-    ⟨hpool, ArrKept.keep harr hpost.2.2.2.1 hW2⟩
+    hpool
     (fun _ _ => rfl)
   have hxn2 := hxn.rtCallF hpre hSr hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl))
     fun x hx b hb' hO => hG x hx b hb' (.inr hO)

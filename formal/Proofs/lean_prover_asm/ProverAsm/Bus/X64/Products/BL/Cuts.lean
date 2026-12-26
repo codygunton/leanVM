@@ -352,7 +352,7 @@ def c723 (t : Nat) : Cut2 := dispC t 723 ((.r14, .var 44) :: kD) [] (pool := fal
 (71), the worker `R14 / 24 + 1` (`o0 + 1`, 82). -/
 def c1013 (t : Nat) : Cut2 :=
   dispC t 1013 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71)] ++ kD) dW (pw := pubW)
-    (ex := [(82, 17)]) (exA := [(.bin .add .W64 (.var 70) (.var 81), o0 + 1, -24)])
+    (ex := [(82, 17)]) (exA := [(.bin .add .W64 (.var 70) (.var 81), o0 + 1, -24)]) (exB := [o0 + 1])
 
 /-- A parked, started worker: its thread (89), its parker word (`o0 + 1`, 83). -/
 def c1021 (t : Nat) : Cut2 :=

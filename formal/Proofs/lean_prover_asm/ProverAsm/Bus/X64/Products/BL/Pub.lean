@@ -6,10 +6,9 @@ public import ProverAsm.Bus.X64.Products.BL.Pool
 # `gkr::prove_products_with`: `BL`'s `next_level` published on the pool (directives 748 to 782)
 
 From `c748` the pool is between a publication and the join (`PoolPub`: `PoolMid` at the
-publication's offsets `PubOff`, the workers' array as at the entry). `ParkerApart` (`hpk`) and the
-`Pool` apart from the workers' array (`hpw`) are hypotheses by user decision 12.
+publication's offsets `PubOff`). The `Pool` apart from the workers' array (`hpw`) is a hypothesis by user decision 12
+(`pre_workers`).
 
-- `pool_free`: a `Pool` byte is off the heap but for the pool's (`HeapFree`);
 - `pool_edge`: a leaf from a dispatch's cut to the next whose writes are the stack's and the
   `Pool`'s at offsets `X` (`PoolW`), the facts after it given;
 - `XP.frameF`: the cut's facts across writes to the stack and off the heap but for the pool's;
@@ -32,11 +31,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The pool between a publication and the join** with the workers' array as at the entry:
-`PoolMid` at the offsets `X` written since. -/
+/-- **The pool between a publication and the join** (`PoolMid`, at the offsets `X` written since), as a fact of the
+runtime's state and memory. -/
 abbrev PoolPub [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (X : Nat → Prop) (σ : RtState) (d : DataMem) : Prop :=
-  PoolMid X σ0 m0 σ T pool wp cell sc (freedB a) d ∧ ArrKept m0 wp T d
+  PoolMid X σ0 m0 σ T pool wp cell sc (freedB a) d
 
 /-- The ghosts `XP` reads: `XN`'s, the level's length (62), `next`'s (85) and the pool (69). -/
 def XPG (j : Nat) : Prop :=
@@ -50,43 +49,6 @@ def PBG (j : Nat) : Prop :=
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-
-/-- **A `Pool` byte is off the heap but for the pool's** (`HeapFree`), with two threads: `SharedApart` keeps it from
-the runtime, its GOT slots, the arguments, the round constants and the entry's lines; it is data
-memory (`PoolAt`). -/
-theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 2 ≤ T) {x : BitVec 64}
-    (hx : InRange pool poolBytes x) : HeapFree σ0 m0 T sc a x := by
-  have hd := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl ⟨h2, .inl hx⟩)
-  refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => ?_, fun hb => ?_,
-    fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
-  · have := poolFoot_mapped hpre.2.2.2.1 (q := x) (.inl ⟨h2, hx⟩)
-    unfold Unm at hu
-    rw [Option.isNone_iff_eq_none.mp hu] at this
-    cases this
-  · rcases List.mem_append.mp hr with hr | hr
-    · exact hd.2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
-    · obtain rfl := List.mem_singleton.mp hr
-      exact poolMem_not_rc hpre ⟨h2, .inl hx⟩ hxr
-  · obtain ⟨r, hr, hxr⟩ := blocks_regions hb
-    exact hd.2.2.2 ⟨r, List.mem_append_left _ hr, hxr⟩
-
-/-- **A started worker's parker word is off the heap but for the pool's** (`HeapFree`,
-`parker_shared`): data memory (`PoolAt.parkerMapped`). -/
-theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
-    (hx : ParkerW T m0.dmem x) : HeapFree σ0 m0 T sc a x := by
-  have hd := parker_shared hpre hx
-  refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => ?_, fun hb => ?_,
-    fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
-  · have := (pre_poolAt hpre hx.1).2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem (pre_poolAt hpre) hx)
-    unfold Unm at hu
-    rw [Option.isNone_iff_eq_none.mp hu] at this
-    cases this
-  · rcases List.mem_append.mp hr with hr | hr
-    · exact hd.2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hxr⟩
-    · obtain rfl := List.mem_singleton.mp hr
-      exact poolMem_not_rc hpre (ParkerW.poolMem (pre_poolAt hpre) hx) hxr
-  · obtain ⟨r, hr, hxr⟩ := blocks_regions hb
-    exact hd.2.2.2 ⟨r, List.mem_append_left _ hr, hxr⟩
 
 /-- **`XP` across writes to the stack and off the heap but for the pool's** (`HeapFree`), under
 ghosts that keep its (`XPG`). -/
@@ -141,10 +103,10 @@ theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (h2 : 
 `pool`), its own dirty ranges `IN_TASK`'s byte and the pool's; `B` the same (`hBp`'s first case) or
 without the pool, its only own dirty range `IN_TASK`'s byte (the `Pool`'s bytes `Hp`'s, `PoolMem`): the leaf's writes (`lim`) the
 stack's or the `Pool`'s at offsets `X`; `Base` and `PBP` carried, the pool's state `Pl'` and the
-cut's facts `Y'` after the writes given by `hY` (which gets them as `PoolW`, off the workers' array,
+cut's facts `Y'` after the writes given by `hY` (which gets them as `PoolW`,
 `SameOutside` and `Kept`); `B`'s new regions, aliases and bounds given. -/
 theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S) (hT : 2 ≤ T)
-    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Nat}
+    {t : Nat}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
     (hBp : B.rs[25]? = some (69, 640) ∧ B.dirty.tail = [(24, 0, 1), (25, 0, 640)] ∨ B.dirty.tail = [(24, 0, 1)])
@@ -157,7 +119,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
     (hlim : ∀ q ∈ lim, StackLim q = true ∨ (q.1 = 25 ∧ q.2.2 ≤ 640 ∧ ∀ i, q.2.1 ≤ i → i < q.2.2 → X i) ∨
-      ∀ x, InLim (A.envAt k g st.data) [q] x → ParkerW T m0.dmem x)
+      ∀ x, InLim (A.envAt k g st.data) [q] x → RecW σ0 T m0 x)
     (hg : ∀ j, (j = 69 ∨ PBG j) → gOf σ (A.envAt k g st.data) j = g j)
     (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
@@ -166,11 +128,11 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hY : ∀ σr, RtBP rt S σ0 m0 T sc a t Pl σr g st.data → Y σr g st.data →
       PoolW X T pool wp cell sc (InLim (A.envAt k g st.data) lim) →
-      (∀ q, InLim (A.envAt k g st.data) lim q → ¬InRange wp (workerBytes * T) q) →
       (∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x) →
       SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) →
       Kept st.data.dmem st'.data.dmem →
-      Pl' σr st'.data.dmem ∧ Y' σr (gOf σ (A.envAt k g st.data)) st'.data) :
+      (RtAtM rt σ0 m0 T sc.lines (freedB a) σr st'.data → Pl' σr st'.data.dmem) ∧
+        Y' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t Pl' Y' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
@@ -181,7 +143,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   /- a written byte: the stack's, the `Pool`'s at an offset of `X` or a started worker's parker word -/
   have hR : ∀ x, InLim env lim x → scratchRet m0 S x ∨
-      (InRange pool poolBytes x ∧ (x - pool).toNat < poolBytes ∧ X (x - pool).toNat) ∨ ParkerW T m0.dmem x := by
+      (InRange pool poolBytes x ∧ (x - pool).toNat < poolBytes ∧ X (x - pool).toNat) ∨ RecW σ0 T m0 x := by
     intro x ⟨q, hq, b, sz, hrb, h1, h2⟩
     rcases hlim q hq with hs | ⟨h25, hhi, hX⟩ | hP
     rotate_left 2
@@ -200,18 +162,12 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     rcases hR x hx with h | h | h
     · exact .inl h
     · exact .inr (pool_free hpre hT h.1)
-    · exact .inr (parker_free hpre h)
+    · exact .inr (wake_free hpre h.wake)
   have hW : PoolW X T pool wp cell sc (InLim env lim) := fun q hq hf => by
     rcases hR q hq with hs | ⟨-, hlt, hX⟩ | hP
     · exact (PoolFoot.not_stack hpre hs hf).elim
     · exact ⟨_, hlt, hX, (ProverX64V3Clmul.Runtime.addr_of_sub' pool q).symm⟩
-    · exact ((PoolFoot.of_poolMem hpre (ParkerW.poolMem hpa hP) hf).elim (hpk.parker hpa hP).1
-        (hpk.parker hpa hP).2).elim
-  have hnarr : ∀ q, InLim env lim q → ¬InRange wp (workerBytes * T) q := fun q hq ha => by
-    rcases hR q hq with hs | ⟨hin, -⟩ | hP
-    · exact PoolFoot.not_stack hpre hs (.inr (.inl ⟨hT, ha⟩))
-    · exact pool_not_array (hpa hT) (hpw hT) hin ha
-    · exact (hpk.parker hpa hP).2 ha
+    · exact ((hP.not_foot hpre).2.2 hf).elim
   have hb' : Base m0 (gOf σ env) st'.data := Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
   have hBt : (24, 0, 1) ∈ B.dirty := by
     obtain ⟨tB, htB⟩ := hBs.dirty
@@ -231,9 +187,9 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         rw [hBd]
         simp
       exact .inl (pool_dirty hA25 hB25 hBd' hg69 hhi h)
-    · exact .inr (.inl (.inr (.inr (.inr (.inl ⟨hT, .inl (pool_inRange hpre hT hA25 h69 hhi h).1⟩)))))
+    · exact .inr (.inl (.inr (.inr (.inr (.inl (.inl ⟨hT, .inl (pool_inRange hpre hT hA25 h69 hhi h).1⟩))))))
   refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_) hfr hal hbd
-    (hpb.frameF hpre hb' (fun j hj => hg j (.inr hj)) hso hk hRF fun σr hB hy => hY σr hB hy hW hnarr hRF hso hk)
+    (hpb.frameF hpre hb' (fun j hj => hg j (.inr hj)) hso hk hRF fun σr hB hy => hY σr hB hy hW hRF hso hk)
   rcases List.mem_append.mp hq with hq | hq
   · rw [hAd] at hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -246,7 +202,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       simp only at h25 hhi
       subst h25
       exact .inr fun x h => hpw' hhi x h
-    · exact .inr fun x h => .inr (.inl (.inr (.inr (.inr (.inl (ParkerW.poolMem hpa (hP x h)))))))
+    · exact .inr fun x h => .inr (.inl (.inr (.inr (.inr (.inl (WakeW.poolMem hpre (hP x h).wake))))))
 
 /-- **The pool's alias** (`.var 69`, region 25) at a dispatch's cut. -/
 theorem alias69 {B : Cut2} (hB25 : B.rs[25]? = some (69, 640)) (g : Nat → BitVec 64) (d : MachineData) :
@@ -319,7 +275,7 @@ theorem dispC_noBounds {c : Cut2} (h : c.bounds.drop 17 = []) {g : Nat → BitVe
 `entry`, `exited` and the dispatch lock written (`pubLim`, `PubOff`); the pool between the
 publication and the join (`PoolMid.of_now`, `PoolMid.write`), the array kept; `XP`. -/
 theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
-    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
+    (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T))
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
       (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
@@ -338,13 +294,12 @@ theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   rw [hstop] at hok
   simp only [bne_self_eq_false, Bool.false_or] at hok
   obtain ⟨σ, -, hxp⟩ := hA.p.2.rt
-  refine pool_edge hpre hS hxp.2.2 hpw hpk cB_std cB_std rfl rfl (.inl ⟨rfl, rfl⟩) (fun g => R.cut3_task g)
+  refine pool_edge hpre hS hxp.2.2 cB_std cB_std rfl rfl (.inl ⟨rfl, rfl⟩) (fun g => R.cut3_task g)
     (fun g => R.cut3_task g) (X := PubOff) hA hxp.2.1 hm hpc hok rfl
     (fun q hq => (pubLim_ok q hq).imp_right .inl) (fun _ _ => rfl)
     (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => ?_)
     (dispC_noBounds (List.drop_eq_nil_of_le (by simp [cB, cut3, cut2, alignB, constAl, consts_length])))
-    fun σr hB hy hW hnarr hRF hso hk => ⟨⟨PoolMid.write hpre hpw (PoolMid.of_now hxp.2.2 hB.pool.1) hk hso hW,
-      fun h2 q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 h2 q hq)⟩,
+    fun σr hB hy hW hRF hso hk => ⟨fun hrt => PoolMid.write hpre hpw (PoolMid.of_now hxp.2.2 hB.pool) hk hso hW hrt.2.1,
       XP.frameF hpre hB hy (fun _ _ => rfl) hso hk hRF⟩
   change q ∈ [((.var 69 : Sym), 25, (0 : Int))] at hq
   rw [List.mem_singleton] at hq

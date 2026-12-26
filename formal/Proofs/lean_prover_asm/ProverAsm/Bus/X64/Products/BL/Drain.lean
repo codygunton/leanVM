@@ -104,7 +104,7 @@ theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {x : BitVec 64} (hns : ¬scratchRet m0 S x) (hno : ¬σ0.own x) (hmap : (m0.dmem.get? x).isSome)
-    (hnp : ¬PoolMem pool wp T m0.dmem x) (hna : ¬InRegions (a.regions m0) x)
+    (hnp : ¬(PoolMem pool wp T m0.dmem x ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs x)) (hna : ¬InRegions (a.regions m0) x)
     (hnsc : ¬InRegions (sc.regions T) x) (hdt : ¬InLim (A.envAt k g st.data) A.dirty.tail x) :
     st.data.dmem.get? x = m0.dmem.get? x := by
   have hsc : ¬scratch m0 S x := fun h => hns (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
@@ -133,7 +133,7 @@ theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
-    · exact hnp (ParkerW.poolMem (pre_poolAt hpre) h)
+    · exact hnp (WakeW.poolMem hpre h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap
@@ -144,7 +144,8 @@ the pool's, data memory, no argument's, worker's scratch's or `IN_TASK`'s (`Regi
 theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat}
     (hi : i < vtableCall + 8) :
     ¬scratchRet m0 S (nlVt.1 + BitVec.ofNat 64 i) ∧ ¬σ0.own (nlVt.1 + BitVec.ofNat 64 i) ∧
-      (m0.dmem.get? (nlVt.1 + BitVec.ofNat 64 i)).isSome ∧ ¬PoolMem pool wp T m0.dmem (nlVt.1 + BitVec.ofNat 64 i) ∧
+      (m0.dmem.get? (nlVt.1 + BitVec.ofNat 64 i)).isSome ∧ ¬(PoolMem pool wp T m0.dmem (nlVt.1 + BitVec.ofNat 64 i) ∨
+        2 ≤ T ∧ LateMem σ0 T sc.tbs (nlVt.1 + BitVec.ofNat 64 i)) ∧
       ¬InRegions (a.regions m0) (nlVt.1 + BitVec.ofNat 64 i) ∧ ¬InRegions (sc.regions T) (nlVt.1 + BitVec.ofNat 64 i) ∧
       nlVt.1 + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
   have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) ::
@@ -165,7 +166,8 @@ theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat}
   have := hs.1
   have := hs.2.1
   refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hin h, hown i hi, hsafe.1 i hi,
-    (hsafe.2 i hi).2, fun ⟨r, hr, hx⟩ => hap r (List.mem_append_left _ hr) hx,
+    fun h => h.elim (hsafe.2 i hi).2 fun h => pre_late hpre h.1 _ h.2
+      ⟨_, List.mem_append_right _ hro, hin⟩, fun ⟨r, hr, hx⟩ => hap r (List.mem_append_left _ hr) hx,
     fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_left _
       (List.mem_append_right _ hro), hin⟩, fun e => ?_⟩
   · unfold NoWrap
@@ -190,7 +192,7 @@ theorem nlVt_slot (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   refine entry_keep hpre hS hAs hA hns hno hmap hnp hna hnsc fun h => ?_
   rcases dirty_pool hpre h2 hA25 hAd hA24 h69 hgt h with h | h
   · exact hnt h
-  · exact hnp ⟨h2, .inl h⟩
+  · exact hnp (.inl ⟨h2, .inl h⟩)
 
 /-- **A block `BL` reads** (`OldRd`), at a cut's runtime facts (`RtBP`) and `layers`' block
 (`Built`): its bytes memory a call may change at the entry, a block it may free, or an argument's. -/
@@ -254,7 +256,7 @@ worker's current lines (`hln`, `hln0`, as `c704_c723`'s); the dispatcher's `WORK
 (`hgot`). -/
 theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + drainFrame + 3200 ≤ S) (hpw : 2 ≤ T → Apart pool poolBytes wp (workerBytes * T))
-    (hpk : ParkerApart pool wp T m0.dmem) (hdr : DrainSpecRaceFree rt Sr cell sc.off)
+    (hdr : DrainSpecRaceFree rt Sr cell sc.off)
     (hjob : NextLevelJobSpec rt Sr sc.off cell) (hgot : ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c782 t.val)
@@ -311,7 +313,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hpb1 : PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
       (XP σ0 m0 T sc.lines a t pool) g st1.data :=
     hpb.frameF hpre hb1 (fun _ _ => rfl) hso1 hk1 (fun x h => .inl (hR1 x h))
-      fun σ hB hy => ⟨PoolPub.write hpre hpw hpk hB.pool hk1 hso1 (fun x h => .inl (hR1 x h)),
+      fun σ hB hy => ⟨fun hrt => PoolPub.write hpre hpw hB.pool hk1 hso1 (fun x h => .inl (hR1 x h)) hrt.2.1,
         XP.frameF hpre hB hy (fun _ _ => rfl) hso1 hk1 (fun x h => .inl (hR1 x h))⟩
   have hdirty : ∀ x, InLim env (c782 t.val).dirty.tail x → x = sc.tbs 0 + addrOf inTaskDtpoffLabel ∨ InRange pool poolBytes x :=
     fun x h => dirty_pool hpre hT rfl rfl (fun g => R.cut3_task g) h69 hpb.task h
@@ -322,14 +324,14 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     (by have := hxd0.big; omega) hend fun x hx hro => by
       rcases hdirty x hx with rfl | hp
       · exact rodata_task hpre hro
-      · exact (E.rodata_not hpre hro).2.2.2.1 ⟨hT, .inl hp⟩
+      · exact (E.rodata_not hpre hro).2.2.2.1 (.inl ⟨hT, .inl hp⟩)
   let y := dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length
   obtain ⟨σ, hB, hxp⟩ := hpb1.rt
   have hrt := hB.rt
   have hla := hrt.2.1.1
   have hxn := hxp.1.xn
   have hbig := hxp.1.big
-  have hmid := hB.pool.1
+  have hmid := hB.pool
   obtain ⟨L, hts, hLi⟩ := hmid.lines
   have hnb := hxn.next
   simp only [NextBlk] at hnb
@@ -413,7 +415,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
       · exact (E.rodata_not hpre h).1 hs0
   /- the job published: `Pool::job`'s words and the counter (`pubW`), the vtable's slot -/
   obtain ⟨w0, hw, hwT⟩ := hw0
-  obtain ⟨-, d0, ⟨htop, -, -⟩, -, -, hstat, -⟩ := id hmid
+  obtain ⟨d0, htop, -, -, hstat⟩ := hmid.base
   have hpw782 : ∀ w ∈ pubW, w ∈ (c782 t.val).words := fun w hw => List.mem_append_right _
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hw))))
   have poolW : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → (⟨o0, o, 8, v⟩ : Write) ∈ pubW →
@@ -476,7 +478,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     exact inRange_add_self (by unfold poolBytes poolCounter; omega)
   refine pcallS hpre hS hAs hBs hA hm hpc (Stp := AtStop)
     (Qc := fun m d => NextPost y cur (DrainFrame Sr σ T L) m d ∧ ∃ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' m d)
-    (fun m hm' => next_site hdr hjob hnok hcell (vt := nlVt.1) hpre.2.2.2.1.2 m hm')
+    (fun m hm' => next_site hdr hjob hnok hcell (vt := nlVt.1) hpre.2.2.2.1.2.1 m hm')
     ⟨hdpre, hinv, RtAtM.rtAt hrt, hts, hoff, hsep⟩
     (σ := []) (res := []) (p := 26) (lim := [(9, 0, 8)]) (clim := [(o0, 128, 136)]) hok (by decide) (by decide)
     (fun q hq => ?_)
@@ -597,13 +599,13 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         (ProverX64V3Clmul.Runtime.addr_of_sub' pool q).symm⟩
     · exact (R.heap_not_pool hpre (hheap q (.inr hq)) hf).elim
   have hpool : PoolPub σ0 m0 T pool wp cell sc a PubOff σ' st2.data.dmem :=
-    ⟨PoolMid.dispatch hpre hpw hrt hk0 hmid hLi hk2 hso2 hW hstep, fun h2 q hq => (hso2 q fun hw' => by
+    PoolMid.dispatch hpre hrt hk0 hmid hLi (hso2.mono fun _ => .inl) hW (.of_kept fun q hq => hso2 q fun hw' => by
       rcases hw' with h | h | h | h
       · exact PoolFoot.not_stack hpre (callee_stack hpre hSd hlo hr
-          (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))).1 (.inr (.inl ⟨h2, hq⟩))
-      · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 h) (.inr (.inl ⟨h2, hq⟩))
-      · exact pool_not_array hpa (hpw h2) (hcp q h) hq
-      · exact R.heap_not_pool hpre (hheap q (.inr h)) (.inr (.inl ⟨h2, hq⟩))).trans (hB.pool.2 h2 q hq)⟩
+          (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))).1 (.inr (.inl ⟨hT, hq⟩))
+      · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 h) (.inr (.inl ⟨hT, hq⟩))
+      · exact pool_not_array hpa (hpw hT) (hcp q h) hq
+      · exact R.heap_not_pool hpre (hheap q (.inr h)) (.inr (.inl ⟨hT, hq⟩))) hstep
   have hB2 := hB.rtCallF hpre hSd hlo hr hk0 hpost (fun b hb' hO => hkl b hb' (.inl hO))
     (fun x hx => ⟨(hGa x hx).1, (hGa x hx).2, hG x hx⟩) hrt2 hpool (fun _ _ => rfl)
   have hxn2 := hxn.rtCallF hpre hSd hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl)) hG
