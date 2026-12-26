@@ -216,7 +216,7 @@ theorem post_mem (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' 
   rw [hrdi] at hpost hF hht hno'
   obtain ⟨rest, hrest⟩ := live_split hpre
   have hsi : (reg m0 .rsi, 24) ∈ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := by simp
-  refine ⟨hdf, σ', n, rest, [], ⟨hpost.rtAt, fun p ho => ?_, h01.trans hhk⟩, hrest, ?_,
+  refine ⟨hdf, σ', n, rest, [], ⟨hpost.rtAt, fun p ho => ?_, h01.trans hhk, hpost.threads⟩, hrest, ?_,
     by simp, fun b hb i hi => ?_, hF, ⟨fun b hb => ⟨(hH b hb).1, (hH b hb).2.1, fun i hi => ?_⟩, hpw⟩,
     fun h1 h2 => hht (h1.imp (fun h1 i hi => ?_) fun h => ⟨UsizeAt.move h.1 fun j hj => ?_, h.2⟩) h2, hocc⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h | h

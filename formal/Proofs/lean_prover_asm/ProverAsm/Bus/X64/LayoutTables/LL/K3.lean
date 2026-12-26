@@ -279,7 +279,7 @@ theorem exit_res (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : 
   have hdm : st'.data.dmem = st.data.dmem := nowrite_dmem hA hm (exitOk_within hex)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtOk rt σ0 m0 σ st'.data :=
-    ⟨by rw [hdm]; exact hrt.1, hrt.2, fun p hp hn => by rw [hdm]; exact hrt.hole p hp hn⟩
+    ⟨by rw [hdm]; exact hrt.1, hrt.2, fun p hp hn => by rw [hdm]; exact hrt.hole p hp hn, hrt.threads⟩
   have ht0 : s.t = [] := List.length_eq_zero_iff.mp hat.1.1.1
   have hv0 : s.vecs = [] := List.length_eq_zero_iff.mp hat.1.2.1
   have hf0 : s.forms = [] := List.length_eq_zero_iff.mp hat.2.2.2.1

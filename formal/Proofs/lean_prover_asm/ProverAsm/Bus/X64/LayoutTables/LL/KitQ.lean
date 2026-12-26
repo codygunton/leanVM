@@ -72,7 +72,7 @@ theorem held_dmem {F : Nat} {Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad 
     (hdf : d1.df = d.df) : Held rt σ0 m0 F Q r pad g d1 := by
   obtain ⟨h1, h2, h3, σ, s, h4, h5, h6, h7⟩ := h
   refine ⟨hdf.trans h1, h2, h3, σ, s, ?_, h5, fun x hx => ?_, by rw [hd]; exact h7⟩
-  · exact ⟨by rw [hd]; exact h4.1, h4.2, fun p hp hn => by rw [hd]; exact h4.hole p hp hn⟩
+  · exact ⟨by rw [hd]; exact h4.1, h4.2, fun p hp hn => by rw [hd]; exact h4.hole p hp hn, h4.threads⟩
   · have := h6 x hx
     unfold NewBlk at this ⊢
     rw [hd]
