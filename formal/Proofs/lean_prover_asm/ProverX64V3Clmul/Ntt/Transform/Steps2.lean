@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 
 /-- **`TOPOLOGY`'s words at a cut** of the walks (region `5`, a label region): as at the entry. -/
 theorem Call.topo_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     (hl : A.labels.lookup topologyLabel = some 5) {o v : Nat} (ho : o + 8 ≤ 20)
     (hw : WordAt c.m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v) :
     (A.envAt k g st.data).load 5 o 8 = BitVec.ofNat 64 v := by
@@ -43,7 +43,7 @@ theorem Call.topo_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64
   obtain ⟨⟨-, -, -, -, aFT⟩, ⟨-, -, -, -⟩, ⟨-, -, -⟩, ⟨-, aST⟩, -⟩ := hpw
   obtain ⟨-, -, -, ⟨hnS, -⟩, -, ⟨hnT, hmT⟩⟩ := hall
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
   have hsame : ∀ j < 8, st.data.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 j) =
       c.m0.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
     intro j hj
@@ -52,7 +52,7 @@ theorem Call.topo_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64
     rw [e]
     have hq : (addrOf topologyLabel + BitVec.ofNat 64 (o + j)).toNat = (addrOf topologyLabel).toNat + (o + j) :=
       toNat_add_ofNat _ _ (by unfold NoWrap at hnT; omega)
-    refine hA.frame _ fun hx => ?_
+    refine (Call.fr hA) _ fun hx => ?_
     rcases hx with ⟨q, hq', b, sz, hb, h1, h2⟩ | hx | hx | hx
     · obtain rfl := hAp.dirty q hq'
       rw [regions_at hAp.r0, h17] at hb
@@ -87,7 +87,7 @@ theorem Call.topo_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64
 /-- **The stack argument's word at a cut** laid out as `baseT`'s (region `6`, the word above the return address,
 at the frame's `632`): as at the entry, the sink's vtable (`TransformPre`'s `stackArg m 1`). -/
 theorem Call.stk_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAl : BaseLike A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAl : BaseLike A)
     (hro : 0 ∉ A.ro ∧ 3 ∉ A.ro) :
     (A.envAt k g st.data).load 6 0 8 = c.a.sink.vtable := by
   let E := A.envAt k g st.data
@@ -113,15 +113,15 @@ theorem Call.stk_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64)
   have hnw6 : (g 19).toNat + 8 ≤ 2 ^ 64 := hA.wf.noWrap 6 _ _ hr6
   have hd06 := hA.wf.disjointOf 0 6 _ _ _ _ hro.1 (by decide) hr0 hr6
   have hd36 := hA.wf.disjointOf 3 6 _ _ _ _ hro.2 (by decide) hr3 hr6
-  have e8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
+  have e8 : g 8 = reg c.m0 .r8 := (Call.fx hA).regs .r8
   -- the stack argument at the entry: `off (rspOf c.m0) 8` is region `6`'s base
   have hrsp : ProverAsm.Statement.Commit.off (rspOf c.m0) 8 = g 19 := by
-    rw [← hal, ← hA.fixed.base]
+    rw [← hal, ← (Call.fx hA).base]
     simp only [ProverAsm.Statement.Commit.off, fsz, BitVec.add_assoc, ← BitVec.ofNat_add]
   obtain ⟨ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmap8, -⟩ := hp.args
   obtain ⟨-, hva⟩ := hp.sink
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
   have hsame : ∀ j < 8, st.data.dmem.get? (g 19 + BitVec.ofNat 64 j) = c.m0.dmem.get? (g 19 + BitVec.ofNat 64 j) := by
     intro j hj
     have hq : (g 19 + BitVec.ofNat 64 j).toNat = (g 19).toNat + j := toNat_add_ofNat _ _ (by omega)
@@ -186,9 +186,9 @@ theorem baseF_140 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
 
 /-- **From `c106`**: to `c140` or a stop, with `par_log` (ghost `23`) the plan's. -/
 theorem Call.s106 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 106) c106 (fact c PM 106) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 140) c140 (fact c PM 140) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 140) c140 (fact c PM 140) g' s) st := by
   have hB0 := fact_b0 hA.p
   have h22 := hA.p.1.2.g22 (by decide)
   obtain ⟨_, _, -, -, -, -, -, -, hN63, -⟩ := hp.args
@@ -199,7 +199,7 @@ theorem Call.s106 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       edgeOk2 (σ140 S) c106 c140 7 S limF = true → σ140 S = [(23, v)] →
       (v.eval E).toNat = parLog c.T c.a.N →
       Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 140) c140 (fact c PM 140) g' s) s :=
+        (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 140) c140 (fact c PM 140) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA hm hpc hok
       (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_140 (B0.next hB0 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
@@ -255,9 +255,9 @@ theorem baseF_157 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
 /-- **From `c140`**: to `c157` or a stop, with `L2 / num_ntts` (ghost `24`, the division at 156 up to
 `2^17` rows, else `0`) and `deep_start` (ghost `26`) the plan's. -/
 theorem Call.s140 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 140) c140 (fact c PM 140) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 140) c140 (fact c PM 140) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 157) c157 (fact c PM 157) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 157) c157 (fact c PM 157) g' s) st := by
   obtain ⟨_, _, -, -, -, -, hs1, hsN, hN63, -⟩ := hp.args
   have hn0 := hp.num_pos
   have hB := fact_b0 hA.p
@@ -305,7 +305,7 @@ theorem Call.s140 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       edgeOk2 (σ157 S) c140 c157 7 S limF = true → σ157 S = [(24, a), (25, g25S), (26, g26S)] →
       a.eval E = BitVec.ofNat 64 (l2Words / c.a.numNtts) →
       Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 157) c157 (fact c PM 157) g' s) s :=
+        (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 157) c157 (fact c PM 157) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA1 hm hpc hok
       (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_157 (B0.next hB1 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
@@ -417,10 +417,10 @@ theorem baseF_mid {j : Nat} (hj : j = 180 ∨ j = 430) {g : Nat → BitVec 64} {
 /-- **From `c157`**: to `c180`, or to `c430` when the first gathered pass reads the lanes (`Plan::reads_lanes`),
 with `max_g` (ghost `27`) the plan's. -/
 theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 157) c157 (fact c PM 157) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 157) c157 (fact c PM 157) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ (∃ g', At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g' s) ∨
-        ∃ g', At2 k c.m0 fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) st := by
+      (fun s => AtStop s ∨ (∃ g', At2 k c.mR fsz c.Out (c.heap 180) c180 (fact c PM 180) g' s) ∨
+        ∃ g', At2 k c.mR fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) st := by
   obtain ⟨_, _, -, -, -, -, hs1, hsN, hN63, -⟩ := hp.args
   have hB := fact_b0 hA.p
   have hb := hA.p.1.2
@@ -450,8 +450,8 @@ theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       edgeOk2 (σ180 S) c157 c180 7 S limF = true → σ180 S = [(27, fitS (.var 24) (.var 24))] →
       c.plan.readsLanes = false →
       Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ (∃ g', At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g' s) ∨
-          ∃ g', At2 k c.m0 fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) s :=
+        (fun s => AtStop s ∨ (∃ g', At2 k c.mR fsz c.Out (c.heap 180) c180 (fact c PM 180) g' s) ∨
+          ∃ g', At2 k c.mR fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) s :=
     fun hm hpc hok hσ hrl => .done _ (.inr (.inl ⟨_, Call.step hPM hA hm hpc hok
       (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide)
       (by show c.EdgeOk 157 180; simp [Call.EdgeOk])
@@ -561,9 +561,9 @@ theorem baseF_196 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
 /-- **From `c180`**: to `c196`, the window's length divided by `num_ntts` (`divl` at 195 when both are below
 `2^32`, else `divq` at 190). -/
 theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 180) c180 (fact c PM 180) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) st := by
   have hn0 := hp.num_pos
   have hB := fact_b0 hA.p
   have hb := hA.p.1.2
@@ -582,7 +582,7 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
   let Lt : BitVec 64 := (Sym.un .trunc .W32 (.load 1 8 8)).eval E0
   let g1 := setG (setG (setG (setG g 52 (udivW .W64 L (g 29))) 53 (umodW .W64 L (g 29))) 54
     (udivW .W32 Lt (g 29))) 55 (umodW .W32 Lt (g 29))
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g1 st :=
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 180) c180 (fact c PM 180) g1 st :=
     Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM hA (by decide) (hr 52 (by decide)) f52)
       (by decide) (hr 53 (by decide)) f53) (by decide) (hr 54 (by decide)) f54) (by decide) (hr 55 (by decide)) f55
   have eE : c180.envAt k g1 st.data = { E0 with vars := g1 } := by
@@ -609,7 +609,7 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       s.pc = Host.addrOf (k + c196.i) → edgeOk2 [(28, .var q), (39, .load 1 8 8)] c180 c196 7 S limF = true →
       (E.vars q).toNat = c.a.windowRows →
       Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) s :=
+        (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) s :=
     fun hq hm hpc hok h28 => .done _ (.inr ⟨_, Call.stepG (A := c180) (B := c196) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA1 hm hpc hok (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 180 196; simp [Call.EdgeOk])
@@ -734,9 +734,9 @@ theorem gOf_lt30 {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (30 ≤ q
 
 /-- **From `c427`**: to `c430` with the source's tag `1` (`InPlace`). -/
 theorem Call.s427 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 427) c427 (fact c PM 427) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 427) c427 (fact c PM 427) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) st := by
   have hb := hA.p.1.2
   have e32 : gOf [(32, .lit 1)] (c427.envAt k g st.data) 32 = 1#64 := by simp only [gOf, sv, List.lookup]; rfl
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w427 ⟨trivial, trivial⟩
@@ -749,9 +749,9 @@ theorem Call.s427 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
 
 /-- **From `c816`**: to `c820`, the source's tag `0`. -/
 theorem Call.s816 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 816) c816 (fact c PM 816) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 816) c816 (fact c PM 816) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 820) c820 (fact c PM 820) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 820) c820 (fact c PM 820) g' s) st := by
   have hb := hA.p.1.2
   obtain ⟨e33, hlt⟩ : gOf [] (c816.envAt k g st.data) 33 = 0#64 ∧ c.a.start < c.plan.deepStart := hb.t816 rfl
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w816 ⟨trivial, trivial⟩
@@ -764,9 +764,9 @@ theorem Call.s816 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
 
 /-- **From `c1158`**: to `c1160`, the defer flag kept. -/
 theorem Call.s1158 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 1158) c1158 (fact c PM 1158) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 1158) c1158 (fact c PM 1158) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g' s) st := by
   have hb := hA.p.1.2
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w1158 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c1158) (B := c1160) hPM ⟨rfl, rfl, rfl, rfl⟩

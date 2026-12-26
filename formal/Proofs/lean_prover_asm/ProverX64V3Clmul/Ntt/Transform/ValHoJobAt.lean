@@ -106,8 +106,10 @@ theorem Call.ho_offRt (h : Pre c) (hs4 : c.SlotR4) {bs : List Nat} {σc : RtStat
 `Call.kctx w0`, the runtime and the scratches of `Call.DoneAt` there; the named hypotheses as in the module's
 docstring. -/
 theorem Call.ho_jobAt (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {off : Nat}
-    (hc : c.Of rt S Ss cell tb off) (hS : fsz + 8 ≤ c.S) {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (h17 : g 17 = c.tpB) (hho : c.HoAt g)
+    (hc : c.Of rt S Ss cell tb off) (hS : fsz + 8 ≤ c.S)
+    (hsT : SinkSpec c.rt c.Ss c.a.sink c.j c.J c.H)
+    {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (h17 : g 17 = c.tpB) (hho : c.HoAt g)
     {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData →
       Prop}
@@ -126,10 +128,11 @@ theorem Call.ho_jobAt (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 
   obtain ⟨hE, hW, hU, hB⟩ := c.ho_env hA h17 hho (fun _ _ ↦ rfl)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hFr, -⟩ := h.pre
-  have hK0 : Kept c.m0.dmem st.data.dmem := hd.choose_spec.2.2.2
+  have hK0 := hd.choose_spec.2.2.2
   refine ⟨rfl, rfl, rfl, rfl, c.ho_envEq hK.base h17, c.ho_tasks hA hho hK.cnt hK.nLt, hlr, hdh, hdf, hfh, ?_,
     Call.ho_nw h, Call.ho_rsJ h hslot, ?_, hc.steps, c.ho_seq h hc.composes.1 hc.composes.2, h.heapReads,
-    ⟨hE, hW, hU, hB, fun i hi ↦ hK0 _ (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hrest⟩,
+    ⟨hE, hW, hU, hB, fun i hi ↦ hK0 _ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).rt0
+      (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hrest⟩,
     hready, hJH.1, c.ho_offRt h hs4 hd, fun p hp ↦ hFr p (hd.rtMem hp), hbf, Call.ho_rsOff h hS hd hK.inv hs4,
     fun i hi q hq hw ↦ ?_⟩
   · -- the sink's stack within the kit's
@@ -139,9 +142,7 @@ theorem Call.ho_jobAt (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 
     unfold TransformFits drainFrame at hf
     unfold fsz
     omega
-  · have hs := hc.sink
-    rw [← hc.hrt, ← hc.hSs] at hs
-    exact hs
+  · exact hsT
   · obtain ⟨h1, h2⟩ := h.cell_off hS (K := hoK) rfl hd w0 i hi q hq
     rcases HandOver.dispW_stk hK.inv hw with h' | h'
     · exact h1 h'

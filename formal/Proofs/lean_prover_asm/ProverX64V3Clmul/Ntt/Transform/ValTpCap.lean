@@ -54,7 +54,7 @@ variable [Host] {k : Nat} {c : Call} {H : (Nat → BitVec 64) → BitVec 64 → 
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- A word of `c291` in the frame (region `0`'s offset `o`): its eight bytes. -/
-theorem c291_word (hA : At2 k c.m0 fsz c.Out H c291 P g st) {o : Nat} {v : Sym}
+theorem c291_word (hA : At2 k c.mR fsz c.Out H c291 P g st) {o : Nat} {v : Sym}
     (hw : (⟨0, o, 8, v⟩ : Write) ∈ c291.words) :
     KeccakF.WordAt st.data.dmem (g 17 + BitVec.ofNat 64 o) (v.eval (c291.envAt k g st.data)) := by
   intro i hi
@@ -63,7 +63,7 @@ theorem c291_word (hA : At2 k c.m0 fsz c.Out H c291 P g st) {o : Nat} {v : Sym}
   exact hA.m.known _ hw i hi
 
 /-- A pointer word of `c291` in the frame: region `0`'s offset `o'`. -/
-theorem c291_ptr (hA : At2 k c.m0 fsz c.Out H c291 P g st) {o o' : Nat}
+theorem c291_ptr (hA : At2 k c.mR fsz c.Out H c291 P g st) {o o' : Nat}
     (hw : (⟨0, o, 8, .ptr 0 o'⟩ : Write) ∈ c291.words) :
     KeccakF.WordAt st.data.dmem (g 17 + BitVec.ofNat 64 o) (g 17 + BitVec.ofNat 64 o') := by
   have := c291_word hA hw
@@ -72,7 +72,7 @@ theorem c291_ptr (hA : At2 k c.m0 fsz c.Out H c291 P g st) {o o' : Nat}
     rw [BitVec.ofInt_natCast]] at this
 
 /-- A ghost word of `c291` in the frame. -/
-theorem c291_var (hA : At2 k c.m0 fsz c.Out H c291 P g st) {o j : Nat}
+theorem c291_var (hA : At2 k c.mR fsz c.Out H c291 P g st) {o j : Nat}
     (hw : (⟨0, o, 8, .var j⟩ : Write) ∈ c291.words) :
     KeccakF.WordAt st.data.dmem (g 17 + BitVec.ofNat 64 o) (g j) :=
   c291_word hA hw
@@ -80,7 +80,7 @@ theorem c291_var (hA : At2 k c.m0 fsz c.Out H c291 P g st) {o j : Nat}
 /-- **The closure at the transpose's head**: at region `0`'s offset `176`, the job's environment, the capture
 `Call.tpCapR` in memory, in any memory `d` that agrees with the head's on the closure's bytes (region `0`'s `88`
 to `104` and `128` to `384`). -/
-theorem Call.tpCapR_at (hA : At2 k c.m0 fsz c.Out H c291 P g st) (hb : BaseAt c 291 g st.data) {d : DataMem}
+theorem Call.tpCapR_at (hA : At2 k c.mR fsz c.Out H c291 P g st) (hb : BaseAt c 291 g st.data) {d : DataMem}
     (hag : ∀ o, 88 ≤ o → o < 384 → (o < 104 ∨ 128 ≤ o) →
       d.get? (g 17 + BitVec.ofNat 64 o) = st.data.dmem.get? (g 17 + BitVec.ofNat 64 o)) :
     TCaptureAt d (g 17 + BitVec.ofNat 64 176) (c.tpCapR (g 17) (g 64)) := by

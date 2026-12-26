@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Runtime.DispKit.InitInv
 
 `poolSetup_step`: from `POOL`'s test before the setup (`AtPoolU`, two tasks and two threads at least) with
 the head's facts before the setup (`HeadInvU`), under the setup's contract with the direction flag
-(`PoolInitSpecDf`), to a stop or the lock's directive: `AtPoolT` there for the context the setup made
+(`PoolInitSpecDf`), to a stop or the lock's directive: `AtPool` there for the context the setup made
 (`initCtx`), from a head's data `d'` (`SetupHead`: the head's registers and flag, the setup's memory
 with `IN_TASK` clear, `HeadInv` there). With `disp_spec_atK` this runs the dispatch to its end.
 -/
@@ -95,7 +95,7 @@ theorem poolSetup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts'
     {st : MachineState} (h : AtPoolU K rs k c s n d0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ σ' p wp d',
       SetupHead K c σ line d0 σ' p wp d' ∧
-      AtPoolT K s' rs k (initCtx c p wp σ'.tls) n d' st') st := by
+      AtPool K s' rs k (initCtx c p wp σ'.tls) n d' st') st := by
   have hf := hU.fr
   have hoff := hE.offWrites hU
   have := hf.top; have := hf.f16; have := hf.lo; have := hf.S8

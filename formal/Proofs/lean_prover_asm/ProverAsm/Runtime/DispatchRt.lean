@@ -75,23 +75,29 @@ theorem threadBlock_ne_line (a : BitVec 64) (line : BitVec 64 × Nat) :
 section
 variable [Kraken.Labels]
 
-/-- **The threads stay ready to start** (`StartReady`) in memory that keeps the mapped bytes mapped and the read-only
+/-- **The threads stay ready to start** (`StartReady`) in memory that keeps their bytes mapped and the read-only
 words that a worker's start reads (`ThreadRo`). -/
-theorem StartReady.of_agree {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {d d' : DataMem}
-    (h : StartReady σ T tbs d) (hk : ∀ q, (d.get? q).isSome → (d'.get? q).isSome)
+theorem StartReady.of_agree_on {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {d d' : DataMem}
+    (h : StartReady σ T tbs d) (hk : ∀ q, StartMem σ T tbs q ∨ ThreadRo q → (d'.get? q).isSome)
     (hag : 2 ≤ T → ∀ q, ThreadRo q → d'.get? q = d.get? q) : StartReady σ T tbs d' := fun hT ↦ by
-  obtain ⟨hm, ha, h1, h2, h3, h4⟩ := h hT
+  obtain ⟨-, ha, h1, h2, h3, h4⟩ := h hT
   -- The word at `o` of a read-only block of `n` bytes.
   have word : ∀ {a : BitVec 64} {o n v : Nat}, o + 8 ≤ n ∧ n ≤ 64 → (∀ q, InRange a n q → ThreadRo q) →
       WordAt d (a + BitVec.ofNat 64 o) 8 v → WordAt d' (a + BitVec.ofNat 64 o) 8 v := fun ho hr hw ↦
     hw.of_agree fun i hi ↦ hag hT _ (hr _ (by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_add (by omega) (by omega)))
-  exact ⟨fun q hq ↦ hk q (hm q hq), ha,
+  exact ⟨hk, ha,
     fun l hl ↦ (h1 l hl).of_agree fun i hi ↦ hag hT _ (.inl (.inl ⟨l, hl, inRange_add (by decide) hi⟩)),
     word (n := 32) (by decide) (fun q hq ↦ .inl (.inr (.inl hq))) h2,
     word (n := 40) (by decide) (fun q hq ↦ .inl (.inr (.inr hq))) h3,
     fun l hl ↦ word (n := 16) (by decide) (fun q hq ↦ .inr ⟨l, hl, hq⟩) (h4 l hl)⟩
+
+/-- `StartReady.of_agree_on` where all mapped bytes stay mapped. -/
+theorem StartReady.of_agree {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {d d' : DataMem}
+    (h : StartReady σ T tbs d) (hk : ∀ q, (d.get? q).isSome → (d'.get? q).isSome)
+    (hag : 2 ≤ T → ∀ q, ThreadRo q → d'.get? q = d.get? q) : StartReady σ T tbs d' := fun hT ↦
+  h.of_agree_on (fun q hq ↦ hk q ((h hT).1 q hq)) hag hT
 
 /-- The bytes that a call which dispatches may unmap: those the runtime could change, and the blocks it
 freed. -/

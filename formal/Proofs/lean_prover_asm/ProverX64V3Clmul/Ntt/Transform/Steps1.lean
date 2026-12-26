@@ -94,10 +94,10 @@ theorem baseF_106 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
 
 /-- `start`, ghost `2` (RCX at the entry). -/
 theorem g_start {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hp : Pre c) (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) :
+    {st : MachineState} (hp : Pre c) (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) :
     (g 2).toNat = c.a.start := by
   obtain ⟨_, _, -, -, -, hrcx, -⟩ := hp.args
-  rw [show (2 : Nat) = Reg64.rcx.idx from rfl, hA.fixed.regs .rcx]
+  rw [show (2 : Nat) = Reg64.rcx.idx from rfl, (Call.fx hA).regs .rcx]
   exact hrcx
 
 /-- `B0` across a leaf whose edge names neither `21` nor `29`. -/
@@ -140,10 +140,10 @@ theorem num_low32 {x : BitVec 64} (h0 : 0 < x.toNat) (h : x.toNat ≤ 262144) : 
 /-- **The table's dimension at a cut** (region `2`, the table's 48 bytes at RSI): the word at `40`, its
 `Vec`'s length, is `N`, as at the entry. -/
 theorem Call.tbl_N (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     (hr2 : A.rs[2]? = some (Reg64.rsi.idx, 48)) : ((A.envAt k g st.data).load 2 40 8).toNat = c.a.N := by
   have hb2 : (A.envAt k g st.data).regions[2]? = some (reg c.m0 .rsi, 48) := by
-    rw [regions_at hr2, hA.fixed.regs .rsi]
+    rw [regions_at hr2, (Call.fx hA).regs .rsi]
   obtain ⟨ev, tb, hntt, -⟩ := hp.args
   obtain ⟨cap, -, -, hlen, -⟩ := hntt.2.1
   have hw : ProverAsm.Statement.Commit.UsizeAt c.m0.dmem (reg c.m0 .rsi + BitVec.ofNat 64 40) c.a.N := by
@@ -155,7 +155,7 @@ theorem Call.tbl_N (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) �
   obtain ⟨⟨-, aFR, -, -, -⟩, -, ⟨aRS, -, -⟩, -⟩ := hpw
   obtain ⟨-, -, ⟨hnR, -⟩, ⟨hnS, -⟩, -, -⟩ := hall
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
   have hsame : ∀ j < 8, st.data.dmem.get? (reg c.m0 .rsi + BitVec.ofNat 64 40 + BitVec.ofNat 64 j) =
       c.m0.dmem.get? (reg c.m0 .rsi + BitVec.ofNat 64 40 + BitVec.ofNat 64 j) := by
     intro j hj
@@ -164,7 +164,7 @@ theorem Call.tbl_N (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) �
     rw [e]
     have hq : (reg c.m0 .rsi + BitVec.ofNat 64 (40 + j)).toNat = (reg c.m0 .rsi).toNat + (40 + j) :=
       toNat_add_ofNat _ _ (by unfold NoWrap at hnR; omega)
-    refine hA.frame _ fun hx => ?_
+    refine (Call.fr hA) _ fun hx => ?_
     rcases hx with ⟨q, hq', b, sz, hb, h1, h2⟩ | hx | hx | hx
     · obtain rfl := hAp.dirty q hq'
       rw [regions_at hAp.r0, h17] at hb
@@ -191,15 +191,15 @@ theorem Call.tbl_N (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) �
 /-- **A byte as at the entry**: a byte of the cuts' regions, off the frame and the cut's heap part, data
 memory at the entry. -/
 theorem Call.get_entry {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     {a : BitVec 64}
     (hfr : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat + (fsz + 8) ≤ a.toNat ∨
       a.toNat < (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat)
     (hh : ¬ c.heap i g a) (hr : InRegions c.regs a) (hm : (c.m0.dmem.get? a).isSome) :
     st.data.dmem.get? a = c.m0.dmem.get? a := by
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
-  refine hA.frame a fun hx => ?_
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
+  refine (Call.fr hA) a fun hx => ?_
   rcases hx with ⟨q, hq, b, sz, hb, h1, h2⟩ | hx | hx | hx
   · obtain rfl := hAp.dirty q hq
     rw [regions_at hAp.r0, h17] at hb
@@ -214,12 +214,12 @@ theorem Call.get_entry {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → Machine
 
 /-- **The window's header's words at a cut** (region `1`, RDX's 33 bytes): as at the entry. -/
 theorem Call.win_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     (hr1 : A.rs[1]? = some (Reg64.rdx.idx, 33)) {o v : Nat} (ho : o + 8 ≤ 32)
     (hw : ProverAsm.Statement.Commit.UsizeAt c.m0.dmem (ProverAsm.Statement.Commit.off c.a.win o) v) :
     (A.envAt k g st.data).load 1 o 8 = BitVec.ofNat 64 v := by
   have hb1 : (A.envAt k g st.data).regions[1]? = some (reg c.m0 .rdx, 33) := by
-    rw [regions_at hr1, hA.fixed.regs .rdx]
+    rw [regions_at hr1, (Call.fx hA).regs .rdx]
   obtain ⟨ev, tb, -, hrdx, -⟩ := hp.args
   obtain ⟨hall, hpw⟩ := hp.entry_facts
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
@@ -250,12 +250,12 @@ theorem Call.win_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64)
 /-- **The source's words from `8` at a cut up to the transpose's dispatch** (region `3`, R8's 32 bytes; the heap
 part is its tag): as at the entry. -/
 theorem Call.src_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     (hi : i ≤ 291) {o v : Nat} (ho8 : 8 ≤ o) (ho : o + 8 ≤ 32)
     (hw : ProverAsm.Statement.Commit.UsizeAt c.m0.dmem (ProverAsm.Statement.Commit.off c.a.src o) v) :
     (A.envAt k g st.data).load 3 o 8 = BitVec.ofNat 64 v := by
   have hb3 : (A.envAt k g st.data).regions[3]? = some (reg c.m0 .r8, 32) := by
-    rw [regions_at hAp.r3, hA.fixed.regs .r8]
+    rw [regions_at hAp.r3, (Call.fx hA).regs .r8]
   obtain ⟨ev, tb, -, -, -, -, -, -, -, hr8, -⟩ := hp.args
   obtain ⟨hall, hpw⟩ := hp.entry_facts
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
@@ -284,7 +284,7 @@ theorem Call.src_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64)
 
 /-- **The source's words from `8` at a cut up to the transpose's dispatch**: as at the entry (`Call.SrcAt`). -/
 theorem Pre.srcAt_le (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     (hi : i ≤ 291) : c.SrcAt st.data := by
   intro j hj
   obtain ⟨ev, tb, -, -, -, -, -, -, -, hr8, -, h8, h16, h24, -⟩ := hp.args
@@ -325,7 +325,7 @@ theorem Pre.srcAt_le (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) 
 /-- **A walk that writes only the frame** keeps the source's words from `8` (`Call.SrcAt`). -/
 theorem Call.SrcAt.walk (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {S : SState} (h : c.SrcAt st.data)
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A) (hm : Match (A.envAt k g st.data) S st'.data)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A) (hm : Match (A.envAt k g st.data) S st'.data)
     {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) (hn : (3, 0, 32) ∉ lim)
     (hw : writesWithin S lim = true) : c.SrcAt st'.data := by
   intro j hj
@@ -338,7 +338,7 @@ theorem Call.SrcAt.walk (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 6
   have hq : (reg c.m0 .r8 + BitVec.ofNat 64 (8 + j)).toNat = (reg c.m0 .r8).toNat + (8 + j) :=
     toNat_add_ofNat _ _ (by unfold NoWrap at hnS; omega)
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
   refine (hm.sameOutside_within hA.wf hw) _ fun hx => ?_
   obtain ⟨q, hq', b, sz, hb, h1, h2⟩ := hx
   obtain rfl : q = (0, 0, 624) := (hlim q hq').resolve_right fun e => hn (e ▸ hq')
@@ -352,15 +352,15 @@ theorem Call.SrcAt.walk (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 6
 
 /-- **From `c66`**: to `c106` or a stop, with `deep` (ghost `22`) the plan's (`deepFit`). -/
 theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap 66) c66 (fact c PM 66) g st) :
+    {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap 66) c66 (fact c PM 66) g st) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) st := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) st := by
   obtain ⟨f44, f45, f46, f47, f48, f49, -⟩ := plan_free
   have hr : ∀ j, 41 ≤ j → ∀ p ∈ c66.rs, p.1 ≠ j := fun j hj p hp => by
     have : ∀ p ∈ c66.rs, p.1 < 20 := by decide
     have := this p hp
     omega
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 66) c66 (fact c PM 66) (g66 g) st :=
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 66) c66 (fact c PM 66) (g66 g) st :=
     Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM hA (by decide)
       (hr 44 (by decide)) f44) (by decide) (hr 45 (by decide)) f45) (by decide) (hr 46 (by decide)) f46)
       (by decide) (hr 47 (by decide)) f47) (by decide) (hr 48 (by decide)) f48) (by decide) (hr 49 (by decide)) f49
@@ -379,7 +379,7 @@ theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       edgeOk2 (σ106 S) c66 c106 7 S limF = true → σ106 S = [(22, v)] →
       (v.eval E).toNat = deepFit c.a.N c.a.numNtts c.a.start →
       Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s :=
+        (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA1 hm hpc hok
       (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_106 (B0.next hB0 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
@@ -403,9 +403,9 @@ theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       ∀ {w : List Leaf}, run code jt cuts 98 (afterDiv qi ri S) = some w →
       AllOf (fun lf => lf.stop.RetOk E k) w →
       AllOf (fun lf => ∀ st', lf.Holds E k st' → Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) st') w →
+        (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) st') w →
       Eventually (step1 Host.exe)
-        (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s := by
+        (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s := by
     intro S s qi ri hm hpc hax hdx hsi hle hq hrm w hw hret cont
     obtain ⟨d, pc⟩ := s
     change pc = Host.addrOf (k + 97) at hpc

@@ -156,9 +156,9 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.
     · rintro (h1 | h1 | ⟨h1, -⟩)
       · rcases h1 with h1 | h1
         · exact hs.notStk hS rfl 0 h1
-        · exact hs.reads (.inl ⟨h1.1, .inl (cnt_pool h1.2)⟩)
+        · exact hs.pl (hd.choose_spec.1.poolLate (c.own_poolLate hI h1))
       · exact hcell h1
-      · exact hK (.inr (.inr (.inr h1)))
+      · exact hK (.inr (.inr (.inr (.inl h1))))
   · -- the inline path: the sink's calls keep the window's words while they are off the heap
     have hHm : ¬ ProverAsm.Statement.Commit.X64.HeapAt c.H m.dmem q := fun hH ↦ hpub m hE.s1 hE.f1 hE.k1 q hH hrs
     rw [hso q ?_, hx.hu.agree _ _ hsame q (hB _) (hB _) hPq]
@@ -166,7 +166,7 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.
         (fun i d hd ↦ hseq.keep _ _ d q hq hd) _ _ hHm
     · rintro (h1 | ⟨h1, -⟩)
       · exact hK (h1.elim .inl fun h2 ↦ .inr (.inl h2))
-      · exact hK (.inr (.inr (.inr h1)))
+      · exact hK (.inr (.inr (.inr (.inl h1))))
 
 /-- **The window holds the same rows after the hand-over** (`Call.ho_winKept`). -/
 theorem Call.ho_winAt (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoEffW} (hx : c.HoEffOk x)
@@ -261,8 +261,7 @@ theorem Call.HoHead.heapOff_pub {Sd : Nat} {d : MachineData} (hH : c.HoHead Sd d
 
 /-- **The hand-over's dispatch is a call that dispatches** (`Call.kit_dispatchRt`): its output's bytes are none
 the dispatch reads at the entry. The sink's bytes by `TransformPre`, the heap's blocks by `Call.HoHead`, the cells by
-`SharedApart`; a byte of `Fresh` in the output is none of the dispatch's shared bytes (the statics, `WORKER_ID`), and
-none of the pool's memory, which is mapped at the entry (`Call.FreshOff`). -/
+`SharedApart`; a byte of `Fresh` in the output is none of those, which are mapped at the entry (`Call.FreshOff`). -/
 theorem Call.ho_dispatchRt (h : Pre c) (hF : c.FreshOff) {Sd w0 k : Nat} {σc σ' : RtState}
     {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData} {st : MachineState}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
@@ -273,19 +272,14 @@ theorem Call.ho_dispatchRt (h : Pre c) (hF : c.FreshOff) {Sd w0 k : Nat} {σc σ
   c.kit_dispatchRt h ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hd hI hA hStk fun q hr hb ↦ by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
       -, -, -, -, -, -, -, -, -, -, -, -, -, hDRJ, -⟩ := h.pre
-    obtain ⟨-, -, -, hPR0, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
       -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
-    rcases hb with hJ | hheap | ⟨i, hi, hc⟩ | ⟨hfr, -, -, -, hsh⟩
-    · exact hDRJ q hr hJ
+    rcases hb with hJ | hheap | ⟨i, hi, hc⟩ | ⟨hfr, -⟩
+    · exact hDRJ q (hr.imp_right .inl) hJ
     · exact (hH.heapOff q hheap).2.2 hr
-    · exact (hSA.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_left _
+    · exact (hSA.2.2.2.1 q hr).2.2.2 ⟨_, List.mem_append_left _
         (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hc⟩
-    · rcases hr with hpm | h1 | h1 | h1 | h1
-      · exact hF q ((hPR0.1.2.1 hpm.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
-      · exact hsh (.inr (.inl (.inl h1)))
-      · exact hsh (.inr (.inl (.inr (.inl h1))))
-      · exact hsh (.inr (.inr (.inr h1)))
-      · exact hsh (.inr (.inl (.inr (.inr h1))))
+    · exact hF q (h.wm_off hr).1 (.inr (.inr (hr.imp_left .inl))) hfr
 
 /-- **`Call.ho_hout_of`'s `hfin`**: not fusing rows, the window is the domain from row `0` (`Pre.win_dom`,
 `firstRow + windowRows ≤ 2^N`), so `Call.winAt_final_s4`'s side conditions hold: `numNtts` positive (the lanes), the
@@ -314,13 +308,13 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoEffW} {PreD : RtState → (Nat → B
     (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
     (hfin : c.plan.fusesRows = false → ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d →
       c.WinAt c.final d)
-    (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
+    (hHead : ∀ g st, At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
     (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.plan.fusesRows = false →
       c.HoHd (c.kctx w0) σc lines d0 → c.HoHead Sd d0 → HeadInv hoK (c.kctx w0) σc lines d0 → c.KitStk hoK (c.kctx w0) d0 →
       AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
         Blocks c.a.firstRow c.a.windowRows c.kL bs) :
-    ∀ g st d, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
+    ∀ g st d, At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       KitDone hoK k c.Out (c.hoBfD st.data) c.hoValK PreD g (g 8) c.rt c.tpX
         (fun kc σ l d1 ↦ c.HoHd kc σ l d1 ∧ d1 = st.data) d → fact c c.pm 1417 g d := by
   intro g st d hA hKD
@@ -340,38 +334,6 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoEffW} {PreD : RtState → (Nat → B
   obtain ⟨m, m', -, -, hE⟩ := hD.eff
   exact c.ho_fact1417 hA.p hD.df ⟨bs, σ', lines', hDn, hHp, hBl, hfin hnf pool f z hT _ hwd, wordAt_one_of_get hE.it⟩
 
-
-/-- **The hand-over's segment** with its head (`Call.ho_hin`) and its end (`Call.ho_hout_of`) discharged:
-`Call.seg_hoK`'s named hypotheses, the sink's calls composing (`hcomp`), and the end's `hDone` and `hfin`. -/
-theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
-    {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
-    (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
-    (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
-    (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
-    {x : HoLinW} (hx : c.HoLinOk x) (hg : c.HoGuard)
-    (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p) (hF : c.FreshOff)
-    (hJA : ∀ q, c.J q → ¬ InRange (off (rspOf c.m0) 8) 8 q ∧ ¬ InRange (reg c.m0 .rdx) 33 q ∧
-      ¬ InRange (reg c.m0 .rsi) 48 q)
-    (hFA : ∀ q, c.ArgR q → (c.m0.dmem.get? q).isSome → ¬ c.j.Fresh q)
-    (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
-    (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
-      AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
-        c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
-    (hcomp : c.j.Composes c.J c.H)
-    (hfin : c.plan.fusesRows = false → ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d →
-      c.WinAt c.final d)
-    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.plan.fusesRows = false →
-      c.HoHd (c.kctx w0) σc lines d0 → c.HoHead Sd d0 → HeadInv hoK (c.kctx w0) σc lines d0 → c.KitStk hoK (c.kctx w0) d0 →
-      AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
-      ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
-        Blocks c.a.firstRow c.a.windowRows c.kL bs) :
-    SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
-  have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
-  exact c.seg_hoK hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA hHead hSR
-    (c.ho_hout_of hS hx.eff (c.ho_rsJ h hslot) hFrs (c.ho_seq h hcomp fun p hp ↦ hFrs p ⟨_, Call.win_rs, hp⟩)
-      hfin hHead hDone)
 
 end
 

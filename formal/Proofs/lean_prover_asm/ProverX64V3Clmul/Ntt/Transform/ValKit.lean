@@ -7,8 +7,9 @@ public import ProverX64V3Clmul.Runtime.Join
 # The kit's calls' contracts from the pool's and a job's
 
 A site the kit runs (`DispSpecK`) takes `drain`'s contract on its job and the trampoline's, each in
-`DispPost`'s shape with the site's facts `Val`. `kit_drain` (`ValKitDrain`) gives `drain`'s from the pool's
-contract for race-free jobs and the job's (`JobSpec`, with the race-free side conditions), `kit_tramp` the trampoline's from the job's claims keeping the live blocks (`KeepsLiveJob`), both with
+`DispPost`'s shape with the site's facts `Val`. `kit_drain` gives `drain`'s from the pool's contract for
+race-free jobs (`DrainSpecRaceFree`) and the job's (`JobSpec`, with the race-free side conditions),
+`kit_tramp` the trampoline's from the job's claims keeping the live blocks (`KeepsLiveJob`), both with
 the same facts `JobVal`: on the output's bytes `Bf` (but the job's thread-local memory `Free` and the
 memory the runtime could change) memory is the claims in index order up to `Same`, the job's heap is in
 place, and a block new and kept is a scratch line once the job's claims keep the live blocks.
@@ -73,39 +74,6 @@ variable [Host] {rt : Runtime} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVe
   {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
   {Free : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Bf : BitVec 64 → Prop}
   {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-
-/-- **The trampoline's contract for a site**, from the job's claims keeping the live blocks, with `Si`
-bytes of stack: called on the claim of the `n > 0` tasks, for claims that write, outside the output's
-bytes `Bf`, nothing (no footprint, no block the renaming moves, no pointer word it renames), it meets
-`DispPost` with `JobVal`. -/
-theorem kit_tramp {Si : Nat} {Keep : Prop} (hkl : KeepsLiveJob rt Si T tbs off job cell Inv J Ready eff Same H)
-    (hu : UpToBlocks eff Same B P) (hw : ∀ c d, SameOutside d (eff c d) (W c)) (hnlt : job.tasks < 2 ^ 64)
-    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ (∀ d, ¬ B d q) ∧ ¬ P q)
-    (hcg : CellsGot T tbs off) :
-    SpecOrStop job.entry
-      (fun m ↦ reg m .rdi = job.data ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 job.tasks ∧
-        0 < job.tasks ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
-        WordAt m.dmem cell 8 w0 ∧ w0 < T ∧ TrampIn rt Si T tbs off job cell Inv J Ready H Bf σ lines m)
-      (DispPost Si (fun _ ↦ False) Bf rt σ T tbs off lines (JobVal T job.tasks eff Same Bf Free tbs off H Keep)) := by
-  rintro m ⟨hdi, hsi, hdx, hn, hsk, hal, hdf, hcw, hw0, hinv, hrdy, hsJ, hhp, hrt, htls, hoff, hstk⟩
-  have hc : ClaimOf T job.tasks ⟨0, job.tasks, w0⟩ := ⟨hn, Nat.le_refl _, hw0⟩
-  have hcp : ClaimPre Si job cell Inv J Ready ⟨0, job.tasks, w0⟩ m :=
-    ⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnlt], hsk, hal, hsJ, hcw, hinv,
-      hrdy w0 hcw, hdf⟩
-  refine (hkl hcg _ hc σ lines m ⟨hcp, hhp, hrt, htls, hoff⟩).mono fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, hnl⟩
-  refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ ?_,
-    ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs, fun q hb _ hR ↦ hso q ?_⟩,
-    hjh, fun _ ↦ hnl⟩
-  · obtain ⟨hW, hB, hP⟩ := hBf q fun h ↦ hq (.inr (.inr (.inl h)))
-    rw [hso q ?_, hu.agree _ _ hs q (hB _) (hB _) hP]
-    · exact hw _ _ q (hW _)
-    · rintro (h | ⟨h, -⟩)
-      · exact hq (.inl h)
-      · exact hq (.inr (.inr (.inr h)))
-  · rintro (h | ⟨h, -⟩)
-    · exact hstk q h hb
-    · exact hR h
 
 end
 

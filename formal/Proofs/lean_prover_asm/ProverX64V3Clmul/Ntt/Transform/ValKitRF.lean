@@ -1,12 +1,14 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValKitLin
+public import ProverAsm.Runtime.HeapGhost
+public import ProverAsm.Runtime.Order
 
 /-!
 # The kit's `drain` for a job with a heap, on both routes, with `HeapOld`
 
 The hand-over's end needs, of `drain`'s one run, the claims' memory, the job's heap in place and the heap's gain
-(`HeapOld`): `JobValOld`. Both routes give it from the runtime's contracts as they are (`ValKitRFDrain`).
+(`HeapOld`): `JobValOld`. Both routes give it from the runtime's contracts as they are.
 
 - `kit_drain_lin_ok`: the linearizable route (`DrainSpecLinearizable`). `HeapOld` comes from the guarded heap
   (`Runtime/HeapGhost`), for a trampoline whose code keeps the machine's heap `HeapOk` (`StepsRealizedOk`, a fact of
@@ -90,15 +92,12 @@ theorem drain_frame {Sd T : Nat} {eff : Claim → DataMem → DataMem} {Same : D
 end
 
 section
-variable [Host]
-
-/-- **`drain`'s precondition beyond `DrainPre` for a race-free job with a heap**: `DrainIn` (the job's heap in
-place and off `drain`'s stack) and the memory the runtime could hand out among `Fresh`. -/
-def DrainInRF (rt : Runtime) (Sd T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
-    (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
-    (H : DataMem → List (BitVec 64 × Nat)) (Fresh Bf : BitVec 64 → Prop) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  DrainIn rt Sd T tbs off job Inv J Ready H Bf σ lines m ∧ ∀ p, RtMem σ T lines m.dmem p → Fresh p
+variable [Host] {rt : Runtime} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
+  {job : Job} {w0 : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
+  {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {W R : Claim → BitVec 64 → Prop}
+  {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
+  {Free : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Fresh Bf : BitVec 64 → Prop}
+  {σ : RtState} {lines : Nat → BitVec 64 × Nat}
 
 end
 

@@ -170,7 +170,8 @@ theorem entry (h : X.Pre rt) {r : BitVec 64 × Nat} (hr : r ∈ X.rs ++ replRo) 
 theorem scratchPre (h : X.Pre rt) : ScratchPre X.T X.sc (X.rs ++ replRo) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem panicFree (h : X.Pre rt) : PanicFree X.S (X.rs ++ replRo ++ X.sc.regions X.T) X.m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc (X.rs ++ replRo) X.m0 :=
+theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc (X.rs ++ replRo) X.m0
+    (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 theorem rodata (h : X.Pre rt) : RodataSafe X.σ X.pool X.wp X.T X.m0.dmem
     (replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) := h.inline.1
@@ -255,7 +256,7 @@ theorem region_sc (h : X.Pre rt) {r s : BitVec 64 × Nat} (hr : r ∈ X.rs ++ re
 /-- A byte a dispatch reads is off the stack, not the runtime's, off the GOT, in no scratch or region. -/
 theorem reads (h : X.Pre rt) {q : BitVec 64} (hq : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q) :
     ¬ scratchRet X.m0 X.S q ∧ ¬ X.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (X.sc.regions X.T ++ (X.rs ++ replRo)) q :=
-  h.shared.2.2.2 q hq
+  h.shared.2.2.2.1 q (.inl hq)
 
 omit [Kraken.Labels] in
 theorem cell_mem {i : Nat} (hi : i < X.T) :
@@ -363,7 +364,9 @@ theorem writes (h : X.Pre rt) (hi : RInv rt X σc lc d) (hk : Kept d d')
     rtAt := RtAt.of_same hi.rtAt hk hs hnown fun l hl j hj hw ↦ (h.wr_byte hw).2.2.1 l hl j hj (by simp [InRange])
     tls := fun i hi' ↦
       ⟨(hi.tls i hi').1.of_sameOutside hk hs fun j hj _ ↦ hcell i hi' _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj),
-        (hi.tls i hi').2.1, (hi.tls i hi').2.2.1, (hi.tls i hi').2.2.2⟩ }
+        (hi.tls i hi').2.1, (hi.tls i hi').2.2.1, (hi.tls i hi').2.2.2.1, (hi.tls i hi').2.2.2.2.1,
+        fun q hq ↦ ⟨hk q ((hi.tls i hi').2.2.2.2.2.1 q hq).1, ((hi.tls i hi').2.2.2.2.2.1 q hq).2⟩,
+        (hi.tls i hi').2.2.2.2.2.2⟩ }
 
 end RInv
 

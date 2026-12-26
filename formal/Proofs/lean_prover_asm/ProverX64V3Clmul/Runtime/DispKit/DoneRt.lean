@@ -139,15 +139,16 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
     · exact .inr (.inl (isNone_of_kept hE.k1 h1))
     · exact .inr (.inr h1)
   -- a byte the publication, the call and the join leave, off the output and what the runtime could change
-  have keep : ∀ q, ¬ PubSet K c d0 q → ¬ Bf q → ¬ RtMem σc c.X.T lines d0.dmem q →
-      st.data.dmem.get? q = d0.dmem.get? q := fun q h1 h2 h3 ↦ by
+  have keep : ∀ q, ¬ PubSet K c d0 q → ¬ Bf q → ¬ RtMem σc c.X.T lines d0.dmem q → ¬ c.Late σc q →
+      st.data.dmem.get? q = d0.dmem.get? q := fun q h1 h2 h3 h4 ↦ by
     rw [hE.s3 q h1, hE.s2 q ?_, hE.s1 q h1]
-    rintro (h | h | ⟨h2', h⟩ | h | h)
+    rintro (h | h | ⟨h2', h⟩ | h | h | h)
     · exact h1 (.inr (.inl (by have := hf.f16; unfold InRange at h ⊢; omega)))
     · exact h1 (.inr (.inr (.inr h)))
     · exact h1 (.inr (.inr (.inl ⟨h2', h2', .inl h⟩)))
     · exact h2 h
     · exact h3 (rtm q h)
+    · exact h4 h
   -- a byte the publication or the join writes: none of the runtime's after the call, no GOT slot's
   have pubOff : ∀ q, PubSet K c d0 q → ¬ σ'.own q ∧ GotApart q 1 := fun q hq ↦ by
     have hsh : (q = c.X.it ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q)) →
@@ -195,7 +196,24 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
       · exact .inr (.inr (.inr (.inl h)))
     have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := .inl hdr
     have hfx : c.X.Fixed d0.dmem q := .inr (.inr (hq.elim .inl fun h ↦ .inr (.inr h)))
-    refine keep q ?_ (hBf q hdr) (fixOff q hfx)
+    refine keep q ?_ (hBf q hdr) (fixOff q hfx) fun ⟨h2, h⟩ ↦ ?_
+    swap
+    · have hds : DispatchStatics c.X.cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q := by
+        rcases hq with (h | h | h) | h
+        · exact .inl (.inl h)
+        · exact .inl (.inr (.inl h))
+        · exact .inr h
+        · exact .inl (.inr (.inr h))
+      rcases h with h | ⟨i, -, hi, h⟩
+      · exact hds.elim (h0.2.2.1 h2 q h).2.2.1 (h0.2.2.1 h2 q h).2.2.2
+      · have ha : InRange c.X.wp (workerBytes * c.X.T) q := by
+          have hnw := (ProverX64V3Clmul.Runtime.PoolAt.array (hI.pool h2).pool).2
+          have := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
+          unfold NoWrap workerBytes at hnw
+          unfold InRange workerBytes at *
+          bv_omega
+        have := (hI.pool h2).statics q ⟨h2, .inr (.inl ha)⟩
+        exact hds.elim this.1 this.2
     rintro (rfl | h | ⟨h2, h⟩ | h)
     · rcases hq with h | h
       · exact hI.pub.itStatics h
@@ -208,29 +226,7 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
       · exact this.2 h'
       · exact this.1 (.inr (.inr h'))
     · exact hreads _ hpr (hf.out_stack h).1
-  -- no worker started: the array is the head's
-  have ha : 2 ≤ c.X.T → ∀ i < c.X.T, ∀ a < workerBytes, st.data.dmem.get? (c.X.wp + BitVec.ofNat 64 (workerBytes * i + a)) =
-      d0.dmem.get? (c.X.wp + BitVec.ofNat 64 (workerBytes * i + a)) := fun h2 i hi a ha ↦ hE.arr h2 _ (by
-    have h3 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
-    have h4 := (ProverX64V3Clmul.Runtime.PoolAt.array (hI.pool h2).pool).2
-    unfold NoWrap at h4
-    rw [Nat.mul_succ] at h3
-    refine ProverX64V3Clmul.Runtime.inRange_add ?_ (by omega)
-    unfold workerBytes at *
-    omega)
-  have hW : 2 ≤ c.X.T → Woken c.X.T c.X.wp σc.thr d0.dmem st.data.dmem ∧
-      ∀ i < workerBytes, st.data.dmem.get? (c.X.wp + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.wp + BitVec.ofNat 64 i) := fun h2 ↦ by
-    refine ⟨fun i _ hi ↦ ?_, fun i hi ↦ by simpa using ha h2 0 (by omega) i hi⟩
-    have eo : ∀ j < 4, st.data.dmem.get? (onceAddr c.X.wp i + BitVec.ofNat 64 j) = d0.dmem.get? (onceAddr c.X.wp i + BitVec.ofNat 64 j) :=
-      fun j hj ↦ by
-        unfold onceAddr
-        rw [add_add_ofNat, Nat.add_assoc]
-        exact ha h2 i hi _ (by unfold workerOnce workerBytes; omega)
-    refine ⟨fun hw ↦ ⟨hw.of_agree eo, ?_⟩, fun h1 h2 ↦ absurd (h2.of_agree fun j hj ↦ (eo j hj).symm) h1⟩
-    unfold threadOf
-    refine congrArg _ (wordOf_congr fun j hj ↦ ?_)
-    rw [add_add_ofNat]
-    exact ha h2 i hi j (by unfold workerBytes; omega)
+  have hW := hE.woken
   -- the pool's blocks are no scratch's lines, so they stay live
   have hlv : ∀ b, 2 ≤ c.X.T → (b = (c.X.p, poolBytes) ∨ b = (c.X.wp, workerBytes * c.X.T) ∨ b.2 = threadBytes) → b ∈ σc.live →
       b ∈ σ'.live := fun b h2 hb hl ↦ hlive b hl fun i hi he ↦ by

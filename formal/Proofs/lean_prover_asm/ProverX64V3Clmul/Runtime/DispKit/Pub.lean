@@ -24,7 +24,7 @@ code gives the context (`DispCtx`: the runtime, the pool's parameters `DispPool`
 and the callees' stack below it) and, at the head, the context's facts (`HeadInv`: the frame and the
 stack below it data memory, off the dispatch's shared bytes and the runtime's; the pool's and the
 thread's statics as `PubPre`/`PoolPre` state them; the vtable). The kit turns them into the
-publication's ends: at `drain`'s entry with `DrainPre` (`AtDrain`), at the trampoline's entry on
+publication's ends: at the store that opens the dispatch (`AtOpenK`), at the trampoline's entry on
 `[0, n)` (`AtTramp`), or at the inline path's head (`AtInl`). Every slow path of the sequence is
 infeasible under `HeadInv`.
 
@@ -40,7 +40,7 @@ end of the dispatch (`AtDoneK`).
 namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
-open ProverX64V3Clmul.Runtime (JoinAt PubPre PubBytes)
+open ProverX64V3Clmul.Runtime (PubPre PubBytes)
 
 @[expose] public section
 
@@ -178,13 +178,13 @@ structure DispSite where
   the head's walk's `rs`). -/
   zR : List (Reg64 × Sym) := []
   /-- The register that holds the job's environment (`e`, region `0`'s `data`) at `POOL`'s test,
-  set before the head: the lock's walk writes the job's word from it (`lockGood`), and the head's
+  set before the head: the lock's walk writes the job's word from it (`openGood`), and the head's
   leaf to `POOL`'s test names its value (`dataROk`). None: the lock's walk computes the address
   (`.ptr 0 data`). -/
   dataR : Option Reg64 := none
   /-- The registers that hold the dispatch lock's address (`DVal.lock`) from the lock's walk
   through the locks' release, which takes the lock through them (`unS`): the lock's walk sets them
-  (`lockGood`), and the wake loop, `drain`'s call and the join keep them (each among `kr`, so
+  (`openGood`), and the site's wait keeps them (each among `kr`, so
   callee-saved, with `(r, .lock)` among `callRegs`: `DispCode.okLR`). Empty: the release reads the
   lock's address from a frame word or computes it (`DispCode.lk`). -/
   lockRegs : List Reg64 := []
@@ -399,26 +399,6 @@ structure PubKeep [Kraken.Labels] (K : DispSite) (c : DispCtx) (sl : List (Nat �
   frame : ∀ q, ¬ DispW K c d0 q → InRange c.base K.fsz q → d.get? q = d0.dmem.get? q
   slots : ∀ s ∈ sl, WordAt d (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c d0).toNat
 
-/-- **At `drain`'s entry**, from the head's `d0`, `n` tasks, `Sd` bytes of stack for the claims:
-the return address `K.back`; `DrainPre` of the job from the counter `0`; the `Pool` as `JoinAt`
-states it at `drain`'s return, its bytes but at the publication's offsets (`PubOff`) the head's;
-`PubKeep`; `K.callRegs`. -/
-structure AtDrain (K : DispSite) (k : Nat) (c : DispCtx) (n Sd : Nat)
-    (d0 : MachineData) (st : MachineState) : Prop where
-  pc : st.pc = Kraken.label! drainLabel
-  rsp : rspOf st.data = c.base + 8#64
-  ret : WordAt st.data.dmem (c.base + 8#64) 8 (Host.addrOf (k + K.back)).toBitVec.toNat
-  retA : retOf st.data = Host.addrOf (k + K.back)
-  T2 : 2 ≤ c.X.T
-  pre : DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 st.data
-  rdi : reg st.data .rdi = c.X.p
-  join : JoinAt c.X.p st.data.dmem
-  pool : ∀ i < poolBytes, ¬ ProverX64V3Clmul.Runtime.PubOff i →
-    st.data.dmem.get? (c.X.p + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.p + BitVec.ofNat 64 i)
-  arr : ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → st.data.dmem.get? q = d0.dmem.get? q
-  keep : PubKeep K c K.slots d0 st.data.dmem
-  regs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c d0
-
 /-- **At the trampoline's entry** on `[0, n)`, `0 < n`, as worker `w0`: the return address
 `K.tback`; `e`, `0`, `n` in RDI, RSI, RDX; RSP `8` modulo `16`; `PubKeep` with the pool's memory
 the head's; `K.callRegs`. -/
@@ -542,12 +522,11 @@ end
 section
 variable [Host]
 
-/-- **At `POOL`'s test** (`H.pool`), two tasks and two threads at least: as `AtInl`, and the job's
+/-- **At `POOL`'s test** (directive `pool`), two tasks and two threads at least: as `AtInl`, and the job's
 environment in `DispSite.dataR`. -/
-structure AtPool {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)}
-    (H : HeadCode code K rs) (k : Nat) (c : DispCtx) (n : Nat) (d0 : MachineData)
-    (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + H.pool)
+structure AtPool (K : DispSite) (pool : Nat) (rs : List (Reg64 × Sym)) (k : Nat) (c : DispCtx)
+    (n : Nat) (d0 : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + pool)
   n2 : 2 ≤ n
   T2 : 2 ≤ c.X.T
   rsp : rspOf st.data = c.base + 16#64
@@ -862,7 +841,7 @@ fewer than two tasks or threads (the code adds `TOPOLOGY`'s counts modulo `2^64`
 theorem head_ends (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadK K k c σc lines n st) :
     Eventually (step1 Host.exe) (fun st' ↦ (AtInl K k c rs st.data st' ∧ (n < 2 ∨ c.X.T % 2 ^ 64 < 2)) ∨
-      AtPool H k c n st.data st') st := by
+      AtPool K H.pool rs k c n st.data st') st := by
   have hI := h.inv
   have hf := hI.fr
   have hpub := hI.pub
@@ -970,13 +949,13 @@ theorem head_ends (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
 theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadK K k c σc lines n st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtInl K k c rs st.data st' ∨
-      AtPool H k c n st.data st') st :=
+      AtPool K H.pool rs k c n st.data st') st :=
   (head_ends H hp h).mono fun _ h' ↦ h'.imp_left And.left
 
 /-- **Two tasks and two threads take the pool's path**: the head ends at `POOL`'s test. -/
 theorem head_pool (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadK K k c σc lines n st) (hn : 2 ≤ n) (hT : 2 ≤ c.X.T) (hTlt : c.X.T < 2 ^ 64) :
-    Eventually (step1 Host.exe) (AtPool H k c n st.data) st :=
+    Eventually (step1 Host.exe) (AtPool K H.pool rs k c n st.data) st :=
   (head_ends H hp h).mono fun _ h' ↦ h'.elim (fun ⟨_, hx⟩ ↦ by
     rw [Nat.mod_eq_of_lt hTlt] at hx
     omega) id

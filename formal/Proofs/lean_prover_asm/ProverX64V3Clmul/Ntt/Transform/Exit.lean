@@ -29,7 +29,7 @@ variable [Host]
 
 /-- **At cut `A`** with its fact. -/
 abbrev Call.AtF (c : Call) (k : Nat) (PM : PMem) (A : Cut2) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k c.m0 fsz c.Out (c.heap A.i) A (fact c PM A.i) g st
+  At2 k c.mR fsz c.Out (c.heap A.i) A (fact c PM A.i) g st
 
 /-- **At cut `A`** with its fact, for some ghosts. -/
 def Call.Lands (c : Call) (k : Nat) (PM : PMem) (A : Cut2) (s : MachineState) : Prop :=
@@ -119,7 +119,7 @@ theorem Pre.it_apart (hp : Pre c) :
 
 /-- A byte a return writes: the frame's (scratch stack) or the result's. -/
 theorem lim_res (hp : Pre c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {i : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st)
     (hr0 : A.rs[0]? = some (17, fsz + 8)) (hr4 : A.rs[4]? = some (Reg64.rdi.idx, 48)) {a : BitVec 64}
     (h : InLim (A.envAt k g st.data) limR a) : scratch c.m0 c.S a ∨ InRange (reg c.m0 .rdi) 48 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -130,7 +130,7 @@ theorem lim_res (hp : Pre c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     obtain ⟨hS0, hS1, -⟩ := hp.stackOk
     have hfs := hp.stack
     have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-      rw [← hA.fixed.base, BitVec.add_sub_cancel]
+      rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
     have e17 : (g 17).toNat = (rspOf c.m0).toNat - fsz := by
       rw [h17]
       exact ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
@@ -141,9 +141,9 @@ theorem lim_res (hp : Pre c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     rw [inRange_iff (by omega), eS]
     simp only [fsz] at h1 h2 e17 hfs
     omega
-  · rw [regions_at hr4, hA.fixed.regs .rdi] at hb
+  · rw [regions_at hr4, (Call.fx hA).regs .rdi] at hb
     cases hb
-    have hnw := hA.wf.noWrap 4 _ _ (by rw [regions_at hr4, hA.fixed.regs .rdi])
+    have hnw := hA.wf.noWrap 4 _ _ (by rw [regions_at hr4, (Call.fx hA).regs .rdi])
     refine .inr ?_
     rw [inRange_iff hnw]
     simp only at h1 h2
@@ -166,7 +166,7 @@ theorem Call.ret_leaf (hp : Pre c) {A : Cut2} {g : Nat → BitVec 64} {st s : Ma
   obtain ⟨w0, w8, w16, w24, w32, w40⟩ := hw
   let env := A.envAt k g st.data
   have hb4 : env.regions[4]? = some (reg c.m0 .rdi, 48) := by
-    rw [regions_at hr4, hA.fixed.regs .rdi]
+    rw [regions_at hr4, (Call.fx hA).regs .rdi]
   have u : ∀ {o : Nat} {j : Nat} {n : Nat}, o + 8 ≤ 48 → (g j).toNat = n →
       (∀ t < 8, findWrite 4 (o + t) S.mem = some (.var j, t)) → UsizeAt s.data.dmem (off (reg c.m0 .rdi) o) n :=
     fun ho hj hw' ↦ hj ▸ ProverAsm.Bus.X64.Coarsen.usize_leaf hm hb4 ho hw'
@@ -178,7 +178,7 @@ theorem Call.ret_leaf (hp : Pre c) {A : Cut2} {g : Nat → BitVec 64} {st s : Ma
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     obtain ⟨h1, h2⟩ := hp.it_apart
     exact hso _ (by rintro (h | h) <;> contradiction)
-  refine ⟨hpc', hrsp, Call.DoneAt.post hp hd hJH hbs hwin hsv ((hm.df).trans hB.b0.df) (hm.kept_ro hA.wf)
+  refine ⟨hpc'.trans (by rw [retOf_eq_word, retOf_eq_word]; exact congrArg _ (Call.mR_ret c)), hrsp, Call.DoneAt.post hp hd hJH hbs hwin hsv.1 ((hm.df).trans hB.b0.df) (hm.kept_ro hA.wf)
     hso ⟨?_, u (by omega) hB.b0.num w8,
       u (by omega) hst w16, u (by omega) (hB.g26 (by omega)) w24, ⟨_, u (by omega) rfl w32⟩, ?_⟩ hit'⟩
   · have := u (o := 0) (by omega) hB.b0.logd w0

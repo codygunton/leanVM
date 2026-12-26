@@ -99,18 +99,6 @@ abbrev tpJob : Job := tpK.job (c.kctx 0) c.tpc.tiles
 /-- The transpose's closure at its head, the stream byte `s`. -/
 abbrev tpCapS (s : BitVec 64) : TCapture := c.tpCapR c.tpB s
 
-/-- **`drain`'s precondition beyond `DrainPre`** at the transpose's site, with `St` bytes of stack for the
-closure's callees: the pool's race-free contract's on the job, for the closure with some stream byte. -/
-def tpPreD (St : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  ∃ s, DrainIn c.rt (tlmStack St) c.T c.sc.tbs c.sc.off c.tpJob (TlmInv c.sc.off c.tpJob.data (c.tpCapS s))
-    (InRegions (tlmRegions (c.tpCapS s) c.tpJob.data)) (fun _ _ ↦ True) (fun _ ↦ []) c.tpBf σ lines m
-
-/-- **The trampoline's precondition beyond its registers and stack** at the transpose's site, as `tpPreD`. -/
-def tpPreI (St : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  ∃ s, TrampIn c.rt (tlmStack St) c.T c.sc.tbs c.sc.off c.tpJob c.cell
-    (TlmInv c.sc.off c.tpJob.data (c.tpCapS s)) (InRegions (tlmRegions (c.tpCapS s) c.tpJob.data))
-    (fun _ _ ↦ True) (fun _ ↦ []) c.tpBf σ lines m
-
 omit [Kraken.Labels] in
 /-- The job's environment: region `0`'s `176`. -/
 theorem tpJob_data [Kraken.Labels] : c.tpJob.data = c.tpB + BitVec.ofNat 64 176 :=
@@ -151,7 +139,7 @@ theorem Call.ArgSafe.notShared {q : BitVec 64} (hs : c.ArgSafe q) {bs : List Nat
     ¬ (c.kctx w0).X.Shared lines d.dmem q := by
   have hD := hd.choose_spec.1
   rintro ((⟨-, hpm⟩ | hit | ⟨i, hi, hl⟩) | (hst | hit | hcl))
-  · exact hs.reads (.inl (hD.2.2.2.1 q hpm))
+  · exact hs.pl (hD.poolLate (.inl hpm))
   · exact hs.it (eq_of_inRange_one hit)
   · exact hs.not_rtMem hd (.inr (.inr ⟨i, hi, hl⟩))
   · rcases hst with h1 | h1 | h1
@@ -175,24 +163,24 @@ theorem Pre.cell_off (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
   have hsc : InRegions (c.sc.regions c.T) q :=
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
-  have nreads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fun hr ↦ by
+  have nw : ¬ c.Rd0 q := fun hr ↦ by
     obtain ⟨r, hr', hin⟩ := hsc
-    exact (hSA.2.2.2 q hr).2.2.2 ⟨r, List.mem_append_left _ hr', hin⟩
+    exact (hSA.2.2.2.1 q hr).2.2.2 ⟨r, List.mem_append_left _ hr', hin⟩
   have nit : q ≠ c.itA := fun he ↦ hSP q hsc ⟨_, mI, by rw [he]; exact ProverX64V3Clmul.DispKit.inRange_self _⟩
   refine ⟨fun hst ↦ hIDP.2.1 q hsc ((Pre.kstk_iff hS hK w0).mp hst), ?_⟩
   rintro ((⟨-, hpm⟩ | hit | ⟨j, hj, hl⟩) | (hst | hit | hcl))
-  · exact nreads (.inl (hD.2.2.2.1 q hpm))
+  · exact nw (hD.poolLate (.inl hpm)).work
   · exact nit (eq_of_inRange_one hit)
   · by_cases hij : i = j
     · subst hij
-      exact ((hTls i hi).2.2.2 q hq).2 hl
+      exact ((hTls i hi).2.2.2.1 q hq).2 hl
     · exact (hTls i hi).2.2.1 j hj hij q (.inl hq) (.inr hl)
   · rcases hst with h1 | h1 | h1
-    · exact nreads (.inr (.inl h1))
-    · exact nreads (.inr (.inr (.inl h1)))
-    · exact nreads (.inr (.inr (.inr (.inr h1))))
+    · exact nw (.inl (.inr (.inl h1)))
+    · exact nw (.inl (.inr (.inr (.inl h1))))
+    · exact nw (.inl (.inr (.inr (.inr (.inr h1)))))
   · exact nit (eq_of_inRange_one hit)
-  · exact nreads (.inr (.inr (.inr (.inl hcl))))
+  · exact nw (.inl (.inr (.inr (.inr (.inl hcl)))))
 
 /-- A byte of `transform`'s frame (`632` bytes from its base) is `transform`'s stack. -/
 theorem Pre.frame_sr (h : Pre c) {o n : Nat} (hon : o + n ≤ 632) {q : BitVec 64}
@@ -250,7 +238,7 @@ theorem Pre.regs_arg (h : Pre c) {q : BitVec 64}
     intro r hr hrI hrW hin hm
     obtain ⟨h1, h2, -, h4, h5⟩ := h.rs_off hR hSP hSA hr hin
     have nwr := (hR.entry (mem_rw_tables hr)).1.1
-    refine ⟨⟨h2, hm, h4, h5, h1, fun he ↦ not_both_of_apart hrI nwr nwI hin (he ▸ ProverX64V3Clmul.DispKit.inRange_self _)⟩, fun hw ↦ ?_⟩
+    refine ⟨⟨h2, hm, h4, fun h ↦ h5 (.inl h), fun h ↦ h5 (.inr h), h1, fun he ↦ not_both_of_apart hrI nwr nwI hin (he ▸ ProverX64V3Clmul.DispKit.inRange_self _)⟩, fun hw ↦ ?_⟩
     rcases hrW with hrW | hrW
     · exact not_both_of_apart hrW nwr nwW hin hw
     · exact not_both_of_apart hrW nwW nwr hw hin
@@ -306,12 +294,12 @@ theorem slot_frame (hf : FrameOk K c) {s : Nat × Nat × DVal} (hs : s.1 + s.2.1
   omega
 
 /-- **`TOPOLOGY`'s bytes**, shared, are none a dispatch may change. -/
-theorem topo_notKitW (hI : HeadInv K c σc lines d) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ K.fsz)
+theorem topo_notKitW (hI : HeadInv K c σc lines d) (hO : LateOff σc c.X.p c.X.wp c.X.T c.X.tbs c.X.cell) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ K.fsz)
     (hbf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d.dmem q) {q : BitVec 64}
     (hq : InRange (addrOf topologyLabel) topoBytes q) : ¬ KitW K c σc lines Bf d q := by
   have hsh : c.X.Shared lines d.dmem q := .inr (.inl (Or.inl hq))
   have nstk : ¬ K.Stk c q := fun h' ↦ hI.stackX q h' hsh
-  rintro ((hx | hx | ⟨s, hs, hin⟩ | ⟨hT, hpm⟩ | hx) | hx | hx | hx | ⟨i, hi, hin⟩)
+  rintro ((hx | hx | ⟨s, hs, hin⟩ | ⟨hT, hpm⟩ | hx) | hx | (hx | hx | ⟨i, hi, hin⟩) | ⟨hT, hx⟩)
   · exact hI.pub.itStatics (by rw [← hx]; exact Or.inl hq)
   · exact nstk (hI.fr.frame_stk (base16_frame hI.fr hx))
   · exact nstk (hI.fr.frame_stk (slot_frame hI.fr (hsl s hs) hin))
@@ -321,20 +309,24 @@ theorem topo_notKitW (hI : HeadInv K c σc lines d) (hsl : ∀ s ∈ K.slots, s.
   · exact (hI.own q hsh).1 hx
   · exact not_isNone_of_isSome (hI.mapped q hsh) hx
   · exact hI.linesApart i hi q hin (.inr (.inr (.inl (Or.inl hq))))
+  · rcases lateFree_poolLate hT (hI.pool hT).pool hx with h | ⟨-, h⟩
+    · exact ((hI.pool hT).statics q h).1 (.inl hq)
+    · exact (hO hT q h).2.2.1 (.inl hq)
 
 /-- **The frame's top** (from offset `632`, above the site's slots: the caller's return address) is none of the
 bytes a dispatch may change. -/
-theorem frameTop_notKitW (hI : HeadInv K c σc lines d) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 632)
+theorem frameTop_notKitW (hI : HeadInv K c σc lines d) (hL : ∀ q, c.Late σc q → ¬ K.Stk c q) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 632)
     (hbf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d.dmem q) {o : Nat} (h1 : 632 ≤ o) (h2 : o < K.fsz) :
     ¬ KitW K c σc lines Bf d (c.base + BitVec.ofNat 64 o) := by
   have hst := hI.fr.frame_stack h2
-  rintro (hx | hx | hx | hx | ⟨i, hi, hin⟩)
+  rintro (hx | hx | (hx | hx | ⟨i, hi, hin⟩) | hx)
   · exact notDispW_frame hI (by omega) h2 (fun s hs ↦ offSlot_of hI.fr h2 (by have := hsl s hs; omega)
       (.inr (by have := hsl s hs; omega))) hx
   · exact (hbf _ hx).1 hst
   · exact hI.stkOwn _ hst hx
   · exact not_isNone_of_isSome (hI.stkMapped _ hst) hx
   · exact hI.stackX _ hst (.inl (.inr (.inr ⟨i, hi, hin⟩)))
+  · exact hL _ hx hst
 
 end
 
@@ -349,14 +341,21 @@ theorem Call.ArgSafe.notKitW {q : BitVec 64} (hs : c.ArgSafe q) (hS : fsz + 8 �
     ¬ KitW K (c.kctx w0) σc lines Bf d q := by
   have nstk := hs.notStk hS hK w0
   have hD := hd.choose_spec.1
-  rintro ((hx | hx | ⟨s, hs', hin⟩ | ⟨-, hpm⟩ | hx) | hx | hx)
+  rintro ((hx | hx | ⟨s, hs', hin⟩ | ⟨-, hpm⟩ | hx) | hx | hx | hx)
   · exact hs.it hx
   · exact nstk (hI.fr.frame_stk (base16_frame hI.fr hx))
   · exact nstk (hI.fr.frame_stk (slot_frame hI.fr (hsl s hs') hin))
-  · exact hs.reads (.inl (hD.2.2.2.1 q hpm))
+  · exact hs.pl (hD.poolLate (.inl hpm))
   · exact nstk (hI.fr.out_stack hx).1
   · exact hBf hx
   · exact hs.not_rtMem hd hx
+  · exact hs.pl (hd.late (c.kitCtx_kctx w0) hI hx)
+
+/-- **What the pool's threads write late is off a dispatch's call's stack.** -/
+theorem Call.DoneAt.late_stk (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fsz = 640) {w0 : Nat} {bs : List Nat}
+    {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : c.DoneAt bs σc lines d)
+    (hI : HeadInv K (c.kctx w0) σc lines d) (q : BitVec 64) (hq : (c.kctx w0).Late σc q) : ¬ K.Stk (c.kctx w0) q :=
+  fun hs ↦ (h.safe_stack ((Pre.kstk_iff hS hK w0).mp hs)).pl (hd.late (c.kitCtx_kctx w0) hI hq)
 
 /-- **What a dispatch of `transform`'s may change** lies in region `0`'s `624` bytes or the outer memory, for a site
 whose slots are below `632` and an output `Bf` off the call's stack, the shared bytes and the safe bytes but the
@@ -388,7 +387,7 @@ theorem Call.kit_cov (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
     · have hq : q = (c.kctx w0).base + BitVec.ofNat 64 ((q - c.tpB).toNat + 8) := by
         rw [show (c.kctx w0).base = kbase (fun _ ↦ c.tpB) from rfl, kbase_off]
         exact ProverAsm.Runtime.eq_add_off.symm
-      exact frameTop_notKitW hI hsl hbf (by omega) (by rw [hK]; omega) (hq ▸ hW)
+      exact frameTop_notKitW hI (hd.late_stk h hS hK hI) hsl hbf (by omega) (by rw [hK]; omega) (hq ▸ hW)
     · refine argC (.inl ?_)
       rw [← Call.tpB_632]
       exact inRange_shift (by decide) (by omega) (by omega)
@@ -396,7 +395,7 @@ theorem Call.kit_cov (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
   · exact argC (.inr (.inr (.inl hin)))
   · exact argC (.inr (.inr (.inr (.inl hin))))
   · exact argC (.inr (.inr (.inr (.inr hin))))
-  · exact topo_notKitW hI hsl' hbf hin hW
+  · exact topo_notKitW hI hd.choose_spec.1.2.2.1.2.2.1 hsl' hbf hin hW
 
 /-- **A dispatch of `transform`'s keeps the source's tag word and `TOPOLOGY`'s `Once` word.** -/
 theorem Call.kit_keep (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fsz = 640)
@@ -414,7 +413,7 @@ theorem Call.kit_keep (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.
   · have hnw := hI.pub.topoNw
     unfold NoWrap topoBytes at hnw
     obtain ⟨h1, h2⟩ := inRange_unshift (o := 16) (by omega) hq
-    exact topo_notKitW hI hsl hbf (by unfold InRange topoBytes; omega)
+    exact topo_notKitW hI hd.choose_spec.1.2.2.1.2.2.1 hsl hbf (by unfold InRange topoBytes; omega)
 
 end
 
@@ -491,90 +490,6 @@ theorem Call.ArgSafe.offRt {q : BitVec 64} (hs : c.ArgSafe q) (hg : GotApart q 1
   ⟨fun ho ↦ hs.not_rtMem hd (.inl ho), hg, fun i hi hin ↦ hin.elim
     (fun h1 ↦ hs.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h1⟩)
     fun h1 ↦ hs.not_rtMem hd (.inr (.inr ⟨i, hi, h1⟩))⟩
-
-/-- **The transpose's closure's address facts** at its head, for any stream byte. -/
-theorem Pre.tlmOk (h : Pre c) (hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1) (s : BitVec 64) :
-    TlmOk (c.sc.tbs 0) c.sc.off c.tpJob.data (c.tpCapS s) := by
-  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -,
-    -, -, -, -, -, hR, hSP, -, -, hIDP, hTI, -, hCxa, hSA, -⟩ := h.pre
-  have hcap := c.tpCap_R c.tpB s
-  have hnwW := h.win_noWrap
-  have hle : 8 * (c.a.numNtts * c.msgRows) ≤ 8 * (c.a.windowRows * c.a.numNtts) := by
-    have := h.msgRows_le
-    rw [Nat.mul_comm c.a.numNtts]; exact Nat.mul_le_mul_left 8 (Nat.mul_le_mul_right _ this)
-  have hnwO : NoWrap c.a.w (8 * (c.a.numNtts * c.msgRows)) := by unfold NoWrap at hnwW ⊢; omega
-  have mA : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ c.rs ev tb := fun r hr ↦
-    List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
-  have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
-    simp [TransformArgs.regions]
-  have mM : (c.a.msgPtr, 8 * c.a.msg.length) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
-    simp [TransformArgs.regions]
-  have mT : (addrOf scratchTlsIndexLabel, 16) ∈ trInl c.sc :=
-    List.mem_append_right _ (List.mem_singleton_self _)
-  have hpA : (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_cons.mp hR.pw).2).1
-  simp only [TransformArgs.regions, nttRegions, List.cons_append, List.nil_append] at hpA
-  obtain ⟨-, hpA⟩ := List.pairwise_cons.mp hpA
-  obtain ⟨-, hpA⟩ := List.pairwise_cons.mp hpA
-  obtain ⟨p3, -⟩ := List.pairwise_cons.mp hpA
-  have apM : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) c.a.msgPtr (8 * c.a.msg.length) :=
-    p3 (c.a.msgPtr, _) (by simp)
-  have apT : Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) (addrOf scratchTlsIndexLabel) 16 :=
-    hR.cross' (List.mem_cons_of_mem _ (List.mem_append_left _ mW))
-      (mem_trRo (List.mem_append_right _ (List.mem_singleton_self _)))
-  have offW := (hR.entry (mem_rw_tables (mA _ mW))).1.2
-  -- the stack's bounds
-  have hS0 := hRt.1.1
-  have hS1 := hRt.1.2.1
-  have hst := h.stack
-  have hf : fsz = 624 := rfl
-  have e1 : c.tpB.toNat = (rspOf c.m0).toNat - 624 :=
-    ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [hf] at hst; omega)
-  have e2 : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - c.S :=
-    ProverAsm.Commit.X64.toNat_sub_ofNat hS0
-  have eo : ∀ o, o < 632 → (c.tpB + BitVec.ofNat 64 o).toNat = c.tpB.toNat + o := fun o ho ↦
-    NativeRustcX64.Sym.toNat_add_ofNat _ _ (by rw [e1]; rw [hf] at hst; omega)
-  have tlsNw : NoWrap tlsIndex 16 := tlsIndex_eq ▸ hTI.2.1
-  refine ⟨Call.TpCap.geom h hcap, fun r hr ↦ ?_, fun r hr ↦ ?_, fun p hp hc ↦ ?_, hGot, hCxa,
-    hwin.2.2.2.2.2.2.1⟩
-  · -- the regions do not wrap
-    simp only [tlmRegions, List.mem_cons] at hr
-    rcases hr with rfl | rfl | rfl | hr
-    · exact hnwO
-    · exact hks.1
-    · exact tlsNw
-    · obtain ⟨o, -, ho, hn, -, he⟩ := c.reads_frame s r hr
-      rw [he]
-      exact h.frame_nw (by omega) hn
-  · -- the output apart from the others
-    simp only [tlmRegions, List.tail_cons, List.mem_cons] at hr
-    rcases hr with rfl | rfl | hr
-    · exact apart_of_sub apM (Nat.le_refl _) (by show c.a.w.toNat + 8 * (c.a.numNtts * c.msgRows) ≤ _; omega)
-    · rw [tlsIndex_eq]
-      exact apart_of_sub apT (Nat.le_refl _) (by show c.a.w.toNat + 8 * (c.a.numNtts * c.msgRows) ≤ _; omega)
-    · obtain ⟨o, -, ho, hn, -, he⟩ := c.reads_frame s r hr
-      rw [he]
-      have := eo o (by omega)
-      unfold Apart at offW ⊢
-      dsimp only at offW
-      rw [e2] at offW
-      show c.a.w.toNat + 8 * (c.a.numNtts * c.msgRows) ≤ (c.tpB + BitVec.ofNat 64 o).toNat ∨
-        (c.tpB + BitVec.ofNat 64 o).toNat + r.2 ≤ c.a.w.toNat
-      rw [this, e1]
-      rw [hf] at hst
-      omega
-  · -- worker `0`'s cell off the regions
-    have hsc : InRegions (c.sc.regions c.T) p := ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr h.T_pos,
-      List.mem_cons_self⟩, hc⟩
-    obtain ⟨r, hr, hin⟩ := hp
-    simp only [tlmRegions, List.mem_cons] at hr
-    rcases hr with rfl | rfl | rfl | hr
-    · exact hSP p hsc ⟨_, mA _ mW, h.tpOut_win hin⟩
-    · exact hSP p hsc ⟨_, mA _ mM, hin⟩
-    · exact hSP p hsc ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ mT), tlsIndex_eq ▸ hin⟩
-    · obtain ⟨o, -, ho, -, -, he⟩ := c.reads_frame s r hr
-      rw [he] at hin
-      exact hIDP.2.1 p hsc (h.frame_sr (by omega) hin)
 
 end
 

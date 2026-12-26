@@ -41,7 +41,7 @@ def Fr0 (d : MachineData) : Prop :=
 `num_ntts` (`29`). -/
 def P66 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ c.Fr0 d ∧ (g 20).toNat = 2 ^ (c.a.N - c.a.start) ∧ (g 21).toNat = c.a.N ∧
-    (g 29).toNat = c.a.numNtts
+    (g 29).toNat = c.a.numNtts ∧ Kept c.m0.dmem d.dmem
 
 end Call
 
@@ -60,11 +60,11 @@ theorem g1_low {j : Nat} (hj : j < 40) : g1 c j = g0 c.m0 j := by
 
 /-- **The edge into `c66`** from a leaf of the entry's walks, the quotient in ghost `q`. -/
 theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 0) entry (fun _ _ => True) (g1 c) ⟨c.m0, Host.addrOf k⟩)
+    (hA : At2 k c.mR fsz c.Out (c.heap 0) entry (fun _ _ => True) (g1 c) ⟨c.m0, Host.addrOf k⟩)
     (hm : Match (entry.envAt k (g1 c) c.m0) S s.data) (hpc : s.pc = Host.addrOf (k + c66.i))
     (hok : edgeOk2 (σ66 q) entry c66 6 S limF = true)
     (hq : g1 c q = BitVec.ofNat 64 (c.a.msg.length / c.a.nLanes)) :
-    ∃ g, At2 k c.m0 fsz c.Out (c.heap 66) c66 c.P66 g s := by
+    ∃ g, At2 k c.mR fsz c.Out (c.heap 66) c66 c.P66 g s := by
   obtain ⟨ev, tb, -, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, -, -, h16, h24, hlen, hnl0, -, hmap8, -,
     ⟨⟨hall, hpw⟩, -, -⟩, -⟩ := h.args
   obtain ⟨hS0, hS1, -⟩ := h.stackOk
@@ -112,7 +112,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
     obtain ⟨hb6, rfl⟩ := hb'
     rw [h19] at hb6
     subst hb6
-    refine ⟨fun i hi => (hA.kept.trans (hm.kept_ro hA.wf)) _ (hmap8 i hi), hnw8, fun r2 b2 n2 hne hb2 hro => ?_,
+    refine ⟨fun i hi => (hm.kept_ro hA.wf) _ (hmap8 i hi), hnw8, fun r2 b2 n2 hne hb2 hro => ?_,
       fun _ i hi hout => hout ⟨_, List.mem_cons_self, ?_⟩, fun hb => by simp [c66, base, baseT, entry, Cut2.entry] at hb⟩
     · -- region 6 apart from the frame (0), the source (3), the result (4): the others are read-only
       have hro' : r2 ∉ c66.ro := by
@@ -176,7 +176,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
     have hq' : c.a.msg.length / c.a.nLanes = 2 ^ (c.a.N - c.a.start) := by
       rw [hlen, Nat.mul_div_cancel_left _ hnl0]
     have hpow : 2 ^ (c.a.N - c.a.start) < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
-    refine ⟨hm.df.trans h.df, fun a ha => ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans h.df, fun a ha => ?_, ?_, ?_, ?_, hm.kept_ro hA.wf⟩
     · refine (hm.sameOutside_within hA.wf hw a fun ⟨x, hx, b, sz, hb, h1, h2⟩ => ha ?_)
       simp only [limF, List.mem_singleton] at hx
       subst hx
@@ -220,14 +220,14 @@ theorem popcnt_pow {k : Nat} (hk : k < 64) :
 
 /-- **From the entry**: to `c66` or a stop. -/
 theorem Pre.entry_step (hp : Placed code k) (h : Pre c) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, At2 k c.m0 fsz c.Out (c.heap 66) c66 c.P66 g s)
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, At2 k c.mR fsz c.Out (c.heap 66) c66 c.P66 g s)
       ⟨c.m0, Host.addrOf k⟩ := by
   obtain ⟨-, -, -, -, -, -, -, hsN, hN63, hr8, -, -, h16, h24, hmsg, hnl0, -⟩ := h.args
   have hrows : c.a.msg.length / c.a.nLanes = 2 ^ (c.a.N - c.a.start) := by
     rw [hmsg, Nat.mul_div_cancel_left _ hnl0]
   obtain ⟨f40, f41, f42, f43⟩ := entry_free
-  have hA0 := h.entry_at (k := k)
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 0) entry (fun _ _ => True) (g1 c) ⟨c.m0, Host.addrOf k⟩ :=
+  have hA0 := Call.toR (h.entry_at (k := k))
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 0) entry (fun _ _ => True) (g1 c) ⟨c.m0, Host.addrOf k⟩ :=
     At2.update (At2.update (At2.update (At2.update hA0 (by decide) (by decide) f40 (fun _ => Iff.rfl) trivial)
       (by decide) (by decide) f41 (fun _ => Iff.rfl) trivial) (by decide) (by decide) f42
       (fun _ => Iff.rfl) trivial) (by decide) (by decide) f43 (fun _ => Iff.rfl) trivial

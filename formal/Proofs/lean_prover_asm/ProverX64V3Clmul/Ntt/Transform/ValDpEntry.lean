@@ -50,12 +50,12 @@ variable [Host] {c : Call} {jt : Label × List UInt8} {ev tb : BitVec 64}
 
 /-- A byte of the entry's read-only regions is one that `transform` keeps. -/
 theorem Call.held_ro {q : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ entryRo c.a jt) (hq : InRange r.1 r.2 q) :
-    Held c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q :=
+    Held c.σ c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q :=
   .inr (.inl ⟨r, List.mem_append_right _ hr, hq⟩)
 
 /-- A byte of the read-only regions of the deep job is one that `transform` keeps. -/
 theorem Call.held_dpRo {q : BitVec 64} (hq : InRegions (c.dpRo ev tb) q) :
-    Held c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q := by
+    Held c.σ c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q := by
   obtain ⟨r, hr, hin⟩ := hq
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
@@ -65,7 +65,7 @@ theorem Call.held_dpRo {q : BitVec 64} (hq : InRegions (c.dpRo ev tb) q) :
 
 /-- A byte of the regions the dispatches read is one that `transform` keeps. -/
 theorem Call.held_roRs {q : BitVec 64} (hq : InRegions roRs q) :
-    Held c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q :=
+    Held c.σ c.S c.T c.pool c.wp c.cell c.sc c.a jt ev tb c.m0 q :=
   let ⟨_, hr, hin⟩ := hq
   Call.held_ro (Call.trRo_mem (mem_trRo hr)) hin
 

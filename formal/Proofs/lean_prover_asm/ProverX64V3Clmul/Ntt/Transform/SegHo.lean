@@ -49,21 +49,20 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hin : ∀ g st, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitInP hoK k Out (Bf st.data) Val PreD g (g 8) rt X Hd st.data)
+      KitInP k Out (Bf st.data) Val hoD.O g (g 8) rt X Hd st.data)
     (hout : ∀ g st d, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitDone hoK k Out (Bf st.data) Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
+      KitDone k Out (Bf st.data) Val hoD.O g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
       fact 1417 g d)
-    (hheap : ∀ g a, heap 1231 g a → heap 1417 g a) (hQ : ∀ st, AtStop st → Q st)
-    (hjob : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitAt hoK k Out (Bf st.data) Val PreD g (g 8) rt X c σc lines n Sd Sw st.data → Hd c σc lines st.data →
+    (hheap : ∀ g a, heap 1231 g a → heap 1417 g a) (hu : ∀ a, Out a → Unm m0 a) (hQ : ∀ st, AtStop st → Q st)
+    (hjob : ∀ g st c σc lines n Sd, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
+      KitAt k Out (Bf st.data) Val hoD.O g (g 8) rt X c σc lines n Sd st.data → Hd c σc lines st.data →
       ∃ a, HandOver.HoJobAt a c σc lines n (Bf st.data) st.data ∧
         ∀ σ' lines' m m', HandOver.hoVal a n (fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) σc lines σ' lines'
           m m' → Val σc lines σ' lines' m m') :
     SegSpec k m0 Out heap fact Q c1231 c1417 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Sw, hK, hHd⟩ := hin g st hA
+  obtain ⟨c, σc, lines, n, Sd, hK, hHd⟩ := hin g st hA
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hrbp : st.data.regs.get64 .rbp = g 40 := hA.m.regs .rbp _ rfl
   have hh : AtHeadK hoK k c σc lines n st :=
@@ -74,17 +73,17 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
     rintro ⟨d', pc'⟩ ⟨σ', lines', hd⟩
     have hpc : pc' = Host.addrOf (k + hoK.done) := hd.pc
     subst hpc
-    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ (List.mem_of_mem_filter h)) (by decide) (fun p hp ↦ ?_) (hheap g)
-      (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
+    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ (List.mem_of_mem_filter h)) (by decide) (fun p hp ↦ ?_) (hheap g) hu
+      (hout g st d' hA ⟨c, σc, lines, n, Sd, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rw [List.mem_singleton.mp hp]
     exact (hd.regs (.rbp, .kept .rbp) (List.mem_singleton_self _)).trans hrbp
-  refine Eventually.bind (disp_spec_poolK hoD k c n Sd Sw (Bf st.data) Val PreD hp hK.sd hK.sw hK.wake lines
-    σc st hK.bf hK.drain hK.preD hh) fun st1 h1 ↦ ?_
+  refine Eventually.bind (disp_spec_poolK hoD k c n Sd (Bf st.data) Val hp hK.sd lines
+    σc st hK.bf hK.pool hh) fun st1 h1 ↦ ?_
   rcases h1 with hs | hd | hi
   · exact .done _ (.inl (hQ _ hs))
   · exact .done _ (hend _ hd)
-  · obtain ⟨a, hj, hV⟩ := hjob g st c σc lines n Sd Sw hA hK hHd
-    exact (HandOver.ho_inl_spec hp Val g c σc lines n Sd Sw st st1 hK hj hh hi).mono fun st' h ↦
+  · obtain ⟨a, hj, hV⟩ := hjob g st c σc lines n Sd hA hK hHd
+    exact (HandOver.ho_inl_spec hp Val g c σc lines n Sd st st1 hK hj hh hi).mono fun st' h ↦
       h.elim (fun hs ↦ .inl (hQ _ hs)) fun ⟨σ', lines', hd⟩ ↦ hend st' ⟨σ', lines', hd.mono (hV σ' lines')⟩
 
 end

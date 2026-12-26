@@ -32,6 +32,9 @@ open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten eval_load)
 
 @[expose] public section
 
+/-- At the setup's call: region `0` the frame, RSP its `16`. -/
+def callS (fsz : Nat) : SState := init [fsz] [(.rsp, .ptr 0 16)]
+
 /-- At `POOL`'s test before the pool's setup: region `0` the frame's `fsz` bytes (RSP its `16`), `1`
 `POOL`'s `12` bytes (read-only). -/
 def onceS (fsz : Nat) : SState := initRo [1] [fsz, 12] [(.rsp, .ptr 0 16)] [(poolLabel, 1)]

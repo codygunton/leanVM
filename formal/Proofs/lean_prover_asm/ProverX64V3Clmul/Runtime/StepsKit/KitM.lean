@@ -368,7 +368,9 @@ structure TrampM (D : Disp) (steps : Claim → List (DataMem × Loc → DataMem 
     MovedM D w o c c' m0 θ θ' st.data.dmem M' → o.Mid c m0 i θ' ⟨{ st.data with dmem := M' }, st.pc⟩ (er s')
   stableCall : ∀ c c' m0 i m1 b θ θ' on st s s' M', c.start ≤ i → i < c.stop → b < (w.segs c i).length →
     o.Call c m0 i m1 → w.At c i m1 b θ on st (er s) → o.Kf c m0 i m1 st.data.dmem (er s) → RepM w o st.data.dmem θ s →
-    c.worker ≠ c'.worker → c'.worker < D.T → OtherSinkSeg D.T D.job.tasks w.segs c (er s) (er s') → RepM w o M' θ' s' →
+    c.worker ≠ c'.worker → c'.worker < D.T → OtherSinkSeg D.T D.job.tasks w.segs c (er s) (er s') →
+    (∀ i' b', psOf w s c i' b' ↔ i' = i ∧ b' = b) →
+    OtherSinkMove D.T D.job.tasks w.segs c (er s) (er s') (psOf w s) (psOf w s') → RepM w o M' θ' s' →
     MovedM D w o c c' m0 θ θ' st.data.dmem M' →
     w.At c i m1 b θ' on ⟨{ st.data with dmem := M' }, st.pc⟩ (er s') ∧ o.Kf c m0 i m1 M' (er s')
   openAt : ∀ c i m1 b θ o' st s, w.At c i m1 b θ (some o') st s →
@@ -517,6 +519,56 @@ theorem other_of {T n : Nat} {c c' : Claim} {s s' : DataMem × (Claim → Loc ×
     · rw [e]; exact .inr ⟨c', h1, ⟨hw, h2⟩, k, b, hk, hk', hb, rfl⟩
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa [csegs] using hi)]
     exact .inl rfl
+
+omit [Host] in
+/-- Another claim's segment from its place, the counts read as places. -/
+theorem other_move {T n : Nat} {c c' : Claim} {s : DataMem × (Claim → Loc × Nat)} {pt : Pt} (hc : ClaimOf T n c')
+    (hcc : Concurrent c c') (hv : Valid w.w0 c' pt) (hcnt : (s.2 c').2 = posOf w.w0 c' pt)
+    (hlt : posOf w.w0 c' pt < (tsegs w.w0 c').length) :
+    OtherSinkMove T n w.segs c (er s)
+      (er (runSteps (((csegs w c').getD (posOf w.w0 c' pt) []).map (liftStep c')) s)) (psOf w s)
+      (psOf w (runSteps (((csegs w c').getD (posOf w.w0 c' pt) []).map (liftStep c')) s)) := by
+  rw [csegs_getD hlt]
+  obtain ⟨he, hn⟩ := run_bump c' ((tsegs w.w0 c').getD (posOf w.w0 c' pt) []) s
+  generalize runSteps ((bump ((tsegs w.w0 c').getD (posOf w.w0 c' pt) [])).map (liftStep c')) s = s' at he hn ⊢
+  have hc' : (s'.2 c').2 = posOf w.w0 c' pt + 1 := by rw [hn, ite_eq_left rfl, hcnt]
+  have hvr : Valid w.w0 c' .ret := StepsKit.valid_ret hv
+  refine ⟨c', hc, hcc, fun c'' hne i b ↦ by unfold psOf; rw [hn, ite_eq_right hne], ?_⟩
+  cases pt with
+  | own i =>
+    have hg : (tsegs w.w0 c').getD (posOf w.w0 c' (.own i)) [] = [] :=
+      getD_pos _ hv.1 (by have := hv.1; have := hv.2; omega)
+    rw [hg] at he
+    refine .inl ⟨he, fun i' b' ⟨hv', h'⟩ ↦ ?_, fun i' b' ⟨hv', h'⟩ ↦ ?_⟩
+    · exact Pt.noConfusion (posOf_inj w.w0 hv hv' (hcnt.symm.trans h'))
+    · rcases b' with _ | b'
+      · rfl
+      · rw [hc'] at h'
+        have hv'' : Valid w.w0 c' (.call i' b') := ⟨hv'.1, hv'.2.1, Nat.lt_of_succ_lt hv'.2.2⟩
+        exact Pt.noConfusion (posOf_inj w.w0 hv hv'' (by simp only [posOf] at h' ⊢; omega))
+  | call i b =>
+    have hg : (tsegs w.w0 c').getD (posOf w.w0 c' (.call i b)) [] = (w.segs c' i).getD b [] :=
+      getD_call _ hv.1 (by have := hv.1; have := hv.2.1; omega) hv.2.2
+    rw [hg] at he
+    refine .inr ⟨i, b, hv.1, hv.2.1, hv.2.2, fun i' b' ↦ ⟨fun ⟨hv', h'⟩ ↦ ?_, ?_⟩, he, fun i' b' ↦ ⟨fun ⟨hv', h'⟩ ↦ ?_, ?_⟩⟩
+    · have := posOf_inj w.w0 hv hv' (hcnt.symm.trans h')
+      injection this with h1 h2
+      exact ⟨h1.symm, h2.symm⟩
+    · rintro ⟨rfl, rfl⟩; exact ⟨hv, hcnt⟩
+    · rw [hc'] at h'
+      rcases b' with _ | b'
+      · have hv'' : Valid w.w0 c' (.own i') := ⟨hv'.1, Nat.le_of_lt hv'.2.1⟩
+        exact Pt.noConfusion (posOf_inj w.w0 hv hv'' (by simp only [posOf] at h' ⊢; omega))
+      · have hv'' : Valid w.w0 c' (.call i' b') := ⟨hv'.1, hv'.2.1, Nat.lt_of_succ_lt hv'.2.2⟩
+        have := posOf_inj w.w0 hv hv'' (by simp only [posOf] at h' ⊢; omega)
+        injection this with h1 h2
+        subst h1; subst h2
+        exact ⟨rfl, rfl, hv'.2.2⟩
+    · rintro ⟨rfl, rfl, h3⟩
+      exact ⟨⟨hv.1, hv.2.1, h3⟩, by rw [hc']; simp only [posOf]; omega⟩
+  | ret =>
+    rw [length_tsegs w.w0 c' hvr] at hlt
+    exact absurd hlt (Nat.lt_irrefl _)
 
 /-- **The kit on the pool's machine.** -/
 theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
@@ -718,7 +770,7 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
         refine ⟨θ'.ghost D.lines, ⟨hwT, hc', θ', pt', rfl, hv', hp', hatn hr'⟩, hgs, fun q hq ↦ (hfr q hq).elim,
           fun hf ↦ hf.elim, fun v hvT hne ha ↦ ?_, fun c' _ q hl hq ↦ ?_⟩
         · exact (atRest_iff h hr' hvT).mpr ((ext_of_step hne hgs).trans ((atRest_iff h hr hvT).mp ha))
-        · rcases hq with ⟨⟨m0', hq⟩, -⟩ | hq
+        · rcases hq with ⟨-, m0', -, -, -, -, -, hq⟩ | hq
           · exact hpv c' m0' q hl hq
           · exact hq.elim
     | ret =>
@@ -727,7 +779,7 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
       simp only [posOf] at hp
       omega
   case excl =>
-    rintro c c' m0 m0' p p' γ on on' st st' s q hcc ⟨-, -, θ, pt, rfl, hv, rfl, ha⟩ ⟨-, -, θ', pt', e, hv', rfl, ha'⟩ hw hl
+    rintro c c' m0 m0' p p' γ on on' st st' s q hcc ⟨-, -, θ, pt, rfl, hv, rfl, ha⟩ ⟨-, -, θ', pt', e, hv', rfl, ha'⟩ - hw hl
     obtain rfl := Hand.ghost_inj e
     have hn := h.excl c c' m0 m0' pt pt' θ on on' st st' s q hcc hv hv' ha ha' (wrP_of hv hw) hl
     exact ⟨fun hq ↦ hn.1 (rdP_of hv' hq), fun hq ↦ hn.2 (wrP_of hv' hq)⟩
@@ -746,7 +798,8 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
       | call i b => obtain ⟨m1, h1, h2⟩ := hq; exact ⟨m1, h1, (h.keep _ _ _ _ _ _ _ _ hloc).2 h2⟩
       | ret => exact hq
   case stable =>
-    rintro c c' m0 p γ γ' on st s s' M' ⟨hwT, hcnt, θ, pt, rfl, hv, rfl, ha⟩ ho _ hw ⟨θ', rfl, hr'⟩ hgs - hpv
+    rintro c c' m0 p γ γ' on st s s' M' ⟨hwT, hcnt, θ, pt, rfl, hv, rfl, ha⟩ ho
+      ⟨m0', p', on', st', hlt, ⟨-, hcnt', -, pt', -, hv', rfl, -⟩, es⟩ hw ⟨θ', rfl, hr'⟩ hgs - hpv
     obtain ⟨ho', hloc⟩ := other_of hw ho
     have hloc1 : (er s').2 c = (er s).2 c := congrArg Prod.fst hloc
     have hext := ext_of_step hw hgs
@@ -759,7 +812,11 @@ theorem TrampM.codeSteps (h : TrampM D steps l0 Inv Ready Post w o) :
     | call i b =>
       obtain ⟨m1, hcall, hat, hkf, hr⟩ := ha
       obtain ⟨h1, h2⟩ := h.stableCall _ _ _ _ _ _ _ _ _ _ _ _ _ hv.1 hv.2.1 hv.2.2 hcall hat hkf hr hw ho.1.2.2 ho'
-        hr' ⟨hgs, hpv⟩
+        (fun i' b' ↦ ⟨fun ⟨hv1, h1⟩ ↦ by
+          have := posOf_inj w.w0 hv hv1 (hcnt.symm.trans h1)
+          injection this with e1 e2
+          exact ⟨e1.symm, e2.symm⟩, fun ⟨e1, e2⟩ ↦ by subst e1; subst e2; exact ⟨hv, hcnt⟩⟩)
+        (es ▸ other_move ho.1 ⟨hw, ho.2.1⟩ hv' hcnt' (hlen c' ▸ hlt)) hr' ⟨hgs, hpv⟩
       exact ⟨m1, hcall, h1, h2, hr'⟩
     | ret => exact ⟨⟨ha.1.1, hext.trans ha.1.2⟩, ha.2.1, hr'⟩
   case done =>

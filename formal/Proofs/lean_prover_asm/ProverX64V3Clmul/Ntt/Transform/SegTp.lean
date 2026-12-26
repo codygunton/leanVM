@@ -30,16 +30,16 @@ theorem tp_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hin : ∀ g st, At2 k m0 fsz Out (heap 291) c291 (fact 291) g st →
-      KitIn tpK k Out Bf Val PreD PreI g (g 8) rt X Hd st.data)
+      KitIn k Out Bf Val tpD.O PreI g (g 8) rt X Hd st.data)
     (hout : ∀ g st d, At2 k m0 fsz Out (heap 291) c291 (fact 291) g st →
-      KitDone tpK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
+      KitDone k Out Bf Val tpD.O g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
       fact 427 g d)
-    (hheap : ∀ g a, heap 291 g a → heap 427 g a) (hQ : ∀ st, AtStop st → Q st) :
+    (hheap : ∀ g a, heap 291 g a → heap 427 g a) (hu : ∀ a, Out a → Unm m0 a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c291 c427 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st hA
+  obtain ⟨c, σc, lines, n, Sd, Si, hK, hT, hHd⟩ := hin g st hA
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hrbp : st.data.regs.get64 .rbp = g 25 := hA.m.regs .rbp _ rfl
   have hr12 : st.data.regs.get64 .r12 = g 2 := hA.m.regs .r12 _ rfl
@@ -57,14 +57,14 @@ theorem tp_seg {k : Nat} {rt : Runtime} {X : DispPool}
         rw [show r = (.r12, .word 144) from List.mem_singleton.mp hr]
         exact hr12.trans hw2.symm,
       .inr (.inl (by decide)), .inl rfl, fun _ h ↦ by cases h⟩
-  refine (disp_specK tpD tpI k c n Sd Si Sw Bf Val PreD PreI hp hK.sd hT.si hK.sw hK.wake lines σc
-    st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
+  refine (disp_specK tpD tpI k c n Sd Si Bf Val PreI hp hK.sd hT.si lines σc
+    st hK.bf hK.pool hT.tramp hT.preI hT.empty hh).mono ?_
   rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)
   · exact .inl (hQ _ hs)
   · have hpc : pc' = Host.addrOf (k + tpK.done) := hd.pc
     subst hpc
-    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ h) (by decide) (fun p hp ↦ ?_) (hheap g)
-      (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
+    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ h) (by decide) (fun p hp ↦ ?_) (hheap g) hu
+      (hout g st d' hA ⟨c, σc, lines, n, Sd, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · exact (hd.regs (.rbp, .kept .rbp) (List.mem_cons_self ..)).trans hrbp
     · rw [List.mem_singleton.mp hp]

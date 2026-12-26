@@ -11,17 +11,15 @@ public meta import ProverX64V3Clmul.Ntt.Transform.Cuts
 # `transform`'s transpose: the kit's walks (`tpK`)
 
 The kit's hypotheses on the transpose's dispatch's code (`DispCode`, `InlCode`) hold of
-`AdditiveNttF64Transform.code`: the head (291), `POOL`'s test and the lock (305 to the wake loop's
-setup at 977), the wake loop through RBX's `syscall` (R12, 988 to 1006, done at `drain`'s call 344),
-the join (347, the `CLOSED` loop 350 and its spin 361, the release from 366 to the end 427), the
-inline path (418) and the clear (425).
+`AdditiveNttF64Transform.code`: the head (291), `POOL`'s test and the lock (305 to the opening
+store at 335), the release (366 to the end 427), the inline path (418) and the clear (425). What runs from the
+opening store to the release is the window's (`Window`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
-open ProverX64V3Clmul.Runtime.WakeLoop (WakeRegs WakeCode WakeCodeG)
 
 set_option Elab.async false
 
@@ -71,22 +69,11 @@ RBP, R12. -/
 @[expose] def tpRs : List (Reg64 × Sym) :=
   [(.r14, .reg .r14), (.rbx, tpK.itS), (.rbp, .reg .rbp), (.r12, .reg .r12)]
 
-/-- The wake loop's registers: the counter R13, the limit R14, the workers R15, `syscall` R12. -/
-@[expose] def tpR : WakeRegs := ⟨.r13, .r14, .r15, .r12, [.rbx, .rbp]⟩
-
 sym_walk tpHead := run code jt (kCuts [418, 305]) 291 tpK.headS
-sym_walk tpLock := run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 305 (lockS 640)
-sym_walk tpSetup := run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 977 (wake0S .rbx)
-sym_walk tpCall := run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 344 (callS 640)
-sym_walk tpJ0 := run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 347 (joinS .rbx)
-sym_walk tpClose := run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 350 (joinS .rbx)
-sym_walk tpUn := run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 366 (unS 640 16 112 .rbx)
-sym_walk tpWHead := run code jt (kCuts [988, 344, 995]) 988 tpR.wakeS
-sym_walk tpWPark := run code jt (kCuts [988, 344, 995]) 995 tpR.parkS
-sym_walk tpWBack := run code jt (kCuts [988, 344, 995]) 1006 (init [])
+sym_walk tpLock := run code jt (kCuts [335, 427]) 305 (lockS 640)
+sym_walk tpUn := run code jt (kCuts [335, 427]) 366 (unS 640 16 112 .rbx)
 sym_walk tpInl := run code jt (kCuts [425, 427]) 418 (inlS 640)
 sym_walk tpClr := run code jt (kCuts [425, 427]) 425 (clrS tpK [.rbx])
-
 
 variable [Kraken.Labels]
 
@@ -110,73 +97,32 @@ variable [Kraken.Labels]
   cT_eval := cT_eval
   ok := by decide +kernel
 
-/-- The wake loop. -/
-@[expose] def tpW : WakeCode code tpR where
-  jt := jt
-  cuts := kCuts [988, 344, 995]
-  head := 988
-  park := 995
-  back := 1006
-  done := 344
-  h0 := tpWHead.S0
-  h1 := tpWHead.S1
-  h2 := tpWHead.S2
-  wH_eq := tpWHead
-  h0_S := by decide +kernel
-  h1_S := by decide +kernel
-  h2_S := by decide +kernel
-  p0 := tpWPark.S0
-  p1 := tpWPark.S1
-  wP_eq := tpWPark
-  p0_S := by decide +kernel
-  p1_S := by decide +kernel
-  o0 := tpWBack.S0
-  wO_eq := tpWBack
-  o0_S := by decide +kernel
-  saved := by decide
-
 /-- **The site's walks on the pool's path.** -/
 @[expose] def tpD : DispCode code tpK where
   rs := tpRs
   H := tpH
-  jt := jt
-  cuts := kCuts [977, 344, 988, 350, 361, 366, 427]
-  pR := .rbx
-  lim := .r14
-  kr := [.rbp]
-  wake0 := 977
-  lvL := lvOf (run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 305 (lockS 640))
-  wL := tpLock.trans (by rw [tpLock]; rfl)
-  okL := by rw [tpLock]; decide +kernel
-  R := tpR
-  Wk := .viaReg tpW
-  lvS := lvOf (run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 977 (wake0S .rbx))
-  wS := tpSetup.trans (by rw [tpSetup]; rfl)
-  okS := by rw [tpSetup]; decide +kernel
-  okKr := by decide
-  lvC := lvOf (run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 344 (callS 640))
-  wC := tpCall.trans (by rw [tpCall]; rfl)
-  okC := by rw [tpCall]; decide +kernel
-  cl := 350
-  un := 366
-  lockO := 112
-  lvJ := lvOf (run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 347 (joinS .rbx))
-  wJ := tpJ0.trans (by rw [tpJ0]; rfl)
-  okJ := by rw [tpJ0]; decide +kernel
-  lvCl := lvOf (run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 350 (joinS .rbx))
-  wCl := tpClose.trans (by rw [tpClose]; rfl)
-  okCl := by rw [tpClose]; decide +kernel
-  lvU := lvOf (run code jt (kCuts [977, 344, 988, 350, 361, 366, 427]) 366 (unS 640 16 112 .rbx))
-  wU := tpUn.trans (by rw [tpUn]; rfl)
-  okU := by rw [tpUn]; decide +kernel
-  okCR := by decide
-  okData := by decide
-  okN := by decide
-  okSl := by decide
-  okHs := by decide
-  okIt := by decide
-  okLo := by decide
-  okCs := by decide
+  O :=
+  { jt := jt
+    cuts := kCuts [335, 427]
+    pR := .rbx
+    kr := [.rbp]
+    op := 335
+    lvO := lvOf (run code jt (kCuts [335, 427]) 305 (lockS 640))
+    wO := tpLock.trans (by rw [tpLock]; rfl)
+    okO := by rw [tpLock]; decide +kernel
+    un := 366
+    lockO := 112
+    lvU := lvOf (run code jt (kCuts [335, 427]) 366 (unS 640 16 112 .rbx))
+    wU := tpUn.trans (by rw [tpUn]; rfl)
+    okU := by rw [tpUn]; decide +kernel
+    okCR := by decide
+    okData := by decide
+    okN := by decide
+    okSl := by decide
+    okHs := by decide
+    okIt := by decide
+    okLo := by decide
+    okCs := by decide }
 
 /-- **The site's inline path and clear.** -/
 @[expose] def tpI : InlCode code tpK tpRs where

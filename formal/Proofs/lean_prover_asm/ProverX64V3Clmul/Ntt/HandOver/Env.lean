@@ -151,18 +151,19 @@ theorem frame_toNat {i : Nat} (hi : i < x.L.fsz) : (x.F + BitVec.ofNat 64 i).toN
   rw [toNat_add_ofNat _ _ (by omega)]
 
 /-- A region of the job's is data memory at `d`, which keeps the entry's mapped memory. -/
-theorem rs_mapped_at {d : DataMem} (hk : Kept x.m0.dmem d) {q : BitVec 64 × Nat} (hq : q ∈ x.rs) :
-    Mapped d q.1 q.2 := fun _ hi ↦ hk _ (rs_mapped h.inv ⟨q, hq, inRange_add' hi⟩)
+theorem rs_mapped_at {d : DataMem} (hk : KeptOff (RtMem x.σ0 x.T x.lines x.m0.dmem) x.m0.dmem d) {q : BitVec 64 × Nat} (hq : q ∈ x.rs) :
+    Mapped d q.1 q.2 := fun _ hi ↦ hk _ (h.rs_safe ⟨q, hq, inRange_add' hi⟩).not_rtMem (rs_mapped h.inv ⟨q, hq, inRange_add' hi⟩)
 
 /-- **The head's environment is well formed.** -/
-theorem headEnv_wf {k : Nat} {d : MachineData} (hk : Kept x.m0.dmem d.dmem) : (x.headEnv k d).WFRo := by
+theorem headEnv_wf {k : Nat} {d : MachineData} (hk : KeptOff (RtMem x.σ0 x.T x.lines x.m0.dmem) x.m0.dmem d.dmem) :
+    (x.headEnv k d).WFRo := by
   have hF := h.frNw
   have h8 := h.fsz8
   refine Env.wf_of_ro (allOf_of_forall fun q hq ↦ ?_) ?_
   · change q ∈ x.regionsH at hq
     rw [regionsH_eq] at hq
     rcases List.mem_cons.mp hq with rfl | hq
-    · exact ⟨fun i hi ↦ hk _ (h.frSafe i hi).2.2.1, by unfold NoWrap; omega⟩
+    · exact ⟨fun i hi ↦ hk _ (h.frSafe i hi).not_rtMem (h.frSafe i hi).2.2.1, by unfold NoWrap; omega⟩
     · obtain ⟨hmem, -⟩ := regionsH_tail q hq
       exact ⟨h.rs_mapped_at hk (List.mem_of_mem_tail hmem), h.nw q (List.mem_of_mem_tail hmem)⟩
   · intro r r' b b' n n' hr hne h1 h2

@@ -22,7 +22,6 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr.WitnessProve
-open ProverX64V3Clmul.Runtime.WakeLoop (WakeRegs WakeCodeG)
 
 set_option Elab.async false
 
@@ -57,19 +56,9 @@ abbrev sCuts (l : List Nat) : List Nat := l ++ stopSites ++ (jt.map Prod.snd).fi
 @[expose] def kitRs1 : List (Reg64 × Sym) :=
   [(.r14, .reg .r14), (.r13, kitK1.itS), (.r15, .reg .r15), (.rbp, .reg .rbp)]
 
-/-- The wake loop's registers. -/
-@[expose] def kitR1 : WakeRegs := ⟨.r13, .rbx, .rbp, .r12, [.r14, .r15]⟩
-
 sym_walk k1Head := run code jt (sCuts [874, 761]) 746 kitK1.headS
-sym_walk k1Lock := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 (lockS 2016)
-sym_walk k1Setup := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 928 (wake0S .r15)
-sym_walk k1Call := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 (callS 2016)
-sym_walk k1J0 := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 802 (joinS .r15)
-sym_walk k1Close := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 805 (joinS .r15)
-sym_walk k1Un := run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 2016 48 64 .r15)
-sym_walk k1WHead := run code jt (sCuts [938, 799, 945]) 938 kitR1.wakeS
-sym_walk k1WPark := run code jt (sCuts [938, 799, 945]) 945 kitR1.parkSG
-sym_walk k1WBack := run code jt (sCuts [938, 799, 945]) 956 (init [])
+sym_walk k1Lock := run code jt (sCuts [790, 883]) 761 (lockS 2016)
+sym_walk k1Un := run code jt (sCuts [790, 883]) 821 (unS 2016 48 64 .r15)
 sym_walk k1Inl := run code jt (sCuts [881, 883]) 874 (inlS 2016)
 sym_walk k1Clr := run code jt (sCuts [881, 883]) 881 (clrS kitK1.kit [.r13])
 
@@ -114,73 +103,32 @@ variable [Kraken.Labels]
     omega
   ok := by decide +kernel
 
-/-- The wake loop, through `syscall`'s GOT slot. -/
-@[expose] def kitW1 : WakeCodeG code kitR1 where
-  jt := jt
-  cuts := sCuts [938, 799, 945]
-  head := 938
-  park := 945
-  back := 956
-  done := 799
-  h0 := k1WHead.S0
-  h1 := k1WHead.S1
-  h2 := k1WHead.S2
-  wH_eq := k1WHead
-  h0_S := by decide +kernel
-  h1_S := by decide +kernel
-  h2_S := by decide +kernel
-  p0 := k1WPark.S0
-  p1 := k1WPark.S1
-  wP_eq := k1WPark
-  p0_S := by decide +kernel
-  p1_S := by decide +kernel
-  o0 := k1WBack.S0
-  wO_eq := k1WBack
-  o0_S := by decide +kernel
-  saved := by decide
-
 /-- **The site's walks on the pool's path.** -/
 @[expose] def kitD1 : DispCode code kitK1 where
   rs := kitRs1
   H := kitH1
-  jt := jt
-  cuts := sCuts [928, 799, 938, 805, 816, 821, 883]
-  pR := .r15
-  lim := .rbx
-  kr := [.r14]
-  wake0 := 928
-  lvL := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 761 (lockS 2016))
-  wL := k1Lock.trans (by rw [k1Lock]; rfl)
-  okL := by rw [k1Lock]; decide +kernel
-  R := kitR1
-  Wk := .got kitW1
-  lvS := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 928 (wake0S .r15))
-  wS := k1Setup.trans (by rw [k1Setup]; rfl)
-  okS := by rw [k1Setup]; decide +kernel
-  okKr := by decide
-  lvC := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 799 (callS 2016))
-  wC := k1Call.trans (by rw [k1Call]; rfl)
-  okC := by rw [k1Call]; decide +kernel
-  cl := 805
-  un := 821
-  lockO := 64
-  lvJ := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 802 (joinS .r15))
-  wJ := k1J0.trans (by rw [k1J0]; rfl)
-  okJ := by rw [k1J0]; decide +kernel
-  lvCl := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 805 (joinS .r15))
-  wCl := k1Close.trans (by rw [k1Close]; rfl)
-  okCl := by rw [k1Close]; decide +kernel
-  lvU := lvOf (run code jt (sCuts [928, 799, 938, 805, 816, 821, 883]) 821 (unS 2016 48 64 .r15))
-  wU := k1Un.trans (by rw [k1Un]; rfl)
-  okU := by rw [k1Un]; decide +kernel
-  okCR := by decide
-  okData := by decide
-  okN := by decide
-  okSl := by decide
-  okHs := by decide
-  okIt := by decide
-  okLo := by decide
-  okCs := by decide
+  O :=
+  { jt := jt
+    cuts := sCuts [790, 883]
+    pR := .r15
+    kr := [.r14]
+    op := 790
+    lvO := lvOf (run code jt (sCuts [790, 883]) 761 (lockS 2016))
+    wO := k1Lock.trans (by rw [k1Lock]; rfl)
+    okO := by rw [k1Lock]; decide +kernel
+    un := 821
+    lockO := 64
+    lvU := lvOf (run code jt (sCuts [790, 883]) 821 (unS 2016 48 64 .r15))
+    wU := k1Un.trans (by rw [k1Un]; rfl)
+    okU := by rw [k1Un]; decide +kernel
+    okCR := by decide
+    okData := by decide
+    okN := by decide
+    okSl := by decide
+    okHs := by decide
+    okIt := by decide
+    okLo := by decide
+    okCs := by decide }
 
 /-- **The site's inline path and clear.** -/
 @[expose] def kitI1 : InlCode code kitK1 kitRs1 where

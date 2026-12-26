@@ -69,7 +69,7 @@ theorem Call.kit_covR (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.
     · have hq : q = (c.kctx w0).base + BitVec.ofNat 64 ((q - c.tpB).toNat + 8) := by
         rw [show (c.kctx w0).base = kbase (fun _ ↦ c.tpB) from rfl, kbase_off]
         exact ProverAsm.Runtime.eq_add_off.symm
-      exact frameTop_notKitW hI hsl hbf (by omega) (by rw [hK]; omega) (hq ▸ hW)
+      exact frameTop_notKitW hI (hd.late_stk h hS hK hI) hsl hbf (by omega) (by rw [hK]; omega) (hq ▸ hW)
     · refine argC (.inl ?_)
       rw [← Call.tpB_632]
       exact inRange_shift (by decide) (by omega) (by omega)
@@ -77,7 +77,7 @@ theorem Call.kit_covR (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.
   · exact argC (.inr (.inr (.inl hin)))
   · exact argC (.inr (.inr (.inr (.inl hin))))
   · exact argC (.inr (.inr (.inr (.inr hin))))
-  · exact topo_notKitW hI hsl' hbf hin hW
+  · exact topo_notKitW hI hd.choose_spec.1.2.2.1.2.2.1 hsl' hbf hin hW
 
 /-- **A dispatch of `transform`'s keeps the source's tag word and `TOPOLOGY`'s `Once` word**, for an output off the
 call's stack, the shared bytes and the cuts' argument regions. -/
@@ -95,7 +95,7 @@ theorem Call.kit_keepR (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K
   · have hnw := hI.pub.topoNw
     unfold NoWrap topoBytes at hnw
     obtain ⟨h1, h2⟩ := inRange_unshift (o := 16) (by omega) hq
-    exact topo_notKitW hI hsl hbf (by unfold InRange topoBytes; omega)
+    exact topo_notKitW hI hd.choose_spec.1.2.2.1.2.2.1 hsl hbf (by unfold InRange topoBytes; omega)
 
 /-- **The hand-over's output is off the cuts' argument regions**: the sink's bytes (off the source and the result by
 `TransformPre`, off the other three by `hJA`), the head's heap (`hHA`), the `SCRATCH` cells (in no region), and its

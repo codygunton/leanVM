@@ -28,7 +28,6 @@ with the return address (`R + 2440`), so the code's `o(%rsp)` is the kit's offse
 namespace ProverX64V3Clmul.Execute.SegRun.Launch
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.DispKit
-open ProverX64V3Clmul.Runtime.WakeLoop (WakeRegs)
 
 @[expose] public section
 
@@ -69,10 +68,6 @@ def segK : DispSite where
 /-- The register the dispatch keeps, at the inline path and the pool: RBX, the outputs' bytes. -/
 def kRs : List (Reg64 × Sym) := [(.rbx, .reg .rbx)]
 
-/-- The wake loop's registers: the counter R12, the limit R14, the workers R15 (`syscall` through
-its GOT slot; RBX, unused, as `sys`), RBX and RBP (the `Pool`) kept. -/
-def segR : WakeRegs := ⟨.r12, .r14, .r15, .rbx, [.rbx, .rbp]⟩
-
 /-- The jumps of directives `2006` to `2131` and of the wake loop (`3642` to `3669`), from
 `jumpTable code`. -/
 def jt : List (Nat × Nat) :=
@@ -92,7 +87,7 @@ def stops : List Nat :=
 
 /-- The walks' cuts: the inline path's head, `POOL`'s test, `drain`'s call, the `CLOSED` loop and its
 spin, the release, the end, the wake loop's setup, head and parked worker; the slow paths. -/
-def kCuts : List Nat := [2019, 2024, 2063, 2068, 2078, 2083, 2131, 3642, 3651, 3658] ++ stops
+def kCuts : List Nat := [2019, 2024, 2054, 2083, 2131] ++ stops
 
 end
 

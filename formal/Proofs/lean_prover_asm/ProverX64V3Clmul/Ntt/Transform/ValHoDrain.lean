@@ -148,37 +148,6 @@ end
 section
 variable [Host] {c : Call}
 
-/-- **`drain`'s contract for the hand-over's job** (`kit_drain_lin_ok`), with `Sd` bytes of stack for the claims, at
-a dispatch's head after the dispatches so far (`Call.DoneAt`), with `HeapOld` of the same run: from
-`DrainSpecLinearizable`, the trampoline's code keeping the heap `HeapOk` (`StepsRealizedOk`), `HandOverSpec`,
-`SinkAdmissible`'s linearizable branch with rev 6 (`HoLinOk`), the guard's facts (`HoGuard`), the sink's call slot
-off `J` (`hslot`, rev 3's (4)), `Fresh` off the job's regions (`hFrs`, rev 3's (3)) and off the bytes the
-dispatches keep (`Call.FreshOff`, rev 3's (3) and rev 5's (B)), all named. -/
-theorem Call.ho_drain (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {off : Nat}
-    (hc : c.Of rt S Ss cell tb off) (hnf : c.plan.fusesRows = false) {Sd : Nat}
-    (hd : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
-    (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hSd : c.Ss + 32 ≤ Sd)
-    (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) {x : HoLinW} (hx : c.HoLinOk x) (hg : c.HoGuard)
-    (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p) (hF : c.FreshOff) {bs : List Nat} {σc : RtState}
-    {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd0 : c.DoneAt bs σc lines d) (w0 : Nat) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd c.T c.hoJob c.cell 0 w0 m ∧
-        DrainInLin c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.hoPre c.j.Inv
-          c.hoArgs.Jc c.hoReady c.cellsF c.H c.j.Fresh (c.hoBf σc lines d) σc lines m ∧
-        StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
-          c.hoArgs.Jc c.hoReady c.cellsF σc lines c.H m)
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        (c.hoBf σc lines d) c.rt σc c.T c.sc.tbs c.sc.off lines
-        (JobValOld c.T c.hoJob.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
-  kit_drain_lin_ok hd hx.hu (c.ho_jobSpec h hc hnf hho hSd hslot)
-    (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left .inr)) hx.hcf hx.hif
-    (c.ho_readySteps hnf hx (Call.ho_rsJ h hslot) hFrs) hx.his
-    (fun cl d d' hs ⟨hr, hgd⟩ ↦ ⟨hx.hrsm cl d d' hs hr, hg.same d d' hs hgd⟩)
-    ⟨hx.hff.inv, fun cl d d' ⟨hr, hgd⟩ hk hso ↦ ⟨hx.hff.ready cl d d' hr hk hso, hg.free d d' hgd hk hso⟩,
-      hx.hff.eff⟩
-    hx.hL hx.hO ⟨hx.hlin.1, fun cl n cs ht ι hι d hp ↦ hx.hlin.2 cl n cs ht ι hι d hp.1⟩
-    (c.hoBf_drain h hF hd0 hx.hWJ hx.hB hx.hP) h.cellsGot
-
 end
 
 end

@@ -541,29 +541,6 @@ section
 variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64}
   {gp : Gathered} {src : GSrc} {stream : Bool} {msg : Array K} {env pass win ntt basep w ev tb : BitVec 64}
 
-/-- **A gathered pass's job keeps the live blocks**, its claims `gaEff`: `GatheredRunSpec`'s, the window mapped
-where its invariant holds. -/
-theorem ga_keepsLive (hs : GatheredRunSpec rt S cell tbs off) (hok : gp.Ok) (hn0 : 0 < gp.numNtts)
-    (hsg : src.staged → 8 ∣ gp.numNtts ∧ 3 ≤ gp.logStep) (hstep : gp.step * gp.numNtts < 2 ^ 64)
-    (hal : stream = true → 64 ∣ w.toNat) (hN : gaN gp ≤ 2 ^ 64) (hdt : ScratchDtpoff off)
-    (hcxa : CxaThreadAtexitLinked) (hgr : GRunOk gp src stream (winRegion w gp.numNtts gp.held)
-      (gaInvR gp src env pass win ntt basep ev tb)) :
-    KeepsLiveJob rt S T tbs off (gaJob gp src env) cell (GaInv gp src stream msg env pass win ntt basep w ev tb)
-      (fun p ↦ InRegions (gaJobRs gp src env pass win ntt basep w ev tb) p) (fun _ _ ↦ True)
-      (gaEff gp (src.model msg) (gaBatch src) w) (CellSame (tbs 0) off) (fun _ ↦ []) := by
-  intro hcg cl hcl σ lines m hm
-  have hgr' : GRunOk gp src stream (winRegion w gp.numNtts gp.held)
-      ([(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8)] ++ (nttRegions ntt ev tb gp.D ++
-        tableRegions gatheredTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++ gaMsgR src)) := by
-    simpa only [gaInvR, List.append_assoc] using hgr
-  have hmap : Mapped m.dmem w (gaN gp) := hm.1.2.2.2.2.2.2.2.1.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-  refine (hs T gp src stream msg env pass win ntt basep w ev tb hok hn0 hsg hstep hal hdt hcxa hgr' hcg cl hcl σ lines
-    m hm).mono
-    fun st hpo ↦ hpo.imp_left fun hq ↦ ?_
-  obtain ⟨hpc, hsp, σ', l', ⟨⟨d, hd, hso⟩, hsv, hdf⟩, hst, hjh, hlive⟩ := hq
-  exact ⟨hpc, hsp, σ', l', ⟨⟨d, by rw [← gatheredEff_eq _ hok hN hmap cl]; exact hd, hso⟩, hsv, hdf⟩, hst, hjh,
-    hlive⟩
-
 end
 
 end

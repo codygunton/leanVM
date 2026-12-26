@@ -160,7 +160,7 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
         (fun q ↦ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ ScratchCellByte (c.sc.tbs 0) c.sc.off q)
         (fun _ ↦ False) c.sc.tbs c.sc.off H Keep)
       d0 σ' lines' stt)
-    (hKeep : Keep) (hStk : c.KitStk K kc d0) :
+    (hKeep : Keep) (hStk : c.KitStk K kc d0) (hho : HoleKept c.m0 stt.data) :
     c.Mid (c.gst pool (L + g) f z).2.1 stt.data ∧ c.MsgAt stt.data.dmem := by
   have hok := h.gpOk hm
   have hnw := h.win_noWrap
@@ -178,12 +178,13 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
       m'.dmem.get? q = m.dmem.get? q := by
     intro q hs hb
     refine hE.s2 q fun h1 ↦ ?_
-    rcases h1 with h1 | h1 | h1 | h1 | h1
+    rcases h1 with h1 | h1 | h1 | h1 | h1 | h1
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inl h1)
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inl h1))
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inl h1)))
     · exact h1.elim hb (notCell q hs)
-    · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr h1)))
+    · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr (.inl h1))))
+    · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr (.inr h1))))
   have winSafe : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → c.ArgSafe q :=
     fun q hq ↦ h.argSafe (.inl hq)
   have msgSafe : ∀ q, InRange c.a.msgPtr (8 * c.a.msg.length) q → c.ArgSafe q :=
@@ -195,7 +196,7 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
       ProverAsm.Commit.X64.inRange_add _ hi
     have := (winSafe _ hq).mapped
     rw [(kept _ (winSafe _ hq)).2]
-    exact hd.choose_spec.2.2.2 _ this
+    exact hd.choose_spec.2.2.2 _ (winSafe _ hq).rt0 this
   -- the claims on the window: the model's claims on its buffer
   have hrun := runClaims_gaEff (src := (c.gsrc L).model c.a.msg.toArray) (batch := gaBatch (c.gsrc L)) hok hN cs _ hmap
   have hwc := Call.winAt_gathered (c := c) hok rfl rfl rfl hnw ((c.gsrc L).model c.a.msg.toArray)
@@ -207,7 +208,7 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
     intro q hq
     have hs := winSafe q hq
     rw [(kept q hs).1, hval q (.inl hq) id (fun hr ↦ (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr
-      (hTk ▸ hr))))), ← hsame q (notCell q hs), hrun]
+      (.inl (hTk ▸ hr)))))), ← hsame q (notCell q hs), hrun]
   -- the model's pass
   have hstep := c.gst_step hm pool f z
   have hsrc := c.gst_src hm pool f z
@@ -232,7 +233,7 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
       (by show _ < c.a.firstRow + c.a.windowRows; omega) l fun _ _ _ ↦ hl
     rw [← hsrc]
     exact e
-  refine ⟨⟨σ', lines', hD', hH', ?_, ((hwc.congr fun q hq ↦ hout q hq)).of_eq heq, fun q hq ↦ ?_⟩, ?_⟩
+  refine ⟨⟨σ', lines', hD', hH', ?_, ((hwc.congr fun q hq ↦ hout q hq)).of_eq heq, fun q hq ↦ ?_, hho⟩, ?_⟩
   · refine wordAt_one_of_get ?_
     show stt.data.dmem.get? (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) = some 0
     rw [← hkc.2.2.2.2.1]

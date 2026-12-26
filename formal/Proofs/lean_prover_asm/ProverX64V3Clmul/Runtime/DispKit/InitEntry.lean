@@ -15,9 +15,8 @@ module adds, beside the kit's head and lock, the pieces of that path:
   (`AtPoolU`), memory changed only at `IN_TASK` and the frame's head bytes and slots (`KeepU`);
 - `AtPoolK`, `disp_spec_atK`: the kit's entry at the lock after `POOL`'s setup (`InitCall`'s
   `init_step`): a head `sh` whose data is the setup's memory with `IN_TASK` clear, where `HeadInv`
-  holds (its pool clause from the setup, `poolPre_of_init`), and `AtPoolT` at the lock's directive
-  from it; then the lock's walk from that directive (`lock_stepT`, `pool_drainAt`) and the kit's
-  pool path (`pool_done`) to a stop or the dispatch's end (`AtDoneK`), against `sh`;
+  holds (its pool clause from the setup, `poolPre_of_init`), and `AtPool` at the lock's directive
+  from it; then the kit's pool path by the lock's walk from that directive (`pool_end`) to a stop or the dispatch's end (`AtDoneK`), against `sh`;
 - `poolPre_of_init`: `HeadInv`'s pool clause after `PoolInitSpec`, from its post (`PoolAt`,
   `PoolLive`, the pool's memory the runtime's or unmapped at the call and none of the runtime's
   after it), the runtime's live blocks apart after it, and the dispatch's fixed bytes (the statics,
@@ -91,7 +90,7 @@ structure AtInlU (K : DispSite) (k : Nat) (c : DispCtx) (rs : List (Reg64 × Sym
   regs : ∀ r ∈ rs, reg st.data r.1 = r.2.eval (K.headEnv c d0)
 
 /-- **At `POOL`'s test before the pool's setup** (directive `s`), two tasks and two threads at
-least: `AtPoolT` with `KeepU`, no pool yet. -/
+least: `AtPool` with `KeepU`, no pool yet. -/
 structure AtPoolU (K : DispSite) (rs : List (Reg64 × Sym)) (k : Nat) (c : DispCtx) (s n : Nat)
     (d0 : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + s)
@@ -105,11 +104,11 @@ structure AtPoolU (K : DispSite) (rs : List (Reg64 × Sym)) (k : Nat) (c : DispC
 
 /-- **At the lock after `POOL`'s setup** (directive `s`, `n` tasks): a head `sh` for the context
 (`AtHeadK`, `HeadInv` among its facts; `sh` need not be a state the run passed through: the site
-takes the setup's memory with `IN_TASK` clear) and `AtPoolT` at `s` from its data. -/
+takes the setup's memory with `IN_TASK` clear) and `AtPool` at `s` from its data. -/
 structure AtPoolK (K : DispSite) (rs : List (Reg64 × Sym)) (k : Nat) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (s n : Nat) (sh st : MachineState) : Prop where
   head : AtHeadK K k c σc lines n sh
-  pool : AtPoolT K s rs k c n sh.data st
+  pool : AtPool K s rs k c n sh.data st
 
 end
 
@@ -320,68 +319,21 @@ public section
 variable [Host] {code : List Directive} {K : DispSite} {k : Nat} {c : DispCtx}
   {lines : Nat → BitVec 64 × Nat} {σc : RtState} {n : Nat} {sh : MachineState}
 
-/-- **From the lock's directive `s` to `drain`'s entry** (`pool_drain` from `AtPoolT`, the lock's
-walk from `s`), with `D.cSet` `CLOSED` in `D.cR`. -/
-theorem pool_drainAt (D : DispCode code K) (hp : Placed code k)
-    (hh : AtHeadK K k c σc lines n sh)
-    {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw)
-    {s : Nat} {lv : List Leaf} (hw : run code D.jt D.cuts s (lockS K.fsz) = some lv)
-    (hok : leavesOk (lockGood K D.rs D.pR D.lim D.kr D.wake0 D.cR D.cSet) lockBad lv = true)
-    {st : MachineState} (h : AtPoolT K s D.rs k c n sh.data st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
-      reg st'.data D.pR = c.X.p ∧
-      (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
-  have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
-      (c.X.p + BitVec.ofNat 64 poolDispatchLock) r.1 = r.2.eval (K.headEnv c sh.data) :=
-    fun r hr ↦ by
-    have hc : ¬ (D.cSet && decide (r.1 = D.cR)) = true := fun hc ↦ by
-      have h2 := D.okCR2
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-      simp only [hc.1, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true,
-        decide_eq_true_eq] at h2
-      exact h2.2 r hr hc.2
-    have hl : r.1 ∉ K.lockRegs := fun hl ↦ (D.lockR hl).2.2 r hr rfl
-    unfold lockV
-    rw [Bool.eq_false_iff.mpr hc, Bool.cond_false, regIn_false hl, Bool.cond_false]
-    exact h.regs r hr
-  have hvL : ∀ r ∈ K.lockRegs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
-      (c.X.p + BitVec.ofNat 64 poolDispatchLock) r = c.X.p + BitVec.ofNat 64 poolDispatchLock :=
-    fun r hr ↦ by
-    have hc : ¬ (D.cSet && decide (r = D.cR)) = true := fun hc ↦ by
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-      exact (D.lockR hr).2.1 hc
-    unfold lockV
-    rw [Bool.eq_false_iff.mpr hc, Bool.cond_false, regIn_iff.mpr hr, Bool.cond_true]
-  refine Eventually.bind (lock_stepT hp hh hw hok D.okN D.okSl h) fun s1 h1 ↦ ?_
-  refine Eventually.bind (D.Wk.step hp hh h.T2 D.okSl D.wS D.okS D.okKr hSw hwake h1)
-    fun s2 h2 ↦ ?_
-  refine (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC (callRegsOk_krW D.okCR) hSd
-    hv hvL h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1, fun hs ↦ ?_⟩
-  refine (h3.2.2 D.cR (by simp [krW, hs])).trans ?_
-  unfold lockV
-  rw [show (D.cSet && decide (D.cR = D.cR)) = true by simp [hs], Bool.cond_true]
-
 /-- **A dispatch from the lock after `POOL`'s setup** (`AtPoolK` at directive `s`, the lock's walk
-from `s` checked as `DispCode.okL`), under `drain`'s contract with its stops in `Stp`: to a stop in
+from `s` checked as `OpenCode.okO`), under the pool's part with its stops in `Stp`: to a stop in
 `Stp` or the dispatch's end (`AtDoneK`), against the head `sh`. -/
 theorem disp_spec_atK {Stp : MachineState → Prop} (D : DispCode code K) (hp : Placed code k)
-    {s : Nat} {lv : List Leaf} (hw : run code D.jt D.cuts s (lockS K.fsz) = some lv)
-    (hok : leavesOk (lockGood K D.rs D.pR D.lim D.kr D.wake0 D.cR D.cSet) lockBad lv = true)
-    {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw)
+    {s : Nat} {lv : List Leaf} (hw : run code D.O.jt D.O.cuts s (lockS K.fsz) = some lv)
+    (hok : leavesOk (openGood K D.rs D.O.pR D.O.kr D.O.op) lockBad lv = true)
+    {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S)
     {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hdrain : CallOrStop Stp (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m'))
-    (hpreD : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data)
+    (H : HeadThere K c σc lines sh.data) (hrun : PoolRun Stp D.O k c n Sd σc lines Bf Val sh.data)
     {st : MachineState} (h : AtPoolK K D.rs k c σc lines s n sh st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') st :=
-  Eventually.bind (pool_drainAt D hp h.head hSd hSw hwake hw hok h.pool) fun _ h2 ↦
-    pool_done D hp h.head hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2
+  pool_end D.O hp h.head H hSd hBf hrun hw hok h.pool
 
 end
 

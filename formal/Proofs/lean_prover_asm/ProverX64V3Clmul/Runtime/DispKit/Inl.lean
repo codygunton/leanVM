@@ -106,6 +106,52 @@ theorem callee_low (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base +
   · exact .inl (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega)
   · exact .inr (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega)
 
+omit [Host] in
+/-- **A stack of `S` bytes** from region `0`'s `8`. -/
+theorem stackOk_of (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {S : Nat}
+    (hS : S + 8 ≤ c.S) (hk : ∀ q, K.Stk c q → (m.dmem.get? q).isSome) :
+    StackOk m S := by
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
+  refine ⟨by rw [hr, hbase]; omega, by rw [hr, hbase]; omega, fun i hi ↦ ?_⟩
+  refine hk _ ?_
+  rw [hf.stk_iff, hr]
+  have e1 : (c.base + 8#64 - BitVec.ofNat 64 S).toNat = c.base.toNat + 8 - S := by
+    rw [BitVec.toNat_sub_of_le (by
+        rw [BitVec.le_def, hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have e2 : (c.base + 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 i).toNat =
+      c.base.toNat + 8 - S + i := by
+    rw [toNat_add_ofNat _ _ (by rw [e1]; omega), e1]
+  rw [e2]
+  omega
+
+omit [Host] in
+/-- **A callee's stack at a call from region `0`'s `8`** (the trampoline's entry `AtTramp.rsp`, the view's `ViewOf.rsp`): its `S` bytes below RSP and the return address lie in the call's
+stack (`DispSite.Stk`) when `S + 8 ≤ c.S`. -/
+theorem scratchRet_stk (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64)
+    {S : Nat} (hS : S + 8 ≤ c.S) {q : BitVec 64} (hq : scratchRet m S q) : K.Stk c q := by
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
+  have e1 : (c.base + 8#64 - BitVec.ofNat 64 S).toNat = c.base.toNat + 8 - S := by
+    rw [BitVec.toNat_sub_of_le (by
+        rw [BitVec.le_def, hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  unfold scratchRet at hq
+  rw [hr, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hq
+  rw [hf.stk_iff]
+  omega
+
+omit [Host] in
+/-- **The trampoline's stack lies in its caller's claim** (for `HeapOffStack` at the trampoline's
+call, `H` unchanged): at the trampoline's entry (RSP region `0`'s `8`), its `Si` bytes and return
+address are inside any stack `X` that holds the call's stack (`DispSite.Stk`), as the claim's
+`scratchRet m0 S` does when the dispatch's frame and callees' stack lie in the claim's stack. -/
+theorem tramp_scratchRet (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64)
+    {Si : Nat} (hSi : Si + 8 ≤ c.S) {X : BitVec 64 → Prop} (hX : ∀ q, K.Stk c q → X q)
+    {q : BitVec 64} (hq : scratchRet m Si q) : X q :=
+  hX q (scratchRet_stk hf hr hSi hq)
+
 /-- **`PubKeep` holds on** across a write of the frame's lowest `16` bytes. -/
 theorem PubKeep.of_low (hI : HeadInv K c σc lines d0)
     (hsl : slotsOk K = true) {sl : List (Nat × Nat × DVal)} (hsub : ∀ s ∈ sl, s ∈ K.slots)
@@ -258,7 +304,7 @@ theorem clear_step (hp : Placed code k)
     (hitR : itROk K tr itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K tr lv = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
-    (hkd : Kept sh.data.dmem st.data.dmem)
+    (hkd : ∀ q, K.Stk c q ∨ q = c.X.it → (sh.data.dmem.get? q).isSome → (st.data.dmem.get? q).isSome)
     (hitW : itH K = true → WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
     (hregs : ∀ r ∈ tr, reg st.data r.1 = r.2.eval c sh.data)
     (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
@@ -275,7 +321,7 @@ theorem clear_step (hp : Placed code k)
   have hf := hI.fr
   have := hf.top; have := hf.f16
   have hkd0 : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦
-    hkd _ (hI.stkMapped q hq)
+    hkd _ (.inl hq) (hI.stkMapped q hq)
   have hS0 : ∀ q, InRange c.base K.fsz q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
     hI.stackX q ((hI.fr.frame_stk hq))
   let env : Env := { Env.ofMachine st.data [(c.base, K.fsz), (c.X.it, 1)] with roRegions := [] }
@@ -286,7 +332,9 @@ theorem clear_step (hp : Placed code k)
       exact hS0 _ hin (shared_it rfl)
   have hwf : env.WFRo :=
     (Env.wf_of (env := env) ⟨⟨fun i hi ↦ hkd0 _ (hf.frame_stack hi), hf.frame_nw⟩,
-      ⟨fun i hi ↦ hkd _ (hI.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
+      ⟨fun i hi ↦ hkd _ (.inr (by
+        obtain rfl : i = 0 := by omega
+        exact BitVec.add_zero _)) (hI.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
       trivial⟩ (List.pairwise_pair.mpr h01)).toWFRo
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl

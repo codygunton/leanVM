@@ -4,7 +4,8 @@ public import ProverX64V3Clmul.Ntt.Transform.Cuts
 public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Commit.X64.RegionsRo
-public import ProverAsm.Commit.X64.StandardWords
+public import ProverAsm.Commit.X64.StandardStatement
+public import NativeRustcX64.Hasher.Bytes
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Bus.X64.Kit
 public import ProverX64V3Clmul.Runtime.Join
@@ -65,6 +66,12 @@ def regs : List (BitVec 64 × Nat) :=
 
 /-- **The outer memory**: every byte but the cuts' regions. -/
 def Out (p : BitVec 64) : Prop := ¬ InRegions c.regs p
+
+open Classical in
+/-- **The entry with the cuts' regions as its only data memory.** The cuts' facts (`At2`) are relative to it: the C
+library may give its own pages back to the system in a dispatch, so only the regions' bytes stay data memory. -/
+noncomputable abbrev mR : MachineData :=
+  { c.m0 with dmem := c.m0.dmem.filterMap fun p v ↦ if c.Out p then none else some v }
 
 /-- **The heap part of cut `i`**: the source's tag up to the transpose's dispatch's head (`c291`), whose words `8` to
 `32` no walk writes before; the source's 32 bytes after. -/
@@ -148,15 +155,16 @@ theorem stackOk : StackOk c.m0 c.S := h.pre.2.2.1.1
 theorem topo : TopologyAt c.T c.m0.dmem := h.pre.2.2.2.1.1.1
 
 /-- The workers' `SCRATCH` cells are apart from the GOT slots (`PoolReady`). -/
-theorem cellsGot : CellsGot c.T c.sc.tbs c.sc.off := h.pre.2.2.2.1.2
+theorem cellsGot : CellsGot c.T c.sc.tbs c.sc.off := h.pre.2.2.2.1.2.1
 
 /-- A row is at most `4096` words, the transpose's tile. -/
 theorem num_le : c.a.numNtts ≤ 4096 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
   exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
-/-- The job's heap's blocks hold no byte of the pool's memory at the entry. -/
-theorem heap_pool : ∀ b ∈ c.H c.m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T c.m0.dmem q := by
+/-- The job's heap's blocks hold no byte of the pool's memory at the entry, nor of what the pool's threads write late. -/
+theorem heap_pool : ∀ b ∈ c.H c.m0.dmem, ∀ q, InRange b.1 b.2 q →
+    ¬ (PoolMem c.pool c.wp c.T c.m0.dmem q ∨ 2 ≤ c.T ∧ LateMem c.σ c.T c.sc.tbs q) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, h⟩ := h.pre
   exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
@@ -173,7 +181,7 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
       trIt c.sc)) trRo ∧
     SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
-        trInl c.sc)) c.m0 := by
+        trInl c.sc)) c.m0 (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, -, -, -, hr8, h0, h8, h16,
     h24, -, hlen, hnl0, hnlN, -, -, hmap8, -, -, hmapres, hR, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
   exact ⟨ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, h0, h8, h16, h24, hlen, hnl0, hnlN, hmap8, hmapres,
@@ -283,7 +291,7 @@ theorem Pre.entry_facts (h : Pre c) :
   have topo : ∀ q, InRange (addrOf topologyLabel) 20 q →
       ¬ scratchRet c.m0 c.S q ∧ ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, ¬ InRange r.1 r.2 q :=
     fun q hq => by
-      obtain ⟨hs, -, -, hn⟩ := hSA.2.2.2 q (.inr (.inl hq))
+      obtain ⟨hs, -, -, hn⟩ := hSA.2.2.2.1 q (.inl (.inr (.inl hq)))
       exact ⟨hs, fun r hr hin => hn ⟨r, List.mem_append_right _ (memS r hr), hin⟩⟩
   have tnw : NoWrap (addrOf topologyLabel) 20 := hSA.2.1
   have tap : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, 0 < r.2 → NoWrap r.1 r.2 →
@@ -387,6 +395,90 @@ theorem Pre.entry_wf (h : Pre c) : (entry.envAt k (g0 c.m0) c.m0).WFRo := by
   rw [← entry_regions (k := k) (d := c.m0)] at h1 h2
   exact wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2) h2
 
+
+open Classical in
+omit [Host] in
+theorem Call.mR_get [Kraken.Labels] (c : Call) (p : BitVec 64) :
+    c.mR.dmem.get? p = if c.Out p then none else c.m0.dmem.get? p := by
+  show (c.m0.dmem.filterMap _)[p]? = _
+  rw [Std.ExtHashMap.getElem?_filterMap', show c.m0.dmem.get? p = c.m0.dmem[p]? from rfl]
+  by_cases h : c.Out p
+  · cases c.m0.dmem[p]? <;> simp [h]
+  · cases c.m0.dmem[p]? <;> simp [h]
+
+omit [Host] in
+theorem Call.mR_in [Kraken.Labels] {c : Call} {p : BitVec 64} (h : ¬ c.Out p) :
+    c.mR.dmem.get? p = c.m0.dmem.get? p := by rw [Call.mR_get, ite_eq_right h]
+
+omit [Host] in
+theorem Call.mR_unm [Kraken.Labels] {c : Call} {p : BitVec 64} (h : c.Out p) : Unm c.mR p := by
+  unfold Unm; rw [Call.mR_get, ite_eq_left h]; rfl
+
+omit [Host] in
+theorem Call.mR_mapped [Kraken.Labels] {c : Call} {p : BitVec 64} (h : (c.mR.dmem.get? p).isSome) :
+    ¬ c.Out p ∧ (c.m0.dmem.get? p).isSome := by
+  have hn : ¬ c.Out p := fun ho ↦ by
+    have := Call.mR_unm ho
+    unfold Unm at this
+    rw [Option.isNone_iff_eq_none.mp this] at h
+    cases h
+  exact ⟨hn, by rwa [Call.mR_in hn] at h⟩
+
+omit [Host] in
+theorem Call.mR_kept [Kraken.Labels] (c : Call) : Kept c.mR.dmem c.m0.dmem := fun _ h ↦ (Call.mR_mapped h).2
+
+omit [Host] in
+/-- The return address's word is in the frame's region. -/
+theorem Call.mR_ret [Kraken.Labels] (c : Call) : word c.mR.dmem (rspOf c.m0) = word c.m0.dmem (rspOf c.m0) := by
+  unfold word
+  congr 2
+  refine loadInt_congr fun i hi ↦ Call.mR_in fun ho ↦ ho ⟨_, List.mem_cons_self, ?_⟩
+  simp only [InRange, fsz]
+  bv_omega
+
+variable {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- The fixed ghosts, at the entry. -/
+theorem Call.fx (hA : At2 k c.mR fsz c.Out H A P g st) : Fixed c.m0 fsz g :=
+  ⟨hA.fixed.regs, hA.fixed.ret.trans (Call.mR_ret c), hA.fixed.base⟩
+
+/-- The frame, from the entry. -/
+theorem Call.fr (hA : At2 k c.mR fsz c.Out H A P g st) : SameOutside c.m0.dmem st.data.dmem
+    (fun a => InLim (A.envAt k g st.data) A.dirty a ∨ H g a ∨ c.Out a ∨ Unm c.m0 a) := fun a ha ↦ by
+  have ho : ¬ c.Out a := fun h ↦ ha (.inr (.inr (.inl h)))
+  rw [hA.frame a fun h ↦ ha ?_, Call.mR_in ho]
+  rcases h with h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · refine .inr (.inr (.inr ?_))
+    unfold Unm at h ⊢
+    rwa [Call.mR_in ho] at h
+
+/-- **From the entry's memory to the regions'.** -/
+theorem Call.toR (hA : At2 k c.m0 fsz c.Out H A P g st) : At2 k c.mR fsz c.Out H A P g st where
+  pc := hA.pc
+  fixed := ⟨hA.fixed.regs, hA.fixed.ret.trans (Call.mR_ret c).symm, hA.fixed.base⟩
+  wf := hA.wf
+  m := hA.m
+  kept := fun p hp ↦ hA.kept p (Call.mR_kept c p hp)
+  frame := fun a ha ↦ by
+    have ho : ¬ c.Out a := fun h ↦ ha (.inr (.inr (.inl h)))
+    rw [hA.frame a fun h ↦ ha ?_, Call.mR_in ho]
+    rcases h with h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+    · refine .inr (.inr (.inr ?_))
+      unfold Unm at h ⊢
+      rwa [Call.mR_in ho]
+  outer := hA.outer
+  born := fun r hr b n h i hi ↦ (hA.born r hr b n h i hi).elim .inl fun h0 ↦ .inr (by
+    by_cases ho : c.Out (b + BitVec.ofNat 64 i)
+    · rw [Call.mR_get, ite_eq_left ho]
+    · exact (Call.mR_in ho).trans h0)
+  p := hA.p
 
 /-- **At the entry.** -/
 theorem Pre.entry_at (h : Pre c) :

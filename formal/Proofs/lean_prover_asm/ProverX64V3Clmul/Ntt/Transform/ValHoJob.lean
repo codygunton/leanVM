@@ -98,7 +98,7 @@ variable [Host] {c : Call}
 captures' word, the view of the window's words, the captures (the sink's words, the addresses of `first_row` and
 `log_rows`), `first_row` and `log_rows`; in memory `d` that agrees with the head's on the frame. -/
 theorem Call.ho_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (h17 : g 17 = c.tpB) (hho : c.HoAt g)
+    (hA : At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (h17 : g 17 = c.tpB) (hho : c.HoAt g)
     {d : DataMem} (hag : ∀ q, InRange c.tpB 632 q → d.get? q = st.data.dmem.get? q) :
     ChunksEnvAt d c.hoArgs.env c.hoArgs.e c.hoArgs.clp c.hoArgs.hs c.hoArgs.view c.hoArgs.w
         (c.hoArgs.numNtts * 2 ^ c.hoArgs.lr) (c.hoArgs.held * c.hoArgs.numNtts) ∧
@@ -177,7 +177,7 @@ theorem Call.ho_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
 /-- **The kit's task count at the hand-over's head** (R14, ghost `31`): the job's, the window's rows by
 `2^log_rows`. -/
 theorem Call.ho_tasks {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (hho : c.HoAt g) {kc : DispCtx}
+    (hA : At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (hho : c.HoAt g) {kc : DispCtx}
     {n : Nat} (hcnt : hoK.nS.eval (hoK.headEnv kc st.data) = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     n = c.hoArgs.held / 2 ^ c.hoArgs.lr := by
   obtain ⟨-, -, -, -, -, -, w146, -, w31, -⟩ := hho

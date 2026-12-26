@@ -37,7 +37,7 @@ def DispPost [Kraken.Labels] (S : Nat) (X Bf : BitVec 64 → Prop) (rt : Runtime
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
     (m m' : MachineData) : Prop :=
-  Saved m m' ∧ m'.df = false ∧
+  SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false ∧
     ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat),
       RtStep rt T tbs off σ lines σ' lines' m m' ∧
       SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ X q ∨ Bf q ∨ RtMem σ T lines m.dmem q) ∧
@@ -49,17 +49,22 @@ def PubSet [Kraken.Labels] (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : 
   q = c.X.it ∨ InRange c.base K.fsz q ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨
     InRange c.lo (c.S - 8) q
 
+/-- What the pool's threads may write when they start late. -/
+def DispCtx.Late [Kraken.Labels] (c : DispCtx) (σ : RtState) (q : BitVec 64) : Prop := 2 ≤ c.X.T ∧ LateFree σ c.X.wp c.X.T c.X.tbs q
+
 /-- **What a dispatch did**, from the head's data `d0` (the runtime at `σc`, the lines `lines`) to
 `d`, through the call's entry `m` and its return `m'`, the call leaving the runtime at `σ'` and the
 lines `lines'`:
 
 - the publication `d0 → m`: memory kept, changed only in `PubSet`, the frame off `DispW` kept;
 - the call `m → m'`: the runtime stepped (`RtStep`), memory kept, changed only in the frame's lowest
-  `16` bytes, the callees' stack, the `Pool` (with two threads), the output's bytes `Bf` and the
-  memory the runtime could change (`RtMem`);
+  `16` bytes, the callees' stack, the `Pool` (with two threads), the output's bytes `Bf`, the
+  memory the runtime could change (`RtMem`) and what the pool's threads write when they start late (`DispCtx.Late`);
 - the join `m' → d`: memory kept, changed only in `PubSet`, the frame off `DispW` kept;
-- at `d` the pool between two dispatches (with two threads), `Pool::entry` closed, `IN_TASK` clear, the workers'
-  array the head's. -/
+- at `d` the pool between two dispatches (with two threads), closed, `IN_TASK` clear, the workers' array
+  the head's but for workers that started since (`Woken`).
+
+On the pool's path `m` is the contract's view of `drain`'s entry (`ViewOf`), not a memory of the run. -/
 structure DispEff [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (Bf : BitVec 64 → Prop) (d0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' d : MachineData) : Prop where
@@ -67,15 +72,16 @@ structure DispEff [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
   s1 : SameOutside d0.dmem m.dmem (PubSet K c d0)
   f1 : ∀ q, ¬ DispW K c d0 q → InRange c.base K.fsz q → m.dmem.get? q = d0.dmem.get? q
   step : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines' m m'
-  k2 : Kept m.dmem m'.dmem
+  k2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem m'.dmem
   s2 : SameOutside m.dmem m'.dmem (fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q ∨
-    (2 ≤ c.X.T ∧ InRange c.X.p poolBytes q) ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q)
+    (2 ≤ c.X.T ∧ InRange c.X.p poolBytes q) ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q ∨ c.Late σc q)
   k3 : Kept m'.dmem d.dmem
   s3 : SameOutside m'.dmem d.dmem (PubSet K c d0)
   f3 : ∀ q, ¬ DispW K c d0 q → InRange c.base K.fsz q → d.dmem.get? q = m'.dmem.get? q
   pool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d.dmem ∧ ∃ v, entryClosed ≤ v ∧ WordAt d.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v
   it : d.dmem.get? c.X.it = some 0
-  arr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → d.dmem.get? q = d0.dmem.get? q
+  woken : 2 ≤ c.X.T → Woken c.X.T c.X.wp σc.thr d0.dmem d.dmem ∧
+    ∀ i < workerBytes, d.dmem.get? (c.X.wp + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.wp + BitVec.ofNat 64 i)
 
 section
 variable [Host]
@@ -83,7 +89,7 @@ variable [Host]
 /-- **The dispatch's end** (`K.done`), from the head's data `d0`, with the runtime `σ'` and lines
 `lines'` the call left: RSP region `0`'s `16`, the direction flag clear, `K.outRegs`, the head's
 slots; memory since the head changed only in `DispW`, the output's bytes `Bf` and the memory the
-runtime could change at the head (`RtMem`); what the dispatch did (`DispEff`) through a call `m → m'`
+runtime could change at the head (`RtMem`), and where late starts write (`DispCtx.Late`); what the dispatch did (`DispEff`) through a call `m → m'`
 of which the site's facts `Val` hold, memory since the call's return changed only in `DispW`. -/
 structure AtDoneK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (Bf : BitVec 64 → Prop)
@@ -96,8 +102,7 @@ structure AtDoneK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
   df : st.data.df = false
   regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0
   slots : ∀ s ∈ K.hslots, WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c d0).toNat
-  same : Kept d0.dmem st.data.dmem ∧ SameOutside d0.dmem st.data.dmem (fun q ↦ DispW K c d0 q ∨
-    Bf q ∨ RtMem σc c.X.T lines d0.dmem q)
+  same : KeptOff (RtMem σc c.X.T lines d0.dmem) d0.dmem st.data.dmem ∧ SameOutside d0.dmem st.data.dmem (fun q ↦ DispW K c d0 q ∨ Bf q ∨ RtMem σc c.X.T lines d0.dmem q ∨ c.Late σc q)
   eff : ∃ m m', Val σc lines σ' lines' m m' ∧
     (∀ q, ¬ DispW K c d0 q → st.data.dmem.get? q = m'.dmem.get? q) ∧
     DispEff K c σc lines Bf d0 σ' lines' m m' st.data

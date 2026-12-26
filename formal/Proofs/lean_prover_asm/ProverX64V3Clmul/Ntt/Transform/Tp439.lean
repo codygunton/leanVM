@@ -47,7 +47,7 @@ phase-memory part given along the edge. -/
 theorem Call.stepL {A B : Cut2} (hAl : StkLike A) (hBr : B.rs = entry.rs ++ [stkR])
     (hBd : B.dirty = [(0, 0, 624)]) (hBa : B.aliases = stkA) {i j : Nat}
     {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A (fact c PM i) g st)
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B 7 S lim = true) (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
@@ -56,7 +56,7 @@ theorem Call.stepL {A B : Cut2} (hAl : StkLike A) (hBr : B.rs = entry.rs ++ [stk
     (hB : baseF c j (gOf σ (A.envAt k g st.data)) st'.data)
     (hP : (∀ n < 20, gOf σ (A.envAt k g st.data) n = g n) → SameOutside st.data.dmem st'.data.dmem (WalkW g) →
       Kept st.data.dmem st'.data.dmem → PM j (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 fsz c.Out (c.heap j) B (fact c PM j) (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.mR fsz c.Out (c.heap j) B (fact c PM j) (gOf σ (A.envAt k g st.data)) st' := by
   let E := A.envAt k g st.data
   have hp : Plain A := hAl.plain
   have hBp : Plain B := ⟨by rw [hBr]; rfl, by rw [hBr]; rfl, fun q hq => by rw [hBd] at hq; exact List.mem_singleton.mp hq⟩
@@ -104,9 +104,9 @@ theorem baseF_seg {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (h
 
 /-- The frame's base `8` modulo `16` at every cut (the entry's RSP `8` modulo `16`, less `624`). -/
 theorem Pre.fbase16 (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) :
     (g 17).toNat % 16 = 8 := by
-  rw [← BitVec.add_sub_cancel (g 17) (BitVec.ofNat 64 fsz), hA.fixed.base]
+  rw [← BitVec.add_sub_cancel (g 17) (BitVec.ofNat 64 fsz), (Call.fx hA).base]
   exact fbase_mod hp.pre.2.1
 
 /-- **From the passes' dispatch's `__tls_get_addr` (`c439`)**: to the first pass's head (`c461`), at the layer
@@ -114,7 +114,7 @@ theorem Pre.fbase16 (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) �
 theorem Call.s439 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) :
     c.From k PM c439 (c.Lands k PM c461) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 439) c439 (fact c PM 439) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 439) c439 (fact c PM 439) g st at hA
   have hb := hA.p.1.2
   obtain ⟨hlt, h30⟩ := hb.s439 rfl
   have h32 := hb.t32 (.inr rfl)
@@ -167,7 +167,7 @@ theorem Call.s439 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) :
 /-- **From a pass's end (`c457`)**: to the passes' end (`c816`) when the pass ends at `deep_start`, else to the
 next pass's head (`c461`), at a layer past the pass's. -/
 theorem Call.s457 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 457) c457 (fact c PM 457) g st) :
+    (hA : At2 k c.mR fsz c.Out (c.heap 457) c457 (fact c PM 457) g st) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c816 s ∨
       ∃ g', c.AtF k PM c461 g' s ∧ (g 80).toNat < (g' 80).toNat) st := by
   have hb := hA.p.1.2

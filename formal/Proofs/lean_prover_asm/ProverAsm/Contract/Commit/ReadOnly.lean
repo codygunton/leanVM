@@ -138,7 +138,7 @@ theorem transform_ro_not_written (h : TransformPreAt rt S σ T pool wp cell sc a
         · exact (hro _ (List.mem_append_right _ (by simp [tlsIndexRegions]))).1
     · exact (hE.jtSafe t ht).1
   have hall : InRegions (entryRw sc a ev tb m ++ entryRo a jt) p := ⟨t, List.mem_append_right _ ht, hp⟩
-  have hH : Held S T pool wp cell sc a jt ev tb m p := .inr (.inl hall)
+  have hH : Held σ S T pool wp cell sc a jt ev tb m p := .inr (.inl hall)
   have hms : (m.dmem.get? p).isSome := by
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hE.rw.entry (List.mem_append_right _ ht)).1.1 hp
     exact hm i hi

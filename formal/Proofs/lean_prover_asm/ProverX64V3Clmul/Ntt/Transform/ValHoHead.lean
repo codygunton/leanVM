@@ -42,7 +42,7 @@ variable [Host] {c : Call}
 regions (`HeapOff`). -/
 structure Call.HoHeapHd (c : Call) (d : MachineData) : Prop where
   off : ∀ q, ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem q →
-    ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q
+    ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ c.Rd0 q
   arg : ∀ q, ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem q → ¬ c.ArgR q
   rs : c.hoArgs.HeapOff d.dmem
 
@@ -82,24 +82,26 @@ window's words (`Call.entryHeap_off`). -/
 def Call.HoEntryHeapOff (c : Call) : Prop :=
   ∀ q, ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q →
     q ≠ c.itA ∧ ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
-      InRange c.cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) ∧ ¬ c.ArgR q ∧ ¬ InRange c.slotA 8 q
+      InRange c.cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) ∧ ¬ c.ArgR q ∧ ¬ InRange c.slotA 8 q ∧
+      ¬ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q
 
 /-- **The heap's blocks at the entry, placed**: off `transform`'s stack, `IN_TASK`, the bytes a dispatch reads, the
 cuts' argument regions and the job's regions; from `TransformPre` (the stack, the pool's memory, the window's
 words; the job's regions in `transform`'s frame are its stack) and the held separations (`Call.HoEntryHeapOff`). -/
 theorem Call.entryHeap_off (h : Pre c) (hE : c.HoEntryHeapOff) {q : BitVec 64}
     (hq : ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q) :
-    ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∧ ¬ c.ArgR q ∧
+    ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ c.Rd0 q ∧ ¬ c.ArgR q ∧
       ¬ InRegions c.hoArgs.rs q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHP, -, -, -, hWin, -⟩ := h.pre
   obtain ⟨b, hb, hin⟩ := hq
-  obtain ⟨hit, hst, harg, hslot⟩ := hE q ⟨b, hb, hin⟩
+  obtain ⟨hit, hst, harg, hslot, hwm⟩ := hE q ⟨b, hb, hin⟩
   have hstk : ¬ scratchRet c.m0 c.S q := hHP.2 b hb q hin
   refine ⟨hstk, hit, fun hr ↦ ?_, harg, ?_⟩
-  · rcases hr with hr | hr
-    · exact h.heap_pool b hb q hin hr
+  · rcases hr with (hr | hr) | hr
+    · exact h.heap_pool b hb q hin (.inl hr)
     · exact hst hr
+    · exact hwm hr
   · rintro ⟨r, hr, hrq⟩
     have frm : ∀ {o n : Nat}, o + n ≤ 624 → InRange (c.tpB + BitVec.ofNat 64 o) n q → False := fun hon hq' ↦ by
       obtain ⟨o', -, h2, rfl⟩ := h.frameByte (by omega) hq'
@@ -162,7 +164,7 @@ theorem Call.ho_midAgree (h : Pre c) (hE : c.HoEntryHeapOff) {σc : RtState} {li
 it: `Call.Mid`) and the held entry separations (`Call.HoEntryHeapOff`): the head's heap is the entry's
 (`Call.ho_midAgree`), placed by `Call.entryHeap_off`. -/
 theorem Call.ho_heapHd (h : Pre c) (hE : c.HoEntryHeapOff) {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) : c.HoHeapHd st.data := by
+    (hA : At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) : c.HoHeapHd st.data := by
   obtain ⟨⟨-, hb⟩, -, -, -, hmem⟩ := hA.p
   have hnf : c.plan.fusesRows = false := (hb.seg.2.2.2.1 rfl : c.HoAt g).2.2.2.2.2.2.2.1
   rw [c.memAt_eq (i := 1231) (by decide)] at hmem
@@ -197,13 +199,13 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
     (hx : c.HoEffOk x) (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
     (hsW : ∀ p, InRange c.slotA 8 p → ¬ c.Wr p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
     {Sd k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (hh : c.HoHeapHd st.data) :
+    (hA : At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (hh : c.HoHeapHd st.data) :
     c.HoHead Sd st.data := by
   obtain ⟨⟨-, hb⟩, -, h17, -, hmem⟩ := hA.p
   have hho : c.HoAt g := hb.seg.2.2.2.1 rfl
   have hnf : c.plan.fusesRows = false := hho.2.2.2.2.2.2.2.1
   rw [c.memAt_eq (i := 1231) (by decide)] at hmem
-  obtain ⟨pool, f, z, hthr, σ', l', hdn', hJH', hit, hwf, hro⟩ := hmem.2 hnf
+  obtain ⟨pool, f, z, hthr, σ', l', hdn', hJH', hit, hwf, hro, -⟩ := hmem.2 hnf
   obtain ⟨hdn, hJH⟩ := Call.hoRt_spec ⟨σ', l', hdn', hJH'⟩
   set σc := (c.hoRt st.data).1 with hσc
   set lines := (c.hoRt st.data).2 with hlines
@@ -246,7 +248,7 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
         · exact hsa.stk (scratch_ret h2)
         · exact hsa.own h2
         · exact not_isNone_of_isSome hsa.mapped h2
-        · exact hsa.reads (.inl h2)
+        · exact hsa.pl h2
         · exact hsa.scr ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self⟩, h2⟩
         · exact hsa.scr ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
             List.mem_cons_of_mem _ List.mem_cons_self⟩, h2⟩
@@ -262,9 +264,10 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
   -- the job's regions' words at the head
   have hEnv : c.hoArgs.Env st.data.dmem := by
     obtain ⟨hE, hW, hU, hB⟩ := c.ho_env hA h17 hho (fun _ _ ↦ rfl)
-    exact ⟨hE, hW, hU, hB, fun i hi ↦ hK0 _ (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hvtD⟩
+    exact ⟨hE, hW, hU, hB, fun i hi ↦ hK0 _ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).rt0
+      (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hvtD⟩
   have hD' := hdn.choose_spec.1
-  obtain ⟨w1, hw1, hlt⟩ := hD'.2.2.1.1.2.2.1
+  obtain ⟨w1, hw1, hlt⟩ : ∃ w1, WordAt st.data.dmem c.cell 8 w1 ∧ w1 < c.T := ⟨0, hD'.2.2.1.1.2.2.1, h.T_pos⟩
   have hI1 : HeadInv hoK (c.kctx w1) σc lines st.data := h.headInv hS rfl hoK_vt hdn hit hro hw1 hlt
   refine ⟨⟨hvtD, hInv, HandOver.HoArgs.heapOff_iff.mp hh.rs⟩, ?_, hh.off, hh.arg, ?_⟩
   · -- the tasks ready at the head
@@ -327,30 +330,6 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
       have : c.hoN = c.a.windowRows / 2 ^ c.kL := by show c.a.windowRows / 2 ^ c.hoArgs.lr = _; rw [hkl]
       omega
     exact ⟨hcomp.notDone _ _ agD _ (hND' _ (fun _ _ ↦ rfl) i hi), hFt' i hi, hPr' i hi⟩
-
-/-- **The hand-over's segment with its head facts discharged** (`Call.seg_hoD` with `hHead` from `Call.ho_head`,
-the heap's place at the head from `Call.ho_heapHd`). Remaining: `Call.seg_hoD`'s other named hypotheses, the held
-entry separations (`hE`, `Call.HoEntryHeapOff`) and the slot apart from `transform`'s writes (`hsW`, rev 4). -/
-theorem Call.seg_hoH {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
-    {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
-    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
-    (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
-    (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
-    (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4) (hsW : ∀ p, InRange c.slotA 8 p → ¬ c.Wr p)
-    {x : HoLinW} (hx : c.HoLinOk x) (hg : c.HoGuard)
-    (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p) (hF : c.FreshOff)
-    (hJA : ∀ q, c.J q → ¬ InRange (off (rspOf c.m0) 8) 8 q ∧ ¬ InRange (reg c.m0 .rdx) 33 q ∧
-      ¬ InRange (reg c.m0 .rsi) 48 q)
-    (hFA : ∀ q, c.ArgR q → (c.m0.dmem.get? q).isSome → ¬ c.j.Fresh q)
-    (hE : c.HoEntryHeapOff)
-    (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
-      AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
-      StepsRealizedOk c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
-        c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data) :
-    SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
-  have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
-  exact c.seg_hoD hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA
-    (fun g st hA ↦ c.ho_head h hS hc.composes.1 hx.eff hslot hs4 hsW hFrs hA (c.ho_heapHd h hE hA)) hSR
 
 end
 

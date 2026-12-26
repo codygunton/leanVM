@@ -184,7 +184,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
     (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hSr : Sr ≤ c.S - fsz) :
     c.From k PM c1160 (fun s ↦ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g st at hA
   have hb := hA.p.1.2
   have hB := hb.b0
   have hn0 := hp.num_pos
@@ -201,7 +201,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
     have := this p hp
     omega
   obtain ⟨f70, f71, f72, f73⟩ := c1160_free
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g1 st :=
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 1160) c1160 (fact c PM 1160) g1 st :=
     Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM hA (by decide) (hr 70 (by decide)) f70)
       (by decide) (hr 71 (by decide)) f71) (by decide) (hr 72 (by decide)) f72) (by decide) (hr 73 (by decide)) f73
   have eE : c1160.envAt k g1 st.data = { E0 with vars := g1 } := by
@@ -289,7 +289,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       · rw [gj 143 (by decide)]
         show g1 9 = _
         rw [eg 9 (by decide)]
-        exact (hA.fixed.regs .r9).trans hp.sink.1
+        exact ((Call.fx hA).regs .r9).trans hp.sink.1
       · rw [gj 144 (by decide)]
         show g1 41 = _
         rw [eg 41 (by decide)]

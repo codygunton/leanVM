@@ -43,25 +43,25 @@ theorem regions_at {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {r j n :
 /-- **A leaf at a cut** of the walks: `B` under `σ`, given its new regions, aliases, bounds and facts. -/
 theorem Call.next {A B : Cut2} {i j : Nat} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A) (hBp : Plain B)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A) (hBp : Plain B)
     (hBd : B.dirty = [(0, 0, 624)])
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p S lim = true) (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
-    (hfr : Fresh2 c.m0 st'.data c.Out B (gOf σ (A.envAt k g st.data)) p)
+    (hfr : Fresh2 c.mR st'.data c.Out B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 fsz c.Out (c.heap j) B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.mR fsz c.Out (c.heap j) B P' (gOf σ (A.envAt k g st.data)) st' := by
   have hσ : σ.all (fun q => decide (18 ≤ q.1)) = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.1.1.1.1
   have h17 : gOf σ (A.envAt k g st.data) 17 = g 17 := by
     simp only [gOf, fixed_sv hσ (show 17 < 18 by decide)]
     rfl
-  have h8 : g Reg64.r8.idx = reg c.m0 .r8 := hA.fixed.regs .r8
+  have h8 : g Reg64.r8.idx = reg c.m0 .r8 := (Call.fx hA).regs .r8
   refine hA.next hm hpc hok hfr hal hbd (fun a h => ?_) hP
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
   · rcases List.mem_append.mp hq with hq | hq

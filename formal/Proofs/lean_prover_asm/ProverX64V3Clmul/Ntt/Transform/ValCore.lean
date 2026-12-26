@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Commit.TransformAt
 public import ProverX64V3Clmul.Ntt.Transform.Facts
 public import ProverX64V3Clmul.Ntt.Transform.ValPlan
+public import ProverX64V3Clmul.Ntt.Transform.LateMem
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Contract.Commit.BlockLog
 
@@ -39,7 +40,8 @@ set_option Elab.async false
 
 open Classical in
 /-- **A memory with `d`'s bytes in `R` and `d'`'s elsewhere**, for `d'` keeping `d`'s mapped bytes. -/
-theorem exists_mix {d d' : DataMem} (hk : Kept d d') (R : BitVec 64 → Prop) :
+theorem exists_mix {d d' : DataMem} (R : BitVec 64 → Prop)
+    (hk : ∀ q, R q → (d.get? q).isSome → (d'.get? q).isSome) :
     ∃ dm : DataMem, ∀ q, dm.get? q = if R q then d.get? q else d'.get? q := by
   classical
   refine ⟨d'.filterMap fun k v ↦ if R k then d.get? k else some v, fun q ↦ ?_⟩
@@ -52,7 +54,7 @@ theorem exists_mix {d d' : DataMem} (hk : Kept d d') (R : BitVec 64 → Prop) :
       cases h : d.get? q with
       | none => rfl
       | some v =>
-        have := hk q (by rw [h]; rfl)
+        have := hk q hr (by rw [h]; rfl)
         rw [show d'.get? q = d'[q]? from rfl, h'] at this
         cases this
     | some v => simp
@@ -82,16 +84,16 @@ def DoneAt (bs : List Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (
       (bs = [] → e = c.m0.dmem)) ∧
     SameOutside e d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
       ¬ (NewLive c.σ σ' c.T c.sc.lines lines' p ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem p)) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
-    Kept c.m0.dmem d.dmem
+    KeptOff (RtMem c.σ c.T c.sc.lines c.m0.dmem) c.m0.dmem d.dmem
 
 /-- `DoneAt` for some runtime and lines. -/
 def Done (bs : List Nat) (d : MachineData) : Prop := ∃ σ' lines', c.DoneAt bs σ' lines' d
 
 /-- The job's heap in place, the runtime at `σ'` and the scratches at `lines'`, its blocks holding no byte of the
-pool's memory (which the dispatches write). -/
+pool's or the threads' memory (which the dispatches write). -/
 def HeapAt (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
   JobHeap σ' c.T c.sc.tbs c.sc.off lines' c.H d.dmem ∧
-    ∀ b ∈ c.H d.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T d.dmem q
+    ∀ b ∈ c.H d.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs d.dmem q
 
 /-- The plan `transform` computes. -/
 abbrev plan : ProverAsm.Model.Ntt.Plan := ProverAsm.Model.Ntt.Plan.new c.T c.a.N c.a.numNtts c.a.start
@@ -115,16 +117,34 @@ def ResWords (d : DataMem) : Prop :=
     BytesAt d (off (reg c.m0 .rdi) 40) [if c.plan.fusesRows then 1 else 0]
 
 /-- **A byte safe from the dispatches**: none of the runtime's at the entry, data memory then, in no worker's
-scratch, none a dispatch reads, no byte of a GOT slot, none of the sink's bytes. -/
+scratch, none a dispatch reads, none of the threads' memory, no byte of a GOT slot, none of the sink's bytes. -/
 structure Safe (q : BitVec 64) : Prop where
   own : ¬ c.σ.own q
   mapped : (c.m0.dmem.get? q).isSome
   scr : ¬ InRegions (c.sc.regions c.T) q
   reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q
+  work : ¬ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i
   j : ¬ c.J q
 
 end Call
+
+/-- **A byte safe from the dispatches is none the runtime could change.** -/
+theorem Call.Safe.not_rtMem [Kraken.Labels] {c : Call} {q : BitVec 64} (hq : c.Safe q) :
+    ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
+  rintro (h1 | h1 | ⟨i, hi, h1⟩)
+  · exact hq.own h1
+  · exact absurd hq.mapped (by rw [Option.isNone_iff_eq_none.mp h1]; decide)
+  · exact hq.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+      List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
+
+/-- **A byte safe from the dispatches is none they write for the pool.** -/
+theorem Call.Safe.pl [Kraken.Labels] {c : Call} {q : BitVec 64} (hq : c.Safe q) :
+    ¬ PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs c.m0.dmem q := fun h ↦ h.work.elim hq.reads hq.work
+
+/-- **The memory of the pool and of its threads at the entry**: what a dispatch reads, and the threads' memory. -/
+abbrev Call.Rd0 [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+  DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q
 
 /-! ## The bytes `transform` writes are safe -/
 
@@ -140,7 +160,8 @@ theorem Pre.safe_stack (h : Pre c) {q : BitVec 64} (hq : scratchRet c.m0 c.S q) 
   obtain ⟨-, -, hRt, -, -, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, hIn, -, -, -, hSA, -⟩ := h.pre
   obtain ⟨i, hi, rfl⟩ := inRange_off hq
-  refine ⟨hRt.2.2.2.1 _ hq, hRt.1.2.2 i hi, fun hr ↦ hIn.2.1 _ hr hq, fun hr ↦ (hSA.2.2.2 _ hr).1 hq,
+  refine ⟨hRt.2.2.2.1 _ hq, hRt.1.2.2 i hi, fun hr ↦ hIn.2.1 _ hr hq, fun hr ↦ (hSA.2.2.2.1 _ (.inl hr)).1 hq,
+    fun hr ↦ (hSA.2.2.2.1 _ (.inr hr)).1 hq,
     fun l hl j hj he ↦ hRt.2.2.2.2.2 l hl j hj (he ▸ hq), hsJ _ hq⟩
 
 /-- A byte `transform` writes is one of `transformWrites`. -/
@@ -181,7 +202,8 @@ theorem Pre.safe_wr (h : Pre c) {q : BitVec 64} (hq : c.Wr q) : c.Safe q := by
   have hW := wr_tw hq
   have hE := hR.entry (mem_rw_tables hr)
   refine ⟨hE.2.1 i hi, hmap, fun hs ↦ hSP _ hs hrs,
-    fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨_, List.mem_append_right _ hr, hin⟩,
+    fun hd ↦ (hSA.2.2.2.1 _ (.inl hd)).2.2.2 ⟨_, List.mem_append_right _ hr, hin⟩,
+    fun hd ↦ (hSA.2.2.2.1 _ (.inr hd)).2.2.2 ⟨_, List.mem_append_right _ hr, hin⟩,
     fun l hl j hj he ↦ hE.2.2 l hl j hj (he ▸ hin), hwJ _ hW⟩
 
 
@@ -189,6 +211,41 @@ omit [Kraken.Labels] in
 theorem scratch_ret {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
   unfold scratch scratchRet InRange at *
   omega
+
+end
+
+/-! ## The bytes the dispatches read, and the threads' memory -/
+
+section
+variable [Kraken.Labels] {c : Call}
+
+/-- **A byte a dispatch reads** is data memory at the entry, off the stack, none of the runtime's, no GOT slot's, no
+scratch's. -/
+theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
+    (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (c.sc.regions c.T) q := by
+  obtain ⟨-, -, -, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+  obtain ⟨h1, h2, h3, h4⟩ := hSA.2.2.2.1 q (.inl hq)
+  exact ⟨PoolReady.reads_mapped hPR (.inl hq), h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩⟩
+
+/-- **A byte a dispatch reads or the threads' own at the entry** (`WorkerMem`): off the stack, none of the runtime's, no GOT
+slot's, no scratch's, data memory, none the runtime could change. -/
+theorem Pre.wm_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨
+      WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q) :
+    (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧
+      ¬ InRegions (c.sc.regions c.T) q ∧ ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
+  obtain ⟨-, -, hRt, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+  obtain ⟨h1, h2, h3, h4⟩ := hSA.2.2.2.1 q hq
+  have hm : (c.m0.dmem.get? q).isSome := hq.elim (fun h ↦ PoolReady.reads_mapped hPR (.inl h)) fun h ↦
+    workerMem_mapped hPR hRt.2.2.1 hSA.2.2.2.2.2 h
+  have hr : ¬ InRegions (c.sc.regions c.T) q := fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩
+  refine ⟨hm, h1, h2, h3, hr, ?_⟩
+  rintro (h5 | h5 | ⟨i, hi, h5⟩)
+  · exact h2 h5
+  · exact absurd hm (by rw [Option.isNone_iff_eq_none.mp h5]; decide)
+  · exact hr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h5⟩
 
 end
 
@@ -203,9 +260,9 @@ theorem Pre.doneAt_start (h : Pre c) : c.DoneAt [] c.σ c.sc.lines c.m0 := by
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, hAdm, -, -, -⟩ := h.pre
   obtain ⟨B, P, W, R, hU, -⟩ := hAdm
   exact ⟨c.m0.dmem,
-    DispatchRt.of_agree ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ h) (fun _ _ _ ↦ rfl) rfl
+    DispatchRt.of_agree ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR ⟨rfl, rfl⟩ (fun _ _ h ↦ h) (fun _ _ _ ↦ rfl) rfl
       (fun _ h ↦ .inl h),
-    ⟨hU.refl _, fun _ ↦ rfl⟩, fun _ _ ↦ rfl, fun _ h ↦ h⟩
+    ⟨hU.refl _, fun _ ↦ rfl⟩, fun _ _ ↦ rfl, fun _ _ h ↦ h⟩
 
 /-- **At the entry** nothing is done: no dispatch, no sink call. -/
 theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := ⟨c.σ, c.sc.lines, h.doneAt_start⟩
@@ -214,7 +271,7 @@ theorem Pre.done_start (h : Pre c) : c.Done [] c.m0 := ⟨c.σ, c.sc.lines, h.do
 theorem Pre.heap_start (h : Pre c) : c.HeapAt c.σ c.sc.lines c.m0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHP, -⟩ := h.pre
-  exact ⟨hHP.1, h.heap_pool⟩
+  exact ⟨hHP.1, fun b hb ↦ h.heap_pool b hb⟩
 
 /-- **The job's heap reads the same across `transform`'s own writes**: to its stack (off every live block) and to the
 bytes it writes (which the heap ignores). -/
@@ -243,7 +300,7 @@ theorem Call.DoneAt.heap_eq (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' 
     hSOL.of_dispatchRt hD (by omega) hnw
       (fun i hi ↦ ⟨nrt _ (h.safe_stack (ProverAsm.Commit.X64.inRange_add _ hi)),
         fun ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil⟩)
-  obtain ⟨dm, hdm⟩ := exists_mix hk (scratch c.m0 c.S)
+  obtain ⟨dm, hdm⟩ := exists_mix (scratch c.m0 c.S) fun q _ ↦ hk q
   have h1 : c.H dm = c.H d.dmem := hHI _ _ fun p hp ↦ by
     rw [hdm]
     split
@@ -284,7 +341,7 @@ theorem Call.DoneAt.keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
     · exact hq.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
   have nown : ∀ q, c.Safe q → ¬ σ'.own q := fun q hq ho ↦ by
-    rcases hD.2.2.2.2.2.2 q ho with h1 | h1 | ⟨r, hr, hin⟩
+    rcases hD.2.2.2.2.2.2.1 q ho with h1 | h1 | ⟨r, hr, hin⟩
     · exact hq.own h1
     · exact absurd hq.mapped (by rw [Option.isNone_iff_eq_none.mp h1]; decide)
     · have hr' : r ∈ c.sc.blocks c.T := by simpa using hr
@@ -292,7 +349,7 @@ theorem Call.DoneAt.keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
       exact nrt q hq (.inr (.inr ⟨i, List.mem_range.mp hi, hin⟩))
   have nreads : ∀ q, c.Safe q → ¬ PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
     rintro q hq (hdr | ⟨i, hi, h1⟩)
-    · exact hq.reads (hdr.imp_left (hD.2.2.2.1 q))
+    · exact (hD.reads hdr).elim hq.reads hq.work
     · exact hq.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h1⟩
   have nnl : ∀ q, c.Safe q → ¬ NewLive c.σ σ' c.T c.sc.lines lines' q := by
     rintro q hq ⟨b, hb, hold | ⟨i, hi, rfl⟩, -, hin⟩
@@ -302,7 +359,7 @@ theorem Call.DoneAt.keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
     · exact nrt q hq (.inr (.inr ⟨i, hi, hin⟩))
   have hD' := hD.keep hk (W := X) hs (fun q hq ↦ ⟨nown q (hsafe q hq), nreads q (hsafe q hq)⟩)
     (fun l hl i hi hx ↦ (hsafe _ hx).got l hl i hi rfl)
-  refine ⟨e, hD', hSame, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩
+  refine ⟨e, hD', hSame, fun p hp ↦ ?_, fun p hr hp ↦ hk p (hK p hr hp)⟩
   by_cases hx : X p
   · refine absurd ?_ hp
     rcases hX p hx with h3 | h3
@@ -330,7 +387,7 @@ theorem Call.DoneAt.heap_keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines
   · rw [← hH] at hb
     exact hJH.1 b hb
   · rw [← hH] at hb
-    exact hJH.2 b hb q hq ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp hpm)
+    exact hJH.2 b hb q hq (hpm.imp_left (ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp)
 
 end
 
@@ -393,18 +450,18 @@ rows, the result's words written, `IN_TASK` clear and memory since changed only 
 theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     {d m' : MachineData} (hd : c.DoneAt bs σ' lines' d) (hJH : c.HeapAt σ' lines' d)
     (hbs : Blocks c.a.firstRow c.a.windowRows c.kL bs) (hw : c.WinAt c.final d.dmem)
-    (hsv : Saved c.m0 m') (hdf : m'.df = false) (hk : Kept d.dmem m'.dmem)
+    (hsv : ∀ r, calleeSaved r = true → m'.regs.get64 r = c.m0.regs.get64 r) (hdf : m'.df = false) (hk : Kept d.dmem m'.dmem)
     (hs : SameOutside d.dmem m'.dmem fun p ↦ scratch c.m0 c.S p ∨ InRange (reg c.m0 .rdi) 48 p)
     (hres : c.ResWords m'.dmem) (hit : WordAt m'.dmem (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0) :
     ProverAsm.Contract.Commit.TransformPostAt c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 m' := by
   have hX : ∀ q, (scratch c.m0 c.S q ∨ InRange (reg c.m0 .rdi) 48 q) → scratch c.m0 c.S q ∨ c.Wr q :=
     fun q hq ↦ hq.imp_right fun h1 ↦ .inl h1
   have hJH' := hd.heap_keep h hJH hk hs hX
-  obtain ⟨e, hD, hSame, hSO, -⟩ := hd.keep h hJH hk hs hX
+  obtain ⟨e, hD, hSame, hSO, hK⟩ := hd.keep h hJH hk hs hX
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -⟩ := h.pre
   obtain ⟨w0, w8, w16, w24, ⟨maxG, w32⟩, w40⟩ := hres
   refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame.1,
-    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ h.elim wr_tw fun he ↦ ⟨_,
+    ⟨hD, ⟨hsv, hK⟩, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ h.elim wr_tw fun he ↦ ⟨_,
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
       by rw [he]; unfold InRange; simp⟩⟩, hit, hJH'.1,
     w0, w8, w16, w24, w32, ProverAsm.Model.Ntt.Plan.start_le_deepStart _ _ _ _,

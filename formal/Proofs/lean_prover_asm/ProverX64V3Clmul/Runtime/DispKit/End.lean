@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.DispKit.Drain
+public import ProverX64V3Clmul.Runtime.DispKit.Lock
 
 /-!
 # Inline pool dispatches: the ends' walks (x86-64)
@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym ProverAsm.Runtime
-open ProverX64V3Clmul.Runtime (PubOff JoinAt keepsOff keepsOff_none wroteAt wroteAt_get)
+open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
 open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
 
@@ -65,14 +65,14 @@ def itH (K : DispSite) : Bool :=
   decide (K.itRegs = []) && (decide ((K.itO, 8, DVal.it) ∈ K.hslots) ||
     (frameFree K K.itO 8 && decide ((K.itO, 8, DVal.it) ∉ K.hslots)))
 
-/-- The registers `drain`'s return knows: the site's `callRegs` among the kept `kr`. -/
+/-- The registers the end of the site's wait knows: the site's `callRegs` among the kept `kr`. -/
 def knDrain (K : DispSite) (kr : List Reg64) (x : Reg64) (v : DVal) : Bool :=
   K.callRegs.any (fun q ↦ decide (q.1 = x) && decide (q.2 = v)) && kr.any fun y ↦ decide (y = x)
 
 /-- `IN_TASK`'s address at the join. With no `itRegs`, its frame word: one of the slots (a head's
 slot or one the lock's walk writes, `DispSite.lslots`), or a frame word off the slots that is no
-head's slot (the head's cut holds it, `AtHeadK.itW`). Else the registers `itRegs`, which `drain`'s
-return knows to hold it (`knDrain`: `callRegs` with `.it`, kept `kr`). -/
+head's slot (the head's cut holds it, `AtHeadK.itW`). Else the registers `itRegs`, which the end of
+the wait knows to hold it (`knDrain`: `callRegs` with `.it`, kept `kr`). -/
 def itOk (K : DispSite) (kr : List Reg64) : Bool :=
   match K.itRegs with
   | [] => decide ((K.itO, 8, DVal.it) ∈ K.slots) ||

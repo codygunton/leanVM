@@ -5,7 +5,7 @@ public import Bridge.Elf.X64.Spec.Got
 public import Bridge.ProverAsm.Statement.Runtime
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverX64V3Clmul.Code.Ntt.TransposeLaneMajorClosure0Closure0
-public import ProverX64V3Clmul.Runtime.Register
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # `transpose_lane_major`'s task on x86-64
@@ -235,7 +235,7 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
 `do_reserve_and_handle` on `Vec<Line>`. -/
 def TlmCallees [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   MemcpySpec S ∧ MemsetSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
-    Runtime.Register.RegisterSpec rt S ∧ ReserveSpecFor pcsReserveSym lineBytes lineBytes true rt S
+    ReserveSpecFor pcsReserveSym lineBytes lineBytes true rt S
 
 /-- **The closure's contract**, with `S` bytes of stack for its callees, on the dispatcher's block of
 thread-local storage `tb` (worker `0`'s), `SCRATCH` at `@DTPOFF` `off`. -/

@@ -25,7 +25,7 @@ dispatch kit's (`ProverX64V3Clmul.DispKit`), the site `eoK`:
   a head slot), `TOPOLOGY`'s `Once` word (249); fewer than two tasks is the site's own test
   `t < 1025` on R15, the events' count (`DispSite.nt`: `⌈t / 1024⌉ < 2` exactly then), the task
   count `⌈t / 1024⌉` in RBX; `TOPOLOGY`'s counts (255); `POOL`'s test (259);
-- the lock (259 to 296): the dispatch lock at `p + 536`, its address stored at `24(%rsp)` (offset
+- the lock (259 to the opening store 288): the dispatch lock at `p + 536`, its address stored at `24(%rsp)` (offset
   `40`), the panic flag at `16(%rsp)` (`32`, 4 bytes, `0`), RBP (`k`, the hints so far, which the
   code reads after the dispatch) saved at `32(%rsp)` (`48`, a `.kept` slot: patch
   DispKit-kept-slot), the job's words (environment `592(%rsp)`, the kit's `608`; vtable
@@ -43,17 +43,14 @@ dispatch kit's (`ProverX64V3Clmul.DispKit`), the site `eoK`:
 The kit's frame is `execute_once`'s from RSP `- 16` (its region `0` is `ExecOnce`'s from RSP `- 8`):
 `2912` bytes up to and with the return address, so the code's `o(%rsp)` is the kit's `o + 16`.
 
-The walks' leaves (run P1h, `explore-execonce-p1h.txt`, every check below evaluated `true` there, the
-lock's with DispKit-kept-slot's `.kept` slot and the close's with its `cExitR`): the head's five in
-the kit's `HeadCode` order (states `S0` to `S3`, the last two leaves sharing `S3`), the wake loop's
-head (five leaves, states `S0`, `S0`, `S1`, `S1`, `S2`), park (three, `S0`, `S0`, `S1`) and back (two,
-`S0`); the lock's seven (the one-worker leaf to 297 refuted by `c24`), the release's eleven.
+The walks' leaves (run P1h, `explore-execonce-p1h.txt`, every check below evaluated `true` there): the head's five in
+the kit's `HeadCode` order (states `S0` to `S3`, the last two leaves sharing `S3`), the release's eleven.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.Disp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
-open ProverX64V3Clmul.DispKit ProverX64V3Clmul.Runtime.WakeLoop
+open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce (jt)
 
@@ -98,10 +95,6 @@ def eoK : DispSite where
 def eoRs : List (Reg64 × Sym) :=
   [(.rbx, .reg .rbx), (.rbp, .reg .rbp), (.r13, .reg .r13), (.r14, .reg .r14)]
 
-/-- The wake loop's registers: the counter RBP, the workers' bytes R14, the workers R12, `syscall`'s
-address R13, the `Pool` R15 and the count RBX kept. -/
-def eoR : WakeRegs := ⟨.rbp, .r14, .r12, .r13, [.r15, .rbx]⟩
-
 /-- The slow paths the walks stop at, each refuted by the pool's state (`IN_TASK` set, `TOPOLOGY`'s
 and `POOL`'s setups, the locks contended or poisoned, a panic, no worker, a wake on a lock), and
 `resume_unwind`'s call on a payload (369). -/
@@ -112,21 +105,13 @@ def stops : List Nat :=
 abbrev dCuts (l : List Nat) : List Nat := l ++ stops
 
 sym_walk dHead := run code jt (dCuts [371, 259]) 244 eoK.headS
-sym_walk dWHead := run code jt (dCuts [429, 297, 436]) 429 eoR.wakeS
-sym_walk dWPark := run code jt (dCuts [429, 297, 436]) 436 eoR.parkS
-sym_walk dWBack := run code jt (dCuts [429, 297, 436]) 447 (init [])
 sym_walk dInl := run code jt (dCuts [378, 381]) 371 (inlS 2912)
 sym_walk dClr := run code jt (dCuts [378, 381]) 378 (clrS eoK [])
 
-/-- The pool path's cuts: the wake loop's setup, `drain`'s call, the wake loop's head, the join's
-`CLOSED` loop, its spin, the release, the end. -/
-abbrev pCuts : List Nat := dCuts [418, 297, 429, 304, 315, 320, 381]
+/-- The pool path's cuts: the opening store and the end. -/
+abbrev pCuts : List Nat := dCuts [288, 381]
 
 sym_walk dLock := run code jt pCuts 259 (lockS 2912)
-sym_walk dSetup := run code jt pCuts 418 (wake0S .r15)
-sym_walk dCall := run code jt pCuts 297 (callS 2912)
-sym_walk dJoin := run code jt pCuts 300 (joinS .r15)
-sym_walk dClose := run code jt pCuts 304 (joinS .r15)
 sym_walk dUn := run code jt pCuts 320 (unS 2912 24 40 .r15 [] true)
 
 variable [Kraken.Labels]
@@ -166,31 +151,6 @@ def eoH : HeadCode code eoK eoRs where
     simp only [eoK, Option.some.injEq] at h
     exact h
 
-/-- **The wake loop**, through R13 (`syscall`'s address from its GOT slot, the setup's). -/
-def eoW : WakeCode code eoR where
-  jt := jt
-  cuts := dCuts [429, 297, 436]
-  head := 429
-  park := 436
-  back := 447
-  done := 297
-  h0 := dWHead.S0
-  h1 := dWHead.S1
-  h2 := dWHead.S2
-  wH_eq := dWHead
-  h0_S := by decide +kernel
-  h1_S := by decide +kernel
-  h2_S := by decide +kernel
-  p0 := dWPark.S0
-  p1 := dWPark.S1
-  wP_eq := dWPark
-  p0_S := by decide +kernel
-  p1_S := by decide +kernel
-  o0 := dWBack.S0
-  wO_eq := dWBack
-  o0_S := by decide +kernel
-  saved := by decide
-
 /-- A walk's leaves. -/
 def lvOf : Option (List Leaf) → List Leaf
   | some l => l
@@ -215,52 +175,33 @@ def eoI : InlCode code eoK eoRs where
   okRs := by decide
   okSv := by decide
 
-/-- **`Plan::new`'s dispatch on the pool's path**: the lock from `POOL`'s test (259) to the wake
-loop's setup (418), the `Pool` in R15, the workers' bytes in R14, RBX kept; `drain`'s call (297,
-back at 300); the join's `CLOSED` loop (304, `CLOSED` in RCX) and the release (320), the lock's
-address in the frame word at `40`. -/
+/-- **`Plan::new`'s dispatch on the pool's path**: the lock from `POOL`'s test (259) to the opening
+store (288), the `Pool` in R15, RBX kept; the release (320), the lock's address in the frame word at `40`. -/
 def eoD : DispCode code eoK where
   rs := eoRs
   H := eoH
-  jt := jt
-  cuts := pCuts
-  pR := .r15
-  lim := .r14
-  kr := [.rbx]
-  cR := .rcx
-  wake0 := 418
-  lvL := lvOf (run code jt pCuts 259 (lockS 2912))
-  wL := dLock.trans (by rw [dLock]; rfl)
-  okL := by rw [dLock]; decide +kernel
-  R := eoR
-  Wk := .viaReg eoW
-  lvS := lvOf (run code jt pCuts 418 (wake0S .r15))
-  wS := dSetup.trans (by rw [dSetup]; rfl)
-  okS := by rw [dSetup]; decide +kernel
-  okKr := by decide
-  lvC := lvOf (run code jt pCuts 297 (callS 2912))
-  wC := dCall.trans (by rw [dCall]; rfl)
-  okC := by rw [dCall]; decide +kernel
-  cl := 304
-  un := 320
-  lockO := 40
-  lvJ := lvOf (run code jt pCuts 300 (joinS .r15))
-  wJ := dJoin.trans (by rw [dJoin]; rfl)
-  okJ := by rw [dJoin]; decide +kernel
-  lvCl := lvOf (run code jt pCuts 304 (joinS .r15))
-  wCl := dClose.trans (by rw [dClose]; rfl)
-  okCl := by rw [dClose]; decide +kernel
-  lvU := lvOf (run code jt pCuts 320 (unS 2912 24 40 .r15 [] true))
-  wU := dUn.trans (by rw [dUn]; rfl)
-  okU := by rw [dUn]; decide +kernel
-  okCR := by decide
-  okData := by decide
-  okN := by decide
-  okSl := by decide
-  okHs := by decide
-  okIt := by decide
-  okLo := by decide
-  okCs := by decide
+  O :=
+  { jt := jt
+    cuts := pCuts
+    pR := .r15
+    kr := [.rbx]
+    op := 288
+    lvO := lvOf (run code jt pCuts 259 (lockS 2912))
+    wO := dLock.trans (by rw [dLock]; rfl)
+    okO := by rw [dLock]; decide +kernel
+    un := 320
+    lockO := 40
+    lvU := lvOf (run code jt pCuts 320 (unS 2912 24 40 .r15 [] true))
+    wU := dUn.trans (by rw [dUn]; rfl)
+    okU := by rw [dUn]; decide +kernel
+    okCR := by decide
+    okData := by decide
+    okN := by decide
+    okSl := by decide
+    okHs := by decide
+    okIt := by decide
+    okLo := by decide
+    okCs := by decide }
 
 end
 

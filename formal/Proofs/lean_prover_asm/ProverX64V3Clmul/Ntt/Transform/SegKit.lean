@@ -39,7 +39,7 @@ def kbase (g : Nat → BitVec 64) : BitVec 64 := g 17 - 8#64
 /-- The bytes a dispatch may change from the head's data `d0` (the kit's `AtDoneK.same`). -/
 def KitW [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (Bf : BitVec 64 → Prop) (d0 : MachineData) (q : BitVec 64) : Prop :=
-  DispW K c d0 q ∨ Bf q ∨ RtMem σc c.X.T lines d0.dmem q
+  DispW K c d0 q ∨ Bf q ∨ RtMem σc c.X.T lines d0.dmem q ∨ c.Late σc q
 
 section
 variable [Host]
@@ -48,16 +48,18 @@ variable [Host]
 ghosts `g`: the context `c` (its base `kbase g`, its runtime `rt` and its pool `X` but the
 dispatching thread's worker index), the runtime at `σc`, the lines `lines`, `n` tasks;
 the kit's context facts (`HeadInv`), `IN_TASK`'s address and the count as the head names them; the
-stacks of `drain`'s claims (`Sd`), the trampoline (`Si`) and the futex wake (`Sw`); the output's
-bytes `Bf` off the call's stack and the shared bytes; `drain`'s contract on the job; what the
+stack of the pool's part (`Sd`); the output's
+bytes `Bf` off the call's stack and the shared bytes; with two threads or more, what the pool's part asks (`HeadThere`) and the
+pool's part itself (`PoolRun`, for the site's walks `O`); what the
 dispatch may change (`KitW`) in region `0`'s `624` bytes or the outer memory `Out`, and none of
 the source's tag word (at `src`) or `TOPOLOGY`'s `Once` word. -/
-structure KitAt (K : DispSite) (k : Nat) (Out : BitVec 64 → Prop) (Bf : BitVec 64 → Prop)
+structure KitAt {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {pool : Nat} (k : Nat)
+    (Out : BitVec 64 → Prop) (Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
+    (O : OpenCode code K rs pool)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool) (c : DispCtx)
-    (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat) (d : MachineData) : Prop where
+    (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd : Nat) (d : MachineData) : Prop where
   rtEq : c.rt = rt
   xEq : c.X.T = X.T ∧ c.X.p = X.p ∧ c.X.wp = X.wp ∧ c.X.it = X.it ∧ c.X.cell = X.cell ∧
     c.X.tbs = X.tbs ∧ c.X.off = X.off
@@ -68,15 +70,10 @@ structure KitAt (K : DispSite) (k : Nat) (Out : BitVec 64 → Prop) (Bf : BitVec
   cnt : K.nS.eval (K.headEnv c d) = BitVec.ofNat 64 n
   nLt : n < 2 ^ 64
   sd : Sd + drainFrame + 8 ≤ c.S
-  sw : Sw + 8 ≤ c.S
-  wake : FutexWakeSpec Sw
   bf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d.dmem q
-  drain : SpecOrStop (Kraken.label! drainLabel)
-    (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
-    (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-      Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m')
-  preD : ∀ st', AtDrain K k c n Sd d st' → PreD σc lines st'.data
+  pool : 2 ≤ c.X.T → HeadThere K c σc lines d ∧ PoolRun AtStop O k c n Sd σc lines Bf Val d
   cov : ∀ q, KitW K c σc lines Bf d q → InRange (g 17) 624 q ∨ Out q
+  rtOut : ∀ q, RtMem σc c.X.T lines d.dmem q → Out q
   keep : ∀ q, InRange src 8 q ∨ InRange (addrOf topologyLabel + 16#64) 4 q →
     ¬ KitW K c σc lines Bf d q
 
@@ -102,34 +99,34 @@ structure KitTramp (K : DispSite) (k : Nat) (Bf : BitVec 64 → Prop)
 /-- **At a dispatch's head** (a site whose inline path calls the trampoline), in the head's data `d`
 at the cut's ghosts `g`, the source at `src`, the call's runtime `rt` and pool `X`; the caller's
 facts `Hd` of the kit's context, the runtime's state, the lines and the head's data. -/
-def KitIn (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
+def KitIn {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {pool : Nat} (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
-    (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
+    (O : OpenCode code K rs pool) (PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
     (Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Si Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧
+  ∃ c σc lines n Sd Si, KitAt k Out Bf Val O g src rt X c σc lines n Sd d ∧
     KitTramp K k Bf Val PreI c σc lines n Si d ∧ Hd c σc lines d
 
 /-- **At a dispatch's head** (a site whose inline path is its own, `DispSpecPoolK`), as `KitIn`. -/
-def KitInP (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
+def KitInP {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {pool : Nat} (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
+    (O : OpenCode code K rs pool)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
     (Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Sw, KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d ∧ Hd c σc lines d
+  ∃ c σc lines n Sd, KitAt k Out Bf Val O g src rt X c σc lines n Sd d ∧ Hd c σc lines d
 
 /-- **At a dispatch's end**, in the end's data `d`, at the cut's ghosts `g`: the kit's `AtDoneK`
 from a head's data `d0` where the kit's facts and the caller's `Hd` held, the runtime gone from `σc`
 to `σ'` and the lines from `lines` to `lines'`. -/
-def KitDone (K : DispSite) (k : Nat) (Out Bf : BitVec 64 → Prop)
+def KitDone {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {pool : Nat} (k : Nat) (Out Bf : BitVec 64 → Prop)
     (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop)
+    (O : OpenCode code K rs pool)
     (g : Nat → BitVec 64) (src : BitVec 64) (rt : Runtime) (X : DispPool)
     (Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (d : MachineData) : Prop :=
-  ∃ c σc lines n Sd Sw d0 σ' lines', KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d0 ∧
+  ∃ c σc lines n Sd d0 σ' lines', KitAt k Out Bf Val O g src rt X c σc lines n Sd d0 ∧
     Hd c σc lines d0 ∧ AtDoneK K k c σc lines Bf Val d0 σ' lines' ⟨d, Host.addrOf (k + K.done)⟩
 
 end
@@ -165,7 +162,8 @@ theorem At2.hop (hA : At2 k m0 fsz Out H A P g st)
     {W : BitVec 64 → Prop}
     (hkw : ∀ w ∈ B.words, ∀ i < w.n,
       ¬ W ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
-    (hkept : Kept st.data.dmem st'.data.dmem) (hsame : SameOutside st.data.dmem st'.data.dmem W)
+    {R : BitVec 64 → Prop} (hR : ∀ a, R a → Out a ∧ Unm m0 a) (hb0 : A.born = [])
+    (hkept : KeptOff R st.data.dmem st'.data.dmem) (hsame : SameOutside st.data.dmem st'.data.dmem W)
     (hcov : ∀ a, InLim (A.envAt k g st.data) A.dirty a ∨ H g a ∨ W a →
       InLim (B.envAt k g st'.data) B.dirty a ∨ H' g a ∨ Out a ∨ Unm m0 a)
     (hP : P' g st'.data) : At2 k m0 fsz Out H' B P' g st' := by
@@ -181,13 +179,18 @@ theorem At2.hop (hA : At2 k m0 fsz Out H A P g st)
     show B.ro = A.ro from hro
   have hwf : (B.envAt k g st'.data).WFRo :=
     ⟨fun r b n h ↦ hA.wf.noWrap r b n (hreg ▸ h),
-      fun r b n h i hi ↦ hkept _ (hA.wf.mapped r b n (hreg ▸ h) i hi),
+      fun r b n h i hi ↦ hkept _ (fun hr ↦ hA.outer r b n (show (A.envAt k g st.data).regions[r]? = some (b, n) from hreg ▸ h) (by rw [hb0]; exact List.not_mem_nil) i hi (hR _ hr).1)
+        (hA.wf.mapped r b n (hreg ▸ h) i hi),
       fun r r' b b' n n' hr hne h h' ↦
         hA.wf.disjointOf r r' b b' n n' (hroR ▸ hr) hne (hreg ▸ h) (hreg ▸ h')⟩
   refine ⟨hpc, hA.fixed, hwf, Cut2.match_of hregs (fun w hw' i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun q hq ↦ ?_) (fun p hp ↦ by rw [hvr] at hp; cases hp)
     (fun p hp ↦ by rw [hbd] at hp; cases hp),
-    hA.kept.trans hkept, ?_, fun r b n h hr ↦ hA.outer r b n (hrg ▸ h) (hborn ▸ hr),
+    (fun a ha ↦ hkept a (fun hr ↦ by
+      have := (hR a hr).2
+      unfold Unm at this
+      rw [Option.isNone_iff_eq_none.mp this] at ha
+      cases ha) (hA.kept a ha)), ?_, fun r b n h hr ↦ hA.outer r b n (hrg ▸ h) (hborn ▸ hr),
     fun r hr b n h ↦ hA.born r (hborn ▸ hr) b n (hrg ▸ h), hP⟩
   · obtain ⟨hwA, hpure⟩ := hw w hw'
     have h := hA.m.known w hwA i hi
@@ -245,12 +248,12 @@ section
 variable [Host] {K : DispSite} {k : Nat} {Out Bf : BitVec 64 → Prop}
   {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
     MachineData → MachineData → Prop}
-  {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+  {code : List Directive} {rs : List (Reg64 × Sym)} {pool : Nat} {O : OpenCode code K rs pool}
   {g : Nat → BitVec 64} {src : BitVec 64} {rt : Runtime} {X : DispPool} {c : DispCtx} {σc : RtState}
-  {lines : Nat → BitVec 64 × Nat} {n Sd Sw : Nat} {d : MachineData}
+  {lines : Nat → BitVec 64 × Nat} {n Sd : Nat} {d : MachineData}
 
 /-- **A frame byte off the site's slots** is none of the bytes a dispatch may change. -/
-theorem KitAt.not_frame (hK : KitAt K k Out Bf Val PreD g src rt X c σc lines n Sd Sw d) {o : Nat}
+theorem KitAt.not_frame (hK : KitAt k Out Bf Val O g src rt X c σc lines n Sd d) {o : Nat}
     (ho : frameOff K (o + 8) = true) : ¬ KitW K c σc lines Bf d (g 17 + BitVec.ofNat 64 o) := by
   have hI := hK.inv
   have hf := hI.fr
@@ -258,12 +261,20 @@ theorem KitAt.not_frame (hK : KitAt K k Out Bf Val PreD g src rt X c σc lines n
   obtain ⟨⟨h16, hlt⟩, hs⟩ := ho
   rw [← kbase_off, ← hK.base]
   have hst := hf.frame_stack hlt
-  rintro (hx | hx | hx | hx | ⟨i, hi, hin⟩)
+  rintro (hx | hx | (hx | hx | ⟨i, hi, hin⟩) | ⟨hT, hx⟩)
   · exact notDispW_frame hI h16 hlt (fun s hs' ↦ offSlot_of hf hlt (hs s hs').1 (hs s hs').2) hx
   · exact (hK.bf _ hx).1 hst
   · exact hI.stkOwn _ hst hx
   · exact not_isNone_of_isSome (hI.stkMapped _ hst) hx
   · exact hI.stackX _ hst (.inl (.inr (.inr ⟨i, hi, hin⟩)))
+  · rcases hx with hx | ⟨i, -, hi, hin⟩
+    · exact ((hK.pool hT).1.thr _ (.inl hx)).2.1 hst
+    · have hnw := (ProverX64V3Clmul.Runtime.PoolAt.array (hI.pool hT).pool).2
+      have := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
+      refine hI.stackX _ hst (.inl (.inl ⟨hT, hT, .inr (.inl ?_)⟩))
+      unfold NoWrap workerBytes at hnw
+      unfold InRange workerBytes at *
+      bv_omega
 
 end
 
@@ -274,20 +285,20 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {K : DispSite} {Bf : BitVec 64 → Prop}
   {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
     MachineData → MachineData → Prop}
-  {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+  {code : List Directive} {rs : List (Reg64 × Sym)} {pool : Nat} {O : OpenCode code K rs pool}
   {rt : Runtime} {X : DispPool}
-  {c : DispCtx} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {n Sd Sw : Nat}
+  {c : DispCtx} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {n Sd : Nat}
   {t : Sym} {iA iB : Nat} {rA rB : List (Reg64 × Sym)} {wsA wsB : List Write}
 
 /-- **Across a dispatch the kit runs**, from `transform`'s cut `baseT t iA rA wsA` at its head to the
 cut `baseT t iB rB wsB` at its end (`wsB` among `wsA`), with the same ghosts: the registers `rB` as
 the end has them, the heap part kept, the facts `P'`. -/
 theorem kit_hop (hA : At2 k m0 fsz Out H (baseT t iA rA wsA) P g st)
-    (hK : KitAt K k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw st.data)
+    (hK : KitAt k Out Bf Val O g (g 8) rt X c σc lines n Sd st.data)
     (hd : AtDoneK K k c σc lines Bf Val st.data σ' lines' st') (hdone : K.done = iB)
     (hsub : ∀ w ∈ wsB, w ∈ wsA) (hws : wordsOk K (baseT t iB rB wsB).words = true)
     (hrB : ∀ p ∈ rB, st'.data.regs.get64 p.1 = p.2.eval ((baseT t iB rB wsB).envAt k g st'.data))
-    (hH : ∀ a, H g a → H' g a) (hP : P' g st'.data) :
+    (hH : ∀ a, H g a → H' g a) (hu : ∀ a, Out a → Unm m0 a) (hP : P' g st'.data) :
     At2 k m0 fsz Out H' (baseT t iB rB wsB) P' g st' := by
   have hb0 : ((baseT t iA rA wsA).envAt k g st.data).regions[0]? = some (g 17, 632) := rfl
   have hnw : (g 17).toNat + 632 ≤ 2 ^ 64 := hA.wf.noWrap 0 _ _ hb0
@@ -298,7 +309,7 @@ theorem kit_hop (hA : At2 k m0 fsz Out H (baseT t iA rA wsA) P g st)
     (fun q hq ↦ (show ∀ q ∈ stkA, stkA.lookup q.1 = some q.2 ∧ Sym.pure q.1 = true by decide) q hq)
     rfl rfl (by rw [hd.pc, hdone]; rfl)
     (fun p hp ↦ ?_) (fun w hw ↦ ⟨?_, ?_⟩) (W := KitW K c σc lines Bf st.data) (fun w hw i hi ↦ ?_)
-    hd.same.1 hd.same.2 (fun a ha ↦ ?_) hP
+    (fun a ha ↦ ⟨hK.rtOut a ha, hu a (hK.rtOut a ha)⟩) rfl hd.same.1 hd.same.2 (fun a ha ↦ ?_) hP
   · rcases List.mem_cons.mp hp with rfl | hp
     · show rspOf st'.data = _
       rw [hd.rsp, hK.base, kbase_16]

@@ -91,12 +91,13 @@ def s4 (pool : Pool) (f z : Buf) : Buf :=
 def RoAt (d : DataMem) : Prop := ∀ q, InRegions roRs q → d.get? q = c.m0.dmem.get? q
 
 /-- **A byte of one of `transform`'s arguments' regions**: none of the runtime's at the entry, data memory then,
-in no worker's scratch, none a dispatch reads, off the stack, not `IN_TASK`. -/
+in no worker's scratch, none a dispatch reads, none of the threads' memory, off the stack, not `IN_TASK`. -/
 structure ArgSafe (q : BitVec 64) : Prop where
   own : ¬ c.σ.own q
   mapped : (c.m0.dmem.get? q).isSome
   scr : ¬ InRegions (c.sc.regions c.T) q
   reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q
+  work : ¬ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q
   stk : ¬ scratchRet c.m0 c.S q
   it : q ≠ c.itA
 
@@ -123,10 +124,11 @@ def TabAt (d : DataMem) : Prop :=
 def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg ∧ c.TabAt d
 
 /-- **Between two dispatches, no sink called**: the dispatches' facts with no block handed to the sink, the job's
-heap, `IN_TASK` clear, the window holding `f`, the read-only bytes the dispatches read as at the entry. -/
+heap, `IN_TASK` clear, the window holding `f`, the read-only bytes the dispatches read as at the entry, the hole left
+alone (`HoleKept`: the sink's model places its new blocks there). -/
 def Mid (f : Buf) (d : MachineData) : Prop :=
   ∃ σ' lines', c.DoneAt [] σ' lines' d ∧ c.HeapAt σ' lines' d ∧ WordAt d.dmem c.itA 1 0 ∧ c.WinAt f d.dmem ∧
-    c.RoAt d.dmem
+    c.RoAt d.dmem ∧ HoleKept c.m0 d
 
 /-- The phase of cut `i`. -/
 def phase (i : Nat) : Nat :=
@@ -398,7 +400,8 @@ theorem Pre.tabOk (h : Pre c) : ∃ ev tb, c.TabOk ev tb := by
     have hq := hin
     obtain ⟨i, hi, rfl⟩ := inRange_off hin
     refine ⟨⟨hreg.2.1 i hi, hm, fun hs ↦ hSP _ hs ⟨r, mem r hr, hq⟩,
-      fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨r, List.mem_append_right _ (mem r hr), hq⟩,
+      fun hd ↦ (hSA.2.2.2.1 _ (.inl hd)).2.2.2 ⟨r, List.mem_append_right _ (mem r hr), hq⟩,
+      fun hd ↦ (hSA.2.2.2.1 _ (.inr hd)).2.2.2 ⟨r, List.mem_append_right _ (mem r hr), hq⟩,
       fun hs ↦ not_both_of_apart hreg.1.2 hreg.1.1 hnw hq hs, fun he ↦ ?_⟩,
       gotApart_one hreg.2.2 hq, fun hw ↦ ?_, fun hs ↦ ?_⟩
     · refine not_both_of_apart (apI r hr) hreg.1.1 nwI hq ?_
@@ -548,14 +551,24 @@ theorem Call.RoAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fs
   rw [hs _ (Pre.not_walkW h17 h8 h (h.ro_apart hq).1 (h.ro_apart hq).2)]
   exact hro q hq
 
+/-- **The hole stays alone** across a write of `transform`'s stack and arguments, which are data memory. -/
+theorem Pre.hole_keep (h : Pre c) {X : BitVec 64 → Prop} (hho : HoleKept c.m0 d) (hs : SameOutside d.dmem d'.dmem X)
+    (hX : ∀ q, X q → scratch c.m0 c.S q ∨ c.Wr q) : HoleKept c.m0 d' := fun p hp hn ↦ by
+  have no : (c.m0.dmem.get? p).isSome → False := fun h1 ↦ by
+    rw [Option.isNone_iff_eq_none.mp hn] at h1
+    cases h1
+  rw [hs p fun hx ↦ (hX p hx).elim (fun h1 ↦ no (h.safe_stack (scratch_ret h1)).mapped)
+    fun h1 ↦ no (h.safe_wr h1).mapped]
+  exact hho p hp hn
+
 /-- **Between dispatches**, the memory survives a walk's writes. -/
 theorem Call.Mid.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) {f : Buf} (hm : c.Mid f d) :
     c.Mid f d' := by
-  obtain ⟨σ', lines', hD, hH, hit, hw, hro⟩ := hm
+  obtain ⟨σ', lines', hD, hH, hit, hw, hro, hho⟩ := hm
   have hX := fun q ↦ h.walkW (q := q) h17 h8
   exact ⟨σ', lines', hD.keep h hH hk hs hX, hD.heap_keep h hH hk hs hX, Call.it_walk h h17 h8 hs hit,
-    Call.WinAt.walk h h17 h8 hs hw, hro.walk h h17 h8 hs⟩
+    Call.WinAt.walk h h17 h8 hs hw, hro.walk h h17 h8 hs, h.hole_keep hho hs hX⟩
 
 /-- **At a return**, the memory survives a walk's writes. -/
 theorem Call.Ends.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
@@ -640,7 +653,7 @@ theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c
     fun q hq ↦ .inl (h.frame_scratch hq)
   have hD := h.doneAt_start.keep h h.heap_start hk hfr hX
   refine ⟨c.σ, c.sc.lines, hD, h.doneAt_start.heap_keep h h.heap_start hk hfr hX, ?_, fun r hr l hl i hi ↦ ?_,
-    fun q hq ↦ hfr _ fun hs ↦ (h.ro_apart hq).1 (h.frame_scratch hs)⟩
+    fun q hq ↦ hfr _ fun hs ↦ (h.ro_apart hq).1 (h.frame_scratch hs), h.hole_keep (HoleKept.refl _) hfr hX⟩
   · refine hIDP.2.2.2.2.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
     rw [show c.sc.tbs 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = c.itA from BitVec.add_zero _]

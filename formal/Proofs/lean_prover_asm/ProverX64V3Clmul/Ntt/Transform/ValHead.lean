@@ -87,25 +87,15 @@ bytes. -/
 abbrev Call.rw (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
   (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ trIt c.sc)
 
-/-- **A byte a dispatch reads** is data memory at the entry, off the stack, none of the runtime's, no GOT slot's, no
-scratch's. -/
-theorem Pre.reads_off (h : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
-    (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧
-      ¬ InRegions (c.sc.regions c.T) q := by
-  obtain ⟨-, -, -, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
-  obtain ⟨h1, h2, h3, h4⟩ := hSA.2.2.2 q hq
-  exact ⟨PoolReady.reads_mapped hPR (.inl hq), h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩⟩
-
 /-- **A region of `TransformPre`'s**: its bytes off the stack, none of the runtime's, no GOT slot's, no scratch's, none
-a dispatch reads. -/
+a dispatch reads and none of the threads' memory. -/
 theorem Pre.rs_off (h : Pre c) {ev tb : BitVec 64}
     (hR : RegionsRo c.σ c.m0 c.S (c.rw ev tb) trRo)
     (hSP : ScratchPre c.T c.sc (c.rs ev tb))
-    (hSA : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.rs ev tb) c.m0)
+    (hSA : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.rs ev tb) c.m0 (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]))
     {r : BitVec 64 × Nat} (hr : r ∈ c.rs ev tb) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
-      ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := by
+      ¬ c.Rd0 q := by
   obtain ⟨-, -, hRt, -⟩ := h.pre
   have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
     have := hRt.1.2.1
@@ -115,10 +105,93 @@ theorem Pre.rs_off (h : Pre c) {ev tb : BitVec 64}
     omega
   have hreg := hR.entry (mem_rw_tables hr)
   refine ⟨fun hs ↦ not_both_of_apart hreg.1.2 hreg.1.1 hnw hq hs, fun ho ↦ ?_, gotApart_one hreg.2.2 hq,
-    fun hs ↦ hSP _ hs ⟨r, hr, hq⟩, fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨_, List.mem_append_right _ hr, hq⟩⟩
+    fun hs ↦ hSP _ hs ⟨r, hr, hq⟩, fun hd ↦ (hSA.2.2.2.1 _ hd).2.2.2 ⟨_, List.mem_append_right _ hr, hq⟩⟩
   obtain ⟨i, hi, he⟩ := inRange_off hq
   rw [he] at ho
   exact hreg.2.1 i hi ho
+
+/-- **What a worker's start only reads** (`ThreadRo`), with two threads or more: data memory at the entry, off the stack, none
+the runtime could change, no scratch's, none the pool's threads write, and none `transform` writes. -/
+theorem Pre.threadRo_off (h : Pre c) (h2 : 2 ≤ c.T) {q : BitVec 64} (hq : ThreadRo q) :
+    (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∧
+      ¬ InRegions (c.sc.regions c.T) q ∧ ¬ PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs c.m0.dmem q ∧
+      ¬ c.Wr q ∧ q ≠ c.sc.tbs 0 + addrOf inTaskDtpoffLabel := by
+  obtain ⟨-, -, -, hPR, -, -, -, -, -, -, ev, tb, -, hrdx, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, hR, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+  have hm : (c.m0.dmem.get? q).isSome := (hSA.2.2.2.2.2 h2).1 q (.inr hq)
+  -- a byte of a writable region of `transform`'s is none of these
+  have nrw : ∀ r ∈ c.rw ev tb, ¬ InRange r.1 r.2 q := fun r hr hin ↦ by
+    have hrs : r ∈ c.rs ev tb := by
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact List.mem_cons_self
+      rcases List.mem_append.mp hr with hr | hr
+      · exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
+      · rw [List.mem_singleton] at hr
+        subst hr
+        exact List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
+    rcases hq with hg | ⟨l, hl, hl'⟩
+    · exact (hSA.2.2.2.1 q (.inr (.inr ⟨h2, .inr hg⟩))).2.2.2 ⟨r, List.mem_append_right _ hrs, hin⟩
+    · obtain ⟨-, hix⟩ := (hSA.2.2.2.2.1 h2 l hl q hl').2.2.2.2 r hrs hin
+      have ha := hR.cross (List.mem_append_right _ hix) hr
+      have hnw := (hR.entry (mem_rw_tables hrs)).1.1
+      exact not_both_of_apart ha hnw hnw hin hin
+  have hoff : ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ ¬ InRegions (c.sc.regions c.T) q := by
+    rcases hq with hg | ⟨l, hl, hl'⟩
+    · obtain ⟨a1, a2, -, a4⟩ := hSA.2.2.2.1 q (.inr (.inr ⟨h2, .inr hg⟩))
+      exact ⟨a1, a2, fun ⟨r, hr, hin⟩ ↦ a4 ⟨r, List.mem_append_left _ hr, hin⟩⟩
+    · obtain ⟨a1, a2, -, a4, -⟩ := hSA.2.2.2.2.1 h2 l hl q hl'
+      exact ⟨a1, a2, a4⟩
+  have mA : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ c.rw ev tb := fun r hr ↦
+    List.mem_cons_of_mem _ (List.mem_append_left _ hr)
+  refine ⟨hm, hoff.1, ?_, hoff.2.2, ?_, ?_, fun he ↦ ?_⟩
+  · rintro (h5 | h5 | ⟨i, hi, h5⟩)
+    · exact hoff.2.1 h5
+    · rw [Option.isNone_iff_eq_none] at h5
+      rw [h5] at hm
+      exact absurd hm (by decide)
+    · exact hoff.2.2 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h5⟩
+  · obtain ⟨n1, n2⟩ := (hPR.2.2.2 h2).2.2 q hq
+    exact fun h ↦ h.elim n1 fun h ↦ n2 h.2
+  · rintro (h5 | h5 | h5)
+    · exact nrw _ (mA (reg c.m0 .rdi, 48) (by simp [TransformArgs.regions])) h5
+    · exact nrw _ (mA (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) (by simp [TransformArgs.regions])) h5
+    · exact nrw _ (mA (c.a.src, 32) (by simp [TransformArgs.regions])) h5
+  · exact nrw _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton.mpr rfl)))
+      (he ▸ ProverX64V3Clmul.DispKit.inRange_self _)
+
+/-- **The threads stay ready to start** across the dispatches before the sink's first call. -/
+theorem Call.DoneAt.startReady (h : Pre c) {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hd : c.DoneAt [] σc lines d) : StartReady σc c.T c.sc.tbs d.dmem := fun h2 ↦ by
+  obtain ⟨e, hD, ⟨-, he⟩, hSO, hK⟩ := hd
+  obtain rfl := he rfl
+  have hth : SameThreads c.σ σc := hD.2.2.2.2.2.2.2
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+  have hS := hSA.2.2.2.2.2
+  have ro : ∀ q, ThreadRo q → d.dmem.get? q = c.m0.dmem.get? q := fun q hq ↦ by
+    obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := h.threadRo_off h2 hq
+    refine hSO q ?_
+    rintro (⟨h5 | h5 | h5 | h5 | (⟨i, hi, h5 | h5⟩ | h5 | h5), -⟩ | h5 | h5)
+    · exact b2 (scratch_ret h5)
+    · exact b3 (.inl h5)
+    · exact b3 (.inr (.inl h5))
+    · exact b5 h5
+    · exact b4 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h5⟩
+    · exact b3 (.inr (.inr ⟨i, hi, h5⟩))
+    · exact b3 (.inl h5)
+    · exact b3 (.inr (.inl h5))
+    · exact b6 h5
+    · exact b7 h5
+  have hS' : StartReady c.σ c.T c.sc.tbs d.dmem := by
+    refine hS.of_agree_on (fun q hq ↦ ?_) fun _ ↦ ro
+    rcases hq with hq | hq
+    · exact hK q (h.wm_off (.inr (.inr ⟨h2, .inl hq⟩))).2.2.2.2.2 ((hS h2).1 q (.inl hq))
+    · rw [ro q hq]
+      exact (hS h2).1 q (.inr hq)
+  have hσ : StartReady σc c.T c.sc.tbs d.dmem = StartReady c.σ c.T c.sc.tbs d.dmem := by
+    unfold StartReady StartApart StartMem
+    rw [hth.2]
+  exact hσ.mpr hS' h2
 
 /-- **The kit's context at the head**, after the dispatches so far (the runtime at `σc`, the scratches holding
 `lines`), `IN_TASK` clear, the read-only bytes the dispatches read as at the entry, `WORKER_ID` holding `w0`, for a
@@ -150,7 +223,7 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
   -- the runtime's bytes at the head were the runtime's, unmapped or an old line at the entry
   have ownc : ∀ q, ¬ c.σ.own q → (c.m0.dmem.get? q).isSome → ¬ InRegions (c.sc.regions c.T) q → ¬ σc.own q := by
     intro q h1 h2 h3 ho
-    rcases hD.2.2.2.2.2.2 q ho with h4 | h4 | ⟨r, hr, hin⟩
+    rcases hD.2.2.2.2.2.2.1 q ho with h4 | h4 | ⟨r, hr, hin⟩
     · exact h1 h4
     · exact not_isNone_of_isSome h2 h4
     · have hr' : r ∈ c.sc.blocks c.T := by simpa using hr
@@ -183,39 +256,35 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
     · exact (itOff hq).2.2.2.1 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
   have rtReads : ∀ q, RtMem c.σ c.T c.sc.lines c.m0.dmem q →
-      ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := by
-    rintro q (h1 | h1 | ⟨i, hi, h1⟩) hq
-    · exact (h.reads_off hq).2.2.1 h1
-    · exact not_isNone_of_isSome (h.reads_off hq).1 h1
-    · exact (h.reads_off hq).2.2.2.2 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-        List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
+      ¬ c.Rd0 q :=
+    fun q h1 hq ↦ (h.wm_off hq).2.2.2.2.2 h1
   -- the shared bytes at the head: a dispatch's reads at the entry, `IN_TASK`, the lines
   have hsh : ∀ q, (c.kctx w0).X.Shared lines d.dmem q →
-      DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ InRange c.itA 1 q ∨
+      c.Rd0 q ∨ InRange c.itA 1 q ∨
         ∃ i < c.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := by
     rintro q ((⟨-, hq⟩ | hq | hq) | (hq | hq | hq) | hq | hq)
-    · exact .inl (.inl (hD.2.2.2.1 q hq))
+    · exact .inl (hD.poolLate (.inl hq)).work
     · exact .inr (.inl hq)
     · exact .inr (.inr hq)
-    · exact .inl (.inr (.inl hq))
-    · exact .inl (.inr (.inr (.inl hq)))
-    · exact .inl (.inr (.inr (.inr (.inr hq))))
+    · exact .inl (.inl (.inr (.inl hq)))
+    · exact .inl (.inl (.inr (.inr (.inl hq))))
+    · exact .inl (.inl (.inr (.inr (.inr (.inr hq)))))
     · exact .inr (.inl hq)
-    · exact .inl (.inr (.inr (.inr (.inl hq))))
+    · exact .inl (.inl (.inr (.inr (.inr (.inl hq)))))
   have hfix : ∀ q, (c.kctx w0).X.Fixed d.dmem q →
-      DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ InRange c.itA 1 q := by
+      c.Rd0 q ∨ InRange c.itA 1 q := by
     intro q hq
     rcases hsh q (DispPool.shared_of_fixed hq) with h1 | h1 | ⟨i, hi, h1⟩
     · exact .inl h1
     · exact .inr h1
     · rcases hq with ⟨-, h2⟩ | h2 | (h2 | h2 | h2) | h2 | h2
-      · exact .inl (.inl (hD.2.2.2.1 q h2))
+      · exact .inl (hD.poolLate (.inl h2)).work
       · exact .inr h2
-      · exact .inl (.inr (.inl h2))
-      · exact .inl (.inr (.inr (.inl h2)))
-      · exact .inl (.inr (.inr (.inr (.inr h2))))
+      · exact .inl (.inl (.inr (.inl h2)))
+      · exact .inl (.inl (.inr (.inr (.inl h2))))
+      · exact .inl (.inl (.inr (.inr (.inr (.inr h2)))))
       · exact .inr h2
-      · exact .inl (.inr (.inr (.inr (.inl h2))))
+      · exact .inl (.inl (.inr (.inr (.inr (.inl h2)))))
   -- the closure's vtable: one of `TransformPre`'s regions, as at the entry
   have hvr0 : (addrOf K.vt, vtableCall + 8) ∈ vtableRegions (dispatchVtables transformVtables) :=
     List.mem_map.mpr ⟨(K.vt, vtableCall + 8), List.mem_map.mpr ⟨_, hvt, rfl⟩, rfl⟩
@@ -231,9 +300,9 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
     fun l hl i hi hq ↦ hRt.2.2.2.2.2 l hl i hi (hst hq), hD.1, ?_, hPR.1.2.1, hTls, fun q hs ↦ ?_,
     fun q hs ↦ ?_, fun i hi q hq hf ↦ ?_, ?_⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists (hst hq)
-    exact hK0 _ (hRt.1.2.2 j hj)
+    exact hK0 _ (fun h' ↦ rtStk _ h' (hst hq)) (hRt.1.2.2 j hj)
   · rcases hsh q hs with h1 | h1 | ⟨i, hi, h1⟩
-    · exact (h.reads_off h1).2.1 (hst hq)
+    · exact (h.wm_off h1).2.1 (hst hq)
     · exact (itOff h1).1 (hst hq)
     · exact rtStk q (lineRt i hi q h1) (hst hq)
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists (hst hq)
@@ -242,17 +311,17 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
     have itSelf : InRange c.itA 1 c.itA := ProverX64V3Clmul.DispKit.inRange_self _
     have itRs : InRegions (c.sc.regions c.T ++ c.rs ev tb) c.itA := ⟨_, List.mem_append_right _ mI, itSelf⟩
     refine ⟨hPR.1.1, hit, hw0, hlt, hSA.2.1, hSA.2.2.1, hPF.1.1, fun hs ↦ ?_,
-      fun hs ↦ (hSA.2.2.2 _ (.inr (.inr (.inr (.inl hs))))).2.2.2 itRs,
+      fun hs ↦ (hSA.2.2.2.1 _ (.inl (.inr (.inr (.inr (.inl hs)))))).2.2.2 itRs,
       ownc _ (itOff itSelf).2.1 (itMap itSelf) (itOff itSelf).2.2.2.1, (itOff itSelf).2.2.1⟩
     have hd' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem c.itA := by
       rcases hs with hs | hs | hs
       · exact .inr (.inl hs)
       · exact .inr (.inr (.inl hs))
       · exact .inr (.inr (.inr (.inr hs)))
-    exact (hSA.2.2.2 _ hd').2.2.2 itRs
+    exact (hSA.2.2.2.1 _ (.inl hd')).2.2.2 itRs
   · rcases hsh q hs with h1 | h1 | ⟨i, hi, h1⟩
-    · have ho := h.reads_off h1
-      exact ⟨ownc q ho.2.2.1 ho.1 ho.2.2.2.2, fun _ ↦ ho.2.2.2.1⟩
+    · have ho := h.wm_off h1
+      exact ⟨ownc q ho.2.2.1 ho.1 ho.2.2.2.2.1, fun _ ↦ ho.2.2.2.1⟩
     · exact ⟨ownc q (itOff h1).2.1 (itMap h1) (itOff h1).2.2.2.1, fun _ ↦ (itOff h1).2.2.1⟩
     · have hb := lineLive i hi q h1
       refine ⟨fun ho ↦ ?_, fun _ ↦ gotApart_one (hD.1.2.2.2.1 _ hb) h1⟩
@@ -260,8 +329,8 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
       rw [he] at ho
       exact hD.1.2.1.1 _ hb j hj ho
   · rcases hsh q hs with h1 | h1 | ⟨i, hi, h1⟩
-    · exact hK0 _ (h.reads_off h1).1
-    · exact hK0 _ (itMap h1)
+    · exact hK0 _ (fun h' ↦ rtReads _ h' h1) (h.wm_off h1).1
+    · exact hK0 _ (fun h' ↦ rtIt _ h' h1) (itMap h1)
     · have hb := lineLive i hi q h1
       obtain ⟨j, hj, he⟩ := ProverAsm.Commit.X64.InRange.exists h1
       rw [he]
@@ -291,6 +360,14 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
           List.mem_cons_of_mem _ List.mem_cons_self⟩, h2⟩
 
 theorem Call.kitCtx_kctx (w0 : Nat) : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **The pool's bytes that the site's facts except** (`Call.HoRun`: the `Pool`, and what the threads write late) are the pool's or the
+threads' memory at the head. -/
+theorem Call.own_poolLate {K : DispSite} {w0 : Nat} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d0 : MachineData}
+    (hI : HeadInv K (c.kctx w0) σc lines d0) {q : BitVec 64}
+    (hq : 2 ≤ c.T ∧ (InRange c.pool poolBytes q ∨ LateFree c.σ c.wp c.T c.sc.tbs q)) :
+    PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs d0.dmem q :=
+  hq.2.elim (fun h ↦ .inl ⟨hq.1, .inl h⟩) fun h ↦ lateFree_poolLate hq.1 (hI.pool (show 2 ≤ (c.kctx w0).X.T from hq.1)).pool h
 
 end
 

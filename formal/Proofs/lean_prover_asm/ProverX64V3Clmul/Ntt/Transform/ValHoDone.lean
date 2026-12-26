@@ -31,23 +31,23 @@ the entry up to `Same`, `d1` agreeing with `e` on each byte off `transform`'s wr
 dispatches may write outside the blocks new and kept since the entry, and off `transform`'s stack, the pool's
 memory and the `SCRATCH` cells at the head and the memory the runtime could change at the head outside the blocks
 new and kept;
-the job's heap at `d1` in place and off the pool's memory: the facts with the blocks `bs'` at `σ'` and `lines'`. -/
+the job's heap at `d1` in place and off the pool's and the threads' memory: the facts with the blocks `bs'` at `σ'` and `lines'`. -/
 theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : MachineData}
     (hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines' d0 d1)
-    (hk : Kept d0.dmem d1.dmem) {bs' : List Nat} {e : DataMem}
+    (hk : KeptOff (RtMem σc c.T lines d0.dmem) d0.dmem d1.dmem) {bs' : List Nat} {e : DataMem}
     (hSame : c.j.Same e (sinkRun c.j.eff c.a.N c.a.start c.a.numNtts c.kL c.a.lane bs' c.m0.dmem))
     (hbs : bs' ≠ [])
     (hag : ∀ q, q ≠ c.sc.tbs 0 + addrOf inTaskDtpoffLabel → ¬ c.Wr q → (¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
-      (NewLive c.σ σ' c.T c.sc.lines lines' q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d1.dmem q)) → ¬ scratch c.m0 c.S q → ¬ PoolMem c.pool c.wp c.T d0.dmem q →
+      (NewLive c.σ σ' c.T c.sc.lines lines' q ∧ ProverAsm.Statement.Commit.X64.HeapAt c.H d1.dmem q)) → ¬ scratch c.m0 c.S q → ¬ PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs d0.dmem q →
       (∀ i < c.T, ¬ InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) →
       (RtMem σc c.T lines d0.dmem q → NewLive σc σ' c.T lines lines' q) → d1.dmem.get? q = e.get? q)
     (hJH' : JobHeap σ' c.T c.sc.tbs c.sc.off lines' c.H d1.dmem)
-    (hHP : ∀ b ∈ c.H d1.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T d1.dmem q) :
+    (hHP : ∀ b ∈ c.H d1.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs d1.dmem q) :
     c.DoneAt bs' σ' lines' d1 ∧ c.HeapAt σ' lines' d1 := by
   obtain ⟨-, hD, -, -, hK⟩ := hd
   obtain ⟨-, -, hRt, hPR, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -, -, -, -, -, hSOL, -, -⟩ := h.pre
-  have hD' := hD.trans hD2 hK ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)
+  have hD' := hD.trans hD2 (fun p hp ↦ hK p fun h ↦ hp (.inl h)) ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ hPR (fun _ h ↦ absurd h List.not_mem_nil)
   have hl0 := hD.1.2.1
   rw [List.nil_append] at hD'
   -- the stack: off the blocks live at the head
@@ -83,12 +83,12 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
     intro i hi q hq
     have ht := hPR.1.2.2.2.1
     rintro (h1 | h1 | ⟨j, hj, h1⟩)
-    · exact ((ht i hi).2.2.2 q hq).1 h1
+    · exact ((ht i hi).2.2.2.1 q hq).1 h1
     · obtain ⟨k, hk, rfl⟩ := eq_add_of_inRange hq
       exact not_isNone_of_isSome ((ht i hi).1.2.2.2.2.2.2.2.2.1 k hk) h1
     · by_cases hij : i = j
       · subst hij
-        exact ((ht i hi).2.2.2 q hq).2 h1
+        exact ((ht i hi).2.2.2.1 q hq).2 h1
       · exact (ht i hi).2.2.1 j hj hij q (.inl hq) (.inr h1)
   have cellNL : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
       ¬ NewLive c.σ σc c.T c.sc.lines lines q := by
@@ -101,13 +101,13 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
   -- the memory the runtime could change at the head, from the entry's
   have rt0 : ∀ q, RtMem σc c.T lines d0.dmem q → RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
     rintro q (h1 | h1 | ⟨i, hi, h1⟩)
-    · rcases hD.2.2.2.2.2.2 q h1 with h2 | h2 | ⟨r, hr, hin⟩
+    · rcases hD.2.2.2.2.2.2.1 q h1 with h2 | h2 | ⟨r, hr, hin⟩
       · exact .inl h2
       · exact .inr (.inl h2)
       · have hr' : r ∈ c.sc.blocks c.T := by simpa using hr
         obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr'
         exact .inr (.inr ⟨i, List.mem_range.mp hi, hin⟩)
-    · exact .inr (.inl (isNone_of_kept hK h1))
+    · exact (ProverX64V3Clmul.Runtime.isNone_of_keptOff hK h1).elim id fun h ↦ .inr (.inl h)
     · rcases hD.2.2.2.2.1 i hi q h1 with h2 | ⟨_, hr, _⟩
       · exact h2
       · exact absurd hr List.not_mem_nil
@@ -117,23 +117,16 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
     · exact .inr (.inr (.inl h1))
     · exact .inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr h1⟩))))
   -- the pool's memory at the head: none the runtime could change at the entry
-  have pmRt : ∀ q, PoolMem c.pool c.wp c.T d0.dmem q → ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
-    intro q hq hr
-    have hq0 := hD.2.2.2.1 q hq
-    obtain ⟨-, hown, -, hsc⟩ := hSA.2.2.2 q (.inl hq0)
-    rcases hr with h1 | h1 | ⟨i, hi, h1⟩
-    · exact hown h1
-    · exact not_isNone_of_isSome ((hPR.1.2.1 hq0.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq0) h1
-    · exact hsc ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-        List.mem_cons_of_mem _ List.mem_cons_self⟩), h1⟩
+  have pmRt : ∀ q, PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs d0.dmem q → ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
+    exact fun q hq ↦ (h.wm_off (hD.poolLate hq).work).2.2.2.2.2
   -- a byte the dispatches so far may have written: what code that dispatches may, in no block new at the head
-  have inX : ∀ q, (scratch c.m0 c.S q ∨ PoolMem c.pool c.wp c.T d0.dmem q ∨ RtMem σc c.T lines d0.dmem q) →
+  have inX : ∀ q, (scratch c.m0 c.S q ∨ PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs d0.dmem q ∨ RtMem σc c.T lines d0.dmem q) →
       DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∧ ¬ NewLive c.σ σc c.T c.sc.lines lines q := by
     intro q hq
     refine ⟨?_, ?_⟩
     · rcases hq with hq | hq | hq
       · exact .inl hq
-      · exact .inr (.inr (.inr (.inl (hD.2.2.2.1 q hq))))
+      · exact .inr (.inr (.inr (.inl (hD.poolLate hq))))
       · exact dm0 q (rt0 q hq)
     · rintro ⟨b, hb, hnew, hnl, hin⟩
       obtain ⟨ho, hm, hs'⟩ := liveOff b hb q hin
@@ -158,7 +151,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
     intro q hit hW hq
     have hq0 := hq
     rcases hq with hq | ⟨⟨b, hb, hold, hnl', hin⟩, -⟩
-    · refine hag q hit hW hq0 (fun h' ↦ hq (.inl h')) (fun h' ↦ hq (.inr (.inr (.inr (.inl (hD.2.2.2.1 q h'))))))
+    · refine hag q hit hW hq0 (fun h' ↦ hq (.inl h')) (fun h' ↦ hq (.inr (.inr (.inr (.inl (hD.poolLate h'))))))
         (fun i hi hc ↦ hq (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hc⟩)))))) fun hr ↦ absurd (dm0 q (rt0 q hr)) hq
     · by_cases hbc : b ∈ σc.live ∧ ∀ i < c.T, b ≠ lineBlock (lines i)
       · -- a block new at the head: none of the bytes the dispatches so far may have written
@@ -180,7 +173,7 @@ theorem Call.DoneAt.sink (h : Pre c) (hd : c.DoneAt bs σc lines d0) {d1 : Machi
         have hr0 := rt0 q hr
         exact hag q hit hW hq0 (fun h' ↦ nrt0 q (scratch_ret h') hr0) (fun h' ↦ pmRt q h' hr0)
           (fun i hi hc ↦ cellRt i hi q hc hr0) fun _ ↦ hN
-  refine ⟨⟨e, hD', ⟨hSame, fun h0 ↦ absurd h0 hbs⟩, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩, hJH', hHP⟩
+  refine ⟨⟨e, hD', ⟨hSame, fun h0 ↦ absurd h0 hbs⟩, fun p hp ↦ ?_, fun p hr hp ↦ hk p (fun h ↦ hr (rt0 p h)) (hK p hr hp)⟩, hJH', hHP⟩
   have hW : ¬ c.Wr p := fun h1 ↦ hp (.inr (.inl h1))
   refine agree p (fun h1 ↦ hp (.inr (.inr h1))) hW ?_
   by_cases h1 : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p

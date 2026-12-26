@@ -122,7 +122,7 @@ def Call.dpValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l
     (m m' : MachineData) : Prop :=
   if c.plan.fusesRows then
     JobValOld c.T c.dpN c.hoEff c.j.Same
-      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q)) c.cellsF
+      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ (InRange c.pool poolBytes q ∨ LateFree c.σ c.wp c.T c.sc.tbs q))) c.cellsF
       c.sc.tbs c.sc.off c.H σ l σ' l' m m'
   else
     JobVal c.T c.dpN c.dpEffS (CellSame (c.sc.tbs 0) c.sc.off) (fun q ↦ c.dpWin q ∨ c.dpFree q) c.dpFree

@@ -843,13 +843,14 @@ theorem entryW (h : x.WOk) (hp : Placed code k)
 
 /-- **The exit**: the pops and the closure's return, from the loop's exit with the frame's bytes from `8` those
 of `mf` (the pushes, the closure's return address). No byte changes. -/
-theorem exitW (h : x.WOk) (hp : Placed code k)
+theorem exitWR (h : x.WOk) (hp : Placed code k)
     (hlift : ∀ s P, step1Acc x.y.ORd x.y.OWr Host.exe s P → tr s P) {mf : DataMem} (hpush : x.Pushed mf)
     (hret : ∀ j < 8, mf.get? (rspOf x.m0 + BitVec.ofNat 64 j) = x.m0.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 j))
     {t : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 64))
-    (hd : LoopAt (x.loopCtx mf) t (t + 1) st.data) (hk : Kept x.m0.dmem st.data.dmem) :
+    (hd : LoopAt (x.loopCtx mf) t (t + 1) st.data) :
     Eventually tr (fun st' ↦ st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-      Saved x.m0 st'.data ∧ st'.data.df = false ∧ st'.data.dmem = st.data.dmem) st := by
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = x.m0.regs.get64 r) ∧ st'.data.df = false ∧
+      st'.data.dmem = st.data.dmem) st := by
   have hl := h.loop mf
   have hFn := hl.frNw
   have hrsp := h.rsp_lt; have hS := h.S_le; have hFt := h.F_toNat; have := h.s32
@@ -869,7 +870,7 @@ theorem exitW (h : x.WOk) (hp : Placed code k)
     (fun r b n hb i hi ↦ .inl (frame_owr hb hi)) (fun r b n hb _ i hi ↦ frame_owr hb hi) hpc hm
     ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦ .done _ ?_, trivial⟩
   have hd4 : st4.data.dmem = st.data.dmem := hm4.dmem_eq hwf hmem
-  refine ⟨?_, ?_, ⟨fun r hr ↦ ?_, by rw [hd4]; exact hk⟩, hm4.df.trans hd.df, hd4⟩
+  refine ⟨?_, ?_, fun r hr ↦ ?_, hm4.df.trans hd.df, hd4⟩
   · rw [hpc4]
     show Int64.ofBitVec (((x.loopCtx mf).retEnv st.data).load 0 32 8) = _
     refine ret_load (by
@@ -896,6 +897,17 @@ theorem exitW (h : x.WOk) (hp : Placed code k)
     · rw [hm4.regs _ _ hr13]; exact hd.saved .r13 (by simp)
     · rw [hm4.regs _ _ hr14]; exact hload 16 _ hpush'.2.1
     · rw [hm4.regs _ _ hr15]; exact hload 24 _ hpush'.2.2
+
+/-- `exitWR` with mapped memory kept from the claim's entry. -/
+theorem exitW (h : x.WOk) (hp : Placed code k)
+    (hlift : ∀ s P, step1Acc x.y.ORd x.y.OWr Host.exe s P → tr s P) {mf : DataMem} (hpush : x.Pushed mf)
+    (hret : ∀ j < 8, mf.get? (rspOf x.m0 + BitVec.ofNat 64 j) = x.m0.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 j))
+    {t : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 64))
+    (hd : LoopAt (x.loopCtx mf) t (t + 1) st.data) (hk : Kept x.m0.dmem st.data.dmem) :
+    Eventually tr (fun st' ↦ st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+      Saved x.m0 st'.data ∧ st'.data.df = false ∧ st'.data.dmem = st.data.dmem) st :=
+  (exitWR h hp hlift hpush hret hpc hd).monoR fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
+    ⟨h1, h2, ⟨h3, by rw [h5]; exact hk⟩, h4, h5⟩
 
 end
 

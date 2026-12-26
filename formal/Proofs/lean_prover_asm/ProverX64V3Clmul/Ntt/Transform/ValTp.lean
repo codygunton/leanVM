@@ -125,121 +125,6 @@ section
 variable [Host] {rt : Runtime} {S T : Nat} {tb : BitVec 64} {off : Nat} {tbs : Nat → BitVec 64}
   {c : TCapture} {job : Job} {cell : BitVec 64}
 
-/-- **The transpose's job keeps the live blocks**: the pool's `JobSpec` with `tlmStack S` bytes of stack, from its
-closure's contract (`TlmSpec`) on the dispatcher's block of thread-local storage, worker `0`'s, and on every claim
-no block new and kept but the scratches' lines (`KeepsLiveJob`). -/
-theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) (htb : tbs 0 = tb)
-    (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
-    KeepsLiveJob rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
-      (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ []) := by
-  intro _ cl hcl σ lines
-  rw [hje]
-  rintro m ⟨⟨hdi, hsi, hdx, hsk, -, hsJ, -, ⟨hTls, hCap, hMo, hMm⟩, -, hdf⟩, -, hrt, htls, hoff⟩
-  have hT0 : 0 < T := Nat.lt_of_le_of_lt (Nat.zero_le _) hcl.2.2
-  -- the closure's precondition
-  have hpre : TlmPre rt S σ T tbs off lines c m := by
-    unfold TlmPre
-    simp only [hdi]
-    refine ⟨hdf, ⟨hsk, hrt.1, hrt.2.1, fun p hp ↦ (hoff p (.inr hp)).1, hrt.2.2, fun l hl i hi hsr ↦
-        (hoff _ (.inr hsr)).2.1 l hl i hi (by unfold InRange; simp)⟩, hT0, htls, hTls, hCap, ok.geom,
-      fun _ ↦ by rw [hdx, ← hjt]; exact hcl.2.1, hMo, hMm, ok.nowrap, ok.apart,
-      fun r hr p hp ↦ ?_, fun i hi p hp hsr ↦ (hoff p (.inr hsr)).2.2 i hi hp, fun p hp ↦ ?_, ok.cxa, ok.align⟩
-    · have hJ : InRegions (tlmRegions c job.data) p := ⟨r, hr, hp⟩
-      exact ⟨fun h ↦ hsJ p h hJ, (hoff p (.inl hJ)).1, (hoff p (.inl hJ)).2.1, (hoff p (.inl hJ)).2.2⟩
-    · rcases hp with hc | hl
-      · exact ok.cellGot p (htb ▸ hc)
-      · have hpos : 0 < (lines 0).2 := by
-          have : 0 < (lineBlock (lines 0)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hl
-          unfold lineBlock at this
-          exact Nat.pos_of_mul_pos_left this
-        exact gotApart_one (hrt.2.2.2.1 _ ((htls 0 hT0).2.1 hpos)) hl
-  refine (hs σ T tbs lines c htb m hpre).mono fun st hpo ↦ hpo.imp_left fun ⟨hpc, hsp, hpost⟩ ↦ ⟨hpc, hsp, ?_⟩
-  obtain ⟨htile, hso, ⟨σ', l0, hst, hnl⟩, hhk, hsv, hdf'⟩ := hpost
-  set lines' := Function.update lines 0 l0
-  set lo := cl.start
-  set hi := cl.stop
-  set m' := st.data
-  -- the output's bound
-  have hnw : NoWrap c.out (8 * c.outLen) := ok.nowrap _ List.mem_cons_self
-  have hlen : 8 * ((hi - lo) * c.chunk) ≤ 2 ^ 64 := by
-    have := tiles_le ok.geom (hjt ▸ hcl.2.1 : hi ≤ c.tiles)
-    have : (hi - lo) * c.chunk ≤ hi * c.chunk := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
-    unfold NoWrap at hnw
-    omega
-  have hcp := chunk_pos ok.geom
-  -- worker `0`'s cell: mapped after the call
-  have hcm : ∀ k < scratchCellBytes, (m'.dmem.get? (scratchCell tb off + BitVec.ofNat 64 k)).isSome := by
-    intro k hk
-    have := (hst.2.1 0 hT0).1.2.2.2.2.2.2.2.2.1 k hk
-    rwa [htb] at this
-  -- no block new and kept
-  have nnl : ∀ p, ¬ NewLive σ σ' T lines lines' p := by
-    rintro p ⟨b, hb, hnew, hnl', -⟩
-    rcases hnl b hb hnew with h | ⟨i, hi, he⟩
-    · exact absurd h List.not_mem_nil
-    · exact hnl' i hi he
-  let d := writeBytes (tlmEff c cl m.dmem) (scratchCell tb off)
-    (fun k ↦ (m'.dmem.get? (scratchCell tb off + BitVec.ofNat 64 k)).getD 0) scratchCellBytes
-  have hd : ∀ p, d.get? p = if (p - scratchCell tb off).toNat < scratchCellBytes then
-      some ((m'.dmem.get? (scratchCell tb off + BitVec.ofNat 64 (p - scratchCell tb off).toNat)).getD 0)
-      else (tlmEff c cl m.dmem).get? p := fun p ↦
-    get?_writeBytes _ _ _ _ _ (by rw [scratchCellBytes]; omega)
-  refine ⟨σ', lines', ⟨⟨d, fun p hp ↦ by rw [hd]; split; exacts [absurd ‹_› hp, rfl], fun p hp ↦ ?_⟩,
-    hsv, hdf'.trans hdf, hhk⟩, hst,
-    fun b hb ↦ absurd hb List.not_mem_nil, hnl⟩
-  have hsc : ¬ scratch m (tlmStack S) p := fun h ↦ hp (.inl h)
-  have hrm : ¬ RtMem σ T lines m.dmem p := fun h ↦ hp (.inr ⟨h, nnl p⟩)
-  rw [hd]
-  split
-  · next hc =>
-    rw [ProverAsm.Runtime.eq_add_off]
-    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (by
-      have := hcm _ hc
-      rwa [ProverAsm.Runtime.eq_add_off] at this)
-    rw [hv]
-    rfl
-  · next hc =>
-    have hstop : cl.stop ≤ c.tiles := hjt ▸ hcl.2.1
-    unfold tlmEff
-    simp only [hstop, ↓reduceIte]
-    rw [get?_writeBytes _ _ _ _ _ hlen]
-    split
-    · next hk =>
-      set k := (p - c.outAddr lo 0).toNat
-      have hpk : p = c.outAddr lo 0 + BitVec.ofNat 64 k := ProverAsm.Runtime.eq_add_off.symm
-      have ht : lo + k / (8 * c.chunk) < hi := by
-        have : k / (8 * c.chunk) < hi - lo :=
-          (Nat.div_lt_iff_lt_mul (by omega)).mpr
-            (by rw [show (hi - lo) * (8 * c.chunk) = 8 * ((hi - lo) * c.chunk) by ring]; exact hk)
-        have hlh : lo < hi := hcl.1
-        generalize k / (8 * c.chunk) = q at this ⊢
-        omega
-      have hb := htile (lo + k / (8 * c.chunk)) (by rw [hsi]; exact Nat.le_add_right _ _) (by rw [hdx]; exact ht)
-        (k / 8 % c.chunk) (Nat.mod_lt _ hcp) (k % 8) (by rw [tileBytes_length]; exact Nat.mod_lt _ (by decide))
-      rw [outAddr_split, ← hpk] at hb
-      rw [hb, tlmByte, List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by rw [tileBytes_length]; exact Nat.mod_lt _ (by decide))]
-      rfl
-    · next hk =>
-      rw [hso p ?_]
-      rintro (⟨t, h1, h2, h3⟩ | h | (h | h) | h | h)
-      · rw [hsi] at h1
-        rw [hdx] at h2
-        exact hk (inRange_tiles c h1 h2 h3)
-      · exact hsc h
-      · exact hc (htb ▸ h)
-      · exact hrm (.inr (.inr ⟨0, hT0, h⟩))
-      · exact hrm (.inl h)
-      · exact hrm (.inr (.inl h))
-
-/-- **The transpose's job meets the pool's `JobSpec`** (`tlm_keepsLive` without its last clause). -/
-theorem tlm_jobSpec (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) (htb : tbs 0 = tb)
-    (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
-    JobSpec rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
-      (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ []) :=
-  fun hcg cl hcl σ lines m hm ↦ (tlm_keepsLive hs ok htb hje hjt hcg cl hcl σ lines m hm).mono fun _ h ↦
-    h.imp_left fun ⟨h1, h2, σ', l', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', l', h3, h4, h5⟩
-
 end
 
 /-! ## The transpose's claims are race-free -/
@@ -493,6 +378,12 @@ end
 /-- The transpose's output's bytes: the output and worker `0`'s `SCRATCH` cell. -/
 def tlmBf (c : TCapture) (tb : BitVec 64) (off : Nat) (q : BitVec 64) : Prop :=
   InRange c.out (8 * c.outLen) q ∨ ScratchCellByte tb off q
+
+section
+variable [Host] {rt : Runtime} {S T : Nat} {tb : BitVec 64} {off : Nat} {tbs : Nat → BitVec 64}
+  {c : TCapture} {job : Job} {cell : BitVec 64} {w0 : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+
+end
 
 section
 variable [Host] {cc : Call} {K : DispSite} {k : Nat} {kc : DispCtx} {σc σ' : RtState}

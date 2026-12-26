@@ -45,24 +45,24 @@ theorem Call.andThen {R : MachineState → Prop} {st : MachineState}
   h.bind fun s hs ↦ hs.elim (fun h ↦ .done _ (.inr h)) (hR s)
 
 /-- A segment as a step. -/
-theorem Call.seg {A B : Cut2} (h : SegSpec k c.m0 c.Out c.heap (fact c PM) AtStop A B) :
+theorem Call.seg {A B : Cut2} (h : SegSpec k c.mR c.Out c.heap (fact c PM) AtStop A B) :
     c.From k PM A (c.Lands k PM B) := h
 
 /-- **At `c66` with its fact**: the entry's step's facts (`P66`) give the base part, and `PMOk.entry` the
 phase-memory part. -/
 theorem Pre.at66 (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 66) c66 c.P66 g s) : c.AtF k PM c66 g s := by
-  obtain ⟨hdf, hfr, -, h21, h29⟩ := hA.p
+    (hA : At2 k c.mR fsz c.Out (c.heap 66) c66 c.P66 g s) : c.AtF k PM c66 g s := by
+  obtain ⟨hdf, hfr, -, h21, h29, hkp⟩ := hA.p
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
-  have h8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
+  have h8 : g 8 = reg c.m0 .r8 := (Call.fx hA).regs .r8
   refine { hA with p := ⟨⟨by decide, ⟨hdf, h21, h29⟩, fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
-    fun h ↦ absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩, hPM.entry hp g s.data h17 h8 hfr hA.kept⟩ }
+    fun h ↦ absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩, hPM.entry hp g s.data h17 h8 hfr hkp⟩ }
 
 end
 

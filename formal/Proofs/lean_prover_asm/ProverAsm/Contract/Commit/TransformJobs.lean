@@ -584,13 +584,13 @@ def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     VtablesAt m.dmem replicateVtables ∧ InlineDispatchPre S σ T pool wp sc replicateVtables m ∧
     RegionsRo σ m S (replRw m numNtts held msgW (sc.tbs 0)) (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ ro) ∧
     ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
-    SharedApart σ S pool wp T cell sc (rs ++ ro) m
+    SharedApart σ S pool wp T cell sc (rs ++ ro) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel])
 
 /-- `replicate`'s return: the window's words as `replicate` leaves them (`ProverAsm.Model.Ntt.replicate`,
 the message the words `msgW` or the window's first replica), memory changed only there and in what code
 that dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`); each block live after
 it that was not live before or was a scratch line a scratch line after it (`NewLiveIn` with no `extra`:
-`replicate` keeps no block, its closure only copies). The memory `writeWin` states holds every byte
+`replicate` keeps no block, its closure only copies); the hole left alone (`HoleKept`, as `drain`'s return). The memory `writeWin` states holds every byte
 `replicate` writes, so no other byte is left unstated (`W` empty): the window's words are exactly the
 model's. -/
 def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -600,7 +600,7 @@ def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T :
   ∃ σ' lines', DispatchPostAt rt S σ σ' pool wp cell T sc (fun _ ↦ False)
     (writeWin m.dmem w numNtts firstRow held
       (replicate msg numNtts msgRows firstRow held (winBuf m.dmem w numNtts firstRow))) lines' m m' ∧
-    NewLiveIn σ σ' T sc.lines lines' []
+    NewLiveIn σ σ' T sc.lines lines' [] ∧ HoleKept m m'
 
 /-- **`source::replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its
 block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off` (as `RowsSpec`).

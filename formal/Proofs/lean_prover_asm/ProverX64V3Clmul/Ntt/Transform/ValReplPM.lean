@@ -78,7 +78,7 @@ variable [Host] {c : Call} {bs : List Nat} {σc : RtState} {lines : Nat → BitV
 `transform`'s stack, none the runtime could change at the entry, none a dispatch reads, no scratch's. -/
 theorem Call.DoneAt.not_dispMem (h : Pre c) (hd : c.DoneAt bs σc lines d)
     (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) {q : BitVec 64} (hst : ¬ scratchRet c.m0 c.S q)
-    (hrt : ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q) (hrd : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q)
+    (hrt : ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q) (hrd : ¬ c.Rd0 q)
     (hscr : ¬ InRegions (c.sc.regions c.T) q) :
     ¬ DispatchMem (c.S - fsz) σc c.pool c.wp c.T ⟨c.sc.tbs, c.sc.off, lines⟩ d q := by
   have hD := hd.choose_spec.1
@@ -86,7 +86,7 @@ theorem Call.DoneAt.not_dispMem (h : Pre c) (hd : c.DoneAt bs σc lines d)
   · exact hst (scratch_ret (h.below_frame' hr h1))
   · exact hrt (hd.rtMem (.inl h1))
   · exact hrt (hd.rtMem (.inr (.inl h1)))
-  · exact hrd (.inl (hD.2.2.2.1 q h1))
+  · exact hrd (hD.poolLate (h1.imp_right fun ⟨h2, h⟩ ↦ ⟨h2, lateMem_threads hD.2.2.2.2.2.2.2 h⟩)).work
   · exact hscr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h1⟩
   · exact hrt (hd.rtMem (.inr (.inr ⟨i, hi, h1⟩)))
   · exact hrt (hd.rtMem (.inl h1))
@@ -96,11 +96,11 @@ theorem Call.DoneAt.not_dispMem (h : Pre c) (hd : c.DoneAt bs σc lines d)
 theorem Call.ArgSafe.not_dispMem (h : Pre c) {q : BitVec 64} (hs : c.ArgSafe q) (hd : c.DoneAt bs σc lines d)
     (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) :
     ¬ DispatchMem (c.S - fsz) σc c.pool c.wp c.T ⟨c.sc.tbs, c.sc.off, lines⟩ d q :=
-  hd.not_dispMem h hr hs.stk hs.rt0 hs.reads hs.scr
+  hd.not_dispMem h hr hs.stk hs.rt0 (fun h ↦ h.elim hs.reads hs.work) hs.scr
 
-/-- The dispatcher's `IN_TASK` byte is none a dispatch reads and no scratch's. -/
+/-- The dispatcher's `IN_TASK` byte is none a dispatch reads, none of the threads' memory and no scratch's. -/
 theorem Pre.it_reads (h : Pre c) :
-    ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem c.itA ∧ ¬ InRegions (c.sc.regions c.T) c.itA := by
+    ¬ c.Rd0 c.itA ∧ ¬ InRegions (c.sc.regions c.T) c.itA := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, hSP, -, -, -, -, -, -, hSA, -⟩ := h.pre
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
@@ -172,16 +172,17 @@ theorem Pre.win_out (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.wi
     · exact apart _ (mA _ (by simp [TransformArgs.regions])) (.inl hA5.2.1.1)
     · exact apart _ (mA _ (by simp [TransformArgs.regions])) (.inr hA5.2.2.1.1)
     · exact apart _ (mA _ (by simp [TransformArgs.regions, nttRegions])) (.inr hA5.2.2.1.2.2.1)
-  · exact fun hin ↦ (hSA.2.2.2 q (.inr (.inl hin))).2.2.2 ⟨_, List.mem_append_right _ mW, hq⟩
+  · exact fun hin ↦ (hSA.2.2.2.1 q (.inl (.inr (.inl hin)))).2.2.2 ⟨_, List.mem_append_right _ mW, hq⟩
 
-/-- **A byte of the pool's memory at the entry** is in the outer memory. -/
-theorem Pre.pool_out (h : Pre c) {q : BitVec 64} (hq : PoolMem c.pool c.wp c.T c.m0.dmem q) : c.Out q := by
+/-- **A byte of the pool's memory at the entry, or one its threads write late**, is in the outer memory. -/
+theorem Pre.pool_out (h : Pre c) {q : BitVec 64} (hq : PoolOrLate c.σ c.pool c.wp c.T c.sc.tbs c.m0.dmem q) : c.Out q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
-  obtain ⟨hst, -, -, hn⟩ := hSA.2.2.2 q (.inl hq)
+  obtain ⟨hst, -, -, hn⟩ := hSA.2.2.2.1 q hq.work
   have mA : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ c.rs ev tb := fun r hr ↦
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
-  refine h.out_of hst (fun r hr hin ↦ hn ⟨r, List.mem_append_right _ ?_, hin⟩) fun hin ↦ hSA.1 q hq (.inl hin)
+  refine h.out_of hst (fun r hr hin ↦ hn ⟨r, List.mem_append_right _ ?_, hin⟩) fun hin ↦ hq.elim (fun hq ↦ hSA.1 q hq (.inl hin))
+    fun ⟨h2, hq⟩ ↦ (h.pre.2.2.2.1.2.2.1 h2 q hq).2.2.1 (.inl h1)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · exact List.mem_cons_self
@@ -216,7 +217,7 @@ no gathered pass: for the runtime and the scratch lines of the dispatches so far
 message's `2^(N - start)`. Its regions (`replRegions`: the window's words, `IN_TASK`'s byte, its `tls_index`, and
 `replicate`'s vtable) are `TransformPre`'s, so the entry's `RegionsRo`, `ScratchPre`, `PanicFree` and `SharedApart`
 give theirs, and the entry's `InlineDispatchPre` for `transform`'s vtables gives the one for `replicate`'s. -/
-theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c.DoneAt bs σc lines d)
+theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c.DoneAt [] σc lines d)
     (hro : c.RoAt d.dmem) (hit : WordAt d.dmem c.itA 1 0) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz)
     (hdi : reg d .rdi = c.a.w)
     (hsi : (reg d .rsi).toNat = c.a.windowRows * c.a.numNtts)
@@ -292,7 +293,7 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
   have safeL : ∀ r ∈ [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1), (addrOf inTaskTlsIndexLabel, 16),
       (addrOf replicateVtableLabel, vtableCall + 8)], ∀ q, InRange r.1 r.2 q →
       ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∧ ¬ InRegions (c.sc.regions c.T) q ∧
-        ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∧ ¬ scratchRet c.m0 c.S q := by
+        ¬ c.Rd0 q ∧ ¬ scratchRet c.m0 c.S q := by
     intro r hr' q hq
     obtain ⟨hst, hown, -, hscr, hrd⟩ := h.rs_off hR hSP hSA (memL r hr').1 hq
     have hmap : (c.m0.dmem.get? q).isSome := by
@@ -322,10 +323,11 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
           (addrOf replicateVtableLabel, vtableCall + 8)] →
         Mapped d.dmem r.1 r.2 ∧ ∀ i < r.2, ¬ σc.own (r.1 + BitVec.ofNat 64 i) ∧
           ¬ PoolMem c.pool c.wp c.T d.dmem (r.1 + BitVec.ofNat 64 i) := fun r hr0 hrL ↦
-      ⟨fun i hi ↦ hK _ ((hIDP.1 r hr0).1 i hi), fun i hi ↦
+      ⟨fun i hi ↦ hK _ (safeL r hrL _ (ProverAsm.Commit.X64.inRange_add _ hi)).1 ((hIDP.1 r hr0).1 i hi), fun i hi ↦
         ⟨fun ho ↦ (safeL r hrL _ (ProverAsm.Commit.X64.inRange_add _ hi)).1 (hd.rtMem (.inl ho)),
-          fun hpm ↦ ((hIDP.1 r hr0).2 i hi).2 (hD.2.2.2.1 _ hpm)⟩⟩
-    refine ⟨?_, fun p hp hs ↦ ?_, fun i hi ↦ hK _ (hIDP.2.2.1 i hi), ?_, hit⟩
+          fun hpm ↦ (safeL r hrL _ (ProverAsm.Commit.X64.inRange_add _ hi)).2.2.1 (hD.poolLate (.inl hpm)).work⟩⟩
+    refine ⟨?_, fun p hp hs ↦ ?_, fun i hi ↦ hK _ (safeL (addrOf inTaskTlsIndexLabel, 16) (by simp) _
+      (ProverAsm.Commit.X64.inRange_add _ hi)).1 (hIDP.2.2.1 i hi), ?_, hit⟩
     · rw [hro2]
       intro r hr'
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
@@ -378,9 +380,10 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
   rw [hL, hLw, hdi]
   refine ⟨hdf, by rw [hr]; exact fbase_mod h16, hd.rtPre h hr, hD.2.2.1, hsi, ?_, hpos, Nat.two_pow_pos _,
     by rw [hwf]; exact Nat.pow_dvd_pow 2 (Nat.sub_le _ _),
-    fun i hi ↦ hK _ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).mapped, hnw,
+    fun i hi ↦ hK _ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).rt0
+      (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).mapped, hnw,
     fun h0 ↦ absurd hdx h0, ?_, hIL, hRL, ?_, ⟨⟨hPF.1.1, ?_⟩, ?_⟩,
-    ⟨fun q hq ↦ hSA.1 q (hD.2.2.2.1 q hq), hSA.2.1, hSA.2.2.1, fun q hq ↦ ?_⟩⟩
+    ⟨fun q hq ↦ ?_, hSA.2.1, hSA.2.2.1, fun q hq ↦ ?_, fun h2 l hl q hq ↦ ?_, hd.startReady h⟩⟩
   · rw [hcx, hwf, e2, Nat.mul_assoc, Nat.mul_comm (2 ^ c.a.start), ← Nat.mul_assoc,
       Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
   · -- the vtable, as at the entry
@@ -415,17 +418,41 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
     · rcases scr' p ⟨_, hr', hq.choose_spec.2⟩ with h1 | h1
       · exact hPF.2 p hp (by obtain ⟨r, hr, hin⟩ := h1; exact ⟨r, List.mem_append_right _ hr, hin⟩)
       · exact drNot p hdr (hd.rtMem h1)
+  · -- the pool's memory at the call is none of the statics a dispatch reads
+    obtain ⟨n1, n2⟩ := (hD.2.2.1.1.2.1 hq.1).statics q hq
+    rintro (h1 | h1 | h1 | h1)
+    · exact n1 (.inl h1)
+    · exact n1 (.inr (.inl h1))
+    · exact n1 (.inr (.inr h1))
+    · exact n2 h1
   · -- a byte a dispatch reads: off the stack below the frame, none of the runtime's, apart from the GOT slots,
     -- the scratches and the regions
-    have hq0 : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := hq.imp_left (hD.2.2.2.1 q)
-    obtain ⟨hst, -, hgot, hn⟩ := hSA.2.2.2 q hq0
-    refine ⟨fun hs ↦ hst (h.below_frame hr hs), fun ho ↦ drNot q hq0 (hd.rtMem (.inl ho)), hgot, ?_⟩
+    have hq0 : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q :=
+      hq.elim hD.reads fun hw ↦ .inr (hD.workerMem hw)
+    obtain ⟨hst, -, hgot, hn⟩ := hSA.2.2.2.1 q hq0
+    have hnrt := (h.wm_off hq0).2.2.2.2.2
+    refine ⟨fun hs ↦ hst (h.below_frame hr hs), fun ho ↦ hnrt (hd.rtMem (.inl ho)), hgot, ?_⟩
     rintro ⟨r, hr', hin⟩
     rcases List.mem_append.mp hr' with hr' | hr'
     · rcases scr' q ⟨_, hr', hin⟩ with h1 | h1
       · exact hn (by obtain ⟨r, hr, hin⟩ := h1; exact ⟨r, List.mem_append_left _ hr, hin⟩)
-      · exact drNot q hq0 (hd.rtMem h1)
+      · exact hnrt (hd.rtMem h1)
     · exact hn ⟨_, List.mem_append_right _ (memL _ hr').1, hin⟩
+  · -- a `tls_index` that a worker's start reads
+    obtain ⟨-, a2, a3, a4, -⟩ := h.threadRo_off h2 (.inr ⟨l, hl, hq⟩)
+    obtain ⟨-, -, a5, -, a6⟩ := hSA.2.2.2.2.1 h2 l hl q hq
+    refine ⟨fun hs ↦ a2 (h.below_frame hr hs), fun ho ↦ a3 (hd.rtMem (.inl ho)), a5, fun hin ↦
+      (scr' q hin).elim a4 fun h1 ↦ a3 (hd.rtMem h1), fun r hr' hin ↦ ?_⟩
+    obtain ⟨he, hix⟩ := a6 r (memL r hr').1 hin
+    refine ⟨he, ?_⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
+    rcases hr' with rfl | rfl | rfl | rfl
+    · have hap := hR.cross (List.mem_append_right _ hix)
+        (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+      exact absurd hin fun hin ↦ not_both_of_apart hap hwreg.1.1 hwreg.1.1 hin hin
+    · exact absurd (congrArg Prod.snd he) (by decide)
+    · exact List.mem_singleton.mpr rfl
+    · exact absurd (congrArg Prod.snd he) (by decide)
 
 /-- **Across `replicate`**, called from the frame's base at `c820` with no gathered pass run, RDI the window's
 words, RSI their count, RCX the message's, RDX `0`: the phase-memory part gives `replicate`'s precondition for the
@@ -441,10 +468,10 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
       ∀ g' d', (∀ n < 20, g' n = g n) →
         ReplicateFnPost c.rt (c.S - fsz) σ c.T c.pool c.wp c.cell ⟨c.sc.tbs, c.sc.off, lines⟩ c.a.numNtts
           c.a.firstRow held msgRows [] d d' →
-        Kept d.dmem d'.dmem ∧ (∀ a, d'.dmem.get? a ≠ d.dmem.get? a → c.Out a ∨ Unm c.m0 a) ∧ c.pm 841 g' d' := by
+        (∀ a, ¬ c.Out a → (d.dmem.get? a).isSome → (d'.dmem.get? a).isSome) ∧ (∀ a, d'.dmem.get? a ≠ d.dmem.get? a → c.Out a ∨ Unm c.m0 a) ∧ c.pm 841 g' d' := by
   obtain ⟨h, h17, h8, hP2⟩ := hP
   have hP2' : c.PhN 2 d := hP2
-  obtain ⟨⟨pool, f, z, hT, σc, lines, hD, hH, hit, hw, hro⟩, hmsg⟩ := hP2'
+  obtain ⟨⟨pool, f, z, hT, σc, lines, hD, hH, hit, hw, hro, hho⟩, hmsg⟩ := hP2'
   rw [h17] at hr
   refine ⟨σc, lines, c.a.windowRows, 2 ^ (c.a.N - c.a.start),
     c.replPre h hno hD hro hit hr hdi hsi hcx hdx hdf, fun g' d' hg hpost ↦ ?_⟩
@@ -460,8 +487,14 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
   obtain ⟨σ2, lines2, hD2, hH2⟩ := hD.replicate h hH hpost (by unfold NoWrap at hnw; omega)
     (fun q hq ↦ .inr (.inl (by rwa [hdi] at hq))) fun q hq ↦ h.below_frame' hr hq
   simp only [ReplicateFnPost, hdi, hdx, ↓reduceIte] at hpost
-  obtain ⟨σ', lines', hpa, -⟩ := hpost
-  have hk : Kept d.dmem d'.dmem := hpa.2.1.2
+  obtain ⟨σ', lines', hpa, -, hh⟩ := hpost
+  have hk : ∀ a, ¬ c.Out a → (d.dmem.get? a).isSome → (d'.dmem.get? a).isSome := fun a ho ha ↦
+    hpa.2.1.2 a (fun hrt ↦ by
+      obtain ⟨hown, hscr, hmap⟩ := h.regs_safe (Classical.not_not.mp ho)
+      rcases hD.rtMem hrt with h1 | h1 | ⟨i, hi, h1⟩
+      · exact hown h1
+      · exact not_isNone_of_isSome hmap h1
+      · exact hscr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩) ha
   -- the memory `replicate` states: the window written, the rest `d`'s
   have he : ∀ q, ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
       (writeWin d.dmem c.a.w c.a.numNtts c.a.firstRow c.a.windowRows
@@ -500,7 +533,8 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
         omega
       · exact h.out_of_rt (.inl (hD.rtMem (.inl h1)))
       · exact h.out_of_rt (.inl (hD.rtMem (.inr (.inl h1))))
-      · exact .inl (h.pool_out (hD.choose_spec.1.2.2.2.1 a h1))
+      · exact .inl (h.pool_out (hD.choose_spec.1.poolLate (h1.imp_right fun ⟨h2, h⟩ ↦
+          ⟨h2, lateMem_threads hD.choose_spec.1.2.2.2.2.2.2.2 h⟩)))
       · exact h.out_of_rt (.inr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h1⟩)
       · exact h.out_of_rt (.inl (hD.rtMem (.inr (.inr ⟨i, hi, h1⟩))))
       · exact h.out_of_rt (.inl (hD.rtMem (.inl h1)))
@@ -508,7 +542,7 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
     · exact absurd (same a hwa hm) ha
   · -- the part at `c841`: the window holds the model's `replicate`
     show c.PhN 3 d'
-    refine ⟨⟨pool, f, z, hT, σ2, lines2, hD2, hH2, ?_, ?_, ?_⟩, ?_⟩
+    refine ⟨⟨pool, f, z, hT, σ2, lines2, hD2, hH2, ?_, ?_, ?_, hho.trans hh⟩, ?_⟩
     · have hI := h.it_rt
       refine hit.of_agree fun i hi ↦ ?_
       obtain rfl : i = 0 := by omega

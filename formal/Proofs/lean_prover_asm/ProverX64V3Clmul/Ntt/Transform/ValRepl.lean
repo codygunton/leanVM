@@ -33,7 +33,7 @@ theorem Call.DoneAt.replicate (h : Pre cc)
     (hwin : ∀ q, InRange (reg m .rdi) (8 * (held * numNtts)) q → cc.Wr q)
     (hStk : ∀ q, scratch m S' q → scratch cc.m0 cc.S q) :
     ∃ σ' lines', cc.DoneAt bs σ' lines' m' ∧ cc.HeapAt σ' lines' m' := by
-  obtain ⟨σ', lines', hP, hNL⟩ := hP
+  obtain ⟨σ', lines', hP, hNL, -⟩ := hP
   refine ⟨σ', lines', hd.dispatchPost h hJH hP hP.2.1.2 (fun q hq ↦ ?_) (fun _ h ↦ h.elim) hStk hNL⟩
   unfold writeWin
   rw [get?_writeBytes _ _ _ _ _ hnw]

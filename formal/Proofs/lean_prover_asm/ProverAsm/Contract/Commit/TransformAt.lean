@@ -170,7 +170,7 @@ line, has no stated contents. -/
 def DispatchPostHeapAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (H : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) (d : DataMem)
     (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ Saved m m' ∧ m'.df = false ∧
+  DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ SavedOff (RtMem σ T sc.lines m.dmem) m m' ∧ m'.df = false ∧
     SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧
       ¬ (NewLive σ σ' T sc.lines lines' p ∧ HeapAt H m'.dmem p)) ∨ W p)
 
@@ -203,7 +203,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.TransformPost.toAt [Kraken.Labels]
     (h : TransformPost rt S σ T pool wp cell sc a j H m m') :
     TransformPostAt rt S σ T pool wp cell sc a j H m m' := by
   obtain ⟨σ', lines', deferred, deep, maxG, bs, d, h1, h2, ⟨h3, h4, h5, h6⟩, h7⟩ := h
-  exact ⟨σ', lines', deferred, deep, maxG, bs, d, h1, h2, ⟨h3, h4, h5, fun p hp ↦ h6 p fun hx ↦ hp
+  exact ⟨σ', lines', deferred, deep, maxG, bs, d, h1, h2, ⟨h3, ⟨h4.1, fun q _ hq ↦ h4.2 q hq⟩, h5, fun p hp ↦ h6 p fun hx ↦ hp
     (hx.imp_left fun hx ↦ ⟨hx.1, fun hn ↦ hx.2 hn.1⟩)⟩, h7⟩
 
 section

@@ -224,7 +224,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hSr : Sr ≤ c.S - fsz) :
     c.From k PM c842 (fun s ↦ c.Lands k PM c926 s ∨ c.Lands k PM c1022 s ∨ c.Lands k PM c1160 s) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 842) c842 (fact c PM 842) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 842) c842 (fact c PM 842) g st at hA
   have hb := hA.p.1.2
   have hB := hb.b0
   have hn0 := hp.num_pos
@@ -246,7 +246,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     have := this p hp
     omega
   obtain ⟨f70, f71, f72, f73, f74, f75, f76, f77⟩ := c842_free
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 842) c842 (fact c PM 842) g1 st :=
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 842) c842 (fact c PM 842) g1 st :=
     Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM
       (Call.upd hPM hA (by decide) (hr 70 (by decide)) f70) (by decide) (hr 71 (by decide)) f71) (by decide)
       (hr 72 (by decide)) f72) (by decide) (hr 73 (by decide)) f73) (by decide) (hr 74 (by decide)) f74)
@@ -423,7 +423,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
         · simp only [hf, ↓reduceIte]
           show g1 9 = _
           rw [eg 9 (by decide)]
-          exact (hA.fixed.regs .r9).trans hp.sink.1
+          exact ((Call.fx hA).regs .r9).trans hp.sink.1
         · simp only [hf, ↓reduceIte, Bool.false_eq_true]
       · rw [gj 158 (by decide)]
         exact hvt

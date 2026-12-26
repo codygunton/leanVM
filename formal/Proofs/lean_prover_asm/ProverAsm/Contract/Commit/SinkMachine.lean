@@ -20,7 +20,7 @@ publication ends another. Three things make this fit a model that knows nothing 
 
 The other differences from `SinkCodeStepsIn`: the realization is for the run's start (`σc`, `dc`); a segment ends as
 `SegEnd` says; memory is said to stay mapped only once the block was handed out (`Hand.Al`: before, the runtime may unmap
-its own); a call's stack is off the job's `Fresh`; no call writes a byte of the `Once` word at `wd` but by its synchronization, and none reads it plainly before
+its own); no call writes a byte of the `Once` word at `wd` but by its synchronization, and none reads it plainly before
 it is complete (`Hand.Dn`); no set holds the GOT slot of `__tls_get_addr`; a call's sets may depend on the block in the
 claim's own hand, `θ.ext c.worker` (only the claim that allocated writes the box).
 -/
@@ -161,6 +161,17 @@ def OtherSinkSeg {Loc : Type} (T n : Nat) (segs : Claim → Nat → List (List (
 def stepPs (ps : Claim → Nat → Nat → Prop) (c : Claim) (i b len : Nat) : Claim → Nat → Nat → Prop :=
   fun c' i' b' ↦ if c' = c then i' = i ∧ b' = b + 1 ∧ b + 1 < len else ps c' i' b'
 
+/-- **Another claim's segment, with its place**: the claim `c'` that moved was between two calls or at the end of one (`ps` has
+no place for it) and at most entered a call, or it was at boundary `b` of block `i`'s call and ran that segment. The places of
+the other claims are as before. -/
+def OtherSinkMove {Loc : Type} (T n : Nat) (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
+    (c : Claim) (s s' : DataMem × (Claim → Loc)) (ps ps' : Claim → Nat → Nat → Prop) : Prop :=
+  ∃ c', ClaimOf T n c' ∧ Concurrent c c' ∧ (∀ c'', c'' ≠ c' → ∀ i b, ps' c'' i b ↔ ps c'' i b) ∧
+    ((s' = s ∧ (∀ i b, ¬ ps c' i b) ∧ ∀ i b, ps' c' i b → b = 0) ∨
+      ∃ i b, c'.start ≤ i ∧ i < c'.stop ∧ b < (segs c' i).length ∧ (∀ i' b', ps c' i' b' ↔ i' = i ∧ b' = b) ∧
+        s' = runSteps (((segs c' i).getD b []).map (liftStep c')) s ∧
+        ∀ i' b', ps' c' i' b' ↔ i' = i ∧ b' = b + 1 ∧ b + 1 < (segs c' i).length)
+
 /-- **The sink's code realizes its claims' steps on the pool's machine**, for a run that starts with the runtime at `σc`
 and memory `dc` (see the module doc). -/
 structure SinkCodeStepsAt (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
@@ -186,7 +197,6 @@ structure SinkCodeStepsAt (exe : Executable) (rt : Runtime) (S : Nat) (sink : Si
   flat : ∀ c i, (segs c i).flatten = bsteps c i
   start : ∀ c i θ m0 s ps, ClaimOf T n c → c.start ≤ i → i < c.stop → θ.ext c.worker = [] →
     CallAtM rt S sink j J (handHeap H θ) (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) m0 θ.rt m0.dmem →
-    (∀ q, scratchRet m0 S q → ¬ j.Fresh q) →
     Rep m0.dmem θ s ps → Bl c i (s.2 c) → j.Inv s.1 → j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 →
     ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
     At c i m0 0 θ none ⟨m0, sink.entry⟩ s
@@ -200,13 +210,14 @@ structure SinkCodeStepsAt (exe : Executable) (rt : Runtime) (S : Nat) (sink : Si
       (∀ c' i' b', ps c' i' b' → 0 < b' → c' = c ∨ Concurrent c c' ∧ ∃ m0' on' st', At c' i' m0' b' θ on' st' s ∧
         ∀ o, on' = some o → held (reg o.m .rdi)) →
       Eventually (RunStepIn exe rt (Rd c i m0 b (θ.ext c.worker) s) (Wr c i m0 b (θ.ext c.worker) s))
-        (fun st₁ ↦ AtStop st₁ ∨ SegEnd exe rt tb on (Rd c i m0 b (θ.ext c.worker) s) (Wr c i m0 b (θ.ext c.worker) s) oR oW held Sh st₁
+        (fun st₁ ↦ AtStop st₁ ∨ SegEnd exe (rt.at θ.rt) tb on (Rd c i m0 b (θ.ext c.worker) s) (Wr c i m0 b (θ.ext c.worker) s) oR oW held Sh st₁
           fun fr on' st' ↦ (∀ q, ¬ fr q) ∧ ∃ θ', At c i m0 (b + 1) θ' on' st' s' ∧
             Rep st'.data.dmem θ' s' (stepPs ps c i b (segs c i).length) ∧
             RtLinkAt rt S J H m0 c.worker θ θ' st.data.dmem st'.data.dmem ∧
             (θ.Al σc dc wd → ∀ q, θ.Kd q → st'.data.dmem.get? q = st.data.dmem.get? q)) st
   stable : ∀ c i m0 b θ θ' on st s s' ps ps' M', b < (segs c i).length → At c i m0 b θ on st s →
-    OtherSinkSeg T n segs c s s' → Rep st.data.dmem θ s ps → Rep M' θ' s' ps' → HandMove c.worker θ θ' →
+    OtherSinkSeg T n segs c s s' → (∀ i' b', ps c i' b' ↔ i' = i ∧ b' = b) → OtherSinkMove T n segs c s s' ps ps' →
+    Rep st.data.dmem θ s ps → Rep M' θ' s' ps' → HandMove c.worker θ θ' →
     (θ.Al σc dc wd → Kept st.data.dmem M') →
     (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q →
       M'.get? q = st.data.dmem.get? q) →
@@ -230,7 +241,7 @@ structure SinkCodeStepsAt (exe : Executable) (rt : Runtime) (S : Nat) (sink : Si
     ¬ Rd c i m0 b (θ.ext c.worker) s q ∧ ¬ Wr c i m0 b (θ.ext c.worker) s q
   once : ∀ c i m0 b θ on st s q, At c i m0 b θ on st s → InRange wd 4 q →
     ¬ Wr c i m0 b (θ.ext c.worker) s q ∧ (¬ θ.Dn σc dc wd → ¬ Rd c i m0 b (θ.ext c.worker) s q)
-  wdIn : ∀ q, InRange wd 4 q → J q
+  wdIn : ∀ q, InRange wd 4 q → Wj q
   placed : ∀ c, ∀ f ∈ steps c, ∀ s : DataMem × Loc,
     SameOutside s.1 (f s).1 (fun p ↦ J p ∨ HeapAt H (f s).1 p) ∧ (∀ p, HeapAt H s.1 p → HeapAt H (f s).1 p) ∧
       ∀ p, HeapAt H (f s).1 p → HeapAt H s.1 p ∨ (Place p ∧ ∀ p', ¬ HeapAt H s.1 p')

@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Ntt.Transform.ValLinMap
 /-!
 # A gathered pass's dispatch: its head and its end
 
-The facts that `Call.ga_hin` (`ValGaHinDrain`) takes: what `ga_seg` takes at a gathered pass's head (`c602`), the kit's facts there (`KitIn`), from the
+`Call.ga_hin`: what `ga_seg` takes at a gathered pass's head (`c602`), the kit's facts there (`KitIn`), from the
 fact at `c602`, the pass's closure's contract (`GatheredRunSpec`), the pool's for race-free jobs
 (`DrainSpecRaceFree`), the futex wake's (`FutexWakeSpec`) and the stacks they need within `transform`'s.
 `Call.ga_hout`: from the dispatch's end (`KitDone`) and the fact at `c602`, the fact at `c457` (`Call.ga_out`).
@@ -156,20 +156,6 @@ abbrev gaVal (g : Nat → BitVec 64) : RtState → (Nat → BitVec 64 × Nat) �
   JobVal c.T (c.gaN' g) (gaEff (c.gaGp g) ((c.gaSrc g).model c.a.msg.toArray) (gaBatch (c.gaSrc g)) c.a.w)
     (CellSame (c.sc.tbs 0) c.sc.off) c.gaBf (fun _ ↦ False) c.sc.tbs c.sc.off (fun _ ↦ []) True
 
-/-- **`drain`'s precondition beyond `DrainPre`** at a gathered pass's site, with `Sd` bytes of stack for the claims:
-the pool's race-free contract's on the job, for `TransformPre`'s table and a stream byte that streams only over
-64-byte aligned words, in rows of whole cache lines. -/
-def gaPreD (Sd : Nat) (g : Nat → BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  ∃ stream ev tb, c.TabOk ev tb ∧ (stream = true → 64 ∣ c.a.w.toNat ∧ 8 ∣ c.a.numNtts) ∧
-    DrainIn c.rt Sd c.T c.sc.tbs c.sc.off (gaK.job (c.kctx 0) (c.gaN' g)) (c.gaInv g stream ev tb)
-      (InRegions (c.gaRs g ev tb)) (fun _ _ ↦ True) (fun _ ↦ []) c.gaBf σ lines m
-
-/-- **The trampoline's precondition beyond its registers and stack** at a gathered pass's site, as `gaPreD`. -/
-def gaPreI (Sd : Nat) (g : Nat → BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
-  ∃ stream ev tb, c.TabOk ev tb ∧ (stream = true → 64 ∣ c.a.w.toNat ∧ 8 ∣ c.a.numNtts) ∧
-    TrampIn c.rt Sd c.T c.sc.tbs c.sc.off (gaK.job (c.kctx 0) (c.gaN' g)) c.cell (c.gaInv g stream ev tb)
-      (InRegions (c.gaRs g ev tb)) (fun _ _ ↦ True) (fun _ ↦ []) c.gaBf σ lines m
-
 /-- **The caller's facts at a gathered pass's head**: `transform`'s precondition, the kit's stack within
 `transform`'s frame and stack, between two dispatches with the window holding the passes before the pass's
 layer, the read-only bytes the dispatches read as at the entry and the message and the tables in memory. -/
@@ -234,147 +220,12 @@ theorem Call.TabAt.parts (h : Pre c) {d : DataMem} (ht : c.TabAt d) (hk : Kept c
       exact w32 i hi,
     wnw, wal, fun i hi ↦ hk _ (wm i hi)⟩
 
-/-- **The pass's frame words at the head**, `c602`'s: the job's environment, the pass's words and its stream byte,
-the window's words' address, read by the job's invariant; the pass's `193` bytes are data memory, as all the frame's. -/
-theorem Call.ga_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 602) c602 (fact c c.pm 602) g st) (h17 : g 17 = c.tpB)
-    (ha : c.GaAt g) {stream : Bool} (hs : (g 131).toNat % 256 = if stream then 1 else 0)
-    (hws : ∀ w ∈ gpassWords (c.gaGp g) (c.gaSrc g) stream, (g (106 + w.1 / 8)).toNat = w.2)
-    {d : DataMem} (hw : WindowAt d c.a.win c.a.w (c.a.windowRows * c.a.numNtts) c.a.numNtts c.a.firstRow)
-    (hag : ∀ q, InRange c.tpB 632 q → d.get? q = st.data.dmem.get? q) :
-    GEnvAt d c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi) (c.tpB + BitVec.ofNat 64 88) c.a.w
-      (c.gaGp g) (c.gaSrc g) stream := by
-  obtain ⟨-, -, -, -, -, w100, w102, w103, w104, w105, -⟩ := ha
-  have h : Pre c := hA.p.2.1
-  -- a frame word of `c602` at region `0`'s `o`
-  have hword : ∀ {o j : Nat}, (⟨0, o, 8, .var j⟩ : Write) ∈ c602.words → o + 8 ≤ 632 →
-      WordAt d (c.tpB + BitVec.ofNat 64 o) 8 (g j).toNat := fun hw ho ↦
-    ProverX64V3Clmul.Trace.wordAt_of_bytesAt fun i hi ↦ by
-      simp only [List.length_map, List.length_range] at hi
-      rw [List.getElem_map, List.getElem_range, add_add_ofNat, hag _ (ProverAsm.Commit.X64.inRange_add _ (by omega)),
-        ← h17]
-      exact hA.m.known _ hw i hi
-  have usz : ∀ {o j : Nat} {v : BitVec 64}, (⟨0, o, 8, .var j⟩ : Write) ∈ c602.words → o + 8 ≤ 632 → g j = v →
-      UsizeAt d (c.tpB + BitVec.ofNat 64 o) v.toNat := fun {o j v} hw ho he ↦
-    ProverAsm.Bus.X64.usizeAt_of_wordAt (he ▸ hword hw ho) v.isLt
-  have eE : c.gaEnv = c.tpB + BitVec.ofNat 64 216 := kbase_off (fun _ ↦ c.tpB) 216
-  have eo : ∀ o, off (c.tpB + BitVec.ofNat 64 216) o = c.tpB + BitVec.ofNat 64 (216 + o) := fun o ↦ add_add_ofNat _ _ _
-  rw [eE]
-  refine ⟨usz (o := 216) (j := 102) (by decide) (by decide) (by rw [w102, h17]),
-    eo 8 ▸ usz (o := 224) (j := 103) (by decide) (by decide) w103,
-    eo 16 ▸ usz (o := 232) (j := 104) (by decide) (by decide) w104,
-    eo 24 ▸ usz (o := 240) (j := 105) (by decide) (by decide) (by rw [w105, h17]),
-    usz (o := 88) (j := 100) (by decide) (by decide) w100, fun x hx ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_, hw⟩
-  · -- the pass's words, at region `0`'s `328` on
-    have h8 : x.1 % 8 = 0 := by
-      have e : ∀ o ∈ (gpassWords (c.gaGp g) (c.gaSrc g) stream).map Prod.fst, o % 8 = 0 := by
-        cases c.gaSrc g <;> simp [gpassWords]
-      exact e _ (List.mem_map.mpr ⟨x, hx, rfl⟩)
-    have hlt := gpassWords_off _ _ _ x hx
-    have hmem : ∀ k < 24, (⟨0, 328 + 8 * k, 8, .var (106 + k)⟩ : Write) ∈ c602.words := by decide
-    have hu := usz (o := 328 + 8 * (x.1 / 8)) (j := 106 + x.1 / 8) (v := BitVec.ofNat 64 x.2)
-      (hmem _ (by omega)) (by omega) (by
-        apply BitVec.eq_of_toNat_eq
-        rw [hws x hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
-        rw [← hws x hx]; exact (g _).isLt)
-    have e : c.tpB + BitVec.ofNat 64 (328 + 8 * (x.1 / 8)) = off (c.tpB + BitVec.ofNat 64 328) x.1 := by
-      rw [show 8 * (x.1 / 8) = x.1 by omega]; exact (add_add_ofNat _ _ _).symm
-    rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [← hws x hx]; exact (g _).isLt)] at hu
-    exact hu
-  · -- the stream byte, at region `0`'s `520`
-    simp only [List.length_singleton] at hi
-    obtain rfl : i = 0 := by omega
-    have hk := hA.m.known (⟨0, 520, 1, .var 131⟩ : Write) (by decide) 0 (by decide)
-    rw [show off (c.tpB + BitVec.ofNat 64 328) 192 + BitVec.ofNat 64 0 = c.tpB + BitVec.ofNat 64 (520 + 0) by
-      simp only [off]; rw [BitVec.add_zero, BitVec.add_assoc, ← BitVec.ofNat_add]]
-    rw [hag _ (ProverAsm.Commit.X64.inRange_add _ (by decide)), ← h17]
-    refine hk.trans ?_
-    simp only [List.getElem_singleton]
-    congr 1
-    show UInt8.ofNat ((g 131).toNat / 2 ^ (8 * 0)) = _
-    rw [show 8 * 0 = 0 from rfl, Nat.pow_zero, Nat.div_one, ← UInt8.ofNat_mod_size,
-      show (2 : Nat) ^ 8 = 256 from rfl, hs]
-    cases stream <;> rfl
-  · -- the pass's bytes, in the frame
-    have hin : InRange (c.tpB + BitVec.ofNat 64 328) 193 (c.tpB + BitVec.ofNat 64 328 + BitVec.ofNat 64 i) :=
-      ProverAsm.Commit.X64.inRange_add _ hi
-    rw [add_add_ofNat, hag _ (ProverAsm.Commit.X64.inRange_add _ (by omega)), ← add_add_ofNat]
-    exact hA.kept _ (h.entry_frame_mapped (h.frame_sr (by decide) hin))
-
 end
 
 /-! ## The head -/
 
 section
 variable [Host] {c : Call}
-
-/-- **What the closure needs of a pass's arguments** (`GRunOk`), for `TransformPre`'s table and a stream byte over
-rows of whole cache lines, the invariant's regions off the window's words. -/
-theorem Pre.ga_run (h : Pre c) (hG : c.GaOk) {L n : Nat} {ev tb : BitVec 64}
-    (hok : c.TabOk ev tb) {stream : Bool} (h8 : stream = true → 8 ∣ c.a.numNtts)
-    (hap : ∀ p, InRegions (gaInvR (c.gpOf L n) (c.gsrc L) c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi)
-      (c.tpB + BitVec.ofNat 64 88) ev tb) p → ¬ InRange c.a.w (gaN (c.gpOf L n)) p) :
-    GRunOk (c.gpOf L n) (c.gsrc L) stream (winRegion c.a.w (c.gpOf L n).numNtts (c.gpOf L n).held)
-      (gaInvR (c.gpOf L n) (c.gsrc L) c.gaEnv (c.tpB + BitVec.ofNat 64 328) c.a.win (reg c.m0 .rsi)
-        (c.tpB + BitVec.ofNat 64 88) ev tb) := by
-  obtain ⟨-, -, -, -, -, -, -, -, hTab, -, ev', tb', -, -, -, -, h1N, hsN, hN63, hwr, -, hdom, -, -, -, -, -, -,
-    hlen, hnl0, hnlN, -, -, -, -, -, -, hR, -⟩ := h.pre
-  -- a region of `TransformPre`'s does not wrap around
-  have hreg : ∀ r ∈ (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev' tb' ++
-      tableRegions transformTables ++ trInl c.sc), NoWrap r.1 r.2 := fun r hr ↦ (hR.entry (mem_rw_tables hr)).1.1
-  -- nor does a region of the frame's
-  have hfrm : ∀ {o n : Nat}, o + n ≤ 632 → NoWrap (c.tpB + BitVec.ofNat 64 o) n := fun {o n} hon ↦ by
-    obtain ⟨-, -, hRt, -⟩ := h.pre
-    have hS0 := hRt.1.1
-    have hS1 := hRt.1.2.1
-    have hst := h.stack
-    have hf : fsz = 624 := rfl
-    have e1 : c.tpB.toNat = (rspOf c.m0).toNat - 624 :=
-      ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [hf] at hst; omega)
-    rw [hf] at hst
-    unfold NoWrap
-    have := (c.tpB + BitVec.ofNat 64 o).isLt
-    rcases Nat.lt_or_ge (c.tpB.toNat + o) (2 ^ 64) with hlt | hge
-    · rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ hlt]
-      omega
-    · obtain rfl : n = 0 := by omega
-      omega
-  refine ⟨⟨Nat.le_trans h1N hsN, hN63⟩, hdom, ?_, h8, ?_, ?_, hap, fun t ht ↦ (hTab t (List.mem_append_left _ ht)).1.2⟩
-  · show 0 < c.a.windowRows
-    rcases hwr with hw | ⟨hw, -⟩ <;> rw [hw] <;> exact Nat.two_pow_pos _
-  · show match c.gsrc L with
-      | .lanes msg len nLanes => msg ≠ 0 ∧ 0 < nLanes ∧ nLanes ≤ c.a.numNtts ∧ nLanes * 2 ^ (c.a.N - L) ≤ len
-      | _ => True
-    unfold Call.gsrc
-    split_ifs with hL hr
-    · exact ⟨hG.msgNz, hnl0, hnlN, by rw [hL, hlen]⟩
-    · trivial
-    · trivial
-  · intro r hr
-    rcases List.mem_cons.mp hr with rfl | hr
-    · exact h.win_noWrap
-    simp only [gaInvR, tlsIndexRegions, List.map_cons, List.map_nil, List.mem_append, List.mem_cons, List.not_mem_nil,
-      or_false] at hr
-    rcases hr with ((((rfl | rfl | rfl | rfl) | hr) | hr) | rfl) | hr
-    · rw [show c.gaEnv = c.tpB + BitVec.ofNat 64 216 from kbase_off (fun _ ↦ c.tpB) 216]
-      exact hfrm (o := 216) (n := 32) (by decide)
-    · exact hfrm (o := 328) (n := 193) (by decide)
-    · exact hok.nw _ List.mem_cons_self
-    · exact hfrm (o := 88) (n := 8) (by decide)
-    · exact hok.nw r (List.mem_cons_of_mem _ (List.mem_append_left _ hr))
-    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-      rcases List.mem_append.mp ht with ht | ht
-      · exact hok.nw _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))
-      · obtain rfl := List.mem_singleton.mp ht
-        exact hG.nw
-    · exact hreg _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ (by
-        simp [tlsIndexRegions]))))
-    · revert hr
-      unfold Call.gsrc gaMsgR
-      split_ifs <;> simp only [List.mem_singleton, List.not_mem_nil, IsEmpty.forall_iff]
-      rintro rfl
-      exact hreg _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (by
-        simp [TransformArgs.regions]))))
 
 end
 
@@ -399,27 +250,6 @@ end
 
 section
 variable [Host] {c : Call}
-
-/-- **A gathered pass's segment's end**: from the kit's end (`KitDone`) and the fact at `c602`, the fact at
-`c457`: the window holding the passes before the pass's end. -/
-theorem Call.ga_hout {k : Nat} {PreD : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (g : Nat → BitVec 64) (st : MachineState) (d : MachineData)
-    (h602 : At2 k c.m0 fsz c.Out (c.heap 602) c602 (fact c c.pm 602) g st)
-    (hK : KitDone gaK k c.Out c.gaBf (c.gaVal g) (PreD g) g (g 8) c.rt c.tpX
-      (fun kc σ l d1 ↦ c.GaHd g kc σ l d1 ∧ d1 = st.data) d) : fact c c.pm 457 g d := by
-  obtain ⟨⟨-, hb⟩, -, h17, h8, -⟩ := h602.p
-  obtain ⟨-, -, hm, -⟩ := hb.seg.2.1 rfl
-  obtain ⟨kc, σc, lines, n, Sd, Sw, d0, σ', lines', hK, ⟨⟨h, hS, hd, hJH, ⟨pool, f, z, hT, hw⟩, hro, hmsg⟩, rfl⟩,
-    hA⟩ := hK
-  have hkc : c.KitCtx kc := kitCtx_of rfl hK.rtEq hK.xEq
-  have hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64 := by rw [hK.base, kbase, h17]
-  have hStk := c.kitStkK h rfl (by decide) hK.inv hkc hd hbase hS
-  obtain ⟨hmid, hmsg'⟩ := Call.ga_out h hm (pool := pool) rfl (Call.ga_staged hm) hkc hd hJH hw hmsg hro hK.inv hA
-    trivial hStk
-  refine ⟨⟨by decide, hb.ga_hop hA.df⟩, h, h17, h8, ?_⟩
-  show c.memAt 457 g d
-  simp only [Call.memAt, show ¬ ((457 : Nat) = 461 ∨ (457 : Nat) = 602) by decide, ↓reduceIte]
-  exact ⟨⟨pool, f, z, hT, hmid⟩, hmsg'⟩
 
 end
 

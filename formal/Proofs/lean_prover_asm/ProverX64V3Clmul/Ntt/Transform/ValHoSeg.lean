@@ -56,20 +56,21 @@ the head (`hin`) and at the end (`hout`), site facts `Val` that the inline path'
 sink's `call` slot off `J` (`hslot`, rev 3's (4)) and rev 4's slot facts (`hs4`), named hypotheses. -/
 theorem Call.seg_ho {k : Nat} (hk : Placed code k) (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat} (hc : c.Of rt S Ss cell tb off) (hS : fsz + 8 ≤ c.S)
+    (hsT : SinkSpec c.rt c.Ss c.a.sink c.j c.J c.H)
     (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData →
       Prop}
     {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hin : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
+    (hin : ∀ g st, At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       KitInP hoK k c.Out (c.hoBfD st.data) Val PreD g (g 8) c.rt c.tpX c.HoHd st.data)
-    (hout : ∀ g st d, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
+    (hout : ∀ g st d, At2 k c.mR fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       KitDone hoK k c.Out (c.hoBfD st.data) Val PreD g (g 8) c.rt c.tpX
         (fun kc σ l d1 ↦ c.HoHd kc σ l d1 ∧ d1 = st.data) d → fact c c.pm 1417 g d)
     (hV : ∀ σ lines σ' lines' m m', HandOver.hoVal c.hoArgs (c.hoArgs.held / 2 ^ c.hoArgs.lr)
       (fun q ↦ InRange (c.kctx 0).base 16 q ∨ InRange (c.kctx 0).lo ((c.kctx 0).S - 8) q) σ lines σ' lines' m m' →
       Val σ lines σ' lines' m m') :
-    SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
-  refine ho_seg (Bf := c.hoBfD) hk hin hout (fun _ _ h ↦ ?_) (fun _ h ↦ h) ?_
+    SegSpec k c.mR c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
+  refine ho_seg (Bf := c.hoBfD) hk hin hout (fun _ _ h ↦ ?_) (fun _ h ↦ Call.mR_unm h) (fun _ h ↦ h) ?_
   · unfold Call.heap at h ⊢
     rw [ite_eq_right (by decide)] at h
     rw [ite_eq_right (by decide)]
@@ -80,7 +81,7 @@ theorem Call.seg_ho {k : Nat} (hk : Placed code k) (h : Pre c) {rt : Runtime} {S
     have hho : c.HoAt g := hb.seg.2.2.2.1 rfl
     have hn : n = c.hoArgs.held / 2 ^ c.hoArgs.lr := c.ho_tasks hA hho hK.cnt hK.nLt
     subst hn
-    refine ⟨c.hoArgs, c.ho_jobAt h hc hS hA h17 hho hK hd hJH hslot hs4 hrest hready fun q hq ↦ ?_, hV σc lines⟩
+    refine ⟨c.hoArgs, c.ho_jobAt h hc hS hsT hA h17 hho hK hd hJH hslot hs4 hrest hready fun q hq ↦ ?_, hV σc lines⟩
     show c.hoBf (c.hoRt st.data).1 (c.hoRt st.data).2 st.data q
     rcases hq with hq | hq
     · exact .inl hq

@@ -40,7 +40,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
     {Sr : Nat} (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr")
     (hSr : Sr ≤ c.S - fsz) (hR : PMRepl c PM)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec c.rt (c.S - fsz) c.cell (c.sc.tbs 0) c.sc.off)
-    (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) :
+    (hseg : Segments k c.mR c.Out c.heap (fact c PM) AtStop) :
     Eventually (step1 Host.exe) c.Fin ⟨c.m0, Host.addrOf k⟩ := by
   have f1417 : ∀ s, c.Lands k PM c1417 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     (Call.s1417 hk hp hX hA).mono fun _ h ↦ .inl h
@@ -120,7 +120,7 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
     {off : Nat} {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell tb off)
     {E : ProverAsm.Contract.Commit.TransformEntryPred}
-    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop) :
+    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Meets E → Segments k c.mR c.Out c.heap (fact c c.pm) AtStop) :
     ProverAsm.Contract.Commit.TransformSpecAt E rt S Ss cell tb off := by
   intro σ T pool wp sc a j J H htb hoff hsink hsteps hcomp hwF hfits m ⟨hpre, hE⟩
   let c : Call := ⟨rt, Host.exe, S, Ss, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩

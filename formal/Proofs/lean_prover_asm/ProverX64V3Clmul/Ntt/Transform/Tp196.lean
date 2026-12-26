@@ -149,7 +149,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hSr : Sr ≤ c.S - fsz) :
     c.From k PM c196 (c.Lands k PM c291) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 196) c196 (fact c PM 196) g st at hA
   have hb := hA.p.1.2
   have hB := hb.b0
   have hrl : c.plan.readsLanes = false := hb.rl (by decide) (by decide)
@@ -188,7 +188,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     have := this p hp
     omega
   obtain ⟨f56, f57, f58, f59, f60, f61⟩ := c196_free
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g1 st :=
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 196) c196 (fact c PM 196) g1 st :=
     Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM hA (by decide)
       (hr 56 (by decide)) f56) (by decide) (hr 57 (by decide)) f57) (by decide) (hr 58 (by decide)) f58)
       (by decide) (hr 59 (by decide)) f59) (by decide) (hr 60 (by decide)) f60) (by decide) (hr 61 (by decide)) f61

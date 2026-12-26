@@ -29,7 +29,7 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hSr : Sr ≤ c.S - fsz) :
     c.From k PM c430 (fun s ↦ c.Lands k PM c439 s ∨ c.Lands k PM c820 s) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 430) c430 (fact c PM 430) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 430) c430 (fact c PM 430) g st at hA
   have hb := hA.p.1.2
   have h25 := hb.g25 (by decide)
   have h26 := hb.g26 (by decide)

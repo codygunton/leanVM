@@ -585,11 +585,11 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 /-- **The source's words from `8`, as at the entry** (`Call.SrcAt`): loaded from region `3`. -/
 theorem Call.SrcAt.load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hs : c.SrcAt st.data)
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A) {o v : Nat} (ho8 : 8 ≤ o) (ho : o + 8 ≤ 32)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A) {o v : Nat} (ho8 : 8 ≤ o) (ho : o + 8 ≤ 32)
     (hw : UsizeAt c.m0.dmem (off c.a.src o) v) :
     (A.envAt k g st.data).load 3 o 8 = BitVec.ofNat 64 v := by
   have hb3 : (A.envAt k g st.data).regions[3]? = some (reg c.m0 .r8, 32) := by
-    rw [regions_at hAp.r3, hA.fixed.regs .r8]
+    rw [regions_at hAp.r3, (Call.fx hA).regs .r8]
   obtain ⟨ev, tb, -, -, -, -, -, -, -, hr8, -⟩ := hp.args
   have hw' : UsizeAt c.m0.dmem (reg c.m0 .r8 + BitVec.ofNat 64 o) v := by
     rw [hr8]
@@ -604,7 +604,7 @@ the walks `w486` and `w491` into `c602`, the pass's layer (ghost `80`) kept. The
 theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLoop c PM) {g : Nat → BitVec 64}
     {st : MachineState} (hA : c.AtF k PM c461 g st) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ g', c.AtF k PM c602 g' s ∧ g' 80 = g 80) st := by
-  change At2 k c.m0 fsz c.Out (c.heap 461) c461 (fact c PM 461) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 461) c461 (fact c PM 461) g st at hA
   obtain ⟨ev, tb, -, hrdx, hwin, -, -, -, -, -, -, h8, h16, h24, -⟩ := hp.args
   have hn0 := hp.num_pos
   have hdom := hp.num_dom
@@ -628,7 +628,7 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
     have := this p hp
     omega
   obtain ⟨f90, f91, f92, f93⟩ := c461_free
-  have hA1 : At2 k c.m0 fsz c.Out (c.heap 461) c461 (fact c PM 461) g1 st :=
+  have hA1 : At2 k c.mR fsz c.Out (c.heap 461) c461 (fact c PM 461) g1 st :=
     Call.upd hPM (Call.upd hPM (Call.upd hPM (Call.upd hPM hA (by decide) (hr 90 (by decide)) f90) (by decide)
       (hr 91 (by decide)) f91) (by decide) (hr 92 (by decide)) f92) (by decide) (hr 93 (by decide)) f93
   let E := c461.envAt k g1 st.data
@@ -646,11 +646,11 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
     Env.base_eq (regions_at (A := c461) (g := g1) (d := st.data) (k := k) (r := 0) (j := 17) (n := fsz + 8) rfl)
   have b1 : E.base 1 = c.a.win := by
     rw [Env.base_eq (regions_at (A := c461) (g := g1) (d := st.data) (k := k) (r := 1) (j := Reg64.rdx.idx) (n := 33) rfl),
-      hA1.fixed.regs .rdx]
+      (Call.fx hA1).regs .rdx]
     exact hrdx
   have b2 : E.base 2 = reg c.m0 .rsi := by
     rw [Env.base_eq (regions_at (A := c461) (g := g1) (d := st.data) (k := k) (r := 2) (j := Reg64.rsi.idx) (n := 48) rfl)]
-    exact hA1.fixed.regs .rsi
+    exact (Call.fx hA1).regs .rsi
   -- the window's header
   have l0 : E.load 1 0 8 = c.a.w := by
     rw [Call.win_load hp hA1 hAp rfl (by decide)

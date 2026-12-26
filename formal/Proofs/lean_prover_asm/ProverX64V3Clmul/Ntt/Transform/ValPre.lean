@@ -2,18 +2,16 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValKit
 public import ProverX64V3Clmul.Runtime.DispKit.Spec
-public import ProverX64V3Clmul.Runtime.DispKit.Drain
 public import ProverAsm.Runtime.Drain
 
 /-!
-# The kit's calls' preconditions from the head's facts
+# The trampoline's precondition from the head's facts
 
-`drainIn_of_head` and `trampIn_of_head`: at `drain`'s entry (`AtDrain`) and at the trampoline's (`AtTramp`) the
-calls' preconditions beyond their registers (`DrainIn`, `TrampIn`, for a job without heap; `drainInH_of_head` for a
-job with one) hold, from the head's
-facts (`HeadInv`), for a job whose invariant and readiness read only bytes off the call's stack and the shared
-bytes, or bytes of the frame the dispatch does not write (`DispW`), all of which the publication keeps, whose bytes `J` are off the call's stack and the runtime's state, and an
-output off the call's stack and the shared bytes (the kit's `KitAt.bf`), the workers' `SCRATCH` cells off both.
+`trampIn_of_head`: at the trampoline's entry (`AtTramp`) the call's precondition beyond its registers (`TrampIn`, for a job
+without heap) holds, from the head's facts (`HeadInv`), for a job whose invariant and readiness read only bytes off the call's
+stack and the shared bytes, or bytes of the frame the dispatch does not write (`DispW`), all of which the publication keeps,
+whose bytes `J` are off the call's stack and the runtime's state, and an output off the call's stack and the shared bytes (the
+kit's `KitAt.bf`), the workers' `SCRATCH` cells off both.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -24,13 +22,14 @@ open ProverX64V3Clmul.Runtime (RtAt.of_same)
 @[expose] public section
 
 /-- The workers' scratches survive a change of memory away from their cells. -/
-theorem tlsScratch_of_sameOutside {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem tlsScratch_of_sameOutside [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' R)
     (hr : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ R q) :
     TlsScratch σ T tbs off lines d' := fun i hi ↦
   ⟨(h i hi).1.of_sameOutside hk hs fun _ hj _ ↦ hr i hi _ (inRange_of_lt _ hj),
-    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
+    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2.1, (h i hi).2.2.2.2.1,
+    fun q hq ↦ ⟨hk q ((h i hi).2.2.2.2.2.1 q hq).1, ((h i hi).2.2.2.2.2.1 q hq).2⟩, (h i hi).2.2.2.2.2.2⟩
 
 section
 variable [Kraken.Labels] {K : DispSite} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
@@ -45,6 +44,17 @@ theorem pubSet_stk_or_shared {q : BitVec 64} (hI : HeadInv K c σc lines d0)
   · exact .inl (hI.fr.frame_stk h)
   · exact .inr (.inl (.inl h))
   · exact .inl (hI.fr.out_stack h).1
+
+/-- **A byte off the call's stack and the shared bytes** keeps its value under `PubKeep`. -/
+theorem _root_.ProverX64V3Clmul.DispKit.PubKeep.keepOff (hI : HeadInv K c σc lines d0)
+    {sl : List (Nat × Nat × DVal)} {d : DataMem} (hk : PubKeep K c sl d0 d) {p : BitVec 64}
+    (hst : ¬ K.Stk c p) (hnS : ¬ c.X.Shared lines d0.dmem p) : d.get? p = d0.dmem.get? p :=
+  hk.same p fun hx ↦ by
+    rcases hx with hx | hx | hx | hx
+    · exact hnS (shared_it hx)
+    · exact hst (hI.fr.frame_stk hx)
+    · exact hnS (.inl (.inl hx))
+    · exact hst (hI.fr.out_stack hx).1
 
 /-- **The runtime and the scratches survive the publication**, the cells off the call's stack and the shared
 bytes. -/
@@ -99,64 +109,8 @@ theorem scratchRet_frame {K : DispSite} {c : DispCtx} (hf : FrameOk K c) {m : Ma
 
 section
 variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
-  {d0 : MachineData} {n Sd Si : Nat} {st : MachineState} {job : Job} {Inv : DataMem → Prop}
+  {d0 : MachineData} {n Si : Nat} {st : MachineState} {job : Job} {Inv : DataMem → Prop}
   {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop} {Bf : BitVec 64 → Prop}
-
-/-- **`drain`'s precondition beyond `DrainPre` at its entry**, from the head's facts, for a job with a heap `H`
-whose blocks are in place and off the call's stack in every memory the publication leaves (`hInv`). -/
-theorem drainInH_of_head {H : DataMem → List (BitVec 64 × Nat)} (hI : HeadInv K c σc lines d0)
-    (hA : AtDrain K k c n Sd d0 st) (hSd : Sd + drainFrame + 8 ≤ c.S)
-    (hInv : ∀ d, (∀ q, (¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) ∨ (InRange c.base K.fsz q ∧ ¬ DispW K c d0 q) →
-      d.get? q = d0.dmem.get? q) → Kept d0.dmem d → Inv d ∧ AllReady c.X.T job 0 Ready d ∧
-        JobHeap σc c.X.T c.X.tbs c.X.off lines H d ∧ ∀ b ∈ H d, ∀ p, InRange b.1 b.2 p → ¬ K.Stk c p)
-    (hJ : ∀ p, J p → (¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p) ∨
-      ∃ o, 16 ≤ o ∧ o < K.fsz ∧ p = c.base + BitVec.ofNat 64 o)
-    (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
-      ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
-    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) :
-    DrainIn c.rt Sd c.X.T c.X.tbs c.X.off job Inv J Ready H Bf σc lines st.data := by
-  have hk := hA.keep
-  have stk : ∀ q, scratchRet st.data (Sd + drainFrame) q → K.Stk c q := fun q hq ↦
-    scratchRet_stk hI.fr hA.rsp hSd hq
-  obtain ⟨hinv, hall, hjh, hHs⟩ :=
-    hInv _ (fun q hq ↦ hq.elim (fun h ↦ hk.keepOff hI h.1 h.2) fun h ↦ hk.frame q h.2 h.1) hk.kept
-  obtain ⟨hrt, htls⟩ := rt_tls_of_pubKeep hI hk hcell
-  refine ⟨hinv, hall, ⟨hjh, fun b hb p hp hs ↦ hHs b hb p hp (stk p hs)⟩, hrt, htls, fun p hp ↦ ?_,
-    fun p hp hj ↦ ?_, fun q hq hb ↦ (hBf q hb).1 (stk q ?_), fun q hq hb ↦ ?_⟩
-  · rcases hp with hp | hp
-    · rcases hJ p hp with h | ⟨o, -, ho, rfl⟩
-      · exact h.2
-      · exact offRt_of_stk hI hcell (hI.fr.frame_stack ho)
-    · exact offRt_of_stk hI hcell (stk p hp)
-  · rcases hJ p hj with h | ⟨o, h16, ho, rfl⟩
-    · exact h.1 (stk p hp)
-    · exact scratchRet_frame hI.fr hA.rsp (by omega) h16 ho hp
-  · unfold scratch at hq
-    unfold scratchRet InRange
-    unfold InRange at hq
-    omega
-  · rw [hA.rdi] at hq
-    refine (hBf q hb).2 (.inl (.inl ⟨hA.T2, hA.T2, .inl ?_⟩))
-    unfold InRange at hq ⊢
-    unfold poolCounter at hq
-    unfold poolBytes
-    have : (q - c.X.p).toNat = (q - (c.X.p + BitVec.ofNat 64 128)).toNat + 128 := by bv_omega
-    omega
-
-/-- **`drain`'s precondition beyond `DrainPre` at its entry**, from the head's facts, for a job without a heap
-(`drainInH_of_head`). -/
-theorem drainIn_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n Sd d0 st)
-    (hSd : Sd + drainFrame + 8 ≤ c.S)
-    (hInv : ∀ d, (∀ q, (¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) ∨ (InRange c.base K.fsz q ∧ ¬ DispW K c d0 q) →
-      d.get? q = d0.dmem.get? q) → Kept d0.dmem d → Inv d ∧ AllReady c.X.T job 0 Ready d)
-    (hJ : ∀ p, J p → (¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p) ∨
-      ∃ o, 16 ≤ o ∧ o < K.fsz ∧ p = c.base + BitVec.ofNat 64 o)
-    (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
-      ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
-    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) :
-    DrainIn c.rt Sd c.X.T c.X.tbs c.X.off job Inv J Ready (fun _ ↦ []) Bf σc lines st.data :=
-  drainInH_of_head hI hA hSd
-    (fun d hag hk ↦ let ⟨hi, ha⟩ := hInv d hag hk; ⟨hi, ha, jobHeap_nil, fun _ h ↦ nomatch h⟩) hJ hcell hBf
 
 /-- **The trampoline's precondition beyond its registers and stack at its entry**, from the head's facts, the
 job's readiness on its one claim from `WORKER_ID`'s word. -/

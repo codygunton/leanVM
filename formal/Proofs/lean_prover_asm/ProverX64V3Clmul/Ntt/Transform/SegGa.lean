@@ -114,17 +114,17 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     {Val : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreI : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hin : ∀ g st, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
-      KitIn gaK k Out (Bf g) (Val g) (PreD g) (PreI g) g (g 8) rt X (Hd g) st.data)
+      KitIn k Out (Bf g) (Val g) D.O (PreI g) g (g 8) rt X (Hd g) st.data)
     (htag : ∀ g d, fact 602 g d → GaTag g)
     (hout : ∀ g st d, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
-      KitDone gaK k Out (Bf g) (Val g) (PreD g) g (g 8) rt X (fun kc σ l d1 ↦ Hd g kc σ l d1 ∧ d1 = st.data) d →
+      KitDone k Out (Bf g) (Val g) D.O g (g 8) rt X (fun kc σ l d1 ↦ Hd g kc σ l d1 ∧ d1 = st.data) d →
       fact 457 g d)
-    (hheap : ∀ g a, heap 602 g a → heap 457 g a) (hQ : ∀ st, AtStop st → Q st) :
+    (hheap : ∀ g a, heap 602 g a → heap 457 g a) (hu : ∀ a, Out a → Unm m0 a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpecSame k m0 Out heap fact Q c602 c457 := by
   intro g st hA
-  obtain ⟨c, σc, lines, n, Sd, Si, Sw, hK, hT, hHd⟩ := hin g st hA
+  obtain ⟨c, σc, lines, n, Sd, Si, hK, hT, hHd⟩ := hin g st hA
   have hrsp : st.data.regs.get64 .rsp = g 17 + 8#64 := (hA.m.regs .rsp _ rfl).trans rfl
   have hr12 : st.data.regs.get64 .r12 = g 83 := hA.m.regs .r12 _ rfl
   have hr13 : st.data.regs.get64 .r13 = 0#64 := hA.m.regs .r13 _ rfl
@@ -160,15 +160,15 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
       hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil,
       .inr (.inr (.inl (by rw [hit]; exact h81))), .inr fun env henv ↦ ?_, fun _ h ↦ by cases h⟩
-  · refine (disp_specK D I k c n Sd Si Sw (Bf g) (Val g) (PreD g) (PreI g) hp hK.sd hT.si hK.sw hK.wake lines σc
-      st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
+  · refine (disp_specK D I k c n Sd Si (Bf g) (Val g) (PreI g) hp hK.sd hT.si lines σc
+      st hK.bf hK.pool hT.tramp hT.preI hT.empty hh).mono ?_
     rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)
     · exact .inl (hQ _ hs)
     · have hpc : pc' = Host.addrOf (k + gaK.done) := hd.pc
       subst hpc
       refine .inr (kit_hop hA hK hd rfl (fun _ h ↦ by
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h ⊢; tauto) (by decide) (fun p hp ↦ ?_)
-        (hheap g) (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩))
+        (hheap g) hu (hout g st d' hA ⟨c, σc, lines, n, Sd, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩))
       rw [List.mem_singleton.mp hp]
       refine (hd.regs (.r9, .addW .r12 112) (List.mem_singleton_self _)).trans ?_
       show reg st.data .r12 + BitVec.ofNat 64 (wordOf st.data.dmem (c.base + BitVec.ofNat 64 (104 + 8)) 8) =

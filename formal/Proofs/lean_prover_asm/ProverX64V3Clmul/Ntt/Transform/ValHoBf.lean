@@ -32,11 +32,11 @@ variable [Host] {c : Call}
 
 /-- **`Fresh` off the bytes the dispatches keep** (the held drafts R1'(a) rev 3's (3) and rev 5's (B), the part the
 hand-over's kit uses): `Fresh` holds no mapped byte of `transform`'s stack, of `IN_TASK` (a region) or of
-`PoolReads` (the bytes a dispatch reads and the workers' `SCRATCH` cells) at the entry. A named hypothesis. -/
+`PoolReads` (the bytes a dispatch reads and the workers' `SCRATCH` cells) or of the threads' memory at the entry. A named hypothesis. -/
 def Call.FreshOff (c : Call) : Prop :=
   ∀ p, (c.m0.dmem.get? p).isSome →
-    scratchRet c.m0 c.S p ∨ p = c.itA ∨ PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem p →
-      ¬ c.j.Fresh p
+    scratchRet c.m0 c.S p ∨ p = c.itA ∨ PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem p ∨
+      WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem p → ¬ c.j.Fresh p
 
 /-- **The hand-over's output's bytes** at the head's data `d`, the runtime at `σc` and the scratches at `lines`:
 the sink's bytes, the heap's blocks, the workers' `SCRATCH` cells, and the bytes of `Fresh` that are none of the
@@ -58,7 +58,9 @@ theorem Call.hoBf_fresh (h : Pre c) (hF : c.FreshOff) {bs : List Nat} {σc : RtS
     -, -, -, -, -, -, -, -, hIDP, -⟩ := h.pre
   have hD := hd.choose_spec.1
   have reads : ∀ {p}, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem p → ¬ c.j.Fresh p := fun hp ↦
-    hF _ (PoolReady.reads_mapped hPR0 (PoolReads.of_dispatchReads hp)) (.inr (.inr (.inl hp)))
+    hF _ (h.reads_off hp).1 (.inr (.inr (.inl (.inl hp))))
+  have rd0 : ∀ {p}, c.Rd0 p → ¬ c.j.Fresh p := fun hp ↦
+    hF _ (h.wm_off hp).1 (.inr (.inr (hp.imp_left .inl)))
   have hit : ¬ c.j.Fresh c.itA := hF _ (by
     have := hIDP.2.2.2.2.1 0 (by decide)
     rw [show c.itA + BitVec.ofNat 64 0 = c.itA from BitVec.add_zero _] at this
@@ -68,7 +70,7 @@ theorem Call.hoBf_fresh (h : Pre c) (hF : c.FreshOff) {bs : List Nat} {σc : RtS
   · exact hF q (h.entry_frame_mapped hs) (.inl hs) hfr
   by_cases hsh : (c.kctx 0).X.Shared lines d.dmem q
   · rcases hsh with (⟨-, hpm⟩ | hi | ⟨j, hj, hl'⟩) | (hst | hi | hcl)
-    · exact reads (.inl (hD.2.2.2.1 q hpm)) hfr
+    · exact rd0 (hD.poolLate (.inl hpm)).work hfr
     · exact hit ((show q = c.itA from eq_of_inRange_one hi) ▸ hfr)
     · exact hl j hj hl'
     · rcases hst with h1 | h1 | h1
@@ -90,12 +92,13 @@ theorem Call.J_kit (h : Pre c) (hS : fsz + 8 ≤ c.S) {bs : List Nat} {σc : RtS
     -, -, -, -, -, -, -, -, -, -, -, -, -, hDRJ, hAdm, -, -, -, -, hJm, -⟩ := h.pre
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hJoff, -, -⟩ := hAdm
   have hD := hd.choose_spec.1
-  have reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fun hr ↦ hDRJ q hr hJ
+  have rd0 : ¬ c.Rd0 q := fun hr ↦ hDRJ q (hr.imp_right .inl) hJ
+  have reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fun hr ↦ rd0 (.inl hr)
   have nit : q ≠ c.itA := fun he ↦ hW q ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _
     (List.mem_cons_of_mem _ List.mem_cons_self)), by rw [he]; exact ProverX64V3Clmul.DispKit.inRange_self _⟩ hJ
   refine ⟨fun hst ↦ h.frame_off_J ((Pre.kstk_iff hS rfl w0).mp hst) hJ, ?_⟩
   rintro ((⟨-, hpm⟩ | hi | ⟨j, hj, hl⟩) | (hst | hi | hcl))
-  · exact reads (.inl (hD.2.2.2.1 q hpm))
+  · exact rd0 (hD.poolLate (.inl hpm)).work
   · exact nit (eq_of_inRange_one hi)
   · rcases hD.2.2.2.2.1 j hj q hl with (h1 | h1 | ⟨i, hi, h1⟩) | ⟨_, hr, _⟩
     · exact (hJoff q hJ).1 h1
@@ -117,15 +120,16 @@ head, the heap's blocks there off `transform`'s stack, `IN_TASK` and the bytes a
 theorem Call.hoBf_kit (h : Pre c) (hS : fsz + 8 ≤ c.S) {bs : List Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : c.DoneAt bs σc lines d) (hJH : c.HeapAt σc lines d)
     (hH : ∀ q, ProverAsm.Statement.Commit.X64.HeapAt c.H d.dmem q →
-      ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q)
+      ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ c.Rd0 q)
     (w0 : Nat) : ∀ q, c.hoBf σc lines d q → ¬ hoK.Stk (c.kctx w0) q ∧ ¬ (c.kctx w0).X.Shared lines d.dmem q := by
   have hD := hd.choose_spec.1
   rintro q (hJ | ⟨b, hb, hin⟩ | ⟨i, hi, hc⟩ | ⟨-, -, -, hs, hsh⟩)
   · exact c.J_kit h hS hd w0 hJ
-  · obtain ⟨hs, nit, reads⟩ := hH q ⟨b, hb, hin⟩
+  · obtain ⟨hs, nit, rd0⟩ := hH q ⟨b, hb, hin⟩
+    have reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fun hr ↦ rd0 (.inl hr)
     refine ⟨fun hst ↦ hs ((Pre.kstk_iff hS rfl w0).mp hst), ?_⟩
     rintro ((⟨-, hpm⟩ | hi | ⟨j, hj, hl⟩) | (hst | hi | hcl))
-    · exact reads (.inl (hD.2.2.2.1 q hpm))
+    · exact rd0 (hD.poolLate (.inl hpm)).work
     · exact nit (eq_of_inRange_one hi)
     · exact ((hJH.1 b hb).2 q hin).2.2 j hj (.inr hl)
     · rcases hst with h1 | h1 | h1

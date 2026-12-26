@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.HandOver.InlWalks
 public import ProverX64V3Clmul.Ntt.HandOver.Loop
+public import ProverX64V3Clmul.Ntt.HandOver.SeqLoop
 public import ProverX64V3Clmul.Ntt.Transform.SegKit
 public import ProverX64V3Clmul.Ntt.Transform.KitHo
 public import ProverAsm.Heavy
@@ -85,13 +86,13 @@ structure HoJobAt [Host] (a : HoArgs) (c : DispCtx) (σc : RtState) (lines : Nat
 
 /-- **The hand-over's dispatch's inline path**: from its head (`AtInl`), the kit's facts at the
 dispatch's head (`KitAt`, for any site facts `Val`: the path reads only the kit's context facts and the output's
-bytes, not `drain`'s contract) and the job's (`HoJobAt`), to a stop entry or the dispatch's end with `hoVal a n`. -/
+bytes, not the pool's part) and the job's (`HoJobAt`), to a stop entry or the dispatch's end with `hoVal a n`. -/
 def HoInlSpec [Host] (k : Nat) (rt : Runtime) (X : DispPool) (Out Bf : BitVec 64 → Prop) (a : HoArgs)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
+    {code : List Directive} {rs : List (Reg64 × Sym)} {pool : Nat} (O : OpenCode code hoK rs pool) : Prop :=
   ∀ (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData →
-      Prop) (g : Nat → BitVec 64) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat)
+      Prop) (g : Nat → BitVec 64) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd : Nat)
     (sh st : MachineState),
-    KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw sh.data →
+    KitAt k Out Bf Val O g (g 8) rt X c σc lines n Sd sh.data →
     HoJobAt a c σc lines n Bf sh.data → AtHeadK hoK k c σc lines n sh → AtInl hoK k c hoRs sh.data st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ σ' lines', AtDoneK hoK k c σc lines Bf
@@ -202,10 +203,10 @@ theorem jh_not_dispW (hI : HeadInv hoK c σc lines d) (hj : HoJobAt a c σc line
 
 /-- **The loop's hypotheses** at its head `m1`, which keeps the head's memory but the dispatch's
 writes. -/
-theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    {g : Nat → BitVec 64} {Sd Sw : Nat} {sh : MachineState} {rt : Runtime} {X : DispPool}
+theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {code' : List Directive} {rs : List (Reg64 × Sym)} {pool : Nat} {O : OpenCode code' hoK rs pool}
+    {g : Nat → BitVec 64} {Sd : Nat} {sh : MachineState} {rt : Runtime} {X : DispPool}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
-    (hK : KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw sh.data)
+    (hK : KitAt k Out Bf Val O g (g 8) rt X c σc lines n Sd sh.data)
     (hj : HoJobAt a c σc lines n Bf sh.data) {m1 : MachineData} (hk1 : Kept sh.data.dmem m1.dmem)
     (hs1 : SameOutside sh.data.dmem m1.dmem (DispW hoK c sh.data)) :
     (hoCtx a c σc lines n m1).Ok := by
@@ -326,9 +327,9 @@ theorem hoVal_zero {a : HoArgs} {c : DispCtx} {σc : RtState} {lines : Nat → B
 
 /-- **The hand-over's dispatch's inline path meets `HoInlSpec`.** -/
 theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoArgs}
-    {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {rt : Runtime} {X : DispPool} :
-    HoInlSpec k rt X Out Bf a PreD := by
-  intro Val g c σc lines n Sd Sw sh st hK hj hh hi
+    {code' : List Directive} {rs : List (Reg64 × Sym)} {pool : Nat} {O : OpenCode code' hoK rs pool} {rt : Runtime} {X : DispPool} :
+    HoInlSpec k rt X Out Bf a O := by
+  intro Val g c σc lines n Sd sh st hK hj hh hi
   have hI := hh.inv
   have hf := hI.fr
   have hsl : slotsOk hoK = true := by decide
@@ -393,7 +394,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       rw [List.mem_singleton.mp hr]
       exact (hm1.regs _ _ hrbp0).trans hrbp
     have hrsp1' : rspOf s1.data = c.base + 16#64 := (hm1.regs _ _ hrsp0).trans rfl
-    refine Eventually.bind (clear_step hp hh hitR hwC clr_ok hpc1 hrsp1' hkd1
+    refine Eventually.bind (clear_step hp hh hitR hwC clr_ok hpc1 hrsp1' (fun q _ h ↦ hkd1 q h)
       (fun h ↦ itW_of hh h hsl1' hff1) hregs1 hsl1' hff1) fun s3 h3 ↦ .done _ (.inr ⟨σc, lines, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
     have hpa : 2 ≤ c.X.T → (PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
@@ -406,8 +407,8 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
           exact hi.pool q hT hq
         · rw [e6 q fun e ↦ hI.pub.itStatics (e ▸ hq), hd1]
           exact hstat hi.keep hT hq
-    exact done_of (m := sh.data) (m' := sh.data) (S := 0) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
-      (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (rtStep_refl hI) (fun _ h ↦ h)
+    exact done_of hh (m := sh.data) (m' := sh.data) (S := 0) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
+      (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (rtStep_refl hI) (fun _ _ h ↦ h)
       (fun _ _ ↦ rfl) (fun q hq ↦ absurd (show _ < 0 from hq) (Nat.not_lt_zero _))
       (fun _ hq ↦ hq.elim) (hoVal_zero hj) (fun q hq ↦ e5 q (hkd1 q hq)) (W3 := PubSet hoK c sh.data)
       (fun q hq ↦ (e6 q fun e ↦ hq (.inl e)).trans (by rw [hd1]; exact hi.keep.same q hq))
@@ -461,7 +462,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
     · exact .done _ (.inl hs2)
     obtain ⟨⟨G, σ', acc⟩, hrsp2, hsv2, hfr2, hkeep2, hwr2, hdf2⟩ := hex
     obtain ⟨⟨dd, hdd, hso⟩, hst, hheap, hold, hnl, hmono⟩ := hok.exit_post acc hkeep2
-    have hk2 : Kept s1.data.dmem s2.data.dmem := acc.kept
+    have hk2 : KeptOff (RtMem σc c.X.T lines s1.data.dmem) s1.data.dmem s2.data.dmem := acc.kept
     have hH1 : a.H sh.data.dmem = a.H s1.data.dmem := hj.heapReads _ _ fun p hp ↦ by
       rw [hd1]
       refine (hi.keep.same p fun hx ↦ ?_).symm
@@ -516,7 +517,8 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       rw [hrsp2]
       show c.base + 8#64 + 8#64 = _
       rw [BitVec.add_assoc]; rfl
-    have hkd2 : Kept sh.data.dmem s2.data.dmem := fun q hq ↦ hk2 q (hk1 q hq)
+    have hkd2 : ∀ q, hoK.Stk c q ∨ q = c.X.it → (sh.data.dmem.get? q).isSome → (s2.data.dmem.get? q).isSome :=
+      fun q h hq ↦ hk2 q (not_rt_of_head hI hk1 (h.imp_right fun e ↦ .inr (.inl (by rw [e]; exact ProverX64V3Clmul.DispKit.inRange_self _)))) (hk1 q hq)
     -- The loop keeps the shared bytes.
     have hshared : ∀ q, c.X.Fixed sh.data.dmem q → s2.data.dmem.get? q = s1.data.dmem.get? q :=
       fun q hqf ↦ hwr2 q fun hw ↦ by
@@ -561,7 +563,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
           exact h'
       · rw [hj.T, hj.tbs, hj.off]
         exact ⟨hheap, fun b hb ↦ (hold b hb).imp_right .inl, hnl, hmono⟩
-    exact done_of (m := s1.data) (m' := s2.data) (S := c.S + 8) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
+    exact done_of hh (m := s1.data) (m' := s2.data) (S := c.S + 8) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
       hk1 (fun q hq ↦ by rw [hd1]; exact hi.keep.same q hq) (fun q hq hin ↦ by rw [hd1]; exact hi.keep.frame q hq hin)
       hst hk2
       (fun q hq ↦ hwr2 q fun hw ↦ hq (by

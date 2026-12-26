@@ -12,9 +12,8 @@ the check `good` or carries a condition of the list `bad`. Under an environment 
 condition of `bad` has the other outcome, every reached leaf passes `good` (`leaf_good`).
 
 The conditions are the ones the three dispatches' code tests, in the walks' regions: the lock's
-(`lockBad`: region `1` `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool`), the join's
-`CLOSED` loop (`closeBad`: region `0` the `Pool`) and the locks' release (`unlockBad`: region `2`
-the `Pool`, `3` `GLOBAL_PANIC_COUNT`).
+(`lockBad`: region `1` `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool`) and the locks'
+release (`unlockBad`: region `2` the `Pool`, `3` `GLOBAL_PANIC_COUNT`).
 
 The dispatch's stop calls are on these slow paths, so a site's cuts end its walks there and the
 checks refute them: `Result::unwrap_failed` on the dispatch lock poisoned (`cPoison 3 540`, the
@@ -75,24 +74,6 @@ def c24 : SBool := (SBool.cmp .eq .W64 wBytes (.lit 24)).not
 worker, the lock taken. -/
 def lockBad : List (SBool × Bool) :=
   [(cOnce, true), (cGpc 2, true), (cPoison 3 540, true), (cLen0, true), (c24, false), (cLock, false)]
-
-/-- `entry`'s `cmpxchg` succeeded: `entry` is still RAX (region `0` the `Pool`). -/
-def cCas : SBool := .cmp .eq .W64 (.reg .rax) (.load 0 256 8)
-
-/-- `exited` is the joined count: `entry` without `CLOSED` (the register `cR`). -/
-def cExitJ (cR : Reg64) : SBool := .cmp .eq .W64 (.load 0 384 8)
-  (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.bin .or .W64 (.reg .rax) (.reg cR)) (.lit 63)))
-
-/-- `exited` is the joined count, for a join that forms `entry | CLOSED` in another register and
-keeps `CLOSED` in `cR`, whose low byte it then sets to `63` (`bzhi` reads only the index's low
-byte, so this is `cExitJ`'s test). -/
-def cExitR (cR : Reg64) : SBool := .cmp .eq .W64 (.load 0 384 8)
-  (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.reg cR) (.lit 63)))
-
-/-- The `CLOSED` loop's other ways: a failed `cmpxchg`, `exited` short of the joined count
-(`CLOSED` in `cR`, either form). -/
-def closeBad (cR : Reg64) : List (SBool × Bool) :=
-  [(cCas, false), (cExitJ cR, false), (cExitR cR, false)]
 
 /-- The panic lock taken (region `2` the `Pool`). -/
 def cPl : SBool := .cmp .eq .W32 (.lit 0) (.load 2 544 4)

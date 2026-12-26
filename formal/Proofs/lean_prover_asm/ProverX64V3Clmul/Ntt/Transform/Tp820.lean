@@ -36,7 +36,7 @@ structure PMRepl [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
       ∀ g' d', (∀ n < 20, g' n = g n) →
         ReplicateFnPost c.rt (c.S - fsz) σ c.T c.pool c.wp c.cell ⟨c.sc.tbs, c.sc.off, lines⟩ c.a.numNtts
           c.a.firstRow held msgRows [] d d' →
-        Kept d.dmem d'.dmem ∧ (∀ a, d'.dmem.get? a ≠ d.dmem.get? a → c.Out a ∨ Unm c.m0 a) ∧ PM 841 g' d'
+        (∀ a, ¬ c.Out a → (d.dmem.get? a).isSome → (d'.dmem.get? a).isSome) ∧ (∀ a, d'.dmem.get? a ≠ d.dmem.get? a → c.Out a ∨ Unm c.m0 a) ∧ PM 841 g' d'
 
 section
 variable [Host] {k : Nat} {c : Call} {PM : PMem}
@@ -46,7 +46,7 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
     (hrep : ReplicateFnSpec c.rt (c.S - fsz) c.cell (c.sc.tbs 0) c.sc.off) :
     c.From k PM c820 (fun s ↦ c.Lands k PM c841 s ∨ c.Lands k PM c842 s) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 820) c820 (fact c PM 820) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 820) c820 (fact c PM 820) g st at hA
   have hb := hA.p.1.2
   have hB := hb.b0
   have h33 := hb.t820 rfl
@@ -76,7 +76,6 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
       · exact h'
     let E := c820.envAt k g st.data
     have hk1 : Kept st.data.dmem s.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept c.m0.dmem s.data.dmem := fun p hp => hk1 p (hA.kept p hp)
     have hw : writesWithin w820.S0 limF = true := by
       have := w820_0
       simp only [callOk2, Bool.and_eq_true] at this
@@ -131,13 +130,18 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
     intro st2 hQ
     obtain ⟨hkept, hchg, hPM2⟩ := hpost _ st2.data (fun n hn => glow st2.data n (by omega)) hQ
     obtain ⟨-, -, ⟨-, hsv, hdf2, -⟩, -⟩ := hQ
-    refine ⟨⟨fun a ha => Classical.byContradiction fun hne => ha (.inr (.inl (hchg a hne))), fun a h => h,
-        fun r b n hr i hi h => ?_, hkept, hsv.1⟩,
+    refine ⟨⟨fun a ha => Classical.byContradiction fun hne => ha (.inr (.inl (hchg a hne))), fun a h => ?_,
+        fun r b n hr i hi h => ?_, fun a ha => hkept a fun ho => ha.elim (fun h => h (.inl ho)) fun h => (Call.mR_mapped h).1 ho, hsv.1⟩,
       fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
       leaf_alias hAl baseT_like hA (glow _ 17 (by decide)) (glow _ 19 (by decide)),
       fun q (hq : q ∈ c841.bounds) => absurd hq List.not_mem_nil,
       fun a h => (leaf_dirty (d := st2.data) hAl baseT_like hA hlim (by decide) (fun a h => h)
         (glow st2.data 17 (by decide)) a h).imp_right .inl, ?_⟩
+    · by_cases ho : c.Out a
+      · exact .inl ho
+      · refine .inr (h.elim (fun h => absurd h ho) fun h => ?_)
+        unfold Unm at h ⊢
+        rwa [Call.mR_in ho]
     · -- the cut's regions are none of the outer memory and data memory at the entry
       have hno' := hA.outer r b n hr (by simp [c820, baseT]) i hi
       rcases h with h | h
@@ -176,7 +180,7 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
 `37`, `38` and `87` to `92`, from `c841v`'s lanes, the machine's). -/
 theorem Call.s841 (hk : Placed code k) (hPM : PMOk c PM) : c.From k PM c841 (c.Lands k PM c842) := by
   intro g st hA
-  change At2 k c.m0 fsz c.Out (c.heap 841) c841 (fact c PM 841) g st at hA
+  change At2 k c.mR fsz c.Out (c.heap 841) c841 (fact c PM 841) g st at hA
   have hb := hA.p.1.2
   have hv : ∀ r ls, c841v.S.vreg r = some ls → VecOk (c841v.envAt k g st.data) ls (st.data.zmms.get512 r) := by
     intro r ls h
@@ -192,7 +196,7 @@ theorem Call.s841 (hk : Placed code k) (hPM : PMOk c PM) : c.From k PM c841 (c.L
       have hj8 : j < 8 := by omega
       interval_cases j <;> rfl
     · simp [vlookup] at h
-  have hAv : At2 k c.m0 fsz c.Out (c.heap 841) c841v (fact c PM 841) g st := { hA with m := { hA.m with vregs := hv } }
+  have hAv : At2 k c.mR fsz c.Out (c.heap 841) c841v (fact c PM 841) g st := { hA with m := { hA.m with vregs := hv } }
   refine At2.walk (cuts := cuts) (jt := jt) hk hAv w841 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c841v) (B := c842) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hAv hm hpc w841_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl

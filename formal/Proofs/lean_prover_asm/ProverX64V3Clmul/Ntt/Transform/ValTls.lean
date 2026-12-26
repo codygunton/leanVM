@@ -35,13 +35,13 @@ blocks. -/
 def Call.TlsOk (c : Call) (Q : MachineData → Prop) (d : MachineData) : Prop :=
   ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧
     (∀ p, σ.own p → c.σ.own p ∨ Unm c.m0 p ∨ InRegions (c.sc.blocks c.T) p) ∧
-    WordAt d.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' → σ'.live = σ.live → Q d'
+    Mapped d.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt d.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' → σ'.live = σ.live → HoleKept d d' → Q d'
 
 theorem Call.TlsOk.mono {c : Call} {Q Q' : MachineData → Prop} {d : MachineData} (h : c.TlsOk Q d)
     (hQ : ∀ d', Q d' → Q' d') : c.TlsOk Q' d :=
-  let ⟨σ, h1, h2, h3, h4⟩ := h
-  ⟨σ, h1, h2, h3, fun σ' d' hp hl ↦ hQ d' (h4 σ' d' hp hl)⟩
+  let ⟨σ, h1, h2, hm, h3, h4⟩ := h
+  ⟨σ, h1, h2, hm, h3, fun σ' d' hp hl hh ↦ hQ d' (h4 σ' d' hp hl hh)⟩
 
 end
 
@@ -98,7 +98,8 @@ theorem Call.DoneAt.rtPre (h : Pre c) (hd : c.DoneAt bs σc lines d)
     omega
   · rw [hr, h.frame_base]
     intro i hi
-    exact hK _ (hRt.1.2.2 i (by omega))
+    refine hK _ (fun h1 ↦ ?_) (hRt.1.2.2 i (by omega))
+    exact (h.safe_stack (ProverAsm.Commit.X64.inRange_add _ (show i < c.S + 8 by omega))).not_rtMem h1
   · have hs := h.safe_stack (h.below_frame hr hp)
     rcases hd.rtMem (.inl ho) with h1 | h1 | ⟨i, hi, h1⟩
     · exact hs.own h1
@@ -129,18 +130,12 @@ theorem Call.DoneAt.tls (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.Heap
   have hD := hd.choose_spec.1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, hIDP, -⟩ := h.pre
-  have hk : Kept d.dmem d'.dmem := hpost.1.2
+  have hk : KeptOff σc.own d.dmem d'.dmem := fun p _ hm ↦ hpost.1.2 p hm
   -- a byte the pool reads: none the runtime owns at the call, off the stack below the frame
   have hag : ∀ q, PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q → (d.dmem.get? q).isSome →
       d'.dmem.get? q = d.dmem.get? q := fun q hq hm ↦ hpost.2.2.2.1 q fun hw ↦ by
     rcases PoolReads.cases hq with hdr | ⟨i, hi, hin⟩
-    · obtain ⟨hm0, hst, hown, -, hscr⟩ := h.reads_off (hdr.imp_left (hD.2.2.2.1 q))
-      have nrt : ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
-        rintro (h1 | h1 | ⟨j, hj, h1⟩)
-        · exact hown h1
-        · exact not_isNone_of_isSome hm0 h1
-        · exact hscr ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
-            List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
+    · obtain ⟨-, hst, -, -, -, nrt⟩ := h.wm_off (hD.reads hdr)
       rcases hw with hw | hw | hw | hw
       · exact nrt (hd.rtMem (.inl hw))
       · exact hst (h.below_frame hr (scratch_ret hw))
@@ -150,14 +145,14 @@ theorem Call.DoneAt.tls (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.Heap
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hin⟩
       have hTls : TlsScratch σc c.T c.sc.tbs c.sc.off lines d.dmem := hD.2.2.1.1.2.2.2.1
       rcases hw with hw | hw | hw | hw
-      · exact ((hTls i hi).2.2.2 q hin).1 hw
+      · exact ((hTls i hi).2.2.2.1 q hin).1 hw
       · exact hIDP.2.1 q hsc (h.below_frame hr (scratch_ret hw))
       · exact hw
       · exact not_isNone_of_isSome hm hw
   have hD2 : DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines d d' :=
-    DispatchRt.of_agree hpost.rtAt hD.2.2.1 hk hag hlive
+    DispatchRt.of_agree hpost.rtAt hD.2.2.1 hpost.threads hk hag hlive
       fun q hq ↦ (hpost.2.2.2.2.1 q hq).imp_right fun h1 ↦ h1.elim id False.elim
-  refine hd.step h hJH hD2 hk (fun q hs _ _ _ hrt ↦ hpost.2.2.2.1 q fun hw ↦ ?_) fun b hb hn ↦ ?_
+  refine hd.step h hJH hD2 (fun p hp ↦ hk p fun h1 ↦ hp (.inl h1)) (fun q hs _ _ _ hrt ↦ hpost.2.2.2.1 q fun hw ↦ ?_) fun b hb hn ↦ ?_
   · rcases hw with hw | hw | hw | hw
     · exact hrt (.inl hw)
     · exact hs (h.below_frame' hr hw)
@@ -165,14 +160,6 @@ theorem Call.DoneAt.tls (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.Heap
     · exact hrt (.inr (.inl hw))
   · rw [hlive] at hb
     exact hn.elim (fun h1 ↦ absurd hb h1) .inr
-
-/-- A safe byte is none the runtime could change at the entry. -/
-theorem Call.ArgSafe.rt0 {q : BitVec 64} (hs : c.ArgSafe q) : ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q := by
-  rintro (h1 | h1 | ⟨i, hi, h1⟩)
-  · exact hs.own h1
-  · exact not_isNone_of_isSome hs.mapped h1
-  · exact hs.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-      List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
 
 /-- The dispatcher's `IN_TASK` byte is none the runtime could change at the entry, off `transform`'s stack. -/
 theorem Pre.it_rt (h : Pre c) : ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem c.itA ∧ ¬ scratchRet c.m0 c.S c.itA := by
@@ -196,11 +183,14 @@ theorem Call.DoneAt.tlsOk (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.He
     (hro : c.RoAt d.dmem) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) {Q : MachineData → Prop}
     (hQ : ∀ σ' d', c.DoneAt bs σ' lines d' → c.HeapAt σ' lines d' →
       (∀ q, ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q → ¬ scratchRet c.m0 c.S q → d'.dmem.get? q = d.dmem.get? q) →
-      Q d') : c.TlsOk Q d := by
+      HoleKept d d' → Q d') : c.TlsOk Q d := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, hIDP, -⟩ := h.pre
   have hD := hd.choose_spec.1
-  refine ⟨σc, hd.rtPre h hr, fun p hp ↦ hD.2.2.2.2.2.2 p hp, ?_, fun σ' d' hpost hlive ↦ ?_⟩
+  refine ⟨σc, hd.rtPre h hr, fun p hp ↦ hD.2.2.2.2.2.2.1 p hp, fun i hi ↦ ?_, ?_, fun σ' d' hpost hlive hh ↦ ?_⟩
+  · rw [hro _ ⟨_, List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self),
+      ProverAsm.Commit.X64.inRange_add _ hi⟩]
+    exact hIDP.2.2.1 i hi
   · refine hIDP.2.2.2.1.of_agree fun i hi ↦ ?_
     refine hro _ ⟨_, List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), ?_⟩
     show ((addrOf inTaskTlsIndexLabel + 8#64 + BitVec.ofNat 64 i) - addrOf inTaskTlsIndexLabel).toNat < 16
@@ -208,14 +198,14 @@ theorem Call.DoneAt.tlsOk (h : Pre c) (hd : c.DoneAt bs σc lines d) (hJH : c.He
       ← BitVec.ofNat_add, BitVec.toNat_ofNat]
     omega
   · obtain ⟨hD', hH'⟩ := hd.tls h hJH hr hpost hlive
-    exact hQ σ' d' hD' hH' fun q hq hs ↦ hd.tls_same h hr hpost hq hs
+    exact hQ σ' d' hD' hH' (fun q hq hs ↦ hd.tls_same h hr hpost hq hs) hh
 
 /-- **Between two dispatches**, a call of `__tls_get_addr` from the frame's base: what it needs, the window
 holding `f` after it. -/
 theorem Call.Mid.tlsOk (h : Pre c) {f : Buf} (hm : c.Mid f d) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) :
     c.TlsOk (fun d' ↦ c.Mid f d' ∧ ∀ q, c.ArgSafe q → d'.dmem.get? q = d.dmem.get? q) d := by
-  obtain ⟨σc, lines, hD, hH, hit, hw, hro⟩ := hm
-  refine hD.tlsOk h hH hro hr fun σ' d' hD' hH' hsame ↦ ⟨⟨σ', lines, hD', hH', ?_, ?_, ?_⟩, fun q hq ↦
+  obtain ⟨σc, lines, hD, hH, hit, hw, hro, hho⟩ := hm
+  refine hD.tlsOk h hH hro hr fun σ' d' hD' hH' hsame hh ↦ ⟨⟨σ', lines, hD', hH', ?_, ?_, ?_, hho.trans hh⟩, fun q hq ↦
     hsame q hq.rt0 fun h1 ↦ hq.stk h1⟩
   · refine hit.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
@@ -229,7 +219,7 @@ the entry: what it needs, the return's facts after it. -/
 theorem Call.Ends.tlsOk (h : Pre c) (he : c.Ends d) (hro : c.RoAt d.dmem)
     (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) : c.TlsOk (fun d' ↦ c.Ends d' ∧ c.RoAt d'.dmem) d := by
   obtain ⟨bs, σc, lines, hD, hH, hB, hw, hit⟩ := he
-  refine hD.tlsOk h hH hro hr fun σ' d' hD' hH' hsame ↦ ⟨⟨bs, σ', lines, hD', hH', hB, ?_, ?_⟩, ?_⟩
+  refine hD.tlsOk h hH hro hr fun σ' d' hD' hH' hsame _ ↦ ⟨⟨bs, σ', lines, hD', hH', hB, ?_, ?_⟩, ?_⟩
   · exact hw.congr fun q hq ↦ hsame q (h.argSafe (.inl hq)).rt0 (h.argSafe (.inl hq)).stk
   · refine hit.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
@@ -270,9 +260,9 @@ theorem pm_tls : PMTls c c.pm where
       simp only [tlsEdges, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hij
       rcases hij with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
     rw [c.memAt_eq hn.1] at hP
-    obtain ⟨σ, h1, h2, h3, h4⟩ := Call.PhN.tlsOk h hr _ hph.2 hP
-    refine ⟨σ, h1, h2, h3, fun g' σ' d' hg hpost hlive ↦ ⟨h, ?_, ?_, by
-      rw [c.memAt_eq hn.2]; exact hph.1 ▸ h4 σ' d' hpost hlive⟩⟩
+    obtain ⟨σ, h1, h2, hm, h3, h4⟩ := Call.PhN.tlsOk h hr _ hph.2 hP
+    refine ⟨σ, h1, h2, hm, h3, fun g' σ' d' hg hpost hlive hh ↦ ⟨h, ?_, ?_, by
+      rw [c.memAt_eq hn.2]; exact hph.1 ▸ h4 σ' d' hpost hlive hh⟩⟩
     · rw [hg 17 (by decide)]
       exact h17
     · rw [hg 8 (by decide)]

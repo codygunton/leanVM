@@ -28,6 +28,18 @@ public section
 variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {lines : Nat → BitVec 64 × Nat}
   {σc : RtState} {n : Nat} {sh : MachineState}
 
+omit [Host] in
+/-- **A byte of the call's stack or a fixed byte is none the runtime could change**, in memory that keeps the head's. -/
+theorem not_rt_of_head [Kraken.Labels] {d m : MachineData} (hI : HeadInv K c σc lines d) (hkm : Kept d.dmem m.dmem)
+    {q : BitVec 64} (hq : K.Stk c q ∨ c.X.Fixed d.dmem q) : ¬ RtMem σc c.X.T lines m.dmem q := by
+  rcases hq with hq | hq <;> rintro (h | h | ⟨i, hi, hin⟩)
+  · exact hI.stkOwn q hq h
+  · exact not_isNone_of_isSome (hkm q (hI.stkMapped q hq)) h
+  · exact hI.stackX q hq (.inl (.inr (.inr ⟨i, hi, hin⟩)))
+  · exact (hI.own q (DispPool.shared_of_fixed hq)).1 h
+  · exact not_isNone_of_isSome (hkm q (hI.mapped q (DispPool.shared_of_fixed hq))) h
+  · exact hI.linesApart i hi q hin hq
+
 /-- **The runtime stepped by nothing.** -/
 theorem rtStep_refl {d : MachineData} (hI : HeadInv K c σc lines d) :
     RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σc lines d d :=
@@ -83,7 +95,7 @@ theorem call_keeps (hh : AtHeadK K k c σc lines n sh)
 /-- **The dispatch's end**, from the head's `d0`: memory to the call's entry `m` changed only in
 `PubSet`, the frame's bytes off `DispW` kept; the call (`m → m'`); memory to `st` changed only in
 `W3 ⊆ PubSet`, the frame's bytes off `DispW` kept. -/
-theorem done_of {Bf : BitVec 64 → Prop}
+theorem done_of (hh : AtHeadK K k c σc lines n sh) {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {m m' : MachineData} {st : MachineState} (hk1 : Kept sh.data.dmem m.dmem)
@@ -92,7 +104,7 @@ theorem done_of {Bf : BitVec 64 → Prop}
       m.dmem.get? q = sh.data.dmem.get? q)
     {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} (hst : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines' m m')
-    (hk2 : Kept m.dmem m'.dmem) {S : Nat} {X : BitVec 64 → Prop}
+    (hk2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem m'.dmem) {S : Nat} {X : BitVec 64 → Prop}
     (hs2 : SameOutside m.dmem m'.dmem
       (fun q ↦ scratch m S q ∨ X q ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q))
     (hS : ∀ q, scratch m S q → InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q)
@@ -121,7 +133,7 @@ theorem done_of {Bf : BitVec 64 → Prop}
     · exact .inr (.inr (.inr (.inr hq)))
   have hkm : Kept d0.dmem m.dmem := hk1
   have hs2' : SameOutside m.dmem m'.dmem (fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q ∨
-      (2 ≤ c.X.T ∧ InRange c.X.p poolBytes q) ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q) :=
+      (2 ≤ c.X.T ∧ InRange c.X.p poolBytes q) ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q ∨ c.Late σc q) :=
     fun q hq ↦ hs2 q fun hx ↦ by
       rcases hx with hx | hx | hx | hx
       · rcases hS q hx with h' | h'
@@ -129,31 +141,54 @@ theorem done_of {Bf : BitVec 64 → Prop}
         · exact hq (.inr (.inl h'))
       · exact hq (.inr (.inr (.inl (hX q hx))))
       · exact hq (.inr (.inr (.inr (.inl hx))))
-      · exact hq (.inr (.inr (.inr (.inr hx))))
+      · exact hq (.inr (.inr (.inr (.inr (.inl hx)))))
   have hsame : SameOutside d0.dmem st.data.dmem
-      (fun q ↦ DispW K c d0 q ∨ Bf q ∨ RtMem σc c.X.T lines d0.dmem q) := fun q hq ↦ by
+      (fun q ↦ DispW K c d0 q ∨ Bf q ∨ RtMem σc c.X.T lines d0.dmem q ∨ c.Late σc q) := fun q hq ↦ by
     have hnD : ¬ DispW K c d0 q := fun h ↦ hq (.inl h)
     have e2 := hs2' q fun hx ↦ by
-      rcases hx with hx | hx | hx | hx | hx
+      rcases hx with hx | hx | hx | hx | hx | hx
       · exact hq (.inl (.inr (.inl hx)))
       · exact hq (.inl (.inr (.inr (.inr (.inr hx)))))
       · exact hq (.inl (.inr (.inr (.inr (.inl ⟨hx.1, hx.1, .inl hx.2⟩)))))
       · exact hq (.inr (.inl hx))
       · rcases hx with hx | hx | hx
-        · exact hq (.inr (.inr (.inl hx)))
-        · exact hq (.inr (.inr (.inr (.inl (isNone_of_kept hkm hx)))))
-        · exact hq (.inr (.inr (.inr (.inr hx))))
+        · exact hq (.inr (.inr (.inl (.inl hx))))
+        · exact hq (.inr (.inr (.inl (.inr (.inl (isNone_of_kept hkm hx))))))
+        · exact hq (.inr (.inr (.inl (.inr (.inr hx)))))
+      · exact hq (.inr (.inr (.inr hx)))
     by_cases hin : InRange c.base K.fsz q
     · exact (hfr3 q hnD hin).trans (e2.trans (hfr1 q hnD hin))
     · exact (hs3 q fun hw ↦ hnD (hPS q (hW3 q hw) hin)).trans
         (e2.trans (hs1 q fun hw ↦ hnD (hPS q hw hin)))
-  have hkst : Kept d0.dmem st.data.dmem := fun q hq ↦ hk3 q (hk2 q (hkm q hq))
+  have hkst : KeptOff (RtMem σc c.X.T lines d0.dmem) d0.dmem st.data.dmem := fun q hr hq ↦
+    hk3 q (hk2 q (fun h ↦ hr (h.imp_right (.imp_left (isNone_of_kept hkm)))) (hkm q hq))
   refine ⟨hpc, hrsp, hdf, hregs, hslots, ⟨hkst, hsame⟩, m, m', hval, fun q hq ↦ ?_,
     ⟨hk1, hs1, hfr1, hst, hk2, hs2', hk3, fun q hq ↦ hs3 q fun hw ↦ hq (hW3 q hw), hfr3, hpool,
-      hit, harr⟩⟩
-  by_cases hin : InRange c.base K.fsz q
-  · exact hfr3 q hq hin
-  · exact hs3 q fun hw ↦ hq (hPS q (hW3 q hw) hin)
+      hit, fun hT ↦ ?_⟩⟩
+  · by_cases hin : InRange c.base K.fsz q
+    · exact hfr3 q hq hin
+    · exact hs3 q fun hw ↦ hq (hPS q (hW3 q hw) hin)
+  -- no worker started: the array is the head's
+  have ha : ∀ i < c.X.T, ∀ a < workerBytes, st.data.dmem.get? (c.X.wp + BitVec.ofNat 64 (workerBytes * i + a)) =
+      d0.dmem.get? (c.X.wp + BitVec.ofNat 64 (workerBytes * i + a)) := fun i hi a ha ↦ harr hT _ (by
+    have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
+    have h2 := (ProverX64V3Clmul.Runtime.PoolAt.array (hh.inv.pool hT).pool).2
+    unfold NoWrap at h2
+    rw [Nat.mul_succ] at h1
+    refine ProverX64V3Clmul.Runtime.inRange_add ?_ (by omega)
+    unfold workerBytes at *
+    omega)
+  refine ⟨fun i _ hi ↦ ?_, fun i hi ↦ by simpa using ha 0 (by omega) i hi⟩
+  have eo : ∀ j < 4, st.data.dmem.get? (onceAddr c.X.wp i + BitVec.ofNat 64 j) = d0.dmem.get? (onceAddr c.X.wp i + BitVec.ofNat 64 j) :=
+    fun j hj ↦ by
+      unfold onceAddr
+      rw [add_add_ofNat, Nat.add_assoc]
+      exact ha i hi _ (by unfold workerOnce workerBytes; omega)
+  refine ⟨fun hw ↦ ⟨hw.of_agree eo, ?_⟩, fun h1 h2 ↦ absurd (h2.of_agree fun j hj ↦ (eo j hj).symm) h1⟩
+  unfold threadOf
+  refine congrArg _ (wordOf_congr fun j hj ↦ ?_)
+  rw [add_add_ofNat]
+  exact ha i hi j (by unfold workerBytes; omega)
 
 end
 

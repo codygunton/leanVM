@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RegionsRo
-public import ProverAsm.Contract.Commit.SinkRealized
+public import ProverAsm.Contract.Commit.SinkMachine
 public import ProverAsm.Contract.Commit.TransformAt
 public import ProverAsm.Model.Ntt.Drivers.Plan
 
@@ -61,32 +61,15 @@ def SinkFrames [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sin
     (∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) ∧
     (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧ (∀ p, P p → J p ∨ j.Fresh p ∨ Free p) ∧
     (∀ d d', Same d d' → ∀ p, HeapAt H d' p → HeapAt H d p ∨ j.Fresh p) ∧ HeapIgnores H Free ∧
-    ((∃ A, (∀ d p, ¬ B d p) ∧ RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧
-        ReadyFrame Ready W ∧ HeapIgnores H (fun p ↦ ∃ c, W c p)) ∨
-      ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
-        (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) (Place Wj : BitVec 64 → Prop),
+    (∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+        (L : DataMem → List (BitVec 64 × Nat)) (wd : BitVec 64) (Place Wj : BitVec 64 → Prop),
         Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n ∧ InvFrameB Inv W B ∧
           (∀ c, ∀ f ∈ steps c, ∀ s, SameOutside s.1 (f s).1 (fun p ↦ W c p ∨ B (f s).1 p) ∧
             ∀ p, HeapAt H (f s).1 p → HeapAt H s.1 p ∨ j.Fresh p) ∧
-          (∀ d, AlignedWords (L d)) ∧ AlignedWords O ∧ (∀ q, Wj q → J q ∧ ¬ InRegions rs q) ∧
+          (∀ d, AlignedWords (L d)) ∧ (∀ q, Wj q → J q ∧ ¬ InRegions rs q) ∧
           (∀ d q, InWords (L d) q → Wj q ∨ HeapAt H d q) ∧
           (∀ p, Place p → InHole p) ∧ (HoleUnmapped d0 ∨ ∃ p, HeapAt H d0 p) ∧
-          SinkStepsRealizedIn exe rt Ss sink j J H T n first k blk L O Place Wj steps l0 Pre Same)
-
-/-- The sink's facts give `SinkAdmissibleAt`, `TransformPreAt`'s clause. -/
-theorem SinkFrames.admissible [Kraken.Labels] {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
-    {first k : Nat} {blk : Nat → List K} {σ : RtState} {T : Nat} {sc : Scratches} {cell : BitVec 64}
-    {be : Nat → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Pre Inv : DataMem → Prop}
-    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Ready : Claim → DataMem → Prop}
-    {Free : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {n : Nat} {d0 : DataMem}
-    (h : SinkFrames exe rt Ss sink j first k blk σ T sc cell be Same Pre Inv J H Ready Free rs n d0) :
-    SinkAdmissibleAt σ T sc cell be Same Pre Inv J H Ready Free rs n := by
-  obtain ⟨B, P, W, R, hu, hc, hB, hif, his, hrs, hff, hJ, hW, -, -, -, hr⟩ := h
-  refine ⟨B, P, W, R, hu, hc, fun d p hp ↦ (hB d p hp).1, hif, his, hrs, hff, hJ, hW, hr.imp ?_ ?_⟩
-  · rintro ⟨A, h1, h2, h3, h4, h5, -⟩
-    exact ⟨A, h1, h2, h3, h4, h5⟩
-  · rintro ⟨Loc, steps, l0, L, O, Place, Wj, h1, h2, h3, -, h4, h5, -⟩
-    exact ⟨Loc, steps, l0, L, O, h1, h2, h3, h4, h5⟩
+          SinkStepsRealizedAt exe rt Ss sink j J H T n first k blk L wd Place Wj steps l0 Pre Same)
 
 /-! ## The entry's facts -/
 
@@ -106,10 +89,10 @@ abbrev entryRo [Kraken.Labels] (a : TransformArgs) (jt : Label × List UInt8) : 
 
 /-- **What `transform` and its jobs keep** at the entry `m`: the stack and the return address, the regions, and the
 bytes the pool reads (`PoolReads`: the pool's blocks, the statics, `WORKER_ID` and the `SCRATCH` cells). -/
-def Held [Kraken.Labels] (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs)
+def Held [Kraken.Labels] (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs)
     (jt : Label × List UInt8) (ev tb : BitVec 64) (m : MachineData) (p : BitVec 64) : Prop :=
   scratchRet m S p ∨ InRegions (entryRw sc a ev tb m ++ entryRo a jt) p ∨
-    PoolReads pool wp T cell sc.tbs sc.off m.dmem p
+    PoolReads pool wp T cell sc.tbs sc.off m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p
 
 /-- **The entry's facts beyond `TransformPre`**, the table's buffers at `ev` and `tb`, `jt` the gathered passes' jump
 table. `Keep.keep_entry` (`Commit/X64/Keep/Entry.lean`) proves them at `commit_keeping`'s calls and
@@ -141,14 +124,14 @@ structure TransformEntryAt [Kraken.Labels] (exe : Executable) (rt : Runtime) (S 
     Prop where
   rw : RegionsRo σ m S (entryRw sc a ev tb m) (entryRo a jt)
   scr : ScratchPre T sc (entryRw sc a ev tb m ++ entryRo a jt)
-  shared : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ InRegions (entryRw sc a ev tb m ++ entryRo a jt) q
+  shared : ∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → ¬ InRegions (entryRw sc a ev tb m ++ entryRo a jt) q
   jtSafe : RodataSafe σ pool wp T m.dmem (tableRegions [jt])
   jtAt : TablesAt m S [jt]
   offJ : ∀ p, InRegions (entryRw sc a ev tb m) p → ¬ J p
   slotJ : ∀ p, InRange (sinkSlot a).1 (sinkSlot a).2 p → ¬ J p
   roJ : ∀ d p, j.Inv d → InRegions (entryRo a jt) p → J p → d.get? p = m.dmem.get? p
-  heap : ∀ p, Held S T pool wp cell sc a jt ev tb m p → ¬ HeapAt H m.dmem p
-  fresh : ∀ p, (m.dmem.get? p).isSome → Held S T pool wp cell sc a jt ev tb m p → ¬ j.Fresh p
+  heap : ∀ p, Held σ S T pool wp cell sc a jt ev tb m p → ¬ HeapAt H m.dmem p
+  fresh : ∀ p, (m.dmem.get? p).isSome → Held σ S T pool wp cell sc a jt ev tb m p → ¬ j.Fresh p
   conv : (ProverAsm.Model.Ntt.Plan.new T a.N a.numNtts a.start).fusesRows = true →
     ∀ (cl : Claim) d0 d d', cl.start < cl.stop → a.claimReady j (a.blockLog T) cl d0 →
       SameOutside d d' (fun p ↦ InRange (scratchCell (sc.tbs 0) sc.off) scratchCellBytes p) →

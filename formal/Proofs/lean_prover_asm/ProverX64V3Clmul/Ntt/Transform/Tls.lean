@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.Spec
-public import ProverX64V3Clmul.Ntt.Transpose.TlsCall
+public import ProverX64V3Clmul.Runtime.Common
+public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `transform`'s calls of `__tls_get_addr`
@@ -25,6 +27,13 @@ open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.
 set_option Elab.async false
 
 @[expose] public section
+
+/-- **The runtime's precondition for a smaller stack.** -/
+theorem rtPre_mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m : MachineData}
+    (h : RtPre rt S σ m) (hle : S' ≤ S) : RtPre rt S' σ m :=
+  ⟨ProverX64V3Clmul.Runtime.StackOk.mono h.1 hle, h.2.1, h.2.2.1,
+    fun p hp ↦ h.2.2.2.1 p (ProverX64V3Clmul.Runtime.scratchRet_mono h.1 hle hp), h.2.2.2.2.1,
+    fun l hl i hi hp ↦ h.2.2.2.2.2 l hl i hi (ProverX64V3Clmul.Runtime.scratchRet_mono h.1 hle hp)⟩
 
 section
 variable [Host]
@@ -88,7 +97,7 @@ theorem Pre.regs_safe {c : Call} (h : Pre c) {q : BitVec 64} (hq : InRegions c.r
   · exact ofRs (reg c.m0 .rdi, 48) (mem _ (by simp [TransformArgs.regions])) hin
       (hmap (reg c.m0 .rdi, 48) (by simp) hin)
   · have hd : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inr (.inl hin)
-    obtain ⟨-, hown, -, hn⟩ := hSA.2.2.2 q hd
+    obtain ⟨-, hown, -, hn⟩ := hSA.2.2.2.1 q (.inl hd)
     exact ⟨hown, fun ⟨r, hr, hin⟩ ↦ hn ⟨r, List.mem_append_left _ hr, hin⟩,
       hmap (addrOf topologyLabel, 20) (by simp) hin⟩
 
@@ -148,7 +157,7 @@ theorem Pre.stack_out (hp : Pre c) {a : BitVec 64} (hs : scratchRet c.m0 c.S a)
   · exact ofRs (reg c.m0 .rsi, nttBytes) (mem _ (by simp [TransformArgs.regions, nttRegions])) hin
   · exact ofRs (c.a.src, 32) (mem _ (by simp [TransformArgs.regions])) (by rw [← hr8]; exact hin)
   · exact ofRs (reg c.m0 .rdi, 48) (mem _ (by simp [TransformArgs.regions])) hin
-  · exact (hSA.2.2.2 a (.inr (.inl hin))).1 hs
+  · exact (hSA.2.2.2.1 a (.inl (.inr (.inl hin)))).1 hs
 
 omit [Host] in
 /-- A smaller stack's bytes below RSP are a larger one's. -/
@@ -166,7 +175,7 @@ theorem scratch_mono {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat)
 and `19` kept. -/
 theorem leaf_alias {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) {i : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {d : MachineData}
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (h17 : g' 17 = g 17) (h19 : g' 19 = g 19) :
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (h17 : g' 17 = g 17) (h19 : g' 19 = g 19) :
     ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
   rw [hBl.aliases] at hq
@@ -192,14 +201,14 @@ byte of `A`'s frame, of the walk's writes `lim` or of `A`'s heap part is in `B`'
 source's bytes past `c291`). -/
 theorem leaf_dirty {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) {i j : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {d : MachineData}
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim)
     (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j) (hheap : ∀ a, c.heap i g a → c.heap j g' a)
     (h17 : g' 17 = g 17) (a : BitVec 64)
     (h : InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ c.heap i g a) :
     InLim (B.envAt k g' d) B.dirty a ∨ c.heap j g' a := by
   have hAp : Plain A := hAl.plain
   have hBp : Plain B := hBl.plain
-  have h8 : g Reg64.r8.idx = reg c.m0 .r8 := hA.fixed.regs .r8
+  have h8 : g Reg64.r8.idx = reg c.m0 .r8 := (Call.fx hA).regs .r8
   have hfr : ∀ {b : BitVec 64} {sz : Nat}, (A.envAt k g st.data).regions[0]? = some (b, sz) →
       (b.toNat + 0 ≤ a.toNat ∧ a.toNat < b.toNat + 624) → InLim (B.envAt k g' d) B.dirty a := fun hb h12 => by
     rw [regions_at hAp.r0] at hb
@@ -233,7 +242,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hSr : Sr ≤ c.S - fsz)
     {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) (hAb : A.born = []) {i j : Nat} (hij : (i, j) ∈ tlsEdges)
     (hheap : ∀ g g' a, c.heap i g a → c.heap j g' a)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A (fact c PM i) g st)
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "__tls_get_addr@PLT" B.i)) {σ : List (Nat × Sym)}
     {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
@@ -244,18 +253,20 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
       (∀ n, n ≠ 30 → g' n = (sv σ n).eval (A.envAt k g st.data)) → d.df = false →
       (∀ p, InRange (reg c.m0 .r8) 32 p → d.dmem.get? p = st1.data.dmem.get? p) → baseF c j g' d) :
     Eventually (step1 Host.exe)
-      (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap j) B (fact c PM j) g' s) st1 := by
+      (fun s => AtStop s ∨ ∃ g', At2 k c.mR fsz c.Out (c.heap j) B (fact c PM j) g' s) st1 := by
   let E := A.envAt k g st.data
   have hAp : Plain A := hAl.plain
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept c.m0.dmem st1.data.dmem := fun p hp => hk1 p (hA.kept p hp)
+  have hkR : Kept c.mR.dmem st1.data.dmem := fun p hp => hk1 p (hA.kept p hp)
+  have hk0 : ∀ p, InRegions c.regs p → (c.m0.dmem.get? p).isSome → (st1.data.dmem.get? p).isSome := fun p hr hp =>
+    hkR p (by rwa [Call.mR_in (fun h => h hr)])
   have hw : writesWithin S lim = true := by
     have := hok
     simp only [callOk2, Bool.and_eq_true] at this
     exact this.1.1.1.1.2
   have hW := hm.sameOutside_within hA.wf hw
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+    rw [← (Call.fx hA).base, BitVec.add_sub_cancel]
   have hPM1 : PM i g st1.data := hPM.frame i i g g st.data st1.data (.inl rfl) (fun _ _ => rfl)
     (hW.mono fun a h => walkW_of_lim hA hAp hlim h) hk1 hA.p.2
   have hb0 : E.base 0 = g 17 := Env.base_eq (n := fsz + 8) (by
@@ -266,7 +277,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     show E.base 0 + BitVec.ofInt 64 0 = _
     rw [hb0, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  obtain ⟨σr, hpre, hown, hword, hcont⟩ := hT.tls i j g st1.data hij hPM1 hrsp1
+  obtain ⟨σr, hpre, hown, hmapI, hword, hcont⟩ := hT.tls i j g st1.data hij hPM1 hrsp1
   have hrdi1 : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs .rdi _ hrdi
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -, -, -, hIDP, -⟩ := hp.pre
@@ -294,11 +305,11 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     · rw [e1]
       omega
   refine Eventually.mono (At2.call hA hm hpc (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σr)
-      ⟨ProverX64V3Clmul.Ntt.Transpose.RtPre.mono hpre hSr, by rw [hrdi1]; exact fun i hi => hk0 _ (hIDP.2.2.1 i hi),
+      ⟨rtPre_mono hpre hSr, by rw [hrdi1]; exact hmapI,
         by rw [hrdi1]; exact hnwIT, hm.df.trans hA.p.1.2.b0.df⟩ rfl
-      (Rc := fun a ↦ σr.own a ∨ scratch st1.data Sr a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
+      (Rc := fun a ↦ σr.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
       hok ?_) fun s2 h => .inr ⟨_, h⟩
-  intro st2 ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩
+  intro st2 ⟨⟨σ', hpost, hlive, hrax, hhole⟩, hdf2⟩
   -- the ghosts at `B`
   have gσ : ∀ n, n ≠ 30 → gC σ [(.rax, 30)] [] E st2.data n = (sv σ n).eval E := fun n hn => by
     unfold gC
@@ -318,20 +329,24 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     simp only [gC, List.find?, beq_self_eq_true]
     rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax, hrdi1, hword.2]
     exact BitVec.add_zero _
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a ha => ?_) (fun a ha => .inl (hscrOut a ha)) (fun _ h => h.elim)
+  refine ⟨CallEff.of_rtpost_unm hpost hkR (fun a ha => ?_) (fun a ha => .inl (hscrOut a ha))
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by rw [hBl.rs]; decide), fun q hq => ?_,
     fun q (hq : q ∈ B.bounds) => by rw [hBl.bounds] at hq; exact absurd hq List.not_mem_nil, fun a h => ?_, ?_⟩
   · -- the runtime's new bytes are the outer memory's, or not data memory at the entry
+    refine Call.mR_unm fun hr => ?_
     rcases hown a ha with h | h | h
-    · exact .inl fun hr => (hp.regs_safe hr).1 h
-    · exact .inr h
-    · exact .inl fun hr => (hp.regs_safe hr).2.1 (blocks_regions h)
+    · exact (hp.regs_safe hr).1 h
+    · have := (hp.regs_safe hr).2.2
+      unfold Unm at h
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+    · exact (hp.regs_safe hr).2.1 (blocks_regions h)
   · -- the cut's regions are none of the runtime's and off `__tls_get_addr`'s stack
     have hno := hA.outer r b n hr (by rw [hAb]; exact List.not_mem_nil) i hi
     have hreg : InRegions c.regs (b + BitVec.ofNat 64 i) := Classical.not_not.mp hno
     obtain ⟨hown0, hscr0, hmap0⟩ := hp.regs_safe hreg
-    rcases h with h | h | h
+    rcases h with h | h
     · rcases hown _ h with h | h | h
       · exact hown0 h
       · unfold Unm at h
@@ -339,7 +354,6 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
         cases hmap0
       · exact hscr0 (blocks_regions h)
     · exact hno (hscrOut _ h)
-    · exact h
   · -- the stack argument's alias
     exact leaf_alias hAl hBl hA (glow 17 (by decide)) (glow 19 (by decide)) q hq
   · -- the frame stays dirty, the source's bytes and the heap part `B`'s heap part
@@ -362,10 +376,10 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
         · exact hscr0 (blocks_regions h)
       · exact hscrOut p h hreg
       · exact h
-      · have := hk0 p hmap0
+      · have := hk0 p hreg hmap0
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
-    exact ⟨hbase _ _ glow g30 gσ hdf2 hsrc, hcont _ σ' st2.data (fun n hn => glow n (by omega)) hpost' hlive⟩
+    exact ⟨hbase _ _ glow g30 gσ hdf2 hsrc, hcont _ σ' st2.data (fun n hn => glow n (by omega)) hpost' hlive hhole⟩
 
 end
 

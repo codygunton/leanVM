@@ -87,9 +87,9 @@ structure PMTls [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
   tls : ∀ i j g d, (i, j) ∈ tlsEdges → PM i g d → rspOf d = g 17 →
     ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧
       (∀ p, σ.own p → c.σ.own p ∨ Unm c.m0 p ∨ InRegions (c.sc.blocks c.T) p) ∧
-      WordAt d.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+      Mapped d.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt d.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
       ∀ g' σ' d', (∀ n < 20, g' n = g n) → RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' →
-        σ'.live = σ.live → PM j g' d'
+        σ'.live = σ.live → HoleKept d d' → PM j g' d'
 
 /-- **What the gathered passes' loop needs of the phase-memory part `PM`**: a walk's writes keep it, the ghosts
 below `20` kept, along the loop's edges: into the loop (`c439` to `c461`, ghost `80` `start`), to a pass's
@@ -362,7 +362,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- The bytes a walk writes (`lim`, `LimOk`) at a `Plain` cut are `WalkW`'s. -/
 theorem walkW_of_lim {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {i : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
     {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) {a : BitVec 64}
     (h : ∃ p ∈ lim, ∃ b sz, (A.envAt k g st.data).regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) : WalkW g a := by
@@ -406,14 +406,14 @@ regions), along an edge of `pmEdges` the plan takes, under `σ` naming ghosts fr
 fact, given its base part. -/
 theorem Call.stepG {PM : PMem} (hPM : PMOk c PM) {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) {i j : Nat}
     {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) A (fact c PM i) g st)
     (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B 7 S lim = true) (hlim : LimOk lim) (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
     (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
     (hB : baseF c j (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 fsz c.Out (c.heap j) B (fact c PM j) (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.mR fsz c.Out (c.heap j) B (fact c PM j) (gOf σ (A.envAt k g st.data)) st' := by
   let E := A.envAt k g st.data
   have hp : Plain A := hAl.plain
   have hl : ∀ n < 20, gOf σ E n = g n := fun n hn => gOf_low hσ E hn
@@ -446,7 +446,7 @@ theorem Call.stepG {PM : PMem} (hPM : PMOk c PM) {A B : Cut2} (hAl : BaseLike A)
 /-- **A leaf at a cut** of the walks, from a `baseT` cut to a `baseT` cut (`Call.stepG`). -/
 theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB : List (Reg64 × Sym)}
     {wA wB : List Write} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap i) (baseT t i rA wA) (fact c PM i) g st)
+    (hA : At2 k c.mR fsz c.Out (c.heap i) (baseT t i rA wA) (fact c PM i) g st)
     (hm : Match ((baseT t i rA wA).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + j))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
@@ -454,7 +454,7 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
     (h3 : 291 < i ∨ (3, 0, 32) ∈ lim → 291 < j)
     (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
     (hB : baseF c j (gOf σ ((baseT t i rA wA).envAt k g st.data)) st'.data) :
-    At2 k c.m0 fsz c.Out (c.heap j) (baseT t' j rB wB) (fact c PM j)
+    At2 k c.mR fsz c.Out (c.heap j) (baseT t' j rB wB) (fact c PM j)
       (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' :=
   Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim h3 hσ hE hEk hB
 
@@ -462,11 +462,11 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
 on set** at a cut, the fact kept: the base part names none of them, and the phase-memory part keeps the ghosts below `20` and, at
 one cut, `80` to `86`. -/
 theorem Call.upd {PM : PMem} (hPM : PMOk c PM) {A : Cut2} {i j : Nat} {x : BitVec 64}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.mR fsz c.Out (c.heap i) A (fact c PM i) g st)
     (hj : 42 ≤ j ∧ (j < 62 ∨ (70 ≤ j ∧ j < 78) ∨ (87 ≤ j ∧ j < 100) ∨ (132 ≤ j ∧ j < 140) ∨ (147 ≤ j ∧ j < 150) ∨
       160 ≤ j))
     (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
-    At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) (setG g j x) st := by
+    At2 k c.mR fsz c.Out (c.heap i) A (fact c PM i) (setG g j x) st := by
   refine At2.update hA (by omega) hrs hS (fun _ => Iff.rfl)
     ⟨⟨hA.p.1.1, hA.p.1.2.of_low fun n hn => setG_ne (by omega)⟩, ?_⟩
   · exact hPM.frame i i g _ st.data st.data (.inl rfl) (fun n hn => setG_ne (by omega))

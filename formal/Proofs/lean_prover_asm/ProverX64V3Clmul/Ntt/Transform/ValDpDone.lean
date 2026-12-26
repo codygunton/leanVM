@@ -73,12 +73,13 @@ theorem Call.dp_outNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Pool}
   have offBf : ∀ q, c.ArgSafe q → ¬ c.dpWin q → m'.dmem.get? q = m.dmem.get? q := by
     intro q hs hb
     refine hE.s2 q fun h1 ↦ ?_
-    rcases h1 with h1 | h1 | h1 | h1 | h1
+    rcases h1 with h1 | h1 | h1 | h1 | h1 | h1
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inl h1)
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inl h1))
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inl h1)))
     · exact h1.elim hb (notCell q hs)
-    · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr h1)))
+    · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr (.inl h1))))
+    · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr (.inr h1))))
   have winSafe : ∀ q, c.dpWin q → c.ArgSafe q := fun q hq ↦ h.argSafe (.inl hq)
   -- the window at the call's entry, mapped
   have hwm : c.WinAt (c.s3 pool f z).2 m.dmem := hw.congr fun q hq ↦ (kept q (winSafe q hq)).2
@@ -97,7 +98,7 @@ theorem Call.dp_outNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Pool}
     intro q hq
     have hs := winSafe q hq
     rw [(kept q hs).1, hval q (.inl hq) (notCell q hs) (fun hr ↦ (hs.kit hkc hd hI hStk hE.k1).2
-      (.inr (.inr (.inr (hTk ▸ hr))))), hce q fun hc ↦ notCell q hs ⟨0, h.T_pos, hc⟩]
+      (.inr (.inr (.inr (.inl (hTk ▸ hr)))))), hce q fun hc ↦ notCell q hs ⟨0, h.T_pos, hc⟩]
   refine ⟨σ', lines', hD', hH', ?_, (hwX.congr hout).of_eq heq, fun q hq ↦ ?_⟩
   · refine wordAt_one_of_get ?_
     show stt.data.dmem.get? (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) = some 0
@@ -135,7 +136,7 @@ theorem Call.dpBfD_f (hfr : c.plan.fusesRows = true) (d : MachineData) : c.dpBfD
 /-- Fusing rows, the deep dispatch's site facts are `JobValOld`. -/
 theorem Call.dpValK_f (hfr : c.plan.fusesRows = true) :
     c.dpValK = JobValOld c.T c.dpN c.hoEff c.j.Same
-      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q)) c.cellsF
+      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ (2 ≤ c.T ∧ (InRange c.pool poolBytes q ∨ LateFree c.σ c.wp c.T c.sc.tbs q))) c.cellsF
       c.sc.tbs c.sc.off c.H := by
   funext σ l σ' l' m m'
   unfold Call.dpValK
