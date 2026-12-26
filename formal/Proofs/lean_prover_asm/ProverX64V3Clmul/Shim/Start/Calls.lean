@@ -122,7 +122,7 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
     (hk : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base) (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hdf : d2.df = false) (hW : ∀ a, W a → InFrame c a ∨ T a) (hT : ∀ a, T a → c.rc.Fresh a)
     (hown : ∀ a, σ'.own a → σ.own a ∨ (d1.dmem.get? a).isNone)
-    (hlive : σ'.live = new ++ σ.live) (hnd : new.Nodup)
+    (hlive : σ'.live.Perm (new ++ σ.live)) (hnd : new.Nodup)
     (hnew : ∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
     (hhole : HoleKept c.m0 d2) (hag : AgreeOn c.m0.dmem d1.dmem (staticsIn c.m0.dmem)) :
@@ -136,7 +136,7 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
     · rw [Option.isNone_iff_eq_none.mp h'] at hsome
       cases hsome
   have hmem : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rw [hlive]; exact List.mem_append_right _ hb
+    exact hlive.mem_iff.mpr (List.mem_append_right _ hb)
   refine ⟨hdf, ⟨σ', hn2, ⟨?_, fun b hb ↦ ?_⟩, ⟨fun b hb ↦ hmem b (hlv.1 b hb), fun b hb ↦ ?_⟩⟩,
     fun p hp hm ↦ ?_, hhole, agree_post h hn hrsp hpost (fun a hw ↦ (hW a hw).imp (fun hf ↦ by
       have := h.rsp
@@ -156,9 +156,8 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
     · obtain ⟨hl, hf, -, hpos⟩ := ht.2 b hb
       exact ⟨hmem b hl, hf, fun _ _ ↦ rfl, hpos⟩
     · refine ⟨?_, hfresh b hb, fun _ _ ↦ rfl, (hnew b hb).1⟩
-      rw [hlive]; exact List.mem_append_left _ hb
-  · rw [hlive] at hb
-    rcases List.mem_append.mp hb with hb | hb
+      exact hlive.mem_iff.mpr (List.mem_append_left _ hb)
+  · rcases List.mem_append.mp (hlive.mem_iff.mp hb) with hb | hb
     · exact .inr (hfresh b hb)
     · exact hlv.2 b hb
   · rw [call_R h hn hk hrsp hpost hW hT hp hm]

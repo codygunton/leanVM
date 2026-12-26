@@ -109,8 +109,8 @@ theorem stackOkP : StackOk sP 0 :=
   stackOk0 sP 56 (by decide +kernel) rfl rfl (show 8 ≤ (frameO r13O rbpO).length by rw [length_frameO]; decide +kernel)
     (by decide +kernel)
 
-theorem fragmentFrameP :
-    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 proveCommitLoc.frameBytes (rsP ++ proveCommitLoc.frame sP) sP :=
+theorem fragmentFrameP {ix : List (BitVec 64 × Nat)} :
+    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 proveCommitLoc.frameBytes (rsP ++ proveCommitLoc.frame sP) sP ix :=
   fragmentFrame_of 2888 _ sP 56 (by decide +kernel) rfl rfl
     (show 2888 ≤ (frameO r13O rbpO).length by rw [length_frameO]) (by decide +kernel) (by decide +kernel)
     (regionsApart_of _ _ (by decide +kernel)) (regionsApart_of _ _ (by decide +kernel))

@@ -252,7 +252,8 @@ theorem rehash_rt (he : Entry c) (hS : StrA c bl0 M0 h ss ps tm) (hrt : c.fr.RtN
     (hd : rspOf d1 = c.fr.base) (hk : Kept c.m0.dmem d1.dmem) {σ'' : RtState} {ctrl' : BitVec 64} {m : Nat}
     (hpost : RtPost c.rt c.S σ' σ'' (TabG c h) d1 d2)
     (hown : ∀ a, σ''.own a → σ'.own a ∨ (d1.dmem.get? a).isNone ∨ InRegions (HashTable.block 24 h.ctrl h.t.mask) a)
-    (hlive : σ''.live = HashTable.block 24 ctrl' m ++ (HashTable.block 24 h.ctrl h.t.mask).foldl List.erase σ'.live)
+    (hlive : σ''.live.Perm
+      (HashTable.block 24 ctrl' m ++ (HashTable.block 24 h.ctrl h.t.mask).foldl List.erase σ'.live))
     (hmov : ProverAsm.Statement.TranscriptTier.Moved c.S σ' σ'' d1 d2 (HashTable.block 24 h.ctrl h.t.mask)
       (HashTable.block 24 ctrl' m)) (hh : HoleKept d1 d2) :
     c.fr.RtNow σ'' (HashTable.block 24 ctrl' m ++ (h.s.block 40 ++ (h.p.block 8 ++ bl0))) d2 ∧

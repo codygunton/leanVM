@@ -107,7 +107,7 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
   have hW' : ∀ a, W a → InFrame c a ∨ T a := fun a ha ↦
     (hW a ha).imp (inLim0_frame hrs hA.fixed hclim hclim0 h) id
   refine ⟨σ', W, hrp, hW, hown, fun b hb ↦ (List.not_mem_nil hb).elim, fun _ _ _ ↦ ?_⟩
-  have hbase := base_call h hn ht hlv hin1 hk1 hrsp1 hrp hdf2 hW' hT hown hlive hnd hnew
+  have hbase := base_call h hn ht hlv hin1 hk1 hrsp1 hrp hdf2 hW' hT hown (.of_eq hlive) hnd hnew
     (hhole1.trans hH2) hag1
   refine hP σ s2.data hb1c hsame hbase (fun a ha hnc hnl ↦ ?_) (fun b hbm j hj hnT ↦ ?_)
     (fun a ha hnf hnT hnl ↦ ?_) hq
@@ -266,7 +266,7 @@ theorem plain_callT (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
   have hW' : ∀ a, W a → InFrame c a ∨ T a := fun a ha ↦
     (hW a ha).imp (inLim0_frame hrs hA.fixed hclim hclim0 h) id
   refine ⟨σ', W, hrp, hW, hown, fun b hb ↦ (List.not_mem_nil hb).elim, fun _ _ _ ↦ ?_⟩
-  have hbase := base_call h hn ht hlv hin1 hk1 hrsp1 hrp hdf2 hW' hT hown hlive hnd hnew
+  have hbase := base_call h hn ht hlv hin1 hk1 hrsp1 hrp hdf2 hW' hT hown (.of_eq hlive) hnd hnew
     (hhole1.trans hH2) hag1
   refine hP σ s2.data hb1c hsame hbase (fun a ha hnc hnl ↦ ?_) (fun b hbm j hj hnT ↦ ?_)
     (fun a ha hnf hnT hnl ↦ ?_) hq

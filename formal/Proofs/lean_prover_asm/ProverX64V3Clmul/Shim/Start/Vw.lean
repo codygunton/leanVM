@@ -165,7 +165,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
     exact ⟨by simp only; omega, by simp only; omega⟩
   · rw [hlive]; exact List.mem_append_right _ (ht.2 b hbm).1
   · exact (held_inFrame h (hWF _ hwj)).not_fresh ((ht.2 b hbm).2.1 j hj)
-  have hbase := base_call h hn ht hlv hin hk1 hrsp hpost hdf2 hW (fun _ h ↦ h.elim) hown hlive hnd hnew
+  have hbase := base_call h hn ht hlv hin hk1 hrsp hpost hdf2 hW (fun _ h ↦ h.elim) hown (.of_eq hlive) hnd hnew
     (hhole1.trans hhole2) hag1
   refine hP s2.data new hbase (fun a ha hno hnl ↦ ?_) (fun b hbm j hj ↦ ?_)
     (fun a ha hnf hnl ↦ ?_) (by rw [← hrdi]; exact hout)

@@ -44,10 +44,10 @@ theorem rtNow_apart (h : f.RtNow σ' bl d) {x y : Region} (hx : x ∈ bl) (hy : 
 omit [Kraken.Labels] in
 /-- **The live blocks after a call that replaced `old`**, at most one block, by `new`. -/
 theorem swap_live (hold : old.length ≤ 1) (hd : ProverAsm.Runtime.LiveDisjoint σ')
-    (hpos : ∀ b ∈ old, 0 < b.2) (h : σ''.live = new ++ old.foldl List.erase σ'.live) :
+    (hpos : ∀ b ∈ old, 0 < b.2) (h : σ''.live.Perm (new ++ old.foldl List.erase σ'.live)) :
     LiveSwap σ' σ'' old new := fun b ↦ by
   show b ∈ σ''.live ↔ (b ∈ σ'.live ∧ b ∉ old) ∨ b ∈ new
-  rw [h, List.mem_append, or_comm]
+  rw [h.mem_iff, List.mem_append, or_comm]
   refine or_congr ?_ Iff.rfl
   match old, hold, hpos with
   | [], _, _ => simp
@@ -118,12 +118,11 @@ theorem rtNow_swap (he : f.Ok) (hrt : f.RtNow σ' (old ++ rest) d1) (hk : Kept f
 omit [Kraken.Labels] in
 /-- **The new block is none of the function's others.** -/
 theorem swap_nodup (hold : old.length ≤ 1) (hnew : new.length ≤ 1) (hd : ProverAsm.Runtime.LiveDisjoint σ'')
-    (hlive : σ''.live = new ++ old.foldl List.erase σ'.live) (hpos : ∀ b ∈ rest, 0 < b.2)
+    (hlive : σ''.live.Perm (new ++ old.foldl List.erase σ'.live)) (hpos : ∀ b ∈ rest, 0 < b.2)
     (hl : ∀ b ∈ rest, b ∈ σ'.live) (hn : (old ++ rest).Nodup) : (new ++ rest).Nodup := by
   obtain ⟨-, hr, hdis⟩ := List.nodup_append.mp hn
-  have hd' : (new ++ old.foldl List.erase σ'.live).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := by
-    rw [← hlive]
-    exact hd
+  have hd' : (new ++ old.foldl List.erase σ'.live).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
+    hlive.pairwise hd fun h ↦ by unfold Apart at h ⊢; omega
   refine List.nodup_append.mpr ⟨?_, hr, fun x hx y hy he ↦ ?_⟩
   · match new, hnew with
     | [], _ => exact List.nodup_nil

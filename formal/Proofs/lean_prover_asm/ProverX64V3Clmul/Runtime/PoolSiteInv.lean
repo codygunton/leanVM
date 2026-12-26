@@ -69,7 +69,6 @@ theorem OffLive.of_new (h : OffLive σ T it cell tbs off)
       cases hs
     · exact h q hq b0 hb0 hin0
 
-omit [Kraken.Labels] in
 /-- **A byte of `RtMem` is `FromRt`**: a scratch line of a byte or more is live (`TlsScratch`). -/
 theorem fromRt_of_rtMem {lines : Nat → BitVec 64 × Nat}
     (htls : TlsScratch σ T tbs off lines d) {q : BitVec 64} (h : RtMem σ T lines d q) : FromRt σ d q := by
@@ -93,7 +92,7 @@ theorem OffLive.of_rtStep {rt : Runtime} {lines lines' : Nat → BitVec 64 × Na
       (∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q) →
         (m.dmem.get? q).isSome ∧ ¬ σ.own q)
     (hs : RtStep rt T tbs off σ lines σ' lines' m m') : OffLive σ' T it cell tbs off :=
-  h.of_new hfix fun b hb hn q hq ↦ fromRt_of_rtMem htls (hs.2.2.2.2.2 b hb hn q hq)
+  h.of_new hfix fun b hb hn q hq ↦ fromRt_of_rtMem htls (hs.2.2.2.2.2.1 b hb hn q hq)
 
 /-- **`OffLive` across a step that hands out one block** `(p, n)` (`Handed`, from the runtime's
 memory, unmapped bytes or the bytes `G`, each in a block live before), the other live blocks live
@@ -159,12 +158,12 @@ theorem fixed_of_ready {pool wp : BitVec 64} {sc : Scratches} (h : PoolReady σ 
   · refine ⟨?_, hrd q (.inr hq)⟩
     have := hit.1 _ hq
     rwa [eq_add_off] at this
-  · obtain ⟨w0, hw0, -⟩ := h.1.2.2.1
+  · have hw0 := h.1.2.2.1
     refine ⟨?_, hrd q (.inl (.inr (.inr (.inr (.inl hq)))))⟩
     have := hw0.1 _ hq
     rwa [eq_add_off] at this
   · have hs := h.1.2.2.2.1 i hi
-    refine ⟨?_, (hs.2.2.2 q hq).1⟩
+    refine ⟨?_, (hs.2.2.2.1 q hq).1⟩
     have := hs.1.2.2.2.2.2.2.2.2.1 _ hq
     rwa [eq_add_off] at this
 

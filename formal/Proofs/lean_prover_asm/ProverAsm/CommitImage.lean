@@ -131,8 +131,8 @@ private theorem relro_image {t : Label × List RelroItem} (h : t ∈ proverRelro
 
 private theorem tls_image {l : Label} (h : l ∈ tlsIndexSyms) : (addrOf l, 16) ∈ imageRegions := by
   unfold imageRegions tlsIndexRegions
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (f := addrOf) h))))
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (f := addrOf) h)))))
 
 /-- A read-only table and a relocated one, neither empty, are apart. -/
 theorem table_relro_apart (hS : ImageSafe σ d) {t : Label × List UInt8} (ht : t ∈ proverRodata)

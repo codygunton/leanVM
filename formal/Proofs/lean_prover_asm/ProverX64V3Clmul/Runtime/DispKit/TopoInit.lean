@@ -114,6 +114,7 @@ structure HeadInvT [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (
   noPanic : NoPanic d.dmem
   poolMap : Mapped d.dmem (addrOf poolLabel) 16
   poolGot : GotApart (addrOf poolLabel) 16
+  poolOwn : ∀ q, InRange (addrOf poolLabel) 16 q → ¬ σ.own q
   poolOff : ∀ q, InRange (addrOf poolLabel) 16 q → ¬ K.Stk c q ∧ q ≠ c.X.it ∧
     ¬ InRange c.X.cell 8 q ∧ ¬ InRange (addrOf topologyLabel) topoBytes q ∧
     ¬ InRange (lineBlock line).1 (lineBlock line).2 q ∧
@@ -134,7 +135,7 @@ def topoCtx (c : DispCtx) (T : Nat) : DispCtx := { c with X := { c.X with T := T
 
 /-- **The head's data after the initializer**, from the head's `d0`, the runtime at `σ` and the
 dispatcher's lines `line` there: the registers and the flag `d0`'s; `HeadInvU` for the `T` threads
-detected; data memory kept; memory changed only at the head's walk's frame bytes, the callees' stack,
+detected; data memory kept but for the runtime's own; memory changed only at the head's walk's frame bytes, the callees' stack,
 `TOPOLOGY`'s `24` bytes, `G`, the runtime's memory and unmapped bytes; the runtime owns nothing new but
 unmapped bytes and keeps its live blocks; the hole left alone. `post` is the call's whole postcondition. -/
 structure TopoHead [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
@@ -142,7 +143,7 @@ structure TopoHead [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (
   regs : d1.regs = d0.regs
   df : d1.df = d0.df
   inv : HeadInvU K (topoCtx c T) σ' line d1
-  kept : Kept d0.dmem d1.dmem
+  kept : KeptOff σ.own d0.dmem d1.dmem
   same : SameOutside d0.dmem d1.dmem (fun q ↦ (HeadW K c q ∧ q ≠ c.X.it) ∨ InRange c.lo (c.S - 8) q ∨
     (InRange (addrOf topologyLabel) topoSize q ∨ G q) ∨ σ.own q ∨ (d0.dmem.get? q).isNone)
   own : ∀ q, σ'.own q → σ.own q ∨ (d0.dmem.get? q).isNone
@@ -247,8 +248,9 @@ theorem cold_call (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     (hw : run code jt cuts s (callS fsz) = some lv) (hok : coldOk l kr back lv = true)
     (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
     {Stp : MachineState → Prop} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : CallOrStop Stp (Kraken.label! l) P Q) (hQk : ∀ m m', Q m m' → Kept m.dmem m'.dmem)
-    {base : BitVec 64} (h16 : 16 ≤ fsz) (hnw : NoWrap base fsz) {st : MachineState}
+    (hspec : CallOrStop Stp (Kraken.label! l) P Q) {base : BitVec 64}
+    (hQk : ∀ m m', Q m m' → ∀ q, InRange base fsz q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome)
+    (h16 : 16 ≤ fsz) (hnw : NoWrap base fsz) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = base + 16#64)
     (hmap : Mapped st.data.dmem base fsz)
     (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
@@ -307,12 +309,12 @@ theorem cold_call (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
   swap
   · exact .done _ (.inl hstop2)
   -- The jump back.
-  have hkm : Kept st.data.dmem st2.data.dmem := fun q h ↦ hQk _ _ hq q (hA.kept q h)
+  have hkm : Mapped st2.data.dmem base fsz := fun i hi ↦ hQk _ _ hq _ (inRange_of_lt _ hi) (hA.kept _ (hmap i hi))
   have hrsp2' : rspOf st2.data = base + 16#64 := by
     rw [hrsp2, hA.rsp, BitVec.add_assoc]
     rfl
   set env' : Env := Env.ofMachine st2.data [(base, fsz)] with henv'
-  have hwf' : env'.WFRo := (Env.wf_of (env := env') ⟨⟨fun i hi ↦ hkm _ (hmap i hi), hnw⟩, trivial⟩
+  have hwf' : env'.WFRo := (Env.wf_of (env := env') ⟨⟨hkm, hnw⟩, trivial⟩
     (List.pairwise_singleton _ _)).toWFRo
   have hm2 : Match env' (callS fsz) st2.data := match_ofMachine ⟨rfl, trivial⟩ ⟨by
     show reg st2.data .rsp = base + BitVec.ofInt 64 16
@@ -406,10 +408,10 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
   have keepS : ∀ q, SharedU c line q → ¬ (InRange (addrOf topologyLabel) topoSize q ∨ G q) →
       q ≠ c.X.it → d1.dmem.get? q = d0.dmem.get? q := fun q hq ↦
     keep q (hT.mapped q hq) (hT.own q hq).1 fun hs ↦ hT.stackX q hs hq
-  have hkd : Kept d0.dmem d1.dmem := fun q hq ↦ by
+  have hkd : KeptOff σ.own d0.dmem d1.dmem := fun q ho hq ↦ by
     by_cases hi : q = c.X.it
     · rw [hi, hit]; rfl
-    · rw [hd q hi]; exact hrtp.1.2 q (hkm q hq)
+    · rw [hd q hi]; exact hrtp.keptOff q ho (hkm q hq)
   have hitO : ¬ σ'.own c.X.it := ownN _ (hT.mapped _ sharedU_it) (hT.own _ sharedU_it).1
   have hitW : WordAt d1.dmem c.X.it 1 0 := wordAt_of_digits (by decide) fun i hi ↦ by
     obtain rfl : i = 0 := by omega
@@ -426,7 +428,7 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
     hT0.1.2.2.2.2.2.2.2.2.1
   refine
     { fr := ⟨hf.S8, hf.lo, hf.top, hf.f16, hf.al⟩
-      stkMapped := fun q hq ↦ hkd q (hT.stkMapped q hq)
+      stkMapped := fun q hq ↦ hkd q (hT.stkOwn q hq) (hT.stkMapped q hq)
       stackX := hT.stackX
       stkOwn := fun q hq ↦ ownN q (hT.stkMapped q hq) (hT.stkOwn q hq)
       stkGot := hT.stkGot
@@ -447,13 +449,13 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
       tls := ?_
       scr := hT.scr
       own := fun q hq ↦ ⟨ownN q (hT.mapped q hq) (hT.own q hq).1, (hT.own q hq).2⟩
-      mapped := fun q hq ↦ hkd q (hT.mapped q hq)
+      mapped := fun q hq ↦ hkd q (hT.own q hq).1 (hT.mapped q hq)
       lineApart := hT.lineApart
       vt := ⟨⟨hT.vt.1.1.of_agree fun i hi ↦ ?_, hT.vt.1.2⟩, fun i hi ↦ ⟨(hT.vt.2 i hi).1,
         (hT.vt.2 i hi).2.1, ownN _ (hT.vt.1.1.1 i hi) (hT.vt.2 i hi).2.2⟩⟩
       uninit := ?_
       noPanic := ?_
-      poolMap := fun i hi ↦ hkd _ (hT.poolMap i hi)
+      poolMap := fun i hi ↦ hkd _ (hT.poolOwn _ (inRange_of_lt _ hi)) (hT.poolMap i hi)
       poolNw := hT.poolNw
       poolGot := hT.poolGot
       poolOff := hT.poolOff }
@@ -480,11 +482,12 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
     intro i hi
     obtain rfl : i = 0 := by omega
     obtain ⟨hsa, hll, -, hcl, ht0, hwd, hlv⟩ := hT0
-    refine ⟨hsa.of_sameOutside hkd (R := fun q ↦ d1.dmem.get? q ≠ d0.dmem.get? q)
+    refine ⟨hsa.of_inScratch (R := fun q ↦ d1.dmem.get? q ≠ d0.dmem.get? q)
+      (fun q hq ↦ hkd q (hq.elim (fun h ↦ (hcl q h).1) fun h ↦ (hT.own q (.inl h)).1))
       (fun q hq ↦ Classical.not_not.mp hq) fun j hj _ ↦ ?_, fun h ↦ hkl _ (hll h),
       fun j hj hne ↦ absurd (by omega) hne, fun q hq ↦ ⟨?_, (hcl q hq).2⟩,
       (congrFun hrtp.2.2.2.2.2.2.1 0).trans ht0,
-      fun q hq ↦ ⟨hkd q (hwd q hq).1, ownN q (hwd q hq).1 (hwd q hq).2.1, (hwd q hq).2.2⟩, fun q hq b hb hin ↦ ?_⟩
+      fun q hq ↦ ⟨hkd q (hwd q hq).2.1 (hwd q hq).1, ownN q (hwd q hq).1 (hwd q hq).2.1, (hwd q hq).2.2⟩, fun q hq b hb hin ↦ ?_⟩
     · have hin := inRange_of_lt (scratchCell (c.X.tbs 0) c.X.off) hj
       exact not_not_intro (keep _ (hcm j hj) (hcl _ hin).1 (hT.scr _ hin).1
         (fun h ↦ (hT.topoOff _ h).2.2.2.2.2.1 hin) (hT.scr _ hin).2)
@@ -675,7 +678,8 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
     ⟨fun q hq ↦ hA.kept q (hK1.kept q hq), fun q hq ↦
       (hA.same q fun h16 ↦ hq (.inl (hstF q (hlow q h16)))).trans (hsm1 q hq)⟩
   refine Eventually.bind (cold_call hp wB okB wC okC (hinit σ)
-    (fun m m' hq ↦ by obtain ⟨⟨_, _, hq⟩, -⟩ := hq; exact hq.1.1.2) (by omega) hf.frame_nw hpc1 hrsp1
+    (fun m m' hq q hin ↦ by obtain ⟨⟨_, _, hq⟩, -⟩ := hq; exact hq.1.keptOff q (hT.stkOwn q (hstF q hin)))
+    (by omega) hf.frame_nw hpc1 hrsp1
     (fun i hi ↦ hK1.kept _ (hfm i hi)) fun m hA ↦
       hT.topoInit_pre (hAk m hA).1 (hAk m hA).2 hA.rsp (hA.df.trans hdf1) hS
         (hRd m (hAk m hA).1 (hAk m hA).2 hA.rsp)) fun st2 h2 ↦ ?_
@@ -698,10 +702,10 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
     · exact (callee_low hf hA.rsp hS hx).elim h16 hlo
     · exact ht hx
     · exact not_isNone_of_isSome (hkm q hs) hx).trans (hA.same q h16)
-  have hkd : Kept st.data.dmem dd := fun q hq ↦ by
+  have hkd : KeptOff σ.own st.data.dmem dd := fun q ho hq ↦ by
     by_cases hi : q = c.X.it
     · rw [hi, hd0]; rfl
-    · rw [hd1 q hi]; exact hpost.1.1.2 q (hkm q hq)
+    · rw [hd1 q hi]; exact hpost.1.keptOff q ho (hkm q hq)
   have hHead : TopoHead K c σ line G st.data σ' T { st.data with dmem := dd } := by
     refine ⟨rfl, rfl, hInv, hkd, fun q hq ↦ ?_, fun q hq ↦ (hpost.2.1 q hq).imp_right (hnoneO q),
       hpost.2.2.1, fun q hqh hn ↦ ?_, ⟨S, m, m', hkm, hsm, hpost, hd1⟩⟩
@@ -738,7 +742,7 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
     refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, fun q _ hin ↦ ?_, fun s hs ↦ ?_⟩
     · rw [hd q]
       by_cases hi : q = c.X.it
-      · subst hi; exact hpost.1.1.2 _ (hkm _ hitS)
+      · subst hi; exact hpost.1.keptOff _ (hT.own _ sharedU_it).1 (hkm _ hitS)
       · rw [← hd1 q hi]; exact hq
     · exact (hd q).trans (hd1 q fun e ↦ hq (.inl e)).symm
     · exact (hd _).trans ((hk2 _ hitS (hT.own _ sharedU_it).1 (fun hx ↦ hitF _ (hlow _ hx) rfl)
@@ -763,10 +767,10 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
   have htopo2 : TopologyAt T st2.data.dmem :=
     ProverX64V3Clmul.Runtime.TopologyAt.of_agree hpost.2.2.2.1 fun i _ ↦ hmem2 _
   obtain ⟨perf, eff, hperf, heff, hTT, -⟩ := ProverX64V3Clmul.Runtime.TopologyAt.counts htopo2
-  have hk02 : Kept st.data.dmem st2.data.dmem := fun q hq ↦ by
-    rw [hmem2 q]; exact hpost.1.1.2 q (hkm q hq)
-  have hwf2 : (K.headEnv c st2.data).WFRo := headEnv_wf hf (fun i hi ↦ hk02 _ (hfm i hi))
-    (hk02 _ hitS) (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo2) hnw20 hitF hftF hitT
+  have hk02 : KeptOff σ.own st.data.dmem st2.data.dmem := fun q ho hq ↦ by
+    rw [hmem2 q]; exact hpost.1.keptOff q ho (hkm q hq)
+  have hwf2 : (K.headEnv c st2.data).WFRo := headEnv_wf hf (fun i hi ↦ hk02 _ (hT.stkOwn _ (hf.frame_stack hi)) (hfm i hi))
+    (hk02 _ (hT.own _ sharedU_it).1 hitS) (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo2) hnw20 hitF hftF hitT
   have hm2 : Match (K.headEnv c st2.data) (restS K) st2.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     show rspOf st2.data = c.base + BitVec.ofInt 64 16

@@ -147,12 +147,17 @@ private theorem vt_image {v : Label × Nat} (h : v ∈ proveVts) : 0 < v.2 ∧ (
 private theorem tls_image {l : Label} (h : l ∈ [inTaskTlsIndexLabel, workerIdTlsIndexLabel]) :
     (addrOf l, 16) ∈ imageRegions := by
   refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
-  exact List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (tlsIndex_mem l h))
+  exact List.mem_append_right _
+    (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (tlsIndex_mem l h)))
 
 /-- Each region of the image's read-only part is one of the image's, of a byte or more. -/
 theorem imageRo_image : ∀ r ∈ imageRo, 0 < r.2 ∧ r ∈ imageRegions := by
   intro r hr
-  refine ⟨?_, List.mem_append_left _ hr⟩
+  have hmem : r ∈ imageRegions := by
+    unfold imageRo at hr
+    simp only [List.mem_append] at hr
+    rcases hr with (h | h) | h <;> simp only [imageRegions, List.mem_append, h, true_or, or_true]
+  refine ⟨?_, hmem⟩
   unfold imageRo at hr
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr

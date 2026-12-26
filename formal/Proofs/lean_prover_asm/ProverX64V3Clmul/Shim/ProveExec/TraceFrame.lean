@@ -11,7 +11,7 @@ public import ProverAsm.Layout.FillJob.Inv
 
 `TraceAt d a …` (`Contract.Layout.Build`) reads the trace's 224 bytes and bytes inside its heap blocks
 (`traceBlocks d a`): each table's rows' chunk headers inside the chunks' buffer, each row inside its chunk's buffer,
-the bytecode counts inside their buffer (each `Vec` within its capacity, as `VecAt` says). `TraceAt.congr`: in a memory
+the bytecode counts inside their buffer (each `Vec` within its capacity, as `VecIn` says). `TraceAt.congr`: in a memory
 that agrees there, the trace and its blocks are the same. `prove_execution` frees other blocks of the run before it
 drops the trace, and its drop's precondition (`DropTracePre`) is then this.
 -/
@@ -47,12 +47,12 @@ theorem Agree.usizeAt {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) (he : Agree 
 
 theorem off_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
 
-theorem vecAt_agree {a p : BitVec 64} {n : Nat} (h : VecAt d a p n) (he : Agree d d' a 24) : VecAt d' a p n := by
+theorem vecIn_agree {a p : BitVec 64} {n : Nat} (h : VecIn d a p n) (he : Agree d d' a 24) : VecIn d' a p n := by
   obtain ⟨cap, h0, h1, h2, h3⟩ := h
   have e0 : Agree d d' a 8 := fun i hi ↦ he i (by omega)
   exact ⟨cap, Agree.usizeAt h0 e0, Agree.usizeAt h1 (he.sub (by omega)), Agree.usizeAt h2 (he.sub (by omega)), h3⟩
 
-/-- The block a `Vec` at `a` owns, from its `VecAt`. -/
+/-- The block a `Vec` at `a` owns, from its `VecIn`. -/
 theorem ownedBlock_of {a p : BitVec 64} {cap : Nat} (h0 : UsizeAt d a cap) (h1 : UsizeAt d (off a 8) p.toNat)
     (elem : Nat) : ownedBlock d a elem = if cap = 0 then [] else [(p, elem * cap)] := by
   unfold ownedBlock
@@ -141,11 +141,11 @@ theorem RowsAt.congr (hloc : RowLocal size rowAt) {a : BitVec 64} {rows : Array 
     rw [wordOf_usizeAt h1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact hcb c hc
   refine ⟨⟨hnw, Agree.usizeAt hlen (he.sub (by omega)), cp, nc,
-    vecAt_agree ⟨cap, h0, h1, h2, hrest⟩ (fun i hi ↦ he i (by omega)), fun i hi ↦ ?_⟩, hblocks⟩
+    vecIn_agree ⟨cap, h0, h1, h2, hrest⟩ (fun i hi ↦ he i (by omega)), fun i hi ↦ ?_⟩, hblocks⟩
   obtain ⟨hc, hnwc, p, len, hvc, hr, hnwr, hrow⟩ := hrows i hi
   obtain ⟨capc, c0, c1, c2, hrc⟩ := hvc
   have hlc := hrc.1
-  refine ⟨hc, hnwc, p, len, vecAt_agree ⟨capc, c0, c1, c2, hrc⟩ (hhdr _ hc), hr, hnwr, hloc _ _ _ _ hrow ?_⟩
+  refine ⟨hc, hnwc, p, len, vecIn_agree ⟨capc, c0, c1, c2, hrc⟩ (hhdr _ hc), hr, hnwr, hloc _ _ _ _ hrow ?_⟩
   -- the row, inside its chunk's buffer
   intro j hj
   rw [addr_add]
@@ -205,7 +205,7 @@ theorem TraceAt.congr {d d' : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Wit
   obtain ⟨cap, h0, h1, h2, hrest⟩ := hv
   have hbcb : ownedBlock d' (off a 192) 4 = ownedBlock d (off a 192) 4 :=
     ownedBlock_agree (he.sub (by omega)) 4
-  refine ⟨⟨rx.1, rm.1, rs.1, rd.1, rj.1, rk.1, ⟨p, vecAt_agree ⟨cap, h0, h1, h2, hrest⟩ (he.sub (by omega)),
+  refine ⟨⟨rx.1, rm.1, rs.1, rd.1, rj.1, rk.1, ⟨p, vecIn_agree ⟨cap, h0, h1, h2, hrest⟩ (he.sub (by omega)),
     fun i hi ↦ Agree.wordAt (hbc i hi) fun j hj ↦ ?_⟩, Agree.usizeAt hn (he.sub (by omega))⟩, ?_⟩
   · rw [addr_add]
     exact sub m7 _ (mem_ownedBlock h0 h1 (by omega) (by omega))

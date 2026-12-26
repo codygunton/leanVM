@@ -254,7 +254,7 @@ theorem gPow_fresh_of_claim {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {
   intro b hb
   rcases hold b hb with h | hn | ⟨i, hi, rfl, -⟩
   · exact .inl h
-  · exact .inr fun j hj ↦ hfresh _ (hst.2.2.2.2.2 b (hheap b hb).1 hn _ (inRange_off _ hj))
+  · exact .inr fun j hj ↦ hfresh _ (hst.2.2.2.2.2.1 b (hheap b hb).1 hn _ (inRange_off _ hj))
   · exact .inr fun j hj ↦ hfresh _ (.inr (.inr ⟨i, hi, inRange_off _ hj⟩))
 
 end

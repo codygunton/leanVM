@@ -290,7 +290,7 @@ theorem grow_post (he : Entry c) (hrt : c.fr.RtNow σ' (x.block size ++ rest) d1
   rw [hdi] at hpost hraw hno
   have hnot : ∀ b ∈ rest, b ∉ x.block size := fun b hb hb' ↦ (List.nodup_append.mp hnd).2.2 b hb' b hb rfl
   have hone := vec_one x size
-  have hsw := swap_live hone hrt.at'.2.1.2.1 (fun b hb ↦ rtNow_pos hrt (List.mem_append_left _ hb)) hlive
+  have hsw := swap_live hone hrt.at'.2.1.2.1 (fun b hb ↦ rtNow_pos hrt (List.mem_append_left _ hb)) (.of_eq hlive)
   have hown : ∀ a, σ''.own a → σ'.own a ∨ (d1.dmem.get? a).isNone ∨ InRegions (x.block size) a := fun a ha ↦ by
     rcases hpost.2.2.2.2.1 a ha with h | h | h | h
     · exact .inl h
@@ -301,7 +301,7 @@ theorem grow_post (he : Entry c) (hrt : c.fr.RtNow σ' (x.block size ++ rest) d1
     { more := by rw [hcap]; omega
       lt := hlt
       rt := ⟨σ'', rtNow_swap he.ok hrt hk hpost hown hsw hmov hnot hh⟩
-      nd := swap_nodup hone (vec_one x' size) hpost.2.2.1.2.1 hlive
+      nd := swap_nodup hone (vec_one x' size) hpost.2.2.1.2.1 (.of_eq hlive)
         (fun b hb ↦ rtNow_pos hrt (List.mem_append_right _ hb))
         (fun b hb ↦ (hrt.live b).mpr (.inl (List.mem_append_right _ hb))) hnd
       same := fun a ha ↦ held_swap (o := o) (n := 16) he hrt hnot hd hk ho hpost ha

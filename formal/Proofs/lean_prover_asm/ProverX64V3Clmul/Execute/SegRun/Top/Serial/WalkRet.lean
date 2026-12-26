@@ -27,6 +27,13 @@ open ProverX64V3Clmul.Execute.ExecOnce
 
 @[expose] public section
 
+/-- **An empty links' table's control group**: sixteen `EMPTY` bytes, off the result, the `Mem` and
+the blocks `nb`. What holds of the `Mem` stays true where only these bytes are kept. -/
+def GroupOff [Kraken.Labels] (c : Ctx) (nb : List Region) (d : DataMem) : Prop :=
+  ∀ ctrl : BitVec 64, WordAt d (c.ma + 696#64) 8 ctrl.toNat → WordAt d (c.ma + 704#64) 8 0 →
+    NoWrap ctrl 16 ∧ BytesAt d ctrl (List.replicate 16 0xFF) ∧
+      ∀ r ∈ (c.res, walkResBytes) :: (c.ma, memBytes) :: nb, Apart ctrl 16 r.1 r.2
+
 /-- **After `walk::<Mem>` from `x`** (its call at `m`, its return at `m'`): the blocks and `TABLE`
 swapped (`Back`), and by the model's walk to `stop`: `Ok(b)` in the result's slot with
 `segments::run`'s precondition at the state it ends in, or an error there, the run's parts taken, the
@@ -43,8 +50,8 @@ structure Walked [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Mode
         WordAt m'.dmem (Ctx.R c + 1024#64 + 8#64) 1 (if b then 1 else 0) ∧
         SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads y
           (es ++ walkEmits c.plan c.prog stop x.2.2 x.1 x.2.1) nb tb' (c.virt m'.dmem)
-    | .error _ => ∃ bl' eb, nb = bl' ++ eb ∧ ErrAt m'.dmem (Ctx.R c + 1024#64) eb ∧
-        RunTaken m'.dmem c.ra ∧
+    | .error e => ∃ bl' eb, nb = bl' ++ eb ∧ ErrAt m'.dmem (Ctx.R c + 1024#64) eb ∧
+        ErrIs m'.dmem (Ctx.R c + 1024#64) e ∧ RunTaken m'.dmem c.ra ∧ GroupOff c nb m'.dmem ∧
         ∃ (hm : MemHdrs) (y : ProverAsm.Model.Execute.Mem GPow) (hk : VecHdr) (n : Nat),
           MemFullAt m'.dmem c.ma hm y ∧ VecHdrAt m'.dmem c.la hk n ∧
           bl' = hm.blocks y ++ hk.block lanesBytes
@@ -56,6 +63,26 @@ public section
 variable [Host] {c : Ctx} {σ : RtState} {bl own : List Region} {tb : Option GPowHdr}
   {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
   {stop : ProverAsm.Model.Execute.Stop} {m m' : MachineData}
+
+/-- **The control group after a call that kept it** (`LinksKept`): it is static memory. -/
+theorem Back.groupOff {σ' : RtState} {nb : List Region} {tb' : Option GPowHdr} {d d' : DataMem}
+    (hB : Back c σ σ' bl own nb tb tb' d d')
+    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
+    (hl : LinksKept c.ma d d') : GroupOff c nb d' := fun ctrl h1 h2 ↦ by
+  obtain ⟨w1, w2⟩ := hl ctrl h1 h2
+  obtain ⟨a1, a2, -, -, a5⟩ := h.empty.1 ctrl w1 w2
+  have hs : ∀ {q}, InRange ctrl 16 q → St c σ bl tb d q := fun hq ↦
+    group_static hB.before h w1 w2 hq
+  refine ⟨a1, ProverX64V3Clmul.Hints.BytesAt.of_agree a2 fun i hi ↦
+    (hB.static (hs (ProverX64V3Clmul.Hints.inRange_off0 (by simpa using hi)))).1, fun r hr ↦ ?_⟩
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact a5 (c.res, walkResBytes) (List.mem_append_left _ List.mem_cons_self)
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact a5 (c.ma, memBytes)
+      (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  · exact apart_of_inRange (by decide)
+      (hB.after.apart.2.2 r (hB.after.live_of_lv (List.mem_append_right _ hr))).2.2.2.2.1
+      fun q q1 q2 ↦ hB.not_new (hs q1) (List.mem_append_left _ hr) q2
 
 /-- **The return of `walk::<Mem>`**, from its postcondition. -/
 theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
@@ -125,8 +152,8 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
   cases hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
   | error e =>
     rw [hw] at hres
-    obtain ⟨h1, h2, h3⟩ := hres
-    exact ⟨bl', eb, rfl, h1, h2, h3⟩
+    obtain ⟨h1, hi, h2, hl, h3⟩ := hres
+    exact ⟨bl', eb, rfl, h1, hi, h2, hB.groupOff h hl, h3⟩
   | ok y =>
     obtain ⟨b, y1, y2, y3⟩ := y
     rw [hw] at hres

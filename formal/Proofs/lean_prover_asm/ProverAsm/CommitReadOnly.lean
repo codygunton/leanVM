@@ -150,8 +150,9 @@ theorem commitRo_not_written (hE : EntryImg tb cell off L M Lv stackSize unit R 
     · exact ⟨q, List.mem_append_left _ (List.mem_append_right _ hq), hqp⟩
     · refine ⟨(addrOf l, 16), ?_, hlp⟩
       unfold tlsIndexRegions
-      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-        (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (f := addrOf) (commitTls_mem l hl)))))
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem (f := addrOf)
+          (commitTls_mem l hl))))))
   obtain ⟨q, hq, hqp⟩ := hI
   obtain ⟨hmap, -, -, hoff⟩ := hS.1 q hq
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hqp
@@ -166,13 +167,14 @@ theorem commitRo_not_written (hE : EntryImg tb cell off L M Lv stackSize unit R 
   · rcases h1 with (h1 | h1) | ⟨l, hl, hlp⟩
     · obtain ⟨s', hs', h'⟩ : TranscriptTier.InRegions (relroRegions proverData) _ := ⟨s, hs, h⟩
       exact hS.2.1 _ h1 ⟨s', List.mem_append_right _ hs', h'⟩
-    · exact hS.2.2.1 _ h1 ⟨s, hs, h⟩
+    · obtain ⟨q, hq, hqp⟩ := h1
+      exact hS.2.2.1 _ ⟨q, List.mem_append_right _ hq, hqp⟩ ⟨s, hs, h⟩
     · have ha := hT l hl s hs
       have hlI : (addrOf l, 16) ∈ imageRegions := by
         unfold imageRegions tlsIndexRegions
-        exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
           (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16))
-            (List.mem_map_of_mem (f := addrOf) (commitTls_mem l hl)))))
+            (List.mem_map_of_mem (f := addrOf) (commitTls_mem l hl))))))
       have a1 := (NativeRustcX64.Sym.inRange_iff (hS.1 _ hlI).2.1).mp hlp
       have a2 := (NativeRustcX64.Sym.inRange_iff (hS.1 s (List.mem_append_right _ hs)).2.1).mp h
       unfold Apart at ha

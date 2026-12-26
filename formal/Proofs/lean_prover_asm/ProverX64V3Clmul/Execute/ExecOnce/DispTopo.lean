@@ -208,7 +208,7 @@ theorem eo_disp_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : Bi
     (hpool σ1 T d1 hH) (fun q hq => ?_) hdrain htr hpreI hempty h1).mono
     fun _ h => h.imp_right fun h => ⟨σ1, T, d1, hH, h⟩
   obtain ⟨h2, h3, h4, h5⟩ := hBf q hq
-  exact ⟨h2, h3, hH.kept q h4, fun ho => (hH.own q ho).elim h5 (not_isNone_of_isSome h4)⟩
+  exact ⟨h2, h3, hH.kept q h5 h4, fun ho => (hH.own q ho).elim h5 (not_isNone_of_isSome h4)⟩
 
 end
 

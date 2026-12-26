@@ -355,7 +355,8 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),
-    CallPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes σ m p) m m' ∧
+    CallPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes σ m p) (E.Old σ m bl)
+      m m' ∧
     m'.df = false ∧ HoleKept m m' ∧ E.Next threads σ σ' m m' bl (bl' ++ eb ++ tn) ∧
     Disjoint (bl' ++ eb ++ tn) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + segRunFrame) σ σ' (E.Old σ m bl) m m' b.1 b.2) ∧

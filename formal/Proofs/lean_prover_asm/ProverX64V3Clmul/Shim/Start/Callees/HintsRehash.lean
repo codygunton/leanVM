@@ -511,7 +511,7 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
     obtain rfl := List.mem_singleton.mp hx
     exact ⟨by rw [hlv]; exact List.mem_cons_self .., fun i hi ↦ hk _ (hH.1 i hi), hH.2.1⟩
   · rw [hblock, hold]
-    exact hlv
+    exact .of_eq hlv
   · rw [hblock, hold]
     refine .inr fun x hx ↦ ?_
     obtain rfl := List.mem_singleton.mp hx

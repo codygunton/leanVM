@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Prove
 public import Bridge.ProverAsm.Statement.Hints
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Tables
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 
 /-!
@@ -77,16 +78,55 @@ def tlsIndexSyms : List Label := [
 
 /-- **The loaded binary's bytes** at the call: the read-only tables hold their bytes and the relocated
 tables their words (`.rodata`, `.data.rel.ro`), as the loader maps them. The local-dynamic `tls_index`
-words' offset word is the loader's (`LoaderTls`, user decision 20 (a)), not part of this. -/
+words' offset word is a premise of its own (`LoaderTls`), not part of this. -/
 def ImageData [Kraken.Labels] (m : MachineData) : Prop :=
   (∀ t ∈ proverRodata, TableDataAt m.dmem t) ∧ ∀ t ∈ proverRelro, RelroAt m.dmem t
 
-/-- The image's regions: the `tls_index` words (16 read-only bytes per label: the loader's on the
-assembly-level host, chosen witnesses on a linked ELF, where the linker relaxes the accesses), the
+/-- The C library's functions that the first call's setups (`TOPOLOGY`'s, `POOL`'s, the hash keys') and a new worker's
+start call through a GOT slot, besides `runtimeSyms`: `__errno_location`; the files and the counts of cores; the
+environment; the threads; a thread's name and the key of its destructors' guard. -/
+def setupSlotSyms : List Label :=
+  ["__errno_location", "read", "open64", "close", "lseek64", "fstat64", "stat64", "sched_getaffinity", "sysconf",
+    "getenv", "strlen", "dlsym", "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy",
+    "pthread_create", "pthread_detach", "pthread_setspecific", "pthread_self", "pthread_setname_np",
+    "pthread_key_create", "pthread_key_delete"]
+
+/-- The two of the setups' functions that the C library may lack: weak symbols, whose slot then holds `0`. -/
+def setupWeakSyms : List Label := ["getrandom", "statx"]
+
+/-- **The setups' GOT slots** at the call: each of `setupSlotSyms` holds the function the loader binds (`SlotBound`),
+and each of `setupWeakSyms` holds it or `0` (`WeakSlot`). The dynamic loader's, not the binary's bytes. -/
+def SetupSlots [Kraken.Labels] (m : MachineData) : Prop :=
+  (∀ l ∈ setupSlotSyms, SlotBound m l) ∧ ∀ l ∈ setupWeakSyms, WeakSlot m l
+
+/-- The setups' GOT slots, 8 bytes each. -/
+def setupSlotRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  (setupSlotSyms ++ setupWeakSyms).map fun l ↦ (gotAddr l, 8)
+
+/-- The image's regions: the setups' GOT slots (`setupSlotRegions`), the `tls_index` words (16 read-only bytes per label:
+the loader's on the assembly-level host, chosen witnesses on a linked ELF, where the linker relaxes the accesses), the
 read-only tables, the relocated tables and the statics (`proverData`). -/
 def imageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  tlsIndexRegions (tlsIndexSyms.map addrOf) ++ tableRegions proverRodata ++ relroRegions proverRelro ++
-    relroRegions proverData
+  setupSlotRegions ++ tlsIndexRegions (tlsIndexSyms.map addrOf) ++ tableRegions proverRodata ++
+    relroRegions proverRelro ++ relroRegions proverData
+
+/-- **The offset words of the thread-locals**, at the entry state `m`: in each `tls_index` that the pinned assembly
+names (`tlsIndexSyms`), the offset word is `0`, so `__tls_get_addr` returns the thread's block itself. A `tls_index` is
+two words that the linker reserves for the program's accesses. The linker sets the second, the offset, to `0`. The
+dynamic loader fills in only the first, the module id, before the program runs, and nothing is said of it here. No code
+of the program writes the two words. The premise names the labels and not the accesses in the placed code: a new
+worker's thread also reads `CURRENT`'s, in functions of std that the theorem does not place. That the 16 bytes are data
+memory and do not wrap around is `ImageSafe`'s.
+
+Second part: no byte of a `tls_index` is in a static, so no write to a static changes an offset word. Two of
+these labels may name one `tls_index`: a linker that keeps the accesses makes one for the whole program.
+
+Both parts are an assumption about the model of these accesses, and no check of a linked file gives them: on a linked
+ELF whose linker replaced the accesses, the file has no such word, and the labels name chosen addresses. -/
+def LoaderTls [Kraken.Labels] (m : MachineData) : Prop :=
+  (∀ l ∈ tlsIndexSyms, ProverAsm.Runtime.WordAt m.dmem (addrOf l + 8#64) 8 0) ∧
+    ∀ p, InRegions (tlsIndexRegions (tlsIndexSyms.map addrOf)) p →
+      ¬ InRegions (relroRegions proverData) p
 
 /-! ## The image against the call's objects and the runtime -/
 
@@ -97,13 +137,14 @@ def tlsCellOffs [Kraken.Labels] : List (BitVec 64 × Nat) :=
     (addrOf keysDtpoffLabel, keysBytes), (addrOf spawnHooksDtpoffLabel, 16)]
 
 /-- **The image's sections are apart**: no byte of a read-only table is in a relocated table or a
-static, no byte of a relocated table is in a static, the statics are pairwise apart, and so are the thread-locals
+static, no byte of a setup's GOT slot or of a relocated table is in a static,
+the statics are pairwise apart, and so are the thread-locals
 in their block (`tlsCellOffs`, by bytes: an offset may be negative, modulo `2 ^ 64`). (Two read-only
 tables may share bytes: the linker merges equal constants.) A fact about the link, of `ImageData`'s kind. -/
 def ImageSectionsApart [Kraken.Labels] : Prop :=
   (∀ p, InRegions (tableRegions proverRodata) p →
     ¬ InRegions (relroRegions proverRelro ++ relroRegions proverData) p) ∧
-  (∀ p, InRegions (relroRegions proverRelro) p → ¬ InRegions (relroRegions proverData) p) ∧
+  (∀ p, InRegions (setupSlotRegions ++ relroRegions proverRelro) p → ¬ InRegions (relroRegions proverData) p) ∧
   Disjoint (relroRegions proverData) ∧
   tlsCellOffs.Pairwise fun a b ↦ ∀ p, InRange a.1 a.2 p → ¬ InRange b.1 b.2 p
 
@@ -243,16 +284,45 @@ thread-local storage being at `tb`: a worker's block is another thread's. -/
 def WorkersOffTls [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (L : ScratchList) : Prop :=
   ∀ s ∈ L, s.1 ≠ tb → ∀ p, InRange (scratchCell s.1 off) scratchCellBytes p → ¬ TlsCells tb cell off p
 
+/-- **The memory of the pool's threads**, for `T` workers with their blocks of thread-local storage at `tbs`. Worker `0` is
+the dispatcher; for each other worker, started or not (it may start during this call):
+- its thread record (`RtState.thr`) and its thread-local words (`ThreadWord`) are in the statics' memory `M`, so off the
+  call's objects;
+- its words are none of the dispatcher's thread-local cells (`TlsCells`), which the call writes;
+- its `WORKER_ID` does not wrap around, and what its start writes in its block (`startLocals`) is no worker's `WORKER_ID`.
+With one worker it says nothing. The rest of what a dispatch asks of this memory follows from the other premises
+(`startReady_of_entry`, `workerMem_apart`). -/
+def WorkersMem [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (tb cell : BitVec 64) (off : Nat)
+    (M : BitVec 64 → Prop) : Prop :=
+  ∀ i, 0 < i → i < T →
+    (∀ p, InRange (σ.thr i) threadBytes p ∨ ThreadWord tbs i p → M p) ∧
+    (∀ p, ThreadWord tbs i p → ¬ TlsCells tb cell off p) ∧
+    NoWrap (tbs i + addrOf workerIdDtpoffLabel) 8 ∧
+    ∀ l ∈ startLocals, ∀ p, InRange (tbs i + addrOf l.1) l.2 p →
+      ∀ w, 0 < w → w < T → ¬ InRange (tbs w + addrOf workerIdDtpoffLabel) 8 p
+
+/-- **The tables' heap blocks are none of the pool's**, for `T` workers: no byte of the pool's memory (`PoolMem`: the
+`Pool`, the workers' array, the parker words) or of a worker's thread record is one of `TABLES`' buffers or of the blocks
+of `TABLE`. Each is a heap block of its own; no other premise says so. A dispatch and a worker's late start write the pool's
+memory and the records, and the tables must stay as they are (`Contract.Layout.BuildPre` asks it). -/
+def TablesOffPool [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+  ∀ p, PoolMem pool wp T d p ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ.thr i) threadBytes p) →
+    ¬ InRegions (Build.X64.gPowBlocks d) p ∧ ∀ h, DlogBuilt σ d h → ¬ InRegions (h.blocks dlogBaby) p
+
 /-- **The statics and the dispatcher's thread-locals**, with the runtime at `σ`, the dispatcher's block of
 thread-local storage at `tb`, its `WORKER_ID` at `cell` and `SCRATCH` at `@DTPOFF` `off`, the memory they
 hold outside the image within `M`. Each static is fresh (`Fresh`: as the image holds it) or as an earlier
 call left it:
 
-- `TOPOLOGY` fresh, or detected with `T` workers (`TopologyAt`);
+- `TOPOLOGY` fresh, or detected with `T` workers, a number of 64 bits (`TopologyAt`): its setup leaves it so, and the
+  pool's setup asks it;
 - `POOL` fresh (`PoolUninit`), with the dispatcher's `WORKER_ID` `0` and its `SCRATCH` holding a line or
-  none (`TlsScratch` for the one thread); or the pool between two dispatches (`PoolReadyCore`, which carries the
-  scratches and `WORKER_ID`) with the image off the pool's memory (`RodataSafe`); with one thread it states no
-  pool, whatever `POOL` holds, since no code reads it;
+  none (`TlsScratch` for the one thread), and no pool worker created yet (`σ.tls i = 0`); or the pool between two dispatches (`PoolReadyCore`, which carries the
+  scratches and `WORKER_ID`) with the image off the pool's memory (`RodataSafe`). With two threads or more the `Pool`
+  is then at a multiple of 128 and its entry is closed (`PoolPre.align`, `PoolPre.closed`), and each worker has
+  its thread (`σ.tls i ≠ 0`), as its setup and each dispatch leave them;
+  and `SPAWN_HOOKS` is data memory: nothing reads it then, but it is in `M`, and the runtime, which may take memory that
+  was unmapped, must not take it. With one thread it states no pool, whatever `POOL` holds, since no code reads it;
 - `g_pow`'s `TABLES` not built or built (`GPowTablesAt`, which states both);
 - `bounded_dlog`'s `TABLE` fresh or built (`DlogBuilt`);
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);
@@ -271,23 +341,26 @@ call left it:
 `L` lists the scratches of the threads that have one: the dispatcher's, or the pool's workers'. No byte of them is one
 of the pool's memory, of `TABLES`' buffers or of `TABLE`'s blocks (`ScratchesOff`), and the workers' cells are off the
 dispatcher's thread-local cells (`WorkersOffTls`): `TlsScratch` separates the scratches only from each other, from the
-runtime's memory and from their own lines, and a dispatch asks for more (`SharedApart`).
+runtime's memory and from their own lines, and a dispatch asks for more (`SharedApart`). The tables' blocks are none of
+the pool's (`TablesOffPool`).
 
 `M` holds the dispatcher's thread-locals (`TlsCells`), the scratches' lines, the
-pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
+pool's memory (`PoolMem`), its threads' memory (`WorkersMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
 the image gives or a state a return of the entries leaves: no call leaves a static mid-initialization (a
 `Once` stores `COMPLETE` last, and a panic ends the run at a stop entry). -/
 def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (L : ScratchList)
     (M : BitVec 64 → Prop) (d : DataMem) : Prop :=
-  (Fresh d topologyLabel ∨ ∃ T, TopologyAt T d) ∧
+  (Fresh d topologyLabel ∨ ∃ T < 2 ^ 64, TopologyAt T d) ∧
     ((PoolUninit d ∧ Fresh d poolLabel ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧ NoWrap cell 8 ∧
         StdUsable tb d ∧ Mapped d (spawnHooksCell tb) 16 ∧ NoWrap (spawnHooksCell tb) 16 ∧
-        ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
+        (∀ i, 0 < i → σ.tls i = 0) ∧ ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
           (∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p) ∧ L = [(tb, line)]) ∨
       ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ Commit.X64.PoolReadyCore σ T pool wp cell sc d ∧
         RodataSafe σ pool wp T d imageRegions ∧
         (∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p → M p) ∧ L = scratchedOf sc T ∧
-        ScratchesOff off L (PoolMem pool wp T d) ∧ WorkersOffTls tb cell off L) ∧
+        ScratchesOff off L (PoolMem pool wp T d) ∧ WorkersOffTls tb cell off L ∧
+        WorkersMem σ T sc.tbs tb cell off M ∧ TablesOffPool σ pool wp T d ∧
+        (∀ i, 0 < i → i < T → σ.tls i ≠ 0) ∧ Mapped d (spawnHooksCell tb) 16) ∧
     Build.X64.GPowTablesAt σ d ∧
     ((∀ p, InRegions (Build.X64.gPowBlocks d) p → M p) ∧
       ScratchesOff off L (InRegions (Build.X64.gPowBlocks d))) ∧
