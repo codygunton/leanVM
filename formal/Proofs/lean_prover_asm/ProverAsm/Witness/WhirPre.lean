@@ -61,14 +61,17 @@ def vtW : List (Label × Label) :=
   whirVtables ++ openVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `grind`'s closure vtable at `0x6100`,
-`GLOBAL_PANIC_COUNT` at `0x6200`, `IN_TASK`'s `tls_index` at `0x6300` (`tlsW`), the vtables `vtW` from `0xE0000`,
+`GLOBAL_PANIC_COUNT` at `0x6200`, one `tls_index` for `IN_TASK` and `SCRATCH` at `0x6300` (`tlsW`), as a linker can place them,
+`SCRATCH`'s `@DTPOFF` at `0x30C00` (`scW`'s), `__cxa_thread_atexit_impl` at `0x1000`, the vtables `vtW` from `0xE0000`,
 `64` bytes apart, table `i` at `tableAddr i`, `WORKER_ID`'s `@DTPOFF` at `-0x400` (the block `tbW`, `0x6400`,
 plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` among them) at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `0x6500 + 8 j`, holding `0`. -/
 instance labelsW : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x6500 + 8 * gotLabels.idxOf l) else if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
     else if l = Statement.TranscriptTier.grindVtableLabel then 0x6100
     else if l = Statement.TranscriptTier.panicCountLabel then 0x6200
-    else if l = inTaskTlsIndexLabel then 0x6300
+    else if l = inTaskTlsIndexLabel ∨ l = scratchTlsIndexLabel then 0x6300
+    else if l = scratchDtpoffLabel then 0x30C00
+    else if l = "__cxa_thread_atexit_impl" then 0x1000
     else if l = workerIdDtpoffLabel then -0x400
     else if l ∈ vtW.map (·.1) then Int64.ofNat (0xE0000 + 0x40 * (vtW.map (·.1)).idxOf l)
     else if l ∈ tableLabels then Int64.ofNat (0x7000 + 0x100 * tableLabels.idxOf l) else 0
@@ -732,10 +735,11 @@ theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) :
 regions `rs`: they are below `0x6500` (`shared_lt`), the runtime's GOT slots from `0x6500`, the stack and
 the regions above. -/
 theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List (BitVec 64 × Nat))
+    {ix : List (BitVec 64 × Nat)}
     (hst : ∀ r ∈ [Statement.TranscriptTier.stackRegion m S],
       r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
     (hrs : ∀ r ∈ scW.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
-    SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m := by
+    SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m ix := by
   rw [SharedApart, hd]
   refine ⟨fun _ ↦ pool_not_statics, by rw [addr_topology]; unfold NoWrap; decide,
     by rw [addr_pool]; unfold NoWrap; decide, fun q hq ↦ ?_, fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
@@ -857,6 +861,29 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
     exact ⟨⟨ProverAsm.Witness.Commit.mapped_at hv vtableCall 8 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at hv vtableCall 8 (by decide)).trans (by decide)⟩, noWrap_of (by decide)⟩
 
+/-- **`SCRATCH`'s `tls_index` at the entry** is sound, and nothing that the call or a dispatch writes. -/
+theorem scratchIndexO : ScratchIndexPre S0 σ0 1 0x4000 0x5000 0x6000 scW
+    (oa.regions ++ oa.owned ++ oa.psBufs.blocks ++ [(scW.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) mO := by
+  have ha : addrOf scratchTlsIndexLabel = tlsW := by decide +kernel
+  have h := hold 16 (by decide) 2 (by decide)
+  unfold ScratchIndexPre
+  refine ⟨?_, rodataSafe_of _ (by decide +kernel) fun r hr ↦ ?_, by unfold OffStack NoWrap Apart; decide +kernel,
+    scratchPre _ (by decide +kernel), regionsApart_of _ _ (by decide +kernel), fun q hq ↦ ?_,
+    by unfold ScratchDtpoff; decide +kernel, by unfold CxaThreadAtexitLinked; decide +kernel⟩
+  · rw [ha]
+    exact ⟨mapped_of h 16 (by decide), noWrap_of (by decide), ProverAsm.Witness.Commit.mapped_at h 8 8 (by decide),
+      (ProverAsm.Witness.Commit.wordOf_at h 8 8 (by decide)).trans (by decide)⟩
+  · simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+    subst hr
+    rw [ha]
+    exact mapped_of h 16 (by decide)
+  · have hin : InRegions (ProverAsm.Witness.Commit.staticsLay 0x6000 0x6200) q := by
+      have hs := fun h ↦ ProverAsm.Witness.Commit.statics_in addr_topology addr_pool (cell := 0x6000) (q := q)
+        (show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide) h
+      refine hq.elim (fun h ↦ h.elim (fun h ↦ absurd h.1 (by decide)) hs) fun h ↦ hs (.inr (.inr (.inl ?_)))
+      exact ProverAsm.Witness.Commit.workerMem_one (by decide +kernel) h
+    exact regionsApart_of _ _ (by decide +kernel) q hin
+
 set_option maxHeartbeats 1000000 in
 /-- **`open_batch_mixed_whir_stacked`'s entry hypotheses hold together.** -/
 theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
@@ -872,7 +899,7 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), ?_,
-    fun h ↦ absurd h (by decide)⟩
+    fun h ↦ absurd h (by decide), scratchIndexO⟩
   · exact regions_of mO S0 _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
   · refine ⟨rodataSafe_of _ (by decide +kernel) (mapped_vt fun _ h ↦ ?_), by unfold OffStack NoWrap Apart; decide +kernel,
