@@ -239,9 +239,9 @@ theorem entry_at (he : Entry c) :
 /-- **The entry's step**: `malloc(16 n)`, its return at `allocA`. -/
 theorem entry_step (hp : Placed code k) (he : Entry c) (w : WalkSet c.cc.val)
     (hmal : MallocSpec c.rt c.S)
-    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (allocA c.cc.val) (Pa c) g st (rtRel c.σ.own) → Goal c st)
+    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (allocA c.cc.val) (Pa c) g st → Goal c st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (entryC c.cc.val) (Pe c) g st (rtRel c.σ.own)) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (entryC c.cc.val) (Pe c) g st) : Goal c st := by
   have hd : st.data = c.m0 := hA.p
   obtain ⟨hok, hcv, hrsp, hrdi, -⟩ := w.ok
   have hrs : (entryC c.cc.val).rs = baseRs ++ [] := rfl
@@ -254,7 +254,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (w : WalkSet c.cc.val)
   refine At2.walk hp hA w.hE ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb : rspOf st1.data = c.base := by
     rw [rsp_of hrs hA hm hrsp]; exact BitVec.add_zero _
-  have hk1 : KeptRel (rtRel c.σ.own) c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 : RtNow c c.σ [] st1.data :=
     RtNow.leaf hA hrt0 hm (callOk2_within hok) (frame_writes he hrs hA hrt0)
   have hrdi' : (reg st1.data .rdi).toNat = c.blk := by
@@ -271,7 +271,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (w : WalkSet c.cc.val)
   rw [hrdi'] at hal
   have hg30 : gC [] [(.rax, 30)] [] E st2.data 30 = reg st2.data .rax := by simp [gC]
   have hg21 : gC [] [(.rax, 30)] [] E st2.data 21 = g 21 := gC_keep (by decide) rfl
-  refine ⟨callEff_regs he hrt1 hb hk1 (fun _ h => h.elim) (fun _ _ _ _ h => h) hal.1
+  refine ⟨callEff_regs he hrt1 hb hk1 (fun _ h => h.elim) (fun _ _ _ _ h => h)
+      hal.1.2.2.2.1 hal.1.1.2 hal.1.1.1
       (regsOk_base he hrs hlab hA [] fun r hr b n hb' => by
         change ((entryC c.cc.val).regions g)[r]? = _ at hb'
         rw [Cut.regions_get, hrs, List.append_nil,

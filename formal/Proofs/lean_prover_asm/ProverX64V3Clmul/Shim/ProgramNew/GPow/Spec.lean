@@ -157,8 +157,8 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
     have hnwT : NoWrap (addrOf gPowTablesLabel) 56 := hT0.2.2.1
     have hhk1 : HoleKept m0 st1.data :=
       (HoleKept.refl m0).write hs fun a ha => .inl (frame_ok hrt hS' ha).1
-    refine ⟨CallEff.of_rt_in hpost (hk.toRel (rel := rtRel σ0.own)) (fun a h => .inl h)
-        (fun a h => .inl (.inl h)) (fun a h => .inl (scratch_out hrt hS hrsp1 h))
+    refine ⟨CallEff.of_rtpost_in hpost hk (fun a h => .inl (.inl h))
+        (fun a h => .inl (scratch_out hrt hS hrsp1 h))
         (fun a h => ⟨(1, 0, 56), List.mem_singleton_self _, _, 56, hb1, ?_⟩)
         (fun r b n hb i hi => hk _ (hA.wf.mapped r b n hb i hi)) (fun r b n hb i hi hx => ?_),
       fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
@@ -166,7 +166,7 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
       fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) ini_cov h)) (fun h => .inr (.inl h)),
       rtIn_after hk hdf2 hrtat1 (fun b h => h) (fun b hb hb0 => absurd hb hb0)
         ⟨List.nodup_nil, fun b hb => absurd hb List.not_mem_nil⟩ (fun b hb hb0 => absurd hb hb0)
-        hpost.inv hpost.apart hpost.got hpost.threads hownW hkl' hnew htab' hgb
+        hpost.2.1 hpost.2.2.1 hpost.got hownW hkl' hnew htab' hgb
         (fun b hb => absurd hb List.not_mem_nil)
         (TabFrom.step (fun b hb => .inl (hgb1 ▸ hb)) (fun b h => h) hgbf) (hhk1.trans hhq),
       hbw, fun hB => hn hB.2, he32, ?_⟩
@@ -302,7 +302,7 @@ theorem lo_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : GPowPre rt S σ
     rw [Env.base_eq (region0 hA (lo_rs0 b))]
     exact BitVec.add_zero _
   obtain ⟨hs, hk, hdf⟩ := frame_leaf hpre hS' hA (lo_rs0 b) hm (callOk2_writes (cl_ok b))
-  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk
+  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
   have htab1 : ∀ t ∈ clmulRodata, ∀ i < t.2.length,
       st1.data.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) =
         m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun t ht i hi => by
@@ -329,7 +329,7 @@ theorem lo_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : GPowPre rt S σ
   intro st2 hq
   obtain ⟨hsv, hrax, hrdx, hso, hdf2⟩ := hq
   refine ⟨⟨hso.mono fun a h => .inr (.inl h), fun a h => .inl (scratch_out hrt hS hrsp1 h),
-      fun r x n hx i hi h => ?_, hsv.2.toRel, hsv.1⟩,
+      fun r x n hx i hi h => ?_, hsv.2, hsv.1⟩,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq => absurd hq List.not_mem_nil, fun q hq => absurd hq List.not_mem_nil,
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) (cl_cov b) h)) (fun h => .inr (.inl h)),

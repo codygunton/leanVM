@@ -151,20 +151,19 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineDa
 (`RtOk`), the `Vec` and `spec_extend`'s stack
 data memory at the entry and none of the runtime's. The height words of the nonempty forms carry: the old forms'
 with their bytes, the clones' from the slice's (RSI). -/
-theorem built_step_gen (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1) (hu : ∀ a, (d1.dmem.get? a).isNone → σ0.own a ∨ Unm m0 a)
+theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1) (hk0 : Kept m0.dmem d1.dmem)
     (hfix : ∀ a, InRange v 24 a ∨ scratch d1 Sr a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a)
     (hv : reg d1 .rdi = v)
     (hpost : SpecExtendPost rt Sr σ sh.buf fs.length fs2 d1 d2) :
     ∃ σ' sh', Built σ0 m0 σ' d2 v (fs ++ fs2) sh' ∧ RtOk rt σ0 m0 σ' d2 ∧
-      RtPostGive rt Sr σ σ' (fun a => InRange v 24 a ∨ InRegions (sh.buf.block 24) a)
-        (InRegions (sh.buf.block 24)) d1 d2 ∧ d2.df = false ∧
+      RtPost rt Sr σ σ' (fun a => InRange v 24 a ∨ InRegions (sh.buf.block 24) a) d1 d2 ∧ d2.df = false ∧
       ∀ H, HtsOk d1.dmem sh.buf.ptr fs H → HtsOk d1.dmem (reg d1 .rsi) fs2 H →
         HtsOk d2.dmem sh'.buf.ptr (fs ++ fs2) H := by
   obtain ⟨hF, hcap, hsw, hnb, hpw⟩ := hB
   obtain ⟨hvec, hlen, hfa⟩ := hF
   obtain ⟨σ', b', ts', hrp, hvec', hcap', hbytes, hsl, hht, -, hsw', hb', hcl, hpw', hno, hdf, hhk⟩ := hpost
   rw [hv] at hrp hvec' hno
-  have hla := hrp.apart
+  have hla := hrp.2.2.1
   -- the bytes of a block handed out during the call are not the frame's or the stack's
   have hnew : ∀ {a : BitVec 64}, (σ0.own a ∨ Unm m0 a) → ¬(InRange v 24 a ∨ scratch d1 Sr a) := fun ho hf => by
     obtain ⟨hm, hn⟩ := hfix _ hf
@@ -173,14 +172,14 @@ theorem built_step_gen (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 �
     · unfold Unm at ho; rw [Option.isNone_iff_eq_none.mp ho] at hm; cases hm
   -- what the runtime owns after the pass was the entry's or unmapped then
   have hown : ∀ a, σ'.own a → σ0.own a ∨ Unm m0 a := fun a ho => by
-    rcases hrp.owns a ho with h | h | h
+    rcases hrp.2.2.2.2.1 a ho with h | h | h
     · exact hrt.2 a h
-    · exact hu _ h
+    · exact .inr (unm_of_kept hk0 h)
     · rcases h with h | h
       · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h⟩)
       · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
         exact ((hnb x (List.mem_append_left _ hx)).2.2 i hi).1
-  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.inv, hla, hrp.got⟩, hown, hrt.hole.trans hhk,
+  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.got⟩, hown, hrt.hole.trans hhk,
     hrp.threads.1.trans hrt.threads.1, hrp.threads.2.trans hrt.threads.2⟩
   -- the old trees are none of the old buffer's
   have htsb : ∀ x ∈ sh.forms.flatMap formBlocks, ∀ i < x.2,
@@ -192,7 +191,7 @@ theorem built_step_gen (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 �
   have hag : Agree d1.dmem d2.dmem (sh.forms.flatMap formBlocks) := fun a ha => by
     obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases ha
     have hn := hnb x (List.mem_append_right _ hx)
-    refine hrp.frame _ fun h => ?_
+    refine hrp.2.2.2.1 _ fun h => ?_
     rcases h with h | h | h | h
     · exact (hn.2.2 i hi).2 h
     · exact hnew (hn.2.2 i hi).1 (.inr h)
@@ -258,14 +257,14 @@ theorem built_step_gen (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 �
       · exact ((hnb x (List.mem_append_left _ h)).2.2 i hi).1
       · rcases ((hH x h).2.2 i hi).1 with h' | h' | h'
         · exact hrt.2 _ h'
-        · exact hu _ h'
+        · exact .inr (unm_of_kept hk0 h')
         · obtain ⟨y, hy, j, hj, he⟩ := InRegions.cases h'
           rw [he]
           exact ((hnb y (List.mem_append_left _ hy)).2.2 j hj).1
     · exact ((hnb x (List.mem_append_right _ h)).2.2 i hi).1
     · rcases ((hcl x h).2.2 i hi).1 with h' | h' | h'
       · exact hrt.2 _ h'
-      · exact hu _ h'
+      · exact .inr (unm_of_kept hk0 h')
       · obtain ⟨y, hy, j, hj, he⟩ := InRegions.cases h'
         rw [he]
         exact ((hnb y (List.mem_append_left _ hy)).2.2 j hj).1
@@ -303,34 +302,6 @@ theorem built_step_gen (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 �
     rcases List.mem_append.mp hx with hx | hx
     · exact hbts y hy x hx
     · exact hp3 y hy x hx
-
-/-- **A pass**: `spec_extend` from the `Vec` at `v` (RDI) appends `fs2`'s clones (`built_step_gen`, the
-entry's data memory kept). -/
-theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1) (hk0 : Kept m0.dmem d1.dmem)
-    (hfix : ∀ a, InRange v 24 a ∨ scratch d1 Sr a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a)
-    (hv : reg d1 .rdi = v)
-    (hpost : SpecExtendPost rt Sr σ sh.buf fs.length fs2 d1 d2) :
-    ∃ σ' sh', Built σ0 m0 σ' d2 v (fs ++ fs2) sh' ∧ RtOk rt σ0 m0 σ' d2 ∧
-      RtPostGive rt Sr σ σ' (fun a => InRange v 24 a ∨ InRegions (sh.buf.block 24) a)
-        (InRegions (sh.buf.block 24)) d1 d2 ∧ d2.df = false ∧
-      ∀ H, HtsOk d1.dmem sh.buf.ptr fs H → HtsOk d1.dmem (reg d1 .rsi) fs2 H →
-        HtsOk d2.dmem sh'.buf.ptr (fs ++ fs2) H :=
-  built_step_gen hB hrt (fun _ h => .inr (unm_of_kept hk0 h)) hfix hv hpost
-
-/-- `built_step` in a function that states what it keeps with `rtRel`. -/
-theorem built_step_rt (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1)
-    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
-    (hfix : ∀ a, InRange v 24 a ∨ scratch d1 Sr a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a)
-    (hv : reg d1 .rdi = v)
-    (hpost : SpecExtendPost rt Sr σ sh.buf fs.length fs2 d1 d2) :
-    ∃ σ' sh', Built σ0 m0 σ' d2 v (fs ++ fs2) sh' ∧ RtOk rt σ0 m0 σ' d2 ∧
-      RtPostGive rt Sr σ σ' (fun a => InRange v 24 a ∨ InRegions (sh.buf.block 24) a)
-        (InRegions (sh.buf.block 24)) d1 d2 ∧ d2.df = false ∧
-      ∀ H, HtsOk d1.dmem sh.buf.ptr fs H → HtsOk d1.dmem (reg d1 .rsi) fs2 H →
-        HtsOk d2.dmem sh'.buf.ptr (fs ++ fs2) H :=
-  built_step_gen hB hrt (fun _ h => (hk0.isNoneRt h).imp_right fun h' => by
-    unfold Unm; exact h') hfix hv hpost
-
 end
 
 end

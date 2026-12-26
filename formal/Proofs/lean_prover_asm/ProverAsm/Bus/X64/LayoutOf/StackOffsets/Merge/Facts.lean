@@ -1,6 +1,5 @@
 module
 
-public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.Walks
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.Model
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4.Sem
@@ -165,7 +164,7 @@ theorem Mine.not_out [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {
 /-- The bytes `[lo, hi)` of the frame's region at a cut: its first, from 72 below the entry's RSP. -/
 theorem frame_region' {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 72 (Out σ S m0) H c P g st (rtRel σ.own)) (hc : c.rs[0]? = some (17, 80)) {b : BitVec 64}
+    (hA : At2 k m0 72 (Out σ S m0) H c P g st) (hc : c.rs[0]? = some (17, 80)) {b : BitVec 64}
     {sz : Nat} {d : MachineData} (hb : (c.envAt k g d).regions[0]? = some (b, sz)) {lo hi : Nat}
     {a : BitVec 64} (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
     72 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat - 72 + lo ≤ a.toNat ∧
@@ -186,7 +185,7 @@ theorem frame_region' {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2
 /-- The frame's region at a cut: its first, from 72 below the entry's RSP. -/
 theorem frame_region {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 72 (Out σ S m0) H c P g st (rtRel σ.own)) (hc : c.rs[0]? = some (17, 80)) {b : BitVec 64}
+    (hA : At2 k m0 72 (Out σ S m0) H c P g st) (hc : c.rs[0]? = some (17, 80)) {b : BitVec 64}
     {sz : Nat} {d : MachineData} (hb : (c.envAt k g d).regions[0]? = some (b, sz)) {lo hi : Nat}
     (hhi : hi ≤ 80) {a : BitVec 64} (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
     (rspOf m0).toNat - 72 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
@@ -200,7 +199,7 @@ def Keeps (σ : RtState) (S : Nat) (m0 : MachineData) (n : Nat) (d : DataMem) : 
 /-- **The function's own bytes are as at the entry** at a cut that dirties the frame only. -/
 theorem keeps_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) B P g st (rtRel σ.own)) (hc : FrameCut B) :
+    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) B P g st) (hc : FrameCut B) :
     Keeps σ S m0 (l ++ r).length st.data.dmem :=
   fun a ha => hA.frame a fun h => by
     rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
@@ -281,7 +280,7 @@ omit [Host] in
 /-- **A cut's new regions**, from `p ≥ 1` on: its regions are `RegionOk`, two different words of the
 destination apart; none born. -/
 theorem fresh_of [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : Cut2}
-    {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
+    {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hborn : B.born = []) (hp : 1 ≤ p)
     (hall : ∀ (q : Nat) bb n, (B.regions g')[q]? = some (bb, n) →
       RegionOk σ S m0 (l ++ r).length B q bb n)
@@ -305,7 +304,7 @@ theorem fresh_of [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS :
       exact hnQ _ h3 h4 (hQ i hi)
   intro q hr bb n hb
   rcases hall q bb n hb with ⟨hro, hn, hnw, hmine⟩ | ⟨hro, ⟨rfl, -⟩ | ⟨rfl, hw⟩⟩
-  · refine ⟨fun i hi => hk.getRt (hmine i hi).2.1 (hmine i hi).1, hnw, fun q2 b2 n2 hne hb2 hro2 => ?_,
+  · refine ⟨fun i hi => hk _ (hmine i hi).1, hnw, fun q2 b2 n2 hne hb2 hro2 => ?_,
       fun _ i hi => (hmine i hi).not_out hpre, fun h => by rw [hborn] at h; cases h⟩
     have hro2 : q2 ∉ B.ro := hro2.resolve_left (not_not.mpr hro)
     rcases hall q2 b2 n2 hb2 with ⟨hro2', -⟩ | ⟨-, ⟨-, he⟩ | ⟨rfl, hw2⟩⟩
@@ -321,7 +320,7 @@ theorem fresh_of [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS :
           exact hm.2.2.2 (hd2 i hi).2.1
   · omega
   · obtain ⟨hnw, hmap, hd⟩ := dstWord_ok hpre hw
-    refine ⟨fun i hi => hk.getRt (hd i hi).1 (hmap i hi), hnw, fun q2 b2 n2 hne hb2 _ => ?_,
+    refine ⟨fun i hi => hk _ (hmap i hi), hnw, fun q2 b2 n2 hne hb2 _ => ?_,
       fun _ i hi h => ?_, fun h => by rw [hborn] at h; cases h⟩
     · rcases hall q2 b2 n2 hb2 with ⟨-, hn2, -, hmine2⟩ | ⟨hro2, ⟨-, he⟩ | ⟨rfl, hw2⟩⟩
       · exact sep (fun a => InRange (reg m0 .rdx) (8 * (l ++ r).length) a) (by decide) hn2

@@ -197,7 +197,7 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
     · rcases hlv with ⟨h, -⟩ | ⟨-, -, hf⟩
       · omega
       · exact fun i hi ↦ hfresh _ (hf i (by omega))
-  refine cont st2 σ1 pbuf hpc2 I ?_ (by rw [← hrbx1]; exact hsv.regs .rbx rfl)
+  refine cont st2 σ1 pbuf hpc2 I ?_ (by rw [← hrbx1]; exact hsv.1 .rbx rfl)
   rcases hlv with ⟨h, -, hl⟩ | ⟨h, hl, -⟩
   · exact .inl ⟨by omega, hl⟩
   · exact .inr ⟨by omega, by rw [hl, show 24 * (8 * nOf m0) = 192 * nOf m0 by ring]⟩

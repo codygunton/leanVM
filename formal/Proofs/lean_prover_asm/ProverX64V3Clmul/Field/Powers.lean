@@ -210,7 +210,7 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 160 (Out S σ m0) NoH pC (PP m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ x m0 st' ∨
-      ∃ g', At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g' st' (rtRel σ.own)) st := by
+      ∃ g', At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g' st') st := by
   obtain ⟨hlab, hdf, hnb, hso0⟩ := hA.p
   have hvars : (pC.envAt k g st.data).vars = g := rfl
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
@@ -245,7 +245,7 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hw0
     have e0 : (Sym.lit 0).eval (pC.envAt k g st.data) = reg m0 .rdx := by rw [hn0]; rfl
     rw [e0] at hw0 hw16
-    refine .done _ (.inl ⟨h1, h2, Saved.toRel h3', by rw [hm.df]; exact hdf, 8#64, hw0, hw8, hw16, fun j hj ↦ ?_,
+    refine .done _ (.inl ⟨h1, h2, h3', by rw [hm.df]; exact hdf, 8#64, hw0, hw8, hw16, fun j hj ↦ ?_,
       .inl ⟨by rw [hn0]; rfl, rfl, hso0.trans hso |>.mono fun a h ↦ h.elim .inl
         (limO_frame (by rw [hreg]; rfl) hb1 hA.fixed.base)⟩⟩)
     rw [hn0] at hj
@@ -291,24 +291,25 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
       hso0.trans (hm.sameOutside_within hA.wf ok_wP_malloc.2.1) |>.mono fun a h ↦ h.elim id
         (lim0_frame (by rw [hreg]; rfl) hA.fixed.base)
     have hPc : RtPre rt S σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ st'.data.df = false :=
-      ⟨ProverX64V3Clmul.Runtime.RtPre.of_push_rt (j := powersFrame) hpre.rt hrsp (Kept.toRel hk1) hso1,
+      ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := powersFrame) hpre.rt hrsp hk1 hso1,
         by rw [h24]; omega, by rw [hm.df]; exact hdf⟩
     -- `malloc`'s scratch stack is the outer memory below the frame.
     have hsc : ∀ a, scratch st'.data S a → Out S σ m0 a := fun a h ↦ by
       unfold scratch at h
       rw [hrsp, BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm powersFrame S] at h
       exact .inr h
-    refine Eventually.mono (At2.call (hA.toRel (rel := rtRel σ.own)) hm hpc (hmal σ) hPc rfl (σ := []) (res := [(.rax, 21)])
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ) hPc rfl (σ := []) (res := [(.rax, 21)])
       (resM := []) (p := 6) (lim := lim0) (clim := []) (cp := [])
       (Rc := fun a ↦ σ.own a ∨ scratch st'.data S a ∨ False ∨ (st'.data.dmem.get? a).isNone)
       ok_wP_malloc.1 fun st2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_) fun _ h ↦ .inr ⟨_, h⟩
     rw [h24] at hal
+    obtain ⟨⟨hsv, -, -, hso2, -⟩, -⟩ := id hal
     have hg : ∀ j, j ≠ 21 → gC [] [(.rax, 21)] [] (pC.envAt k g st.data) st2.data j = g j :=
       fun j hj ↦ by simp [gC, beq_false_of_ne (Ne.symm hj), sv, Sym.eval, hvars]
     have hg21 : gC [] [(.rax, 21)] [] (pC.envAt k g st.data) st2.data 21 = reg st2.data .rax := by
       simp [gC]
-    refine ⟨⟨hal.1.frame.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_,
-        KeptRel.map_rt hal.1.keep fun a h ↦ ⟨Or.inl h, Or.inl h⟩, hal.1.regs⟩,
+    refine ⟨⟨hso2.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_, hsv.2,
+        hsv.1⟩,
       (fun c hc ↦ by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
       (fun q hq ↦ by cases hq),
       fun a h ↦ .inl (covered_all (ex := exOf [(.rax, 21)] []) (gC_gok _ _ _ _ _)
@@ -322,7 +323,15 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
       · exact .inl (.inl h)
       · exact .inl (hsc a h)
       · exact h.elim
-      · exact (KeptRel.isNoneRt (R := σ.own) (Kept.toRel hk1) h).elim (fun h' ↦ .inl (.inl h')) .inr
+      · refine .inr ?_
+        unfold Unm
+        cases hq : m0.dmem.get? a with
+        | none => rfl
+        | some _ =>
+          have := hk1 a (by rw [hq]; rfl)
+          rw [Option.isNone_iff_eq_none] at h
+          rw [h] at this
+          exact absurd this (by decide)
     · -- The cut's regions are no outer memory and are data memory at `st'`.
       have hno := base_out hpre (c := pC.toCut) rfl hlab hA.fixed.base hdi hsi r b n hb i hi
       rcases h with h | h | h | h
@@ -335,9 +344,9 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
         exact absurd this (by decide)
 
 theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g st (rtRel σ.own)) :
+    (hA : At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Statement.AtAllocFailure st' ∨
-      ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st' (rtRel σ.own)) st := by
+      ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st') st := by
   obtain ⟨hlab, hmal⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
@@ -406,9 +415,9 @@ theorem edgeE (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
 
 /-- **To the loop's head**: `x`'s limbs loaded, the accumulator `ONE`, the index `0`. -/
 theorem edgeX (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g st (rtRel σ.own)) :
+    {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k m0 160 (Out S σ m0) (Hh 0) hC (PH rt S σ x m0) g' st' (rtRel σ.own)) st := by
+      (fun st' ↦ ∃ g', At2 k m0 160 (Out S σ m0) (Hh 0) hC (PH rt S σ x m0) g' st') st := by
   obtain ⟨hlab, hmal, hne⟩ := hA.p
   have hvars : (xC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wX ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩

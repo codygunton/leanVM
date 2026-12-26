@@ -194,7 +194,7 @@ theorem cJa_copy (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSm : Sm + fs
       fun hg => got_srcW h hl hi (hGsrc _ hg)
   have hpost : RtPost rt Sm σ σ G st1.data st2.data :=
     ⟨⟨hsav.1, hk2⟩, hrt2.1, hrt2.2.1.1, fun q hq => hsame q fun hc => hq (hc.elim (fun h => .inr (.inl h))
-      fun h => .inr (.inr (.inl h))), fun _ h => .inl h, hrt2.got, rfl, rfl⟩
+      fun h => .inr (.inr (.inl h))), fun _ h => .inl h, hrt2.last⟩
   have hcall := rt_call_eff_mixW (B := cJp s) (g' := (cbMc s).ghosts (cJa s) lf.S ((cJa s).envAt k g st.data) st2.data)
     (p := 7) h hSm hA h0 hrsp1 hk1 hrt1 hpost (Gx := InBlk (ptW g)) (clim := []) (fun q hq => .inr (hGb q hq))
     (fun q hq => (blk_byte hB (InBlk.mono (fun _ hy => pt_mem hy) hq)).1)

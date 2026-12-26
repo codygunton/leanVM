@@ -1,7 +1,6 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import Elf.X64.Sym.Cfg.RtKeep
 public import Bridge.ProverX64V3Clmul.Code.Verifier.FieldEGlobal
 
 /-!

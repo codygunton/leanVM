@@ -387,16 +387,16 @@ def DirtyFrag (size : Nat) (c : Cut2) : Bool :=
 section
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-  {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+  {g : Nat → BitVec 64} {st : MachineState}
 
 /-- At a cut of a fragment entered from `m0` (`fsz = 8`), ghost 17 is the frame's base. -/
-theorem base17 (hA : At2 k m0 8 Out H c P g st rel) : g 17 = fragBase m0 := by
+theorem base17 (hA : At2 k m0 8 Out H c P g st) : g 17 = fragBase m0 := by
   show g 17 = rspOf m0 - BitVec.ofNat 64 8
   rw [← hA.fixed.base]
   exact (BitVec.add_sub_cancel _ _).symm
 
 /-- Region 0 of a cut whose region 0 is the frame. -/
-theorem region0 (hA : At2 k m0 8 Out H c P g st rel) {size : Nat} (hrs : c.rs[0]? = some (17, size + 8))
+theorem region0 (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hrs : c.rs[0]? = some (17, size + 8))
     (d : MachineData) : (c.envAt k g d).regions[0]? = some (fragBase m0, size + 8) := by
   show (c.regions g)[0]? = _
   rw [Cut.regions_get, hrs, Option.map_some, base17 hA]
@@ -419,7 +419,7 @@ theorem inFrag_of_inLim {env : Env} {size : Nat} (h0 : env.regions[0]? = some (f
   omega
 
 /-- **A dirty byte is a frame byte.** -/
-theorem dirty_inFrag (hA : At2 k m0 8 Out H c P g st rel) {size : Nat} (hc : DirtyFrag size c = true)
+theorem dirty_inFrag (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hc : DirtyFrag size c = true)
     {a : BitVec 64} (h : InLim (c.envAt k g st.data) c.dirty a) : InFrag m0 size a := by
   simp only [DirtyFrag, Bool.and_eq_true, beq_iff_eq] at hc
   exact inFrag_of_inLim (region0 hA hc.1 st.data) (hA.wf.noWrap 0 _ _ (region0 hA hc.1 st.data)) hc.2 h

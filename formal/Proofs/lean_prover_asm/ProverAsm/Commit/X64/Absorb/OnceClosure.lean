@@ -105,7 +105,7 @@ def closureRd [Kraken.Labels] (σ : RtState) (Sc : Nat) (c nptr lock : BitVec 64
 `closureRd` and writing only `closureWr` of the entry state, `calloc` taken as one step within them
 (`step0In`), as `Once::call`'s contract runs a closure (`OnceCallIn`). -/
 def ClosureSpecIn [Host] (rt : Runtime) (Sc : Nat) : Prop :=
-  ∀ σ c nptr lock n m, rt.pre σ → ClosurePre rt Sc σ c nptr lock n m →
+  ∀ σ c nptr lock n m, ClosurePre rt Sc σ c nptr lock n m →
     Eventually (step0In Host.exe rt (closureRd σ Sc c nptr lock m) (closureWr σ Sc c lock m))
       (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) ⟨m, Kraken.label! claimOnceClosureLabel⟩
 
@@ -653,9 +653,9 @@ theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : Call
 
 /-- **The closure meets its contract, its accesses confined**: `calloc`, called within them, one step. -/
 theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hb : rt.budget ≤ Sc) : ClosureSpecIn rt Sc :=
-  fun σ _ _ _ _ _ hσ hpre ↦ (closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
+  fun σ _ _ _ _ _ hpre ↦ (closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
     fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr
-      ⟨Sc, σ, ⟨hb, hσ⟩, rfl, h1, h2, h3, fun q hq ↦ h4 q (.inr (.inr hq)), fun _ h ↦ h⟩))
+      ⟨Sc, σ, hb, rfl, h1, h2, h3, fun q hq ↦ h4 q (.inr (.inr hq)), fun _ h ↦ h⟩))
       fun _ h ↦ .done _ h).monoR fun _ h ↦ h.imp_right (·.1)
 
 end

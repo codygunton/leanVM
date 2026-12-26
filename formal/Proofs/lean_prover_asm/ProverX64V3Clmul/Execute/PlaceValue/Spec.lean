@@ -53,7 +53,7 @@ theorem run (hp : Placed code k) {c : Call} (he : Entry c) (hmal : MallocSpec c.
           (fun _ _ hA => allocB_step he (walksOf c.cc) hp
             (fun _ _ hA => copy_step he (walksOf c.cc) hp
               (fun _ _ hA => tail_step he (walksOf c.cc) hp hfree hA) hA) hA) hA) hA) hA)
-    (entry_at he).toRel
+    (entry_at he)
 
 /-- **`isa::keccak::place_value` meets its contract**, the runtime's `malloc`, `memcpy` and `free`
 meeting theirs. -/

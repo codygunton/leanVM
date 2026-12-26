@@ -1,6 +1,5 @@
 module
 
-public import Elf.X64.Sym.Cfg.RtKeep
 public import Bridge.ProverAsm.Statement.Commit.X64
 
 /-!
@@ -167,12 +166,11 @@ end
 /-- **`DispatchPostAt` with contents only for the job's heap**: as `DispatchPostAt`, but of the blocks handed out during
 the call and still live, only those of the job's heap `H` in the final memory hold what `d` says. LOST against
 `DispatchPostAt`: a block that `drain` or a claim leaked, live at the return but in no block of `H` and no scratch
-line, has no stated contents. All mapped memory but the runtime's and the workers' old lines stays mapped. -/
+line, has no stated contents. -/
 def DispatchPostHeapAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (H : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) (d : DataMem)
     (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧
-    SavedRel (NativeRustcX64.Sym.Cfg.rtRel (RtMem σ T sc.lines m.dmem)) m m' ∧ m'.df = false ∧
+  DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ Saved m m' ∧ m'.df = false ∧
     SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧
       ¬ (NewLive σ σ' T sc.lines lines' p ∧ HeapAt H m'.dmem p)) ∨ W p)
 
@@ -205,7 +203,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.TransformPost.toAt [Kraken.Labels]
     (h : TransformPost rt S σ T pool wp cell sc a j H m m') :
     TransformPostAt rt S σ T pool wp cell sc a j H m m' := by
   obtain ⟨σ', lines', deferred, deep, maxG, bs, d, h1, h2, ⟨h3, h4, h5, h6⟩, h7⟩ := h
-  exact ⟨σ', lines', deferred, deep, maxG, bs, d, h1, h2, ⟨h3, NativeRustcX64.SavedRel.of_contract h4, h5, fun p hp ↦ h6 p fun hx ↦ hp
+  exact ⟨σ', lines', deferred, deep, maxG, bs, d, h1, h2, ⟨h3, h4, h5, fun p hp ↦ h6 p fun hx ↦ hp
     (hx.imp_left fun hx ↦ ⟨hx.1, fun hn ↦ hx.2 hn.1⟩)⟩, h7⟩
 
 section

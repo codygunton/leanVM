@@ -300,7 +300,7 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     have hblk : (g 31, 128 * r.prog.length) ∈ σ.live := (how.2 _ (List.mem_singleton_self _)).2.1
     have hnwb := (hrt.2.1.1.2.2 _ hblk).2.1
     refine core_ghosts hcore1' hg' (rtIn_after hk0 hdf2 hrt hkl hnl how hnf hpost.2.1 hpost.2.2.1
-        hpost.got hpost.threads hownW hkl' hnew htab' hgb (fun b hb hb2 => ?_) (fun b hb => ?_)
+        hpost.got hownW hkl' hnew htab' hgb (fun b hb hb2 => ?_) (fun b hb => ?_)
         (hhk1.trans hhq))
       (words_after hpost.2.2.2.1 hrt.2.1.1 hblk
         (fun o ho hsc => regOk_not_scratch hpre hS hnf hrsp1 (.inr (.inr ⟨_, hblk, o, ho, rfl⟩)) hsc)

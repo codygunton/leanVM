@@ -4,7 +4,6 @@ public import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Keys
 public import ProverAsm.Bus.X64.LayoutTables.Frame
-public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `drop_glue::<[Form]>`: memory
@@ -35,11 +34,6 @@ set_option Elab.async false
 
 /-- The trees' blocks. -/
 abbrev treeBlocks (ns : List (Option Node)) : List (BitVec 64 × Nat) := ns.flatMap formBlocks
-
-/-- What the function's calls may release: the runtime's memory at the entry (`free` may unmap it) and
-the trees' blocks, which it frees (`At2`'s last argument). -/
-abbrev dRel (σ0 : RtState) (ns : List (Option Node)) : Option (BitVec 64 → Prop) :=
-  rtRel fun p => σ0.own p ∨ InRegions (treeBlocks ns) p
 
 /-- A cut's first regions are `rs0`, its label region `free`'s GOT slot, and its dirty ranges are on
 the frame or born regions. -/
@@ -154,7 +148,7 @@ theorem std0_dirty (hc : Std0 c = true) : DirtyOk 80 c = true := by
   exact hc.2
 
 /-- **The bases of the regions every cut has**: the frame, `free`'s GOT slot. -/
-theorem base0 (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns))
+theorem base0 (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st)
     (hc : Std0 c = true) : g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 18 = gotAddr "free" := by
   have hl : c.labels = [(gotLabel "free", 1)] := by
     simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.1.2
@@ -165,7 +159,7 @@ theorem base0 (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c 
 
 /-- **A `Std0` cut is standard**: the frame, `free`'s GOT slot (`N = 2`). -/
 theorem std_cut (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) (hc : Std0 c = true) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) :
     StdCut 80 2 [] (treeBlocks ns) σ0 S m0 c g := by
   obtain ⟨h17, h18⟩ := base0 hA hc
   obtain ⟨hrt, -⟩ := pre_parts hpre

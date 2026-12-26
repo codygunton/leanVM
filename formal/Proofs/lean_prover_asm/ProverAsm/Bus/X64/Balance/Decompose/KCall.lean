@@ -189,7 +189,7 @@ theorem PSideG.call (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       { a.ps.heap with proof := pv }.blocks) p → ¬InBlk (W g ++ C g) p := fun p hp hw =>
     (hpr p hp).2.2.2 (.inl hw.left)
   refine ⟨hdf, fun p hp => ?_, fun k hk8 => (hgl _ (by omega)).trans (hag k hk8), σ', ⟨hpost.2.1,
-    ⟨hpost.2.2.1, hrt.call hpost⟩, fun p hp => ?_⟩, hk0.trans hk, w, beta, zeta, sp, bytes, hM, ?_, fun j hj => ?_,
+    ⟨hpost.2.2.1, hpost.got⟩, fun p hp => ?_⟩, hk0.trans hk, w, beta, zeta, sp, bytes, hM, ?_, fun j hj => ?_,
     fs, cs, sp', bytes', L, hrun, ⟨pv, ?_, hgr, hpb, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩, hBn,
     hC cs L hB hKX hClm, fun l hl => ?_, fun l h1 h2 => ?_, hQ (w, beta, zeta) cs L hS hB hKX hq⟩
   · -- the inputs

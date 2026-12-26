@@ -1,6 +1,5 @@
 module
 
-public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.Execute.PlaceValue.WalkSet
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.WriteSafe
@@ -126,16 +125,6 @@ theorem apart_of_heapish {c : Call} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
     have := hc.2.1 j hj
     rw [← hj', h'] at this
     exact absurd this (by decide)
-
-/-- A byte that is not data memory when the function holds its entry's memory (`KeptRel`) is heapish. -/
-theorem Heapish.of_none {c : Call} {d : MachineData} {a : BitVec 64}
-    (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d.dmem) (h : (d.dmem.get? a).isNone) : Heapish c a :=
-  hk.isNoneRt h
-
-/-- A clean region is data memory where the function holds its entry's memory. -/
-theorem Clean.mapped_rel {c : Call} {b : BitVec 64} {n : Nat} {d : MachineData} (hc : Clean c b n)
-    (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d.dmem) : Mapped d.dmem b n :=
-  fun i hi => hk.getRt (fun h => hc.2.2 i hi (.inl h)) (hc.2.1 i hi)
 
 /-- A sub-range of a clean region is clean. -/
 theorem Clean.sub {c : Call} {b : BitVec 64} {n o n' : Nat} (h : Clean c b n) (ho : o + n' ≤ n)
@@ -343,20 +332,9 @@ theorem safe_scratch {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {
   rw [← he']
   exact he.scratch_sub hd h
 
-/-- The callee's stack is none of the runtime's at the entry. -/
-theorem not_own_stack {i : Nat} (hi : i < c.S + 8) :
-    ¬c.σ.own (rspOf c.m0 - BitVec.ofNat 64 c.T + BitVec.ofNat 64 i) := by
-  obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
-  have hT : c.T = c.S + fsz := rfl
-  have hF : fsz = 192 := rfl
-  refine he.rt.2.2.2.1 _ ?_
-  unfold scratchRet
-  rw [inRange_iff (by rw [h3]; omega), toNat_add_ofNat _ _ (by rw [h3]; omega), h3]
-  omega
-
 /-- **The runtime's precondition at a call** from the frame's base. -/
 theorem rtPre_call {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
-    (hrt : RtNow c σ' bl d) (hd : rspOf d = c.base) (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d.dmem) :
+    (hrt : RtNow c σ' bl d) (hd : rspOf d = c.base) (hk : Kept c.m0.dmem d.dmem) :
     RtPre c.rt c.S σ' d := by
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hT : c.T = c.S + fsz := rfl
@@ -367,7 +345,7 @@ theorem rtPre_call {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineDa
   · rw [hd, h4]; omega
   · rw [hd, h4]; omega
   · rw [hd, he.base_sub]
-    exact hk.getRt (he.not_own_stack hi) (he.rt.1.2.2 i (by omega))
+    exact hk _ (he.rt.1.2.2 i (by omega))
 
 /-- A byte of a clean region is not on the callee's stack below the frame. -/
 theorem not_scratch_clean {d : MachineData} (hd : rspOf d = c.base) {b : BitVec 64} {n : Nat}
@@ -461,35 +439,36 @@ theorem RtNow.safe_in {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Machin
 
 /-- **The runtime after no new block**: the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
-    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d1.dmem)
+    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : Kept c.m0.dmem d1.dmem)
     {S : Nat} {G : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a)
     (hpost : RtPost c.rt S σ' σ'' G d1 d2) (hlive : σ''.live = σ'.live) (hhk : HoleKept d1 d2) :
     RtNow c σ'' bl d2 := by
+  have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → Heapish c q := fun q hq => by
-    rcases hpost.owns q hq with h | h | h
+    rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
-    · exact Heapish.of_none hk h
+    · exact .inr (unm_of_kept hk h)
     · exact hG q h
   refine ⟨hpost.rtAt, hown, by rw [hlive, hrt.live], fun b hb => ?_,
     hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
-  obtain ⟨-, h2, h3⟩ := hrt.handed b hb
+  obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
+  refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
   have hbl : b ∈ σ''.live := by rw [hlive, hrt.live]; exact List.mem_append_left _ hb
-  exact ⟨(hpost.apart.2.2 b hbl).1, h2, fun i hi => ⟨(h3 i hi).1, hpost.apart.1 b hbl i hi,
-    (h3 i hi).2.2⟩⟩
+  exact hpost.2.2.1.1 b hbl i hi
 
 /-- **After an allocation**: `malloc` from `d1` handed out `p`, `n` bytes, and took the runtime
 from `σ'` to `σ''`; `RtNow` with the block live. -/
 theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1)
-    (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d1.dmem)
-    (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2)
+    (hk : Kept c.m0.dmem d1.dmem) (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2)
     {p : BitVec 64} {n : Nat} (hH : Handed c.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
     (hlive : σ''.live = (p, n) :: σ'.live) (hhk : HoleKept d1 d2) :
     RtNow c σ'' ((p, n) :: bl) d2 := by
+  have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → Heapish c q := fun q hq => by
-    rcases hpost.owns q hq with h | h | h
+    rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
-    · exact Heapish.of_none hk h
+    · exact .inr (unm_of_kept hk h)
     · exact h.elim
   refine ⟨hpost.rtAt, hown, by rw [hlive, hrt.live]; rfl,
     fun b hb => ?_, hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
@@ -500,33 +479,32 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     have hh : Heapish c (p + BitVec.ofNat 64 i) := by
       rcases ho with h | h | h
       · exact hrt.own _ h
-      · exact Heapish.of_none hk h
+      · exact .inr (unm_of_kept hk h)
       · exact h.elim
     exact ⟨hh.elim .inl fun h => .inr (.inl h), hno, he.not_scratchRet_of_heapish hh⟩
-  · obtain ⟨-, h2, h3⟩ := hrt.handed b hb
+  · obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
+    refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
     have hbl : b ∈ σ''.live := by
       rw [hlive, hrt.live]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hb)
-    exact ⟨(hpost.apart.2.2 b hbl).1, h2, fun i hi => ⟨(h3 i hi).1, hpost.apart.1 b hbl i hi,
-      (h3 i hi).2.2⟩⟩
+    exact hpost.2.2.1.1 b hbl i hi
 
 /-- **The runtime after `free`** of the function's block `q`. -/
 theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVec 64 × Nat)}
-    {d1 d2 : MachineData} {S : Nat} (hrt : RtNow c σ' (q :: bl) d1)
-    (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d1.dmem)
-    (hpost : RtPostFree c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
+    {d1 d2 : MachineData} {S : Nat} (hrt : RtNow c σ' (q :: bl) d1) (hk : Kept c.m0.dmem d1.dmem)
+    (hpost : RtPost c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
     (hhk : HoleKept d1 d2) : RtNow c σ'' bl d2 := by
   have hl : σ''.live = bl ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.erase_cons_head]
-  refine ⟨hpost.rtAt, fun p hp => ?_, hl,
-    fun b hb => ?_, hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
-  · rcases hpost.owns p hp with h | h | h
+  refine ⟨hpost.rtAt, fun p hp => ?_, hl, fun b hb => ?_,
+    hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
+  · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h
-    · exact Heapish.of_none hk h
+    · exact .inr (unm_of_kept hk h)
     · exact hrt.heapish_in (List.mem_cons_self ..) h
-  · obtain ⟨-, h2, h3⟩ := hrt.handed b (List.mem_cons_of_mem _ hb)
+  · obtain ⟨h1, h2, h3⟩ := hrt.handed b (List.mem_cons_of_mem _ hb)
     have hbl : b ∈ σ''.live := by rw [hl]; exact List.mem_append_left _ hb
-    exact ⟨hpost.apart.2.2 b hbl |>.1, h2, fun i hi => ⟨(h3 i hi).1,
-      hpost.apart.1 b hbl i hi, (h3 i hi).2.2⟩⟩
+    exact ⟨mapped_kept hpost.1.2 h1, h2, fun i hi => ⟨(h3 i hi).1, hpost.2.2.1.1 b hbl i hi,
+      (h3 i hi).2.2⟩⟩
 
 /-- The footprint of a call into the runtime at `σ'` from `d1`. -/
 @[expose] def rtFoot (c : Call) (σ' : RtState) (d1 : MachineData) (G : BitVec 64 → Prop)
@@ -537,26 +515,35 @@ theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVe
 memory changed only in the runtime's, the callee's stack, `G` (heapish) and the bytes that were not
 data memory; the caller's regions mapped and none of their bytes the runtime's, on the callee's
 stack or in `G`. -/
-theorem callEff_rt (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
+theorem callEff_rt (he : Entry c) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hd : rspOf d1 = c.base)
-    (hk0 : KeptRel (rtRel c.σ.own) c.m0.dmem d1.dmem) {G : BitVec 64 → Prop}
-    (hG : ∀ a, G a → Heapish c a) (hpost : RtPost c.rt c.S σ' σ'' G d1 d2)
+    (hk0 : Kept c.m0.dmem d1.dmem) {G : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a)
+    (hs : SameOutside d1.dmem d2.dmem (rtFoot c σ' d1 G)) (hk2 : Kept d1.dmem d2.dmem)
+    (hsv : ∀ r, calleeSaved r = true → d2.regs.get64 r = d1.regs.get64 r)
     {E : Env} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
     (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, ¬σ'.own (b + BitVec.ofNat 64 i) ∧ ¬scratch d1 c.S (b + BitVec.ofNat 64 i) ∧
         ¬G (b + BitVec.ofNat 64 i)) :
-    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1 G) d1 d2 (rtRel c.σ.own) :=
-  CallEff.of_rt hpost hk0 (fun a h => hrt.own a h) (fun a h => .inl (.inl h))
-    (fun a h => .inl (he.scratch_out hd h))
-    (fun a h => (hG a h).elim (fun h => .inl (.inl h)) .inr) hmapped
-    fun r b n hr i hi h => by
-      obtain ⟨h1, h2, h3⟩ := happ r b n hr i hi
-      rcases h with h | h | h
-      · exact h1 h
-      · exact h2 h
-      · exact h3 h
+    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1 G) d1 d2 where
+  frame := hs.mono fun a h => .inr (.inl h)
+  rc a h := by
+    rcases h with h | h | h | h
+    · exact (hrt.own a h).elim (fun h => .inl (.inl h)) .inr
+    · exact .inl (he.scratch_out hd h)
+    · exact (hG a h).elim (fun h => .inl (.inl h)) .inr
+    · exact .inr (unm_of_kept hk0 h)
+  apart r b n hr i hi h := by
+    rcases h with h | h | h | h
+    · exact (happ r b n hr i hi).1 h
+    · exact (happ r b n hr i hi).2.1 h
+    · exact (happ r b n hr i hi).2.2 h
+    · have := hmapped r b n hr i hi
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  kept := hk2
+  saved := hsv
 
 end
 

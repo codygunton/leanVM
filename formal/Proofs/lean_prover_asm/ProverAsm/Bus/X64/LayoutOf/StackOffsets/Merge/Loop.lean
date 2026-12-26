@@ -58,7 +58,7 @@ theorem Wr.ok [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72
 /-- **A leaf's writes**: in a cut's frame (region 0) or in its words of the destination. -/
 theorem lim_wr {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hpre : MergePre rt S σ sizes l r sp m0) (hA : At2 k m0 72 (Out σ S m0) H c P g st (rtRel σ.own))
+    (hpre : MergePre rt S σ sizes l r sp m0) (hA : At2 k m0 72 (Out σ S m0) H c P g st)
     (hc : c.rs[0]? = some (17, 80)) {lim : List (Nat × Nat × Nat)} {d : MachineData}
     (hlim : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 80) ∨
       (∃ bb, (c.regions g)[q.1]? = some (bb, 8) ∧ DstWord m0 (l ++ r).length bb ∧ q.2.2 ≤ 8))
@@ -167,9 +167,9 @@ theorem mergeM_length : (mergeM sizes l r).length = (l ++ r).length := by
 /-- **From the entry to the loop's head**, nothing taken. -/
 theorem entry_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 0) g st (rtRel σ.own))
+      ∃ g, At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 0) g st)
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ.own)
+  have hA := entry_at (k := k) hpre hS
   obtain ⟨-, -, hrsi, hh, hn2, -⟩ := pre_parts hpre
   have hnl : (l ++ r).length = l.length + r.length := List.length_append
   have h5 : g0 m0 5 = reg m0 .rdi := g0_reg .rdi
@@ -325,9 +325,9 @@ theorem lb_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g 
 /-- **The loop's head**: the bounds checks of `*right` and `*left` pass. -/
 theorem lh_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    {i : Nat} (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 i) g st (rtRel σ.own)) :
+    {i : Nat} (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 i) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lb (PLs rt σ sizes l r sp m0 i) g' st' (rtRel σ.own))
+      ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lb (PLs rt σ sizes l r sp m0 i) g' st')
       st := by
   obtain ⟨hi, a, b, a', b', ⟨hdf, hinv, hF, hB, e19, e20, e21, e22, e23, hW⟩, hC⟩ := hA.p
   obtain ⟨ha, hb, hab, -⟩ := id hF
@@ -506,11 +506,11 @@ back write their words, and the loop goes on, or ends after `len / 2` steps. -/
 theorem lb_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     {i : Nat}
-    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lb (PLs rt σ sizes l r sp m0 i) g st (rtRel σ.own)) :
+    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lb (PLs rt σ sizes l r sp m0 i) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 (i + 1)) g'
-        st' (rtRel σ.own)) ∨
-      ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g' st' (rtRel σ.own)) st := by
+        st') ∨
+      ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g' st') st := by
   obtain ⟨hi, a, b, a', b', ⟨hdf, hinv, hF, hB, e19, e20, e21, e22, e23, hW⟩,
     ⟨e24, e25, e26, e31⟩, e33, e34, e27, e28, e29, e30⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF

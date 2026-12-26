@@ -170,7 +170,7 @@ theorem atEnd (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     show Fragment.fragBase m0 + BitVec.ofInt 64 8 = _
     rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, Fragment.fragBase_add m0 (Nat.le_refl 8)]
     simp
-  refine ⟨σ', chunk, hc, hrsp, hB.1, ?_, ?_, hD, Kept.toRel hA.kept, ?_, hgp, ?_, hW, hT, hTl, hRg, hWit⟩
+  refine ⟨σ', chunk, hc, hrsp, hB.1, ?_, ?_, hD, hA.kept, ?_, hgp, ?_, hW, hT, hTl, hRg, hWit⟩
   · -- RBP the program
     intro r hr
     simp only [proveBuildLoc, List.mem_singleton] at hr

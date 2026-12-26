@@ -1,6 +1,5 @@
 module
 
-public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Contract.Whir.Layout
 public import ProverAsm.Model.Whir.StackOpen.Full
 
@@ -75,8 +74,7 @@ def FramePre (frame rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
 /-- **A fragment's return** from `m` to `m'` that dispatches, as `Commit.X64.CommitPost`'s: RSP as at
 the start, the live registers `regs` holding their values, the direction flag clear, the runtime and
 the pool after it (`DispatchRt`, the scratches `sc` of `T` workers, the blocks `freed` the only ones
-it may hand back), `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear, all mapped memory but the runtime's, the workers'
-old lines and `freed` still mapped, and memory
+it may hand back), `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear, the mapped memory kept, and memory
 changed only where code that dispatches may write (`DispatchMem`), in `IN_TASK`, in the frame's slots `frame`
 and in `W`. -/
 def FragmentPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
@@ -84,8 +82,7 @@ def FragmentPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (po
     (frame : List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   rspOf m' = rspOf m ∧ RegsAt regs m m' ∧ m'.df = false ∧
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc freed lines' m m') ∧
-    WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
-    KeptRel (NativeRustcX64.Sym.Cfg.rtRel fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) m.dmem m'.dmem ∧
+    WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ W p ∨ InRegions frame p)
 
@@ -186,14 +183,12 @@ def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m
 
 /-- `recursive_prover_with_prepared_basis`'s return: as `OpenPost`, for the model's script beside
-any program `P` that accepts along it from the sponge and the trees `cs`. All mapped memory but the runtime's, the
-workers' old lines and the blocks that the call takes stays mapped. -/
+any program `P` that accepts along it from the sponge and the trees `cs`. -/
 def RecPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (chunkOf : Nat → Nat) (a : RecArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    SavedRel (NativeRustcX64.Sym.Cfg.rtRel fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions (a.owned ++ a.psBufs.blocks) p) m m' ∧
-    m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
@@ -351,14 +346,13 @@ def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
 /-- The ring switch's result: the sponge after drawing the map's sixteen challenges `ch`; at
 `states` a `Vec` of one `RingSwitchProveState` in a fresh heap block, holding the claim's point in a
 fresh heap block and its slices; at `weights` the map's coordinate weights of `ch`. Memory changes
-only in the sponge's bytes, the results, the frame's slots and the runtime's memory; all mapped memory but
-the runtime's stays mapped; RSP is as at the start, the live registers hold their values, the direction flag is clear. -/
+only in the sponge's bytes, the results, the frame's slots and the runtime's memory; RSP is as at
+the start, the live registers hold their values, the direction flag is clear. -/
 def RingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sponge : Sponge)
     (point sHat : List E) (m m' : MachineData) : Prop :=
   let ch := (sampledN sponge 16).1
   ∃ σ' sp pp cap pcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ m'.df = false ∧ rt.Inv σ' m'.dmem ∧
-    LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ' ∧
-    KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem ∧
+    LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ' ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone ∨
       InRegions [(loc.ps m, Statement.Transcript.stateSize), (loc.states m, 24),
         (loc.weights m, coordinateWeightsBytes)] p ∨ InRegions (loc.frame m) p) ∧

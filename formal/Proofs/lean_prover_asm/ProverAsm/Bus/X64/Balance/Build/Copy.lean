@@ -54,7 +54,7 @@ theorem StateB.memcpy (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       · exact not_src hm8 (hno i hi) (blk_byte hB (hin _ hq)).1
       · exact hpre.2.2.2.2.2 l hl i hi (scratch_byte h hSr hd hq).2
   refine ⟨⟨hrt2, hk0.trans hk, hB.step (fun b hb => hb) hk fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2,
-    fun q hq => ?_⟩, ⟨⟨hsav.1, hk⟩, hrt2.1, hrt2.2.1.1, fun q hq => ?_, fun _ h => .inl h, hrt2.got, rfl, rfl⟩,
+    fun q hq => ?_⟩, ⟨⟨hsav.1, hk⟩, hrt2.1, hrt2.2.1.1, fun q hq => ?_, fun _ h => .inl h, hrt2.last⟩,
     fun q hq hr => hfr q fun hc => hc.elim hr (hnsc q hq)⟩
   · obtain ⟨hmq, hnq, hsq⟩ := input_byte h hq
     refine (hfr q fun hc => ?_).trans (hinp q hq)

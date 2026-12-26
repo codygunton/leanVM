@@ -1,6 +1,5 @@
 module
 
-public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Contract.Layout.X64
 public import ProverAsm.Model.Witness.Columns.Model
 public import ProverAsm.Model.Witness.Tables.Model
@@ -603,8 +602,7 @@ rows). RSP is as at the start, the
 direction flag clear, the live registers and slots hold their values; the runtime after the dispatches
 (`DispatchRt`, the blocks the fragment frees `taken`): its invariant, every live block but the scratches' lines and
 `taken` still live, the pool ready for the next dispatch with the scratches' new lines, and the runtime owning
-nothing new but what was unmapped, `taken` and the old lines; all mapped memory but the runtime's, the old lines
-and `taken` still mapped; `IN_TASK` is clear; `g_pow`'s `TABLES` built or not;
+nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; `g_pow`'s `TABLES` built or not;
 memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's slots, in the freed blocks
 and, when it was not built at the start, in `TABLES`; the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
 live, and the trace's 224 bytes and its blocks pairwise apart, off the stack, none of the runtime's (`Regions`),
@@ -612,8 +610,7 @@ for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
 def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m') ∧
-    KeptRel (NativeRustcX64.Sym.Cfg.rtRel fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨

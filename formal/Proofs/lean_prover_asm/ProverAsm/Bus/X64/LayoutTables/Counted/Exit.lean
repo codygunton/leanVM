@@ -76,9 +76,9 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 3)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      retD (Fin rt σ0 m0 tc fs) g' st' (rtRel (TRel σ0 tc))) st := by
+      retD (Fin rt σ0 m0 tc fs) g' st') st := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
   have hc : Std (head 3) = true := by decide +kernel
@@ -103,6 +103,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
   have hw := callOk2_within hok
   have hl : WriteOk 5 [1] (head 3) [(0, 0, 8), (1, 0, 24)] = true := by decide +kernel
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hso := hm.sameOutside_within hA.wf hw
   -- a byte the leaf writes is no block's
   have hnew : ∀ {x : BitVec 64 × Nat}, (∀ i < x.2, σ0.own (x.1 + BitVec.ofNat 64 i) ∨ Unm m0 (x.1 + BitVec.ofNat 64 i)) →
@@ -118,9 +119,6 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     have hb' : ((head 3).regions g)[r]? = some (b, n) := hb
     rw [hno5 r hr] at hb'
     cases hb'
-  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem :=
-    keptRel_of_rel (hA.kept.trans hk1) (fun _ => trel_live h) (fun x hx => hsw.mem_iff.mpr
-      (List.mem_append_right _ hx)) hrt1.1.2.1
   have hkx1 : KeptXs (formBlocks tc) m0 st1.data := hkx.frame hso (lim_not_xs hC hstd hl fun r hr b n hb => by
     have hb' : ((head 3).regions g)[r]? = some (b, n) := hb
     rw [hno5 r hr] at hb'
@@ -147,7 +145,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
   have hagree : Agree m0.dmem st1.data.dmem (formBlocks tc) := fun a ha => hkx1 a ha
   have htcL : ∀ x ∈ formBlocks tc, x ∈ σ0.live := fun x hx => (pre_blk h (htc x hx)).1
   have hpre : DropFormsPre rt Sr σ [fc] [tc] st1.data := by
-    refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt1, (df_leaf hm).trans hdf,
+    refine ⟨callee_rtPre hC hSr hrsp hk0 hrt1, (df_leaf hm).trans hdf,
       by rw [show reg st1.data .rsi = _ from hm.regs .rsi (.lit 1) rfl]; rfl, rfl, fun i hi _ => ?_,
       fun x hx => ?_, ?_, ?_⟩
     · match i, hi with
@@ -156,7 +154,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
         exact FormAt.move h.2.2.2.2.2.2.2.2.2.2.2.1 hsame hagree
     · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hx
       obtain ⟨hl', hmx, hnwx, -⟩ := pre_blk h (htc x hx)
-      exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ hl'), fun i hi => hk0.getRt ((pre_rt h).2.2.1.1 x hl' i hi) (hmx i hi), hnwx⟩
+      exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ hl'), fun i hi => hk0 _ (hmx i hi), hnwx⟩
     · intro a ha
       obtain ⟨r, hr, i, hi, rfl⟩ := InRegions.cases ha
       simp only [List.mem_singleton, List.length_singleton] at hr
@@ -205,7 +203,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions (formBlocks tc) a ∨
       (st1.data.dmem.get? a).isNone) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨σf, hrp, hperm, hdf2, hhk⟩
-  have hrp' : RtPostFree rt Sr σ σf (InRegions (formBlocks tc)) st1.data st2.data := by
+  have hrp' : RtPost rt Sr σ σf (InRegions (formBlocks tc)) st1.data st2.data := by
     simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil] using hrp
   have hperm' : σ.live.Perm (formBlocks tc ++ σf.live) := by
     simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil] using hperm
@@ -236,26 +234,25 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     · exact mine_not_own hrt1 hmine ho
     · exact hmine.2.2.1 (callee_out hC hSr hrsp hs).2.2
     · exact hmine.2.2.2 ht
-    · have := hk0.getRt hmine.2.1 hmine.1
+    · have := hk0 _ hmine.1
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
-  refine ⟨gift_eff_free_rt (fun _ => trel_own) (fun _ => trel_out) (fun a h => .inr h) hC hSr hA hstd hk1 hrsp
-      hrt1 (fun r hr b n hb => by
+  refine ⟨gift_eff hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb => by
       have hb' : ((head 3).regions g)[r]? = some (b, n) := hb
       rw [hno5 r hr] at hb'
-      cases hb') hrp' (clim := []), nofun, fresh2_none (by decide),
+      cases hb') (clim := []) (fun a h => .inr h) hrp', nofun, fresh2_none (by decide),
     (fun q hq => by simp [retD, mk] at hq), (fun q hq => by simp [retD, mk] at hq),
     (fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h))),
     hdf2, σf, sh, hrp'.rtAt, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw,
     hrt1.hole.trans hhk⟩
-  · rcases hrp'.owns a ho with h' | h' | h'
+  · rcases hrp'.2.2.2.2.1 a ho with h' | h' | h'
     · exact (hrt1.2 a h').imp_right .inl
-    · exact (hk0.isNoneRt h').elim .inl fun h => .inr (.inl (by unfold Unm; exact h))
+    · exact .inr (.inl (unm_of_kept hk0 h'))
     · exact .inr (.inr h')
-  · exact hres.move (fun i hi => hrp'.frame _ (hsepR i hi)) fun a ha => by
+  · exact hres.move (fun i hi => hrp'.2.2.2.1 _ (hsepR i hi)) fun a ha => by
       obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases ha
-      exact hrp'.frame _ (hsep x hx i hi)
+      exact hrp'.2.2.2.1 _ (hsep x hx i hi)
   · -- the live blocks: the counter's tree taken back
     have hpwT : (formBlocks tc).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) := (List.pairwise_append.mp hpwb).2.1
     have hndT : (formBlocks tc).Nodup := hpwT.imp_of_mem fun {a b} ha _ hab he => by
@@ -272,12 +269,11 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
       · rw [List.count_eq_zero_of_not_mem hx]
         exact Nat.zero_le _
   · -- each block handed out during the call, live, none of the runtime's
-    have hn := (hnb x hx).kept hk1
-    refine ⟨fun i hi => hrp'.keepFree.getRt (fun h => hsep x hx i hi (h.elim .inl fun h => .inr (.inr (.inl h))))
-      (hn.1 i hi), hn.2.1, fun i hi => ⟨(hn.2.2 i hi).1, fun ho => ?_⟩⟩
-    rcases hrp'.owns _ ho with h' | h' | h'
+    have hn := (hnb x hx).kept (hk1.trans hrp'.1.2)
+    refine ⟨hn.1, hn.2.1, fun i hi => ⟨(hn.2.2 i hi).1, fun ho => ?_⟩⟩
+    rcases hrp'.2.2.2.2.1 _ ho with h' | h' | h'
     · exact (hn.2.2 i hi).2 h'
-    · have := hn.1 i hi
+    · have := ((hnb x hx).kept hk1).1 i hi
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this
     · exact hsep x hx i hi (.inr (.inr (.inl h')))
@@ -287,7 +283,7 @@ sym_walk wRetD := run code (jumpTable code) cuts retD.i retD.S
 /-- **The return**: `CountedClosurePost`. -/
 theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0)
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st (rtRel (TRel σ0 tc))) :
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       CountedClosurePost rt S σ0 pre suf fc tc m0 st'.data) ∨ AtStop st') st := by
   have hc : Std retD = true := by decide +kernel
@@ -312,7 +308,7 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
       unfold InRange
       rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
       exact hj) (lim := []) (by decide +kernel) e4
-  refine .done _ (.inl ⟨e1, e2, σf, sh, ⟨rtPostFree_saved (G := InRegions (formBlocks tc)) e3 fun _ h => h, rt.inv_frame σf _ _ hrtA.1 fun a _ => hdd a,
+  refine .done _ (.inl ⟨e1, e2, σf, sh, ⟨e3, rt.inv_frame σf _ _ hrtA.1 fun a _ => hdd a,
     LibcWitness.LiveApart.kept hrtA.2.1 hkd, hframe.mono fun a ha => ?_, fun a ho => ?_,
     LibcWitness.GotSlots.frame hrtA.2.2 fun _ _ _ _ => hdd _⟩,
     hres.move (fun i _ => hdd _) (fun a _ => hdd a), hsw, fun b hb => handed_of hC (hnb b hb) hkd, hpw,

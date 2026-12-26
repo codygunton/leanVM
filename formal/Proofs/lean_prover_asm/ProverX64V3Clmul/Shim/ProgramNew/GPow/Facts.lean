@@ -238,26 +238,18 @@ theorem callee_scratch {Sc : Nat} (hrt : RtPre rt S σ0 m0) (hS : Sc + fsz ≤ S
 
 /-- **The callee's stack**: its `Sc` bytes and return address, from the caller's. -/
 theorem stackOk_call {Sc : Nat} (hrt : RtPre rt S σ0 m0) (hS : Sc + fsz ≤ S) {d : MachineData}
-    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
-    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) : StackOk d Sc := by
+    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) : StackOk d Sc := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have h1 : (rspOf d).toNat = (rspOf m0).toNat - fsz := by rw [hrsp, toNat_sub_ofNat (by omega)]
   refine ⟨by omega, by omega, fun i hi => ?_⟩
+  have := hk _ (hrt.1.2.2 (S - fsz - Sc + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sc + i) =
       rspOf d - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
     rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
       toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h1]; omega), toNat_sub_ofNat (by omega), h1]
     omega
-  have h2 : Sc ≤ (rspOf d).toNat := by omega
-  have hsc : scratchRet d Sc (rspOf d - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i) := by
-    unfold scratchRet
-    rw [inRange_iff (by rw [toNat_sub_ofNat h2]; omega),
-      toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat h2]; omega), toNat_sub_ofNat h2]
-    omega
-  have hp : (m0.dmem.get? (rspOf d - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i)).isSome := by
-    rw [← he]; exact hrt.1.2.2 _ (by omega)
-  exact hk.getRt (stack_ok hrt (scratch_call hrt hS hrsp hsc)).2 hp
+  rwa [he] at this
 
 /-- **`TABLES`' initializer's precondition** at the call: the caller's memory changed only in the
 frame, the callee entered `fsz` below. -/
@@ -279,7 +271,7 @@ theorem callPre_of {Sc : Nat} (hpre : GPowPre rt S σ0 e m0) (hS : Sc + fsz ≤ 
     have hf : fsz = 16 := rfl
     rw [hrsp, toNat_sub_ofNat (by omega)]
     omega
-  refine ⟨⟨stackOk_call hrt hS hrsp hk.toRel, hrtat.1, hrtat.2.1.1,
+  refine ⟨⟨stackOk_call hrt hS hrsp hk, hrtat.1, hrtat.2.1.1,
       fun p hp => hrt.2.2.2.1 p (scratch_call hrt hS hrsp hp), hrtat.got,
       fun l hl i hi hsr => hrt.2.2.2.2.2 l hl i hi (scratch_call hrt hS hrsp hsr)⟩,
     hdf, h16, fun b hb => apart_call hS hS0 hrsp (pre_sol hpre b hb),
@@ -300,7 +292,7 @@ theorem callPre_of {Sc : Nat} (hpre : GPowPre rt S σ0 e m0) (hS : Sc + fsz ≤ 
 /-- **`clmul`'s precondition** at a call from a cut past the push: the callee entered `fsz` below,
 its constants as at the entry. -/
 theorem clmulPre_of {Sc : Nat} (hpre : GPowPre rt S σ0 e m0) (hS : Sc + fsz ≤ S) {d : MachineData}
-    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
+    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
     (htab : ∀ t ∈ clmulRodata, ∀ i < t.2.length,
       d.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) =
         m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) : ClmulPre Sc d := by
@@ -314,12 +306,12 @@ theorem clmulPre_of {Sc : Nat} (hpre : GPowPre rt S σ0 e m0) (hS : Sc + fsz ≤
 changed only on the call's stack, in `TABLES`, the runtime's memory and what was not data memory,
 RAX `g^e`'s word. -/
 theorem post_of {d : MachineData} (h : Rt rt σ0 m0 d)
-    (hsv : SavedRel (rtRel σ0.own) m0 d)
+    (hsv : Saved m0 d)
     (hso : SameOutside m0.dmem d.dmem
       (fun a => scratch m0 S a ∨ InRange (addrOf gPowTablesLabel) 56 a ∨ σ0.own a ∨ Unm m0 a))
     (hrax : (reg d .rax).toNat = ProverAsm.Model.Shim.gPowWord e) : GPowPost rt S σ0 e m0 d := by
   obtain ⟨⟨hdf, σ', hrtat, htab, hkl, hnl, -, hnf, -, htf, hhk⟩, hb, hsame⟩ := h
-  refine ⟨σ', hdf, ⟨⟨rtPost_saved hsv fun _ h => h, hrtat.1, hrtat.2.1.1, hso.mono fun a h => ?_,
+  refine ⟨σ', hdf, ⟨⟨hsv, hrtat.1, hrtat.2.1.1, hso.mono fun a h => ?_,
       fun p hp => (hrtat.2.2 p hp).elim .inl fun h => .inr (.inl h), hrtat.last⟩,
     fun p hp => hrtat.2.2 p hp⟩, hkl, hnl, htf, hnf, htab, hb, hsame, hrax, hhk⟩
   rcases h with h | h | h | h

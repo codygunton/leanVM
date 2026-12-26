@@ -60,21 +60,6 @@ theorem _root_.NativeRustcX64.KeptRel.isNoneRt (h : KeptRel (rtRel R) d d') (hn 
       exact .inl hp
   · exact .inr h
 
-/-- The callee-saved registers of a `SavedRel`. -/
-theorem _root_.NativeRustcX64.SavedRel.regs {rel : Option (BitVec 64 → Prop)} {m m' : MachineData} (h : SavedRel rel m m') :
-    ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r := by
-  cases rel <;> exact h.1
-
-/-- The data memory that a `SavedRel` keeps. -/
-theorem _root_.NativeRustcX64.SavedRel.kept {rel : Option (BitVec 64 → Prop)} {m m' : MachineData} (h : SavedRel rel m m') :
-    KeptRel rel m.dmem m'.dmem := by
-  cases rel <;> exact h.2
-
-/-- What keeps all data memory keeps it but for what a run may release. -/
-theorem _root_.NativeRustcX64.Saved.toRel {rel : Option (BitVec 64 → Prop)} {m m' : MachineData} (h : Saved m m') :
-    SavedRel rel m m' :=
-  .of h.1 (Kept.toRel h.2)
-
 /-- The live blocks stay mapped: none of their bytes is the runtime's. -/
 theorem _root_.ProverAsm.Runtime.LiveApart.kept_rt {σ : RtState} (h : LiveApart σ d)
     (hk : KeptRel (rtRel σ.own) d d') : LiveApart σ d' :=
@@ -157,19 +142,6 @@ theorem RtPostFree.mono_rt {G' : BitVec 64 → Prop} (h : RtPostFree rt S σ σ'
     (hG : ∀ a, G a → G' a) : RtPostFree rt S σ σ' G' m m' :=
   RtPost.mono_rt h hG
 
-/-- A call that is given `G` and may release only the bytes `Gr` of it: `grow_one` writes the header and may release the
-old block. -/
-abbrev RtPostGive (rt : Runtime) (S : Nat) (σ σ' : RtState) (G _Gr : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
-  RtPost rt S σ σ' G m m'
-
-/-- What such a call keeps. -/
-theorem RtPostGive.keepGive {Gr : BitVec 64 → Prop} (h : RtPostGive rt S σ σ' G Gr m m') :
-    KeptRel (rtRel fun p => σ.own p ∨ Gr p) m.dmem m'.dmem := Kept.toRel h.1.2
-
-/-- A call's postcondition as one that may release `Gr`. -/
-theorem _root_.ProverAsm.Runtime.RtPost.give (Gr : BitVec 64 → Prop) (h : RtPost rt S σ σ' G m m') :
-    RtPostGive rt S σ σ' G Gr m m' := h
-
 /-- A call that releases nothing it is given, as one that may. -/
 theorem _root_.ProverAsm.Runtime.RtPost.toFree (h : RtPost rt S σ σ' G m m') : RtPostFree rt S σ σ' G m m' := h
 
@@ -189,20 +161,10 @@ theorem dispatch_saved {T : Nat} {lines : Nat → BitVec 64 × Nat} {R : BitVec 
     (h : SavedRel (rtRel R) m m') (_hR : ∀ p, R p → RtMem σ T lines m.dmem p) : Saved m m' := h
 
 omit [Kraken.Labels] in
-/-- What a contract's return says it keeps, as `rtRel` states it: `R` the bytes that the contract lets it release. -/
-theorem _root_.NativeRustcX64.SavedRel.of_contract {R : BitVec 64 → Prop} (h : Saved m m') : SavedRel (rtRel R) m m' :=
-  SavedRel.of h.1 (Kept.toRel h.2)
-
-omit [Kraken.Labels] in
 /-- The clause of any function's return on what it keeps, from its exit: `K` the bytes that its contract lets it
 release (the runtime's memory, the workers' old lines, the blocks it was given: `FreesPost`). -/
 theorem saved_rt {R : BitVec 64 → Prop} (K : BitVec 64 → Prop) (h : SavedRel (rtRel R) m m')
     (_hR : ∀ p, R p → K p) : Saved m m' := h
-
-omit [Kraken.Labels] in
-/-- The clause of a `Frame` on what it keeps: the runtime's bytes and the given ones may be gone. -/
-theorem frame_keep {R : BitVec 64 → Prop} (h : KeptRel (rtRel R) m.dmem m'.dmem)
-    (_hR : ∀ p, R p → σ.own p ∨ G p) : Kept m.dmem m'.dmem := h
 
 /-- `free`'s precondition for a live block off the callee's stack. -/
 theorem freePre_live {n : Nat} (h : RtPre rt S σ m) (hl : (m.regs.get64 .rdi, n) ∈ σ.live)
@@ -409,45 +371,6 @@ theorem CallEff.of_rt_mix (hpost : RtPost rt S σ σ' G d1 d2) (hk0 : KeptRel (r
   kept := hpost.keep.map_rt (f := fun R a =>
     (σ.own a ∨ scratch d1 S a ∨ Gx a ∨ (d1.dmem.get? a).isNone) ∧ (R a ∨ Unm m0 a))
     fun a h => ⟨.inl h, hown a h⟩
-  saved := hpost.regs
-
-/-- `CallEff.of_rt_mix` for a call that may release the bytes `Gr` of its gift (`RtPostGive`), all of them in `Gx`. -/
-theorem CallEff.of_rt_give {Gr : BitVec 64 → Prop} (hpost : RtPostGive rt S σ σ' G Gr d1 d2) (hk0 : KeptRel (rtRel Rel) m0.dmem d1.dmem)
-    (hown : ∀ a, σ.own a → Rel a ∨ Unm m0 a) (hR : ∀ a, Rel a → Out a ∨ Unm m0 a)
-    (hscr : ∀ a, scratch d1 S a → Out a ∨ Unm m0 a) (hG : ∀ a, G a → InLim E clim a ∨ Gx a)
-    (hGx : ∀ a, Gx a → Out a ∨ Unm m0 a) (hGr : ∀ a, Gr a → Gx a ∧ (Rel a ∨ Unm m0 a))
-    (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
-      ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
-    (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
-      ∀ i < n, ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d1 S (b + BitVec.ofNat 64 i) ∨
-        Gx (b + BitVec.ofNat 64 i))) :
-    CallEff E Out m0 B g' p clim
-      (fun a => σ.own a ∨ scratch d1 S a ∨ Gx a ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel Rel) where
-  frame := hpost.frame.mono fun a h => by
-    rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · rcases hG a h with h | h
-      · exact .inl h
-      · exact .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inr h))))
-  rc a h := by
-    rcases h with h | h | h | h
-    · exact (hown a h).elim (hR a) .inr
-    · exact hscr a h
-    · exact hGx a h
-    · exact out_or_unm hk0 hR h
-  apart r b n hr i hi h := by
-    rcases h with h | h | h | h
-    · exact happ r b n hr i hi (.inl h)
-    · exact happ r b n hr i hi (.inr (.inl h))
-    · exact happ r b n hr i hi (.inr (.inr h))
-    · have := hmapped r b n hr i hi
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  kept := hpost.keepGive.map_rt (f := fun R a =>
-    (σ.own a ∨ scratch d1 S a ∨ Gx a ∨ (d1.dmem.get? a).isNone) ∧ (R a ∨ Unm m0 a))
-    fun a h => h.elim (fun h => ⟨.inl h, hown a h⟩) fun h => ⟨.inr (.inr (.inl (hGr a h).1)), (hGr a h).2⟩
   saved := hpost.regs
 
 /-- **A call whose gift is the caller's** (a result in the caller's frame): the gift lies in the callee's

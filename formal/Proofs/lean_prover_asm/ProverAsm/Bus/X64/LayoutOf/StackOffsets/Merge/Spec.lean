@@ -82,7 +82,6 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {sp : BitVec 64}
   {m0 : MachineData} {k : Nat}
 
-
 omit [Host] in
 /-- Two words of `v`, compared as addresses. -/
 theorem off_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j j' : Nat} (hj : j < (l ++ r).length)
@@ -98,7 +97,7 @@ theorem off_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j j' :
 word of the destination written: `MergePost`. -/
 theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) c P g st (rtRel σ.own))
+    {Sy : SState} (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) c P g st)
     (hc : FrameCut c) (hm : Match (c.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     {lim : List (Nat × Nat × Nat)} (hok : exitOk 72 c.toCut Sy (.var 16) lim = true)
@@ -110,7 +109,7 @@ theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
   have hnw := (dst_ok hpre).1.1
-  refine ⟨e1, e2, LibcWitness.rtPost_frame_rt hpre.1 e3 (hA.kept.trans (hm.kept_ro hA.wf)) hinv
+  refine ⟨e1, e2, LibcWitness.rtPost_frame hpre.1 e3 (hA.kept.trans (hm.kept_ro hA.wf)) hinv
     (e4.mono fun a h => ?_) (fun l hl i hi h =>
       ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)).2.2 l hl i hi h),
     ⟨?_, fun j hj => ?_⟩, hdf⟩
@@ -180,9 +179,9 @@ theorem o_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g :
 to the middle word. -/
 theorem x_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g st (rtRel σ.own)) :
+    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes l r m0 st' ∨
-      ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g' st' (rtRel σ.own)) st := by
+      ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g' st') st := by
   obtain ⟨a, b, a', b', hdf, hinv, hF, hB, e19, e20, e21, e22, e23, hW⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF
   obtain ⟨ha', hb', hab', hBM⟩ := id hB
@@ -294,7 +293,7 @@ theorem tst_one (x : BitVec 64) :
 returns. -/
 theorem o_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g st (rtRel σ.own)) :
+    (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ sizes l r m0) st := by
   obtain ⟨hodd, hdf, hinv, a, b, a', b', hF, hB, e19, e20, e21, e22, e23, hW⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF
@@ -410,9 +409,9 @@ theorem o_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ siz
 /-- **The loop**, from its head after `i` steps to its exit. -/
 theorem loop_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0) :
     ∀ d i g st, l.length - i = d →
-      At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 i) g st (rtRel σ.own) →
+      At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 i) g st →
       Eventually (step1 Host.exe) (fun st' =>
-        ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g' st' (rtRel σ.own)) st
+        ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g' st') st
   | d, i, g, st, hd, hA => by
     refine Eventually.bind (lh_step hp hS hpre hA) fun st1 ⟨_, hB⟩ => ?_
     refine Eventually.bind (lb_step hp hS hpre hB) fun st2 h => ?_
