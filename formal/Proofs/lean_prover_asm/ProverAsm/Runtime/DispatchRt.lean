@@ -120,7 +120,8 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans_live {rt : Runtim
       · exact .inl h
       · exact .inr ⟨r, List.mem_append_left _ hr, h⟩
     · exact .inr ⟨r, List.mem_append_right _ hr, h⟩
-  refine ⟨hrt2, hlive, hready2, fun q hq ↦ hpm1 q (hpm2 q hq),
+  refine ⟨hrt2, hlive, hready2, fun q hq ↦ (hpm2 q hq).elim (hpm1 q) fun ⟨i, h0, hi, h⟩ ↦
+      .inr ⟨i, h0, hi, by rwa [ht1.2] at h⟩,
     fun i hi q hq ↦ back q (hl2 i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_,
     ht2.1.trans ht1.1, ht2.2.trans ht1.2⟩
   · -- A block live after both calls and not before: from what the runtime could change.
@@ -482,7 +483,14 @@ theorem PoolReady.tlsByte {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc :
     (h : PoolReady σ T p wp cell sc d) {i : Nat} (hi : i < T) {q : BitVec 64} (hq : TlsByte sc i q) :
     (d.get? q).isSome ∧ ¬ σ.own q := PoolReadyCore.tlsByte h.1 hi hq
 
-/-- `PoolReadyCore.of_agree_lines` for `PoolReady`: the cells are the same, so they stay apart from the GOT slots. -/
+/-- What the pool's threads may write at any time depends on the threads only. -/
+theorem lateMem_threads {σ σ' : RtState} (h : SameThreads σ σ') {T : Nat} {tbs : Nat → BitVec 64} {q : BitVec 64}
+    (hq : LateMem σ' T tbs q) : LateMem σ T tbs q := by
+  unfold LateMem StartMem at *
+  rwa [h.2] at hq
+
+/-- `PoolReadyCore.of_agree_lines` for `PoolReady`: the cells and the threads are the same, so they stay apart from the GOT slots, and what the
+threads may write from what a dispatch reads. -/
 theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hthr : SameThreads σ σ')
     (hla' : LiveApart σ' d') (hk : ∀ i < T, ∀ q, ThreadWord sc.tbs i q → (d'.get? q).isSome)
@@ -492,7 +500,8 @@ theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVe
     (hown : ∀ q, (PoolMem p wp T d q ∨ ∃ i < T, TlsByte sc i q) → σ'.own q → σ.own q ∨ (d.get? q).isNone)
     (hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRange b.1 b.2 q) :
     PoolReady σ' T p wp cell sc d' :=
-  ⟨PoolReadyCore.of_agree_lines h.1 hthr hla' hk hag hlines hpool hown hnew, h.2⟩
+  ⟨PoolReadyCore.of_agree_lines h.1 hthr hla' hk hag hlines hpool hown hnew, h.2.1, fun hT q hq ↦ h.2.2.1 hT q (lateMem_threads hthr hq),
+    fun hT hq ↦ h.2.2.2 hT (lateMem_threads hthr hq)⟩
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
 (`PoolReads`), and the mapped memory but the runtime's own, to a runtime with the same threads and live blocks
@@ -561,7 +570,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_rtPost_lines {rt : R
     PoolReady.of_agree_lines h hthr hla (fun i hi q hq ↦ ?_) hag hlines hpool
       (fun q hq ho ↦ (hown q ho).elim .inl fun h ↦ h.elim .inr fun hf ↦ absurd hf (hcell q hq))
       fun b hb ↦ ?_,
-    fun q hq ↦ (poolMem_congr (harr hq.1) q).mp hq,
+    fun q hq ↦ .inl ((poolMem_congr (harr hq.1) q).mp hq),
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_, hthr⟩
   · exact hsaved.2 q ((h.1.2.2.2.1 i hi).2.2.2.2.2.1 q hq).1
   · by_cases hb0 : b ∈ σ.live
@@ -621,7 +630,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime}
     exact hag q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) hm
   refine ⟨hrt', fun b hb _ _ ↦ hlive ▸ hb,
     PoolReady.of_agree h hthr hrt'.2.1 hk hag (fun b hb ↦ hlive ▸ hb) (fun b hb ↦ hlive ▸ hb) hown,
-    fun q hq ↦ (poolMem_congr (harr hq.1) q).mp hq,
+    fun q hq ↦ .inl ((poolMem_congr (harr hq.1) q).mp hq),
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb ↦ absurd (hlive ▸ hb) hnb,
     fun q hq ↦ ?_, hthr⟩
   rcases hown q hq with h | h
@@ -831,7 +840,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_swap {rt : Runtime} 
       (fun i hi hpos hb ↦ (hswap _).mpr (.inl ⟨hb, hlines i hi hpos⟩))
       (fun b hb hpb ↦ (hswap b).mpr (.inl ⟨hb, fun hbo ↦ ?_⟩))
       (fun q hq ho ↦ ?_) (fun b hb ↦ ?_),
-    fun q hq ↦ (poolMem_congr (harr hq.1) q).mp hq,
+    fun q hq ↦ .inl ((poolMem_congr (harr hq.1) q).mp hq),
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_, hthr⟩
   · have hmo := PoolReady.tlsByte h hi (.inr hq)
     exact hk q (fun h' ↦ h'.elim hmo.2 (hcells i hi q (.inr hq))) hmo.1
