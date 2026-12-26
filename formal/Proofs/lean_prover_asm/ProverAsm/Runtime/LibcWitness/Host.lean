@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.Realloc
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverAsm.Runtime.LibcWitness.Image
 public import ProverAsm.Heavy
+public import Bridge.ProverAsm.Statement.Runtime
 public import Bridge.Elf.X64.BinaryBridge
 import all Bridge.Elf.X64.BinaryBridge
 public import NativeRustcX64.Callees
@@ -10,8 +12,10 @@ public import Elf.X64.Linear
 public meta import Bridge.Elf.X64.BinaryBridge
 public meta import Elf.X64.Frame
 public meta import ProverAsm.Runtime.LibcWitness.Code
+public meta import ProverAsm.Runtime.LibcWitness.Image
 public meta import Bridge.NativeRustcX64.Code.Common.Memcpy
 public meta import Bridge.NativeRustcX64.Code.Common.Memset
+public meta import Bridge.ProverAsm.Statement.Runtime
 public meta import Bridge.ProverAsm.Statement.Runtime.Pool
 public meta import ProverAsm.Runtime.LibcWitness.Heap
 public meta import ProverAsm.Runtime.LibcWitness.Confine
@@ -91,8 +95,8 @@ pointer in that word; then it calls `Once::call` on the job's `Once` word (data 
 def pairJob : List Directive := .label "libcw_pair_job" :: pairCode.map .instr
 def pairInit : List Directive := .label "libcw_pair_init" :: initCode.map .instr
 
-/-- The rest of std's statics that the two setups name (`spawnStatics`, `topoStatics`). -/
-@[expose] def stdLabels : List Label := [spawnMinLabel, minStackDlsymLabel, envLockLabel, statxStateLabel,
+/-- The offset of `CURRENT`, and the rest of std's statics that the two setups name (`spawnStatics`, `topoStatics`). -/
+@[expose] def stdLabels : List Label := [currentDtpoffLabel, spawnMinLabel, minStackDlsymLabel, envLockLabel, statxStateLabel,
   "_RNvNtNtNtCskADBYZwJmSU_4core2io5error12os_functions12OS_FUNCTIONS", "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE", "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom19GETRANDOM_AVAILABLE.0",
   "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom23GRND_INSECURE_AVAILABLE.0", keysDtpoffLabel]
 
@@ -102,20 +106,20 @@ def spec : X64ElfSpec where
     (Common.Memset.entryLabel, Common.Memset.code), ("libcw_pair_job", pairJob),
     ("libcw_pair_init", pairInit)]
   rodataSecs := [(topologyLabel, List.replicate 24 0), (poolLabel, List.replicate 16 0),
-    (globalPanicCountLabel, List.replicate 8 0), (workerIdDtpoffLabel, [])] ++ ((startLocals ++ startStatics).map (·.1) ++ stdLabels).map fun l ↦ (l, [])
+    (globalPanicCountLabel, List.replicate 8 0), (workerIdDtpoffLabel, [])] ++ ((startLocals ++ startStatics).map (·.1) ++ stdLabels ++ imgMap.map (·.1)).map fun l ↦ (l, [])
   gotSyms := []
   hiddenSyms := []
 
 /-- A layout of `spec`: every instruction, alignment and no-op 4 bytes, the functions at multiples of `0x100000`;
-`WORKER_ID`'s `@DTPOFF` `0x80`, the offsets of `startLocals` from `0x90`, `KEYS`' `0xD8`; `startStatics` from `0x9200`,
-`stdLabels` from `0x9300`, `TOPOLOGY` at `topoW`, `POOL` at `poolW` and `GLOBAL_PANIC_COUNT` at `panicW`; the GOT slots of
-`runtimeSyms` and `threadSyms`, in their order, 8 bytes apart from `gotW`. -/
+`WORKER_ID`'s `@DTPOFF` `0x80`, the offsets of `startLocals` from `0x90`, `CURRENT`'s `0x98`, `KEYS`' `0xD8`; `startStatics` from `0x9200`,
+the rest of `stdLabels` from `0x9300`, `TOPOLOGY` at `topoW`, `POOL` at `poolW` and `GLOBAL_PANIC_COUNT` at `panicW`; the GOT slots of
+`runtimeSyms` and `threadSyms`, in their order, 8 bytes apart from `gotW`; the setups' image and the other slots as `imgMap` and `slotMap` have them. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x500000]
   instrSizes := spec.codeFns.map fun f ↦ (f.2.filter NativeRustc.ElfWitness.sizedByLayout).map fun _ ↦ 4
-  rodataAddrs := [0x8000, 0x8800, 0x9800, 0x80, 0x90, 0x98, 0xA0, 0xA8, 0xC8, 0x9200, 0x9208, 0x9218, 0x9220,
-    0x9300, 0x9308, 0x9310, 0x9320, 0x9328, 0x9330, 0x9338, 0x9339, 0xD8]
-  gotAddrs := (runtimeSyms ++ threadSyms).zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
+  rodataAddrs := [0x8000, 0x8800, 0x9800, 0x80, 0x90, 0xA0, 0xA8, 0xC8, 0x9200, 0x9208, 0x9218, 0x9220,
+    0x98, 0x9300, 0x9308, 0x9310, 0x9320, 0x9328, 0x9330, 0x9338, 0x9339, 0xD8] ++ imgMap.map (·.2)
+  gotAddrs := ((runtimeSyms ++ threadSyms).zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)) ++ slotMap
 
 /-- The layout passes `mkX64Host`'s checks, by the kernel through `structuralOk_of_linear` (each
 section walked once, no radix tree). -/
@@ -146,51 +150,43 @@ theorem host_memcpy : ∃ k, Placed Common.Memcpy.code k :=
 theorem host_memset : ∃ k, Placed Common.Memset.code k :=
   (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
 
-/-- The places of the job's and of its closure's first instructions in the program. -/
-def jobAt : Nat := (host.prog.findIdx? (· = .label "libcw_pair_job")).getD 0 + 1
-def initAt : Nat := (host.prog.findIdx? (· = .label "libcw_pair_init")).getD 0 + 1
-
-theorem host_job : (∀ i < 14, host.prog[jobAt + i]? = pairCode[i]?.map .instr) ∧ Host.addrOf jobAt = 0x400000 ∧
-    (∀ i < 9, host.prog[initAt + i]? = initCode[i]?.map .instr) ∧ Host.addrOf initAt = 0x500000 := by decide +kernel
-
-/-- `WORKER_ID`'s `@DTPOFF` in the witness host. -/
-theorem host_wid : addrOf workerIdDtpoffLabel = 0x80#64 := by
-  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 3 (by decide)
-  unfold addrOf
-  exact (congrArg Int64.toBitVec this).trans (by decide)
-
 /-- A section's address. -/
 theorem host_sec (i : Nat) (hi : i < spec.rodataSecs.length) :
     addrOf (spec.rodataSecs[i]'hi).1 = BitVec.ofNat 64 (lay.rodataAddrs.getD i 0) :=
   congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 i hi)
 
+/-- `WORKER_ID`'s `@DTPOFF` in the witness host. -/
+theorem host_wid : addrOf workerIdDtpoffLabel = 0x80#64 := host_sec 3 (by decide +kernel)
+
+/-- `CURRENT`'s: the witness's runtime fits the host (`RuntimeFits`). -/
+theorem host_current : addrOf currentDtpoffLabel = curW := host_sec 12 (by decide +kernel)
+
 /-- The offsets of the words that a worker writes when it starts. -/
 theorem host_startLocals : ∀ l ∈ startLocals, ∃ o, 0x90 ≤ o ∧ o + l.2 ≤ 0x100 ∧ addrOf l.1 = BitVec.ofNat 64 o := by
   intro l hl
   simp only [startLocals, List.mem_cons, List.not_mem_nil, or_false] at hl
-  rcases hl with rfl | rfl | rfl | rfl | rfl
+  rcases hl with rfl | rfl | rfl | rfl
   · exact ⟨0x90, by decide, by decide, host_sec 4 (by decide)⟩
-  · exact ⟨0x98, by decide, by decide, host_sec 5 (by decide)⟩
-  · exact ⟨0xA0, by decide, by decide, host_sec 6 (by decide)⟩
-  · exact ⟨0xA8, by decide, by decide, host_sec 7 (by decide)⟩
-  · exact ⟨0xC8, by decide, by decide, host_sec 8 (by decide)⟩
+  · exact ⟨0xA0, by decide, by decide, host_sec 5 (by decide)⟩
+  · exact ⟨0xA8, by decide, by decide, host_sec 6 (by decide)⟩
+  · exact ⟨0xC8, by decide, by decide, host_sec 7 (by decide)⟩
 
 /-- The statics that a worker writes when it starts. -/
 theorem host_startStatics : ∀ l ∈ startStatics, ∃ a, 0x9200 ≤ a ∧ a + l.2 ≤ 0x9300 ∧ addrOf l.1 = BitVec.ofNat 64 a := by
   intro l hl
   simp only [startStatics, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl
-  · exact ⟨0x9200, by decide, by decide, host_sec 9 (by decide)⟩
-  · exact ⟨0x9208, by decide, by decide, host_sec 10 (by decide)⟩
-  · exact ⟨0x9218, by decide, by decide, host_sec 11 (by decide)⟩
-  · exact ⟨0x9220, by decide, by decide, host_sec 12 (by decide)⟩
+  · exact ⟨0x9200, by decide, by decide, host_sec 8 (by decide)⟩
+  · exact ⟨0x9208, by decide, by decide, host_sec 9 (by decide)⟩
+  · exact ⟨0x9218, by decide, by decide, host_sec 10 (by decide)⟩
+  · exact ⟨0x9220, by decide, by decide, host_sec 11 (by decide)⟩
 
 /-! ### std's statics that the setups name -/
 
 theorem host_dlsym : addrOf minStackDlsymLabel = 0x9308#64 := host_sec 14 (by decide)
 theorem host_envLock : addrOf envLockLabel = 0x9310#64 := host_sec 15 (by decide)
 theorem host_device : addrOf "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE" = 0x9330#64 := host_sec 18 (by decide)
-theorem host_spawnHooks : addrOf spawnHooksDtpoffLabel = 0xC8#64 := host_sec 8 (by decide)
+theorem host_spawnHooks : addrOf spawnHooksDtpoffLabel = 0xC8#64 := host_sec 7 (by decide)
 
 /-- `ThreadId`'s `COUNTER`: the number of the next thread. -/
 @[expose] def threadCounterLabel : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER"
@@ -198,7 +194,7 @@ theorem host_spawnHooks : addrOf spawnHooksDtpoffLabel = 0xC8#64 := host_sec 8 (
 /-- Its address in the witness host. -/
 abbrev ctrW : BitVec 64 := 0x9200#64
 
-theorem host_counter : addrOf threadCounterLabel = ctrW := host_sec 9 (by decide)
+theorem host_counter : addrOf threadCounterLabel = ctrW := host_sec 8 (by decide)
 
 theorem host_spawnMin : addrOf spawnMinLabel = 0x9300#64 := host_sec 13 (by decide)
 
@@ -206,8 +202,8 @@ theorem host_spawnMin : addrOf spawnMinLabel = 0x9300#64 := host_sec 13 (by deci
 theorem host_starts : startStatics.map (fun l ↦ (addrOf l.1, l.2)) =
     [(ctrW, 8), (0x9208#64, 16), (0x9218#64, 8), (0x9220#64, 8)] := by
   simp only [startStatics, List.map_cons, List.map_nil]
-  exact congr (congrArg _ (congrArg (·, 8) (host_sec 9 (by decide)))) (congr (congrArg _ (congrArg (·, 16) (host_sec 10 (by decide))))
-    (congr (congrArg _ (congrArg (·, 8) (host_sec 11 (by decide)))) (congrArg (fun a ↦ [(a, 8)]) (host_sec 12 (by decide)))))
+  exact congr (congrArg _ (congrArg (·, 8) (host_sec 8 (by decide)))) (congr (congrArg _ (congrArg (·, 16) (host_sec 9 (by decide))))
+    (congr (congrArg _ (congrArg (·, 8) (host_sec 10 (by decide)))) (congrArg (fun a ↦ [(a, 8)]) (host_sec 11 (by decide)))))
 
 theorem counter_mem [Kraken.Labels] (tb : BitVec 64) : (addrOf threadCounterLabel, 8) ∈ spawnStatics tb := by
   simp [spawnStatics, startStatics, threadCounterLabel]
@@ -219,9 +215,6 @@ theorem host_threadGot : ∀ l ∈ threadSyms, ∃ a, 0xA068 ≤ a ∧ a + 8 ≤
   obtain ⟨j, hj, h⟩ := hc l hl
   exact ⟨0xA068 + 8 * j, by omega, by omega,
     congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 l _ h)⟩
-
-/-- No directive is at address `0`. -/
-theorem host_addr_ne : ∀ k < Host.prog.length, Host.addrOf k ≠ 0 := by decide +kernel
 
 theorem host_topo : addrOf topologyLabel = topoW := by
   have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide)

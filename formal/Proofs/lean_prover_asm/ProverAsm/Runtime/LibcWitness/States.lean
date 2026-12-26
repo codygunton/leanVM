@@ -183,7 +183,7 @@ initialized), the rest zero. -/
 def rsvByte (i : Nat) : UInt8 := if i = 16 ∨ i = 0x808 then 1 else 0
 
 /-- The runtime owns the bump word and the heap from its start; nothing is live. -/
-def σ0 : RtState := ⟨fun p ↦ InRange bumpW 16 p ∨ (heapStart ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr [] p, [], wtls 0, wthr 0⟩
+def σ0 : RtState := ⟨fun p ↦ InRange bumpW 16 p ∨ (heapStart ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr [] p, [], wtls 0, wthr 0, fun _ ↦ 0⟩
 
 /-- The memory of `σ0`'s state, RSP at `0x40000000`. -/
 abbrev m0 : MachineData := machOf rsvByte heapByte
@@ -191,15 +191,17 @@ abbrev m0 : MachineData := machOf rsvByte heapByte
 /-- **The runtime's precondition holds** of `σ0` and `m0`, with a stack of 16 bytes. -/
 theorem rtPre_inhabited : RtPre (wrt 0) 16 σ0 m0 := by
   have hheap : HeapInv σ0 (memOf rsvByte heapByte) heapStart := by
+    have hz : WordAt (memOf rsvByte heapByte) thrW 8 0 :=
+      memOf_heapWord rsvByte heapByte (o := 8) (n := 8) (v := 0) (by decide) (by decide) (by decide)
     refine ⟨?_, Nat.le_refl _, by decide, by decide, fun i hi => .inl (inRange_ofNat hi (by decide)),
-      fun p h1 h2 => ?_, (fun _ h => nomatch h), ⟨[], .nil, fun _ => Iff.rfl⟩, 0, ?_, rfl, rfl⟩
+      fun p h1 h2 => ?_, (fun _ h => nomatch h),
+      owns_zero hz .nil fun _ => Iff.rfl, 0, hz, rfl, rfl, fun h => absurd rfl h⟩
     · have := memOf_heapWord rsvByte heapByte (o := 0) (n := 8) (v := heapStart) (by decide)
         (by decide) fun i _ => by rw [Nat.zero_add]; rfl
       simpa using this
     · have h1' : 0x10000010 ≤ p.toNat := h1
       have h2' : p.toNat < 0x20000000 := h2
       exact ⟨.inr (.inl ⟨h1, h2⟩), memOf_heap_some _ _ (by omega) h2'⟩
-    · exact memOf_heapWord rsvByte heapByte (o := 8) (n := 8) (v := 0) (by decide) (by decide) (by decide)
   exact rtPre_of _ _ hheap ⟨(fun _ h => nomatch h), .nil, (fun _ h => nomatch h)⟩
     (fun _ ho => .inr (hheap.own_heap ho)) (fun _ h => nomatch h)
 

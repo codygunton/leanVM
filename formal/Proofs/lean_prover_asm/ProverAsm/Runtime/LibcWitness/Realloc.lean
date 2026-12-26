@@ -201,7 +201,7 @@ theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
   have hsub : ((q, n) :: σ.live.erase (p, n0)).Sublist (grant σ q n).live :=
     List.erase_sublist.cons_cons _
   obtain ⟨h', hi'⟩ := hA.inv
-  refine ⟨⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0), σ.tls, σ.thr⟩, .inr ⟨hA.ne,
+  refine ⟨⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0), σ.tls, σ.thr, σ.arg⟩, .inr ⟨hA.ne,
     ⟨hs7,
       ⟨h', (hi'.frame fun p' hp' => hsame7 p' hp'.2.1).sub fun _ hb => hsub.subset hb⟩,
       LiveApart.kept (liveApart_sub hA.apart hsub) hk37,
@@ -377,6 +377,20 @@ theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSp
     exact aligned16 hA.al hk4
 
 end
+
+/-! ## `memcpy` and `memset` -/
+
+/-- `memcpy`'s contract with the scratch stack and the direction flag, from rustc's `memcpy`. -/
+theorem memcpy_contract [Host] (hdf : DfKept) {S : Nat}
+    (h : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : MemcpySpec S :=
+  spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
+    ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
+
+/-- `memset`'s contract with the scratch stack and the direction flag, from rustc's `memset`. -/
+theorem memset_contract [Host] (hdf : DfKept) {S : Nat}
+    (h : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : MemsetSpec S :=
+  spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
+    ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
 
 end
 

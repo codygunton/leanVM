@@ -76,7 +76,7 @@ theorem HeapInv.own_heap {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ
     omega
   · have : p.toNat < 0x20000000 := h2
     omega
-  · have := hp.addr w.bounds (by omega)
+  · have := hp.addr (hi.bounds w) (by omega)
     have h3 : heapStart = 0x10000010 := rfl
     omega
 
@@ -204,7 +204,7 @@ omit [Host] in
 array at `h + 672` (24 bytes) live and no longer the runtime's: two allocations (`grant`). -/
 def poolσ (σ : RtState) (h : Nat) : RtState :=
   ⟨(grant (grant σ (BitVec.ofNat 64 h + 16#64) 640) (BitVec.ofNat 64 h + 672#64) 24).own,
-    (BitVec.ofNat 64 h + 16#64, 640) :: (BitVec.ofNat 64 h + 672#64, 24) :: σ.live, σ.tls, σ.thr⟩
+    (BitVec.ofNat 64 h + 16#64, 640) :: (BitVec.ofNat 64 h + 672#64, 24) :: σ.live, σ.tls, σ.thr, σ.arg⟩
 
 omit [Host] in
 /-- What the runtime owns after `POOL`'s setup, by address. -/
@@ -403,7 +403,7 @@ theorem pool_heapInv {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ 
   have hfree : ∀ i < 704, σ.own (hb + BitVec.ofNat 64 i) := fun i hi' =>
     (hi.free _ (by rw [hhx i (by omega)]; omega) (by rw [hhx i (by omega)]; show h + i < 0x20000000; omega)).1
   obtain ⟨hs, w, ho⟩ := hi.owns
-  have hog := own_poolσ hi.lo hi.al hroom w.bounds ho
+  have hog := own_poolσ hi.lo hi.al hroom (hi.bounds w) ho
   have hnew : ∀ k, k = 8 ∨ k = 664 → ∀ i < 8, (poolσ σ h).own (hb + BitVec.ofNat 64 (k + i)) := fun k hk i hi' => by
     refine (hog _).2 (.inr (.inr ⟨h + k, by rcases hk with rfl | rfl <;> simp, ?_⟩))
     have e : (BitVec.ofNat 64 (h + k)).toNat = h + k := by rw [BitVec.toNat_ofNat]; omega
@@ -416,6 +416,13 @@ theorem pool_heapInv {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ 
     simp only [BitVec.toNat_ofNat]
     omega
   have hbelow := below_of_heap hi hla hroom
+  have hthr : ∀ i < 8, d'.get? (thrW + BitVec.ofNat 64 i) = d.get? (thrW + BitVec.ofNat 64 i) := fun i hi' => by
+    have e : (thrW + BitVec.ofNat 64 i).toNat = 0x10000008 + i := by
+      rw [toNat_add_ofNat _ _ (by simp; omega)]; simp
+    refine hout _ (fun hr => ?_) (fun hr => ?_) (fun hr => ?_)
+    · rw [inRange_iff (by decide), e] at hr; simp at hr; omega
+    · rw [inRange_iff (by rw [hhw]; omega), e, hhw] at hr; omega
+    · rw [inRange_iff (by decide), e, hbw] at hr; omega
   -- The two new blocks extend the walk of the old ones.
   have hwalk : Walk d' (h + 704) heapStart (hs ++ [h + 8] ++ [h + 664]) := by
     have e1 : bumpNext h 640 = h + 656 := by unfold bumpNext; have := hi.al; omega
@@ -432,7 +439,7 @@ theorem pool_heapInv {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ 
       rw [show h + 656 + 8 = h + 664 by omega, BitVec.ofNat_add]; exact wH2)
     rwa [e2] at w2
   refine ⟨wB, by show 0x10000010 ≤ h + 704; omega, by show h + 704 ≤ 0x20000000; omega, by have := hi.al; omega,
-    fun i hi' => (hog _).2 (.inl ?_), fun q q1 q2 => ?_, fun b hb' => ?_, ⟨_, hwalk, hog⟩, ?_⟩
+    fun i hi' => (hog _).2 (.inl ?_), fun q q1 q2 => ?_, fun b hb' => ?_, ⟨_, hwalk, by rw [hi.thrOf_eq hthr, ← List.append_assoc, ← List.append_assoc]; exact hog⟩, ?_⟩
   · exact inRange_ofNat hi' (by decide)
   · have hf := hi.free q (by omega) q2
     exact ⟨(hog q).2 (.inr (.inl ⟨q1, q2⟩)), hk _ hf.2⟩
@@ -484,11 +491,15 @@ theorem pool_heapInv {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ 
         rcases (ho _).1 (a4 i hi') with hr | hr | ⟨a, ha, hr⟩
         · exact (hog _).2 (.inl hr)
         · rw [e] at hr; omega
-        · exact (hog _).2 (.inr (.inr ⟨a, by simp [ha], hr⟩))
-  · obtain ⟨v, hw, ht⟩ := hi.threads
-    refine ⟨v, hw.of_agree fun i hi' => ?_, ht⟩
-    have e : (thrW + BitVec.ofNat 64 i).toNat = 0x10000008 + i := by
-      rw [toNat_add_ofNat _ _ (by simp; omega)]; simp
+        · exact (hog _).2 (.inr (.inr ⟨a, List.mem_append_left _ (List.mem_append_left _ ha), hr⟩))
+  · obtain ⟨v, hw, h1, h2, hc⟩ := hi.threads
+    refine ⟨v, hw.of_agree hthr, h1, h2, fun h0 => ?_⟩
+    obtain ⟨c1, c2, c3⟩ := hc h0
+    have h3 : heapStart = 0x10000010 := rfl
+    refine ⟨c1, by omega, c3.of_agree fun i hi' => ?_⟩
+    have e0 : (BitVec.ofNat 64 (v + 0xD8)).toNat = v + 0xD8 := by rw [BitVec.toNat_ofNat]; omega
+    have e : (BitVec.ofNat 64 (v + 0xD8) + BitVec.ofNat 64 i).toNat = v + 0xD8 + i := by
+      rw [toNat_add_ofNat _ _ (by rw [e0]; omega), e0]
     refine hout _ (fun hr => ?_) (fun hr => ?_) (fun hr => ?_)
     · rw [inRange_iff (by decide), e] at hr; simp at hr; omega
     · rw [inRange_iff (by rw [hhw]; omega), e, hhw] at hr; omega
@@ -560,7 +571,7 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
     (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
       (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
     PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
-    StartApart σ' T σ'.tls ∧ HoleKept m m' ∧ NewFromRt σ σ' m
+    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m
 
 /-- The host's `startStatics` are off the dispatcher's `WORKER_ID` word. -/
 @[expose] def StartOff : Prop :=
@@ -632,7 +643,7 @@ theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (
     fun _ h' => .inl h'.1.1, fun b hb' => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb'), ?_,
     fun q hq => ?_, ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi' ho => ?_,
       fun _ h1 h2 => absurd h2 (by omega)⟩,
-    fun _ h1 h2 => absurd h2 (by omega), ⟨fun q hq w hw => ?_, fun w h1 h2 => absurd h2 (by omega)⟩, fun q _ hu => by
+    fun _ h1 h2 => absurd h2 (by omega), ⟨⟨fun q hq w hw => ?_, fun w h1 h2 => absurd h2 (by omega)⟩, fun _ h1 h2 => absurd h2 (by omega)⟩, fun q _ hu => by
       rw [hout q (not_inRange_of_unm hmapP hu) (not_inRange_of_unm (fun i hi' => (hfree i (by omega)).2) hu)
         (not_inRange_of_unm hi.bump.1 hu)]
       exact hu, fun b hb' hn q hq => .inl ?_⟩
