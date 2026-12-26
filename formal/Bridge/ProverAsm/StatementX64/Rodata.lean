@@ -12,8 +12,8 @@ public import Bridge.ProverAsm.Statement.KeccakGkr.Layer
 # The read-only data and the external labels of the x86-64 prover pin
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
-assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 155
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1138 labels the
+assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 156
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1147 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -255,6 +255,7 @@ def proverConstants6 : List (Label × List UInt8) := [
     (".Lanon.d74135bdccc798679365a46b1d65ca28.215", [47]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.333", [109, 117, 115, 116, 32, 115, 112, 101, 99, 105, 102, 121, 32, 97, 116, 32, 108, 101, 97, 115, 116, 32, 111, 110, 101, 32, 111, 102, 32, 114, 101, 97, 100, 44, 32, 119, 114, 105, 116, 101, 44, 32, 111, 114, 32, 97, 112, 112, 101, 110, 100, 32, 97, 99, 99, 101, 115, 115]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.334", [99, 114, 101, 97, 116, 105, 110, 103, 32, 111, 114, 32, 116, 114, 117, 110, 99, 97, 116, 105, 110, 103, 32, 97, 32, 102, 105, 108, 101, 32, 114, 101, 113, 117, 105, 114, 101, 115, 32, 119, 114, 105, 116, 101, 32, 111, 114, 32, 97, 112, 112, 101, 110, 100, 32, 97, 99, 99, 101, 115, 115]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.370", [115, 116, 100, 101, 114, 114]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.390", [102, 97, 116, 97, 108, 32, 114, 117, 110, 116, 105, 109, 101, 32, 101, 114, 114, 111, 114, 58, 32, 105, 110, 105, 116, 95, 99, 117, 114, 114, 101, 110, 116, 40, 41, 32, 119, 97, 115, 32, 114, 101, 45, 101, 110, 116, 114, 97, 110, 116, 44, 32, 119, 104, 105, 99, 104, 32, 105, 110, 100, 105, 99, 97, 116, 101, 115, 32, 97, 32, 98, 117, 103, 32, 105, 110, 32, 116, 104, 101, 32, 82, 117, 115, 116, 32, 116, 104, 114, 101, 97, 100, 105, 110, 103, 32, 105, 109, 112, 108, 101, 109, 101, 110, 116, 97, 116, 105, 111, 110, 44, 32, 97, 98, 111, 114, 116, 105, 110, 103, 10]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.476", [47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 109, 111, 117, 110, 116, 105, 110, 102, 111]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.477", [99, 103, 114, 111, 117, 112]),
@@ -266,11 +267,11 @@ def proverConstants6 : List (Label × List UInt8) := [
     (".Lanon.d74135bdccc798679365a46b1d65ca28.539", [95, 95, 112, 116, 104, 114, 101, 97, 100, 95, 103, 101, 116, 95, 109, 105, 110, 115, 116, 97, 99, 107, 0]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.90", [99, 112, 117]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.100", [104, 105, 110, 116, 95, 119, 105, 116, 110, 101, 115, 115, 32, 104, 101, 97, 112, 32, 112, 111, 105, 110, 116, 101, 114]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.102", [108, 111, 103, 50, 95, 99, 101, 105, 108, 32, 112, 111, 105, 110, 116, 101, 114]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.105", [100, 101, 99, 111, 109, 112, 111, 115, 101, 32, 112, 111, 105, 110, 116, 101, 114]) ]
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.102", [108, 111, 103, 50, 95, 99, 101, 105, 108, 32, 112, 111, 105, 110, 116, 101, 114]) ]
 
 /-- Entries 224 to 255 of `proverConstants`. -/
 def proverConstants7 : List (Label × List UInt8) := [
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.105", [100, 101, 99, 111, 109, 112, 111, 115, 101, 32, 112, 111, 105, 110, 116, 101, 114]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.106", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 98, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 118, 97, 108, 117, 101]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.107", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 98, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 112, 111, 105, 110, 116, 101, 114]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.108", [104, 105, 110, 116, 95, 100, 101, 99, 111, 109, 112, 111, 115, 101, 95, 100, 105, 103, 105, 116, 115, 95, 101, 120, 112, 111, 110, 101, 110, 116, 32, 118, 97, 108, 117, 101]),
@@ -301,11 +302,11 @@ def proverConstants7 : List (Label × List UInt8) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.593", [99, 48]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.594", [99, 49]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.595", [99, 50]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.76", [74, 85, 77, 80, 32, 99, 111, 110, 100, 105, 116, 105, 111, 110]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.77", [74, 85, 77, 80, 32, 116, 97, 114, 103, 101, 116]) ]
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.76", [74, 85, 77, 80, 32, 99, 111, 110, 100, 105, 116, 105, 111, 110]) ]
 
-/-- Entries 256 to 262 of `proverConstants`. -/
+/-- Entries 256 to 263 of `proverConstants`. -/
 def proverConstants8 : List (Label × List UInt8) := [
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.77", [74, 85, 77, 80, 32, 116, 97, 114, 103, 101, 116]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.78", [74, 85, 77, 80, 32, 102, 112]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.80", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.97", [108, 111, 111, 112, 32, 98, 111, 117, 110, 100]),
@@ -498,6 +499,7 @@ def proverRelro3 : List (Label × List RelroItem) := [
     (".Lanon.d74135bdccc798679365a46b1d65ca28.446", [.sym ".Lanon.d74135bdccc798679365a46b1d65ca28.445", .bytes [67, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.479", [.sym "_RNvYNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v10INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtNtBe_4path4PathEE9call_onceBe_", .sym "_RNvYNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v1s_0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtNtBe_4path4PathEE9call_onceBe_", .sym "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups15find_mountpoint"]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.54", [.sym ".Lanon.d74135bdccc798679365a46b1d65ca28.53", .bytes [34, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0]]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.67", [.sym "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNvNtNtB4_2io5write17default_write_fmt7AdapterINtNtBI_6cursor6CursorQShEEECs8ZKwes1zzDd_3std", .bytes [16, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvXNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmtINtB2_7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtB8_3fmt5Write9write_strB1d_", .sym "_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtBb_3fmt5Write10write_charB1a_", .sym "_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtBb_3fmt5Write9write_fmtB1a_"]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.71", [.sym "_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIONS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_", .sym "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind", .sym "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted"]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.74", [.sym ".Lanon.d74135bdccc798679365a46b1d65ca28.73", .bytes [42, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0]]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.779", [.sym "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBL_3BoxDNtNtB4_5error5ErrorNtNtB4_6marker4SendNtB1R_4SyncEL_EINtNtB4_7convert4FromNtNtBN_6string6StringE4from11StringErrorECs8ZKwes1zzDd_3std", .bytes [24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvXs0_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBd_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB12_6marker4SendNtB1z_4SyncEL_EINtNtB12_7convert4FromNtNtBf_6string6StringE4fromNtB5_11StringErrorNtNtB12_3fmt5Debug3fmt", .sym "_RNvXs_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4fromNtB4_11StringErrorNtNtB11_3fmt7Display3fmt", .sym ".Lanon.d74135bdccc798679365a46b1d65ca28.778", .sym "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_5causeCs8ZKwes1zzDd_3std", .sym "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7type_idCs8ZKwes1zzDd_3std", .sym "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_11descriptionCs8ZKwes1zzDd_3std", .sym "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_5causeCs8ZKwes1zzDd_3std", .sym "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7provideCs8ZKwes1zzDd_3std"]),
@@ -519,11 +521,11 @@ def proverRelro3 : List (Label × List RelroItem) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.21", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute3RunNtNtB1d_8segments7SegmentINtNtCsgFX3jaOk65H_5alloc3vec3VecAyj19_EEKj1_NCINvB9_10chunks_mutB18_NCINvB9_12for_each_mutB18_NCNvB2a_6finish0E0E0E0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableB1f_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute3RunNtNtB18_8segments7SegmentINtNtCsgFX3jaOk65H_5alloc3vec3VecAyj19_EEKj1_NCINvB4_10chunks_mutB13_NCINvB4_12for_each_mutB13_NCNvB25_6finish0E0E0E0E0B1a_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute3RunNtNtB18_8segments7SegmentINtNtCsgFX3jaOk65H_5alloc3vec3VecAyj19_EEKj1_NCINvB4_10chunks_mutB13_NCINvB4_12for_each_mutB13_NCNvB25_6finish0E0E0E0E0B1a_"]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.213", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls0_00INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjEE9call_once6vtableBc_", .sym "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls0_00B7_", .sym "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls0_00B7_"]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.214", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls1_00INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjEE9call_once6vtableBc_", .sym "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls1_00B7_", .sym "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls1_00B7_"]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.22", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutmKj1_NCINvB9_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableB1G_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutmKj1_NCINvB4_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0B1B_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutmKj1_NCINvB4_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0B1B_"]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.23", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBN_4RowsNtBN_4DrowE6appendNCNvMs0_BN_NtBN_6RowSet6appends1_0Es0_0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableBR_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_"]) ]
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.22", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutmKj1_NCINvB9_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableB1G_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutmKj1_NCINvB4_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0B1B_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutmKj1_NCINvB4_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0B1B_"]) ]
 
-/-- Entries 128 to 154 of `proverRelro`. -/
+/-- Entries 128 to 155 of `proverRelro`. -/
 def proverRelro4 : List (Label × List RelroItem) := [
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.23", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBN_4RowsNtBN_4DrowE6appendNCNvMs0_BN_NtBN_6RowSet6appends1_0Es0_0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableBR_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_"]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.24", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBN_4RowsNtBN_4DrowE6appendNCNvMs0_BN_NtBN_6RowSet6appends1_0Es0_0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableBR_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_"]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.25", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBN_4RowsNtBN_4KrowE6appendNCNvMs0_BN_NtBN_6RowSet6appends3_0Es0_0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableBR_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4KrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends3_0Es0_0E0BM_", .sym "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4KrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends3_0Es0_0E0BM_"]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.256", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvXs_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB4_5ArithNtB4_5Table19n_committed_columns", .sym "_RNvXs_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB4_5ArithNtB4_5Table13count_columns", .sym "_RNvYNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tables5ArithNtB4_5Table7paddingB6_", .sym "_RNvXs_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB4_5ArithNtB4_5Table4fill"]),
@@ -556,7 +558,7 @@ def proverRelro4 : List (Label × List RelroItem) := [
 def proverRelro : List (Label × List RelroItem) :=
   List.flatten [proverRelro0, proverRelro1, proverRelro2, proverRelro3, proverRelro4]
 
-/-- Entries 0 to 15 of `proverData`. -/
+/-- Entries 0 to 16 of `proverData`. -/
 def proverData0 : List (Label × List RelroItem) := [
     ("_RNvNCNvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_unchecked03MIN.0", [.bytes [0, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]),
@@ -566,6 +568,7 @@ def proverData0 : List (Label × List RelroItem) := [
     ("_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER", [.bytes [0, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]),
+    ("_RNvNvNtNtCs8ZKwes1zzDd_3std2io5stdio6stderr8INSTANCE", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx17STATX_SAVED_STATE.0", [.bytes [0]]),
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom19GETRANDOM_AVAILABLE.0", [.bytes [1]]),
@@ -666,6 +669,7 @@ def externCallee : List Label := [
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCs2L9M1WNSt1a_8verifier4whir10WhirConfigECsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCse17wdnk3MrT_7tracing4span11EnteredSpanECs1Q7I9Pn6ABD_14pcs_x86v3clmul",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCse17wdnk3MrT_7tracing4span4SpanECs1Q7I9Pn6ABD_14pcs_x86v3clmul",
+    "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockEBH_",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCs8ZKwes1zzDd_3std6thread9spawnhook10SpawnHooksEBH_",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueSINtNtCsgFX3jaOk65H_5alloc5boxed3BoxDINtNtNtB4_3ops8function6FnOnceuEp6OutputuNtNtB4_6marker4SendEL_EECs8ZKwes1zzDd_3std",
     "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedTjjEBM_ECs98BHyqgxN8V_20keccak256_x86v3clmul",
@@ -696,7 +700,6 @@ def externCallee : List Label := [
     "_RNvNtCskADBYZwJmSU_4core9panicking19panic_cannot_unwind",
     "_RNvNtCskADBYZwJmSU_4core9panicking5panic",
     "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt",
-    "_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint",
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error",
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current12init_current",
     "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count17is_zero_slow_path",
@@ -1441,6 +1444,8 @@ def externPanic : List Label := [
     ".Lanon.d74135bdccc798679365a46b1d65ca28.231",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.234",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.235",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.283",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.285",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.296",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.297",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.298",
@@ -1453,12 +1458,15 @@ def externPanic : List Label := [
     ".Lanon.d74135bdccc798679365a46b1d65ca28.439",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.440",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.441",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.50",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.52",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.555",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.557",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.56",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.58",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.59",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.63",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.65",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.77",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.786",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.787",
@@ -1771,6 +1779,7 @@ def externPanic : List Label := [
 
 /-- The other symbols a word of `proverRelro`, `proverData` or `proverStaticTargets` names: functions not ingested, and data. -/
 def externRelro : List Label := [
+    "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNvNtNtB4_2io5write17default_write_fmt7AdapterINtNtBI_6cursor6CursorQShEEECs8ZKwes1zzDd_3std",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringEBF_",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringECsd8h9mZOP97a_3isa",
     "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringECsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
@@ -1780,6 +1789,7 @@ def externRelro : List Label := [
     "_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtBh_2fs4FileE10initializeNCNvNtNtNtBh_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0INtNtNtB2Y_3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableBh_",
     "_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtNtBh_6thread6thread6ThreadE10initializeNCINvB1f_11get_or_initNCNvB1f_10try_insert0E0zE0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableCsbEINLP2WzYj_8parallel",
     "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run",
+    "_RNvXNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmtINtB2_7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtB8_3fmt5Write9write_strB1d_",
     "_RNvXs0_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBd_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB12_6marker4SendNtB1z_4SyncEL_EINtNtB12_7convert4FromNtNtBf_6string6StringE4fromNtB5_11StringErrorNtNtB12_3fmt5Debug3fmt",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char.278",
@@ -1787,6 +1797,8 @@ def externRelro : List Label := [
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.277",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.295",
     "_RNvXs_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4fromNtB4_11StringErrorNtNtB11_3fmt7Display3fmt",
+    "_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtBb_3fmt5Write10write_charB1a_",
+    "_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtBb_3fmt5Write9write_fmtB1a_",
     "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULT0INtNtNtBe_3ops8function6FnOnceTlQNtNtBe_3fmt9FormatterEE9call_onceBe_",
     "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs0_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_",
     "_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_",

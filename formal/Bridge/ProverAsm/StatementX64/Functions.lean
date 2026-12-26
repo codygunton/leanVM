@@ -454,6 +454,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeFile
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SmallProbeRef
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SpawnHooksDrop
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SplitNextBack
+public import Bridge.ProverX64V3Clmul.Code.Runtime.StdioEprint
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadNew
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ToVecU8
@@ -722,7 +723,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 717 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 718 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -1220,6 +1221,7 @@ def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.SmallProbeRef.entryLabel, ProverX64V3Clmul.Runtime.SmallProbeRef.code),
     (ProverX64V3Clmul.Runtime.SpawnHooksDrop.entryLabel, ProverX64V3Clmul.Runtime.SpawnHooksDrop.code),
     (ProverX64V3Clmul.Runtime.SplitNextBack.entryLabel, ProverX64V3Clmul.Runtime.SplitNextBack.code),
+    (ProverX64V3Clmul.Runtime.StdioEprint.entryLabel, ProverX64V3Clmul.Runtime.StdioEprint.code),
     (ProverX64V3Clmul.Runtime.StringWriteStr.entryLabel, ProverX64V3Clmul.Runtime.StringWriteStr.code),
     (ProverX64V3Clmul.Runtime.ThreadNew.entryLabel, ProverX64V3Clmul.Runtime.ThreadNew.code),
     (ProverX64V3Clmul.Runtime.ToVecU8.entryLabel, ProverX64V3Clmul.Runtime.ToVecU8.code),

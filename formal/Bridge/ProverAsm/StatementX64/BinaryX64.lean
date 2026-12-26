@@ -182,13 +182,11 @@ unresolved; that the premises can be met on the linked host is NOT ESTABLISHED (
 Three conjuncts are about the stops, and only about those that an ingested function defines (`proverFunctions`):
 `X` may put any other label at any address where it fits, so for those the claim would be false. (S)
 `raw_vec::handle_error`'s address is no other ingested stop entry's; (S*) no ingested function's entry other
-than a stop entry is at an ingested stop entry's address; (R) each environmental site but `.LStdioEprint_15`,
-the three in ingested functions, is the call directive of the placed code that pushes `label! ret − back`, one
-step from it reaching the site's entry (decision 14 (c)). Of the other stop entries (`abort`, `_Unwind_Resume`
+than a stop entry is at an ingested stop entry's address; (R) each environmental site, all four in
+ingested functions, is the call directive of the placed code that pushes `label! ret − back`, one step from it
+reaching the site's entry (decision 14 (c)). Of the other stop entries (`abort`, `_Unwind_Resume`
 and most panic entries) this theorem says NOTHING: that no other callable, and no directive of another section,
-is at their addresses is a condition on the runtime, `StopsApart` in `LinkedRuntimeInstance`. The site in
-`std::io::stdio::_eprint` (`.LStdioEprint_15`) has neither: that function is not ingested, and nothing here
-claims that its return address is recognized.
+is at their addresses is a condition on the runtime, `StopsApart` in `LinkedRuntimeInstance`.
 
 Its proof uses only the structural part of acceptance, but for three facts: the thread-locals' layout
 (`verifyX64Elf_tls`); in (R), that a `ud2` takes two bytes (`verifyX64Elf_ud2SizeExt`); and, for
@@ -212,7 +210,7 @@ def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
     (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, s ∈ proverFunctions.map (·.1) →
       ∀ f ∈ proverFunctions, f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries →
         Kraken.label! f.1 ≠ Kraken.label! s) ∧
-    (∀ s ∈ envSites, s.ret ≠ ".LStdioEprint_15" → ∃ k,
+    (∀ s ∈ envSites, ∃ k,
       Host.prog[k]? = some (.instr (.regular .W64 .W64
         (.call (.rel (.sub (.label s.entry) .after_current_instruction))))) ∧
       Host.addrOf (k + 1) = Kraken.label! s.ret - Int64.ofNat s.back ∧

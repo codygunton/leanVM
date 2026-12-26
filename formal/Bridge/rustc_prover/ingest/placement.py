@@ -740,7 +740,7 @@ def state_constants(labels, cfg, asm, dirs):
         cfg.setdefault("constants", []).append({"label": lab, "bytes": bytes(d["bytes"]).hex(), "readers": readers})
     cfg.setdefault("relocated", []).sort()
     cfg.setdefault("constants", []).sort(key=lambda c: c["label"])
-    # The file is written by hand, an entry a line: only the `relocated` and `constants` blocks, last in it, are
+    # The file is written by hand, an entry a line: only the `relocated` and `constants` blocks, one after the other, are
     # rewritten.
     block = ('  "relocated": [\n' + ",\n".join(f"    {json.dumps(l)}" for l in cfg["relocated"]) + "\n  ],\n" +
              '  "constants": [\n' + ",\n".join(f"    {json.dumps(c)}" for c in cfg["constants"]) + "\n  ]\n")
@@ -751,7 +751,9 @@ def state_constants(labels, cfg, asm, dirs):
         j = text.rstrip().rfind("}")
         text = text[:j].rstrip() + ",\n" + block + "}\n"
     else:
-        text = text[:i] + block + "}\n"
+        end = text.index("\n  ]", text.index('  "constants": [\n')) + len("\n  ]") if '  "constants": [\n' in text else -1
+        rest = text[end:] if end >= 0 else "\n}\n"
+        text = text[:i] + block.rstrip("\n") + rest
     with open(CONTRACTS, "w") as f:
         f.write(text)
     if json.loads(text) != cfg:

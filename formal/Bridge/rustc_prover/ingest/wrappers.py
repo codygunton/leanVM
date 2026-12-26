@@ -60,6 +60,8 @@ RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "EBa_", "ReserveAlloc"),
     ("_RNvMsa_NtCskADBYZwJmSU_4core3fmtNtB5_9Formatter3pad", "FmtPad"),
+    # What an error message on stderr runs; its own labels name the return address of its call of `panic_fmt`.
+    ("_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "StdioEprint"),
     ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier", "FmtStrVerifier"),
     ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "FmtStrCore"),
     ("_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294", "FmtString"),
