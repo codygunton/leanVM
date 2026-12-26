@@ -138,7 +138,7 @@ theorem entry_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       rw [g0_18]; exact got_ok hpre (by decide) (by decide)
     | r + 2, hbr => cases hbr
   have hba : BornApart entry (g0 m0) := fun r _ _ _ _ _ _ hr => by cases hr
-  have hfr := fresh_of hpre hS (p := 0) (d := m0) (fun _ h => h) hreg hba
+  have hfr := fresh_of hpre hS (p := 0) (d := m0) (Kept.toRel fun _ h => h) hreg hba
   have hwf : (entry.envAt k (g0 m0) m0).WFRo :=
     ⟨fun r b n hb => (hfr r (Nat.zero_le _) b n hb).2.1,
       fun r b n hb => (hfr r (Nat.zero_le _) b n hb).1,
