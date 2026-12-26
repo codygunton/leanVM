@@ -31,7 +31,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List St
 /-- **A spare block across a leaf** that writes the frame, the result and the slot. -/
 theorem spare_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat} {regs : List (Reg64 × Sym)}
     {words : List Write} {ret : Nat} {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st) {j : Nat}
+    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own)) {j : Nat}
     (hpos : Pos m0 cs j g) {σ : RtState} {names : List Buf} {xs : List (BitVec 64 × Nat)}
     (hB : Made rt σ0 m0 cs σ st.data (g 20) names xs) {x : BitVec 64 × Nat} (hx : x ∈ xs) (hx0 : 0 < x.2)
     {Sy : SState} {st' : MachineState} (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data)
@@ -56,9 +56,9 @@ sym_walk wC := run code jt cuts lc.i lc.S
 /-- **After `memcpy`**: the copy in the slot, then the next name or the return. -/
 theorem lc_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lc (PC rt σ0 m0 cs ps i) g st) :
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lc (PC rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
-      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st') st := by
+      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) st := by
   obtain ⟨⟨s, q, hs, hq, h24, hL0, hL63⟩, h0, ⟨hdf, hpos, σ, names, hn, hB⟩, hby⟩ := hA.p
   have hi := hpos.1
   have hsi : cs[i] = s := (List.getElem?_eq_some_iff.mp hs).2

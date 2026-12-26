@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables
 open ProverAsm.Bus.X64.LayoutTables.Term (Out Hp frame_ok frame_in blk_not_got apart_frame rtOk_leaf
-  callee_rtPre malloc_eff df_leaf)
+  callee_rtPre_rt malloc_eff_rt df_leaf)
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq mul_eq)
 open ProverX64V3Clmul.Verifier.TablesClosure1
 
@@ -138,13 +138,13 @@ sym_walk wE := run code jt cuts entry.i entry.S
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st)
+      (fun st => ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 80 ≤ S := by omega
   have hC := ctx hpre hS
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   obtain ⟨hrt0, hdf, -, hn, hn0, h63, -⟩ := pre_parts hpre
-  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0⟩
+  have hrt : RtOk rt σ0 m0 σ0 m0 := rtOk_entry hrt0
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hno : ∀ r, 4 ≤ r → ∀ b n, (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) → False :=
     fun r hr b n hb => absurd (regions_lt (B := entry.toCut) hb) (by
@@ -154,7 +154,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
     fun x sz h => (hno 4 le_rfl _ _ (by show (entry.regions (g0 m0))[4]? = _; rw [Cut.regions_get, h]; rfl)).elim
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wE ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := Kept.toRel (hm.kept_ro hA.wf)
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
     show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
@@ -174,14 +174,14 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       Nat.mod_eq_of_lt (by omega : cs.length * 8 < 2 ^ 64), Nat.mod_eq_of_lt (by omega : cs.length * 8 * 2 < 2 ^ 64),
       Nat.mod_eq_of_lt (by omega : cs.length * 8 + cs.length * 8 * 2 < 2 ^ 64)]
     omega
-  have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
+  have hPc := callee_rtPre_rt hC hSr hrsp hk1 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
-  obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1
+  obtain ⟨heff, hrt2⟩ := malloc_eff_rt hC hSr hA hstd (hm.kept_ro hA.wf) hrsp hrt1
     (fun r hr b n hb => (hno r (by omega) b n hb).elim) hal.1 hal.2.2
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
@@ -192,7 +192,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
   rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
   · exact .inl ⟨h0, hl⟩
   · rw [hrdi] at hl hH hal8
-    exact .inr ⟨h0, hl, newBlk_of_handed hk1 (fun a h => .inl h) hH, hal8 3 (by decide) (by omega)⟩
+    exact .inr ⟨h0, hl, newBlk_of_handed_rt hk1 (fun a h => .inl h) hH, hal8 3 (by decide) (by omega)⟩
 
 /-! ## The buffer -/
 
@@ -203,9 +203,9 @@ def σP : List (Nat × Sym) := [(21, .var 4), (22, .var 20), (23, .lit 0)]
 
 /-- **After `malloc(24 · n)`**: a null buffer stops at `handle_error`; else the loop's head at name `0`. -/
 theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st) :
+    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
-      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs 0) g' st') st := by
+      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
   have hpc0 : NStd pm = true := by decide +kernel
   have hg := base0 hA hpc0
@@ -219,7 +219,7 @@ theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
       cases this
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans hk
     have hsame : SameOutside st.data.dmem st'.data.dmem (InLim (pm.envAt k g st.data) []) :=
       hm.sameOutside_within hA.wf (by decide +kernel)
     have hrt' : RtOk rt σ0 m0 σ1 st'.data :=

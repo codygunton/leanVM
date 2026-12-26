@@ -39,10 +39,10 @@ def σL : List (Nat × Sym) := [(24, .load 4 8 8)]
 or the return; a positive length goes to `lp`. -/
 theorem lh_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st) :
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
-      (∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st') ∨
-      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lp (PP rt σ0 m0 cs ps i) g' st') st := by
+      (∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lp (PP rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hpos, σ, names, hn, hB⟩ := hA.p
   have hg := base0 hA mk_nstd
   obtain ⟨-, -, ⟨hpl, hstr⟩, hrdx, -, h63, -⟩ := pre_parts hpre
