@@ -6,7 +6,7 @@ public import ProverAsm.Model.KeccakGkr.Witness.Equiv
 /-!
 # The block dispatches' buffers are the witness model's
 
-`run_site` and `fromCommitted_site` (`ProverAsm.Runtime.BlocksSite`) leave every byte of the
+`run_site` and `fromCommitted_site` (`ProverAsm.Runtime.BlocksSiteDrain`) leave every byte of the
 dispatch's buffers as `val x p`, `x` the inputs that `decode` reads from memory at the start. This
 module chooses `decode` and `val` as the Rust's layouts and the witness model
 (`ProverAsm.Model.KeccakGkr.Witness`) give them, and reads the buffers' words back:

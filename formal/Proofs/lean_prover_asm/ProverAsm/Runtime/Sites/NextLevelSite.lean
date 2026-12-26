@@ -21,10 +21,8 @@ Task `t` writes chunk `t` of `next` (`ChunksView.put`), the products of its four
 (`nextVals_fits`) and a claim writes, at the destination's offset `k` of its chunks, byte `k % 24` of
 product `k / 24` (`nextByte`, `byte_next`, `get?_nextEff`).
 
-`next_site`: under the pool's contract for race-free jobs (`DrainSpecRaceFree`) and the job's
-contract (`NextLevelJobSpec`), its other hypotheses from `ChunksView.admissible` (`Chunks/Facts`),
-`drain` leaves the destination holding the level's products and every other byte as it was, outside
-the scratch stack, the counter and the runtime's memory (`NextPost`); `next_inline` is the same for
+`next_site` (`NextLevelSiteDrain`): `drain` leaves the destination holding the level's products and every other byte
+as it was, outside the scratch stack, the counter and the runtime's memory (`NextPost`); `next_inline` is the same for
 the dispatcher's own call of the trampoline on one claim of every task. `NextPost.esAt`: the
 destination's scalars are the products (`mulPairsA` twice).
 -/
@@ -262,49 +260,6 @@ structure NextOk [Kraken.Labels] (y : ChunksView) (a h cp : BitVec 64) (cur : Li
   align : y.dst.toNat % 8 = 0
   len : y.len = cur.length / 4
   small : 24 * cur.length < 2 ^ 63
-
-/-- **`next_level`'s dispatch on the pool** (directives 748 to 853): under the pool's contract for
-race-free jobs, the job's contract and the claims' footprints, `drain`, entered with the job
-published, the counter at `0`, the job's invariant, the runtime's state and the workers' scratches in
-place, the job's bytes and its stack off them, and its stack apart from the job's bytes, leaves the
-destination holding the level's products (`NextPost`, outside `DrainFrame`), the runtime gone to
-some `σ'` and `lines'` (`RtStep`). -/
-theorem next_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) (hjob : NextLevelJobSpec rt S off cell) {y : ChunksView}
-    {vt a h cp : BitVec 64} {cur : List E} {inputs : BitVec 64 → Prop} (hok : NextOk y a h cp cur inputs)
-    (hcell : ∀ i < 8, ¬ y.Dst (cell + BitVec.ofNat 64 i)) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat} {T w0 : Nat} (hcg : CellsGot T tbs off) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (nextJob y vt) cell 0 w0 m ∧ NextInv y cp cur inputs m.dmem ∧
-        ProverAsm.Runtime.RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, NextJ y inputs p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ NextJ y inputs p)
-      (fun m m' ↦ NextPost y cur (DrainFrame S σ T lines) m m' ∧
-        ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
-  have hcur : 4 * y.len ≤ cur.length := by rw [hok.len]; omega
-  have hj := hjob y vt a h cp cur inputs hok.chain hok.nw hok.rodata hok.width hok.align hcur hok.small T tbs
-  intro m hP
-  have hlt := hP.2.1.1.2.2.1
-  obtain ⟨hu, hh, hc, hinv, hrf, his, hrs, hff, hrace, hat, hcomm⟩ :=
-    ChunksView.admissible (nextVals_fits y cur hcur) hlt hcell (fun d ↦ EsAt d cp cur) inputs
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) hu (hj.in (fun _ ↦ rfl) _) hh hc hinv hrf
-    his hrs hff hrace hat hcomm hcg m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
-      fun _ _ ↦ trivial⟩).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost⟩
-  refine ⟨hpc, hsp, ?_⟩
-  obtain ⟨_, _, _, σ', lines', -, -, -, -, hstep, -⟩ := hpost.1
-  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder hu hcomm
-  refine ⟨⟨fun p hp ↦ ?_, hsv⟩, σ', lines', hstep⟩
-  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
-      h.imp_right (·.imp_right (·.resolve_left id))), ChunksView.eff, ht.runClaims_loop, Nat.sub_zero]
-  refine (get?_nextTasks y cur hcur hlt 0 _ m.dmem p).trans ?_
-  rw [Nat.zero_add]
-  have hiff := inChunks_tasks (y := y) (by rw [hok.width]; omega) p
-  by_cases hD : y.Dst p
-  · rw [ite_eq_left (hiff.mpr hD), ite_eq_left hD]
-  · rw [ite_eq_right (fun h' ↦ hD (hiff.mp h')), ite_eq_right hD]
 
 /-- The frame of the trampoline's own call (`RtFrame`), whatever the runtime's next state. -/
 def InlineFrame (S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m : MachineData)

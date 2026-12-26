@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.BlocksSiteDrain
 public import ProverAsm.Witness.X64.Tramp.Run.Claim
 public import ProverAsm.Witness.X64.Lanes.Spec
 public import ProverAsm.Witness.X64.Linear.Spec

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Join
+public import ProverAsm.Runtime.Sites.NextLevelSiteDrain
 
 /-!
 # `gkr::prove_products_with`: `BL`'s `drain` of `next_level`'s job (directives 782 to 787)
