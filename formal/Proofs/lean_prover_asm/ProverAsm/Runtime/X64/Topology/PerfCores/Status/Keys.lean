@@ -101,7 +101,7 @@ theorem _root_.ProverAsm.Runtime.Topo.PerfCores.Ent.keys_state (he : Ent rt S σ
     unfold InRange at hw
     rw [BitVec.add_comm, BitVec.add_sub_cancel] at hw
     exact absurd hw (by decide)
-  · exact (he.std.2.2 _ ⟨_, statx_std, hw⟩).2.2 (.inr (.inl hq))
+  · exact (he.std.2.2 _ ⟨_, statx_std, hw⟩).2.2 (.inl hq)
   · exact hw h
 
 /-- **A walk that writes its frame and `KEYS`** leaves the function's blocks as they are. -/
@@ -270,7 +270,7 @@ theorem at841 (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParallelLa
     have hw := he.img.1 _ hset
     have hk2 := he.keys.2.1
     refine apart_of_off (by decide) (by decide) (Nat.le_trans (Nat.add_le_add_left (by decide) _) hk2) hw.2.1
-      fun i hi hq ↦ (hw.2.2 _ hq).2.2.2 ⟨_, mem_keys, inRange_at hk2 (Nat.lt_of_lt_of_le hi (by decide))⟩
+      fun i hi hq ↦ (hw.2.2 _ hq).2.2.2 ⟨_, mem_keys, inRange_at hk2 (Nat.lt_of_lt_of_le hi (show 8 ≤ keysBytes by decide))⟩
   refine Cr.step (j := 855) (ex' := stW B cnt cap) hp w841 he hS1 hC [(keysCell tb, 8)]
     [((Kraken.label! topoEmptySet).toBitVec, 32)] hpc (by decide +kernel) rfl ⟨rfl, rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.singleton_append, List.mem_cons, List.mem_singleton] at hr
