@@ -47,6 +47,9 @@ hashbrown's static empty group (`.Lanon.607ba1a7bd7acfc380732952602b524f.14`) at
 `isa::keccak::place_value`'s `.LCPI195_0` at 32;
 the constants of `rodata-contracts.json` that an ingested function reads by an aligned move, at that move's width,
 as the assembly places them (`.rodata.cst32`, `.rodata.cst16`);
+`stack_offsets`' `.LCPI1167_1` to `.LCPI1167_4` and the six slice tables that `layout_of` and `tables()` read
+(`KECCAK_HEAD`, the column names of `JUMP`, `DEREF`, `SET` and the arithmetic tables, `TOWER_LANES`) at 8, their
+`.p2align 3`: no instruction needs it, but the proofs do (four constants apart from one another, and slices);
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=
@@ -101,7 +104,11 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI584_17", ".LCPI739_0", ".LCPI740_0", ".LCPI765_0", ".LCPI766_0",
       ".LCPI55_0", ".LCPI66_0", ".LCPI859_0", ".LCPI1071_0", ".LCPI1110_0", ".LCPI1117_0", ".LCPI1125_0"] then 16
   else if l ∈ [".Lanon.d74135bdccc798679365a46b1d65ca28.4", ".Lanon.d74135bdccc798679365a46b1d65ca28.54",
-      ".Lanon.d74135bdccc798679365a46b1d65ca28.74", ".Lanon.d74135bdccc798679365a46b1d65ca28.446"] then 8 else 1
+      ".Lanon.d74135bdccc798679365a46b1d65ca28.74", ".Lanon.d74135bdccc798679365a46b1d65ca28.446",
+      ".LCPI1167_1", ".LCPI1167_2", ".LCPI1167_3", ".LCPI1167_4",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.283", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.236",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.266", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.224",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.249", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.253"] then 8 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
