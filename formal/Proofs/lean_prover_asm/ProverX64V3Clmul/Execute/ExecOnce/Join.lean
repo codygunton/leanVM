@@ -61,7 +61,7 @@ structure SegCall [Host] (rt : Runtime) (Ss kseg T : Nat) (x : Input)
   fresh : Fresh c.plan x program c.x0
   pre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0
   counts : CountsBy c.x0
-  tableOff : SegRun.Top.Serial.TableOff c c.tb0 c.m0.dmem
+  planTable : ∀ q, InRange c.pl 8 q → ¬ ProverX64V3Clmul.Hints.TableMem c.tb0 q
   frame : Fr c
 
 /-- **A call of `walk::<Mem>`** by `execute_once`: what `WalkMemSpec` quantifies. -/
@@ -200,7 +200,7 @@ theorem once_run {T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} 
     have hrun := segRun_of_parts (c := c) (by rw [hk]; exact hp) (hP.segRun c st hC) hpd hps hpr hpo hpa hpg
       hdk (by rw [hrt]; exact hc) (by rw [hSs]; exact hS) (by rw [hrt, hSs]; exact hN) hC.pre hC.counts
       hC.fresh.clean
-      hC.tableOff
+      hC.planTable
     have hst : (⟨c.m0, Host.addrOf c.k⟩ : MachineState) = st := by
       have hl : Kraken.label! segRunLabel = Host.addrOf kseg := hp.label (j := 0) rfl
       rw [hC.data, hk, ← hl, ← hC.pc]

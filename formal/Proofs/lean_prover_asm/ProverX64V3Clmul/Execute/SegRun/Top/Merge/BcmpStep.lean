@@ -121,7 +121,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
     neB r ((List.pairwise_append.mp hpw.2.1).2.2 r hr _ (List.mem_singleton_self _))
   have neT : ∀ g, tb = some g → ∀ x ∈ g.blocks babyTable, x ≠ b := fun g hg x hx e ↦ by
     subst e
-    exact not_apart_self hpos (((hso.fresh x hb).2.2.1 x (List.mem_singleton_self _)).2 g hg x hx)
+    exact not_apart_self hpos ((hso.fresh x hb x (List.mem_singleton_self _)).2 g hg x hx)
   have hmem' : ∀ x, x ∈ σ'.live ↔ x ∈ σ.live ∧ x ≠ b := fun x ↦ by
     rw [hlive, (nodup_live hso.apart).mem_erase_iff, and_comm]
   have hbl : ∀ r ∈ bl ++ own, r ∈ σ.live := fun r hr ↦ hso.live_of_lv (List.mem_append_right _ hr)

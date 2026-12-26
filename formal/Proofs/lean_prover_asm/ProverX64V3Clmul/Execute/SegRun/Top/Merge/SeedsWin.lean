@@ -36,10 +36,10 @@ open ProverAsm.Commit.X64 (InRange.exists)
 @[expose] public section
 
 /-- **The kit's read-only data at the entry**: data memory, not the runtime's, none of what the call
-writes (`WalkW`: the objects and the caller's blocks). -/
+writes (`WalkW`: the objects and the caller's blocks) or a dispatch. -/
 def KitRoOff [Host] (c : Ctx) : Prop :=
   ∀ q, InRegions c.KS.ro q →
-    ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q
+    ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q ∧ ¬ c.E.writes c.σ0 c.m0 q
 
 /-- **A read-only window** of `sz` bytes at `b`, output `j` at `o`: see the module's docstring. -/
 structure WinOk [Kraken.Labels] (c : Ctx) (d : DataMem) (o b : BitVec 64) (sz : Nat) : Prop where
@@ -103,14 +103,35 @@ theorem HeadB.winBlk (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ
   exact ⟨hw.1, hw.2.1, fun r hr ↦ apart_win nwB hsz hx (apart_swap (hwrs r hr)), hw.2.2.2,
     apart_win nwB hsz hx (apart_swap hO)⟩
 
+omit [Host] in
+/-- The kit's read-only data is of the image `segments::run`'s precondition keeps. -/
+theorem walkConsts_image [Kraken.Labels] : ∀ r ∈ SegRun.walkConsts,
+    r ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun r hr ↦ by
+  have ro : ∀ {x}, x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunRoRegions →
+      x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun h ↦
+    List.mem_append_right _ (List.mem_append_left _ h)
+  have im : ∀ {x}, x ∈ WalkMem.roData ++ WalkMem.constRegs ++ errConstRegions →
+      x ∈ ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions := fun h ↦
+    List.mem_append_left _ (List.mem_append_left _ h)
+  unfold SegRun.walkConsts at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact im (List.mem_append_left _ (List.mem_append_right _ hr))
+      · exact List.mem_append_right _ (List.mem_append_right _ hr)
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact ro (List.mem_append_right _ (List.mem_append_right _
+          (List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩)))
+      · exact im (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)))
+  · exact im (List.mem_append_right _ hr)
+
 /-- **`KitRoOff` at the entry**, the callees' environment there (`RunEnv`). -/
 theorem kitRoOff_of_pre
     (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
     (henv : RunEnv c c.σ0 c.tb0 c.m0.dmem) : KitRoOff c := fun q hq ↦ by
   obtain ⟨h1, h2, -⟩ := henv.kitSafe q (.inl hq)
-  refine ⟨h2, h1, fun hW ↦ ?_⟩
   obtain ⟨r, hr, hin⟩ := hq
-  exact walkConsts_off h hW r hr hin
+  exact ⟨h2, h1, fun hW ↦ walkConsts_off h hW r hr hin, (h.poolOff.1 q ⟨r, walkConsts_image r hr, hin⟩).1⟩
 
 /-- **A static empty group's window**: 16 bytes of the kit's read-only data. -/
 theorem HeadB.winRo (hKR : KitRoOff c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
@@ -136,14 +157,14 @@ theorem HeadB.winRo (hKR : KitRoOff c) (hH : HeadB c s t yp p n j es' bl own xb 
     rcases List.mem_cons.mp hr with e | hr
     · subst e
       exact (hH.env.1.kit_safe (.inl hq)).2 (hH.sofar.frame_stack hin)
-    · exact (hKR q hq).2.2 ⟨r, List.mem_append_left _ hr, hin⟩
+    · exact (hKR q hq).2.2.1 ⟨r, List.mem_append_left _ hr, hin⟩
   refine ⟨fun i hi ↦ (hH.env.1.kit_safe (.inl (hro _ (inRange_off0 hi)))).1.2, nw, fun r hr ↦ ?_,
     fun i hi ↦ offW _ (hro _ (inRange_off0 hi)), ?_⟩
   · exact apart_of_inRange (by decide) (hpos r hr) fun q h1 h2 ↦ offW q (hro q h1) ⟨r, hr, h2⟩
   · refine apart_of_inRange (by decide) (by decide) fun q h1 h2 ↦ ?_
-    obtain ⟨a1, a2, a3⟩ := hKR q (hro q h1)
+    obtain ⟨a1, a2, a3, a4⟩ := hKR q (hro q h1)
     exact hH.sofar.lv_not_entry hin a1
-      (fun ⟨r, hr, h'⟩ ↦ a3 ⟨r, List.mem_append_right _ hr, h'⟩) a2 (slot_sub hj h2)
+      (fun ⟨r, hr, h'⟩ ↦ a3 ⟨r, List.mem_append_right _ hr, h'⟩) a2 a4 (slot_sub hj h2)
 
 end
 

@@ -8,8 +8,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadAlloc
 `allocA_step` asks that `cHead`'s regions other than the writable ones be neither the runtime's
 nor on the call's stack (`hro`). `cHead_ro` proves it region by region:
 
-- the plan's header (`2`): not the runtime's (`Layout.entry0`, `Sofar.own`); off the stack, its
-  first word by `Layout.planHeadOff`, the rest shared reads (`K.shared_hdr`, `RunEnv.readsOk`);
+- the plan's header (`2`): not the runtime's (`entry0_not_own`); off the stack, its first word by
+  `Layout.planHeadOff`, the rest shared reads (`K.shared_hdr`, `RunEnv.readsOk`);
 - the GOT slots (`6` to `9`): `Sofar.got`, `GotOffStack` (`Sofar.rtPre`);
 - the constant pools (`10`, `11`): `RunEnv.runRo`;
 - `TOPOLOGY` (`12`): the pool's reads (`DispatchEnv.topoReads`, `Sofar.reads`);
@@ -44,17 +44,25 @@ theorem live_off {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : Da
   refine ⟨fun ho ↦ h.apart.1 x hx _ hi (by rw [he]; exact ho), fun hs ↦ ?_⟩
   exact not_inRange_of_apart' (h.stackLive x hx) (h.apart.2.2 x hx).2.1 h.stack_noWrap hp hs
 
-/-- **The plan's header and `TOPOLOGY`** are not the runtime's (`Layout.entry0`, `Sofar.own`). -/
+/-- **The plan's header and `TOPOLOGY`** are not the runtime's: the header by the entry's facts (`Layout.entry0`,
+`writes0`; `Sofar.own`), `TOPOLOGY` as the pool reads it (`Sofar.reads`). -/
 theorem entry0_not_own (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {p : BitVec 64}
-    (hp : InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p) : ¬ σ.own p :=
-  fun ho ↦ by
-    obtain ⟨e1, e2, e3⟩ := hL.entry0 p hp
-    rcases h.own p ho with h1 | h1 | h1
+    (hp : InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p) : ¬ σ.own p := by
+  obtain ⟨r, hr, hin⟩ := id hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · obtain ⟨e1, e2, e3⟩ := hL.entry0 p hp
+    intro ho
+    rcases h.own p ho with h1 | h1 | h1 | ⟨b, hb, hb'⟩
     · exact e1 h1
     · rw [Option.isNone_iff_eq_none.mp h1] at e3
       cases e3
     · exact e2 h1
+    · exact hL.writes0 p (.inr hin) (c.E.line_writes _ _ _ _ hb hb')
+  · obtain ⟨hi, he⟩ := eq_add_of_inRange hin
+    have h1 := (h.reads _ (c.E.topoReads σ (c.virt d) c.threads h.pool _ hi)).1
+    rwa [he] at h1
 
 /-- **`cHead`'s regions but the writable ones** are neither the runtime's nor on the call's stack,
 its windows (ghosts `45`, `46`) in live blocks. -/
