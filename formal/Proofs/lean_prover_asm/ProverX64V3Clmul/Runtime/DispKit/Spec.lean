@@ -336,10 +336,10 @@ and the statics. -/
 theorem pool_of_agree (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T)
     {d : DataMem} (hag : ∀ q, PoolMem c.X.p c.X.wp c.X.T sh.data.dmem q ∨
       ProverX64V3Clmul.Runtime.Statics q → d.get? q = sh.data.dmem.get? q) :
-    PoolAt c.X.p c.X.wp c.X.T d ∧ ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
-      d.get? q = sh.data.dmem.get? q := by
-  have PP := hh.inv.pool hT
-  exact ⟨(PP.of_agree hT (σ' := σc) hag PP.own).pool, fun q hq ↦ hag q (.inl ⟨hT, .inr (.inl hq)⟩)⟩
+    (PoolAt c.X.p c.X.wp c.X.T d ∧ ∃ v, entryClosed ≤ v ∧ WordAt d (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
+      ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → d.get? q = sh.data.dmem.get? q := by
+  have P' := (hh.inv.pool hT).of_agree hT (σ' := σc) hag (hh.inv.pool hT).own
+  exact ⟨⟨P'.pool, P'.closed⟩, fun q hq ↦ hag q (.inl ⟨hT, .inr (.inl hq)⟩)⟩
 
 /-- **A call from the frame keeps the dispatch's fixed bytes** off `X`. -/
 theorem call_keeps_fixed (hh : AtHeadK K k c σc lines n sh) {Bf : BitVec 64 → Prop}
@@ -605,7 +605,8 @@ theorem inl_done {Stp : MachineState → Prop} (D : DispCode code K) (I : InlCod
       (fun q hq ↦ hsv.2 q (hkm q hq)) (fun h ↦ itW_of hh h hsl2' hff2) hregs2 hsl2' hff2)
       fun s3 h3 ↦ .done _ (.inr ⟨σ', lines', ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
-    have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+    have hpa : 2 ≤ c.X.T → (PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+        ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
         have PP := hI.pool hT
@@ -640,7 +641,8 @@ theorem inl_done {Stp : MachineState → Prop} (D : DispCode code K) (I : InlCod
     refine Eventually.bind (clear_step hp hh I.okItR I.wE I.okE hpc1 hrsp1 hkd1
       (fun h ↦ itW_of hh h hsl1' hff1) hregs1 hsl1' hff1) fun s3 h3 ↦ .done _ (.inr ⟨σc, lines, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
-    have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+    have hpa : 2 ≤ c.X.T → (PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+        ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
         have PP := hI.pool hT

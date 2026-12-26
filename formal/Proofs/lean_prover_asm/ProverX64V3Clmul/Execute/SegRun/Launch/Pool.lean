@@ -385,7 +385,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     · exact .inr (.inl h)
     · exact .inr (.inr h)
   have hsc0 : ∀ q, scratch M 0 q → False := fun q hq ↦ by unfold scratch InRange at hq; omega
-  obtain ⟨hpool', hreads, hneeds, hdo'⟩ := hEnv σ' tb' s4.data.dmem (hE.pool hT2) hk (fun q hq ↦
+  obtain ⟨hpool', hreads, hneeds, hdo'⟩ := hEnv σ' tb' s4.data.dmem (hE.pool hT2).1 hk (fun q hq ↦
     hsoC q fun hx ↦ hq (by
       rcases hx with h | h | h | h
       · exact .inl h

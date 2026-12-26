@@ -909,7 +909,8 @@ theorem inl_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (I : InlC
     (fun q hq ↦ hsv.2 q (hkm q hq)) (fun h ↦ itW_of hh h hsl2' hff2) hregs2 hsl2' hff2)
     fun s3 h3 ↦ .done _ (.inr ⟨σ', lines', ?_⟩)
   obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
-  have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+  have hpa : 2 ≤ c.X.T → (PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
       ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
     fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
       have PP := hI.pool hT

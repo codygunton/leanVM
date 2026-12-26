@@ -396,7 +396,8 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
     refine Eventually.bind (clear_step hp hh hitR hwC clr_ok hpc1 hrsp1' hkd1
       (fun h ↦ itW_of hh h hsl1' hff1) hregs1 hsl1' hff1) fun s3 h3 ↦ .done _ (.inr ⟨σc, lines, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
-    have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+    have hpa : 2 ≤ c.X.T → (PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+        ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
         have PP := hI.pool hT
@@ -540,7 +541,8 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       rw [scratch_iff' (by rw [hrsp1', hb16]; omega) (by rw [hrsp1', hb16]; omega), hrsp1', hb16,
         ProverX64V3Clmul.Runtime.inRange_iff (by omega), ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
       omega
-    have hpa : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+    have hpa : 2 ≤ c.X.T → (PoolAt c.X.p c.X.wp c.X.T s3.data.dmem ∧
+        ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧
         ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → s3.data.dmem.get? q = sh.data.dmem.get? q :=
       fun hT ↦ pool_of_agree hh hT fun q hq ↦ by
         have PP := hI.pool hT

@@ -104,7 +104,8 @@ theorem done_of {Bf : BitVec 64 → Prop}
     (hslots : ∀ s ∈ K.hslots,
       WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c sh.data).toNat)
     (hit : st.data.dmem.get? c.X.it = some 0)
-    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T st.data.dmem)
+    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T st.data.dmem ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v)
     (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       st.data.dmem.get? q = sh.data.dmem.get? q)
     (hpc : st.pc = Host.addrOf (k + K.done)) (hrsp : rspOf st.data = c.base + 16#64)
