@@ -1193,92 +1193,94 @@ theorem placed_of_KeccakColumnsClosure2SizeHint : ∃ k, Placed ProverX64V3Clmul
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 18) (by decide)
 theorem placed_of_KeccakColumnsClosure2SizeHint2 : ∃ k, Placed ProverX64V3Clmul.Verifier.KeccakColumnsClosure2SizeHint2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 19) (by decide)
-theorem placed_of_LayoutCol : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutCol.code k :=
+theorem placed_of_KeccakWeightsOf : ∃ k, Placed ProverX64V3Clmul.Verifier.KeccakWeightsOf.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 20) (by decide)
-theorem placed_of_LayoutColsClosure0 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure0.code k :=
+theorem placed_of_LayoutCol : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutCol.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 21) (by decide)
-theorem placed_of_LayoutColsClosure02 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure02.code k :=
+theorem placed_of_LayoutColsClosure0 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure0.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 22) (by decide)
-theorem placed_of_LayoutColsClosure03 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure03.code k :=
+theorem placed_of_LayoutColsClosure02 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure02.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 23) (by decide)
-theorem placed_of_LayoutColsClosure04 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure04.code k :=
+theorem placed_of_LayoutColsClosure03 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure03.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 24) (by decide)
-theorem placed_of_LayoutFlushesArith : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFlushesArith.code k :=
+theorem placed_of_LayoutColsClosure04 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutColsClosure04.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 25) (by decide)
-theorem placed_of_LayoutFlushesFlushes : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFlushesFlushes.code k :=
+theorem placed_of_LayoutFlushesArith : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFlushesArith.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 26) (by decide)
-theorem placed_of_LayoutFormConcat : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormConcat.code k :=
+theorem placed_of_LayoutFlushesFlushes : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFlushesFlushes.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 27) (by decide)
-theorem placed_of_LayoutFormFlatMap : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormFlatMap.code k :=
+theorem placed_of_LayoutFormConcat : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormConcat.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 28) (by decide)
-theorem placed_of_LayoutFormForm : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormForm.code k :=
+theorem placed_of_LayoutFormFlatMap : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormFlatMap.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 29) (by decide)
-theorem placed_of_LayoutFormForm2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormForm2.code k :=
+theorem placed_of_LayoutFormForm : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormForm.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 30) (by decide)
-theorem placed_of_LayoutFormGrowOne : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k :=
+theorem placed_of_LayoutFormForm2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormForm2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 31) (by decide)
-theorem placed_of_LayoutFormIntoIter : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter.code k :=
+theorem placed_of_LayoutFormGrowOne : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 32) (by decide)
-theorem placed_of_LayoutFormIntoIter2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter2.code k :=
+theorem placed_of_LayoutFormIntoIter : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 33) (by decide)
-theorem placed_of_LayoutFormOnce : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOnce.code k :=
+theorem placed_of_LayoutFormIntoIter2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 34) (by decide)
-theorem placed_of_LayoutFormOption : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOption.code k :=
+theorem placed_of_LayoutFormOnce : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOnce.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 35) (by decide)
-theorem placed_of_LayoutFormOption2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOption2.code k :=
+theorem placed_of_LayoutFormOption : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOption.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 36) (by decide)
-theorem placed_of_LayoutFormOption3 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOption3.code k :=
+theorem placed_of_LayoutFormOption2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOption2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 37) (by decide)
-theorem placed_of_LayoutFormSpecExtend : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormSpecExtend.code k :=
+theorem placed_of_LayoutFormOption3 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormOption3.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 38) (by decide)
-theorem placed_of_LayoutFormVec : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec.code k :=
+theorem placed_of_LayoutFormSpecExtend : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormSpecExtend.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 39) (by decide)
-theorem placed_of_LayoutFormVec2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec2.code k :=
+theorem placed_of_LayoutFormVec : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 40) (by decide)
-theorem placed_of_LayoutFormVec3 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec3.code k :=
+theorem placed_of_LayoutFormVec2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 41) (by decide)
-theorem placed_of_LayoutFormVec4 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec4.code k :=
+theorem placed_of_LayoutFormVec3 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec3.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 42) (by decide)
-theorem placed_of_LayoutFormVec5 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec5.code k :=
+theorem placed_of_LayoutFormVec4 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec4.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 43) (by decide)
-theorem placed_of_LayoutLayoutLimb : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutLayoutLimb.code k :=
+theorem placed_of_LayoutFormVec5 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormVec5.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 44) (by decide)
-theorem placed_of_LayoutProd : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutProd.code k :=
+theorem placed_of_LayoutLayoutLimb : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutLayoutLimb.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 45) (by decide)
-theorem placed_of_LayoutTableTable : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable.code k :=
+theorem placed_of_LayoutProd : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutProd.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 46) (by decide)
-theorem placed_of_LayoutTableTable2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable2.code k :=
+theorem placed_of_LayoutTableTable : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 47) (by decide)
-theorem placed_of_LayoutTableTable3 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable3.code k :=
+theorem placed_of_LayoutTableTable2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 48) (by decide)
-theorem placed_of_LayoutTableVec : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableVec.code k :=
+theorem placed_of_LayoutTableTable3 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable3.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 49) (by decide)
-theorem placed_of_LayoutTableVec2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableVec2.code k :=
+theorem placed_of_LayoutTableVec : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableVec.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 50) (by decide)
-theorem placed_of_LayoutTables : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTables.code k :=
+theorem placed_of_LayoutTableVec2 : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableVec2.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 51) (by decide)
-theorem placed_of_LayoutValueColumn : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutValueColumn.code k :=
+theorem placed_of_LayoutTables : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTables.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 52) (by decide)
-theorem placed_of_MulMul : ∃ k, Placed ProverX64V3Clmul.Verifier.MulMul.code k :=
+theorem placed_of_LayoutValueColumn : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutValueColumn.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 53) (by decide)
-theorem placed_of_MultilinearStackOffsets : ∃ k, Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k :=
+theorem placed_of_MulMul : ∃ k, Placed ProverX64V3Clmul.Verifier.MulMul.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 54) (by decide)
-theorem placed_of_StackOffsetsClosure0Closure0 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k :=
+theorem placed_of_MultilinearStackOffsets : ∃ k, Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 55) (by decide)
-theorem placed_of_StackOffsetsClosure0Closure02 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k :=
+theorem placed_of_StackOffsetsClosure0Closure0 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 56) (by decide)
-theorem placed_of_StackOffsetsClosure0Closure03 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code k :=
+theorem placed_of_StackOffsetsClosure0Closure02 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 57) (by decide)
-theorem placed_of_StackOffsetsClosure0Closure04 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code k :=
+theorem placed_of_StackOffsetsClosure0Closure03 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 58) (by decide)
-theorem placed_of_StackOffsetsClosure0Closure05 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code k :=
+theorem placed_of_StackOffsetsClosure0Closure04 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 59) (by decide)
-theorem placed_of_StackOffsetsClosure0Closure06 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code k :=
+theorem placed_of_StackOffsetsClosure0Closure05 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 60) (by decide)
-theorem placed_of_StackOffsetsClosure0Vec : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code k :=
+theorem placed_of_StackOffsetsClosure0Closure06 : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 61) (by decide)
-theorem placed_of_TablesClosure1 : ∃ k, Placed ProverX64V3Clmul.Verifier.TablesClosure1.code k :=
+theorem placed_of_StackOffsetsClosure0Vec : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code k :=
   placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 62) (by decide)
+theorem placed_of_TablesClosure1 : ∃ k, Placed ProverX64V3Clmul.Verifier.TablesClosure1.code k :=
+  placed_of_mem hP (d := verifierFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) (i := 63) (by decide)
 
 end Verifier
 

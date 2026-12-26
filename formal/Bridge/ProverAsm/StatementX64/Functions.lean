@@ -552,6 +552,7 @@ public import Bridge.ProverX64V3Clmul.Code.Verifier.HashKeccakF
 public import Bridge.ProverX64V3Clmul.Code.Verifier.KeccakColumnsClosure2Chain
 public import Bridge.ProverX64V3Clmul.Code.Verifier.KeccakColumnsClosure2SizeHint
 public import Bridge.ProverX64V3Clmul.Code.Verifier.KeccakColumnsClosure2SizeHint2
+public import Bridge.ProverX64V3Clmul.Code.Verifier.KeccakWeightsOf
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutColsClosure0
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutColsClosure02
@@ -721,7 +722,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 716 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 717 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -1326,6 +1327,7 @@ def verifierFns : List (String × Program) := [
     (ProverX64V3Clmul.Verifier.KeccakColumnsClosure2Chain.entryLabel, ProverX64V3Clmul.Verifier.KeccakColumnsClosure2Chain.code),
     (ProverX64V3Clmul.Verifier.KeccakColumnsClosure2SizeHint.entryLabel, ProverX64V3Clmul.Verifier.KeccakColumnsClosure2SizeHint.code),
     (ProverX64V3Clmul.Verifier.KeccakColumnsClosure2SizeHint2.entryLabel, ProverX64V3Clmul.Verifier.KeccakColumnsClosure2SizeHint2.code),
+    (ProverX64V3Clmul.Verifier.KeccakWeightsOf.entryLabel, ProverX64V3Clmul.Verifier.KeccakWeightsOf.code),
     (ProverX64V3Clmul.Verifier.LayoutCol.entryLabel, ProverX64V3Clmul.Verifier.LayoutCol.code),
     (ProverX64V3Clmul.Verifier.LayoutColsClosure0.entryLabel, ProverX64V3Clmul.Verifier.LayoutColsClosure0.code),
     (ProverX64V3Clmul.Verifier.LayoutColsClosure02.entryLabel, ProverX64V3Clmul.Verifier.LayoutColsClosure02.code),

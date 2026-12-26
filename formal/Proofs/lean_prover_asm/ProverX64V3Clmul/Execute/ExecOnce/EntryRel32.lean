@@ -61,7 +61,7 @@ def layoutValueColumnRow : List (Label × Nat) :=
 
 private theorem layoutValueColumnRow_ok : ∀ q ∈ layoutValueColumnRow, InCode q.1 :=
   inCode_of_row (F := ProverX64V3Clmul.Verifier.LayoutValueColumn.code) (w := 5)
-    (fn_mem (d := verifierFns) (List.mem_of_getElem? (i := 13) rfl) (i := 52) (by decide))
+    (fn_mem (d := verifierFns) (List.mem_of_getElem? (i := 13) rfl) (i := 53) (by decide))
     (by decide +kernel)
 
 /-- The labels of `Isa.IsaRHintHashMap`'s relative words, each with a directive a little before it. -/
