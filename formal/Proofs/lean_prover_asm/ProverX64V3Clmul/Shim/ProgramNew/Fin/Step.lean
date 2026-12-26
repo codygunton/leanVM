@@ -250,7 +250,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
   refine .done _ (.inl ⟨hpc', hrsp', ⟨σ, hdf', htab, ?_⟩, hhk⟩)
   rw [hok]
   refine ⟨⟨⟨hsv', hrt.1, hrt.2.1.1, hso'.mono fun a h => ?_,
-      fun p hp => (hrt.2.2 p hp).elim .inl fun h => .inr (.inl h), hrt.2.1.2⟩, hrt.2.2⟩,
+      fun p hp => (hrt.2.2 p hp).elim .inl fun h => .inr (.inl h), hrt.last⟩, hrt.2.2⟩,
     ?_, bs, nbl, hbl, hbs, htake, ?_, ?_, how, hkl, hnl, hnf, htf⟩
   · -- memory changed on the stack, in the slot and in `TABLES`
     rcases h with h | h | h | h

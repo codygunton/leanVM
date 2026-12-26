@@ -296,7 +296,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
         exact hrtσ.2.1.1.1 xn hxnL _ (by show _ < n.size; omega) ho
       · intro l hl t ht hin
         rw [hrdi] at hin
-        refine hrtσ.2.1.2.2.1 xn hxnL l hl t ht ?_
+        refine hrtσ.2.1.2.1.2.1 xn hxnL l hl t ht ?_
         rw [inRange_iff (by unfold NoWrap at hxnW; exact hxnW)]
         rw [inRange_iff (by rw [he85n]; omega), he85n] at hin
         show n.a.toNat ≤ _ ∧ _ < n.a.toNat + n.size

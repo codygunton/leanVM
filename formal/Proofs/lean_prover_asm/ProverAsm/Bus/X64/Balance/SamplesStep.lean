@@ -144,7 +144,7 @@ theorem psm_keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {Q : (Nat → 
     · rcases hx with hr | hp | hx
       · exact (pre_rt h).2.2.2.2.2 l hl i hi hr
       · exact (ps_region h).2.2 l hl i hi (ProverAsm.Transcript.X64Tier.InRange.mono hp (by decide))
-      · exact hrt.2.1.2.2.1 _ hw l hl i hi hx
+      · exact hrt.2.1.2.1.2.1 _ hw l hl i hi hx
   · obtain ⟨l0, l2, l3, lu, lb⟩ := hlays l hl
     refine ⟨l0, l2, l3, LayoutOf.StackOffsets.UsizesAt.of_eq lu fun i hi => ?_,
       lb.imp id fun hb => ⟨hb.1, hb.2.kept hkd⟩⟩

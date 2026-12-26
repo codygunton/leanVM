@@ -119,7 +119,7 @@ runtime's at the entry or not data memory then. -/
 theorem rtAt_post {σ σ' : RtState} {d1 d2 : MachineData} {G : BitVec 64 → Prop}
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hrt : RtAt rt σ0 m0 σ d1) (hk0 : Kept m0.dmem d1.dmem)
     (hG : ∀ a, G a → σ0.own a ∨ Unm m0 a) : RtAt rt σ0 m0 σ' d2 :=
-  ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => by
+  ⟨hpost.2.1, ⟨hpost.2.2.1, hrt.call hpost⟩, fun a h => by
     rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt.2.2 a h
     · exact .inr (unm_of_kept hk0 h)

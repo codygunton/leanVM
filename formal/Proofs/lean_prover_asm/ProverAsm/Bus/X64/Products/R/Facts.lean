@@ -1099,7 +1099,7 @@ theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
       obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxc
       exact hla.1 c0 (hWl c0 hc0) j hj ho
     · rcases hpb _ hr with ⟨c0, hc0, hxc⟩ | h | h
-      · exact hrt.2.1.2.2.1 c0 (hWl c0 hc0) l hl i hi hxc
+      · exact hrt.2.1.2.1.2.1 c0 (hWl c0 hc0) l hl i hi hxc
       · exact (pre_rt hpre).2.2.2.2.2 l hl i hi h
       · obtain ⟨r, hr, hxr⟩ := h.1
         exact (region_ok hpre hr).2 l hl i hi hxr

@@ -572,7 +572,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     · rw [hm7.regs _ _ hr148]; exact hpush 24 (by omega) (by omega) (v := .reg .r14) (by rw [q4_mem, q0_mem]; decide)
     · exact hkr _ (by simp)
   refine ⟨?_, ?_, hm7.df.trans hdf5, σ', pp,
-    ⟨⟨hsv, (hk05.trans hk57)⟩, ?_, LiveApart.of_kept hpost.2.2.1 hk57, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ⟨⟨hsv, (hk05.trans hk57)⟩, ?_, LiveApart.of_kept hpost.2.2.1 hk57, ?_, ?_, ?_, hpost.threads⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the return address
     rw [hpc7]
     exact load_ret (F := 32) (rest := [(lock, 16)]) (StackOk.mono hst (by omega)) fun j hj ↦ by
@@ -652,9 +652,10 @@ theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : Call
     fun m' ⟨h1, h2, h3, _⟩ ↦ hcal σ m' ⟨h1, h2, h3⟩).monoR fun _ h ↦ h.imp_right (·.1)
 
 /-- **The closure meets its contract, its accesses confined**: `calloc`, called within them, one step. -/
-theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} : ClosureSpecIn rt Sc :=
+theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hb : rt.budget ≤ Sc) : ClosureSpecIn rt Sc :=
   fun σ _ _ _ _ _ hpre ↦ (closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
-    fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr (.inr ⟨Sc, σ, rfl, h1, h2, h3, h4, fun _ h ↦ h⟩)))
+    fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr
+      ⟨Sc, σ, hb, rfl, h1, h2, h3, fun q hq ↦ h4 q (.inr (.inr hq)), fun _ h ↦ h⟩))
       fun _ h ↦ .done _ h).monoR fun _ h ↦ h.imp_right (·.1)
 
 end

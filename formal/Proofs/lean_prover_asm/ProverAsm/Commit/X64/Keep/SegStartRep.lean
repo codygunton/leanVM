@@ -121,8 +121,8 @@ outside its writes unchanged: `Absorb.cXs_stepR` and `Absorb.cS_intoR` at the ru
 theorem into_complete {ka : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {σ : RtState}
     {B : Builder} {ups : List (BitVec 64)} {fl : BitVec 64 × Nat} {dn : Nat → Bool} {m2 : MachineData}
     (hpre : AbsorbPreW rt S 4 σ B np up ups (some fl) dn f xs m2) (hC : Absorb.HashedOk B f xs) (hS : Absorb.fsz ≤ S)
-    {Sl Sh Sm Sc : Nat} (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S)
-    (hhm : HashManySpecIn Sh) (hSh : hashManyStack Sh + Absorb.fsz ≤ S) (hSm : Sm + Absorb.fsz ≤ S)
+    {Sl Sh Sm Sc : Nat} (hleaf : rt.budget ≤ Sl ∧ LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S)
+    (hhm : rt.budget ≤ Sh ∧ HashManySpecIn Sh) (hSh : hashManyStack Sh + Absorb.fsz ≤ S) (hSm : rt.budget ≤ Sm ∧ Sm + Absorb.fsz ≤ S)
     (hSc : Sc + Absorb.fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF ka m2 Absorb.fsz σ S (Xa m2 B np up ups (some fl)) Absorb.cXs
       (PXs rt S σ m2 (Xa m2 B np up ups (some fl)) (Xn m2 B np up ups) B (some fl) dn f xs) g st)
@@ -132,16 +132,16 @@ theorem into_complete {ka : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
       ((∃ K, Absorb.IntoComplete Sc 4 (Absorb.CompleteArgs m2 B np up ups (some fl) f xs) K
         (Absorb.BackW ka m2 σ S (Xa m2 B np up ups (some fl))) s) ∧
         SameOutside st.data.dmem s.data.dmem (claimedWr S m2 B np f xs))) st := by
-  let tr := step0In Host.exe noRt (claimedRd S m2 B np f xs) (claimedWr S m2 B np f xs)
+  let tr := step0In Host.exe (noRt rt.budget) (claimedRd S m2 B np f xs) (claimedWr S m2 B np f xs)
   have hlift : Absorb.LiftC S m2 B np f xs tr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   have hleafR : Absorb.LeafR S m2 B np f xs tr Sl := fun m ⟨hm, h1, h2⟩ ↦
-    (hleaf noRt m hm).of_imp fun _ _ h ↦ step0In_mono h1 h2 h
+    (hleaf.2 (noRt rt.budget) hleaf.1 m hm).of_imp fun _ _ h ↦ step0In_mono h1 h2 h
   have hrun : Eventually tr (fun s ↦ AtStop s ∨
       ∃ K, Absorb.IntoComplete Sc 4 (Absorb.CompleteArgs m2 B np up ups (some fl) f xs) K
         (Absorb.BackW ka m2 σ S (Xa m2 B np up ups (some fl))) s) st :=
     (Absorb.cXs_stepR hlift hpa hpre hS hA hnd).bindR fun s ⟨g', hA'⟩ ↦
-      (Absorb.cS_intoR hlift hpa hpre hC hS hleafR hSl (fun m hm ↦ hhm.specR m hm) hSh
-        (fun m hm ↦ memcpy_specR m hm) hSm hSc hA').monoR fun _ h ↦ h.imp_right fun h ↦ ⟨_, h⟩
+      (Absorb.cS_intoR hlift hpa hpre hC hS hleafR hSl (fun m hm ↦ hhm.2.specR (rt := noRt rt.budget) hhm.1 m hm) hSh
+        (fun m hm ↦ memcpy_specR (rt := noRt rt.budget) hSm.1 m hm) hSm.2 hSc hA').monoR fun _ h ↦ h.imp_right fun h ↦ ⟨_, h⟩
   refine ((frameR step0In_frame hrun).monoR fun s ⟨h, hs⟩ ↦ h.imp_right fun h ↦ ⟨h, hs⟩).of_imp fun _ _ h ↦ ?_
   exact step0In_noRt rt (step0In_mono hRd hWr h)
 
@@ -267,9 +267,9 @@ theorem claimed_seg {sb : List UInt8} {ups : List (BitVec 64)} {a : BitVec 64}
     (htG : first0 + i < cx.G0) (hfirst : f ≤ N) (hxs : 0 < xs.length) (hxs63 : 8 * xs.length < 2 ^ 63)
     (hf : f = (first0 + i) * 2 ^ cx.sh.b) (hrows : cx.rows (first0 + i) = rowsOf lh.rowBytes xs)
     {kq : Nat} (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {Sl Sh Sm Sc S0 : Nat}
-    (hleafS : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S)
-    (hhm : HashManySpecIn Sh) (hSh : hashManyStack Sh + Absorb.fsz ≤ S) (hSm : Sm + Absorb.fsz ≤ S)
-    (hSc : Sc + Absorb.fsz ≤ S) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
+    (hleafS : rt.budget ≤ Sl ∧ LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S)
+    (hhm : rt.budget ≤ Sh ∧ HashManySpecIn Sh) (hSh : hashManyStack Sh + Absorb.fsz ≤ S) (hSm : rt.budget ≤ Sm ∧ Sm + Absorb.fsz ≤ S)
+    (hSc : Sc + Absorb.fsz ≤ S) (hHM : rt.budget ≤ S0 ∧ HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {m0 : MachineData} (hp0 : word m0.dmem (reg m0 .rdi) = p)
     (henv : ∀ M s, sinkRep cx p np up uptr N cut lh tabs Arena Free first0 wt J H M s → word M (reg m0 .rdi) = p)
     {Lw : DataMem → List (BitVec 64 × Nat)} (hLw : ∀ d j u, InUnits N j u → (unitAddr uptr j u, 8) ∈ Lw d)
@@ -499,7 +499,7 @@ theorem claimed_seg {sb : List UInt8} {ups : List (BitVec 64)} {a : BitVec 64}
     · exact hWrG C rfl hCN hCc q h
   have hliftC : Complete.Lift C (step0In Host.exe rt Rd Wr) := Complete.lift_step0InG hRdC hWrC
   have hHMR : Complete.HashManyR C cut (f >>> cut) ((cx.rows (first0 + i)).length >>> cut)
-      (step0In Host.exe rt Rd Wr) := hHM.toR hRdC hWrC
+      (step0In Host.exe rt Rd Wr) := hHM.2.toR hRdC hWrC hHM.1
   have hlab : Kraken.label! completeLabel = Host.addrOf (kq + 0) := hpq.label (j := 0) rfl
   rw [hpc, hlab, Nat.add_zero]
   refine ((Complete.entry_stepR hliftC hpq hp).of_imp fun _ _ h ↦ Or.inl h).bindR fun s1 hs1 ↦ ?_

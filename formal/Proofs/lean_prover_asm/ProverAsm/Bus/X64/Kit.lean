@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtPost
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Runtime.LibcWitness.Common
@@ -108,11 +109,11 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 /-! ## The runtime along a function -/
 
 /-- The runtime at `σ` in `d`: its invariant; its live blocks apart from its memory and from each
-other, and mapped, and its GOT slots in place; its memory what it owned at the entry or was not data
-memory then. -/
+other, and mapped, its GOT slots in place, and the threads those of the entry; its memory what it owned at the entry
+or was not data memory then. -/
 def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ SameThreads σ0 σ) ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
 /-- **The live blocks new since the entry** lie in memory the runtime owned at the entry or that was
 not data memory then. -/
@@ -196,7 +197,21 @@ theorem RtAt.frame [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → 
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ0 m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
     ⟨LibcWitness.LiveApart.kept h.2.1.1 hk,
-      LibcWitness.GotSlots.frame h.2.1.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2.2⟩
+      LibcWitness.GotSlots.frame h.2.1.2.1 fun l hl i hi => hs _ (hg l hl i hi), h.2.1.2.2⟩, h.2.2⟩
+
+/-- The GOT slots in place, of `RtAt`. -/
+theorem RtAt.got [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) : GotSlots σ d.dmem := h.2.1.2.1
+
+/-- The threads those of the entry, of `RtAt`. -/
+theorem RtAt.threads [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) : SameThreads σ0 σ := h.2.1.2.2
+
+/-- What `RtPost` says of the GOT slots and the threads, at the function's return. -/
+theorem RtAt.last [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) : GotSlots σ d.dmem ∧ SameThreads σ0 σ := h.2.1.2
+
+/-- **The GOT slots and the threads after a runtime call**, from an `RtAt` with the runtime as before the call. -/
+theorem RtAt.call [Kraken.Labels] {S : Nat} {σ' : RtState} {G : BitVec 64 → Prop} {d1 e : MachineData}
+    (h : RtAt rt σ0 m0 σ d) (hp : RtPost rt S σ σ' G d1 e) : GotSlots σ' e.dmem ∧ SameThreads σ0 σ' :=
+  ⟨hp.got, hp.threads.1.trans h.threads.1, hp.threads.2.trans h.threads.2⟩
 
 /-- `NewBlk` across writes that keep data memory. -/
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
@@ -222,7 +237,7 @@ theorem RtAt.of_eq [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (he : ∀ a, d'.dme
 /-- `RtAt`, its new live blocks the runtime's (`LiveNew`), gives `RtAtM` for any lines and blocks taken. -/
 theorem RtAt.toM [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (hn : LiveNew σ0 m0 σ) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (taken : List (BitVec 64 × Nat)) : RtAtM rt σ0 m0 T lines taken σ d :=
-  ⟨⟨h.1, fun b hb h0 x hx => .inl ((hn b hb h0 x hx).imp_right .inl)⟩, h.2.1,
+  ⟨⟨h.1, fun b hb h0 x hx => .inl ((hn b hb h0 x hx).imp_right .inl)⟩, ⟨h.2.1.1, h.2.1.2.1⟩,
     fun a ha => .inl ((h.2.2 a ha).imp_right .inl)⟩
 
 /-- `NewBlk` gives `NewBlkM` for any lines and blocks taken. -/

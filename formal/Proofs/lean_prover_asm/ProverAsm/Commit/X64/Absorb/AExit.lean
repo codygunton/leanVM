@@ -113,12 +113,12 @@ theorem absorb_exit_wR {tr : MachineState → (MachineState → Prop) → Prop}
     hσ0.frame hso hk1 (fun a ha ho => hσ0.not_stack hrt (fun _ h => h.elim) ha ho)
       fun l hl i hi hs => hrt.2.2.2.2.2 l hl i hi hs
   refine ⟨hpc', hrsp', (df_leaf hm).trans hdf, hso, hk1, fun q hq => ?_,
-    σ, (f, nf), hol0, ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
+    σ, (f, nf), hol0, ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1, hkl.2.2.2⟩,
     fun q ho => ?_, ⟨hkl.1, hkl.2.1⟩, fun h0 => ?_, hsome, hhk.trans (holeKept_of_match hm hA.wf rfl)⟩
   · -- the frame, the `OnceLock`'s padding as at the entry
     by_cases hpad : ∃ i, 308 ≤ i ∧ i < 312 ∧ q = reg m0 .rdi + BitVec.ofNat 64 i
     · obtain ⟨i, hi1, hi2, rfl⟩ := hpad
-      rw [hso _ (p_mine h (show i < 328 by omega)).2.2.1, hkl.2.2 i hi1 hi2]
+      rw [hso _ (p_mine h (show i < 328 by omega)).2.2.1, hkl.2.2.1 i hi1 hi2]
     · refine hfr q fun hq' => hq ?_
       rcases exit_cases h hS hA rfl rfl hb1 hq' with h' | h' | h' | h' | h'
       · exact .inl h'

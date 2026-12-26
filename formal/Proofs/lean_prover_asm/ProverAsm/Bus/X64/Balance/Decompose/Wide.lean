@@ -225,7 +225,7 @@ theorem callee_rtPreW (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
   have hfz : fsz = 2464 := rfl
   have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
   refine ⟨⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun p hp ho => ?_, hrt.2.1.2, fun l hl i hi hs => hpre.2.2.2.2.2 l hl i hi (callee_stack h hSr hd hs).1⟩
+    fun p hp ho => ?_, hrt.got, fun l hl i hi hs => hpre.2.2.2.2.2 l hl i hi (callee_stack h hSr hd hs).1⟩
   · have := hk _ (hpre.1.2.2 (S - fsz - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by

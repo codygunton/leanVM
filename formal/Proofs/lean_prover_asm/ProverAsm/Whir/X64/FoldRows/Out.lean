@@ -125,7 +125,7 @@ theorem VInv.snoc [Kraken.Labels] {cap len : Nat} {p : BitVec 64} {d d' : Machin
   have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi h => by
     rcases hR _ h with h | ⟨j, hj, he⟩
     · exact h.2.2 l hl i hi rfl
-    · refine hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+    · refine hrt.got.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
       rw [he, hslot j hj]
       exact ProverAsm.Commit.X64.inRange_add _ (by omega)
   refine ⟨σ, hrt.frame hs hk hnot hgot, hkl, h0, h8, by omega, ?_, fun _ => ⟨hlive, hnb.kept hk⟩⟩

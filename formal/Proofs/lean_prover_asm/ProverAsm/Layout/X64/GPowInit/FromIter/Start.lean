@@ -217,7 +217,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
       ⟨(e 19 (by decide)).trans hinp.1, (e 20 (by decide)).trans hinp.2.1,
         by rw [e 21 (by decide)]; exact hinp.2.2⟩,
       ⟨(e 22 (by decide)).trans hpr.1, (e 23 (by decide)).trans hpr.2.1, (e 24 (by decide)).trans hpr.2.2⟩,
-      σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+      σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk0 h)

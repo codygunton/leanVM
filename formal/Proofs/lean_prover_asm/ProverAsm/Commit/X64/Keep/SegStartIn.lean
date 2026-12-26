@@ -42,28 +42,44 @@ theorem frameR {R : MachineState → (MachineState → Prop) → Prop} {Wr : Bit
     exact .step s _ (hR _ _ hs) fun s1 h1 ↦ (ih s1 h1.1).monoR fun s2 h2 ↦
       ⟨h2.1, fun q hq ↦ (h2.2 q hq).trans (h1.2 q hq)⟩
 
-/-- The runtime whose invariant never holds: no call of `calloc` meets its precondition (`RtPre`) in it. -/
-def noRt : Runtime := ⟨fun _ _ ↦ False, fun _ _ _ h _ ↦ h⟩
+/-- The runtime of stack budget `b` whose invariant never holds: no call of `calloc` meets its precondition (`RtPre`) in it. -/
+def noRt (b : Nat) : Runtime where
+  budget := b
+  Inv _ _ := False
+  inv_frame _ _ _ h _ := h
+  inv_tls _ _ _ h _ := h.elim
 
-/-- A step at `noRt` is one at any runtime: it calls no `calloc`. -/
+/-- A step at `noRt` of a runtime's budget is one at the runtime: it calls no `calloc`. -/
 theorem step0In_noRt [Kraken.Labels] {exe : Executable} (rt : Runtime) {Rd Wr : BitVec 64 → Prop} {s : MachineState}
-    {P : MachineState → Prop} (h : step0In exe noRt Rd Wr s P) : step0In exe rt Rd Wr s P := by
-  rcases h with h | h | h | ⟨_, _, _, h, _⟩
-  exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h)), h.2.1.elim]
+    {P : MachineState → Prop} (h : step0In exe (noRt rt.budget) Rd Wr s P) : step0In exe rt Rd Wr s P := by
+  rcases h with h | h | ⟨_, _, _, _, h, _⟩
+  exacts [.inl h, .inr (.inl h), h.2.1.elim]
+
+/-- A step at `noRt` of a runtime's budget is one inside a segment of the pool's machine at the runtime. -/
+theorem runStepIn_noRt [Kraken.Labels] {exe : Executable} (rt : Runtime) {Rd Wr : BitVec 64 → Prop} {s : MachineState}
+    {P : MachineState → Prop} (h : step0In exe (noRt rt.budget) Rd Wr s P) : RunStepIn exe rt Rd Wr s P := by
+  rcases h with h | h | ⟨_, _, _, _, h, _⟩
+  exacts [.inl h, .inr h, h.2.1.elim]
 
 /-- **A confined step leaves every byte outside `Wr` as it was**: an instruction by `step1Acc_frame`, a call of
 `memcpy` or `memset` by its contract. -/
-theorem step0In_frame [Host] {Rd Wr : BitVec 64 → Prop} (s : MachineState) (P : MachineState → Prop)
-    (h : step0In Host.exe noRt Rd Wr s P) :
-    step0In Host.exe noRt Rd Wr s fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem Wr := by
-  rcases h with h | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨_, _, _, h, _⟩
+theorem step0In_frame [Host] {b : Nat} {Rd Wr : BitVec 64 → Prop} (s : MachineState) (P : MachineState → Prop)
+    (h : step0In Host.exe (noRt b) Rd Wr s P) :
+    step0In Host.exe (noRt b) Rd Wr s fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem Wr := by
+  rcases h with h | (⟨S, hb, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hb, h1, h2, h3, h4, h5, h6⟩ |
+    ⟨S, hb, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hb, h1, h2, h3, h4, h5, h6⟩) | ⟨_, _, _, _, h, _⟩
   · exact .inl (step1Acc_iff.mp (step1Acc_frame (step1Acc_iff.mpr h)))
-  · refine .inr (.inl ⟨S, h1, h2, h3, h4, h5, h6, fun s' hr ↦ ⟨h7 s' hr, fun q hq ↦ ?_⟩⟩)
+  · refine .inr (.inl (.inl ⟨S, hb, h1, h2, h3, h4, h5, h6, fun s' hr ↦ ⟨h7 s' hr, fun q hq ↦ ?_⟩⟩))
     obtain ⟨-, -, ⟨⟨d, hQ, hs⟩, -⟩, -⟩ := hr
     exact (hs q fun hn ↦ hq (h6 q (.inr hn))).trans (hQ.2.2.1 q fun hn ↦ hq (h6 q (.inl hn)))
-  · refine .inr (.inr (.inl ⟨S, h1, h2, h3, h4, h5, h6, fun s' hr ↦ ⟨h7 s' hr, fun q hq ↦ ?_⟩⟩))
+  · refine .inr (.inl (.inr (.inl ⟨S, hb, h1, h2, h3, h4, h5, fun s' hr ↦ ⟨h6 s' hr, fun q hq ↦ ?_⟩⟩)))
+    obtain ⟨-, -, ⟨⟨d, hQ, hs⟩, -⟩, -⟩ := hr
+    exact (hs q fun hn ↦ hq (h5 q (.inr hn))).trans (hQ.2.2.1 q fun hn ↦ hq (h5 q (.inl hn)))
+  · refine .inr (.inl (.inr (.inr (.inl ⟨S, hb, h1, h2, h3, h4, h5, h6, fun s' hr ↦ ⟨h7 s' hr, fun q hq ↦ ?_⟩⟩))))
     obtain ⟨-, -, ⟨⟨d, hQ, hs⟩, -⟩, -⟩ := hr
     exact (hs q fun hn ↦ hq (h6 q (.inr hn))).trans (hQ.2.2.1 q fun hn ↦ hq (h6 q (.inl hn)))
+  · refine .inr (.inl (.inr (.inr (.inr ⟨S, hb, h1, h2, h3, h4, h5, fun s' hr ↦ ⟨h6 s' hr, fun q hq ↦ ?_⟩⟩))))
+    exact hr.2.2.1.2.1 q fun hn ↦ hq (h5 q hn)
   · exact h.2.1.elim
 
 /-! ## `absorb`'s call made again after its claim -/
@@ -284,7 +300,7 @@ theorem claim_remake {Out : BitVec 64 → Prop} {Hc : (Nat → BitVec 64) → Bi
         rw [beq_false_of_ne e, Bool.not_false, Bool.and_true, Bool.or_false]
     refine ⟨by rw [h27, hdn2, h48]; rfl, h27, fun _ => ⟨hdn2, fun f0 hf0 => by cases hf0; exact h24, hA.p, hsh, hbl,
       ⟨σ, fl, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a ho => .inl ho⟩,
-        ⟨fun b hb => hb, fun b hb => .inl hb, fun i h1 h2 => ?_⟩, ?_, ?_, fun i hi' => ?_,
+        ⟨fun b hb => hb, fun b hb => .inl hb, fun i h1 h2 => ?_, ⟨rfl, rfl⟩⟩, ?_, ?_, fun i hi' => ?_,
         fun h => (by cases h), fun f0 hf0 => (Option.some.inj hf0), fun q _ hn => ?_⟩, fun a ha _ => ?_⟩⟩
     · exact hne _ fun e => (Absorb.p_mine hpre2 (show i < 328 by omega)).2.2.2 (e ▸ hxa)
     · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, w, u0, u8, hm⟩ := Absorb.apre_b hpre
@@ -522,6 +538,7 @@ end
 
 #guard_axioms frameR
 #guard_axioms step0In_frame
+#guard_axioms runStepIn_noRt
 #guard_axioms Absorb.AbsorbPreW.clear
 #guard_axioms claim_remake
 #guard_axioms backW_anchor

@@ -101,7 +101,7 @@ theorem rtK_dispatch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell :
   ⟨⟨h.1, h.2.1, h.2.2.1⟩, fun b hb hn _ => h.2.2.2.2.1 b hb hn, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
     fun i hi _ hp => .inl (.inr (.inr ⟨i, hi, hp⟩)),
     fun b hb hn p hp => .inl ((h.2.2.2.2.2.2.2.1 b hb hn p hp).imp_right .inl),
-    fun p hp => (h.2.2.2.1 p hp).imp_right .inl⟩
+    fun p hp => (h.2.2.2.1 p hp).imp_right .inl, h.2.2.2.2.2.2.2.2.2⟩
 
 /-- **A callee's runtime precondition after dispatches**: the runtime from the start a call that dispatches, the
 callee entered at the frame's base with `Sr + 8 ≤ S` bytes. What the runtime owns of the callee's stack it owned

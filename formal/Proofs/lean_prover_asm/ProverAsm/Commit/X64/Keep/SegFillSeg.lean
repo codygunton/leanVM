@@ -157,7 +157,7 @@ theorem xat_next {a : BitVec 64} {ups : List (BitVec 64)}
     (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) (ht1 : Sink.Tail m0 m1)
     (hpre0 : Absorb.AbsorbPreW rt S lanes σA st0 np' up' ups' fp done0 first' xs' m1) (hS : Absorb.fsz ≤ S)
-    {C : Complete.Call} (hHM : HashManySpecIn C.S0)
+    {C : Complete.Call} (hHM : rt.budget ≤ C.S0 ∧ HashManySpecIn C.S0)
     (hKw : ∀ s2 : MachineState, s2.pc = retOf C.m0 → rspOf s2.data = rspOf C.m0 + 8#64 →
       Absorb.BackW ka m1 σA S (Absorb.Xa m1 st0 np' up' ups' fp) C.m0 s2)
     (hkC : Kept C.m0.dmem M) (hprotC : ∀ a, Absorb.absorbProtW m1 a → M.get? a = C.m0.dmem.get? a)
@@ -301,7 +301,7 @@ theorem xadd_roundInW {kq : Nat} {c : Call} {Rd Wr : BitVec 64 → Prop} {g : Na
     (hRd : ∀ q, completeRdG c (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat q → Rd q)
     (hWr : ∀ q, completeWrG c (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat q → Wr q)
     (hk : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) (hp : PreC c)
-    (hHM : HashManySpecIn c.S0) {st : MachineState}
+    (hHM : rt.budget ≤ c.S0 ∧ HashManySpecIn c.S0) {st : MachineState}
     (hA : At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cXa c.PA g st) :
     Eventually (step0In Host.exe rt Rd Wr) (fun s => (c.Done s ∧ ((g 44).toNat + (g 38).toNat ≠ (g 31).toNat ∨
       (g 31).toNat = c.N >>> (g 24).toNat)) ∨ AtStop s ∨ ∃ g',
@@ -309,7 +309,7 @@ theorem xadd_roundInW {kq : Nat} {c : Call} {Rd Wr : BitVec 64 → Prop} {g : Na
         g' 20 = g 31 ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41)) st := by
   have hlift : Lift c (step0In Host.exe rt Rd Wr) := lift_step0InG hRd hWr
   have hHMR : HashManyR c (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat
-      (step0In Host.exe rt Rd Wr) := hHM.toR hRd hWr
+      (step0In Host.exe rt Rd Wr) := hHM.2.toR hRd hWr hHM.1
   refine Eventually.thenR (fun _ _ h => h) (cXa_stepR hlift hk hp hA) fun s h => ?_
   rcases h with ⟨h, hne⟩ | ⟨g1, h, h21, h22, h20, -⟩ | ⟨g1, h, h21, h20, -, hwe⟩
   · exact .done _ (.inl ⟨h, .inl hne⟩)

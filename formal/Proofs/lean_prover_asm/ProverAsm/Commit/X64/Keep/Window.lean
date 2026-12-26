@@ -518,7 +518,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         fun r hr hn => ⟨(hbuf.resolve_left h42).2.2.1 r hr hn, hnk1.2 r hr hn⟩,
         hfl.elim (fun e => .inl (by rw [← hb38, e]; rfl)) fun e => .inr ⟨by rw [← hb38, e.1]; rfl, e.2⟩,
         roKept_of h hS (fragSame_leaf h hA1 hrs (by decide) hm (by decide) hw),
-        hrt1.2.2.2.2.2.2.2.2, envTab_cut hAL rfl (by decide)⟩
+        hrt1.2.2.2.2.2.2.2.2.1, envTab_cut hAL rfl (by decide)⟩
       · have hrl : r ∈ σ.live := (hbk.2.1 r hr hn).1
         rcases List.mem_cons.mp ho with he | ho
         · subst he

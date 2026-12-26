@@ -206,7 +206,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
           omega
         exact ⟨hxn, (hblk x hlv hnbx hxW).2.1, (hblk x hlv hnbx hxW).1⟩
   refine ⟨hdf, fun p hp => ?_, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ', ⟨⟨hpost.2.1,
-    ⟨hpost.2.2.1, hpost.got⟩, fun p hp => ?_⟩, hk0.trans hk, w, beta, zeta, sp, bytes, hM, ?_, fun j hj => ?_,
+    ⟨hpost.2.2.1, hrt.call hpost⟩, fun p hp => ?_⟩, hk0.trans hk, w, beta, zeta, sp, bytes, hM, ?_, fun j hj => ?_,
     fs, cs, sp', bytes', L, hrun, ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩,
     by rw [hcl, List.append_assoc]; exact hBn, ?_, fun l hl => ?_, fun l h1 h2 => ?_,
     hQ (w, beta, zeta) cs L hB.drop_mid hLkL hq⟩⟩

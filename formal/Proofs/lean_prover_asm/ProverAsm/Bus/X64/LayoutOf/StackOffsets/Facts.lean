@@ -376,7 +376,7 @@ theorem callee_rtPre (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80 �
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2,
+    fun a ha ho => ?_, hrt.got,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
   · have := hk _ ((pre_rt hpre).1.2.2 (S - 80 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) =

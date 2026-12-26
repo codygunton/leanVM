@@ -212,15 +212,15 @@ theorem _root_.ProverAsm.Runtime.MemcpySpec.toR {Sm : Nat} (h : MemcpySpec Sm) :
 accesses after the claim. -/
 theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toAbsorbR {Rd Wr : BitVec 64 → Prop}
     (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q) (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q)
-    {Sh : Nat} (h : HashManySpecIn Sh) : HashManyR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sh :=
-  fun m ⟨hm, h1, h2⟩ ↦ (h.specR (rt := rt) m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩).of_imp
+    {Sh : Nat} (hb : rt.budget ≤ Sh) (h : HashManySpecIn Sh) : HashManyR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sh :=
+  fun m ⟨hm, h1, h2⟩ ↦ (h.specR (rt := rt) hb m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩).of_imp
     fun _ _ h ↦ .inl h
 
 /-- `memcpy`, one `LeafCallIn` step, under `SegStepIn` within sets holding `absorb`'s accesses after the claim. -/
 theorem memcpyR_segIn {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) {Sm : Nat} :
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) {Sm : Nat} (hb : rt.budget ≤ Sm) :
     MemcpyR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sm :=
-  fun m ⟨h1, h2, h3, h4, h5⟩ ↦ (memcpy_specR (rt := rt) (Rd := Rd) (Wr := Wr) m
+  fun m ⟨h1, h2, h3, h4, h5⟩ ↦ (memcpy_specR (rt := rt) (Rd := Rd) (Wr := Wr) hb m
     ⟨h1, h2, h3, fun q hq ↦ hRd q (h4 q hq), fun q hq ↦ hWr q (h5 q hq)⟩).of_imp fun _ _ h ↦ .inl h
 
 end

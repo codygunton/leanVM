@@ -234,7 +234,7 @@ theorem exit_post (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
   have hrt' : RtAt rt σ0 m0 σ1 st'.data :=
     hrt.frame hso (hm.kept_ro hA.wf) (fun a h => (hsafe a h).1) fun l hl i hi h => (hsafe _ h).2 l hl i hi rfl
   refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨h3, hrt'.1, hrt'.2.1.1, h4.mono fun a h => ?_, fun a ha => ?_,
-    hrt'.2.1.2⟩⟩
+    hrt'.last⟩⟩
   · rcases h with h | h | h | h
     · obtain ⟨q, hq, hrest⟩ := h
       rcases hcase q hq a ⟨q, List.mem_singleton_self _, hrest⟩ with ⟨-, hs⟩ | hr | ⟨-, h | h⟩

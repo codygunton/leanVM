@@ -74,7 +74,7 @@ theorem StateB.regrow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
     · exact .inr (unm_of_kept hk0 hq)
     · exact hold_src q hq
   have hrt2 : RtAt rt σ0 m0 σ' d2 := by
-    refine ⟨hpost.2.1, ⟨hla, hpost.got⟩, fun q hq => ?_⟩
+    refine ⟨hpost.2.1, ⟨hla, hrt.call hpost⟩, fun q hq => ?_⟩
     rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1
     · exact hsrc q (.inl h1)
     · exact hsrc q (.inr (.inl h1))
@@ -133,7 +133,7 @@ theorem StateB.rtcall (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hfr := hpost.2.2.2.1
   have hla := hpost.2.2.1
-  refine ⟨⟨hpost.2.1, ⟨hla, hpost.got⟩, fun q hq => ?_⟩, hk0.trans hk,
+  refine ⟨⟨hpost.2.1, ⟨hla, hrt.call hpost⟩, fun q hq => ?_⟩, hk0.trans hk,
     ⟨hB.1, fun x hx => ?_⟩, fun q hq => ?_⟩
   · rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1
     · exact hrt.2.2 q h1

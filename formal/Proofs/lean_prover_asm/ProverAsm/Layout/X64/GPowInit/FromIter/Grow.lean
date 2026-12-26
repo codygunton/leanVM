@@ -356,7 +356,7 @@ theorem h_step (hp : Placed code k) (hres : KReserveSpec rt Sr) (hSr : Sr + 96 �
       have h37n : (BitVec.ofNat 64 h'.cap.toNat).toNat = h'.cap.toNat := by
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapn]
       refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhk, hdf2, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp,
-        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a ha => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hrt.call hpost⟩, fun a ha => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with hx | hx | hx | hx
         · exact hrt.2.2 a hx
         · exact .inr (unm_of_kept hk0 hx)

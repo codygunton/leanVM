@@ -215,7 +215,7 @@ theorem entry_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS
   obtain ⟨hrt0, -, hdf, -, -, -, hlen, hw, -, hw2, -⟩ := pre_parts hpre
-  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   have h2 : g0 m0 2 = reg m0 .rcx := by
     rw [g0, entryG_low (by decide)]; exact fixedG_reg m0 176 .rcx
   have h3 : g0 m0 3 = reg m0 .rdx := by

@@ -166,7 +166,7 @@ theorem so_step (hp : Placed code k) (hso : StackOffsetsSpec rt Sr) (hSr : Sr + 
       rcases hcase1 with ⟨hn, h21, -⟩ | ⟨-, hlv, hnb, -, -⟩
       · subst hn; rw [h21]
         exact ⟨fun l _ i _ h => by unfold InRange at h; simp at h, fun i h => absurd h (by simp)⟩
-      · refine ⟨fun l hl i hi h => hrt1.2.1.2.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi h,
+      · refine ⟨fun l hl i hi h => hrt1.got.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi h,
           fun i hi => ⟨fun hs => heap_not_stack hrt (hbufA i hi) (callee_stack hrt hSr hrsp hs).1,
             (hnb.2.2 i hi).2, fun hin => ?_⟩⟩
         obtain ⟨j, hj, he⟩ := inRange_elim hin
@@ -214,7 +214,7 @@ theorem so_step (hp : Placed code k) (hso : StackOffsetsSpec rt Sr) (hSr : Sr + 
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] resM) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h)),
-    hdf2, ?_, ?_, ?_, ?_, ?_, ?_, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+    hdf2, ?_, ?_, ?_, ?_, ?_, ?_, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun a h => ?_⟩, ?_⟩
   · -- the gift: the frame's slot
     obtain ⟨i, hi, rfl⟩ := inRange_elim h
     refine ⟨(0, 8, 40), List.mem_singleton_self _, g 17, 88, hb0, ?_, ?_⟩ <;>

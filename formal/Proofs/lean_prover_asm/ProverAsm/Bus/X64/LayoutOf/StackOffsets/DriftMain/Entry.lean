@@ -148,7 +148,7 @@ theorem entry_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 s
   have hA := entry_at (k := k) hpre hS
   have hdf : m0.df = false := hpre.1.2.2.2.2.2.2.2
   have hrt0 := pre_rt hpre
-  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   have hn : (g0 m0 4).toNat = xs.length := by
     rw [show (4 : Nat) = Reg64.rsi.idx from rfl, g0_reg]; exact pre_n hpre
   have hn61 := len61 hpre

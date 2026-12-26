@@ -144,7 +144,7 @@ theorem x_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0
     unfold InV; rw [hn, List.length_map]
   refine ⟨e1, e2, σ, ys.map entBytes, (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
     ⟨⟨e3, hrt'.1, hrt'.2.1.1, e4.mono fun a h => ?_,
-      fun a h => (hrt'.2.2 a h).imp_right .inl, hrt'.2.1.2⟩, fun a h => hrt'.2.2 a h⟩,
+      fun a h => (hrt'.2.2 a h).imp_right .inl, hrt'.last⟩, fun a h => hrt'.2.2 a h⟩,
     fun b hb => by rw [hl]; exact hb, fun b hb => by rw [hl] at hb; exact hb,
     hyp.map entBytes, Drift.ents_bytes ys _ hv',
     hh.trans (hole_leaf hpre hS hA rfl hm (lim := []) (by decide +kernel) (by decide))⟩

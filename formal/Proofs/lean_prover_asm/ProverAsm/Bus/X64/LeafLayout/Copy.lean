@@ -182,7 +182,7 @@ theorem copy_leaf (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S)
   · obtain ⟨i, hi, rfl⟩ := hin a ha
     exact (hnb.2.2 (8 * j + i) (by omega)).2 ho
   · obtain ⟨t, ht, he⟩ := hin _ ha
-    refine hra.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+    refine hra.2.1.2.1.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
     rw [he]
     exact ProverAsm.Commit.X64.inRange_add _ (by omega)
   · intro i hi hij

@@ -87,7 +87,7 @@ theorem rtpost_exit (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S) {g : N
   have hnwr' := hnwr.1
   unfold NoWrap at hnwr'
   obtain ⟨h0, h1, -⟩ := std_regions hA (fun r hr => by interval_cases r <;> rfl) rfl
-  refine ⟨hsv, hra.1, hra.2.1.1, hso.mono fun a h => ?_, fun a h => (hra.2.2 a h).imp id .inl, hra.2.1.2⟩
+  refine ⟨hsv, hra.1, hra.2.1.1, hso.mono fun a h => ?_, fun a h => (hra.2.2 a h).imp id .inl, hra.last⟩
   rcases h with h | h | h | h
   · obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := h
     simp only [ret, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -212,7 +212,7 @@ theorem rt_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
     have hk0 : Kept m0.dmem st'.data.dmem := e3.2
     have hPc : RtPre rt Sr σ st'.data := by
       refine ⟨⟨by rw [e1]; omega, by rw [e1]; omega, fun i hi => ?_⟩, hra'.1, hra'.2.1.1,
-        fun a ha ho => heap_not_stack hrt (hra'.2.2 a ho) (hsr a ha), hra'.2.1.2,
+        fun a ha ho => heap_not_stack hrt (hra'.2.2 a ho) (hsr a ha), hra'.got,
         fun l hl i hi ha => hrt.2.2.2.2.2 l hl i hi (hsr _ ha)⟩
       have := hk0 _ (hrt.1.2.2 (S - Sr + i) (by omega))
       have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - Sr + i) =

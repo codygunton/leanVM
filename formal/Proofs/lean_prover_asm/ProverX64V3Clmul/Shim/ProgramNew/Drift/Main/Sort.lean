@@ -156,7 +156,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
       (by decide +kernel) h)) (fun h => (h : False).elim),
     hdf2, h20, ⟨ys, hperm, by rw [← hrdi]; exact hys⟩,
     (hh.trans (hole_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide))).trans hh2, σ,
-    ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+    ⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun a h => ?_⟩, ?_⟩
   · -- the footprint
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))

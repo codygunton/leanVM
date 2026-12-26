@@ -174,7 +174,7 @@ theorem StateB.regrow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
     rw [hlive]
     exact List.mem_cons_self
   obtain ⟨hmapN, hnwN, -⟩ := hla.2.2 _ hnewL
-  refine ⟨⟨⟨hpost.2.1, ⟨hla, hpost.got⟩, hown⟩, hk0.trans hk,
+  refine ⟨⟨⟨hpost.2.1, ⟨hla, hrt.call hpost⟩, hown⟩, hk0.trans hk,
     ⟨List.Pairwise.cons (fun x hx => ?_) hpL0, fun x hx => ?_⟩, fun q hq => ?_⟩, hblk⟩
   · have hd' := hla.2.1
     unfold LiveDisjoint at hd'

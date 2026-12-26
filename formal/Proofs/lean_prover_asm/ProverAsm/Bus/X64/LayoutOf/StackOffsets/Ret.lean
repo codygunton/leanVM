@@ -107,7 +107,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
   have hpost : ∀ {σ : RtState}, RtAt rt σ0 m0 σ st.data →
       RtPost rt S σ0 σ (InRange (reg m0 .rdi) 32) m0 st'.data := fun hrt =>
     ⟨e3, (hrtx hrt).1, (hrtx hrt).2.1.1, hso0, fun a h => ((hrtx hrt).2.2 a h).imp id .inl,
-      (hrtx hrt).2.1.2⟩
+      (hrtx hrt).last⟩
   have hcap : sizes.length < 2 ^ 63 := by omega
   refine .done _ (.inl ⟨e1, e2, ?_⟩)
   rcases hcase with ⟨hn0, h32, h37, hrt⟩ | ⟨hn, σ, hrt, hlive, hnb, h32z, h32a, hoffs, h37⟩

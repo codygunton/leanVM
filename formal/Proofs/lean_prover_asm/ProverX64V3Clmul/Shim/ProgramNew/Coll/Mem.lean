@@ -218,7 +218,7 @@ theorem RtIn.write (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : L
   · rcases hR _ ha with hst | hin
     · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hst
     · obtain ⟨-, b, hb, hin⟩ := hheap _ hin
-      exact hrt.2.1.2.2.1 b (hlive b hb) l hl i hi hin
+      exact hrt.2.1.2.1.2.1 b (hlive b hb) l hl i hi hin
   · have hsafe := (tables_safe hpre hi).1
     rcases hR _ ha with hst | hin
     · exact hsafe.2.2 hst

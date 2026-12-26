@@ -110,7 +110,7 @@ theorem callee_rtPre (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 �
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   refine ⟨⟨by rw [hd, h176]; omega, by rw [hd, h176]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2,
+    fun a ha ho => ?_, hrt.got,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
   · have := hk _ ((pre_rt hpre).1.2.2 (S - 176 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 176 - Sr + i) =
@@ -218,7 +218,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       have e25 : gC [(27, c24S)] [(.rax, 25)] [] (c5.envAt k g st.data) st2.data 25 = reg st2.data .rax :=
         rfl
       refine ⟨hdf2, by rw [e24]; exact h24, Nat.pos_of_ne_zero hc0, hlt, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk0 h)

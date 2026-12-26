@@ -145,7 +145,7 @@ theorem entry_at (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) :
 /-- The runtime at the entry. -/
 theorem rt_entry (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) : RtAt rt σ0 m0 σ0 m0 := by
   obtain ⟨hrt, -⟩ := pre_parts hpre
-  exact ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun _ h => .inl h⟩
+  exact ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun _ h => .inl h⟩
 
 /-- **From the entry**: no pairs, the empty `Vec` returned; else after `malloc(24 n)`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48 ≤ S)
@@ -201,7 +201,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
         Nat.mod_eq_of_lt (by omega)]
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_frame hpre hS hA hstd hm wwCall (by decide) hrt
-    have hPc := rtpre_callee (fpre hpre) hSr (by decide) hrsp hk1 hrt1.1 hrt1.2.1.2
+    have hPc := rtpre_callee (fpre hpre) hSr (by decide) hrsp hk1 hrt1.1 hrt1.got
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl
       (σ := σCall) (res := [(.rax, 25)]) (resM := []) (p := 5) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -244,7 +244,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
         hnS
       have e25 : gC σCall [(.rax, 25)] [] (entry.envAt k (g0 m0) m0) st2.data 25 = reg st2.data .rax := rfl
       refine ⟨hdf2, e20, by rw [e22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], hn, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk1 h)

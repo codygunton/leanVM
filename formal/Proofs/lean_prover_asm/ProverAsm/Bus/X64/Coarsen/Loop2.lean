@@ -422,7 +422,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have hold : ∀ {x : BitVec 64}, InRange (g 25) (16 * (g 27).toNat) x → σ0.own x ∨ Unm m0 x :=
         fun {x} hx => by obtain ⟨i, hi, rfl⟩ := hblk hx; exact (hnb.2.2 i hi).1
       refine ⟨hdf2, j, hj, ⟨hpos.1, hg20⟩,
-        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
+        ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hrt.call hpost⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
           ?_, ?_, ?_⟩, ?_, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h' | h' | h' | h'
         · exact hrt.2.2 a h'

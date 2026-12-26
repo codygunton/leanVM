@@ -122,7 +122,7 @@ theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
     · obtain ⟨h1, h2⟩ := hslot _ ha
       obtain ⟨t, ht, he⟩ := addr_of_range (b := g 32) (a := gotAddr l + BitVec.ofNat 64 i)
         (n := 8 * sizes.length) (by omega) (by omega)
-      refine hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+      refine hrt.got.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
       rw [he]
       exact ProverAsm.Commit.X64.inRange_add _ ht
     · refine UsizesAt.of_eq hord fun i hi => hkeep _ fun h => ?_

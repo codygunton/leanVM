@@ -148,7 +148,7 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
     rcases hR _ ha with hf | hn
     · exact (got_mine hpre hl hi).2.2 (hfs hf)
     · obtain ⟨b, hb, j, hj, he, -⟩ := hnbl hn
-      refine hrt.2.1.2.2.1 b hb l hl i hi ?_
+      refine hrt.2.1.2.1.2.1 b hb l hl i hi ?_
       rw [he]
       have hnw := (hrt.2.1.1.2.2 b hb).2.1
       unfold NoWrap at hnw

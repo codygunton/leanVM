@@ -48,9 +48,10 @@ theorem onceR_segIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
 /-- `LeafHasher::hash`'s confined contract under `SegStepIn` within sets holding `absorb`'s accesses after the
 claim. -/
 theorem leafR_segIn (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
-    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) {Sl : Nat} (h : LeafHash.LeafHashSpecIn Sl) :
+    (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) {Sl : Nat} (hb : rt.budget ≤ Sl)
+    (h : LeafHash.LeafHashSpecIn Sl) :
     LeafR S m0 st np first xs (SegStepIn Host.exe rt Rd Wr) Sl :=
-  fun m ⟨hm, h1, h2⟩ => (h rt m hm).of_imp fun _ _ h' =>
+  fun m ⟨hm, h1, h2⟩ => (h rt hb m hm).of_imp fun _ _ h' =>
     .inl (step0In_mono (fun q hq => hRd q (h1 q hq)) (fun q hq => hWr q (h2 q hq)) h')
 
 /-- **To the claim's swap, confined**: `to_xchg`, each step within `Rd` and `Wr`, which hold `absorb`'s
@@ -86,6 +87,7 @@ theorem cS_intoIn (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
     (hWr : ∀ q, claimedWr S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     {Sl Sh Sm Sc : Nat} (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + fsz ≤ S)
+    (hbl : rt.budget ≤ Sl) (hbh : rt.budget ≤ Sh) (hbm : rt.budget ≤ Sm)
     (hhm : HashManySpecIn Sh) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
@@ -96,8 +98,8 @@ theorem cS_intoIn (hRd : ∀ q, claimedRd S m0 st np first xs q → Rd q)
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
         (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
-  cS_intoR (liftC_segIn hRd hWr) hp h hC hS (leafR_segIn hRd hWr hleaf) hSl (hhm.toAbsorbR hRd hWr) hSh
-    (memcpyR_segIn hRd hWr) hSm hSc hA
+  cS_intoR (liftC_segIn hRd hWr) hp h hC hS (leafR_segIn hRd hWr hbl hleaf) hSl (hhm.toAbsorbR hRd hWr hbh) hSh
+    (memcpyR_segIn hRd hWr hbm) hSm hSc hA
 
 /-- **The return, confined**: `absorb_exit_w`, each step within `Rd` and `Wr`, which hold `absorb`'s
 accesses. -/

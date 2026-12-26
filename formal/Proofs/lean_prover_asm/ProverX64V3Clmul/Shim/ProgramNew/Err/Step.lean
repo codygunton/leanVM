@@ -86,7 +86,7 @@ theorem from_errD (hF : FreeSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} (hr : r.
     have hrsp0 : rspOf d' = rspOf r.m0 - BitVec.ofNat 64 0 := by rw [hrsp']; simp
     have hsc : ∀ a, scratch d' Sc a → scratchRet r.m0 S a := fun a h =>
       (scratch_sub' hpre (by omega) hrsp0 h).1
-    obtain ⟨hinv, hla, hgs, hown, -, -, -, -, -, how, -, -⟩ := id hE'
+    obtain ⟨hinv, hla, ⟨hgs, -⟩, hown, -, -, -, -, -, how, -, -⟩ := id hE'
     have hxl : x ∈ σ.live := (how.2 x (List.mem_singleton_self x)).2.1
     have hxm := hla.2.2 x hxl
     have hrt := rtPre_of hpre (Sc := Sc) (by omega) hinv hla hgs hown hk0 hrsp0
@@ -121,7 +121,7 @@ theorem err_step (hD : CompiledDropSpec rt Sc) (hF : FreeSpec rt Sc) (hS : Sc + 
     (scratch_sub' hpre hS hrsp h).1
   obtain ⟨hdf1, σ, hE⟩ := RtIn.toE hpre (RtIn.leaf hpre hS0 hA rfl hrin hm (by decide) wrErr)
   have hE0 := hE
-  obtain ⟨hinv, hla, hgs, hown, -, -, -, hcbl, -, -, -, -⟩ := hE0
+  obtain ⟨hinv, hla, ⟨hgs, -⟩, hown, -, -, -, hcbl, -, -, -, -⟩ := hE0
   have hlive : ∀ b ∈ r.cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   have hPc : CompiledDropPre rt Sc σ r.cbs r.prog r.hints r.cbl st1.data :=
     dropPre_of hpre hS (rtPre_of hpre hS hinv hla hgs hown hk0 hrsp) hdf1 hrsp
@@ -170,7 +170,7 @@ theorem from_errF (hD : CompiledDropSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} 
   have hsc : ∀ a, scratch d' Sc a → scratchRet r.m0 S a := fun a h =>
     (scratch_sub' hpre (by omega) hrsp0 h).1
   have hE0 := hE'
-  obtain ⟨hinv, hla, hgs, hown, -, -, -, hcbl, -, -, -, -⟩ := hE0
+  obtain ⟨hinv, hla, ⟨hgs, -⟩, hown, -, -, -, hcbl, -, -, -, -⟩ := hE0
   have hlive : ∀ b ∈ r.cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   have hPc : CompiledDropPre rt Sc σ r.cbs r.prog r.hints r.cbl d' :=
     dropPre_of hpre (o := 0) (by omega) (rtPre_of hpre (by omega) hinv hla hgs hown hk0 hrsp0)
@@ -214,7 +214,7 @@ theorem err87_step (hD : CompiledDropSpec rt Sc) (hF : FreeSpec rt Sc) (hS : Sc 
   let x : HeapBlock := (g 31, 128 * r.prog.length)
   obtain ⟨hdf1, σ, hE⟩ := RtIn.toE hpre (RtIn.leaf hpre hS0 hA rfl hrin hm (by decide) wr87)
   have hE0 := hE
-  obtain ⟨hinv, hla, hgs, hown, -, -, -, hcbl, -, how, -, -⟩ := hE0
+  obtain ⟨hinv, hla, ⟨hgs, -⟩, hown, -, -, -, hcbl, -, how, -, -⟩ := hE0
   have hxl : x ∈ σ.live := (how.2 x (List.mem_singleton_self x)).2.1
   have hxm := hla.2.2 x hxl
   have hrdi : reg st1.data .rdi = g 31 := hm.regs .rdi _ rdi87

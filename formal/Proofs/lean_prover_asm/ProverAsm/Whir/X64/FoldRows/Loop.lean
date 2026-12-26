@@ -248,7 +248,7 @@ theorem post_of (hpre : FoldRowsPre rt S σ0 rows w r m0) {m' : MachineData} {p 
   have hout : (outOf rows w r).take (capOf rows.length w) = outOf rows w r := by
     rw [List.take_of_length_le (by rw [hlen])]
   rw [hout] at hes
-  refine ⟨σ, p, capOf rows.length w, ⟨hsv, hrt.1, hrt.2.1.1, hso, fun a h => ?_, hrt.2.1.2⟩,
+  refine ⟨σ, p, capOf rows.length w, ⟨hsv, hrt.1, hrt.2.1.1, hso, fun a h => ?_, hrt.last⟩,
     fun a h => hrt.2.2 a h, hkl, hdf,
     ⟨⟨capOf rows.length w, hc, hpw, by rw [hlen]; exact hl, by rw [hlen], by unfold lmax at hlt; omega,
       h0, h8⟩, hes⟩, hc, fun hc0 => ?_⟩

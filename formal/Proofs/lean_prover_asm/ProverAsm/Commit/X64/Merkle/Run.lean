@@ -1,10 +1,10 @@
 module
 
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.Hole
-import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # The runtime across `MerkleBuilder::new`
@@ -46,6 +46,7 @@ structure RtF (σ : RtState) (d : DataMem) : Prop where
   own : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p
   blks : ∀ b ∈ σ.live, b ∉ σ0.live → Blk σ0 m0 σ b.1 b.2
   hole : ∀ p, InHole p → Unm m0 p → (d.get? p).isNone
+  threads : SameThreads σ0 σ
 
 variable {rt σ0 m0}
 
@@ -55,7 +56,8 @@ theorem RtF.mapped {σ : RtState} {d : DataMem} (h : RtF rt σ0 m0 σ d) :
   fun b hb => (h.apart.2.2 b hb).1
 
 theorem rtF_entry {S : Nat} (h : RtPre rt S σ0 m0) : RtF rt σ0 m0 σ0 m0.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, fun _ h => h, fun _ h => .inl h, fun _ hb hn => absurd hb hn, fun _ _ h => h⟩
+  ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, fun _ h => h, fun _ h => .inl h, fun _ hb hn => absurd hb hn, fun _ _ h => h,
+    rfl, rfl⟩
 
 /-- **A write outside the runtime's memory and its GOT slots** keeps `RtF`. -/
 theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk : Kept d d')
@@ -68,7 +70,7 @@ theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk :
     fun p hp hu => by
       have h0 := h.hole p hp hu
       rw [hs p fun hW => by have := hm p hW; rw [Option.isNone_iff_eq_none.mp h0] at this; cases this]
-      exact h0⟩
+      exact h0, h.threads⟩
 
 omit [Kraken.Labels] in
 theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n)
@@ -83,7 +85,8 @@ theorem rtF_post {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {d1 d2 : 
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2) : RtF rt σ0 m0 σ' d2.dmem := by
   refine ⟨hp.2.1, hp.2.2.1, hp.got, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_,
     fun b hb hb0 => if hbs : b ∈ σ.live then (h.blks b hbs hb0).keep hkeep else hnew b hb hbs,
-    fun p hp' hu => hh p hp' (h.hole p hp' hu)⟩
+    fun p hp' hu => hh p hp' (h.hole p hp' hu),
+    hp.threads.1.trans h.threads.1, hp.threads.2.trans h.threads.2⟩
   rcases hp.2.2.2.2.1 p hp' with h1 | h1 | h1
   · exact h.own p h1
   · refine .inr ?_

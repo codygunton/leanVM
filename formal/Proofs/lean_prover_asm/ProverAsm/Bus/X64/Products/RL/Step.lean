@@ -1618,7 +1618,7 @@ theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
         · rw [off, hin i hi] at h
           exact hrt.2.1.1.1 b hb _ (by omega) h
         · rw [inRange_iff (by omega)] at h
-          exact hrt.2.1.2.2.1 b hb l hl i hi ((inRange_iff hbnw).mpr (by omega))
+          exact hrt.2.1.2.1.2.1 b hb l hl i hi ((inRange_iff hbnw).mpr (by omega))
     · dsimp only
       unfold Apart at hap ⊢; omega
   refine ⟨CoarsenPre rt Sr σ ones, CoarsenPost rt Sr σ ones, fun m h => hco σ ones m h, ?_, fun st2 hq => ?_⟩

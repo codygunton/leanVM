@@ -51,7 +51,7 @@ def FillRun (rt : Runtime) (S N cut : Nat) (Q : (Nat → BitVec 64) → Prop) (m
     Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka ∧
     Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq ∧ Sink.Tail m m1 ∧
     AbsorbPreW rt S lanes σA st0 np up ups fp done0 first xs m1 ∧ Absorb.fsz ≤ S ∧ Complete.PreC C ∧
-    HashManySpecIn C.S0 ∧
+    (rt.budget ≤ C.S0 ∧ HashManySpecIn C.S0) ∧
     (∀ s2 : MachineState, s2.pc = retOf C.m0 → rspOf s2.data = rspOf C.m0 + 8#64 →
       Absorb.BackW ka m1 σA S (Absorb.Xa m1 st0 np up ups fp) C.m0 s2) ∧
     At2 kq C.m0 Complete.fsz Out Hc Complete.cXa (fun _ d => d.df = false) g st ∧ FillG N cut g ∧ Q g ∧

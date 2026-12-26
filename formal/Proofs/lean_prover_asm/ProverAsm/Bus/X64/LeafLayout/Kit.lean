@@ -322,7 +322,7 @@ theorem callee_rtPre (hrt : RtPre rt S σ0 m0) (hSr : Sr + 80 ≤ S) {σ : RtSta
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have h80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hra.1, hra.2.1.1,
-    fun a ha ho => ?_, hra.2.1.2, fun l hl i hi h => hrt.2.2.2.2.2 l hl i hi (callee_stack hrt hSr hd h).1⟩
+    fun a ha ho => ?_, hra.got, fun l hl i hi h => hrt.2.2.2.2.2 l hl i hi (callee_stack hrt hSr hd h).1⟩
   · have := hk _ (hrt.1.2.2 (S - 80 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by

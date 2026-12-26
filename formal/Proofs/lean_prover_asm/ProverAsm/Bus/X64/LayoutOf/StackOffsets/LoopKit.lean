@@ -112,7 +112,7 @@ theorem BufAt.leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
       exact (hbuf.2.2.1.2.2 (o + i) (by omega)).2
   · rcases inLim_fs hpre hS hA hrs0 hb hl ha with ⟨h1, h2⟩ | ⟨j, hj, he⟩
     · exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS h1 h2)
-    · refine hbuf.1.2.1.2.2.1 _ (by rw [hbuf.2.1]; exact List.mem_cons_self ..) l hl' i hi ?_
+    · refine hbuf.1.got.2.1 _ (by rw [hbuf.2.1]; exact List.mem_cons_self ..) l hl' i hi ?_
       rw [he, hbo, addr_add]
       exact ProverAsm.Commit.X64.inRange_add _ (by omega)
 
