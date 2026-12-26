@@ -159,9 +159,8 @@ theorem LHdrs.countsLow (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
 theorem LHdrs.countsLen (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
     (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) :
     c.plan.prog.size ≤ pcs := by
-  obtain ⟨k, hk, hle⟩ := L.fx.pre.countsLen
-  have hk0 : WordAt r.d (c.ra + 40#64) 8 k := hk
-  have hk' : WordAt st.data.dmem (c.ra + 40#64) 8 k := hk0.of_agree fun i hi ↦ by
+  have hk0 : WordAt r.d (c.ra + 40#64) 8 c.plan.prog.size := L.fx.pre.countsLen
+  have hk' : WordAt st.data.dmem (c.ra + 40#64) 8 c.plan.prog.size := hk0.of_agree fun i hi ↦ by
     have hin : InRange c.ra 288 (c.ra + 40#64 + BitVec.ofNat 64 i) :=
       ProverX64V3Clmul.Hints.inRange_off (o := 40) (by omega)
     refine L.facts.go.safe _ (L.fx.sofar.obj_safe L.layout (ra_obj c) hin) fun ht ↦ ?_
@@ -171,7 +170,7 @@ theorem LHdrs.countsLen (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
       (L.layout.objs_noWrap _ (ra_obj c)) (tab_obj ht) hin
   have h2 : WordAt st.data.dmem (c.ra + 24#64 + 16#64) 8 pcs := hH.run.counts.2.2.1
   rw [show c.ra + 24#64 + 16#64 = c.ra + 40#64 from add2 rfl] at h2
-  rwa [← h2.2.symm.trans hk'.2] at hle
+  exact Nat.le_of_eq (hk'.2.symm.trans h2.2)
 
 /-! ## The precondition -/
 
