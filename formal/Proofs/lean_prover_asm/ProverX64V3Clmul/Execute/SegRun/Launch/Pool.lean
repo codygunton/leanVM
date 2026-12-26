@@ -91,7 +91,7 @@ variable [Host] {c : Ctx}
 
 /-- **Part (c), the pool's path**: from `Launch` (2006) with two threads or more, the machine stops
 or reaches `Ran` (2131), the outputs' blocks added to the call's own; with what the merge needs
-(`RanKept`). -/
+(`RanKept`), and the pool set up. -/
 theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
     {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState}
@@ -135,7 +135,7 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
     (hFoot : ∀ q, Kr q ∨ InRegions (SegWalk.Kit.workerKit Kr KE).ro q → ¬ PubSet segK dc st.data q)
     (hitRa : ¬ InRange c.ra runBytes dc.X.it) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st' ∧
+      ∃ own' σ' tb', RanKept c s t yp p n es' bl own' σ' tb' st' ∧ ¬ PoolUninit st'.data.dmem ∧
         ∀ ob', WordAt st'.data.dmem (c.R + 536#64) 8 ob'.toNat →
           RanCounts c ob' (segmentCount n c.threads) st'.data.dmem) st := by
   obtain ⟨hbase, hstk⟩ := hFr
@@ -467,7 +467,8 @@ theorem launch_pool (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Predic
       · exact ⟨(hliveC b).2 (.inr (.inl (hL.ownLive b hb).1)), (hL.ownLive b hb).2⟩
       · have hbl := (List.mem_filter.mp hb).1
         exact ⟨hbl, (hla'.2.2 b hbl).2.2.2.2.1⟩
-  exact ⟨_, _, _, hRK, ranCounts_of (hK.agree hLy hso E hPo) hkn
+  exact ⟨_, _, _, hRK, fun hun ↦ absurd (hun.2.symm.trans (hE.pool hT2).1.2.1.2) (by decide),
+    ranCounts_of (hK.agree hLy hso E hPo) hkn
     (fw (o := 536) (by decide) (by decide) hK.keep.outVec.2) hlen4⟩
 
 #guard_axioms launch_pool
