@@ -134,18 +134,18 @@ variable [Kraken.Labels]
 structure DRows (S Sd : Nat) (tb : Tbl) (A : AGhost) (m0 : MachineData) (σd : RtState) (X : BCtx)
     (L : AppendLayout) (d : DataMem) : Prop where
   apart : RowsApart tb.kind L.chunkPtr (L.pos L.n) A.cell
-  rows : ∀ q, L.Rows tb.kind q → ¬ JKeep (tb.idx + 1) A X q ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q) ∧
+  rows : ∀ q, L.Rows tb.kind q → ¬ JKeep (tb.idx + 1) A X q ∧ (2 ≤ A.T → ¬ A.PoolX m0.dmem q) ∧
     ¬ low A.F S q ∧ ¬ InRange A.it 1 q ∧ AppMay S A m0 q
   lines : 2 ≤ A.T → ∀ lines, TlsScratch σd A.T A.tbs A.off lines d → ∀ i < A.T,
     (∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → ¬ L.J tb.kind q ∧
-      ¬ JKeep (tb.idx + 1) A X q ∧ ¬ X.Freed q ∧ ¬ low A.F S q ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧
+      ¬ JKeep (tb.idx + 1) A X q ∧ ¬ X.Freed q ∧ ¬ low A.F S q ∧ ¬ A.PoolX m0.dmem q ∧
       ¬ InRange A.it 1 q ∧ AppMay S A m0 q) ∧
     (∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → A.FreshN (tb.idx + 1) m0 q) ∧
     (∀ t, tb.idx < t.idx → lineBlock (lines i) ∉ (A.g t).B) ∧
     (lineBlock (lines i) ∈ A.σ0.live → ¬ A.KeepBlk (lineBlock (lines i))) ∧
     (∀ q, InScratch (scratchCell (A.tbs i) A.off) (lines i) q → ∀ t, tb.idx < t.idx → ¬ (A.g t).K q)
   lineSrc : 2 ≤ A.T → ∀ q, σd.own q ∨ (d.get? q).isNone → LineOff S (tb.idx + 1) A m0 q
-  got : ∀ q, X.R q ∨ L.J tb.kind q ∨ low A.F S q ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T m0.dmem q) ∨ Statics q →
+  got : ∀ q, X.R q ∨ L.J tb.kind q ∨ low A.F S q ∨ (2 ≤ A.T ∧ A.PoolX m0.dmem q) ∨ Statics q →
     GotApart q 1
   jOwn : ∀ q, L.J tb.kind q → ¬ σd.own q
   jStack : ∀ q, wakeSt A.F (Sd + drainFrame) q → ¬ L.J tb.kind q
@@ -221,13 +221,6 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
   have hitK : ∀ q, InRange A.it 1 q → A.Krd tb q := fun q h ↦ (hpre.pub tb).pubK q (.inr (.inl h))
   have hstK : ∀ q, Statics q → A.Krd tb q := fun q h ↦ (hpre.pub tb).pubK q (.inl h)
   have hlowL : ∀ q, low A.F S q → ¬ InLive σ q := fun q h ↦ (ha.rs.lowOk q h).2.2
-  -- The pool's memory: live at the entry, in none of the table's blocks.
-  have hpL : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q →
-      InLive σL q ∧ ∀ b ∈ A.Bd tb, ¬ InRange b.1 b.2 q := fun h2 q hp ↦ by
-    obtain ⟨b0, hb0, hin0, hn⟩ := hpre.pool_live h2 hl hp
-    refine ⟨⟨b0, hb0, hin0⟩, fun b hb ↦ ?_⟩
-    obtain ⟨t, htt, hbt⟩ := A.of_mem_Bd hb
-    exact notB_of_pool laL hb0 hin0 hn hb (hl.bLive t htt b hbt)
   -- A byte table `tb` keeps: not `σL`'s, data memory at the entry.
   have hKdL : ∀ q, A.Kd tb q → ¬ σL.own q ∧ (dS.get? q).isSome := fun q ⟨t, htt, hK⟩ ↦
     ⟨hl.own t htt q hK, hl.kept q (hy.keepMapped q ⟨t, htt, hK⟩)⟩
@@ -288,19 +281,14 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
   have hzOff : ∀ q, InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q →
       ¬ InLive σL q ∧ ¬ σL.own q ∧ (dS.get? q).isSome := fun q h ↦
     ⟨hl.zLive tb le_rfl q (hz q h), hKdL q (hy.zKeep q ⟨tb, le_rfl, hz q h⟩)⟩
-  -- No chunk holds a byte of the pool's memory: it is live at the entry in a block none of the
-  -- table's, mapped, not `σL`'s.
+  -- No chunk holds a byte that the pool's threads may write.
   have hchP : 2 ≤ A.T → ∀ c < C, ∀ q, InRange (cp c) (tb.kind.size * 16384) q →
-      ¬ PoolMem A.p A.wp A.T m0.dmem q := fun h2 c hc q hin hp ↦ by
-    obtain ⟨hL, hnB⟩ := hpL h2 q hp
-    rcases hchSrc c hc q hin with h | h | h | ⟨b, hb, h⟩
-    · rcases hchWr c hc q hin h with h' | ⟨b, hb, h'⟩ | ⟨c', hc', h'⟩
-      · exact (hzOff q h').1 hL
-      · exact hnB b (ht.bBuf b hb) h'
-      · exact hnB _ (ht.bChunks c' hc') h'
-    · exact hL.not_own laL h
-    · exact isSome_not_isNone (hl.kept q ((hpre.pool h2).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hp)) h
-    · exact hnB b (ht.bBuf b hb) h
+      ¬ A.PoolX m0.dmem q := fun h2 c hc q hin hp ↦ by
+    rcases hchSrc c hc q hin with h | h | h | h
+    · exact hpre.x_wr h2 hp tb (hchWr c hc q hin h)
+    · exact hpre.x_fresh h2 hp _ (hl.ownSub q h)
+    · exact isSome_not_isNone (hl.kept q (hpre.x_ok h2 hp).1) h
+    · exact hpre.x_wr h2 hp tb (.inr (.inl h))
   have hhdr : ∀ {o n : Nat} {q : BitVec 64}, o + n ≤ 32 → InRange (A.sf + BitVec.ofNat 64 (tb.H + o)) n q →
       InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q := fun hon h ↦ by
     rw [← add_ofNat_add_ofNat] at h
@@ -391,7 +379,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
   have hchK : ∀ c < C, ∀ q, InRange (cp c) (tb.kind.size * 16384) q → ¬ JKeep (tb.idx + 1) A X q := by
     intro c hc q hin hk
     have hLq : InLive σ q := ⟨_, hchunk c hc, hin⟩
-    rcases hk with hR | ⟨t, htt, hFP⟩ | hu | h | h | ⟨h2, h⟩ | h
+    rcases hk with hR | ⟨t, htt, hFP⟩ | hu | h | h | h
     · rcases hR with h | h | h | h | h
       · exact hlowL q (hbS q h) hLq
       · rw [BCtx.r1, hXsf, hXH] at h
@@ -414,7 +402,6 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       exact hlowL _ (hF.slot_low (by omega)) hLq
     · obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
       exact hlowL _ (hF.slot_low (by omega)) hLq
-    · exact hchP h2 c hc q hin ⟨h2, .inr (.inl h)⟩
     · exact hKrdL q (hstK q h) hLq
   -- A chunk's byte the run may write.
   have hchMay : ∀ c < C, ∀ q, InRange (cp c) (tb.kind.size * 16384) q → AppMay S A m0 q := by
@@ -484,12 +471,12 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       have hm' : (dS.get? q).isSome := mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq
       rcases hw with h | h | h | h | h | h | ⟨-, h⟩
       · exact a1 h
-      · exact ((hts0 j hj).2.2.2 q hq).1 h
+      · exact ((hts0 j hj).2.2.2.1 q hq).1 h
       · exact hnone hm' h
       · obtain ⟨t, htt, hK⟩ := hpre.hdr_kd tb h; exact a3 t htt hK
       · obtain ⟨t, htt, hK⟩ := hpre.hc0_kd tb h; exact a3 t htt hK
       · exact a5 h
-      · exact a4 ((poolMem_congr (hl.poolArr h2) q).mp h)
+      · exact a4 (poolR_of_woken (hl.woken h2) (hl.arr0 h2) h).toX
     have e : lines i = l0 i := TlsScratch.unique hts (TlsScratch.keep hts0 hm.kept hm.same hcell) hi
     -- A byte of the scratch: off `σL`, data memory at the entry, not one the table keeps.
     have hoff : ∀ q, InScratch (scratchCell (A.tbs i) A.off) (l0 i) q →
@@ -498,7 +485,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       have hlo := hlo0 i hi q hq
       refine ⟨?_, ?_, fun ⟨t, htt, hK⟩ ↦ hlo.2.2.1 t htt hK, hlo⟩
       · rcases hq with hq | hq
-        · exact ((hts0 i hi).2.2.2 q hq).1
+        · exact ((hts0 i hi).2.2.2.1 q hq).1
         · have hpos : 0 < (l0 i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
             simp only [lineBlock, InRange, h0, Nat.mul_zero] at hq
             exact absurd hq (Nat.not_lt_zero _)
@@ -529,7 +516,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
         · exact htkOff h
         · exact h3 (hsrc q h).2
         · exact hnch q h1 h2' (.inr h3) c hc h
-      · rcases hk with hR | ⟨t, htt, hFP⟩ | hu | h | h | ⟨hT, h⟩ | h
+      · rcases hk with hR | ⟨t, htt, hFP⟩ | hu | h | h | h
         · rcases hR with h | h | h | h | h
           · exact b1 (hbS q h)
           · rw [BCtx.r1, hXsf, hXH] at h
@@ -545,7 +532,6 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
           exact b1 (hF.slot_low (by omega))
         · obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h
           exact b1 (hF.slot_low (by omega))
-        · exact b4 ⟨hT, .inr (.inl h)⟩
         · exact h3 (hpre.kd_of_krd (hstK q h))
       · rcases hf with ⟨-, h⟩ | ⟨ht', h⟩
         · rw [hXdc, hXdp] at h
@@ -573,11 +559,11 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
     rcases hsr with h | h | h
     · exact ⟨fun hl' ↦ (hl.frame q (.inl hl')).1 h, fun hu ↦ (hl.frame q (.inr hu)).1 h,
         fun t htt hK ↦ hl.own t (by omega) q hK h,
-        fun hp ↦ (hKdL q (hpre.pool_kd h2 tb hp)).1 h,
+        fun hp ↦ hpre.x_fresh h2 hp _ (hl.ownSub q h),
         fun hi' ↦ (hKdL q (hpre.kd_of_krd (hitK q hi'))).1 h,
         gotApart_one fun l hl' j hj e ↦ (gsL.1 l hl').2.2 j hj (by rw [e]; exact h)⟩
     · refine ⟨fun hl' ↦ ?_, fun hu ↦ ?_, fun t htt hK ↦ hnone (hKdL q ⟨t, by omega, hK⟩).2 h,
-        fun hp ↦ hnone (hKdL q (hpre.pool_kd h2 tb hp)).2 h,
+        fun hp ↦ hnone (hl.kept q (hpre.x_ok h2 hp).1) h,
         fun hi' ↦ hnone (hKdL q (hpre.kd_of_krd (hitK q hi'))).2 h,
         gotApart_one fun l hl' j hj e ↦ hnone (by rw [← e]; exact (gsL.1 l hl').1.1 j hj) h⟩
       · have := low_nums hF hl'
@@ -587,7 +573,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
     · have hK := hpre.hc0_kd tb h
       exact ⟨hy.keepLow q hK, fun hu ↦ (hpre.k_off hK).1 (hpre.upper_232 hu),
         fun t htt hK' ↦ hpre.kBuf tb t q (by omega) hK' h,
-        fun hp ↦ by obtain ⟨b, hb, h'⟩ := h; exact (hpL h2 q hp).2 b (ht.bBuf b hb) h',
+        fun hp ↦ hpre.x_wr h2 hp tb (.inr (.inl h)),
         fun hi' ↦ by obtain ⟨t, htt, hZ⟩ := ht.zKr q (hitK q hi'); exact hl.zLive t htt q hZ (hbuf q h),
         InLive.gotApart gsL (hbuf q h)⟩
   · -- got
@@ -612,7 +598,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
       · exact hgot q (hpre.fpSrc tb q h)
       · exact InLive.gotApart gsσ ⟨_, hchunk c hc, h⟩
     · exact GotApart.byte hy.got hlw
-    · exact gotApart_one fun l hl' j hj e ↦ (hpre.pool h2).got l hl' j hj (by rw [e]; exact hp)
+    · exact (hpre.x_ok h2 hp).2.2.2.1
     · exact hgot q (hpre.fpPub tb q (.inl hst))
   · -- jOwn
     rcases hJL q hq with h | h

@@ -378,7 +378,8 @@ header; room for `end`'s chunks; the buffer live; the chunks below `j`, the new 
 buffer still live, apart from the buffer, with its bytes; the new chunks none of those blocks'.
 Against the start's runtime `σ0`, with `m0`'s unmapped bytes and the old buffer as fresh: every block
 live at the start but the buffer still live (`blk`); the runtime owning only bytes it owned, fresh ones
-(`ownR`), and a block live since made of such bytes (`growR`); memory changed only in the frame and the
+(`ownR`), and a block live since made of such bytes (`growR`), the threads the same (`thr`); memory
+changed only in the frame and the
 stack below it (`low`), the header, and fresh bytes (`same`); each chunk's bytes none of the buffer's
 nor another chunk's (`sep`); the entries of the table's `c0` chunks (capacity, pointer, length) the
 start's (`ents`). -/
@@ -405,6 +406,7 @@ structure AState (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → 
   ownR : ∀ q, σ.own q → X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q
   growR : ∀ b ∈ σ.live, b ∉ X.σ0.live → ∀ q, InRange b.1 b.2 q →
     X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (X.hc0.block 24) q
+  thr : SameThreads X.σ0 σ
   same : SameOutside X.d0 d (fun q ↦ low X.F S q ∨ hdr X.hb q ∨ X.σ0.own q ∨ (m0.dmem.get? q).isNone ∨
     InRegions (X.hc0.block 24) q)
   sep : ∀ c < j, ∀ q, InRange (cp c) X.cb q → ¬ InRegions (hc.block 24) q ∧
@@ -569,7 +571,7 @@ theorem AState.of_low {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR,
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR, hs.thr,
     fun q hq ↦ (hag q (.inl fun h ↦ hq (.inl h))).trans (hs.same q hq), hs.sep,
     fun c h1 h2 i hi ↦ (hnl _ (inLive_of_block hs.live (centry_inBlock (by omega) hi hcap))).trans
       (hs.ents c h1 h2 i hi)⟩
@@ -704,7 +706,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
     fun c hcj ↦ hsub _ (hs.chunks c hcj), fun q h1 h2 ↦ ?_, hs.new, fun b hb hn ↦ hsub _ (hs.blk b hb hn),
-    hfs.1, hfs.2, fun q hq ↦ ?_, hs.sep,
+    hfs.1, hfs.2, ⟨ha.1.2.2.2.2.2.2.1.trans hs.thr.1, ha.1.2.2.2.2.2.2.2.trans hs.thr.2⟩, fun q hq ↦ ?_, hs.sep,
     fun c h1 h2 i hi ↦ (hnl _ (inLive_of_block hs.live (centry_inBlock (by omega) hi hcap))).trans
       (hs.ents c h1 h2 i hi)⟩, hnew⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
@@ -957,7 +959,7 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
       fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
       fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
       fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
-      fun c h0 hcj q hq hl ↦ ?_, hs2.blk, hs2.ownR, hs2.growR,
+      fun c h0 hcj q hq hl ↦ ?_, hs2.blk, hs2.ownR, hs2.growR, hs2.thr,
       fun q hq ↦ (hag q (fun hin ↦ by
         rw [addr_of_sub (centry hc.ptr j) q] at hq
         exact hq (.inr (.inr (hs2.buf_w (hEin _ hin))))) (hnL q fun hh ↦ hq (.inr (.inl hh)))).trans
@@ -1285,7 +1287,7 @@ theorem RInit.astate {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 
     AState rt S m0 K X X.σ0 X.hc0 X.cp0 X.c0 X.c0 X.d0 :=
   ⟨h.rs, fun _ _ ↦ rfl, h.vec, h.len, hC, hx.c0le, h.cap63, h.live, fun _ _ ↦ rfl, h.ptrs,
     fun _ h1 h2 ↦ absurd h2 (by omega), h.chunks, fun _ h1 h2 ↦ ⟨h1, h2, rfl⟩,
-    fun _ h1 h2 ↦ absurd h2 (by omega), fun _ h _ ↦ h, fun _ h ↦ .inl h, fun _ h hn ↦ absurd h hn,
+    fun _ h1 h2 ↦ absurd h2 (by omega), fun _ h _ ↦ h, fun _ h ↦ .inl h, fun _ h hn ↦ absurd h hn, ⟨rfl, rfl⟩,
     fun _ _ ↦ rfl, h.sep0, fun _ _ _ _ _ ↦ rfl⟩
 
 /-- **The state with the header's length changed**, its word now `len'`. -/
@@ -1328,7 +1330,7 @@ theorem AState.setLen {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     fun b hb ↦ ⟨(hs.live b hb).1, fun i hi ↦ hk _ ((hs.live b hb).2.1 i hi), (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
-    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR,
+    hs.chunks, fun q h1 h2 ↦ ?_, hs.new, hs.blk, hs.ownR, hs.growR, hs.thr,
     fun q hq ↦ (hag q (hnL q fun hh ↦ hq (.inr (.inl hh)))).trans (hs.same q hq), hs.sep,
     fun c h1 h2 i hi ↦ (hag _ (hnL _ fun hh ↦ (hs.rs.hdrOk _ hh).2.2
       (inLive_of_block hs.live (centry_inBlock (by omega) hi hcap)))).trans (hs.ents c h1 h2 i hi)⟩
@@ -1651,7 +1653,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ hsv.2 q (hi.rs.kept q hq)⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
     fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_,
-    fun _ h1 h2 ↦ absurd h2 (by omega), hstay, fun q ho ↦ ?_, fun b hb hb0 q hq ↦ ?_, fun q hq ↦ ?_,
+    fun _ h1 h2 ↦ absurd h2 (by omega), hstay, fun q ho ↦ ?_, fun b hb hb0 q hq ↦ ?_, hgs.2, fun q hq ↦ ?_,
     fun c hc q hq ↦ ?_, fun c hc _ i hi' ↦ ?_⟩, hdf, hsv⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.lowOk q hq
     exact ⟨hsv.2 q h1, hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩

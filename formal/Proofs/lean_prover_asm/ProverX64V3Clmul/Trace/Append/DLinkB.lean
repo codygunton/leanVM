@@ -102,7 +102,7 @@ variable [Host]
 /-- **What table `tb`'s dispatch leaves at its end**, memory `d`, the runtime at `σd`, from the
 dispatch's entry `mE` and the memory `dS` it starts from (mapped where `mE` is; `dS` is `mE`'s but for
 `XOR`, which starts after the prologue): the link before the table at `dS`, the runtime's GOT slots
-there; the workers' array at `mE` as at the run's entry; what the dispatch leaves (`DState`, its TLS
+there; the workers' array at `mE` as in `dS`; what the dispatch leaves (`DState`, its TLS
 word `IN_TASK`'s address but for `XOR`); from the copy's end `dC`, memory kept and changed only in `W`
 (the frame and the stack below it, `IN_TASK`, the pool's memory, the runtime's and the unmapped; in the
 frame, the publication's words and the futex wake's stack), the runtime moved to `σd` (the same live
@@ -115,11 +115,12 @@ structure DFin (rt : Runtime) (S Sw : Nat) (A : AGhost) (m0 : MachineData) (tb :
   link : Link rt S tb.idx A m0 σL dS
   gsL : GotSlots σL dS
   mapped : ∀ q, (dS.get? q).isSome ↔ (mE.dmem.get? q).isSome
-  arrE : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → mE.dmem.get? q = m0.dmem.get? q
+  arrE : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → mE.dmem.get? q = dS.get? q
   ds : DState tb rt S mE σL dS A.F (A.Kd tb) (A.Zd tb) (A.Krd tb) (A.Bd tb) (A.g tb).Q (A.g tb).start tls A.sf
     (A.g tb).c0 (A.g tb).cp0 (A.g tb).hc0 σT hv dT σ hc cp dp dC d
   tls : tb ≠ .xor → tls = A.it
   hσ : σd.live = σ.live ∧ ∀ q, σd.own q → σ.own q ∨ (dC.get? q).isNone
+  thr : SameThreads σ σd
   rt : RtAt rt σd d
   kept : Kept dC d
   same : SameOutside dC d W
@@ -167,11 +168,11 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
   have hdm : ∀ {q : BitVec 64}, (dS.get? q).isNone → (m0.dmem.get? q).isNone := kept_isNone hl.kept
   -- The workers' array, at the copy's end as at the start.
   have hpa : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → dC.get? q = dS.get? q := fun h2 q hq ↦
-    have hp := hpre.pool_ds tb h2 hl h.ds ⟨h2, .inr (.inl hq)⟩
-    (hp.2.2.2.2.2.trans hp.2.2.1).trans ((h.arrE h2 q hq).trans (hl.poolArr h2 q hq).symm)
-  have hpm : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T dC q ↔ PoolMem A.p A.wp A.T m0.dmem q := fun h2 q ↦
-    poolMem_congr (fun q hq ↦ (hpa h2 q hq).trans (hl.poolArr h2 q hq)) q
-  have hm : DMove S A tb σL dS σd d := dmove_of_dstate h.ds h.mapped h.kept h.same h.w hpa h.hσ
+    have hp := hpre.pool_ds tb h2 hl h.ds (.inl ⟨h2, .inr (.inl hq)⟩)
+    (hp.2.2.2.2.2.trans hp.2.2.1).trans (h.arrE h2 q hq)
+  have hpm : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T dC q → A.PoolX m0.dmem q := fun h2 q hq ↦
+    (poolR_of_woken (hl.woken h2) (hl.arr0 h2) ((poolMem_congr (hpa h2) q).mp hq)).toX
+  have hm : DMove S A tb σL dS σd d := dmove_of_dstate h.ds h.mapped h.kept h.same h.w hpa h.hσ h.thr
   -- The old buffer is live at the start.
   have hbufL : ∀ q, InRegions old q → InLive σL q := fun q ⟨b, hb, hin⟩ ↦ by
     obtain ⟨t, ht, hbt⟩ := A.of_mem_Bd ((hpre.rtab tb).bBuf b hb)
@@ -227,7 +228,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · exact hh h4
     · exact hb h4
     · exact hpre.fpIt tb q hq h4
-    · exact hpre.fpPool h2' tb q hq ((poolMem_congr (hl.poolArr h2') q).mp h4)
+    · exact hpre.fpPool h2' tb q hq (poolR_of_woken (hl.woken h2') (hl.arr0 h2') h4).toX
   -- What the step writes and reads in the frame: the publication keeps the words it does not write.
   obtain ⟨mT, hmT, hfr⟩ := h.ds.tfr
   subst hmT
@@ -244,7 +245,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     rcases h.w q hw with h4 | h4 | ⟨h2', h4⟩ | h4 | h4
     · exact hnl h4
     · exact hpre.fpIt tb q hfp h4
-    · exact hpre.fpPool h2' tb q hfp ((hpm h2' q).mp h4)
+    · exact hpre.fpPool h2' tb q hfp (hpm h2' q h4)
     · exact h2 h4
     · exact isSome_not_isNone h1 h4
   -- The chunks' `Vec`s: the buffer's bytes, live, the old buffer's or fresh.
@@ -336,15 +337,14 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
   -- nor the pool's memory.
   have hF3 : ∀ q, InLive σd q → (InRegions old q ∨ σL.own q ∨ (dS.get? q).isNone) →
       ¬ upper A.F q ∧ ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧
-        (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q)) := fun q hlv hfr3 ↦ by
+        (2 ≤ A.T → ¬ A.PoolX m0.dmem q)) := fun q hlv hfr3 ↦ by
     refine ⟨fun hu ↦ ?_, fun t ht hq ↦ ?_, fun h2 hp ↦ ?_⟩
     rotate_left 2
-    · -- The pool's memory: live at the start, none of the old buffer's.
-      obtain ⟨hL, hno, -⟩ := hpre.pool_ds tb h2 hl h.ds hp
+    · -- What the pool's threads write is never handed out.
       rcases hfr3 with h3 | h3 | h3
-      · exact hno h3
-      · exact hL.not_own hlp.laL h3
-      · exact isSome_not_isNone ((h.mapped q).mpr (hL.mapped hlp.laL)) h3
+      · exact hpre.x_wr h2 hp tb (.inr (.inl h3))
+      · exact hpre.x_fresh h2 hp _ (hl.ownSub q h3)
+      · exact isSome_not_isNone (hpre.x_ok h2 hp).1 (hdm h3)
     · have hn := upper_nums hF224 hu
       have hmS : (dS.get? q).isSome := hl.kept q (hpre.pro.mapped (by have := hF.lo; omega) hn.2)
       have hfr := hl.frame q (.inr hu)
@@ -389,7 +389,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
   have hoffP : 2 ≤ A.T → ∀ q, InRange A.p poolBytes q ∨ InRange A.wp (workerBytes * A.T) q ∨ Statics q →
       ¬ σd.own q ∧ (d.get? q).isSome := fun h2 q hq ↦ by
     have hlv : PoolMem A.p A.wp A.T m0.dmem q → InLive σd q := fun hp ↦
-      (inLive_congr h.hσ.1).mpr (hpre.pool_ds tb h2 hl h.ds hp).2.2.2.1
+      (inLive_congr h.hσ.1).mpr (hpre.pool_ds tb h2 hl h.ds (.inl hp)).2.2.2.1
     rcases hq with hq | hq | hq
     · exact ⟨(hlv ⟨h2, .inl hq⟩).not_own h.rt.2.1, (hlv ⟨h2, .inl hq⟩).mapped h.rt.2.1⟩
     · exact ⟨(hlv ⟨h2, .inr (.inl hq)⟩).not_own h.rt.2.1, (hlv ⟨h2, .inr (.inl hq)⟩).mapped h.rt.2.1⟩
@@ -547,7 +547,8 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     unfold Parts.ent; rw [hpre.pp tb, hpre.P tb]
   have hlink : LinkNP rt S (tb.idx + 1) A m0 σd d :=
     hpre.linkNP_of_move tb hl hm
-      (fun h2 q hq ↦ ((h.arr h2 q hq).trans (hpa h2 q hq)).trans (hl.poolArr h2 q hq))
+      (fun h2 ↦ (hl.woken h2).trans (.of_kept fun q hq ↦ (h.arr h2 q hq).trans (hpa h2 q hq)))
+      (fun h2 q hq ↦ ((h.arr h2 q (arr_zero h2 hq)).trans (hpa h2 q (arr_zero h2 hq))).trans (hl.arr0 h2 q hq))
       (fun hk ↦ by
         have := hfw (by omega) (Tbl.fw_off_nk (hnk hk) (by simp)) (hfr.wpp (hnk hk))
         rwa [hpre.pp tb] at this)
@@ -562,7 +563,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
       ¬ JKeep (tb.idx + 1) A X q := by
     intro q hq hno hk
     have hns : ¬ InLive σd q := (hlow q hq).2.1
-    rcases hk with ((⟨o, ho, h1⟩ | h1 | h1 | h1 | h1) | ⟨t, -, h1⟩ | h1 | h1 | h1 | ⟨h2, h1⟩ | h1)
+    rcases hk with ((⟨o, ho, h1⟩ | h1 | h1 | h1 | h1) | ⟨t, -, h1⟩ | h1 | h1 | h1 | h1)
     · exact hno o (List.mem_append_left _ ho) h1
     · exact (hRows q (hXr1 q h1)).2.1 hq
     · exact (hRows q (hXlenA q h1)).2.1 hq
@@ -572,7 +573,6 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · have := low_nums hF hq; have := upper_nums hF224 h1; omega
     · exact hno 128 (by simp) h1
     · exact hno 152 (by simp) h1
-    · exact hpre.pool_not_low h2 ⟨h2, .inr (.inl h1)⟩ hq
     · exact hpre.krd_not_low tb ((hpre.pub tb).pubK q (.inl h1)) hq
   -- Two frame bytes at different offsets differ.
   have hslotNe : ∀ {o i o' i' : Nat}, o + i < 168 → o' + i' < 168 → o + i ≠ o' + i' →
@@ -628,7 +628,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
     · exact .inr (.inr (.inr (.inl (.inl ⟨tb, .inl (hXlenA q h1)⟩))))
     · exact (hFr q (hbuf q h1).2).appMay
   · -- What the join keeps: off the runtime, data memory.
-    rcases hq with ((⟨o, ho, h1⟩ | h1 | h1 | h1 | h1) | ⟨t, ht, h1⟩ | h1 | h1 | h1 | ⟨h2, h1⟩ | h1)
+    rcases hq with ((⟨o, ho, h1⟩ | h1 | h1 | h1 | h1) | ⟨t, ht, h1⟩ | h1 | h1 | h1 | h1)
     · have hlq : low A.F S q := by
         obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h1
         simp [bSlots] at ho
@@ -648,7 +648,6 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
         obtain ⟨j, hj, rfl⟩ := eq_off_of_inRange h1
         exact hF.slot_low (by omega)
       exact ⟨(hlow q hlq).1, (hlow q hlq).2.2⟩
-    · exact hoffP h2 q (.inr (.inl h1))
     · have hk := (hpre.pub tb).pubK q (.inl h1); exact ⟨(hKr q hk).1, (hKr q hk).2.2⟩
   · -- The frame and the stack below it: the call's stack.
     obtain ⟨-, -, hSF, hrsp0⟩ := hpre.pro.nums
@@ -666,17 +665,16 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
       obtain ⟨j', hj', e⟩ := eq_off_of_inRange hin
       have := hjb o ho
       exact hslotNe (by omega) (by omega) (by omega) e
-  · -- The `Pool`: none of what the join keeps.
-    obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := hpre.pool_off_keep tb h2 (X := X) rfl rfl rfl rfl
-      (fun q' hq' hp ↦ (hpre.pool_ds tb h2 hl h.ds hp).2.2.2.2.1 (hcpq q' hq')) hq
-    rcases hk with h1 | ⟨t, -, h1⟩ | h1 | h1 | h1 | ⟨-, h1⟩ | h1
+  · -- What the pool's threads may write: none of what the join keeps.
+    obtain ⟨a1, a2, a3, a4, a5, a6⟩ := hpre.pool_off_keep tb h2 (X := X) rfl rfl rfl rfl
+      (fun q' hq' ↦ (hF3 q' (hcpLive q' hq') (hbuf q' (hcpq q' hq')).2).2.2 h2) hq
+    rcases hk with h1 | ⟨t, -, h1⟩ | h1 | h1 | h1 | h1
     · exact a1 h1
     · exact a2 t h1
     · exact a3 h1
     · exact a4 h1
     · exact a5 h1
     · exact a6 h1
-    · exact a7 h1
 
 end AppendPre
 

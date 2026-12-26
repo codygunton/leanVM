@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Epilogue
 public import ProverX64V3Clmul.Trace.Append.XorDispatch
+public import ProverAsm.Runtime.ThereOf
 
 /-!
 # `RowSet::append`'s precondition and what links its tables (x86-64)
@@ -120,7 +121,8 @@ structure TG where
 /-- **The run's ghosts**: the runtime at the entry `σ0`; the frame `F` (RSP `F + 216` at the entry);
 the `RowSet` `sf`; the TLS block `tbk` (`IN_TASK` at `xorIt tbk`); `WORKER_ID`'s cell; `T` threads,
 this one `w0`; the pool at `p`, its workers at `wp`; the workers' blocks of thread-local storage
-`tbs`, `SCRATCH` at `@DTPOFF` `off`, their lines at the entry `lines0`; each table's ghosts `g`. -/
+`tbs`, `SCRATCH` at `@DTPOFF` `off`, their lines at the entry `lines0`; the regions `rs` that the call
+writes or gives back, the pool's bytes off them (`AppendPre.entry`); each table's ghosts `g`. -/
 structure AGhost where
   σ0 : RtState
   F : BitVec 64
@@ -134,6 +136,7 @@ structure AGhost where
   tbs : Nat → BitVec 64
   off : Nat
   lines0 : Nat → BitVec 64 × Nat
+  rs : List (BitVec 64 × Nat)
   g : Tbl → TG
 
 namespace AGhost
@@ -161,6 +164,21 @@ def Bd (tb : Tbl) : List (BitVec 64 × Nat) :=
 
 /-- With two threads or more, the pool's memory in memory `d`. -/
 def PoolQ (d : DataMem) (q : BitVec 64) : Prop := 2 ≤ A.T ∧ PoolMem A.p A.wp A.T d q
+
+/-- **The pool's memory in the entry's terms**, at any point of the call: its memory at the entry `d`,
+or a byte of the record of a worker that may start during the call. All of it is in live blocks of the
+pool's own. -/
+def PoolR (d : DataMem) (q : BitVec 64) : Prop :=
+  PoolMem A.p A.wp A.T d q ∨ ∃ i, 0 < i ∧ i < A.T ∧ InRange (A.σ0.thr i) threadBytes q
+
+/-- **What the pool's threads may write during the call**: the pool's memory at the entry `d`, and
+what a worker that starts late writes (`LateMem`). -/
+def PoolX [Kraken.Labels] (d : DataMem) (q : BitVec 64) : Prop :=
+  PoolMem A.p A.wp A.T d q ∨ LateMem A.σ0 A.T A.tbs q
+
+variable {A} in
+theorem PoolR.toX [Kraken.Labels] {d : DataMem} {q : BitVec 64} (h : A.PoolR d q) : A.PoolX d q :=
+  h.imp_right fun ⟨i, h0, hi, h⟩ ↦ .inl (.inl ⟨i, h0, hi, .inl h⟩)
 
 /-- **Table `tb`'s dispatch's ghosts**, its entry `m`. -/
 def dg [Kraken.Labels] (tb : Tbl) (m : MachineData) : DGhost where
@@ -241,15 +259,15 @@ section
 variable [Kraken.Labels]
 
 /-- **A byte no table's run writes but as its own**, the runtime at `σ`, memory `d`: data memory, not
-the runtime's; off the frame and the stack below it, `IN_TASK`, the pool's memory and the workers'
-lines. -/
+the runtime's; off the frame and the stack below it, `IN_TASK`, what the pool's threads write (`PoolX`) and
+the workers' lines. -/
 structure AOff (S : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) (q : BitVec 64) :
     Prop where
   own : ¬ σ.own q
   mapped : (d.get? q).isSome
   low : ¬ low A.F S q
   it : ¬ InRange A.it 1 q
-  pool : 2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q
+  pool : 2 ≤ A.T → ¬ A.PoolX m0.dmem q
   lines : 2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines d → ∀ i < A.T,
     ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
 
@@ -257,14 +275,14 @@ structure AOff (S : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : Dat
 below it and the saved registers' words, off the later tables' kept bytes, the pool's memory at the
 entry `m0`, `IN_TASK` and the runtime's GOT slots. -/
 def LineOff (S n : Nat) (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  ¬ low A.F S q ∧ ¬ upper A.F q ∧ (∀ t, n ≤ t.idx → ¬ (A.g t).K q) ∧ ¬ PoolMem A.p A.wp A.T m0.dmem q ∧
+  ¬ low A.F S q ∧ ¬ upper A.F q ∧ (∀ t, n ≤ t.idx → ¬ (A.g t).K q) ∧ ¬ A.PoolX m0.dmem q ∧
     ¬ InRange A.it 1 q ∧ GotApart q 1
 
 /-- **The bytes `RowSet::append` writes for its caller**, from its entry `m0`: each table's `RowSet`
-words, old chunks' buffer and old chunks (`TG.Wr`), with two threads or more the pool's memory and
-the workers' scratches at the entry. -/
+words, old chunks' buffer and old chunks (`TG.Wr`), with two threads or more the pool's memory, what a
+worker that starts late writes (`PoolX`) and the workers' scratches at the entry. -/
 def AppW (A : AGhost) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  (∃ tb, (A.g tb).Wr tb A.sf q) ∨ (2 ≤ A.T ∧ PoolMem A.p A.wp A.T m0.dmem q) ∨
+  (∃ tb, (A.g tb).Wr tb A.sf q) ∨ (2 ≤ A.T ∧ A.PoolX m0.dmem q) ∨
     (2 ≤ A.T ∧ ∃ i < A.T, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q)
 
 /-- What the run may have changed so far, from the entry `m0`: the runtime's memory and the
@@ -348,9 +366,11 @@ def Scratches (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : Da
 /-- **`RowSet::append`'s precondition** at its entry `m0`, with the ghosts `A`: what the prologue
 reads (`ProHyp`); each table's dispatch's hypotheses (`THyp`, `RTab`, `JobSrc`, `PubEntry`; `XTls`
 for `XOR`), each keeping its bytes and the later tables' (`AGhost.dg`); the tables' parts one array;
-the pool at `p` (`PoolPre`), its memory kept by every table's dispatch (not by its resize: it is in
-live blocks), apart from the vtables' slots, each byte
-of it in a block live at the entry that the run keeps live (`KeepBlk`) and that no table keeps live
+with two threads the pool ready and its bytes and its threads' apart from all that the call writes or
+gives back (`EntryOk` for the regions `rs`, which hold what the tables write, `TG.Wr`), `IN_TASK`'s block
+of thread-local storage worker 0's; the pool's memory (`PoolR`) kept by every table's dispatch (not by
+its resize: it is in live blocks), what its threads write apart from the vtables' slots, each byte
+of its memory in a block live at the entry that the run keeps live (`KeepBlk`) and that no table keeps live
 (`poolLive`: the pool's own heap blocks, `PoolLive`); each
 table's footprint `FP` holding what its hypotheses read (the parts' words, the table's `RowSet` words
 and its length `start`, its chunks' pointers, the sources, the statics, `WORKER_ID`'s cell, its
@@ -371,11 +391,15 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   xtls : XTls (A.Krd .xor) m0.dmem
   pp : ∀ tb, (A.g tb).Q.pp = A.Q0.pp
   P : ∀ tb, (A.g tb).Q.P = A.Q0.P
-  pool : 2 ≤ A.T → PoolPre A.p A.wp A.T A.it A.cell A.σ0 m0.dmem
-  poolK : 2 ≤ A.T → ∀ tb q, PoolMem A.p A.wp A.T m0.dmem q → A.Kd tb q
-  poolVt : 2 ≤ A.T → ∀ tb : Tbl, ∀ i < 8, ¬ PoolMem A.p A.wp A.T m0.dmem
+  entry : 2 ≤ A.T → ∀ tb : Tbl, EntryOk rt (S + 224) A.σ0 A.T A.p A.wp A.cell ⟨A.tbs, A.off, A.lines0⟩ A.rs
+    tb.vt m0
+  tb0 : 2 ≤ A.T → A.tbs 0 = A.tbk
+  rsWr : ∀ tb q, (A.g tb).Wr tb A.sf q → InRegions A.rs q
+  rsBuf : ∀ tb, ∀ b ∈ (A.g tb).hc0.block 24, b ∈ A.rs
+  poolK : 2 ≤ A.T → ∀ tb q, A.PoolR m0.dmem q → A.Kd tb q
+  poolVt : 2 ≤ A.T → ∀ tb : Tbl, ∀ i < 8, ¬ A.PoolX m0.dmem
     (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
-  poolLive : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q →
+  poolLive : 2 ≤ A.T → ∀ q, A.PoolR m0.dmem q →
     ∃ b ∈ A.σ0.live, InRange b.1 b.2 q ∧ A.KeepBlk b ∧ ∀ tb, b ∉ (A.g tb).B
   fpParts : ∀ tb q, PartsBytes tb.H (A.g tb).Q q → (A.g tb).FP q
   fpHdr : ∀ tb q, InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q → (A.g tb).FP q
@@ -390,26 +414,37 @@ structure AppendPre (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineDat
   fpKr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → A.Krd tb q ∨ ∃ b ∈ A.Bd tb, InRange b.1 b.2 q
   fpWr : ∀ tb t q, tb.idx < t.idx → (A.g t).FP q → ¬ (A.g tb).Wr tb A.sf q
   fpIt : ∀ tb q, (A.g tb).FP q → ¬ InRange A.it 1 q
-  fpPool : 2 ≤ A.T → ∀ tb q, (A.g tb).FP q → ¬ PoolMem A.p A.wp A.T m0.dmem q
+  fpPool : 2 ≤ A.T → ∀ tb q, (A.g tb).FP q → ¬ A.PoolX m0.dmem q
   gotFP : ∀ tb q, (A.g tb).FP q → GotApart q 1
   zRows : ∀ tb q, InRange (A.sf + BitVec.ofNat 64 tb.H) 32 q → (A.g tb).Z q
   sfNw : ∀ tb : Tbl, A.sf.toNat + tb.H + 32 ≤ 2 ^ 64
-  scratch : 2 ≤ A.T → TlsScratch A.σ0 A.T A.tbs A.off A.lines0 m0.dmem ∧
-    ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
+  scratch : 2 ≤ A.T → ∀ i < A.T, ∀ q, InScratch (scratchCell (A.tbs i) A.off) (A.lines0 i) q → LineOff S 0 A m0 q
   rows : ∀ tb, (A.g tb).start + (A.g tb).Q.rowsBefore (A.g tb).Q.P 0 < 2 ^ 62
   kBuf : ∀ tb t q, tb.idx < t.idx → (A.g t).K q → ¬ InRegions ((A.g tb).hc0.block 24) q
   wrApart : ∀ tb t q, tb ≠ t → (A.g tb).Wr tb A.sf q → ¬ (A.g t).Wr t A.sf q
+
+omit [Kraken.Labels] in
+/-- `Pool::entry` stays closed where memory keeps the `Pool`. -/
+theorem closed_of_agree {p : BitVec 64} {d d' : DataMem}
+    (h : ∃ v, entryClosed ≤ v ∧ WordAt d (p + BitVec.ofNat 64 poolEntry) 8 v)
+    (hag : ∀ q, InRange p poolBytes q → d'.get? q = d.get? q) :
+    ∃ v, entryClosed ≤ v ∧ WordAt d' (p + BitVec.ofNat 64 poolEntry) 8 v :=
+  h.imp fun _ hv ↦ ⟨hv.1, hv.2.of_agree fun i hi ↦ hag _ (by
+    rw [add_ofNat_add_ofNat]
+    exact inRange_off0 (by have : poolEntry + 8 ≤ poolBytes := by decide
+                           omega) (by decide))⟩
 
 /-- **After `n` tables**, the runtime at `σ`, memory `d`, from the entry `m0`: data memory kept; the
 later tables' footprints as at the entry, their kept bytes not the runtime's, their bytes in no live
 block still in none, their blocks live; the frame and the stack below it (`low`) and the saved
 registers' words (`upper`) neither the runtime's nor in a live block; the pool between two
-dispatches, its workers' array as at the entry; the entry's saved registers and return address in
+dispatches and its entry closed, a worker started since the entry with the record the runtime names
+(`Woken`), worker 0's entry as at the entry; the entry's saved registers and return address in
 the frame (`PSaved`); the frame's words the later tables read: the parts at `F + 88` (`KECCAK`'s
 dispatch reuses the word), their end at `F + 128`, their count at `F + 152`; the workers' scratches
 (`Scratches`); memory changed only where the run may (`AppMay`); the runtime owning only bytes it may
 have handed out or taken back (`AGhost.FreshN`); the blocks live at the entry that the run keeps
-(`KeepBlk`) live, and those live since made of such bytes. -/
+(`KeepBlk`) live, and those live since made of such bytes; the threads as at the entry. -/
 structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : RtState) (d : DataMem) :
     Prop where
   kept : Kept m0.dmem d
@@ -419,7 +454,10 @@ structure Link (rt : Runtime) (S n : Nat) (A : AGhost) (m0 : MachineData) (σ : 
   bLive : ∀ tb, n ≤ tb.idx → ∀ b ∈ (A.g tb).B, b ∈ σ.live
   frame : ∀ q, low A.F S q ∨ upper A.F q → ¬ σ.own q ∧ ¬ InLive σ q
   pool : 2 ≤ A.T → PoolAt A.p A.wp A.T d
-  poolArr : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → d.get? q = m0.dmem.get? q
+  closed : 2 ≤ A.T → ∃ v, entryClosed ≤ v ∧ WordAt d (A.p + BitVec.ofNat 64 poolEntry) 8 v
+  thr : SameThreads A.σ0 σ
+  woken : 2 ≤ A.T → ProverAsm.Runtime.Woken A.T A.wp A.σ0.thr m0.dmem d
+  arr0 : 2 ≤ A.T → ∀ q, InRange A.wp workerBytes q → d.get? q = m0.dmem.get? q
   saved : PSaved A.F m0 d
   wpp : n ≤ Tbl.kec.idx → WordAt d (slot A.F 88) 8 A.Q0.pp.toNat
   wlast : n ≤ Tbl.kec.idx → WordAt d (slot A.F 128) 8 (A.Q0.ent A.Q0.P).toNat
@@ -448,7 +486,7 @@ def BJoin (tb : Tbl) (K0 : Nat) (rt : Runtime) (S : Nat) (A : AGhost) (m0 : Mach
   st.pc = Host.addrOf (K0 + tb.jOff) ∧ ∃ σ X, X.H = tb.H ∧ X.F = A.F ∧ X.sf = A.sf ∧ X.tls = A.it ∧
     BHyp rt S σ X st.data ∧ Link rt S (tb.idx + 1) A m0 σ st.data.dmem ∧
     (∀ q, (X.W q ∧ ¬ InRange A.it 1 q) ∨ X.Freed q → ¬ upper A.F q ∧
-      ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ PoolMem A.p A.wp A.T m0.dmem q)) ∧
+      ((∀ t, tb.idx < t.idx → ¬ (A.g t).FP q) ∧ (2 ≤ A.T → ¬ A.PoolX m0.dmem q)) ∧
       (2 ≤ A.T → ∀ lines, TlsScratch σ A.T A.tbs A.off lines st.data.dmem → ∀ i < A.T,
         ¬ InScratch (scratchCell (A.tbs i) A.off) (lines i) q)) ∧
     (∀ q, X.W q → AppMay S A m0 q) ∧ (∀ q, X.Freed q → A.FreshN (tb.idx + 1) m0 q) ∧
@@ -472,6 +510,7 @@ from the prologue's end (memory `dS`, mapped where the entry is, the runtime's G
 with the link before the first table and the tables' bytes the entry's (`Todo`). -/
 def HJoinX (K0 : Nat) (rt : Runtime) (S Sw Sd : Nat) (A : AGhost) (m0 : MachineData) : Prop :=
   AppendPre rt S Sw Sd A m0 → ∀ (dS : DataMem) st, Link rt S 0 A m0 A.σ0 dS →
+    (2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → m0.dmem.get? q = dS.get? q) →
     (∀ q, (dS.get? q).isSome ↔ (m0.dmem.get? q).isSome) → GotSlots A.σ0 dS → Todo S 0 A m0 A.σ0 dS →
     XEnd K0 rt S Sw Sd m0 A.σ0 dS A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0 (A.g .xor).start
       (ProHyp.tls0 A.F m0) A.sf A.tbk (A.g .xor).c0 (A.g .xor).cp0 (A.g .xor).hc0 (A.g .xor).src

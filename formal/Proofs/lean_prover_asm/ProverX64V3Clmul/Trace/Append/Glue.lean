@@ -744,7 +744,7 @@ theorem AState.ofTls [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
     {j len : Nat} {d : DataMem} {v : BitVec 64} (h : AState rt S m0 K (X.withTls v) σ hc cp j len d) :
     AState rt S m0 K X σ hc cp j len d :=
   ⟨h.rs, h.frame, h.vec, h.len, h.capC, h.jle, h.cap63, h.live, h.old, h.ptrs, h.fresh, h.chunks,
-    h.fixed, h.new, h.blk, h.ownR, h.growR, h.same, h.sep, h.ents⟩
+    h.fixed, h.new, h.blk, h.ownR, h.growR, h.thr, h.same, h.sep, h.ents⟩
 
 /-- The table's resize and copy segments, placed. -/
 theorem Tbl.tab_at [Host] (tb : Tbl) {K : Nat} (hp : Placed code K) : ∃ k k1 k2 k3, tb.tab.At k k1 k2 k3 := by

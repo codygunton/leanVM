@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.DLinkNew
 public import ProverAsm.Heavy
 
 /-!
-# A dispatch's end linked, and its join (x86-64)
+# A dispatch's end linked (x86-64)
 
 `AppendPre.dend_link`: from a table's dispatch's end (`DEnd`), the link before the table and the
 dispatch's entry (`DEntry`), `drain`'s call or the inline path with `JPre` (`DLink`): the
@@ -13,8 +13,7 @@ publication's pool is the run's (`pub_pool_eq`) and what the dispatch leaves is 
 `AppendPre.jpre` turns into `JPre`. `AppendPre.xend_link` is the same for `XOR` (`XEnd`), whose
 dispatch starts at the prologue's end and calls `__tls_get_addr` after the copy (`XCall`).
 
-`hjoin_spec`, `hjoinX_spec`: `HJoin` and `HJoinX` from `drain`'s contract and the table's
-trampoline's (`hjoin_of` after `dend_link`, `xend_link`).
+`hjoin_spec` and `hjoinX_spec` (`JoinDrain`) are `HJoin` and `HJoinX` from these.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
@@ -126,7 +125,7 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
   · -- `drain`'s call: the publication's pool is the run's.
     have ha := hds.ast
     obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq tb (hl.pool h2) (fun q hq ↦ (ha.rs.keep q hq).1)
-      (fun q hq ↦ have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inl hq⟩; hp.2.2.2.2.2.trans hp.2.2.1) hpool
+      (fun q hq ↦ have hp := hpre.pool_ds tb h2 hl hds (.inl ⟨h2, .inl hq⟩); hp.2.2.2.2.2.trans hp.2.2.1) hpool
     have hc1' := hc1
     obtain ⟨-, -, -, -, -, hrt, hfr, hit, hk, hso, -, -, -, -, harr, -⟩ := hc1'
     have hfin : DFin rt S Sw A m0 tb st0.data st0.data.dmem σ A.it σT hv dT σ1 hc cp dp dC
@@ -134,10 +133,11 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
       { link := hl
         gsL := gsL
         mapped := fun _ ↦ Iff.rfl
-        arrE := fun h2 q hq ↦ hl.poolArr h2 q hq
+        arrE := fun _ _ _ ↦ rfl
         ds := hds
         tls := fun _ ↦ rfl
         hσ := ⟨rfl, fun _ h ↦ .inl h⟩
+        thr := ⟨rfl, rfl⟩
         rt := hrt
         kept := hk
         same := hso
@@ -165,10 +165,11 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
       { link := hl
         gsL := gsL
         mapped := fun _ ↦ Iff.rfl
-        arrE := fun h2 q hq ↦ hl.poolArr h2 q hq
+        arrE := fun _ _ _ ↦ rfl
         ds := hds
         tls := fun _ ↦ rfl
         hσ := ⟨rfl, fun _ h ↦ .inl h⟩
+        thr := ⟨rfl, rfl⟩
         rt := hpre.rtAt_pat tb ha.rs.rt hk hso (fun q hq ↦ (ha.rs.lowOk q hq).2.1)
           (ha.rs.keep _ (hpre.it_krd tb)).2.2.1
         kept := hk
@@ -186,22 +187,28 @@ theorem dend_link (tb : Tbl) {K0 : Nat} {σ : RtState} {st0 st : MachineState}
         arr := fun h2 q hq ↦ hso q (hpre.pool_not_pat tb h2 (.inr hq))
         pfr := hfr
         it := hit }
-    refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, hinv, hpre.jpre tb hfin st.data rfl,
+    refine .inr (.inl ⟨σ1, _, _, _, _, dp, dC, rfl, rfl, hin, fun h2 ↦ ?_, fun h2 ↦
+      closed_of_agree (hl.closed h2) fun q hq ↦
+        have hp := hpre.pool_ds tb h2 hl hds (.inl ⟨h2, .inl hq⟩)
+        (hso q (hpre.pool_not_pat tb h2 (.inl hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1),
+      hinv, hpre.jpre tb hfin st.data rfl,
       hpre.jnew tb hfin hT _⟩)
     refine poolAt_pat (A := A) (hl.pool h2) (fun q h ↦ hk q (ha.rs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
-    · have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inl hq⟩
+    · have hp := hpre.pool_ds tb h2 hl hds (.inl ⟨h2, .inl hq⟩)
       exact (hso q (hpre.pool_not_pat tb h2 (.inl hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
-    · have hp := hpre.pool_ds tb h2 hl hds ⟨h2, .inr (.inl hq)⟩
+    · have hp := hpre.pool_ds tb h2 hl hds (.inl ⟨h2, .inr (.inl hq)⟩)
       exact (hso q (hpre.pool_not_pat tb h2 (.inr hq))).trans (hp.2.2.2.2.2.trans hp.2.2.1)
     · exact (hKd q (hpre.stat_krd tb hq) (hpre.pool_ne_it h2 (.inr (.inr hq)))).trans
         (ha.rs.keep q (hpre.stat_krd tb hq)).1
   · exact .inr (.inr hs)
 
 /-- **The `XOR` table's dispatch's end, linked**: from the link before the first table at the
-prologue's end memory `dS` (mapped where the entry is, the GOT slots in place, the tables' bytes the
+prologue's end memory `dS` (the workers' array as at the entry, mapped where the entry is,
+ the GOT slots in place, the tables' bytes the
 entry's: `Todo`) and the dispatch's end (`XEnd`), `DLink`. -/
 theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 0 A m0 A.σ0 dS)
+    (harr0 : 2 ≤ A.T → ∀ q, InRange A.wp (workerBytes * A.T) q → m0.dmem.get? q = dS.get? q)
     (hmap : ∀ q, (dS.get? q).isSome ↔ (m0.dmem.get? q).isSome) (hgs : GotSlots A.σ0 dS)
     (hT : Todo S 0 A m0 A.σ0 dS)
     (h : XEnd K0 rt S Sw Sd m0 A.σ0 dS A.F (A.Kd .xor) (A.Zd .xor) (A.Krd .xor) (A.Bd .xor) A.Q0
@@ -217,7 +224,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
       (∀ q, A.Krd .xor q → d2.get? q = dC.get? q) ∧
       ∀ q, (frameW .xor A.F q ∨ wakeSt A.F Sw q ∨ σ1.own q ∨ (dC.get? q).isNone) → low A.F S q →
         frameW .xor A.F q ∨ wakeSt A.F Sw q := fun {σ1 σ' dC d2} hrs hx ↦ by
-    refine ⟨fun q hq ↦ hx.2.2.2 q fun hw ↦ ?_, fun q hw hlq ↦ ?_⟩
+    refine ⟨fun q hq ↦ hx.2.2.2.1 q fun hw ↦ ?_, fun q hw hlq ↦ ?_⟩
     · obtain ⟨h1, h2, h3, -⟩ := hrs.keep q hq
       rcases hw with h | h | h | h
       · exact hpre.krd_not_low .xor hq (frameW_low hF h)
@@ -246,7 +253,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
     -- The pool's memory after the call: as at the entry.
     have hP2 : ∀ q, PoolMem A.p A.wp A.T m0.dmem q → d2.get? q = dC.get? q ∧ dC.get? q = m0.dmem.get? q :=
       fun q hq ↦
-        have hp := hpre.pool_ds .xor h2 hl hds hq
+        have hp := hpre.pool_ds .xor h2 hl hds (.inl hq)
         ⟨(XCall.keepLive ha.rs hF hsw hx hp.2.2.2.1 (hpre.pool_not_low h2 hq)).1, hp.2.2.2.2.2.trans hp.2.2.1⟩
     obtain ⟨rfl, rfl⟩ := hpre.pub_pool_eq .xor (hpre.pool h2).pool (fun q hq ↦ (hrs.keep q hq).1)
       (fun q hq ↦ (hP2 q ⟨h2, .inl hq⟩).1.trans (hP2 q ⟨h2, .inl hq⟩).2) hpool
@@ -260,13 +267,14 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
       { link := hl
         gsL := hgs
         mapped := hmap
-        arrE := fun _ _ _ ↦ rfl
+        arrE := harr0
         ds := hds
         tls := fun h ↦ absurd rfl h
         hσ := ⟨hx.1, hx.2.1⟩
+        thr := hx.2.2.2.2
         rt := hrt
         kept := fun q h ↦ hk q (hx.2.2.1 q h)
-        same := fun q hq ↦ (hso q fun h ↦ hq (.inr h)).trans (hx.2.2.2 q fun h ↦ hq (.inl h))
+        same := fun q hq ↦ (hso q fun h ↦ hq (.inr h)).trans (hx.2.2.2.1 q fun h ↦ hq (.inl h))
         w := fun q hq ↦ by
           rcases hq with hw | h | h | h | h | h
           · exact hxw hw
@@ -293,7 +301,7 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
     -- The pool's memory after the call: as at the entry.
     have hP2 : 2 ≤ A.T → ∀ q, PoolMem A.p A.wp A.T m0.dmem q →
         d2.get? q = dC.get? q ∧ dC.get? q = m0.dmem.get? q := fun h2 q hq ↦
-      have hp := hpre.pool_ds .xor h2 hl hds hq
+      have hp := hpre.pool_ds .xor h2 hl hds (.inl hq)
       ⟨(XCall.keepLive ha.rs hF hsw hx hp.2.2.2.1 (hpre.pool_not_low h2 hq)).1, hp.2.2.2.2.2.trans hp.2.2.1⟩
     have hfin : DFin rt S Sw A m0 .xor m0 dS A.σ0 (ProHyp.tls0 A.F m0) σT hv dT σ1 hc cp dp dC
         (fun q ↦ (frameW .xor A.F q ∨ wakeSt A.F Sw q ∨ σ1.own q ∨ (dC.get? q).isNone) ∨
@@ -301,14 +309,15 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
       { link := hl
         gsL := hgs
         mapped := hmap
-        arrE := fun _ _ _ ↦ rfl
+        arrE := harr0
         ds := hds
         tls := fun h ↦ absurd rfl h
         hσ := ⟨hx.1, hx.2.1⟩
+        thr := hx.2.2.2.2
         rt := hpre.rtAt_pat .xor hrs.rt hk hso (fun q hq ↦ (hrs.lowOk q hq).2.1)
           (hrs.keep _ (hpre.it_krd .xor)).2.2.1
         kept := fun q h ↦ hk q (hx.2.2.1 q h)
-        same := fun q hq ↦ (hso q fun h ↦ hq (.inr h)).trans (hx.2.2.2 q fun h ↦ hq (.inl h))
+        same := fun q hq ↦ (hso q fun h ↦ hq (.inr h)).trans (hx.2.2.2.1 q fun h ↦ hq (.inl h))
         w := fun q hq ↦ by
           rcases hq with hw | h | h | h
           · exact hxw hw
@@ -324,7 +333,9 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
         arr := fun h2 q hq ↦ (hso q (hpre.pool_not_pat .xor h2 (.inr hq))).trans (hP2 h2 q ⟨h2, .inr (.inl hq)⟩).1
         pfr := hfr
         it := hit }
-    refine .inr (.inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, hin, fun h2 ↦ ?_, hinv,
+    refine .inr (.inl ⟨σ', _, _, _, _, dp, d2, rfl, rfl, hin, fun h2 ↦ ?_, fun h2 ↦
+      closed_of_agree (hpre.pool h2).closed fun q hq ↦ (hso q (hpre.pool_not_pat .xor h2 (.inl hq))).trans
+        ((hP2 h2 q ⟨h2, .inl hq⟩).1.trans (hP2 h2 q ⟨h2, .inl hq⟩).2), hinv,
       hpre.jpre .xor hfin st.data rfl, hpre.jnew .xor hfin hT _⟩)
     refine poolAt_pat (A := A) (hpre.pool h2).pool (fun q h ↦ hk q (hrs.kept q h)) fun q hq ↦ ?_
     rcases hq with hq | hq | hq
@@ -340,28 +351,11 @@ theorem xend_link {K0 : Nat} {dS : DataMem} {st : MachineState} (hl : Link rt S 
 theorem zK : ∀ t q, (A.g t).Z q → ∃ t', t.idx ≤ t'.idx ∧ (A.g t').K q := fun t q hq ↦
   (hpre.thyp t).zKeep q ⟨t, Nat.le_refl _, hq⟩
 
-/-- With two threads or more the workers' `SCRATCH` cells are apart from the GOT slots (`scratch`'s `LineOff`). -/
-theorem cellsGot : 2 ≤ A.T → CellsGot A.T A.tbs A.off := fun h2 i hi ↦
-  GotApart.of_bytes fun q hq ↦ ((hpre.scratch h2).2 i hi q (.inl hq)).2.2.2.2.2
+/-- With two threads or more the workers' `SCRATCH` cells and their threads' words are apart from the GOT slots:
+the pool is ready at the entry. -/
+theorem cellsGot : 2 ≤ A.T → CellsGot A.T A.tbs A.off := fun h2 ↦ (hpre.entry h2 .xor).ready.2.1
 
 end AppendPre
-
-/-- **Table `tb`'s dispatch's end to its join's end** (`HJoin`), under `drain`'s contract and the
-table's trampoline's: `hjoin_of` after `AppendPre.dend_link`. -/
-theorem hjoin_spec (tb : Tbl) {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
-    {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off)
-    (hjob : TblJob rt Sd A tb) : HJoin tb K0 rt S Sw Sd A m0 :=
-  fun hpre _ _ _ hl hT he h ↦ hjoin_of tb hcode hdr hjob (hpre.pub tb).align hpre.zK
-    hpre.cellsGot (hpre.c0_le tb) (hpre.dend_link tb hl hT he h)
-
-/-- **The `XOR` table's dispatch's end to its join's end** (`HJoinX`), under `drain`'s contract and
-the table's trampoline's: `hjoin_of` after `AppendPre.xend_link`. -/
-theorem hjoinX_spec {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S Sw Sd : Nat}
-    {A : AGhost} {m0 : MachineData} (hdr : DrainSpecRaceFree rt Sd A.cell A.off)
-    (hjob : TblJob rt Sd A .xor) : HJoinX K0 rt S Sw Sd A m0 :=
-  fun hpre _ _ hl hmap hgs hT h ↦
-    hjoin_of .xor hcode hdr hjob (hpre.pub .xor).align hpre.zK
-      hpre.cellsGot (hpre.c0_le .xor) (hpre.xend_link hl hmap hgs hT h)
 
 end
 
@@ -370,7 +364,5 @@ end
 #guard_axioms AppendPre.jpre
 #guard_axioms AppendPre.dend_link
 #guard_axioms AppendPre.xend_link
-#guard_axioms hjoin_spec
-#guard_axioms hjoinX_spec
 
 end ProverX64V3Clmul.Trace.Append

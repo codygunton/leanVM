@@ -83,6 +83,22 @@ def sfBlk (tb : Tbl) : List (BitVec 64 × Nat) :=
 /-- The `RowSet`'s blocks. -/
 def sfBlks : List (BitVec 64 × Nat) := Tbl.all.flatMap C.sfBlk
 
+/-- The regions the call writes or gives back, but its stack and the runtime's: the `RowSet`'s words, its blocks
+and the parts' blocks. The pool's bytes are off them (`AppendCallPre.entry`). -/
+def regs : List (BitVec 64 × Nat) := (C.sf, 192) :: (C.sfBlks ++ C.Bp)
+
+/-- The pool's memory at the entry `d` and the records of the workers that may start (`AGhost.PoolR`). -/
+def PoolR (d : DataMem) (q : BitVec 64) : Prop :=
+  PoolMem C.p C.wp C.T d q ∨ ∃ i, 0 < i ∧ i < C.T ∧ InRange (C.σ.thr i) threadBytes q
+
+/-- What the pool's threads may write during the call (`AGhost.PoolX`). -/
+def PoolX [Kraken.Labels] (d : DataMem) (q : BitVec 64) : Prop :=
+  PoolMem C.p C.wp C.T d q ∨ LateMem C.σ C.T C.tbs q
+
+variable {C} in
+theorem PoolR.toX [Kraken.Labels] {d : DataMem} {q : BitVec 64} (h : C.PoolR d q) : C.PoolX d q :=
+  h.imp_right fun ⟨i, h0, hi, h⟩ ↦ .inl (.inl ⟨i, h0, hi, .inl h⟩)
+
 /-- The bytes the run shares with no one: in no live block, they are `RowSet::append`'s to read
 and keep. Every table's `RowSet` words and vtable's `call` slot, the statics, `IN_TASK`, `WORKER_ID`,
 `IN_TASK`'s TLS descriptor (`XTls`). The pool's memory is not among them: it is in the pool's live
@@ -128,13 +144,12 @@ values `C`:
   `Vec`s, rows and offsets in a block of `Bp`;
 - the bytes in no live block (`CallG.Fixed`) and the workers' cells: data memory, not the runtime's,
   in no live block, off the call's stack and the GOT slots; the `RowSet`'s words apart from the
-  other fixed bytes and the pool's memory, the workers' scratches apart from the fixed bytes and the
-  pool's memory, the workers' lines none of the blocks;
+  other fixed bytes, the workers' scratches apart from the fixed bytes, the workers' lines none of the blocks;
 - two threads or more (`finish` runs only then); the thread (`PubPre`), `num_threads()` a word,
-  each vtable's `call` slot holding its trampoline, apart from `IN_TASK` and from the pool;
-  `IN_TASK`'s TLS descriptor's offset word `0`; the pool (`PoolPre`), each byte of its memory in a
-  live block none of `self`'s or the parts' (`poolBlk`: the pool's own heap blocks); the workers'
-  scratches (`TlsScratch`);
+  each vtable's `call` slot holding its trampoline, apart from `IN_TASK` and from what the pool's threads
+  write; `IN_TASK`'s TLS descriptor's offset word `0`; the pool ready, the workers' scratches in place, and
+  the pool's bytes apart from the call's stack, the scratches and the regions `regs` (`EntryOk`, as the call
+  dispatches); `IN_TASK`'s block of thread-local storage worker 0's;
 - each table's footprint (`CallG.FP`) apart from the runtime's GOT slots, its chunks at distinct
   addresses. -/
 structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineData) : Prop where
@@ -184,10 +199,8 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   fixed : ∀ q, C.Fixed m.dmem q ∨ C.Cells q → (m.dmem.get? q).isSome ∧ ¬ C.σ.own q ∧
     ¬ InLive C.σ q ∧ ¬ scratchRet m (S + 224) q ∧ GotApart q 1
   hdrApart : ∀ tb q, C.Hdr tb q → ¬ (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∧
-    ¬ Statics q ∧ ¬ InRange C.it 1 q ∧ ¬ InRange C.cell 8 q ∧ ¬ InRange (addrOf inTaskTlsld) 16 q ∧
-    ¬ (2 ≤ C.T ∧ PoolMem C.p C.wp C.T m.dmem q)
+    ¬ Statics q ∧ ¬ InRange C.it 1 q ∧ ¬ InRange C.cell 8 q ∧ ¬ InRange (addrOf inTaskTlsld) 16 q
   scrApart : ∀ q, C.Scr q → ¬ C.Fixed m.dmem q
-  scrPool : ∀ q, C.Scr q → ¬ (2 ≤ C.T ∧ PoolMem C.p C.wp C.T m.dmem q)
   linesB : 2 ≤ C.T → ∀ i < C.T, lineBlock (C.lines i) ∉ C.sfBlks ++ C.Bp
   -- the thread, the pool, the scratches
   pub : PubPre C.T C.it C.cell C.w0 C.σ m.dmem
@@ -198,12 +211,11 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   vtIt : ∀ tb : Tbl, ∀ i < 8, ¬ InRange C.it 1 (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   xtlsNw : NoWrap (addrOf inTaskTlsld) 16
   xtlsOff : WordAt m.dmem (addrOf inTaskTlsld + 8#64) 8 0
-  pool : 2 ≤ C.T → PoolPre C.p C.wp C.T C.it C.cell C.σ m.dmem
+  entry : 2 ≤ C.T → ∀ tb : Tbl, EntryOk rt (S + 224) C.σ C.T C.p C.wp C.cell ⟨C.tbs, C.off, C.lines⟩ C.regs
+    tb.vt m
+  tb0 : 2 ≤ C.T → C.tbs 0 = C.tbk
   poolVt : 2 ≤ C.T → ∀ tb : Tbl, ∀ i < 8,
-    ¬ PoolMem C.p C.wp C.T m.dmem (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
-  poolBlk : 2 ≤ C.T → ∀ q, PoolMem C.p C.wp C.T m.dmem q →
-    ∃ b ∈ C.σ.live, InRange b.1 b.2 q ∧ b ∉ C.sfBlks ++ C.Bp
-  scratch : 2 ≤ C.T → TlsScratch C.σ C.T C.tbs C.off C.lines m.dmem
+    ¬ C.PoolX m.dmem (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   -- what `AppendPre`'s `gotFP` and `RTab.chunkInj` read
   fpGot : ∀ tb q, C.FP tb q → GotApart q 1
   chunkInj : ∀ tb c c', c < C.c0 tb → c' < C.c0 tb → c ≠ c' → C.cp0 tb c ≠ C.cp0 tb c'
@@ -236,6 +248,7 @@ def ghost (d : DataMem) : AGhost where
   tbs := C.tbs
   off := C.off
   lines0 := C.lines
+  rs := C.regs
   g tb :=
     { Q := C.Q tb
       start := C.start tb
@@ -244,7 +257,7 @@ def ghost (d : DataMem) : AGhost where
       hc0 := C.hc0 tb
       src := C.src tb
       bytes := C.bytes tb
-      K := fun q ↦ C.Fixed d q ∨ (∃ b ∈ C.B tb, InRange b.1 b.2 q) ∨ (2 ≤ C.T ∧ PoolMem C.p C.wp C.T d q)
+      K := fun q ↦ C.Fixed d q ∨ (∃ b ∈ C.B tb, InRange b.1 b.2 q) ∨ (2 ≤ C.T ∧ C.PoolR d q)
       Z := C.Fixed d
       Kr := C.Kr d tb
       B := C.B tb
@@ -384,21 +397,44 @@ theorem live_ok {b : BitVec 64 × Nat} (hl : b ∈ C.σ.live) {q : BitVec 64} (h
   rw [addr_of_sub b.1 q]
   exact (h.la.2.2 b hl).1 _ hq
 
-/-- A byte of the pool's memory is in none of the blocks the caller names. -/
-theorem pool_apart (h2 : 2 ≤ C.T) {q : BitVec 64} (hp : PoolMem C.p C.wp C.T m.dmem q)
-    {b : BitVec 64 × Nat} (hb : b ∈ C.sfBlks ++ C.Bp) : ¬ InRange b.1 b.2 q := fun hin ↦ by
-  obtain ⟨b0, hb0, hin0, hn⟩ := h.poolBlk h2 q hp
-  exact inRange_live_apart h.la hb0 (h.blk_live hb) (fun e ↦ hn (e ▸ hb)) hin0 hin
+theorem scr0 (h2 : 2 ≤ C.T) : TlsScratch C.σ C.T C.tbs C.off C.lines m.dmem :=
+  (h.entry h2 .xor).ready.1.2.2.2.1
+
+/-- The pool at the entry. -/
+theorem pool (h2 : 2 ≤ C.T) : PoolPre C.p C.wp C.T C.it C.cell C.σ m.dmem := by
+  have e : C.it = C.tbs 0 + addrOf inTaskDtpoffLabel := by rw [h.tb0 h2]; rfl
+  rw [e]
+  exact (h.entry h2 .xor).ready.1.2.1 h2
+
+/-- What the pool's threads may write is in none of the blocks the caller names. -/
+theorem pool_apart (h2 : 2 ≤ C.T) {q : BitVec 64} (hp : C.PoolX m.dmem q)
+    {b : BitVec 64 × Nat} (hb : b ∈ C.sfBlks ++ C.Bp) : ¬ InRange b.1 b.2 q := fun hin ↦
+  (entry_late h2 (h.entry h2 .xor) hp).2.2.2.2.2 ⟨b, List.mem_cons_of_mem _ hb, hin⟩
+
+/-- **The pool's memory is in the pool's own live blocks**, none of those the caller names. -/
+theorem poolBlk (h2 : 2 ≤ C.T) {q : BitVec 64} (hq : C.PoolR m.dmem q) :
+    ∃ b ∈ C.σ.live, InRange b.1 b.2 q ∧ b ∉ C.sfBlks ++ C.Bp := by
+  obtain ⟨l1, l2, l3, l4⟩ := (h.entry h2 .xor).ready.1.2.2.2.2.2.2.1 h2
+  have key : ∀ {b : BitVec 64 × Nat}, b ∈ C.σ.live → InRange b.1 b.2 q →
+      ∃ b ∈ C.σ.live, InRange b.1 b.2 q ∧ b ∉ C.sfBlks ++ C.Bp := fun {b} hb hin ↦
+    ⟨b, hb, hin, fun hn ↦ h.pool_apart h2 hq.toX hn hin⟩
+  rcases hq with ⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩ | ⟨i, h0, hi, hq⟩
+  · exact key l1 hq
+  · exact key l2 hq
+  · have hq : InRange (threadOf m.dmem C.wp i + BitVec.ofNat 64 threadParker) 4 q := hq
+    exact key (l3 i hi ho).1 (BarFix.sub hq (show threadParker + 4 ≤ threadBytes by decide)
+      (show threadBytes ≤ 2 ^ 32 by decide))
+  · exact key (l4 i h0 hi).1 hq
 
 /-- The bytes a table keeps: not the call's stack, not the runtime's, data memory. -/
 theorem k_ok {t : Tbl} {q : BitVec 64}
-    (hk : C.Fixed m.dmem q ∨ (∃ b ∈ C.B t, InRange b.1 b.2 q) ∨ (2 ≤ C.T ∧ PoolMem C.p C.wp C.T m.dmem q)) :
+    (hk : C.Fixed m.dmem q ∨ (∃ b ∈ C.B t, InRange b.1 b.2 q) ∨ (2 ≤ C.T ∧ C.PoolR m.dmem q)) :
     ¬ scratchRet m (S + 224) q ∧ ¬ C.σ.own q ∧ (m.dmem.get? q).isSome := by
   rcases hk with hf | ⟨b, hb, hq⟩ | ⟨h2, hp⟩
   · obtain ⟨h1, h2, -, h4, -⟩ := h.fixed q (.inl hf)
     exact ⟨h4, h2, h1⟩
   · exact h.live_ok (h.blk_live (CallG.mem_B hb)) hq
-  · obtain ⟨b, hb, hin, -⟩ := h.poolBlk h2 q hp
+  · obtain ⟨b, hb, hin, -⟩ := h.poolBlk h2 hp
     exact h.live_ok hb hin
 
 theorem hdr_iff (tb : Tbl) {q : BitVec 64} :
@@ -410,6 +446,14 @@ theorem hdr_iff (tb : Tbl) {q : BitVec 64} :
     rw [toNat_addN (by rw [Tbl.H_eq]; omega), Tbl.H_eq]
   unfold CallG.Hdr
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
+
+/-- A table's `RowSet` word is one of the `RowSet`'s 192 bytes. -/
+theorem hdr_192 {tb : Tbl} {q : BitVec 64} (hq : C.Hdr tb q) : InRange C.sf 192 q := by
+  have hnw := h.sfNw
+  have hi := tb.idx_le
+  rw [h.hdr_iff] at hq
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
+  omega
 
 theorem hdr_eq {tb t : Tbl} {q : BitVec 64} (h1 : C.Hdr tb q) (h2 : C.Hdr t q) : tb = t := by
   rw [h.hdr_iff] at h1 h2
@@ -431,7 +475,7 @@ theorem noHdr {q : BitVec 64}
     (hq : (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange C.it 1 q ∨
       InRange C.cell 8 q ∨ InRange (addrOf inTaskTlsld) 16 q)
     (t : Tbl) : ¬ C.Hdr t q := fun ht ↦ by
-  obtain ⟨h1, h2, h3, h4, h5, -⟩ := h.hdrApart t q ht
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h.hdrApart t q ht
   rcases hq with hq | hq | hq | hq | hq
   · exact h1 hq
   · exact h2 hq
@@ -524,13 +568,14 @@ theorem lineOff (h2 : 2 ≤ C.T) {i : Nat} (hi : i < C.T) {q : BitVec 64}
         simp only [lineBlock, lineBytes] at hq
         unfold InRange at hq
         omega
-      exact .inr ⟨_, ((h.scratch h2) i hi).2.1 hpos, hq, h.linesB h2 i hi⟩
+      exact .inr ⟨_, (h.scr0 h2 i hi).2.1 hpos, hq, h.linesB h2 i hi⟩
+  have hnp : ¬ C.PoolX m.dmem q := fun hp ↦ (entry_late h2 (h.entry h2 .xor) hp).2.2.2.2.1 i hi hq
   have hnscr : ¬ scratchRet m (S + 224) q := by
     rcases hcase with ⟨h1, -⟩ | ⟨lb, hl, hin, -⟩
     · exact h1
     · exact fun hs ↦ h.stackLive q hs ⟨lb, hl, hin⟩
   refine ⟨fun hl ↦ hnscr (h.low_scr hl), fun hu ↦ hnscr (h.upper_scr hu), fun t _ hk ↦ ?_,
-    fun hp ↦ h.scrPool q ⟨h2, i, hi, hq⟩ ⟨h2, hp⟩,
+    hnp,
     fun hit ↦ hnf (CallG.fixed_of (.inr (.inr (.inl hit)))), ?_⟩
   · rcases hk with hf | ⟨b, hb, hin⟩ | hp
     · exact hnf hf
@@ -538,7 +583,7 @@ theorem lineOff (h2 : 2 ≤ C.T) {i : Nat} (hi : i < C.T) {q : BitVec 64}
       rcases hcase with ⟨-, h2', -⟩ | ⟨lb, hl, hlin, hlb⟩
       · exact h2' ⟨b, hbl, hin⟩
       · exact inRange_live_apart h.la hl hbl (fun e ↦ hlb (e ▸ CallG.mem_B hb)) hlin hin
-    · exact h.scrPool q ⟨h2, i, hi, hq⟩ hp
+    · exact hnp hp.2.toX
   · rcases hcase with ⟨-, -, h3⟩ | ⟨lb, hl, hlin, -⟩
     · exact h3
     · intro l hlm j hj hin
@@ -672,7 +717,8 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           vtNw := h.vtNw tb
           vtK := fun i hi ↦ hKrd (.inl ⟨tb, hvt tb hi⟩)
           vtIt := h.vtIt tb
-          pool := fun h2 ↦ ⟨C.p, C.wp, h.pool h2, fun _ hq ↦ ⟨h2, hq⟩, h.poolVt h2 tb⟩ }
+          pool := fun h2 ↦ ⟨C.p, C.wp, h.pool h2, fun _ hq ↦ ⟨h2, hq⟩, fun i hi hq ↦
+            h.poolVt h2 tb i hi (.inl hq)⟩ }
       xtls :=
         { mapped := fun i hi ↦ (h.fixed _ (.inl (CallG.fixed_of (.inr (.inr (.inr (.inr
             (inRange_self_add hi)))))))).1
@@ -681,16 +727,24 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           keep := fun i hi ↦ hKrd (.inr (.inr (.inr (.inr (inRange_self_add hi))))) }
       pp := fun _ ↦ rfl
       P := fun _ ↦ rfl
-      pool := h.pool
+      entry := h.entry
+      tb0 := h.tb0
+      rsWr := fun tb q hw ↦ by
+        rcases hw with hw | ⟨b, hb, hin⟩ | ⟨c, hc, hin⟩
+        · exact ⟨_, List.mem_cons_self, h.hdr_192 hw⟩
+        · exact ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
+        · exact ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _ (CallG.mem_sfBlks (tb := tb)
+            (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))), hin⟩
+      rsBuf := fun tb b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb)))
       poolK := fun h2 tb _ hq ↦ ⟨tb, Nat.le_refl _, .inr (.inr ⟨h2, hq⟩)⟩
       poolVt := h.poolVt
       poolLive := fun h2 q hq ↦ by
-        obtain ⟨b, hb, hin, hn⟩ := h.poolBlk h2 q hq
+        obtain ⟨b, hb, hin, hn⟩ := h.poolBlk h2 hq
         refine ⟨b, hb, hin, ⟨by unfold InRange at hin; omega,
           fun tb hbt ↦ hn (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hbt))),
-          fun h2' i hi e ↦ ?_⟩, fun tb hbt ↦ hn (CallG.mem_B hbt)⟩
+          fun _ i hi e ↦ ?_⟩, fun tb hbt ↦ hn (CallG.mem_B hbt)⟩
         -- A worker's line holds no byte of the pool's memory.
-        exact h.scrPool q ⟨h2', i, hi, .inr (e ▸ hin)⟩ ⟨h2', hq⟩
+        exact (entry_late h2 (h.entry h2 .xor) hq.toX).2.2.2.2.1 i hi (.inr (e ▸ hin))
       fpParts := fun _ _ hq ↦ .inl hq
       fpHdr := fun _ _ hq ↦ .inr (.inl hq)
       fpPtrs := fun _ c hc i hi ↦ .inr (.inr (.inl ⟨c, hc, i, hi, rfl⟩))
@@ -764,15 +818,17 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
         rcases hq with hq | hq | ⟨c, hc, i, hi, rfl⟩ | hq | hq | hq | hq
         · obtain ⟨b, hb, hin'⟩ := h.parts_blk tb hq
           exact h.pool_apart h2 hp (List.mem_append_right _ hb) hin'
-        · exact (h.hdrApart tb q hq).2.2.2.2.2 ⟨h2, hp⟩
+        · exact (entry_late h2 (h.entry h2 .xor) hp).2.2.2.2.2 ⟨_, List.mem_cons_self, h.hdr_192 hq⟩
         · obtain ⟨b, hb, hin'⟩ := h.ptr_blk tb hc hi
           exact h.pool_apart h2 hp (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))) hin'
         · obtain ⟨b, hb, hin'⟩ := h.src_blk tb hq
           exact h.pool_apart h2 hp (List.mem_append_right _ hb) hin'
-        · exact (h.pool h2).not_statics hp hq
-        · have := (h.pool h2).cellApart ((q - C.cell).toNat) hq
-          rw [← addr_of_sub] at this
-          exact this hp
+        · obtain ⟨a, b⟩ := entry_pub h2 (h.entry h2 .xor) hp
+          rcases hq with hq | hq | hq
+          · exact a (.inl hq)
+          · exact a (.inr (.inl hq))
+          · exact b hq
+        · exact (entry_pub h2 (h.entry h2 .xor) hp).1 (.inr (.inr hq))
         · have := h.poolVt h2 tb ((q - (tb.vt + BitVec.ofNat 64 vtableCall)).toNat) hq
           rw [← addr_of_sub] at this
           exact this hp
@@ -796,7 +852,7 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           rcases List.mem_append.mp hb' with h' | h'
           · exact h.sfApart tb t hne b hbs h'
           · exact h.bpOther b h' (CallG.mem_sfBlks hbs)
-        · exact h.pool_apart h2 hp (List.mem_append_left _ (CallG.mem_sfBlks hbs)) hin
+        · exact h.pool_apart h2 hp.toX (List.mem_append_left _ (CallG.mem_sfBlks hbs)) hin
       wrApart := fun tb t q hne hw hw' ↦ by
         -- A table's bytes: its `RowSet` words, or its blocks'.
         have hc : ∀ {t : Tbl}, ((C.ghost m.dmem).g t).Wr t C.sf q →
@@ -817,7 +873,7 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
           obtain ⟨b', hb', hin'⟩ := h2
           exact inRange_live_apart h.la (hl hb) (hl hb')
             (fun e ↦ h.sfApart tb t hne b hb (e ▸ hb')) hin hin'
-      scratch := fun h2 ↦ ⟨h.scratch h2, fun i hi q hq ↦ h.lineOff h2 hi hq⟩ }
+      scratch := fun h2 _ hi _ hq ↦ h.lineOff h2 hi hq }
 
 end
 
