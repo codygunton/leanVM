@@ -58,6 +58,10 @@ def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
 head's test `steps == L` is the model's `MAX_STEPS ≤ steps`. -/
 def LimitOk (L steps : Nat) : Prop := maxSteps ≤ L ∧ steps ≤ L ∧ (steps < L → L = maxSteps)
 
+/-- A cell index is a `u32`. -/
+theorem u32_of_cell {n : Nat} (h : n < ProverAsm.Model.Execute.maxCells) : n < 2 ^ 32 :=
+  Nat.lt_trans h (Nat.pow_lt_pow_right (by decide) (by decide))
+
 /-- **The loop's invariant at its head** (`.LBB484_1`). -/
 structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Prop where
   on : On c s L m
@@ -66,7 +70,7 @@ structure LoopInv [Host] (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineDa
   rel : Rel c a s
   lim : LimitOk L s.r.steps
   pcLt : s.r.pc < 2 ^ 32
-  fpLt : s.r.fp < 2 ^ 32
+  fpLt : s.r.fp < ProverAsm.Model.Execute.maxCells
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
@@ -83,7 +87,7 @@ structure Pass (c : Ctx) (a : Start) (L : Nat) (s0 : LS) : Prop where
   notReached : c.plan.reached c.stop s0.r = false
   lim : s0.r.steps < L ∧ L = maxSteps
   pcLt : s0.r.pc < c.plan.prog.size
-  fpLt : s0.r.fp < 2 ^ 32
+  fpLt : s0.r.fp < ProverAsm.Model.Execute.maxCells
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s0.mem s0.r
@@ -164,7 +168,8 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 5720) ∧
   ∃ s : LS, Pass c a L s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s L st.data ∧ Acc c a s [] st.data ∧ reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧
-    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
+    s.r.pc = s0.r.pc + 1 ∧ s.r.fp < ProverAsm.Model.Execute.maxCells ∧
+    WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
     CountsOk s.mem { s.r with steps := s0.r.steps + 1 } ∧
     (s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = esBc s.es) ∧ s.r.streams.size = s0.r.streams.size
 

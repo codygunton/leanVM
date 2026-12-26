@@ -134,9 +134,10 @@ theorem extend_step {c : Ctx} {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s :
     | fp => exact ⟨_, wC6826, call_leaves _ (by simp)⟩
   obtain ⟨S, hw, hS⟩ := hcall
   refine h.call (Wc := fun _ ↦ False) (eb := []) (x' := s.mem.gGrow (powK s0.r mode))
-    (rt := fun _ _ ↦ True) hpl h0 hw hS hpc (hext s.σ s.hm s.mem s.tb c.ma)
+    (rt := fun _ _ ↦ True) hpl h0 hw hS hpc (hext s.σ s.hm s.mem s.tb c.ma).orStop
     (fun m1 hr _ _ hpre ↦ ⟨hpre, by rw [hr .rdi (by decide), hrdi], by
-      rw [hr .rsi (by decide), hrsi, E1.toNat_ofNat_lt hk64]; exact hnc⟩)
+      rw [hr .rsi (by decide), hrsi, E1.toNat_ofNat_lt hk64]; exact hnc, by
+      rw [hr .rsi (by decide), hrsi, E1.toNat_ofNat_lt hk64]; exact hkI⟩)
     (fun m1 m' hr hq ↦ by
       rw [hr .rsi (by decide), hrsi, E1.toNat_ofNat_lt hk64] at hq; exact hq)
     (fun p hp ↦ hp.elim) hbaby ModesPost.stop

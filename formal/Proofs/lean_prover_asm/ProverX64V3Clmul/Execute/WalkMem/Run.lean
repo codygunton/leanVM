@@ -221,8 +221,8 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     have := (c.K.shared_plan _ _ _ _ _ pre.on.held.shared).fits
     have := pass.pcLt
     omega
-  rcases hpost with ⟨-, ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, hfp, h1232, hcnt⟩ |
-    ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, hfplt, hcnt⟩ |
+  rcases hpost with ⟨-, ⟨s', hon', hst, hrun, hes', hpc', hrdi, hpc1, -, h1232, hcnt⟩ |
+    ⟨s', r', hon', hst, hrun, hsr, hes', hpc', hregs', hpclt, -, hcnt⟩ |
     ⟨hpc', s', eb, f, hon', hst, herr, heb, hrun⟩⟩ | hstop
   · -- the back edge
     have hrows := step_rows (prog := c.prog) pre.rows hpc32 hrun
@@ -231,8 +231,9 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     have hstr := walk_pass_streams hlim hf hop hrun
+    have hfp' := walk_pass_fp hlim pass.fpLt hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
-      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp, hst0 ▸ h1232, hst0 ▸ hcnt, hrows, hstr⟩
+      by rw [hrdi, hpc0], by rw [hpc1, hpc0], hfp', hst0 ▸ h1232, hst0 ▸ hcnt, hrows, hstr⟩
     · rw [pass.rel.2, he, hes', hes, hm, hr, List.append_assoc]
       rfl
   · -- the head
@@ -242,8 +243,9 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     have hstr := walk_pass_streams hlim hf hop hrun
+    have hfp' := walk_pass_fp hlim pass.fpLt hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]
-    refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, hfplt,
+    refine .inr (.inl ⟨hpc', s', ⟨hon', hregs', acc.step pre.on hst, ⟨?_, ?_⟩, ?_, hpclt, by rw [hsr']; exact hfp',
       pass.wf, pass.ins, hcnt, ⟨hrows.1, by rw [hsr']; exact hrows.2⟩,
       by rw [hsr']; exact Nat.le_trans pass.streams (Nat.le_of_eq hstr.symm)⟩, by rw [hsr']⟩)
     · rw [hsr', ← hw]; exact pass.rel.1

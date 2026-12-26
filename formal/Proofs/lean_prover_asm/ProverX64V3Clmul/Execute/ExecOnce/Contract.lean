@@ -313,6 +313,8 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `fp` below `MAX_CELLS`: with `K.shared_size`, `walk::<Mem>`'s `g_grow(max(pc + 2, fp))` is below `MAX_INDEX`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + segRunFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + segRunFrame) ∧
     ConstsOffTable

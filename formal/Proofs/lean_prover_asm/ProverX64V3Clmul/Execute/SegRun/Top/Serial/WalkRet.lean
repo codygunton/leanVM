@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.Segments.WalkFp
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Back
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.AllocCall
@@ -133,7 +134,8 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
     rw [hw] at hres
     obtain ⟨rfl, hO, h1, h2, h3, h4, h5, h6, h7⟩ := hres
     refine ⟨h1, h2, h.back hL hB hE ?_ h6 h7 h3 h4 h5
-      (ProverAsm.Model.Segments.walk_entries c.plan stop x.2.2 x.1 x.2.1 hw)⟩
+      (ProverAsm.Model.Segments.walk_entries c.plan stop x.2.2 x.1 x.2.1 hw)
+      (ProverAsm.Model.Execute.walk_fp c.plan stop x.2.2 x.1 x.2.1 h.fpLt hw)⟩
     rw [List.append_nil]
     exact hO
 

@@ -150,7 +150,7 @@ structure PassCore (s : LS) (m : MachineData) : Prop where
   rel : Rel c a s
   lim : LimitOk L s.r.steps
   pcLt : s.r.pc < 2 ^ 32
-  fpLt : s.r.fp < 2 ^ 32
+  fpLt : s.r.fp < ProverAsm.Model.Execute.maxCells
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
@@ -290,7 +290,7 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   have e4 : (Sym.load 0 100 4).eval env = BitVec.ofNat 64 s.r.fp := load_slot' hon.held.fp
   have cU := ult32 pcLt (show c.plan.prog.size - 1 < 2 ^ 32 by omega)
   have cE := eq32 pcLt (show c.plan.prog.size - 1 < 2 ^ 32 by omega)
-  have cZ := eq32 fpLt (show 0 < 2 ^ 32 by decide)
+  have cZ := eq32 (u32_of_cell fpLt) (show 0 < 2 ^ 32 by decide)
   obtain ⟨m0, r0rdi, r0rcx, r0rax, r0sp, r0bp, r014, w0, f0⟩ := wA_S0
   obtain ⟨m2, r2rdi, r2rcx, r2rax, r2sp, r2bp, r214, w2, f2⟩ := wA_S2
   obtain ⟨m3, r3rax, r3rbx, r3rcx, r3rdx, r3sp, r3bp, r314, w3, f3⟩ := wA_S3
@@ -345,7 +345,8 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     have H' := H.leaf hwf hm' r3sp r3bp r314 w3 f3
     have rg : ∀ {r : Reg64} {v : Sym}, wA.S3.reg r = some v → reg st'.data r = v.eval env :=
       fun h ↦ hm'.regs _ _ h
-    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, fpLt, H.stepsLt,
+    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, u32_of_cell fpLt,
+      H.stepsLt,
       by rw [rg r3rcx]; exact hrcx,
       .inl ⟨hpc', by rw [rg r3rdx, e2, hpe], ?_, H'.r14, ?_⟩⟩)
     · rw [rg r3rax, hf0]; rfl

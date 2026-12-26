@@ -270,7 +270,7 @@ theorem head_F (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       kp (by decide) (by decide) (by decide) A.w432, kp (by decide) (by decide) (by decide) A.w1232,
       slot_write' (c := c) hm' hr0 (o := 48) (n := 8) (v := .load 0 100 4)
         (fun j hj ↦ by rw [hmem]; interval_cases j <;> rfl) (by decide) eFp
-        (by have := H.fpLt; omega) (by decide),
+        (by have := u32_of_cell H.fpLt; omega) (by decide),
       kp (by decide) (by decide) (by decide) A.w72,
       slot_write' (c := c) hm' hr0 (o := 128) (n := 8) (v := .lit 27)
         (fun j hj ↦ by rw [hmem]; interval_cases j <;> rfl) (by decide) (lit_eval _ _) (by decide)

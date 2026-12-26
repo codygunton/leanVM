@@ -225,7 +225,8 @@ theorem run_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c.
     have h141 : reg st1.data .r14 = BitVec.ofNat 64 cell := (hk1 .r14 (by simp)).trans h14
     obtain ⟨hcw, hrdi, hrsi⟩ := extA_leaf
     refine P1.extend hpl (kr := [.rbx, .r13, .r14]) (by decide)
-      (fun _ h ↦ absurd h List.not_mem_nil) hcw hpc1 hX hrdi hrsi (K := nf + size) (by omega)
+      (fun _ h ↦ absurd h List.not_mem_nil) hcw hpc1 hX hrdi hrsi (K := nf + size)
+      (Nat.lt_of_le_of_lt hlt (Nat.pow_lt_pow_right (by decide) (by decide)))
       h131 hnc (fun st hs ↦ .done _ (.inr hs)) fun st2 hpc2 s2 P2 hx hk2 _ ↦ ?_
     obtain ⟨hwf2, hm2⟩ := P2.on.none_match 0
     obtain ⟨hq3, h3r12, h3rbp, -⟩ := t3028_leaf

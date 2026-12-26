@@ -22,7 +22,7 @@ The contracts of the functions `walk::<Mem>` calls on its `Mem`, as its handlers
 
 A call on the `Mem` at `ma` (`MemCallPre`, `MemCallPost`) steps the model's `Mem GPow`, held in
 memory as `MemHeld`: `MemFullAt` and the facts a call needs (the regions apart, live, none the runtime's). The GPow ones are
-`Hints.ExtendSpec`, `LogMissSpec` and `InsertSpec` at the `Mem`'s g-power table (`ma + 48`), as
+`Hints.ExtendAllocSpec`, `LogMissSpec` and `InsertSpec` at the `Mem`'s g-power table (`ma + 48`), as
 the walk calls them; `Mem::grow`'s is `Grow.GrowSpec` on the `Mem`. Each contract is a `SpecOrStop`
 over the stack `S` its proof needs; a panic or an allocation failure ends the run at a stop entry.
 
@@ -252,13 +252,13 @@ def ReadsGrowOneSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## The g-power table -/
 
 /-- **`GPow::extend(&mut self.g, upto)`** (RDI `ma + 48`, RSI), as `Machine::g_grow` calls it
-when `upto`'s stride is not covered: the model's `gGrow`. `upto` past `MAX_INDEX` fails
-`extend`'s assertion, a stop (`Hints.ExtendSpec` asks no bound): the dispatch's
-`max(pc + 2, fp)` has none. -/
+when `upto`'s stride is not covered: the model's `gGrow`. `upto` is below `MAX_INDEX`, `extend`'s assertion, so
+only an allocation failure stops it. -/
 def MemExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb ma, SpecOrStop (Kraken.label! gpowExtendLabel)
+  ∀ σ hm (x : Mem GPow) tb ma, Shim.SpecOrAlloc (Kraken.label! gpowExtendLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 48#64 ∧
-      x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride)
+      x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride ∧
+      (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex)
     (fun m m' ↦ MemCallPost rt S σ ma hm x tb (x.gGrow (reg m .rsi).toNat) (fun _ ↦ False) []
       (fun _ _ ↦ True) m m')
 

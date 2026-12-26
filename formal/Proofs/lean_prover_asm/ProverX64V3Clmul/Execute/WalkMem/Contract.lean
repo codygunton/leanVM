@@ -409,6 +409,8 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `fp` below `MAX_CELLS`: with `K.shared_size`, `g_grow(max(pc + 2, fp))` is below `MAX_INDEX`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
   /-- The blocks are not empty. -/
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + walkFrame) ∧
