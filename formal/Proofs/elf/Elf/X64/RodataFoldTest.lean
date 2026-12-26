@@ -14,7 +14,8 @@ Accepted, folded (`rodataFold`): an EXACT alias (a second label at `0x20300`, th
 table CONTAINED in `ro_tbl`, a table that crosses its end (PARTIAL), and a longer table that starts inside
 `ro_tbl` and ends after it. Rejected: the same overlaps without folding; different bytes in an overlap;
 a table overlapping the code, a GOT slot, a relocated table, a `PT_TLS` or `PT_GNU_RELRO` range (strict),
-an executable segment (strict); a relocated table at the address `0`, misaligned, or that wraps; a misaligned
+an executable segment (strict); a relocated table at the address `0`, misaligned, or that wraps; a table at
+`2 ^ 31` beside a relative word (accepted below it); a misaligned
 table, a misaligned FOLDED alias, a table past its segment, a table that wraps, a writable segment. Unit
 tests: `x64BytesAgree` on a containment and on a conflict.
 -/
@@ -194,6 +195,42 @@ theorem relroPlace_check :
       (lay [] (relro := [2 ^ 64 - 8]))).isOk = false ∧
     (x64RelroPlaceCheck (spec [] (align := relroAlign 8) (relro := [("rt", [.bytes (roAt 8 8)])]))
       (lay [] (relro := [2 ^ 64 - 16]))).isOk = true := by
+  decide +kernel
+
+/-- The segment's bytes with the relative word `ro_tbl - rt` (`-8`) at `0x20308`, and 8 bytes at `far` (the file's own
+start). -/
+private def elfRel (far : Nat) : ByteArray :=
+  mkElf codeBytes (roAt 0 8 ++ [0xf8, 0xff, 0xff, 0xff] ++ ro.drop 12) (extra := [(1, 4, far, 8)])
+
+/-- The read-only table `far` of 8 bytes at `a`, the file's start. -/
+private def farTbl (a : Nat) : List (Label × List UInt8 × Nat) := [("far", (elfRel a).data.toList.take 8, a)]
+
+private def relWord : List (Label × List RelroItem) := [("rt", [.rel32 "ro_tbl"])]
+
+private def relBytes : List (Label × List RelroItem) := [("rt", [.bytes [0xf8, 0xff, 0xff, 0xff]])]
+
+/-- The relative words' range (`x64Low31Check`): a file with a relative word is accepted where its last table is in the
+page before `2 ^ 31`, and refused where it is at `2 ^ 31`. The second file passes where the word is stated as bytes, so
+the refusal is this check's. -/
+theorem low31 :
+    accepts (spec (farTbl 0x7ffff000) (relro := relWord)) (lay (farTbl 0x7ffff000) (relro := [0x20308]))
+      (elfRel 0x7ffff000) = true ∧
+    accepts (spec (farTbl 0x80000000) (relro := relWord)) (lay (farTbl 0x80000000) (relro := [0x20308]))
+      (elfRel 0x80000000) = false ∧
+    accepts (spec (farTbl 0x80000000) (relro := relBytes)) (lay (farTbl 0x80000000) (relro := [0x20308]))
+      (elfRel 0x80000000) = true := by
+  decide +kernel
+
+/-- The bound of `x64Low31Check` is on a section's end: 8 bytes that end at `2 ^ 31 - 1` pass, at `2 ^ 31` they do not.
+The section that its error names is the first of `x64Low31Sections` past the bound, here `far`. -/
+theorem low31_bound :
+    (x64Low31Check (spec (farTbl 0x7ffffff7) (relro := relWord))
+      (lay (farTbl 0x7ffffff7) (relro := [0x20308]))).isOk = true ∧
+    (x64Low31Check (spec (farTbl 0x7ffffff8) (relro := relWord))
+      (lay (farTbl 0x7ffffff8) (relro := [0x20308]))).isOk = false ∧
+    ((x64Low31Sections (spec (farTbl 0x80000000) (relro := relWord))
+      (lay (farTbl 0x80000000) (relro := [0x20308]))).find? fun t => !decide (t.2.1 + t.2.2 < 2 ^ 31)) =
+      some ("far", 0x80000000, 8) := by
   decide +kernel
 
 /-- The image's first byte (`x64ImageBaseCheck`): with `headerAtZero`, a file whose first `PT_LOAD` maps its start, the 64

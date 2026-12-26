@@ -378,6 +378,65 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
     rw [← Nat.add_assoc, Host.addrOf_succ hprog, ih (by omega), hsize, ofNat_add_ofNat, hstep,
       Nat.add_assoc]
 
+/-- `flatSecsOk` gives each section's byte length. -/
+private theorem flatSecsOk_byteSize {I C : Type} (l : Sizes) : ∀ (secs : List (FlatSec I C)) (k m : Nat)
+    (hm : m < secs.length), flatSecsOk l secs k = true →
+    progByteSize l secs[m].prog (k + flatOffsetOf secs m) = secs[m].byteLen
+  | [], _, _, hm, _ => absurd hm (Nat.not_lt_zero _)
+  | [s], k, 0, _, h => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact h.1
+  | [_], _, m + 1, hm, _ => by simp at hm
+  | s :: t :: ss, k, 0, _, h => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact h.1.1
+  | s :: t :: ss, k, m + 1, hm, h => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at h
+    have ih := flatSecsOk_byteSize l (t :: ss) (k + s.prog.length + 1) m (Nat.lt_of_succ_lt_succ hm) h.2
+    rw [show k + s.prog.length + 1 + flatOffsetOf (t :: ss) m = k + flatOffsetOf (s :: t :: ss) (m + 1) by
+      simp only [flatOffsetOf]; omega] at ih
+    exact ih
+
+/-- **A code function's end.** If `lay.structuralOk spec`, the bytes of all directives of code function `i` are the sum
+of its instruction sizes in `lay`. -/
+public theorem X64ElfLayout.structuralOk_codeSize (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) {i : Nat} (hi : i < spec.codeFns.length) :
+    codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) spec.codeFns[i].2.length =
+      (lay.instrSizes.getD i []).foldl (· + ·) 0 := by
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst
+  obtain ⟨⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, hb⟩, hflatOk⟩, _⟩ := hst
+  have hmem : x64CodeFlatSec lay.codeAddrs[i] spec.codeFns[i].2 lay.instrSizes[i] ∈ lay.sortedSections spec :=
+    (mem_sortByVaddr _ _).mpr (mem_rawSections_code spec lay hlenC hlenS hi)
+  have hgetS : lay.instrSizes.getD i [] = lay.instrSizes[i] := by
+    simp [List.getD, show i < lay.instrSizes.length by omega]
+  rw [hgetS]
+  generalize lay.codeAddrs[i] = a at hmem
+  generalize lay.instrSizes[i] = szs at hmem ⊢
+  generalize spec.codeFns[i].2 = F at hmem ⊢
+  obtain ⟨m, hm, hsec⟩ := List.mem_iff_getElem.mp hmem
+  have hdsLen : (instrSizeList F szs).length = F.length := instrSizeList_length F szs
+  have hread : ∀ j (hj : j < (instrSizeList F szs).length),
+      (lay.flatLayout spec).instrSize (flatOffsetOf (lay.sortedSections spec) m + j) = max 1 (instrSizeList F szs)[j] ∧
+      (lay.flatLayout spec).alignSize (flatOffsetOf (lay.sortedSections spec) m + j) =
+        max 1 (instrSizeList F szs)[j] := by
+    intro j hj
+    have hflat := flattenDirSizes_getElem? (lay.sortedSections spec)
+      (fun s hs => X64ElfLayout.rawSections_dirSizes spec lay s ((mem_sortByVaddr _ _).mp hs))
+      m j _ (List.getElem?_eq_getElem hm) (by rw [hsec]; exact hdsLen ▸ hj)
+    rw [hsec, show (x64CodeFlatSec a F szs).dirSizes = instrSizeList F szs from rfl,
+      List.getElem?_eq_getElem hj] at hflat
+    obtain ⟨hfl, hget⟩ := List.getElem?_eq_some_iff.mp hflat
+    have h := flatLayout_instrSize spec lay hb _ hfl
+    rwa [hget] at h
+  have hsize := flatSecsOk_byteSize (lay.flatLayout spec) (lay.sortedSections spec) 0 m hm hflatOk
+  rw [Nat.zero_add, hsec, show (x64CodeFlatSec a F szs).prog = F from rfl,
+    show (x64CodeFlatSec a F szs).byteLen = szs.foldl (· + ·) 0 from rfl,
+    progByteSize_eq _ F (instrSizeList F szs) _ hdsLen.symm (fun j hj => (hread j hj).1)
+      fun j hj => (hread j hj).2] at hsize
+  unfold codeOffset
+  rw [List.take_of_length_le (by rw [List.length_zipWith]; omega)]
+  exact hsize
+
 /-- **The relative words of a relocated table that name code labels.** If `lay.structuralOk spec`,
 for a 4-byte word `.rel32 s` of table `j` of `spec.relroSecs` (a relative jump table's entry, `.long
 s - table`) where `s` is the label at directive `d` of code function `i`, the `Host` that `mkX64Host`
