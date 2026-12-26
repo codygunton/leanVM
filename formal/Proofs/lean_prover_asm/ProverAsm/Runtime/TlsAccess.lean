@@ -232,7 +232,7 @@ theorem tlsAccesses_of_call {rt : Runtime} {S : Nat} {tb : BitVec 64}
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hagree (8 + j) (by omega)
   refine (Spec.apply (s := ⟨m2, Kraken.label! "__tls_get_addr@PLT"⟩)
-    (TlsGetAddrSpec.plt htls hplt σ) rfl
+    (TlsGetAddrSpec.pltHole htls hplt σ) rfl
     ⟨hpre2, by rw [hrdi]; exact fun i hi ↦ hk2 _ (hidx.1 i hi), by rw [hrdi]; exact hidx.2.1,
       hdf2⟩).mono fun st ⟨hpc, hrsp, ⟨σ', hpost, hlive, hrax, hhole⟩, hdf'⟩ ↦ ?_
   refine ⟨hpc.trans hret, by rw [hrsp, hr2, BitVec.sub_add_cancel], hdf',

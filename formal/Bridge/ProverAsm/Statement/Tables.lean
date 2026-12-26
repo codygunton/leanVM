@@ -156,6 +156,11 @@ trampoline). -/
 def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ (t, 16)
 
+/-- **A local-dynamic `tls_index` at `t`** in `d` (`tlsIndexRegions`): its 16 bytes data memory, not wrapping
+around, and its offset word (the second) `0`, so `__tls_get_addr` returns the thread's block itself. -/
+abbrev TlsIndexAt (d : DataMem) (t : BitVec 64) : Prop :=
+  Mapped d t 16 ∧ NoWrap t 16 ∧ WordAt d (t + 8#64) 8 0
+
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
   ∀ t ∈ ts, Apart a len (Kraken.label! t.1).toBitVec t.2.length

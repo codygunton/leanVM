@@ -468,27 +468,6 @@ theorem tls_reg (P : LabelPlan) {r : Path} {a : BitVec 64 × Nat} (ha : a ∈ tl
     rw [BitVec.ofNat_add]
     exact hm
 
-/-- **Every `tls_index` of the image is in place**, its offset word `0`. -/
-theorem tls_at (P : LabelPlan) {r : Path} {l : Label} (hl : l ∈ tlsIndexSyms) : TlsIndexAt (mem r) (addrOf l) := by
-  have hr := tls_reg P (r := r) (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16))
-    (List.mem_map_of_mem (f := addrOf) hl))
-  dsimp only at hr
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hl
-  have h1 := tls_length
-  have hz : ∀ j < 9, ((List.range 8).map fun i ↦
-      ((List.replicate 144 (0 : UInt8)).getD (16 * j + 8 + i) 0).toNat * 256 ^ i).sum = 0 := by decide +kernel
-  have hb : 16 * j + 8 + 8 ≤ (List.replicate 144 (0 : UInt8)).length := by rw [List.length_replicate]; omega
-  have e : addrOf tlsIndexSyms[j] + 8#64 = BitVec.ofNat 64 0x2200000 + BitVec.ofNat 64 (16 * j + 8) := by
-    rw [P.tls j hj]
-    unfold tlsAddr
-    rw [BitVec.ofNat_add 0x2200000 (16 * j), BitVec.ofNat_add (16 * j) 8, BitVec.add_assoc]
-  refine ⟨hr.2, ?_, ?_⟩
-  · have := hr.1.2
-    unfold NoWrap
-    omega
-  · rw [e]
-    exact ⟨mapped_at hold_tls _ 8 hb, (wordOf_at hold_tls _ 8 hb).trans (hz j (by omega))⟩
-
 /-- Every region of the image: in `[0x8000, 0x2200090)`, off the GOT slots, and mapped. -/
 theorem img_reg (P : LabelPlan) {r : Path} {a : BitVec 64 × Nat} (ha : a ∈ imageRegions) :
     (0x8000 ≤ a.1.toNat ∧ a.1.toNat + a.2 ≤ 0x2200090) ∧ (a.1.toNat + a.2 ≤ 0xA000 ∨ 0xA068 ≤ a.1.toNat) ∧

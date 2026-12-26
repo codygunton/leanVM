@@ -9,8 +9,7 @@ public import ProverAsm.Runtime.Ranges
 
 `ProveCorrectOn` and `ExecuteCorrectOn` (`Bridge.ProverAsm.StatementX64.Prove`) take, of the call: a valid input
 (`ValidInput`), for `prove` its rate's word below `2 ^ 32`, for `execute` a buffer of fewer than `2 ^ 32` words, the
-loaded binary's bytes (`ImageData`), the thread-locals' offset words (`LoaderTls`),
-and `EntryPre` with the image premise `EntryImg`, which holds the runtime's
+loaded binary's bytes (`ImageData`), and `EntryPre` with the image premise `EntryImg`, which holds the runtime's
 contracts (`RuntimeContracts`), its precondition (`RtPre`) and the statics (`StaticsOk`). `Premises r S Sw n unit`
 is all of these at one state, with an input of one instruction, a buffer of one unit, `n` bytes of stack and the
 statics' memory `MJ r`, and what every memory that `StaticsOk` admits there holds. `WORKER_ID` and `SCRATCH` are
@@ -33,7 +32,6 @@ is, only that it is off the pool, the tables and the dispatcher's cells (`clause
 **Premises left.** `joint_fresh`, `joint_ready` and `joint_two` have none but the bound on the stack: the runtime's
 contracts are proved for the witness's C library (`EntryImg/Host.lean`, `runtimeContracts`). `premises_of` is the
 same on any host whose labels meet `LabelPlan`, with `RuntimeContracts` as its named premise.
-`LoaderTls` holds at all nine `tls_index`es.
 
 **What this does not show.**
 - `AllPlaced`, the end statements' premise that the host places the pinned prover's functions, is not among `Premises`:
@@ -345,8 +343,6 @@ structure Premises [Host] (r : Path) (S Sw n unit : Nat) : Prop where
   rate : xJ.rho < 2 ^ 32
   /-- The loaded binary's bytes are in memory. -/
   image : ImageData (mJ r)
-  /-- The thread-locals' offset words are `0`. -/
-  loader : LoaderTls (mJ r)
   /-- The entry's premise, with the image premise and the runtime's contracts and precondition, `WORKER_ID` and
   `SCRATCH` at the linked addresses. -/
   pre : EntryPre S Sw n unit wrt tb0 (hostWorkerCell tb0) hostScratchOff
@@ -358,12 +354,11 @@ structure Premises [Host] (r : Path) (S Sw n unit : Nat) : Prop where
     ∀ p, TlsCells tb0 (hostWorkerCell tb0) hostScratchOff p ∨ PoolMem poolJ wpJ (workers r) (mJ r).dmem p → M p
 
 /-- **The premises hold on any host with the labels of `LabelPlan`**, given the runtime's contracts there
-(`RuntimeContracts`), the premise on the host's code, on every path. -/
+(`RuntimeContracts`, the one premise on the host's code), on both paths. -/
 theorem premises_of [Host] (P : LabelPlan) (r : Path) {S Sw n unit : Nat} (hS : S ≤ n) (hn : n ≤ 2 ^ 30)
     (hu : unit = 1 ∨ unit = 8) (hc : RuntimeContracts wrt S Sw tb0 (hostWorkerCell tb0) hostScratchOff) :
     Premises r S Sw n unit := by
-  refine ⟨validInput, by decide, imageData P (r := r) rfl,
-    fun _ hl ↦ (tls_at P (r := r) hl).2.2, ?_,
+  refine ⟨validInput, by decide, imageData P (r := r) rfl, ?_,
     fun _ _ h ↦ staticsOk_needs P h⟩
   unfold EntryPre
   refine ⟨inputAt, outputAt hu, stackOk hn, by show rspJ.toNat % 16 = 8; decide, rfl, retAt,
