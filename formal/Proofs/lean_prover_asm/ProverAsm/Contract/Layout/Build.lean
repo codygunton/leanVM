@@ -497,7 +497,8 @@ def BlocksOffPool (pool wp : BitVec 64) (T : Nat) (d : DataMem) (bl : List (BitV
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
-writes: the execution's 296 bytes, the steps' `Blocks`, the vtables (`buildVtables`) and the `tls_index`; and from
+writes: the execution's 296 bytes, the steps' `Blocks`, the vtables (`buildVtables`) and the `tls_index`,
+the two that no code writes, `ro` in `SharedApart`; and from
 `g_pow`'s `TABLES`, which `g_powers`' dispatch may build: its own static, `.data._RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES`
 in the pinned assembly (line 447506, 56 bytes), apart from the `.bss` statics `TOPOLOGY` and `POOL`, from
 `GLOBAL_PANIC_COUNT` and from the thread-local `WORKER_ID`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
@@ -563,7 +564,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
-      vt ++ [(addrOf gPowTablesLabel, 56)]) m ∧
+      vt ++ [(addrOf gPowTablesLabel, 56)]) m vt ∧
     RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
