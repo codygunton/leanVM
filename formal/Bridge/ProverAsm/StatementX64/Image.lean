@@ -106,12 +106,13 @@ def LoaderTls [Kraken.Labels] (m : MachineData) : Prop :=
     ∀ p, InRegions (tlsIndexRegions (tlsIndexSyms.map addrOf)) p →
       ¬ InRegions (relroRegions proverData) p
 
-/-! ## Where the link puts the relocated tables -/
+/-! ## Where the link puts the relocated tables and the statics -/
 
-/-- **The relocated tables' places**: what the pinned code needs of the link's addresses beside `ImageData`, whose words
-do not give it. It speaks of labels alone, so a host fixes it before any call. On a linked file `verifyX64Elf` tests each
-of the three (`x64Low31Check`, `x64RelroPlaceCheck`, and the sections' places in `X64ElfLayout.structuralOk`);
-a host whose link puts these tables elsewhere may run the code wrongly, and the end statements say nothing of it. -/
+/-- **The relocated tables' and the statics' places**: what the pinned code needs of the link's addresses beside
+`ImageData`, whose words do not give it. It speaks of labels alone, so a host fixes it before any call. On a
+linked file `verifyX64Elf` tests each of the four (`x64Low31Check`, `x64RelroPlaceCheck`, the sections' places in
+`X64ElfLayout.structuralOk`, and `x64DataAlignCheck`); a host whose link puts these elsewhere may run the code wrongly,
+and the end statements say nothing of it. -/
 structure LinkedPlaces [Kraken.Labels] : Prop where
   /-- Each target of a relative word is within `2 ^ 31` bytes of its table. A jump table holds the offset's low 32 bits
   alone, and the code reads them back sign-extended (`movslq`): farther away, it jumps to another address. -/
@@ -129,6 +130,10 @@ structure LinkedPlaces [Kraken.Labels] : Prop where
   apart : ∀ t ∈ proverRelro, ∀ t' ∈ proverRelro, t.1 ≠ t'.1 →
     Apart (Kraken.label! t.1).toBitVec (t.2.map BinaryBridge.RelroItem.size).sum
       (Kraken.label! t'.1).toBitVec (t'.2.map BinaryBridge.RelroItem.size).sum
+  /-- Each static is off the address `0`. A `OnceLock`'s initializer takes the reference to its static out of an
+  `Option` (`Option::take().unwrap()`, `std`'s `once.rs`), whose `None` is the null pointer: for a static at `0` it
+  panics. -/
+  statics : ∀ t ∈ proverData, 0 < (Kraken.label! t.1).toBitVec.toNat
 
 /-! ## The image against the call's objects and the runtime -/
 

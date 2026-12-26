@@ -7,7 +7,7 @@ import Elf.X64.Low31
 import ProverX64V3Clmul.Execute.ExecOnce.EntryRel32
 
 /-!
-# Where an accepted ELF puts the relocated tables
+# Where an accepted ELF puts the relocated tables and the statics
 
 On the host of an accepted layout with any further sections `X` (`mkX64HostExt`), for the tables of `proverRelro`:
 
@@ -15,7 +15,8 @@ On the host of an accepted layout with any further sections `X` (`mkX64HostExt`)
   the tables below `2^31`, and each target is a label of the ingested code or a read-only table, `rel32_defined`);
 - `relro_placed`: each table is off the address `0`, at its alignment (`tableAlign`), and ends below `2^64`
   (`x64RelroPlaceCheck`, `x64Low31Check`);
-- `relro_apart`: two tables of different labels share no byte (`structuralOkExt`).
+- `relro_apart`: two tables of different labels share no byte (`structuralOkExt`);
+- `statics_pos`: each static of `proverData` is off the address `0` (`x64DataAlignCheck`).
 
 Two read-only tables may share bytes in an accepted layout (`rodataFold`), so for them there is no third fact.
 -/
@@ -207,5 +208,41 @@ public theorem relro_apart (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (relro_mem ht)
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp (relro_mem ht')
   exact relroSecs_apart hok spec_rel32 hX hi hj hne
+
+/-- Static `j` of the spec is off the address `0`, and below `2 ^ 64`. -/
+theorem dataSec_pos (hok : verifyX64Elf spec elfBytes lay = .ok ()) (hX : lay.structuralOkExt spec X = true) {j : Nat}
+    (hj : j < spec.dataSecs.length) : 0 < lay.dataAddrs.getD j 0 ∧ lay.dataAddrs.getD j 0 < 2 ^ 64 := by
+  have h := hX
+  simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, hlen⟩, _⟩, _⟩, hflat⟩, _⟩ := h
+  have hj2 : j < lay.dataAddrs.length := by omega
+  have e : lay.dataAddrs.getD j 0 = lay.dataAddrs[j] := by simp [List.getD, hj2]
+  have hz : j < (spec.dataSecs.zip lay.dataAddrs).length := by rw [List.length_zip]; omega
+  have hzip : (spec.dataSecs[j], lay.dataAddrs[j]) ∈ spec.dataSecs.zip lay.dataAddrs :=
+    List.mem_iff_getElem.mpr ⟨j, hz, List.getElem_zip⟩
+  have hmem : x64RelroFlatSec spec.dataSecs[j].1 spec.dataSecs[j].2 lay.dataAddrs[j] ∈
+      lay.sortedSectionsExt spec X := by
+    refine (mem_sortByVaddr _ _).mpr (List.mem_append_left X ?_)
+    refine List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, hzip, rfl⟩)))))
+  obtain ⟨m, hm, he⟩ := List.mem_iff_getElem.mp hmem
+  have hlt := (flatSecsOk_chain _ _ _ hflat m hm).2.1
+  rw [he] at hlt
+  rw [e]
+  exact ⟨verifyX64Elf_dataPos hok hzip, Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hlt⟩
+
+/-- **Each static is off the address `0`.** -/
+public theorem statics_pos (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
+    (hX : lay.structuralOkExt proverX64ElfSpec X = true) :
+    letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+    ∀ t ∈ proverData, 0 < (Kraken.label! t.1).toBitVec.toNat := by
+  letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+  intro t ht
+  have hd : proverX64ElfSpec.dataSecs = proverData := by simp only [proverX64ElfSpec]
+  rw [← hd] at ht
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp ht
+  obtain ⟨h0, h64⟩ := dataSec_pos hok hX hj
+  rw [structuralOkExt_data hX j hj, Int64.toBitVec_ofNat', BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64]
+  exact h0
 
 end ProverAsm.Statement.X64

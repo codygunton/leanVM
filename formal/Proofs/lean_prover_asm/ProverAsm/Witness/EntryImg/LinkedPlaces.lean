@@ -58,6 +58,12 @@ theorem linkedPlaces_j (P : LabelPlan)
     unfold Apart
     rw [rel_nat P hi, rel_nat P hj]
     omega
+  statics t ht := by
+    obtain ⟨i, hi, rfl⟩ := mem_dat ht
+    have hb := dat_bounds i hi
+    have h : (Kraken.label! (dat i).1).toBitVec = BitVec.ofNat 64 (datAddr i) := P.dat i hi
+    rw [h, toNat_lit (n := datAddr i) (by omega)]
+    omega
 
 /-- **`LinkedPlaces` on the joint host.** -/
 theorem linkedPlaces_jhost (neg : Bool) : @LinkedPlaces (jlabels neg) :=
