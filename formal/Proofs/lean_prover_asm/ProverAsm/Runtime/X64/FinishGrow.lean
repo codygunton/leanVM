@@ -1282,7 +1282,7 @@ theorem entry_err {ret : Nat} (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S)
   have hb1 : ((fgEntry F ret).envAt k (g0 F m0) m0).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [hreg]; rfl
   obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt hpre hS hA hreg hm hpc hok hL hA.p
-    (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, ⟨hpre.2.1.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
+    (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
   have hw1 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) hw
   rw [BitVec.add_zero] at hw1
   refine ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
