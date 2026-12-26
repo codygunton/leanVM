@@ -135,7 +135,7 @@ theorem gotSlotsB : GotSlots σ1 dmB := by
     omega
 
 theorem rtPreB {n : Nat} (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 mB := by
-  refine ⟨stackOk_mB hn, trivial,
+  refine ⟨stackOk_mB hn, trivial_inv,
     ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1], fun _ hb ↦ by simp [σ1] at hb⟩,
     fun _ _ h ↦ h, gotSlotsB, fun l hl i hi h ↦ ?_⟩
   have := runtimeSyms_idxOf_lt l hl
