@@ -22,8 +22,7 @@ import ProverAsm.Heavy
 - `startCallees_of_contracts`: every field of `StartCallees` from `StartPlaced`,
   `RuntimeContracts rt S0 Sw tb cell off` and `DfKept`, but `RandomState::new`'s keys
   (`RandomStateSpec`), which rest on `hashmap_random_keys`' contract;
-- `start_spec_of_contracts`: `start`'s contract from these, the entry's `KEYS` facts (`KeysEntry`)
-  and the entry's facts `Program::new` reads (`TailEntry`).
+- `start_spec_of_contracts`: `start`'s contract (`StartSpecK`) from these.
 
 The callees' budget `S` is `Program::new`'s: its frame's 544 bytes, then `driftsort_main`'s path
 (`S0 + 9920`, and `driftsortBcFrames`).
@@ -181,11 +180,8 @@ theorem start_spec_of_contracts {SM : BitVec 64 → Prop} {k : Nat}
     (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k)
     (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced) (hdk : DfKept)
     (h : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 10464 ≤ S) (hSs : 10608 ≤ S)
-    (hrk : RandomStateSpec rt S SM tb)
-    (hw : ∀ c : SC, c.k = k → c.rt = rt → c.S = S → c.H = ProverAsm.Model.SipHash.sipU32 → c.SM = SM →
-      SHyp c → KeysEntry c tb ∧ TailEntry c) :
-    StartSpecK shimRepr rt (S + fsz) SM :=
-  start_spec hps hl (startCallees_of_contracts hp hdk h hS hSs hrk) (by omega) hw
+    (hrk : RandomStateSpec rt S SM tb) : StartSpecK shimRepr rt (S + fsz) SM tb :=
+  start_spec hps hl (startCallees_of_contracts hp hdk h hS hSs hrk) (by omega)
 
 end
 

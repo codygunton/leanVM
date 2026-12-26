@@ -96,35 +96,54 @@ theorem tablesRegion_image : InImage ProgramNew.tablesRegion := by
   exact List.mem_append_right _ (List.mem_map_of_mem (f := fun t : Label × List RelroItem ↦
     ((Kraken.label! t.1).toBitVec, (t.2.map RelroItem.size).sum)) ht)
 
-/-- **Every region of the data `start` and its callees read is the image's.** -/
-theorem staticRegions_image : ∀ r ∈ staticRegions, InImage r := by
-  have table : ∀ {ts : List (Label × List UInt8)},
-      ts ∈ [ProverAsm.Statement.Bus.clmulRodata, ProverAsm.Statement.Keccak.keccakFTables] →
-      ∀ r ∈ ProverAsm.Statement.tableRegions ts, InImage r := by
-    intro ts hts r hr
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-    obtain ⟨hm, h0⟩ := startTables_mem hts ht
-    exact (inRo_table (l := t.1) (bs := t.2) hm rfl h0).image
-  intro r hr
+/-- The read-only data of `startRo` lie in the read-only or the relocated tables. -/
+theorem startRo_inRo {r : BitVec 64 × Nat} (hr : r ∈ startRo) : InRo r :=
+  ⟨startRo_pos r hr, r, startRo_ro r hr, 0, Nat.le_of_eq (Nat.zero_add _), (BitVec.add_zero _).symm⟩
+
+/-- `clmul`'s and `keccak_f`'s tables lie in the read-only tables. -/
+theorem startTable_inRo {ts : List (Label × List UInt8)}
+    (hts : ts ∈ [ProverAsm.Statement.Bus.clmulRodata, ProverAsm.Statement.Keccak.keccakFTables])
+    {r : BitVec 64 × Nat} (hr : r ∈ ProverAsm.Statement.tableRegions ts) : InRo r := by
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨hm, h0⟩ := startTables_mem hts ht
+  exact inRo_table (l := t.1) (bs := t.2) hm rfl h0
+
+/-- The vtable slot of `TABLES`' initializer lies in the relocated tables. -/
+theorem gPowInitSlot_inRo : InRo (addrOf gPowInitVtableLabel + 32#64, 8) := by
+  obtain ⟨once, h⟩ := gPowInitVt_relro
+  exact inRo_relroAt (N := 40) (o := 32) (w := 8) h rfl (by decide) (by decide)
+
+/-- **A region of the data `start` and its callees read** lies in the read-only or the relocated tables, but `TABLES`
+and `KEYS`' `tls_index`. -/
+theorem staticRegions_ro {r : BitVec 64 × Nat} (hr : r ∈ staticRegions) :
+    InRo r ∨ r = ProgramNew.tablesRegion ∨ r = (addrOf keysTlsIndexLabel, 16) := by
   unfold staticRegions at hr
   rcases List.mem_append.mp hr with hr | hr
   swap
-  · exact table (List.mem_cons_of_mem _ List.mem_cons_self) r hr
+  · exact .inl (startTable_inRo (List.mem_cons_of_mem _ List.mem_cons_self) hr)
   rcases List.mem_append.mp hr with hr | hr
   swap
-  · exact table List.mem_cons_self r hr
+  · exact .inl (startTable_inRo List.mem_cons_self hr)
   rcases List.mem_append.mp hr with hr | hr
-  · have h : InRo r := ⟨startRo_pos r hr, r, startRo_ro r hr, 0, Nat.le_of_eq (Nat.zero_add _),
-      (BitVec.add_zero _).symm⟩
-    exact h.image
+  · exact .inl (startRo_inRo hr)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
-    · exact tablesRegion_image
-    · obtain ⟨once, h⟩ := gPowInitVt_relro
-      exact (inRo_relroAt (N := 40) (o := 32) (w := 8) h rfl (by decide) (by decide)).image
-    · refine ⟨Nat.succ_pos 15, _, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-        (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem keysTlsIndex_mem)))), 0,
-        Nat.le_of_eq (Nat.zero_add _), (BitVec.add_zero _).symm⟩
+    · exact .inr (.inl rfl)
+    · exact .inl gPowInitSlot_inRo
+    · exact .inr (.inr rfl)
+
+/-- `KEYS`' `tls_index` is one of the image's regions. -/
+theorem keysIdx_image : InImage (addrOf keysTlsIndexLabel, 16) :=
+  ⟨Nat.succ_pos 15, _, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem keysTlsIndex_mem)))), 0,
+    Nat.le_of_eq (Nat.zero_add _), (BitVec.add_zero _).symm⟩
+
+/-- **Every region of the data `start` and its callees read is the image's.** -/
+theorem staticRegions_image : ∀ r ∈ staticRegions, InImage r := fun r hr ↦ by
+  rcases staticRegions_ro hr with h | rfl | rfl
+  · exact h.image
+  · exact tablesRegion_image
+  · exact keysIdx_image
 
 end Regions
 

@@ -25,7 +25,8 @@ public import ProverAsm.Model.End.Repr
   `PErrWit` (the failures), each with an oracle prefix `o` and what `start` leads to on it
   (`Leads`);
 - `StartKeeps`, `StartPostK`, `StartSpecK`: `start`'s contract with what a success leaves of the live blocks, `TABLES`
-  and the hole; `StartSpecK.stop`: it gives `StartSpecStop`.
+  and the hole, at a call that meets `StartPreK`: `StartPre` with what it does not say of the statics memory
+  (`KeysPre`, `TailPre`). An entry's call gives it (`startPreK_of_call`, `Shim/Start/OfEntry.lean`);
 - `Final`: the run's end `StartSpecK` asks: `start`'s return with `StartPostK`, or a stop entry.
 
 A walk between boundary cuts is stated in continuation form: from `At2 … A (PA c) g s`, given
@@ -138,9 +139,26 @@ structure SHyp [Host] (c : SC) : Prop where
   input : InputWith c
 
 /-- **`RandomState::new`'s statics at the entry** (`KeysPre` with `start`'s `S + fsz` bytes of
-stack), on the thread whose block of thread-local storage is at `tb`. A named hypothesis of
-`start_spec`. -/
+stack), on the thread whose block of thread-local storage is at `tb`: part of `StartPreK`. -/
 def KeysEntry [Host] (c : SC) (tb : BitVec 64) : Prop := KeysPre c.SM tb c.σ₀ c.m0 (c.S + fsz)
+
+/-- **What phase H's `Program::new` needs of a call of `start`** at `m`, the runtime at `σ`, with `S` bytes of stack:
+RSP `8` modulo `16`, the stack off the live blocks, `TABLES` apart from them, from the read-only tables
+`Program::new`'s callees read and from its initializer's vtable slot, and in the statics memory `SM`, which
+`Program::new`'s `g_pow` writes. -/
+def TailPre [Kraken.Labels] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
+  (rspOf m).toNat % 16 = 8 ∧
+    StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    (∀ b ∈ σ.live, Apart b.1 b.2 ProgramNew.tablesRegion.1 56) ∧
+    Commit.X64.RegionsApart [ProgramNew.tablesRegion] (tableRegions Bus.clmulRodata ++
+      tableRegions Keccak.keccakFTables ++
+      (ProgramNew.jumpTables ++ [ProgramNew.compiledDropJt]).map fun t ↦
+        ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ∧
+    Apart (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64) 8 ProgramNew.tablesRegion.1 56 ∧
+    ∀ i < 56, SM (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)
+
+/-- `TailPre` at the call `c`: part of `StartPreK`. -/
+def TailEntry [Host] (c : SC) : Prop := TailPre c.SM c.σ₀ c.m0 (c.S + fsz)
 
 /-! ## The callees -/
 
@@ -349,14 +367,17 @@ theorem StartPostK.post [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : N
     StartPostM PR rt S SM σ x m m' :=
   let ⟨σ', h1, h2, h3, h4, _⟩ := h; ⟨σ', h1, h2, h3, h4⟩
 
-/-- **`start`'s contract with what it leaves**: `StartSpecStop` with the postcondition `StartPostK`. -/
-def StartSpecK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
-  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPre rt S SM σ x R buf cap)
-    (StartPostK PR rt S SM σ x)
+/-- **`start`'s precondition with the statics it writes**: `StartPre`, and what it does not say of the statics memory
+`SM`, on the thread whose block of thread-local storage is at `tb`: `RandomState::new`'s (`KeysPre`) and
+`Program::new`'s (`TailPre`). -/
+def StartPreK [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (x : Input)
+    (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop :=
+  StartPre rt S SM σ x R buf cap m ∧ KeysPre SM tb σ m S ∧ TailPre SM σ m S
 
-theorem StartSpecK.stop [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
-    (h : StartSpecK PR rt S SM) : StartSpecStop PR rt S SM := fun σ x R buf cap m hpre ↦
-  (h σ x R buf cap m hpre).mono fun _ hf ↦ hf.imp (fun hr ↦ ⟨hr.1, hr.2.1, hr.2.2.post⟩) id
+/-- **`start`'s contract with what it leaves**: from `StartPreK`, it returns with `StartPostK` or stops. -/
+def StartSpecK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
+  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPreK rt S SM tb σ x R buf cap)
+    (StartPostK PR rt S SM σ x)
 
 /-- **The run's end** `StartSpecK` asks of a call of `start` with `S + fsz` bytes of stack: the
 return with `StartPostK`, or a stop entry. -/
