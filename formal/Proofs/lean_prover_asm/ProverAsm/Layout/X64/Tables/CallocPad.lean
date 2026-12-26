@@ -306,13 +306,13 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
   let env2 := Env.ofMachine st'.data [(stackBelow m 16, 16 + 8), (reg m .rdi, 24)] (fun _ ↦ 0) ret3
   have hkm2 : ∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome :=
     fun q ho hq ↦ hsv.2 _ (fun h ↦ h.elim ho False.elim) (hk1m _ hq)
+  have hstk16 : ∀ q, InRange (stackBelow m 16) 24 q → ¬ σ.own q := fun q hq ↦
+    (Commit.X64.Finish.stack_ok hrt (by
+      unfold InRange at hq; unfold scratchRet InRange; unfold stackBelow at hq; bv_omega)).2
   have hwf2 : env2.WF := by
-    refine Env.wf_of ⟨⟨fun i hi ↦ hkm2 _ (hrt.2.2.2.1 _ (by
-      rw [show (stackBelow m 16, 16 + 8).1 + BitVec.ofNat 64 i = rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 16 + i) by
-        apply BitVec.eq_of_toNat_eq
-        simp only [stackBelow, BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
-        omega]
-      exact inRange_add (by omega) (by omega))) (hfm i hi), show NoWrap (rspOf m - 16#64) 24 by
+    refine Env.wf_of ⟨⟨fun i hi ↦ hkm2 _ (hstk16 _ (by
+      unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)) (hfm i hi), show NoWrap (rspOf m - 16#64) 24 by
       unfold NoWrap; rw [hr16]; omega⟩, ⟨fun i hi ↦ hkm2 _ (hono i hi) (hom i hi), show NoWrap (reg m .rdi) 24 by
       unfold NoWrap; omega⟩, trivial⟩ (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
     rw [List.mem_singleton] at he; subst he

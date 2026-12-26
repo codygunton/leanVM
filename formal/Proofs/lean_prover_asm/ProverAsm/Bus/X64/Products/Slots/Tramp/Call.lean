@@ -137,7 +137,7 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
   -- The callee's stack, inside the trampoline's below its saved registers.
   have hrspN : (rspOf st.data).toNat = (rspOf m).toNat - fr n := by rw [hrsp, hfb]
   have hst : StackOk st.data S' := by
-    have hstk : ∀ j < S', ¬ σ.own (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j) ∧
+    have hstk : ∀ j < S' + 8, ¬ σ.own (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j) ∧
         (m.dmem.get? (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
       have hm := hx.st.2.2 (S - fr n - S' + j) (by omega)
       have hsr : scratchRet m S (rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fr n - S' + j)) :=

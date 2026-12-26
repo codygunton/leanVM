@@ -235,9 +235,10 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
           by_contra hz
           rw [Nat.not_lt, Nat.le_zero] at hz
           simp [InRange, lineBlock, hz] at hq
-        obtain ⟨e, hi⟩ := eq_add_of_inRange hq
+        have e : q = (lineBlock (lines j)).1 + BitVec.ofNat 64 (q - (lineBlock (lines j)).1).toNat := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
         rw [e]
-        exact hrt.2.1.1 _ (hlv hpos) _ hi
+        exact hrt.2.1.1 _ (hlv hpos) _ hq
     refine ⟨ScratchAt.of_inScratch hsa (fun q hq hm ↦ hkeptT q (hscrOwn q hq) hm) hsoM fun q hq hm h ↦ ?_,
       fun h ↦ by rw [hkl]; exact hlv h, hdis, fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩, by rw [hthr.1]; exact htls,
       fun p hp ↦ ?_, fun p hp b hb ↦ hnl p hp b (by rwa [hkl] at hb)⟩
