@@ -91,7 +91,7 @@ theorem regionsOff_sub (hstk : StackOk m0 S) (hreg : Regions σ0 m0 S R) {r : Bi
 
 /-- **The frame with its return slot.** -/
 theorem regionsOff_frame {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {Sf size : Nat}
-    {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc Sf size rs m0) (hstk : StackOk m0 S)
+    {rs ix : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc Sf size rs m0 ix) (hstk : StackOk m0 S)
     (hS : 8 ≤ S) : RegionsOff σ0 S m0 [(fragBase m0, size + 8)] := fun p ⟨r, hr, hin⟩ => by
   rw [List.mem_singleton] at hr
   subst hr
@@ -272,8 +272,8 @@ theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
 /-- **The bytes the pool reads at the start (`PoolReads`) are off a callee's footprint**: none of the runtime's,
 of the start's stack and return address, or of the regions `rs` the frame names (`FragmentFrame`); from
 `SharedApart` (the bytes a dispatch reads), the scratches (`PoolReady`, `FragmentFrame`) and `ScratchPre`. -/
-theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : Nat}
-    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0)
+theorem poolReads_off {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size : Nat}
+    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0 ix)
     (hready : PoolReady σ0 T pool wp cell sc m0.dmem)
     (hsp : ScratchPre T sc rs) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
@@ -339,8 +339,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
   {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
-theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs : List (BitVec 64 × Nat)}
-    (hF : FragmentFrame σ0 pool wp cell T sc Sf size rs m0) (hstk : StackOk m0 S) (hS : 8 ≤ S)
+theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs ix : List (BitVec 64 × Nat)}
+    (hF : FragmentFrame σ0 pool wp cell T sc Sf size rs m0 ix) (hstk : StackOk m0 S) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, size + 8)) {σ : RtState} {T' : Nat}
     (hrt : RtF rt σ0 T' sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ size + 8)) = true)

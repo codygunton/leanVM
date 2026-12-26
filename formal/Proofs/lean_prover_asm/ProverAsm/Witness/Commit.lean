@@ -1244,20 +1244,20 @@ apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `S
 not wrapping), apart from each other, none of the runtime's, above the GOT and not wrapping, and apart from the
 stack and the return address, the scratches and `rs`. -/
 theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
-    {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
+    {sc : Scratches} {rs ix : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
     (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
     (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions SL q)
     (hwm : ∀ q, WorkerMem σ wp T sc.tbs m.dmem q → InRegions (PL ++ SL) q)
     (hix : 2 ≤ T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧
-      GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16))
+      GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16) ∧ r ∈ ix)
     (hsm : StartReady σ T sc.tbs m.dmem)
     (htw : NoWrap (addrOf topologyLabel) topoBytes) (hpw : NoWrap (addrOf poolLabel) poolStaticBytes)
     (hap : RegionsApart PL SL) (hst : RegionsApart (PL ++ SL) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
     (hrs : RegionsApart (PL ++ SL) (sc.regions T ++ rs)) (ho : ∀ q, InRegions (PL ++ SL) q → ¬ σ.own q)
     {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hgn : g + 104 ≤ 2 ^ 64) (hl : ∀ r ∈ PL ++ SL, g + 104 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64) :
-    SharedApart σ S pool wp T cell sc rs m := by
+    SharedApart σ S pool wp T cell sc rs m ix := by
   refine ⟨fun q h1 h2 ↦ hap q (hp q h1) (hs q h2), htw, hpw, fun q hq ↦ ?_, hix, hsm⟩
   have hin : InRegions (PL ++ SL) q :=
     hq.elim (fun hq ↦ hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)) (hwm q)
@@ -1273,10 +1273,10 @@ theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp ce
 
 /-- **The pool's memory and the statics are safe**, at `m` with `S` bytes of stack, from the regions `rs`:
 their regions apart from the stack and the return address, the scratch and `rs`. -/
-theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
+theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (hd : m.dmem = dm)
     (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
     (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ rs)) :
-    SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m :=
+    SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m ix :=
   sharedApart_regions poolLay staticLay (fun _ h ↦ poolMem_in (hd ▸ h))
     (fun _ ↦ statics_in addr_topology addr_pool addr_panic) (fun _ h ↦ workerMem_in (hd ▸ h))
     (fun h ↦ absurd h (by decide)) (fun h ↦ absurd h (by decide))
@@ -1660,7 +1660,7 @@ def locC : CommitLoc :=
 /-- An enclosing frame of `size` bytes in the region at entry `i` of the memory, above the GOT slots: its
 bytes and the 8 below them none of the runtime's and in no scratch; the pool's memory and the statics apart from
 the stack, the frame and the regions `rs` (`sharedApart_of`). -/
-theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat)
+theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (m : MachineData) (i : Nat)
     (hi : i < ents.length) (hr : rspOf m = ents[i].1) (hd : m.dmem = dm) (hl : size ≤ ents[i].2.2.length)
     (h8 : 8 ≤ (rspOf m).toNat) (hno : (rspOf m).toNat + size ≤ 2 ^ 64)
     (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, size + 8)] (scr.regions 1))
@@ -1669,7 +1669,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
     (hgot : 104 + 8 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + size ≤ 2 ^ 64)
     (hstk : StackOk m 0) (hss : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2)
     (hlv : StackOffLive σ (rspOf m - BitVec.ofNat 64 8) (size + 8)) :
-    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m := by
+    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m ix := by
   refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩,
       sharedApart_of 0 m _ hd hst hrs,
       gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega)),
@@ -1678,7 +1678,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
   · simp only [InRange, off]
     bv_omega
 
-theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat) (hi : i < ents.length)
+theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × Nat)} (m : MachineData) (i : Nat) (hi : i < ents.length)
     (hr : rspOf m = ents[i].1) (hd : m.dmem = dm) (hl : 8 ≤ ents[i].2.2.length) (h8 : 8 ≤ (rspOf m).toNat)
     (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64)
     (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, 16)] (scr.regions 1))
@@ -1687,7 +1687,7 @@ theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat
     (hgot : 104 + 8 ≤ (rspOf m).toNat)
     (hss : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2)
     (hlv : StackOffLive σ (rspOf m - BitVec.ofNat 64 8) (8 + 8)) :
-    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 8 rs m :=
+    FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 8 rs m ix :=
   fragmentFrame_of 8 rs m i hi hr hd hl h8 hno hsc hst hrs ⟨hgot, hno⟩ (stackOk0 m i hi hr hd hl hno) hss hlv
 
 /-- A state whose RSP is at `0x81000`, the start of `FROBENIUS`'s 6144 bytes: a mapped region of more than `2888`
