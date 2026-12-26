@@ -1310,6 +1310,18 @@ theorem mapped_scratchTls : ∀ r ∈ tlsIndexRegions [addrOf scratchTlsIndexLab
   subst hr
   exact scratchTls_m.1
 
+/-- **`SCRATCH`'s `tls_index` is sound at `m`** over `dm`, for a call that writes the regions `rs`: off the stack and
+apart from `rs` by hypothesis. -/
+theorem scratchIndexPre_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
+    (hst : OffStack m S (addrOf scratchTlsIndexLabel) 16)
+    (hrs : RegionsApart (tlsIndexRegions [addrOf scratchTlsIndexLabel]) rs) :
+    ScratchIndexPre S σ 1 0x4000 0x5000 0x6000 scr rs m := by
+  unfold ScratchIndexPre
+  rw [hd]
+  exact ⟨scratchTls_m, rodataSafe _ (by decide) mapped_scratchTls, hst, scratchPre _ (by decide), hrs,
+    fun q hq ↦ regionsApart_of (poolLay ++ staticLay) _ (by decide) q (hq.elim dispatchReads_in workerMem_in),
+    scratchDtpoff_scr, cxaLinked⟩
+
 /-- The `tls_index`'s region is data memory. -/
 theorem mapped_tls : ∀ r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel], Mapped dm r.1 r.2 := by
   intro r hr
@@ -1553,8 +1565,10 @@ theorem transform_pre_of {Adm : List (BitVec 64 × Nat) → Prop} (j : SinkJob) 
     inlineDispatchPre sTr rfl _ mapped_vt_transform (by decide)
       (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
     scratchTls_m, scratchDtpoff_scr, cxaLinked,
-    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, hshared,
-    by rw [aTr_regions]; exact hadm, hreads, hheap, hign, stackOffLive_of (by decide), hjmap, hwh, hpool, hfresh,
+    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_,
+    fun p h ↦ hshared p (h.imp_right fun h ↦ h.resolve_right fun h ↦ absurd h.1 (by decide)),
+    by rw [aTr_regions]; exact hadm, hreads, hheap, hign, stackOffLive_of (by decide), hjmap, hwh,
+    fun b hb p hp h ↦ h.elim (hpool b hb p hp) fun h ↦ absurd h.1 (by decide), hfresh,
     by decide⟩
   · rw [aTr_regions]; exact RegionsRo.of_regions (regions_of _ _ _ (by decide) (by decide) (by decide))
   · rw [aTr_regions]; exact scratchPre _ (by decide)
@@ -1640,7 +1654,8 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
     vtablesAt_rows, rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic), ?_, ?_,
     inlineDispatchPre sRo rfl _ mapped_vt_rows (by decide)
       (stackOk0 sRo 38 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide), ?_,
-    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_⟩
+    sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_,
+    scratchIndexPre_of _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) ?_⟩
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
@@ -1648,6 +1663,7 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
   · rw [rowsRegions_ro]; exact scratchPre _ (by decide)
   · rw [rowsRegions_ro]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+  · rw [rowsRegions_ro]; exact regionsApart_of _ _ (by decide)
   · rw [rowsRegions_ro]; exact regionsApart_of _ _ (by decide)
 
 /-! ## `commit_keeping` -/

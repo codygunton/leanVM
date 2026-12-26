@@ -451,7 +451,8 @@ theorem transform_pre_merkle :
     have hi' : i < 2 := by rw [hn] at hi; exact hi
     exact fitsM hk (by rw [hrows]; exact hi') (by rw [hk]; rfl)
   · -- `J` off the panic count and the dispatch's shared memory
-    exact apart (regionsApart_of ownLay (poolLay ++ staticLay) (by decide +kernel)) (jM_in hj) (dispatchReads_in hp)
+    exact apart (regionsApart_of ownLay (poolLay ++ staticLay) (by decide +kernel)) (jM_in hj)
+      (hp.elim dispatchReads_in workerMem_in)
   · -- the calls are admissible
     rw [hn]
     refine merkle_sinkAdmissible σ 1 scr 0x6000 aTr (aTr.blockLog 1) 0 2 blkM blkM JM HM rsT layoutM
