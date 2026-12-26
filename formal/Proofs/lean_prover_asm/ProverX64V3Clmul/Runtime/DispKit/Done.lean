@@ -32,7 +32,7 @@ variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {lines : Nat → BitVec 6
 theorem rtStep_refl {d : MachineData} (hI : HeadInv K c σc lines d) :
     RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σc lines d d :=
   ⟨hI.rt, hI.tls, fun i hi _ hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun _ hb _ ↦ hb, fun _ hp ↦ .inl hp,
-    fun _ hb hn ↦ absurd hb hn⟩
+    fun _ hb hn ↦ absurd hb hn, rfl, rfl⟩
 
 omit [Host] in
 /-- A frame byte from region `0`'s `16`: on the call's stack, in neither the frame's lowest `16`

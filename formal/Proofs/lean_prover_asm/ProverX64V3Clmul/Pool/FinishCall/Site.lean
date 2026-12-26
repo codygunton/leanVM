@@ -292,7 +292,8 @@ theorem TlsScratch.of_off [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat �
     (hC : ∀ q, C q → OffRt σ T tbs off lines q) : TlsScratch σ T tbs off lines d' := fun i hi ↦
   ⟨(h i hi).1.of_sameOutside hk hs fun j hj _ hc ↦
       (hC _ hc).2.2 i hi (.inl (inRange_add (by decide) hj)),
-    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
+    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2.1, (h i hi).2.2.2.2.1,
+    fun p hp ↦ ⟨hk p ((h i hi).2.2.2.2.2.1 p hp).1, ((h i hi).2.2.2.2.2.1 p hp).2⟩, (h i hi).2.2.2.2.2.2⟩
 
 /-! ## The frame's words -/
 
