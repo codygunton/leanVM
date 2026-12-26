@@ -292,16 +292,16 @@ variable [Host]
 
 /-- **S3's facts**, with more of the runtime `X`: `PR`'s, the runtime `R`, S2's blocks (`Blocks3`) and `X` at the
 same state; `.LCPI325_1` (ghost 165) at its label. -/
-def P3X (R X : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+def P3X (R X : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR (fun σ d => R σ d ∧ Blocks3 σs T sc m0 g σ d ∧ X σ d) σs T pool wp k tb it m0 g d ∧
+  PR (fun σ d => R σ d ∧ Blocks3 σs T sc m0 g σ d ∧ X σ d) σs T 0 wp k tb it m0 g d ∧
     g 165 = addrOf ".LCPI325_1"
 
 /-- **S3's facts** at `c3` and `c3L`, with more facts `Y` of the ghosts and the state. -/
 abbrev P3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
-    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+    (wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
     (Y : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (Y g) σs T sc pool wp k tb it m0 g
+  P3X R (Y g) σs T sc wp k tb it m0 g
 
 /-- `block_lanes_into`'s words: the model's padding block's committed lanes, as `BlockLanesIntoPost` states them. -/
 def padCol (i : Nat) : BitVec 64 :=
@@ -325,9 +325,9 @@ def PadG (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat 
 /-- **The facts after `block_lanes_into`** (`c3B`): `P3`'s, the padding block at ghosts 208 (capacity), 209
 (buffer) and 210 (length). -/
 def P3B (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
-    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+    (wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
     (Y : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (fun σ d => PadG σs T sc m0 g (g 208) (g 209) (g 210) σ d ∧ Y g σ d) σs T sc pool wp k tb it m0 g
+  P3X R (fun σ d => PadG σs T sc m0 g (g 208) (g 209) (g 210) σ d ∧ Y g σ d) σs T sc wp k tb it m0 g
 
 /-- The padding block at D3's start: none (ghost 206 `-1`), or at ghosts 206 (capacity), 207 (buffer, also R13's
 ghost 211) and 208 (length). -/
@@ -337,9 +337,9 @@ def PadD3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat
 
 /-- **The facts at D3's start** (`cD3`): `P3`'s and the padding block (`PadD3`). -/
 def PD3 (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches)
-    (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+    (wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
     (Y : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) : MachineData → Prop :=
-  P3X R (fun σ d => PadD3 σs T sc m0 g σ d ∧ Y g σ d) σs T sc pool wp k tb it m0 g
+  P3X R (fun σ d => PadD3 σs T sc m0 g σ d ∧ Y g σ d) σs T sc wp k tb it m0 g
 
 end
 

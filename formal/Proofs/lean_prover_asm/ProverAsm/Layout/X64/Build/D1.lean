@@ -10,17 +10,21 @@ public import ProverX64V3Clmul.Runtime.Join
 /-!
 # `g_powers`' dispatch (D1): its steps
 
-D1 begins at `cT`, which never mentions the `Pool`'s ghosts: `At2.update` pins them there (`pinPool`), the `Pool`
-(83), `TOPOLOGY`'s counts (84, 85) and the workers (86), from `PoolReady` at the start. The facts from `cD` on
-(`PD`) are `PT`'s with those ghosts: the runtime along the fragment (`RunB`) keeps the bytes the dispatch reads,
-so the pool is ready there again (`poolReady_at`).
+D1 begins at `cT`, which never mentions the dispatch's ghosts: `At2.update` pins them there (`pinPool`), `0` (83, the
+base of the region of no bytes), `TOPOLOGY`'s counts (84, 85) and the workers (86), from `PoolReady` at the start. The
+facts from `cD` on (`PD`) are `PT`'s with those ghosts, for any number of threads: with one, `PoolReady` says nothing of
+the pool. The runtime along the fragment (`RunB`) keeps the bytes the dispatch reads.
 
 - `pool_off`, `lcpi_off`: the `Pool`'s 640 bytes and `.LCPI325_0`'s 16 are none of S1's regions at the start, and
   `.LCPI325_0` is not outer memory;
-- `cT_step`: `wT` sets `IN_TASK` (its `panic_fmt`, 1296, unreachable: `IN_TASK` is `0`, `it_notFrag`), to `cDb`, the `Pool` and the constant new; the
-  statics' and the `Pool`'s words, kept since the start, take it to `cD` (`At2.withWords`);
-- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`, task `0`) or publishes the
-  job, to the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`).
+- `cT_step`: `wT` sets `IN_TASK` (its `panic_fmt`, 1296, unreachable: `IN_TASK` is `0`, `it_notFrag`), to `cDb`, the
+  constant new; the statics' words, kept since the start, take it to `cD` (`At2.withWords`);
+- `cD_step`: `wD` runs `g_powers` inline (`c377`, `PD`, task `0`) or, with two threads or more, goes to the pool path's
+  head (`cPH`);
+- `cPH_pool`: there the pool is ready, its bytes kept since the start: the `Pool` a region, its words and `POOL`'s known
+  (`cPQ`, `PDQ`: ghost 83 the pool);
+- `cPQ_step`: `wP` publishes the job, to the wake loop's head (`cWH`, worker `1` new, apart from the `Pool` by
+  `PoolPre.workers`) or `drain`'s call (`cS`).
   Past the publication the `Pool` and the parker words are written, so the facts there (`PW`) keep `KeptBytes`
   but those (`PoolW`, `RunW`).
 -/
@@ -42,17 +46,21 @@ section
 variable [Host]
 
 /-- The dispatch's facts, the runtime along the fragment `R`: `PT`'s with `R` for `RunB`, but the buffer only empty
-when `n = 0`; the `Pool` (ghost 83) at `pool`, the workers (86) at `wp`, `TOPOLOGY`'s counts (84, 85) adding to `T`;
-`.LCPI325_0`'s base (87) its label.
- -/
+when `n = 0`; the `Pool`'s region (ghost 83) at `pool`, `0` where no cut states the pool, the workers (86) at `wp`,
+`TOPOLOGY`'s counts (84, 85) adding to `T`; `.LCPI325_0`'s base (87) its label. -/
 def PR (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ((PB k it m0 g d ∧ ∃ σ, R σ d ∧
     (g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)) ∧ g 23 = tb) ∧
     g 83 = pool ∧ g 86 = wp ∧ (g 84).toNat + (g 85).toNat = T ∧ g 87 = addrOf ".LCPI325_0"
 
-/-- The facts from `cD` on: `PR` with `RunB`. -/
+/-- The facts from `cD` on: `PR` with `RunB`, no pool stated. -/
 def PD (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (k : Nat) (tb it : BitVec 64) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+  PR (RunB rt σs T pool wp cell sc m0) σs T 0 wp k tb it m0
+
+/-- The facts at the pool path's head with the pool's words (`cPQ`): `PD`'s with the `Pool` at `pool`. -/
+def PDQ (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (k : Nat) (tb it : BitVec 64) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   PR (RunB rt σs T pool wp cell sc m0) σs T pool wp k tb it m0
 
@@ -207,26 +215,26 @@ theorem byte_of_zero {d : DataMem} {a : BitVec 64} {n : Nat} (hw : WordAt d a n 
   rw [hw.byte h, ProverAsm.Commit.X64.Keep.byteOf_digit]
   simp
 
-/-! ## The `Pool`'s ghosts at `cT` -/
+/-! ## The dispatch's ghosts at `cT` -/
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
-/-- The ghosts at `cT` with the `Pool`'s pinned: the `Pool` (83), `TOPOLOGY`'s counts (84, 85), the workers (86). -/
-def pinG (g : Nat → BitVec 64) (pool perf eff wp : BitVec 64) : Nat → BitVec 64 :=
-  setG (setG (setG (setG g 83 pool) 84 perf) 85 eff) 86 wp
+/-- The ghosts at `cT` with the dispatch's pinned: `0` (83), `TOPOLOGY`'s counts (84, 85), the workers (86). -/
+def pinG (g : Nat → BitVec 64) (perf eff wp : BitVec 64) : Nat → BitVec 64 :=
+  setG (setG (setG (setG g 83 0) 84 perf) 85 eff) 86 wp
 
-/-- **`cT` with the `Pool`'s ghosts pinned**: `cT` mentions none of them. -/
+/-- **`cT` with the dispatch's ghosts pinned**: `cT` mentions none of them. -/
 theorem pinPool {Out : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out (fun _ _ => False) cT (PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     (perf eff : BitVec 64) :
     At2 k m0 8 Out (fun _ _ => False) cT (PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0)
-      (pinG g pool perf eff wp) st := by
+      (pinG g perf eff wp) st := by
   have hrs : ∀ j, 83 ≤ j → j ≤ 86 → ∀ p ∈ cT.rs, p.1 ≠ j := by decide
   have hP : ∀ g', (∀ j < 57, g' j = g j) →
       PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g' st.data := fun g' he => hA.p.congr he
-  refine (((hA.update (j := 83) (x := pool) (by decide) (hrs 83 (by decide) (by decide)) (by decide)
+  refine (((hA.update (j := 83) (x := 0) (by decide) (hrs 83 (by decide) (by decide)) (by decide)
     (fun _ => Iff.rfl) (hP _ fun j hj => setG_ne (by omega))).update (j := 84) (x := perf) (by decide)
     (hrs 84 (by decide) (by decide)) (by decide) (fun _ => Iff.rfl) (hP _ fun j hj => ?_)).update (j := 85)
     (x := eff) (by decide) (hrs 85 (by decide) (by decide)) (by decide) (fun _ => Iff.rfl) (hP _ fun j hj => ?_)).update
@@ -253,14 +261,28 @@ theorem nib_hi : ∀ i (h : i < 8), nibbleReduceBytes[8 + i]'(by unfold nibbleRe
 theorem cT_len (g : Nat → BitVec 64) : (cT.regions g).length = 19 := by
   simp [Cut.regions, cT, rs1, labR]
 
-/-- `cDb`'s regions: `cT`'s, the `Pool` and `.LCPI325_0`. -/
+/-- `cDb`'s regions: `cT`'s, the one of no bytes and `.LCPI325_0`. -/
 theorem regionsD {g g' : Nat → BitVec 64} (hg : ∀ j < 83, g' j = g j) :
-    cDb.regions g' = cT.regions g ++ [(g' 83, 640), (g' 87, 16)] := by
-  show (rs1 ++ [(83, 640), (87, 16)]).map (fun p : Nat × Nat => (g' p.1, p.2)) =
+    cDb.regions g' = cT.regions g ++ [(g' 83, 0), (g' 87, 16)] := by
+  show (rs1 ++ [(83, 0), (87, 16)]).map (fun p : Nat × Nat => (g' p.1, p.2)) =
     rs1.map (fun p : Nat × Nat => (g p.1, p.2)) ++ _
   rw [List.map_append]
   congr 1
   exact List.map_congr_left fun (p : Nat × Nat) hp => by rw [hg p.1 ((by decide : ∀ p ∈ rs1, p.1 < 83) p hp)]
+
+/-- No bytes at `0` are apart from any. -/
+theorem apart_nil (b : BitVec 64) (n : Nat) : Apart (0 : BitVec 64) 0 b n := by
+  unfold Apart
+  simp
+
+/-- Any bytes are apart from no bytes at `0`. -/
+theorem apart_nil' (b : BitVec 64) (n : Nat) : Apart b n (0 : BitVec 64) 0 := by
+  unfold Apart
+  simp
+
+/-- **A range that a nonempty one apart from it can tell**: some bytes, or none at `0` (the region with no byte of the
+`Pool`, `rsD`). -/
+abbrev Solid (b : BitVec 64) (n : Nat) : Prop := 0 < n ∨ (b = 0 ∧ n = 0)
 
 /-- S1's regions have bytes. -/
 theorem rs1_pos {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat} (h : (cT.regions g)[r]? = some (b, n)) :
@@ -321,23 +343,21 @@ theorem it_notFrag (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     omega
 
 /-- **`IN_TASK` set, to `cD`**: `wT` reaches `cD` (its `panic_fmt`, 1296, `IN_TASK` set, is unreachable: `IN_TASK`
-is kept since the start, `0`), the `Pool` and `.LCPI325_0` new;
-the statics' and the `Pool`'s words, kept since the start, are its words. -/
-theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+is kept since the start, `0`), `.LCPI325_0` new; the statics' words, kept since the start, are its words. -/
+theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cT
       (PT rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cD
         (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, -⟩, hpool, -, -⟩ := h.2.2.2.2.1.1
-  obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, -, -, -, hnp⟩ := (hpool (twoLe T)).pool
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, -⟩, -, -, -, -, -, -, -, hnp⟩ := h.2.2.2.2.1.1
   have hperf : (BitVec.ofNat 64 perf).toNat = perf := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht0.2 ▸ wordOf_lt _ _ 8)]
   have heff : (BitVec.ofNat 64 eff).toNat = eff := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht8.2 ▸ wordOf_lt _ _ 8)]
   have hA' := pinPool hA (BitVec.ofNat 64 perf) (BitVec.ofNat 64 eff)
-  set g' := pinG g pool (BitVec.ofNat 64 perf) (BitVec.ofNat 64 eff) wp with hg'
+  set g' := pinG g (BitVec.ofNat 64 perf) (BitVec.ofNat 64 eff) wp with hg'
   have hgl : ∀ j < 83, g' j = g j := fun j hj => by
     simp only [hg', pinG, setG_ne (show j ≠ 86 by omega), setG_ne (show j ≠ 85 by omega),
       setG_ne (show j ≠ 84 by omega), setG_ne (show j ≠ 83 by omega)]
@@ -396,27 +416,22 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     show (sv σTD j).eval _ = _
     rw [show sv σTD j = .var j by simp [sv, σTD, List.lookup, show (j == 87) = false from by simpa using hj]]
     rfl
-  have h83 : g'' 83 = pool := (hg2 83 (by decide)).trans (by simp [hg', pinG, setG])
+  have h83 : g'' 83 = 0 := (hg2 83 (by decide)).trans (by simp [hg', pinG, setG])
   have h84 : g'' 84 = BitVec.ofNat 64 perf := (hg2 84 (by decide)).trans (by simp [hg', pinG, setG])
   have h85 : g'' 85 = BitVec.ofNat 64 eff := (hg2 85 (by decide)).trans (by simp [hg', pinG, setG])
   have h86 : g'' 86 = wp := (hg2 86 (by decide)).trans (by simp [hg', pinG, setG])
   have h87 : g'' 87 = addrOf ".LCPI325_0" := rfl
   have hlo : ∀ j < 83, g'' j = g j := fun j hj => (hg2 j (by omega)).trans (hgl j hj)
-  have hregs : cDb.regions g'' = cT.regions g ++ [(pool, 640), (addrOf ".LCPI325_0", 16)] := by
+  have hregs : cDb.regions g'' = cT.regions g ++ [(0, 0), (addrOf ".LCPI325_0", 16)] := by
     rw [regionsD hlo, h83, h87]
   have hregsT : cT.regions g' = cT.regions g := List.map_congr_left fun p hp => by
     rw [hgl p.1 ((by decide : ∀ p ∈ rs1, p.1 < 83) p hp)]
   have hlen := cT_len g
   have hlok := lcpi0_ok (σ := σs) h hS8
   have hnwL : NoWrap (addrOf ".LCPI325_0") 16 := hlok.1
-  have hnwP : NoWrap pool 640 := hnwp
-  have hs1 : ∀ r b n, (cT.regions g)[r]? = some (b, n) → ∀ i < n,
-      InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) := fun r b n hr i hi =>
-    s1_region hA rfl rfl ⟨(hgl 18 (by decide)).symm.trans hB.2.1, (hgl 19 (by decide)).symm.trans hB.2.2.1,
-      (hgl 56 (by decide)).symm.trans hit⟩ hr hi
   have hS1 : ∀ r b n, r < 19 → (cDb.regions g'')[r]? = some (b, n) → (cT.regions g)[r]? = some (b, n) :=
     fun r b n hr hb => by rwa [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)] at hb
-  have hD18 : ∀ b n, (cDb.regions g'')[19]? = some (b, n) → b = pool ∧ n = 640 := fun b n hb => by
+  have hD18 : ∀ b n, (cDb.regions g'')[19]? = some (b, n) → b = 0 ∧ n = 0 := fun b n hb => by
     rw [hregs, List.getElem?_append_right (by rw [hlen]), hlen] at hb
     simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
     exact ⟨hb.1.symm, hb.2.symm⟩
@@ -428,12 +443,6 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
   have hD20 : ∀ r b n, 21 ≤ r → (cDb.regions g'')[r]? ≠ some (b, n) := fun r b n hr hb => by
     rw [hregs, List.getElem?_eq_none (by simp [hlen]; omega)] at hb
     cases hb
-  have hapPL : Apart pool 640 (addrOf ".LCPI325_0") 16 :=
-    Fragment.apart_of_disjoint (by decide) (by decide) hnwP hnwL fun p h1 h2 => by
-      obtain ⟨j, hj, rfl⟩ := inRange_eq h2
-      exact lcpi_notPool h hj ⟨twoLe T, .inl h1⟩
-  have hsym : ∀ {x y : BitVec 64} {n n' : Nat}, Apart x n y n' → Apart y n' x n := fun h => by
-    unfold Apart at h ⊢; omega
   -- the frame and `IN_TASK`, S1's regions not read-only
   have hfr0 : ∀ b n, (cT.regions g)[0]? = some (b, n) → b = rspOf m0 - BitVec.ofNat 64 8 ∧ n = 2896 := fun b n hb => by
     have := Fragment.region0 hA hrs st.data
@@ -447,19 +456,8 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     intro r hr b n hb
     rcases (show r = 19 ∨ r = 20 ∨ 21 ≤ r by have : rPool = 19 := rfl; omega) with rfl | rfl | hr2
     · obtain ⟨rfl, rfl⟩ := hD18 b n hb
-      refine ⟨fun i hi => hk1 _ (hmp i hi), hnwP, fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd (by decide) hn,
-        fun _ i hi => .inl ⟨.inr (.inr (.inr (.inl ⟨twoLe T, .inl (inR _ hi)⟩))),
-          pool_off h ⟨twoLe T, .inl (inR _ hi)⟩⟩⟩
-      rcases (show r2 < 19 ∨ r2 = 19 ∨ r2 = 20 ∨ 21 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
-      · have hb2' := hS1 r2 b2 n2 hr2 hb2
-        exact Fragment.apart_of_disjoint (by decide) (rs1_pos hb2') hnwP (hA.wf.noWrap r2 b2 n2 hb2')
-          fun p h1 h2 => by
-            obtain ⟨j, hj, rfl⟩ := inRange_eq h2
-            exact pool_off h ⟨twoLe T, .inl h1⟩ (hs1 r2 b2 n2 hb2' j hj)
-      · exact absurd rfl hne
-      · obtain ⟨rfl, rfl⟩ := hD19 b2 n2 hb2
-        exact hapPL
-      · exact absurd hb2 (hD20 r2 b2 n2 hr2)
+      exact ⟨fun i hi => absurd hi (Nat.not_lt_zero i), by unfold NoWrap; decide, fun _ _ _ _ _ _ => apart_nil _ _,
+        fun _ i hi => absurd hi (Nat.not_lt_zero i), fun _ i hi => absurd hi (Nat.not_lt_zero i)⟩
     · obtain ⟨rfl, rfl⟩ := hD19 b n hb
       refine ⟨fun i hi => hk1 _ (hlok.2.1 i hi), hnwL, fun r2 b2 n2 hne hb2 hro => ?_,
         fun _ i hi => lcpi_notOut h hS8 hi, fun hn => absurd hn (by decide)⟩
@@ -478,7 +476,7 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
           exact Fragment.apart_of_disjoint (by decide) (by decide) hnwL hnw2 fun p h1 h2 =>
             hlok.2.2.1 p ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h2⟩ ⟨_, List.mem_singleton_self _, h1⟩
       · obtain ⟨rfl, rfl⟩ := hD18 b2 n2 hb2
-        exact hsym hapPL
+        exact apart_nil' _ _
       · exact absurd rfl hne
       · exact absurd hb2 (hD20 r2 b2 n2 hr2)
     · exact absurd hb (hD20 r b n hr2)
@@ -531,7 +529,7 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
   have hB1 := At2.next (B := cDb) (σ := σTD) (p := rPool) (lim := limT) (H' := fun _ _ => False)
     (P' := PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA' hm hpc hok hfresh hal hbd
     (fun x hx => .inl (hx.elim (fun hx => covered_all (fun _ _ => rfl) wT_d_ok.2 hx) False.elim)) hP
-  -- the statics' and the `Pool`'s words, kept since the start
+  -- the statics' words, kept since the start
   have hK := hrb1.2.2
   have hbase : ∀ r < 19, (cDb.envAt k g'' st1.data).base r = (cT.envAt k g st.data).base r := fun r hr => by
     unfold Env.base
@@ -539,20 +537,13 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     rw [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)]
   have hb9 : (cDb.envAt k g'' st1.data).base 9 = addrOf topologyLabel :=
     (hbase 9 (by decide)).trans (hA.m.labels topologyLabel 9 rfl)
-  have hb10 : (cDb.envAt k g'' st1.data).base 10 = addrOf poolLabel :=
-    (hbase 10 (by decide)).trans (hA.m.labels poolLabel 10 rfl)
   have hb11 : (cDb.envAt k g'' st1.data).base 11 = addrOf globalPanicCountLabel :=
     (hbase 11 (by decide)).trans (hA.m.labels globalPanicCountLabel 11 rfl)
-  have hb18 : (cDb.envAt k g'' st1.data).base rPool = pool := h83
   have hb19 : (cDb.envAt k g'' st1.data).base rLcpi0 = addrOf ".LCPI325_0" := rfl
-  have hTl : T < 2 ^ 64 := hwl.2 ▸ wordOf_lt _ _ 8
-  have pm : ∀ o n, o + n ≤ 640 → ∀ i < n,
-      KeptBytes pool wp T cell sc m0.dmem (pool + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-    fun o n h i hi => .inl (.inl (.inl ⟨twoLe T, .inl (inR2 pool (by unfold poolBytes; omega))⟩))
   have hL := (lcpi0_table h).1.1
-  have hD := At2.withWords hB1 (ws := wStatics ++ wPool) fun w hw i hi => by
-    simp only [wStatics, wPool, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
-    rcases hw with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
+  have hD := At2.withWords hB1 (ws := wStatics) fun w hw i hi => by
+    simp only [wStatics, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl <;>
       dsimp only at hi ⊢
     · rw [hb9, Nat.zero_add]
       exact kept_word hK ht0 (fun i hi => .inl (.inl (.inr (.inl (inR _ (by unfold topoBytes; omega))))))
@@ -562,39 +553,13 @@ theorem cT_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
         (by show (g'' 85).toNat = _; rw [h85, heff]) hi
     · rw [hb9, ← add_ofNat_add]
       exact kept_word hK ht16 (fun i hi => .inl (.inl (.inr (.inl (inR2 _ (by unfold topoBytes; omega)))))) rfl hi
-    · rw [hb10, Nat.zero_add]
-      exact kept_word hK hp0 (fun i hi => .inl (.inl (.inr (.inr (.inl (inR _ (by unfold poolStaticBytes; omega)))))))
-        (by show (g'' 83).toNat = _; rw [h83]) hi
-    · rw [hb10, ← add_ofNat_add]
-      exact kept_word hK hp8
-        (fun i hi => .inl (.inl (.inr (.inr (.inl (inR2 _ (by unfold poolStaticBytes; omega))))))) rfl hi
     · rw [hb11, Nat.zero_add]
       exact kept_word hK hnp (fun i hi => .inl (.inl (.inr (.inr (.inr (.inr (inR _ hi))))))) rfl hi
     · rw [hb19, Nat.zero_add, hK _ (.inr (.inr (.inl (lcpi_rod (inR _ (by omega)))))) (hlok.2.1 i (by omega))]
       exact (hL i (by unfold nibbleReduceBytes; simp; omega)).trans (congrArg some (nib_lo i hi))
     · rw [hb19, hK _ (.inr (.inr (.inl (lcpi_rod (inR _ (show 8 + i < 16 by omega)))))) (hlok.2.1 (8 + i) (by omega))]
       exact (hL (8 + i) (by unfold nibbleReduceBytes; simp; omega)).trans (congrArg some (nib_hi i hi))
-    · rw [hb18, ← add_ofNat_add]
-      exact kept_word hK hl1 (fun i hi => pm 536 5 (by decide) i hi) rfl (by omega)
-    · rw [hb18, show 540 + i = 536 + (4 + i) by omega, ← add_ofNat_add]
-      exact kept_zero hK hl1 (fun i hi => pm 536 5 (by decide) i hi) (by omega)
-    · rw [hb18, ← add_ofNat_add]
-      exact kept_word hK hl2 (fun i hi => pm 544 5 (by decide) i hi) rfl (by omega)
-    · rw [hb18, show 548 + i = 544 + (4 + i) by omega, ← add_ofNat_add]
-      exact kept_zero hK hl2 (fun i hi => pm 544 5 (by decide) i hi) (by omega)
-    · rw [hb18, ← add_ofNat_add]
-      exact kept_word hK hpay (fun i hi => pm 552 8 (by decide) i hi) rfl hi
-    · rw [hb18, ← add_ofNat_add]
-      exact kept_word hK hwk (fun i hi => pm 576 8 (by decide) i hi)
-        (by show (g'' 86).toNat = _; rw [h86]) hi
-    · rw [hb18, ← add_ofNat_add]
-      refine kept_word hK hwl (fun i hi => pm 584 8 (by decide) i hi) ?_ hi
-      show (BinOp.apply .add .W64 (g'' 84) (g'' 85)).toNat = T
-      rw [h84, h85]
-      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, hperf, heff]
-      rw [Nat.mod_eq_of_lt (by omega)]
-      omega
-  have e : ({ cDb with words := cDb.words ++ (wStatics ++ wPool) } : Cut2) = cD := by
+  have e : ({ cDb with words := cDb.words ++ wStatics } : Cut2) = cD := by
     simp only [cDb, cD, List.append_assoc]
   exact .done _ (.inl ⟨_, e ▸ hD⟩)
 
@@ -607,9 +572,9 @@ section
 variable [Kraken.Labels]
 
 /-- The pool's memory a dispatch writes: the `Pool` and the started workers' parker words (`PoolMem` but the
-workers' array). -/
+workers' array); none with one thread. -/
 def PoolW (pool wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
-  InRange pool poolBytes q ∨ ∃ i < T, WordAt d (onceAddr wp i) 4 0 ∧ InRange (parkerOf d wp i) 4 q
+  2 ≤ T ∧ (InRange pool poolBytes q ∨ ∃ i < T, WordAt d (onceAddr wp i) 4 0 ∧ InRange (parkerOf d wp i) 4 q)
 
 /-- **`KeptBytes` but `PoolW` kept since the start**: the publication, the wake loop and `drain` write the `Pool` and
 the parker words. -/
@@ -668,6 +633,19 @@ theorem PR.step (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j 
   obtain ⟨⟨⟨-, σ, hrb, hbuf⟩, -⟩, -⟩ := id hP
   exact hP.move he hdf (hr σ hrb) (hbuf.imp id fun hf => hf.keep hf.1 hk)
 
+/-- **`PR` at the same state with the `Pool`'s ghost at `p`**, the other ghosts below `88` kept, from `R` to `R'`. -/
+theorem PR.rebase (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, j ≠ 83 → g' j = g j) {p : BitVec 64}
+    (h83 : g' 83 = p) (hr : ∀ σ, R σ d → R' σ d) : PR R' σs T p wp k tb it m0 g' d := by
+  obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, σ, hrb, hbuf⟩, h23⟩, -, h86, hT, h87⟩ := hP
+  refine ⟨⟨⟨⟨hdf0, by rw [he 18 (by omega) (by omega)]; exact h18, by rw [he 19 (by omega) (by omega)]; exact h19,
+    by rw [he 56 (by omega) (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega) (by omega)]; exact hσ j h1 h2,
+    by rw [he 26 (by omega) (by omega)]; exact h26⟩, σ, hr σ hrb, ?_⟩, by rw [he 23 (by omega) (by omega)]; exact h23⟩,
+    h83, by rw [he 86 (by omega) (by omega)]; exact h86,
+    by rw [he 84 (by omega) (by omega), he 85 (by omega) (by omega)]; exact hT,
+    by rw [he 87 (by omega) (by omega)]; exact h87⟩
+  rw [he 22 (by omega) (by omega), he 26 (by omega) (by omega)]
+  exact hbuf
+
 end
 
 /-! ## Ghosts, bounds and aliases along the dispatch -/
@@ -720,14 +698,16 @@ theorem boundsD_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     omega
 
-/-- **`aliasD`** at a cut with the dispatch's regions, from the source's: the `Pool` (83), the constant (87)
-and `IN_TASK` (23, 56) are ghosts the edge keeps. -/
-theorem aliasD_at (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest)
-    (hAa : A.aliases.lookup inTaskS = some (4, 0)) {B : Cut2} {rest' : List (Nat × Nat)} (hBr : B.rs = rsD ++ rest')
-    {g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
+/-- **`aliasD`** at a cut with the dispatch's regions, from the source's: the constant's ghost (87) and `IN_TASK`'s
+(23, 56) are kept. -/
+theorem aliasD_of (hA : At2 k m0 8 Out H A P g st) {n n' : Nat} {rest : List (Nat × Nat)}
+    (hAr : A.rs = rsN n ++ rest) (hAa : A.aliases.lookup inTaskS = some (4, 0)) {B : Cut2}
+    {rest' : List (Nat × Nat)} (hBr : B.rs = rsN n' ++ rest')
+    {g' : Nat → BitVec 64} (h23 : g' 23 = g 23) (h56 : g' 56 = g 56) (h87 : g' 87 = addrOf ".LCPI325_0")
+    (d : MachineData) :
     ∀ q ∈ aliasD, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have h0 : BitVec.ofInt 64 (0 : Int) = 0#64 := rfl
-  have base : ∀ r j n, rsD[r]? = some (j, n) → (B.envAt k g' d).base r = g' j := fun r j n hr => by
+  have base : ∀ r j m, (rsN n')[r]? = some (j, m) → (B.envAt k g' d).base r = g' j := fun r j m hr => by
     unfold Env.base
     show (((B.regions g')[r]?).map (·.1)).getD 0 = _
     rw [Cut.regions_get, hBr, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1, hr]
@@ -742,14 +722,83 @@ theorem aliasD_at (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (h
   intro q hq
   simp only [aliasD, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl
-  · rw [base rPool 83 640 rfl, h0, BitVec.add_zero]
+  · rw [base rPool 83 n' rfl, h0, BitVec.add_zero]
     rfl
   · rw [base rLcpi0 87 16 rfl, h0, BitVec.add_zero]
     exact h87.symm
   · rw [base 4 56 1 rfl, h0, BitVec.add_zero]
     show BinOp.apply .add .W64 (g' 23) _ = g' 56
-    rw [he 23 (by decide), he 56 (by decide)]
+    rw [h23, h56]
     exact e
+
+/-- `aliasD_of` where the edge keeps every ghost below `88`. -/
+theorem aliasD_at (hA : At2 k m0 8 Out H A P g st) {n n' : Nat} {rest : List (Nat × Nat)}
+    (hAr : A.rs = rsN n ++ rest) (hAa : A.aliases.lookup inTaskS = some (4, 0)) {B : Cut2}
+    {rest' : List (Nat × Nat)} (hBr : B.rs = rsN n' ++ rest')
+    {g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
+    ∀ q ∈ aliasD, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 :=
+  aliasD_of hA hAr hAa hBr (he 23 (by decide)) (he 56 (by decide)) h87 d
+
+/-- **The `Pool`'s region at another base and size** (`g' 83`, `n'`), the other regions the source's: it and the
+constant new (from `rPool`), given the `Pool`'s region mapped, not wrapping, apart from the others and outer memory. -/
+theorem fresh_swap {A B : Cut2} (hA : At2 k m0 8 Out H A P g st) {n n' : Nat} (hAr : A.rs = rsN n)
+    (hBr : B.rs = rsN n') (hro : B.ro = A.ro) (h19 : 19 ∈ B.born) (h20 : 20 ∉ A.born)
+    (h20' : 20 ∉ B.born)
+    {g' : Nat → BitVec 64} (he : ∀ j, j ≠ 83 → g' j = g j) (hmp : Mapped st.data.dmem (g' 83) n')
+    (hnw : NoWrap (g' 83) n')
+    (hap : ∀ r2 b2 n2, r2 < 21 → r2 ≠ 19 → (A.regions g)[r2]? = some (b2, n2) → Apart (g' 83) n' b2 n2)
+    (hout : ∀ i < n', Out (g' 83 + BitVec.ofNat 64 i) ∨ m0.dmem.get? (g' 83 + BitVec.ofNat 64 i) = none) :
+    Fresh2 m0 st.data Out B g' rPool := by
+  have hreg : ∀ r, r ≠ 19 → (B.regions g')[r]? = (A.regions g)[r]? := fun r hr => by
+    rw [Cut.regions_get, Cut.regions_get, hAr, hBr]
+    rcases (show r < 19 ∨ r = 20 ∨ 21 ≤ r by omega) with hr | rfl | hr
+    · have l : ∀ m, (rsN m)[r]? = rs1[r]? := fun m =>
+        List.getElem?_append_left (by simp [rs1, labR]; omega)
+      rw [l n, l n']
+      cases hq : rs1[r]? with
+      | none => rfl
+      | some p =>
+        simp only [Option.map_some]
+        rw [he p.1 ((by decide : ∀ p ∈ rs1, p.1 ≠ 83) p (List.mem_of_getElem? hq))]
+    · show some (g' 87, 16) = some (g 87, 16)
+      rw [he 87 (by decide)]
+    · have l : ∀ m, (rsN m)[r]? = none := fun m =>
+        List.getElem?_eq_none (by simp [rsN, rs1, labR]; omega)
+      rw [l n, l n']
+      rfl
+  have hB19 : (B.regions g')[19]? = some (g' 83, n') := by
+    rw [Cut.regions_get, hBr]
+    rfl
+  have hr21 : ∀ r x, 21 ≤ r → (A.regions g)[r]? ≠ some x := fun r x hr hx => by
+    rw [Cut.regions_get, hAr, List.getElem?_eq_none (by simp [rsN, rs1, labR]; omega)] at hx
+    cases hx
+  intro r hr b m hb
+  rcases (show r = 19 ∨ r = 20 ∨ 21 ≤ r by have : rPool = 19 := rfl; omega) with rfl | rfl | hr2
+  · rw [hB19] at hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    refine ⟨hmp, hnw, fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd h19 hn, fun _ => hout⟩
+    rw [hreg r2 hne] at hb2
+    rcases Nat.lt_or_ge r2 21 with h2 | h2
+    · exact hap r2 b2 n2 h2 hne hb2
+    · exact absurd hb2 (hr21 r2 _ h2)
+  · rw [hreg 20 (by decide)] at hb
+    refine ⟨hA.wf.mapped 20 b m hb, hA.wf.noWrap 20 b m hb, fun r2 b2 n2 hne hb2 h => ?_,
+      fun _ => hA.outer 20 b m hb h20, fun h => absurd h h20'⟩
+    by_cases h2 : r2 = 19
+    · subst h2
+      rw [hB19] at hb2
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
+      have := hap 20 b m (by decide) (by decide) hb
+      unfold Apart at this ⊢
+      omega
+    · rw [hreg r2 h2] at hb2
+      rw [hro] at h
+      unfold Apart
+      rcases h with h | h
+      · exact hA.wf.disjointOf 20 r2 b b2 m n2 h (Ne.symm hne) hb hb2
+      · exact (hA.wf.disjointOf r2 20 b2 b n2 m h hne hb2 hb).symm
+  · rw [hreg r (by omega)] at hb
+    exact absurd hb (hr21 r _ hr2)
 
 end
 
@@ -769,11 +818,11 @@ theorem RunB.toW {σ : RtState} {d : MachineData} (hr : RunB rt σs T pool wp ce
 
 omit [Host] in
 /-- A byte of `PoolW` is the pool's memory. -/
-theorem PoolW.mem [Fact (2 ≤ T)] {d : DataMem} {q : BitVec 64} (h : PoolW pool wp T d q) : PoolMem pool wp T d q :=
-  ⟨twoLe T, h.elim .inl fun ⟨i, hi, ho, hq⟩ => .inr (.inr ⟨i, hi, ho, hq⟩)⟩
+theorem PoolW.mem {d : DataMem} {q : BitVec 64} (h : PoolW pool wp T d q) : PoolMem pool wp T d q :=
+  ⟨h.1, h.2.elim .inl fun ⟨i, hi, ho, hq⟩ => .inr (.inr ⟨i, hi, ho, hq⟩)⟩
 
 /-- **`RunW` across a walk that writes only frame bytes, `IN_TASK`, the `Pool` and parker words.** -/
-theorem RunW.walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RunW.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {σ : RtState}
     (hr : RunW rt σs T pool wp cell sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
@@ -785,7 +834,6 @@ theorem RunW.walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
   obtain ⟨-, hno, hga, -⟩ := h.read hIt
-  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   refine ⟨hr.1.frame (hm.kept_ro hA.wf) hs fun p hp => ?_, hr.2.1, fun q hq hnp hsm => ?_⟩
   · rcases hW p hp with hf | hi | hpl
     · exact ⟨hF.not_own h.rtPre.1 hS (X := fun _ => False) (fun _ h => h.elim)
@@ -799,6 +847,7 @@ theorem RunW.walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
     · have hpm := hpl.mem
+      have hpp := h.2.2.2.2.1.1.2.1 hpm.1
       refine ⟨fun ho => (hr.1.2.2.2.1 _ ho).elim (hpp.own p hpm) fun hu => ?_,
         fun l hl i hi he => hpp.got l hl i hi (he ▸ hpm)⟩
       have := hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 p hpm
@@ -812,25 +861,36 @@ theorem RunW.walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     · exact hit hi
     · exact hnp hpl
 
-/-- **D1's writes** (`dirtyD`) at a cut with the dispatch's regions: frame bytes, `IN_TASK` or the `Pool`. -/
+/-- **D1's writes** (`dirtyD`) at a cut with the dispatch's regions: frame bytes or `IN_TASK`. -/
 theorem dirtyD_in (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hrs : A.rs = rsD ++ rest)
-    (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g 83 = pool) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) dirtyD q) :
-    Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ PoolW pool wp T m0.dmem q := by
+    (hA : At2 k m0 8 Out H A P g st) {n : Nat} {rest : List (Nat × Nat)} (hrs : A.rs = rsN n ++ rest)
+    (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) dirtyD q) :
+    Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := by
   rcases inLim_append.mp hq with hq | hq
   · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hrs]; rfl) _) h.frame.noWrap (by decide) hq)
   · obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hq
     have hnw := hA.wf.noWrap _ b sz hb
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
-    rcases hq' with rfl | rfl
-    · rw [show (A.envAt k g st.data).regions[4]? = some (g 56, 1) by
-        show (A.regions g)[4]? = _; rw [Cut.regions_get, hrs]; rfl, h56] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-      exact .inr (.inl ((inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩))
-    · rw [show (A.envAt k g st.data).regions[rPool]? = some (g 83, 640) by
-        show (A.regions g)[rPool]? = _; rw [Cut.regions_get, hrs]; rfl, h83] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-      exact .inr (.inr (.inl ((inRange_iff hnw).mpr ⟨by simpa using h1, h2⟩)))
+    obtain rfl := List.mem_singleton.mp hq'
+    rw [show (A.envAt k g st.data).regions[4]? = some (g 56, 1) by
+      show (A.regions g)[4]? = _; rw [Cut.regions_get, hrs]; rfl, h56] at hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact .inr ((inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩)
+
+/-- **The pool path's writes** (`dirtyQ`) at a cut with its regions: frame bytes, `IN_TASK` or the `Pool`. -/
+theorem dirtyQ_in [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hrs : A.rs = rsQ ++ rest)
+    (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g 83 = pool) {q : BitVec 64}
+    (hq : InLim (A.envAt k g st.data) dirtyQ q) :
+    Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ PoolW pool wp T m0.dmem q := by
+  rcases inLim_append.mp hq with hq | hq
+  · exact (dirtyD_in h hA hrs h56 hq).imp_right .inl
+  · obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hq
+    have hnw := hA.wf.noWrap _ b sz hb
+    obtain rfl := List.mem_singleton.mp hq'
+    rw [show (A.envAt k g st.data).regions[rPool]? = some (g 83, 640) by
+      show (A.regions g)[rPool]? = _; rw [Cut.regions_get, hrs]; rfl, h83] at hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact .inr (.inr ⟨twoLe T, .inl ((inRange_iff hnw).mpr ⟨by simpa using h1, h2⟩)⟩)
 
 omit [Host] in
 /-- A cut's regions have bytes when its `rs` do. -/
@@ -841,33 +901,44 @@ theorem pos_of_rs {c : Cut} (hpos : ∀ p ∈ c.rs, 0 < p.2) {g : Nat → BitVec
   exact hpos p hp
 
 omit [Host] in
+/-- The dispatch's regions' ghosts are below `88`. -/
+theorem rsN_ghost {n : Nat} {p : Nat × Nat} (hp : p ∈ rsN n) : p.1 < 88 := by
+  rcases List.mem_append.mp hp with h | h
+  · exact Nat.lt_trans ((by decide : ∀ p ∈ rs1, p.1 < 83) p h) (by decide)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl
+    · exact (show 83 < 88 by decide)
+    · exact (show 87 < 88 by decide)
+
+omit [Host] in
 /-- The dispatch's 21 regions at a cut that has them first: as a source's whose ghosts below `88` it keeps. -/
-theorem regions_low {A B : Cut} {rest rest' : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest)
-    (hBr : B.rs = rsD ++ rest') {g g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {r : Nat} (hr : r < 21) :
+theorem regions_low {A B : Cut} {n : Nat} {rest rest' : List (Nat × Nat)} (hAr : A.rs = rsN n ++ rest)
+    (hBr : B.rs = rsN n ++ rest') {g g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {r : Nat} (hr : r < 21) :
     (B.regions g')[r]? = (A.regions g)[r]? := by
-  have hl : r < rsD.length := by simp [rsD, rs1, labR]; omega
+  have hl : r < (rsN n).length := by simp [rsN, rs1, labR]; omega
   rw [Cut.regions_get, Cut.regions_get, hBr, hAr, List.getElem?_append_left hl, List.getElem?_append_left hl]
-  cases hq : rsD[r]? with
+  cases hq : (rsN n)[r]? with
   | none => rfl
   | some p =>
     simp only [Option.map_some]
-    rw [he p.1 ((by decide : ∀ p ∈ rsD, p.1 < 88) p (List.mem_of_getElem? hq))]
+    rw [he p.1 (rsN_ghost (List.mem_of_getElem? hq))]
 
 omit [Host] in
-/-- The dispatch's 21 regions have bytes. -/
-theorem rsD_pos {A : Cut} {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) {g : Nat → BitVec 64} {r : Nat}
-    (hr : r < 21) {b : BitVec 64} {n : Nat} (h : (A.regions g)[r]? = some (b, n)) : 0 < n := by
-  rw [Cut.regions_get, hAr, List.getElem?_append_left (by simp [rsD, rs1, labR]; omega)] at h
+/-- S1's 19 regions have bytes. -/
+theorem rsD_pos {A : Cut} {m : Nat} {rest : List (Nat × Nat)} (hAr : A.rs = rsN m ++ rest) {g : Nat → BitVec 64}
+    {r : Nat} (hr : r < 19) {b : BitVec 64} {n : Nat} (h : (A.regions g)[r]? = some (b, n)) : 0 < n := by
+  rw [Cut.regions_get, hAr, rsN, List.append_assoc,
+    List.getElem?_append_left (by simp [rs1, labR]; omega)] at h
   obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp h
   rw [← (Prod.mk.inj he).2]
-  exact (by decide : ∀ p ∈ rsD, 0 < p.2) p (List.mem_of_getElem? hp)
+  exact (by decide : ∀ p ∈ rs1, 0 < p.2) p (List.mem_of_getElem? hp)
 
 /-- **Worker `j`'s 24 bytes, new at a cut** past the dispatch's regions (region `rD`, born), `0 < j < T`: data memory,
 apart from the others (the workers' array is apart from the `Pool`, `PoolPre.workers`), the pool's memory. -/
 theorem fresh_worker [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
+    (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsQ ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧ g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} (hBr : B.rs = rsD ++ [(88, 24)])
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} (hBr : B.rs = rsQ ++ [(88, 24)])
     (hBb : rD ∈ B.born) {g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {j : Nat} (hj : j < T)
     (h88 : g' 88 = wp + BitVec.ofNat 64 (24 * j)) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' rD := by
@@ -887,7 +958,7 @@ theorem fresh_worker [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb s
   have h20 : (B.regions g')[21]? = some (wp + BitVec.ofNat 64 (24 * j), 24) := by
     rw [Cut.regions_get, hBr, ← h88]; rfl
   have h21 : ∀ r b n, 22 ≤ r → (B.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
-    rw [Cut.regions_get, hBr, List.getElem?_eq_none (by simp [rsD, rs1, labR]; omega)] at hb
+    rw [Cut.regions_get, hBr, List.getElem?_eq_none (by simp [rsQ, rsN, rs1, labR]; omega)] at hb
     cases hb
   intro r hr b n hb
   rcases (show r = 21 ∨ 22 ≤ r by have : rD = 21 := rfl; omega) with rfl | hr2
@@ -940,28 +1011,19 @@ theorem limS_eval [Kraken.Labels] {env : Env} {T : Nat} (hT : (nThreads.eval env
     Nat.shiftLeft_eq]
   omega
 
-/-- **The publication**: `wD` runs `g_powers` inline (to `c377`, `PD`), or publishes the job and reaches the wake
-loop's head (`cWH`, worker `1` new, apart from the `Pool` by `PoolPre.workers`) or `drain`'s call (`cS`), `PW`. Its
-`slice_index_fail` (1347), an empty workers' array on the pool's path, is unreachable (`workers_false`). -/
-theorem cD_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **From `cD`**: `wD` runs `g_powers` inline (to `c377`, `PD`), or, with two threads or more, goes to the pool path's
+head (`cPH`). -/
+theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cD
       (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c377
         (fun g d => PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st2) ∨
-      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
-        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
-      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
-        (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
+      (2 ≤ T ∧ ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cPH
+        (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
   have hrs : cD.rs[0]? = some (17, 2888 + 8) := rfl
-  have hP := hA.p
-  obtain ⟨⟨⟨hB, -, -, -⟩, -⟩, h83, h86, hT, h87⟩ := hP
-  have hit : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
-  have hRunW : ∀ {S' : SState} {st1 : MachineState}, Match (cD.envAt k g st.data) S' st1.data →
-      writesWithin S' dirtyD = true → ∀ σ, RunB rt σs T pool wp cell sc m0 σ st.data →
-      RunW rt σs T pool wp cell sc m0 σ st1.data := fun hm hw σ hr =>
-    RunW.walk h hS8 hA hr.toW hm hw fun q hq => dirtyD_in h hA (rest := []) rfl hit h83 hq
+  obtain ⟨-, -, -, hT, h87⟩ := id hA.p
   have wr : ∀ {σ : List (Nat × Sym)} {B : Cut2} {S' : SState} {lim : List (Nat × Nat × Nat)},
       edgeOk2 σ cD B rD S' lim = true → writesWithin S' lim = true := fun hok => by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -983,28 +1045,163 @@ theorem cD_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
       (boundsD_at h hA (B := c377) rfl rfl rfl (hg 17 (by decide)) h87' _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
       ⟨PR.step hA.p hg hm.df (hm.kept_ro hA.wf) fun σ hr => RunB.walk h hS8 hA hrs hr hm (by decide) (wr hok), rfl⟩⟩
+  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wD ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)),
+      fun st1 hl => ?_, trivial⟩
+  obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+  have hT2 : 2 ≤ T := by
+    revert hc
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+    intro hc
+    have h2 : ¬ (g 85 + g 84).toNat < 2 := by simpa [BitVec.ult] using hc
+    rw [BitVec.toNat_add] at h2
+    omega
+  obtain ⟨hok, hcov⟩ := wD_p_ok
+  have hg : ∀ j < 88, gOf [] (cD.envAt k g st.data) j = g j := fun _ _ => rfl
+  exact .done _ (.inr ⟨hT2, _, At2.next (B := cPH) (σ := []) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
+    (P' := PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok (fresh2_none (by decide))
+    (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := cPH) (rest' := []) rfl hg h87 _ q hq)
+    (boundsD_at h hA (B := cPH) rfl rfl rfl rfl h87 _)
+    (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
+    (PR.step hA.p hg hm.df (hm.kept_ro hA.wf) fun σ hr => RunB.walk h hS8 hA hrs hr hm (by decide) (wr hok))⟩)
+
+/-- **The pool at the pool path's head**: with two threads or more the pool is ready, its bytes kept since the start, so
+`cPH`'s state is at `cPQ`: the `Pool` a region, its words and `POOL`'s known. -/
+theorem cPH_pool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT2 : 2 ≤ T)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cPH
+      (PD rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cPQ
+      (PDQ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st := by
+  obtain ⟨hok, hcov⟩ := cPQ_ok
+  obtain ⟨⟨⟨hB, σ, hr, -⟩, -⟩, -, h86, hT, h87⟩ := id hA.p
+  have hK := hr.2.2
+  obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, -, -, -, -⟩ := (h.2.2.2.2.1.1.2.1 hT2).pool
+  have hb10 : (cPH.envAt k g st.data).base 10 = addrOf poolLabel := hA.m.labels poolLabel 10 rfl
+  have inSt : ∀ {i : Nat}, i < 12 → KeptBytes pool wp T cell sc m0.dmem (addrOf poolLabel + BitVec.ofNat 64 i) :=
+    fun hi => .inl (.inl (.inr (.inr (.inl (inR _ (by unfold poolStaticBytes; omega))))))
+  set g' := gOf σPQ (cPH.envAt k g st.data) with hg'
+  have he : ∀ j, j ≠ 83 → g' j = g j := fun j hj => by
+    have e : σPQ.lookup j = none := by simp only [σPQ, List.lookup, show (j == 83) = false from beq_false_of_ne hj]
+    simp only [hg', gOf, sv, e, Option.getD_none]
+    rfl
+  have h83 : g' 83 = pool := by
+    show (cPH.envAt k g st.data).load 10 0 8 = pool
+    have hw : WordAt st.data.dmem (addrOf poolLabel) 8 pool.toNat :=
+      hp0.of_agree fun i hi => hK _ (inSt (by omega)) (hp0.1 i hi)
+    rw [ProverX64V3Clmul.Trace.load_eq_wordOf']
+    show BitVec.ofNat 64 (wordOf st.data.dmem ((cPH.envAt k g st.data).base 10 + BitVec.ofNat 64 0) 8) = _
+    rw [hb10, BitVec.add_zero, hw.2]
+    simp
+  have hpm : ∀ {q}, InRange pool 640 q → PoolMem pool wp T m0.dmem q := fun hq => ⟨hT2, .inl hq⟩
+  have hfresh : Fresh2 m0 st.data (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) cPQb g' rPool := by
+    refine fresh_swap hA (B := cPQb) (n := 0) (n' := 640) rfl rfl rfl (by decide) (by decide) (by decide) he ?_ ?_
+      (fun r2 b2 n2 hr2 hne hb2 => ?_) fun i hi => ?_ <;> rw [h83]
+    · exact fun i hi => hA.kept _ (hmp i hi)
+    · exact hnwp
+    · rcases (show r2 < 19 ∨ r2 = 20 by omega) with hr2 | rfl
+      · exact Fragment.apart_of_disjoint (by decide) (rsD_pos (A := cPH.toCut) (m := 0) (rest := []) rfl hr2 hb2) hnwp
+          (hA.wf.noWrap r2 b2 n2 hb2) fun p h1 h2 => by
+            obtain ⟨j, hj, rfl⟩ := inRange_eq h2
+            exact pool_off h (hpm h1) (s1_regionOf hA (rest := [(83, 0), (87, 16)]) rfl rfl
+              ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ hr2 hb2 hj)
+      · rw [show (cPH.regions g)[20]? = some (g 87, 16) from rfl, h87] at hb2
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
+        exact Fragment.apart_of_disjoint (by decide) (by decide) hnwp (lcpi0_ok (σ := σs) h hS8).1 fun p h1 h2 => by
+          obtain ⟨j, hj, rfl⟩ := inRange_eq h2
+          exact lcpi_notPool h hj (hpm h1)
+    · exact .inl ⟨.inr (.inr (.inr (.inl (hpm (inR _ hi))))), pool_off h (hpm (inR _ hi))⟩
+  have hB1 := At2.next (B := cPQb) (σ := σPQ) (p := rPool) (lim := []) (H' := fun _ _ => False)
+    (P' := PDQ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hA.m hA.pc hok hfresh
+    (fun q hq => aliasD_of hA (n := 0) (n' := 640) (rest := []) rfl rfl (B := cPQb) (rest' := []) rfl
+      (he 23 (by decide)) (he 56 (by decide)) ((he 87 (by decide)).trans h87) _ q hq)
+    (boundsD_at h hA (B := cPQb) rfl rfl rfl (he 17 (by decide)) ((he 87 (by decide)).trans h87) _)
+    (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov (by rwa [List.append_nil] at hq))
+      False.elim))
+    (PR.rebase hA.p (fun j _ hj => he j hj) h83 fun _ hr => hr)
+  -- `POOL`'s and the `Pool`'s words, kept since the start
+  replace hb10 : (cPQb.envAt k g' st.data).base 10 = addrOf poolLabel := hB1.m.labels poolLabel 10 rfl
+  have hb18 : (cPQb.envAt k g' st.data).base rPool = pool := h83
+  have hTl : T < 2 ^ 64 := hwl.2 ▸ wordOf_lt _ _ 8
+  have pm : ∀ o n, o + n ≤ 640 → ∀ i < n,
+      KeptBytes pool wp T cell sc m0.dmem (pool + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun o n h i hi => .inl (.inl (.inl (hpm (inR2 pool (by omega)))))
+  refine ⟨g', At2.withWords hB1 (ws := wOnce ++ wPool) fun w hw i hi => ?_⟩
+  simp only [wOnce, wPool, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with (rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
+    dsimp only at hi ⊢
+  · rw [hb10, Nat.zero_add]
+    exact kept_word hK hp0 (fun i hi => inSt (by omega))
+      (by show (g' 83).toNat = _; rw [h83]) hi
+  · rw [hb10, ← add_ofNat_add]
+    exact kept_word hK hp8
+      (fun i hi => by rw [add_ofNat_add]; exact inSt (by omega)) rfl hi
+  · rw [hb18, ← add_ofNat_add]
+    exact kept_word hK hl1 (fun i hi => pm 536 5 (by decide) i hi) rfl (by omega)
+  · rw [hb18, show 540 + i = 536 + (4 + i) by omega, ← add_ofNat_add]
+    exact kept_zero hK hl1 (fun i hi => pm 536 5 (by decide) i hi) (by omega)
+  · rw [hb18, ← add_ofNat_add]
+    exact kept_word hK hl2 (fun i hi => pm 544 5 (by decide) i hi) rfl (by omega)
+  · rw [hb18, show 548 + i = 544 + (4 + i) by omega, ← add_ofNat_add]
+    exact kept_zero hK hl2 (fun i hi => pm 544 5 (by decide) i hi) (by omega)
+  · rw [hb18, ← add_ofNat_add]
+    exact kept_word hK hpay (fun i hi => pm 552 8 (by decide) i hi) rfl hi
+  · rw [hb18, ← add_ofNat_add]
+    exact kept_word hK hwk (fun i hi => pm 576 8 (by decide) i hi)
+      (by show (g' 86).toNat = _; rw [he 86 (by decide), h86]) hi
+  · rw [hb18, ← add_ofNat_add]
+    refine kept_word hK hwl (fun i hi => pm 584 8 (by decide) i hi) ?_ hi
+    show (BinOp.apply .add .W64 (g' 84) (g' 85)).toNat = T
+    rw [he 84 (by decide), he 85 (by decide)]
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
+    rw [Nat.mod_eq_of_lt (by omega)]
+    exact hT
+
+/-- **The publication**: `wP` publishes the job and reaches the wake loop's head (`cWH`, worker `1` new, apart from the
+`Pool` by `PoolPre.workers`) or `drain`'s call (`cS`), `PW`. Its `slice_index_fail` (1347), an empty workers' array, is
+unreachable (`noWorkers_false`). -/
+theorem cPQ_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cPQ
+      (PDQ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
+        (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st2) ∨
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
+        (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2)) st := by
+  have hP := hA.p
+  obtain ⟨⟨⟨hB, -, -, -⟩, -⟩, h83, h86, hT, h87⟩ := hP
+  have hit : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
+  have hRunW : ∀ {S' : SState} {st1 : MachineState}, Match (cPQ.envAt k g st.data) S' st1.data →
+      writesWithin S' dirtyQ = true → ∀ σ, RunB rt σs T pool wp cell sc m0 σ st.data →
+      RunW rt σs T pool wp cell sc m0 σ st1.data := fun hm hw σ hr =>
+    RunW.walk h hS8 hA hr.toW hm hw fun q hq => dirtyQ_in h hA (rest := []) rfl hit h83 hq
+  have wr : ∀ {σ : List (Nat × Sym)} {B : Cut2} {S' : SState} {lim : List (Nat × Nat × Nat)},
+      edgeOk2 σ cPQ B rD S' lim = true → writesWithin S' lim = true := fun hok => by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
   -- `drain`'s call, to `cS`
-  have drn : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S3 st1.data →
+  have drn : ∀ st1 : MachineState, Match (cPQ.envAt k g st.data) wP.S2 st1.data →
       st1.pc = Host.addrOf (k + cS.i) →
       ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
         (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st1 := fun st1 hm hpc => by
-    obtain ⟨hok, hcov⟩ := wD_s_ok
-    have hg : ∀ j < 88, gOf [] (cD.envAt k g st.data) j = g j := fun _ _ => rfl
-    exact ⟨_, At2.next (B := cS) (σ := []) (p := rD) (lim := dirtyD) (H' := fun _ _ => False)
+    obtain ⟨hok, hcov⟩ := wP_s_ok
+    have hg : ∀ j < 88, gOf [] (cPQ.envAt k g st.data) j = g j := fun _ _ => rfl
+    exact ⟨_, At2.next (B := cS) (σ := []) (p := rD) (lim := dirtyQ) (H' := fun _ _ => False)
       (P' := PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok (fresh2_none (by decide))
       (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := cS) (rest' := []) rfl hg h87 _ q hq)
       (boundsD_at h hA (B := cS) rfl rfl rfl rfl h87 _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
       (PR.step hA.p hg hm.df (hm.kept_ro hA.wf) (hRunW hm (wr hok)))⟩
   -- the wake loop's head, to `cWH`: worker `1` new
-  have wake : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S2 st1.data → 2 ≤ T →
+  have wake : ∀ st1 : MachineState, Match (cPQ.envAt k g st.data) wP.S1 st1.data → 2 ≤ T →
       st1.pc = Host.addrOf (k + cWH.i) →
       ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
         (fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) g st1 :=
       fun st1 hm hT2 hpc => by
-    obtain ⟨hok, hcov⟩ := wD_w_ok
+    obtain ⟨hok, hcov⟩ := wP_w_ok
     have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    set g' := gOf σDW (cD.envAt k g st.data) with hg'
+    set g' := gOf σDW (cPQ.envAt k g st.data) with hg'
     have hg : ∀ j < 88, g' j = g j := fun j hj => gOf_low (by decide) _ hj
     have h88 : g' 88 = wp + BitVec.ofNat 64 24 := by
       show BinOp.apply .add .W64 (g 86) (BitVec.ofNat 64 24) = _
@@ -1025,7 +1222,7 @@ theorem cD_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
         rw [h88, h89, show BitVec.ofNat 64 (24 * 0) = 0#64 from rfl, hg 86 (by decide), h86, BitVec.add_assoc,
           show BitVec.ofNat 64 24 + BitVec.ofInt 64 (-24) = 0#64 by decide]
         simp only [BinOp.apply, low_W64, ext_W64]
-    refine ⟨_, At2.next (B := cWH) (σ := σDW) (p := rD) (lim := dirtyD) (H' := fun _ _ => False)
+    refine ⟨_, At2.next (B := cWH) (σ := σDW) (p := rD) (lim := dirtyQ) (H' := fun _ _ => False)
       (P' := fun g d => ∃ t, PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g d) hA hm hpc hok
       hfresh hal (boundsD_at h hA (B := cWH) rfl rfl rfl (hg 17 (by decide)) ((hg 87 (by decide)).trans h87) _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim))
@@ -1042,28 +1239,16 @@ theorem cD_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
     rw [Nat.mod_eq_of_lt (by omega)]
     exact hT
-  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wD
-    ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)),
-      fun s hl => ?_, fun st1 hl => ?_, fun st1 hl => .done _ (.inr (.inr (drn st1 hl.1 hl.2.2))), trivial⟩
-  · -- `slice_index_fail` (1347): the workers' array empty on the pool's path
-    obtain ⟨-, ⟨h1, h2, -⟩, -⟩ := hl
-    refine (workers_false (env := cD.envAt k g st.data) fun c hc => ?_).elim
-    simp only [pWorkers, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl
-    · exact h1
-    · exact h2
-  obtain ⟨hm, ⟨-, -, hc, -, -⟩, hpc⟩ := hl
-  refine .done _ (.inr (.inl (wake st1 hm ?_ hpc)))
-  have hTl : T < 2 ^ 64 := by
-    have hpool := h.2.2.2.2.1.1.2.1 (twoLe T)
-    exact hpool.pool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8
-  revert hc
-  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
-  intro hc
-  have h2 : ¬ (g 85 + g 84).toNat < 2 := by simpa [BitVec.ult] using hc
-  rw [BitVec.toNat_add, Nat.add_comm, Nat.mod_eq_of_lt (by omega)] at h2
-  omega
+  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wP ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun s hl => ?_, fun st1 hl => .done _ (.inl (wake st1 hl.1 (twoLe T) hl.2.2)),
+      fun st1 hl => .done _ (.inr (drn st1 hl.1 hl.2.2)), trivial⟩
+  -- `slice_index_fail` (1347): the workers' array empty with two threads or more
+  obtain ⟨-, ⟨h1, -⟩, -⟩ := hl
+  have hT2 := twoLe T
+  refine (noWorkers_false (env := cPQ.envAt k g st.data) hT (by omega)
+    ((h.2.2.2.2.1.1.2.1 hT2).pool.2.2.2.2.2.2.2.2.1.2 ▸ wordOf_lt _ _ 8) fun c hc => ?_).elim
+  rw [List.mem_singleton.mp hc]
+  exact h1
 
 end
 

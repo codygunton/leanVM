@@ -30,7 +30,7 @@ def callD4 (_A : Cut2) (_l : Label) (_r : Nat) (_S : SState) : Bool := false
 def bigC : SBool × Bool := (smallC, true)
 
 /-- **An edge of the small fill to `B`** (at `j`) takes one of `alt4`'s ways: its conditions hold, its ghosts are the
-way's; from D4's start (whose walks may write the `Pool`) it writes only the frame and `IN_TASK`. -/
+way's; from D4's start it writes only the frame and `IN_TASK`. -/
 def wayOk (A B : Cut2) (j : Nat) (lf : Leaf) : Bool :=
   (alt4 A.i j).any (fun p => p.1.all lf.conds.contains && p.2.all fun q => sv (σE A B lf.S) q.1 == q.2) &&
     (A.i != 2158 || writesWithin lf.S lim4)

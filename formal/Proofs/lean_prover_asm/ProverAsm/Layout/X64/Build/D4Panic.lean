@@ -9,6 +9,7 @@ A walk of D4 reaches a panic only by a leaf whose conditions are one of `panicsD
 
 - `bzhi_false`: `bzhi(i, 16)` is below `2^16`, never above `65535`;
 - `workers_false`: `n & n = 0` makes `n = 0`, below `2`, where `n` is the workers' count `g 84 + g 85`;
+- `noWorkers_false`: the same on a dispatch's pool path from its head on, where `n = T` is not `0`;
 - `count_false`: the cell's count (its `u32` at `24`) is below `g_powers`' length (ghost 26), as `BuildPre`'s
   `CountsBelowSpan` gives.
 
@@ -60,6 +61,16 @@ theorem workers_false : ¬ (∀ c ∈ pWorkers, c.1.eval env = c.2) := fun h => 
     BitVec.and_self] at h1 h2
   rw [BitVec.add_comm, h1] at h2
   exact absurd h2 (by decide)
+
+/-- **A worker exists** where there is a thread: `n & n` is not `0`, `n` the workers' count `T` (ghosts 84 and 85). -/
+theorem noWorkers_false {T : Nat} (hT : (env.vars 84).toNat + (env.vars 85).toNat = T) (h0 : 0 < T)
+    (h64 : T < 2 ^ 64) : ¬ (∀ c ∈ pNoWorkers, c.1.eval env = c.2) := fun h => by
+  have h1 := h _ List.mem_cons_self
+  simp only [nW4, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low64, ext64, beq_iff_eq, BitVec.and_self] at h1
+  have := congrArg BitVec.toNat h1
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat] at this
+  change (_ + _) % 2 ^ 64 = 0 % 2 ^ 64 at this
+  omega
 
 /-- **The cell's count is below `g_powers`' length**: the count read (`u32` at `24` of region `rN`) below the value
 of ghost 26. -/

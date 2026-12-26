@@ -56,9 +56,9 @@ def σOfX (ex : List Nat) (B : Cut2) (S : SState) : List (Nat × Sym) :=
 /-- The regions an edge from `A` to `B` inherits: the fewer of theirs. -/
 def pOf (A B : Cut2) : Nat := min A.rs.length B.rs.length
 
-/-- **A walk's writes from `A` in `split_stack`**: its dirty ranges but the `Pool`'s, which `split_stack` never
-writes, so that the runtime along the fragment keeps across the walk (`RunOk.walk`). -/
-def limS2 (A : Cut2) : List (Nat × Nat × Nat) := A.dirty.filter fun q => q.1 != rPool
+/-- **A walk's writes from `A` in `split_stack`**: its dirty ranges, none of them the runtime's, so that the runtime
+along the fragment keeps across the walk (`RunOk.walk`). -/
+def limS2 (A : Cut2) : List (Nat × Nat × Nat) := A.dirty
 
 /-- **A leaf of a walk from `A` is an edge** to the cut `tgt` gives at its directive (ghosts `σOfX`, the regions
 past `A`'s new), a call of `malloc` returning to `A.ret` (RAX the result ghost `res`, the cut there), or a call of a
@@ -86,7 +86,7 @@ def wS2 (steps q : Bool) : List Write :=
   (wFr.filter fun w => !(w.r == 4 || (steps && w.r == 0 && w.off == 112))) ++ [⟨4, 0, 1, .lit 0⟩] ++
     [⟨0, 1272, 8, .var 26⟩, ⟨0, 1280, 8, .var 22⟩, ⟨0, 1288, 8, .var 26⟩] ++
     (if q then [⟨0, 912, 8, .var 94⟩, ⟨0, 456, 8, .var 95⟩] else []) ++
-    (if steps then [⟨0, 112, 8, .var 93⟩, ⟨0, 472, 8, .ptr 1 56⟩] else []) ++ wStatics ++ wPool
+    (if steps then [⟨0, 112, 8, .var 93⟩, ⟨0, 472, 8, .ptr 1 56⟩] else []) ++ wStatics
 
 /-- The output words' first `k` `Vec`s (`2^steps`, block `101 + j`, `2^steps`). -/
 def wOut (k : Nat) : List Write :=
@@ -101,7 +101,7 @@ def wIn (k : Nat) : List Write :=
 /-- The regions: the dispatch's, the output words' (14), the input words' (15). -/
 def rsS2 (o i : Bool) : List (Nat × Nat) := rsD ++ (if o then [(98, 864)] else []) ++ (if i then [(99, 648)] else [])
 
-/-- The dirty ranges: S1's, the `Pool`, `IN_TASK`, the new blocks whole. -/
+/-- The dirty ranges: S1's, `IN_TASK`, the new blocks whole. -/
 def dirtyS2 (o i : Bool) : List (Nat × Nat × Nat) :=
   dirtyD ++ (if o then [(rD, 0, 864)] else []) ++ (if i then [(rD + 1, 0, 648)] else [])
 

@@ -47,14 +47,14 @@ def wPairs : List Write :=
 def clobS4 (o : Nat) : Bool :=
   o == 168 || o == 328 || o == 336 || o == 344 || o == 936 || o == 2200 || (1352 ≤ o && o ≤ 1400)
 
-/-- The words of S4's cuts from `cF2` on: D3's but those, `IN_TASK` clear, the `Pool` between two dispatches;
+/-- The words of S4's cuts from `cF2` on: D3's but those, `IN_TASK` clear;
 `2192(%rsp)` `2`, `2224(%rsp)` `0`, the pairs, `288(%rsp)` the program's word `8`. -/
 def wS4 : List Write :=
-  wD3.filter (fun w => !(w.r == 0 && clobS4 w.off)) ++ [⟨4, 0, 1, .lit 0⟩] ++ wPool ++
+  wD3.filter (fun w => !(w.r == 0 && clobS4 w.off)) ++ [⟨4, 0, 1, .lit 0⟩] ++
     [⟨0, 2200, 8, .lit 2⟩, ⟨0, 2232, 8, .lit 0⟩, ⟨0, 296, 8, .var 221⟩] ++ wPairs
 
-/-- The words of `c4`'s frees: D3's, `IN_TASK` clear, the `Pool`. -/
-def wF4 : List Write := wD3 ++ [⟨4, 0, 1, .lit 0⟩] ++ wPool
+/-- The words of `c4`'s frees: D3's, `IN_TASK` clear. -/
+def wF4 : List Write := wD3 ++ [⟨4, 0, 1, .lit 0⟩]
 
 /-- **After the padding block's `free`** (`.LBB325_330`, 2022): R14 the program; the `Blocks`' `free` returns to
 2027. -/
@@ -85,16 +85,12 @@ def cPd (k : Nat) : Cut2 :=
     (wS4 ++ [wLeft k, ⟨0, 168, 8, .var 222⟩, ⟨0, 112, 8, .var 26⟩, ⟨0, 328, 8, .var 223⟩, ⟨0, 336, 8, .var 224⟩,
       ⟨0, 344, 8, .var 225⟩]) with ret := 2113 }
 
-/-- **`fill`'s return** (2113), the `Pool`'s words not yet stated (the dispatch writes the `Pool`, and leaves it
-between two dispatches, `PoolAt`): R14 the column count; `120(%rsp)` `8 k`, the `FillCtx`'s padding row at
+/-- **After `fill`** (2113): R14 the column count; `120(%rsp)` `8 k`, the `FillCtx`'s padding row at
 `1344(%rsp)`, `filled` at `1440(%rsp)` (ghost 226). -/
-def cFlP (k : Nat) : Cut2 :=
+def cFl (k : Nat) : Cut2 :=
   { cutD3 2113 [(.rsp, .ptr 0 8), (.r14, .var 222)]
-    (wS4.filter (fun w => w.r != rPool) ++ [wLeft k, ⟨0, 128, 8, .lit (8 * k)⟩, ⟨0, 168, 8, .var 222⟩,
+    (wS4 ++ [wLeft k, ⟨0, 128, 8, .lit (8 * k)⟩, ⟨0, 168, 8, .var 222⟩,
       ⟨0, 1352, 8, .var 223⟩, ⟨0, 1360, 8, .var 224⟩, ⟨0, 1448, 8, .var 226⟩]) with ret := 2125 }
-
-/-- **After `fill`** (2113): `cFlP k`'s words and the `Pool`'s (`wPool`). -/
-def cFl (k : Nat) : Cut2 := { cFlP k with words := (cFlP k).words ++ wPool }
 
 /-- **After the padding row's `free`** (2125): RBX `96 - 16 k`, R12 the output words' buffer (`72(%rsp)`,
 reloaded at 2118). -/

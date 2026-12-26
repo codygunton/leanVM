@@ -31,6 +31,13 @@ theorem apart_of_bytes {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n
   obtain ⟨q, h1, h2⟩ := common_of_not_apart hn hn2 hap
   exact h q ((inRange_iff hnw).mpr h1) ((inRange_iff hnw2).mpr h2)
 
+/-- **Two ranges sharing no byte are apart**, the first nonempty, the second `Solid`, neither wrapping. -/
+theorem apart_of_solid {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : Solid b2 n2) (hnw : NoWrap b n)
+    (hnw2 : NoWrap b2 n2) (h : ∀ q, InRange b n q → InRange b2 n2 q → False) : Apart b n b2 n2 := by
+  rcases hn2 with hn2 | ⟨rfl, rfl⟩
+  · exact apart_of_bytes hn hn2 hnw hnw2 h
+  · exact apart_nil' b n
+
 /-- Word `k` of `K`s in memory is a `usize`, its lane. -/
 theorem usize_of_ks {d : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a xs) {k : Nat}
     (hk : k < xs.length) : UsizeAt d (off a (8 * k)) xs[k].lane.toNat := by

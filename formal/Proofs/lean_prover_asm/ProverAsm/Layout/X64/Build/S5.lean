@@ -50,17 +50,17 @@ section
 variable [Host]
 
 /-- **The facts at `cW5`**: D4's (`P6`) and the width's (`W5`). -/
-def PW5 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+def PW5 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  P6 R₂ σs T sc pool wp k tb m0 M a g d ∧ W5 M g
+  P6 R₂ σs T sc wp k tb m0 M a g d ∧ W5 M g
 
 /-- **The facts at the dispatch's start `cT5`**: `PW5`, `len + w - 1` (ghost 248) and the tasks `⌈len / w⌉` (ghost
 247). -/
-def PT5 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+def PT5 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  PW5 R₂ σs T sc pool wp k tb m0 M a g d ∧ (g 248).toNat = (win4 M).len + (g 246).toNat - 1 ∧
+  PW5 R₂ σs T sc wp k tb m0 M a g d ∧ (g 248).toNat = (win4 M).len + (g 246).toNat - 1 ∧
     (g 247).toNat = ((win4 M).len + (g 246).toNat - 1) / (g 246).toNat
 
 end
@@ -223,8 +223,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **S3's facts with `X` and S4's buffers** read only the ghosts below `200` and `X`'s. -/
 theorem P4B.congr {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {b : Bufs} {g g' : Nat → BitVec 64}
-    {d : MachineData} (h : P4B R₂ X σs T sc pool wp k tb m0 M b g d) (he : ∀ j < 200, g' j = g j)
-    (hX : ∀ σ, X g σ d → X g' σ d) : P4B R₂ X σs T sc pool wp k tb m0 M b g' d := by
+    {d : MachineData} (h : P4B R₂ X σs T sc wp k tb m0 M b g d) (he : ∀ j < 200, g' j = g j)
+    (hX : ∀ σ, X g σ d → X g' σ d) : P4B R₂ X σs T sc wp k tb m0 M b g' d := by
   obtain ⟨hPR, h165⟩ := h
   refine ⟨hPR.step (fun j hj => he j (by omega)) rfl (fun _ h => h) fun σ ⟨hr, hb, hx, hB⟩ =>
     ⟨hr, ?_, hX σ hx, Bufs4.congr he hB⟩, (he 165 (by omega)).trans h165⟩
@@ -233,8 +233,8 @@ theorem P4B.congr {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
   exact hb
 
 /-- **D4's facts at its end** read only the ghosts below `244`. -/
-theorem P6.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : P6 R₂ σs T sc pool wp k tb m0 M a g d)
-    (he : ∀ j < 244, g' j = g j) : P6 R₂ σs T sc pool wp k tb m0 M a g' d := by
+theorem P6.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : P6 R₂ σs T sc wp k tb m0 M a g d)
+    (he : ∀ j < 244, g' j = g j) : P6 R₂ σs T sc wp k tb m0 M a g' d := by
   obtain ⟨⟨chunk, hc, hPB⟩, hX, hTK, hW⟩ := h
   exact ⟨⟨chunk, hc, P4B.congr hPB (fun j hj => he j (by omega)) fun _ h => h⟩,
     X4D.keepMem hX (fun j hj => he j (by omega)) (he 214 (by omega)) fun _ _ => rfl, hTK,
@@ -250,7 +250,7 @@ theorem W5.congr {g g' : Nat → BitVec 64} (h : W5 M g) (he : ∀ j, 244 ≤ j 
 /-- **Window `4` at a cut with S3's regions and S4's buffers**: its length `L` (`8 L ≤ 2^64`: the window lies in
 a buffer handed out, which does not wrap) at `72` of the windows' region, its address at `64` when not empty. -/
 theorem win4_at {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {b : Bufs} {g : Nat → BitVec 64}
-    {d : MachineData} (hP : P4B R₂ X σs T sc pool wp k tb m0 M b g d) {A : Cut2} (hAr : A.rs = rs3)
+    {d : MachineData} (hP : P4B R₂ X σs T sc wp k tb m0 M b g d) {A : Cut2} (hAr : A.rs = rs3)
     {g' : Nat → BitVec 64} (e173 : g' 173 = g 173) :
     8 * (win4 M).len ≤ 2 ^ 64 ∧ ((A.envAt k g' d).load rWin 72 8).toNat = (win4 M).len ∧
       ((win4 M).len ≠ 0 →
@@ -282,30 +282,30 @@ theorem win4_at {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {
   · rw [load_usizeAt (by rw [hbase]; exact ha hne)]
     exact BitVec.eq_of_toNat_eq (by simp)
 
-/-- **D4's facts across an edge `edgeGen` accepts** between cuts with S3's regions and aliases, from a cut whose walks
-write no `Pool`, the edge's ghosts from 244 on: S3's facts and S4's buffers (`p4b_walk`), `X4`, `TabKeep` and the
+/-- **D4's facts across an edge `edgeGen` accepts** between cuts with S3's regions and aliases, the
+edge's ghosts from 244 on: S3's facts and S4's buffers (`p4b_walk`), `X4`, `TabKeep` and the
 windows (`Win5`) kept, and `Q` of the new ghosts. -/
 theorem p6_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {tk : List (BitVec 64 × Nat)} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R₂)
-    {A B : Cut2} (hAr : A.rs = rs3) (hAa : A.aliases = c3.aliases) (hpA : poolCuts.contains A.i = false)
+    {A B : Cut2} (hAr : A.rs = rs3) (hAa : A.aliases = c3.aliases)
     (hBr : B.rs = rs3) (hBa : B.aliases = c3.aliases) (hBb : B.bounds = boundsD)
     {Out : BitVec 64 → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
-    (hA : At2 k m0 8 Out (fun _ _ => False) A (P6 R₂ σs T sc pool wp k tb m0 M a) g st)
+    (hA : At2 k m0 8 Out (fun _ _ => False) A (P6 R₂ σs T sc wp k tb m0 M a) g st)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
     (hok : edgeGen A B S' = true) (hσ : ∀ q ∈ σE A B S', 244 ≤ q.1) {Q : (Nat → BitVec 64) → Prop}
     (hQ : Q (gOf (σE A B S') (A.envAt k g st.data))) :
-    At2 k m0 8 Out (fun _ _ => False) B (fun g d => P6 R₂ σs T sc pool wp k tb m0 M a g d ∧ Q g)
+    At2 k m0 8 Out (fun _ _ => False) B (fun g d => P6 R₂ σs T sc wp k tb m0 M a g d ∧ Q g)
       (gOf (σE A B S') (A.envAt k g st.data)) st1 := by
   obtain ⟨⟨chunk, hc, hPB⟩, hX, hTK, hW⟩ := hA.p
   have he : ∀ j < 244, gOf (σE A B S') (A.envAt k g st.data) j = g j := fun j hj => gOf_low hσ _ hj
-  have hw : writesWithin S' lim4 = true := writes_lim4 hok hpA (by simp [limNew, hAr])
-  have hA' : At2 k m0 8 Out (fun _ _ => False) A (P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M
+  have hw : writesWithin S' lim4 = true := writes_lim4 hok (by simp [limNew, hAr])
+  have hA' : At2 k m0 8 Out (fun _ _ => False) A (P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M
       (memFillB chunk (fillsTo M.b M.wins M.fill 6) M.wins a)) g st := { hA with p := hPB }
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hPB.1.1.1.1.2.2.2.1
   exact edgeGen_at h hA (exA := []) (by rw [hAr, List.append_nil]) (alA := []) (by rw [hAa, List.append_nil])
     (exB := []) (by rw [hBr, List.append_nil]) (alB := []) (by rw [hBa, List.append_nil]) hBb
     (fun _ h => absurd h List.not_mem_nil) hm hpc hok hPB.1.2.2.2.2 hPB.2
-    (fresh2_none (by rw [hBr]; exact rN_le_pGen B)) (fun _ h => absurd h List.not_mem_nil)
+    (fresh2_none (by rw [hBr])) (fun _ h => absurd h List.not_mem_nil)
     ⟨⟨⟨chunk, hc, p4b_walk h hS8 hRO hA' (ex := []) (by rw [hAr, List.append_nil]) hm hw
         (fun j hj => he j (by omega)) fun _ _ => trivial⟩,
       X4D.walk h hS8 hA' hAr hm hw (fun j hj => he j (by omega)) (he 214 (by omega)) hX,
@@ -318,9 +318,9 @@ theorem p6_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
 theorem c6_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {tk : List (BitVec 64 × Nat)} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R₂)
     (hT : T < 2 ^ 32) {Out : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out (fun _ _ => False) c6 (P6 R₂ σs T sc pool wp k tb m0 M a) g st) :
+    (hA : At2 k m0 8 Out (fun _ _ => False) c6 (P6 R₂ σs T sc wp k tb m0 M a) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 Out (fun _ _ => False) cW5
-      (PW5 R₂ σs T sc pool wp k tb m0 M a) g st2) st := by
+      (PW5 R₂ σs T sc wp k tb m0 M a) g st2) st := by
   obtain ⟨chunk, hc, hPB⟩ := hA.p.1
   have hTs : (g 84).toNat + (g 85).toNat = T := hPB.1.2.2.2.1
   obtain ⟨_, _, -, -, -, -, hT1⟩ := h.2.2.2.2.1.1.1
@@ -331,7 +331,7 @@ theorem c6_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have eg : ∀ j, j ≠ 250 → j ≠ 251 → g1 j = g j := fun j h1 h2 => (setG_ne h2).trans (setG_ne h1)
   have e250 : g1 250 = q := (setG_ne (by decide)).trans setG_eq
   have e251 : g1 251 = r := setG_eq
-  have hA1 : At2 k m0 8 Out (fun _ _ => False) c6 (P6 R₂ σs T sc pool wp k tb m0 M a) g1 st :=
+  have hA1 : At2 k m0 8 Out (fun _ _ => False) c6 (P6 R₂ σs T sc wp k tb m0 M a) g1 st :=
     At2.update (j := 251) (x := r)
       (At2.update (j := 250) (x := q) hA (by decide) (by decide) c6_free.1 (fun _ => Iff.rfl)
         (P6.congr hA.p fun j hj => setG_ne (by omega)))
@@ -349,11 +349,11 @@ theorem c6_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   -- the edge to `cW5`
   have toW5 : ∀ {S' : SState} {st2 : MachineState}, Match (c6.envAt k g1 st.data) S' st2.data →
       st2.pc = Host.addrOf (k + cW5.i) → edgeGen c6 cW5 S' = true → σW5Ok (σE c6 cW5 S') = true →
-      ∃ g, At2 k m0 8 Out (fun _ _ => False) cW5 (PW5 R₂ σs T sc pool wp k tb m0 M a) g st2 := by
+      ∃ g, At2 k m0 8 Out (fun _ _ => False) cW5 (PW5 R₂ σs T sc wp k tb m0 M a) g st2 := by
     intro S' st2 hm hpc hok hσ
     obtain ⟨s244, s245, s246, hge⟩ := σW5Ok_spec hσ
     have hw := widthS5_toNat (env := c6.envAt k g1 st.data) (by omega : L ≤ 2 ^ 61) hlen'
-    refine ⟨_, p6_edge h hS8 hRO (A := c6) (B := cW5) rfl rfl rfl rfl rfl rfl hA1 hm hpc hok hge (Q := W5 M) ?_⟩
+    refine ⟨_, p6_edge h hS8 hRO (A := c6) (B := cW5) rfl rfl rfl rfl rfl hA1 hm hpc hok hge (Q := W5 M) ?_⟩
     unfold W5
     rw [gOf_some s244, gOf_some s245, gOf_some s246, hL]
     exact ⟨hL8, hlen', haddr, hw.1, hw.2⟩
@@ -419,9 +419,9 @@ which `W5` puts in `[1, max(len, 1)]`, `8 len ≤ 2^64`: neither the dividend no
 theorem cW5_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {tk : List (BitVec 64 × Nat)} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R₂)
     {Out : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out (fun _ _ => False) cW5 (PW5 R₂ σs T sc pool wp k tb m0 M a) g st) :
+    (hA : At2 k m0 8 Out (fun _ _ => False) cW5 (PW5 R₂ σs T sc wp k tb m0 M a) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 Out (fun _ _ => False) cT5
-      (PT5 R₂ σs T sc pool wp k tb m0 M a) g st2) st := by
+      (PT5 R₂ σs T sc wp k tb m0 M a) g st2) st := by
   obtain ⟨L, hL⟩ : ∃ L, (win4 M).len = L := ⟨_, rfl⟩
   obtain ⟨w, hw⟩ : ∃ w, (g 246).toNat = w := ⟨_, rfl⟩
   have hW5 := hA.p.2
@@ -434,12 +434,12 @@ theorem cW5_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have eg : ∀ j, j ≠ 250 → j ≠ 251 → g1 j = g j := fun j h1 h2 => (setG_ne h2).trans (setG_ne h1)
   have e250 : g1 250 = q := (setG_ne (by decide)).trans setG_eq
   have e251 : g1 251 = r := setG_eq
-  have hP1 : ∀ {x y : BitVec 64}, PW5 R₂ σs T sc pool wp k tb m0 M a (setG (setG g 250 x) 251 y) st.data ∧
-      PW5 R₂ σs T sc pool wp k tb m0 M a (setG g 250 x) st.data := fun {x y} =>
+  have hP1 : ∀ {x y : BitVec 64}, PW5 R₂ σs T sc wp k tb m0 M a (setG (setG g 250 x) 251 y) st.data ∧
+      PW5 R₂ σs T sc wp k tb m0 M a (setG g 250 x) st.data := fun {x y} =>
     ⟨⟨P6.congr hA.p.1 fun j hj => (setG_ne (by omega)).trans (setG_ne (by omega)),
       W5.congr hA.p.2 fun j h1 h2 => (setG_ne (by omega)).trans (setG_ne (by omega))⟩,
      ⟨P6.congr hA.p.1 fun j hj => setG_ne (by omega), W5.congr hA.p.2 fun j h1 h2 => setG_ne (by omega)⟩⟩
-  have hA1 : At2 k m0 8 Out (fun _ _ => False) cW5 (PW5 R₂ σs T sc pool wp k tb m0 M a) g1 st :=
+  have hA1 : At2 k m0 8 Out (fun _ _ => False) cW5 (PW5 R₂ σs T sc wp k tb m0 M a) g1 st :=
     At2.update (j := 251) (x := r)
       (At2.update (j := 250) (x := q) hA (by decide) (by decide) cW5_free.1 (fun _ => Iff.rfl) (hP1 (y := r)).2)
       (by decide) (by decide) cW5_free.2 (fun _ => Iff.rfl) hP1.1
@@ -459,11 +459,11 @@ theorem cW5_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have toT5 : ∀ {t : Sym} {S' : SState} {st2 : MachineState}, Match (cW5.envAt k g1 st.data) S' st2.data →
       st2.pc = Host.addrOf (k + cT5.i) → edgeGen cW5 cT5 S' = true → σT5Ok t (σE cW5 cT5 S') = true →
       (t.eval (cW5.envAt k g1 st.data)).toNat = (L + w - 1) / w →
-      ∃ g, At2 k m0 8 Out (fun _ _ => False) cT5 (PT5 R₂ σs T sc pool wp k tb m0 M a) g st2 := by
+      ∃ g, At2 k m0 8 Out (fun _ _ => False) cT5 (PT5 R₂ σs T sc wp k tb m0 M a) g st2 := by
     intro t S' st2 hm hpc hok hσ ht
     obtain ⟨s247, s248, s244, s245, s246, hge⟩ := σT5Ok_spec hσ
     have e246 : gOf (σE cW5 cT5 S') (cW5.envAt k g1 st.data) 246 = g1 246 := gOf_some s246
-    have hB := p6_edge h hS8 hRO (A := cW5) (B := cT5) rfl rfl rfl rfl rfl rfl { hA1 with p := hA1.p.1 } hm hpc hok
+    have hB := p6_edge h hS8 hRO (A := cW5) (B := cT5) rfl rfl rfl rfl rfl { hA1 with p := hA1.p.1 } hm hpc hok
       hge (Q := fun g' => W5 M g' ∧ (g' 248).toNat = (win4 M).len + (g' 246).toNat - 1 ∧
         (g' 247).toNat = ((win4 M).len + (g' 246).toNat - 1) / (g' 246).toNat)
       ⟨W5.congr hA1.p.2 fun j h1 h2 => by
@@ -539,8 +539,8 @@ bound. -/
 theorem s5_seg (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {tk : List (BitVec 64 × Nat)} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R₂)
     (hT : T < 2 ^ 32) :
-    SegF k S σs T pool wp sc tb a m0 c6 (P6 R₂ σs T sc pool wp k tb m0 M a) cT5
-      (PT5 R₂ σs T sc pool wp k tb m0 M a) := fun _ _ hA =>
+    SegF k S σs T pool wp sc tb a m0 c6 (P6 R₂ σs T sc wp k tb m0 M a) cT5
+      (PT5 R₂ σs T sc wp k tb m0 M a) := fun _ _ hA =>
   (c6_step hp h hS8 hRO hT hA).bind fun _ ⟨_, hA1⟩ => (cW5_step hp h hS8 hRO hA1).mono fun _ h2 => .inl h2
 
 end

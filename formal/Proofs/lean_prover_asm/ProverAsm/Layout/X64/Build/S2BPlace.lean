@@ -120,18 +120,18 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- **A region of a cut of the windows below `rD + 3`**, `g'` the source's below `166` with `.LCPI325_1` at 165:
 the start's bytes, or one of the `Vec`s' buffers, apart from a block `y` apart from those. -/
-theorem hregLo [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem hregLo (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {ys : List (Nat × Nat)}
+    (h83 : g 83 = 0) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {ys : List (Nat × Nat)}
     (hBr : B.rs = rsB ((165, 16) :: ys)) {g' : Nat → BitVec 64} (he : ∀ j < 165, g' j = g j)
     (h165 : g' 165 = addrOf ".LCPI325_1") {y : BitVec 64 × Nat}
     (h98 : ∀ q, InRange y.1 y.2 q → ¬ InRange (g 98) 864 q) (h99 : ∀ q, InRange y.1 y.2 q → ¬ InRange (g 99) 648 q) :
     ∀ r2 b2 n2, r2 < rD + 3 → (B.regions g')[r2]? = some (b2, n2) →
-      (0 < n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome ∧
+      (Solid b2 n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome ∧
         ∀ z ∈ sc.blocks T, ¬ InRange z.1 z.2 (b2 + BitVec.ofNat 64 j)) ∨
       (0 < n2 ∧ ∀ q, InRange y.1 y.2 q → ¬ InRange b2 n2 q) := by
   intro r2 b2 n2 hr2 hb2
@@ -141,8 +141,8 @@ theorem hregLo [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
   · refine .inl ⟨?_, fun j hj => ?_⟩
     · rw [rsB_lt _ (by omega), rsS2_lt _ _ hlt] at hb2'
       obtain ⟨q, hq, he'⟩ := Option.map_eq_some_iff.mp hb2'
-      rw [← (Prod.mk.inj he').2]
-      exact (rsD_ok q (List.mem_of_getElem? hq)).2
+      rw [← (Prod.mk.inj he').1, ← (Prod.mk.inj he').2]
+      exact rsD_solid hq ((he 83 (by omega)).trans h83)
     · have hrb : (A.envAt k g st.data).regions[r2]? = some (b2, n2) := by
         show (A.regions g)[r2]? = _
         rw [Cut.regions_get, hAr, rsB_lt _ (by omega), rsS2_lt _ _ hlt]
@@ -150,7 +150,7 @@ theorem hregLo [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
         obtain ⟨q, hq, he'⟩ := Option.map_eq_some_iff.mp hb2'
         rw [hq, Option.map_some, ← he', he q.1 (by have := (rsD_ok q (List.mem_of_getElem? hq)).1; omega)]
       obtain ⟨h1, h2, -, h4⟩ := rsD_start h hS8 hA (rest := (rsS2 true true).drop rD ++ xs)
-        (by rw [hAr]; exact rsB_eq xs) hAl hg h83 h87 hlt hrb hj
+        (by rw [hAr]; exact rsB_eq xs) hAl hg h87 hlt hrb hj
       exact ⟨h1, h2, h4⟩
   · rw [show (rsB ((165, 16) :: ys))[rD]? = some (98, 864) from rfl, Option.map_some,
       Option.some.injEq, Prod.mk.injEq, he 98 (by omega)] at hb2'
@@ -163,7 +163,7 @@ theorem hregLo [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
   · rw [show (rsB ((165, 16) :: ys))[rD + 2]? = some (165, 16) from rfl, Option.map_some,
       Option.some.injEq, Prod.mk.injEq, h165] at hb2'
     obtain ⟨rfl, rfl⟩ := hb2'
-    refine .inl ⟨by decide, fun j hj => ?_⟩
+    refine .inl ⟨.inl (by decide), fun j hj => ?_⟩
     obtain ⟨hs0, ho, hl, -⟩ := fixed_rod h ⟨_, List.mem_append_right _ lcpi1_rod, inR _ hj⟩
     exact ⟨ho, hs0, fun z hz hin => hl ⟨z, hz, hin⟩⟩
 
@@ -201,7 +201,7 @@ theorem X907.pairsB {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx
 
 /-- **The windows' last turn to the placement loop** (`cWinV 12` to `cL2`, pair `0`), with pairs: windows `192` to
 `209` the empty slice, so all `210` `initW`; the first pair region `rD + 4`, inside the pairs' block. -/
-theorem cWinV12_cL2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st st1 : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cWinV 12) (XWin σs T sc m0 a 192) g st) {lf : Leaf}
@@ -262,8 +262,8 @@ theorem cWinV12_cL2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc
       (by have := noWrap_slot (o := 0) (m := 24) hy.1.1.2.2.2.1 (by omega); simpa using this)
       (y := (g 166, 24 * (g 167).toNat)) (fun j hj => inR _ (by omega)) hy.1 fun r2 b2 n2 hne2 hb2 => ?_
     rcases (show r2 < rD + 3 ∨ r2 = rD + 3 ∨ rD + 4 < r2 by omega) with hlt | rfl | hgt
-    · exact hregLo h hS8 hA (cWinV_rs 12) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 (B := cL2) (ys := [(173, 3360), (176, 24)])
-        cL2_rs (fun j hj => hlow j (by omega)) ((hlow 165 (by omega)).trans (by
+    · exact hregLo h hS8 hA (cWinV_rs 12) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 (B := cL2)
+        (ys := [(173, 3360), (176, 24)]) cL2_rs (fun j hj => hlow j (by omega)) ((hlow 165 (by omega)).trans (by
           rw [← lcpi1_base hA.m (cWinV_lcpi 12)]
           unfold Env.base
           rw [show env.regions = (cWinV 12).regions g from rfl, Cut.regions_get, cWinV_rs]
@@ -322,7 +322,7 @@ theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hC : hasC lf.conds [(plCap0, true), (zeroC 168, true)] = true) :
     Eventually (step1 Host.exe) (fun st2 =>
       ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R c1038 (XEnd σs T sc m0 a) g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ0, ⟨⟨hr0, -⟩, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ0, ⟨⟨hr0, -⟩, hx0⟩, -⟩, -⟩, -, -, -, h87⟩ := id hA.p
   set env := (cWinV 12).envAt k g st.data
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := c1038, call := some "free" }) rfl hl hE (by decide)
   have hw' : writesWithin lf.S (limS2 (cWinV 12)) = true := writes_of_edgeOk2' hok

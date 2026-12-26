@@ -43,7 +43,7 @@ def regsI : List (Reg64 × Sym) :=
     (.r8, .lit pdepMask), (.r13, .var 22), (.r14, .ptr 1 0), (.r15, .var 22)]
 
 /-- The inline path's words: `split_stack`'s start's. -/
-def wI : List Write := wFr ++ wStatics ++ wPool
+def wI : List Write := wFr ++ wStatics
 
 /-- **The tasks' loop's head** (`.LBB325_57`, 377): task `t` (ghost 93). -/
 def c377 : Cut2 where

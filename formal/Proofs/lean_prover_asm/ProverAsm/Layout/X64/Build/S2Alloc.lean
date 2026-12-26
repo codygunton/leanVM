@@ -333,16 +333,16 @@ theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env
   exact ⟨hm.regs _ _ h.1, h.2⟩
 
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step [Fact (2 ≤ T)]
+theorem c574_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c574
-      (PA R (X574 σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PA R (X574 σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c578
-        (PA R (X578 σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PA R (X578 σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
   refine walkS2 hp hA w574_ok gx574 fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   rcases leafOkS_cases hl with ⟨i, hs, hi, hrsp⟩ | ⟨i, B, hs, hi, -, -⟩ | ⟨B, hs, hB, hok, hcov⟩
   · rw [hs] at hpc

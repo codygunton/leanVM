@@ -146,13 +146,13 @@ theorem toNat_addNoCarry {b : BitVec 64} {x : Nat} (h : b.toNat + x < 2 ^ 64) :
 
 /-- **A byte of a cut of the placements' regions is none of the pairs' block's**: each region's bytes are the
 start's (`StartByte`), an allocated `Vec` buffer's (apart from the block) or the placements'. -/
-theorem regB_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rsB rsP) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (hpl : PlAt a m0 (g 171) a.layout.placements st.data.dmem)
+    (h87 : g 87 = addrOf ".LCPI325_0") (hpl : PlAt a m0 (g 171) a.layout.placements st.data.dmem)
     {x : BitVec 64 × Nat} {σ : RtState} {d : MachineData} (hf : FreshB σs T sc [] σ m0 x d)
     (h98 : ∀ q, InRange x.1 x.2 q → ¬ InRange (g 98) 864 q) (h99 : ∀ q, InRange x.1 x.2 q → ¬ InRange (g 99) 648 q)
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat}
@@ -176,7 +176,7 @@ theorem regB_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb 
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
   rcases (show r < rD ∨ r = rD ∨ r = rD + 1 ∨ r = rD + 2 ∨ rD + 3 ≤ r by omega) with hr | rfl | rfl | rfl | hr
   · obtain ⟨h1, h2, -, h4⟩ := rsD_start h hS8 hA (rest := (rsS2 true true).drop rD ++ rsP)
-      (by rw [hAr]; exact rsB_eq rsP) hAl hg h83 h87 hr hrb hi
+      (by rw [hAr]; exact rsB_eq rsP) hAl hg h87 hr hrb hi
     exact hstart h1 h2 h4
   · rw [show (rsB rsP)[rD]? = some (98, 864) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
@@ -195,7 +195,7 @@ theorem regB_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb 
 
 /-- **`do_reserve_and_handle` on the pairs' `Vec`** from `cB n`, placement `n` stacked and the block full: the
 pairs move to a block of a larger capacity, handed out along the fragment, to `cRv (n + 1)`; or a stop. -/
-theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat} (hn : n < 210)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -219,7 +219,7 @@ theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
       (∃ g, AtB (k := k) S σs T pool wp tb sc m0 R (cRv (n + 1)) (XRv σs T sc m0 a (n + 1)) g st2) ∨ AtStop st2)
       st1 := by
   set env := (cB n).envAt k g st.data with henv
-  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hreg0 : env.regions[0]? = some (g 17, 2896) := by
     show ((cB n).regions g)[0]? = _
@@ -378,7 +378,7 @@ theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
       rw [hrdiV] at hin
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
       rw [addr_add]
-      exact (rsB_off h hS8 hRO hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo hreg0
+      exact (rsB_off h hS8 hRO hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo hreg0
         (j := 1352 + j) (by omega)).1
     · intro l hl i hi hin
       rw [hrdiV] at hin
@@ -397,7 +397,7 @@ theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange (g 166) (24 * (g 167).toNat) q ∨
         (st1.data.dmem.get? q).isNone)
       (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
-      (P' := PA R (XRv σs T sc m0 a (n + 1)) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
+      (P' := PA R (XRv σs T sc m0 a (n + 1)) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
     fun _ h2 => h2.elim (fun h2 => .inl ⟨_, atB_of h2⟩) .inr
   rintro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hal', -, hby, hlive, hmv, hno, -, hdf2⟩
   have hG : (fun q => InRange (reg st1.data .rdi) 16 q ∨
@@ -510,10 +510,10 @@ theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
     · exact .inr (none_of_kept' hk0 hq)
   · -- and misses `cB n`'s regions
     rcases hq with hq | hq | hq | hq
-    · exact (rsB_off h hS8 hRO hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo hrb hi).1 hq
-    · exact (rsB_off h hS8 hRO hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo hrb hi).2
+    · exact (rsB_off h hS8 hRO hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo hrb hi).1 hq
+    · exact (rsB_off h hS8 hRO hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo hrb hi).2
         (Fragment.callee_scratch hstk hSr hrsp1 hq).1
-    · exact regB_notPairs h hS8 hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 (by rw [h171]; exact hpl0)
+    · exact regB_notPairs h hS8 hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 (by rw [h171]; exact hpl0)
         hblk1.1 (fun q h1 h2 => hLUap (g 98, 864) (by simp [LU, LO, L1]) q h1 h2)
         (fun q h1 h2 => hLUap (g 99, 648) (by simp [LU]) q h1 h2) hrb hi hq
     · have := hk _ (hA.wf.mapped r b nb hrb i hi)
@@ -535,9 +535,7 @@ theorem cB_reserve [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
     obtain ⟨t, ht, hrest⟩ := hq
     have ht' : t ∈ (cB n).dirty ∨ t = (0, 1352, 1368) := by
       rcases List.mem_append.mp ht with ht | ht
-      · rcases List.mem_append.mp ht with ht | ht
-        · exact .inl ht
-        · exact .inl (List.mem_filter.mp ht).1
+      · exact .inl ((List.mem_append.mp ht).elim id id)
       · exact .inr (List.mem_singleton.mp ht)
     by_cases hcv : (decide (t.1 < pB (σB (eR (n + 1)) lf.S) (exOf [] [(0, 1352, 167), (0, 1360, 166)]) (cB n)
         (cRv (n + 1))) || !(cB n).born.contains t.1) = true

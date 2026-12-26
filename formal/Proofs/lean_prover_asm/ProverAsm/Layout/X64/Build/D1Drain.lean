@@ -48,7 +48,7 @@ theorem RunW.word {σ : RtState} {d : MachineData} (hr : RunW rt σs T pool wp c
   hw.of_agree fun i hi => hr.2.2 _ (hk i hi) (hp i hi) (hw.1 i hi)
 
 /-- **`TOPOLOGY` along the dispatch**: its bytes are none of the pool's memory (`SharedApart`). -/
-theorem RunW.topology [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+theorem RunW.topology (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) : TopologyAt T d.dmem := by
   obtain ⟨perf, eff, h0, h8, h16, hT, hT1⟩ := h.2.2.2.2.1.1.1
   have hk : ∀ o n, o + n ≤ topoBytes → ∀ i < n,
@@ -67,20 +67,17 @@ theorem RunW.topology [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb 
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
 /-- **The dispatcher's `WORKER_ID` along the dispatch**: some worker `w0 < T` (`PoolReady`). -/
-theorem RunW.workerId [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+theorem RunW.workerId (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) : ∃ w0, WordAt d.dmem cell 8 w0 ∧ w0 < T := by
   obtain ⟨w0, hw, hlt⟩ := h.2.2.2.2.1.1.2.2.1
-  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   exact ⟨w0, hr.word hw (fun i hi => .inl (.inl (.inr (.inr (.inr (.inl (inR _ hi)))))))
-    (fun i hi hp => hpp.cellApart i hi hp.mem), hlt⟩
+    (fun i hi hp => (h.2.2.2.2.1.1.2.1 hp.1).cellApart i hi hp.mem), hlt⟩
 
 /-- **The workers' scratches along the dispatch**: their cells kept (`KeptBytes`, none of the pool's memory), their
 lines' blocks still live and mapped, none of the runtime's. -/
-theorem RunW.tls [Fact (2 ≤ T)]
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.tls (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) (hk : Kept m0.dmem d.dmem) :
     TlsScratch σ T sc.tbs sc.off sc.lines d.dmem := by
-  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   intro i hi
   obtain ⟨hsa, hlive, hdisj, hnown⟩ := h.2.2.2.2.1.1.2.2.2.1 i hi
   have hcell : ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → (m0.dmem.get? q).isSome →
@@ -239,7 +236,7 @@ theorem RunW.drain [Fact (2 ≤ T)]
     rcases hd with hsc | hc | ho | hn | ⟨l, hl, hin⟩
     · exact hro.2.1 (Fragment.callee_scratchRet hstk (by omega) hrsp (scratchRet_of_scratch hsc))
     · rw [hrdi] at hc
-      exact hnp (.inl (counter_pool hc))
+      exact hnp ⟨twoLe T, .inl (counter_pool hc)⟩
     · exact (hr.1.2.2.2.1 q ho).elim hro.1 fun hu => unm hu hs
     · have e := hr.2.2 q hq hnp hs
       rw [Option.isNone_iff_eq_none.mp hn] at e
@@ -336,8 +333,7 @@ theorem RunW.offRt {σ : RtState} {d : MachineData} (hr : RunW rt σs T pool wp 
 
 /-- **A byte of a block handed out along the fragment, live at `σ`**, is none of the runtime's memory there
 (`RtMem`: the runtime's, unmapped, a scratch's line) and off the runtime (`OffRt`). -/
-theorem RunW.fresh [Fact (2 ≤ T)]
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.fresh (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) (hk : Kept m0.dmem d.dmem) {b : BitVec 64 × Nat}
     (hf : ProverAsm.Commit.X64.Keep.FreshK σs σ m0 b d) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     ¬ RtMem σ T sc.lines d.dmem q ∧ OffRt σ T sc.tbs sc.off sc.lines q := by
@@ -371,7 +367,7 @@ theorem RunW.fresh [Fact (2 ≤ T)]
 
 /-- **A byte of the vtables and tables the fragment reads** is kept along the dispatch (`KeptBytes`, none of the
 pool's memory), data memory at the start and none of the runtime's then. -/
-theorem rod_facts [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
+theorem rod_facts (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ buildRod) {i : Nat} (hi : i < r.2) :
     KeptBytes pool wp T cell sc m0.dmem (r.1 + BitVec.ofNat 64 i) ∧
       ¬ PoolW pool wp T m0.dmem (r.1 + BitVec.ofNat 64 i) ∧ (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome ∧
@@ -380,8 +376,7 @@ theorem rod_facts [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
   exact ⟨.inr (.inr (.inl ⟨r, hr, inR _ hi⟩)), fun hp => (hro i hi).2 hp.mem, hmap i hi, (hro i hi).1⟩
 
 /-- **A word of the vtables and tables the fragment reads** holds along the dispatch. -/
-theorem RunW.rod [Fact (2 ≤ T)]
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
+theorem RunW.rod (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState} {d : MachineData}
     (hr : RunW rt σs T pool wp cell sc m0 σ d) {r : BitVec 64 × Nat}
     (hrr : r ∈ vtableRegions buildVtables ++ buildRod) {o n v : Nat} (hon : o + n ≤ r.2)
     (hw : WordAt m0.dmem (r.1 + BitVec.ofNat 64 o) n v) : WordAt d.dmem (r.1 + BitVec.ofNat 64 o) n v :=
@@ -415,7 +410,7 @@ theorem cS_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrsp := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
   have hrw1 : RunW rt σs T pool wp cell sc m0 σ st1.data :=
-    RunW.walk h hS8 hA hrw hm (writes_of_callOk2 hok) fun q hq => dirtyD_in h hA (rest := []) rfl hit h83 hq
+    RunW.walk h hS8 hA hrw hm (writes_of_callOk2 hok) fun q hq => dirtyQ_in h hA (rest := []) rfl hit h83 hq
   have hpre := Fragment.callee_rtPre h.rtPre (Sr := Sj + drainFrame) (by omega) hrsp hk1 hrw1.1.1 hrw1.1.2.1
     hrw1.1.2.2.1 hrw1.1.2.2.2.1
   -- the cut's words, as `drain` reads them
@@ -660,7 +655,7 @@ theorem cS_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     (hgj T sc.tbs _ _ _ _ _ _ _) h.2.2.2.2.1.2
   let Rc : BitVec 64 → Prop := fun q => scratch st1.data (Sj + drainFrame) q ∨
     RtMem σ T sc.lines st1.data.dmem q ∨ InRange (g 22) (8 * (g 26).toNat) q
-  refine (At2.callS (Stp := AtStop) (B := cJ) (σ := []) (res := []) (resM := []) (p := rD) (lim := dirtyD)
+  refine (At2.callS (Stp := AtStop) (B := cJ) (σ := []) (res := []) (resM := []) (p := rD) (lim := dirtyQ)
     (clim := [(rPool, 0, 256)]) (cp := []) (Rc := Rc) (H' := fun _ _ => False)
     (P' := PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0)
     hA hm ⟨hpc, hret⟩ hsite ⟨hpc', hinv, ⟨hrw1.1.1, hrw1.1.2.1, hrw1.1.2.2.1⟩, hrw1.tls h hk1, hoff, hap⟩ rfl hok
@@ -724,7 +719,7 @@ theorem cS_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     · rw [show (cS.regions g)[20]? = some (g 87, 16) from rfl, h87] at hr'
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr')
       exact notRc _ (lcpi_notOut h hS8 hi) ((lcpi0_ok (σ := σs) h hS8).2.1 i hi)
-    · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cS, rsD, rs1, labR]; omega)] at hr'
+    · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cS, rsQ, rsN, rs1, labR]; omega)] at hr'
       cases hr'
   have hk2 : Kept st.data.dmem st2.data.dmem := (hm.kept_ro hA.wf).trans hsv.2
   have hrw2 : RunW rt σs T pool wp cell sc m0 σ' st2.data :=
@@ -771,8 +766,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The buffer's words across a walk** that writes only frame bytes, `IN_TASK`, the `Pool` and parker words: the
 buffer, handed out along the fragment, is none of them. -/
-theorem GBuf.walk [Fact (2 ≤ T)]
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {σ : RtState}
+theorem GBuf.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {σ : RtState}
     {g : Nat → BitVec 64} {d d' : MachineData}
     (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) (hG : GBuf g d)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
@@ -788,21 +782,21 @@ theorem GBuf.walk [Fact (2 ≤ T)]
     exact inR _ (by omega)
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
-  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   rcases hW _ hw with hf' | hi' | hp
   · exact FreshK_byte hf hin (h.frame.isSome h.rtPre.1 hS hf') (h.frame.byte hf').1
   · obtain ⟨l, hl, he⟩ := inRange_eq hi'
     rw [he] at hin
     exact FreshK_byte hf hin (h.read_mapped hIt l hl) ((h.read hIt).2.1 l hl)
-  · exact FreshK_byte hf hin (hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 _ hp.mem) (hpp.own _ hp.mem)
+  · have hpp := h.2.2.2.2.1.1.2.1 hp.1
+    exact FreshK_byte hf hin (hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 _ hp.mem) (hpp.own _ hp.mem)
 
-/-- **The join** (`cJ` to `split_stack`'s start `c339`): it writes the frame and the `Pool`. -/
+/-- **The join** (`cJ` to `split_stack`'s start `c339Q`): it writes the frame and the `Pool`. -/
 theorem cJ_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cJ
       (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
-      (fun _ _ => False) c339 (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
+      (fun _ _ => False) c339Q (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
   obtain ⟨hP, hG⟩ := hA.p
   obtain ⟨⟨⟨hB, σ, -, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hP
   have hit : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
@@ -810,13 +804,13 @@ theorem cJ_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wJ1 ⟨trivial, trivial⟩ ⟨fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have hw := writes_of_edgeOk2 hok
-  have hW : ∀ q, InLim (cJ.envAt k g st.data) dirtyD q → Fragment.InFrag m0 2888 q ∨
+  have hW : ∀ q, InLim (cJ.envAt k g st.data) dirtyQ q → Fragment.InFrag m0 2888 q ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ PoolW pool wp T m0.dmem q := fun q hq =>
-    dirtyD_in h hA (rest := []) rfl hit h83 hq
-  exact .done _ ⟨_, At2.next (B := c339) (σ := []) (p := rD) (lim := dirtyD) (H' := fun _ _ => False)
+    dirtyQ_in h hA (rest := []) rfl hit h83 hq
+  exact .done _ ⟨_, At2.next (B := c339Q) (σ := []) (p := rD) (lim := dirtyQ) (H' := fun _ _ => False)
     (P' := PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok (fresh2_none (by decide))
-    (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c339) (rest' := []) rfl (fun _ _ => rfl) h87 _ q hq)
-    (boundsD_at h hA (B := c339) rfl rfl rfl rfl h87 _)
+    (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c339Q) (rest' := []) rfl (fun _ _ => rfl) h87 _ q hq)
+    (boundsD_at h hA (B := c339Q) rfl rfl rfl rfl h87 _)
     (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov hq) False.elim))
     ⟨PR.step hP (fun _ _ => rfl) hm.df (hm.kept_ro hA.wf) fun σ hr => RunW.walk h hS8 hA hr hm hw hW,
       GBuf.walk h hS8 hbuf hG (hm.sameOutside_within hA.wf hw) hW⟩⟩

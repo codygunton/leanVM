@@ -61,9 +61,9 @@ variable [Host]
 
 /-- **S3's facts at its start with `split_stack`'s result** (`WinsS3`), `g_powers`' buffer (`GBuf`), not the
 windows' block (`GWin`), and the steps at ghost 63 (`Steps2`). -/
-abbrev P3W (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+abbrev P3W (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  P3X R (fun σ d => WinsS3 σs T sc m0 a g σ d ∧ GBuf g d ∧ GWin g ∧ Steps2 a g 63) σs T sc pool wp k tb it m0 g d
+  P3X R (fun σ d => WinsS3 σs T sc m0 a g σ d ∧ GBuf g d ∧ GWin g ∧ Steps2 a g 63) σs T sc wp k tb it m0 g d
 
 variable {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d : MachineData}
@@ -148,9 +148,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c1552
-      (PA R (XD2 σs T sc m0 a) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PA R (XD2 σs T sc m0 a) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3
-      (P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) g st := by
+      (P3W R σs T sc wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) g st := by
   have h41 : g 41 = 210#64 := by
     obtain ⟨⟨⟨-, σ, ⟨-, -, -, -, -, h41, -⟩, -⟩, -⟩, -⟩ := hA.p
     exact h41
@@ -171,7 +171,7 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     exact e.symm
   have h87' : g' 87 = addrOf ".LCPI325_0" := (he 87 (by omega) (by omega) (by omega) (by omega) (by omega)).trans h87
   refine ⟨g', At2.next (B := c3) (σ := σR) (p := rs3.length) (lim := []) (H' := fun _ _ => False)
-    (P' := P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) hA hA.m hA.pc hok
+    (P' := P3W R σs T sc wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) hA hA.m hA.pc hok
     (fresh2_none (Nat.le_refl _)) ?_
     (boundsD_at h hA (B := c3) rfl rfl rfl (he 17 (by omega) (by omega) (by omega) (by omega) (by omega)) h87' _)
     (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov (by rw [List.append_nil] at hq; exact hq)) False.elim)) ?_⟩

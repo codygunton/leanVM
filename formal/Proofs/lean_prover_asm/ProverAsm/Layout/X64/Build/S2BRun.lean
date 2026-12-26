@@ -37,8 +37,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- `PA`'s facts `X` give `PA`'s facts `X'` where each state's `X` gives its `X'`. -/
 theorem PA.imp {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {it : BitVec 64} {g : Nat → BitVec 64}
-    {d : MachineData} (hP : PA R X σs T pool wp k tb it m0 g d) (hf : ∀ σ, X g σ d → X' g σ d) :
-    PA R X' σs T pool wp k tb it m0 g d := by
+    {d : MachineData} (hP : PA R X σs T wp k tb it m0 g d) (hf : ∀ σ, X g σ d → X' g σ d) :
+    PA R X' σs T wp k tb it m0 g d := by
   obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hb⟩, h23⟩, hrest⟩ := hP
   exact ⟨⟨⟨hB, σ, ⟨hr, hf σ hx⟩, hb⟩, h23⟩, hrest⟩
 
@@ -62,7 +62,7 @@ theorem wins_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
 
 /-- **From the join to the windows' last turn**: `__rust_alloc` of the windows (with `Sr + 8 ≤ S` bytes of stack), a
 null result a stop, then the `13` turns that empty them. -/
-theorem join_wins [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem join_wins (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtB (k := k) S σs T pool wp tb sc m0 R c907b (X907 σs T sc m0 a) g st) :
@@ -95,7 +95,7 @@ def FreeEnd12 (k S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc
 
 /-- **The windows' last turn** on to the placement loop at its first pair (`XL2 0`), or to `c1038` (`XEnd`): with no
 pairs and no pairs' block (`cWinV12_end`), or through `free` of the pairs' block (`FreeEnd12`). -/
-theorem cWinV12_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWinV12_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hfree : FreeEnd12 k S σs T pool wp tb sc a m0 R) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R (cWinV 12) (XWin σs T sc m0 a 192) g st) :

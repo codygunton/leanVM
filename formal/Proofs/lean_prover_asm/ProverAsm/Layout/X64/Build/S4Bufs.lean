@@ -552,16 +552,16 @@ theorem Bufs4.free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **S3's facts with `X` and S4's buffers holding `b`** (`Bufs4` at the model's addresses and windows). -/
 def P4B (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
-    (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4)
+    (T : Nat) (sc : Scratches) (wp : BitVec 64) (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4)
     (b : Bufs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  P3X R (fun σ d => X g σ d ∧ Bufs4 σs T sc [] m0 M.ba b M.wins g σ d) σs T sc pool wp k tb
+  P3X R (fun σ d => X g σ d ∧ Bufs4 σs T sc [] m0 M.ba b M.wins g σ d) σs T sc wp k tb
     (tb + addrOf inTaskDtpoffLabel) m0 g d
 
 /-- **S3's facts with `X` and S4's buffers** (`B4`), the model's after the fills of tables `0` to `t - 1`. -/
 def P4X (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
-    (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4)
+    (T : Nat) (sc : Scratches) (wp : BitVec 64) (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4)
     (t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  P4B R X σs T sc pool wp k tb m0 M (fillsTo M.b M.wins M.fill t)
+  P4B R X σs T sc wp k tb m0 M (fillsTo M.b M.wins M.fill t)
 
 /-- **S3's facts and S4's buffers across a walk of S4** (its writes in `lim4`) to ghosts `g'` that keep those below
 `200`, `X` to `X'`. -/
@@ -569,10 +569,10 @@ theorem p4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat}
-    (hA : At2 k m0 8 Out H A (P4X R X σs T sc pool wp k tb m0 M t) g st) (hAr : A.rs = rs3) {S' : SState}
+    (hA : At2 k m0 8 Out H A (P4X R X σs T sc wp k tb m0 M t) g st) (hAr : A.rs = rs3) {S' : SState}
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (hX : ∀ σ, X g σ st.data → X' g' σ st1.data) :
-    P4X R X' σs T sc pool wp k tb m0 M t g' st1.data := by
+    P4X R X' σs T sc wp k tb m0 M t g' st1.data := by
   obtain ⟨hPR, h165⟩ := hA.p
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hPR.1.1.1.2.2.2.1
   refine ⟨PR.step hPR (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ hr => ?_,
@@ -629,13 +629,13 @@ theorem tables_s1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **`TABLES` holds no byte of S3's regions** at a cut of them, S2's blocks (`Blocks3`) handed out along the
 fragment. -/
-theorem tables_rs3 [Fact (2 ≤ T)]
+theorem tables_rs3
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st)
     (hAr : A.rs = rs3)
     (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d : MachineData} (hb3 : Blocks3 σs T sc m0 g σ d) {r : Nat} {b : BitVec 64} {n : Nat}
     (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬ InRange (addrOf gPowTablesLabel) 56 (b + BitVec.ofNat 64 i) := by
@@ -651,14 +651,11 @@ theorem tables_rs3 [Fact (2 ≤ T)]
     exact (fixed_tables h hq).not_src (fun _ h => absurd h List.not_mem_nil) (src_fresh hy (inR _ hi))
   rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ r = 22 ∨ r = 23 ∨ r = 24 ∨ 25 ≤ r by omega) with
     hr19 | rfl | rfl | rfl | rfl | rfl | rfl | hr25
-  · exact tables_s1 h hS8 hq (s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16),
+  · exact tables_s1 h hS8 hq (s1_regionOf hA (rest := [(83, 0), (87, 16), (98, 864), (99, 648), (165, 16),
       (173, 16 * nCols)]) (by rw [hAr]; exact rs3_eq) hAl hg hr19 hrb hi)
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-    obtain ⟨rfl, rfl⟩ := hrb'
-    rw [h83] at hq
-    obtain ⟨-, -, -, hreg⟩ := h.frame.sharedApart.2.2.2 _ (.inl ⟨twoLe T, .inl (inR _ hi)⟩)
-    exact hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _
-      (List.mem_append_right _ (List.mem_singleton_self _))), hq⟩
+    obtain ⟨-, rfl⟩ := hrb'
+    exact absurd hi (Nat.not_lt_zero i)
   · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     exact rod lcpi0_rod (hrb'.1.symm.trans h87) hrb'.2.symm
   · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'

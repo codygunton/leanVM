@@ -37,12 +37,12 @@ def ExtraOff (S : Nat) (m0 : MachineData) (env : Env) (σ : RtState) : Prop :=
 
 /-- **A byte of a cut of the placements' regions** is none of the runtime's at a state `R` holds of whose live blocks
 are apart, and off the callees' stack. -/
-theorem rsB_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsB_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hA : At2 k m0 8 Out H A P g st)
     {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData} (hr : R σ d)
+    (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData} (hr : R σ d)
     (hla : LiveApart σ d.dmem) (hb : VecBlks σs T sc m0 true true g σ d)
     (hx : ExtraOff S m0 (A.envAt k g st.data) σ)
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {j : Nat}
@@ -55,7 +55,7 @@ theorem rsB_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pro
     rintro x hf rfl rfl
     exact ⟨hla.1 _ hf.1.1.1 j hj, (fresh_off h hS8 (fun _ h => absurd h List.not_mem_nil) hf.1 (inR _ hj)).1⟩
   rcases (show r < rD ∨ r = rD ∨ r = rD + 1 ∨ rD + 2 ≤ r by omega) with hlt | rfl | rfl | hlt
-  · exact rsD_off h hS8 hRO hA (rest := (rsS2 true true).drop rD ++ xs) (by rw [hAr]; exact rsB_eq xs) hAl hg h83
+  · exact rsD_off h hS8 hRO hA (rest := (rsS2 true true).drop rD ++ xs) (by rw [hAr]; exact rsB_eq xs) hAl hg
       h87 hr hlt hrb hj
   · rw [rsB_lt xs (by omega), show (rsS2 true true)[rD]? = some (98, 864) from rfl, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hrb'
@@ -71,7 +71,7 @@ theorem rsB_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pro
 theorem atB_of {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
     (h2 : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
       (fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a) A
-      (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     AtB (k := k) S σs T pool wp tb sc m0 R A X g st := by
   refine ⟨h2.pc, h2.fixed, h2.wf, h2.m, h2.kept, h2.frame.mono fun a ha => ?_, h2.outer, h2.born, h2.p⟩
   rcases ha with h1 | (h1 | h1) | h1 | h1
@@ -84,7 +84,7 @@ theorem atB_of {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
 /-- **An allocator's call from a cut of the placements** (`l`, with the precondition `Pre` and a postcondition
 `Allocated` of `rdi` bytes), of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`: null, or a
 block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live before. -/
-theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem allocB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sr : Nat} (hSr : Sr + 8 ≤ S) {l : Label} {Pre : RtState → MachineData → Prop}
     {al : MachineData → BitVec 64 → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
@@ -121,7 +121,7 @@ theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
         (Blk σs T sc m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R B X' g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : A.rs[0]? = some (17, 2896) := by rw [hAr, rsB_lt _ (by decide)]; rfl
   have hstk := h.rtPre.1
@@ -143,7 +143,7 @@ theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
       (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
-      (P' := PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
+      (P' := PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm hpc (hspec σ) (hpre σ hpre1 (hm.df.trans hB.1)) hBi hok fun st2 hq => ?_).mono
       fun _ h2 => ⟨_, atB_of h2⟩
   obtain ⟨⟨σ', hpost, hres'⟩, hdf2⟩ := hq
@@ -159,7 +159,7 @@ theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
       (fun _ ha => .inl (outB_below h hS8 (Fragment.callee_scratch hstk hSr hrsp1 ha).1)) (fun _ h => h.elim)
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none hp, ?_, ?_, fun q hq => ?_, ?_⟩
-  · obtain ⟨ho, hbel⟩ := rsB_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo1 hrb hi
+  · obtain ⟨ho, hbel⟩ := rsB_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo1 hrb hi
     exact hh.elim ho fun hs => hbel (Fragment.callee_scratch hstk hSr hrsp1 hs).1
   · intro q hq
     rw [hBa] at hq
@@ -176,9 +176,7 @@ theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
     · have hq' : InLim (A.envAt k g st.data) (A.dirty ++ []) q := by
         rw [List.append_nil]
         rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-        · rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-          · exact hq
-          · exact ⟨t, (List.mem_filter.mp ht).1, hr⟩
+        · exact (inLim_append.mp hq).elim id id
         · exact absurd ht List.not_mem_nil
       rcases covL_spec hA hin (gC_gok _ _ _ _ st2.data) (fun t ht => by rwa [List.append_nil] at ht) hcov hq' with
         h1 | h1 | h1
@@ -218,7 +216,7 @@ theorem allocB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
 
 /-- **`free` of a block `y` from a cut of the placements**, returning at `B` (`A.ret`): the runtime takes `y` back,
 the others stay live. -/
-theorem freeB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem freeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sr : Nat} (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {B : Cut2}
     {xs ys : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} {ax : List (Sym × Nat × Int)}
@@ -252,7 +250,7 @@ theorem freeB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       X' (gC σl [] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB (k := k) S σs T pool wp tb sc m0 R B X' g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : A.rs[0]? = some (17, 2896) := by rw [hAr, rsB_lt _ (by decide)]; rfl
   have hstk := h.rtPre.1
@@ -278,7 +276,7 @@ theorem freeB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
       (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
-      (P' := PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
+      (P' := PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm hpc (hfree σ y.2) hPc hBi hok fun st2 hq => ?_).mono
       fun _ h2 => ⟨_, atB_of h2⟩
   obtain ⟨⟨σ', hpost⟩, hdf2⟩ := hq
@@ -297,7 +295,7 @@ theorem freeB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
         · exact .inl (line_outB h hl))
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none hp, ?_, ?_, fun q hq => ?_, ?_⟩
-  · obtain ⟨ho, hbel⟩ := rsB_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo1 hrb hi
+  · obtain ⟨ho, hbel⟩ := rsB_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo1 hrb hi
     rcases hh with hh | hh | hh
     · exact ho hh
     · exact hbel (Fragment.callee_scratch hstk hSr hrsp1 hh).1
@@ -317,9 +315,7 @@ theorem freeB [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
     · have hq' : InLim (A.envAt k g st.data) (A.dirty ++ []) q := by
         rw [List.append_nil]
         rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-        · rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-          · exact hq
-          · exact ⟨t, (List.mem_filter.mp ht).1, hr⟩
+        · exact (inLim_append.mp hq).elim id id
         · exact absurd ht List.not_mem_nil
       rcases covL_spec hA hin (gC_gok _ _ _ _ st2.data) (fun t ht => by rwa [List.append_nil] at ht) hcov hq' with
         h1 | h1 | h1

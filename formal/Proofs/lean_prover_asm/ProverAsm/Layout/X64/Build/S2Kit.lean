@@ -7,8 +7,8 @@ public import ProverAsm.Layout.X64.Build.WalkFast
 # `split_stack` (S2): the steps' kit
 
 S2's cuts from `c574` on have the dispatch's regions and, once allocated, the output words' `Vec` buffer (region
-`rD`, ghost 98) and the input words' (region `rD + 1`, ghost 99) (`rsS2`). A walk writes its cut's dirty ranges but
-the `Pool`'s (`limS2`): the frame, `IN_TASK` and those two blocks, each handed out along the fragment and none of
+`rD`, ghost 98) and the input words' (region `rD + 1`, ghost 99) (`rsS2`). A walk writes its cut's dirty ranges
+(`limS2`): the frame, `IN_TASK` and those two blocks, each handed out along the fragment and none of
 `TABLES`' buffers (`Blk`), so the runtime along the fragment keeps across it (`runS2_walk`).
 
 - `Blk`, `Blks`: a block handed out along the fragment, none of `TABLES`' buffers; a list of them pairwise apart, a
@@ -289,12 +289,12 @@ theorem runS2_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **A byte of a cut of S2's regions** is none of the runtime's at a state `R` holds of whose live blocks are
 apart, and off the callees' stack. -/
-theorem rsS2_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsS2_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) (hA : At2 k m0 8 Out H A P g st)
     {o i : Bool} (hAr : A.rs = rsS2 o i) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData} (hr : R σ d)
+    (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData} (hr : R σ d)
     (hla : LiveApart σ d.dmem) (hb : VecBlks σs T sc m0 o i g σ d)
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {j : Nat}
     (hj : j < n) :
@@ -306,7 +306,7 @@ theorem rsS2_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
     rintro x hf rfl rfl
     exact ⟨hla.1 _ hf.1.1.1 j hj, (fresh_off h hS8 (fun _ h => absurd h List.not_mem_nil) hf.1 (inR _ hj)).1⟩
   rcases (show r < rD ∨ r = rD ∨ r = rD + 1 ∨ rD + 2 ≤ r by omega) with hlt | rfl | rfl | hlt
-  · exact rsD_off h hS8 hRO hA (rest := (rsS2 o i).drop rD) (by rw [hAr]; cases o <;> cases i <;> rfl) hAl hg h83
+  · exact rsD_off h hS8 hRO hA (rest := (rsS2 o i).drop rD) (by rw [hAr]; cases o <;> cases i <;> rfl) hAl hg
       h87 hr hlt hrb hj
   · cases o
     · rw [show (rsS2 false i)[rD]? = if i then some (99, 648) else none by cases i <;> rfl] at hrb'
@@ -360,7 +360,7 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
-      (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
+      (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     (hb : ∀ σ, X g σ st.data → VecBlks σs T sc m0 o i g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 (σOfX [] B S') A B (pOf A B) S' (limS2 A) = true)
@@ -371,7 +371,7 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       Kept st.data.dmem st1.data.dmem → gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem →
       X' (gOf (σOfX [] B S') (A.envAt k g st.data)) σ st1.data) :
     At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) B
-      (PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) (gOf (σOfX [] B S') (A.envAt k g st.data))
+      (PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) (gOf (σOfX [] B S') (A.envAt k g st.data))
       st1 := by
   obtain ⟨⟨⟨hB, -⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
@@ -391,7 +391,7 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **`malloc`'s call from a cut of S2**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`:
 null, or a block of `n` bytes handed out along the fragment, none of `TABLES`' buffers, and not live before. -/
-theorem mallocS2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem mallocS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sr : Nat} (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {B : Cut2}
     {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)
@@ -399,7 +399,7 @@ theorem mallocS2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
     (hBi : B.i = A.ret) (hlen : B.rs.length ≤ A.rs.length) {res : Nat} (hres : 93 ≤ res)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
-      (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
+      (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     (hb : ∀ σ, X g σ st.data → VecBlks σs T sc m0 o i g σ st.data) {lf : Leaf}
     (hm : Match (A.envAt k g st.data) lf.S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
@@ -413,8 +413,8 @@ theorem mallocS2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
         (Blk σs T sc m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
-      (fun _ _ => False) B (PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st1 := by
-  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+      (fun _ _ => False) B (PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st1 := by
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : A.rs[0]? = some (17, 2896) := by rw [hAr]; exact rsS2_0 _ _
   have hstk := h.rtPre.1
@@ -431,7 +431,7 @@ theorem mallocS2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
   refine (At2.call (B := B) (σ := σOfX [res] B lf.S) (res := [(.rax, res)]) (resM := []) (p := pOf A B)
       (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) (H' := fun _ _ => False)
-      (P' := PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
+      (P' := PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm hpc (hmal σ) ⟨hpre, by rw [hrdi]; exact hn, hm.df.trans hB.1⟩ hBi hok fun st2 hq => ?_).mono
       fun _ h => ⟨_, h⟩
   obtain ⟨⟨σ', hpost, hres'⟩, hdf2⟩ := hq
@@ -448,7 +448,7 @@ theorem mallocS2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
       (fun _ ha => .inl (outB_below h hS8 (Fragment.callee_scratch hstk hSr hrsp1 ha).1)) (fun _ h => h.elim)
       (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hrb i hi hh => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by unfold pOf; omega), ?_, ?_, fun q hq => .inl ?_, ?_⟩
-  · obtain ⟨ho, hbel⟩ := rsS2_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hrb hi
+  · obtain ⟨ho, hbel⟩ := rsS2_off h hS8 hRO hA hAr hAl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hrb hi
     exact hh.elim ho fun hs => hbel (Fragment.callee_scratch hstk hSr hrsp1 hs).1
   · rw [hBa]
     exact aliasD_at hA (by rw [hAr]; exact rsS2_eq _ _) (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _)

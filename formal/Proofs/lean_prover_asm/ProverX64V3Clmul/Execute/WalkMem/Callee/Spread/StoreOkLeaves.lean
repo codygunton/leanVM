@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EndLeaves
 public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EndLeaves
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
-import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.States
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
 
 /-!
 # `Mem::spread` (x86-64): the store's leaves
@@ -27,6 +29,25 @@ The leaves of the walks of a linked cell's store (`StoreOk`) and of its conflict
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Execute.MemSpread
+
+set_option Elab.async false
+
+public section
+
+sym_walk wElem := run code (jumpTable code) cuts 144 elemS
+sym_walk wGrown := run code (jumpTable code) cuts 213 plainS
+sym_walk wBound := run code (jumpTable code) cuts 149 plainS
+sym_walk wPage := run code (jumpTable code) cuts 157 pageS
+sym_walk wCell := run code (jumpTable code) cuts 159 cellS
+sym_walk wLinked := run code (jumpTable code) cuts 180 plainS
+sym_walk wGrew := run code (jumpTable code) cuts 188 plainS
+sym_walk wPush := run code (jumpTable code) cuts 137 pushS
+sym_walk wNext := run code (jumpTable code) cuts 140 plainS
+sym_walk wConf := run code (jumpTable code) cuts 196 plainS
+sym_walk wErr := run code (jumpTable code) cuts 238 outS
+sym_walk wErrEnd := run code (jumpTable code) cuts 253 freeS
+
+end
 
 @[expose] public section
 
@@ -89,11 +110,11 @@ theorem wElem_eq : run code (jumpTable code) cuts 144 elemS = some
 theorem wElem_S0 : callOk wElem.S0 = true ∧ wElem.S0.reg .rdi = some (.ptr 1 0) ∧
     wElem.S0.reg .rsi = some cellP ∧ wElem.S0.reg .r14 = some cellP ∧
     keepsAll wElem.S0 [.rbx, .rbp, .r13] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wElem_S1 : bodyOk wElem.S1 = true ∧ wElem.S1.reg .r14 = some cellP ∧
     keepsAll wElem.S1 [.rbx, .rbp, .r13] = true ∧ wElem.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wGrown_eq : run code (jumpTable code) cuts 213 plainS = some [⟨[], wGrown.S0, .at 149⟩] := by
   rw [wGrown]
@@ -101,7 +122,7 @@ theorem wGrown_eq : run code (jumpTable code) cuts 213 plainS = some [⟨[], wGr
 theorem wGrown_S0 : bodyOk wGrown.S0 = true ∧ keepsAll wGrown.S0 [.rbx, .rbp, .r13] = true ∧
     keepsAll wGrown.S0 [.r14] = true ∧
     wGrown.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wBound_eq : run code (jumpTable code) cuts 149 plainS = some
     [⟨[(pagePast, true)], wBound.S0,
@@ -113,7 +134,7 @@ theorem wBound_S1 : bodyOk wBound.S1 = true ∧ wBound.S1.reg .rax = some (.load
     wBound.S1.reg .rcx = some (.un (.zext .W16) .W32 (.reg .r14)) ∧
     wBound.S1.reg .rdi = some pageIdx ∧
     keepsAll wBound.S1 [.rbx, .rbp, .r13, .r14] = true ∧ wBound.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wPage_eq : run code (jumpTable code) cuts 157 pageS = some [⟨[], wPage.S0, .at 159⟩] := by
   rw [wPage]
@@ -121,7 +142,7 @@ theorem wPage_eq : run code (jumpTable code) cuts 157 pageS = some [⟨[], wPage
 theorem wPage_S0 : bodyOk wPage.S0 = true ∧ wPage.S0.reg .rdx = some (.load 3 0 8) ∧
     wPage.S0.reg .rcx = some (.bin .shl .W32 (.reg .rcx) (.lit 5)) ∧
     keepsAll wPage.S0 [.rbx, .rbp, .r13, .r14] = true ∧ wPage.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wCell_eq : run code (jumpTable code) cuts 159 cellS = some
     [⟨[(notW, true)], wCell.S0, .at 180⟩,
@@ -136,7 +157,7 @@ theorem wCell_eq : run code (jumpTable code) cuts 159 cellS = some
 
 theorem wCell_S0 : bodyOk wCell.S0 = true ∧ wCell.S0.reg .rax = some linkedA ∧
     keepsAll wCell.S0 [.rbx, .rbp, .r13, .r14] = true ∧ wCell.S0.mem = cellW := by
-  heavy_decide
+  decide +kernel
 
 /-- A conflict leaf: the call of `Mem::conflict(frame + 200, self, p, v)`. -/
 def confOk (S : SState) : Bool :=
@@ -145,7 +166,7 @@ def confOk (S : SState) : Bool :=
     keepsAll S [.rbx, .rbp, .r13, .r14]
 
 theorem wCell_conf : confOk wCell.S1 = true ∧ confOk wCell.S2 = true ∧ confOk wCell.S3 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wLinked_eq : run code (jumpTable code) cuts 180 plainS = some
     [⟨[(notL, true)], wLinked.S0, .at 140⟩,
@@ -155,15 +176,15 @@ theorem wLinked_eq : run code (jumpTable code) cuts 180 plainS = some
 
 theorem wLinked_S0 : bodyOk wLinked.S0 = true ∧
     keepsAll wLinked.S0 [.rbx, .rbp, .r13, .r14] = true ∧ wLinked.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wLinked_S1 : bodyOk wLinked.S1 = true ∧ wLinked.S1.reg .rax = some (.load 0 16 8) ∧
     keepsAll wLinked.S1 [.rbx, .rbp, .r13, .r14] = true ∧ wLinked.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wLinked_S2 : callOk wLinked.S2 = true ∧ wLinked.S2.reg .rdi = some (.ptr 0 32) ∧
     keepsAll wLinked.S2 [.rbx, .rbp, .r13, .r14] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wGrew_eq : run code (jumpTable code) cuts 188 plainS = some [⟨[], wGrew.S0, .at 137⟩] := by
   rw [wGrew]
@@ -171,7 +192,7 @@ theorem wGrew_eq : run code (jumpTable code) cuts 188 plainS = some [⟨[], wGre
 theorem wGrew_S0 : bodyOk wGrew.S0 = true ∧ wGrew.S0.reg .rax = some (.load 0 40 8) ∧
     keepsAll wGrew.S0 [.rbx, .rbp, .r13, .r14] = true ∧
     wGrew.S0.mem = [⟨0, 16, 8, .load 0 40 8⟩] := by
-  heavy_decide
+  decide +kernel
 
 theorem wPush_eq : run code (jumpTable code) cuts 137 pushS = some [⟨[], wPush.S0, .at 140⟩] := by
   rw [wPush]
@@ -181,7 +202,7 @@ theorem wPush_S0 : bodyOk wPush.S0 = true ∧
     keepsAll wPush.S0 [.rbx, .r13, .r14] = true ∧
     wPush.S0.mem = [⟨0, 48, 8, .bin .add .W64 (.reg .rbp) (.lit 1)⟩,
       ⟨3, 0, 4, .un .trunc .W32 (.reg .r14)⟩] := by
-  heavy_decide
+  decide +kernel
 
 theorem wNext_eq : run code (jumpTable code) cuts 140 plainS = some
     [⟨[(atEnd, true)], wNext.S0, .at 215⟩, ⟨[(atEnd, false)], wNext.S0, .at 144⟩] := by
@@ -190,7 +211,7 @@ theorem wNext_eq : run code (jumpTable code) cuts 140 plainS = some
 theorem wNext_S0 : bodyOk wNext.S0 = true ∧
     wNext.S0.reg .r13 = some (.bin .add .W64 (.lit 4) (.reg .r13)) ∧
     keepsAll wNext.S0 [.rbx, .rbp] = true ∧ wNext.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wConf_eq : run code (jumpTable code) cuts 196 plainS = some
     [⟨[(noErr, true)], wConf.S0, .at 180⟩, ⟨[(noErr, false)], wConf.S0, .at 238⟩] := by
@@ -206,7 +227,7 @@ def confW : List Write :=
 theorem wConf_S0 : bodyOk wConf.S0 = true ∧ wConf.S0.reg .rcx = some (.load 0 200 8) ∧
     wConf.S0.reg .rax = some (.un (.zext .W8) .W32 (.load 0 208 1)) ∧
     keepsAll wConf.S0 [.rbx, .rbp, .r13, .r14] = true ∧ wConf.S0.mem = confW := by
-  heavy_decide
+  decide +kernel
 
 theorem wErr_eq : run code (jumpTable code) cuts 238 outS = some
     [⟨[(capZ 8, true)], wErr.S0, .at 253⟩, ⟨[(capZ 8, false)], wErr.S1, .callAt (.load 4 0 8) 253⟩] := by
@@ -222,12 +243,12 @@ def errW : List Write :=
 
 theorem wErr_S0 : bodyOk wErr.S0 = true ∧ wErr.S0.mem = errW ∧
     keepsAll wErr.S0 [.rbp] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wErr_S1 : wErr.S1.reg .rsp = some (.ptr 0 0) ∧ wErr.S1.reg .r12 = some (.ptr 1 0) ∧
     wErr.S1.reg .r15 = some (.ptr 2 0) ∧ wErr.S1.reg .rdi = some (.load 0 24 8) ∧
     keepsAll wErr.S1 [.rbp] = true ∧ wErr.S1.mem = ⟨0, 0, 8, .retAddr⟩ :: errW := by
-  heavy_decide
+  decide +kernel
 
 theorem wErrEnd_eq : run code (jumpTable code) cuts 253 freeS = some
     [⟨[((capZ 32).not, true)], wErrEnd.S0, .jmpAt (.load 3 0 8)⟩,
@@ -236,11 +257,11 @@ theorem wErrEnd_eq : run code (jumpTable code) cuts 253 freeS = some
 
 theorem wErrEnd_S0 : popsOk wErrEnd.S0 = true ∧ wErrEnd.S0.reg .rsp = some (.ptr 0 352) ∧
     wErrEnd.S0.reg .rdi = some (.load 0 16 8) ∧ wErrEnd.S0.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 theorem wErrEnd_S1 : popsOk wErrEnd.S1 = true ∧ wErrEnd.S1.reg .rsp = some (.ptr 0 360) ∧
     wErrEnd.S1.mem = [] := by
-  heavy_decide
+  decide +kernel
 
 end
 

@@ -40,12 +40,8 @@ def memClosure : Label := "_RNCNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3c
 /-- `Cell::UNWRITTEN`. -/
 def unwrittenLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
 
-/-- D4's words: `c5`'s but `112(%rsp)` and `160(%rsp)`, which the dispatch overwrites, and the `Pool` (each cut
-states it). -/
-def wD4 : List Write := c5.words.filter fun w => !(w.r == 0 && (w.off == 120 || w.off == 168)) && w.r != rPool
-
-/-- D4's words between two dispatches. -/
-def wD4p : List Write := wD4 ++ wPool
+/-- D4's words: `c5`'s but `112(%rsp)` and `160(%rsp)`, which the dispatch overwrites. -/
+def wD4 : List Write := c5.words.filter fun w => !(w.r == 0 && (w.off == 120 || w.off == 168))
 
 /-- The job's environment at `1344(%rsp)` (each `+ 8`): the execution, `&2168(%rsp)`, `&928(%rsp)`, `&960(%rsp)`. -/
 def wJob4 : List Write :=
@@ -56,7 +52,7 @@ output words' buffer, R13 `&1264(%rsp)`, R14 `IN_TASK`'s address, R15 the window
 B's kit's (`Build.D4Site`). -/
 def cH4 : Cut2 :=
   cutD3 2174 [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .ptr 0 1272), (.r14, inTaskS), (.r15, .ptr rWin 0)]
-    (wD4p.filter (fun w => !(w.r == 0 && 1352 ≤ w.off && w.off < 1384)) ++ wJob4)
+    (wD4.filter (fun w => !(w.r == 0 && 1352 ≤ w.off && w.off < 1384)) ++ wJob4)
 
 /-! ## The small memory's fill -/
 
@@ -70,15 +66,15 @@ def regsL4 : List (Reg64 × Sym) :=
 /-- **The pages' buffer's first word** (2165): RAX it (region `rN`, ghost 231), RCX the execution. -/
 def cP4 : Cut2 :=
   { cutD3 2165 [(.rsp, .ptr 0 8), (.rax, .ptr rN 0), (.rcx, .ptr 1 0), (.r12, .ptr rOut 0), (.r13, .ptr 0 1272),
-      (.r15, .ptr rWin 0)] wD4p with
+      (.r15, .ptr rWin 0)] wD4 with
     rs := rs3 ++ [(231, 8)], ro := c3.ro ++ [rN] }
 
 /-- **The small fill's head** (`.LBB325_386`, 2348): RAX the first page or `0` (ghost 232), R8 the cell (233). -/
-def cL4 : Cut2 := cutD3 2348 (regsL4 ++ [(.rax, .var 232), (.r8, .var 233)]) wD4p
+def cL4 : Cut2 := cutD3 2348 (regsL4 ++ [(.rax, .var 232), (.r8, .var 233)]) wD4
 
 /-- **The cell** (`.LBB325_389`, 2362): RDI it (region `rN`, ghost 234), R10 `&1264(%rsp)`. -/
 def cC4 : Cut2 :=
-  { cutD3 2362 (regsL4 ++ [(.rax, .var 232), (.r8, .var 233), (.rdi, .ptr rN 0), (.r10, .ptr 0 1272)]) wD4p with
+  { cutD3 2362 (regsL4 ++ [(.rax, .var 232), (.r8, .var 233), (.rdi, .ptr rN 0), (.r10, .ptr 0 1272)]) wD4 with
     rs := rs3 ++ [(234, 32)], ro := c3.ro ++ [rN] }
 
 /-- Where `(%x,%y,8)` is, `x` and `y` the registers' values. -/
@@ -89,7 +85,7 @@ it (ghost 235); RSI, RBX, RDI the cell's words `16`, `0`, `8` (237 to 239); the 
 the four columns' words `i` (regions `rN + 1` to `rN + 4`, ghosts 240 to 243). -/
 def cG4 : Cut2 :=
   { cutD3 2370 (regsL4 ++ [(.rax, .var 232), (.r8, .var 233), (.r10, .var 22), (.r11, .var 235), (.rsi, .var 237),
-      (.rbx, .var 238), (.rdi, .var 239)]) wD4p with
+      (.rbx, .var 238), (.rdi, .var 239)]) wD4 with
     rs := rs3 ++ [(236, 8), (240, 8), (241, 8), (242, 8), (243, 8)]
     aliases := c3.aliases ++ [(idx8 (.var 22) (.var 235), rN, 0), (idx8 (.var 227) (.var 233), rN + 1, 0),
       (idx8 (.var 228) (.var 233), rN + 2, 0), (idx8 (.var 229) (.var 233), rN + 3, 0),
@@ -99,7 +95,7 @@ def cG4 : Cut2 :=
 
 /-- **S5's start** (`.LBB325_391`, 2382): R12 the output words' buffer, R13 `&1264(%rsp)`, R15 the windows;
 `IN_TASK` clear. -/
-def c6 : Cut2 := cutD3 2382 [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .ptr 0 1272), (.r15, .ptr rWin 0)] wD4p
+def c6 : Cut2 := cutD3 2382 [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .ptr 0 1272), (.r15, .ptr rWin 0)] wD4
 
 /-! ## The panics -/
 
@@ -115,6 +111,9 @@ def pBzhi : List (SBool × Bool) :=
 def pWorkers : List (SBool × Bool) :=
   [(.cmp .eq .W64 (.bin .and .W64 nW4 nW4) (.lit 0), true),
     (.cmp .ult .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 2), false)]
+
+/-- The panic of no worker on a dispatch's pool path, from its head on (at least two threads). -/
+def pNoWorkers : List (SBool × Bool) := [(.cmp .eq .W64 (.bin .and .W64 nW4 nW4) (.lit 0), true)]
 
 /-- The panic of the cell's count at least `g_powers`' length (ghost 26) (`7566`, the cell). -/
 def pCount : List (SBool × Bool) :=

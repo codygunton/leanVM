@@ -99,9 +99,9 @@ def ctxWords (k : Nat) : List (Nat × Sym) :=
     (1400, .var 26), (1408, .var 221), (1416, .var 21), (1424, .var 204),
     (1432, .bin .shl .W64 (.lit 50) (.var 62)), (1440, .bin .shl .W64 (.lit 1) (.var (44 + k))), (1448, .lit 0)]
 
-/-- What a table's `fill` writes of the cut's regions: `filled` (`1440(%rsp)`) and the `Pool`, which its dispatch
-writes. -/
-def climF : List (Nat × Nat × Nat) := [(0, 1448, 1456), (rPool, 0, 640)]
+/-- What a table's `fill` writes of the cut's regions: `filled` (`1440(%rsp)`); the `Pool` its dispatch writes is outer
+memory. -/
+def climF : List (Nat × Nat × Nat) := [(0, 1448, 1456)]
 
 /-- The 8-byte word at `o` of region `r` of a leaf is `v`: each of its bytes is `v`'s, from a write or the cut's
 known words. -/
@@ -147,7 +147,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
     else if l == methodOf k (·.fill) && r == 2113 then
       lf.S.reg .rdi == some (tableData.getD k (.lit 0)) && lf.S.reg .rsi == some (.ptr 0 1352) &&
         lf.S.reg .rcx == some (.var 222) && lf.S.reg .rdx == some (.ptr rWin (16 * columnBases.getD k 0)) &&
-        ctx4 k lf.S && inTask0 lf.S && callS4 [] [(0, 1448, 226)] A (cFlP k) lf.S climF
+        ctx4 k lf.S && inTask0 lf.S && callS4 [] [(0, 1448, 226)] A (cFl k) lf.S climF
     else false
   | _ => false
 

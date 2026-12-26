@@ -57,10 +57,10 @@ def FillStep4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64
     X4 a M g0 d0 → Keep4 g0 d0 g st.data →
     g 221 = BitVec.ofNat 64 (wordOf m0.dmem (off (proveBuildLoc.program m0) 8) 8) →
     At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st →
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st →
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
-        (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st
+        (PFl R₂ σs T sc wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st
 
 /-- `BuildPre`'s `KECCAK` input lanes' columns (91 to 115) unplaced. -/
 theorem lanes_none (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
@@ -88,7 +88,7 @@ theorem kin_of_link4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
 off the scratches), `M` `build`'s up to `place` (`Link4`: the windows pairwise apart, each empty or of its table's
 height, the `KECCAK` input lanes' empty, the columns `tableFill`'s); what the fill call needs that the cut does not
 carry (`Ctx4`) from `X4` at S4's start kept since and S4's buffers (`ctx4_of`). -/
-theorem fillStep4 [Fact (2 ≤ T)]
+theorem fillStep4
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sl : Nat} (hSl : Sl + 8 ≤ S) (hfs : TableFillSpec rt Sl cell tb sc.off) (htb : sc.tbs 0 = tb)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
@@ -118,11 +118,11 @@ def Done4 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (s
     (a : BuildArgs) (m0 : MachineData) (R₂ : RtState → MachineData → Prop) (M : Model4) (g0 : Nat → BitVec 64)
     (d0 : MachineData) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) c5
-    (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M 6 g d ∧ Win5 a M g) g st ∧ Keep4 g0 d0 g st.data) ∨ AtStop st
+    (fun g d => PF2 R₂ σs T sc wp k tb m0 M 6 g d ∧ Win5 a M g) g st ∧ Keep4 g0 d0 g st.data) ∨ AtStop st
 
 /-- **The tables' loop from table `t`'s head** (`cH t`) to D4's start, what `X4` reads kept since `g0` in `d0`
 (`X4` there), the program's instructions' buffer at ghost 221. -/
-theorem loop4 [Fact (2 ≤ T)]
+theorem loop4
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hnc : NCommittedSpec)
@@ -131,7 +131,7 @@ theorem loop4 [Fact (2 ≤ T)]
     (hX0 : X4 a M g0 d0) :
     ∀ n t, t + n = 6 → t < 6 → ∀ (g : Nat → BitVec 64) (st : MachineState),
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cH t)
-        (PF2 R₂ σs T sc pool wp k tb m0 M t) g st → Keep4 g0 d0 g st.data →
+        (PF2 R₂ σs T sc wp k tb m0 M t) g st → Keep4 g0 d0 g st.data →
       g 221 = BitVec.ofNat 64 (wordOf m0.dmem (off (proveBuildLoc.program m0) 8) 8) →
       Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M g0 d0) st := by
   intro n
@@ -144,9 +144,9 @@ theorem loop4 [Fact (2 ≤ T)]
     have next : ∀ (gm : Nat → BitVec 64) (dm : MachineData), Keep4 g0 d0 gm dm →
         gm 221 = BitVec.ofNat 64 (wordOf m0.dmem (off (proveBuildLoc.program m0) 8) 8) → ∀ st2, (t < 5 ∧ ∃ g',
         At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cH (t + 1))
-          (PF2 R₂ σs T sc pool wp k tb m0 M (t + 1)) g' st2 ∧ Keep4L gm dm g' st2.data) ∨
+          (PF2 R₂ σs T sc wp k tb m0 M (t + 1)) g' st2 ∧ Keep4L gm dm g' st2.data) ∨
         (t = 5 ∧ ∃ g', At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-          (fun _ _ => False) c5 (fun g d => PF2 R₂ σs T sc pool wp k tb m0 M (t + 1) g d ∧ Win5 a M g) g' st2 ∧
+          (fun _ _ => False) c5 (fun g d => PF2 R₂ σs T sc wp k tb m0 M (t + 1) g d ∧ Win5 a M g) g' st2 ∧
           Keep4L gm dm g' st2.data) ∨
         AtStop st2 →
         Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M g0 d0) st2 := by
@@ -180,7 +180,7 @@ theorem loop4 [Fact (2 ≤ T)]
 
 /-- **S4**: from its start (`c4`) to D4's (`c5`), the `Blocks`' buffer freed (`FreesTo`, from `R` to `R₂`), the
 buffers after the six tables' fills, what `X4` reads kept, or a stop. -/
-theorem s4_run [Fact (2 ≤ T)]
+theorem s4_run
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hnc : NCommittedSpec) (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
@@ -189,7 +189,7 @@ theorem s4_run [Fact (2 ≤ T)]
     (hfill : FillStep4 k S σs T pool wp sc tb a m0 R₂ M)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
-      (PD4 R σs T sc pool wp k tb m0 M) g st) (hX : X4 a M g st.data) :
+      (PD4 R σs T sc wp k tb m0 M) g st) (hX : X4 a M g st.data) :
     Eventually (step1 Host.exe) (Done4 k S σs T pool wp sc tb a m0 R₂ M g st.data) st := by
   refine (c4_step hp h hS8 hSf hfree hRO hA).bind fun st1 h1 => ?_
   rcases h1 with ⟨g1, hA1, hK1⟩ | hs
@@ -210,7 +210,7 @@ theorem s4_run [Fact (2 ≤ T)]
 tables' fills, the memory's four windows (`Win5`) and `TABLES` kept, `RunD` with the `Blocks`' buffer given back,
 what `X4` reads kept (`Keep4`); or a stop. The tables' fill calls (`FillStep4`) are along `RunG`, whose `GbOff` they
 need. -/
-theorem s4_runG [Fact (2 ≤ T)]
+theorem s4_runG
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp)
     (hnc : NCommittedSpec)
@@ -220,16 +220,16 @@ theorem s4_runG [Fact (2 ≤ T)]
     (hfill : FillStep4 k S σs T pool wp sc tb a m0 (RunG rt σs T pool wp cell sc m0 (tkB a)) M)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
-      (fun g d => PD4 (RunD rt σs T pool wp cell sc m0 []) σs T sc pool wp k tb m0 M g d ∧ TabKeep m0 d ∧
+      (fun g d => PD4 (RunD rt σs T pool wp cell sc m0 []) σs T sc wp k tb m0 M g d ∧ TabKeep m0 d ∧
         GbOff T sc m0 d) g st) (hX : X4 a M g st.data) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 8
       (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) c5
-      (fun g d => PF2 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M 6 g d ∧ Win5 a M g ∧
+      (fun g d => PF2 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M 6 g d ∧ Win5 a M g ∧
         TabKeep m0 d) g' st2 ∧ Keep4 g st.data g' st2.data) ∨ AtStop st2) st := by
   have hnil : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ a.taken := fun _ h => absurd h List.not_mem_nil
   obtain ⟨⟨hPR, h165⟩, hkp, hgb⟩ := hA.p
   have hA' : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c4
-      (PD4 (RunG rt σs T pool wp cell sc m0 []) σs T sc pool wp k tb m0 M) g st :=
+      (PD4 (RunG rt σs T pool wp cell sc m0 []) σs T sc wp k tb m0 M) g st :=
     { hA with p := ⟨PR.step hPR (fun _ _ => rfl) rfl (fun _ h => h) fun _ hr => ⟨⟨hr.1, hgb, hkp⟩, hr.2⟩, h165⟩ }
   refine (s4_run hp h hS8 hSf hfree hSp hpad hnc (runG_ok h hS8 hnil hRO) (freesTo_runG h hS8 (freesTo_runD h hS8))
     (fun _ _ hr => ⟨RunD.mono (fun _ h => absurd h List.not_mem_nil) hr.1, hr.2⟩)

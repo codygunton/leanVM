@@ -36,11 +36,11 @@ theorem placements_ge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
   omega
 
 /-- **The small fill's loop** from its head at cell `i`: to S5's start with the memory image. -/
-theorem cL4_loop [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cL4_loop (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem) (hL : Link4 a M) :
     ∀ n g st, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4
-      (PL4 R₂ σs T sc pool wp k tb m0 M a) g st → a.mem.len - (g 233).toNat = n →
+      (PL4 R₂ σs T sc wp k tb m0 M a) g st → a.mem.len - (g 233).toNat = n →
       Eventually (step1 Host.exe) (Done6 k S σs T pool wp sc tb a m0 R₂ M) st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -56,15 +56,15 @@ theorem cL4_loop [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
 
 /-- **D4's segment**: from D4's start (`c5`, the buffers after the six tables' fills) to S5's start (`c6`) with the
 memory image, below a block of cells by the small fill, above by the memory image's dispatch (`D4Big`). -/
-theorem d4_seg [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem d4_seg (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem) (hL : Link4 a M)
     (hbig : D4Big k S σs T pool wp sc tb a m0 R₂ M) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c5 (P5 R₂ σs T sc pool wp k tb m0 M a) g
+    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c5 (P5 R₂ σs T sc wp k tb m0 M a) g
       st) :
     Eventually (step1 Host.exe) (Done6 k S σs T pool wp sc tb a m0 R₂ M) st := by
   have loop := fun {g} {st} (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4
-      (PL4 R₂ σs T sc pool wp k tb m0 M a) g st) => cL4_loop hp h hS8 hRO hLA hL _ g st hA rfl
+      (PL4 R₂ σs T sc wp k tb m0 M a) g st) => cL4_loop hp h hS8 hRO hLA hL _ g st hA rfl
   refine (c5_small hp h hS8 hRO hbig hA).bind fun st1 h1 => ?_
   rcases h1 with ⟨g1, hA1⟩ | ⟨g1, hA1⟩ | hD
   · refine (cP4_step hp h hS8 hRO hA1).bind fun st2 h2 => ?_

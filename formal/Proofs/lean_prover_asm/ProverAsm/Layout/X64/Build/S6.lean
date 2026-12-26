@@ -131,12 +131,12 @@ variable [Host]
 buffers (`Blocks6`) and S4's buffers at the build's end without the windows (`Bufs6`) for some positive chunk,
 `.LCPI325_1` at ghost 165; the model's links (`X4D`), `TABLES` kept (`TabKeep`) and the pages' buffer as at the start
 (`PagesKept`). -/
-def PF7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+def PF7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   (∃ chunk, 0 < chunk ∧
     PR (fun σ d => R₂ σ d ∧ Blocks6 σs T sc [] m0 g σ d ∧ Bufs6 σs T sc [] m0 M.ba (bufsEnd chunk M a) g σ d)
-      σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 165 = addrOf ".LCPI325_1") ∧
+      σs T 0 wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 165 = addrOf ".LCPI325_1") ∧
     X4D a M g d ∧ TabKeep m0 d ∧ PagesKept a m0 d
 
 end
@@ -150,19 +150,19 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 /-- **From S6's start** (`c7`): the windows' block freed (`free` at 2585, back at `cF7`): it is S2's, handed out
 along the fragment, none of `TABLES`' buffers, so the runtime takes it back (`RunOk.free`); the call's writes are the
 runtime's, the callee's stack and the block, the windows' region (`callEff_lim`). -/
-theorem c7_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c7_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sf : Nat} (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) c7
-      (fun g d => P7 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M a g d ∧ PagesKept a m0 d)
+      (fun g d => P7 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M a g d ∧ PagesKept a m0 d)
       g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False)
-      cF7 (PF7 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M a) g st2) ∨ AtStop st2) st := by
+      cF7 (PF7 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M a) g st2) ∨ AtStop st2) st := by
   obtain ⟨⟨⟨chunk, hc, hPB⟩, hX4, hTK, hgw⟩, hPK⟩ := hA.p
   obtain ⟨hPR, h165⟩ := hPB
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, -, hB4⟩, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := id hPR
+  obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, -, hB4⟩, hbuf⟩, h23⟩, -, h86, hT, h87⟩ := id hPR
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
@@ -189,7 +189,7 @@ theorem c7_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     unfold callGen at hcg
     simp only [Bool.and_eq_true] at hcg
     exact hcg.2
-  have hw4 : writesWithin wk7.S0 lim4 = true := writes_call_lim4 hcg rfl rfl
+  have hw4 : writesWithin wk7.S0 lim4 = true := writes_call_lim4 hcg rfl
   have hrs0 : c7.rs[0]? = some (17, 2888 + 8) := rfl
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
@@ -213,7 +213,7 @@ theorem c7_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
   refine (At2.callS (Stp := AtStop) (B := cF7) (res := []) (resM := []) (p := rN) (cp := [])
     (Rc := fun q => (σ.own q ∨ scratch st1.data Sf q ∨ (st1.data.dmem.get? q).isNone) ∧
       ¬ InLim (c7.envAt k g st.data) [(rWin, 0, 16 * nCols)] q)
-    (H' := fun _ _ => False) (P' := PF7 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M a) hA hm hpc
+    (H' := fun _ _ => False) (P' := PF7 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M a) hA hm hpc
     (Qc := fun m m' => FreePost rt Sf σ (16 * nCols) m m' ∧ m'.df = false)
     (fun m hm => (hfree σ (16 * nCols) m hm).mono fun _ h => .inl h) hPc rfl hok2 fun st2 hq => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, h⟩) id
@@ -252,7 +252,7 @@ theorem c7_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
     alias3 hA rfl rfl (B := cF7) rfl (fun j hj => he j (by omega)) h87'' h165'' st2.data,
     bounds3 h hA (B := cF7) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_, ?_⟩
   · -- a byte of S3's regions off the windows' is none of the runtime's and off the callee's stack
-    obtain ⟨ho, hbel⟩ := rs3_off h hS8 hRO hA rfl rfl hg h83 h87 h165 hr1 hla hb31 hrb hi
+    obtain ⟨ho, hbel⟩ := rs3_off h hS8 hRO hA rfl rfl hg h87 h165 hr1 hla hb31 hrb hi
     rcases hh with hh | hh
     · exact ho hh
     · exact hbel (Fragment.callee_scratch hstk hSf hrsp1 hh).1
@@ -324,7 +324,7 @@ theorem c7_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T p
       · exact hne
     · -- `X4D`: `g_powers`' buffer and the words' `Vec`s keep their bytes
       have hA' : At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) c7
-          (P4B (RunD rt σs T pool wp cell sc m0 (tkB a)) (fun _ _ _ => True) σs T sc pool wp k tb m0 M
+          (P4B (RunD rt σs T pool wp cell sc m0 (tkB a)) (fun _ _ _ => True) σs T sc wp k tb m0 M
             (bufsEnd chunk M a)) g st := { hA with p := ⟨hPR, h165⟩ }
       have hX1 := X4D.walk h hS8 hA' rfl hm hw4 (g' := g) (fun _ _ => rfl) rfl hX4
       refine X4D.keepMem hX1 (fun j hj => he j (by omega)) (he 214 (by omega)) fun q hq => ?_

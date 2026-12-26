@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Pool.GPowers.Seed
 From the tasks' loop's head (`c377`) at task `t` (ghost 93), the words `[0, min (4096 t) n)` of `g_powers`' buffer
 (ghost 22, `n` words, ghost 26) hold `gWord` (`Done`). A task computes its seed `g^(4096 t)` by square-and-multiply
 (`c436`, `c444`) and writes its chunk's words (`c466`, `c479`, `c501`); the last task ends at `split_stack`'s start
-(`c339`) with every word written (`PJ`).
+(`c339`) with every word written.
 
 With `n = 0` the task count RBX is `0` and the loop runs `2^64` turns, each with an empty chunk (`ChunkAt`'s second
 case), so the facts carry `t < 2^64` and either `t < ⌈n / 4096⌉` or `n = 0`.
@@ -193,7 +193,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **`RunB` across a walk that writes only bytes of blocks handed out along the fragment.** -/
-theorem RunB.walkBuf [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RunB.walkBuf (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {σ : RtState} (hr : RunB rt σs T pool wp cell sc m0 σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
     (hW : ∀ q, InLim (A.envAt k g st.data) lim q → ∃ bf, FreshK σs σ m0 bf st.data ∧ InRange bf.1 bf.2 q) :
@@ -237,7 +237,7 @@ abbrev OutI (S : Nat) (σs : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scra
 /-- **A leaf of an inline walk at the next cut**: `PD` and the target's facts `Q'`, given the edge's check, its new
 region `rD` (the turn's words, if any), the target's extra bounds and its facts. The walk writes only region `rD` of
 the source, bytes of the buffer. -/
-theorem inline_next [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem inline_next (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {A B : Cut2} {rA rB : List (Nat × Nat)} {xb : List (Sym × Nat)} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) A
@@ -257,7 +257,7 @@ theorem inline_next [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc
     At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) B
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st1 := by
   obtain ⟨hP, -⟩ := hA.p
-  obtain ⟨⟨⟨hB, σr, hrb, hbf⟩, -⟩, h83, -, -, h87⟩ := id hP
+  obtain ⟨⟨⟨hB, σr, hrb, hbf⟩, -⟩, -, -, -, h87⟩ := id hP
   have hit : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hg : ∀ j < 88, gOf σ (A.envAt k g st.data) j = g j := fun j hj =>
     gOf_low (n := 93) hσ _ (by omega)
@@ -462,11 +462,11 @@ theorem inBuf {g : Nat → BitVec 64} {w sz : Nat}
 /-- **The turn's words, new at a fill cut** (region `rD`, born): `sz` bytes of the buffer from word `w`, handed out
 along the fragment, so data memory, apart from the dispatch's regions (each data memory at the start and none of the
 runtime's), and the runtime's at the start or not data memory then. -/
-theorem fresh_buf [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh_buf (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {sz : Nat} (hBr : B.rs = rsD ++ [(103, sz)])
+    (h83 : g 83 = 0) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {sz : Nat} (hBr : B.rs = rsD ++ [(103, sz)])
     (hBb : rD ∈ B.born) {g' : Nat → BitVec 64} (he : ∀ j < 88, g' j = g j) {σ : RtState} {d : MachineData}
     (hf : FreshK σs σ m0 (g 22, 8 * nOf g) d) {w : Nat} (hsz : 0 < sz) (hw : 8 * w + sz ≤ 8 * nOf g)
     (h103 : g' 103 = g 22 + BitVec.ofNat 64 (8 * w)) :
@@ -479,7 +479,7 @@ theorem fresh_buf [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
   have h21 : (B.regions g')[21]? = some (g 22 + BitVec.ofNat 64 (8 * w), sz) := by
     rw [Cut.regions_get, hBr, ← h103]; rfl
   have h22 : ∀ r b n, 22 ≤ r → (B.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
-    rw [Cut.regions_get, hBr, List.getElem?_eq_none (by simp [rsD, rs1, labR]; omega)] at hb
+    rw [Cut.regions_get, hBr, List.getElem?_eq_none (by simp [rsD, rsN, rs1, labR]; omega)] at hb
     cases hb
   -- a byte of the turn's words that was data memory at the start was the runtime's
   have off : ∀ p, InRange (g 22 + BitVec.ofNat 64 (8 * w)) sz p → (m0.dmem.get? p).isSome → ¬ σs.own p → False :=
@@ -500,14 +500,10 @@ theorem fresh_buf [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
             exact off _ h1 this.2.1 this.1
       · have hb2' : (A.regions g)[19]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
         rw [Cut.regions_get, hAr] at hb2'
-        have hb2'' : some (g 83, 640) = some (b2, n2) := hb2'
+        have hb2'' : some (g 83, 0) = some (b2, n2) := hb2'
         rw [h83] at hb2''
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2'')
-        have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
-        exact Fragment.apart_of_disjoint hsz (by decide) hnwW (hA.wf.noWrap 19 _ _ (by
-          show (A.regions g)[19]? = _; rw [Cut.regions_get, hAr]; show some (g 83, 640) = _; rw [h83]))
-          fun p h1 h2 => off p h1 (hpp.pool.2.2.2.2.2.2.2.2.2.2.2.1 _ (PoolW.mem (.inl h2)))
-            (hpp.own _ (PoolW.mem (.inl h2)))
+        exact apart_nil' _ _
       · have hb2' : (A.regions g)[20]? = some (b2, n2) := by rw [← regions_low hAr hBr he (by omega)]; exact hb2
         rw [Cut.regions_get, hAr] at hb2'
         have hb2'' : some (g 87, 16) = some (b2, n2) := hb2'
@@ -570,7 +566,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The remainder loop's turn** (`c479`): word `j` written; on to word `j + 1`, to the unrolled loop, or, the
 chunk written, to the next task or `split_stack`'s start. -/
-theorem c479_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c479_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c479
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ Rem t j g d) g st) :
@@ -779,7 +775,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The unrolled loop's turn** (`c501`): words `j` to `j + 3` written; on to word `j + 4` or, the chunk written,
 to the next task or `split_stack`'s start. -/
-theorem c501_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c501_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c501
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ Unr t j g d) g st) :
@@ -927,7 +923,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The fill's start** (`c466`): an empty chunk (no task) to the next task or `split_stack`'s start; else the
 remainder loop at its first word (`len mod 4 ≠ 0`) or the unrolled loop at its first. -/
-theorem c466_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c466_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c466
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ Seeded t g d) g st) :
@@ -1196,7 +1192,7 @@ theorem SeedChunk.congr {t e : Nat} {r b r' b' : BitVec 64} {g g' : Nat → BitV
 
 /-- **The seed's loop's turn** (`c436`): an even exponent squares the base, back to the head; an odd one goes to the
 product's lookup (`c444`). -/
-theorem c436_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c436_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t e : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c436
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ Sd t e g d) g st) :
@@ -1300,7 +1296,7 @@ theorem ok444_spec {c : Nat} (hc : c < 16) : ∃ l1 l2, run code jt cutsI c444.i
 
 /-- **The product's lookup** (`c444`): the seed times the base; the exponent's last bit to the fill's start, else
 the base squared, back to the seed's loop's head. -/
-theorem c444_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c444_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t e : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c444
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ Pr t e g d) g st) :
@@ -1503,7 +1499,7 @@ theorem TaskAt.congr {t : Nat} {g g' : Nat → BitVec 64} {d : MachineData} (h :
 
 /-- **The tasks' loop's head** (`c377`) at task `t`: the task count by a `div`, then the seed's loop (an exponent
 `4096 t ≠ 0`) or the fill's start (task `0`). -/
-theorem c377_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutI S σs pool wp T sc tb m0) (fun _ _ => False) c377
       (fun g d => PDI rt σs T pool wp cell sc k tb m0 g d ∧ TaskAt t g d) g st) :

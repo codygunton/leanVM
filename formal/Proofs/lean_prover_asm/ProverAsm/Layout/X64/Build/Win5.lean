@@ -101,7 +101,7 @@ theorem win5_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAr : A.rs = rs3)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
     {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) {lf : Leaf} (hw : win5Ok lf = true)
+    (hA : At2 k m0 8 Out H A (P4B R X σs T sc wp k tb m0 M b) g st) {lf : Leaf} (hw : win5Ok lf = true)
     (hc : CondsOk (A.envAt k g st.data) lf.conds) : Win5 a M (gOf (σ5 lf.S) (A.envAt k g st.data)) := by
   obtain ⟨⟨⟨hB, σ, ⟨-, -, -, hBf⟩, -⟩, -⟩, -⟩ := hA.p.1
   obtain ⟨h24, hlen⟩ := start_memLen h hB

@@ -247,12 +247,12 @@ theorem keeps3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
       exact freshK_call h hS8 hSb hla hrsp hG hf hq hw
 
 /-- **S3 with what it keeps** (`Y3`): from `c3` with `P3W` (`c1552_c3`'s) to D3's start with `Y3`, or a stop. -/
-theorem s3_runW [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem s3_runW (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hR : ∀ σ d, R σ d → LiveApart σ d.dmem) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3
-      (P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) g st) :
+      (P3W R σs T sc wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) g st) :
     Eventually (step1 Host.exe)
       (AtD3 k S σs T pool wp sc tb (tb + addrOf inTaskDtpoffLabel) m0 R (Y3 σs T sc m0 a)) st := by
   refine s3_run hp h hS8 hSb hbl hRO (keeps3 h hS8 hSb hR) (fun g σ d hy => hy.2.2.2.ne_zero)
@@ -266,11 +266,11 @@ or a stop. -/
 def SegD3 (k : Nat) (S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches) (a : BuildArgs)
     (m0 : MachineData) (R : RtState → MachineData → Prop) : Prop :=
   ∀ g st, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cD3
-      (PD3 R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 (Y3 σs T sc m0 a)) g st →
+      (PD3 R σs T sc wp k tb (tb + addrOf inTaskDtpoffLabel) m0 (Y3 σs T sc m0 a)) g st →
     Eventually (step1 Host.exe) (fun st2 => At4 k S σs T pool wp tb sc a m0 R st2 ∨ AtStop st2) st
 
 /-- **S3 and D3** (`SegS3D3`) from S3 (`s3_runW`) and D3 (`SegD3`). -/
-theorem segS3D3_of [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem segS3D3_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSb : Sb + 8 ≤ S) (hbl : BlockLanesIntoSpec rt Sb)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hR : ∀ σ d, R σ d → LiveApart σ d.dmem)

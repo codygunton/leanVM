@@ -62,7 +62,7 @@ variable {k S : Nat} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scrat
 /-- **D4's large path from the kit's dispatch**, given `D4Head` at the dispatch's head. -/
 theorem d4Big_of (hp : Placed code k)
     (hhead : ∀ g st, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cH4
-      (PH4 R₂ σs T sc pool wp k tb m0 M a) g st → D4Head k S σs T pool wp sc tb a m0 R₂ M st) :
+      (PH4 R₂ σs T sc wp k tb m0 M a) g st → D4Head k S σs T pool wp sc tb a m0 R₂ M st) :
     D4Big k S σs T pool wp sc tb a m0 R₂ M := by
   intro g st hA
   have hn0 : 0 < a.mem.len / 1024 := Nat.div_pos hA.p.2.2 (by decide)
