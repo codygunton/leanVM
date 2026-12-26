@@ -184,7 +184,7 @@ theorem start_spec_of_contracts {SM : BitVec 64 → Prop} {k : Nat}
     (hrk : RandomStateSpec rt S SM tb)
     (hw : ∀ c : SC, c.k = k → c.rt = rt → c.S = S → c.H = ProverAsm.Model.SipHash.sipU32 → c.SM = SM →
       SHyp c → KeysEntry c tb ∧ TailEntry c) :
-    StartSpecStop shimRepr rt (S + fsz) SM :=
+    StartSpecK shimRepr rt (S + fsz) SM :=
   start_spec hps hl (startCallees_of_contracts hp hdk h hS hSs hrk) (by omega) hw
 
 end

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Start.PNewPre
+import ProverX64V3Clmul.Shim.ProgramNew.Kit
 import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -62,6 +63,12 @@ variable [Kraken.Labels]
 abbrev SBaseP (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
   SBaseOn c [] (fun _ ↦ True) todo d
 
+/-- **The runtime's states after `Program::new`'s success**, its memory `d`: the live set from the entry's
+(`LiveFrom`), `TABLES` built or not, its buffers its buffers at the entry or not live then. -/
+def LiveTab (c : SC) (d : DataMem) (σ : RtState) : Prop :=
+  LiveFrom c σ ∧ Build.X64.GPowTablesAt σ d ∧
+    ∀ b ∈ Build.X64.gPowBlocks d, b ∈ Build.X64.gPowBlocks c.m0.dmem ∨ b ∉ c.σ₀.live
+
 /-- The slot at `608(%rsp)`, `Program::new`'s result. -/
 def SC.slotA (c : SC) : BitVec 64 := c.base + BitVec.ofNat 64 (slot 608)
 
@@ -74,7 +81,8 @@ def progOf (c : SC) (prog : List Op) (byPc : List (Nat × List RHint))
 /-- **After `Program::new`** (694): `start` leads to `restPN`; the witness `Vec` (ghosts `52` to
 `54`) holds `w`; ghosts `101` to `106` the public input's words; by `Program::new`'s result, the
 slot's word `0` the niche and `start` owning the witness's blocks, or the slot holding the program
-(its hint map's entries in some order) and `start` owning its blocks and the witness's. -/
+(its hint map's entries in some order) and `start` owning its blocks and the witness's, the live blocks
+and `TABLES` as `LiveTab` says. -/
 def P694 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (prog : List Op) (byPc : List (Nat × List RHint))
     (w : List (String × List (List E))),
@@ -85,7 +93,7 @@ def P694 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
         SBaseP c (wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat) d
     | .ok stacked => fieldOf d.dmem c.slotA 0 ≠ 2 ^ 64 - 1 ∧ ∃ p' bl,
         HintPerm (progOf c prog byPc w stacked) p' ∧ shimRepr.programAt d.dmem c.slotA p' bl ∧
-        SBaseP c (bl ++ wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat) d
+        SBaseOn c [] (LiveTab c d.dmem) (bl ++ wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat) d
 
 /-- **After the witness's drop on `Program::new`'s failure** (743): for some oracle prefix `o`,
 `start` fails with `BAD_PROGRAM`; `start` owns no block. -/
@@ -125,8 +133,9 @@ theorem h743_final (h : SHyp c) (hp : Placed code c.k) : Ends c h743 (P743 c) :=
     have := (ProverAsm.Model.Shim.Leads.consumes_fail hlead) []
     rw [List.append_nil] at this
     exact this
-  refine exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [])
-    (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h (o := o) ?_)
+  suffices hr : StartRes c o σ' st'.data.dmem from
+    exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [])
+      (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h hr) (hr.keeps hcons)
   unfold StartRes
   rw [hcons]
   refine ⟨?_, ?_⟩
@@ -456,7 +465,7 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   dsimp only at hq
   obtain ⟨hpost, hH2⟩ := hq
   rw [hrdi, hrsi] at hpost
-  obtain ⟨σ', hdf2, -, hcase⟩ := hpost
+  obtain ⟨σ', hdf2, htab2, hcase⟩ := hpost
   have hgC : gC [] [] [] (hPN.envAt c.k g s.data) s2.data = g := rfl
   -- What both cases give: the call's effect, the witness kept, the runtime after it.
   have hcommon : ∀ {W : BitVec 64 → Prop}, RtPost c.rt c.S σ σ' W s1.data s2.data →
@@ -531,7 +540,7 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
     exact ⟨hkeep b hl (hwnc b hb'), hfr, fun _ _ ↦ rfl, hpos⟩
   | ok stacked =>
     rw [hpe] at hcase
-    obtain ⟨hrp, hne, bs, nbl, hlenb, hbs, htake, hnbl, hst, hown, hkeepL, -⟩ := hcase
+    obtain ⟨hrp, hne, bs, nbl, hlenb, hbs, htake, hnbl, hst, hown, hkeepL, -, hnf, htf⟩ := hcase
     obtain ⟨hce, hn2, -, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp.1
       (fun p hp ↦ (hrp.2 p hp).elim .inl fun h' ↦ .inr (.inl h')) fun a ha ↦ by
       rcases ha with hf | hf | ht
@@ -591,7 +600,15 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
         rw [← List.append_assoc]
         exact List.perm_append_comm.append_right _
       exact hp.nodup_iff.mpr h1
-    refine ⟨hdf2, ⟨σ', hn2, ⟨hnd, fun b hb' ↦ ?_⟩, trivial⟩, hR2, hH, fun r hr ↦ absurd hr List.not_mem_nil⟩
+    have hgb : Build.X64.gPowBlocks s1.data.dmem = Build.X64.gPowBlocks c.m0.dmem :=
+      gPowBlocks_congr (hag1 _ (List.mem_append_left _ tablesRegion_mem))
+    have hLT : LiveTab c s2.data.dmem σ' :=
+      ⟨⟨fun b hb' ↦ hkeepL b (hlf1.1 b hb'), fun b hb' ↦ by
+          by_cases hbo : b ∈ σ.live
+          · exact hlf1.2 b hbo
+          · exact .inr fun i hi ↦ fresh_of_new hn1 hk1 (hnf b hb' hbo i hi)⟩, htab2, fun b hb' ↦
+        (htf b hb').imp (fun h' ↦ by rwa [hgb] at h') fun h' h0 ↦ h' (hlf1.1 b h0)⟩
+    refine ⟨hdf2, ⟨σ', hn2, ⟨hnd, fun b hb' ↦ ?_⟩, hLT⟩, hR2, hH, fun r hr ↦ absurd hr List.not_mem_nil⟩
     rcases List.mem_append.mp hb' with hb' | hb'
     · rcases List.mem_append.mp hb' with hb' | hb'
       · obtain ⟨hl, hfr, hpos⟩ := htodo b (List.mem_append_left _ hb')
@@ -684,7 +701,7 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       rw [hpe] at hcase
       obtain ⟨hne, p', bl, hperm, hprog, hb⟩ := hcase
       have hw : writesWithin wH694.S1 [(1, 0, 296)] = true := by decide +kernel
-      obtain ⟨⟨hdf1, ⟨σ', hn1, ht1, -⟩, -⟩, -, hsame⟩ :=
+      obtain ⟨⟨hdf1, ⟨σ', hn1, ht1, hlf1, htab, htf⟩, -⟩, -, hsame⟩ :=
         leaf_base h h.got hrs hA hm hw (by decide +kernel) hb nil_statics
       have hres1 : (h694.envAt c.k g s.data).regions[1]? = some (c.res, 296) :=
         base1 (rs_get hrs (by decide)) hA.fixed s.data _
@@ -716,8 +733,20 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
         rw [Repr.addr_add, Repr.addr_add, Nat.mul_zero, Nat.zero_add, hcopy t (by omega)]
         unfold SC.slotA
         rw [Repr.addr_add]
+      -- The leaf writes `res`: neither `TABLES` nor its buffers, at the entry's places or fresh.
+      have hstat : ∀ r ∈ staticsIn c.m0.dmem, ∀ i < r.2, s1.data.dmem.get? (r.1 + BitVec.ofNat 64 i) =
+          s.data.dmem.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ hsame _ fun hl ↦
+        (writable_lim h h.got hrs hA.fixed (by decide +kernel) hl).2.2.2 ⟨r, hr, i, hi, rfl⟩
+      have htab1 : Build.X64.GPowTablesAt σ' s1.data.dmem := by
+        refine ProgramNew.gPowTablesAt_frame htab (hm.kept_ro hA.wf)
+          (hstat _ (List.mem_append_left _ tablesRegion_mem)) fun b hb' i hi ↦ ?_
+        rcases htf b hb' with h0 | h0
+        · exact hstat b (List.mem_append_right _ h0) i hi
+        · have hfb := (hlf1.2 b (ProgramNew.gPowBlocks_live htab hb')).resolve_left h0
+          exact hsame _ (fresh_not_lim h hrs hA.fixed (by decide +kernel) (hfb i hi))
       refine .done _ (exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 296)])
-        (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h (o := o) ?_))
+        (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h (o := o) ?_)
+        fun _ ↦ ⟨hlf1.1, hlf1.2, htab1⟩)
       unfold StartRes
       rw [hcons]
       have h52 : (g 52).toNat = ((Sym.var 52).eval (h694.envAt c.k g s.data)).toNat := rfl

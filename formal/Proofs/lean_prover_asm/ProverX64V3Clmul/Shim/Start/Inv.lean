@@ -24,7 +24,9 @@ public import ProverAsm.Model.End.Repr
 - the boundary cuts' facts: `PGroup` (phase F's start), `PTail` (phase H's start), `PErrMap` and
   `PErrWit` (the failures), each with an oracle prefix `o` and what `start` leads to on it
   (`Leads`);
-- `Final`: the run's end `StartSpecStop` asks: `start`'s return with `StartPostM` and `HoleKept`, or a stop entry.
+- `StartKeeps`, `StartPostK`, `StartSpecK`: `start`'s contract with what a success leaves of the live blocks, `TABLES`
+  and the hole; `StartSpecK.stop`: it gives `StartSpecStop`.
+- `Final`: the run's end `StartSpecK` asks: `start`'s return with `StartPostK`, or a stop entry.
 
 A walk between boundary cuts is stated in continuation form: from `At2 … A (PA c) g s`, given
 `Eventually (step1 Host.exe) Q` from each cut it may reach, `Eventually (step1 Host.exe) Q s`, for
@@ -323,11 +325,44 @@ def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
-/-- **The run's end** `StartSpecStop` asks of a call of `start` with `S + fsz` bytes of stack: the
-return with `StartPostM` and the hole left alone (`HoleKept`), or a stop entry. -/
+/-- **What a success of `start` leaves of the live blocks and of `TABLES`**, the runtime from `σ` at the call `m` to
+`σ'` at the return `m'`, the slot `res`: every live block kept, each newly live one handed out by the call (each byte
+the runtime's or not data memory at the call), `TABLES` built or not (`GPowTablesAt`). -/
+def StartKeeps [Kraken.Labels] (σ σ' : RtState) (res : BitVec 64) (m m' : MachineData) : Prop :=
+  fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 →
+    (∀ b ∈ σ.live, b ∈ σ'.live) ∧
+    (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2,
+      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
+    Build.X64.GPowTablesAt σ' m'.dmem
+
+/-- **`start`'s postcondition, with what it leaves** for the calls after it: `StartPostM`'s, `StartKeeps`, the hole
+left alone (`HoleKept`). -/
+def StartPostK [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
+    (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
+  let res := reg m .rdi; let outp := reg m .rdx
+  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
+    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem ∧
+    StartKeeps σ σ' res m m' ∧ HoleKept m m'
+
+theorem StartPostK.post [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
+    {σ : RtState} {x : Input} {m m' : MachineData} (h : StartPostK PR rt S SM σ x m m') :
+    StartPostM PR rt S SM σ x m m' :=
+  let ⟨σ', h1, h2, h3, h4, _⟩ := h; ⟨σ', h1, h2, h3, h4⟩
+
+/-- **`start`'s contract with what it leaves**: `StartSpecStop` with the postcondition `StartPostK`. -/
+def StartSpecK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
+  ∀ σ x R buf cap, SpecOrStop (Kraken.label! startLabel) (StartPre rt S SM σ x R buf cap)
+    (StartPostK PR rt S SM σ x)
+
+theorem StartSpecK.stop [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
+    (h : StartSpecK PR rt S SM) : StartSpecStop PR rt S SM := fun σ x R buf cap m hpre ↦
+  (h σ x R buf cap m hpre).mono fun _ hf ↦ hf.imp (fun hr ↦ ⟨hr.1, hr.2.1, hr.2.2.post⟩) id
+
+/-- **The run's end** `StartSpecK` asks of a call of `start` with `S + fsz` bytes of stack: the
+return with `StartPostK`, or a stop entry. -/
 def Final [Host] (c : SC) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      StartPostM shimRepr c.rt (c.S + fsz) c.SM c.σ₀ c.x c.m0 st.data ∧ HoleKept c.m0 st.data) ∨ AtStop st
+      StartPostK shimRepr c.rt (c.S + fsz) c.SM c.σ₀ c.x c.m0 st.data) ∨ AtStop st
 
 /-- **At a cut of `start`'s walk**, `At2` with its frame, outer memory and no heap part. -/
 abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)

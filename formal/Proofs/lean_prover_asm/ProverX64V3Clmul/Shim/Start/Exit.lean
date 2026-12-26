@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Shim.Kept
 
 `exit_final`: a `ret` leaf of a cut past phase A (the frame, `res`, the input, the output and its
 zeroed `length` and `fault_pc`, `mk`'s layout), writing at most `res`, is the run's end (`Final`),
-given the runtime's state at the return (`RtNow`) and `StartPost`. It derives `start`'s
+given the runtime's state at the return (`RtNow`), `StartPost` and `StartKeeps`. It derives `start`'s
 `RtPostW` over the whole call: the frame and the callees' stack are the call's scratch stack, the
 slot and the output's words its writes `W`, the runtime's memory and what was not data memory the
 runtime's.
@@ -55,6 +55,14 @@ theorem startPost_of (h : SHyp c) {o : List Bool} {σ' : RtState} {d' : DataMem}
     ProverAsm.Model.Shim.AreaOk.of_wordArea hA, ProverAsm.Model.Shim.AreaOk.of_byteArea hNB,
     ProverAsm.Model.Shim.AreaOk.of_wordArea hNL, ProverAsm.Model.Shim.AreaOk.of_wordArea hS,
     ProverAsm.Model.Shim.AreaOk.of_wordArea hE, ProverAsm.Model.Shim.AreaOk.of_wordArea hV, hr⟩
+
+/-- A failure's slot holds the niche, so that `StartKeeps` asks nothing. -/
+theorem StartRes.keeps {o : List Bool} {s : Nat} {σ' : RtState} {st : MachineData}
+    (hs : ProverAsm.Model.Shim.start c.hd c.ct o = .error s) (hr : StartRes c o σ' st.dmem) :
+    StartKeeps c.σ₀ σ' c.res c.m0 st := by
+  unfold StartRes at hr
+  rw [hs] at hr
+  exact fun hne ↦ absurd hr.1 hne
 
 /-! ## The frame's geometry -/
 
@@ -159,7 +167,7 @@ theorem out_final (h : SHyp c) {a : BitVec 64} (ha : c.Out a) :
 /-! ## The return -/
 
 /-- **The return**: a `ret` leaf of a cut `A` past phase A, writing at most `res`, is the run's
-end, given the runtime's state `σ'` at the return and `StartPost` for it. -/
+end, given the runtime's state `σ'` at the return, `StartPost` and `StartKeeps` for it. -/
 theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : AtS c A P g st)
     (hrs : A.rs.take 6 = baseRs) (hdirty : A.dirty = dirty0) (hw : ∀ w ∈ outW, w ∈ A.words)
@@ -169,7 +177,8 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     {lim : List (Nat × Nat × Nat)} (hok : exitOk fsz A.toCut S a lim = true)
     (hlim : ∀ q ∈ lim, q.1 = 1 ∧ q.2.2 ≤ 296) {σ' : RtState}
     (hn : RtNow c.rc σ' st'.data.dmem) (hhole : HoleKept c.m0 st.data)
-    (hpost : StartPost shimRepr c.x c.outp c.res c.σ₀ c.m0 σ' st'.data.dmem) : Final c st' := by
+    (hpost : StartPost shimRepr c.x c.outp c.res c.σ₀ c.m0 σ' st'.data.dmem)
+    (hkeeps : StartKeeps c.σ₀ σ' c.res c.m0 st'.data) : Final c st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   have hfx := hA.fixed
   have := h.rsp
@@ -223,7 +232,7 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
   have hown : ∀ p, σ'.own p → c.σ₀.own p ∨ (c.m0.dmem.get? p).isNone := fun p hp ↦
     hn.2.2.2 p hp
   refine .inl ⟨h1, h2, ⟨σ', ⟨⟨h3, hn.1, hn.2.1, ?_, fun p hp ↦ (hown p hp).elim .inl (.inr ∘ .inl),
-    hn.2.2.1⟩, hown⟩, (hm.df.trans hdf), hout, hpost⟩, hhole.trans hhole1⟩
+    hn.2.2.1⟩, hown⟩, (hm.df.trans hdf), hout, hpost, hkeeps, hhole.trans hhole1⟩⟩
   refine h4.mono fun q hq ↦ ?_
   rcases hq with hq | hq | hq | hq
   · rcases inLim_append.mp hq with hq | hq

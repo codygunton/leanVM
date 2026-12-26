@@ -202,7 +202,7 @@ not (`GPowTablesAt`); by `programNewE prog`:
   compiled program's, the rest `StackedAt` read through the restriction to `cbl ++ nbl`, `nbl` the
   blocks it adds (`stackedBlocks`), handed out by the call (`Owned`); memory changed only in the
   slot, the compiled program and `TABLES`; every live block kept, the newly live ones `nbl`'s or
-  `TABLES`'.
+  `TABLES`', handed out by the call; `TABLES`' buffers its buffers at the call or not live then.
 
 Either way the hole is left alone (`HoleKept`). -/
 def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
@@ -221,7 +221,10 @@ def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (p
         ∃ (bs : List UInt8) (nbl : List HeapBlock), bs.length = 216 ∧ BytesAt m'.dmem res bs ∧
           bs.take 124 = cbs.take 124 ∧ nbl = stackedBlocks bs (restrict m'.dmem (cbl ++ nbl)) ∧
           StackedAt (restrict m'.dmem (cbl ++ nbl)) bs stacked ∧ Owned σ m σ' nbl ∧ KeepsLive σ σ' ∧
-          NewLiveIn σ σ' m'.dmem nbl) ∧
+          NewLiveIn σ σ' m'.dmem nbl ∧
+          (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2,
+            σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
+          (∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live)) ∧
     HoleKept m m'
 
 end

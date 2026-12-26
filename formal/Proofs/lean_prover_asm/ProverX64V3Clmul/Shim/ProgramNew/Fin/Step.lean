@@ -201,7 +201,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
     bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length) ++ []
   have hrin' : RtIn rt r.σ0 r.m0 nbl st'.data :=
     Err.RtIn.leaf hpre hS hA rfl hrin hm (by decide) wrFin
-  obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, -, -, -, hhk⟩ := hrin'
+  obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, hnf, -, htf, hhk⟩ := hrin'
   -- the leaf writes neither `cbl` nor `nbl`
   have hR : ∀ a, InLim (fin.envAt r.k g st.data) limF a →
       scratch r.m0 S a ∨ InRange (reg r.m0 .rdi) 216 a :=
@@ -251,7 +251,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
   rw [hok]
   refine ⟨⟨⟨hsv', hrt.1, hrt.2.1.1, hso'.mono fun a h => ?_,
       fun p hp => (hrt.2.2 p hp).elim .inl fun h => .inr (.inl h), hrt.2.1.2⟩, hrt.2.2⟩,
-    ?_, bs, nbl, hbl, hbs, htake, ?_, ?_, how, hkl, hnl⟩
+    ?_, bs, nbl, hbl, hbs, htake, ?_, ?_, how, hkl, hnl, hnf, htf⟩
   · -- memory changed on the stack, in the slot and in `TABLES`
     rcases h with h | h | h | h
     · rcases Err.inLim_base hpre hS hA rfl rfl (by decide) h with h | h | h

@@ -67,7 +67,7 @@ theorem start_spec [Host] {rt : Runtime} {S : Nat} {H : Hasher} {SM : BitVec 64 
     (C : StartCallees rt S H SM tb) (hS : 88 ≤ S)
     (hw : ∀ c : SC, c.k = k → c.rt = rt → c.S = S → c.H = H → c.SM = SM → SHyp c →
       KeysEntry c tb ∧ TailEntry c) :
-    StartSpecStop shimRepr rt (S + fsz) SM :=
+    StartSpecK shimRepr rt (S + fsz) SM :=
   start_spec_of hp hl fun c hk hrt hS' hH hSM h hp' hl' ↦ by
     obtain ⟨hke, hD, hB0, hC, hF, hVt, hTS⟩ := hw c hk hrt hS' hH hSM h
     rw [← hrt, ← hS', ← hH, ← hSM] at C

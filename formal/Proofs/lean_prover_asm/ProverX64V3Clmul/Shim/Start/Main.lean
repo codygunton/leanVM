@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # `start`'s contract from its phases' walks
 
-`start_spec_of`: `start` meets `StartSpecStop` (`Shim/Contracts.lean`) with `S + fsz` bytes of
+`start_spec_of`: `start` meets `StartSpecK` (`Shim/Start/Inv.lean`) with `S + fsz` bytes of
 stack, given for every call (`SC`) whose entry meets `SHyp` the walks of its phases, each from its
 boundary cut to the run's end (`Final`) or to the boundary cuts it reaches:
 
@@ -53,15 +53,14 @@ theorem start_spec_of {rt : Runtime} {S : Nat} {H : Hasher} {SM : BitVec 64 → 
       Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code c.k →
       Kraken.label! startLabel = Host.addrOf c.k →
       EntryWalk c ∧ FGWalk c ∧ TailWalk c ∧ ErrWalk c) :
-    StartSpecStop shimRepr rt (S + fsz) SM := by
+    StartSpecK shimRepr rt (S + fsz) SM := by
   intro σ x R buf cap m hpre
   obtain ⟨-, -, -, A, pI, pH, pA, pNB, pNL, pS, pE, pV, henc, hwords, h1, h2, h3, h4, h5, h6, h7,
     h8⟩ := hpre.2.2.1
   let c : SC := ⟨k, m, rt, S, σ, x, R, buf, cap, H, SM, A, pI, pH, pA, pNB, pNL, pS, pE, pV⟩
   obtain ⟨hE, hFG, hT, hN, hO, hM, hW⟩ :=
     hw c rfl rfl rfl rfl rfl ⟨hpre, henc, hwords, h1, h2, h3, h4, h5, h6, h7, h8⟩ hp hl
-  exact (hE (fun g s h ↦ hFG (Final c) (hT hN) hM hW g s h) hM hO hN).mono fun _ hf ↦
-    hf.imp (fun hr ↦ ⟨hr.1, hr.2.1, hr.2.2.1⟩) id
+  exact hE (fun g s h ↦ hFG (Final c) (hT hN) hM hW g s h) hM hO hN
 
 end
 
