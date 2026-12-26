@@ -72,7 +72,7 @@ theorem ConstsOffTable.not_in {σ : RtState} {m : MachineData} {S : Nat} (hc : H
   obtain ⟨hl, -, hfa⟩ := hc
   rcases hq with ⟨l, hlm, hin⟩ | hin
   · exact not_in_of_apart (hct.1 l hlm).symm hnw (hl l hlm).2.2.1 hin
-  · exact not_in_of_apart hct.2.1.symm hnw hfa.1 hin
+  · exact not_in_of_apart hct.frob.symm hnw hfa.1 hin
 
 /-- The constants with the runtime in `σ'`, none of their bytes its. -/
 theorem HintsConsts.own {σ σ' : RtState} {m : MachineData} {S : Nat} (h : HintsConsts σ m S)

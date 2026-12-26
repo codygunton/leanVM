@@ -341,7 +341,7 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ0 σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
         OffTable tb' ((reg m .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 m' r.1)
-    hpc1 (fun m hP ↦ hlm σ0 h t tb m hP) hpre
+    hpc1 (hlm σ0 h t tb).orStop hpre
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h' ↦ .done _ (.inr h')
   obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hoff2, hopt⟩ := hQ
   rw [e_rdi1] at hrp hnown2 hgpow2 hoff2

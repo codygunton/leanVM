@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Hints.LogMiss.Probe
 
 - `GPowAt.of_index`: a `GPow` with its `index` replaced, from the new `index` at `+24` and the rest
   of its bytes and blocks unchanged.
-- `callInsert`: `b12` calls `Index::insert(&self.index, g^k, k)` (by `InsertSpec`), `b13` restores
+- `callInsert`: `b12` calls `Index::insert(&self.index, g^k, k)` (by `InsertAllocSpec`), `b13` restores
   EDX, on to `b14`, the table `t` with `g^k` announced.
 - `step14`: EAX `1`, on to `b15`.
 -/
@@ -17,6 +17,7 @@ namespace ProverX64V3Clmul.Hints.LogMissProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.GPowLogMiss ProverX64V3Clmul.Calib ProverX64V3Clmul.Runtime
+open ProverAsm.Statement (AtAllocFailure)
 
 public section
 
@@ -91,9 +92,9 @@ theorem n_ins : c.S + 32 + insertFrame = c.n := by simp only [Call.n, insertFram
 
 /-- **`b12` to `b14`**: `Index::insert(&self.index, y, k)` with `y` missed, `b13` restores EDX: the
 table with `y` announced at `k`. -/
-theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertSpec c.rt (c.S + 32))
+theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertAllocSpec c.rt (c.S + 32))
     {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop}
-    (hstop : ∀ st, AtStop st → R st) {y dx : BitVec 64} {kk : Nat} {st : MachineState}
+    (hstop : ∀ st, AtAllocFailure st → R st) {y dx : BitVec 64} {kk : Nat} {st : MachineState}
     (hst : At k c σ h t tb b12Offset st) (P : PRegs c h t y dx st.data)
     (hy0 : FindProof.kOf y ≠ 0) (hfind : t.index.find (FindProof.kOf y) = none)
     (hdx : dx.setWidth 32 = BitVec.ofNat 32 kk) (hk32 : kk < 2 ^ 32)
@@ -206,7 +207,8 @@ theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Inser
       (Index.find_eq_none_iff cr.inv.index_wf).mp hfind⟩
   have hlab : Kraken.label! insertL = Kraken.label! indexInsertLabel := rfl
   rw [hlab] at hpc1
-  refine Init.eventually_at hpc1 (Eventually.bind (hins σ h.index t.index st1.data hpre)
+  refine Init.eventually_at hpc1 (Eventually.bind (hins σ h.index t.index
+    (Nat.lt_of_le_of_lt cr.inv.index_size (by decide)) st1.data hpre)
     fun st2 h2 ↦ ?_)
   rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hs
   swap

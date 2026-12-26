@@ -19,6 +19,7 @@ namespace ProverX64V3Clmul.Hints.ClosureProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.HintsGPowClosure02
+open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim apart_of_pred run_blk load_word
   align_eval not_inRange_of_apart)
 open ProverX64V3Clmul.Hints (apart_symm apart_of_notIn)
@@ -129,7 +130,7 @@ theorem pow_last (t : GPow) (h1 : 2047 < t.strides.size) (h2 : 63 < t.first.size
 theorem inv_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hcpy : MemcpySpec c.S)
     (hinv : Spec (Kraken.label! invSym) Field.Inv.InvPre Field.Inv.InvPost) {st : MachineState}
     (H : LAt k c 131072 b3Offset st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ AtB6 k c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ AtB6 k c st') st := by
   obtain ⟨hpc, hr, hdf, L, -, -, hsl, σ, h, cr, hg⟩ := H
   obtain ⟨hinvT, hcovT⟩ := tAt_inv 131072 le_rfl
   rw [← babyTable_eq] at cr hg hinvT hcovT

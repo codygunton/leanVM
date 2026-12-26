@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Hints.Closure.Calls
 - `LAt`: a state in the loop after the exponents below `j`: RSP at the locals, `27` at RSP `0`, the
   slot `0`, the local `GPow` holding `tAt j` in the blocks handed out.
 - `blk_step`: a block that writes only the locals below `hi`.
-- `entry_step`: `b0` (the pushes, the slot taken; `unwrap_failed` on `0`), `b1` (`GPow::new`),
+- `entry_step`: `b0` (the pushes, the slot taken, not null), `b1` (`GPow::new`),
   `b2` (the loop's constants): at the loop's head `b11` with `j = 0`, or a stop.
 -/
 
@@ -18,8 +18,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.HintsGPowClosure02
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
-  run_blk wordAt_write load_word callS_then alignAt_eval)
+  run_blk wordAt_write load_word callA_then alignAt_eval)
 open ProverX64V3Clmul.Hints.NewProof (handed_mono)
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -94,10 +95,11 @@ public section
 
 variable [Host] {k : Nat} {c : CCall}
 
-/-- **From the entry to the loop's head `b11`**, `j = 0`, or a stop. -/
-theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPowNewSpec c.rt c.U)
+/-- **From the entry to the loop's head `b11`**, `j = 0`, or an allocation failure. -/
+theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c)
+    (hlink : 0 < c.tab.toNat) (hnew : GPowNewAllocSpec c.rt c.U)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ LAt k c 0 b11Offset st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ LAt k c 0 b11Offset st') st := by
   obtain ⟨st0, pc0⟩ := st
   simp only at hpc hst
   subst hst hpc
@@ -208,20 +210,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
     rwa [LogMissProof.add_zero'] at this
   have hrg1 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg st1.data r = reg c.m0 r :=
     fun r hr ↦ hm1.regs _ _ (hkr1 r hr)
-  by_cases ht0 : c.tab = 0
-  · -- `unwrap_failed`.
-    have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 2 0 8) (.load 2 0 8)) (.lit 0)).eval env0 =
-        true := by
-      simp only [SBool.eval, Sym.eval, hl2, ht0, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
-        BitVec.and_self]
-      rfl
-    simp only [hc, ↓reduceIte] at hpc1
-    rw [hp.label label_29_at, label_29_eq] at hpc1
-    let ret25 := (Host.addrOf (k + b25Offset + b25.length)).toBitVec
-    refine run_blk hdk (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) q25.run (frEnv_wf C cr1 ret25)
-      (fun _ _ ↦ rfl) hpc1 (frEnv_match ersp1 ret25) fun st2 _ hpc2 _ ↦ .done _ (.inl ?_)
-    rw [q25_exit] at hpc2
-    exact ⟨unwrapSym, unwrap_stop, hpc2.1⟩
+  have ht0 : c.tab ≠ 0 := fun h ↦ by rw [h] at hlink; exact absurd hlink (by decide)
   have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 2 0 8) (.load 2 0 8)) (.lit 0)).eval env0 =
       false := by
     simp only [SBool.eval, Sym.eval, hl2, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
@@ -256,7 +245,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
         (List.nil_sublist _),
       cr2.constsOff C (o := 32) (n := gpowBytes) (by decide) (by decide) (L := [])
         fun _ h ↦ absurd h List.not_mem_nil⟩
-  refine callS_then hpc2 (hnew c.σ0) hpre (fun st3 hpc3 hrsp3 hpost ↦ ?_)
+  refine callA_then hpc2 (hnew c.σ0) ⟨hpre, by rw [ersi2]; decide⟩ (fun st3 hpc3 hrsp3 hpost ↦ ?_)
     fun st' hs ↦ .done _ (.inl hs)
   unfold GPowNewPost at hpost
   rw [e, erdi2, ersi2] at hpost

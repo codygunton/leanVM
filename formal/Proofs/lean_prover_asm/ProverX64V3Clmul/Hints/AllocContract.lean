@@ -19,8 +19,7 @@ open ProverX64V3Clmul.Shim (SpecOrAlloc)
 @[expose] public section
 
 /-- **`RawVec<F64>::grow_one` below `2 ^ 58` elements stops only on an allocation failure**: the doubled block
-passes `Layout::array`'s test. Producer: `GrowOneSpecForAlloc growOneLabel 8 8` (`Statement/RawVecAlloc.lean`,
-held). -/
+passes `Layout::array`'s test. Producer: `GrowOneAlloc.f64_alloc`. -/
 def F64GrowAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h, SpecOrAlloc (Kraken.label! growOneLabel)
     (fun m ↦ GrowOnePreFor 8 rt S σ h m ∧ h.cap.toNat < 2 ^ 58) (GrowOnePostFor 8 8 rt S σ h)

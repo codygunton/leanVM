@@ -347,8 +347,6 @@ theorem b27_next : b27Offset + b27.length = b28Offset := by decide +kernel
 
 theorem panic_stop : panicSym ∈ ProverAsm.Runtime.stopEntries := by
   simp [ProverAsm.Runtime.stopEntries, panicSym]
-theorem unwrap_stop : unwrapSym ∈ ProverAsm.Runtime.stopEntries := by
-  simp [ProverAsm.Runtime.stopEntries, unwrapSym]
 
 end
 

@@ -46,8 +46,10 @@ have capacity and length the slot count (`vec![x; n]`).
 
 ## The contracts
 
-Each is a `SpecOrStop`: a panic (`capacity_overflow`, `handle_error` on a failed allocation, a
-bounds check, `extend`'s assertion past `MAX_INDEX`) ends the run at a stop entry. A table is the
+Each ends its run in the return or at a stop entry. `bounded_dlog`, `find`, `log_miss`, `TABLE`'s initializer and
+its closure stop only on an allocation failure (`SpecOrAlloc`), and so do `Index::insert`, `GPow::new` and
+`GPow::extend` in the bounds of their `*AllocSpec`; past them `capacity_overflow` and `extend`'s assertion are stops
+too (`SpecOrStop`). A table is the
 model's value `t` at its address with ghost block addresses (`IndexAt`, `GPowAt`), its blocks live
 and apart from the structure (`HeapOk`). The postcondition gives the model's result, the new
 blocks (`LiveSwap`, `Moved`), and an `RtPost` whose given memory is the structure and its old
@@ -264,10 +266,13 @@ def VtableOffStack [Kraken.Labels] (σ : RtState) (m : MachineData) (n : Nat) : 
 /-- The read-only constants of `HintsConsts` (each lookup's 16 bytes, `FROBENIUS`' 6144) are apart
 from `TABLE`, which the closure writes, and so is the vtable's `call_mut` word, which `Once::call` loads
 after it sets `TABLE`'s `Once` word. -/
-def ConstsOffTable [Kraken.Labels] : Prop :=
-  (∀ l ∈ lookupLabels, Apart (addrOf l) 16 (addrOf tableLabel) tableBytes) ∧
-    Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes ∧
-    Apart (addrOf vtableLabel + 32#64) 8 (addrOf tableLabel) tableBytes
+structure ConstsOffTable [Kraken.Labels] : Prop where
+  lookups : ∀ l ∈ lookupLabels, Apart (addrOf l) 16 (addrOf tableLabel) tableBytes
+  frob : Apart (addrOf Field.Inv.frobLabel) 6144 (addrOf tableLabel) tableBytes
+  vtable : Apart (addrOf vtableLabel + 32#64) 8 (addrOf tableLabel) tableBytes
+  /-- `TABLE` is off the address `0`: its closure takes a null pointer to it for `None` (`unwrap`). Producer: the end
+  premise `LinkedPlaces` for the statics (`proverData`). -/
+  linked : 0 < (addrOf tableLabel).toNat
 
 /-- The regions `rs` are apart from `TABLE` and from the blocks of the table `tb` built, which a
 call of `bounded_dlog` may write. -/
@@ -376,10 +381,9 @@ def GPowNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : 
 def GPowNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! gpowNewLabel) (GPowNewPre rt S σ) (GPowNewPost rt S σ)
 
-/-- `GPow::new(out, upto)` within the first stride (`upto < 64`, `segments::run`'s `GPow::new(0)`) calls no
-`extend` and stops only on an allocation failure. -/
+/-- `GPow::new(out, upto)` with `upto < MAX_INDEX` stops only on an allocation failure. -/
 def GPowNewAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrAlloc (Kraken.label! gpowNewLabel) (fun m ↦ GPowNewPre rt S σ m ∧ (reg m .rsi).toNat < 64)
+  ∀ σ, SpecOrAlloc (Kraken.label! gpowNewLabel) (fun m ↦ GPowNewPre rt S σ m ∧ (reg m .rsi).toNat < maxIndex)
     (GPowNewPost rt S σ)
 
 /-- A sound `GPow` `t` at RDI in the blocks `h`, with a call's stack. -/
@@ -420,7 +424,7 @@ memory changes only on the stack and in the table, which it may build: the `GPow
 keep their bytes (`&self`). The `GPow` and its blocks stay apart from the table and its blocks,
 the new ones included (`OffTable`). -/
 def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
+  ∀ σ h t tb, SpecOrAlloc (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + findFrame) ∧ VtableAt m.dmem ∧
       VtableOffStack σ m (S + findFrame) ∧ ConstsOffTable ∧
@@ -436,7 +440,7 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 logarithm in EAX:EDX and its table at `self`. The `GPow` and its blocks, the new ones included,
 are apart from the table and its blocks, the new ones included (`OffTable`). -/
 def LogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h t tb, SpecOrStop (Kraken.label! gpowLogMissLabel)
+  ∀ σ h t tb, SpecOrAlloc (Kraken.label! gpowLogMissLabel)
     (fun m ↦ GPowPre rt (S + logMissFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
       DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + logMissFrame) ∧ VtableAt m.dmem ∧
       VtableOffStack σ m (S + logMissFrame) ∧ ConstsOffTable ∧
@@ -474,7 +478,7 @@ def DlogPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Optio
     (∀ k, r = some k → WordAt m'.dmem (out + 16#64) 16 k) ∧ HoleKept m m'
 
 def DlogSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ tb, SpecOrStop (Kraken.label! boundedDlogLabel) (DlogPre rt S σ tb) (DlogPost rt S σ tb)
+  ∀ σ tb, SpecOrAlloc (Kraken.label! boundedDlogLabel) (DlogPre rt S σ tb) (DlogPost rt S σ tb)
 
 /-- `call_once_force::{closure#0}(data, state)` (RDI, RSI), as `Once::call` calls it: `data`
 points to the word `slot` (`OnceLock::initialize`'s `Option<F>`, in its frame), which holds the
@@ -505,15 +509,16 @@ def TableClosurePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sl
     LiveSwap σ σ' [] (h.blocks babyTable) ∧
     HandedAll (S + closureFrame) σ σ' m m' (h.blocks babyTable) ∧ HoleKept m m'
 
-/-- **The closure's contract** (`tableClosureLabel`), what `OnceCallSpec` takes of it. -/
+/-- **The closure's contract** (`tableClosureLabel`), what `OnceCallSpec` takes of it, `TABLE` off the address `0`
+(`ConstsOffTable.linked`): it stops only on an allocation failure. -/
 def TableClosureSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ slot, SpecOrStop (Kraken.label! tableClosureLabel) (TableClosurePre rt S σ slot)
-    (TableClosurePost rt S σ slot)
+  0 < (addrOf tableLabel).toNat → ∀ σ slot, SpecOrAlloc (Kraken.label! tableClosureLabel)
+    (TableClosurePre rt S σ slot) (TableClosurePost rt S σ slot)
 
 /-- `OnceLock::initialize` (no argument): `TABLE` built, by `Once::call` and the closure, if it was
 not. -/
 def TableInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ tb, SpecOrStop (Kraken.label! tableInitLabel)
+  ∀ σ tb, SpecOrAlloc (Kraken.label! tableInitLabel)
     (fun m ↦ RtPre rt (S + initFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       HintsConsts σ m (S + initFrame) ∧ DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + initFrame) ∧
       VtableAt m.dmem ∧ VtableOffStack σ m (S + initFrame) ∧ ConstsOffTable)

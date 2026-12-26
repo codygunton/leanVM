@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.Holed
+public import ProverAsm.Runtime.X64.GrowOneAlloc
 public import ProverAsm.Runtime.Mono
 public import ProverX64V3Clmul.Field.Inv
 public import ProverX64V3Clmul.Hints.Closure
@@ -24,7 +25,7 @@ From them and `HintsPlaced`, each function at every budget `S` that is large eno
 | Function | `S` |
 |---|---|
 | `Index::insert` | `S0` |
-| `GPow::extend` (and `extend_stop`, its assertion) | `S0 + 128` |
+| `GPow::extend` | `S0 + 128` |
 | `GPow::new` | `S0 + 240` |
 | `bounded_dlog` | `S0 + 3088` |
 | `GPow::find` | `S0 + 3136` |
@@ -62,7 +63,7 @@ theorem HeapCalls.holed (h : HeapCalls rt S0) {H : BitVec 64 → Prop} (hI : ∀
 
 theorem HeapCalls.of_contracts {Sw off : Nat} {tb cell : BitVec 64} (h : RuntimeContracts rt S0 Sw tb cell off) :
     HeapCalls rt S0 := by
-  obtain ⟨⟨hcpy, -, -, -, hmal, hcal, hre, -, hfree, -⟩, -, honce⟩ := h
+  obtain ⟨⟨-, -, hcpy, -, -, -, hmal, hcal, hre, -, hfree, -⟩, -, honce⟩ := h
   exact ⟨hmal, hcal, hre, hfree, hcpy, honce⟩
 
 section
@@ -92,6 +93,17 @@ theorem extend_of_calls (hS : S0 + 128 ≤ S) : ExtendSpec rt S := by
   exact extend_spec h hdk (show 80 ≤ Si by omega) (insert_of_calls hp hc (by omega))
     (ProverAsm.Runtime.X64.FinishGrowPcsSmall.growOne_spec hg hf hc.malloc hc.realloc hS)
 
+/-- **`GPow::extend`** below `MAX_INDEX`, which stops only on an allocation failure. -/
+theorem extend_alloc_of_calls (hS : S0 + 128 ≤ S) : ExtendAllocSpec rt S := by
+  obtain ⟨Si, rfl⟩ : ∃ Si, S = Si + insertFrame := ⟨S - 80, by show S = S - 80 + 80; omega⟩
+  have hS' : S0 + 128 ≤ Si + 80 := hS
+  obtain ⟨_, h⟩ := hp.extend
+  obtain ⟨_, hg⟩ := hp.growOne
+  obtain ⟨_, hf⟩ := hp.finishGrow
+  exact extend_alloc_spec h hdk (show 80 ≤ Si by omega) (insert_alloc_of_calls hp hc (by omega))
+    fun σ v m hm ↦
+      ProverAsm.Runtime.X64.GrowOneAlloc.f64_alloc hg hf hc.malloc hc.realloc hS σ v m hm.1
+
 /-- **`GPow::new`**. -/
 theorem gpowNew_of_calls (hS : S0 + 240 ≤ S) : GPowNewSpec rt S := by
   obtain ⟨T, rfl⟩ : ∃ T, S = T + extendFrame := ⟨S - 112, by show S = S - 112 + 112; omega⟩
@@ -103,7 +115,7 @@ theorem gpowNew_of_calls (hS : S0 + 240 ≤ S) : GPowNewSpec rt S := by
     (IndexNewProof.index_new_spec hi hdk (hc.malloc.up (by omega)) (hc.calloc.up (by omega)))
     (insert_alloc_of_calls hp hc (by omega)) (extend_of_calls hp hc hdk h32 (by omega)) (hc.memcpy.up hx)
 
-/-- **`GPow::new` within the first stride**, which stops only on an allocation failure. -/
+/-- **`GPow::new`** below `MAX_INDEX`, which stops only on an allocation failure. -/
 theorem gpowNewAlloc_of_calls (hS : S0 + 240 ≤ S) : GPowNewAllocSpec rt S := by
   obtain ⟨T, rfl⟩ : ∃ T, S = T + extendFrame := ⟨S - 112, by show S = S - 112 + 112; omega⟩
   have hS' : S0 + 240 ≤ T + 112 := hS
@@ -112,7 +124,7 @@ theorem gpowNewAlloc_of_calls (hS : S0 + 240 ≤ S) : GPowNewAllocSpec rt S := b
   obtain ⟨_, hi⟩ := hp.indexNew
   exact gpow_new_alloc_spec h hdk (by omega) (hc.malloc.up hx)
     (IndexNewProof.index_new_spec hi hdk (hc.malloc.up (by omega)) (hc.calloc.up (by omega)))
-    (insert_alloc_of_calls hp hc (by omega)) (hc.memcpy.up hx)
+    (insert_alloc_of_calls hp hc (by omega)) (extend_alloc_of_calls hp hc hdk h32 (by omega)) (hc.memcpy.up hx)
 
 /-- **`bounded_dlog`**: `TABLE`'s closure, `Once::call`, `OnceLock::initialize`, each above the next. -/
 theorem dlog_of_calls (hS : S0 + 3088 ≤ S) : DlogSpec rt S := by
@@ -125,7 +137,7 @@ theorem dlog_of_calls (hS : S0 + 3088 ≤ S) : DlogSpec rt S := by
   obtain ⟨_, hv⟩ := hp.inv
   obtain ⟨_, hf⟩ := hp.frobenius
   exact DlogProof.dlog_spec h hdk (Init.table_init_spec hi hdk (hc.once _)
-    (closure_spec hcl hdk (gpowNew_of_calls hp hc hdk h32 (by omega)) (insert_of_calls hp hc (by omega))
+    (closure_spec hcl hdk (gpowNewAlloc_of_calls hp hc hdk h32 (by omega)) (insert_alloc_of_calls hp hc (by omega))
       (hc.memcpy.up (by omega)) (ProverX64V3Clmul.Field.Inv.inv_spec hv hf)))
 
 /-- **`GPow::find`**. -/
@@ -141,30 +153,16 @@ theorem logMiss_of_calls (hS : S0 + 3216 ≤ S) : LogMissSpec rt S := by
   have hS' : S0 + 3216 ≤ T + 112 := hS
   obtain ⟨_, h⟩ := hp.logMiss
   exact LogMissProof.log_miss_spec h hdk (by omega) (find_of_calls hp hc hdk h32 (by omega))
-    (extend_of_calls hp hc hdk h32 (by omega)) (insert_of_calls hp hc (by omega))
+    (extend_alloc_of_calls hp hc hdk h32 (by omega)) (insert_alloc_of_calls hp hc (by omega))
 
 end
 
-/-- **`GPow::extend` with `upto` at or past `MAX_INDEX`**: its assertion stops the run. -/
-theorem extend_stop {k : Nat} (hp : Placed ProverX64V3Clmul.Execute.GPowExtend.code k) (hdk : DfKept)
-    (hS : 160 ≤ S) (σ : RtState) (h : GPowHdr) (t : ProverAsm.Model.Hints.GPow) :
-    SpecOrStop (Kraken.label! gpowExtendLabel) (fun m ↦ GPowPre rt (S + extendFrame) σ h t m ∧
-      ProverAsm.Model.Hints.maxIndex ≤ (reg m .rsi).toNat) (fun _ _ ↦ False) := by
-  obtain ⟨Si, rfl⟩ : ∃ Si, S = Si + insertFrame := ⟨S - 80, by show S = S - 80 + 80; omega⟩
-  have hS' : 160 ≤ Si + 80 := hS
-  intro m ⟨hpre, hmax⟩
-  let c : ExtendProof.Call := ⟨rt, Si + insertFrame, Si, σ, h, t, m, AtStop⟩
-  have C : ExtendProof.Ctx c := ⟨hpre, rfl, by show 80 ≤ Si; omega⟩
-  rw [show gpowExtendLabel = ProverX64V3Clmul.Execute.GPowExtend.entryLabel from rfl,
-    hp.label ProverX64V3Clmul.Execute.GPowExtend.entry_at, ExtendProof.entry_eq]
-  exact (ExtendProof.entry_stop hp hdk C (st := ⟨m, _⟩) rfl rfl hmax).mono fun _ h ↦ .inr h
-
 end
 
+#guard_axioms extend_alloc_of_calls
 #guard_axioms gpowNew_of_calls
 #guard_axioms gpowNewAlloc_of_calls
 #guard_axioms dlog_of_calls
 #guard_axioms logMiss_of_calls
-#guard_axioms extend_stop
 
 end ProverX64V3Clmul.Hints
