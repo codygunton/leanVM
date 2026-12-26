@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Sort.Tail
 public import ProverAsm.Contract.Sort.Unstable
 public import ProverAsm.Model.Sort.Quick
 public import ProverAsm.Commit.X64.Finish.Kit
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # The unstable quicksorts: what their cuts' facts share
@@ -140,7 +141,7 @@ def RegOk [Kraken.Labels] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List �
 /-- A cut of the function. -/
 abbrev AtQ [Host] {α : Type} (sz F k S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 F (Out sz F S σ xs m0) (H sz xs m0) c P g st
+  At2 k m0 F (Out sz F S σ xs m0) (H sz xs m0) c P g st (rtRel σ.own)
 
 /-- Where the function's run ends: its return with `SortPost`, or a stop entry. -/
 abbrev DoneP [Host] {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Le : α → α → Prop)
