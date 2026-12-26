@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head8Mem
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Tail
+import ProverAsm.Heavy
 
 /-!
 # `fold_group::<8>` meets its contract (x86-64)
