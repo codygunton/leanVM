@@ -5,9 +5,12 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 
 /-!
-# The links' `reserve_rehash`, x86v3clmul: the call and its entry facts
+# hashbrown's `reserve_rehash` copies, x86v3clmul: the call and its entry facts
 
-A call of the links' `reserve_rehash` (`Ctx`): the runtime, the callees' stack `S`, the runtime's
+`Copy.Ok`: what the proof asks of a copy: its entries are `esz` bytes, the code's hash of the
+key among the first `ksz` is the entry's, and its code's multiples of `esz` are that.
+
+A call of the copy (`Ctx`): the runtime, the callees' stack `S`, the runtime's
 state, the old table (its `ctrl` and values) and the map it holds, the entry state. The function's
 stack is `S + 112` (`Ctx.n`).
 
@@ -28,55 +31,86 @@ open ProverAsm.Runtime.HashTable ProverAsm.Statement.TranscriptTier
 
 @[expose] public section
 
-/-- The links' table: `u32` keys, the 28 bytes after the key the value. -/
-abbrev Tab := RawTable UInt32 (Vector UInt8 28)
+/-- The scan's bucket, `R8 + tzcnt EBP`. -/
+abbrev scanB (r8 bp : BitVec 64) : BitVec 64 := r8 + (((bp.setWidth 32).ctz).setWidth 64)
 
-/-- A call of the links' `reserve_rehash`. -/
-structure Ctx where
+/-- **What the proof asks of a copy.** -/
+structure Copy.Ok (C : Copy) : Prop where
+  len : ∀ k x, (C.enc k x).length = C.esz
+  hash_lt : ∀ k, C.hash k < 2 ^ 64
+  hashE : ∀ [Kraken.Labels] (env : Env) (k : C.K) (x : C.V), BytesAt env.mem0 (env.base 5) (C.enc k x) →
+    (C.hashS.eval env).toNat = C.hash k
+  k2 : C.ksz ≤ 16
+  e16 : C.esz % 16 = 0
+  e1 : 16 ≤ C.esz
+  e2 : C.esz ≤ 64
+  mul : ∀ [Kraken.Labels] (env : Env) (x : Sym),
+    (C.mulS x).eval env = BitVec.ofNat 64 C.esz * x.eval env
+  mulV : ∀ x i, C.mulS x ≠ .var i
+  keyA : ∀ [Kraken.Labels] (env : Env) (x y : Sym),
+    (C.keyA x y).eval env = env.vars 21 - BitVec.ofNat 64 C.esz * scanB (x.eval env) (y.eval env)
+  offS : ∀ [Kraken.Labels] (env : Env),
+    C.offS.eval env = BitVec.ofNat 64 (C.esz * ((env.vars 22).toNat + 1))
+  endS : ∀ [Kraken.Labels] (env : Env) (x : Sym),
+    (C.endS x).eval env = env.vars 21 - BitVec.ofNat 64 C.esz * x.eval env
+  pool : C.labsI.lookup C.pool = some 4
+
+/-- The copy's tables. -/
+abbrev Tab (C : Copy) := RawTable C.K C.V
+
+/-- A call of the copy. -/
+structure Ctx (C : Copy) where
   rt : Runtime
   S : Nat
   σ : RtState
   ctrl : BitVec 64
-  t : Tab
-  mp : UInt32 → Option (Vector UInt8 28)
+  t : Tab C
+  mp : C.K → Option C.V
   m0 : MachineData
+  /-- Where a run may stop. -/
+  Stp : MachineState → Prop
 
 namespace Ctx
 
+variable {C : Copy}
+
 /-- The call's stack: the callees' and the function's own. -/
-abbrev n (c : Ctx) : Nat := c.S + frameSize
+abbrev n (c : Ctx C) : Nat := c.S + frameSize
 
 /-- The header's address. -/
-abbrev hdr (c : Ctx) : BitVec 64 := reg c.m0 .rdi
+abbrev hdr (c : Ctx C) : BitVec 64 := reg c.m0 .rdi
 
 /-- The frame's base, `frameSize` below the entry's RSP. -/
-abbrev base (c : Ctx) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 frameSize
+abbrev base (c : Ctx C) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 frameSize
 
 /-- The old table's block (none for the empty table). -/
-abbrev blk (c : Ctx) : List Region := block 32 c.ctrl c.t.mask
+abbrev blk (c : Ctx C) : List Region := block C.esz c.ctrl c.t.mask
 
 /-- The callees' stack below the frame. -/
-abbrev low (c : Ctx) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 c.n
+abbrev low (c : Ctx C) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 c.n
 
 end Ctx
 
+variable {C : Copy}
+
 /-- The pool's address. -/
-abbrev poolAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! linksPoolLabel).toBitVec
+abbrev poolAddr (C : Copy) [Kraken.Labels] : BitVec 64 := (Kraken.label! C.pool).toBitVec
 
 /-- The function's outer memory: the runtime's, the callees' stack below the frame, the old block. -/
-def Out (c : Ctx) (a : BitVec 64) : Prop :=
+def Out (c : Ctx C) (a : BitVec 64) : Prop :=
   c.σ.own a ∨ InRange c.low c.S a ∨ InRegions c.blk a
 
 /-- The bytes an allocator may hand out: the runtime's, or not data memory at the entry. -/
-def Heapish (c : Ctx) (a : BitVec 64) : Prop := c.σ.own a ∨ Unm c.m0 a
+def Heapish (c : Ctx C) (a : BitVec 64) : Prop := c.σ.own a ∨ Unm c.m0 a
 
 /-- A region the function may touch, as it was at the entry: not wrapping, data memory, none of
 its bytes outer memory. -/
-def Clean (c : Ctx) (b : BitVec 64) (n : Nat) : Prop :=
+def Clean (c : Ctx C) (b : BitVec 64) (n : Nat) : Prop :=
   NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i)
 
 /-- **The entry's facts**, `TablePre` by name. -/
-structure Entry [Kraken.Labels] (c : Ctx) : Prop where
+structure Entry [Kraken.Labels] (c : Ctx C) : Prop where
+  ok : C.Ok
   df : c.m0.df = false
   stack : StackOk c.m0 c.n
   inv : c.rt.Inv c.σ c.m0.dmem
@@ -84,20 +118,20 @@ structure Entry [Kraken.Labels] (c : Ctx) : Prop where
   scr : ∀ p, scratchRet c.m0 c.n p → ¬c.σ.own p
   got : GotSlots c.σ c.m0.dmem
   gotOff : GotOffStack c.m0 c.n
-  tab : RawTableAt 32 enc32 c.m0.dmem c.hdr c.ctrl c.t
-  rep : c.t.Rep foldHash32 c.mp
+  tab : RawTableAt C.esz C.enc c.m0.dmem c.hdr c.ctrl c.t
+  rep : c.t.Rep C.hash c.mp
   live : BlocksLive c.σ c.m0.dmem c.blk
-  pools : PoolsAt c.m0.dmem linksPools
-  disj : Disjoint ((c.hdr, 32) :: stackRegion c.m0 c.n :: regions 32 c.ctrl c.t.mask ++
-    poolRegions linksPools)
-  own : NotOwned c.σ ((c.hdr, 32) :: poolRegions linksPools)
+  pools : PoolsAt c.m0.dmem C.pools
+  disj : Disjoint ((c.hdr, 32) :: stackRegion c.m0 c.n :: regions C.esz c.ctrl c.t.mask ++
+    poolRegions C.pools)
+  own : NotOwned c.σ ((c.hdr, 32) :: poolRegions C.pools)
   hdrGot : GotApart c.hdr 32
 
-theorem Entry.of [Kraken.Labels] {c : Ctx}
-    (h : TablePre 32 (bytesE enc32) foldHash32 linksPools (fun _ ↦ True) c.rt c.n c.σ c.ctrl c.t c.mp c.m0) :
+theorem Entry.of [Kraken.Labels] {c : Ctx C} (ok : C.Ok)
+    (h : TablePre C.esz (bytesE C.enc) C.hash C.pools (fun _ ↦ True) c.rt c.n c.σ c.ctrl c.t c.mp c.m0) :
     Entry c :=
   let ⟨hdf, ⟨hs, hi, hl, hscr, hgot, hgo⟩, htab, hrep, hlive, hpool, hdisj, hown, hhg, _⟩ := h
-  ⟨hdf, hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg⟩
+  ⟨ok, hdf, hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg⟩
 
 end
 

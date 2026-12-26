@@ -154,10 +154,10 @@ theorem rt9 (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     intro l hl i hi h
     rcases inLim_append.mp h with h | h
     · exact inLim_not_got hpf hS he' hL l hl i hi (inLim_frame hreg (by decide) hL h)
-    · exact hrt.1.2.2.1.2.1 _ hlive l hl i hi (h9 _ h)
+    · exact hrt.1.2.2.1.1.2.1 _ hlive l hl i hi (h9 _ h)
   exact ⟨⟨rt.inv_frame σ1 _ _ hrt.1.1 fun a ha ↦ hso a fun hw ↦ hW a hw ha,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.1.2.1 (hm.kept_ro hA.wf),
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.1.2.2.1 hso hgot, hrt.1.2.2.2⟩,
+    ProverAsm.Runtime.RtTail.frame hrt.1.2.2.1 hso hgot, hrt.1.2.2.2⟩,
     Callees.hole_match hrt.2 hA.wf rfl hm⟩
 
 /-! ## `AllocArm`'s hint -/

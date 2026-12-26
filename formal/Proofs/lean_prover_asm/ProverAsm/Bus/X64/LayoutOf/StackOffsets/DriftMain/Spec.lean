@@ -139,7 +139,7 @@ theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes
   have hV : ∀ a, InV m0 a ↔ InRange (reg m0 .rdi) (8 * xs.length) a := fun a => by
     unfold InV; rw [hn]
   refine ⟨e1, e2, σ, keySort sizes xs, ⟨e3, hrt'.1, hrt'.2.1.1, e4.mono fun a h => ?_,
-    fun a h => (hrt'.2.2 a h).imp_right .inl, hrt'.2.1.2⟩,
+    fun a h => (hrt'.2.2 a h).imp_right .inl, hrt'.last⟩,
     fun a h => v_not_own hpre hrt' ((hV a).mpr h), by rw [hl],
     hv', keySort_perm sizes xs, keySort_sorted sizes xs,
     hk_leaf hhk hm hA.wf rfl, (Coarsen.df_leaf hm).trans hdf⟩

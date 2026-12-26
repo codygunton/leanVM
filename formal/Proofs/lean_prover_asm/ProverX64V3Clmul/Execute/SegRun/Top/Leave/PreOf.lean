@@ -26,14 +26,15 @@ open ProverAsm.Commit.X64 (InRange.exists)
 
 /-- **The objects and the model's facts at a loop's state** `w` with the steps `es`, the runtime at
 `σ`, memory `d`, `TABLE` at `tb`: the objects' `ObjsAt` in `bl`; the model's `GoOk`; the plan's program
-pointer in the `Mem`; the bytecode counts' length; the links' static empty group, apart from the call's
-stack, every live block, the objects and `TABLE`. -/
+pointer in the `Mem`; as many bytecode counts as the program's ops; `fp` below `MAX_CELLS`; the links' static
+empty group, apart from the call's stack, every live block, the objects and `TABLE`. -/
 structure Going [Host] (c : Ctx) (w : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (bl : List Region) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
   objs : WalkMem.ObjsAt c.K d c.ma c.ra c.la w es bl
   go : GoOk c w es
   prog : ∃ ph, c.K.Shared d c.pl c.plan c.prog ph ∧ WordAt d (c.ma + 728#64) 8 ph.program.toNat
-  len : ∃ n, WordAt d (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n
+  len : WordAt d (c.ra + 40#64) 8 c.plan.prog.size
+  fp : w.2.1.fp < ProverAsm.Model.Execute.maxCells
   group : EmptyGroupOk σ d c.ma
     (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
       objRegions c)
@@ -168,6 +169,7 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
       hk _ (hpre.objsMapped.2.1 i hi), fun i hi ↦ hk _ (hpre.objsMapped.2.2 i hi)⟩
     countsLen := g.len
     streamsLen := g.go.streams
+    fpLt := g.fp
     pos := fun b hb ↦ (h.apart.2.2 b (hlv b hb)).2.2.2.2.1
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, area
           (iCo (List.mem_append_left _ (List.mem_map_of_mem hl))) (hpre.consts.1.1 l hl).2.2⟩,

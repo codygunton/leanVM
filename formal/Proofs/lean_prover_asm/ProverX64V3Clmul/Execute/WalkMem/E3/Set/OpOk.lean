@@ -102,7 +102,7 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
     subst hpc
     rw [hx] at hc
     exact (set_conflict hpl hcf hbaby hS hlt ⟨_, runOp_set_error hfa
-      (put_of_store_error (store_conflict s.mem _ kv hc))⟩).mono fun st h ↦
+      (put_of_store_error (store_conflict s.mem _ kv hc)), rfl⟩).mono fun st h ↦
         h.elim OpErr.post stop_post
   -- The store: `put` is the stored `Mem`, spread if the cell was linked.
   have hput := put_of_store (store_ok s.mem _ kv (by rw [← hx]; exact hnc))
@@ -112,7 +112,7 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
   subst hpc
   refine set_post hpl hsp hbaby hS (by simpa using hlt) hcl h12 h13 (fun st h ↦ h.post)
     (fun st h ↦ stop_post h)
-    (fun hb ⟨e, he⟩ ↦ ⟨e, runOp_set_error hfa (by rw [hput, hb]; exact he)⟩)
+    (fun hb ⟨e, he⟩ ↦ ⟨e, runOp_set_error hfa (by rw [hput, hb]; exact he), spread_tag he⟩)
     fun st2 s2 hpc2 hB hx2 ↦ ?_
   -- `put`'s `Mem`, the bump's room.
   have hput2 : s.mem.put (s.r.fp + o) kv = .ok s2.mem := hput.trans hx2

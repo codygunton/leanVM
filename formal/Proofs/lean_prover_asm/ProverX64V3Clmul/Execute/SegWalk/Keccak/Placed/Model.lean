@@ -18,7 +18,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Model
 namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Machine MachineM cellAt maxCells keccakWriteS placeValue Fault)
+open ProverAsm.Model.Execute (Machine MachineM cellAt maxCells keccakWriteS keccakWriteE
+  placeFillsOf placeValue Fault)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -112,6 +113,22 @@ theorem placed_run {base : Nat} (hb : base < maxCells) {flags : KeccakFlags} (ou
   · simp only [ProverAsm.Model.Execute.Except.ok_bind', written_some h, gets_mapM]
     exact forM_ok _ _ putStep (fun _ _ ↦ rfl) _
   · rfl
+
+/-- **The placed write with the fills its row holds** (`place_value`'s, from the prior words). -/
+theorem placedE_run {base : Nat} (hb : base < maxCells) {flags : KeccakFlags}
+    (output : KeccakState) {c : Fin 8} (h : flags.place = some c)
+    (hle : base + placedCells c ≤ maxCells) (s : SegMem GPow) :
+    keccakWriteE base flags output s =
+      .ok (placeFillsOf (priorOf (getRun ((List.range (placedCells c)).map (base + ·)) s).1)
+          (2 * c.val),
+        putRun (((List.range (placedCells c)).map (base + ·)).zip
+          (placeValue (priorOf (getRun ((List.range (placedCells c)).map (base + ·)) s).1) output c))
+          (getRun ((List.range (placedCells c)).map (base + ·)) s).2) := by
+  simp only [keccakWriteE, h]
+  rw [← written_some h] at hle ⊢
+  simp only [MachineM.bind_apply, MachineM.monadLift_apply, cells_mapM hb.le, hle, ↓reduceIte,
+    ProverAsm.Model.Execute.Except.ok_bind', gets_mapM]
+  exact congrArg (fun r ↦ Except.bind r _) (forM_ok _ _ putStep (fun _ _ ↦ rfl) _)
 
 /-- `getRun`'s words: one per cell. -/
 theorem getRun_length (outs : List Nat) (s : SegMem GPow) :

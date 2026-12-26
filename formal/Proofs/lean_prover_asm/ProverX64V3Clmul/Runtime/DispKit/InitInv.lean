@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.DispKit.InitCall
 public import ProverX64V3Clmul.Runtime.DispKit.InitEntry
+public import ProverAsm.Contract.Runtime.PoolSetup
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -17,7 +18,9 @@ thread's statics and its own scratch `line`, the vtable, and `POOL` not initiali
 - `headInv_of_init`: `HeadInv` after the setup, for the context with the pool and the workers' blocks
   the setup made (`initCtx`) and their fresh scratches (`initLines`), in the setup's memory with
   `IN_TASK` clear: every clause from `HeadInvU` and `PoolInitSpec`'s post (`PoolInitPost`);
-- `PoolInitSpecDf`: `PoolInitSpec` with the direction flag clear at the call and at the return.
+- `PoolSetupHead`: what the setup asks at the head beyond `HeadInvU`, facts of the loaded image (a named hypothesis). The
+  setup's precondition, postcondition and writes by name are in `ProverAsm.Contract.Runtime.PoolSetup`;
+- `PoolInitSpecDf`: `PoolInitSpec` with the direction flag clear at the return too.
   `PoolInitSpec` is a trusted contract (a conjunct of `Contracts`) whose post, unlike the C library's
   and `drain`'s, does not state the flag, and no other clause of `Contracts` does for it; `drain`'s
   precondition, after it, asks the flag clear. `PoolInitSpecDf` is a local hypothesis of its users.
@@ -34,29 +37,12 @@ open ProverX64V3Clmul.Runtime (PubPre PubBytes)
 
 /-! ## The setup's contract with the direction flag -/
 
-/-- `PoolInitSpec`'s precondition, `T` threads, the runtime at `σ`. -/
-def PoolInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (m : MachineData) :
-    Prop :=
-  RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
-    Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
-    (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧ GotApart (addrOf poolLabel) 16
-
-/-- `PoolInitSpec`'s postcondition at the runtime `σ'`, the pool `p`, its workers `wp` and their blocks
-of thread-local storage `tbs`. -/
-def PoolInitPost [Kraken.Labels] (rt : Runtime) (S off : Nat) (σ : RtState) (T : Nat)
-    (m m' : MachineData) (σ' : RtState) (p wp : BitVec 64) (tbs : Nat → BitVec 64) : Prop :=
-  RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
-    NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
-    (∀ q, PoolMem p wp T m'.dmem q →
-      (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-    PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m' ∧ HoleKept m m'
-
-/-- **`POOL`'s setup, the direction flag clear before and after**: `PoolInitSpec` with `m.df = false`
-at the call and `m'.df = false` at the return. A local hypothesis (`PoolInitSpec`, trusted, does not
-state the flag); producer: `PoolInitSpecDf.of_dfKept`. -/
-def PoolInitSpecDf [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel) (fun m ↦ PoolInitPre rt S σ T m ∧ m.df = false)
-    (fun m m' ↦ (∃ σ' p wp tbs, PoolInitPost rt S off σ T m m' σ' p wp tbs) ∧ m'.df = false)
+/-- **`POOL`'s setup, the direction flag clear before and after**: `PoolInitSpec`, whose entry has the flag clear, with
+`m'.df = false` at the return. A local hypothesis (`PoolInitSpec`, trusted, does not state the flag at the return);
+producer: `PoolInitSpecDf.of_dfKept`. -/
+def PoolInitSpecDf [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
+    (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false)
 
 /-! ## The head's facts before the setup -/
 
@@ -106,6 +92,34 @@ structure HeadInvU (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64
 
 end
 
+section
+variable [Kraken.Labels]
+
+/-- **What the path through `POOL`'s setup asks at a head `d` beyond `HeadInvU`** (a named hypothesis of its users):
+- `entry`: what the setup asks (`PoolSetupIn`), stated at an earlier state `m0` with the runtime at `σ0` and `S0` bytes of
+  stack, for instance the entry of the function: its stack holds the call's, and since then the threads are the same, the runtime
+  took no byte that was mapped and not its own, and the bytes that the setup reads are the same;
+- `readsOff`, `stdOff`: these bytes, and std's private statics, which the setup writes with two threads or more
+  (`PoolWrites`), apart from what the head's facts read, as `POOL`'s 16 bytes are;
+- `cell0`: `WORKER_ID` in the dispatcher's block of thread-local storage.
+All are facts of the loaded image, of the thread-local storage's layout and of `TOPOLOGY`. -/
+structure PoolSetupHead (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat) (d : MachineData) : Prop where
+  entry : ∃ m0 S0 σ0, PoolSetupIn S0 σ0 c.X.T c.X.off m0 ∧ σ.tls = σ0.tls ∧
+    (∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ σ.own q) ∧
+    (∀ q, K.Stk c q → scratchRet m0 S0 q) ∧ Kept m0.dmem d.dmem ∧
+    (∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) 16 q ∨
+      InRange (addrOf globalPanicCountLabel) 8 q → (m0.dmem.get? q).isSome) ∧
+    ∀ q, SetupReads (σ.tls 0) c.X.T q → d.dmem.get? q = m0.dmem.get? q
+  readsOff : ∀ q, SetupReads (σ.tls 0) c.X.T q → ¬ K.Stk c q ∧ q ≠ c.X.it
+  cell0 : c.X.cell = c.X.tbs 0 + addrOf workerIdDtpoffLabel
+  stdOff : 2 ≤ c.X.T → ∀ q, InStatics (spawnStatics (σ.tls 0)) q → ¬ K.Stk c q ∧ q ≠ c.X.it ∧
+    ¬ InRange c.X.cell 8 q ∧ ¬ InRange (addrOf topologyLabel) topoBytes q ∧
+    ¬ InRange (lineBlock line).1 (lineBlock line).2 q ∧
+    ¬ InRange (scratchCell (c.X.tbs 0) c.X.off) scratchCellBytes q ∧
+    ∀ i < 8, q ≠ addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i
+
+end
+
 /-- **The context after the setup**: the pool at `p`, its workers at `wp`, the workers' blocks of
 thread-local storage `tbs`, the dispatcher's its own. -/
 def initCtx (c : DispCtx) (p wp : BitVec 64) (tbs : Nat → BitVec 64) : DispCtx :=
@@ -123,16 +137,25 @@ end
 public section
 
 /-- **The setup with the direction flag**, from `PoolInitSpec` in a host that keeps the flag. -/
-theorem PoolInitSpecDf.of_dfKept [Host] (hdk : DfKept) {rt : Runtime} {S off : Nat}
-    (h : PoolInitSpec rt S off) : PoolInitSpecDf rt S off := fun σ T m hm ↦
-  (Eventually.dfKept hdk (h σ T m hm.1)).mono fun _ h' ↦
-    h'.1.imp_left fun h1 ↦ ⟨h1.1, h1.2.1, h1.2.2, h'.2.trans hm.2⟩
+theorem PoolInitSpecDf.of_dfKept [Host] (hdk : DfKept) {rt : Runtime} {S off : Nat} {tb : BitVec 64}
+    (h : PoolInitSpec rt S tb off) : PoolInitSpecDf rt S tb off := fun σ T m hm ↦
+  (Eventually.dfKept hdk (poolInitSpec_iff.mp h σ T m hm)).mono fun _ h' ↦
+    h'.1.imp_left fun h1 ↦ ⟨h1.1, h1.2.1, h1.2.2, h'.2.trans hm.df⟩
 
 variable [Kraken.Labels] {K : DispSite} {c : DispCtx} {σ : RtState} {line : BitVec 64 × Nat}
   {d0 m : MachineData}
 
 /-- `IN_TASK` is a shared byte. -/
 theorem sharedU_it : SharedU c line c.X.it := .inr (.inr (.inl (inRange_self _)))
+
+/-- **The bytes the setup writes are apart from what the head's facts read.** -/
+theorem PoolSetupHead.offWrites (hE : PoolSetupHead K c σ line d0) (hU : HeadInvU K c σ line d0) :
+    ∀ q, PoolWrites (σ.tls 0) c.X.T q → ¬ K.Stk c q ∧ q ≠ c.X.it ∧
+    ¬ InRange c.X.cell 8 q ∧ ¬ InRange (addrOf topologyLabel) topoBytes q ∧
+    ¬ InRange (lineBlock line).1 (lineBlock line).2 q ∧
+    ¬ InRange (scratchCell (c.X.tbs 0) c.X.off) scratchCellBytes q ∧
+    ∀ i < 8, q ≠ addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i :=
+  fun q hq ↦ hq.elim (hU.poolOff q) fun h ↦ hE.stdOff h.1 q h.2
 
 namespace HeadInvU
 
@@ -160,51 +183,67 @@ theorem same_shared (hsm : SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q
 /-- **`POOL` not initialized at the setup's call** (`PoolUninit`), as at the head. -/
 theorem uninit_of (hsm : SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it)) :
     PoolUninit m.dmem := by
-  obtain ⟨s, hw, h0⟩ := hU.uninit
-  refine ⟨s, hw.of_agree fun i hi ↦ ?_, h0⟩
+  refine WordAt.of_agree hU.uninit fun i hi ↦ ?_
   have hin : InRange (addrOf poolLabel) 16 (addrOf poolLabel + 8#64 + BitVec.ofNat 64 i) := by
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
     exact inRange_of_lt _ (by omega)
   have ho := hU.poolOff _ hin
   exact hsm _ fun hx ↦ hx.elim ho.1 ho.2.1
 
-/-- **`PoolInitSpec`'s precondition at the setup's call** (RSP region `0`'s `8`, `S + 8 ≤ c.S`). -/
+/-- **`PoolInitSpec`'s precondition at the setup's call** (RSP region `0`'s `8`, `S + 8 ≤ c.S`), from the head's facts
+and what the setup asks beyond them (`PoolSetupHead`). -/
 theorem poolInit_pre (hkm : Kept d0.dmem m.dmem)
     (hsm : SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it))
-    (hr : rspOf m = c.base + 8#64) {S : Nat} (hS : S + 8 ≤ c.S) :
-    PoolInitPre c.rt S σ c.X.T m := by
+    (hr : rspOf m = c.base + 8#64) {S : Nat} (hS : S + 8 ≤ c.S)
+    (hE : PoolSetupHead K c σ line d0) (hdf : m.df = false) :
+    PoolInitPre c.rt S σ c.X.T (c.X.tbs 0) c.X.off m := by
+  have ht : σ.tls 0 = c.X.tbs 0 := (hU.tls 0 (by decide)).2.2.2.2.1
+  have hIn : PoolSetupIn S σ c.X.T c.X.off m := by
+    obtain ⟨m0, S0, σ0, h0, htl, hown, hstk, hk0, hst, hag⟩ := hE.entry
+    exact h0.at_call htl hown hst (fun q hq ↦ hstk q (scratchRet_stk hU.fr hr hS hq)) (fun q hq ↦ hkm q (hk0 q hq))
+      fun q hq ↦ (hsm q fun hx ↦ hx.elim (hE.readsOff q (htl ▸ hq)).1 (hE.readsOff q (htl ▸ hq)).2).trans (hag q (htl ▸ hq))
   have hrt := hU.rtAt hkm hsm
   have hstat : ∀ q, ProverX64V3Clmul.Runtime.Statics q → m.dmem.get? q = d0.dmem.get? q :=
     fun q hq ↦ hU.same_shared hsm (.inr (.inl hq)) fun e ↦ hU.pub.itStatics (e ▸ hq)
   refine ⟨⟨stackOk_of hU.fr hr hS fun q hq ↦ hkm q (hU.stkMapped q hq), hrt.1, hrt.2.1,
       fun q hq ↦ hU.stkOwn q (scratchRet_stk hU.fr hr hS hq), hrt.2.2,
       fun l hl i hi hq ↦ hU.stkGot l hl i hi (scratchRet_stk hU.fr hr hS hq)⟩,
-    ProverX64V3Clmul.Runtime.TopologyAt.of_agree hU.pub.topo fun i hi ↦ hstat _ (.inl (inRange_of_lt _ hi)),
+    ht, hIn.noWorker, fun q hq ↦ hIn.worker q (by rw [ht]; exact hq),
+    ProverX64V3Clmul.Runtime.TopologyAt.of_agree hU.pub.topo fun i hi ↦ hstat _ (.inl (inRange_of_lt _ hi)), hIn.lt,
     hU.uninit_of hsm, WordAt.of_agree hU.noPanic fun i hi ↦ hstat _ (.inr (.inr (inRange_of_lt _ hi))),
-    fun i hi ↦ hkm _ (hU.poolMap i hi), hU.poolNw,
-    fun q hq hs ↦ (hU.poolOff q hq).1 (scratchRet_stk hU.fr hr hS hs), hU.poolGot⟩
+    hIn.sep, hIn.vtable, fun i hi ↦ hkm _ (hU.poolMap i hi), hU.poolNw,
+    fun q hq ↦ ⟨fun hs ↦ (hU.poolOff q hq).1 (scratchRet_stk hU.fr hr hS hs), hIn.own q hq⟩, hU.poolGot,
+    hIn.spawn, hIn.errno, hIn.errnoPool, hdf, ?_⟩
+  have := hU.fr.top; have := hU.fr.f16; have := hU.fr.al
+  rw [hr, toNat_add_ofNat _ _ (by omega)]
+  omega
 
 /-- **The kit's facts at the head after the setup** (`HeadInv`), in the setup's memory with `IN_TASK`
 clear (`d'`): the context the setup made (`initCtx`), the fresh scratches (`initLines`). -/
 theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
     (hsm : SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it))
     {S : Nat} (hscr : ∀ q, scratch m S q → K.Stk c q) {m' d' : MachineData} {σ' : RtState}
-    {p wp : BitVec 64} {tbs : Nat → BitVec 64}
-    (hpost : PoolInitPost c.rt S c.X.off σ c.X.T m m' σ' p wp tbs)
+    {p wp : BitVec 64} (hE : PoolSetupHead K c σ line d0)
+    (hpost : PoolInitPost c.rt S c.X.off σ c.X.T m m' σ' p wp)
     (hit : d'.dmem.get? c.X.it = some 0)
     (hd : ∀ q, q ≠ c.X.it → d'.dmem.get? q = m'.dmem.get? q) :
-    HeadInv K (initCtx c p wp tbs) σ' (initLines line) d' := by
-  obtain ⟨hrtp, hng, hkl, hpa, hfr, hlive, hwk, -⟩ := hpost
+    HeadInv K (initCtx c p wp σ'.tls) σ' (initLines line) d' := by
+  have hol := fun q ↦ hpost.off_live (q := q)
+  obtain ⟨hrtp, ht0, hng, hkl, hpa, hal, hcl, -, hfr0, hlive, hwk, -⟩ := hpost
+  have hfr := fun q hq ↦ hfr0 q (.inl hq)
+  have ht : σ.tls 0 = c.X.tbs 0 := (hU.tls 0 (by decide)).2.2.2.2.1
   have hf := hU.fr
+  have hoff := hE.offWrites hU
   have hrtm := hU.rtAt hkm hsm
-  have hs2 := hrtp.2.2.2.1
+  have hs2 : SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ scratch m S q ∨ PoolWrites (σ.tls 0) c.X.T q ∨
+      (m.dmem.get? q).isNone) := hrtp.2.2.2.1
   -- A byte mapped at the head and none of the runtime's: not fresh, not the runtime's after.
   have off : ∀ q, σ.own q ∨ (m.dmem.get? q).isNone → (d0.dmem.get? q).isSome → σ.own q :=
     fun q h hs ↦ h.elim id fun hn ↦ absurd hn (not_isNone_of_isSome (hkm q hs))
   have ownN : ∀ q, (d0.dmem.get? q).isSome → ¬ σ.own q → ¬ σ'.own q :=
     fun q hs hn h ↦ hn (off q (hng q h) hs)
   have keep : ∀ q, (d0.dmem.get? q).isSome → ¬ σ.own q → ¬ K.Stk c q →
-      ¬ InRange (addrOf poolLabel) 16 q → q ≠ c.X.it → d'.dmem.get? q = d0.dmem.get? q :=
+      ¬ PoolWrites (σ.tls 0) c.X.T q → q ≠ c.X.it → d'.dmem.get? q = d0.dmem.get? q :=
     fun q hs ho hk hp hi ↦ (hd q hi).trans ((hs2 q fun hx ↦ by
       rcases hx with hx | hx | hx | hx
       · exact ho hx
@@ -220,7 +259,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
     fun l hl i hi ↦ ⟨(hrtm.2.2.1 l hl).1.1 i hi, (hrtm.2.2.1 l hl).2.2 i hi⟩
   -- The pool's facts, in the setup's memory and with `IN_TASK` clear.
   have hpp' : PoolPre p wp c.X.T c.X.it c.X.cell σ' m'.dmem :=
-    poolPre_of_init hpa hlive hrtp.2.2.1 (fun q hq ↦ ⟨(hfr q hq).1, (hfr q hq).2.1⟩) fun q hq ↦ by
+    poolPre_of_init hal hcl hpa hlive hrtp.2.2.1 (fun q hq ↦ ⟨(hfr q hq).1, (hfr q hq).2.1⟩) fun q hq ↦ by
       have sh : ∀ {q}, SharedU c line q → (m.dmem.get? q).isSome ∧ ¬ σ.own q :=
         fun h ↦ ⟨hkm _ (hU.mapped _ h), (hU.own _ h).1⟩
       rcases hq with (hq | hq | hq) | hq | rfl | ⟨l, hl, i, hi, rfl⟩
@@ -238,7 +277,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
   have hpf : ∀ q, PoolMem p wp c.X.T d'.dmem q → (d0.dmem.get? q).isSome → σ.own q :=
     fun q hq ↦ off q (hfr q ((hpm q).mp hq)).1
   -- The shared bytes after the setup: the pool's or shared before it.
-  have shared : ∀ q, (initCtx c p wp tbs).X.Shared (initLines line) d'.dmem q →
+  have shared : ∀ q, (initCtx c p wp σ'.tls).X.Shared (initLines line) d'.dmem q →
       PoolMem p wp c.X.T d'.dmem q ∨ SharedU c line q := fun q hq ↦ by
     rcases hq with (⟨-, h⟩ | h | ⟨i, -, h⟩) | h
     · exact .inl h
@@ -253,17 +292,27 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       (d0.dmem.get? q).isSome := fun q hq ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
     exact hscells.2.2.2.2.2.2.2.2.1 j hj
-  have htls' : TlsScratch σ' c.X.T (initCtx c p wp tbs).X.tbs c.X.off (initLines line) m'.dmem := by
+  have htls' : TlsScratch σ' c.X.T (initCtx c p wp σ'.tls).X.tbs c.X.off (initLines line) m'.dmem := by
     have hl0 := (hU.tls 0 (by decide)).2.2.2
-    refine tlsScratch_of_poolInit hrtp hkl hwk (hscells.of_sameOutside hkm hsm fun i hi _ hx ↦ ?_)
-      (hU.tls 0 (by decide)).2.1 (fun q hq ↦ (hl0 q hq).2) fun q hq ↦ ?_
+    have hword : ∀ q, InRange (c.X.tbs 0 + addrOf workerIdDtpoffLabel) 8 q → PubBytes c.X.it c.X.cell q :=
+      fun q hq ↦ .inr (.inr (by rw [hE.cell0]; exact hq))
+    refine tlsScratch_of_poolInit hrtp (fun i _ ↦ ?_) hkl hwk (hscells.of_sameOutside hkm hsm fun i hi _ hx ↦ ?_)
+      (hU.tls 0 (by decide)).2.1 (fun q hq ↦ (hl0.1 q hq).2) (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun q hq ↦ ?_
+    · by_cases h0 : i = 0
+      · subst h0; exact ht0.trans ht
+      · simp only [h0, ↓reduceIte]
     · have := hU.scr _ (inRange_of_lt _ hi)
       exact hx.elim this.1 this.2
     · rcases hq with hq | hq
-      · exact ⟨hkm q (hcm q hq), (hl0 q hq).1, fun h ↦ (hU.scr q hq).1 (hscr q h),
-          fun h ↦ (hU.poolOff q h).2.2.2.2.2.1 hq⟩
+      · exact ⟨hkm q (hcm q hq), (hl0.1 q hq).1, fun h ↦ (hU.scr q hq).1 (hscr q h),
+          fun h ↦ (hoff q h).2.2.2.2.2.1 hq⟩
       · exact ⟨hkm q (hU.mapped q (.inl hq)), (hU.own q (.inl hq)).1,
-          fun h ↦ hU.not_stk (.inl hq) (hscr q h), fun h ↦ (hU.poolOff q h).2.2.2.2.1 hq⟩
+          fun h ↦ hU.not_stk (.inl hq) (hscr q h), fun h ↦ (hoff q h).2.2.2.2.1 hq⟩
+    · have hw := hl0.2.2.1 q (.inl hq)
+      refine ⟨hkm q hw.1, hw.2.1, fun h ↦ (hoff q h).2.2.1 (by rw [hE.cell0]; exact hq), hw.2.2 0 (by decide)⟩
+    · refine hol q ?_ ?_ (hl0.2.2.2 q (hq.imp_right .inl))
+      · exact hq.elim (fun h ↦ hkm q (hcm q h)) fun h ↦ hkm q (hl0.2.2.1 q (.inl h)).1
+      · exact hq.elim (fun h ↦ (hl0.1 q h).1) fun h ↦ (hl0.2.2.1 q (.inl h)).2.1
   refine
     { fr := ⟨hf.S8, hf.lo, hf.top, hf.f16, hf.al⟩
       stkMapped := fun q hq ↦ hkd q (hU.stkMapped q hq)
@@ -295,19 +344,19 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
     have hitW : WordAt d'.dmem c.X.it 1 0 := wordAt_of_digits (by decide) fun i hi ↦ by
       obtain rfl : i = 0 := by omega
       exact (congrArg (fun a ↦ d'.dmem.get? a) (BitVec.add_zero _)).trans (hit.trans (by decide))
-    have hk : ∀ q, PubBytes c.X.it c.X.cell q → ¬ InRange (addrOf poolLabel) 16 q → q ≠ c.X.it →
+    have hk : ∀ q, PubBytes c.X.it c.X.cell q → ¬ PoolWrites (σ.tls 0) c.X.T q → q ≠ c.X.it →
         d'.dmem.get? q = d0.dmem.get? q := fun q hq ↦
       keep q (hU.mapped q (.inr hq)) (hU.own q (.inr hq)).1 (hU.not_stk (.inr hq))
     exact
       { topo := ProverX64V3Clmul.Runtime.TopologyAt.of_agree hU.pub.topo fun i hi ↦ by
           have hin : InRange (addrOf topologyLabel) topoBytes
               (addrOf topologyLabel + BitVec.ofNat 64 i) := inRange_of_lt _ hi
-          exact hk _ (.inl (.inl hin)) (fun h ↦ (hU.poolOff _ h).2.2.2.1 hin)
+          exact hk _ (.inl (.inl hin)) (fun h ↦ (hoff _ h).2.2.2.1 hin)
             fun e ↦ hU.pub.itStatics (e ▸ .inl hin)
         inTask := hitW
         cellW := hU.pub.cellW.of_agree fun i hi ↦ by
           have hin : InRange c.X.cell 8 (c.X.cell + BitVec.ofNat 64 i) := inRange_of_lt _ hi
-          exact hk _ (.inr (.inr hin)) (fun h ↦ (hU.poolOff _ h).2.2.1 hin)
+          exact hk _ (.inr (.inr hin)) (fun h ↦ (hoff _ h).2.2.1 hin)
             fun e ↦ hU.pub.itCell (e ▸ hin)
         w0 := hU.pub.w0
         topoNw := hU.pub.topoNw
@@ -318,19 +367,22 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
         itOwn := ownN _ (hU.mapped _ sharedU_it) hU.pub.itOwn
         itGot := hU.pub.itGot }
   · -- the scratches: no cell holds `IN_TASK`
+    have hkit : ∀ q, (m'.dmem.get? q).isSome → (d'.dmem.get? q).isSome := fun q hq ↦ by
+      by_cases he : q = c.X.it
+      · rw [he, hit]; rfl
+      · rw [hd q he]; exact hq
     intro i hi
     have hi' := htls' i hi
     refine ⟨hi'.1.of_sameOutside (fun q hq ↦ ?_) (R := (· = c.X.it)) (fun q hq ↦ hd q hq)
-      fun j hj _ e ↦ ?_, hi'.2⟩
-    · by_cases he : q = c.X.it
-      · rw [he, hit]; rfl
-      · rw [hd q he]; exact hq
-    · have hin : InRange (scratchCell ((initCtx c p wp tbs).X.tbs i) c.X.off) scratchCellBytes c.X.it :=
+      fun j hj _ e ↦ ?_, hi'.2.1, hi'.2.2.1, hi'.2.2.2.1, hi'.2.2.2.2.1,
+      fun q hq ↦ ⟨hkit q (hi'.2.2.2.2.2.1 q hq).1, (hi'.2.2.2.2.2.1 q hq).2⟩, hi'.2.2.2.2.2.2⟩
+    · exact hkit q hq
+    · have hin : InRange (scratchCell ((initCtx c p wp σ'.tls).X.tbs i) c.X.off) scratchCellBytes c.X.it :=
         e ▸ inRange_of_lt _ hj
       by_cases h0 : i = 0
       · subst h0; exact (hU.scr _ hin).2 rfl
       · simp only [initCtx, h0, ↓reduceIte] at hin
-        exact hU.pub.itOwn (off _ ((hwk i (Nat.pos_of_ne_zero h0) hi).2 _ hin).1
+        exact hU.pub.itOwn (off _ ((hwk i (Nat.pos_of_ne_zero h0) hi).2.1 _ hin).1
           (hU.mapped _ sharedU_it))
   · -- the shared bytes off the runtime's and the GOT
     rcases shared q hq with h | h
@@ -349,7 +401,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       exact not_inScratch_empty_lines hq
   · -- the vtable's slot
     obtain ⟨h1, h2, h3⟩ := hU.vt.2 i hi
-    exact keep _ (hU.vt.1.1.1 i hi) h3 h1 (fun h ↦ (hU.poolOff _ h).2.2.2.2.2.2 i hi rfl)
+    exact keep _ (hU.vt.1.1.1 i hi) h3 h1 (fun h ↦ (hoff _ h).2.2.2.2.2.2 i hi rfl)
       fun e ↦ h2 (e ▸ sharedU_it)
 
 end HeadInvU

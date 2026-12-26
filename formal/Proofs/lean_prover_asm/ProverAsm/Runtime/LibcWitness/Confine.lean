@@ -197,7 +197,7 @@ end
 /-- The operations of the witness host's program and of its job. -/
 @[expose] def plainOp {w : Width} : Operation w → Bool
   | .mov _ _ | .movzx _ _ | .lea _ _ | .add _ _ | .sub _ _ | .inc _ | .cmp _ _ | .mul _ | .imul _ _ _ | .test _ _
-  | .or _ _ | .xor _ _ | .shl _ _ | .shr _ _ | .cmovcc _ _ _ | .jcc _ _ | .jmp _ | .call _ | .ret | .lock _ _ => true
+  | .and _ _ | .or _ _ | .xor _ _ | .shl _ _ | .shr _ _ | .cmovcc _ _ _ | .jcc _ _ | .jmp _ | .call _ | .ret | .lock _ _ => true
   | _ => false
 
 /-- A directive whose instruction, if it is one, is of `plainOp`. -/
@@ -255,7 +255,7 @@ theorem op_fr [Kraken.Labels] [AddressSize] {w : Width} (op : Operation w) (hp :
     refine operand_fr b p (fun _ h2 => ?_) h1
     intro af
     exact hnext _ (Fr.refl _ _) (h2 af)
-  | or dst src | xor dst src =>
+  | and dst src | or dst src | xor dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_fr dst p (fun _ h1 => ?_) h
     refine operand_fr src p (fun _ h2 => ?_) h1

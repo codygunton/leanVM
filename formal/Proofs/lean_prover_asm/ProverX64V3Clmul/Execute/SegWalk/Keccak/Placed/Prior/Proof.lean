@@ -29,15 +29,16 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 public section
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
-  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {s : SegMem GPow} {cp pp : BitVec 64}
+  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {wr : List Nat × UInt64} {s : SegMem GPow}
+  {cp pp : BitVec 64}
 
 /-- **To the loop** (7823 to 7839): from `AtCells`'s state, `LoopAt 0`. -/
 theorem st0_run (hp : Placed code k) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
     {hk' : VecHdr} {m : MachineData}
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' (cpBlocks cc cp pp) m)
-    (W : Words c lanes cc base cp pp [] m.dmem) (hrbp : (reg m .rbp).toNat = placedCells cc) :
+    (W : Words c lanes cc base wr cp pp [] m.dmem) (hrbp : (reg m .rbp).toNat = placedCells cc) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = Host.addrOf (k + 7839) ∧ LoopAt c la hk ks lanes cc base s cp pp 0 st.data)
+      (fun st ↦ st.pc = Host.addrOf (k + 7839) ∧ LoopAt c la hk ks lanes cc base wr s cp pp 0 st.data)
       ⟨m, Host.addrOf (k + 7823)⟩ := by
   set n := placedCells cc with hn
   have hn2 := (placedCells_le cc).1
@@ -109,10 +110,10 @@ theorem loop_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
       32 8 c.rt c.S)
     (sd : Side c) (hmax : base + placedCells cc ≤ maxCells) :
     ∀ (d j : Nat) (m : MachineData), j + d + 1 = placedCells cc →
-      LoopAt c la hk ks lanes cc base s cp pp j m →
+      LoopAt c la hk ks lanes cc base wr s cp pp j m →
       Eventually (step1 Host.exe)
         (fun st ↦ (st.pc = Host.addrOf (k + 7917) ∧
-            LoopAt c la hk ks lanes cc base s cp pp (placedCells cc) st.data) ∨ AtStop st)
+            LoopAt c la hk ks lanes cc base wr s cp pp (placedCells cc) st.data) ∨ AtStop st)
         ⟨m, Host.addrOf (k + 7839)⟩ := by
   intro d
   induction d with
@@ -150,10 +151,10 @@ theorem prior_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (hPV : PlaceValueSpec c.rt c.S) : PriorSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base s m P sd _ AC
-  obtain ⟨σ1, h1, tb1, hk', cp, pp, M, hdrs, hcells, hrbp, hlanes, h1320, hroom, hmax⟩ := AC
+  intro mo tail b8 cap out x flags lanes cc base wr s m P sd _ AC
+  obtain ⟨σ1, h1, tb1, hk', cp, pp, M, hdrs, hcells, hrbp, hlanes, h1320, hroom, hmax, hrw⟩ := AC
   have hn2 := (placedCells_le cc).1
-  refine (st0_run (s := s) hp M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil⟩ hrbp).bind
+  refine (st0_run (s := s) hp M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil, hrw⟩ hrbp).bind
     fun st ⟨hpc, LA⟩ ↦ ?_
   obtain ⟨dt, pc⟩ := st
   simp only at hpc

@@ -232,9 +232,10 @@ theorem inl_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : Head
 
 /-- **The clear before the pool's setup** (`clear_step`): from the trampoline's return or the clear
 (`a`), in memory the head's on the head's slots and the frame words off the slots, `IN_TASK` cleared,
-to the dispatch's end with `outRegs`. `IN_TASK`'s address is one of the head's slots (`hitS`). -/
+to the dispatch's end with `outRegs`. `IN_TASK`'s address is one of the head's slots (`hitS`) where the clear reads it
+from the frame (`itH`), else in the registers `itR`. -/
 theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : HeadRegsU K c n d0)
-    (hitS : (K.itO, 8, DVal.it) ∈ K.hslots) {tr : List (Reg64 × DVal)} {itR : List Reg64}
+    (hitS : itH K = true → (K.itO, 8, DVal.it) ∈ K.hslots) {tr : List (Reg64 × DVal)} {itR : List Reg64}
     (hitR : itROk K tr itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K tr lv = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
@@ -266,8 +267,8 @@ theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : He
         trivial⟩ (List.pairwise_pair.mpr h01)).toWFRo
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl
-  have hLit : env.load 0 K.itO 8 = c.X.it := by
-    rw [eval_load (v := c.X.it.toNat) (hsl' _ hitS rfl), ProverX64V3Clmul.Trace.ofNat_toNat']
+  have hLit (h : itH K = true) : env.load 0 K.itO 8 = c.X.it := by
+    rw [eval_load (v := c.X.it.toNat) (hsl' _ (hitS h) rfl), ProverX64V3Clmul.Trace.ofNat_toNat']
   have hkn : ∀ x v, knTr K tr x v = true → env.regs x = v.eval c d0 := fun x v hx ↦ by
     simp only [knTr, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hx
     rcases hx with ⟨q, hq, rfl, rfl⟩ | ⟨⟨q, hq, rfl, hq2⟩, q', hq', hx, rfl⟩
@@ -282,9 +283,10 @@ theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : He
       exact hrsp
     · rcases List.mem_append.mp hx with hx | hx
       · split at hx
-        · obtain rfl := List.mem_singleton.mp hx
+        · next h =>
+          obtain rfl := List.mem_singleton.mp hx
           show env.load 0 K.itO 8 = c.X.it + BitVec.ofInt 64 0
-          rw [hLit, ProverX64V3Clmul.Trace.add_ofInt_zero]
+          rw [hLit h, ProverX64V3Clmul.Trace.add_ofInt_zero]
         · exact absurd hx List.not_mem_nil
       · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
         show env.regs r = c.X.it + BitVec.ofInt 64 0
@@ -306,7 +308,7 @@ initialized. -/
 theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Placed code k)
     (hU : HeadInvU K c σ line d0) (hR : HeadRegsU K c n d0)
     (hsl : slotsOk K = true) (hhs : hslotsOk K = true) (hn : nOk K rs = true)
-    (hitS : (K.itO, 8, DVal.it) ∈ K.hslots)
+    (hitS : itH K = true → (K.itO, 8, DVal.it) ∈ K.hslots)
     {Bf : BitVec 64 → Prop} (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ SharedU c line q)
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
@@ -341,9 +343,7 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
       rw [add_add_ofNat] at hq
       exact hU.not_stk hq (hf.frame_stack (by omega))
   have huninit : ∀ d : DataMem, (∀ q, ProverX64V3Clmul.Runtime.Statics q → d.get? q = d0.dmem.get? q) →
-      PoolUninit d := fun d hd ↦ by
-    obtain ⟨s, hs, h0⟩ := hU.uninit
-    exact ⟨s, hs.of_agree fun i hi ↦ hd _ (hPw i hi), h0⟩
+      PoolUninit d := fun d hd ↦ WordAt.of_agree hU.uninit fun i hi ↦ hd _ (hPw i hi)
   have hsIt : ∀ q, ProverX64V3Clmul.Runtime.Statics q → q ≠ c.X.it := fun q hq e ↦
     hU.pub.itStatics (e ▸ hq)
   refine Eventually.bind (inl_stepU hp hU hR hsl hhs hn I.okRs I.wI I.okI h) fun s1 h1 ↦ ?_
@@ -433,7 +433,7 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
       huninit _ fun q hq ↦ hsame q (hWoff q (.inr (.inl hq)) (hsIt q hq)),
       d0, d0, hempty hn0, fun _ hq ↦ hq, fun _ _ ↦ rfl,
       ⟨hU.rt, hU.tls, fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), fun _ hb _ ↦ hb, fun _ hq ↦ .inl hq,
-        fun _ hb hnb ↦ absurd hb hnb⟩, fun _ hq ↦ hq, hsame⟩
+        fun _ hb hnb ↦ absurd hb hnb, rfl, rfl⟩, fun _ hq ↦ hq, hsame⟩
 
 end
 

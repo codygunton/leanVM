@@ -29,6 +29,7 @@ of each worker, with `CURRENT` at the offset `cur` in a thread's block. -/
 def trivialRuntimeAt (cur : BitVec 64) (t r : Nat → BitVec 64) : Runtime where
   budget := 0
   current := cur
+  pre _ := True
   Inv σ d := σ.tls = t ∧ σ.thr = r ∧ ∀ i, 0 < i → σ.tls i ≠ 0 → ThreadRec cur σ d i
   inv_frame _ _ _ := fun ⟨h1, h2, h3⟩ he ↦ ⟨h1, h2, fun i h0 ht ↦ by
     have in8 : ∀ (a : BitVec 64) (j : Nat), j < 8 → InRange a 8 (a + BitVec.ofNat 64 j) := fun a j hj ↦ by

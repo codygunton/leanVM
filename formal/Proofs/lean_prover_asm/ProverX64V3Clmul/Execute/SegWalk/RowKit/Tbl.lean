@@ -35,6 +35,8 @@ structure DT.Ok (T : DT) : Prop where
     n < chunkRows → (T.rowOff x).eval E = BitVec.ofNat 64 (rowBytes T.t * n)
   /-- The drain's `Drain` iterator in the frame below the rows' area. -/
   hdv : T.dv + 40 ≤ 1160 := by decide
+  /-- The staged bytes in the frame below the rows' area. -/
+  hstg : ∀ s ∈ T.stg, s.1 + s.2.2 ≤ 1152 := by decide
 
 /-- **Table `T`'s walks** from its cuts (over `code`, the jumps `jt`), their checks and their
 leaves' writes. -/
@@ -82,6 +84,8 @@ structure DW (T : DT) where
   mHdrS : hdrS.mem = hdrSMem T
   mRow : rowMemOk T row
   rsp : pushRsp mret0 drained1 mret1 pushed hdrS hdr0 row
+  mFld : rowFldOk T row = true := by rfl
+  noStg : T.stg = [] := by rfl
 
 end
 
@@ -123,6 +127,7 @@ structure DWR (T : DT) where
   born : (bornRList T).all id = true
   mRow : rowMemOk T row
   rsp : hdr0.reg .rsp = some (.ptr 0 8) ∧ row.reg .rsp = some (.ptr 0 8)
+  mFld : rowFldOk T row = true := by rfl
 
 end
 
@@ -172,6 +177,7 @@ def toR (W : DW T) : DWR T where
   born := W.born_sub fun b hb ↦ by simp only [bornRList, bornList, List.mem_cons] at hb ⊢; tauto
   mRow := W.mRow
   rsp := ⟨W.rsp.2.2.2.2.2.1, W.rsp.2.2.2.2.2.2⟩
+  mFld := W.mFld
 
 end DW
 

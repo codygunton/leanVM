@@ -51,7 +51,8 @@ the program from slot `40`. -/
 theorem oom_leaf : wOom.S0.reg .rdi = some (.ptr 0 152) ∧ wOom.S0.reg .rcx = some (.ptr 0 472) ∧
     wOom.S0.reg .rsi = some (.load 0 48 8) ∧ wOom.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wOom.S0 oomLim = true ∧ frameFree true [] oomLim = true ∧
-    (List.range 4).all (fun t ↦ findWrite 0 (472 + t) wOom.S0.mem == some (.lit 6, t)) = true := by
+    (List.range 4).all (fun t ↦ findWrite 0 (472 + t) wOom.S0.mem == some (.lit 6, t)) = true ∧
+    dxOk wOom.S0 = true := by
   decide +kernel
 
 /-- **`wHeapErr`'s leaf**: as `wOom`'s, the fault's tag `heap_base`'s (EAX at `7551`). -/
@@ -60,7 +61,8 @@ theorem heapErr_leaf : wHeapErr.S0.reg .rdi = some (.ptr 0 152) ∧
     wHeapErr.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin wHeapErr.S0 heapLim = true ∧
     frameFree true [] heapLim = true ∧
     (List.range 4).all (fun t ↦
-      findWrite 0 (472 + t) wHeapErr.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true := by
+      findWrite 0 (472 + t) wHeapErr.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true ∧
+    dxOk wHeapErr.S0 = true := by
   decide +kernel
 
 /-- **`wRet`'s leaf** (7658): the result's 104 bytes copied from slot `144`; RSP back. -/

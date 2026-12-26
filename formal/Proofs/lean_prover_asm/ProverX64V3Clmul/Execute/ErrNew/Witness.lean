@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute (unknownFnLabel lineTemplateLabel popMissingLabel 
   popLengthLabel errConsts errConstRegions ErrBytesAt ErrConstsAt)
 open ProverX64V3Clmul.Hints (ConstArea)
 open ProverAsm.Runtime.Witness (store get?_store_in get?_store_out isSome_store_iff
-  wordAt_store_self wordAt_store_other got got_get trivialRuntime)
+  wordAt_store_self wordAt_store_other got got_get trivialRuntime trivial_inv)
 
 @[expose] public section
 
@@ -207,7 +207,7 @@ theorem gotSlotsW : GotSlots σW mem := by
     bv_omega
 
 theorem rtPreW : RtPre trivialRuntime 160 σW mW :=
-  ⟨stackOkW, trivial, ⟨fun _ h ↦ by simp [σW] at h, .nil, fun _ h ↦ by simp [σW] at h⟩,
+  ⟨stackOkW, trivial_inv, ⟨fun _ h ↦ by simp [σW] at h, .nil, fun _ h ↦ by simp [σW] at h⟩,
     fun _ hp ↦ by have := scr_iff hp; simp only [σW]; omega, gotSlotsW,
     fun l hl i hi hp ↦ by
       have := (got_labels l hl).2

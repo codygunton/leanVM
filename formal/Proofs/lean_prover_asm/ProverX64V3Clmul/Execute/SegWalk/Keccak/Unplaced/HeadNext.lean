@@ -121,7 +121,8 @@ abbrev XI (c : OpCtx) (σ1 : RtState) (h1 : SegHdrs) (sj : SegMem GPow) (tb1 : O
 `ens`. -/
 theorem head_next (hp : Placed code k) (hOF : OfFrame c la hk ks) (hpl : flags.place = none)
     {base j : Nat} (hj : j < flags.written) {st : MachineState}
-    (Hd : HeadAt k c la hk ks lanes flags base s0 j st) {σ1 : RtState} {h1 : SegHdrs}
+    {w : List Nat × UInt64}
+    (Hd : HeadAt k c la hk ks lanes flags w base s0 j st) {σ1 : RtState} {h1 : SegHdrs}
     {tb1 : Option GPowHdr} {hk' : VecHdr}
     (W : MidW c la hk ks lanes (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) σ1 h1 tb1
       hk' st.data) :

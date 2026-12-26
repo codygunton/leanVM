@@ -158,10 +158,10 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
                 (InRange (c.slot 144) 48) []
                 (fun _ m' ↦ WordAt m'.dmem (c.slot 144) 4 (2 ^ 32 - 1) ∧
                   WordAt m'.dmem (c.slot 144 + 4#64) 4 kk) st1.data m'
-            | .error _ => MemCallPost c.rt c.S s1.σ c.ma s1.hm s1.mem s1.tb
+            | .error e => MemCallPost c.rt c.S s1.σ c.ma s1.hm s1.mem s1.tb
                 (heapMem s1.mem (s.r.fp + ptr))
                 (InRange (c.slot 144) 48) [] (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧
-                  ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1) st1.data m') →
+                  ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
           MemCallPost c.rt c.S s1.σ c.ma s1.hm s1.mem s1.tb x' (InRange (c.slot 144) 48) [] R
             st1.data m') →
         Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits v (hintAt hp i) count) st1 := by
@@ -233,12 +233,13 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
       have hbb : bitsBase s.mem s.r.fp (.heap ptr) nbits = .error e := by
         rw [bitsBase_heap_lt _ _ hlt, hhb]
       refine after (x' := heapMem s1.mem (s.r.fp + ptr))
-        (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1)
+        (fun _ m' ↦ ∃ ft, WordAt m'.dmem (c.slot 144) 4 ft ∧ ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧
+          ft = SegWalk.faultTag e)
         (fun st2 hpc2 σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr ↦ ?_)
         (fun m' hq ↦ by rw [hmem, hhb] at hq; rw [hmem]; exact hq)
       obtain ⟨hst2, kl2, -, -, -, hm2, hwf2, -, -, -⟩ :=
         common st2 σ' hm' tb' hon2 hstep2 hkeep hsv hfr
-      obtain ⟨ft, hft, hft5, hftn⟩ := hret
+      obtain ⟨ft, hft, hft5, hftn, htf⟩ := hret
       have hftl : ft < 2 ^ 32 := by have := lt_of_wordAt hft; simpa using this
       have htag : (c.env st2.data (hintEx hp i) [5] 0).load 0 152 4 = BitVec.ofNat 64 ft :=
         E3.slot_load (o := 144) hft
@@ -256,7 +257,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
           wHeapErr heapErr_leaf hon3 hpc3 (fun r ↦ ?_) hftl hft5 (hprog hon3) (.inl rfl) wOomRet
           (by have h := oomRet_leaf; unfold FaultRet at h; exact h)).mono fun st hf ↦
             .inr (.inl ⟨e, hbb, EndAt.of_fault H.on hon2 hst2 kl2 ⟨hsame.1, hsame.2.1⟩ hf
-              hd3.symm hr3.symm⟩)
+              hd3.symm hr3.symm htf⟩)
         show UnOp.apply .trunc .W32 (st3.data.regs.get64 .rax) = _
         apply BitVec.eq_of_toNat_eq
         simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]

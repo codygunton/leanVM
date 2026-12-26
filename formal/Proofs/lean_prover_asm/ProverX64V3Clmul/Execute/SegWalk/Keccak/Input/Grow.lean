@@ -61,9 +61,10 @@ theorem input_grow (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 ks.size) (hfull : ks.size = hk.cap.toNat)
     (hw : ∀ i (hi : i < 25),
       WordAt st.data.dmem (c.R + BitVec.ofNat 64 (528 + 8 * i)) 8 lanes[i].toNat ∧
-        WordAt st.data.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat) :
+        WordAt st.data.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat) {fill : Nat}
+    (hfill : WordAt st.data.dmem (c.R + BitVec.ofNat 64 1792) 8 fill) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 5749) ∧
-      ∃ σ2 hk2, AtPush c σ1 m la hk ks lanes σ2 hk2 st'.data) ∨ AtStop st') st := by
+      ∃ σ2 hk2, AtPush c σ1 m la hk ks lanes fill σ2 hk2 st'.data) ∨ AtStop st') st := by
   obtain ⟨M', hS'⟩ := Mid.of_frame H P M hS (L := lOk) lOk_ok (by decide) A.frame A.rsp A.df
     A.r15 A.hole
   obtain ⟨hs0, -, hOn, hF, -, -, hbl, -⟩ := hS'
@@ -279,6 +280,7 @@ theorem input_grow (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       handed := .inr hhand
       lanesW := fun i hi ↦ ⟨keepW (by omega) (hav _ (by omega)) (hw i hi).1,
         keepW (by omega) (hav _ (by omega)) (hw i hi).2⟩
+      fillW := keepW (by decide) (hav _ (by decide)) hfill
       hole := A.hole.trans
         ((HoleKept.of_sameOutside hsF4 fun p hp ↦ mapped_byte hF.mapped hp).trans hhk5) }⟩)
 

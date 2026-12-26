@@ -45,7 +45,7 @@ public theorem ent_leaves :
       S.reg .r15 = some (.un .trunc .W32 aSym) ∧ S.reg .rbx = some (.reg .rbx) ∧
       S.reg .r13 = some (.reg .r13)) ∧
     ErrCallLeaf pEnt.S1 72 6 [(0, 0, 8), (0, 472, 476), (0, 120, 128), (0, 456, 457)] := by
-  refine ⟨by decide +kernel, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;> decide +kernel
+  refine ⟨by decide +kernel, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;> decide +kernel
 
 sym_walk pOomRet := run code jt [3405, 7658] 3401 sNone
 

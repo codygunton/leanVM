@@ -589,20 +589,20 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
     Frame.of_writes h.1 hk02 a.same fun q h' ↦ hscrR q (hB48 q h')
   have hF21 : Frame rt σ σ (onceFrameAt m) (InRange (off (reg m0 .rdi) 16) 4) m m1 :=
     ⟨hk21, hrt1.2.1, hrt1.2.2.1, fun q hq ↦ hs21 q fun h' ↦ hq (h'.elim (fun h' ↦ .inr (.inl h'))
-      fun h' ↦ .inr (.inr (.inl (by rw [← a.rdi]; exact h')))), fun _ h' ↦ .inl h', hrt1.2.2.2.2.1⟩
+      fun h' ↦ .inr (.inr (.inl (by rw [← a.rdi]; exact h')))), fun _ h' ↦ .inl h', hrt1.2.2.2.2.1, ⟨rfl, rfl⟩⟩
   have hF12 : Frame rt σ σ' (fun q ↦ scratch m1 (Sc + closureFrame) q ∨ InRange (off (stackBelow m0 48) 24) 8 q) (InRange (reg m0 .rdi) 16) m1 m2 :=
     ⟨hpost.1.2, hpost.2.1, hpost.2.2.1, fun q hq ↦ hpost.2.2.2.1 q fun h' ↦ hq (by
       rcases h' with h' | h' | h' | h'
       · exact .inl h'
       · exact .inr (.inl (.inl h'))
       · exact h'.elim (fun h' ↦ .inr (.inl (.inr h'))) fun h' ↦ .inr (.inr (.inl h'))
-      · exact .inr (.inr (.inr h'))), fun q hq ↦ (hgift q hq).imp_right .inl, hpost.got⟩
+      · exact .inr (.inr (.inr h'))), fun q hq ↦ (hgift q hq).imp_right .inl, hpost.got, hpost.threads⟩
   have hF23 : Frame rt σ' σ' (scratch m (Sc + closureFrame + onceFrame)) (InRange (off (reg m0 .rdi) 16) 4) m2 st3.data := by
     have hno : ∀ q, InRange (off (reg m0 .rdi) 16) 4 q ∨ scratch m (Sc + closureFrame + onceFrame) q → ¬ σ'.own q :=
       fun q h' ↦ hmine q (h'.elim (fun h' ↦ .inr (hWL q h')) fun h' ↦ .inl (hscrR q (hs2S q h')))
     refine ⟨hk23, rt.inv_frame σ' _ _ hF12.2.1 fun q hq ↦ hs23 q fun h' ↦ hno q h' hq,
       LiveApart.of_kept hF12.2.2.1 hk23, fun q hq ↦ hs23 q fun h' ↦ hq ?_, fun _ h' ↦ .inl h',
-      GotSlots.of_sameOutside hF12.2.2.2.2.2 hs23 fun l hl i hi h' ↦ ?_⟩
+      GotSlots.of_sameOutside hF12.2.2.2.2.2.1 hs23 fun l hl i hi h' ↦ ?_, ⟨rfl, rfl⟩⟩
     · rcases h' with h' | h'
       · exact .inr (.inr (.inl h'))
       · exact .inr (.inl h')

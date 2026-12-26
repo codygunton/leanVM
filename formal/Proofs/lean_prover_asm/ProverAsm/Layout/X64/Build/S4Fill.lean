@@ -181,7 +181,7 @@ def FillPre4 (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 
     (∀ q, DispatchMem Sl σ pool wp T { sc with lines } st1.data q → ¬ Fragment.InFrag m0 2888 q ∧
       ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q ∧ ¬ InRegions buildRod q ∧
       ∀ b, FreshB σs T sc (tkB a) σ m0 b st1.data → ¬ InRange b.1 b.2 q) →
-    TableFillPre rt Sl σ T pool wp cell tb { sc with lines } (kindOf t) fa st1.data
+    TableFillPre rt Sl σ T T pool wp cell tb { sc with lines } (kindOf t) fa st1.data
 
 /-- **Table `t`'s fill** (`fill` at 2112, back at 2113), from the context `fa` (its windows table `t`'s, its height
 `2^{taus[t]}`, `M`'s columns `tableFill`'s of it) and `TableFillPre`: to `cFl t` with the buffers after table `t`'s
@@ -239,9 +239,9 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   refine (At2.callS (Stp := AtStop) (B := cFl t) (σ := []) (res := []) (resM := [(0, 1448, 226)])
     (p := rs3.length) (lim := lim3) (clim := climF) (cp := []) (Rc := Rc) (H' := fun _ _ => False)
     (P' := fun g' d => PFl R₂ σs T sc wp k tb m0 (tkB a) M t g' d ∧ Keep4L g st.data g' d)
-    hA hm hpc (hfs v (kindOf t) hv σ T pool wp sc' fa htb rfl) hfpre rfl (callS4_lim3 hok)
+    hA hm hpc (hfs T T v (kindOf t) hv σ pool wp sc' fa htb rfl) hfpre rfl (callS4_lim3 hok)
     fun st2 hq => ?_).mono fun _ h => h.imp (fun hF => ⟨_, { hF with p := hF.p.1 }, hF.p.2⟩) id
-  obtain ⟨σ', hdp, -, hgt2, hgf, hoff, -, hw0, hcols⟩ := hq
+  obtain ⟨σ', hdp, -, hgt2, hgf, hoff, -, hw0, hcols⟩ := hq.ready
   obtain ⟨lines', hrt, hsv, hdf2, hso⟩ := id hdp
   set g'' := gC [] [] [(0, 1448, 226)] ((cPd t).envAt k g st.data) st2.data with hg''
   have he : ∀ j < 226, g'' j = g j := fun j hj =>

@@ -227,7 +227,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
       hk fun x hx ↦ hfs x (ObjsFoot.safe hL hso hH.env.1 hobj
         (fun r hr ↦ hbl r (List.mem_append_left _ hr)) hx) (nO x hx)
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
-      hob, OutsHeld.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
+      hob, OutsRan.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
         (fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))
           (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),

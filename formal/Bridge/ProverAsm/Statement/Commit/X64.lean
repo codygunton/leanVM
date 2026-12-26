@@ -284,9 +284,10 @@ claim may regrow), or in one of the regions `rs` the call writes. Without it a c
 (`DispatchRt`). The statics' padding (`TOPOLOGY`'s last 4 bytes, `POOL`'s last 4) is not covered: in the
 whole pinned assembly every reference to `TOPOLOGY` and `POOL` is at a fixed offset within `[0, 20)` and
 `[0, 12)`; the only sites that take their address are the cold `OnceLock::initialize` paths, which run only
-when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. -/
+when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. `ix` are the `tls_index`es that the contract lists among `rs` as data that no code writes (`tlsIndexRegions`): one of them may lie at the address of an index that a worker's
+start reads, for the linker can make one index for the whole module. A region that the call writes may not. -/
 def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
-    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ix : List (BitVec 64 × Nat) := []) : Prop :=
   (∀ q, PoolMem pool wp T m.dmem q →
       ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
         InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) ∧
@@ -294,7 +295,7 @@ def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (
     (∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q) ∧
     (2 ≤ T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
-      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16)) ∧
+      ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16) ∧ r ∈ ix) ∧
     StartReady σ T sc.tbs m.dmem
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes
@@ -948,6 +949,13 @@ def JobByte (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (
     Prop :=
   J q ∨ ∃ b ∈ H d, InRange b.1 b.2 q
 
+/-- **The runtime state `σ₀` from which the calls of a segment of the sink start**, in the memory `d`, the sink's call entered at `m0` on the rows `xs`: the pool machine's own
+ghost state, which the sink does not choose. The heap's blocks are live in it; it owns none of the call's stack, its rows or the job's bytes; it can hand out only `Fresh` memory. -/
+def SinkSees [Kraken.Labels] (rt : Runtime) (S : Nat) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (xs : List K)
+    (σ₀ : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
+  RtAt rt σ₀ d ∧ (∀ b ∈ H d, b ∈ σ₀.live) ∧ RtFresh j σ₀ d ∧
+    ∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * xs.length) q ∨ JobByte J H d q → ¬ σ₀.own q
+
 /-- **The sink's code realizes its claims' steps, call by call**: the sink-level form of the pool's
 `CodeSteps`, from which the proof of the dispatching function (`transform`) builds the pool machine's steps for its
 own trampoline, a claim's run being its blocks' sink calls between its own code on its rows. A claim `c`
@@ -974,6 +982,7 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
   or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`),
   every block the heap gained off the call's stack and rows;
+- `seg`: for every state `σ₀` that the pool's machine can be in (`SinkSees`), the segment's calls of the C library start from `σ₀`;
 - `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and bytes of the
   job's `Fresh` that are not in a block of its heap in the model's state (`HeapAt`): the memory the runtime gives
   to the call. Three facts make this runtime part safe: `Fresh` holds no byte of `J`; `Fresh` is apart from the
@@ -1015,9 +1024,10 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
     ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
     At c i σ m0 0 ⟨m0, sink.entry⟩ s
   rep : ∀ c i σ m0 b st s, At c i σ m0 b st s → Rep st.data.dmem s
-  seg : ∀ c i σ m0 b st s, b < (segs c i).length → At c i σ m0 b st s →
+  seg : ∀ c i σ m0 b st s σ₀, b < (segs c i).length → At c i σ m0 b st s →
+    SinkSees rt S j J H (blk (first + i * 2 ^ k)) σ₀ m0 st.data.dmem →
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
-    Eventually (SegStepIn exe rt (Rd c i σ m0 b s) (Wr c i σ m0 b s))
+    Eventually (SegStepIn exe (rt.at σ₀) (Rd c i σ m0 b s) (Wr c i σ m0 b s))
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
@@ -1208,8 +1218,8 @@ only `J` and its blocks (`HeapReads`), and is live and off the runtime's state a
 pool's `JobSpec` takes them; which blocks it lists does not depend on what `transform` writes (`HeapIgnores`,
 `transformWrites`). The stack's `S` bytes and the return address are off every live heap block
 (`StackOffLive`): the sink's calls in the dispatches run on stacks inside them, so the heap's blocks, which are
-live, are off those calls' stacks. The heap's blocks hold no byte of the pool's memory (`PoolMem`): the pool's own
-blocks are live (`PoolLive`), and a dispatch writes them, so a heap block must be none of them. The memory the
+live, are off those calls' stacks. The heap's blocks hold no byte of the pool's memory (`PoolMem`) or of what a worker's start writes (`LateMem`): the pool's own
+blocks and the workers' records are live (`PoolLive`), and a dispatch writes them, so a heap block must be none of them. The memory the
 runtime could hand out at the entry, the workers' scratch lines
 among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
 the runtime owned at the entry, memory unmapped there, or a scratch line, so each sink call gets
@@ -1258,7 +1268,7 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p ∨ (2 ≤ T ∧ ThreadRo p) → ¬ J p) ∧
     SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
@@ -1269,7 +1279,7 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     HeapIgnores H (InRegions (transformWrites m a sc)) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ p, J p → (m.dmem.get? p).isSome) ∧
     (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
-    (∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ PoolMem pool wp T m.dmem p) ∧
+    (∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ (PoolMem pool wp T m.dmem p ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p)) ∧
     (∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p) ∧ a.numNtts ≤ 4096
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
@@ -1346,6 +1356,17 @@ def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off 
 
 /-! ## `AdditiveNttF64::rows` -/
 
+/-- **`SCRATCH`'s `tls_index`, for a call that reaches `SCRATCH` through `__tls_get_addr`** (`rows`' claims, and the opener, which calls `rows` and `transform`): it is sound
+(`TlsIndexAt`); it is data that nothing writes: none of the runtime's or the pool's, off the stack, the scratches, the bytes that a dispatch reads or a worker's thread
+writes, and the regions `rs` that the call writes. It may be the same 16 bytes as another `tls_index`. And `SCRATCH` is at `sc.off`, its destructor's registration linked. -/
+def ScratchIndexPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  let t := tlsIndexRegions [addrOf scratchTlsIndexLabel]
+  TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ RodataSafe σ pool wp T m.dmem t ∧ OffStack m S (addrOf scratchTlsIndexLabel) 16 ∧
+    ScratchPre T sc t ∧ RegionsApart t rs ∧
+    (∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → ¬ InRegions t q) ∧
+    ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
+
 /-- The regions of `rows`'s arguments: the result, the codeword and its buffer, the message, the positions, the
 table. -/
 def rowsRegions (m : MachineData) (msgLen nPos : Nat) (ev tb : BitVec 64) (N : Nat) : List (BitVec 64 × Nat) :=
@@ -1365,7 +1386,7 @@ apart from what the call writes and from the tables, which `run_layers`' closure
 pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads are apart from what the call writes
 (`SharedApart`). The regions and the tables are off the stack and none of the runtime's, and apart, but two tables
 may share bytes (`RegionsRo`: the linker merges equal constants; each table's bytes are still at its label,
-`TablesAt`). -/
+`TablesAt`). Its claims reach the workers' `SCRATCH` through `__tls_get_addr` (`ScratchIndexPre`). -/
 def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
@@ -1387,7 +1408,8 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ inlineDispatchRegions sc rowsVtables ++
       tableRegions runLayersTables ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rowsRegions m msg.length positions.length ev tb N ++
-      inlineDispatchRegions sc rowsVtables ++ tableRegions runLayersTables) m
+      inlineDispatchRegions sc rowsVtables ++ tableRegions runLayersTables) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    ScratchIndexPre S σ T pool wp cell sc (rowsRegions m msg.length positions.length ev tb N ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword (`FreshD`: a codeword kept as nothing is rebuilt by a dispatch before the
@@ -1442,11 +1464,11 @@ in no worker's scratch (a callee writes them, and the pool's next dispatch reads
 by byte, as a line of capacity `0` holds none and its pointer is not stated); the frame with the return slot is off every live heap block (`StackOffLive`: a block the fragment
 writes, such as a `Vec`'s buffer it appends to, does not alias the frame's slots). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
-    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ix : List (BitVec 64 × Nat) := []) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
-    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
+    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ix ∧
     GotApart f (size + 8) ∧ (∀ p, scratchRet m S p → ¬ InRegions (sc.regions T) p) ∧ StackOffLive σ f (size + 8)
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
@@ -1526,7 +1548,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
+  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 57 ∧
@@ -1663,7 +1685,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
   let ro := tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧

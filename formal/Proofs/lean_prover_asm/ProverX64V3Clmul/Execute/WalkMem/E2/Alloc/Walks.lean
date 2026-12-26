@@ -89,7 +89,8 @@ theorem tOom_leaf : tOom.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6
     tOom.S0.reg .rdi = some (.ptr 0 152) ∧ tOom.S0.reg .rcx = some (.ptr 0 472) ∧
     tOom.S0.reg .rsi = some (.load 0 80 8) ∧ tOom.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin tOom.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk tOom.S0 = true := by decide +kernel
 
 theorem tOomR_eq : run code jt [7658, 2469] 2464 sNone =
     some [⟨[(nicheC, true)], tOomR.S0, .at 7658⟩, ⟨[(nicheC, false)], tOomR.S1, .at 2469⟩] := tOomR
@@ -126,7 +127,8 @@ theorem tRun_leaf : tRun.S0.reg .rdi = some (.ptr 0 152) ∧ tRun.S0.reg .rcx = 
     tRun.S0.reg .rsi = some (.load 0 48 8) ∧ tRun.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin tRun.S0 [(0, 0, 8), (0, 472, 480)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 480)] = true ∧
-    (List.range 4).all (fun t ↦ findWrite 0 (472 + t) tRun.S0.mem == some (.lit 6, t)) = true := by
+    (List.range 4).all (fun t ↦ findWrite 0 (472 + t) tRun.S0.mem == some (.lit 6, t)) = true ∧
+    dxOk tRun.S0 = true := by
   decide +kernel
 
 theorem tRun_eq : run code jt [] 7050 sNone =

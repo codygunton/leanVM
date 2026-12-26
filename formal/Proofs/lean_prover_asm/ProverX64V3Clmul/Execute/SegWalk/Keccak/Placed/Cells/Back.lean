@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Goal
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Stop
@@ -227,6 +228,14 @@ theorem done_dirty (n : Nat) (hn : n = 2 ∨ n = 3) (o m : Nat) (ho : o = 848 �
     (done n).dirty.all (fun x ↦ x.1 == 0 || decide (x.2.2 ≤ sizeAt (done n).toCut x.1)) = true := by
   rcases hn with rfl | rfl <;> rcases ho with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
 
+omit [Host] in
+theorem done_dirtyR (n : Nat) (hn : n = 2 ∨ n = 3) :
+    (done n).dirty.all (fun x ↦ x.1 != 0 || decide (x.2.2 ≤ 1792 + 8) ||
+      decide (1792 + 8 + 8 ≤ x.2.1)) = true ∧
+    (done n).dirty.all (fun x ↦ x.1 != 0 || decide (x.2.2 ≤ 2112 + 8) ||
+      decide (2112 + 8 + 120 ≤ x.2.1)) = true := by
+  rcases hn with rfl | rfl <;> decide
+
 /-- **At 7823 the cells end** with `AtCells`. -/
 theorem done_goal (K : KOk k q) {g : Nat → BitVec 64} {st : MachineState}
     (hA : q.r.At k (done (placedCells q.cc)) (QD q) g st) : Goal k q st := by
@@ -294,6 +303,14 @@ theorem done_goal (K : KOk k q) {g : Nat → BitVec 64} {st : MachineState}
       rwa [← addr3] at this
   have h1320 : WordAt st.data.dmem (q.r.c.R + 1320#64) 8 (2 * q.cc.val) :=
     K.w1320.of_agree fun b hb ↦ kP b hb
+  obtain ⟨hdF, hdC⟩ := done_dirtyR _ hn
+  have kF := frame_kept K.loc hrs hA (o := 1792) (n := 8) (by decide) hro hdF hdzP
+  have kC := frame_kept K.loc hrs hA (o := 2112) (n := 120) (by decide) hro hdC hdzP
+  have hRow : RowW q.r.c st.data.dmem q.w :=
+    ⟨K.rowW.len, K.rowW.cnts.agree fun o h1 h2 ↦ by
+      have := kC (o - 2112) (by omega)
+      rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 2112 + (o - 2112) = o by omega] at this,
+      K.rowW.fill.of_agree fun b hb ↦ kF b hb⟩
   have hrbp : (reg st.data .rbp).toNat = placedCells q.cc := by
     show (st.data.regs.get64 .rbp).toNat = _
     rw [hA.m.regs .rbp _ rfl]
@@ -302,7 +319,7 @@ theorem done_goal (K : KOk k q) {g : Nat → BitVec 64} {st : MachineState}
     ⟨wcp, wcap, wpp, by
       rw [show (Sym.lit (placedCells q.cc)).eval E = BitVec.ofNat 64 (placedCells q.cc) from rfl,
         hnt] at wn
-      exact wn⟩, hCW, hrbp, hLanes, h1320, K.room, hle⟩
+      exact wn⟩, hCW, hrbp, hLanes, h1320, K.room, hle, hRow⟩
 
 /-! ## At 10546 -/
 

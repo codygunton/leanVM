@@ -63,7 +63,7 @@ theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hrt : RtAt rt σ0 m0 σ0 st'.data :=
     rtAt_leaf (lim := [(0, 0, 96)]) hpre.base hS hA rfl rfl hm (by decide +kernel) (by decide +kernel)
-      ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+      ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   have h3 : (entry.envAt k (g0 m0) m0).vars 3 = reg m0 .rdx := g0_reg .rdx
   have h4 : (entry.envAt k (g0 m0) m0).vars 4 = reg m0 .rsi := g0_reg .rsi
   refine .done _ ⟨_, hA.next (B := h1) hm hpc (σ := σE) (p := 3) (lim := [(0, 0, 96)])
@@ -334,7 +334,7 @@ theorem callee_stackOk (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {d : Machin
 theorem callee_rtPre (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {σ : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
-  refine ⟨callee_stackOk hB hSr hd hk, hrt.1, hrt.2.1.1, fun a ha ho => ?_, hrt.2.1.2,
+  refine ⟨callee_stackOk hB hSr hd hk, hrt.1, hrt.2.1.1, fun a ha ho => ?_, hrt.got,
     fun l hl i hi h => hB.1.2.2.2.2.2 l hl i hi (callee_stack hB hSr hd h).1⟩
   obtain ⟨hs, -⟩ := callee_stack hB hSr hd ha
   obtain ⟨hm, hn⟩ := stack_ok hB hs
@@ -532,7 +532,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
           ones[j].2 / 2 := by rw [← (hg 24).resolve_right (by decide)]; exact hfloor
       have e22 : gC σM [(.rax, 22)] [] (l1.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
       refine ⟨hdf2, ⟨j + 1, hj, ⟨e19 ▸ hpos.1, e20⟩, ?_⟩, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = _
         rw [hstep, show ProverAsm.Model.Gkr.coarsen (ones.take j) 1 = [] from hout, e23, e24]
         simp [hlt]

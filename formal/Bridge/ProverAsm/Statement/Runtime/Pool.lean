@@ -661,7 +661,7 @@ the allocator's own accesses touch no byte of a claim's footprint is trusted (`T
 def CallocIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
-  ∃ S σ, rt.budget ≤ S ∧ st.pc = Kraken.label! "calloc" ∧ RtPre rt S σ m ∧
+  ∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "calloc" ∧ RtPre rt S σ m ∧
    0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false ∧
    (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
    ∀ st', RetOf (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false) m st' → post st'
@@ -697,7 +697,7 @@ def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec
   let m := st.data
   ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
-    st.pc = Kraken.label! onceCallLabel ∧ OncePre rt S σ f m ∧
+    st.pc = Kraken.label! onceCallLabel ∧ (rt.pre σ ∧ OncePre rt S σ f m) ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ InRange (reg m .rdx + 32#64) 8 q ∨
       scratchRet m (S + onceFrame) q ∨ Rc q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (S + onceFrame) q ∨ Wc q → Wr q) ∧
@@ -723,7 +723,7 @@ and the vtable's word are within `Rd`, and the stack within `Wr`. -/
 def OnceBeginIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : OnceRun → MachineState → Prop) : Prop :=
   let m := st.data
-  ∃ (S : Nat) (σ : RtState) (f : Int64), st.pc = Kraken.label! onceCallLabel ∧ OncePre rt S σ f m ∧
+  ∃ (S : Nat) (σ : RtState) (f : Int64), st.pc = Kraken.label! onceCallLabel ∧ (rt.pre σ ∧ OncePre rt S σ f m) ∧
     WordAt m.dmem (reg m .rdi) 4 3 ∧
     (∀ q, InRange (reg m .rdx + 32#64) 8 q ∨ scratchRet m (S + onceFrame) q → Rd q) ∧
     (∀ q, scratch m (S + onceFrame) q → Wr q) ∧
@@ -748,7 +748,7 @@ def OnceEndIn (Rd Wr : BitVec 64 → Prop) (o : OnceRun) (st : MachineState) (po
 def OnceDoneIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
-  ∃ (S : Nat) (σ : RtState) (f : Int64), st.pc = Kraken.label! onceCallLabel ∧ OncePre rt S σ f m ∧
+  ∃ (S : Nat) (σ : RtState) (f : Int64), st.pc = Kraken.label! onceCallLabel ∧ (rt.pre σ ∧ OncePre rt S σ f m) ∧
     WordAt m.dmem (reg m .rdi) 4 0 ∧
     (∀ q, InRange (reg m .rdx + 32#64) 8 q ∨ scratchRet m (S + onceFrame) q → Rd q) ∧
     (∀ q, scratch m (S + onceFrame) q → Wr q) ∧
@@ -779,21 +779,21 @@ a call accesses only its region is trusted (`TCB-runtime.md`, the x86-TSO item).
 def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
-  (∃ S σ, rt.budget ≤ S ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
     NoWrap (reg m .rdi) 16 ∧ m.df = false ∧
     (∀ q, scratchRet m S q ∨ InRange (reg m .rdi) 16 q → Rd q) ∧
     (∀ q, scratchRet m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
       m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.budget ≤ S ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ m.df = false ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.budget ≤ S ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ m.df = false ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.budget ≤ S ∧ st.pc = Kraken.label! "malloc" ∧ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "malloc" ∧ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) m st' → post st') ∨
@@ -805,7 +805,7 @@ not the claim's. -/
 def FreeIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   let m := st.data
-  ∃ S σ n, rt.budget ≤ S ∧ st.pc = Kraken.label! "free" ∧ FreePre rt S σ n m ∧ m.df = false ∧
+  ∃ S σ n, rt.Takes S σ ∧ st.pc = Kraken.label! "free" ∧ FreePre rt S σ n m ∧ m.df = false ∧
     (∀ q, scratchRet m S q ∨ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false) m st' →
       post (fun q ↦ reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) st'
@@ -816,7 +816,7 @@ the old block's that are not in the new one. -/
 def ReallocIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   let m := st.data; let p := reg m .rdi; let n := (reg m .rsi).toNat
-  ∃ S σ n0, rt.budget ≤ S ∧ st.pc = Kraken.label! "realloc" ∧ RtPre rt S σ m ∧ (p, n0) ∈ σ.live ∧ Mapped m.dmem p n0 ∧
+  ∃ S σ n0, rt.Takes S σ ∧ st.pc = Kraken.label! "realloc" ∧ RtPre rt S σ m ∧ (p, n0) ∈ σ.live ∧ Mapped m.dmem p n0 ∧
     NoWrap p n0 ∧ (∀ i < n0, ¬ scratchRet m S (p + BitVec.ofNat 64 i)) ∧ 0 < n ∧ m.df = false ∧
     (∀ q, scratchRet m S q ∨ InRange p n0 q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ let q := reg m' .rax

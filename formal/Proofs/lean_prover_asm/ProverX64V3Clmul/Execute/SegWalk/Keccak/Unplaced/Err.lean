@@ -38,10 +38,10 @@ variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array
 theorem err_goal (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (hpl : flags.place = none) {lanes : KeccakState}
-    {s0 : SegMem GPow} {base j : Nat} (hj : j < flags.written) (hb : base ≤ maxCells)
+    {w : List Nat × UInt64} {s0 : SegMem GPow} {base j : Nat} (hj : j < flags.written) (hb : base ≤ maxCells)
     (hge : maxCells ≤ base + j) {st : MachineState}
     (L : ErrLeaf k c la hk ks lanes (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) st) :
-    Eventually (step1 Host.exe) (Goal k c la hk ks lanes flags base s0) st := by
+    Eventually (step1 Host.exe) (Goal k c la hk ks lanes flags w base s0) st := by
   have H := P.toOpPre
   have herr : keccakWriteS base flags (keccakF1600 lanes) s0 = .error .outOfMemory := by
     rw [unplaced_run _ hpl hb]

@@ -62,7 +62,7 @@ structure RtState where
   own : BitVec 64 → Prop
   live : List (BitVec 64 × Nat)
   /-- The thread-local storage of the prover's module in each thread: the dispatcher's block at `tls 0`, the pool's
-  worker `i`'s at `tls i`, numbered in the order of their creation, `0` for an `i` with no thread. The runtime's own memory lists its threads, so
+  worker `i`'s at `tls i`, numbered in the order of their creation, `0` for an `i` with no thread. Other threads of the process have no number (`TCB-runtime.md`, ThreadNumbers). The runtime's own memory lists its threads, so
   it determines them (`Runtime.inv_tls`): no proof chooses them. Only the pool's setup, which creates the threads,
   changes them. -/
   tls : Nat → BitVec 64
@@ -90,7 +90,10 @@ def ThreadRec (cur : BitVec 64) (σ : RtState) (d : DataMem) (i : Nat) : Prop :=
 /-- The runtime: `Inv σ d` says that the runtime's data in `d` matches `σ`. A write outside the
 memory the runtime owns keeps it (`inv_frame`), so the prover writes its own memory freely. The invariant names the
 threads' blocks of thread-local storage and their records (`inv_tls`): two states that both match `d` and name the thread `i` (`tls i ≠ 0`) have the
-same for it. A state need not name every thread: a thread's own code sees its stack and its `CURRENT` as its own memory, so in its view it is not named. The C
+same for it. A state need not name every thread. The code of a worker's START sees its own stack, its
+`CURRENT` and its start block as its own memory, so in its view it is not named; that view is for its own calls only. The contracts are trusted at the CALLER's view: a state that names every
+thread but the caller. In a claim Lean asks more: a call starts from the machine's own ghost state (`Runtime.at`), which names all the workers. Outside a dispatch the caller is the dispatcher, and that its proof takes no worker's view is
+trusted (`TCB-runtime.md`, LibraryView): at such a view a block that the worker has freed is not the runtime's, and `malloc` can return it. The C
 library that the prover is linked with is one runtime; the contracts hold for any runtime. -/
 structure Runtime where
   /-- The stack that the C library's functions may use below their RSP: a call taken as one step in a claim has at
@@ -98,6 +101,9 @@ structure Runtime where
   budget : Nat
   /-- The offset of std's thread-local `CURRENT` in a thread's block: `Contracts` asks that it is the `@DTPOFF` operand of the pinned code (`RuntimeFits`). -/
   current : BitVec 64
+  /-- The states from which a call that a CLAIM takes may start. No contract speaks of it: for the library it is every state (`RuntimeFits`), and the pool's machine
+  narrows it to its own ghost state (`Runtime.at`). -/
+  pre : RtState → Prop
   Inv : RtState → DataMem → Prop
   inv_frame : ∀ σ d d', Inv σ d → (∀ p, σ.own p → d'.get? p = d.get? p) → Inv σ d'
   /-- **The record law** (PROPOSED, for the user's decision): a state that names the pool's worker `i` (`tls i ≠ 0`) names its real record (`ThreadRec`). A contract's post
@@ -111,6 +117,13 @@ structure Runtime where
   inv_rec : ∀ σ d, Inv σ d → ∀ i, 0 < i → σ.tls i ≠ 0 → ThreadRec current σ d i
   /-- One memory gives one block of thread-local storage and one record for each thread that both states name. This is uniqueness only: `inv_rec` says WHICH record it is. -/
   inv_tls : ∀ σ σ' d, Inv σ d → Inv σ' d → ∀ i, σ.tls i ≠ 0 → σ'.tls i ≠ 0 → σ'.tls i = σ.tls i ∧ σ'.thr i = σ.thr i
+
+/-- **The runtime `rt`, a claim's calls starting from the state `σ₀`**: the pool's machine takes it at its own ghost state (`Safe.move`), so all claims' calls start from one
+common state, which names every worker, the caller too, with its block of thread-local storage and its record. -/
+def Runtime.at (rt : Runtime) (σ₀ : RtState) : Runtime := { rt with pre := (· = σ₀) }
+
+/-- A call that a claim takes from `σ`, with `S` bytes of stack: the stack is enough, and `σ` is a state from which a claim's call may start (`Runtime.pre`). -/
+def Runtime.Takes (rt : Runtime) (S : Nat) (σ : RtState) : Prop := rt.budget ≤ S ∧ rt.pre σ
 
 /-- The live heap blocks are pairwise apart: two blocks handed out, in one call or in two, share no
 byte. -/

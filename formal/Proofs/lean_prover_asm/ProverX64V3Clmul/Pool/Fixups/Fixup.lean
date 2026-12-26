@@ -19,6 +19,7 @@ arm of the fixup's table), the arm (`arm24_spec`, `armSet_spec`, `armK_spec`) an
 
 namespace ProverX64V3Clmul.Pool.Fixups
 
+open ProverAsm.Runtime (EnvIn walk_thenIn walk_casesIn roIn rwIn)
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt AtStop bucketAt FixupAt RawTableAt CountAt SegFixupsAt
@@ -33,11 +34,10 @@ def cpOff (tb : Nat) : Nat := [112, 120, 0, 128, 136, 104].getD tb 0
 /-- The directive of the arm of table `tb` (`fixupsArm tb`'s label). -/
 def armIdx (tb : Nat) : Nat := [147, 231, 193, 208, 170, 256].getD tb 0
 
-/-- What a segment's fixups read, from a run from `m`, in memory `d`: the output `o` holds the
-segment's fixups and overlay (`SegFixupsAt`), none of those bytes the last address and all outside
-the frame; the jump table, not wrapping and outside the frame; the counts mapped, not the last address, outside the frame and apart
-from those reads; the frame's
-words of the chunks' buffers and of the fixups' end. -/
+/-- What a segment's fixups read, from a run from `m`, in memory `d`: the output `o` holds the segment's fixups and
+overlay (`SegFixupsAt`), none of those bytes the last address and all outside the frame; the jump table, not wrapping
+and outside the frame; the counts mapped, not the last address, outside the frame and apart from those reads; the
+frame's words of the chunks' buffers and of the fixups' end. -/
 structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
     (fp ctrl : BitVec 64) (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat)
     (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)) : Prop where
@@ -59,7 +59,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- The fixup's bytes: mapped, not wrapping, apart from the frame. -/
@@ -97,8 +97,10 @@ theorem fix_head (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
     (h : SegAt m st.data.dmem o s fp ctrl t cp nch addr l) {i : Nat} (hi : i < s.fixups.size)
     (hrbx : reg st.data .rbx = foldC) (hrbp : reg st.data .rbp = ctrl)
     (hr10 : reg st.data .r10 = BitVec.ofNat 64 t.mask)
-    (hr8 : reg st.data .r8 = fp + BitVec.ofNat 64 (12 * i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 102) ∧
+    (hr8 : reg st.data .r8 = fp + BitVec.ofNat 64 (12 * i))
+    (hfr : FrameIn Rd Wr m)
+    (hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨ InRange (addrOf fixupsJT) 24 p → Rd p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 102) ∧
       FSame m st.data st'.data ∧ (∀ q, st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ProbeAt m t ctrl s.fixups[i].cell st'.data ∧
       reg st'.data .rdi = BitVec.ofNat 64 (foldHash s.fixups[i].cell) ∧
@@ -120,7 +122,9 @@ theorem fix_head (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
     load_eval (by rw [hb1]; exact hfx.cell)
   have hok := wFix_ok
   rw [wFix] at hok
-  refine walk_good hp wFix (by simpa [Shaped] using hok) hwf hpc hm hf hnf (fun _ h ↦ .inl h)
+  refine walk_good hp wFix (by simpa [Shaped] using hok) hwf hpc hm hf hnf hfr
+    (fenv_in1 hfr fun q hq ↦ hrd _ (.inl (.inr (.inr (.inr (.inl ⟨i, hi, inRange_self_add hq (by decide)⟩))))))
+    (fun _ h ↦ .inl h)
     fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   change Match env lf.S st1.data at hm1
   simp only [fixGood, Bool.and_eq_true, beq_iff_eq] at hg
@@ -205,8 +209,9 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
     (hregs : ∀ r ∈ dispKeep, reg st.data r = reg st0 r) (hr9 : reg st.data .r9 = reg st0 .r9)
     (hr8 : reg st.data .r8 = fp + BitVec.ofNat 64 (12 * i))
     (h08 : reg st0 .r8 = fp + BitVec.ofNat 64 (12 * i)) (hrbp : reg st.data .rbp = ctrl)
-    (hr11 : reg st.data .r11 = 0 - BitVec.ofNat 64 (48 * I)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    (hr11 : reg st.data .r11 = 0 - BitVec.ofNat 64 (48 * I)) (hfr : FrameIn Rd Wr m)
+    (hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨ InRange (addrOf fixupsJT) 24 p → Rd p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + armIdx s.fixups[i].table) ∧
         AtArm m st0 s.fixups[i] ((t.val I).delta % 2 ^ 32) st'.data)) st := by
   set p := fp + BitVec.ofNat 64 (12 * i) with hpdef
@@ -268,7 +273,16 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
         exact delta_alias ctrl I, trivial⟩
   have hok := wDisp_ok
   rw [wDisp] at hok
-  refine walk_good hp wDisp (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf
+  refine walk_good hp wDisp (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf hfr
+    (fenv_in hfr (fun e he q hq ↦ by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl | rfl
+      · exact hrd _ (.inl (hdr q hq))
+      · exact hrd _ (.inl (.inr (.inr (.inr (.inl ⟨i, hi, inRange_self_add hq (by decide)⟩)))))
+      · exact hrd _ (.inr (inRange_self_add hq (by decide)))) fun r h1 h2 ↦ by
+        simp only [List.length_cons, List.length_nil] at h2
+        simp only [List.mem_cons, List.not_mem_nil, or_false]
+        omega)
     (fun _ h ↦ .inl h) fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   change Match env lf.S st1.data at hm1
   simp only [dispGood, Bool.and_eq_true, beq_iff_eq] at hg
@@ -306,13 +320,14 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
     (h : SegAt m st0.dmem o s fp ctrl t cp nch addr l) (hnf : NoWrap (stackBelow m 208) 216)
     (hr9 : reg st0 .r9 = cp 2) {i : Nat} (hi : i < s.fixups.size) {δ : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + armIdx s.fixups[i].table))
-    (ha : AtArm m st0 s.fixups[i] δ st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    (ha : AtArm m st0 s.fixups[i] δ st.data) (hfr : FrameIn Rd Wr m)
+    (hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨ InRange (addrOf fixupsJT) 24 p → Rd p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (addr i) δ st'.data)) st := by
   have hs := ha.same
   obtain ⟨hc, hfo, dp, len, hdp, hlen, -, haddr⟩ := h.seg.count i hi
   have htb := (h.seg.fixup i hi).tableLt
-  have hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
+  have hro : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
       p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p := h.reads
   generalize s.fixups[i] = f at *
   -- The chunk's entry: read, so outside the frame and as at the head.
@@ -321,7 +336,7 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
     .inr (.inr (.inr (.inr (.inr (.inr ⟨f.table, htb, _, hc, inRange_self_add hq (by decide)⟩)))))
   have hag : ∀ q < 16, st.data.dmem.get? (entAddr (cp f.table) (f.row / 2 ^ 14) +
       BitVec.ofNat 64 q) = st0.dmem.get? (entAddr (cp f.table) (f.row / 2 ^ 14) +
-      BitVec.ofNat 64 q) := fun q hq ↦ hs.out _ (hrd _ (hent q hq)).2
+      BitVec.ofNat 64 q) := fun q hq ↦ hs.out _ (hro _ (hent q hq)).2
   have hdp' : WordAt st.data.dmem (entAddr (cp f.table) (f.row / 2 ^ 14)) 8 dp :=
     hdp.of_agree fun q hq ↦ hag q (by omega)
   have hlen' : WordAt st.data.dmem (entAddr (cp f.table) (f.row / 2 ^ 14) + 8#64) 8 len := by
@@ -335,12 +350,14 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
   have hreg : Mapped st.data.dmem (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 := by
-    refine ⟨fun q hq ↦ ?_, noWrap_of_low fun q hq ↦ (hrd _ (hent q hq)).1,
-      apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (hrd _ (hent q hq)).2⟩
+    refine ⟨fun q hq ↦ ?_, noWrap_of_low fun q hq ↦ (hro _ (hent q hq)).1,
+      apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (hro _ (hent q hq)).2⟩
     rcases Nat.lt_or_ge q 8 with hq8 | hq8
     · exact hdp'.1 q hq8
     · have := hlen'.1 (q - 8) (by omega)
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (q - 8) = q by omega] at this
+  have hreg' : ∀ q < 16, Rd (entAddr (cp f.table) (f.row / 2 ^ 14) + BitVec.ofNat 64 q) := fun q hq ↦
+    hrd _ (.inl (hent q hq))
   -- The frame's word of the chunks' buffer.
   have hslot : ∀ tb < 6, tb ≠ 2 → WordAt st.data.dmem (fr m (cpOff tb + 8)) 8 (cp tb).toNat :=
     fun tb htb6 htb2 ↦ (h.slots tb htb6 htb2).of_agree fun q hq ↦ by
@@ -353,9 +370,9 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
   simp only [FieldOk] at hfo'
   -- The count's address, by the table.
   have hcnt : ∀ {a : BitVec 64}, a = addr i →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
         AtCnt m st0 a δ st'.data)) st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
         AtCnt m st0 (addr i) δ st'.data)) st := fun he hx ↦ he ▸ hx
   have h24 : f.table ≠ 2 → f.table ≠ 5 →
       addr i = BitVec.ofNat 64 (dp + 24 * (f.row % 2 ^ 14) + (8 + 4 * f.field)) := fun h2 h5 ↦ by
@@ -363,34 +380,34 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
       ite_eq_right h5]
   rcases (by omega : f.table = 0 ∨ f.table = 1 ∨ f.table = 2 ∨ f.table = 3 ∨ f.table = 4 ∨
     f.table = 5) with htb' | htb' | htb' | htb' | htb' | htb'
-  · rw [htb'] at hpc hreg hdp' hfo'
+  · rw [htb'] at hpc hreg hreg' hdp' hfo'
     simp only [armIdx] at hpc
     exact hcnt (h24 (by omega) (by omega)).symm
       (arm24_spec hp wArm0 (by have := wArm0_ok; rwa [wArm0] at this) hpc hnf ha
-        (hslot 0 (by decide) (by decide)) hreg hdp' (by simpa using hfo'))
-  · rw [htb'] at hpc hreg hdp' hfo'
+        (hslot 0 (by decide) (by decide)) hreg hfr hreg' hdp' (by simpa using hfo'))
+  · rw [htb'] at hpc hreg hreg' hdp' hfo'
     simp only [armIdx] at hpc
     exact hcnt (h24 (by omega) (by omega)).symm
       (arm24_spec hp wArm1 (by have := wArm1_ok; rwa [wArm1] at this) hpc hnf ha
-        (hslot 1 (by decide) (by decide)) hreg hdp' (by simpa using hfo'))
-  · rw [htb'] at hpc hreg hdp'
+        (hslot 1 (by decide) (by decide)) hreg hfr hreg' hdp' (by simpa using hfo'))
+  · rw [htb'] at hpc hreg hreg' hdp'
     simp only [armIdx] at hpc
-    refine hcnt ?_ (armSet_spec hp hpc hnf ha hr9 hreg hdp')
+    refine hcnt ?_ (armSet_spec hp hpc hnf ha hr9 hreg hfr hreg' hdp')
     rw [haddr, htb']
     simp only [rowSize, countOff, ite_true]
-  · rw [htb'] at hpc hreg hdp' hfo'
+  · rw [htb'] at hpc hreg hreg' hdp' hfo'
     simp only [armIdx] at hpc
     exact hcnt (h24 (by omega) (by omega)).symm
       (arm24_spec hp wArm3 (by have := wArm3_ok; rwa [wArm3] at this) hpc hnf ha
-        (hslot 3 (by decide) (by decide)) hreg hdp' (by simpa using hfo'))
-  · rw [htb'] at hpc hreg hdp' hfo'
+        (hslot 3 (by decide) (by decide)) hreg hfr hreg' hdp' (by simpa using hfo'))
+  · rw [htb'] at hpc hreg hreg' hdp' hfo'
     simp only [armIdx] at hpc
     exact hcnt (h24 (by omega) (by omega)).symm
       (arm24_spec hp wArm4 (by have := wArm4_ok; rwa [wArm4] at this) hpc hnf ha
-        (hslot 4 (by decide) (by decide)) hreg hdp' (by simpa using hfo'))
-  · rw [htb'] at hpc hreg hdp'
+        (hslot 4 (by decide) (by decide)) hreg hfr hreg' hdp' (by simpa using hfo'))
+  · rw [htb'] at hpc hreg hreg' hdp'
     simp only [armIdx] at hpc
-    refine hcnt ?_ (armK_spec hp hpc hnf ha (hslot 5 (by decide) (by decide)) hreg hdp')
+    refine hcnt ?_ (armK_spec hp hpc hnf ha (hslot 5 (by decide) (by decide)) hreg hfr hreg' hdp')
     rw [haddr, htb']
     simp only [rowSize, countOff]
     rfl
@@ -410,8 +427,10 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
     (h : SegAt m st.data.dmem o s fp ctrl t cp nch addr l) {i : Nat} (hi : i < s.fixups.size)
     (hrbx : reg st.data .rbx = foldC) (hrbp : reg st.data .rbp = ctrl)
     (hr10 : reg st.data .r10 = BitVec.ofNat 64 t.mask) (hr9 : reg st.data .r9 = cp 2)
-    (hr8 : reg st.data .r8 = fp + BitVec.ofNat 64 (12 * i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    (hr8 : reg st.data .r8 = fp + BitVec.ofNat 64 (12 * i)) (hfr : FrameIn Rd Wr m)
+    (hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨ InRange (addrOf fixupsJT) 24 p → Rd p)
+    (hwc : ∀ i < s.fixups.size, ∀ q < 4, Rd (addr i + BitVec.ofNat 64 q) ∧ Wr (addr i + BitVec.ofNat 64 q)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
       (FixPost m st.data (addr i) (deltaOf s i hi) st'.data ∧
         st'.pc = if i + 1 = s.fixups.size then Host.addrOf (k + 284)
           else Host.addrOf (k + 94))) st := by
@@ -425,16 +444,22 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
     exact Nat.and_le_right
   have hδ : (t.val I).delta % 2 ^ 32 = deltaOf s i hi := by
     simp [deltaOf, hv, hval]
+  have hm0 : 0 < t.mask := by
+    obtain ⟨j, hjl, hjf, -⟩ := find_full hfind
+    exact h.seg.table.mask_pos hjl hjf
   -- The count's word.
   obtain ⟨ham, haA⟩ := h.counts i hi
   have haw : NoWrap (addr i) 4 := noWrap_of_low fun q hq ↦ (haA q hq).1
   have hap : Apart (stackBelow m 208) 216 (addr i) 4 :=
     apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (haA q hq).2
-  refine Eventually.bind (fix_head hp hpc hrsp hf hnf h hi hrbx hrbp hr10 hr8)
+  refine Eventually.bindR (fix_head hp hpc hrsp hf hnf h hi hrbx hrbp hr10 hr8 hfr hrd)
     fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hs1, hmem1, hA1, hrdi1, hr141, hr81, hk1⟩
   · exact .done _ (.inl h1)
-  refine Eventually.bind (probe_spec hp hpc1 hA1 hrdi1 hr141 hfind) fun st2 h2 ↦ ?_
+  refine Eventually.bindR (probe_spec hp hpc1 hA1 hrdi1 hr141 hfind hfr
+    (fun j hj ↦ hrd _ (.inl (.inr (.inr (.inr (.inr (.inl ⟨hm0, j, hj, rfl⟩)))))))
+    fun j hj hf q hq ↦ hrd _ (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨h.seg.table.mask_pos hj hf, _,
+      Nat.and_le_right, .inl (inRange_self_add hq (by decide))⟩)))))))) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hps, hr112⟩
   · exact .done _ (.inl h2)
   obtain ⟨hd2, hrsp2, hk2, -, hdf2⟩ := hps
@@ -448,18 +473,18 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [probeKept])).trans
       (hk1 r hr)
   have hr82 : reg st2.data .r8 = reg st.data .r8 := (hk2 .r8 (by simp [probeKept])).trans hr81
-  refine Eventually.bind (fix_disp hp h hnf hi hI (find_full hfind) hpc2 hs2 hmem2
+  refine Eventually.bindR (fix_disp hp h hnf hi hI (find_full hfind) hpc2 hs2 hmem2
     (fun r hr ↦ hreg2 r (by
       simp only [dispKeep, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [fixKeep]))
     (hreg2 .r9 (by simp [fixKeep])) (hr82.trans hr8) hr8
-    ((hreg2 .rbp (by simp [fixKeep])).trans hrbp) hr112) fun st3 h3 ↦ ?_
+    ((hreg2 .rbp (by simp [fixKeep])).trans hrbp) hr112 hfr hrd) fun st3 h3 ↦ ?_
   rcases h3 with h3 | ⟨hpc3, hA3⟩
   · exact .done _ (.inl h3)
-  refine Eventually.bind (fix_arm hp h hnf hr9 hi hpc3 hA3) fun st4 h4 ↦ ?_
+  refine Eventually.bindR (fix_arm hp h hnf hr9 hi hpc3 hA3 hfr hrd) fun st4 h4 ↦ ?_
   rcases h4 with h4 | ⟨hpc4, hC4⟩
   · exact .done _ (.inl h4)
-  refine (cnt_step hp hnf hpc4 hC4 h.fend ham haw hap).mono fun st5 ⟨hP, hpc5⟩ ↦ .inr ⟨?_, ?_⟩
+  refine (cnt_step hp hnf hpc4 hC4 h.fend ham haw hap hfr (hwc i hi)).monoR fun st5 ⟨hP, hpc5⟩ ↦ .inr ⟨?_, ?_⟩
   · rw [← hδ]; exact hP
   · rw [hpc5, hr8]
     have hlow := h.seg.fpLow

@@ -185,7 +185,7 @@ theorem vw_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hrsi]
     exact hR 32 rfl (by decide)
   have hRt : RtPre rt Sv σ0 st1.data :=
-    Callees.rtpre_callee hpre.1 hSv (by decide) hrsp1 hk1 hrt1.1.1 hrt1.1.2.2.1
+    Callees.rtpre_callee hpre.1 hSv (by decide) hrsp1 hk1 hrt1.1.1 hrt1.1.2.2.1.1
   have hsr : ∀ a, scratchRet st1.data Sv a → scratchRet m0 S a := fun a ha ↦ by
     unfold scratchRet at ha ⊢
     rw [hrsp1] at ha
@@ -300,7 +300,7 @@ theorem vw_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `VwP`: the count, the runtime, the result's words
-    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.got,
+    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, ⟨hrp.got, hrp.threads⟩,
       fun a ha ↦ (hown a ha).elim .inl fun h ↦ .inr (.inl (unm_of_kept hk1 h))⟩, hrt1.2.trans hhole⟩
     have hng' : NoGift σ0 σ1 m0 := fun a ha ↦ (hown a ha).imp_right (unm_of_kept hk1)
     set o := reg st1.data .rdi with hodef

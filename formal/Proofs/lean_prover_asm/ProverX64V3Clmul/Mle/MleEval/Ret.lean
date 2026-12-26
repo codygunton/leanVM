@@ -54,17 +54,12 @@ theorem post_plain
   have hP := h.parts
   have hD0 := hP.dispAt
   have hrdi : (reg m0 .rdi, 24) ∈ mleRegions m0 table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      vtableRegions (dispatchVtables fillEqVtables) := by
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := by
     simp [mleRegions]
   have n1 : (reg m0 .rdi, 24) ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) := fun e ↦ by
     cases congrArg Prod.snd e
-  have n2 : (reg m0 .rdi, 24) ≠ (addrOf inTaskTlsIndexLabel, 16) := fun e ↦ by cases congrArg Prod.snd e
-  have n3 : (reg m0 .rdi, 24) ≠ (addrOf FillTab.vtLabel, vtableCall + 8) := fun e ↦ by
-    have := congrArg Prod.snd e
-    simp [vtableCall] at this
   have hmo : Mapped m0.dmem (reg m0 .rdi) 24 := h.2.2.2.2.2.2.2.2.2.1
-  have hA := hP.area hrdi n1 n2 n3 le_rfl hmo
+  have hA := hP.area hrdi n1 le_rfl hmo
   -- The result's bytes and the stack hold none of the dispatch's shared bytes.
   have hnotW : ∀ q, (mleDisp T pool wp cell sc σ.thr).Shared sc.lines m0.dmem q →
       ¬ (scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q) := fun q hq hc ↦ by
@@ -80,8 +75,7 @@ theorem post_plain
       (fun i hi hpos ↦ by rw [hlive]; exact (hD0.tls i hi).2.1 hpos) fun _ hb ↦ .inl (hlive ▸ hb)
   -- `IN_TASK`'s byte: a region apart from the result, off the stack.
   have hitM : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ mleRegions m0 table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-      vtableRegions (dispatchVtables fillEqVtables) := hP.itMem
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := hP.itMem
   have hin : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 :=
     hP.inTask.of_agree fun i hi ↦ ProverX64V3Clmul.KeccakGkr.Frame.get_eq hf
       (hP.region_own hitM (FillTab.inRange_add_of_lt hi)).1 (fun hc ↦ by

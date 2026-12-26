@@ -394,7 +394,7 @@ regions and those blocks are apart, off the stack, none of the runtime's; the sc
 them and none of the read-only data; the pool's memory and the statics a dispatch reads are apart from
 the stack, the scratches, the regions and the blocks (`SharedApart`, which the return's `DispatchRt`
 needs); the vtables of the jobs it and its callees publish are off all of these, and no byte of a scratch is on
-the stack (`DispatchSafe`); the pool's threads do not write the read-only data (`LateApart`). -/
+the stack (`DispatchSafe`); the pool's threads do not write the read-only data (`LateApart`); it calls `transform` and `rows`, which reach `SCRATCH` (`ScratchIndexPre`). -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -422,7 +422,8 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     DispatchSafe σ S pool wp T sc (openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables)
       (a.regions ++ a.owned ++ a.psBufs.blocks) m ∧
     LateApart σ T sc.tbs (tableRegions (openTables ++ calleeTables) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
-      vtableRegions (dispatchVtables TranscriptTier.grindVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel])
+      vtableRegions (dispatchVtables TranscriptTier.grindVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    ScratchIndexPre S σ T pool wp cell sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m
 
 /-- `open_batch_mixed_whir_stacked`'s return: the `ProverState` at `ps` holds a state of some sponge
 and a proof and openings in live heap blocks, and, if the program accepts along the honest script

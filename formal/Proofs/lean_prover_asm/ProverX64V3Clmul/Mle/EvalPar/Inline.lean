@@ -65,7 +65,7 @@ theorem AtGo.stack_not_J (h : AtGo i k rt S σ X lines m0 σc linesc pt table.le
       unfold InRange at hJ ⊢; simp only [mleY] at hJ; omega
     exact hframe (o := 72) (by decide) (by decide) this
   · exact harea hj.cA hJ
-  · exact harea hj.wtA.ro hJ
+  · exact harea hj.wtA hJ
   · exact (h.mid.stack hb0 hq0).2.2.1 (.inr (.inl (.inr (.inr hJ))))
 
 /-- **The inline path**: the trampoline on `[0, rows)`, the combine and the tail. -/
@@ -187,7 +187,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
     · refine hfrw (o := 72) (by decide) (by decide) ?_
       unfold InRange at hq ⊢; simp only [hy, mleY] at hq; omega
     · exact hareaAg hj.cA q hq
-    · exact hareaAg hj.wtA.ro q hq
+    · exact hareaAg hj.wtA q hq
   have hcell1 : WordAt st1.data.dmem X.cell 8 X.w0 := hdisp.pub.cellW.of_agree fun i hi' ↦ by
     have hin : InRange X.cell 8 (X.cell + BitVec.ofNat 64 i) := FillTab.inRange_add_of_lt hi'
     have hs : X.Shared linesc dz (X.cell + BitVec.ofNat 64 i) := .inr (.inl (.inr (.inr hin)))

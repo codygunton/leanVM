@@ -23,11 +23,13 @@ variable [Host] {k : Nat} {c : Ctx} {s s2 : LS} {L : Nat} {m m2 : MachineData} {
   {sid : Nat}
 
 /-- **A fault after a step, as `HintPost`**: from the entry `m` (the loop at `s`) to `m2` (the
-loop at `s2`, the Keccak steps and the rows handed kept, the locals too), then a fault's exit. -/
+loop at `s2`, the Keccak steps and the rows handed kept, the locals too), then the
+exit of a fault of `f`'s tag. -/
 theorem hintPost_of_fault (hon : On c s L m) (hon2 : On c s2 L m2) (hstep : Step c s s2 [] m m2)
     (hkl : KeepsLocals c true m m2) (hks : s2.ks = s.ks) (hes : s2.es = s.es) {f : Fault}
-    (hrun : runHint s.mem s.r h sid = .error f) {st : MachineState}
-    (hP : FaultPost c k s2 L m2 st) : HintPost c k s L h sid m st := by
+    (hrun : runHint s.mem s.r h sid = .error f) {st : MachineState} {ft : Nat}
+    (hP : FaultPost c k s2 L ft m2 st) (htf : ft = SegWalk.faultTag f := by rfl) : HintPost c k s L h sid m st := by
+  subst htf
   rcases hP with ⟨hpc, kl, s', eb, hon', hst', herr, hfr, hks', hes'⟩ | hstop
   · exact .inl ⟨hkl.trans kl, .inr ⟨hpc, s', eb, f, hon', Step.trans hon hon2 hstep hst', herr,
       hfr, hrun, hks'.trans hks, hes'.trans hes⟩⟩

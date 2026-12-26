@@ -197,7 +197,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
     hdf2, (hk_leaf hhk hm hA.wf rfl).trans hcase.2,
-    .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
+    .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := e.toCut) hb) hb)

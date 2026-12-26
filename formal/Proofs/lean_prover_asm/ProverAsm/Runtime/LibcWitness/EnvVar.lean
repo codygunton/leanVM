@@ -45,13 +45,13 @@ theorem not_mem_of {P : BitVec 64 → Prop} {a q : BitVec 64} {n : Nat} (hno : a
 variable [Host] {k S : Nat}
 
 /-- **`std::env::var::inner` meets `DBG_PROF`'s contract** on the witness's runtime. -/
-theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) {B : Nat} : EnvVarDbgProfSpec (wrt B) S := by
+theorem envVarDbgProf_spec (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {B : Nat} : EnvVarDbgProfSpec (wrt B) S := by
   intro σ
   refine spec_df' hdf (fun _ h => h.2.2.1) fun m hm => ?_
   obtain ⟨hpre, -, -, -, -, -, -, hmap, hnw, hga, hres, -⟩ := hm
   have hstk0 := stackOk_zero hpre.1
   have hno : (reg m .rdi).toNat + 32 ≤ 2 ^ 64 := hnw
-  rw [show Kraken.label! envVarLabel = Host.addrOf (k + off 71) from lbl hp rfl]
+  rw [show Kraken.label! envVarLabel = Host.addrOf (k + off 68) from lbl hp rfl]
   -- `ev0`: the tag word `1`, RAX `2 ^ 63`
   let env0 := Env.ofMachine m [(reg m .rdi, 8)]
   have hwf0 : env0.WF := Env.wf_of ⟨⟨fun i hi => hmap i (by omega),
@@ -61,7 +61,7 @@ theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) {B : Nat} : EnvVa
   refine exec_at (blk hp rfl (by simp [ev0])) e_ev0 hwf0 (fun _ h => nomatch h) rfl hm0
     fun st1 hm1 hpc1 => ?_
   simp only [PcOk] at hpc1
-  rw [nxt (i := 71) rfl] at hpc1
+  rw [nxt (i := 68) rfl] at hpc1
   have hs1 : Saved m st1.data := Match.saved hm0 hm1 hwf0 rfl (by decide)
   have hsp1 : reg st1.data .rsp = rspOf m := Match.reg_eq hm0 hm1 rfl rfl
   have hdi1 : reg st1.data .rdi = reg m .rdi := Match.reg_eq hm0 hm1 rfl rfl
@@ -94,7 +94,7 @@ theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) {B : Nat} : EnvVa
   refine exec_at (blk hp rfl (by simp [ev1])) e_ev1 hwf1 (fun _ h => nomatch h) hpc1 hm1'
     fun st2 hm2 hpc2 => ?_
   simp only [PcOk] at hpc2
-  rw [nxt (i := 72) rfl] at hpc2
+  rw [nxt (i := 69) rfl] at hpc2
   have hs2 : Saved m st2.data := hs1.trans (Match.saved hm1' hm2 hwf1 rfl (by decide))
   have hsp2 : reg st2.data .rsp = rspOf m := (Match.reg_eq hm1' hm2 rfl rfl).trans hsp1
   have hw1 : WordAt st2.data.dmem (reg m .rdi + 8#64) 8 (2 ^ 63) := by
@@ -125,7 +125,7 @@ theorem envVarDbgProf_spec (hp : Placed libc k) (hdf : DfKept) {B : Nat} : EnvVa
   have hslot : ∀ i < 8, st2.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := fun i hi =>
     hsame _ (not_mem_of hno16 (fun j hj => (hres j (by omega)).2) (slot_scratchRet hpre.1 hi))
-  refine Eventually.mono (ret1 hp (i := 73) rfl (by simp [ev2]) e_ev2 rfl rfl rfl (by decide)
+  refine Eventually.mono (ret1 hp (i := 70) rfl (by simp [ev2]) e_ev2 rfl rfl rfl (by decide)
     hpc2 hstk0 hsp2 hslot) fun st3 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, ?_⟩
   have hs3 : Saved m st3.data := hs2.trans h5
   have hsame3 : ∀ p, ¬ InRange (reg m .rdi) 32 p → st3.data.dmem.get? p = m.dmem.get? p :=

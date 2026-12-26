@@ -200,12 +200,11 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     rw [hpt i hi']
     rfl
   have hrA : FillTab.Area S σ X sc.lines m0 (reg m0 .rcx) (24 * (point.take lv).length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
-      (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
+    PackedEq.area_of_arg hP (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
       (by show 0 < 24 * point.length; omega)
       (by show 24 * (point.take lv).length ≤ 24 * point.length; omega) hmap
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts hP htab
+    PackedEq.consts_of_parts hP (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)) htab
   have hrcx1 : reg mc .rsi = reg m0 .rcx :=
     (hreg1 _ _ hsiC).trans (H.regs .rcx (by simp))
   have hlvS : lvS.eval env = BitVec.ofNat 64 lv := by

@@ -113,7 +113,8 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rdi = some (.ptr 0 152) ∧ wErr.S0.reg .rcx = some (.ptr 0 472) ∧
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk wErr.S0 = true := by decide +kernel
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
@@ -163,7 +164,8 @@ theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 
     wErr2.S0.reg .rdi = some (.ptr 0 152) ∧ wErr2.S0.reg .rcx = some (.ptr 0 472) ∧
     wErr2.S0.reg .rsi = some (.load 0 80 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk wErr2.S0 = true := by decide +kernel
 
 /-- **`wErr2Ret`'s error leaf** (7658). -/
 theorem err2Ret_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧
@@ -244,7 +246,8 @@ theorem heapErr_leaf : w7846.S0.reg .rdi = some (.ptr 0 152) ∧
     w7846.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin w7846.S0 heapLimD = true ∧
     frameFree true [] heapLimD = true ∧
     (List.range 4).all (fun t ↦
-      findWrite 0 (472 + t) w7846.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true := by
+      findWrite 0 (472 + t) w7846.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true ∧
+    dxOk w7846.S0 = true := by
   decide +kernel
 
 /-- **The fault's return** (`.LBB484_1028`, from 7866). -/

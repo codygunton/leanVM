@@ -53,7 +53,27 @@ theorem scratch_O {d : MachineData} (hr : rspOf d = r.c.R - 8#64) {p : BitVec 64
   unfold scratch at h
   rwa [hr] at h
 
+/-- The chunks' `Vec`'s block and an old chunk's are apart, neither wrapping. -/
+theorem outer_cBk (P : r.Loc) {y z : Region} (hy : y ∈ r.xT.outer.block 24) (hz : z ∈ r.cBk) :
+    Apart y.1 y.2 z.1 z.2 ∧ NoWrap y.1 y.2 ∧ NoWrap z.1 z.2 :=
+  ⟨(List.pairwise_append.1 (List.pairwise_append.1 (oth_disj P).2).2.1).2.2 y hy z hz,
+    (P.rows.live y (mem_ob (List.mem_append_left _ hy))).2.2,
+    (P.rows.live z (mem_ob (List.mem_append_right _ hz))).2.2⟩
+
 namespace Push
+
+/-- A frame byte is not the runtime's, a callee's stack's (RSP `R - 8`) or unmapped. -/
+theorem frame_stable (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
+    (hr : rspOf dc = r.c.R - 8#64) {p : BitVec 64}
+    (hp : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) :
+    ¬ σc.own p ∧ ¬ scratch dc r.c.S p ∧ (dc.dmem.get? p).isSome := by
+  have F := hb.frameOk P
+  have hm := mapped_byte F.mapped hp
+  refine ⟨fun ho ↦ ?_, fun hs ↦ frame_not_O P hp (scratch_O hr hs), H.frame.1 _ hm⟩
+  rcases H.own0 ho with h | h | ⟨y, hy, hin⟩
+  · exact F.notOwned p ⟨_, List.mem_singleton_self _, hp⟩ h
+  · exact not_isNone_of_isSome hm h
+  · exact BaseOk.rb_not_frame P (mem_ob hy) hin hp
 
 /-- A block of another table is live under the push's runtime. -/
 theorem oth_live (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) {y : Region}
@@ -76,6 +96,17 @@ theorem stable (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     · exact BaseOk.rb_not_scratch P (mem_ob h) hin hsr
     · exact (handed_byte h hin).2.2 ((hb.scratch_eq P).1 hsr)
 
+/-- **`grow_one`'s gifts are no old chunk's bytes**: table `t`'s frame bytes, the chunks' `Vec`'s
+block. -/
+theorem gift_cBk (P : r.Loc) {a : BitVec 64} {n : Nat}
+    (ha : ∀ q, InRange a n q → InRange r.tA 32 q) (q : BitVec 64)
+    (hq : InRange a n q ∨ InRegions (r.xT.outer.block 24) q) : ¬ InRegions r.cBk q := by
+  rintro ⟨z, hz, hin⟩
+  rcases hq with hq | ⟨y, hy, hin'⟩
+  · exact BaseOk.rb_not_frame P (mem_ob (List.mem_append_right _ hz)) hin (BaseOk.tA_frame P (ha q hq))
+  · obtain ⟨h1, h2, h3⟩ := outer_cBk P hy hz
+    exact not_inRange_of_apart' h2 h3 h1 hin' hin
+
 /-- **The push after a call into the runtime** from `dc` (RSP `R - 8`) to `d'`: its `RtPost` with
 gifts `G` (table `t`'s frame bytes, which it does not take, or `ob`'s), the live blocks `A`
 swapped for `B`, each of `B` old or handed out; `nb'` the push's blocks after. -/
@@ -87,7 +118,8 @@ theorem call (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
     (hA : ∀ y ∈ b.σ1.live, y ∉ r.ob → y ∉ A)
     (hnb : ∀ y, y ∈ nb' ↔ (y ∈ nb ∧ y ∉ A) ∨ y ∈ B)
     (hB : ∀ y ∈ B, y ∈ r.ob ∨ Handed r.c.S σc σ' (InRegions r.ob) dc d' y.1 y.2)
-    (hdisj : Disjoint (r.oth ++ nb')) (hpos : ∀ y ∈ nb', 0 < y.2) (hhk : HoleKept dc d') :
+    (hdisj : Disjoint (r.oth ++ nb')) (hpos : ∀ y ∈ nb', 0 < y.2) (hhk : HoleKept dc d')
+    (hGc : ∀ p, G p → ¬ InRegions r.cBk p) (hAc : ∀ y ∈ r.cBk, y ∉ A) :
     r.Push b σ' nb' d' := by
   have hk : Kept dc.dmem d'.dmem := hrt.1.2
   have hla : LiveApart σ' d'.dmem := hrt.2.2.1
@@ -104,7 +136,27 @@ theorem call (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
       · exact .inr h4
   refine ⟨((ProverX64V3Clmul.KeccakGkr.Frame.trans H.frame
     (ProverX64V3Clmul.KeccakGkr.Frame.of_post hrt)).mono (fun p hp ↦ ?_) fun _ h ↦ h).giftW
-    (fun p hp ↦ ?_) (fun p ho hp ↦ ?_), hlive, fun y hy ↦ ?_, hdisj, hpos, H.hole.trans hhk⟩
+    (fun p hp ↦ ?_) (fun p ho hp ↦ ?_), hlive, fun y hy ↦ ?_, hdisj, hpos, H.hole.trans hhk,
+    fun y hy ↦ (hnb y).2 (.inl ⟨H.chunks y hy, hAc y hy⟩), fun p hp hn ↦ ?old, fun p hp hn ↦ ?fr⟩
+  case old =>
+    obtain ⟨n1, n2, n3⟩ := H.stable P hb hr (p := p)
+      (.inr (let ⟨y, hy, hin⟩ := hp; ⟨y, H.chunks y hy, hin⟩))
+    refine (hrt.2.2.2.1 p fun hc ↦ ?_).trans (H.old p hp hn)
+    rcases hc with h | h | h | h
+    · exact n1 h
+    · exact n2 h
+    · exact hGc p h hp
+    · exact not_isNone_of_isSome n3 h
+  case fr =>
+    obtain ⟨n1, n2, n3⟩ := H.frame_stable P hb hr hp
+    refine (hrt.2.2.2.1 p fun hc ↦ ?_).trans (H.fr p hp hn)
+    rcases hc with h | h | h | h
+    · exact n1 h
+    · exact n2 h
+    · rcases hG p h with h | ⟨y, hy, hin⟩
+      · exact hn (.inr (.inl h))
+      · exact BaseOk.rb_not_frame P (mem_ob hy) hin hp
+    · exact not_isNone_of_isSome n3 h
   · rcases hp with h | h
     · exact h
     · exact .inl (.inl (RC.scratch_ret P hr h))
@@ -147,7 +199,8 @@ theorem malloc (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     (fun y hy ↦ .inr (by
       rw [List.mem_singleton.1 hy]
       exact ⟨hd.1, hd.2.1, fun i hi ↦ ⟨(hd.2.2 i hi).1.imp_right (·.imp_right False.elim),
-        (hd.2.2 i hi).2⟩⟩)) ⟨fun y hy ↦ ?_, ?_⟩ (fun y hy ↦ ?_) hhk
+        (hd.2.2 i hi).2⟩⟩)) ⟨fun y hy ↦ ?_, ?_⟩ (fun y hy ↦ ?_) hhk (fun _ h ↦ h.elim)
+    (fun _ _ h ↦ by cases h)
   · rw [← List.append_assoc] at hy
     rcases List.mem_append.1 hy with hy | hy
     · exact H.disj.1 y hy
@@ -210,6 +263,10 @@ theorem grow (P : r.Loc) (hb : r.BaseOk b) {rest : List Region}
   refine H.call P hb hr hrt (fun q hq ↦ hq.imp (ha q) fun ⟨y, hy, hin⟩ ↦ ⟨y, hob y hy, hin⟩)
     (fun q ho hq htA ↦ ?_) hls (fun y _ hy h ↦ hy (hob y h)) (fun y ↦ ?_) (fun y hy ↦ ?_)
     ⟨fun y hy ↦ ?_, ?_⟩ (fun y hy ↦ ?_) hhk
+    (gift_cBk P ha) (fun y hy h ↦ by
+      have h1 := apart_self_pos (outer_cBk P h hy).1
+      have h2 := rb_pos (mem_ob (r := r) (List.mem_append_right _ hy))
+      omega)
   · rcases hq with hq | ⟨y, hy, hin⟩
     · exact hno q ⟨_, List.mem_singleton_self _, hq⟩ ho
     · exact BaseOk.rb_not_frame P (mem_ob (hob y hy)) hin (BaseOk.tA_frame P htA)

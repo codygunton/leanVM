@@ -202,6 +202,9 @@ public theorem store_ok :
     pushLeafG .rbp readKeep [.r13] [(.rdi, 128)] (.un .trunc .W32 (.reg .rbx)) rP.S0 = true := by
   exact ⟨⟨_, rS, by decide +kernel, by decide +kernel⟩, by decide +kernel, by decide +kernel⟩
 
+/-- `KeccakInput`'s call has the pc in EDX. -/
+public theorem rKe_dx : dxOk rKe.S0 = true := by decide +kernel
+
 /-- **`KeccakInput`'s call** (`rKe`, as `fault_exitG` takes it): `ExecError::new` into
 `464(%rsp)`, the fault's tag `9` at `752(%rsp)`; **and the return** (`rKer`) to the error exit. -/
 public theorem keccakInput_leaves :

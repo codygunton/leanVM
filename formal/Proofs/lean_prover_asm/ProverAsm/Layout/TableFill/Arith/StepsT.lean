@@ -147,7 +147,7 @@ theorem runT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) 
     (hplt : PltJmp "__tls_get_addr") (hrd : Off c (reg c.m0 .rdi))
     (hd : FillDisp k (O true) (cT true) (cD true) c (Deref.TP c Sr)) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TableFillPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
+      TableFillPost c.rt c.S c.σ c.Th c.T c.pool c.wp c.cell c.tb c.sc c.kind c.a c.m0 st.data) ∨ AtStop st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHeadT he hk hS hp hrd).bind fun st1 ⟨_, h1⟩ => ?_
   refine (toJT he hk hS hp h1 h1.p).bind fun st2 h2 => ?_

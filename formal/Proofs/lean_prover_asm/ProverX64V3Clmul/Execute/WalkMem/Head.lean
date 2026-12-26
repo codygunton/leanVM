@@ -131,20 +131,26 @@ section
 variable [Host] (k : Nat) (c : Ctx) (a : Start) (L : Nat)
 
 /-- **Where the head goes**, from `n` steps: the write-back, the error exit, a stop, or a pass's
-first state. -/
+first state, the pc's words in place. -/
 def HeadGoal (n : Nat) (st : MachineState) : Prop :=
   ExitSt k c a L st ∨ ErrSt k c a L st ∨ AtStop st ∨
-    ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a L s0 0 st ∨ DispSt k c a L s0 st)
+    ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
+      DispSt k (c.withPc (some s0.r.pc)) a L s0 st)
+
+/-- **Where a pass begins**, from the head's state `s`: a stop, the hint loop's body, or the
+dispatch. -/
+def PassGoal (s : LS) (st : MachineState) : Prop :=
+  AtStop st ∨ TopSt k c a L s 0 st ∨ DispSt k c a L s st
 
 /-- **What every stage of the head keeps**: the loop's state `s`, its run, the model's walk and
 the limit, RBP the `Mem` and R14 the `Run`. -/
-structure HeadCore (s : LS) (m : MachineData) : Prop where
+structure PassCore (s : LS) (m : MachineData) : Prop where
   on : On c s L m
   acc : Acc c a s [] m
   rel : Rel c a s
   lim : LimitOk L s.r.steps
   pcLt : s.r.pc < 2 ^ 32
-  fpLt : s.r.fp < 2 ^ 32
+  fpLt : s.r.fp < ProverAsm.Model.Execute.maxCells
   wf : PlanWF c.plan
   ins : InsMatch c.plan c.prog
   cnt : CountsOk s.mem s.r
@@ -153,19 +159,23 @@ structure HeadCore (s : LS) (m : MachineData) : Prop where
   rbp : reg m .rbp = c.ma
   r14 : reg m .r14 = c.ra
 
+/-- **What every stage of the head's tests keeps**: `PassCore`, no pc's words in place. -/
+structure HeadCore (s : LS) (m : MachineData) : Prop extends PassCore c a L s m where
+  pcNone : c.pc = none
+
 end
 
 section
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- The plan's facts the head reads: its op count, below `2^32`, not zero. -/
-theorem HeadCore.size {s : LS} {m : MachineData} (H : HeadCore c a L s m) :
+theorem PassCore.size {s : LS} {m : MachineData} (H : PassCore c a L s m) :
     0 < c.plan.prog.size ∧ c.plan.prog.size < 2 ^ 32 := by
   have hPA := c.K.shared_plan _ _ _ _ _ H.on.held.shared
   exact ⟨hPA.nonempty, hPA.fits⟩
 
 /-- The step count is a `u64`: at most the limit `L`, a word of the frame (`2128`). -/
-theorem HeadCore.stepsLt {s : LS} {m : MachineData} (H : HeadCore c a L s m) : s.r.steps < 2 ^ 64 := by
+theorem PassCore.stepsLt {s : LS} {m : MachineData} (H : PassCore c a L s m) : s.r.steps < 2 ^ 64 := by
   have hL := lt_of_wordAt (H.on.slots.1 (2128, 8, L) (by simp [slotWords]))
   have := H.lim.2.1
   simp only at hL
@@ -178,7 +188,26 @@ theorem HeadCore.leaf {s : LS} {m m' : MachineData} (H : HeadCore c a L s m) {ex
     (hrbp : S.reg .rbp = some (.ptr 2 0)) (hr14 : S.reg .r14 = some (.ptr 3 0))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hok : headFree ro lim = true) :
     HeadCore c a L s m' := by
-  obtain ⟨hon', hstep⟩ := H.on.headLeaf hwf hm hrsp hw hok
+  obtain ⟨hon', hstep⟩ := H.on.headLeaf H.pcNone hwf hm hrsp hw hok
+  refine ⟨⟨hon', H.acc.step H.on hstep, H.rel, H.lim, H.pcLt, H.fpLt, H.wf, H.ins, H.cnt, H.rows, H.streams,
+    ?_, ?_⟩, H.pcNone⟩
+  · rw [show reg m' .rbp = _ from hm.regs _ _ hrbp]
+    have h := eval_ptr (env := c.env m ex ro ret) (c.env_base_fixed m ex ro ret (j := 2) rfl) 0
+    simp only [Nat.cast_zero] at h
+    rw [h]; simp
+  · rw [show reg m' .r14 = _ from hm.regs _ _ hr14]
+    have h := eval_ptr (env := c.env m ex ro ret) (c.env_base_fixed m ex ro ret (j := 3) rfl) 0
+    simp only [Nat.cast_zero] at h
+    rw [h]; simp
+
+/-- **A pass's leaf**: the core kept, with RBP and R14 as the leaf says. -/
+theorem PassCore.leaf {s : LS} {m m' : MachineData} (H : PassCore c a L s m) {ex : List Region}
+    {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
+    (hm : Match (c.env m ex ro ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    (hrbp : S.reg .rbp = some (.ptr 2 0)) (hr14 : S.reg .r14 = some (.ptr 3 0))
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hok : slotFree ro lim = true) :
+    PassCore c a L s m' := by
+  obtain ⟨hon', hstep⟩ := H.on.passLeaf hwf hm hrsp hw hok
   refine ⟨hon', H.acc.step H.on hstep, H.rel, H.lim, H.pcLt, H.fpLt, H.wf, H.ins, H.cnt, H.rows, H.streams,
     ?_, ?_⟩
   · rw [show reg m' .rbp = _ from hm.regs _ _ hrbp]
@@ -189,6 +218,14 @@ theorem HeadCore.leaf {s : LS} {m m' : MachineData} (H : HeadCore c a L s m) {ex
     have h := eval_ptr (env := c.env m ex ro ret) (c.env_base_fixed m ex ro ret (j := 3) rfl) 0
     simp only [Nat.cast_zero] at h
     rw [h]; simp
+
+/-- **The core with the pc's words `o`.** -/
+theorem PassCore.withCtxPc {s : LS} {m : MachineData} (H : PassCore c a L s m) {o : Option Nat}
+    (ho : ∀ q, o = some q → WordAt m.dmem (c.slot 20) 4 q ∧ WordAt m.dmem (c.slot 80) 4 q ∧
+      WordAt m.dmem (c.ma + 764#64) 4 q) : PassCore (c.withPc o) a L s m :=
+  ⟨H.on.withCtxPc ho, ⟨H.acc.start, H.acc.frame, H.acc.table, H.acc.live, H.acc.src, H.acc.errNew,
+    H.acc.links, H.acc.prog⟩, H.rel, H.lim, H.pcLt, H.fpLt, H.wf, H.ins, H.cnt, H.rows, H.streams,
+    H.rbp, H.r14⟩
 
 end
 
@@ -203,7 +240,7 @@ abbrev hdEnv (c' : Ctx) (m : MachineData) (k' i : Nat) : Env :=
   c'.env m [] [] (Host.addrOf (k' + i)).toBitVec
 
 /-- **RBP and R14 as `hdR` says**, for any extra regions. -/
-theorem hdR_regs {s : LS} {m : MachineData} (H : HeadCore c a L s m) {ex : List Region}
+theorem hdR_regs {s : LS} {m : MachineData} (H : PassCore c a L s m) {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} :
     ∀ p ∈ hdR, m.regs.get64 p.1 = p.2.eval (c.env m ex ro ret) := by
   intro p hp
@@ -221,7 +258,7 @@ theorem hdR_regs {s : LS} {m : MachineData} (H : HeadCore c a L s m) {ex : List 
 /-- **The halt test** (`.LBB484_1`): the halt's write-back, `ExecError::new` of `HaltOutsideMain`,
 or on to `.LBB484_5` with the pc below the op count, the head's test passed. -/
 theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 126)) (hI : LoopInv c a L s st.data)
+    (hpc : st.pc = Host.addrOf (k + 126)) (hI : LoopInv c a L s st.data) (hnone : c.pc = none)
     (k138 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 138) → HeadCore c a L s st'.data →
       reg st'.data .rdi = BitVec.ofNat 64 s.r.pc → reg st'.data .rcx = BitVec.ofNat 64 s.r.steps →
       reg st'.data .rax = BitVec.ofNat 64 c.ph.nLists →
@@ -235,13 +272,13 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
   obtain ⟨hon, ⟨hrdi, hrdx, hrcx, hrax, hrbp, hr14⟩, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows,
     strs⟩ := hI
-  have H : HeadCore c a L s st.data := ⟨hon, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows, strs,
-    hrbp, hr14⟩
+  have H : HeadCore c a L s st.data := ⟨⟨hon, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows, strs,
+    hrbp, hr14⟩, hnone⟩
   obtain ⟨hsz0, hsz⟩ := H.size
   set env := hdEnv c st.data k 8018 with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match env (handlerS [] [] hdR []) st.data :=
-    hon.handler_match (by simp) (by simp) (hdR_regs H) (by simp) (by simp)
+    hon.handler_match (by simp) (by simp) (hdR_regs H.toPassCore) (by simp) (by simp)
   have hr0 : env.regions[0]? = some (c.R - 8#64, frameBytes) :=
     c.env_base_fixed st.data [] [] _ c.fixedRegs_frame
   -- The registers and the frame's `fp` as the walk reads them.
@@ -253,7 +290,7 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   have e4 : (Sym.load 0 100 4).eval env = BitVec.ofNat 64 s.r.fp := load_slot' hon.held.fp
   have cU := ult32 pcLt (show c.plan.prog.size - 1 < 2 ^ 32 by omega)
   have cE := eq32 pcLt (show c.plan.prog.size - 1 < 2 ^ 32 by omega)
-  have cZ := eq32 fpLt (show 0 < 2 ^ 32 by decide)
+  have cZ := eq32 (u32_of_cell fpLt) (show 0 < 2 ^ 32 by decide)
   obtain ⟨m0, r0rdi, r0rcx, r0rax, r0sp, r0bp, r014, w0, f0⟩ := wA_S0
   obtain ⟨m2, r2rdi, r2rcx, r2rax, r2sp, r2bp, r214, w2, f2⟩ := wA_S2
   obtain ⟨m3, r3rax, r3rbx, r3rcx, r3rdx, r3sp, r3bp, r314, w3, f3⟩ := wA_S3
@@ -308,7 +345,8 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     have H' := H.leaf hwf hm' r3sp r3bp r314 w3 f3
     have rg : ∀ {r : Reg64} {v : Sym}, wA.S3.reg r = some v → reg st'.data r = v.eval env :=
       fun h ↦ hm'.regs _ _ h
-    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, fpLt, H.stepsLt,
+    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, u32_of_cell fpLt,
+      H.stepsLt,
       by rw [rg r3rcx]; exact hrcx,
       .inl ⟨hpc', by rw [rg r3rdx, e2, hpe], ?_, H'.r14, ?_⟩⟩)
     · rw [rg r3rax, hf0]; rfl
@@ -433,6 +471,20 @@ theorem slot_write' {env : Env} {S : SState} {m : MachineData} (hm : Match env S
   have h := slot_write (c := c) hm hr0 hfw ho (by rw [he, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64]; exact hx)
   rwa [he, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64] at h
 
+/-- **A region's word a leaf wrote**, the written value's as a number. -/
+theorem region_write {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
+    {b : BitVec 64} {sz : Nat} (hr : env.regions[r]? = some (b, sz)) {o n : Nat} {v : Sym} {x : Nat}
+    (hfw : ∀ j < n, findWrite r (o + j) S.mem = some (v, j)) (ho : o + n ≤ sz)
+    (he : v.eval env = BitVec.ofNat 64 x) (hx : x < 256 ^ n) (hn : n ≤ 8) :
+    WordAt m.dmem (b + BitVec.ofNat 64 o) n x := by
+  have h64 : x < 2 ^ 64 :=
+    lt_of_lt_of_le hx (le_trans (Nat.pow_le_pow_right (by decide) hn) (by decide))
+  have hb := hm.bytesAt_write hr (o := o) (n := n) ho hfw
+  refine ProverAsm.Runtime.wordAt_of_digits hx fun i hi ↦ ?_
+  have := hb i (by simpa using hi)
+  simp only [List.getElem_map, List.getElem_range] at this
+  rw [this, he, Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64, Nat.pow_mul]
+
 /-- The taken stream `i`'s 40 bytes. -/
 abbrev streamReg (s : LS) (i : Nat) : Region := (s.hs.ptr + BitVec.ofNat 64 (40 * i), 40)
 
@@ -556,7 +608,7 @@ theorem head_B (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     show BinOp.apply .sub .W64 ((Sym.load 5 0 4).eval env) (BitVec.ofNat 64 1) = _
     rw [eAt, sub64_one h1 (by omega)]
   have hm : Match env (handlerS [4] [5] hdR [] [(atA, 5, 0)]) st.data := by
-    refine hon.handler_match (by simp) (by simp) (hdR_regs H) (by simp) fun q hq ↦ ?_
+    refine hon.handler_match (by simp) (by simp) (hdR_regs H.toPassCore) (by simp) fun q hq ↦ ?_
     simp only [List.mem_singleton] at hq
     subst hq
     show BinOp.apply .add .W64 ((Sym.load 0 1832 8).eval env)

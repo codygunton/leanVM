@@ -391,7 +391,7 @@ theorem PQ.frameL (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
       · exact (pre_rt hpre).2.2.2.2.2 l hl i hi h
       · obtain ⟨r, hr, hxr⟩ := h.1
         exact (region_ok hpre hr).2 l hl i hi hxr
-      · exact hrt.2.1.2.2.1 mb hmb l hl i hi h
+      · exact hrt.2.1.2.1.2.1 mb hmb l hl i hi h
   obtain ⟨hpa, hca⟩ := apartFrame h.proofApart h.callApart
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h))))) hs hhdr
     (fun t j hj i hi hr => by

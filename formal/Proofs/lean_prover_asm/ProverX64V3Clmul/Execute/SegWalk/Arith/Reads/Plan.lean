@@ -34,7 +34,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.ReadK (afterOver readOwn readOver)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Segments (SegMem segCnt)
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.FieldE (F192)
@@ -144,6 +144,10 @@ def QH (t : SegMem GPow) (c : Nat) (g : Nat → BitVec 64) (d : MachineData) : P
 def La (g : Nat → BitVec 64) : Prop := LanesAt g 25 26 27 r.va
 /-- `b`'s lanes (`32(%rsp)`, `40`, R14). -/
 def Lb (g : Nat → BitVec 64) : Prop := LanesAt g 22 23 24 r.vb
+/-- `a`'s lanes and its count before the read (`144(%rsp)`). -/
+def LaK (g : Nat → BitVec 64) : Prop := r.La g ∧ g 64 = BitVec.ofNat 64 (segCnt r.s r.aa)
+/-- `b`'s lanes and its count before the read (`24(%rsp)`). -/
+def LbK (g : Nat → BitVec 64) : Prop := r.Lb g ∧ g 65 = BitVec.ofNat 64 (segCnt r.s2 r.ab)
 
 def qE (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QE g d
 def qV1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QV r.s r.aa g d
@@ -153,45 +157,65 @@ def qO1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QO r.s r.aa g d
 def qC1v (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QCv r.s r.aa 44 g d
 def qQ1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QQ r.s r.aa g d ∧ r.La g
 def qO2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QO2 r.s r.aa g d ∧ r.La g
-def qF1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QG r.s r.aa true g d ∧ r.La g
-def qG1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QG r.s r.aa false g d ∧ r.La g
-def qH1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QH r.s r.aa g d ∧ r.La g
-def qJ (g : Nat → BitVec 64) (d : MachineData) : Prop := r.Seg r.sJ anyH d ∧ r.La g
+def qF1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QG r.s r.aa true g d ∧ r.LaK g
+def qG1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QG r.s r.aa false g d ∧ r.LaK g
+def qH1 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QH r.s r.aa g d ∧ r.LaK g
+def qJ (g : Nat → BitVec 64) (d : MachineData) : Prop := r.Seg r.sJ anyH d ∧ r.LaK g
 
-def qV2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QV r.s2 r.ab g d ∧ r.La g
-def qP2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QP r.s2 r.ab 45 g d ∧ r.La g
-def qC2o (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QCo r.s2 r.ab 45 g d ∧ r.La g
-def qO3 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QO r.s2 r.ab g d ∧ r.La g
-def qC2v (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QCv r.s2 r.ab 45 g d ∧ r.La g
+def qV2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QV r.s2 r.ab g d ∧ r.LaK g
+def qP2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QP r.s2 r.ab 45 g d ∧ r.LaK g
+def qC2o (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QCo r.s2 r.ab 45 g d ∧ r.LaK g
+def qO3 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QO r.s2 r.ab g d ∧ r.LaK g
+def qC2v (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QCv r.s2 r.ab 45 g d ∧ r.LaK g
 def qQ2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  r.QQ r.s2 r.ab g d ∧ r.La g ∧ r.Lb g
-def qO4 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QO2 r.s2 r.ab g d ∧ r.La g ∧ r.Lb g
+  r.QQ r.s2 r.ab g d ∧ r.LaK g ∧ r.Lb g
+def qO4 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QO2 r.s2 r.ab g d ∧ r.LaK g ∧ r.Lb g
 def qF2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  r.QG r.s2 r.ab true g d ∧ r.La g ∧ r.Lb g
+  r.QG r.s2 r.ab true g d ∧ r.LaK g ∧ r.LbK g
 def qG2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  r.QG r.s2 r.ab false g d ∧ r.La g ∧ r.Lb g
-def qH2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QH r.s2 r.ab g d ∧ r.La g ∧ r.Lb g
+  r.QG r.s2 r.ab false g d ∧ r.LaK g ∧ r.LbK g
+def qH2 (g : Nat → BitVec 64) (d : MachineData) : Prop := r.QH r.s2 r.ab g d ∧ r.LaK g ∧ r.LbK g
 
 /-- `MUL`'s product, before it: the two words' lanes. -/
 def qM (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  r.Seg r.sOut anyH d ∧ r.isXor = false ∧ r.La g ∧ r.Lb g
+  r.Seg r.sOut anyH d ∧ r.isXor = false ∧ r.LaK g ∧ r.LbK g
 /-- After the product's first part: the ghosts the edge `M` to `A` gives, from `M`'s
 environment `eM`. -/
 def qA (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Seg r.sOut anyH d ∧ r.isXor = false ∧ ∃ eM : Env, (∀ j, g j = (sv σM j).eval eM) ∧
-    r.La eM.vars ∧ r.Lb eM.vars
+    r.LaK eM.vars ∧ r.LbK eM.vars
 def qB (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Seg r.sOut anyH d ∧ r.isXor = false ∧ ∃ eM eA : Env, (∀ j, eA.vars j = (sv σM j).eval eM) ∧
-    (∀ j, g j = (sv σA j).eval eA) ∧ r.La eM.vars ∧ r.Lb eM.vars
+    (∀ j, g j = (sv σA j).eval eA) ∧ r.LaK eM.vars ∧ r.LbK eM.vars
 /-- At `put`'s entry: the value's lanes (50 to 52). -/
 def qX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  r.Seg r.sOut anyH d ∧ LanesAt g 50 51 52 (arithVal r.isXor r.va r.vb)
+  r.Seg r.sOut anyH d ∧ LanesAt g 50 51 52 (arithVal r.isXor r.va r.vb) ∧
+    g 64 = BitVec.ofNat 64 (segCnt r.s r.aa) ∧ g 65 = BitVec.ofNat 64 (segCnt r.s2 r.ab)
+
+omit [Kraken.Labels] in
+variable {r} in
+/-- `a`'s lanes and count kept. -/
+theorem laK_keep {g g' : Nat → BitVec 64}
+    (hk : g' 25 = g 25 ∧ g' 26 = g 26 ∧ g' 27 = g 27 ∧ g' 64 = g 64) (h : r.LaK g) : r.LaK g' := by
+  unfold LaK La LanesAt at *
+  rw [hk.1, hk.2.1, hk.2.2.1, hk.2.2.2]
+  exact h
+
+omit [Kraken.Labels] in
+variable {r} in
+/-- `b`'s lanes and count kept. -/
+theorem lbK_keep {g g' : Nat → BitVec 64}
+    (hk : g' 22 = g 22 ∧ g' 23 = g 23 ∧ g' 24 = g 24 ∧ g' 65 = g 65) (h : r.LbK g) : r.LbK g' := by
+  unfold LbK Lb LanesAt at *
+  rw [hk.1, hk.2.1, hk.2.2.1, hk.2.2.2]
+  exact h
 
 /-! ## The goal -/
 
 /-- `ReadsSpec`'s end: `put`'s entry under `PutPre`, or a stop entry. -/
 def Goal [Host] (k : Nat) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 9167) ∧ PutPre r.c r.isXor r.ac (readsOut r.s r.aa r.ab).2.2
+  (st.pc = Host.addrOf (k + 9167) ∧ PutPre r.c r.isXor r.ac (cnts2 r.s r.aa r.ab)
+    (readsOut r.s r.aa r.ab).2.2
     (arithVal r.isXor (readsOut r.s r.aa r.ab).1 (readsOut r.s r.aa r.ab).2.1) st.data) ∨ AtStop st
 
 /-- `grow_one`'s copy for the pending counts' `Vec<(u8, u32)>`. -/

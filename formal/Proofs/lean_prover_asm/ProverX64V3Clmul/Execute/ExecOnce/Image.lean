@@ -178,17 +178,19 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
     ProverAsm.Statement.BufAt m (S + segRunFrame) (Kraken.label! t.1).toBitVec t.2.length
   runRoOwn : NotOwned σ (ProverAsm.Statement.tableRegions runRoData)
   runRoApart : ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧
-    ¬ TableMem tb p ∧ ¬ E.writes m p
+    ¬ TableMem tb p ∧ ¬ E.writes σ m p
   segRo : ∀ r ∈ segRunRoRegions, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
     ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
+      ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes σ m (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ E.reads σ m (r.1 + BitVec.ofNat 64 i) ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
   /-- The segment workers' pools (`SegWalk.segPoolRegions`), for `SegRunPre.segPools` and
   `SegRunPre.wOk`'s last conjunct. -/
   pools : RoPlaced E S σ bl tb m SegWalk.segPoolRegions
   /-- The shared reads none of the read-only data, for `SegRunPre.roReads`. -/
   roReads : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p
+  /-- None of them the pool's, for `SegRunPre.poolOff`. -/
+  poolRo : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p
   /-- `__errno_location`'s GOT slot, for `HintsConsts`. -/
   errno : OnceErrnoSlot (S + segRunFrame) m ∧
     Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8
@@ -235,10 +237,13 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   res : Mapped m.dmem (reg m .rdi) walkResBytes
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
-  countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  countsLen : WordAt m.dmem (reg m .rcx + 40#64) 8 plan.prog.size
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `SegRunPre.fpLt`. Producer: `execute_once` past its test `main_frame < MAX_CELLS` (the run starts at
+  `fp = main_frame`), and `walk_fp`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
   pos : ∀ b ∈ bl, 0 < b.2
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + segRunFrame) ∧
     TableBlocksOffStack tb m (S + segRunFrame)
@@ -251,8 +256,12 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   marks : ∀ pc l st, plan.lists pc = some l → l.mark = some st →
     ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
   pool : E.Ok σ m threads
-  poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
-  poolNeeds : ∀ b ∈ bl, ¬ E.needs m b
+  poolReads : ∀ p, E.reads σ m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
+  poolNeeds : ∀ b ∈ bl, ¬ E.needs σ m b
+  /-- `SegRunPre.poolOff`'s second half. Producer: `execute_once`, whose precondition keeps `TABLE` off the dispatches'
+  bytes and the plan and the shared reads in blocks or data none of the pool's. -/
+  poolOff : ∀ p, E.writes σ m p ∨ E.reads σ m p →
+    ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
   /-- `SegRunPre.planHead`: the plan's first word data memory, neither the runtime's nor the
   objects' blocks', off the call's stack. Producer: `segments::run`'s caller (`execute_once`). -/
@@ -289,6 +298,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   objsMapped := hC.objsMapped
   countsLen := hC.countsLen
   streamsLen := hC.streamsLen
+  fpLt := hC.fpLt
   pos := hC.pos
   consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, hP.lookups l hl⟩, ⟨hI.frob, hP.errno⟩,
     hP.frob⟩, hI.vtable, hP.vtable, hI.constsOffTable⟩
@@ -305,6 +315,7 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   pool := hC.pool
   poolReads := hC.poolReads
   poolNeeds := hC.poolNeeds
+  poolOff := ⟨hP.poolRo, hC.poolOff⟩
   stackLive := hC.stackLive
   planHead := hC.planHead
   runRo := ⟨fun t ht ↦ ⟨hI.runRo t ht, hP.runRoBuf t ht⟩, hP.runRoOwn, hP.runRoApart⟩

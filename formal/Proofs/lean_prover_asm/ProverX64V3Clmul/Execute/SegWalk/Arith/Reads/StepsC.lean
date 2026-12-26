@@ -48,7 +48,8 @@ theorem from_V2 (H : r.Hyp k) (hO3 : r.From k O3 r.qO3) : r.From k V2 r.qV2 := b
   obtain ⟨hok, hcov, hrsp, hrdi, hrsi⟩ := ok_V2_O3
   exact cont hO3 (over_call H hA rfl rfl rfl rfl rfl rfl hm hpc hok hcov hrsp hrdi hrsi
     (by decide) hS (ghost_ab H.pre hA) fun g' d2 _ hk hS' ↦
-      ⟨⟨hown, hS'⟩, lanes_keep ⟨hk 25 (by decide), hk 26 (by decide), hk 27 (by decide)⟩ hLa⟩)
+      ⟨⟨hown, hS'⟩, laK_keep ⟨hk 25 (by decide), hk 26 (by decide), hk 27 (by decide),
+        hk 64 (by decide)⟩ hLa⟩)
 
 /-- After `grow_one`, the push's facts with room. -/
 theorem pushF_grown {t : SegMem GPow} {g g' : Nat → BitVec 64} (hk : ∀ j, g' j = g j)
@@ -67,7 +68,7 @@ theorem from_F1 (H : r.Hyp k) (hG1 : r.From k G1 r.qG1) : r.From k F1 r.qF1 := b
   obtain ⟨hok, hcov, hrsp, hrdi⟩ := ok_F1_G1
   exact cont hG1 (grow_call H hA rfl rfl rfl rfl rfl rfl hm hpc hok hcov hrsp hrdi hS
     fun g' d2 _ hk hS' ↦ ⟨⟨hown, pushF_grown (t := cntOver (afterOver r.s r.aa) r.aa) hk hS' hS⟩,
-      lanes_keep ⟨hk 25, hk 26, hk 27⟩ hLa⟩)
+      laK_keep ⟨hk 25, hk 26, hk 27, hk 64⟩ hLa⟩)
 
 theorem from_F2 (H : r.Hyp k) (hG2 : r.From k G2 r.qG2) : r.From k F2 r.qF2 := by
   intro g st hA
@@ -77,7 +78,7 @@ theorem from_F2 (H : r.Hyp k) (hG2 : r.From k G2 r.qG2) : r.From k F2 r.qF2 := b
   obtain ⟨hok, hcov, hrsp, hrdi⟩ := ok_F2_G2
   exact cont hG2 (grow_call H hA rfl rfl rfl rfl rfl rfl hm hpc hok hcov hrsp hrdi hS
     fun g' d2 _ hk hS' ↦ ⟨⟨hown, pushF_grown (t := cntOver (afterOver r.s2 r.ab) r.ab) hk hS' hS⟩,
-      lanes_keep ⟨hk 25, hk 26, hk 27⟩ hLa, lanes_keep ⟨hk 22, hk 23, hk 24⟩ hLb⟩)
+      laK_keep ⟨hk 25, hk 26, hk 27, hk 64⟩ hLa, lbK_keep ⟨hk 22, hk 23, hk 24, hk 65⟩ hLb⟩)
 
 end RC
 

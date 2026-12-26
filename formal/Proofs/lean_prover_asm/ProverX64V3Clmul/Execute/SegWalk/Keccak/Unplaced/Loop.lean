@@ -25,8 +25,9 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (maxCells keccakWriteS Fault)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Execute (maxCells keccakWriteS keccakWriteE Fault)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
@@ -42,7 +43,8 @@ variable [Host]
 
 /-- **At the loop's head after `j` writes**, the write's machine at its entry `s0`. -/
 structure HeadAt (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
-    (lanes : KeccakState) (flags : KeccakFlags) (base : Nat) (s0 : SegMem GPow) (j : Nat)
+    (lanes : KeccakState) (flags : KeccakFlags) (w : List Nat × UInt64) (base : Nat)
+    (s0 : SegMem GPow) (j : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 7336)
   mid : MidL c la hk ks lanes
@@ -55,15 +57,22 @@ structure HeadAt (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Arra
   baseW : WordAt st.data.dmem (c.R + 112#64) 8 base
   cellsW : CellsW c (keccakF1600 lanes) flags.outOdd st.data.dmem
   room : base + j ≤ maxCells
+  /-- The row's counts so far: the reads', then the written cells'. -/
+  wLen : w.1.length = 17
+  cnts : Keccak.CntsW c st.data.dmem
+    (w.1 ++ readCountsN ((List.range j).map (base + ·)) (segCnt s0))
+  fillW : WordAt st.data.dmem (c.R + 1792#64) 8 w.2.toNat
 
 /-- **The unplaced write's end**: the row's entry with `RowPre` and the model's machine, the error
 exit 10166 with the model's fault, or a stop entry. -/
 def Goal (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
-    (lanes : KeccakState) (flags : KeccakFlags) (base : Nat) (s0 : SegMem GPow)
+    (lanes : KeccakState) (flags : KeccakFlags) (w : List Nat × UInt64) (base : Nat)
+    (s0 : SegMem GPow)
     (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 8143) ∧ ∃ s',
-      keccakWriteS base flags (keccakF1600 lanes) s0 = .ok ((), s') ∧
-      RowPre c la hk ks lanes s' st.data) ∨
+  (st.pc = Host.addrOf (k + 8143) ∧ ∃ pl s',
+      keccakWriteE base flags (keccakF1600 lanes) s0 = .ok (pl, s') ∧
+      RowPre c la hk ks lanes ⟨w.1 ++ readCountsN (outsOf base flags) (segCnt s0), w.2, pl⟩ s'
+        st.data) ∨
     (∃ f, keccakWriteS base flags (keccakF1600 lanes) s0 = .error f ∧
       ErrAtExit k c la hk ks [10166] f st) ∨ AtStop st
 
@@ -80,10 +89,10 @@ stop entry (`EntryRun.entry_head`). -/
 @[expose] def EntryOk (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes s base m, flags.place = none →
-    Pre c mo tail b8 cap out x flags la hk ks → BaseDone c la hk ks lanes out s base m →
+  ∀ mo tail b8 cap out x flags lanes w s base m, flags.place = none →
+    Pre c mo tail b8 cap out x flags la hk ks → BaseDone c la hk ks lanes out w s base m →
     Eventually (step1 Host.exe)
-      (fun st ↦ HeadAt k c la hk ks lanes flags base s 0 st ∨ AtStop st)
+      (fun st ↦ HeadAt k c la hk ks lanes flags w base s 0 st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 6768)⟩
 
 /-- **An iteration's obligation**: from the head at `j < written`, the head at `j + 1` or the
@@ -91,13 +100,13 @@ write's end (`Iter.iter`). -/
 @[expose] def IterOk (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) :
     Prop :=
-  ∀ mo tail b8 cap out x flags lanes s base, flags.place = none →
+  ∀ mo tail b8 cap out x flags lanes w s base, flags.place = none →
     Pre c mo tail b8 cap out x flags la hk ks → Side c → CountsFit 1 s →
     s.seg.nbump + 13 < 2 ^ 8 → ∀ j, j < flags.written → ∀ st,
-    HeadAt k c la hk ks lanes flags base s j st →
+    HeadAt k c la hk ks lanes flags w base s j st →
     Eventually (step1 Host.exe)
-      (fun st' ↦ (j + 1 < flags.written ∧ HeadAt k c la hk ks lanes flags base s (j + 1) st') ∨
-        Goal k c la hk ks lanes flags base s st') st
+      (fun st' ↦ (j + 1 < flags.written ∧ HeadAt k c la hk ks lanes flags w base s (j + 1) st') ∨
+        Goal k c la hk ks lanes flags w base s st') st
 
 omit [Host] in
 /-- `written` for an unplaced write: `2` or `13`. -/
@@ -110,18 +119,18 @@ theorem written_le {flags : KeccakFlags} (h : flags.place = none) :
 iterations. -/
 theorem unplaced_of (hE : EntryOk k c la hk ks) (hI : IterOk k c la hk ks) :
     UnplacedSpec k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes s base m hpl P sd B
+  intro mo tail b8 cap out x flags lanes w s base m hpl P sd B
   have hpl' : flags.place = none := by
     cases h : flags.place with
     | none => rfl
     | some _ => rw [h] at hpl; cases hpl
   obtain ⟨hw0, -⟩ := written_le hpl'
-  refine (hE mo tail b8 cap out x flags lanes s base m hpl' P B).bind fun st hst ↦ ?_
+  refine (hE mo tail b8 cap out x flags lanes w s base m hpl' P B).bind fun st hst ↦ ?_
   rcases hst with hH | hS
   · refine PutEach.loop (n := flags.written)
-      (fun j st ↦ j < flags.written ∧ HeadAt k c la hk ks lanes flags base s j st)
-      (Q := Goal k c la hk ks lanes flags base s)
-      (fun j hj st ⟨_, hH⟩ ↦ (hI mo tail b8 cap out x flags lanes s base hpl' P sd B.fit B.nbump j
+      (fun j st ↦ j < flags.written ∧ HeadAt k c la hk ks lanes flags w base s j st)
+      (Q := Goal k c la hk ks lanes flags w base s)
+      (fun j hj st ⟨_, hH⟩ ↦ (hI mo tail b8 cap out x flags lanes w s base hpl' P sd B.fit B.nbump j
         hj st hH).mono fun st' h ↦ ?_)
       (fun st ⟨h, _⟩ ↦ absurd h (Nat.lt_irrefl _)) ⟨hw0, hH⟩
     rcases h with ⟨h1, h2⟩ | h

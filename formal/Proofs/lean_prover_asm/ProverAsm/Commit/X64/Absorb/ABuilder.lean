@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Commit.X64.Finish.FinExit
+public import ProverAsm.Commit.X64.Finish.FinFacts
+public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Commit.X64.Absorb.Leaves
 public import ProverAsm.Runtime.Ranges
 
@@ -21,6 +22,9 @@ open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X6
 open LeanVM.Protocol.KeccakHash (digestBytes)
 
 @[expose] public section
+
+theorem _root_.ProverAsm.Commit.X64.Finish.off_off (a : BitVec 64) (i j : Nat) : off (off a i) j = off a (i + j) := by
+  simp only [off]; rw [addr_add]
 
 /-- **A node's slot is in the nodes' buffer**: node `i` of level `j`, from the cut `c` up to the root of
 `2^k` leaves, is below the buffer's `2^(k+1) >> c - 1` nodes. -/

@@ -692,7 +692,7 @@ theorem stack_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 4
 /-- **The runtime at the entry**, as `RtAt` states it. -/
 theorem rtAt_entry (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     RtAt rt σ0 m0 σ0 m0 :=
-  ⟨(pre_rt hpre).2.1, ⟨(pre_rt hpre).2.2.1, (pre_rt hpre).2.2.2.2.1⟩, fun _ h => .inl h⟩
+  ⟨(pre_rt hpre).2.1, ⟨(pre_rt hpre).2.2.1, (pre_rt hpre).2.2.2.2.1, rfl, rfl⟩, fun _ h => .inl h⟩
 
 /-- **The runtime across writes to the stack** (the frame, the local area): its state kept. -/
 theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
@@ -768,7 +768,7 @@ theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
   have := hs.1
   have := hs.2.1
   refine ⟨callee_stackOk hpre hSr hl hd hk, hrt.1, hrt.2.1.1, fun x hx ho => ?_,
-    hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
+    hrt.got, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
   · obtain ⟨hsr, -⟩ := callee_stack hpre hSr hl hd hx
     rcases hrt.2.2 x ho with h | h
     · exact (pre_rt hpre).2.2.2.1 x hsr h

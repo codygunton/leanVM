@@ -337,7 +337,7 @@ theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : Rt
     (hne : ∀ i < T, 0 < (L i).2 → b ≠ lineBlock (L i)) {p : BitVec 64} (hin : InRange b.1 b.2 p)
     (hp : RtMem σ0 T sc.lines m0.dmem p ∨ InRegions (freedB a) p) : OffRt σ T sc.tbs sc.off L p := by
   have hla := hrt.2.1.1
-  refine ⟨fun ho => ?_, fun l hl i hi h => hrt.2.1.2.2.1 b hb l hl i hi (by rw [inRange_one h]; exact hin),
+  refine ⟨fun ho => ?_, fun l hl i hi h => hrt.2.1.2.1.2.1 b hb l hl i hi (by rw [inRange_one h]; exact hin),
     fun i hi hs => ?_⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     exact hla.1 b hb j hj ho

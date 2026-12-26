@@ -42,11 +42,11 @@ def Hn : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- **The runtime at `σ` in `d`** after the blocks `F` were freed: its invariant, its live blocks
 apart and mapped, its GOT slots; it owns what it owned at the entry, what was not data memory then
-and the blocks freed; its live blocks the entry's without `F`. -/
+and the blocks freed; its live blocks the entry's without `F`; its threads the entry's. -/
 def RtI [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
   RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InBlocks F a) ∧
-    σ.live = F.foldl List.erase σ0.live ∧ HoleKept m0 d
+    σ.live = F.foldl List.erase σ0.live ∧ HoleKept m0 d ∧ SameThreads σ0 σ
 
 /-- **The memory at a cut**, the blocks `F` freed: the direction flag clear, the runtime, the
 blocks not freed. -/
@@ -237,7 +237,7 @@ theorem mem_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hM : Mem rt σ0 m0 fr.blocks F st.data) : Mem rt σ0 m0 fr.blocks F st'.data := by
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
-  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive, hhole⟩, hkeep⟩ := hM
+  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive, hhole, hth⟩, hkeep⟩ := hM
   have hW : ∀ a, (∃ p ∈ lim, ∃ b sz, (c.envAt k g st.data).regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) → StdW m0 a :=
     fun a h => std_lim hpre hS hA hc hl h
@@ -245,7 +245,7 @@ theorem mem_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     LibcWitness.LiveApart.kept hla hk,
     LibcWitness.GotSlots.frame hgot fun l hl i hi => hso _ fun h =>
       (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive,
-    hhole.trans (holeKept_of_match hm hA.wf rfl)⟩, fun b hb hbF i hi => ?_⟩
+    hhole.trans (holeKept_of_match hm hA.wf rfl), hth⟩, fun b hb hbF i hi => ?_⟩
   · obtain ⟨hmap, hn0, hnb, -, -⟩ := stdW_facts hpre hS (hW a h).wide
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩
     · exact hn0 h'

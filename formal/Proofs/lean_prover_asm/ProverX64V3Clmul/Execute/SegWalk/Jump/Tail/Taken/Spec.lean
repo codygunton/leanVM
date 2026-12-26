@@ -38,7 +38,7 @@ variable {plan : Plan} {ks : Array KeccakState} {r : Run}
 theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
     (hMF : MissSpec k c 10111) : TakenSpec k c plan ks r := by
   intro cv d f s m H hplan hcv T
-  obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro⟩ := T.step
+  obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro, hnew⟩ := T.step
   have hx1 : GLog.jumpD.key.Key (pctx c σ' h' s tb' m) m d := T.dW
   refine (hD σ' h' s tb' m d plan.prog.size (T.hframe H hOn hFr hlk) (T.gWords hOn) hx1 T.progW
     (T.lenW H hplan) hplan.noWrap (by
@@ -51,11 +51,11 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
     dsimp only at hpc2 hres1 E1
     subst hpc2
     change s.gLogBelow d plan.prog.size = (some e1, s1) at hg1
-    have A1 : After c s1 m2 := T.glog H hs hra hOn hFr hlk hro E1 (fun p (h : False) ↦ h.elim)
+    have A1 : After c s1 m2 := T.glog H hs hra hOn hFr hlk hro hnew E1 (fun p (h : False) ↦ h.elim)
       (by simp [GLog.jumpD])
       (by have h := gLogBelow_rows s d plan.prog.size; rw [hg1] at h; exact h)
       (by have h := gLogBelow_own s d plan.prog.size; rw [hg1] at h; exact h)
-    obtain ⟨σ2, h2, tb2, rs2, hs2, hra2, hOn2, hFr2, hlk2, hro2⟩ := A1.step
+    obtain ⟨σ2, h2, tb2, rs2, hs2, hra2, hOn2, hFr2, hlk2, hro2, hnew2⟩ := A1.step
     -- `f` at `32(%rsp)`, kept by `jumpD`.
     have hx2 : GLog.jumpF.key.Key (pctx c σ2 h2 s1 tb2 m2) m2 f := by
       show WordAt m2.dmem (c.R + BitVec.ofNat 64 32) 8 f.lane.toNat
@@ -71,7 +71,7 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
     · -- the back edge: `f`'s logarithm `e2` at `124(%rsp)`
       dsimp only at hpc3 hres2 E2
       change s1.gLogBelow f maxCells = (some e2, s2) at hg2
-      have A2 : After c s2 m3 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 E2 (fun p h ↦ h)
+      have A2 : After c s2 m3 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 hnew2 E2 (fun p h ↦ h)
         (by simp [GLog.jumpF])
         (by have h := gLogBelow_rows s1 f maxCells; rw [hg2] at h; exact h)
         (by have h := gLogBelow_own s1 f maxCells; rw [hg2] at h; exact h)
@@ -79,7 +79,7 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
         (hplan.le.trans (by unfold ProverAsm.Model.Hints.maxIndex; decide))
       refine .done _ (.inl ⟨hpc3, { r with pc := e1, fp := e2 }, s2, ?_, ?_⟩)
       · rw [takenE_eq, gLogThen_some hg1, gLogThen_some hg2]
-      · show OpNext c (fw c) s2 e1 e2 m3
+      · show OpNext c (fw c) s2 e1 e2 4 (rowFs c) m3
         refine A2.opNext ?_ hres2
         rw [E2.saved .rbp (by simp [GLog.jumpF]),
           show reg (pctx c σ2 h2 s1 tb2 m2).m0 .rbp = BitVec.ofNat 64 e1 from hres1,
@@ -95,7 +95,7 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
       have how := gLogBelow_own s1 f maxCells
       generalize hq : s1.gLogBelow f maxCells = q at E2 hrw how
       obtain ⟨o2, s2⟩ := q
-      have A2 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 E2 (fun p h ↦ h) (by simp [GLog.jumpF])
+      have A2 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 hnew2 E2 (fun p h ↦ h) (by simp [GLog.jumpF])
         hrw how
       refine (hMF _ _ H A2).mono fun st h ↦ h.elim (fun ⟨h1, hE⟩ ↦ .inr (.inl ⟨h1, .notAGPower f,
         ?_, hE⟩)) fun h ↦ .inr (.inr h)
@@ -111,7 +111,7 @@ theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
     have how := gLogBelow_own s d plan.prog.size
     generalize hq : s.gLogBelow d plan.prog.size = q at E1 hrw how
     obtain ⟨o1, s1⟩ := q
-    have A1 := T.glog H hs hra hOn hFr hlk hro E1 (fun p (h : False) ↦ h.elim) (by simp [GLog.jumpD])
+    have A1 := T.glog H hs hra hOn hFr hlk hro hnew E1 (fun p (h : False) ↦ h.elim) (by simp [GLog.jumpD])
       hrw how
     refine (hMD _ _ H A1).mono fun st h ↦ h.elim (fun ⟨h1, hE⟩ ↦ .inr (.inl ⟨h1, .notAGPower d,
       ?_, hE⟩)) fun h ↦ .inr (.inr h)

@@ -75,14 +75,15 @@ theorem err_direct (hpl : Placed ExecuteMem.code k) {P : PutCode}
     (hfr : ∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot P.eo) errBytes p →
       st.data.dmem.get? p = m1.dmem.get? p)
     {f : Nat → Option UInt8} {pc : Nat} (hnew : NewErrAt st.data.dmem (c.slot P.eo) f pc eb)
-    (htag : ∀ i < 4, f i = some 0) {cuts : List Nat} {lv : List Leaf}
+    (htag : ∀ i < 4, f i = some 0)
+    (hpcI : c.PcIs pc) {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts i putS0 = some lv)
     (hlv : lv.all (exitLeafOkAt P.tE P.eo P.lim2) = true) :
     Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v) st :=
-  (err_tailF hpl hon hpc hooF hnew (tag0 hnew htag) (by decide) (bd := [])
+  (err_tailF hpl hon hpc hooF hnew (tag0 hnew htag) (by decide) hpcI (bd := [])
     (fun _ h ↦ absurd h List.not_mem_nil) hw hlv).mono fun _ h ↦ match h with
     | .inl ⟨hpc', hon', kl, hlift, herr, hfr'⟩ => ⟨.inr (.inl ⟨hpc', KeepsLocals.trans hkl
-        (KeepsLocals.of_true kl), s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩),
+        (KeepsLocals.of_true kl), s2, eb, fl, hon', hlift hstep, herr.congr (put_tag hput), hfresh, hput, hks, hes⟩),
         .inr fun _ p hp hn hl2 ↦ (hfr' p hp hl2).trans (hfr p hp hn)⟩
     | .inr hs => PutPostF.stop hs
 
@@ -100,11 +101,11 @@ theorem err_760 (hpl : Placed ExecuteMem.code k) {P : PutCode} {SE : SState}
     (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : ErrStaged c d0 760 P.ra P.rb st.data) {f : Nat → Option UInt8} {pc : Nat}
-    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
+    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo 7658 m1 s a v) st :=
-  (exit_at hpl hwE hcE hon hpc hE hnew (tag0 hnew htag) (by decide)).mono
+  (exit_at hpl hwE hcE hon hpc hE hnew (tag0 hnew htag) (by decide) hpcI).mono
     fun _ ⟨hpc', hon', kl, hlift, herr⟩ ↦ .inr (.inl ⟨hpc', KeepsLocals.trans hkl (KeepsLocals.of_true kl),
-      s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩)
+      s2, eb, fl, hon', hlift hstep, herr.congr (put_tag hput), hfresh, hput, hks, hes⟩)
 
 /-- **The error exit** from the error staged at `464(%rsp)` (`iSt`, then `iE`). -/
 theorem err_472 (hpl : Placed ExecuteMem.code k) {P : PutCode} {SSt : SState}
@@ -124,11 +125,11 @@ theorem err_472 (hpl : Placed ExecuteMem.code k) {P : PutCode} {SSt : SState}
     (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : ErrStaged c d0 472 P.ra P.rb st.data) {f : Nat → Option UInt8} {pc : Nat}
-    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
+    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo 7658 m1 s a v) st :=
   (stage_at hpl hwSt hcSt hon hpc hE).bind fun _ ⟨hpc', hon', kl, hlift, hE'⟩ ↦
     err_760 hpl hwE hcE hput hpc' hon' (hlift hstep) (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh
-      hks hes hE' hnew htag
+      hks hes hE' hnew htag hpcI
 
 /-- **A leaf that staged the error in `E3/ErrExit`'s shape** (`stagedOkE`): as `staged_leaf`. -/
 theorem staged_leafE {s : LS} {m m' : MachineData} (h : On c s L m) {ret : BitVec 64}
@@ -155,11 +156,11 @@ theorem err_760E (hpl : Placed ExecuteMem.code k) {P : PutCode} {s0 s s2 : LS} {
     (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : E3.ErrStagedE c d0 760 st.data) {f : Nat → Option UInt8} {pc : Nat}
-    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
+    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo 7658 m1 s a v) st :=
-  (E3.exit_8113 hpl hon hpc hE hnew (tag0 hnew htag) (by decide)).mono
+  (E3.exit_8113 hpl hon hpc hE hnew (tag0 hnew htag) (by decide) hpcI).mono
     fun _ ⟨hpc', hon', kl, hlift, herr⟩ ↦ .inr (.inl ⟨hpc', KeepsLocals.trans hkl (KeepsLocals.of_true kl),
-      s2, eb, fl, hon', hlift hstep, herr, hfresh, hput, hks, hes⟩)
+      s2, eb, fl, hon', hlift hstep, herr.congr (put_tag hput), hfresh, hput, hks, hes⟩)
 
 /-- **The error exit** from the error staged at `464(%rsp)` in `E3/ErrExit`'s shape (`8094`, then
 `8113`). -/
@@ -169,11 +170,11 @@ theorem err_472E (hpl : Placed ExecuteMem.code k) {P : PutCode} {s0 s s2 : LS} {
     (hstep : Step c s0 s2 eb m0 st.data) (hkl : KeepsLocals c hl m0 st.data)
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) (hks : s2.ks = s0.ks) (hes : s2.es = s0.es)
     {d0 : DataMem} (hE : E3.ErrStagedE c d0 472 st.data) {f : Nat → Option UInt8} {pc : Nat}
-    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) :
+    (hnew : NewErrAt d0 (c.slot 144) f pc eb) (htag : ∀ i < 4, f i = some 0) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (PutPostAt c k hl s0 L m0 P P.eo 7658 m1 s a v) st :=
   (E3.stage_8094 hpl hon hpc hE).bind fun _ ⟨hpc', hon', kl, hlift, hE'⟩ ↦
     err_760E (P := P) (m1 := m1) hpl hput hpc' hon' (hlift hstep)
-      (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh hks hes hE' hnew htag
+      (KeepsLocals.trans hkl (KeepsLocals.of_true kl)) hfresh hks hes hE' hnew htag hpcI
 
 end
 

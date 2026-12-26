@@ -103,7 +103,7 @@ theorem jump_entry (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
     have hr : rspOf st'.data = rspOf m := (hm'.regs .rsp _ hrsp).trans (hm.regs .rsp _ rfl).symm
     have hdf : st'.data.df = m.df := hm'.df.trans hm.df.symm
     exact ⟨h.on.congr hd hr hdf, hd, hr, hdf, (hm'.regs .rsi _ hrsi).trans hprog,
-      hm'.regs .r15 _ h15⟩
+      hm'.regs .r15 _ h15, h.on.pcIs_dx hm' (ent_dx S hS)⟩
   obtain ⟨hw1, hok1, h112, hrsp1, h14, hbx1, h81⟩ := ent_go
   refine walk_then hpl wEnt hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm
     ⟨fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_,

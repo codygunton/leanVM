@@ -82,7 +82,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h3 := g0_3 hpre
-  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no sizes
@@ -169,7 +169,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       have e27' : (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 27).toNat =
           8 * sizes.length := e27
       refine ⟨hdf2, (hk_leaf (HoleKept.refl m0) hm hA.wf rfl).trans hal.2.2, e27', hnpos, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
@@ -178,7 +178,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
         · exact .inl ⟨h0, hl⟩
         · rw [hrdi] at hl hH hal8
-          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun a h => ?_⟩, hl,
+          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, hl,
             ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩, h0, hal8 3 (by decide) (by omega)⟩
           · rcases hpost.2.2.2.2.1 a h with h | h | h
             · exact .inl h

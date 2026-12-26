@@ -63,7 +63,8 @@ public theorem oom_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, 
     wErr.S0.reg .rdi = some (.ptr 0 152) ∧ wErr.S0.reg .rcx = some (.ptr 0 472) ∧
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    dxOk wErr.S0 = true := by
   decide +kernel
 
 /-- **`wErrRet`'s error leaf, as `WalkMem.oom_exit` takes it** (7658): the result's 104 bytes copied

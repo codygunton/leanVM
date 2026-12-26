@@ -251,7 +251,7 @@ theorem HeapInv.record {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d
     ThreadRec curW σ d i := by
   obtain ⟨v, hw, h1, h2, hc⟩ := hi.threads
   have hiv : i = 1 ∧ v ≠ 0 := Classical.byContradiction fun hn => ht (by
-    rw [h1, wtls, ite_eq_right (Nat.pos_iff_ne_zero.mp h0), ite_eq_right hn])
+    rw [h1, wtls, ite_eq_right (Nat.pos_iff_ne_zero.mp h0), ite_eq_right hn]; rfl)
   obtain ⟨rfl, hv⟩ := hiv
   have hlt : h ≤ 0x20000000 := hi.hi
   have hc1 := (hc hv).2.1
@@ -269,6 +269,7 @@ theorem HeapInv.record {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d
 def wrt (S : Nat) : Runtime where
   budget := S
   current := curW
+  pre _ := True
   Inv σ d := ∃ h, HeapInv σ d h
   inv_frame _ _ _ := fun ⟨h, hi⟩ he => ⟨h, hi.frame he⟩
   inv_rec _ _ := fun ⟨_, hi⟩ _ h0 ht => hi.record h0 ht

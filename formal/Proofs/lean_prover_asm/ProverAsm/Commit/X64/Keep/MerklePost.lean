@@ -606,8 +606,8 @@ theorem merkle_post_of_ret
       · exact absurd hi (Nat.not_lt_zero _)
     · exact hin
   refine ⟨by rw [hpc, Sink.retOf_tail ht], by rw [hrsp, hrsp1], ⟨σ', ⟨d, ?_, fun q hq ↦ (hdo q hq).symm⟩,
-    hpost.rtAt, hkl, fun b hb ↦ ?_, fun q hq ↦ ?_, fun b hb hnb q hq ↦ ?_,
-    fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf,
+    ⟨hpost.2.1, hpost.2.2.1, hpost.got⟩, hkl, fun b hb ↦ ?_, fun q hq ↦ ?_, fun b hb hnb q hq ↦ ?_,
+    fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_, hpost.threads⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf,
     fun q hq hn ↦ hhk q hq (hd1 ▸ hn)⟩
   · -- the memory the sink leaves and the model's represent one configuration
     exact merkleSame_of_rep (fun i hi ↦ ⟨(hL.hdr i hi).2.1, (hL.hdr i hi).2.2⟩) ⟨_, _, _, hRd, hRe⟩

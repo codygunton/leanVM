@@ -192,7 +192,7 @@ theorem entry_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0
     exact absurd this (by decide)
   · have hrt : RtAt rt σ0 m0 σ0 st'.data :=
       ProverAsm.Bus.X64.Coarsen.rtAt_leaf (lim := [(0, 0, 96)]) hB hS hA rfl rfl hm (by decide +kernel)
-        (by decide +kernel) ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+        (by decide +kernel) ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
     have hk : Kept m0.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hgot := got_at hpre
     have hsm : ∀ {i}, i < 8 → Mine σ0 S m0 (ps + BitVec.ofNat 64 i) := fun hi => s_mine hpre hi

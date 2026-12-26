@@ -82,15 +82,17 @@ the fixed locals kept), the error of `d0`'s slot `144` (a conflict's, tag `0`) s
 theorem set_errTail (hpl : Placed ExecuteMem.code k) {m0 : MachineData} {s2 : LS}
     {st : MachineState} (hon : On c s2 L st.data) (hpc : st.pc = Host.addrOf (k + 8113))
     {d0 : DataMem} (hE : ErrStagedE c d0 760 st.data) {f : Nat → Option UInt8} {pc : Nat}
-    {eb : List Region} (hnew : NewErrAt d0 (c.slot 144) f pc eb) (h0 : ∀ i < 4, f i = some 0)
+    {eb : List Region} (hnew : NewErrAt d0 (c.slot 144) f pc eb) (h0 : ∀ i < 4, f i = some 0) (hpcI : c.PcIs pc)
     (hstep : Step c s s2 eb m0 st.data) (hks : KeepsSlots c m0 st.data)
-    (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) {op : Op} (hrun : ∃ e, runOp c.plan s.ks s.mem s.r op = .error e) :
+    (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) {op : Op} 
+    (hrun : ∃ e, runOp c.plan s.ks s.mem s.r op = .error e ∧ 0 = SegWalk.faultTag e) :
     Eventually (step1 Host.exe) (fun st' ↦ OpErr c k s L op m0 st' ∨ AtStop st') st := by
   have ht : WordAt d0 (c.slot 144 + 24#64) 4 0 :=
     WalkMem.NewErrAt.tag hnew (t := 0) (by decide) fun i hi ↦ (h0 i hi).trans (by simp)
-  refine (exit_8113 hpl hon hpc hE hnew ht (by decide)).mono fun st' ⟨hpc', hon', kl, hlift, herr⟩ ↦ ?_
-  obtain ⟨e, he⟩ := hrun
-  exact .inl ⟨KeepsSlots.trans hks (KeepsLocals.slots kl), hpc', s2, eb, e, hon', hlift hstep, herr, hfresh, he⟩
+  refine (exit_8113 hpl hon hpc hE hnew ht (by decide) hpcI).mono fun st' ⟨hpc', hon', kl, hlift, herr⟩ ↦ ?_
+  obtain ⟨e, he, hte⟩ := hrun
+  exact .inl ⟨KeepsSlots.trans hks (KeepsLocals.slots kl), hpc', s2, eb, e, hon', hlift hstep,
+    herr.congr hte, hfresh, he⟩
 
 /-! ## The calls' entry -/
 
@@ -153,7 +155,7 @@ handler copies to the result, the error exit (`OpErr`); or a stop. -/
 theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : SetSt c s L m0 a kv s' m) (hlt : a < s'.mem.used)
-    (hrun : ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e) :
+    (hrun : ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e) :
     Eventually (step1 Host.exe) (fun st ↦ OpErr c k s L (.set o kv) m0 st ∨ AtStop st)
       ⟨m, Host.addrOf (k + 6689)⟩ := by
   obtain ⟨hw1, hok1, hrsp1, hrdi1, hrdx1, hrcx1, -⟩ := errCall_leaf wConf.S0 (by simp)
@@ -175,17 +177,17 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
     (fun hP ↦ ⟨by rw [hrsi]; exact hP, hargs, by rw [hrdx]; exact hlt⟩)
     (Wc := InRange (c.slot 144) errBytes)
     (ret' := fun x' eb hm' m' ↦ x' = s'.mem ∧
-      (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ ∀ i < 4, f i = some 0) ∧
+      (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
       ∀ b ∈ eb, b ∉ ({ s' with mem := x', hm := hm' } : LS).blocks)
     (fun m' hQ ↦ ?_) (out_free h.on) hbaby (fun st h ↦ .done _ (.inr h))
     (fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hret hkeep1 _ hfr _ ↦ ?_)
   · obtain ⟨eb, hpost⟩ := hQ
     rw [hrsi, hrdi] at hpost
     obtain ⟨σ'', hhd⟩ := hpost.eb_handed
-    exact ⟨s'.mem, eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, _, h0, hnot⟩ ↦
-      ⟨rfl, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot.1⟩⟩
+    exact ⟨s'.mem, eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, hpcw, h0, hnot⟩ ↦
+      ⟨rfl, ⟨f, pc, hnew, h0, pcIs_of_mem H1 hpcw⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot.1⟩⟩
   -- Back at 6696: the error (its capacity below `2^63`, not `Ok`'s niche) staged.
-  obtain ⟨rfl, ⟨f, pc, hnew, h0⟩, hfresh⟩ := hret
+  obtain ⟨rfl, ⟨f, pc, hnew, h0, hpcI⟩, hfresh⟩ := hret
   set s2 : LS := { s' with σ := σ', mem := s'.mem, hm := hm', tb := tb' } with hs2
   have hstepT : Step c s s2 eb m0 st2.data := Step.trans h.on0 h.on h.step hstep2
   have hks : KeepsSlots c m0 st2.data :=
@@ -223,7 +225,7 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
   have hstep3 : Step c s s2 eb m0 st3.data :=
     hstepT.then_fixed hon2 hk3 hs3 fun p hp ↦ c.frame_or_name (hok3 p hp).1.1
   refine (stage_8094 hpl hon3 hpc3 hE).bind fun st4 ⟨hpc4, hon4, kl4, hlift4, hE4⟩ ↦ ?_
-  exact set_errTail hpl hon4 hpc4 hE4 hnew h0 (hlift4 hstep3)
+  exact set_errTail hpl hon4 hpc4 hE4 hnew h0 hpcI (hlift4 hstep3)
     (KeepsSlots.trans hks (KeepsSlots.trans (KeepsLocals.slots kl3) (KeepsLocals.slots kl4))) hfresh hrun
 
 /-! ## `Mem::spread` -/
@@ -269,7 +271,7 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
     (h : SpreadSt c s L m0 a kv s' m) (hlt : a < s'.mem.used) {R : MachineState → Prop}
     (herr : ∀ st, OpErr c k s L (.set o kv) m0 st → R st) (hstop : ∀ st, AtStop st → R st)
     (hrun : (∃ e, s'.mem.spread a kv = .error e) →
-      ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e)
+      ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e)
     (hok : ∀ (st : MachineState) (s2 : LS), st.pc = Host.addrOf (k + 3709) →
       BumpSt c s L m0 a kv s2 st.data → s'.mem.spread a kv = .ok s2.mem →
       Eventually (step1 Host.exe) R st) :
@@ -292,7 +294,7 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
     (ret' := fun x' eb hm' m' ↦
       (s'.mem.spread a kv = .ok x' ∧ eb = [] ∧ WordAt m'.dmem (c.slot 144) 8 (2 ^ 64 - 1)) ∨
       ((∃ e, s'.mem.spread a kv = .error e) ∧
-        (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ ∀ i < 4, f i = some 0) ∧
+        (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
         ∀ b ∈ eb, b ∉ ({ s' with mem := x', hm := hm' } : LS).blocks))
     (fun m' hQ ↦ ?_) (out_free hS.on) hbaby (fun st h ↦ .done _ (hstop st h))
     (fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hret hkeep1 hsv hfr _ ↦ ?_)
@@ -305,8 +307,9 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
       rw [hx] at hQ
       obtain ⟨x', eb, hpost⟩ := hQ
       obtain ⟨σ'', hhd⟩ := hpost.eb_handed
-      exact ⟨x', eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, h0, hnot⟩ ↦
-        .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot⟩⟩
+      exact ⟨x', eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, hpcw, h0, hnot⟩ ↦
+        .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0, pcIs_of_mem H1 hpcw⟩,
+          H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot⟩⟩
   -- Back at 6728.
   set s2 : LS := { s' with σ := σ', mem := x', hm := hm', tb := tb' } with hs2
   have hstepT : Step c s s2 eb m0 st2.data := Step.trans hS.on0 hS.on hS.step hstep2
@@ -344,7 +347,7 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv64] at this
       omega
     · intro he; rw [he]; rfl
-  rcases hret with ⟨hx, rfl, hniche⟩ | ⟨hx, ⟨f, pc, hnew, h0⟩, hfresh⟩
+  rcases hret with ⟨hx, rfl, hniche⟩ | ⟨hx, ⟨f, pc, hnew, h0, hpcI⟩, hfresh⟩
   · -- `Ok`: the result is `Ok`'s niche.
     have hn := hnicheE _ hniche
     have hlt' : a < x'.used := Nat.lt_of_lt_of_le hlt (Set.used_le_spread hx)
@@ -399,7 +402,7 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
       have hk3 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
       have hs3 := hm3.sameOutside_within hwf2 hww3
       have hok3 := hon2.spills_ok (ex := []) (ret := 0) hff3
-      exact (set_errTail hpl hon3 hpc3 hE hnew h0
+      exact (set_errTail hpl hon3 hpc3 hE hnew h0 hpcI
         (hstepT.then_fixed hon2 hk3 hs3 fun p hp ↦ c.frame_or_name (hok3 p hp).1.1)
         (KeepsSlots.trans hks (KeepsLocals.slots kl3)) hfresh (hrun hx)).mono fun st' h' ↦ h'.elim (herr st') (hstop st')
     all_goals

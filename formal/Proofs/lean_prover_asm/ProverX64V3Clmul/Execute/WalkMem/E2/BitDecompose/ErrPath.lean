@@ -38,8 +38,8 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
   have hrun : runHint s.mem s.r (.bitDecompose value bits nbits) sid = .error .outOfMemory := by
     rw [runHint_bitDecompose]
     simp [show ¬ (s.r.fp + value < maxCells) by omega]
-  obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := err_leaf
-  refine (oom_exit hpl hS hbaby wErr ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ wErrRet
+  obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1, hdx1⟩ := err_leaf
+  refine (oom_exit hpl hS hbaby wErr ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1, hdx1⟩ wErrRet
     errRet_leaf hon0 hpc (by
       show (c.env st0.data [] [] _).load 0 80 8 = _
       rw [load_of_wordAt (o := 80) (b := c.R - 8#64) (Env.base_eq rfl) (by

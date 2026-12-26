@@ -336,6 +336,7 @@ public theorem qZ_leaf : E4.Deref.ErrCallLeaf qZ.S0 40 4 [(0, 0, 8), (0, 472, 47
   within := by decide +kernel
   free := by decide +kernel
   tag := by decide +kernel
+  dx := by decide +kernel
 
 /-- **The error's copy to the result** (`qZR`, `.LBB484_1056`, `_1035`): its 104 bytes from
 `144(%rsp)`, then the error exit. -/

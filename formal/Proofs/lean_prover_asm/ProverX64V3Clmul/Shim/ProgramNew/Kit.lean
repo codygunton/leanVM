@@ -172,7 +172,7 @@ theorem rtPre_call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {Sc : N
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) : RtPre rt Sc σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h1 : (rspOf d).toNat = (rspOf m0).toNat - fsz := by rw [hrsp, toNat_sub_ofNat (by omega)]
-  refine ⟨⟨by omega, by omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun p hp ho => ?_, hrt.2.1.2,
+  refine ⟨⟨by omega, by omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun p hp ho => ?_, hrt.got,
     fun l hl i hi hs => (pre_rt hpre).2.2.2.2.2 l hl i hi (scratch_call hpre hS hrsp hs)⟩
   · have hs : scratchRet d Sc (rspOf d - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i) := by
       have h2 : (rspOf d - BitVec.ofNat 64 Sc).toNat = (rspOf d).toNat - Sc :=

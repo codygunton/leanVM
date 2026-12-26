@@ -154,25 +154,23 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
   have hrsp1' : rspOf m1 = rspOf m0 - BitVec.ofNat 64 160 := hrsp1
   have hrt1 : RtPre rt (S - 160) σc m1 := C1.rtPre hrt hshS hrsp1' (by omega)
   -- The regions the call reads.
-  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
+  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * point.length) ∈ rs := by simp [hrs, mleRegions]
   -- `.LCPI761_0` is a table: one object with `.LCPI751_0`, `.LCPI756_0` and `.LCPI758_1` in the linked prover.
-  have hfT' : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables :=
-    List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
+  have hfT' : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
   have hfT := tableWord htabs (l := ".LCPI761_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hfT
   have hptM : Mapped m0.dmem (reg m0 .rcx) (24 * point.length) := fun i hi ↦ by
     rw [hpt i (by rw [length_flatMap_E]; exact hi)]; rfl
   have hRA : FillTab.Area S σ X sc.lines m0 (reg m0 .rdi) 24 :=
-    hP.area hrdi (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this) le_rfl hmo
+    hP.area hrdi (fun e ↦ by cases congrArg Prod.snd e) le_rfl hmo
   have hPA : FillTab.Area S σ X sc.lines m0 (reg m0 .rcx) (24 * point.length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
-      (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions]) (by show 0 < 24 * point.length; omega)
-      le_rfl hptM
+    PackedEq.area_of_arg hP (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
+      (by show 0 < 24 * point.length; omega) le_rfl hptM
   have hFA : FillTab.AreaRo S σ X sc.lines m0 (addrOf FoldLadder.foldConst) 16 := hP.areaRo hfT' le_rfl hfT.1.1
   have notRdi : ∀ {r : BitVec 64 × Nat}, r ∈ rs → r.2 ≠ 24 → ∀ {q : BitVec 64}, InRange r.1 r.2 q →
       ¬ InRange (reg m0 .rdi) 24 q := fun {_} hr h24 {_} hq hq' ↦

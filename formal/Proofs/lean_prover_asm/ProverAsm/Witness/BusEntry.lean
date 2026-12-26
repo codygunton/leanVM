@@ -514,7 +514,7 @@ theorem vtablesAtE_balance : VtablesAt dmE (balanceVtables ++ gkrVtables ++ mleE
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
     RtPre rt 0 σE m :=
-  ⟨h, one_inv,
+  ⟨h, ProverAsm.Runtime.Witness.one_inv,
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
@@ -759,20 +759,6 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
   rw [TableAt, TableDataAt, BufAt, hd, ha, hl]
   exact ⟨⟨hh, by decide⟩, mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩
 
-/-- **The vtables `vs` of `vtE` and the scratch are safe** (`DispatchSafe`) at `m` with no stack, from the regions `rs`. -/
-theorem dispatchSafeE (m : MachineData) (hd : m.dmem = dmE) (vs : List (Label × Label)) (rs : List (BitVec 64 × Nat))
-    (hs : ∀ v ∈ vs, v ∈ vtE)
-    (hb : ∀ r ∈ vtableRegions (dispatchVtables vs), r.1.toNat + r.2 ≤ 2 ^ 64 ∧
-      (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧ (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat))
-    (ho : ∀ r ∈ vtableRegions (dispatchVtables vs), OffStack m 0 r.1 r.2)
-    (hsc : ScratchPre 1 scr (vtableRegions (dispatchVtables vs)))
-    (hrs : RegionsApart (vtableRegions (dispatchVtables vs)) rs) (hstk : StackOk m 0)
-    (hoff : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2) :
-    DispatchSafe σE 0 0x4000 0x5000 1 scr vs rs m :=
-  ⟨by rw [hd]; exact rodataSafeE _ hb (mapped_vts hs), ho, hsc, hrs,
-    ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks hstk hoff,
-    fun h ↦ absurd h (by decide)⟩
-
 /-! ## `prove_products_with` -/
 
 /-- Its arguments: three trees of depth `4`, each sixteen identities of which nine are stored. -/
@@ -833,9 +819,6 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
        exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩,
-    dispatchSafeE _ rfl _ _ (fun _ h ↦ by simp only [vtE, List.mem_append]; tauto) (by decide)
-      (by unfold OffStack NoWrap Apart; decide) (scratchPreE _ (by decide)) (regionsApart_of _ _ (by decide))
-      (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
     fun h ↦ absurd h (by decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
@@ -914,9 +897,6 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]
        exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩,
-    dispatchSafeE _ rfl _ _ (fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto) (by decide)
-      (by unfold OffStack NoWrap Apart; decide) (scratchPreE _ (by decide)) (regionsApart_of _ _ (by decide))
-      (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
     fun h ↦ absurd h (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt

@@ -86,6 +86,7 @@ structure EntSt (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (m : MachineData
   df : m.df = m0.df
   rsi : reg m .rsi = c.ph.program
   r15 : reg m .r15 = reg m0 .r15
+  rdx : c.PcIs (SegWalk.u32Arg m .rdx)
 
 /-- **The handler's entry**, for an op whose `u32` operands at `4`, `8`, `12` are `a`, `b`, `cc`
 (`Xor`'s, `Mul`'s): from `OpPre`, the machine reaches the error's call for the first cell out of
@@ -150,7 +151,7 @@ theorem xor_entry (hpl : Placed ExecuteMem.code k) {op : Op} (h : OpPre c s L op
     have hr : rspOf st'.data = rspOf m := (hm'.regs .rsp _ hrsp).trans (hm.regs .rsp _ rfl).symm
     have hdf : st'.data.df = m.df := hm'.df.trans hm.df.symm
     exact ⟨h.on.congr hd hr hdf, hd, hr, hdf, (hm'.regs .rsi _ hrsi).trans hprog,
-      hm'.regs .r15 _ h15⟩
+      hm'.regs .r15 _ h15, h.on.pcIs_dx hm' (ent_dx S hS)⟩
   obtain ⟨h14, h13, h8'⟩ := ent_go
   refine walk_then hpl wEnt hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm
     ⟨fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_,

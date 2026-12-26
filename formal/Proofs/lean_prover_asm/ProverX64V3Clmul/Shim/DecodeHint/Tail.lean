@@ -63,7 +63,8 @@ theorem rtPost_trans [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : 
     omega
   have hown : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := h1.2.2.2.2.1
   refine ⟨⟨fun r hr => (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.2.2.2.2.2⟩
+    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.got,
+    ⟨h2.threads.1.trans h1.threads.1, h2.threads.2.trans h1.threads.2⟩⟩
   · rcases h with (h | h | h | h) | (h | h | h | h)
     · exact .inl h
     · exact .inr (.inl h)
@@ -426,7 +427,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     · cases hr
   have hPc : RtPre rt Sf σ1 st'.data := by
     refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi => ?_⟩, hrt'.1.1, hrt'.1.2.1,
-      fun a ha => hscr_own a (hsr a ha), hrt'.1.2.2.1,
+      fun a ha => hscr_own a (hsr a ha), hrt'.1.2.2.1.1,
       fun l hl i hi ha => hrt0.2.2.2.2.2 l hl i hi (hsr _ ha)⟩
     have := hk _ (hrt0.1.2.2 (S - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - Sf + i) =

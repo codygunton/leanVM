@@ -203,7 +203,7 @@ public theorem h_leaves :
 public theorem n1_leaves :
     run code jt [] 7872 sNone = some [⟨[], jN1.S0, .call execErrorNewLabel 7879⟩] ∧
     ErrCallLeaf jN1.S0 40 3 [(0, 0, 8), (0, 472, 476)] := by
-  refine ⟨jN1, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨jN1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- The return from `ExecError::new` for `d` (7879): its leaves `errRetLeaf`s. -/
 public theorem n1r_leaves : ((run code jt [7658] 7879 (errRetS true)).getD []).all errRetLeaf = true := by
@@ -214,7 +214,7 @@ call. -/
 public theorem n2_leaves :
     run code jt [] 7885 sNone = some [⟨[], jN2.S0, .call execErrorNewLabel 7893⟩] ∧
     ErrCallLeaf jN2.S0 40 3 [(0, 0, 8), (0, 472, 476), (0, 480, 488)] := by
-  refine ⟨jN2, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨jN2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- The return from `ExecError::new` for `f` (7893): its leaves `errRetLeaf`s. -/
 public theorem n2r_leaves : ((run code jt [7658] 7893 (errRetS true)).getD []).all errRetLeaf = true := by

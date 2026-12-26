@@ -28,7 +28,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 public section
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
-  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {s : SegMem GPow} {cp pp : BitVec 64}
+  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {wr : List Nat × UInt64} {s : SegMem GPow}
+  {cp pp : BitVec 64}
 
 /-- **An iteration's observe**: from the head before iteration `j < n`, at 7832 `ObsAt j`, or a
 stop entry. -/
@@ -36,9 +37,9 @@ theorem head_obs (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (sd : Side c) (hmax : base + placedCells cc ≤ maxCells) {j : Nat} (hj : j < placedCells cc)
-    {m : MachineData} (LA : LoopAt c la hk ks lanes cc base s cp pp j m) :
+    {m : MachineData} (LA : LoopAt c la hk ks lanes cc base wr s cp pp j m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ (st.pc = Host.addrOf (k + 7832) ∧ ObsAt c la hk ks lanes cc base s cp pp j st.data) ∨
+      (fun st ↦ (st.pc = Host.addrOf (k + 7832) ∧ ObsAt c la hk ks lanes cc base wr s cp pp j st.data) ∨
         AtStop st)
       ⟨m, Host.addrOf (k + 7839)⟩ := by
   obtain ⟨⟨σ1, h1, tb1, hk', M⟩, W, hrbp, hrbx, hr14⟩ := LA

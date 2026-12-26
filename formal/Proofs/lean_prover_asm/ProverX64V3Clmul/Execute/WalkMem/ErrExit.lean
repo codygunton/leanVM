@@ -187,11 +187,11 @@ theorem exit_at (hpl : Placed ExecuteMem.code k) {i : Nat} {S : SState}
     (hpc : st.pc = Host.addrOf (k + i)) {d0 : DataMem} (hE : ErrStaged c d0 760 ra rb st.data)
     {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (ht : WordAt d0 (c.slot 144 + 24#64) 4 t)
-    (h5 : t ≠ 5) :
+    (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
-        Step c s0 s eb0 m0 st'.data) ∧ ErrAt st'.data.dmem c.res eb) st := by
+        Step c s0 s eb0 m0 st'.data) ∧ ErrFor c st'.data.dmem eb t) st := by
   set env := c.env st.data [] [] 0 with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
@@ -228,7 +228,7 @@ theorem exit_at (hpl : Placed ExecuteMem.code k) {i : Nat} {S : SState}
       rw [show 9 + (i - 9) = i by omega] at this
       rw [this, Env.base_eq hb0]
       exact (hE9 (i - 9) (by omega)).trans (by rw [show 9 + (i - 9) = i by omega])
-  obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hres
+  obtain ⟨hon', kl, hlift, herr⟩ := h.err_exit hm' hrsp hww hnew ht h5 hpcI hres
   exact ⟨hpc', hon', kl, hlift, herr⟩
 
 /-- **The error's exit** (`.LExecuteMem_1186`, 8144): from the loop at `s` with the error of
@@ -239,12 +239,12 @@ theorem exit_1186 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
     (hE : ErrStaged c d0 760 .rax .rcx st.data)
     {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (ht : WordAt d0 (c.slot 144 + 24#64) 4 t)
-    (h5 : t ≠ 5) :
+    (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
-        Step c s0 s eb0 m0 st'.data) ∧ ErrAt st'.data.dmem c.res eb) st :=
-  exit_at hpl w1186 w1186_leaf h hpc hE hnew ht h5
+        Step c s0 s eb0 m0 st'.data) ∧ ErrFor c st'.data.dmem eb t) st :=
+  exit_at hpl w1186 w1186_leaf h hpc hE hnew ht h5 hpcI
 
 /-- `ExecError::new`'s `Ok` niche: the result's first word at slot `o` is `2^64 - 1`. -/
 def okAt (o : Nat) : SBool := .cmp .eq .W64 (.load 0 (o + 8) 8) (.lit 18446744073709551615)
@@ -283,13 +283,13 @@ theorem exitLeafOk_exit {o : Nat} {lim2 : List (Nat × Nat × Nat)} {S : SState}
   simp only [List.all_cons, List.all_nil, Bool.and_true, exitLeafOk, exitLeafOkAt, decide_true, h1,
     h2, h3, h4, beq_self_eq_true, Bool.and_self, Bool.true_or, Bool.and_true]
 
-/-- **The error exit after a fault**: the error at the result, owning new blocks `eb`, the locals
-kept since `m0`, the loop in a state `s'` of the call's runtime; or a stop. -/
-def FaultPost (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m0 : MachineData) (st : MachineState) :
+/-- **The error exit after a fault** of the tag `ft`: the error at the result (`ErrFor`), owning
+new blocks `eb`, the locals kept since `m0`, the loop in a state `s'` of the call's runtime; or a stop. -/
+def FaultPost (c : Ctx) (k : Nat) (s : LS) (L ft : Nat) (m0 : MachineData) (st : MachineState) :
     Prop :=
   (st.pc = Host.addrOf (k + 7658) ∧ KeepsLocals c true m0 st.data ∧
     ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧ Step c s s' eb m0 st.data ∧
-      ErrAt st.data.dmem c.res eb ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨
+      ErrFor c st.data.dmem eb ft ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨
     AtStop st
 
 /-- The program's word at slot `op`, as a walk loads it into RSI. -/
@@ -302,7 +302,7 @@ theorem prog_load {m : MachineData} {op : Nat} {r : BitVec 64}
   simp
 
 /-- **From `ExecError::new`'s return to the error exit**: from the loop at `s2` (`On`) at `i1`, the
-error `NewErrAt` at frame slot `oo` (its fault's tag `ft` not `Stop`'s `5`), a walk from the bounds
+error `NewErrAt` at frame slot `oo` (its fault's tag `ft` not `Stop`'s `5`, its pc the pass's), a walk from the bounds
 `bd` (`hbd`, given the loop's state) whose leaves copy slot `oo` to the result, write at most frame
 scratch `lim2` besides and jump to `t` (the error exit 7658, or a block that frees what the
 handler holds before it), unless the result is `Ok`'s niche (`exitLeafOkAt`), which the error's
@@ -314,7 +314,7 @@ theorem err_tailF (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     (hooF : oo + 8 + 104 ≤ frameBytes) {f : Nat → Option UInt8} {eb : List Region}
     (hnew : NewErrAt st2.data.dmem (c.slot oo) f pc eb)
     (htag2 : WordAt st2.data.dmem (c.slot oo + 24#64) 4 ft) (hft5 : ft ≠ 5)
-    {bd : List (Sym × Nat)} {lim2 : List (Nat × Nat × Nat)}
+    (hpcI : c.PcIs pc) {bd : List (Sym × Nat)} {lim2 : List (Nat × Nat × Nat)}
     (hbd : ∀ q ∈ bd, (q.1.eval (c.env st2.data [] [] 0)).toNat < q.2)
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
@@ -322,7 +322,7 @@ theorem err_tailF (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
-        Step c s0 s2 eb0 m0 st.data) ∧ ErrAt st.data.dmem c.res eb ∧
+        Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft ∧
       ∀ p, InRange c.R walkFrame p → ¬ limW (c.env st2.data [] [] 0) lim2 p →
         st.data.dmem.get? p = st2.data.dmem.get? p) ∨ AtStop st) st2 := by
   have hF : frameBytes = 2696 := rfl
@@ -378,7 +378,7 @@ theorem err_tailF (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     rw [Nat.zero_add] at this
     rw [this, c.slot_add oo i, Nat.add_assoc, Env.base_eq hb0₂]
     rfl
-  obtain ⟨hon3, kl3, hlift, herr⟩ := On.err_exit_scr hon2 hm3 hrsp3 hww3 hff3 hnew htag2 hft5 hres
+  obtain ⟨hon3, kl3, hlift, herr⟩ := On.err_exit_scr hon2 hm3 hrsp3 hww3 hff3 hnew htag2 hft5 hpcI hres
   -- The frame above `R` off `lim2`: the leaf's other writes are the result's, apart from it.
   have hs3 : SameOutside st2.data.dmem st3.data.dmem (limW env2 ((1, 0, 104) :: lim2)) :=
     hm3.sameOutside_within hwf2 hww3
@@ -417,7 +417,7 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     (hooF : oo + 8 + 104 ≤ frameBytes) {f : Nat → Option UInt8} {eb : List Region}
     (hnew : NewErrAt st2.data.dmem (c.slot oo) f pc eb)
     (htag2 : WordAt st2.data.dmem (c.slot oo + 24#64) 4 ft) (hft5 : ft ≠ 5)
-    {bd : List (Sym × Nat)} {lim2 : List (Nat × Nat × Nat)}
+    (hpcI : c.PcIs pc) {bd : List (Sym × Nat)} {lim2 : List (Nat × Nat × Nat)}
     (hbd : ∀ q ∈ bd, (q.1.eval (c.env st2.data [] [] 0)).toNat < q.2)
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
@@ -425,19 +425,19 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
-        Step c s0 s2 eb0 m0 st.data) ∧ ErrAt st.data.dmem c.res eb) ∨ AtStop st) st2 :=
-  (err_tailF hpl hon2 hpc2 hooF hnew htag2 hft5 hbd hw2 hlv).mono fun _ h ↦
+        Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft) ∨ AtStop st) st2 :=
+  (err_tailF hpl hon2 hpc2 hooF hnew htag2 hft5 hpcI hbd hw2 hlv).mono fun _ h ↦
     h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
 /-- **A fault in frame slot `of`, `ExecError::new` into frame slot `oo`, then the error exit**: from
 the loop at `s` (`On`) at `i0`, a walk from `handlerS [] [] [] []` to the call of `ExecError::new`
 (`h1`: the program `rs`; its writes in `lim`, off the locals), the fault's tag `ft` (not `Stop`'s
-`5`) at slot `of` at the call (`htag`: the walk wrote it, or a callee did before), then from its return `i1` a walk from the
-bounds `bd` (`hbd`, given the loop's state) whose leaves copy slot `oo` to the result, write at
-most frame scratch `lim2` besides and jump to the error exit (7658), unless the result is `Ok`'s
-niche (`exitLeafOk`), which the error's capacity below `2^63` rules out. The machine reaches the
-error exit with the locals kept and the loop in a state of the call's runtime, the error at the
-result, its blocks new; or a stop (`FaultPost`). -/
+`5`) at slot `of` at the call (`htag`: the walk wrote it, or a callee did before), the pass's pc in
+EDX (`hdx`), then from its return `i1` a walk from the bounds `bd` (`hbd`, given the loop's state)
+whose leaves copy slot `oo` to the result, write at most frame scratch `lim2` besides and jump to
+the error exit (7658), unless the result is `Ok`'s niche (`exitLeafOk`), which the error's capacity
+below `2^63` rules out. The machine reaches the error exit with the locals kept and the loop in a
+state of the call's runtime, the error at the result, its blocks new; or a stop (`FaultPost`). -/
 theorem fault_exitT (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {i0 : Nat} {S1 : SState} {lim : List (Nat × Nat × Nat)} {rs : Sym}
     {ft i1 oo of : Nat}
@@ -459,8 +459,10 @@ theorem fault_exitT (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
       ∀ q ∈ bd, (q.1.eval (c.env m [] [] 0)).toNat < q.2)
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
-    (hlv : lv.all (exitLeafOk oo lim2) = true) :
-    Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 := by
+    (hlv : lv.all (exitLeafOk oo lim2) = true)
+    (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
+      c.PcIs (SegWalk.u32Arg m1 .rdx)) :
+    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 := by
   have hnw := hon0.frame_noWrap
   set env := c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -533,7 +535,7 @@ theorem fault_exitT (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
     rwa [BitVec.add_zero] at hw
   -- Back at `i1`: the walk to the error exit.
   rw [hrdi] at hnew
-  refine (err_tailG hpl hon2 hpc2 hooF hnew htag2 hft5 (hbd hon2) hw2 hlv).mono ?_
+  refine (err_tailG hpl hon2 hpc2 hooF hnew htag2 hft5 (hdx _ hm1) (hbd hon2) hw2 hlv).mono ?_
   rintro st3 (⟨hpc3, hon3, kl3, hlift, herr⟩ | hstop)
   · exact .inl ⟨hpc3, kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
   · exact .inr hstop
@@ -561,13 +563,15 @@ theorem fault_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
       ∀ q ∈ bd, (q.1.eval (c.env m [] [] 0)).toNat < q.2)
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
-    (hlv : lv.all (exitLeafOk oo lim2) = true) :
-    Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 := by
+    (hlv : lv.all (exitLeafOk oo lim2) = true)
+    (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
+      c.PcIs (SegWalk.u32Arg m1 .rdx)) :
+    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 := by
   have hb0 : (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec).regions[0]? =
       some (c.R - 8#64, frameBytes) := rfl
   obtain ⟨hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1, htag⟩ := h1
   refine fault_exitT hpl hS hbaby hoo hooF hof hap hw1 ⟨hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩
-    hon0 hpc hrs (fun m1 hm1 ↦ ?_) hft5 hbd hw2 hlv
+    hon0 hpc hrs (fun m1 hm1 ↦ ?_) hft5 hbd hw2 hlv hdx
   -- The fault's tag `ft`, which the walk wrote to slot `of`.
   refine wordAt_of_digits (by omega) fun t ht ↦ ?_
   have e : c.slot of + BitVec.ofNat 64 t = c.R - 8#64 + BitVec.ofNat 64 (of + 8 + t) := by
@@ -603,21 +607,23 @@ theorem oom_exitAt (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt 
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] []) = some lv)
     (h3 : lv.all (exitLeafOk oo []) = true)
     {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
-    (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program) :
-    Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 :=
+    (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program)
+    (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
+      c.PcIs (SegWalk.u32Arg m1 .rdx)) :
+    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 :=
   have ⟨htag, h1⟩ := h1
   fault_exitG hpl hS hbaby (tv := .lit 6) (ft := 6) hfo hoo hof hap hw1
     ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2,
       List.all_eq_true.mpr fun t ht ↦ by simp [htag t (List.mem_range.mp ht)]⟩
     hon0 hpc hrs (fun _ ↦ rfl) (by decide) (by decide) (bd := [])
-    (fun _ _ h ↦ absurd h List.not_mem_nil) hw2 h3
+    (fun _ _ h ↦ absurd h List.not_mem_nil) hw2 h3 hdx
 
 /-- The `Ok` niche's test after `ExecError::new` into slot `144`. -/
 abbrev nicheC : SBool := nicheAt 144
 
 /-- **`ExecError::new` for `OutOfMemory` into slot `144`, then the error exit** (`oom_exitAt`
 with the fault at slot `464`), the return walk's two leaves the error exit and the niche. -/
-theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
+theorem oom_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {i0 i1 j : Nat} {S1 S3 S4 : SState} {rs : Sym}
     (hw1 : run ExecuteMem.code jt [] i0 (handlerS [] [] [] []) =
       some [⟨[], S1, .call execErrorNewLabel i1⟩])
@@ -631,16 +637,38 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 [(1, 0, 104)] = true ∧
       S3.reg .rsp = some (.ptr 0 8))
     {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
-    (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program) :
-    Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 := by
+    (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program)
+    (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
+      c.PcIs (SegWalk.u32Arg m1 .rdx)) :
+    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 := by
   obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := h1
   obtain ⟨hc3, hw3, hr3⟩ := h3
   refine oom_exitAt hpl hS hbaby (oo := 144) (of := 464) (by decide) (by decide) (by decide)
-    (by decide) hw1 ⟨fun t ht ↦ ?_, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ hw2 ?_ hon0 hpc hrs
+    (by decide) hw1 ⟨fun t ht ↦ ?_, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ hw2 ?_ hon0 hpc hrs hdx
   · rw [hmem1]; interval_cases t <;> rfl
   · have hff : frameFree true [] [] = true := rfl
     simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true]
     refine ⟨?_, ?_⟩ <;> simp [exitLeafOk, exitLeafOkAt, hc3, hw3, hr3, hff]
+
+/-- **`oom_exitG`, the pc loaded by the walk to the call** (`dxOk`). -/
+theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) {i0 i1 j : Nat} {S1 S3 S4 : SState} {rs : Sym}
+    (hw1 : run ExecuteMem.code jt [] i0 (handlerS [] [] [] []) =
+      some [⟨[], S1, .call execErrorNewLabel i1⟩])
+    (h1 : S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
+      S1.reg .rdi = some (.ptr 0 152) ∧ S1.reg .rcx = some (.ptr 0 472) ∧
+      S1.reg .rsi = some rs ∧ S1.reg .rsp = some (.ptr 0 0) ∧
+      writesWithin S1 [(0, 0, 8), (0, 472, 476)] = true ∧
+      frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧ dxOk S1 = true)
+    (hw2 : run ExecuteMem.code jt [7658, j] i1 (handlerS [] [] [] []) =
+      some [⟨[(nicheC, true)], S3, .at 7658⟩, ⟨[(nicheC, false)], S4, .at j⟩])
+    (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 [(1, 0, 104)] = true ∧
+      S3.reg .rsp = some (.ptr 0 8))
+    {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
+    (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program) :
+    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 :=
+  oom_exitG hpl hS hbaby hw1 ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1,
+    h1.2.2.2.2.2.2.1⟩ hw2 h3 hon0 hpc hrs fun _ hm ↦ hon0.pcIs_dx hm h1.2.2.2.2.2.2.2
 
 #guard_axioms err_tailG
 #guard_axioms err_tailF

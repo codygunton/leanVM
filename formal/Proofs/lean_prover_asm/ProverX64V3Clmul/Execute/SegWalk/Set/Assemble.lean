@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Room
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Cells.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Put.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Row.Proof
@@ -44,7 +45,7 @@ variable [Host] {k : Nat} {c : OpCtx} {o : Nat} {v : E}
 handler's callees' stack `c.S`). -/
 theorem set_spec (hp : Placed SegmentsSegment.code k) (hC : Callees c.rt c.S) (hpre : OpPre c)
     (hS : SetAt c o v) (hF : ArithFrame c) (hfit : CountsFit 1 c.s) (hpc1 : c.pc + 1 < 2 ^ 32)
-    (hrows : c.s.seg.rows 2 < 2 ^ 32) : Spec k c o v := by
+    (hrows : c.s.seg.rows 2 < 2 ^ 32) (hcnt : c.cnt < 2 ^ 32) : Spec k c o v := by
   refine Eventually.bind (Cells.cells_spec hp hC.errNew hpre hS hF hfit) fun st h ↦ ?_
   obtain ⟨d, pc⟩ := st
   rcases h with ⟨hpc, hlt, hPP⟩ | hE | hs
@@ -55,8 +56,10 @@ theorem set_spec (hp : Placed SegmentsSegment.code k) (hC : Callees c.rt c.S) (h
     · obtain ⟨d2, pc2⟩ := st
       dsimp only at hpc2 hRP
       subst hpc2
-      exact (Row.row_spec hp hC.toRowCallees hpre hpc1 hrows _ _ d2 hRP).mono fun _ h ↦
-        h.imp (fun ⟨hpc3, hN⟩ ↦ ⟨hpc3, hlt, by rw [setMem_eq]; exact hN⟩) Or.inr
+      exact (Row.row_spec hp hC.toRowCallees hpre hpc1 hrows hcnt _ _ d2 hRP).mono fun _ h ↦
+        h.imp (fun ⟨hpc3, hN⟩ ↦ ⟨hpc3, hlt, by
+          rw [(ProverX64V3Clmul.Execute.SegWalk.Loop.grow_put c.s (c.fp + o) v).segCnt] at hN
+          rw [setMem_eq]; exact hN⟩) Or.inr
     · exact .done _ (.inr (.inr hs))
   · exact .done _ (.inr (.inl hE))
   · exact .done _ (.inr (.inr hs))

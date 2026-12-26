@@ -135,18 +135,13 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     exact hrsp
   -- `POOL`'s `Once` word is not `0`: the test takes the setup's call.
   have hLonce : cOnce.eval env = true := by
-    obtain ⟨v, hv, hv0⟩ := hun
-    have hlt : v < 2 ^ 32 := by
-      have := ProverX64V3Clmul.Trace.wordOf_lt' st.data.dmem (addrOf poolLabel + 8#64) 4
-      rw [hv.2] at this
-      exact this
-    have hl : env.load 1 8 4 = BitVec.ofNat 64 v := eval_load (by
-      show WordAt st.data.dmem (addrOf poolLabel + BitVec.ofNat 64 8) 4 v
-      exact hv)
+    have hl : env.load 1 8 4 = BitVec.ofNat 64 3 := eval_load (by
+      show WordAt st.data.dmem (addrOf poolLabel + BitVec.ofNat 64 8) 4 3
+      exact hun)
     show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 1 8 4) (env.load 1 8 4))
       (BitVec.ofNat 64 0)) = true
-    rw [hl, eq32_and_self, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hlt (by decide)), Nat.mod_eq_of_lt hlt]
-    simp [hv0]
+    rw [hl]
+    decide
   have hret : ∀ lf ∈ lv, lf.stop.RetOk env k := fun lf hlf ↦ by
     have h1 := List.all_eq_true.mp hok lf hlf
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h1

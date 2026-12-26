@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Finish.Nodes
-public import ProverAsm.Commit.X64.Finish.DropSpec
+public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverAsm.Contract.Commit.MerkleFlags
 
 /-!

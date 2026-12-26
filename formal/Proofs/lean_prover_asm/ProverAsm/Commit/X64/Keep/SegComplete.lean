@@ -133,11 +133,11 @@ level's first node any), `hash_many_from_state_uninit` within its confined contr
 theorem to_xaddIn {j : Nat} {g : Nat → BitVec 64}
     (hRd : ∀ q, completeRdG c (g 21).toNat (g 22).toNat (g 20).toNat q → Rd q)
     (hWr : ∀ q, completeWrG c (g 21).toNat (g 22).toNat (g 20).toNat q → Wr q) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManySpecIn c.S0) (hj : j ≠ 5)
+    (hp : PreC c) (hHM : rt.budget ≤ c.S0 ∧ HashManySpecIn c.S0) (hj : j ≠ 5)
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually (step0In Host.exe rt Rd Wr) (fun s => (6 ≤ j ∧ c.Done s) ∨ AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ j ≤ 4 ∧ Keep g g') st :=
-  to_xaddR (lift_step0InG hRd hWr) hk hp hj (hHM.toR hRd hWr) hA
+  to_xaddR (lift_step0InG hRd hWr) hk hp hj (hHM.2.toR hRd hWr hHM.1) hA
 
 /-- **The unit's arrival after its `lock xadd`, confined**: `cXa_step`, each step within `Rd` and `Wr`, which
 hold `complete`'s own code's accesses (no node: those of any group, `completeRdG_of`, `completeWrG_of`). -/
@@ -158,12 +158,12 @@ theorem cXa_stepIn (hRd : ∀ q, completeRd c q → Rd q) (hWr : ∀ q, complete
 theorem xadd_roundIn {g : Nat → BitVec 64}
     (hRd : ∀ q, completeRdG c (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat q → Rd q)
     (hWr : ∀ q, completeWrG c (g 24).toNat (BinOp.apply .sub .W64 (g 33) (g 41)).toNat (g 31).toNat q → Wr q)
-    (hk : Placed code k) (hp : PreC c) (hHM : HashManySpecIn c.S0)
+    (hk : Placed code k) (hp : PreC c) (hHM : rt.budget ≤ c.S0 ∧ HashManySpecIn c.S0)
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
     Eventually (step0In Host.exe rt Rd Wr) (fun s => c.Done s ∨ AtStop s ∨ ∃ g',
       At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧
         g' 20 = g 31 ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41)) st :=
-  xadd_roundR (lift_step0InG hRd hWr) hk hp (hHM.toR hRd hWr) hA
+  xadd_roundR (lift_step0InG hRd hWr) hk hp (hHM.2.toR hRd hWr hHM.1) hA
 
 end
 

@@ -41,8 +41,7 @@ theorem fillHead (hS : (O x).fsz ≤ c.S) (hO : FrameNums (O x) c) {Sr : Nat} {g
     {st : MachineState} (hA : At2 k c.m0 (O x).fsz (Out (O x) c) (fun _ _ => False) (cT x) (Deref.TP c Sr) g st) :
     ∃ y, FillHead (O x) arithK c y st.data ∧ y.data = arithK.e (kctx (O x) c 0) ∧
       (c.a.height + runRows - 1) / runRows < 2 ^ 64 ∧
-      ∀ w0 σc, HeadInv arithK (kctx (O x) c w0) σc c.sc.lines st.data →
-        AtHeadK arithK k (kctx (O x) c w0) σc c.sc.lines ((c.a.height + runRows - 1) / runRows) st := by
+      ∀ w0 T, AtHeadR arithK k (kctxT (O x) c w0 T) ((c.a.height + runRows - 1) / runRows) st := by
   obtain ⟨hT, hW, ⟨h61, ta, hta, h62⟩, hpad, h64⟩ := hA.p
   exact Deref.headCols he hS hO (by cases x <;> rfl) (.inr ⟨x, hk⟩) arithK_like (B := cT x)
     ⟨rfl, rfl, rfl, fun q hq => by simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩
@@ -51,14 +50,14 @@ theorem fillHead (hS : (O x).fsz ≤ c.S) (hO : FrameNums (O x) c) {Sr : Nat} {g
 
 /-- **`Arith`'s dispatch**, lane B's kit at its site (`fillDisp_of arithD arithI`, the head's facts `fillHead`),
 under `drain`'s contract on a fill's job (`Sj` bytes of stack), the trampolines' and the futex wake's (`Sw`). -/
-theorem arithDisp (hp : Placed code k) {Sr Sj Sw : Nat}
+theorem arithDisp (hr : c.Th = c.T ∨ c.a.tasks < 2) (hp : Placed code k) {Sr Sj Sw : Nat}
     (hSj : Sj + drainFrame + 8 ≤ c.S - (O x).fsz) (hSw : Sw + 8 ≤ c.S - (O x).fsz) (htb : c.sc.tbs 0 = c.tb)
     (hdrain : FillDrainSpec c.rt Sj c.sc.off c.cell) (hjob : FillJobSpec c.rt Sj c.sc.off c.cell)
     (hwake : FutexWakeSpec Sw) : FillDisp k (O x) (cT x) (cD x) c (Deref.TP c Sr) := by
   have hfs : (O x).fsz = 8176 := by cases x <;> rfl
   have hS : (O x).fsz ≤ c.S := by omega
   have hO : FrameNums (O x) c := ⟨by rw [hfs], by rw [hfs]; decide, by omega⟩
-  exact fillDisp_of arithD arithI hp he hO (by rw [hfs]; rfl) (by rw [hfs]; decide) htb
+  exact fillDisp_of arithD arithI hp he hr hO (by rw [hfs]; rfl) (by rw [hfs]; decide) (by decide) htb
     (List.mem_cons_self ..) (by rw [hk]; rfl) (v := arithVtable)
     (by rw [hk]; cases x <;> simp [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables]) (by decide)
     ⟨rfl, rfl, rfl, fun q hq => by simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩
@@ -77,18 +76,18 @@ theorem arith_spec (hp : Placed code k) {rt : Runtime} {S Sr Sj Sw : Nat} (hSr :
     (hSj : Sj + drainFrame + 8 ≤ S - 8176) (hSw : Sw + 8 ≤ S - 8176) {cell tb : BitVec 64} {off : Nat}
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hdrain : FillDrainSpec rt Sj off cell) (hjob : FillJobSpec rt Sj off cell) (hwake : FutexWakeSpec Sw)
-    (x : Bool) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) :
-    SpecOrStop (Kraken.label! arithVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc (.arith x) a)
-      (TableFillPost rt S σ T pool wp cell tb sc (.arith x) a) := by
+    (x : Bool) (σ : RtState) (T Tv : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) (hr : T = Tv ∨ a.tasks < 2) :
+    SpecOrStop (Kraken.label! arithVtable.fill) (TableFillPre rt S σ T Tv pool wp cell tb sc (.arith x) a)
+      (TableFillPost rt S σ T Tv pool wp cell tb sc (.arith x) a) := by
   intro m hpre
   have hl : Kraken.label! arithVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith x, a, m⟩
+  let c : Call := ⟨rt, S, σ, T, Tv, pool, wp, cell, tb, sc, .arith x, a, m⟩
   have he : Entry c := Entry.of_pre hpre
   subst hoff
   have hfs : (O x).fsz = 8176 := by cases x <;> rfl
-  have hd := arithDisp (Sr := Sr) he rfl hp (by rw [hfs]; exact hSj) (by rw [hfs]; exact hSw) htb hdrain hjob hwake
+  have hd := arithDisp (Sr := Sr) he rfl hr hp (by rw [hfs]; exact hSj) (by rw [hfs]; exact hSw) htb hdrain hjob hwake
   cases x
   · exact runF he rfl (by rw [hfs]; show 8176 ≤ S; omega) hp (by rw [hfs]; show Sr + 8176 ≤ S; omega) hmc htls
       hplt (self_off he rfl) hd

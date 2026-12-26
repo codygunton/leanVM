@@ -48,11 +48,13 @@ variable [Host] {k : Nat} {c : OpCtx} {plan : Plan} {ks : Array KeccakState} {r 
 
 /-- **The handler's contract from its pieces'.** -/
 theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : RowSpec k c)
-    (hT : TailSpec k c plan ks r) (hpre : OpPre c) (hfr : JumpFrame c) (hplan : PlanLen c plan)
+    (hT : TailSpec k c plan ks r) (hJ : JumpAt c oc od of) (hcnt : c.cnt < 2 ^ 32) (hpre : OpPre c) (hfr : JumpFrame c) (hplan : PlanLen c plan)
     (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hRo : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p)
     (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c plan ks r oc od of := by
+  have hcl : [c.fp + oc, c.fp + od, c.fp + of] = cellsOf c := by
+    unfold cellsOf; rw [hJ.1, hJ.2.1, hJ.2.2]
   have hstep := jump_step plan ks r oc od of c.s
   rw [hfp] at hstep
   refine Eventually.bind hC fun st h ↦ ?_
@@ -66,14 +68,14 @@ theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : 
           branchE plan ks r p.1.1 p.1.2.1 p.1.2.2 (p.2.row 4) := by
       rw [hstep]
       simp only [hok.1, hok.2.1, hok.2.2, and_self, ↓reduceIte, jumpRun_reads]
-    refine Eventually.bind (hR _ _ _ dm hpre hfr hok.1 hok.2.1 hok.2.2 hfit hD) fun st h ↦ ?_
+    refine Eventually.bind (hR _ _ _ dm hpre hfr hok.1 hok.2.1 hok.2.2 hfit hcl hD) fun st h ↦ ?_
     rcases h with ⟨hpc2, cv, d, f, s3, hrd, hRP⟩ | ⟨hpc2, e, hrd, hE⟩ | hs
     · -- the row, then the tail
       obtain ⟨d2, pc2⟩ := st
       dsimp only at hpc2 hRP
       subst hpc2
       have hrows3 : s3.seg.rows 4 < 2 ^ 32 := by rw [readsE_rows hrd]; exact hrows
-      refine Eventually.bind (hW _ _ _ _ d2 hpre hRo hrows3 hRP) fun st h ↦ ?_
+      refine Eventually.bind (hW _ _ _ _ d2 hpre hRo hrows3 hcnt hRP) fun st h ↦ ?_
       rcases h with ⟨hpc3, hTP⟩ | hs
       · obtain ⟨d3, pc3⟩ := st
         dsimp only at hpc3 hTP
@@ -82,7 +84,11 @@ theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : 
         rcases h with ⟨hpc4, r', s', hb, hN⟩ | ⟨hpc4, e, hb, hE⟩ | hs
         · exact .inl ⟨hpc4, r', s', by
             rw [hrun, hrd]
-            exact hb, hN⟩
+            exact hb, by
+              have e : rowFs c = drowFields c.pc c.fp (ProverAsm.Model.Trace.readCountsN
+                  [c.fp + oc, c.fp + od, c.fp + of] (ProverAsm.Model.Segments.segCnt c.s)) c.cnt := by
+                unfold rowFs cntsOf; rw [← hcl]
+              rw [← e]; exact hN⟩
         · exact .inr (.inl ⟨9580, by decide, hpc4, e, by
             rw [hrun, hrd]
             exact hb, hE⟩)

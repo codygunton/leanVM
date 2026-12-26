@@ -156,15 +156,15 @@ theorem packedEqPre3 : PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x40
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
   have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts hP mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
+    PackedEq.consts_of_parts hP (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h))
+      mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
   refine PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w hP.dispAt
     (fun q hq ↦ hP.stack q hq) rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
     (esAt_of_flatMap (noWrap_of (by decide +kernel))
       (by rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at hpt))
     ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A
-  exact PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
-    (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp) (by decide +kernel) le_rfl
-    (mapped_of hpt 72 (by decide +kernel))
+  exact PackedEq.area_of_arg hP (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp)
+    (by decide +kernel) le_rfl (mapped_of hpt 72 (by decide +kernel))
 
 /-! ## `fold_ladder` -/
 

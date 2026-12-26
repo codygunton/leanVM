@@ -144,7 +144,8 @@ theorem wB_S5 : wB.S5.mem = [⟨0, 440, 8, .un .trunc .W32 (.reg .rdi)⟩] ∧
 theorem wA_S1 : wA.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 7⟩, ⟨0, 476, 4, .load 0 100 4⟩,
       ⟨0, 28, 4, .un .trunc .W32 (.reg .rdi)⟩] ∧
     wA.S1.reg .rdi = some (.ptr 0 152) ∧ wA.S1.reg .rcx = some (.ptr 0 472) ∧
-    wA.S1.reg .rsi = some (.load 0 48 8) ∧ wA.S1.reg .rsp = some (.ptr 0 0) ∧
+    wA.S1.reg .rsi = some (.load 0 48 8) ∧ wA.S1.reg .rdx = some (.reg .rdx) ∧
+    wA.S1.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wA.S1 [(0, 0, 8), (0, 28, 32), (0, 472, 480)] = true ∧
     headFree [] [(0, 0, 8), (0, 28, 32), (0, 472, 480)] = true := by decide +kernel
 
@@ -184,7 +185,8 @@ theorem wD2_S0 : wD2.S0.mem = [] ∧ writesWithin wD2.S0 [] = true ∧ wD2.S0.re
 /-- `StepLimit`'s call: `out` the slot `144`, the fault the slot `464` (its tag `8`). -/
 theorem wE_S0 : wE.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 8⟩] ∧
     wE.S0.reg .rdi = some (.ptr 0 152) ∧ wE.S0.reg .rcx = some (.ptr 0 472) ∧
-    wE.S0.reg .rsi = some (.load 0 48 8) ∧ wE.S0.reg .rsp = some (.ptr 0 0) ∧
+    wE.S0.reg .rsi = some (.load 0 48 8) ∧ wE.S0.reg .rdx = some (.load 0 28 4) ∧
+    wE.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wE.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     headFree [] [(0, 0, 8), (0, 472, 476)] = true := by decide +kernel
 
@@ -202,20 +204,20 @@ theorem wF_S0 : wF.S0.mem = [⟨0, 144, 8, .lit 0⟩, ⟨0, 136, 8, .lit 27⟩, 
     wF.S0.reg .rsp = some (.ptr 0 8) ∧ wF.S0.reg .rbp = some (.ptr 2 0) ∧
     wF.S0.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wF.S0 [(0, 56, 64), (0, 136, 152)] = true ∧
-    headFree [5] [(0, 56, 64), (0, 136, 152)] = true := by decide +kernel
+    slotFree [5] [(0, 56, 64), (0, 136, 152)] = true := by decide +kernel
 
 theorem wF_S2 : wF.S2.mem = [⟨0, 144, 8, .lit 0⟩, ⟨0, 136, 8, .lit 27⟩, ⟨0, 56, 8, .load 0 100 4⟩] ∧
     wF.S2.reg .rax = some lsI ∧ wF.S2.reg .rdx = some (.load 0 1816 8) ∧
     wF.S2.reg .rsp = some (.ptr 0 8) ∧ wF.S2.reg .rbp = some (.ptr 2 0) ∧
     wF.S2.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wF.S2 [(0, 56, 64), (0, 136, 152)] = true ∧
-    headFree [5] [(0, 56, 64), (0, 136, 152)] = true := by decide +kernel
+    slotFree [5] [(0, 56, 64), (0, 136, 152)] = true := by decide +kernel
 
 /-- No hints: the count (`1016`) written. -/
 theorem wG_S1 : wG.S1.mem = [⟨0, 1024, 8, cntS⟩] ∧
     wG.S1.reg .rsp = some (.ptr 0 8) ∧ wG.S1.reg .rbp = some (.ptr 2 0) ∧
     wG.S1.reg .r14 = some (.ptr 3 0) ∧
-    writesWithin wG.S1 [(0, 1024, 1032)] = true ∧ headFree [5, 6] [(0, 1024, 1032)] = true := by
+    writesWithin wG.S1 [(0, 1024, 1032)] = true ∧ slotFree [5, 6] [(0, 1024, 1032)] = true := by
   decide +kernel
 
 /-- The hint loop's locals written: the count (`1016`), the hints' pointer (`744`), the streams'
@@ -225,7 +227,7 @@ theorem wG_S2 : wG.S2.mem = [⟨0, 976, 8, spS⟩, ⟨0, 752, 8, .load 6 0 8⟩,
     wG.S2.reg .rsp = some (.ptr 0 8) ∧ wG.S2.reg .rbp = some (.ptr 2 0) ∧
     wG.S2.reg .r14 = some (.ptr 3 0) ∧
     writesWithin wG.S2 [(0, 752, 760), (0, 976, 984), (0, 1024, 1032)] = true ∧
-    headFree [5, 6] [(0, 752, 760), (0, 976, 984), (0, 1024, 1032)] = true := by decide +kernel
+    slotFree [5, 6] [(0, 752, 760), (0, 976, 984), (0, 1024, 1032)] = true := by decide +kernel
 
 /-- **After `StepLimit`'s `ExecError::new`** (7951): the error's 104 bytes copied from the slot
 `144` (region `0`'s `152`) to the result (`.LBB484_1056`), then the error exit (7658). -/

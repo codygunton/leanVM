@@ -62,7 +62,7 @@ theorem from_X (H : r.Hyp k) : r.From k X r.qX := by
   intro g st hA
   have P := H.pre
   have M0 := P.pre.toMid
-  obtain ⟨hg, hdf, ⟨hown, σc, hc, tbc, hs, -⟩, hL⟩ := hA.p
+  obtain ⟨hg, hdf, ⟨hown, σc, hc, tbc, hs, -⟩, hL, h64, h65⟩ := hA.p
   -- The stages as the goal states them: a defeq check through `RC.sOut` would reduce `read`.
   unfold RC.sOut at hs hown
   unfold RC.va RC.vb RC.s2 at hL
@@ -90,6 +90,28 @@ theorem from_X (H : r.Hyp k) : r.From k X r.qX := by
     rw [hR .rsi (.var 58) rfl]
     show (g 58).toNat = _
     rw [hg.ac, toNat_ofNat_lt hac]
+  -- The two counts, where the reads spilled them.
+  have hword : ∀ (o v x : Nat), ⟨0, o + 8, 8, .var v⟩ ∈ X.words → g v = BitVec.ofNat 64 x →
+      x < 2 ^ 32 → WordAt st.data.dmem (r.c.R + BitVec.ofNat 64 o) 8 x := fun o v x hw hv hx ↦ by
+    refine ProverAsm.Runtime.wordAt_of_digits (lt_trans hx (by decide)) fun i hi ↦ ?_
+    have h := hA.m.known _ (show _ ∈ X.S.known from hw) i hi
+    rw [(base_fs (k := k) (B := X) (g := g) (d := st.data) rfl).1.trans hg.base,
+      FrameAddress.sub8_add r.c.R (o + 8 + i) (by omega), show o + 8 + i - 8 = o + i by omega,
+      BitVec.ofNat_add, ← BitVec.add_assoc,
+      show (X.envAt k g st.data).mem0 = st.data.dmem from rfl] at h
+    rw [h, Sym.byteOf, show (Sym.var v).eval (X.envAt k g st.data) = g v from rfl, hv,
+      toNat_ofNat_lt (lt_trans hx (by decide)), Nat.pow_mul]
+  have hka : ProverAsm.Model.Segments.segCnt r.s r.aa < 2 ^ 32 := by
+    have := P.pre.fit r.aa
+    unfold ProverAsm.Model.Segments.segCnt
+    omega
+  have hkb : ProverAsm.Model.Segments.segCnt r.s2 r.ab < 2 ^ 32 := by
+    have := fit_read (j := 2) P.pre.fit r.aa r.ab
+    unfold ProverAsm.Model.Segments.segCnt RC.s2
+    omega
+  have hcnts : CntsAt r.c (cnts2 r.s r.aa r.ab) st.data := by
+    refine ⟨hword 144 64 _ (by simp [X, Reads.mk, eW4, eW3, kaW, kbW]) h64 hka,
+      hword 24 65 _ (by simp [X, Reads.mk, eW4, eW3, kaW, kbW]) h65 hkb, hka, hkb⟩
   -- `Mid` after the piece's step.
   have hW : ∀ p, r.W p → scratchRet r.c.m0 (r.c.S + 8) p ∨
       (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p) := fun p hp ↦
@@ -114,12 +136,14 @@ theorem from_X (H : r.Hyp k) : r.From k X r.qX := by
       (keepW_X P hA (o := 176) (by decide) (by decide) (by decide) M0.pendW)
       (keepW_X P hA (o := 488) (by decide) (by decide) (by decide) M0.fixW)
   refine .done _ ?_
-  show (st.pc = _ ∧ PutPre r.c r.isXor r.ac (readsOut r.s r.aa r.ab).2.2
+  show (st.pc = _ ∧ PutPre r.c r.isXor r.ac (cnts2 r.s r.aa r.ab)
+    (readsOut r.s r.aa r.ab).2.2
     (arithVal r.isXor (readsOut r.s r.aa r.ab).1 (readsOut r.s r.aa r.ab).2.1) st.data) ∨ _
   rw [readsOut_fst, readsOut_snd_fst]
   exact .inl ⟨hA.pc, { M1 with
     val := hval
     rsi := hrsi
+    cnts := hcnts
     nbump := readsOut_nbump P.pre.nbump r.aa r.ab
     fit := readsOut_fit P.pre.fit r.aa r.ab }⟩
 

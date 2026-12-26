@@ -15,13 +15,14 @@ segment's end (`L33`, directive `284`); the other registers kept.
 
 namespace ProverX64V3Clmul.Pool.Fixups
 
+open ProverAsm.Runtime (EnvIn walk_thenIn walk_casesIn roIn rwIn)
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt wordOf rmw32 get?_rmw32 u32Byte)
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- The registers the count's update keeps. -/
 @[expose] def cntKept : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
@@ -35,8 +36,9 @@ theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
     {a : BitVec 64} {δ e : Nat} (hrdi : reg st.data .rdi = a)
     (hδ : WordAt st.data.dmem (stackBelow m 208 + BitVec.ofNat 64 20) 4 δ)
     (he : WordAt st.data.dmem (stackBelow m 208 + BitVec.ofNat 64 152) 8 e)
-    (ha : Mapped st.data.dmem a 4) (haw : NoWrap a 4) (hap : Apart (stackBelow m 208) 216 a 4) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (ha : Mapped st.data.dmem a 4) (haw : NoWrap a 4) (hap : Apart (stackBelow m 208) 216 a 4)
+    (hfr : FrameIn Rd Wr m) (haw' : ∀ i < 4, Rd (a + BitVec.ofNat 64 i) ∧ Wr (a + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       (∀ q, st'.data.dmem.get? q = (rmw32 a δ st.data.dmem).get? q) ∧
       reg st'.data .r8 = reg st.data .r8 + 12#64 ∧ rspOf st'.data = rspOf st.data ∧
       (∀ r ∈ cntKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
@@ -95,7 +97,7 @@ theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
     simp only [Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hee]
     rw [BitVec.add_comm]
     rfl
-  refine walk_then hp wCnt hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+  refine walk_thenIn hp wCnt hwf (EnvIn.of ⟨rwIn hfr, rwIn haw', trivial⟩) (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · obtain ⟨hm', hc, hpc'⟩ := h
     obtain ⟨h1, h2, h3, h4, h5⟩ := post st' hm'

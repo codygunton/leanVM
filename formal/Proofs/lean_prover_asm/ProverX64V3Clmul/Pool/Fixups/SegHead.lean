@@ -16,6 +16,7 @@ registers and the frame, there `SegAt`), then `fixes_loop`.
 
 namespace ProverX64V3Clmul.Pool.Fixups
 
+open ProverAsm.Runtime (EnvIn walk_thenIn walk_casesIn roIn rwIn)
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt AtStop FixupsLayout FixupsInv SegFixupsAt SegFixupsReads segReg
@@ -39,7 +40,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- A byte of output `j` is one of the outputs'. -/
@@ -55,8 +56,10 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     (hrsp : rspOf st.data = stackBelow m 200) (hf : Mapped st.data.dmem (stackBelow m 208) 216)
     (hnf : NoWrap (stackBelow m 208) 216) (hinv : FixupsInv fx F st.data.dmem)
     (hR : ∀ p, F.J fx p → ¬ InFrame m p) {j : Nat} (hj : j < F.L)
-    (hr13 : reg st.data .r13 = F.out j) (hrbx : reg st.data .rbx = foldC) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    (hr13 : reg st.data .r13 = F.out j) (hrbx : reg st.data .rbx = foldC)
+    (hfr : FrameIn Rd Wr m) (hrF : ∀ p, F.Reads p → Rd p)
+    (hwF : ∀ p, segReg fx j p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 284) ∧ SegOut m st.data (fx j) st'.data)) st := by
   obtain ⟨s, fp, ctrl, t, cp, nch, addr, hseg, hsr⟩ := hinv.segs j hj
   have hRf : ∀ p, F.Reads p → ¬ InFrame m p := fun p hp ↦ hR p (.inl hp)
@@ -93,9 +96,10 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
   -- The counts' bytes are outside the frame.
   have hcnt : ∀ x ∈ fx j, ∀ p, InRange x.1 4 p → p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p :=
     fun x hx p hp ↦ ⟨hinv.low p (.inr (.inr (.inr ⟨j, hj, x, hx, hp⟩))), hR p (.inr ⟨j, hj, x, hx, hp⟩)⟩
-  refine walk_then hp wSeg_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+  refine walk_thenIn hp wSeg_eq hwf
+    (fenv_in1 hfr fun i hi ↦ hrF _ (.inr (.inl (out_byte hinv.outLow hj hi)))) (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ (panic_spec hp (by decide) hpc1
-      (leaf_rsp hm1 wSeg_S1) (leaf_frame hm1 hwf hf) hnf).mono fun _ h ↦ .inl h,
+      (leaf_rsp hm1 wSeg_S1) (leaf_frame hm1 hwf hf) hnf hfr).monoR fun _ h ↦ .inl h,
       fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, trivial⟩
   · -- No fixup: the segment's end.
     simp only [CondsOk, AllOf, hcNoFix, and_true, decide_eq_true_eq] at hc1
@@ -182,7 +186,10 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     have := hseg.table.mask
     rwa [ProverAsm.Runtime.add_ofNat_ofNat _ rfl] at this
   have hmaskLt := wordAt_lt hmaskW
-  refine Eventually.bind (fixes_loop hp hnf (s.fixups.size - 1) 0 st1 (by omega) hpc1 hrspA hfA
+  refine Eventually.bindR (fixes_loop hp hnf hfr
+    (fun p hp ↦ hrF p (hp.elim (fun hp ↦ .inr (.inr (.inl (hsr p hp)))) fun hp ↦ .inr (.inr (.inr hp))))
+    (fun i hi q hq ↦ hwF _ ⟨(addr i, deltaOf s i hi), by rw [hseg.list, List.mem_ofFn]; exact ⟨⟨i, hi⟩, rfl⟩,
+      inRange_self_add hq (by decide)⟩) (s.fixups.size - 1) 0 st1 (by omega) hpc1 hrspA hfA
     hSeg ((hreg1 .rbx (by simp)).trans hrbx) ((hm1.regs .rbp _ hrbp1).trans (hld1 hseg.table.ptr))
     ((hm1.regs .r10 _ hr101).trans (by
       show env.load _ _ _ = _

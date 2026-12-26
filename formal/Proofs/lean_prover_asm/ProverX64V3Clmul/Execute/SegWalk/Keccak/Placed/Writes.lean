@@ -220,7 +220,8 @@ theorem PAt.of_writes (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
-    segW := hsegW }
+    segW := hsegW
+    rowsKept := fun p hp ↦ (hkeepX p (M.rows_not_ownW (.inr hp))).trans (M.rowsKept p hp) }
 
 end
 

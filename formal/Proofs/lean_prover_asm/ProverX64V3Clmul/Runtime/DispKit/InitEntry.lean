@@ -398,7 +398,9 @@ it), the live blocks apart after it (`RtPost`'s `LiveApart`), and the dispatch's
 statics, `GLOBAL_PANIC_COUNT`, `IN_TASK`, `WORKER_ID`, the GOT slots) data memory and none of the
 runtime's at the call. -/
 theorem poolPre_of_init {σ σ' : RtState} {p wp it cell : BitVec 64} {T : Nat} {m : MachineData}
-    {d : DataMem} (hpool : PoolAt p wp T d) (hlive : PoolLive σ' p wp T d) (hla : LiveApart σ' d)
+    {d : DataMem} (halign : p.toNat % 128 = 0)
+    (hclosed : ∃ v, entryClosed ≤ v ∧ WordAt d (p + BitVec.ofNat 64 poolEntry) 8 v)
+    (hpool : PoolAt p wp T d) (hlive : PoolLive σ' p wp T d) (hla : LiveApart σ' d)
     (hfresh : ∀ q, PoolMem p wp T d q → (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q)
     (hfix : ∀ q, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨ q = it ∨
       (∃ l ∈ runtimeSyms, ∃ i < 8, q = gotAddr l + BitVec.ofNat 64 i) →
@@ -419,13 +421,13 @@ theorem poolPre_of_init {σ σ' : RtState} {p wp it cell : BitVec 64} {T : Nat} 
     have := (congrArg Prod.snd e : poolBytes = workerBytes * T)
     unfold poolBytes workerBytes at this
     omega
-  refine ⟨hpool, pairwise_of_mem (fun _ _ h ↦ by unfold Apart at *; omega) hla.2.1 hlive.1
+  refine ⟨halign, hclosed, hpool, pairwise_of_mem (fun _ _ h ↦ by unfold Apart at *; omega) hla.2.1 hlive.1
       hlive.2.1 hpw, fun q hq ↦ ⟨fun hs ↦ offF q hq (.inl hs), fun hs ↦ offF q hq (.inr (.inl hs))⟩,
     fun hq ↦ offF it hq (.inr (.inr (.inl rfl))),
     fun i hi hq ↦ offF _ hq (.inl (.inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)))),
     fun q hq ↦ (hfresh q hq).2,
     fun l hl i hi hq ↦ offF _ hq (.inr (.inr (.inr ⟨l, hl, i, hi, rfl⟩))), fun i hi ho ↦ ?_⟩
-  obtain ⟨hb, hbw⟩ := hlive.2.2 i hi ho
+  obtain ⟨hb, hbw⟩ := hlive.2.2.1 i hi ho
   have hbp : ((threadOf d wp i, threadBytes) : BitVec 64 × Nat) ≠ (p, poolBytes) := fun e ↦
     absurd (congrArg Prod.snd e : threadBytes = poolBytes) (show threadBytes ≠ poolBytes by decide)
   have hlt : (threadOf d wp i).toNat + threadBytes < 2 ^ 64 := (hla.2.2 _ hb).2.2.2.2.2

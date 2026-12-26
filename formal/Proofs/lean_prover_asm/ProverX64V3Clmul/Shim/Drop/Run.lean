@@ -693,7 +693,7 @@ theorem Tail.write (hdk : DfKept) (B : Tail F rt S σ all m0 mp d st) {env : Env
   have hf' : Frame rt σ' σ' (Loc F m0) (fun _ ↦ False) st.data st'.data := by
     refine ⟨hk', rt.inv_frame σ' _ _ hf.2.1 fun p hp ↦ hso p fun h ↦ (Pre.loc_own P V hf B.pfx h).1 hp,
       LiveApart.of_kept hf.2.2.1 hk', fun p hp ↦ hso p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-      GotSlots.of_sameOutside hf.2.2.2.2.2 hso fun l hl i hi h ↦ (Pre.loc_own P V hf B.pfx h).2 l hl i hi rfl⟩
+      GotSlots.of_sameOutside hf.2.2.2.2.2.1 hso fun l hl i hi h ↦ (Pre.loc_own P V hf B.pfx h).2 l hl i hi rfl, rfl, rfl⟩
   refine cont st' ⟨(reg_kept hm hm' hrsp.1 hrsp.2).trans B.rsp, hdf'.trans B.df, ⟨σ',
     (hf.trans hf').mono (fun q hq ↦ hq.elim id .inr) (fun q hq ↦ hq.elim id False.elim), hl⟩, B.pfx,
     B.hole.trans (HoleKept.of_sameOutside hso fun a ha ↦ B.kept P a (V.stk_mapped (V.wr_in P (.inr ha)).1))⟩

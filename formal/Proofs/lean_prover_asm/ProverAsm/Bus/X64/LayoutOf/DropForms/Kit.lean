@@ -84,14 +84,14 @@ theorem memL_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : LimF lim = true)
     {L : List (BitVec 64 × Nat)} (hM : MemL rt σ0 m0 ns L st.data) : MemL rt σ0 m0 ns L st'.data := by
-  obtain ⟨F, hdf, hp, ⟨σ, σr, ⟨⟨hinv, hla, hgot⟩, hown⟩, h0, h1⟩, hkeep, hhole⟩ := hM
+  obtain ⟨F, hdf, hp, ⟨σ, σr, ⟨⟨hinv, hla, hgot⟩, hown, hth⟩, h0, h1⟩, hkeep, hhole⟩ := hM
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
   have hfr := fun a (h : InLim (c.envAt k g st.data) lim a) => lim_frame hpre hS hA hc hl h
   refine ⟨F, hm.df.trans hdf, hp, ⟨σ, σr, ⟨⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun h => ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot hso fun l hl i hi h =>
-      (hfr _ h).2.2.2.1 l hl i hi rfl⟩, hown⟩, h0, h1⟩, fun b hb _ i hi => ?_,
+      (hfr _ h).2.2.2.1 l hl i hi rfl⟩, hown, hth⟩, h0, h1⟩, fun b hb _ i hi => ?_,
     hhole.trans (HoleKept.of_sameOutside hso fun a h => hA.kept a (hfr a h).1)⟩
   · obtain ⟨hmap, hn0, hnt, -⟩ := hfr a h
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩

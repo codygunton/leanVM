@@ -295,7 +295,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     obtain ⟨lv2, hw2, hl2⟩ := oR_ok
     refine (oom_exitAt hpl hS hbaby (oo := 1024) (of := 1680) (by decide) (by decide)
       (.inl (by decide)) (by decide) o_eq o_leaf hw2 hl2 hon1 hpc1
-      (prog_load (op := 72) hx1.program)).mono ?_
+      (prog_load (op := 72) hx1.program) fun _ hm ↦ hon1.pcIs_dx hm o_dx).mono ?_
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)
     · refine .inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), .inr (.inr ⟨hpc', s',
         eb, .outOfMemory, hon', Step.trans h0 hx1.on hx1.step hstep', herrAt, hfresh, hop _ ?_⟩)⟩)

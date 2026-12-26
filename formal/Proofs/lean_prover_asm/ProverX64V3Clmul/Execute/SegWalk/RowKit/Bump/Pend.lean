@@ -38,6 +38,18 @@ theorem x0_fit (B : r.BLoc c) (hown : r.s.own c = false) : (x0 r.s c).count + 1 
   rw [x0, over_ensure_fst _ hown]
   exact this
 
+/-- **The overlay cell's count**, as ghost 90 reads it at the overlay cell's cut. -/
+theorem over_cnt {D : List (Nat × Nat × Nat)} {io : Nat} {regs : List (Reg64 × Sym)}
+    {ws : List Write} {ret : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st) :
+    (Sym.load 3 24 4).eval ((overOf D io regs ws ret).envAt k g st.data) =
+      BitVec.ofNat 64 (r.s.slot c).1.count := by
+  obtain ⟨hg, -, -, hown, -, hcell⟩ := hA.p
+  have hreg := regions_gh (k := k) (B := overOf D io regs ws ret) (more := [(23, 32)]) rfl hg
+    (d := st.data)
+  rw [Arith.Reads.load_of (Env.base_eq (by rw [hreg]; rfl)) hcell.count,
+    show r.s.slot c = r.s.over c by simp [SegMem.slot, hown], x0, over_ensure_fst _ hown]
+
 variable {D : List (Nat × Nat × Nat)} {io : Nat} {regs : List (Reg64 × Sym)} {ws : List Write}
   {ret : Nat}
 
@@ -188,7 +200,7 @@ theorem over_pend (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
   refine next (B := pendOf D ip regsp wsp) (Q' := r.qPend c) hA hm hpc hok hcov hhi (by decide)
     (fresh2_none (by simp [pendOf, mkCut, rs0]))
     (fun q hq ↦ by simp [pendOf, mkCut] at hq) (by rfl)
-    ⟨(Arith.Reads.RC.gOf_keep (by decide)).trans h30, hown,
+    ⟨(Arith.Reads.RC.gOf_keep (by decide)).trans h30, ⟨hown, over_cnt hA⟩,
       ⟨σc, _, tbc, hSeg, by simp at hcond; show _ < hc'.x.pending.cap.toNat; omega⟩, l1, l2⟩
 
 /-- **The overlay cell's cut to the pending count's room**, the pending counts full: the overlay
@@ -275,7 +287,7 @@ theorem over_grow (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
   · intro st2 σ' h' tb' hS2 hret hdf2
     obtain ⟨y, rfl, -, hlt⟩ := hret
     refine ⟨fresh2_none (by simp [pendOf, mkCut, rs0]), fun q hq ↦ by simp [pendOf, mkCut] at hq,
-      (gC_keep (by decide) (by decide)).trans h30, hown, ⟨σ', _, tb', hS2, ?_⟩, l1, l2⟩
+      (gC_keep (by decide) (by decide)).trans h30, ⟨hown, over_cnt hA⟩, ⟨σ', _, tb', hS2, ?_⟩, l1, l2⟩
     exact hlt
 
 /-- **The pending count's room to its store**: the pending counts' pointer, the count's slot. -/
@@ -292,7 +304,7 @@ theorem pend_store (B : r.BLoc c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = 
   simp only [EdgeChk, Bool.and_eq_true] at hok
   obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
   set A := pendOf D ip regsp wsp with hAdef
-  obtain ⟨hg, -, h30, hown, ⟨σc, hc, tbc, hS, hlt⟩, h36, h37⟩ := hA.p
+  obtain ⟨hg, -, h30, ⟨hown, h90⟩, ⟨σc, hc, tbc, hS, hlt⟩, h36, h37⟩ := hA.p
   have hrs : A.rs = rs0 ++ [] := rfl
   obtain ⟨hSeg, -⟩ := leaf_seg0 P hrs hrspA hA hS hm hok
   have L : SegLoads (A.envAt k g st.data) hc (sC r.s c) r.c.pgt r.c.n := loads hrs hg hS.step.held
@@ -313,7 +325,8 @@ theorem pend_store (B : r.BLoc c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = 
       (by show 3 + 0 ∈ [3]; decide) hg2
       (fun q hq ↦ by cases hq) (pend_block hlt) (o := 8 * (sC r.s c).seg.pending.size)
       (by dsimp only; omega) h24) ?_ (by rfl)
-    ⟨(Arith.Reads.RC.gOf_keep (by decide)).trans h30, hown, ⟨σc, hc, tbc, hSeg, hlt, h39⟩,
+    ⟨(Arith.Reads.RC.gOf_keep (by decide)).trans h30,
+      ⟨hown, (Arith.Reads.RC.gOf_keep (by decide)).trans h90⟩, ⟨σc, hc, tbc, hSeg, hlt, h39⟩,
       (Arith.Reads.RC.gOf_keep (by decide)).trans h36,
       (Arith.Reads.RC.gOf_keep (by decide)).trans h37⟩
   intro q hq
@@ -356,7 +369,7 @@ theorem pend_tag_b (B : r.BLoc c) {is it : Nat} {regss regt : List (Reg64 × Sym
   simp only [EdgeChk, Bool.and_eq_true] at hok
   obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
   set A := pendSOf D is regss wss with hAdef
-  obtain ⟨hg, -, -, hown, ⟨σc, hc, tbc, hS, hlt, h39⟩, h36, h37⟩ := hA.p
+  obtain ⟨hg, -, -, ⟨hown, h90⟩, ⟨σc, hc, tbc, hS, hlt, h39⟩, h36, h37⟩ := hA.p
   have hrs : A.rs = rs0 ++ [(24, 8)] := rfl
   have hreg := regions_gh (k := k) hrs hg (d := st.data)
   obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) hrs hg (d := st.data)
@@ -462,7 +475,7 @@ theorem pend_tag_b (B : r.BLoc c) {is it : Nat} {regss regt : List (Reg64 × Sym
     rw [len1_eval (env := A.envAt k g st.data) h36, sB_pending_other r.s hown, (sC_pending r.s c).1]
   refine next (B := tagOf D it regt wst) (Q' := r.qTag c) hA hm hpc hok hcov hhi (by decide)
     (fresh2_none (by simp [tagOf, mkCut, rs0])) (fun q hq ↦ by simp [tagOf, mkCut] at hq) (by rfl)
-    ⟨h40, σc, hc, tbc, hSeg, trivial⟩
+    ⟨⟨h40, (Arith.Reads.RC.gOf_keep (by decide)).trans h90⟩, σc, hc, tbc, hSeg, trivial⟩
 
 
 /-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,

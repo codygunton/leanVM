@@ -421,7 +421,7 @@ theorem callee_rtPre (hpre : Pre rt S σ0 sizes xs sp c m0) (hSr : Sr + 4160 ≤
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hF := toNat_sub_ofNat (x := rspOf m0) (n := 4160) (by omega)
   refine ⟨⟨by rw [hd, hF]; omega, by rw [hd, hF]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2,
+    fun a ha ho => ?_, hrt.got,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
   · have := hk _ ((pre_rt hpre).1.2.2 (S - 4160 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 4160 - Sr + i) =

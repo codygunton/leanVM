@@ -115,7 +115,10 @@ theorem back_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Back
     have hst : WordAt st'.data.dmem (c.slot 1384) 8 (s0.r.steps + 1) :=
       hv ▸ ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf hb
     obtain ⟨hon', hstep, -⟩ := hon.leafS hwf hm' hrsp hr15 back_lim.1 back_lim.2 hst
-    refine ⟨s.withSteps (s0.r.steps + 1), ⟨hon', acc.step hon hown hstep,
+    refine ⟨s.withSteps (s0.r.steps + 1), ⟨hon', 
+        { toAcc := acc.toAcc.step hon hown hstep
+          rows := acc.rows.keep (hon.leaf_rows hwf hm' back_lim.1 back_lim.2) fun _ _ ↦ rfl
+          pcs := acc.pcs },
       ⟨rel, hown, hrows, hdr, hpclt, hfplt, hcnt, hroom, pass.ownPaged⟩⟩, rfl, ?_, ?_, rfl, rfl, ?_⟩
     · rw [show reg st'.data .rbp = _ from hm'.regs _ _ hrbp']; exact hrbp
     · rw [show reg st'.data .r10 = _ from hm'.regs _ _ hr10]

@@ -3,11 +3,11 @@ module
 public import ProverX64V3Clmul.Hash.Win
 
 /-!
-# The links' `reserve_rehash`, x86v3clmul: the entry's facts on memory
+# hashbrown's `reserve_rehash` copies, x86v3clmul: the entry's facts on memory
 
 From `TablePre` (`Entry`): the stack's numbers (`Entry.rsp`), the base regions clean (the frame, the
 header, the GOT slots, the pool: `Entry.base_clean`), the old block's numbers (`Entry.blkNum`: its
-size does not wrap, so `bucket_mask < 2 ^ 59`) and its bytes outer memory, mapped and apart from the
+size does not wrap) and its bytes outer memory, mapped and apart from the
 base regions (`Entry.blk_win`).
 -/
 
@@ -55,18 +55,25 @@ theorem apart_not_mem {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : No
 
 /-! ## The entry -/
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Kraken.Labels] {C : Copy} {c : Ctx C}
 
-/-- The block's numbers: its base `32 (mask + 1)` below `ctrl`, its size. -/
-theorem ctrlOff32 (n : Nat) : ctrlOff 32 n = 32 * n := by
-  unfold ctrlOff; omega
+/-- **A table's block**: its buckets, then its control bytes. -/
+@[expose] def blkOf (esz : Nat) (ctrl : BitVec 64) (mask : Nat) : Region :=
+  (ctrl - BitVec.ofNat 64 (esz * (mask + 1)), esz * (mask + 1) + mask + 1 + 16)
 
-theorem block_ne {ctrl : BitVec 64} {mask : Nat} (h : mask ≠ 0) :
-    block 32 ctrl mask = [(ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 32 * (mask + 1) + mask + 1 + 16)] := by
-  simp [block, h, ctrlOff32]
+/-- Buckets of a multiple of 16 bytes need no padding. -/
+theorem ctrlOff16 {esz : Nat} (h : esz % 16 = 0) (n : Nat) : ctrlOff esz n = esz * n := by
+  obtain ⟨q, rfl⟩ := Nat.dvd_of_mod_eq_zero h
+  unfold ctrlOff
+  rw [Nat.mul_assoc]
+  omega
 
-theorem regions_ne {ctrl : BitVec 64} {mask : Nat} (h : mask ≠ 0) :
-    regions 32 ctrl mask = block 32 ctrl mask := by
+theorem block_ne {esz : Nat} (h16 : esz % 16 = 0) {ctrl : BitVec 64} {mask : Nat} (h : mask ≠ 0) :
+    block esz ctrl mask = [blkOf esz ctrl mask] := by
+  simp [block, h, ctrlOff16 h16, blkOf]
+
+theorem regions_ne {esz : Nat} {ctrl : BitVec 64} {mask : Nat} (h : mask ≠ 0) :
+    regions esz ctrl mask = block esz ctrl mask := by
   simp [regions, h]
 
 namespace Entry
@@ -86,28 +93,28 @@ theorem rsp : c.n ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 �
 /-- The stack region holds the frame. -/
 theorem stack_region : stackRegion c.m0 c.n = (c.low, c.n + 8) := rfl
 
-theorem hdr_apart {y : Region} (hy : y ∈ stackRegion c.m0 c.n :: regions 32 c.ctrl c.t.mask ++
-    poolRegions linksPools) : Apart c.hdr 32 y.1 y.2 :=
+theorem hdr_apart {y : Region} (hy : y ∈ stackRegion c.m0 c.n :: regions C.esz c.ctrl c.t.mask ++
+    poolRegions C.pools) : Apart c.hdr 32 y.1 y.2 :=
   (List.pairwise_cons.1 he.disj.2).1 y hy
 
 theorem hdr_stack : Apart c.hdr 32 c.low (c.n + 8) := he.hdr_apart (y := (c.low, c.n + 8)) List.mem_cons_self
 
-theorem stack_apart {y : Region} (hy : y ∈ regions 32 c.ctrl c.t.mask ++ poolRegions linksPools) :
+theorem stack_apart {y : Region} (hy : y ∈ regions C.esz c.ctrl c.t.mask ++ poolRegions C.pools) :
     Apart c.low (c.n + 8) y.1 y.2 :=
   (List.pairwise_cons.1 (List.pairwise_cons.1 he.disj.2).2).1 y hy
 
-theorem rest_apart {x y : Region} (hx : x ∈ regions 32 c.ctrl c.t.mask) (hy : y ∈ poolRegions linksPools) :
+theorem rest_apart {x y : Region} (hx : x ∈ regions C.esz c.ctrl c.t.mask) (hy : y ∈ poolRegions C.pools) :
     Apart x.1 x.2 y.1 y.2 :=
   (List.pairwise_append.1 (List.pairwise_cons.1 (List.pairwise_cons.1 he.disj.2).2).2).2.2 x hx y hy
 
 theorem disj_noWrap {x : Region} (hx : x ∈ (c.hdr, 32) :: stackRegion c.m0 c.n ::
-      regions 32 c.ctrl c.t.mask ++ poolRegions linksPools) : NoWrap x.1 x.2 :=
+      regions C.esz c.ctrl c.t.mask ++ poolRegions C.pools) : NoWrap x.1 x.2 :=
   he.disj.1 x hx
 
-theorem pool_mem : (poolAddr, 16) ∈ poolRegions linksPools := by
-  simp [poolRegions, linksPools, poolAddr]
+theorem pool_mem : (poolAddr C, 16) ∈ poolRegions C.pools := by
+  simp [poolRegions, Copy.pools, poolAddr]
 
-theorem blk_regions {x : Region} (hx : x ∈ c.blk) : x ∈ regions 32 c.ctrl c.t.mask := by
+theorem blk_regions {x : Region} (hx : x ∈ c.blk) : x ∈ regions C.esz c.ctrl c.t.mask := by
   have h0 : c.t.mask ≠ 0 := by intro h; simp [Ctx.blk, block, h] at hx
   simp only [Ctx.blk] at hx
   rwa [regions_ne h0]
@@ -117,7 +124,7 @@ theorem stack_noWrap : c.low.toNat + (c.n + 8) ≤ 2 ^ 64 :=
 
 theorem hdr_noWrap : c.hdr.toNat + 32 ≤ 2 ^ 64 := he.disj_noWrap (x := (c.hdr, 32)) List.mem_cons_self
 
-theorem pool_noWrap : poolAddr.toNat + 16 ≤ 2 ^ 64 :=
+theorem pool_noWrap : (poolAddr C).toNat + 16 ≤ 2 ^ 64 :=
   he.disj_noWrap (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ he.pool_mem)))
 
 theorem blk_noWrap {x : Region} (hx : x ∈ c.blk) : x.1.toNat + x.2 ≤ 2 ^ 64 :=
@@ -194,7 +201,7 @@ theorem hdr_clean : Clean c c.hdr 32 := by
         (List.mem_append_left _ (he.blk_regions hy)))) hi h
 
 /-- The pool is clean. -/
-theorem pool_clean : Clean c poolAddr 16 := by
+theorem pool_clean : Clean c (poolAddr C) 16 := by
   have hnw := he.pool_noWrap
   have hpb := (he.pools _ (List.mem_singleton_self _)).1
   refine ⟨hnw, fun i hi => ?_, fun i hi hO => ?_⟩
@@ -202,9 +209,9 @@ theorem pool_clean : Clean c poolAddr 16 := by
     simp only [poolAddr] at this ⊢
     rw [this]; rfl
   · have hn : c.n = c.S + 112 := rfl
-    have hx : (poolAddr + BitVec.ofNat 64 i).toNat = poolAddr.toNat + i := toNat_add_ofNat _ _ (by omega)
+    have hx : (poolAddr C + BitVec.ofNat 64 i).toNat = (poolAddr C).toNat + i := toNat_add_ofNat _ _ (by omega)
     rcases hO with h | h | h
-    · exact he.own _ ⟨(poolAddr, 16), List.mem_cons_of_mem _ he.pool_mem, inRange_add _ hi⟩ h
+    · exact he.own _ ⟨(poolAddr C, 16), List.mem_cons_of_mem _ he.pool_mem, inRange_add _ hi⟩ h
     · have hlow := he.stack_noWrap
       have hap := he.stack_apart (List.mem_append_right _ he.pool_mem)
       rw [inRange_iff (by omega), hx] at h

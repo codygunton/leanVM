@@ -258,7 +258,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
   have hlen64 : (sideBs a l).length < 2 ^ 64 := hn'.1
   -- the runtime after the call
   have hrt2 : RtAt rt σ0 m0 σ2 st2.data :=
-    ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun x hx => by
+    ⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun x hx => by
       rcases hng x hx with h1 | h1
       · exact hrt1.2.2 x h1
       · exact .inr (unm_of_kept hk0 h1)⟩

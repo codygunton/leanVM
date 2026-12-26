@@ -273,10 +273,10 @@ theorem ext_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c.
     (hnc : s1.mem.g.strides.size ≤ K / 64) (hrbx : reg st.data .rbx = BitVec.ofNat 64 K)
     (hr12 : reg st.data .r12 = BitVec.ofNat 64 (K / 64)) (hr14 : reg st.data .r14 = hintAt hp i) :
     Eventually (step1 Host.exe) (EndAt c k s L m (resOf (s1.mem.gGrow K) s.r.fp p K)) st := by
-  have hK32 : K < 2 ^ 32 := by unfold maxCells at hK; omega
   obtain ⟨hcw, hrdi, hrsi⟩ := ext_leaf
   refine h.extend hpl (kr := [.r12, .rbx, .r14]) (by decide)
-    (fun _ hx ↦ absurd hx List.not_mem_nil) hcw hpc hX hrdi hrsi (K := K) (by omega) hrbx
+    (fun _ hx ↦ absurd hx List.not_mem_nil) hcw hpc hX hrdi hrsi (K := K)
+    (Nat.lt_of_lt_of_le hK ProverAsm.Model.Execute.maxCells_le_maxIndex) hrbx
     (by rw [stride_eq]; exact hnc)
     (fun st hs ↦ .done _ (.inr hs)) fun st2 hpc2 s2 H2 hx hk2 _ ↦ ?_
   obtain ⟨hwf2, hm2⟩ := H2.on.none_match (Host.addrOf (k + 8090)).toBitVec

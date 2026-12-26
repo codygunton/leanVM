@@ -105,9 +105,9 @@ def Ent (σ0 : RtState) (S fsz : Nat) (m0 : MachineData) (a : BitVec 64) : Prop 
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory and mapped,
-its GOT slots, its memory what it owned at the entry or was not data memory then. -/
+its GOT slots and the entry's threads (`RtTail`), its memory what it owned at the entry or was not data memory then. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
 
 /-- The ranges a walk may write: in the frame, or in `out`. -/
 def okq (fsz : Nat) (q : Nat × Nat × Nat) : Bool :=
@@ -286,7 +286,7 @@ theorem entry_at (ret : Nat) (hs : syms.Sublist runtimeSyms) (hpre : OutPre rt S
 
 /-- The entry's runtime. -/
 theorem rtAt0 (hpre : RtPre rt S σ0 m0) : RtAt rt σ0 m0 σ0 m0 :=
-  ⟨hpre.2.1, hpre.2.2.1, hpre.2.2.2.2.1, fun _ h => .inl h⟩
+  ⟨hpre.2.1, hpre.2.2.1, RtTail.refl hpre.2.2.2.2.1, fun _ h => .inl h⟩
 
 /-- A byte the runtime owned or that was not data memory is not on the stack. -/
 theorem not_stack (hpre : RtPre rt S σ0 m0) {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a)
@@ -365,7 +365,7 @@ theorem scratchRet_callee (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : 
 theorem rtpre_of_rtAt (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {σ1 : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ1 d) : RtPre rt Sr σ1 d := by
-  refine ⟨stackOk_callee hpre hS hd hk, hrt.1, hrt.2.1, fun a ha ho => ?_, hrt.2.2.1,
+  refine ⟨stackOk_callee hpre hS hd hk, hrt.1, hrt.2.1, fun a ha ho => ?_, hrt.2.2.1.1,
     fun l hl i hi h => hpre.2.2.2.2.2 l hl i hi (scratchRet_callee hpre hS hd h)⟩
   have := scratch_stack hpre hS hd ha
   exact not_stack hpre (hrt.2.2.2 a ho) (by omega) (by omega)
@@ -530,7 +530,7 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ
     RtAt rt σ0 m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw => not_ent (hrt.2.2.2 a ha) (hW a hw),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso hgot, hrt.2.2.2⟩
+    RtTail.frame hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- **A `ret` leaf**, its writes in the frame's first `fsz` bytes and `out`: the return, DF
 clear, the runtime at `σ1`, the frame as `RtPost` says; the leaf wrote only the function's bytes. -/

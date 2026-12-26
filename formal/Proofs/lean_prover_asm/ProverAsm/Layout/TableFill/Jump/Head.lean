@@ -57,8 +57,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (TP c Sr) g st) :
     ∃ y, FillHead O jumpK c y st.data ∧ y.data = jumpK.e (kctx O c 0) ∧
       (c.a.height + runRows - 1) / runRows < 2 ^ 64 ∧
-      ∀ w0 σc, HeadInv jumpK (kctx O c w0) σc c.sc.lines st.data →
-        AtHeadK jumpK k (kctx O c w0) σc c.sc.lines ((c.a.height + runRows - 1) / runRows) st := by
+      ∀ w0 T, AtHeadR jumpK k (kctxT O c w0 T) ((c.a.height + runRows - 1) / runRows) st := by
   obtain ⟨⟨-, -, -, -, -, hdf, h63⟩, hW, ⟨h61, ⟨ta, hta, h62⟩, h65, h66, h67⟩, hpad, h64⟩ := hA.p
   have hsh : HeadShape O cT := ⟨rfl, rfl, rfl, fun q hq => by
     simp only [cT, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq⟩
@@ -85,7 +84,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     rw [show off c.ctx (o + i) = off c.ctx o + BitVec.ofNat 64 i from (addr_add _ _ _).symm]
     exact usize_bytes (b_var hsh.rs hA hw) (ctxEq o ho hv) i hi
   refine ⟨yOf c ta, ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl, ?_, ?_, he.winsH, ?_⟩,
-    (fb_off (fb O c) 4032).symm, hlt, fun w0 σc hI => ?_⟩
+    (fb_off (fb O c) 4032).symm, hlt, fun w0 T => ?_⟩
   -- the environment
   · exact b_ptr hsh.rs hA (o := 4032) (x := 80) (z := 80) (memE (by decide)) rfl
   · show WordAt _ (off (fb O c + BitVec.ofNat 64 4032) 8) 8 _
@@ -197,8 +196,8 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     show UsizeAt _ _ c.kind.nCommittedColumns
     rw [hn]; exact h
   -- the kit's head
-  · refine ⟨hA.pc, ?_, ?_, ?_, hlt, hI, hdf, ?_, .inr (.inr (.inr (List.cons_ne_nil _ _))),
-      .inr fun env' hz => ?_, fun _ h ↦ by cases h⟩
+  · refine ⟨hA.pc, ?_, ?_, ?_, hlt, hdf, ?_, .inr (.inr (.inr (List.cons_ne_nil _ _))),
+      fun env' hz => ?_, fun _ h ↦ by cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hreg .rsp (.ptr 0 8) rfl]
       show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
@@ -232,11 +231,11 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
 
 /-- **`JUMP`'s dispatch**, lane B's kit at its site (`fillDisp_of jumpD jumpI`, the head's facts `fillHead`), under
 `drain`'s contract on a fill's job (`Sj` bytes of stack), the trampolines' and the futex wake's (`Sw`). -/
-theorem jumpDisp (hO : FrameNums O c) {k : Nat} (hp : Placed code k) {Sr Sj Sw : Nat}
+theorem jumpDisp (hr : c.Th = c.T ∨ c.a.tasks < 2) (hO : FrameNums O c) {k : Nat} (hp : Placed code k) {Sr Sj Sw : Nat}
     (hSj : Sj + drainFrame + 8 ≤ c.S - O.fsz) (hSw : Sw + 8 ≤ c.S - O.fsz) (htb : c.sc.tbs 0 = c.tb)
     (hdrain : FillDrainSpec c.rt Sj c.sc.off c.cell) (hjob : FillJobSpec c.rt Sj c.sc.off c.cell)
     (hwake : FutexWakeSpec Sw) : FillDisp k O cT cD c (TP c Sr) :=
-  fillDisp_of jumpD jumpI hp he hO rfl (by decide) htb
+  fillDisp_of jumpD jumpI hp he hr hO rfl (by decide) (by decide) htb
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
     (by rw [hk]; rfl) (v := jumpVtable)
     (by rw [hk]; simp [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables])
@@ -256,19 +255,19 @@ theorem jump_spec (hp : Placed code k) {rt : Runtime} {S Sr Sj Sw : Nat} (hSr : 
     (hSj : Sj + drainFrame + 8 ≤ S - O.fsz) (hSw : Sw + 8 ≤ S - O.fsz) {cell tb : BitVec 64} {off : Nat}
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hdrain : FillDrainSpec rt Sj off cell) (hjob : FillJobSpec rt Sj off cell) (hwake : FutexWakeSpec Sw)
-    (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) :
-    SpecOrStop (Kraken.label! jumpVtable.fill) (TableFillPre rt S σ T pool wp cell tb sc .jump a)
-      (TableFillPost rt S σ T pool wp cell tb sc .jump a) := by
+    (σ : RtState) (T Tv : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : FillArgs) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) (hr : T = Tv ∨ a.tasks < 2) :
+    SpecOrStop (Kraken.label! jumpVtable.fill) (TableFillPre rt S σ T Tv pool wp cell tb sc .jump a)
+      (TableFillPost rt S σ T Tv pool wp cell tb sc .jump a) := by
   intro m hpre
   have hl : Kraken.label! jumpVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  let c : Call := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .jump, a, m⟩
+  let c : Call := ⟨rt, S, σ, T, Tv, pool, wp, cell, tb, sc, .jump, a, m⟩
   have he : Entry c := Entry.of_pre hpre
   subst hoff
   have hS : O.fsz ≤ S := by omega
   have hO : FrameNums O c := ⟨by decide, by decide, by show O.fsz + 8 ≤ S; omega⟩
-  exact run he rfl hS hp hSr hmc htls hplt (jumpDisp he rfl hS hO hp hSj hSw htb hdrain hjob hwake)
+  exact run he rfl hS hp hSr hmc htls hplt (jumpDisp he rfl hS hr hO hp hSj hSw htb hdrain hjob hwake)
 
 end
 

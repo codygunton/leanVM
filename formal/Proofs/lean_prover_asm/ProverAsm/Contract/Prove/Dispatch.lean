@@ -107,17 +107,18 @@ def Next (E E' : PoolEnv) (Fd : BitVec 64 → Prop) (σ σ' : RtState) (m m' : M
     E.T ≤ E'.T ∧ ∀ i < E.T, E'.sc.tbs i = E.sc.tbs i
 
 /-- **`DispatchMem` is `Writes` with the frame of any call into the runtime** (`RtPost`'s: the stack, the runtime's
-memory, what was unmapped). -/
+memory, what was unmapped), and what a waiting worker writes when it starts late (`LateMem`), which `Writes` does not
+have. -/
 theorem writes_of_dispatchMem {E : PoolEnv} {S : Nat} {σ : RtState} {m : MachineData} {p : BitVec 64}
     (h : DispatchMem S σ E.pool E.wp E.T E.sc m p) :
-    scratch m S p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ E.Writes m.dmem p := by
+    scratch m S p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ E.Writes m.dmem p ∨ (2 ≤ E.T ∧ LateMem σ E.T E.sc.tbs p) := by
   rcases h with h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+  · exact h.elim (fun h ↦ .inr (.inr (.inr (.inl (.inr (.inr (.inl h))))))) fun h ↦ .inr (.inr (.inr (.inr h)))
   · rcases h with ⟨i, hi, h⟩ | h | h
-    · refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ?_))))))
+    · refine .inr (.inr (.inr (.inl (.inr (.inr (.inr (.inl ?_)))))))
       rcases h with h | h
       · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
       · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,

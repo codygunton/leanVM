@@ -12,6 +12,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Exits
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpLift
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.PassRow
 public import ProverX64V3Clmul.Execute.SegWalk.Swap
 public import ProverX64V3Clmul.Execute.SegRun.Frame
 import ProverAsm.Heavy
@@ -283,7 +284,7 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
         · exact List.mem_append_right _ (LS.lb_blocks (hlb ▸ hb))) }
   have sd : Side (c.opc s m) :=
     ⟨fun t ↦ lt_of_le_of_lt (M.rows t) (lt_trans M.lim (by decide)), M.room, M.pcNext,
-      P.ownPaged⟩
+      P.ownPaged, M.cnt_lt⟩
   -- The handler's end, lifted.
   refine (spec_out (Pc c.la hk s.ks) Pk sd (r := s.r) (plan := c.plan) rfl rfl).bind
     fun st hst ↦ ?_
@@ -308,11 +309,11 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
       exacts [.inl ⟨hp, id⟩, .inr (.inl hp), .inr (.inr hp)])
     unfold TakenAt at htk0 ⊢
     simpa only [LS.afterOpL, hstr, hcnt] using htk0
-  rcases hst with ⟨hpc, r', ks', s', hE, N, rfl, hrows, hpend, hnb⟩ |
+  rcases hst with ⟨hpc, r', ks', s', v, hE, N, rfl, hrows, hpend, hnb, hem⟩ |
     ⟨e, he, hpc, f, hE, EO⟩ | hs
   · -- The back edge.
     have hk2 := N.toOpEnd.keeps h hfw
-    obtain ⟨σ', h', tb', rs', hk', hstep, hra, hLS, hlr⟩ := N.step
+    obtain ⟨σ', h', tb', rs', hk', hstep, hra, hLS, hlr, hnew⟩ := N.step
     rw [← List.append_nil (rowBlocks rs' ++ hk'.block lanesBytes)] at hstep
     obtain ⟨hon, hstp, -⟩ := h.of_opStepL (X := fun _ ↦ False) (LA := fun p ↦ InRange c.la 24 p)
       (K := hk.block lanesBytes) (Kr := []) (K' := hk'.block lanesBytes) (fun _ h ↦ h.elim)
@@ -321,8 +322,21 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
       (fun p hp ↦ hk2 p (hp.elim .inl fun h ↦ .inr (.inr (.inr h)))) N.fp
       (H.nextFree.of_agree fun i hi ↦ hk2 _ (.inr (.inr (.inl (inRange_off0 hi)))))
       ⟨rfl, rfl⟩ (fun _ ↦ hLanes hLS) (htk rfl rfl)
-    exact .done _ (.inl ⟨fun p hp ↦ hk2 p (.inl hp), .inl ⟨hpc, _, hon, hstp, hE,
-      ⟨hrows, hpend, hnb⟩, N.pc, M.pcNext, lt_of_wordAt4 N.fp⟩⟩)
+    refine .done _ (.inl ⟨fun p hp ↦ hk2 p (.inl hp), .inl ⟨hpc, _, hon, hstp, hE,
+      ⟨hrows, hpend, hnb⟩, N.pc, M.pcNext, lt_of_wordAt4 N.fp, fun prog e hi he ↦ ?_⟩⟩)
+    -- The row pushed is the emit's.
+    obtain ⟨e', he', hc, hf, hp⟩ := hem prog
+    obtain rfl : e = e' := (Prod.mk.inj (Prod.mk.inj (Except.ok.inj (he.symm.trans he'))).1).2
+    obtain ⟨hepc, hefp, -⟩ := runOpE_base c.plan prog s.ks s.r _ s.mem _ _ he
+    obtain ⟨ht, hfs⟩ := rowFields_keccak hi hc hf hp (s.r.bytecodeCount s.r.pc - 1)
+    have hpc32 : (UInt32.ofNat s.r.pc).toNat = s.r.pc :=
+      Nat.mod_eq_of_lt (lt_trans (Nat.lt_succ_self _) M.pcNext)
+    have hfp32 : (UInt32.ofNat s.r.fp).toNat = s.r.fp :=
+      Nat.mod_eq_of_lt (lt_of_wordAt4 (P.toOp M).opLocals.fp32)
+    rw [hepc, hefp, hpc32, hfp32] at hfs
+    rw [ht, show ProverX64V3Clmul.Execute.WalkMem.rowFields e (ProverAsm.Model.Trace.rowCounts e
+      (ProverAsm.Model.Segments.segCnt s.mem)) (s.r.bytecodeCount s.r.pc - 1) = _ from hfs]
+    exact hnew
   · -- An error exit, then the walk's.
     have hscF : ∀ e ∈ errExits, FwFree (exitScratch e) = true := by decide
     have hk2 := EO.toOpEnd.keeps h hfw

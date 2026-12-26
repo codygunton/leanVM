@@ -229,7 +229,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rw [hb0]
     rfl
   have hRt : RtPre rt Ss σ0 st1.data :=
-    Callees.rtpre_callee hpre.1 hSs (by decide) hrsp1 hk1 hrt1.1.1 hrt1.1.2.2.1
+    Callees.rtpre_callee hpre.1 hSs (by decide) hrsp1 hk1 hrt1.1.1 hrt1.1.2.2.1.1
   -- the name's pointer and length, the entry's
   have hw8 : ∀ o, o % 8 = 0 → o + 8 ≤ 16 →
       wordOf st.data.dmem (p + BitVec.ofNat 64 o) 8 = fieldOf m0.dmem p (o / 8) := by
@@ -398,7 +398,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `StrP`: the runtime, the result's words
-    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.got,
+    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, ⟨hrp.got, hrp.threads⟩,
       fun a ha ↦ (hng a ha).elim .inl fun h ↦ .inr (.inl (unm_of_kept hk1 h))⟩, hrt1.2.trans hhole⟩
     have hng' : NoGift σ0 σ1 m0 := fun a ha ↦ (hng a ha).imp_right (unm_of_kept hk1)
     set o := reg st1.data .rdi with hodef

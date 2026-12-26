@@ -78,12 +78,11 @@ theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr)
     rfl
   have hrA : FillTab.Area S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m (reg m .rcx)
       (24 * (point.take lv).length) :=
-    PackedEq.area_of_arg hp (by simp [tlsIndexRegions]) FillTab.vtMem_mleEval
-      (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions])
+    PackedEq.area_of_arg hp (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions])
       (by have := h.n3; rw [hn] at this; show 0 < 24 * point.length; omega)
       (by show 24 * (point.take lv).length ≤ 24 * point.length; omega) hmap
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts hp htab
+    PackedEq.consts_of_parts hp (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)) htab
   have hR8 : (rspOf m).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hS0 : S ≤ (rspOf m).toNat := hst.1
   have hrspN : (rspOf st.data).toNat = (rspOf m).toNat - 304 := hc.rsp_toNat hst

@@ -38,9 +38,6 @@ namespace DC
 
 variable (r : DC)
 
-/-- The table's rows at the drain's end. -/
-abbrev nR : Nat := r.s.seg.rows r.t
-
 /-- The table's chunks at the drain's end. -/
 abbrev L : Nat := r.xT.chunks.length
 
@@ -50,8 +47,14 @@ abbrev cb : Nat := chunkRows * rowBytes r.t
 /-- A chunk's block is not empty (`malloc`'s request). -/
 theorem cb_pos : 0 < r.cb := Nat.mul_pos (by decide) (rowBytes_bounds r.t).1
 
-/-- The table's chunks' blocks at the drain's end. -/
-abbrev cBk : List Region := r.xT.chunks.flatMap fun ch ↦ ch.1.block (rowBytes r.t)
+/-- **The frame at the row's room, against the piece's entry**: a word off the bytes the drain and
+the push write, and a word of what the table stages (`DT.stg`) against its source. -/
+structure RowFrame (d : DataMem) : Prop where
+  off : ∀ o n v, o + n ≤ 2744 → offDirty r.T o n = true →
+    WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 o) n v → WordAt d (r.c.R + BitVec.ofNat 64 o) n v
+  stg : ∀ s ∈ r.T.stg, ∀ o n v, o + n ≤ s.2.2 →
+    WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 (s.2.1 + o)) n v →
+    WordAt d (r.c.R + BitVec.ofNat 64 (s.1 + o)) n v
 
 variable [Kraken.Labels]
 
@@ -82,9 +85,10 @@ def qHdrS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.nR % chunkRows = 0 ∧ ∃ b σc o', r.NewOk g d b σc o' ∧ g 49 = BitVec.ofNat 64 r.L ∧
     g 53 = o'.ptr ∧ g 28 = o'.ptr + BitVec.ofNat 64 (24 * r.L)
 
-/-- The table before the push, its blocks the push's. -/
+/-- The table before the push, its blocks the push's, its first chunks the old ones. -/
 def PreOk (d : MachineData) (b : PB) (σc : RtState) (y : RowTable) : Prop :=
-  r.BaseOk b ∧ r.Push b σc (y.blocks r.t) d ∧ PreRow d.dmem r.tA y r.nR
+  r.BaseOk b ∧ r.Push b σc (y.blocks r.t) d ∧ PreRow d.dmem r.tA y r.nR ∧
+    r.xT.chunks <+: y.chunks
 
 /-- The last chunk's header. -/
 def qHdr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -96,10 +100,29 @@ def qRow (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 51 = BitVec.ofNat 64 (r.nR % chunkRows) ∧
     g 35 = (lastHdr y r.nR).ptr + BitVec.ofNat 64 (rowBytes r.t * (r.nR % chunkRows))
 
-/-- The back edge: the table after the push. -/
+end DC
+
+namespace DC
+
+variable [Host] (r : DC)
+
+/-- **The row's fields `fs` from the piece's entry**: each a field the code writes (`DT.flds`), the
+code's value at the row's room its value. -/
+def Src (fs : List (Nat × Nat × Nat)) : Prop :=
+  ∀ (k : Nat) (g : Nat → BitVec 64) (d : MachineData), r.Gh g → r.RowFrame d.dmem → ∀ f ∈ fs,
+    ∃ s, (f.1, f.2.1, s) ∈ r.T.flds ∧
+      s.eval ((rowCut r.T).envAt k g d) = BitVec.ofNat 64 f.2.2 ∧ f.2.2 < 256 ^ f.2.1
+
+/-- **The table `x` after the push**: the old chunks its first, the new row's fields in place. -/
+def Post (d : DataMem) (x : RowTable) : Prop :=
+  (r.xT.chunks.map Prod.fst <+: x.chunks.map Prod.fst) ∧
+    ∀ fs, r.Src fs → ∀ f ∈ fs, f.1 + f.2.1 ≤ rowBytes r.t ∧
+      WordAt d (rowAt x r.t r.nR + BitVec.ofNat 64 f.1) f.2.1 f.2.2
+
+/-- The back edge: the table after the push, the new row's fields in it. -/
 def qEnd (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ b σc x, r.BaseOk b ∧ r.Push b σc (x.blocks r.t) d ∧ RowTableAt d.dmem r.tA x ∧
-    x.count = r.nR + 1
+    x.count = r.nR + 1 ∧ r.Post d.dmem x
 
 end DC
 

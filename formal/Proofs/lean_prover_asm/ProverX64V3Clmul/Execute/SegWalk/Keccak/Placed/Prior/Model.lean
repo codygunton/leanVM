@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Iface
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Observe
 
@@ -38,6 +39,11 @@ theorem getRun_keeps (l : List Nat) (s : SegMem GPow) : Arith.Back.Keeps s (getR
   induction l generalizing s with
   | nil => exact Arith.Back.Keeps.refl s
   | cons a l ih => exact (Arith.Back.keeps_observe s a).trans (ih _)
+
+/-- **The reads keep the counts.** -/
+theorem segCnt_getRun (l : List Nat) (s : SegMem GPow) :
+    ProverAsm.Model.Segments.segCnt (getRun l s).2 = ProverAsm.Model.Segments.segCnt s :=
+  funext (getRun_keeps l s).count
 
 /-- The prior words: one more slot. -/
 theorem priorOf_snoc (ws : List E) (w : E) : priorOf (ws ++ [w]) = priorOf ws ++ [(w.c0, w.c1)] := by
@@ -78,14 +84,15 @@ end
 @[expose] public section
 
 /-- **The words the loop keeps**: the frame's words the frees read (`Hdrs`), the cells, the
-output's lanes at `848`, `2c` at `1320`, the prior words `ws`' limbs so far. -/
-structure Words (c : OpCtx) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (cp pp : BitVec 64)
-    (ws : List E) (d : DataMem) : Prop where
+output's lanes at `848`, `2c` at `1320`, the prior words `ws`' limbs so far, the row's words `wr`. -/
+structure Words (c : OpCtx) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (wr : List Nat × UInt64)
+    (cp pp : BitVec 64) (ws : List E) (d : DataMem) : Prop where
   hdrs : Hdrs c cc cp pp d
   cells : CellsW cc base cp d
   lanesW : LanesW c d (keccakF1600 lanes)
   w1320 : WordAt d (c.R + 1320#64) 8 (2 * cc.val)
   prior : LimbsAt d pp (priorOf ws)
+  rowW : RowW c d wr
 
 /-- **Where the words lie**: the frame from `R + 64` to `R + 2800`, the cells' 16 bytes, the
 prior words' first `k` bytes. -/
@@ -98,7 +105,7 @@ end
 public section
 
 variable {c : OpCtx} {lanes : KeccakState} {cc : Fin 8} {base : Nat} {cp pp : BitVec 64}
-  {ws : List E} {d d' : DataMem}
+  {ws : List E} {wr : List Nat × UInt64} {d d' : DataMem}
 
 theorem add_ofNat (a : BitVec 64) (o i : Nat) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
@@ -111,17 +118,19 @@ theorem frame_word {k o n v : Nat} (h64 : 64 ≤ o) (hon : o + n ≤ 2800)
   hw.of_agree fun i hi ↦ hag _ (.inl ⟨o + i, by omega, by omega, add_ofNat _ _ _⟩)
 
 /-- **The words across memory that agrees on their zone.** -/
-theorem Words.of_agree (W : Words c lanes cc base cp pp ws d)
+theorem Words.of_agree (W : Words c lanes cc base wr cp pp ws d)
     (hag : ∀ p, Zone c cp pp (16 * ws.length) p → d'.get? p = d.get? p) :
-    Words c lanes cc base cp pp ws d' := by
+    Words c lanes cc base wr cp pp ws d' := by
   have hn := (placedCells_le cc).2
-  obtain ⟨⟨h96, h112, h144, h472⟩, hcl, hln, h1320, hpr⟩ := W
+  obtain ⟨⟨h96, h112, h144, h472⟩, hcl, hln, h1320, hpr, hrw⟩ := W
   refine ⟨⟨frame_word (o := 96) (by decide) (by decide) hag h96,
     frame_word (o := 112) (by decide) (by decide) hag h112,
     frame_word (o := 144) (by decide) (by decide) hag h144,
     frame_word (o := 472) (by decide) (by decide) hag h472⟩, fun j hj ↦ ?_,
     fun i hi ↦ frame_word (o := 848 + 8 * i) (by omega) (by omega) hag (hln i hi),
-    frame_word (o := 1320) (by decide) (by decide) hag h1320, fun i hi ↦ ?_⟩
+    frame_word (o := 1320) (by decide) (by decide) hag h1320, fun i hi ↦ ?_,
+    hrw.keep (fun o v h1 h2 ↦ frame_word (by omega) (by omega) hag)
+      fun v ↦ frame_word (o := 1792) (by decide) (by decide) hag⟩
   · exact (hcl j hj).of_agree fun i hi ↦ hag _ (.inr (.inl ⟨4 * j + i, by omega, add_ofNat _ _ _⟩))
   · have hi' : i < ws.length := by rwa [priorOf_length] at hi
     obtain ⟨h0, h1⟩ := hpr i hi

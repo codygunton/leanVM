@@ -232,7 +232,7 @@ theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   · rcases hR σ hrt hx _ hr with hs | ht | ⟨⟨b, hb, hxb⟩, -⟩
     · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hs
     · exact tg l hl i hi ht
-    · exact hrt.2.1.2.2.1 b hb l hl i hi hxb
+    · exact hrt.2.1.2.1.2.1 b hb l hl i hi hxb
 
 /-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.fresh`. -/
 theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)

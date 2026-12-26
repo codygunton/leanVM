@@ -66,7 +66,7 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
   have hsmap : ∀ p, scratch m S p → (m.dmem.get? p).isSome := fun p hp ↦ by
     have hi := hst.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat (by unfold scratch InRange at hp; omega)
     rwa [addr_of_sub'] at hi
-  refine ⟨lines', ⟨hrt, hlive, hready, fun q hq ↦ (hpmq q).1 (hpm q hq),
+  refine ⟨lines', ⟨hrt, hlive, hready, fun q hq ↦ (hpm q hq).imp_left (hpmq q).1,
     fun i hi p hp ↦ (hnl i hi p hp).imp_left (hrtm p), fun b hb hn p hp ↦ (hnew b hb hn p hp).imp_left (hrtm p),
     fun p hp ↦ (hown p hp).imp_right (·.imp_left (isNone_of_kept hk)), hthr⟩,
     ⟨fun r hr ↦ (hsv' r hr).trans (hsv r hr), fun p hp ↦ hk' p (hk p hp)⟩, hdf, fun p hp ↦ ?_⟩
@@ -88,7 +88,7 @@ theorem DispatchPost.of_stack {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool 
       · exact .inl ((hscr p).1 h1)
       · exact .inr (.inl h1)
       · exact .inr (.inr (.inl (heq ▸ h1)))
-      · exact .inr (.inr (.inr (.inl ((hpmq p).1 h1))))
+      · exact .inr (.inr (.inr (.inl (h1.imp_left (hpmq p).1))))
       · exact .inr (.inr (.inr (.inr (h1.imp_right (·.imp_right (heq ▸ ·))))))
     rw [hso p fun h' ↦ hp (h'.imp_left fun h'' ↦ ⟨hdm' h''.1, h''.2⟩), heq]
 

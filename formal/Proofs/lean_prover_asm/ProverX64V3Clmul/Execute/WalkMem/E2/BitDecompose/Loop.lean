@@ -53,7 +53,7 @@ def EndAt [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData)
     ((st.pc = Host.addrOf (k + 242) ∧ ∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
         res = .ok s'.mem ∧ s'.r = s.r ∧ Same s s') ∨
       (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
-        On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
+        On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
         (∀ b ∈ eb, b ∉ s'.blocks) ∧ res = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
     AtStop st
 
@@ -72,12 +72,14 @@ theorem EndAt.post {res : Except Fault (Mem GPow)} {st : MachineState}
   · exact .inr hstop
 
 /-- **A fault exit is an end**, the model failing: after a step from `s` to `s1` (at `m1`), a fault
-exit from `s1` at a machine `m2` of `m1`'s memory and RSP. -/
+exit of `f`'s tag from `s1` at a machine `m2` of `m1`'s memory and RSP. -/
 theorem EndAt.of_fault {s1 : LS} {m1 m2 : MachineData} (hon : On c s L m) (hon1 : On c s1 L m1)
     (h1 : Step c s s1 [] m m1) (kl1 : KeepsLocals c true m m1)
     (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState}
-    (h : FaultPost c k s1 L m2 st) (hd : m1.dmem = m2.dmem) (hr : rspOf m1 = rspOf m2)
-    {f : Fault} : EndAt c k s L m (.error f) st := by
+    {ft : Nat} (h : FaultPost c k s1 L ft m2 st) (hd : m1.dmem = m2.dmem)
+    (hr : rspOf m1 = rspOf m2) {f : Fault} (htf : ft = SegWalk.faultTag f := by rfl) :
+    EndAt c k s L m (.error f) st := by
+  subst htf
   rcases h with ⟨hpc, kl, s', eb, hon', hstep, herr, hfresh, hks, hes⟩ | hstop
   · exact .inl ⟨kl1.trans (kl.congr hd), .inr ⟨hpc, s', eb, f, hon',
       Step.trans hon hon1 h1 (hstep.congr hd hr), herr, hfresh, rfl, hks.trans hsame.1,

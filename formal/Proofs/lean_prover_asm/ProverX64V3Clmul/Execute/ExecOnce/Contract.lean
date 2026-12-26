@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.CallPost
+public import ProverX64V3Clmul.Execute.ExecOnce.DispEnv
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import Bridge.ProverAsm.Statement.Tables
@@ -38,11 +39,12 @@ reruns serially.
 The precondition is `walk::<Mem>`'s (`WalkMemPre`) without the stop, with `segRunFrame` bytes of
 stack for the function and its callees, `NoPrint` (no print hint: `execute_once` takes this path
 only then), and the pool ready for a dispatch with `threads` threads, the caller not a pool task
-(`DispatchEnv.Ok`, which `cpu::prove`'s environment `ProveEnv` instantiates), and every stream a pc
+(`DispatchEnv.Ok`: set up already, or not yet; `runEnv` is the instance), and every stream a pc
 marks long enough for a loop (`may_be_loop`: the code's unchecked `n - 1 - FIRST` and `n - 3`; the
 caller has it from `planNew`'s `mark`). The postcondition is `walk::<Mem>`'s (`WalkMemPost`) with
-`Loops` in place of the model's `walk`, the pool's memory among the writes, the environment kept
-and the hole left alone (`HoleKept`); on an error, `ErrIs` pins the error's `pc` and fault.
+`Loops` in place of the model's `walk`, the pool's memory among the writes, the pool's environment
+for the next dispatch (`DispatchEnv.Next`: the run may set the pool up) and the hole left alone (`HoleKept`); on
+an error, `ErrIs` pins the error's `pc` and fault.
 
 The precondition states each read-only object the function reads itself (the rodata closure's
 direct reads, `rodata-contracts.json`): its constant pools (`runRoData`), and the segment worker's
@@ -69,53 +71,6 @@ def segRunLabel : Label := "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8
 bytes, the return address) and `walk::<Mem>`'s. The proof of `SegmentsRunSpec` may raise it (a
 statement change, told to its callers). -/
 abbrev segRunFrame : Nat := 2448 + walkFrame
-
-/-- **The pool's environment for a dispatch** (instantiated by `cpu::prove`'s `ProveEnv`): `Ok σ m T`,
-the pool is ready for a dispatch on `T` threads in `m` (`TopologyAt T`, `PoolPre`, `PoolLive`), the
-calling thread is not a pool task (`IN_TASK` `0`) and no thread panics; `writes m` the bytes a
-dispatch writes (the pool's memory, its statics); `reads m` the bytes `Ok` reads, `needs m b` a live
-block `Ok` needs kept (one holding bytes it reads, a worker's scratch line), `fresh_ok b` what `Ok`
-asks of a block that becomes live (apart from the read-only data it reads). `keep`: memory that
-keeps the mapped bytes mapped and the bytes `Ok` reads, the blocks it needs live, new blocks
-`fresh_ok`, the runtime owning none of what it reads that it did not own or was unmapped, the hole
-left alone, keeps `Ok`; `reads_frame`, `writes_frame`: what `Ok` reads and what a dispatch writes are fixed by
-those bytes. -/
-structure DispatchEnv [Kraken.Labels] where
-  Ok : RtState → MachineData → Nat → Prop
-  writes : MachineData → BitVec 64 → Prop
-  reads : MachineData → BitVec 64 → Prop
-  needs : MachineData → BitVec 64 × Nat → Prop
-  fresh_ok : BitVec 64 × Nat → Prop
-  one_le : ∀ σ m T, Ok σ m T → 1 ≤ T
-  keep : ∀ σ σ' m m' T, Ok σ m T → Kept m.dmem m'.dmem →
-    (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
-    (∀ b ∈ σ.live, needs m b → b ∈ σ'.live) →
-    (∀ b ∈ σ'.live, b ∉ σ.live → fresh_ok b) →
-    (∀ q, reads m q → σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) →
-    HoleKept m m' → Ok σ' m' T
-  reads_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
-    ∀ q, reads m' q ↔ reads m q
-  /-- What a dispatch writes is fixed by the bytes `Ok` reads. -/
-  writes_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
-    ∀ q, writes m' q → writes m q
-  /-- A block the allocator hands out (each byte the runtime's or not data memory), not empty and
-  not wrapping, is `fresh_ok`. -/
-  fresh_ok_of : ∀ σ m T b, Ok σ m T → 0 < b.2 → NoWrap b.1 b.2 →
-    (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
-    fresh_ok b
-  /-- What `Ok` needs is fixed by the bytes it reads. -/
-  needs_frame : ∀ m m' b, (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) → needs m' b → needs m b
-  /-- A block whose bytes the runtime owns or are not data memory, not empty, is not needed (the
-  live blocks apart, `LiveApart`, as the runtime keeps them). -/
-  not_needs : ∀ σ m T b, Ok σ m T → LiveApart σ m.dmem → 0 < b.2 →
-    (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
-    ¬ needs m b
-  /-- What `Ok` reads is data memory and never the runtime's. -/
-  reads_own : ∀ σ m T q, Ok σ m T → reads m q → ¬ σ.own q ∧ (m.dmem.get? q).isSome
-  /-- `parallel::num_threads()`, which `segments::run` reads inline: `TOPOLOGY` holds `T`, its
-  bytes among what `Ok` reads. -/
-  topo : ∀ σ m T, Ok σ m T → TopologyAt T m.dmem
-  topoReads : ∀ σ m T, Ok σ m T → ∀ i < topoBytes, reads m (addrOf topologyLabel + BitVec.ofNat 64 i)
 
 /-- `segments::run`'s constant pools (`.rodata.cst16`): the GF(2^64) reduction table, the
 `Stop::At` template, a mask; each 16 bytes, 16-aligned (`tableAlign`). -/
@@ -243,8 +198,8 @@ def RoPlaced [Host] (E : DispatchEnv) (S : Nat) (σ : RtState) (bl : List Region
   ∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
     ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes σ m (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ E.reads σ m (r.1 + BitVec.ofNat 64 i) ∧
       ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
 
 /-- A byte of such regions. -/
@@ -252,7 +207,7 @@ theorem RoPlaced.byte [Host] {E : DispatchEnv} {S : Nat} {σ : RtState} {bl : Li
     {tb : Option GPowHdr} {m : MachineData} {rs : List Region} (h : RoPlaced E S σ bl tb m rs)
     {q : BitVec 64} (hq : InRegions rs q) :
     (m.dmem.get? q).isSome ∧ ¬ scratchRet m (S + segRunFrame) q ∧ ¬ σ.own q ∧ ¬ WalkW m bl q ∧
-      ¬ TableMem tb q ∧ ¬ E.writes m q ∧ ¬ E.reads m q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
+      ¬ TableMem tb q ∧ ¬ E.writes σ m q ∧ ¬ E.reads σ m q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
   obtain ⟨r, hr, hin⟩ := hq
   obtain ⟨hm, -, -, hx⟩ := h r hr
   have hi : (q - r.1).toNat < r.2 := hin
@@ -265,8 +220,8 @@ theorem RoPlaced.byte [Host] {E : DispatchEnv} {S : Nat} {σ : RtState} {bl : Li
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
 builds itself), its stack `segRunFrame`; no print hint; every marked stream longer than
 `FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); its constant pools (`runRoData`) and its other read-only
-objects (`SegRunRoAt`); no live block on its stack (`StackOffLive`); the pool ready on `threads` threads (`E.Ok`), none of
-what it reads written by the run, off the stack. -/
+objects (`SegRunRoAt`); no live block on its stack (`StackOffLive`); the pool on `threads` threads (`E.Ok`), set
+up or not, none of what it reads written by the run, off the stack, none of what it reads or writes read-only data. -/
 structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (tb : Option GPowHdr)
@@ -310,10 +265,12 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
   objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
     Mapped m.dmem (reg m .r8) 24
-  countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
+  countsLen : WordAt m.dmem (reg m .rcx + 40#64) 8 plan.prog.size
   /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
   (`PlanWF.streams`) are in range. -/
   streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `fp` below `MAX_CELLS`: with `K.shared_size`, `walk::<Mem>`'s `g_grow(max(pc + 2, fp))` is below `MAX_INDEX`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
   pos : ∀ b ∈ bl, 0 < b.2
   consts : HintsConsts σ m (S + segRunFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + segRunFrame) ∧
     ConstsOffTable
@@ -340,8 +297,14 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   marks : ∀ pc l st, plan.lists pc = some l → l.mark = some st →
     ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
   pool : E.Ok σ m threads
-  poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
-  poolNeeds : ∀ b ∈ bl, ¬ E.needs m b
+  poolReads : ∀ p, E.reads σ m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
+  poolNeeds : ∀ b ∈ bl, ¬ E.needs σ m b
+  /-- What the pool's environment reads or a dispatch writes is none of the image's data, the shared reads, the plan's
+  first word or `TABLE`'s memory: these stay as they are across a dispatch, and a line that a dispatch frees holds none.
+  Producers: `SegRunPlaced.poolRo`, `SegRunCaller.poolOff`. -/
+  poolOff : (∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p) ∧
+    ∀ p, E.writes σ m p ∨ E.reads σ m p →
+      ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
   /-- The plan's first word (its header's bytes `0` to `7`, beside the shared reads' `8` to `80`):
   data memory, neither the runtime's nor the objects' blocks', off the call's stack. Producer:
@@ -351,7 +314,7 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   runRo : ProverAsm.Statement.TablesAt m (S + segRunFrame) runRoData ∧
     NotOwned σ (ProverAsm.Statement.tableRegions runRoData) ∧
     ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧
-      ¬ TableMem tb p ∧ ¬ E.writes m p
+      ¬ TableMem tb p ∧ ¬ E.writes σ m p
   /-- Its other read-only objects (`SegRunRoAt`): each region (`segRunRoRegions`) data memory,
   not wrapping, apart from the GOT slots, off the stack, none of its bytes the runtime's, written by
   the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment (`E.reads`),
@@ -361,8 +324,8 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     (∀ r ∈ segRunRoRegions, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
       ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
         ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
-        ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes m (r.1 + BitVec.ofNat 64 i) ∧
-        ¬ E.reads m (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes σ m (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ E.reads σ m (r.1 + BitVec.ofNat 64 i) ∧
         ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)) ∧
     Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
   /-- The segment workers' constant pools: their bytes and where they lie, for
@@ -382,20 +345,20 @@ theorem SegRunPre.segRoArea [Host] {K E rt S σ plan prog threads x es bl tb m}
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemRet`), the pool's writes
 besides, the runtime as a call that dispatches leaves it (`CallPost`: a run may set the pool up, which
-creates threads), the pool's environment kept, the hole left alone (`HoleKept`); the returned blocks pairwise
+creates threads), the pool's environment and the live blocks as `DispatchEnv.Next` says, the hole left alone
+(`HoleKept`); the returned blocks pairwise
 apart (producer: `SegRun.Top.Ret.disjoint`); the model `Loops` from `x`
-ends in `r`: `Ok(true)` with the objects holding `y` and the rows of the run with segments
-(`LoopsRows`), `Ok(false)` with the objects holding some state for the caller's drop, an error `e`
-with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
+ends in `r`: `Ok(true)` with the objects holding `y`, the rows of the run with segments
+(`LoopsRows`) and as many bytecode counts as the program has ops, `Ok(false)` with the objects
+holding some state for the caller's drop, an error `e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
 def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),
-    CallPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes m p) m m' ∧
-    m'.df = false ∧ HoleKept m m' ∧ E.Ok σ' m' threads ∧
-    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
-    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb ++ tn) ∧
-    (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + segRunFrame) σ σ' (InRegions bl) m m' b.1 b.2) ∧
+    CallPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes σ m p) m m' ∧
+    m'.df = false ∧ HoleKept m m' ∧ E.Next threads σ σ' m m' bl (bl' ++ eb ++ tn) ∧
+    Disjoint (bl' ++ eb ++ tn) ∧
+    (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + segRunFrame) σ σ' (E.Old σ m bl) m m' b.1 b.2) ∧
     (∀ tb, DlogTableAt σ m.dmem tb → DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       tn = tableNew tb tb' ∧ ∀ hb, tb' = some hb →
         ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
@@ -405,7 +368,8 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
       | .ok (some y) => eb = [] ∧
           (∃ rows, ProverAsm.Model.Segments.LoopsRows plan prog threads x y rows ∧
             ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y (es ++ rows.map (·.emit)) bl') ∧
-          WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 1
+          WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 1 ∧
+          WordAt m'.dmem (reg m .rcx + 40#64) 8 plan.prog.size
       | .ok none => eb = [] ∧ (∃ y es', ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y
           (es ++ es') bl') ∧
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 0

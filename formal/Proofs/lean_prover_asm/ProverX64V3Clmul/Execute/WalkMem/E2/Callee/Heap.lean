@@ -164,9 +164,9 @@ theorem heapPost {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
     | .ok (k, x') => MemCallPost rt (budget S) σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) 48) []
         (fun _ m' ↦ WordAt m'.dmem (reg m .rdi) 4 (2 ^ 32 - 1) ∧
           WordAt m'.dmem (reg m .rdi + 4#64) 4 k) m m'
-    | .error _ => MemCallPost rt (budget S) σ (reg m .rsi) hm x tb (heapMem x (u32Arg m .rdx))
+    | .error e => MemCallPost rt (budget S) σ (reg m .rsi) hm x tb (heapMem x (u32Arg m .rdx))
         (InRange (reg m .rdi) 48) [] (fun _ m' ↦ ∃ ft, WordAt m'.dmem (reg m .rdi) 4 ft ∧ ft ≠ 5 ∧
-          ft ≠ 2 ^ 32 - 1) m m' := by
+          ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) m m' := by
   rw [HeapFullPost, cellOf_eq] at hpost
   obtain ⟨⟨σ', h', tb', hP, htab, hstep, hoff, hown⟩, hres⟩ := hpost
   have G : GPowStep rt (budget S) σ σ' (reg m .rsi) hm x tb tb' h' (heapG x (u32Arg m .rdx))
@@ -186,8 +186,8 @@ theorem heapPost {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
     refine MemCallPost.of_gpow (x := x) P G hWo ?_
     -- `heap_base`'s faults: `NotInK` (tag `2`) and `NotAGPower` (`3`); `FaultOut` is `False` else.
     cases f <;> first
-      | exact ⟨2, hres.1, by decide, by decide⟩
-      | exact ⟨3, hres.1, by decide, by decide⟩
+      | exact ⟨2, hres.1, by decide, by decide, rfl⟩
+      | exact ⟨3, hres.1, by decide, by decide, rfl⟩
       | exact hres.elim
 
 /-- **`heap_base::<Mem>` as a call on the `Mem`**, from its full contract. -/

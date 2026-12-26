@@ -77,6 +77,7 @@ def jumpW : DW jumpT where
   mDrained := mem_drained
   mHdrS := mem_hdrS
   mRow := mem_row
+  mFld := mem_fld
   rsp := rsp_push
 
 variable [Host] {k : Nat} {c : OpCtx}

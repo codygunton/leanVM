@@ -49,8 +49,8 @@ def Block (st : Builder) (first : Nat) (g : Nat → BitVec 64) : Prop :=
 def OnceKeep (σ0 σ : RtState) (fp : Option (BitVec 64 × Nat)) (fp' : BitVec 64 × Nat) (m0 d : MachineData) :
     Prop :=
   KeepsLive σ0 σ ∧ (∀ b ∈ σ.live, b ∈ σ0.live ∨ (fp = none ∧ b = fp')) ∧
-    ∀ i, 308 ≤ i → i < 312 →
-      d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i)
+    (∀ i, 308 ≤ i → i < 312 →
+      d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i)) ∧ SameThreads σ0 σ
 
 /-- `OnceKeep` in memory that agrees on the `OnceLock`'s 24 bytes. -/
 theorem OnceKeep.of_agree {σ0 σ : RtState} {fp : Option (BitVec 64 × Nat)} {fp' : BitVec 64 × Nat}
@@ -61,7 +61,7 @@ theorem OnceKeep.of_agree {σ0 σ : RtState} {fp : Option (BitVec 64 × Nat)} {f
     have e := he (i - 288) (by omega)
     simp only [off] at e
     rw [addr_add, show 288 + (i - 288) = i by omega] at e
-    rw [e]; exact h.2.2 i h1 h2⟩
+    rw [e]; exact h.2.2.1 i h1 h2, h.2.2.2⟩
 
 /-- The runtime at `σ`, which keeps what was live and owns only what it owned or what was not data memory
 at the entry, its one new live block the flags if there were none (`OnceKeep`); the builder's `OnceLock`
@@ -496,7 +496,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩,
-        ⟨hkl, hlive, fun i h1 h2 => ?_⟩,
+        ⟨hkl, hlive, fun i h1 h2 => ?_, hpost.threads⟩,
         by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf),
         hhk.trans ((holeKept_of_match hm hA.wf rfl).trans hhk2)⟩,
         fun a ha hm0 => ?_⟩
@@ -559,7 +559,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, hσ'.2.2.1, fun a ha => .inl ha⟩,
-        ⟨fun _ h => h, fun _ h => .inl h, fun i _ h2 => hpl i (by omega)⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf',
+        ⟨fun _ h => h, fun _ h => .inl h, fun i _ h2 => hpl i (by omega), ⟨rfl, rfl⟩⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf',
         hhk.trans (holeKept_of_match hm hA.wf rfl)⟩,
         fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=

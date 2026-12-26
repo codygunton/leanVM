@@ -471,7 +471,7 @@ theorem RtBP.rtW (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Nat}
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · exact hn.2
     · intro l hl j hj e
-      exact h.rt.2.1.2.2.1 c hcl l hl j hj (by rw [e]; exact hin)
+      exact h.rt.2.1.2.1.2.1 c hcl l hl j hj (by rw [e]; exact hin)
     · exact fun h' => R.psRc_not_heap hpre h' (hn.1.imp_right taken_freed)
     · intro h'
       rcases hn.1 with hm | ht

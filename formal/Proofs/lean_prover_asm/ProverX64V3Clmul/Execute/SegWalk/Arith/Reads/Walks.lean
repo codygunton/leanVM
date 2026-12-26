@@ -64,6 +64,12 @@ def σva (r : Nat) : List (Nat × Sym) := [(25, .load r 0 8), (26, .load r 8 8),
 /-- The copy of a cell `r`'s word to `b`'s lanes (`32(%rsp)`, R14). -/
 def σvb (r : Nat) : List (Nat × Sym) := [(22, .load r 0 8), (23, .load r 8 8), (24, .load r 16 8)]
 
+/-- The copy of `a`'s own cell and its count. -/
+def σvaK : List (Nat × Sym) := σva 4 ++ [(64, .load 4 24 4)]
+
+/-- The copy of `b`'s own cell and its count. -/
+def σvbK : List (Nat × Sym) := σvb 4 ++ [(65, .load 4 24 4)]
+
 /-- `XOR`'s sum of `a`'s lanes and `b`'s (`b`'s `x0`, `x1`, `x2`). -/
 def σx (x0 x1 x2 : Sym) : List (Nat × Sym) :=
   [(50, .bin .xor .W64 x0 (.var 25)), (51, .bin .xor .W64 x1 (.var 26)), (52, .bin .xor .W64 x2 (.var 27))]
@@ -73,6 +79,12 @@ def σown : List (Nat × Sym) := [(40, .load 1 224 4), (41, .load 1 228 4)]
 
 /-- The push's `nbump` and length. -/
 def σpush : List (Nat × Sym) := [(47, nbumpS), (48, .load 1 64 8)]
+
+/-- The push's `nbump` and length, and the overlay cell's count in the ghost `v`. -/
+def σpushK (v : Nat) : List (Nat × Sym) := σpush ++ [(v, .load 3 24 4)]
+
+/-- `XOR`'s sum with `b`'s own cell, and `b`'s count. -/
+def σxK : List (Nat × Sym) := σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8) ++ [(65, .load 4 24 4)]
 
 def σM : List (Nat × Sym) :=
   [(31, d0R .clmul), (32, d1R .clmul), (33, d0R .clmulhi), (34, d1R .clmulhi), (35, d2T .clmul),
@@ -99,8 +111,8 @@ theorem ok_V1_O1 : callOk2 [] [(.rax, 46)] [] V1 O1 3 wV1.S0 limR climS [] = tru
     wV1.S0.reg .rsi = some (.un .trunc .W32 (.var 12)) := by decide +kernel
 theorem ok_P1_C1o : edgeOk2 [(63, cellS 56)] P1 C1o 4 wP1.S0 P1.dirty = true ∧
     dirtyRs.all (covered [(63, cellS 56)] [] P1 C1o) = true := by decide +kernel
-theorem ok_C1o_J : edgeOk2 (σva 4) C1o J 3 wC1o.S3 C1o.dirty = true ∧
-    dirtyRs.all (covered (σva 4) [] C1o J) = true := by decide +kernel
+theorem ok_C1o_J : edgeOk2 σvaK C1o J 3 wC1o.S3 C1o.dirty = true ∧
+    dirtyRs.all (covered σvaK [] C1o J) = true := by decide +kernel
 theorem ok_O1_C1v : edgeOk2 (σown ++ [(63, .var 46), (44, usedS 56)]) O1 C1v 3 wO1.S0 O1.dirty = true ∧
     dirtyRs.all (covered (σown ++ [(63, .var 46), (44, usedS 56)]) [] O1 C1v) = true := by
   decide +kernel
@@ -112,10 +124,10 @@ theorem ok_Q1_O2 : callOk2 [] [(.rax, 63)] [] Q1 O2 3 wQ1.S0 limR climS [] = tru
     (Q1.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, 63)] []) Q1 O2) = true ∧
     wQ1.S0.reg .rsp = some (.ptr 0 0) ∧ wQ1.S0.reg .rdi = some (.ptr 1 0) ∧
     wQ1.S0.reg .rsi = some (.un .trunc .W32 (.var 12)) := by decide +kernel
-theorem ok_O2_G1 : edgeOk2 σpush O2 G1 3 wO2.S0 O2.dirty = true ∧
-    dirtyRs.all (covered σpush [] O2 G1) = true := by decide +kernel
-theorem ok_O2_F1 : edgeOk2 σpush O2 F1 3 wO2.S0 O2.dirty = true ∧
-    dirtyRs.all (covered σpush [] O2 F1) = true := by decide +kernel
+theorem ok_O2_G1 : edgeOk2 (σpushK 64) O2 G1 3 wO2.S0 O2.dirty = true ∧
+    dirtyRs.all (covered (σpushK 64) [] O2 G1) = true := by decide +kernel
+theorem ok_O2_F1 : edgeOk2 (σpushK 64) O2 F1 3 wO2.S0 O2.dirty = true ∧
+    dirtyRs.all (covered (σpushK 64) [] O2 F1) = true := by decide +kernel
 theorem ok_F1_G1 : callOk2 [] [] [] F1 G1 3 wF1.S0 limR climS [] = true ∧
     (F1.dirty ++ limR ++ climS).all (covered [] [] F1 G1) = true ∧
     wF1.S0.reg .rsp = some (.ptr 0 0) ∧ wF1.S0.reg .rdi = some (.ptr 1 48) := by decide +kernel
@@ -139,11 +151,11 @@ theorem ok_V2_O3 : callOk2 [] [(.rax, 46)] [] V2 O3 3 wV2.S0 limR climS [] = tru
     wV2.S0.reg .rsi = some (.un .trunc .W32 (.var 7)) := by decide +kernel
 theorem ok_P2_C2o : edgeOk2 [(63, cellS 57)] P2 C2o 4 wP2.S0 P2.dirty = true ∧
     dirtyRs.all (covered [(63, cellS 57)] [] P2 C2o) = true := by decide +kernel
-theorem ok_C2o_X : edgeOk2 (σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8)) C2o X 3 wC2o.S3 C2o.dirty = true ∧
-    dirtyRs.all (covered (σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8)) [] C2o X) = true := by
+theorem ok_C2o_X : edgeOk2 σxK C2o X 3 wC2o.S3 C2o.dirty = true ∧
+    dirtyRs.all (covered σxK [] C2o X) = true := by
   decide +kernel
-theorem ok_C2o_M : edgeOk2 (σvb 4) C2o M 3 wC2o.S4 C2o.dirty = true ∧
-    dirtyRs.all (covered (σvb 4) [] C2o M) = true := by decide +kernel
+theorem ok_C2o_M : edgeOk2 σvbK C2o M 3 wC2o.S4 C2o.dirty = true ∧
+    dirtyRs.all (covered σvbK [] C2o M) = true := by decide +kernel
 theorem ok_O3_C2v : edgeOk2 (σown ++ [(63, .var 46), (45, usedS 57)]) O3 C2v 3 wO3.S0 O3.dirty = true ∧
     dirtyRs.all (covered (σown ++ [(63, .var 46), (45, usedS 57)]) [] O3 C2v) = true := by
   decide +kernel
@@ -155,10 +167,10 @@ theorem ok_Q2_O4 : callOk2 [] [(.rax, 63)] [] Q2 O4 3 wQ2.S0 limR climS [] = tru
     (Q2.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, 63)] []) Q2 O4) = true ∧
     wQ2.S0.reg .rsp = some (.ptr 0 0) ∧ wQ2.S0.reg .rdi = some (.ptr 1 0) ∧
     wQ2.S0.reg .rsi = some (.un .trunc .W32 (.var 7)) := by decide +kernel
-theorem ok_O4_G2 : edgeOk2 σpush O4 G2 3 wO4.S0 O4.dirty = true ∧
-    dirtyRs.all (covered σpush [] O4 G2) = true := by decide +kernel
-theorem ok_O4_F2 : edgeOk2 σpush O4 F2 3 wO4.S0 O4.dirty = true ∧
-    dirtyRs.all (covered σpush [] O4 F2) = true := by decide +kernel
+theorem ok_O4_G2 : edgeOk2 (σpushK 65) O4 G2 3 wO4.S0 O4.dirty = true ∧
+    dirtyRs.all (covered (σpushK 65) [] O4 G2) = true := by decide +kernel
+theorem ok_O4_F2 : edgeOk2 (σpushK 65) O4 F2 3 wO4.S0 O4.dirty = true ∧
+    dirtyRs.all (covered (σpushK 65) [] O4 F2) = true := by decide +kernel
 theorem ok_F2_G2 : callOk2 [] [] [] F2 G2 3 wF2.S0 limR climS [] = true ∧
     (F2.dirty ++ limR ++ climS).all (covered [] [] F2 G2) = true ∧
     wF2.S0.reg .rsp = some (.ptr 0 0) ∧ wF2.S0.reg .rdi = some (.ptr 1 48) := by decide +kernel

@@ -156,7 +156,7 @@ theorem eoSetup_tlsC (he : Entry c) (hv : EoVt c) (hS8 : 8 ≤ c.S) {X : DispPoo
   have hstM : ∀ q, eoK.Stk (eoCtx c X) q → (c.m0.dmem.get? q).isSome := fun q hq ↦
     mapped_in hmap ((hStk q).mp hq)
   have hstO : ∀ q, eoK.Stk (eoCtx c X) q → ¬ c.σ.own q := fun q hq ↦ hsc q ((hStk q).mp hq)
-  refine ⟨σ', hE.setup.step hk hag (fun h ↦ (hrt.live _).mpr (.inr h)) (fun b hb hnb q hq ↦ ?_)
+  refine ⟨σ', hE.setup.step (congrFun hrt.threads.1 0) hk hag (fun h ↦ (hrt.live _).mpr (.inr h)) (fun b hb hnb q hq ↦ ?_)
     (fun q ho ↦ hfrom q (hrt.own q ho)), ?_, hrt.at', hag⟩
   · exact hfrom q (((hlive b hb).resolve_left hnb) q hq)
   exact {

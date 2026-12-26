@@ -34,6 +34,7 @@ def RtState.holed (σ : RtState) (H : BitVec 64 → Prop) : RtState :=
 def Runtime.holed (rt : Runtime) (H : BitVec 64 → Prop) : Runtime where
   budget := rt.budget
   current := rt.current
+  pre := rt.pre
   Inv σ d := (∀ p, H p → d.get? p = none) ∧ ∃ σ0, rt.Inv σ0 d ∧ σ = σ0.holed H
   inv_frame := by
     rintro σ d d' ⟨hH, σ0, hi, rfl⟩ hs

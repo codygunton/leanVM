@@ -295,25 +295,23 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
     obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
     exact ⟨hmid.gf_not_shared hb0 (hb.gf j hj') fun ⟨i', hi', hl⟩ ↦ hb.offLines i' hi' j hj' hl,
       hb0.gf_not_stack (hb.gf j hj')⟩
-  have hareaNS : ∀ {a : BitVec 64} {n : Nat}, FillTab.Area S σ X lines m0 a n → ∀ {q}, InRange a n q →
-      ¬ X.Shared linesc dz q ∧ ¬ scratchRet m0 S q := fun ha q hq ↦ by
+  -- A read-only area's byte is `dz`'s at `M1`: the dispatch does not write it.
+  have hareaAg : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n → ∀ {q}, InRange a n q →
+      M1.get? q = dz.get? q := fun ha q hq ↦ by
     obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
-    obtain ⟨o1, o2, o3⟩ := FillTab.Area.off ha hj'
-    exact ⟨hmid.not_shared o1 o2 o3, ha.2.2.1 j hj'⟩
+    obtain ⟨o1, o2, o3⟩ := FillTab.AreaRo.off ha hj'
+    have hnw := hmid.not_W o1 o2 o3
+    exact hM1.agree _ (fun he ↦ hnw (he ▸ .inr (.inl (FillTab.inRange_self _)))) fun hb ↦ hb.elim
+      (fun ⟨hsc, _⟩ ↦ ha.2.2.1 j hj' (hsr hsc)) fun hpo ↦ hnw (.inl ⟨hT, hpo.poolMem.2⟩)
   have hag1 : ∀ q, X.Shared linesc dz q → ¬ PoolMem X.p X.wp X.T dz q → q ≠ X.it →
       M1.get? q = dz.get? q := fun q hs hnp hqi ↦ hM1.agree q hqi (hnPB q hs hnp)
-  -- A byte off the stack and not shared is `dz`'s at `M1`.
-  have hagNS : ∀ q, ¬ X.Shared linesc dz q → ¬ scratchRet m0 S q → M1.get? q = dz.get? q :=
-    fun q hns hs ↦ hM1.agree q (fun he ↦ hns (he ▸ hitS)) fun hb ↦ hb.elim
-      (fun ⟨hsc, _⟩ ↦ hs (hsr hsc)) fun hpo ↦ hns (hPMs hpo.poolMem.2)
   have hkd1 : Kept dz M1 := hM1.kept
   have hscD : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q := fun hq ↦
     (hb0.callee_scratchRet hrspm hTd hq).1
   have hvt0 : WordAt M1 (addrOf mleEvalVtableLabel + BitVec.ofNat 64 vtableCall) 8
       (Kraken.label! mleTrampoline).toBitVec.toNat := hj.vt.1.of_agree fun i hi' ↦ by
-    have hn := hareaNS hj.vtA (FillTab.inRange_add_of_lt hi')
-    rw [hagNS _ hn.1 hn.2]
-    exact hmid.area_keep hj.vtA hj.outVt i hi'
+    rw [hareaAg hj.vtA (FillTab.inRange_add_of_lt hi')]
+    exact hmid.areaRo_keep hj.vtA hj.outVt i hi'
   have hDP : DrainPre Sd X.T (mleJob y (addrOf vtLabel)) X.cell 0 X.w0 m := by
     refine ⟨⟨by rw [hrspm, h5]; omega, by rw [hrspm, h5]; omega, fun i hi' ↦ ?_⟩, by
       rw [hrspm, h5]; have := he.rsp16; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes hpz).2,
@@ -376,12 +374,8 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
       rw [FillDbl.addr_ofNat_add]
       have he'' := fb_off hb0 (o := 72 + j) (by omega)
       exact hfrA _ (FillTab.inRange_add_of_lt (by omega)) (by rw [he'']; omega)
-    · obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
-      obtain ⟨o1, o2, o3⟩ := FillTab.AreaRo.off hj.cA hj'
-      have hnw := hmid.not_W o1 o2 o3
-      exact hM1.agree _ (fun he ↦ hnw (he ▸ .inr (.inl (FillTab.inRange_self _)))) fun hb ↦ hb.elim
-        (fun ⟨hsc, _⟩ ↦ hj.cA.2.2.1 j hj' (hsr hsc)) fun hpo ↦ hnw (.inl ⟨hT, hpo.poolMem.2⟩)
-    · have hn := hareaNS hj.wtA hq; exact hagNS q hn.1 hn.2
+    · exact hareaAg hj.cA hq
+    · exact hareaAg hj.wtA hq
   exact ⟨hDP, hinv1, allReady_true _ _ _ _, heapPre_nil, hrt1, htls1,
     fun q hq ↦ h.offRt he hj hb0 (hq.imp_right hscD), fun q hq ↦ h.stack_not_J he hj hb0 hrspm hTd hq⟩
 

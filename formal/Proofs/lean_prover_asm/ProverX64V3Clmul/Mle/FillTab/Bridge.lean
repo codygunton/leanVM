@@ -17,16 +17,16 @@ dispatch's effect back into the statement's return (`DispatchPost`).
 
 - `mleDisp`: the dispatch's parameters, `tb := sc.tbs 0`, the `tls_index`'s offset word `dtp := 0`, the
   workers' blocks and `SCRATCH`'s `@DTPOFF` the scratches'. `mleDisp_it`: `IN_TASK` at `sc.tbs 0 + @DTPOFF`.
-- `DispParts`: the pieces of a precondition the bridge reads, generic over the regions `rs`, the read-only
-  tables `ts` (`RegionsRo`: two tables may share bytes; `ScratchPre`, `SharedApart` of both) and `ro`
+- `DispParts`: the pieces of a precondition the bridge reads, generic over the writable regions `rs`, the
+  read-only ones `ts` (`RegionsRo`: two of them may share bytes; `ScratchPre`, `SharedApart` of both) and `ro`
   (`RodataSafe`) with the shared regions among them;
   `MleEvalPre.parts` and `MleEvalParPre.parts` give them, `IN_TASK`'s `tls_index` and `@DTPOFF` at their labels
   (`inTaskTlsIndexLabel`, `inTaskDtpoffLabel`).
 - `DispParts.dispAt`: `DispAt` at the entry, the pool's `PoolPre` from `PoolReady` (`DispParts.poolPre`, with two
   threads or more).
 - `DispParts.stack`, `DispParts.area`: the stack and a region of `rs` hold none of the dispatch's shared
-  bytes (`FillTabPre.stack`, `Area`); `DispParts.areaRo`: a table holds none of the bytes the dispatch writes
-  (`AreaRo`).
+  bytes (`FillTabPre.stack`, `Area`); `DispParts.areaRo`: a read-only region holds none of the bytes the dispatch
+  writes (`AreaRo`).
 - `DispParts.dispatchPost`, `DispParts.post`: from the composed `Frame`, the final `DispAt` and `LinesKept`
   (every block live after the call that was not, or was an old scratch line, is a new scratch line),
   `DispatchPost` and `MleEvalParPost`'s memory clause.
@@ -137,11 +137,11 @@ section
 variable [Kraken.Labels]
 
 /-- **What the bridge reads of `mle_eval`'s or `mle_eval_par`'s precondition**: the runtime, the pool ready, the
-regions `rs` apart and the read-only tables `ts` apart from them (`RegionsRo`: two tables may share bytes), both
+writable regions `rs` apart and the read-only ones `ts` apart from them (`RegionsRo`: two of `ts` may share bytes), both
 apart from the scratches (`ScratchPre`) and from what a dispatch reads (`SharedApart`); the regions `ro` none of
 the runtime's or the pool's (`RodataSafe`); the scratches off the stack; `IN_TASK` clear; the `tls_index`; and
-`fill_eq_table`'s vtable slot and its trampoline's constant. `IN_TASK`'s byte, the `tls_index` and the vtable are
-regions of `rs`, the constant a table of `ts`; the last three are also regions of `ro`. The dispatcher's `WORKER_ID`
+`fill_eq_table`'s vtable slot and its trampoline's constant. `IN_TASK`'s byte is a region of `rs`, the `tls_index`,
+the vtable and the constant regions of `ts`; the last three are also regions of `ro`. The dispatcher's `WORKER_ID`
 is `0` (`PoolReady`). -/
 structure DispParts (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (rs ts ro : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
@@ -155,10 +155,10 @@ structure DispParts (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   inTask : WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
   itMem : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ rs
-  tlsMem : (addrOf inTaskTlsIndexLabel, 16) ∈ rs ∧ (addrOf inTaskTlsIndexLabel, 16) ∈ ro
+  tlsMem : (addrOf inTaskTlsIndexLabel, 16) ∈ ts ∧ (addrOf inTaskTlsIndexLabel, 16) ∈ ro
   tlsWord : WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0
   tlsMapped : Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16
-  vtMem : (addrOf vtLabel, vtableCall + 8) ∈ rs ∧ (addrOf vtLabel, vtableCall + 8) ∈ ro
+  vtMem : (addrOf vtLabel, vtableCall + 8) ∈ ts ∧ (addrOf vtLabel, vtableCall + 8) ∈ ro
   vt : VtableSlotAt m.dmem (addrOf vtLabel) vtableCall (Kraken.label! fillTrampoline)
   constMem : (addrOf fillConst, 32) ∈ ts ∧ (addrOf fillConst, 32) ∈ ro
   const : WordAt m.dmem (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0
@@ -196,7 +196,7 @@ theorem work (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64
   · exact mapped_at
       (h.rt.2.2.1.2.2 _ ((h.ready.1.2.2.2.2.2.2.1 hT).2.2.1 i hi ho).1).1 hin
   · exact ((h.ready.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hin)).1
-  · exact (h.shared.2.2.2.2 hT).1 q hq
+  · exact (h.shared.2.2.2.2.2 hT).1 q (hq.imp_right fun hq ↦ Or.inl hq)
 
 /-- The threads' own bytes are in no region of `rs`, no table of `ts` and no scratch. -/
 theorem work_not (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
@@ -223,7 +223,7 @@ theorem ids (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64}
     unfold InRange at hq' ⊢
     bv_omega
   · exact hrec j hj hT ho hq
-  · exact (h.shared.2.2.2.2 hT).2.1 q hq i hi hid
+  · exact (h.shared.2.2.2.2.2 hT).2.1.1 q hq i hi hid
 
 theorem statics_reads {pool wp cell : BitVec 64} {T : Nat} {d : DataMem} {q : BitVec 64} (hq : Statics q) :
     DispatchReads pool wp T cell d q := by
@@ -309,15 +309,7 @@ theorem line_own (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {i : Nat} 
 /-- The vtable's `call` slot is in the vtable. -/
 theorem vtSlot_sub (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {q : BitVec 64} (hq : InRange vtSlot 8 q) :
     InRange (addrOf vtLabel) (vtableCall + 8) q :=
-  inRange_of_sub (h.regions.1.1 _ h.vtMem.1).1.1 (by decide) (Nat.le_refl _) hq
-
-theorem it_ne_tls (sc : Scratches) :
-    (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ≠ (addrOf inTaskTlsIndexLabel, 16) := fun e ↦ by
-  cases congrArg Prod.snd e
-
-theorem it_ne_vt (sc : Scratches) :
-    (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ≠ (addrOf vtLabel, vtableCall + 8) := fun e ↦ by
-  cases congrArg Prod.snd e
+  inRange_of_sub (h.regions.2.1 _ h.vtMem.1).1.1 (by decide) (Nat.le_refl _) hq
 
 theorem it_ne_const (sc : Scratches) :
     (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ≠ (addrOf fillConst, 32) := fun e ↦ by
@@ -339,26 +331,28 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
     exact h1
   set it := sc.tbs 0 + addrOf inTaskDtpoffLabel
   have hitIn : InRange it 1 it := inRange_one_self it
-  -- The bytes of the three shared regions of `rs` and of the constant's table.
+  -- The bytes of `IN_TASK` and of the three read-only regions.
   have hItR : ∀ q, InRange it 1 q → ¬ σ.own q ∧ GotApart q 1 := fun q hq ↦ h.region_own h.itMem hq
   have hTlsR : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → ¬ σ.own q ∧ GotApart q 1 :=
-    fun q hq ↦ h.region_own h.tlsMem.1 hq
+    fun q hq ↦ h.table_own h.tlsMem.1 hq
   have hVtR : ∀ q, InRange vtSlot 8 q → ¬ σ.own q ∧ GotApart q 1 :=
-    fun q hq ↦ h.region_own h.vtMem.1 (h.vtSlot_sub hq)
+    fun q hq ↦ h.table_own h.vtMem.1 (h.vtSlot_sub hq)
   have hCR : ∀ q, InRange (addrOf fillConst) 32 q → ¬ σ.own q ∧ GotApart q 1 :=
     fun q hq ↦ h.table_own h.constMem.1 hq
   -- `IN_TASK` is apart from the other three.
   have hItTls : ∀ q, InRange it 1 q → ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q := fun q hq hq' ↦
-    h.region_apart h.itMem h.tlsMem.1 (it_ne_tls sc) hq hq'
+    h.region_table_apart h.itMem h.tlsMem.1 hq hq'
   have hItVt : ∀ q, InRange it 1 q → ¬ InRange vtSlot 8 q := fun q hq hq' ↦
-    h.region_apart h.itMem h.vtMem.1 (it_ne_vt sc) hq (h.vtSlot_sub hq')
+    h.region_table_apart h.itMem h.vtMem.1 hq (h.vtSlot_sub hq')
   have hItC : ∀ q, InRange it 1 q → ¬ InRange (addrOf fillConst) 32 q := fun q hq hq' ↦
     h.region_table_apart h.itMem h.constMem.1 hq hq'
   have hItCell : ∀ q, InRange it 1 q → ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q :=
     fun q hq i hi hc ↦ h.sc_not_rs (cell_mem sc hi) h.itMem hc hq
-  -- A worker's lines are apart from the shared regions of `rs`, and from every `SCRATCH` cell.
+  -- A worker's lines are apart from the regions of `rs` and `ts`, and from every `SCRATCH` cell.
   have hLR : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
       ∀ r ∈ rs, ¬ InRange r.1 r.2 q := fun i hi q hq r hr hr' ↦ h.sc_not_rs (line_mem sc hi) hr hq hr'
+  have hLT : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
+      ∀ t ∈ ts, ¬ InRange t.1 t.2 q := fun i hi q hq t ht ht' ↦ h.sc_not_ts (line_mem sc hi) ht hq ht'
   have hLCell : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
       ∀ j < T, ¬ InRange (scratchCell (sc.tbs j) sc.off) scratchCellBytes q := fun i hi q hq j hj hc ↦ by
     obtain ⟨-, -, hdj, hno, -⟩ := h.ready.1.2.2.2.1 i hi
@@ -369,8 +363,8 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
   -- A byte a dispatch reads.
   have hRd : ∀ q, DispatchReads pool wp T cell m.dmem q → ¬ σ.own q ∧ GotApart q 1 :=
     fun q hq ↦ ⟨(h.reads hq).2.1, (h.reads hq).2.2.1⟩
-  refine ⟨?pub, ?pool, h.ready.1.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.1.1 _ h.tlsMem.1).1.1⟩, h.vt,
-    h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell, h.ready.2, rfl, rfl, h.ready.1.2.2.2.2.1,
+  refine ⟨?pub, ?pool, h.ready.1.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.2.1 _ h.tlsMem.1).1.1⟩, h.vt,
+    h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell, h.ready.2.1, rfl, rfl, h.ready.1.2.2.2.2.1,
     fun j hj hw ↦ h.work_not hw (.inr (.inr h.constMem.1)) (inRange_add_of_lt hj), ?cellsApart,
     fun q hq i hi ↦ h.ids hq hi⟩
   case pub =>
@@ -435,8 +429,8 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
         hItVt q hq, hItC q hq⟩
     · exact ⟨fun hs ↦ h.reads_not_sc (statics_reads hs) (line_mem sc hi) hl,
         fun hc ↦ h.reads_not_sc (.inr (.inr (.inr (.inl hc)))) (line_mem sc hi) hl,
-        hLR i hi q hl _ h.tlsMem.1, hLCell i hi q hl, fun hv ↦ hLR i hi q hl _ h.vtMem.1 (h.vtSlot_sub hv),
-        fun hc ↦ h.sc_not_ts (line_mem sc hi) h.constMem.1 hl hc⟩
+        hLT i hi q hl _ h.tlsMem.1, hLCell i hi q hl, fun hv ↦ hLT i hi q hl _ h.vtMem.1 (h.vtSlot_sub hv),
+        hLT i hi q hl _ h.constMem.1⟩
   case linesApart =>
     intro i hi q hl hq
     unfold Disp.Fixed PubBytes at hq
@@ -447,15 +441,15 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
     · exact h.reads_not_sc (statics_reads hs) (line_mem sc hi) hl
     · exact hLR i hi q hl _ h.itMem hq
     · exact h.reads_not_sc (.inr (.inr (.inr (.inl hc)))) (line_mem sc hi) hl
-    · exact hLR i hi q hl _ h.tlsMem.1 hq
+    · exact hLT i hi q hl _ h.tlsMem.1 hq
     · exact hLCell i hi q hl j hj hc
-    · exact hLR i hi q hl _ h.vtMem.1 (h.vtSlot_sub hq)
-    · exact h.sc_not_ts (line_mem sc hi) h.constMem.1 hl hq
+    · exact hLT i hi q hl _ h.vtMem.1 (h.vtSlot_sub hq)
+    · exact hLT i hi q hl _ h.constMem.1 hq
     · exact h.work_not hq (.inl (line_mem sc hi)) hl
   case cellsApart =>
     intro i hi q hq
     rw [hX]
-    refine ⟨fun hb ↦ ?_, fun hv ↦ h.sc_not_rs (cell_mem sc hi) h.vtMem.1 hq (h.vtSlot_sub hv),
+    refine ⟨fun hb ↦ ?_, fun hv ↦ h.sc_not_ts (cell_mem sc hi) h.vtMem.1 hq (h.vtSlot_sub hv),
       fun hw ↦ h.work_not hw (.inl (cell_mem sc hi)) hq⟩
     rcases hb with hs | hin | hc
     · exact h.reads_not_sc (statics_reads hs) (cell_mem sc hi) hq
@@ -472,6 +466,8 @@ theorem stack (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (q : BitVec 6
   have hst : StackOk m S := h.rt.1
   have hR : ∀ {r}, r ∈ rs → ¬ InRange r.1 r.2 q := fun hr hq ↦
     Fragment.not_scratchRet_of_offStack hst (h.regions.1.1 _ hr).1 hq hs
+  have hRo : ∀ {t}, t ∈ ts → ¬ InRange t.1 t.2 q := fun ht hq ↦
+    Fragment.not_scratchRet_of_offStack hst (h.regions.2.1 _ ht).1 hq hs
   have hSc : ∀ {r}, r ∈ sc.regions T → ¬ InRange r.1 r.2 q := fun hr hq ↦
     h.offStack q ⟨_, hr, hq⟩ hs
   have hRd : ¬ DispatchReads pool wp T cell m.dmem q := fun hq ↦ (h.reads hq).1 hs
@@ -485,16 +481,15 @@ theorem stack (h : DispParts rt S σ T pool wp cell sc rs ts ro m) (q : BitVec 6
   · exact hRd (statics_reads hst')
   · exact hR h.itMem hq
   · exact hRd (.inr (.inr (.inr (.inl hc))))
-  · exact hR h.tlsMem.1 hq
+  · exact hRo h.tlsMem.1 hq
   · exact hSc (cell_mem sc hi) hc
-  · exact hR h.vtMem.1 (h.vtSlot_sub hq)
-  · exact Fragment.not_scratchRet_of_offStack hst (h.regions.2.1 _ h.constMem.1).1 hq hs
+  · exact hRo h.vtMem.1 (h.vtSlot_sub hq)
+  · exact hRo h.constMem.1 hq
   · exact (h.work hq).2.1 hs
 
-/-- **A region of `rs` other than the three shared ones is an `Area`**, from its first `n` mapped bytes. -/
+/-- **A region of `rs` other than `IN_TASK`'s byte is an `Area`**, from its first `n` mapped bytes. -/
 theorem area (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {r : BitVec 64 × Nat} (hr : r ∈ rs)
-    (hit : r ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) (htl : r ≠ (addrOf inTaskTlsIndexLabel, 16))
-    (hvt : r ≠ (addrOf vtLabel, vtableCall + 8)) {n : Nat} (hn : n ≤ r.2)
+    (hit : r ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) {n : Nat} (hn : n ≤ r.2)
     (hm : Mapped m.dmem r.1 n) : Area S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m r.1 n := by
   have hX := mleDisp_it T pool wp cell sc σ.thr
   obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := h.regions.1.1 r hr
@@ -515,14 +510,14 @@ theorem area (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {r : BitVec 64
     · exact h.reads_not_rs (statics_reads hs) hr hq'
     · exact h.region_apart hr h.itMem hit hq' hq
     · exact h.reads_not_rs (.inr (.inr (.inr (.inl hcl)))) hr hq'
-    · exact h.region_apart hr h.tlsMem.1 htl hq' hq
+    · exact h.region_table_apart hr h.tlsMem.1 hq' hq
     · exact h.sc_not_rs (cell_mem sc hj) hr hcl hq'
-    · exact h.region_apart hr h.vtMem.1 hvt hq' (h.vtSlot_sub hq)
+    · exact h.region_table_apart hr h.vtMem.1 hq' (h.vtSlot_sub hq)
     · exact h.region_table_apart hr h.constMem.1 hq' hq
     · exact h.work_not hq (.inr (.inl hr)) hq'
 
-/-- **A table of `ts` is an `AreaRo`**, from its first `n` mapped bytes: it holds no byte the dispatch writes
-(`Disp.W`), though it may share bytes with another table, the trampoline's constant among them. -/
+/-- **A region of `ts` is an `AreaRo`**, from its first `n` mapped bytes: it holds no byte the dispatch writes
+(`Disp.W`), though it may share bytes with another, the trampoline's constant among them. -/
 theorem areaRo (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {t : BitVec 64 × Nat}
     (ht : t ∈ ts) {n : Nat} (hn : n ≤ t.2) (hm : Mapped m.dmem t.1 n) :
     AreaRo S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m t.1 n := by
@@ -598,13 +593,19 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
         · exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
         · exact threadBlock_ne_line _ _ he.symm
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown (hD.pool hT).closed, hD.pub.cellW, hD.tls,
+      ⟨⟨hD.pub.topo, fun hT ↦ (h.poolPre hT).of_pool (hD.pool hT).pool (harr hT) hpown (hD.pool hT).closed,
+        hD.pub.cellW, hD.tls,
         h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl,
         fun i hi ↦ by
           rw [hkeep _ (.inr (.inl (inRange_add_of_lt hi)))]
           exact h.ready.1.2.2.2.2.2.2.2.1 i hi,
-        h.ready.1.2.2.2.2.2.2.2.2.of_agree fun i hi ↦ hkeep _ (.inr (.inr (inRange_add_of_lt hi)))⟩, h.ready.2⟩,
-      fun q hq ↦ (poolMem_congr (harr hq.1) q).mp hq,
+        h.ready.1.2.2.2.2.2.2.2.2.of_agree fun i hi ↦ hkeep _ (.inr (.inr (inRange_add_of_lt hi)))⟩, h.ready.2.1,
+        fun hT q hq ↦ h.ready.2.2.1 hT q (ProverAsm.Runtime.lateMem_threads hthr hq),
+        fun hT ↦ ⟨fun hq ↦ (h.ready.2.2.2 hT).1 (ProverAsm.Runtime.lateMem_threads hthr hq),
+          fun i h0 hi ↦ by rw [hthr.1]; exact (h.ready.2.2.2 hT).2.1 i h0 hi,
+          fun q hr ↦ ((h.ready.2.2.2 hT).2.2 q hr).imp (fun hn hq ↦ hn ((poolMem_congr (harr hT) q).mp hq))
+            fun hn hq ↦ hn (ProverAsm.Runtime.lateMem_threads hthr hq)⟩⟩,
+      fun q hq ↦ .inl ((poolMem_congr (harr hq.1) q).mp hq),
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_, hthr⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
@@ -622,7 +623,7 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
       · unfold Disp.W at hc
         rw [hX] at hc
         rcases hc with ⟨-, hpm⟩ | hc | ⟨i, hi, hl⟩
-        · exact .inl ⟨.inr (.inr (.inr (.inl hpm))), hnl p⟩
+        · exact .inl ⟨.inr (.inr (.inr (.inl (.inl hpm)))), hnl p⟩
         · exact .inr (hit p hc)
         · exact .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩)))), hnl p⟩
     · obtain ⟨i, hi, hl⟩ := hG p hc
@@ -682,74 +683,49 @@ theorem vtMem_mleEval :
     (addrOf vtLabel, vtableCall + 8) ∈ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) := by
   simp [vtableRegions, dispatchVtables, fillEqVtables, vtLabel, fillEqVtableLabel]
 
-omit [Kraken.Labels] in
-/-- The regions `A`, `B`, `C` in another order: the contracts list the tables before the vtables, `DispParts`
-after them. -/
-theorem inRegions_swap {A B C : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions (A ++ C ++ B) p) :
-    InRegions (A ++ (B ++ C)) p := by
-  obtain ⟨r, hr, hin⟩ := h
-  refine ⟨r, ?_, hin⟩
-  simp only [List.mem_append] at hr ⊢
-  tauto
-
-/-- `ScratchPre` and `SharedApart` of the contracts' order give `DispParts`'s. -/
-theorem scratchShared_swap {σ : RtState} {S T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-    {A B C : List (BitVec 64 × Nat)} {m : MachineData} (hsp : ScratchPre T sc (A ++ (B ++ C)))
-    (hsa : SharedApart σ S pool wp T cell sc (A ++ (B ++ C)) m) :
-    ScratchPre T sc (A ++ C ++ B) ∧ SharedApart σ S pool wp T cell sc (A ++ C ++ B) m := by
-  refine ⟨fun p hp hin ↦ hsp p hp (inRegions_swap hin), hsa.1, hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_,
-    hsa.2.2.2.2⟩
-  obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2.1 q hq
-  refine ⟨h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, ?_, hin⟩⟩
-  simp only [List.mem_append] at hr ⊢
-  tauto
-
-/-- **`mle_eval`'s precondition gives the bridge's pieces**, `rs` its regions with the vtable, `ts` its tables,
-`ro` its read-only ones. -/
+/-- **`mle_eval`'s precondition gives the bridge's pieces**, `rs` its writable regions, `ts` its read-only ones,
+`ro` those and the panic count. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalPre.parts {rt : Runtime} {S : Nat} {σ : RtState}
     {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
     (h : MleEvalPre rt S σ T pool wp cell sc table point m) :
     DispParts rt S σ T pool wp cell sc
-      (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables))
-      (tableRegions oodTables)
+      (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel])
       (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables) ++
         tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) m := by
   obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw, hin⟩ := h
-  obtain ⟨hsp', hsa'⟩ := scratchShared_swap hsp hsa
-  exact { rt := hrt, ready := hpr, regions := hrg, scratchPre := hsp', shared := hsa', rodata := hro,
+  exact { rt := hrt, ready := hpr, regions := hrg, scratchPre := hsp, shared := hsa, rodata := hro,
           offStack := hss, panicNw := hpf.1.1, inTask := hin, itMem := by simp,
           tlsMem := ⟨by simp [tlsIndexRegions], by simp [tlsIndexRegions]⟩, tlsWord := htw, tlsMapped := htm,
-          vtMem := ⟨List.mem_append_right _ vtMem_fillEq,
+          vtMem := ⟨List.mem_append_left _ (List.mem_append_right _ vtMem_fillEq),
             by simp only [List.mem_append]; exact .inl (.inl (.inr vtMem_fillEq))⟩,
           vt := hvt (vtLabel, fillTrampoline) (by simp [fillEqVtables, vtLabel, fillTrampoline, fillEqVtableLabel]),
-          constMem := ⟨constMem_tables,
+          constMem := ⟨List.mem_append_left _ (List.mem_append_left _ constMem_tables),
             by simp only [List.mem_append]; exact .inl (.inl (.inl constMem_tables))⟩,
           const := fillConst_of_tables htab }
 
-/-- **`mle_eval_par`'s precondition gives the bridge's pieces**, `rs` its regions with the vtables, `ts` its
-tables, `ro` its read-only ones. -/
+/-- **`mle_eval_par`'s precondition gives the bridge's pieces**, `rs` its writable regions, `ts` its read-only ones,
+`ro` those and the panic count. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.parts {rt : Runtime} {S : Nat}
     {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E}
     {m : MachineData}
     (h : MleEvalParPre rt S σ T pool wp cell sc table point m) :
     DispParts rt S σ T pool wp cell sc
-      (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))
-      (tableRegions oodTables)
+      (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) m := by
   obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, htab, hvt, hro, hrg, hsp, hpf, hsa, hss, htm, htw, hin, -⟩ := h
-  obtain ⟨hsp', hsa'⟩ := scratchShared_swap hsp hsa
-  exact { rt := hrt, ready := hpr, regions := hrg, scratchPre := hsp', shared := hsa', rodata := hro,
+  exact { rt := hrt, ready := hpr, regions := hrg, scratchPre := hsp, shared := hsa, rodata := hro,
           offStack := hss, panicNw := hpf.1.1, inTask := hin, itMem := by simp,
           tlsMem := ⟨by simp [tlsIndexRegions], by simp [tlsIndexRegions]⟩, tlsWord := htw, tlsMapped := htm,
-          vtMem := ⟨List.mem_append_right _ vtMem_mleEval,
+          vtMem := ⟨List.mem_append_left _ (List.mem_append_right _ vtMem_mleEval),
             by simp only [List.mem_append]; exact .inl (.inl (.inr vtMem_mleEval))⟩,
           vt := hvt (vtLabel, fillTrampoline)
             (by simp [mleEvalVtables, fillEqVtables, vtLabel, fillTrampoline, fillEqVtableLabel]),
-          constMem := ⟨constMem_tables,
+          constMem := ⟨List.mem_append_left _ (List.mem_append_left _ constMem_tables),
             by simp only [List.mem_append]; exact .inl (.inl (.inl constMem_tables))⟩,
           const := fillConst_of_tables htab }
 

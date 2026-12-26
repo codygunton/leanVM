@@ -295,7 +295,8 @@ and the footprints `fp`:
 - `fin`: when all tasks are taken and all workers are idle, `Post` holds of the ghost state and of each view of the
   memory with the workers' numbers as at the entry.
 
-No move takes a byte from another running claim's footprint. -/
+No move takes a byte from another running claim's footprint.
+A call of the C library that ends a segment starts from the ghost state's own runtime state `C.gh.rt` (`Runtime.at`): no proof chooses another view of the library's memory for it. -/
 structure Safe [Host] (D : Disp) (Post : Ghost → DataMem → Prop) {X : Type} (Inv : X → Conf → Prop)
     (fp : X → Conf → Nat → Foot) : Prop where
   init : ∀ C, C.mem = D.mem → C.gh = ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ → C.next = D.first →
@@ -310,7 +311,7 @@ structure Safe [Host] (D : Disp) (Post : Ghost → DataMem → Prop) {X : Type} 
         ∀ q, (fp x C v).wr q → (fp x' C' v).wr q
   move : ∀ x C w r k, Inv x C → C.thr w = some r → r.left = k + 1 →
     Eventually (RunStepIn Host.exe D.rt (fp x C w).rd (fp x C w).wr)
-      (fun st ↦ D.stop st ∨ SegEnd Host.exe D.rt (D.tbs w) r.once (fp x C w).rd (fp x C w).wr (C.othRd (fp x C) w)
+      (fun st ↦ D.stop st ∨ SegEnd Host.exe (D.rt.at C.gh.rt) (D.tbs w) r.once (fp x C w).rd (fp x C w).wr (C.othRd (fp x C) w)
         (C.othWr (fp x C) w) (C.held w) (C.Shared D) st fun fr on st' ↦ ∃ γ,
           GhostStep w C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ.gone q) ∧
           ∀ C', C.Moved D w (some { r with left := k, st := st', once := on }) st'.data.dmem γ C.next C' →

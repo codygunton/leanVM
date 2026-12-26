@@ -146,6 +146,7 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
     fun a ↦ hso a fun ⟨q, hq, _⟩ ↦ by cases hq
   have H' := H.write P hb hk (X := fun _ ↦ False) (fun a _ ↦ hsame a) (fun _ h ↦ h.elim)
+    (fun _ h _ ↦ h.elim) (fun _ h _ ↦ h.elim)
   have hTa' : RowTableAt st'.data.dmem r.tA r.xT :=
     rowTableAt_agree (t := r.t) hTa fun p _ ↦ hsame p
   obtain ⟨RA, -⟩ := hb.rows P
@@ -199,7 +200,10 @@ theorem mret_grow (P : r.Loc) (hTr : r.T = T) (W : DW T)
     rwa [Env.base_eq h0, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hin
   have e : r.ob ++ [(g 48, r.cb)] = r.xT.outer.block 24 ++ (r.cBk ++ [(g 48, r.cb)]) :=
     List.append_assoc _ _ _
-  have H1 := H.write P hb hk1 (X := InLim E [(0, 0, 8)]) hso1 fun a ha ↦ .inl (ret_pw P (hret a ha))
+  have H1 := H.write P hb hk1 (X := InLim E [(0, 0, 8)]) hso1
+    (fun a ha ↦ .inl (ret_pw P (hret a ha)))
+    (fun a ha ⟨y, hy, hin⟩ ↦ (not_ret P hb H (.inr ⟨y, H.chunks y hy, hin⟩) (hret a ha)).elim)
+    (fun a ha _ ↦ .inl (hret a ha))
   rw [e] at H1
   have hr1 : rspOf st1.data = r.c.R - 8#64 := by
     rw [leaf_rsp hrs hg hm hrsp1]; exact BitVec.add_zero _

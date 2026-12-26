@@ -328,7 +328,7 @@ theorem post_of (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) {p : B
     (hks : KsAt m'.dmem p (powersFrom x s n)) (hh : HoleKept m0 m') : FromIterPost rt S σ0 x s n m0 m' := by
   have hB := hpre.base
   have hmem : (p, 8 * cap) ∈ σ.live := by rw [hlive]; exact List.mem_cons_self
-  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩,
+  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.last⟩,
     fun a h => hrt.2.2 a h, hlive, hle, hc, hp, hl,
     ⟨ProverAsm.Bus.X64.Coarsen.handed_of_newBlk hB hnb, hmem, fun h0 => ?_⟩, hks, hh⟩
   · rcases h with h | h | h | h | h

@@ -41,12 +41,60 @@ structure FillHead (O : Offs) (K : DispSite) (c : Call) (y : FillEnv) (d0 : Mach
 def fillBf (c : Call) (p : BitVec 64) : Prop :=
   InRegions (fillColRegions c.kind c.a) p ∨ (¬ TablesBuilt c.m0.dmem ∧ InRange gtA 56 p)
 
+/-- **A frame byte** from offset `16`, off the slots, is none the dispatch writes. -/
+theorem HeadOff.frame_off {K : DispSite} {x : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d0 : MachineData}
+    (hI : HeadOff K x σc lines d0) {o : Nat} (h16 : 16 ≤ o) (ho : o < K.fsz) (hs : OffSlots K x o) :
+    ¬ DispW K x d0 (x.base + BitVec.ofNat 64 o) := by
+  have hf := hI.fr
+  have := hf.top
+  have hqn : (x.base + BitVec.ofNat 64 o).toNat = x.base.toNat + o := hf.base_add (by omega)
+  have hst := hf.frame_stack ho
+  rintro (hx | hx | ⟨s, hs', hin⟩ | hx | hx)
+  · exact hI.stackX _ hst (.inl (.inr (.inl (hx ▸ ProverX64V3Clmul.DispKit.inRange_self _))))
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hqn] at hx
+    omega
+  · exact hs s hs' hin
+  · exact hI.stackX _ hst (.inl (.inl hx))
+  · have := (hf.out_stack hx).2
+    omega
+
+end
+
+section
+variable [Host]
+
+/-- **At the kit's head**, `n` tasks: `AtHeadK`'s registers and tests, the context's facts apart, as the pool may be set
+up (`headK`) or not (`headU`). -/
+structure AtHeadR (K : DispSite) (k : Nat) (x : DispCtx) (n : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + K.head)
+  rsp : rspOf st.data = x.base + 16#64
+  it : K.itS.eval (K.headEnv x st.data) = x.X.it
+  cnt : K.nS.eval (K.headEnv x st.data) = BitVec.ofNat 64 n
+  nLt : n < 2 ^ 64
+  df : st.data.df = false
+  regs : ∀ r ∈ K.headRegs, reg st.data r.1 = r.2.eval x st.data
+  itW : (K.itO, 8, DVal.it) ∈ K.hslots ∨ (K.itO, 8, DVal.it) ∈ K.slots ∨
+    WordAt st.data.dmem (x.base + BitVec.ofNat 64 K.itO) 8 x.X.it.toNat ∨ K.itRegs ≠ []
+  zt : ∀ env : Env, (∀ r ∈ K.zR, env.regs r.1 = r.2.eval (K.headEnv x st.data)) → K.cI.eval env = decide (n = 0)
+  nt : ∀ b, K.nt = some b → b.eval (K.headEnv x st.data) = decide (n < 2)
+
+/-- **`AtHeadK`** with the context's facts on a pool set up. -/
+theorem AtHeadR.headK {K : DispSite} {k : Nat} {x : DispCtx} {n : Nat} {st : MachineState} (h : AtHeadR K k x n st)
+    {σc : RtState} {lines : Nat → BitVec 64 × Nat} (hI : HeadInv K x σc lines st.data) :
+    AtHeadK K k x σc lines n st :=
+  ⟨h.pc, h.rsp, h.it, h.cnt, h.nLt, hI, h.df, h.regs, h.itW, .inr h.zt, h.nt⟩
+
+/-- `HeadInv` holds `HeadOff`. -/
+theorem HeadOff.of_inv {K : DispSite} {x : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (h : HeadInv K x σc lines d) : HeadOff K x σc lines d :=
+  ⟨h.fr, h.stkMapped, h.stackX, h.stkOwn, h.stkGot, h.rt, h.tls, h.own, h.mapped, h.linesApart, fun _ ↦ h.got⟩
+
 end
 
 section
 variable [Host] {O : Offs} {c : Call} (he : Entry c) (hO : FrameNums O c) {K : DispSite}
   (hK : K.fsz = O.fsz + 16) {w0 : Nat} {σc : RtState} {d0 : MachineData} (hd : HeadMem c σc d0.dmem)
-  (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {y : FillEnv} (hH : FillHead O K c y d0)
+  (hI : HeadOff K (kctx O c w0) σc c.sc.lines d0) {y : FillEnv} (hH : FillHead O K c y d0)
 include he hO hK hd hI hH
 
 /-- **The premises `drain` and the trampoline share**, at a call from region `0`'s `8` after the publication, `S`
@@ -85,7 +133,7 @@ theorem callPre_core {sl : List (Nat × Nat × DVal)} {m : MachineData}
       obtain ⟨hs, hws, ho, hm, -, -⟩ := ro_facts he (p := p) (.inl hrd)
       exact (hd.2.1 p (fun h ↦ hs (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))) (not_filled_of_ws hws) ho hm).symm
     · obtain ⟨o, h16, ho, hs, rfl⟩ := envF p hp hn
-      exact hk.frame _ (notDispW_frame hI h16 ho hs) (inRange_add _ ho)
+      exact hk.frame _ (hI.frame_off h16 ho hs) (inRange_add _ ho)
   have hinv : FillInv c.kind y c.a (RtMem σc c.T c.sc.lines m.dmem) m.dmem m.dmem :=
     fillInv_of he _ hkm (fun p h ↦ ro_keep he hO hK hd hk h) (fillEnvAt_agree hH.env he.winLen envEq) hH.ctx
       (fun p hp hn ↦ hstk (envStk p hp hn)) (fun p hp hn ↦ hk.kept _ (hI.stkMapped _ (envStk p hp hn))) hH.envNw
@@ -184,9 +232,9 @@ theorem drainPre_of {k n Sd : Nat} {st : MachineState} (hst : AtDrain K k (kctx 
     · exact (ro_facts he (.inr (.inr (.inr h)))).2.2.2.2.1 hpm
     · rcases h with h | h | ⟨i, hi, hl⟩
       · rcases hd.2.2.2.2 p h with h | h
-        · exact (he.ready.1.2.1 hpm.1).own p hpm h
-        · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inl hpm))) h
-      · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inl hpm))) (isNone_of_kept hkm h)
+        · exact (he.pool.facts.2.1 hpm.1).own p hpm h
+        · exact not_isNone_of_isSome (he.pool.reads_mapped (.inl (.inl hpm))) h
+      · exact not_isNone_of_isSome (he.pool.reads_mapped (.inl (.inl hpm))) (isNone_of_kept hkm h)
       · exact (he.shared.2.2.2 _ (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _ (line_mem hi), hl⟩
   refine ⟨hinv, hheap, hrt, htls, hoff, hnj, hT56, fun i hi hw ↦ ?_, he.gTables.2.2.2.1, fun p hp hc ↦ ?_, hBf⟩
   · obtain ⟨r, hr, hin⟩ := colWs _ hw

@@ -169,7 +169,7 @@ theorem rtAt_frame (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
 theorem blk_safe {σ : RtState} {d : MachineData} {p : BitVec 64} {N : Nat} (hrt : RtAt rt σ0 m0 σ d)
     (hl : (p, N) ∈ σ.live) (hnb : NewBlk σ0 m0 σ d p N) {j : Nat} (hj : j < N) :
     Safe σ (p + BitVec.ofNat 64 j) := by
-  refine ⟨(hnb.2.2 j hj).2, fun l hl' t ht he => hrt.2.1.2.2.1 _ hl l hl' t ht ?_⟩
+  refine ⟨(hnb.2.2 j hj).2, fun l hl' t ht he => hrt.got.2.1 _ hl l hl' t ht ?_⟩
   rw [← he, inRange_nat hnb.2.1, toNat_off hnb.2.1 hj]
   omega
 

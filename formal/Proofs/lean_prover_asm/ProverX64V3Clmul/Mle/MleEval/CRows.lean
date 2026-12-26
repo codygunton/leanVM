@@ -340,11 +340,12 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     arr := by rw [hd34]; exact C2.arr
     hole := fun q hq hn ↦ by rw [hd34]; exact C2.hole q hq hn }
   -- The reduction's table.
-  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
+  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
   -- `.LCPI751_0` is a table: one object with `.LCPI756_0`, `.LCPI758_1` and `.LCPI761_0` in the linked prover.
-  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables :=
-    List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
+  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
   have hcT := tableWord htabs (l := ".LCPI751_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hcT
   have hcA : FoldLadder.Area S σ m0 (addrOf reduceConst) 16 := areaOfRo hrg hcR hcT.1.1
@@ -489,9 +490,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hTA : FillTab.Area S σ X sc.lines m0 (reg m0 .rsi) (8 * table.length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions]) FillTab.vtMem_fillEq
-      (r := (reg m0 .rsi, 8 * table.length)) (by simp [mleRegions]) (by show 0 < 8 * table.length; omega)
-      le_rfl fun i hi ↦ by
+    PackedEq.area_of_arg hP (r := (reg m0 .rsi, 8 * table.length)) (by simp [mleRegions])
+      (by show 0 < 8 * table.length; omega) le_rfl fun i hi ↦ by
         rw [htab.2 i (by rw [ProverAsm.Contract.Commit.MleEvalPar.length_flatMap_K]; exact hi)]; rfl
   have hEA : FillTab.AreaRo S σ X sc.lines m0 (addrOf reduceConst) 16 := hP.areaRo hcR le_rfl hcT.1.1
   have notRdi : ∀ {r : BitVec 64 × Nat}, r ∈ rs → r.2 ≠ 24 → ∀ {q : BitVec 64}, InRange r.1 r.2 q →

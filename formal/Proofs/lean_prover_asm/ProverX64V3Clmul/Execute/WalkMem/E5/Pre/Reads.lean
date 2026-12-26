@@ -421,10 +421,11 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       exact htop
     refine (fault_exitG hpl hS hbaby (oo := 464) (of := 752) (by decide) (by decide)
       (by decide) (.inl (by decide)) rKe hk1 hon2 hpc2 (prog_load (op := 40) hprog) (fun _ ↦ rfl)
-      (by decide) (by decide) (fun _ _ h ↦ absurd h List.not_mem_nil) hwE hlvE).mono ?_
+      (by decide) (by decide) (fun _ _ h ↦ absurd h List.not_mem_nil) hwE hlvE
+      fun _ hm ↦ hon2.pcIs_dx hm rKe_dx).mono ?_
     rintro st3 (⟨hpc3, hkl3, s3, eb, hon3, hstep3, herrAt, hfresh, -, -⟩ | hstop3)
     · exact herr st3 (.inl ⟨fun p hp ↦ (hkl3 p (.inl hp)).trans ((hkl2 p (.inl hp)).trans (ks1 p hp)),
-        .inr (.inr ⟨hpc3, s3, eb, _, hon3,
+        .inr (.inr ⟨hpc3, s3, eb, .keccakInput, hon3,
           Step.trans h0 hon' hst1' (Step.trans hon' hon2 hst2 hstep3), herrAt, hfresh, hrun⟩)⟩)
     · exact herr st3 (.inr hstop3)
   · -- The top limb zero: the low limbs and the count to the frame, on.

@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.States
 public import ProverAsm.Runtime.LibcWitness.HostImage
-public import ProverAsm.Runtime.LibcWitness.HostAddr
 public import ProverAsm.Runtime.LibcWitness.EnvVar
 public import ProverAsm.Runtime.LibcWitness.OnceCall
 public import ProverAsm.Runtime.StdStatics
@@ -21,7 +20,8 @@ worthless. So here is one host (`host`), one runtime (`wrt B`) and one entry sta
   `env::var` hold, with the dispatcher's block of thread-local storage at the same `tb` as in the setups' contracts.
 
 `topology_applies` and `pool_applies` take the contract as a hypothesis, so they check its precondition word by word.
-Not shown here: that the two contracts hold on this host. The code that they are about is not in it.
+That the two contracts hold on this host, for its own small setups, is in `Setup.lean` and `SetupRun.lean`. The pinned setups' code is not
+in it.
 -/
 
 @[expose] public section
@@ -31,10 +31,11 @@ namespace ProverAsm.Runtime.LibcWitness.SetupJoint
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
 /-- The words of the statics, each of 8 bytes at its address: `TOPOLOGY`, complete with two workers or not initialized;
-`POOL`'s `Once` word `3`; `COUNTER` `1`; `DLSYM` `1`; `DEVICE` `3`; `getrandom`'s two flags; the bump word; the state
-byte of the dispatcher's `SPAWN_HOOKS`. -/
+`POOL`'s `Once` word `3`; `COUNTER` `1`; `DLSYM` `1`; `DEVICE` `3`; `getrandom`'s two flags; the bump word, `0x10000070`, and
+the size of the one block below it, 80 bytes that nobody holds; the state byte of the dispatcher's `SPAWN_HOOKS`. -/
 def words (b : Bool) : List (Nat × Nat) := [(0x8000, if b then 2 else 0), (0x8010, if b then 0 else 3), (0x8808, 3),
-  (0x9200, 1), (0x9308, 1), (0x9330, 3), (0x9338, 0x0101), (0x10000000, heapStart), (0x300000D0, 1)]
+  (0x9200, 1), (0x9308, 1), (0x9330, 3), (0x9338, 0x0101), (0x10000000, 0x10000070), (0x10000018, 80),
+  (0x300000D0, 1)]
 
 /-- The byte at `i`: the image, the GOT slots of `runtimeSyms` and of `threadSyms`, `words`, else `0`. -/
 def byt (b : Bool) (i : Nat) : UInt8 :=
@@ -53,6 +54,9 @@ def mem (b : Bool) : DataMem := writeBytes ∅ 0#64 (byt b) 0x40001000
 def mJ (b : Bool) : MachineData where
   regs := { rsp := 0x40000008 }
   dmem := mem b
+
+/-- RSP does not depend on the memory. -/
+theorem rsp_mJ (b : Bool) : rspOf (mJ b) = 0x40000008#64 := rfl
 
 theorem mem_get (b : Bool) (p : BitVec 64) :
     (mem b).get? p = if p.toNat < 0x40001000 then some (byt b p.toNat) else none := by
@@ -89,6 +93,16 @@ theorem word (b : Bool) {A n v : Nat} (h : okWord A n v = true) : WordAt (mem b)
   · rw [(h3 i hi).1]
   · rw [(h3 i hi).2]
 
+/-- `okWord` at one of the two states, for the words of `TOPOLOGY`. -/
+def okWordB (b : Bool) (A n v : Nat) : Bool :=
+  decide (v < 256 ^ n) && decide (A + n ≤ 0x40001000) && (List.range n).all fun i ↦ byt b (A + i) == UInt8.ofNat (v / 256 ^ i)
+
+theorem wordB (b : Bool) {A n v : Nat} (h : okWordB b A n v = true) : WordAt (mem b) (BitVec.ofNat 64 A) n v := by
+  simp only [okWordB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, beq_iff_eq] at h
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  refine wordAt_of_digits h1 fun i hi ↦ ?_
+  rw [mem_get, at_nat (by omega), ite_eq_left (by omega), h3 i hi]
+
 theorem bytes (b : Bool) {A : Nat} {bs : List UInt8} (h : okBytes A bs = true) :
     BytesAt (mem b) (BitVec.ofNat 64 A) bs := by
   simp only [okBytes, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, beq_iff_eq] at h
@@ -101,7 +115,7 @@ theorem bytes (b : Bool) {A : Nat} {bs : List UInt8} (h : okBytes A bs = true) :
   · rw [(h3 i hi).2, e]
 
 /-- `l` is one of the image's labels. -/
-abbrev isImg (l : Label) : Bool := imgMap.contains (l, imgAt l) && decide (imgAt l < 0x21000)
+def isImg (l : Label) : Bool := imgMap.contains (l, imgAt l) && decide (imgAt l < 0x21000)
 
 theorem img {l : Label} (h : isImg l = true) :
     (Kraken.label! l).toBitVec = BitVec.ofNat 64 (imgAt l) ∧ (Kraken.label! l).toBitVec.toNat = imgAt l := by
@@ -213,23 +227,30 @@ theorem slot (b : Bool) {l : Label} (h : okSlot l = true) : Reg b (gotAddr l) 8 
 
 /-! ## The runtime -/
 
-theorem scrRet {b : Bool} {q : BitVec 64} (h : scratchRet (mJ b) 64 q) : 0x3FFFFFC8 ≤ q.toNat ∧ q.toNat < 0x40000010 :=
-  in_nat (A := 0x3FFFFFC8) (n := 72) h (by decide)
+theorem scrRet {b : Bool} {q : BitVec 64} (h : scratchRet (mJ b) 64 q) : 0x3FFFFFC8 ≤ q.toNat ∧ q.toNat < 0x40000010 := by
+  unfold scratchRet at h
+  rw [rsp_mJ] at h
+  exact in_nat (A := 0x3FFFFFC8) (n := 72) h (by decide)
 
-theorem heapInv (b : Bool) : HeapInv σ0 (mem b) heapStart := by
-  refine ⟨word b (A := 0x10000000) (by decide +kernel), Nat.le_refl _, by decide, by decide,
+/-- **The runtime's state**: its 16 bytes, the heap from `0x10000070` and the header of the block below it; nothing is live. -/
+def σJ : RtState := ⟨fun p ↦ InRange bumpW 16 p ∨ (0x10000070 ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr [heapStart + 8] p, [], wtls 0, wthr 0,
+  fun _ ↦ 0⟩
+
+theorem heapInv (b : Bool) : HeapInv σJ (mem b) 0x10000070 := by
+  refine ⟨word b (A := 0x10000000) (by decide +kernel), by decide, by decide, by decide,
     fun i hi => .inl (inRange_ofNat hi (by decide)), fun p h1 h2 => ?_, (fun _ h => nomatch h),
-    owns_zero (word b (A := 0x10000008) (by decide +kernel)) .nil fun _ => Iff.rfl,
+    owns_zero (word b (A := 0x10000008) (by decide +kernel))
+      (.cons (n := 80) (word b (A := 0x10000018) (by decide +kernel)) (by decide) .nil) fun _ => Iff.rfl,
     0, word b (A := 0x10000008) (by decide +kernel), rfl, rfl, fun h => absurd rfl h⟩
   have h2' : p.toNat < 0x20000000 := h2
   exact ⟨.inr (.inl ⟨h1, h2⟩), mem_some b (by omega)⟩
 
-theorem not_own {q : BitVec 64} (h : q.toNat < 0x10000000 ∨ 0x20000000 ≤ q.toNat) : ¬ σ0.own q := fun ho ↦ by
+theorem not_own {q : BitVec 64} (h : q.toNat < 0x10000000 ∨ 0x20000000 ≤ q.toNat) : ¬ σJ.own q := fun ho ↦ by
   have := (heapInv false).own_heap ho
   omega
 
-theorem rtPre (b : Bool) : RtPre (wrt 64) 64 σ0 (mJ b) := by
-  refine ⟨⟨by decide, by decide, mapped b (A := 0x3FFFFFC8) (n := 72) (by decide)⟩, ⟨_, heapInv b⟩,
+theorem rtPre (b : Bool) : RtPre (wrt 64) 64 σJ (mJ b) := by
+  refine ⟨⟨by rw [rsp_mJ]; decide, by rw [rsp_mJ]; decide, by rw [rsp_mJ]; exact mapped b (A := 0x3FFFFFC8) (n := 72) (by decide)⟩, ⟨_, heapInv b⟩,
     ⟨(fun _ h => nomatch h), .nil, (fun _ h => nomatch h)⟩, fun p hp => not_own (.inr (by have := scrRet hp; omega)),
     ⟨fun l hl => ⟨wordAt_of_digits (BitVec.isLt _) fun i hi => ?_, ?_, fun i hi => not_own (.inl ?_)⟩,
       (fun _ h => nomatch h), gotPairwise_of (base := 0xA000) fun l hl => by
@@ -275,7 +296,7 @@ theorem std_in {r : BitVec 64 × Nat} (h : okStd r = true) {q : BitVec 64} (hq :
   unfold InStd
   omega
 
-theorem topoStatics_eq : topoStatics (σ0.tls 0) = [(0x9310#64, 12), (0x9320#64, 1), (0x300000D8#64, 24),
+theorem topoStatics_eq : topoStatics (σJ.tls 0) = [(0x9310#64, 12), (0x9320#64, 1), (0x300000D8#64, 24),
     (0x9328#64, 8), (0x9330#64, 8), (0x9338#64, 1), (0x9339#64, 1)] := by
   have h1 : addrOf envLockLabel = 0x9310#64 := host_envLock
   have h2 : addrOf statxStateLabel = 0x9320#64 := host_sec 16 (by decide +kernel)
@@ -284,25 +305,25 @@ theorem topoStatics_eq : topoStatics (σ0.tls 0) = [(0x9310#64, 12), (0x9320#64,
   have h5 : addrOf hrkDevice = 0x9330#64 := host_device
   have h6 : addrOf hrkAvail = 0x9338#64 := host_sec 19 (by decide +kernel)
   have h7 : addrOf hrkInsecure = 0x9339#64 := host_sec 20 (by decide +kernel)
-  have h8 : σ0.tls 0 + 0xD8#64 = 0x300000D8#64 := by decide
-  show [(addrOf envLockLabel, 12), (addrOf statxStateLabel, 1), (σ0.tls 0 + addrOf keysDtpoffLabel, 24),
+  have h8 : σJ.tls 0 + 0xD8#64 = 0x300000D8#64 := by decide
+  show [(addrOf envLockLabel, 12), (addrOf statxStateLabel, 1), (σJ.tls 0 + addrOf keysDtpoffLabel, 24),
     (addrOf hrkOsFunctions, 8), (addrOf hrkDevice, 8), (addrOf hrkAvail, 1), (addrOf hrkInsecure, 1)] = _
   rw [h1, h2, h3, h4, h5, h6, h7, h8]
 
-theorem kept_eq : topoKeptStatics (σ0.tls 0) = [(0x9300#64, 8), (0x9308#64, 8), (0x300000C8#64, 16)] := by
-  have h5 : σ0.tls 0 + 0xC8#64 = 0x300000C8#64 := by decide
+theorem kept_eq : topoKeptStatics (σJ.tls 0) = [(0x9300#64, 8), (0x9308#64, 8), (0x300000C8#64, 16)] := by
+  have h5 : σJ.tls 0 + 0xC8#64 = 0x300000C8#64 := by decide
   rw [topoKeptStatics, spawnHooksCell, host_spawnMin, host_dlsym, host_spawnHooks, h5]
 
-theorem spawn_eq : spawnStatics (σ0.tls 0) = [(0x9300#64, 8), (0x9308#64, 8), (0x9310#64, 12), (0x300000C8#64, 16),
+theorem spawn_eq : spawnStatics (σJ.tls 0) = [(0x9300#64, 8), (0x9308#64, 8), (0x9310#64, 12), (0x300000C8#64, 16),
     (0x9200#64, 8), (0x9208#64, 16), (0x9218#64, 8), (0x9220#64, 8)] := by
-  have h5 : σ0.tls 0 + 0xC8#64 = 0x300000C8#64 := by decide
+  have h5 : σJ.tls 0 + 0xC8#64 = 0x300000C8#64 := by decide
   rw [spawnStatics, spawnHooksCell, host_starts, host_spawnMin, host_dlsym, host_envLock, host_spawnHooks, h5]
   rfl
 
 /-- Statics of the witness are ready, off what is not among them. -/
 theorem ready (b : Bool) {rs : List (BitVec 64 × Nat)} {R : BitVec 64 → Prop} (h : ∀ r ∈ rs, okStd r = true)
     (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hR : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → ¬ R q) :
-    StaticsReady 64 σ0 rs R (mJ b) := by
+    StaticsReady 64 σJ rs R (mJ b) := by
   have hs : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x300000F0 := fun r hr ↦ by
     have := h r hr
     rw [okStd, decide_eq_true_eq] at this
@@ -325,9 +346,9 @@ theorem ready (b : Bool) {rs : List (BitVec 64 × Nat)} {R : BitVec 64 → Prop}
     unfold InStd at this
     omega
 
-theorem topo_std : ∀ r ∈ topoStatics (σ0.tls 0), okStd r = true := by rw [topoStatics_eq]; decide
-theorem kept_std : ∀ r ∈ topoKeptStatics (σ0.tls 0), okStd r = true := by rw [kept_eq]; decide
-theorem spawn_std : ∀ r ∈ spawnStatics (σ0.tls 0), okStd r = true := by rw [spawn_eq]; decide
+theorem topo_std : ∀ r ∈ topoStatics (σJ.tls 0), okStd r = true := by rw [topoStatics_eq]; decide
+theorem kept_std : ∀ r ∈ topoKeptStatics (σJ.tls 0), okStd r = true := by rw [kept_eq]; decide
+theorem spawn_std : ∀ r ∈ spawnStatics (σJ.tls 0), okStd r = true := by rw [spawn_eq]; decide
 
 theorem not_statics {rs : List (BitVec 64 × Nat)} (h : ∀ r ∈ rs, okStd r = true) {q : BitVec 64} (hq : InImg q) :
     ¬ InStatics rs q := fun ⟨r, hr, hin⟩ ↦ by
@@ -359,7 +380,7 @@ theorem pword_in {q : BitVec 64} (h : InRange (addrOf poolLabel + 8#64) 4 q) : 0
   exact in_nat (A := 0x8808) h (by decide)
 
 /-- A byte of the image is none of the stack, the runtime, `TOPOLOGY` or `POOL`. -/
-theorem InImg.off {b : Bool} {q : BitVec 64} (h : InImg q) : ¬ scratchRet (mJ b) 64 q ∧ ¬ σ0.own q ∧
+theorem InImg.off {b : Bool} {q : BitVec 64} (h : InImg q) : ¬ scratchRet (mJ b) 64 q ∧ ¬ σJ.own q ∧
     ¬ InRange (addrOf topologyLabel) 24 q ∧ ¬ InRange (addrOf poolLabel) 16 q := by
   unfold InImg at h
   refine ⟨fun hs ↦ ?_, not_own ?_, fun ht ↦ ?_, fun hp ↦ ?_⟩
@@ -368,10 +389,13 @@ theorem InImg.off {b : Bool} {q : BitVec 64} (h : InImg q) : ¬ scratchRet (mJ b
   · have := topo_in ht; omega
   · have := pool_in (Nat.le_refl _) hp; omega
 
-theorem stdUsable (b : Bool) : StdUsable (σ0.tls 0) (mem b) := by
+/-- A byte of the image is none of the runtime's. -/
+theorem InImg.notOwn {q : BitVec 64} (h : InImg q) : ¬ σJ.own q := (h.off (b := true)).2.1
+
+theorem stdUsable (b : Bool) : StdUsable (σJ.tls 0) (mem b) := by
   unfold StdUsable spawnHooksCell
   rw [host_envLock, host_dlsym, host_spawnHooks, host_spawnMin,
-    show σ0.tls 0 + 0xC8#64 = BitVec.ofNat 64 0x300000C8 by decide,
+    show σJ.tls 0 + 0xC8#64 = BitVec.ofNat 64 0x300000C8 by decide,
     show BitVec.ofNat 64 0x300000C8 + 8#64 = BitVec.ofNat 64 0x300000D0 by decide]
   exact ⟨word b (A := 0x9310) (by decide +kernel), .inl (word b (A := 0x9308) (by decide +kernel)),
     word b (A := 0x300000C8) (by decide +kernel), ⟨1, Nat.le_refl _, word b (A := 0x300000D0) (by decide +kernel)⟩,
@@ -380,9 +404,9 @@ theorem stdUsable (b : Bool) : StdUsable (σ0.tls 0) (mem b) := by
 theorem vtable (b : Bool) {vt cl : Label} {w : BitVec 64}
     (h : (isImg cl && (isImg vt && okWord (imgAt vt + 32) 8 (imgAt cl))) = true)
     (h' : (isImg vt && okAt (imgAt vt + 32) 8) = true) (hw : ∀ q, InRange w 4 q → q.toNat < 0xA000) :
-    OnceVtable 64 σ0 vt cl w (mJ b) := by
+    OnceVtable 64 σJ vt cl w (mJ b) := by
   obtain ⟨-, r2, r3⟩ := reg_at b h'
-  refine ⟨wordF b h, r2, fun q hq ↦ ⟨(r3 q hq).off.1, (r3 q hq).off.2.1, fun hc ↦ ?_⟩⟩
+  refine ⟨wordF b h, r2, fun q hq ↦ ⟨(r3 q hq).off (b := b) |>.1, (r3 q hq).notOwn, fun hc ↦ ?_⟩⟩
   have h1 := r3 q hq
   have := hw q hc
   unfold InImg at h1
@@ -429,7 +453,7 @@ theorem apart_of_disjoint {a c : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hc : 
     · unfold InRange; bv_omega
     · unfold InRange; bv_omega
 
-theorem randomInit (b : Bool) : RandomInit 64 σ0 (mJ b) := by
+theorem randomInit (b : Bool) : RandomInit 64 σJ (mJ b) := by
   have e5 : (Kraken.label! hrkDevice).toBitVec = BitVec.ofNat 64 0x9330 := host_device
   have e6 : (Kraken.label! hrkAvail).toBitVec = BitVec.ofNat 64 0x9338 := host_sec 19 (by decide +kernel)
   have e7 : (Kraken.label! hrkInsecure).toBitVec = BitVec.ofNat 64 0x9339 := host_sec 20 (by decide +kernel)
@@ -443,7 +467,7 @@ theorem randomInit (b : Bool) : RandomInit 64 σ0 (mJ b) := by
   refine ⟨⟨⟨1, Nat.le_refl _, ?_⟩, ⟨1, Nat.le_refl _, ?_⟩, .inl ?_⟩, wordF b (o := 32) (by decide +kernel),
     wordF b (o := 16) (by decide +kernel), ⟨fun l hl ↦ ?_, .inl (slot b (by decide +kernel)).2⟩, hw.2.1,
     fun w hm r hr ↦ apart_of_disjoint (hw.1 w hm).2.1 (reads b r hr).2.1 (wpos w hm) (pos r hr) fun q hq hc ↦ ?_,
-    fun r hr ↦ ?_, by decide, fun w hm ↦ (hw.1 w hm).2.2, (slot b (by decide +kernel)).2,
+    fun r hr ↦ ?_, by rw [rsp_mJ]; decide, fun w hm ↦ (hw.1 w hm).2.2, (slot b (by decide +kernel)).2,
     jump b (by decide +kernel), jump b (by decide +kernel), (reg b (by decide +kernel)).1,
     (reg b (by decide +kernel)).1, fun h0 ↦ ?_⟩
   · rw [e6]; exact word b (by decide +kernel)
@@ -486,7 +510,7 @@ theorem topoReg (b : Bool) : ∀ r ∈ topoImageReads, Reg b r.1 r.2 := by
   · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
     exact reg b (h2 x hx)
 
-theorem topoImage (b : Bool) : TopoImage 64 σ0 (σ0.tls 0) (mJ b) := by
+theorem topoImage (b : Bool) : TopoImage 64 σJ (σJ.tls 0) (mJ b) := by
   have h1 : ∀ l ∈ topoLibcSyms, okSlot l = true := by decide +kernel
   have h2 : ∀ l ∈ topoAligned16, isImg l = true ∧ imgAt l % 16 = 0 := by decide +kernel
   have h3 : ∀ l ∈ topoMessages, isImg l = true ∧ imgAt l % 4 = 0 := by decide +kernel
@@ -505,7 +529,7 @@ theorem topoImage (b : Bool) : TopoImage 64 σ0 (σ0.tls 0) (mJ b) := by
     fun i hi ↦ wordL b (h8 i hi), wordF b (o := 8) (by decide +kernel), jump b (by decide +kernel),
     jump b (by decide +kernel)⟩
   · obtain ⟨r1, r2, r3⟩ := topoReg b r hr
-    exact ⟨r1, r2, fun q hq ↦ ⟨(r3 q hq).off.1, (r3 q hq).off.2.1, (r3 q hq).off (b := b) |>.2.2.1,
+    exact ⟨r1, r2, fun q hq ↦ ⟨(r3 q hq).off (b := b) |>.1, (r3 q hq).notOwn, (r3 q hq).off (b := b) |>.2.2.1,
       not_statics topo_std (r3 q hq)⟩⟩
   · rw [(img (h2 l hl).1).2]; exact (h2 l hl).2
   · rw [(img (l := ".LCPI584_9") (by decide +kernel)).2]; decide +kernel
@@ -514,7 +538,6 @@ theorem topoImage (b : Bool) : TopoImage 64 σ0 (σ0.tls 0) (mJ b) := by
     have h' := h.2
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (h.1 0 (by decide))
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hx
-    rw [Bool.and_eq_true] at h4
     have h9 := h4 l hl
     simp only [okWord, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h9
     have h10 := h9.2.2 0 (by decide)
@@ -528,10 +551,10 @@ theorem topoImage (b : Bool) : TopoImage 64 σ0 (σ0.tls 0) (mJ b) := by
 /-- **`TOPOLOGY`'s contract applies** on this host at both states. -/
 theorem topology_applies (h : TopologyInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsBase)) (b : Bool) :
     ∃ Q, Eventually (step1 Host.exe) Q ⟨mJ b, Kraken.label! topologyInitLabel⟩ := by
-  refine ⟨_, h σ0 (mJ b) ⟨rtPre b, (heapInv b).tls0, ?_, ?_, fun q hq ↦ ?_, gotApart fun q hq ↦ ?_, ?_,
+  refine ⟨_, h σJ (mJ b) ⟨rtPre b, (heapInv b).tls0, ?_, ?_, fun q hq ↦ ?_, gotApart fun q hq ↦ ?_, ?_,
     ready b topo_std (by rw [topoStatics_eq]; unfold Apart; decide) fun r hr q hq hc ↦ ?_,
     ready b kept_std (by rw [kept_eq]; unfold Apart; decide) fun r hr q hq hc ↦ ?_, stdUsable b,
-    vtable b (by decide +kernel) (by decide +kernel) fun q hq ↦ ?_, randomInit b, topoImage b, ?_, ?_, rfl, by decide⟩⟩
+    vtable b (by decide +kernel) (by decide +kernel) fun q hq ↦ ?_, randomInit b, topoImage b, ?_, ?_, rfl, by rw [rsp_mJ]; decide⟩⟩
   · rw [host_topo]; exact mapped b (A := 0x8000) (by decide)
   · rw [host_topo]; unfold NoWrap; decide
   · have h1 := topo_in hq
@@ -544,12 +567,12 @@ theorem topology_applies (h : TopologyInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsB
   · cases b
     · refine .inl ?_
       rw [host_topo]
-      exact word false (A := 0x8010) (n := 4) (v := 3) (by decide +kernel)
+      exact wordB false (A := 0x8010) (n := 4) (v := 3) (by decide +kernel)
     · refine .inr ⟨2, by decide, ?_⟩
       unfold TopologyAt
       rw [host_topo]
-      exact ⟨2, 0, word true (A := 0x8000) (by decide +kernel), word true (A := 0x8008) (by decide +kernel),
-        word true (A := 0x8010) (by decide +kernel), rfl, by decide⟩
+      exact ⟨2, 0, wordB true (A := 0x8000) (by decide +kernel), wordB true (A := 0x8008) (by decide +kernel),
+        wordB true (A := 0x8010) (by decide +kernel), rfl, by decide⟩
   · have h1 := std_in (topo_std r hr) hq
     unfold InStd at h1
     rcases hc with hc | ⟨r', hr', hc⟩
@@ -565,11 +588,11 @@ theorem topology_applies (h : TopologyInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsB
     · rw [kept_eq] at hr
       rw [topoStatics_eq] at hr'
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr hr'
-      rcases hr with rfl | rfl <;> rcases hr' with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      rcases hr with rfl | rfl | rfl <;> rcases hr' with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         (have h2 := in_nat hq (by decide); have h3 := in_nat hc (by decide); omega)
   · have := word_in hq; omega
   · obtain ⟨⟨r1, r2, r3⟩, -⟩ := slot b (l := "__errno_location") (by decide +kernel)
-    exact ⟨r1, r2, fun i hi ↦ (r3 _ (inRange_ofNat hi (by unfold NoWrap at r2; omega))).off.1⟩
+    exact ⟨r1, r2, fun i hi ↦ (r3 _ (inRange_ofNat hi (by unfold NoWrap at r2; omega))).off (b := b) |>.1⟩
   · obtain ⟨⟨-, r2, r3⟩, -⟩ := slot b (l := "__errno_location") (by decide +kernel)
     refine apart_of_disjoint (by rw [host_topo]; unfold NoWrap; decide) r2 (by decide) (by decide) fun q hq hc ↦ ?_
     exact (r3 q hc).off (b := b) |>.2.2.1 hq
@@ -578,19 +601,19 @@ theorem topology_applies (h : TopologyInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsB
 
 /-- A region of the image is off all that a setup that spawns writes. -/
 theorem Reg.pool {b : Bool} {a : BitVec 64} {n : Nat} (h : Reg b a n) : ∀ q, InRange a n q →
-    ¬ scratchRet (mJ b) 64 q ∧ ¬ σ0.own q ∧ ¬ InStatics (spawnStatics (σ0.tls 0)) q ∧ ¬ InRange (addrOf poolLabel) 16 q :=
-  fun q hq ↦ ⟨(h.2.2 q hq).off.1, (h.2.2 q hq).off.2.1, not_statics spawn_std (h.2.2 q hq),
+    ¬ scratchRet (mJ b) 64 q ∧ ¬ σJ.own q ∧ ¬ InStatics (spawnStatics (σJ.tls 0)) q ∧ ¬ InRange (addrOf poolLabel) 16 q :=
+  fun q hq ↦ ⟨(h.2.2 q hq).off (b := b) |>.1, (h.2.2 q hq).notOwn, not_statics spawn_std (h.2.2 q hq),
     (h.2.2 q hq).off (b := b) |>.2.2.2⟩
 
-theorem spawnHooksIndex (b : Bool) : SpawnHooksIndex 64 σ0 (σ0.tls 0) (mJ b) := by
+theorem spawnHooksIndex (b : Bool) : SpawnHooksIndex 64 σJ (σJ.tls 0) (mJ b) := by
   have h : Reg b (addrOf spawnHooksTlsIndexLabel) 16 := reg b (by decide +kernel)
   exact ⟨h.1, h.2.1, wordL b (o := 8) (by decide +kernel), h.pool⟩
 
-theorem poolSlots (b : Bool) : PoolSlots 64 σ0 (σ0.tls 0) (mJ b) := by
+theorem poolSlots (b : Bool) : PoolSlots 64 σJ (σJ.tls 0) (mJ b) := by
   have h1 : ∀ l ∈ poolLibcSyms ++ workerLibcSyms, okSlot l = true := by decide +kernel
   exact fun l hl ↦ ⟨(slot b (h1 l hl)).2, (slot b (h1 l hl)).1.2.1, (slot b (h1 l hl)).1.pool⟩
 
-theorem poolImage (b : Bool) : PoolImage 64 σ0 (σ0.tls 0) (mJ b) := by
+theorem poolImage (b : Bool) : PoolImage 64 σJ (σJ.tls 0) (mJ b) := by
   have h1 : ∀ x ∈ poolConsts, (isImg x.1 && okAt (imgAt x.1) x.2) = true := by decide +kernel
   refine ⟨fun r hr ↦ ⟨(reg b (h1 r hr)).1, (reg b (h1 r hr)).2.1, (reg b (h1 r hr)).pool⟩, bytesL b (by decide +kernel),
     bytesL b (by decide +kernel), bytesL b (by decide +kernel), bytesL b (by decide +kernel),
@@ -617,7 +640,7 @@ theorem workerReg (b : Bool) : ∀ r ∈ workerConsts ++ (addrOf spawnHooksTlsIn
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
       exact (slot b (h1 l hl)).1
 
-theorem workerImage (b : Bool) : WorkerImage 64 σ0 (σ0.tls 0) (mJ b) := by
+theorem workerImage (b : Bool) : WorkerImage 64 σJ (σJ.tls 0) (mJ b) := by
   refine ⟨fun r hr ↦ ?_, wordL b (o := 8) (by decide +kernel), wordL b (o := 8) (by decide +kernel),
     wordF b (o := 24) (by decide +kernel), wordF b (o := 32) (by decide +kernel), (slot b (by decide +kernel)).2,
     fun r hr ↦ gotApart fun q hq ↦ ?_, ?_⟩
@@ -634,27 +657,28 @@ theorem cxa_linked : CxaThreadAtexitLinked := by
   intro h0
   have e : Kraken.label! "__cxa_thread_atexit_impl" = Host.addrOf (k + off 56) := lbl hp (i := 56) rfl
   rw [e] at h0
-  refine host_addr_ne (k + off 56) ?_ (Int64.toBitVec_inj.mp (h0.trans (by decide : (0 : BitVec 64) = (0 : Int64).toBitVec)))
-  obtain ⟨hk, -⟩ := hp
-  have hl := List.IsPrefix.length_le (show libc.IsPrefix (Host.prog.drop k) from hk)
-  rw [List.length_drop] at hl
-  have : off 56 < libc.length := by decide +kernel
-  omega
+  exact host_addr_ne (k + off 56) (Int64.toBitVec_inj.mp (h0.trans (by decide : (0 : BitVec 64) = (0 : Int64).toBitVec)))
+
+/-- `SCRATCH` is at `@DTPOFF` `0`. -/
+theorem scratch_off : ScratchDtpoff 0 := by
+  have h := (img (l := scratchDtpoffLabel) (by decide +kernel)).1
+  rw [show imgAt scratchDtpoffLabel = 0 by decide +kernel] at h
+  exact h.symm
 
 /-- No worker yet. -/
-theorem no_worker (i : Nat) (h : 0 < i) : σ0.tls i = 0 := by
+theorem no_worker (i : Nat) (h : 0 < i) : σJ.tls i = 0 := by
   show wtls 0 i = 0
   unfold wtls
   rw [ite_eq_right (Nat.pos_iff_ne_zero.mp h), ite_eq_right fun h ↦ h.2 rfl]
+  rfl
 
-/-- **The pool's contract applies** on this host at `mJ true`, for two threads, with `SCRATCH` at `@DTPOFF` `0`. -/
-theorem pool_applies (h : PoolInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsBase) 0) :
-    ∃ Q, Eventually (step1 Host.exe) Q ⟨mJ true, Kraken.label! poolInitLabel⟩ := by
-  refine ⟨_, h σ0 2 (mJ true) ⟨rtPre _, (heapInv true).tls0, no_worker, fun q hq ↦ ?_, ?_, by decide, ?_, ?_, ⟨?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
+/-- **The pool's setup's precondition** holds on this host at `mJ true`, for two threads, with `SCRATCH` at `@DTPOFF` `0`. -/
+theorem pool_pre : PoolInitPre (wrt 64) 64 (BitVec.ofNat 64 tlsBase) 0 σJ 2 (mJ true) := by
+  refine ⟨rtPre _, (heapInv true).tls0, no_worker, fun q hq ↦ ?_, ?_, by decide, ?_, ?_, ⟨?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
     fun q hq ↦ ?_⟩, vtable _ (by decide +kernel) (by decide +kernel) fun q hq ↦ ?_, ?_, ?_, fun q hq ↦ ?_,
-    gotApart fun q hq ↦ ?_, fun _ ↦ ⟨cxa_linked, (img (l := scratchDtpoffLabel) (by decide +kernel)).1.symm, stdUsable _,
-      ready _ spawn_std (by rw [spawn_eq]; unfold Apart; decide) fun r hr q hq hc ↦ ?_, spawnHooksIndex _, poolSlots _,
-      poolImage _, workerImage _⟩, ?_, ?_, rfl, by decide⟩⟩
+    gotApart fun q hq ↦ ?_, fun _ ↦ ⟨cxa_linked, scratch_off, stdUsable _,
+      ready _ spawn_std (by rw [spawn_eq]; unfold Apart; decide +kernel) fun r hr q hq hc ↦ ?_, spawnHooksIndex _, poolSlots _,
+      poolImage _, workerImage _⟩, ?_, ?_, rfl, by decide⟩
   · rw [host_wid, show BitVec.ofNat 64 tlsBase + 0x80#64 = BitVec.ofNat 64 0x30000080 by decide] at hq
     have h1 := in_nat hq (by decide)
     refine ⟨mem_some true (by omega), not_own (.inr (by omega)), fun l hl hc ↦ ?_⟩
@@ -664,8 +688,8 @@ theorem pool_applies (h : PoolInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsBase) 0) 
     omega
   · unfold TopologyAt
     rw [host_topo]
-    exact ⟨2, 0, word true (A := 0x8000) (by decide +kernel), word true (A := 0x8008) (by decide +kernel),
-      word true (A := 0x8010) (by decide +kernel), rfl, by decide⟩
+    exact ⟨2, 0, wordB true (A := 0x8000) (by decide +kernel), wordB true (A := 0x8008) (by decide +kernel),
+      wordB true (A := 0x8010) (by decide +kernel), rfl, by decide⟩
   · unfold PoolUninit
     rw [host_pool]
     exact word true (A := 0x8808) (by decide +kernel)
@@ -699,10 +723,14 @@ theorem pool_applies (h : PoolInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsBase) 0) 
       unfold InImg at this
       omega
   · obtain ⟨⟨r1, r2, r3⟩, -⟩ := slot true (l := "__errno_location") (by decide +kernel)
-    exact ⟨r1, r2, fun i hi ↦ (r3 _ (inRange_ofNat hi (by unfold NoWrap at r2; omega))).off.1⟩
+    exact ⟨r1, r2, fun i hi ↦ (r3 _ (inRange_ofNat hi (by unfold NoWrap at r2; omega))).off (b := true) |>.1⟩
   · obtain ⟨⟨-, r2, r3⟩, -⟩ := slot true (l := "__errno_location") (by decide +kernel)
     refine apart_of_disjoint (by rw [host_pool]; unfold NoWrap; decide) r2 (by decide) (by decide) fun q hq hc ↦ ?_
     exact (r3 q hc).off (b := true) |>.2.2.2 hq
+
+/-- **The pool's contract applies** there. -/
+theorem pool_applies (h : PoolInitSpec (wrt 64) 64 (BitVec.ofNat 64 tlsBase) 0) :
+    ∃ Q, Eventually (step1 Host.exe) Q ⟨mJ true, Kraken.label! poolInitLabel⟩ := ⟨_, h σJ 2 (mJ true) pool_pre⟩
 
 /-! ## The other contracts, on the same host -/
 
@@ -718,7 +746,7 @@ theorem others_hold : RuntimeFits (wrt 64) 64 ∧ cellJ = BitVec.ofNat 64 tlsBas
   obtain ⟨_, hp⟩ := host_libc
   obtain ⟨_, hmc⟩ := host_memcpy
   obtain ⟨_, hms⟩ := host_memset
-  exact ⟨⟨Nat.le_refl _, host_current.symm⟩, rfl, memcpy_contract host_dfKept (Mem.Memcpy.memcpy_spec hmc), memmove_spec hp host_dfKept, memset_contract host_dfKept (Mem.Memset.memset_spec hms), bcmp_spec hp, malloc_spec hp host_dfKept,
+  exact ⟨⟨Nat.le_refl _, host_current.symm, fun _ => trivial⟩, rfl, memcpy_contract host_dfKept (Mem.Memcpy.memcpy_spec hmc), memmove_spec hp host_dfKept, memset_contract host_dfKept (Mem.Memset.memset_spec hms), bcmp_spec hp, malloc_spec hp host_dfKept,
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, realloc_spec hp host_dfKept (Mem.Memcpy.memcpy_spec hmc),
     calloc_spec hp host_dfKept (Mem.Memset.memset_spec hms), futexWake_spec hp host_dfKept,
     tlsGetAddr_spec hp host_dfKept (wrt 64), tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,

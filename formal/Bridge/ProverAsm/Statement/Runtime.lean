@@ -52,8 +52,8 @@ namespace ProverAsm.Runtime
 def currentDtpoffLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF"
 
 /-- The runtime `rt` fits the budget `S` and the pinned code: its functions need at most `S` bytes of stack, and its law on the threads' records (`Runtime.inv_rec`) speaks of
-the pinned code's `CURRENT`. -/
-def RuntimeFits [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop := rt.budget ≤ S ∧ rt.current = addrOf currentDtpoffLabel
+the pinned code's `CURRENT`. It narrows no caller's state (`Runtime.pre`). -/
+def RuntimeFits [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop := rt.budget ≤ S ∧ rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, rt.pre σ
 
 /-- **The runtime's contracts.** -/
 def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=

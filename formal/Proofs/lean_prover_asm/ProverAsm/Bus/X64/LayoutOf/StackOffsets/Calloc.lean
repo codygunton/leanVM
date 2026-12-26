@@ -145,7 +145,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     · exact (hnb.2.2 i hi).2 h
     · have := hnb.1 i hi; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
     · exact h
-  have hrt2 : RtAt rt σ0 m0 σ2 d2 := ⟨hp.2.1, ⟨hp.2.2.1, hp.got⟩, fun a h => by
+  have hrt2 : RtAt rt σ0 m0 σ2 d2 := ⟨hp.2.1, ⟨hp.2.2.1, hrt1.call hp⟩, fun a h => by
     rcases hp.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
     · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)

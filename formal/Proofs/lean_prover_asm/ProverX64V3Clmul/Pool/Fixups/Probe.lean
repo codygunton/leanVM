@@ -19,6 +19,7 @@ The proof runs the walks of `ExecProbe`: `group_loop` over the groups (on `probe
 
 namespace ProverX64V3Clmul.Pool.Fixups
 
+open ProverAsm.Runtime (EnvIn walk_thenIn walk_casesIn roIn rwIn)
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt AtStop bucketAt)
@@ -82,7 +83,7 @@ theorem ProbeAt.of_same {m : MachineData} {t : RawTable Over} {ctrl : BitVec 64}
   rw [vbyte, hl _ (by omega)]
   exact h.h2 q hq
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-! ## Leaves -/
 
@@ -101,11 +102,11 @@ theorem leaf_same {m st st' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : 
 theorem leaf_panic (hp : Placed code k) {i : Nat} (hi : i ∈ panics) {m st : MachineData}
     {st' : MachineState} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
     (hwf : (fenv m st rs ro).WFRo) (hm : Match (fenv m st rs ro) S st'.data)
-    (hf : Mapped st.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)
+    (hf : Mapped st.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216) (hfr : FrameIn Rd Wr m)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + i))
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st) :
-    Eventually (step1 Host.exe) R st' :=
-  (panic_spec hp hi hpc (leaf_rsp hm hrsp) (leaf_frame hm hwf hf) hnf).mono fun _ h ↦ hR _ h
+    Eventually (step1Acc Rd Wr Host.exe) R st' :=
+  (panic_spec hp hi hpc (leaf_rsp hm hrsp) (leaf_frame hm hwf hf) hnf hfr).monoR fun _ h ↦ hR _ h
 
 /-! ## Regions -/
 
@@ -156,12 +157,15 @@ theorem find_full {t : RawTable Over} {key i : Nat} (hfind : t.find key = some i
 machine reaches the hit at `find?`'s byte, or `L13` for the next group (`RDI` at
 `16 + R14 + pos`, R14 16 up) when the group has no hit, or a panic. -/
 theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
-    {ctrl : BitVec 64} {key pos : Nat} (hA : ProbeAt m t ctrl key st0) (hpos : pos ≤ t.mask) :
+    {ctrl : BitVec 64} {key pos : Nat} (hA : ProbeAt m t ctrl key st0) (hpos : pos ≤ t.mask)
+    (hfr : FrameIn Rd Wr m)
+    (hrk : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 → ∀ q < 4,
+      Rd (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q)) :
     ∀ n R j0 (st : MachineState), 16 - j0 < n → st.pc = Host.addrOf (k + 109) →
       PSame st0 st.data → reg st.data .rdi = BitVec.ofNat 64 pos →
       reg st.data .r14 = reg st0 .r14 →
       reg st.data .r15 = BitVec.ofNat 64 R → R ≠ 0 → R < 2 ^ 16 → BitInv t key pos R j0 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
         (∃ j, (List.range 16).find? (t.hit key pos) = some j ∧
           ProbeDone k st0 ((pos + j) &&& t.mask) st') ∨
         ((List.range 16).find? (t.hit key pos) = none ∧ st'.pc = Host.addrOf (k + 102) ∧
@@ -187,7 +191,7 @@ theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
       ((hm1a.withVReg .mm0 (vecOk_vreg .mm0)).withVReg .mm1 (vecOk_vreg .mm1)).withVReg .mm2
         (vecOk_vreg .mm2)
     obtain ⟨hrsp1, hr11, hk1, hmem1, hv1⟩ := wBit_S0
-    refine walk_then hp wBit_eq hwf1 (by simp [AllOf, Stop.RetOk]) hpc hm1
+    refine walk_thenIn hp wBit_eq hwf1 (fenv_in0 hfr) (by simp [AllOf, Stop.RetOk]) hpc hm1
       ⟨fun st1 ⟨hm1', _, hpc1⟩ ↦ ?_, trivial⟩
     simp only [Stop.Ok] at hpc1
     have hs1 : PSame st.data st1.data := leaf_same hwf1 hm1' hA'.rsp hmem1 hrsp1
@@ -232,9 +236,9 @@ theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
     obtain ⟨hrsp2a, hk2a, hmem2a, hv2a⟩ := wCmp_S0
     obtain ⟨hrsp2b, hr15b, hk2b, hmem2b, hv2b⟩ := wCmp_S1
     obtain ⟨hrsp2d, hrdid, hr14d, hk2d, hmem2d, hv2d⟩ := wCmp_S3
-    refine walk_then hp wCmp_eq hwf2 (by simp [AllOf, Stop.RetOk]) hpc1 hm2
+    refine walk_thenIn hp wCmp_eq hwf2 (fenv_in1 hfr (hrk (pos + b) hjb hfb)) (by simp [AllOf, Stop.RetOk]) hpc1 hm2
       ⟨fun st2 ⟨hm2', hc, hpc2⟩ ↦ ?_, fun st2 ⟨hm2', hc, hpc2⟩ ↦ ?_,
-        fun st2 ⟨hm2', _, hpc2⟩ ↦ leaf_panic hp (by decide) hwf2 hm2' hA1.frame hA1.noWrap
+        fun st2 ⟨hm2', _, hpc2⟩ ↦ leaf_panic hp (by decide) hwf2 hm2' hA1.frame hA1.noWrap hfr
           wCmp_S2 hpc2 fun _ h ↦ .inl h,
         fun st2 ⟨hm2', hc, hpc2⟩ ↦ ?_, trivial⟩
     · -- The hit.
@@ -256,7 +260,7 @@ theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
           rcases hr with rfl | rfl <;> simp)
       have hlt : R &&& (R - 1) < 2 ^ 16 := Nat.lt_of_le_of_lt Nat.and_le_left hR
-      exact bit_loop hp hA hpos n (R &&& (R - 1)) (b + 1) st2 (by omega) hpc2 (hs01.trans hs2)
+      exact bit_loop hp hA hpos hfr hrk n (R &&& (R - 1)) (b + 1) st2 (by omega) hpc2 (hs01.trans hs2)
         ((hk2 .rdi (by simp)).trans hrdi1) ((hk2 .r14 (by simp)).trans hr14')
         ((hm2'.regs .r15 _ hr15b).trans (eval_clrLow hr151 (by omega) hR)) hR' hlt
         (bitInv_next hinv hbit hlow (Ne.symm hk))
@@ -284,11 +288,14 @@ theorem bit_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
 /-- **The groups** (`L13`, directive `102`): from a group whose position and stride are those of a
 call of `RawTable.probe` that finds bucket `i`, the machine reaches the hit at `i`, or a panic. -/
 theorem group_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over}
-    {ctrl : BitVec 64} {key i : Nat} (hA : ProbeAt m t ctrl key st0) :
+    {ctrl : BitVec 64} {key i : Nat} (hA : ProbeAt m t ctrl key st0)
+    (hfr : FrameIn Rd Wr m) (hrc : ∀ j < t.mask + 16, Rd (ctrl + BitVec.ofNat 64 j))
+    (hrk : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 → ∀ q < 4,
+      Rd (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q)) :
     ∀ fuel pos stride (st : MachineState), st.pc = Host.addrOf (k + 102) →
       PSame st0 st.data → (reg st.data .rdi).toNat &&& t.mask = pos →
       (reg st.data .r14).toNat = stride % 2 ^ 64 → t.probe key fuel pos stride = some i →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ProbeDone k st0 i st') st
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ ProbeDone k st0 i st') st
   | 0, _, _, _, _, _, _, _, h => by simp [RawTable.probe] at h
   | fuel + 1, pos, stride, st, hpc, hs, hpos, hstr, hprobe => by
     have hA' := hA.of_same hs
@@ -333,10 +340,10 @@ theorem group_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over
         (List.range 16).find? (t.hit key pos) = none →
         reg st'.data .rdi = 16#64 + (reg st.data .r14 + BitVec.ofNat 64 pos) →
         reg st'.data .r14 = 16#64 + reg st.data .r14 →
-        Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ProbeDone k st0 i st') st' := by
+        Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ ProbeDone k st0 i st') st' := by
       intro st' hpc' hs' hf hrdi' hr14'
       have := hA'.maskLt
-      refine group_loop hp hA fuel ((pos + stride + 16) &&& t.mask) (stride + 16) st' hpc' hs'
+      refine group_loop hp hA hfr hrc hrk fuel ((pos + stride + 16) &&& t.mask) (stride + 16) st' hpc' hs'
         ?_ ?_ (probe_next hf hprobe)
       · rw [hrdi', BitVec.toNat_add, BitVec.toNat_add, hstr, BitVec.toNat_ofNat,
           BitVec.toNat_ofNat, ← and_mask_mod (x := pos + stride + 16) hA'.maskLt]
@@ -344,8 +351,9 @@ theorem group_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over
         omega
       · rw [hr14', BitVec.toNat_add, hstr, BitVec.toNat_ofNat]
         omega
-    refine walk_then hp wGrp_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
-      ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ leaf_panic hp (by decide) hwf hm1 hA'.frame hA'.noWrap wGrp_S0
+    refine walk_thenIn hp wGrp_eq hwf
+      (fenv_in1 hfr fun q hq ↦ by rw [ctrl_add]; exact hrc _ (by omega)) (by simp [AllOf, Stop.RetOk]) hpc hm
+      ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ leaf_panic hp (by decide) hwf hm1 hA'.frame hA'.noWrap hfr wGrp_S0
           hpc1 fun _ h ↦ .inl h,
         fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
     · -- No `h2` byte: the next group.
@@ -374,9 +382,9 @@ theorem group_loop (hp : Placed code k) {m st0 : MachineData} {t : RawTable Over
       have hr15 : reg st1.data .r15 = BitVec.ofNat 64 R :=
         (hm1.regs .r15 _ hr152).trans (toNat_ofNat_toNat _).symm
       -- The scan, from the walk's state: its outcomes in `st`'s terms.
-      have hscan := bit_loop hp (hA.of_same hs) hposm 17 R 0 st1 (by omega) hpc1 hs1 hrdi hr14k
+      have hscan := bit_loop hp (hA.of_same hs) hposm hfr hrk 17 R 0 st1 (by omega) hpc1 hs1 hrdi hr14k
         hr15 hc hRlt hinv
-      refine hscan.bind fun st2 h ↦ ?_
+      refine hscan.bindR fun st2 h ↦ ?_
       rcases h with h | ⟨j, hf, hpc2, hs2, hr11⟩ | ⟨hf, hpc2, hs2, hrdi2', hr142⟩
       · exact .done _ (.inl h)
       · rw [← probe_hit hf hprobe] at hr11
@@ -389,9 +397,12 @@ theorem probe_spec (hp : Placed code k) {m : MachineData} {t : RawTable Over}
     {ctrl : BitVec 64} {key i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 102))
     (hA : ProbeAt m t ctrl key st.data)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 (foldHash key)) (hr14 : reg st.data .r14 = 0#64)
-    (hfind : t.find key = some i) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ProbeDone k st.data i st') st :=
-  group_loop hp hA (t.mask + 1) _ 0 st hpc (PSame.refl _) (by
+    (hfind : t.find key = some i)
+    (hfr : FrameIn Rd Wr m) (hrc : ∀ j < t.mask + 16, Rd (ctrl + BitVec.ofNat 64 j))
+    (hrk : ∀ j < t.mask + 16, (t.ctrl j).toNat < 0x80 → ∀ q < 4,
+      Rd (bucketAt ctrl (j &&& t.mask) + BitVec.ofNat 64 q)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨ ProbeDone k st.data i st') st :=
+  group_loop hp hA hfr hrc hrk (t.mask + 1) _ 0 st hpc (PSame.refl _) (by
       rw [hrdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ProverAsm.Model.Segments.RawTable.foldHash_lt
         key)]) (by rw [hr14]; rfl) hfind
 

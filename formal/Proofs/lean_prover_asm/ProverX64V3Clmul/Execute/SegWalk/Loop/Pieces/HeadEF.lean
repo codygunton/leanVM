@@ -137,7 +137,7 @@ theorem head_e (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.hS) {n : Nat}
       Eventually (step1 Host.exe) (fun st ↦ ErrSt k c a st ∨ AtStop st ∨
         (∃ s0 : LS, s0.r.steps = n ∧ DispSt k c a s0 st) ∨ At208 k c a n st) st' :=
     fun hS hc hm' hpc' hret hS' ↦
-      (head_err hpl hE hon hI.acc hM.own (hfail hc) hm' hpc' hS (by decide) (by decide) hret
+      (head_err hpl hE hon hI.acc.toAcc hM.own (hfail hc) hm' hpc' hS (by decide) (by decide) hret
         hS').mono fun _ h ↦ h.elim .inl fun h ↦ .inr (.inl h)
   -- On: the iteration's locals.
   have hgo : ∀ {st' : MachineState}, Match env hwE.S0 st'.data →

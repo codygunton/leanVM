@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.StandardStatement
 public import Elf.X64.Sym
-import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `standard`'s run against the runtime
@@ -46,6 +46,7 @@ structure Traj (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ :
   own : ∀ p, σ.own p → σ0.own p ∨ (m0.dmem.get? p).isNone
   keeps : KeepsLive σ0 σ
   hole : ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
+  threads : SameThreads σ0 σ
 
 /-- The entry's stack and runtime: `RtPre` at `m0`, the result's 48 bytes off the stack, not the runtime's and
 apart from the GOT slots. -/
@@ -142,6 +143,7 @@ theorem traj_entry (h : RtPre rt S σ0 m0) : Traj rt S σ0 m0 σ0 m0.dmem where
   own := fun _ hp => .inl hp
   keeps := fun _ hb => hb
   hole := fun _ _ h => h
+  threads := ⟨rfl, rfl⟩
 
 /-- The entry's stack is not the runtime's at any point of the run. -/
 theorem Traj.not_own_scratch {d : DataMem} (ht : Traj rt S σ0 m0 σ d) (he : Entry rt S σ0 m0) {p : BitVec 64}
@@ -203,6 +205,7 @@ theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
     · exact h.elim
   keeps := fun b hb => hk b (ht.keeps b hb)
   hole := fun p hp hn => hh p hp (ht.hole p hp hn)
+  threads := ⟨hp.threads.1.trans ht.threads.1, hp.threads.2.trans ht.threads.2⟩
 
 omit [Kraken.Labels] in
 theorem addr_of_inRange {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
@@ -231,7 +234,7 @@ theorem traj_write {W : BitVec 64 → Prop} {d d' : DataMem} (ht : Traj rt S σ0
   refine ⟨rt.inv_frame σ d d' ht.inv fun p ho => hs p fun h => hnot p h ho,
     ⟨ht.live.1, ht.live.2.1, fun b hb => ⟨fun i hi => hk _ ((ht.live.2.2 b hb).1 i hi),
       (ht.live.2.2 b hb).2⟩⟩, ⟨fun l hl => ?_, ht.got.2.1, ht.got.2.2⟩, kept_trans ht.kept hk, ?_, ht.own,
-      ht.keeps, ?_⟩
+      ht.keeps, ?_, ht.threads⟩
   · obtain ⟨⟨hm, hv⟩, hnw, hno⟩ := ht.got.1 l hl
     have hb : ∀ i < 8, d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i) := by
       intro i hi

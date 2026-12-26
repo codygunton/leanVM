@@ -302,7 +302,7 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
   set g' := gC [] [(.rax, 79)] [] (c432.envAt k g st.data) st2.data with hg'
   have e' : ∀ i, i ≠ 79 → g' i = g i := fun i hi => gC_rax79 _ _ hi
   have e79 : g' 79 = reg st2.data .rax := by simp [hg', gC]
-  have hrt2 : RtAt rt σ0 m0 σ1 st2.data := ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun x hx => by
+  have hrt2 : RtAt rt σ0 m0 σ1 st2.data := ⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun x hx => by
     rcases hpost.2.2.2.2.1 x hx with h1 | h1 | h1
     · exact hrt1.2.2 x h1
     · exact .inr (unm_of_kept hk0 h1)

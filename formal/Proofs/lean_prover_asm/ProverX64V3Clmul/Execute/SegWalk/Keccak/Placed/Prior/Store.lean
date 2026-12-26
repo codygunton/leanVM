@@ -36,16 +36,17 @@ theorem prefix_not_slot {pp : BitVec 64} {N j i : Nat} (hnw : NoWrap pp N) (hj :
   omega
 
 variable [Host] {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
-  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {s : SegMem GPow} {cp pp : BitVec 64}
+  {lanes : KeccakState} {cc : Fin 8} {base : Nat} {wr : List Nat × UInt64} {s : SegMem GPow}
+  {cp pp : BitVec 64}
 
 /-- **An iteration's store**: from 7832 (`ObsAt j`), the head before iteration `j + 1 < n` or 7917
 after the last, at `LoopAt (j + 1)`. -/
 theorem obs_next (hp : Placed code k) {j : Nat} (hj : j < placedCells cc) {m : MachineData}
-    (OA : ObsAt c la hk ks lanes cc base s cp pp j m) :
+    (OA : ObsAt c la hk ks lanes cc base wr s cp pp j m) :
     Eventually (step1 Host.exe)
       (fun st ↦ ((st.pc = Host.addrOf (k + 7839) ∧ j + 1 < placedCells cc) ∨
           (st.pc = Host.addrOf (k + 7917) ∧ j + 1 = placedCells cc)) ∧
-        LoopAt c la hk ks lanes cc base s cp pp (j + 1) st.data)
+        LoopAt c la hk ks lanes cc base wr s cp pp (j + 1) st.data)
       ⟨m, Host.addrOf (k + 7832)⟩ := by
   obtain ⟨⟨σ2, h2, tb2, hk', M⟩, W, hrbp, hrbx, hr14, hl0, hl1⟩ := OA
   set s' := (getRun ((outs cc base).take (j + 1)) s).2 with hs'
@@ -129,7 +130,7 @@ theorem obs_next (hp : Placed code k) {j : Nat} (hj : j < placedCells cc) {m : M
       Match (obsT.envAt k (gE Y) m) wObsT.S0 st'.data →
       endC.eval (obsT.envAt k (gE Y) m) = b →
       (b = true ↔ j + 1 = placedCells cc) ∧
-        LoopAt c la hk ks lanes cc base s cp pp (j + 1) st'.data := by
+        LoopAt c la hk ks lanes cc base wr s cp pp (j + 1) st'.data := by
     intro st' b hm hc
     have hk1 : Kept m.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hslot : ∀ p, InLim (obsT.envAt k (gE Y) m) [(2, 0, 16)] p →
@@ -185,7 +186,7 @@ theorem obs_next (hp : Placed code k) {j : Nat} (hj : j < placedCells cc) {m : M
         ofNat_eq_iff (lt64 (by omega)) (lt64 (by omega))]
       omega
     · rw [getRun_succ hj]
-      refine ⟨W'.hdrs, W'.cells, W'.lanesW, W'.w1320, ?_⟩
+      refine ⟨W'.hdrs, W'.cells, W'.lanesW, W'.w1320, ?_, W'.rowW⟩
       rw [priorOf_snoc]
       refine limbsAt_snoc W'.prior ?_ ?_ <;> rw [hlenP]
       · exact hs0

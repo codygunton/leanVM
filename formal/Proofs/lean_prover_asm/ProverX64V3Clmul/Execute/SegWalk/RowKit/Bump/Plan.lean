@@ -126,22 +126,25 @@ def qOver (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 30 = BitVec.ofNat 64 c ∧ r.s.own c = false ∧
     r.SegQ (sO r.s c) (fun _ hc _ ↦ OverAt hc c (g 23)) d ∧ CellAt d.dmem (g 23) (x0 r.s c)
 
-/-- The pending count's room: the length (ghost 36), `nbump` (37). -/
+/-- The cell and its count before the bump (ghost 90). -/
+def CntG (g : Nat → BitVec 64) : Prop := g 90 = BitVec.ofNat 64 (r.s.slot c).1.count
+
+/-- The pending count's room: the length (ghost 36), `nbump` (37), the cell's count (90). -/
 def qPend (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 30 = BitVec.ofNat 64 c ∧ r.s.own c = false ∧
+  g 30 = BitVec.ofNat 64 c ∧ (r.s.own c = false ∧ r.CntG c g) ∧
     r.SegQ (sC r.s c) (fun _ hc _ ↦ (sC r.s c).seg.pending.size < hc.x.pending.cap.toNat) d ∧
     g 36 = BitVec.ofNat 64 (sC r.s c).seg.pending.size ∧ g 37 = BitVec.ofNat 64 (sC r.s c).seg.nbump
 
 /-- The pending counts' pointer (ghost 39). -/
 def qPendS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 30 = BitVec.ofNat 64 c ∧ r.s.own c = false ∧
+  g 30 = BitVec.ofNat 64 c ∧ (r.s.own c = false ∧ r.CntG c g) ∧
     r.SegQ (sC r.s c) (fun _ hc _ ↦ (sC r.s c).seg.pending.size < hc.x.pending.cap.toNat ∧
       g 39 = hc.x.pending.ptr) d ∧
     g 36 = BitVec.ofNat 64 (sC r.s c).seg.pending.size ∧ g 37 = BitVec.ofNat 64 (sC r.s c).seg.nbump
 
-/-- `bump(c)` done: the pending counts' length (ghost 40). -/
+/-- `bump(c)` done: the pending counts' length (ghost 40), the cell's count before it (90). -/
 def qTag (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = BitVec.ofNat 64 (sB r.s c).seg.pending.size ∧ r.SegQ (sB r.s c) anyE d
+  (g 40 = BitVec.ofNat 64 (sB r.s c).seg.pending.size ∧ r.CntG c g) ∧ r.SegQ (sB r.s c) anyE d
 
 end RC
 

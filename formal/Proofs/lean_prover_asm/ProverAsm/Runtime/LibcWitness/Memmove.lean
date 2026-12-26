@@ -106,7 +106,7 @@ section
 variable [Host] {k S : Nat}
 
 /-- A block of `libc` without memory accesses, run from `init []`. -/
-theorem run0 (hp : Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]? = some b)
+theorem run0 (hp : NativeRustcX64.Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]? = some b)
     (hne : b ≠ []) {S' : SState} {x : Exit} (hx : exec b (init []) = some (S', x))
     (hxc : ∀ l, x ≠ .call l) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + off i))
@@ -167,7 +167,7 @@ theorem Regs.run0 {m st st' : MachineData} {S' : SState} (h : Regs m st)
     hm.dmem_eq (Env.wf_nil _) hmem⟩
 
 /-- From `libcw_mm_done` with the whole range copied: `retq`. -/
-theorem mm_finish (hp : Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
+theorem mm_finish (hp : NativeRustcX64.Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 8)) (hr : Regs m st.data)
     (hc : Copied m st.data.dmem 0 (reg m .rdx).toNat) :
     Eventually (step1 Host.exe) (MPost m) st := by
@@ -199,7 +199,7 @@ structure Fwd (m : MachineData) (k j : Nat) (st : MachineState) : Prop where
   copied : Copied m st.data.dmem 0 j
 
 /-- **One byte backward**. -/
-theorem bwd_step (hp : Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
+theorem bwd_step (hp : NativeRustcX64.Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
     (hlt : (reg m .rsi).toNat < (reg m .rdi).toNat) {j : Nat} {st : MachineState}
     (hI : Bwd m k j st) :
     Eventually (step1 Host.exe) (fun st' => MPost m st' ∨ ∃ j' < j, Bwd m k j' st') st := by
@@ -295,7 +295,7 @@ theorem bwd_step (hp : Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
       hI.copied.extend hnd (Nat.le_refl _) hw hout (fun t h1 h2 => by omega) (by omega)⟩
 
 /-- **One byte forward**. -/
-theorem fwd_step (hp : Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
+theorem fwd_step (hp : NativeRustcX64.Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
     (hlt : (reg m .rdi).toNat < (reg m .rsi).toNat) {j : Nat} {st : MachineState}
     (hI : Fwd m k j st) :
     Eventually (step1 Host.exe)
@@ -394,7 +394,7 @@ theorem fwd_step (hp : Placed libc k) {m : MachineData} (hpre : MemmovePre S m)
 
 /-- **`memmove` meets its contract** wherever placed, in a host whose steps keep the direction
 flag. -/
-theorem memmove_spec (hp : Placed libc k) (hdf : DfKept) : MemmoveSpec S := by
+theorem memmove_spec (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) : MemmoveSpec S := by
   refine spec_df hdf fun m hpre _ => ?_
   have hpre' := hpre
   obtain ⟨hstk, hmd, -, hnd, hns, -⟩ := hpre'

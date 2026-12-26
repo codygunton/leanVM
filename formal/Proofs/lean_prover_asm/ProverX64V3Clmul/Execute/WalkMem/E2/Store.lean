@@ -143,12 +143,11 @@ theorem On.store_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < 
     show m'.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrsp]
     exact (eval_ptr hb0 8).trans (BitVec.sub_add_cancel _ _)
-  have hprog : ∀ p, InRange (c.ma + 728#64) 8 p → m'.dmem.get? p = m.dmem.get? p := by
+  have hprog : ∀ p, c.MemKeep p → m'.dmem.get? p = m.dmem.get? p := by
     intro p hp
     refine hag p fun hc ↦ ?_
     have hnwM : NoWrap c.ma memBytes := h.fixed_noWrap (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs])
-    have hpM : InRange c.ma memBytes p :=
-      ProverX64V3Clmul.Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp
+    have hpM : InRange c.ma memBytes p := hp.inMem
     have hap : Apart c.ma memBytes (s.hm.pg (a / pageCells)) pageBytes :=
       (List.pairwise_cons.mp H.memHeld.disj.2).1 _ hpgM
     exact not_inRange_of_apart' hnwM hnwP hap hpM (inPage p hc)

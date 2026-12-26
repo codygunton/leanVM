@@ -241,7 +241,7 @@ theorem body_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     · exact (hnb.2.2 m hm').2
   · rcases hcases _ hp with hp | ⟨m, hm', he, -, -⟩
     · exact (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA rfl hp).1
-    · refine hrt.2.1.2.2.1 (g 33, 256) (by rw [hlive]; exact List.mem_cons_self) l hl i hi ?_
+    · refine hrt.got.2.1 (g 33, 256) (by rw [hlive]; exact List.mem_cons_self) l hl i hi ?_
       unfold InRange
       rw [he, add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
       exact hm'

@@ -235,11 +235,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     ro := fun r hr ↦ ⟨fun i hi ↦ hk _ ((h.ro r hr).1 i hi), (h.ro r hr).2⟩
     objsMapped := ⟨fun i hi ↦ hk _ (h.objsMapped.1 i hi), fun i hi ↦ hk _ (h.objsMapped.2.1 i hi),
       fun i hi ↦ hk _ (h.objsMapped.2.2 i hi)⟩
-    countsLen := by
-      obtain ⟨n, h1, h2⟩ := h.countsLen
-      exact ⟨n, h1.of_agree fun i hi ↦ hra _
-        (ProverX64V3Clmul.Hints.inRange_off (o := 40) (by show 40 + i < 288; omega)), h2⟩
+    countsLen := WordAt.of_agree h.countsLen fun i hi ↦ hra _
+      (ProverX64V3Clmul.Hints.inRange_off (o := 40) (by show 40 + i < 288; omega))
     streamsLen := h.streamsLen
+    fpLt := h.fpLt
     pos := h.pos
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, (h.consts.1.1 l hl).2.2⟩,
       ⟨hI.frob, h.consts.1.2.1.2.1.of_rsp hk rfl, h.consts.1.2.1.2.2⟩, h.consts.1.2.2⟩,

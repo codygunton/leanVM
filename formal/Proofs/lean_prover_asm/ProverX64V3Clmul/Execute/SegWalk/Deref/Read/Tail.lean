@@ -102,7 +102,7 @@ theorem from_C2 (B : r.BPre a) (hp : Placed code k) {g : Nat → BitVec 64} {st 
   obtain ⟨-, -, -, -, -, -, rC2, -⟩ := rsp_read
   obtain ⟨okX, okW⟩ := ok_C2
   obtain ⟨mc1, mc2, mc3⟩ := mem_C2
-  have hK' : Kp o3 v (gOf [(40, .load 1 64 8)] (C2.envAt k g st.data)) :=
+  have hK' : Kp o3 v (gOf RowKit.σCnt (C2.envAt k g st.data)) :=
     Kp_gOf (by decide) (by decide) (by decide) (by decide) hK
   refine hA.walk hp wC2 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩ <;>
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf, and_true] at hc <;>

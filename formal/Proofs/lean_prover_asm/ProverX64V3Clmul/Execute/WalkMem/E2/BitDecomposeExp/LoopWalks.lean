@@ -83,7 +83,8 @@ theorem heapErr_leaf : w7608.S0.reg .rdi = some (.ptr 0 152) ∧
     w7608.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin w7608.S0 heapLim = true ∧
     frameFree true [] heapLim = true ∧
     (List.range 4).all (fun t ↦
-      findWrite 0 (472 + t) w7608.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true := by
+      findWrite 0 (472 + t) w7608.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true ∧
+    dxOk w7608.S0 = true := by
   decide +kernel
 
 /-- `w2211`'s writes: `bb` (EDX) to slot `1400`, and at 2219 `nbits` (EBX) to slot `720`. -/

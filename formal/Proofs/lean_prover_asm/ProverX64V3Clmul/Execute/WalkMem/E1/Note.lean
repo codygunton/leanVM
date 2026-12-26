@@ -113,7 +113,7 @@ theorem PutSt.extend (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineStat
     (hw : CallWalk j ProverX64V3Clmul.Hints.gpowExtendLabel i kr S)
     (hpc : st.pc = Host.addrOf (k + j)) (hext : MemExtendSpec c.rt c.S)
     (hrdi : S.reg .rdi = some (.ptr 2 48)) {vK : Sym} (hrsi : S.reg .rsi = some vK) {K : Nat}
-    (hK : K < 2 ^ 64)
+    (hK : K < ProverAsm.Model.Hints.maxIndex)
     (hvK : vK.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec) = BitVec.ofNat 64 K)
     (hnc : s.mem.g.strides.size ≤ K / ProverAsm.Model.Hints.stride)
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
@@ -123,11 +123,13 @@ theorem PutSt.extend (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineStat
       (∀ r v, calleeSaved r = true → S.reg r = some v →
         reg st2.data r = v.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec)) →
       Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st :=
-  h.memCall hpl hcs hsub hw hpc (hext s.σ s.hm s.mem s.tb c.ma)
+    Eventually (step1 Host.exe) R st := by
+  have hK64 : K < 2 ^ 64 := Nat.lt_trans hK (Nat.pow_lt_pow_right (by decide) (by decide))
+  exact h.memCall hpl hcs hsub hw hpc (hext s.σ s.hm s.mem s.tb c.ma).orStop
     (fun _ hr hpre ↦ ⟨hpre, by rw [hr _ _ hrdi]; exact ptr2_add _ _ _ _ 48, by
-      rw [hr _ _ hrsi, hvK, E1.toNat_ofNat_lt hK]; exact hnc⟩)
-    (fun _ _ hr hq ↦ by rw [hr _ _ hrsi, hvK, E1.toNat_ofNat_lt hK] at hq; exact hq)
+      rw [hr _ _ hrsi, hvK, E1.toNat_ofNat_lt hK64]; exact hnc, by
+      rw [hr _ _ hrsi, hvK, E1.toNat_ofNat_lt hK64]; exact hK⟩)
+    (fun _ _ hr hq ↦ by rw [hr _ _ hrsi, hvK, E1.toNat_ofNat_lt hK64] at hq; exact hq)
     hstop cont
 
 /-- **`Index::insert(&mut m.g.index, g^K, K)`** from a hint handler's cut (`j`, the walk to the

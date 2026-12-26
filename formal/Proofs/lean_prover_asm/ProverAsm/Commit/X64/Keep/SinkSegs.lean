@@ -119,13 +119,13 @@ structure SinkWin.Env [Host] (W : SinkWin) (sb : List UInt8) (ups : List (BitVec
   words63 : 8 * (2 ^ W.cx.sh.b * W.aT.numNtts) < 2 ^ 63
   rows : ∀ i < W.wt, W.cx.rows (W.first0 + i) = rowsOf W.lh.rowBytes (W.blkR (W.row i))
   placed : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq
-  leafSpec : LeafHash.LeafHashSpecIn Sl
+  leafSpec : W.rt.budget ≤ Sl ∧ LeafHash.LeafHashSpecIn Sl
   leafStack : leafHashStack Sl + Absorb.fsz ≤ W.S
-  hashSpec : HashManySpecIn Sh
+  hashSpec : W.rt.budget ≤ Sh ∧ HashManySpecIn Sh
   hashStack : hashManyStack Sh + Absorb.fsz ≤ W.S
-  memStack : Sm + Absorb.fsz ≤ W.S
+  memStack : W.rt.budget ≤ Sm ∧ Sm + Absorb.fsz ≤ W.S
   climbStack : Sc + Absorb.fsz ≤ W.S
-  climbSpec : HashManySpecIn S0
+  climbSpec : W.rt.budget ≤ S0 ∧ HashManySpecIn S0
   climbFits : Complete.fsz + hashManyStack S0 ≤ Sc
 
 namespace SinkWin

@@ -50,12 +50,12 @@ omit [Host] in
 theorem cellAt_err {fp o : Nat} (h : ¬ fp + o < maxCells) : cellAt fp o = .error .outOfMemory := by
   simp [cellAt, ProverAsm.Model.Execute.runAt, show ¬ fp + o + 1 ≤ maxCells by omega]
 
-/-- `48(%rsp)`'s 8 bytes, written by the piece: frame bytes off the rows' area, `fw`'s. -/
+/-- `48(%rsp)`'s 8 bytes, written by the piece: frame bytes off the rows' area, `fwR`'s. -/
 theorem w48 (H : OpPre c) {p : BitVec 64} (hp : InRange (c.R + BitVec.ofNat 64 48) 8 p) :
-    (InRange (frameReg c.R).1 (frameReg c.R).2 p ∧ ¬ rowsArea c.R p) ∧ fw c p := by
+    (InRange (frameReg c.R).1 (frameReg c.R).2 p ∧ ¬ rowsArea c.R p) ∧ fwR c p := by
   have hin := Arith.frame_in H.toHFrame (o := 48) (k := 8) (by decide) (by decide) hp
   refine ⟨⟨(Arith.frame_range H.toHFrame (o := 48) (k := 8) (by decide) (by decide)).2.2 p hp,
-    fun ha ↦ ?_⟩, .inr ⟨(48, 8), by simp, hp⟩⟩
+    fun ha ↦ ?_⟩, .inr ⟨(48, 8), by simp [fwLR], hp⟩⟩
   have := Arith.frame_in H.toHFrame (o := 1152) (k := 304) (by decide) (by decide)
     (rowsArea_wide ha)
   omega
@@ -76,7 +76,7 @@ theorem write_pre (H : OpPre c) (P : A3Pre c o3 mode a2 s m) {g : Nat → BitVec
   -- memory changed since `m` only at `48(%rsp)`
   have hch : ∀ p, ¬ InRange (c.R + BitVec.ofNat 64 48) 8 p → st.data.dmem.get? p = m.dmem.get? p :=
     fun p hp ↦ hsame p fun h ↦ hp (cw_single.1 h)
-  have hkeep : ∀ p, ¬ fw c p → st.data.dmem.get? p = m.dmem.get? p :=
+  have hkeep : ∀ p, ¬ fwR c p → st.data.dmem.get? p = m.dmem.get? p :=
     fun p hp ↦ hch p fun h ↦ hp (w48 H h).2
   -- a frame word off `48(%rsp)`: as at the entry
   have kw : ∀ {o n v : Nat}, 0 < n → o + n ≤ 2800 → (o + n ≤ 48 ∨ 56 ≤ o) →
@@ -118,7 +118,7 @@ theorem a3_locals (H : OpPre c) (P : A3Pre c o3 mode a2 s m) :
   have kw0 : ∀ {o n v : Nat}, o + n ≤ 2800 → (∀ q ∈ fwL, o + n ≤ q.1 ∨ q.1 + q.2 ≤ o) →
       WordAt c.m0.dmem (c.R + BitVec.ofNat 64 o) n v →
         WordAt m.dmem (c.R + BitVec.ofNat 64 o) n v :=
-    fun hon hsep hw ↦ kept_word h8 htop (fun p hp hf ↦ P.keep p hp hf) hon hsep hw
+    fun hon hsep hw ↦ kept_word (l := fwL) (by decide) h8 htop (fun p hp hf ↦ P.keep p hp hf) hon hsep hw
   have hpr : ∀ q ∈ fwL, 128 + 8 ≤ q.1 ∨ q.1 + q.2 ≤ 128 := by decide
   have hpc : ∀ q ∈ fwL, 136 + 4 ≤ q.1 ∨ q.1 + q.2 ≤ 136 := by decide
   exact { seg := P.segW

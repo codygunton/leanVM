@@ -818,7 +818,8 @@ def ownG (q : BitVec 64) : Prop := InRange (BitVec.ofNat 64 curA) 8 q
 /-- A region apart from `CURRENT` holds none of the runtime's memory. -/
 theorem off_own (r : Region) {q : BitVec 64} (hq : InRange r.1 r.2 q)
     (h : segsOk [(r.1.toNat, r.2), (curA, 8)] = true) : ¬ ownG q :=
-  fun ho ↦ not_inRegions_of r hq [(BitVec.ofNat 64 curA, 8)] (by simpa using h) ⟨_, List.mem_singleton_self _, ho⟩
+  fun ho ↦ not_inRegions_of r hq [(BitVec.ofNat 64 curA, 8)] (by rw [List.all_cons, List.all_nil, Bool.and_true]; exact h)
+    ⟨_, List.mem_singleton_self _, ho⟩
 
 /-- What the runtime owns, by address. -/
 theorem ownG_at {q : BitVec 64} (h : ownG q) : curA ≤ q.toNat ∧ q.toNat < curA + 8 := by
@@ -1050,7 +1051,7 @@ theorem liveApartG {e : UInt64} (he : e.toNat ≤ 1) : LiveApart (σG e) (dmT e)
     · simp only [wpA, workerBytes] at this hi; bv_omega
     · simp only [threadBytes] at this hi; bv_omega
   · obtain h | h : e.toNat = 0 ∨ e.toNat = 1 := by omega
-    all_goals unfold LiveDisjoint Apart σG; rw [h]; decide
+    all_goals unfold LiveDisjoint Apart σG; rw [h]; dsimp only; decide
   rcases mem_σG hb with rfl | rfl | ⟨i, hi, rfl⟩
   · exact ⟨hpool.2.2.1, hpool.2.2.2.1, by decide, by decide, by decide, by decide⟩
   · have hw : (BitVec.ofNat 64 wpA).toNat = wpA := by rw [BitVec.toNat_ofNat]; unfold wpA; omega
@@ -1318,6 +1319,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       rotate_left
       · have hi : i < 48 := hi
         have := ownG_at h
+        dsimp only at this
         rw [vtable_eq] at this
         simp only [curA] at this
         bv_omega

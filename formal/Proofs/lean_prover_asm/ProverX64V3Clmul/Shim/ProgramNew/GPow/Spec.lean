@@ -143,7 +143,7 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
       rw [hw]
       exact hn
     have hrtat1 : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ0 st1.data :=
-      ProverAsm.Bus.X64.RtAt.frame ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a ha => .inl ha⟩ hs hk
+      ProverAsm.Bus.X64.RtAt.frame ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun a ha => .inl ha⟩ hs hk
         (fun a ha => (frame_ok hrt hS' ha).2.1)
         (fun l hl i hi hf => hrt.2.2.2.2.2 l hl i hi (frame_stack hrt hS' hf))
     have hgb1 : gPowBlocks st1.data.dmem = gPowBlocks m0.dmem := gPowBlocks_frame hT1

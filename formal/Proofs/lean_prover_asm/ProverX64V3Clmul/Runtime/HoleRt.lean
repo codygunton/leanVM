@@ -39,6 +39,7 @@ def withHole (σ : RtState) (d0 : DataMem) : RtState :=
 def holeRt (rt : Runtime) (d0 : DataMem) : Runtime where
   budget := rt.budget
   current := rt.current
+  pre := rt.pre
   Inv σ d := ∃ σ0, σ = withHole σ0 d0 ∧ rt.Inv σ0 d ∧ ∀ p, HoleFree d0 p → (d.get? p).isNone
   inv_frame := by
     rintro _ d d' ⟨σ0, rfl, hi, hn⟩ h

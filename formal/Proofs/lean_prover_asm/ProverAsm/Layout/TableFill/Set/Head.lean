@@ -106,8 +106,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (TP c Sr) g st) :
     ∃ y, FillHead O setK c y st.data ∧ y.data = setK.e (kctx O c 0) ∧
       (c.a.height + runRows - 1) / runRows < 2 ^ 64 ∧
-      ∀ w0 σc, HeadInv setK (kctx O c w0) σc c.sc.lines st.data →
-        AtHeadK setK k (kctx O c w0) σc c.sc.lines ((c.a.height + runRows - 1) / runRows) st := by
+      ∀ w0 T, AtHeadR setK k (kctxT O c w0 T) ((c.a.height + runRows - 1) / runRows) st := by
   obtain ⟨⟨-, -, -, -, -, hdf, h63⟩, hW, ⟨h61, ta, hta, h62⟩, hpad, h64⟩ := hA.p
   have h60 : g 60 = BitVec.ofNat 64 c.a.height := hW.1
   have hh : c.a.height < 2 ^ 64 := he.ctxAt.2.2.2.2.2.2.1
@@ -118,7 +117,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
   have hdata : off (fb O c + BitVec.ofNat 64 48) = fun x => fb O c + BitVec.ofNat 64 (48 + x) := by
     funext x; exact addr_add _ _ _
   refine ⟨yOf c ta, ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl, ?_, ?_, he.winsH, ?_⟩,
-    (fb_off (fb O c) 48).symm, hlt, fun w0 σc hI => ?_⟩
+    (fb_off (fb O c) 48).symm, hlt, fun w0 T => ?_⟩
   -- the environment
   · exact cT_ptr hA (o := 48) (x := 24) (z := 24) (memE (by decide)) rfl
   · show WordAt _ (off (fb O c + BitVec.ofNat 64 48) 8) 8 _
@@ -223,8 +222,8 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
     rw [n_eq hk]; exact h
   -- the kit's head
   · have hrg : ∀ r v, cT.S.reg r = some v → st.data.regs.get64 r = v.eval (cT.envAt k g st.data) := hA.m.regs
-    refine ⟨hA.pc, ?_, ?_, ?_, hlt, hI, hdf, (fun r hr => by cases hr), .inr (.inr (.inr (List.cons_ne_nil _ _))),
-      .inr fun env' hz => ?_, fun _ h ↦ by cases h⟩
+    refine ⟨hA.pc, ?_, ?_, ?_, hlt, hdf, (fun r hr => by cases hr), .inr (.inr (.inr (List.cons_ne_nil _ _))),
+      fun env' hz => ?_, fun _ h ↦ by cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hrg .rsp (.ptr 0 8) rfl]
       show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _

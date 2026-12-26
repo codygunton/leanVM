@@ -188,8 +188,9 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
   -- The result's region: first of the regions.
   have hrdiR := hrg.1.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrdiIn : ∀ q, InRange (reg m .rdi) 24 q → InRegions (mleRegions m table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) q :=
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])) q :=
     fun q hq ↦ ⟨(reg m .rdi, 24), by simp [mleRegions], hq⟩
   have hown : ∀ q, InRange (reg m .rdi) 24 q → ¬ σ.own q := fun q hq ho ↦ by
     have := hrdiR.2.1 (q - reg m .rdi).toNat hq

@@ -261,10 +261,9 @@ theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2)
               ((Sym.lit 1).eval (J.envAt k g st.data))).toNat = 1
             rw [h265]; rfl) (by decide)
   have hLa' : ∀ {σ : List (Nat × Sym)}, σ.lookup 25 = none → σ.lookup 26 = none →
-      σ.lookup 27 = none → r.La (gOf σ (J.envAt k g st.data)) := fun h25 h26 h27 ↦ by
-    unfold La LanesAt at *
-    rw [gOf_keep h25, gOf_keep h26, gOf_keep h27]
-    exact hLa
+      σ.lookup 27 = none → σ.lookup 64 = none → r.LaK (gOf σ (J.envAt k g st.data)) :=
+    fun h25 h26 h27 h64 ↦
+      laK_keep ⟨gOf_keep h25, gOf_keep h26, gOf_keep h27, gOf_keep h64⟩ hLa
   -- The own test's leaves.
   have toP : r.s2.own r.ab = true → r.ab / pageCells < r.c.n → ∀ st1 : MachineState,
       Match (J.envAt k g st.data) wJ.S0 st1.data → st1.pc = Host.addrOf (k + P2.i) →
@@ -281,7 +280,7 @@ theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2)
     refine hP2 _ _ (next P hA hm hpc ok_J_P2.1 ok_J_P2.2 rfl rfl rfl (by decide)
       (slot_fresh P rfl rfl rfl hg' hpn h60 Hd1 F1) (fun q hq ↦ ?_)
       ⟨⟨hS1, hown, hpn, Llo1, Lhi1, usedS_eval hv Lused (by omega) ltu, h60⟩,
-        hLa' rfl rfl rfl⟩)
+        hLa' rfl rfl rfl rfl⟩)
     obtain rfl : q = (slotA 57, 3, 0) := List.mem_singleton.1 hq
     have L1 := segLoads (env := P2.envAt k g' st1.data) Hd1
       (Env.base_eq (n := 272) (by rw [regions_gh (k := k) (B := P2) rfl hg']; rfl))
@@ -297,7 +296,7 @@ theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2)
       st1.pc = Host.addrOf (k + V2.i) → Eventually (step1 Host.exe) (r.Goal k) st1 := by
     intro hown S hw hok st1 hm hpc
     exact hV2 _ _ (next P hA hm hpc hok.1 hok.2 rfl rfl rfl (by decide) (fresh2_none (by decide))
-      (no_al rfl) ⟨⟨segJ hm hw, hown⟩, hLa' rfl rfl rfl⟩)
+      (no_al rfl) ⟨⟨segJ hm hw, hown⟩, hLa' rfl rfl rfl rfl⟩)
   refine hA.walk H.placed wJ ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
       fun st1 hl ↦ ?_, trivial⟩

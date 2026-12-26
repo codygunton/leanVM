@@ -5,8 +5,8 @@ public import ProverAsm.Contract.Layout.BuildCallees
 /-!
 # A call of `Table::fill`: its parameters and its precondition's facts
 
-A call of a table's fill (`Call`): `TableFillSpec`'s parameters (the runtime, its stack, its state, the pool's
-threads, the pool, its workers, `WORKER_ID`'s cell, the thread's block, the workers' scratches, the table, the
+A call of a table's fill (`Call`): `TableFillSpec`'s parameters (the runtime, its stack, its state, the
+threads and the workers that exist, the pool, its workers, `WORKER_ID`'s cell, the thread's block, the workers' scratches, the table, the
 arguments) and the entry state. `Entry` is `TableFillPre`'s facts by name (`Entry.of_pre`).
 -/
 
@@ -24,6 +24,9 @@ structure Call where
   rt : Runtime
   S : Nat
   σ : RtState
+  /-- The threads (`TOPOLOGY`'s). -/
+  Th : Nat
+  /-- The workers that exist: all of them where the pool is ready, the dispatcher alone where it is not set up. -/
   T : Nat
   pool : BitVec 64
   wp : BitVec 64
@@ -79,7 +82,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   df : c.m0.df = false
   align : (rspOf c.m0).toNat % 16 = 8
   rtPre : RtPre c.rt c.S c.σ c.m0
-  ready : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem
+  pool : PoolState c.σ c.Th c.T c.pool c.wp c.cell c.sc c.m0.dmem
   tlsMapped : Mapped c.m0.dmem (addrOf inTaskTlsIndexLabel) 16
   tlsWord : WordAt c.m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0
   inTask : WordAt c.m0.dmem c.it 1 0
@@ -129,6 +132,16 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   gbRod : RegionsApart (gPowBlocks c.m0.dmem) (fillRodata ++ [(gtA, 56)])
   gbPool : BlocksOffPool c.pool c.wp c.T c.m0.dmem (gPowBlocks c.m0.dmem)
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
+  slot : c.T ≠ c.Th → PoolSlotApart c.σ c.S c.cell c.sc (fun p ↦ c.a.reads p ∨ InRegions (c.ws ++ roR ++
+    tableRegions ProverAsm.Statement.Keccak.keccakFTables ++ tlR ++ gPowBlocks c.m0.dmem) p) c.m0
+
+/-- **The pool is ready**, every thread having its worker. -/
+theorem Entry.ready [Kraken.Labels] {c : Call} (he : Entry c) (hr : c.Th = c.T) :
+    PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hr ▸ he.pool.ready hr.symm
+
+/-- **The workers' scratches**, those of the workers that exist. -/
+theorem Entry.tls [Kraken.Labels] {c : Call} (he : Entry c) :
+    TlsScratch c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem := he.pool.facts.2.2.2.1
 
 /-- A byte's range holds a byte. -/
 theorem pos_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) : 0 < n :=
@@ -167,9 +180,10 @@ theorem panicFree_drop [Kraken.Labels] {S : Nat} {a b c : List (BitVec 64 × Nat
   exact ⟨r, by simp only [List.mem_append] at hr ⊢; tauto, hin⟩
 
 /-- `TableFillPre` gives the entry's facts. -/
-theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T Tv : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {kind : TableKind} {a : FillArgs} {m0 : MachineData}
-    (h : TableFillPre rt S σ T pool wp cell tb sc kind a m0) : Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m0⟩ := by
+    (h : TableFillPre rt S σ T Tv pool wp cell tb sc kind a m0) :
+    Entry ⟨rt, S, σ, T, Tv, pool, wp, cell, tb, sc, kind, a, m0⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
     h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45,
     h46⟩ := h

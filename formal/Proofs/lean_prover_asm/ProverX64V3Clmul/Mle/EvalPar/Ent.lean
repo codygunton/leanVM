@@ -76,21 +76,18 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.out_apart
     (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {r : BitVec 64 × Nat} (hr : r ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-      (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))
+      (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]))
     {i : Nat} (hi : i < r.2) : ¬ InRange (reg m .rdi) 24 (r.1 + BitVec.ofNat 64 i) := by
-  have hrg : RegionsRo σ m S ((reg m .rdi, 24) :: ([(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) (tableRegions oodTables) :=
+  have hrg : RegionsRo σ m S ((reg m .rdi, 24) :: [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  -- A region of the writable list is apart from the result by `Regions`, a table by `RegionsRo`.
-  have hr' : r ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ∨ r ∈ tableRegions oodTables := by
-    simp only [List.mem_append] at hr ⊢
-    tauto
+  -- A writable region is apart from the result by `Regions`, a read-only one by `RegionsRo`.
   obtain ⟨hap, h1⟩ : Apart (reg m .rdi) 24 r.1 r.2 ∧ NoWrap r.1 r.2 := by
-    rcases hr' with hr' | hr'
+    rcases List.mem_append.mp hr with hr' | hr'
     · exact ⟨(List.pairwise_cons.mp hrg.1.2).1 r hr', (hrg.1.1 r (List.mem_cons_of_mem _ hr')).1.1⟩
     · have : Apart r.1 r.2 (reg m .rdi) 24 := hrg.2.2 r hr' _ List.mem_cons_self
       exact ⟨by unfold Apart at this ⊢; omega, (hrg.2.1 r hr').1.1⟩
@@ -119,20 +116,19 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : Ml
     rw [htb.2 i hi']
     rfl
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts hp htab
+    PackedEq.consts_of_parts hp (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)) htab
   have hcm : ∀ {l : Label} {bs : List UInt8}, (l, bs) ∈ oodTables →
       ((Kraken.label! l).toBitVec, bs.length) ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) :=
-    fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩))
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+        (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+          tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) :=
+    fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩)))
   refine ⟨hpre.base hS, hSc, hal16, hlen, hpl, hle63, by omega, by omega, by rw [← hn', ← hlen']; exact hle, by rw [← hn', ← hlen']; exact hdvd,
-    PackedEq.area_of_arg hp (by simp [tlsIndexRegions]) FillTab.vtMem_mleEval
-      (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions]) (by show 0 < 24 * point.length; omega)
-      le_rfl hptMap,
+    PackedEq.area_of_arg hp (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions])
+      (by show 0 < 24 * point.length; omega) le_rfl hptMap,
     MleEval.esAt_of_flatMap hptR.1.1 hpt,
-    PackedEq.area_of_arg hp (by simp [tlsIndexRegions]) FillTab.vtMem_mleEval
-      (r := (reg m .rsi, 8 * table.length)) (by simp [mleRegions]) (by show 0 < 8 * table.length; omega)
-      le_rfl htbMap,
+    PackedEq.area_of_arg hp (r := (reg m .rsi, 8 * table.length)) (by simp [mleRegions])
+      (by show 0 < 8 * table.length; omega) le_rfl htbMap,
     htb, hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A,
     fun q hq ↦ (hp.reads (FillTab.DispParts.statics_reads hq)).2.2.1,
     fun i hi ↦ hpre.out_apart (r := (reg m .rcx, 24 * point.length)) (by simp) hi,

@@ -66,7 +66,7 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     let oth := fun (F : Claim → MachineData → Nat → Ghost → DataMem × (Claim → Loc) → BitVec 64 → Prop) q ↦
       ∃ c' m0' i' on' st', Concurrent c c' ∧ At c' m0' i' γ on' st' s ∧ F c' m0' i' γ s q
     Eventually (RunStepIn Host.exe D.rt (Rd c m0 i γ s) (Wr c m0 i γ s))
-      (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe D.rt (D.tbs c.worker) on (Rd c m0 i γ s) (Wr c m0 i γ s) (oth Rd) (oth Wr)
+      (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (Rd c m0 i γ s) (Wr c m0 i γ s) (oth Rd) (oth Wr)
         held
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
           ¬ D.Fixed q) st₁ fun fr on' st' ↦

@@ -357,6 +357,9 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
     shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
     prog := wordAt_of_agree0 H.prog (le_refl _) fun p hp ↦ hMemR p ⟨(c.ma, memBytes),
       List.mem_cons_self, Hints.inRange_sub (o := 728) (N := 8) (M := memBytes) (by decide) hp⟩
+    pcAt := fun pc hpc ↦ wordAt_of_agree0 (H.pcAt pc hpc) (le_refl _) fun p hp ↦
+      hMemR p ⟨(c.ma, memBytes), List.mem_cons_self,
+        Hints.inRange_sub (o := 764) (N := 4) (M := memBytes) (by decide) hp⟩
     table := ProverX64V3Clmul.Hints.DlogTableAt.of_agree H.table hk fun p hp ↦
       agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))))
         fun hw ↦ (off hw).2.2.2.2.2.2.2.2.2.1 hp

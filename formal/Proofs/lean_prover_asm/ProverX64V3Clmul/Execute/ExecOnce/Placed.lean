@@ -65,7 +65,7 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     (hObj : ∀ o ∈ [(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
       (reg m .r8, 24)] ++ bl, (o ∈ objs ∧ NoWrap o.1 o.2) ∨ o ∈ σ.live)
     (hK : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p)
-    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes m p ∧ ¬ E.reads m p) :
+    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p) :
     SegRunPlaced K E S σ bl tb m := by
   -- The parts of `segRunImageRegions`.
   have mRo : ∀ r ∈ roData, r ∈ segRunImageRegions := fun r hr ↦ by
@@ -160,6 +160,7 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     segRo := placed mSr
     pools := placed mPl
     roReads := hK
+    poolRo := hE
     errno := ⟨⟨hS.errno.1, hS.errno.2.1, fun _ hi ↦ notIn_of_apart hS.errno.2.1 hstk hS.errno.2.2.1 (inRange_off0 hi)⟩,
       hS.errno.2.2.2⟩ }
 
@@ -212,7 +213,7 @@ theorem SegRunPre.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {rt : Run
     (hObj : ∀ o ∈ [(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
       (reg m .r8, 24)] ++ bl, (o ∈ objs ∧ NoWrap o.1 o.2) ∨ o ∈ σ.live)
     (hK : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p)
-    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes m p ∧ ¬ E.reads m p)
+    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p)
     (hC : SegRunCaller K E rt S σ plan prog threads x es bl tb m) :
     SegRunPre K E rt S σ plan prog threads x es bl tb m :=
   SegRunPre.of_image hS.image

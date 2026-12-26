@@ -54,7 +54,7 @@ theorem tables_off (hpre : GPowPre rt S σ0 e m0) {i : Nat} (hi : i < 56) :
 /-- **The runtime at the entry.** -/
 theorem rtIn_init (hpre : GPowPre rt S σ0 e m0) : RtIn rt σ0 m0 [] m0 := by
   have hrt := pre_rt hpre
-  exact ⟨hpre.2.1, σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a ha => .inl ha⟩, (pre_tables hpre).1,
+  exact ⟨hpre.2.1, σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun a ha => .inl ha⟩, (pre_tables hpre).1,
     fun b hb => hb, fun b hb hb0 => absurd hb hb0,
     ⟨List.nodup_nil, fun b hb => absurd hb List.not_mem_nil⟩, fun b hb hb0 => absurd hb hb0,
     fun b hb => absurd hb List.not_mem_nil, fun b hb => .inl hb, HoleKept.refl m0⟩
@@ -262,7 +262,7 @@ theorem callPre_of {Sc : Nat} (hpre : GPowPre rt S σ0 e m0) (hS : Sc + fsz ≤ 
   have hoff : ∀ {a}, ¬scratchRet m0 S a → d.dmem.get? a = m0.dmem.get? a := fun h =>
     hs _ fun hf => h (frame_stack hrt hS' hf)
   have hrtat : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ0 d :=
-    ProverAsm.Bus.X64.RtAt.frame (R := FrameB m0) ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a ha => .inl ha⟩ hs hk
+    ProverAsm.Bus.X64.RtAt.frame (R := FrameB m0) ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun a ha => .inl ha⟩ hs hk
       (fun a ha => (frame_ok hrt hS' ha).2.1)
       (fun l hl i hi hf => hrt.2.2.2.2.2 l hl i hi (frame_stack hrt hS' hf))
   obtain ⟨htab, hTo, hTg, hTr, hTl, hvt, hvo, hvn, hva, hvr⟩ := pre_tables hpre
@@ -272,7 +272,7 @@ theorem callPre_of {Sc : Nat} (hpre : GPowPre rt S σ0 e m0) (hS : Sc + fsz ≤ 
     rw [hrsp, toNat_sub_ofNat (by omega)]
     omega
   refine ⟨⟨stackOk_call hrt hS hrsp hk, hrtat.1, hrtat.2.1.1,
-      fun p hp => hrt.2.2.2.1 p (scratch_call hrt hS hrsp hp), hrtat.2.1.2,
+      fun p hp => hrt.2.2.2.1 p (scratch_call hrt hS hrsp hp), hrtat.got,
       fun l hl i hi hsr => hrt.2.2.2.2.2 l hl i hi (scratch_call hrt hS hrsp hsr)⟩,
     hdf, h16, fun b hb => apart_call hS hS0 hrsp (pre_sol hpre b hb),
     ⟨gPowTablesAt_frame htab hk (fun i hi => hoff (tables_off hpre hi))
@@ -312,7 +312,7 @@ theorem post_of {d : MachineData} (h : Rt rt σ0 m0 d)
     (hrax : (reg d .rax).toNat = ProverAsm.Model.Shim.gPowWord e) : GPowPost rt S σ0 e m0 d := by
   obtain ⟨⟨hdf, σ', hrtat, htab, hkl, hnl, -, hnf, -, htf, hhk⟩, hb, hsame⟩ := h
   refine ⟨σ', hdf, ⟨⟨hsv, hrtat.1, hrtat.2.1.1, hso.mono fun a h => ?_,
-      fun p hp => (hrtat.2.2 p hp).elim .inl fun h => .inr (.inl h), hrtat.2.1.2⟩,
+      fun p hp => (hrtat.2.2 p hp).elim .inl fun h => .inr (.inl h), hrtat.last⟩,
     fun p hp => hrtat.2.2 p hp⟩, hkl, hnl, htf, hnf, htab, hb, hsame, hrax, hhk⟩
   rcases h with h | h | h | h
   · exact .inr (.inl h)

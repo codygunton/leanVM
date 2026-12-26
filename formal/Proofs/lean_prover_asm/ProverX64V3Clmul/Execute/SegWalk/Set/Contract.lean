@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.Segments.SegEmits
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
@@ -42,11 +43,13 @@ def fw (c : OpCtx) : BitVec 64 → Prop :=
   frameW c [(32, 8), (48, 8), (64, 8), (96, 8), (192, errBytes), (528, 4), (rowsOff 2, 32)]
 
 /-- **`Set`'s contract**, its code placed at `k`: from the entry (directive 4650), the back edge
-with `put_counted(fp + o, v)` and the row, the error exit with `OutOfMemory`, or a stop entry. -/
+with `put_counted(fp + o, v)` and the row (the pc, `fp`, the cell's count and the bytecode count
+before the step), the error exit with `OutOfMemory`, or a stop entry. -/
 def Spec [Host] (k : Nat) (c : OpCtx) (o : Nat) (v : E) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧ c.fp + o < maxCells ∧
-        OpNext c (fw c) (setMem c.s (c.fp + o) v) (c.pc + 1) c.fp st.data) ∨
+        OpNext c (fw c) (setMem c.s (c.fp + o) v) (c.pc + 1) c.fp 2
+          (drowFields c.pc c.fp [ProverAsm.Model.Segments.segCnt c.s (c.fp + o)] c.cnt) st.data) ∨
       (st.pc = Host.addrOf (k + 10452) ∧ maxCells ≤ c.fp + o ∧
         OpErrOut c (fw c) (faultTag .outOfMemory) 10452 st.data) ∨ AtStop st)
     ⟨c.m0, Host.addrOf (k + 4650)⟩

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpRowOf
 public import ProverX64V3Clmul.Execute.SegWalk.Jump.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Count
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Model
@@ -232,13 +233,15 @@ theorem deref_post (hpl : Placed code k) {o1 o2 o3 : Nat} {mode : DerefMode}
   obtain ⟨T, hT, hF⟩ := hC.find
   have hS : Spec k (c.opc s m) c.plan s.ks s.r o1 o2 o3 mode :=
     deref_spec hpl hC.errNew hC.bumps hF hT hC.cacheInsert hC.event hC.spread hC.link
-      (P.toOp M) hfr hD M.fit hpc2 hrows rfl rfl
+      (P.toOp M) hfr hD M.fit hpc2 hrows M.cnt_lt rfl rfl
   refine hS.bind fun st hst ↦
     op_post (fw := fw (c.opc s m)) (exits := errExits) (sc := []) P
       (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide) (exits_ok hpl) (by decide) ?_
-  rcases hst with ⟨hpc, r', s', hrun, hN⟩ | ⟨e, he, hpc, f, hrun, hE⟩ | hs
+  rcases hst with ⟨hpc, r', s', a2, hrun, hN, hem⟩ | ⟨e, he, hpc, f, hrun, hE⟩ | hs
   · obtain ⟨rfl, hrows', hpend, hnb⟩ := deref_ok_eq hrun
-    exact .inl ⟨hpc, _, s', hrun, hN, ⟨rfl, rfl, rfl, rfl⟩, M.pcNext, hrows', hpend, hnb⟩
+    exact .inl ⟨hpc, _, s', _, _, hrun, hN,
+      opFields_of (by have := M.pcNext; omega) (lt_of_wordAt4 (P.toOp M).opLocals.fp32) hem
+        (fun ins hi ↦ by cases ins <;> first | exact ⟨rfl, rfl⟩ | exact False.elim hi) (by decide), ⟨rfl, rfl, rfl, rfl⟩, M.pcNext, hrows', hpend, hnb⟩
   · exact .inr (.inl ⟨e, he, hpc, f, _, hrun, hE⟩)
   · exact .inr (.inr hs)
 

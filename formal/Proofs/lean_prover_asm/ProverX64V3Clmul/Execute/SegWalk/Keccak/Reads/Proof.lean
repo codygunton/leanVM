@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpRowOf
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Iter
 
 /-!
@@ -24,7 +25,8 @@ open ProverX64V3Clmul.Execute.SegWalk.Deref.Read (copyM read_snd)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump (sB)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (known_of_wordAt toNat_ofNat_of_wordAt
   wordOfN_lt)
-open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Segments (SegMem segCnt)
+open ProverAsm.Model.Trace (readCountsN)
 open ProverAsm.Model.Execute (maxCells cellBumps keccakReadsS keccakOffsets Fault)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM LeanVM.Semantics
@@ -45,7 +47,8 @@ def ReadErr [Host] (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Ar
 abbrev RGoal [Host] (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (out : Nat) (cells : List Nat) (ms : MachineState) : Prop :=
   (ms.pc = Host.addrOf (k + 5683) ∧ ∃ reads s,
-    keccakReadsS cells c.s = .ok (reads, s) ∧ ReadsDone c la hk out reads s ms.data) ∨
+    keccakReadsS cells c.s = .ok (reads, s) ∧
+    ReadsDone c la hk out reads (readCountsN cells (segCnt c.s)) s ms.data) ∨
   (∃ f, keccakReadsS cells c.s = .error f ∧ ErrAtExit k c la hk ks [9637] f ms) ∨ AtStop ms
 
 /-- The first-read entry's ghosts: the flags' words in R13 and RBP, `fp`, the flags' shifts,
@@ -57,8 +60,8 @@ def xEn (c : OpCtx) (out : Nat) (cells : List Nat) (m : MachineData) (j : Nat) :
   else if j = 58 then BitVec.ofNat 64 (opWord c 4 4 / 2 ^ 24)
   else if j = 59 then BitVec.ofNat 64 out
   else if 100 ≤ j ∧ j < 117 then BitVec.ofNat 64 (cells.getD (j - 100) 0)
-  else if 60 ≤ j ∧ j < 94 then
-    BitVec.ofNat 64 (wordOf m.dmem (c.R + BitVec.ofNat 64 (192 + 8 * (j - 60))) 8)
+  else if 120 ≤ j ∧ j < 154 then
+    BitVec.ofNat 64 (wordOf m.dmem (c.R + BitVec.ofNat 64 (192 + 8 * (j - 120))) 8)
   else 0
 
 end
@@ -75,12 +78,19 @@ theorem mem_limbW {j : Nat} (hj : j < 17) :
 
 theorem keepW_of_limbW {w : Write} (h : w ∈ limbW) : w ∈ keepW :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ h)))
+    (List.mem_append_left _ (List.mem_append_right _ h))))
 
 theorem keepW_of_flagW {w : Write} (h : w ∈ flagW) : w ∈ keepW :=
   List.mem_append_left _ (List.mem_append_right _ h)
 
 theorem keepW_of_midW {w : Write} (h : w ∈ midW) : w ∈ keepW := List.mem_append_right _ h
+
+theorem mem_cntW {j : Nat} (hj : j < 30) : (⟨0, 2120 + 4 * j, 4, .var (cntG j)⟩ : Write) ∈ cntW :=
+  List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩
+
+theorem keepW_of_cntW {w : Write} (h : w ∈ cntW) : w ∈ keepW :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ h))))
 
 theorem opWord_lt (c : OpCtx) (o : Nat) : opWord c o 4 < 2 ^ 32 :=
   lt_of_lt_of_eq (wordOfN_lt _ _ 4) (by norm_num)
@@ -106,6 +116,10 @@ theorem d_done (P : Pre c mo tail b8 cap out x flags la hk ks) {offs : List Nat}
     (htops : ∀ j < 17, (rd cells c.s j).c2 = 0) :
     RGoal k c la hk ks out cells ms := by
   obtain ⟨hl, -, -⟩ := cells_facts hcells
+  have hclt : ∀ j < 17, cntR cells c.s j < 2 ^ 32 := fun j hj ↦ by
+    have h1 := fit_st hcells hroom (i := j) (by omega) (cells.getD j 0)
+    show ((st cells c.s j).slot (cells.getD j 0)).1.count < 2 ^ 32
+    omega
   have hw : ∀ {o n : Nat} {j : Nat} {v : Nat}, (⟨0, o + 8, n, .var j⟩ : Write) ∈ keepW →
       (gD j).toNat = v → v < 256 ^ n → WordAt ms.data.dmem (c.R + BitVec.ofNat 64 o) n v :=
     fun hm hv hlt ↦ hrc ▸ RowKit.RC.At.frameWord (more := []) rfl hD (List.mem_append_right _ hm)
@@ -117,6 +131,17 @@ theorem d_done (P : Pre c mo tail b8 cap out x flags la hk ks) {offs : List Nat}
     rwa [hl] at this, {
       toMid := mid_of_rc P Pr (st_rows _ _ _) hfp
       len := pre_length _ _ _
+      cntsLen := (Arith.readCountsN_length _ _).trans hl
+      cnts := fun j hj ↦ by
+        rw [cnts_getD hl]
+        have hv : (if j < 17 then cntR cells c.s j else 0) < 2 ^ 32 := by
+          split
+          · exact hclt j (by assumption)
+          · decide
+        refine hw (o := 2112 + 4 * j) (j := cntG j) (keepW_of_cntW ?_) ?_ (lt_256_4 hv)
+        · rw [show 2112 + 4 * j + 8 = 2120 + 4 * j by omega]
+          exact mem_cntW hj
+        · rw [hG.cnts j hj, FrameAddress.toNat_ofNat_lt (by omega)]
       limbs := fun j hj ↦ ?_
       flagsW := ⟨hw (o := 1312) (keepW_of_flagW (by simp [flagW])) hG.g50
           (lt_256_8 (lt_trans (opWord_lt c 1) (by norm_num))),
@@ -228,11 +253,11 @@ theorem loop_goal (hp : Placed code k) (hO : OverSpec c.rt c.S)
 
 omit [Host] in
 theorem xEn_limb (c : OpCtx) (out : Nat) (cells : List Nat) (m : MachineData) {t : Nat}
-    (ht : t < 34) : xEn c out cells m (60 + t) =
+    (ht : t < 34) : xEn c out cells m (120 + t) =
       BitVec.ofNat 64 (wordOf m.dmem (c.R + BitVec.ofNat 64 (192 + 8 * t)) 8) := by
-  simp only [xEn, show 60 + t ≠ 50 by omega, show 60 + t ≠ 51 by omega, show 60 + t ≠ 54 by omega,
-    show 60 + t ≠ 57 by omega, show 60 + t ≠ 58 by omega, show 60 + t ≠ 59 by omega,
-    show ¬ (100 ≤ 60 + t ∧ 60 + t < 117) by omega, show 60 ≤ 60 + t ∧ 60 + t < 94 by omega,
+  simp only [xEn, show 120 + t ≠ 50 by omega, show 120 + t ≠ 51 by omega, show 120 + t ≠ 54 by omega,
+    show 120 + t ≠ 57 by omega, show 120 + t ≠ 58 by omega, show 120 + t ≠ 59 by omega,
+    show ¬ (100 ≤ 120 + t ∧ 120 + t < 117) by omega, show 120 ≤ 120 + t ∧ 120 + t < 154 by omega,
     and_self, ↓reduceIte, Nat.add_sub_cancel_left]
 
 omit [Host] in
@@ -242,6 +267,14 @@ theorem xEn_cell (c : OpCtx) (out : Nat) (cells : List Nat) (m : MachineData) {t
     show 100 + t ≠ 54 by omega, show 100 + t ≠ 57 by omega, show 100 + t ≠ 58 by omega,
     show 100 + t ≠ 59 by omega, show 100 ≤ 100 + t ∧ 100 + t < 117 by omega, and_self,
     ↓reduceIte, Nat.add_sub_cancel_left]
+
+omit [Host] in
+theorem xEn_cnt (c : OpCtx) (out : Nat) (cells : List Nat) (m : MachineData) {t : Nat} :
+    xEn c out cells m (cntG t) = 0 := by
+  simp only [xEn, cntG, show 200 + t ≠ 50 by omega, show 200 + t ≠ 51 by omega,
+    show 200 + t ≠ 54 by omega, show 200 + t ≠ 57 by omega, show 200 + t ≠ 58 by omega,
+    show 200 + t ≠ 59 by omega, show ¬ (100 ≤ 200 + t ∧ 200 + t < 117) by omega,
+    show ¬ (120 ≤ 200 + t ∧ 200 + t < 154) by omega, ↓reduceIte]
 
 omit [Host] in
 theorem σEn_lookup {j : Nat} (h30 : j ≠ 30) (h55 : j ≠ 55) (h56 : j ≠ 56) (h52 : j ≠ 52) :
@@ -294,9 +327,17 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
         rw [hgx 51 (by decide) (by decide) (by decide) (by decide)]
         simp [hX0, xEn]
     · show m.dmem.get? (_ + BitVec.ofNat 64 (w.off + j)) = _
-      have hw' : w ∈ limbW ∨ w ∈ cellW ∨ w ∈ midW := by
+      have hw' : w ∈ cntW ∨ w ∈ limbW ∨ w ∈ cellW ∨ w ∈ midW := by
         simpa only [List.mem_append, or_assoc] using hw
-      rcases hw' with hw' | hw' | hw'
+      rcases hw' with hw' | hw' | hw' | hw'
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hw'
+        rw [List.mem_range] at ht
+        show m.dmem.get? ((En.envAt k _ m).base 0 + _) =
+          some (Sym.byteOf ((rcOf c c.s m σ' h' tb').gE X0 (cntG t)) j)
+        rw [b0, hgx _ (by unfold cntG; omega) (by unfold cntG; omega)
+          (by unfold cntG; omega) (by unfold cntG; omega)]
+        have := hknown (j := cntG t) (D.cnts t ht) (by rw [hX0, xEn_cnt]; rfl) j hj
+        rwa [show 2112 + 4 * t + 8 + j = 2120 + 4 * t + j by omega] at this
       · obtain ⟨t, ht, hw'⟩ := List.mem_flatMap.1 hw'
         rw [List.mem_range] at ht
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hw'
@@ -310,7 +351,7 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
               (wordOf m.dmem (c.R + BitVec.ofNat 64 (192 + 8 * (2 * t))) 8) :=
             ⟨hmapped _ (by omega), rfl⟩
           have := hknown (j := limbG t) hw8 (by
-            rw [show limbG t = 60 + 2 * t from rfl, hX0, hx]
+            rw [show limbG t = 120 + 2 * t from rfl, hX0, hx]
             exact toNat_ofNat_of_wordAt hw8 le_rfl) j hj
           rwa [show 192 + 8 * (2 * t) + 8 + j = 200 + 16 * t + j by omega] at this
         · show m.dmem.get? ((En.envAt k _ m).base 0 + _) =
@@ -322,7 +363,7 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
               (wordOf m.dmem (c.R + BitVec.ofNat 64 (192 + 8 * (2 * t + 1))) 8) :=
             ⟨hmapped _ (by omega), rfl⟩
           have := hknown (j := limbG t + 1) hw8 (by
-            rw [show limbG t + 1 = 60 + (2 * t + 1) by unfold limbG; omega, hX0, hx]
+            rw [show limbG t + 1 = 120 + (2 * t + 1) by unfold limbG; omega, hX0, hx]
             exact toNat_ofNat_of_wordAt hw8 le_rfl) j hj
           rwa [show 192 + 8 * (2 * t + 1) + 8 + j = 208 + 16 * t + j by omega] at this
       · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hw'
@@ -386,12 +427,16 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
       omega)]
   refine .done _ (.inl ⟨σ', h', tb', _, P0, hE, {
     g55 := rfl, g56 := rfl, limbs := fun j hj ↦ absurd hj (Nat.not_lt_zero _),
-    cells := fun j hj ↦ ?_, g50 := ?_, g52 := ?_, g54 := ?_, g57 := ?_, g58 := ?_, g59 := ?_ },
+    cells := fun j hj ↦ ?_, cnts := fun j hj ↦ ?_, g50 := ?_, g52 := ?_, g54 := ?_, g57 := ?_, g58 := ?_, g59 := ?_ },
     fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩)
   · rw [hk (cellG j) (by unfold cellG; omega) (by unfold cellG; omega) (by unfold cellG; omega)
       (by unfold cellG; omega) (by unfold cellG; omega) (by unfold cellG; omega)
       (by unfold cellG; omega) (by unfold cellG; omega), hX0]
     exact xEn_cell c out cells m hj
+  · rw [hk (cntG j) (by unfold cntG; omega) (by unfold cntG; omega) (by unfold cntG; omega)
+      (by unfold cntG; omega) (by unfold cntG; omega) (by unfold cntG; omega)
+      (by unfold cntG; omega) (by unfold cntG; omega), hX0, xEn_cnt]
+    rfl
   · rw [hk 50 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide)]
     simp only [hX0, xEn, ↓reduceIte]

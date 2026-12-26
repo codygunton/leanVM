@@ -84,37 +84,28 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [hrdi, hrsi, hrcx]
   -- A byte of one of the regions is off the stack.
   have offR : ∀ r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))),
-      ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q := fun r hr q hq ↦ by
-    -- A region is writable (`Regions`) or a table (`RegionsRo`'s tables): both off the stack.
-    have hr' : r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ∨ r ∈ tableRegions oodTables := by
-      simp only [List.mem_append] at hr ⊢
-      tauto
-    exact Fragment.not_scratchRet_of_offStack hstk
-      (hr'.elim (fun h ↦ (hrg.1.1 r h).1) fun h ↦ (hrg.2.1 r h).1) hq
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]),
+      ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q := fun r hr q hq ↦
+    -- A region is writable or read-only (`RegionsRo`'s lists): both off the stack.
+    Fragment.not_scratchRet_of_offStack hstk
+      ((List.mem_append.mp hr).elim (fun h ↦ (hrg.1.1 r h).1) fun h ↦ (hrg.2.1 r h).1) hq
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q :=
     fun hT q hq ↦ ag q (hsa.2.2.2.1 q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).1
-  have hroSub : (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)).Sublist
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) := by
-    rw [vtableRegions_dispatch_append]
-    exact (List.sublist_append_right _ _).append_left _
   -- `mle_eval` reads `IN_TASK`'s `tls_index`, not `WORKER_ID`'s.
   have htls : (tlsIndexRegions [addrOf inTaskTlsIndexLabel]).Sublist
       (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) := by
     unfold tlsIndexRegions
     exact List.Sublist.cons_cons _ (List.nil_sublist _)
-  have hsub := (htls.append_left
-    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])).append hroSub
-  have hvtSub : (vtableRegions (dispatchVtables fillEqVtables)).Sublist
-      (vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) := by
+  -- The read-only regions: `mle_eval`'s are some of `mle_eval_par`'s; the writable ones are the same.
+  have hroSub : (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables) ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel]).Sublist
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) := by
     rw [vtableRegions_dispatch_append]
-    exact List.sublist_append_right _ _
-  -- The writable regions of `RegionsRo`: `mle_eval`'s are some of `mle_eval_par`'s.
-  have hsubW := (htls.append_left
-    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])).append hvtSub
+    exact ((List.sublist_append_right _ _).append_left _).append htls
+  have hsub := hroSub.append_left
+    (mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
   have hmono : ∀ {rs rs' : List (BitVec 64 × Nat)}, rs.Sublist rs' → ∀ p, InRegions rs p → InRegions rs' p :=
     fun hs _ ⟨r, hr, h⟩ ↦ ⟨r, hs.subset hr, h⟩
   -- The pool's memory is the same, and so is the memory of its threads.
@@ -149,14 +140,13 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [hrsi]
     refine ⟨hks.1, fun i hi ↦
       (ag _ (offR (reg m .rsi, 8 * table.length) ?_ _ (inRange_of_lt ?_))).trans (hks.2 i hi)⟩
-    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-        (List.mem_cons_of_mem _ List.mem_cons_self)))
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
     · rwa [length_flatMap_K] at hi
   · -- The point.
     rw [hrcx]
     refine fun i hi ↦ (ag _ (offR (reg m .rcx, 24 * point.length) ?_ _ (inRange_of_lt ?_))).trans (hpt i hi)
-    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+    · exact List.mem_append_left _ (List.mem_append_left _
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
     · rwa [length_flatMap_E] at hi
   · -- The tables: their own `BufAt` keeps them off the stack.
     intro t ht
@@ -170,22 +160,21 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     intro v hv
     obtain ⟨hw, hnw⟩ := hvt v (List.mem_append_right _ hv)
     refine ⟨hw.of_agree fun i hi ↦ ag _ (offR (addrOf v.1, vtableCall + 8) ?_ _ ?_), hnw⟩
-    · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr
-        ⟨(v.1, vtableCall + 8), List.mem_map.mpr ⟨v, List.mem_append_right _ hv, rfl⟩, rfl⟩))
+    · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr
+        ⟨(v.1, vtableCall + 8), List.mem_map.mpr ⟨v, List.mem_append_right _ hv, rfl⟩, rfl⟩)))
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt (by omega)
   · -- `RodataSafe`: the pool's memory is the same.
     intro r hr
-    obtain ⟨hm0, hro'⟩ := hro r ((hroSub.append htls).append_right _ |>.subset hr)
+    obtain ⟨hm0, hro'⟩ := hro r (hroSub.append_right _ |>.subset hr)
     refine ⟨fun i hi ↦ hk _ (hm0 i hi), fun i hi ↦ ?_⟩
     obtain ⟨ho, hp⟩ := hro' i hi
     exact ⟨ho, fun hpm ↦ hp (hpmE _ hpm)⟩
-  · -- `RegionsRo`: fewer writable regions, the same tables.
+  · -- `RegionsRo`: the same writable regions, fewer read-only ones.
     rw [hmr]
     unfold RegionsRo Regions
     simp only [hOS]
-    exact ⟨⟨fun r hr ↦ hrg.1.1 r (hsubW.subset hr), List.Pairwise.sublist hsubW hrg.1.2⟩, hrg.2.1,
-      fun t ht r hr ↦ hrg.2.2 t ht r (hsubW.subset hr)⟩
+    exact ⟨hrg.1, fun t ht ↦ hrg.2.1 t (hroSub.subset ht), fun t ht ↦ hrg.2.2 t (hroSub.subset ht)⟩
   · -- `ScratchPre`
     rw [hmr]
     exact fun p hp hin ↦ hsp p hp (hmono hsub p hin)
@@ -197,19 +186,25 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   · -- `SharedApart`: the pool's memory is the same.
     rw [hmr]
     refine ⟨fun q hq ↦ hsa.1 q (hpmE q hq), hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_,
-      fun hT ↦ ⟨fun q hq ↦ hk q ((hsa.2.2.2.2 hT).1 q hq), (hsa.2.2.2.2 hT).2⟩⟩
+      fun hT l hl q hq ↦ ?_, hsa.2.2.2.2.2.of_agree hk fun hT q hq ↦ ag q ?_⟩
+    rotate_left
+    · obtain ⟨h1, h2, h3, h4, h5⟩ := hsa.2.2.2.2.1 hT l hl q hq
+      exact ⟨by rw [hSR]; exact h1, h2, h3, h4, fun r hr ↦ h5 r (hsub.subset hr)⟩
+    · -- What a worker's start reads: the slots, vtables and `tls_index`es, all off the stack.
+      rcases hq with hq | ⟨l, hl, hq⟩
+      · exact (hsa.2.2.2.1 q (.inr (.inr ⟨hT, .inr hq⟩))).1
+      · exact (hsa.2.2.2.2.1 hT l hl q hq).1
     obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2.1 q (hq.imp (Or.imp_left (hpmE q)) (hwmE q))
     exact ⟨by rw [hSR]; exact h1, h2, h3, fun hin ↦ h4 (hmono (hsub.append_left _) q hin)⟩
   · -- The `tls_index`'s offset word.
     refine htw.of_agree fun i hi ↦ ag _ (offR (addrOf inTaskTlsIndexLabel, 16) ?_ _ ?_)
-    · exact List.mem_append_left _ (List.mem_append_right _
+    · exact List.mem_append_right _ (List.mem_append_right _
         (List.mem_map.mpr ⟨addrOf inTaskTlsIndexLabel, List.mem_cons_self, rfl⟩))
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt (by omega)
   · -- `IN_TASK`
     refine hin.of_agree fun i hi ↦ ag _ (offR (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ?_ _ (inRange_of_lt hi))
-    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-      (List.mem_singleton_self _)))
+    exact List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
 
 end
 

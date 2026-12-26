@@ -21,8 +21,8 @@ What differs from a hint handler:
   `fp` at the entry (`HintLocals`) and is the handlers' scratch.
 - The handler pushes its row to its table of the frame's `RowSet` (`RowsAt`: table `t` a
   `Vec<Vec<Row>>` at `1152 + 32 t`, chunks of `2^14` rows, the rows' count at `24`), whose blocks
-  it may write, grow and allocate. The model records no rows (`SegMem.row` only the fixups), so
-  the contract keeps the tables' shape, not their rows.
+  it may write, grow and allocate. The model records no rows (`SegMem.row` only the fixups): the
+  contract states the row pushed beside it (`RowNew`).
 - At the back edge (`OpEnd`), EBP is the next pc and `124(%rsp)` the next `fp`; the loop reloads
   every other register from the frame, so none is kept.
 - `OpStep` is `SegStep` (`Step.lean`) with the rows' blocks: written, swapped and handed out as
@@ -100,6 +100,35 @@ structure RowsAt (σ : RtState) (d : DataMem) (R : BitVec 64) (g : Segment) (rs 
   live : BlocksLive σ d (rowBlocks rs)
   disj : Disjoint (rowBlocks rs)
   frame : ∀ b ∈ rowBlocks rs, Apart b.1 b.2 (frameReg R).1 (frameReg R).2
+
+/-! ## What the rows hold -/
+
+/-- **Row `n` of table `t`**, its address: row `n mod 2^14` of chunk `n / 2^14`. -/
+def rowAt (x : RowTable) (t n : Nat) : BitVec 64 :=
+  (x.chunks.getD (n / chunkRows) (⟨0, 0⟩, 0)).1.ptr + BitVec.ofNat 64 (rowBytes t * (n % chunkRows))
+
+/-- **The rows of the tables `rs` in `d` are where they were in `d'`**, the tables now `rs'`: each row
+at its address, its bytes kept. -/
+def RowsOld (d d' : DataMem) (rs rs' : Nat → RowTable) : Prop :=
+  ∀ u < 6, ∀ n < (rs u).count, rowAt (rs' u) u n = rowAt (rs u) u n ∧
+    ∀ i < rowBytes u, d'.get? (rowAt (rs u) u n + BitVec.ofNat 64 i) =
+      d.get? (rowAt (rs u) u n + BitVec.ofNat 64 i)
+
+/-- **One row pushed on table `t`**, from the tables `rs` in `d` to `rs'` in `d'`, its fields `fs`
+(`(offset, bytes, value)`, as `WalkMem.rowFields`): every old row where it was, its bytes kept; the
+new row the table's last, its fields in place. -/
+structure RowNew (d d' : DataMem) (rs rs' : Nat → RowTable) (t : Nat)
+    (fs : List (Nat × Nat × Nat)) : Prop where
+  old : RowsOld d d' rs rs'
+  count : ∀ u < 6, (rs' u).count = (rs u).count + if u = t then 1 else 0
+  new : ∀ f ∈ fs, f.1 + f.2.1 ≤ rowBytes t ∧
+    WordAt d' (rowAt (rs' t) t (rs t).count + BitVec.ofNat 64 f.1) f.2.1 f.2.2
+
+/-- **The fields of a row that is no `KECCAK`'s** (`WalkMem.rowFields`): the pc, `fp`, the reads'
+counts `cs`, the bytecode count `br`. -/
+def drowFields (pc fp : Nat) (cs : List Nat) (br : Nat) : List (Nat × Nat × Nat) :=
+  [(0, 4, pc), (4, 4, fp)] ++ (List.range cs.length).map (fun i ↦ (8 + 4 * i, 4, cs.getD i 0)) ++
+    [(8 + 4 * cs.length, 4, br)]
 
 /-! ## The entry -/
 
@@ -207,13 +236,14 @@ structure OpStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : B
   hole : HoleKept m m'
 
 /-- **At the back edge**: the handler's end, EBP the next pc `pc'`, `124(%rsp)` the next `fp`,
-the machine stepped to `s'`, the rows' tables in place. -/
+the machine stepped to `s'`, the rows' tables in place, one row of fields `fs` pushed on table `t`. -/
 structure OpNext [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : SegMem GPow)
-    (pc' fp' : Nat) (m : MachineData) : Prop extends OpEnd c fw m where
+    (pc' fp' t : Nat) (fs : List (Nat × Nat × Nat)) (m : MachineData) : Prop extends OpEnd c fw m where
   pc : (reg m .rbp).toNat % 2 ^ 32 = pc'
   fp : WordAt m.dmem (c.R + 124#64) 4 fp'
   step : ∃ σ' h' tb' rs', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
-    c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs'
+    c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs' ∧
+    RowNew c.m0.dmem m.dmem c.rs rs' t fs
 
 /-- **The error's first 12 bytes from RAX and the 32-bit register `r`**: RAX the error's word at
 `192(%rsp)`, `r`'s low half its `u32` at `200(%rsp)`. -/

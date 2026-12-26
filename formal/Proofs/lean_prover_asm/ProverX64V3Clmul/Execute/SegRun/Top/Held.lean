@@ -53,7 +53,7 @@ theorem OwnHeld.agree (H : OwnHeld c yp own outs h buf d)
   bounds := H.bounds.of_agree (hf (112, 8) (by decide))
   flag := H.flag.imp fun _ ⟨h1, h2⟩ ↦ ⟨h1.of_agree (hf (7, 1) (by decide)), h2.imp_right
     fun ⟨h3, b, h4, h5⟩ ↦ ⟨h3, b, h4, h5.of_agree (hf (48, 8) (by decide))⟩⟩
-  len := H.len.imp fun _ ⟨h1, h2⟩ ↦ ⟨h1.of_agree hr, h2⟩
+  len := H.len.of_agree hr
   mem := H.mem
   nodup := H.nodup
   off := H.off

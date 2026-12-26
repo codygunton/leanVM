@@ -227,7 +227,8 @@ theorem Back.poolTable (hB : Back c σ σ' bl own nb tb tb' d d')
 /-- **`segments::run`'s precondition after a call that changes the objects** (`Back`): the objects
 at `y` with the steps `es'` (`objs`), the counts in range and the steps' (`counts`, `cnts`), an empty
 links' table at the same static group (`links`), the program pointer kept (`prog`), the bytecode
-counts at least the program's length (`len`), the streams' entries as before (`ents`). -/
+counts as many as the program's ops (`len`), the streams' entries as before (`ents`), `fp` below
+`MAX_CELLS` (`fpLt`). -/
 theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt d))
     (hB : Back c σ σ' bl own nb tb tb' d d')
@@ -236,8 +237,8 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     (counts : CountsOk y.1 y.2.1) (cnts : y.1.cnt = ProverAsm.Model.Trace.esCnt es' ∧
       y.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es')
     (links : WalkMem.LinksKept c.ma d d') (prog : ProgKept c.ma d d')
-    (len : ∃ n, WordAt d' (c.ra + 40#64) 8 n ∧ c.plan.prog.size ≤ n)
-    (ents : y.2.1.entries = x.2.1.entries) :
+    (len : WordAt d' (c.ra + 40#64) 8 c.plan.prog.size)
+    (ents : y.2.1.entries = x.2.1.entries) (fpLt : y.2.1.fp < ProverAsm.Model.Execute.maxCells) :
     SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads y es' nb tb' (c.virt d') := by
   have hso := hB.before
   have hso' := hB.after
@@ -369,6 +370,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
       have hsz := congrArg Array.size ents
       simp only [ProverAsm.Model.Execute.Run.entries, Array.size_map] at hsz
       exact Nat.le_trans h.streamsLen (Nat.le_of_eq hsz.symm)
+    fpLt := fpLt
     pos := fun b hb ↦ (hso'.apart.2.2 b (hlv b hb)).2.2.2.2.1
     consts := ⟨⟨fun l hl ↦ ⟨(hI.lookups l hl).1, (hI.lookups l hl).2, area
           (iCo (List.mem_append_left _ (List.mem_map_of_mem hl))) (h.consts.1.1 l hl).2.2⟩,

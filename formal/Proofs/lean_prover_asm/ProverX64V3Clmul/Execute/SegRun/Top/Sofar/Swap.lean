@@ -29,6 +29,7 @@ public section
 @[expose] def looseRt (rt : Runtime) : Runtime where
   budget := rt.budget
   current := rt.current
+  pre := rt.pre
   Inv τ d := ∃ σ, rt.Inv σ d ∧ (∀ p, σ.own p → τ.own p) ∧ SameThreads σ τ ∧ τ.arg = σ.arg
   inv_frame _ d d' := fun ⟨σ, h, ho, ht⟩ hs ↦ ⟨σ, rt.inv_frame σ d d' h fun p hp ↦ hs p (ho p hp), ho, ht⟩
   inv_rec τ d := by

@@ -31,7 +31,7 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.
     (h1 : S1.reg .rdi = some (.ptr 0 152) ∧ S1.reg .rcx = some (.ptr 0 472) ∧
       S1.reg .rsi = some (.load 0 48 8) ∧ S1.reg .rsp = some (.ptr 0 0) ∧
       writesWithin S1 lim = true ∧ frameFree true [] lim = true ∧
-      (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S1.mem == some (tv, t)) = true)
+      (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S1.mem == some (tv, t)) = true ∧ dxOk S1 = true)
     {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
     (htv : ∀ r, tv.eval (c.env st0.data [] [] r) = BitVec.ofNat 64 ft) (hft : ft < 2 ^ 32)
     (hft5 : ft ≠ 5)
@@ -42,14 +42,15 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.
       some [⟨[], S3, .at 7658⟩])
     (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 ((1, 0, 104) :: lim2) = true ∧
       frameFree true [] lim2 = true ∧ S3.reg .rsp = some (.ptr 0 8)) :
-    Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 :=
+    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 :=
   fault_exitG hpl hS hbaby (oo := 144) (of := 464) (by decide) (by decide) (by decide) (by decide)
-    hw1 h1 hon0 hpc (prog_load (op := 40) hprog) htv hft hft5
+    hw1 ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1, h1.2.2.2.2.2.2.1⟩ hon0 hpc
+    (prog_load (op := 40) hprog) htv hft hft5
     (fun hon ↦ by
       rcases hbd with rfl | rfl
       · exact fun _ h ↦ absurd h List.not_mem_nil
       · exact BitDecompose.alignW_ok hon)
-    hw2 (exitLeafOk_exit h3)
+    hw2 (exitLeafOk_exit h3) fun _ hm ↦ hon0.pcIs_dx hm h1.2.2.2.2.2.2.2
 
 #guard_axioms fault_exit_at
 

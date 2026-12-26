@@ -46,14 +46,14 @@ def HoleIn (m0 : MachineData) (d : DataMem) : Prop :=
 
 /-- **The runtime on the failure paths** at `σ` in `d`, the function holding the blocks `nb`, the
 compiled program's blocks `cbl` given back iff `dr`: its invariant, the live blocks apart and mapped,
-its GOT slots; what it owns its own at the entry, not data memory then or `cbl`'s; `TABLES` (its
+its GOT slots, and the threads those of the entry; what it owns its own at the entry, not data memory then or `cbl`'s; `TABLES` (its
 buffers its own at the entry or new, `TabFrom`); every other block live at the entry live; the
 blocks live now and not then among `nb` or `TABLES`' buffers, handed out since the entry
 (`NewFrom`); `nb` handed out since the entry (`Owned`), none of them `TABLES`' buffers; the hole
 as at the entry (`HoleIn`). -/
 def RtE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cbl : List HeapBlock) (dr : Bool)
     (nb : List HeapBlock) (σ : RtState) (d : DataMem) : Prop :=
-  rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d ∧
+  rt.Inv σ d ∧ LiveApart σ d ∧ (GotSlots σ d ∧ SameThreads σ0 σ) ∧
     (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions cbl a) ∧ GPowTablesAt σ d ∧ TabFrom σ0 m0 d ∧
     (∀ b ∈ σ0.live, b ∉ cbl → b ∈ σ.live) ∧ (∀ b ∈ cbl, (b ∈ σ.live ↔ dr = false)) ∧
     NewLiveIn σ0 σ d nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧ (∀ b ∈ nb, b ∉ gPowBlocks d) ∧
@@ -323,7 +323,7 @@ theorem RtE.drop (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : Lis
     (hpost : CompiledDropPost rt Sc σ cbl d1 d2) :
     d2.df = false ∧ ∃ σ', RtE rt σ0 m0 cbl true nb σ' d2.dmem ∧
       RtPost rt Sc σ σ' (InRegions cbl) d1 d2 := by
-  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt, hhk⟩ := hE
+  obtain ⟨hinv, hla, ⟨hgs, hth⟩, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt, hhk⟩ := hE
   obtain ⟨σ', hdf2, hp, hgone, hkeep, hsub, hhq⟩ := hpost
   have hcl : ∀ b ∈ cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   -- `TABLES`' buffers are none of `cbl`'s, and apart from them
@@ -335,7 +335,7 @@ theorem RtE.drop (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : Lis
     fun b hb => hkeep b (gPowBlocks_live htab hb) (cbl_not_tab hpre htf hb)
   have hnbl : ∀ x ∈ nb, x ∈ σ'.live := fun x hx =>
     hkeep x (how.2 x hx).2.1 (cbl_not_nb hpre how hx)
-  refine ⟨hdf2, σ', ⟨hp.2.1, hp.2.2.1, hp.got, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
+  refine ⟨hdf2, σ', ⟨hp.2.1, hp.2.2.1, ⟨hp.got, hp.threads.1.trans hth.1, hp.threads.2.trans hth.2⟩, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
     fun b hb hnc => hkeep b (hkl b hb hnc) hnc, fun b hb => ⟨fun h => absurd h (hgone b hb), nofun⟩,
     fun b hb hb0 => by rw [heq]; exact hnl b (hsub b hb) hb0,
     ⟨how.1, fun x hx => ⟨(how.2 x hx).1, hnbl x hx, (how.2 x hx).2.2⟩⟩,
@@ -353,7 +353,7 @@ theorem RtE.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {dr : Boo
     (hsc : ∀ a, scratch d1 Sc a → scratchRet m0 S a) (hrdi : reg d1 .rdi = x.1)
     (hpost : FreePost rt Sc σ x.2 d1 d2) :
     ∃ σ', RtE rt σ0 m0 cbl dr [] σ' d2.dmem ∧ RtPost rt Sc σ σ' (InRange x.1 x.2) d1 d2 := by
-  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt, hhk⟩ := hE
+  obtain ⟨hinv, hla, ⟨hgs, hth⟩, hown, htab, htf, hkl, hcbl, hnl, how, hnf, hnt, hhk⟩ := hE
   have hx := List.mem_singleton_self x
   have hxl : x ∈ σ.live := (how.2 x hx).2.1
   have hxm := hla.2.2 x hxl
@@ -374,7 +374,7 @@ theorem RtE.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {dr : Boo
     (hxb _ h).elim (tables_safe hpre hi).1.2.1 (tables_safe hpre hi).1.not_unm
   obtain ⟨htab', heq⟩ := tables_step hpre hp hk0 hsc htab hla hnf hGt hGb
     fun b hb => (hmem b).mpr ⟨fun he => hnt x hx (he ▸ hb), gPowBlocks_live htab hb⟩
-  refine ⟨σ', ⟨hp.2.1, hp.2.2.1, hp.got, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
+  refine ⟨σ', ⟨hp.2.1, hp.2.2.1, ⟨hp.got, hp.threads.1.trans hth.1, hp.threads.2.trans hth.2⟩, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
     fun b hb hnc => (hmem b).mpr ⟨fun he => hx0 (he ▸ hb), hkl b hb hnc⟩,
     fun b hb => ?_, fun b hb hb0 => ?_, ⟨List.nodup_nil, nofun⟩,
     fun b hb hb0 => hnf b ((hmem b).mp hb).2 hb0, nofun,

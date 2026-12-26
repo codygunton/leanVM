@@ -227,9 +227,10 @@ theorem cellLeaf0_spec {j : Nat} {S : SState} (h : cellLeaf0 j S = true) :
 
 omit [Host] in
 theorem cellErrLeaf_spec {S : SState} (h : cellErrLeaf S = true) :
-    writesWithin S [] = true ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rsi = some (.load 0 80 8) := by
+    writesWithin S [] = true ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rsi = some (.load 0 80 8) ∧
+      dxOk S = true := by
   simp only [cellErrLeaf, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
+  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
 /-! ## A cell's iteration -/
 
@@ -292,9 +293,15 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
         writesWithin S1 [(0, 0, 8), (0, of + 8, of + 12)] = true ∧
         frameFree true [] [(0, 0, 8), (0, of + 8, of + 12)] = true) →
       run ExecuteMem.code jt cuts i1 (handlerS [] [] [] []) = some lv →
-      lv.all (exitLeafOk oo []) = true → Eventually (step1 Host.exe) R st1 := by
-    intro st1 oo of i0 i1 S1 cuts lv hon1 hks1 hst1 hrsi hpc1 he hoo hof hap hfo hw1 hl1 hw2 hl2
-    refine (oom_exitAt hpl hS hbaby hoo hof hap hfo hw1 hl1 hw2 hl2 hon1 hpc1 hrsi).mono ?_
+      lv.all (exitLeafOk oo []) = true → S1.reg .rdx = some (.reg .rdx) →
+      c.PcIs (SegWalk.u32Arg st1.data .rdx) → Eventually (step1 Host.exe) R st1 := by
+    intro st1 oo of i0 i1 S1 cuts lv hon1 hks1 hst1 hrsi hpc1 he hoo hof hap hfo hw1 hl1 hw2 hl2 hdx1
+      hpcI
+    refine (oom_exitAt hpl hS hbaby hoo hof hap hfo hw1 hl1 hw2 hl2 hon1 hpc1 hrsi
+      fun m1 hm1 ↦ ?_).mono ?_
+    · have e : reg m1 .rdx = reg st1.data .rdx := hm1.regs .rdx _ hdx1
+      unfold SegWalk.u32Arg at hpcI ⊢
+      rwa [e]
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)
     · refine herr st' (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hks1 p hp), .inr (.inr
         ⟨hpc', s', eb, .outOfMemory, hon', Step.trans h0 hon1 hst1 hstep', herrAt, hfresh, ?_⟩)⟩)
@@ -356,23 +363,23 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
       of_decide_eq_true (hcA.symm.trans hc.2.1)
     have houtB : maxCells ≤ s.r.fp + offs.getD (cellOp j) 0 + cellStep j :=
       Nat.le_of_not_lt (of_decide_eq_false (hcB.symm.trans hc.1))
-    obtain ⟨hww, hrsp, hrsi⟩ := cellErrLeaf_spec hl1
+    obtain ⟨hww, hrsp, hrsi, hdx⟩ := cellErrLeaf_spec hl1
     obtain ⟨hon', hkl, hstep⟩ := hon.leaf hwf hm' hrsp hww (hl := false) (by decide)
     obtain ⟨lv, hw2, hl2⟩ := e2r_ok
     exact err st' hon' (fun p hp ↦ (hkl p (.inl hp)).trans (hL.run.keeps p hp))
       (Step.trans h0 hon hL.run.step hstep) ((hm'.regs .rsi _ hrsi).trans hprog)
       hpc' (keccakCellAt_oom2 hparts hinA houtB) (by decide) (by decide) (.inr (by decide))
-      (by decide) wE2 e2_leaf hw2 hl2
+      (by decide) wE2 e2_leaf hw2 hl2 e_dx.2 (hon.pcIs_dx hm' hdx)
   · -- `fp + offset` past `MAX_CELLS`: the first error (3565).
     have houtA : maxCells ≤ s.r.fp + offs.getD (cellOp j) 0 :=
       Nat.le_of_not_lt (of_decide_eq_false (hcA.symm.trans hc.1))
-    obtain ⟨hww, hrsp, hrsi⟩ := cellErrLeaf_spec hl2
+    obtain ⟨hww, hrsp, hrsi, hdx⟩ := cellErrLeaf_spec hl2
     obtain ⟨hon', hkl, hstep⟩ := hon.leaf hwf hm' hrsp hww (hl := false) (by decide)
     obtain ⟨lv, hw2, hl2⟩ := e1r_ok
     exact err st' hon' (fun p hp ↦ (hkl p (.inl hp)).trans (hL.run.keeps p hp))
       (Step.trans h0 hon hL.run.step hstep) ((hm'.regs .rsi _ hrsi).trans hprog)
       hpc' (keccakCellAt_oom1 hparts houtA) (by decide) (by decide) (.inl (by decide))
-      (by decide) wE1 e1_leaf hw2 hl2
+      (by decide) wE1 e1_leaf hw2 hl2 e_dx.1 (hon.pcIs_dx hm' hdx)
 
 end
 

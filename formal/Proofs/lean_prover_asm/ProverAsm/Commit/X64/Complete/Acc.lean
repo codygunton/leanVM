@@ -129,8 +129,8 @@ theorem _root_.ProverAsm.Statement.Keccak.HashManySpec.toR {L F n : Nat} (h : Ha
 `complete`'s accesses during a group's climb. -/
 theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toR {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {L F n : Nat}
     (hRd : ∀ q, completeRdG c L F n q → Rd q) (hWr : ∀ q, completeWrG c L F n q → Wr q)
-    (h : HashManySpecIn c.S0) : HashManyR c L F n (step0In Host.exe rt Rd Wr) :=
-  fun m ⟨hm, h1, h2⟩ ↦ h.specR m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩
+    (hb : rt.budget ≤ c.S0) (h : HashManySpecIn c.S0) : HashManyR c L F n (step0In Host.exe rt Rd Wr) :=
+  fun m ⟨hm, h1, h2⟩ ↦ h.specR hb m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩
 
 end
 

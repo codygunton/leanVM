@@ -349,7 +349,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
           reg st1.data .rdi + 8#64 := by
         rw [hbase0, hrdi]; bv_omega
       have hrt : ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 st2.data :=
-        ⟨hrp.2.1, hrp.2.2.1, hrp.got, fun a ha ↦ (hown a ha).imp_right (unm_of_kept hk1)⟩
+        ⟨hrp.2.1, hrp.2.2.1, ⟨hrp.got, hrp.threads⟩, fun a ha ↦ (hown a ha).imp_right (unm_of_kept hk1)⟩
       have hg20 : gC [] [] [(0, 32, 20), (0, 40, 21)] (entry.envAt k (g0 m0) m0) st2.data 20 =
           word st2.data.dmem (reg st1.data .rdi) := by
         show word _ (_ + BitVec.ofNat 64 32) = _
@@ -491,10 +491,10 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
     have hrt2 : ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 st2.data :=
       ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha ↦ hsoW a (hown1 a ha),
         ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 (hkst.trans hkp),
-        ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hsoW (fun l hl i hi h ↦ by
+        ProverAsm.Runtime.RtTail.frame hrt.2.2.1 hsoW (fun l hl i hi h ↦ by
           rcases h with h | h | h
           · exact inLim_not_got F.out hS80 hreg (by decide) l hl i hi h
-          · exact hrt.2.2.1.2.1 (g 21, bs.length) (by rw [hlv]; exact List.mem_cons_self) l hl i hi h
+          · exact hrt.2.2.1.1.2.1 (g 21, bs.length) (by rw [hlv]; exact List.mem_cons_self) l hl i hi h
           · exact F.out.2.1.2.2.2.2.2 l hl i hi (scratch_ret F.out.2.1 hS hrsp h)),
         hrt.2.2.2⟩
     have hbs1 : NativeRustcX64.bytesOf st1.data.dmem (reg m0 .rsi) bs.length = bs :=

@@ -52,6 +52,16 @@ theorem ok_new : (newKChecks wDrained.S1 wDrained.S0 wMret.S1 wPm.S0).all id = t
 theorem mem_tag : wTag.S0.mem = tagMem keccakT ∧ wTag.S1.mem = tagMem keccakT := by decide +kernel
 theorem mem_body : wBody.S0.mem = bodyMem keccakT := by decide +kernel
 theorem mem_row : rowMemOk keccakT wRow.S0 := by unfold rowMemOk; decide +kernel
+/-- The row's push writes the row's fields. -/
+theorem mem_fld : rowFldOk keccakT wRow.S0 = true := by decide +kernel
+
+/-- The drain's end's leaves stage the row's placed fills and counts, `2080(%rsp)` to `528(%rsp)`. -/
+theorem mem_staged : (∀ j < 19, ∀ i < 8, findWrite 0 (536 + 8 * j + i) wDrained.S0.mem =
+      some (.load 0 (2088 + 8 * j) 8, i)) ∧
+    ∀ j < 19, ∀ i < 8, findWrite 0 (536 + 8 * j + i) wDrained.S1.mem =
+      some (.load 0 (2088 + 8 * j) 8, i) := by
+  decide +kernel
+
 theorem rsp_row : wHdr.S0.reg .rsp = some (.ptr 0 8) ∧ wRow.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 

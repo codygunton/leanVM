@@ -100,7 +100,7 @@ theorem ok_pageCell : EdgeChk (σCellOf cellOffS) pageCut cellCut 3 wPg.S0 [] = 
   decide +kernel
 
 theorem ok_cellTag :
-    EdgeChk [(40, .load 1 64 8)] cellCut tagCut2 3 wCe.S0 (limCellAt oSp) = true := by
+    EdgeChk RowKit.σCnt cellCut tagCut2 3 wCe.S0 (limCellAt oSp) = true := by
   decide +kernel
 
 theorem mem_cell : (∀ i < 4, findWrite 3 (24 + i) wCe.S0.mem = some (cntK, i)) ∧

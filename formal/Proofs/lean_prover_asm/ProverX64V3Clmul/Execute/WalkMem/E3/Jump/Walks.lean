@@ -40,6 +40,10 @@ public theorem ent_leaves : ∀ S ∈ [wEnt.S0, wEnt.S2, wEnt.S3], S.mem = [] �
     S.reg .r15 = some (.reg .r15) ∧ S.reg .r14 = some Set.aSym := by
   decide +kernel
 
+/-- The leaves with no store load the pc (`80(%rsp)`) to EDX. -/
+public theorem ent_dx : ∀ S ∈ [wEnt.S0, wEnt.S2, wEnt.S3], dxOk S = true := by
+  decide +kernel
+
 /-- Past the three checks (`S1`, at 3806): `af` spilled to `112(%rsp)`; R14, RBX, R8 the cells. -/
 public theorem ent_go : writesWithin wEnt.S1 [(0, 120, 128)] = true ∧
     frameFree false [] [(0, 120, 128)] = true ∧
@@ -53,7 +57,8 @@ public theorem err_leaves : ∀ S ∈ [wErrC.S0, wErrD.S0, wErrF.S0],
     S.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧ S.reg .rdi = some (.ptr 0 152) ∧
     S.reg .rcx = some (.ptr 0 472) ∧ S.reg .rsi = some (.reg .rsi) ∧
     S.reg .rsp = some (.ptr 0 0) ∧ writesWithin S [(0, 0, 8), (0, 472, 476)] = true ∧
-    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true := by
+    frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
+    S.reg .rdx = some (.reg .rdx) := by
   decide +kernel
 
 /-- The errors' copies to the result (`.LBB484_1038`, `_1153`, `_1048`), then the error exit. -/

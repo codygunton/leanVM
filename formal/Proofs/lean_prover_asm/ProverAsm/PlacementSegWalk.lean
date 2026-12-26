@@ -30,6 +30,8 @@ theorem segWalkPlaced_of_allPlaced [Host] (hP : AllPlaced)
   keccakFault := Execute.placed_of_MemClosure20 hP
   shuntNext := Execute.placed_of_ExecuteWalkNext hP
   placeValue := hPV
+  link := Execute.placed_of_SegmentLink hP
+  readK := Execute.placed_of_SegmentClosure17 hP
   pop := Execute.placed_of_StreamPop hP
   rowSetDrop := Execute.placed_of_TraceRowSetRowSet hP
   eventGrowOne := Execute.placed_of_SegmentsEventGrowOne hP
@@ -37,6 +39,7 @@ theorem segWalkPlaced_of_allPlaced [Host] (hP : AllPlaced)
   fixupGrowOne := Execute.placed_of_SegmentsFixupGrowOne hP
   drowVecGrowOne := Execute.placed_of_TraceDrowGrowOne hP
   lanesGrowOne := Std.placed_of_RawVecGrowOne2 hP
+  u32GrowOne := Std.placed_of_RawVecGrowOne7 hP
   u32Reserve := Runtime.placed_of_ReserveCore hP
   krowPushMut := Execute.placed_of_TraceKrowPushMut hP
   finishGrow := Runtime.placed_of_FinishGrowCore hP

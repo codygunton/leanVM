@@ -65,8 +65,8 @@ reads of a run's trace: the rows, `bytecode_count` and `counts`.
 
 What `build` reads of them, which `prove_execution` needs for `build`'s precondition (`BuildPre`):
 
-- `execArgs`: the run's bytes are `build`'s arguments (`ExecAtUr`, lane A's `ExecAt` with the unconstrained reads
-  `e.unconstrainedReads`): the memory image's words and length, the trace (`traceData`), `cycles` and `mem_used` are
+- `execArgs`: where its 296 bytes do not wrap, the run's bytes are `build`'s arguments (`ExecAtUr`, lane A's `ExecAt` with the unconstrained reads
+  `e.unconstrainedReads`): the memory image's words, access counts and length, the trace (`traceData`), `cycles` and `mem_used` are
   the run's; every cell's access count and every bytecode count is below `counts` (`execute_once` sets `counts` one
   past the highest of both), hence below the powers `build` tabulates (`counts_le_span`), whatever the fields that
   `execArgs` leaves free (the program, the steps, the layout); the run's heap blocks (`execBlocks`) are among `bl`,
@@ -85,9 +85,11 @@ structure ExecRepr (Trace Block : Type) where
     lanesAt d' p n ks
   traceData : Trace → ProverAsm.Model.Witness.Tables.Trace × Array Nat × Nat
   execArgs : ∀ {d : DataMem} {a : BitVec 64} {e : Execution (EntryTypes Trace Block)}
-    {bl : List HeapBlock}, execAt d a e bl →
+    {bl : List HeapBlock}, NoWrap a 296 → execAt d a e bl →
     ∃ ba : ProverAsm.Contract.Layout.BuildArgs, ExecAtUr d a ba e.unconstrainedReads ∧
       ba.mem.len = e.mem.len ∧ (∀ i, (ba.mem.cell i).word = e.mem.word i) ∧
+      (∀ i, (ba.mem.cell i).count =
+        if i / ProverAsm.Model.Execute.page < e.mem.pages then (e.mem.cells i).count else 0) ∧
       (ba.trace, ba.bytecodeCount, ba.counts) = traceData e.trace ∧ ba.cycles = e.cycles ∧
       ba.memUsed = e.memUsed ∧ (∀ i < ba.mem.len, (ba.mem.cell i).count < ba.counts) ∧
       (∀ i (h : i < ba.bytecodeCount.size), ba.bytecodeCount[i] < ba.counts) ∧

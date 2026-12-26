@@ -291,7 +291,7 @@ theorem PSideG.send (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     refine hS.frame (fun x hx hpos k hlv hnbk => (hblk (x.1, k) hlv hnbk (hno x hx hpos k hlv)).1) hk
       (fun x hx hpos k hlv hnbk i hi => ((hblk (x.1, k) hlv hnbk (hno x hx hpos k hlv)).2.1.2.2 i hi).2)
       fun x hx i hi => (hkeepU _ (.inr (.inl ⟨x, hx, i, hi, rfl⟩))).1
-  refine ⟨hdf, fun p hp => ?_, hag, σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got⟩, fun p hp => ?_⟩, hk0.trans hk,
+  refine ⟨hdf, fun p hp => ?_, hag, σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hrt0.call hpost⟩, fun p hp => ?_⟩, hk0.trans hk,
     w, beta, zeta, sp, bytes, hM, hS', fun j hj => ?_, fs, cs, sp', bytes', L, hrun, ⟨pv', ?_, ?_, ?_, ?_⟩, hWf, hBn,
     ClaimsInP.keep hnwCL hCL (fun _ h => List.mem_append_right _ h) hC, fun l hl => (hF l hl).keep hnwL hLk, fun l h1 h2 => SideOk.keep hnwL hLk (hO l h1 h2),
     hQ' hBk⟩
