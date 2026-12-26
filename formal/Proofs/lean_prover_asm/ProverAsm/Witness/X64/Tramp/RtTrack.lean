@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Cut2
+public import Elf.X64.Sym.Cfg.RtPost
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverX64V3Clmul.Runtime.Common
@@ -193,7 +194,9 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
     (hborn : ∀ b ∈ bs', ∀ i < b.2,
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)) :
     RtNow rt T tbs off lines σ0 m0 bs' m2.dmem := by
-  obtain ⟨hsv, hinv, hla, hso, hown', hgot⟩ := hpost
+  have hthr := hpost.threads
+  have hgot := hpost.got
+  obtain ⟨hsv, hinv, hla, hso, hown', -⟩ := hpost
   have notG : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ G p :=
     fun i hi p hp hg ↦ by
       rcases hG p hg with h | h
@@ -211,9 +214,9 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
     · have := mapped1 p h0.2
       rw [Option.isNone_iff_eq_none.mp h] at this; cases this
     · exact (hG p h).elim h0.1 h0.2
-  refine ⟨σ', ⟨hinv, hla, hgot.1⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
+  refine ⟨σ', ⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
     fun p hp ↦ ⟨notOwn' p ((htls i hi).2.2.2.1 p hp).1 (cell_off htls0 hi hp), ((htls i hi).2.2.2.1 p hp).2⟩,
-    (congrFun hgot.2.1 i).trans (htls i hi).2.2.2.2.1,
+    (congrFun hthr.1 i).trans (htls i hi).2.2.2.2.1,
     fun p hp ↦
       let hw := (htls i hi).2.2.2.2.2.1 p hp
       ⟨hsv.2 p hw.1, notOwn' p hw.2.1 (word_off htls0 hi hp), hw.2.2⟩, fun p hp b hb hin ↦ ?_⟩, hlive, fun p hp ↦ ?_, hborn,
