@@ -706,7 +706,7 @@ theorem not_inRegions {q : BitVec 64} (hq : q.toNat < 0x6500) (rs : List (BitVec
 theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x4000 0x5000 1 tbW 0x6000 dm q) :
     q.toNat < 0x6500 := by
   unfold Statement.TranscriptTier.GrindShared DispatchShared DispatchStatics PoolMem at h
-  rcases h with (((⟨-, h | h | ⟨i, hi, hw, -⟩⟩) | h | h | h) | h | h | h | h)
+  rcases h with (((⟨-, h | h | ⟨i, hi, hw, -⟩⟩) | h | h | h) | h | h)
   all_goals first
     | exact inRange_lt h (by decide)
     | (obtain rfl : i = 0 := by omega
