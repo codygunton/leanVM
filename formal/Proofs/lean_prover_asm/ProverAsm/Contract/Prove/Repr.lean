@@ -300,13 +300,15 @@ theorem ExecAtUr.agree {d d' : DataMem} {a a' : BitVec 64} {ba : BuildArgs} {ur 
   rw [ht.2]
 
 /-- **A run as `build` reads it**, `e`'s at `a`, its heap the blocks `bl`: `ExecAtUr` with
-`e`'s memory, reads, trace, `cycles` and `mem_used`; the reads within their buffer's capacity;
+`e`'s memory (words and access counts), reads, trace, `cycles` and `mem_used`; the reads within their buffer's capacity;
 every cell's access count and every bytecode count below `counts`; the run's blocks among `bl`,
 each once. -/
 def ExecAtN {Block : Type} (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes TraceR Block))
     (bl : List HeapBlock) : Prop :=
   ∃ ba : BuildArgs, ExecAtUr d a ba e.unconstrainedReads ∧ e.unconstrainedReads.length ≤ ba.urCap ∧
     ba.mem.len = e.mem.len ∧ (∀ i, (ba.mem.cell i).word = e.mem.word i) ∧
+    (∀ i, (ba.mem.cell i).count =
+      if i / ProverAsm.Model.Execute.page < e.mem.pages then (e.mem.cells i).count else 0) ∧
     (ba.trace, ba.bytecodeCount, ba.counts) = e.trace ∧ ba.cycles = e.cycles ∧
     ba.memUsed = e.memUsed ∧ (∀ i < ba.mem.len, (ba.mem.cell i).count < ba.counts) ∧
     (∀ i (h : i < ba.bytecodeCount.size), ba.bytecodeCount[i] < ba.counts) ∧
@@ -317,9 +319,10 @@ theorem ExecAtN.agree {Block : Type} {d d' : DataMem} {a a' : BitVec 64} {e : Ex
     {bl : List HeapBlock} (h : ExecAtN d a e bl) (hnw : NoWrap a' 296) (hs : Agree d d' a a' 296)
     (hb : ∀ b ∈ bl, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
     ExecAtN d' a' e bl := by
-  obtain ⟨ba, hu, hur, hlen, hw, htr, hcyc, hmu, hcnt, hbc, hbl, hnd⟩ := h
+  obtain ⟨ba, hu, hur, hlen, hw, hcn, htr, hcyc, hmu, hcnt, hbc, hbl, hnd⟩ := h
   obtain ⟨hu', heq⟩ := ExecAtUr.agree hu hur hnw hs fun b hb' ↦ hb b (hbl b hb')
-  exact ⟨ba, hu', hur, hlen, hw, htr, hcyc, hmu, hcnt, hbc, by rw [heq]; exact hbl, by rw [heq]; exact hnd⟩
+  exact ⟨ba, hu', hur, hlen, hw, hcn, htr, hcyc, hmu, hcnt, hbc, by rw [heq]; exact hbl,
+    by rw [heq]; exact hnd⟩
 
 /-- **A run at `a`**: its bytes and blocks are those of a run as `build` reads it, at some place. -/
 def ExecAtR {Block : Type} (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes TraceR Block))
@@ -356,6 +359,11 @@ def execRepr (Block : Type) : ExecRepr TraceR Block where
     rw [NativeRustcX64.Sym.addr_add]
     exact hag _ (by omega)
   traceData := id
+  execArgs := fun hnw h ↦
+    let ⟨ba, hu, _, hr⟩ := h.at' hnw
+    ⟨ba, hu, hr⟩
+  lanesArgs := fun ⟨hl, hw⟩ ↦ ⟨by simpa using hl, fun x hx l hll ↦ by
+    simpa using hw x (by simpa using hx) l hll⟩
 
 /-- **`Trace::row_counts` counts the rows `traceData` reads** (lane A's `RowCountsOf`, for
 `execRepr`'s `traceData`): callees whose `row_counts` is `rowCountsR`. -/
