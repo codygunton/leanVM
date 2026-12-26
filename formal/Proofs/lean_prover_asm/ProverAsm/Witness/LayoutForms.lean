@@ -113,7 +113,7 @@ theorem emptyAt {a : BitVec 64} {bs : List UInt8} (h : HoldsAt dm a bs) (j : Nat
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact usize h (j + 16) (by omega) h16 (by decide), rfl⟩
 
 /-- The runtime owns nothing; the leaf is live. -/
-def σ : RtState := ⟨fun _ ↦ False, [(nd, 544)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
+def σ : RtState := ⟨fun _ ↦ False, [(nd, 544)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- The stack and the GOT. -/
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rsp) : RtPre rt 64 σ m := by
@@ -121,7 +121,7 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rsp) : RtPre 
     refine ⟨by rw [hr]; decide, by rw [hr]; decide, ?_⟩
     rw [hd, hr]
     exact mapped_of (hold 1 (by decide)) 72 (by decide)
-  refine ⟨hst, trivial, ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ ?_⟩, fun _ _ h ↦ h, ?_,
+  refine ⟨hst, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ ?_⟩, fun _ _ h ↦ h, ?_,
     fun l hl i hi h ↦ ?_⟩
   · simp only [σ, List.mem_singleton] at hb
     subst hb
