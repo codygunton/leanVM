@@ -74,6 +74,9 @@ theorem headInvU_of (he : Entry c) (hu : c.T ≠ c.Th) {O : Offs} (hO : FrameNum
     poolMap := fun i hi ↦ hd.1 _ (hpm i hi)
     poolNw := hpnw
     poolGot := hpgot
+    poolOwn := fun q hq ho ↦ by
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+      exact (hd.2.2.2.2.1 _ ho).elim (he.slot hu _ (.inl hq)).2.1 (not_isNone_of_isSome (hpm i hi))
     poolOff := fun q hq ↦ by
       obtain ⟨h1, -, h3, -, h5, h6, h7⟩ := he.slot hu q (.inl hq)
       have hreg : ∀ r ∈ c.sc.regions c.T, InRange r.1 r.2 q → False := fun r hr hin ↦

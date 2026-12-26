@@ -57,7 +57,7 @@ def SharedU (c : DispCtx) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
 /-- **The context's facts at the head before `POOL`'s setup** (`HeadInv` with no pool, one worker's
 scratch), the runtime at `σ`, the dispatcher's scratch at `c.X.tbs 0` holding `line`: `c.X.p`, `c.X.wp`
 and the other blocks `c.X.tbs i` are not read. `POOL` is not initialized; its `16` bytes are data
-memory, not wrapping, no GOT slot's, and none of the call's stack, `IN_TASK`, `WORKER_ID`,
+memory, not wrapping, no GOT slot's, and none of the runtime's, the call's stack, `IN_TASK`, `WORKER_ID`,
 `TOPOLOGY`, the dispatcher's scratch and the vtable's slot; no thread is panicking. -/
 structure HeadInvU (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
     (d : MachineData) : Prop where
@@ -84,6 +84,7 @@ structure HeadInvU (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64
   poolMap : Mapped d.dmem (addrOf poolLabel) 16
   poolNw : NoWrap (addrOf poolLabel) 16
   poolGot : GotApart (addrOf poolLabel) 16
+  poolOwn : ∀ q, InRange (addrOf poolLabel) 16 q → ¬ σ.own q
   poolOff : ∀ q, InRange (addrOf poolLabel) 16 q → ¬ K.Stk c q ∧ q ≠ c.X.it ∧
     ¬ InRange c.X.cell 8 q ∧ ¬ InRange (addrOf topologyLabel) topoBytes q ∧
     ¬ InRange (lineBlock line).1 (lineBlock line).2 q ∧

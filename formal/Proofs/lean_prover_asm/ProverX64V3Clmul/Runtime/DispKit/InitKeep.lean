@@ -74,10 +74,15 @@ theorem AtDoneU.setupAt (hS : SetupSite K c σ d0)
     · exact hno q d0.dmem (fun _ hq' ↦ hq') hq hx
   have hk' : Kept m'.dmem st.data.dmem := fun q hq ↦ by
     by_cases hw : HeadW K c q
-    · refine h.kept q ?_
-      rcases headW_stk hS.fr hsl hw with rfl | hs
-      · exact hA.mapped (.inl (.inr (.inr (.inr (.inl rfl)))))
-      · exact hS.stkMapped q hs
+    · rcases headW_stk hS.fr hsl hw with rfl | hs
+      · have hit : SetupBytes c.X.it c.X.cell (scratchCell (c.X.tbs 0) c.X.off) c.X.it :=
+          .inl (.inr (.inr (.inr (.inl rfl))))
+        exact h.kept _ (hno _ d0.dmem (fun _ hq' ↦ hq') hit) (hA.mapped hit)
+      · refine h.kept q (fun hr ↦ ?_) (hS.stkMapped q hs)
+        rcases hr with hr | hr | ⟨_, _, hr⟩
+        · exact hS.stkOwn q hs hr
+        · exact not_isNone_of_isSome (hS.stkMapped q hs) hr
+        · exact hA.not_line (hS.stkOff q hs).2 hr
     · rw [hsm q hw]
       exact hq
   obtain ⟨hsa, hll, -, hcl, ht0, hwd, hlv⟩ := htls 0 Nat.zero_lt_one
@@ -85,8 +90,9 @@ theorem AtDoneU.setupAt (hS : SetupSite K c σ d0)
     uninit := h.uninit
     cell0 := hA.cell0
     noPanic := WordAt.of_agree hA.noPanic fun i hi ↦ ?_
-    poolMap := fun i hi ↦ h.kept _ (hA.poolMap i hi)
-    topoMap := fun i hi ↦ h.kept _ (hA.topoMap i hi)
+    poolMap := fun i hi ↦ h.kept _ (hno _ d0.dmem (fun _ hq ↦ hq) (.inl (.inr (.inl (inRange_of_lt _ hi)))))
+      (hA.poolMap i hi)
+    topoMap := fun i hi ↦ h.kept _ (hno _ d0.dmem (fun _ hq ↦ hq) (.inl (.inl (inRange_of_lt _ hi)))) (hA.topoMap i hi)
     inTask := word1_of_get h.it
     cellW := hA.cellW.of_agree fun i hi ↦ ?_
     tls := fun i hi ↦ ?_

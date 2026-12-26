@@ -458,6 +458,9 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
       poolMap := fun i hi ↦ hkd _ (hT.poolOwn _ (inRange_of_lt _ hi)) (hT.poolMap i hi)
       poolNw := hT.poolNw
       poolGot := hT.poolGot
+      poolOwn := fun q hq ↦ by
+        obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
+        exact ownN _ (hT.poolMap i hi) (hT.poolOwn _ hq)
       poolOff := hT.poolOff }
   · -- the runtime: `IN_TASK` is none of its bytes
     refine ProverX64V3Clmul.Runtime.RtAt.of_same (W := (· = c.X.it)) hrtp.rtAt

@@ -70,14 +70,15 @@ structure AtDoneU (K : DispSite) (k : Nat) (c : DispCtx) (σ : RtState) (line : 
   rsp : rspOf st.data = c.base + 16#64
   df : st.data.df = false
   regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0
-  kept : Kept d0.dmem st.data.dmem
+  kept : KeptOff (RtMem σ 1 (lineU line) d0.dmem) d0.dmem st.data.dmem
   same : SameOutside d0.dmem st.data.dmem (fun q ↦ HeadW K c q ∨ InRange c.lo (c.S - 8) q ∨ Bf q ∨
     RtMem σ 1 (lineU line) d0.dmem q)
   it : st.data.dmem.get? c.X.it = some 0
   uninit : PoolUninit st.data.dmem
   eff : ∃ m m', Val σ (lineU line) σ' lines' m m' ∧ Kept d0.dmem m.dmem ∧
     SameOutside d0.dmem m.dmem (HeadW K c) ∧
-    RtStep c.rt 1 c.X.tbs c.X.off σ (lineU line) σ' lines' m m' ∧ Kept m.dmem m'.dmem ∧
+    RtStep c.rt 1 c.X.tbs c.X.off σ (lineU line) σ' lines' m m' ∧
+    KeptOff (RtMem σ 1 (lineU line) m.dmem) m.dmem m'.dmem ∧
     SameOutside m'.dmem st.data.dmem (HeadW K c)
 
 end
@@ -239,7 +240,8 @@ theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : He
     (hitR : itROk K tr itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K tr lv = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
-    (hkd : Kept d0.dmem st.data.dmem) (hregs : ∀ r ∈ tr, reg st.data r.1 = r.2.eval c d0)
+    (hkd : ∀ q, K.Stk c q ∨ q = c.X.it → (d0.dmem.get? q).isSome → (st.data.dmem.get? q).isSome)
+    (hregs : ∀ r ∈ tr, reg st.data r.1 = r.2.eval c d0)
     (hslt : ∀ s ∈ K.hslots, WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1
       (s.2.2.eval c d0).toNat)
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
@@ -262,8 +264,10 @@ theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : He
       exact hU.it_stk (hf.frame_stk hin)
   have hwf : env.WFRo :=
     (Env.wf_of (env := env)
-      ⟨⟨fun i hi ↦ hkd _ (hU.stkMapped _ (hf.frame_stack hi)), hf.frame_nw⟩,
-        ⟨fun i hi ↦ hkd _ (hU.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
+      ⟨⟨fun i hi ↦ hkd _ (.inl (hf.frame_stack hi)) (hU.stkMapped _ (hf.frame_stack hi)), hf.frame_nw⟩,
+        ⟨fun i hi ↦ hkd _ (.inr (by
+            obtain rfl : i = 0 := by omega
+            exact BitVec.add_zero _)) (hU.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
         trivial⟩ (List.pairwise_pair.mpr h01)).toWFRo
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl
@@ -401,12 +405,23 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
       have hf' := hfo
       simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
       exact (hfr2 (by omega) (by omega)).trans (free_same hU hsl hout1 hfo hi)
+    -- What the runtime could change at the call is what it could at the head, and none of it is the stack's or `IN_TASK`.
+    have hrt : ∀ q, RtMem σ 1 (lineU line) dm.dmem q → RtMem σ 1 (lineU line) d0.dmem q := fun q h ↦
+      h.imp_right (.imp_left (isNone_of_kept hkm))
+    have hnrt : ∀ q, K.Stk c q ∨ q = c.X.it → ¬ RtMem σ 1 (lineU line) d0.dmem q := fun q hq hr ↦ by
+      rcases hq with hs | rfl <;> rcases hr with hr | hr | ⟨_, _, hr⟩
+      · exact hU.stkOwn q hs hr
+      · exact not_isNone_of_isSome (hU.stkMapped q hs) hr
+      · exact hU.stackX q hs (.inl hr)
+      · exact hU.pub.itOwn hr
+      · exact not_isNone_of_isSome (hU.mapped _ sharedU_it) hr
+      · exact hU.lineApart _ hr (.inr (.inl (inRange_self _)))
     refine Eventually.bind (clear_stepU hp hU hR hitS I.okItR I.wT I.okT (hpc2.trans ht.retA)
-      (by rw [hrsp2, ht.rsp, BitVec.add_assoc]; rfl) (fun q hq ↦ hsv.2 q (hkm q hq))
+      (by rw [hrsp2, ht.rsp, BitVec.add_assoc]; rfl) (fun q h hq ↦ hsv.2 q (fun hr ↦ hnrt q h (hrt q hr)) (hkm q hq))
       (fun r hr ↦ (hsv.1 r.1 (List.all_eq_true.mp I.okSv r hr)).trans (htr1 r hr)) hsl2 hff2)
       fun s3 h3 ↦ .done _ (.inr ⟨σ', lines', ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
-    refine ⟨e1, e2, e3.trans hdf2, e4, fun q hq ↦ e5 q (hsv.2 q (hkm q hq)), fun q hq ↦ ?_, e7,
+    refine ⟨e1, e2, e3.trans hdf2, e4, fun q hr hq ↦ e5 q (hsv.2 q (fun h ↦ hr (hrt q h)) (hkm q hq)), fun q hq ↦ ?_, e7,
       huninit _ fun q hq ↦ (e6 q (hsIt q hq)).trans (hst2 q hq),
       dm, s2.data, hval, hkm, hout1, hst, hsv.2, fun q hq ↦ e6 q fun e ↦ hq (.inl e)⟩
     refine (e6 q fun e ↦ hq (.inl (.inl e))).trans (Eq.trans (hso q fun hx ↦ ?_)
@@ -422,18 +437,18 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
   · -- no task
     have hout1 : SameOutside d0.dmem s1.data.dmem (HeadW K c) := by rw [hd1]; exact h.keep.outside
     have hkd1 : Kept d0.dmem s1.data.dmem := by rw [hd1]; exact h.keep.kept
-    refine Eventually.bind (clear_stepU hp hU hR hitS I.okItR I.wE I.okE hpc1 hrsp1 hkd1 hregs1
+    refine Eventually.bind (clear_stepU hp hU hR hitS I.okItR I.wE I.okE hpc1 hrsp1 (fun q _ hq ↦ hkd1 q hq) hregs1
       (fun s hs ↦ by rw [hd1]; exact h.keep.slots s hs)
       fun o hfo i hi ↦ free_same hU hsl hout1 hfo hi) fun s3 h3 ↦ .done _ (.inr ⟨σ, lineU line, ?_⟩)
     obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := h3
     have hsame : SameOutside d0.dmem s3.data.dmem (HeadW K c) := fun q hq ↦
       (e6 q fun e ↦ hq (.inl e)).trans (hout1 q hq)
-    exact ⟨e1, e2, e3.trans hdf1, e4, fun q hq ↦ e5 q (hkd1 q hq), fun q hq ↦
+    exact ⟨e1, e2, e3.trans hdf1, e4, fun q _ hq ↦ e5 q (hkd1 q hq), fun q hq ↦
         hsame q fun hx ↦ hq (.inl hx), e7,
       huninit _ fun q hq ↦ hsame q (hWoff q (.inr (.inl hq)) (hsIt q hq)),
       d0, d0, hempty hn0, fun _ hq ↦ hq, fun _ _ ↦ rfl,
       ⟨hU.rt, hU.tls, fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), fun _ hb _ ↦ hb, fun _ hq ↦ .inl hq,
-        fun _ hb hnb ↦ absurd hb hnb, rfl, rfl⟩, fun _ hq ↦ hq, hsame⟩
+        fun _ hb hnb ↦ absurd hb hnb, rfl, rfl⟩, fun _ _ hq ↦ hq, hsame⟩
 
 end
 

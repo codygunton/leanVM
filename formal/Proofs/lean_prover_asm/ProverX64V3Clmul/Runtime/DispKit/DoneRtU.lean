@@ -71,7 +71,11 @@ theorem AtDoneU.dispatchRt (hU : HeadInvU K c σ line d0) (hl : lines 0 = line) 
     · exact h4 h
   have hk' : Kept m'.dmem st.data.dmem := fun q hq ↦ by
     by_cases hw : HeadW K c q
-    · exact h.kept q (hW q hw).2.2.1
+    · refine h.kept q (fun hr ↦ ?_) (hW q hw).2.2.1
+      rcases hr with hr | hr | ⟨_, _, hr⟩
+      · exact (hW q hw).1 hr
+      · exact not_isNone_of_isSome (hW q hw).2.2.1 hr
+      · exact (hW q hw).2.2.2 hr
     · rw [hsm q hw]
       exact hq
   -- the statics and `WORKER_ID`: kept
@@ -90,7 +94,12 @@ theorem AtDoneU.dispatchRt (hU : HeadInvU K c σ line d0) (hl : lines 0 = line) 
   have hstate : PoolState σ' c.X.T 1 pool wp c.X.cell ⟨c.X.tbs, c.X.off, lines'⟩ st.data.dmem := by
     refine .inr ⟨rfl, h2, hlt, TopologyAt.of_agree hU.pub.topo fun i hi ↦ statKeep _ (.inl (inRange_of_lt _ hi)),
       h.uninit, WordAt.of_agree hU.noPanic fun i hi ↦ statKeep _ (.inr (.inr (inRange_of_lt _ hi))),
-      fun i hi ↦ h.kept _ (hU.poolMap i hi), hU.poolNw, hU.poolGot, hcell, hcnw, ?_, fun i hi ↦ ?_, hcg⟩
+      fun i hi ↦ h.kept _ (fun hr ↦ ?_) (hU.poolMap i hi), hU.poolNw, hU.poolGot, hcell, hcnw, ?_, fun i hi ↦ ?_, hcg⟩
+    · have hq := inRange_of_lt (addrOf poolLabel) hi
+      rcases hr with hr | hr | ⟨_, _, hr⟩
+      · exact hU.poolOwn _ hq hr
+      · exact not_isNone_of_isSome (hU.poolMap i hi) hr
+      · exact (hU.poolOff _ hq).2.2.2.2.1 hr
     · rw [← hw0]
       refine hU.pub.cellW.of_agree fun i hi ↦ ?_
       have hq := inRange_of_lt c.X.cell hi
