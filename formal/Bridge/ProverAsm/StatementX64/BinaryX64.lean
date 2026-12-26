@@ -189,8 +189,9 @@ is at their addresses is a condition on the runtime, `StopsApart` in `LinkedRunt
 `std::io::stdio::_eprint` (`.LStdioEprint_15`) has neither: that function is not ingested, and nothing here
 claims that its return address is recognized.
 
-Its proof uses only the structural part of acceptance, but for two facts: the thread-locals' layout
-(`verifyX64Elf_tls`) and, in (R), that a `ud2` takes two bytes (`verifyX64Elf_ud2SizeExt`). That the bytes of
+Its proof uses only the structural part of acceptance, but for three facts: the thread-locals' layout
+(`verifyX64Elf_tls`); in (R), that a `ud2` takes two bytes (`verifyX64Elf_ud2SizeExt`); and, for
+`LinkedPlaces`, the relocated tables' place and range (`x64RelroPlaceCheck`, `x64Low31Check`). That the bytes of
 `elfBytes` decode to these programs at these addresses, and the checks of the tables' bytes, are executable
 checks of `verifyX64ElfBytes` (`check-linked-elf-prover-x64`) that no other part of it uses. -/
 def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
