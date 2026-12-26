@@ -64,7 +64,8 @@ theorem grow_bytes_spec [Host] {rt : Runtime} {S S0 k : Nat} {tr : Steps} [Takes
     have hz : ∀ r, (σ.own r ∨ NativeRustcX64.Sym.Cfg.Unm m r ∨ b.In r) → Zone σ (bufBlk p cap) m r := fun r h ↦
       h.imp id fun h ↦ h.imp id (hin r)
     refine ⟨⟨h11.saved, h16.1, h16.2.1, fun r hr ↦ h11.same r fun h' ↦ hr ?_, fun r hr ↦ ?_, h16.2.2⟩,
-      fun r hr ↦ hz r (h17 r hr), fun R' hR' ↦ ⟨[], ?_⟩, fun x hx r hr ↦ ?_, h13, h11.df⟩
+      fun r hr ↦ hz r (h17 r hr), fun R' hR' ↦ ⟨[], ?_⟩, fun x hx r hr ↦ ?_, h13, h11.df,
+      fun x hx ↦ ?_⟩
     · exact h'.imp id fun h' ↦ h'.imp id fun h' ↦ h'.imp (fun h' ↦ h'.imp id (hin r)) id
     · exact (hz r (h17 r hr)).imp id fun h ↦ h.imp id .inr
     · rw [h19]
@@ -79,6 +80,14 @@ theorem grow_bytes_spec [Host] {rt : Runtime} {S S0 k : Nat} {tr : Steps} [Takes
     · rw [List.mem_singleton] at hx
       subst hx
       exact hz r (h20 r hr)
+    · rw [h19] at hx
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact .inr fun r hr ↦ hz r (h20 r hr)
+      · refine .inl ?_
+        by_cases h0 : cap = 0
+        · rwa [ite_eq_left h0] at hx
+        · rw [ite_eq_right h0] at hx
+          exact List.mem_of_mem_erase hx
   · rw [hc] at hi
     rw [hq]
     have h21 := h18 i (by rw [hlen]; exact hi)

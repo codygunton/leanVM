@@ -607,7 +607,7 @@ theorem _root_.ProverAsm.Runtime.Topo.Eff.of_noEffect (h : RtPre rt S' σ m1) (h
     GotSlots.of_sameOutside h.2.2.2.2.1 hs fun l hl i hi h' ↦ h.2.2.2.2.2 l hl i hi (hin _ h'),
     rfl, rfl⟩,
     fun p hp ↦ .inl hp, fun R hR ↦ ⟨[], hR⟩, fun b hb ↦ (nomatch hb),
-    HoleKept.of_sameOutside hs fun p hp ↦ stackOk_mapped h.1 (hin p hp), hd⟩
+    HoleKept.of_sameOutside hs fun p hp ↦ stackOk_mapped h.1 (hin p hp), hd, fun _ hb ↦ .inl hb⟩
 
 /-- `memcpy` into bytes that are not the runtime's. -/
 theorem _root_.ProverAsm.Runtime.Topo.Eff.of_memcpy (h : RtPre rt S' σ m1) (hp : UpToScratch S' MemcpyPost m1 m2)
@@ -627,13 +627,14 @@ theorem _root_.ProverAsm.Runtime.Topo.Eff.of_memcpy (h : RtPre rt S' σ m1) (hp 
       (fun h' ↦ h.2.2.2.2.2 l hl i hi (hin _ h')) fun h' ↦ hg l hl i hi h',
     rfl, rfl⟩,
     fun p hp ↦ .inl hp, fun R hR ↦ ⟨[], hR⟩, fun b hb ↦ (nomatch hb),
-    HoleKept.of_sameOutside hs fun p hp ↦ hp.elim (fun hp ↦ stackOk_mapped h.1 (hin p hp)) fun hp ↦ (hdst p hp).1, hd⟩
+    HoleKept.of_sameOutside hs fun p hp ↦ hp.elim (fun hp ↦ stackOk_mapped h.1 (hin p hp)) fun hp ↦ (hdst p hp).1,
+    hd, fun _ hb ↦ .inl hb⟩
 
 /-- The runtime's call that takes and gives nothing. -/
 theorem _root_.ProverAsm.Runtime.Topo.Eff.of_same (hp : RtPost rt S' σ σ' G m1 m2) (hg : NoGift σ σ' m1)
     (hl : σ'.live = σ.live) (hh : HoleKept m1 m2) (hd : m2.df = false) : Eff rt S' σ σ' G [] [] m1 m2 :=
   ⟨rtPost_mono hp fun _ h ↦ .inl h, fun p hp' ↦ (hg p hp').imp id .inl, fun R hR ↦ ⟨[], by rw [hl]; exact hR⟩,
-    fun b hb ↦ (nomatch hb), hh, hd⟩
+    fun b hb ↦ (nomatch hb), hh, hd, fun b hb ↦ .inl (hl ▸ hb)⟩
 
 end
 

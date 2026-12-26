@@ -270,14 +270,14 @@ theorem _root_.ProverAsm.Runtime.Topo.Eff.unhide {σ' : RtState} (h0 : Hidden N 
     (h : Hid rt N H m.dmem (hst N σ (take ++ R)) σ m.dmem)
     (e : Eff (hideRt rt N H m.dmem) S (hst N σ (take ++ R)) σ' G take give m m') :
     ∃ σ1, Eff rt S σ σ1 G take give m m' ∧ Hidden N H σ1 give m' ∧ ∀ p, N p → m'.dmem.get? p = m.dmem.get? p := by
-  obtain ⟨⟨q1, ⟨σ1, h1⟩, q3, q4, q5, q6, q7⟩, e2, e3, e4, e5, e6⟩ := e
+  obtain ⟨⟨q1, ⟨σ1, h1⟩, q3, q4, q5, q6, q7⟩, e2, e3, e4, e5, e6, e7⟩ := e
   obtain ⟨h2, h3⟩ := h1.real ho q3 q6
   have up : ∀ p, σ1.own p → σ'.own p := fun p hp ↦ (h1.own p).mpr (.inl hp)
   have hN : ∀ b ∈ σ'.live, OffN N b.1 b.2 := fun b hb i hi hn ↦ q3.1 b hb i hi ((h1.own _).mpr (.inr hn))
   obtain ⟨lk0, hlk0⟩ := e3 R (List.Perm.refl _)
   have ht : SameThreads σ σ1 := ⟨h1.thrs.1.symm.trans q7.1, h1.thrs.2.symm.trans q7.2⟩
   refine ⟨σ1, ⟨⟨q1, h1.inv, h2, fun p hp ↦ ?_, fun p hp ↦ ?_, h3, ht⟩, fun p hp ↦ ?_, fun R' hR' ↦ ?_,
-    fun b hb p hp ↦ ?_, e5, e6⟩, ⟨⟨lk0 ++ R, h1.live.trans (hlk0.append_right H),
+    fun b hb p hp ↦ ?_, e5, e6, fun b hb ↦ ?_⟩, ⟨⟨lk0 ++ R, h1.live.trans (hlk0.append_right H),
     fun b hb ↦ hN b (hlk0.mem_iff.mpr hb)⟩, h0.blk, fun p hn ↦
     ⟨by rw [h1.same p hn]; exact ho.map p hn, h1.off p hn⟩, h0.got⟩, h1.same⟩
   · by_cases hn : N p
@@ -297,6 +297,12 @@ theorem _root_.ProverAsm.Runtime.Topo.Eff.unhide {σ' : RtState} (h0 : Hidden N 
     refine (e4 b hb p hp).imp (fun h' ↦ h'.resolve_right fun hn ↦ ?_) id
     obtain ⟨i, hi, rfl⟩ := inRange_off hp
     exact hN b (hlk.mem_iff.mpr (List.mem_append_left _ hb)) i hi hn
+  · rcases List.mem_append.mp (h1.live.mem_iff.mp hb) with hb | hb
+    · refine (e7 b hb).imp (fun hb ↦ h.live.mem_iff.mpr (List.mem_append_left _ hb)) fun hz p hp ↦
+        (hz p hp).imp (fun h' ↦ h'.resolve_right fun hn ↦ ?_) id
+      obtain ⟨i, hi, rfl⟩ := inRange_off hp
+      exact hN b hb i hi hn
+    · exact .inl (h.live.mem_iff.mpr (List.mem_append_right _ hb))
 
 end
 

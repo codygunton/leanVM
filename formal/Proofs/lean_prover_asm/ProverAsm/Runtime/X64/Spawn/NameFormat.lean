@@ -83,8 +83,14 @@ theorem name_format_specR [Host] {tr : Steps} {rt : Runtime} {S S0 : Nat} (h : F
   obtain ⟨hd, σ', eb, c, p, hpost, hno, ⟨w1, w2, w3, hc, hc', -, -⟩, heb, hl, hh, hk⟩ := h14
   have hpos : 0 < c := Nat.lt_of_lt_of_le (Nat.zero_lt_succ _) hc
   obtain ⟨-, rfl⟩ := heb.resolve_left fun h ↦ absurd h.1 (Nat.ne_of_gt hpos)
-  refine ⟨σ', p, c, _, ⟨rtPost_mono hpost fun _ ↦ .inl, fun q hq ↦ ?_, fun R hR ↦ ⟨[], ?_⟩, fun b hb q hq ↦ ?_, hk, hd⟩,
-    hpos, hc', w1, w2, w3, hc⟩
+  have hz : ∀ q, InRange p c q → Zone σ [] m q := fun q hq ↦ by
+    obtain ⟨j, hj, rfl⟩ := inRange_off hq
+    rcases ((hh _ (List.mem_singleton_self _)).2.2 j hj).1 with h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact h.elim
+  refine ⟨σ', p, c, _, ⟨rtPost_mono hpost fun _ ↦ .inl, fun q hq ↦ ?_, fun R hR ↦ ⟨[], ?_⟩, fun b hb q hq ↦ ?_, hk, hd,
+    fun b hb ↦ ?_⟩, hpos, hc', w1, w2, w3, hc⟩
   · rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
@@ -93,11 +99,11 @@ theorem name_format_specR [Host] {tr : Steps} {rt : Runtime} {S S0 : Nat} (h : F
     exact hR.cons _
   · rw [List.mem_singleton] at hb
     subst hb
-    obtain ⟨j, hj, rfl⟩ := inRange_off hq
-    rcases ((hh _ (List.mem_singleton_self _)).2.2 j hj).1 with h | h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-    · exact h.elim
+    exact hz q hq
+  · rw [hl] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact .inr hz
+    · exact .inl hb
 
 /-- **The name's contract**, from `format!`'s. -/
 theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (h : FormatInnerSpec rt S0) (hle : S0 ≤ S) :
