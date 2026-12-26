@@ -53,11 +53,20 @@ theorem tlsWord_j (P : LabelPlan) {r : Path} : WordAt (mem r) (addrOf inTaskTlsl
   exact ⟨mapped_at hold_tls 8 8 (by rw [List.length_replicate]; decide),
     (wordOf_at hold_tls 8 8 (by rw [List.length_replicate]; decide)).trans (by decide +kernel)⟩
 
+/-- The statics are off the address `0`. -/
+theorem statics_pos_j (P : LabelPlan) : ∀ t ∈ proverData, 0 < (Kraken.label! t.1).toBitVec.toNat := by
+  intro t ht
+  obtain ⟨i, hi, rfl⟩ := mem_dat ht
+  have hb := dat_bounds i hi
+  have h : (Kraken.label! (dat i).1).toBitVec = BitVec.ofNat 64 (datAddr i) := P.dat i hi
+  rw [h, toNat_lit (n := datAddr i) (by omega)]
+  omega
+
 /-- **`EntryRoOpen` at the joint witness**, its relative words' targets below `2^31`. -/
 theorem entryRoOpen_j (P : LabelPlan) {r : Path}
     (h : ∀ t ∈ proverRelro, ∀ l, RelroItem.rel32 l ∈ t.2 → (addrOf l).toNat < 2 ^ 31) :
     EntryRoOpen (mem r) :=
-  ⟨relroNear_j P h, tlsWord_j P, tlsOffStatics_j P⟩
+  ⟨relroNear_j P h, tlsWord_j P, tlsOffStatics_j P, statics_pos_j P⟩
 
 end
 

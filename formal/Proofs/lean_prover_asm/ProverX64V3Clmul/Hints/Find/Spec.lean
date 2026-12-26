@@ -18,6 +18,7 @@ namespace ProverX64V3Clmul.Hints.FindProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.GPowFind
 open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Statement (AtAllocFailure)
 
 public section
 
@@ -90,7 +91,7 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
         OptU32 st'.data (t.findBelow ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat) ∧
         ∀ p, InRange (reg m0 .rdi) gpowBytes p ∨ InRegions (h.blocks t) p →
           st'.data.dmem.get? p = m0.dmem.get? p) ∨
-      AtStop st') st := by
+      AtAllocFailure st') st := by
   set n := S + findFrame
   set a := reg m0 .rdi
   obtain ⟨hlive, hamap, hdis, hnown, -⟩ := hheap

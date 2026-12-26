@@ -74,7 +74,6 @@ theorem walkMemCallees_of_calls (hp : WalkMemPlaced) (hc : HeapCalls rt S0) (hdk
   obtain ⟨_, hur⟩ := hp.u32Reserve
   obtain ⟨_, hfg⟩ := hp.finishGrow
   obtain ⟨_, hin⟩ := hp.hints.insert
-  obtain ⟨_, hex⟩ := hp.hints.extend
   obtain ⟨_, hiv⟩ := hp.hints.inv
   obtain ⟨_, hfr⟩ := hp.hints.frobenius
   obtain ⟨g1, g2, g3⟩ := growFields_of_contracts hdg hlg hur hfg hc.malloc hc.realloc (S := S) (by omega)
@@ -102,8 +101,7 @@ theorem walkMemCallees_of_calls (hp : WalkMemPlaced) (hc : HeapCalls rt S0) (hdk
       spread := spreadField_of_contracts hsp hug hfg hc.malloc hc.realloc hc.free (by omega)
         (grow 352 (by omega)) (herr 432 (by omega))
       extend := ⟨S - 112, by show S - 112 + 112 = S; omega,
-        Hints.extend_of_calls hp.hints hc hdk h32 (by omega),
-        fun σ h t ↦ Hints.extend_stop (S := S - 112) hex hdk (by omega) σ h t⟩
+        Hints.extend_alloc_of_calls hp.hints hc hdk h32 (by omega)⟩
       logMiss := ⟨S - 48, by show S - 48 + 48 = S; omega, Hints.logMiss_of_calls hp.hints hc hdk h32 (by omega)⟩
       dlog := ⟨S - 48, by show S - 48 + 48 = S; omega, Hints.dlog_of_calls hp.hints hc hdk h32 (by omega)⟩
       heapBase := ⟨_, S - 96, hhb, by unfold HeapBase.budget HeapBase.hbFrame; show S - 96 + 48 + 48 = S; omega,

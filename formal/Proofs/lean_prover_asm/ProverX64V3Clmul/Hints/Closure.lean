@@ -31,14 +31,14 @@ variable [Host] {k : Nat}
 /-- **`TABLE`'s closure meets its contract**, given `GPow::new`'s, `Index::insert`'s, `memcpy`'s
 and `F64::inv`'s. -/
 theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {U : Nat}
-    (hnew : GPowNewSpec rt U) (hins : InsertSpec rt (U + 1232)) (hcpy : MemcpySpec (U + 1312))
+    (hnew : GPowNewAllocSpec rt U) (hins : InsertAllocSpec rt (U + 1232)) (hcpy : MemcpySpec (U + 1312))
     (hinv : Spec (Kraken.label! invSym) Field.Inv.InvPre Field.Inv.InvPost) :
     TableClosureSpec rt (U + 1312) := by
-  intro σ slot m hpre
+  intro hlink σ slot m hpre
   let c : CCall := ⟨rt, U, σ, slot, m⟩
   have C : CCtx c := ⟨hpre⟩
   rw [show tableClosureLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
-  refine (entry_step hp hdk C hnew (st := ⟨m, _⟩) rfl rfl).bind fun st h ↦ ?_
+  refine (entry_step hp hdk C hlink hnew (st := ⟨m, _⟩) rfl rfl).bind fun st h ↦ ?_
   rcases h with h | h
   · exact .done _ (.inr h)
   refine (loop_step hp hdk C hins _ 0 st rfl (by decide) h).bind fun st h ↦ ?_

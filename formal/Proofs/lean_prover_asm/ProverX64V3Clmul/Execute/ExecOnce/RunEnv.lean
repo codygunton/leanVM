@@ -262,6 +262,18 @@ theorem lineAt_congr {sc : BitVec 64} {b : Region}
 theorem topo_congr (hag : ∀ q, DispFix off σ q → d'.get? q = d.get? q) (h : TopologyAt T d) : TopologyAt T d' :=
   TopologyAt.of_agree h fun _ hi ↦ hag _ (.inl (inR (Nat.lt_of_lt_of_le hi (by decide))))
 
+/-- **A byte of the dispatcher's is written by the setup or a dispatch, or one of the pool's variables** (`PoolVars`),
+with two threads or more: read-only data off both is off all of `DispFix`. -/
+theorem dispFix_writes (h : TopologyAt T d) (hT : 2 ≤ T) {q : BitVec 64} (hq : DispFix off σ q) :
+    RunWrites off σ d q ∨ PoolVars σ q := by
+  rcases hq with hq | hq | hq | hq | hq | hq
+  · exact .inr (.inl hq)
+  · exact .inl (.inr (.inr (.inr (.inl ⟨T, h, hT, .inl hq⟩))))
+  · exact .inr (.inr (.inl hq))
+  · exact .inl (.inl hq)
+  · exact .inr (.inr (.inr hq))
+  · exact .inl (.inr (.inl hq))
+
 /-- `OnThreads` on memories that hold the same count. -/
 theorem onThreads_congr {F : Prop} (h : TopologyAt T d) (h' : TopologyAt T d') : OnThreads d' F ↔ OnThreads d F :=
   ⟨fun ⟨_, ht, h2, hf⟩ ↦ ⟨T, h, topo_eq ht h' ▸ h2, hf⟩, fun ⟨_, ht, h2, hf⟩ ↦ ⟨T, h', topo_eq ht h ▸ h2, hf⟩⟩

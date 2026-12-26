@@ -22,6 +22,7 @@ open ProverX64V3Clmul.Execute.ExecuteMem2 ProverX64V3Clmul.Execute.Word
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_writes Frame.of_post Frame.trans Frame.mono
   scratchRet_iff scratch_iff isNone_of_kept not_isNone_of_isSome)
 open ProverX64V3Clmul.Execute.Grow (load_word)
+open ProverAsm.Statement (AtAllocFailure)
 
 /-! ## Ranges -/
 
@@ -279,7 +280,7 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       HeapRun rt S σ0 h t (t.logMiss (kOf x) maxCells).2 tb m0 st'.data ∧
       ResOut st'.data.dmem (reg m0 .rdi) x (reg m0 .rcx) (reg m0 .r8) (t.logMiss (kOf x) maxCells).1) ∨
-      AtStop st') st := by
+      AtAllocFailure st') st := by
   have B := M.base
   have hT := H.T
   have hT48 := H.T48
@@ -336,12 +337,12 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
         rw [KeccakGkr.toNat_add_of_lt (i := 8) (by rw [hsb]; omega), hsb]; omega
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb8]; omega), hsb8] at hc; omega
   have hpre := H.miss_pre e_rsp1 hk01 hs01 (hm1.df.trans B.df) e_rdi1 e_rdx1
-  refine call_leafS (env := mEnv k m0 st.data) (Stp := AtStop)
+  refine call_leafS (env := mEnv k m0 st.data) (Stp := AtAllocFailure)
     (Q := fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ0 σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
         m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
         OffTable tb' ((reg m .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 m' r.1)
-    hpc1 (fun m hP ↦ hlm σ0 h t tb m hP) hpre
+    hpc1 (hlm σ0 h t tb) hpre
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h' ↦ .done _ (.inr h')
   obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hoff2, hopt⟩ := hQ
   rw [e_rdi1] at hrp hnown2 hgpow2 hoff2

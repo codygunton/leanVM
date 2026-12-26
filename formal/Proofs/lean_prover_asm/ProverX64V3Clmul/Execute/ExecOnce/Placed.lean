@@ -16,7 +16,7 @@ address) and from facts the caller states anyway:
   either one of the caller's objects that does not wrap around, or a live block.
 
 Two hypotheses stay explicit, owed by their owners: the walk kit's shared reads (`K.reads`) and the
-pool's reads and writes (`E.reads`, `E.writes`), each off the image's regions.
+dispatches' writes (`E.writes`), each off the image's regions.
 
 `SegRunPre.of_statics` then gives `segments::run`'s precondition from `ExecOnceStatics`, those
 facts, and the caller's state (`SegRunCaller`).
@@ -65,7 +65,7 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     (hObj : ∀ o ∈ [(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
       (reg m .r8, 24)] ++ bl, (o ∈ objs ∧ NoWrap o.1 o.2) ∨ o ∈ σ.live)
     (hK : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p)
-    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p) :
+    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p) :
     SegRunPlaced K E S σ bl tb m := by
   -- The parts of `segRunImageRegions`.
   have mRo : ∀ r ∈ roData, r ∈ segRunImageRegions := fun r hr ↦ by
@@ -136,7 +136,7 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     have hr' := hs r hr
     ⟨hS.mapped r hr', hS.noWrap r hr', hS.got r hr', fun i hi ↦
       ⟨offS r hr' i hi, hS.notOwned _ (inR r hr' i hi), offW _ (inR r hr' i hi),
-        offTM _ (inR r hr' i hi), (hE _ (inR r hr' i hi)).1, (hE _ (inR r hr' i hi)).2,
+        offTM _ (inR r hr' i hi), hE _ (inR r hr' i hi),
         fun b hb hin ↦ notIn_of_apart (hS.noWrap r hr') (hLM b hb).2.1 (hS.offLive r hr' b hb)
           (inRange_off0 hi) hin⟩⟩
   exact {
@@ -156,7 +156,7 @@ theorem SegRunPlaced.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {S : N
     runRoOwn := fun p hp ↦ hS.notOwned p (inRegions_sub mRr hp)
     runRoApart := fun p hp ↦
       have hp' := inRegions_sub mRr hp
-      ⟨offW p hp', offTM p hp', (hE p hp').1⟩
+      ⟨offW p hp', offTM p hp', hE p hp'⟩
     segRo := placed mSr
     pools := placed mPl
     roReads := hK
@@ -213,7 +213,7 @@ theorem SegRunPre.of_statics [Host] {K : MemWalkKit} {E : DispatchEnv} {rt : Run
     (hObj : ∀ o ∈ [(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
       (reg m .r8, 24)] ++ bl, (o ∈ objs ∧ NoWrap o.1 o.2) ∨ o ∈ σ.live)
     (hK : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p)
-    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p)
+    (hE : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p)
     (hC : SegRunCaller K E rt S σ plan prog threads x es bl tb m) :
     SegRunPre K E rt S σ plan prog threads x es bl tb m :=
   SegRunPre.of_image hS.image

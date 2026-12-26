@@ -22,6 +22,7 @@ open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.
 open ProverX64V3Clmul.Hints.FindProof (run_block load_eq_wordOf tableMem_off_stack not_both
   add_sub_toNat)
 open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ variable [Host] {k : Nat}
 theorem to_b1 (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     (hinit : TableInitSpec rt Sd) {σ : RtState} {tb : Option GPowHdr} {m0 : MachineData}
     {R : MachineState → Prop} (hpre : DlogPre rt (Sd + initFrame) σ tb m0)
-    (hstop : ∀ st, AtStop st → R st)
+    (hstop : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σ1 h, Mid k rt (Sd + initFrame + dlogFrame) σ σ1 tb h m0 st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.label! boundedDlogLabel⟩ := by

@@ -19,6 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execut
 open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt)
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -101,7 +102,7 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     (htboff : TableBlocksOffStack tb m0 (Sd + dlogFrame + findFrame))
     (hst : In k c (rspOf m0) bound x s d1 b5Offset st) (hpu : Pushed m0 d1)
     (hs01 : SameOutside m0.dmem d1 (InRange (rspOf m0 - 40#64) 40)) (hk01 : Kept m0.dmem d1)
-    (hstop : ∀ st, AtStop st → R st)
+    (hstop : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st' σ' g, Frame rt σ σ' (scratch m0 (Sd + dlogFrame + findFrame)) (TableMem (some g))
       m0 st'.data → HoleKept m0 st'.data → DlogTableAt σ' st'.data.dmem (some g) → TableStep tb (some g) →
       LiveSwap σ σ' [] (tableNew tb (some g)) →

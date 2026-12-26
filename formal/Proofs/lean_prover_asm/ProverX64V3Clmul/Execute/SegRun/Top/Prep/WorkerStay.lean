@@ -61,7 +61,7 @@ theorem LIn.placed (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st) {rs : 
     (h : RoPlaced c.E c.S c.σ0 c.bl0 c.tb0 c.m0 rs)
     (htm : ∀ q, InRegions rs q → ¬ TableMem tb q) (hq : InRegions rs q) :
     Safe c σ st.data.dmem q ∧ ¬ InRegions σ.live q ∧ st.data.dmem.get? q = c.m0.dmem.get? q := by
-  obtain ⟨k1, k2, k3, k4, -, k6, -, k8⟩ := h.byte hq
+  obtain ⟨k1, k2, k3, k4, -, k6, k8⟩ := h.byte hq
   obtain ⟨e, ho, hl⟩ := SegRun.Launch.ro_of_sofar L.launch.base.sofar
     ⟨k1, k2, k3, k4, k6, k8⟩ (htm q hq)
   refine ⟨⟨⟨ho, ?_⟩, k2⟩, hl, e⟩

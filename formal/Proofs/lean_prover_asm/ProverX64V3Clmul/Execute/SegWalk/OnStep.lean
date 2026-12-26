@@ -406,7 +406,7 @@ theorem SegOn.ro_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitV
     exact ⟨O.constsOff.1 l hl, fun y hy b hb ↦ (hblk y hy b hb).2.1 l hl⟩
   · refine off (x := (addrOf Field.Inv.frobLabel, 6144)) hin O.consts.2.2.1 fun r hr ↦ ?_
     rw [List.mem_singleton.1 hr]
-    exact ⟨O.constsOff.2.1, fun y hy b hb ↦ (hblk y hy b hb).2.2⟩
+    exact ⟨O.constsOff.frob, fun y hy b hb ↦ (hblk y hy b hb).2.2⟩
   · exact off (x := (addrOf vtableLabel + 32#64, 8)) hin O.vtable.1.2 O.held.vtableOff
   · exact pool (List.mem_append_left _ (List.mem_append_left _ hx)) hin
   · exact pool (List.mem_append_left _ (List.mem_append_right _ hx)) hin

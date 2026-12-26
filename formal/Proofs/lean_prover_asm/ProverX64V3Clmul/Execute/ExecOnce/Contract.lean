@@ -191,15 +191,14 @@ def segRunImageRegions [Kraken.Labels] : List Region :=
 
 /-- **The read-only regions `rs` at `segments::run`'s call**, as `SegRunPre.segRo` places its own:
 each data memory, not wrapping, apart from the GOT slots, off the stack, none of its bytes the
-runtime's, written by the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment
-(`E.reads`), `TABLE`'s or in a live block. -/
+runtime's, written by the run (`WalkW`) or a dispatch (`E.writes`), `TABLE`'s or in a live block. The pool's environment
+may read them: its setup reads some of the same constants. -/
 def RoPlaced [Host] (E : DispatchEnv) (S : Nat) (σ : RtState) (bl : List Region)
     (tb : Option GPowHdr) (m : MachineData) (rs : List Region) : Prop :=
   ∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
     ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
       ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes σ m (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ E.reads σ m (r.1 + BitVec.ofNat 64 i) ∧
       ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
 
 /-- A byte of such regions. -/
@@ -207,7 +206,7 @@ theorem RoPlaced.byte [Host] {E : DispatchEnv} {S : Nat} {σ : RtState} {bl : Li
     {tb : Option GPowHdr} {m : MachineData} {rs : List Region} (h : RoPlaced E S σ bl tb m rs)
     {q : BitVec 64} (hq : InRegions rs q) :
     (m.dmem.get? q).isSome ∧ ¬ scratchRet m (S + segRunFrame) q ∧ ¬ σ.own q ∧ ¬ WalkW m bl q ∧
-      ¬ TableMem tb q ∧ ¬ E.writes σ m q ∧ ¬ E.reads σ m q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
+      ¬ TableMem tb q ∧ ¬ E.writes σ m q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
   obtain ⟨r, hr, hin⟩ := hq
   obtain ⟨hm, -, -, hx⟩ := h r hr
   have hi : (q - r.1).toNat < r.2 := hin
@@ -221,7 +220,7 @@ below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop
 builds itself), its stack `segRunFrame`; no print hint; every marked stream longer than
 `FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); its constant pools (`runRoData`) and its other read-only
 objects (`SegRunRoAt`); no live block on its stack (`StackOffLive`); the pool on `threads` threads (`E.Ok`), set
-up or not, none of what it reads written by the run, off the stack, none of what it reads or writes read-only data. -/
+up or not, none of what it reads written by the run, off the stack, none of what a dispatch writes read-only data. -/
 structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (tb : Option GPowHdr)
@@ -299,12 +298,16 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   pool : E.Ok σ m threads
   poolReads : ∀ p, E.reads σ m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
   poolNeeds : ∀ b ∈ bl, ¬ E.needs σ m b
-  /-- What the pool's environment reads or a dispatch writes is none of the image's data, the shared reads, the plan's
+  /-- What a dispatch writes, a late worker's start among it, is none of the image's data, the shared reads, the plan's
   first word or `TABLE`'s memory: these stay as they are across a dispatch, and a line that a dispatch frees holds none.
-  Producers: `SegRunPlaced.poolRo`, `SegRunCaller.poolOff`. -/
-  poolOff : (∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p) ∧
-    ∀ p, E.writes σ m p ∨ E.reads σ m p →
-      ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
+  The pool's environment may read the image's data. Producers: `SegRunPlaced.poolRo`, `SegRunCaller.poolOff`. -/
+  poolOff : (∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p) ∧
+    ∀ p, E.writes σ m p → ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
+  /-- The word of the segment worker's vtable that a dispatch calls through is none of the pool's variables: with
+  `poolOff`, none of the bytes that the site's setup reads or writes (`SetupSite.vtOff`). -/
+  vtVars : ∀ i < 8, ¬ PoolVars σ (addrOf SegRun.segWorkerVt + BitVec.ofNat 64 (vtableCall + i))
+  /-- What the pool's environment reads is none of `TABLE`'s memory, which the run writes. -/
+  tabReads : ∀ p, E.reads σ m p → ¬ TableMem tb p
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
   /-- The plan's first word (its header's bytes `0` to `7`, beside the shared reads' `8` to `80`):
   data memory, neither the runtime's nor the objects' blocks', off the call's stack. Producer:
@@ -315,17 +318,15 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     NotOwned σ (ProverAsm.Statement.tableRegions runRoData) ∧
     ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧
       ¬ TableMem tb p ∧ ¬ E.writes σ m p
-  /-- Its other read-only objects (`SegRunRoAt`): each region (`segRunRoRegions`) data memory,
-  not wrapping, apart from the GOT slots, off the stack, none of its bytes the runtime's, written by
-  the run (`WalkW`) or a dispatch (`E.writes`), read by the pool's environment (`E.reads`),
-  `TABLE`'s or in a live block; the static empty group apart from the seeds' pool
-  (`Prediction::args`' `groupPool`). -/
+  /-- Its other read-only objects (`SegRunRoAt`): each region (`segRunRoRegions`) data memory, not wrapping, apart from
+  the GOT slots, off the stack, none of its bytes the runtime's, written by the run (`WalkW`) or a dispatch
+  (`E.writes`), `TABLE`'s or in a live block; the static empty group apart from the seeds' pool (`Prediction::args`'
+  `groupPool`). -/
   segRo : SegRunRoAt m.dmem ∧
     (∀ r ∈ segRunRoRegions, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
       ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
         ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
         ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes σ m (r.1 + BitVec.ofNat 64 i) ∧
-        ¬ E.reads σ m (r.1 + BitVec.ofNat 64 i) ∧
         ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)) ∧
     Apart (addrOf SegRun.Args.emptyGroupLabel) 16 (addrOf SegRun.Args.seedsPoolLabel) 16
   /-- The segment workers' constant pools: their bytes and where they lie, for

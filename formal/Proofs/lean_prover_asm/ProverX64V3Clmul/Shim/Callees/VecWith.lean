@@ -533,6 +533,8 @@ sym_walk u32WP := run VecWithU32.code (jumpTable VecWithU32.code) [] post.i post
 
 end
 
+public section
+
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat}
 
 /-- **`vec_with::<isa::Op>` meets its contract** (48 bytes). -/
@@ -559,6 +561,8 @@ theorem u32_spec (hp : Placed VecWithU32.code k) (hfg : FgSpecAl pinFgSym rt Sf 
     (hS : Sf + 48 ≤ S) : VwSpecAl VecWithU32.entryLabel 4 4 rt S :=
   vec_with_gen hp rfl (u32WE.trans rfl) (u32WP.trans rfl) hfg hS (j := 2) rfl (by decide)
     (by decide) (by decide)
+
+end
 
 end
 

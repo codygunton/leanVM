@@ -92,7 +92,7 @@ theorem poolsRo_of
     (hch : ∀ q, InRegions SegWalk.segPoolRegions q → ¬ Ch q) : PoolsRo c σ tb d lv Ch := by
   have key := fun q (hq : InRegions SegWalk.segPoolRegions q) ↦ h0.segPools.2.byte hq
   have ro := fun q (hq : InRegions SegWalk.segPoolRegions q) ↦
-    have ⟨k1, k2, k3, k4, _, k6, _, k8⟩ := key q hq
+    have ⟨k1, k2, k3, k4, _, k6, k8⟩ := key q hq
     SegRun.Launch.ro_of_sofar hso ⟨k1, k2, k3, k4, k6, k8⟩ (htm q hq)
   refine ⟨h0.segPools.1.of_agree fun q hq ↦ (ro q hq).1,
     fun r hr ↦ (h0.segPools.2 r hr).2.1, fun q hq ↦ ⟨⟨⟨(ro q hq).2.1, ?_⟩, (key q hq).2.1⟩,

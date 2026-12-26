@@ -141,7 +141,7 @@ theorem find_seg [Host] {rt : Runtime} {T : Nat} (hF : FindSpec rt T) :
   intro σ sa h s pg pgt ga n gh tb m ⟨P, hrdi, hb⟩
   have O := P.toSegOn
   obtain ⟨hG, htab, hts, hvt, hvo, hco, hoff, htbo⟩ := O.findPre P.align hrdi.symm
-  refine (hF σ gh s.mem.g tb m ⟨hG, hb, htab, hts, hvt, hvo, hco, hoff, htbo⟩).mono fun st hst ↦ ?_
+  refine ((hF σ gh s.mem.g tb).orStop m ⟨hG, hb, htab, hts, hvt, hvo, hco, hoff, htbo⟩).mono fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, σ', tb', hpost, htab', hstep, -, hopt, hkeep⟩ | hstop
   · obtain ⟨hdf, hrp, hno, -, hswap, -, hhand, -, -, hhk⟩ := hpost
     have H := O.held

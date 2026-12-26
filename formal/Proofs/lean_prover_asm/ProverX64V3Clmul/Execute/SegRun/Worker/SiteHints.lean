@@ -14,8 +14,8 @@ NOT A CLOSED WORKER LINK. `SegWalkCallees.dlog` (`DlogSpec rt Sd`, `Sd + dlogFra
 `closure_spec` (`TableClosureSpec`) → `table_init_spec` (`TableInitSpec`, needs `OnceCallSpec`, the
 runtime's `RuntimeContracts` third conjunct, at every budget) → `dlog_spec` → `find_spec`.
 Owner: ProofC12Alloc (WorkerSite-3); consumer: the worker line's composition. The hypotheses left, each
-with its producer: `Placed` (host placement), `DfKept` (`Elf.X64.Frame`), `GPowNewSpec`, `InsertSpec`
-(`b-gpow`/`CpuHints2`, `Hints.Contract`), `MemcpySpec` (`Contracts`), `Field.Inv`'s spec (lane A),
+with its producer: `Placed` (host placement), `DfKept` (`Elf.X64.Frame`), `GPowNewAllocSpec`,
+`InsertAllocSpec` (`b-gpow`/`CpuHints2`, `Hints.Contract`), `MemcpySpec` (`Contracts`), `Field.Inv`'s spec (lane A),
 `OnceCallSpec` (`RuntimeContracts.2.2`).
 -/
 

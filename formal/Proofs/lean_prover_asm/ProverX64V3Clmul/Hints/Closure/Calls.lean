@@ -18,8 +18,9 @@ namespace ProverX64V3Clmul.Hints.ClosureProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
-  callS_then)
+  callA_then)
 open ProverX64V3Clmul.Hints.NewProof (handed_mono idx_blocks)
+open ProverAsm.Statement (AtAllocFailure)
 
 public section
 
@@ -173,7 +174,7 @@ abbrev withIndex (t : GPow) (ti : Index) : GPow := { t with index := ti }
 
 /-- **`Index::insert(&GPow.index, x, kk)`** from the frame's base, the key `x` (RSI) missed: the
 local `GPow` with `x` inserted at `kk`, in new blocks for its `index` if it grew. -/
-theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtState}
+theorem insert_call (C : CCtx c) (hins : InsertAllocSpec c.rt (c.U + 1232)) {σ : RtState}
     {h : GPowHdr} {t : GPow} {st : MachineState} (cr : CCarry c σ (h.blocks t) st.data)
     (hg : GPowAt st.data.dmem c.loc h t) (hinv : t.Inv) (hr : rspOf st.data = c.base)
     (hdf : st.data.df = false) (hrdi : reg st.data .rdi = c.idx)
@@ -181,7 +182,7 @@ theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtS
     (hfind : t.index.find (FindProof.kOf (reg st.data .rsi)) = none) {kk : Nat}
     (hkk : ((reg st.data .rdx).setWidth 32).toNat = kk) {env : Env} {next : Int64}
     (hpc : PcOk env (.call indexInsertLabel) next st) {R : MachineState → Prop}
-    (hstop : ∀ st', AtStop st' → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', AtAllocFailure st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ' (hi : IndexHdr), st'.pc = next → rspOf st'.data = c.base + 8#64 →
       st'.data.df = false →
       CCarry c σ' ({ h with index := hi }.blocks
@@ -206,7 +207,8 @@ theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtS
     rw [InsertPre, hrdi, e]
     exact ⟨cr.rtPre C hr, hdf, by simp only [insertFrame]; omega, hg.2.2.2.1, hwf, hheap, hx0,
       (Index.find_eq_none_iff hwf).mp hfind⟩
-  refine callS_then hpc (hins σ h.index t.index) hpre (fun st' hpc' hrsp' hpost ↦ ?_) hstop
+  refine callA_then hpc (hins σ h.index t.index (Nat.lt_of_le_of_lt hinv.index_size (by decide))) hpre
+    (fun st' hpc' hrsp' hpost ↦ ?_) hstop
   rw [InsertPost, hrdi, hkk, e] at hpost
   obtain ⟨hdf2, σ', hi, hrp, hown24, hix', hswap, -, hmv, hhk⟩ := hpost
   set ti := t.index.insert (FindProof.kOf (reg st.data .rsi)) kk with hti

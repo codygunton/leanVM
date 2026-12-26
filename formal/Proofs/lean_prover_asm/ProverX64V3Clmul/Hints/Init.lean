@@ -30,6 +30,7 @@ namespace ProverX64V3Clmul.Hints.Init
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.HintsGPowClosure0 ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -353,7 +354,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         simp only [initFrame, tableBytes] at *
         omega
       · obtain ⟨hnw, hap, -⟩ := hfa
-        have hapT := hoffT.2.1
+        have hapT := hoffT.frob
         unfold Apart NoWrap at *
         rw [KeccakGkr.toNat_sub_of_le (by simp only [initFrame]; omega)] at hap
         rw [inR rfl hnw] at hin
@@ -530,7 +531,7 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         refine ⟨fun hs ↦ hvS p hp (hsr2 p hs), fun hw ↦ ?_⟩
         rw [e_rdi] at hw
         have hin := hword p hw
-        have hap := hct.2.2
+        have hap := hct.vtable
         unfold Apart at hap
         rw [← hTdef] at hap
         rw [inR rfl hvt.2] at hp
@@ -580,20 +581,21 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
         rcases h with h | h
         · exact hTS p hT (hslotR p h)
         · rw [hT656] at h; simp only [giantOff] at h; omega
-    have hcb : ∀ m, m = st2.data → SpecOrStopIn AtStop (Kraken.label! tableClosureLabel)
+    have hcb : ∀ m, m = st2.data → SpecOrStopIn AtAllocFailure (Kraken.label! tableClosureLabel)
         (OnceCallback rt (Sc + closureFrame) σ m)
         (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ TableClosurePost rt Sc σ slot m1 m2) := by
       rintro m rfl m1 hcb1
-      exact (hcl σ slot m1 (hpre1 m1 hcb1)).mono fun st h ↦
-        h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hret1 m1 st.data hcb1 h3, h3⟩) fun h ↦ ⟨h, h⟩
+      exact (hcl hct.linked σ slot m1 (hpre1 m1 hcb1)).mono fun st h ↦
+        h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hret1 m1 st.data hcb1 h3, h3⟩) fun h ↦
+          ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h, h⟩
     -- `Once::call`.
-    refine eventually_at hpc2.1 (Eventually.bind (honce AtStop σ (Kraken.label! tableClosureLabel)
+    refine eventually_at hpc2.1 (Eventually.bind (honce AtAllocFailure σ (Kraken.label! tableClosureLabel)
       (fun m ↦ m = st2.data) (fun _ m1 m2 ↦ TableClosurePost rt Sc σ slot m1 m2) hcb st2.data
       ⟨rfl, hpreO, hdf2', h16', .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw, hvOff,
         hcs.2.1.2.1.frame hk02 hsr2, hET⟩) fun st3 h3 ↦ ?_)
     rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -, hhk23⟩ | hstop
     swap
-    · exact .done _ (.inr hstop.1)
+    · exact .done _ (.inr hstop.2)
     obtain ⟨m1, m2, ⟨⟨j, hj, hrsp1⟩, -, -, -, hk21, hs21, hrt1⟩, -,
       ⟨-, σ', g, hpost, -, hbuilt, hnoSlot, hnoT, hswap, hhand, -⟩, hk23, hw0, hs23⟩ := hpost3 hw3
     rw [e_rdi] at hw0 hs23

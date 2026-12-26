@@ -240,7 +240,6 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
   -- the pool's environment
   have hE := (c.E.frame σ σ' (c.virt d) (c.virt d') c.threads h.pool hB.thr fun q hq ↦
     (hB.static (pool_static hso h hq)).1).1
-  have hEr : ∀ q, c.E.reads σ' (c.virt d') q ↔ c.E.reads σ (c.virt d) q := fun q ↦ (hE q).1
   have hEw : ∀ q, c.E.writes σ' (c.virt d') q ↔ c.E.writes σ (c.virt d) q := fun q ↦ (hE q).2
   have hI : SegRunImage d' := h.image.of_agree hk fun q hq ↦ (hB.static (img hq)).1
   -- the image's parts
@@ -272,10 +271,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     fun hrs hR r hr ↦ by
       obtain ⟨h1, h2, h3, h4⟩ := hR r hr
       refine ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3, fun i hi ↦ ?_⟩
-      obtain ⟨-, -, -, -, k5, k6, k7⟩ := h4 i hi
+      obtain ⟨-, -, -, -, k5, k6⟩ := h4 i hi
       obtain ⟨-, ⟨⟨s1, -⟩, s2, s3, s4⟩, s5⟩ := hB.static (img ⟨r, hrs r hr, inRange_off0 hi⟩)
-      exact ⟨s2, s1, s3, s4, fun hw ↦ k5 ((hEw _).mp hw), fun hq ↦ k6 ((hEr _).mp hq),
-        fun b hb hin ↦ k7 b (s5 b hb hin).1 hin⟩
+      exact ⟨s2, s1, s3, s4, fun hw ↦ k5 ((hEw _).mp hw),
+        fun b hb hin ↦ k6 b (s5 b hb hin).1 hin⟩
   -- the new blocks
   have hlv : ∀ b ∈ nb, b ∈ σ'.live := fun b hb ↦ hso'.live_of_lv (List.mem_append_right _ hb)
   have hW : ∀ {q}, WalkMem.WalkW (c.virt d') nb q → Wable c (own ++ nb) q := fun ⟨r, hr, hin⟩ ↦
@@ -406,10 +405,11 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.back (hL : Layout c)
     pool := hso'.pool
     poolReads := fun q hq ↦ ⟨fun hw ↦ (hso'.wOk q (hW hw)).2.2.1 hq, (hso'.reads q hq).2.1⟩
     poolNeeds := fun b hb ↦ hso'.not_needs (List.mem_append_right _ hb)
-    poolOff := ⟨fun q hq ↦ ⟨fun hw ↦ (h.poolOff.1 q hq).1 ((hEw q).mp hw),
-        fun hr ↦ (h.poolOff.1 q hq).2 ((hEr q).mp hr)⟩, fun q hq ↦
-      have ⟨h1, h2, _⟩ := h.poolOff.2 q (hq.imp (hEw q).mp (hEr q).mp)
-      ⟨h1, h2, hq.elim (hso'.tabWrites hB.table) (hso'.tabReads q)⟩⟩
+    poolOff := ⟨fun q hq hw ↦ h.poolOff.1 q hq ((hEw q).mp hw), fun q hq ↦
+      have ⟨h1, h2, _⟩ := h.poolOff.2 q ((hEw q).mp hq)
+      ⟨h1, h2, hso'.tabWrites hB.table hq⟩⟩
+    vtVars := fun i hi hv ↦ h.vtVars i hi ((PoolVars.congr (congrFun hB.thr.1 0)).mp hv)
+    tabReads := hso'.tabReads
     stackLive := hso'.stackLive
     planHead := fun q hq ↦ by
       obtain ⟨h1, h2, h3, h4⟩ := h.planHead q hq

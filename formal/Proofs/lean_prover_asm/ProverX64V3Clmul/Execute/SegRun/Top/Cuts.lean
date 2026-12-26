@@ -166,11 +166,9 @@ def Static0 [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
   ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
     ¬ WalkMem.WalkW c.m0 c.bl0 q ∧ ¬ c.E.writes c.σ0 c.m0 q
 
-/-- **A dispatch and the read-only regions**, the runtime at `σ`, memory `d`: it writes none of `statRegions`, and the pool's
-environment reads none of them but the constant pools. -/
+/-- **A dispatch and the read-only regions**, the runtime at `σ`, memory `d`: it writes none of `statRegions`. -/
 def DispOff [Kraken.Labels] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
-  (∀ q, InRegions statRegions q → ¬ c.E.writes σ (c.virt d) q) ∧
-    ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads σ (c.virt d) q
+  ∀ q, InRegions statRegions q → ¬ c.E.writes σ (c.virt d) q
 
 /-- **So far as the postcondition allows**: from `m0` and `σ0` to memory `d` and the runtime at `σ`,
 memory changed only in the runtime's memory, the scratch stack (the frame among it), the writes
@@ -233,9 +231,6 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   /-- The read-only bytes: static at the entry, not `TABLE`'s, with the value they had at the entry.
   Producer: at the entry `SegRunPre` (`writesOff`). -/
   image : ∀ q, RoByte c q → Static0 c q ∧ ¬ TableMem tb q ∧ d.get? q = c.m0.dmem.get? q
-  /-- The pool's environment read none of the workers' and `segments::run`'s own read-only regions at the
-  entry (an entry fact, `SegRunPre.segRo`, `segPools`); `Sofar.dispOff` has it for every cut. -/
-  roReads : ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads c.σ0 c.m0 q
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)

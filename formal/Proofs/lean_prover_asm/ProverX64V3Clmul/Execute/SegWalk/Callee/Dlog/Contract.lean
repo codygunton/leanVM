@@ -225,7 +225,7 @@ theorem boundedDlog_seg [Host] {rt : Runtime} {S : Nat} (hD : DlogSpec rt S) :
   have O := P.toSegOn
   have hpre : DlogPre rt S σ tb m := ⟨O.rt, O.df, P.align, O.consts, hok, hoT, O.held.table,
     O.tableOff.1, O.vtable.1, O.vtable.2, O.constsOff, O.tableOff.2⟩
-  refine (hD σ tb m hpre).mono fun st hst ↦ ?_
+  refine ((hD σ tb).orStop m hpre).mono fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, hpost⟩ | hstop
   · obtain ⟨hdf, σ', x, hrp, htab, hts, hswap, hhand, hno, hw0, -, hwk⟩ := hpost
     exact .inl ⟨hpc, hrsp, O.post_of_table (hok.2.2.1.1 _ (List.mem_cons_of_mem _

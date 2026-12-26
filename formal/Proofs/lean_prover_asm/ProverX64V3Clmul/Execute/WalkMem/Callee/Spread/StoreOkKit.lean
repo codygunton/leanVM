@@ -222,7 +222,7 @@ theorem SInv.memCallPre (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) :
       exact h.ro_same hP hca.1 (fun r hr ↦ (P.held.consts r hr).2) hca.2.1
         (fun r hr ↦ by
           rw [List.mem_singleton.mp hr]
-          exact ⟨P.constsOff.2.1, fun g hg b hb ↦ ((hTc g hg) b hb).2⟩)
+          exact ⟨P.constsOff.frob, fun g hg b hb ↦ ((hTc g hg) b hb).2⟩)
         (hcO _ List.mem_cons_self).2 hca.2.2 hp hmap
   -- The vtable's word.
   have hv := P.vtable.1

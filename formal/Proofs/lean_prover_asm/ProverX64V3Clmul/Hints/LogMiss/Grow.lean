@@ -1,12 +1,13 @@
 module
 
+public import ProverX64V3Clmul.Hints.AllocContract
 public import ProverX64V3Clmul.Hints.LogMiss.Ends
 
 /-!
 # `GPow::log_miss`: `grow_to(k)`
 
 From `b2` with `k` in EDX: `b2` reads the strides' count; covered, through `b3` to `b4`; not
-covered, `b16` calls `GPow::extend(self, k)` (by `ExtendSpec`) and `b17` goes on to `b4`. At `b4`
+covered, `b16` calls `GPow::extend(self, k)` (by `ExtendAllocSpec`) and `b17` goes on to `b4`. At `b4`
 the table is `growTo k` (`grow`), `k / 64` in R14, `k` in R15 and EDX.
 -/
 
@@ -16,6 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.GPowLogMiss ProverX64V3Clmul.Calib ProverX64V3Clmul.Runtime
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt)
+open ProverAsm.Statement (AtAllocFailure)
 
 public section
 
@@ -59,11 +61,11 @@ theorem load_len {d : DataMem} {h : GPowHdr} {t : GPow} (hg : GPowAt d c.a h t) 
 
 /-- **`b16`, the call of `GPow::extend(self, k)`**: from `b16`, at `b17` with the table
 `t.extend k`. -/
-theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendSpec c.rt c.S)
-    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
+theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAllocSpec c.rt c.S)
+    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     {kk : Nat} {st : MachineState} (hst : At k c σ c.h0 c.t0 tb b16Offset st)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (kk / 64)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 kk)
-    (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk) (hk32 : kk < 2 ^ 32)
+    (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk) (hkk : kk < maxIndex)
     (hinv : (c.t0.extend kk).Inv)
     (cont : ∀ st' σ' h', At k c σ' h' (c.t0.extend kk) tb b17Offset st' →
       reg st'.data .r14 = BitVec.ofNat 64 (kk / 64) → reg st'.data .r15 = BitVec.ofNat 64 kk →
@@ -72,6 +74,7 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
   have hT := C.T48
   have htop := C.top
   have hF := C.F_toNat
+  have hk32 : kk < 2 ^ 32 := by rw [maxIndex] at hkk; omega
   set ret := (Host.addrOf (k + b16Offset + b16.length)).toBitVec with hret
   set env := Env.ofMachine st.data [(c.F, 56), (c.a, 136)] (fun _ ↦ 0) ret with henv
   have hfrS : ∀ i < 56, scratchRet c.m0 c.N (c.F + BitVec.ofNat 64 i) := fun i hi ↦ by
@@ -129,16 +132,16 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
   have e_rsi : reg st1.data .rsi = BitVec.ofNat 64 kk := (hm1.regs _ _ hrsi1).trans hr15
   have e_rbp : reg st1.data .rbp = BitVec.ofNat 64 kk :=
     (hm1.regs _ _ hrbp1).trans (trunc_eval hk32 hdx)
-  have hkk : (reg st1.data .rsi).toNat = kk := by
+  have ekk : (reg st1.data .rsi).toNat = kk := by
     rw [e_rsi, BitVec.toNat_ofNat]; omega
   have hlab : Kraken.label! extendL = Kraken.label! gpowExtendLabel := rfl
   rw [hlab] at hpc1
   refine Init.eventually_at hpc1 (Eventually.bind (hext σ c.h0 c.t0 st1.data
-    (cr1.gpowPre C e_rsp (hdf1.trans hst.df) e_rdi)) fun st2 h2 ↦ ?_)
+    ⟨cr1.gpowPre C e_rsp (hdf1.trans hst.df) e_rdi, by rw [ekk]; exact hkk⟩) fun st2 h2 ↦ ?_)
   rcases h2 with ⟨hpc2, hrsp2, σ', h', hpost⟩ | hs
   swap
   · exact .done _ (hstop _ hs)
-  rw [e_rdi, hkk] at hpost
+  rw [e_rdi, ekk] at hpost
   obtain ⟨hdf2, hrp, hown, hgp, hswap, hmv, -, hco, hdj, hhk⟩ := hpost
   have hsv := hrp.1
   have cr2 := cr1.callBlocks (P := []) (O := c.h0.blocks c.t0) (N := h'.blocks (c.t0.extend kk))
@@ -158,8 +161,8 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
 
 /-- **`grow_to(k)`**: from `b2` with `k` in EDX, at `b4` with the table `growTo k`, `k / 64` in R14
 and `k` in R15 and EDX. -/
-theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendSpec c.rt c.S)
-    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
+theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAllocSpec c.rt c.S)
+    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     {kk : Nat} (hkk : kk < maxIndex) {st : MachineState} (hst : At k c σ c.h0 c.t0 tb b2Offset st)
     (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk)
     (cont : ∀ st' σ' h', At k c σ' h' (c.t0.growTo kk) tb b4Offset st' →
@@ -249,7 +252,7 @@ theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendSpec 
     simp only [hcov, decide_false, Bool.not_false, ↓reduceIte] at hpc2
     rw [hp.label label_4_at, label_4_eq] at hpc2
     have hat2 := hst2 b16Offset hpc2
-    refine callExtend hp hdk C hext hstop hat2 r14 r15 (by rw [hk2' .rdx (by simp)]; exact hdx) hk32 hinv1
+    refine callExtend hp hdk C hext hstop hat2 r14 r15 (by rw [hk2' .rdx (by simp)]; exact hdx) hkk hinv1
       fun st' σ' h' hat' h14 h15 hbp ↦ ?_
     -- `b17`: EDX back from EBP, the strides' count, on to `b4`.
     have hwf7 := gp_wf (vs := fun _ ↦ 0) (ret := 0) C hat'.cr (n := 136) (by decide)
