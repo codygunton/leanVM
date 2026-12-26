@@ -29,7 +29,7 @@ variable [Kraken.Labels] {f : Fr} {σ' σ'' : RtState} {old new rest bl bl' : Li
 
 /-- The function's blocks matter only as a set. -/
 theorem rtNow_mem (h : f.RtNow σ' bl d) (hb : ∀ b, b ∈ bl' ↔ b ∈ bl) : f.RtNow σ' bl' d :=
-  ⟨h.at', h.own, fun b ↦ by rw [h.live, hb], fun b hm ↦ h.handed b ((hb b).mp hm), h.hole⟩
+  ⟨h.at', h.own, fun b ↦ by rw [h.live, hb], fun b hm ↦ h.handed b ((hb b).mp hm), h.hole, h.threads⟩
 
 /-- A block of the function's is not empty. -/
 theorem rtNow_pos (h : f.RtNow σ' bl d) {b : Region} (hb : b ∈ bl) : 0 < b.2 :=
