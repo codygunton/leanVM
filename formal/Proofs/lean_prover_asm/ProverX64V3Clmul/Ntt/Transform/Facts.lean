@@ -181,7 +181,7 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
       trIt c.sc)) trRo ∧
     SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc ((off (rspOf c.m0) 8, 8) ::
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++
-        trInl c.sc)) c.m0 (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) := by
+        trInl c.sc)) c.m0 trRo := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, -, -, -, hr8, h0, h8, h16,
     h24, -, hlen, hnl0, hnlN, -, -, hmap8, -, -, hmapres, hR, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
   exact ⟨ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, h0, h8, h16, h24, hlen, hnl0, hnlN, hmap8, hmapres,

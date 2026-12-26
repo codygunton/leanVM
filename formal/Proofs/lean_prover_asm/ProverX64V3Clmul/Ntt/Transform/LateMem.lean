@@ -24,7 +24,7 @@ variable [Kraken.Labels] {rt : Runtime} {σ σ1 : RtState} {p wp cell : BitVec 6
 
 /-- What the pool's threads write late is the threads' memory. -/
 theorem workerMem_of_late (h2 : 2 ≤ T) (h : LateMem σ T tbs q) : WorkerMem σ wp T tbs d q :=
-  h.elim (fun h ↦ .inr ⟨h2, .inl h⟩) fun ⟨i, _, hi, h⟩ ↦ .inl ⟨i, hi, .inr h⟩
+  h.elim (fun h ↦ .inr ⟨h2, h⟩) fun ⟨i, _, hi, h⟩ ↦ .inl ⟨i, hi, .inr h⟩
 
 /-- **The threads' memory is data memory** where the pool is ready for a dispatch. -/
 theorem workerMem_mapped (h : PoolReady σ T p wp cell sc d) (hl : LiveApart σ d) (hs : StartReady σ T sc.tbs d)
@@ -34,7 +34,7 @@ theorem workerMem_mapped (h : PoolReady σ T p wp cell sc d) (hl : LiveApart σ 
   · have := (hl.2.2 _ ((hlive h2).2.2.1 i hi ho).1).1 _ hin
     rwa [eq_add_off] at this
   · exact ((htls i hi).2.2.2.2.2.1 q (.inl hw)).1
-  · exact (hs h2).1 q (h'.imp_right .inl)
+  · exact (hs h2).1 q (.inl h')
 
 /-- **What a dispatch may write for the pool**, from `d` with the threads at `σ`: the pool's memory, and with two threads or more what
 the pool's threads write late. -/
@@ -62,15 +62,14 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.reads (h : DispatchRt r
 theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.workerMem (h : DispatchRt rt σ σ1 p wp cell T sc f lines1 m m1)
     (hq : WorkerMem σ1 wp T sc.tbs m1.dmem q) : WorkerMem σ wp T sc.tbs m.dmem q := by
   have hth : SameThreads σ σ1 := h.2.2.2.2.2.2.2
-  rcases hq with ⟨i, hi, ⟨h2, h0, ho, hin⟩ | hw⟩ | ⟨h2, hs | hg⟩
+  rcases hq with ⟨i, hi, ⟨h2, h0, ho, hin⟩ | hw⟩ | ⟨h2, hs⟩
   · obtain ⟨-, -, -, -, -, -, hlive, -, -⟩ := h.2.2.1.1
     rw [((hlive h2).2.2.2 i h0 hi).2.2 ho, hth.2] at hin
-    exact .inr ⟨h2, .inl (.inl ⟨i, h0, hi, .inl hin⟩)⟩
+    exact .inr ⟨h2, .inl ⟨i, h0, hi, .inl hin⟩⟩
   · exact .inl ⟨i, hi, .inr hw⟩
-  · refine .inr ⟨h2, .inl ?_⟩
+  · refine .inr ⟨h2, ?_⟩
     unfold StartMem at *
     rwa [hth.2] at hs
-  · exact .inr ⟨h2, .inr hg⟩
 
 /-- **What the threads write between claims** (`LateFree`: their memory, and their entries of the workers' array) is `PoolOrLate`. -/
 theorem lateFree_poolLate (h2 : 2 ≤ T) (hP : PoolAt p wp T d) (hq : LateFree σ wp T tbs q) : PoolOrLate σ p wp T tbs d q := by
