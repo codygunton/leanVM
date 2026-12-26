@@ -100,7 +100,7 @@ structure Merged [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n 
       (obl i) ∧
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-        InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q
+        InRange (slot ob i) outBytes q ∨ InRegions (obl i) q
   held : OutsHeld c yp own ob obl gs.length d
   own : (ob, outBytes * gs.length) ∈ own
   base : WordAt d (c.R + 24#64) 8 ob.toNat
@@ -382,7 +382,7 @@ theorem Merged.outs_agree {yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
         (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d' (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
-          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q := by
+          InRange (slot ob i) outBytes q ∨ InRegions (obl i) q := by
   intro i g hg
   have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg).1
   have ho := hM.outs i g hg
@@ -390,7 +390,7 @@ theorem Merged.outs_agree {yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
   obtain ⟨⟨x, hO, hx⟩, hH, fx, fp, ctrl, tt, cp, nch, addr, hF, hin⟩ := ho
   exact ⟨⟨x, outAt_keep hi hH hO (hag i hi), hx⟩, heap_keep hi hH (hag i hi), fx, fp, ctrl, tt, cp,
     nch, addr, fixups_keep hi hF hin fun q hq ↦ hag i hi q
-      (hq.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+      (hq.imp_right .inl), hin⟩
 
 /-! ## `MergeAt`'s uses -/
 
@@ -526,7 +526,7 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
         ∃ fx fp ctrl tt cp nch addr,
           SegFixupsAt st.data.dmem (slot ob i) g.2.1 fp ctrl tt cp nch addr fx ∧
           ∀ q, SegFixupsReads (slot ob i) fp ctrl g.2.1.fixups.size tt.mask cp nch q →
-            InRange (slot ob i) outBytes q ∨ InRegions (obl i) q ∨ InRegions c.KS.ro q := by
+            InRange (slot ob i) outBytes q ∨ InRegions (obl i) q := by
   obtain ⟨v, hv, hyp⟩ := hR.pass
   have Ar := ProverAsm.Model.Execute.arms GPow
   have hsz : c.plan.prog.size ≤ ProverAsm.Model.Execute.maxIndex := by
@@ -820,7 +820,7 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
       rw [ite_eq_right (Nat.not_lt_zero i)]
       exact ⟨⟨x, outAt_keep hi hH hO hag, hx1, hx2, fun _ ↦ hx3⟩, heap_keep hi hH hag, fx, fp, ctrl,
         tt, cp, nch, addr, fixups_keep hi hFx hin fun q hq ↦ hag q
-          (hq.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+          (hq.imp_right .inl), hin⟩
   refine ⟨hM, hM.head (by omega) hQ.next.1 fun ob' h24 ↦ ?_⟩
   have eo : ob' = ob := BitVec.eq_of_toNat_eq (h24.2.symm.trans q24.2)
   have e0 : slot ob 0 = ob := by

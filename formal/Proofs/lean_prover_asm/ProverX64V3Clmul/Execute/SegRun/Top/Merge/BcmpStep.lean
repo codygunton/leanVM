@@ -242,7 +242,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
     exact ⟨⟨x, outAt_keep hi hHp hO (hagO i hi), hx⟩, heap_keep hi hHp (hagO i hi), fx, fp,
       ctrl, tt, cp, nch, addr,
       fixups_keep hi hF hin fun x hx ↦ hagO i hi x
-        (hx.elim .inl fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inl h))), hin⟩
+        (hx.imp_right .inl), hin⟩
   · -- the blocks left are live
     rcases List.mem_append.mp hx with h | h
     · obtain ⟨h1, h2⟩ := hH.ownLive x (List.mem_append_left _ h)

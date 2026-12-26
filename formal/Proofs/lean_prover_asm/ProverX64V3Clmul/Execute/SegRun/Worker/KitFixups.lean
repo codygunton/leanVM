@@ -31,11 +31,11 @@ theorem heapAt_fixups [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitV
     (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) (hF : SegFixOk g) :
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d o g fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads o fp ctrl g.fixups.size tt.mask cp nch q →
-        InRange o outBytes q ∨ InRegions bl q ∨ InRegions ro q := by
-  obtain ⟨hs, es, hc, pcs, x, h, rs, lb, hrun, hseg, hP, hbl, hE⟩ := H
+        InRange o outBytes q ∨ InRegions bl q := by
+  obtain ⟨hs, es, hc, pcs, x, h, rs, lb, -, hseg, hP, hbl, -⟩ := H
   subst hbl
   obtain ⟨fx, addr, hA⟩ := heapParts_fixupsAt hseg hP hlow hF
-  exact ⟨fx, _, _, _, _, _, addr, hA, fun q hq ↦ heapParts_reads hseg hP hlow hE hq⟩
+  exact ⟨fx, _, _, _, _, _, addr, hA, fun q hq ↦ heapParts_reads hseg hP hlow hq⟩
 
 /-- **The worker's kit meets the fixups law.** -/
 theorem workerKit_fixups [Kraken.Labels]

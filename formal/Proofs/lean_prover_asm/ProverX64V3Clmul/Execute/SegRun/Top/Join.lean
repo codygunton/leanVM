@@ -120,9 +120,6 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
       AtFail c s t yp p n st') st
   /-- `finish`'s head's site. Producer: the pool's environment (`PoolSite` at 3625). Owner: HdpFused. -/
   finSite : ∀ lv σ tb it d, HeadSlots c it d → Sofar c σ lv tb d → FinSite c it d
-  /-- The kit's read-only data is not the last address. To be removed with `FixOuts.low`'s weaker form: only an
-  empty overlay reads that data, and its segment has no fixup. Owner: TopoCores. -/
-  roLow : ∀ q, InRegions c.KS.ro q → q.toNat + 1 < 2 ^ 64
   /-- **Part (f)**, `finish` (3625 to 4679). `AtFin.finish_of_contracts` gives `finish`'s return
   (`FinishPost`); its site facts and the model's result from it are open. Owner: HdpFused. -/
   finish : ∀ s t yp p n es' bl own σ tb st, AtFin c s t yp p n es' bl own σ tb st →
@@ -187,7 +184,7 @@ theorem merges_tail (hp : Placed code c.k) (hL : Layout c) (hP : SegRunParts c)
     refine (hP.merge s t yp p n j es' bl own σ tb st hs hM).bind fun st1 h1 ↦ ?_
     rcases h1 with ⟨es'', bl', own', σ', tb', hO⟩ | hF
     · refine Eventually.bind (outDone_next hp hL hO (fun it d hh hs ↦ hP.finSite _ _ _ it d hh hs)
-        (countsSpec c) (.of_sofar hO.at'.base.sofar (fun _ h ↦ List.mem_append_right _ h) hP.roLow)) fun st2 h2 ↦ ?_
+        (countsSpec c)) fun st2 h2 ↦ ?_
       rcases h2 with ⟨hlt, -, hM'⟩ | ⟨-, hA⟩
       · exact ih (j + 1) (by omega) hM'
       · refine (hP.finish _ _ _ _ _ _ _ _ _ _ _ hA).bind fun st3 ⟨bl', own', σ', tb', hD⟩ ↦ ?_

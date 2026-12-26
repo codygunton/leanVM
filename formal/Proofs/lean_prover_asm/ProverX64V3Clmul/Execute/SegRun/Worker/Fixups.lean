@@ -50,26 +50,26 @@ def KitFixups {T : Type} (K : WalkKit T) : Prop :=
     (∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) → SegFixOk g →
     ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d o g fp ctrl tt cp nch addr fx ∧
       ∀ q, SegFixupsReads o fp ctrl g.fixups.size tt.mask cp nch q →
-        InRange o outBytes q ∨ InRegions bl q ∨ InRegions K.ro q
+        InRange o outBytes q ∨ InRegions bl q
 
 /-- **Segment `c`'s output holds its fixups**: the walk's run `r` (as `SegRan`'s) and, if it ends in a segment
 `g`, `SegFixupsAt` of the output's slot, reading inside the slot and its blocks `bl`: the form
 `MergeHead.model` consumes (`obl i := bl`). -/
-def SegRanFix {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T) (plan : Plan) (s : WalkState T)
+def SegRanFix {T : Type} [GPowTable T] [SharedGPowTable T] (plan : Plan) (s : WalkState T)
     (p : Prediction Arg) (bs : List Nat) (c : Nat) (base : BitVec 64) (bl : List Region)
     (d : DataMem) : Prop :=
   ∃ r, Walk (segMachine plan).interp (p.stop (bs.getD (c + 1) 0)) ((segMachine plan).init s p bs c) r ∧
     ∀ g, (segOut (segMachine plan) r).map (·.2) = some g →
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot base c) g.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot base c) fp ctrl g.2.1.fixups.size tt.mask cp nch q →
-          InRange (slot base c) outBytes q ∨ InRegions bl q ∨ InRegions K.ro q
+          InRange (slot base c) outBytes q ∨ InRegions bl q
 
 /-- **`SegRan` gives the fixups**, given the kit's law; the walk's fixups are well formed (`segOut_fixOk`). -/
 theorem SegRan.fixups {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T} {plan : Plan}
     {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat} {base : BitVec 64}
     {pg : Nat → BitVec 64} {bl : List Region} {d : DataMem} (h : SegRan K plan s p bs c base pg bl d)
     (hK : KitFixups K) (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) :
-    SegRanFix K plan s p bs c base bl d := by
+    SegRanFix plan s p bs c base bl d := by
   obtain ⟨r, hw, -, -, hH, -, -⟩ := h
   exact ⟨r, hw, fun g hg ↦ hK d (slot base c) g.1 g.2.1 g.2.2 bl (hH g hg).1 hlow (segOut_fixOk hw hg)⟩
 

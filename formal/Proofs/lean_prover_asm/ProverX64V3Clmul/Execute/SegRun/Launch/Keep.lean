@@ -144,7 +144,7 @@ def RanSegs [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg)
     (∀ j < segmentCount n c.threads, ∀ b ∈ obl j, b.1.toNat + b.2 < 2 ^ 64) ∧
     ∀ j < segmentCount n c.threads,
       SegRan c.KS c.plan yp p (Pass.bs n c.threads) j ob pg (obl j) d ∧
-        SegRanFix c.KS c.plan yp p (Pass.bs n c.threads) j ob (obl j) d
+        SegRanFix c.plan yp p (Pass.bs n c.threads) j ob (obl j) d
 
 /-- **What the merge needs at `Ran`**, beside `Ran`: `MergeKeep`, the objects up to the cells the
 pages hold, the cells no segment owns; and no block of any output is the outputs' block. -/

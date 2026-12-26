@@ -75,9 +75,9 @@ theorem out_split [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 6
         (nch : Nat → Nat) (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)),
         SegFixupsAt d o s fp ctrl t cp nch addr l →
         (∀ q, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch q →
-          InRange o outBytes q ∨ InRegions A q ∨ InRegions ro q) ∧
+          InRange o outBytes q ∨ InRegions A q) ∧
         ∀ x ∈ l, ∃ b ∈ C, ∃ k, x.1 = b.1 + BitVec.ofNat 64 k ∧ k + 4 ≤ b.2 := by
-  obtain ⟨hs, es, hc, pcs, x, h, rs, lb, -, hseg, hP, rfl, hE⟩ := H
+  obtain ⟨hs, es, hc, pcs, x, h, rs, lb, -, hseg, hP, rfl, -⟩ := H
   have hx : h.x = x := hP.hx
   have hperm := heapBlocks_perm hs hc h rs lb
   have hsubA : ∀ a ∈ fixedBlocks hs hc h rs lb, a ∈ heapBlocks hs hc h rs lb := fun a ha ↦
@@ -127,15 +127,15 @@ theorem out_split [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 6
         (48 * (x.over.mask + 1) + x.over.mask + 1 + 16) < 2 ^ 64 := hlow _ (hsubA _ (hbOver hm))
       omega
     have hslot : ∀ {k n : Nat}, InRange (o + BitVec.ofNat 64 k) n q → k + n ≤ 584 →
-        InRange o outBytes q ∨ InRegions (fixedBlocks hs hc h rs lb) q ∨ InRegions ro q :=
+        InRange o outBytes q ∨ InRegions (fixedBlocks hs hc h rs lb) q :=
       fun hh hk ↦ .inl (inRange_of_add (m := outBytes) hh hk (show 584 < 2 ^ 64 by norm_num))
-    rcases hq with h1 | h2 | ⟨tb, htb, h3⟩ | ⟨i, hi, h4⟩ | ⟨j, hj, h5⟩ | ⟨hm, i, hi, h6⟩ |
+    rcases hq with h1 | h2 | ⟨tb, htb, h3⟩ | ⟨i, hi, h4⟩ | ⟨hm0, j, hj, h5⟩ | ⟨hm, i, hi, h6⟩ |
         ⟨tb, htb, e, hc', h7⟩
     · exact hslot (k := 320) h1 (by omega)
     · exact hslot (k := 408) h2 (by omega)
     · exact hslot (k := 56 + 32 * tb) h3 (by omega)
     · -- a fixup's bytes: in the fixups' buffer
-      right; left
+      right
       have hle := hseg.fixups.2.2.2
       have hcap : x.fixups.cap ≠ 0 := by
         intro h0
@@ -153,21 +153,15 @@ theorem out_split [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 6
         omega
       exact ⟨_, hmem, inRange_of_add h4 (by omega) hL⟩
     · -- the overlay's control bytes
-      by_cases hm : x.over.mask = 0
-      · right; right
-        apply hE x.overCtrl (by simp [emptyCtrls, hx, hm]) q
-        rw [h5]
-        unfold InRange
-        have : j < 16 := by omega
-        bv_omega
-      · right; left
-        have hL := hLo hm
-        refine ⟨_, hbOver hm, ?_⟩
-        rw [h5]
-        unfold InRange
-        bv_omega
+      right
+      have hm : x.over.mask ≠ 0 := by omega
+      have hL := hLo hm
+      refine ⟨_, hbOver hm, ?_⟩
+      rw [h5]
+      unfold InRange
+      bv_omega
     · -- a bucket's key or delta
-      right; left
+      right
       have hm' : x.over.mask ≠ 0 := by omega
       have hL := hLo hm'
       refine ⟨_, hbOver hm', ?_⟩
@@ -180,7 +174,7 @@ theorem out_split [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 6
         rw [e] at h6
         exact inRange_below h6 (by omega) (by omega) hL (by omega)
     · -- a chunk's entry in the rows' chunk `Vec`
-      right; left
+      right
       rw [(hcp tb htb).1] at h7
       rw [(hcp tb htb).2] at hc'
       have hlen := (hP.rows tb htb).outer.2.2.2
@@ -275,11 +269,11 @@ theorem countsSpec [Host] (c : Ctx) : CountsSpec c := by
         (nch : Nat → Nat) (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)),
         SegFixupsAt d (slot ob k) s fp ctrl t cp nch addr l →
         (∀ q, SegFixupsReads (slot ob k) fp ctrl s.fixups.size t.mask cp nch q →
-          InRange (slot ob k) outBytes q ∨ InRegions A q ∨ InRegions walkConsts q) ∧
+          InRange (slot ob k) outBytes q ∨ InRegions A q) ∧
         ∀ x ∈ l, ∃ b ∈ C, ∃ e, x.1 = b.1 + BitVec.ofNat 64 e ∧ e + 4 ≤ b.2) ∧
-      ∃ s fp ctrl t cp nch addr, FixAt c d ob obl fx k s fp ctrl t cp nch addr := fun k hk ↦ by
+      ∃ s fp ctrl t cp nch addr, FixAt d ob obl fx k s fp ctrl t cp nch addr := fun k hk ↦ by
     obtain ⟨g, fp, ctrl, t, cp, nch, addr, hH, hF⟩ := hfx k hk
-    exact ⟨out_split hH (hDk k hk) fun b hb ↦ (hbl k hk b hb).2.2.1,
+    exact ⟨out_split hH (hDk k hk) fun b hb ↦ (hbl k hk b hb).2.2,
       g.2.1, fp, ctrl, t, cp, nch, addr, hF⟩
   -- a count lies in a block of its output
   have hcnt : ∀ k < L, ∀ x ∈ fx k, ∃ b ∈ obl k, ∃ e, x.1 = b.1 + BitVec.ofNat 64 e ∧ e + 4 ≤ b.2 := by
@@ -300,8 +294,8 @@ theorem countsSpec [Host] (c : Ctx) : CountsSpec c := by
     obtain ⟨⟨A, C, hA, hC, hAC, hS⟩, s, fp, ctrl, t, cp, nch, addr, hF⟩ := hsplit k hk
     obtain ⟨b, hb, e, he, hle⟩ := (hS _ _ _ _ _ _ _ _ hF.1).2 x hx
     have hbk := hbl k hk b (hC b hb)
-    have hqb : InRange b.1 b.2 q := hreg he hle hbk.2.2.1 hqx
-    have hnb : NoWrap b.1 b.2 := by have := hbk.2.2.1; unfold NoWrap; omega
+    have hqb : InRange b.1 b.2 q := hreg he hle hbk.2.2 hqx
+    have hnb : NoWrap b.1 b.2 := by have := hbk.2.2; unfold NoWrap; omega
     have hoff : ¬ InRange ob (outBytes * L) q := fun h ↦
       not_inRange_both hbk.1 hnb (by unfold NoWrap; omega) hqb h
     rcases hq with ⟨k', hk', s', fp', ctrl', t', cp', nch', addr', hF', hq⟩ | hq
@@ -309,18 +303,16 @@ theorem countsSpec [Host] (c : Ctx) : CountsSpec c := by
     · exact hoff hq
     by_cases hkk : k' = k
     · subst hkk
-      rcases (hS _ _ _ _ _ _ _ _ hF'.1).1 q hq with h | ⟨a, ha, h⟩ | h
+      rcases (hS _ _ _ _ _ _ _ _ hF'.1).1 q hq with h | ⟨a, ha, h⟩
       · exact hoff (slot_sub hk h)
-      · have hak := (hbl k' hk a (hA a ha)).2.2.1
+      · have hak := (hbl k' hk a (hA a ha)).2.2
         exact not_inRange_both (hAC a ha b hb) (by unfold NoWrap; omega) hnb h hqb
-      · exact hbk.2.2.2 q hqb h
-    · rcases hF'.2 q hq with h | ⟨a, ha, h⟩ | h
+    · rcases hF'.2 q hq with h | ⟨a, ha, h⟩
       · exact hoff (slot_sub hk' h)
-      · have hak := (hbl k' hk' a ha).2.2.1
+      · have hak := (hbl k' hk' a ha).2.2
         exact not_inRange_both (hne k' hk' k hk hkk a ha b (hC b hb)) (by unfold NoWrap; omega) hnb h hqb
-      · exact hbk.2.2.2 q hqb h
   · obtain ⟨b, hb, e, he, hle⟩ := hcnt k hk x hx
-    have hbk := (hbl k hk b hb).2.2.1
+    have hbk := (hbl k hk b hb).2.2
     have h1 := hreg he hle hbk hq
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h1
     omega
