@@ -196,8 +196,8 @@ theorem inline_path (hp : Placed code k)
       rw [hfb] at hq
       omega
   -- The pool is untouched.
-  have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T M2 := fun hT ↦ by
-    refine ((hdisp.pool hT).of_agree hT (d' := M2) (σ' := σc) (fun q hq ↦ ?_) (hdisp.pool hT).own).pool
+  have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc M2 := fun hT ↦ by
+    refine (hdisp.pool hT).of_agree hT (d' := M2) (σ' := σc) (fun q hq ↦ ?_) (hdisp.pool hT).own
     have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
     have hqi : q ≠ X.it := fun he ↦ by
@@ -220,7 +220,7 @@ theorem inline_path (hp : Placed code k)
   exact claims_tail hp hfree hpre h (B := InRange (fb m0) 8) (d1 := d1) (d2 := st2.data)
     (fun q hq ↦ .inl (hslot q hq)) hag1 hk1
     (fun q hq ↦ hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')) hran hstep hnew hsv2.2 hhk2
-    (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1) (by rw [hrsp2, hrsp1]) hdf2 hrbx
+    (fun _ _ _ ↦ rfl) (fun _ h ↦ h) (fun hT ↦ (hpool hT).pool) (fun hT ↦ (hpool hT).closed) (hpc2.trans hret1) (by rw [hrsp2, hrsp1]) hdf2 hrbx
 
 end
 

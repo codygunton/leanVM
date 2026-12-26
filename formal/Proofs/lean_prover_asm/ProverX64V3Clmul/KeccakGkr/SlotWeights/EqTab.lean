@@ -19,7 +19,8 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Model.KeccakGkr (Shape)
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)

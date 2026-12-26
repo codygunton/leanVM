@@ -20,7 +20,8 @@ count `27`), the last sixteen by the loop's last turn and its tail; then the seg
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp)

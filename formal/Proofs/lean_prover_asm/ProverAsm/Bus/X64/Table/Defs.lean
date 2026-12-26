@@ -44,7 +44,8 @@ element), `form.groups` at 80 (a `Vec<(usize, Lin)>`, 32 bytes an element, its `
 
 namespace ProverAsm.Bus.X64.Table
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
+open NativeRustcX64 LeanVM.Parameters
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.RawVec ProverX64V3Clmul.Mle.EqTab

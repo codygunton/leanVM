@@ -65,7 +65,7 @@ theorem notDM1 (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     (hrt : Fragment.RtF rt σ0 T sc m0 σ d) (hD : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hrsp : rspOf d = Fragment.fragBase m0) (hk : Kept m0.dmem d.dmem) {q : BitVec 64}
     (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ0.own q)
-    (hb : ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q) (hp : ¬ PoolMem pool wp T m0.dmem q)
+    (hb : ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q) (hp : ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q))
     (hs : ¬ InRegions (sc.regions T) q) : ¬ DispatchMem Sr σ pool wp T sc d q := by
   have hstk := h.2.2.2.1.1
   have hown : ¬ σ.own q := fun h' => (hrt.2.2.2.1 q h').elim ho fun hu => by
@@ -80,7 +80,7 @@ theorem notDM1 (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
   · exact hb (Fragment.callee_scratch hstk hSr hrsp h1).1
   · exact hown h1
   · exact hmd h1
-  · exact hp (hD.2.2.2.1 q h1)
+  · exact hp (pool_back hD h1)
   · exact hs (inScratch_regions hi h1)
   · exact hown h1
   · exact hmd h1
@@ -89,20 +89,20 @@ theorem notDM1 (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
 theorem frame_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧
-      ¬ PoolMem pool wp T m0.dmem q ∧ ¬ InRegions (sc.regions T) q := by
+      ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) ∧ ¬ InRegions (sc.regions T) q := by
   have hF := h.2.2.1
   have hstk := h.2.2.2.1.1
   refine ⟨hF.isSome hstk hS8 hq, (hF.byte hq).1, hF.not_below hstk hq, fun hp => ?_, (hF.byte hq).2⟩
-  exact (hF.2.2.2.2.1.2.2.2 q (.inl hp)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
+  exact (pool_facts h hp).2.2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
 
 /-- A byte of `OodPre`'s regions is none below the frame, not the pool's and in no worker's scratch. -/
 theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel))
     {q : BitVec 64} (hq : InRange r.1 r.2 q) :
-    ¬ σ0.own q ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧ ¬ PoolMem pool wp T m0.dmem q ∧
+    ¬ σ0.own q ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧ ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) ∧
       ¬ InRegions (sc.regions T) q := by
   have hreg := ood_regs h
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp,
+  obtain ⟨-, -, -, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp,
     -⟩ := id h
   have hstk := hRt.1
   have hoff := (hreg r hr).1
@@ -114,7 +114,7 @@ theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hoff.1 hq
   exact ⟨(hreg r hr).2.1 i hi, fun hb => Fragment.not_apart hoff.1 hnwS hq
       (ProverAsm.Transcript.X64Tier.InRange.mono hb (by omega)) hoff.2,
-    fun hp => (Fragment.poolReads_off hF hready hsp (.inl (.inl hp))).2.2 hrs, fun hs => hsp _ hs hrs⟩
+    fun hp => (reads_late_off h (hp.imp_left fun hp => .inl (.inl hp))).2.2 hrs, fun hs => hsp _ hs hrs⟩
 
 /-- **The arguments and the read-only regions are apart from `IN_TASK`'s byte.** -/
 theorem it_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
@@ -179,9 +179,9 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
         st2 ∨ AtStop st2) st1 := by
-  obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb⟩ := hA.p
+  obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb, hbufK⟩ := hA.p
   have hreg := ood_regs h
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
+  obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
     hslen, -, -, hL1, hL63, -, -, -, hapF, hsp, -, -⟩ := id h
   have hro := ood_rodata h
   have hc63' : cap0 < 2 ^ 63 :=
@@ -243,17 +243,17 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       cases this
   have hD1 : DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 st1.data :=
     hD0.keep (hm.kept_ro hA.wf) hs1 (fun q hq => ⟨hnoF q (hinF q hq), fun hr => by
-        have hr0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q :=
-          hr.imp_left (Or.imp_left (hD0.2.2.2.1 q))
-        have ho := Fragment.poolReads_off hF hready hsp hr0
+        have ho := reads_late_off h (poolReads_back hD0 hr)
         rcases hlimS q hq with h1 | h1
         · exact ho.2.1 (retSlot_scratchRet hstk hS8 hF.1 h1)
         · exact ho.2.2 ⟨_, List.mem_append_right _ h480F, h1⟩⟩)
       fun l hl i hi hw => hF.gotApart l hl i hi (hinF _ hw)
   have hsame1 : ∀ q, (m0.dmem.get? q).isSome → ¬ DispatchMem S σ0 pool wp T sc m0 q → ¬ SlotW m0 q →
-      ¬ InRange buf cap0 q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hmq hdm hsl hb =>
-    (hs1 q fun hw => hsl (slotW_of_inLim hF.1 hnwF h0 (by decide +kernel) hw)).trans
-      (same_cut hF hA rfl (by decide +kernel) hmq hdm hsl hb)
+      st1.data.dmem.get? q = m0.dmem.get? q := fun q hmq hdm hsl =>
+    (hs1 q fun hw => hsl (slotW_of_inLim hF.1 hnwF h0 (by decide +kernel) hw)).trans (by
+      by_cases hb : InRange buf cap0 q
+      · exact hbufK q hb
+      · exact same_cut hF hA rfl (by decide +kernel) hmq hdm hsl hb)
   -- the stack's buffer: ghost 19, the word at `160(%rsp)` the fragment does not write
   have hrsi : reg st1.data .rsi = proveOodLoc.stack m0 := by
     have hreg19 : reg st1.data .rsi = g 19 := hm.regs _ _ rsi
@@ -374,7 +374,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     fun q h1 h2 h3 => hso2 q fun hw => hw.elim (fun hw => h3 hw.1) fun hw => hw.elim h1 h2
   -- bytes of the start's data memory none of its runtime's, nor below the frame, the pool's or a scratch
   have hdm1 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q →
-      ¬ PoolMem pool wp T m0.dmem q → ¬ InRegions (sc.regions T) q → ¬ DispatchMem Sr σ pool wp T sc st1.data q :=
+      ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) → ¬ InRegions (sc.regions T) q → ¬ DispatchMem Sr σ pool wp T sc st1.data q :=
     fun q hmq ho hb hp hs => notDM1 h hSr hrt1 hD1 hrsp hk1 hmq ho hb hp hs
   -- a byte of the point's block
   have hzDM : ∀ q, InRange (BitVec.ofNat 64 ptr) (24 * cap) q → ¬ DispatchMem Sr σ pool wp T sc st1.data q := by
@@ -397,9 +397,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         (Nat.le_add_right _ _)))
     · exact hown h1
     · exact hmd h1
-    · have hp0 := hD1.2.2.2.1 q h1
-      exact hmo q hq (PoolReady.reads_mapped hready (.inl (.inl hp0)))
-        (hF.2.2.2.2.1.2.2.2 q (.inl hp0)).2.1
+    · have hp0 := pool_facts h (pool_back hD1 h1)
+      exact hmo q hq hp0.1 hp0.2.2.1
     · exact hmo q hq (hscm q (inScratch_regions hi h1)).1 (hscm q (inScratch_regions hi h1)).2
     · exact hown h1
     · exact hmd h1
@@ -408,10 +407,10 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       ∀ q, InRange r.1 r.2 q → st2.data.dmem.get? q = m0.dmem.get? q := fun r hr hne q hq => by
     have hrA := kr_arg (buf := buf) (cap0 := cap0) hr
     obtain ⟨hmq, ho⟩ := kr_mo h ⟨r, hr, hq⟩
-    obtain ⟨h1, h2, h3⟩ := kr_off h hS8 ⟨r, hr, hq⟩ hmq
+    obtain ⟨h1, h2, -⟩ := kr_off h hS8 ⟨r, hr, hq⟩ hmq
     obtain ⟨-, hb, hp, hs⟩ := arg_facts h hrA hq
     refine (hkeep2 q (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(1344, 24), by decide, rfl⟩, h'⟩ ⟨r, hrA, hq⟩) (fun h' => ?_)
-      (hdm1 q hmq ho hb hp hs)).trans (hsame1 q hmq h1 h2 h3)
+      (hdm1 q hmq ho hb hp hs)).trans (hsame1 q hmq h1 h2)
     -- `IN_TASK`'s byte is apart from the other regions the fragment keeps
     have hpre' : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ argRo (addrOf inTaskTlsIndexLabel) := by
       rcases List.mem_cons.mp hr with rfl | hr
@@ -516,7 +515,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       (ha.resolve_right fun h => h)),
     ⟨σ', lines', p, cap, ptr, ⟨hD2.1.1, hD2.1.2.1, hD2.1.2.2, fun a ho => ?_,
         fun b hb hn => hD2.2.1 b (hrt1.2.2.2.2 b hb hn) hn List.not_mem_nil⟩,
-      hD1.trans_live hD2 hk1 fun b hb hn _ => hD2.2.1 b (hD1.2.1 b hb hn List.not_mem_nil) hn List.not_mem_nil,
+      hD1.trans_live hD2 (Kept.off hk1) fun b hb hn _ => hD2.2.1 b (hD1.2.1 b hb hn List.not_mem_nil) hn List.not_mem_nil,
       hps2, fun i hi => ?_, ⟨st.data.dmem, hvec0, hzc0, hzp0, fun q hq => ?_⟩,
       ⟨⟨(hD2.1.2.1.2.2 _ hzL2).1, (hD2.1.2.1.2.2 _ hzL2).2.1, fun i hi => ⟨(hzb i hi).elim .inl fun h' => .inr (.inl h'),
         hD2.1.2.1.1 _ hzL2 i hi, hscrZ _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)⟩⟩, hzL2, fun h0' =>
@@ -536,7 +535,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact .inl (outO_of_outF (Fragment.outF_below hoff0 (Fragment.callee_scratch hstk hSr hrsp h1).1))
     · exact (hrt1.2.2.2.1 a h1).elim (fun h2 => .inl (outO_of_outF (Fragment.outF_own hoff0 h2))) .inr
     · exact .inr (Fragment.unm_of_kept hk1 h1)
-    · have hp0 := hD1.2.2.2.1 a h1
+    · have hp0 := pool_back hD1 h1
       exact .inl ⟨.inl (.inr (.inr (.inr (.inl hp0)))), fun hr => (frame_facts h hS8 (hOR a hr)).2.2.2.1 hp0⟩
     · exact .inl ⟨.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, h1⟩))))),
         fun hr => (frame_facts h hS8 (hOR a hr)).2.2.2.2 (inScratch_regions hi h1)⟩
@@ -548,7 +547,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       cases hr
       exact hFDM _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)
   · -- the runtime owns what it owned, what was not data memory, or an old scratch line
-    rcases hD2.2.2.2.2.2.2 a ho with h1 | h1 | h1
+    rcases hD2.2.2.2.2.2.2.1 a ho with h1 | h1 | h1
     · exact (hrt1.2.2.2.1 a h1).imp_left Or.inl
     · exact .inr (Fragment.unm_of_kept hk1 h1)
     · exact .inl (.inr h1)

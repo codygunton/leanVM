@@ -52,7 +52,8 @@ script on a sponge and the proof's bytes, as the code does.
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   RcAt rcAddr rcSize)
 open ProverAsm.Model.KeccakGkr (OutputClaim Opening)

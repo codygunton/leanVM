@@ -64,7 +64,8 @@ def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitV
       { heap0 buf cap0 p with proof := pv } ∧
     proof.length + 24 ≤ pv.cap.toNat ∧ Regrown S σ0 σ T sc.lines m0 d (buf, cap0) (pv.ptr, pv.cap.toNat) ∧
     BlockOk (rtL σ0 T sc) buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧
-    (∀ q, InRange pv.ptr pv.cap.toNat q → ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) ∧
+    (∀ q, InRange pv.ptr pv.cap.toNat q → ¬ (PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨
+      2 ≤ T ∧ LateMem σ0 T sc.tbs q)) ∧
     PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
 
 /-- **The facts at `cR`**, after `do_reserve_and_handle`: `Room`, the value's limbs, the direction flag clear. -/
@@ -196,8 +197,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (hok : edgeOk2 σJ cJ cW 1 S' limJ = true) (hcond : fullC.eval (cJ.envAt k g st.data) = false) :
     At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st' := by
-  obtain ⟨-, -, hF, hRt, hready, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -,
-    -, -, -, hsp, -, -⟩ := id h
+  obtain ⟨-, -, hF, hRt, -, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -⟩ := id h
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
   have hMid := store_mid h hS8 hA hm hw hst
@@ -298,7 +298,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       (by decide +kernel : (cJ.dirty ++ limJ).all (covered σJ [] cJ cW) = true) (h.resolve_right id)))
     ⟨σ, lines, p, zcap, zp, ⟨BitVec.ofNat 64 cap0, buf⟩, ⟨hD.freed_mono fun _ h => absurd h List.not_mem_nil, hps,
       by rw [hcapN]; exact hroom, ⟨.inl (by rw [hcapN]), fun hne => absurd (by rw [hcapN]) hne⟩, ?_,
-      fun q hq hr => (Fragment.poolReads_off hF hready hsp hr).2.2
+      fun q hq hr => (reads_late_off h hr).2.2
         ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))),
           by rwa [hcapN] at hq⟩, hz, hfr⟩, h24, h27,

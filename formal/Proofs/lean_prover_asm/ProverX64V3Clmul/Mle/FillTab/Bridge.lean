@@ -150,6 +150,7 @@ structure DispParts (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
   regions : RegionsRo σ m S rs ts
   scratchPre : ScratchPre T sc (rs ++ ts)
   shared : SharedApart σ S pool wp T cell sc (rs ++ ts) m
+    (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])
   rodata : RodataSafe σ pool wp T m.dmem ro
   offStack : ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8

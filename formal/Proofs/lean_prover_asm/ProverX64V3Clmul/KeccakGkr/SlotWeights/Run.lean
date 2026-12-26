@@ -26,7 +26,8 @@ scratches `lines'`, none of the blocks' bytes. `Run` is `RunAt` at some `σc` an
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open LeanVM.Protocol.Verifier

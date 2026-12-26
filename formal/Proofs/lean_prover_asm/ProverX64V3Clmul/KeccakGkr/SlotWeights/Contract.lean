@@ -42,7 +42,8 @@ memory or `D` and none of `buf`, the workers' array unchanged.
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 open ProverAsm.Model.KeccakGkr (Shape slotWeights)
