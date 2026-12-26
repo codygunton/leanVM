@@ -107,7 +107,7 @@ theorem slot_newBlk {σ : RtState} {d : MachineData} {j : Nat} (hpos : Pos m0 cs
 
 /-- **The loop's regions new at an edge to a loop cut**: name `j`'s `&str` and its slot. -/
 theorem loop_fresh (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Bases m0 g) {j : Nat}
-    (hpos : Pos m0 cs j g) {d : MachineData} (hk : Kept m0.dmem d.dmem) {σ : RtState}
+    (hpos : Pos m0 cs j g) {d : MachineData} (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {σ : RtState}
     (hbuf : NewBlk σ0 m0 σ d (g 20) (24 * cs.length)) :
     Fresh2 m0 d (Out 80 [] σ0 S m0) (mk i regs words ret) g 4 := by
   have hC := ctx hpre hS
@@ -125,7 +125,7 @@ theorem loop_fresh (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Bas
   have hl6 : (mk i regs words ret).rs.length = 6 := rfl
   rcases (by omega : r = 4 ∨ r = 5) with rfl | rfl
   · obtain ⟨rfl, rfl⟩ := reg_at (by rw [mk_regions]; rfl) hb
-    refine ⟨fun t ht => hk _ (hname t ht).1, (hstd.mine 4 _ _ (by decide) (by decide) hb).2.1,
+    refine ⟨fun t ht => hk.getRt (hname t ht).2.1 (hname t ht).1, (hstd.mine 4 _ _ (by decide) (by decide) hb).2.1,
       fun r2 b2 n2 hne hb2 hro => ?_, fun _ t ht => (hname t ht).not_out hC, fun h => absurd h (by simp [mk])⟩
     have hr26 := regions_lt (B := (mk i regs words ret).toCut) hb2
     rcases (by omega : r2 = 0 ∨ r2 = 1 ∨ r2 = 2 ∨ r2 = 3 ∨ r2 = 5) with rfl | rfl | rfl | rfl | rfl
@@ -159,7 +159,7 @@ theorem loop_fresh (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Bas
 
 /-- **Name `j`'s words at a loop cut**: its bytes' address and its length, as at the entry. -/
 theorem name_loads (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st)
+    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own))
     {j : Nat} (hpos : Pos m0 cs j g) (hj' : j < ps.length) :
     ((mk i regs words ret).envAt k g st.data).load 4 0 8 = ps[j] ∧
       ((mk i regs words ret).envAt k g st.data).load 4 8 8 = BitVec.ofNat 64 (cs[j]'hpos.1).utf8ByteSize := by
@@ -263,7 +263,7 @@ theorem lim_kept (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) (hg : Bases
 
 /-- **The runtime across a leaf** that writes on the frame and the slot. -/
 theorem rt_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st)
+    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own))
     {j : Nat} (hpos : Pos m0 cs j g) {σ : RtState} (hrt : RtOk rt σ0 m0 σ st.data)
     (hbuf : NewBlk σ0 m0 σ st.data (g 20) (24 * cs.length)) {Sy : SState} {st' : MachineState}
     (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
@@ -279,7 +279,7 @@ theorem rt_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {P : (Nat �
 
 /-- **The copies across a leaf** that writes on the frame and the slot. -/
 theorem made_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st)
+    {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own))
     {j : Nat} (hpos : Pos m0 cs j g) {σ : RtState} {names : List Buf} {xs : List (BitVec 64 × Nat)}
     (hB : Made rt σ0 m0 cs σ st.data (g 20) names xs) (hn : names.length = j) {Sy : SState}
     {st' : MachineState} (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data)
@@ -320,9 +320,9 @@ theorem slot_string {Sy : SState} {d : MachineData} {env : Env} (hm : Match env 
 /-- **The return**: the buffer's words in the result, every name copied; then `NamedPost`. -/
 theorem exit_post (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut 80 5 [1] [] σ0 S m0 c g)
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hstd : StdCut 80 5 [1] [] σ0 S m0 c g)
     (h1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)} (hx : ExOk 80 [1] c lim = true)
-    (hpc : st'.pc = retOf m0) (hrsp : rspOf st'.data = rspOf m0 + 8#64) (hsv : Saved m0 st'.data)
+    (hpc : st'.pc = retOf m0) (hrsp : rspOf st'.data = rspOf m0 + 8#64) (hsv : SavedRel (rtRel σ0.own) m0 st'.data)
     (hs : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hp σ0 m0 g q ∨ Out 80 [] σ0 S m0 q ∨ Unm m0 q))
     {σ : RtState} {names : List Buf} (hB : Made rt σ0 m0 cs σ st'.data (g 20) names [])
@@ -347,7 +347,7 @@ theorem exit_post (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {c : Cut2}
   have hcap : cs.length ≠ 0 := by omega
   have hblk : (⟨cs.length, g 20⟩ : Buf).block 24 = [(g 20, 24 * cs.length)] := by simp [Buf.block, hcap]
   rw [List.nil_append] at hperm
-  refine .inl ⟨hpc, hrsp, σ, ⟨cs.length, g 20⟩, names, ⟨hsv, hrt.1.1, hrt.1.2.1, hfr.mono fun a h => ?_,
+  refine .inl ⟨hpc, hrsp, σ, ⟨cs.length, g 20⟩, names, ⟨rtPost_saved hsv fun _ h => h, hrt.1.1, hrt.1.2.1, hfr.mono fun a h => ?_,
     fun p ho => (hrt.2 p ho).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2⟩,
     ⟨⟨r0, r8, r16, le_rfl, show cs.length < 2 ^ 63 by omega, h0, h8⟩, hlen, fun j hj hj' => hstr j hj' hj⟩, ⟨fun b hb => ?_, ?_, ?_⟩,
     fun p ⟨r, hr, hp⟩ ho => ?_, hdf, hrt.hole⟩

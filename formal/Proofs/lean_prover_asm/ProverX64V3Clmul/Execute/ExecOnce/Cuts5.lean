@@ -31,7 +31,8 @@ own, its ghost the edge's (`σ` in `ExecOnce.Walks5`). The cuts:
   `c687`, `grow_one`'s returns `c695` (`streams`) and `c715` (`pops`), the new `Stream` `c697`, the
   new count and the insert's group `c718`, the insert's free slot `c730` (`.LExecuteExecuteOnce_113`)
   and its byte `c735`, the insert's probe `c767` (`.LExecuteExecuteOnce_117`), group `0` `c782`
-  (`.LExecuteExecuteOnce_119`) and its byte `c786`, the insert's writes `c744`.
+  (`.LExecuteExecuteOnce_119`) and its byte `c786`, the insert's writes: the slot's control byte `c744`, its
+  mirror and the bucket `c745` (two cuts, as from slot 16 on the mirror is the slot itself).
 
 The windows of the function's blocks (the parts, the names, the ids, `streams`, `pops`, `stream_of`'s
 table) are born: `malloc` may have handed out bytes the runtime owned at the entry. The witness's entries and
@@ -343,20 +344,20 @@ def wIns : List Write := w525.filter fun w => !(w.r == 0 && [80, 184, 720].conta
 
 def rIns : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r15, .var 94), (.r13, .var 99), (.r12, .var 74)]
 
-/-- `.LExecuteExecuteOnce_100` (612): the name not in `stream_of`. -/
+/-- `.LExecuteExecuteOnce_100` (612): the name not in `stream_of`; the growth's cache (720) still holds. -/
 def c612 : Cut2 where
   i := 612
   ret := 781
   rs := rs2
   regs := rIns
-  words := wIns
+  words := ⟨0, 720, 8, .var 64⟩ :: wIns
   bounds := frameAl
   labels := labels2
   ro := ro2
   dirty := lim0
 
 /-- After `reserve_rehash` (781): the table's four words its results (62 to 65). -/
-def c781 : Cut2 := { c612 with i := 781, ret := 0 }
+def c781 : Cut2 := { c612 with i := 781, ret := 0, words := wIns }
 
 /-- `.LExecuteExecuteOnce_104` (625): the witness's entry R14 (region 12, ghost 135, 48 bytes), RBP
 the bytes left (136). -/
@@ -523,21 +524,39 @@ def c786 : Cut2 where
 def negR (x : Sym) : Sym :=
   .bin .add .W64 (.un .neg .W64 x) (.bin .mul .W64 (.un .neg .W64 x) (.lit 2))
 
-/-- 744: slot RCX (148), the mirror's offset RSI (152), the old byte RDX (154), the stream RAX (155):
-the slot's control byte (region 12), the mirror's (13), the bucket (14, 24 bytes). -/
+/-- The stops of the insert's walks: `cuts4` and 745. -/
+def cutsIns : List Nat := 745 :: cuts4
+
+def rIns3 : List (Reg64 × Sym) := rIns2 ++
+  [(.rcx, .var 148), (.rsi, .var 152), (.rdx, .var 154), (.rax, .var 155), (.rdi, .var 62), (.r9, h2S)]
+
+/-- 744: slot RCX (148), the mirror's offset RSI (152), the old byte RDX (154), the stream RAX (155), R9 the hash's
+`h2`: the slot's control byte (region 12, ghost 158). -/
 def c744 : Cut2 where
   i := 744
-  rs := rs2 ++ [(158, 1), (159, 1), (160, 24)]
-  regs := rIns2 ++ [(.rcx, .var 148), (.rsi, .var 152), (.rdx, .var 154), (.rax, .var 155), (.rdi, .var 62)]
+  rs := rs2 ++ [(158, 1)]
+  regs := rIns3
   words := wIns2
   bounds := frameAl
-  aliases := both (.var 62) (.var 148) 12 ++
-    [(.bin .add .W64 (.var 62) (.var 152), 13, -16), (.bin .add .W64 (.var 152) (.var 62), 13, -16),
-      (.bin .add .W64 (.var 62) (.bin .mul .W64 (negR (.var 148)) (.lit 8)), 14, 24)]
+  aliases := both (.var 62) (.var 148) 12
   labels := labels2
   ro := ro2
   dirty := lim0
-  born := [12, 13, 14]
+  born := [12]
+
+/-- 745: the mirror's control byte (region 12, ghost 159) and the bucket (region 13, ghost 160, 24 bytes). -/
+def c745 : Cut2 where
+  i := 745
+  rs := rs2 ++ [(159, 1), (160, 24)]
+  regs := rIns3
+  words := wIns2
+  bounds := frameAl
+  aliases := [(.bin .add .W64 (.var 62) (.var 152), 12, -16), (.bin .add .W64 (.var 152) (.var 62), 12, -16),
+    (.bin .add .W64 (.var 62) (.bin .mul .W64 (negR (.var 148)) (.lit 8)), 13, 24)]
+  labels := labels2
+  ro := ro2
+  dirty := lim0
+  born := [12, 13]
 
 end
 

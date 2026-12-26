@@ -148,7 +148,7 @@ theorem std0_dirty (hc : NStd c = true) : DirtyOk 80 c = true := by
   exact hc.2
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : NStd c = true) :
+theorem base0 (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : NStd c = true) :
     Bases m0 g := by
   have hl : c.labels = labs := by
     simp only [NStd, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.1.2
@@ -323,10 +323,10 @@ theorem Made.frame (hB : Made rt σ0 m0 cs σ d buf names xs) (hrt : RtOk rt σ0
   obtain ⟨-, hn, hstr, bs, hperm, hl, hnew⟩ := hB
   exact ⟨hrt, hn, slots_move hstr hs hR, bs, hperm, hl, fun b hb => (hnew b hb).kept hk⟩
 
-/-- **The copies across a call** that keeps data memory, writes off the bytes they keep, owns only what the
+/-- **The copies across a call** that keeps data memory outside the runtime's (`RtPost.keep`), writes off the bytes they keep, owns only what the
 runtime owned or what was not data memory, and adds the new live blocks `ns`. -/
 theorem Made.call (hB : Made rt σ0 m0 cs σ d buf names xs) {σ' : RtState} (hrt : RtOk rt σ0 m0 σ' d')
-    (hk : Kept d.dmem d'.dmem) (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
+    (hk : KeptRel (rtRel σ.own) d.dmem d'.dmem) (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ p, R p → ¬InRegions (kept buf names) p) {ns : List (BitVec 64 × Nat)}
     (hl : σ'.live = ns ++ σ.live) (hn : ∀ b ∈ ns, NewBlk σ0 m0 σ' d' b.1 b.2) :
@@ -337,7 +337,7 @@ theorem Made.call (hB : Made rt σ0 m0 cs σ d buf names xs) {σ' : RtState} (hr
     fun b hb => ?_⟩
   rcases List.mem_append.mp hb with hb | hb
   · exact hn b hb
-  · exact (hnew b hb).step hk hown
+  · exact (hnew b hb).step_rt hk hown fun i hi => (hnew b hb).2.2 i hi |>.2
 
 /-- **A name's copy in its slot**: the slot after the filled ones holds the string `nb`, whose block is the spare
 one; the writes off the bytes `Made` keeps. -/

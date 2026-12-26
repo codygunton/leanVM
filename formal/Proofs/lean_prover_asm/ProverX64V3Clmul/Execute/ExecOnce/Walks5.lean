@@ -61,7 +61,8 @@ sym_walk wk735 := run code jt cuts4 c735.i c735.S
 sym_walk wk767 := run code jt cuts4 c767.i c767.S
 sym_walk wk782 := run code jt cuts4 c782.i c782.S
 sym_walk wk786 := run code jt cuts4 c786.i c786.S
-sym_walk wk744 := run code jt cuts4 c744.i c744.S
+sym_walk wk744 := run code jt cutsIns c744.i c744.S
+sym_walk wk745 := run code jt cutsIns c745.i c745.S
 
 public section
 
@@ -210,92 +211,214 @@ theorem ok_c789 :
     callOk2 [] [] [] c789 c800 12 wk789.S1 limP [] [] = true := by
   decide +kernel
 
-/-- `c612`'s edges (`wk612`). -/
+/-- The witness's first entry, and its bytes. -/
+@[expose] def σW0 : List (Nat × Sym) := [(135, .var 3), (136, w48S)]
+
+/-- The next entry. -/
+@[expose] def σWn : List (Nat × Sym) :=
+  [(135, .bin .add .W64 (.lit 48) (.var 135)), (136, .bin .add .W64 (.lit 18446744073709551568) (.var 136))]
+
+/-- The table's header, `reserve_rehash`'s results. -/
+@[expose] def tabRes : List (Nat × Nat × Nat) := [(0, 808, 62), (0, 816, 63), (0, 824, 64), (0, 832, 65)]
+
+/-- `c612`'s edges and call (`wk612`), the frame alone written; the callee writes the table's header too. -/
 theorem ok_c612 :
-    callOk2 [] [] [(0, 808, 62), (0, 816, 63), (0, 824, 64), (0, 832, 65)] c612 c781 12 wk612.S0 limP [] [] = true ∧
-    edgeOk2 [] c612 c687 12 wk612.S1 limP = true ∧
-    edgeOk2 [(135, .var 3), (136, .bin .add .W64 (.bin .shl .W64 (.var 2) (.lit 4)) (.bin .mul .W64 (.bin .shl .W64 (.var 2) (.lit 4)) (.lit 2)))] c612 c625 12 wk612.S2 limP = true := by
+    callOk2 [] [] tabRes c612 c781 12 wk612.S0 lim0 [(0, 808, 840)] [] = true ∧
+    edgeOk2 [] c612 c687 12 wk612.S1 lim0 = true ∧
+    edgeOk2 σW0 c612 c625 12 wk612.S2 lim0 = true := by
   decide +kernel
 
 /-- `c781`'s edges (`wk781`). -/
 theorem ok_c781 :
-    edgeOk2 [] c781 c687 12 wk781.S0 limP = true ∧
-    edgeOk2 [(135, .var 3), (136, .bin .add .W64 (.bin .shl .W64 (.var 2) (.lit 4)) (.bin .mul .W64 (.bin .shl .W64 (.var 2) (.lit 4)) (.lit 2)))] c781 c625 12 wk781.S1 limP = true := by
+    edgeOk2 [] c781 c687 12 wk781.S0 lim0 = true ∧
+    edgeOk2 σW0 c781 c625 12 wk781.S1 lim0 = true := by
   decide +kernel
 
-/-- `c625`'s edges (`wk625`). -/
+/-- `c625`'s edges and call (`wk625`). -/
 theorem ok_c625 :
-    edgeOk2 [] c625 c687 12 wk625.S0 limP = true ∧
-    edgeOk2 [(135, .bin .add .W64 (.lit 48) (.var 135)), (136, .bin .add .W64 (.lit 18446744073709551568) (.var 136))] c625 c625 12 wk625.S0 limP = true ∧
-    callOk2 [] [(.rax, 137)] [] c625 c632 13 wk625.S1 limP [] [] = true := by
+    edgeOk2 [] c625 c687 12 wk625.S0 lim0 = true ∧
+    edgeOk2 σWn c625 c625 12 wk625.S0 lim0 = true ∧
+    callOk2 [] [(.rax, 137)] [] c625 c632 13 wk625.S1 lim0 [] [] = true := by
   decide +kernel
 
-/-- `c632`'s edges (`wk632`). -/
+/-- The new `Stream`'s slot. -/
+@[expose] def strNew : Sym :=
+  .bin .add .W64 (.var 57) (.bin .mul .W64 (.bin .add .W64 (.var 58) (.bin .mul .W64 (.var 58) (.lit 4))) (.lit 8))
+
+/-- `grow_one`'s results: the buffer's capacity and pointer. -/
+@[expose] def strRes : List (Nat × Nat × Nat) := [(0, 88, 56), (0, 96, 57)]
+
+@[expose] def popRes : List (Nat × Nat × Nat) := [(0, 600, 59), (0, 608, 60)]
+
+/-- The entries found: their pointer and length. -/
+@[expose] def σFd : List (Nat × Sym) := [(139, .load 12 32 8), (138, .load 12 40 8)]
+
+/-- No entries. -/
+@[expose] def σNo : List (Nat × Sym) := [(139, .lit 0), (138, .reg .r14)]
+
+/-- `c632`'s edges and call (`wk632`). -/
 theorem ok_c632 :
-    edgeOk2 [] c632 c687 12 wk632.S0 limP = true ∧
-    edgeOk2 [(135, .bin .add .W64 (.lit 48) (.var 135)), (136, .bin .add .W64 (.lit 18446744073709551568) (.var 136))] c632 c625 12 wk632.S0 limP = true ∧
-    callOk2 [(139, .load 12 32 8), (138, .load 12 40 8)] [] [(0, 88, 56), (0, 96, 57)] c632 c695 12 wk632.S1 limP [] [] = true ∧
-    edgeOk2 [(139, .load 12 32 8), (138, .load 12 40 8), (140, .bin .add .W64 (.var 57) (.bin .mul .W64 (.bin .add .W64 (.var 58) (.bin .mul .W64 (.var 58) (.lit 4))) (.lit 8)))] c632 c697 12 wk632.S2 limP = true := by
+    edgeOk2 [] c632 c687 12 wk632.S0 lim0 = true ∧
+    edgeOk2 σWn c632 c625 12 wk632.S0 lim0 = true ∧
+    callOk2 σFd [] strRes c632 c695 12 wk632.S1 lim0 [(0, 88, 104)] [] = true ∧
+    edgeOk2 (σFd ++ [(140, strNew)]) c632 c697 12 wk632.S2 lim0 = true := by
   decide +kernel
 
-/-- `c687`'s edges (`wk687`). -/
+/-- `c687`'s edges and call (`wk687`). -/
 theorem ok_c687 :
-    edgeOk2 [(139, .lit 0), (138, .reg .r14), (140, .bin .add .W64 (.var 57) (.bin .mul .W64 (.bin .add .W64 (.var 58) (.bin .mul .W64 (.var 58) (.lit 4))) (.lit 8)))] c687 c697 12 wk687.S0 limP = true ∧
-    callOk2 [(139, .lit 0), (138, .reg .r14)] [] [(0, 88, 56), (0, 96, 57)] c687 c695 12 wk687.S1 limP [] [] = true := by
+    edgeOk2 (σNo ++ [(140, strNew)]) c687 c697 12 wk687.S0 lim0 = true ∧
+    callOk2 σNo [] strRes c687 c695 12 wk687.S1 lim0 [(0, 88, 104)] [] = true := by
   decide +kernel
 
 /-- `c695`'s edges (`wk695`). -/
-theorem ok_c695 :
-    edgeOk2 [(140, .bin .add .W64 (.var 57) (.bin .mul .W64 (.bin .add .W64 (.var 58) (.bin .mul .W64 (.var 58) (.lit 4))) (.lit 8)))] c695 c697 12 wk695.S0 limP = true := by
+theorem ok_c695 : edgeOk2 [(140, strNew)] c695 c697 12 wk695.S0 lim0 = true := by
   decide +kernel
 
-/-- `c697`'s edges (`wk697`). -/
+/-- One more stream. -/
+@[expose] def σSt : List (Nat × Sym) := [(58, .bin .add .W64 (.var 58) (.lit 1))]
+
+/-- `c697`'s edges and call (`wk697`), the new `Stream` written too. -/
 theorem ok_c697 :
-    edgeOk2 [(58, .bin .add .W64 (.var 58) (.lit 1))] c697 c715 12 wk697.S0 limP = true ∧
-    callOk2 [(58, .bin .add .W64 (.var 58) (.lit 1))] [] [(0, 600, 59), (0, 608, 60)] c697 c715 12 wk697.S1 limP [] [] = true := by
+    edgeOk2 σSt c697 c715 12 wk697.S0 (lim0 ++ [(12, 0, 40)]) = true ∧
+    callOk2 σSt [] popRes c697 c715 12 wk697.S1 (lim0 ++ [(12, 0, 40)]) [(0, 600, 616)] [] = true := by
   decide +kernel
+
+/-- The pops' new word and the insert's first group. -/
+@[expose] def σPp : List (Nat × Sym) :=
+  [(141, .bin .add .W64 (.var 60) (.bin .mul .W64 (.var 61) (.lit 8))),
+    (142, .bin .add .W64 (.var 62) (.bin .and .W64 (.var 99) (.var 63)))]
 
 /-- `c715`'s edges (`wk715`). -/
-theorem ok_c715 :
-    edgeOk2 [(141, .bin .add .W64 (.var 60) (.bin .mul .W64 (.var 61) (.lit 8))), (142, .bin .add .W64 (.var 62) (.bin .and .W64 (.var 99) (.var 63)))] c715 c718 12 wk715.S0 limP = true := by
+theorem ok_c715 : edgeOk2 σPp c715 c718 12 wk715.S0 lim0 = true := by
   decide +kernel
 
-/-- `c718`'s edges (`wk718`). -/
+/-- The group's bytes that are not full, region `r`. -/
+@[expose] def spS (r : Nat) : Sym := movmskB 16 [.load r 0 8, .load r 8 8]
+
+/-- No slot in the first group: the insert's probe goes on, one more pop. -/
+@[expose] def σQ0 : List (Nat × Sym) :=
+  [(150, .bin .and .W64 (.var 99) (.var 63)), (151, .lit 16), (61, .bin .add .W64 (.var 61) (.lit 1)),
+    (157, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.lit 16) (.bin .and .W64 (.var 99) (.var 63)))
+      (.var 63)))]
+
+/-- A slot in the first group. -/
+@[expose] def σQ1 : List (Nat × Sym) :=
+  [(143, spS 13), (144, .bin .and .W64 (.var 99) (.var 63)), (61, .bin .add .W64 (.var 61) (.lit 1))]
+
+/-- `c718`'s edges (`wk718`), the new pops' word written too. -/
 theorem ok_c718 :
-    edgeOk2 [(150, .bin .and .W64 (.var 99) (.var 63)), (151, .lit 16), (61, .bin .add .W64 (.var 61) (.lit 1)), (157, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.lit 16) (.bin .and .W64 (.var 99) (.var 63))) (.var 63)))] c718 c767 12 wk718.S0 limP = true ∧
-    edgeOk2 [(143, .bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 13 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 13 8 8)) (.lit 7)) (.lit 15))), (144, .bin .and .W64 (.var 99) (.var 63)), (61, .bin .add .W64 (.var 61) (.lit 1))] c718 c730 12 wk718.S1 limP = true := by
+    edgeOk2 σQ0 c718 c767 12 wk718.S0 (lim0 ++ [(12, 0, 8)]) = true ∧
+    edgeOk2 σQ1 c718 c730 12 wk718.S1 (lim0 ++ [(12, 0, 8)]) = true := by
   decide +kernel
+
+/-- `wk718`, its conditions as the mask's test. -/
+theorem wk718C : run code jt cuts4 c718.i c718.S =
+    some [⟨[(.cmp .eq .W32 (.bin .and .W32 (spS 13) (spS 13)) (.lit 0), true)], wk718.S0, .at 767⟩,
+      ⟨[(.cmp .eq .W32 (.bin .and .W32 (spS 13) (spS 13)) (.lit 0), false)], wk718.S1, .at 730⟩] :=
+  wk718.trans (by decide +kernel)
+
+/-- The mask's lowest bit's bucket, from the position in ghost 144. -/
+@[expose] def slS : Sym := .bin .and .W64 (.bin .add .W64 (.var 144) (.un .ctz .W32 (.var 143))) (.var 63)
+
+@[expose] def σSl : List (Nat × Sym) := [(145, slS), (146, .bin .add .W64 (.var 62) slS)]
 
 /-- `c730`'s edges (`wk730`). -/
-theorem ok_c730 :
-    edgeOk2 [(145, .bin .and .W64 (.bin .add .W64 (.var 144) (.un .ctz .W32 (.var 143))) (.var 63)), (146, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.var 144) (.un .ctz .W32 (.var 143))) (.var 63)))] c730 c735 12 wk730.S0 limP = true := by
+theorem ok_c730 : edgeOk2 σSl c730 c735 12 wk730.S0 lim0 = true := by
   decide +kernel
+
+/-- The slot `x` found: the mirror's offset, the old byte, the stream, the slot's control byte. -/
+@[expose] def σIn (x : Nat) : List (Nat × Sym) :=
+  [(148, .var x), (152, .bin .and .W64 (.bin .add .W64 (.var x) (.lit 18446744073709551600)) (.var 63)),
+    (154, .un (.zext .W8) .W32 (.load 12 0 1)), (155, .bin .sub .W32 (.var 58) (.lit 1)),
+    (158, .bin .add .W64 (.var 62) (.var x))]
 
 /-- `c735`'s edges (`wk735`). -/
 theorem ok_c735 :
-    edgeOk2 [] c735 c782 12 wk735.S0 limP = true ∧
-    edgeOk2 [(148, .var 145), (152, .bin .and .W64 (.bin .add .W64 (.var 145) (.lit 18446744073709551600)) (.var 63)), (154, .un (.zext .W8) .W32 (.load 12 0 1)), (155, .bin .sub .W32 (.var 58) (.lit 1)), (158, .var 62), (159, .var 62), (160, .var 62)] c735 c744 12 wk735.S1 limP = true := by
+    edgeOk2 [] c735 c782 12 wk735.S0 lim0 = true ∧
+    edgeOk2 (σIn 145) c735 c744 12 wk735.S1 lim0 = true := by
   decide +kernel
+
+/-- The insert's probe's position. -/
+@[expose] def poS : Sym := .bin .and .W64 (.bin .add .W64 (.var 151) (.var 150)) (.var 63)
 
 /-- `c767`'s edges (`wk767`). -/
 theorem ok_c767 :
-    edgeOk2 [(143, .bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 15))), (144, .bin .and .W64 (.bin .add .W64 (.var 151) (.var 150)) (.var 63))] c767 c730 12 wk767.S0 limP = true ∧
-    edgeOk2 [(150, .bin .and .W64 (.bin .add .W64 (.var 151) (.var 150)) (.var 63)), (151, .bin .add .W64 (.lit 16) (.var 151)), (157, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.bin .add .W64 (.lit 16) (.var 151)) (.bin .and .W64 (.bin .add .W64 (.var 151) (.var 150)) (.var 63))) (.var 63)))] c767 c767 12 wk767.S0 limP = true := by
+    edgeOk2 [(143, spS 12), (144, poS)] c767 c730 12 wk767.S0 lim0 = true ∧
+    edgeOk2 [(150, poS), (151, .bin .add .W64 (.lit 16) (.var 151)),
+      (157, .bin .add .W64 (.var 62) (.bin .and .W64 (.bin .add .W64 (.bin .add .W64 (.lit 16) (.var 151)) poS)
+        (.var 63)))] c767 c767 12 wk767.S0 lim0 = true := by
   decide +kernel
 
+/-- `wk767`, its conditions as the mask's test. -/
+theorem wk767C : run code jt cuts4 c767.i c767.S =
+    some [⟨[(.not (.cmp .eq .W32 (.bin .and .W32 (spS 12) (spS 12)) (.lit 0)), true)], wk767.S0, .at 730⟩,
+      ⟨[(.not (.cmp .eq .W32 (.bin .and .W32 (spS 12) (spS 12)) (.lit 0)), false)], wk767.S0, .at 767⟩] :=
+  wk767.trans (by decide +kernel)
+
 /-- `c782`'s edges (`wk782`). -/
-theorem ok_c782 :
-    edgeOk2 [(153, .un .ctz .W32 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 15)))), (146, .bin .add .W64 (.var 62) (.un .ctz .W32 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 0)) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 1))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 2))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 3))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 4))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 5))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 6))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 12 0 8)) (.lit 7)) (.lit 7))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 0 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 8))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 1 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 9))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 2 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 10))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 3 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 11))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 4 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 12))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 5 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 13))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 6 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 14))) (.bin .shl .W64 (.bin .shr .W64 (.un (.bytes 7 1) .W64 (.load 12 8 8)) (.lit 7)) (.lit 15)))))] c782 c786 12 wk782.S0 limP = true := by
+theorem ok_c782 : edgeOk2 [(153, .un .ctz .W32 (spS 12)), (146, .bin .add .W64 (.var 62) (.un .ctz .W32 (spS 12)))]
+    c782 c786 12 wk782.S0 lim0 = true := by
   decide +kernel
 
 /-- `c786`'s edges (`wk786`). -/
-theorem ok_c786 :
-    edgeOk2 [(148, .var 153), (152, .bin .and .W64 (.bin .add .W64 (.var 153) (.lit 18446744073709551600)) (.var 63)), (154, .un (.zext .W8) .W32 (.load 12 0 1)), (155, .bin .sub .W32 (.var 58) (.lit 1)), (158, .var 62), (159, .var 62), (160, .var 62)] c786 c744 12 wk786.S0 limP = true := by
+theorem ok_c786 : edgeOk2 (σIn 153) c786 c744 12 wk786.S0 lim0 = true := by
   decide +kernel
 
-/-- `c744`'s edges (`wk744`). -/
-theorem ok_c744 :
-    edgeOk2 [(130, .un .trunc .W32 (.var 155)), (162, .var 155), (64, .bin .sub .W64 (.var 64) (.un (.zext .W8) .W32 (.bin .merge .W8 (.var 154) (.bin .and .W8 (.var 154) (.lit 1))))), (65, .bin .sub .W64 (.var 65) (.lit 18446744073709551615)), (131, .bin .add .W64 (.var 60) (.bin .mul .W64 (.un .trunc .W32 (.var 155)) (.lit 8))), (132, .bin .add .W64 (.var 72) (.bin .mul .W64 (.var 74) (.lit 4)))] c744 c586 12 wk744.S0 limP = true := by
+/-- The mirror's byte and the bucket. -/
+@[expose] def σMi : List (Nat × Sym) :=
+  [(159, .bin .add .W64 (.bin .add .W64 (.var 62) (.var 152)) (.lit 16)),
+    (160, .bin .sub .W64 (.bin .add .W64 (.var 62) (.bin .mul .W64 (negR (.var 148)) (.lit 8))) (.lit 24))]
+
+/-- `c744`'s edge (`wk744`), the slot's byte written too. -/
+theorem ok_c744 : edgeOk2 σMi c744 c745 12 wk744.S0 (lim0 ++ [(12, 0, 1)]) = true := by
+  decide +kernel
+
+/-- The growth left, one less for an `EMPTY` slot. -/
+@[expose] def grS : Sym :=
+  .bin .sub .W64 (.var 64) (.un (.zext .W8) .W32 (.bin .merge .W8 (.var 154) (.bin .and .W8 (.var 154) (.lit 1))))
+
+/-- The entry in: its stream, its pops' word and the global id's slot. -/
+@[expose] def σPt : List (Nat × Sym) :=
+  [(130, .un .trunc .W32 (.var 155)), (162, .var 155), (64, grS),
+    (65, .bin .sub .W64 (.var 65) (.lit 18446744073709551615)),
+    (131, .bin .add .W64 (.var 60) (.bin .mul .W64 (.un .trunc .W32 (.var 155)) (.lit 8))),
+    (132, .bin .add .W64 (.var 72) (.bin .mul .W64 (.var 74) (.lit 4)))]
+
+/-- `c745`'s edge (`wk745`), the mirror's byte and the bucket written too. -/
+theorem ok_c745 : edgeOk2 σPt c745 c586 12 wk745.S0 (lim0 ++ [(12, 0, 1), (13, 0, 24)]) = true := by
+  decide +kernel
+
+/-! ## What the growing calls' leaves write -/
+
+/-- `reserve_rehash`'s and `streams`' `grow_one`'s leaves write the return address alone; `pops`' the frame below its
+header, and the new `Stream`. -/
+theorem grow_writes :
+    writesWithin wk612.S0 [(0, 0, 8)] = true ∧ writesWithin wk632.S1 [(0, 0, 8)] = true ∧
+    writesWithin wk687.S1 [(0, 0, 8)] = true ∧ writesWithin wk697.S1 [(0, 0, 112), (12, 0, 40)] = true := by
+  decide +kernel
+
+/-! ## What the insert writes -/
+
+/-- The new `Stream`: the name's pointer and length, the entries' pointer and length, position 0. -/
+theorem str_mem :
+    (∀ i < 40, findWrite 12 i wk697.S0.mem =
+      some ([.var 96, .var 94, .var 139, .var 138, .lit 0].getD (i / 8) (.lit 0), i % 8)) ∧
+    ∀ i < 40, findWrite 12 i wk697.S1.mem =
+      some ([.var 96, .var 94, .var 139, .var 138, .lit 0].getD (i / 8) (.lit 0), i % 8) := by
+  decide +kernel
+
+/-- The new stream's pops: none. -/
+theorem pop_mem : (∀ i < 8, findWrite 12 (0 + i) wk718.S0.mem = some (.lit 0, i)) ∧
+    ∀ i < 8, findWrite 12 (0 + i) wk718.S1.mem = some (.lit 0, i) := by
+  decide +kernel
+
+/-- The entry: the slot's byte, the mirror's, the bucket's key and stream. -/
+theorem ent_memF :
+    findWrite 12 0 wk744.S0.mem = some (.un .trunc .W8 h2S, 0) ∧
+    findWrite 12 0 wk745.S0.mem = some (.un .trunc .W8 h2S, 0) ∧
+    (∀ i < 8, findWrite 13 (0 + i) wk745.S0.mem = some (.var 96, i)) ∧
+    (∀ i < 8, findWrite 13 (8 + i) wk745.S0.mem = some (.var 94, i)) ∧
+    ∀ i < 4, findWrite 13 (16 + i) wk745.S0.mem = some (.un .trunc .W32 (.var 155), i) := by
   decide +kernel
 
 /-! ## The new `Stream`'s name -/

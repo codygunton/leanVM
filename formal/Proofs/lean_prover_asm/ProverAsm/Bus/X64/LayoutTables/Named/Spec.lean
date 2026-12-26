@@ -31,9 +31,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {cs : List
 /-- **A name's cuts end** at the return, a stop entry, or the next name's head. -/
 theorem name_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st) :
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
-      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st') st := by
+      ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   refine Eventually.bind (lh_step hp hpre hS hA) fun st1 h1 => ?_
   rcases h1 with h | h | ⟨g1, hA1⟩
@@ -50,7 +50,7 @@ theorem name_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
 theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) :
     ∀ n i (g : Nat → BitVec 64) (st : MachineState), cs.length - i = n →
-      At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st →
+      At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own) →
       Eventually (step1 Host.exe) (Done rt S σ0 cs m0) st := by
   intro n
   induction n using Nat.strong_induction_on with

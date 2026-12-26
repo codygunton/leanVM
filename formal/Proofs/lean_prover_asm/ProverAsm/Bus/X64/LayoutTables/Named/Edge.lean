@@ -85,7 +85,7 @@ theorem cov_loop (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {g' : Nat �
 /-- **A slot filled**: the copies so far and the string in name `j`'s slot, its block the spare one. -/
 theorem push_made (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st) {j : Nat}
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own)) {j : Nat}
     (hpos : Pos m0 cs j g) {σ : RtState} {names : List Buf} {xs : List (BitVec 64 × Nat)}
     (hB : Made rt σ0 m0 cs σ st.data (g 20) names xs) (hn : names.length = j) {Sy : SState}
     {st' : MachineState} (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data)
@@ -103,16 +103,16 @@ theorem push_made (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
 /-- **To the loop's head at the next name.** -/
 theorem head_next (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st) {j : Nat}
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own)) {j : Nat}
     (hpos : Pos m0 cs j g) (hj1 : j + 1 < cs.length) {Sy : SState} {st' : MachineState}
     (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + lh.i))
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σH (mk i regs words ret) lh 4 Sy lim = true)
     (hl : LimFS ((mk i regs words ret).dirty ++ lim) = true) {σ : RtState} {names : List Buf}
     (hB : Made rt σ0 m0 cs σ st'.data (g 20) names []) (hn : names.length = j + 1) (hdf : st'.data.df = false) :
     At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (j + 1))
-      (gOf σH ((mk i regs words ret).envAt k g st.data)) st' := by
+      (gOf σH ((mk i regs words ret).envAt k g st.data)) st' (rtRel σ0.own) := by
   have hg := base0 hA mk_nstd
-  have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hbuf := (made_live hB (List.mem_append_right _ List.mem_cons_self)).2
   have h63 := (pre_parts hpre).2.2.2.2.2.1
   have hpos' : Pos m0 cs (j + 1) (gOf σH ((mk i regs words ret).envAt k g st.data)) :=
@@ -124,7 +124,7 @@ theorem head_next (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
 /-- **The return** from a loop cut, every name copied. -/
 theorem exit_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
-    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st) {Sy : SState}
+    (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) (mk i regs words ret) P g st (rtRel σ0.own)) {Sy : SState}
     {st' : MachineState} (hm : Match ((mk i regs words ret).envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((mk i regs words ret).envAt k g st.data)))
     {lim : List (Nat × Nat × Nat)} (hok : exitOk 80 (mk i regs words ret).toCut Sy (.var 16) lim = true)
