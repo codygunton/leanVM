@@ -27,6 +27,8 @@ fillers):
   RIP-relative `lea` of such a label, but an assembler local (`.L…`), must compute it.
 - `x64RelroPlaceCheck`: each relocated table of `spec.relroSecs` is at an address other than `0`, a multiple of
   its label's alignment (`spec.rodataAlign`), and does not wrap around.
+- `x64Low31Check`: where a relocated table holds a relative word (`RelroItem.rel32`), each code function, read-only
+  table and relocated table ends below the link-time address `2 ^ 31`.
 - `x64DataAlignCheck`: each static of `spec.dataSecs` at a multiple of its label's alignment (`spec.dataAlign`).
 - `x64StaticExtCheck`: each word of a static that names a symbol outside the checked sections, of which the spec lists
   the exact words (`X64ElfSpec.staticExtWords`), holds the address that `.symtab` gives the one symbol of that name.
@@ -1187,6 +1189,32 @@ def x64RelroPlaceCheck (spec : X64ElfSpec) (lay : X64ElfLayout) : Except String 
   | some ((l, _), a) => .error s!"relocated table `{l}` at {hexNat a}: at the address 0, not \
       {spec.rodataAlign l}-byte aligned (a divisor of 4096), or it wraps"
 
+/-! ## Relative words within `2 ^ 31` -/
+
+/-- The sections a relative word of `spec.relroSecs` names or lies in, each as its name, its address in `lay` and its
+size: the code functions, the read-only tables, the relocated tables. -/
+def x64Low31Sections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (String × Nat × Nat) :=
+  (List.range spec.codeFns.length).map (fun i =>
+    let f := spec.codeFns.getD i ("", [])
+    (f.1, lay.codeAddrs.getD i 0, (lay.instrSizes.getD i []).foldl (· + ·) 0)) ++
+  (spec.rodataSecs.zip lay.rodataAddrs).map (fun t => (t.1.1, t.2, t.1.2.length)) ++
+  (spec.relroSecs.zip lay.relroAddrs).map fun t => (t.1.1, t.2, (t.1.2.map RelroItem.size).sum)
+
+/-- A relocated table of `spec` holds a relative word. -/
+def x64HasRel32 (spec : X64ElfSpec) : Bool :=
+  spec.relroSecs.any fun t => t.2.any fun | .rel32 _ => true | _ => false
+
+/-- **The check of the relative words' range**: where a table of `spec.relroSecs` holds a relative word, each section
+of `x64Low31Sections` ends below the link-time address `2 ^ 31`; the error names the first that does not. A relative
+word is the low 32 bits of an offset, which the code reads back sign-extended (`movslq`): between two addresses below
+`2 ^ 31` that is the whole offset, and the loader's one bias does not change it. `verifyX64ElfBytes` compares the 32
+bits alone. -/
+def x64Low31Check (spec : X64ElfSpec) (lay : X64ElfLayout) : Except String Unit :=
+  if !x64HasRel32 spec then .ok () else
+  match (x64Low31Sections spec lay).find? fun t => !decide (t.2.1 + t.2.2 < 2 ^ 31) with
+  | none => .ok ()
+  | some (n, a, sz) => .error s!"section `{n}` at {hexNat a} ({sz} B): it must end below 2^31, for the relative words"
+
 /-! ## The statics' alignment -/
 
 /-- **The check of the statics' alignment**: each static of `spec.dataSecs` at its address in `lay` is at a multiple of
@@ -1285,6 +1313,7 @@ def verifyX64Elf (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
     x64ImageBaseCheck spec elfBytes
     x64DataAlignCheck spec lay
     x64StaticExtCheck spec elfBytes lay
+    x64Low31Check spec lay
     verifyX64ElfBytes spec elfBytes lay
 
 /-- Extract a single `(label, addend)` from an x86-64 `ConstExpr` if present. -/
@@ -1762,13 +1791,13 @@ private theorem except_bind_ok {ε α β : Type} {x : Except ε α} {f : α → 
   | error e => exact absurd h (by simp [bind, Except.bind])
   | ok a => exact ⟨a, rfl, h⟩
 
-/-- The seven checks after `structuralOk` each accept. -/
+/-- The eight checks after `structuralOk` each accept. -/
 private theorem verifyX64Elf_parts {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
     x64TlsLayoutCheck spec elfBytes lay = .ok () ∧ x64RodataCheck spec elfBytes lay = .ok () ∧
       x64RelroPlaceCheck spec lay = .ok () ∧ x64ImageBaseCheck spec elfBytes = .ok () ∧
       x64DataAlignCheck spec lay = .ok () ∧ x64StaticExtCheck spec elfBytes lay = .ok () ∧
-      verifyX64ElfBytes spec elfBytes lay = .ok () := by
+      x64Low31Check spec lay = .ok () ∧ verifyX64ElfBytes spec elfBytes lay = .ok () := by
   unfold verifyX64Elf at hok
   rw [verifyX64Elf_structuralOk hok] at hok
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hok
@@ -1784,12 +1813,14 @@ private theorem verifyX64Elf_parts {spec : X64ElfSpec} {elfBytes : ByteArray} {l
   cases y
   obtain ⟨z, h11, h12⟩ := except_bind_ok h10
   cases z
-  exact ⟨h1, h3, h5, h7, h9, h11, h12⟩
+  obtain ⟨z1, h13, h14⟩ := except_bind_ok h12
+  cases z1
+  exact ⟨h1, h3, h5, h7, h9, h11, h13, h14⟩
 
 theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
     verifyX64ElfBytes spec elfBytes lay = .ok () :=
-  (verifyX64Elf_parts hok).2.2.2.2.2.2
+  (verifyX64Elf_parts hok).2.2.2.2.2.2.2
 
 theorem verifyX64Elf_staticExtCheck {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
@@ -1845,6 +1876,19 @@ theorem verifyX64Elf_dataAlign {spec : X64ElfSpec} {elfBytes : ByteArray} {lay :
     have hok := List.find?_eq_none.mp hn t ht
     simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hok
     exact ⟨Nat.dvd_of_mod_eq_zero hok.1.2, hok.2⟩
+  · exact absurd h (by simp)
+
+/-- **The sections of an accepted ELF with a relative word end below `2 ^ 31`**, in the layout. -/
+theorem verifyX64Elf_low31 {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) (hs : x64HasRel32 spec = true) {t : String × Nat × Nat}
+    (ht : t ∈ x64Low31Sections spec lay) : t.2.1 + t.2.2 < 2 ^ 31 := by
+  have h := (verifyX64Elf_parts hok).2.2.2.2.2.2.1
+  unfold x64Low31Check at h
+  rw [hs] at h
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  split at h
+  · rename_i hn
+    simpa using List.find?_eq_none.mp hn t ht
   · exact absurd h (by simp)
 
 /-- **What the check gives of each relocated table's address.** -/
