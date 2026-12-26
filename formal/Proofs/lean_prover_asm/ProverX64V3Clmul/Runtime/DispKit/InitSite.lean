@@ -343,6 +343,7 @@ theorem HeadInvT.of_setup {G : BitVec 64 → Prop} (hS : SetupSite K c σ m)
     noPanic := hA.noPanic
     poolMap := hA.poolMap
     poolGot := gotApart_of_bytes fun q hq ↦ hL.got q (.inr (.inl hq))
+    poolOwn := fun q hq ↦ hA.own q (hPoolFix q hq)
     poolOff := fun q hq ↦ ⟨fun hs ↦ (hS.stkOff q hs).1 (hPoolFix q hq), (hL.poolOff q hq).1,
       (hL.poolOff q hq).2.1, fun ht ↦ (hL.topoOff q (Nat.lt_of_lt_of_le ht (by decide))).2.2.1 hq,
       hA.not_line (hA.offLive q (hPoolFix q hq)), (hL.poolOff q hq).2.2,

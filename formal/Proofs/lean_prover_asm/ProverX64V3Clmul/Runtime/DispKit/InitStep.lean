@@ -37,7 +37,7 @@ variable [Kraken.Labels]
 
 /-- **The head's data after the setup**, from the head's `d0`, the runtime `σ` and the dispatcher's
 lines `line` there: the registers and the flag `d0`'s; `HeadInv` for the context the setup made; data
-memory kept; memory changed only at the head's walk's frame bytes, the callees' stack, the
+memory kept but for the runtime's own; memory changed only at the head's walk's frame bytes, the callees' stack, the
 statics the setup writes (`PoolWrites`), the runtime's memory and unmapped bytes; the pool's memory the runtime's or
 unmapped before; the runtime owns nothing new but unmapped bytes and keeps its live blocks. `post` is the setup's whole postcondition, from its call
 `m` to its return `m'`: the users take the threads' facts from it. -/
@@ -46,7 +46,7 @@ structure SetupHead (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 6
   regs : d'.regs = d0.regs
   df : d'.df = d0.df
   inv : HeadInv K (initCtx c p wp σ'.tls) σ' (initLines line) d'
-  kept : Kept d0.dmem d'.dmem
+  kept : KeptOff σ.own d0.dmem d'.dmem
   same : SameOutside d0.dmem d'.dmem (fun q ↦ (HeadW K c q ∧ q ≠ c.X.it) ∨ InRange c.lo (c.S - 8) q ∨
     PoolWrites (σ.tls 0) c.X.T q ∨ σ.own q ∨ (d0.dmem.get? q).isNone)
   fresh : ∀ q, PoolMem p wp c.X.T d'.dmem q → σ.own q ∨ (d0.dmem.get? q).isNone
@@ -115,7 +115,8 @@ theorem poolSetup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts'
     (P := PoolInitPre c.rt S σ c.X.T (c.X.tbs 0) c.X.off)
     (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt S c.X.off σ c.X.T m m' σ' p wp) ∧
       m'.df = false) (hinit σ c.X.T)
-    (fun m m' hq ↦ by obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq; exact hq.1.1.2) (by omega) hf.frame_nw h.pc
+    (fun m m' hq q hin ↦ by obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq; exact hq.1.keptOff q (hU.stkOwn q (hstF q hin)))
+    (by omega) hf.frame_nw h.pc
     h.rsp (fun i hi ↦ h.keep.kept _ (hU.stkMapped _ (hf.frame_stack hi))) hU.pub.poolNw
     (fun i hi ↦ h.keep.kept _ (hU.poolMap i (by omega))) hap (hU.uninit_of hsm1)
     fun m hA ↦
@@ -147,10 +148,10 @@ theorem poolSetup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts'
   have hnoneO : ∀ q, (m.dmem.get? q).isNone → (d0.dmem.get? q).isNone := fun q ↦ isNone_of_kept hkm
   have hpool : ∀ q, PoolMem p wp c.X.T dd q → q ≠ c.X.it := fun q hq e ↦
     (hInv.pool h.T2).itApart (e ▸ hq)
-  have hkd : Kept d0.dmem dd := fun q hq ↦ by
+  have hkd : KeptOff σ.own d0.dmem dd := fun q ho hq ↦ by
     by_cases hi : q = c.X.it
     · rw [hi, hd0]; rfl
-    · rw [hd1 q hi]; exact hpost.1.1.2 q (hkm q hq)
+    · rw [hd1 q hi]; exact hpost.1.keptOff q ho (hkm q hq)
   refine .done _ (.inr ⟨σ', p, wp, { d0 with dmem := dd }, ⟨rfl, rfl, hInv, hkd, fun q hq ↦ ?_,
     fun q hq ↦ ?_, fun q hq ↦ (hpost.2.2.1 q hq).imp_right (hnoneO q), hpost.2.2.2.1,
     ⟨S, m, m', hkm, hsm, hpost, hd1⟩⟩, ?_⟩)
@@ -188,7 +189,7 @@ theorem poolSetup_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts'
       fun q hq hin ↦ ?_, fun s hs ↦ ?_⟩, fun q _ hq ↦ ?_, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
     · rw [hmem1 q]
       by_cases hi : q = c.X.it
-      · subst hi; exact hpost.1.1.2 _ (hkm _ hitS)
+      · subst hi; exact hpost.1.keptOff _ hU.pub.itOwn (hkm _ hitS)
       · rw [← hd1 q hi]; exact hq
     · rw [hmem1 q, hd1 q fun e ↦ hq (.inl e)]
     · rw [hmem1]

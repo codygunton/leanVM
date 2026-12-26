@@ -95,15 +95,16 @@ public section
 variable [Host] {code : List Directive} {k : Nat}
 
 /-- **`POOL`'s setup**: from `POOL`'s test (`s`) with `POOL` not initialized, under the setup's
-contract (`P`, `Q`, stopping in `Stp`), to a stop in `Stp` or the lock's directive `s'` after the
+contract (`P`, `Q`, stopping in `Stp`, keeping the frame mapped), to a stop in `Stp` or the lock's directive `s'` after the
 jump back from `back`, memory and the registers `kr` the call's return's. -/
 theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
     {s back s' fsz : Nat} {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS fsz) = some lv) (hok : initOk l kr back lv = true)
     (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
     {Stp : MachineState → Prop} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : CallOrStop Stp (Kraken.label! l) P Q) (hQk : ∀ m m', Q m m' → Kept m.dmem m'.dmem)
-    {base : BitVec 64} (h16 : 16 ≤ fsz) (hnw : NoWrap base fsz) {st : MachineState}
+    (hspec : CallOrStop Stp (Kraken.label! l) P Q) {base : BitVec 64}
+    (hQk : ∀ m m', Q m m' → ∀ q, InRange base fsz q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome)
+    (h16 : 16 ≤ fsz) (hnw : NoWrap base fsz) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = base + 16#64)
     (hmap : Mapped st.data.dmem base fsz) (hPnw : NoWrap (addrOf poolLabel) 12)
     (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
@@ -192,12 +193,12 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
   swap
   · exact .done _ (.inl hstop2)
   -- The jump back to the lock.
-  have hkm : Kept st.data.dmem st2.data.dmem := fun q h ↦ hQk _ _ hq q (hA.kept q h)
+  have hkm : Mapped st2.data.dmem base fsz := fun i hi ↦ hQk _ _ hq _ (inRange_of_lt _ hi) (hA.kept _ (hmap i hi))
   have hrsp2' : rspOf st2.data = base + 16#64 := by
     rw [hrsp2, hA.rsp, BitVec.add_assoc]
     rfl
   set env' : Env := Env.ofMachine st2.data [(base, fsz)] with henv'
-  have hwf' : env'.WFRo := (Env.wf_of (env := env') ⟨⟨fun i hi ↦ hkm _ (hmap i hi), hnw⟩, trivial⟩
+  have hwf' : env'.WFRo := (Env.wf_of (env := env') ⟨⟨hkm, hnw⟩, trivial⟩
     (List.pairwise_singleton _ _)).toWFRo
   have hm2 : Match env' (callS fsz) st2.data := match_ofMachine ⟨rfl, trivial⟩ ⟨by
     show reg st2.data .rsp = base + BitVec.ofInt 64 16

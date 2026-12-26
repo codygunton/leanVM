@@ -250,10 +250,10 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       · exact hk (hscr q hx)
       · exact hp hx
       · exact not_isNone_of_isSome (hkm q hs) hx).trans (hsm q fun hx ↦ hx.elim hk hi))
-  have hkd : Kept d0.dmem d'.dmem := fun q hq ↦ by
+  have hkd : KeptOff σ.own d0.dmem d'.dmem := fun q ho hq ↦ by
     by_cases hi : q = c.X.it
     · rw [hi, hit]; rfl
-    · rw [hd q hi]; exact hrtp.1.2 q (hkm q hq)
+    · rw [hd q hi]; exact hrtp.keptOff q ho (hkm q hq)
   have hgotM : ∀ l ∈ runtimeSyms, ∀ i < 8,
       (m.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (gotAddr l + BitVec.ofNat 64 i) :=
     fun l hl i hi ↦ ⟨(hrtm.2.2.1 l hl).1.1 i hi, (hrtm.2.2.1 l hl).2.2 i hi⟩
@@ -315,7 +315,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       · exact hq.elim (fun h ↦ (hl0.1 q h).1) fun h ↦ (hl0.2.2.1 q (.inl h)).2.1
   refine
     { fr := ⟨hf.S8, hf.lo, hf.top, hf.f16, hf.al⟩
-      stkMapped := fun q hq ↦ hkd q (hU.stkMapped q hq)
+      stkMapped := fun q hq ↦ hkd q (hU.stkOwn q hq) (hU.stkMapped q hq)
       stackX := fun q hq hs ↦ (shared q hs).elim
         (fun h ↦ hU.stkOwn q hq (hpf q h (hU.stkMapped q hq))) (hU.stackX q hq)
       stkOwn := fun q hq ↦ ownN q (hU.stkMapped q hq) (hU.stkOwn q hq)
@@ -326,7 +326,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       tls := ?_
       own := fun q hq ↦ ?_
       mapped := fun q hq ↦ (shared q hq).elim (fun h ↦ (hpp h.1).pool.2.2.2.2.2.2.2.2.2.2.2.1 q h)
-        fun h ↦ hkd q (hU.mapped q h)
+        fun h ↦ hkd q (hU.own q h).1 (hU.mapped q h)
       linesApart := fun i hi q hq hfx ↦ ?_
       vt := ⟨⟨hU.vt.1.1.of_agree fun i hi ↦ ?_, hU.vt.1.2⟩, fun i hi ↦
         ⟨(hU.vt.2 i hi).1, fun hs ↦ (shared _ hs).elim

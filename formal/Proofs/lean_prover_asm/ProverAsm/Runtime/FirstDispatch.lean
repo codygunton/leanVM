@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.CallPost
 
 /-!
 # The workers' scratches after the pool's setup
@@ -33,10 +34,16 @@ theorem WordAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {a : Bit
     WordAt d' a n v :=
   h.of_agree fun i hi ↦ hs _ (hr i hi (h.1 i hi))
 
-/-- **A scratch survives a change of memory outside `R`** that keeps mapped memory mapped, if no
+private theorem at_offset {a : BitVec 64} {n i : Nat} (h : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+
+/-- **A scratch survives a change of memory outside `R`** that keeps the cell's and the lines' bytes mapped, if no
 mapped byte of its cell is in `R`. -/
-theorem ScratchAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell : BitVec 64}
-    {line : BitVec 64 × Nat} (h : ScratchAt d cell line) (hk : Kept d d') (hs : SameOutside d d' R)
+theorem ScratchAt.of_inScratch {d d' : DataMem} {R : BitVec 64 → Prop} {cell : BitVec 64}
+    {line : BitVec 64 × Nat} (h : ScratchAt d cell line)
+    (hk : ∀ q, InScratch cell line q → (d.get? q).isSome → (d'.get? q).isSome) (hs : SameOutside d d' R)
     (hr : ∀ i < scratchCellBytes,
       (d.get? (cell + BitVec.ofNat 64 i)).isSome → ¬ R (cell + BitVec.ofNat 64 i)) :
     ScratchAt d' cell line := by
@@ -51,8 +58,16 @@ theorem ScratchAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell
   exact ⟨h0.of_sameOutside hs h0', h8.of_sameOutside hs (off 8 8 (by decide)),
     h16.of_sameOutside hs (off 16 8 (by decide)),
     ⟨len, h24.of_sameOutside hs (off 24 8 (by decide)), hlen⟩,
-    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide)), hs32⟩, hal, hnw, fun i hi ↦ hk _ (hmap i hi),
-    fun i hi ↦ hk _ (hcm i hi), hcnw⟩
+    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide)), hs32⟩, hal, hnw,
+    fun i hi ↦ hk _ (.inr (at_offset hi)) (hmap i hi), fun i hi ↦ hk _ (.inl (at_offset hi)) (hcm i hi), hcnw⟩
+
+/-- `ScratchAt.of_inScratch` for a change that keeps all mapped memory mapped. -/
+theorem ScratchAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell : BitVec 64}
+    {line : BitVec 64 × Nat} (h : ScratchAt d cell line) (hk : Kept d d') (hs : SameOutside d d' R)
+    (hr : ∀ i < scratchCellBytes,
+      (d.get? (cell + BitVec.ofNat 64 i)).isSome → ¬ R (cell + BitVec.ofNat 64 i)) :
+    ScratchAt d' cell line :=
+  h.of_inScratch (fun q _ ↦ hk q) hs hr
 
 /-- The scratch a thread starts with holds no lines. -/
 theorem not_inScratch_empty_lines {p : BitVec 64} :
@@ -126,7 +141,8 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
       ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q) :
     TlsScratch σ' T (fun i ↦ if i = 0 then tb else tbs i) off
       (fun i ↦ if i = 0 then line0 else scratchEmpty) m'.dmem := by
-  obtain ⟨⟨_, hk⟩, -, -, hso, hown', -⟩ := hpost
+  have hk : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → (m'.dmem.get? q).isSome := fun q hm ho ↦ hpost.call.mapped hm ho id
+  obtain ⟨-, -, -, hso, hown', -⟩ := hpost
   -- A byte of the dispatcher's scratch is in no worker's cell.
   have h0w : ∀ j, 0 < j → j < T → ∀ q, InScratch (scratchCell tb off) line0 q →
       ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q := fun j hj hjT q hq hc ↦ by
@@ -142,7 +158,7 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
   · subst hi0
     unfold ThreadWord
     simp only [↓reduceIte] at ht ⊢
-    refine ⟨hs.of_sameOutside hk hso fun k hk' hm ↦ ?_, fun h ↦ hkl _ (hl h),
+    refine ⟨hs.of_inScratch (fun q hq hm ↦ hk q hm (hapart q hq).2.1) hso fun k hk' hm ↦ ?_, fun h ↦ hkl _ (hl h),
       fun j hj hij q hq ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, hcl q hq⟩, ht, fun q hq ↦ ?_,
       fun q hq ↦ hlive q (hq.imp_right fun h ↦ h.resolve_right fun h ↦ absurd h.1 (Nat.lt_irrefl 0))⟩
     · unfold scratchCellBytes at hk'
@@ -168,7 +184,7 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
         cases hm
       · exact hpl h
     · obtain ⟨hm, hown, hG, hc⟩ := hword q (hq.resolve_right fun h ↦ absurd h.1 (Nat.lt_irrefl 0))
-      refine ⟨hk q hm, fun h ↦ ?_, fun j hj ↦ ?_⟩
+      refine ⟨hk q hm hown, fun h ↦ ?_, fun j hj ↦ ?_⟩
       · rcases hown' q h with h | h | h
         · exact hown h
         · simp only [Option.isNone_iff_eq_none] at h

@@ -94,12 +94,27 @@ end
 
 public section
 
-variable [Kraken.Labels]
-
 /-- The contract's two sides by name. -/
 theorem poolInitSpec_iff [Host] {rt : Runtime} {S off : Nat} {tb : BitVec 64} :
     PoolInitSpec rt S tb off ↔ ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
       (fun m m' ↦ ∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) := Iff.rfl
+
+private theorem atRange {a : BitVec 64} {n i : Nat} (h : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+
+private theorem atRange_add {a : BitVec 64} {n k i : Nat} (h : k + i < n) :
+    InRange a n (a + BitVec.ofNat 64 k + BitVec.ofNat 64 i) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact atRange h
+
+private theorem inRange_mapped {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d a n) (hq : InRange a n q) :
+    (d.get? q).isSome := by
+  have e : a + BitVec.ofNat 64 (q - a).toNat = q := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega
+  exact e ▸ h _ hq
+
+variable [Kraken.Labels]
 
 theorem PoolInitPre.df {rt : Runtime} {S T off : Nat} {σ : RtState} {tb : BitVec 64} {m : MachineData}
     (h : PoolInitPre rt S σ T tb off m) : m.df = false := by
@@ -109,11 +124,14 @@ theorem PoolInitPre.df {rt : Runtime} {S T off : Nat} {σ : RtState} {tb : BitVe
 section
 variable {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {m m' : MachineData}
 
+/-- **The memory that a call into the runtime keeps mapped**: all that was mapped and is not the runtime's own, which the
+library may give back to the system. -/
+theorem RtPost.keptOff {G : BitVec 64 → Prop} (h : RtPost rt S σ σ' G m m') : KeptOff σ.own m.dmem m'.dmem :=
+  fun _ ho hq ↦ h.call.mapped hq ho id
+
 /-- What the setup leaves of the runtime, seen from the runtime before it. -/
 theorem PoolInitPost.call (h : PoolInitPost rt S off σ T m m' σ' p wp) :
-    CallPost rt S σ σ' (PoolWrites (σ.tls 0) T) (fun _ ↦ False) m m' :=
-  have h := h.1
-  ⟨⟨h.1.1, fun p _ hp ↦ h.1.2 p hp⟩, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
+    CallPost rt S σ σ' (PoolWrites (σ.tls 0) T) (fun _ ↦ False) m m' := h.1.call
 
 /-- The dispatcher keeps its block, and there was no pool. -/
 theorem PoolInitPost.threads (h : PoolInitPost rt S off σ T m m' σ' p wp) (hu : PoolUninit m.dmem) : ThreadsStep σ σ' m m' :=
@@ -132,21 +150,6 @@ theorem PoolInitPost.off_live (h : PoolInitPost rt S off σ T m m' σ' p wp) {q 
       cases hm
 
 end
-
-private theorem atRange {a : BitVec 64} {n i : Nat} (h : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
-  unfold InRange
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
-
-private theorem atRange_add {a : BitVec 64} {n k i : Nat} (h : k + i < n) :
-    InRange a n (a + BitVec.ofNat 64 k + BitVec.ofNat 64 i) := by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact atRange h
-
-private theorem inRange_mapped {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d a n) (hq : InRange a n q) :
-    (d.get? q).isSome := by
-  have e : a + BitVec.ofNat 64 (q - a).toNat = q := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega
-  exact e ▸ h _ hq
 
 /-- **From a function's entry `m0` to the setup's call `m`**: the setup's stack is in the entry's, data memory stays data memory,
 what the runtime took since then is none of the bytes that were mapped and not its own, the threads are the same, and the bytes read
