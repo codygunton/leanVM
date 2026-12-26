@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.TailFacts
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Model
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import Elf.X64.Sym.Cfg.Frame
+import ProverAsm.Heavy
 
 /-!
 # `fold_group::<N>`'s tail: from the columns to the return (x86-64)
