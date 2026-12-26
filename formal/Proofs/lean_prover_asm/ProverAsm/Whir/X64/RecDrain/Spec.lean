@@ -115,11 +115,11 @@ theorem recDrainSpec (hp : Placed code k)
         (fun a => ∃ i < 32, a = P.slot c.worker + BitVec.ofNat 64 i) := fun a ha => by
       simp only [recDrainEff, hpre.2.2.2.2.2.2.2.2.2.2.2.1, ↓reduceIte]
       exact put_out fun i hi he => ha ⟨i, by rw [optBytes_length] at hi; exact hi, he.symm⟩
-    refine ⟨⟨hrt.1.1, hrt.1.2.1⟩, tls_keep hts hrta.2.1 hrt.1.2.1.2.2 (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
+    refine ⟨⟨hrt.1.1, hrt.1.2.1.1, hrt.1.2.1.2.1⟩, tls_keep hts hrta.2.1 hrt.1.2.1.2.2 (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
         fun q hq => hrt.1.2.2 q hq,
       fun i hi q hq => .inr (.inr ⟨i, hi, hq⟩), fun b hb _ => hlive ▸ hb,
       fun q hq => (hrt.1.2.2 q hq).elim .inl fun h => .inr (.inl h),
-      fun b hb hn => absurd (hlive ▸ hb) hn⟩
+      fun b hb hn => absurd (hlive ▸ hb) hn, hrt.1.2.1.2.2⟩
     have hin : InScratch (scratchCell (tbs i) off) (lines i) a := .inl ha
     rcases hR with ⟨j, hj, rfl⟩ | h | h | h
     · exact (hoffr _ (.inl (.inr (.inr (.inr (.inl (slot_inRange hcl.2.2 hj))))))).2.2 i hi hin
