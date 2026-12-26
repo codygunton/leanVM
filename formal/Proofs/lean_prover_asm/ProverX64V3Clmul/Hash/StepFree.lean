@@ -149,7 +149,8 @@ theorem fin_free (he : Entry c) (h0 : c.t.mask ≠ 0) {σ' σ2 : RtState} {nc : 
   have hlive' : σ2.live = [blkOf C.esz nc nm] ++ c.σ.live.erase (blkOf C.esz c.ctrl c.t.mask) := by
     rw [hlive, hrt.live]
     exact List.erase_cons_tail (by simpa using hne)
-  refine fin_new he hp h3 hcap ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ha => ?_, hlive', fun b hb => ?_⟩
+  refine fin_new he hp h3 hcap ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩, fun a ha => ?_,
+    ⟨hpost.2.2.2.2.2.2.1.trans hrt.threads.1, hpost.2.2.2.2.2.2.2.trans hrt.threads.2⟩, hlive', fun b hb => ?_⟩
     htab' (by rw [hlive', hbl]; exact List.Perm.refl _)
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · exact hrt.own a h

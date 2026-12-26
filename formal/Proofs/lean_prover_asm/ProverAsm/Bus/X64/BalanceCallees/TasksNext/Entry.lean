@@ -128,7 +128,7 @@ theorem atEntry (hpre : TasksNextPre rt S σ shapes groups it m0) (hS : 112 ≤ 
 /-- The runtime at the entry. -/
 theorem rt_entry (hpre : TasksNextPre rt S σ shapes groups it m0) : RtAt rt σ m0 [] σ m0 := by
   obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre.1
-  exact ⟨hinv, hla, hg, fun _ h => .inl h⟩
+  exact ⟨hinv, hla, .refl hg, fun _ h => .inl h⟩
 
 /-- The iterator's words at the entry: the buffers, the zip's index, the shapes' length and the count. -/
 theorem entry_loads (hpre : TasksNextPre rt S σ shapes groups it m0) :

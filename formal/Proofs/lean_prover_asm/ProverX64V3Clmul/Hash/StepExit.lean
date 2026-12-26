@@ -235,7 +235,7 @@ theorem finish (he : Entry c) {j : Nat} {A : Cut2} (hrs : ∃ ws, A.rs = base5 +
   have h5 : g 5 = c.hdr := hA.fixed.regs .rdi
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   refine .done _ (.inl (.inl ⟨h1, h2, ⟨hdf, σ', ctrl', t', ⟨h3, hF.rt.at'.1, hF.rt.at'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_, hF.rt.at'.2.2⟩, fun a ha => ?_, hF.tab.toBy, hF.rep, hF.grow, hF.blk, hF.live, hF.moved,
+    fun a ha => ?_, hF.rt.at'.2.2, hF.rt.threads⟩, fun a ha => ?_, hF.tab.toBy, hF.rep, hF.grow, hF.blk, hF.live, hF.moved,
     fun p ⟨r, hr, hin⟩ => ?_, hF.disj⟩, hhk⟩))
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_base he hrs h17 h5 hl ha with h | h
