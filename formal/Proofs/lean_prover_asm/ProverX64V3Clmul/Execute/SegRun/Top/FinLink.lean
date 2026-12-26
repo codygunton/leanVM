@@ -699,7 +699,7 @@ theorem AtFin.roOffLive (h : AtFin c s t yp p n es' bl own σ tb st)
   obtain ⟨_, _, -, hsw, -, hpn⟩ := so.next.live
   rcases (hsw b).mp hb with ⟨hb0, -⟩ | hb'
   · obtain ⟨hi, he⟩ := eq_add_of_inRange hqr
-    have h1 := ((h0.segRo.2.1 r (finishRoRegions_sub r hrm)).2.2.2 _ hi).2.2.2.2.2.2 b hb0
+    have h1 := ((h0.segRo.2.1 r (finishRoRegions_sub r hrm)).2.2.2 _ hi).2.2.2.2.2 b hb0
     rw [he] at h1
     exact h1 hin
   · exact src ((List.mem_append.mp hb').elim (fun hb ↦ so.blk_src hb hin) fun hb ↦ (hpn b hb).2.2 q hin)

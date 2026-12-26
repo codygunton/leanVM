@@ -39,16 +39,21 @@ open ProverAsm.Model.Segments (Prediction Arg)
 
 public section
 
-/-- The bytes a setup reads or writes are bytes the pool's environment reads. -/
-theorem setupBytes_reads [Kraken.Labels] {off : Nat} {σ : RtState} {d : DataMem} {q : BitVec 64}
-    (hq : SetupBytes (itOf σ) (cellOf σ) (scratchCell (σ.tls 0) off) q) : RunReads off σ d q := by
+/-- The bytes a setup reads or writes are the dispatcher's fixed bytes. -/
+theorem setupBytes_fix [Kraken.Labels] {off : Nat} {σ : RtState} {q : BitVec 64}
+    (hq : SetupBytes (itOf σ) (cellOf σ) (scratchCell (σ.tls 0) off) q) : DispFix off σ q := by
   rcases hq with (hq | hq | hq | rfl | hq) | hq
-  · exact .inl (.inl hq)
-  · exact .inl (.inr (.inl hq))
-  · exact .inl (.inr (.inr (.inl hq)))
-  · exact .inl (.inr (.inr (.inr (.inl (ProverAsm.Runtime.inRange_self (by decide))))))
-  · exact .inl (.inr (.inr (.inr (.inr (.inl hq)))))
-  · exact .inl (.inr (.inr (.inr (.inr (.inr hq)))))
+  · exact .inl hq
+  · exact .inr (.inl hq)
+  · exact .inr (.inr (.inl hq))
+  · exact .inr (.inr (.inr (.inl (ProverAsm.Runtime.inRange_self (by decide)))))
+  · exact .inr (.inr (.inr (.inr (.inl hq))))
+  · exact .inr (.inr (.inr (.inr (.inr hq))))
+
+/-- The pool's environment reads them. -/
+theorem setupBytes_reads [Kraken.Labels] {off : Nat} {σ : RtState} {d : DataMem} {q : BitVec 64}
+    (hq : SetupBytes (itOf σ) (cellOf σ) (scratchCell (σ.tls 0) off) q) : RunReads off σ d q :=
+  .inl (setupBytes_fix hq)
 
 /-- **The state before the setups**, from the pool's environment on two threads or more with `POOL` not set up. -/
 theorem setupAt_of_cold [Kraken.Labels] {off T : Nat} {σ : RtState} {d : DataMem} (h : RunOk off σ d T)
@@ -81,7 +86,7 @@ theorem ro_byte (so : Sofar c σ lv tb d)
     d.get? q = c.m0.dmem.get? q ∧ ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
   have hro : RoByte c q := .inl ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hq⟩
   have hP : RoPlaced c.E c.S c.σ0 c.bl0 c.tb0 c.m0 segRunRoRegions := h0.segRo.2.1
-  obtain ⟨hm, hs, ho, hw, -, he, -, hl⟩ := hP.byte ⟨r, hr, hq⟩
+  obtain ⟨hm, hs, ho, hw, -, he, hl⟩ := hP.byte ⟨r, hr, hq⟩
   obtain ⟨k1, k2, k3⟩ := ro_of_sofar so ⟨hm, hs, ho, hw, he, hl⟩ (so.image q hro).2.1
   exact ⟨k1, k2, fun b hb hin ↦ k3 ⟨b, hb, hin⟩⟩
 
@@ -90,6 +95,8 @@ the bytes a setup reads or writes, the runtime's memory and the live blocks. -/
 theorem launch_setupSite (so : Sofar c σ lv tb d)
     (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) {X : DispPool}
     (hRd : ∀ q, SetupBytes X.it X.cell (scratchCell (X.tbs 0) X.off) q → c.E.reads σ (c.virt d) q)
+    (hWr : ∀ q, SetupBytes X.it X.cell (scratchCell (X.tbs 0) X.off) q → c.E.writes σ (c.virt d) q ∨
+      PoolVars σ q)
     {m : MachineData} (hm : m.dmem = d) : SetupSite segK (segCtx c X) σ m := by
   subst hm
   have hr : (addrOf SegRun.segWorkerVt, vtableCall + 8) ∈ segRunRoRegions := by
@@ -112,10 +119,13 @@ theorem launch_setupSite (so : Sofar c σ lv tb d)
         ((segCtx_stk c X q).mp hq)⟩
     vt := ⟨h0.segRo.1.1.2.2.2.2.2.of_agree fun i hi ↦ (hvb i hi).1, (h0.segRo.2.1 _ hr).2.1⟩
     vtOff := fun i hi ↦ by
-      obtain ⟨-, hs, -, -, -, -, he, -⟩ := hP.byte ⟨_, hr, hin i hi⟩
-      exact ⟨fun hq ↦ hs ((segCtx_stk c X _).mp hq), fun hq ↦
-        so.ro_reads (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _ hr), hin i hi⟩) he (hRd _ hq),
-        (hvb i hi).2.2, (hvb i hi).2.1⟩ }
+      obtain ⟨-, hs, -⟩ := hP.byte ⟨_, hr, hin i hi⟩
+      refine ⟨fun hq ↦ hs ((segCtx_stk c X _).mp hq), fun hq ↦ ?_, (hvb i hi).2.2, (hvb i hi).2.1⟩
+      rcases hWr _ hq with h | h
+      · exact so.ro_writes
+          (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _ hr), hin i hi⟩) h
+      · rw [DispKit.add_add_ofNat] at h
+        exact h0.vtVars i hi ((PoolVars.congr so.next.tls0).mp h) }
 
 /-- **The kit's facts at `Launch` before the pool's setup**, for `seg_disp_uninit`. -/
 theorem headInvU_launch {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
@@ -132,10 +142,14 @@ theorem headInvU_launch {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
   have hok : RunOk X.off σ st.data.dmem c.threads := hpool.2
   obtain ⟨line, hA⟩ := setupAt_of_cold hok hun hT2
   rw [← hit, ← hcell, ← htbs] at hA
-  refine ⟨line, HeadInvU.of_setup (launch_setupSite so h0 (fun q hq ↦ ?_) rfl) hL hA ⟨so.inv, so.apart, so.got⟩ ?_ hw0⟩
+  refine ⟨line, HeadInvU.of_setup (launch_setupSite so h0 (fun q hq ↦ ?_) (fun q hq ↦ ?_) rfl) hL hA
+    ⟨so.inv, so.apart, so.got⟩ ?_ hw0⟩
   · rw [hE]
     rw [hit, hcell, htbs] at hq
     exact setupBytes_reads hq
+  · rw [hE]
+    rw [hit, hcell, htbs] at hq
+    exact dispFix_writes hok.topo hT2 (setupBytes_fix hq)
   · show TopologyAt X.T st.data.dmem
     rw [hT]
     exact hok.topo

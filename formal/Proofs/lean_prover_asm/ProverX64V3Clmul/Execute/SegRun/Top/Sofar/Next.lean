@@ -125,11 +125,6 @@ theorem Sofar.ro_writes (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c 
   have h0 := (h.image q hq).1
   (h.next.writes q hw).elim h0.2.2.2.2 h0.not_src
 
-/-- The pool's environment reads a read-only byte only if it did at the entry. -/
-theorem Sofar.ro_reads (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c q)
-    (h0 : ¬ c.E.reads c.σ0 c.m0 q) : ¬ c.E.reads σ (c.virt d) q := fun hr ↦
-  (h.next.reads q hr).elim h0 (h.image q hq).1.not_src
-
 /-- **What the call writes itself is what the postcondition allows**: its stack, the objects and
 the caller's blocks (`W`), the blocks handed out since the entry. -/
 theorem Sofar.wable_same (h : Sofar c σ lv tb d) {p : BitVec 64} (hp : Wable c lv p) :

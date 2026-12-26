@@ -194,7 +194,6 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
         c.x0 c.es0 c.bl0 c.m0 st'.data) ∨ AtStop st') ⟨c.m0, Host.addrOf c.k⟩ := by
   have hL := hP.layout hpre
   have hE : EntryPre c := { hpre with
-    tabReads := fun q hq ↦ (hpre.poolOff.2 q (.inr hq)).2.2
     planOff := fun q hq ↦ ⟨hoff q hq, planHead_static hL hpre hq⟩ }
   have hw : WalkMem.walkFrame = 2688 := rfl
   have hown : OwnSpec (A := Arg) c.rt (c.S + WalkMem.walkFrame - ownFrame) := by

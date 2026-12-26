@@ -26,11 +26,10 @@ open ProverAsm.Commit.X64 (InRange.exists)
 
 @[expose] public section
 
-/-- **The call's entry**: `segments::run`'s precondition, and what the pool's environment reads is not
-`TABLE`'s, nor is the plan's first word, which the call does not write either (`planHead_static`). -/
+/-- **The call's entry**: `segments::run`'s precondition, and the plan's first word is not `TABLE`'s, nor does the
+call write it (`planHead_static`). -/
 structure EntryPre [Host] (c : Ctx) : Prop extends
     SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 where
-  tabReads : ∀ q, c.E.reads c.σ0 c.m0 q → ¬ TableMem c.tb0 q
   planOff : ∀ q, InRange c.pl 8 q → ¬ TableMem c.tb0 q ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q
 
 /-- **A byte static at the entry** (`Serial.St`) that no dispatch writes. -/
@@ -69,11 +68,11 @@ theorem planHead_static (hL : Layout c)
 
 /-- The read-only image is static at the entry. -/
 theorem image_static0 (hpre : EntryPre c) (hp : InRegions segRunImageRegions p) : Static c p :=
-  ⟨image_static (d := c.m0.dmem) hpre.toSegRunPre hp, (hpre.poolOff.1 p hp).1⟩
+  ⟨image_static (d := c.m0.dmem) hpre.toSegRunPre hp, hpre.poolOff.1 p hp⟩
 
 /-- The shared reads are static at the entry. -/
 theorem reads_static0 (hpre : EntryPre c) (hp : c.K.reads p) : Static c p :=
-  ⟨reads_static (d := c.m0.dmem) hpre.toSegRunPre hp, fun hw ↦ (hpre.poolOff.2 p (.inl hw)).1 hp⟩
+  ⟨reads_static (d := c.m0.dmem) hpre.toSegRunPre hp, fun hw ↦ (hpre.poolOff.2 p hw).1 hp⟩
 
 /-- The read-only bytes are static at the entry. -/
 theorem roByte_static0 (hpre : EntryPre c) (hp : RoByte c p) : Static c p := by
@@ -82,7 +81,7 @@ theorem roByte_static0 (hpre : EntryPre c) (hp : RoByte c p) : Static c p := by
   · exact reads_static0 hpre hp
   · obtain ⟨h1, -, h3, h4⟩ := hpre.planHead p hp
     exact ⟨⟨⟨h1, h3⟩, h4, (hpre.planOff p hp).2, (hpre.planOff p hp).1⟩,
-      fun hw ↦ (hpre.poolOff.2 p (.inl hw)).2.1 hp⟩
+      fun hw ↦ (hpre.poolOff.2 p hw).2.1 hp⟩
 
 /-- **`Sofar` at the entry.** -/
 theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem := by
@@ -141,7 +140,7 @@ theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem :=
       wOk := fun q hq ↦ ?_
       tabReads := hpre.tabReads
       tabLine := fun b hb ↦ offT b (c.E.needs_live _ _ _ _ hpre.pool (c.E.line_needs _ _ _ hb))
-        fun q hin ↦ (hpre.poolOff.2 q (.inl (c.E.line_writes _ _ _ _ hb hin))).2.2
+        fun q hin ↦ (hpre.poolOff.2 q (c.E.line_writes _ _ _ _ hb hin)).2.2
       tabSrc := fun b hb ↦ by rw [hn] at hb; cases hb
       image := fun q hq ↦ have ⟨hs, hw⟩ := roByte_static0 hpre hq
         ⟨⟨hs.1.1, hs.1.2, hs.2.1, hs.2.2.1, hw⟩, hs.2.2.2, rfl⟩ }
@@ -202,18 +201,15 @@ theorem Sofar.static_off (h : Sofar c σ lv tb d) (hs : Static c p) : ¬ Wable c
 theorem Static.not_src (h : Static c p) : ¬ c.E.Src c.σ0 c.m0 c.bl0 p :=
   Static0.not_src ⟨h.1.1.1, h.1.1.2, h.1.2.1, fun h' ↦ h.1.2.2.1 (walkW_of_wable h'), h.2⟩
 
-/-- **`SegRunPre.poolOff` at every cut**: what the pool's environment reads or a dispatch writes is none of the
+/-- **`SegRunPre.poolOff` at every cut**: what a dispatch writes is none of the
 image's data, the shared reads, the plan's first word or `TABLE`'s memory. -/
-theorem Sofar.poolOff (hpre : EntryPre c) (h : Sofar c σ lv tb d) (htb : DlogTableAt σ d tb) :
-    (∀ q, InRegions segRunImageRegions q → ¬ c.E.writes σ (c.virt d) q ∧ ¬ c.E.reads σ (c.virt d) q) ∧
-      ∀ q, c.E.writes σ (c.virt d) q ∨ c.E.reads σ (c.virt d) q →
+theorem Sofar.poolOff (h : Sofar c σ lv tb d) (htb : DlogTableAt σ d tb) :
+    (∀ q, InRegions segRunImageRegions q → ¬ c.E.writes σ (c.virt d) q) ∧
+      ∀ q, c.E.writes σ (c.virt d) q →
         ¬ c.K.reads q ∧ ¬ InRange c.pl 8 q ∧ ¬ TableMem tb q := by
-  refine ⟨fun q hq ↦ ⟨h.ro_writes (.inl hq), h.ro_reads (.inl hq) (hpre.poolOff.1 q hq).2⟩, fun q hq ↦
-    ⟨fun hk ↦ ?_, fun hk ↦ ?_, hq.elim (h.tabWrites htb) (h.tabReads q)⟩⟩
-  · exact hq.elim (h.ro_writes (.inr (.inl hk)))
-      (h.ro_reads (.inr (.inl hk)) fun h0 ↦ (hpre.poolOff.2 q (.inr h0)).1 hk)
-  · exact hq.elim (h.ro_writes (.inr (.inr hk)))
-      (h.ro_reads (.inr (.inr hk)) fun h0 ↦ (hpre.poolOff.2 q (.inr h0)).2.1 hk)
+  exact ⟨fun _ hq ↦ h.ro_writes (.inl hq), fun _ hq ↦
+    ⟨fun hk ↦ h.ro_writes (.inr (.inl hk)) hq, fun hk ↦ h.ro_writes (.inr (.inr hk)) hq,
+      h.tabWrites htb hq⟩⟩
 
 /-- The read-only regions no dispatch writes are the image's. -/
 theorem stat_image (hp : InRegions statRegions p) : InRegions segRunImageRegions p := by

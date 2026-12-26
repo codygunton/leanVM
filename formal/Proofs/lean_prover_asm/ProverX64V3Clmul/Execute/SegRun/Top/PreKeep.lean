@@ -192,8 +192,8 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
       RoPlaced c.E c.S σ bl tb (c.virt d') rs := fun hp r hr ↦ by
     obtain ⟨h1, h2, h3, h4⟩ := hp r hr
     refine ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3, fun i hi ↦ ?_⟩
-    obtain ⟨k1, k2, k3, k4, k5, k6, k7⟩ := h4 i hi
-    exact ⟨k1, k2, k3, k4, fun hw ↦ k5 ((hEw _).mp hw), fun hr ↦ k6 ((hEr _).mp hr), k7⟩
+    obtain ⟨k1, k2, k3, k4, k5, k6⟩ := h4 i hi
+    exact ⟨k1, k2, k3, k4, fun hw ↦ k5 ((hEw _).mp hw), k6⟩
   have hdisj := h.disj
   exact {
     rt := hso'.rtPre
@@ -258,9 +258,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     pool := hso'.pool
     poolReads := fun q hq ↦ h.poolReads q ((hEr q).mp hq)
     poolNeeds := fun b hb hn ↦ h.poolNeeds b hb ((hE.2 b).1.mp hn)
-    poolOff := ⟨fun q hq ↦ ⟨fun hw ↦ (h.poolOff.1 q hq).1 ((hEw q).mp hw),
-        fun hr ↦ (h.poolOff.1 q hq).2 ((hEr q).mp hr)⟩,
-      fun q hq ↦ h.poolOff.2 q (hq.imp (hEw q).mp (hEr q).mp)⟩
+    poolOff := ⟨fun q hq hw ↦ h.poolOff.1 q hq ((hEw q).mp hw),
+      fun q hq ↦ h.poolOff.2 q ((hEw q).mp hq)⟩
+    vtVars := h.vtVars
+    tabReads := fun q hq ↦ h.tabReads q ((hEr q).mp hq)
     stackLive := h.stackLive
     planHead := fun q hq ↦
       have ⟨h1, h2, h3, h4⟩ := h.planHead q hq

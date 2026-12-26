@@ -139,7 +139,7 @@ theorem segJt_of_sofar {lv : List Region}
     rintro q ⟨r, hr, hq⟩
     obtain ⟨hm, -, -, hx⟩ := h0.segRo.2.1 r (segRunRoRegions_of_segJt hr)
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hq
-    obtain ⟨h1, h2, h3, -, h5, -, h7⟩ := hx i hi
+    obtain ⟨h1, h2, h3, -, h5, h7⟩ := hx i hi
     exact ⟨hm i hi, h1, h2, h3, h5, h7⟩
   have hnw : ∀ r ∈ segJtRegions, NoWrap r.1 r.2 := fun r hr ↦
     (h0.segRo.2.1 r (segRunRoRegions_of_segJt hr)).2.1
