@@ -32,14 +32,14 @@ variable [Kraken.Labels]
 /-- **The runtime now**: at some `σ` in memory, the workers' scratches in place, the live blocks the
 entry's and `bs` (the trampoline's allocations), the runtime owning only what it owned at the
 entry or what was not data memory then, and so were the bytes of the trampoline's blocks; no byte of
-the hole unmapped at the entry is data memory now. -/
+the hole unmapped at the entry is data memory now; and the threads are the entry's. -/
 def RtNow (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (σ0 : RtState) (m0 : MachineData)
     (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   ∃ σ : RtState, RtAt rt σ d ∧ TlsScratch σ T tbs off lines d ∧ σ.live = bs ++ σ0.live ∧
     (∀ p, σ.own p → σ0.own p ∨ Unm m0 p) ∧
     (∀ b ∈ bs, ∀ i < b.2, σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)) ∧
-    ∀ q, InHole q → Unm m0 q → (d.get? q).isNone
+    (∀ q, InHole q → Unm m0 q → (d.get? q).isNone) ∧ SameThreads σ0 σ
 
 variable {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat} {σ0 : RtState} {m0 : MachineData}
@@ -109,7 +109,7 @@ theorem RtNow.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     (hs : SameOutside d d' W)
     (hW : ∀ p, W p → ¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) :
     RtNow rt T tbs off lines σ0 m0 bs d' := by
-  obtain ⟨σ, hrt, htls, hlive, hown, hborn, hhole⟩ := h
+  obtain ⟨σ, hrt, htls, hlive, hown, hborn, hhole, hthr⟩ := h
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp ho ↦ by
     rcases hown p ho with h | h
     · exact (hW p hp).1 h
@@ -123,7 +123,7 @@ theorem RtNow.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
         omega))), hlive, hown, hborn,
-    fun q hq hu ↦ by rw [hs q fun hw ↦ (hW q hw).2.1 hu]; exact hhole q hq hu⟩
+    fun q hq hu ↦ by rw [hs q fun hw ↦ (hW q hw).2.1 hu]; exact hhole q hq hu, hthr⟩
 
 /-- **The runtime survives a write to the trampoline's blocks** and off the runtime: a change of
 memory, keeping mapped memory mapped, in bytes each off the runtime (as `RtNow.frame`) or in one of
@@ -134,7 +134,7 @@ theorem RtNow.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     (hW : ∀ p, W p → (¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) ∨
       ∃ b ∈ bs, InRange b.1 b.2 p) :
     RtNow rt T tbs off lines σ0 m0 bs d' := by
-  obtain ⟨σ, hrt, htls, hlive, hown, hborn, hhole⟩ := h
+  obtain ⟨σ, hrt, htls, hlive, hown, hborn, hhole, hthr⟩ := h
   have inBs : ∀ p, (∃ b ∈ bs, InRange b.1 b.2 p) → ¬ σ.own p ∧ GotApart p 1 ∧
       (σ0.own p ∨ Unm m0 p) := fun p ⟨b, hb, hp⟩ ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
@@ -154,7 +154,7 @@ theorem RtNow.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi h ↦ ?_⟩,
     fun i hi ↦ tls_kept htls hk hi ((htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ ?_),
-    hlive, hown, hborn, fun q hq hu ↦ ?_⟩
+    hlive, hown, hborn, fun q hq hu ↦ ?_, hthr⟩
   · rcases hW _ h with h | h
     · exact h.2.2.2.1 l hl i hi (inRange_one.mpr rfl)
     · exact (inBs _ h).2.1 l hl i hi (inRange_one.mpr rfl)
@@ -186,7 +186,8 @@ off the workers' `SCRATCH` cells the callee's stack, the runtime is at `σ'` wit
 theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m1 m2 : MachineData}
     {bs' : List (BitVec 64 × Nat)}
     (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) (htls : TlsScratch σ T tbs off lines m1.dmem)
-    (hown : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) (hk0 : Kept m0.dmem m1.dmem)
+    (hown : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p)
+    (hthr0 : SameThreads σ0 σ) (hk0 : Kept m0.dmem m1.dmem)
     (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone) (hhk : HoleKept m1 m2)
     (hpost : RtPost rt S σ σ' G m1 m2) (hG : ∀ p, G p → σ0.own p ∨ Unm m0 p)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ scratch m1 S p)
@@ -220,7 +221,7 @@ theorem RtNow.of_rtPost {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m
     fun p hp ↦
       let hw := (htls i hi).2.2.2.2.2.1 p hp
       ⟨hsv.2 p hw.1, notOwn' p hw.2.1 (word_off htls0 hi hp), hw.2.2⟩, fun p hp b hb hin ↦ ?_⟩, hlive, fun p hp ↦ ?_, hborn,
-    fun q hq hu ↦ hhk q hq (hhole q hq hu)⟩
+    fun q hq hu ↦ hhk q hq (hhole q hq hu), hthr.1.trans hthr0.1, hthr.2.trans hthr0.2⟩
   · refine (htls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
     have hin : InRange (scratchCell (tbs i) off) scratchCellBytes
         (scratchCell (tbs i) off + BitVec.ofNat 64 j) := by
@@ -257,6 +258,7 @@ unchanged) or a block of `n` zeros handed out, now the trampoline's newest. -/
 theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (BitVec 64 × Nat)}
     (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) (htls : TlsScratch σ T tbs off lines m1.dmem)
     (hlive : σ.live = bs ++ σ0.live) (hown : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p)
+    (hthr0 : SameThreads σ0 σ)
     (hborn : ∀ b ∈ bs, ∀ i < b.2,
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i))
     (hk0 : Kept m0.dmem m1.dmem) (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone)
@@ -273,8 +275,8 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
   have hG : ∀ q, (fun _ ↦ False : BitVec 64 → Prop) q → σ0.own q ∨ Unm m0 q := fun _ h ↦ h.elim
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, -, hl⟩
-  · exact .inl ⟨h0, RtNow.of_rtPost htls0 htls hown hk0 hhole hhk hpost hG hcell (by rw [hl, hlive]) hborn⟩
-  · refine .inr ⟨hne, hh, (hz hne).1, (hz hne).2, RtNow.of_rtPost htls0 htls hown hk0 hhole hhk hpost hG hcell
+  · exact .inl ⟨h0, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost hG hcell (by rw [hl, hlive]) hborn⟩
+  · refine .inr ⟨hne, hh, (hz hne).1, (hz hne).2, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost hG hcell
       (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb
     · rcases (hh.2.2 i hi).1 with h | h | h
@@ -295,6 +297,7 @@ theorem RtNow.free {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (Bi
     {p : BitVec 64} {n : Nat}
     (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) (htls : TlsScratch σ T tbs off lines m1.dmem)
     (hlive : σ.live = ((p, n) :: bs) ++ σ0.live) (hown : ∀ q, σ.own q → σ0.own q ∨ Unm m0 q)
+    (hthr0 : SameThreads σ0 σ)
     (hborn : ∀ b ∈ (p, n) :: bs, ∀ i < b.2,
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i))
     (hk0 : Kept m0.dmem m1.dmem) (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone)
@@ -304,7 +307,7 @@ theorem RtNow.free {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (Bi
   obtain ⟨σ', ⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩ := h
   · exact absurd (hrdi ▸ h0) hp
   rw [hrdi] at hpost hl
-  refine ⟨σ', hpost, RtNow.of_rtPost htls0 htls hown hk0 hhole hhk hpost (fun q hq ↦ ?_) hcell
+  refine ⟨σ', hpost, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun q hq ↦ ?_) hcell
     (by rw [hl, hlive, List.cons_append, List.erase_cons_head]) fun b hb ↦ hborn b (.tail _ hb)⟩
   obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
   exact hborn _ List.mem_cons_self j hj

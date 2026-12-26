@@ -37,7 +37,7 @@ theorem Ok.freeEff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     (hB : BaseG x g) (hm : Match (A.envAt k g st.data) S st1.data)
     (hr : rspOf st1.data = x.fr - 8#64) {σ : RtState} {b : BitVec 64} {n : Nat}
     {bs : List (BitVec 64 × Nat)} (hlive : σ.live = ((b, n) :: bs) ++ x.σ0.live)
-    (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
+    (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) (hthr : SameThreads x.σ0 σ)
     (hborn' : ∀ c ∈ (b, n) :: bs, ∀ i < c.2,
       x.σ0.own (c.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (c.1 + BitVec.ofNat 64 i))
     (hh : HoleNow x.m0 st1.data.dmem)
@@ -50,7 +50,7 @@ theorem Ok.freeEff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
       SameOutside st1.data.dmem st2.data.dmem (fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
         InRange b n a ∨ (st1.data.dmem.get? a).isNone) := by
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨σ', hrp, hrt2⟩ := Tramp.RtNow.free (tls0 _ _) (tls0 _ _) hlive hown hborn' hk1 hh noCell
+  obtain ⟨σ', hrp, hrt2⟩ := Tramp.RtNow.free (tls0 _ _) (tls0 _ _) hlive hown hthr hborn' hk1 hh noCell
     hrdi hb0 hpost
   have hG : ∀ a, InRange b n a → x.σ0.own a ∨ Unm x.m0 a := fun a h ↦ by
     obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h
@@ -87,7 +87,7 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_618.2.1).trans h21
   have hrdi : reg st1.data .rdi = g 24 := hm.regs .rdi (.var 24) chk_618.2.2.1
   obtain ⟨-, -, -, huW, -, hbW, -, hub, -⟩ := Ok.liveFacts hx hrt1
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn, -⟩, hh1⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn, -, hthr⟩, hh1⟩ := id hrt1
   have hmem : (g 24, stateBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hM, hNW, -⟩ := hrtσ.2.1.2.2 _ hmem
   refine (At2.call hA hm hpc (B := c624) (hfs σ stateBytes)
@@ -97,7 +97,7 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ InRange (g 24) stateBytes a ∨
       (st1.data.dmem.get? a).isNone) chk_618.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ ⟨_, h⟩
-  obtain ⟨heff, hrt2, hso⟩ := hx.freeEff hA rfl rfl hB hm hr hlive hown hborn hh1 hrdi h24 hpost
+  obtain ⟨heff, hrt2, hso⟩ := hx.freeEff hA rfl rfl hB hm hr hlive hown hthr hborn hh1 hrdi h24 hpost
   have hseg2 : SegDone x (g 22) x.q st2.data.dmem := hseg1.keep hso
     fun mm hmm l hl w hw z hz i hi ↦ by
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmm hl hw hz hi
@@ -133,7 +133,7 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_624.2.1).trans h21
   have hrdi : reg st1.data .rdi = g 23 := hm.regs .rdi (.var 23) chk_624.2.2.1
   obtain ⟨hsb, hstW, hbW⟩ := live2 hrt1
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn, -⟩, hh1⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn, -, hthr⟩, hh1⟩ := id hrt1
   have hmem : (g 23, stateBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hM, hNW, -⟩ := hrtσ.2.1.2.2 _ hmem
   refine (At2.call hA hm hpc (B := c626) (hfs σ stateBytes)
@@ -143,7 +143,7 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ InRange (g 23) stateBytes a ∨
       (st1.data.dmem.get? a).isNone) chk_624.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ ⟨_, h⟩
-  obtain ⟨heff, hrt2, hso⟩ := hx.freeEff hA rfl rfl hB hm hr hlive hown hborn hh1 hrdi h23 hpost
+  obtain ⟨heff, hrt2, hso⟩ := hx.freeEff hA rfl rfl hB hm hr hlive hown hthr hborn hh1 hrdi h23 hpost
   have hseg2 : SegDone x (g 22) x.q st2.data.dmem := hseg1.keep hso
     fun mm hmm l hl w hw z hz i hi ↦ by
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmm hl hw hz hi
