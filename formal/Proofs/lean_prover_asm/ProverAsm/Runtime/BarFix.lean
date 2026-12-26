@@ -140,7 +140,7 @@ end
 
 /-- **What the entry `m` of a function that dispatches says of the pool's bytes**: the runtime, the pool and its threads in place
 (`RtPre`, `PoolReady`, `SharedApart`); the workers' scratches off the stack; the blocks `rs` that the function may give back off the stack,
-the GOT and what only the threads' code reads (a contract that lists such words among its read-only regions has them not in `rs`: `SharedApart.of_sub`); and the `call` slot of the job's vtable `vt` mapped and off all of these. -/
+the GOT and the words that only the threads' code reads (a contract that lists a read-only region on one of them has it not in `rs`: `SharedApart.of_sub`); and the `call` slot of the job's vtable `vt` mapped and off all of these. -/
 structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (rs : List (BitVec 64 × Nat)) (vt : BitVec 64) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
@@ -148,14 +148,14 @@ structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   shared : SharedApart σ S pool wp T cell sc rs m
   scr : ∀ q, InRegions (sc.regions T) q → ¬ scratchRet m S q
   given : ∀ q, InRegions rs q → ¬ scratchRet m S q ∧ GotApart q 1
-  idx : 2 ≤ T → ∀ q, ThreadRo q → ¬ InRegions rs q
+  ro : 2 ≤ T → ∀ q, ThreadRo q → ¬ InRegions rs q
   vt : ∀ q, InRange (vt + BitVec.ofNat 64 vtableCall) 8 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m S q ∧
     ¬ InRegions (sc.regions T ++ rs) q
 
-/-- `SharedApart` for fewer regions, none of the read-only `tls_index`es `ix` among them. -/
+/-- `SharedApart` for fewer regions, none of the read-only ones `ro` among them. -/
 theorem SharedApart.of_sub [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scratches}
-    {rs rs' : List (BitVec 64 × Nat)} {m : MachineData} {ix : List (BitVec 64 × Nat)} (h : SharedApart σ S pool wp T cell sc rs m ix) (hs : ∀ r ∈ rs', r ∈ rs)
-    (hix : ∀ r ∈ rs', r ∉ ix) :
+    {rs rs' : List (BitVec 64 × Nat)} {m : MachineData} {ro : List (BitVec 64 × Nat)} (h : SharedApart σ S pool wp T cell sc rs m ro) (hs : ∀ r ∈ rs', r ∈ rs)
+    (hro : ∀ r ∈ rs', r ∉ ro) :
     SharedApart σ S pool wp T cell sc rs' m := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun hT q hq ↦ ?_, h6⟩
@@ -163,7 +163,7 @@ theorem SharedApart.of_sub [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp : B
     refine ⟨a, b, c, fun ⟨r, hr, hin⟩ ↦ d ⟨r, ?_, hin⟩⟩
     exact (List.mem_append.1 hr).elim (List.mem_append_left _) fun hr ↦ List.mem_append_right _ (hs r hr)
   · obtain ⟨a, b, c, d, e⟩ := h5 hT q hq
-    exact ⟨a, b, c, d, fun r hr hin ↦ absurd (e r (hs r hr) hin).2 (hix r hr)⟩
+    exact ⟨a, b, c, d, fun r hr hin ↦ absurd (e r (hs r hr) hin) (hro r hr)⟩
 
 /-- **A dispatch at `md` on the stack of a call entered at `m`**: `drain`'s stack is part of the call's, and the slots that the
 site reads (`slot`) or keeps for itself (`priv`) are above it. -/
@@ -281,7 +281,7 @@ theorem barred_entry (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs 
     · rw [h2] at hq hb
       exact ⟨_, (hpl3 i hi h1).1, hb, .inl (.inl ⟨hT2, .inr (.inr ⟨i, hi, h1, hq⟩)⟩)⟩
     · rw [h2] at hb
-      exact ⟨_, (hpl4 i h1 hi).1, hb, .inr (.inr ⟨hT2, .inl (.inl ⟨i, h1, hi, .inl hb⟩)⟩)⟩
+      exact ⟨_, (hpl4 i h1 hi).1, hb, .inr (.inr ⟨hT2, .inl ⟨i, h1, hi, .inl hb⟩⟩)⟩
   have hthr : ∀ i < T, 0 < i → WordAt md.dmem (onceAddr wp i) 4 0 → ∀ q, InRange (threadOf md.dmem wp i) threadBytes q →
       ∃ b ∈ σ0.live, InRange b.1 b.2 q ∧ PoolBytes σ0 T pool wp cell sc.tbs m.dmem q := by
     intro i hi h0 hs q hq
@@ -289,7 +289,7 @@ theorem barred_entry (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs 
     · rw [h2] at hq
       exact ⟨_, (hpl3 i hi h1).1, hq, .inr (.inl ⟨i, hi, .inl ⟨hT2, h0, h1, hq⟩⟩)⟩
     · rw [h2] at hq
-      exact ⟨_, (hpl4 i h1 hi).1, hq, .inr (.inr ⟨hT2, .inl (.inl ⟨i, h1, hi, .inl hq⟩)⟩)⟩
+      exact ⟨_, (hpl4 i h1 hi).1, hq, .inr (.inr ⟨hT2, .inl ⟨i, h1, hi, .inl hq⟩⟩)⟩
   have hwD : Disp.wp (dispOf rt S' T sc.tbs sc.off job cell σ lines c0 md slot priv stop stk mem) = wp := by
     show BitVec.ofNat 64 (wordOf md.dmem (reg md .rdi + BitVec.ofNat 64 poolWorkers) 8) = wp
     rw [hrdi]
@@ -329,7 +329,7 @@ theorem free_byte (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs job
     · exact h1 (.inr (.inl ⟨w, hw, .inr h⟩))
 
 omit [Kraken.Labels] in
-/-- A claim may write it too, if it is not of the job's vtable, `drain`'s return address, the site's slots or what only the threads' code reads. -/
+/-- A claim may write it too, if it is not of the job's vtable, `drain`'s return address, the site's slots or a word that only the threads' code reads. -/
 theorem free_write [Kraken.Labels] (h1 : ¬ PoolBytes σ0 T pool wp cell sc.tbs m.dmem q) (h2 : GotApart q 1)
     (h3 : ¬ InRange (job.vtable + BitVec.ofNat 64 vtableCall) 8 q) (h4 : ¬ InRange (rspOf md) 8 q) (h5 : ¬ slot q)
     (h6 : ¬ ThreadRo q) :
@@ -448,7 +448,7 @@ theorem barFix_of_since [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : 
       exact ⟨h1, hId _ fun w hw h ↦ (hids w hw q h).2.2 b hb hin, h2, h3⟩
     · obtain ⟨h1, h2, h3⟩ := got q (tlsGot q hq)
       exact ⟨h1, hId _ fun w hw h ↦ tlsGot q hq (hids w hw q h).2.1, h2, h3⟩
-    · obtain ⟨h1, h2, h3⟩ := shared q (.inr (.inr ⟨hT2, .inl hq⟩)) (hsm q (.inl hq))
+    · obtain ⟨h1, h2, h3⟩ := shared q (.inr (.inr ⟨hT2, hq⟩)) (hsm q (.inl hq))
       exact ⟨h1, hId _ fun w hw h ↦ hsa.1 q hq w hw h, h2, h3⟩
   · rcases hq with (hq | hq | hq) | hq | hq | ⟨w, hw, hq⟩ | hq | hq | ⟨-, hq⟩ | hq
     · refine shared q (.inl (.inr (.inl hq))) ?_
@@ -480,7 +480,7 @@ theorem barFix_of_since [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : 
       rintro ⟨r, hr, hin⟩
       rcases List.mem_append.1 hr with hr | hr
       · exact h.2.2.2.1 ⟨r, hr, hin⟩
-      · exact E.idx hT2 q hq ⟨r, hr, hin⟩
+      · exact E.ro hT2 q hq ⟨r, hr, hin⟩
     · obtain ⟨hr, hn⟩ := A.slot q (.inl hq)
       exact onStk q hr fun h ↦ hn (toRet h)
   · have hng : ¬ GotApart q 1 := fun h ↦ by
@@ -526,13 +526,13 @@ theorem slotsOk_of_since [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ :
   obtain ⟨h1, h2⟩ := free_byte (S' := S') (c0 := c0) (stk := stk) (mem := mem) (slot := slot) (priv := fun _ ↦ False) (stop := stop)
     hT2 E L A.rdi hpb hg not_false
   refine ⟨hk q hm, hn, h2, fun h ↦ h1 (.inl h), ⟨fun h ↦ hl (L.own q h), hg, fun w hw h ↦ ?_⟩, ?_, fun h ↦ (E.vt q h).2.2.1 hr,
-    fun h ↦ hpb (.inl (.inr (.inr (.inr (.inr h))))), ?_⟩
+    fun h ↦ hpb (.inl (.inr (.inr (.inr (.inr h))))),
+    fun h ↦ (E.shared.2.2.2.2.1 hT2 q h).1 hr⟩
   · exact h.elim (fun h ↦ E.scr q (hcellR w hw q h) hr) fun h ↦ hl (L.lines w hw q h)
   · rintro (h | h | h)
     · exact hpb (.inl (.inr (.inl h)))
     · exact hpb (.inl (.inr (.inr (.inl h))))
     · exact hpb (.inl (.inr (.inr (.inr (.inl h)))))
-  · exact fun h ↦ (E.shared.2.2.2.2.1 hT2 q h).1 hr
 
 #guard_axioms CallSince.trans
 #guard_axioms CallSince.write
