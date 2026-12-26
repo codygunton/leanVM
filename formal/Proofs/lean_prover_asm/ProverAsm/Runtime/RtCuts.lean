@@ -294,7 +294,6 @@ theorem free_cut {n : Nat} (hw : w < T) (hg : GhostOk rt T γ d) (hk : Kept d m.
   exact ⟨σ', { ghost := h.ghost, step := h.step, gone := h.gone, live := h.live, same := h.same,
                 freed := fun q hq ↦ h.freed q ⟨hq.2, fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil⟩ }⟩
 
-omit [Kraken.Labels] in
 /-- **A segment that ends at `free`**: `FreeIn`, for a block that the worker holds. -/
 theorem free_in {st : MachineState} {n : Nat} {Rd Wr : BitVec 64 → Prop}
     {post : (BitVec 64 → Prop) → MachineState → Prop} (hS : rt.budget ≤ S) (hpc : st.pc = Kraken.label! "free")
