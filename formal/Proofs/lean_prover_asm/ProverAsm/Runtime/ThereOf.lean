@@ -100,29 +100,27 @@ theorem since_facts (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs v
     fun w hw q hq ↦ ⟨((htls w hw).2.2.2.2.2.1 q (.inl hq)).1, (htls w hw).2.2.2.2.2.2 q (.inr (.inl hq))⟩
   have lateBytes : ∀ q, LateMem σ0 T sc.tbs q → PoolBytes σ0 T pool wp cell sc.tbs m.dmem q ∧ (m.dmem.get? q).isSome := by
     rintro q (h | ⟨w, -, hw, h⟩)
-    · exact ⟨.inr (.inr ⟨hT2, .inl h⟩), hsm q (.inl h)⟩
+    · exact ⟨.inr (.inr ⟨hT2, h⟩), hsm q (.inl h)⟩
     · exact ⟨.inr (.inl ⟨w, hw, .inr h⟩), (hids w hw q h).1⟩
   have poolBytes' : ∀ q, PoolMem pool wp T d q → PoolBytes σ0 T pool wp cell sc.tbs m.dmem q ∧ (m.dmem.get? q).isSome := fun q hq ↦
     (poolMem_since hT2 L hq).elim (fun h ↦ ⟨.inl (.inl h), hmap q h⟩) fun h ↦ lateBytes q (.inl h)
   have roBytes : ∀ q, ThreadRo q → OffRt σ T sc.tbs sc.off lines q ∧ ¬ scratchRet m S q ∧ (d.get? q).isSome := by
     intro q hq
     have hm := hsm q (.inr hq)
-    rcases hq with hq | ⟨l, hl, hq⟩
-    · exact shared q (.inr (.inr ⟨hT2, .inr hq⟩)) hm
-    · have h := hwi hT2 l hl q hq
-      have h' := off q h.1 h.2.1 hm (by
-        rintro ⟨r, hr, hin⟩
-        rcases List.mem_append.1 hr with hr | hr
-        · exact h.2.2.2.1 ⟨r, hr, hin⟩
-        · exact E.idx hT2 l hl q hq ⟨r, hr, hin⟩)
-      exact ⟨⟨h'.1, h.2.2.1, h'.2.1⟩, h.1, h'.2.2⟩
+    have h := hwi hT2 q hq
+    have h' := off q h.1 h.2.1 hm (by
+      rintro ⟨r, hr, hin⟩
+      rcases List.mem_append.1 hr with hr | hr
+      · exact h.2.2.2.1 ⟨r, hr, hin⟩
+      · exact E.ro hT2 q hq ⟨r, hr, hin⟩)
+    exact ⟨⟨h'.1, h.2.2.1, h'.2.1⟩, h.1, h'.2.2⟩
   -- A block with a byte of the pool's is still live.
   have keepLive : ∀ b ∈ σ0.live, ∀ q, InRange b.1 b.2 q → PoolBytes σ0 T pool wp cell sc.tbs m.dmem q → b ∈ σ.live := fun b hb q hq hp ↦
     hlive b hb (fun i hi he ↦ (hsh q hp).2.2.2 (hlineR i hi q (by rw [← he]; exact hq)))
       fun hr ↦ (hsh q hp).2.2.2 ⟨b, List.mem_append_right _ hr, hq⟩
   have self : ∀ (a : BitVec 64) {n : Nat}, 0 < n → InRange a n a := fun a n hn ↦ by simpa [InRange] using hn
   have hthr : ∀ i, 0 < i → i < T → (σ0.thr i, threadBytes) ∈ σ.live := fun i h0 hi ↦
-    keepLive _ (hpl4 i h0 hi).1 (σ0.thr i) (self _ (show 0 < threadBytes by decide)) (.inr (.inr ⟨hT2, .inl (.inl ⟨i, h0, hi, .inl (self _ (by decide))⟩)⟩))
+    keepLive _ (hpl4 i h0 hi).1 (σ0.thr i) (self _ (show 0 < threadBytes by decide)) (.inr (.inr ⟨hT2, .inl ⟨i, h0, hi, .inl (self _ (by decide))⟩⟩))
   refine ⟨off, shared, hids, lateBytes, poolBytes', roBytes, ?_, fun hro ↦ ?_⟩
   · refine ⟨keepLive _ hpl1 pool (self _ (show 0 < poolBytes by decide)) (.inl (.inl ⟨hT2, .inl (self _ (by decide))⟩)),
       keepLive _ hpl2 wp (self _ (Nat.mul_pos (show 0 < workerBytes by decide) hT1)) (.inl (.inl ⟨hT2, .inr (.inl (self _ (Nat.mul_pos (show 0 < workerBytes by decide) hT1)))⟩)), fun i hi ho ↦ ?_, fun i h0 hi ↦ ?_⟩
