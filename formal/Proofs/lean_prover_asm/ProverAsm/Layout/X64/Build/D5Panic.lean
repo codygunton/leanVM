@@ -12,11 +12,14 @@ A walk of S5 or D5 reaches a panic only by a leaf whose conditions are one of `p
 
 - `div5_false`: `num_threads() * 32` is not `0`: the workers' count `T = g 84 + g 85` is at least `1` and below
   `2^32` (`TopologyAt`), so the product does not wrap;
-- `threads5_false`: `n & n = 0` makes `n = 0`, below `1`, where `n` is the workers' count;
 - `w5_false`: the chunk width (ghost 246) is not `0`;
 - `start5_false`: task `c` below `⌈len / w⌉` starts below `len`, at most `bytecode_count`'s length;
 - `idx5_false`: a slot's counter is below `g_powers`' length (ghost 26);
 - `slot5_false`: before the chunk's end the next slot is below `bytecode_count`'s length (ghost 256).
+
+The pool path from its head with the pool (`poolOf cP5`), to the wake loop's setup (2761) or `drain`'s call (2505),
+reaches one stop, `slice_index_fail` at `7161`: the workers' array of the `Pool` empty (`uP5_ok`), false with a thread
+(`noWorkers_false`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -40,15 +43,6 @@ theorem div5_false {T : Nat} (hT : (env.vars 84).toNat + (env.vars 85).toNat = T
   rw [eq_toNat, shl5_toNat (by rw [hadd]; omega), hadd] at h
   simp only [BitVec.toNat_ofNat, Nat.zero_mod, decide_eq_true_eq] at h
   omega
-
-/-- **A worker exists**: `n & n = 0` and `n` neither below `1` nor `1` contradict, `n` the workers' count. -/
-theorem threads5_false : ¬ (∀ c ∈ pThreads5, c.1.eval env = c.2) := fun hc => by
-  have h1 := hc _ List.mem_cons_self
-  have h2 := hc _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, beq_iff_eq,
-    BitVec.and_self] at h1 h2
-  rw [BitVec.add_comm, h1] at h2
-  exact absurd h2 (by decide)
 
 /-- **The chunk width is not `0`.** -/
 theorem w5_false (h : env.vars 246 ≠ 0) : ¬ (∀ c ∈ pW5, c.1.eval env = c.2) := fun hc => by

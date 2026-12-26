@@ -125,11 +125,11 @@ theorem XA_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
     fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil⟩
 
 /-- **The placements, a region of a cut of the placements** (`rD + 2`, read-only, not born) are `Fresh2`: data
-memory, apart from the cut's regions that are not read-only (the frame, `IN_TASK`, the `Pool` and the allocations'
-`Vec` buffers), none of the outer memory. -/
-theorem fresh2_pl [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+memory, apart from the cut's regions that are not read-only (the frame, `IN_TASK` and the allocations' `Vec`
+buffers), none of the outer memory. -/
+theorem fresh2_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsP) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
-    (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g' 83 = pool)
+    (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g' 83 = 0)
     {σ : RtState} {d : MachineData} (hk : Kept m0.dmem d.dmem) (hb : VecBlks σs T sc m0 true true g' σ d)
     (hpl : PlAt a m0 (g' 171) a.layout.placements d.dmem) (hn : a.layout.placements.length = 210) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' (rD + 2) := by
@@ -161,13 +161,15 @@ theorem fresh2_pl [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
       · rw [hreg, List.getElem?_eq_none (by show (rsB rsP).length ≤ r2; exact h1)] at hb2
         cases hb2
     have hcase : ∀ r < rD + 2, r ∉ roD ++ [rD + 2] → r = 0 ∨ r = 4 ∨ r = rPool ∨ r = rD ∨ r = rD + 1 := by decide
-    have hpos : 0 < n2 := by
+    have hpos : Solid b2 n2 := by
       rw [hreg] at hb2
       obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hb2
-      rw [← (Prod.mk.inj he).2]
-      exact (by decide : ∀ q ∈ rsB rsP, 0 < q.2) q (List.mem_of_getElem? hq)
+      rw [← (Prod.mk.inj he).1, ← (Prod.mk.inj he).2]
+      rcases (by decide : ∀ q ∈ rsB rsP, 0 < q.2 ∨ q = (83, 0)) q (List.mem_of_getElem? hq) with h | rfl
+      · exact .inl h
+      · exact .inr ⟨h83, rfl⟩
     refine Classical.byContradiction fun hap => ?_
-    obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (by decide) hpos hap
+    obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_solid (by decide) hpos hap
     obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
     obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
     have hq := hby _ (inR _ hi)
@@ -182,10 +184,10 @@ theorem fresh2_pl [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
         h56] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
       exact (h.inputs hq.1).2.2.2.2.2.2.2 hin
-    · rw [show (rsB rsP)[rPool]? = some (83, 640) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq,
+    · rw [show (rsB rsP)[rPool]? = some (83, 0) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq,
         h83] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
-      exact (h.inputs hq.1).2.2.2.1 (PoolW.mem (T := T) (wp := wp) (d := m0.dmem) (.inl hin))
+      exact absurd hin (by unfold InRange; simp)
     · rw [show (rsB rsP)[rD]? = some (98, 864) from rfl, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
@@ -217,7 +219,7 @@ theorem cA_born (k : Nat) : rD + 2 ∉ (cA k).born := by
   decide
 
 /-- **The scan's start** (`c829P`): to `cA 0`, the placements at ghost 171. -/
-theorem c829P_step [Fact (2 ≤ T)]
+theorem c829P_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c829P tgt829 f829 = true) {g : Nat → BitVec 64} {st : MachineState}

@@ -156,16 +156,16 @@ theorem ranges3_byte {l : List (Nat × Nat × Nat)} (hl : Ranges3 l) {A : Cut2} 
 
 /-- **No byte D4 reads of the arguments is in ranges of S3's regions** at a cut with S3's regions first and S4's
 buffers (`P4B`), its own read-only regions past S3's. -/
-theorem args_notRanges3 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem args_notRanges3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {ex : List (Nat × Nat)}
     (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat} (hAo : A.ro = c3.ro ++ rex)
     (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
     {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) {l : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 8 Out H A (P4B R X σs T sc wp k tb m0 M b) g st) {l : List (Nat × Nat × Nat)}
     (hl : Ranges3 l) {d : MachineData} {q : BitVec 64} (hq : ArgBytes a m0 q) (hin : InLim (A.envAt k g d) l q) :
     False := by
-  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩ := hA.p.1
+  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, -, -, -, h87⟩ := hA.p.1
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel :=
@@ -192,17 +192,17 @@ theorem args_notRanges3 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell t
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega),
       Nat.mod_eq_of_lt (by omega)] at hq
     omega
-  · exact taken_off3X h hS8 hA hAr hAl hg h83 h87 h165 hb3 (memBlocks_taken hx) hr25 hrb0 hi hin
+  · exact taken_off3X h hS8 hA hAr hAl hg h87 h165 hb3 (memBlocks_taken hx) hr25 hrb0 hi hin
 
 /-- **The bytes D4 reads of the arguments are the start's** at a cut of S3's regions and dirty ranges with S4's
 buffers (`P4B`), its outer memory `OutF`. -/
-theorem argBytes_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem argBytes_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3)
     {rex : List Nat} (hAo : A.ro = c3.ro ++ rex) (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
     {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A
-      (P4B R X σs T sc pool wp k tb m0 M b) g st) {q : BitVec 64} (hq : ArgBytes a m0 q) :
+      (P4B R X σs T sc wp k tb m0 M b) g st) {q : BitVec 64} (hq : ArgBytes a m0 q) :
     st.data.dmem.get? q = m0.dmem.get? q := by
   refine hA.frame q fun hw => ?_
   rcases hw with hw | hw | hw | hw
@@ -217,13 +217,13 @@ theorem argBytes_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb 
 
 /-- **The bytes D4 reads of the arguments are kept by a walk that writes only `lim4`** from a cut with S3's
 regions first and S4's buffers. -/
-theorem args_walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem args_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {ex : List (Nat × Nat)}
     (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat} (hAo : A.ro = c3.ro ++ rex)
     (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
     {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
-    (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st)
+    (hA : At2 k m0 8 Out H A (P4B R X σs T sc wp k tb m0 M b) g st)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     (hK : ∀ q, ArgBytes a m0 q → st.data.dmem.get? q = m0.dmem.get? q) :
     ∀ q, ArgBytes a m0 q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq =>

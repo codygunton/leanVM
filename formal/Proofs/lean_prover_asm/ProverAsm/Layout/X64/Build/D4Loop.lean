@@ -59,7 +59,7 @@ theorem lim4_byteX (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 (`P4B`). -/
 theorem X4D.walkX (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
-    {b : Bufs} (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) (hAr : A.rs = rs3 ++ ex)
+    {b : Bufs} (hA : At2 k m0 8 Out H A (P4B R X σs T sc wp k tb m0 M b) g st) (hAr : A.rs = rs3 ++ ex)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (h214 : g' 214 = g 214) (hX : X4D a M g st.data) :
     X4D a M g' st1.data := by
@@ -95,17 +95,17 @@ theorem TabKeep.walkX (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 /-- **What D4 keeps across a walk** that writes only `lim4`, from a cut with S3's regions first and its own
 read-only regions past them, to ghosts that keep those below `200` and `214`: S3's facts and S4's buffers
 (`p4b_walk`) and `KeepD4`. -/
-theorem keepD4_walk [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem keepD4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {R : RtState → MachineData → Prop} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0
       (tkB a) R) {M : Model4} {b : Bufs}
-    (hA : At2 k m0 8 Out H A (fun g d => P4B R (fun _ _ _ => True) σs T sc pool wp k tb m0 M b g d ∧
+    (hA : At2 k m0 8 Out H A (fun g d => P4B R (fun _ _ _ => True) σs T sc wp k tb m0 M b g d ∧
       KeepD4 a M m0 g d) g st) (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat}
     (hAo : A.ro = c3.ro ++ rex) (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (h214 : g' 214 = g 214) :
-    P4B R (fun _ _ _ => True) σs T sc pool wp k tb m0 M b g' st1.data ∧ KeepD4 a M m0 g' st1.data := by
+    P4B R (fun _ _ _ => True) σs T sc wp k tb m0 M b g' st1.data ∧ KeepD4 a M m0 g' st1.data := by
   obtain ⟨hP, hX, hT, hK⟩ := hA.p
-  have hA' : At2 k m0 8 Out H A (P4B R (fun _ _ _ => True) σs T sc pool wp k tb m0 M b) g st :=
+  have hA' : At2 k m0 8 Out H A (P4B R (fun _ _ _ => True) σs T sc wp k tb m0 M b) g st :=
     { hA with p := hP }
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hP.1.1.1.1.2.2.2.1
   exact ⟨p4b_walk h hS8 hRO hA' hAr hm hw he fun _ _ => trivial,

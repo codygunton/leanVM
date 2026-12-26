@@ -63,11 +63,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **A live block of the sources that is none of S2's blocks** holds no byte of S3's regions, at a cut with S3's
 regions first: those but S2's blocks hold `StartByte`s, and S2's blocks are other live blocks. -/
-theorem live_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem live_off3X (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d dd : MachineData} (hla : LiveApart σ dd.dmem) (hb3 : Blocks3 σs T sc m0 g σ d)
     {x : BitVec 64 × Nat} (hx : x ∈ σ.live) (hsrc : ∀ q, InRange x.1 x.2 q → Src σs T sc m0 [] q)
     (hne : x ≠ (g 98, 864) ∧ x ≠ (g 99, 648) ∧ x ≠ (g 173, 16 * nCols))
@@ -75,7 +75,7 @@ theorem live_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
     {i : Nat} (hi : i < n) : ¬ InRange x.1 x.2 (bb + BitVec.ofNat 64 i) := by
   intro hq
   by_cases hr' : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24
-  · obtain ⟨ho, hs, -, hl⟩ := rs3_startX h hS8 hA hAr hAl hg h83 h87 h165 hr' hr hrb hi
+  · obtain ⟨ho, hs, -, hl⟩ := rs3_startX h hS8 hA hAr hAl hg h87 h165 hr' hr hrb hi
     rcases hsrc _ hq with hown | hu | ⟨y, hy, hin⟩
     · exact ho hown
     · unfold Unm at hu
@@ -206,10 +206,10 @@ variable [Host]
 /-- **The facts at the cell's values `cG4`**: `PL4`'s; the cell's count (ghost 235) and words `0`, `8`, `16` (ghosts
 238, 239, 237) the model's cell `i`'s; the count's `g_powers` entry at ghost 236 and window `c`'s slot `i` at ghost
 `240 + c`. -/
-def PG4 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+def PG4 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  PL4 R₂ σs T sc pool wp k tb m0 M a g d ∧ g 235 = BitVec.ofNat 64 (cell4 a (g 233).toNat).count ∧
+  PL4 R₂ σs T sc wp k tb m0 M a g d ∧ g 235 = BitVec.ofNat 64 (cell4 a (g 233).toNat).count ∧
     g 238 = BitVec.ofNat 64 ((cell4 a (g 233).toNat).word.limb 0).lane.toNat ∧
     g 239 = BitVec.ofNat 64 ((cell4 a (g 233).toNat).word.limb 1).lane.toNat ∧
     g 237 = BitVec.ofNat 64 ((cell4 a (g 233).toNat).word.limb 2).lane.toNat ∧
@@ -224,14 +224,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **From the cell to its values** (`cC4` to `cG4`): the count's `g_powers` entry and the columns' slots `i`, five
 new regions; the count below `g_powers`' length, so no panic. -/
-theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cC4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem)
     (hL : Link4 a M) (hpl : 179 ≤ a.stackLayout.placements.length) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cC4 (PC4 R₂ σs T sc pool wp k tb m0 M a) g
+    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cC4 (PC4 R₂ σs T sc wp k tb m0 M a) g
       st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cG4 (PG4 R₂ σs T sc pool wp k tb m0 M a)
+      ∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cG4 (PG4 R₂ σs T sc wp k tb m0 M a)
         g' st2 ∧ g' 233 = g 233) st := by
   obtain ⟨⟨⟨hP, hK4, h5, hlt⟩, hi, hpg⟩, hcell⟩ := hA.p
   have hAr : cC4.rs = rs3 ++ [(234, 32)] := rfl
@@ -239,7 +239,7 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   have hAa : cC4.aliases = c3.aliases ++ [] := (List.append_nil _).symm
   have hrex : ∀ r ∈ [rN], rs3.length ≤ r := by decide
   have hA' : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cC4
-      (fun g' d => P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memBuf4 M a (g 233).toNat) g' d ∧
+      (fun g' d => P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (memBuf4 M a (g 233).toNat) g' d ∧
         KeepD4 a M m0 g' d) g st := { hA with p := ⟨hP, hK4⟩ }
   obtain ⟨⟨⟨hB, σ, ⟨hR, hb3, -, hbuf⟩, hgk⟩, -⟩, h83, -, -, h87⟩ := hP.1
   have h165 : g 165 = addrOf ".LCPI325_1" := hP.2
@@ -300,7 +300,7 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
     rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
-  have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide) (by decide)
+  have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide)
   have hkept : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩
@@ -309,7 +309,7 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   obtain rfl := List.mem_singleton.mp hq
   set G' := gOf (σE cC4 cG4 lf.S) (cC4.envAt k g st.data) with hG'
   have hlow : ∀ j < 231, G' j = g j := fun j hj =>
-    gOf_low (σE_ge231 (exB := [(236, 8), (240, 8), (241, 8), (242, 8), (243, 8)]) rfl (by decide) (by decide)
+    gOf_low (σE_ge231 (exB := [(236, 8), (240, 8), (241, 8), (242, 8), (243, 8)]) rfl (by decide)
       lf.S) _ hj
   have h232 : G' 232 = g 232 := gOf_of_sv (hg (232, .var 232) (by simp)) _
   have h233 : G' 233 = g 233 := gOf_of_sv (hg (233, .var 233) (by simp)) _
@@ -331,7 +331,7 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       cG4.rs[r]? = some (j, 8) → G' j = G' x + BitVec.ofNat 64 (8 * (G' y).toNat) := by
     intro x y r j hq hr hrs
     have := alias_of_alOk (k := k) (g := g) (d := st.data) (d' := st1.data) hok.2 hq
-      (by rw [show pGen cG4 = rN from rfl]; exact hr) rfl
+      hr rfl
     rw [← hG'] at this
     rw [idx8_eval, hbase hrs, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at this
     exact this.symm
@@ -360,8 +360,8 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       ← BitVec.ofNat_add, Nat.mul_add]
   -- the edge's regions below `rN` are the cell's cut's
   have hlow3 : ∀ {r2 : Nat} {b2 : BitVec 64} {n2 : Nat}, r2 < rN → (cG4.regions G')[r2]? = some (b2, n2) →
-      (cC4.envAt k g st.data).regions[r2]? = some (b2, n2) ∧ 0 < n2 := fun hr2 hb2 =>
-    region_low (A := cC4) (B := cG4) hAr rfl (fun j hj => hlow j (by omega)) hr2 hb2
+      (cC4.envAt k g st.data).regions[r2]? = some (b2, n2) ∧ Solid b2 n2 := fun hr2 hb2 =>
+    region_low (A := cC4) (B := cG4) hAr rfl h83 (fun j hj => hlow j (by omega)) hr2 hb2
   -- a new region of 8 bytes in a live block of the sources, none of S2's
   have fresh1 : ∀ {r : Nat} {b : BitVec 64} (x : BitVec 64 × Nat), r ∈ cG4.born → x ∈ σ.live →
       (∀ q, InRange x.1 x.2 q → Src σs T sc m0 [] q) →
@@ -379,10 +379,10 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       fun hnb => absurd hborn hnb, fun _ i hi => out_of_src h hS8 (hsrc _ (hin i hi))⟩
     rcases Nat.lt_or_ge r2 rN with hr2 | hr2
     · obtain ⟨hb2e, hpos⟩ := hlow3 hr2 hb2
-      refine apart_of_bytes (by decide) hpos hnw (hA.wf.noWrap r2 _ _ hb2e) fun q h1 h2 => ?_
+      refine apart_of_solid (by decide) hpos hnw (hA.wf.noWrap r2 _ _ hb2e) fun q h1 h2 => ?_
       obtain ⟨i, hi, rfl⟩ := inRange_eq h2
       obtain ⟨j, hj, hje⟩ := inRange_eq h1
-      exact live_off3X h hS8 hA hAr rfl hg3 h83 h87 h165 hla hb3 hx hsrc hne hr2 hb2e hi (by rw [hje]; exact hin j hj)
+      exact live_off3X h hS8 hA hAr rfl hg3 h87 h165 hla hb3 hx hsrc hne hr2 hb2e hi (by rw [hje]; exact hin j hj)
     · exact hnew r2 b2 n2 hr2 hne2 hb2
   -- the new regions: the entry's (in `g_powers`' buffer) and the slots (in the windows' buffers)
   have hGin := slot4_in hGnw hGs
@@ -429,7 +429,7 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       exact .inr ⟨3, by decide, rfl, hW 3 (by decide), rfl⟩
     · rw [Cut.regions_get, List.getElem?_eq_none (by rw [show cG4.rs.length = rN + 5 from rfl]; omega)] at hb2
       cases hb2
-  have hfr : Fresh2 m0 st1.data (Out4 S σs pool wp T sc tb m0 a) cG4 G' (pGen cG4) := by
+  have hfr : Fresh2 m0 st1.data (Out4 S σs pool wp T sc tb m0 a) cG4 G' rN := by
     intro r hr b n hb
     rcases hnewReg hr hb with ⟨rfl, rfl, rfl⟩ | ⟨c, hc, rfl, rfl, rfl⟩
     · refine fresh1 _ (by decide) hGl hGsrc' hGne hGmap hGin.1 hGin.2 fun r2 b2 n2 hr2 hne hb2 => ?_
@@ -457,7 +457,7 @@ theorem cC4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   refine .done _ ⟨_, ?_, h233⟩
   refine edgeSmall4 h hS8 hRO (B := cG4) (exA := [(234, 32)])
     (exB := [(236, 8), (240, 8), (241, 8), (242, 8), (243, 8)]) (alA := []) (rexA := [rN]) hAr hAa rfl hAo hrex
-    rfl rfl rfl (by decide) rfl hA' hm hpc hok.1 hw hfr halB (P' := PG4 R₂ σs T sc pool wp k tb m0 M a)
+    rfl rfl rfl (by decide) hA' hm hpc hok.1 hw hfr halB (P' := PG4 R₂ σs T sc wp k tb m0 M a)
     fun hP' hK' => ?_
   simp only [PG4, PL4]
   rw [← hG', h233, h232, h235, h238, h239, h237, h236, hlow 22 (by omega)]

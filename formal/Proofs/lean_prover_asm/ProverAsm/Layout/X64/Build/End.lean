@@ -11,12 +11,12 @@ From D4 on the fragment's outer memory is `OutE`: S4's (`OutF`) and every block 
 (`widenE` widens a cut of S3's regions to it). At the stop `c8` (2656) the facts `P8` give the build's result:
 
 - `TabKeep`: `TABLES`' 56 bytes as at the start, if built then;
-- `P8`: S1's facts (`PB`), the `Pool` at ghost 83, `TabKeep`, the moved `mem_used` (ghost 271), and the runtime
+- `P8`: S1's facts (`PB`), `TabKeep`, the moved `mem_used` (ghost 271), and the runtime
   after the dispatches with `a.taken` freed (`DispatchRt`, `GPowTablesAt`), the `Witness`' blocks fresh, the trace
   at `536(%rsp)` with its blocks live and apart, the `Witness` at `1824(%rsp)` `build`'s for some chunk;
 - `atEnd`: `P8` at `c8` gives `BuildPost`: RSP, RBP and the live slots from the cut's registers and frame words,
-  `IN_TASK` clear from its word, memory as at the start outside the cut's dirty ranges (the frame, `IN_TASK`, the
-  `Pool`, the blocks born in S2) and the outer memory.
+  `IN_TASK` clear from its word, memory as at the start outside the cut's dirty ranges (the frame, `IN_TASK`,
+  the blocks born in S2) and the outer memory.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -43,15 +43,15 @@ variable {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp c
   {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The outer memory widened to every block of `a.taken`** at a cut of S3's regions with S4's facts. -/
-theorem widenE [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem widenE (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) {R : RtState → MachineData → Prop}
     {M : Model4} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hP : ∀ g d, P g d → ∃ X b, P4B R X σs T sc pool wp k tb m0 M b g d)
+    (hP : ∀ g d, P g d → ∃ X b, P4B R X σs T sc wp k tb m0 M b g d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A P g st) :
     At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) A P g st := by
   obtain ⟨X, b, hPB⟩ := hP _ _ hA.p
-  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩ := hPB.1
+  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, -, -, -, h87⟩ := hPB.1
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
@@ -59,7 +59,7 @@ theorem widenE [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prov
     fun r b n hrb hnb i hi ho => ?_
   rcases ho with ho | ⟨x, hx, hin⟩ | ho
   · exact hA.outer r b n hrb hnb i hi (.inl ho)
-  · exact taken_off3 h hS8 hA hAr hAl hg h83 h87 hPB.2 hb3 hx hrb hi hin
+  · exact taken_off3 h hS8 hA hAr hAl hg h87 hPB.2 hb3 hx hrb hi hin
   · exact hA.outer r b n hrb hnb i hi (.inr (.inr ho))
 
 end
@@ -67,13 +67,13 @@ end
 section
 variable [Host]
 
-/-- **The facts at the stop** (`c8`): S1's (`PB`), the `Pool` at ghost 83, `TABLES` kept if built (`TabKeep`), the
+/-- **The facts at the stop** (`c8`): S1's (`PB`), `TABLES` kept if built (`TabKeep`), the
 moved `mem_used` (ghost 271); the runtime after the dispatches, `a.taken` freed (`DispatchRt`), `TABLES`' buffers
 (`GPowTablesAt`); the `Witness`' blocks handed out (from the start's runtime, unmapped memory or the start's scratch lines); the trace at `536(%rsp)`, its blocks live, it and they apart and
 off the stack; the `Witness` at `1824(%rsp)` `build`'s for some chunk. -/
 def P8 (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (k : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB k (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 83 = pool ∧ TabKeep m0 d ∧ (g 271).toNat = a.memUsed ∧
+  PB k (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ TabKeep m0 d ∧ (g 271).toNat = a.memUsed ∧
   ∃ σ' chunk, 0 < chunk ∧ (∃ lines', DispatchRt rt σs σ' pool wp cell T sc a.taken lines' m0 d) ∧
     GPowTablesAt σ' d.dmem ∧
     (∀ b ∈ witnessBlocks d.dmem (frameAt m0 1824),
@@ -155,12 +155,12 @@ theorem handed_of_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildL
       exact fun hs => h.frame.stackScratch hs ⟨x, line_reg hx, hin⟩
 
 /-- **The build's result at the stop**: `P8` at `c8` gives `BuildPost`. -/
-theorem atEnd [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem atEnd (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutE S σs pool wp T sc tb m0 a) (fun _ _ => False) c8
       (P8 rt S σs T pool wp cell tb sc a k m0) g st) :
     BuildPost rt S σs T pool wp cell tb sc proveBuildLoc a m0 st.data := by
-  obtain ⟨hB, h83, htk, h271, σ', chunk, hc, hD, hgp, hW, hT, hTl, hRg, hWit⟩ := hA.p
+  obtain ⟨hB, htk, h271, σ', chunk, hc, hD, hgp, hW, hT, hTl, hRg, hWit⟩ := hA.p
   have hfx := hA.fixed
   have hrsp : rspOf st.data = rspOf m0 := by
     have := hA.m.regs .rsp (.ptr 0 8) (by decide)
@@ -251,9 +251,9 @@ theorem atEnd [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
       have hfr : ∀ o < 2888, (frameAt m0 o).toNat = (rspOf m0).toNat + o := fun o ho => by
         simp only [frameAt, off, BitVec.toNat_add, BitVec.toNat_ofNat]
         rw [Nat.mod_eq_of_lt (a := o) (by omega), Nat.mod_eq_of_lt (by omega)]
-      simp only [show c8.dirty = [(0, 0, 480), (0, 488, 2896), (4, 0, 1), (19, 0, 640), (21, 0, 864),
+      simp only [show c8.dirty = [(0, 0, 480), (0, 488, 2896), (4, 0, 1), (21, 0, 864),
         (22, 0, 648), (24, 0, 3360)] from rfl, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only at hl hh
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only at hl hh
       · obtain ⟨rfl, -⟩ := hreg (r := 0) rfl hb
         by_cases hlo : p.toNat < (rspOf m0).toNat
         · refine hp (.inl (.inl ?_))
@@ -268,10 +268,6 @@ theorem atEnd [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
         all_goals rw [hfr 480 (by omega)]; omega
       · obtain ⟨rfl, -⟩ := hreg (r := 4) rfl hb
         exact hp (.inr (.inl (by rw [← hB.2.2.2.1]; exact inRange_of_le (by omega) (by omega))))
-      · obtain ⟨rfl, -⟩ := hreg (r := 19) rfl hb
-        refine hp (.inl (.inr (.inr (.inr (.inl ⟨twoLe T, .inl ?_⟩)))))
-        rw [← h83]
-        exact inRange_of_le (by omega) (by unfold poolBytes; omega)
       all_goals
         obtain ⟨-, hsz⟩ := hreg rfl hb
         have hpb := eq_add_sub b p

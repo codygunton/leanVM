@@ -34,8 +34,8 @@ open ProverAsm.Statement.Build.X64
 
 @[expose] public section
 
-/-- The pool's facts hold with two threads or more only (`PoolReady`): the lemmas on the pool's path, and those on a
-cut that holds the `Pool`'s region and words, take `2 ≤ T` as an instance. -/
+/-- The pool's facts hold with two threads or more only (`PoolReady`): the lemmas on D1's pool path, whose cuts
+hold the `Pool`'s region and words, take `2 ≤ T` as an instance. -/
 theorem twoLe (T : Nat) [h : Fact (2 ≤ T)] : 2 ≤ T := h.out
 
 /-! ## Offsets -/

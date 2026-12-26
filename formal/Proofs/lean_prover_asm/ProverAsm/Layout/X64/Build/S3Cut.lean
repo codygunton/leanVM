@@ -11,7 +11,7 @@ before them, as liveness from 1552 to the call of `drop_glue::<Trace>` (2656) fi
 reads.
 
 Regions: the dispatch's (`rsD`: the frame, the execution, the `Blocks`, the GOT slots, `IN_TASK`, the statics,
-the tables' vtables, the program's header, the `Pool`, `.LCPI325_0`), as D2 keeps them for D3's dispatch, and from
+the tables' vtables, the program's header, no byte of the `Pool`, `.LCPI325_0`), as D2 keeps them for D3's dispatch, and from
 `rD` (`rsD.length`) on, as D2's end (`c1552`) has them:
 
 | region | ghost | bytes | what |
@@ -63,10 +63,9 @@ windows `80` and their number `88`, `taus[KECCAK] & 63` `104`, the program's len
 trace `464` (the execution's `56`), the `Layout` `480` to `688`, the input words' buffer `896`, `q`'s length `904`,
 the `Blocks`' buffer `912`, the bound `2^63 - 8` `920`, the `Blocks`' capacity `1256`, `g_powers`' `Vec` `1264` to
 `1280` (capacity `n`, the buffer, length `n`), the `Blocks`' length `1336`, the program's `log2` `1696`, the result
-`1816`, the memory's log-size `2144`, `cycles` `2152`; the GOT slots (`inW`), the statics and the `Pool` between
-two dispatches. -/
+`1816`, the memory's log-size `2144`, `cycles` `2152`; the GOT slots (`inW`), the statics. -/
 def w3 : List Write :=
-  inW ++ wStatics ++ wPool ++
+  inW ++ wStatics ++
     [⟨0, 80, 8, .ptr rOut 0⟩, ⟨0, 88, 8, .ptr rWin 0⟩, ⟨0, 96, 8, .lit nCols⟩, ⟨0, 112, 8, .var 62⟩,
     ⟨0, 136, 8, inTaskS⟩, ⟨0, 144, 8, .var Reg64.r13.idx⟩,
     ⟨0, 232, 8, .var Reg64.r12.idx⟩, ⟨0, 456, 8, .var 67⟩, ⟨0, 464, 8, .var 24⟩, ⟨0, 472, 8, .ptr 1 56⟩] ++

@@ -360,15 +360,15 @@ theorem callEff_lim [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} 
 
 /-- **The pages' buffer holds its bytes of the start** at a cut of S3's regions with S4's outer memory (`OutF`):
 it is none of the cut's regions, of the outer memory or of memory unmapped at the start. -/
-theorem pagesKept_at [Fact (2 ≤ T)] {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem pagesKept_at {k : Nat} (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A P g st)
     (hAr : A.rs = rs3) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3) {R : RtState → MachineData → Prop}
-    {M : Model4} (hP : ∀ g d, P g d → ∃ X b, P4B R X σs T sc pool wp k tb m0 M b g d) :
+    {M : Model4} (hP : ∀ g d, P g d → ∃ X b, P4B R X σs T sc wp k tb m0 M b g d) :
     PagesKept a m0 st.data := by
   intro hc i hi
   obtain ⟨X, b, hPB⟩ := hP _ _ hA.p
-  obtain ⟨⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩, h165⟩ := hPB
+  obtain ⟨⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, -, -, -, h87⟩, h165⟩ := hPB
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
@@ -388,7 +388,7 @@ theorem pagesKept_at [Fact (2 ≤ T)] {k : Nat} (h : BuildPre rt S σs T pool wp
     have hlt : ((a.pagesBuf + BitVec.ofNat 64 i) - bb).toNat < n := by
       rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by omega))]
       omega
-    have hn := taken_off3 h hS8 hA hAr hAl hg h83 h87 h165 hb3 hx hbb' hlt
+    have hn := taken_off3 h hS8 hA hAr hAl hg h87 h165 hb3 hx hbb' hlt
     rw [← hpb] at hn
     exact hn hq
   · exact hw
@@ -403,15 +403,15 @@ theorem pagesKept_at [Fact (2 ≤ T)] {k : Nat} (h : BuildPre rt S σs T pool wp
 /-- **The facts at S6's start** (`c7`): S3's facts and S4's buffers at the build's end (`bufsEnd`: after the tables'
 fills, the memory image and the bytecode counters) for some positive chunk, the model's links (`X4D`), `TABLES`
 kept (`TabKeep`), and `g_powers`' buffer, if any, not the windows' block, which S6 frees first. -/
-def P7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64) (k : Nat)
+def P7 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64) (k : Nat)
     (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  (∃ chunk, 0 < chunk ∧ P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (bufsEnd chunk M a) g d) ∧
+  (∃ chunk, 0 < chunk ∧ P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (bufsEnd chunk M a) g d) ∧
     X4D a M g d ∧ TabKeep m0 d ∧ (g 26 = 0 ∨ (g 22, 8 * (g 26).toNat) ≠ (g 173, 16 * nCols))
 
 /-- `P7` gives S3's facts and S4's buffers (`P4B`), what `Rest` asks of D5's end. -/
 theorem P7.p4B {k : Nat} {R₂ : RtState → MachineData → Prop} {M : Model4} {g : Nat → BitVec 64} {d : MachineData}
-    (h : P7 R₂ σs T sc pool wp k tb m0 M a g d) : ∃ X b, P4B R₂ X σs T sc pool wp k tb m0 M b g d :=
+    (h : P7 R₂ σs T sc wp k tb m0 M a g d) : ∃ X b, P4B R₂ X σs T sc wp k tb m0 M b g d :=
   let ⟨⟨_, _, hP⟩, _⟩ := h
   ⟨_, _, hP⟩
 

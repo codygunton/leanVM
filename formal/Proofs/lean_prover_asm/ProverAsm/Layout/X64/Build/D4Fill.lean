@@ -99,14 +99,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
 
 /-- **From the cell's values** (`cG4`, cell `i`): its four writes, to the loop's head with cell `i + 1` or, after the
 last cell, to S5's start with the memory image. -/
-theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cG4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     (hLA : ∀ {σ : RtState} {d : MachineData}, R₂ σ d → LiveApart σ d.dmem)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cG4 (PG4 R₂ σs T sc pool wp k tb m0 M a) g
+    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cG4 (PG4 R₂ σs T sc wp k tb m0 M a) g
       st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4 (PL4 R₂ σs T sc pool wp k tb m0 M a)
+      (∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4 (PL4 R₂ σs T sc wp k tb m0 M a)
         g' st2 ∧ (g' 233).toNat = (g 233).toNat + 1) ∨ Done6 k S σs T pool wp sc tb a m0 R₂ M st2) st := by
   obtain ⟨⟨⟨hP, hK4, h5, hlt⟩, hi, hpg⟩, h235, h238, h239, h237, h236, h240⟩ := hA.p
   have hAr : cG4.rs = rs3 ++ [(236, 8), (240, 8), (241, 8), (242, 8), (243, 8)] := rfl
@@ -115,8 +115,8 @@ theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       (idx8 (.var 230) (.var 233), rN + 4, 0)] := rfl
   obtain ⟨hPR, h165⟩ := hP
   have hA0 : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cG4
-      (P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memBuf4 M a (g 233).toNat)) g st := { hA with p := ⟨hPR, h165⟩ }
-  obtain ⟨⟨⟨hB, σ, ⟨hR, hb3, -, hbuf⟩, hgk⟩, h23⟩, h83, h86, hT, h87⟩ := id hPR
+      (P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (memBuf4 M a (g 233).toNat)) g st := { hA with p := ⟨hPR, h165⟩ }
+  obtain ⟨⟨⟨hB, σ, ⟨hR, hb3, -, hbuf⟩, hgk⟩, h23⟩, -, h86, hT, h87⟩ := id hPR
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hla := hLA hR
   set i := (g 233).toNat with hi_def
@@ -286,7 +286,7 @@ theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
         exact argBytes_notSrc h hS8 hq (src_fresh hx hin)).trans (hK4.2.2 q hq)
   -- the facts at any ghosts agreeing below 231
   have hKeep : ∀ g' : Nat → BitVec 64, (∀ j < 231, g' j = g j) →
-      P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memBuf4 M a (i + 1)) g' st1.data ∧
+      P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (memBuf4 M a (i + 1)) g' st1.data ∧
         KeepD4 a M m0 g' st1.data := fun g' he => by
     refine ⟨⟨PR.move hPR (fun j hj => he j (by omega)) hm.df (σ' := σ)
       ⟨hr', by unfold Blocks3; rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]; exact hR3, trivial,
@@ -304,7 +304,7 @@ theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   · -- to `cL4`: the next cell
     obtain rfl := List.mem_singleton.mp hq
     have hlow : ∀ j < 231, gOf (σE cG4 cL4 lf.S) (cG4.envAt k g st.data) j = g j := fun j hj =>
-      gOf_low (σE_ge231 (exB := []) (List.append_nil _).symm (fun _ h => absurd h List.not_mem_nil) rfl lf.S) _ hj
+      gOf_low (σE_ge231 (exB := []) (List.append_nil _).symm (fun _ h => absurd h List.not_mem_nil) lf.S) _ hj
     have h232 : gOf (σE cG4 cL4 lf.S) (cG4.envAt k g st.data) 232 = g 232 :=
       gOf_of_sv (hg (232, .var 232) (by simp)) _
     have h233 : gOf (σE cG4 cL4 lf.S) (cG4.envAt k g st.data) 233 = g 233 + 1 :=
@@ -324,7 +324,7 @@ theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
     refine .done _ (.inl ⟨gOf (σE cG4 cL4 lf.S) (cG4.envAt k g st.data), ?_, by rw [h233, hi1]⟩)
     refine edgeGen_at h hA hAr hAa (B := cL4) (exB := []) (List.append_nil _).symm (alB := [])
       (List.append_nil _).symm rfl (fun _ h => absurd h List.not_mem_nil) hm hpc hok.1 h87 h165
-      (fresh2_none (by decide)) (fun _ h => absurd h List.not_mem_nil) (P' := PL4 R₂ σs T sc pool wp k tb m0 M a) ?_
+      (fresh2_none (by decide)) (fun _ h => absurd h List.not_mem_nil) (P' := PL4 R₂ σs T sc wp k tb m0 M a) ?_
     obtain ⟨hP', hK'⟩ := hKeep _ hlow
     simp only [PL4]
     rw [h233, h232, hi1]
@@ -332,7 +332,7 @@ theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   · -- to `c6`: after the last cell
     obtain rfl := List.mem_singleton.mp hq
     have hlow : ∀ j < 231, gOf (σE cG4 c6 lf.S) (cG4.envAt k g st.data) j = g j := fun j hj =>
-      gOf_low (σE_ge231 (exB := []) (List.append_nil _).symm (fun _ h => absurd h List.not_mem_nil) rfl lf.S) _ hj
+      gOf_low (σE_ge231 (exB := []) (List.append_nil _).symm (fun _ h => absurd h List.not_mem_nil) lf.S) _ hj
     have hlast := moreC_false (cond_of hc (hcs (moreC, false) (by simp)))
     have hl1 : a.mem.len = i + 1 := by
       have e := congrArg BitVec.toNat hlast
@@ -341,7 +341,7 @@ theorem cG4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       exact e
     refine .done _ (.inr (.inl ⟨_, edgeGen_at h hA hAr hAa (B := c6) (exB := []) (List.append_nil _).symm (alB := [])
       (List.append_nil _).symm rfl (fun _ h => absurd h List.not_mem_nil) hm hpc hok.1 h87 h165
-      (fresh2_none (by decide)) (fun _ h => absurd h List.not_mem_nil) (P' := P6 R₂ σs T sc pool wp k tb m0 M a) ?_⟩))
+      (fresh2_none (by decide)) (fun _ h => absurd h List.not_mem_nil) (P' := P6 R₂ σs T sc wp k tb m0 M a) ?_⟩))
     obtain ⟨hP', hK'⟩ := hKeep _ hlow
     have e := memBuf4_len (M := M) (a := a) hlt 1
     rw [hl1] at e

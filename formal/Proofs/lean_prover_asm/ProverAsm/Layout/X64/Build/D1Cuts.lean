@@ -7,13 +7,15 @@ public import ProverAsm.Layout.X64.Build.S2Cut
 
 D1 runs from `cT` (209, after `__tls_get_addr`) to `c339` (`.LBB325_51`, `split_stack`'s start, `Build.S2Cut`).
 It checks `IN_TASK` clear (else `panic_fmt`, 1296) and sets it, then reads `TOPOLOGY`: with fewer than `4097`
-words or fewer than two threads it fills the buffer inline (363 to 525); else it publishes the job in the pool,
-wakes the workers (540 to 570), calls `drain` (271) and joins (272 to 338).
+words or fewer than two threads it fills the buffer inline (363 to 525); else it reads `POOL` (from `cPH`, 230),
+publishes the job in the pool, wakes the workers (540 to 570), calls `drain` (271) and joins (272 to 338).
 
-Its cuts have the dispatch's regions (`rsD`, 0 to `rD - 1`), from `cD` on. The wake loop's add worker `t + 1` (region
-14, ghost 88, `wp + 24 t + 24`, the counter RBP `24 t` ghost 89, the limit RBX `24 (T - 1)` ghost 90) and, for a
-parked started worker, its thread's parker word (region `rD + 1`, ghost 91, the handle ghost 92 plus `40`). The workers'
-array, the parker words and the `Pool` are the pool's memory, outer memory: those regions are born.
+Its cuts have the dispatch's regions (0 to `rD - 1`): `rsD` at `cD`, `cPH`, the inline path and `c339`, for any number
+of threads; `rsQ`, with the `Pool`'s 640 bytes, on the pool path (`cPQ` to `c339Q`), which only two threads or more
+enter. The wake loop's add worker `t + 1` (region `rD`, ghost 88, `wp + 24 t + 24`, the counter RBP `24 t` ghost 89, the
+limit RBX `24 (T - 1)` ghost 90) and, for a parked started worker, its thread's parker word (region `rD + 1`, ghost 91,
+the handle ghost 92 plus `40`). The workers' array, the parker words and the `Pool` are the pool's memory, outer memory:
+those regions are born.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -27,12 +29,25 @@ def savedD : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.rbp, .lit 2305843009213693951), (.r12, .var 25), (.r13, .var 22), (.r14, .var Reg64.r14.idx),
     (.r15, .var 22)]
 
+/-! ## The pool path's regions and words -/
+
+/-- The pool path's regions: the dispatch's, the `Pool`'s 640 bytes among them. -/
+def rsQ : List (Nat × Nat) := rsN 640
+
+/-- The statics' words with `POOL`'s. -/
+def wStaticsQ : List Write := wStatics ++ wOnce
+
+/-- The pool path's dirty ranges: D1's and the `Pool`. -/
+def dirtyQ : List (Nat × Nat × Nat) := dirtyD ++ [(rPool, 0, 640)]
+
+/-! ## The head -/
+
 /-- **`IN_TASK` set** (215): `TOPOLOGY`'s `Once` word next. -/
 def cD : Cut2 where
   i := 215
   rs := rsD
   regs := savedD
-  words := inW ++ w1 ++ wJ ++ wTask ++ wStatics ++ wPool
+  words := inW ++ w1 ++ wJ ++ wTask ++ wStatics
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyD
@@ -40,14 +55,36 @@ def cD : Cut2 where
   labels := labs1
   ro := roD
 
-/-- `cD` as the edge from `cT` gives it: S1's words only. The statics' words and those of its new regions (the
-`Pool`, the constant) are facts at that edge. -/
+/-- `cD` as the edge from `cT` gives it: S1's words only. The statics' words and the constant's are facts at that
+edge. -/
 def cDb : Cut2 := { cD with words := inW ++ w1 ++ wJ ++ wTask }
-
-/-! ## The publication -/
 
 /-- The task count `⌈n / 4096⌉`, as RBX holds it. -/
 def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.var 26) (.lit 4095)) (.lit 12)
+
+/-- **The pool path's head** (230): at least `4097` words and two threads; `POOL`'s `Once` word next. -/
+def cPH : Cut2 where
+  i := 230
+  rs := rsD
+  regs := savedD ++ [(.rbx, tasksS)]
+  words := wFr ++ wStatics
+  bounds := boundsD
+  aliases := aliasD
+  dirty := dirtyD
+  born := [rPool]
+  labels := labs1
+  ro := roD
+
+/-- `cPH` with the `Pool`'s region, its words and `POOL`'s not yet stated. -/
+def cPQb : Cut2 := { cPH with rs := rsQ, dirty := dirtyQ }
+
+/-- **The pool path's head with the pool's words**, `POOL`'s and the `Pool`'s between two dispatches. -/
+def cPQ : Cut2 := { cPQb with words := wFr ++ wStatics ++ (wOnce ++ wPool) }
+
+/-- `split_stack`'s start (`c339`) as the pool path reaches it: the `Pool` between two dispatches. -/
+def c339Q : Cut2 := { c339 with rs := rsQ, dirty := dirtyQ, words := wFr ++ wStaticsQ ++ wPool }
+
+/-! ## The publication -/
 
 /-- The published job and the `Pool` at the wake loop and `drain`'s call: the frame's `80(%rsp)` (the dispatch
 lock's "was panicking", `0`) and `120(%rsp)` (the lock's address, the `Pool` plus `536`); the job's three words, the
@@ -72,12 +109,12 @@ def aliasW : List (Sym × Nat × Int) := aliasD ++ [(.bin .add .W64 (.var 86) (.
 /-- **The wake loop's head** (`.LBB325_81`, 551): worker `t + 1` (region `rD`). -/
 def cWH : Cut2 where
   i := 551
-  rs := rsD ++ [(88, 24)]
+  rs := rsQ ++ [(88, 24)]
   regs := regsW
-  words := wFr ++ wStatics ++ wPub
+  words := wFr ++ wStaticsQ ++ wPub
   bounds := boundsD
   aliases := aliasW
-  dirty := dirtyD
+  dirty := dirtyQ
   born := [rPool, rD]
   labels := labs1
   ro := roD ++ [rD]
@@ -86,12 +123,12 @@ def cWH : Cut2 where
 futex wake returns to 570. -/
 def cWP : Cut2 where
   i := 559
-  rs := rsD ++ [(88, 24), (91, 4)]
+  rs := rsQ ++ [(88, 24), (91, 4)]
   regs := regsW ++ [(.rsi, .var 92)]
-  words := wFr ++ wStatics ++ wPub
+  words := wFr ++ wStaticsQ ++ wPub
   bounds := boundsD
   aliases := aliasW ++ [(.var 92, rD + 1, -40)]
-  dirty := dirtyD
+  dirty := dirtyQ
   born := [rPool, rD, rD + 1]
   labels := labs1
   ro := roD ++ [rD]
@@ -100,12 +137,12 @@ def cWP : Cut2 where
 /-- **After the futex wake** (570). -/
 def cWF : Cut2 where
   i := 570
-  rs := rsD
+  rs := rsQ
   regs := regsW
-  words := wFr ++ wStatics ++ wPub
+  words := wFr ++ wStaticsQ ++ wPub
   bounds := boundsD
   aliases := aliasD
-  dirty := dirtyD
+  dirty := dirtyQ
   born := [rPool]
   labels := labs1
   ro := roD
@@ -115,12 +152,12 @@ def cWF : Cut2 where
 /-- **`drain`'s call** (`.LBB325_36`, 268): R13 the `Pool`. -/
 def cS : Cut2 where
   i := 268
-  rs := rsD
+  rs := rsQ
   regs := [(.rsp, .ptr 0 8), (.r13, .var 83), (.r15, .var 22)]
-  words := wFr ++ wStatics ++ wPub
+  words := wFr ++ wStaticsQ ++ wPub
   bounds := boundsD
   aliases := aliasD
-  dirty := dirtyD
+  dirty := dirtyQ
   born := [rPool]
   labels := labs1
   ro := roD
@@ -136,12 +173,12 @@ def wJoin : List Write :=
 /-- **After `drain`** (272): the join. -/
 def cJ : Cut2 where
   i := 272
-  rs := rsD
+  rs := rsQ
   regs := [(.rsp, .ptr 0 8), (.r13, .var 83), (.r15, .var 22)]
-  words := wFr ++ wStatics ++ wJoin
+  words := wFr ++ wStaticsQ ++ wJoin
   bounds := boundsD
   aliases := aliasD
-  dirty := dirtyD
+  dirty := dirtyQ
   born := [rPool]
   labels := labs1
   ro := roD
@@ -150,7 +187,7 @@ def cJ : Cut2 where
 def inlineHead : Nat := 377
 
 /-- D1's cuts' directives. -/
-def cutsD : List Nat := [215, 268, 272, 339, 377, 551, 559, 570] ++ stopSites
+def cutsD : List Nat := [215, 230, 268, 272, 339, 377, 551, 559, 570] ++ stopSites
 
 end
 

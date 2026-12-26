@@ -74,15 +74,15 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **The workers' array is kept since the start** along the dispatch: the dispatch writes only the `Pool` and
 the parker words, apart from it (`PoolPre`). -/
-theorem array_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+theorem array_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) {σ : RtState}
     {d : MachineData} (hr : RunW rt σs T pool wp cell sc m0 σ d) {q : BitVec 64}
     (hq : InRange wp (workerBytes * T) q) : d.dmem.get? q = m0.dmem.get? q := by
-  have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
+  have hpp := h.2.2.2.2.1.1.2.1 hT
   have hnwp : NoWrap pool poolBytes := hpp.pool.2.2.2.1
   have hnww : NoWrap wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-  refine hr.2.2 _ (.inl (.inl (.inl ⟨twoLe T, .inr (.inl hq)⟩))) (fun hw => ?_) (hpp.pool.2.2.2.2.2.2.2.2.2.1 j hj)
-  rcases hw with hp | ⟨i, hi, ho, hk⟩
+  refine hr.2.2 _ (.inl (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) (fun hw => ?_) (hpp.pool.2.2.2.2.2.2.2.2.2.1 j hj)
+  rcases hw.2 with hp | ⟨i, hi, ho, hk⟩
   · exact Fragment.not_apart hnwp hnww hp hq hpp.workers
   · obtain ⟨l, hl, he⟩ := inRange_eq hk
     exact ((hpp.parker i hi ho).2 l hl).2 (he ▸ hq)
@@ -91,7 +91,7 @@ theorem array_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc 
 past them dropped (outer memory). -/
 theorem toS (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A P g st)
-    {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAa : A.aliases.lookup inTaskS = some (4, 0))
+    {rest : List (Nat × Nat)} (hAr : A.rs = rsQ ++ rest) (hAa : A.aliases.lookup inTaskS = some (4, 0))
     (hP : PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + cS.i))
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] A cS rD S' lim = true)
@@ -113,7 +113,7 @@ theorem toS (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
 /-- **To the next worker's head** (`cWH`, `σWW`) from worker `t + 1`, `t + 2 < T`: worker `t + 2` new. -/
 theorem toWH [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A P g st)
-    {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
+    {rest : List (Nat × Nat)} (hAr : A.rs = rsQ ++ rest) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) {n t : Nat} (hn : n ≤ t)
     (hP : PWt rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 t g st.data) (ht : t + 2 < T)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + cWH.i))
@@ -203,7 +203,7 @@ theorem fresh_parker [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb s
   have h21 : (cWP.regions g')[22]? = some (pk, 4) := by
     rw [Cut.regions_get, show cWP.rs[22]? = some (91, 4) from rfl, Option.map_some, h91]
   have h22 : ∀ r b n, 23 ≤ r → (cWP.regions g')[r]? ≠ some (b, n) := fun r b n hr hb => by
-    rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsD, rs1, labR]; omega)] at hb
+    rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsQ, rsN, rs1, labR]; omega)] at hb
     cases hb
   intro r hr b n hb
   rcases (show r = 22 ∨ 23 ≤ r by have : rD = 21 := rfl; omega) with rfl | hr2
@@ -267,19 +267,19 @@ theorem cWH_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   obtain ⟨⟨⟨hB, σ, hrw, -⟩, -⟩, h83, h86, -, h87⟩ := id hPW
   have hit : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrun : ∀ {S' : SState} {st1 : MachineState}, Match (cWH.envAt k g st.data) S' st1.data →
-      writesWithin S' dirtyD = true → ∀ σ, RunW rt σs T pool wp cell sc m0 σ st.data →
+      writesWithin S' dirtyQ = true → ∀ σ, RunW rt σs T pool wp cell sc m0 σ st.data →
       RunW rt σs T pool wp cell sc m0 σ st1.data := fun hm hw σ hr =>
-    RunW.walk h hS8 hA hr hm hw fun q hq => dirtyD_in h hA (rest := [(88, 24)]) rfl hit h83 hq
+    RunW.walk h hS8 hA hr hm hw fun q hq => dirtyQ_in h hA (rest := [(88, 24)]) rfl hit h83 hq
   have hAa : cWH.aliases.lookup inTaskS = some (4, 0) := rfl
   have toS' : ∀ {S' : SState} (st1 : MachineState), Match (cWH.envAt k g st.data) S' st1.data →
-      st1.pc = Host.addrOf (k + cS.i) → edgeOk2 [] cWH cS rD S' dirtyD = true →
+      st1.pc = Host.addrOf (k + cS.i) → edgeOk2 [] cWH cS rD S' dirtyQ = true →
       ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cS
         (PW rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st1 := fun st1 hm hpc hok =>
     toS h hA (rest := [(88, 24)]) rfl hAa hPW hm hpc hok
       (fun q hq => .inl (covered_all (fun _ _ => rfl) wWH_ok.2.2.2.2.1 hq)) (hrun hm (writes_of_edgeOk2 hok))
   have toH' : ∀ {S' : SState} (st1 : MachineState), Match (cWH.envAt k g st.data) S' st1.data →
       (SBool.cmp .eq .W64 (.var 90) (.bin .add .W64 (.lit 24) (.var 89))).eval (cWH.envAt k g st.data) = false →
-      st1.pc = Host.addrOf (k + cWH.i) → edgeOk2 σWW cWH cWH rD S' dirtyD = true →
+      st1.pc = Host.addrOf (k + cWH.i) → edgeOk2 σWW cWH cWH rD S' dirtyQ = true →
       ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) cWH
         (PWn rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 (n + 1)) g st1 :=
     fun st1 hm hc hpc hok => toWH h hS8 hA (rest := [(88, 24)]) rfl rfl hAa hn hP
@@ -303,7 +303,7 @@ theorem cWH_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       BitVec.add_zero, ← BitVec.ofNat_add] at this
     rw [← this, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega]
   have hkA : ∀ {q}, InRange wp (workerBytes * T) q → st.data.dmem.get? q = m0.dmem.get? q :=
-    fun hq => array_kept h hrw hq
+    fun hq => array_kept h (twoLe T) hrw hq
   have hpp := h.2.2.2.2.1.1.2.1 (twoLe T)
   have hmw : Mapped m0.dmem wp (workerBytes * T) := hpp.pool.2.2.2.2.2.2.2.2.2.1
   have hw0 : wordOf st.data.dmem (g 88 + BitVec.ofNat 64 8) 4 = 0 := once_zero hc1
@@ -334,7 +334,7 @@ theorem cWH_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
         (by unfold workerBytes; omega)
       rw [Nat.add_zero] at this
       exact hkA this
-  refine .done _ (.inr (.inl ⟨_, At2.next (B := cWP) (σ := σWP) (p := rD + 1) (lim := dirtyD)
+  refine .done _ (.inr (.inl ⟨_, At2.next (B := cWP) (σ := σWP) (p := rD + 1) (lim := dirtyQ)
     (H' := fun _ _ => False) (P' := PWP rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0 n) hA hm hpc
     hok
     (fresh_parker h hS8 hA ⟨hB.2.1, hB.2.2.1, hit⟩ h83 h87 hP.2.1 h88 he ho h91
@@ -386,7 +386,7 @@ theorem parker_in {t : Nat} (ht : t + 1 < T) (ho : WordAt m0.dmem (onceAddr wp (
   have e : (cWP.envAt k g d).regions[rD + 1]? = some (g 91, 4) := rfl
   rw [e, h91] at hb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-  refine .inr ⟨t + 1, ht, ho, ?_⟩
+  refine ⟨by omega, .inr ⟨t + 1, ht, ho, ?_⟩⟩
   simp only [InRange]
   rw [BitVec.toNat_sub]
   simp at h1 h2
@@ -422,13 +422,13 @@ theorem cWP_notScratch [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb
   · rw [show (cWP.regions g)[22]? = some (g 91, 4) from rfl, h91] at hb'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     exact pm ⟨twoLe T, .inr (.inr ⟨t + 1, ht, ho, inR _ hi⟩)⟩
-  · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsD, rs1, labR]; omega)] at hb'
+  · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cWP, rsQ, rsN, rs1, labR]; omega)] at hb'
     cases hb'
 
 omit [Host] in
 /-- `cWP`'s walk's writes: D1's and the parker word, the source's dirty ranges first. -/
-theorem limP_split {env : Env} {q : BitVec 64} (hq : InLim env (dirtyD ++ limP) q) :
-    InLim env (dirtyD ++ dirtyD) q ∨ InLim env [(rD + 1, 0, 4)] q := by
+theorem limP_split {env : Env} {q : BitVec 64} (hq : InLim env (dirtyQ ++ limP) q) :
+    InLim env (dirtyQ ++ dirtyQ) q ∨ InLim env [(rD + 1, 0, 4)] q := by
   rw [limP, ← List.append_assoc] at hq
   exact inLim_append.mp hq
 
@@ -462,11 +462,11 @@ theorem cWP_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       RunW rt σs T pool wp cell sc m0 σ st1.data := fun hm hw σ hr =>
     RunW.walk h hS8 hA hr hm hw fun q hq => by
       rcases inLim_append.mp hq with hq | hq
-      · exact dirtyD_in h hA (rest := [(88, 24), (91, 4)]) rfl hit h83 hq
+      · exact dirtyQ_in h hA (rest := [(88, 24), (91, 4)]) rfl hit h83 hq
       · exact .inr (.inr (parker_in ht ho h91 hq))
   have hAa : cWP.aliases.lookup inTaskS = some (4, 0) := rfl
   have cov : ∀ {σ' : List (Nat × Sym)} {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData},
-      (dirtyD ++ dirtyD).all (covered σ' [] cWP B) = true → GOk σ' [] (cWP.envAt k g st.data) g' →
+      (dirtyQ ++ dirtyQ).all (covered σ' [] cWP B) = true → GOk σ' [] (cWP.envAt k g st.data) g' →
       ∀ q, InLim (cWP.envAt k g st.data) (cWP.dirty ++ limP) q →
         InLim (B.envAt k g' d) B.dirty q ∨ OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 q := fun hc hv q hq =>
     (limP_split hq).imp (covered_all hv hc) out
@@ -540,9 +540,9 @@ theorem cWF_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   have hPW := hP.1
   obtain ⟨⟨⟨hB, -⟩, -⟩, h83, -, -, -⟩ := id hPW
   have hrun : ∀ {S' : SState} {st1 : MachineState}, Match (cWF.envAt k g st.data) S' st1.data →
-      writesWithin S' dirtyD = true → ∀ σ, RunW rt σs T pool wp cell sc m0 σ st.data →
+      writesWithin S' dirtyQ = true → ∀ σ, RunW rt σs T pool wp cell sc m0 σ st.data →
       RunW rt σs T pool wp cell sc m0 σ st1.data := fun hm hw σ hr =>
-    RunW.walk h hS8 hA hr hm hw fun q hq => dirtyD_in h hA (rest := []) rfl hB.2.2.2.1 h83 hq
+    RunW.walk h hS8 hA hr hm hw fun q hq => dirtyQ_in h hA (rest := []) rfl hB.2.2.2.1 h83 hq
   have hAa : cWF.aliases.lookup inTaskS = some (4, 0) := rfl
   obtain ⟨hok0, hok1, hc0, hc1⟩ := wWF_ok
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wWF ⟨trivial, trivial, trivial⟩

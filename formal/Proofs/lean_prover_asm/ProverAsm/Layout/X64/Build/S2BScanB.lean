@@ -149,10 +149,10 @@ theorem rod_notOut (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **`.LCPI325_1`, a region of a cut of the placements** (`rD + 2`, read-only, not born) is `Fresh2`: data
 memory, apart from the cut's regions that are not read-only, none of the outer memory. -/
-theorem fresh2_lcpi1 [Fact (2 ≤ T)]
+theorem fresh2_lcpi1
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsC) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
-    (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g' 83 = pool)
+    (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g' 83 = 0)
     (h165 : g' 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d : MachineData} (hk : Kept m0.dmem d.dmem) (hb : VecBlks σs T sc m0 true true g' σ d) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' (rD + 2) := by
@@ -188,13 +188,15 @@ theorem fresh2_lcpi1 [Fact (2 ≤ T)]
     · rw [hreg, List.getElem?_eq_none (by show (rsB rsC).length ≤ r2; exact h1)] at hb2
       cases hb2
   have hcase : ∀ r < rD + 2, r ∉ roD ++ [rD + 2] → r = 0 ∨ r = 4 ∨ r = rPool ∨ r = rD ∨ r = rD + 1 := by decide
-  have hpos : 0 < n2 := by
+  have hpos : Solid b2 n2 := by
     rw [hreg] at hb2
     obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hb2
-    rw [← (Prod.mk.inj he).2]
-    exact (by decide : ∀ q ∈ rsB rsC, 0 < q.2) q (List.mem_of_getElem? hq)
+    rw [← (Prod.mk.inj he).1, ← (Prod.mk.inj he).2]
+    rcases (by decide : ∀ q ∈ rsB rsC, 0 < q.2 ∨ q = (83, 0)) q (List.mem_of_getElem? hq) with h | rfl
+    · exact .inl h
+    · exact .inr ⟨h83, rfl⟩
   refine Classical.byContradiction fun hap' => ?_
-  obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (by decide) hpos hap'
+  obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_solid (by decide) hpos hap'
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
   obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
   have hin : InRange b2 n2 (addrOf ".LCPI325_1" + BitVec.ofNat 64 i) := by rw [hj']; exact inR _ hj
@@ -211,10 +213,10 @@ theorem fresh2_lcpi1 [Fact (2 ≤ T)]
       h56] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
     exact hap _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hin⟩ ⟨_, List.mem_singleton_self _, inR _ hi⟩
-  · rw [show (rsB rsC)[rPool]? = some (83, 640) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq,
+  · rw [show (rsB rsC)[rPool]? = some (83, 0) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq,
       h83] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
-    exact (hro0.2 i hi).2 (PoolW.mem (T := T) (wp := wp) (d := m0.dmem) (.inl hin))
+    exact absurd hin (by unfold InRange; simp)
   · rw [show (rsB rsC)[rD]? = some (98, 864) from rfl, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hb2
     obtain ⟨rfl, rfl⟩ := hb2
@@ -299,7 +301,7 @@ theorem extraOff_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
 `malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
-theorem cA_step [Fact (2 ≤ T)]
+theorem cA_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}

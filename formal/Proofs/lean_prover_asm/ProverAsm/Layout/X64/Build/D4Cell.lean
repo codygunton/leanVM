@@ -156,11 +156,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {po
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **A table of `buildRod`** holds no byte of S3's regions that are not read-only (the frame, `IN_TASK`, the `Pool`
-and S2's blocks), at a cut with S3's regions first. -/
-theorem rod_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+/-- **A table of `buildRod`** holds no byte of S3's regions that are not read-only (the frame, `IN_TASK` and
+S2's blocks), at a cut with S3's regions first. -/
+theorem rod_off3X (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex)
-    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) (h83 : g 83 = pool) {σ : RtState} {d : MachineData}
+    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} {d : MachineData}
     (hb3 : Blocks3 σs T sc m0 g σ d) {t : BitVec 64 × Nat} (ht : t ∈ buildRod) (hmap : Mapped m0.dmem t.1 t.2)
     {r : Nat} (hr : r < rN) (hro : r ∉ c3.ro) {bb : BitVec 64} {n : Nat}
     (hrb : (A.envAt k g st.data).regions[r]? = some (bb, n)) {i : Nat} (hi : i < n) :
@@ -199,11 +199,8 @@ theorem rod_off3X [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     rw [hg56] at hq
     exact hap _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, inR _ hi⟩ ⟨_, List.mem_singleton_self _, hq⟩
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-    obtain ⟨rfl, rfl⟩ := hrb'
-    rw [h83] at hqj
-    have hp : PoolMem pool wp T m0.dmem (t.1 + BitVec.ofNat 64 j) := hqj ▸ ⟨twoLe T, .inl (inR _ hi)⟩
-    exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t
-      (rod_ro (List.mem_append_right _ ht))).2 j hj).2 hp
+    obtain ⟨-, rfl⟩ := hrb'
+    exact absurd hi (Nat.not_lt_zero i)
   · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     exact fresh hb3.1 hrb'.1.symm hrb'.2.symm
   · rw [rs3_22, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
@@ -217,10 +214,10 @@ section
 variable [Host]
 
 /-- **The facts at the cell `cC4`**: `PL4`'s, and the model's cell `i` (ghost 233) at ghost 234. -/
-def PC4 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (pool wp : BitVec 64)
+def PC4 (R₂ : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (sc : Scratches) (wp : BitVec 64)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (M : Model4) (a : BuildArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  PL4 R₂ σs T sc pool wp k tb m0 M a g d ∧ CellAt d.dmem (g 234) (cell4 a (g 233).toNat)
+  PL4 R₂ σs T sc wp k tb m0 M a g d ∧ CellAt d.dmem (g 234) (cell4 a (g 233).toNat)
 
 end
 
@@ -238,13 +235,13 @@ theorem pageZ_false [Kraken.Labels] {env : Env} (h : pageZ.eval env = false) : e
 
 /-- **From the loop's head to the cell** (`cL4` to `cC4`): the cell `Cell::UNWRITTEN` with no page, else the first
 page's cell `i`; either is the model's cell `i`. -/
-theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cL4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4 (PL4 R₂ σs T sc pool wp k tb m0 M a) g
+    (hA : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4 (PL4 R₂ σs T sc wp k tb m0 M a) g
       st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cC4 (PC4 R₂ σs T sc pool wp k tb m0 M a)
+      ∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cC4 (PC4 R₂ σs T sc wp k tb m0 M a)
         g' st2 ∧ g' 233 = g 233) st := by
   obtain ⟨⟨hP, hK4, h5, hlt⟩, hi, hpg⟩ := hA.p
   have hAr : cL4.rs = rs3 ++ [] := (List.append_nil _).symm
@@ -252,9 +249,9 @@ theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   have hAa : cL4.aliases = c3.aliases ++ [] := (List.append_nil _).symm
   have hnil : ∀ r ∈ ([] : List Nat), rs3.length ≤ r := fun _ h => absurd h List.not_mem_nil
   have hA0 : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4
-      (P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memBuf4 M a (g 233).toNat)) g st := { hA with p := hP }
+      (P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (memBuf4 M a (g 233).toNat)) g st := { hA with p := hP }
   have hA' : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cL4
-      (fun g' d => P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memBuf4 M a (g 233).toNat) g' d ∧
+      (fun g' d => P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (memBuf4 M a (g 233).toNat) g' d ∧
         KeepD4 a M m0 g' d) g st := { hA with p := ⟨hP, hK4⟩ }
   obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩ := hP.1
   have h165 : g 165 = addrOf ".LCPI325_1" := hP.2
@@ -274,7 +271,7 @@ theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
     rcases cutD4_dom hBj with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨rfl, -⟩ <;> decide
   have hok := leafD4_edge hl hj hBj hjs
-  have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide) (by decide)
+  have hw : writesWithin lf.S lim4 = true := writes_lim4 hok.1 (by decide)
   have hK1 := args_walk h hS8 hAr rfl hAo hnil hA0 hm hw hK4.2.2
   have hkept : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   rcases cutD4_dom hBj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
@@ -282,7 +279,7 @@ theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
   all_goals try exact absurd hq List.not_mem_nil
   -- to `cC4`
   have hlow : ∀ j < 231, gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data) j = g j := fun j hj =>
-    gOf_low (σE_ge231 (exB := [(234, 32)]) rfl (by decide) (by decide) lf.S) _ hj
+    gOf_low (σE_ge231 (exB := [(234, 32)]) rfl (by decide) lf.S) _ hj
   have hb : ∀ {b : BitVec 64}, gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data) 234 = b →
       (cC4.regions (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)))[rN]? = some (b, 32) := fun h234 => by
     rw [Cut.regions_get, show cC4.rs[rN]? = some (234, 32) from rfl, Option.map_some, h234]
@@ -298,22 +295,22 @@ theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
       · rw [Cut.regions_get, List.getElem?_eq_none (by rw [show cC4.rs.length = rN + 1 from rfl]; exact h1)] at hb2
         cases hb2
     have hro' : r2 ∉ c3.ro := fun h => hro (List.mem_append_left _ h)
-    obtain ⟨hb2', hpos⟩ := region_low (A := cL4) (B := cC4) hAr rfl (fun j hj => hlow j (by omega)) hr hb2
+    obtain ⟨hb2', hpos⟩ := region_low (A := cL4) (B := cC4) hAr rfl h83 (fun j hj => hlow j (by omega)) hr hb2
     have hb2e : (cL4.envAt k g st.data).regions[r2]? = some (b2, n2) := hb2'
-    refine apart_of_bytes (by decide) hpos hnw (hA.wf.noWrap r2 _ _ hb2e) fun q h1 h2 => ?_
+    refine apart_of_solid (by decide) hpos hnw (hA.wf.noWrap r2 _ _ hb2e) fun q h1 h2 => ?_
     obtain ⟨i, hi, rfl⟩ := inRange_eq h2
     exact hoff r2 hr hro' b2 n2 hb2e i hi h1
   have hedge : ∀ {hfr : Fresh2 m0 st1.data (Out4 S σs pool wp T sc tb m0 a) cC4
-      (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) (pGen cC4)}
+      (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) rN}
       (_ : gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data) 233 = g 233),
-      (P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (memBuf4 M a (g 233).toNat)
+      (P4B R₂ (fun _ _ _ => True) σs T sc wp k tb m0 M (memBuf4 M a (g 233).toNat)
         (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) st1.data →
         KeepD4 a M m0 (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) st1.data →
-        PC4 R₂ σs T sc pool wp k tb m0 M a (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) st1.data) →
+        PC4 R₂ σs T sc wp k tb m0 M a (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) st1.data) →
       Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False)
-        cC4 (PC4 R₂ σs T sc pool wp k tb m0 M a) g' st2 ∧ g' 233 = g 233) st1 := fun h233 hP' =>
+        cC4 (PC4 R₂ σs T sc wp k tb m0 M a) g' st2 ∧ g' 233 = g 233) st1 := fun h233 hP' =>
     .done _ ⟨_, edgeSmall4 h hS8 hRO (B := cC4) (exA := []) (exB := [(234, 32)]) (alA := []) (alB := [])
-      (rexA := []) hAr hAa rfl hAo hnil rfl (List.append_nil _).symm rfl (by decide) rfl hA' hm hpc hok.1 hw
+      (rexA := []) hAr hAa rfl hAo hnil rfl (List.append_nil _).symm rfl (by decide) hA' hm hpc hok.1 hw
       (by assumption) (fun _ h => absurd h List.not_mem_nil) hP', h233⟩
   rcases hq with _ | ⟨_, _ | ⟨_, hq⟩⟩
   · -- no page: `Cell::UNWRITTEN`
@@ -335,9 +332,9 @@ theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
     obtain ⟨hunw, hnw, hmap, -, -⟩ := unw_ok h hS8
     have hoff : ∀ r2 < rN, r2 ∉ c3.ro → ∀ b2 n2, (cL4.envAt k g st.data).regions[r2]? = some (b2, n2) →
         ∀ i < n2, ¬ InRange (addrOf unwrittenCellLabel) 32 (b2 + BitVec.ofNat 64 i) :=
-      fun r2 hr hro b2 n2 hb2 i hi => rod_off3X h hS8 hA hAr hg3.2.2 h83 hb3 unw_rod hmap hr hro hb2 hi
+      fun r2 hr hro b2 n2 hb2 i hi => rod_off3X h hS8 hA hAr hg3.2.2 hb3 unw_rod hmap hr hro hb2 hi
     have hfr : Fresh2 m0 st1.data (Out4 S σs pool wp T sc tb m0 a) cC4
-        (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) (pGen cC4) :=
+        (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) rN :=
       fresh_ro1 (p := rN) rfl (by decide) (by decide) (hb h234) (fun i hi => hkept _ (hmap i hi)) hnw
         (happ hoff hnw) (fun i hi => rod_notOutF h hS8 unw_rod hmap hi)
     refine hedge (hfr := hfr) h233 fun hP' hK' => ?_
@@ -384,10 +381,10 @@ theorem cL4_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T 
         ∀ i < n2, ¬ InRange (a.pages 0 + BitVec.ofNat 64 (32 * (g 233).toNat)) 32 (b2 + BitVec.ofNat 64 i) :=
       fun r2 hr _ b2 n2 hb2 i hi h1 => by
         obtain ⟨j, hj, hje⟩ := inRange_eq h1
-        exact taken_off3X h hS8 hA hAr rfl hg3 h83 h87 h165 hb3 (memBlocks_taken hmb) hr hb2 hi
+        exact taken_off3X h hS8 hA hAr rfl hg3 h87 h165 hb3 (memBlocks_taken hmb) hr hb2 hi
           (hje ▸ hin j hj)
     have hfr : Fresh2 m0 st1.data (Out4 S σs pool wp T sc tb m0 a) cC4
-        (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) (pGen cC4) :=
+        (gOf (σE cL4 cC4 lf.S) (cL4.envAt k g st.data)) rN :=
       fresh_ro1 (p := rN) rfl (by decide) (by decide) (hb h234)
         (fun j hj => by rw [hK1 _ (harg j hj)]; exact argBytes_some h (harg j hj)) hnw (happ hoff hnw)
         (fun j hj => argBytes_notOutF h (harg j hj))

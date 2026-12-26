@@ -80,13 +80,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- **A byte of a cut of the placements with no extra region is none of the pairs' block's** (`regB_notPairs` without
 the placements' region). -/
-theorem regS_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regS_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rsB []) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0")
+    (h87 : g 87 = addrOf ".LCPI325_0")
     {x : BitVec 64 × Nat} {σ : RtState} {d : MachineData} (hf : FreshB σs T sc [] σ m0 x d)
     (h98 : ∀ q, InRange x.1 x.2 q → ¬ InRange (g 98) 864 q) (h99 : ∀ q, InRange x.1 x.2 q → ¬ InRange (g 99) 648 q)
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat}
@@ -96,7 +96,7 @@ theorem regS_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb 
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
   rcases (show r < rD ∨ r = rD ∨ r = rD + 1 ∨ rD + 2 ≤ r by omega) with hr | rfl | rfl | hr
   · obtain ⟨h1, h2, -, h4⟩ := rsD_start h hS8 hA (rest := (rsS2 true true).drop rD ++ [])
-      (by rw [hAr]; exact rsB_eq []) hAl hg h83 h87 hr hrb hi
+      (by rw [hAr]; exact rsB_eq []) hAl hg h87 hr hrb hi
     obtain ⟨j, hj, he⟩ := inRange_eq hin
     have hsrc := hf.1.2.2.2.2 j hj
     rw [← he] at hsrc
@@ -119,7 +119,7 @@ theorem regS_notPairs [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb 
 
 /-- **`ipnsort` on the pairs** from `cSort`, `21` or more: they come back sorted, `placedOrder`, to `c7873`; or a
 stop. -/
-theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hsort : IpnsortSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -138,7 +138,7 @@ theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB (k := k) S σs T pool wp tb sc m0 R c7873 (X7873 σs T sc m0 a) g st2) ∨ AtStop st2) st1 := by
   set env := cSort.envAt k g st.data with henv
-  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨⟨hr, hG0⟩, hx⟩, hbuf⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : cSort.rs[0]? = some (17, 2888 + 8) := rfl
   have hstk := h.rtPre.1
@@ -238,7 +238,7 @@ theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange (g 166) (24 * len) q ∨
         (st1.data.dmem.get? q).isNone)
       (H' := fun _ a => OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a ∨ Unm m0 a)
-      (P' := PA R (X7873 σs T sc m0 a) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
+      (P' := PA R (X7873 σs T sc m0 a) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
     fun _ h2 => h2.elim (fun h2 => .inl ⟨_, atB_of h2⟩) .inr
   rintro st2 ⟨σ', ys, hpost, hlive, hno, hel2, hperm, hsorted, hdf2⟩
   rw [hrdiV, hxl] at hpost hno
@@ -277,10 +277,10 @@ theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     · exact .inr (none_of_kept' hk0 hq)
   · -- and misses `cSort`'s regions
     rcases hq with hq | hq | hq | hq
-    · exact (rsB_off h hS8 hRO hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo hrb hi).1 hq
-    · exact (rsB_off h hS8 hRO hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hla1 hb1 hxo hrb hi).2
+    · exact (rsB_off h hS8 hRO hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo hrb hi).1 hq
+    · exact (rsB_off h hS8 hRO hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hla1 hb1 hxo hrb hi).2
         (Fragment.callee_scratch hstk hSr hrsp1 hq).1
-    · exact regS_notPairs h hS8 hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hblk1.1
+    · exact regS_notPairs h hS8 hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hblk1.1
         (fun q h1 h2 => hLUap (g 98, 864) (by simp [LU, LO, L1]) q h1 h2)
         (fun q h1 h2 => hLUap (g 99, 648) (by simp [LU]) q h1 h2) hrb hi (hsub hq)
     · have := hk _ (hA.wf.mapped r b nb hrb i hi)
@@ -300,9 +300,7 @@ theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     · have hq' : InLim env (cSort.dirty ++ []) q := by
         rw [List.append_nil]
         rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-        · rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-          · exact hq
-          · exact ⟨t, (List.mem_filter.mp ht).1, hr⟩
+        · exact (inLim_append.mp hq).elim id id
         · exact absurd ht List.not_mem_nil
       rcases covL_spec hA cSort_dirtyIn (gC_gok _ _ _ _ st2.data) (fun t ht => by rwa [List.append_nil] at ht)
         hcov hq' with h1 | h1 | h1
@@ -328,7 +326,7 @@ theorem cSort_ipn [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
 
 
 /-- **`c7873` on to the join** (`c907b`): the sorted pairs `placedOrder`, `.LCPI325_1` new. -/
-theorem c7873_step [Fact (2 ≤ T)]
+theorem c7873_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c7873 tgt7873 f7873 = true) {g : Nat → BitVec 64} {st : MachineState}

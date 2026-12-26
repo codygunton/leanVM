@@ -123,7 +123,7 @@ theorem edgeStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} (hf : walkA A (leafA (.at B.i) B [] chk) = true)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
-      (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
+      (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     (hb : ∀ σ, X g σ st.data → VecBlks σs T sc m0 o i g σ st.data)
     (hfr : ∀ (lf : Leaf) (st1 : MachineState) σ, chk (σOfX [] B lf.S) lf.conds lf.S = true →
       CondsOk (A.envAt k g st.data) lf.conds → R σ st1.data → X g σ st.data →
@@ -138,7 +138,7 @@ theorem edgeStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) B
-        (PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
   refine walkS2 hp hA hw hf fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   rcases leafOkS_cases hl with ⟨i, hs, hi, hrsp⟩ | ⟨i, B', hs, hi, hB', hok, hcov⟩ | ⟨B', hs, -, -, -⟩
   · rw [hs] at hpc
@@ -160,7 +160,7 @@ theorem edgeStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · rcases leafA_cases hf with ⟨j, hj, -⟩ | ⟨hj, -⟩ <;> rw [hs] at hj <;> cases hj
 
 /-- **A walk of stops and one call of `malloc`** of `n > 0` bytes, returning at `B`, its leaves `leafA`'s. -/
-theorem mallocStep [Fact (2 ≤ T)]
+theorem mallocStep
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {A B : Cut2}
@@ -173,7 +173,7 @@ theorem mallocStep [Fact (2 ≤ T)]
     (hchk : ∀ σ cs S, chk σ cs S = true → σ = [] ∧ mallocA rdi S = true)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
-      (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
+      (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     (hb : ∀ σ, X g σ st.data → VecBlks σs T sc m0 o i g σ st.data)
     {n : Nat} (hn : (rdi.eval (A.envAt k g st.data)).toNat = n) (hn0 : 0 < n)
     (hX : ∀ (lf : Leaf), chk (σOfX [res] B lf.S) lf.conds lf.S = true →
@@ -185,7 +185,7 @@ theorem mallocStep [Fact (2 ≤ T)]
       X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) B
-        (PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
   refine walkS2 hp hA hw hf fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   rcases leafOkS_cases hl with ⟨i, hs, hi, hrsp⟩ | ⟨i, B', hs, hi, -, -, -⟩ | ⟨B', hs, hB', hok, hcov⟩
   · rw [hs] at hpc
@@ -211,9 +211,6 @@ end
 
 /-! ## A new `Vec` buffer -/
 
-/-- The dispatch's regions: ghosts below `93`, sizes positive. -/
-theorem rsD_ok : ∀ q ∈ rsD, q.1 < 93 ∧ 0 < q.2 := by decide
-
 theorem rsS2_lt (o i : Bool) {r : Nat} (hr : r < rD) : (rsS2 o i)[r]? = rsD[r]? := by
   have : rsD.length = rD := rfl
   unfold rsS2
@@ -227,11 +224,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **A cut's new `Vec` buffer** (its last region `p`, past the dispatch's) is `Fresh2`: a block handed out along
 the fragment, apart from the dispatch's regions and from the live blocks the others are. -/
-theorem fresh2S2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh2S2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) {o i : Bool} (hAr : A.rs = rsS2 o i) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {g' : Nat → BitVec 64}
+    (h83 : g 83 = 0) (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {g' : Nat → BitVec 64}
     (he : ∀ j < 93, g' j = g j) {o' i' : Bool} (hBr : B.rs = rsS2 o' i') {p : Nat} (hlen : B.rs.length = p + 1)
     (hborn : p ∈ B.born) {x : BitVec 64 × Nat} (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData}
     {gb : BitVec 64 × Nat} (hf : Blk σs T sc m0 gb x σ d) (hla : LiveApart σ d.dmem)
@@ -245,12 +242,13 @@ theorem fresh2S2 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
     | some q =>
       rw [hq, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb2
       obtain ⟨hb2a, rfl⟩ := hb2
-      obtain ⟨hq1, hq2⟩ := rsD_ok q (List.mem_of_getElem? hq)
+      have hq1 := (rsD_ok q (List.mem_of_getElem? hq)).1
+      have hq2 : Solid b2 q.2 := hb2a ▸ rsD_solid hq ((he 83 (by omega)).trans h83)
       have hrb : (A.envAt k g st.data).regions[r2]? = some (b2, q.2) := by
         show (A.regions g)[r2]? = _
         rw [Cut.regions_get, hAr, rsS2_lt _ _ hr, hq, Option.map_some, ← hb2a, he _ hq1]
       exact .inl ⟨hq2, fun j hj => rsD_start h hS8 hA (rest := (rsS2 o i).drop rD)
-        (by rw [hAr]; exact rsS2_eq _ _) hAl hg h83 h87 hr hrb hj⟩
+        (by rw [hAr]; exact rsS2_eq _ _) hAl hg h87 hr hrb hj⟩
   · exact .inr (hmid r2 b2 n2 (by omega) hne hb2)
 
 end
@@ -276,10 +274,10 @@ abbrev AtS (S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Sc
     (R : RtState → MachineData → Prop) (A : Cut2) (X : (Nat → BitVec 64) → RtState → MachineData → Prop)
     (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
-    (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
+    (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
 
 /-- **The output words' `Vec` buffer's null check** (`c578`): a stop, or `c580`. -/
-theorem c578_step [Fact (2 ≤ T)]
+theorem c578_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtS (k := k) S σs T pool wp tb sc m0 R c578 (X578 σs T sc m0) g st) :
@@ -364,7 +362,7 @@ theorem gC_res [Kraken.Labels] {env : Env} {res : Nat} {d2 : MachineData} :
   rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)]
 
 /-- **The output loop's head** (`cL k`): `malloc` of block `k`, to `cR k`. -/
-theorem cL_step [Fact (2 ≤ T)]
+theorem cL_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {j : Nat} (hj : j < 36)
@@ -410,7 +408,7 @@ theorem cR_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 
 /-- **After the last output block's `malloc`** (`cR 35`): block `35` not null, `malloc` of the input words' `648`
 bytes, to `c622`. -/
-theorem cR35_step [Fact (2 ≤ T)]
+theorem cR35_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
@@ -443,7 +441,7 @@ theorem cR35_step [Fact (2 ≤ T)]
     exact NewB.of_malloc hb36 hnew
 
 /-- **The input words' `Vec` buffer's null check** (`c622`): a stop, or `c625`. -/
-theorem c622_step [Fact (2 ≤ T)]
+theorem c622_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtS (k := k) S σs T pool wp tb sc m0 R c622 (X622 σs T sc m0 a) g st) :
@@ -478,7 +476,7 @@ theorem c622_step [Fact (2 ≤ T)]
       (LiveApart.keep hla hk)⟩
 
 /-- **The input words' `Vec` buffer not null** (`c625`): `malloc` of input block `0`, to `cU 0`. -/
-theorem c625_step [Fact (2 ≤ T)]
+theorem c625_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
@@ -508,7 +506,7 @@ theorem retsU_ne : ∀ j < 26, retsU.getD (j + 1) 0 ≠ 829 := by decide
 
 /-- **After input block `j`'s `malloc`** (`cU j`, `j < 26`): block `j` not null, `malloc` of block `j + 1`, to
 `cU (j + 1)`. -/
-theorem cU_step [Fact (2 ≤ T)]
+theorem cU_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {j : Nat} (hj : j < 26)
@@ -575,7 +573,7 @@ theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
   h.bind fun s hs => hs.elim (k s) fun h => .done _ (.inr h)
 
 /-- **The output loop** from `cL j`: to `c622` or a stop. -/
-theorem cL_run [Fact (2 ≤ T)]
+theorem cL_run
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) :
@@ -596,7 +594,7 @@ theorem cL_run [Fact (2 ≤ T)]
       ev_then (cR_step hp h hS8 hRO (by omega) hA) fun _ ⟨_, hA⟩ => ih (j + 1) (by omega) hA
 
 /-- **The input blocks** from `cU j`: to `c829` or a stop. -/
-theorem cU_run [Fact (2 ≤ T)]
+theorem cU_run
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) :
@@ -615,7 +613,7 @@ theorem cU_run [Fact (2 ≤ T)]
     exact ev_then (cU_step hp h hS8 hSr hmal hRO (by omega) hA) fun _ ⟨_, hA⟩ => ih (j + 1) (by omega) hA
 
 /-- **The allocations** from `q` allocated (`c574`) to their end `c829`, or a stop. -/
-theorem c574_run [Fact (2 ≤ T)]
+theorem c574_run
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}

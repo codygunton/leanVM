@@ -8,7 +8,7 @@ public import ProverAsm.Layout.X64.Build.D1End
 # `split_stack` (S2): the stack's allocation
 
 S2 starts at `c339`, where D1 joins. From there the runtime along the fragment is any `R` that meets `RunOk` (`RunD`
-after D1's dispatch, `runD_ok`; D1 hands it over at `c339`, `c339_runD`). The facts along S2 (`PA`) are `PR`'s with more
+after D1's dispatch, `runD_ok`; D1 hands it over at `c339`, `P339`). The facts along S2 (`PA`) are `PR`'s with more
 of the state `X` at the same runtime state.
 
 - `QLen.committed`: `q`'s length is the model's `committed_len` (`qLenV_committed`: ghosts 42 and 43 are the
@@ -73,24 +73,24 @@ variable [Host]
 /-- **S2's facts**: `PR`'s, with `g_powers`' buffer's words (`GBuf`) and `X` of the ghosts at the runtime state `R`
 holds at. -/
 def PA (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (σs : RtState)
-    (T : Nat) (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64)
+    (T : Nat) (wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  PR (fun σ d => (R σ d ∧ GBuf g d) ∧ X g σ d) σs T pool wp k tb it m0 g d
+  PR (fun σ d => (R σ d ∧ GBuf g d) ∧ X g σ d) σs T 0 wp k tb it m0 g d
 
 /-- **S2's facts at its start** (`c339`): `PR`'s with `g_powers`' buffer's words (`GBuf`). -/
-def PG (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64)
+def PG (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (wp : BitVec 64) (k : Nat) (tb it : BitVec 64)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR (fun σ d => R σ d ∧ GBuf g d) σs T pool wp k tb it m0 g d
+  PR (fun σ d => R σ d ∧ GBuf g d) σs T 0 wp k tb it m0 g d
 
 variable {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **`PR` across a step** that keeps the ghosts below `88` and data memory, from `R` to `R'` given `g_powers`'
 buffer handed out (`FreshK`) when not empty. -/
-theorem PR.stepK (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
+theorem PR.stepK (hP : PR R σs T 0 wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
     (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem)
     (hr : ∀ σ, R σ d → (g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) → R' σ d') :
-    PR R' σs T pool wp k tb it m0 g' d' := by
+    PR R' σs T 0 wp k tb it m0 g' d' := by
   obtain ⟨⟨⟨-, σ, hrb, hbuf⟩, -⟩, -⟩ := id hP
   exact hP.move he hdf (hr σ hrb hbuf) (hbuf.imp id fun hf => hf.keep hf.1 hk)
 
@@ -344,12 +344,12 @@ theorem runA_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **A byte of the dispatch's regions** (`rsD`) is none of the runtime's at a state `R` holds of, and off the
 callees' stack. -/
-theorem rsD_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsD_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData} (hr : R σ d)
+    (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData} (hr : R σ d)
     {r : Nat} (hrD : r < rD) {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n))
     {i : Nat} (hi : i < n) :
     ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) (b + BitVec.ofNat 64 i) := by
@@ -359,18 +359,14 @@ theorem rsD_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pro
     fun hq hb => hq (inRange_mono hb (by omega))
   rcases (show r < 19 ∨ r = 19 ∨ r = 20 by unfold rD rLcpi0 rPool at hrD; have : rs1.length = 19 := rfl; omega) with
     hr19 | rfl | rfl
-  · have hreg := s1_regionOf hA (rest := [(83, 640), (87, 16)] ++ rest)
-      (by rw [hAr, rsD, List.append_assoc]) hAl hg hr19 hrb hi
+  · have hreg := s1_regionOf hA (rest := [(83, 0), (87, 16)] ++ rest)
+      (by rw [hAr, rsD, rsN, List.append_assoc]) hAl hg hr19 hrb hi
     obtain ⟨-, hsome, hbel⟩ := b_off h hS8 hreg
     exact ⟨hRO.notOwn hr (.inl hreg) hsome, hbel⟩
-  · rw [show (rsD ++ rest)[19]? = some (83, 640) from rfl, Option.map_some, Option.some.injEq,
+  · rw [show (rsD ++ rest)[19]? = some (83, 0) from rfl, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hrb'
-    obtain ⟨rfl, rfl⟩ := hrb'
-    rw [h83]
-    have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := ⟨twoLe T, .inl (inR _ hi)⟩
-    obtain ⟨hret, -, -, -⟩ := h.frame.sharedApart.2.2.2 _ (.inl hp)
-    have hpool := h.2.2.2.2.1.1.2.1 (twoLe T)
-    exact ⟨hRO.notOwn hr (.inr (.inl hp)) (hpool.pool.2.2.1 i hi), below hret⟩
+    obtain ⟨-, rfl⟩ := hrb'
+    exact absurd hi (Nat.not_lt_zero i)
   · rw [show (rsD ++ rest)[20]? = some (87, 16) from rfl, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
@@ -379,6 +375,24 @@ theorem rsD_off [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pro
     exact ⟨hRO.notOwn hr (.inr (.inr ⟨_, lcpi0_rod, inR _ hi⟩)) (hmap i hi), below (hby i hi).2⟩
 
 end
+
+/-- **Two ranges not apart share a byte**, the first nonempty, the second `Solid`. -/
+theorem common_of_solid {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : Solid b2 n2) (h : ¬ Apart b n b2 n2) :
+    ∃ a : BitVec 64, (b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n) ∧
+      (b2.toNat ≤ a.toNat ∧ a.toNat < b2.toNat + n2) := by
+  rcases hn2 with hn2 | ⟨rfl, rfl⟩
+  · exact common_of_not_apart hn hn2 h
+  · exact absurd (apart_nil' b n) h
+
+/-- The dispatch's regions: ghosts below `93`; each has bytes but the one of ghost 83, with none. -/
+theorem rsD_ok : ∀ q ∈ rsD, q.1 < 93 ∧ (0 < q.2 ∨ q = (83, 0)) := by decide
+
+/-- **A region of the dispatch's is `Solid`** at ghosts that place the one with no bytes at `0`. -/
+theorem rsD_solid {r : Nat} {q : Nat × Nat} (hq : rsD[r]? = some q) {g : Nat → BitVec 64} (h83 : g 83 = 0) :
+    Solid (g q.1) q.2 := by
+  rcases (rsD_ok q (List.mem_of_getElem? hq)).2 with h | rfl
+  · exact .inl h
+  · exact .inr ⟨h83, rfl⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
@@ -392,13 +406,13 @@ theorem fresh2_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData} (hf : FreshB σs T sc [] σ m0 x d)
     (hla : LiveApart σ d.dmem)
     (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) →
-      (0 < n2 ∧ ∀ j < n2, StartByte σs T sc a m0 (b2 + BitVec.ofNat 64 j)) ∨ ((b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
+      (Solid b2 n2 ∧ ∀ j < n2, StartByte σs T sc a m0 (b2 + BitVec.ofNat 64 j)) ∨ ((b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' p := by
   obtain ⟨⟨hl, -, hmap, hnw, hsrc⟩, hpos, -⟩ := hf
   refine fresh2_new hlen hborn hb hmap hnw (fun r2 b2 n2 hne hb2 _ => ?_) (fun i hi => ?_)
   · rcases hreg r2 b2 n2 hne hb2 with ⟨hn2, hs⟩ | ⟨hl2, hne2⟩
     · refine Classical.byContradiction fun hap => ?_
-      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_solid hpos hn2 hap
       obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
       obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
       obtain ⟨ho, hsome, -, hline⟩ := hs j hj
@@ -463,19 +477,19 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 
 /-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s
 bytes, its contract (with `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
-theorem c339_step [Fact (2 ≤ T)]
+theorem c339_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-      (PG R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PG R σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c534
-        (PA R (X534 σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
+        (PA R (X534 σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c574
-        (PA R (QAt σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hG0⟩, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := id hA.p
+        (PA R (QAt σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+  obtain ⟨⟨⟨hB, σ, ⟨hr, hG0⟩, hbuf⟩, h23⟩, -, h86, hT, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : c339.rs[0]? = some (17, 2896) := rfl
   have hstk := h.rtPre.1
@@ -543,7 +557,7 @@ theorem c339_step [Fact (2 ≤ T)]
     refine (At2.call (B := c534) (σ := σOfX [95] c534 w339.S2) (res := [(.rax, 95)]) (resM := []) (p := rD)
       (lim := limA) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) (H' := fun _ _ => False)
-      (P' := PA R (X534 σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
+      (P' := PA R (X534 σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm hpc (hmal σ) ⟨hpre, by rw [hrdi]; omega, hm.df.trans hB.1⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => .inl ⟨_, h⟩
     obtain ⟨⟨σ', hpost, hres⟩, hdf2⟩ := hq
@@ -574,7 +588,7 @@ theorem c339_step [Fact (2 ≤ T)]
     · have hrD : r < rD := by
         have := (List.getElem?_eq_some_iff.mp hrb).1
         exact this
-      obtain ⟨ho, hbel⟩ := rsD_off h hS8 hRO hA (rest := []) rfl rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h83 h87 hr1 hrD hrb hi
+      obtain ⟨ho, hbel⟩ := rsD_off h hS8 hRO hA (rest := []) rfl rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 hrD hrb hi
       exact hh.elim ho fun hs => hbel (Fragment.callee_scratch hstk hSr hrsp1 hs).1
     · rcases hq with hq | hq
       · exact covered_all (gC_gok _ _ _ _ st2.data) hcov (by rwa [List.append_nil] at hq)
@@ -617,10 +631,10 @@ theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c534
-      (PA R (X534 σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PA R (X534 σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c574
-        (PA R (QAt σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PA R (QAt σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
   obtain ⟨⟨⟨hB, -⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hrs : c534.rs[0]? = some (17, 2896) := rfl

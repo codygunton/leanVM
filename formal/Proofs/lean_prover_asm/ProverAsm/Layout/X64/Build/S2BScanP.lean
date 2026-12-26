@@ -37,7 +37,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- **The edge to the push** of placement `n - 1` from a cut `A` of the placements whose only region past the
 allocations' is the placements: the pairs, fewer than the capacity, stay in their block, and the next pair's slot
 (ghost 172), right past them, is a born region of `cP n`. -/
-theorem push_edge [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {A : Cut2}
     (hAr : A.rs = rsB rsP) (hAd : A.dirty = dirtyS2 true true ++ []) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true)
@@ -93,8 +93,8 @@ theorem push_edge [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     · refine .inl ⟨?_, fun j hj => ?_⟩
       · rw [rsB_lt _ (by omega), rsS2_lt _ _ hr2] at hb2'
         obtain ⟨q, hq, he'⟩ := Option.map_eq_some_iff.mp hb2'
-        rw [← (Prod.mk.inj he').2]
-        exact (rsD_ok q (List.mem_of_getElem? hq)).2
+        rw [← (Prod.mk.inj he').1, ← (Prod.mk.inj he').2]
+        exact rsD_solid hq ((he 83 (by omega)).trans h83)
       · have hrb : env.regions[r2]? = some (b2, n2) := by
           show (A.regions g)[r2]? = _
           rw [Cut.regions_get, hAr, rsB_lt _ (by omega)]
@@ -111,7 +111,7 @@ theorem push_edge [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
             have := (rsD_ok q (List.mem_of_getElem? hq)).1
             omega
         obtain ⟨h1, h2, -, h4⟩ := rsD_start h hS8 hA (rest := (rsS2 true true).drop rD ++ rsP)
-          (by rw [hAr]; exact rsB_eq rsP) hAl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 hr2 hrb hj
+          (by rw [hAr]; exact rsB_eq rsP) hAl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 hr2 hrb hj
         exact ⟨h1, h2, h4⟩
     · rw [show (rsB (rsP ++ [(172, 24)]))[rD]? = some (98, 864) from rfl, Option.map_some,
         Option.some.injEq, Prod.mk.injEq, he 98 (by omega)] at hb2'
@@ -124,7 +124,7 @@ theorem push_edge [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
     · rw [show (rsB (rsP ++ [(172, 24)]))[rD + 2]? = some (171, 5040) from rfl, Option.map_some,
         Option.some.injEq, Prod.mk.injEq, hlow 171 (by decide) (by decide) (by decide)] at hb2'
       obtain ⟨rfl, rfl⟩ := hb2'
-      refine .inl ⟨by decide, fun j hj => ?_⟩
+      refine .inl ⟨.inl (by decide), fun j hj => ?_⟩
       have hq : PlByte a m0 (g 171 + BitVec.ofNat 64 j) := by
         rw [h171]
         exact hpl0.2.1 _ (by rw [hlen]; exact inR _ hj)

@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {R : RtState → MachineData → Prop}
 
 /-- **From `do_reserve_and_handle`'s return** (`cRv n`): to the push `cP n`. -/
-theorem cRv_step [Fact (2 ≤ T)]
+theorem cRv_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cRv n) (tgtRv n) (fRv n) = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -106,7 +106,7 @@ theorem XP_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
   exact inRange_in (by omega) this
 
 /-- **The push** (`cP n`): the pair `(n - 1, p)` written in the next slot, the length one more, on to `cB n`. -/
-theorem cP_step [Fact (2 ≤ T)]
+theorem cP_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cP n) (tgtP n) (fP n) = true) {g : Nat → BitVec 64} {st : MachineState}

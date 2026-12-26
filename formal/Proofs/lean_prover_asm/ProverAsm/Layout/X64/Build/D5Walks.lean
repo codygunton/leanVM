@@ -13,8 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 `leafD5Ok` (`leafGen` over S5's and D5's cuts, the `div`s at 2404, 2409, 2439, 2445, 2706 and 2715) checks every
 leaf of a walk: from S5's start `c6` to the first `div`, then on from the state each leaves (`afterDiv5`) to the
 width (`cW5`), from there to the second `div` and on to the dispatch's start `cT5`; from `cT5` the inline closure
-(`cI5`, to its `div`, then on to the slots' cuts `cJ5a`, `cJ5b`) or the dispatch (`cS5`, `cJ5`, the wake loop),
-each to S6's start `c7`.
+(`cI5`, to its `div`, then on to the slots' cuts `cJ5a`, `cJ5b`, and S6's start `c7`) or the pool path's head `cP5`.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -26,13 +25,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- D5's calls: `drain` (RDI the `Pool`), the futex wake through `syscall`. -/
-def callD5 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
-  if l == ProverAsm.Runtime.drainLabel && r == 2508 then
-    S.reg .rdi == some (.var 83) && callGen [] [(rPool, 0, 256)] A cJ5 S
-  else if l == "syscall" && r == 2789 then
-    S.reg .rdi == some (.lit 202) && S.reg .rdx == some (.lit 129) && callGen [] [] A cWF5 S
-  else false
+/-- S5's and D5's calls: none on the inline path. -/
+def callD5 (_A : Cut2) (_l : Label) (_r : Nat) (_S : SState) : Bool := false
 
 /-- S5's and D5's `div`s. -/
 def divs5 : List Nat := [2404, 2409, 2439, 2445, 2706, 2715]
@@ -54,32 +48,12 @@ sym_walk wkI5 := run code jt cutsD5 cI5.i cI5.S
 sym_walk_shared wkI5q := run code jt cutsD5 2707 (afterDiv5 wkI5.S2)
 sym_walk_shared wkI5l := run code jt cutsD5 2716 (afterDiv5 wkI5.S1)
 sym_walk_shared wkT5 := run code jt cutsD5 cT5.i cT5.S
-sym_walk_shared wkS5 := run code jt cutsD5 cS5.i cS5.S
-sym_walk_shared wkJ5 := run code jt cutsD5 cJ5.i cJ5.S
-sym_walk_shared wkWH5 := run code jt cutsD5 cWH5.i cWH5.S
-sym_walk_shared wkWP5 := run code jt cutsD5 cWP5.i cWP5.S
-sym_walk_shared wkWF5 := run code jt cutsD5 cWF5.i cWF5.S
 sym_walk_shared wkJ5a := run code jt cutsD5 cJ5a.i cJ5a.S
 sym_walk_shared wkJ5b := run code jt cutsD5 cJ5b.i cJ5b.S
 
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkT5_ok : leavesOk (run code jt cutsD5 cT5.i cT5.S) (leafD5Ok cT5) = true := by
-  decide +kernel
-
-theorem wkS5_ok : leavesOk (run code jt cutsD5 cS5.i cS5.S) (leafD5Ok cS5) = true := by
-  decide +kernel
-
-theorem wkJ5_ok : leavesOk (run code jt cutsD5 cJ5.i cJ5.S) (leafD5Ok cJ5) = true := by
-  decide +kernel
-
-theorem wkWH5_ok : leavesOk (run code jt cutsD5 cWH5.i cWH5.S) (leafD5Ok cWH5) = true := by
-  decide +kernel
-
-theorem wkWP5_ok : leavesOk (run code jt cutsD5 cWP5.i cWP5.S) (leafD5Ok cWP5) = true := by
-  decide +kernel
-
-theorem wkWF5_ok : leavesOk (run code jt cutsD5 cWF5.i cWF5.S) (leafD5Ok cWF5) = true := by
   decide +kernel
 
 theorem wkJ5a_ok : leavesOk (run code jt cutsD5 cJ5a.i cJ5a.S) (leafD5Ok cJ5a) = true := by
@@ -113,6 +87,13 @@ theorem wkI5q_ok : leavesOk (run code jt cutsD5 2707 (afterDiv5 wkI5.S2)) (leafD
   decide +kernel
 
 theorem wkI5l_ok : leavesOk (run code jt cutsD5 2716 (afterDiv5 wkI5.S1)) (leafD5Ok cI5) = true := by
+  decide +kernel
+
+/-- The pool path's walk's ends: `drain`'s call, the wake loop's setup, the stops. -/
+def cutsPool5 : List Nat := [2505, 2761] ++ stopSites
+
+/-- **The pool path of D5 from its head**, the pool ready: its one stop is the workers' array empty. -/
+theorem uP5_ok : leavesOk (run code jt cutsPool5 (poolOf cP5).i (poolOf cP5).S) (stopPanic [pNoWorkers]) = true := by
   decide +kernel
 
 /-! ## S5's leaves, states and `div`s, each in the module of its walk -/

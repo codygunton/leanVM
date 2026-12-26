@@ -33,16 +33,16 @@ theorem runD_liveApart {tk : List (BitVec 64 × Nat)} {σ : RtState} {d : Machin
 
 /-- **D4's segment** (`c5` to `c6`) at the runtime `RunD` with the blocks given back, `Link4`'s model buffers, the
 large path through the kit from `D4Head` at the dispatch's head. -/
-theorem d4_segF [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem d4_segF (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
     (hL : Link4 a M)
     (hhead : ∀ g st, At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) cH4
-      (PH4 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M a) g st →
+      (PH4 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M a) g st →
       D4Head k S σs T pool wp sc tb a m0 (RunD rt σs T pool wp cell sc m0 (tkB a)) M st) :
     SegF k S σs T pool wp sc tb a m0 c5
-      (fun g d => PF2 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M 6 g d ∧ X4D a M g d ∧
-        TabKeep m0 d ∧ Win5 a M g) c6 (P6 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 M a) :=
+      (fun g d => PF2 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M 6 g d ∧ X4D a M g d ∧
+        TabKeep m0 d ∧ Win5 a M g) c6 (P6 (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 M a) :=
   fun _ _ hA => d4_seg hp h hS8 hRO runD_liveApart hL (d4Big_of hp hhead) hA
 
 end

@@ -86,7 +86,7 @@ theorem fresh2_newB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData} (hf : FreshB σs T sc [] σ m0 x d)
     (hla : LiveApart σ d.dmem)
     (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) →
-      (0 < n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome ∧
+      (Solid b2 n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome ∧
         ∀ y ∈ sc.blocks T, ¬ InRange y.1 y.2 (b2 + BitVec.ofNat 64 j)) ∨
       ((b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
     Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' p := by
@@ -94,7 +94,7 @@ theorem fresh2_newB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
   refine fresh2_new hlen hborn hb hmap hnw (fun r2 b2 n2 hne hb2 _ => ?_) (fun i hi => ?_)
   · rcases hreg r2 b2 n2 hne hb2 with ⟨hn2, hs⟩ | ⟨hl2, hne2⟩
     · refine Classical.byContradiction fun hap => ?_
-      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_solid hpos hn2 hap
       obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
       obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
       obtain ⟨ho, hsome, hline⟩ := hs j hj
@@ -153,7 +153,7 @@ omit [Host] in
 theorem cB_aliases (n : Nat) : (cB n).aliases = aliasD ++ [] := rfl
 
 /-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
-theorem cM1_step [Fact (2 ≤ T)]
+theorem cM1_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -221,15 +221,15 @@ theorem cM1_step [Fact (2 ≤ T)]
         · refine .inl ⟨?_, fun j hj => ?_⟩
           · rw [rsB_lt _ (by omega), rsS2_lt _ _ hr2] at hb2'
             obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hb2'
-            rw [← (Prod.mk.inj he).2]
-            exact (rsD_ok q (List.mem_of_getElem? hq)).2
+            rw [← (Prod.mk.inj he).1, ← (Prod.mk.inj he).2]
+            exact rsD_solid hq h83
           · have hrb : ((cM1 n).envAt k g st.data).regions[r2]? = some (b2, n2) := by
               show ((cM1 n).regions g)[r2]? = _
               rw [Cut.regions_get, cM1_rs, rsB_lt _ (by omega)]
               rw [rsB_lt _ (by omega)] at hb2'
               exact hb2'
             obtain ⟨h1, h2, -, h4⟩ := rsD_start h hS8 hA (rest := (rsS2 true true).drop rD ++ rsP)
-              (by rw [cM1_rs]; exact rsB_eq rsP) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 hr2 hrb hj
+              (by rw [cM1_rs]; exact rsB_eq rsP) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 hr2 hrb hj
             exact ⟨h1, h2, h4⟩
         · rw [show (rsB (rsP ++ [(166, 96)]))[rD]? = some (98, 864) from rfl, Option.map_some,
             Option.some.injEq, Prod.mk.injEq] at hb2'
@@ -244,7 +244,7 @@ theorem cM1_step [Fact (2 ≤ T)]
         · rw [show (rsB (rsP ++ [(166, 96)]))[rD + 2]? = some (171, 5040) from rfl, Option.map_some,
             Option.some.injEq, Prod.mk.injEq] at hb2'
           obtain ⟨rfl, rfl⟩ := hb2'
-          refine .inl ⟨by simp, fun j hj => ?_⟩
+          refine .inl ⟨.inl (by decide), fun j hj => ?_⟩
           have hq : PlByte a m0 (g 171 + BitVec.ofNat 64 j) := by
             rw [hx.2.1]
             exact hpl0.2.1 _ (by rw [hlen]; exact inR _ hj)
@@ -287,7 +287,7 @@ theorem pl_lt {d : DataMem} {b : BitVec 64} (hpl : PlAt a m0 b a.layout.placemen
   exact ⟨h.2.1.1, h.2.2.1⟩
 
 /-- **The first pair** (`cM1b n`): `(n, p)` written in the block, capacity `4`, length `1`, on to `cB (n + 1)`. -/
-theorem cM1b_step [Fact (2 ≤ T)]
+theorem cM1b_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
     (hw : walkOkBG (cM1b n) (tgtM1b n) (fM1b n) = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -295,7 +295,7 @@ theorem cM1b_step [Fact (2 ≤ T)]
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB (k := k) S σs T pool wp tb sc m0 R (cB (n + 1)) (XB σs T sc m0 a (n + 1)) g st2) ∨ AtStop st2)
       st := by
-  obtain ⟨⟨⟨hB, σ0, ⟨hr0, hx0⟩, -⟩, -⟩, h83, -, -, h87⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ0, ⟨hr0, hx0⟩, -⟩, -⟩, -, -, -, h87⟩ := id hA.p
   have hb : ∀ σ, XM1b σs T sc m0 a n g σ st.data →
       BlksB σs T sc m0 ((cM1b n).envAt k g st.data) [(rD + 3, 0, 96)] g σ st.data := fun σ hx => XM1b_blks hx
   have hpl0 : PlAt a m0 (g 40) a.layout.placements st.data.dmem :=

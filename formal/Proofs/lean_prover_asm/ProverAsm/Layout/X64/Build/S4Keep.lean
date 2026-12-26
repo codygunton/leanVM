@@ -165,7 +165,7 @@ theorem keep4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {R : RtState → MachineData → Prop}
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out H A P g st) (hp : P4X R X σs T sc pool wp k tb m0 M t g st.data) (hAr : A.rs = rs3)
+    (hA : At2 k m0 8 Out H A P g st) (hp : P4X R X σs T sc wp k tb m0 M t g st.data) (hAr : A.rs = rs3)
     {S' : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S' st1.data)
     (hw : writesWithin S' lim4 = true) {g' : Nat → BitVec 64} (he : ∀ j < 215, g' j = g j) :
     Keep4 g st.data g' st1.data := by
@@ -193,7 +193,7 @@ theorem keep4L_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {R : RtState → MachineData → Prop}
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out H A P g st) (hp : P4X R X σs T sc pool wp k tb m0 M t g st.data) (hAr : A.rs = rs3)
+    (hA : At2 k m0 8 Out H A P g st) (hp : P4X R X σs T sc wp k tb m0 M t g st.data) (hAr : A.rs = rs3)
     {S' : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S' st1.data)
     (hw : writesWithin S' lim4 = true) {g' : Nat → BitVec 64} (he : ∀ j < 222, g' j = g j) :
     Keep4L g st.data g' st1.data :=

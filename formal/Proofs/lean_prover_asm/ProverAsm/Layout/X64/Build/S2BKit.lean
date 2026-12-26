@@ -95,17 +95,16 @@ theorem rsB_lt (xs : List (Nat × Nat)) {r : Nat} (hr : r < rD + 2) : (rsB xs)[r
   unfold rsB
   exact List.getElem?_append_left (by have : (rsS2 true true).length = rD + 2 := rfl; omega)
 
-/-- A dirty range of a cut of the placements past the allocations', not the `Pool`'s. -/
+/-- A dirty range of a cut of the placements past the allocations'. -/
 theorem limB_mem {A : Cut2} {dx : List (Nat × Nat × Nat)} (hAd : A.dirty = dirtyS2 true true ++ dx)
     {t : Nat × Nat × Nat} (ht : t ∈ limS2 A) : t ∈ dirtyB ∨ t = (4, 0, 1) ∨ t = (rD, 0, 864) ∨
       t = (rD + 1, 0, 648) ∨ t ∈ dx := by
   unfold limS2 at ht
-  rw [List.mem_filter, hAd] at ht
-  obtain ⟨ht, hp⟩ := ht
+  rw [hAd] at ht
   rcases List.mem_append.mp ht with ht | ht
-  · have : ∀ t ∈ dirtyS2 true true, (t.1 != rPool) = true → t ∈ dirtyB ∨ t = (4, 0, 1) ∨ t = (rD, 0, 864) ∨
+  · have : ∀ t ∈ dirtyS2 true true, t ∈ dirtyB ∨ t = (4, 0, 1) ∨ t = (rD, 0, 864) ∨
         t = (rD + 1, 0, 648) := by decide
-    exact (this t ht hp).imp_right fun h => h.imp_right fun h => h.imp_right .inl
+    exact (this t ht).imp_right fun h => h.imp_right fun h => h.imp_right .inl
   · exact .inr (.inr (.inr (.inr ht)))
 
 section
@@ -262,7 +261,7 @@ abbrev AtB (S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Sc
     (R : RtState → MachineData → Prop) (A : Cut2) (X : (Nat → BitVec 64) → RtState → MachineData → Prop)
     (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) A
-    (PA R X σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
+    (PA R X σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
 
 /-- What a cut of the placements asks of its blocks: the allocated `Vec` buffers, and the extra dirty ranges in
 blocks handed out along the fragment. -/
@@ -321,13 +320,10 @@ theorem edgeB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
         (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q) := by
     intro q hq
     rcases hq with hq | hq
-    · have hq' : InLim (A.envAt k g st.data) A.dirty q := by
-        rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
-        · exact hq
-        · exact ⟨t, (List.mem_filter.mp ht).1, hr⟩
+    · have hq' : InLim (A.envAt k g st.data) A.dirty q := (inLim_append.mp hq).elim id id
       exact covL_spec hA hin hv (fun _ h => h) hcov hq'
     · exact hq.elim
-  have hP : PA R X' σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 (gOf (σB e S') (A.envAt k g st.data))
+  have hP : PA R X' σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0 (gOf (σB e S') (A.envAt k g st.data))
       st1.data :=
     PR.stepK hA.p (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ ⟨⟨hr, hG⟩, hx⟩ hbuf => by
       have hbx := hb σ hx

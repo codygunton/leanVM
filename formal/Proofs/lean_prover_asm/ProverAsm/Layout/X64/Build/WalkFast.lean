@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 /-! ## The checks -/
 
 /-- The walk from `A` ends, every leaf an edge to `tgt` (a call's result ghost `res`), its writes in `A`'s dirty
-ranges but the `Pool`'s (`limS2`). -/
+ranges (`limS2`). -/
 def walkOkS (A : Cut2) (tgt : Nat → Option Cut2) (res : Nat) : Bool :=
   match run code jt cutsS2 A.i A.S with
   | some lv => lv.all (leafOkS A tgt res (limS2 A))
@@ -36,7 +36,7 @@ def walkOkB (A : Cut2) (tgt : Nat → Option EdgeB) : Bool :=
   | some lv => lv.all (leafOkB A tgt (limS2 A))
   | none => false
 
-/-- **A leaf of a walk from `A`**, `leafOkB`'s (writes in `A`'s dirty ranges, the `Pool` among them), or a `div` of
+/-- **A leaf of a walk from `A`**, `leafOkB`'s (writes in `A`'s dirty ranges), or a `div` of
 `divs2` by `65536` with RDX `0`, the walk going on from the state after it, its leaves `leafOkB`'s. -/
 def leafOkD (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
   match lf.stop with

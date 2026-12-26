@@ -14,11 +14,11 @@ The walks from D4 on are checked by `leafGen` (`WalkGen`). Their cuts have S3's 
   `ret` or a `div`;
 - `walkGen`: a walk from a cut reduces to its leaves;
 - `edgeGen_at`: **an edge `edgeGen` accepts** reaches its target `B` (ghosts `σE`), given `B`'s new regions
-  (`Fresh2` from `pGen B`), `B`'s own aliases and its facts: the target's regions below `rN` are the source's, its
-  writes to the frame, `IN_TASK` and the `Pool` lie in S3's dirty ranges and those to the source's own born regions in
+  (`Fresh2` from `rN`), `B`'s own aliases and its facts: the target's regions below `rN` are the source's, its
+  writes to the frame and `IN_TASK` lie in S3's dirty ranges and those to the source's own born regions in
   outer memory or memory unmapped at the start;
-- `writes_lim4`: an edge from a cut that writes no `Pool` (`poolCuts`) and has no born region of its own
-  (`limNew`) writes only `lim4`, the frame and `IN_TASK`;
+- `writes_lim4`: an edge from a cut that has no born region of its own (`limNew`) writes only `lim4`, the frame and
+  `IN_TASK`;
 - `p4b_walk`: **S3's facts and S4's buffers (`P4B`) across a walk** that writes only `lim4`, from a cut with S3's
   regions and more, through `RunOk.walk`.
 -/
@@ -133,9 +133,9 @@ theorem alias3X (hA : At2 k m0 8 Out H A P g st) {exA : List (Nat × Nat)} (hAr 
   have h0 : BitVec.ofInt 64 (0 : Int) = 0#64 := rfl
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
-  · exact aliasD_at hA (rest := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)] ++ exA)
-      (by rw [hAr, rs3, List.append_assoc]) (by rw [hAa]; rfl) (B := B)
-      (rest' := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)] ++ exB) (by rw [hBr, rs3, List.append_assoc])
+  · exact aliasD_at hA (n := 0) (n' := 0) (rest := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)] ++ exA)
+      (hAr.trans (List.append_assoc ..)) (by rw [hAa]; rfl) (B := B)
+      (rest' := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)] ++ exB) (hBr.trans (List.append_assoc ..))
       (fun j hj => he j (by omega)) h87 d q hq
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -147,23 +147,6 @@ theorem alias3X (hA : At2 k m0 8 Out H A P g st) {exA : List (Nat × Nat)} (hAr 
 end
 
 /-! ## The edge -/
-
-/-- The wake loop's ghosts are from `200`. -/
-theorem σWake_ge (A B : Cut2) : ∀ q ∈ σWake A B, 200 ≤ q.1 := by
-  intro q hq
-  unfold σWake at hq
-  split at hq
-  · split at hq <;> simp only [σWW3, σDW3, List.mem_cons, List.not_mem_nil, or_false] at hq <;>
-      rcases hq with rfl | rfl | rfl <;> decide
-  · split at hq
-    · simp only [σWP3, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl <;> decide
-    · cases hq
-
-/-- The first new region of an edge is past S3's. -/
-theorem rN_le_pGen (B : Cut2) : rN ≤ pGen B := by
-  unfold pGen
-  split <;> omega
 
 /-- **`σGen`'s ghosts are from `n ≤ 231`** into a cut with S3's regions first and its own ghosts from `n`. -/
 theorem σGen_ge {n : Nat} (hn : n ≤ 231) {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB)
@@ -218,35 +201,32 @@ theorem σAl_ge {n : Nat} {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3
       · cases hx
   · cases hx
 
-/-- **An edge's ghosts are from `200`** into a cut with S3's regions first and its own ghosts from `200`. -/
+/-- **An edge's ghosts are from `n ≤ 231`** into a cut with S3's regions first and its own ghosts from `n`. -/
+theorem σE_geN {n : Nat} (hn : n ≤ 231) {A B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB)
+    (hBx : ∀ q ∈ exB, n ≤ q.1) (S : SState) : ∀ q ∈ σE A B S, n ≤ q.1 := by
+  intro q hq
+  unfold σE at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · exact σGen_ge hn hBr hBx (Nat.le_refl _) S q hq
+  · exact σAl_ge hBr hBx (Nat.le_refl _) _ A q hq
+
+/-- `σE_geN` from `200`. -/
 theorem σE_ge {A B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 200 ≤ q.1)
-    (S : SState) : ∀ q ∈ σE A B S, 200 ≤ q.1 := by
-  intro q hq
-  unfold σE at hq
-  rcases List.mem_append.mp hq with hq | hq
-  · rcases List.mem_append.mp hq with hq | hq
-    · exact σWake_ge A B q hq
-    · exact σGen_ge (by decide) hBr hBx (rN_le_pGen B) S q hq
-  · exact σAl_ge hBr hBx (rN_le_pGen B) _ A q hq
+    (S : SState) : ∀ q ∈ σE A B S, 200 ≤ q.1 :=
+  σE_geN (by decide) hBr hBx S
 
-/-- **An edge's ghosts are from `231`** into a cut with S3's regions first and its own ghosts from `231`, past the
-wake loops' (`σWake A B = []`). -/
+/-- `σE_geN` from `231`. -/
 theorem σE_ge231 {A B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 231 ≤ q.1)
-    (hw : σWake A B = []) (S : SState) : ∀ q ∈ σE A B S, 231 ≤ q.1 := by
-  intro q hq
-  unfold σE at hq
-  rw [hw, List.nil_append] at hq
-  rcases List.mem_append.mp hq with hq | hq
-  · exact σGen_ge (Nat.le_refl _) hBr hBx (rN_le_pGen B) S q hq
-  · exact σAl_ge hBr hBx (rN_le_pGen B) _ A q hq
+    (S : SState) : ∀ q ∈ σE A B S, 231 ≤ q.1 :=
+  σE_geN (Nat.le_refl _) hBr hBx S
 
-/-- **`B`'s aliases at offset `0` into its regions from `pGen B` hold** at the edge's ghosts, given `alOk`. -/
+/-- **`B`'s aliases at offset `0` into its regions past S3's hold** at the edge's ghosts, given `alOk`. -/
 theorem alias_of_alOk [Host] {k : Nat} {A B : Cut2} {S : SState} (h : alOk A B S = true) {g : Nat → BitVec 64}
-    {d d' : MachineData} {q : Sym × Nat × Int} (hq : q ∈ B.aliases) (hp : pGen B ≤ q.2.1) (h0 : q.2.2 = 0) :
+    {d d' : MachineData} {q : Sym × Nat × Int} (hq : q ∈ B.aliases) (hp : rN ≤ q.2.1) (h0 : q.2.2 = 0) :
     q.1.eval (B.envAt k (gOf (σE A B S) (A.envAt k g d)) d') =
       (B.envAt k (gOf (σE A B S) (A.envAt k g d)) d').base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have hq' := List.all_eq_true.mp h q hq
-  have hc : (decide (pGen B ≤ q.2.1) && q.2.2 == 0) = true := by simp [hp, h0]
+  have hc : (decide (rN ≤ q.2.1) && q.2.2 == 0) = true := by simp [hp, h0]
   rw [hc, Bool.not_true, Bool.false_or] at hq'
   rcases hj : B.rs[q.2.1]? with _ | ⟨j, n⟩ <;>
     rcases he : tsub (σE A B S) [] A.toCut B.toCut q.1 with _ | e <;> rw [hj, he] at hq'
@@ -266,8 +246,8 @@ theorem alias_of_alOk [Host] {k : Nat} {A B : Cut2} {S : SState} (h : alOk A B S
 /-- The frame's and `IN_TASK`'s ranges are of S3's regions. -/
 theorem lim4_lt : ∀ q ∈ lim4, q.1 < rN := by decide
 
-/-- The frame's, `IN_TASK`'s and the `Pool`'s ranges lie in S3's dirty ranges. -/
-theorem limP_sub : ∀ q ∈ lim4 ++ [(rPool, 0, 640)], ∃ q' ∈ dirty3,
+/-- The frame's and `IN_TASK`'s ranges lie in S3's dirty ranges. -/
+theorem limF_sub : ∀ q ∈ lim4, ∃ q' ∈ dirty3,
     q'.1 = q.1 ∧ q'.2.1 ≤ q.2.1 ∧ q.2.2 ≤ q'.2.2 := by
   decide
 
@@ -312,8 +292,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {st st1 : MachineState} {S' : SState}
 
 /-- **An edge `edgeGen` accepts** from a cut with S3's regions and aliases first to `B` with them and D2's bounds,
-`B`'s own ghosts from `200`: `B` with its facts, given its new regions (`Fresh2` from `pGen B`) and its own aliases.
-The source's dirty ranges and the frame's, `IN_TASK`'s and the `Pool`'s writes are covered at `B` (`edgeGen`'s
+`B`'s own ghosts from `200`: `B` with its facts, given its new regions (`Fresh2` from `rN`) and its own aliases.
+The source's dirty ranges and the frame's and `IN_TASK`'s writes are covered at `B` (`edgeGen`'s
 `covered` check of `A.dirty ++ c3.dirty`); its writes to its own born regions are outer memory or unmapped. -/
 theorem edgeGen_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out (fun _ _ => False) A P g st) {exA : List (Nat × Nat)} (hAr : A.rs = rs3 ++ exA)
@@ -323,7 +303,7 @@ theorem edgeGen_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hBx : ∀ q ∈ exB, 200 ≤ q.1)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
     (hok : edgeGen A B S' = true) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
-    (hfr : Fresh2 m0 st1.data Out B (gOf (σE A B S') (A.envAt k g st.data)) (pGen B))
+    (hfr : Fresh2 m0 st1.data Out B (gOf (σE A B S') (A.envAt k g st.data)) rN)
     (halB : ∀ q ∈ alB, q.1.eval (B.envAt k (gOf (σE A B S') (A.envAt k g st.data)) st1.data) =
       (B.envAt k (gOf (σE A B S') (A.envAt k g st.data)) st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     {P' : (Nat → BitVec 64) → MachineData → Prop} (hP' : P' (gOf (σE A B S') (A.envAt k g st.data)) st1.data) :
@@ -351,37 +331,27 @@ theorem edgeGen_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · unfold limGen at hx
       rcases inLim_append.mp hx with hx | hx
       · refine .inl (cov (inLim_append.mpr (.inr ?_)))
-        refine inLimX (B := A) hAr hAr (fun _ _ => rfl) (fun q hq => ?_) (fun q hq => limP_sub q ?_) hx
-        · rcases List.mem_append.mp hq with hq | hq
-          · exact lim4_lt q hq
-          · split at hq
-            · rw [List.mem_singleton.mp hq]; decide
-            · cases hq
-        · rcases List.mem_append.mp hq with hq | hq
-          · exact List.mem_append_left _ hq
-          · split at hq
-            · exact List.mem_append_right _ hq
-            · cases hq
+        exact inLimX (B := A) hAr hAr (fun _ _ => rfl) lim4_lt limF_sub hx
       · exact .inr (.inr (limNew_out hA hx))
 
 omit [Host] in
-/-- **An edge from a cut whose walks write no `Pool` and that has no born region of its own** writes only the frame
-and `IN_TASK`. -/
-theorem writes_lim4 {A B : Cut2} {S : SState} (hok : edgeGen A B S = true) (hp : poolCuts.contains A.i = false)
-    (hn : limNew A = []) : writesWithin S lim4 = true := by
+/-- **An edge from a cut that has no born region of its own** writes only the frame and
+`IN_TASK`. -/
+theorem writes_lim4 {A B : Cut2} {S : SState} (hok : edgeGen A B S = true) (hn : limNew A = []) :
+    writesWithin S lim4 = true := by
   simp only [edgeGen, Bool.and_eq_true] at hok
   have hw := writes_of_edgeOk2' (edgeOk2_of_edgeOkF hok.1)
-  simpa only [limGen, hp, hn, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hw
+  simpa only [limGen, hn, List.append_nil] using hw
 
 omit [Host] in
-/-- **A call `callGen` accepts from a cut whose walks write no `Pool` and that has no born region of its own**
+/-- **A call `callGen` accepts from a cut that has no born region of its own**
 writes, before the call, only the frame and `IN_TASK`. -/
 theorem writes_call_lim4 {resM clim : List (Nat × Nat × Nat)} {A B : Cut2} {S : SState}
-    (hok : callGen resM clim A B S = true) (hp : poolCuts.contains A.i = false) (hn : limNew A = []) :
+    (hok : callGen resM clim A B S = true) (hn : limNew A = []) :
     writesWithin S lim4 = true := by
   simp only [callGen, Bool.and_eq_true] at hok
   have hw := writes_of_callOk2 hok.1
-  simpa only [limGen, hp, hn, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hw
+  simpa only [limGen, hn, List.append_nil] using hw
 
 /-! ## The facts across a walk -/
 
@@ -393,10 +363,10 @@ theorem p4b_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {b : Bufs}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) {ex : List (Nat × Nat)}
+    (hA : At2 k m0 8 Out H A (P4B R X σs T sc wp k tb m0 M b) g st) {ex : List (Nat × Nat)}
     (hAr : A.rs = rs3 ++ ex) (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (hX : ∀ σ, X g σ st.data → X' g' σ st1.data) :
-    P4B R X' σs T sc pool wp k tb m0 M b g' st1.data := by
+    P4B R X' σs T sc wp k tb m0 M b g' st1.data := by
   obtain ⟨hPR, h165⟩ := hA.p
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hPR.1.1.1.2.2.2.1
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -507,7 +477,7 @@ facts give S3's runtime (`P4B`): `g_powers`' buffer and the words' `Vec`s are ha
 written byte is theirs. -/
 theorem X4D.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
-    {b : Bufs} (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) (hAr : A.rs = rs3)
+    {b : Bufs} (hA : At2 k m0 8 Out H A (P4B R X σs T sc wp k tb m0 M b) g st) (hAr : A.rs = rs3)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
     {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j) (h214 : g' 214 = g 214) (hX : X4D a M g st.data) :
     X4D a M g' st1.data := by

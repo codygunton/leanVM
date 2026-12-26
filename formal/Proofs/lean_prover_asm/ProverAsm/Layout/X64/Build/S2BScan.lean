@@ -118,38 +118,18 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {R : RtState → MachineData → Prop} {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **No placements' byte is a cut's dirty byte**: the `Pool`'s, the frame's, `IN_TASK`'s or a block's handed out. -/
-theorem plByte_notDirty [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+/-- **No placements' byte is a cut's dirty byte**: the frame's, `IN_TASK`'s or a block's handed out. -/
+theorem plByte_notDirty (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R A X g st) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hb : ∀ σ, X g σ st.data → BlksB σs T sc m0 (A.envAt k g st.data) dx g σ st.data) {q : BitVec 64}
     (hq : PlByte a m0 q) (hd : InLim (A.envAt k g st.data) A.dirty q) : False := by
-  obtain ⟨⟨⟨hB, σ, ⟨-, hx⟩, -⟩, -⟩, h83, -⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, ⟨-, hx⟩, -⟩, -⟩, -⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
-  obtain ⟨t, ht, hrest⟩ := hd
-  by_cases hp : (t.1 != rPool) = true
-  · have hl : InLim (A.envAt k g st.data) (limS2 A) q := ⟨t, List.mem_filter.mpr ⟨ht, hp⟩, hrest⟩
-    exact plByte_walk h hS8 hq (limB_byte h hA hAr hAd hg56 (hb σ hx).1 (hb σ hx).2 hl)
-  · have htD : t ∈ dirtyD := by
-      rw [hAd] at ht
-      have : ∀ t ∈ dirtyS2 true true ++ dx, (t.1 != rPool) = false → t ∈ dirtyD ∨ t ∈ dx := by
-        intro t ht hp
-        rcases List.mem_append.mp ht with ht | ht
-        · have : ∀ t ∈ dirtyS2 true true, (t.1 != rPool) = false → t ∈ dirtyD := by decide
-          exact .inl (this t ht hp)
-        · exact .inr ht
-      rcases this t ht (by simpa using hp) with h1 | h1
-      · exact h1
-      · obtain ⟨b, hB', hin⟩ := (hb σ hx).2 q ⟨t, h1, hrest⟩
-        exact (plByte_walk h hS8 hq (.inr (.inr ⟨b, hB'.1, hB'.2.1, hin⟩))).elim
-    rcases dirtyD_in h hA (rest := (rsB xs).drop rD) (by rw [hAr]; exact rsB_eq xs) hg56 h83 ⟨t, htD, hrest⟩ with
-      hf | hi | hpw
-    · exact plByte_notFrag h hS8 hq hf
-    · exact (h.inputs hq.1).2.2.2.2.2.2.2 hi
-    · exact (h.inputs hq.1).2.2.2.1 hpw.mem
+  exact plByte_walk h hS8 hq (limB_byte h hA hAr hAd hg56 (hb σ hx).1 (hb σ hx).2 hd)
 
 /-- **The placements at a cut of the placements**: the start's, at `g 40`. -/
-theorem plAt_now [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem plAt_now (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R A X g st) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hb : ∀ σ, X g σ st.data → BlksB σs T sc m0 (A.envAt k g st.data) dx g σ st.data) :

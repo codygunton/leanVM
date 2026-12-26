@@ -195,11 +195,10 @@ theorem lim4_dirty : ∀ q ∈ lim4, q ∈ dirty3 := by decide
 section
 variable [Host] {k : Nat} {g : Nat → BitVec 64}
 
-/-- **A byte of the dirty ranges of a cut with S3's regions**: the frame's, `IN_TASK`'s, the `Pool`'s or one of S2's
-blocks'. -/
+/-- **A byte of the dirty ranges of a cut with S3's regions**: the frame's, `IN_TASK`'s or one of S2's blocks'. -/
 theorem dirty3_cases {A : Cut2} (hAr : A.rs = rs3) {d : MachineData} (hwf : (A.envAt k g d).WFRo)
     {l : List (Nat × Nat × Nat)} (hl : ∀ q ∈ l, q ∈ dirty3) {q : BitVec 64} (hq : InLim (A.envAt k g d) l q) :
-    InRange (g 17) 2896 q ∨ InRange (g 56) 1 q ∨ InRange (g 83) 640 q ∨ InRange (g 98) 864 q ∨
+    InRange (g 17) 2896 q ∨ InRange (g 56) 1 q ∨ InRange (g 98) 864 q ∨
       InRange (g 99) 648 q ∨ InRange (g 173) (16 * nCols) q := by
   obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hq
   have hnw := hwf.noWrap _ _ _ hb
@@ -210,25 +209,24 @@ theorem dirty3_cases {A : Cut2} (hAr : A.rs = rs3) {d : MachineData} (hwf : (A.e
     obtain ⟨rfl, rfl⟩ := hb
     exact (inRange_iff hnw).mpr ⟨by omega, by omega⟩
   simp only [dirty3, dirtyD, dirtyB, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hd
-  rcases hd with ((rfl | rfl) | rfl | rfl) | rfl | rfl | rfl
+  rcases hd with ((rfl | rfl) | rfl) | rfl | rfl | rfl
   · exact .inl (fin rfl (by decide))
   · exact .inl (fin rfl (by decide))
   · exact .inr (.inl (fin rfl (by decide)))
-  · exact .inr (.inr (.inl (fin rs3_19 (by decide))))
-  · exact .inr (.inr (.inr (.inl (fin rs3_21 (by decide)))))
-  · exact .inr (.inr (.inr (.inr (.inl (fin rs3_22 (by decide))))))
-  · exact .inr (.inr (.inr (.inr (.inr (fin rs3_24 (by decide))))))
+  · exact .inr (.inr (.inl (fin rs3_21 (by decide))))
+  · exact .inr (.inr (.inr (.inl (fin rs3_22 (by decide)))))
+  · exact .inr (.inr (.inr (.inr (fin rs3_24 (by decide)))))
 
 variable {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData}
 
 /-- **A fixed byte kept** from the start to a cut of S3's regions and dirty ranges with S4's facts: none of the
 frame, `IN_TASK`, the pool's memory, the stack below, the scratches' cells and `TABLES`. -/
-theorem fixed_at [Fact (2 ≤ T)]
+theorem fixed_at
     {A : Cut2} (hAr : A.rs = rs3) (hAd : A.dirty = dirty3) {R₂ : RtState → MachineData → Prop}
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A
-      (P4X R₂ X σs T sc pool wp k tb m0 M t) g st) {q : BitVec 64}
+      (P4X R₂ X σs T sc wp k tb m0 M t) g st) {q : BitVec 64}
     (hfx : Fixed σs T sc m0 (tkB a) q) (hfr : ¬ Fragment.InFrag m0 2888 q)
     (hit : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) (hpm : ¬ PoolMem pool wp T m0.dmem q)
     (hst : ¬ scratch m0 S q) (hcell : ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
@@ -236,17 +234,15 @@ theorem fixed_at [Fact (2 ≤ T)]
     (∀ l : List (Nat × Nat × Nat), (∀ q ∈ l, q ∈ dirty3) → ¬ InLim (A.envAt k g st.data) l q) ∧
       st.data.dmem.get? q = m0.dmem.get? q := by
   obtain ⟨hPR, -⟩ := hA.p
-  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -⟩ := id hPR
+  obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, -, -⟩ := id hPR
   have htk : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ tkB a := fun _ h => absurd h List.not_mem_nil
   have notd : ∀ l : List (Nat × Nat × Nat), (∀ q ∈ l, q ∈ dirty3) → ¬ InLim (A.envAt k g st.data) l q :=
     fun l hl hx => by
-      rcases dirty3_cases hAr hA.wf hl hx with hq | hq | hq | hq | hq | hq
+      rcases dirty3_cases hAr hA.wf hl hx with hq | hq | hq | hq | hq
       · rw [Fragment.base17 hA] at hq
         exact hfr hq
       · rw [hB.2.2.2.1] at hq
         exact hit hq
-      · rw [h83] at hq
-        exact hpm ⟨twoLe T, .inl hq⟩
       · exact hfx.not_src htk (src_fresh hb3.1 hq)
       · exact hfx.not_src htk (src_fresh hb3.2.1 hq)
       · exact hfx.not_src htk (src_fresh hb3.2.2.1 hq)
@@ -277,11 +273,11 @@ theorem fixed_at [Fact (2 ≤ T)]
     cases this
 
 /-- **A fixed byte kept** from the start to table `t`'s fill call (`hm`, from `cPd t`). -/
-theorem fixed_kept [Fact (2 ≤ T)] {t : Nat} {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
+theorem fixed_kept {t : Nat} {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
-    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true) {q : BitVec 64}
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true) {q : BitVec 64}
     (hfx : Fixed σs T sc m0 (tkB a) q) (hfr : ¬ Fragment.InFrag m0 2888 q)
     (hit : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) (hpm : ¬ PoolMem pool wp T m0.dmem q)
     (hst : ¬ scratch m0 S q) (hcell : ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
@@ -310,9 +306,9 @@ theorem lim4_cases {t : Nat} {d : MachineData} (hwf : ((cPd t).envAt k g d).WFRo
 theorem fresh_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
     {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
-    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true) {tk : List (BitVec 64 × Nat)}
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true) {tk : List (BitVec 64 × Nat)}
     (htk : ∀ y ∈ tk, y ∈ a.taken) {σ : RtState} {x : BitVec 64 × Nat} (hf : FreshB σs T sc tk σ m0 x st.data)
     {q : BitVec 64} (hq : InRange x.1 x.2 q) : st1.data.dmem.get? q = st.data.dmem.get? q := by
   obtain ⟨⟨hPR, -⟩, -⟩ := hA.p
@@ -342,12 +338,12 @@ theorem rs_notFrag (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **A byte of `BuildPre`'s regions kept** from the start to table `t`'s fill call: data memory then, none of the
 `Blocks`' buffer, `IN_TASK` and the pool's memory. -/
-theorem rs_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
+theorem rs_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
     {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
-    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true) {r : BitVec 64 × Nat}
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true) {r : BitVec 64 × Nat}
     (hr : r ∈ rsPre tb a m0) {q : BitVec 64} (hq : InRange r.1 r.2 q) (hmap : (m0.dmem.get? q).isSome)
     (hnt : ∀ x ∈ tkB a, ¬ InRange x.1 x.2 q) (hit : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q)
     (hpm : ¬ PoolMem pool wp T m0.dmem q) : st1.data.dmem.get? q = m0.dmem.get? q := by
@@ -452,11 +448,11 @@ theorem args_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
 
 /-- **A byte of `BuildPre`'s regions kept** from the start to a cut of S3's regions and dirty ranges with S4's facts:
 data memory then, none of the `Blocks`' buffer, `IN_TASK` and the pool's memory. -/
-theorem rs_at [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem rs_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rs3) (hAd : A.dirty = dirty3) {R₂ : RtState → MachineData → Prop}
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A
-      (P4X R₂ X σs T sc pool wp k tb m0 M t) g st) {r : BitVec 64 × Nat}
+      (P4X R₂ X σs T sc wp k tb m0 M t) g st) {r : BitVec 64 × Nat}
     (hr : r ∈ rsPre tb a m0) {q : BitVec 64} (hq : InRange r.1 r.2 q) (hmap : (m0.dmem.get? q).isSome)
     (hnt : ∀ x ∈ tkB a, ¬ InRange x.1 x.2 q) (hit : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q)
     (hpm : ¬ PoolMem pool wp T m0.dmem q) : st.data.dmem.get? q = m0.dmem.get? q := by
@@ -471,11 +467,11 @@ theorem rs_at [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
 
 /-- **The program's instructions' buffer** (the word `8` of its `Vec`, region 18 at a cut of S3's regions, the program
 R12's ghost 12) is the start's. -/
-theorem prog_word [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem prog_word (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rs3) (hAd : A.dirty = dirty3) {R₂ : RtState → MachineData → Prop}
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4} {t : Nat} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A
-      (P4X R₂ X σs T sc pool wp k tb m0 M t) g st) :
+      (P4X R₂ X σs T sc wp k tb m0 M t) g st) :
     (A.envAt k g st.data).load 18 8 8 =
       BitVec.ofNat 64 (wordOf m0.dmem (off (proveBuildLoc.program m0) 8) 8) := by
   obtain ⟨-, ⟨p, ⟨cap, -, h8, -⟩, -⟩, -⟩ := h.args
@@ -493,12 +489,12 @@ theorem prog_word [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc p
   exact rs_at h hS8 hAr hAd hA hrs hq hmap hnt hit hpm
 
 /-- **The arguments' bytes kept** from the start to table `t`'s fill call (`ArgReads`). -/
-theorem args_kept [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
+theorem args_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
     {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
-    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true)
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true)
     (h221 : g 221 = BitVec.ofNat 64 (wordOf m0.dmem (off (proveBuildLoc.program m0) 8) 8)) {q : BitVec 64}
     (hq : ArgReads a m0 (g 221) q) : st1.data.dmem.get? q = m0.dmem.get? q := by
   obtain ⟨r, hr, hq, hmap, hnt, hit, hpm⟩ := args_rs h h221 hq
@@ -547,9 +543,9 @@ theorem fa4_keccak (a : BuildArgs) (M : Model4) {t : Nat} (ht : t < 6) (m0 : Mac
 theorem cell_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {t : Nat}
     {R₂ : RtState → MachineData → Prop} {M : Model4} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
-    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true) {i : Nat} (hi : i < T) {q : BitVec 64}
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true) {i : Nat} (hi : i < T) {q : BitVec 64}
     (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : st1.data.dmem.get? q = st.data.dmem.get? q := by
   obtain ⟨⟨hPR, -⟩, -⟩ := hA.p
   obtain ⟨⟨⟨hB, -⟩, -⟩, -⟩ := id hPR
@@ -617,18 +613,18 @@ theorem winsH_fa4 {a : BuildArgs} {M : Model4} (hwh : WinsH a M) {t : Nat} (ht :
   obtain ⟨i, hi, rfl⟩ := hw
   exact hwh t ht i (nc_width ht ▸ hi)
 
-theorem fillPre4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
+theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
     (hSl : Sl + 8 ≤ S)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
     {M : Model4} {t : Nat} (ht : t < 6) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrdi : lf.S.reg .rdi = some (tableData.getD t (.lit 0)))
     (hrsi : lf.S.reg .rsi = some (.ptr 0 1352)) (hrcx : lf.S.reg .rcx = some (.var 222))
     (hrdx : lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0))) (hctx : ctx4 t lf.S = true)
-    (hit : inTask0 lf.S = true) (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true)
+    (hit : inTask0 lf.S = true) (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true)
     (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins) (hwh : WinsH a M)
     (hgbo : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ gPowBlocks m0.dmem ∨ OffScratchAt st.data.dmem T sc.tbs sc.off b)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat}
@@ -644,7 +640,7 @@ theorem fillPre4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
       ∀ b, FreshB σs T sc (tkB a) σ m0 b st1.data → ¬ InRange b.1 b.2 q) :
     TableFillPre rt Sl σ T pool wp cell tb { sc with lines } (kindOf t) (fa4 a M t m0 g st1.data.dmem) st1.data := by
   obtain ⟨⟨hPR, h165⟩, h222⟩ := hA.p
-  obtain ⟨⟨⟨hB, -⟩, -⟩, h83, h86, hT, h87⟩ := id hPR
+  obtain ⟨⟨⟨hB, -⟩, -⟩, -, h86, hT, h87⟩ := id hPR
   obtain ⟨hr, hb3, hpr, hB4⟩ := hP
   have hbufB : g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data ∧
       (g 22, 8 * (g 26).toNat) ∉ gPowBlocks st.data.dmem :=
@@ -1395,22 +1391,22 @@ theorem fillPre4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
 
 /-- **The fill cut's facts with `RunG` are those with `RunD`.** -/
 theorem PPd.runD {M : Model4} {t : Nat} {d : MachineData}
-    (hp : PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t g d) :
-    PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t g d :=
+    (hp : PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 (tkB a) M t g d) :
+    PPd (RunD rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 (tkB a) M t g d :=
   ⟨⟨PR.step hp.1.1 (fun _ _ => rfl) rfl (fun _ h => h) fun _ hr => ⟨hr.1.1, hr.2⟩, hp.1.2⟩, hp.2⟩
 
 /-- **Table `t`'s fill call's needs** (`FillCall4`), the runtime along S4 `RunG`: the context `fa4`, its height
 `2^{taus[t]}`, from what S4's cuts do not carry (`Ctx4`), the windows pairwise apart (`WinsApart`) and each empty or
 of its table's height (`WinsH`) and `M`'s columns `tableFill`'s of
 the build's arguments (`hM`); `TABLES`' buffers the start's or off the scratches from `RunG` (`GbOff`). -/
-theorem fillCall4_of [Fact (2 ≤ T)]
+theorem fillCall4_of
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
     (hSl : Sl + 8 ≤ S)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a)
       (RunD rt σs T pool wp cell sc m0 (tkB a)))
     {M : Model4} {t : Nat} (ht : t < 6) {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd (RunG rt σs T pool wp cell sc m0 (tkB a)) σs T sc wp k tb m0 (tkB a) M t) g st)
     (hc4 : Ctx4 a M t m0 g st.data) (hwap : ProverAsm.Model.Witness.Columns.WinsApart M.wins) (hwh : WinsH a M)
     (hM : ∀ i, M.fill t i = tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span) a.prog
       (keccakInputsOf a.blocks (stepsOf a)) a.layout.taus.toList t i)

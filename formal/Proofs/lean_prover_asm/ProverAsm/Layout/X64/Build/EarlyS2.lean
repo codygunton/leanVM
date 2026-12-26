@@ -72,21 +72,21 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Sw Sj : Nat} {σs : RtState} {T :
 
 /-- `QAt` (`c534_step`'s and `c339_step`'s facts at `c574`) gives `c574`'s (`X574`). -/
 theorem PA.x574 {it : BitVec 64} {g : Nat → BitVec 64} {d : MachineData}
-    (hP : PA R (QAt σs T sc m0) σs T pool wp k tb it m0 g d) : PA R (X574 σs T sc m0) σs T pool wp k tb it m0 g d := by
+    (hP : PA R (QAt σs T sc m0) σs T wp k tb it m0 g d) : PA R (X574 σs T sc m0) σs T wp k tb it m0 g d := by
   obtain ⟨⟨⟨hB, σ, ⟨hr, hx⟩, hb⟩, h23⟩, hrest⟩ := hP
   exact ⟨⟨⟨hB, σ, ⟨hr, X574.of_qAt hx⟩, hb⟩, h23⟩, hrest⟩
 
 /-- **S2's allocations**: from `split_stack`'s start (`c339`) to the allocations' end (`c829`), or a stop. -/
-theorem toC829 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem toC829 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-      (PG R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PG R σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtS (k := k) S σs T pool wp tb sc m0 R c829 (X829 σs T sc m0 a) g st2) ∨ AtStop st2) st := by
   have run574 : ∀ s, (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
-      (fun _ _ => False) c574 (PA R (QAt σs T sc m0) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g s) →
+      (fun _ _ => False) c574 (PA R (QAt σs T sc m0) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g s) →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ g, AtS (k := k) S σs T pool wp tb sc m0 R c829 (X829 σs T sc m0 a) g st2) ∨ AtStop st2) s :=
     fun s ⟨_, hA⟩ => c574_run hp h hS8 hSr hmal hRO { hA with p := PA.x574 hA.p }
@@ -98,13 +98,13 @@ theorem toC829 [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T po
 
 /-- **S2 up to the scan's end**: the allocations (`toC829`), then the placements' scan from `c829P`, to the sort or
 the join, or a stop. -/
-theorem toScanEnd [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem toScanEnd (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c339
-      (PG R σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+      (PG R σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (ScanEnd (k := k) S σs T pool wp tb sc m0 R a) st :=
   (toC829 hp h hS8 hSr hmal hRO hA).bind fun _ hs => hs.elim
     (fun ⟨_, hA1⟩ => scan_run hp h hS8 hSr hmal hres hRO scanWalks
@@ -117,13 +117,13 @@ def SegS2b (k S : Nat) (σs : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : 
   ∀ st, ScanEnd (k := k) S σs T pool wp tb sc m0 R a st →
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c1038
-        (PA R (X1038 σs T sc m0 a) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st
+        (PA R (X1038 σs T sc m0 a) σs T wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st
 
 /-- **The segments before S4** (`Early`), from S2 past the scan (`SegS2b`), D2 (`SegD2`) and D3 (`SegD3`), at the
 runtime D1's dispatch leaves; the runtime's contracts at `Sj` (`malloc`, `__tls_get_addr`, the futex wake, `drain`),
 `g_powers`' trampoline's (`GPowersJobSpec`), `do_reserve_and_handle`'s for the placements' pairs and
 `block_lanes_into`'s with `Sb + 8 ≤ S` bytes of stack. -/
-theorem early_of [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem early_of (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {off : Nat} (hoff : sc.off = off) (hC : Contracts rt Sj tb cell off) (hSj : Sj + drainFrame + 8 ≤ S)
     (hgj : GPowersJobSpec rt Sj off cell) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sj)
     (hS2b : SegS2b k S σs T pool wp tb sc a m0 (RunD rt σs T pool wp cell sc m0 []))

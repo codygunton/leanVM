@@ -43,93 +43,59 @@ theorem climF_sub : ∀ q ∈ dirty3 ++ lim3 ++ climF, ∃ q' ∈ dirty3,
   decide
 
 section
-variable [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData} {pool wp : BitVec 64} {T : Nat}
-
-/-- **The `Pool` between two dispatches** (`PoolAt`) holds `wPool`'s words, the `Pool` at region `rPool`, the
-workers (ghost 86) at `wp`, `TOPOLOGY`'s counts (84, 85) adding to `T`. -/
-theorem pool_words {A : Cut2} (hb : (A.envAt k g d).base rPool = pool) (h86 : g 86 = wp)
-    (hT : (g 84).toNat + (g 85).toNat = T) (hp : ProverAsm.Runtime.PoolAt pool wp T d.dmem) :
-    ∀ w ∈ wPool, ∀ i < w.n, d.dmem.get? ((A.envAt k g d).base w.r + BitVec.ofNat 64 (w.off + i)) =
-      some (Sym.byteOf (w.v.eval (A.envAt k g d)) i) := by
-  obtain ⟨-, -, -, -, hl1, hl2, hpay, hwk, hwl, -⟩ := hp
-  have hTl : T < 2 ^ 64 := hwl.2 ▸ wordOf_lt _ _ 8
-  intro w hw i hi
-  simp only [wPool, List.mem_cons, List.not_mem_nil, or_false] at hw
-  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at hi ⊢ <;> rw [hb]
-  · rw [← add_ofNat_add]
-    exact byte_of_word hl1 (x := 0#64) rfl (by omega)
-  · rw [show 540 + i = 536 + (4 + i) by omega, ← add_ofNat_add]
-    exact byte_of_zero hl1 (by omega)
-  · rw [← add_ofNat_add]
-    exact byte_of_word hl2 (x := 0#64) rfl (by omega)
-  · rw [show 548 + i = 544 + (4 + i) by omega, ← add_ofNat_add]
-    exact byte_of_zero hl2 (by omega)
-  · rw [← add_ofNat_add]
-    exact byte_of_word hpay (x := 0#64) rfl hi
-  · rw [← add_ofNat_add]
-    exact byte_of_word hwk (x := g 86) (by rw [h86]) hi
-  · rw [← add_ofNat_add]
-    refine byte_of_word hwl (x := BinOp.apply .add .W64 (g 84) (g 85)) ?_ hi
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
-    omega
-
-end
-
-section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {R₂ : RtState → MachineData → Prop} {M : Model4}
 
-/-- **A byte of S3's regions**: one of S1's, the `Pool`'s, a read-only table's, or one of S2's blocks. -/
+/-- **A byte of S3's regions**: one of S1's, a read-only table's, or one of S2's blocks. -/
 theorem rs3_class {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat}
     (hi : i < n) :
     InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) ∨
-      InRange pool 640 (b + BitVec.ofNat 64 i) ∨ InRegions buildRod (b + BitVec.ofNat 64 i) ∨
+      InRegions buildRod (b + BitVec.ofNat 64 i) ∨
       (b, n) ∈ [(g 98, 864), (g 99, 648), (g 173, 16 * nCols)] := by
   have hrb' := hrb
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
   rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 21 ∨ r = 22 ∨ r = 23 ∨ r = 24 ∨ 25 ≤ r by omega) with
     hr19 | rfl | rfl | rfl | rfl | rfl | rfl | hr25
-  · exact .inl (s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16), (173, 16 * nCols)])
+  · exact .inl (s1_regionOf hA (rest := [(83, 0), (87, 16), (98, 864), (99, 648), (165, 16), (173, 16 * nCols)])
       (by rw [hAr]; exact rs3_eq) hAl hg hr19 hrb hi)
   · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-    obtain ⟨rfl, rfl⟩ := hrb'
-    rw [h83]
-    exact .inr (.inl (inR _ hi))
+    obtain ⟨-, rfl⟩ := hrb'
+    exact absurd hi (Nat.not_lt_zero i)
   · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h87]
-    exact .inr (.inr (.inl ⟨_, lcpi0_rod, inR _ hi⟩))
+    exact .inr (.inl ⟨_, lcpi0_rod, inR _ hi⟩)
   · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
-    exact .inr (.inr (.inr (by simp)))
+    exact .inr (.inr (by simp))
   · rw [rs3_22, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
-    exact .inr (.inr (.inr (by simp)))
+    exact .inr (.inr (by simp))
   · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h165]
-    exact .inr (.inr (.inl ⟨_, lcpi1_rod, inR _ hi⟩))
+    exact .inr (.inl ⟨_, lcpi1_rod, inR _ hi⟩)
   · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
-    exact .inr (.inr (.inr (by simp)))
+    exact .inr (.inr (by simp))
   · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
     cases hrb'
 
-/-- **The call's outer bytes are none of `cPd t`'s regions**: what code that dispatches may write but the `Pool`,
+/-- **The call's outer bytes are none of `cPd t`'s regions**: what code that dispatches may write,
 the windows (bytes of blocks of `B` handed out along the fragment, `W`) and `TABLES`. -/
-theorem fill4_ap [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
+theorem fill4_ap (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
     {Out : BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out (fun _ _ => False) (cPd t) P g st)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d : MachineData} (hb31 : Blocks3 σs T sc m0 g σ d) {Sl : Nat} {sc' : Scratches}
     (hdm : ∀ q, DispatchMem Sl σ pool wp T sc' d q → ¬ Fragment.InFrag m0 2888 q ∧
       ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q ∧ ¬ InRegions buildRod q ∧
@@ -138,17 +104,15 @@ theorem fill4_ap [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
     (hwinB : ∀ q, W q → ∃ x, FreshB σs T sc [] σ m0 x d ∧ x ∈ M.ba.blocks B ∧ InRange x.1 x.2 q)
     (hpw : ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: M.ba.blocks B).Pairwise BlockApart) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), ((cPd t).envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬ ((DispatchMem Sl σ pool wp T sc' d (b + BitVec.ofNat 64 i) ∧
-        ¬ InRange pool 640 (b + BitVec.ofNat 64 i)) ∨ W (b + BitVec.ofNat 64 i) ∨
+      ∀ i < n, ¬ (DispatchMem Sl σ pool wp T sc' d (b + BitVec.ofNat 64 i) ∨ W (b + BitVec.ofNat 64 i) ∨
         InRange (addrOf gPowTablesLabel) 56 (b + BitVec.ofNat 64 i)) := by
   intro r b n hrb i hi hrc
   obtain ⟨hO, hI, hW, hng3⟩ := hb31
-  rcases hrc with ⟨hd, hp⟩ | hq | hq
+  rcases hrc with hd | hq | hq
   · obtain ⟨-, hbr, hrod, hfb⟩ := hdm _ hd
     have hnil : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ tkB a := fun _ h => absurd h List.not_mem_nil
-    rcases rs3_class hA rfl rfl hg h83 h87 h165 hrb hi with hc | hc | hc | hc
+    rcases rs3_class hA rfl rfl hg h87 h165 hrb hi with hc | hc | hc
     · exact hbr hc
-    · exact hp hc
     · exact hrod hc
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with e | e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
@@ -157,7 +121,7 @@ theorem fill4_ap [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
       · exact hfb _ (hW.mono hnil) (inR _ hi)
   · obtain ⟨x, hx, hxb, hin⟩ := hwinB _ hq
     by_cases hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24
-    · obtain ⟨ho, hs, -, hl⟩ := rs3_start h hS8 hA rfl rfl hg h83 h87 h165 hr hrb hi
+    · obtain ⟨ho, hs, -, hl⟩ := rs3_start h hS8 hA rfl rfl hg h87 h165 hr hrb hi
       obtain ⟨j, hj, he'⟩ := inRange_eq hin
       rw [he'] at ho hs hl
       rcases hx.1.2.2.2.2 j hj with hown | hu | ⟨y, hy, hiny⟩
@@ -183,18 +147,7 @@ theorem fill4_ap [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc pr
         obtain ⟨rfl, rfl⟩ := hrb'
         exact (List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2).1 x
           hxb _ (inR _ hi) hin
-  · exact tables_rs3 h hS8 hA rfl rfl hg h83 h87 h165 ⟨hO, hI, hW, hng3⟩ hrb hi hq
-
-/-- **`fill`'s return with the `Pool` between two dispatches** (`PoolAt`) is at `cFl t`: `cFlP t` with `wPool`'s
-words. -/
-theorem cFl_of_pool {t : Nat} {g : Nat → BitVec 64} {st : MachineState} {Out : BitVec 64 → Prop}
-    (hA : At2 k m0 8 Out (fun _ _ => False) (cFlP t)
-      (fun g d => PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t g d ∧ ProverAsm.Runtime.PoolAt pool wp T d.dmem) g st) :
-    At2 k m0 8 Out (fun _ _ => False) (cFl t) (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st := by
-  obtain ⟨⟨hPR, -⟩, hpa⟩ := hA.p
-  obtain ⟨-, h83, h86, hT, -⟩ := hPR
-  have hW := At2.withWords hA (pool_words (base3 rfl st.data rs3_19 |>.trans h83) h86 hT hpa)
-  exact { hW with p := hA.p.1 }
+  · exact tables_rs3 h hS8 hA rfl rfl hg h87 h165 ⟨hO, hI, hW, hng3⟩ hrb hi hq
 
 /-- **A block handed out along the fragment is no scratch line** of a pool ready with `lines`: it is on none
 (`FreshB`'s `OffLinesAt`, through the cells' words `TlsScratch` states) and nonempty. -/
@@ -233,16 +186,16 @@ def FillPre4 (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec 
 /-- **Table `t`'s fill** (`fill` at 2112, back at 2113), from the context `fa` (its windows table `t`'s, its height
 `2^{taus[t]}`, `M`'s columns `tableFill`'s of it) and `TableFillPre`: to `cFl t` with the buffers after table `t`'s
 fill (`PFl`), or a stop. -/
-theorem fill4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
+theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {Sl : Nat}
     (hSl : Sl + 8 ≤ S) (hfs : TableFillSpec rt Sl cell tb sc.off) (htb : sc.tbs 0 = tb)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     {lf : Leaf} (hm : Match ((cPd t).envAt k g st.data) lf.S st1.data)
     (hpc : Stop.Ok ((cPd t).envAt k g st.data) k st1 (.call (methodOf t (·.fill)) 2113))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrsi : lf.S.reg .rsi = some (.ptr 0 1352))
-    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true)
+    (hok : callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true)
     {fa : FillArgs} {taus : List Nat}
     (hws : fa.windows = winsOf st1.data.dmem (g 173) M.wins t) (hh : fa.height = 2 ^ taus.getD t 0)
     (hM : ∀ i, M.fill t i = tableFill fa.trace fa.mem fa.gpow fa.prog fa.inputs taus t i)
@@ -251,10 +204,10 @@ theorem fill4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
     (hpre : FillPre4 rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 fa) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 8
       (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cFl t)
-      (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st1 := by
+      (PFl R₂ σs T sc wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨ AtStop st2) st1 := by
   obtain ⟨v, hv, hmeth⟩ := tableKinds_at ht
   obtain ⟨⟨hPR, h165⟩, h222⟩ := hA.p
-  obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, hpr, hB4⟩, hbuf⟩, -⟩, h83, h86, hT, h87⟩ := id hPR
+  obtain ⟨⟨⟨hB, σ, ⟨hr, hb3, hpr, hB4⟩, hbuf⟩, -⟩, -, h86, hT, h87⟩ := id hPR
   have hbufB : g 26 = 0 ∨ FreshB σs T sc (tkB a) σ m0 (g 22, 8 * (g 26).toNat) st.data :=
     Or.imp_right (fun hx => hx.1.mono fun _ h => absurd h List.not_mem_nil) hB4.2.2.2.2.2.2.2
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
@@ -281,14 +234,13 @@ theorem fill4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
     rfl
   set sc' : Scratches := { sc with lines } with hsc'
   let Rc : BitVec 64 → Prop := fun q =>
-    (DispatchMem Sl σ pool wp T sc' st1.data q ∧ ¬ InRange pool 640 q) ∨ InRegions fa.regions q ∨
+    DispatchMem Sl σ pool wp T sc' st1.data q ∨ InRegions fa.regions q ∨
       InRange (addrOf gPowTablesLabel) 56 q
-  refine (At2.callS (Stp := AtStop) (B := cFlP t) (σ := []) (res := []) (resM := [(0, 1448, 226)])
+  refine (At2.callS (Stp := AtStop) (B := cFl t) (σ := []) (res := []) (resM := [(0, 1448, 226)])
     (p := rs3.length) (lim := lim3) (clim := climF) (cp := []) (Rc := Rc) (H' := fun _ _ => False)
-    (P' := fun g' d => (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t g' d ∧ ProverAsm.Runtime.PoolAt pool wp T d.dmem) ∧
-      Keep4L g st.data g' d)
+    (P' := fun g' d => PFl R₂ σs T sc wp k tb m0 (tkB a) M t g' d ∧ Keep4L g st.data g' d)
     hA hm hpc (hfs v (kindOf t) hv σ T pool wp sc' fa htb rfl) hfpre rfl (callS4_lim3 hok)
-    fun st2 hq => ?_).mono fun _ h => h.imp (fun hF => ⟨_, cFl_of_pool { hF with p := hF.p.1 }, hF.p.2⟩) id
+    fun st2 hq => ?_).mono fun _ h => h.imp (fun hF => ⟨_, { hF with p := hF.p.1 }, hF.p.2⟩) id
   obtain ⟨σ', hdp, -, hgt2, hgf, hoff, -, hw0, hcols⟩ := hq
   obtain ⟨lines', hrt, hsv, hdf2, hso⟩ := id hdp
   set g'' := gC [] [] [(0, 1448, 226)] ((cPd t).envAt k g st.data) st2.data with hg''
@@ -366,34 +318,22 @@ theorem fill4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
   obtain ⟨hR', hfr, -, hng⟩ := hRO₂.dispatch hSl hr1 hk0 hrsp1 hready hdp hWc hgt2 hgf hoff
   have hfbN := Fragment.fragBase_toNat (m := m0) h.frame.1
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
-  -- the call's ranges: the `Pool` and `filled`
-  have hpoolLim : ∀ q, InRange pool 640 q → InLim ((cPd t).envAt k g st.data) climF q := fun q hq => by
-    have hb : ((cPd t).envAt k g st.data).regions[19]? = some (pool, 640) := by
-      rw [show ((cPd t).envAt k g st.data).regions = (cPd t).regions g from rfl, Cut.regions_get,
-        show (cPd t).rs = rs3 from rfl, rs3_19, Option.map_some, h83]
-    obtain ⟨q', hq', rest⟩ := inLim_of_inRange hb (hA.wf.noWrap _ _ _ hb) hq
-    rw [List.mem_singleton] at hq'
-    subst hq'
-    exact ⟨_, by decide, rest⟩
+  -- the call's range: `filled`
   have hfLim : ∀ q, InRange (off (reg st1.data .rsi) 96) 8 q → InLim ((cPd t).envAt k g st.data) climF q :=
     fun q hq => by
       obtain ⟨j, hj1, hj2, rfl⟩ := hfl q hq
       refine ⟨(0, 1448, 1456), by decide, _, _, hreg0, ?_, ?_⟩ <;>
         rw [toNat_add_ofNat _ _ (by omega)] <;> dsimp only <;> omega
   have hframe : SameOutside st1.data.dmem st2.data.dmem (fun q => InLim ((cPd t).envAt k g st.data) climF q ∨
-      Rc q ∨ NewIn (cFlP t) g'' rs3.length q) := fun q hq => hso q fun hx => hq (by
+      Rc q ∨ NewIn (cFl t) g'' rs3.length q) := fun q hq => hso q fun hx => hq (by
     rcases hx with ⟨hd, -⟩ | hw | hw | ⟨hnb, hw | hw⟩
-    · by_cases hp : InRange pool 640 q
-      · exact .inl (hpoolLim q hp)
-      · exact .inr (.inl (.inl ⟨hd, hp⟩))
+    · exact .inr (.inl (.inl hd))
     · exact .inr (.inl (.inr (.inl hw)))
     · exact .inl (hfLim q hw)
     · exact .inr (.inl (.inr (.inr hw)))
-    · by_cases hp : InRange pool 640 q
-      · exact .inl (hpoolLim q hp)
-      · exact .inr (.inl (.inl ⟨hgnew hnb q hw, hp⟩)))
+    · exact .inr (.inl (.inl (hgnew hnb q hw))))
   have hrc : ∀ q, Rc q → OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a q ∨ Unm m0 q := by
-    rintro q (⟨hd, -⟩ | hq | hq)
+    rintro q (hd | hq | hq)
     · rcases hRO₂.out hr1 hk0 hrsp1 hSl hready hd with ho | hu | htk
       · exact .inl (.inl ho)
       · exact .inr hu
@@ -405,7 +345,7 @@ theorem fill4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
       · exact .inr hu
       · exact .inl (.inl (line_outB h hl))
     · exact .inl (.inr (.inr hq))
-  have hap := fill4_ap (M := M) h hS8 hA hg h83 h87 h165 hb31 hdm hwinB hB41.2.2.1
+  have hap := fill4_ap (M := M) h hS8 hA hg h87 h165 hb31 hdm hwinB hB41.2.2.1
   have hnil : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ tkB a := fun _ h => absurd h List.not_mem_nil
   -- a byte of a block handed out, in no nonempty window of table `t`, kept by the call
   have hsame : ∀ {tk : List (BitVec 64 × Nat)}, (∀ y ∈ tk, y ∈ tkB a) → ∀ x, FreshB σs T sc tk σ m0 x st1.data →
@@ -455,9 +395,9 @@ theorem fill4 [Fact (2 ≤ T)] (h : BuildPre rt S σs T pool wp cell tb sc prove
       exact (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).1 y (by simp only [List.mem_cons]; exact .inr hyb)
         _ (inR _ hj) hyq
   refine ⟨⟨hframe, hrc, hap, hk12, hsv.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
-    alias3 hA rfl rfl (B := cFlP t) rfl (fun j hj => he j (by omega)) h87'' h165'' st2.data,
-    bounds3 h hA (B := cFlP t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_,
-    ⟨⟨?_, (hrt.2.2.1.1.2.1 (twoLe T)).pool⟩, hk4, fun j hj => he j (by omega)⟩⟩
+    alias3 hA rfl rfl (B := cFl t) rfl (fun j hj => he j (by omega)) h87'' h165'' st2.data,
+    bounds3 h hA (B := cFl t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_,
+    ⟨?_, hk4, fun j hj => he j (by omega)⟩⟩
   · rcases hq with hq | hq
     · exact .inl (inLim_sub (regions3 rfl rfl fun j hj => he j (by omega)) (fun q hq => climF_sub q hq) hq)
     · exact hq.elim
@@ -509,27 +449,27 @@ def FillCall4 (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell tb : BitVec
   Match ((cPd t).envAt k g st.data) lf.S st1.data → lf.S.reg .rdi = some (tableData.getD t (.lit 0)) →
     lf.S.reg .rsi = some (.ptr 0 1352) → lf.S.reg .rcx = some (.var 222) →
     lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) → ctx4 t lf.S = true → inTask0 lf.S = true →
-    lf.S.reg .rsp = some (.ptr 0 0) → callS4 [] [(0, 1448, 226)] (cPd t) (cFlP t) lf.S climF = true →
+    lf.S.reg .rsp = some (.ptr 0 0) → callS4 [] [(0, 1448, 226)] (cPd t) (cFl t) lf.S climF = true →
     ∃ (fa : FillArgs) (taus : List Nat), fa.windows = winsOf st1.data.dmem (g 173) M.wins t ∧
       fa.height = 2 ^ taus.getD t 0 ∧
       (∀ i, M.fill t i = tableFill fa.trace fa.mem fa.gpow fa.prog fa.inputs taus t i) ∧
       FillPre4 rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 fa
 
 /-- **From after `padding`** (`cPd t`): table `t`'s `fill`, to `cFl t`, or a stop. -/
-theorem cPd_step [Fact (2 ≤ T)]
+theorem cPd_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Sl : Nat} (hSl : Sl + 8 ≤ S) (hfs : TableFillSpec rt Sl cell tb sc.off) (htb : sc.tbs 0 = tb)
     (hRO₂ : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 (tkB a) R₂) {t : Nat} (ht : t < 6)
     (hwk : leavesOk (run code jt cuts4 (cPd t).i (cPd t).S) (leafS4Ok t (cPd t)) = true)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) (cPd t)
-      (PPd R₂ σs T sc pool wp k tb m0 (tkB a) M t) g st)
+      (PPd R₂ σs T sc wp k tb m0 (tkB a) M t) g st)
     (hkin : kindOf t = .keccak → ∀ i, keccakIn ≤ i → i < keccakOut → (tableWin M.wins t i).len = 0)
     (hgnb : (g 22, 8 * (g 26).toNat) ∉ M.ba.blocks M.b)
     (hcall : ∀ st1 lf, FillCall4 (k := k) rt σs T pool wp cell tb sc a m0 R₂ M Sl t g st st1 lf) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g',
       At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a)
-      (fun _ _ => False) (cFl t) (PFl R₂ σs T sc pool wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨
+      (fun _ _ => False) (cFl t) (PFl R₂ σs T sc wp k tb m0 (tkB a) M t) g' st2 ∧ Keep4L g st.data g' st2.data) ∨
       AtStop st2) st := by
   have hrs : (cPd t).rs[0]? = some (17, 2896) := rfl
   have hi : (cPd t).i = 2076 := rfl

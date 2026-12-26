@@ -253,8 +253,7 @@ theorem lcpi1_base {env : Env} {S' : SState} {d : MachineData} (hm : Match env S
   simp
 
 /-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block. -/
-theorem c907_step [Fact (2 ≤ T)] (hp : Placed code k)
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -351,7 +350,7 @@ theorem c907_step [Fact (2 ≤ T)] (hp : Placed code k)
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
 
 /-- **The windows null, a stop; else a new block** (`c916`): to `c919`, the windows region `rD + 3`. -/
-theorem c916_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c916_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB (k := k) S σs T pool wp tb sc m0 R c916 (X916 σs T sc m0 a) g st) :
@@ -424,15 +423,15 @@ theorem c916_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T
         · refine .inl ⟨?_, fun j hj => ?_⟩
           · rw [rsB_lt _ (by omega), rsS2_lt _ _ hr2] at hb2'
             obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hb2'
-            rw [← (Prod.mk.inj he).2]
-            exact (rsD_ok q (List.mem_of_getElem? hq)).2
+            rw [← (Prod.mk.inj he).1, ← (Prod.mk.inj he).2]
+            exact rsD_solid hq h83
           · have hrb : env.regions[r2]? = some (b2, n2) := by
               show (c916.regions g)[r2]? = _
               rw [Cut.regions_get, c916_rs, rsB_lt _ (by omega)]
               rw [rsB_lt _ (by omega)] at hb2'
               exact hb2'
             obtain ⟨h1, h2, -, h4⟩ := rsD_start h hS8 hA (rest := (rsS2 true true).drop rD ++ rsC)
-              (by rw [c916_rs]; exact rsB_eq rsC) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h83 h87 hr2 hrb hj
+              (by rw [c916_rs]; exact rsB_eq rsC) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 hr2 hrb hj
             exact ⟨h1, h2, h4⟩
         · rw [show (rsB rsWin)[rD]? = some (98, 864) from rfl, Option.map_some,
             Option.some.injEq, Prod.mk.injEq] at hb2'
@@ -447,7 +446,7 @@ theorem c916_step [Fact (2 ≤ T)] (hp : Placed code k) (h : BuildPre rt S σs T
         · rw [show (rsB rsWin)[rD + 2]? = some (165, 16) from rfl, Option.map_some,
             Option.some.injEq, Prod.mk.injEq, h165] at hb2'
           obtain ⟨rfl, rfl⟩ := hb2'
-          refine .inl ⟨by decide, fun j hj => ?_⟩
+          refine .inl ⟨.inl (by decide), fun j hj => ?_⟩
           obtain ⟨hs0, ho, hl, -⟩ := fixed_rod h ⟨_, List.mem_append_right _ lcpi1_rod, inR _ hj⟩
           exact ⟨ho, hs0, fun y hy hin => hl ⟨y, hy, hin⟩⟩
         · rw [List.getElem?_eq_none (by show (rsB rsWin).length ≤ r2; exact hr2)] at hb2'

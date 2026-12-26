@@ -22,9 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- S6's words before the `memcpy`: S5's, `IN_TASK` clear. -/
-def wS6 : List Write := wS5 ++ wPool
-
 /-- The `Witness` at `1824(%rsp)` (each `+ 8`): the stack `q` (`Vec`: capacity and length its words 68, buffer
 67), the output words' `Vec` (`36`, R12's buffer), the input words' (`27`), the `Layout`'s 26 words (ghosts 30 to
 55, moved from `480(%rsp)`), `log_mem` (69), the reduction's `n_log` (214), depth `12` and steps (the `Blocks`'
@@ -39,17 +36,17 @@ def wWit : List Write :=
 def regs6 : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbp, .var Reg64.r12.idx), (.r12, .ptr rOut 0)]
 
 /-- **After the windows' `free`** (2586). -/
-def cF7 : Cut2 := { cutD3 2586 regs6 wS6 with ret := 2624 }
+def cF7 : Cut2 := { cutD3 2586 regs6 wS5 with ret := 2624 }
 
 /-- **After `g_powers`' buffer's `free`** (2624). -/
-def cG7 : Cut2 := { cutD3 2624 regs6 (wS6 ++ wWit) with ret := 2632 }
+def cG7 : Cut2 := { cutD3 2624 regs6 (wS5 ++ wWit) with ret := 2632 }
 
 /-- The frame words the `memcpy` overwrites, `448(%rsp)` and `480(%rsp)` to `776(%rsp)` (each `+ 8`). -/
 def clobS6 (o : Nat) : Bool := o == 456 || (488 ≤ o && o < 784)
 
 /-- S6's words after the `memcpy`: the moved execution's (ghosts 264 to 268), `448(%rsp)` its `mem_used` (271). -/
 def wS6m : List Write :=
-  (wS6 ++ wWit).filter (fun w => !(w.r == 0 && clobS6 w.off)) ++
+  (wS5 ++ wWit).filter (fun w => !(w.r == 0 && clobS6 w.off)) ++
     [⟨0, 456, 8, .var 271⟩, ⟨0, 488, 8, .var 264⟩, ⟨0, 496, 8, .var 265⟩, ⟨0, 504, 8, .var 266⟩,
       ⟨0, 520, 8, .var 267⟩, ⟨0, 528, 8, .var 268⟩]
 

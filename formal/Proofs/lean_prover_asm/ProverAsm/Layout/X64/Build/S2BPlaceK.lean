@@ -115,7 +115,7 @@ theorem fresh2_inAt (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hin : ∀ j < xn, InRange y.1 y.2 (xb + BitVec.ofNat 64 j)) {σ : RtState} {d : MachineData}
     (hf : FreshB σs T sc [] σ m0 y d)
     (hreg : ∀ r2 b2 n2, r2 < p → (B.regions g')[r2]? = some (b2, n2) →
-      (0 < n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome ∧
+      (Solid b2 n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome ∧
         ∀ z ∈ sc.blocks T, ¬ InRange z.1 z.2 (b2 + BitVec.ofNat 64 j)) ∨
       (0 < n2 ∧ ∀ q, InRange y.1 y.2 q → ¬ InRange b2 n2 q))
     (hrest : Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' (p + 1)) :
@@ -132,9 +132,10 @@ theorem fresh2_inAt (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     rw [he]
     exact hmap j hj
   · rcases Nat.lt_or_gt_of_ne hne with hlt2 | hgt
-    · have hn2 : 0 < n2 := by rcases hreg r2 b2 n2 hlt2 hb2 with ⟨h1, -⟩ | ⟨h1, -⟩ <;> exact h1
+    · have hn2 : Solid b2 n2 := by
+        rcases hreg r2 b2 n2 hlt2 hb2 with ⟨h1, -⟩ | ⟨h1, -⟩ <;> first | exact h1 | exact .inl h1
       refine Classical.byContradiction fun hap => ?_
-      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_solid hpos hn2 hap
       obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
       obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
       have hy := hin i hi

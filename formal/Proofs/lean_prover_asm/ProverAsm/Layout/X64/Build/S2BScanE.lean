@@ -58,7 +58,7 @@ theorem cSort_aliases : cSort.aliases = aliasD ++ [] := rfl
 
 /-- **The scan's head after the first stacked placement** (`cB n`): placement `n` `None`, to `cB (n + 1)`; past the
 last, to the sort or the join. -/
-theorem cB_step [Fact (2 ≤ T)]
+theorem cB_step
     (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {n : Nat}
