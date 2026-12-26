@@ -3,6 +3,7 @@ module
 public import ProverAsm.CommitImage
 public import ProverAsm.Contract.Bus.Callees
 public import ProverAsm.Contract.Commit.TransformJobs
+public import ProverAsm.Contract.Prove.Dispatch
 public import ProverAsm.Contract.Prove.RoImage
 public import ProverAsm.EntryChain
 public import ProverX64V3Clmul.Execute.ExecOnce.EntryJumpTables
@@ -156,9 +157,9 @@ theorem proveStatics_of_entry {tb cell buf : BitVec 64} {off stackSize unit cap 
     rw [BitVec.sub_self]
     exact Nat.one_pos
   refine ⟨hD, fun r hr ↦ ?_, hS.2, fun r hr p hp hs ↦ ?_, ?_, ?_, scratchDtpoff_of_host (hso.trans hoff), hO⟩
-  · obtain ⟨h1, h2, h3, -⟩ := hS.1 r (proveRo_image r hr).2
+  · obtain ⟨h1, h2, h3, -⟩ := hS.1 r (roHost_mem (proveRo_host r hr).2)
     exact ⟨h1, h2, h3⟩
-  · exact hobj p ⟨r, (proveRo_image r hr).2, hp⟩ (.inr (.inr (.inr hs)))
+  · exact hobj p ⟨r, roHost_mem (proveRo_host r hr).2, hp⟩ (.inr (.inr (.inr hs)))
   · rw [htb]
     exact fun r hr hp ↦ hin ⟨r, hr, hp⟩
   · rw [htb]
@@ -274,11 +275,11 @@ theorem ProveStatics.ro (h : ProveStatics E S m) {σ : RtState} {rw ro : List (B
     hwr p ⟨t, hro t ht, hin⟩ (.inr (.inr (.inr (.inl hp)))), fun t ht ↦ hsafe t (hro t ht)⟩
   · obtain ⟨-, hnw, hgot⟩ := h.place t (hro t ht)
     exact ⟨⟨hnw, ProverX64V3Clmul.Trace.apart_symm (ProverX64V3Clmul.Trace.apart_of_not_inRange
-      (Nat.succ_pos _) (proveRo_image t (hro t ht)).1 fun i hi ↦
+      (Nat.succ_pos _) (proveRo_host t (hro t ht)).1 fun i hi ↦
         h.offStack t (hro t ht) _ (ProverAsm.Runtime.inRange_add hi))⟩,
       fun i hi ↦ ((hsafe t (hro t ht)).2 i hi).1, hgot⟩
   · exact ProverX64V3Clmul.Trace.apart_symm (ProverX64V3Clmul.Trace.apart_of_not_inRange (hpos r hr)
-      (proveRo_image t (hro t ht)).1 fun i hi hin ↦
+      (proveRo_host t (hro t ht)).1 fun i hi hin ↦
         hrw _ ⟨t, hro t ht, ProverAsm.Runtime.inRange_add hi⟩ ⟨r, hr, hin⟩)
 
 /-- `table_sumcheck::prove`'s read-only regions (`TablePre`): the `tls_index`, the round constants, the

@@ -119,7 +119,8 @@ variable [Host] {c : Ctx} {r : Fx} {yp : WalkState GPow}
 theorem fxOk_ready {s t : WalkState GPow} {p : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hR : Ready c s t yp p n es' bl own σ tb st)
-    (it bp : BitVec 64) {hm : MemHdrs} (hO : ObjsIn c st.data.dmem hm yp (c.es0 ++ es') bl) :
+    {it : BitVec 64} (hit : it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel) (bp : BitVec 64)
+    {hm : MemHdrs} (hO : ObjsIn c st.data.dmem hm yp (c.es0 ++ es') bl) :
     FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl := by
   have hF : MemFullAt st.data.dmem c.ma hm yp.1 := by
     obtain ⟨_, _, _, _, _, _, h, -⟩ := hO
@@ -157,7 +158,8 @@ theorem fxOk_ready {s t : WalkState GPow} {p : Prediction Arg} {n : Nat}
     table := hF.gpow
     tableLv := fun b hb ↦ List.mem_append_left _ (hbl b (List.mem_append_right _ hb))
     objs := ⟨hm, rfl, rfl, rfl, rfl, hO⟩
-    blLv := List.sublist_append_left _ _ }
+    blLv := List.sublist_append_left _ _
+    itEq := hit }
 
 /-- **From `Ready` to `cOwn`** (`own_step`), with the invariant and `Prediction::own`'s four `u32`,
 or the run stops. -/

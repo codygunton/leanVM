@@ -44,7 +44,7 @@ theorem AtDoneU.dispatchRt (hU : HeadInvU K c σ line d0) (hl : lines 0 = line) 
     (h : AtDoneU K k c σ line Bf Val d0 σ' lines' st) {pool wp : BitVec 64} :
     DispatchRtAfter c.rt σ σ' c.X.T 1 1 n pool wp pool wp c.X.cell ⟨c.X.tbs, c.X.off, lines⟩
       ⟨c.X.tbs, c.X.off, lines'⟩ [] d0 st.data := by
-  obtain ⟨m, m', -, hk0, -, ⟨hrt', htls', hln, hlive, hown, hnew⟩, -, hsm⟩ := h.eff
+  obtain ⟨m, m', -, hk0, -, ⟨hrt', htls', hln, hlive, hown, hnew, hthr⟩, -, hsm⟩ := h.eff
   subst hl
   -- what the runtime could change at the call is what it could at the head
   have rtm : ∀ q, RtMem σ 1 (lineU (lines 0)) m.dmem q → RtMem σ 1 lines d0.dmem q := by
@@ -97,14 +97,15 @@ theorem AtDoneU.dispatchRt (hU : HeadInvU K c σ line d0) (hl : lines 0 = line) 
       exact keep _ (.inr (.inr hq)) fun e ↦ hU.pub.itCell (e ▸ hq)
     · obtain rfl : i = 0 := by omega
       obtain ⟨t1, t2, -, t4⟩ := htls' 0 Nat.one_pos
-      refine ⟨t1.of_sameOutside hk' hsm fun j hj _ hw ↦ ?_, t2, fun j hj hij ↦ absurd (show 0 = j by omega) hij, t4⟩
+      refine ⟨t1.of_sameOutside hk' hsm fun j hj _ hw ↦ ?_, t2, fun j hj hij ↦ absurd (show 0 = j by omega) hij,
+        t4.1, t4.2.1, fun q hq ↦ ⟨hk' q (t4.2.2.1 q hq).1, (t4.2.2.1 q hq).2⟩, t4.2.2.2⟩
       have hs := hU.scr _ (inRange_of_lt _ hj)
       exact (headW_stk hU.fr hsl hw).elim hs.2 hs.1
   refine ⟨⟨hstate, rfl, rfl, fun e ↦ by omega, fun _ hn' ↦ by omega, fun _ _ ↦ rfl⟩,
     RtAt.of_same hrt' hk' hsm hWown fun l hl i hi hq ↦ (hW _ hq).2.1 l hl i hi (inRange_self _),
     fun b hb hnb _ ↦ hlive b hb fun i hi e ↦ hnb ?_, fun q hq ↦ absurd hq.1 (by decide),
     fun i hi hi' ↦ absurd hi (by omega), fun i hi p hp ↦ .inl (rtm p (hln i hi p hp)),
-    fun b hb hn' p hp ↦ .inl (rtm p (hnew b hb hn' p hp)), fun p hp ↦ ?_⟩
+    fun b hb hn' p hp ↦ .inl (rtm p (hnew b hb hn' p hp)), fun p hp ↦ ?_, fun _ ↦ hthr⟩
   · exact List.mem_map.mpr ⟨0, List.mem_range.mpr Nat.one_pos, e.symm⟩
   · rcases hown p hp with h | h | ⟨_, _, h⟩
     · exact .inl h

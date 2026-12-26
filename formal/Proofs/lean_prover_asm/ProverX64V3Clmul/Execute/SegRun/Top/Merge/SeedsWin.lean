@@ -131,7 +131,7 @@ theorem kitRoOff_of_pre
     (henv : RunEnv c c.σ0 c.tb0 c.m0.dmem) : KitRoOff c := fun q hq ↦ by
   obtain ⟨h1, h2, -⟩ := henv.kitSafe q (.inl hq)
   obtain ⟨r, hr, hin⟩ := hq
-  exact ⟨h2, h1, fun hW ↦ walkConsts_off h hW r hr hin, (h.poolOff.1 q ⟨r, walkConsts_image r hr, hin⟩).1⟩
+  exact ⟨h2, h1, fun hW ↦ walkConsts_off h hW r hr hin, h.poolOff.1 q ⟨r, walkConsts_image r hr, hin⟩⟩
 
 /-- **A static empty group's window**: 16 bytes of the kit's read-only data. -/
 theorem HeadB.winRo (hKR : KitRoOff c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)

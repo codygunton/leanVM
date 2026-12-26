@@ -106,7 +106,8 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
   /-- **Part (c)**, the dispatch, on two threads or more (`Launch.threads_two_of_launch`).
   `Launch.launch_pool` proves it from the worker's contract, the pool's and the kit's facts. Owner:
   PartB3 (`WorkerPre` at the pool's jobs), with lane A's pool contract version 3 for the pool. The outputs'
-  counts' lengths (`RanCounts`, `R + 536` the outputs' base) are HdpFused's, from the worker's `SegRan`. -/
+  counts' lengths (`RanCounts`, `R + 536` the outputs' base) are HdpFused's, from the worker's `SegRan`. The pool is
+  set up after it: its setup, or the dispatch itself, leaves it so (`DispatchEnv.Next.stays`, `runEnv_setup`). -/
   launch : ∀ s t yp p n es' bl own σ tb st0 it bp ob hm pg bl' own' σ' st, CountsBy s →
     Ready c s t yp p n es' bl own σ tb st0 →
     FxOk c (fxOf σ st0.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl →
@@ -116,7 +117,7 @@ structure SegRunParts [Host] (c : Ctx) : Prop where
     LaunchKeep c yp p n ob pg (c.es0 ++ es') bl' own' σ' tb st.data.dmem →
     reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) →
     Upto (fun st' ↦ ∃ own'' σ'' tb'', RanKept c s t yp p n es' bl' own'' σ'' tb'' st' ∧
-      ∀ ob', WordAt st'.data.dmem (c.R + 536#64) 8 ob'.toNat →
+      ¬ ProverAsm.Runtime.PoolUninit st'.data.dmem ∧ ∀ ob', WordAt st'.data.dmem (c.R + 536#64) 8 ob'.toNat →
         RanCounts c ob' (segmentCount n c.threads) st'.data.dmem) st
   /-- **Part (e)**, the merge of output `j` (2241 to 3620), or a failed check. Owner: MergeDE3
   (`FailA.next_of_contracts` and `FailB.next_of_contracts` end the failed checks). -/
@@ -194,7 +195,6 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
         c.x0 c.es0 c.bl0 c.m0 st'.data) ∨ AtStop st') ⟨c.m0, Host.addrOf c.k⟩ := by
   have hL := hP.layout hpre
   have hE : EntryPre c := { hpre with
-    tabReads := fun q hq ↦ (hpre.poolOff.2 q (.inr hq)).2.2
     planOff := fun q hq ↦ ⟨hoff q hq, planHead_static hL hpre hq⟩ }
   have hw : WalkMem.walkFrame = 2688 := rfl
   have hown : OwnSpec (A := Arg) c.rt (c.S + WalkMem.walkFrame - ownFrame) := by
@@ -211,9 +211,9 @@ theorem segRun_of_parts (hp : Placed code c.k) (hP : SegRunParts c) {S0 off kd k
     obtain ⟨hK, hbx⟩ := Prep.launch_keep hL hR hr hLa hF hsub
       (Prep.launch_ownHeld hL hR hr hLa hF hpp ho)
     refine (hP.launch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hR hr hLa hF hK hbx).bind
-      fun st2 ⟨own'', σ'', tb'', ⟨hRan, ob', pg', obl, hbx', hRS, hRK⟩, hC⟩ ↦ ?_
+      fun st2 ⟨own'', σ'', tb'', ⟨hRan, ob', pg', obl, hbx', hRS, hRK⟩, hU, hC⟩ ↦ ?_
     refine Upto.bind (.ofAlloc (ran_merge_of_contracts hp hL hpd hps hpr hdk hc hS hs hRan hbx' hRS hRK
-      (hC _ hRK.keep.outVec.2)))
+      (hC _ hRK.keep.outVec.2) hU))
       fun st3 h3 ↦ ?_
     rcases h3 with ⟨-, hM⟩ | ⟨own3, σ3, -, hF3⟩
     · exact merges_tail hp hL hP (outDrop_run hpd hps hpr hdk hc hS) hs _ 0 (Nat.le_refl _) hM

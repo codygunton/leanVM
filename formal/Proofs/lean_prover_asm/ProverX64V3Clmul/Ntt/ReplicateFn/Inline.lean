@@ -152,13 +152,14 @@ theorem RX.Pre.msg_geo (h : X.Pre rt) (hR : 0 < X.R) :
     have hapw := h.msg_apart hz
     have hnw1 := (h.entry hr).1.1
     have hnw2 := (h.entry RX.Pre.win_mem).1.1
-    rintro ((hs | he | hw | ⟨-, hpm⟩) | ho' | hu | hl)
+    rintro ((hs | he | hw | ⟨hT, hpm | hpm⟩) | ho' | hu | hl)
     · exact hsr (Trace.scratchRet_of_scratch hs)
     · exact h.region_apart (RX.Pre.msg_rw (X := X) hz) RX.Pre.it_rw
         (fun e ↦ by have := congrArg Prod.snd e; simp only at this; omega)
         hq (by rw [he]; simp [InRange])
     · exact not_both_of_apart hapw hnw2 hnw1 hw hq
     · exact (h.reads (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ hr, hq⟩
+    · exact (h.late hT hpm).2.2.2 ⟨_, List.mem_append_right _ hr, hq⟩
     · exact ho ho'
     · have := hmap j hj
       rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
@@ -697,15 +698,11 @@ theorem atDone_of (h : X.Pre rt) {σ1 : RtState} {st : MachineState}
     (hwin : ∀ q, InRange X.w X.winB q →
       st.data.dmem.get? q = (tasksRun (task X.cap X.B) (ntask X.cap) X.m0.dmem).get? q) :
     AtDone k rt X σ1 X.sc.lines st := by
-  refine ⟨hpc, hrsp, hdf, hi, hf, hit, fun hT ↦ ProverAsm.Runtime.PoolAt.of_agree hT (h.poolAt hT) fun q hq hm ↦ ?_,
-    fun hT q hq ↦ hpool q ⟨hT, .inr (.inl hq)⟩, hwin⟩
-  by_cases hpm : PoolMem X.pool X.wp X.T X.m0.dmem q
-  · exact hpool q hpm
-  · refine hi.same q (h.reads_not_chg ?_ hpm hm)
-    rcases hq with hq | hq | hq
-    · exact absurd hq hpm
-    · exact .inr (.inr (.inl (by unfold poolStaticBytes; exact hq)))
-    · exact .inr (.inr (.inr (.inr hq)))
+  refine ⟨hpc, hrsp, hdf, hi, hf, hit, fun hT ↦ (PoolIdle.of_pre (h.poolPre hT)).of_agree fun i hi' ↦
+      hpool _ ⟨hT, .inl (inRange_add_lt hi')⟩, fun hT ↦ hi.callSince (ProverX64V3Clmul.Runtime.PoolAt.array (h.poolAt hT)).2 fun q hq ↦ ?_, hwin⟩
+  rcases hq with hq | hq
+  · exact hpool q ⟨hT, .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (show poolBytes ≤ 2 ^ 32 by decide))⟩
+  · exact hpool q ⟨hT, .inr (.inl hq)⟩
 
 /-- **The next task** (208): RBX incremented, to the head (212) or the end (351). -/
 theorem next_step (hp : Placed code k) (h : X.Pre rt) {σ1 : RtState} {t : Nat} (ht : t < ntask X.cap)

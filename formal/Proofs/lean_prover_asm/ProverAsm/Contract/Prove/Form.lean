@@ -85,7 +85,9 @@ def Freed (V : EnvVocab) (E : V.Env) (Gv : List HeapBlock) (b : HeapBlock) : Pro
 `m'` (at `σ'`, `E'`, `dt'`), with `S` bytes of stack: it writes the bytes `W` of its caller, is given the blocks `Gv`
 and hands out `bl`.
 - `post`: the runtime's frame; besides its stack and the runtime's memory the call writes `W`, the dispatches' bytes,
-  `TABLE` with its blocks, and the given blocks;
+  `TABLE` with its blocks, and the given blocks; every mapped byte but the runtime's and those of the blocks it may free
+  (`Freed`) stays mapped;
+- `workers`: the runtime's threads are the same, unless the call set the pool up (`ThreadsStep`);
 - `own`, `live`, `out`: the runtime's memory, the live blocks and the blocks handed out come from what the runtime
 owned, unmapped memory, the given blocks and the scratches' lines; a block handed out may be a given one;
 - `keeps`: every other live block stays live;
@@ -96,7 +98,9 @@ it did, the runtime's, unmapped or given memory, and no byte of `bl`; a line of 
 from the same memory as `bl` (`lineSrc`). -/
 structure Leaves [Kraken.Labels] (V : EnvVocab) (rt : Runtime) (S : Nat) (σ σ' : RtState) (E E' : V.Env)
     (dt dt' : Option GPowHdr) (W : BitVec 64 → Prop) (Gv bl : List HeapBlock) (m m' : MachineData) : Prop where
-  post : RtPost rt S σ σ' (fun p ↦ W p ∨ V.Writes E m.dmem p ∨ TableMem dt' p ∨ InRegions Gv p) m m'
+  post : CallPost rt S σ σ' (fun p ↦ W p ∨ V.Writes E m.dmem p ∨ TableMem dt' p ∨ InRegions Gv p)
+    (fun p ↦ ∃ b, Freed V E Gv b ∧ InRange b.1 b.2 p) m m'
+  workers : ThreadsStep σ σ' m m'
   own : ∀ p, σ'.own p → Source σ m (Freed V E Gv) p
   live : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, Source σ m (Freed V E Gv) (b.1 + BitVec.ofNat 64 i)
   keeps : ∀ b ∈ σ.live, ¬ Freed V E Gv b → b ∈ σ'.live
@@ -219,9 +223,9 @@ def ExecuteWithSpec [Host] (V : EnvVocab) (PR : ProgramRepr) (XR : ExecRepr Trac
 /-- `prove_execution(res, &program, exec, blocks, &public, rate)`'s precondition (RDI, RSI, RDX, RCX, R8, R9): the
 runtime's; the program at RSI, its blocks `bl`; the run `e` at RDX and its lanes `ks` in the `Vec` at RCX, both moved
 in, their blocks `ebl` and `kbl`; the blocks each once, live, off the stack and the written objects, the given ones none
-of the scratches' lines; the public input; the rate `ρ`, in `1..=4`; the objects the caller's and apart, the written
-ones off the GOT slots; the read-only data (`ProveFrame`); `TABLE`; `TOPOLOGY` initialized, the pool ready or not yet
-set up, its bytes off the objects and the blocks. -/
+of the scratches' lines and off the program and the public input; the public input; the rate `ρ`, in `1..=4`; the
+objects the caller's and apart, the written ones and the program off the GOT slots; the read-only data (`ProveFrame`);
+`TABLE`; `TOPOLOGY` initialized, the pool ready or not yet set up, its bytes off the objects and the blocks. -/
 def ProveExecutionPre [Host] (V : EnvVocab) (PR : ProgramRepr) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat)
     (σ : RtState) (E : V.Env) (dt : Option GPowHdr) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat)
@@ -234,10 +238,12 @@ def ProveExecutionPre [Host] (V : EnvVocab) (PR : ProgramRepr) (XR : ExecRepr Tr
     XR.execAt m.dmem (reg m .rdx) e ebl ∧ RunShape XR program e ∧ XR.vecAt m.dmem (reg m .rcx) ks kbl ∧
     (bl ++ ebl ++ kbl).Nodup ∧ (∀ b ∈ bl ++ ebl ++ kbl, b ∈ σ.live) ∧
     (∀ b ∈ bl ++ ebl ++ kbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
-    RegionsApart (bl ++ ebl ++ kbl) ws ∧ (∀ b ∈ ebl ++ kbl, b ∉ V.lines E) ∧
+    RegionsApart (bl ++ ebl ++ kbl) ws ∧ RegionsApart (ebl ++ kbl) [(reg m .rsi, 216), (reg m .r8, 48)] ∧
+    (∀ b ∈ ebl ++ kbl, b ∉ V.lines E) ∧
     (∀ j < 6, fieldOf m.dmem (reg m .r8) j = (publicInputWords x.input).getD j 0) ∧
     (reg m .r9).toNat = ρ ∧ 1 ≤ ρ ∧ ρ ≤ 4 ∧ CallerObjs σ m S rs ∧ TranscriptTier.Disjoint rs ∧
-    (∀ q ∈ ws, GotApart q.1 q.2) ∧ StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ DlogTableAt σ m.dmem dt ∧
+    (∀ q ∈ ws, GotApart q.1 q.2) ∧ GotApart (reg m .rsi) 216 ∧
+    StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ DlogTableAt σ m.dmem dt ∧
     (∀ p, TableMem dt p → ¬ scratchRet m S p ∧ ¬ InRegions (rs ++ (bl ++ ebl ++ kbl)) p ∧ ¬ V.Bytes E m.dmem p) ∧
     TopologyAt (V.threads E) m.dmem ∧ V.State E σ m.dmem ∧ V.Off E S (rs ++ (bl ++ ebl ++ kbl)) σ m
 
@@ -268,15 +274,15 @@ def ProveExecutionSpec [Host] (V : EnvVocab) (PR : ProgramRepr) (C : Callees (En
 
 /-- `cpu::prove(res, &program, witness, len, &public, rate)`'s precondition (RDI, RSI, RDX, RCX, R8, R9): the runtime's;
 the program and its witness (`ProgramIn`); the rate `ρ`; the slot, the program and the public input the caller's and
-apart, the slot off the GOT slots; what it reads (`Reads`); the pool ready or not yet set up, its bytes off those
-objects and the program's blocks. -/
+apart, the slot and the program off the GOT slots; what it reads (`Reads`); the pool ready or not yet set up, its
+bytes off those objects and the program's blocks. -/
 def CpuProvePre [Host] (V : EnvVocab) (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (E : V.Env)
     (dt : Option GPowHdr) (x : Input) (PW : ProverAsm.Model.Execute.Plan → Prop)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) : Prop :=
   let rs := [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)]
   RtPre rt S σ m ∧ m.df = false ∧ ProgramIn V PR S σ E dt x program bl [(reg m .rdi, 296)] m ∧
     (reg m .r9).toNat = ρ ∧ CallerObjs σ m S rs ∧ TranscriptTier.Disjoint rs ∧ GotApart (reg m .rdi) 296 ∧
-    Reads V S σ E dt PW program rs m ∧ V.State E σ m.dmem ∧ V.Off E S (rs ++ bl) σ m
+    GotApart (reg m .rsi) 216 ∧ Reads V S σ E dt PW program rs m ∧ V.State E σ m.dmem ∧ V.Off E S (rs ++ bl) σ m
 
 /-- `cpu::prove`'s postcondition: `Leaves` with the slot written, nothing given, the result's blocks `rbl` handed out;
 the slot holds the bytes of the model with a run that it allows (`RunOf`, at a rate in `1..=4`; at another no run is

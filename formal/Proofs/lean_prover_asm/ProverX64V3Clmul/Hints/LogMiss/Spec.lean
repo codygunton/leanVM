@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Hints.LogMiss.Insert
 # `GPow::log_miss` meets `LogMissSpec`
 
 `log_miss_spec`: from the contracts of its callees, `GPow::find` (`FindSpec`), `GPow::extend`
-(`ExtendSpec`) and `Index::insert` (`InsertSpec`), `GPow::log_miss` on the pinned build meets its
+(`ExtendAllocSpec`) and `Index::insert` (`InsertAllocSpec`), `GPow::log_miss` on the pinned build meets its
 contract. The run: the entry and the call of `find` (`entry`, `callFind`), its flag (`flag`); on
 `None` the return with EAX `0`; on `Some k`, `grow_to(k)` (`grow`), `pow(k)` (`pow4`), the probe of
 `index` (`probe`), the insertion if `g^k` is missed (`callInsert`), EAX `1` (`step14`), and the
@@ -22,6 +22,7 @@ namespace ProverX64V3Clmul.Hints.LogMissProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.GPowLogMiss ProverX64V3Clmul.Calib ProverX64V3Clmul.Runtime
+open ProverAsm.Statement (AtAllocFailure)
 
 public section
 
@@ -50,17 +51,17 @@ variable [Host] {k : Nat}
 /-- **`GPow::log_miss` meets its contract** (`LogMissSpec`), from `find`'s, `extend`'s and
 `insert`'s, for `48 ≤ S` (`insert`'s own calls). -/
 theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} (hS : 48 ≤ S)
-    (hfind : FindSpec rt (S + 32)) (hext : ExtendSpec rt S) (hins : InsertSpec rt (S + 32)) :
+    (hfind : FindSpec rt (S + 32)) (hext : ExtendAllocSpec rt S) (hins : InsertAllocSpec rt (S + 32)) :
     LogMissSpec rt (S + extendFrame) := by
   rintro σ h t tb m0 ⟨hpre, hbnd, htab, htoff, hvt, hvoff, hct, hofft, htbstk⟩
   set c : Call := ⟨rt, S, σ, h, t, tb, m0⟩ with hc
   have C : Ctx c := ⟨hpre, hbnd, htab, htoff, hvt, hvoff, hct, hofft, htbstk, hS⟩
-  have hstop : ∀ st, AtStop st → (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+  have hstop : ∀ st, AtAllocFailure st → (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       (let r := t.logMiss ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + extendFrame + logMissFrame) σ σ' (reg m0 .rdi) h h' t r.2
         (TableMem tb') tb tb' m0 st.data ∧ DlogTableAt σ' st.data.dmem tb' ∧ TableStep tb tb' ∧
         OffTable tb' ((reg m0 .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 st.data r.1)) ∨
-        AtStop st) st := fun st h ↦ .inr h
+        AtAllocFailure st) st := fun st h ↦ .inr h
   -- The return, from `b15` with the table `t'` and the result `r` in EAX:EDX.
   have hret : ∀ σ' h' t' tb' st, AtT k c σ' h' t' tb' b15Offset st →
       t' = (c.t0.logMiss c.x c.bound).2 → OptU32 st.data (c.t0.logMiss c.x c.bound).1 →
@@ -69,7 +70,7 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
         ∃ σ' h' tb', GPowPost rt (S + extendFrame + logMissFrame) σ σ' (reg m0 .rdi) h h' t r.2
           (TableMem tb') tb tb' m0 st.data ∧ DlogTableAt σ' st.data.dmem tb' ∧ TableStep tb tb' ∧
           OffTable tb' ((reg m0 .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 st.data r.1)) ∨
-          AtStop st) st := by
+          AtAllocFailure st) st := by
     intro σ' h' t' tb' st hat ht' hopt
     subst ht'
     refine exit15 hp hdk C hat fun st' hpc' hrsp' hs hd hdf hrax hrdx ↦ .done _ (.inl ⟨hpc', hrsp',

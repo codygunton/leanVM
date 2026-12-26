@@ -454,7 +454,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
         have hsh : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q := by
           rcases hq with hq | ⟨hi0, hq⟩
           · exact .inr (.inl ⟨i, hi, .inr hq⟩)
-          · exact .inr (.inr ⟨by omega, .inl (.inl ⟨i, hi0, hi, .inr hq⟩)⟩)
+          · exact .inr (.inr ⟨by omega, .inl ⟨i, hi0, hi, .inr hq⟩⟩)
         exact (hF.sharedApart.2.2.2.1 q hsh).2.2.2
           ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hbufM)), hin⟩
     · -- the old block is no thread's record: the record is off the arguments

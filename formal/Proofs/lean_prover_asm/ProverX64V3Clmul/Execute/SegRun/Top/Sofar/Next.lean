@@ -125,11 +125,6 @@ theorem Sofar.ro_writes (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c 
   have h0 := (h.image q hq).1
   (h.next.writes q hw).elim h0.2.2.2.2 h0.not_src
 
-/-- The pool's environment reads a read-only byte only if it did at the entry. -/
-theorem Sofar.ro_reads (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c q)
-    (h0 : ¬ c.E.reads c.σ0 c.m0 q) : ¬ c.E.reads σ (c.virt d) q := fun hr ↦
-  (h.next.reads q hr).elim h0 (h.image q hq).1.not_src
-
 /-- **What the call writes itself is what the postcondition allows**: its stack, the objects and
 the caller's blocks (`W`), the blocks handed out since the entry. -/
 theorem Sofar.wable_same (h : Sofar c σ lv tb d) {p : BitVec 64} (hp : Wable c lv p) :
@@ -158,8 +153,8 @@ theorem Sofar.ro_quiet (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c q
   · exact h4 ⟨r, List.mem_append_left _ hr, hin⟩
   · exact src (h.blk_src (List.mem_append_left _ hr) hin)
 
-/-- **A dispatch and the read-only regions at a cut** (`DispOff`): what the pool's environment writes
-or reads beyond the entry's comes from new memory, which holds no static byte. -/
+/-- **A dispatch and the read-only regions at a cut** (`DispOff`): what a dispatch writes
+beyond the entry's comes from new memory, which holds no static byte. -/
 theorem Sofar.dispOff (h : Sofar c σ lv tb d) : DispOff c σ d := by
   have im : ∀ {q}, InRegions statRegions q → RoByte c q := fun {q} ⟨r, hr, hin⟩ ↦ by
     refine .inl ⟨r, ?_, hin⟩
@@ -167,12 +162,7 @@ theorem Sofar.dispOff (h : Sofar c σ lv tb d) : DispOff c σ d := by
     rcases List.mem_append.mp hr with hr | hr
     · exact List.mem_append_left _ (List.mem_append_right _ hr)
     · exact List.mem_append_right _ hr
-  refine ⟨fun q hq hw ↦ ?_, fun q hq hr ↦ ?_⟩
-  · obtain ⟨h0, -, -⟩ := h.image q (im hq)
-    exact (h.next.writes q hw).elim h0.2.2.2.2 h0.not_src
-  · obtain ⟨r, hr', hin⟩ := id hq
-    obtain ⟨h0, -, -⟩ := h.image q (im ⟨r, List.mem_append_right _ hr', hin⟩)
-    exact (h.next.reads q hr).elim (h.roReads q hq) h0.not_src
+  exact fun q hq ↦ h.ro_writes (im hq)
 
 /-- `Sofar.image` where memory agrees on the read-only bytes. -/
 theorem Sofar.image_agree (h : Sofar c σ lv tb d) (hag : ∀ q, RoByte c q → d'.get? q = d.get? q) :

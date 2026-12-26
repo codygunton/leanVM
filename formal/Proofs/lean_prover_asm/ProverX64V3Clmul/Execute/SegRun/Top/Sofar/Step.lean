@@ -312,8 +312,7 @@ theorem Sofar.step (hL : Layout c) (h : Sofar c σ lv tb d) (htb : DlogTableAt �
       tabReads := fun q hq ht ↦ ?_
       tabLine := fun b hb ↦ ?_
       tabSrc := fun b hb i hi ↦ ?_
-      image := fun q hq ↦ ?_
-      roReads := h.roReads }
+      image := fun q hq ↦ ?_ }
   · -- same
     refine (hso p fun hx ↦ hp ?_).trans (h.same p fun hx ↦ hp (up' hx))
     rcases hx with hx | hx | hx | hx | hx

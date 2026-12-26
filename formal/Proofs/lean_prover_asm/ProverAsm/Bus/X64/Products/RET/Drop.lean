@@ -642,7 +642,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
       InRegions blocks (scratchCell (sc.tbs j) sc.off + BitVec.ofNat 64 o) ∨
       (st1.data.dmem.get? (scratchCell (sc.tbs j) sc.off + BitVec.ofNat 64 o)).isNone) := fun j hj o _ ho hx => by
     have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs j) sc.off + BitVec.ofNat 64 o) :=
-      .inr (.inr (.inr (.inr ⟨j, hj, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      .inr (.inr (.inr (.inr ⟨j, hj, .inl (inRange_add_self (Nat.lt_of_lt_of_le ho (by decide)))⟩)))
     rcases hx with h | h | h | h
     · exact foot_not_pool hpre hSr hl hr hrt hpr hf (.inl h)
     · exact foot_not_pool hpre hSr hl hr hrt hpr hf (.inr (.inl h))
@@ -668,7 +668,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     σ', hrt2, fun b hb h1 h2 => hkl b (hlive b hb h1 h2) fun hbk => ?_,
     PoolNow.rtCall hpre hSr hl hr hrt hpool hpost (F := fun b => b ∉ blocks)
       (fun b hb hn => hkl b hb hn) (fun lines hpr j hj hpos' hbk => ?_) (fun x h => heap_not_pool hpre (hheapB x h))
-      (fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hheapB q ⟨b, hin, hq⟩)),
+      (fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hheapB q ⟨b, hin, hq⟩)) hrt2,
     fun t _ => ?_,
     PsAt.rtCallF hpre hSr hl hr hps hrt hpost (F := fun b => b ∉ blocks) (fun b hb hn => hkl b hb hn)
       (fun pv w0 w8 c hc => ?_)

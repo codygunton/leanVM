@@ -190,12 +190,11 @@ theorem PhOff.mono {p q i : Nat} (h : p ≤ q) (hi : PhOff p i) : PhOff q i := b
   all_goals first | omega | exact hi.elim | exact hi | exact .inl hi
 
 /-- **The pool at directive `i` of `Q`** by its phase (`qPhase`): ready now (`PlNow`), or between a
-publication and the join (`PoolMid`), written at the phase's offsets (`PhOff`); the workers' array
-as at the entry (`ArrKept`). -/
+publication and the join (`PoolMid`), written at the phase's offsets (`PhOff`). -/
 def QPl (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : ProductsArgs) (i : Nat) (σ : RtState) (d : DataMem) : Prop :=
-  (if qPhase i = 0 then PlNow σ0 m0 T pool wp cell sc a σ d
-    else PoolMid (PhOff (qPhase i)) σ0 m0 σ T pool wp cell sc (freedB a) d) ∧ ArrKept m0 wp T d
+  if qPhase i = 0 then PlNow σ0 m0 T pool wp cell sc a σ d
+  else PoolMid (PhOff (qPhase i)) σ0 m0 σ T pool wp cell sc (freedB a) d
 
 /-- `QPl` between two dispatches is `BL`'s `PoolNowA`. -/
 theorem QPl.now {i : Nat} (h : qPhase i = 0) {σ : RtState} {d : DataMem} :
@@ -205,13 +204,11 @@ theorem QPl.now {i : Nat} (h : qPhase i = 0) {σ : RtState} {d : DataMem} :
 
 /-- `QPl` is kept across writes to the stack. -/
 theorem qPl_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (i : Nat) :
-    PlStack m0 S (QPl σ0 m0 T pool wp cell sc a i) := fun σ d d' R h hk hs hR => by
-  refine ⟨?_, fun h2 q hq => (hs q fun hr => ?_).trans (h.2 h2 q hq)⟩
-  · have h1 := h.1
-    split at h1
-    · rename_i h0; simp only [h0, ↓reduceIte]; exact plStack_now hpre σ d d' R h1 hk hs hR
-    · rename_i h0; simp only [h0, ↓reduceIte]; exact plStack_mid hpre σ d d' R h1 hk hs hR
-  · exact PoolFoot.not_stack hpre (hR q hr) (.inr (.inl ⟨h2, hq⟩))
+    PlStack m0 S (QPl σ0 m0 T pool wp cell sc a i) := fun σ d d' R h hk hs hR hrt => by
+  unfold QPl at h ⊢
+  split at h
+  · rename_i h0; simp only [h0, ↓reduceIte]; exact plStack_now hpre σ d d' R h hk hs hR hrt
+  · rename_i h0; simp only [h0, ↓reduceIte]; exact plStack_mid hpre σ d d' R h hk hs hR hrt
 
 /-- **`QPl`'s pool as `PoolMid`** at a phase `j` after a dispatch's publication, from an earlier
 phase: the pool ready now is between a publication and the join (`PoolMid.of_now`), for more offsets
@@ -219,24 +216,22 @@ written (`PoolMid.mono`). -/
 theorem QPl.toMid (h2 : 2 ≤ T) {i j : Nat} (h : qPhase i ≤ qPhase j) {σ : RtState} {d : DataMem}
     (hp : QPl σ0 m0 T pool wp cell sc a i σ d) :
     PoolMid (PhOff (qPhase j)) σ0 m0 σ T pool wp cell sc (freedB a) d := by
-  have h1 := hp.1
-  split at h1
-  · exact PoolMid.of_now h2 h1
-  · exact PoolMid.mono h1 fun _ => PhOff.mono h
+  unfold QPl at hp
+  split at hp
+  · exact PoolMid.of_now h2 hp
+  · exact PoolMid.mono hp fun _ => PhOff.mono h
 
 /-- **`QPl` at a later phase** at the same memory (`PoolMid.mono`), no dispatch published between the two. -/
 theorem QPl.mono {i j : Nat} (h : qPhase i ≤ qPhase j ∧ (qPhase i = 0 → qPhase j = 0)) {σ : RtState} {d : DataMem}
     (hp : QPl σ0 m0 T pool wp cell sc a i σ d) : QPl σ0 m0 T pool wp cell sc a j σ d := by
-  refine ⟨?_, hp.2⟩
+  unfold QPl at hp ⊢
   by_cases hj : qPhase j = 0
-  · have h1 := hp.1
-    simp only [show qPhase i = 0 by have := h.1; omega, ↓reduceIte] at h1
+  · simp only [show qPhase i = 0 by have := h.1; omega, ↓reduceIte] at hp
     simp only [hj, ↓reduceIte]
-    exact h1
-  · simp only [hj, ↓reduceIte]
-    have h1 := hp.1
-    simp only [show qPhase i ≠ 0 from fun h0 => hj (h.2 h0), ↓reduceIte] at h1
-    exact PoolMid.mono h1 fun _ => PhOff.mono h.1
+    exact hp
+  · simp only [show qPhase i ≠ 0 from fun h0 => hj (h.2 h0), ↓reduceIte] at hp
+    simp only [hj, ↓reduceIte]
+    exact PoolMid.mono hp fun _ => PhOff.mono h.1
 
 /-- **At cut `A` of `Q`** under ghosts `g`: `PQP` with the pool as `A`'s phase states it (`QPl`)
 and the cut's own facts `X`. -/
@@ -428,10 +423,10 @@ theorem q_leafPool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
           obtain ⟨i, hi, -, rfl⟩ := poolLim_byte hpre hT hA26 hp229 hle hall hx
           exact hp_pool ⟨hT, inRange_add_self hi⟩)
     hW (Pl' := QPl σ0 m0 T pool wp cell sc a B.i)
-    (fun σr hpl hso => ⟨by
+    (fun σr hrt hpl hso => by
+      unfold QPl
       simp only [hB0, ↓reduceIte]
-      exact PoolMid.write hpre hpw (QPl.toMid hT hph hpl) (hm.kept_ro hA.wf) hso hPW,
-      fun h2 q hq => ((PoolW.agree hpre h2 hpw hPW hso).2.1 q (.inl hq)).trans (hpl.2 h2 q hq)⟩)
+      exact PoolMid.write hpre hpw (QPl.toMid hT hph hpl) (hm.kept_ro hA.wf) hso hPW hrt.2.1)
     (fresh2_none hlen) (aliasOk_spec hal hA.m) (fun q hq => by rw [List.isEmpty_iff.mp hbd] at hq; cases hq) hg
     (fun σr _ hx => hsub _ _ _ (hX σr g _ st.data st'.data _
       (fun j hj => BL.gOf_out (fun q hq e => by
@@ -483,11 +478,12 @@ theorem inRange_offQ {b : BitVec 64} {o i n : Nat} (h : o + i < n) :
 `0`, no thread panicking. -/
 theorem QPl.statics {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool wp cell sc a i σ d) :
     TopologyAt T d ∧ (2 ≤ T → WordAt d (addrOf poolLabel + 8#64) 4 0) ∧ NoPanic d := by
-  obtain ⟨h1, -⟩ := h
+  have h1 := h
+  unfold QPl at h1
   split at h1
   · obtain ⟨_, ⟨⟨ht, hpp, -, -, -, -, -, -, hnp⟩, -⟩, -⟩ := h1
     exact ⟨ht, fun h2 => (hpp h2).pool.2.1, hnp⟩
-  · obtain ⟨-, d0, ⟨ht, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -, -, hst, -⟩ := h1
+  · obtain ⟨d0, ht, ⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -, hst⟩ := h1.base
     refine ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht fun j hj =>
         hst _ (.inr (.inl (.inl (ProverAsm.Commit.X64.inRange_add _ hj)))),
       fun _ => hp8.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inl (inRange_offQ (by

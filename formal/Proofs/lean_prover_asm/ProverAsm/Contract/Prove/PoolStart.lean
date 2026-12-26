@@ -24,6 +24,12 @@ public section
 variable [Kraken.Labels] {σ σ1 σ1' σ2 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {m m1 m1' m2 : MachineData} {E E1 E2 : PoolEnv} {d : DataMem}
 
+/-- `TOPOLOGY` names one number of threads. -/
+theorem topologyAt_unique {T T' : Nat} (h : TopologyAt T d) (h' : TopologyAt T' d) : T = T' := by
+  obtain ⟨p, e, hp, he, -, hT, -⟩ := h
+  obtain ⟨p', e', hp', he', -, hT', -⟩ := h'
+  rw [hT, hT', hp.2.symm.trans hp'.2, he.2.symm.trans he'.2]
+
 /-- With one thread the environment with a pool reads what it reads without one. -/
 theorem uninitReads_of_one {q : BitVec 64} (h : ProveStateReads 1 pool wp cell tb sc d q) :
     ProveUninitReads cell tb sc d q := by
@@ -57,7 +63,7 @@ theorem Held.ready_one (h : E.Held σ d) (h1 : E.threads = 1) (hm : m.dmem = d) 
   obtain ⟨ht, hs⟩ := h
   subst hm
   rw [h1] at ht
-  rcases hs m rfl with ⟨he, hr⟩ | ⟨he, hu⟩
+  rcases (hs m rfl).1 with ⟨-, he, hr, -⟩ | ⟨-, he, hu, -⟩
   · have he1 : E.T = 1 := he.trans h1
     rw [he1] at hr
     exact ⟨he1, hr⟩
@@ -68,7 +74,7 @@ threads or more, not set up. -/
 theorem Held.poolState (h : E.Held σ d) (hm : m.dmem = d) :
     PoolState σ E.threads E.T E.pool E.wp E.cell E.sc d := by
   obtain ⟨ht, hs⟩ := id h
-  rcases hs m hm with ⟨he, hr⟩ | ⟨he, hu⟩
+  rcases (hs m hm).1 with ⟨-, he, hr, -⟩ | ⟨-, he, hu, -⟩
   · have hr1 := hr.2.1
     rw [he, hm] at hr1
     exact .inl ⟨he, hr1⟩
@@ -100,10 +106,12 @@ theorem Next.trans {Fd1 Fd2 : BitVec 64 → Prop} {bl1 bl2 : List (BitVec 64 × 
     (hown : ∀ p, σ1'.own p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd1 p)
     (hfd : ∀ p, Fd2 p → E.Writes m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ Fd1 p) :
     E.Next E2 Fd1 σ σ2 m m2 bl2 := by
-  obtain ⟨hT1, ⟨hc1, htb1, ho1⟩, hh1, hby1, hwr1, hle1, hsc1⟩ := h1
-  obtain ⟨hT2, ⟨hc2, htb2, ho2⟩, hh2, hby2, hwr2, hle2, hsc2⟩ := h2
+  obtain ⟨hT1, ⟨hc1, htb1, ho1⟩, hh1, hby1, hwr1, hle1, hsc1, hup1⟩ := h1
+  obtain ⟨hT2, ⟨hc2, htb2, ho2⟩, hh2, hby2, hwr2, hle2, hsc2, hup2⟩ := h2
   refine ⟨fun T hT ↦ ?_, ⟨hc2.trans hc1, htb2.trans htb1, ho2.trans ho1⟩, hh2, fun p hp ↦ ?_, fun p hp ↦ ?_,
-    Nat.le_trans hle1 hle2, fun i hi ↦ (hsc2 i (Nat.lt_of_lt_of_le hi hle1)).trans (hsc1 i hi)⟩
+    Nat.le_trans hle1 hle2, fun i hi ↦ (hsc2 i (Nat.lt_of_lt_of_le hi hle1)).trans (hsc1 i hi), fun hu ↦
+      ⟨(hup2 (hup1 hu).1).1, fun i h0 hi ↦
+        ((hup2 (hup1 hu).1).2 i h0 (Nat.lt_of_lt_of_le hi hle1)).trans ((hup1 hu).2 i h0 hi)⟩⟩
   · rw [hT2 _ (ht _ hh1.1)]
     exact hT1 T hT
   · obtain ⟨hno, hbl, h⟩ := hby2 p hp

@@ -148,7 +148,7 @@ theorem entry_step (P : c.Pre) (hp : Placed code k) (hmal : MallocSpec c.rt c.S)
       ⟨c.m0, Host.addrOf (k + 0)⟩ := by
   have hgot : "malloc" ∈ runtimeSyms := by decide
   have I0 := P.sinv0
-  obtain ⟨hgw, -⟩ := I0.step.frame.2.2.2.2.2.1 _ hgot
+  obtain ⟨hgw, -⟩ := I0.step.frame.2.2.2.2.2.1.1 _ hgot
   let env := senv c.F c.sa c.vp c.m0 [(gotAddr "malloc", 8)] [1, 3] (Host.addrOf (k + 13)).toBitVec
   have hwf : env.WFRo := I0.wf1 P (I0.offGot P hgot) (absurd (by simp))
   have h0 : env.regions[0]? = some (c.F, frameBytes) := rfl
@@ -323,7 +323,7 @@ theorem free_step (P : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) {
   have hrdi : reg st1.data .rdi = mh.ptr :=
     (O.rv (.rdi, .load 0 32 8) (by simp)).trans ((fw_load hb0 E.mptr).trans (ofNat_toNat _))
   have hpcf : st1.pc = Kraken.label! "free" := hpc1.1.trans
-    (got_pc (r := 3) (senv_base (r := 0) rfl) (E.inv.step.frame.2.2.2.2.2.1 _ hgot).1)
+    (got_pc (r := 3) (senv_base (r := 0) rfl) (E.inv.step.frame.2.2.2.2.2.1.1 _ hgot).1)
   have hbm : (mh.ptr, 4 * mh.cap.toNat) ∈ x.h.blocks ++ (th.block 4 ++ mh.block 4) :=
     List.mem_append_right _ (List.mem_append_right _ (by rw [hblk]; exact List.mem_singleton_self _))
   refine free_call hfree hpcf (I1.rtPre P (.inl hrsp1)) I1.df (by rw [hrdi]; exact I1.live hbm)

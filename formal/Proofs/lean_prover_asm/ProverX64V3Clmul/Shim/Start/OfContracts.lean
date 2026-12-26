@@ -32,6 +32,7 @@ namespace ProverX64V3Clmul.Shim.Start
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Runtime.X64.GrowOneCopies (fg_specAl_pin)
+open ProverAsm.Model.End.Repr (shimRepr)
 
 @[expose] public section
 

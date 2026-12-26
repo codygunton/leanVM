@@ -355,8 +355,8 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     ⟨fun t' => ?_, ?_⟩, by rw [hg' 26 (by decide) (by decide) (by decide) (by decide)]; exact hpb.D, hpb.D64,
     by rw [hg' taskG (by decide) (by decide) (by decide) (by decide)]; exact hpb.task, σ',
     RtB.rtCall hpre hSr hb.loc hr hk0 hB hpost hkl hrt2
-      (PoolNowA.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
-        (fun _ _ _ _ _ => trivial) (fun _ h => h.elim) fun _ _ _ => trivial) (fun j hj => hg' j ?_ ?_ ?_ ?_),
+      (PoolNow.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
+        (fun _ _ _ _ _ => trivial) (fun _ h => h.elim) (fun _ _ _ => trivial) hrt2) (fun j hj => hg' j ?_ ?_ ?_ ?_),
     ⟨⟨by rw [e44, e58]; exact hxl1.rtCall hpre hSr hb.loc hr hla hpost hkl, by rw [e58]; exact hxl0.even,
       by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le, hsep2⟩,
       ⟨by rw [ehdr, e61]; exact hword (by decide) h8, by rw [ehdr, e62, hlenN]; exact hword (by decide) h16,

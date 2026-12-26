@@ -290,7 +290,8 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 88 ∨ 92 ≤ r.1) r hr))
         (fun i hi ↦ ag _ (countsLen_off hi) (hso0.obj_safe hL (r := (c.ra, runBytes))
-          (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
+          (by simp [objRegions]) (countsLen_in hi)).2) inOwn
+        (fun i hi ↦ ag _ (fun hs ↦ (hso0.wOk _ (hwS _ hs)).2.2.1 (hso0.pool_reads hi)) (hso0.pool_safe hi).2),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
@@ -414,7 +415,8 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       fun i g hg ↦ ?_, hob,
       OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 1024 ∨ 1056 ≤ r.1) r hr))
-        (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))) inOwn,
+        (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))) inOwn
+        (fun i hi ↦ hS.safe _ (hso.pool_safe hi)),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega), fw h16 (by omega) (by omega),
       fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by

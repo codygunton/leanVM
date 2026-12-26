@@ -358,7 +358,7 @@ def runEnv [Kraken.Labels] (tb : BitVec 64) (off : Nat) : DispatchEnv where
     · exact .inl (.inr (.inl ⟨T, ht, h2, .inl h⟩))
     · exact .inl (.inr (.inr ⟨T, ht, h2, p, wp, hp, .inl h⟩))
     · exact .inl (.inr (.inr ⟨T, ht, h2, p, wp, hp, .inr (.inl ⟨i, hi, .inl h⟩)⟩))
-    · exact .inl (.inr (.inr ⟨T, ht, h2, p, wp, hp, .inr (.inr (.inr ⟨h2, .inl h⟩))⟩))
+    · exact .inl (.inr (.inr ⟨T, ht, h2, p, wp, hp, .inr (.inr (.inr ⟨h2, h⟩))⟩))
     · exact .inl (.inr (.inr ⟨T, ht, h2, p, wp, hp, .inr (.inl ⟨i, hi, .inr h⟩)⟩))
   reads_own := fun _ _ _ q ⟨_, h⟩ hq ↦ ⟨(h.reads q hq).1, (h.reads q hq).2.1⟩
   keep := fun _ _ _ _ _ ⟨ht, h⟩ hthr hla' hag hn hnew hown ↦

@@ -112,8 +112,8 @@ theorem inTask_image [Kraken.Labels] : InImage (addrOf inTaskTlsld, 16) := by
   refine ⟨Nat.succ_pos 15, (addrOf inTaskTlsld, 16), ?_, 0, Nat.le_of_eq (Nat.zero_add _),
     (BitVec.add_zero _).symm⟩
   unfold imageRegions ProverAsm.Statement.tlsIndexRegions
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem inTaskTlsld_mem))))
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16)) (List.mem_map_of_mem inTaskTlsld_mem)))))
 
 /-! ## Their places -/
 
@@ -209,7 +209,7 @@ theorem offTable_of_ro [Kraken.Labels] {σ : RtState} {d : DataMem} (h : ImageSa
     exact ProverAsm.Runtime.inRange_add (by omega)
   rcases List.mem_append.mp hr' with h0 | h0
   · exact h.2.1 _ ⟨r', h0, hin⟩ ⟨_, List.mem_append_right _ hT, hs⟩
-  · exact h.2.2.1 _ ⟨r', h0, hin⟩ ⟨_, hT, hs⟩
+  · exact h.2.2.1 _ ⟨r', List.mem_append_right _ h0, hin⟩ ⟨_, hT, hs⟩
 
 end
 

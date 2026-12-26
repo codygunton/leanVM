@@ -46,7 +46,7 @@ theorem fillBf_off (w0 : Nat) : ∀ q, fillBf c q →
   have hns : ¬ scratchRet c.m0 c.S q := hq'.elim (ws_stk he) fun h ↦ (ro_facts he (.inr (.inr (.inl h)))).1
   refine ⟨fun hs ↦ hns (hstk hs), ?_⟩
   have hdr : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fun h ↦ by
-    have hx := (he.shared.2.2.2 q h).2.2.2
+    have hx := (he.reads q h).2.2.2
     rcases hq' with ⟨r, hr, hin⟩ | h56
     · exact hx ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)), hin⟩
     · exact hx ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _

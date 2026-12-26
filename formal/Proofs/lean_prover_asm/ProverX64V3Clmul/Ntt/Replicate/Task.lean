@@ -15,6 +15,7 @@ namespace ProverX64V3Clmul.Ntt.Replicate
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Calib ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0 ProverAsm.Runtime
+open ProverAsm.Commit.X64 (StepRel)
 
 namespace Run
 
@@ -81,7 +82,7 @@ theorem skip_then {t : Nat} {d0 : MachineData} (hd : R.Head t d0) (hsk : R.c.Ski
   · rw [hmem]; exact hd.mem
 
 /-- **From the `div` on**: the remainder's test, then the copy (`copy_then`) or the skip, to `.L…_9`. -/
-theorem after_div (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.Head t d0) {j : Nat}
+theorem after_div {tr : StepRel} {Rd Wr : BitVec 64 → Prop} (ha : R.Acc tr Rd Wr) {t : Nat} {d0 : MachineData} (hd : R.Head t d0) {j : Nat}
     {pn pz ps : List (List Directive × Option Label)} {S0 : SState}
     {Sn Sz Ss Cn Cz : SState} {xn xz xs yn yz : Exit} {Ln : List (SBool × Bool)}
     (hn : pathPart pn S0 = some (Sn, xn)) (hxn : xn = .cond (condsB Ln) "")
@@ -96,7 +97,7 @@ theorem after_div (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
     (hcopyN : exec b3 Sn = some (Cn, yn)) (hokN : copyOk Cn yn = true)
     (hcopyZ : exec b3 Sz = some (Cz, yz)) (hokZ : copyOk Cz yz = true) (hkS : keepsLoop Ss = true)
     {st : MachineState} (hm : Match (R.env k t d0) S0 st.data) (hpc : st.pc = Host.addrOf (k + j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
   have hwf := wf_env (k := k) h (Nat.le_of_lt hd.lt_hi) hd.mem
   have hrem := remC_eval (k := k) (t := t) (d := d0) h
   have hin := inPlaceC_eval (k := k) h hd
@@ -112,7 +113,7 @@ theorem after_div (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hq <;>
           rcases hq with rfl | rfl <;> simp [hrem, hnot, hin, h0, hip]
       rcases hxs with hxs | hxs <;>
-      · refine part_then hp hwf hs hxs (hL _ (by simp)) hps hm hpc fun st1 hm1 hpc1 ↦ .done _ ⟨hpc1, ?_⟩
+      · refine part_thenR ha.step hp hwf (ha.env_in h k t d0) hs hxs (hL _ (by simp)) hps hm hpc fun st1 hm1 hpc1 ↦ .done _ ⟨hpc1, ?_⟩
         exact skip_then h hd ⟨hip, h0⟩ hkS hm1
     · have hns : ¬R.c.Skip t := fun hsk ↦ hip hsk.1
       have hL : ∀ L ∈ [[(remC, true), (inPlaceC, false)], [(.not remC, false), (inPlaceC, false)]],
@@ -123,11 +124,11 @@ theorem after_div (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hq <;>
           rcases hq with rfl | rfl <;> simp [hrem, hnot, hin, h0, hip]
       rcases hxz with hxz | hxz <;>
-      · exact part_then hp hwf hz hxz (hL _ (by simp)) hpz hm hpc fun st1 hm1 hpc1 ↦
-          copy_then h hp hmc hd hns hcopyZ hokZ hm1 hpc1
+      · exact part_thenR ha.step hp hwf (ha.env_in h k t d0) hz hxz (hL _ (by simp)) hpz hm hpc fun st1 hm1 hpc1 ↦
+          copy_then h hp ha hd hns hcopyZ hokZ hm1 hpc1
   · have hns : ¬R.c.Skip t := fun hsk ↦ h0 hsk.2
-    exact part_then hp hwf hn hxn (hLn h0) hpn hm hpc fun st1 hm1 hpc1 ↦
-      copy_then h hp hmc hd hns hcopyN hokN hm1 hpc1
+    exact part_thenR ha.step hp hwf (ha.env_in h k t d0) hn hxn (hLn h0) hpn hm hpc fun st1 hm1 hpc1 ↦
+      copy_then h hp ha hd hns hcopyN hokN hm1 hpc1
 
 omit [Host] h hp in
 theorem slice_b7 : slice b7 2 1 = [divDir .W64 .rcx] := by decide
@@ -135,9 +136,9 @@ omit [Host] h hp in
 theorem slice_b10 : slice b10 3 1 = [divDir .W32 .rcx] := by decide
 
 /-- **A task**: from its head (`.L…_2`) to `.L…_9`, its copy done or skipped. -/
-theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.Head t st.data)
+theorem task_step {tr : StepRel} {Rd Wr : BitVec 64 → Prop} (ha : R.Acc tr Rd Wr) {t : Nat} {st : MachineState} (hd : R.Head t st.data)
     (hpc : st.pc = Host.addrOf (k + b5Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
   have hwf := wf_env (k := k) h (Nat.le_of_lt hd.lt_hi) hd.mem
   have hm0 := match_headS (k := k) h hd
   have hrep := load_rep (k := k) h hd
@@ -152,7 +153,7 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
     have hok := pre32_ok
     simp only [preOk, Bool.and_eq_true, beq_iff_eq] at hok
     obtain ⟨⟨⟨hrax, hrdx⟩, hrcx⟩, -⟩ := hok
-    refine part_then hp hwf pre32.run pre32_exit (by
+    refine part_thenR ha.step hp hwf (ha.env_in h k t st.data) pre32.run pre32_exit (by
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro q (rfl | rfl)
       · exact hz
@@ -166,7 +167,7 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
     have hax : m1.regs.get64 .rax = UnOp.apply .trunc .W32 (BitVec.ofNat 64 t) :=
       (hm1.regs .rax _ hrax).trans (by simp only [Sym.eval]; rw [show (R.env k t st.data).regs .r14 = _ from hd.r14])
     obtain ⟨hq, hr⟩ := div32 (k := k) (d := st.data) hs.1 hs.2
-    refine Eventually.bind (step_div (Or.inl rfl) hk1 hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl) (by
+    refine Eventually.thenR ha.step (step_divAcc (Rd := Rd) (Wr := Wr) (Or.inl rfl) hk1 hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl) (by
         rw [hcx]
         intro h0
         have := congrArg BitVec.toNat h0
@@ -175,7 +176,7 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
         omega)
       (by rw [hax, hcx, hq]) (by rw [hax, hcx, hr])) fun s2 hs2 ↦ ?_
     obtain ⟨hp2, hm2⟩ := hs2
-    exact after_div h hp hmc hd p32n.run p32n_exit
+    exact after_div h hp ha hd p32n.run p32n_exit
       (fun h0 q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; simp [SBool.eval, hrem, h0])
       p32z.run p32s.run (.inr p32z_exit) (.inr p32s_exit) paths_at.2.2.2.2.2.2.2.1 paths_at.2.2.2.2.2.2.2.2.1
       paths_at.2.2.2.2.2.2.2.2.2 copy32n.run copy_ok.2.2.1 copy32z.run copy_ok.2.2.2
@@ -184,7 +185,7 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
     have hok := pre64_ok
     simp only [preOk, Bool.and_eq_true, beq_iff_eq] at hok
     obtain ⟨⟨⟨hrax, hrdx⟩, hrcx⟩, -⟩ := hok
-    refine part_then hp hwf pre64.run pre64_exit (by
+    refine part_thenR ha.step hp hwf (ha.env_in h k t st.data) pre64.run pre64_exit (by
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro q (rfl | rfl)
       · exact hz
@@ -197,7 +198,7 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
     have hcx : m1.regs.get64 .rcx = BitVec.ofNat 64 R.c.replicas := (hm1.regs .rcx _ hrcx).trans hrep
     have hax : m1.regs.get64 .rax = BitVec.ofNat 64 t := (hm1.regs .rax _ hrax).trans hd.r14
     obtain ⟨hq, hr⟩ := div64 (k := k) h hd
-    refine Eventually.bind (step_div (Or.inr rfl) hk1 hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl) (by
+    refine Eventually.thenR ha.step (step_divAcc (Rd := Rd) (Wr := Wr) (Or.inr rfl) hk1 hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl) (by
         rw [hcx]
         intro h0
         have := congrArg BitVec.toNat h0
@@ -206,7 +207,7 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
         omega)
       (by rw [hax, hcx, hq]) (by rw [hax, hcx, hr])) fun s2 hs2 ↦ ?_
     obtain ⟨hp2, hm2⟩ := hs2
-    exact after_div h hp hmc hd p64n.run p64n_exit
+    exact after_div h hp ha hd p64n.run p64n_exit
       (fun h0 q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; simp [hrem, h0])
       p64z.run p64s.run (.inl p64z_exit)
       (.inl p64s_exit) paths_at.2.2.2.2.1 paths_at.2.2.2.2.2.1 paths_at.2.2.2.2.2.2.1 copy64n.run copy_ok.1

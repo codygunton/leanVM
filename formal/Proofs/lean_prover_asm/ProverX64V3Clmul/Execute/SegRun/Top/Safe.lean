@@ -47,6 +47,22 @@ theorem Sofar.obj_safe (hL : Layout c) (h : Sofar c σ lv tb d) {r : Region} (hr
   exact ⟨⟨hw.1, hw.2.2.2.2⟩,
     not_inRange_of_apart' (h.objsOff r hr) (hL.objs_noWrap r hr) h.stack_noWrap hp⟩
 
+/-- The pool's environment reads `POOL`'s `Once` word. -/
+theorem Sofar.pool_reads (h : Sofar c σ lv tb d) {i : Nat} (hi : i < 4) :
+    c.E.reads σ (c.virt d) (addrOf ProverAsm.Runtime.poolLabel + 8#64 + BitVec.ofNat 64 i) :=
+  c.E.poolReads _ _ _ h.next.ok i hi
+
+/-- `POOL`'s `Once` word is safe: a callee keeps it, so the pool stays set up. -/
+theorem Sofar.pool_safe (h : Sofar c σ lv tb d) {i : Nat} (hi : i < 4) :
+    Safe c σ d (addrOf ProverAsm.Runtime.poolLabel + 8#64 + BitVec.ofNat 64 i) :=
+  have r := h.reads _ (h.pool_reads hi)
+  ⟨⟨r.1, r.2.2⟩, r.2.1⟩
+
+/-- A byte the pool's environment reads is in none of the call's own blocks and in no object. -/
+theorem Sofar.pool_off (h : Sofar c σ lv tb d) {i : Nat} (hi : i < 4) {r : Region} (hr : r ∈ objRegions c ++ lv) :
+    ¬ InRange r.1 r.2 (addrOf ProverAsm.Runtime.poolLabel + 8#64 + BitVec.ofNat 64 i) := fun hin ↦
+  (h.wOk _ (.inr ⟨r, hr, hin⟩)).2.2.1 (h.pool_reads hi)
+
 /-- An area's bytes are safe. -/
 theorem Area.safe {a : BitVec 64} {n : Nat} (h : Area c σ d a n) {p : BitVec 64}
     (hp : InRange a n p) : Safe c σ d p := by

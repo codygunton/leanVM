@@ -40,7 +40,7 @@ variable [Host] {rt : Runtime} {S : Nat}
 /-- **`GPow::log_miss` as a call on the `Mem`.** -/
 theorem memLogMiss_spec (hlm : LogMissSpec rt S) : MemLogMissSpec rt (S + logMissFrame) := by
   intro σ hm x tb ma m ⟨P, hdi, hdx⟩
-  refine (hlm σ hm.gh x.g tb m (P.logMissPre hdi hdx)).mono fun st hs ↦
+  refine ((hlm σ hm.gh x.g tb).orStop m (P.logMissPre hdi hdx)).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', h', tb', hP, htab, hstep, hoff, hopt⟩ := hQ
   rw [hdi] at hP hoff

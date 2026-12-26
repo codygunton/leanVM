@@ -46,7 +46,7 @@ theorem Sofar.write (h : Sofar c σ lv tb d) {W : BitVec 64 → Prop}
       hgot, h.fresh, h.objsOff, h.objsLive, fun q hq ↦ ?_, fun p hp ↦ ?_,
     fun q hq ↦ h.tabReads q ((hrf q).mp hq),
     fun b hb ↦ h.tabLine b ((h.line_iff ⟨rfl, rfl⟩ hrd b).mp hb), h.tabSrc,
-    h.image_agree fun q hq ↦ hso q fun hp ↦ (h.ro_quiet hq).2.2.2 (hW q hp), h.roReads⟩
+    h.image_agree fun q hq ↦ hso q fun hp ↦ (h.ro_quiet hq).2.2.2 (hW q hp)⟩
   · by_cases hp' : W p
     · exact absurd (h.wable_same (hW p hp')) hp
     · rw [hso p hp']

@@ -90,9 +90,10 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
   workers : ∀ q, WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q →
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
+  ro : ∀ q, GrindRo q → ¬InRegions (c.stk :: (c.ps, psSize) :: c.h.blocks ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
   start : StartReady c.σ c.T c.sc.tbs c.m0.dmem
-  threadTls : 2 ≤ c.T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q →
-    ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q ∧ GotApart q 1
+  threadRo : 2 ≤ c.T → ∀ q, ThreadRo q →
+    ¬InRegions (c.stk :: (c.ps, psSize) :: c.h.blocks ++ c.sc.regions c.T) q ∧ ¬c.σ.own q ∧ GotApart q 1
   lateVt : 2 ≤ c.T → ∀ q, LateMem c.σ c.T c.sc.tbs q →
     ¬InRegions (vtableRegions (dispatchVtables grindVtables) ++ [(addrOf inTaskTlsIndexLabel, 16)]) q
   lateIt : 2 ≤ c.T → ¬LateMem c.σ c.T c.sc.tbs c.it
@@ -113,10 +114,11 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T 
     (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ := by
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, htg, hgr, hnp,
-    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh, hstart, hwid, hlate⟩ := hpre
+    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh, hro,
+    hstart, hwid, hlate⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
     hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp,
-    fun q h ↦ hsh q (.inl h), fun q h ↦ hsh q (.inr h), hstart, hwid, hlate, fun h2 ↦ htb ▸ (hready.2.2.2 h2).1⟩
+    fun q h ↦ hsh q (.inl h), fun q h ↦ hsh q (.inr h), hro, hstart, hwid, hlate, fun h2 ↦ htb ▸ (hready.2.2.2 h2).1⟩
 
 variable {c : Call} (he : Entry c)
 include he
@@ -200,7 +202,7 @@ theorem old_off {q : BitVec 64} (hq : InRegions c.old q) :
   · obtain ⟨i, hi, e⟩ := InRange.exists h
     obtain rfl : i = 0 := by omega
     rw [BitVec.add_zero] at e
-    refine (he.shared _ (.inr (.inr (.inr (.inr ?_))))).1 ⟨b, List.mem_append_left _
+    refine (he.shared _ (.inr (.inr ?_))).1 ⟨b, List.mem_append_left _
       (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb'))),
         show InRange b.1 b.2 c.it by rw [← e]; exact hin⟩
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
@@ -216,6 +218,17 @@ end Entry
 theorem old_rest [Kraken.Labels] {c : Call} {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
   List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
     (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))
+
+/-- A byte off the stack, the tables, the state, its blocks and the scratches is off all of them but the tables. -/
+theorem off_call [Kraken.Labels] {c : Call} {q : BitVec 64}
+    (h : ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) :
+    ¬InRegions (c.stk :: (c.ps, psSize) :: c.h.blocks ++ c.sc.regions c.T) q ∧ ¬c.σ.own q := by
+  refine ⟨fun ⟨r, hr, hin⟩ ↦ h.1 ⟨r, ?_, hin⟩, h.2⟩
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact List.mem_append_left _ List.mem_cons_self
+    · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _ hr))
+  · exact List.mem_append_right _ hr
 
 /-! ## The memory of the pool and its threads -/
 
@@ -266,7 +279,7 @@ theorem Entry.pool_off (h : PoolByte c q) :
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q := by
   rcases h with h | ⟨h2, h | ⟨i, -, hi, h⟩⟩
   · exact he.shared q (.inl (.inl h))
-  · exact he.workers q (.inr ⟨h2, .inl h⟩)
+  · exact he.workers q (.inr ⟨h2, h⟩)
   · exact he.workers q (.inl ⟨i, hi, .inr h⟩)
 
 /-- They are data memory at the entry. -/
@@ -295,7 +308,7 @@ theorem Entry.threadWord_off {i : Nat} (hi : i < c.T) (h : ThreadWord c.sc.tbs i
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q := by
   rcases h with h | ⟨h0, l, hl, h⟩
   · exact he.workers q (.inl ⟨i, hi, .inr h⟩)
-  · exact he.workers q (.inr ⟨by omega, .inl (.inl ⟨i, h0, hi, .inr ⟨l, hl, h⟩⟩)⟩)
+  · exact he.workers q (.inr ⟨by omega, .inl ⟨i, h0, hi, .inr ⟨l, hl, h⟩⟩⟩)
 
 end
 
@@ -379,7 +392,7 @@ theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 6
   · obtain ⟨j, hj, e⟩ := InRange.exists hit
     obtain rfl : j = 0 := by omega
     rw [BitVec.add_zero] at e
-    refine (he.shared _ (.inr (.inr (.inr (.inr ?_))))).1 (e ▸ hin')
+    refine (he.shared _ (.inr (.inr ?_))).1 (e ▸ hin')
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)

@@ -96,7 +96,7 @@ theorem In.stack_clean (H : In V PR rt S σ0 E dt x PW program bl m0) {a : BitVe
 theorem Now.write_stack (N : Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d) (H : In V PR rt S σ0 E dt x PW program bl m0)
     (hdf : d'.df = false) (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (scratch m0 S)) :
     Now V rt S E dt σ0 m0 σ1 E1 dt1 hd d' :=
-  ⟨Leaves.write H.laws N.leaves hso hk ⟨fun _ _ ↦ rfl, N.leaves.post.1.2.trans hk⟩ H.df
+  ⟨Leaves.write H.laws N.leaves hso hk (N.saved hk) H.df
     fun _ hp ↦ ⟨H.stack_clean hp, .inr hp⟩, hdf⟩
 
 /-- `TOPOLOGY` across them. -/
@@ -189,9 +189,9 @@ theorem RunP.move {o o' : Nat} {g : Nat → BitVec 64} {d d' : MachineData}
 /-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. -/
 theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + CpuProve.frameSize ≤ S)
     (H : In V PR rt S σ0 E dt x PW program bl m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH afterExec
+    (hA : AtC V E dt σ0 S k m0 afterExec
       (RunP V XR rt S E dt σ0 m0 x program 384) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC V E dt σ0 S k m0
       afterCopy (RunP V XR rt S E dt σ0 m0 x program 680) g' st') st := by
   have hS1 : CpuProve.frameSize ≤ S := by omega
   have hfs : CpuProve.frameSize = 1024 := rfl
@@ -224,13 +224,14 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + Cpu
   have hst1 : SameOutside st.data.dmem st1.data.dmem (scratch m0 S) :=
     hso1.mono fun a h ↦ inLim_scratch H.rt hS1 hreg (by decide) h
   have N1 := N.write_stack H (hm.df.trans N.df) hk1 hst1
-  have hk01 : Kept m0.dmem st1.data.dmem := N1.leaves.post.1.2
+  have hfm : ∀ i < CpuProve.frameSize + 8, (st1.data.dmem.get? (base m0 + BitVec.ofNat 64 i)).isSome :=
+    fun i hi ↦ N1.mine_mapped H (.inl (scratchRet_frame H.rt hS1 hi))
   have hent : ∀ i < CpuProve.frameSize + 8, Ent V E dt σ0 S m0 (base m0 + BitVec.ofNat 64 i) :=
     fun i hi ↦ ent_frame H hS1 hi
   have hframe : ∀ {o n : Nat}, o + n ≤ CpuProve.frameSize + 8 → 0 < n →
       Mapped st1.data.dmem (base m0 + BitVec.ofNat 64 o) n ∧
         NoWrap (base m0 + BitVec.ofNat 64 o) n := fun hon hn ↦
-    ⟨fun i hi ↦ by rw [addr_add]; exact hk01 _ (hent _ (by omega)).1,
+    ⟨fun i hi ↦ by rw [addr_add]; exact hfm _ (by omega),
       by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
   -- the source, kept by the leaf's write of the return address
   have hsrc : ∀ i < 296, st1.data.dmem.get? (base m0 + BitVec.ofNat 64 (384 + i)) =
@@ -276,7 +277,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + Cpu
   -- memory after the copy: the destination holds the source, the rest off the scratch stack is kept
   have hdst : ∀ i < 296, st2.data.dmem.get? (base m0 + BitVec.ofNat 64 680 + BitVec.ofNat 64 i) =
       st.data.dmem.get? (base m0 + BitVec.ofNat 64 384 + BitVec.ofNat 64 i) := fun i hi ↦ by
-    have hmap := hk01 _ (hent (384 + i) (by omega)).1
+    have hmap := hfm (384 + i) (by omega)
     obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hmap
     rw [hsc _ (by rw [addr_add]; exact hnotsc _ (by omega)),
       hby i (by simpa [NativeRustcX64.bytesOf] using hi), addr_add, ← hsrc i hi]
@@ -298,7 +299,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + Cpu
       simp only [gC, List.find?_nil, this]
       rfl
   refine ⟨⟨fun a ha ↦ ?_, fun a h ↦ .inl (hout a h),
-      fun r b n hr i hi h ↦ ((regions_ent H hS1 hreg hr).2 i hi).2 (hout _ h), hk2, fun r hr ↦ hsv.1 r hr⟩,
+      fun r b n hr i hi h ↦ ((regions_ent H hS1 hreg hr).2 i hi).2 (hout _ h), Kept.toRel hk2, fun r hr ↦ hsv.1 r hr⟩,
     (fun c hc ↦ by cases hc), fresh2_none (by decide : afterCopy.rs.length ≤ 4),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] copyRes) (gC_gok _ _ _ _ _) (by decide +kernel)
@@ -312,12 +313,12 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + Cpu
 
 /-- **The niche test**: an `Execution` to `okRun`, an error to `errRun`. -/
 theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH afterCopy
+    (hA : AtC V E dt σ0 S k m0 afterCopy
       (RunP V XR rt S E dt σ0 m0 x program 680) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH okRun
+      (∃ g', AtC V E dt σ0 S k m0 okRun
         (OkP V XR rt S E dt σ0 m0 x program) g' st') ∨
-      (∃ g', At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH errRun
+      (∃ g', AtC V E dt σ0 S k m0 errRun
         (ErrP V XR rt S E dt σ0 m0 x program) g' st')) st := by
   have hreg : (afterCopy.envAt k g st.data).regions = frameRs m0 := mk_regions hA
   have h30 : (g 30).toNat = fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 680) 0 := by

@@ -44,7 +44,8 @@ theorem Leaves.trans {Gv1 : List HeapBlock} {n1 : MachineData} (hV : V.Laws)
     (h1 : Leaves V rt Sc σ1 σ2 E1 E2 dt1 dt2 W1 Gv1 bl1 m1 m2) (hla : LiveApart σ m.dmem)
     (hlive : ∀ b, Freed V E Gv b → 0 < b.2 → b ∈ σ.live) (hg : ∀ b ∈ Gv1, b ∈ bl)
     (hW : ∀ p, W1 p → W p ∨ scratch m S p) (hsc : ∀ p, scratch m1 Sc p → scratch m S p)
-    (htop : ∀ T, TopologyAt T m.dmem → TopologyAt T m1.dmem) (hd : m'.dmem = m2.dmem) (hs : Saved m m')
+    (htop : ∀ T, TopologyAt T m.dmem → TopologyAt T m1.dmem) (hd : m'.dmem = m2.dmem)
+    (hs : SavedOff (fun p ↦ σ.own p ∨ ∃ b, Freed V E Gv b ∧ InRange b.1 b.2 p) m m')
     (hdf : m'.df = false) : Leaves V rt S σ σ2 E E2 dt dt2 W Gv bl1 m m' := by
   obtain ⟨-, -, -, hsame, -, -⟩ := h0.post
   have hhole : ∀ p, InHole p → (m.dmem.get? p).isNone → (m1.dmem.get? p).isNone := by rw [hn1]; exact h0.hole
@@ -52,18 +53,24 @@ theorem Leaves.trans {Gv1 : List HeapBlock} {n1 : MachineData} (hV : V.Laws)
       (V.Bytes E m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions Gv p) := by rw [hn1]; exact h0.bytes
   have hwr : ∀ p, V.Writes E1 m1.dmem p → V.Writes E m.dmem p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨
       InRegions Gv p := by rw [hn1]; exact h0.writes
-  have hk : Kept m.dmem m1.dmem := by rw [hn1]; exact h0.post.1.2
+  -- a mapped byte stays mapped, or the first call may have taken it
+  have hk : ∀ p, (m.dmem.get? p).isSome → (m1.dmem.get? p).isSome ∨ Source σ m (Freed V E Gv) p := fun p hp ↦ by
+    by_cases hx : σ.own p ∨ ∃ b, Freed V E Gv b ∧ InRange b.1 b.2 p
+    · exact .inr (hx.imp_right .inr)
+    · rw [hn1]
+      exact .inl (h0.post.1.2 p hx hp)
   rw [← hn1] at hsame
   have src : ∀ p, Source σ1 m1 (Freed V E1 Gv1) p → Source σ m (Freed V E Gv) p := fun p hp ↦
-    h0.source_trans (fun p hp ↦ .inl (hn1 ▸ hk p hp)) (fun b hb ↦ .inl (hg b hb)) (by
+    h0.source_trans (fun p hp ↦ (hk p hp).imp_left fun h ↦ hn1 ▸ h) (fun b hb ↦ .inl (hg b hb)) (by
       unfold Source at hp ⊢
       rwa [← hn1])
-  have unm : ∀ p, (m1.dmem.get? p).isNone → (m.dmem.get? p).isNone := fun p hp ↦ by
-    rw [Option.isNone_iff_eq_none] at hp ⊢
-    by_contra hne
-    have := hk p (Option.isSome_iff_ne_none.mpr hne)
-    rw [hp] at this
-    cases this
+  have unm : ∀ p, (m1.dmem.get? p).isNone → Source σ m (Freed V E Gv) p := fun p hp ↦ by
+    cases e : m.dmem.get? p with
+    | none => exact .inr (.inl (by rw [e]; rfl))
+    | some v =>
+      refine (hk p (by rw [e]; rfl)).elim (fun h ↦ ?_) id
+      rw [Option.isNone_iff_eq_none.mp hp] at h
+      cases h
   -- A byte that the calls may take is in the function's footprint.
   have out : ∀ p, Source σ m (Freed V E Gv) p → σ.own p ∨ (m.dmem.get? p).isNone ∨
       V.Writes E m.dmem p ∨ InRegions Gv p := by
@@ -109,7 +116,7 @@ theorem Leaves.trans {Gv1 : List HeapBlock} {n1 : MachineData} (hV : V.Laws)
               · exact hns hx
             · exact hp (.inr (.inr (.inl (.inr (.inr (.inl hx))))))
             · exact hns (giv p hx)
-            · exact hp (.inr (.inr (.inr (unm p hx))))
+            · exact hns (unm p hx)
           · rcases hx with hx | hx | (hx | hx | hx | hx) | hx
             · exact hp (.inl hx)
             · exact hp (.inr (.inl hx))
@@ -123,6 +130,12 @@ theorem Leaves.trans {Gv1 : List HeapBlock} {n1 : MachineData} (hV : V.Laws)
           · exact .inr (.inl hx)
           · exact .inr (.inr (.inr (.inl hx)))
           · exact .inr (.inr (.inr (.inr (.inr hx))))
+      workers := ⟨h1.workers.1.trans h0.workers.1, fun hu ↦ by
+        obtain ⟨⟨a1, a2⟩, a3⟩ := h0.workers.2 hu
+        rw [← hn1] at a3
+        obtain ⟨⟨b1, b2⟩, b3⟩ := h1.workers.2 a3
+        rw [hd]
+        exact ⟨⟨b1.trans a1, b2.trans a2⟩, b3⟩⟩
       own := fun p hp ↦ src p (h1.own p hp)
       live := fun b hb ↦ (h1.live b hb).elim (h0.live b) fun hx ↦ .inr fun i hi ↦ src _ (hx i hi)
       keeps := fun b hb hn ↦ by
@@ -172,7 +185,7 @@ theorem Leaves.trans {Gv1 : List HeapBlock} {n1 : MachineData} (hV : V.Laws)
         rcases hx3 with hx | hx | hx | hx
         · exact (hby p hx).2.2
         · exact fin (h0.own p hx)
-        · exact .inr (.inr (.inl (unm p hx)))
+        · exact fin (unm p hx)
         · exact fin (giv p hx)
       writes := fun p hp ↦ by
         rw [hd] at hp
@@ -186,7 +199,7 @@ theorem Leaves.trans {Gv1 : List HeapBlock} {n1 : MachineData} (hV : V.Laws)
         rcases h1.writes p hp with hx | hx | hx | hx
         · exact hwr p hx
         · exact fin (h0.own p hx)
-        · exact .inr (.inr (.inl (unm p hx)))
+        · exact fin (unm p hx)
         · exact fin (giv p hx)
       lines := h1.lines
       lineSrc := fun b hb ↦ (h1.lineSrc b hb).elim (h0.lineSrc b) fun hx ↦ .inr fun i hi ↦ src _ (hx i hi)

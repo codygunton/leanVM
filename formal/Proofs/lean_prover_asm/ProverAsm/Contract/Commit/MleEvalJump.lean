@@ -186,14 +186,15 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   · -- `SharedApart`: the pool's memory is the same.
     rw [hmr]
     refine ⟨fun q hq ↦ hsa.1 q (hpmE q hq), hsa.2.1, hsa.2.2.1, fun q hq ↦ ?_,
-      fun hT l hl q hq ↦ ?_, hsa.2.2.2.2.2.of_agree hk fun hT q hq ↦ ag q ?_⟩
+      fun hT q hq ↦ ?_, hsa.2.2.2.2.2.of_agree hk fun hT q hq ↦ ag q ?_⟩
     rotate_left
-    · obtain ⟨h1, h2, h3, h4, h5⟩ := hsa.2.2.2.2.1 hT l hl q hq
-      exact ⟨by rw [hSR]; exact h1, h2, h3, h4, fun r hr ↦ h5 r (hsub.subset hr)⟩
+    · obtain ⟨h1, h2, h3, h4, h5⟩ := hsa.2.2.2.2.1 hT q hq
+      refine ⟨by rw [hSR]; exact h1, h2, h3, h4, fun r hr hin ↦ (List.mem_append.mp hr).elim (fun hw ↦ ?_) id⟩
+      -- a writable region is none of the read-only ones
+      have hnw := (hrg.1.1 r hw).1.1
+      exact (Fragment.not_apart hnw hnw hin hin (hrg.2.2 r (h5 r (List.mem_append_left _ hw) hin) r hw)).elim
     · -- What a worker's start reads: the slots, vtables and `tls_index`es, all off the stack.
-      rcases hq with hq | ⟨l, hl, hq⟩
-      · exact (hsa.2.2.2.1 q (.inr (.inr ⟨hT, .inr hq⟩))).1
-      · exact (hsa.2.2.2.2.1 hT l hl q hq).1
+      exact (hsa.2.2.2.2.1 hT q hq).1
     obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2.1 q (hq.imp (Or.imp_left (hpmE q)) (hwmE q))
     exact ⟨by rw [hSR]; exact h1, h2, h3, fun hin ↦ h4 (hmono (hsub.append_left _) q hin)⟩
   · -- The `tls_index`'s offset word.

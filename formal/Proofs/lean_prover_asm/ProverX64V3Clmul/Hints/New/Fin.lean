@@ -16,7 +16,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim run_blk wordAt_write load_word
-  callS_then shr6_eval ult_ofNat not_inRange_of_apart)
+  callIn_then shr6_eval ult_ofNat not_inRange_of_apart)
 
 @[expose] public section
 
@@ -50,12 +50,18 @@ theorem len_word [Kraken.Labels] {d : DataMem} {h : GPowHdr} {t : GPow} (hg : GP
   have := hg.1.2.2.1
   rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, loc_off] at this
 
+/-- `GPow::extend(self, n)`, its stops in `Stp`. -/
+@[expose] def ExtendIn (Stp : MachineState → Prop) (rt : Runtime) (S n : Nat) : Prop :=
+  ∀ σ h t, SpecOrStopIn Stp (Kraken.label! gpowExtendLabel)
+    (fun m ↦ GPowPre rt (S + extendFrame) σ h t m ∧ (reg m .rsi).toNat = n)
+    (fun m m' ↦ ∃ σ' h', GPowPost rt (S + extendFrame) σ σ' (reg m .rdi) h h' t
+      (t.extend (reg m .rsi).toNat) (fun _ ↦ False) none none m m')
+
 /-- **From `b29` to `b30`**, `extend` called, which may stop, if `upto / 64 ≥ 1`. -/
-theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
-    (hext : 1 ≤ (reg c.m0 .rsi).toNat / 64 → ExtendSpec c.rt c.T)
+theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) {Stp : MachineState → Prop}
+    (hext : ExtendIn Stp c.rt c.T (reg c.m0 .rsi).toNat)
     {st : MachineState} (H : AtGP k c st) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (1 ≤ (reg c.m0 .rsi).toNat / 64 ∧ AtStop st') ∨ AtCopy k c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ AtCopy k c st') st := by
   obtain ⟨hpc, hrsp, hdf, σ, h, cr, hgp, hrbx, hr14, hkeep⟩ := H
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
   let ret29 := (Host.addrOf (k + b29Offset + b29.length)).toBitVec
@@ -123,8 +129,8 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c)
           (List.Sublist.refl _)
       · rw [erdi2]
         exact cr2.constsOff C (o := 128) (n := 648) (by decide) (by decide) fun b h ↦ h
-    refine callS_then hpc2 (hext hgrow σ h base) hpre (fun st3 hpc3 hrsp3 hpost ↦ ?_)
-      fun st' hs ↦ .done _ (.inl ⟨hgrow, hs⟩)
+    refine callIn_then hpc2 (hext σ h base) ⟨hpre, congrArg BitVec.toNat ersi2⟩ (fun st3 hpc3 hrsp3 hpost ↦ ?_)
+      fun st' hs ↦ .done _ (.inl hs)
     obtain ⟨σ', h', hdf3, hrt, hown, hgp3, hswap, hmv, -, -, hdisj, hhk3⟩ := hpost
     simp only [erdi2, ersi2] at hrt hown hgp3 hswap hmv hdisj
     have hpos : ∀ b ∈ h'.blocks (base.extend (reg c.m0 .rsi).toNat), 0 < b.2 :=

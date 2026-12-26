@@ -219,6 +219,23 @@ theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 28
     rw [inRange_iff (by rw [hfa]; omega), hfa]
     omega
 
+/-- No read-only region of `OodPre` has the frame's size, so the frame is none of them. -/
+theorem argRo_size {tls : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ argRo tls) : r.2 ≠ 2896 := by
+  have ht : ∀ t ∈ oodTables, t.2.length ≠ 2896 := by decide +kernel
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨t, h, rfl⟩ := List.mem_map.mp hr
+        exact ht t h
+      · obtain ⟨v, h, rfl⟩ := List.mem_map.mp hr
+        obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
+        exact show vtableCall + 8 ≠ 2896 by decide
+    · obtain rfl := List.mem_singleton.mp hr
+      exact show ProverAsm.Statement.TranscriptTier.rcSize ≠ 2896 by decide
+  · unfold ProverAsm.Statement.tlsIndexRegions at hr
+    obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr
+    exact show (16 : Nat) ≠ 2896 by decide
+
 /-! ## The memory of the pool and of its threads
 
 `DispatchMem` lets the pool's threads write the pool's memory and, with two threads or more, their own (`LateMem`), at any
@@ -229,7 +246,7 @@ theorem shared_of_pool {σ : RtState} {d : DataMem} {q : BitVec 64}
     (h : PoolMem pool wp T d q ∨ 2 ≤ T ∧ LateMem σ T sc.tbs q) :
     DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q :=
   h.elim (fun h => .inl (.inl h)) fun ⟨hT, h⟩ =>
-    .inr (h.elim (fun h => .inr ⟨hT, .inl h⟩) fun ⟨i, _, hi, h⟩ => .inl ⟨i, hi, .inr h⟩)
+    .inr (h.elim (fun h => .inr ⟨hT, h⟩) fun ⟨i, _, hi, h⟩ => .inl ⟨i, hi, .inr h⟩)
 
 /-- **After code that dispatches** the pool's memory and what its threads may write are the start's: a worker that started
 since then has the record that the start names. -/
@@ -256,18 +273,17 @@ theorem shared_back {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat �
     (h : DispatchReads pool wp T cell d.dmem q ∨ WorkerMem σ wp T sc.tbs d.dmem q) :
     DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q := by
   have hs : SameThreads σ0 σ := hD.2.2.2.2.2.2.2
-  rcases h with (h | h) | ⟨i, hi, ⟨hT, h0, ho, h⟩ | h⟩ | ⟨hT, h | h⟩
+  rcases h with (h | h) | ⟨i, hi, ⟨hT, h0, ho, h⟩ | h⟩ | ⟨hT, h⟩
   · exact shared_of_pool (pool_back hD (.inl h))
   · exact .inl (.inr h)
   · -- a started worker's thread block is its record
     have he := ((hD.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho
     rw [he, hs.2] at h
-    exact .inr (.inr ⟨hT, .inl (.inl ⟨i, h0, hi, .inl h⟩)⟩)
+    exact .inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl h⟩⟩)
   · exact .inr (.inl ⟨i, hi, .inr h⟩)
-  · refine .inr (.inr ⟨hT, .inl ?_⟩)
+  · refine .inr (.inr ⟨hT, ?_⟩)
     unfold StartMem at h ⊢
     rwa [hs.2] at h
-  · exact .inr (.inr ⟨hT, .inr h⟩)
 
 /-- **The bytes of `SharedApart` are data memory at the start.** -/
 theorem shared_mapped (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) {q : BitVec 64}
@@ -279,7 +295,7 @@ theorem shared_mapped (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge 
   · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hq
     exact (hst hT).1 q (.inl (.inl ⟨i, h0, hi, .inl hq⟩))
   · exact (PoolReady.tlsByte hready hi (.inr (.inl hq))).1
-  · exact (hst hT).1 q (hq.imp_right fun h => Or.inl h)
+  · exact (hst hT).1 q (.inl hq)
 
 /-- **The pool's memory and what its threads may write** is data memory at the start, off the stack and the return address,
 none of the runtime's and of its GOT slots, in no worker's scratch, and apart from the frame and `OodPre`'s regions. -/

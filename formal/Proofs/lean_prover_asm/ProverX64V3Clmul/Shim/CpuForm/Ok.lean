@@ -25,7 +25,7 @@ open LeanVM.Extraction LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Contract.Prove.Form (EnvVocab Leaves Source Freed RunOf RunShape source_outer not_line_of_off)
 open ProverAsm.Statement.Commit.X64 (InRegions RegionsApart)
 open ProverX64V3Clmul.Prove.CpuProve (code)
-open ProverAsm.Runtime.X64.FinishGrow (rsp_sub unm_of_kept)
+open ProverAsm.Runtime.X64.FinishGrow (rsp_sub)
 open ProverX64V3Clmul.Shim.CpuProve (okRun tail base objs frameRs base_toNat mk_regions region0 region1 base0
   scratchRet_of_frame scratchRet_callee apart_frame fieldOf_move leaf_copy frame_word inLim_res
   proveBytes_ok)
@@ -142,7 +142,6 @@ theorem pe_pre (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuProv
   have hfs : CpuProve.frameSize = 1024 := rfl
   obtain ⟨⟨hS0, hS0', -⟩, -⟩ := id H.rt
   have hbt := base_toNat (m0 := m0) (by omega)
-  have hk : Kept m0.dmem d.dmem := N.leaves.post.1.2
   have hdi : (reg m0 .rdi, 296) ∈ objs m0 := List.mem_cons_self
   have hsi : (reg m0 .rsi, 216) ∈ objs m0 := List.mem_cons_of_mem _ List.mem_cons_self
   have h8m : (reg m0 .r8, 48) ∈ objs m0 := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -244,7 +243,7 @@ theorem pe_pre (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuProv
       cases h1
   refine ⟨rtpre_callee H hS N hrsp, N.df,
     ProveFrame.callee (n := CpuProve.frameSize) H.reads.frame hS0 hS hrsp h16 hro,
-    H.imageKeeps H.reads.image N.leaves.on hcall hk hro,
+    H.imageKeeps H.reads.image N.leaves.on hcall hro,
     fun p hp ↦ ⟨(N.caller H (H.caller_ro hp)).1, (N.caller H (H.caller_ro hp)).2.1⟩, ?_, by rw [hrdx]; exact hexec,
     hshape, by rw [hrcx]; exact hvec, ?_, fun b hb ↦ ?_, fun b hb i hi h ↦ hstay b hb i hi (hcall _ h), ?_,
     N.leaves.lines, fun j hj ↦ ?_, by rw [hr9], hρ.1, hρ.2, hobj, ⟨fun r hr ↦ (hobj r hr).2.1, ?_⟩, fun q hq ↦ ?_,
@@ -354,7 +353,8 @@ theorem pe_post {σ2 : RtState} {E2 : V.Env} {dt2 : Option GPowHdr} {rbl : List 
     (m' := { m0 with dmem := d2.dmem }) (Gv := []) (Gv1 := hd) (bl := hd) H.laws N.leaves (Eq.refl d.dmem) L
     H.rt.2.2.1 (fun b hb h0 ↦ hb.elim (fun h ↦ absurd h List.not_mem_nil) fun h ↦ H.laws.lines_live H.state b h h0)
     (fun _ h ↦ h) (fun p ⟨r, hr, hp⟩ ↦ ?_) (fun p hp ↦ (scratch_callee H.rt hS hrsp hp).1)
-    (fun T hT ↦ ?_) (Eq.refl d2.dmem) ⟨fun _ _ ↦ rfl, N.leaves.post.1.2.trans L.post.1.2⟩ H.df, L.df⟩
+    (fun T hT ↦ ?_) (Eq.refl d2.dmem) ⟨fun _ _ ↦ rfl, fun p h h0 ↦
+      L.post.1.2 p (fun hr ↦ ?_) (N.leaves.post.1.2 p h h0)⟩ H.df, L.df⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
     · rw [hrdi] at hp
@@ -365,6 +365,12 @@ theorem pe_post {σ2 : RtState} {E2 : V.Env} {dt2 : Option GPowHdr} {rbl : List 
       exact .inr (scratch_of_frame H.rt hS1 (o := 384) (n := 24) (by decide) hp)
   · rw [← N.leaves.threads T hT]
     exact htop
+  · -- the callee releases what the function might take, and that is mapped
+    rcases N.src_trans (fun _ h ↦ h) (hr.imp_right .inr) with hs | hs | hs
+    · exact h (.inl hs)
+    · rw [Option.isNone_iff_eq_none.mp hs] at h0
+      cases h0
+    · exact h (.inr hs)
 
 /-- **The call of `prove_execution`**: the run moved to `80(%rsp)`, the lanes' `Vec` to `376(%rsp)`, then
 `prove_execution`'s contract to `tail 67`. -/
@@ -372,9 +378,9 @@ theorem okRun_step {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     (hpe : Form.ProveExecutionSpec V PR C XR rt Sc cell tb off x) (hon : V.On E cell tb off)
     (hS : Sc + CpuProve.frameSize ≤ S) (H : In V PR rt S σ0 E dt x PW program bl m0) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH okRun (OkP V XR rt S E dt σ0 m0 x program)
+    (hA : AtC V E dt σ0 S k m0 okRun (OkP V XR rt S E dt σ0 m0 x program)
       g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC V E dt σ0 S k m0
       (tail 67) (FinP V C rt S σ0 E dt m0 x program) g' st') ∨ AtAllocFailure st') st := by
   have hS1 : CpuProve.frameSize ≤ S := by omega
   have hfs : CpuProve.frameSize = 1024 := rfl
@@ -455,7 +461,8 @@ theorem okRun_step {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
   have hth : V.threads E2 = V.threads E1 := L.threads _ htop
   have hnw1 := ((frame_facts H hS1).1 (reg m0 .rdi, 296) (by simp [frameRs])).1
   refine ⟨⟨L.post.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hr i hi h ↦
-      not_ent h ((regions_ent H hS1 hreg hr).2 i hi), L.post.1.2, L.post.1.1⟩,
+      not_ent h ((regions_ent H hS1 hreg hr).2 i hi),
+      H.kept_call L.post.1.2 fun p hr ↦ N.src_trans (fun _ h ↦ h) (hr.imp_right .inr), L.post.1.1⟩,
     (fun c hc ↦ by cases hc), fresh2_none (by decide : (tail 67).rs.length ≤ 4),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
@@ -481,7 +488,7 @@ theorem okRun_step {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     · exact .inr (.inl (N2.table_out H h))
     · obtain ⟨i, hi, rfl⟩ := InRange.offset h
       exact .inr (.inl (H.src_out ((N.leaves.out.2 b hb).2.2 i hi)))
-    · exact .inr (.inl (.inr (unm_of_kept N.leaves.post.1.2 h)))
+    · exact .inr (.inl (H.src_out (N.unm_src h)))
   · rw [hrdi] at hres
     rw [proveBytes_ok (C := withRun C (.ok e, ks)) ⟨hr1, hr4⟩ rfl]
     exact hres

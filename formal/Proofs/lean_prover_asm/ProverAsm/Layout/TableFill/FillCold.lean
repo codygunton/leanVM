@@ -37,7 +37,6 @@ theorem rtMem_one (d : DataMem) : RtMem σ 1 (lineU (l 0)) d = RtMem σ 1 l d :=
 theorem offRt_one (p : BitVec 64) : OffRt σ 1 tbs off (lineU (l 0)) p = OffRt σ 1 tbs off l p := by
   simp only [OffRt, lineU, Nat.lt_one_iff, forall_eq]
 
-omit [Kraken.Labels] in
 theorem tlsScratch_one (d : DataMem) : TlsScratch σ 1 tbs off (lineU (l 0)) d = TlsScratch σ 1 tbs off l d := by
   simp only [TlsScratch, lineU, Nat.lt_one_iff, forall_eq]
 
@@ -69,17 +68,18 @@ where the head's facts say. -/
 theorem rtAfter_head {σc σ' : RtState} {T n : Nat} {d0 d : MachineData} (hd : HeadMem c σc d0.dmem) {sc' : Scratches}
     {rt : Runtime} (h : DispatchRtAfter rt σc σ' T 1 1 n c.pool c.wp c.pool c.wp c.cell c.sc sc' [] d0 d) :
     DispatchRtAfter rt c.σ σ' T 1 1 n c.pool c.wp c.pool c.wp c.cell c.sc sc' [] c.m0 d := by
-  obtain ⟨h1, h2, h3, -, -, h6, h7, h8⟩ := h
+  obtain ⟨h1, h2, h3, -, -, h6, h7, h8, h9⟩ := h
   have rtm : ∀ q, RtMem σc 1 c.sc.lines d0.dmem q → RtMem c.σ 1 c.sc.lines c.m0.dmem q := by
     rintro q (h | h | h)
-    · exact (hd.2.2.2.2 q h).elim .inl (.inr ∘ .inl)
+    · exact (hd.2.2.2.2.1 q h).elim .inl (.inr ∘ .inl)
     · exact .inr (.inl (isNone_of_kept hd.1 h))
     · exact .inr (.inr h)
   refine ⟨h1, h2, fun b hb ↦ h3 b (by rw [hd.2.2.2.1]; exact hb), fun q hq ↦ absurd hq.1 (by decide),
     fun i hi hi' ↦ absurd hi (by omega), fun i hi p hp ↦ (h6 i hi p hp).imp_left (rtm p),
-    fun b hb hn p hp ↦ (h7 b hb (by rw [hd.2.2.2.1]; exact hn) p hp).imp_left (rtm p), fun p hp ↦ ?_⟩
+    fun b hb hn p hp ↦ (h7 b hb (by rw [hd.2.2.2.1]; exact hn) p hp).imp_left (rtm p), fun p hp ↦ ?_,
+    fun _ ↦ ⟨(h9 rfl).1.trans hd.2.2.2.2.2.1, (h9 rfl).2.trans hd.2.2.2.2.2.2⟩⟩
   rcases h8 p hp with h | h | h
-  · exact (hd.2.2.2.2 p h).imp_right .inl
+  · exact (hd.2.2.2.2.1 p h).imp_right .inl
   · exact .inr (.inl (isNone_of_kept hd.1 h))
   · exact .inr (.inr h)
 

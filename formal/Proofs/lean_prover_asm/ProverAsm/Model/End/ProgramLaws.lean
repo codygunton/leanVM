@@ -133,8 +133,9 @@ def ElemIn (R : BitVec 64 → Prop) (d : DataMem) (e : BitVec 64) (x : String ×
 `ProgramIn` on its 216 bytes and its blocks; a witness element `PR.witnessElem` holds is `ElemIn`
 on its 48 bytes and its blocks; each when those bytes and blocks do not wrap around (the caller's
 live blocks and objects do not); a program with hints owns their map's table, a block of `33` bytes
-(a 32-byte bucket and a control byte) and more for each entry. The instance belongs to the representation's (`Program::new`'s
-integrator). -/
+(a 32-byte bucket and a control byte) and more for each entry; the
+program's instructions are a `Vec` of a capacity below `2 ^ 63` and an aligned pointer that is not null. The instance
+belongs to the representation's (`Program::new`'s integrator). -/
 structure ProgramLaws (PR : ProgramRepr) : Prop where
   program : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock}, PR.programAt d a p bl → NoWrap a 216 → (∀ b ∈ bl, NoWrap b.1 b.2) →
@@ -145,6 +146,8 @@ structure ProgramLaws (PR : ProgramRepr) : Prop where
   hints : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock}, PR.programAt d a p bl → p.decoded.hints ≠ [] →
     ∃ b ∈ bl, 33 * p.decoded.hints.length + 16 ≤ b.2
+  progVec : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock},
+    PR.programAt d a p bl → wordOf d a 8 < 2 ^ 63 ∧ wordOf d (a + 8#64) 8 ≠ 0 ∧ wordOf d (a + 8#64) 8 % 8 = 0
 
 end
 

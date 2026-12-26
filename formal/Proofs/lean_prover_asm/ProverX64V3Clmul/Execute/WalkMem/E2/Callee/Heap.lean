@@ -196,7 +196,7 @@ theorem memHeapBase_spec (hH : HeapFullSpec rt S) :
   intro σ hm x tb m ⟨P, hO, hU⟩
   have e : Kraken.label! heapBaseLabel = Kraken.label! ExecuteMem2.entryLabel := rfl
   rw [e]
-  exact (hH σ hm.pt hm.pg x hm.gh tb m (heapPre P hO hU)).mono fun st hs ↦
+  exact ((hH σ hm.pt hm.pg x hm.gh tb).orStop m (heapPre P hO hU)).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hpost⟩ ↦ ⟨h1, h2, heapPost P hO hpost⟩
 
 /-- **`heap_base::<Mem>` as a call on the `Mem`**, from `GPow::log_miss`'s contract. -/

@@ -372,12 +372,8 @@ theorem threadRo_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge p
   have hm : (m0.dmem.get? q).isSome := (hsh.2.2.2.2.2 hT).1 q (.inr hq)
   obtain ⟨hsr, ho, hsc, hfr⟩ : ¬ scratchRet m0 S q ∧ ¬ σ0.own q ∧ ¬ InRegions (sc.regions T) q ∧
       ¬ InRange (Fragment.fragBase m0) 2896 q := by
-    rcases id hq with hg | ⟨l, hl, hin⟩
-    · obtain ⟨h1, h2, -, h3⟩ := hsh.2.2.2.1 q (.inr (.inr ⟨hT, .inr hg⟩))
-      exact ⟨h1, h2, fun ⟨r, hr, h'⟩ => h3 ⟨r, List.mem_append_left _ hr, h'⟩,
-        fun h' => h3 ⟨_, List.mem_append_right _ List.mem_cons_self, h'⟩⟩
-    · obtain ⟨h1, h2, -, h3, h4⟩ := hsh.2.2.2.2.1 hT l hl q hin
-      exact ⟨h1, h2, h3, fun h' => (show (2896 : Nat) ≠ 16 by decide) (congrArg Prod.snd (h4 _ List.mem_cons_self h').1)⟩
+    obtain ⟨h1, h2, -, h3, h4⟩ := hsh.2.2.2.2.1 hT q hq
+    exact ⟨h1, h2, h3, fun h' => argRo_size (h4 _ List.mem_cons_self h') rfl⟩
   have hnone : ¬ (m0.dmem.get? q).isNone := not_none_of_some hm
   have hslots : ∀ s ∈ slotsO, s.1 + s.2 ≤ 2888 := by decide
   refine ⟨hm, ?_, fun hs => hfr ?_⟩
@@ -660,7 +656,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   · -- what a dispatch reads
     rw [hmr]
     have hsh := hF.sharedApart
-    refine ⟨fun q hp hs => ?_, hsh.2.1, hsh.2.2.1, fun q hq => ?_, fun hT l hl q hq => ?_, ?_⟩
+    refine ⟨fun q hp hs => ?_, hsh.2.1, hsh.2.2.1, fun q hq => ?_, fun hT q hq => ?_, ?_⟩
     · refine (pool_back hD (.inl hp)).elim (fun hp => hsh.1 q hp hs) fun ⟨hT, hl⟩ => ?_
       obtain ⟨-, -, hst, hgp⟩ := hready.2.2.1 hT q hl
       rcases hs with hs | hs | hs | hs
@@ -679,15 +675,24 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         · exact hin ⟨_, List.mem_append_right _ List.mem_cons_self, hA1 q hA⟩
         · exact hheap q hZ (shared_mapped h hq0) ho
         · exact hin ⟨r', List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hkrA hr'))), hin''⟩
-    · -- the `tls_index`es that a worker's start reads: a region holds a byte of one only where `OodPre` lists it
-      obtain ⟨hsr, ho, hgot, hsc, hrg⟩ := hsh.2.2.2.2.1 hT l hl q hq
-      have hmq : (m0.dmem.get? q).isSome := (hsh.2.2.2.2.2 hT).1 q (.inr (.inr ⟨l, hl, hq⟩))
+    · -- what only the threads' code reads: a region holds a byte of it only where `OodPre` lists it as read-only
+      obtain ⟨hsr, ho, hgot, hsc, hrg⟩ := hsh.2.2.2.2.1 hT q hq
+      have hmq : (m0.dmem.get? q).isSome := (hsh.2.2.2.2.2 hT).1 q (.inr hq)
+      -- a writable region that the fragment keeps is none of `OodPre`'s read-only ones
+      have hself : ∀ t ∈ [(proveOodLoc.stack m0, 8 * stack.length), (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)],
+          ¬ InRange t.1 t.2 q := fun t ht hin =>
+        have hrd := hrg t (List.mem_cons_of_mem _ (List.mem_append_left _ (hkrA (hKlK t ht)))) hin
+        Fragment.not_apart (hnwK t (hKlK t ht)) (hnwK t (hKlK t ht)) hin hin (hR.cross hrd (hKlW.subset ht))
       refine ⟨fun hs => hsr (Fragment.callee_scratchRet hstk hSr hrsp hs), hnotOwn q hmq ho, hgot, hsc,
         fun r hr hin => ?_⟩
-      rcases hcls r hr with rfl | rfl | hrK
-      · exact ((show (2896 : Nat) ≠ 16 by decide) (congrArg Prod.snd (hrg _ List.mem_cons_self (hA1 q hin)).1)).elim
-      · exact (hheap q hin hmq ho).elim
-      · exact hrg r (List.mem_cons_of_mem _ (List.mem_append_left _ (hkrA hrK))) hin
+      rcases List.mem_append.mp hr with hr | hr
+      · simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl | rfl
+        · exact (argRo_size (hrg _ List.mem_cons_self (hA1 q hin)) rfl).elim
+        · exact (hself _ List.mem_cons_self hin).elim
+        · exact (hheap q hin hmq ho).elim
+        · exact (hself _ (List.mem_cons_of_mem _ List.mem_cons_self) hin).elim
+      · exact hr
     · -- the threads stay ready to start: nothing wrote the words that a start reads
       have hsr : StartReady σ0 T sc.tbs d1.dmem := hsh.2.2.2.2.2.of_agree hk fun hT q hq => by
         obtain ⟨h1, h2, h3⟩ := threadRo_off h hT hq

@@ -383,7 +383,7 @@ theorem tls0 (σ : RtState) (d : DataMem) : TlsScratch σ 0 (fun _ ↦ 0) 0 (fun
 
 /-- The runtime at the entry. -/
 theorem Ok.rtNow0 (hx : Ok x) : RtNow x [] x.m0.dmem :=
-  ⟨⟨x.σ0, hx.rtAt, tls0 _ _, by simp, fun p h ↦ .inl h, fun _ hb ↦ (nomatch hb), fun _ _ h ↦ h⟩,
+  ⟨⟨x.σ0, hx.rtAt, tls0 _ _, by simp, fun p h ↦ .inl h, fun _ hb ↦ (nomatch hb), fun _ _ h ↦ h, rfl, rfl⟩,
     holeNow_refl _⟩
 
 /-- **The runtime survives a write off it** (`Tramp.RtNow.frame`), and so does the hole: the
@@ -435,6 +435,7 @@ theorem Ok.rtPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
 unchanged) or a block of `n` bytes handed out, now the function's newest. -/
 theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (BitVec 64 × Nat)}
     (hlive : σ.live = bs ++ x.σ0.live) (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
+    (hthr : SameThreads x.σ0 σ)
     (hborn : ∀ b ∈ bs, ∀ i < b.2,
       x.σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (b.1 + BitVec.ofNat 64 i))
     (hk0 : Kept x.m0.dmem m1.dmem) (hhn : HoleNow x.m0 m1.dmem)
@@ -453,10 +454,10 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
       ¬ scratch m1 S q := fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
-  · exact .inl ⟨h0, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _) hown hk0
+  · exact .inl ⟨h0, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _) hown hthr hk0
       hhn hkh hpost hG hcell (by rw [hl, hlive]) hborn, hh2⟩
   · refine .inr ⟨hne, hh, hal, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _)
-      hown hk0 hhn hkh hpost hG hcell (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_, hh2⟩
+      hown hthr hk0 hhn hkh hpost hG hcell (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_, hh2⟩
     rcases List.mem_cons.mp hb with rfl | hb
     · rcases (hh.2.2 i hi).1 with h | h | h
       · exact hown _ h

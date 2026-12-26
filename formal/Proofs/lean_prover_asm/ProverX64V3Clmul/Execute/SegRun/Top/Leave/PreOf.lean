@@ -112,9 +112,9 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
       have hi' : r ∈ segRunImageRegions := List.mem_append_right _ hs
       refine ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3, fun i hi ↦ ?_⟩
       have hq : InRegions segRunImageRegions (r.1 + BitVec.ofNat 64 i) := ⟨r, hi', inRange_off0 hi⟩
-      obtain ⟨-, -, -, -, -, -, k7⟩ := h4 i hi
+      obtain ⟨-, -, -, -, -, k7⟩ := h4 i hi
       refine ⟨(img hq).1.2.1, iown hq, stW (img hq), itab hq, h.ro_writes (.inl hq),
-        h.ro_reads (.inl hq) (hpre.poolOff.1 _ hq).2, fun b hb hin ↦ ?_⟩
+        fun b hb hin ↦ ?_⟩
       exact k7 b (Sofar.static_live h (img hq) hb hin).1 hin
   have hobjs := hpre.disj
   exact {
@@ -208,7 +208,9 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
     pool := h.pool
     poolReads := fun q hq ↦ ⟨fun hw ↦ (h.wOk q (.inr (hW hw))).2.2.1 hq, (h.reads q hq).2.1⟩
     poolNeeds := fun b hb ↦ h.not_needs (List.mem_append_left _ hb)
-    poolOff := Sofar.poolOff hpre h ht
+    poolOff := Sofar.poolOff h ht
+    vtVars := fun i hi hv ↦ hpre.vtVars i hi ((PoolVars.congr h.next.tls0).mp hv)
+    tabReads := h.tabReads
     stackLive := h.stackLive
     planHead := fun q hq ↦
       have ⟨q1, q2, _, q4⟩ := h.ro_quiet (.inr (.inr hq))

@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.GPowLogMiss ProverX64V3Clmul.Calib ProverX64V3Clmul.Runtime
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt wordAt_of_byteOf)
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -212,7 +213,7 @@ theorem n_find : c.S + 32 + findFrame = c.n := by simp only [Call.n, findFrame, 
 
 /-- **The call of `GPow::find`**, to `b1` with `findBelow x bound` in EAX:EDX. -/
 theorem callFind (C : Ctx c) (hfind : FindSpec c.rt (c.S + 32))
-    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st) {st : MachineState}
+    {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st) {st : MachineState}
     (hpc : st.pc = Kraken.label! gpowFindLabel) (hret : retOf st.data = Host.addrOf (k + b1Offset))
     (hrsp : rspOf st.data = c.F) (hrdi : reg st.data .rdi = c.a)
     (hrsi : reg st.data .rsi = reg c.m0 .rsi) (hrdx : reg st.data .rdx = reg c.m0 .rdx)

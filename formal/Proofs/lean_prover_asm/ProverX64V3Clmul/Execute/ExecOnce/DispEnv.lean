@@ -23,6 +23,19 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 
 @[expose] public section
 
+/-- **The pool's variables that no dispatch writes**, with the runtime at `σ`: `TOPOLOGY`, `GLOBAL_PANIC_COUNT` and the
+dispatcher's `WORKER_ID`. They are writable data, so no read-only data of the image shares a byte with them. Two
+read-only words may share theirs, so no contract keeps the image's constants off what the pool reads. -/
+def PoolVars [Kraken.Labels] (σ : RtState) (q : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
+    InRange (σ.tls 0 + addrOf workerIdDtpoffLabel) 8 q
+
+/-- The dispatcher's thread stays, and so do they. -/
+theorem PoolVars.congr [Kraken.Labels] {σ σ' : RtState} (h : σ'.tls 0 = σ.tls 0) {q : BitVec 64} :
+    PoolVars σ' q ↔ PoolVars σ q := by
+  unfold PoolVars
+  rw [h]
+
 /-- **The pool's environment**:
 - `Ok σ m T`: the pool on `T` threads, not set up or ready, the caller no pool task, no thread panicking;
 - `reads`: the bytes `Ok` depends on. Bytes that nothing writes (vtables, TLS descriptors) are not among them: the

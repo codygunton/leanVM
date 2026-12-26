@@ -307,7 +307,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
             addrOf grindVtableLabel + BitVec.ofNat 64 (vtableCall + i) := by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]
         have hi' : vtableCall + i < 48 := by unfold vtableCall; omega
-        refine keep0 _ (h.shared _ (.inr (.inl (inRange_add (by decide) hi)))).2.2 ?_
+        refine keep0 _ (h.slotOff _ (inRange_add (by decide) hi)).2.2 ?_
         rw [e]
         exact h.vtPool _ hi'
     · exact hw0.of_agree fun i hi ↦ keep0 _

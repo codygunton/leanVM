@@ -194,7 +194,7 @@ theorem dlog_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
     have hrdi : reg st1.data .rdi = c.slot 752 := (hm1.regs .rdi _ hrdi1).trans (hslot 752)
     have P := hon.dlogPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hW1 p hp).1, (hW1 p hp).2.1⟩) hrdi
       (by decide) hSd
-    refine call_leafS (env := env) hpc1 (hD s.σ s.tb) P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
+    refine call_leafS (env := env) hpc1 (hD s.σ s.tb).orStop P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
       fun st' h ↦ .done _ (.inl (.inr h))
     have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
     have hout : ∀ p, InRange (c.slot 752) 32 p → ¬ HeldReads c s p ∧ ¬ slotBytes c p :=

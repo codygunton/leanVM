@@ -87,8 +87,7 @@ structure MleParEnv (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
   regionsRo : RegionsRo σ m S ar mleRo
   scratchPre : ScratchPre T sc (ar ++ mleRo)
   panicFree : PanicFree S (ar ++ mleRo ++ sc.regions T) m
-  sharedApart : SharedApart σ S pool wp T cell sc (ar ++ mleRo) m
-    (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])
+  sharedApart : SharedApart σ S pool wp T cell sc (ar ++ mleRo) m mleRo
   scratchOff : ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p
   tlsMapped : Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16
   tlsOffset : WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0

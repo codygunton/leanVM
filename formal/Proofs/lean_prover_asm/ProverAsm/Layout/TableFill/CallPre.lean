@@ -112,7 +112,7 @@ theorem callPre_core {sl : List (Nat × Nat × DVal)} {m : MachineData}
   have hf : FrameOk K (kctx O c w0) := hI.fr
   have hstk : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
   have hkm : Kept c.m0.dmem m.dmem := Kept.trans hd.1 hk.kept
-  have hown : ∀ q, σc.own q → c.σ.own q ∨ (c.m0.dmem.get? q).isNone := hd.2.2.2.2
+  have hown : ∀ q, σc.own q → c.σ.own q ∨ (c.m0.dmem.get? q).isNone := hd.2.2.2.2.1
   have hcol := fillColRegions_eq (kind := c.kind) hH.wins
   have colWs : ∀ p, InRegions (fillColRegions c.kind c.a) p → InRegions c.ws p := fun p ⟨r, hr, hin⟩ ↦ by
     rw [hcol] at hr
@@ -171,7 +171,8 @@ theorem callPre_core {sl : List (Nat × Nat × DVal)} {m : MachineData}
   · exact ProverX64V3Clmul.Runtime.RtAt.of_same hI.rt hk.kept hk.same (fun q hq ↦ (pubSet_off hI hq).1)
       fun l hl i hi hq ↦ (pubSet_off hI hq).2 l hl i hi (ProverX64V3Clmul.DispKit.inRange_self _)
   · obtain ⟨h1, h2, h3, h4⟩ := hI.tls i hi
-    refine ⟨h1.of_sameOutside hk.kept hk.same fun j hj _ hq ↦ ?_, h2, h3, h4⟩
+    refine ⟨h1.of_sameOutside hk.kept hk.same fun j hj _ hq ↦ ?_, h2, h3, h4.1, h4.2.1,
+      fun p hp ↦ ⟨hk.kept p (h4.2.2.1 p hp).1, (h4.2.2.1 p hp).2⟩, h4.2.2.2⟩
     have hin : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes
         (scratchCell (c.sc.tbs i) c.sc.off + BitVec.ofNat 64 j) := inRange_add _ hj
     have hsc : InRegions (c.sc.regions c.T) (scratchCell (c.sc.tbs i) c.sc.off + BitVec.ofNat 64 j) :=
@@ -179,7 +180,7 @@ theorem callPre_core {sl : List (Nat × Nat × DVal)} {m : MachineData}
     rcases hq with h | h | ⟨-, h⟩ | h
     · exact (sc_off he hsc).2 ⟨_, it_ws_mem, h ▸ ProverX64V3Clmul.DispKit.inRange_self _⟩
     · exact (sc_off he hsc).1 (hstk (hf.frame_stk h))
-    · exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd _).mp h))).2.2.2 ⟨_, List.mem_append_left _ (cell_mem hi), hin⟩
+    · exact (he.reads _ (.inl ((poolMem_head he hd _).mp h))).2.2.2 ⟨_, List.mem_append_left _ (cell_mem hi), hin⟩
     · exact (sc_off he hsc).1 (hstk (hf.out_stack h).1)
   · have := jobOff p (hp.imp_right calleeStk)
     exact OffRt.head this.1 this.2 hown
@@ -225,20 +226,20 @@ theorem drainPre_of {k n Sd : Nat} {st : MachineState} (hst : AtDrain K k (kctx 
         · rw [hH.ctx] at hn
           exact (ro_facts he (.inl (ctx_reads he hn))).2.2.2.2.1 hpm
         · obtain ⟨o, -, ho, -, rfl⟩ := hH.frame _ ⟨r, hr', hin⟩ hn
-          exact (he.shared.2.2.2 _ (.inl hpm)).1 (hstk (hf.frame_stack ho))
+          exact (he.reads _ (.inl hpm)).1 (hstk (hf.frame_stack ho))
       · exact (ro_facts he (.inr (.inl ⟨r, hr', hin⟩))).2.2.2.2.1 hpm
     · exact (ro_facts he (.inl h)).2.2.2.2.1 hpm
     · exact (ro_facts he (.inr (.inr (.inl h)))).2.2.2.2.1 hpm
     · exact (ro_facts he (.inr (.inr (.inr h)))).2.2.2.2.1 hpm
     · rcases h with h | h | ⟨i, hi, hl⟩
-      · rcases hd.2.2.2.2 p h with h | h
+      · rcases hd.2.2.2.2.1 p h with h | h
         · exact (he.pool.facts.2.1 hpm.1).own p hpm h
         · exact not_isNone_of_isSome (he.pool.reads_mapped (.inl (.inl hpm))) h
       · exact not_isNone_of_isSome (he.pool.reads_mapped (.inl (.inl hpm))) (isNone_of_kept hkm h)
-      · exact (he.shared.2.2.2 _ (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _ (line_mem hi), hl⟩
+      · exact (he.reads _ (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _ (line_mem hi), hl⟩
   refine ⟨hinv, hheap, hrt, htls, hoff, hnj, hT56, fun i hi hw ↦ ?_, he.gTables.2.2.2.1, fun p hp hc ↦ ?_, hBf⟩
   · obtain ⟨r, hr, hin⟩ := colWs _ hw
-    exact (he.shared.2.2.2 _ (.inr (.inr (.inr (.inl (inRange_add _ hi)))))).2.2.2
+    exact (he.reads _ (.inr (.inr (.inr (.inl (inRange_add _ hi)))))).2.2.2
       ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)), hin⟩
   · rw [hst.rdi] at hc
     refine notPool p (hp.imp_right (Or.imp_left fun h ↦ hgb ▸ h)) ⟨hst.T2, .inl (counter_pool hc)⟩

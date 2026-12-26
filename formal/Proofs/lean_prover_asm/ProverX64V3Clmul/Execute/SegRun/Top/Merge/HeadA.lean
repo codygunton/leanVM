@@ -89,7 +89,7 @@ theorem slots_of_frame {d d' : DataMem}
     fw h.g (by decide) (by decide), fw h.prog (by decide) (by decide),
     fw h.counts (by decide) (by decide), fw h.rows (by decide) (by decide),
     fw h.inTask (by decide) (by decide), fw h.zero (by decide) (by decide),
-    fw h.mask (by decide) (by decide), fw h.anon (by decide) (by decide)⟩
+    fw h.mask (by decide) (by decide), fw h.anon (by decide) (by decide), h.itEq⟩
 
 /-- **The merge's setup words move** (the prediction's copies, `nn` and its masks; `fw`). -/
 theorem setup_of_frame {d d' : DataMem}
@@ -214,18 +214,21 @@ theorem OutsHeld.agree {yp : WalkState GPow} {own : List Region} {ob : BitVec 64
     exact ht i hi
   · exact ho _ hgs q hq
 
-/-- **`OutsRan` where memory agrees**, as `OutsHeld.agree`: the rows are in the outputs' block and their blocks. -/
+/-- **`OutsRan` where memory agrees**, as `OutsHeld.agree`, and on `POOL`'s `Once` word: the rows are in the outputs'
+block and their blocks. -/
 theorem OutsRan.agree {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own : List Region} {ob : BitVec 64}
     {obl : Nat → List Region} {L : Nat} {d d' : DataMem} (h : OutsRan c yp p n own ob obl L d)
     (ht : SegWalk.AgreeAt d d' (c.R + 1744#64) gpowBytes)
     (hc : SegWalk.AgreeAt d d' (c.R + 192#64) 8)
     (hf : ∀ r ∈ heldW, SegWalk.AgreeAt d d' (c.R + BitVec.ofNat 64 r.1) r.2)
     (hr : SegWalk.AgreeAt d d' (c.ra + 40#64) 8)
-    (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x) :
+    (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x)
+    (hu : SegWalk.AgreeAt d d' (addrOf ProverAsm.Runtime.poolLabel + 8#64) 4) :
     OutsRan c yp p n own ob obl L d' :=
   ⟨OutsHeld.agree h.toOutsHeld ht hc hf hr ho, fun i hi ↦ (h.rows i hi).keep fun q hq ↦ hq.elim
     (fun hq ↦ ho _ (OutsHeld.out h.toOutsHeld) q ⟨_, List.mem_singleton_self _, slot_sub hi hq⟩)
-    fun hq ↦ ho _ (h.sub i hi) q hq⟩
+    fun hq ↦ ho _ (h.sub i hi) q hq,
+    fun h' ↦ h.up (WordAt.of_agree h' fun i hi ↦ (hu i hi).symm)⟩
 
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
@@ -411,7 +414,7 @@ theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
           (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, (r.1 + r.2 ≤ 128 ∨ 136 ≤ r.1) ∧
             (r.1 + r.2 ≤ 168 ∨ 176 ≤ r.1) ∧ (r.1 + r.2 ≤ 240 ∨ 248 ≤ r.1)) r hr))
           (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
-            (by simp [objRegions]) (countsLen_in hi))) inOwn,
+            (by simp [objRegions]) (countsLen_in hi))) inOwn (fun i hi ↦ hS.safe _ (hso.pool_safe hi)),
         fw h24 (by omega) (by omega),
         fw h104 (by omega) (by omega), fw h16 (by omega) (by omega), ?_,
         fw h176 (by omega) (by omega)⟩
@@ -778,7 +781,9 @@ theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg
       OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 128 ∨ 136 ≤ r.1) r hr))
         (fun i hi ↦ ag _ (notA (c.ra, runBytes) (by simp) _ (countsLen_in hi))
-          (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
+          (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn
+        (fun i hi ↦ ag _ (hso0.pool_off hi (List.mem_append_right _
+          (List.mem_append_left _ (List.mem_singleton_self _)))) (hso0.pool_safe hi).2),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by

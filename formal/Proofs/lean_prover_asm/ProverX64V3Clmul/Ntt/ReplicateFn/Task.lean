@@ -80,11 +80,12 @@ theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : 
     have hr : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
       .inr (.inl (inRange_add_lt hi))
     obtain ⟨hsr, ho, -, hreg⟩ := h.reads hr
-    rcases hc with ((hs | he | hw | ⟨-, hpm⟩) | ho' | hu | hl)
+    rcases hc with ((hs | he | hw | ⟨hT, hpm | hpm⟩) | ho' | hu | hl)
     · exact hsr (Trace.scratchRet_of_scratch hs)
     · exact hreg ⟨_, List.mem_append_right _ RX.Pre.it_mem, by rw [he]; simp [InRange]⟩
     · exact hreg ⟨_, List.mem_append_right _ RX.Pre.win_mem, hw⟩
     · exact (h.shared.1 _ hpm) (.inl (inRange_add_lt hi))
+    · exact (h.ready.2.2.1 hT _ hpm).2.2.1 (.inl (inRange_add_lt hi))
     · exact ho ho'
     · have := RX.Pre.mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.ready.1.1)
         (inRange_add_lt (N := topoBytes) hi)

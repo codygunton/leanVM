@@ -75,7 +75,7 @@ variable [Host] {V : EnvVocab} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtSt
 
 /-- **`execute_with`'s precondition at the function's call of it**: nothing but the frame written since the entry. -/
 theorem exec_pre (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuProve.frameSize ≤ S)
-    (N : Now V rt S E dt σ0 m0 σ0 E dt [] d) (hrsp : rspOf d = base m0)
+    (N : Now V rt S E dt σ0 m0 σ0 E dt [] d) (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = base m0)
     (hkeep : ∀ a, ¬scratchRet m0 S a → d.dmem.get? a = m0.dmem.get? a)
     (hrdi : reg d .rdi = base m0 + BitVec.ofNat 64 384) (hrsi : reg d .rsi = reg m0 .rsi)
     (hrdx : reg d .rdx = reg m0 .rdx) (hrcx : reg d .rcx = reg m0 .rcx) (hr8 : reg d .r8 = reg m0 .r8)
@@ -86,7 +86,6 @@ theorem exec_pre (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuPr
   have hfs : CpuProve.frameSize = 1024 := rfl
   obtain ⟨⟨hS0, hS0', -⟩, -⟩ := id H.rt
   have hbt := base_toNat (m0 := m0) (by omega)
-  have hk : Kept m0.dmem d.dmem := N.leaves.post.1.2
   have hsi : (reg m0 .rsi, 216) ∈ objs m0 := List.mem_cons_of_mem _ List.mem_cons_self
   have h8m : (reg m0 .r8, 48) ∈ objs m0 := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hsame : ∀ q, V.Reads E m0.dmem q → d.dmem.get? q = m0.dmem.get? q :=
@@ -173,7 +172,7 @@ theorem exec_pre (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuPr
     by rw [hrcx]; exact hlen, fun j hj ↦ ?_⟩, by rw [hr9]; exact hv0, by rw [hr9]; exact hv2, hobj,
     ⟨fun r hr ↦ (hobj r hr).2.1, ?_⟩, fun l hl i hi h ↦ ?_, fun l hl i hi h ↦ ?_,
     { frame := ProveFrame.callee (n := CpuProve.frameSize) H.reads.frame hS0 hS hrsp h16 hro
-      image := H.imageKeeps H.reads.image (fun _ _ _ h ↦ h) hcall hk hro
+      image := H.imageKeeps H.reads.image (fun _ _ _ h ↦ h) hcall hro
       frameOff := fun p hp ↦ ⟨fun h ↦ (H.reads.frameOff p hp).1 ((hwr p).mp h), (H.reads.frameOff p hp).2⟩
       plan := H.reads.plan
       statics := H.reads.statics.frame hk (fun p hp ↦ hkeep p (hst p hp)) (fun _ h ↦ .inl h) (fun _ h ↦ .inl h) ?_
@@ -185,7 +184,7 @@ theorem exec_pre (H : In V PR rt S σ0 E dt x PW program bl m0) (hS : Sc + CpuPr
       tableOff := fun p hp ↦ ⟨fun h ↦ (H.reads.tableOff p hp).1 (hcall _ h),
         fun h ↦ (h4 p h).elim (H.reads.tableOff p hp).1 (H.reads.tableOff p hp).2.1,
         fun h ↦ (H.reads.tableOff p hp).2.2 ((hby p).mp h)⟩ },
-    H.laws.state_keep H.state hsame hk N.leaves.hole,
+    H.laws.state_keep H.state hsame hk N.leaves.hole N.leaves.post.2.2.1,
     ⟨fun p hp ↦ ?_, fun p hp ↦ H.off.2 p ((hwr p).mp hp)⟩⟩
   · rw [hrsi]
     exact ProgramRepr.programAt_copy hprog (fun i hi ↦ hkeep _ (hoffO _ hsi i hi))
@@ -270,7 +269,8 @@ theorem exec_post {σ1 : RtState} {E1 : V.Env} {dt1 : Option GPowHdr} {hd : List
   have hsc : ∀ p, scratch d Sc p → scratch m0 S p := fun p hp ↦ (scratch_callee H.rt hS hrsp hp).1
   have htop : ∀ T, TopologyAt T m0.dmem → TopologyAt T d.dmem := fun T hT ↦
     H.laws.topology_keep (E := E) (d := m0.dmem) (d' := d.dmem) hsame hT
-  have hs : Saved m0 { m0 with dmem := d2.dmem } := ⟨fun _ _ ↦ rfl, N.leaves.post.1.2.trans L.post.1.2⟩
+  have hs : SavedOff (Rel V E σ0) m0 { m0 with dmem := d2.dmem } :=
+    ⟨fun _ _ ↦ rfl, fun p h hp ↦ L.post.1.2 p h (N.leaves.post.1.2 p h hp)⟩
   have hnone : ∀ b ∈ ([] : List HeapBlock), b ∈ ([] : List HeapBlock) := fun _ h ↦ h
   exact ⟨Leaves.trans (m := m0) (m1 := d) (m2 := d2) (n1 := { m0 with dmem := d.dmem })
     (m' := { m0 with dmem := d2.dmem }) (Gv := []) (Gv1 := []) (bl := []) H.laws N.leaves (Eq.refl d.dmem) L
@@ -293,7 +293,7 @@ theorem exec_foot {σ1 : RtState} {E1 : V.Env} {dt1 : Option GPowHdr} {hd : List
   · exact .inr (.inl (.inr (.inr (.inl ((H.laws.writes_congr hsame a).mp h)))))
   · exact .inr (N2.table_out H h)
   · exact absurd h List.not_mem_nil
-  · exact .inr (.inr (ProverAsm.Runtime.X64.FinishGrow.unm_of_kept N.leaves.post.1.2 h))
+  · exact .inr (H.src_out (N.unm_src h))
 
 /-- **The run's facts at the cut**, from `execute_with`'s postcondition: the ghosts `20` to `22` are the `Vec`'s
 words. -/
@@ -313,12 +313,11 @@ theorem runP_of {σ1 : RtState} {E1 : V.Env} {dt1 : Option GPowHdr} {ebl kbl : L
           (fun k ↦ fieldOf d2.dmem (base m0 + BitVec.ofNat 64 384) (k + 1)) d2.dmem (.error (.execution e)) ebl) :
     RunP V XR rt S E dt σ0 m0 x program 384 (gC [] [] [(0, 8, 20), (0, 16, 21), (0, 24, 22)] env d2) d2 := by
   have hfs : CpuProve.frameSize = 1024 := rfl
-  have hk2 : Kept m0.dmem d2.dmem := N2.leaves.post.1.2
   obtain ⟨hle, hcap, hlanes, hkbl⟩ := hvec
   have hf : ∀ j < 3, (word d2.dmem (base m0 + BitVec.ofNat 64 (8 + 8 * j))).toNat =
       fieldOf d2.dmem (base m0 + BitVec.ofNat 64 8) j := fun j hj ↦ by
-    rw [word_toNat fun i hi ↦ hk2 _ (by
-      rw [addr_add]; exact (ent_frame H hS1 (by omega)).1)]
+    rw [word_toNat fun i hi ↦ N2.mine_mapped H (.inl (by
+      rw [addr_add]; exact scratchRet_frame H.rt hS1 (by omega)))]
     unfold fieldOf
     rw [addr_add]
   have h20 : (gC [] [] [(0, 8, 20), (0, 16, 21), (0, 24, 22)] env d2 20).toNat =
@@ -348,7 +347,7 @@ theorem entry_step {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     (hS : Sc + CpuProve.frameSize ≤ S)
     (H : In V PR rt S σ0 E dt x PW program bl m0) :
     Eventually (step1 Host.exe) (fun st' ↦ Done V C rt S σ0 E dt m0 x program st' ∨ AtAllocFailure st' ∨
-      ∃ g', At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH afterExec
+      ∃ g', AtC V E dt σ0 S k m0 afterExec
         (RunP V XR rt S E dt σ0 m0 x program 384) g' st')
       ⟨m0, Host.addrOf k⟩ := by
   have hS1 : CpuProve.frameSize ≤ S := by omega
@@ -414,7 +413,7 @@ theorem entry_step {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
       · rw [addr_add, wordOf_at hm (region0 hreg) (off := 8 + 8 * 2) (v := .lit 0) (by decide) (by decide +kernel)]
         rfl
     have hPre : Form.ExecuteWithPre V PR rt Sc σ0 E dt x PW program bl st1.data :=
-      exec_pre H hS N1 hrsp hkeep hrdi
+      exec_pre H hS N1 hk1 hrsp hkeep hrdi
         ((hm.regs .rsi (.var Reg64.rsi.idx) (by decide +kernel)).trans (g0_reg .rsi))
         ((hm.regs .rdx (.var Reg64.rdx.idx) (by decide +kernel)).trans (g0_reg .rdx))
         ((hm.regs .rcx (.var Reg64.rcx.idx) (by decide +kernel)).trans (g0_reg .rcx))
@@ -433,7 +432,8 @@ theorem entry_step {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     obtain ⟨σ', E1, dt1, ebl, kbl, L, -, htop, run, hrel, hvec, hrun⟩ := hq
     have N2 := exec_post H hS N1 hrsp hkeep hrdi hr9 L
     refine ⟨⟨L.post.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hr i hi h ↦
-        not_ent h ((regions_ent H hS1 hreg hr).2 i hi), L.post.1.2, L.post.1.1⟩,
+        not_ent h ((regions_ent H hS1 hreg hr).2 i hi),
+        H.kept_call L.post.1.2 fun p hr ↦ hr.imp_right .inr, L.post.1.1⟩,
       (fun c hc ↦ by cases hc), fresh2_none (by decide : afterExec.rs.length ≤ 4),
       (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
       fun a h ↦ .inl (covered_all (ex := exOf [] [(0, 8, 20), (0, 16, 21), (0, 24, 22)])

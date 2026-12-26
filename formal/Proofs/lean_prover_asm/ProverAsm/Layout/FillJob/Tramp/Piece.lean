@@ -103,7 +103,7 @@ theorem MemOk.ofPiece (hx : Ok O x) {m m' : MachineData} (hM : MemOk x m) (hk0 :
       RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i)) (hdf : m'.df = false)
     (hkeep : gPowBlocks m.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks m.dmem) p →
       m'.dmem.get? p = m.dmem.get? p) (hhk : HoleKept m m') : MemOk x m' := by
-  obtain ⟨hrt', htls', -, hlv, hown', hfr'⟩ := hstep
+  obtain ⟨hrt', htls', -, hlv, hown', hfr', -⟩ := hstep
   have back : ∀ p, RtMem σ x.T x.lines m.dmem p → RtMem x.σ0 x.T x.lines x.m0.dmem p :=
     fun p h ↦ rtMem_back hown hk0 h
   have blk : ∀ b ∈ gPowBlocks m'.dmem, (b ∈ gPowBlocks m.dmem) ∨

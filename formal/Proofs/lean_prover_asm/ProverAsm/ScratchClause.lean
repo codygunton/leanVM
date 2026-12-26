@@ -166,7 +166,7 @@ theorem sharedApart_of_entry
   refine ⟨fun q hq h ↦ ?_,
     Nat.le_trans (Nat.add_le_add_left (show topoBytes ≤ 24 by decide) _) (hsafe.1 _ topo_mem).2.1,
     Nat.le_trans (Nat.add_le_add_left (show poolStaticBytes ≤ 16 by decide) _) (hsafe.1 _ pool_mem).2.1,
-    fun q hq ↦ hq.elim (fun hq ↦ key q ?_) fun hq ↦ ?_, fun _ l hl q hq ↦ ?_,
+    fun q hq ↦ hq.elim (fun hq ↦ key q ?_) fun hq ↦ ?_, fun _ q hq ↦ ?_,
     startReady_of_entry hsafe hla hMS hMT hr hX hTI⟩
   · have hs := (hr.2.1 hq.1).statics q hq
     rcases h with h | h | h | h
@@ -183,8 +183,7 @@ theorem sharedApart_of_entry
   · obtain ⟨h1, h2, h3, h4, -⟩ := hthr q hq
     refine ⟨fun h ↦ h4 (hstk q h), h1, h2, fun ⟨r, hr, hqr⟩ ↦ ?_⟩
     exact (List.mem_append.mp hr).elim (fun hr ↦ h3 ⟨r, hr, hqr⟩) fun hr ↦ h4 (hrs q ⟨r, hr, hqr⟩)
-  · obtain ⟨h1, h2, h3, h4⟩ := key q (.inr (.inl ⟨_, tlsIndex_image
-      ((by decide : ∀ l ∈ threadTlsIndexes, l ∈ tlsIndexSyms) l hl), hq⟩))
+  · obtain ⟨h1, h2, h3, h4⟩ := key q (.inr (.inl (threadRo_image hq)))
     exact ⟨h1, h2, h3, fun ⟨r, hr, hqr⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hqr⟩,
       fun r hr hqr ↦ absurd ⟨r, List.mem_append_right _ hr, hqr⟩ h4⟩
 
@@ -198,6 +197,93 @@ theorem entry_sharedApart (hE : EntryImg tb (hostWorkerCell tb) hostScratchOff L
   hE.2.1.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, hL, hP, hW, hX, _⟩ ↦
     ⟨T, pool, wp, sc, h0, ho, hL, hr, fun _ hrs ↦
       sharedApart_of_entry hE hla hst hS ho hr hL hM hP hW hX hTI hrs⟩
+
+/-! ## `SCRATCH`'s `tls_index` -/
+
+/-- `SCRATCH` lies at the entry's offset: `hostScratchOff` is its label's address as a number. -/
+theorem scratchDtpoff_host : ScratchDtpoff hostScratchOff := by
+  unfold ScratchDtpoff hostScratchOff
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- A byte of the first `n` bytes of a static of `proverData` is in the statics' section. -/
+private theorem static_data {l : Label} {n : Nat}
+    (h : ∃ t ∈ proverData, t.1 = l ∧ n ≤ (t.2.map BinaryBridge.RelroItem.size).sum) {q : BitVec 64}
+    (hq : InRange (addrOf l) n q) : InRegions (relroRegions proverData) q := by
+  obtain ⟨t, ht, rfl, hn⟩ := h
+  exact ⟨_, List.mem_map.mpr ⟨t, ht, rfl⟩, Nat.lt_of_lt_of_le hq hn⟩
+
+/-- **`SCRATCH`'s `tls_index` at a call that reaches `SCRATCH` through `__tls_get_addr`** (`ScratchIndexPre`: `rows`'
+claims and the opener), from the end statements' premises at any state that keeps them: the image safe (`ImageSafe`),
+the loader's offset words and the `tls_index`es off the statics (`LoaderTls`), the statics' memory off the image
+(`StaticsMemSafe`) with the pool, the scratches, the dispatcher's thread-locals and the workers' memory in it
+(`WorkersMem`). The call's stack and the regions `rs` it writes are off the image: each is the caller's own or a live
+block (`image_byte`). `CxaThreadAtexitLinked` is a fact of the link. -/
+theorem scratchIndex_of_image {rs : List (BitVec 64 × Nat)} (hI : ImageSafe σ m.dmem) (hL : LoaderTls m)
+    (hcx : CxaThreadAtexitLinked) (hMS : StaticsMemSafe σ M)
+    (hMT : ∀ p, TlsCells tb (hostWorkerCell tb) hostScratchOff p → M p) (htb : sc.tbs 0 = tb)
+    (ho : sc.off = hostScratchOff) (hr : PoolReadyCore σ T pool wp (hostWorkerCell tb) sc m.dmem)
+    (hM : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (sc.regions T) p → M p)
+    (hW : WorkersMem σ T sc.tbs tb (hostWorkerCell tb) hostScratchOff M)
+    (hsw : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8)) (hstk : ∀ q, scratchRet m S q → ¬ InRegions imageRegions q)
+    (hrs : ∀ q, ProverAsm.Statement.Commit.X64.InRegions rs q → ¬ InRegions imageRegions q) :
+    ProverAsm.Statement.Commit.X64.ScratchIndexPre S σ T pool wp (hostWorkerCell tb) sc rs m := by
+  have hl : scratchTlsIndexLabel ∈ tlsIndexSyms := by decide
+  have hmem := tlsIndex_image hl
+  have him : ∀ {q}, InRange (addrOf scratchTlsIndexLabel) 16 q → InRegions imageRegions q := fun hq ↦ ⟨_, hmem, hq⟩
+  have hnM : ∀ {q}, InRange (addrOf scratchTlsIndexLabel) 16 q → ¬ M q := fun hq h ↦ (hMS _ h).2.2 (him hq)
+  -- the index is in no static
+  have hnD : ∀ {q}, InRange (addrOf scratchTlsIndexLabel) 16 q → ¬ InRegions (relroRegions proverData) q := fun hq ↦
+    hL.2 _ ⟨_, List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨_, hl, rfl⟩, rfl⟩, hq⟩
+  have h1 : ∀ {q}, ProverAsm.Statement.Commit.X64.InRegions
+      (tlsIndexRegions [addrOf scratchTlsIndexLabel]) q → InRange (addrOf scratchTlsIndexLabel) 16 q :=
+    fun ⟨r, hr, hq⟩ ↦ by
+      obtain rfl := List.mem_singleton.mp hr
+      exact hq
+  obtain ⟨hmap, hnw, -, hown⟩ := hI.1 _ hmem
+  refine ⟨⟨hmap, hnw, hL.1 _ hl⟩, fun r hr' ↦ ?_, ⟨hnw, ?_⟩, fun p hp hq ↦ hnM (h1 hq) (hM p (.inr hp)),
+    fun p hp hq ↦ hrs p hq (him (h1 hp)), fun q hq hq' ↦ ?_, ho ▸ scratchDtpoff_host, hcx⟩
+  · obtain rfl := List.mem_singleton.mp hr'
+    exact ⟨hmap, fun i hi ↦ ⟨(hown i hi).1, fun hp ↦
+      hnM (ProverAsm.Runtime.inRange_add hi) (hM _ (.inl hp))⟩⟩
+  · -- a common byte would be the lower end of one of the two
+    by_contra hA
+    unfold Apart at hA
+    push Not at hA
+    unfold NoWrap at hnw hsw
+    have hS := (rspOf m - BitVec.ofNat 64 S).isLt
+    have hx := (addrOf scratchTlsIndexLabel).isLt
+    by_cases hle : (addrOf scratchTlsIndexLabel).toNat ≤ (rspOf m - BitVec.ofNat 64 S).toNat
+    · refine hstk (rspOf m - BitVec.ofNat 64 S) ?_ (him ?_)
+      · unfold scratchRet InRange
+        rw [BitVec.sub_self]
+        exact Nat.succ_pos _
+      · unfold InRange
+        rw [BitVec.toNat_sub]
+        omega
+    · refine hstk (addrOf scratchTlsIndexLabel) ?_ (him ?_)
+      · unfold scratchRet InRange
+        rw [BitVec.toNat_sub]
+        omega
+      · unfold InRange
+        rw [BitVec.sub_self]
+        decide
+  · have hi := h1 hq'
+    have hP := hr.2.2.2.2.2.2.1
+    have hcell : InRange (hostWorkerCell tb) 8 q → M q := fun h ↦ hMT q (.inr (.inl h))
+    rcases hq with (h | h | h | h | h) | ⟨i, hiT, ⟨h2, h0, h4, h⟩ | h⟩ | ⟨-, h⟩
+    · exact hnM hi (hM q (.inl h))
+    · exact hnD hi (static_data (by decide +kernel) h)
+    · exact hnD hi (static_data (by decide +kernel) h)
+    · exact hnM hi (hcell h)
+    · exact hnD hi (static_data (by decide +kernel) h)
+    · rw [((hP h2).2.2.2 i h0 hiT).2.2 h4] at h
+      exact hnM hi ((hW i h0 hiT).1 q (.inl h))
+    · rcases Nat.eq_zero_or_pos i with rfl | h0
+      · exact hnM hi (hcell (by unfold hostWorkerCell; rwa [← htb]))
+      · exact hnM hi ((hW i h0 hiT).1 q (.inr (.inl h)))
+    · rcases lateMem_cases hW (.inl h) with h | ⟨l, hl', h⟩
+      · exact hnM hi h
+      · exact hnD hi (startStatics_data hl' h)
 
 end
 
@@ -287,5 +373,7 @@ end
 #guard_axioms scratch_off_new
 #guard_axioms scratch_off_of_rtStep
 #guard_axioms scratch_off_of_dispatchRt
+#guard_axioms scratchDtpoff_host
+#guard_axioms scratchIndex_of_image
 
 end ProverAsm.ScratchClause

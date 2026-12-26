@@ -641,6 +641,19 @@ theorem hintsBlock_of {r : DataMem} {bs : List UInt8} {p : ProverAsm.Model.Shim.
   · show 33 * p.decoded.hints.length + 16 ≤ 33 * (bsWord bs 80 8 + 1) + 16
     omega
 
+/-- **The instructions' `Vec`** of a `Program` laid out as `ProgLayout` says, its 216 bytes `bs` at `a`: a capacity
+below `2 ^ 63`, a pointer that is not null and is aligned to 8 bytes. -/
+theorem progVec_of {d r : DataMem} {a : BitVec 64} {bs : List UInt8} {p : ProverAsm.Model.Shim.Program}
+    {bl : List HeapBlock} (hbs : BytesAt d a bs) (hlen : bs.length = 216) (h : ProgLayout r bs p bl) :
+    ProverAsm.Runtime.wordOf d a 8 < 2 ^ 63 ∧ ProverAsm.Runtime.wordOf d (a + 8#64) 8 ≠ 0 ∧
+      ProverAsm.Runtime.wordOf d (a + 8#64) 8 % 8 = 0 := by
+  obtain ⟨-, ⟨-, ⟨-, hcap, hptr, hal, -⟩, -⟩, -⟩ := h
+  have h0 := (slot_word hbs (o := 0) (n := 8) (by omega)).2
+  have h8 := (slot_word hbs (o := 8) (n := 8) (by omega)).2
+  rw [add_zero'] at h0
+  rw [h0, h8]
+  exact ⟨hcap, hptr, hal⟩
+
 /-! ## The witness element -/
 
 /-- **A witness element as `shimRepr` lays it out** (`ElemAt` through the restriction to its 48
@@ -699,11 +712,13 @@ theorem elemIn_of {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (h
 
 /-- **The pinned build's representation meets `execute_once`'s laws**: a `Program` it lays out is
 `ProgramIn` on its 216 bytes and its blocks, a witness element `ElemIn` on its 48 bytes and its
-blocks, none of them wrapping; its hint map's table is one of its blocks. -/
+blocks, none of them wrapping; its hint map's table is one of its blocks; its
+instructions' `Vec` is well formed. -/
 theorem shimRepr_laws : ProgramLaws shimRepr where
   program := fun ⟨⟨_, hlen, hbs, hp⟩, _, _⟩ hnwa hnw ↦ programIn_of hbs hlen hnwa hnw hp
   elem := fun h hnwe hnw ↦ elemIn_of hnwe hnw h
   hints := fun ⟨⟨_, _, _, hp⟩, _, _⟩ hne ↦ hintsBlock_of hp hne
+  progVec := fun ⟨⟨_, hlen, hbs, hp⟩, _, _⟩ ↦ progVec_of hbs hlen hp
 
 end
 

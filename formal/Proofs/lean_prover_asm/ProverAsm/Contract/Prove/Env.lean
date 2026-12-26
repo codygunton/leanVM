@@ -151,6 +151,58 @@ def ProveStateUninit [Kraken.Labels] (σ : RtState) (T : Nat) (cell tb : BitVec 
     (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem ∧
     ∀ q, ProveUninitReads cell tb sc m.dmem q → (m.dmem.get? q).isSome
 
+/-! ## std's statics -/
+
+/-- **std's statics that the two setups write** (`topoStatics`, `spawnStatics`), the dispatcher's block of thread-local
+storage at `tb`. -/
+def setupStatics [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) := topoStatics tb ++ spawnStatics tb
+
+/-- **The statics whose values every call finds and leaves valid**, the pool set up or not: `ENV_LOCK`, which each
+lookup of `DBG_PROF` takes, and `getrandom`'s three. -/
+def stdHeldRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [(addrOf envLockLabel, 12), (addrOf hrkAvail, 1), (addrOf hrkInsecure, 1), (addrOf hrkDevice, 8)]
+
+/-- **std's statics between two uses**, the runtime at `σ`: `ENV_LOCK` free and `getrandom`'s statics valid
+(`RandomStatics`); each data memory that does not wrap around, apart from the GOT slots, none of the runtime's. Producer
+at the entry: `StaticsOk`; at the setups' returns: `StdUsable` and `RandomStatics` in their posts. -/
+def StdHeld [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
+  WordAt d (addrOf envLockLabel) 4 0 ∧ RandomStatics d ∧
+    ∀ r ∈ stdHeldRegions, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+      ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
+
+/-- The `tls_index`es whose offset word the setups and a worker's start read. -/
+def setupTlsIndexes : List Label :=
+  [keysTlsIndexLabel, spawnHooksTlsIndexLabel, currentTlsIndexLabel, workerIdTlsIndexLabel]
+
+/-- **The loaded image as the two setups read it**, the runtime at `σ`: the setups' GOT slots (`setupSlotRegions`) and
+the image's read-only part (`imageRo`) data memory that does not wrap around, apart from the runtime's GOT slots and
+none of the runtime's; the image's sections apart; the tables' bytes (`ImageData`) and the slots' words (`SetupSlots`);
+and the offset words of the setups' `tls_index`es `0`. The setups' image clauses (`OnceVtable`, `RandomInit`,
+`TopoImage`, `PoolInitSep`, `SpawnHooksIndex`, `PoolSlots`, `PoolImage`, `WorkerImage`) follow, with the stack off these
+regions (`PoolEnv.Off`) and the link's facts on addresses alone. Producer at the entry: `EntryImg`, `ImageData`,
+`SetupSlots`; OPEN there: the four offset words (`LoaderTls`). -/
+def SetupImage [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
+  (∀ r ∈ ProverAsm.Statement.X64.setupSlotRegions ++ imageRo, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+    ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+    ProverAsm.Statement.X64.ImageSectionsApart ∧
+    (∀ m : MachineData, m.dmem = d → ProverAsm.Statement.X64.ImageData m ∧ ProverAsm.Statement.X64.SetupSlots m) ∧
+    ∀ l ∈ setupTlsIndexes, WordAt d (addrOf l + 8#64) 8 0
+
+/-- **What the two setups ask beside `ProveStateUninit`** (`TopologyInitSpec`, `PoolInitSpec`), without the clauses on
+the stack, which the call's `PoolEnv.Off` gives: std's statics usable (`StdUsable`); the statics they write data memory
+that does not wrap around, apart from the GOT slots, none of the runtime's, off all that the state reads
+(`ProveUninitReads`) and off the setups' GOT slots, each setup's pairwise apart, `TOPOLOGY`'s also from the statics
+whose values it keeps (`topoKeptStatics`); the loaded image (`SetupImage`); no pool worker created yet; and the
+dispatcher's `WORKER_ID` off the statics that a worker's start writes. -/
+def SetupReady [Kraken.Labels] (σ : RtState) (cell tb : BitVec 64) (sc : Scratches) (d : DataMem) : Prop :=
+  StdUsable tb d ∧
+    (∀ r ∈ setupStatics tb, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+      ∀ p, InRange r.1 r.2 p → ¬ σ.own p ∧ ¬ ProveUninitReads cell tb sc d p ∧
+        ¬ InRegions ProverAsm.Statement.X64.setupSlotRegions p) ∧
+    (topoStatics tb ++ topoKeptStatics tb).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    (spawnStatics tb).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧ SetupImage σ d ∧
+    (∀ i, 0 < i → σ.tls i = 0) ∧ ∀ q, InRange cell 8 q → ∀ l ∈ startStatics, ¬ InRange (addrOf l.1) l.2 q
+
 /-- **The environment apart from a call's writes**: every byte it reads in `d` (`EnvReads`) is none
 of the runtime's at `σ`, off the `S` bytes of stack below `m`'s RSP and the return address, and off
 the call's written objects `rs`, so the runtime's, the call's and its callees' stack writes and its

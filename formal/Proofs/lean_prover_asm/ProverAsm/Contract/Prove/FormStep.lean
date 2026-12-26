@@ -30,7 +30,8 @@ variable [Kraken.Labels] {V : EnvVocab} {rt : Runtime} {S : Nat} {σ σ' : RtSta
 theorem Leaves.start (hV : V.Laws) (hrt : RtPre rt S σ m) (hdf : m.df = false) (hst : V.State E σ m.dmem)
     (hoff : ∀ p, V.Bytes E m.dmem p → ¬ σ.own p) (hT : DlogTableAt σ m.dmem dt)
     (htoff : ∀ p, TableMem dt p → ¬ V.Bytes E m.dmem p) : Leaves V rt S σ σ E E dt dt W [] [] m m where
-  post := ⟨⟨fun _ _ ↦ rfl, fun _ h ↦ h⟩, hrt.2.1, hrt.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hrt.2.2.2.2.1⟩
+  post := ⟨⟨fun _ _ ↦ rfl, fun _ _ h ↦ h⟩, hrt.2.1, hrt.2.2.1, fun _ _ ↦ rfl, fun _ h ↦ .inl h, hrt.2.2.2.2.1⟩
+  workers := ⟨rfl, fun h ↦ ⟨⟨rfl, rfl⟩, h⟩⟩
   own _ h := .inl h
   live _ h := .inl h
   keeps _ h _ := h
@@ -95,13 +96,16 @@ theorem Leaves.clean (hV : V.Laws) (h : Leaves V rt S σ σ' E E' dt dt' W Gv bl
 
 /-- **`Leaves` across the function's own writes** `R`, clean bytes of its stack or of `W`. -/
 theorem Leaves.write (hV : V.Laws) (h : Leaves V rt S σ σ' E E' dt dt' W Gv bl m m1) {m' : MachineData}
-    {R : BitVec 64 → Prop} (hso : SameOutside m1.dmem m'.dmem R) (hk : Kept m1.dmem m'.dmem) (hs : Saved m m')
+    {R : BitVec 64 → Prop} (hso : SameOutside m1.dmem m'.dmem R) (hk : Kept m1.dmem m'.dmem)
+    (hs : SavedOff (fun p ↦ σ.own p ∨ ∃ b, Freed V E Gv b ∧ InRange b.1 b.2 p) m m')
     (hdf : m'.df = false) (hR : ∀ p, R p → Clean V E σ dt Gv m p ∧ (W p ∨ scratch m S p)) :
     Leaves V rt S σ σ' E E' dt dt' W Gv bl m m' := by
   have hc := fun p hp ↦ h.clean hV (hR p hp).1
   have hrd : ∀ q, V.Reads E' m1.dmem q → m'.dmem.get? q = m1.dmem.get? q := fun q hq ↦
     hso q fun hr ↦ (hc q hr).2.2 (.inl hq)
-  have hmap : ∀ p, R p → (m1.dmem.get? p).isSome := fun p hp ↦ h.post.1.2 p (hR p hp).1.1
+  have hmap : ∀ p, R p → (m1.dmem.get? p).isSome := fun p hp ↦ by
+    have hns := (hR p hp).1.not_source hV
+    exact h.post.mapped (hR p hp).1.1 (fun ho ↦ hns (.inl ho)) fun hb ↦ hns (.inr (.inr hb))
   have hhole : HoleKept m1 m' := HoleKept.of_sameOutside hso hmap
   have hb := fun p ↦ hV.bytes_congr hrd p
   have hw := fun p ↦ hV.writes_congr hrd p
@@ -118,11 +122,12 @@ theorem Leaves.write (hV : V.Laws) (h : Leaves V rt S σ σ' E E' dt dt' W Gv bl
             unfold InRange
             rw [BitVec.sub_self]
             decide)⟩
+      workers := ⟨h.workers.1, fun hu ↦ ⟨(h.workers.2 hu).1, fun hx ↦ (h.workers.2 hu).2 ((hV.uninit_iff hrd).mp hx)⟩⟩
       df := hdf
       hole := HoleKept.trans h.hole hhole
       table := ProverX64V3Clmul.Hints.DlogTableAt.of_agree h.table hk fun p hp ↦ hso p fun hr ↦ (hc p hr).2.1 hp
       tableOff := fun p hp ↦ ⟨fun h1 ↦ (h.tableOff p hp).1 ((hb p).mp h1), (h.tableOff p hp).2⟩
-      state := hV.state_keep h.state hrd hk hhole
+      state := hV.state_keep h.state hrd hk hhole (ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk)
       bytes := fun p hp ↦ h.bytes p ((hb p).mp hp)
       writes := fun p hp ↦ h.writes p ((hw p).mp hp) }
 

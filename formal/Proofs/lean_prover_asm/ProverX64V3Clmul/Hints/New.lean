@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Hints.AllocContract
 public import ProverX64V3Clmul.Hints.New.Ret
 
 /-!
@@ -7,7 +8,7 @@ public import ProverX64V3Clmul.Hints.New.Ret
 
 `gpow_new_spec`: `GPow::new(out, upto)` (`ProverX64V3Clmul.Execute.GPowNew`) meets `GPowNewSpec`,
 given the contracts of the functions it calls: `malloc`, `Index::new`, `Index::insert`,
-`GPow::extend` and `memcpy`; `gpow_new_alloc_spec`: below `upto = 64`, without `GPow::extend`, it stops
+`GPow::extend` and `memcpy`; `gpow_new_alloc_spec`: below `MAX_INDEX`, it stops
 only on an allocation failure. `T` is the stack `GPow::extend` takes below its frame; the others
 take theirs inside it.
 
@@ -32,23 +33,22 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`GPow::new` to `b30`**, the table grown by `extend` only from `upto = 64` on: an allocation
-failure, a stop of `extend`'s, or the local table ready for the copy out. -/
-theorem new_run (hp : Placed code k) (hdk : DfKept) {c : NCall} (C : NCtx c) (hmal : MallocSpec c.rt c.S)
+/-- **`GPow::new`'s run**: a stop in `Stp`, which holds the allocation failures and `extend`'s stops, or the return. -/
+theorem new_run (hp : Placed code k) (hdk : DfKept) {c : NCall} (C : NCtx c) {Stp : MachineState → Prop}
+    (hal : ∀ st, AtAllocFailure st → Stp st) (hmal : MallocSpec c.rt c.S)
     (hidx : IndexNewSpec c.rt (c.T + 80)) (hins : InsertAllocSpec c.rt (c.T + 32))
-    (hext : 1 ≤ (reg c.m0 .rsi).toNat / 64 → ExtendSpec c.rt c.T) (hcpy : MemcpySpec c.S) :
-    Eventually (step1 Host.exe) (fun st ↦ AtAllocFailure st ∨
-      (1 ≤ (reg c.m0 .rsi).toNat / 64 ∧ AtStop st) ∨ Done c st) ⟨c.m0, Host.addrOf (k + b0Offset)⟩ := by
+    (hext : ExtendIn Stp c.rt c.T (reg c.m0 .rsi).toNat) (hcpy : MemcpySpec c.S) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ Done c st) ⟨c.m0, Host.addrOf (k + b0Offset)⟩ := by
   refine (entry_step hp hdk C hmal (st := ⟨c.m0, _⟩) rfl rfl).bind fun st h ↦ ?_
   rcases h with h | h
-  · exact .done _ (.inl h)
+  · exact .done _ (.inl (hal _ h))
   refine (tail_step hp hdk C hidx hins hcpy h).bind fun st h ↦ ?_
   rcases h with h | h
-  · exact .done _ (.inl h)
+  · exact .done _ (.inl (hal _ h))
   refine (grow_step hp hdk C hext h).bind fun st h ↦ ?_
   rcases h with h | h
-  · exact .done _ (.inr (.inl h))
-  exact (copy_ret hp hdk C hcpy h).mono fun _ h ↦ .inr (.inr h)
+  · exact .done _ (.inl h)
+  exact (copy_ret hp hdk C hcpy h).mono fun _ h ↦ .inr h
 
 /-- **`GPow::new` meets its contract**, given `malloc`'s, `Index::new`'s, `Index::insert`'s,
 `GPow::extend`'s and `memcpy`'s. -/
@@ -60,28 +60,22 @@ theorem gpow_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {T : Na
   let c : NCall := ⟨rt, T, σ, m⟩
   have C : NCtx c := ⟨hpre, hT⟩
   rw [show gpowNewLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
-  refine (new_run hp hdk C hmal hidx hins (fun _ ↦ hext) hcpy).mono fun st h ↦ ?_
-  rcases h with h | h | h
-  · exact .inr (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h)
-  · exact .inr h.2
-  · exact .inl h
+  exact (new_run hp hdk C (fun _ ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure) hmal hidx hins
+    (fun σ h t m hm ↦ (hext σ h t m hm.1).mono fun _ hs ↦ hs.imp_right fun h ↦ ⟨h, h⟩) hcpy).mono fun _ h ↦ h.symm
 
-/-- **`GPow::new` within the first stride stops only on an allocation failure** (`GPowNewAllocSpec`), given
-`malloc`'s, `Index::new`'s, `Index::insert`'s and `memcpy`'s contracts: `extend` is not called. -/
+/-- **`GPow::new` below `MAX_INDEX` stops only on an allocation failure** (`GPowNewAllocSpec`), given `malloc`'s,
+`Index::new`'s, `Index::insert`'s, `GPow::extend`'s and `memcpy`'s contracts. -/
 theorem gpow_new_alloc_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {T : Nat} (hT : 48 ≤ T)
     (hmal : MallocSpec rt (T + extendFrame)) (hidx : IndexNewSpec rt (T + 80))
-    (hins : InsertAllocSpec rt (T + 32)) (hcpy : MemcpySpec (T + extendFrame)) :
+    (hins : InsertAllocSpec rt (T + 32)) (hext : ExtendAllocSpec rt T) (hcpy : MemcpySpec (T + extendFrame)) :
     GPowNewAllocSpec rt (T + extendFrame) := by
-  rintro σ m ⟨hpre, h64⟩
+  rintro σ m ⟨hpre, hlt⟩
   let c : NCall := ⟨rt, T, σ, m⟩
   have C : NCtx c := ⟨hpre, hT⟩
-  have h0 : ¬ 1 ≤ (reg m .rsi).toNat / 64 := by omega
   rw [show gpowNewLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
-  refine (new_run hp hdk C hmal hidx hins (fun h ↦ absurd h h0) hcpy).mono fun st h ↦ ?_
-  rcases h with h | h | h
-  · exact .inr h
-  · exact absurd h.1 h0
-  · exact .inl h
+  exact (new_run hp hdk C (fun _ h ↦ h) hmal hidx hins
+    (fun σ h t m hm ↦ (hext σ h t m ⟨hm.1, Nat.lt_of_le_of_lt (Nat.le_of_eq hm.2) hlt⟩).mono fun _ hs ↦
+      hs.imp_right fun h ↦ ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h, h⟩) hcpy).mono fun _ h ↦ h.symm
 
 end
 

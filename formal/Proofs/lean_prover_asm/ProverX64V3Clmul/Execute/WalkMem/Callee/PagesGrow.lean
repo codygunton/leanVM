@@ -274,7 +274,7 @@ theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x :
   intro m ⟨P, hidx, hlk⟩
   have e : Kraken.label! memGrowLabel = Kraken.label! MemGrow.entryLabel := rfl
   rw [e]
-  refine (hg σ hm.pt x.pages m (growPre P hidx)).mono fun st hs ↦
+  refine ((hg σ hm.pt x.pages).orStop m (growPre P hidx)).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', h', ps, hrt, hused, hhdr, hlen, hlecap, hcap, -, hps, hold, hnew, hiff, -, hno, -, hdf,
     hnd, hne, hsrc⟩ := hQ

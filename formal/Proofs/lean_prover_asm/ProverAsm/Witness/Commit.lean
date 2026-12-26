@@ -1249,8 +1249,8 @@ theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp ce
     (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions SL q)
     (hwm : ∀ q, WorkerMem σ wp T sc.tbs m.dmem q → InRegions (PL ++ SL) q)
-    (hix : 2 ≤ T → ∀ l ∈ threadTlsIndexes, ∀ q, InRange (addrOf l) 16 q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧
-      GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r = (addrOf l, 16) ∧ r ∈ ix)
+    (hix : 2 ≤ T → ∀ q, ThreadRo q → ¬ scratchRet m S q ∧ ¬ σ.own q ∧
+      GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧ ∀ r ∈ rs, InRange r.1 r.2 q → r ∈ ix)
     (hsm : StartReady σ T sc.tbs m.dmem)
     (htw : NoWrap (addrOf topologyLabel) topoBytes) (hpw : NoWrap (addrOf poolLabel) poolStaticBytes)
     (hap : RegionsApart PL SL) (hst : RegionsApart (PL ++ SL) [(rspOf m - BitVec.ofNat 64 S, S + 8)])

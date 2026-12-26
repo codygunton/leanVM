@@ -27,9 +27,10 @@ def poolVocab [Kraken.Labels] (I : PoolEnv → Nat → MachineData → Prop) : E
   lines E := E.sc.blocks E.T
   On E cell tb off := E.On cell tb off
   State E σ d := ∀ m : MachineData, m.dmem = d → E.State σ m
-  Reads E d p := EnvReads E.T E.pool E.wp E.cell E.tb E.sc d p
+  Reads E d p := E.Reads d p
   Writes E d p := E.Writes d p
-  Same E E' := E.T ≤ E'.T ∧ ∀ i < E.T, E'.sc.tbs i = E.sc.tbs i
+  Same E E' := E.T ≤ E'.T ∧ (∀ i < E.T, E'.sc.tbs i = E.sc.tbs i) ∧
+    (E.up = true → E'.up = true ∧ ∀ i, 0 < i → i < E.T → E'.thr i = E.thr i)
   Image := I
 
 /-- **`execute_once` leaves what the form asks** (`Leaves`): given the `Vec`'s buffer at the call, it hands out the
@@ -43,9 +44,9 @@ theorem leaves_of_once [Kraken.Labels] {I : PoolEnv → Nat → MachineData → 
         (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p)
         (vecBlock 200 (fieldOf m.dmem (reg m .r9) 0) (fieldOf m.dmem (reg m .r9) 1)) (ebl ++ kbl) m m' ∧
       SlotsKept σ' [(reg m .rdi, 296), (reg m .r9, 24)] ∧ TopologyAt E'.threads m'.dmem := by
-  obtain ⟨σ', dt', hpost, hown, hlive, htab, hstep, hsrc, hdf, hhole, hslots, hkeep, E', o, -, ks, ebl, kbl, -, hof,
-    hkb, hnext, hlines, hls, hnd, htoff, -⟩ := h
-  obtain ⟨hth, hon, ⟨htop, hst⟩, hby, hwr, hT, htbs⟩ := hnext
+  obtain ⟨σ', dt', hpost, hthr, hown, hlive, htab, hstep, hsrc, hdf, hhole, hslots, hkeep, E', o, -, ks, ebl, kbl,
+    -, hof, hkb, hnext, hlines, hls, hnd, htoff, -⟩ := h
+  obtain ⟨hth, hon, ⟨htop, hst⟩, hby, hwr, hsame⟩ := hnext
   obtain ⟨hsv, hinv, hla, hso, how, hgs⟩ := hpost
   have key : ∀ p, (InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p ∨ E.Writes m.dmem p ∨
       InRegions (vecBlock 200 (fieldOf m.dmem (reg m .r9) 0) (fieldOf m.dmem (reg m .r9) 1)) p ∨
@@ -64,6 +65,7 @@ theorem leaves_of_once [Kraken.Labels] {I : PoolEnv → Nat → MachineData → 
     { post := ⟨hsv, hinv, hla, ProverAsm.Runtime.SameOutside.mono hso fun p hp ↦
           hp.imp_right (Or.imp_right (Or.imp_left (key p))),
         fun p hp ↦ (how p hp).imp_right (Or.imp_right (key p)), hgs⟩
+      workers := hthr
       own := hown
       live := hlive
       keeps := hkeep
@@ -97,7 +99,7 @@ theorem leaves_of_once [Kraken.Labels] {I : PoolEnv → Nat → MachineData → 
       writes := hwr
       lines := hlines
       lineSrc := hls
-      same := ⟨hT, htbs⟩ }
+      same := hsame }
 
 #guard_axioms leaves_of_once
 

@@ -190,7 +190,7 @@ theorem stopOk_w {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   rcases walkW_lo hw with h | h <;> wnum
 
 theorem constsOffTable_w : ConstsOffTable := by
-  refine ⟨fun l hl ↦ ?_, ?_, ?_⟩
+  refine ⟨fun l hl ↦ ?_, ?_, ?_, by rw [table_toNat]; decide⟩
   · obtain ⟨i, hi, he⟩ := addr_lookup hl
     unfold Apart
     rw [he, table_toNat, toNat_A (by wnum)]
