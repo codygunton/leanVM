@@ -47,10 +47,17 @@ public section
 @[expose] def FromLines (σ0 : RtState) (d0 : DataMem) (L : ScratchList) (p : BitVec 64) : Prop :=
   σ0.own p ∨ (d0.get? p).isNone ∨ ∃ s ∈ L, InRange (lineBlock s.2).1 (lineBlock s.2).2 p
 
+/-- What is unmapped after a call that keeps the mapped bytes was unmapped before it. -/
+theorem not_mapped {d d' : DataMem} (hk : Kept d d') {p : BitVec 64} (h : (d'.get? p).isNone) : (d.get? p).isNone := by
+  refine Option.isNone_iff_eq_none.mpr (Option.eq_none_iff_forall_ne_some.mpr fun v hv ↦ ?_)
+  have hm := hk p (by rw [hv]; rfl)
+  rw [Option.isNone_iff_eq_none.mp h] at hm
+  exact Bool.false_ne_true hm
+
 /-- A byte unmapped now was unmapped at the entry. -/
 theorem FromLines.of_none {σ0 : RtState} {d0 d : DataMem} {L : ScratchList} (hk : Kept d0 d) {p : BitVec 64}
     (h : (d.get? p).isNone) : FromLines σ0 d0 L p :=
-  .inr (.inl (ProverAsm.Runtime.none_of_kept' hk h))
+  .inr (.inl (not_mapped hk h))
 
 /-- The runtime owns no byte of a live block. -/
 theorem not_own_of_live {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
@@ -131,26 +138,27 @@ theorem rtStep_fromLines [Kraken.Labels] {rt : Runtime} {σ0 σ σ' : RtState} {
     · exact hO p h1
     · exact .of_none hk h1
     · exact hB i hi p h1
-  obtain ⟨-, -, hl, -, ho, hn⟩ := h
+  obtain ⟨-, -, hl, -, ho, hn, -⟩ := h
   exact ⟨fun p hp ↦ key p (ho p hp), fun i hi p hp ↦ key p (hl i hi p hp), fun b hb hb0 p hp ↦ key p (hn b hb hb0 p hp)⟩
 
 /-! ## Nobody holds what the runtime owns -/
 
 /-- **The runtime owns no byte of a worker's scratch**, cell or line, where the scratches are in place. -/
-theorem tls_free {σ : RtState} {T off : Nat} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+theorem tls_free [Kraken.Labels] {σ : RtState} {T off : Nat}
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (hla : LiveApart σ d) (h : TlsScratch σ T tbs off lines d) {i : Nat} (hi : i < T) {p : BitVec 64} (ho : σ.own p) :
     ¬ InScratch (scratchCell (tbs i) off) (lines i) p := by
-  obtain ⟨-, hl, -, hc⟩ := h i hi
+  obtain ⟨-, hl, -, hc, -⟩ := h i hi
   rintro (hp | hp)
   · exact (hc p hp).1 ho
   · exact not_own_of_live hla (hl (line_pos hp)) hp ho
 
 /-- **The workers that the pool's setup starts**: the runtime owns no byte of their scratches after it. -/
-theorem workersFresh_free {S T off : Nat} {σ σ' : RtState} {pool wp : BitVec 64} {tbs : Nat → BitVec 64}
+theorem workersFresh_free [Kraken.Labels] {S T off : Nat} {σ σ' : RtState} {pool wp : BitVec 64} {tbs : Nat → BitVec 64}
     {m m' : MachineData} (h : WorkersFresh S σ σ' pool wp T tbs off m m') {i : Nat} (h0 : 0 < i) (hi : i < T)
     {p : BitVec 64} (ho : σ'.own p) : ¬ InScratch (scratchCell (tbs i) off) scratchEmpty p := by
   rintro (hp | hp)
-  · exact ((h i h0 hi).2 p hp).2.1 ho
+  · exact ((h i h0 hi).2.1 p hp).2.1 ho
   · exact Nat.not_lt_zero _ hp
 
 /-- **A `SCRATCH` cell stays off the runtime's memory across a call into the runtime**, if the call is given none of its
@@ -182,10 +190,10 @@ theorem StaticsOk.workers (h : StaticsOk σ tb cell off L M d) (hp : ¬ PoolUnin
 theorem StaticsOk.scratch_free (h : StaticsOk σ tb cell off L M d) (hla : LiveApart σ d)
     {s : BitVec 64 × BitVec 64 × Nat} (hs : s ∈ L) {p : BitVec 64} (ho : σ.own p) :
     ¬ InScratch (scratchCell s.1 off) s.2 p := by
-  rcases h.2.1 with ⟨-, -, -, -, -, -, -, line, htl, -, hL⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL, -⟩
+  rcases h.2.1 with ⟨-, -, -, -, -, -, -, -, line, htl, -, hL⟩ | ⟨T, _, _, sc, -, hoff, hr, -, -, hL, -⟩
   · rw [hL] at hs
     obtain rfl := List.mem_singleton.mp hs
-    exact tls_free hla htl Nat.zero_lt_one ho
+    exact tls_free (tbs := fun _ ↦ tb) (lines := fun _ ↦ line) (i := 0) hla htl Nat.zero_lt_one ho
   · rw [hL] at hs
     unfold scratchedOf at hs
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hs
@@ -256,7 +264,7 @@ theorem held_next {own own' M' Lv' X : BitVec 64 → Prop} {m1 : MachineData} (h
   rcases h with h | h | h | h | h | h | h
   · rcases hown p h with h | h | h
     exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h.1))]
-  · exact .inr (.inl (ProverAsm.Runtime.none_of_kept' hk h))
+  · exact .inr (.inl (not_mapped hk h))
   · rcases hM p h with h | h | h
     exacts [.inr (.inr (.inl h)), .inl h, .inr (.inl h)]
   · exact .inr (.inr (.inr (.inl h)))

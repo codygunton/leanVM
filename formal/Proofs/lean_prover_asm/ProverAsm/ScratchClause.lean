@@ -8,14 +8,11 @@ public import ProverAsm.Heavy
 
 `StaticsOk` keeps the scratches of a pool's workers off the memory the statics hold (`ScratchesOff`, for the pool's
 memory, `TABLES`' buffers and `TABLE`'s blocks) and the other workers' `SCRATCH` cells off the dispatcher's thread-local
-cells (`WorkersOffTls`). Without the two, a state with two workers may have a scratch in the `Pool`
-(`ProverAsm.Witness.EntryImg.clause_needed`). This file shows what they give and what proves them at a return.
-
-They say nothing of the other live blocks: the pool's setup does not say that a worker's cell is in none
-(`WorkersFresh`).
+cells (`WorkersOffTls`). This file shows what they give and what proves them at a return.
 
 - **Users.** `scratch_off_of_entry`: at the entry no byte of a scratch is one of the pool's memory, the image's (every
-  static and vtable), `WORKER_ID`'s or a GOT slot's. `sharedApart_of_entry`: hence `SharedApart`, for a call that writes
+  static and vtable), `WORKER_ID`'s or a GOT slot's. `sharedApart_of_entry`: hence, with the threads' memory
+  (`WorkersMem`), `SharedApart`, for a call that writes
   the call's objects; `entry_sharedApart` takes only the entry's premise.
 - **Producers.** `workersFresh_off` and `workersFresh_offPool`: the pool's setup gives them for the workers it starts.
   `scratch_off_new`: memory that the runtime hands out is off the scratches in place (the pool's own blocks, a table
@@ -122,21 +119,25 @@ theorem scratch_off_of_entry
     · rw [h] at hq
       exact worker_off_scratch0 hsafe.2 hq hc
     · exact hW _ hmem h q hq hT
-  · exact hTL q hT (hLv _ ((hr.2.2.2.1 i hi).2.1 (line_pos hq)) q hq)
+  · exact hTL q hT (hLv _ ((hr.2.2.2.1 i hi).2.1 (ProverAsm.Statement.X64.line_pos hq)) q hq)
 
 /-- **`SharedApart` at the entry**, for a call that writes only the call's objects (`hrs`), from `StaticsOk`'s
-`ScratchesOff` and `WorkersOffTls` (`hP`, `hW`). -/
+`ScratchesOff`, `WorkersOffTls` and `WorkersMem` (`hP`, `hW`, `hX`), and the words that the threads' code reads (`hTI`,
+`threadImage_of_image`). -/
 theorem sharedApart_of_entry
     (hE : EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize unit R buf cap σ m)
-    (hst : StackOk m stackSize) (hS : S ≤ stackSize) (ho : sc.off = hostScratchOff)
+    (hla : LiveApart σ m.dmem) (hst : StackOk m stackSize) (hS : S ≤ stackSize) (ho : sc.off = hostScratchOff)
     (hr : PoolReadyCore σ T pool wp (hostWorkerCell tb) sc m.dmem) (hL : L = scratchedOf sc T)
     (hM : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (sc.regions T) p → M p)
     (hP : ScratchesOff hostScratchOff L (PoolMem pool wp T m.dmem))
-    (hW : WorkersOffTls tb (hostWorkerCell tb) hostScratchOff L) {rs : List (BitVec 64 × Nat)}
+    (hW : WorkersOffTls tb (hostWorkerCell tb) hostScratchOff L)
+    (hX : WorkersMem σ T sc.tbs tb (hostWorkerCell tb) hostScratchOff M) (hTI : ThreadImage m.dmem)
+    {rs : List (BitVec 64 × Nat)}
     (hrs : ∀ p, ProverAsm.Statement.Commit.X64.InRegions rs p → CallObjects m stackSize unit R buf cap p) :
     SharedApart σ S pool wp T (hostWorkerCell tb) sc rs m := by
   have hoff := fun i (hi : i < T) q hq ↦
     scratch_off_of_entry (i := i) (q := q) hE ho hr hL (fun p hp ↦ hM p (.inr hp)) hP hW hi hq
+  have hthr := fun q ↦ workerMem_apart (q := q) hE hla hr (fun p hp ↦ hM p (.inr hp)) hX hE.2.1.2.2.2.2.2.2.2.2.2.2.2
   obtain ⟨⟨hsafe, hcall, -⟩, hstat, hobj, hMS, -⟩ := hE
   have hMT : ∀ p, TlsCells tb (hostWorkerCell tb) hostScratchOff p → M p := hstat.2.2.2.2.2.2.2.2.2.2.2
   have hstk : ∀ q, scratchRet m S q → CallObjects m stackSize unit R buf cap q := fun q hq ↦
@@ -165,7 +166,8 @@ theorem sharedApart_of_entry
   refine ⟨fun q hq h ↦ ?_,
     Nat.le_trans (Nat.add_le_add_left (show topoBytes ≤ 24 by decide) _) (hsafe.1 _ topo_mem).2.1,
     Nat.le_trans (Nat.add_le_add_left (show poolStaticBytes ≤ 16 by decide) _) (hsafe.1 _ pool_mem).2.1,
-    fun q hq ↦ key q ?_⟩
+    fun q hq ↦ hq.elim (fun hq ↦ key q ?_) fun hq ↦ ?_, fun _ l hl q hq ↦ ?_,
+    startReady_of_entry hsafe hla hMS hMT hr hX hTI⟩
   · have hs := (hr.2.1 hq.1).statics q hq
     rcases h with h | h | h | h
     · exact hs.1 (.inl h)
@@ -178,16 +180,24 @@ theorem sharedApart_of_entry
     · exact .inr (.inl (himg h pool_mem (by decide)))
     · exact .inr (.inr h)
     · exact .inr (.inl (himg h panic_mem (le_refl _)))
+  · obtain ⟨h1, h2, h3, h4, -⟩ := hthr q hq
+    refine ⟨fun h ↦ h4 (hstk q h), h1, h2, fun ⟨r, hr, hqr⟩ ↦ ?_⟩
+    exact (List.mem_append.mp hr).elim (fun hr ↦ h3 ⟨r, hr, hqr⟩) fun hr ↦ h4 (hrs q ⟨r, hr, hqr⟩)
+  · obtain ⟨h1, h2, h3, h4⟩ := key q (.inr (.inl ⟨_, tlsIndex_image
+      ((by decide : ∀ l ∈ threadTlsIndexes, l ∈ tlsIndexSyms) l hl), hq⟩))
+    exact ⟨h1, h2, h3, fun ⟨r, hr, hqr⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hqr⟩,
+      fun r hr hqr ↦ absurd ⟨r, List.mem_append_right _ hr, hqr⟩ h4⟩
 
 /-- **At an entry whose pool is set up, `SharedApart` holds** for every call that writes only the call's objects. -/
 theorem entry_sharedApart (hE : EntryImg tb (hostWorkerCell tb) hostScratchOff L M Lv stackSize unit R buf cap σ m)
-    (hst : StackOk m stackSize) (hS : S ≤ stackSize) :
+    (hla : LiveApart σ m.dmem) (hst : StackOk m stackSize) (hS : S ≤ stackSize) (hTI : ThreadImage m.dmem) :
     PoolUninit m.dmem ∨ ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = hostScratchOff ∧ L = scratchedOf sc T ∧
       PoolReadyCore σ T pool wp (hostWorkerCell tb) sc m.dmem ∧
       ∀ rs, (∀ p, ProverAsm.Statement.Commit.X64.InRegions rs p → CallObjects m stackSize unit R buf cap p) →
         SharedApart σ S pool wp T (hostWorkerCell tb) sc rs m :=
-  hE.2.1.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, hL, hP, hW⟩ ↦
-    ⟨T, pool, wp, sc, h0, ho, hL, hr, fun _ hrs ↦ sharedApart_of_entry hE hst hS ho hr hL hM hP hW hrs⟩
+  hE.2.1.2.1.imp And.left fun ⟨T, pool, wp, sc, h0, ho, hr, _, hM, hL, hP, hW, hX, _⟩ ↦
+    ⟨T, pool, wp, sc, h0, ho, hL, hr, fun _ hrs ↦
+      sharedApart_of_entry hE hla hst hS ho hr hL hM hP hW hX hTI hrs⟩
 
 end
 
@@ -195,33 +205,34 @@ end
 
 /-- **The workers the setup starts** have their scratches off every byte `H` that was mapped and none of the
 runtime's at the setup's call: the dispatcher's thread-local cells and the tables' blocks. -/
-theorem workersFresh_off {S T off : Nat} {σ σ' : RtState} {p wp : BitVec 64} {tbs : Nat → BitVec 64}
+theorem workersFresh_off [Kraken.Labels] {S T off : Nat} {σ σ' : RtState} {p wp : BitVec 64} {tbs : Nat → BitVec 64}
     {m m' : MachineData} (h : WorkersFresh S σ σ' p wp T tbs off m m') {H : BitVec 64 → Prop}
     (hH : ∀ q, H q → ¬ σ.own q ∧ (m.dmem.get? q).isSome) {i : Nat} (h0 : 0 < i) (hi : i < T) {q : BitVec 64}
     (hq : InScratch (scratchCell (tbs i) off) scratchEmpty q) : ¬ H q := fun hh ↦ by
   obtain ⟨h1, h2⟩ := hH q hh
   rcases hq with hq | hq
-  · rcases ((h i h0 hi).2 q hq).1 with h3 | h3
+  · rcases ((h i h0 hi).2.1 q hq).1 with h3 | h3
     · exact h1 h3
     · rw [Option.isNone_iff_eq_none.mp h3] at h2
       exact Bool.false_ne_true h2
   · exact Nat.not_lt_zero _ hq
 
 /-- … and off the new pool's memory. -/
-theorem workersFresh_offPool {S T off : Nat} {σ σ' : RtState} {p wp : BitVec 64} {tbs : Nat → BitVec 64}
+theorem workersFresh_offPool [Kraken.Labels] {S T off : Nat} {σ σ' : RtState} {p wp : BitVec 64} {tbs : Nat → BitVec 64}
     {m m' : MachineData} (h : WorkersFresh S σ σ' p wp T tbs off m m') {i : Nat} (h0 : 0 < i) (hi : i < T)
     {q : BitVec 64} (hq : InScratch (scratchCell (tbs i) off) scratchEmpty q) : ¬ PoolMem p wp T m'.dmem q := by
   rcases hq with hq | hq
-  · exact ((h i h0 hi).2 q hq).2.2.2.1
+  · exact ((h i h0 hi).2.1 q hq).2.2.2.1
   · exact absurd hq (Nat.not_lt_zero _)
 
 /-- **Memory the runtime hands out is off the scratches in place**: the new pool's against the dispatcher's scratch, a
 table's blocks built during the call against every worker's. -/
-theorem scratch_off_new {σ : RtState} {T off : Nat} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
+theorem scratch_off_new [Kraken.Labels] {σ : RtState} {T off : Nat}
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} (hs : TlsScratch σ T tbs off lines d) (hla : LiveApart σ d) {H : BitVec 64 → Prop}
     (hH : ∀ q, H q → σ.own q ∨ (d.get? q).isNone) {i : Nat} (hi : i < T) {q : BitVec 64}
     (hq : InScratch (scratchCell (tbs i) off) (lines i) q) : ¬ H q := fun hh ↦ by
-  obtain ⟨⟨-, -, -, -, -, -, -, hml, hmc, -⟩, hl, -, ho⟩ := hs i hi
+  obtain ⟨⟨-, -, -, -, -, -, -, hml, hmc, -⟩, hl, -, ho, -⟩ := hs i hi
   have key : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n → InRange a n q → ¬ (d.get? q).isNone := fun hm hin hn ↦ by
     have h1 := hm _ hin
     rw [ProverAsm.Runtime.eq_add_off, Option.isNone_iff_eq_none.mp hn] at h1
@@ -229,7 +240,7 @@ theorem scratch_off_new {σ : RtState} {T off : Nat} {tbs : Nat → BitVec 64} {
   rcases hq with hq | hq
   · exact (hH q hh).elim (ho q hq).1 (key hmc hq)
   · refine (hH q hh).elim (fun h ↦ ?_) (key hml hq)
-    have h1 := hla.1 _ (hl (line_pos hq)) _ hq
+    have h1 := hla.1 _ (hl (ProverAsm.Statement.X64.line_pos hq)) _ hq
     rw [ProverAsm.Runtime.eq_add_off] at h1
     exact h1 h
 
