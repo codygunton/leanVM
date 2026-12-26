@@ -183,14 +183,14 @@ structure SegRunPlaced [Host] (K : MemWalkKit) (E : DispatchEnv) (S : Nat) (σ :
     ∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i) ∧
       ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ WalkW m bl (r.1 + BitVec.ofNat 64 i) ∧
       ¬ TableMem tb (r.1 + BitVec.ofNat 64 i) ∧ ¬ E.writes σ m (r.1 + BitVec.ofNat 64 i) ∧
-      ¬ E.reads σ m (r.1 + BitVec.ofNat 64 i) ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
   /-- The segment workers' pools (`SegWalk.segPoolRegions`), for `SegRunPre.segPools` and
   `SegRunPre.wOk`'s last conjunct. -/
   pools : RoPlaced E S σ bl tb m SegWalk.segPoolRegions
   /-- The shared reads none of the read-only data, for `SegRunPre.roReads`. -/
   roReads : ∀ p, InRegions segRunImageRegions p → ¬ K.reads p
-  /-- None of them the pool's, for `SegRunPre.poolOff`. -/
-  poolRo : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p ∧ ¬ E.reads σ m p
+  /-- No dispatch writes them, for `SegRunPre.poolOff`. -/
+  poolRo : ∀ p, InRegions segRunImageRegions p → ¬ E.writes σ m p
   /-- `__errno_location`'s GOT slot, for `HintsConsts`. -/
   errno : OnceErrnoSlot (S + segRunFrame) m ∧
     Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8
@@ -260,8 +260,11 @@ structure SegRunCaller [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) 
   poolNeeds : ∀ b ∈ bl, ¬ E.needs σ m b
   /-- `SegRunPre.poolOff`'s second half. Producer: `execute_once`, whose precondition keeps `TABLE` off the dispatches'
   bytes and the plan and the shared reads in blocks or data none of the pool's. -/
-  poolOff : ∀ p, E.writes σ m p ∨ E.reads σ m p →
-    ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
+  poolOff : ∀ p, E.writes σ m p → ¬ K.reads p ∧ ¬ InRange (reg m .rsi) 8 p ∧ ¬ TableMem tb p
+  /-- `SegRunPre.vtVars`. Producer: the image's layout, read-only data off writable data. -/
+  vtVars : ∀ i < 8, ¬ PoolVars σ (addrOf SegRun.segWorkerVt + BitVec.ofNat 64 (vtableCall + i))
+  /-- `SegRunPre.tabReads`. Producer: `execute_once`, whose precondition keeps `TABLE` off the pool's bytes. -/
+  tabReads : ∀ p, E.reads σ m p → ¬ TableMem tb p
   stackLive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8)
   /-- `SegRunPre.planHead`: the plan's first word data memory, neither the runtime's nor the
   objects' blocks', off the call's stack. Producer: `segments::run`'s caller (`execute_once`). -/
@@ -316,6 +319,8 @@ theorem SegRunPre.of_image [Host] {K E rt S σ plan prog threads x es bl tb m}
   poolReads := hC.poolReads
   poolNeeds := hC.poolNeeds
   poolOff := ⟨hP.poolRo, hC.poolOff⟩
+  vtVars := hC.vtVars
+  tabReads := hC.tabReads
   stackLive := hC.stackLive
   planHead := hC.planHead
   runRo := ⟨fun t ht ↦ ⟨hI.runRo t ht, hP.runRoBuf t ht⟩, hP.runRoOwn, hP.runRoApart⟩
