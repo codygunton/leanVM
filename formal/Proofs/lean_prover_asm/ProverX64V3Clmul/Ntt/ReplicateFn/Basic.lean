@@ -107,9 +107,10 @@ def it : BitVec 64 := X.sc.tbs 0 + addrOf inTaskDtpoffLabel
 def Lines (q : BitVec 64) : Prop :=
   ∃ i < X.T, InRange (lineBlock (X.sc.lines i)).1 (lineBlock (X.sc.lines i)).2 q
 
-/-- What the run itself writes: the stack, `IN_TASK`, the window, the pool's memory (with two threads). -/
+/-- What the run itself writes: the stack, `IN_TASK`, the window and, with two threads, the pool's memory; and what the pool's threads may write at any time (`LateMem`). -/
 def Wr (q : BitVec 64) : Prop :=
-  scratch X.m0 X.S q ∨ q = X.it ∨ InRange X.w X.winB q ∨ (2 ≤ X.T ∧ PoolMem X.pool X.wp X.T X.m0.dmem q)
+  scratch X.m0 X.S q ∨ q = X.it ∨ InRange X.w X.winB q ∨
+    (2 ≤ X.T ∧ (PoolMem X.pool X.wp X.T X.m0.dmem q ∨ LateMem X.σ X.T X.sc.tbs q))
 
 /-- **What the run may change**: what it writes (`Wr`), the runtime's memory, what was unmapped, the
 scratches' lines. -/
@@ -170,8 +171,14 @@ theorem entry (h : X.Pre rt) {r : BitVec 64 × Nat} (hr : r ∈ X.rs ++ replRo) 
 theorem scratchPre (h : X.Pre rt) : ScratchPre X.T X.sc (X.rs ++ replRo) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem panicFree (h : X.Pre rt) : PanicFree X.S (X.rs ++ replRo ++ X.sc.regions X.T) X.m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc (X.rs ++ replRo) X.m0 :=
+theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc (X.rs ++ replRo) X.m0
+    (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ replRo) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+/-- What the run writes is no word that only the threads' code reads. -/
+theorem ro (h : X.Pre rt) (hT : 2 ≤ X.T) (q : BitVec 64) (hq : ThreadRo q) : ¬ InRegions X.rw q :=
+  fun ⟨r, hr, hin⟩ ↦
+    have hix := (h.shared.2.2.2.2.1 hT q hq).2.2.2.2 r (List.mem_append_left _ (List.mem_append_left _ hr)) hin
+    not_both_of_apart (h.regionsRo.cross' hr hix) (h.regionsRo.1.1 r hr).1.1 (h.regionsRo.1.1 r hr).1.1 hin hin
 theorem rodata (h : X.Pre rt) : RodataSafe X.σ X.pool X.wp X.T X.m0.dmem
     (replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) := h.inline.1
 theorem offStack (h : X.Pre rt) : ∀ p, InRegions (X.sc.regions X.T) p → ¬ scratchRet X.m0 X.S p := h.inline.2.1
@@ -255,7 +262,18 @@ theorem region_sc (h : X.Pre rt) {r s : BitVec 64 × Nat} (hr : r ∈ X.rs ++ re
 /-- A byte a dispatch reads is off the stack, not the runtime's, off the GOT, in no scratch or region. -/
 theorem reads (h : X.Pre rt) {q : BitVec 64} (hq : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q) :
     ¬ scratchRet X.m0 X.S q ∧ ¬ X.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (X.sc.regions X.T ++ (X.rs ++ replRo)) q :=
-  h.shared.2.2.2 q hq
+  h.shared.2.2.2.1 q (.inl hq)
+
+/-- A byte that the pool's threads may write is one of the pool's and its threads' (`WorkerMem`), and mapped. -/
+theorem late_byte (h : X.Pre rt) (hT : 2 ≤ X.T) {q : BitVec 64} (hq : LateMem X.σ X.T X.sc.tbs q) :
+    WorkerMem X.σ X.wp X.T X.sc.tbs X.m0.dmem q ∧ (X.m0.dmem.get? q).isSome := by
+  rcases hq with hq | ⟨i, -, hi, hq⟩
+  · exact ⟨.inr ⟨hT, hq⟩, (h.shared.2.2.2.2.2 hT).1 q (.inl hq)⟩
+  · exact ⟨.inl ⟨i, hi, .inr hq⟩, ((h.tlsScratch i hi).2.2.2.2.2.1 q (.inl hq)).1⟩
+
+theorem late (h : X.Pre rt) (hT : 2 ≤ X.T) {q : BitVec 64} (hq : LateMem X.σ X.T X.sc.tbs q) :
+    ¬ scratchRet X.m0 X.S q ∧ ¬ X.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (X.sc.regions X.T ++ (X.rs ++ replRo)) q :=
+  h.shared.2.2.2.1 q (.inr (h.late_byte hT hq).1)
 
 omit [Kraken.Labels] in
 theorem cell_mem {i : Nat} (hi : i < X.T) :
@@ -274,7 +292,7 @@ theorem sc_stack (h : X.Pre rt) {s : BitVec 64 × Nat} (hs : s ∈ X.sc.regions 
 /-- **What the run writes is mapped, not the runtime's, off the GOT and in no scratch.** -/
 theorem wr_byte (h : X.Pre rt) {q : BitVec 64} (hq : X.Wr q) :
     (X.m0.dmem.get? q).isSome ∧ ¬ X.σ.own q ∧ GotApart q 1 ∧ ∀ s ∈ X.sc.regions X.T, ¬ InRange s.1 s.2 q := by
-  rcases hq with hq | hq | hq | ⟨hT, hq⟩
+  rcases hq with hq | hq | hq | ⟨hT, hq | hq⟩
   · have hr := Trace.scratchRet_of_scratch hq
     refine ⟨mapped_at h.stackOk.2.2 hr, h.rtPre.2.2.2.1 q hr, fun l hl i hi hin ↦ ?_,
       fun s hs hqs ↦ h.sc_stack hs hqs hr⟩
@@ -291,6 +309,8 @@ theorem wr_byte (h : X.Pre rt) {q : BitVec 64} (hq : X.Wr q) :
   · obtain ⟨-, ho, hg, hn⟩ := h.reads (.inl hq)
     exact ⟨(h.poolAt hT).2.2.2.2.2.2.2.2.2.2.2.1 q hq, ho, hg,
       fun s hs hqs ↦ hn ⟨s, List.mem_append_left _ hs, hqs⟩⟩
+  · obtain ⟨-, ho, hg, hn⟩ := h.late hT hq
+    exact ⟨(h.late_byte hT hq).2, ho, hg, fun s hs hqs ↦ hn ⟨s, List.mem_append_left _ hs, hqs⟩⟩
 
 omit [Kraken.Labels] in
 /-- A byte of an entry's line is a scratch's. -/
@@ -306,7 +326,7 @@ end RX.Pre
 mapped and the entry's off `Chg`; the runtime's state (`RtAt`); every block live at the entry but the old lines
 still live; the runtime owns only what it owned, what was unmapped and the old lines; the scratches in place
 with `lc`, their lines and the blocks newly live made of the memory the runtime could change at the entry
-(`RtMem`); every block newly live, or an old line still live, a new line (`NewLiveIn`). -/
+(`RtMem`); every block newly live, or an old line still live, a new line (`NewLiveIn`); the threads the entry's. -/
 structure RInv (rt : Runtime) (X : RX) (σc : RtState) (lc : Nat → BitVec 64 × Nat) (d : DataMem) :
     Prop where
   kept : Kept X.m0.dmem d
@@ -319,6 +339,9 @@ structure RInv (rt : Runtime) (X : RX) (σc : RtState) (lc : Nat → BitVec 64 �
     RtMem X.σ X.T X.sc.lines X.m0.dmem q
   newLive : ∀ b ∈ σc.live, b ∉ X.σ.live → ∀ q, InRange b.1 b.2 q → RtMem X.σ X.T X.sc.lines X.m0.dmem q
   newIn : NewLiveIn X.σ σc X.T X.sc.lines lc []
+  threads : SameThreads X.σ σc
+  /-- No byte of the hole is mapped that was not (`HoleKept`). -/
+  hole : ∀ q, InHole q → (X.m0.dmem.get? q).isNone → (d.get? q).isNone
 
 namespace RInv
 
@@ -335,6 +358,8 @@ theorem start (h : X.Pre rt) : RInv rt X X.σ X.sc.lines X.m0.dmem where
   newLines := fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩)
   newLive := fun _ hb hn ↦ absurd hb hn
   newIn := fun _ _ hc ↦ .inr (hc.resolve_left (fun hn ↦ hn ‹_›))
+  threads := ⟨rfl, rfl⟩
+  hole := fun _ _ hu ↦ hu
 
 /-- A byte of the memory the runtime could change at the entry is no byte the run writes. -/
 theorem rtMem_not_wr (h : X.Pre rt) {q : BitVec 64} (hm : RtMem X.σ X.T X.sc.lines X.m0.dmem q) : ¬ X.Wr q :=
@@ -363,7 +388,15 @@ theorem writes (h : X.Pre rt) (hi : RInv rt X σc lc d) (hk : Kept d d')
     rtAt := RtAt.of_same hi.rtAt hk hs hnown fun l hl j hj hw ↦ (h.wr_byte hw).2.2.1 l hl j hj (by simp [InRange])
     tls := fun i hi' ↦
       ⟨(hi.tls i hi').1.of_sameOutside hk hs fun j hj _ ↦ hcell i hi' _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj),
-        (hi.tls i hi').2.1, (hi.tls i hi').2.2.1, (hi.tls i hi').2.2.2⟩ }
+        (hi.tls i hi').2.1, (hi.tls i hi').2.2.1, (hi.tls i hi').2.2.2.1, (hi.tls i hi').2.2.2.2.1,
+        fun q hq ↦ ((hi.tls i hi').2.2.2.2.2.1 q hq).imp_left (hk q), (hi.tls i hi').2.2.2.2.2.2⟩
+    hole := fun q hq hu ↦ by
+      rw [hs q fun hw ↦ by
+        have hmap := (h.wr_byte hw).1
+        rw [Option.isNone_iff_eq_none] at hu
+        rw [hu] at hmap
+        cases hmap]
+      exact hi.hole q hq hu }
 
 end RInv
 

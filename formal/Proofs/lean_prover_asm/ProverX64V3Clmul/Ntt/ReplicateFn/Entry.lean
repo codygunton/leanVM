@@ -166,11 +166,12 @@ omit [Host] in
 theorem RX.Pre.notChg (h : X.Pre rt) {q : BitVec 64} (hr : scratchRet X.m0 X.S q) (hns : ¬ scratch X.m0 X.S q) :
     ¬ X.Chg q := by
   have hst := h.stackOk
-  rintro (((hs | rfl | hw | ⟨-, hpm⟩) | ho | hu | hl))
+  rintro (((hs | rfl | hw | ⟨hT, hpm | hpm⟩) | ho | hu | hl))
   · exact hns hs
   · exact (h.region_byte RX.Pre.it_mem (by simp [InRange])).1 hr
   · exact (h.region_byte RX.Pre.win_mem hw).1 hr
   · exact (h.reads (.inl hpm)).1 hr
+  · exact (h.late hT hpm).1 hr
   · exact h.rtPre.2.2.2.1 _ hr ho
   · have := RX.Pre.mapped_at hst.2.2 hr
     rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
@@ -236,14 +237,14 @@ omit [Host] in
 stack is the entry's, the live blocks the same. -/
 theorem RInv.rtPost (h : X.Pre rt) {σc σ1 : RtState} {lc : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hi : RInv rt X σc lc m.dmem) {Sr : Nat} (hp : RtPost rt Sr σc σ1 (fun _ ↦ False) m m')
-    (hlive : σ1.live = σc.live) (hsc : ∀ q, scratch m Sr q → scratch X.m0 X.S q) :
+    (hlive : σ1.live = σc.live) (hh : HoleKept m m') (hsc : ∀ q, scratch m Sr q → scratch X.m0 X.S q) :
     RInv rt X σ1 lc m'.dmem := by
-  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hp
+  obtain ⟨hsv, hinv, hla, hso, hown, hgot, hthr⟩ := hp
   have hcell : ∀ i < X.T, ∀ q, InRange (scratchCell (X.sc.tbs i) X.sc.off) scratchCellBytes q →
       (m.dmem.get? q).isSome → ¬ (σc.own q ∨ scratch m Sr q ∨ False ∨ (m.dmem.get? q).isNone) := by
     intro i hi' q hq hmq hc
     rcases hc with ho | hs | hf | hu
-    · exact ((hi.tls i hi').2.2.2 q hq).1 ho
+    · exact ((hi.tls i hi').2.2.2.1 q hq).1 ho
     · exact h.sc_stack (RX.Pre.cell_mem hi') hq (Trace.scratchRet_of_scratch (hsc q hs))
     · exact hf
     · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmq; cases hmq
@@ -251,7 +252,8 @@ theorem RInv.rtPost (h : X.Pre rt) {σc σ1 : RtState} {lc : Nat → BitVec 64 �
       (m.dmem.get? q).isSome := fun i hi' q hq ↦ RX.Pre.mapped_at (hi.tls i hi').1.2.2.2.2.2.2.2.2.1 hq
   refine ⟨fun q hq ↦ hsv.2 q (hi.kept q hq), fun q hq ↦ ?_, ⟨hinv, hla, hgot⟩,
     fun b hb hnb ↦ by rw [hlive]; exact hi.live b hb hnb, fun q hq ↦ ?_, fun i hi' ↦ ?_,
-    hi.newLines, fun b hb ↦ by rw [hlive] at hb; exact hi.newLive b hb, ?_⟩
+    hi.newLines, fun b hb ↦ by rw [hlive] at hb; exact hi.newLive b hb, ?_, ⟨hthr.1.trans hi.threads.1, hthr.2.trans hi.threads.2⟩,
+    fun q hq hu ↦ hh q hq (hi.hole q hq hu)⟩
   · rw [hso q fun hc ↦ ?_]
     · exact hi.same q hq
     rcases hc with ho | hs | hf | hu
@@ -274,14 +276,21 @@ theorem RInv.rtPost (h : X.Pre rt) {σc σ1 : RtState} {lc : Nat → BitVec 64 �
       have := hi.kept q (Option.isSome_iff_ne_none.mpr hne)
       rw [hu] at this; cases this
     · exact hf.elim
-  · obtain ⟨hsa, hl, hdj, hno⟩ := hi.tls i hi'
+  · obtain ⟨hsa, hl, hdj, hno, htl, htw, hlo⟩ := hi.tls i hi'
     refine ⟨hsa.of_sameOutside hsv.2 hso fun j hj hmj ↦ hcell i hi' _ (ProverX64V3Clmul.Runtime.inRange_add
-      (by decide) hj) hmj, fun hpos ↦ by rw [hlive]; exact hl hpos, hdj, fun q hq ↦ ⟨fun ho ↦ ?_, (hno q hq).2⟩⟩
-    rcases hown q ho with ho | hu | hf
-    · exact (hno q hq).1 ho
-    · have := hcm i hi' q hq
-      rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
-    · exact hf
+      (by decide) hj) hmj, fun hpos ↦ by rw [hlive]; exact hl hpos, hdj, fun q hq ↦ ⟨fun ho ↦ ?_, (hno q hq).2⟩,
+      (congrFun hthr.1 i).trans htl, fun q hq ↦ ⟨hsv.2 q (htw q hq).1, fun ho ↦ ?_, (htw q hq).2.2⟩,
+      fun q hq b hb ↦ hlo q hq b (by rwa [hlive] at hb)⟩
+    · rcases hown q ho with ho | hu | hf
+      · exact (hno q hq).1 ho
+      · have := hcm i hi' q hq
+        rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
+      · exact hf
+    · rcases hown q ho with ho | hu | hf
+      · exact (htw q hq).2.1 ho
+      · have := (htw q hq).1
+        rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
+      · exact hf
   · intro b hb hc
     rw [hlive] at hb
     exact hi.newIn b hb hc
@@ -494,7 +503,7 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
   refine Eventually.bind (Spec.apply (TlsGetAddrSpec.plt htls hplt X.σ) hpc
     ⟨hinv.rtPre h hSt hrsp, by rw [hrdi]; exact NativeRustcX64.Mapped.of_kept h.tlsMapped hk,
       by rw [hrdi]; exact (h.entry RX.Pre.tls_mem).1.1, hm.df.trans h.df⟩) ?_
-  rintro st2 ⟨hpc2, hrsp2, ⟨σ1, hpost, hlive, hrax, -⟩, hdf2⟩
+  rintro st2 ⟨hpc2, hrsp2, ⟨σ1, hpost, hlive, hrax, hhole⟩, hdf2⟩
   have hso := hpost.2.2.2.1
   have hkp2 : ∀ a, (st.data.dmem.get? a).isSome → ¬ X.σ.own a → ¬ scratch st.data St a →
       st2.data.dmem.get? a = st.data.dmem.get? a := fun a hma ho hs ↦ hso a fun hc ↦ by
@@ -548,7 +557,7 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
       rax := hrax2
       r15 := hr15
       rbx := hrbx
-      inv := hinv.rtPost h hpost hlive fun a ha ↦ h.callee_scratch hSt hrsp (Trace.scratchRet_of_scratch ha)
+      inv := hinv.rtPost h hpost hlive hhole fun a ha ↦ h.callee_scratch hSt hrsp (Trace.scratchRet_of_scratch ha)
       live := hlive
       frame := hfr2
       inTask := hit2
