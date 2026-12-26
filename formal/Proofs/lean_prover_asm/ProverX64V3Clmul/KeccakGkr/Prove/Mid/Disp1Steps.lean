@@ -233,7 +233,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hf := Frame.of_post hpost
   have hrun2 : RunAt c lines (blk731 c g) (sp1 c) σ2 st2.data :=
     hr.call he hf (fun p hp ↦ .inl (he.scratch_call hr1 hp)) (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hlive ▸ hb))
+      (fun b hb ↦ .inl (hlive ▸ hb)) (fun b hb ↦ .inl (hlive ▸ hb))
       (fun b hb ↦ ⟨hlive ▸ (hr.blocks b hb).1, fun p hp ↦ ⟨(hr.blocks b hb).2 p hp, hr.blOff b hb p hp⟩⟩)
       (hr.ps_call he hf (fun p hp hps ↦ (he.psBytes_off hps).1 (he.scratch_call hr1 hp))
         (fun _ h ↦ h.elim) fun b hb ↦ hlive ▸ hr.psLive he b hb)

@@ -294,10 +294,10 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
       fun p hp ↦ prov_of_born ((h.blocks b hb).2 p hp)⟩,
     fun b hb p hp ↦ ⟨by rw [hsh]; exact (h.blOff b hb p hp).1,
       fun hin ↦ (h.blOff b hb p hp).2 (.inl hin), fun ⟨q, hq, hin⟩ ↦ ?_⟩,
-    DispAt.of_agree h.disp hk hnS (fun q hq ho ↦ h.shared_not_src hq (hf0.2.2.2.2.1 q ho))
-      fun i hi hpos' ↦ hlive _ ((h.disp.tls i hi).2.1 hpos') (Nat.mul_pos (by decide) hpos')
+    h.disp.of_run hf0 hnS (fun q hq hs ↦ h.shared_not_src hs (.inr (.inr hq))) (fun i hi hpos' ↦ hlive _ ((h.disp.tls i hi).2.1 hpos') (Nat.mul_pos (by decide) hpos')
         fun hpb ↦ h.stackX _ (.inr (proofB_ps hpb))
-          (.inl (.inr (.inr ⟨i, hi, inRange_first (Nat.mul_pos (by decide) hpos')⟩))),
+          (.inl (.inr (.inr ⟨i, hi, inRange_first (Nat.mul_pos (by decide) hpos')⟩))))
+      fun b hb ↦ ((hswap b).mp hb).imp And.left fun hb q hq hs ↦ h.shared_not_src hs (hsrc q ⟨b, hb, hq⟩),
     fun i hi p hp ↦ prov_of_born (h.linesFrom i hi p hp),
     fun q hq ↦ ?_, hps', fun p hp ↦ h.src_prov (hsrc p hp),
     fun hT' q hq ↦ (hnS q (Disp.shared_of_array hT' hq)).trans (h.arr hT' q hq)⟩, hcap⟩

@@ -298,8 +298,7 @@ theorem RunAt.write (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     fun hT q hq ↦ hs q (hnW q (Mle.FillTab.Disp.shared_of_array hT hq))
   refine ⟨Frame.drop_born ((hf.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
       fun p hp ↦ ?_, h.blocks, h.lineD, h.keep, h.fresh,
-    Mle.FillTab.DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnW q hq))
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnW q hq),
     h.born, fun b hb p hp ↦ by
       rw [Mle.FillTab.Disp.shared_congr harr]; exact h.blOff b hb p hp,
     fun hT q hq ↦ (harr hT q hq).trans (h.arr hT q hq)⟩
@@ -319,7 +318,7 @@ theorem Run.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 
 /-- **A call into the runtime** from `d1`, RSP `128` below the entry's: its effect a `Frame` that
 writes the callees' stack and gives `G` (bytes the runtime's, unmapped or old lines' at the entry,
-none shared); each live block still live or given back whole; the new blocks `bl'` live, born the
+none shared); each live block still live or given back whole, no new one with a shared byte (`hnew`); the new blocks `bl'` live, born the
 same way, none of the entry's live blocks and none shared. -/
 theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (h : RunAt rt S σ X lines D m0 bl σc lines' d1)
@@ -328,6 +327,7 @@ theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hG : ∀ p, G p → (σ.own p ∨ (m0.dmem.get? p).isNone ∨ oldLine X lines p) ∧
       ¬ X.Shared lines' d1.dmem p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (0 < b.2 ∧ ∀ p, InRange b.1 b.2 p → G p))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬X.Shared lines' d1.dmem p)
     ⦃bl' : List (BitVec 64 × Nat)⦄
     (hbl : ∀ b ∈ bl', b ∈ σ2.live ∧
       (∀ p, InRange b.1 b.2 p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ oldLine X lines p) ∧
@@ -356,18 +356,13 @@ theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       .inl (scratch_below hpre.rt.1.1 hr h').1) fun _ h ↦ h) fun p hp ↦ (hG p hp).1,
     fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1⟩, h.lineD, fun b hb hpos hnl ↦ ?_,
     fun b hb ↦ (hbl b hb).2.2.1,
-    Mle.FillTab.DispAt.of_agree h.disp hf.1 (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq)
-      (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_,
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hG q hq).2) (fun i hi hpos ↦ ?_) hnew,
     h.born, fun b hb p hp ↦ by
       rw [Mle.FillTab.Disp.shared_congr harr]; exact (hbl b hb).2.2.2 p hp,
     fun hT q hq ↦ (harr hT q hq).trans (h.arr hT q hq)⟩
   · rcases hlive b (h.keep b hb hpos hnl) with h' | ⟨-, hg⟩
     · exact h'
     · exact absurd (hG _ (hg _ (inRange_first hpos))).1 (live_first hpre hb hpos hnl)
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact hnS q (.inr (.inr (.inl h'))) hq
   · rcases hlive _ ((h.disp.tls i hi).2.1 hpos) with h' | ⟨hpos', hg⟩
     · exact h'
     · have h0 := inRange_first hpos'

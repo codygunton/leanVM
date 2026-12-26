@@ -166,13 +166,14 @@ theorem Away.call (he : Entry c) (h : Away k c A P g st0 W lines bl σc d)
     (hG' : ∀ p, G' p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
     (hps : ProverStateAt σ2 d'.dmem (reg c.m0 .rdx) (sp1 c) c.pf c.os c.h) (hdf : d'.df = false) :
     Away k c A P g st0 (fun p ↦ W p ∨ (scratch d c.S p ∧ FrameW c p)) lines bl' σ2 d' := by
   refine h.step hf.1 hf.2.2.2.1 (W' := fun p ↦ scratch d c.S p ∧ FrameW c p) (fun p hp ↦ ?_)
-    (fun p hp ↦ hp.2) (h.run.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp)) hG' hlive hbl' hps)
+    (fun p hp ↦ hp.2) (h.run.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp)) hG' hlive hnew hbl' hps)
     hdf
   rcases hp with hp | hp | hp | hp
   · exact .inr (h.run.born_out (.inl hp))

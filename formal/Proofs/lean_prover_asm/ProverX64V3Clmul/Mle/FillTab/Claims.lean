@@ -242,6 +242,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
         · exact (hmid.stack hpre (hsr hsc)).2.2.2 l hl j hj (inRange_self _)
         · exact (hdisp.pool hpo.1).got l hl j hj hpo.poolMem.2
       · exact hdisp.pub.itGot l hl j hj (by rw [← he]; exact inRange_self _)
+  clear hshut hpp2
   -- What the dispatch and the claims write is the run's.
   have hnsave : ∀ q, X.Shared linesc dz q → ¬ InRange (fb m0 + BitVec.ofNat 64 192) 56 q :=
     fun q hs hin ↦ (hmid.stack hpre (hpre.fb_scratch (by

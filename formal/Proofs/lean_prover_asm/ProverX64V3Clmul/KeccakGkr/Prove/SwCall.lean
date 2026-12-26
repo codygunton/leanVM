@@ -151,7 +151,7 @@ theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List R
     : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
   ⟨fun _ hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
     fun _ hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
-    h.frame.2.2.2.2.2.2.1 b (h.blocks b hb).1,
+    h.frame.2.2.2.2.2.1.2.1 b (h.blocks b hb).1,
     fun _ hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
 
 omit [Kraken.Labels] in

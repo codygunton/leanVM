@@ -211,7 +211,7 @@ private theorem frame_noGift {S : Nat} (h : RtPost rt S σ σ' G m m') (hn : NoG
       · exact .inr (.inl (.inl h'))
       · exact .inr (.inl (.inr h'))
       · exact .inr (.inr (.inr h'))),
-    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got⟩
+    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got, h.threads⟩
 
 end
 
@@ -292,14 +292,14 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     rw [← e] at hs
     exact he.rt.2.2.2.2.2 l hl i hi hs
   have hcl : cstk ∈ pmClim := List.mem_cons_self
-  refine (At2.call hA hm hpc (hpm σc) ⟨hpre, ⟨7, by decide, by rw [hrsi]; decide⟩,
+  refine (At2.call hA hm hpc (hpm σc) ⟨⟨hpre, ⟨7, by decide, by rw [hrsi]; decide⟩,
       by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw,
       by rw [hrdi]; exact fun i hi ↦ ⟨houtO i hi, houtNS i hi⟩, by rw [hrdi]; exact hgot,
-      by rw [hrdx]; omega, hP1.p.k.df⟩ rfl
+      by rw [hrdx]; omega⟩, hP1.p.k.df⟩ rfl
     (σ := σPm) (res := [(.rax, 130)]) (resM := [(0, 1048, 131)]) (p := 10) (lim := lim0)
     (clim := pmClim) (cp := []) (Rc := RcOf c env) e1309 fun st2 hq ↦ ?_).mono
     fun _ h ↦ ⟨_, h⟩
-  simp only at hq
+  simp only [PosixMemalignPost] at hq
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
   rw [hrdi, hrdx, show (reg st1.data .rsi).toNat = 128 by rw [hrsi]; rfl] at hcase
   set g' := gC σPm [(.rax, 130)] [(0, 1048, 131)] env st2.data with hg'
@@ -420,7 +420,11 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     have hps := hrun1.ps_call he hf hpsW (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
     refine .inl ⟨hax, hal, ⟨lines, σ2, hrun1.call he hf hW' (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hl' b hb)) (bl' := (q, 128 * c.X.T) :: blk1239 c g) (fun b hb ↦ ?_)
+      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ by
+        rw [hl] at hb
+        rcases List.mem_cons.mp hb with rfl | hb
+        · exact .inr fun p hp ↦ (hrun1.off_of_born he (hnew p hp)).1
+        · exact .inl hb) (bl' := (q, 128 * c.X.T) :: blk1239 c g) (fun b hb ↦ ?_)
       hps⟩, fun b hb ↦ ?_, List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hdj⟩⟩
     · rcases List.mem_cons.mp hb with rfl | hb
       · exact ⟨by rw [hl]; exact List.mem_cons_self, fun p hp ↦
@@ -441,7 +445,8 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     have hps := hrun1.ps_call he hf (fun p hp ↦ hpsW p (.inl hp)) (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
     exact .inr ⟨hax, ⟨lines, σ2, hrun1.call he hf (fun p hp ↦ hW' p (.inl hp)) (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
+      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl] at hb; exact hb))
+      (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
 
 /-- **From `TOPOLOGY`'s read** (`c1272T`): a stop (`handle_error` for `T` above `2^57 - 1`), or
 `posix_memalign`'s return (`c1309`) with `PPm`. -/

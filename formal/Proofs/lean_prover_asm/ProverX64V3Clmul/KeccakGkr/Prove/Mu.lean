@@ -283,6 +283,7 @@ theorem PV.free (he : Entry c) {b0 : Region} {bl : List Region}
   refine ⟨h.pk.call he hr (fun b hb ↦ List.mem_cons_of_mem _ (hsg b hb)) hr1 hf
       (fun p hp ↦ ⟨(hr.blocks _ List.mem_cons_self).2 p hp, hr.blOff _ List.mem_cons_self p hp⟩)
       (fun b hb p hp h0 ↦ hoff b (hsg b hb) p h0 hp) hlive
+      (fun b hb ↦ .inl (by rw [hl] at hb; exact List.mem_of_mem_erase hb))
       (fun b hb ↦ ⟨by
           rw [hl]
           exact (List.mem_erase_of_ne (hne b hb)).mpr (hr.blocks b (List.mem_cons_of_mem _ hb)).1,

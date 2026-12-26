@@ -104,7 +104,7 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
         rcases hWcls _ hw with h' | h' | ⟨b, hb, hin⟩
         · exact he.rt.2.2.2.2.2 l hl i hi h'
         · exact he.gotApart.2 l hl i hi h'
-        · exact h.frame.2.2.2.2.2.2.1 b (hpvL b hb) l hl i hi hin
+        · exact h.frame.2.2.2.2.2.1.2.1 b (hpvL b hb) l hl i hi hin
   have hframe : ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σc
       (fun p ↦ Wr c p ∨ ProofB c p ∨ InRange (reg c.m0 .rdi) 48 p)
       (fun p ↦ oldLine c p ∨ ProofB c p) c.m0 d' := by
@@ -214,8 +214,7 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
       rw [add_add_ofNat]
       exact agB _ hob _ (by simp only [vecSize] at *; omega)
   exact ⟨hframe, h.keep, h.blocks, fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnS q hq)) (fun q hq ↦ (h.disp.own q hq).1)
-      fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps', h.pvFrom,
     fun hT' q hq ↦ (hs q (hnS q (Disp.shared_of_array hT' hq))).trans (h.arr hT' q hq)⟩
 

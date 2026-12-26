@@ -182,8 +182,7 @@ theorem RunAt.state (he : Entry c) (h : RunAt c lines bl sp σc d) (hk : Kept d.
   refine ⟨ProverX64V3Clmul.KeccakGkr.SlotWeights.Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
       fun p hp ↦ ?_, h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnS q hq))
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_state h.ps hk hs (fun p hp ↦ stateW_off he (hW p hp)) (h.psLive he) hfs,
     fun hT q hq ↦ (hs q (hnS q (Disp.shared_of_array hT hq))).trans (h.arr hT q hq)⟩

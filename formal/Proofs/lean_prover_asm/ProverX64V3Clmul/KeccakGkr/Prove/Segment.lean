@@ -322,14 +322,14 @@ theorem seg_call (he : Entry c)
         InRange (reg st1.data .rdi) 24 p ∨ InRange (reg st1.data .rsi) psSize p)
         (fun _ ↦ False) st1.data st2.data := by
       refine ⟨hrp.1.2, hrp.2.1, hrp.2.2.1, fun p hp ↦ hrp.2.2.2.1 p fun h ↦ hp ?_,
-        fun p ho ↦ (hno p ho).elim .inl fun h ↦ .inr (.inl h), hrp.got⟩
+        fun p ho ↦ (hno p ho).elim .inl fun h ↦ .inr (.inl h), hrp.got, hrp.threads⟩
       rcases h with h | h | h | h
       · exact .inl h
       · exact .inr (.inl (.inl h))
       · exact .inr (.inl (.inr h))
       · exact .inr (.inr (.inr h))
     refine ⟨hdf2, hPS.g30, hPS.g31, ⟨c.lines, σ', hrun1.call he hf2 (fun p hp ↦ ?_) (fun p h ↦ h.elim)
-        (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_, by
+        (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_, by
           unfold segBl; split
           · exact List.Pairwise.nil
           · exact List.pairwise_singleton _ _, fun h0 ↦ ?_⟩
@@ -344,6 +344,11 @@ theorem seg_call (he : Entry c)
     · rcases hlive with ⟨-, -, h⟩ | ⟨-, h, -⟩ <;> rw [h]
       · exact hb
       · exact List.mem_cons_of_mem _ hb
+    · rcases hlive with ⟨-, -, h⟩ | ⟨-, h, hbn⟩ <;> rw [h] at hb
+      · exact .inl hb
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · exact .inr fun q hq ↦ (hrun1.off_of_born he ((hbn q hq).imp id id)).1
+        · exact .inl hb
     · unfold segBl at hb
       split at hb
       · exact absurd hb List.not_mem_nil

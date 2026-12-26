@@ -219,8 +219,8 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
-  have hR2 := hR.call hpre hrsp1 (Frame.of_post hpost) (fun _ h ↦ h.elim)
-    fun b hb ↦ .inl (hlive2 b hb)
+  have hR2 := hR.call hpre hrsp1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun b hb ↦ .inl (hlive2 b hb))
+    (hR.disp.new_off ⟨hpost, hal.2⟩)
   refine ⟨⟨fun a ha ↦ hpost.2.2.2.1 a fun h ↦ ha ?_, fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_,
       hpost.1.2, hpost.1.1⟩, (fun q hq ↦ by cases hq), fresh2_none (Nat.le_of_eq rfl),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),

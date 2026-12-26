@@ -377,7 +377,7 @@ theorem threadRo_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge p
       exact ⟨h1, h2, fun ⟨r, hr, h'⟩ => h3 ⟨r, List.mem_append_left _ hr, h'⟩,
         fun h' => h3 ⟨_, List.mem_append_right _ List.mem_cons_self, h'⟩⟩
     · obtain ⟨h1, h2, -, h3, h4⟩ := hsh.2.2.2.2.1 hT l hl q hin
-      exact ⟨h1, h2, h3, fun h' => absurd (congrArg Prod.snd (h4 _ List.mem_cons_self h').1 : (2896 : Nat) = 16) (by decide)⟩
+      exact ⟨h1, h2, h3, fun h' => (show (2896 : Nat) ≠ 16 by decide) (congrArg Prod.snd (h4 _ List.mem_cons_self h').1)⟩
   have hnone : ¬ (m0.dmem.get? q).isNone := not_none_of_some hm
   have hslots : ∀ s ∈ slotsO, s.1 + s.2 ≤ 2888 := by decide
   refine ⟨hm, ?_, fun hs => hfr ?_⟩
@@ -685,7 +685,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       refine ⟨fun hs => hsr (Fragment.callee_scratchRet hstk hSr hrsp hs), hnotOwn q hmq ho, hgot, hsc,
         fun r hr hin => ?_⟩
       rcases hcls r hr with rfl | rfl | hrK
-      · exact absurd (congrArg Prod.snd (hrg _ List.mem_cons_self (hA1 q hin)).1 : (2896 : Nat) = 16) (by decide)
+      · exact ((show (2896 : Nat) ≠ 16 by decide) (congrArg Prod.snd (hrg _ List.mem_cons_self (hA1 q hin)).1)).elim
       · exact (hheap q hin hmq ho).elim
       · exact hrg r (List.mem_cons_of_mem _ (List.mem_append_left _ (hkrA hrK))) hin
     · -- the threads stay ready to start: nothing wrote the words that a start reads
