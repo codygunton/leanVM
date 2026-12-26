@@ -18,7 +18,7 @@ import all Kraken.X64.OmniSemantics
 `X`. Its parts:
 
 - `allPlaced_ext`: the host places every ingested function (`AllPlaced`);
-- `linkedPlaces_ext`: and the relocated tables where the code needs them (`LinkedPlaces`);
+- `linkedPlaces_ext`: and the relocated tables and the statics where the code needs them (`LinkedPlaces`);
 - `functions_apart`: two ingested functions of different names are at different addresses, which gives (S) and (S*);
 - `site_call`: the directive before an environmental site's return label is the call of the site's entry (`sites_ok`,
   over the ingested code), and one step from it reaches the entry with the site's return address, which gives (R).
@@ -209,12 +209,14 @@ theorem allPlaced_ext (hX : lay.structuralOkExt proverX64ElfSpec X = true) :
   obtain ⟨k, hk, -⟩ := X64ElfLayout.structuralOkExt_addrOf proverX64ElfSpec lay X hX hi
   exact ⟨k, hk⟩
 
-/-- **An accepted ELF puts the relocated tables where the code needs them**, with any further sections. -/
+/-- **An accepted ELF puts the relocated tables and the statics where the code needs them**, with any further
+sections. -/
 theorem linkedPlaces_ext (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
     (hX : lay.structuralOkExt proverX64ElfSpec X = true) :
     @LinkedPlaces (@instLabelsOfHost (mkX64HostExt proverX64ElfSpec lay X hX)) :=
   letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
-  { near := relro_near hok hX, placed := relro_placed hok hX, apart := relro_apart hok hX }
+  { near := relro_near hok hX, placed := relro_placed hok hX, apart := relro_apart hok hX,
+    statics := statics_pos hok hX }
 
 /-- **Two ingested functions of different names are at different addresses.** -/
 theorem functions_apart (hX : lay.structuralOkExt proverX64ElfSpec X = true) {f g : String × Program}

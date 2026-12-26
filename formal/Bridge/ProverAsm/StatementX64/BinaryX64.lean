@@ -125,7 +125,8 @@ executable, apart from `PT_TLS`, `PT_GNU_RELRO`, `PT_DYNAMIC` and every writable
 What an accepted file must have beyond the defaults of `X64ElfSpec`, which the other verifiers' specs keep: every
 read-only table strictly placed (`rodataStrict`) and at its alignment, and every relocated table too, off the address
 `0` and not wrapping (`rodataAlign`); the first `PT_LOAD` mapping the ELF header at the address `0` (`headerAtZero`);
-each static at its alignment (`dataAlign`); a loader-filled, `RELRO` slot under immediate binding for each of
+each static off the address `0`, at its alignment (`dataAlign`); a loader-filled, `RELRO` slot under immediate binding
+for each of
 `proverGotSyms` (`extGotSyms`); the stub of `_Unwind_Resume` (`pltSyms`); the thread-locals' segment and offsets
 (`tlsSyms`); and each direct edge to an external label at that symbol's address (`checkExtTargets`). The slots of
 `setupLoaderSyms` are not among them: `LoaderBounds` asks for them, and `got-evidence-prover-x64` checks them. -/
@@ -191,7 +192,8 @@ claims that its return address is recognized.
 
 Its proof uses only the structural part of acceptance, but for three facts: the thread-locals' layout
 (`verifyX64Elf_tls`); in (R), that a `ud2` takes two bytes (`verifyX64Elf_ud2SizeExt`); and, for
-`LinkedPlaces`, the relocated tables' place and range (`x64RelroPlaceCheck`, `x64Low31Check`). That the bytes of
+`LinkedPlaces`, the relocated tables' place and range and the statics' addresses (`x64RelroPlaceCheck`,
+`x64Low31Check`, `x64DataAlignCheck`). That the bytes of
 `elfBytes` decode to these programs at these addresses, and the checks of the tables' bytes, are executable
 checks of `verifyX64ElfBytes` (`check-linked-elf-prover-x64`) that no other part of it uses. -/
 def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
