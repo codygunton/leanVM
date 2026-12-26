@@ -64,6 +64,9 @@ theorem isNone_of_kept {d d' : DataMem} (hk : Kept d d') {p : BitVec 64}
 theorem Frame.of_post {S : Nat} (h : RtPost rt S σ σ' G m m') : Frame rt σ σ' (scratch m S) G m m' :=
   ⟨h.1.2, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.got, h.threads⟩
 
+/-- The threads after a run are the same. -/
+theorem Frame.threads (h : Frame rt σ σ' W G m m') : SameThreads σ σ' := h.2.2.2.2.2.2
+
 /-- The runtime's state at a `Frame`'s end. -/
 theorem Frame.rtAt (h : Frame rt σ σ' W G m m') : RtAt rt σ' m'.dmem := ⟨h.2.1, h.2.2.1, h.2.2.2.2.2.1⟩
 
@@ -231,16 +234,18 @@ theorem RtPre.of_frame {T S : Nat} (h : RtPre rt T σ m0) (hf : Frame rt σ σ' 
     · exact hG p h hp0
 
 /-- **At the function's return**: its `RtPost`, with the callee-saved registers kept and every write
-on its scratch stack. -/
+on its scratch stack; what the run keeps of the threads' start blocks is asked (`ht`), as a `Frame` says only that the
+threads are the same. -/
 theorem RtPost.of_frame {S : Nat}
     (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
-    (hf : Frame rt σ σ' W G m m') (hW : ∀ p, W p → scratch m S p) : RtPost rt S σ σ' G m m' :=
+    (hf : Frame rt σ σ' W G m m') (hW : ∀ p, W p → scratch m S p)
+    (ht : ThreadsKept (fun p ↦ scratch m S p ∨ G p) σ σ' m.dmem m'.dmem) : RtPost rt S σ σ' G m m' :=
   ⟨⟨hs, hf.1⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hf.2.2.2.1 p fun h ↦ hp (by
       rcases h with h | h | h | h
       · exact .inl h
       · exact .inr (.inl (hW p h))
       · exact .inr (.inr (.inl h))
-      · exact .inr (.inr (.inr h))), hf.2.2.2.2.1, hf.2.2.2.2.2⟩
+      · exact .inr (.inr (.inr h))), hf.2.2.2.2.1, hf.2.2.2.2.2.1, ht⟩
 
 end
 
