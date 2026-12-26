@@ -22,8 +22,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.KeccakPlaceValue (code)
 open ProverX64V3Clmul.Execute.SegWalk (placedBytes LimbsAt)
 open ProverX64V3Clmul.Execute.SegRun.Outs (tailOk)
-open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono Frame.get_eq RtPre.of_frame
-  RtPost.of_frame scratch_iff)
+open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono Frame.get_eq Frame.of_rt RtPre.of_frame
+  RtPost.of_frame_rt RtPostFree.of_frame free_call_off scratch_iff)
 open ProverAsm.Statement.TranscriptTier (VecHdr VecHdrAt NotOwned LiveSwap InRegions)
 open ProverX64V3Clmul.Hints (HandedAll)
 open ProverAsm.Model.Execute (placeValue)
@@ -37,20 +37,21 @@ section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz' : Nat} {Out' : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-  {S : SState}
+  {S : SState} {rel : Option (BitVec 64 → Prop)}
 
 /-- **A tail call's leaf** (`tailOk`): RSP and the return address the entry's, the callee-saved
 registers the caller's, memory as `A`'s frame and the leaf's writes allow. The return address is
 none of `A`'s dirty ranges, of `H`, of `Out'` or of what was not data memory. -/
-theorem tailD (hA : At2 k m0 fsz' Out' H A P g st)
+theorem tailD (hA : At2 k m0 fsz' Out' H A P g st rel)
     (hm : Match (A.envAt k g st.data) S st'.data) {lim : List (Nat × Nat × Nat)}
     (hok : tailOk fsz' A.toCut S lim = true)
     (hd : ∀ i < 8, ¬InLim (A.envAt k g st.data) A.dirty (rspOf m0 + BitVec.ofNat 64 i))
     (hnw : fsz' ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     (hret : ∀ i < 8, ¬(H g (rspOf m0 + BitVec.ofNat 64 i) ∨ Out' (rspOf m0 + BitVec.ofNat 64 i) ∨
       Unm m0 (rspOf m0 + BitVec.ofNat 64 i))) :
-    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ Saved m0 st'.data ∧
-      SameOutside m0.dmem st'.data.dmem
+    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧
+      (∀ q, calleeSaved q = true → st'.data.regs.get64 q = m0.regs.get64 q) ∧
+      KeptRel rel m0.dmem st'.data.dmem ∧ SameOutside m0.dmem st'.data.dmem
         (fun q => InLim (A.envAt k g st.data) (A.dirty ++ lim) q ∨ H g q ∨ Out' q ∨ Unm m0 q) := by
   simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨hsp, h17⟩, hcs⟩, hlim⟩, hlo⟩ := hok
@@ -89,7 +90,7 @@ theorem tailD (hA : At2 k m0 fsz' Out' H A P g st)
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))
     · exact .inl (inLim_append.mpr (.inr h))
-  refine ⟨hrsp, ?_, ⟨fun q hq ↦ ?_, hA.kept.trans hk⟩, hsame⟩
+  refine ⟨hrsp, ?_, fun q hq ↦ ?_, hA.kept.trans hk, hsame⟩
   · rw [retOf_eq_word, retOf_eq_word, hrsp]
     unfold word
     rw [Sym.loadInt_congr fun i hi ↦ hsame _ fun h ↦ ?_]
@@ -114,72 +115,31 @@ theorem tailD (hA : At2 k m0 fsz' Out' H A P g st)
 
 end
 
-/-! ## Frames -/
-
-/-- A `Frame` whose gifts are other gifts, the runtime's or not data memory. -/
-theorem frame_shrink [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G G' : BitVec 64 → Prop}
-    {m m' : MachineData} (h : Frame rt σ σ' W G m m')
-    (hG : ∀ p, G p → G' p ∨ σ.own p ∨ (m.dmem.get? p).isNone) : Frame rt σ σ' W G' m m' := by
-  obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := h
-  refine ⟨hk, hinv, hla, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hgs⟩
-  · rcases h with h | h | h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-    · rcases hG p h with h | h | h
-      · exact .inr (.inr (.inl h))
-      · exact .inl h
-      · exact .inr (.inr (.inr h))
-    · exact .inr (.inr (.inr h))
-  · rcases ho p hp with h | h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-    · rcases hG p h with h | h | h
-      · exact .inr (.inr h)
-      · exact .inl h
-      · exact .inr (.inl h)
-
-/-- **A call of `free` on a live block**, with the hole left alone (`FreePost`'s `HoleKept`). -/
-theorem free_call_hk [Host] {rt : Runtime} {σ : RtState} {S n : Nat} (hfree : FreeSpec rt S)
-    {st : MachineState} {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "free")
-    (hpre : RtPre rt S σ st.data) (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
-    (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
-      Saved st.data st'.data → st'.data.df = false →
-      Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) n) st.data st'.data →
-      σ'.live = σ.live.erase (reg st.data .rdi, n) → HoleKept st.data st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨hbm, hbw, hb0⟩ := hpre.2.2.1.2.2 _ hlive
-  refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf⟩)
-    fun st' ⟨h1, h2, ⟨σ', hp, hhk⟩, h4⟩ ↦ ?_
-  rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
-  · exact absurd h0 hb0.1
-  · exact cont st' σ' h1 h2 hpost.1 h4 (ProverX64V3Clmul.KeccakGkr.Frame.of_post hpost) hl hhk
-
 section
 variable [Kraken.Labels] {c : Call}
 
 /-- **The runtime after `free`** of the second of the function's two blocks. -/
 theorem RtNow.free2 {σ' σ'' : RtState} {q1 q : BitVec 64 × Nat} {d1 d2 : MachineData} {S : Nat}
-    (hrt : RtNow c σ' [q1, q] d1) (hk : Kept c.m0.dmem d1.dmem) (hne : q1 ≠ q)
-    (hpost : RtPost c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
+    (hrt : RtNow c σ' [q1, q] d1) (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d1.dmem) (hne : q1 ≠ q)
+    (hpost : RtPostFree c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
     (hhk : HoleKept d1 d2) : RtNow c σ'' [q1] d2 := by
   have hl : σ''.live = [q1] ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.cons_append,
       List.erase_cons_tail (by simpa using hne), List.erase_cons_head, List.cons_append,
       List.nil_append]
-  refine ⟨hpost.rtAt, fun p hp => ?_, hl, fun b hb => ?_,
-    hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
-  · rcases hpost.2.2.2.2.1 p hp with h | h | h
+  refine ⟨hpost.rtAt, fun p hp => ?_, hl,
+    fun b hb => ?_, hrt.hole.trans hhk, hrt.threads.trans hpost.threads⟩
+  · rcases hpost.owns p hp with h | h | h
     · exact hrt.own p h
-    · exact .inr (unm_of_kept hk h)
+    · exact Heapish.of_none hk h
     · exact hrt.heapish_in (List.mem_cons_of_mem _ (List.mem_singleton_self _)) h
   · have hb' : b ∈ [q1, q] := by
       simp only [List.mem_singleton] at hb
       exact hb ▸ List.mem_cons_self
-    obtain ⟨h1, h2, h3⟩ := hrt.handed b hb'
+    obtain ⟨-, h2, h3⟩ := hrt.handed b hb'
     have hbl : b ∈ σ''.live := by rw [hl]; exact List.mem_append_left _ hb
-    exact ⟨mapped_kept hpost.1.2 h1, h2, fun i hi => ⟨(h3 i hi).1, hpost.2.2.1.1 b hbl i hi,
-      (h3 i hi).2.2⟩⟩
+    exact ⟨(hpost.apart.2.2 b hbl).1, h2, fun i hi => ⟨(h3 i hi).1,
+      hpost.apart.1 b hbl i hi, (h3 i hi).2.2⟩⟩
 
 variable (he : Entry c)
 include he
@@ -201,13 +161,13 @@ omit he in
 changed only in `R` (the function's stack and the result), in heapish bytes, in outer memory or
 where the entry had no data memory. -/
 theorem frame_of {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
-    (hrt : RtNow c σ' bl d) (hk : Kept c.m0.dmem d.dmem) {R : BitVec 64 → Prop}
+    (hrt : RtNow c σ' bl d) (hk : KeptRel (rtRel c.σ.own) c.m0.dmem d.dmem) {R : BitVec 64 → Prop}
     (hR : ∀ a, R a → scratch c.m0 c.T a ∨ InRange c.out placedBytes a)
     (hs : SameOutside c.m0.dmem d.dmem (fun a => R a ∨ Heapish c a ∨ Out c a ∨ Unm c.m0 a)) :
     Frame c.rt c.σ σ' (scratch c.m0 c.T) (InRange c.out placedBytes) c.m0 d := by
   have hT : c.T = c.S + fsz := rfl
-  refine ⟨hk, hrt.at'.1, hrt.at'.2.1, fun p hp => hs p fun h => hp ?_, fun p hp => ?_, hrt.at'.2.2,
-    hrt.threads⟩
+  refine Frame.of_rt hk (fun _ h => .inl h) hrt.at'.1 hrt.at'.2.1 (fun p hp => hs p fun h => hp ?_)
+    (fun p hp => ?_) hrt.at'.2.2 hrt.threads
   · rcases h with h | h | h | h
     · rcases hR p h with h | h
       · exact .inr (.inl h)
@@ -236,7 +196,7 @@ variable [Host] {k : Nat} {c : Call}
 postcondition. -/
 theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     (hfree : FreeSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (tailC c.cc.val) (Pt c) g st) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (tailC c.cc.val) (Pt c) g st (rtRel c.σ.own)) : Goal c st := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hok, hrdiT⟩ := w.ok
   have hrs : (tailC c.cc.val).rs =
       baseRs ++ [(30, 16 * nOf c.cc.val), (31, 16 * nOf c.cc.val)] := rfl
@@ -319,7 +279,7 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   refine At2.walk hp hA w.hT ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hm : Match E w.sT st'.data := hm
   have hpc : st'.pc = Kraken.label! "free" := hpc
-  obtain ⟨hrsp, hret, hsav, hsame⟩ := tailD hA hm hok hrd ⟨by omega, r2⟩ fun i hi h => by
+  obtain ⟨hrsp, hret, hsvr, hkt, hsame⟩ := tailD hA hm hok hrd ⟨by omega, r2⟩ fun i hi h => by
     rw [hra i hi] at h
     rcases h with h | h | h
     · exact h
@@ -329,7 +289,7 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       rw [Option.isNone_iff_eq_none.mp h] at this
       exact absurd this (by decide)
   have hso := hm.sameOutside_within hA.wf hW
-  have hk1 : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel c.σ.own) c.m0.dmem st'.data.dmem := hkt
   have hrt1 : RtNow c σ' [(g 31, c.blk), (g 30, c.blk)] st'.data :=
     RtNow.leaf hA hrt0 hm hW (frame_writes he hrs hA hrt0)
   have hf1 : Frame c.rt c.σ σ' (scratch c.m0 c.T) (InRange c.out placedBytes) c.m0 st'.data := by
@@ -363,12 +323,23 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   have hlive : (reg st'.data .rdi, c.blk) ∈ σ'.live := by
     rw [hrdi, hrt1.live]
     exact List.mem_append_left _ hq30
-  refine free_call_hk hfree hpc hpre (hm.df.trans hP.df) hlive
+  have hoff : ∀ i < c.blk, ¬scratchRet st'.data c.S (reg st'.data .rdi + BitVec.ofNat 64 i) := by
+    intro i hi h
+    rw [hrdi] at h
+    refine he.not_scratchRet_of_heapish (hrt1.heapish hq30 i hi) ?_
+    have hS3 : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - c.S :=
+      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)
+    unfold scratchRet at h ⊢
+    dsimp only
+    rw [hrsp, inRange_iff (by rw [hS3]; omega), hS3] at h
+    rw [inRange_iff (by rw [r3]; omega), r3]
+    omega
+  refine free_call_off hfree hpc hpre (hm.df.trans hP.df) hlive hoff
     fun st2 σ'' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 hhk => .done _ (.inl ⟨by rw [hpc2, hret],
       by rw [hrsp2, hrsp], ?_⟩)
   rw [hrdi] at hf2 hl2
   have hrt2 : RtNow c σ'' [(g 31, c.blk)] st2.data :=
-    RtNow.free2 hrt1 hk1 hne (RtPost.of_frame hsv2.1 hf2 fun _ h => h) hl2 hhk
+    RtNow.free2 hrt1 hk1 hne (RtPostFree.of_frame hsv2 hf2 fun _ h => h) hl2 hhk
   -- the bytes the post reads: the result and the result's block, kept from `st`
   have hkeep : ∀ a, (InRange c.out placedBytes a ∨ InRange (g 31) c.blk a) →
       st2.data.dmem.get? a = st.data.dmem.get? a := by
@@ -388,7 +359,7 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       · exact not_inLim_frame he hrs hA (hh31 h)
     have hmap : (st'.data.dmem.get? a).isSome := by
       rcases ha with h | h
-      · exact mapped_kept hk1 he.out_clean.2.1 |>.isSome_of_inRange h
+      · exact (he.out_clean.mapped_rel hk1).isSome_of_inRange h
       · exact (hrt1.handed _ hq31).1.isSome_of_inRange h
     rw [Frame.get_eq hf2 ?_ ?_ ?_ hmap, hso _ hnf]
     · rfl
@@ -453,10 +424,14 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   dsimp only
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the runtime's post
-    refine RtPost.of_frame (fun r hr => (hsv2.1 r hr).trans (hsav.1 r hr))
-      (frame_shrink ((hf1.trans hf2).mono (fun p h => h.elim id fun h => ?_) fun _ h => h)
+    have hGk : ∀ p, InRange c.out placedBytes p → (c.m0.dmem.get? p).isSome = true →
+        (st2.data.dmem.get? p).isSome = true := fun p hp _ => by
+      rw [hkeep p (.inl hp)]
+      exact (he.out_clean.mapped_rel hA.kept).isSome_of_inRange hp
+    refine RtPost.of_frame_rt (fun r hr => (hsv2 r hr).trans (hsvr r hr))
+      (((hf1.trans hf2).mono (fun p h => h.elim id fun h => ?_) fun _ h => h).shrink
         fun p h => h.elim .inl fun h => (hrt1.heapish_in hq30 h).elim (fun h => .inr (.inl h))
-          fun h => .inr (.inr h)) fun _ h => h
+          fun h => .inr (.inr h)) (fun _ h => h) hGk
     rw [scratch_iff (by rw [hrsp]; omega), hrsp] at h
     exact (scratch_iff (by omega)).mpr ⟨by omega, h.2⟩
   · -- none of the result is the runtime's

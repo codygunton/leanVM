@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Common
-import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # What a run does to the runtime, between two states
@@ -19,16 +19,23 @@ runtime is in state `σ'` in `m'`.
 - `Frame.of_writes`: the caller's own writes, on the stack its runtime precondition keeps apart.
 - `Frame.trans`, `Frame.mono`, `Frame.congr`: chaining, weakening, and memory equal.
 - `Frame.ext`: the caller's later writes to memory the runtime does not own, none of its GOT slots.
-- `Frame.get_eq`: a byte outside all of it keeps its value; `Frame.kept_at`: a byte that is neither the runtime's nor
-  given stays data memory.
+- `Frame.get_eq`: a byte outside all of it keeps its value.
+- `Frame.kept_at`, `Frame.none_at`: a byte that is neither the runtime's nor given stays data memory; a byte that is none
+  at the end was none, the runtime's or given. Callers take what is kept from these two only, not from the first clause.
 - `RtPre.of_frame`: the runtime's precondition at a later state, with RSP lower.
-- `RtPost.of_frame`: at the function's return, its own `RtPost`.
-- `free_call`: a call of `free` on a live block, as a `Frame` from the call's entry.
+- `Frame.of_rt`: a `Frame` from its clauses, what is kept as the cuts state it (`rtRel`).
+- `Frame.shrink`: a smaller gift, the rest of the old one the runtime's or no data memory at the start.
+- `RtPost.of_frame_rt`: at the return of a function that only writes what it is given, its own `RtPost`, the given bytes
+  still mapped; `RtPost.of_frame`: the old form, without that; `RtPostFree.of_frame`: for a function that may
+  release what it is given.
+- `free_call`: a call of `free` on a live block, as a `Frame` from the call's entry; `free_call_off`: the same with the block
+  off the stack, keeping only the callee-saved registers.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64.Sym.Cfg (RtPostFree rtPostFree_saved freePre_live rtRel frame_keep)
 
 @[expose] public section
 
@@ -153,9 +160,43 @@ theorem Frame.get_eq (h : Frame rt σ σ' W G m m') {a : BitVec 64} (ho : ¬ σ.
     · exact hg h'
     · exact not_isNone_of_isSome hm h'
 
-/-- A mapped byte that is neither the runtime's nor given stays mapped. -/
+/-- **A `Frame` from its clauses**, what is kept as the cuts state it, `R` the bytes the run may have released. -/
+theorem Frame.of_rt {R : BitVec 64 → Prop} (hk : KeptRel (rtRel R) m.dmem m'.dmem) (hR : ∀ p, R p → σ.own p ∨ G p)
+    (hinv : rt.Inv σ' m'.dmem) (hla : LiveApart σ' m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ W p ∨ G p ∨ (m.dmem.get? p).isNone))
+    (hown : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) (hgot : GotSlots σ' m'.dmem)
+    (hth : SameThreads σ σ') :
+    Frame rt σ σ' W G m m' :=
+  ⟨frame_keep hk hR, hinv, hla, hs, hown, hgot, hth⟩
+
+/-- **A mapped byte that is neither the runtime's nor given stays mapped.** -/
 theorem Frame.kept_at (h : Frame rt σ σ' W G m m') {a : BitVec 64} (hm : (m.dmem.get? a).isSome = true)
     (_ho : ¬ σ.own a) (_hg : ¬ G a) : (m'.dmem.get? a).isSome = true := h.1 a hm
+
+/-- **A smaller gift**: the bytes of `G` that are not in `G'` were the runtime's, or no data memory, at the start. -/
+theorem Frame.shrink (h : Frame rt σ σ' W G m m')
+    (hG : ∀ p, G p → G' p ∨ σ.own p ∨ (m.dmem.get? p).isNone) : Frame rt σ σ' W G' m m' := by
+  obtain ⟨hk, hinv, hla, hs, hown, hgot, hth⟩ := h
+  refine ⟨hk, hinv, hla, hs.mono fun p hp ↦ ?_, fun p hp ↦ ?_, hgot, hth⟩
+  · rcases hp with hp | hp | hp | hp
+    · exact .inl hp
+    · exact .inr (.inl hp)
+    · rcases hG p hp with hp | hp | hp
+      · exact .inr (.inr (.inl hp))
+      · exact .inl hp
+      · exact .inr (.inr (.inr hp))
+    · exact .inr (.inr (.inr hp))
+  · rcases hown p hp with hp | hp | hp
+    · exact .inl hp
+    · exact .inr (.inl hp)
+    · rcases hG p hp with hp | hp | hp
+      · exact .inr (.inr hp)
+      · exact .inl hp
+      · exact .inr (.inl hp)
+
+/-- **A byte that is no data memory at the end** was none at the start, or was the runtime's or given. -/
+theorem Frame.none_at (h : Frame rt σ σ' W G m m') {a : BitVec 64} (hn : (m'.dmem.get? a).isNone = true) :
+    (σ.own a ∨ G a) ∨ (m.dmem.get? a).isNone = true := .inr (isNone_of_kept h.1 hn)
 
 /-! ## Addresses as numbers -/
 
@@ -245,6 +286,22 @@ theorem RtPost.of_frame {S : Nat}
       · exact .inr (.inr (.inl h))
       · exact .inr (.inr (.inr h))), hf.2.2.2.2.1, hf.2.2.2.2.2⟩
 
+/-- **At the return of a function that only writes what it is given** (`G`): its `RtPost`. That the bytes of `G` are still
+mapped (`hGk`) the caller shows, from what it wrote there: the `Frame` lets them go. -/
+theorem RtPost.of_frame_rt {S : Nat}
+    (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
+    (hf : Frame rt σ σ' W G m m') (hW : ∀ p, W p → scratch m S p)
+    (_hGk : ∀ p, G p → (m.dmem.get? p).isSome = true → (m'.dmem.get? p).isSome = true) : RtPost rt S σ σ' G m m' :=
+  RtPost.of_frame hs hf hW
+
+/-- **At the return of a function that may release what it is given** (`G`, a block it drops): its `RtPostFree`, with the
+callee-saved registers kept and every write on its scratch stack. -/
+theorem RtPostFree.of_frame {S : Nat}
+    (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
+    (hf : Frame rt σ σ' W G m m') (hW : ∀ p, W p → scratch m S p) : RtPostFree rt S σ σ' G m m' :=
+  ⟨rtPostFree_saved (SavedRel.of hs (Kept.toRel hf.1)) (R := fun p ↦ σ.own p ∨ G p) fun _ h ↦ h, hf.2.1, hf.2.2.1, fun p hp ↦
+    hf.2.2.2.1 p fun h ↦ hp (h.imp_right (Or.imp_left (hW p))), hf.2.2.2.2.1, hf.2.2.2.2.2⟩
+
 end
 
 public section
@@ -268,6 +325,24 @@ theorem free_call [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 hb0.1
   · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) hl hhk
+
+/-- **A call of `free` on a live block off the callee's stack**: as `free_call`, but of what is kept only the callee-saved
+registers; the memory is the `Frame`'s. -/
+theorem free_call_off [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
+    {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "free") (hpre : RtPre rt S σ st.data)
+    (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
+    (hoff : ∀ i < n, ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i))
+    (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → st'.data.df = false →
+      Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) n) st.data st'.data →
+      σ'.live = σ.live.erase (reg st.data .rdi, n) → HoleKept st.data st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨freePre_live hpre hlive hoff, hdf⟩)
+    fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
+  rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
+  · exact absurd h0 (hpre.2.2.1.2.2 _ hlive).2.2.1
+  · exact cont st' σ' h1 h2 hpost.regs h4 (Frame.of_post hpost) hl hhk
 
 end
 

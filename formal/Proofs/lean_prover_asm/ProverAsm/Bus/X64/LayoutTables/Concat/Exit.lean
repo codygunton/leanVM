@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S H Sr : Nat} {σ0 : RtState} {fa fb :
 
 /-- A word of the vectors at a `Std` cut that keeps them. -/
 theorem load_vecs (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) {o : Nat} (ho : o + 8 ≤ 48) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std c = true) {o : Nat} (ho : o + 8 ≤ 48) :
     (c.envAt k g st.data).load 2 o 8 = word st.data.dmem (off (reg m0 .rsi) o) := by
   have hk := objs_kept hpre hS hA (std_dirty hc)
   obtain ⟨hfa, hfb, -⟩ := vecs_at hpre hk
@@ -46,7 +46,7 @@ theorem load_vecs (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤
 
 /-- **A slice's ends at a `Std` cut**: the buffer's pointer and its `24 · len` bytes, from the vector at `o`. -/
 theorem slice_ends (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) {o : Nat} (ho : o + 24 ≤ 48)
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std c = true) {o : Nat} (ho : o + 24 ≤ 48)
     {fs : List FormRs} {sv : FormsShape} (hv : VecHdrAt st.data.dmem (off (reg m0 .rsi) o) sv.buf fs.length)
     (hlen : 24 * fs.length < 2 ^ 64) :
     (Sym.load 2 (o + 8) 8).eval (c.envAt k g st.data) = sv.buf.ptr ∧
@@ -74,7 +74,7 @@ theorem std_env_none (hc : Std c = true) {r : Nat} (hr : 4 ≤ r) {d : MachineDa
 /-- **`Built` across a leaf** that writes the frame's first 8 bytes only (the return address of a call), the height
 words with it. -/
 theorem built_leaf (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut 64 4 [1] [] σ0 S m0 c g)
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hstd : StdCut 64 4 [1] [] σ0 S m0 c g)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     (hw : writesWithin Sy [(0, 0, 8)] = true) {σ : RtState} {fs : List FormRs} {sh : FormsShape}
     (hB : Built σ0 m0 σ st.data (vecAt m0 64 8) fs sh) {H' : Nat} (hh : HtsOk st.data.dmem sh.buf.ptr fs H') :
@@ -113,9 +113,9 @@ sym_walk wVec := run code (jumpTable code) cuts vec.i vec.S
 a)`. -/
 theorem vec_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24)
-      (PE rt σ0 m0 H fa) g' st') ∨ AtStop st') st := by
+      (PE rt σ0 m0 H fa) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hC := ctx hpre hS64
   have hc : Std vec = true := by decide +kernel
@@ -171,9 +171,9 @@ sym_walk wExt1 := run code (jumpTable code) cuts (ext 24).i (ext 24).S
 /-- **After the first `spec_extend`**: `spec_extend(&vec, b)`. -/
 theorem ext24_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24) (PE rt σ0 m0 H fa) g st) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24) (PE rt σ0 m0 H fa) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48)
-      (PE rt σ0 m0 H (fa ++ fb)) g' st') ∨ AtStop st') st := by
+      (PE rt σ0 m0 H (fa ++ fb)) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hC := ctx hpre hS64
   have hc : Std (ext 24) = true := by decide +kernel
@@ -212,7 +212,7 @@ def Done (rt : Runtime) (S H : Nat) (σ0 : RtState) (fa fb : List FormRs) (m0 : 
 
 /-- **After the second `spec_extend`**: the `Vec` copied to RDI, and the return. -/
 theorem exit_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48) (PE rt σ0 m0 H (fa ++ fb)) g st) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48) (PE rt σ0 m0 H (fa ++ fb)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S H σ0 fa fb m0) st := by
   have hC := ctx hpre hS
   have hc : Std (ext 48) = true := by decide +kernel
@@ -260,7 +260,7 @@ theorem exit_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt
       obtain ⟨rfl, rfl⟩ := hb
       rw [h5]
       exact (inRange_iff hnwR).mpr (range_of_addr hnwR hj)) (lim := [(1, 0, 24)]) (by decide +kernel) e4
-  refine .done _ (.inl ⟨e1, e2, σ, sh, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_,
+  refine .done _ (.inl ⟨e1, e2, σ, sh, ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_,
     hrt'.1.2.2, hrt'.threads⟩, hF, fun hne i hi => ?_,
     ⟨fun x hx => handed_of hC ((hB.2.2.2.1 x hx).kept hk) (Kept.refl _), hB.2.2.2.2, hB.2.2.1⟩,
     fun p ⟨r, hr, hp⟩ ho => ?_, (df_leaf hm).trans hdf, hrt'.hole⟩)
@@ -295,7 +295,7 @@ theorem concat_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : Spec
   have hl : Kraken.label! concatFormsLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hvec : ∀ st g, fa.length + fb.length < 384307168202282326 →
-      At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st →
+      At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st (rtRel σ0.own) →
       Eventually (step1 Host.exe) (Done rt S H σ0 fa fb m0) st := fun st g hb hA => by
     refine Eventually.bind (vec_step hp hspec hS hpre hb hA) fun st h => ?_
     obtain ⟨g, hA⟩ | h := h

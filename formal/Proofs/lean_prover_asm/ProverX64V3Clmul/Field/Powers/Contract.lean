@@ -4,6 +4,7 @@ public import ProverAsm.FieldE.Equiv
 public import NativeRustcX64.KeccakF.Bytes
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `field::powers`' contract on x86-64
@@ -26,7 +27,8 @@ function's own 160 (`RtPre rt (S + 160) σ`), the direction flag clear, RSP `8` 
 apart from the stack and from the runtime's memory, `out` apart from the others and from the
 runtime's GOT slots.
 
-`PowersPost rt S σ x`: the callee-saved registers and data memory kept, the direction flag clear;
+`PowersPost rt S σ x`: the callee-saved registers kept, and all mapped memory but the runtime's (`σ.own`)
+kept, the direction flag clear;
 `out` holds `(n, buf, n)`, the `n` elements at `buf` are `x^j` in `E`; for `n = 0`, `buf = 8` and
 memory changed only on the stack and at `out`; for `n > 0`, `malloc(24 n)` was called from `m1`
 (RSP `160` below the entry's, memory changed only there, mapped memory kept) and returned `buf` in
@@ -37,6 +39,7 @@ the buffer, mapped memory kept.
 namespace ProverX64V3Clmul.Field.Powers
 
 open NativeRustcX64 ProverAsm.FieldE ProverAsm.Runtime LeanVM.Parameters
+open NativeRustcX64.Sym.Cfg (rtRel)
 
 @[expose] public section
 
@@ -89,7 +92,7 @@ def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
   let frame := InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame
-  Saved m m' ∧ m'.df = false ∧ ∃ buf : BitVec 64,
+  SavedRel (rtRel σ.own) m m' ∧ m'.df = false ∧ ∃ buf : BitVec 64,
     KeccakF.WordAt m'.dmem out (reg m .rdx) ∧ KeccakF.WordAt m'.dmem (out + 8#64) buf ∧
     KeccakF.WordAt m'.dmem (out + 16#64) (reg m .rdx) ∧
     (∀ j < n, ∃ e : F192, F192At m'.dmem (buf + BitVec.ofNat 64 (24 * j)) e ∧ e.toE = x.toE ^ j) ∧

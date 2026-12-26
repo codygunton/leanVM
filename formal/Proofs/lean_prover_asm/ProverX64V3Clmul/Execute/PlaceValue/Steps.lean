@@ -37,9 +37,9 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **After the first `malloc`**: an allocation failure on a null pointer, else `memcpy`'s call. -/
 theorem allocA_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
-    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (cpy c.cc.val) (Pc c) g st → Goal c st)
+    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (cpy c.cc.val) (Pc c) g st (rtRel c.σ.own) → Goal c st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (allocA c.cc.val) (Pa c) g st) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (allocA c.cc.val) (Pa c) g st (rtRel c.σ.own)) : Goal c st := by
   obtain ⟨-, -, -, -, hok, hcv, -⟩ := w.ok
   have hrs : (allocA c.cc.val).rs = baseRs ++ [] := rfl
   have hlab : (allocA c.cc.val).labels = baseLabels := rfl
@@ -66,9 +66,9 @@ theorem allocA_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
 `prior`'s bytes. -/
 theorem cpy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     (hmcp : MemcpySpec c.S)
-    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (bytesC c.cc.val) (Py c) g st → Goal c st)
+    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (bytesC c.cc.val) (Py c) g st (rtRel c.σ.own) → Goal c st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (cpy c.cc.val) (Pc c) g st) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (cpy c.cc.val) (Pc c) g st (rtRel c.σ.own)) : Goal c st := by
   obtain ⟨-, -, -, -, -, -, hok, hcv, hrsp, hrdi, hrsi, hrdx, -⟩ := w.ok
   have hrs : (cpy c.cc.val).rs = baseRs ++ [] := rfl
   have hlab : (cpy c.cc.val).labels = baseLabels := rfl
@@ -91,7 +91,7 @@ theorem cpy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   set E := (cpy c.cc.val).envAt k g st.data with hE
   have hb : rspOf st1.data = c.base := by rw [rsp_of hrs hA hm hrsp]; exact BitVec.add_zero _
   have hk01 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk01
+  have hk1 : KeptRel (rtRel c.σ.own) c.m0.dmem st1.data.dmem := hA.kept.trans hk01
   have hW := callOk2_within hok
   have hrt1 : RtNow c σ' [(g 30, c.blk)] st1.data :=
     RtNow.leaf hA hrt0 hm hW (frame_writes he hrs hA hrt0)
@@ -112,7 +112,7 @@ theorem cpy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     unfold MemcpyPre
     dsimp only
     rw [hrdi', hrsi', hrdx', hb]
-    exact ⟨stackOk_zero hpre1.1, hH.1, mapped_kept hk1 hpr.1, hH.2.1, hpr.2.1,
+    exact ⟨stackOk_zero hpre1.1, hH.1, hpr.2.2.1.mapped_rel hk1, hH.2.1, hpr.2.1,
       apart_of_heapish hblk0 hblk0 hheap hpr.2.2.1, apart_of_heapish hblk0 (by decide) hheap hfr8⟩
   refine Eventually.bind (At2.call hA hm hpc hmcp ⟨hpre, hpre1.1, hm.df.trans hP.df⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 12) (lim := lim0) (clim := []) (cp := [])
@@ -146,8 +146,8 @@ theorem cpy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
         fun h => he.safe_scratch hrt1.own hb (scratchRet_of_scratch h))
       (fun a h => h.elim (fun h => hH.1.isSome_of_inRange h)
         fun h => hpre1.1.isSome_of_scratch (Nat.le_refl _) h)
-  refine ⟨⟨hso12.mono fun a h => .inr (.inl h), fun a h => ?_, fun r b n hr i hi h => ?_, hk12,
-      hsaved.1⟩, (fun c hc => by cases hc), ?_, (fun q hq => by cases hq),
+  refine ⟨CallEff.toRel ⟨hso12.mono fun a h => .inr (.inl h), fun a h => ?_,
+      fun r b n hr i hi h => ?_, hk12, hsaved.1⟩, (fun c hc => by cases hc), ?_, (fun q hq => by cases hq),
     bounds_ok he (by rw [base6 (B := bytesC c.cc.val) (more := [(30, 16 * nOf c.cc.val)]) rfl,
       hg, h21]),
     fun a h => .inl (covered_all (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)),
@@ -186,7 +186,7 @@ theorem cpy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
 /-- **The copy after the splice**: the walk from `bytesC` leaves at `2 c` the lanes' first 20
 bytes, and the rest of the copy is `prior`'s: the cells `spliced` holds. -/
 theorem splice_at (he : Entry c) (w : WalkSet c.cc.val) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (bytesC c.cc.val) (Py c) g st) {σ' : RtState}
+    (hA : At2 k c.m0 fsz (Out c) noH (bytesC c.cc.val) (Py c) g st (rtRel c.σ.own)) {σ' : RtState}
     (hrt0 : RtNow c σ' [(g 30, c.blk)] st.data) {d' : MachineData}
     (hm : Match ((bytesC c.cc.val).envAt k g st.data) w.sY d') : Spl c (g 30) d' := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hspl, -⟩ := w.ok
@@ -272,9 +272,9 @@ theorem splice_at (he : Entry c) (w : WalkSet c.cc.val) {g : Nat → BitVec 64} 
 /-- **The splice, the fills, the second `malloc(16 n)`**: its return at `allocB`. -/
 theorem bytes_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     (hmal : MallocSpec c.rt c.S)
-    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (allocB c.cc.val) (Pb c) g st → Goal c st)
+    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (allocB c.cc.val) (Pb c) g st (rtRel c.σ.own) → Goal c st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (bytesC c.cc.val) (Py c) g st) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (bytesC c.cc.val) (Py c) g st (rtRel c.σ.own)) : Goal c st := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hok, hcv, hrsp, hrdi, -⟩ := w.ok
   have hrs : (bytesC c.cc.val).rs = baseRs ++ [(30, 16 * nOf c.cc.val)] := rfl
   have hlab : (bytesC c.cc.val).labels = baseLabels := rfl
@@ -291,7 +291,7 @@ theorem bytes_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   obtain ⟨f0, f1, f2, f3⟩ := fills_eval hbytes he.len
   refine At2.walk hp hA w.hY ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb : rspOf st1.data = c.base := by rw [rsp_of hrs hA hm hrsp]; exact BitVec.add_zero _
-  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel c.σ.own) c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 : RtNow c σ' [(g 30, c.blk)] st1.data := by
     refine RtNow.leaf hA hrt0 hm (callOk2_within hok) fun q hq' b n hb' => ?_
     simp only [limB, List.mem_cons, List.not_mem_nil, or_false] at hq'
@@ -329,7 +329,7 @@ theorem bytes_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   have g33 : g' 33 = (partA c.cc.val).eval E := rfl
   have g34 : g' 34 = (fillA c.cc.val).eval E := rfl
   have g35 : g' 35 = (fillB c.cc.val).eval E := rfl
-  have hso := hal.1.2.2.2.1
+  have hso := hal.1.frame
   -- the copy is none of `malloc`'s footprint
   have hspl2 : Spl c (g 30) st2.data := fun i hi => by
     rw [← hspl i hi]
@@ -343,7 +343,7 @@ theorem bytes_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   refine ⟨callEff_regs he hrt1 hb hk1 (fun _ h => h.elim) (fun _ _ _ _ h => h)
-      hso hal.1.1.2 hal.1.1.1
+      hal.1
       (regsOk_base he hrs hlab hA [(g 30, c.blk)] fun r hr b n hb' => by
         have hr13 : r < 13 := by
           refine Classical.byContradiction fun h => ?_
@@ -372,9 +372,9 @@ theorem bytes_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
 /-- **After the second `malloc`**: an allocation failure on a null pointer, else the result's
 block (region 13, born) at `copyC`. -/
 theorem allocB_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
-    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (copyC c.cc.val) (Pp c) g st → Goal c st)
+    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (copyC c.cc.val) (Pp c) g st (rtRel c.σ.own) → Goal c st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (allocB c.cc.val) (Pb c) g st) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (allocB c.cc.val) (Pb c) g st (rtRel c.σ.own)) : Goal c st := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hok, hcv, -⟩ := w.ok
   have hrs : (allocB c.cc.val).rs = baseRs ++ [(30, 16 * nOf c.cc.val)] := rfl
   have hlab : (allocB c.cc.val).labels = baseLabels := rfl
@@ -445,9 +445,9 @@ theorem allocB_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
 
 /-- **The cells copied to the result's block, the result's words written** (`tailC`). -/
 theorem copy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
-    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (tailC c.cc.val) (Pt c) g st → Goal c st)
+    (hnext : ∀ g st, At2 k c.m0 fsz (Out c) noH (tailC c.cc.val) (Pt c) g st (rtRel c.σ.own) → Goal c st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz (Out c) noH (copyC c.cc.val) (Pp c) g st) : Goal c st := by
+    (hA : At2 k c.m0 fsz (Out c) noH (copyC c.cc.val) (Pp c) g st (rtRel c.σ.own)) : Goal c st := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hok, hcv, hcw, hout, -⟩ := w.ok
   have hrs : (copyC c.cc.val).rs =
       baseRs ++ [(30, 16 * nOf c.cc.val), (31, 16 * nOf c.cc.val)] := rfl

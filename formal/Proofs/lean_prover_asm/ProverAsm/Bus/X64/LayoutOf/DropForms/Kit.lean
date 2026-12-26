@@ -37,7 +37,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fs : List Fo
 /-- **A byte of a frame range**: data memory at the entry, not the runtime's, in no tree block, in no
 GOT slot. -/
 theorem lim_frame (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hl : LimF lim = true) {d : MachineData} {a : BitVec 64}
     (ha : InLim (c.envAt k g d) lim a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬InRegions (treeBlocks ns) a ∧
@@ -78,9 +78,21 @@ theorem tree_byte (hpre : DropFormsPre rt S σ0 fs ns m0) {b : BitVec 64 × Nat}
   unfold NoWrap at hnw
   exact ⟨b, hb, inRange_off hi (by omega)⟩
 
+/-- A live block is a tree block. -/
+theorem memL_tree {L : List (BitVec 64 × Nat)} {d : MachineData} (h : MemL rt σ0 m0 ns L d)
+    {b : BitVec 64 × Nat} (hb : b ∈ L) : b ∈ treeBlocks ns := by
+  obtain ⟨F, -, hp, -⟩ := h
+  exact hp.mem_iff.mp (List.mem_append_left _ hb)
+
+/-- **A live block's bytes** are data memory. -/
+theorem memL_mapped {L : List (BitVec 64 × Nat)} {d : MachineData} (h : MemL rt σ0 m0 ns L d)
+    {b : BitVec 64 × Nat} (hb : b ∈ L) : ∀ i < b.2, (d.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome := by
+  obtain ⟨F, -, -, ⟨σ, σr, ⟨⟨-, hla, -⟩, -⟩, -, h1⟩, -⟩ := h
+  exact fun i hi => (hla.2.2 b (h1.mem_iff.mpr (List.mem_append_left _ hb))).1 i hi
+
 /-- **The memory across a leaf** that writes only the frame. -/
 theorem memL_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) (hc : Std0 c = true)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : LimF lim = true)
     {L : List (BitVec 64 × Nat)} (hM : MemL rt σ0 m0 ns L st.data) : MemL rt σ0 m0 ns L st'.data := by
@@ -92,7 +104,8 @@ theorem memL_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot hso fun l hl i hi h =>
       (hfr _ h).2.2.2.1 l hl i hi rfl⟩, hown, hth⟩, h0, h1⟩, fun b hb _ i hi => ?_,
-    hhole.trans (HoleKept.of_sameOutside hso fun a h => hA.kept a (hfr a h).1)⟩
+    hhole.trans (HoleKept.of_sameOutside hso fun a h =>
+      hA.kept.getRt (fun h' => h'.elim (hfr a h).2.1 (hfr a h).2.2.1) (hfr a h).1)⟩
   · obtain ⟨hmap, hn0, hnt, -⟩ := hfr a h
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩
     · exact hn0 h'

@@ -404,7 +404,7 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -⟩ := h.pre
   obtain ⟨w0, w8, w16, w24, ⟨maxG, w32⟩, w40⟩ := hres
   refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame.1,
-    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ h.elim wr_tw fun he ↦ ⟨_,
+    ⟨hD, NativeRustcX64.SavedRel.of hsv.1 (Kept.toRel hsv.2), hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ h.elim wr_tw fun he ↦ ⟨_,
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
       by rw [he]; unfold InRange; simp⟩⟩, hit, hJH'.1,
     w0, w8, w16, w24, w32, ProverAsm.Model.Ntt.Plan.start_le_deepStart _ _ _ _,

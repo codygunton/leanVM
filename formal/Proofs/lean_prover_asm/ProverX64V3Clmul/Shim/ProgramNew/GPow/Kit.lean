@@ -85,7 +85,7 @@ end
 of stack. -/
 abbrev AtG [Host] (k : Nat) (σ0 : RtState) (S : Nat) (m0 : MachineData) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st
+  At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)
 
 /-! ## The walks' conditions -/
 

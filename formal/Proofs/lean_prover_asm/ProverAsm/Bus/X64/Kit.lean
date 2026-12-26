@@ -2,7 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
-public import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtKeep
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Runtime.LibcWitness.Common
@@ -218,6 +218,12 @@ theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
+/-- `NewBlk` across a run that releases at most the bytes `Rel`, off the block. -/
+theorem NewBlk.kept_rt {Rel : BitVec 64 → Prop} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
+    (hk : KeptRel (rtRel Rel) d.dmem d'.dmem) (hRel : ∀ i < n, ¬Rel (b + BitVec.ofNat 64 i)) :
+    NewBlk σ0 m0 σ d' b n :=
+  ⟨fun i hi => hk.getRt (hRel i hi) (h.1 i hi), h.2.1, h.2.2⟩
+
 /-- A part of a block the runtime handed out. -/
 theorem NewBlk.sub {b : BitVec 64} {n o n' : Nat} (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n)
     (hn : 0 < n') : NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
@@ -250,6 +256,13 @@ theorem NewBlkM.kept {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List 
     {n : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n) (hk : Kept d.dmem d'.dmem) :
     NewBlkM σ0 m0 T lines taken σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+/-- `NewBlkM` across a run that releases at most the bytes `Rel`, off the block. -/
+theorem NewBlkM.kept_rt {Rel : BitVec 64 → Prop} {T : Nat} {lines : Nat → BitVec 64 × Nat}
+    {taken : List (BitVec 64 × Nat)} {b : BitVec 64} {n : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n)
+    (hk : KeptRel (rtRel Rel) d.dmem d'.dmem) (hRel : ∀ i < n, ¬Rel (b + BitVec.ofNat 64 i)) :
+    NewBlkM σ0 m0 T lines taken σ d' b n :=
+  ⟨fun i hi => hk.getRt (hRel i hi) (h.1 i hi), h.2.1, h.2.2⟩
 
 /-- `NewBlkM` of a sub-block. -/
 theorem NewBlkM.sub {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)} {b : BitVec 64}
@@ -312,6 +325,19 @@ theorem handed_from [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : BitV
   · exact .inl (.inr (.inl (ProverAsm.Commit.X64.unm_of_kept hk h)))
   · exact hG _ h
 
+/-- `handed_from` in a function that states what it keeps with `rtRel`: it may have released bytes of the runtime, old
+lines and `taken`. -/
+theorem handed_from_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+    (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
+    (hRel : ∀ x, Rel x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x) (hh : Handed S σ σ' G d d' p n)
+    (hG : ∀ x, G x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x) {x : BitVec 64} (hx : InRange p n x) :
+    RtMem σ0 T lines m0.dmem x ∨ InRegions taken x := by
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
+  rcases (hh.2.2 i hi).1 with h | h | h
+  · exact hrt.2.2 _ h
+  · exact (hk.isNoneRt h).elim (hRel _) fun h => .inl (.inr (.inl h))
+  · exact hG _ h
+
 /-- A call that hands out the block of `n` bytes at `p` (`handed_from`), the other blocks live before it. -/
 theorem LiveStep.handed [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
     {L : List (BitVec 64 × Nat)} (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : Kept m0.dmem d.dmem)
@@ -323,6 +349,18 @@ theorem LiveStep.handed [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : 
     · exact .inr fun x hx => handed_from hrt hk hh hG hx
     · exact .inl (hL b hb)
 
+/-- `LiveStep.handed` in a function that states what it keeps with `rtRel`. -/
+theorem LiveStep.handed_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+    {L : List (BitVec 64 × Nat)} (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
+    (hRel : ∀ x, Rel x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)
+    (hh : Handed S σ σ' G d d' p n) (hG : ∀ x, G x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)
+    (hlv : σ'.live = (p, n) :: L) (hL : ∀ b ∈ L, b ∈ σ.live) : LiveStep σ0 m0 T lines taken σ σ' :=
+  fun b hb => by
+    rw [hlv] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact .inr fun x hx => handed_from_rt hrt hk hRel hh hG hx
+    · exact .inl (hL b hb)
+
 /-- An allocation (`Allocated`'s two outcomes). -/
 theorem LiveStep.allocated [Kraken.Labels] {S : Nat} {p : BitVec 64} {n : Nat} {align : Prop}
     (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : Kept m0.dmem d.dmem)
@@ -330,6 +368,15 @@ theorem LiveStep.allocated [Kraken.Labels] {S : Nat} {p : BitVec 64} {n : Nat} {
       (p ≠ 0 ∧ Handed S σ σ' (fun _ => False) d d' p n ∧ align ∧ σ'.live = (p, n) :: σ.live)) :
     LiveStep σ0 m0 T lines taken σ σ' :=
   h.elim (fun h => .same h.2) fun h => .handed hrt hk h.2.1 (fun _ hf => hf.elim) h.2.2.2 fun _ hb => hb
+
+/-- `LiveStep.allocated` in a function that states what it keeps with `rtRel`. -/
+theorem LiveStep.allocated_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {p : BitVec 64} {n : Nat} {align : Prop}
+    (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
+    (hRel : ∀ x, Rel x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)
+    (h : (p = 0 ∧ σ'.live = σ.live) ∨
+      (p ≠ 0 ∧ Handed S σ σ' (fun _ => False) d d' p n ∧ align ∧ σ'.live = (p, n) :: σ.live)) :
+    LiveStep σ0 m0 T lines taken σ σ' :=
+  h.elim (fun h => .same h.2) fun h => .handed_rt hrt hk hRel h.2.1 (fun _ hf => hf.elim) h.2.2.2 fun _ hb => hb
 
 end
 

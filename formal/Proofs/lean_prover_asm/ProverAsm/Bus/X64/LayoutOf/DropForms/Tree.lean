@@ -43,12 +43,6 @@ theorem tree_start {i : Nat} {n : Node} {h : Nat} {g : Nat → BitVec 64} {d : M
   rw [drop_tree hn]
   exact ((blocks_start n).append_right _).trans (by simp)
 
-/-- A live block is a tree block. -/
-theorem memL_tree {L : List (BitVec 64 × Nat)} {d : MachineData} (h : MemL rt σ0 m0 ns L d)
-    {b : BitVec 64 × Nat} (hb : b ∈ L) : b ∈ treeBlocks ns := by
-  obtain ⟨F, -, hp, -⟩ := h
-  exact hp.mem_iff.mp (List.mem_append_left _ hb)
-
 /-- **A tree across a step** that keeps the form's index and moves the memory. -/
 theorem TreeAt.step {i : Nat} {n : Node} {h k j : Nat} {C : List (BitVec 64 × Nat)}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (hT : TreeAt rt σ0 m0 fs ns i n h k j C g d)

@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Heavy
 public import ProverAsm.Contract.Layout.BuildCallees
 
@@ -283,15 +284,15 @@ theorem words_raceFree (hnw : ∀ c ∈ cols, NoWrap c (8 * n))
 
 /-- After a chunked word fill of `N` tasks: word `j < min (N·w) n` of each column `c` is `val c j`, when its bytes
 lie outside `DrainFrame` (the scratch stack, the pool's counter and the memory the runtime may change); every byte
-outside `DrainFrame` and those words is as it was; the callee-saved registers are kept and the direction flag is
-clear. -/
+outside `DrainFrame` and those words is as it was; the callee-saved registers are kept, all mapped memory but the
+runtime's and the workers' old lines stays mapped, and the direction flag is clear. -/
 def WordsPost (cols : List (BitVec 64)) (w n N : Nat) (val : Nat → Nat → BitVec 64) (S : Nat) (σ : RtState)
     (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ c < cols.length, ∀ j < min (N * w) n,
       (∀ i < 8, ¬ DrainFrame S σ T lines m (cols.getD c 0 + BitVec.ofNat 64 (8 * j + i))) →
       ProverAsm.Runtime.WordAt m'.dmem (cols.getD c 0 + BitVec.ofNat 64 (8 * j)) 8 (val c j).toNat) ∧
     (∀ p, ¬ DrainFrame S σ T lines m p → ¬ InColumns cols (min (N * w) n) p → m'.dmem.get? p = m.dmem.get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedRel (NativeRustcX64.Sym.Cfg.rtRel (RtMem σ T lines m.dmem)) m m' ∧ m'.df = false
 
 end
 

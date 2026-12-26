@@ -166,6 +166,7 @@ theorem entry_at (hpre : GPowPre rt S σ0 e m0) (hS : fsz ≤ S) :
     AtG k σ0 S m0 entry (fun _ _ => True) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hrt := pre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  refine At2.toRel ?_
   refine At2.entry2 (entry_wf hpre hS) (fun w hw => by cases hw) (fun r b n hr i hi => ?_) trivial
   have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
   rw [entry_regions] at hr'
