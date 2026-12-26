@@ -141,7 +141,7 @@ theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     · exact ho0 h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
   rw [List.append_nil] at hsw hpw
-  refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt.1.1, hrt.1.2.1, hfr, fun p ho => ?_, hrt.1.2.2⟩,
+  refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt.1.1, hrt.1.2.1, hfr, fun p ho => ?_, hrt.1.2.2, hrt.threads⟩,
     hfa, hsw, fun b hb => ?_, hpw, fun h0 hle => ?_, hht.2.2,
     fun p ⟨r, hr, hin⟩ => hnown p ⟨r, by rw [List.mem_singleton.mp hr]; exact List.mem_cons_self, hin⟩, hdf,
     hrt.hole⟩

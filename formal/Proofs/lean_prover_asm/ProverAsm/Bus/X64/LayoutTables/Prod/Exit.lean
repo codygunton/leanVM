@@ -211,7 +211,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
           | ⟨2, _⟩ => exact leaf_word (j := 16) l288
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
-    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
+    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2, hrt'.threads⟩,
     ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt', r8,
     (df_leaf hm).trans hdf, hrt'.hole⟩)
   · rcases hrt'.2 a h with h | h

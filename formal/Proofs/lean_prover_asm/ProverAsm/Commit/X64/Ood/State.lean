@@ -105,19 +105,13 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : 
   · simp [heap0, VecHdr.block] at hb
   · -- the structure and the proof's block: the first two of the arguments' regions
     -- the writable regions of `OodPre`'s `RegionsRo` (the tables are not among them)
-    have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++
-        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-          tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
+    have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := by
       simp [OodLoc.regions, a]
-    have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++
-        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-          tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
+    have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := by
       simp [OodLoc.regions]
     have hap : Apart a 288 buf cap := by
       have := List.pairwise_cons.mp hpw
-      exact this.1 _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
+      exact this.1 _ (List.mem_append_left _ List.mem_cons_self)
     by_cases hc0 : cap = 0
     · subst hc0
       have hb : (heap0 buf 0 p).blocks = [] := by simp [heap0, PsHeap.blocks, VecHdr.block]

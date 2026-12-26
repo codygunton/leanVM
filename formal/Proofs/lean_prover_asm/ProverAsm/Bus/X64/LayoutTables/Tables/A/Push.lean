@@ -336,7 +336,7 @@ theorem a_memcpy (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPr
   have hpost : RtPost rt Sr σ σ (InRange b len) st1.data st2.data :=
     ⟨⟨hsv.1, hkept⟩, hrt2.1.1, hrt2.1.2.1,
       hso.mono fun a h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inl h)), fun a h => .inl h,
-      hrt2.1.2.2⟩
+      hrt2.1.2.2, hrt2.threads⟩
   have hL : ∀ x ∈ pad ++ s.blocks r, x ∈ σ.live := fun x hx => hperm.mem_iff.mpr (List.mem_append_left _ hx)
   obtain ⟨hce, hfr, hal', hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr (len10 hAr) (by rw [hBr, List.take_length])
     hAl hBal hBb hbn hA hk1 hrsp1 hrt hpost hL hnb (hbl s hat) (X := fun _ => False) (fun _ h => h.elim)

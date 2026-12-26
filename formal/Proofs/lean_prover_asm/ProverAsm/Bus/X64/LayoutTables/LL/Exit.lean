@@ -40,7 +40,7 @@ theorem post_of (h : LayoutLimbPre rt S σ0 e o miss m0) (hC : Ctx 544 S [] σ0 
     FormPost rt S σ0 (reg m0 .rdi) f m0 d ∧ HeightsAt d.dmem (reg m0 .rdi) 1 0 := by
   have hnwR : NoWrap (reg m0 .rdi) 24 := (res_off h).1.1
   have hpw : (formBlocks n).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 := live_pairwise hrt hlv
-  refine ⟨⟨σ, n, ⟨hsv, hrt.1.1, hrt.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_, hrt.1.2.2⟩, hres,
+  refine ⟨⟨σ, n, ⟨hsv, hrt.1.1, hrt.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_, hrt.1.2.2, hrt.threads⟩, hres,
     ⟨fun x hx => ⟨(hnb x hx).1, (hnb x hx).2.1, fun i hi => ⟨?_, ((hnb x hx).2.2 i hi).2,
       newBlk_not_stack hC (hnb x hx) hi⟩⟩, hpw, hlv⟩,
     fun i hi => by obtain ⟨v, hv, hle⟩ := hht i hi; exact ⟨v, hv, by omega⟩, fun p hp ho => ?_, hdf, hrt.hole⟩,
