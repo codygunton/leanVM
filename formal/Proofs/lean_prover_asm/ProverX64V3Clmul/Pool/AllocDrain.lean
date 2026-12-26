@@ -60,7 +60,8 @@ open ProverAsm.Statement.TranscriptTier (Region InRegions Disjoint LiveSwap)
 
 /-- **The return of a call that keeps the blocks `bs`**, from `m` (the runtime at `σ`, `S` bytes of stack) to
 `m'` (at `σ'`): the runtime owns only what it owned or was unmapped; memory changed only on the stack, in `X`
-and in that memory; the live blocks those of `σ` and `bs`, each handed out by the call, pairwise apart. -/
+and in that memory; the live blocks those of `σ` and `bs`, each handed out by the call, pairwise apart;
+the threads the same. -/
 structure AllocRet [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (X : BitVec 64 → Prop)
     (bs : List Region) (m m' : MachineData) : Prop where
   saved : Saved m m'
@@ -73,6 +74,7 @@ structure AllocRet [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (
   live : LiveSwap σ σ' [] bs
   handed : ∀ b ∈ bs, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2
   disj : Disjoint bs
+  threads : SameThreads σ σ'
 
 /-- **The memory a claim starts from**, `d0` the dispatch's entry: the entry's data memory kept, the bytes
 `Rd` the claims read as they were. -/
@@ -161,21 +163,32 @@ theorem AllocRet.rtStep [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtSta
     exact absurd h1 (by decide)
   refine ⟨h.rt, fun i hi ↦ ?_, fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩),
     fun b hb _ ↦ (h.live b).2 (.inl ⟨hb, List.not_mem_nil⟩),
-    fun q hq ↦ (h.gift q hq).imp_right .inl, fun b hb hn q hq ↦ ?_⟩
-  · obtain ⟨hsc, hl, hdis, hcell⟩ := ht i hi
+    fun q hq ↦ (h.gift q hq).imp_right .inl, fun b hb hn q hq ↦ ?_, h.threads⟩
+  · obtain ⟨hsc, hl, hdis, hcell, htb, hword, hlv⟩ := ht i hi
     have hmap : Mapped m.dmem (scratchCell (tbs i) off) scratchCellBytes := hsc.2.2.2.2.2.2.2.2.1
+    have hnot : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → ¬ σ'.own q := fun q hs hn ho ↦
+      (h.gift q ho).elim hn (hsome hs)
     refine ⟨hsc.of_sameOutside h.saved.2 h.same fun j hj _ hW ↦ ?_,
       fun h0 ↦ (h.live _).2 (.inl ⟨hl h0, List.not_mem_nil⟩), hdis, fun q hq ↦
-        ⟨fun ho ↦ ?_, (hcell q hq).2⟩⟩
+        ⟨fun ho ↦ hnot q (hmap.isSome_of_inRange hq) (hcell q hq).1 ho, (hcell q hq).2⟩, h.threads.1 ▸ htb,
+      fun q hq ↦ ⟨h.saved.2 q (hword q hq).1, hnot q (hword q hq).1 (hword q hq).2.1, (hword q hq).2.2⟩,
+      fun q hq b hb hin ↦ ?_⟩
     · have hq := ProverAsm.Runtime.inRange_of_lt (scratchCell (tbs i) off) hj
       rcases hW with hW | hW | hW | hW
       · exact (hc i hi _ hq).1 hW
       · exact (hc i hi _ hq).2 hW
       · exact (hcell _ hq).1 hW
       · exact hsome (hmap j hj) hW
-    · rcases h.gift q ho with h' | h'
-      · exact (hcell q hq).1 h'
-      · exact hsome (hmap.isSome_of_inRange hq) h'
+    · -- A block live after the call was live before it, or was handed out from what the runtime could give.
+      have hmo : (m.dmem.get? q).isSome ∧ ¬ σ.own q := hq.elim
+        (fun hq ↦ ⟨hmap.isSome_of_inRange hq, (hcell q hq).1⟩) fun hq ↦ ⟨(hword q hq).1, (hword q hq).2.1⟩
+      rcases (h.live b).1 hb with hb | hb
+      · exact hlv q hq b hb.1 hin
+      obtain ⟨j, hj, rfl⟩ := ProverAsm.Runtime.InRange.offset hin
+      rcases ((h.handed b hb).2.2 j hj).1 with h' | h' | h'
+      · exact hmo.2 h'
+      · exact hsome hmo.1 h'
+      · exact h'
   · have hbn : b ∈ bs := ((h.live b).1 hb).resolve_left fun h' ↦ hn h'.1
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.InRange.offset hq
     rcases ((h.handed b hbn).2.2 i hi).1 with h' | h' | h'

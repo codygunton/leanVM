@@ -14,8 +14,6 @@ address `0` (`LiveMapped`), so where the guarded heap is live, `Ok (H d)` holds.
 - `HeapOk G σ T lines`: each block of the heap is one of `G`, was not live in `σ` or was a scratch line there;
 - `JobSpecInLive.guardHeap`: a claim's `HeapOld` keeps `HeapOk` from `drain`'s entry, for claims from runtime states
   that hand out only what the runtime could at the entry (the contract's `Fresh`, taken as `RtMem`);
-- `StepsRealizedOk`, `StepsRealizedOk.guard`: the linearizable route's code realization, with the machine's heap
-  `HeapOk` wherever the job's representation holds, gives the realization for the guarded heap;
 - `heapOld_of_guard`: the guarded heap live at the return gives `HeapOld`.
 -/
 
@@ -67,7 +65,6 @@ section
 variable [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat} {d : DataMem}
 
-omit [Kraken.Labels] in
 /-- **A block whose first byte the runtime could hand out was not live, or was a scratch line.** -/
 theorem not_live_or_line_of_first (hla : LiveApart σ d) (htls : TlsScratch σ T tbs off lines d)
     {b : BitVec 64 × Nat} (h : RtMem σ T lines d b.1) : b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i) := by
@@ -144,7 +141,7 @@ theorem JobSpecInLive.guardHeap {Fresh : BitVec 64 → Prop} {σ0 : RtState} {li
     have hin : InRange b.1 b.2 b.1 := by unfold InRange; simpa using hpos
     rcases hold b hb with h1 | h1 | ⟨i, hi, h1, -⟩
     · exact hok b h1
-    · exact .inr (not_live_or_line_of_first hla htls (hfr _ (hst.2.2.2.2.2 b hlive h1 _ hin)))
+    · exact .inr (not_live_or_line_of_first hla htls (hfr _ (hst.2.2.2.2.2.1 b hlive h1 _ hin)))
     · exact .inr (not_live_or_line_of_first hla htls (hfr _ (.inr (.inr ⟨i, hi, h1 ▸ hin⟩))))
   have e' := guardHeap_eq hok'
   refine ⟨hpc, hsp, σ', lines', hpost, hst, fun b hb ↦ hjh' b (e' ▸ hb), fun b hb ↦ ?_, ?_, fun b hb ↦ ?_⟩
@@ -161,46 +158,6 @@ theorem JobSpecInLive.jobSpecIn {Fresh : BitVec 64 → Prop} {Live : LiveBound}
     JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
   fun hcg cl hcl σ lines m hm ↦ (h hcg cl hcl σ lines m hm).mono fun _ hpo ↦
     hpo.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, h6, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5, h6⟩
-
-/-- **A linearizable job's code realizes its steps, its heap gaining only allowed blocks**: `StepsRealized`, by a
-representation that holds only of memories whose heap is `HeapOk` from `drain`'s entry `m`. -/
-def StepsRealizedOk (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
-    (cell : BitVec 64) (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type}
-    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
-    (Same : DataMem → DataMem → Prop) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
-    (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  ∃ Rep Priv Rd Wr segs At, CodeSteps rt S T tbs off job cell L steps l0 Same Inv J Ready Free σ lines H m
-    O Rep Priv Rd Wr segs At ∧ ∀ M s, Rep M s → HeapOk (H m.dmem) σ T lines (H M)
-
-variable {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
-  {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Free : BitVec 64 → Prop}
-  {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData}
-
-theorem StepsRealizedOk.realized
-    (h : StepsRealizedOk rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m) :
-    StepsRealized rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m :=
-  let ⟨Rep, Priv, Rd, Wr, segs, At, hc, _⟩ := h
-  ⟨Rep, Priv, Rd, Wr, segs, At, hc⟩
-
-/-- **The realization for the guarded heap**: at each boundary the representation holds, so the guarded heap is the
-heap there. -/
-theorem StepsRealizedOk.guard
-    (h : StepsRealizedOk rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m) :
-    StepsRealized rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines
-      (guardHeap H (HeapOk (H m.dmem) σ T lines)) m := by
-  obtain ⟨Rep, Priv, Rd, Wr, segs, At, hc, hok⟩ := h
-  refine ⟨Rep, Priv, Rd, Wr, segs, At, { hc with final := ?_, start := ?_, stable := ?_ }⟩
-  · intro M s hr
-    obtain ⟨d, σ', lines', h1, h2, h3, h4⟩ := hc.final M s hr
-    exact ⟨d, σ', lines', h1, h2, h3, fun b hb ↦ h4 b (guardHeap_eq (hok M s hr) ▸ hb)⟩
-  · exact fun c m0 s h1 h2 h3 h4 ↦ hc.start c m0 s h1 h2 h3 fun b hb ↦ h4 b (mem_guardHeap hb)
-  · intro c m0 i st s s' M' hat ho hr hk hp hσ
-    have e := guardHeap_eq (hok _ _ (hc.rep c m0 i st s hat))
-    refine hc.stable c m0 i st s s' M' hat ho hr hk hp fun σ1 h1 h2 ↦ ?_
-    obtain ⟨σ2, h3, h4, h5⟩ := hσ σ1 h1 (by rw [e]; exact h2)
-    rw [e] at h5
-    exact ⟨σ2, h3, fun b hb ↦ h4 b (mem_guardHeap hb), h5⟩
 
 end
 
