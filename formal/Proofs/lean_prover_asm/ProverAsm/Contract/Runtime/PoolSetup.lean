@@ -111,9 +111,9 @@ variable {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64}
 
 /-- What the setup leaves of the runtime, seen from the runtime before it. -/
 theorem PoolInitPost.call (h : PoolInitPost rt S off σ T m m' σ' p wp) :
-    CallPost rt S σ σ' (PoolWrites (σ.tls 0) T) m m' :=
+    CallPost rt S σ σ' (PoolWrites (σ.tls 0) T) (fun _ ↦ False) m m' :=
   have h := h.1
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
+  ⟨⟨h.1.1, fun p _ hp ↦ h.1.2 p hp⟩, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 /-- The dispatcher keeps its block, and there was no pool. -/
 theorem PoolInitPost.threads (h : PoolInitPost rt S off σ T m m' σ' p wp) (hu : PoolUninit m.dmem) : ThreadsStep σ σ' m m' :=

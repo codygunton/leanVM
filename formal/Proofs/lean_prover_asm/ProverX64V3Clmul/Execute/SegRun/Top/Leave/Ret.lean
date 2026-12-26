@@ -45,7 +45,7 @@ theorem Ret.post (h : Ret c σ bl eb tb st)
   refine ⟨σ, bl, eb, tableNew c.tb0 tb, tb, ?_, hdf, ?_, hso.next_at hd, h.disjoint ht0, ?_, ?_,
     r, hrun, ?_⟩
   · refine ⟨⟨hsv, ?_⟩, ?_, ?_, ?_, fun p hp ↦ ?_, ?_⟩
-    · rw [hd]; exact hso.kept
+    · rw [hd]; exact fun p _ hp ↦ hso.kept p hp
     · rw [hd]; exact hso.inv
     · rw [hd]; exact hso.apart
     · rw [hd]
