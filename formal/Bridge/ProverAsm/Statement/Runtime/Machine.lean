@@ -442,7 +442,7 @@ structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat
       AtomicAt exe [a] st ∧ step1In exe (InRange a.1 a.2) (InRange a.1 a.2) st fun st' ↦ J st' ∧ μ st' < μ st) ∨
     ∃ S', rt.budget ≤ S' ∧ S' ≤ S + drainFrame ∧ rspOf st.data = rspOf m ∧ st.pc = Kraken.label! "syscall" ∧ FutexWakePre S' st.data ∧ st.data.df = false ∧
       ∀ st', RetOf (fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) st.data st' → J st' ∧ μ st' < μ st
-  last : ∀ st, J st → st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf m → st.data.df = false ∧
+  last : ∀ st, J st → st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf m → reg st.data .rdi = reg m .rdi → st.data.df = false ∧
     ∀ q, priv q ∨ InRange (rspOf m) 8 q ∨ InRange (reg m .rdi) 8 q → st.data.dmem.get? q = m.dmem.get? q
 
 /-- **What a dispatch site does before the workers are gone.** `drain` returns to the dispatcher while claims of other workers may
