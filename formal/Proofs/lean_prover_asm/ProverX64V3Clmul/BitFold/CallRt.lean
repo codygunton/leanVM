@@ -115,7 +115,8 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
-  refine ⟨hpost.rtAt, hown, by rw [hlive, hrt.live]; rfl,
+  refine ⟨hpost.rtAt, hown, ⟨hpost.2.2.2.2.2.2.1.trans hrt.threads.1, hpost.2.2.2.2.2.2.2.trans hrt.threads.2⟩,
+    by rw [hlive, hrt.live]; rfl,
     fun b hb => ?_⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb

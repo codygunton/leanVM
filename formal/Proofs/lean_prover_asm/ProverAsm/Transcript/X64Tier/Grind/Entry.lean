@@ -292,7 +292,7 @@ theorem dispatchPre_of_grindPre :
       Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
-  · obtain ⟨hreg, hown⟩ := he.shared q (grindShared_of_reads he hq)
+  · obtain ⟨hreg, hown⟩ := he.shared q (grindShared_of_reads hq)
     refine ⟨fun ⟨r, hr, hin⟩ => hreg ⟨r, ?_, hin⟩, hown, fun ha => hreg ⟨c.stk, ?_, area_stk he ha⟩⟩
     · rcases List.mem_append.mp hr with hr | hr
       · exact List.mem_append_right _ hr
