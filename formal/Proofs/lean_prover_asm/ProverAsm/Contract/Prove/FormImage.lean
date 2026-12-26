@@ -20,7 +20,7 @@ public section
 theorem lineLaws [Kraken.Labels] : (lineVocab).Laws := poolLaws ProveStatics
 
 /-- **`ProveStatics` holds again at a callee.** -/
-theorem lineImage [Kraken.Labels] : (lineVocab).ImageKeeps := fun h hon hst _ hro ↦ ProveStatics.keep h hon hst hro
+theorem lineImage [Kraken.Labels] : (lineVocab).ImageKeeps := fun h hon hst hro ↦ ProveStatics.keep h hon hst hro
 
 #guard_axioms lineLaws
 #guard_axioms lineImage

@@ -27,7 +27,6 @@ open LeanVM.Extraction LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Contract.Prove.Form (EnvVocab Leaves Source Freed Clean RunOf not_source_of_live)
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Prove.CpuProve (code)
-open ProverAsm.Runtime.X64.FinishGrow (unm_of_kept)
 open ProverX64V3Clmul.Shim.CpuProve (errRun tail base frameRs mk_regions region0 base0 resultAt_exec err_fields
   fieldOf_move proveBytes_err)
 open ProverX64V3Clmul.Shim.ExecuteWith (inRange_of)
@@ -82,8 +81,8 @@ theorem Now.free {F hd' : List HeapBlock} {σ2 : RtState} {d2 : MachineData}
   have off : ∀ p, InRegions (hd' ++ F) p → ¬ V.Bytes E1 d.dmem p ∧ ¬ TableMem dt1 p := fun p hp ↦
     ⟨fun h ↦ (N.leaves.bytes p h).2.1 hp, fun h ↦ (N.leaves.tableOff p h).2 hp⟩
   refine ⟨Leaves.free H.laws hW N.leaves (m' := { m0 with dmem := d2.dmem }) (R := scratch d Sc) (F := F)
-    (hpost.2.2.2.1.mono fun a h ↦ ?_) hpost.1.2 ⟨fun _ _ ↦ rfl, N.leaves.post.1.2.trans hpost.1.2⟩ H.df hhole
-    hpost.rtAt (fun p hp ↦ ?_) (fun p ⟨b, hb, hp⟩ ↦ ⟨?_, off p ⟨b, hbF b hb, hp⟩⟩)
+    (hpost.2.2.2.1.mono fun a h ↦ ?_) hpost.1.2 (N.saved hpost.1.2) H.df hhole
+    hpost.rtAt hpost.2.2.2.2.2.2 (fun p hp ↦ ?_) (fun p ⟨b, hb, hp⟩ ↦ ⟨?_, off p ⟨b, hbF b hb, hp⟩⟩)
     (fun b hb hl ↦ ?_) (fun p hp ↦ hpost.2.2.2.2.1 p hp) hsub hkeep
     ⟨hnd.1, fun b hb ↦ ⟨(N.leaves.out.2 b (hbd b hb)).1, ?_, (N.leaves.out.2 b (hbd b hb)).2.2⟩⟩
     fun p ⟨b, hb, hp⟩ ↦ off p ⟨b, hbd b hb, hp⟩, hdf⟩
@@ -105,10 +104,10 @@ theorem Now.free {F hd' : List HeapBlock} {σ2 : RtState} {d2 : MachineData}
 /-- **An error**: `Execution`'s error copied to the result, the lanes' buffer freed when its capacity is not `0`. -/
 theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hW : V.Swaps) (hS : Sc + CpuProve.frameSize ≤ S)
     (H : In V PR rt S σ0 E dt x PW program bl m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH errRun (ErrP V XR rt S E dt σ0 m0 x program)
+    (hA : AtC V E dt σ0 S k m0 errRun (ErrP V XR rt S E dt σ0 m0 x program)
       g st) :
     Eventually (step1 Host.exe) (fun st' ↦ Done V C rt S σ0 E dt m0 x program st' ∨
-      ∃ g', At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH (tail 96)
+      ∃ g', AtC V E dt σ0 S k m0 (tail 96)
         (FinP V C rt S σ0 E dt m0 x program) g' st') st := by
   have hS1 : CpuProve.frameSize ≤ S := by omega
   have hreg : (errRun.envAt k g st.data).regions = frameRs m0 := mk_regions hA
@@ -193,10 +192,10 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hW : V.Swaps)
       · exact .inl (.inr (.inl (scratch_callee H.rt hS hrsp h).2))
       · obtain ⟨i, hi, rfl⟩ := InRange.offset h
         exact H.src_out ((N1.leaves.out.2 _ hkm).2.2 i hi)
-      · exact .inr (unm_of_kept N1.leaves.post.1.2 h)
+      · exact H.src_out (N1.unm_src h)
     have N2 : Now V rt S E dt σ0 m0 σ' E1 dt1 ebl st2.data := by
       refine N1.free H hW hS hrsp ⟨hpost.1, hpost.2.1, hpost.2.2.1, hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_,
-        hpost.got⟩ hdf2 hhole (fun b hb ↦ ?_) fun b hb hn ↦ ?_
+        hpost.2.2.2.2.2⟩ hdf2 hhole (fun b hb ↦ ?_) fun b hb hn ↦ ?_
       · exact h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left (hin a)
       · exact (hpost.2.2.2.2.1 a h).imp_right fun h ↦ h.imp_right (hin a)
       · rw [hlv] at hb
@@ -204,7 +203,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hW : V.Swaps)
       · rw [hlv]
         exact (List.mem_erase_of_ne fun e ↦ hn (by rw [hkb, e]; exact List.mem_singleton_self _)).mpr hb
     refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ .inr (.inl (hRc a h)), fun a h ↦ h, fun r b n hr i hi h ↦
-        not_ent h ((regions_ent H hS1 hreg hr).2 i hi), hpost.1.2, hpost.1.1⟩,
+        not_ent h ((regions_ent H hS1 hreg hr).2 i hi), Kept.toRel hpost.1.2, hpost.1.1⟩,
       (fun c hc ↦ by cases hc), fresh2_none (by decide : (tail 96).rs.length ≤ 4),
       (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
       fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
@@ -219,7 +218,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hW : V.Swaps)
 /-- **The return.** -/
 theorem tail_step (hp : Placed code k) (hS : CpuProve.frameSize ≤ S) (H : In V PR rt S σ0 E dt x PW program bl m0)
     {i : Nat} (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 CpuProve.frameSize (Out V E dt σ0 S m0) CpuProve.NoH (tail i)
+    (hA : AtC V E dt σ0 S k m0 (tail i)
       (FinP V C rt S σ0 E dt m0 x program) g st) :
     Eventually (step1 Host.exe) (Done V C rt S σ0 E dt m0 x program) st := by
   have hreg : ((tail i).envAt k g st.data).regions = frameRs m0 := mk_regions hA
