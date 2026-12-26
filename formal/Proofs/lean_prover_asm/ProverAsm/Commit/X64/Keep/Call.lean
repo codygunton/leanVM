@@ -125,7 +125,8 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       omega
     · exact hno i hi hw
     · exact unm hw
-    · exact (hF.reads (.inl hw)).2.2.2
+    · exact (hw.elim (fun hw => (hF.reads (.inl hw)).2.2.2) fun ⟨hT, hw⟩ => (hF.sharedApart.2.2.2.1 _ (.inr
+          (hw.elim (fun h => .inr ⟨hT, .inl h⟩) fun ⟨j, _, hj, h⟩ => .inl ⟨j, hj, .inr h⟩))).2.2.2)
         ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hrs)), hin⟩
     · rcases hw with ⟨j, hj, hw⟩ | hw | hw
       · refine hsp _ ?_ hrsI
