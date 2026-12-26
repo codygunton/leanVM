@@ -20,6 +20,8 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Po
 open ProverAsm.Runtime (WordAt wordOf addrOf fillConst fillConstWord)
 open ProverX64V3Clmul.Pool.GPowers (wordOf_add wordOf_lt reg_of_keepsAll)
 
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn)
+
 public section
 
 /-! ## Lanes and words -/
@@ -82,7 +84,7 @@ theorem lane_extract {n : Nat} (x : BitVec n) (j : Nat) :
   apply BitVec.eq_of_toNat_eq
   simp
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 theorem infix_code (hp : Placed Closure0Closure02.code k) {b : List Directive} {j : Nat}
     (hb : b.IsInfixAt Closure0Closure02.code j) (hne : b ≠ []) : b.IsInfixAt Host.prog (k + j) :=
@@ -91,8 +93,8 @@ theorem infix_code (hp : Placed Closure0Closure02.code k) {b : List Directive} {
 /-! ## `b1`'s load of the constant -/
 
 /-- **`b1`'s load of the constant.** -/
-theorem const_spec (hp : Placed Closure0Closure02.code k) : ConstSpec k := by
-  intro st hpc hw hca
+theorem const_spec (hp : Placed Closure0Closure02.code k) : ConstSpec k Rd Wr := by
+  intro st hpc hw hR hca
   let env : Env := { Env.ofMachine st.data [(addrOf fillConst, 32)] with roRegions := [0] }
   have hb0 : env.base 0 = addrOf fillConst := rfl
   have hnw : (addrOf fillConst).toNat + 32 ≤ 2 ^ 64 := by
@@ -114,7 +116,7 @@ theorem const_spec (hp : Placed Closure0Closure02.code k) : ConstSpec k := by
   have hk : (slice b1 2 1).IsInfixAt Host.prog (k + b1Offset + 2) := by
     rw [Nat.add_assoc]
     exact infix_code hp (b1_in_code.slice' 2 1 (by decide)) (by decide)
-  refine exec_at_ro hk c1.run hwf (fun _ h ↦ by rw [c1_out.1] at h; cases h) hpc hm
+  refine exec_atIn hk c1.run hwf (EnvIn.of ⟨roIn (ro := [0]) (by decide) hR, trivial⟩) (fun _ h ↦ by rw [c1_out.1] at h; cases h) hpc hm
     fun st' hm' hp' ↦ .done _ ⟨?_, ?_, hm'.dmem_eq_ro hwf c1_out.2.2.2, hm'.df, ?_⟩
   · rw [c1_out.1] at hp'
     exact hp'
@@ -133,8 +135,8 @@ theorem const_spec (hp : Placed Closure0Closure02.code k) : ConstSpec k := by
 /-! ## `b20`'s row registers -/
 
 /-- **`b20`'s row registers.** -/
-theorem row_spec (hp : Placed Closure0Closure02.code k) : RowSpec k := by
-  intro st h hpc hw hnw
+theorem row_spec (hp : Placed Closure0Closure02.code k) : RowSpec k Rd Wr := by
+  intro st h hpc hw hnw hR
   let a := reg st.data .rdi + reg st.data .r14 * 8#64
   let env : Env := { Env.ofMachine st.data [(a, 24)] with roRegions := [0] }
   have hwf : env.WFRo := by
@@ -164,7 +166,7 @@ theorem row_spec (hp : Placed Closure0Closure02.code k) : RowSpec k := by
     rw [Nat.add_assoc]
     exact infix_code hp (b20_in_code.slice' 2 9 (by decide)) (by decide)
   obtain ⟨hx, hv0, hv1, hv2, hv3, hv4, hv5, hv6, hkeep, hmem⟩ := row_out
-  refine exec_at_ro hk row.run hwf (fun _ h ↦ by rw [hx] at h; cases h) hpc hm
+  refine exec_atIn hk row.run hwf (EnvIn.of ⟨roIn (ro := [0]) (by decide) hR, trivial⟩) (fun _ h ↦ by rw [hx] at h; cases h) hpc hm
     fun st' hm' hp' ↦ .done _ ⟨?_, fun r ↦ ?_, hm'.dmem_eq_ro hwf hmem, hm'.df, ?_, ?_⟩
   · rw [hx] at hp'
     exact hp'
@@ -190,7 +192,7 @@ theorem row_spec (hp : Placed Closure0Closure02.code k) : RowSpec k := by
 /-! ## `b24`'s `vzeroupper` -/
 
 /-- **`b24`'s `vzeroupper`.** -/
-theorem vz_spec (hp : Placed Closure0Closure02.code k) : VzSpec k := by
+theorem vz_spec (hp : Placed Closure0Closure02.code k) : VzSpec k Rd Wr := by
   intro st hpc
   let env : Env := Env.ofMachine st.data []
   have hwf : env.WFRo := (Env.wf_of (env := env) trivial List.Pairwise.nil).toWFRo
@@ -198,7 +200,7 @@ theorem vz_spec (hp : Placed Closure0Closure02.code k) : VzSpec k := by
   have hk : (slice b24 4 1).IsInfixAt Host.prog (k + b24Offset + 4) := by
     rw [Nat.add_assoc]
     exact infix_code hp (b24_in_code.slice' 4 1 (by decide)) (by decide)
-  refine exec_at_ro hk vz.run hwf (fun _ h ↦ by rw [vz_out.1] at h; cases h) hpc hm
+  refine exec_atIn hk vz.run hwf (EnvIn.of trivial) (fun _ h ↦ by rw [vz_out.1] at h; cases h) hpc hm
     fun st' hm' hp' ↦ .done _ ⟨?_, fun r ↦ ?_, hm'.dmem_eq_ro hwf vz_out.2.2, hm'.df⟩
   · rw [vz_out.1] at hp'
     exact hp'
