@@ -56,7 +56,6 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
     (hcut : SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it base c.ma c.ra L c.threads fx sb
       st.data.dmem)
     (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
-    (htb : OffTable tb finishRoRegions)
     {S0 SW Sw Sd Sa Sr Sm Sap Sf : Nat} {tbk cell : BitVec 64} {off : Nat}
     (hrt : RuntimeContracts c.rt S0 SW tbk cell off) (hSw : S0 ≤ Sw) (hSd : S0 ≤ Sd) (hSdW : Sd ≤ SW)
     (hSa : S0 + 16 ≤ Sa) (hSr : S0 + 128 ≤ Sr) (hSm : S0 ≤ Sm) (hSf : S0 ≤ Sf) (hSap : S0 + 128 ≤ Sap)
@@ -79,7 +78,7 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
     (hol : ProverX64V3Clmul.Runtime.OffLive σ c.threads it cell tbs off)
     (hra : ∀ q, InRange c.ra SegRun.runBytes q → ¬ ProverX64V3Clmul.Runtime.Statics q ∧ ¬ InRange cell 8 q)
     (hEr : 2 ≤ c.threads → ∀ pp wq, PoolAt pp wq c.threads st.data.dmem →
-      ∀ q, PoolMem pp wq c.threads st.data.dmem q → c.E.reads (c.virt st.data.dmem) q)
+      ∀ q, PoolMem pp wq c.threads st.data.dmem q → c.E.reads σ (c.virt st.data.dmem) q)
     (hhdr : VecHdrAt st.data.dmem c.la h0 len0) (hcnt : VecHdrAt st.data.dmem (c.ra + 24#64) hc P)
     (F : FixRest (finS c) Sw Sd c.R it cell base L c.threads σ tbs off lines fx sb st.data.dmem)
     (C : CntRest (finS c) Sa c.R it base c.ra hc.ptr seg L P c.threads σ tbs off lines cell
@@ -95,7 +94,7 @@ theorem AtFin.finish_of_contracts (hp : Placed ProverX64V3Clmul.Execute.Segments
     ProverX64V3Clmul.Pool.FinishCall.callees_of_contracts hpa hpr hpf hrt.1 hSw hSa hSr hSm hSf
   have happ := ProverX64V3Clmul.Trace.Append.append_spec_of_contracts hpap hpg hpr hpf hpd hps hpk hrt
     hSap hSw hSd hSdW (by omega)
-  h.finish hp hdk hcut hpre htb hwake (hrt.2.1 Sd hSd hSdW).1 htrF htrC hS halloc hres hcpy happ hfree
+  h.finish hp hdk hcut hpre hwake (hrt.2.1 Sd hSd hSdW) htrF htrC hS halloc hres hcpy happ hfree
     PS hL hcf.cellsGot hol hra hEr hhdr hcnt F C St O hsrc hlo N
 
 end

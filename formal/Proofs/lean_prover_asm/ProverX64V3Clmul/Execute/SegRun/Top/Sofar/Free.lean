@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
+public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Step
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import ProverAsm.Commit.X64.Mem
@@ -14,8 +14,9 @@ A cut of `segments::run` frees a block of its own (`b ∈ lv`, not one of the ca
 call is made from RSP `R - 8` (the return address at `R - 8`), with `S + walkFrame` bytes of stack
 below it, all of them inside the call's scratch (`S + segRunFrame` below the entry's RSP).
 
-- `Sofar.free`: `Sofar` after a run that wrote only the scratch stack and gave the runtime `b`
-  (a `Frame`), the live blocks `σ.live.erase b`, the hole left alone;
+- `Sofar.freesW`: `Sofar` after a run that gave the runtime the blocks `bs` (a `Frame`) and wrote
+  bytes of the call's stack and of the objects; `Sofar.frees` for one that wrote only the scratch
+  stack, `Sofar.free` for one block `b`, the live blocks `σ.live.erase b`;
 - `Sofar.free_call`: a leaf that calls `free` on `b` from RSP `R - 8` returns to `R` with `Sofar`
   for the runtime's new state and the blocks `lv'` (`lv` without `b`).
 -/
@@ -71,29 +72,8 @@ end
 
 /-! ## `Sofar` across a `free` -/
 
-variable [Host] {c : Ctx} {σ σ' : RtState} {lv lv' : List Region} {tb : Option GPowHdr}
+variable [Host] {c : Ctx} {σ σ' : RtState} {lv lv' bs : List Region} {tb : Option GPowHdr}
   {d d' : DataMem} {b : Region}
-
-omit [Host] in
-/-- `n` bytes below `x` and the 8 at `x`, not wrapping. -/
-theorem noWrap_below {x : BitVec 64} {n : Nat} (h1 : n ≤ x.toNat) (h2 : NoWrap x 8) :
-    NoWrap (x - BitVec.ofNat 64 n) (n + 8) := by
-  unfold NoWrap at h2 ⊢
-  rw [toNat_sub_ofNat h1]
-  omega
-
-/-- The entry's RSP above the call's stack, the return address below `2 ^ 64`. -/
-theorem Sofar.stk (h : Sofar c σ lv tb d) :
-    c.S + segRunFrame ≤ (rspOf c.m0).toNat ∧ NoWrap (rspOf c.m0) 8 := by
-  obtain ⟨⟨h1, h2, -⟩, -⟩ := h.rtPre
-  exact ⟨h1, h2⟩
-
-/-- The stack below the entry's RSP: `S + segRunFrame` bytes and the return address, not
-wrapping. -/
-theorem Sofar.stack_noWrap (h : Sofar c σ lv tb d) :
-    NoWrap (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8) := by
-  obtain ⟨h1, h2⟩ := h.stk
-  exact noWrap_below h1 h2
 
 /-! ## The stack below the body
 
@@ -233,6 +213,123 @@ theorem RunEnv.table_off (henv : RunEnv c σ tb d) (h : Sofar c σ lv tb d) {p :
   · subst hbe
     exact not_inRange_of_apart' (hboff hb rfl x hx) (tableBlocks_live ht x hx).2.2 hnws hpx
 
+omit [Host] in
+/-- The live blocks after `bs` are given back. -/
+theorem mem_of_swap (h : LiveSwap σ σ' bs []) (x : Region) :
+    x ∈ σ'.live ↔ x ∈ σ.live ∧ x ∉ bs := by
+  rw [h x]
+  exact ⟨fun hx ↦ hx.resolve_right List.not_mem_nil, .inl⟩
+
+omit [Host] in
+/-- A byte of the scratch stack is on the stack with the return address. -/
+theorem scratch_stk {m : MachineData} {n : Nat} {p : BitVec 64} (hp : scratch m n p) :
+    scratchRet m n p :=
+  Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)
+
+/-- `TABLE`'s memory is in none of the function's blocks. -/
+theorem table_off_blocks (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+    (hb : ∀ b ∈ bs, b ∈ lv) {p : BitVec 64} (hp : TableMem tb p) :
+    ¬ σ.own p ∧ (d.get? p).isSome ∧ ¬ InRegions bs p := by
+  have hla := h.apart
+  obtain ⟨ht, -, -⟩ := henv.table
+  rcases hp with hp | ⟨hg, hge, x, hx, hpx⟩
+  · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
+    refine ⟨ht.2.2.1 _ ⟨_, List.mem_singleton_self _, hp⟩, ht.1 i hi, fun ⟨b, hbs, hin⟩ ↦ ?_⟩
+    have hbm := hla.2.2 b (h.live_of_lv (hb b hbs))
+    exact not_inRange_of_apart' (Apart.symm ((h.fresh b (hb b hbs) b
+      (List.mem_singleton_self _)).1)) ht.2.1 hbm.2.1 hp hin
+  · subst hge
+    have hxl := tableBlocks_live ht x hx
+    obtain ⟨i, hi, rfl⟩ := InRange.exists hpx
+    refine ⟨hla.1 x hxl.1 i hi, hxl.2.1 i hi, fun ⟨b, hbs, hin⟩ ↦ ?_⟩
+    have hbm := hla.2.2 b (h.live_of_lv (hb b hbs))
+    exact not_inRange_of_apart' (Apart.symm ((h.fresh b (hb b hbs) b
+      (List.mem_singleton_self _)).2 hg rfl x hx)) hxl.2.2 hbm.2.1 hpx hin
+
+/-- **`Sofar` after giving back the blocks `bs`** of the function's own: from memory `d` to `d'` the
+runtime went from `σ` to `σ'` (`Frame`) taking `bs` back, the run writing `W`, bytes of the call's
+stack and of the objects, the hole left alone; `lv'` is `lv` without `bs`. -/
+theorem Sofar.freesW {W : BitVec 64 → Prop} (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+    (hb : ∀ b ∈ bs, b ∈ lv) (hlv : ∀ x, x ∈ lv' ↔ x ∈ lv ∧ x ∉ bs)
+    (hW0 : ∀ p, W p → Wable c [] p)
+    (hf : Frame c.rt σ σ' W (InRegions bs) (c.virt d) (c.virt d'))
+    (hlive : LiveSwap σ σ' bs []) (hhole : HoleKept (c.virt d) (c.virt d')) (hL : Layout c) :
+    Sofar c σ' lv' tb d' := by
+  obtain ⟨hk, hinv, hla', hso, hown, hgot, hthr⟩ := hf
+  obtain ⟨ht, -, -⟩ := henv.table
+  have hmem' := mem_of_swap hlive
+  have hW : ∀ p, W p → Wable c lv p := fun p hp ↦ (hW0 p hp).imp_right fun ⟨r, hr, hin⟩ ↦
+    ⟨r, List.mem_append_left _ (by simpa using hr), hin⟩
+  have hB : ∀ {p}, InRegions bs p → InRegions lv p := fun ⟨b, hbs, hin⟩ ↦ ⟨b, hb b hbs, hin⟩
+  -- a block of the table built since the entry is none of `bs`
+  have tabB : ∀ x ∈ tableNew c.tb0 tb, x ∉ bs := fun x hx hbs ↦
+    h.not_tableNew (hb x hbs) (h.apart.2.2 x (h.live_of_lv (hb x hbs))).2.2.2.2.1 hx
+  -- a mapped byte that is neither the runtime's, nor written, nor given back keeps its value
+  have hsame : ∀ p, ¬ σ.own p → (d.get? p).isSome → ¬ Wable c lv p → d'.get? p = d.get? p :=
+    fun p h1 h2 h3 ↦ hso p fun hx ↦ by
+      rcases hx with hx | hx | hx | hx
+      · exact h1 hx
+      · exact h3 (hW p hx)
+      · obtain ⟨b, hbl, hin⟩ := hB hx
+        exact h3 (.inr ⟨b, List.mem_append_right _ hbl, hin⟩)
+      · exact not_isNone_of_isSome h2 hx
+  have hN : c.E.Next c.threads σ σ' (c.virt d) (c.virt d') (lv ++ tableNew c.tb0 tb)
+      (lv' ++ tableNew c.tb0 tb) := by
+    refine h.step_keep hthr hla' (fun q hq ↦ ?_) (fun q hq ↦ (hown q hq).imp_right (Or.imp_right hB))
+      (fun x ↦ ?_) fun x hx ↦ .inl ?_
+    · obtain ⟨h1, -, h3⟩ := h.reads q hq
+      exact hsame q h1 h3 fun hw ↦ (h.wOk q hw).2.2.1 hq
+    · rw [hmem' x, List.mem_append, List.mem_append, hlv x]
+      constructor
+      · rintro ⟨h1, h2⟩
+        by_cases h3 : x ∈ lv
+        · exact .inr (.inl ⟨h3, h2⟩)
+        by_cases h4 : x ∈ tableNew c.tb0 tb
+        · exact .inr (.inr h4)
+        · exact .inl ⟨h1, fun hx ↦ hx.elim h3 h4⟩
+      · rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | h1)
+        · exact ⟨h1, fun hx ↦ h2 (.inl (hb x hx))⟩
+        · exact ⟨h.live_of_lv h1, h2⟩
+        · exact ⟨h.live_of_new (List.mem_append_right _ h1), tabB x h1⟩
+    · rcases List.mem_append.mp hx with hx | hx
+      · exact List.mem_append_left _ ((hlv x).mp hx).1
+      · exact List.mem_append_right _ hx
+  -- `TABLE` stays: no byte of it is written or given back
+  have hT : DlogTableAt σ' d' tb := by
+    refine DlogTableAt.swap (DlogTableAt.of_agree ht hk fun p hp ↦ ?_) (fun p hp ho ↦ ?_)
+      fun g hg x hx ↦ (hmem' x).mpr ⟨(tableBlocks_live (hg ▸ ht) x hx).1, fun e ↦ ?_⟩
+    · have hg := table_good ht h.apart hp
+      exact hsame p hg.1 hg.2 fun hw ↦ (h.wOk p hw).2.1 hp
+    · have hp' : TableMem tb p := .inl (by
+        obtain ⟨r, hr, hpr⟩ := hp
+        rw [List.mem_singleton] at hr
+        subst hr
+        exact hpr)
+      obtain ⟨h1, h2, h3⟩ := table_off_blocks h henv hb hp'
+      rcases hown p ho with h' | h' | h'
+      · exact h1 h'
+      · exact not_isNone_of_isSome h2 h'
+      · exact h3 h'
+    · exact not_apart_self (h.apart.2.2 x (h.live_of_lv (hb x e))).2.2.2.2.1
+        ((h.fresh x (hb x e) x (List.mem_singleton_self _)).2 g hg x hx)
+  have hnil : tableNew tb tb = [] := by cases tb <;> rfl
+  refine h.step hL ht hN hinv hla' hgot hk hhole (fun p hp ↦ hso p fun hx ↦ hp ?_)
+    (fun b hb ↦ .inl ((hlv b).mp hb).1) (fun _ ↦ rfl) hT fun b hb ↦ by rw [hnil] at hb; cases hb
+  rcases hx with hx | hx | hx | hx
+  · exact .inl hx
+  · exact .inr (.inl (hW p hx))
+  · obtain ⟨b, hbl, hin⟩ := hB hx
+    exact .inr (.inl (.inr ⟨b, List.mem_append_right _ hbl, hin⟩))
+  · exact .inr (.inr (.inr (.inr hx)))
+
+/-- `Sofar.freesW` for a run that writes only the call's scratch stack. -/
+theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀ b ∈ bs, b ∈ lv)
+    (hlv : ∀ x, x ∈ lv' ↔ x ∈ lv ∧ x ∉ bs)
+    (hf : Frame c.rt σ σ' (scratch c.m0 (c.S + segRunFrame)) (InRegions bs) (c.virt d) (c.virt d'))
+    (hlive : LiveSwap σ σ' bs []) (hhole : HoleKept (c.virt d) (c.virt d')) (hL : Layout c) :
+    Sofar c σ' lv' tb d' :=
+  h.freesW henv hb hlv (fun _ ↦ .inl) hf hlive hhole hL
+
 /-- **`Sofar` after freeing `b`**, a block of the function's own: from memory `d` to `d'` the
 runtime went from `σ` to `σ'` (`Frame`) writing only the call's scratch stack and taking `b` back
 (`σ'.live = σ.live.erase b`), the hole left alone; `lv'` is `lv` without `b`. -/
@@ -243,160 +340,12 @@ theorem Sofar.free (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b �
     (hlive : σ'.live = σ.live.erase b) (hhole : HoleKept (c.virt d) (c.virt d'))
     (hL : Layout c) :
     Sofar c σ' lv' tb d' := by
-  have hla := h.apart
-  have hlv0 : ∀ x ∈ lv, x ∈ σ.live := fun x hx ↦ h.live_of_lv hx
-  have hbσ : b ∈ σ.live := hlv0 b hb
-  have hbm := hla.2.2 b hbσ
-  have hfresh := h.fresh b hb
-  have hmem' : ∀ x, x ∈ σ'.live ↔ x ∈ σ.live ∧ x ≠ b := fun x ↦ by
-    rw [hlive, (nodup_live hla).mem_erase_iff, and_comm]
-  have hsr : ∀ p, scratch c.m0 (c.S + segRunFrame) p → scratchRet c.m0 (c.S + segRunFrame) p :=
-    fun p hp ↦ Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)
-  -- A byte the runtime did not own, mapped and off `b`, it does not own now.
-  have hnew : ∀ p, ¬ σ.own p → (d.get? p).isSome → ¬ InRange b.1 b.2 p → ¬ σ'.own p :=
-    fun p h1 h2 h3 ho ↦ by
-      rcases hf.2.2.2.2.1 p ho with h' | h' | h'
-      · exact h1 h'
-      · exact not_isNone_of_isSome h2 h'
-      · exact h3 h'
-  -- `b`'s bytes: the runtime's, unmapped at the entry, or the caller's blocks.
-  have hbB : ∀ p, InRange b.1 b.2 p →
-      c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p := fun p hp ↦ by
-    rcases h.handed b hb with h' | ⟨-, -, h'⟩
-    · exact .inr (.inr ⟨b, h', hp⟩)
-    · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
-      exact (h' i hi).1
-  -- The pool's reads keep their bytes.
-  have hR : ∀ q, c.E.reads (c.virt d) q → d'.get? q = d.get? q := fun q hq ↦ by
-    obtain ⟨h1, h2, h3⟩ := h.reads q hq
-    exact hf.get_eq h1 (fun hs ↦ h2 (hsr q hs)) (hfresh.2.2.2 q hq) h3
-  have hW : ∀ p, InRegions c.bl0 p → c.W p := fun p ⟨r, hr, hp⟩ ↦
-    .inl ⟨r, List.mem_append_right _ hr, hp⟩
-  have hroot : ∀ p, σ.own p ∨ (d.get? p).isNone ∨ InRange b.1 b.2 p →
-      c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p := fun p hp ↦ by
-    rcases hp with hp | hp | hp
-    · exact h.own p hp
-    · exact .inr (.inl (isNone_of_kept h.kept hp))
-    · exact hbB p hp
-  -- `TABLE`'s memory keeps its bytes and is not the runtime's.
-  obtain ⟨ht, -, -⟩ := henv.table
-  have hbT : ∀ p, TableMem tb p → ¬ σ.own p ∧ (d.get? p).isSome ∧ ¬ InRange b.1 b.2 p := by
-    rintro p (hp | ⟨hg, hge, x, hx, hpx⟩)
-    · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
-      exact ⟨ht.2.2.1 _ ⟨_, List.mem_singleton_self _, hp⟩, ht.1 i hi,
-        not_inRange_of_apart' (Apart.symm ((hfresh.2.2.1 b (List.mem_singleton_self _)).1))
-          ht.2.1 hbm.2.1 hp⟩
-    · subst hge
-      have hxl := tableBlocks_live ht x hx
-      obtain ⟨i, hi, rfl⟩ := InRange.exists hpx
-      exact ⟨hla.1 x hxl.1 i hi, hxl.2.1 i hi,
-        not_inRange_of_apart' (Apart.symm ((hfresh.2.2.1 b (List.mem_singleton_self _)).2 hg rfl x hx))
-          hxl.2.2 hbm.2.1 hpx⟩
-  have hag : ∀ p, TableMem tb p → d'.get? p = d.get? p := fun p hp ↦ by
-    obtain ⟨h1, h2, h3⟩ := hbT p hp
-    exact hf.get_eq h1 (fun hs ↦ henv.table_off h hp (hsr p hs)) h3 h2
-  refine
-    { inv := hf.2.1
-      apart := hf.2.2.1
-      same := fun p hp ↦ ?_
-      kept := fun p hp ↦ hf.1 p (h.kept p hp)
-      own := fun p hp ↦ hroot p (hf.2.2.2.2.1 p hp)
-      got := hf.2.2.2.2.2.1
-      stackLive := fun x hx ↦ h.stackLive x ((hmem' x).mp hx).1
-      swap := fun x ↦ ?_
-      handed := fun x hx ↦ ?_
-      table := fun t htt ↦ ?_
-      hole := h.hole.trans hhole
-      objsOff := h.objsOff
-      objsLive := fun r hr x hx ↦ h.objsLive r hr x ((hmem' x).mp hx).1
-      wOk := fun p hp ↦ ?_
-      pool := ?_
-      rtPre := ?_
-      fresh := fun x hx ↦ ?_
-      reads := fun q hq ↦ ?_
-      tabReads := fun q hq ↦ h.tabReads q ((c.E.reads_frame _ _ hR q).mp hq)
-      tabSrc := h.tabSrc
-      image := h.image_agree fun q hq ↦ by
-        obtain ⟨h1, h2, h3, h4⟩ := h.ro_quiet hq
-        exact hf.get_eq h1 (fun hs ↦ h3 (hsr q hs))
-          (fun hin ↦ h4 (.inr ⟨b, List.mem_append_right _ hb, hin⟩)) h2
-      dispOff := h.dispOff.agree hR }
-  · -- memory outside the allowed bytes is the entry's
-    refine (show d'.get? p = d.get? p from hf.2.2.2.1 p fun h' ↦ hp ?_).trans (h.same p hp)
-    rcases h' with h' | h' | h' | h'
-    · rcases hroot p (.inl h') with h'' | h'' | h''
-      · exact .inl h''
-      · exact .inr (.inr (.inr (.inr h'')))
-      · exact .inr (.inr (.inl (hW p h'')))
-    · exact .inr (.inl h')
-    · rcases hroot p (.inr (.inr h')) with h'' | h'' | h''
-      · exact .inl h''
-      · exact .inr (.inr (.inr (.inr h'')))
-      · exact .inr (.inr (.inl (hW p h'')))
-    · exact .inr (.inr (.inr (.inr (isNone_of_kept h.kept h'))))
-  · rw [hmem' x, h.swap x, List.mem_append, List.mem_append, hlv x]
-    have hbT : b ∉ tableNew c.tb0 tb := h.not_tableNew hb hbm.2.2.2.2.1
-    constructor
-    · rintro ⟨h1 | h1 | h1, hne⟩
-      · exact .inl h1
-      · exact .inr (.inl ⟨h1, hne⟩)
-      · exact .inr (.inr h1)
-    · rintro (h1 | ⟨h1, hne⟩ | h1)
-      · exact ⟨.inl h1, fun e ↦ hfresh.1 (e ▸ h1.2) (e ▸ h1.1)⟩
-      · exact ⟨.inr (.inl h1), hne⟩
-      · exact ⟨.inr (.inr h1), fun e ↦ hbT (e ▸ h1)⟩
-  · obtain ⟨hxl, hne⟩ := (hlv x).mp hx
-    rcases h.handed x hxl with h1 | ⟨hm, hnw, hi⟩
-    · exact .inl h1
-    · have hap := apart_of_pairwise hla.2.1 (hlv0 x hxl) hbσ hne
-      exact .inr ⟨fun i hi' ↦ hf.1 _ (hm i hi'), hnw, fun i hi' ↦ ⟨(hi i hi').1,
-        hnew _ (hi i hi').2.1 (hm i hi') (Apart.not_inRange hap hnw hbm.2.1 hi'), (hi i hi').2.2⟩⟩
-  · obtain ⟨h1, h2, h3⟩ := h.table t htt
-    refine ⟨DlogTableAt.swap (DlogTableAt.of_agree h1 hf.1 hag) (fun p hp ↦ ?_) ?_, h2, h3⟩
-    · have := hbT p (.inl (by obtain ⟨r, hr, hpr⟩ := hp; rw [List.mem_singleton] at hr; subst hr; exact hpr))
-      exact hnew p this.1 this.2.1 this.2.2
-    · intro g hg x hx
-      refine (hmem' x).mpr ⟨(tableBlocks_live (hg ▸ ht) x hx).1, fun e ↦ ?_⟩
-      subst e
-      exact not_apart_self hbm.2.2.2.2.1 ((hfresh.2.2.1 x (List.mem_singleton_self _)).2 g hg x hx)
-  · refine c.E.keep σ σ' (c.virt d) (c.virt d') c.threads h.pool hf.1 hR
-      (fun x hx hn ↦ (hmem' x).mpr ⟨hx, fun e ↦ hfresh.2.1 (e ▸ hn)⟩)
-      (fun x hx hxn ↦ absurd ((hmem' x).mp hx).1 hxn) (fun q hq ho ↦ ?_) hhole
-    rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact .inl h'
-    · exact .inr h'
-    · exact absurd h' (hfresh.2.2.2 q hq)
-  · obtain ⟨⟨hs1, hs2, hs3⟩, -, -, hsc, -, hgo⟩ := h.rtPre
-    refine ⟨⟨hs1, hs2, fun i hi ↦ hf.1 _ (hs3 i hi)⟩, hf.2.1, hf.2.2.1, fun p hp ↦ ?_, hf.2.2.2.2.2.1,
-      hgo⟩
-    exact hnew p (hsc p hp) (h.stack_mapped hp) fun hb' ↦
-      not_inRange_of_apart' (h.stackLive b hbσ) hbm.2.1 h.stack_noWrap hb' hp
-  · obtain ⟨hxl, -⟩ := (hlv x).mp hx
-    obtain ⟨f1, f2, f3, f4⟩ := h.fresh x hxl
-    exact ⟨f1, fun hn ↦ f2 (c.E.needs_frame _ _ x hR hn), f3,
-      fun q hq ↦ f4 q ((c.E.reads_frame _ _ hR q).mp hq)⟩
-  · have hq' := (c.E.reads_frame _ _ hR q).mp hq
-    obtain ⟨h1, h2, h3⟩ := h.reads q hq'
-    exact ⟨hnew q h1 h3 (hfresh.2.2.2 q hq'), h2, by rw [hR q hq']; exact h3⟩
-  · -- what the call writes itself: fewer blocks, and `b` apart from all of it
-    have hwl : Wable c lv p := by
-      rcases hp with hp | ⟨r, hr, hpr⟩
-      · exact .inl hp
-      · rcases List.mem_append.mp hr with hr | hr
-        · exact .inr ⟨r, List.mem_append_left _ hr, hpr⟩
-        · exact .inr ⟨r, List.mem_append_right _ ((hlv r).mp hr).1, hpr⟩
-    obtain ⟨h1, h2, h3, h4, h5⟩ := h.wOk p hwl
-    have hnb : ¬ InRange b.1 b.2 p := fun hb' ↦ by
-      rcases hp with hp | ⟨r, hr, hpr⟩
-      · exact not_inRange_of_apart' (h.stackLive b hbσ) hbm.2.1 h.stack_noWrap hb'
-          (Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _))
-      · rcases List.mem_append.mp hr with hr | hr
-        · exact not_inRange_of_apart' (h.objsLive r hr b hbσ) (hL.objs_noWrap r hr) hbm.2.1 hpr hb'
-        · obtain ⟨hrl, hne⟩ := (hlv r).mp hr
-          have hrσ := hlv0 r hrl
-          exact not_inRange_of_apart' (apart_of_pairwise hla.2.1 hrσ hbσ hne)
-            (hla.2.2 r hrσ).2.1 hbm.2.1 hpr hb'
-    exact ⟨hnew p h1 h5 hnb, h2, fun hq ↦ h3 ((c.E.reads_frame _ _ hR p).mp hq), h4, hf.1 _ h5⟩
+  refine h.frees henv (bs := [b]) (fun x hx ↦ List.mem_singleton.mp hx ▸ hb)
+    (fun x ↦ by rw [hlv x, List.mem_singleton])
+    (hf.mono (fun _ h ↦ h) fun _ h ↦ ⟨b, List.mem_singleton_self _, h⟩) (fun x ↦ ?_) hhole hL
+  rw [hlive, (nodup_live h.apart).mem_erase_iff, List.mem_singleton]
+  exact ⟨fun h1 ↦ .inl ⟨h1.2, h1.1⟩, fun h1 ↦ h1.elim (fun h1 ↦ ⟨h1.2, h1.1⟩) fun h1 ↦
+    absurd h1 List.not_mem_nil⟩
 
 /-- **A leaf that calls `free` on `b`**, a block of the function's own, from RSP `R - 8` (its
 only write the return address there): `free` returns to `R`, the callee-saved registers and the
@@ -544,14 +493,14 @@ theorem MemHeld.free_keep (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) {σ
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
       exact ⟨ht.2.2.1 _ ⟨_, List.mem_singleton_self _, hp⟩, ht.1 i hi,
         not_inRange_of_apart' hoff ht.2.1 hnwS hp,
-        not_inRange_of_apart' (Apart.symm ((hfresh.2.2.1 b (List.mem_singleton_self _)).1))
+        not_inRange_of_apart' (Apart.symm ((hfresh b (List.mem_singleton_self _)).1))
           ht.2.1 hbm.2.1 hp⟩
     · subst hge
       have hyl := tableBlocks_live ht y hy
       obtain ⟨i, hi, rfl⟩ := InRange.exists hpy
       exact ⟨hla.1 y hyl.1 i hi, hyl.2.1 i hi,
         not_inRange_of_apart' (hboff g rfl y hy) hyl.2.2 hnwS hpy,
-        not_inRange_of_apart' (Apart.symm ((hfresh.2.2.1 b (List.mem_singleton_self _)).2 g rfl y hy))
+        not_inRange_of_apart' (Apart.symm ((hfresh b (List.mem_singleton_self _)).2 g rfl y hy))
           hyl.2.2 hbm.2.1 hpy⟩
   refine WalkMem.MemHeld.frame H F.1 (fun p hp ↦ ?_) (fun y hy ↦ (hmem' y).mpr ⟨(H.live y hy).1, hbl y hy⟩)
     (fun g hg y hy ↦ (hmem' y).mpr ⟨(tableBlocks_live (hg ▸ ht) y hy).1, fun e ↦ ?_⟩)
@@ -563,7 +512,7 @@ theorem MemHeld.free_keep (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) {σ
     · obtain ⟨h1, h2, h3, h4⟩ := hTab p hp
       exact free_get_eq F h1 h3 h4 h2
   · subst e
-    exact not_apart_self hbm.2.2.2.2.1 ((hfresh.2.2.1 y (List.mem_singleton_self _)).2 g hg y hy)
+    exact not_apart_self hbm.2.2.2.2.1 ((hfresh y (List.mem_singleton_self _)).2 g hg y hy)
 
 /-- **The links' empty group after a free of `b`**: still apart from the stack and the live
 blocks, its bytes kept. -/

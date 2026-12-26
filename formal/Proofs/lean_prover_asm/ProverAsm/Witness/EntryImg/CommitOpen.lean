@@ -7,8 +7,8 @@ public import ProverAsm.Witness.EntryImg
 # `CommitRoOpen` at the joint witness
 
 What `CommitPre` asks of the image beyond the entries' premises (`CommitRoOpen`, `ProverAsm/CommitImage.lean`) holds at
-the joint witness's memory, under any labels that meet its `LabelPlan`: the tables, the relocated tables and the
-`tls_index`es each have a window of their own, and the `tls_index`es hold zeros.
+the joint witness's memory, under any labels that meet its `LabelPlan`: the relocated tables each have a
+window of their own, and the `tls_index`es hold zeros.
 -/
 
 namespace ProverAsm.Witness.EntryImg
@@ -54,40 +54,6 @@ theorem commitRoOpen_j (P : LabelPlan) {r : Path} : CommitRoOpen (mem r) where
       toNat_lit (n := relAddr j) (by unfold relAddr; omega)]
     unfold relAddr
     omega
-  rc t ht := by
-    have hne : t.1 ≠ Keccak.rcLabel := by
-      have h : ∀ t ∈ Commit.X64.commitTables, t.1 ≠ Keccak.rcLabel := by decide +kernel
-      exact h t ht
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (rodata_mem t (commitTables_mem ht))
-    obtain ⟨j, hj, e⟩ := List.getElem_of_mem (rodata_mem _ rcTable_mem)
-    have hij : i ≠ j := fun h ↦ hne (by subst h; rw [e])
-    have h1 := roSecs_length
-    have hsi := roSecs_size _ (List.getElem_mem hi)
-    have ha := P.ro j hj
-    rw [e] at ha
-    have ha' : TranscriptTier.rcAddr = BitVec.ofNat 64 (roAddr j) := ha
-    unfold Apart
-    rw [P.ro i hi, ha', toNat_lit (n := roAddr i) (by unfold roAddr; omega),
-      toNat_lit (n := roAddr j) (by unfold roAddr; omega)]
-    unfold roAddr TranscriptTier.rcSize
-    omega
-  tlsTables l hl a ha := by
-    have hl' : l ∈ tlsIndexSyms := by
-      have h : ∀ l ∈ commitTls, l ∈ tlsIndexSyms := by decide +kernel
-      exact h l hl
-    have ht := (tls_reg P (r := r) (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16))
-      (List.mem_map_of_mem (f := addrOf) hl'))).1.1
-    dsimp only at ht
-    unfold Apart
-    rcases List.mem_append.mp ha with h | h
-    · have := (ro_reg P (r := r) h).1.2
-      omega
-    · have := (rel_reg P (r := r) h).1.2
-      omega
-  tlsTls := by
-    rw [inTask_addr P, scratch_addr P]
-    unfold Apart
-    decide
 
 end
 

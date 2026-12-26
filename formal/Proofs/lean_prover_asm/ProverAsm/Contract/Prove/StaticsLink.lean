@@ -54,7 +54,6 @@ def sliceAlign (l : Label) : Nat := if l ∈ sliceLabels then 8 else 1
 /-- **The part of `ImageOpen` that the linked file decides** (`linkFacts_of_layout`). -/
 structure LinkFacts [Kraken.Labels] : Prop where
   relro : RelroApart
-  rc : RcOffTables
   near : RelroNear
   placed : RelroPlaced
   pools : ∀ p ∈ poolWords, (labelAddr p.1).toNat % 8 = 0
@@ -64,12 +63,10 @@ structure LinkFacts [Kraken.Labels] : Prop where
 
 /-- **The part of `ImageOpen` that the linked file does not hold.** OPEN, each with its producer:
 - `word`: the offset words of the three `tls_index`es are the loader's (`LoaderTls`, held);
-- `tlsTables`, `tlsTls`, `tlsStatics`: where the `tls_index`es lie, a choice of whoever builds the host;
+- `tlsStatics`: where the `tls_index`es lie, a choice of whoever builds the host;
 - `cxa`: a fact of the C library (`cxaLinked_iff_slot`). -/
 structure HostFacts [Kraken.Labels] (d : DataMem) : Prop where
   word : ∀ l ∈ commitTls ++ [workerIdTlsIndexLabel], ProverAsm.Runtime.WordAt d (addrOf l + 8#64) 8 0
-  tlsTables : TlsOffTables
-  tlsTls : Apart (addrOf inTaskTlsIndexLabel) 16 (addrOf scratchTlsIndexLabel) 16
   tlsStatics : ∀ l ∈ tlsIndexSyms, ∀ r ∈ relroRegions proverData, Apart (addrOf l) 16 r.1 r.2
   cxa : CxaThreadAtexitLinked
 
@@ -81,7 +78,7 @@ public section
 
 /-- **`ImageOpen` from its two parts.** -/
 theorem imageOpen_of [Kraken.Labels] {d : DataMem} (hl : LinkFacts) (hh : HostFacts d) : ImageOpen d where
-  commit := ⟨fun l h ↦ hh.word l (List.mem_append_left _ h), hl.relro, hl.rc, hh.tlsTables, hh.tlsTls⟩
+  commit := ⟨fun l h ↦ hh.word l (List.mem_append_left _ h), hl.relro⟩
   worker := hh.word _ (List.mem_append_right _ List.mem_cons_self)
   tlsStatics := hh.tlsStatics
   near := hl.near
@@ -124,7 +121,7 @@ theorem linkFacts_of_layout (lay : X64ElfLayout) (hst : lay.structuralOk proverX
     (hal : lay.rodataAlignOk proverX64ElfSpec (poolWords.map (·.1)) 8 = true) :
     @LinkFacts (@instLabelsOfHost (mkX64Host proverX64ElfSpec lay hst)) := by
   let : Host := mkX64Host proverX64ElfSpec lay hst
-  refine ⟨relroApart_of_layout lay hst, rcOffTables_of_layout lay hst, relroNear_of_layout lay hst hlow,
+  refine ⟨relroApart_of_layout lay hst, relroNear_of_layout lay hst hlow,
     relroPlaced_of_layout lay hst hlow hpl, fun p hp ↦ ?_, fun l hl ↦ ?_, ?_⟩
   · have hm := pools_rodata hp
     rw [← spec_rodata] at hm

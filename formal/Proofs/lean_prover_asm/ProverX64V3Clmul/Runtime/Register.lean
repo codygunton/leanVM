@@ -62,7 +62,7 @@ def RegisterSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`register`'s contract under `C.tr`**, for a call whose bytes are within `C.Rd` and `C.Wr`: what
 `__cxa_thread_atexit_impl` counts, the stack and the return address; it reads the GOT slot. -/
-def RegisterR [Host] (C : Conf) (rt : Runtime) (S : Nat) : Prop :=
+def RegisterR [Host] (C : X64.Conf) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecR C.tr (Kraken.label! entryLabel)
     (fun m ↦ RegisterPre rt S σ m ∧ CallIn C ["__cxa_thread_atexit_impl"] σ (S + 56) [] m)
     (RegisterPost rt S σ)
@@ -180,7 +180,7 @@ variable [Host] {k : Nat}
 
 /-- **`register` meets its contract under any step relation with its bytes** (`Conf`), using
 `__cxa_thread_atexit_impl`'s under it (`CxaThreadAtexitR`). -/
-theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : Conf}
+theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Conf}
     (hcxa : CxaThreadAtexitR C rt S) : RegisterR C rt S := by
   intro σ m ⟨⟨hrt, hdf, hgot, hnz⟩, hin⟩
   rw [hp.label entry_at, entry_eq]
@@ -298,7 +298,7 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : Conf}
 theorem register_spec (hp : Placed code k) (_hdk : DfKept) {rt : Runtime} {S : Nat}
     (hcxa : CxaThreadAtexitSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) :=
-  fun m hm ↦ register_specR hp (C := Conf.all) hcxa.toR σ m ⟨hm, .all⟩
+  fun m hm ↦ register_specR hp (C := X64.Conf.all) hcxa.toR σ m ⟨hm, .all⟩
 
 end
 

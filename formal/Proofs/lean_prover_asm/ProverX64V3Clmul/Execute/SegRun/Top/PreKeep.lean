@@ -142,10 +142,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     hout q (hso.live_safe (h.live b hb).1 hq).2
   have hrd : ∀ q, c.K.reads q → d'.get? q = d.get? q := fun q hq ↦ hout q (h.readsOk q hq).2.2.1
   -- the pool's environment
-  have hE : ∀ q, c.E.reads (c.virt d) q → (c.virt d').dmem.get? q = (c.virt d).dmem.get? q :=
-    fun q hq ↦ hout q (hso.reads q hq).2.1
-  have hEr := c.E.reads_frame (c.virt d) (c.virt d') hE
-  have hEw := c.E.writes_frame (c.virt d) (c.virt d') hE
+  have hE := c.E.frame σ σ (c.virt d) (c.virt d') c.threads h.pool ⟨rfl, rfl⟩ fun q hq ↦
+    hout q (hso.reads q hq).2.1
+  have hEr : ∀ q, c.E.reads σ (c.virt d') q ↔ c.E.reads σ (c.virt d) q := fun q ↦ (hE.1 q).1
+  have hEw : ∀ q, c.E.writes σ (c.virt d') q ↔ c.E.writes σ (c.virt d) q := fun q ↦ (hE.1 q).2
   -- the links' static group
   have wma : ∀ {o v : Nat}, o + 8 ≤ 768 → WordAt d' (c.ma + BitVec.ofNat 64 o) 8 v →
       WordAt d (c.ma + BitVec.ofNat 64 o) 8 v := fun ho hw ↦ hw.of_agree fun i hi ↦
@@ -193,7 +193,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     obtain ⟨h1, h2, h3, h4⟩ := hp r hr
     refine ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3, fun i hi ↦ ?_⟩
     obtain ⟨k1, k2, k3, k4, k5, k6, k7⟩ := h4 i hi
-    exact ⟨k1, k2, k3, k4, fun hw ↦ k5 (hEw _ hw), fun hr ↦ k6 ((hEr _).mp hr), k7⟩
+    exact ⟨k1, k2, k3, k4, fun hw ↦ k5 ((hEw _).mp hw), fun hr ↦ k6 ((hEr _).mp hr), k7⟩
   have hdisj := h.disj
   exact {
     rt := hso'.rtPre
@@ -257,7 +257,10 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     marks := h.marks
     pool := hso'.pool
     poolReads := fun q hq ↦ h.poolReads q ((hEr q).mp hq)
-    poolNeeds := fun b hb hn ↦ h.poolNeeds b hb (c.E.needs_frame (c.virt d) (c.virt d') b hE hn)
+    poolNeeds := fun b hb hn ↦ h.poolNeeds b hb ((hE.2 b).1.mp hn)
+    poolOff := ⟨fun q hq ↦ ⟨fun hw ↦ (h.poolOff.1 q hq).1 ((hEw q).mp hw),
+        fun hr ↦ (h.poolOff.1 q hq).2 ((hEr q).mp hr)⟩,
+      fun q hq ↦ h.poolOff.2 q (hq.imp (hEw q).mp (hEr q).mp)⟩
     stackLive := h.stackLive
     planHead := fun q hq ↦
       have ⟨h1, h2, h3, h4⟩ := h.planHead q hq
@@ -265,7 +268,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.onStack (hL : Layout 
     runRo := ⟨fun t ht ↦ ⟨hI.runRo t ht, fun i hi ↦ hk _ ((h.runRo.1 t ht).2.1 i hi),
       (h.runRo.1 t ht).2.2⟩, h.runRo.2.1, fun q hq ↦
         have ⟨h1, h2, h3⟩ := h.runRo.2.2 q hq
-        ⟨h1, h2, fun hw ↦ h3 (hEw q hw)⟩⟩
+        ⟨h1, h2, fun hw ↦ h3 ((hEw q).mp hw)⟩⟩
     segRo := ⟨hI.segRo, pl h.segRo.2.1, hI.groupPool⟩
     segPools := ⟨hI.segPools, pl h.segPools.2⟩ }
 

@@ -58,14 +58,21 @@ theorem vecAt_ag {a p : BitVec 64} {len : Nat} (h : VecAt d a p len)
   exact ⟨cap, usizeAt_agree h0 (ag_base hag (by omega)), usize_ag hag h8 (by omega), usize_ag hag h16 (by omega),
     hle⟩
 
+/-- A `Vec`'s 24 bytes, for a `Vec` of the execution. -/
+theorem vecIn_ag {a p : BitVec 64} {len : Nat} (h : VecIn d a p len)
+    (hag : ∀ q, InRange a 24 q → d'.get? q = d.get? q) : VecIn d' a p len := by
+  obtain ⟨cap, h0, h8, h16, hle⟩ := h
+  exact ⟨cap, usizeAt_agree h0 (ag_base hag (by omega)), usize_ag hag h8 (by omega), usize_ag hag h16 (by omega),
+    hle⟩
+
 /-- The buffer word of a `Vec`. -/
-theorem vec_buf {a p : BitVec 64} {len : Nat} (h : VecAt d a p len) :
+theorem vec_buf {a p : BitVec 64} {len : Nat} (h : VecIn d a p len) :
     BitVec.ofNat 64 (wordOf d (off a 8) 8) = p := by
   obtain ⟨_, -, h8, -⟩ := h
   rw [wordOf_usizeAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The block a `Vec` of `len > 0` entries owns** (`ownedBlock`) holds entry `j < len`'s `elem` bytes. -/
-theorem vec_owned {a p : BitVec 64} {len elem j i : Nat} (h : VecAt d a p len) (hj : j < len) (hi : i < elem) :
+theorem vec_owned {a p : BitVec 64} {len elem j i : Nat} (h : VecIn d a p len) (hj : j < len) (hi : i < elem) :
     InRegions (ownedBlock d a elem) (off p (elem * j) + BitVec.ofNat 64 i) := by
   have hb := vec_buf h
   obtain ⟨cap, h0, -, -, hle, -⟩ := h
@@ -95,10 +102,10 @@ theorem rowsAt_agree {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 →
   have hnc : wordOf d (off a 16) 8 = nc := by
     obtain ⟨_, -, -, h16, -⟩ := hv
     exact wordOf_usizeAt h16
-  refine ⟨hnw, usize_ag ha h24 (by omega), cp, nc, vecAt_ag hv fun q hq => ha q (by
+  refine ⟨hnw, usize_ag ha h24 (by omega), cp, nc, vecIn_ag hv fun q hq => ha q (by
     unfold InRange at hq ⊢; omega), fun i hi => ?_⟩
   obtain ⟨hlt, hnw2, p, len, hv2, hl, hnw3, hra⟩ := hr i hi
-  refine ⟨hlt, hnw2, p, len, vecAt_ag hv2 fun q hq => hag q (.inr ?_), hl, hnw3, hrow hra fun q hq => hag q (.inr ?_)⟩
+  refine ⟨hlt, hnw2, p, len, vecIn_ag hv2 fun q hq => hag q (.inr ?_), hl, hnw3, hrow hra fun q hq => hag q (.inr ?_)⟩
   · obtain ⟨t, ht, rfl⟩ := inRange_eq hq
     obtain ⟨x, hx, hin⟩ := vec_owned (elem := 24) (i := t) hv hlt ht
     exact ⟨x, List.mem_append_left _ hx, hin⟩
@@ -184,7 +191,7 @@ theorem traceAt_agree {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace
     rowsAt_agree (rowAt := DrowAt) drowAt_agree h3 (rs (o := 96) (by omega) fun x hx => tb3 hx),
     rowsAt_agree (rowAt := JrowAt) jrowAt_agree h4 (rs (o := 128) (by omega) fun x hx => tb4 hx),
     rowsAt_agree (rowAt := KrowAt) krowAt_agree h5 (rs (o := 160) (by omega) fun x hx => tb5 hx),
-    ⟨p, vecAt_ag hv fun q hq => by
+    ⟨p, vecIn_ag hv fun q hq => by
       obtain ⟨t, ht, rfl⟩ := inRange_eq hq
       exact ha _ (inR2 a (k := 192) (j := t) (by omega)), fun i hi => wordAt_agree (hc i hi) fun j hj => ?_⟩,
     usize_ag ha h216 (by omega)⟩
@@ -207,7 +214,7 @@ theorem cellsAt_agree {a : BitVec 64} {mem : ProverAsm.Model.Witness.Columns.Mem
     CellsAt d' a mem pages buf := by
   obtain ⟨hnw, h24, hv, hnwb, hp⟩ := h
   have ha : ∀ q, InRange a 32 q → d'.get? q = d.get? q := fun q hq => hag q (.inl hq)
-  refine ⟨hnw, usize_ag ha h24 (by omega), vecAt_ag hv fun q hq => ha q (by unfold InRange at hq ⊢; omega), hnwb,
+  refine ⟨hnw, usize_ag ha h24 (by omega), vecIn_ag hv fun q hq => ha q (by unfold InRange at hq ⊢; omega), hnwb,
     fun p hp' => ?_⟩
   obtain ⟨hsz, hw, hne, hnwp, hc⟩ := hp p hp'
   refine ⟨hsz, usizeAt_agree hw fun i hi => hag _ (.inr (.inl (inR2 buf (by omega)))), hne, hnwp, fun i hi =>
@@ -256,7 +263,7 @@ theorem progAt_agree {a : BitVec 64} {prog : Array ProverAsm.Model.Witness.Table
       d'.get? q = d.get? q) :
     ProgAt d' a prog := by
   obtain ⟨p, hv, hops⟩ := h
-  rw [vec_buf hv] at hag
+  rw [vec_buf (.of_vecAt hv)] at hag
   exact ⟨p, vecAt_ag hv fun q hq => hag q (.inl hq), fun i hi => opAt_agree (hops i hi) fun q hq => hag q (.inr (by
     obtain ⟨t, ht, rfl⟩ := inRange_eq hq
     have : 48 * (i + 1) ≤ 48 * prog.size := Nat.mul_le_mul_left _ (by omega)

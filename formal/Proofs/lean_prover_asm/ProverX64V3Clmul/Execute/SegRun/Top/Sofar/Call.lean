@@ -98,7 +98,7 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live) :
     Sofar c σ' (nb ++ lv) tb m'.dmem := by
   subst hd
-  obtain ⟨hsv, hinv, hla, hso, -, hgot, -⟩ := hpost
+  obtain ⟨hsv, hinv, hla, hso, -, hgot, hthr⟩ := hpost
   have hk : Kept m.dmem m'.dmem := hsv.2
   -- a good byte off the callee's stack is unchanged and stays good
   have hagree : ∀ p, Good σ m.dmem p → ¬ Wable c lv p → m'.dmem.get? p = m.dmem.get? p :=
@@ -108,23 +108,16 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       · exact hw (.inl (hsc p hR))
       · exact hw (hG p hR)
       · exact isSome_isNone hg.2 hR
-  -- a byte unmapped at the call was unmapped at the entry
-  have unm0 : ∀ p, (m.dmem.get? p).isNone → (c.m0.dmem.get? p).isNone := fun p hp ↦ by
-    cases e : c.m0.dmem.get? p with
-    | none => rfl
-    | some v => exact absurd (h.kept p (by rw [e]; rfl)) fun hs ↦ isSome_isNone hs hp
   have hgood : ∀ p, Good σ m.dmem p → Good σ' m'.dmem p := fun p hg ↦
     ⟨fun ho ↦ (hgift p ho).elim hg.1 (isSome_isNone hg.2), hk p hg.2⟩
   -- the pool's reads: good, off the callee's stack, so unchanged
-  have hrg : ∀ q, c.E.reads (c.virt m.dmem) q → Good σ m.dmem q ∧ ¬ Wable c lv q :=
+  have hrg : ∀ q, c.E.reads σ (c.virt m.dmem) q → Good σ m.dmem q ∧ ¬ Wable c lv q :=
     fun q hq ↦ by
       obtain ⟨h1, -, h3⟩ := h.reads q hq
       exact ⟨⟨h1, h3⟩, fun hw ↦ (h.wOk q hw).2.2.1 hq⟩
-  have hrd : ∀ q, c.E.reads (c.virt m.dmem) q →
-      (c.virt m'.dmem).dmem.get? q = (c.virt m.dmem).dmem.get? q :=
+  have hrd : ∀ q, c.E.reads σ (c.virt m.dmem) q → m'.dmem.get? q = m.dmem.get? q :=
     fun q hq ↦ hagree q (hrg q hq).1 (hrg q hq).2
-  have hrf : ∀ q, c.E.reads (c.virt m'.dmem) q ↔ c.E.reads (c.virt m.dmem) q :=
-    c.E.reads_frame _ _ hrd
+  have hrf := h.reads_iff hthr hrd
   -- a new block: not empty, its bytes not good, now the call's
   have hpos : ∀ b ∈ nb, 0 < b.2 := fun b hb ↦ (hla.2.2 b ((hlive b).2 (.inl hb))).2.2.2.2.1
   have hbad : ∀ b ∈ nb, ∀ p, InRange b.1 b.2 p →
@@ -149,41 +142,46 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       c.σ0.own p ∨ scratch c.m0 (c.S + segRunFrame) p ∨ c.W p ∨ TableMem tb p ∨
         (c.m0.dmem.get? p).isNone := fun p hp ↦ by
     rcases hp with hp | hp | hp | hp
-    · rcases h.own p hp with h1 | h1 | ⟨r, hr, hin⟩
-      · exact .inl h1
-      · exact .inr (.inr (.inr (.inr h1)))
-      · exact .inr (.inr (.inl (.inl ⟨r, List.mem_append_right _ hr, hin⟩)))
+    · exact src_same (h.own p hp)
     · exact .inr (.inl (hsc p hp))
     · exact h.wable_same (hG p hp)
-    · exact .inr (.inr (.inr (.inr (unm0 p hp))))
-  refine ⟨hinv, hla, fun p hp ↦ ?_, fun p hp ↦ hk p (h.kept p hp), fun p hp ↦ ?_, hgot, fun x ↦ ?_,
-    fun b hb ↦ ?_, fun t ht ↦ ?_, h.hole.trans fun p hp hn ↦ hhole p hp hn, ?_, fun x hx ↦ ?_,
+    · exact .inr (.inr (.inr (.inr (h.unm0 hp))))
+  refine ⟨hinv, hla, fun p hp ↦ ?_, fun p hp ↦ hk p (h.kept p hp), hgot, ?_,
+    fun b hb ↦ ?_, fun t ht ↦ ?_, h.tabStep, h.hole.trans fun p hp hn ↦ hhole p hp hn, fun x hx ↦ ?_,
     ⟨StackOk.of_same h.rtPre.1 rfl hk, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
     fun b hb ↦ ?_, h.objsOff, fun r hr x hx ↦ ?_, fun q hq ↦ ?_, fun p hp ↦ ?_,
-    fun q hq ↦ h.tabReads q ((hrf q).mp hq), h.tabSrc,
+    fun q hq ↦ h.tabReads q ((hrf q).mp hq),
+    fun b hb ↦ h.tabLine b ((h.line_iff hthr hrd b).mp hb), h.tabSrc,
     h.image_agree fun q hq ↦ hagree q ⟨(h.ro_quiet hq).1, (h.ro_quiet hq).2.1⟩ (h.ro_quiet hq).2.2.2,
-    h.dispOff.agree hrd⟩
+    h.roReads⟩
   · -- same
     by_cases hp' : σ.own p ∨ scratch m S' p ∨ G p ∨ (m.dmem.get? p).isNone
     · exact absurd (hR p hp') hp
     · rw [hso p hp']
       exact h.same p hp
-  · -- own
-    rcases hgift p hp with h1 | h1
-    · exact h.own p h1
-    · exact .inr (.inl (unm0 p h1))
-  · -- swap
-    rw [hlive, h.swap]
-    simp only [List.mem_append]
-    tauto
+  · -- next
+    refine h.next_keep hthr hla hrd (fun q hq ↦ (hgift q hq).imp_right .inl) (fun x ↦ ?_)
+      fun b hb ↦ ?_
+    · rw [hlive, List.append_assoc]
+      by_cases hx : x ∈ lv ++ tableNew c.tb0 tb
+      · exact ⟨fun _ ↦ .inr (List.mem_append_right _ hx), fun _ ↦ .inr (h.live_of_new hx)⟩
+      · refine ⟨fun hl ↦ hl.elim (fun hl ↦ .inr (List.mem_append_left _ hl)) fun hl ↦ .inl ⟨hl, hx⟩,
+          fun hl ↦ hl.elim (fun hl ↦ .inr hl.1) fun hl ↦ ?_⟩
+        exact .inl ((List.mem_append.mp hl).resolve_right hx)
+    · rw [List.append_assoc] at hb
+      rcases List.mem_append.mp hb with hb | hb
+      · exact .inr ⟨fun hl ↦ (hbad b hb _ (inRange_add (hpos b hb))).1
+          (live_good h.apart hl (inRange_add (hpos b hb))),
+          fun q hq hin ↦ (hbad b hb q hin).1 (hrg q hq).1⟩
+      · exact .inl hb
   · -- handed
     rcases List.mem_append.mp hb with hb | hb
     · refine .inr ⟨(hnb b hb).1, (hnb b hb).2.1, fun i hi ↦ ⟨?_, (hbad b hb _ (inRange_add hi)).2.1,
         fun hs ↦ (hbad b hb _ (inRange_add hi)).1 (h.stack_good hs)⟩⟩
       rcases hbadb b hb i hi with h1 | h1
-      · exact (h.own _ h1).elim .inl fun h2 ↦ h2.elim (fun h3 ↦ .inr (.inl h3)) (.inr ∘ .inr)
-      · exact .inr (.inl (unm0 _ h1))
+      · exact h.own _ h1
+      · exact .inr (.inl (h.unm0 h1))
     · rcases h.handed b hb with h1 | h1
       · exact .inl h1
       · refine .inr ⟨fun i hi ↦ hk _ (h1.1 i hi), h1.2.1, fun i hi ↦
@@ -204,34 +202,22 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     obtain ⟨-, -, -, -, hw⟩ := h1
     subst hg
     exact (hw.2.2.2.1 b hb).1
-  · -- pool
-    refine c.E.keep σ σ' (c.virt m.dmem) (c.virt m'.dmem) c.threads h.pool hk hrd
-      (fun b hb _ ↦ (hlive b).2 (.inr hb)) (fun b hb hn ↦ ?_) (fun q _ ho ↦ hgift q ho)
-      (fun p hp hn ↦ hhole p hp hn)
-    have hb : b ∈ nb := ((hlive b).1 hb).resolve_right hn
-    exact c.E.fresh_ok_of σ (c.virt m.dmem) c.threads b h.pool (hpos b hb) (hnb b hb).2.1
-      (hbadb b hb)
   · -- stackLive
     rcases (hlive x).1 hx with hx | hx
     · exact hap x hx _ _ (by omega) fun p hp ↦ h.stack_good hp
     · exact h.stackLive x hx
   · -- fresh
     rcases List.mem_append.mp hb with hb | hb
-    · refine ⟨fun hnot hin ↦ ?_, fun hn ↦ c.E.not_needs σ (c.virt m.dmem) c.threads b h.pool
-          h.apart (hpos b hb) (hbadb b hb) (c.E.needs_frame _ _ b hrd hn),
-        fun r hr ↦ ?_, fun q hq ↦ fun hin ↦ (hbad b hb q hin).1 (hrg q ((hrf q).mp hq)).1⟩
-      · have hl : b ∈ σ.live := (h.swap b).2 (.inl ⟨hin, hnot⟩)
-        exact (hbad b hb _ (inRange_add (hpos b hb))).1 (live_good h.apart hl (inRange_add (hpos b hb)))
-      · rw [List.mem_singleton] at hr
-        subst hr
-        refine ⟨hap r hb _ _ (by decide) fun p hp ↦ table_good htb h.apart (.inl hp),
-          fun g hg x hx ↦ ?_⟩
-        obtain ⟨-, -, -, -, hw⟩ := htb
-        subst hg
-        have hxl := (hw.2.2.2.1 x hx).1
-        exact hap r hb _ _ (h.apart.2.2 x hxl).2.2.2.2.1 fun p hp ↦ live_good h.apart hxl hp
-    · obtain ⟨h1, h2, h3, h4⟩ := h.fresh b hb
-      exact ⟨h1, fun hn ↦ h2 (c.E.needs_frame _ _ b hrd hn), h3, fun q hq ↦ h4 q ((hrf q).mp hq)⟩
+    · intro r hr
+      rw [List.mem_singleton] at hr
+      subst hr
+      refine ⟨hap r hb _ _ (by decide) fun p hp ↦ table_good htb h.apart (.inl hp),
+        fun g hg x hx ↦ ?_⟩
+      obtain ⟨-, -, -, -, hw⟩ := htb
+      subst hg
+      have hxl := (hw.2.2.2.1 x hx).1
+      exact hap r hb _ _ (h.apart.2.2 x hxl).2.2.2.2.1 fun p hp ↦ live_good h.apart hxl hp
+    · exact h.fresh b hb
   · -- objsLive
     rcases (hlive x).1 hx with hx | hx
     · have hpos' : 0 < r.2 := by
@@ -246,7 +232,7 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     exact ⟨(hgood q ⟨h1, h3⟩).1, h2, hk _ h3⟩
   · -- wOk
     have hold : Wable c lv p → ¬ σ'.own p ∧ ¬ TableMem tb p ∧
-        ¬ c.E.reads (c.virt m'.dmem) p ∧ OffGot p ∧ (m'.dmem.get? p).isSome := fun hw ↦ by
+        ¬ c.E.reads σ' (c.virt m'.dmem) p ∧ OffGot p ∧ (m'.dmem.get? p).isSome := fun hw ↦ by
       obtain ⟨h1, h2, h3, h4, h5⟩ := h.wOk p hw
       exact ⟨(hgood p ⟨h1, h5⟩).1, h2, fun hq ↦ h3 ((hrf p).mp hq), h4, hk _ h5⟩
     rcases hp with hs | ⟨r, hr, hin⟩

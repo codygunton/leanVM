@@ -37,7 +37,6 @@ structure Walked [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Mode
   back : Back c σ σ' bl own nb tb tb' m.dmem m'.dmem
   df : m'.df = false
   rt : RtPost c.rt (c.S + walkFrame) σ σ' (fun p ↦ WalkMem.WalkW m bl p ∨ TableMem tb' p) m m'
-  poolTable : ∀ q, c.E.reads (c.virt m'.dmem) q → ¬ TableMem tb' q
   res : match (ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1) with
     | .ok (b, y) =>
         WordAt m'.dmem (Ctx.R c + 1024#64) 8 (2 ^ 64 - 1) ∧
@@ -62,7 +61,6 @@ variable [Host] {c : Ctx} {σ : RtState} {bl own : List Region} {tb : Option GPo
 theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt m.dmem))
     (hso : Sofar c σ (bl ++ own) tb m.dmem) (hown : ∀ b ∈ own, b ∉ bl)
-    (hE : ∀ q, c.E.reads (c.virt m.dmem) q → ¬ TableMem tb q)
     (hpost : WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m m') :
     ∃ σ' nb tb', Walked c x es stop σ σ' bl own nb tb tb' m m' := by
   obtain ⟨⟨σ', bl', eb, tn, tb', hrt, hdf, hgift, hswap, hdisj, hsrc, htab, hres⟩, hhole⟩ := hpost
@@ -101,11 +99,12 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
       obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
       exact (hh.2.2 i hi).1
   have hso' : Sofar c σ' (own ++ (bl' ++ eb)) tb' m'.dmem :=
-    hso.swapT hL rfl hscR hsc hG htb0 hown hstep ht' hE hrt hgift hhole hdisj hsrc hswap
+    hso.swapT hL rfl hsc hG htb0 hown hstep ht' hrt hgift hhole hdisj hsrc hswap
   have hB : Back c σ σ' bl own (bl' ++ eb) tb tb' m.dmem m'.dmem :=
     { before := hso
       after := hso'
       kept := hrt.1.2
+      thr := hrt.2.2.2.2.2.2
       same := fun p hg hs hw ht ↦ hrt.2.2.2.1 p fun hR ↦ by
         rcases hR with hR | hR | (hR | hR) | hR
         · exact hg.1 hR
@@ -121,8 +120,7 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
       src := hsrc'
       swap := hswap
       disj := hdisj }
-  have hE' := hB.poolTable h hE
-  refine ⟨σ', bl' ++ eb, tb', hB, hdf, hrt, hE', ?_⟩
+  refine ⟨σ', bl' ++ eb, tb', hB, hdf, hrt, ?_⟩
   rw [hc.rdi, hc.rdx, hc.rcx, hc.r8] at hres
   cases hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
   | error e =>
@@ -133,7 +131,7 @@ theorem walk_back (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.
     obtain ⟨b, y1, y2, y3⟩ := y
     rw [hw] at hres
     obtain ⟨rfl, hO, h1, h2, h3, h4, h5, h6, h7⟩ := hres
-    refine ⟨h1, h2, h.back hL hB hE ?_ h6 h7 h3 h4 h5
+    refine ⟨h1, h2, h.back hL hB ?_ h6 h7 h3 h4 h5
       (ProverAsm.Model.Segments.walk_entries c.plan stop x.2.2 x.1 x.2.1 hw)
       (ProverAsm.Model.Execute.walk_fp c.plan stop x.2.2 x.1 x.2.1 h.fpLt hw)⟩
     rw [List.append_nil]

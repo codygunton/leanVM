@@ -27,15 +27,6 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 public section
 
-/-- A new table's block is one of the table's. -/
-theorem mem_blocks_of_new {tb tb' : Option GPowHdr} {b : Region} (h : b ∈ tableNew tb tb') :
-    ∃ g, tb' = some g ∧ b ∈ g.blocks ProverAsm.Model.Hints.babyTable := by
-  rcases tb with _ | x <;> rcases tb' with _ | y
-  · exact absurd h List.not_mem_nil
-  · exact ⟨y, rfl, h⟩
-  · exact absurd h List.not_mem_nil
-  · exact absurd h List.not_mem_nil
-
 variable [Host] {c : Ctx} {σ : RtState} {bl eb : List Region} {tb : Option GPowHdr}
   {st : MachineState}
 
@@ -51,7 +42,7 @@ theorem Ret.post (h : Ret c σ bl eb tb st)
   have hobj : ∀ p, InRegions c.bl0 p → c.W p := fun p ⟨b, hb, hp⟩ ↦
     .inl ⟨b, List.mem_append_right _ hb, hp⟩
   obtain ⟨r, hrun, hr⟩ := h.run
-  refine ⟨σ, bl, eb, tableNew c.tb0 tb, tb, ?_, hdf, ?_, ?_, ?_, hso.swap, h.disjoint ht0, ?_, ?_,
+  refine ⟨σ, bl, eb, tableNew c.tb0 tb, tb, ?_, hdf, ?_, hso.next_at hd, h.disjoint ht0, ?_, ?_,
     r, hrun, ?_⟩
   · refine ⟨⟨hsv, ?_⟩, ?_, ?_, ?_, fun p hp ↦ ?_, ?_⟩
     · rw [hd]; exact hso.kept
@@ -65,27 +56,22 @@ theorem Ret.post (h : Ret c σ bl eb tb st)
       · exact .inr (.inr (.inl (h'.elim .inl fun h ↦ .inr (.inr h))))
       · exact .inr (.inr (.inl (.inr (.inl h'))))
       · exact .inr (.inr (.inr h'))
-    · rcases hso.own p hp with h' | h' | h'
+    · rcases hso.own p hp with h' | h' | h' | ⟨b, hb, hin⟩
       · exact .inl h'
       · exact .inr (.inl h')
       · exact .inr (.inr ((hobj p h').elim .inl fun h ↦ .inr (.inr h)))
+      · exact .inr (.inr (.inr (.inr (c.E.line_writes _ _ _ _ hb hin))))
     · rw [hd]; exact hso.got
   · intro p hp hn
     rw [hd]
     exact hso.hole p hp hn
-  · refine c.E.keep σ σ (c.virt st.data.dmem) m c.threads hso.pool ?_ (fun q _ ↦ ?_)
-      (fun b hb _ ↦ hb) (fun b hb hn ↦ absurd hb hn) (fun q _ hq ↦ .inl hq) fun p hp hn ↦ ?_
-    · rw [hd]; exact fun _ hp ↦ hp
-    · rw [hd]; rfl
-    · rw [hd]; exact hn
-  · exact hso.own
   · intro b hb
     rcases List.mem_append.mp hb with hb | hb
     · refine (hso.handed b hb).imp_right fun h' ↦ ?_
       unfold Handed at h' ⊢
       rw [hd]
       exact h'
-    · obtain ⟨g, hg, hbg⟩ := mem_blocks_of_new hb
+    · obtain ⟨g, hg, hbg⟩ := mem_tableNew hb
       obtain ⟨ht, -, -⟩ := hso.table _ ht0
       rw [hg] at ht
       have hl := (tableBlocks_live ht b hbg).1

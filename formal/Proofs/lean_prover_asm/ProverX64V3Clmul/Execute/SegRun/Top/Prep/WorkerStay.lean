@@ -62,7 +62,7 @@ theorem LIn.placed (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st) {rs : 
     (htm : ∀ q, InRegions rs q → ¬ TableMem tb q) (hq : InRegions rs q) :
     Safe c σ st.data.dmem q ∧ ¬ InRegions σ.live q ∧ st.data.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨k1, k2, k3, k4, -, k6, -, k8⟩ := h.byte hq
-  obtain ⟨e, ho, hl⟩ := SegRun.Launch.ro_of_sofar L.pre0 L.launch.base.sofar
+  obtain ⟨e, ho, hl⟩ := SegRun.Launch.ro_of_sofar L.launch.base.sofar
     ⟨k1, k2, k3, k4, k6, k8⟩ (htm q hq)
   refine ⟨⟨⟨ho, ?_⟩, k2⟩, hl, e⟩
   rw [e]
@@ -131,7 +131,7 @@ theorem LIn.lread_off (L : LIn c s t yp p n es' bl0 bl own σ tb ob pg r st)
   · exact (hso.live_safe hlv hin).2 (fr_stack hso hi)
   · exact not_inRange_of_apart' (hso.objsLive _ (ra_obj c) b hlv) (L.layout.objs_noWrap _ (ra_obj c))
       (hso.apart.2.2 b hlv).2.1 h hin
-  · exact hso.lv_not_constRead L.pre0 hb h hin
+  · exact hso.lv_not_constRead hb h hin
   · exact (L.segRo ⟨_, low_mem, h⟩).2.1 ⟨b, hlv, hin⟩
   · refine live_not_both hso.apart (hso.live_of_lv hb0) hlv (fun e ↦ ?_) h hin
     subst e

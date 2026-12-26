@@ -122,7 +122,7 @@ abbrev Run' : WalkState GPow → Except ExecError (Option (WalkState GPow)) → 
   Loops (execDriver c.plan) (segMachine c.plan) c.threads
 
 /-- What the postcondition lets the call write, `TABLE`'s memory aside. -/
-def W (p : BitVec 64) : Prop := WalkMem.WalkW c.m0 c.bl0 p ∨ c.E.writes c.m0 p
+def W (p : BitVec 64) : Prop := WalkMem.WalkW c.m0 c.bl0 p ∨ c.E.writes c.σ0 c.m0 p
 
 end Ctx
 
@@ -161,24 +161,24 @@ def RoByte [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
   InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q
 
 /-- **Static at the entry**: data memory, none of the runtime's, off the call's stack, none of what the call
-writes. -/
+or a dispatch writes. -/
 def Static0 [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
   ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
-    ¬ WalkMem.WalkW c.m0 c.bl0 q
+    ¬ WalkMem.WalkW c.m0 c.bl0 q ∧ ¬ c.E.writes c.σ0 c.m0 q
 
-/-- **A dispatch and the read-only regions**, memory `d`: it writes none of `statRegions`, and the pool's
+/-- **A dispatch and the read-only regions**, the runtime at `σ`, memory `d`: it writes none of `statRegions`, and the pool's
 environment reads none of them but the constant pools. -/
-def DispOff [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
-  (∀ q, InRegions statRegions q → ¬ c.E.writes (c.virt d) q) ∧
-    ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads (c.virt d) q
+def DispOff [Kraken.Labels] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
+  (∀ q, InRegions statRegions q → ¬ c.E.writes σ (c.virt d) q) ∧
+    ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads σ (c.virt d) q
 
 /-- **So far as the postcondition allows**: from `m0` and `σ0` to memory `d` and the runtime at `σ`,
 memory changed only in the runtime's memory, the scratch stack (the frame among it), the writes
 `W`, `TABLE`'s memory and unmapped bytes, and stays mapped; the runtime's invariant, its live
-blocks apart, its GOT slots; it owns only what it owned, what was unmapped or the objects' old
-blocks; the caller's live blocks `bl0` swapped for `lv` (the objects' blocks and the function's
-own, each handed out); `TABLE` gone from its state to `tb`; the hole left alone; the pool's
-environment kept. -/
+blocks apart, its GOT slots; the pool, the runtime's memory and the live blocks as a run leaves them
+(`DispatchEnv.Next`), the caller's blocks `bl0` replaced by `lv` (the objects' blocks and the
+function's own, each handed out) and the blocks of the `TABLE` built since the entry; `TABLE` gone
+from its state to `tb`; the hole left alone. -/
 structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb : Option GPowHdr)
     (d : DataMem) : Prop where
   inv : c.rt.Inv σ d
@@ -186,28 +186,28 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   same : SameOutside c.m0.dmem d (fun p ↦ c.σ0.own p ∨ scratch c.m0 (c.S + segRunFrame) p ∨
     c.W p ∨ TableMem tb p ∨ (c.m0.dmem.get? p).isNone)
   kept : Kept c.m0.dmem d
-  own : ∀ p, σ.own p → c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p
   got : GotSlots σ d
-  /-- The caller's live blocks `bl0` swapped for the call's `lv` and the blocks of the `TABLE` built
-  since the entry (`tableNew c.tb0 tb`), as `SegRunPost`'s swap; `handed` and `fresh` are about
-  `lv` only. -/
-  swap : LiveSwap c.σ0 σ c.bl0 (lv ++ tableNew c.tb0 tb)
+  /-- The pool's environment, the runtime's memory and the live blocks since the entry, the caller's
+  blocks `bl0` replaced by the call's `lv` and those of the `TABLE` built since (`tableNew c.tb0 tb`).
+  A setup of the pool in between has its new blocks here (`DispatchEnv.Next.live`), in no list of the
+  call's. -/
+  next : c.E.Next c.threads c.σ0 σ c.m0 (c.virt d) c.bl0 (lv ++ tableNew c.tb0 tb)
   handed : ∀ b ∈ lv, b ∈ c.bl0 ∨
-    Handed (c.S + segRunFrame) c.σ0 σ (InRegions c.bl0) c.m0 (c.virt d) b.1 b.2
+    Handed (c.S + segRunFrame) c.σ0 σ (c.E.Old c.σ0 c.m0 c.bl0) c.m0 (c.virt d) b.1 b.2
   table : ∀ t, DlogTableAt c.σ0 c.m0.dmem t → DlogTableAt σ d tb ∧ TableStep t tb ∧
     ∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2
+  /-- `TABLE` stays once built. -/
+  tabStep : TableStep c.tb0 tb
   hole : HoleKept c.m0 (c.virt d)
-  pool : c.E.Ok σ (c.virt d) c.threads
   /-- No live block on the call's stack (`SegRunPre.stackLive`): a block handed out since is off
   it (`Handed`). -/
   stackLive : StackOffLive σ (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8)
   /-- The runtime's precondition for the call's stack (`SegRunPre.rt`, kept): what a callee's
   `RtPre` at `R - 8` is built from. -/
   rtPre : RtPre c.rt (c.S + segRunFrame) σ (c.virt d)
-  /-- A live block that is not the caller's is the call's own: not live at the entry, not one the
-  pool needs, apart from `TABLE` and from what the pool reads; so the call may free it. -/
-  fresh : ∀ b ∈ lv, (b ∉ c.bl0 → b ∉ c.σ0.live) ∧ ¬ c.E.needs (c.virt d) b ∧ OffTable tb [b] ∧
-    ∀ q, c.E.reads (c.virt d) q → ¬ InRange b.1 b.2 q
+  /-- The call's own blocks are apart from `TABLE` (`Sofar.not_needs` and `Sofar.not_reads`: they are none
+  of the pool's, so the call may free them). -/
+  fresh : ∀ b ∈ lv, OffTable tb [b]
   /-- The objects are off the call's stack (an entry fact). -/
   objsOff : ∀ r ∈ objRegions c, Apart r.1 r.2 (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame))
     (c.S + segRunFrame + 8)
@@ -215,27 +215,27 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   objsLive : ∀ r ∈ objRegions c, ∀ x ∈ σ.live, Apart r.1 r.2 x.1 x.2
   /-- What the pool reads is data memory, neither the runtime's nor on the call's stack: a callee
   keeps it. -/
-  reads : ∀ q, c.E.reads (c.virt d) q → ¬ σ.own q ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
+  reads : ∀ q, c.E.reads σ (c.virt d) q → ¬ σ.own q ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
     (d.get? q).isSome
   /-- What the call writes itself (`Wable`) is data memory, not the runtime's, not `TABLE`'s, none
   of the GOT slots, none the pool reads. -/
-  wOk : ∀ p, Wable c lv p → ¬ σ.own p ∧ ¬ TableMem tb p ∧ ¬ c.E.reads (c.virt d) p ∧ OffGot p ∧
+  wOk : ∀ p, Wable c lv p → ¬ σ.own p ∧ ¬ TableMem tb p ∧ ¬ c.E.reads σ (c.virt d) p ∧ OffGot p ∧
     (d.get? p).isSome
   /-- What the pool reads is not `TABLE`'s: a `TABLE` built since the entry is in blocks handed out,
   which hold none of it. -/
-  tabReads : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q
-  /-- The blocks of the `TABLE` built since the entry were free then: each byte the runtime's,
-  unmapped or one of the objects' old blocks' (`handed` says it for `lv`). -/
-  tabSrc : ∀ b ∈ tableNew c.tb0 tb, ∀ i < b.2, c.σ0.own (b.1 + BitVec.ofNat 64 i) ∨
-    (c.m0.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions c.bl0 (b.1 + BitVec.ofNat 64 i)
+  tabReads : ∀ q, c.E.reads σ (c.virt d) q → ¬ TableMem tb q
+  /-- A scratch line that a dispatch may free is apart from `TABLE`. Producer: at the entry
+  `SegRunPre.poolOff`. -/
+  tabLine : ∀ b, c.E.line σ (c.virt d) b → OffTable tb [b]
+  /-- The blocks of the `TABLE` built since the entry come from where new memory comes from
+  (`handed` says it for `lv`). -/
+  tabSrc : ∀ b ∈ tableNew c.tb0 tb, ∀ i < b.2, c.E.Src c.σ0 c.m0 c.bl0 (b.1 + BitVec.ofNat 64 i)
   /-- The read-only bytes: static at the entry, not `TABLE`'s, with the value they had at the entry.
-  Producers: at the entry `SegRunPre`; across a dispatch the pool's memory off them
-  (`Sofar.callE`'s `hWpR`). -/
+  Producer: at the entry `SegRunPre` (`writesOff`). -/
   image : ∀ q, RoByte c q → Static0 c q ∧ ¬ TableMem tb q ∧ d.get? q = c.m0.dmem.get? q
-  /-- What the next dispatch writes and what the pool's environment reads, off the read-only regions.
-  Producers: at the entry `SegRunPre`; across a dispatch the pool's environment
-  (`Sofar.callE`'s `hdo'`). -/
-  dispOff : DispOff c d
+  /-- The pool's environment read none of the workers' and `segments::run`'s own read-only regions at the
+  entry (an entry fact, `SegRunPre.segRo`, `segPools`); `Sofar.dispOff` has it for every cut. -/
+  roReads : ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads c.σ0 c.m0 q
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
@@ -922,7 +922,7 @@ theorem Ret.disjoint [Host] {c : Ctx} {σ : RtState} {bl eb : List Region} {tb :
   refine ⟨fun r hr ↦ (List.mem_append.1 hr).elim (h.apart.1 r) (hnew.1 r),
     List.pairwise_append.2 ⟨h.apart.2, hnew.2, fun a ha b hb ↦ ?_⟩⟩
   obtain ⟨-, x, hx, hbx⟩ := ProverX64V3Clmul.Execute.SegWalk.mem_tableNew hb
-  exact ((hf a ha).2.2.1 a (List.mem_singleton_self _)).2 x hx b hbx
+  exact (hf a ha a (List.mem_singleton_self _)).2 x hx b hbx
 
 end
 

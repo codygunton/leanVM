@@ -281,7 +281,7 @@ end
 
 /-- **A `Vec`'s 24 bytes** in memory restricted to `R` are bytes of `R`. -/
 theorem vecAt_restrict {d : DataMem} {R : BitVec 64 → Prop} {a p : BitVec 64} {n : Nat}
-    (h : VecAt (restrictTo d R) a p n) {i : Nat} (hi : i < 24) : R (a + BitVec.ofNat 64 i) := by
+    (h : VecIn (restrictTo d R) a p n) {i : Nat} (hi : i < 24) : R (a + BitVec.ofNat 64 i) := by
   obtain ⟨cap, hc, hp, hl, -⟩ := h
   have hR : ∀ o, ∀ {v}, UsizeAt (restrictTo d R) (off a o) v → ∀ j < 8, R (a + BitVec.ofNat 64 (o + j)) :=
     fun o _ hu j hj => by

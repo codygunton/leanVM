@@ -201,7 +201,7 @@ def PubW (c : Call) (d : MachineData) (p : BitVec 64) : Prop :=
 /-- **The run after an inline dispatch**, from the head's `d` (the run there, `RunAt`) to `d'`:
 the publication `d → m` and the join `m' → d'` write only `PubW`; the call `m → m'` steps the
 runtime (`RtStep`) and writes only its stack, `X` (dispatch bytes), `Bf` (the run's blocks) and the
-memory the runtime may change; after the join the pool is between two dispatches, `IN_TASK` as at
+memory the runtime may change; after the join the pool is between two dispatches, `entry` closed, `IN_TASK` as at
 the head, the workers' array kept. The new blocks `nb` as `RunAt.dispatch` takes them. -/
 theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : MachineData}
     {W1 W3 X Bf : BitVec 64 → Prop} {S : Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
@@ -214,7 +214,8 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q)
     (hk3 : Kept m'.dmem d'.dmem) (hs3 : SameOutside m'.dmem d'.dmem W3)
     (hW3 : ∀ p, W3 p → PubW c d p)
-    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d'.dmem)
+    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d'.dmem ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt d'.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v)
     (hit : d'.dmem.get? c.X.it = d.dmem.get? c.X.it)
     (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       d'.dmem.get? q = d.dmem.get? q)
@@ -226,7 +227,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     RunAt c lines' (nb ++ bl) sp' σ' d' := by
   have hdisp := h.disp
   have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
-  obtain ⟨hrt', htls', hnl, hkeep, hown', -⟩ := hst
+  obtain ⟨hrt', htls', hnl, hkeep, hown', -, hthr⟩ := hst
   -- A line's byte is shared; the fixed bytes are shared.
   have hlS : ∀ q, (∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →
       c.X.Shared lines d.dmem q := fun q hq ↦ .inl (.inr (.inr hq))
@@ -274,7 +275,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     Frame.of_same hrt hk1 hs1 (fun q hq ↦ pwOwn hfixOwnσ hstk q (hW1 q hq)) (pwGot' hW1)
   have f2 : Frame c.rt σc σ' (fun q ↦ scratch m S q ∨ X q ∨ Bf q)
       (fun q ↦ ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m m' := by
-    refine ⟨hk2, hrt'.1, hrt'.2.1, fun q hq ↦ hs2 q fun h' ↦ hq ?_, hown', hrt'.2.2⟩
+    refine ⟨hk2, hrt'.1, hrt'.2.1, fun q hq ↦ hs2 q fun h' ↦ hq ?_, hown', hrt'.2.2, hthr⟩
     rcases h' with h' | h' | h' | h' | h' | h'
     · exact .inr (.inl (.inl h'))
     · exact .inr (.inl (.inr (.inl h')))
@@ -336,8 +337,9 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     · exact .inr (.inl (KeccakGkr.isNone_of_kept hk1 h1))
     · exact .inr (.inr h1)
   have htls : TlsScratch σ' c.X.T c.X.tbs c.X.off lines' d'.dmem := fun i hi ↦ by
-    obtain ⟨h1, h2, h3, h4⟩ := htls' i hi
-    refine ⟨h1.of_sameOutside hk3 hs3 fun j hj _ hw ↦ ?_, h2, h3, h4⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := htls' i hi
+    refine ⟨h1.of_sameOutside hk3 hs3 fun j hj _ hw ↦ ?_, h2, h3, h4, h5,
+      fun p hp ↦ ⟨hk3 p (h6 p hp).1, (h6 p hp).2⟩, h7⟩
     have hc : c.X.Fixed d.dmem (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) :=
       .inr (.inr (.inr (.inr (.inl ⟨i, hi, ProverX64V3Clmul.Runtime.inRange_add (by decide) hj⟩))))
     rcases hW3 _ hw with hq | hq | hq
@@ -345,7 +347,8 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     · exact (hdisp.apart _ (.inl hq)).2.2.2.1 i hi (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj)
     · exact (hdisp.apart _ (.inr (.inl hq))).2.2.2.1 i hi (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj)
   have hdisp' : DispAt c.X σ' lines' d'.dmem :=
-    hdisp.of_step_pool hkd hag harr hpool hown'F htls hnl' (ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt'.2.1 hk3)
+    hdisp.of_step_pool hthr (fun q hq ↦ hkd q (hdisp.mapped q (hfS q hq))) hag harr (fun h2 ↦ (hpool h2).1)
+      (fun h2 ↦ (hpool h2).2) hown'F htls hnl' (ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt'.2.1 hk3)
       (ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt'.2.2 hs3 (pwGot' hW3))
   refine RunAt.dispatchW he h hf (fun q hq ↦ ?_) (fun b hb hp hnl ↦ hkeep b hb hnl) hdisp'
     (fun i hi q hq ↦ ?_) harr hpos hnb

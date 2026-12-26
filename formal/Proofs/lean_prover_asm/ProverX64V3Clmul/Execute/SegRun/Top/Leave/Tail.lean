@@ -73,7 +73,7 @@ theorem tail_head (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     have h1 := (List.nodup_append.mp hnd).1
     simp only [tailDs, List.append_assoc] at h1
     exact (List.nodup_append.mp (List.nodup_append.mp h1).2.1).1
-  refine head_run S hpre hT.into.off hcpy hdrop hS1 rfl hT.base.at'.1 hT.base.at'.2 hT.base.df hA.cap.2
+  refine head_run S hpre hcpy hdrop hS1 rfl hT.base.at'.1 hT.base.at'.2 hT.base.df hA.cap.2
     hA.cap.1 hA.outs (gh := hm.gh) (t0 := GPow.new 0)
     (tl := [(h.bp, 8 * h.nb)] ++ h.hc.block 8 ++ h.hd.block 8 ++ h.ha.block 48 ++ buf)
     (by simp only [tailDs, List.append_assoc]) hA.table
@@ -230,7 +230,6 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     rw [hw, List.append_assoc] at o1
     have hgo := hdc.go hP hy hT.into.go hr hd hrw
     rw [List.append_assoc] at hgo
-    have hoff := hT.into.off.along hpre hL hso hsub D3.xw D3.frame
     have hdj3 : Disjoint ((hm.base w.1 ++ (h.hg.blocks yp.1.g ++ rest)) ++ buf) :=
       ⟨fun x hx ↦ (hs3.apart.2.2 x (hs3.live_of_lv hx)).2.1,
         pairwise_live hs3 (fun x hx ↦ hs3.live_of_lv hx) n2⟩
@@ -240,9 +239,8 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     exact
       { site := .inr rfl
         base := ⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso hsub D3 hT.base.saved, hs3⟩
-        pre := pre_of hpre hL hs3 hoff ⟨o1, hgo, o2, hra, dispatch_fp hP.prep hd, o3, o4⟩
+        pre := pre_of hpre hL hs3 ⟨o1, hgo, o2, hra, dispatch_fp hP.prep hd, o3, o4⟩
           (List.pairwise_append.mp hdj3.2).1
-        off := hoff
         slots := ⟨it, slots_along hL hso hsub D3 hsl⟩
         cont := fun r hr' ↦ hP.cont r (Loops.cont hP.walk (body_of_ready hP.prep (d := some w)
           (by rw [← hy]; exact hd)) hr')

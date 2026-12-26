@@ -58,8 +58,8 @@ lines `lines'`:
   `16` bytes, the callees' stack, the `Pool` (with two threads), the output's bytes `Bf` and the
   memory the runtime could change (`RtMem`);
 - the join `m' → d`: memory kept, changed only in `PubSet`, the frame off `DispW` kept;
-- at `d` the pool between two dispatches (with two threads), `IN_TASK` clear, the workers' array
-  the head's. -/
+- at `d` the pool between two dispatches (with two threads), `Pool::entry` closed, `IN_TASK` clear, the workers'
+  array the head's. -/
 structure DispEff [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (Bf : BitVec 64 → Prop) (d0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' d : MachineData) : Prop where
@@ -73,7 +73,7 @@ structure DispEff [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
   k3 : Kept m'.dmem d.dmem
   s3 : SameOutside m'.dmem d.dmem (PubSet K c d0)
   f3 : ∀ q, ¬ DispW K c d0 q → InRange c.base K.fsz q → d.dmem.get? q = m'.dmem.get? q
-  pool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d.dmem
+  pool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d.dmem ∧ ∃ v, entryClosed ≤ v ∧ WordAt d.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v
   it : d.dmem.get? c.X.it = some 0
   arr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → d.dmem.get? q = d0.dmem.get? q
 

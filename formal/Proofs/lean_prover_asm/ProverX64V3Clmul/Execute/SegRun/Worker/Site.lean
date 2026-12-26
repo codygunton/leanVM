@@ -208,7 +208,7 @@ variable [Host] {rt : Runtime} {S0 S : Nat} {tb cell : BitVec 64} {off : Nat}
 the runtime's contracts at `S0 ≤ S` (the contracts only grow with the budget). -/
 theorem alloc_fields (hc : Contracts rt S0 tb cell off) (hS : S0 ≤ S) :
     MallocSpec rt S ∧ CallocSpec rt S ∧ FreeSpec rt S ∧ MemcpySpec S := by
-  obtain ⟨hcpy, -, -, -, hmal, hcal, -, -, hfree, -⟩ := hc
+  obtain ⟨-, -, hcpy, -, -, -, hmal, hcal, -, -, hfree, -⟩ := hc
   exact ⟨hmal.up hS, hcal.up hS, hfree.up hS, hcpy.up hS⟩
 
 end Alloc

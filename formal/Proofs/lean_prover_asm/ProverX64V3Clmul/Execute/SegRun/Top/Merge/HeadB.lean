@@ -18,7 +18,7 @@ extra blocks (`end`'s `A`, then `start_of`'s `B`).
   `HeadA.of_step`): `__rust_alloc(8 len, 8)`'s `B`;
 - `HeadB.merge_none`: with the steps word past `MAX_STEPS`, the model's merge of `j` fails.
 
-`Sofar.congr` (the call's blocks up to order) and `AEnd.agree` are the pieces they share.
+`Sofar.of_mem` (the call's blocks up to order) and `AEnd.agree` are the pieces they share.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -39,17 +39,6 @@ open ProverX64V3Clmul.Execute.WalkMem (memBytes)
 public section
 
 variable [Host] {c : Ctx}
-
-/-- **`Sofar` with the call's blocks up to order** (`lv'` and `lv` with the same members). -/
-theorem Sofar.congr {σ : RtState} {lv lv' : List Region} {tb : Option GPowHdr} {d : DataMem}
-    (h : Sofar c σ lv tb d) (hlv : ∀ b, b ∈ lv' ↔ b ∈ lv) : Sofar c σ lv' tb d :=
-  { h with
-    swap := fun b ↦ (h.swap b).trans (by simp only [List.mem_append, hlv])
-    handed := fun b hb ↦ h.handed b ((hlv b).mp hb)
-    fresh := fun b hb ↦ h.fresh b ((hlv b).mp hb)
-    wOk := fun p hp ↦ h.wOk p (hp.imp_right fun ⟨r, hr, hin⟩ ↦ ⟨r,
-      (List.mem_append.mp hr).elim (List.mem_append_left _) fun h' ↦
-        List.mem_append_right _ ((hlv r).mp h'), hin⟩) }
 
 /-- **`end`'s block where memory agrees** on the frame's word `128` and on `ab`'s bytes. -/
 theorem AEnd.agree {p : Prediction Arg} {b : Nat} {ab : List Region} {d d' : DataMem}
@@ -386,7 +375,7 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)] ++ bl ++ own ++ xb := fun r hr ↦ by
     simp only [List.mem_append] at hr ⊢
     tauto
-  refine ⟨Sofar.congr hsoX fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE,
+  refine ⟨Sofar.of_mem hsoX fun b ↦ by simp only [List.mem_append]; tauto, ?_, hB.pass, hB.passE,
     ?_,
     ⟨hB.env.1.step hL hso hS, hB.env.2.step hS⟩, hB.fit, ?_, ?_, ?_, ?_, fun b hb ↦ ?_, ?_, ?_,
     ?_⟩

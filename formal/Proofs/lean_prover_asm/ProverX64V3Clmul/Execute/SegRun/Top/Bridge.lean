@@ -94,6 +94,11 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   (`Sofar.lv_not_entry`). -/
   entry0 : ∀ p, InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p →
     ¬ c.σ0.own p ∧ ¬ InRegions c.bl0 p ∧ (c.m0.dmem.get? p).isSome
+  /-- A dispatch writes none of the constant pools (`.LCPI485_*`) nor of the plan's header, so no scratch
+  line that it frees holds one. Producer: `SegRunPre.poolOff` (`K.shared_hdr` for the header past its first
+  word). -/
+  writes0 : ∀ p, (∃ q ∈ runRoData, InRange (addrOf q.1) 16 p) ∨ InRange c.pl 48 p →
+    ¬ c.E.writes c.σ0 c.m0 p
   /-- The plan's first word off the call's stack (`SegRunPre.planHead`); its other header bytes
   are shared reads (`K.shared_hdr`, `RunEnv.readsOk`). -/
   planHeadOff : ∀ i < 8, ¬ scratchRet c.m0 (c.S + segRunFrame) (c.pl + BitVec.ofNat 64 i)
@@ -291,23 +296,24 @@ theorem Layout.objs_noWrap (hL : Layout c) : ∀ r ∈ objRegions c, NoWrap r.1 
   · exact hL.noWrap (c.la, 24) (by simp [baseRegions])
 
 /-- **A live block of the call holds no byte that was data memory at the entry, neither the
-runtime's nor the caller's blocks'**: it is the caller's, or was the runtime's or unmapped at the
+runtime's nor the caller's blocks', which no dispatch writes**: it is the caller's, or was the runtime's or unmapped at the
 entry (`Sofar.handed`). -/
 theorem Sofar.lv_not_entry {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {p : BitVec 64}
-    (h1 : ¬ c.σ0.own p) (h2 : ¬ InRegions c.bl0 p) (h3 : (c.m0.dmem.get? p).isSome) :
-    ¬ InRange b.1 b.2 p := by
+    (h1 : ¬ c.σ0.own p) (h2 : ¬ InRegions c.bl0 p) (h3 : (c.m0.dmem.get? p).isSome)
+    (h4 : ¬ c.E.writes c.σ0 c.m0 p) : ¬ InRange b.1 b.2 p := by
   intro hin
   rcases h.handed b hb with hb0 | hh
   · exact h2 ⟨b, hb0, hin⟩
   · obtain ⟨hj, he⟩ := eq_add_of_inRange hin
     obtain ⟨hx, -, -⟩ := hh.2.2 _ hj
     rw [he] at hx
-    rcases hx with hx | hx | hx
+    rcases hx with hx | hx | hx | ⟨x, hx, hin'⟩
     · exact h1 hx
     · rw [Option.isNone_iff_eq_none.mp hx] at h3
       exact absurd h3 (by decide)
     · exact h2 hx
+    · exact h4 (c.E.line_writes _ _ _ _ hx hin')
 
 /-- **A live block of the call holds no constant pool's byte** (`.LCPI485_*`). -/
 theorem Sofar.lv_not_runRo (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
@@ -315,15 +321,20 @@ theorem Sofar.lv_not_runRo (hL : Layout c) {σ : RtState} {lv : List Region} {tb
     (hq : q ∈ runRoData) {i : Nat} (hi : i < 16) :
     ¬ InRange b.1 b.2 (addrOf q.1 + BitVec.ofNat 64 i) :=
   let ⟨h1, h2, h3⟩ := hL.runRo0 q hq i hi
-  h.lv_not_entry hb h1 h2 h3
+  h.lv_not_entry hb h1 h2 h3 (hL.writes0 _ (.inl ⟨q, hq, inRange_off0 hi⟩))
 
 /-- **A live block of the call holds no byte of the plan's header or of `TOPOLOGY`.** -/
 theorem Sofar.lv_not_entry0 (hL : Layout c) {σ : RtState} {lv : List Region}
     {tb : Option GPowHdr} {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv)
     {p : BitVec 64} (hp : InRegions [(c.pl, 48), (addrOf ProverAsm.Runtime.topologyLabel, 20)] p) :
-    ¬ InRange b.1 b.2 p :=
-  let ⟨h1, h2, h3⟩ := hL.entry0 p hp
-  h.lv_not_entry hb h1 h2 h3
+    ¬ InRange b.1 b.2 p := by
+  obtain ⟨r, hr, hin⟩ := id hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · obtain ⟨h1, h2, h3⟩ := hL.entry0 p hp
+    exact h.lv_not_entry hb h1 h2 h3 (hL.writes0 p (.inr hin))
+  · obtain ⟨i, hi, rfl⟩ := inRange_exists hin
+    exact h.not_reads hb _ (c.E.topoReads _ _ _ h.pool i hi)
 
 omit [Kraken.Labels] in
 /-- A byte of two apart ranges is in at most one. -/

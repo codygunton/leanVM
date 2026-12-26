@@ -502,7 +502,7 @@ theorem failBP_failB (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
       exact e
   obtain ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7, -⟩ := hB.pred
   refine ⟨σ, ab, bb, ⟨⟨base_of_at2 hA rfl hL hdf
-        (Sofar.congr hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
+        (Sofar.of_mem hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
       hB.pass, hB.slots, hB.env, hB.fit, ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7⟩, hB.setup,
       hB.bounds, hB.ownLive, hB.disj, hB.objs⟩, hB.passE,
     fun b hb q hq ↦ (hoff b hb q hq).2.2, hAE, s', gs, w, gj, gj, ob, obl,

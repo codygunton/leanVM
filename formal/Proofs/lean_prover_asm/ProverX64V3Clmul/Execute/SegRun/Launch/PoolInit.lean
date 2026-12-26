@@ -18,13 +18,10 @@ public meta import ProverX64V3Clmul.Runtime.DispKit.InitCall
   (`AtDoneK`), against the head's data after the setup (`SetupHead`).
 
 `Launch` to `Ran` with the pool the setup made is open. The blocks the setup leaves live (the `Pool`, the
-workers' array, the threads') belong to no list of `SegRunPost` (`LiveSwap σ σ' bl (bl' ++ eb ++ tn)`) or
-`Sofar.swap`, so both must gain one; and that these blocks come from the runtime's or unmapped memory, which
-`Handed` asks, is not stated by `PoolInitSpec` (`PoolSiteInv`'s `hnew`). `finish`'s two dispatches' setups
-(the fixups' and the count pass's) are open too.
+workers' array, the threads') are the pool's (`DispatchEnv.Next.live`), in no list of the call's.
 
 The hypotheses this file names, each open: `HeadInvU` at `Launch` (producer: `headInvU_launch`,
-`Launch/SetupLaunch`, from `setupEnv`, `DispatchEnv`'s instance with the pool not set up); `PoolInitSpecDf`
+`Launch/SetupLaunch`, from `runEnv` with the pool not set up); `PoolInitSpecDf`
 (`PoolInitSpecDf.of_dfKept`); `PoolSetupHead`, what the setup asks beyond `HeadInvU` (the loaded
 image); the drain set for the pool the setup made (`hdrain`, as `launch_pool`'s).
 -/

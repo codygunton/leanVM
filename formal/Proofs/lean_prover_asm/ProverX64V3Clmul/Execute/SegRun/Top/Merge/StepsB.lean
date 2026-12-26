@@ -573,7 +573,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
 /-- **At `cFailA` the merge of `j` failed** (`FailA`, `MergeFailed` at `4339`), from `HeadB` with
 `end`'s block (`AEnd`) and a check that fails in the model (`hno`, on the first `j` merges `w` and
 segment `j`, the objects holding the run with the summed steps): `HeadB` gives `MergeFailed`'s facts
-(`base_of_at2`, the blocks reordered: `Sofar.congr`); output `j` is the model's segment `j`
+(`base_of_at2`, the blocks reordered: `Sofar.of_mem`); output `j` is the model's segment `j`
 (`HeadB.model` at `i = j`); the merge memory at `j` the first `j` merges' (`mergeMems_getD`). -/
 theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -600,7 +600,7 @@ theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨⟨x, hO, hx1, hx2, hx3⟩, hHp, hF⟩ := ho
   obtain ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7, -⟩ := hB.pred
   exact ⟨⟨base_of_at2 hA rfl hL hdf
-        (Sofar.congr hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
+        (Sofar.of_mem hB.sofar fun b ↦ by simp only [List.mem_append]; tauto),
       hB.pass, hB.slots, hB.env, hB.fit, ⟨hc, hd, ha, p1, p2, p3, p4, p5, p6, p7⟩, hB.setup,
       hB.bounds, hB.ownLive, hB.disj, hB.objs⟩, hB.passE,
     fun b hb q hq ↦ (hoff b hb q hq).2.2, hAE, s', gs, w, gj, gj, ob, obl,

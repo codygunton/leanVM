@@ -61,7 +61,7 @@ structure SegCall [Host] (rt : Runtime) (Ss kseg T : Nat) (x : Input)
   fresh : Fresh c.plan x program c.x0
   pre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0
   counts : CountsBy c.x0
-  tableOff : SegRun.Top.Serial.TableOff c c.tb0 c.m0.dmem
+  planTable : ∀ q, InRange c.pl 8 q → ¬ ProverX64V3Clmul.Hints.TableMem c.tb0 q
   frame : Fr c
 
 /-- **A call of `walk::<Mem>`** by `execute_once`: what `WalkMemSpec` quantifies. -/
@@ -118,6 +118,22 @@ public section
 
 section
 variable {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {T : Nat}
+
+/-- A result mapped on its error only is the result. -/
+private theorem ok_of_mapError {ε ε' α : Type} {f : ε → ε'} {r : Except ε α} {a : α}
+    (h : r.mapError f = .ok a) : r = .ok a := by
+  cases r <;> simp_all [Except.mapError]
+
+/-- **A fresh memory has no written cell past `used`** (`SegRun.Top.segRun_of_parts`' premise). -/
+theorem Fresh.clean {plan : Plan} (h : Fresh plan x program y) : y.1.Clean := by
+  have hm := h.mem
+  unfold startMem ProverAsm.Model.Segments.initMem at hm
+  simp only [bind, Except.bind] at hm
+  split at hm
+  · cases hm
+  rename_i m1 e1
+  exact ((ProverAsm.Model.Execute.Mem.Clean.ensure (fun _ _ ↦ rfl) _).put (ok_of_mapError e1)).put
+    (ok_of_mapError hm)
 
 /-- **A run with segments from the fresh state** is `execute_once`'s. -/
 theorem Fresh.rel_loops (h : Fresh (planOf program) x program y)
@@ -183,7 +199,8 @@ theorem once_run {T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} 
     obtain ⟨hrt, hSs, hk⟩ := hC.site
     have hrun := segRun_of_parts (c := c) (by rw [hk]; exact hp) (hP.segRun c st hC) hpd hps hpr hpo hpa hpg
       hdk (by rw [hrt]; exact hc) (by rw [hSs]; exact hS) (by rw [hrt, hSs]; exact hN) hC.pre hC.counts
-      hC.tableOff
+      hC.fresh.clean
+      hC.planTable
     have hst : (⟨c.m0, Host.addrOf c.k⟩ : MachineState) = st := by
       have hl : Kraken.label! segRunLabel = Host.addrOf kseg := hp.label (j := 0) rfl
       rw [hC.data, hk, ← hl, ← hC.pc]

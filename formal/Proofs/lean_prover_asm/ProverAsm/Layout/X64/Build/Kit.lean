@@ -60,15 +60,18 @@ private theorem mapped_append {d : DataMem} {a : BitVec 64} {n n' : Nat} (h : Ma
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show n + (i - n) = i by omega] at this
 
 /-- A `Vec`'s 24 bytes are data memory. -/
-theorem vecAt_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a p n) : Mapped d a 24 := by
+theorem vecIn_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecIn d a p n) : Mapped d a 24 := by
   obtain ⟨_, h0, h8, h16, -⟩ := h
   exact mapped_append (n := 16) (mapped_append (n := 8) (usize_mapped h0) (usize_mapped h8)) (usize_mapped h16)
+
+theorem vecAt_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a p n) : Mapped d a 24 :=
+  vecIn_mapped (.of_vecAt h)
 
 /-- A `Rows<T>`'s 32 bytes are data memory. -/
 theorem rowsAt_mapped {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 → α → Prop} {d : DataMem}
     {a : BitVec 64} {rows : Array α} (h : RowsAt size rowAt d a rows) : Mapped d a 32 := by
   obtain ⟨-, h24, _, _, hv, -⟩ := h
-  exact mapped_append (n := 24) (vecAt_mapped hv) (usize_mapped h24)
+  exact mapped_append (n := 24) (vecIn_mapped hv) (usize_mapped h24)
 
 /-- A `Trace`'s 224 bytes are data memory. -/
 theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace}
@@ -77,13 +80,13 @@ theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witne
   exact mapped_append (n := 216) (mapped_append (n := 192) (mapped_append (n := 160)
     (mapped_append (n := 128) (mapped_append (n := 96) (mapped_append (n := 64) (mapped_append (n := 32)
       (rowsAt_mapped h0) (rowsAt_mapped h1)) (rowsAt_mapped h2)) (rowsAt_mapped h3)) (rowsAt_mapped h4))
-    (rowsAt_mapped h5)) (vecAt_mapped hv)) (usize_mapped h216)
+    (rowsAt_mapped h5)) (vecIn_mapped hv)) (usize_mapped h216)
 
 /-- **The execution's 296 bytes are data memory**: its 37 words. -/
 theorem execAt_mapped {d : DataMem} {e : BitVec 64} {a : BuildArgs} (h : ExecAt d e a) : Mapped d e 296 := by
   obtain ⟨⟨-, h24, hv, -⟩, -, h32, h40, h48, htr, h280, h288⟩ := h
   exact mapped_append (n := 288) (mapped_append (n := 280) (mapped_append (n := 56) (mapped_append (n := 48)
-    (mapped_append (n := 40) (mapped_append (n := 32) (mapped_append (n := 24) (vecAt_mapped hv)
+    (mapped_append (n := 40) (mapped_append (n := 32) (mapped_append (n := 24) (vecIn_mapped hv)
       (usize_mapped h24)) (usize_mapped h32)) (usize_mapped h40)) (usize_mapped h48)) (traceAt_mapped htr))
     (usize_mapped h280)) (usize_mapped h288)
 

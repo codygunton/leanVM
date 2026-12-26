@@ -106,17 +106,18 @@ theorem MleEvalPre.task {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool 
   obtain ⟨hdf, hal, hrt, -, htab, hdx, hpt, hpl, hle, hmo, htabs, -, -, hrg, -⟩ := h
   obtain ⟨⟨hoff, hpw⟩, hts, hap⟩ := hrg
   have hpw3 : (mleRegions m table.length point.length).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
-    (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hpw).1).1).1
+    (List.pairwise_append.mp hpw).1
   have hrd := (List.pairwise_cons.mp hpw3).1
   have hin : ∀ r ∈ mleRegions m table.length point.length,
-      r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) :=
-    fun r hr ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
+      r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] :=
+    fun r hr ↦ List.mem_append_left _ hr
   have hdi : (reg m .rdi, 24) ∈ mleRegions m table.length point.length := by simp [mleRegions]
   have hsi : (reg m .rsi, 8 * table.length) ∈ mleRegions m table.length point.length := by simp [mleRegions]
   have hcx : (reg m .rcx, 24 * point.length) ∈ mleRegions m table.length point.length := by simp [mleRegions]
-  have hsub : ∀ r ∈ tableRegions mleEvalTables, r ∈ tableRegions oodTables := fun r hr ↦ by
+  have hsub : ∀ r ∈ tableRegions mleEvalTables, r ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] := fun r hr ↦ by
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    refine List.mem_append_left _ (List.mem_append_left _ ?_)
     exact List.mem_map.mpr ⟨t, mleEvalTables_sub ht, rfl⟩
   refine ⟨hdf, hal, hrt, htab, hdx, hlen, hpt, hpl, hle, hmo, fun t ht ↦ htabs t (mleEvalTables_sub ht),
     ⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun t ht ↦ ?_, fun t ht r hr ↦ ?_⟩

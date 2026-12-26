@@ -259,10 +259,11 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sm : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart and mapped, its GOT slots, its
-memory what it owned at the entry or what was not data memory then. -/
+memory what it owned at the entry or what was not data memory then, the threads the entry's. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ (∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) ∧
+    SameThreads σ0 σ1
 
 /-- After the call of `malloc`: RAX (ghost 20) `0` and the live blocks as they were, or a block of
 48 bytes handed out, aligned as `malloc` aligns it, live. -/
@@ -340,7 +341,7 @@ theorem rtpre_callee (hpre : RtPre rt S σ0 m0) (hS : Sm + 80 ≤ S) {d : Machin
     unfold scratchRet at hs
     rw [inRange_iff (by omega), hlo] at hs
     obtain ⟨hm, hno⟩ := stack_ok hpre (a := a) (by omega) (by omega)
-    rcases h1.2.2.2 a ho with h | h
+    rcases h1.2.2.2.1 a ho with h | h
     · exact hno h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
@@ -406,7 +407,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
       obtain ⟨j, hj, he⟩ := hW _ h
       exact hoff l hl i hi (he ▸ (frame_byte hrt hS80 (by omega)).2)
   have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
-    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla0 hk1, hgs, fun _ h ↦ .inl h⟩
+    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla0 hk1, hgs, fun _ h ↦ .inl h, rfl, rfl⟩
   have hPc := rtpre_callee hrt hS hrsp hk1 hrt1
   have hrdi : (reg st1.data .rdi).toNat = 48 := by
     show (st1.data.regs.get64 .rdi).toNat = _
@@ -441,7 +442,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
     subst hq
     exact align_ok hpre hS80 (n := 88)
       (by show some (gC [] [(.rax, 20)] [] (entry.envAt k (g0 m0) m0) st2.data 17, 88) = _; rw [h17])
-  · refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_⟩, ?_⟩
+  · refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha ↦ ?_, hpost.threads⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
@@ -556,7 +557,7 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
   have hb1 : (got.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 32) := by rw [hgot]; rfl
   have hb2 : (got.envAt k g st.data).regions[2]? = some (reg m0 .rsi, 48) := by rw [hgot]; rfl
   have hb4 : (got.envAt k g st.data).regions[4]? = some (g 20, 48) := by rw [hgot]; rfl
-  obtain ⟨hdf, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, h20, hH, hal, hlv⟩ := hA.p
+  obtain ⟨hdf, σ1, ⟨hinv1, hla1, hgs1, hown1, hth1⟩, h20, hH, hal, hlv⟩ := hA.p
   obtain ⟨hrt, -, -, hobj, -, hgd, -⟩ := id hpre
   obtain ⟨⟨hS0, hS1, -⟩, -, -, -, -, hgoff⟩ := id hrt
   obtain ⟨hmd, hnwd, hod⟩ := hobj _ (List.mem_cons_self ..)
@@ -624,7 +625,7 @@ theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 �
       (hnot _ (hcases _ (hlimw _ h))).2 l hl i hi rfl
   have hpost : RtPost rt S σ0 σ1 (InRange (reg m0 .rdi) 32) m0 st'.data := by
     refine ⟨h3, hrt', ProverX64V3Clmul.Runtime.LiveApart.of_kept hla1 hk,
-      h4.mono fun a h ↦ ?_, fun a ha ↦ ?_, hgs'⟩
+      h4.mono fun a h ↦ ?_, fun a ha ↦ ?_, hgs', hth1⟩
     · rcases h with h | h | h | h
       · rcases hcases a h with ⟨i, hi, rfl⟩ | h | ⟨i, hi, rfl⟩
         · exact .inr (.inl (frame_scratch hrt hS hi))

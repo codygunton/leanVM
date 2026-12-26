@@ -53,8 +53,7 @@ variable [Host] {c : Ctx} {σ : RtState} {bl : List Region} {tb : Option GPowHdr
 
 /-- **From the loop's head to the first walk's return** (`w1`), or the run stops. -/
 theorem head_next (hp : Placed code c.k) (hL : Layout c) (hwalk : WalkMemSpec c.K c.rt c.S)
-    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st)
-    (hT : TableOff c tb st.data.dmem) :
+    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ it g, At2 c.k c.m0 frameSize (Out c) NoH w1
         (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb limHead st.data.dmem) g st') st := by
@@ -86,7 +85,7 @@ theorem head_next (hp : Placed code c.k) (hL : Layout c) (hwalk : WalkMemSpec c.
       256 ^ 4 = 1 from rfl] at hx
   refine (walk_call hL hwalk htb0 (own := []) (i' := 56) (ret' := 98) (B := w1) rfl hg hA
     (fun r _ ↦ by rw [hR]) hH.pre (by rw [List.append_nil]; exact hH.base.sofar)
-    (fun _ h ↦ absurd h List.not_mem_nil) hT hH.base.df hm hregs hw limHead_fr hpc hstop
+    (fun _ h ↦ absurd h List.not_mem_nil) hH.base.df hm hregs hw limHead_fr hpc hstop
     (fun r b n hr h ↦ by
       rw [hR, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)

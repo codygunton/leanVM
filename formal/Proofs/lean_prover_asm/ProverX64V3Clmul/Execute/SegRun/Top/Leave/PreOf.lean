@@ -5,11 +5,11 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Entry
 /-!
 # `segments::run` (x86-64): its precondition at `continue`, from the entry's
 
-`pre_of`: at a cut with `Sofar`, the objects at `w` in the blocks `bl` (`Going`) and the call's facts
-off `TABLE` (`StatOff`), `segments::run`'s precondition for the next pass. As `Serial.SegRunPre.back`,
+`pre_of`: at a cut with `Sofar` and the objects at `w` in the blocks `bl` (`Going`), `segments::run`'s
+precondition for the next pass. As `Serial.SegRunPre.back`,
 but from the entry rather than from the cut before a call: between the two a dispatch ran, whose
 writes are the pool's too, so what is read-only is what still has the entry's value
-(`StatOff.image`).
+(`Sofar.image`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Leave
@@ -50,31 +50,31 @@ variable [Host] {c : Ctx} {σ : RtState} {bl ex lv : List Region} {tb : Option G
 
 /-- **A byte of a live block is none the entry kept static**, unless the block was live then and none
 of the objects'. -/
-theorem Sofar.static_live (h : Sofar c σ lv tb d) (hs : Static c p) (ht : ¬ TableMem tb p)
-    {b : Region} (hb : b ∈ σ.live) (hin : InRange b.1 b.2 p) : b ∈ c.σ0.live ∧ b ∉ c.bl0 := by
-  rcases (h.swap b).mp hb with h' | h'
-  · exact h'
+theorem Sofar.static_live (h : Sofar c σ lv tb d) (hs : Static c p) {b : Region} (hb : b ∈ σ.live)
+    (hin : InRange b.1 b.2 p) : b ∈ c.σ0.live ∧ b ∉ c.bl0 := by
+  obtain ⟨_, _, -, hsw, -, hpn⟩ := h.next.live
+  rcases (hsw b).mp hb with ⟨h1, h2⟩ | h'
+  · exact ⟨h1, fun h' ↦ h2 (List.mem_append_left _ h')⟩
   · rcases List.mem_append.mp h' with h' | h'
-    · exact absurd ⟨b, List.mem_append_right _ h', hin⟩ (Sofar.static h hs).2.2
-    · obtain ⟨g, hg, hbg⟩ := mem_tableNew h'
-      exact absurd (.inr ⟨g, hg, b, hbg, hin⟩) ht
+    · exact absurd (h.blk_src h' hin) hs.not_src
+    · exact absurd ((hpn b h').2.2 p hin) hs.not_src
 
 /-- **`segments::run`'s precondition for the next pass.** -/
 theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb d)
-    (off : StatOff c tb d) (g : Going c w es bl σ tb d) (hdj : bl.Pairwise fun a b ↦
+    (g : Going c w es bl σ tb d) (hdj : bl.Pairwise fun a b ↦
       Apart a.1 a.2 b.1 b.2) :
     SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads w es bl tb (c.virt d) := by
   have hk := h.kept
   have ht := (h.table _ hpre.table.1).1
   have hlv : ∀ b ∈ bl, b ∈ σ.live := fun b hb ↦ h.live_of_lv (List.mem_append_left _ hb)
   have hI : SegRunImage d := (SegRunPre.image (d := c.m0.dmem) hpre.toSegRunPre).of_agree hk fun q hq ↦
-    (off.image q (.inl hq)).2
+    (h.image q (.inl hq)).2.2
   -- the image: static at the entry, so none of the runtime's now
   have img : ∀ {q}, InRegions segRunImageRegions q → Static c q := image_static0 hpre
   have iown : ∀ {q}, InRegions segRunImageRegions q → ¬ σ.own q := fun hq ↦
     (Sofar.static h (img hq)).1.1
   have itab : ∀ {q}, InRegions segRunImageRegions q → ¬ TableMem tb q := fun hq ↦
-    (off.image _ (.inl hq)).1
+    (h.image _ (.inl hq)).2.1
   have iRo : ∀ {r}, r ∈ roData → r ∈ segRunImageRegions := fun hr ↦
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ hr)))
@@ -112,12 +112,10 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
       have hi' : r ∈ segRunImageRegions := List.mem_append_right _ hs
       refine ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3, fun i hi ↦ ?_⟩
       have hq : InRegions segRunImageRegions (r.1 + BitVec.ofNat 64 i) := ⟨r, hi', inRange_off0 hi⟩
-      have hstat : InRegions statRegions (r.1 + BitVec.ofNat 64 i) :=
-        ⟨r, List.mem_append_right _ hs, inRange_off0 hi⟩
       obtain ⟨-, -, -, -, -, -, k7⟩ := h4 i hi
-      refine ⟨(img hq).2.1, iown hq, stW (img hq), itab hq, off.writes _ hstat,
-        off.noRead _ ⟨r, hs, inRange_off0 hi⟩, fun b hb hin ↦ ?_⟩
-      exact k7 b (Sofar.static_live h (img hq) (itab hq) hb hin).1 hin
+      refine ⟨(img hq).1.2.1, iown hq, stW (img hq), itab hq, h.ro_writes (.inl hq),
+        h.ro_reads (.inl hq) (hpre.poolOff.1 _ hq).2, fun b hb hin ↦ ?_⟩
+      exact k7 b (Sofar.static_live h (img hq) hb hin).1 hin
   have hobjs := hpre.disj
   exact {
     rt := h.rtPre
@@ -128,7 +126,7 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
     ins := hpre.ins
     readsOk := fun q hq ↦
       have ⟨h1, h2, _⟩ := Sofar.static h (reads_static0 hpre hq)
-      ⟨h1.2, h1.1, h2, (off.image q (.inr (.inl hq))).1⟩
+      ⟨h1.2, h1.1, h2, (h.image q (.inr (.inl hq))).2.1⟩
     readsGot := hpre.readsGot
     counts := g.go.counts
     cnts := g.go.cnts
@@ -209,22 +207,19 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
     marks := g.go.marks
     pool := h.pool
     poolReads := fun q hq ↦ ⟨fun hw ↦ (h.wOk q (.inr (hW hw))).2.2.1 hq, (h.reads q hq).2.1⟩
-    poolNeeds := fun b hb ↦ (h.fresh b (List.mem_append_left _ hb)).2.1
+    poolNeeds := fun b hb ↦ h.not_needs (List.mem_append_left _ hb)
+    poolOff := Sofar.poolOff hpre h ht
     stackLive := h.stackLive
-    planHead := fun q hq ↦ by
-      obtain ⟨h1, h2, h3, h4⟩ := hpre.planHead q hq
-      refine ⟨fun ho ↦ ?_, fun ⟨b, hb, hin⟩ ↦
-        h.lv_not_entry (List.mem_append_left _ hb) h1 h2 h3 hin, hk _ h3, h4⟩
-      rcases h.own q ho with h' | h' | h'
-      · exact h1 h'
-      · exact isSome_isNone h3 h'
-      · exact h2 h'
+    planHead := fun q hq ↦
+      have ⟨q1, q2, _, q4⟩ := h.ro_quiet (.inr (.inr hq))
+      ⟨q1, fun ⟨b, hb, hin⟩ ↦ q4 (.inr ⟨b, List.mem_append_right _ (List.mem_append_left _ hb), hin⟩),
+        q2, (hpre.planHead q hq).2.2.2⟩
     runRo := ⟨fun t ht ↦ ⟨hI.runRo t ht, fun i hi ↦ hk _ ((hpre.runRo.1 t ht).2.1 i hi),
         (hpre.runRo.1 t ht).2.2⟩,
       fun q ⟨r, hr, hin⟩ ↦ iown ⟨r, iRu hr, hin⟩, fun q hq ↦
         have ⟨r, hr, hin⟩ := hq
         ⟨stW (img ⟨r, iRu hr, hin⟩), itab ⟨r, iRu hr, hin⟩,
-          off.writes q ⟨r, List.mem_append_left _ hr, hin⟩⟩⟩
+          h.ro_writes (.inl ⟨r, iRu hr, hin⟩)⟩⟩
     segRo := ⟨hI.segRo, placed (fun _ hr ↦ List.mem_append_left _ hr) hpre.segRo.2.1, hI.groupPool⟩
     segPools := ⟨hI.segPools, placed (fun _ hr ↦ List.mem_append_right _ hr) hpre.segPools.2⟩ }
 

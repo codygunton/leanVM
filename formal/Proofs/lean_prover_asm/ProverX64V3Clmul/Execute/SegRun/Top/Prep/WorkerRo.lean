@@ -134,9 +134,9 @@ theorem AtWorker.hints (H : AtWorker c σ tb st.data.dmem Ch segs S σ1 m)
     (hC : ChOff c yp p n ob pg (bl ++ own) Ch lo hi) :
     HintsConsts σ1 m (S + workerFrame) ∧ VtableAt m.dmem ∧
       VtableOffStack σ1 m (S + workerFrame) := by
-  obtain ⟨⟨hl, hf, -⟩, hv, -, -⟩ := L.launch.env.1.consts
+  obtain ⟨⟨hl, ⟨hf, -, he⟩, -⟩, hv, -, -⟩ := L.launch.env.1.consts
   have ro := fun x (hx : x ∈ walkConsts) ↦ H.ro (L.roWalk hC x (List.mem_append_left _ hx))
-  refine ⟨⟨fun l hlm ↦ ?_, fun j hj ↦ ?_, (ro _ frob_mem).1⟩, ⟨?_, hv.2⟩, (ro _ vtable_mem).1⟩
+  refine ⟨⟨fun l hlm ↦ ?_, ⟨fun j hj ↦ ?_, H.errno, he⟩, (ro _ frob_mem).1⟩, ⟨?_, hv.2⟩, (ro _ vtable_mem).1⟩
   · refine ⟨ProverX64V3Clmul.Hints.BytesAt.of_agree (hl l hlm).1 fun i hi ↦
       (ro _ (lookup_mem hlm)).2.2 _ (inRange_off0 ?_), (hl l hlm).2.1, (ro _ (lookup_mem hlm)).1⟩
     simpa [Field.Inv.spillBytes] using hi
@@ -314,7 +314,7 @@ theorem AtWorker.sites (H : AtWorker c σ tb st.data.dmem Ch segs S σ1 m)
     have hlr : LRead c yp n ob pg (bl ++ own) q := L.lread_shared (.inl hr)
     have hat := L.lread_at hlr
     have hlv : ¬ InRegions (bl ++ own) q := fun ⟨b, hb, hin⟩ ↦
-      L.sofar.lv_not_constRead L.pre0 hb (.inl hr) hin
+      L.sofar.lv_not_constRead hb (.inl hr) hin
     refine ⟨(H.good q hat).2.1, fun h ↦ hlv (L.touch_lv hH hhi h), ?_,
       fun tb' ht ↦ H.notTable hat (L.lread_notTable hlr) ht, (H.good q hat).2.2⟩
     rw [H.gBlocks L hC]
