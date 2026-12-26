@@ -29,11 +29,12 @@ The hypotheses this file names, each open:
 - `EoPoolSite`: the kit's `HeadInv` at `tlsC` for some runtime state and scratches' lines. Producer:
   the caller's per-thread invariant (`ExecuteOncePre`'s `ProveState`/`EnvApart`, kept along P0 and P1),
   as `SegRun`'s dispatch's `PoolSite`; its vtable clause from `eoVt_at`.
-- The drain set (`eo_disp`'s `hdrain`, `hpreD`, `htr`, `hpreI`, `hempty`, `hBf`, `hwake`): `drain`'s
-  contract on `Plan::new`'s job in `DispPost`'s shape (from `DrainSpecRaceFree` and the job's
-  race-free obligations, as `SegRun.Launch.drain_in`; the `SegRun` launch's owner), the trampoline's
-  (`PlanClaimSpec`, lifted to `DispPost`'s shape; the `PlanJob` owner), the futex wake's
-  (`FutexWakeSpec`, the runtime), the output's bytes off the call's stack and the shared bytes.
+- The pool's part (`eo_disp`'s `hrun`), for two threads or more: `HeadThere`, the head's facts on the threads, from
+  `PoolReady` and `StartReady` (`ExecuteOncePre`'s `PoolEnv.State`), and `PoolRun`, from the opening store to the end
+  of the wait. Producer: `OpenCode.run_of_drain`, from `drain`'s contract, the job's claims (`JobSafe`; the `PlanJob`
+  owner) and the site's `Window` (`QuietOpen`, `QuietWait`: open, the counters' and the threads' owners).
+- The trampoline's contract (`htr`, `hpreI`, `hempty`: `PlanClaimSpec`, lifted to `DispPost`'s shape; the `PlanJob`
+  owner), and the output's bytes off the call's stack and the shared bytes (`hBf`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -205,23 +206,17 @@ theorem eo_headK (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (
   eo_headK_of he2 hit hA rfl rfl (fun _ _ => rfl) hI
 
 /-- **`Plan::new`'s dispatch from `tlsC`**: the kit's `disp_specK` at `Disp.eoD` and `Disp.eoI`,
-under the drain set, to a stop or the dispatch's end (`AtDoneK`, 381). -/
+under the pool's part and the trampoline's contract, to a stop or the dispatch's end (`AtDoneK`, 381). -/
 theorem eo_disp (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool}
-    (hit : TlsIt X tb) {Sd Si Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S)
-    (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {Bf : BitVec 64 → Prop}
+    (hit : TlsIt X tb) {Sd Si : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSi : Si + 8 ≤ c.S) {Bf : BitVec 64 → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     {σc : RtState} {lines : Nat → BitVec 64 × Nat} (hI : HeadInv eoK (eoCtx c X) σc lines st.data)
     (hBf : ∀ q, Bf q → ¬ eoK.Stk (eoCtx c X) q ∧ ¬ (eoCtx c X).X.Shared lines st.data.dmem q)
-    (hdrain : CallOrStop AtStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd X.T (eoK.job (eoCtx c X) ((hs.length + 1023) / 1024)) X.cell 0 X.w0 m ∧
-        PreD σc lines m)
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        Bf c.rt σc X.T X.tbs X.off lines Val m m'))
-    (hpreD : ∀ st', AtDrain eoK k (eoCtx c X) ((hs.length + 1023) / 1024) Sd st.data st' →
-      PreD σc lines st'.data)
+    (hrun : 2 ≤ X.T → HeadThere eoK (eoCtx c X) σc lines st.data ∧
+      PoolRun AtStop eoD.O k (eoCtx c X) ((hs.length + 1023) / 1024) Sd σc lines Bf Val st.data)
     (htr : CallOrStop AtStop (Kraken.label! eoK.tramp)
       (fun m ↦ reg m .rdi = eoK.e (eoCtx c X) ∧ reg m .rsi = 0#64 ∧
         reg m .rdx = BitVec.ofNat 64 ((hs.length + 1023) / 1024) ∧ 0 < (hs.length + 1023) / 1024 ∧
@@ -233,8 +228,10 @@ theorem eo_disp (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 
     (hempty : (hs.length + 1023) / 1024 = 0 → Val σc lines σc lines st.data st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ σ' lines', AtDoneK eoK k (eoCtx c X) σc lines Bf Val st.data σ' lines' st') st :=
-  disp_specK eoD eoI k (eoCtx c X) ((hs.length + 1023) / 1024) Sd Si Sw Bf Val PreD PreI hp hSd hSi
-    hSw hwake lines σc st hBf hdrain hpreD htr hpreI hempty (eo_headK he2 hit hA hI)
+  disp_specK eoD eoI k (eoCtx c X) ((hs.length + 1023) / 1024) Sd Si Bf Val PreI hp hSd hSi
+    lines σc st hBf hrun htr hpreI hempty (eo_headK he2 hit hA hI)
+
+#guard_axioms eo_disp
 
 end
 
