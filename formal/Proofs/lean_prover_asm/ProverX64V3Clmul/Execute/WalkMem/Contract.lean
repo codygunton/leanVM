@@ -450,8 +450,8 @@ asks); the returned blocks pairwise apart. On `Ok(b)` (`-1`, then
 `bl'`, the links' table empty only if it was, at the same group (`LinksKept`), the program pointer
 kept (`ProgKept`), the bytecode counts as many as the program's ops, the counts in range
 (`CountsOk`) and the steps'; on an error (`ErrAt`, owning `eb`; the
-model's, `ErrIs`) the walk has freed the run's taken parts (`RunTaken`),
-and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
+model's, `ErrIs`) the walk has freed the run's taken parts (`RunTaken`), the links' table is empty
+only if it was, at the same group (`LinksKept`), and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
 def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
@@ -474,7 +474,7 @@ def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : R
           m1.cnt = esCnt (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) ∧
           r1.bytecodeCount = esBc (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1)
       | .error e => ErrAt m'.dmem (reg m .rdi) eb ∧ ErrIs m'.dmem (reg m .rdi) e ∧
-          RunTaken m'.dmem (reg m .rcx) ∧
+          RunTaken m'.dmem (reg m .rcx) ∧ LinksKept (reg m .rdx) m.dmem m'.dmem ∧
           ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
             MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧
             bl' = hm.blocks y ++ hk.block lanesBytes)

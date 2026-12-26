@@ -610,15 +610,14 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
     simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
     congr 1
   · rw [hwe]
+    have hfull := D4.memFull hon hdA hnoErr
+    rw [← hd5] at hfull
     refine ⟨errAt_of_agree herr fun p hp ↦ hfx (r := (c.res, walkResBytes)) (by simp [Ctx.fixedRegs]) p hp,
       ErrIs.of_agree herrIs fun p hp ↦ hfx (r := (c.res, walkResBytes)) (by simp [Ctx.fixedRegs]) p hp,
       runTaken_of_agree hon.held.places fun p hp ↦ hfx (r := (c.ra, runBytes)) (by simp [Ctx.fixedRegs]) p hp,
-      s.hm, s.mem, s.hk, s.ks.size, ?_,
+      memFull_linksKept hfull acc.links, s.hm, s.mem, s.hk, s.ks.size, hfull,
       ProverX64V3Clmul.Hints.VecHdrAt.of_agree hon.held.lanes fun p hp ↦
         hfx (r := (c.la, 24)) (by simp [Ctx.fixedRegs]) p hp, rfl⟩
-    have := D4.memFull hon hdA hnoErr
-    rw [← hd5] at this
-    exact this
 
 end
 
