@@ -96,16 +96,19 @@ theorem pathB (hp : Placed code k)
     ⟨point.head (by intro h; rw [h] at hpl'; simp at hpl'; omega), point.tail, (List.cons_head_tail _).symm⟩
   have hrl : rest.length + 1 = (reg m0 .r8).toNat := by simpa using hpl'
   -- The regions: the result, the table, the point, off the stack and apart.
-  set rs := mleRegions m0 table.length (p0 :: rest).length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ vtableRegions (dispatchVtables fillEqVtables) with hrs
+  set rs := mleRegions m0 table.length (p0 :: rest).length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * (p0 :: rest).length) ∈ rs := by simp [hrs, mleRegions]
   -- The two constants are tables, one object in the linked prover.
-  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables :=
-    List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
-  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables :=
-    List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩
+  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
+  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
   have hRg : Regions σ m0 S rs := hrg.1
   have area : ∀ {r : BitVec 64 × Nat}, r ∈ rs → Mapped m0.dmem r.1 r.2 → FoldLadder.Area S σ m0 r.1 r.2 :=
     fun hr hm ↦ areaOf hRg hr hm

@@ -74,14 +74,14 @@ set_option maxRecDepth 100000
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
 other read-only tables from `0x80000`, the vtable of `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s
-`tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
-`-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
+`tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` there too (`workerTls_folded`),
+its `@DTPOFF` `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
 `SCRATCH`'s `tls_index` at `0x67000` too, `IN_TASK`'s (`tls_folded`; its `@DTPOFF` `0`, the scratches' `off`);
 every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
-    (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x67000),
+    (workerIdTlsIndexLabel, 0x67000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x67000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80070), (".LCPI638_2", 0x80078), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -1082,13 +1082,18 @@ theorem inTask_m : WordAt dm (scr.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := by
   rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x37100 : BitVec 64) by decide]
   exact ⟨mapped_of (hold 107 (by decide)) 1 (by decide), (word0 107 (by decide) 1 (by decide)).trans (by decide)⟩
 
-/-- `WORKER_ID`'s `tls_index` at `0x68000`: mapped, not wrapping around, its offset word `0`. -/
+/-- **`IN_TASK`'s and `WORKER_ID`'s `tls_index`es are one object here** too: two of `OodPre`'s read-only regions share
+all their bytes. -/
+theorem workerTls_folded : addrOf workerIdTlsIndexLabel = addrOf inTaskTlsIndexLabel := by decide
+
+/-- `WORKER_ID`'s `tls_index`, `IN_TASK`'s: mapped, not wrapping around, its offset word `0`. -/
 theorem workerTls_m :
     Mapped dm (addrOf workerIdTlsIndexLabel) 16 ∧ NoWrap (addrOf workerIdTlsIndexLabel) 16 ∧
       WordAt dm (addrOf workerIdTlsIndexLabel + 8#64) 8 0 := by
-  rw [show addrOf workerIdTlsIndexLabel = (0x68000 : BitVec 64) by decide]
-  exact ⟨mapped_of (hold 108 (by decide)) 16 (by decide), noWrap_of (by decide),
-    mapped_at (hold 108 (by decide)) 8 8 (by decide), (word 108 (by decide) 8 8 (by decide)).trans (by decide)⟩
+  rw [workerTls_folded]
+  refine ⟨tlsIndex_m.1, ?_, tlsIndex_m.2⟩
+  rw [show addrOf inTaskTlsIndexLabel = (0x67000 : BitVec 64) by decide]
+  exact noWrap_of (by decide)
 
 /-- `WORKER_ID`'s `tls_index` region is data memory. -/
 theorem mapped_tlsW : ∀ r ∈ tlsIndexRegions [addrOf workerIdTlsIndexLabel], Mapped dm r.1 r.2 := by
@@ -1632,6 +1637,17 @@ theorem ood_pre :
   · rw [hreg]; exact scratchPre _ (by decide)
   · rw [hreg]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+
+/-- **`OodPre` holds where two read-only regions share bytes**: `IN_TASK`'s and `WORKER_ID`'s `tls_index`es are one
+object; the clause before, these regions pairwise apart, fails. -/
+theorem ood_alias_pre : addrOf workerIdTlsIndexLabel = addrOf inTaskTlsIndexLabel ∧
+    OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [] 0x61000 8 (zs 1) sO ∧
+    ¬ Regions σ sO 0 (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) := by
+  refine ⟨workerTls_folded, ood_pre, fun h ↦ ?_⟩
+  have hap := (List.pairwise_cons.mp h.2).1 _ List.mem_cons_self
+  revert hap
+  unfold Apart
+  decide
 
 /-! ## `standard` -/
 

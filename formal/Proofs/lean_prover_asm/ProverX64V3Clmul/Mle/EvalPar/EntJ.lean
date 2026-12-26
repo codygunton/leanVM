@@ -7,12 +7,12 @@ public import ProverX64V3Clmul.Mle.PackedEq.Call
 # What the job reads of `mle_eval_par`'s entry (x86-64)
 
 `MleEvalParPre.entJ`: from the precondition, `EntJ`: the trampoline's constant `.LCPI756_0` (a table
-of `oodTables`, an `AreaRo`: the linker merges it with other tables), the job's vtable's `call` slot,
-`WORKER_ID`'s `tls_index` (a region of the precondition's), each an `Area`, all apart from the result; the
+of `oodTables`), the job's vtable's `call` slot and `WORKER_ID`'s `tls_index`, read-only regions of the
+precondition's, so each an `AreaRo` (the linker may merge it with another), all apart from the result; the
 dispatcher's `WORKER_ID` at its block
 plus `WORKER_ID`'s `@DTPOFF`, its word not wrapping around (`PoolReady`), off the runtime's state.
 
-`DispParts.area_at`: an `Area` of `n` bytes at offset `o` of a region of `rs`.
+`DispParts.areaRo_at`: an `AreaRo` of `n` bytes at offset `o` of a region of `ts`.
 -/
 
 namespace ProverX64V3Clmul.Mle.EvalPar
@@ -21,51 +21,33 @@ open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
 open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo mleDisp DispParts mleDisp_it)
-open ProverX64V3Clmul.Mle.PackedEq (ne_of_apart)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt AreaRo mleDisp DispParts)
 
 public section
 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {rs ts ro : List (BitVec 64 × Nat)} {m : MachineData}
 
-/-- **A region of `rs` other than the three shared ones is an `Area`** at any offset `o`, from its
-`n` mapped bytes there. -/
-theorem _root_.ProverX64V3Clmul.Mle.FillTab.DispParts.area_at
-    (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {r : BitVec 64 × Nat} (hr : r ∈ rs)
-    (hit : r ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) (htl : r ≠ (addrOf inTaskTlsIndexLabel, 16))
-    (hvt : r ≠ (addrOf FillTab.vtLabel, vtableCall + 8)) {o n : Nat}
-    (hpos : 0 < n) (hn : o + n ≤ r.2) (hm : Mapped m.dmem (r.1 + BitVec.ofNat 64 o) n) :
-    Area S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m (r.1 + BitVec.ofNat 64 o) n := by
-  have hX := mleDisp_it T pool wp cell sc σ.thr
-  obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := h.regions.1.1 r hr
+/-- **A region of `ts` is an `AreaRo`** at any offset `o`, from its `n` mapped bytes there. -/
+theorem _root_.ProverX64V3Clmul.Mle.FillTab.DispParts.areaRo_at
+    (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {t : BitVec 64 × Nat} (ht : t ∈ ts) {o n : Nat}
+    (hn : o + n ≤ t.2) (hm : Mapped m.dmem t.1 t.2) (hpos : 0 < n) :
+    AreaRo S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m (t.1 + BitVec.ofNat 64 o) n := by
+  obtain ⟨-, hnw, hst, hg, how⟩ := h.areaRo ht le_rfl hm
   have hnw' := hnw
   unfold NoWrap at hnw'
-  have hoN : (r.1 + BitVec.ofNat 64 o).toNat = r.1.toNat + o := EqTabSer.toNat_add (by omega)
-  have hin : ∀ i < n, InRange r.1 r.2 (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦ by
-    rw [FillDbl.addr_ofNat_add]; exact FillTab.inRange_add_of_lt (by omega)
-  refine ⟨hm, by unfold NoWrap; rw [hoN]; omega, fun i hi ↦
-    Fragment.not_scratchRet_of_offStack h.rt.1 ⟨hnw, hap⟩ (hin i hi), GotApart.mono hg fun p hp ↦ ?_,
-    fun i hi ↦ ⟨by rw [FillDbl.addr_ofNat_add]; exact ho (o + i) (by omega), fun hq ↦ ?_⟩⟩
+  have hoN : (t.1 + BitVec.ofNat 64 o).toNat = t.1.toNat + o := EqTabSer.toNat_add (by omega)
+  refine ⟨fun i hi ↦ ?_, by unfold NoWrap; rw [hoN]; omega, fun i hi ↦ ?_, GotApart.mono hg fun p hp ↦ ?_,
+    fun i hi ↦ ?_⟩
+  · rw [FillDbl.addr_ofNat_add]
+    exact hm (o + i) (by omega)
+  · rw [FillDbl.addr_ofNat_add]
+    exact hst (o + i) (by omega)
   · rw [Runtime.inRange_iff (by rw [hoN]; omega), hoN] at hp
     rw [Runtime.inRange_iff hnw]
     omega
-  · have hq' := hin i hi
-    set q := r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i
-    unfold Disp.Shared Disp.W PubBytes at hq
-    rw [hX] at hq
-    rcases hq with (⟨-, hpm⟩ | hq | ⟨j, hj, hl⟩) | (hs | hq | hcl) | hq | ⟨j, hj, hcl⟩ | hq | hq | hq
-    · exact h.reads_not_rs (.inl hpm) hr hq'
-    · exact h.region_apart hr h.itMem hit hq' hq
-    · exact h.sc_not_rs (FillTab.line_mem sc hj) hr hl hq'
-    · exact h.reads_not_rs (DispParts.statics_reads hs) hr hq'
-    · exact h.region_apart hr h.itMem hit hq' hq
-    · exact h.reads_not_rs (.inr (.inr (.inr (.inl hcl)))) hr hq'
-    · exact h.region_apart hr h.tlsMem.1 htl hq' hq
-    · exact h.sc_not_rs (FillTab.cell_mem sc hj) hr hcl hq'
-    · exact h.region_apart hr h.vtMem.1 hvt hq' (h.vtSlot_sub hq)
-    · exact h.region_table_apart hr h.constMem.1 hq' hq
-    · exact h.work_not hq (.inr (.inl hr)) hq'
+  · rw [FillDbl.addr_ofNat_add]
+    exact how (o + i) (by omega)
 
 end
 
@@ -80,28 +62,21 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
     (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) :
     EntJ S σ (mleDisp T pool wp cell sc σ.thr) sc.lines m := by
   have hp := hpre.parts
-  obtain ⟨-, -, -, hpr, -, -, -, -, -, -, htab, hvt, -, hrg, -, -, -, -, -, -, -, hwm, -, hwo⟩ := id hpre
-  set rsL := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) with hrsL
-  have hpw : rsL.Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := hrg.1.2
-  have hlen : rsL.length = 8 := by
-    simp [hrsL, mleRegions, tlsIndexRegions, vtableRegions, dispatchVtables, mleEvalVtables, fillEqVtables]
-  -- The regions' order: the result, the table, the point, `IN_TASK`, the two `tls_index`es, the two
-  -- vtables (`mle_eval_par`'s the 7th, `fill_eq_table`'s the 8th).
-  have hap : ∀ i j (hi : i < rsL.length) (hj : j < rsL.length), i < j →
-      Apart rsL[i].1 rsL[i].2 rsL[j].1 rsL[j].2 :=
-    fun i j hi hj hij ↦ List.pairwise_iff_getElem.mp hpw i j hi hj hij
-  have hmemR : ∀ {r : BitVec 64 × Nat}, r ∈ [(addrOf workerIdTlsIndexLabel, 16),
-      (addrOf mleEvalVtableLabel, vtableCall + 8)] →
-      r ∈ rsL := by
-    intro r hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl <;>
-      simp [hrsL, mleRegions, tlsIndexRegions, vtableRegions, dispatchVtables, mleEvalVtables, fillEqVtables]
-  have hcT : (addrOf mleConst, 16) ∈ tableRegions oodTables :=
-    List.mem_map.mpr ⟨(".LCPI756_0", reduceShuffleBytes), by simp [oodTables], by
-      simp [mleConst, reduceShuffleBytes, addrOf]⟩
+  obtain ⟨-, -, -, hpr, -, -, -, -, -, -, htab, hvt, hro, -, -, -, -, -, -, -, -, hwm, -, hwo⟩ := id hpre
+  -- The three read-only regions the job reads.
+  have hcT : (addrOf mleConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨(".LCPI756_0", reduceShuffleBytes),
+      by simp [oodTables], by simp [mleConst, reduceShuffleBytes, addrOf]⟩))
+  have hvT : (addrOf mleEvalVtableLabel, vtableCall + 8) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_right _ (by simp [vtableRegions, dispatchVtables, mleEvalVtables]))
+  have hwT : (addrOf workerIdTlsIndexLabel, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] :=
+    List.mem_append_right _ (by simp [tlsIndexRegions])
   have hout : ∀ {r : BitVec 64 × Nat}, r ∈ [(addrOf workerIdTlsIndexLabel, 16), (addrOf mleConst, 16),
       (addrOf mleEvalVtableLabel, vtableCall + 8)] → ∀ {i : Nat}, i < r.2 →
       ¬ InRange (reg m .rdi) 24 (r.1 + BitVec.ofNat 64 i) := fun {r} hr {i} hi ↦ by
@@ -130,21 +105,15 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
     cCell := fun j hj i hi hc ↦
       hp.sc_not_ts (FillTab.cell_mem sc hi) hcT hc (FillTab.inRange_add_of_lt hj)
     outC := fun i hi ↦ hout (r := (addrOf mleConst, 16)) (by simp) hi
-    vtA := hp.area_at (r := (addrOf mleEvalVtableLabel, vtableCall + 8)) (hmemR (by simp))
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ ne_of_apart (hap 6 7 (by rw [hlen]; decide) (by rw [hlen]; decide) (by decide)) (Nat.succ_pos _) e)
-      (o := vtableCall) (by decide) le_rfl
-      hvs.1.1
+    vtA := hp.areaRo_at hvT (o := vtableCall) le_rfl (hro _ (List.mem_append_left _ hvT)).1 (by decide)
     vt := hvs
     outVt := fun i hi ↦ by
       have := hout (r := (addrOf mleEvalVtableLabel, vtableCall + 8)) (by simp) (i := vtableCall + i)
         (by simp only; omega)
       rwa [← FillDbl.addr_ofNat_add] at this
-    wtA := hp.area (r := (addrOf workerIdTlsIndexLabel, 16)) (hmemR (by simp))
-      (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ ne_of_apart (hap 4 5 (by rw [hlen]; decide) (by rw [hlen]; decide) (by decide)) (Nat.succ_pos _) e.symm)
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this) le_rfl hwm
+    wtA := hp.areaRo hwT le_rfl hwm
+    wtCell := fun j hj i hi hc ↦
+      hp.sc_not_ts (FillTab.cell_mem sc hi) hwT hc (FillTab.inRange_add_of_lt hj)
     wtOff := hwo
     outWt := fun i hi ↦ hout (r := (addrOf workerIdTlsIndexLabel, 16)) (by simp) hi
     cellE := hwt

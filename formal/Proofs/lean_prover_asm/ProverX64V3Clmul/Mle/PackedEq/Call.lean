@@ -279,12 +279,12 @@ theorem one_bytes : ∀ i (h : i < 16),
       simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) = UInt8.ofNat (1 / 256 ^ i) := by
   decide
 
-/-- **`fill_eq_doubling`'s constants under `packed_eq`**, from the caller's tables `oodTables`, its `ts`: their
+/-- **`fill_eq_doubling`'s constants under `packed_eq`**, from the caller's tables `oodTables`, in its `ts`: their
 values, alignments and read-only areas. `.LCPI758_0` (`spill32`) is one object with `.LCPI759_0`, the
 trampoline's constant, in the linked prover, so the constants are only `AreaRo`. -/
 theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
-    {sc : Scratches} {A ro : List (BitVec 64 × Nat)} {m0 : MachineData}
-    (h : DispParts rt S0 σ T pool wp cell sc A (tableRegions oodTables) ro m0)
+    {sc : Scratches} {A ts ro : List (BitVec 64 × Nat)} {m0 : MachineData}
+    (h : DispParts rt S0 σ T pool wp cell sc A ts ro m0) (hts : ∀ t ∈ tableRegions oodTables, t ∈ ts)
     (ht : TablesAt m0 S0 oodTables) :
     WordAt m0.dmem (addrOf oneConst) 16 1 ∧
       AreaRo S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 (addrOf oneConst) 16 ∧
@@ -305,32 +305,24 @@ theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool
   rw [hl32] at hw32
   rw [hl16] at hw16
   refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_,
-    h.areaRo oneMem (by simp) fun i hi ↦ hT1.2.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega),
+    h.areaRo (hts _ oneMem) (by simp) fun i hi ↦ hT1.2.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega),
     hw32.1, by have := hw32.2.1; rwa [show tableAlign ".LCPI758_0" = 32 by decide] at this,
-    h.areaRo spill32Mem le_rfl fun i hi ↦ hT32.2.1 i (by rw [hl32]; exact hi),
+    h.areaRo (hts _ spill32Mem) le_rfl fun i hi ↦ hT32.2.1 i (by rw [hl32]; exact hi),
     hw16.1, by have := hw16.2.1; rwa [show tableAlign ".LCPI758_1" = 16 by decide] at this,
-    h.areaRo spill16Mem le_rfl fun i hi ↦ hT16.2.1 i (by rw [hl16]; exact hi)⟩
+    h.areaRo (hts _ spill16Mem) le_rfl fun i hi ↦ hT16.2.1 i (by rw [hl16]; exact hi)⟩
   rw [show addrOf oneConst = (Kraken.label! ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51").toBitVec from rfl,
     hT1.1.1 i (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega), one_bytes i hi]
 
-/-- **An argument's region is an area**: a region of the caller's `rs` before `IN_TASK`'s byte, the
-`tls_index` and the regions `R` that hold the vtable's slot, its first `n` bytes mapped. -/
+/-- **An argument's region is an area**: a region of the caller's `rs` before `IN_TASK`'s byte, its first `n` bytes
+mapped. -/
 theorem area_of_arg {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
-    {sc : Scratches} {A Tl R ts ro : List (BitVec 64 × Nat)} {m0 : MachineData}
-    (h : DispParts rt S0 σ T pool wp cell sc (A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Tl ++ R) ts ro m0)
-    (htl : (addrOf inTaskTlsIndexLabel, 16) ∈ Tl) (hvt : (addrOf vtLabel, vtableCall + 8) ∈ R)
+    {sc : Scratches} {A ts ro : List (BitVec 64 × Nat)} {m0 : MachineData}
+    (h : DispParts rt S0 σ T pool wp cell sc (A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) ts ro m0)
     {r : BitVec 64 × Nat} (hr : r ∈ A) (hpos : 0 < r.2) {n : Nat}
     (hn : n ≤ r.2) (hm : Mapped m0.dmem r.1 n) :
-    Area S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 r.1 n := by
-  have hp := List.pairwise_append.mp h.regions.1.2
-  have hp1 := List.pairwise_append.mp hp.1
-  have hp2 := List.pairwise_append.mp hp1.1
-  have hrA : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := List.mem_append_left _ hr
-  have hrB : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Tl := List.mem_append_left _ hrA
-  exact h.area (List.mem_append_left _ hrB)
-    (ne_of_apart (hp2.2.2 r hr _ (List.mem_singleton_self _)) hpos)
-    (ne_of_apart (hp1.2.2 r hrA _ htl) hpos)
-    (ne_of_apart (hp.2.2 r hrB _ hvt) hpos) hn hm
+    Area S0 σ (mleDisp T pool wp cell sc σ.thr) sc.lines m0 r.1 n :=
+  h.area (List.mem_append_left _ hr)
+    (ne_of_apart ((List.pairwise_append.mp h.regions.1.2).2.2 r hr _ (List.mem_singleton_self _)) hpos) hn hm
 
 end
 

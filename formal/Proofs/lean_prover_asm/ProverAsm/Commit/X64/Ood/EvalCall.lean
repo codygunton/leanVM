@@ -116,24 +116,18 @@ theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       (ProverAsm.Transcript.X64Tier.InRange.mono hb (by omega)) hoff.2,
     fun hp => (Fragment.poolReads_off hF hready hsp (.inl (.inl hp))).2.2 hrs, fun hs => hsp _ hs hrs⟩
 
-/-- **The arguments but `IN_TASK`'s byte and the `tls_index` are apart from `IN_TASK`'s byte.** -/
+/-- **The arguments and the read-only regions are apart from `IN_TASK`'s byte.** -/
 theorem it_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {r : BitVec 64 × Nat} (hr : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++
-      ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]) :
+      argRo (addrOf inTaskTlsIndexLabel)) :
     Apart r.1 r.2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 := by
-  -- `IN_TASK`'s byte is writable: apart from a table (`RegionsRo.cross`), and from the other writable regions
-  -- before it in `argW`
+  -- `IN_TASK`'s byte is writable: apart from a read-only region (`RegionsRo.cross`), and from the arguments, before
+  -- it in `argW`
   have hR := ood_ro h
-  have h1 := (List.pairwise_append.mp (List.pairwise_append.mp hR.pw).1).2.2
-  have hIT : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈
-      argW m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
-    List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
-  simp only [List.mem_append] at hr
-  rcases hr with ((hr | hr) | hr) | hr
-  · exact h1 r (List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_singleton_self _)
-  · exact hR.cross (r := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) hr hIT
-  · exact h1 r (List.mem_append_left _ (List.mem_append_right _ hr)) _ (List.mem_singleton_self _)
-  · exact h1 r (List.mem_append_right _ hr) _ (List.mem_singleton_self _)
+  rcases List.mem_append.mp hr with hr | hr
+  · exact (List.pairwise_append.mp hR.pw).2.2 r hr _ (List.mem_singleton_self _)
+  · exact hR.cross (r := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)) hr
+      (List.mem_append_right _ (List.mem_singleton_self _))
 
 end
 
@@ -419,23 +413,12 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     refine (hkeep2 q (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(1344, 24), by decide, rfl⟩, h'⟩ ⟨r, hrA, hq⟩) (fun h' => ?_)
       (hdm1 q hmq ho hb hp hs)).trans (hsame1 q hmq h1 h2 h3)
     -- `IN_TASK`'s byte is apart from the other regions the fragment keeps
-    have hpw := (ood_ro h).pw
-    have hpre' : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ ProverAsm.Statement.tableRegions oodTables ++
-        vtR ++ [rcR] ∨ r ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] := by
+    have hpre' : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ argRo (addrOf inTaskTlsIndexLabel) := by
       rcases List.mem_cons.mp hr with rfl | hr
-      · exact .inl (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
-      · simp only [restT, List.mem_append, List.mem_singleton] at hr
-        rcases hr with (((h1 | h1) | h1) | h1) | h1
-        · exact .inl (by simp only [List.mem_append]; exact .inl (.inl (.inr h1)))
-        · exact .inl (by simp only [List.mem_append]; exact .inl (.inr h1))
-        · exact .inl (by simp only [List.mem_append, List.mem_singleton]; exact .inr h1)
-        · exact absurd h1 hne
-        · exact .inr h1
-    rcases hpre' with hr' | hr'
-    · exact Fragment.not_apart (hreg r hrA).1.1 (hreg _ hitM).1.1 hq h' (it_apart h hr')
-    · exact Fragment.not_apart (hreg _ hitM).1.1 (hreg r hrA).1.1 h' hq
-        ((List.pairwise_append.mp hpw).2.2 _ (List.mem_append_right _ (List.mem_singleton_self _)) r hr')
+      · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      · exact (List.mem_append.mp (mem_rwRo (A := []) hr)).elim (fun h1 => absurd (List.mem_singleton.mp h1) hne)
+          (List.mem_append_right _)
+    exact Fragment.not_apart (hreg r hrA).1.1 (hreg _ hitM).1.1 hq h' (it_apart h hpre')
   have h1344F : (frameAt m0 1344, 24) ∈ proveOodLoc.frame m0 := List.mem_map.mpr ⟨(1344, 24), by decide, rfl⟩
   have hOR : ∀ a, InRegions (oodRegions m0) a → Fragment.InFrag m0 2888 a := by
     rintro a ⟨r, hr, hin⟩
@@ -465,7 +448,10 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     rcases hF2 with h1 | h1 | h1
     · exact hdm1 q hmq ho hb hp hs h1.1
     · exact hapF q ⟨_, h1344F, h1⟩ ⟨r, hrA, hq⟩
-    · exact Fragment.not_apart (hreg r hrA).1.1 (hreg _ hitM).1.1 hq h1 (it_apart h hr)
+    · refine Fragment.not_apart (hreg r hrA).1.1 (hreg _ hitM).1.1 hq h1 (it_apart h ?_)
+      rw [List.append_assoc, List.append_assoc, ← List.append_assoc (ProverAsm.Statement.tableRegions oodTables)] at hr
+      exact (List.mem_append.mp hr).elim (List.mem_append_left _) fun hr =>
+        List.mem_append_right _ (List.mem_append_left _ hr)
   -- the proof's block
   have hbl : ∀ b ∈ (heap0 buf cap0 p).blocks, b = (buf, cap0) ∧ 0 < cap0 := fun b hb => by
     refine ⟨mem_heap0_blocks buf hc63' p hb, Nat.pos_of_ne_zero fun hc0 => ?_⟩
