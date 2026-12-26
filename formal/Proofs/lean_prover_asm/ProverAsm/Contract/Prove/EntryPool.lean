@@ -150,9 +150,8 @@ theorem entry_state (h : StaticsOk σ tb cell off L M m.dmem) (hs : StaticsMemSa
       ⟨hr, hs.cellsGot (fun p hp ↦ hMp p (.inr hp)) (threadWord_mem hr.2.2.2.2.1 hM hX), hlate.1, fun h2 ↦
         ⟨hlate.2 h2, hmade, fun _ hq ↦ threadRo_off_writes hi hs hX hL.2 (fun p hp ↦ hMp p (.inl hp)) hq⟩⟩
     have hrd := fun q hq ↦ PoolReady.reads_mapped hrdy (q := q) hq
-    obtain ⟨-, -, ⟨w0, hw, hw0⟩, htl, -⟩ := id hr
-    have hun := fun q hq ↦ uninitReads_mapped (tb := tb) hi hl hnp hw.1 hin.1 (Nat.zero_lt_of_lt hw0) htl hg
-      (q := q) hq
+    obtain ⟨-, -, hw, htl, -⟩ := id hr
+    have hun := fun q hq ↦ uninitReads_mapped (tb := tb) hi hl hnp hw.1 hin.1 h0 htl hg (q := q) hq
     have hrds : ∀ r ∈ proveRo, Mapped m.dmem r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧
         ¬ PoolMem pool wp T m.dmem (r.1 + BitVec.ofNat 64 i) := fun r hr' ↦
       ⟨(hro1 r hr').1, fun i hlt ↦ ⟨(hro1 r hr').2 i hlt, ((hrs r (roHost_mem (proveRo_host r hr').2)).2 i hlt).2⟩⟩

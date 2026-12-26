@@ -42,7 +42,7 @@ theorem headMem_of {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     unfold scratch
     exact inRange_sub h h1 (by rw [rsp_sub h0]; rw [rsp_sub h0] at h1; omega)
   refine ⟨σ', hA.kept, fun p hs hf ho hm ↦ hA.frame p ?_,
-    hpost.rtAt, hlive, fun p hp ↦ ?_⟩
+    hpost.rtAt, hlive, fun p hp ↦ ?_, hpost.2.2.2.2.2.2⟩
   · rintro (h | h | h | h)
     · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
       rcases hsh.dirty q hq with rfl | rfl

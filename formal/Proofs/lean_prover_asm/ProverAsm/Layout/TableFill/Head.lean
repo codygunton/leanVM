@@ -45,12 +45,12 @@ def kctxT (O : Offs) (c : Call) (w0 T : Nat) : DispCtx :=
 
 /-- **Memory at the head**, the runtime at `σc`: data memory kept since the entry; the entry's data memory changed only
 on the `S` bytes of stack, in `filled` and in the runtime's memory; the runtime in memory (`RtAt`), with the entry's
-live blocks, owning only what it owned or was unmapped at the entry (`__tls_get_addr`'s call, `AfterTls`). -/
+live blocks and threads, owning only what it owned or was unmapped at the entry (`__tls_get_addr`'s call, `AfterTls`). -/
 def HeadMem (c : Call) (σc : RtState) (d : DataMem) : Prop :=
   Kept c.m0.dmem d ∧
     (∀ p, ¬ scratch c.m0 c.S p → ¬ InRange (off c.ctx 96) 8 p → ¬ c.σ.own p → (c.m0.dmem.get? p).isSome →
       d.get? p = c.m0.dmem.get? p) ∧
-    RtAt c.rt σc d ∧ σc.live = c.σ.live ∧ ∀ p, σc.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone
+    RtAt c.rt σc d ∧ σc.live = c.σ.live ∧ (∀ p, σc.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone) ∧ SameThreads c.σ σc
 
 /-- **`HeadInv` but the pool's state**, of a dispatch's head with the pool set up or not: the call's stack, the runtime,
 the scratches of the workers that exist and the shared bytes. What the calls' premises and the dispatch's end need. -/
@@ -165,7 +165,7 @@ the write regions'. -/
 theorem dr_off {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
       ¬ InRegions c.ws q := by
-  obtain ⟨h1, h2, h3, h4⟩ := he.shared.2.2.2 q h
+  obtain ⟨h1, h2, h3, h4⟩ := he.reads q h
   exact ⟨h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩,
     fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)), hin⟩⟩
 
@@ -230,7 +230,7 @@ theorem keep_cell {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {i : Nat}
     (h : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) : d.get? q = c.m0.dmem.get? q := by
   have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
   exact hd.2.1 q (fun hs ↦ (sc_off he hsc).1 (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)))
-    (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.tls i hi).2.2.2 q h).1
+    (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.tls i hi).2.2.2.1 q h).1
     (he.pool.reads_mapped (.inr ⟨i, hi, h⟩))
 
 /-- `IN_TASK`'s byte is kept at the head. -/
@@ -243,8 +243,8 @@ theorem keep_it {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec
 /-- The pool ready at the head. -/
 theorem ready_head (hr : c.Th = c.T) {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
     PoolReady σc c.T c.pool c.wp c.cell c.sc d := by
-  refine PoolReady.of_agree (he.ready hr) hd.1 (fun q hq _ ↦ ?_) (fun b h ↦ hd.2.2.2.1 ▸ h)
-    (fun b h ↦ hd.2.2.2.1 ▸ h) hd.2.2.2.2
+  refine PoolReady.of_agree (he.ready hr) hd.2.2.2.2.2 hd.2.2.1.2.1 (fun q _ hq ↦ hd.1 q hq)
+    (fun q hq _ ↦ ?_) (fun b h ↦ hd.2.2.2.1 ▸ h) (fun b h ↦ hd.2.2.2.1 ▸ h) hd.2.2.2.2.1
   rcases hq with h | ⟨i, hi, h⟩
   · exact keep_dr he hd h
   · exact keep_cell he hd hi h
@@ -274,11 +274,14 @@ theorem line_facts {i : Nat} (hi : i < c.T) {q : BitVec 64}
 /-- **The workers' scratches at the head**, those of the workers that exist. -/
 theorem tls_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
     TlsScratch σc c.T c.sc.tbs c.sc.off c.sc.lines d := fun i hi ↦ by
-  obtain ⟨h1, h2, h3, h4⟩ := he.tls i hi
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := he.tls i hi
   refine ⟨h1.of_sameOutside (R := fun q ↦ d.get? q ≠ c.m0.dmem.get? q) hd.1 (fun q hq ↦ by_contra hq)
     (fun j hj _ hne ↦ hne (keep_cell he hd hi (inRange_add _ hj))), fun h ↦ hd.2.2.2.1 ▸ h2 h, h3,
-    fun q hq ↦ ⟨fun ho ↦ ?_, (h4 q hq).2⟩⟩
-  exact (hd.2.2.2.2 q ho).elim (h4 q hq).1 (not_isNone_of_isSome (he.pool.reads_mapped (.inr ⟨i, hi, hq⟩)))
+    fun q hq ↦ ⟨fun ho ↦ ?_, (h4 q hq).2⟩, (congrFun hd.2.2.2.2.2.1 i).trans h5,
+    fun q hq ↦ ⟨hd.1 q (h6 q hq).1, fun ho ↦ ?_, (h6 q hq).2.2⟩,
+    fun q hq b hb ↦ h7 q hq b (hd.2.2.2.1 ▸ hb)⟩
+  · exact (hd.2.2.2.2.1 q ho).elim (h4 q hq).1 (not_isNone_of_isSome (he.pool.reads_mapped (.inr ⟨i, hi, hq⟩)))
+  · exact (hd.2.2.2.2.1 q ho).elim (h6 q hq).2.1 (not_isNone_of_isSome (h6 q hq).1)
 
 /-- **A shared byte at the head**, the pool set up or not: one the dispatch reads, `IN_TASK`'s or a scratch line's. -/
 theorem shared_head {O : Offs} {w0 : Nat} {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) (q : BitVec 64)
@@ -309,7 +312,7 @@ theorem headOff_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
   have itStk : ∀ {q}, InRange c.it 1 q → ¬ scratchRet c.m0 c.S q := fun h ↦
     not_inRange_of_apart' (he.reg it_mem Nat.one_pos).1.2 (he.reg it_mem Nat.one_pos).1.1 (stack_nw he) h
   have ownc : ∀ q, ¬ c.σ.own q → (c.m0.dmem.get? q).isSome → ¬ σc.own q := fun q h1 h2 ho ↦
-    (hd.2.2.2.2 q ho).elim h1 (not_isNone_of_isSome h2)
+    (hd.2.2.2.2.1 q ho).elim h1 (not_isNone_of_isSome h2)
   have stkm : ∀ q, scratchRet c.m0 c.S q → (c.m0.dmem.get? q).isSome := fun q hq ↦ by
     obtain ⟨j, hj, rfl⟩ := InRange.exists hq
     exact he.rtPre.1.2.2 j hj
@@ -370,7 +373,7 @@ theorem pub_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {T : Nat} 
       · exact .inr (.inr (.inr (.inr h)))
     exact (hdr hd').2.2.2.2 itw
   · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 itw
-  · refine (hd.2.2.2.2 _ ho).elim (ws_own he itw).1 (not_isNone_of_isSome ?_)
+  · refine (hd.2.2.2.2.1 _ ho).elim (ws_own he itw).1 (not_isNone_of_isSome ?_)
     have := he.wsMapped _ it_ws_mem 0 Nat.one_pos
     rwa [show (c.it, 1).1 + 0#64 = c.it from BitVec.add_zero _] at this
 
@@ -407,10 +410,10 @@ theorem vt_head {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = O.f
       (hvs.1.1 i hi), hvs.2⟩, fun i hi ↦ ⟨fun h ↦ ?_, fun h ↦ ?_, fun ho ↦ ?_⟩⟩
   · exact not_inRange_of_apart' (he.reg hvr' hvp).1.2 (he.reg hvr' hvp).1.1 (stack_nw he) (hin i hi) (hst h)
   · rcases shared_head he hd _ h with h | h | ⟨j, hj, h⟩
-    · exact (he.shared.2.2.2 _ h).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ hvr), hin i hi⟩
+    · exact (he.reads _ h).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_right _ hvr), hin i hi⟩
     · exact not_in_of_apart he hvr' it_mem (ws_vt he it_ws_mem hvr Nat.one_pos hvp |>.elim .inr .inl) (hin i hi) h
     · exact he.scratch _ ⟨_, line_mem hj, h⟩ ⟨_, List.mem_append_right _ hvr, hin i hi⟩
-  · refine (hd.2.2.2.2 _ ho).elim ?_ (not_isNone_of_isSome (hvs.1.1 i hi))
+  · refine (hd.2.2.2.2.1 _ ho).elim ?_ (not_isNone_of_isSome (hvs.1.1 i hi))
     obtain ⟨j, hj, e⟩ := InRange.exists (hin i hi)
     rw [e]
     exact (he.reg hvr' hvp).2.1 j hj

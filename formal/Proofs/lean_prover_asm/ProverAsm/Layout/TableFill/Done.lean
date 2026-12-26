@@ -108,7 +108,7 @@ theorem doneP_core (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤ K.fsz) {σ' : R
   have colWs : ∀ p, InRegions (fillColRegions c.kind c.a) p → InRegions c.a.regions p := fun p ⟨r, hr, hin⟩ ↦ by
     rw [hcol] at hr
     exact ⟨r, (List.mem_filter.mp hr).1, hin⟩
-  have hown : ∀ q, σc.own q → c.σ.own q ∨ (c.m0.dmem.get? q).isNone := hd.2.2.2.2
+  have hown : ∀ q, σc.own q → c.σ.own q ∨ (c.m0.dmem.get? q).isNone := hd.2.2.2.2.1
   -- what the claims read besides the environment: the entry's at the head, the call and the end
   have ro0 : ∀ p, c.a.reads p ∨ InRegions fillRodata p ∨ InRange gtA 56 p ∨ InRegions (gPowBlocks c.m0.dmem) p →
       d0.dmem.get? p = c.m0.dmem.get? p := fun p h ↦ by
@@ -187,7 +187,7 @@ theorem doneP_core (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤ K.fsz) {σ' : R
     rintro (h | h | h)
     · rcases dispW p h with h | h | h
       · exact hit h
-      · exact hNDM (.inr (.inr (.inr (.inl h))))
+      · exact hNDM (.inr (.inr (.inr (.inl (.inl h)))))
       · exact hNDM (.inl h)
     · rcases h with h | ⟨hb, h56⟩
       · exact hNW (.inl (colWs p h))
@@ -208,7 +208,7 @@ theorem doneP_core (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤ K.fsz) {σ' : R
   · -- `TABLES` none of the runtime's
     have hq : InRange gtA 56 (gtA + BitVec.ofNat 64 i) := inRange_add _ hi
     obtain ⟨-, -, hno, hm, -, hoff⟩ := ro_facts he (p := gtA + BitVec.ofNat 64 i) (.inr (.inr (.inl hq)))
-    rcases hrt.2.2.2.2.2.2.2 _ ho with h | h | ⟨r, hr, hin⟩
+    rcases hrt.2.2.2.2.2.2.2.1 _ ho with h | h | ⟨r, hr, hin⟩
     · exact hno h
     · exact not_isNone_of_isSome hm h
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
@@ -235,7 +235,7 @@ theorem doneP_core (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤ K.fsz) {σ' : R
       have e2 : p = (lines' i).1 := BitVec.eq_of_toNat_eq (hp.2.symm.trans h16.2)
       subst e1 e2
       exact hoffL b hb' i hi q hq hl
-    · have h0 := (he.tls i hi).2.2.2 q hc
+    · have h0 := (he.tls i hi).2.2.2.1 q hc
       by_cases hbu : TablesBuilt c.m0.dmem
       · rw [hbuilt' (hbm.mpr hbu), hgbm] at hb'
         exact (he.rodOff q ⟨b, List.mem_append_right _ hb', hq⟩).1.2.2 i hi (.inl hc)
@@ -301,7 +301,7 @@ theorem doneP_of (hr : c.Th = c.T) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤
   have colWs : ∀ p, InRegions (fillColRegions c.kind c.a) p → InRegions c.a.regions p := fun p ⟨r, hr, hin⟩ ↦ by
     rw [hcol] at hr
     exact ⟨r, (List.mem_filter.mp hr).1, hin⟩
-  have hown : ∀ q, σc.own q → c.σ.own q ∨ (c.m0.dmem.get? q).isNone := hd.2.2.2.2
+  have hown : ∀ q, σc.own q → c.σ.own q ∨ (c.m0.dmem.get? q).isNone := hd.2.2.2.2.1
   -- the runtime and the pool
   have h0 := ready_head he hr hd
   have hR : ∀ q, PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off d0.dmem q →
@@ -316,7 +316,7 @@ theorem doneP_of (hr : c.Th = c.T) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤
         · exact .inl (.inr (.inr (.inr (.inr h))))
         · exact .inr h
       rcases hc with h | ⟨i, hi, h⟩
-      · have hx := (he.shared.2.2.2 q h)
+      · have hx := (he.reads q h)
         refine ⟨fun hs ↦ hx.1 (hstk hs), ?_⟩
         rintro (hb | ⟨-, h56⟩)
         · obtain ⟨r, hr, hin⟩ := colWs q hb
@@ -334,12 +334,12 @@ theorem doneP_of (hr : c.Th = c.T) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤
     (fun i hi q h ↦ by
       have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
       refine ⟨fun he' ↦ (sc_off he hsc).2 ⟨_, it_ws_mem, he' ▸ ProverX64V3Clmul.DispKit.inRange_self _⟩, fun hpm ↦ ?_⟩
-      exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
+      exact (he.reads _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
         ⟨_, List.mem_append_left _ (cell_mem hi), h⟩)
-    (fun i hi q h hpm ↦ (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
+    (fun i hi q h hpm ↦ (he.reads _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
       ⟨_, List.mem_append_left _ (line_mem hi), h⟩)
   have hrt1 : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d0 :=
-    DispatchRt.of_agree hI.rt (he.ready hr) hd.1 (fun q hq _ ↦ by
+    DispatchRt.of_agree hI.rt (he.ready hr) hd.2.2.2.2.2 (fun q _ hq ↦ hd.1 q hq) (fun q hq _ ↦ by
       rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
       · exact keep_dr he hd (.inl h)
       · exact keep_dr he hd (.inr (.inl h))
@@ -347,7 +347,7 @@ theorem doneP_of (hr : c.Th = c.T) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1 + 8 ≤
       · exact keep_dr he hd (.inr (.inr (.inr (.inl h))))
       · exact keep_dr he hd (.inr (.inr (.inr (.inr h))))
       · exact keep_cell he hd hi h) hd.2.2.2.1 hown
-  have hrt := DispatchRt.trans hrt1 hrt2 hd.1 ⟨he.rtPre.2.1, he.rtPre.2.2.1, he.rtPre.2.2.2.2.1⟩ (he.ready hr)
+  have hrt := DispatchRt.trans hrt1 hrt2 (fun q _ hq ↦ hd.1 q hq) ⟨he.rtPre.2.1, he.rtPre.2.2.1, he.rtPre.2.2.2.2.1⟩ (he.ready hr)
     (fun b hb ↦ by cases hb)
   exact doneP_core he hO hK hd (.of_inv hI) hH hsl hA.df hs0 hval hE.k1 hE.s1 hE.s3 hE.it
     (by rw [hr]; exact .of_ready hrt) g

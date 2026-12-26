@@ -263,7 +263,8 @@ theorem MemOk.frame (hx : Ok O x) {d d' : MachineData} (h : MemOk x d) (hk : Kep
     fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ hw ↦ (hoff _ hw).1.2.2 i hi (.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2.1, (htls i hi).2.2.2.2.1,
+      fun p hp ↦ ⟨hk p ((htls i hi).2.2.2.2.2.1 p hp).1, ((htls i hi).2.2.2.2.2.1 p hp).2⟩, (htls i hi).2.2.2.2.2.2⟩,
     fun b hb ↦ hjh b (hg ▸ hb), hown, hlive, (fun p hp ↦ by rw [hg]; exact hnew p hp), hfresh⟩,
     gPowTablesMem_agree h.gp fun p hp ↦ hs p fun hw ↦ hp.elim (fun h56 ↦ (hoff p hw).2.2 h56) (hblk p hw),
     fun hne ↦ hg.trans (h.built hne), by rw [hg]; exact h.off, hdf,

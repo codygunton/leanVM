@@ -192,7 +192,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
       refine ⟨by rw [hSR]; exact h1, h2, h3, h4, fun r hr hin ↦ (List.mem_append.mp hr).elim (fun hw ↦ ?_) id⟩
       -- a writable region is none of the read-only ones
       have hnw := (hrg.1.1 r hw).1.1
-      exact (Fragment.not_apart hnw hnw hin hin (hrg.cross (h5 r (List.mem_append_left _ hw) hin) hw)).elim
+      exact (Fragment.not_apart hnw hnw hin hin (hrg.2.2 r (h5 r (List.mem_append_left _ hw) hin) r hw)).elim
     · -- What a worker's start reads: the slots, vtables and `tls_index`es, all off the stack.
       exact (hsa.2.2.2.2.1 hT q hq).1
     obtain ⟨h1, h2, h3, h4⟩ := hsa.2.2.2.1 q (hq.imp (Or.imp_left (hpmE q)) (hwmE q))

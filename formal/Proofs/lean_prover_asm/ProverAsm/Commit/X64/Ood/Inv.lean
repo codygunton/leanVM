@@ -220,7 +220,7 @@ theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 28
     omega
 
 /-- No read-only region of `OodPre` has the frame's size, so the frame is none of them. -/
-theorem argRo_size [Kraken.Labels] {tls : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ argRo tls) : r.2 ≠ 2896 := by
+theorem argRo_size {tls : BitVec 64} {r : BitVec 64 × Nat} (hr : r ∈ argRo tls) : r.2 ≠ 2896 := by
   have ht : ∀ t ∈ oodTables, t.2.length ≠ 2896 := by decide +kernel
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr

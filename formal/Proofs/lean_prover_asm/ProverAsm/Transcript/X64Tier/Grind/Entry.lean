@@ -255,6 +255,7 @@ theorem area_stk {q : BitVec 64}
     show _ + (dispatchStack c.S + 672) ≤ _
     omega
 
+omit he in
 /-- **The bytes a dispatch reads and `IN_TASK` are shared memory** (`GrindShared`). -/
 theorem grindShared_of_reads {q : BitVec 64}
     (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q) :

@@ -274,7 +274,7 @@ theorem off_ws {r : BitVec 64 × Nat} (hr : r ∈ c.ws ++ vtR ++ tlR) {i : Nat} 
 omit hS in
 /-- The statics a dispatch reads are off the stack. -/
 theorem off_static {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) : Off c q :=
-  ⟨(he.shared.2.2.2 q h).2.1, (he.shared.2.2.2 q h).1⟩
+  ⟨(he.reads q h).2.1, (he.reads q h).1⟩
 
 omit hS in
 /-- The runtime's GOT slots are off the stack. -/
@@ -457,7 +457,7 @@ theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.paddi
       (g' 23, 8), (g' 24, 8 * O.nCols)],
       ∀ j < r.2, Off c (r.1 + BitVec.ofNat 64 j) ∧ ¬ InRange (off c.ctx 96) 8 (r.1 + BitVec.ofNat 64 j) := by
     have st : ∀ q, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q → Off c q ∧ ¬ InRange (off c.ctx 96) 8 q :=
-      fun q h => ⟨off_static he h, fun hin => (he.shared.2.2.2 q h).2.2.2
+      fun q h => ⟨off_static he h, fun hin => (he.reads q h).2.2.2
         ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hw10)), hin⟩⟩
     have got : ∀ l ∈ runtimeSyms, ∀ j < 8, Off c (gotAddr l + BitVec.ofNat 64 j) ∧
         ¬ InRange (off c.ctx 96) 8 (gotAddr l + BitVec.ofNat 64 j) :=

@@ -571,7 +571,7 @@ read-only; what the dispatch it inlines needs (`InlineDispatchPre`: the vtable a
 none of the runtime's or the pool's, the workers' scratches off the stack, the `tls_index` with offset word
 `0`, `IN_TASK` clear); the regions (`replRegions`, which holds `IN_TASK`'s byte and the `tls_index`, and the
 vtable's) off the stack and none of the runtime's, and apart, but the `tls_index` and the vtable, which no code
-writes, may share bytes (`RegionsRo`, `ScratchPre`, `PanicFree`, `SharedApart`). -/
+writes, may share bytes (`RegionsRo`, `ScratchPre`, `PanicFree`, `SharedApart`, whose read-only regions they are). -/
 def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts held msgRows : Nat) (msgW : List K) (m : MachineData) : Prop :=
   let w := reg m .rdi
@@ -584,7 +584,7 @@ def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     VtablesAt m.dmem replicateVtables ∧ InlineDispatchPre S σ T pool wp sc replicateVtables m ∧
     RegionsRo σ m S (replRw m numNtts held msgW (sc.tbs 0)) (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ ro) ∧
     ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
-    SharedApart σ S pool wp T cell sc (rs ++ ro) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel])
+    SharedApart σ S pool wp T cell sc (rs ++ ro) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ ro)
 
 /-- `replicate`'s return: the window's words as `replicate` leaves them (`ProverAsm.Model.Ntt.replicate`,
 the message the words `msgW` or the window's first replica), memory changed only there and in what code

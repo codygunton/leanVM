@@ -114,7 +114,9 @@ def TransformPreOf [Kraken.Labels] (Adm : List (BitVec 64 × Nat) → Prop) (rt 
     ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
     SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
       tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
+      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m (tableRegions transformTables ++
+        vtableRegions (dispatchVtables transformVtables) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]) ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p ∨ (2 ≤ T ∧ ThreadRo p) → ¬ J p) ∧
     Adm (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) ∧
     HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m ∧

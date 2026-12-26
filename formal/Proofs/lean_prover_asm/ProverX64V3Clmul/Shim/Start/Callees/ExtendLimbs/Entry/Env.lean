@@ -83,7 +83,7 @@ theorem nil_of_eq (F : Facts rt S σ vs m0) (h : (envE k m0).vars 4 = (envE k m0
 
 /-- **`Com` at the entry**: nothing copied. -/
 theorem com0 (F : Facts rt S σ vs m0) : Com rt σ vs m0 0 m0 :=
-  ⟨F.fpre.1, ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩,
+  ⟨F.fpre.1, ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, .refl F.fpre.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩,
     HoleKept.refl _, fun i hi ↦ absurd hi (by simp)⟩
 
 /-- The entry's leaves write the frame. -/
