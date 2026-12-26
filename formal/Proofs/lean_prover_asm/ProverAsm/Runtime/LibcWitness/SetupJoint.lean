@@ -718,7 +718,7 @@ theorem others_hold : RuntimeFits (wrt 64) 64 ∧ cellJ = BitVec.ofNat 64 tlsBas
   obtain ⟨_, hp⟩ := host_libc
   obtain ⟨_, hmc⟩ := host_memcpy
   obtain ⟨_, hms⟩ := host_memset
-  exact ⟨⟨Nat.le_refl _, host_current.symm⟩, rfl, memcpy_contract host_dfKept (Mem.Memcpy.memcpy_spec hmc), memmove_spec hp host_dfKept, memset_contract host_dfKept (Mem.Memset.memset_spec hms), bcmp_spec hp, malloc_spec hp host_dfKept,
+  exact ⟨⟨Nat.le_refl _, host_current.symm, fun _ => trivial⟩, rfl, memcpy_contract host_dfKept (Mem.Memcpy.memcpy_spec hmc), memmove_spec hp host_dfKept, memset_contract host_dfKept (Mem.Memset.memset_spec hms), bcmp_spec hp, malloc_spec hp host_dfKept,
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, realloc_spec hp host_dfKept (Mem.Memcpy.memcpy_spec hmc),
     calloc_spec hp host_dfKept (Mem.Memset.memset_spec hms), futexWake_spec hp host_dfKept,
     tlsGetAddr_spec hp host_dfKept (wrt 64), tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,

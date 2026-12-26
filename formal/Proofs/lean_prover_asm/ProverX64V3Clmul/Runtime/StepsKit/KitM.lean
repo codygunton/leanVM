@@ -354,7 +354,7 @@ structure TrampM (D : Disp) (steps : Claim → List (DataMem × Loc → DataMem 
       (∀ c' i' b', psOf w s c' i' b' → 0 < b' → c' = c ∨ Concurrent c c' ∧ ∃ m0' on' st',
         w.At c' i' m0' b' θ on' st' (er s) ∧ ∀ o, on' = some o → held (reg o.m .rdi)) →
       Eventually (RunStepIn Host.exe D.rt (w.Rd c i m1 b (θ.ext c.worker) (er s)) (w.Wr c i m1 b (θ.ext c.worker) (er s)))
-        (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe D.rt (D.tbs c.worker) on (w.Rd c i m1 b (θ.ext c.worker) (er s)) (w.Wr c i m1 b (θ.ext c.worker) (er s))
+        (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at θ.rt) (D.tbs c.worker) on (w.Rd c i m1 b (θ.ext c.worker) (er s)) (w.Wr c i m1 b (θ.ext c.worker) (er s))
           oR oW held Sh st₁ fun fr on' st' ↦ (∀ q, ¬ fr q) ∧ ∃ θ', w.At c i m1 (b + 1) θ' on' st' s' ∧
             o.Kf c m0 i m1 st'.data.dmem s' ∧ w.Rep st'.data.dmem θ' s' (stepPs (psOf w s) c i b (w.segs c i).length) ∧
             o.E st'.data.dmem θ' s' ∧ GhostStep c.worker (θ.ghost D.lines) (θ'.ghost D.lines) st.data.dmem st'.data.dmem ∧

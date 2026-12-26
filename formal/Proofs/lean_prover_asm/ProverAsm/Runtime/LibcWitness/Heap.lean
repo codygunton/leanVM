@@ -269,6 +269,7 @@ theorem HeapInv.record {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d
 def wrt (S : Nat) : Runtime where
   budget := S
   current := curW
+  pre _ := True
   Inv σ d := ∃ h, HeapInv σ d h
   inv_frame _ _ _ := fun ⟨h, hi⟩ he => ⟨h, hi.frame he⟩
   inv_rec _ _ := fun ⟨_, hi⟩ _ h0 ht => hi.record h0 ht

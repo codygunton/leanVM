@@ -29,6 +29,7 @@ the state names `σ`'s threads. -/
 def Runtime.guard (rt : Runtime) (σ : RtState) (H : BitVec 64 → Prop) : Runtime where
   budget := rt.budget
   current := rt.current
+  pre := rt.pre
   Inv σ' d := (∀ p, σ.own p ∨ H p → σ'.own p) ∧ rt.Inv σ d ∧ (∀ p, H p → (d.get? p).isNone) ∧ SameThreads σ σ' ∧
     σ'.arg = σ.arg
   inv_frame := fun _ d d' ⟨ho, hi, hh, ht⟩ hs =>

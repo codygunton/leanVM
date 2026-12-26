@@ -45,8 +45,11 @@ theorem frameR {R : MachineState → (MachineState → Prop) → Prop} {Wr : Bit
 /-- The runtime of stack budget `b` whose invariant never holds: no call of `calloc` meets its precondition (`RtPre`) in it. -/
 def noRt (b : Nat) : Runtime where
   budget := b
+  current := 0
+  pre _ := True
   Inv _ _ := False
   inv_frame _ _ _ h _ := h
+  inv_rec _ _ h := h.elim
   inv_tls _ _ _ h _ := h.elim
 
 /-- A step at `noRt` of a runtime's budget is one at the runtime: it calls no `calloc`. -/

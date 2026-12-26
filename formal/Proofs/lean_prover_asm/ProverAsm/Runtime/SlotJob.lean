@@ -105,15 +105,16 @@ structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → Bi
     (∀ q, (D.mem.get? q).isSome → ¬ RtMem D.σ D.T D.lines D.mem q →
       (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q) →
     (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
+    (∀ b ∈ γ.rt.live, b ∉ D.σ.live → ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q) → SameThreads D.σ γ.rt →
     (¬ U → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) →
     (∀ b ∈ K.H c.worker m0.dmem, b ∈ γ.rt.live ∧ b ∉ γ.tok c.worker) →
     Eventually (RunStepIn Host.exe D.rt (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st (fun _ ↦ False) st₁ ∨
-        FreeIn D.rt (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
+        FreeIn (D.rt.at γ.rt) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st) ∨
-        ReallocIn D.rt (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
+        ReallocIn (D.rt.at γ.rt) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st) ∨
-        RtCallIn D.rt (D.tbs c.worker) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st fun _ ↦ False)) st
   done : ∀ c m0 tk st, ClaimOf D.T D.job.tasks c → B c m0 (n c) tk st →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -758,7 +759,9 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     rw [getD_rep hi']
     refine Eventually.monoR (J.walk c m0 i γ st hc hi' hb hr.ghost hstk (fun q hm hn ↦
       let hp := hr.plain (fun h ↦ hn (src_iff.1 h)) hm
-      ⟨hp.1, hp.2.1, hp.2.2.1⟩) (fun q hq ↦ src_iff.1 (hr.tok hw hq)) (fun hu ↦ (hr.unused hu).1 _ hw) fun b hb ↦ ⟨(hh b hb).1, (hh b hb).2 _ hw⟩) fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
+      ⟨hp.1, hp.2.1, hp.2.2.1⟩) (fun q hq ↦ src_iff.1 (hr.tok hw hq))
+      (let ⟨_, _, hk, _⟩ := hr.kept; fun b hb hn q hq ↦ src_iff.1 (hk.born b hb hn q hq))
+      (let ⟨_, _, hk, _⟩ := hr.kept; hk.tls) (fun hu ↦ (hr.unused hu).1 _ hw) fun b hb ↦ ⟨(hh b hb).1, (hh b hb).2 _ hw⟩) fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
     refine segEnd_of (fun fr st' hG ↦ ?_) hs₁
     obtain ⟨γ', bs, k1, k2, k3, k4, k4', ka, k5, k6, k7, k8, k9, k10⟩ := hG
     have hrep := hr.step E J hc hi' hsi hstk hap hh hH (J.hold c m0 (i + 1) _ st' hc k1).2 ⟨ks, hks, hI⟩ k2 k3 k4' ka k5 k6 k7 k8 k9 k10
@@ -965,9 +968,9 @@ theorem toSlot (J : LocalJob D U A R W Q n B) : SlotJob D U A .none R W Q n B wh
   hold _ _ _ _ _ _ _ := ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ _ h ↦ absurd h List.not_mem_nil⟩
   stable c m0 i tk st M' hc hb hm hk hag := J.stable c m0 i tk st M' hc hb (fun b hb ↦ hm b (.inl hb)) hk fun q hq ↦
     hag q (hq.imp id (Or.imp id (Or.imp .inl id)))
-  walk c m0 i γ st hc hi hb hg hstk hp ht hu _ := by
+  walk c m0 i γ st hc hi hb hg hstk hp ht hn hs hu _ := by
     rw [Slots.wr_none, Slots.done_none]
-    exact J.walk c m0 i γ st hc hi hb hg hstk hp ht hu
+    exact J.walk c m0 i γ st hc hi hb hg hstk hp ht hn hs hu
   done := J.done
 
 /-- **A job whose claims share nothing that one of them writes is safe on the machine**, with `LocalPost` at its END. -/
