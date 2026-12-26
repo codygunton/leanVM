@@ -238,7 +238,7 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
   obtain ⟨hrt, hnode, bs, hperm, hl, hnew⟩ := hB
   rw [List.nil_append] at hperm
   refine .inl ⟨hpc, hrsp, σ, t, bs, ⟨hsv, hrt.1.1, hrt.1.2.1, exit_frame hpre hS hA hc hx hs,
-    fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2⟩, fun p hp ho => ?_,
+    fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2, hrt.threads⟩, fun p hp ho => ?_,
     fun p hp => (hrt.2 p hp).elim .inl .inr, r0, r8, r16, hnode, hent, hperm,
     ⟨fun b hb => ⟨(hnew b hb).1, (hnew b hb).2.1, fun i hi => ⟨((hnew b hb).2.2 i hi).1.imp id .inl,
       ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf, hrt.hole⟩

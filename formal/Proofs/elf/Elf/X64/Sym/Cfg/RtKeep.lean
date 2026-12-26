@@ -88,6 +88,14 @@ theorem _root_.NativeRustcX64.KeptRel.shrink_rt (h : KeptRel (rtRel R) d d')
     refine Classical.byContradiction fun hn => hn (h p (fun hr => ?_) hm)
     exact (hs p hr).elim hp fun h' => hn (h' hm)
 
+/-- The same, as the statements have it. -/
+theorem _root_.NativeRustcX64.KeptRel.off (h : KeptRel (rtRel R) d d') : KeptOff R d d' :=
+  fun _ hR hp => h.getRt hR hp
+
+/-- What the pool's threads leave after a dispatch has returned. -/
+theorem _root_.ProverAsm.Runtime.Late.keep [Kraken.Labels] {rt : Runtime} {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64}
+    {σ σ' : RtState} (h : Late rt T wp tbs σ d σ' d') : KeptRel (rtRel σ.own) d d' := Kept.toRel h.kept
+
 /-- Two runs in turn: what the second releases, the caller may release or it was no data memory at the start. -/
 theorem _root_.NativeRustcX64.KeptRel.trans_rt {O : BitVec 64 → Prop} {d'' : DataMem} (h : KeptRel (rtRel R) d d')
     (h' : KeptRel (rtRel O) d' d'') (hR : ∀ a, R a → Rel a) (hO : ∀ a, O a → Rel a ∨ (d.get? a).isNone) :
@@ -162,6 +170,86 @@ theorem saved_rt {R : BitVec 64 → Prop} (K : BitVec 64 → Prop) (h : SavedRel
 theorem freePre_live {n : Nat} (h : RtPre rt S σ m) (hl : (m.regs.get64 .rdi, n) ∈ σ.live)
     (_hoff : ∀ i < n, ¬scratchRet m S (m.regs.get64 .rdi + BitVec.ofNat 64 i)) : FreePre rt S σ n m :=
   ⟨h, .inr ⟨hl, (h.2.2.1.2.2 _ hl).1, (h.2.2.1.2.2 _ hl).2.1⟩⟩
+
+end
+
+/-! ## Two calls in turn -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : RtState} {G G' : BitVec 64 → Prop}
+  {m0 m1 m2 : MachineData}
+
+omit [Kraken.Labels] in
+/-- The scratch stack of a call from the same RSP with no more stack. -/
+theorem scratch_of_le (hrsp : rspOf m1 = rspOf m0) (hS : S' ≤ S) (hS0 : S ≤ (rspOf m0).toNat) {a : BitVec 64}
+    (h : scratch m1 S' a) : scratch m0 S a := by
+  unfold scratch InRange at h ⊢
+  rw [hrsp] at h
+  have e : a - (rspOf m0 - BitVec.ofNat 64 S) =
+      (a - (rspOf m0 - BitVec.ofNat 64 S')) + BitVec.ofNat 64 (S - S') := by
+    bv_omega
+  rw [e, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- **Two calls in turn that release nothing they are given**, the second with RSP where the first began, no
+more stack, and its gift in the first's; the runtime keeps none of the first's gift (`hng`, `NoGift`). -/
+theorem _root_.ProverAsm.Runtime.RtPost.trans_rt (h1 : RtPost rt S σ0 σ1 G m0 m1)
+    (h2 : RtPost rt S' σ1 σ2 G' m1 m2) (hrsp : rspOf m1 = rspOf m0) (hS : S' ≤ S)
+    (hG : ∀ a, G' a → G a) (hS0 : S ≤ (rspOf m0).toNat)
+    (hng : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone) : RtPost rt S σ0 σ2 G m0 m2 := by
+  have hn : ∀ a, (m1.dmem.get? a).isNone → σ0.own a ∨ (m0.dmem.get? a).isNone := fun a h => h1.keep.isNoneRt h
+  refine ⟨rtPost_saved (SavedRel.of (fun r hr => (h2.regs r hr).trans (h1.regs r hr))
+      (h1.keep.trans_rt h2.keep (fun _ h => h) hng)) fun _ h => h, h2.inv, h2.apart,
+    (h1.frame.trans h2.frame).mono fun a h => ?_, fun a h => ?_, h2.got,
+    h2.threads.1.trans h1.threads.1, h2.threads.2.trans h1.threads.2⟩
+  · rcases h with h | h | h | h | h
+    · exact h
+    · exact (hng a h).imp_right fun h => .inr (.inr h)
+    · exact .inr (.inl (scratch_of_le hrsp hS hS0 h))
+    · exact .inr (.inr (.inl (hG a h)))
+    · exact (hn a h).imp_right fun h => .inr (.inr h)
+  · rcases h2.owns a h with h | h | h
+    · exact (hng a h).imp_right .inl
+    · exact (hn a h).imp_right .inl
+    · exact .inr (.inr (hG a h))
+
+/-- **Two calls in turn that may release what they are given**, the second's gift in the first's. -/
+theorem RtPostFree.trans_rt (h1 : RtPostFree rt S σ0 σ1 G m0 m1) (h2 : RtPostFree rt S' σ1 σ2 G' m1 m2)
+    (hrsp : rspOf m1 = rspOf m0) (hS : S' ≤ S) (hG : ∀ a, G' a → G a) (hS0 : S ≤ (rspOf m0).toNat) :
+    RtPostFree rt S σ0 σ2 G m0 m2 := by
+  have hn : ∀ a, (m1.dmem.get? a).isNone → (σ0.own a ∨ G a) ∨ (m0.dmem.get? a).isNone :=
+    fun a h => h1.keepFree.isNoneRt h
+  have ho : ∀ a, σ1.own a → (σ0.own a ∨ G a) ∨ (m0.dmem.get? a).isNone := fun a h => by
+    rcases h1.owns a h with h | h | h
+    · exact .inl (.inl h)
+    · exact .inr h
+    · exact .inl (.inr h)
+  refine ⟨rtPostFree_saved (SavedRel.of (fun r hr => (h2.regs r hr).trans (h1.regs r hr))
+      (h1.keepFree.trans_rt h2.keepFree (fun _ h => h) fun a h => h.elim (ho a) fun h => .inl (.inr (hG a h))))
+      fun _ h => h, h2.inv, h2.apart, (h1.frame.trans h2.frame).mono fun a h => ?_, fun a h => ?_, h2.got,
+    h2.threads.1.trans h1.threads.1, h2.threads.2.trans h1.threads.2⟩
+  · rcases h with h | h | h | h | h
+    · exact h
+    · rcases ho a h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr h))
+    · exact .inr (.inl (scratch_of_le hrsp hS hS0 h))
+    · exact .inr (.inr (.inl (hG a h)))
+    · rcases hn a h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr h))
+  · rcases h2.owns a h with h | h | h
+    · rcases ho a h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inr h)
+      · exact .inr (.inl h)
+    · rcases hn a h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inr h)
+      · exact .inr (.inl h)
+    · exact .inr (.inr (hG a h))
 
 end
 

@@ -491,7 +491,8 @@ theorem held_call {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk⟩
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩
     rcases hpost.2.2.2.2.1 a h with h' | h' | h'
     · exact hrt.2 a h'
     · exact .inr (unm_of_kept hk0 h')

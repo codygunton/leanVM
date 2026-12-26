@@ -85,7 +85,8 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     · obtain ⟨t, -, ht⟩ := List.mem_flatMap.mp hx
       exact Counted.formBlocks_pos x ht
   refine ⟨⟨σ', ⟨hpost.rtAt, fun a ho =>
-      (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu), hrt.hole.trans hh⟩,
+      (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu), hrt.hole.trans hh,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩,
     hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, ?_, ?_, ?_,
     fun p hp ho => (hown p ho).elim (hno p hp) fun hu => ?_⟩, hkeep⟩
   · -- the old elements' bytes, in the buffer

@@ -415,7 +415,7 @@ theorem tabHold (i : Nat) (hi : i < allTables.length) :
 
 /-- The runtime owns nothing; the bytecode counts' buffer, the `Pool` at `0x4000` and its workers' array at
 `0x5000` are live. -/
-def σB : RtState := ⟨fun _ ↦ False, [(bc, 4), (0x4000, 640), (0x5000, 24)]⟩
+def σB : RtState := ⟨fun _ ↦ False, [(bc, 4), (0x4000, 640), (0x5000, 24)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 theorem gotSlotsB : GotSlots σB dmB :=
   gotSlots_at (g := 0) (v := 0) gotAddr_B gotLabel_B

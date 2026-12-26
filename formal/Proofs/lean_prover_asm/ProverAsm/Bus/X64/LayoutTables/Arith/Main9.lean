@@ -530,7 +530,7 @@ theorem c10_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     (hnb x (by rw [List.nil_append, hblk]; exact hx)).kept hk
   obtain ⟨-, ⟨hnw, -⟩, -, -⟩ := res_facts h
   refine .done _ (.inl ⟨e1, e2, σ, s.fl, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_,
-    hrt'.1.2.2⟩, hres1, hcap, ⟨fun x hx => ⟨(hnb' x hx).1, (hnb' x hx).2.1, fun i hi =>
+    hrt'.1.2.2, hrt'.threads⟩, hres1, hcap, ⟨fun x hx => ⟨(hnb' x hx).1, (hnb' x hx).2.1, fun i hi =>
       ⟨((hnb' x hx).2.2 i hi).1.imp_right .inl, ((hnb' x hx).2.2 i hi).2, newBlk_not_stack hC (hnb' x hx) hi⟩⟩,
       hpw, hlv⟩, fun p ⟨r, hr, hp⟩ ho => ?_, (df_leaf hm).trans hdf, hrt'.hole⟩)
   · rcases h with h | h | h | h | h

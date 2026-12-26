@@ -140,7 +140,7 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
     · obtain ⟨x, hx, u, hu, rfl⟩ := InRegions.cases hp
       exact hso _ (hoff x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hx⟩)) u hu)
   refine .done _ ⟨e1, e2, σ, b', ts', ⟨e3, hrt'.1.1, hrt'.1.2.1, hframe.mono fun a ha => ?_, fun a ho => ?_,
-      hrt'.1.2.2⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', hts_post hsl' hth, fun x hx => ?_, hsw,
+      hrt'.1.2.2, hrt'.threads⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', hts_post hsl' hth, fun x hx => ?_, hsw,
     .inr fun x hx => handed_x hC (hnb x (List.mem_append_left _ hx)) hk,
     fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf, hrt'.hole⟩
   · rcases ha with (ha | ha) | ha | ha | ha | ha

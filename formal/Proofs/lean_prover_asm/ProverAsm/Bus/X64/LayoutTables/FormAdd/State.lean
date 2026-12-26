@@ -274,7 +274,8 @@ theorem MemAt.call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   obtain ⟨hF', hH'⟩ := res_move (a' := a) hF hH haK hbK
-  refine ⟨n, rest, D ++ Fd, ⟨hpost.rtAt, fun p ho => ?_, hrt.hole.trans hh⟩, h0, ?_, ?_,
+  refine ⟨n, rest, D ++ Fd, ⟨hpost.rtAt, fun p ho => ?_, hrt.hole.trans hh,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩, h0, ?_, ?_,
     fun b hb i hi => ?_, hF', ⟨fun b hb => ⟨fun i hi => hk2 _ ((hres b hb).1 i hi), (hres b hb).2.1,
       fun i hi => ⟨((hres b hb).2.2 i hi).1, fun ho => ?_, ((hres b hb).2.2 i hi).2.2⟩⟩, hpw⟩, hH', hocc⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h

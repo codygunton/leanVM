@@ -142,7 +142,8 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
   have hlo := rsp_sub (x := rspOf m0) (n := 192) (by omega)
   have hown' : ∀ p, σ'.own p → σ.own p ∨ (st1.data.dmem.get? p).isNone := hown
   have hrtc : RtOk rt σ0 m0 σ' st2.data := ⟨hpost.rtAt, fun p hp =>
-    (hown' p hp).elim (hrt1.2 p) (fun h => .inr (unm_of_kept hk1 h)), hrt1.hole.trans hhk⟩
+    (hown' p hp).elim (hrt1.2 p) (fun h => .inr (unm_of_kept hk1 h)), hrt1.hole.trans hhk,
+        hpost.threads.1.trans hrt1.threads.1, hpost.threads.2.trans hrt1.threads.2⟩
   have hnew : ∀ b ∈ bs, NewBlk σ0 m0 σ' st2.data b.1 b.2 := fun b hb =>
     ⟨(hhand b hb).1, (hhand b hb).2.1, fun i hi => ⟨((hhand b hb).2.2 i hi).1.elim (hrt1.2 _)
       fun h => h.elim (fun h => .inr (unm_of_kept hk1 h)) False.elim, ((hhand b hb).2.2 i hi).2.1⟩⟩

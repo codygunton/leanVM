@@ -35,7 +35,7 @@ attribute [local instance high] labs
 set_option maxRecDepth 100000
 
 /-- The runtime owns nothing and has no live block. -/
-def σ0 : RtState := ⟨fun _ ↦ False, []⟩
+def σ0 : RtState := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- A word's eight bytes. -/
 abbrev wb (w : BitVec 64) : List UInt8 := (List.range 8).map (NativeRustcX64.Sym.byteOf w)

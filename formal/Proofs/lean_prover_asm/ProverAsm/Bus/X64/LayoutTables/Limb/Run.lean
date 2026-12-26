@@ -54,7 +54,7 @@ theorem x_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd f
     Tables.RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ⟨_, hq, _⟩ => nomatch hq
   have hnb' : ∀ x ∈ formBlocks n, NewBlk σ0 m0 σ st'.data x.1 x.2 := fun x hx => (hnb x hx).kept hk
   have hlo : (frB 640 m0).toNat = (rspOf m0).toNat - 640 := rsp_sub (by have := hC.hS; omega)
-  refine ⟨e1, e2, σ, n, ⟨e3, hrt'.1.1, hrt'.1.2.1, e4.mono fun a h' => ?_, fun a ha => ?_, hrt'.1.2.2⟩,
+  refine ⟨e1, e2, σ, n, ⟨e3, hrt'.1.1, hrt'.1.2.1, e4.mono fun a h' => ?_, fun a ha => ?_, hrt'.1.2.2, hrt'.threads⟩,
     hf ▸ hform.move (hsame _ 24) (hag _), ⟨fun x hx => handed_of hC (hnb' x hx) (Kept.refl _), hpw, hlv⟩,
     Tables.HeightsAt.move_one hh (hsame _ 24), hno, (df_leaf hm).trans hdf, hrt'.hole⟩
   · rcases h' with ⟨q, hq, b, sz, hb, h1, h2⟩ | h' | h' | h'

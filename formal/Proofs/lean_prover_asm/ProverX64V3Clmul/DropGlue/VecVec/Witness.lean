@@ -57,7 +57,7 @@ def blW : List (BitVec 64 × Nat) := [(inW, 8), (outW, 24)]
 def rtW : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
 
 /-- The runtime owns nothing; the two blocks are live. -/
-def σW : RtState := ⟨fun _ ↦ False, blW⟩
+def σW : RtState := ⟨fun _ ↦ False, blW, fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- RSP `0x40000000`, the value at RDI. -/
 def mW : MachineData where
@@ -148,7 +148,7 @@ theorem got_toNat {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
 /-- The GOT slots hold the runtime's functions in `dW`, apart from the blocks. -/
 theorem gotSlotsW : GotSlots σW dW := by
   obtain ⟨⟨hw, -, hpw⟩, -⟩ :=
-    gotSlotsOf rsvByte heapByte (σ := ⟨fun _ ↦ False, []⟩) (fun _ h ↦ h.elim) (fun _ h ↦ nomatch h)
+    gotSlotsOf rsvByte heapByte (σ := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩) (fun _ h ↦ h.elim) (fun _ h ↦ nomatch h)
   refine ⟨fun l hl ↦ ⟨(hw l hl).1.of_agree fun i hi ↦ ?_, (hw l hl).2.1, fun _ _ h ↦ h⟩,
     fun b hb l hl i hi h ↦ ?_, hpw⟩
   · obtain ⟨e, hlt⟩ := got_toNat hl hi

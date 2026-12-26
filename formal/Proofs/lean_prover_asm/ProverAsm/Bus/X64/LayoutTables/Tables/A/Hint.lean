@@ -139,7 +139,7 @@ theorem a_hint (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (
   have hrt2 := RtOk.write hrt hso hsav.2 hhk hsafe
   refine ⟨σ, [], InRange (reg st1.data .rdi) 24, ⟨hsav, hrt2.1.1, hrt2.1.2.1,
       hso.mono fun a h => h.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr (.inl h))),
-      fun a h => .inl h, hrt2.1.2.2⟩,
+      fun a h => .inl h, hrt2.1.2.2, hrt2.threads⟩,
     fun a h => .inl ⟨_, List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => (hres h).1.not_own hrt, ⟨[], [], [], ⟨σ.live, by simp, by simp⟩, by simp, by simp⟩,
     fun b hb => by simp at hb, by rw [hdf2, hdf], hhk, fun _ hat2 => ⟨_, ⟨hat2.1, hat2.2.1, hat2.2.2.1, fun q hq => ?_⟩,

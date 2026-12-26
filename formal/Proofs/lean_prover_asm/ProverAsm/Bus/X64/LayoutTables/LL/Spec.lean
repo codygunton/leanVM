@@ -47,7 +47,7 @@ theorem V_pk {flag : Nat} : PK (V e o flag miss) := fun g g' hk h => by
 theorem held_e (h : LayoutLimbPre rt S σ0 e o miss m0) :
     Held rt σ0 m0 544 (fun g => MissG m0 g) (rL []) [] (g0 m0) m0 := by
   refine ⟨pre_df h, g0_miss, (fun _ hx => nomatch hx), σ0, ⟨[], ⟨0, 8⟩, [], ⟨⟨⟨0, 8⟩, []⟩, ⟨⟨0, 8⟩, []⟩⟩, [], []⟩,
-    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0⟩, ?_, ?_, ?_⟩
+    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0, rfl, rfl⟩, ?_, ?_, ?_⟩
   · simp [GShape.blocks, Tables.tabsBlocks]
   · intro x hx
     simp [GShape.blocks, Tables.tabsBlocks] at hx

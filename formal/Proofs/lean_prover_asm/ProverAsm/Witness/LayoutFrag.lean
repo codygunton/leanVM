@@ -179,7 +179,7 @@ theorem refWs_get : ∀ (refs : List (Label × Nat)) (i : Nat) (hi : i < refs.le
     simpa using h
 
 /-- The runtime owns nothing and has handed out no block. -/
-def σL : RtState := ⟨fun _ ↦ False, []⟩
+def σL : RtState := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- No worker's scratch. -/
 def scL : Scratches := ⟨fun _ ↦ 0, 0, fun _ ↦ (0, 0)⟩

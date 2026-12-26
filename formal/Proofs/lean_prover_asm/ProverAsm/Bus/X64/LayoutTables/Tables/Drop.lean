@@ -85,7 +85,8 @@ theorem post_split {σ σ' : RtState} {d1 d2 : MachineData} {F K : List (BitVec 
     (hnb : ∀ x ∈ F ++ K, NewBlk σ0 m0 σ d1 x.1 x.2) (hFK : ∀ x ∈ F, ∀ y ∈ K, Apart x.1 x.2 y.1 y.2) :
     RtOk rt σ0 m0 σ' d2 ∧ ∀ x ∈ K, NewBlk σ0 m0 σ' d2 x.1 x.2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
-  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh⟩, fun x hx => ?_⟩
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩, fun x hx => ?_⟩
   · rcases hpost.2.2.2.2.1 a h with h | h | ⟨x, hx, hxa⟩
     · exact hrt.2 a h
     · exact .inr (unm_of_kept hk0 h)

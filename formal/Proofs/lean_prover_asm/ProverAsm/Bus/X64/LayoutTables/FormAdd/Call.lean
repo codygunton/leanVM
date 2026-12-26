@@ -104,7 +104,7 @@ theorem rt_call (hpre : FormAddPre rt S σ0 f g tf tg m0) {d : MachineData} (hk 
     RtOk rt (σX σ0 (gone tf tg)) m0 σ0 d := by
   have hrt := hpre.1
   have h0 : RtOk rt (σX σ0 (gone tf tg)) m0 σ0 m0 :=
-    ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0⟩
+    ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0, rfl, rfl⟩
   exact h0.frame0 (R := scratchRet m0 S) (fun a ha => hoff a ha) hk (fun a ha => (rtPre_stack_ok hrt ha).1)
     (fun a h => hrt.2.2.2.1 a h) fun l hl t ht h => hrt.2.2.2.2.2 l hl t ht h
 

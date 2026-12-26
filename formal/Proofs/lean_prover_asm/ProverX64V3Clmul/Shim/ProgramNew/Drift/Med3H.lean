@@ -46,7 +46,7 @@ theorem med3_spec [Host] {rt : Runtime} {S k d : Nat} (hp : Placed code k) (hS :
   intro σ xs v m ⟨hpre, hlt⟩
   obtain ⟨rt', hrt'⟩ := runtime_unm rt σ m
   obtain ⟨⟨hst, hinv, hlive, hscr, hgot, hgs⟩, hv, h1, hruns, hend, hreg, hdf⟩ := hpre
-  have hpre' : Median3Pre rt' S ⟨fun p => σ.own p ∨ (m.dmem.get? p).isNone, σ.live⟩ EntAt 32 xs v m := by
+  have hpre' : Median3Pre rt' S { σ with own := fun p => σ.own p ∨ (m.dmem.get? p).isNone } EntAt 32 xs v m := by
     refine ⟨⟨hst, (hrt' _ _).mpr ⟨fun _ h => .inl h, fun _ h => .inr h, hinv, fun _ h => h⟩,
       ⟨fun b hb i hi h => h.elim (hlive.1 b hb i hi) (not_none ((hlive.2.2 b hb).1 i hi)), hlive.2⟩,
       fun p hp h => h.elim (hscr p hp) (not_none (hst.2.2.isSome_of_inRange hp)),

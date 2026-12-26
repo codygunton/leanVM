@@ -113,7 +113,7 @@ theorem emptyAt {a : BitVec 64} {bs : List UInt8} (h : HoldsAt dm a bs) (j : Nat
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact usize h (j + 16) (by omega) h16 (by decide), rfl⟩
 
 /-- The runtime owns nothing; the leaf is live. -/
-def σ : RtState := ⟨fun _ ↦ False, [(nd, 544)]⟩
+def σ : RtState := ⟨fun _ ↦ False, [(nd, 544)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- The stack and the GOT. -/
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rsp) : RtPre rt 64 σ m := by

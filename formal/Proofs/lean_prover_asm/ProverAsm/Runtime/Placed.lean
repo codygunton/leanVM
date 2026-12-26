@@ -1,13 +1,13 @@
 module
 
-public import ProverAsm.Runtime.LocalJob
+public import ProverAsm.Runtime.SlotJob
 public import ProverAsm.Runtime.Bytes
 
 /-! # From the site's memory to the machine's, and back
 
 The machine of a dispatch starts from the entry's memory with the claims' stacks at any legal place (`Placed`), and ends in one
 without them (`EndMem`). A client states its facts of the real entry `D.m` (`EntryAt`): `EntryAt.ok` gives them for the machine's
-start, `LocalEnd.real` takes the job's result back to the real memory, and `drain_of_local` is the whole step for a `LocalJob`.
+start, `LocalEnd.real` takes the job's result back to the real memory, and `LocalJob.dispatch` and `SlotJob.dispatch` are the whole step for such a job.
 Nothing here is trusted. -/
 
 namespace ProverAsm.Runtime
@@ -289,17 +289,19 @@ theorem EndMem.rtStep (E : EntryAt D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) 
     · obtain ⟨k8, k9⟩ := k6 p hp
       exact ⟨h.mapped ((E.tls w hw).2.2.2.2.2.1 p hp).1 k8, k9⟩
 
-/-- **What a `LocalJob` leaves, in the real memory.** -/
+/-- **What a `LocalJob` or a `SlotJob` leaves, in the real memory.** -/
 theorem LocalEnd.real {U A : Prop} {R W : Claim → BitVec 64 → Prop}
-    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
-    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} {γ : Ghost} (E : EntryAt D)
-    (P : Placed D.S D.T D.stk D.σ D.m D.mem) (J : LocalJob D U A R W Q n B) (hp : LocalPost D U A W Q γ M)
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} (E : EntryAt D) (P : Placed D.S D.T D.stk D.σ D.m D.mem)
+    (hb : ∀ c q, ClaimOf D.T D.job.tasks c → R c q ∨ W c q → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧
+      ¬ D.Barred q ∧ ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q)
+    (hf : ∀ c bs d d', ClaimOf D.T D.job.tasks c → Q c bs d → (∀ q, R c q ∨ W c q ∨ InWords bs q → d'.get? q = d.get? q) → Q c bs d')
+    (hp : LocalPost D U A W Q γ M)
     (h : EndMem D.S D.T D.stk D.m j M d) : LocalMid D U A W Q γ d := by
   obtain ⟨cs, gs, lines', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := hp
   have job : ∀ c q, ClaimOf D.T D.job.tasks c → R c q ∨ W c q → d.get? q = M.get? q := fun c q hc hq ↦ by
-    obtain ⟨a1, -, -, a4, -⟩ := J.bytes c q hc hq
+    obtain ⟨a1, -, -, a4, -⟩ := hb c q hc hq
     exact h.eq (fun h' ↦ a1 (.inl (.inl h'))) fun h' ↦ a4 (.inl (.inl (counts_pool h')))
-  refine ⟨cs, gs, lines', h1, fun c hc ↦ ⟨J.frame c _ _ _ (h1.claimOf c hc) (h2 c hc).1 fun q hq ↦ ?_, (h2 c hc).2⟩, h3, fun hu ↦
+  refine ⟨cs, gs, lines', h1, fun c hc ↦ ⟨hf c _ _ _ (h1.claimOf c hc) (h2 c hc).1 fun q hq ↦ ?_, (h2 c hc).2⟩, h3, fun hu ↦
     ⟨(h4 hu).1, fun w hw q hq ↦ ?_⟩, h.rtStep E P h5, h6, fun q hq hn ↦ ?_, fun q hq hm ↦ ?_, fun ha q hm ↦ ?_, fun q hq ↦ ?_⟩
   · rcases hq with hq | hq | ⟨b, hb, hq⟩
     · exact job c q (h1.claimOf c hc) (.inl hq)
@@ -334,10 +336,6 @@ theorem LocalEnd.real {U A : Prop} {R W : Claim → BitVec 64 → Prop}
       · exact q6 h'
 
 end
-
-theorem Safe.post_mono [Host] {D : Disp} {Post Post' : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop}
-    {fp : X → Conf → Nat → Foot} (h : Safe D Post Inv fp) (hp : ∀ γ M, Post γ M → Post' γ M) : Safe D Post' Inv fp :=
-  ⟨h.init, h.good, h.start, h.move, h.ret, fun x C hI hw hn M hv hid ↦ hp _ _ (h.fin x C hI hw hn M hv hid)⟩
 
 section
 variable {D : Disp} [Host]
@@ -382,13 +380,49 @@ theorem lateFree_congr [Kraken.Labels] {σ σ' : RtState} {wp : BitVec 64} {T : 
     LateFree σ' wp T tbs q ↔ LateFree σ wp T tbs q := by
   unfold LateFree LateMem StartMem; rw [h.2]
 
-/-- **A late start keeps what a `LocalJob` left.** -/
+/-- A late start leaves the shared memory that is free for the claims. -/
+theorem LocalMid.late_free {U A : Prop} {W : Claim → BitVec 64 → Prop}
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {d d' : DataMem} {σ' : RtState}
+    (h : LocalMid D U A W Q γ d) (E : EntryAt D) (P : Placed D.S D.T D.stk D.σ D.m D.mem)
+    (hl : Late D.rt D.T D.wp D.tbs γ.rt d σ' d') {q : BitVec 64} (a1 : ¬ D.Local q) (a2 : (D.mem.get? q).isSome)
+    (a3 : ¬ RtMem D.σ D.T D.lines D.mem q) (a4 : ¬ D.Barred q) : d'.get? q = d.get? q := by
+  obtain ⟨cs, gs, lines', -, -, -, -, ⟨-, -, -, -, r5, -, r7⟩, -, -, h8, -⟩ := h
+  have hs : ¬ ∃ w < D.T, D.Stk w q := fun h' ↦ a1 (.inl (.inl h'))
+  have a3' : ¬ RtMem D.σ D.T D.lines D.m.dmem q := fun h' ↦ a3 (P.rtMem' hs h')
+  refine hl.same q fun h ↦ h.elim (fun h ↦ ?_) fun h ↦ h.elim (fun h' ↦ a3' (r5 q h')) fun h ↦
+    not_isSome h (h8 q a3' (by rw [← P.eq hs]; exact a2))
+  rcases (lateFree_congr r7).1 h with (h' | ⟨i, -, hi, h'⟩) | ⟨i, h0, hi, h'⟩
+  · exact a4 (.inl (.inr (.inr (.inr (.inr ⟨E.there.two, h'⟩)))))
+  · exact a1 (.inr (.inl (.inr ⟨E.idsOk, i, hi, by rw [E.idAt]; exact h'⟩)))
+  · refine a4 (.inl (.inr (.inl ⟨E.there.two, .inr (.inl ?_)⟩)))
+    have := (E.rt.2.1.2.2 _ E.there.live.2.1).2.1
+    unfold NoWrap workerBytes at this
+    unfold InRange workerBytes at *
+    bv_omega
+
+/-- A late start leaves the live blocks that the claims took from where blocks come from. -/
+theorem LocalMid.late_blk {U A : Prop} {W : Claim → BitVec 64 → Prop}
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {d d' : DataMem} {σ' : RtState}
+    (h : LocalMid D U A W Q γ d) (E : EntryAt D) (hl : Late D.rt D.T D.wp D.tbs γ.rt d σ' d') {b : BitVec 64 × Nat}
+    (hb : b ∈ γ.rt.live) {q : BitVec 64} (hs : RtMem D.σ D.T D.lines D.m.dmem q) (hq : InRange b.1 b.2 q) :
+    d'.get? q = d.get? q := by
+  obtain ⟨cs, gs, lines', -, -, -, -, ⟨r1, -, -, -, -, -, r7⟩, -⟩ := h
+  refine hl.same q fun h ↦ h.elim (fun h ↦ (E.late ((lateFree_congr r7).1 h)).2.1 hs) fun h ↦ h.elim (fun ho ↦ ?_) fun h ↦
+    not_isSome h (live_mapped r1 hb hq)
+  have := r1.2.1.1 b hb (q - b.1).toNat hq
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  exact this ho
+
+/-- **A late start keeps what a `LocalJob` or a `SlotJob` left.** -/
 theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
-    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
-    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} {γ : Ghost} {d d' : DataMem} {σ' : RtState}
-    (E : EntryAt D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) (J : LocalJob D U A R W Q n B)
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {d d' : DataMem} {σ' : RtState}
+    (E : EntryAt D) (P : Placed D.S D.T D.stk D.σ D.m D.mem)
+    (hb : ∀ c q, ClaimOf D.T D.job.tasks c → R c q ∨ W c q → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧
+      ¬ D.Barred q ∧ ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q)
+    (hf : ∀ c bs d d', ClaimOf D.T D.job.tasks c → Q c bs d → (∀ q, R c q ∨ W c q ∨ InWords bs q → d'.get? q = d.get? q) → Q c bs d')
     (h : LocalMid D U A W Q γ d) (hl : Late D.rt D.T D.wp D.tbs γ.rt d σ' d') :
     LocalReal D U A W Q { γ with rt := σ' } d' := by
+  have hmid := h
   obtain ⟨cs, gs, lines', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
   obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := h5
   have own : ∀ q, γ.rt.own q → RtMem D.σ D.T D.lines D.m.dmem q := r5
@@ -401,19 +435,9 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
       | false => exact absurd (.inr (.inl (by rw [← Option.not_isSome, e]; rfl))) hr
   have eq : ∀ q, (d.get? q).isSome → ¬ γ.rt.own q → ¬ LateFree D.σ D.wp D.T D.tbs q → d'.get? q = d.get? q := fun q hm ho hf ↦
     hl.same q fun h ↦ h.elim (fun h ↦ hf ((lateFree_congr r7).1 h)) fun h ↦ h.elim ho fun h ↦ not_isSome h hm
-  have job : ∀ c q, ClaimOf D.T D.job.tasks c → R c q ∨ W c q → d'.get? q = d.get? q := fun c q hc hq ↦ by
-    obtain ⟨a1, a2, a3, a4, -⟩ := J.bytes c q hc hq
-    have hs : ¬ ∃ w < D.T, D.Stk w q := fun h' ↦ a1 (.inl (.inl h'))
-    have a3' : ¬ RtMem D.σ D.T D.lines D.m.dmem q := fun h' ↦ a3 (P.rtMem' hs h')
-    refine eq q (h8 q a3' (by rw [← P.eq hs]; exact a2)) (fun h' ↦ a3' (own q h')) ?_
-    rintro ((h' | ⟨i, -, hi, h'⟩) | ⟨i, h0, hi, h'⟩)
-    · exact a4 (.inl (.inr (.inr (.inr (.inr ⟨E.there.two, h'⟩)))))
-    · exact a1 (.inr (.inl (.inr ⟨E.idsOk, i, hi, by rw [E.idAt]; exact h'⟩)))
-    · refine a4 (.inl (.inr (.inl ⟨E.there.two, .inr (.inl ?_)⟩)))
-      have := (E.rt.2.1.2.2 _ E.there.live.2.1).2.1
-      unfold NoWrap workerBytes at this
-      unfold InRange workerBytes at *
-      bv_omega
+  have job : ∀ c q, ClaimOf D.T D.job.tasks c → R c q ∨ W c q → d'.get? q = d.get? q := fun c q hc hq ↦
+    have ⟨a1, a2, a3, a4, _⟩ := hb c q hc hq
+    hmid.late_free E P hl a1 a2 a3 a4
   have cell : ∀ w < D.T, ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q → d'.get? q = d.get? q := fun w hw q hq ↦
     eq q (mapped_at (r2 w hw).1.2.2.2.2.2.2.2.2.1 hq) ((r2 w hw).2.2.2.1 q hq).1 fun h ↦ (E.late h).2.2 w hw hq
   have arr : ∀ q, InRange D.wp (workerBytes * D.T) q → d.get? q = D.m.dmem.get? q := fun q hq ↦ by
@@ -428,7 +452,7 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
     · exact E.arr_pool hq (counts_pool h')
     · exact b3 h'
     · exact b4 w hw h'
-    · exact (J.bytes c q (h1.claimOf c hc) (.inr h')).2.2.2.1 (.inl (.inr (.inl hp)))
+    · exact (hb c q (h1.claimOf c hc) (.inr h')).2.2.2.1 (.inl (.inr (.inl hp)))
   have ent : ∀ i < D.T, ∀ k, k + 1 ≤ workerBytes → d.get? (D.wp + BitVec.ofNat 64 (workerBytes * i + k)) =
       D.m.dmem.get? (D.wp + BitVec.ofNat 64 (workerBytes * i + k)) := fun i hi k hk ↦ arr _ (by
     have := (E.rt.2.1.2.2 _ E.there.live.2.1).2.2.2.1
@@ -438,7 +462,7 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
     rw [show ∀ a b : BitVec 64, a + b - a = b from fun a b ↦ by bv_omega, BitVec.toNat_ofNat]
     have := Nat.mul_le_mul_left 24 (Nat.succ_le_of_lt hi)
     omega)
-  refine ⟨⟨cs, gs, lines', h1, fun c hc ↦ ⟨J.frame c _ _ _ (h1.claimOf c hc) (h2 c hc).1 fun q hq ↦ ?_, fun b hb ↦ ?_⟩, h3,
+  refine ⟨⟨cs, gs, lines', h1, fun c hc ↦ ⟨hf c _ _ _ (h1.claimOf c hc) (h2 c hc).1 fun q hq ↦ ?_, fun b hb ↦ ?_⟩, h3,
     fun hu ↦ ⟨(h4 hu).1, fun w hw q hq ↦ (cell w hw q hq).trans ((h4 hu).2 w hw q hq)⟩, ⟨hl.rt, fun w hw ↦ ?_, r3, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rcases hq with hq | hq | ⟨b, hb, hq⟩
     · exact job c q (h1.claimOf c hc) (.inl hq)
@@ -495,7 +519,57 @@ theorem LocalJob.dispatch [Host] {D : Disp} {U A : Prop} {R W : Claim → BitVec
       Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' →
         LocalReal D U A W Q { γ with rt := σ' } d') Inv fp := by
   obtain ⟨X, Inv, fp, h⟩ := J.safe (E.ok P)
-  exact ⟨X, Inv, fp, h.post_mono fun _ _ h' _ _ _ hd _ _ hl ↦ (h'.real E P J hd).late E P J hl⟩
+  exact ⟨X, Inv, fp, h.post_mono fun _ _ h' _ _ _ hd _ _ hl ↦ (h'.real E P J.bytes J.frame hd).late E P J.bytes J.frame hl⟩
+
+/-- The slots in another memory: the same bytes in the slots and in their blocks. -/
+theorem SlotsAt.congr [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim → BitVec 64 → Prop}
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
+    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (J : SlotJob D U A K R W Q n B)
+    {e e' M d : DataMem} {cs : List Claim} {gs : Claim → List (BitVec 64 × Nat)} {γ γ' : Ghost} (h : SlotsAt D K e cs gs γ M)
+    (hV : ∀ w < D.T, ∀ q, K.V w q → d.get? q = M.get? q)
+    (hB : ∀ b ∈ γ.rt.live, ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines e q → d.get? q = M.get? q)
+    (hl : γ'.rt.live = γ.rt.live) (he : ∀ q, RtMem D.σ D.T D.lines e q → RtMem D.σ D.T D.lines e' q) : SlotsAt D K e' cs gs γ' d := by
+  intro w hw
+  obtain ⟨h1, h2⟩ := h w hw
+  rw [J.blocks w _ _ (hV w hw), hl]
+  refine ⟨J.keep w _ _ _ h1 fun q hq ↦ hq.elim (hV w hw q) fun ⟨b, hb, hq⟩ ↦ ?_, fun b hb ↦ ?_⟩
+  · obtain ⟨-, b1, b2⟩ := h2 b hb
+    exact hB b b1 q hq (b2 q hq)
+  · obtain ⟨b0, b1, b2⟩ := h2 b hb
+    exact ⟨b0, b1, fun q hq ↦ he q (b2 q hq)⟩
+
+/-- A claim's fact in another memory: `LocalEnd.real`'s and `LocalMid.late`'s premise. -/
+theorem SlotJob.pinned [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim → BitVec 64 → Prop}
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
+    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (J : SlotJob D U A K R W Q n B)
+    {cs : List Claim} {gs : Claim → List (BitVec 64 × Nat)} (c : Claim) (bs : List (BitVec 64 × Nat)) (d d' : DataMem)
+    (hc : ClaimOf D.T D.job.tasks c) (h : Pinned cs gs Q c bs d)
+    (he : ∀ q, R c q ∨ W c q ∨ InWords bs q → d'.get? q = d.get? q) : Pinned cs gs Q c bs d' := by
+  refine ⟨J.frame c bs d d' hc h.1 fun q hq ↦ he q ?_, h.2⟩
+  rcases hq with ⟨h | h, -⟩ | ⟨b, hb, -, h⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨b, hb, h⟩)
+
+/-- **A `SlotJob` for the contract**, for one place of the stacks: at the end of the site's wait `SlotReal` holds of the real memory. -/
+theorem SlotJob.dispatch [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim → BitVec 64 → Prop}
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
+    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (E : EntryAt D)
+    (P : Placed D.S D.T D.stk D.σ D.m D.mem) (J : SlotJob D U A K R W Q n B) :
+    ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
+      Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' →
+        SlotReal D U A K W Q { γ with rt := σ' } d') Inv fp := by
+  obtain ⟨X, Inv, fp, h⟩ := J.safe (E.ok P)
+  refine ⟨X, Inv, fp, h.post_mono fun γ M ⟨cs, gs, ht, hs, hp⟩ j _ d hd σ' d' hl ↦ ?_⟩
+  have hm := hp.real E P J.bytes J.pinned hd
+  have s1 : SlotsAt D K D.m.dmem cs gs γ d := hs.congr J (fun w hw q hq ↦ by
+      obtain ⟨a1, -, -, a4, -⟩ := J.slot w q hw hq
+      exact hd.eq (fun h' ↦ a1 (.inl (.inl h'))) fun h' ↦ a4 (.inl (.inl (counts_pool h'))))
+    (fun _ _ q _ hs ↦ hd.src E P hs) rfl fun q ↦ P.rtMem
+  refine ⟨cs, gs, ht, s1.congr J (fun w hw q hq ↦ ?_) (fun b hb q hq hs ↦ hm.late_blk E hl hb hs hq) hl.live fun _ h ↦ h,
+    hm.late E P J.bytes J.pinned hl⟩
+  obtain ⟨a1, a2, a3, a4, -⟩ := J.slot w q hw hq
+  exact hm.late_free E P hl a1 a2 a3 a4
 
 /-- The dispatch of `DrainSpecMachine` at the entry `m`, for one place of the claims' stacks. -/
 abbrev dispFor [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)

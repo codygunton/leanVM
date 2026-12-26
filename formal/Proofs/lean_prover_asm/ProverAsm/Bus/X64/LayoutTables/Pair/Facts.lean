@@ -35,7 +35,7 @@ set_option Elab.async false
 abbrev old (bP bL : Buf) : List (BitVec 64 × Nat) := bP.block 24 ++ bL.block 24
 
 /-- The runtime's memory at the entry with the old blocks, which `grow_one` may take back. -/
-def σX (σ0 : RtState) (bP bL : Buf) : RtState := ⟨fun a => σ0.own a ∨ InRegions (old bP bL) a, σ0.live⟩
+def σX (σ0 : RtState) (bP bL : Buf) : RtState := { σ0 with own := fun a => σ0.own a ∨ InRegions (old bP bL) a }
 
 /-- The function's outer memory: `σX`'s and the stack below the frame. -/
 def Out (σ0 : RtState) (bP bL : Buf) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
@@ -175,7 +175,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
   let c' : Buf := ⟨h'.cap.toNat, h'.ptr⟩
   have hb' : c'.block 24 = h'.block 24 := buf_block h'
   rw [← hb'] at hbl hlive hmov
-  obtain ⟨-, hinv, hla, hso, hown, hgs⟩ := id hpost
+  obtain ⟨-, hinv, hla, hso, hown, hgs, hth⟩ := id hpost
   have hrt' : RtAt rt σ' d2.dmem := ⟨hinv, hla, hgs⟩
   -- the live blocks: `c`'s erased, `c'`'s first
   have hpw : (c.block 24 ++ o.block 24 ++ R).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
@@ -219,7 +219,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
     unfold Buf.block
     simp [show c'.cap ≠ 0 by omega]
   have hxc : xc.length ≤ 24 * c'.cap := by show xc.length ≤ 24 * h'.cap.toNat; rw [hcap', hfull]; omega
-  refine ⟨σ', c', hcap', ?_, ⟨hrt', hown', hrt.hole.trans hhk⟩, hperm',
+  refine ⟨σ', c', hcap', ?_, ⟨hrt', hown', hrt.hole.trans hhk, hth.1.trans hrt.threads.1, hth.2.trans hrt.threads.2⟩, hperm',
     ⟨hsz, ?_, hal, hxc, fun x hx ↦ ⟨(hbl x hx).1, ?_⟩, ?_⟩,
     ⟨hos, hop0, hop8, hol, fun x hx ↦ ⟨?_, ?_⟩, fun i hi ↦ ?_⟩, ?_, hdf⟩
   · exact hpost
@@ -425,7 +425,7 @@ theorem heap_entry (hpre : PairPre rt S σ0 bP bL lP lL m0) :
     Heap rt σ0 bP bL m0 bP bL (NativeRustcX64.bytesOf m0.dmem bP.ptr (24 * lP))
       (NativeRustcX64.bytesOf m0.dmem bL.ptr (24 * lL)) m0 := by
   obtain ⟨hrt, -, hvP, hvL, hsP, hsL, -⟩ := id hpre
-  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0⟩, ?_,
+  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0, rfl, rfl⟩, ?_,
     buf_entry hpre (List.subset_append_left _ _) hvP hsP, buf_entry hpre (List.subset_append_right _ _) hvL hsL⟩
   -- the old blocks are live, once each: positive and apart
   have hpw : σ0.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hrt.2.2.1.2.1

@@ -33,7 +33,7 @@ set_option Elab.async false
 abbrev gone (tf tg : Option Node) : List (BitVec 64 × Nat) := formBlocks tf ++ formBlocks tg
 
 /-- The runtime's memory at the entry, with the blocks `bs` a callee may take back. -/
-def σX (σ0 : RtState) (bs : List (BitVec 64 × Nat)) : RtState := ⟨fun a => σ0.own a ∨ InRegions bs a, σ0.live⟩
+def σX (σ0 : RtState) (bs : List (BitVec 64 × Nat)) : RtState := { σ0 with own := fun a => σ0.own a ∨ InRegions bs a }
 
 /-- The result and `self`: only `add_scaled` and the copy write them. -/
 abbrev xs (m0 : MachineData) : List (BitVec 64 × Nat) := [(reg m0 .rdi, 24), (reg m0 .rsi, 24)]

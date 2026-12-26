@@ -115,7 +115,7 @@ theorem exit_post (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S)
     simpa using this
   have hnb' : ∀ x ∈ formBlocks n, NewBlk (σT σ0 tb) m0 σ st'.data x.1 x.2 := fun x hx => (hnb0 x hx).kept hk
   have hsw : SwapLive σ0 σ (formBlocks tb) (formBlocks n) := ⟨_, live_perm h, hlv⟩
-  refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_, hrt'.1.2.2⟩,
+  refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt'.1.1, hrt'.1.2.1, hfr.mono fun a h => ?_, fun a ha => ?_, hrt'.1.2.2, hrt'.threads⟩,
     hF ▸ hres, hsw, fun x hx => ⟨(hnb' x hx).1, (hnb' x hx).2.1, fun i hi =>
       ⟨?_, ((hnb' x hx).2.2 i hi).2, newBlk_not_stack hC (hnb' x hx) hi⟩⟩, hpw, hht, fun p hp ho => ?_,
       (df_leaf hm).trans hdf, hrt'.hole⟩
