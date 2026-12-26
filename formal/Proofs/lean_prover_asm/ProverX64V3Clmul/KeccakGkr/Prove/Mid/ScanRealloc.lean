@@ -70,7 +70,7 @@ theorem RtPost.monoG {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 
     RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, fun p hp ↦ h.2.2.2.1 p fun hx ↦
       hp (hx.imp_right (Or.imp_right (Or.imp_left (hG p)))),
-    fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.got⟩
+    fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.got, h.threads⟩
 
 omit [Kraken.Labels] in
 /-- **`usize`s at a new address** whose bytes are the old ones'. -/

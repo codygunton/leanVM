@@ -233,7 +233,7 @@ theorem load_of_wordAt {env : Env} {r o n v : Nat}
 theorem RtPost.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 64 → Prop}
     {m m' : MachineData} (h : RtPost rt S σ σ' G m m') (hG : ∀ a, G a → G' a) : RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h => h.imp id fun h => h.imp id fun h => h.imp (hG a) id,
-    fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.got⟩
+    fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.got, h.threads⟩
 
 /-- **Two runtime calls in a row**, the second with RSP where the first began and no more stack,
 its gift in the first's. -/

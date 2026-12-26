@@ -44,7 +44,7 @@ omit [Host] in
 theorem RtPost.mono [Kraken.Labels] {σ σ' : RtState} {G G' : BitVec 64 → Prop} {d1 d2 : MachineData}
     (h : RtPost rt Sr σ σ' G d1 d2) (hG : ∀ a, G a → G' a) : RtPost rt Sr σ σ' G' d1 d2 :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h' => h'.imp_right (Or.imp_right (Or.imp_left (hG a))),
-    fun a h' => (h.2.2.2.2.1 a h').imp_right (Or.imp_right (hG a)), h.got⟩
+    fun a h' => (h.2.2.2.2.1 a h').imp_right (Or.imp_right (hG a)), h.got, h.threads⟩
 
 /-- **What a call that frees the blocks `F` may write** (its memory, its scratch stack, `F`, what was not data
 memory), entered at the frame's base: no byte of the caller's and none of the new live blocks `K`, apart from
