@@ -830,8 +830,9 @@ theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Pl
     exact toNat_add_of_lt (by omega)
   have hrt1 : RtPre rt (Sc + 16 + onceFrame) σ st1.data := (h.body1 a).rtPre h.pre no_take (j := 48) a.rsp
     (by unfold onceFrame; omega)
-  refine run_at hpc1 (Eventually.bind (honce σ (Kraken.label! topoOnceClosureLabel) (fun m ↦ m = st1.data)
-    (fun _ _ m2 ↦ ClosPost rt Sc σ tb m0 m2) hclos st1.data ⟨rfl, hrt1, a.df, ?_, .inl hw3, ?_, fun p hp ↦ ?_,
+  refine run_at hpc1 (Eventually.bind (honce (fun _ ↦ True) σ (Kraken.label! topoOnceClosureLabel) (fun m ↦ m = st1.data)
+    (fun _ _ m2 ↦ ClosPost rt Sc σ tb m0 m2)
+    (fun m hm m1 h1 ↦ (hclos m hm m1 h1).mono fun _ h ↦ h.imp_right fun h ↦ ⟨h, trivial⟩) st1.data ⟨rfl, hrt1, a.df, ?_, .inl hw3, ?_, fun p hp ↦ ?_,
       fun l hl i hi hq ↦ ?_, hvt, by rw [a.rdx]; exact h.vnw, fun p hp ↦ ?_,
       h.err.frame a.kept fun p hp ↦ h.once_ret a hp, ?_⟩) fun st2 hst2 ↦ ?_)
   · have := h.al
@@ -854,7 +855,7 @@ theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Pl
   · rcases hst2 with ⟨hpc2, hr2, hsv, hdf2, hpost, -, -⟩ | hs
     · obtain ⟨m1, m2, -, -, hq, hk2, hw0, hs2⟩ := hpost hw3
       exact back hp h a (hpc2.trans hret1) hr2 hsv hdf2 hq hk2 hw0 hs2
-    · exact .done _ (.inr hs)
+    · exact .done _ (.inr hs.1)
 
 /-- **The setup with `TOPOLOGY` complete** returns at once. -/
 theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre rt (Sc + 176) σ m0)
@@ -893,7 +894,7 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
   refine .done _ (.inl ⟨?_, ?_, σ, T, rtPost_mono e.post fun p hp ↦ ?_, e.noGift, e.keepsLive,
     ⟨pf, ef, t1.of_agree fun i _ ↦ hsm _ id, t2.of_agree fun i _ ↦ hsm _ id, t3.of_agree fun i _ ↦ hsm _ id, t4⟩, hT,
     e.hole, e.newFromRt, fun h ↦ stdUsable_of_agree h (fun _ _ ↦ hsm _ id) (fun _ _ ↦ hsm _ id)
-      fun _ _ ↦ hsm _ id, fun h ↦ randomStatics_of_agree h fun _ _ _ _ ↦ hsm _ id⟩)
+      (fun _ _ ↦ hsm _ id) fun _ _ ↦ hsm _ id, fun h ↦ randomStatics_of_agree h fun _ _ _ _ ↦ hsm _ id⟩)
   · refine (show st.pc = Int64.ofBitVec _ from hpc).trans ?_
     rw [hret]
     exact Int64.ofBitVec_toBitVec _

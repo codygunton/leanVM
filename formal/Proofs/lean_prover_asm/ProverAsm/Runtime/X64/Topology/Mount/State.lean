@@ -168,7 +168,7 @@ theorem Ent.wr (he : Ent rt S σ0 tb m0) : WrOk σ0 [] m0 (WrF S m0) := by
 theorem Ent.img_still (he : Ent rt S σ0 tb m0) {r : Blk} (hr : r ∈ topoImageReads) {p : BitVec 64}
     (hp : InRange r.1 r.2 p) : ¬ Zone σ0 [] m0 p ∧ ¬ WrF S m0 p := by
   obtain ⟨h1, h2, h3⟩ := he.img.1 r hr
-  obtain ⟨h4, h5, -, -, -, h8⟩ := h3 p hp
+  obtain ⟨h4, h5, -, hs⟩ := h3 p hp
   obtain ⟨i, hi, hpi⟩ := inRange_off hp
   have h9 : (m0.dmem.get? p).isSome := hpi ▸ h1 i hi
   refine ⟨fun h ↦ h.elim h5 fun h ↦ h.elim (not_isNone_of_isSome h9) not_inBlks_nil, fun h ↦ ?_⟩
@@ -176,7 +176,7 @@ theorem Ent.img_still (he : Ent rt S σ0 tb m0) {r : Blk} (hr : r ∈ topoImageR
   · exact h4 (scr_ret he.stk hq)
   · obtain ⟨j, hj, hpj⟩ := inRange_off hq
     exact he.out.2 j hj (hpj ▸ .inl ⟨r, hr, hp⟩)
-  · exact h8 _ osf_mem hq
+  · exact hs ⟨_, mem_hrk osf_mem, hq⟩
 
 /-- A region of the image, as a walk's range. -/
 theorem Ent.img_win (he : Ent rt S σ0 tb m0) (hk : Kept m0.dmem m.dmem) {r : Blk} (hr : r ∈ topoImageReads)

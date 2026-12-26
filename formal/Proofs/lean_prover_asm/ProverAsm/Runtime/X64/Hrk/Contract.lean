@@ -125,6 +125,10 @@ structure HrkLibc [Host] {rt : Runtime} (R : Retries rt) (S : Nat) (e : BitVec 6
   read : ReadSpec R S e
   open64 : Open64Spec R S e
 
+/-- `std::sys::random::linux::hashmap_random_keys`'s label in the pinned prover. -/
+def hashmapRandomKeysLabel : Label :=
+  "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux19hashmap_random_keys"
+
 /-- `hashmap_random_keys`'s return: memory changed only in the runtime's memory, the scratch stack and `hrkWrites`
 (`RtPost` with `G` those bytes), the statics still valid for the next call (`RandomStatics`), the runtime given nothing,
 its live blocks unchanged, the hole left alone (`HoleKept`), the direction flag clear. RAX and RDX are any two words. -/

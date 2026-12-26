@@ -140,7 +140,7 @@ theorem ioG_ok (he : Ent rt S σ0 tb m0) (h : IoG p) : WrC S tb m0 p ∧ ¬ Stat
   · exact he.osf_ok h
   · refine ⟨.inr (.inr (.inr (.inl h))), fun ⟨r, hr, hq⟩ ↦ ?_⟩
     exact (he.std.2.2 p ⟨_, statx_std, h⟩).2.2
-      (.inr (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hq⟩))
+      (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hq⟩)
 
 omit [Kraken.Labels] in
 /-- A string's bytes stay. -/

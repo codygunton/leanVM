@@ -72,7 +72,7 @@ theorem eff_read {p : BitVec 64} {n : Nat} (h1 : RtPost rt S' σ σ' (InRange p 
     (h3 : σ'.live = σ.live) (h4 : HoleKept m m1) (h5 : m1.df = false) :
     Eff rt S' σ σ' NoG [(p, n)] [(p, n)] m m1 :=
   ⟨rtPost_mono h1 fun _ h ↦ .inr (inBlks_single.mpr h), fun q hq ↦ (h2 q hq).imp id .inl,
-    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun b hb _ hp ↦ .inr (.inr ⟨b, hb, hp⟩), h4, h5⟩
+    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun b hb _ hp ↦ .inr (.inr ⟨b, hb, hp⟩), h4, h5, fun _ hb ↦ .inl (h3 ▸ hb)⟩
 
 /-- `errno`, as a walk's range. -/
 theorem Ent.errno_win (he : Ent rt S σ0 tb m0) (hB : Body rt σ0 [] (WrF S m0) R m0 σ L m) (ho : ErrnoOwned σ m.dmem e) :

@@ -146,10 +146,10 @@ theorem io_img_rs (h : IoOk rt S σ tb take m) {r : Blk} (hr : r ∈ topoImageRe
     fun p hp ↦ .inl ⟨r, hr, hp⟩⟩
   simp only [wsI, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl
-  · exact Or.symm (apart_of_off h0 (Nat.zero_lt_succ _) h2 h4.2.1 fun i hi' hp ↦ (h3 _ (hi i hi')).2.2.2.2.2 _ osF_mem
-      hp)
+  · exact Or.symm (apart_of_off h0 (Nat.zero_lt_succ _) h2 h4.2.1 fun i hi' hp ↦ (h3 _ (hi i hi')).2.2.2 ⟨_, mem_hrk osF_mem,
+      hp⟩)
   · exact Or.symm (apart_of_off h0 (Nat.zero_lt_succ _) h2 h5.2.1 fun i hi' hp ↦
-      (h3 _ (hi i hi')).2.2.2.2.1 ⟨_, stSt_mem, hp⟩)
+      (h3 _ (hi i hi')).2.2.2 ⟨_, mem_std stSt_mem, hp⟩)
 
 /-- A region that `hashmap_random_keys` reads too. -/
 theorem io_hrk_rs (h : IoOk rt S σ tb take m) {r : Blk} (hr : r ∈ hrkReads) (h0 : 0 < r.2)
@@ -165,7 +165,7 @@ theorem io_hrk_rs (h : IoOk rt S σ tb take m) {r : Blk} (hr : r ∈ hrkReads) (
   rcases hw with rfl | rfl
   · exact hrn.2.2.2.2.2.1 _ osF_mem r hr
   · exact Or.symm (apart_of_off h0 (Nat.zero_lt_succ _) h1 h5.2.1 fun i hi hp ↦
-      (hsd.2.2 _ ⟨_, stSt_mem, hp⟩).2.2 (.inr (.inr ⟨r, hr', inRange_at h1 hi⟩)))
+      (hsd.2.2 _ ⟨_, stSt_mem, hp⟩).2.2 (.inr ⟨r, hr', inRange_at h1 hi⟩))
 
 /-- **What the functions read**: the caller's bytes, apart from the statics, each a byte with a name or in a GOT slot
 of the runtime's. -/

@@ -149,7 +149,7 @@ theorem affinity_up (h : SchedGetaffinitySpec rt S) (hle : S ≤ S') : SchedGeta
 
 theorem sysconf_up (h : SysconfSpec rt S) (hle : S ≤ S') : SysconfSpec rt S' := fun σ ↦
   Spec.weaken (h σ) (fun _ ⟨a, b⟩ ↦ ⟨callPre_down hle a, b⟩)
-    fun _ _ hm ⟨a, b⟩ ↦ ⟨oncePost_up hm.1.1.1 hle a, b⟩
+    fun _ _ hm ↦ oncePost_up hm.1.1.1 hle
 
 theorem lseek_up (h : Lseek64Spec rt S) (hle : S ≤ S') : Lseek64Spec rt S' := fun σ ↦
   Spec.weaken (h σ) (fun _ a ↦ callPre_down hle a) fun _ _ hm ↦ oncePost_up hm.1.1 hle

@@ -226,7 +226,10 @@ theorem Ent.osf_ok (he : Ent rt S σ0 tb m0) {p : BitVec 64} (hp : InRange (Krak
 theorem Ent.img_still (he : Ent rt S σ0 tb m0) {r : Blk} (hr : r ∈ topoImageReads) {p : BitVec 64}
     (hp : InRange r.1 r.2 p) : ¬ Zone σ0 [] m0 p ∧ ¬ WrC S tb m0 p := by
   obtain ⟨h1, h2, h3⟩ := he.img.1 r hr
-  obtain ⟨h4, h5, -, h6, h7, h8⟩ := h3 p hp
+  obtain ⟨h4, h5, -, hs⟩ := h3 p hp
+  have h6 : ¬ InRange (keysCell tb) keysBytes p := fun h ↦ hs ⟨_, mem_keys, h⟩
+  have h7 : ¬ StdStatic tb p := fun ⟨w, hw, h⟩ ↦ hs ⟨w, mem_std hw, h⟩
+  have h8 : ∀ w ∈ hrkWrites, ¬ InRange w.1 w.2 p := fun w hw h ↦ hs ⟨w, mem_hrk hw, h⟩
   obtain ⟨i, hi, hpi⟩ := inRange_off hp
   have h9 : (m0.dmem.get? p).isSome := hpi ▸ h1 i hi
   refine ⟨fun h ↦ h.elim h5 fun h ↦ h.elim (not_isNone_of_isSome h9) not_inBlks_nil, fun h ↦ ?_⟩
@@ -294,7 +297,7 @@ theorem Ent.hrk_still (he : Ent rt S σ0 tb m0) {r : Blk} (hr : r ∈ hrkReads) 
     unfold Apart at ha
     omega
   refine ⟨fun h ↦ h.elim (hpi ▸ (h2 i hi).2) fun h ↦ h.elim (not_isNone_of_isSome h9) not_inBlks_nil, fun h ↦ ?_⟩
-  have hkey : ¬ InRange (keysCell tb) keysBytes p := fun hq ↦ (he.keys.2.2.2.1 p hq).2.2.2.2 r hrr hp
+  have hkey : ¬ InRange (keysCell tb) keysBytes p := fun hq ↦ (he.keys.2.2.2.1 p hq).2.2.2 r hrr hp
   rcases h with hq | hq | hq | hq | ⟨-, hq | ⟨w, hw, hq⟩⟩
   · refine (hpi ▸ (h2 i hi).1 : ¬ scratchRet m0 S p) ?_
     rw [scratch_iff he.stk.1] at hq
@@ -302,7 +305,7 @@ theorem Ent.hrk_still (he : Ent rt S σ0 tb m0) {r : Blk} (hr : r ∈ hrkReads) 
     omega
   · exact hwr _ osf_mem hq
   · exact hkey (Nat.lt_of_lt_of_le hq (by decide))
-  · exact (he.std.2.2 p ⟨_, statx_std, hq⟩).2.2 (.inr (.inr ⟨r, hrr, hp⟩))
+  · exact (he.std.2.2 p ⟨_, statx_std, hq⟩).2.2 (.inr ⟨r, hrr, hp⟩)
   · exact hkey hq
   · exact hwr w hw hq
 

@@ -60,7 +60,7 @@ theorem Ent.io_ok (he : Ent rt S σ0 tb m0) (h : IoG p) : WrC S tb m0 p ∧ ¬ S
   rcases h with h | h
   · exact he.osf_ok h
   · exact ⟨.inr (.inr (.inr (.inl h))), fun ⟨r, hr, hq⟩ ↦ (he.std.2.2 p ⟨_, statx_std, h⟩).2.2
-      (.inr (.inr ⟨r, hrkRegions_write (List.mem_append_left _ hr), hq⟩))⟩
+      (.inr ⟨r, hrkRegions_write (List.mem_append_left _ hr), hq⟩)⟩
 
 theorem core_static {m : MachineData} (h : CoreWrites tb m p) : Statics tb p := by
   rcases h with h | h | h | ⟨-, h | ⟨w, hw, h⟩⟩

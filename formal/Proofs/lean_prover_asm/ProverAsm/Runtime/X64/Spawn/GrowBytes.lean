@@ -63,7 +63,7 @@ theorem grow_bytes_spec [Host] {rt : Runtime} {S S0 k : Nat} {tr : Steps} [Takes
   · rw [hc, hq]
     have hz : ∀ r, (σ.own r ∨ NativeRustcX64.Sym.Cfg.Unm m r ∨ b.In r) → Zone σ (bufBlk p cap) m r := fun r h ↦
       h.imp id fun h ↦ h.imp id (hin r)
-    refine ⟨⟨h11.saved, h16.1, h16.2.1, fun r hr ↦ h11.same r fun h' ↦ hr ?_, fun r hr ↦ ?_, h16.2.2⟩,
+    refine ⟨⟨h11.saved, h16.1.1, h16.1.2.1, fun r hr ↦ h11.same r fun h' ↦ hr ?_, fun r hr ↦ ?_, h16.1.2.2, h16.2⟩,
       fun r hr ↦ hz r (h17 r hr), fun R' hR' ↦ ⟨[], ?_⟩, fun x hx r hr ↦ ?_, h13, h11.df,
       fun x hx ↦ ?_⟩
     · exact h'.imp id fun h' ↦ h'.imp id fun h' ↦ h'.imp (fun h' ↦ h'.imp id (hin r)) id

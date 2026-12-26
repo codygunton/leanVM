@@ -49,8 +49,12 @@ def FindMountSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 
 /-- **The runtime with an open `/proc/self/mountinfo`**: `bs` is left to read from `fd`. -/
 def MountInfo.with {rt : Runtime} (M : MountInfo rt) (fd : BitVec 32) (bs : List UInt8) : Runtime where
+  budget := rt.budget
+  current := rt.current
   Inv σ d := rt.Inv σ d ∧ M.Rest σ d fd bs
   inv_frame σ d d' h he := ⟨rt.inv_frame σ d d' h.1 he, M.frame σ d d' fd bs h.2 he⟩
+  inv_rec σ d h := rt.inv_rec σ d h.1
+  inv_tls σ σ' d h h' := rt.inv_tls σ σ' d h.1 h'.1
 
 /-! ## The callees -/
 

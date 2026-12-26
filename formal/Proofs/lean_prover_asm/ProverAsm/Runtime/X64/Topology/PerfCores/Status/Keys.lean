@@ -64,7 +64,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVe
 theorem _root_.ProverAsm.Runtime.Topo.PerfCores.Ent.keys_off (he : Ent rt S σ0 tb m0)
     (hq : InRange (keysCell tb) keysBytes q) : ¬ Zone σ0 [] m0 q ∧ ¬ scratchRet m0 S q ∧ ¬ Stat q := by
   obtain ⟨h1, -, -, h4, -⟩ := he.keys
-  obtain ⟨g1, g2, -, -, g5⟩ := h4 q hq
+  obtain ⟨g1, g2, -, g5⟩ := h4 q hq
   obtain ⟨i, hi, hqi⟩ := inRange_off hq
   have h9 : (m0.dmem.get? q).isSome := hqi ▸ h1 i hi
   exact ⟨fun h ↦ h.elim g2 fun h ↦ h.elim (not_isNone_of_isSome h9) not_inBlks_nil, g1, fun ⟨r, hr, hr'⟩ ↦
@@ -89,7 +89,7 @@ theorem _root_.ProverAsm.Runtime.Topo.PerfCores.Ent.keys_state (he : Ent rt S σ
   have hq := hin i hi
   obtain ⟨g1, g2, -⟩ := he.keys_off hq
   obtain ⟨-, -, -, h4, -⟩ := he.keys
-  obtain ⟨-, -, -, -, g5⟩ := h4 _ hq
+  obtain ⟨-, -, -, g5⟩ := h4 _ hq
   rcases hw with hw | hw | hw | hw | ⟨hw, -⟩
   · refine g2 ?_
     rw [scratch_iff he.stk.1] at hw
@@ -270,7 +270,7 @@ theorem at841 (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParallelLa
     have hw := he.img.1 _ hset
     have hk2 := he.keys.2.1
     refine apart_of_off (by decide) (by decide) (Nat.le_trans (Nat.add_le_add_left (by decide) _) hk2) hw.2.1
-      fun i hi hq ↦ (hw.2.2 _ hq).2.2.2.1 (inRange_at hk2 (Nat.lt_of_lt_of_le hi (by decide)))
+      fun i hi hq ↦ (hw.2.2 _ hq).2.2.2 ⟨_, mem_keys, inRange_at hk2 (Nat.lt_of_lt_of_le hi (by decide))⟩
   refine Cr.step (j := 855) (ex' := stW B cnt cap) hp w841 he hS1 hC [(keysCell tb, 8)]
     [((Kraken.label! topoEmptySet).toBitVec, 32)] hpc (by decide +kernel) rfl ⟨rfl, rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.singleton_append, List.mem_cons, List.mem_singleton] at hr

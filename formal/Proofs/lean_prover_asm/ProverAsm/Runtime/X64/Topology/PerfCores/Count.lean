@@ -3,8 +3,8 @@ module
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Affinity
 public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
-public import Bridge.ProverAsm.Statement.Runtime.Libc
-public meta import Bridge.ProverAsm.Statement.Runtime.Libc
+public import Bridge.ProverAsm.Statement.Runtime.Setup
+public meta import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.Topology.PerfCores.WalkState

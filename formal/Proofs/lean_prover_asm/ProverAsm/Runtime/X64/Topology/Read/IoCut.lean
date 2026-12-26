@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Topology.HashSet.State
-public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 
 /-!
 # The symbolic state of the read functions' walks
