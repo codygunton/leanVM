@@ -150,18 +150,6 @@ def RecArgs.nLanes (a : RecArgs) : Nat := a.stack.length / 2 ^ (a.μ - 6)
 def RecArgs.script (a : RecArgs) (T : Nat) (chunkOf : Nat → Nat) : Script Unit :=
   recursiveOf a.levels a.μ T a.nLanes chunkOf a.stack.toArray a.B a.targetVal
 
-/-- The heap blocks that the call takes by value at `d`, and frees on each path that returns, each its buffer and its
-capacity in bytes, those of a positive capacity: the stack's, the `ProverData`'s (the NTT's evaluations and tables, the
-tree's nodes, and the codeword's unless it holds none, tag `2`), as `OpenArgs.taken`, and the basis's (`basisBlocks`). -/
-def RecArgs.taken (a : RecArgs) (d : DataMem) : List (BitVec 64 × Nat) :=
-  ([(a.stackBuf, 8 * wordOf d a.stackVec 8), (a.dataBufs.ev, 8 * wordOf d (off a.data 72) 8),
-    (a.dataBufs.tb, tableBytes * wordOf d (off a.data 96) 8),
-    (a.dataBufs.nodes, 32 * wordOf d (off a.data 120) 8)] ++
-    (if wordOf d a.data 8 = 2 then []
-      else [(BitVec.ofNat 64 (wordOf d (off a.data 56) 8), 8 * wordOf d (off a.data 48) 8)]) ++
-    basisBlocks d a.basis).filter
-    fun b ↦ 0 < b.2
-
 /-- The regions the call reads or writes besides the heap blocks. -/
 def RecArgs.regions (a : RecArgs) : List (BitVec 64 × Nat) :=
   [(a.ps, proverStateBytes), (a.stackVec, 24), (a.basis, basisBytes), (a.target, 24),
@@ -170,14 +158,10 @@ def RecArgs.regions (a : RecArgs) : List (BitVec 64 × Nat) :=
 /-- `recursive_prover_with_prepared_basis`'s entry state, with `S` bytes of stack: the runtime at
 `σ`, the pool set up with `T` threads and their scratches `sc`; RSP `8` mod `16`, the direction flag
 clear, its callees' needs (`CalleesPre`, the read-only data `recTables`); the arguments as
-`RecArgs` says. The `ProverState`'s blocks and `owned`, among them the blocks that the call takes (`RecArgs.taken`),
-are live; the regions and those blocks are
+`RecArgs` says. The `ProverState`'s blocks and `owned` are live; the regions and those blocks are
 apart, off the stack, none of the runtime's; the scratches none of them and none of the read-only
 data; the pool's memory and the statics a dispatch reads apart from the stack, the scratches, the
-regions and the blocks (`SharedApart`); the vtables of the jobs that it and its callees publish off all of these, and no byte
-of a scratch on the stack (`DispatchSafe`); the pool's threads do not write the read-only data (`LateApart`).
-It calls `transform` and `rows`, which reach `SCRATCH` (`ScratchIndexPre`). `OpenPre` gives the last three: it says them of
-more vtables and more tables. -/
+regions and the blocks (`SharedApart`). -/
 def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m : MachineData) :
     Prop :=
@@ -193,18 +177,10 @@ def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     reg m .r8 = a.target ∧ EAt m.dmem a.target a.targetVal ∧
     reg m .r9 = a.data ∧ ProverDataAt m.dmem a.data a.dataBufs a.μ a.ρ a.stack ∧
     stackArg m 1 = a.ps.toNat ∧ ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧
-    Mapped m.dmem (off (rspOf m) 8) 8 ∧ (∀ b ∈ a.owned, b ∈ σ.live) ∧ (∀ b ∈ a.taken m.dmem, b ∈ a.owned) ∧
-    (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧ Regions σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) ∧
+    Mapped m.dmem (off (rspOf m) 8) 8 ∧ (∀ b ∈ a.owned, b ∈ σ.live) ∧ (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧
+    Regions σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) ∧
     ScratchPre T sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ Statement.tableRegions (recTables ++ calleeTables)) ∧
-    SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m ∧
-    DispatchSafe σ S pool wp T sc (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables)
-      (a.regions ++ a.owned ++ a.psBufs.blocks) m ∧
-    LateApart σ T sc.tbs (Statement.tableRegions (recTables ++ calleeTables) ++
-      [(Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize)] ++
-      Statement.vtableRegions (Statement.dispatchVtables Statement.TranscriptTier.grindVtables) ++
-      Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    ScratchIndexPre S σ T pool wp cell sc
-      (a.regions ++ a.owned ++ a.psBufs.blocks ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) m
+    SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m
 
 /-- `recursive_prover_with_prepared_basis`'s return: as `OpenPost`, for the model's script beside
 any program `P` that accepts along it from the sponge and the trees `cs`. -/
