@@ -55,7 +55,8 @@ variable [Host] {c : Ctx} {it : BitVec 64} {g : Nat → BitVec 64} {σ : RtState
 
 /-- **From the first walk's return** (directive 56) to the epilogue, or to 66 at a mark. -/
 theorem w1_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
-    (hcl : s.1.Clean) {lim : List (Nat × Nat × Nat)} {d : DataMem}
+    (hcl : s.1.Clean) (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
+    {lim : List (Nat × Nat × Nat)} {d : DataMem}
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w1
       (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb lim d) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ bl eb tb, Ret c σ bl eb tb st') ∨
@@ -63,7 +64,7 @@ theorem w1_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
   obtain ⟨hg, m1, σ', nb, tb', -, hW⟩ := hA.p
   have hso : Sofar c σ' nb tb' st.data.dmem := hW.back.after
   have hb : Base c 56 σ' nb tb' st := base_of_at2 hA (C := w1) rfl hL hW.df hso
-  have hs := sc_headSlots hA (C := w1) rfl hg
+  have hs := sc_headSlots hA (C := w1) rfl hg hit
   have h0 : (w1.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA (C := w1) rfl).2
   have hwR : w1.regions g = baseRegions c := by
     have h : w1.regions g = _ := hg.regions _ _ _ [] [] [] [] [] 98 [] [] []

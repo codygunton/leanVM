@@ -64,6 +64,7 @@ variable [Host] {c : Ctx} {it : BitVec 64} {σ : RtState} {bl : List Region} {tb
 /-- **From the second walk's return** (directive 98) to the epilogue, or to iteration 1. -/
 theorem w2_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
     (hcl : s.1.Clean) (hwk1 : Walk (execInterp c.plan) .first s (.ok (true, y)))
+    (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
     (hR : SecondRet c it y
       (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ bl eb tb, Ret c σ bl eb tb st') ∨
@@ -72,7 +73,7 @@ theorem w2_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
   obtain ⟨hg, m1, σ', nb, tb', -, hW⟩ := hA.p
   have hso : Sofar c σ' nb tb' st.data.dmem := hW.back.after
   have hb : Base c 98 σ' nb tb' st := base_of_at2 hA (C := w2) rfl hL hW.df hso
-  have hs := sc_headSlots hA (C := w2) rfl hg
+  have hs := sc_headSlots hA (C := w2) rfl hg hit
   have h0 : (w2.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA (C := w2) rfl).2
   have hwR : w2.regions g = baseRegions c := by
     have h : w2.regions g = _ := hg.regions _ _ _ [] _ _ _ _ _ _ _ _

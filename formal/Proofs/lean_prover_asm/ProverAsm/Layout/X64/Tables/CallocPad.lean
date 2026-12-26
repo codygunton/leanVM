@@ -411,7 +411,7 @@ theorem frame_then_writes (hf : Frame rt σ σ' W G m m2) (hk : Kept m2.dmem m'.
   obtain ⟨hk0, hinv, hla, hs, ho, hgs⟩ := hf
   refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σ' _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
     LiveApart.of_kept hla hk, fun p hp ↦ (hw p fun h ↦ hp (.inr (.inl (.inr h)))).trans
-      (hs p fun h ↦ hp (h.imp id fun h ↦ h.imp .inl id)), ho, GotSlots.of_sameOutside hgs hw hgot⟩
+      (hs p fun h ↦ hp (h.imp id fun h ↦ h.imp .inl id)), ho, GotSlots.of_sameOutside hgs.1 hw hgot, hgs.2⟩
 
 /-- **At the function's return**, its `RtPost`: the callee-saved registers kept, every write on the scratch stack,
 the runtime's, unmapped or in the gift `G`. -/
@@ -531,7 +531,7 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
       rcases hq with hq | hq | hq
       · exact hga l hl i hi hq
       · exact hrt.2.2.2.2.2 l hl i hi (Commit.X64.Finish.scratch_ret (hframe _ hq))
-      · exact hrtp.2.2.2.2.2.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hq
+      · exact hrtp.2.2.2.2.2.1.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hq
   refine ⟨σ', reg m2 .rax, rtPost_of_frame (fun r hr ↦ hsv r (mem_savedRegs hr))
       (f3.mono (fun _ h ↦ h) fun _ h ↦ h.elim False.elim False.elim) fun q hq ↦ ?_,
     fun p hp ↦ (f3.2.2.2.2.1 p hp).imp_right fun h ↦ h.resolve_right fun h ↦ h.elim False.elim False.elim,
