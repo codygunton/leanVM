@@ -300,7 +300,7 @@ theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d :=
   rtpre_at hpre hS hf hd hk
-    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk, hgs, fun _ h ↦ .inl h⟩
+    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk, .refl hgs, fun _ h ↦ .inl h⟩
 
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem scratch_out (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) {d : MachineData}

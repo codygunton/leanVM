@@ -483,7 +483,7 @@ theorem ret_done (hrt : RtPre rt S σ0 m0) (hF : fsz ≤ S) (hgot : GotApart (re
     exact hex.2
   obtain ⟨hdf, hrt1, hh⟩ := kp_leaf hrt hF hgot hA hk h0 h1 hb hm hw hl
   obtain ⟨e1, e2, e3, e4⟩ := exitR hrt hF hA h0 h1 hm hpc hex hd
-  refine ⟨e1, e2, hdf, ⟨e3, hrt1.1.1, hrt1.1.2.1, e4.mono fun p h ↦ ?_, fun p hp ↦ ?_, hrt1.1.2.2⟩, hh⟩
+  refine ⟨e1, e2, hdf, ⟨e3, hrt1.1.1.1, hrt1.1.1.2.1, e4.mono fun p h ↦ ?_, fun p hp ↦ ?_, hrt1.1.1.2.2, hrt1.1.2⟩, hh⟩
   · exact h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left fun h ↦ h.elim id False.elim
   · exact (hrt1.2 p hp).imp_right fun h ↦ h.elim .inl fun h ↦ h.elim
 

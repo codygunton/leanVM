@@ -182,7 +182,7 @@ theorem PAt.of_writes (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     ProverX64V3Clmul.KeccakGkr.RtPre.at_frame (j := 0) M.on.rt Ffr (fun _ h ↦ h.elim)
       (by rw [hrsp, M.rsp]; exact (BitVec.sub_zero _).symm)
   have hOn' : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m' :=
-    SegOn.of_rt M.on hrt' (by rw [hrsp, M.rsp]) hdf hH' fun p hp ↦ by
+    SegOn.of_rt M.on hkd hrt' (by rw [hrsp, M.rsp]) hdf hH' fun p hp ↦ by
       obtain ⟨x, hx, -, hca, -⟩ := M.on.ro hp
       refine ⟨fun ho ↦ hca.2.2 _ hx (by rwa [ProverX64V3Clmul.Execute.SegWalk.base_off]),
         hkeepX p fun h ↦ ?_⟩

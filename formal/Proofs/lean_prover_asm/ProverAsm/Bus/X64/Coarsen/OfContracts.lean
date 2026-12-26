@@ -26,7 +26,7 @@ theorem coarsen_spec_of_contracts [Host] {k kr kf : Nat} {rt : Runtime} {S0 S : 
     (hc : Contracts rt S0 tb cell off) (hS : S0 + 224 ≤ S) : CoarsenSpec rt S := by
   have hres := ProverAsm.Runtime.X64.OfContracts.reserveCore_of_contracts (size := 16) (align := 8)
     hpr hpf hc (Nat.le_refl _) (by decide) (by decide) (by decide)
-  obtain ⟨-, -, -, -, hmal, -⟩ := hc
+  obtain ⟨-, -, -, -, -, -, hmal, -⟩ := hc
   exact coarsen_spec hp (hmal.up (by omega)) hres (by omega)
 
 end

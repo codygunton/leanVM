@@ -433,7 +433,8 @@ theorem held_mallocXD (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hd : d
     · exact .inr h
     · exact h.elim
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := ⟨hpost.rtAt, fun a h =>
-    (hown2 a h).elim (hrt.2 a) (fun h => .inr (unm_of_kept hk0 h)), hrt.hole.trans hal.2.2⟩
+    (hown2 a h).elim (hrt.2 a) (fun h => .inr (unm_of_kept hk0 h)), hrt.hole.trans hal.2.2,
+    hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩
   have hnb2 : ∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ' st2.data x.1 x.2 := fun x hx =>
     (hnb x hx).step hpost.1.2 hown2
   have hag : Agree st1.data.dmem st2.data.dmem (pad ++ s.blocks r) := fun p hp => hpost.2.2.2.1 p fun h => by

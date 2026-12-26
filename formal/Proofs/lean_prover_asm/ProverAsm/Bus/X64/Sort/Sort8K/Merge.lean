@@ -546,7 +546,7 @@ theorem x_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
   refine .done _ (.inl ⟨e1, e2, sort8M M.lt xs, ⟨e3, inv_leaf (iD := 1) (iC := 2) hpre hS rfl hA.wf hm hww
     (by decide) h0 hD hC hinv, LiveApart.kept hpre.1.2.2.1 (hA.kept.trans (hm.kept_ro hA.wf)),
     e4.mono fun a h => ?_, fun a h => .inl h,
-    GotSlots.frame hpre.1.2.2.2.2.1 fun l hl' i hi => e4 _ (got l hl' i hi)⟩, ?_, hperm, hsort,
+    GotSlots.frame hpre.1.2.2.2.2.1 fun l hl' i hi => e4 _ (got l hl' i hi), rfl, rfl⟩, ?_, hperm, hsort,
     (Coarsen.df_leaf hm).trans hdf⟩)
   · rcases h with h | h | h | h
     · rcases cov (g := g) hl hlim h0 hD hC h with ⟨h1, h2⟩ | h | h

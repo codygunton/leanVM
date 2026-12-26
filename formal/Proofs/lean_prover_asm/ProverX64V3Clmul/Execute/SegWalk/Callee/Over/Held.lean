@@ -199,7 +199,8 @@ theorem OStep.trans (hl : LiveApart σ m.dmem) (hB : ∀ b ∈ B, b ∈ σ.live)
     · exact .inr (.inl (isNone_of_kept hs1.frame.1 h))
     · exact hs1.src p h
   refine ⟨⟨fun p hp ↦ hs2.frame.1 p (hs1.frame.1 p hp), hs2.frame.2.1, hs2.frame.2.2.1,
-    fun p hp ↦ ?_, fun p hp ↦ hsrc p (hs2.frame.2.2.2.2.1 p hp), hs2.frame.2.2.2.2.2⟩,
+    fun p hp ↦ ?_, fun p hp ↦ hsrc p (hs2.frame.2.2.2.2.1 p hp), hs2.frame.2.2.2.2.2.1,
+      hs2.frame.2.2.2.2.2.2.1.trans hs1.frame.2.2.2.2.2.2.1, hs2.frame.2.2.2.2.2.2.2.trans hs1.frame.2.2.2.2.2.2.2⟩,
     fun b ↦ ?_, fun p hp ↦ hsrc p (hs2.src p hp), hs1.hole.trans hs2.hole⟩
   · have hn : ¬ (σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions B p) := by
       rintro (h | h | h)
@@ -279,7 +280,7 @@ theorem next (h : OH c σ m.dmem ctrl g mp) (G : c.Geo)
     (hs : OStep c σ (ob ctrl g) σ' (ob ctrl' g') m m') (ht : OTab m'.dmem c.hdr ctrl' g' mp')
     (he : g'.mask = 0 → NoWrap ctrl' 16 ∧ ∀ p, InRange ctrl' 16 p → ¬ c.Core p) :
     OH c σ' m'.dmem ctrl' g' mp' := by
-  refine ⟨ht, hs.frame.2.1, hs.frame.2.2.1, hs.frame.2.2.2.2.2, fun b hb ↦ (hs.live b).2 (.inr hb),
+  refine ⟨ht, hs.frame.2.1, hs.frame.2.2.1, hs.frame.2.2.2.2.2.1, fun b hb ↦ (hs.live b).2 (.inr hb),
     fun p hp ↦ hs.clear (h.off p hp), fun i hi ↦ ?_, he⟩
   have hp := inRange_off0 (b := addrOf overRehashPoolLabel) (n := 16) (by simpa using hi)
   rw [hs.get (h.off _ (.inl (.inr (.inr hp)))) (pool_wr G hp)]
@@ -301,7 +302,7 @@ theorem writes (h : OH c σ m.dmem ctrl g mp) (G : c.Geo) {B' : List Region}
     · exact SegWalk.mapped_byte (h.blk hb).1 hp
   refine ⟨⟨hk, c.rt.inv_frame σ _ _ h.inv fun p hp ↦ hw p fun h' ↦ hown p h' hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.la hk, fun p hp ↦ hw p fun h' ↦ hp ?_,
-    fun _ hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.got hw ?_⟩, fun b ↦ ?_,
+    fun _ hp ↦ .inl hp, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.got hw ?_, rfl, rfl⟩, fun b ↦ ?_,
     ?_, fun p _ hp ↦ ?_⟩
   · rcases h' with h' | h'
     · exact .inr (.inl h')
