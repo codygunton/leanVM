@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.GrowOneAlloc
 public import ProverX64V3Clmul.Execute.GrowStep
 
 /-!
@@ -25,6 +26,8 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.MemGrow ProverX64V3Clmul.Execute.Word
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.congr toNat_add_of_lt scratchRet_iff not_isNone_of_isSome)
 open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 
 /-! ## Generic facts -/
 
@@ -286,9 +289,9 @@ theorem zero_eval {env : Env} :
 /-- **After `calloc`**: `handle_alloc_error` (a stop) when RAX is null; otherwise the store, after
 `grow_one` (which may stop) when the table is full. -/
 theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
-    (hgrow : GrowOneSpecFor cellGrowOneSym 8 8 rt S) {st : MachineState}
+    (hgrow : GrowOneAllocFor cellGrowOneSym 8 8 rt S) {st : MachineState}
     (C : Called k rt S σ0 h0 len0 m0 n hv ps st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ σ hv' ps', Store k rt S σ0 h0 len0 m0 n σ hv' ps' st') st := by
   have hwf := postEnv_wf (k := k) h (d := st.data) C.kept
   have hm0 : Match (postEnv k m0 st.data) postS st.data :=
@@ -315,7 +318,7 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
       match_ofMachine ⟨rfl, trivial⟩
         ⟨(hm.regs .rsp _ fail_rsp).trans rfl, trivial⟩ trivial trivial trivial
     exact walk_then hp wFail hwf1 ⟨rfl, trivial⟩ hpc hm1
-      ⟨fun st2 ⟨_, _, hpc2⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc2.1⟩), trivial⟩
+      ⟨fun st2 ⟨_, _, hpc2⟩ ↦ .done _ (.inl ⟨_, by simp [allocFailureEntries], hpc2.1⟩), trivial⟩
   · -- A page, room in the table: the store.
     obtain ⟨σ, c⟩ := hcarry (hne hc2 rfl)
     obtain ⟨hrsp, hr15, -⟩ := post_regs
@@ -359,7 +362,7 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
       fun p hp ↦ hm.get?_mem0_ro hwf fun hw ↦ hp (written_ret post_mem.2.1 rfl h.base_noWrap hw)
     have c3 := c.push h hr3 (hm.kept_ro hwf) hso3
     have hdf3 : st1.data.df = false := hm.df.trans C.df
-    refine call_leafS (env := postEnv k m0 st.data) (Stp := AtStop) hpc (hgrow σ hv)
+    refine call_leafS (env := postEnv k m0 st.data) (Stp := AtAllocFailure) hpc (hgrow σ hv)
       (c3.growOnePre h hr3 hrdi3 hdf3) (fun st4 hpc4 hrsp4 hpost ↦ ?_) fun st' hs ↦ .done _ (.inl hs)
     obtain ⟨σ', h', hrt, hhdr, hcapEq, hcap, -, hlive, hcopy, hl, hmv, hown, -, -, hdf4⟩ := hpost
     rw [hrdi3] at hrt hhdr hown
@@ -523,10 +526,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h0 : VecHdr}
 
 /-- **The loop**, from its head, by induction on the pages left: the return, or a stop. -/
 theorem loop (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcalloc : CallocSpec rt S)
-    (hgrow : GrowOneSpecFor cellGrowOneSym 8 8 rt S) :
+    (hgrow : GrowOneAllocFor cellGrowOneSym 8 8 rt S) :
     ∀ fuel n σ hv ps st, Head k rt S σ0 h0 len0 m0 n σ hv ps st →
       (reg m0 .rsi).toNat / 65536 + 1 ≤ len0 + n + fuel →
-      Eventually (step1 Host.exe) (fun st ↦ Done rt S σ0 h0 len0 m0 st ∨ AtStop st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ Done rt S σ0 h0 len0 m0 st ∨ AtAllocFailure st) st := by
   intro fuel
   induction fuel with
   | zero =>
@@ -548,7 +551,7 @@ end
 
 /-- **`Mem::grow` meets its contract**, given `calloc`'s and `grow_one`'s. -/
 public theorem grow_spec [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed code k)
-    (hcalloc : CallocSpec rt S) (hgrow : GrowOneSpecFor cellGrowOneSym 8 8 rt S) : GrowSpec rt S := by
+    (hcalloc : CallocSpec rt S) (hgrow : GrowOneAllocFor cellGrowOneSym 8 8 rt S) : GrowSpec rt S := by
   intro σ h0 len0 m hpre
   rw [hp.label entry_at, entry_zero]
   refine Eventually.bind (entry_step hp hpre) fun st hst ↦ ?_

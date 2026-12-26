@@ -20,6 +20,7 @@ namespace ProverX64V3Clmul.Execute.HeapBase
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Calib
 open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.ExecuteMem2 ProverX64V3Clmul.Execute.Word
+open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_writes scratchRet_iff scratch_iff)
 open ProverAsm.Model.Execute (Mem Fault heapBase inK)
 
@@ -126,7 +127,7 @@ theorem after_k (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) (hlm : Lo
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       HeapRun rt S σ0 h t (t.log (kOf x)).2 tb m0 st'.data ∧
       ResOut st'.data.dmem (reg m0 .rdi) x (reg m0 .rcx) (reg m0 .r8) (t.log (kOf x)).1) ∨
-      AtStop st') st := by
+      AtAllocFailure st') st := by
   refine Eventually.bind (lookup_step hp H P hpc B) fun st' hst ↦ ?_
   rcases hst with ⟨kk, F | G⟩ | M
   · rw [log_of_found F.find F.lt]
@@ -180,7 +181,7 @@ theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullS
   have hcont : ∀ x : BitVec 64, inK (mm.word (cellOf m)) = .ok (kOf x) → ∀ {d st},
       Pushed m d → st.pc = Host.addrOf (k + 38) → Base m x d st →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-        HeapFullPost rt S σ mm h tb m st'.data) ∨ AtStop st') st :=
+        HeapFullPost rt S σ mm h tb m st'.data) ∨ AtAllocFailure st') st :=
     fun x hk _ _ P hpc B ↦ (after_k hp Hc hlm P hpc B).mono fun _ hs ↦
       hs.imp_left fun ⟨h1, h2, hrun, hres⟩ ↦ ⟨h1, h2, post_of_k hk hrun hres⟩
   by_cases hc : cellOf m < mm.used

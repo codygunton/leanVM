@@ -37,7 +37,8 @@ The `Mem` at RSI: the page table `Vec<Box<[Cell; PAGE]>>` at `0`, `used` at `736
   well formed (`GPow.Inv`, `Index.WF`: a power of two of slots, a tag byte each).
 
 The cell's address is not null (`covered`: its page is a live block). A miss in the index calls
-`GPow::log_miss` by its contract (`Hints.LogMissSpec`), which may stop.
+`GPow::log_miss` by its contract (`Hints.LogMissSpec`), which may stop on an allocation
+failure.
 
 ## The walks
 
@@ -182,9 +183,9 @@ def HeapFullPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mm : M
     | .ok (k, _) => WordAt m'.dmem (reg m .rdi) 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (reg m .rdi + 4#64) 4 k
     | .error f => FaultOut m'.dmem (reg m .rdi) (reg m .rcx) (reg m .r8) f
 
-/-- **The full contract of `heap_base::<Mem>`**, given `GPow::log_miss`'s. -/
+/-- **The full contract of `heap_base::<Mem>`**, given `GPow::log_miss`'s: it stops only on an allocation failure. -/
 def HeapFullSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ pt pg mm h tb, SpecOrStop (Kraken.label! entryLabel) (HeapFullPre rt S σ pt pg mm h tb)
+  ∀ σ pt pg mm h tb, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! entryLabel) (HeapFullPre rt S σ pt pg mm h tb)
     (HeapFullPost rt S σ mm h tb)
 
 /-! ## The states -/

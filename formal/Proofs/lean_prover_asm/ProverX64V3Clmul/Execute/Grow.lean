@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.Pop
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemGrow
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemGrow
@@ -22,7 +23,7 @@ The `Mem` at RDI: the page table `Vec<Box<[Cell; PAGE]>>` at `0` (capacity, poin
 
 The function's frame: five pushes, and the return slot of its calls (`growFrame`, 48 bytes).
 `grow_one` is `RawVec<Box<[Cell; PAGE]>>::grow_one`, called by its contract
-(`ProverAsm.Statement.RawVec.GrowOneSpecFor`, 8-byte elements aligned to 8).
+(`ProverAsm.Runtime.X64.GrowOneAlloc.GrowOneAllocFor`, 8-byte elements aligned to 8).
 -/
 
 namespace ProverX64V3Clmul.Execute.Grow
@@ -107,9 +108,9 @@ def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr
     ∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
       σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q
 
-/-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s. -/
+/-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s: it stops only on an allocation failure. -/
 def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h len, SpecOrStop (Kraken.label! entryLabel) (GrowPre rt S σ h len) (GrowPost rt S σ h len)
+  ∀ σ h len, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! entryLabel) (GrowPre rt S σ h len) (GrowPost rt S σ h len)
 
 /-! ## The walks -/
 
