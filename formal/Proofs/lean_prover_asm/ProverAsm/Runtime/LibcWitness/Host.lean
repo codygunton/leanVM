@@ -216,14 +216,6 @@ theorem host_starts : startStatics.map (fun l ↦ (addrOf l.1, l.2)) =
 theorem counter_mem [Kraken.Labels] (tb : BitVec 64) : (addrOf threadCounterLabel, 8) ∈ spawnStatics tb := by
   simp [spawnStatics, startStatics, threadCounterLabel]
 
-/-- The GOT slots of `threadSyms`, after the runtime's. -/
-theorem host_threadGot : ∀ l ∈ threadSyms, ∃ a, 0xA068 ≤ a ∧ a + 8 ≤ 0xA100 ∧ gotAddr l = BitVec.ofNat 64 a := by
-  have hc : ∀ l ∈ threadSyms, ∃ j < 6, lay.lookupGot l = some (0xA068 + 8 * j) := by decide +kernel
-  intro l hl
-  obtain ⟨j, hj, h⟩ := hc l hl
-  exact ⟨0xA068 + 8 * j, by omega, by omega,
-    congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 l _ h)⟩
-
 theorem host_topo : addrOf topologyLabel = topoW := by
   have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide +kernel)
   unfold addrOf

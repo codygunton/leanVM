@@ -296,7 +296,7 @@ the callees publish and of the sink the recursive prover hands to `transform` (`
 `transformVtables`, `rowsVtables`, `fillEqVtables`); the thread's block of thread-local storage at `tb`, the
 `tls_index` at `inTaskTlsIndexLabel` with offset `0` (local-dynamic), the thread's `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear; the memory `grind` reads besides its state (`GrindShared`, with the
-`WORKER_ID` at `cell`) apart from the stack, the read-only data and `rs`, and not the runtime's. -/
+`WORKER_ID` at `cell`) apart from the stack, the read-only data and `rs`, and not the runtime's; the closure's vtable and the `tls_index` too (`GrindRo`), but for the read-only data. -/
 def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64)
     (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   PanicFree S rs m ∧ TranscriptTier.RcAt m.dmem ∧ TablesAt m S (ts ++ calleeTables) ∧
@@ -309,8 +309,9 @@ def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
     VtablesAt m.dmem (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
-    ∀ q, TranscriptTier.GrindShared pool wp T tb cell m.dmem q →
-      ¬ InRegions (TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs) q ∧ ¬ σ.own q
+    (∀ q, TranscriptTier.GrindShared pool wp T tb cell m.dmem q →
+      ¬ InRegions (TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs) q ∧ ¬ σ.own q) ∧
+    ∀ q, TranscriptTier.GrindRo q → ¬ InRegions (TranscriptTier.stackRegion m S :: rs) q ∧ ¬ σ.own q
 
 /-! ## `stack_open::open_batch_mixed_whir_stacked` -/
 

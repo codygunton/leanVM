@@ -32,7 +32,9 @@ def hrkInsecure : Label :=
   assumption (A2) covers every read on it, whatever it names.
 `OS_FUNCTIONS` needs no value: the read-failure path compares it with `hrkOsTable`, writes `hrkOsTable` if
 it differs, and reads it only after that; it is in `hrkWrites`, as that path can go on to a normal return
-(an `EINTR` retried). -/
+(an `EINTR` retried).
+It speaks of a view in which each lookup of the environment, spawn or draw of random keys by another thread has not begun, or has ended. In the real bytes
+`ENV_LOCK` can count other readers, and `DEVICE`'s `Once` word can be `1`, at the entry or at a return (`TCB-runtime.md`: ENV-READERS, STD-RANDOM). -/
 def RandomStatics [Kraken.Labels] (d : DataMem) : Prop :=
   (∃ b ≤ 1, WordAt d (Kraken.label! hrkAvail).toBitVec 1 b) ∧
     (∃ b ≤ 1, WordAt d (Kraken.label! hrkInsecure).toBitVec 1 b) ∧

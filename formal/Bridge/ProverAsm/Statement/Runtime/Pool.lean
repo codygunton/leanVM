@@ -1022,7 +1022,9 @@ def StaticsReady [Kraken.Labels] (S : Nat) (σ : RtState) (rs : List (BitVec 64 
 such function), or the address of `__pthread_get_minstack` (the code calls any other word); the dispatcher has no spawn hook, and its
 `SPAWN_HOOKS`' state byte is `1` (not used yet) or `0`. (`getrandom`'s statics: `RandomStatics`.)
 PROPOSED, for the user's decision: std's stored stack size `MIN` is `0` (not read yet) or 2 MiB plus one, the default. A setup that finds another value takes the stack size from it and
-asks no environment (MinStack, `TCB-runtime.md`). -/
+asks no environment (MinStack, `TCB-runtime.md`).
+It speaks of a view in which each lookup of the environment, spawn or draw of random keys by another thread has not begun, or has ended. In the real bytes
+`ENV_LOCK` can count other readers, and `DEVICE`'s `Once` word can be `1`, at the entry or at a return (`TCB-runtime.md`: ENV-READERS, STD-RANDOM). -/
 def StdUsable [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop :=
   WordAt d (addrOf envLockLabel) 4 0 ∧
     (WordAt d (addrOf minStackDlsymLabel) 8 1 ∨ WordAt d (addrOf minStackDlsymLabel) 8 0 ∨
@@ -1108,7 +1110,8 @@ def ThreadGot (q : BitVec 64) : Prop :=
 def threadTlsIndexes : List Label := [currentTlsIndexLabel, spawnHooksTlsIndexLabel, workerIdTlsIndexLabel]
 
 /-- `ThreadGot`, and the `tls_index`es that a worker's start reads. They have a name of their own because contracts list `tls_index`es among their own regions, and the linker can make
-ONE index for all local-dynamic accesses of the module. So `WorkerMem`, which is off these regions, cannot hold them. -/
+ONE index for all local-dynamic accesses of the module. No code writes any of these bytes. So `WorkerMem`, which the read-only regions of a contract are off, does not hold them;
+the contracts say of them that they are off what the call writes (`SharedApart`, `GrindPre`). -/
 def ThreadRo (q : BitVec 64) : Prop := ThreadGot q ∨ ∃ l ∈ threadTlsIndexes, InRange (addrOf l) 16 q
 
 /-- **These words' values**: each slot holds its function (the final link binds eagerly, as for `runtimeSyms`), each vtable the closure's code, and
@@ -1138,13 +1141,12 @@ memory, `StartApart`, and these slots', vtables' and indexes' words in place (`T
 def StartReady [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem) : Prop :=
   2 ≤ T → (∀ q, StartMem σ T tbs q ∨ ThreadRo q → (d.get? q).isSome) ∧ StartApart σ T tbs ∧ ThreadImage d
 
-/-- **The memory of the pool's threads**: with two threads or more, each started worker's whole thread block (`threadBytes` at its handle; worker `0` is the dispatcher, whose handle is never set);
-each of the `T` workers' `WORKER_ID` word, in its block of thread-local storage at `tbs i`, what a worker's start writes
-(`StartMem`), and the GOT slots that the threads' code reads (`ThreadGot`). The pool's threads use it at any time, also
-during another thread's claim. -/
+/-- **The memory that the pool's threads write**: with two threads or more, each started worker's whole thread block (`threadBytes` at its handle; worker `0` is the dispatcher, whose handle is never set);
+each of the `T` workers' `WORKER_ID` word, in its block of thread-local storage at `tbs i`, and what a worker's start writes
+(`StartMem`). The pool's threads use it at any time, also during another thread's claim. What their code only reads is `ThreadRo`. -/
 def WorkerMem (σ : RtState) (wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
   (∃ i < T, (2 ≤ T ∧ 0 < i ∧ WordAt d (onceAddr wp i) 4 0 ∧ InRange (threadOf d wp i) threadBytes q) ∨
-    InRange (tbs i + addrOf workerIdDtpoffLabel) 8 q) ∨ (2 ≤ T ∧ (StartMem σ T tbs q ∨ ThreadGot q))
+    InRange (tbs i + addrOf workerIdDtpoffLabel) 8 q) ∨ (2 ≤ T ∧ StartMem σ T tbs q)
 
 /-- **What the pool's threads may write at any time**, also between a job's last claim and the end of the dispatch: what a worker's
 start writes (`StartMem`; a worker that waits writes its record's parker word and counts too), and the `WORKER_ID` of each worker
