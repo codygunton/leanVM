@@ -13,26 +13,26 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure0
 # `OnceLock<Box<[AtomicBool]>>::initialize` for absorb's flags (x86-64)
 
 `OnceLock::initialize`, which `absorb` calls through `Progress::claim`'s `get_or_init`, ingested as
-`ProverX64V3Clmul.Commit.MerkleProgressClosure0`. RDI is the `OnceLock` `L` (the box at `L`, the `Once` word at
-`L + 16`), RSI the closure's capture `nptr` (the flags' count).
+`ProverX64V3Clmul.Commit.MerkleProgressClosure0`. RDI is the `OnceLock` `L` (the box at `L`, the `Once` word at `L +
+16`), RSI the closure's capture `nptr` (the flags' count).
 
 - `b0`: the test of the `Once` word; `b1`: `ret` when it is `0` (complete);
-- `b2`: otherwise, 40 bytes of locals (`B` the frame's base, 48 below the entry's RSP): the closure's
-  `Option` of captures `c` at `B + 24` (`nptr`, then `L`), the closure's data at `B + 16` pointing to `c`, then
-  `Once::call(L + 16, B + 16, vtable)`;
+- `b2`: otherwise, 40 bytes of locals (`B` the frame's base, 48 below the entry's RSP): the closure's `Option` of
+  captures `c` at `B + 24` (`nptr`, then `L`), the closure's data at `B + 16` pointing to `c`, then `Once::call(L + 16,
+  B + 16, vtable)`;
 - `b3`: the locals released, `ret`.
 
-`once_init_run` is its run under any step relation that confines each step to what `initialize` reads
-(`onceInitRd`) and writes (`onceInitWr`) and in which `Once::call` returns as its contract states it (`CallRet`).
-`once_init_spec` proves `OnceInitSpec` from `Once::call`'s contract (`OnceCallSpec`) and the closure's
-(`ClosureSpec`): with the word `3` the closure allocates the flags and writes the box to `L`, and `Once::call`
-sets the word to `0`. `once_init_specIn` proves the confined contract `OnceInitSpecIn`, `Once::call` one step
-within `initialize`'s accesses (`OnceCallIn`, `call_in`) and the closure's confined run within them
-(`closure_in`). `at_call` runs `b2` to `Once::call`'s entry (`AtCall`); there `once_pre` is `Once::call`'s
-precondition, `closure_pre` and `closure_ret` meet the closure's contract as `Once::call` calls it,
-`OnceBack` is the state right after `Once::call` returned, where `initialize`'s postcondition already holds
-(`back_post`), and `once_back_step` runs `b3` from it. `once_init_to` is the run up to `Once::call`'s entry, and
-`once_call_in` that call as one step.
+`once_init_run` is its run under any step relation that confines each step to what `initialize` reads (`onceInitRd`)
+and writes (`onceInitWr`) and in which `Once::call` returns as its contract states it (`CallRet`). `once_init_spec`
+proves `OnceInitSpec` from `Once::call`'s contract (`OnceCallSpec`) and the closure's (`ClosureSpec`): with the word
+`3` the closure allocates the flags and writes the box to `L`, and `Once::call` sets the word to `0`.
+`once_init_specIn` proves the confined contract `OnceInitSpecIn`, `Once::call` one step within `initialize`'s accesses
+(`OnceCallIn`, `call_in`) and the closure's confined run within them (`closure_in`). `at_call` runs `b2` to
+`Once::call`'s entry (`AtCall`); there `once_pre` is `Once::call`'s precondition, `closure_pre` and `closure_ret` meet
+the closure's contract as `Once::call` calls it, `OnceBack` is the state right after `Once::call` returned, where
+`initialize`'s postcondition already holds (`back_post`), and `once_back_step` runs `b3` from it; `back_ret` runs `b3`
+from any memory that holds the return address. `once_init_to` is the run up to `Once::call`'s entry, and `once_call_in`
+that call as one step.
 -/
 
 namespace ProverAsm.Commit.X64.OnceInit
@@ -51,8 +51,8 @@ open ProverAsm.Commit.X64.Finish (load_of_wordAt)
 address), RSP 48 into it; region 1 the `OnceLock` at RDI. -/
 def eS : SState := init [56, 24] [(.rsp, .ptr 0 48), (.rdi, .ptr 1 0)]
 
-/-- The state after `Once::call`: RSP 8 above the frame's base. -/
-def rS : SState := init [56, 24] [(.rsp, .ptr 0 8)]
+/-- The state after `Once::call`: RSP 40 below the return address, the one region, which `b3` only reads. -/
+def rS : SState := { init [8] [(.rsp, .ptr 0 (-40))] with roRegions := [0] }
 
 /-- `initialize`'s stack: the closure's, `Once::call`'s and its own 48 bytes. -/
 abbrev initStack (Sc : Nat) : Nat := Sc + closureFrame + onceFrame + 48
@@ -127,10 +127,10 @@ theorem q2_regs : q2.out.reg .rsp = some (.ptr 0 0) ∧ q2.out.reg .rdi = some (
     q2.out.reg .rsi = some (.ptr 0 16) ∧ q2.out.reg .rdx = some (.label claimOnceVtableLabel) := by
   decide +kernel
 
-theorem q3_exit : q3.exit = .ret (.load 0 48 8) := by decide +kernel
+theorem q3_exit : q3.exit = .ret (.load 0 0 8) := by decide +kernel
 theorem q3_mem : q3.out.mem = [] := by decide +kernel
 theorem q3_keeps : keeps rS q3.out = true := by decide +kernel
-theorem q3_rsp : q3.out.reg .rsp = some (.ptr 0 56) := by decide +kernel
+theorem q3_rsp : q3.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_1_eq : label_1Offset = b2Offset := by decide +kernel
@@ -696,72 +696,92 @@ theorem OnceBack.of_ret (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 st
   obtain ⟨m1, m2, hcb1, -, hpost, hk23, hw0, hs23⟩ := hpost3 (once_pre h a).2.2.2.1
   exact ⟨hpc3.trans hret, by rw [hrsp3, a.rsp], back_post h a hsv23 hdf3 hcb1 hpost hk23 hw0 hs23⟩
 
+/-- **`b3` from any memory**: it releases the locals and returns, each step reading only the return address at the RSP
+of `initialize`'s entry `mi` and writing nothing. The memory is the one there: only the 8 bytes of the return address
+must be the entry's. -/
+theorem back_ret (hp : Placed code k) {mi : MachineData} (hst : StackOk mi 0) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b3Offset)) (hrsp : rspOf st.data = stackBelow mi 48 + 8#64)
+    (hret : ∀ i < 8, st.data.dmem.get? (rspOf mi + BitVec.ofNat 64 i) = mi.dmem.get? (rspOf mi + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc (InRange (rspOf mi) 8) (fun _ ↦ False) Host.exe) (fun s ↦ s.pc = retOf mi ∧
+      rspOf s.data = rspOf mi + 8#64 ∧ (∀ r, calleeSaved r = true → s.data.regs.get64 r = st.data.regs.get64 r) ∧
+      s.data.df = st.data.df ∧ s.data.dmem = st.data.dmem) st := by
+  have hb : stackBelow mi 0 = rspOf mi := by rw [stackBelow]; exact BitVec.sub_zero _
+  let env : Env := { frameEnv mi st.data 0 [] with roRegions := [0] }
+  have hwf : env.WF := by
+    refine Env.wf_of ⟨⟨fun i hi ↦ ?_, frame_noWrap hst⟩, trivial⟩ (List.pairwise_singleton _ _)
+    have h : stackBelow mi 0 + BitVec.ofNat 64 i = rspOf mi + BitVec.ofNat 64 i := by rw [hb]
+    show (st.data.dmem.get? (stackBelow mi 0 + BitVec.ofNat 64 i)).isSome
+    rw [h, hret i hi, ← h]
+    exact hst.2.2 i hi
+  have hm : Match env rS st.data := by
+    refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+    show rspOf st.data = stackBelow mi 0 + BitVec.ofInt 64 (-40)
+    rw [hrsp, hb, stackBelow, show BitVec.ofInt 64 (-40) = 18446744073709551576#64 by decide]
+    bv_omega
+  have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  refine exec_atAcc hk3 q3.run hwf.toWFRo (fun _ h ↦ by rw [q3_exit] at h; cases h) hpc hm
+    (fun r b n hb' i hi ↦ ?_) (fun r b n hb' hr i hi ↦ ?_) fun st4 hm4 hpc4 ↦ .done _ ?_
+  · match r, hb' with
+    | 0, hb' => cases hb'; rw [hb]; exact Cfg.inRange_base_add hi
+    | _ + 1, hb' => simp [env, frameEnv, Env.ofMachine] at hb'
+  · match r, hb' with
+    | 0, _ => exact hr (List.mem_singleton_self 0)
+    | _ + 1, hb' => simp [env, frameEnv, Env.ofMachine] at hb'
+  · rw [q3_exit] at hpc4
+    simp only [PcOk] at hpc4
+    refine ⟨?_, ?_, (hm.saved hm4 hwf rfl q3_keeps).1, hm4.df, hm4.dmem_eq hwf q3_mem⟩
+    · rw [hpc4]; exact load_ret (F := 0) (rest := []) hst hret
+    · show st4.data.regs.get64 .rsp = _
+      rw [hm4.regs .rsp _ q3_rsp]
+      exact frame_rsp (m := st.data) (rest := []) 0 8
+
+/-- The return address is as at `initialize`'s entry. -/
+theorem OnceBack.ret_byte (h : OnceInitPre rt (initStack Sc) σ n none m0) {st3 : MachineState}
+    (b : OnceBack k rt Sc n σ m0 st3) :
+    ∀ i < 8, st3.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) := by
+  intro i hi
+  have hT := (nums h).1
+  have htop := (nums h).2.1
+  have hiN : (rspOf m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + i := toNat_add_of_lt (by omega)
+  have hs : scratchRet m0 (initStack Sc) (rspOf m0 + BitVec.ofNat 64 i) := (sr_iff h _).2 (by omega)
+  obtain ⟨-, -, _, _, hr, -⟩ := b
+  refine hr.2.2.2.1 _ fun h' ↦ ?_
+  rcases h' with h' | h' | h' | h'
+  · exact h.1.2.2.2.1 _ hs h'
+  · rw [s0_iff h] at h'; omega
+  · exact (lock_off h h').2.2 hs
+  · exact not_isNone_of_isSome (smap h hs) h'
+
+/-- **A return of `b3` in the memory of the cut is one in `initialize`'s contract**: the postcondition reads the
+callee-saved registers, the direction flag and the memory. -/
+theorem OnceBack.ret_of {st3 st4 : MachineState} (b : OnceBack k rt Sc n σ m0 st3) (hpc : st4.pc = retOf m0)
+    (hrsp : rspOf st4.data = rspOf m0 + 8#64)
+    (hsv : ∀ r, calleeSaved r = true → st4.data.regs.get64 r = st3.data.regs.get64 r)
+    (hdf : st4.data.df = st3.data.df) (hd4 : st4.data.dmem = st3.data.dmem) :
+    RetOf (OnceInitPost rt (initStack Sc) σ n none) m0 st4 := by
+  refine ⟨hpc, hrsp, ?_⟩
+  obtain ⟨-, -, σ', fp', hr, h1, h2, h3, h4, h5, h6, h7⟩ := b
+  have hr' : RtPost rt (initStack Sc) σ σ' (InRange (reg m0 .rdi) 24) m0 st4.data := by
+    refine ⟨⟨fun r hr0 ↦ (hsv r hr0).trans (hr.1.1 r hr0), by rw [hd4]; exact hr.1.2⟩, ?_⟩
+    rw [hd4]; exact hr.2
+  refine ⟨σ', fp', hr', h1, h2, hdf.trans h3, by rw [hd4]; exact h4, fun hn ↦ ?_, h6, fun q hq hn ↦ ?_⟩
+  · obtain ⟨h51, h52, ⟨h53, h54, h55⟩, h56⟩ := h5 hn
+    exact ⟨h51, by rw [hd4]; exact h52, ⟨by rw [hd4]; exact h53, h54, h55⟩, h56⟩
+  · rw [hd4]; exact h7 q hq hn
+
 /-- **From right after `Once::call`'s return**: `b3` releases the locals and returns. -/
 theorem once_back_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
     (h : OnceInitPre rt (initStack Sc) σ n none m0) {st3 : MachineState} (b : OnceBack k rt Sc n σ m0 st3) :
     Eventually tr (RetOf (OnceInitPost rt (initStack Sc) σ n none) m0) st3 := by
-  -- `b3`: the locals released, `ret`.
-  obtain ⟨hpc3, hrsp3, hpost⟩ := b
-  have hsown : ∀ q, scratchRet m0 (initStack Sc) q → ¬ σ.own q := h.1.2.2.2.1
-  have hkAll : ∀ q, ¬ σ.own q → (m0.dmem.get? q).isSome → (st3.data.dmem.get? q).isSome := fun q ho hm ↦ by
-    obtain ⟨_, _, hr, -⟩ := hpost
-    exact hr.keepOff q ho hm
-  have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hwf3 : (frameEnv m0 st3.data 48 [(reg m0 .rdi, 24)]).WF := by
-    obtain ⟨hT, htop, hreg, -⟩ := nums h
-    obtain ⟨hLw, hLo⟩ := hreg _ List.mem_cons_self
-    simp only at hLw hLo
-    have hB := base_toNat h
-    have hfs : ∀ i < 56, scratchRet m0 (initStack Sc) (stackBelow m0 48 + BitVec.ofNat 64 i) := fun i hi ↦
-      frame_scratch h (o := 0) (len := 56) (by omega) (by rw [off, BitVec.add_zero]; exact inRange_add hi (by omega))
-    refine Env.wf_of ⟨⟨fun i hi ↦ hkAll _ (hsown _ (hfs i hi)) (smap h (hfs i hi)), ?_⟩,
-      ⟨fun i hi ↦ hkAll _ (lock_off h (Cfg.inRange_base_add hi)).1 (h.2.2.2.1 i hi), hLw⟩, trivial⟩
-      (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
-    · show (stackBelow m0 48).toNat + (48 + 8) ≤ 2 ^ 64; omega
-    · rw [List.mem_singleton] at he; subst he
-      show (stackBelow m0 48).toNat + (48 + 8) ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 24 ≤ (stackBelow m0 48).toNat
-      omega
-  have hm3 : Match (frameEnv m0 st3.data 48 [(reg m0 .rdi, 24)]) rS st3.data := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show rspOf st3.data = (stackBelow m0 48) + BitVec.ofInt 64 8
-    rw [hrsp3, show BitVec.ofInt 64 8 = 8#64 by decide]
-  refine (exec_atAcc (R := fun st ↦ Match (frameEnv m0 st3.data 48 [(reg m0 .rdi, 24)]) q3.out st.data ∧
-      PcOk (frameEnv m0 st3.data 48 [(reg m0 .rdi, 24)]) q3.exit (Host.addrOf (k + b3Offset + b3.length)) st)
-    hk3 q3.run hwf3.toWFRo (fun _ h ↦ by rw [q3_exit] at h; cases h) hpc3 hm3 (frame_in h).1 (frame_in h).2
-    fun st h1 h2 ↦ .done _ ⟨h1, h2⟩).thenR hlift fun st4 ⟨hm4, hpc4⟩ ↦ .done _ ?_
-  rw [q3_exit] at hpc4
-  simp only [PcOk] at hpc4
-  have hd4 : st4.data.dmem = st3.data.dmem := hm4.dmem_eq hwf3 q3_mem
-  have hsv34 : Saved st3.data st4.data := hm3.saved hm4 hwf3 rfl q3_keeps
-  refine ⟨?_, ?_, ?_⟩
-  · -- The return address, kept.
-    rw [hpc4]
-    refine load_ret (F := 48) (rest := [(reg m0 .rdi, 24)]) (StackOk.mono h.1.1
-      (Nat.le_trans (by decide : 48 ≤ 192) (Nat.le_add_left 192 Sc))) fun i hi ↦ ?_
-    have hT := (nums h).1
-    have htop := (nums h).2.1
-    have hiN : (rspOf m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + i := toNat_add_of_lt (by omega)
-    have hs : scratchRet m0 (initStack Sc) (rspOf m0 + BitVec.ofNat 64 i) := (sr_iff h _).2 (by omega)
-    obtain ⟨_, _, hr, -⟩ := hpost
-    refine hr.2.2.2.1 _ fun h' ↦ ?_
-    rcases h' with h' | h' | h' | h'
-    · exact hsown _ hs h'
-    · rw [s0_iff h] at h'; omega
-    · exact (lock_off h h').2.2 hs
-    · exact not_isNone_of_isSome (smap h hs) h'
-  · show st4.data.regs.get64 .rsp = _
-    rw [hm4.regs .rsp _ q3_rsp]
-    exact frame_rsp (m := st3.data) (rest := [(reg m0 .rdi, 24)]) 48 8
-  · -- the postcondition reads the callee-saved registers, the direction flag and the memory
-    obtain ⟨σ', fp', hr, h1, h2, h3, h4, h5, h6, h7⟩ := hpost
-    have hr' : RtPost rt (initStack Sc) σ σ' (InRange (reg m0 .rdi) 24) m0 st4.data := by
-      refine ⟨⟨fun r hr0 ↦ (hsv34.1 r hr0).trans (hr.1.1 r hr0), by rw [hd4]; exact hr.1.2⟩, ?_⟩
-      rw [hd4]; exact hr.2
-    refine ⟨σ', fp', hr', h1, h2, hm4.df.trans h3, by rw [hd4]; exact h4, fun hn ↦ ?_, h6, fun q hq hn ↦ ?_⟩
-    · obtain ⟨h51, h52, ⟨h53, h54, h55⟩, h56⟩ := h5 hn
-      exact ⟨h51, by rw [hd4]; exact h52, ⟨by rw [hd4]; exact h53, h54, h55⟩, h56⟩
-    · rw [hd4]; exact h7 q hq hn
+  refine (back_ret hp (StackOk.mono h.1.1 (Nat.zero_le _)) b.1 b.2.1 (b.ret_byte h)).thenR (fun s P hs ↦ hlift s P
+    (Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) hs)) fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
+      .done _ (b.ret_of h1 h2 h3 h4 h5)
+  obtain ⟨i, hi, rfl⟩ := off_of_inRange hq
+  have hT := (nums h).1
+  have htop := (nums h).2.1
+  have hiN : (rspOf m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + i := toNat_add_of_lt (by omega)
+  exact .inl (.inl ((sr_iff h _).2 (by rw [off, hiN]; omega)))
 
 /-- **From `Once::call`'s entry** with the word `3`: `Once::call`'s run to its return (`hcall`, as its
 contract states it), then `once_back_step`. -/

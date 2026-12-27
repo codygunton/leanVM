@@ -19,7 +19,8 @@ the runtime's memory, is the last step of a segment.
 
 `claim_seg2` starts from the memory that `Once::call` returned. Between two segments other calls take steps, so to use
 it in `SinkCodeSteps` the cut must first survive them (`stable`). `ClaimCut` as it is does not: it fixes the memory by
-`OnceInitPost`, which names all changes since `initialize`'s entry, and the flags as clear.
+`OnceInitPost`, which names all changes since `initialize`'s entry, and the flags as clear. `Keep/SegBack.lean` has the
+return in a changed memory.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
