@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.ImageGather
+public import ProverAsm.Commit.X64.Keep.CallOff
 public import ProverAsm.Commit.X64.Keep.PoolOff
 public import ProverAsm.Contract.Commit.CallerMem
 import ProverAsm.Heavy
@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 # `transform`'s clause on its caller's memory, at each call of `commit_keeping`
 
 `call_mem` proves `CallerMem` at each call of `transform`, from the start's facts: `CommitPre`, `OodEntry` (for
-`IN_TASK`)
-and the loaded image (`ImageSource`). The stack argument is the first word of `prove_execution`'s frame. `IN_TASK`'s
+`IN_TASK`) and the loaded image (`ImageSource`). The stack argument is the first word of `prove_execution`'s frame.
+`IN_TASK`'s
 byte and the read-only data are off all that the fragment writes, so they are as at the start (`offStart_same`).
 -/
 
@@ -73,7 +73,7 @@ theorem call_mem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have t240 : (frameAt m0 240).toNat = (rspOf m0).toNat + 240 := toNat_add_ofNat _ _ (by omega)
   have t480 : (frameAt m0 480).toNat = (rspOf m0).toNat + 480 := toNat_add_ofNat _ _ (by omega)
   -- a held region of `OodEntry` other than `IN_TASK`'s byte or the message
-  obtain ⟨hPi, slot⟩ := first_it h ho hS
+  obtain ⟨hPi, slot⟩ := inTask_start h ho hS
   have held : ∀ {r : BitVec 64 × Nat}, r ∈ Ood.Entry.heldR sc m0 msg → ∀ {q}, InRange r.1 r.2 q →
       CallerByte Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) d q ∧
         d.dmem.get? q = m0.dmem.get? q := fun {r} hr {q} hq => by
@@ -132,7 +132,7 @@ theorem call_mem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [e0] at hq'
     have hfr := hF.inFrag_slot (o := 0) (n := 8) (by decide) hq'
     refine callerByte_of hrt h8 hk hbuf (prot_frame h hS hfr) (gotApart_byte hF.gotApart hfr)
-      (first_stackArg h hSr hd hrt hq).2 (fun hx => ?_) fun hx => frame_not_reads h hfr (used_start hrt hx)
+      (call_stackArg h hSr hd hrt hq).2 (fun hx => ?_) fun hx => frame_not_reads h hfr (used_start hrt hx)
     rw [inRange_iff (by omega), t0] at hq'
     rw [inRange_iff (by omega), t240] at hx
     omega
@@ -145,7 +145,7 @@ theorem call_mem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   · -- `transform`'s arguments and tables
     rw [hsi] at hN' ⊢
     rw [hdi]
-    obtain ⟨rfl, rfl⟩ := nttAt_unique hN' hN.1
+    obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN' hN.1
     have blk : ∀ r ∈ tableBlocks m0 ev' tb', ¬ InRange r.1 r.2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) :=
       fun r hr hx => hPi.not_fresh (hN.2 r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) hx)).1 hx
     rintro ⟨r, hr, hx⟩
@@ -157,7 +157,7 @@ theorem call_mem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         · exact slot 320 windowBytes (by decide) hx
         · exact hPi.not_fresh hbuf hx
         · exact slot 240 32 (by decide) hx
-        · exact first_it_msg ho hx
+        · exact inTask_msg ho hx
       · rcases List.mem_cons.mp hr with rfl | hr
         · exact slot 1712 nttBytes (by decide) hx
         · exact blk r hr hx

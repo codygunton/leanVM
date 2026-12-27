@@ -1,8 +1,8 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.CallDrain
 public import ProverAsm.Commit.X64.Keep.ImageSource
 public import ProverAsm.Commit.X64.Keep.PoolOff
+public import ProverAsm.Commit.X64.Keep.SinkEntry
 import ProverAsm.Heavy
 
 /-!
@@ -25,20 +25,6 @@ open ProverAsm.Contract.Commit ProverAsm.Contract.Commit.Merkle ProverAsm.Model.
 
 public section
 
-/-- A read byte is in the environment word, or in what the sink's code only reads of the linked file. -/
-theorem read_cases [Kraken.Labels] {m0 : MachineData} {q : BitVec 64} (hq : q ∈ readAddrs m0) :
-    InRange (frameAt m0 296) 8 q ∨ InRegions sinkRo q := by
-  obtain ⟨r, hr, hq⟩ := List.mem_flatMap.mp hq
-  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
-  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add (List.mem_range.mp hi)
-  rcases List.mem_append.mp hr with hr | hr
-  · exact .inr ⟨r, List.mem_append_left _ hr, hin⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl
-    · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, hin⟩
-    · exact .inl hin
-    · exact .inr ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hin⟩
-
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
@@ -58,14 +44,14 @@ theorem job_inputs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
         ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q := by
   intro ev' tb' hN' q hq
   rw [hsi] at hN' hq
-  obtain ⟨rfl, rfl⟩ := nttAt_unique hN' hN.1
+  obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN' hN.1
   have hF := h.2.2.1
   have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
   have hR := hI.readStart h
   -- a protected byte off the sink's slots of the frame and off its read-only memory
   have ro : Prot σ0 T sc m0 q → ¬ InRange (frameAt m0 1344) 328 q → ¬ InRange (frameAt m0 296) 8 q →
       ¬ InRegions sinkRo q → ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q :=
-    fun hP hb he hro => prot_off_job h hS hps hJ hj hP hb fun hx => (read_cases hx).elim he hro
+    fun hP hb he hro => prot_off_job h hS hps hJ hj hP hb fun hx => (readAddrs_cases hx).elim he hro
   -- a buffer of the table
   have blk : ∀ r ∈ tableBlocks m0 ev' tb', InRange r.1 r.2 q →
       ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q := fun r hr hin => by
@@ -134,7 +120,6 @@ end
 
 end
 
-#guard_axioms read_cases
 #guard_axioms job_inputs
 
 end ProverAsm.Commit.X64.Keep

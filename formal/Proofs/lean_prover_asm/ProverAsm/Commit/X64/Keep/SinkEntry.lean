@@ -1,8 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.PoolOff
-public import ProverAsm.Commit.X64.Keep.ReadPlace
-public import ProverAsm.Commit.X64.Keep.CallDrain
+public import ProverAsm.Commit.X64.Keep.CallOff
 import ProverAsm.Heavy
 
 /-!
@@ -81,7 +80,7 @@ theorem job_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d) :
     ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
       ¬ keepArena σ0 T sc lanes m0 pin (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
-  obtain ⟨hP, hf⟩ := first_it h ho hS
+  obtain ⟨hP, hf⟩ := inTask_start h ho hS
   refine ⟨fun hx => hx.elim ?_ fun hx => rtMem_not_prot (keep_heap_src hps hJ hx) hP, fun hx => rtMem_not_prot hx.1 hP⟩
   exact not_readJ h hS hps hP (hf 1344 328 (by decide)) (hf 296 8 (by decide))
     fun ⟨r, hr, hx⟩ => hR.inTask ⟨r, List.mem_cons_of_mem _ hr, hx⟩

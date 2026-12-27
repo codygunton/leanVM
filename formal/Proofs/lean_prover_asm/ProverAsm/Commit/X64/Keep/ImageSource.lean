@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.FirstData
 public import ProverAsm.Commit.X64.Keep.InTaskImage
 public import ProverAsm.Commit.X64.Keep.ReadPlace
 import ProverAsm.Heavy
