@@ -2,10 +2,11 @@ module
 
 public import ProverAsm.Commit.X64.Keep.CommitCode
 public import ProverAsm.Commit.X64.Ood.Placed
+public import ProverAsm.Commit.X64.RunLayers.LiveRun
 public import ProverAsm.Commit.X64.StandardSpec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import ProverAsm.Contract.Commit.Equiv
-public import ProverAsm.Runtime.SegQuiet
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Field.Inv
 public import ProverX64V3Clmul.Ntt.GatheredRun.Closed
 import ProverAsm.Heavy
@@ -20,9 +21,9 @@ One premise places the code (`CodePlaced commitCode`). The runtime's contracts a
 - `ood_field`: the field `ood`, with `RuntimeContracts` in place of `Contracts`. `ood_sample` dispatches a job whose
   claims need `claimStack S0` bytes, more than the `S0` bytes of the C library's functions. `Contracts` has `drain`'s
   contract at `S0` only.
-- `runLayers_field`: the field `runLayers` for a call without a list of live rows, with premises that `RunLayersPre`
-does not have (`LayersMore`), and with the contract of `bcmp` that says that the direction flag is clear at the return.
-  `BcmpSpec` in `Contracts` does not say so.
+- `runLayers_field`: the field `runLayers`, with and without a list of live rows, with premises that `RunLayersPre` does
+  not have (`LayersMore`), and with the contract of `bcmp` that says that the direction flag is clear at the return
+  (`BcmpSpecDf`). `BcmpSpec` in `Contracts` does not say so.
 
 **The fields `transform`, `rows` and `commit` have no proof here.**
 -/
@@ -38,7 +39,8 @@ open ProverAsm.Statement.TranscriptTier (duplexStack)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
 open ProverX64V3Clmul.Field.Inv (invStack)
 open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
-open ProverX64V3Clmul.Ntt.GatheredRun (RunLayersWide RunLayersWidePre layersWide lanesOf)
+open ProverX64V3Clmul.Ntt.GatheredRun (layersWide lanesOf oct_in quad_in lone_in)
+open ProverAsm.Commit.X64.RunLayers.Wide (RunLayersLive RunLayersLivePre run_layers_live)
 
 set_option Elab.async false
 
@@ -47,14 +49,13 @@ public section
 section
 variable [Kraken.Labels]
 
-/-- **What `run_layers` needs and `RunLayersPre` does not say**, for a call without a list of live rows:
+/-- **What `run_layers` needs and `RunLayersPre` does not say**:
 
 - `got`, `gotOff`: `memcpy`'s GOT slot holds its address, off the stack and off the buffer. The code calls `memcpy`
   through the slot;
 - `args`: the return address and the stack arguments do not wrap around, and the arguments are apart from the buffer.
   The code reads them again in each sweep, after it has written the buffer. -/
 structure LayersMore (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop where
-  live : a.live = none
   got : ProverAsm.Runtime.WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat ∧
     NoWrap (gotAddr "memcpy") 8
   gotOff : ∀ q, InRange (gotAddr "memcpy") 8 q → ¬ scratchRet m S q ∧ ¬ InRange a.bufPtr (8 * a.buf.length) q
@@ -115,17 +116,30 @@ theorem quiet_run {rt : Runtime} (hM : MemSpecs rt.budget) {Rd Wr : BitVec 64 �
     · exact (memCall_step1 hM h).bindR fun s1 hm => ih s1 hm.1
 
 /-- `RunLayersPre` with `LayersMore` is the entry of the proved contract, the table's dimension the last layer. -/
-theorem widePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre S a m) (hM : LayersMore S a m) :
-    ∃ ev tb, RunLayersWidePre S a.N ev tb a m := by
+theorem livePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre S a m) (hM : LayersMore S a m) :
+    ∃ ev tb, RunLayersLivePre S a.N ev tb a m := by
   obtain ⟨hdf, hal, hst, htab, htoff, ⟨ev, tb, hN, hNo, hNb⟩, hsi, hdx, hbuf, hbo, hlen, hpos, hsrc, hr9, h1, h2, h3,
     h4, hlive, hmap, ho, hf, hN63, hs⟩ := h
-  refine ⟨ev, tb, ?_⟩
-  rw [hM.live] at hlive
-  exact {
+  exact ⟨ev, tb, {
     df := hdf, align := hal, stack := hst, tables := htab, tablesOff := htoff, got := hM.got, gotOff := hM.gotOff,
     ntt := hN, nttOff := fun r hr => ⟨hNo r hr, hNb r hr⟩, rsi := hsi, rdx := hdx, buf := hbuf, bufOff := hbo,
-    len := hlen, pos := hpos, src := hsrc, r9 := hr9, args := ⟨h1, h2, h3, h4, hlive⟩, live := hM.live, argsMap := hmap,
-    argsOff := hM.args, layers := ⟨ho, hf, Nat.le_refl _, hN63, hs⟩ }
+    len := hlen, pos := hpos, src := hsrc, r9 := hr9, args := ⟨h1, h2, h3, h4⟩, live := hlive, argsMap := hmap,
+    argsOff := hM.args, layers := ⟨ho, hf, Nat.le_refl _, hN63, hs⟩ }⟩
+
+omit [Host] in
+/-- The rows that a call must leave right are rows of the sub-block. -/
+theorem rowsOut_lt [Kraken.Labels] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m : MachineData}
+    (h : RunLayersLivePre S D ev tb a m) {r : Nat} (hr : r ∈ a.rowsOut) : r < 2 ^ (a.N - a.outer) := by
+  have hl := h.live
+  unfold RunLayersArgs.rowsOut at hr
+  cases e : a.live with
+  | none =>
+    rw [e] at hr
+    exact List.mem_range.mp hr
+  | some s =>
+    rw [e] at hr hl
+    obtain ⟨-, -, -, -, -, hlt, -⟩ := hl
+    exact hlt r hr
 
 omit [Host] in
 /-- The rows of the proved contract are the trusted ones, the table's dimension the last layer. -/
@@ -139,39 +153,31 @@ theorem layersWide_eq {a : RunLayersArgs} (hN : a.N ≤ 63) (ho : a.outer ≤ a.
   | none => exact ite_eq_left hj
   | some s => exact ite_eq_left hj
 
-/-- **`run_layers`' field for a call without a list of live rows**, with `LayersMore`, and with the direction flag
-in `bcmp`'s contract. -/
-theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb cell off)
-    (hcmp : Spec (Kraken.label! "bcmp") (fun m => BcmpPre S0 m ∧ m.df = false)
-      fun m m' => BcmpPost S0 m m' ∧ m'.df = false) {S : Nat} (hS : S0 + 1824 ≤ S) (a : RunLayersArgs) :
+/-- **`run_layers`' field**, with `LayersMore`, and with the direction flag in `bcmp`'s contract. -/
+theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb cell off) (hcmp : BcmpSpecDf S0) {S : Nat}
+    (hS : S0 + 1824 ≤ S) (a : RunLayersArgs) :
     SpecOrStop (Kraken.label! runLayersLabel) (fun m => RunLayersPre S a m ∧ LayersMore S a m) (RunLayersPost S a) := by
   have C := CommitCode.of_placed hP
-  have hM : MemSpecs S0 := ⟨hC.2.2.1, hC.2.2.2.1, hC.2.2.2.2.1, hcmp⟩
-  obtain ⟨_, hpk⟩ := C.fill
   obtain ⟨_, hpl⟩ := C.runLayers
   obtain ⟨_, hp0⟩ := C.oct
   obtain ⟨_, hp1⟩ := C.quad
   obtain ⟨_, hp2⟩ := C.lone
   obtain ⟨_, hpt⟩ := C.twiddle
   obtain ⟨N0, rfl⟩ := Nat.exists_eq_add_of_le hS
-  have hW : RunLayersWide (1824 + N0) :=
-    ProverX64V3Clmul.Ntt.GatheredRun.NumPlaced.wide ⟨hpk, hpl, hp0, hp1, hp2, hpt⟩ (Nat.le_add_right _ _)
+  have hL : RunLayersLive (1824 + N0) := run_layers_live (NL := 1600) hpl (oct_in hp0 hpt (Nat.le_refl _))
+    (quad_in hp1 hpt (by omega)) (lone_in hp2 hpt (by omega)) (by omega)
   rw [Nat.add_assoc]
   intro m ⟨h, hX⟩
-  obtain ⟨ev, tb, hpre⟩ := widePre_of h hX
+  obtain ⟨ev, tb, hpre⟩ := livePre_of h hX
   -- the steps read the runtime's budget only: here the memory functions' stack
-  refine (quiet_run (rt := { rt with budget := S0 }) hM (hW a.N ev tb a { rt with budget := S0 }
+  refine (quiet_run (rt := { rt with budget := S0 }) (.of_contracts hC hcmp) (hL a.N ev tb a { rt with budget := S0 }
     (fun _ => True) (fun _ => True) m hpre (fun _ _ => trivial) fun _ _ => trivial)).mono fun st h => ?_
   rcases h with h | ⟨hpc, hsp, hpost⟩
   · exact .inr h
   · obtain ⟨ho, hf, -, hN, hs⟩ := hpre.layers
     refine .inl ⟨hpc, hsp, fun r hr l hl => ?_, hpost.same, hpost.saved⟩
-    have hr' : r < 2 ^ (a.N - a.outer) := by
-      unfold RunLayersArgs.rowsOut at hr
-      rw [hX.live] at hr
-      exact List.mem_range.mp hr
-    rw [← layersWide_eq hN ho hf hs hr' hl]
-    exact hpost.rows r hr' l hl
+    rw [← layersWide_eq hN ho hf hs (rowsOut_lt hpre hr) hl]
+    exact hpost.rows r hr l hl
 
 end
 
