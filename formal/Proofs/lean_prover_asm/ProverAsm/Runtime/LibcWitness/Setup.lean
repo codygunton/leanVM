@@ -89,10 +89,10 @@ theorem topologyInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} :
     (List.pairwise_singleton _ _)
   have hm : Match env sTopo m := match_ofMachine ⟨rfl, trivial⟩ trivial
     ⟨by simp only [Env.base_ofMachine_eq]; exact htopo.symm, trivial⟩ trivial trivial
-  refine exec_then (blk hp rfl (by simp [topo])) e_topo hwf (fun _ h => nomatch h) hm
+  refine exec_then (blk (b := topo) hp rfl (by simp [topo])) e_topo hwf (fun _ h => nomatch h) hm
     fun st1 hm1 hpc1 => ?_
   simp only [PcOk] at hpc1
-  rw [nxt (i := 20) rfl] at hpc1
+  rw [nxt (i := 20) (b := topo) rfl] at hpc1
   have w1 : WordAt st1.data.dmem topoW 8 2 := by
     have := wordAt_of_write hm1 (r := 0) (o := 0) (n := 8) (v := .lit 2) rfl (by decide)
       (by find_write) (x := 2) (by simp [Sym.eval])
@@ -954,7 +954,7 @@ theorem fill_run (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : Machine
   have hwf0 : env0.WF := Env.wf_of ⟨⟨hi.bump.1, by unfold NoWrap; decide⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env0 sPa m := match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial
     ⟨by simp [Sym.eval, Env.base_ofMachine_eq], trivial⟩
-  refine exec_then (blk hp rfl (by simp [pa])) e_pa hwf0 (fun _ h => nomatch h) hm0 fun st1 hm1 hpc1 => ?_
+  refine exec_then (blk (b := pa) hp rfl (by simp [pa])) e_pa hwf0 (fun _ h => nomatch h) hm0 fun st1 hm1 hpc1 => ?_
   have lb : env0.load 0 0 8 = BitVec.ofNat 64 h := load_of_wordAt (by
     rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, BitVec.add_zero]; exact hi.bump)
   have room : (BitVec.ofNat 64 0x1ffffa00 - BitVec.ofNat 64 h) >>> 63 = 0#64 ↔ h ≤ 0x1ffffa00 := by
@@ -972,7 +972,7 @@ theorem fill_run (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : Machine
   rotate_left
   · rw [ite_eq_left hr] at hpc1
     exact .done _ (hstop hr _ ⟨"abort", by simp [stopEntries], hpc1⟩)
-  rw [ite_eq_right (not_not_intro hr), nxt (i := 71) rfl] at hpc1
+  rw [ite_eq_right (not_not_intro hr), nxt (i := 71) (b := pa) rfl] at hpc1
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq hwf0 rfl
   have hs1 : Saved m st1.data := Match.saved hm0 hm1 hwf0 rfl (by decide)
   have hsp1 : reg st1.data .rsp = rspOf m := Match.reg_eq hm0 hm1 rfl rfl

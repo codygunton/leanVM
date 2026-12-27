@@ -133,7 +133,7 @@ theorem drain_head (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat
   have hm0 : Match env0 sDr0 m := match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial
     ⟨by simp [Sym.eval, BinOp.apply, Env.base_ofMachine_eq],
      by simp [Sym.eval, BinOp.apply, Env.base_ofMachine_eq, BitVec.add_assoc], trivial⟩
-  refine exec_then (blk hp rfl (by simp [dr0])) e_dr0 hwf0 (fun _ h => nomatch h) hm0
+  refine exec_then (blk (b := dr0) hp rfl (by simp [dr0])) e_dr0 hwf0 (fun _ h => nomatch h) hm0
     fun st1 hm1 hpc1 => ?_
   have hlc : env0.load 0 0 8 = BitVec.ofNat 64 c := load_of_wordAt (by
     rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, BitVec.add_zero]
@@ -163,7 +163,7 @@ theorem drain_head (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat
   by_cases hge : job.tasks ≤ c
   · rw [ite_eq_left hge, lbl hp (i := 55) rfl] at hpc1
     exact .done _ ⟨hd1, hs1, .inl ⟨hpc1, hsp1, hge⟩⟩
-  rw [ite_eq_right hge, nxt (i := 51) rfl] at hpc1
+  rw [ite_eq_right hge, nxt (i := 51) (b := dr0) rfl] at hpc1
   have hlt' : c < job.tasks := by omega
   -- `dr1`: the environment and the vtable.
   let env1 := Env.ofMachine st1.data [(reg m .rdi + 512#64, 24)]

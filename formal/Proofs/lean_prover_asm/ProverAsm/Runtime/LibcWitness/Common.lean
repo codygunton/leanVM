@@ -9,7 +9,7 @@ public import Bridge.Elf.Infix
 /-!
 # What the witness's proofs share
 
-Where a block of `libc` sits in the program (`blk`), the address of a label at a block's start
+Where a block of the library `libcOf N` sits in the program (`blk`), the address of a label at a block's start
 (`lbl`), the address after a block (`nxt`); the stack facts every routine needs (`stackOk_zero`,
 `slot_apart`); and a contract proved without the scratch stack weakened to one with it
 (`upToScratch_of`).
@@ -21,29 +21,59 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
 public section
 
-theorem off_succ {i : Nat} {b : List Directive} (h : blocks[i]? = some b) :
-    off (i + 1) = off i + b.length := by
+/-- Another label does not change a block's length. -/
+theorem length_named (l : Option String) {b : List Directive} (h : b ≠ []) : (named l b).length = b.length := by
+  cases l with
+  | none => rfl
+  | some l =>
+    have := List.length_pos_iff.mpr h
+    show b.tail.length + 1 = b.length
+    rw [List.length_tail]
+    omega
+
+/-- The blocks have the same lengths at all labels. -/
+theorem lengths_of (N : Names) : (blocksOf N).map List.length = blocks.map List.length := by
+  unfold blocks blocksOf
+  simp only [List.map_cons, List.map_nil, length_named _ (show topo ≠ [] by simp [topo]),
+    length_named _ (show dr0 ≠ [] by simp [dr0]), length_named _ (show oc0 ≠ [] by simp [oc0]),
+    length_named _ (show pa ≠ [] by simp [pa])]
+
+theorem off_eq (N : Names) (i : Nat) : (((blocksOf N).take i).map List.length).sum = off i := by
   unfold off
-  rw [List.take_add_one, h, List.map_append, List.sum_append]
+  rw [List.map_take, List.map_take, lengths_of N]
+
+theorem off_succ {N : Names} {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
+    off (i + 1) = off i + b.length := by
+  rw [← off_eq N, ← off_eq N, List.take_add_one, h, List.map_append, List.sum_append]
   simp
 
-section
-variable [Host] {k : Nat}
+/-- Block `i` sits at `off i` in the library. -/
+theorem in_libc {N : Names} {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
+    b.IsInfixAt (libcOf N) (off i) := by
+  rw [← off_eq N]
+  exact List.isInfixAt_flatten h
 
-/-- Block `i` of `libc`, placed at `k`, sits at `k + off i` in the program. -/
-theorem blk (hp : Placed libc k) {i : Nat} {b : List Directive} (h : blocks[i]? = some b)
+section
+variable [Host] {k : Nat} {N : Names}
+
+/-- Block `i` of the library, placed at `k`, sits at `k + off i` in the program. -/
+theorem blk (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b)
     (hne : b ≠ []) : b.IsInfixAt Host.prog (k + off i) :=
-  (List.isInfixAt_flatten h).trans hp.1 hne
+  (in_libc h).trans hp.1 hne
 
 /-- A label opening block `i` is at the block's address. -/
-theorem lbl (hp : Placed libc k) {i : Nat} {l : Label} {b : List Directive}
-    (h : blocks[i]? = some (.label l :: b)) : Kraken.label! l = Host.addrOf (k + off i) :=
-  hp.label (List.isInfixAt_flatten h).cons.1
+theorem lbl (hp : Placed (libcOf N) k) {i : Nat} {l : Label} {b : List Directive}
+    (h : (blocksOf N)[i]? = some (.label l :: b)) : Kraken.label! l = Host.addrOf (k + off i) :=
+  hp.label (in_libc h).cons.1
+
+/-- The address after block `i` is block `i + 1`'s, for the blocks at any labels. -/
+theorem nxt_of {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
+    Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := by
+  rw [off_succ h, Nat.add_assoc]
 
 /-- The address after block `i` is block `i + 1`'s. -/
 theorem nxt {i : Nat} {b : List Directive} (h : blocks[i]? = some b) :
-    Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := by
-  rw [off_succ h, Nat.add_assoc]
+    Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := nxt_of h
 
 end
 
