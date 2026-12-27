@@ -41,8 +41,8 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The `XOR` table's dispatch and release from its opening `o`, with the dispatch's end kept**, for the caller's lock state: a
 state at `.LBB507_95` with the release's writes (`XRelW`) from a state `st` at the wait's `out` (`XOut`), and the pool contract's
-`DrainEnd` of the view to `st`'s memory (the one the release starts from), and the workers' array as `Woken` says from the view to
-`st`. -/
+`DrainEnd` of the view to `st`'s memory (the one the release starts from), the workers' array as `Woken` says from the view to
+`st`, and `Pool::entry` closed at `st` (`Waited`, from the same dispatch). -/
 theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
@@ -50,7 +50,8 @@ theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
       ∃ st, XOut K0 C.p C.F st ∧ XRelW C.p C.F st.data.dmem st'.data ∧
-        ProverAsm.Runtime.Woken C.T C.wp σ'.thr (xview K0 C Sd o.data).dmem st.data.dmem ∧ ∃ σ'' l', DrainEnd Sd C.T (xorJob C) 0
+        ProverAsm.Runtime.Woken C.T C.wp σ'.thr (xview K0 C Sd o.data).dmem st.data.dmem ∧
+        (∃ j, Waited C.p j st.data.dmem) ∧ ∃ σ'' l', DrainEnd Sd C.T (xorJob C) 0
           (appendEff .drow cp (C.bytes .xor) (xLayout C hv dp cp).pos (xLayout C hv dp cp).len (xLayout C hv dp cp).n)
           (LateFree σ' C.wp C.T C.tbs) rt σ' C.tbs C.off C.lines (xview K0 C Sd o.data)
           { xview K0 C Sd o.data with dmem := st.data.dmem } σ'' l') o := by
@@ -92,10 +93,11 @@ theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
   refine Eventually.bind (ClaimRunIn.dispatch hd hA
     (Drow.trampoline_in hpT rt h56 (xLayout C hv dp cp) (Parts.tpos_consecutive (C.Q .xor) (C.start .xor)) (Tbl.vt .xor) C.cell)
     hc (XHead.hap hP r C.T) J1 J2) fun st hst ↦ ?_
-  rcases hst with hst | ⟨hpc, hI, -, hE, hwk⟩
+  rcases hst with hst | ⟨hpc, hI, hWt, hE, hwk⟩
   · exact hst.elim
   obtain ⟨hrsp', hr13', hrbp', hdf', h24⟩ := xor_wait_out hcode hI hpc
   rw [e] at hA J1 hI hvals
+  rw [← e] at hWt
   obtain ⟨hmF, hmP, hmG⟩ := xpost_mapped (k := K0) hA hc J1 hI hE
   rw [hsp] at hmF
   rw [← e] at hmP
@@ -124,7 +126,8 @@ theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
       unfold slot at hq
       bv_omega }
   rw [e] at hout
-  refine (xrel_post hcode hA hc J1 (st := st) hE.choose_spec.choose_spec hvals hout).mono fun st' h' ↦ ⟨h'.1, st, ?_, ?_, hwk, hE⟩
+  refine (xrel_post hcode hA hc J1 (st := st) hE.choose_spec.choose_spec hvals hout).mono fun st' h' ↦
+    ⟨h'.1, st, ?_, ?_, hwk, hWt, hE⟩
   · rw [← e] at hout; exact hout
   · rw [e]; exact h'.2
 

@@ -90,7 +90,7 @@ theorem xor_dropW {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : 
   have hk : Kept (xmW C o.data).dmem (xview K0 C Sd o.data).dmem := fun q hq ↦ by rw [hmem]; exact Open.put_kept hq
   have hsm : SameOutside (xmW C o.data).dmem (xview K0 C Sd o.data).dmem (InRange (C.F - 8#64) 8) := fun q hq ↦ by
     rw [hmem]; exact Open.put_off hq
-  refine (xor_release' hd h hcode hpT h56 hbud ho r x).bind fun s95 ⟨hpc, _, _, hR, hwk, σ2, l2, hE⟩ ↦ ?_
+  refine (xor_release' hd h hcode hpT h56 hbud ho r x).bind fun s95 ⟨hpc, _, _, hR, hwk, _, σ2, l2, hE⟩ ↦ ?_
   exact (XHead.poolDrop hcode h hT hfree r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hR hpc).mono
     fun s hs ↦ ⟨s95, σ2, l2, XHead.poolWay h hT r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hwk hR hs,
       XHead.linesOff h hT r w wk hk hE⟩

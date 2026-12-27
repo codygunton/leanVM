@@ -92,8 +92,8 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 (`XPoolDroppedW`, at `.LBB507_105`) for the runtime `σ2` and the lines `l2` that the pool contract's `DrainEnd` returns from the
 view `md` of `drain`'s call, with the release `XRelW` to `.LBB507_95` (`s95`) and the lines none of the `MUL` table's blocks
 or a later table's (`LinesOff`), the code reaches `MulStartAt` for the frees' last runtime and the lines `l2`, with `IN_TASK`
-`0` at the frees' end (the fix-up's, which the frees keep) and the dispatch lock free there (`XHead.lockFreeOut`, kept by the
-fix-up and the frees). -/
+`0` at the frees' end (the fix-up's, which the frees keep), and there the dispatch lock free (`XHead.lockFreeOut`) and
+`Pool::entry` closed (the dispatch's `Waited` at the wait's end `dout`, `XRelW.closed`), both kept by the fix-up and the frees. -/
 theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     {mL mW md0 md : MachineData}
     (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW)
@@ -103,10 +103,11 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     (hE : DrainEnd Sd C.T job 0 (appendEff .drow cp (xLayout C hv dp cp).bytes (xLayout C hv dp cp).pos
       (xLayout C hv dp cp).len (xLayout C hv dp cp).n) (LateFree σ' C.wp C.T C.tbs) rt σ' C.tbs C.off C.lines md
       { md with dmem := dout } σ2 l2)
-    {s95 stD : MachineState} (hR : XRelW C.p C.F dout s95.data) (hpc95 : s95.pc = Kraken.label! ".LRowSetAppend_95")
+    {s95 stD : MachineState} (hR : XRelW C.p C.F dout s95.data) (hWt : ∃ j, Waited C.p j dout)
+    (hpc95 : s95.pc = Kraken.label! ".LRowSetAppend_95")
     (hD : XPoolDroppedW K0 rt S C m hv hc dp cp σ2 l2 s95 stD) (hlo : LinesOff C l2 .mul) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m stD.data σL l2 st' ∧ ¬ σL.own C.it ∧
-      WordAt stD.data.dmem C.it 1 0 ∧ LockFree C stD.data.dmem) stD := by
+      WordAt stD.data.dmem C.it 1 0 ∧ LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem) stD := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have PP := h.pool hT
@@ -377,9 +378,9 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
   -- The dispatch lock: free after the release (`XHead.lockFreeOut`), its bytes the pool's, kept by the fix-up and the frees.
   have regB : ∀ {b}, b ∈ (C.hc0 .xor).block 24 → b ∈ C.regs := fun hb ↦
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))))
-  have hfree : LockFree C stD.data.dmem := by
-    refine (XHead.lockFreeOut h hT r x w hk hsm hrsp hrdi hjob hE hR).of_agree fun q hq ↦ ?_
-    have hpm : PoolMem C.p C.wp C.T m.dmem q := lockByte_pool hT hq
+  have poolKeep : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → stD.data.dmem.get? q = s95.data.dmem.get? q := by
+    intro q hq
+    have hpm : PoolMem C.p C.wp C.T m.dmem q := ⟨hT, .inl hq⟩
     have hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := Or.inl (Or.inl hpm)
     have hsh := (h.entry hT .xor).shared.2.2.2.1 q hpb
     have hm : (m.dmem.get? q).isSome := (h.entry hT .xor).poolBytes_mapped hT hpb
@@ -480,7 +481,11 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     (fw (by omega) (by omega) (by omega) r.frame.wtls) (fw (by omega) (by omega) (by omega) r.frame.wsf)
     (fw (by omega) (by omega) (by omega) (r.frame.wpp (by decide))) (fw (by omega) (by omega) (by omega) r.frame.last)
     (fw (by omega) (by omega) (by omega) r.frame.wP) hpcD hrspD hdfD hrbxD hr14D).mono
-    fun _ ⟨σL, hs, ho⟩ ↦ ⟨σL, hs, ho, hitD, hfree⟩
+    fun _ ⟨σL, hs, ho⟩ ↦ ⟨σL, hs, ho, hitD,
+      (XHead.lockFreeOut h hT r x w hk hsm hrsp hrdi hjob hE hR).of_agree fun q hq ↦ poolKeep q
+        (BarFix.sub hq (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)),
+      (hR.closed hWt.choose_spec).of_agree fun q hq ↦ poolKeep q
+        (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
 
 end
 
@@ -490,7 +495,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **The pooled `XOR` publication from its opening `o` to the `MUL` table's tasks' loop's start** (x86-64): `xor_dropW`'s
 chain (`AtXOpen.winW`, the view of `o`, `xor_release'`'s `DrainEnd` and `Woken`, `XHead.poolDrop`), then
 `XHead.poolMulStart` at the frees' end `stD`, for the frees' last runtime and the lines `l2` that `DrainEnd` returns, with
-`IN_TASK` `0` and the dispatch lock free at `stD`. -/
+`IN_TASK` `0`, the dispatch lock free and `Pool::entry` closed at `stD`. -/
 theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
@@ -499,7 +504,7 @@ theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL : RtState),
       MulStartAt K0 rt S C m stD.data σL l2 s ∧ ¬ σL.own C.it ∧ WordAt stD.data.dmem C.it 1 0 ∧
-        LockFree C stD.data.dmem) o := by
+        LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem) o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT
@@ -510,9 +515,9 @@ theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
   have hk : Kept (xmW C o.data).dmem (xview K0 C Sd o.data).dmem := fun q hq ↦ by rw [hmem]; exact Open.put_kept hq
   have hsm : SameOutside (xmW C o.data).dmem (xview K0 C Sd o.data).dmem (InRange (C.F - 8#64) 8) := fun q hq ↦ by
     rw [hmem]; exact Open.put_off hq
-  refine (xor_release' hd h hcode hpT h56 hbud ho r x).bind fun s95 ⟨hpc, _, _, hR, hwk, σ2, l2, hE⟩ ↦ ?_
+  refine (xor_release' hd h hcode hpT h56 hbud ho r x).bind fun s95 ⟨hpc, _, _, hR, hwk, hWt, σ2, l2, hE⟩ ↦ ?_
   refine (XHead.poolDrop hcode h hT hfree r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hR hpc).bind fun stD hs ↦ ?_
-  exact (XHead.poolMulStart hcode h hT r w wk hk hsm hrsp hrdi rfl hE hR hpc
+  exact (XHead.poolMulStart hcode h hT r w wk hk hsm hrsp hrdi rfl hE hR hWt hpc
     (XHead.poolWay h hT r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hwk hR hs) (XHead.linesOff h hT r w wk hk hE)).mono
     fun s hs' ↦ ⟨stD, l2, hs'⟩
 

@@ -113,6 +113,14 @@ theorem XHead.lockFreeOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
   rw [add_ofNat_zero]
   exact e0.trans (e1.trans (e2.trans e3))
 
+omit [Host] in
+/-- **`Pool::entry` closed after the release**: the dispatch's `Waited` at the wait's end, which the release does not write. -/
+theorem XRelW.closed {F : BitVec 64} {dout : DataMem} {s : MachineData} (hR : XRelW C.p F dout s) {j : Nat}
+    (hW : Waited C.p j dout) : EntryClosed C s.dmem :=
+  (EntryClosed.of_waited hW).of_agree fun q hq ↦ hR.same q fun hw ↦ by
+    unfold InRange poolEntry at hq
+    rcases hw with hw | hw | hw <;> (unfold InRange at hw; bv_omega)
+
 end
 
 end
@@ -120,3 +128,4 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.lockFreeOut
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.XRelW.closed
