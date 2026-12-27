@@ -301,8 +301,7 @@ theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     (e19 : gOf σ192 (A.envAt k g st.data) 19 = gotAddr "memset")
     (e47 : gOf σ192 (A.envAt k g st.data) 47 = 0#64)
     (hP : PL x (gOf σ192 (A.envAt k g st.data)) st'.data) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) := by
-  refine ⟨gOf σ192 (A.envAt k g st.data), ?_⟩
+    At2 k x.m0 176 x.Out (Hh x) c192 (PL x) (gOf σ192 (A.envAt k g st.data)) st' (rtRel x.Rel) := by
   obtain ⟨⟨hHG', hVG', -, -, -, hmo', -⟩, -, -, -, e55', -, -, -, -, l, len, hIn, hle, e54, -⟩ := id hP
   have h0 := hx.tlsT
   have e55 : (gOf σ192 (A.envAt k g st.data)) 55 = l.1 := by rw [e55', e47, e54]; simp
@@ -399,7 +398,7 @@ theorem to192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData �
         Hh x (gOf σ192 (A.envAt k g st.data)) a ∨ x.Out a)
     (hTS : TS x g st'.data) {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st'.data l len (2 ^ 64 - 1))
     (hle : x.c.chunk ≤ 8 * len) (hptr : (Sym.load 8 16 8).eval (A.envAt k g st.data) = l.1) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) ∧ g' 54 = l.1 := by
   let env := A.envAt k g st.data
   let g' := gOf σ192 env
   obtain ⟨htr, hrw⟩ := val_loads (c := A) hx hc hVG hmo
@@ -422,18 +421,18 @@ theorem to192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData �
     · show v53S.eval env = v49S.eval env - _
       simp only [v53S, v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
       rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
-  exact enter192 hx hA hm hpc hok hcov (g17_eq hA : g 17 = x.fb) (hA.fixed.regs .rdi : g 5 = _) e18 e19 e47 hP
+  exact ⟨g', enter192 hx hA hm hpc hok hcov (g17_eq hA : g 17 = x.fb) (hA.fixed.regs .rdi : g 5 = _) e18 e19 e47 hP,
+    e54⟩
 
 /-- **`.L…_13` to the lane loop**, with lines enough for the tile: the borrow taken. -/
 theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) {st' : MachineState}
-    (hm : Match (c98.envAt k g st.data) w98.S3 st'.data)
+    (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) {l : BitVec 64 × Nat} {len : Nat}
+    (hIn0 : RtIn x st.data l len 0) {st' : MachineState} (hm : Match (c98.envAt k g st.data) w98.S3 st'.data)
     (hc : ((SBool.cmp .ult .W64 (.bin .mul .W64 (.load 8 24 8) (.lit 8)) (.var 43)).not).eval
       (c98.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + 192)) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) := by
-  obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
-  obtain ⟨l, len, hIn0⟩ := (rtNow_iff hx).mp hrt
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) ∧ g' 54 = l.1 := by
+  obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p
   obtain ⟨_, _, hF0, _⟩ := id hIn0
   let env := c98.envAt k g st.data
   let g' := gOf σ192 env

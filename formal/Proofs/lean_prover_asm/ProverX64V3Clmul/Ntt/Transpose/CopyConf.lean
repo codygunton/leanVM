@@ -59,15 +59,6 @@ theorem w354Ro : runRo code (jumpTable code) cuts c354.i c354.S cpRo =
     run code (jumpTable code) cuts c354.i c354.S := by
   rw [w354]; decide +kernel
 
-/-- **A callee's stack and return address**, at a call from the frame's base, are the call's stack. -/
-theorem Ok.calleeSR [Kraken.Labels] {x : Ctx} (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : BitVec 64}
-    (h : scratchRet d x.S p) : scratchRet x.m0 x.n p := by
-  obtain ⟨h1, -, -⟩ := hx.n_toNat
-  have hfb := hx.fb_toNat
-  have hS : x.S + 56 ≤ (rspOf d).toNat := by
-    rw [hrsp, hfb]; simp only [Ctx.n, tlmStack, tlmFrame] at h1; omega
-  exact hx.calleeRet hrsp (scratchRet_mono hS (S' := x.S) (by omega) h)
-
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A region of `.L…_13`'s is confined** at a cut of the copy out: it is read, and the frame alone is written. -/

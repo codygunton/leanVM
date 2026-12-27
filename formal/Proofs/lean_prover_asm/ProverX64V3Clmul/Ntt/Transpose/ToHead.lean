@@ -82,10 +82,10 @@ def Foot [Kraken.Labels] (x : Ctx) (p : BitVec 64) : Prop :=
   scratchRet x.m0 x.n p ∨ x.Out p ∨ Unm x.m0 p ∨
     ∃ i < x.T, InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p
 
-/-- **What the closure's own code reads outside the buffer and the output**: the frame, the worker's `SCRATCH` cell,
-the bytes it only reads, the GOT slots of `memcpy` and `memset`. -/
+/-- **What the closure's own code reads outside the buffer and the output**: the call's stack, the worker's `SCRATCH`
+cell, the bytes it only reads, the GOT slots of `memcpy` and `memset`. -/
 def BodyRd [Kraken.Labels] (x : Ctx) (q : BitVec 64) : Prop :=
-  InRange x.fb 184 q ∨ InRange x.cell scratchCellBytes q ∨ (∃ r ∈ roRegions x, InRange r.1 r.2 q) ∨
+  scratchRet x.m0 x.n q ∨ InRange x.cell scratchCellBytes q ∨ (∃ r ∈ roRegions x, InRange r.1 r.2 q) ∨
     InRange (gotAddr "memcpy") 8 q ∨ InRange (gotAddr "memset") 8 q
 
 /-- **What it writes there**: the call's stack and the worker's `SCRATCH` cell. -/
@@ -356,14 +356,14 @@ theorem cell_read {b : BitVec 64} (e : b = x.cell) : ∀ i < 40, BodyRd x (b + B
   rw [e]
   exact .inr (.inl (inRange_self (n := scratchCellBytes) hi))
 
-/-- **A cut of the closure is confined**: its first four regions are the entry's, the others (`l`) are read, and the
-frame and the cell alone are writable. -/
-theorem body_cut_in {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = rs0 ++ l) (hl : c.labels = labs)
-    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x)
-    (hcell : 8 < c.rs.length → c.rs[8]? = some (29, 40) ∧ g 29 = x.cell)
-    (hrd : AllOf (fun p : Nat × Nat ↦ ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i)) l) :
+/-- **A cut of the closure is confined**, its first four regions the entry's: given that its other regions (`l`) are
+read, and that its writable ones past the frame are written. -/
+theorem cut_in_of {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = rs0 ++ l) (hl : c.labels = labs)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x)
+    (hrd : ∀ p : Nat × Nat, p ∈ l → ∀ i < p.2, C.Rd (g p.1 + BitVec.ofNat 64 i))
+    (hwr : ∀ (r : Nat) (p : Nat × Nat), c.rs[r]? = some p → r ∉ c.ro → 0 < r → ∀ i < p.2,
+      C.Wr (g p.1 + BitVec.ofNat 64 i)) :
     Cut.In C.Rd C.Wr c.toCut g := by
   have hreg : ∀ (r : Nat) (p : Nat × Nat), (rs0 ++ l)[r]? = some p →
       (c.envAt k g st.data).regions[r]? = some (g p.1, p.2) := fun r p h ↦ by
@@ -383,7 +383,7 @@ theorem body_cut_in {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = 
     rcases hp with rfl | rfl | rfl | rfl <;> intro i hi
     · show BodyRd x (g 17 + BitVec.ofNat 64 i)
       rw [e17]
-      exact .inl (inRange_self hi)
+      exact .inl (hx.frameByte hi).2.1
     · exact ro_read (show (x.a, 8) ∈ roRegions x by simp [roRegions, bodyRegions, TCapture.reads])
         (hA.fixed.regs .rdi) i hi
     · show BodyRd x (g 18 + BitVec.ofNat 64 i)
@@ -394,25 +394,41 @@ theorem body_cut_in {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = 
       exact .inr (.inr (.inr (.inr (inRange_self hi))))
   intro r b n hb i hi
   obtain ⟨q, hq, rfl, rfl⟩ := regions_some (c := c) hb
-  have hlt := (List.getElem?_eq_some_iff.mp hq).1
-  refine ⟨hin.rd _ ?_, fun h ↦ hin.wr _ ?_⟩
+  refine ⟨?_, fun h ↦ ?_⟩
   · have hm := List.mem_of_getElem? hq
     rw [hc] at hm
     rcases List.mem_append.mp hm with h | h
-    · exact h0 q h i hi
-    · have h' := mem_of_allOf hrd h
-      exact h' i hi
-  · rcases hro r hlt h with rfl | rfl
+    · exact hin.rd _ (h0 q h i hi)
+    · exact hrd q h i hi
+  · rcases Nat.eq_zero_or_pos r with rfl | hr
     · rw [hc] at hq
       obtain rfl : (17, 184) = q := Option.some.inj hq
+      refine hin.wr _ ?_
       show BodyWr x (g 17 + BitVec.ofNat 64 i)
       rw [e17]
       exact .inl (hx.frameByte hi).2.1
-    · obtain ⟨e, e29⟩ := hcell hlt
-      obtain rfl : (29, 40) = q := Option.some.inj (e.symm.trans hq)
-      show BodyWr x (g 29 + BitVec.ofNat 64 i)
-      rw [e29]
-      exact .inr (inRange_self (n := scratchCellBytes) hi)
+    · exact hwr r q hq h hr i hi
+
+/-- **A cut of the closure is confined**: its first four regions are the entry's, the others (`l`) are read, and the
+frame and the cell alone are writable. -/
+theorem body_cut_in {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = rs0 ++ l) (hl : c.labels = labs)
+    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x)
+    (hcell : 8 < c.rs.length → c.rs[8]? = some (29, 40) ∧ g 29 = x.cell)
+    (hrd : AllOf (fun p : Nat × Nat ↦ ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i)) l) :
+    Cut.In C.Rd C.Wr c.toCut g := by
+  refine cut_in_of hx hc hl hA hin (fun p hp i hi ↦ ?_) fun r p hq h h0 i hi ↦ ?_
+  · have h' := mem_of_allOf hrd hp
+    exact hin.rd _ (h' i hi)
+  · have hlt := (List.getElem?_eq_some_iff.mp hq).1
+    obtain rfl : r = 8 := (hro r hlt h).resolve_left (by omega)
+    obtain ⟨e, e29⟩ := hcell hlt
+    obtain rfl : (29, 40) = p := Option.some.inj (e.symm.trans hq)
+    refine hin.wr _ ?_
+    show BodyWr x (g 29 + BitVec.ofNat 64 i)
+    rw [e29]
+    exact .inr (inRange_self (n := scratchCellBytes) hi)
 
 /-- **A cut with the head's regions is confined.** -/
 theorem headR_in {c : Cut2} (hx : Ok x) (hc : c.rs = rsH) (hl : c.labels = labs)

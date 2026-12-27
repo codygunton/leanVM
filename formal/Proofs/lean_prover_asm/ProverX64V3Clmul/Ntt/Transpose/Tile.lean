@@ -112,17 +112,25 @@ end
 public section
 variable [Host] {k : Nat} {x : Ctx}
 
+/-- `.L…_13`'s regions past the entry's. -/
+abbrev valRs : List (Nat × Nat) :=
+  [(20, 16), (21, 8), (22, 24), (23, 56), (29, 40), (24, 8), (25, 8), (26, 8), (27, 8), (28, 1)]
+
+/-- **`.L…_13`'s regions past the entry's are read.** -/
+theorem valR_read {g : Nat → BitVec 64} (h : HG x g) (hV : VG x g) :
+    AllOf (fun p : Nat × Nat ↦ ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i)) valRs :=
+  ⟨ro_read cl_mem h.1, ro_read fp_mem h.2.1, ro_read view_mem h.2.2.1, ro_read cap_mem h.2.2.2.1,
+    cell_read h.2.2.2.2.1, ro_read tr_mem hV.1, ro_read rw_mem hV.2.1, ro_read pad_mem hV.2.2.1,
+    ro_read rows_mem hV.2.2.2.1, ro_read st_mem hV.2.2.2.2.1, trivial⟩
+
 /-- **A cut with `.L…_13`'s regions is confined.** -/
 theorem valR_in {c : Cut2} (hx : Ok x) (hc : c.rs = rsV) (hl : c.labels = labs)
     (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x) (h : HG x g)
     (hV : VG x g) : Cut.In C.Rd C.Wr c.toCut g :=
-  body_cut_in hx (l := [(20, 16), (21, 8), (22, 24), (23, 56), (29, 40), (24, 8), (25, 8), (26, 8), (27, 8), (28, 1)])
-    hc hl hro hA hin (fun _ ↦ ⟨(congrArg (fun l : List (Nat × Nat) ↦ l[8]?) hc).trans rfl, h.2.2.2.2.1⟩)
-    ⟨ro_read cl_mem h.1, ro_read fp_mem h.2.1, ro_read view_mem h.2.2.1, ro_read cap_mem h.2.2.2.1,
-      cell_read h.2.2.2.2.1, ro_read tr_mem hV.1, ro_read rw_mem hV.2.1, ro_read pad_mem hV.2.2.1,
-      ro_read rows_mem hV.2.2.2.1, ro_read st_mem hV.2.2.2.2.1, trivial⟩
+  body_cut_in hx (l := valRs) hc hl hro hA hin
+    (fun _ ↦ ⟨(congrArg (fun l : List (Nat × Nat) ↦ l[8]?) hc).trans rfl, h.2.2.2.2.1⟩) (valR_read h hV)
 
 /-- The tile's length, as the head computes it: the chunk. -/
 theorem v43_eval {env : Env} {a c : Nat} {u : BitVec 64} (ha : a < 2 ^ 64)

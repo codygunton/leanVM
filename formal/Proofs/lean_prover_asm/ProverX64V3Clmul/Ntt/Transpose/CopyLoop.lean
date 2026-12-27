@@ -265,7 +265,7 @@ theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : Memcpy
 theorem copy_out (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st :=
-  (copy_outR (C := X64.Conf.all) hp hx hcpy.toR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
+  (copy_outR (C := X64.Conf.all) hp hx hcpy.toCallR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
     fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
 
 /-- **The copy out, confined**: a claim's steps, each `memcpy` one of them, read only `CopyRd` and write only `CopyWr`,

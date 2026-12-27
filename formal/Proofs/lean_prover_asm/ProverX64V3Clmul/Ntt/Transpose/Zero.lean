@@ -9,6 +9,9 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 Within the capacity, `.L…_13` goes to `.L…_16` (`c117`, `c98_c117`); after `do_reserve_and_handle`
 so does `c379` (`c379_c117`). There (`PG` at ghost `73`) the closure zeroes the new lines but the last
 by `memset` (`c132`), then the last (`c138`, `P138`: the line `need - 1`, region `14`).
+
+From `c379` and `c117` the lines `l` stay the same, up to the lane loop, whose buffer (ghost `54`) is their address
+(`c117_lane`). These runs hold under any step relation with the closure's bytes and the lines (`LineIn`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -24,17 +27,17 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At `.L…_16`** (`c117`): the growth's facts at ghost `73`, and ghost `69` the same. -/
-def P117 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PG x 73 (fun _ ↦ True) g d ∧ g 69 = g 73
+def P117 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PG x 73 l g d ∧ g 69 = g 73
 
 /-- **After `memset`** (`c132`): the growth's facts at ghost `73`, ghost `72` the buffer. -/
-def P132 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PG x 73 (· = g 72) g d
+def P132 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PG x 73 l g d ∧ l.1 = g 72
 
 /-- **At the last new line** (`c138`): the tile's facts, the scratch borrowed at lines `l` enough for
 the tile, the line `need - 1` (ghost `46`) at ghost `45`. -/
-def P138 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  TS x g d ∧ ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ needOf x ≤ l.2 ∧ len * 8 < x.c.chunk ∧
+def P138 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  TS x g d ∧ ∃ len, RtIn x d l len (2 ^ 64 - 1) ∧ needOf x ≤ l.2 ∧ len * 8 < x.c.chunk ∧
     g 46 = BitVec.ofNat 64 (needOf x - 1) ∧ g 45 = l.1 + BitVec.ofNat 64 (64 * (needOf x - 1))
 
 end
@@ -158,7 +161,7 @@ theorem c98_c117 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) {l : BitVec 64 × Nat} {len : Nat}
     (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk) (hr : needOf x ≤ l.2) {st' : MachineState}
     (hm : Match (c98.envAt k g st.data) w98.S9 st'.data) (hpc : st'.pc = Host.addrOf (k + 117)) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g' st' (rtRel x.Rel) := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g' st' (rtRel x.Rel) := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p
   obtain ⟨_, _, hF0, _⟩ := id hIn
   let env := c98.envAt k g st.data
@@ -188,21 +191,23 @@ theorem c98_c117 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w98_9_cov (H' := Hh x g') fun a h ↦ h) ⟨⟨⟨hHG, hVG, hlo, hhi,
       hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo', hm.df.trans hdf⟩, by rw [h73]; exact hs,
       BitVec.eq_of_toNat_eq (by rw [h70, h73, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]),
-      l, by rw [h73]; exact hIn1, hr, trivial⟩, rfl⟩⟩
+      by rw [h73]; exact hIn1, hr⟩, rfl⟩⟩
 
 /-- **After `do_reserve_and_handle`, `.L…_16`**: the old length is the cell's. -/
-theorem c379_c117 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c379 (PG x 69 fun _ ↦ True) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g' st'
+theorem c379_c117 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {l : BitVec 64 × Nat}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c379 (PG x 69 l) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g' st'
         (rtRel x.Rel)) st := by
-  obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, hlt, h70, l, hIn, hr, -⟩ := hA.p
+  obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, hlt, h70, hIn, hr⟩ := hA.p
   obtain ⟨_, _, hF0, _⟩ := id hIn
   let env := c379.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
     show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
   obtain ⟨hlen, -, -⟩ := cell_loads hb8 hF0
   let g' := gOf [(73, .load 8 24 8)] env
-  refine At2.walk hp hA w379 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨g', ?_⟩, trivial⟩
+  refine At2.walkR C.lift hp hA (valR_in (c := c379) hx rfl rfl (by decide) hA hin hHG hVG) w379
+    ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨g', ?_⟩, trivial⟩
   have hok := w379_0
   have hwi : writesWithin w379.S0 [] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -219,10 +224,9 @@ theorem c379_c117 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     (fun q hq ↦ by simp [c117, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w379_cov (H' := Hh x g') fun a h ↦ h) ⟨⟨⟨hHG, hVG, hlo, hhi,
       hdone.trans hx (Nat.le_of_lt hhi) hW hnone, hmo', hm.df.trans hdf⟩, by rw [h73]; exact hlt,
-      by rw [h73]; exact h70, l, by
+      by rw [h73]; exact h70, by
         rw [h73]
-        exact hIn.frame hx (hm.kept_ro hA.wf) hW fun a ⟨q, hq, _⟩ ↦ absurd hq List.not_mem_nil, hr,
-      trivial⟩, h73.symm⟩
+        exact hIn.frame hx (hm.kept_ro hA.wf) hW fun a ⟨q, hq, _⟩ ↦ absurd hq List.not_mem_nil, hr⟩, h73.symm⟩
 
 /-- **An edge to the last new line** (`c138`) from a cut whose first fourteen regions are
 `.L…_13`'s, writing nothing: the line `need - 1` at ghost `45`, its index at ghost `46`. -/
@@ -236,7 +240,7 @@ theorem to138 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData �
     (hlt : len * 8 < x.c.chunk)
     (h45 : a45.eval (A.envAt k g st.data) = l.1 + BitVec.ofNat 64 (64 * (needOf x - 1)))
     (h46 : a46.eval (A.envAt k g st.data) = BitVec.ofNat 64 (needOf x - 1)) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g' st' (rtRel x.Rel) := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x l) g' st' (rtRel x.Rel) := by
   obtain ⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩ := hTS
   let env := A.envAt k g st.data
   let g' := gOf [(45, a45), (46, a46)] env
@@ -262,7 +266,7 @@ theorem to138 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData �
       (by rw [show c138.aliases = aliasesV from rfl] at hq; exact hq))
     (fun q hq ↦ ?_)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) hcov (H' := Hh x g') fun a h ↦ h)
-    ⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hnone, hmo', hm.df.trans hdf⟩, l, len, hIn',
+    ⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hnone, hmo', hm.df.trans hdf⟩, len, hIn',
       hr, hlt, h46, h45⟩⟩
   rw [show c138.bounds = [alignFactAt 14 0 32] from rfl, List.mem_singleton] at hq
   subst hq
@@ -275,12 +279,12 @@ theorem to138 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData �
     omega
 
 /-- **`.L…_16` with one line to add**: to its zeroing (`c138`). -/
-theorem c117_c138 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g st (rtRel x.Rel)) {st' : MachineState}
+theorem c117_c138 (hx : Ok x) {l : BitVec 64 × Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g st (rtRel x.Rel)) {st' : MachineState}
     (hm : Match (c117.envAt k g st.data) w117.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + 138))
     (hc : (SBool.cmp .ult .W64 (.var 70) (.lit 2)).eval (c117.envAt k g st.data) = true) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g' st' (rtRel x.Rel) := by
-  obtain ⟨⟨hTS, hlt, h70, l, hIn, hr, -⟩, -⟩ := hA.p
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x l) g' st' (rtRel x.Rel) := by
+  obtain ⟨⟨hTS, hlt, h70, hIn, hr⟩, -⟩ := hA.p
   obtain ⟨hHG, hVG, -, -, -, -, -⟩ := hTS
   obtain ⟨_, _, hF, _⟩ := id hIn
   let env := c117.envAt k g st.data
@@ -307,11 +311,12 @@ theorem c117_c138 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     rw [show needOf x - 1 = (g 73).toNat by omega, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **After `memset`, the last new line** (`c138`). -/
-theorem c132_c138 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c132 (P132 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g' st'
+theorem c132_c138 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {l : BitVec 64 × Nat}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c132 (P132 x l) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x l) g' st'
         (rtRel x.Rel)) st := by
-  obtain ⟨hTS, hlt, h70, l, hIn, hr, h72⟩ := hA.p
+  obtain ⟨⟨hTS, hlt, h70, hIn, hr⟩, h72⟩ := hA.p
   let env := c132.envAt k g st.data
   have hneed : (g 73).toNat < needOf x := by unfold needOf; omega
   have hnl : needOf x < 2 ^ 64 := by have := hx.chunk_lt; unfold needOf; omega
@@ -322,7 +327,8 @@ theorem c132_c138 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show needOf x - (g 73).toNat < 2 ^ 64 by omega), Nat.mod_eq_of_lt hnl]
     omega
-  refine At2.walk hp hA w132 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (valR_in (c := c132) hx rfl rfl (by decide) hA hin hTS.1 hTS.2.1) w132
+    ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hn1 : 1 ≤ needOf x := by omega
   refine to138 hx hA hTS ((Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans
     (hA.m.labels _ 2 rfl)) ((Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans
@@ -342,14 +348,15 @@ theorem c132_c138 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       Nat.mod_eq_of_lt (show needOf x - 1 < 2 ^ 64 by omega)]
 
 /-- **`memset` on the new lines but the last**, from `.L…_16` with two lines or more to add. -/
-theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g st (rtRel x.Rel)) {st1 : MachineState}
+theorem c117_c132 (hx : Ok x) {C : X64.Conf} (hset : X64.MemsetR C x.S) {l : BitVec 64 × Nat} (hin : LineIn C x l)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g st (rtRel x.Rel)) {st1 : MachineState}
     (hm : Match (c117.envAt k g st.data) w117.S1 st1.data)
     (hc : (SBool.cmp .ult .W64 (.var 70) (.lit 2)).eval (c117.envAt k g st.data) = false)
     (hpc : Stop.Ok (c117.envAt k g st.data) k st1 (.call "memset" 132)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c132 (P132 x) g' st2
+    Eventually C.tr (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c132 (P132 x l) g' st2
         (rtRel x.Rel)) st1 := by
-  obtain ⟨⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, hlt, h70, l, hIn, hr, -⟩, h69⟩ := hA.p
+  obtain ⟨⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, hlt, h70, hIn, hr⟩, h69⟩ := hA.p
   obtain ⟨σ, hrt, hF, hot, hR⟩ := id hIn
   let env := c117.envAt k g st.data
   let len := (g 73).toNat
@@ -413,9 +420,11 @@ theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {s
       InRange (lineBlock l).1 (lineBlock l).2 a := fun a h ↦ by
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange h
     exact hd i hi
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data x.S ∧ st1.data.df = false := by
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data x.S ∧ st1.data.df = false ∧
+      (∀ q, scratchRet st1.data x.S q → C.Rd q) ∧
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data x.S q → C.Wr q := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hpre.1 (Nat.zero_le _), ?_, ?_, ?_⟩, hpre.1,
-      hm.df.trans hdf⟩
+      hm.df.trans hdf, fun q h ↦ hin.rd q (.inl (hx.calleeSR hrsp1 h)), fun q h ↦ ?_⟩
     · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hrdi, hrdx]
       intro i hi
@@ -431,14 +440,18 @@ theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {s
       refine apart_of_ne (by omega) (by decide) fun i hi j hj he ↦ ?_
       have hs := (hx.frameByte (i := j) (by omega)).2.1
       exact hx.stackNotRtMem hs (he ▸ hR1.2.1 0 h0 _ (by rw [lines0_zero]; exact hd i hi))
+    · rcases h with h | h
+      · rw [hrdi, hrdx] at h
+        exact (hin.ln q (hdR q h)).2
+      · exact hin.wr q (.inl (hx.calleeS hrsp1 h).2)
   have e18 : g 18 = gotAddr "memcpy" :=
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
-  refine (At2.call (H' := Hh x) (P' := P132 x) hA hm hpc hset hPc rfl (σ := [(72, .load 8 16 8)])
+  refine (At2.callR (H' := Hh x) (P' := P132 x l) hA hm hpc hset hPc rfl (σ := [(72, .load 8 16 8)])
     (res := []) (resM := []) (p := 14) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a ↦ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a) hok
-    fun st2 ⟨⟨⟨dm, ⟨_, _, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
+    fun st2 ⟨⟨⟨dm, ⟨_, _, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ ↦ ?_).monoR fun st2 h ↦ ⟨_, h⟩
   rw [hrdi, hrdx] at hso
   have hsame : SameOutside st1.data.dmem st2.data.dmem
       (fun a ↦ InRange (lineBlock l).1 (lineBlock l).2 a ∨ scratch st1.data x.S a) :=
@@ -464,8 +477,8 @@ theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {s
     fun q hq ↦ aliasesV_eval (c := c132) (g' := g') hx rfl hHG hVG hmo2 q
       (by rw [show c132.aliases = aliasesV from rfl] at hq; exact hq),
     fun q hq ↦ by simp [c132, base] at hq, fun a h ↦ ?_,
-    ⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2, hdf2⟩, hlt, h70, l,
-      hIn.frame hx (hk.trans hkept) hs2 hW2, hr, hptr.symm⟩⟩
+    ⟨⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2, hdf2⟩, hlt, h70,
+      hIn.frame hx (hk.trans hkept) hs2 hW2, hr⟩, hptr.symm⟩⟩
   · rcases h with h | h
     · exact .inr (.inl (.inr h))
     · exact .inr (.inl (.inl h))
@@ -486,23 +499,56 @@ theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {s
     · exact .inr (.inl h)
 
 /-- **`.L…_16` to the last new line** (`c138`), by `memset` with two lines or more to add. -/
-theorem c117_step (hp : Placed code k) (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g' st'
+theorem c117_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hset : X64.MemsetR C x.S)
+    {l : BitVec 64 × Nat} (hin : LineIn C x l) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c138 (P138 x l) g' st'
         (rtRel x.Rel)) st := by
-  refine At2.walk hp hA w117 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _
+  refine At2.walkR C.lift hp hA (valR_in (c := c117) hx rfl rfl (by decide) hA hin.toBodyIn hA.p.1.1.1
+    hA.p.1.1.2.1) w117 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _
     (c117_c138 hx hA hm hpc hc.1), fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  exact Eventually.bind (c117_c132 hx hset hA hm hc.1 hpc) fun st2 ⟨_, h⟩ ↦ c132_c138 hp hx h
+  exact (c117_c132 hx hset hin hA hm hc.1 hpc).bindR fun st2 ⟨_, h⟩ ↦ c132_c138 hp hx hin.toBodyIn h
 
 /-- The ranges of `c138`'s edge to the lane loop: the frame, the cell's length, the line. -/
 @[expose] def lim138 : List (Nat × Nat × Nat) := [(0, 16, 128), (8, 24, 32), (14, 0, 64)]
 
+/-- **The last new line's cut is confined**: the line is one of `l`'s. -/
+theorem c138_in (hx : Ok x) {C : X64.Conf} {l : BitVec 64 × Nat} (hin : LineIn C x l) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c138 (P138 x l) g st (rtRel x.Rel)) :
+    Cut.In C.Rd C.Wr c138.toCut g := by
+  obtain ⟨⟨hHG, hVG, -⟩, _, -, hr, -, -, h45⟩ := hA.p
+  have hn1 : 1 ≤ needOf x := by have := hx.chunk_pos; unfold needOf; omega
+  have hline : ∀ i < 64, InRange (lineBlock l).1 (lineBlock l).2 (g 45 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [h45, ProverAsm.Runtime.add_ofNat_add]
+    exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)
+  refine cut_in_of (c := c138) hx (l := valRs ++ [(45, 64)]) rfl rfl hA hin.toBodyIn (fun p hp ↦ ?_)
+    fun r p hq hro h0 ↦ ?_
+  · rcases List.mem_append.mp hp with h | h
+    · have h' := mem_of_allOf (valR_read hHG hVG) h
+      exact fun i hi ↦ hin.rd _ (h' i hi)
+    · obtain rfl := List.mem_singleton.mp h
+      exact fun i hi ↦ (hin.ln _ (hline i hi)).1
+  · have h8 : r = 8 ∨ r = 14 := by
+      have h : ∀ r < c138.rs.length, r ∉ c138.ro → 0 < r → r = 8 ∨ r = 14 := by decide
+      exact h r (List.getElem?_eq_some_iff.mp hq).1 hro h0
+    rcases h8 with rfl | rfl
+    · obtain rfl : (29, 40) = p := Option.some.inj hq
+      intro i hi
+      refine hin.wr _ (.inr ?_)
+      show InRange x.cell scratchCellBytes (g 29 + BitVec.ofNat 64 i)
+      rw [hHG.2.2.2.2.1]
+      exact inRange_self (n := scratchCellBytes) hi
+    · obtain rfl : (45, 64) = p := Option.some.inj hq
+      exact fun i hi ↦ (hin.ln _ (hline i hi)).2
+
 /-- **The last new line to the lane loop** (`c138` to `c192`): the line zeroed, the length the
 lines the tile needs. -/
-theorem c138_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) st := by
-  obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, l, len, hIn, hr, hlt, h46, h45⟩ := hA.p
+theorem c138_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} {l : BitVec 64 × Nat} (hin : LineIn C x l)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c138 (P138 x l) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) ∧
+      g' 54 = l.1) st := by
+  obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, len, hIn, hr, hlt, h46, h45⟩ := hA.p
   obtain ⟨σ, hrt, hF, hot, hR⟩ := id hIn
   let env := c138.envAt k g st.data
   have h0 := hx.tlsT
@@ -526,7 +572,8 @@ theorem c138_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
-  refine At2.walk hp hA w138 ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
+  refine At2.walkR C.lift hp hA (c138_in hx hin hA) w138
+    ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · refine fun _ ⟨_, hc, _⟩ ↦ (gt_false hc.1 ?_).elim
     rw [shl3_eval hv1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl]
     show (g 43).toNat ≤ _
@@ -607,6 +654,15 @@ theorem c138_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     · exact (hR.linesOut h0 (h14 a h)).elim (fun h ↦ .inr (.inr h)) fun h ↦ .inr (.inl (.inr h))
   · exact .inr (.inl h)
 
+/-- **The lines' growth to the lane loop**, within the capacity: from `.L…_16` (`c117`), with the buffer the
+lines `l`. -/
+theorem c117_lane (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hset : X64.MemsetR C x.S)
+    {l : BitVec 64 × Nat} (hin : LineIn C x l) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) ∧
+      g' 54 = l.1) st :=
+  (c117_step hp hx hset hin hA).bindR fun _ ⟨_, h⟩ ↦ c138_step hp hx hin h
+
 /-- **From a tile's start to the lane loop**: `.L…_13` takes the borrow and grows the lines to the
 tile, through `do_reserve_and_handle` (which may stop) and `memset`. -/
 theorem c98_lane (hp : Placed code k) (hx : Ok x)
@@ -614,15 +670,18 @@ theorem c98_lane (hp : Placed code k) (hx : Ok x)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st := by
-  have from117 : ∀ {g' st'}, At2 k x.m0 176 x.Out (Hh x) c117 (P117 x) g' st' (rtRel x.Rel) →
+  have from117 : ∀ {l g' st'}, At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g' st' (rtRel x.Rel) →
       Eventually (step1 Host.exe)
         (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st' :=
-    fun h ↦ Eventually.bind (c117_step hp hx hset h) fun _ ⟨_, h⟩ ↦
-      (c138_step hp hx h).mono fun _ h ↦ .inl h
-  refine c98_step hp hx hA (fun _ _ h ↦ .done _ (.inl ⟨_, h⟩)) (fun l len {_} hIn hs _ hm hpc ↦ ?_)
+    fun h ↦ (c117_lane (C := X64.Conf.all) hp hx hset.toCallR .all h).monoR fun _ ⟨g', h, _⟩ ↦ .inl ⟨g', h⟩
+  refine c98_step (C := X64.Conf.all) hp hx .all hA (fun _ _ _ _ _ h _ ↦ .done _ (.inl ⟨_, h⟩))
+    (fun l len {_} hIn hs _ hm hpc ↦ ?_)
     (fun l len {_} hIn hs hr hm hpc ↦ from117 (c98_c117 hx hA hIn hs hr hm hpc).choose_spec)
-  exact Eventually.bind (c98_c379 hx hres hA hIn hs hm hpc) fun _ h ↦ h.elim
-    (fun ⟨_, h⟩ ↦ Eventually.bind (c379_c117 hp hx h) fun _ ⟨_, h⟩ ↦ from117 h) fun h ↦ .done _ (.inr h)
+  refine Eventually.bind (c98_c379 hx hres hA hIn hs hm hpc) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ ?_)
+    fun h ↦ .done _ (.inr h)
+  obtain ⟨_, hl⟩ := h.p
+  exact Eventually.bind (c379_c117 (C := X64.Conf.all) hp hx .all
+    ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, hl⟩) fun _ ⟨_, h⟩ ↦ from117 h
 
 end
 
