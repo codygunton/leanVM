@@ -99,7 +99,7 @@ structure AtDone [Host] (k : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : Machin
 
 /-- **At the return of claim `c`**, whose tasks ran from the memory `d` with the lines `line`: the ABI's registers, the
 scratch at rest with the same block, memory changed in the claim's footprint only, and the claim's rows. -/
-structure TaskEnd [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost)
+structure TaskEnd [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (γ : Ghost)
     (line : BitVec 64 × Nat) (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64

@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # `GatheredPass::run`'s task closure, for a source in the window: the way to its copies with `memcpy`
 
-`plain_out` runs a copy with `memcpy` from its start (635 or 654) to the end of the block (522). The code divides the
+`plain_out` runs a copy with `memcpy` from its start (635 or 654) to the end of the block. The code divides the
 group's words by a row's words, then a row's words by a piece's words. For these sources a piece is a row. Each division
 is 64 or 32 bits wide, by the size of the two numbers.
 
@@ -33,33 +33,26 @@ set_option Elab.async false
 def envU (b pass : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(b, 520), (pass, 193)] with roRegions := [1] }
 
-/-- **What the way to a copy reads**: the frame's words, the pass's words. The block `bl` has its first row at the
-window's word `(t + B * bl - fr) * n`. -/
-structure PlainPre [Kraken.Labels] (c : PlainOut) (d : DataMem) (b pass w s v12 : BitVec 64) (R n t B bl fr : Nat)
+/-- **What the way to a copy reads**: the frame's words, the pass's words. -/
+structure PlainPre [Kraken.Labels] (c : PlainOut) (d : DataMem) (b pass s v12 : BitVec 64) (R n : Nat)
     (Stk Rd : BitVec 64 → Prop) : Prop where
   pmap : Mapped d pass 193
   pnw : NoWrap pass 193
   poff : ∀ q, InRange pass 193 q → Rd q ∧ ¬ Stk q
   row : WordAt d (pass + BitVec.ofNat 64 144) 8 n
   piece : WordAt d (pass + BitVec.ofNat 64 176) 8 n
-  passW : WordAt d (b + BitVec.ofNat 64 32) 8 pass.toNat
-  base : WordAt d (b + BitVec.ofNat 64 24) 8 w.toNat
-  width : WordAt d (b + BitVec.ofNat 64 40) 8 n
-  first : WordAt d (b + BitVec.ofNat 64 48) 8 fr
-  task : WordAt d (b + BitVec.ofNat 64 64) 8 t
-  block : WordAt d (b + BitVec.ofNat 64 88) 8 bl
-  table : WordAt d (b + BitVec.ofNat 64 168) 8 v12.toNat
+  saved : ∀ e ∈ c.saved, WordAt d (b + BitVec.ofNat 64 e.2) 8 v12.toNat
   words : WordAt d (b + BitVec.ofNat 64 c.on) 8 (n * R)
   group : WordAt d (b + BitVec.ofNat 64 c.os) 8 s.toNat
-  start : fr ≤ t + B * bl
 
-/-- **On the way**, memory as at the start: the frame, a row's words in RSI, the rows' stride in RBX, a block's rows in
-R13. -/
-structure PWay (d0 : DataMem) (b : BitVec 64) (n I B : Nat) (m : MachineData) : Prop where
+/-- **On the way**, memory as at the start: the frame, a row's words in RSI, the rows' stride in its
+register, `v13` in R13. -/
+structure PWay (c : PlainOut) (d0 : DataMem) (b : BitVec 64) (n I : Nat) (v13 : BitVec 64) (m : MachineData) :
+    Prop where
   rsp : reg m .rsp = b + 8#64
   rsi : reg m .rsi = BitVec.ofNat 64 n
-  rbx : reg m .rbx = BitVec.ofNat 64 I
-  r13 : reg m .r13 = BitVec.ofNat 64 B
+  rI : reg m c.rI = BitVec.ofNat 64 I
+  r13 : reg m .r13 = v13
   df : m.df = false
   mem : ∀ q, m.dmem.get? q = d0.get? q
 
@@ -149,11 +142,11 @@ end
 
 section
 variable [Host] {k : Nat} {c : PlainOut} {rt : Runtime} {st : MachineState} {d0 : DataMem}
-  {b pass w x s v12 : BitVec 64} {R n I S t B bl fr : Nat} {Stk Rd Wr : BitVec 64 → Prop}
+  {b pass x s v12 v13 : BitVec 64} {R n I S : Nat} {Stk Rd Wr : BitVec 64 → Prop}
 
 /-- The environment of the way is well formed. -/
 theorem envU_wf {d : MachineData} (E : SpreadEnv d0 x s b R n I S Stk Rd Wr)
-    (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd) (hd : ∀ q, d.dmem.get? q = d0.get? q) :
+    (P : PlainPre c d0 b pass s v12 R n Stk Rd) (hd : ∀ q, d.dmem.get? q = d0.get? q) :
     (envU b pass d).WFRo := by
   refine Env.wf_of_ro ⟨⟨fun j hj => ?_, E.high⟩, ⟨fun j hj => ?_, P.pnw⟩, trivial⟩ fun r r' a a' m m' hr hne e1 e2 => ?_
   · show (d.dmem.get? (b + BitVec.ofNat 64 j)).isSome
@@ -176,7 +169,7 @@ theorem envU_wf {d : MachineData} (E : SpreadEnv d0 x s b R n I S Stk Rd Wr)
 
 /-- The accesses of the way. -/
 theorem envU_acc {d : MachineData} (E : SpreadEnv d0 x s b R n I S Stk Rd Wr)
-    (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd) :
+    (P : PlainPre c d0 b pass s v12 R n Stk Rd) :
     (∀ (r : Nat) (a : BitVec 64) (m : Nat), (envU b pass d).regions[r]? = some (a, m) → ∀ j < m,
       Rd (a + BitVec.ofNat 64 j)) ∧
     ∀ (r : Nat) (a : BitVec 64) (m : Nat), (envU b pass d).regions[r]? = some (a, m) →
@@ -203,15 +196,15 @@ theorem envU_load [Kraken.Labels] {d : MachineData} (hd : ∀ q, d.dmem.get? q =
     fun h => ProverX64V3Clmul.Trace.eval_load (h.of_agree fun _ _ => hd _)⟩
 
 /-- The state of the way's walks. -/
-theorem envU_match {d : MachineData} (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd)
+theorem envU_match {d : MachineData} (hp : WordAt d0 (b + BitVec.ofNat 64 32) 8 pass.toNat)
     (hd : ∀ q, d.dmem.get? q = d0.get? q) (hsp : reg d .rsp = b + 8#64) : Match (envU b pass d) sSaved d := by
   refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨hsp, trivial⟩ trivial trivial ⟨?_, trivial⟩
   show (envU b pass d).load 0 32 8 = pass + BitVec.ofInt 64 0
   rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
-  exact ((envU_load hd).1 P.passW).trans (ProverX64V3Clmul.Trace.ofNat_toNat' _)
+  exact ((envU_load hd).1 hp).trans (ProverX64V3Clmul.Trace.ofNat_toNat' _)
 
 /-- The group's words are below `2 ^ 64`. -/
-theorem group_lt (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd) (hR : 0 < R) :
+theorem group_lt (P : PlainPre c d0 b pass s v12 R n Stk Rd) (hR : 0 < R) :
     n * R < 2 ^ 64 ∧ n < 2 ^ 64 := by
   have h1 := ProverX64V3Clmul.Trace.lt_of_wordAt P.words
   have h2 : n * 1 ≤ n * R := Nat.mul_le_mul_left n hR
@@ -220,12 +213,12 @@ theorem group_lt (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd) (hR : 0
 /-- **From the start to the end of the first division**, of the group's words by a row's words. -/
 theorem plain_first (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (C : PlainOutCode c)
     (E : SpreadEnv st.data.dmem x s b R n I S Stk Rd Wr)
-    (P : PlainPre c st.data.dmem b pass w s v12 R n t B bl fr Stk Rd) (hR : 0 < R)
-    (hpc : st.pc = Host.addrOf (k + c.start)) (hsp : reg st.data .rsp = b + 8#64)
-    (hbx : reg st.data .rbx = BitVec.ofNat 64 I) (h13 : reg st.data .r13 = BitVec.ofNat 64 B)
+    (P : PlainPre c st.data.dmem b pass s v12 R n Stk Rd) (hR : 0 < R)
+    (hpc : st.pc = Host.addrOf (k + c.start)) (hm0 : Match (envU b pass st.data) c.st0 st.data)
+    (hI : reg st.data c.rI = BitVec.ofNat 64 I) (h13 : reg st.data .r13 = v13)
     (hdf : st.data.df = false) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s1 => ∃ i ∈ [c.a64, c.a32], s1.pc = Host.addrOf (k + (i + 1)) ∧
-      PWay st.data.dmem b n I B s1.data ∧ reg s1.data .rcx = BitVec.ofNat 64 (n * R) ∧
+      PWay c st.data.dmem b n I v13 s1.data ∧ reg s1.data .rcx = BitVec.ofNat 64 (n * R) ∧
       reg s1.data .rdx = 0#64) st := by
   obtain ⟨S0, S1, S2, hw, ⟨z1, r1⟩, z2, r2⟩ := C.start
   obtain ⟨dv1, dv2, -, -⟩ := C.div
@@ -244,22 +237,22 @@ theorem plain_first (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
       i ∈ [c.a64, c.a32] → ProverX64V3Clmul.Ntt.RunClosure0.code[i]? = some (divDir w' .rsi) → n * R < 2 ^ w'.bits →
       n < 2 ^ w'.bits → Match (envU b pass st.data) S' s1.data → S'.mem = [] →
       (S'.reg .rsp = some (.ptr 0 8) ∧ S'.reg .rax = some ax ∧ S'.reg .rdx = some (.lit 0) ∧
-        S'.reg .rsi = some widthO ∧ S'.reg .rcx = some (.load 0 c.on 8) ∧ S'.reg .rbx = some (.reg .rbx) ∧
+        S'.reg .rsi = some widthO ∧ S'.reg .rcx = some (.load 0 c.on 8) ∧ S'.reg c.rI = some (.reg c.rI) ∧
         S'.reg .r13 = some (.reg .r13)) → ax.eval (envU b pass st.data) = BitVec.ofNat 64 (n * R) →
       s1.pc = Host.addrOf (k + i) → Eventually (step1Acc Rd Wr Host.exe) (fun s1 => ∃ i ∈ [c.a64, c.a32],
-        s1.pc = Host.addrOf (k + (i + 1)) ∧ PWay st.data.dmem b n I B s1.data ∧
+        s1.pc = Host.addrOf (k + (i + 1)) ∧ PWay c st.data.dmem b n I v13 s1.data ∧
         reg s1.data .rcx = BitVec.ofNat 64 (n * R) ∧ reg s1.data .rdx = 0#64) s1 := by
     intro w' i S' ax s1 hw' hi hc h1 h2 hm hz ⟨g1, g2, g3, g4, g5, g6, g7⟩ hax hpc1
     refine (div_reg hk hw' hc hn0 h1 h2 hpc1 ((hm.regs .rax _ g2).trans hax) (hm.regs .rdx _ g3)
       ((hm.regs .rsi _ g4).trans vw)).monoR fun s2 ⟨hpc2, _, hdx, hkeep, hdf2, hd⟩ => ?_
     refine ⟨i, hi, hpc2, ⟨(hkeep _ (by decide) (by decide)).trans (hm.regs .rsp _ g1),
       (hkeep _ (by decide) (by decide)).trans ((hm.regs .rsi _ g4).trans vw),
-      (hkeep _ (by decide) (by decide)).trans ((hm.regs .rbx _ g6).trans hbx),
+      (hkeep _ C.keeps.2.1.1 C.keeps.2.1.2).trans ((hm.regs _ _ g6).trans hI),
       (hkeep _ (by decide) (by decide)).trans ((hm.regs .r13 _ g7).trans h13), hdf2.trans (hm.df.trans hdf),
       fun q => (hd q).trans (congrArg (fun d : DataMem => d.get? q) (hm.dmem_eq_ro hwf hz))⟩,
       (hkeep _ (by decide) (by decide)).trans ((hm.regs .rcx _ g5).trans vg), ?_⟩
     rw [hdx, Nat.mul_mod_right]
-  refine walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial, trivial⟩ hRd hWr hpc (envU_match P (fun _ => rfl) hsp)
+  refine walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial, trivial⟩ hRd hWr hpc hm0
     ⟨?_, ?_, ?_, trivial⟩
   · rintro s1 ⟨-, hcs, -⟩
     exact absurd (t1.symm.trans hcs.1) Bool.false_ne_true
@@ -274,11 +267,12 @@ theorem plain_first (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
 
 /-- **From the first division to the end of the second one**, of a row's words by a piece's. -/
 theorem plain_second (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (C : PlainOutCode c)
-    (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd) (hR : 0 < R)
-    {i : Nat} (hi : i ∈ [c.a64, c.a32]) (hpc : st.pc = Host.addrOf (k + (i + 1))) (W : PWay d0 b n I B st.data)
+    (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) (P : PlainPre c d0 b pass s v12 R n Stk Rd) (hR : 0 < R)
+    {i : Nat} (hi : i ∈ [c.a64, c.a32]) (hpc : st.pc = Host.addrOf (k + (i + 1)))
+    (hp : WordAt d0 (b + BitVec.ofNat 64 32) 8 pass.toNat) (W : PWay c d0 b n I v13 st.data)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 (n * R)) (hdx : reg st.data .rdx = 0#64) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s1 => ∃ i ∈ [c.b64, c.b32], s1.pc = Host.addrOf (k + (i + 1)) ∧
-      PWay d0 b n I B s1.data ∧ reg s1.data .rdi = BitVec.ofNat 64 (n * R) ∧ reg s1.data .r14 = BitVec.ofNat 64 n ∧
+      PWay c d0 b n I v13 s1.data ∧ reg s1.data .rdi = BitVec.ofNat 64 (n * R) ∧ reg s1.data c.rP = BitVec.ofNat 64 n ∧
       reg s1.data .rdx = 0#64) st := by
   obtain ⟨S0, S1, S2, S3, hw, ⟨z1, r1⟩, z2, r2⟩ := C.way i hi
   obtain ⟨-, -, dv1, dv2⟩ := C.div
@@ -298,28 +292,28 @@ theorem plain_second (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
   have t2 := cZeroO_eval vp hn0 hn
   have t3 := cThinO_eval (x := .reg .rsi) (env := envU b pass st.data) W.rsi vp hn hn
   have go : ∀ {w' : Width} {i : Nat} {S' : SState} {ax : Sym} {s1 : MachineState}, (w' = .W32 ∨ w' = .W64) →
-      i ∈ [c.b64, c.b32] → ProverX64V3Clmul.Ntt.RunClosure0.code[i]? = some (divDir w' .r14) → n < 2 ^ w'.bits →
+      i ∈ [c.b64, c.b32] → ProverX64V3Clmul.Ntt.RunClosure0.code[i]? = some (divDir w' c.rP) → n < 2 ^ w'.bits →
       Match (envU b pass st.data) S' s1.data → S'.mem = [] →
       (S'.reg .rsp = some (.ptr 0 8) ∧ S'.reg .rax = some ax ∧ S'.reg .rdx = some (.lit 0) ∧
-        S'.reg .rsi = some (.reg .rsi) ∧ S'.reg .rdi = some leftP ∧ S'.reg .r14 = some pieceO ∧
-        S'.reg .rbx = some (.reg .rbx) ∧ S'.reg .r13 = some (.reg .r13)) →
+        S'.reg .rsi = some (.reg .rsi) ∧ S'.reg .rdi = some leftP ∧ S'.reg c.rP = some pieceO ∧
+        S'.reg c.rI = some (.reg c.rI) ∧ S'.reg .r13 = some (.reg .r13)) →
       ax.eval (envU b pass st.data) = BitVec.ofNat 64 n →
       s1.pc = Host.addrOf (k + i) → Eventually (step1Acc Rd Wr Host.exe) (fun s1 => ∃ i ∈ [c.b64, c.b32],
-        s1.pc = Host.addrOf (k + (i + 1)) ∧ PWay d0 b n I B s1.data ∧ reg s1.data .rdi = BitVec.ofNat 64 (n * R) ∧
-        reg s1.data .r14 = BitVec.ofNat 64 n ∧ reg s1.data .rdx = 0#64) s1 := by
+        s1.pc = Host.addrOf (k + (i + 1)) ∧ PWay c d0 b n I v13 s1.data ∧ reg s1.data .rdi = BitVec.ofNat 64 (n * R) ∧
+        reg s1.data c.rP = BitVec.ofNat 64 n ∧ reg s1.data .rdx = 0#64) s1 := by
     intro w' i S' ax s1 hw' hi hc h2 hm hz ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ hax hpc1
     refine (div_reg hk hw' hc hn0 h2 h2 hpc1 ((hm.regs .rax _ g2).trans hax) (hm.regs .rdx _ g3)
-      ((hm.regs .r14 _ g6).trans vp)).monoR fun s2 ⟨hpc2, _, hdx, hkeep, hdf2, hd⟩ => ?_
+      ((hm.regs _ _ g6).trans vp)).monoR fun s2 ⟨hpc2, _, hdx, hkeep, hdf2, hd⟩ => ?_
     refine ⟨i, hi, hpc2, ⟨(hkeep _ (by decide) (by decide)).trans (hm.regs .rsp _ g1),
       (hkeep _ (by decide) (by decide)).trans ((hm.regs .rsi _ g4).trans W.rsi),
-      (hkeep _ (by decide) (by decide)).trans ((hm.regs .rbx _ g7).trans W.rbx),
+      (hkeep _ C.keeps.2.1.1 C.keeps.2.1.2).trans ((hm.regs _ _ g7).trans W.rI),
       (hkeep _ (by decide) (by decide)).trans ((hm.regs .r13 _ g8).trans W.r13), hdf2.trans (hm.df.trans W.df),
       fun q => (hd q).trans ((congrArg (fun d : DataMem => d.get? q) (hm.dmem_eq_ro hwf hz)).trans (W.mem q))⟩,
       (hkeep _ (by decide) (by decide)).trans ((hm.regs .rdi _ g5).trans hleft),
-      (hkeep _ (by decide) (by decide)).trans ((hm.regs .r14 _ g6).trans vp), ?_⟩
+      (hkeep _ C.keeps.1.1 C.keeps.1.2).trans ((hm.regs _ _ g6).trans vp), ?_⟩
     rw [hdx, Nat.mod_self]
   refine walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hRd hWr hpc
-    (envU_match P W.mem W.rsp) ⟨?_, ?_, ?_, ?_, trivial⟩
+    (envU_match hp W.mem W.rsp) ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro s1 ⟨-, hcs, -⟩
     exact absurd (t1.symm.trans hcs.1) Bool.false_ne_true
   · rintro s1 ⟨-, hcs, -⟩
@@ -333,8 +327,12 @@ theorem plain_second (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
   · rintro s1 ⟨hm, -, hpc1⟩
     exact go (.inr rfl) (by simp) dv1 hn hm z2 r2 W.rsi hpc1
 
-/-- The address of the block's first row, as the code computes it. -/
-theorem dstP_eval {d : MachineData} (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd)
+/-- **The address of the block's first row**, as the code computes it: the block `bl` has its first row at the window's
+word `(t + B * bl - fr) * n`. -/
+theorem dstP_eval {d : MachineData} {w : BitVec 64} {t B bl fr : Nat}
+    (base : WordAt d0 (b + BitVec.ofNat 64 24) 8 w.toNat) (width : WordAt d0 (b + BitVec.ofNat 64 40) 8 n)
+    (first : WordAt d0 (b + BitVec.ofNat 64 48) 8 fr) (task : WordAt d0 (b + BitVec.ofNat 64 64) 8 t)
+    (block : WordAt d0 (b + BitVec.ofNat 64 88) 8 bl) (start : fr ≤ t + B * bl)
     (hd : ∀ q, d.dmem.get? q = d0.get? q) (h13 : reg d .r13 = BitVec.ofNat 64 B) :
     dstP.eval (envU b pass d) = w + BitVec.ofNat 64 (8 * ((t + B * bl - fr) * n)) := by
   have load : ∀ {o v : Nat}, WordAt d0 (b + BitVec.ofNat 64 o) 8 v → (envU b pass d).load 0 o 8 = BitVec.ofNat 64 v :=
@@ -343,21 +341,23 @@ theorem dstP_eval {d : MachineData} (P : PlainPre c d0 b pass w s v12 R n t B bl
     ((envU b pass d).load 0 40 8) (BinOp.apply .sub .W64 (BinOp.apply .add .W64 ((envU b pass d).load 0 64 8)
       (BinOp.apply .mul .W64 (reg d .r13) ((envU b pass d).load 0 88 8))) ((envU b pass d).load 0 48 8)))
         (BitVec.ofNat 64 8)) = _
-  rw [load P.base, load P.width, load P.task, load P.block, load P.first, h13,
+  rw [load base, load width, load task, load block, load first, h13,
     ProverX64V3Clmul.Ntt.GatheredRun.mul_apply, ProverX64V3Clmul.Trace.add_apply (BitVec.ofNat 64 t),
-    ← BitVec.ofNat_add, ProverX64V3Clmul.Ntt.GatheredRun.sub_ofNat P.start,
+    ← BitVec.ofNat_add, ProverX64V3Clmul.Ntt.GatheredRun.sub_ofNat start,
     ProverX64V3Clmul.Ntt.GatheredRun.mul_apply, ProverX64V3Clmul.Ntt.GatheredRun.mul_apply,
     ProverX64V3Clmul.Trace.add_apply, ProverX64V3Clmul.Trace.ofNat_toNat', Nat.mul_comm n, Nat.mul_comm _ 8]
 
 /-- **From the second division to the copy's first row.** -/
 theorem plain_enter (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (C : PlainOutCode c)
-    (E : SpreadEnv d0 (w + BitVec.ofNat 64 (8 * ((t + B * bl - fr) * n))) s b R n I S Stk Rd Wr)
-    (P : PlainPre c d0 b pass w s v12 R n t B bl fr Stk Rd) (hR : 0 < R) {i : Nat} (hi : i ∈ [c.b64, c.b32])
-    (hpc : st.pc = Host.addrOf (k + (i + 1))) (W : PWay d0 b n I B st.data)
-    (hdi : reg st.data .rdi = BitVec.ofNat 64 (n * R)) (h14 : reg st.data .r14 = BitVec.ofNat 64 n)
+    (E : SpreadEnv d0 x s b R n I S Stk Rd Wr)
+    (P : PlainPre c d0 b pass s v12 R n Stk Rd) (hR : 0 < R) {i : Nat} (hi : i ∈ [c.b64, c.b32])
+    (hpc : st.pc = Host.addrOf (k + (i + 1))) (hp : WordAt d0 (b + BitVec.ofNat 64 32) 8 pass.toNat)
+    (W : PWay c d0 b n I v13 st.data)
+    (hx : c.dst.eval (envU b pass st.data) = x) (hdi : reg st.data .rdi = BitVec.ofNat 64 (n * R))
+    (h14 : reg st.data c.rP = BitVec.ofNat 64 n)
     (hdx : reg st.data .rdx = 0#64) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s1 => s1.pc = Host.addrOf (k + c.head) ∧
-      PRow c d0 (w + BitVec.ofNat 64 (8 * ((t + B * bl - fr) * n))) s b v12 R n I S 0 s1.data) st := by
+      PRow c d0 x s b v12 R n I S 0 s1.data) st := by
   obtain ⟨S0, S1, hw, hs, hr⟩ := C.enter i hi
   obtain ⟨gs, gw, gm⟩ := slots_get hs
   simp only [plainRegs, regsOk, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
@@ -374,38 +374,46 @@ theorem plain_enter (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
     rw [W.rsi, hdx]
     simp only [BinOp.apply, low_W64, ext_W64]
     exact BitVec.sub_zero _
-  have t1 : (cAtMostO (.reg .r14) leftO).eval (envU b pass st.data) = true := by
-    have e : (cAtMostO (.reg .r14) leftO).eval (envU b pass st.data) = ((low .W64 (reg st.data .r14)).ult
-      (low .W64 (leftO.eval (envU b pass st.data))) || low .W64 (reg st.data .r14) ==
+  have t1 : (cAtMostO (.reg c.rP) leftO).eval (envU b pass st.data) = true := by
+    have e : (cAtMostO (.reg c.rP) leftO).eval (envU b pass st.data) = ((low .W64 (reg st.data c.rP)).ult
+      (low .W64 (leftO.eval (envU b pass st.data))) || low .W64 (reg st.data c.rP) ==
         low .W64 (leftO.eval (envU b pass st.data))) := rfl
     rw [e, h14, hleft, beq_self_eq_true, Bool.or_true]
-  refine walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial⟩ hRd hWr hpc (envU_match P W.mem W.rsp) ⟨?_, ?_, trivial⟩
+  refine walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial⟩ hRd hWr hpc (envU_match hp W.mem W.rsp) ⟨?_, ?_, trivial⟩
   · rintro s1 ⟨hm, -, hpc1⟩
     have hm : Match (envU b pass st.data) S0 s1.data := hm
-    refine .done _ ⟨hpc1, hm.regs .rsp _ g1, (hm.regs _ _ g2).trans ?_, (hm.regs .r13 _ g6).trans ?_,
-      (hm.regs .rdi _ g3).trans hdi, (hm.regs .r14 _ g4).trans h14, (hm.regs .r15 _ g5).trans ?_, hm.df.trans W.df,
-      fun u hu => ?_, fun _ h => absurd h (Nat.not_lt_zero _), fun p hp => ?_, fun p hp => hm.kept_ro hwf p ?_⟩
-    · rw [dstP_eval P W.mem W.r13]
-      unfold outRow
-      rw [Nat.zero_mul, Nat.mul_zero]
-      exact (BitVec.add_zero _).symm
-    · rw [Nat.zero_mul]
-      exact (((envU_load W.mem).1 P.group).trans (ProverX64V3Clmul.Trace.ofNat_toNat' _)).trans (BitVec.add_zero s).symm
-    · show BinOp.apply .mul .W64 (reg st.data .r14) (BitVec.ofNat 64 8) = _
-      rw [h14, ProverX64V3Clmul.Ntt.GatheredRun.mul_apply, Nat.mul_comm]
-    · simp only [plainWords, List.mem_cons, List.not_mem_nil, or_false] at hu
-      rcases hu with rfl | rfl | rfl | rfl | rfl
+    have four : ∀ u, u = (96, BitVec.ofNat 64 n) ∨ u = (120, BitVec.ofNat 64 (8 * n)) ∨
+        u = (136, BitVec.ofNat 64 (8 * I)) ∨ u = (128, BitVec.ofNat 64 n) →
+        WordAt s1.data.dmem (b + BitVec.ofNat 64 u.1) 8 u.2.toNat := by
+      rintro u (rfl | rfl | rfl | rfl)
       · exact wrote_word hm hb0 (show 96 + 8 ≤ 520 by decide) (gs (96, leftO) (by simp [plainSlots])) hleft
       · refine wrote_word hm hb0 (show 120 + 8 ≤ 520 by decide)
           (gs (120, .bin .mul .W64 (.reg .rsi) (.lit 8)) (by simp [plainSlots])) ?_
         show BinOp.apply .mul .W64 (reg st.data .rsi) (BitVec.ofNat 64 8) = _
         rw [W.rsi, ProverX64V3Clmul.Ntt.GatheredRun.mul_apply, Nat.mul_comm]
       · refine wrote_word hm hb0 (show 136 + 8 ≤ 520 by decide)
-          (gs (136, .bin .shl .W64 (.reg .rbx) (.lit 3)) (by simp [plainSlots])) ?_
-        show BinOp.apply .shl .W64 (reg st.data .rbx) (BitVec.ofNat 64 3) = _
-        rw [W.rbx, shl3_apply, Nat.mul_comm]
+          (gs (136, .bin .shl .W64 (.reg c.rI) (.lit 3)) (by simp [plainSlots])) ?_
+        show BinOp.apply .shl .W64 (reg st.data c.rI) (BitVec.ofNat 64 3) = _
+        rw [W.rI, shl3_apply, Nat.mul_comm]
       · exact wrote_word hm hb0 (show 128 + 8 ≤ 520 by decide) (gs (128, .reg .rsi) (by simp [plainSlots])) W.rsi
-      · refine P.table.of_agree fun j hj => ?_
+    refine .done _ ⟨hpc1, hm.regs .rsp _ g1, (hm.regs _ _ g2).trans ?_, (hm.regs .r13 _ g6).trans ?_,
+      (hm.regs .rdi _ g3).trans hdi, (hm.regs _ _ g4).trans h14, (hm.regs .r15 _ g5).trans ?_, hm.df.trans W.df,
+      fun u hu => ?_, fun _ h => absurd h (Nat.not_lt_zero _), fun p hp => ?_, fun p hp => hm.kept_ro hwf p ?_⟩
+    · rw [hx]
+      unfold outRow
+      rw [Nat.zero_mul, Nat.mul_zero]
+      exact (BitVec.add_zero _).symm
+    · rw [Nat.zero_mul]
+      exact (((envU_load W.mem).1 P.group).trans (ProverX64V3Clmul.Trace.ofNat_toNat' _)).trans (BitVec.add_zero s).symm
+    · show BinOp.apply .mul .W64 (reg st.data c.rP) (BitVec.ofNat 64 8) = _
+      rw [h14, ProverX64V3Clmul.Ntt.GatheredRun.mul_apply, Nat.mul_comm]
+    · unfold plainWords at hu
+      rcases List.mem_append.mp hu with hu | hu
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+        exact four u hu
+      · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hu
+        obtain ⟨h1, h2'⟩ := C.slots e he
+        refine (P.saved e he).of_agree fun j hj => ?_
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]
         refine (keep_byte hm hb0 gm (by omega) ?_).trans (W.mem _)
         simp only [plainSlots, List.map_cons, List.map_nil, List.nil_append, List.mem_cons, List.not_mem_nil, or_false]
@@ -433,19 +441,20 @@ theorem plain_enter (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
   · rintro s1 ⟨-, hcs, -⟩
     exact absurd (hcs.1.symm.trans t1) Bool.false_ne_true
 
-/-- **A copy with `memcpy`**, from its start (635 or 654) to the end of the block (522). -/
+/-- **A copy with `memcpy`**, from its start (635 or 654) to the end of the block. -/
 theorem plain_out (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : PlainOutCode c)
-    (E : SpreadEnv st.data.dmem (w + BitVec.ofNat 64 (8 * ((t + B * bl - fr) * n))) s b R n I S Stk Rd Wr)
-    (P : PlainPre c st.data.dmem b pass w s v12 R n t B bl fr Stk Rd) (hR : 0 < R)
-    (hpc : st.pc = Host.addrOf (k + c.start)) (hsp : reg st.data .rsp = b + 8#64)
-    (hbx : reg st.data .rbx = BitVec.ofNat 64 I) (h13 : reg st.data .r13 = BitVec.ofNat 64 B)
-    (hdf : st.data.df = false) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (PlainEnd k st.data.dmem
-      (w + BitVec.ofNat 64 (8 * ((t + B * bl - fr) * n))) s b v12 R n I S) st := by
-  refine (toRun (plain_first hk C E P hR hpc hsp hbx h13 hdf)).bindR fun s1 ⟨i, hi, hpc1, W, hcx, hdx⟩ => ?_
-  refine (toRun (plain_second hk C E P hR hi hpc1 W hcx hdx)).bindR fun s2 ⟨j, hj, hpc2, W2, hdi, h14, hdx2⟩ => ?_
-  refine (toRun (plain_enter hk C E P hR hj hpc2 W2 hdi h14 hdx2)).bindR fun s3 ⟨hpc3, A⟩ => ?_
+    (E : SpreadEnv st.data.dmem x s b R n I S Stk Rd Wr)
+    (P : PlainPre c st.data.dmem b pass s v12 R n Stk Rd) (hR : 0 < R)
+    (hpc : st.pc = Host.addrOf (k + c.start)) (hm0 : Match (envU b pass st.data) c.st0 st.data)
+    (hI : reg st.data c.rI = BitVec.ofNat 64 I) (h13 : reg st.data .r13 = v13)
+    (hdf : st.data.df = false) (hp : WordAt st.data.dmem (b + BitVec.ofNat 64 32) 8 pass.toNat)
+    (hx : ∀ d : MachineData, (∀ q, d.dmem.get? q = st.data.dmem.get? q) → reg d .r13 = v13 →
+      c.dst.eval (envU b pass d) = x) :
+    Eventually (RunStepIn Host.exe rt Rd Wr) (PlainEnd c k st.data.dmem x s b v12 R n I S) st := by
+  refine (toRun (plain_first hk C E P hR hpc hm0 hI h13 hdf)).bindR fun s1 ⟨i, hi, hpc1, W, hcx, hdx⟩ => ?_
+  refine (toRun (plain_second hk C E P hR hi hpc1 hp W hcx hdx)).bindR fun s2 ⟨j, hj, hpc2, W2, hdi, h14, hdx2⟩ => ?_
+  refine (toRun (plain_enter hk C E P hR hj hpc2 hp W2 (hx _ W2.mem W2.r13) hdi h14 hdx2)).bindR fun s3 ⟨hpc3, A⟩ => ?_
   exact plain_rows hS hk C E (R - 1) 0 s3 (by omega) hpc3 A
 
 end

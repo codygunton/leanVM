@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 /-!
 # `GatheredPass::run`'s task closure, for a source in the window: its two streamed copies
 
-`stream_out` runs a copy from the end of its division to the end of the block (522). A row is `L` lines of 64 bytes, and
+`stream_out` runs a copy from the end of its division to the end of the block. A row is `L` lines of 64 bytes, and
 the `R` rows lie one after the other in the group. Line `k` of row `i` goes to the byte `8 (i I + 8 k)` of the window's
 part at RDX. `Lines` and `Moved` are those of the copies of a lane-major message.
 
@@ -41,9 +41,9 @@ def rowDst (base : BitVec 64) (I L c : Nat) : BitVec 64 :=
   base + BitVec.ofNat 64 (8 * (c / L * I)) + BitVec.ofNat 64 (8 * (c % L * 8))
 
 /-- **At row `i` of `R`**: the lines left in RAX, a row's lines in RCX and its bytes in RSI, the window's part in RDX,
-the rows' stride in words in RBX. -/
-structure RowO (d0 : DataMem) (dst : Nat → BitVec 64) (s base b v12 : BitVec 64) (R L I i : Nat) (m : MachineData) :
-    Prop where
+the rows' stride in words in its register. -/
+structure RowO (o : StreamOut) (d0 : DataMem) (dst : Nat → BitVec 64) (s base b v12 : BitVec 64) (R L I i : Nat)
+    (m : MachineData) : Prop where
   rsp : reg m .rsp = b + 8#64
   rax : reg m .rax = BitVec.ofNat 64 (L * (R - i))
   rcx : reg m .rcx = BitVec.ofNat 64 L
@@ -51,17 +51,17 @@ structure RowO (d0 : DataMem) (dst : Nat → BitVec 64) (s base b v12 : BitVec 6
   rsi : reg m .rsi = BitVec.ofNat 64 (64 * L)
   rdi : reg m .rdi = BitVec.ofNat 64 i
   r8 : reg m .r8 = s + BitVec.ofNat 64 (64 * (L * i))
-  rbx : reg m .rbx = BitVec.ofNat 64 I
-  r12 : reg m .r12 = v12
+  rI : reg m o.rI = BitVec.ofNat 64 I
+  rK : reg m o.rK = v12
   df : m.df = false
   mem : Moved d0 m.dmem dst s (L * i)
 
-/-- **After a streamed copy** of `R` rows of `L` lines, at the end of the block (522). -/
-structure StreamedO [Host] (k : Nat) (d0 : DataMem) (dst : Nat → BitVec 64) (s b v12 : BitVec 64) (R L : Nat)
-    (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + 522)
+/-- **After a streamed copy** of `R` rows of `L` lines, at the end of the block. -/
+structure StreamedO [Host] (o : StreamOut) (k : Nat) (d0 : DataMem) (dst : Nat → BitVec 64) (s b v12 : BitVec 64)
+    (R L : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + o.done)
   rsp : reg st.data .rsp = b + 8#64
-  r12 : reg st.data .r12 = v12
+  rK : reg st.data o.rK = v12
   df : st.data.df = false
   mem : Moved d0 st.data.dmem dst s (L * R)
 
@@ -93,8 +93,9 @@ section
 variable [Host] {k : Nat}
 
 /-- **One line**: 64 bytes to the window, then the next line or the row's end. -/
-theorem out_line (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {head out : Nat} {S' : SState}
-    (hw : run ProverX64V3Clmul.Ntt.RunClosure0.code jtO cutsO head sLine =
+theorem out_line (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {jt : List (Nat × Nat)}
+    {cuts : List Nat} {head out : Nat} {S' : SState}
+    (hw : run ProverX64V3Clmul.Ntt.RunClosure0.code jt cuts head sLine =
       some [⟨[(cLineO, true)], S', .at head⟩, ⟨[(cLineO, false)], S', .at out⟩]) (hS : lineOk S' = true)
     (L : Lines d0 dst s pass n J Off Rd Wr) (hal : ∀ c < n, (dst c).toNat % 32 = 0) {e c q : Nat}
     {rv : Reg64 → BitVec 64} {st : MachineState} (hc : c < e)
@@ -238,8 +239,9 @@ theorem out_line (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     exact absurd ((hcond _ hcs.1).mpr (Nat.ne_of_lt h)) Bool.false_ne_true
 
 /-- **The lines of a row**, from its line `q`. -/
-theorem out_lines (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {head out : Nat} {S' : SState}
-    (hw : run ProverX64V3Clmul.Ntt.RunClosure0.code jtO cutsO head sLine =
+theorem out_lines (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {jt : List (Nat × Nat)}
+    {cuts : List Nat} {head out : Nat} {S' : SState}
+    (hw : run ProverX64V3Clmul.Ntt.RunClosure0.code jt cuts head sLine =
       some [⟨[(cLineO, true)], S', .at head⟩, ⟨[(cLineO, false)], S', .at out⟩]) (hS : lineOk S' = true)
     (L : Lines d0 dst s pass n J Off Rd Wr) (hal : ∀ c < n, (dst c).toNat % 32 = 0) {a e : Nat}
     {rv : Reg64 → BitVec 64} (he : e ≤ n) (hps : rv .r15 = pass)
@@ -280,9 +282,9 @@ theorem out_row (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
     (E : Lines d0 (rowDst base I L) s pass (L * R) 8 (InRange b 520) Rd Wr)
     (hal : ∀ c < L * R, (rowDst base I L c).toNat % 32 = 0) (hbn : NoWrap b 520) (hbm : Mapped d0 b 520)
     (hp : WordAt d0 (b + BitVec.ofNat 64 32) 8 pass.toNat) (hL : 0 < L) {i : Nat} (hi : i < R)
-    (hpc : st.pc = Host.addrOf (k + c.head)) (A : RowO d0 (rowDst base I L) s base b v12 R L I i st.data) :
-    Eventually (step1Acc Rd Wr Host.exe) (fun s' => RowO d0 (rowDst base I L) s base b v12 R L I (i + 1) s'.data ∧
-      (i + 1 < R → s'.pc = Host.addrOf (k + c.head)) ∧ (i + 1 = R → s'.pc = Host.addrOf (k + 522))) st := by
+    (hpc : st.pc = Host.addrOf (k + c.head)) (A : RowO c d0 (rowDst base I L) s base b v12 R L I i st.data) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun s' => RowO c d0 (rowDst base I L) s base b v12 R L I (i + 1) s'.data ∧
+      (i + 1 < R → s'.pc = Host.addrOf (k + c.head)) ∧ (i + 1 = R → s'.pc = Host.addrOf (k + c.done))) st := by
   obtain ⟨S1, hw1, gz1, hr1⟩ := C.row
   obtain ⟨S2, hw2, hS2⟩ := C.line
   obtain ⟨S3, hw3, gz3, hr3⟩ := C.tail
@@ -311,8 +313,8 @@ theorem out_row (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
   have h10 : reg s1.data .r10 = base + BitVec.ofNat 64 (8 * (i * I)) := by
     refine (hm.regs .r10 _ g4).trans ?_
     show BinOp.apply .add .W64 (reg st.data .rdx) (BinOp.apply .mul .W64
-      (BinOp.apply .mul .W64 (reg st.data .rdi) (reg st.data .rbx)) (BitVec.ofNat 64 8)) = _
-    rw [A.rdx, A.rdi, A.rbx, row_eval]
+      (BinOp.apply .mul .W64 (reg st.data .rdi) (reg st.data c.rI)) (BitVec.ofNat 64 8)) = _
+    rw [A.rdx, A.rdi, A.rI, row_eval]
   have h15 : reg s1.data .r15 = pass := (hm.regs .r15 _ g7).trans hps
   have hstop : reg s1.data .r8 = s + BitVec.ofNat 64 (64 * (L * (i + 1))) := by
     refine (hm.regs .r8 _ g3).trans ?_
@@ -342,14 +344,14 @@ theorem out_row (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
     rw [e, le_test (m := L) (n := R - (i + 1)) hL (by omega) (by omega) hcx hleft]
     omega
   have fin : ∀ s3 : MachineState, Match (envZ s2.data) S3 s3.data →
-      RowO d0 (rowDst base I L) s base b v12 R L I (i + 1) s3.data := fun s3 hm3 => by
+      RowO c d0 (rowDst base I L) s base b v12 R L I (i + 1) s3.data := fun s3 hm3 => by
     refine ⟨(hm3.regs .rsp _ t1).trans ((k2 .rsp rfl).trans (hm.regs .rsp _ g1)), (hm3.regs .rax _ t2).trans hleft,
       (hm3.regs .rcx _ t6).trans hcx,
       (hm3.regs .rdx _ t7).trans ((k2 .rdx rfl).trans ((hm.regs .rdx _ g10).trans A.rdx)),
       (hm3.regs .rsi _ t8).trans ((k2 .rsi rfl).trans ((hm.regs .rsi _ g11).trans A.rsi)),
       (hm3.regs .rdi _ t3).trans ?_, (hm3.regs .r8 _ t5).trans ((k2 .r8 rfl).trans hstop),
-      (hm3.regs .rbx _ t4).trans ((k2 .r13 rfl).trans ((hm.regs .r13 _ g5).trans A.rbx)),
-      (hm3.regs .r12 _ t9).trans ((k2 .r12 rfl).trans ((hm.regs .r12 _ g13).trans A.r12)), hm3.df.trans L2.df,
+      (hm3.regs _ _ t4).trans ((k2 _ C.keeps.1).trans ((hm.regs _ _ g5).trans A.rI)),
+      (hm3.regs _ _ t9).trans ((k2 _ C.keeps.2).trans ((hm.regs _ _ g13).trans A.rK)), hm3.df.trans L2.df,
       L2.mem.congr fun q => ProverX64V3Clmul.Trace.get?_of_unwritten hm3 (wfZ _) gz3 fun r hr =>
         absurd hr List.not_mem_nil⟩
     have hdi : reg s2.data .rdi = BitVec.ofNat 64 i := (k2 .rdi rfl).trans ((hm.regs .rdi _ g12).trans A.rdi)
@@ -372,30 +374,30 @@ theorem out_rows (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     (hal : ∀ c < L * R, (rowDst base I L c).toNat % 32 = 0) (hbn : NoWrap b 520) (hbm : Mapped d0 b 520)
     (hp : WordAt d0 (b + BitVec.ofNat 64 32) 8 pass.toNat) (hL : 0 < L) :
     ∀ (r i : Nat) (st : MachineState), i + (r + 1) = R → st.pc = Host.addrOf (k + c.head) →
-      RowO d0 (rowDst base I L) s base b v12 R L I i st.data →
-      Eventually (step1Acc Rd Wr Host.exe) (StreamedO k d0 (rowDst base I L) s b v12 R L) st
+      RowO c d0 (rowDst base I L) s base b v12 R L I i st.data →
+      Eventually (step1Acc Rd Wr Host.exe) (StreamedO c k d0 (rowDst base I L) s b v12 R L) st
   | 0, i, st, hr, hpc, A => (out_row hk C E hal hbn hbm hp hL (by omega) hpc A).monoR fun s' ⟨A', _, h⟩ =>
-      ⟨h (by omega), A'.rsp, A'.r12, A'.df, by
+      ⟨h (by omega), A'.rsp, A'.rK, A'.df, by
         have hm := A'.mem
         rwa [show i + 1 = R by omega] at hm⟩
   | r + 1, i, st, hr, hpc, A => (out_row hk C E hal hbn hbm hp hL (by omega) hpc A).bindR fun s' ⟨A', h, _⟩ =>
       out_rows hk C E hal hbn hbm hp hL r (i + 1) s' (by omega) (h (by omega)) A'
 
 /-- **A streamed copy**, from the end of its division: the group's `L * R` lines in RSI, the remainder 0 in RDX, a row's
-lines in RCX, the word of the window in R14, the rows' stride in RBX. -/
+lines in RCX, the rows' stride in its register. `x` is the address of the block's first row. -/
 theorem stream_out (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (C : StreamOutCode c)
-    {w : BitVec 64} {p i0 : Nat} (hi0 : i0 ∈ [c.q64, c.q32])
-    (E : Lines st.data.dmem (rowDst (w + BitVec.ofNat 64 (8 * p)) I L) s pass (L * R) 8 (InRange b 520) Rd Wr)
-    (hal : ∀ c < L * R, (rowDst (w + BitVec.ofNat 64 (8 * p)) I L c).toNat % 32 = 0) (hbn : NoWrap b 520)
+    {x : BitVec 64} {i0 : Nat} (hi0 : i0 ∈ [c.q64, c.q32])
+    (E : Lines st.data.dmem (rowDst x I L) s pass (L * R) 8 (InRange b 520) Rd Wr)
+    (hal : ∀ c < L * R, (rowDst x I L c).toNat % 32 = 0) (hbn : NoWrap b 520)
     (hbm : Mapped st.data.dmem b 520) (hp : WordAt st.data.dmem (b + BitVec.ofNat 64 32) 8 pass.toNat)
-    (hw : WordAt st.data.dmem (b + BitVec.ofNat 64 24) 8 w.toNat)
+    (hx : c.dest.eval (envR b st.data) = x)
     (hs : WordAt st.data.dmem (b + BitVec.ofNat 64 c.os) 8 s.toNat) (hL : 0 < L) (hR : 0 < R)
     (hpc : st.pc = Host.addrOf (k + i0)) (hsp : reg st.data .rsp = b + 8#64)
     (hsi : reg st.data .rsi = BitVec.ofNat 64 (L * R)) (hdx : reg st.data .rdx = 0#64)
-    (hcx : reg st.data .rcx = BitVec.ofNat 64 L) (h14 : reg st.data .r14 = BitVec.ofNat 64 p)
-    (hbx : reg st.data .rbx = BitVec.ofNat 64 I) (h12 : reg st.data .r12 = v12) (hdf : st.data.df = false) :
+    (hcx : reg st.data .rcx = BitVec.ofNat 64 L)
+    (hI : reg st.data c.rI = BitVec.ofNat 64 I) (hK : reg st.data c.rK = v12) (hdf : st.data.df = false) :
     Eventually (step1Acc Rd Wr Host.exe)
-      (StreamedO k st.data.dmem (rowDst (w + BitVec.ofNat 64 (8 * p)) I L) s b v12 R L) st := by
+      (StreamedO c k st.data.dmem (rowDst x I L) s b v12 R L) st := by
   obtain ⟨S0, S1, hw1, gz, hr⟩ := C.way i0 hi0
   simp only [streamRegs, regsOk, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
     decide_eq_true_eq] at hr
@@ -424,14 +426,9 @@ theorem stream_out (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.
   · rintro s1 ⟨hm, -, hpc1⟩
     have hm : Match (envR b st.data) S1 s1.data := hm
     refine out_rows hk C E hal hbn hbm hp hL (R - 1) 0 s1 (by omega) hpc1 ⟨hm.regs .rsp _ g1,
-      (hm.regs .rax _ g2).trans hleft, (hm.regs .rcx _ g3).trans hcx, (hm.regs .rdx _ g4).trans ?_,
-      (hm.regs .rsi _ g5).trans ?_, hm.regs .rdi _ g6, (hm.regs .r8 _ g7).trans ?_, (hm.regs .rbx _ g8).trans hbx,
-      (hm.regs .r12 _ g9).trans h12, hm.df.trans hdf, ?_⟩
-    · show BinOp.apply .add .W64 ((envR b st.data).load 0 24 8) (BinOp.apply .mul .W64 (reg st.data .r14)
-        (BitVec.ofNat 64 8)) = _
-      rw [ProverX64V3Clmul.Trace.add_apply, envR_load hw, ProverX64V3Clmul.Trace.ofNat_toNat', h14]
-      simp only [BinOp.apply, low_W64, ext_W64]
-      rw [← BitVec.ofNat_mul, Nat.mul_comm]
+      (hm.regs .rax _ g2).trans hleft, (hm.regs .rcx _ g3).trans hcx, (hm.regs .rdx _ g4).trans hx,
+      (hm.regs .rsi _ g5).trans ?_, hm.regs .rdi _ g6, (hm.regs .r8 _ g7).trans ?_, (hm.regs _ _ g8).trans hI,
+      (hm.regs _ _ g9).trans hK, hm.df.trans hdf, ?_⟩
     · show BinOp.apply .shl .W64 (reg st.data .rcx) (BitVec.ofNat 64 6) = _
       rw [hcx]
       exact shl6_apply L
