@@ -103,14 +103,30 @@ theorem held_facts (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openi
       fun h => h1 ⟨(reg mc .rdi, psSize), by simp, h⟩,
       fun ⟨b, hb, h⟩ => h1 ⟨b, by simp [hb], h⟩⟩
 
-/-- **`GrindPre` after a step of the transcript.** -/
-theorem grindPre_step (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h mc)
+/-- **A byte of data memory that is neither the runtime's nor in the proof's block** stays both after a step. -/
+theorem _root_.ProverAsm.Contract.GrindSite.TrStep.safe {ps : BitVec 64} {dm dm' : DataMem}
+    (hs : TrStep rt W ps h σ dm σ' pv dm') (q : BitVec 64) (h1 : (dm.get? q).isSome) (h2 : ¬ σ.own q)
+    (h3 : ¬ InRegions (h.proof.block 1) q) : (dm'.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions (pv.block 1) q := by
+  have hn : ¬ (σ.own q ∨ (dm.get? q).isNone ∨ InRegions (h.proof.block 1) q) := by
+    rintro (h | h | h)
+    · exact h2 h
+    · exact not_none_of_some h1 h
+    · exact h3 h
+  refine ⟨hs.kept q (fun h => h.elim h2 h3) h1, fun ho => hn (hs.own q ho), fun ⟨b, hb, hin⟩ => ?_⟩
+  rcases hs.block with he | he
+  · exact h3 ⟨b, he ▸ hb, hin⟩
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+    exact hn (he b hb i hi)
+
+/-- **`GrindPre` after a step of the transcript**, and what `grind` uses then it used before the step too. -/
+theorem grindPre_step_held (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h mc)
     (hs : TrStep rt W (reg mc .rdi) h σ mc.dmem σ' pv d.dmem) (hW : ∀ q, W q → scratchRet mc (grindStack S) q ∨ F q)
     (hF : ∀ q, F q → ¬ GrindHeld p wp T tb cell sc σ mc.dmem q)
     (hps' : ProverStateAt σ' d.dmem (reg mc .rdi) sponge' proof' openings { h with proof := pv })
     (hgr' : sponge'.ground = none) (hdf' : d.df = false) (hrsp : rspOf d = rspOf mc)
     (hrdi : reg d .rdi = reg mc .rdi) :
-    GrindPre rt S tb cell σ' T p wp sc sponge' proof' openings { h with proof := pv } d := by
+    GrindPre rt S tb cell σ' T p wp sc sponge' proof' openings { h with proof := pv } d ∧
+      ∀ q, GrindHeld p wp T tb cell sc σ' d.dmem q → GrindHeld p wp T tb cell sc σ mc.dmem q := by
   let H := GrindHeld p wp T tb cell sc σ mc.dmem
   have hf := fun {q} (hq : H q) => held_facts hpre hq
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, htg, hgr, hnp,
@@ -125,19 +141,7 @@ theorem grindPre_step (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p
     · exact .inl hb
     · exact .inr (.inl (.inr hb))
     · exact .inr (.inr hb)
-  -- a byte of data memory that is neither the runtime's nor the old block's
-  have hsafe : ∀ q, (mc.dmem.get? q).isSome → ¬ σ.own q → ¬ InRegions (h.proof.block 1) q →
-      (d.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions (pv.block 1) q := fun q h1 h2 h3 => by
-    have hn : ¬ (σ.own q ∨ (mc.dmem.get? q).isNone ∨ InRegions (h.proof.block 1) q) := by
-      rintro (h | h | h)
-      · exact h2 h
-      · exact not_none_of_some h1 h
-      · exact h3 h
-    refine ⟨hs.kept q (fun h => h.elim h2 h3) h1, fun ho => hn (hs.own q ho), fun ⟨b, hb, hin⟩ => ?_⟩
-    rcases hs.block with he | he
-    · exact h3 ⟨b, he ▸ hb, hin⟩
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
-      exact hn (he b hb i hi)
+  have hsafe := hs.safe
   have keep : ∀ q, H q → d.dmem.get? q = mc.dmem.get? q ∧
       (d.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions ({ h with proof := pv } : PsHeap).blocks q := fun q hq => by
     obtain ⟨h1, h2, h3, h4, h5⟩ := hf hq
@@ -285,6 +289,7 @@ theorem grindPre_step (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p
         · exact (hf hq).2.2.2.1 hin
         · exact (keep q hq).2.2.2 ⟨r, hr, hin⟩
     · exact hn ⟨r, hr, hin⟩
+  refine ⟨?_, fun q hq => hq.imp back id⟩
   unfold GrindPre PsCallPre
   dsimp only
   rw [hstk, hrdi]
@@ -359,6 +364,16 @@ theorem grindPre_step (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p
   · obtain ⟨h1, -, h2⟩ := hwid hT q hq
     obtain ⟨h3, h4⟩ := hoff (.inr (.inr (.inl ⟨hT, hq⟩))) fun ⟨r, hr, hin⟩ => h1 ⟨r, List.mem_append_right _ hr, hin⟩
     exact ⟨h3, h4, h2⟩
+
+/-- **`GrindPre` after a step of the transcript.** -/
+theorem grindPre_step (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h mc)
+    (hs : TrStep rt W (reg mc .rdi) h σ mc.dmem σ' pv d.dmem) (hW : ∀ q, W q → scratchRet mc (grindStack S) q ∨ F q)
+    (hF : ∀ q, F q → ¬ GrindHeld p wp T tb cell sc σ mc.dmem q)
+    (hps' : ProverStateAt σ' d.dmem (reg mc .rdi) sponge' proof' openings { h with proof := pv })
+    (hgr' : sponge'.ground = none) (hdf' : d.df = false) (hrsp : rspOf d = rspOf mc)
+    (hrdi : reg d .rdi = reg mc .rdi) :
+    GrindPre rt S tb cell σ' T p wp sc sponge' proof' openings { h with proof := pv } d :=
+  (grindPre_step_held htb hpre hs hW hF hps' hgr' hdf' hrsp hrdi).1
 
 end
 
