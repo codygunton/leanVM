@@ -34,7 +34,7 @@ public section
 `drain`'s stack `Sd + drainFrame`, the registers and the generation at `o`, the workers' records `thr`, the certificate `cert`. The
 window reads one word of the frame, `F + 8` (`movq 8(%rsp), %rbx`), which holds `IN_TASK`'s address `C.it`: own slot 8's value is
 `C.it` (`xopenCtx_sl8`). -/
-def xopenCtx (C : CallG) (Sd : Nat) (cert : Open.Cert) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
+def xopenCtx [Kraken.Labels] (C : CallG) (Sd : Nat) (cert : Open.Cert) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := C.p
   wp := C.wp
   F := C.F
@@ -48,7 +48,7 @@ def xopenCtx (C : CallG) (Sd : Nat) (cert : Open.Cert) (thr : Nat → BitVec 64)
   m := o
 
 section
-variable {C : CallG} {Sd : Nat} {cert : Open.Cert} {thr : Nat → BitVec 64} {o : MachineData}
+variable [Kraken.Labels] {C : CallG} {Sd : Nat} {cert : Open.Cert} {thr : Nat → BitVec 64} {o : MachineData}
 
 /-! The site's fields, for importers (`xopenCtx`'s body is not exposed). -/
 theorem xopenCtx_p : (xopenCtx C Sd cert thr o).p = C.p := rfl

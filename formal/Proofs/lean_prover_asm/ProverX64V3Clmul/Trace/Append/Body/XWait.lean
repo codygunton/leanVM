@@ -54,7 +54,9 @@ theorem AtXDrainEntry.waitOk {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {st 
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, -, -, -, hT, -, -, -, -, -, -, -, h13, -⟩ := hs
   have hnw := (PoolAt.bytes (h.pool hT).pool).2
   unfold NoWrap ProverAsm.Runtime.poolBytes at hnw
-  exact ⟨h13, by decide, by unfold poolExited; omega, nofun, nofun, nofun⟩
+  have hne : Reg64.r13 ≠ Reg64.rsp := by decide
+  have hpx : C.p.toNat + (poolExited + 8) ≤ 2 ^ 64 := by unfold poolExited; omega
+  exact ⟨h13, hne, hpx, nofun, nofun, nofun⟩
 
 end
 
