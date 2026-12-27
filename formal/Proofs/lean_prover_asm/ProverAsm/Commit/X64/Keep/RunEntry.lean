@@ -13,8 +13,9 @@ The first two boundaries of a sink call on the model with the opener (`Keep/RunR
 - `RunJob`: what the job says of a call in the memory now: the machine's part of the call's precondition, the
   representation `RunRep`, and the job's clauses for the block at the model's memory. Each boundary holds it.
 - `RunAt0`: the call is at its entry. `RunAt1`: right after `absorb`'s load of the `Once` word. EAX has the value that
-  the load found; if it is `0`, the flags are allocated in the model. The registers and the call's stack are as at the
-  load, and the rest of memory can have changed since.
+  the load found; if it is `0`, the flags are allocated in the model. The callee-saved registers and the frame are as at
+  the load (`ClaimFrame`), and the rest of memory can have changed since.
+- `ClaimMove`: what a segment did to memory and to the ghost state.
 - `leadAt_of_call`, `RunJob.lead`: what `absorb` asks up to that load (`AbsorbPreL`) holds at each such entry. If
   another claim has the call open, the word is RUNNING, and memory has no `BuilderAt`. Then the facts come from the
   memory with the word INCOMPLETE (`patch_word`), which represents the same state, and none of them is about the word.
@@ -246,20 +247,45 @@ structure RunAt0 (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scrat
   idle : ¬Opens s c
   shut : on = none
 
-/-- **The state right after `absorb`'s load of the `Once` word**, which found `v` there: at the load the machine was at
-`s0`, `absorb`'s cut `cLd`. The registers are those of `s0` but for RAX, and the call's stack is as at `s0`. The other
-bytes of memory can have changed since, so nothing is said of them. -/
-structure AfterLoad (rt : Runtime) (Ss : Nat) (pin : JPins) (cx : Ctx) (ka first : Nat) (xs : List K)
-    (m : MachineData) (v : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (ka + 81)
-  rax : reg st.data .rax = BitVec.ofNat 64 v
-  load : ∃ (σ₁ : RtState) (d : DataMem) (m1 : MachineData) (s0 : MachineState) (b : Builder)
-    (fp : Option (BitVec 64 × Nat)) (g : Nat → BitVec 64), Sink.Tail { m with dmem := d } m1 ∧
-      (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
+/-- The base of `absorb`'s frame in a call entered with `m`: its RSP is 8 above it. -/
+abbrev frameBase (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 Absorb.fsz
+
+/-- **`absorb`'s frame and callee-saved registers since the load of the `Once` word**, for registers `rg` and memory `d`
+now: at the load the machine was at some `s0`, `absorb`'s cut `cLd`, for the builder at `m0`'s frame. The callee-saved
+registers and the frame are as at `s0`, but for the 8 bytes at the frame's base, where a call puts its return address.
+The other bytes of memory can have changed since, so nothing is said of them. -/
+def ClaimFrame (rt : Runtime) (Ss : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (ka first : Nat) (xs : List K)
+    (m : MachineData) (rg : Reg64 → BitVec 64) (d : DataMem) : Prop :=
+  ∃ (σ₁ : RtState) (e : DataMem) (m1 : MachineData) (s0 : MachineState) (b : Builder)
+    (fp : Option (BitVec 64 × Nat)) (g : Nat → BitVec 64), Sink.Tail { m with dmem := e } m1 ∧
+      reg m1 .rdi = frameAt m0 1344 ∧ (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
       AtF ka m1 Absorb.fsz σ₁ Ss (Xa m1 b pin.np pin.up pin.ups fp) Absorb.cLd
         (PLd rt σ₁ m1 (Xa m1 b pin.np pin.up pin.ups fp) b first xs) g s0 (rtRel σ₁.own) ∧
-      st.data.df = s0.data.df ∧ (∀ r, r ≠ .rax → st.data.regs.get64 r = s0.data.regs.get64 r) ∧
-      ∀ q, scratchRet m Ss q → st.data.dmem.get? q = s0.data.dmem.get? q
+      (∀ r, calleeSaved r = true → rg r = s0.data.regs.get64 r) ∧
+      ∀ j, 8 ≤ j → j < Absorb.fsz + 8 →
+        d.get? (frameBase m + BitVec.ofNat 64 j) = s0.data.dmem.get? (frameBase m + BitVec.ofNat 64 j)
+
+/-- **The state right after `absorb`'s load of the `Once` word**, which found `v` there and left it in RAX. -/
+structure AfterLoad (rt : Runtime) (Ss : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (ka first : Nat)
+    (xs : List K) (m : MachineData) (v : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (ka + 81)
+  rax : reg st.data .rax = BitVec.ofNat 64 v
+  rsp : rspOf st.data = frameBase m + 8#64
+  df : st.data.df = false
+  frame : ClaimFrame rt Ss m0 pin cx ka first xs m st.data.regs.get64 st.data.dmem
+
+/-- **What a segment of worker `wk` did to memory and to the ghost state**: the ghost state's step (`GhostStep`), and
+each byte that is not in `W` is as before, but for the runtime's memory and bytes that were not data memory. -/
+def ClaimMove (wk : Nat) (γ γ' : Ghost) (M M' : DataMem) (W : BitVec 64 → Prop) : Prop :=
+  GhostStep wk γ γ' M M' ∧ SameOutside M M' fun q ↦ W q ∨ γ.rt.own q ∨ (M.get? q).isNone
+
+omit [Host] in
+/-- **A segment that leaves the ghost state as it is**, and unmaps at most the runtime's bytes. -/
+theorem claimMove_same {wk : Nat} {γ : Ghost} {M M' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside M M' W)
+    (hk : KeptRel (rtRel γ.rt.own) M M') : ClaimMove wk γ γ M M' W :=
+  ⟨⟨fun _ hp hm ↦ hk.getRt (fun ho ↦ hp (.inl ho)) hm, fun _ _ ↦ rfl, fun _ hb ↦ .inl hb, fun _ ho ↦ .inl ho,
+    fun _ hb hn ↦ absurd hb hn, fun _ hb ↦ .inl hb, fun _ hq ↦ .inl hq, rfl, rfl⟩,
+    fun q hq ↦ hs q fun hw ↦ hq (.inl hw)⟩
 
 /-- **Boundary `1`**: the call is right after its first load of the `Once` word (`AfterLoad`), which found one of the
 word's four values. If it found `0`, the model has the flags allocated. The word now can be another value. -/
@@ -270,7 +296,7 @@ structure RunAt1 (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scrat
   idle : ¬Opens s c
   shut : on = none
   load : ∃ v, (v = 0 ∨ v = 1 ∨ v = 3 ∨ v = 5) ∧ (v = 0 → OnceDone (frameAt m0 1344) s.1) ∧
-    AfterLoad rt Ss pin cx ka (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m v st
+    AfterLoad rt Ss m0 pin cx ka (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m v st
 
 variable {c : Claim} {i : Nat} {m : MachineData} {M M' : DataMem} {γ : Ghost} {s : DataMem × (Claim → RLoc)}
 
@@ -368,7 +394,8 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     {rt' rt₁ : Runtime} {tb : BitVec 64} {Rd oR oW held Sh : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (hRd : ∀ q, prefixRdO Ss st.data q → Rd q)
     (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q)
-    (hG : ∀ s', RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on s' s → G (fun _ ↦ False) on s') :
+    (hG : ∀ s', RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on s' s →
+      ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ m with dmem := M }, (keepSink m0).entry⟩ := ⟨_, h0.at_⟩
@@ -403,12 +430,27 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
   obtain ⟨hat, hstep⟩ := load_at hpa hL (v := v) (by rw [hW]; exact hw) hnwW
   rw [hW] at hat hstep
   refine .inr (.inr (.inl ⟨(lockWord m0, 4), lockWord_aligned h, hsh, hat, .inr ?_⟩))
-  refine allIn_mono (fun q hq ↦ .inr hq) (fun _ hq ↦ hq.elim) (fun s' ⟨hpc', hd, hdf, hax, hreg⟩ ↦ hG s' ?_) _ hstep
+  have hrsp1 : rspOf st₁.data = frameBase m + 8#64 := by
+    have hb0 : (Absorb.cLd.envAt ka g st₁.data).regions[0]? =
+        some (rspOf m1 - BitVec.ofNat 64 Absorb.fsz, Absorb.fsz + 8) := by
+      rw [Absorb.rs3_regions (k := ka) hL rfl rfl (d := st₁.data)]
+      rfl
+    have h1 := (hL.m.regs .rsp (.ptr 0 8) (by decide +kernel)).trans (eval_ptr hb0 8)
+    rw [Sink.rspOf_tail ht] at h1
+    exact h1
+  refine allIn_mono (fun q hq ↦ .inr hq) (fun _ hq ↦ hq.elim)
+    (fun s' ⟨hpc', hd, hdf, hax, hreg⟩ ↦ hG s' ?_ (by rw [hd]; exact claimMove_same hso hk)) _ hstep
   exact
     { job := by rw [hd]; exact hJ'
       idle := h0.idle
       shut := h0.shut
-      load := ⟨v, hv, hv0, hpc', hax, γ.rt, M, m1, st₁, b, fp, g, ht, hshp, hL, hdf, hreg, fun q _ ↦ by rw [hd]⟩ }
+      load := ⟨v, hv, hv0,
+        { pc := hpc'
+          rax := hax
+          rsp := (hreg .rsp (by decide)).trans hrsp1
+          df := hdf.trans hL.p.1
+          frame := ⟨γ.rt, M, m1, st₁, b, fp, g, ht, hr1, hshp, hL, fun r hr ↦ hreg r (by rintro rfl; cases hr),
+            fun j _ _ ↦ by rw [hd]⟩ }⟩ }
 
 end
 
