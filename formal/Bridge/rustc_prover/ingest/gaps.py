@@ -44,27 +44,37 @@ OUTSIDE = [
 ]
 # Component, phase, its roots (the functions whose demangled name starts with one of these, `<` aside), the outside
 # code it takes (`OUTSIDE` names, `rt` for the rest): the functions of that outside code the roots reach by direct
-# calls through that outside code only, unless an earlier closure took them. C13: the verifier's code that
-# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees). C14: the
-# code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
+# calls through that outside code only (and a root in that outside code), unless an earlier closure took them. C13:
+# the verifier's code that `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and
+# their callees). C6: `isa::keccak::keccak_input` and `isa::keccak::place_value`, which `walk` calls for `KECCAK`. C14:
+# the code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
 # `from_utf8`, ...), not its panic paths (`rt:backtrace`); and `__rust_alloc_zeroed` and `__rust_realloc`, roots of
 # outside code the closure takes itself, which the components call: `RustReallocSpec` is proved from its code;
 # `__rust_alloc_zeroed` is ingested, and its corrected contract (`RustAllocZeroedSpec`) and its proof are pending
 # (held 0469b9a6d2).
+# C13 again, after C14: the standard library's code compiled for the verifier that `layout_of` calls, `BTreeMap<usize,
+# u64>::from_iter`'s stable sort (`driftsort_main` and the sort functions it reaches) and `BTreeMap<usize, u64>`'s
+# drop glue, roots of outside code the closure takes itself; after C14, so that it takes none of C14's functions.
 # A closure takes no standard-library (`rt`) instance compiled for a tier crate (a symbol ending in `x86v3clmul`):
 # those are C15's.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
+    ("C6", 2, ["isa::keccak::place_value", "isa::keccak::keccak_input"], ["rt:isa"]),
     ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove", "__rustc::__rust_alloc_zeroed",
                 "__rustc::__rust_realloc"], ["rt:isa", "rt:verifier", "rt"]),
+    ("C13", 2, ["core::slice::sort::stable::driftsort_main::<(usize, u64), <[(usize, u64)]>::sort_by<<alloc::collections"
+                "::btree::map::BTreeMap<usize, u64> as core::iter::traits::collect::FromIterator<(usize, u64)>>::"
+                "from_iter<",
+                "core::ptr::drop_glue::<alloc::collections::btree::map::BTreeMap<usize, u64>>"], ["rt"]),
 ]
 # C15: the standard library's generic code (`rt`: `alloc`, `core`, `hashbrown`, ...) instantiated in a component's crate
 # (`COMPONENT_CRATES`, the crate that ends its symbol: `instance_crate`) and reached from a component's function by
 # direct calls through such code: the prover's own code, compiled from the library's source, which the ingestion
 # takes as it takes the rest. But `RUNTIME_OWNED`: `do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and
-# `fiat_shamir_prover`, which `prover-fv/a-reserve`'s `RUNTIME` (`wrappers.py`) ingests on its own, each once.
+# `fiat_shamir_prover`, and `do_reserve_and_handle` of `verifier`, which `RUNTIME` (`wrappers.py`) ingests on its own,
+# each once.
 INSTANCES = ("C15", 2)
 COMPONENT_CRATES = frozenset({"primitives_x86v3clmul", "keccak256_x86v3clmul", "fiat_shamir_prover_x86v3clmul",
                               "pcs_x86v3clmul", "keccak_gkr_x86v3clmul", "lean_vm_core_x86v3clmul", "parallel"})
@@ -75,6 +85,8 @@ RUNTIME_OWNED = frozenset({
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
     "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
     "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+    "ECs2L9M1WNSt1a_8verifier",
 })
 B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -133,7 +145,7 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
         todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
-        for s in todo:
+        for s in todo:  # a root in that outside code (C6's `place_value`) is the closure's too
             if comp[s] in outside and not (comp[s] == "rt" and s.endswith("x86v3clmul")):
                 comp[s] = c
         while todo:
@@ -150,10 +162,11 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
     return comp
 
 
-def owner_frags(comp: str) -> list[str]:
-    """The path fragments that assign `comp`: its rule's, or its closure's outside code's (none for `rt`)."""
-    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ in o]
-    return [x for c, f in rules if c == comp for x in f]
+def owner_frags(comp: str) -> tuple[list[str], list[str]]:
+    """The path fragments that assign `comp`: its rules', then its closures' outside code's (none for `rt`)."""
+    rules = [x for c, _, f in RULES if c == comp for x in f]
+    outside = [x for c, _, _, o in CLOSURES if c == comp for o_, f in OUTSIDE if o_ in o for x in f]
+    return rules, outside
 
 
 # The contracts of the functions the ingested code calls but does not ingest (`callees.txt`), and the name of an entry

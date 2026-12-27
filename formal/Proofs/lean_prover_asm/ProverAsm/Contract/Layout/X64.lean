@@ -101,8 +101,9 @@ bytes read (`reads`) mapped; the `Layout`'s and the row
 counts' slots, the result and the bytes read apart, off the stack, none of the runtime's
 (`layout_of`'s `Regions`); the result and the bytes read apart from the frame (the program, the execution and
 the caller's result are not `prove_execution`'s locals); the sizes `layout_of`'s contract asks (`LayoutOfPre`:
-`log2` of each length at most `32`, each table at most `2^30` rows), which a run gives: the program at most
-`2^32` instructions (`u32` indices), the memory at most `MAX_CELLS = 2^28` cells, each table at most
+`log2` of the program's length at most `31` and of the memory's at most `32`, each table at most `2^30` rows), which a
+run gives: the program at most `2^30` instructions (`Program::new` refuses more than `2^MAX_LOG_BYTECODE`), the memory
+at most `MAX_CELLS = 2^28` cells, each table at most
 `MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); the `mu` check after `layout_of` refuses the stacks past the
 verifier's window. -/
 def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
@@ -112,7 +113,7 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)] ∧
-    (loc.progLen m).log2 ≤ 32 ∧ (loc.memLen m).log2 ≤ 32 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
+    (loc.progLen m).log2 ≤ 31 ∧ (loc.memLen m).log2 ≤ 32 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
 
 /-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
 from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutLeft`, `Fresh`: none

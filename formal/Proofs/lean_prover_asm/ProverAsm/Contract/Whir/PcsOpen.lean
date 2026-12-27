@@ -93,6 +93,9 @@ def pcsOpenTables : List (Label × List UInt8) := queriesSlices.map fun s ↦ (s
 /-- `WHIR_QUERIES`' region: 60 entries of 16 bytes. -/
 def queriesRegion [Kraken.Labels] : BitVec 64 × Nat := (addrOf queriesTableLabel, 16 * queriesSlots.length)
 
+/-- The entry of `WHIR_QUERIES` the code reads at `(μ, ρ)`. -/
+def PcsOpen.slotIdx (μ ρ : Nat) : Nat := 15 * (ρ - 1) + (μ - 16)
+
 /-- **`WHIR_QUERIES` at its label**: entry `k` the address of its array and the array's length.
 The pointers are the host's relocations, so this is a fact about the image, as `VtablesAt`. -/
 def QueriesAt [Kraken.Labels] (d : DataMem) : Prop :=
@@ -185,12 +188,36 @@ def PcsOpenArgs.regions (a : PcsOpenArgs) : List (BitVec 64 × Nat) :=
     (a.ringBufs.slices, 24 * a.slices.length)] ++
     (List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)
 
+/-- The query counts' array that the call puts into the `WhirConfig`: the opening's third configuration buffer. -/
+def PcsOpenArgs.queryArray [Kraken.Labels] (a : PcsOpenArgs) : BitVec 64 × Nat :=
+  let q := querySlot (PcsOpen.slotIdx a.μ a.ρ)
+  (addrOf q.1, 8 * q.2.length)
+
+/-- **What the opening asks of the counts' array**, which is a region of its arguments (`OpenPre`) and read-only data
+here. It is aligned as the pinned assembly's `.p2align 3`. It is apart from the runtime's GOT slots, from the tables
+that the opening reads, and from what a dispatch and the pool's threads use. -/
+def QueryArrayPre [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches)
+    (a : PcsOpenArgs) (d : DataMem) : Prop :=
+  let q := a.queryArray
+  q.1.toNat % 8 = 0 ∧ GotApart q.1 q.2 ∧ ApartTables q.1 q.2 (openTables ++ calleeTables) ∧
+    ∀ p, InRange q.1 q.2 p → ¬ TranscriptTier.GrindShared pool wp T tb cell d p ∧ ¬ WorkerMem σ wp T sc.tbs d p ∧
+      (2 ≤ T → ¬ ThreadRo p)
+
+/-- **The read-only data that the opening asks for besides its tables**: the jobs' vtables, `grind`'s, and the
+`tls_index` of `IN_TASK`. The call writes its frame and allocates before the opening, so they must be off the stack and
+none of the runtime's. -/
+def pcsOpenRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  vtableRegions (dispatchVtables (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables ++ openVtables)) ++
+    [(addrOf TranscriptTier.grindVtableLabel, 48)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
 /-- `pcs::open`'s entry state, with `S` bytes of stack: `OpenPre`'s clauses on what the caller holds, and in place of
 the `WhirConfig` and the claims' `Vec` that the call builds:
 
 - `(μ, ρ)` admissible, and the lanes at most 64;
 - `WHIR_QUERIES` in place (`QueriesAt`) and off the stack: the code reads it after it wrote its frame. Its arrays are
-  among the read-only data (`pcsOpenTables`), as the opening reads them through the `WhirConfig`;
+  among the read-only data (`pcsOpenTables`), as the opening reads them through the `WhirConfig` (`QueryArrayPre`);
+- the vtables and the `tls_index` that the opening asks for, off the stack and none of the runtime's (`pcsOpenRo`);
+- no byte of the workers' scratches on the stack, as the `WhirConfig` is in the call's frame;
 - the `Committed` in RSI, its point `z` of `μ` coordinates in a live block (`oodBlock`), which the call frees. -/
 def PcsOpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m : MachineData) : Prop :=
@@ -200,6 +227,9 @@ def PcsOpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
     CalleesPre S σ T pool wp tb cell ts (rs ++ sc.regions T) m ∧ VtablesAt m.dmem openVtables ∧
     QueriesAt m.dmem ∧ OffStack m S queriesRegion.1 queriesRegion.2 ∧
+    QueryArrayPre σ T pool wp tb cell sc a m.dmem ∧
+    RodataSafe σ pool wp T m.dmem pcsOpenRo ∧ (∀ r ∈ pcsOpenRo, OffStack m S r.1 r.2) ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     reg m .rdi = a.ps ∧ ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧
     reg m .rsi = a.committed ∧
     CommittedAt m.dmem a.committed a.dataBufs a.μ a.ρ a.stack a.zBuf a.z a.v ∧
