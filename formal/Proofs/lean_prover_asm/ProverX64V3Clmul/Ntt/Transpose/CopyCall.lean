@@ -19,7 +19,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
-open ProverAsm.Runtime.X64 (Conf MemcpyR)
+open ProverAsm.Runtime.X64 (MemcpyR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -167,7 +167,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A `memcpy` of tile `t`'s bytes `[o, o + n)`** from the buffer to the output, at a call leaf of
 a cut `A` whose regions miss them, to a cut `B` of `.L…_13`'s regions. -/
-theorem copy_call (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {A B : Cut2}
+theorem copy_call (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) {S : SState}
     {st1 : MachineState}

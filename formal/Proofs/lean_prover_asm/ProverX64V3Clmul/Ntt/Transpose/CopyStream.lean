@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
-open ProverAsm.Runtime.X64 (Conf MemcpyR)
+open ProverAsm.Runtime.X64 (MemcpyR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -164,7 +164,7 @@ theorem regs_notOut (hx : Ok x) {c : Cut2} (hc : c.rs = rsV) {g : Nat → BitVec
   exact regV_notOut hx (by rw [hc]; rfl) hHG hVG e17 e5 e18 e19 hr hb'
 
 /-- **The stream copy's first `memcpy`**: from `c306` to `c322`. -/
-theorem c306_c322 (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64} {st : MachineState}
+theorem c306_c322 (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) (hin : CopyIn C x (g 54))
     {st1 : MachineState}
     (hm : Match (c306.envAt k g st.data) w306.S1 st1.data)

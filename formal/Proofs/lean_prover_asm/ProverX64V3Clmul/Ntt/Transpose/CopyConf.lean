@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.OutFacts
 public import ProverX64V3Clmul.Ntt.Transpose.LaneIn
 public import ProverAsm.Runtime.X64.ClaimConf
+import all ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
 # `transpose_lane_major`'s task closure: the copy out's bytes
@@ -17,7 +18,6 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
-open ProverAsm.Runtime.X64 (Conf)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -31,7 +31,7 @@ def CopyWr (x : Ctx) (q : BitVec 64) : Prop := scratchRet x.m0 x.n q ∨ OutTile
 def CopyRd [Kraken.Labels] (x : Ctx) (b q : BitVec 64) : Prop := LaneRd x b q ∨ CopyWr x q
 
 /-- **The step relation `C` has the copy out's bytes.** -/
-structure CopyIn [Host] (C : Conf) (x : Ctx) (b : BitVec 64) : Prop where
+structure CopyIn [Host] (C : X64.Conf) (x : Ctx) (b : BitVec 64) : Prop where
   rd : ∀ q, CopyRd x b q → C.Rd q
   wr : ∀ q, CopyWr x q → C.Wr q
 
@@ -73,7 +73,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **A region of `.L…_13`'s is confined** at a cut of the copy out: it is read, and the frame alone is written. -/
 theorem copy_reg_in {c : Cut2} (hx : Ok x) (hc : c.rs.take 14 = rsV) (hl : c.labels = labs)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) (hTS : TS x g st.data) {C : Conf}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) (hTS : TS x g st.data) {C : X64.Conf}
     (hin : CopyIn C x (g 54)) {r : Nat} (hr : r < 14) {a : BitVec 64} {n : Nat}
     (ha : (c.regions g)[r]? = some (a, n)) :
     ∀ i < n, C.Rd (a + BitVec.ofNat 64 i) ∧ (r ∉ cpRo → C.Wr (a + BitVec.ofNat 64 i)) := by
@@ -104,7 +104,7 @@ theorem copy_reg_in {c : Cut2} (hx : Ok x) (hc : c.rs.take 14 = rsV) (hl : c.lab
 /-- **A cut of the copy out is confined**, its regions `.L…_13`'s. -/
 theorem copy_cut_in {c : Cut2} (hx : Ok x) (hc : c.rs = rsV) (hl : c.labels = labs)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) (hTS : TS x g st.data) {C : Conf}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) (hTS : TS x g st.data) {C : X64.Conf}
     (hin : CopyIn C x (g 54)) : Cut.In C.Rd C.Wr { c.toCut with ro := cpRo } g := by
   intro r a n ha
   have ha' : (c.regions g)[r]? = some (a, n) := ha

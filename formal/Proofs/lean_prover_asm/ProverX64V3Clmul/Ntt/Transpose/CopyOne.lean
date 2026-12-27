@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
-open ProverAsm.Runtime.X64 (Conf MemcpyR)
+open ProverAsm.Runtime.X64 (MemcpyR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -126,7 +126,7 @@ theorem c306_c23 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (fun q hq ↦ by simp [c23, base] at hq) hP'
 
 /-- **One `memcpy` of the tile** (`c23` to `c30`). -/
-theorem c23_step (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+theorem c23_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel))
     (hin : CopyIn C x (g 54)) :
     Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧

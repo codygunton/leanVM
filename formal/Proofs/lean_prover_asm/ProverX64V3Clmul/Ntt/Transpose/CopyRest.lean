@@ -15,7 +15,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
-open ProverAsm.Runtime.X64 (Conf MemcpyR)
+open ProverAsm.Runtime.X64 (MemcpyR)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The last `memcpy`**, from a cut `A` with the tile's bytes up to the rest's blocks in the output:
 the rest's last `restOf % 64` bytes, to `c354` with the whole tile there. -/
-theorem last_call (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {A : Cut2}
+theorem last_call (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) {S : SState}
     {st1 : MachineState}
@@ -68,7 +68,7 @@ theorem last_call (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {A : Cut2}
 
 /-- **After the first `memcpy`** (`c322`): the last `memcpy` to `c354` when the rest has no 64-byte
 block, else the blocks' loop with none copied. -/
-theorem c322_step (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+theorem c322_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g st (rtRel x.Rel))
     (hin : CopyIn C x (g 54)) :
     Eventually C.tr (fun st' ↦

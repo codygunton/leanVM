@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
-open ProverAsm.Runtime.X64 (Conf MemcpyR)
+open ProverAsm.Runtime.X64 (MemcpyR)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -27,7 +27,7 @@ section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The blocks' loop's cut is confined**: the block in the output is written, its bytes in the buffer are read. -/
-theorem c334_in (hx : Ok x) {C : Conf} {g : Nat → BitVec 64} {st : MachineState}
+theorem c334_in (hx : Ok x) {C : X64.Conf} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) :
     Cut.In C.Rd C.Wr { c334.toCut with ro := cpRo ++ [15] } g := by
   obtain ⟨-, -, -, -, -, -, q, hq, -, e67, e68, hPC⟩ := hA.p
@@ -59,7 +59,7 @@ theorem c334_in (hx : Ok x) {C : Conf} {g : Nat → BitVec 64} {st : MachineStat
     exact ⟨hin.rd _ (.inl (.inr (.inr (.inr (.inr (.inr h)))))), fun hro ↦ absurd (by decide) hro⟩
 
 /-- **A block of the loop** (`c334`): block `q` copied, then block `q + 1` or the last `memcpy`. -/
-theorem c334_step (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+theorem c334_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel))
     (hin : CopyIn C x (g 54)) :
     Eventually C.tr (fun st' ↦
@@ -210,7 +210,7 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C 
         exact (outByte_off hx (OutTile.out hx hlo hhi (e ▸ inRange_self hj))).2.1 (lineRt i hi)
 
 /-- **The blocks' loop**, by the bytes left, to `c354` with the whole tile in the output. -/
-theorem block_loop (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) :
+theorem block_loop (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, blocksOf x g - (g 65).toNat < n →
       At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel) → CopyIn C x (g 54) →
       Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel) ∧
@@ -221,7 +221,7 @@ theorem block_loop (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C
         fun _ ⟨g2, h2, e2⟩ ↦ ⟨g2, h2, e2.trans e⟩
 
 /-- **After the last `memcpy`** (`c354`), the tile's end (`c30`). -/
-theorem c354_c30 (hp : Placed code k) (hx : Ok x) {C : Conf} {g : Nat → BitVec 64} {st : MachineState}
+theorem c354_c30 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) :
     Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧
       g' 54 = g 54) st := by
@@ -244,7 +244,7 @@ theorem c354_c30 (hp : Placed code k) (hx : Ok x) {C : Conf} {g : Nat → BitVec
 
 /-- **The copy out** under any step relation with its bytes: from `c306` to the tile's end (`c30`) with the whole tile
 in the output. -/
-theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel))
     (hin : CopyIn C x (g 54)) :
     Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧
@@ -265,7 +265,7 @@ theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C 
 theorem copy_out (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st :=
-  (copy_outR (C := Conf.all) hp hx hcpy.toR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
+  (copy_outR (C := X64.Conf.all) hp hx hcpy.toR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
     fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
 
 /-- **The copy out, confined**: a claim's steps, each `memcpy` one of them, read only `CopyRd` and write only `CopyWr`,
@@ -274,7 +274,7 @@ theorem copy_outIn (hp : Placed code k) (hx : Ok x) (hb : x.rt.budget ≤ x.S) {
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
     Eventually (RunStepIn Host.exe x.rt (CopyRd x (g 54)) (CopyWr x))
       (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) st :=
-  copy_outR (C := Conf.claim x.rt (CopyRd x (g 54)) (CopyWr x)) hp hx (ProverAsm.Runtime.X64.memcpyR_claim hb) hA
+  copy_outR (C := X64.Conf.claim x.rt (CopyRd x (g 54)) (CopyWr x)) hp hx (ProverAsm.Runtime.X64.memcpyR_claim hb) hA
     ⟨fun _ h ↦ h, fun _ h ↦ h⟩
 
 end
