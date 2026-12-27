@@ -31,7 +31,9 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 /-- **The `XOR` table's site at the opening `o`**, for the check: the pool `C.p`, the array `C.wp`, `F` the frame, `T` workers,
-`drain`'s stack `Sd + drainFrame`, the registers and the generation at `o`, the workers' records `thr`, the certificate `cert`. -/
+`drain`'s stack `Sd + drainFrame`, the registers and the generation at `o`, the workers' records `thr`, the certificate `cert`. The
+window reads one word of the frame, `F + 8` (`movq 8(%rsp), %rbx`), which holds `IN_TASK`'s address `C.it`: own slot 8's value is
+`C.it` (`xopenCtx_sl8`). -/
 def xopenCtx (C : CallG) (Sd : Nat) (cert : Open.Cert) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := C.p
   wp := C.wp
@@ -39,11 +41,30 @@ def xopenCtx (C : CallG) (Sd : Nat) (cert : Open.Cert) (thr : Nat → BitVec 64)
   T := C.T
   N := Sd + drainFrame
   ini := fun r ↦ o.regs.get64 r
-  sl := fun _ ↦ 0
+  sl := fun _ ↦ C.it
   g0 := BitVec.ofNat 64 (wordOf o.dmem C.p 8)
   thr := thr
   C := cert
   m := o
+
+section
+variable {C : CallG} {Sd : Nat} {cert : Open.Cert} {thr : Nat → BitVec 64} {o : MachineData}
+
+/-! The site's fields, for importers (`xopenCtx`'s body is not exposed). -/
+theorem xopenCtx_p : (xopenCtx C Sd cert thr o).p = C.p := rfl
+theorem xopenCtx_wp : (xopenCtx C Sd cert thr o).wp = C.wp := rfl
+theorem xopenCtx_F : (xopenCtx C Sd cert thr o).F = C.F := rfl
+theorem xopenCtx_T : (xopenCtx C Sd cert thr o).T = C.T := rfl
+theorem xopenCtx_N : (xopenCtx C Sd cert thr o).N = Sd + drainFrame := rfl
+theorem xopenCtx_ini : (xopenCtx C Sd cert thr o).ini = fun r ↦ o.regs.get64 r := rfl
+/-- Slot 8, the frame's word at `F + 8` that the window reads, is `IN_TASK`'s address. -/
+theorem xopenCtx_sl8 : (xopenCtx C Sd cert thr o).sl 8 = C.it := rfl
+theorem xopenCtx_g0 : (xopenCtx C Sd cert thr o).g0 = BitVec.ofNat 64 (wordOf o.dmem C.p 8) := rfl
+theorem xopenCtx_thr : (xopenCtx C Sd cert thr o).thr = thr := rfl
+theorem xopenCtx_C : (xopenCtx C Sd cert thr o).C = cert := rfl
+theorem xopenCtx_m : (xopenCtx C Sd cert thr o).m = o := rfl
+
+end
 
 /-! ## Arithmetic -/
 
@@ -183,5 +204,6 @@ end
 end
 
 #guard_axioms AtXOpen.cert
+#guard_axioms xopenCtx_sl8
 
 end ProverX64V3Clmul.Trace.Append.Body
