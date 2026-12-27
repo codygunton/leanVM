@@ -9,7 +9,9 @@ At `.LBB507_213` (`setSeg` directive 0, `AtMDropped`), the `SET` table's entry i
 (`88(%rbx)`, `H = 64`) and the cuts (`set_entCode`): `tbl_entry` runs it to part `0`'s head (`TOut .set`) or, with no part, the
 tasks' end (`TEnd .set`). From there `part_loop` with `set_loopCode` runs the loop to its end or a stop.
 
-What the entry takes at `.LBB507_213`, all from `AtMDropped`:
+`set_start_of` is the one proof for every way of the `MUL` table's dispatch, from `SetIn`; `append_setStart_at` is it after the
+inline path (`mdropped_setIn`), `AtMOpen.setStart` (`SetStart.lean`) after the pooled one. What the entry takes at `.LBB507_213`
+(`SetIn`, `PoolWay` and the lines):
 
 - what the runtime's state keeps at `σF` (`RsRt`) and the frame's words (`IN_TASK`'s address, the `RowSet`, the parts, their
   end and count);
@@ -19,7 +21,8 @@ What the entry takes at `.LBB507_213`, all from `AtMDropped`:
 - `TabGap .set` (what the `SET` table's resize needs): its `RowSet` words and kept bytes (`Krd .set`, among `mulKr`) as at the
   entry, not the runtime's, in no live block; its old buffer, old chunks, the parts' blocks and the later tables' blocks live at
   `σF`, their bytes as at the entry; `IN_TASK` in no live block;
-- `IN_TASK` `0`, not the runtime's; with two threads or more, `PoolWay` at `σF` (the loop's start: the baseline).
+- `IN_TASK` `0`, not the runtime's; with two threads or more, `PoolWay` at `σF` (the loop's start: the baseline) for lines
+  that are none of the `SET` table's blocks, a later table's or the parts'.
 
 `SetStartAt` and `SetEndAt` are `MulStartAt` and `MulEndAt` for the `SET` table, with `IN_TASK` `0` at `m0` and not
 the runtime's at `σL`.
@@ -41,6 +44,25 @@ variable [Host]
 
 /-- The `SET` table's loop's ghosts: its kept bytes, its parts' words. -/
 abbrev setK (C : CallG) : BitVec 64 → Prop := PartsBytes Tbl.set.H (C.Q .set)
+
+/-- **What the `SET` table's entry takes at `.LBB507_213`** beside the registers, `PoolWay` and the lines, the runtime at `σF`,
+memory `d`: what the runtime's state keeps (`RsRt`); the bytes the `MUL` table's resize keeps (`mulKr`) as at the entry `m`, not
+the runtime's, in no live block; the parts' blocks and the later tables' blocks live, their bytes as at the entry; `IN_TASK`
+`0`, not the runtime's, in no live block; the frame's words that the table's loop keeps (`IN_TASK`'s address, the `RowSet`, the
+parts, their end and count). -/
+structure SetIn (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σF : RtState) (d : DataMem) : Prop where
+  rs : RsRt rt S m C.F (fun _ ↦ False) (C.sf + BitVec.ofNat 64 Tbl.mul.H) σF d
+  kr : ∀ q, mulKr C m q → d.get? q = m.dmem.get? q ∧ ¬ σF.own q ∧ ¬ InLive σF q
+  later : ∀ b, (b ∈ C.Bp ∨ ∃ t, Tbl.mul.idx < t.idx ∧ b ∈ C.sfBlk t) →
+    b ∈ σF.live ∧ ∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q
+  it0 : WordAt d C.it 1 0
+  itOwn : ¬ σF.own C.it
+  itLive : ¬ InLive σF C.it
+  wTls : WordAt d (slot C.F 8) 8 C.it.toNat
+  wSf : WordAt d (slot C.F 80) 8 C.sf.toNat
+  wPp : WordAt d (slot C.F 88) 8 (C.Q .mul).pp.toNat
+  wLast : WordAt d (slot C.F 128) 8 ((C.Q .mul).ent (C.Q .mul).P).toNat
+  wP : WordAt d (slot C.F 152) 8 (C.Q .mul).P
 
 /-- **The `SET` table's tasks' loop's start**, at `TOut .set` part `0` or `TEnd .set` with no part, against the machine `m0` at
 `.LBB507_213` and the runtime `σL` there: `THyp` at `m0`; the `SET` table's `RowSet` words as at the entry `m`; the frame's
@@ -77,25 +99,22 @@ public section
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
-/-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
-(`AtMDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets the tasks' `Vec`, stores the `SET`
-table's length as `end` and reaches part `0`'s head (`TOut .set`) or, with no part, the tasks' end (`TEnd .set`): `SetStartAt`
-at the machine `st.data` there, for a runtime state `σL` that does not own `IN_TASK` (`AtMDropped`'s `TTab .mul` bytes, kept off
-the runtime by `free`'s post for each freed block). No contract is called. -/
-theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtMDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL C.lines st') st := by
-  have hit0 := hs.inTask
+/-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after any way of the `MUL` table's dispatch and its
+frees, with `SetIn` for the runtime `σF` there and, with two threads or more, `PoolWay` for the lines `l`, none of them the
+`SET` table's blocks, a later table's or the parts': for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets
+the tasks' `Vec`, stores the `SET` table's length as `end` and reaches part `0`'s head (`TOut .set`) or, with no part, the
+tasks' end (`TEnd .set`): `SetStartAt` at the machine `st.data`, for `σF` and `l`. No contract is called. -/
+theorem set_start_of (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {σF : RtState}
+    {l : Nat → BitVec 64 × Nat} (x : SetIn rt S C m σF st.data.dmem)
+    (hway : 2 ≤ C.T → PoolWay rt C m σF l st.data.dmem ∧ LinesOff C l .set)
+    (hpc : st.pc = Host.addrOf (K0 + b260Offset)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false)
+    (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q .mul).pp) :
+    Eventually (step1 Host.exe) (SetStartAt K0 rt S C m st.data σF l) st := by
+  obtain ⟨hrF, hkr, hlat, hit0, hitO, hitF, w8, w80, w88, w128, w152⟩ := x
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
-  obtain ⟨σT, dT, m0, σL, hv, σ, hc, cp, dp, dJ, md, d203, stE, σ1, d1, σF, -, -, -, -, -, -, -, hpc, hrsp, hdf, hrbx,
-    hr14, hrF, htab, hkr, hitF, hlat, w8, w80, w88, w128, w152, hway⟩ := hs
   have hlaF : LiveApart σF st.data.dmem := hrF.rt.2.1
-  have hii : InRange C.it 1 C.it := by
-    show (C.it - C.it).toNat < 1
-    rw [BitVec.sub_self]
-    decide
   -- A later block: live at `σF`, its bytes as at the entry and not the runtime's.
   have latB : ∀ b, (b ∈ C.Bp ∨ ∃ t, Tbl.mul.idx < t.idx ∧ b ∈ C.sfBlk t) → ∀ q, InRange b.1 b.2 q →
       st.data.dmem.get? q = m.dmem.get? q ∧ ¬ σF.own q := fun b hb q hq ↦
@@ -175,8 +194,32 @@ theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         omega, hb⟩) }
   refine (tbl_entry (setSeg_placed hcode) set_entCode hP hrF hy (fun q hq ↦ (pk q hq).2) hlenF
     (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨.set, .inl (hdr88 i hi)⟩))).2.2.2.1 (hP.low_scr hl)) w8 w80 w88 w128 w152
-    hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨σF, hy, h', hhdr, w8, hit0, (htab C.it (.inl hii)).2, gap,
-      fun hT ↦ ⟨hway hT, linesOff_entry h hT⟩⟩
+    hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hway⟩
+
+/-- **What the `SET` table's entry takes after the `MUL` table's inline path and frees** (`AtTDropped .mul`, for any lines `l`),
+with the machine's registers and `PoolWay` for two threads or more. -/
+theorem mdropped_setIn {l : Nat → BitVec 64 × Nat} {kE kF : Nat} {st : MachineState}
+    (hs : AtTDropped xFC kE kF .mul (mulKr C m) rt S C m l st) :
+    ∃ σF, SetIn rt S C m σF st.data.dmem ∧ (2 ≤ C.T → PoolWay rt C m σF l st.data.dmem) ∧ st.pc = Host.addrOf kF ∧
+      reg st.data .rsp = C.F ∧ st.data.df = false ∧ reg st.data .rbx = C.sf ∧ reg st.data .r14 = (C.Q .mul).pp := by
+  obtain ⟨m0, σT, dT, σL, hv, σ, hc, cp, dp, dJ, md, d203, stE, σ1, d1, σF, -, -, -, -, hx, -, -, hpc, hrsp, hdf, hrbx,
+    hr14, hrF, htab, hkr, hitF, hlat, w8, w80, w88, w128, w152, hway⟩ := hs
+  obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := hx
+  have hii : InRange C.it 1 C.it := by
+    show (C.it - C.it).toNat < 1
+    rw [BitVec.sub_self]
+    decide
+  exact ⟨σF, ⟨hrF, hkr, hlat, hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1,
+    (htab C.it (.inl hii)).2, hitF, w8, w80, w88, w128, w152⟩, hway, hpc, hrsp, hdf, hrbx, hr14⟩
+
+/-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
+(`AtMDropped`), `set_start_of` for the entry's lines: `SetStartAt` at the machine `st.data` there, for a runtime state `σL`. No
+contract is called. -/
+theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
+    (hs : AtMDropped K0 rt S C m st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL C.lines st') st := by
+  obtain ⟨σF, x, hway, hpc, hrsp, hdf, hrbx, hr14⟩ := mdropped_setIn hs
+  exact (set_start_of hcode h x (fun hT ↦ ⟨hway hT, linesOff_entry h hT⟩) hpc hrsp hdf hrbx hr14).mono fun _ h' ↦ ⟨σF, h'⟩
 
 /-- **The `SET` table's tasks' loop** (x86-64): from `SetStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
 `set_loopCode` runs the loop to its end (`SetEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop
@@ -219,6 +262,8 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_start_of
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mdropped_setIn
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.append_setStart_at
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.append_setTasks_at
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_setTasks
