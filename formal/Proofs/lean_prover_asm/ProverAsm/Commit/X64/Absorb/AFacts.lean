@@ -138,6 +138,32 @@ theorem apre_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
     List.sublist_append_left _ _
   exact ⟨fun r hr => h1 r (hs.subset hr), h2.sublist hs⟩
 
+/-- **What `absorb` asks up to its load of the `Once` word**: `AbsorbPreW` without the `Once` word, the flags, the nodes
+and the counters. So it also holds while another claim allocates the flags, when the word is neither INCOMPLETE nor
+COMPLETE and memory has no `BuilderAt`. -/
+structure AbsorbPreL (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m : MachineData) : Prop where
+  run : RtPre rt S σ m
+  df : m.df = false
+  pow : ∃ k, st.numLeaves = 2 ^ k ∧ k ≤ 62
+  row : UsizeAt m.dmem (off (reg m .rdi) 8) st.leaves.rowBytes
+  leavesU : UsizeAt m.dmem (off (reg m .rdi) 312) st.numLeaves
+  cutU : UsizeAt m.dmem (off (reg m .rdi) 320) st.cut
+  header : Mapped m.dmem (reg m .rdi) builderBytes
+  cut8 : st.cut ≤ 8
+  leaf : LeafOk st.leaves
+  rsi : (reg m .rsi).toNat = first
+  firstN : first ≤ st.numLeaves
+  rcx : (reg m .rcx).toNat = xs.length
+  lenB : 8 * xs.length < 2 ^ 63
+  regions : Regions σ m S (aRs m st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables)
+
+theorem AbsorbPreW.lead (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
+    AbsorbPreL rt S σ0 st np up ups fp first xs m0 := by
+  obtain ⟨-, hK, -, hl, -, -, -, -, hN, hc, -⟩ := apre_b h
+  exact ⟨apre_rt h, apre_df h, hK, hl.1, hN, hc, apre_pmap h, (apre_flags h).1, apre_leaf h, apre_first h,
+    apre_firstN h, apre_len h, apre_lenB h, apre_regions h⟩
+
 /-- The nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`). -/
 theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st := by
   unfold NodesBound
@@ -146,15 +172,21 @@ theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
   · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
       (by simp [builderRegions]) hpos)).2.2.2.1
 
-/-- The GOT slots of `absorbGot` (`gotAt_of_regions`). -/
-theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
+/-- `apre_got` before the load of the `Once` word. -/
+theorem lead_got (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) :
     GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
       ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
+  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := absorbGot) (h.run) (h.regions)
     (by decide)
   refine ⟨hg.areas fun a ha => ?_, ho⟩
   obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
   exact List.mem_filter.mpr ⟨List.mem_append_left _ ha, hpos⟩
+
+/-- The GOT slots of `absorbGot` (`gotAt_of_regions`). -/
+theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
+    GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
+      ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) :=
+  lead_got h.lead
 
 end
 
@@ -214,17 +246,27 @@ theorem off_not_scratch [Kraken.Labels] (hrt : RtPre rt S σ0 m0) {b : BitVec 64
 section
 variable [Kraken.Labels]
 
+/-- `aRs_off` before the load of the `Once` word. -/
+theorem lead_off (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {r : BitVec 64 × Nat}
+    (hr : r ∈ aRs m0 st np up ups fp xs) : OffStack m0 S r.1 r.2 ∧ ∀ i < r.2, ¬ σ0.own (off r.1 i) :=
+  let h' := (h.regions).1 r (List.mem_append_left _ hr)
+  ⟨h'.1, h'.2.1⟩
+
 /-- Each region of `aRs` is off the stack and none of the runtime's. -/
 theorem aRs_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ aRs m0 st np up ups fp xs) : OffStack m0 S r.1 r.2 ∧ ∀ i < r.2, ¬ σ0.own (off r.1 i) :=
-  let h' := (apre_regions h).1 r (List.mem_append_left _ hr)
-  ⟨h'.1, h'.2.1⟩
+  lead_off h.lead hr
+
+/-- `xa_off` before the load of the `Once` word. -/
+theorem lead_xa (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {a : BitVec 64}
+    (ha : Xa m0 st np up ups fp a) : ¬scratchRet m0 S a := by
+  obtain ⟨r, hr, hin⟩ := ha
+  exact off_not_scratch (h.run) (lead_off h (mem_aRs_of_tail hr)).1 hin
 
 /-- The builder's buffers are off the stack. -/
 theorem xa_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
-    (ha : Xa m0 st np up ups fp a) : ¬scratchRet m0 S a := by
-  obtain ⟨r, hr, hin⟩ := ha
-  exact off_not_scratch (apre_rt h) (aRs_off h (mem_aRs_of_tail hr)).1 hin
+    (ha : Xa m0 st np up ups fp a) : ¬scratchRet m0 S a :=
+  lead_xa h.lead ha
 
 /-- The `call_mut` slot `OnceLock::initialize`'s `Once::call` calls through (`claimOnceSlot`): off the stack,
 none of the runtime's, apart from its GOT slots and from `absorb`'s regions. -/
@@ -243,24 +285,37 @@ theorem slot_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
     not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1
       (apart_symm (hap x (mem_aRs_of_tail hx))) hj hin) hi
 
+/-- `aRs_pw` before the load of the `Once` word. -/
+theorem lead_pw (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) :
+    (∀ x ∈ builderRegions (reg m0 .rdi) np up ups fp st, Apart (reg m0 .rdx) (8 * xs.length) x.1 x.2) ∧
+      ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart (reg m0 .rdi) builderBytes x.1 x.2 := by
+  have hpw := (List.pairwise_append.mp (h.regions).2).1
+  simp only [aRs, builderRegions, List.cons_append, List.pairwise_cons] at hpw
+  simp only [builderRegions, List.cons_append, List.tail_cons]
+  exact ⟨hpw.1, hpw.2.1⟩
+
 /-- The pairwise facts of `aRs`: the rows apart from the builder's regions, the builder apart from its
 buffers. -/
 theorem aRs_pw (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     (∀ x ∈ builderRegions (reg m0 .rdi) np up ups fp st, Apart (reg m0 .rdx) (8 * xs.length) x.1 x.2) ∧
-      ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart (reg m0 .rdi) builderBytes x.1 x.2 := by
-  have hpw := (List.pairwise_append.mp (apre_regions h).2).1
-  simp only [aRs, builderRegions, List.cons_append, List.pairwise_cons] at hpw
-  simp only [builderRegions, List.cons_append, List.tail_cons]
-  exact ⟨hpw.1, hpw.2.1⟩
+      ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart (reg m0 .rdi) builderBytes x.1 x.2 :=
+  lead_pw h.lead
+
+/-- `amine` before the load of the `Once` word. -/
+theorem lead_region (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {r : BitVec 64 × Nat}
+    (hr : r ∈ aRs m0 st np up ups fp xs) (hmap : Mapped m0.dmem r.1 r.2)
+    (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
+    (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨hoff, hown⟩ := lead_off h hr
+  exact mineF_of_region (h.run) hmap hoff hown (fun j hj ⟨x, hx, hin⟩ =>
+    not_inRange_of_apart hoff.1 (lead_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
 
 /-- A region of `aRs` apart from the builder's buffers is the function's to read. -/
 theorem amine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ aRs m0 st np up ups fp xs) (hmap : Mapped m0.dmem r.1 r.2)
     (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
-    (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hown⟩ := aRs_off h hr
-  exact mineF_of_region (apre_rt h) hmap hoff hown (fun j hj ⟨x, hx, hin⟩ =>
-    not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
+    (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) :=
+  lead_region h.lead hr hmap hap hi
 
 /-- A byte of the builder is not one of the nodes or the counters. -/
 theorem xn_not_builder (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 328) :
@@ -271,16 +326,26 @@ theorem xn_not_builder (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
   have hnp := (aRs_off h (r := (reg m0 .rdi, builderBytes)) (List.mem_cons_of_mem _ List.mem_cons_self)).1.1
   exact not_inRange_of_apart hnp hnr ((aRs_pw h).2 r hr') hi hin
 
+/-- `p_mine` before the load of the `Once` word. -/
+theorem lead_mine (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {i : Nat} (hi : i < 328) :
+    MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 i) :=
+  lead_region h (r := (reg m0 .rdi, builderBytes)) (List.mem_cons_of_mem _ List.mem_cons_self) (h.header)
+    (lead_pw h).2 hi
+
 /-- The builder's bytes are the function's to read. -/
 theorem p_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 328) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 i) :=
-  amine h (r := (reg m0 .rdi, builderBytes)) (List.mem_cons_of_mem _ List.mem_cons_self) (apre_pmap h)
-    (aRs_pw h).2 hi
+  lead_mine h.lead hi
+
+/-- `p_mine8` before the load of the `Once` word. -/
+theorem lead_mine8 (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {o : Nat} (ho : o + 8 ≤ 328) :
+    ∀ i < 8, MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+  fun i hi => by rw [addr_add]; exact lead_mine h (by omega)
 
 /-- The bytes of a word of the builder. -/
 theorem p_mine8 (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {o : Nat} (ho : o + 8 ≤ 328) :
     ∀ i < 8, MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-  fun i hi => by rw [addr_add]; exact p_mine h (by omega)
+  lead_mine8 h.lead ho
 
 /-- A byte of the nodes or the counters is not the runtime's at the entry. -/
 theorem xn_not_own (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
@@ -332,18 +397,24 @@ theorem xn_not_flag (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
   · obtain rfl := hsome _ hfp
     exact xn_not_fp h hfp hi ha
 
-/-- A GOT slot of the runtime's is the function's to read. -/
-theorem got_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
+/-- `got_mine` before the load of the `Once` word. -/
+theorem lead_gotMine (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h)
+  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := [l]) (h.run) (h.regions)
     (List.singleton_sublist.mpr hl)
   have hl' : l ∈ [l] := List.mem_singleton_self _
   obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl'
-  exact mineF_of_region (apre_rt h) (GotAt.mapped hgot hl') ⟨hnw, hap⟩ (hown l hl')
-    (fun j hj ⟨x, hx, hin⟩ => not_inRange_of_apart hnw (aRs_off h (mem_aRs_of_tail hx)).1.1
+  exact mineF_of_region (h.run) (GotAt.mapped hgot hl') ⟨hnw, hap⟩ (hown l hl')
+    (fun j hj ⟨x, hx, hin⟩ => not_inRange_of_apart hnw (lead_off h (mem_aRs_of_tail hx)).1.1
       (hareas x (List.mem_filter.mpr ⟨List.mem_append_left _ (mem_aRs_of_tail hx),
         decide_eq_true (Nat.lt_of_le_of_lt (Nat.zero_le _) hin)⟩)) hj hin) hi
+
+/-- A GOT slot of the runtime's is the function's to read. -/
+theorem got_mine (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+    MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) :=
+  lead_gotMine h.lead hl hi
 
 end
 

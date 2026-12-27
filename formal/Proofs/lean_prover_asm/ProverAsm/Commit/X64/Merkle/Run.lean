@@ -31,12 +31,13 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
 
-/-- A block the run allocated, live at `σ`. -/
+/-- A block the run allocated, live at `σ`. A block of a word or more is aligned to a word (`MallocAligned`). -/
 structure Blk (σ : RtState) (b : BitVec 64) (n : Nat) : Prop where
   live : (b, n) ∈ σ.live
   fresh : (b, n) ∉ σ0.live
   noWrap : NoWrap b n
   bytes : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)
+  aligned : 8 ≤ n → b.toNat % 8 = 0
 
 /-- The runtime at `σ` in `d`, from its entry state `σ0` in `m0`. -/
 structure RtF (σ : RtState) (d : DataMem) : Prop where
@@ -76,7 +77,7 @@ theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk :
 omit [Kraken.Labels] in
 theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n)
     (hk : KeepsLive σ σ') : Blk σ0 m0 σ' b n :=
-  ⟨hk _ h.live, h.fresh, h.noWrap, h.bytes⟩
+  ⟨hk _ h.live, h.fresh, h.noWrap, h.bytes, h.aligned⟩
 
 /-- **A runtime call** keeps `RtF`, given that the call keeps the live blocks and each block it makes live is
 one the run allocated. -/
@@ -119,7 +120,8 @@ theorem new_cons {σ σ' : RtState} {p : BitVec 64} {n : Nat} (h : σ'.live = (p
 /-- **The block an allocation handed out** is a `Blk`. -/
 theorem blk_alloc {S : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
     (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : KeptOff σ0.own m0.dmem d1.dmem)
-    (hH : Handed S σ σ' (fun _ ↦ False) d1 d2 p n) (hn : 0 < n) (hl : σ'.live = (p, n) :: σ.live) :
+    (hH : Handed S σ σ' (fun _ ↦ False) d1 d2 p n) (ha : MallocAligned n p) (hn : 0 < n)
+    (hl : σ'.live = (p, n) :: σ.live) :
     Blk σ0 m0 σ' p n := by
   have hbyte : ∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ Unm m0 (p + BitVec.ofNat 64 i) := by
     intro i hi
@@ -127,7 +129,7 @@ theorem blk_alloc {S : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec
     · exact h.own _ h1
     · exact ProverX64V3Clmul.Runtime.isNone_of_keptOff hk0 h1
     · exact h1.elim
-  refine ⟨by rw [hl]; exact List.mem_cons_self, fun hin => ?_, hH.2.1, hbyte⟩
+  refine ⟨by rw [hl]; exact List.mem_cons_self, fun hin => ?_, hH.2.1, hbyte, fun h8 => ha 3 (by decide) h8⟩
   have hlive := h.keeps _ hin
   have hm := h.mapped _ hlive 0 hn
   rcases (hH.2.2 0 hn).1 with h1 | h1 | h1

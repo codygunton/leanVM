@@ -23,13 +23,12 @@ public section
 
 variable [Host] {k : Nat} {x : Ctx}
 
-/-- **The lane loop's head**: a lane's first row, to its end (`LaneOut`), the padding rows (`c210`) or
-the message rows (`c240`). -/
-theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+/-- **The leaves of `c192_step`'s walk**: each is one of the step's ends, or no run's. -/
+theorem c192_leaves (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+    LeafTo k c192 g st.data (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
       (∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47) ∨
-      (∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47)) st := by
+      (∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47)) := by
   have hPL := hA.p
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, hfill⟩ := hA.p
   have hTS0 := hTS
@@ -148,8 +147,9 @@ theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       · have := Nat.mul_le_mul_right x.c.rowWords h
         omega
     exact ⟨hW, Filled.succ hF' (by rw [h1]; exact hR') hg⟩
-  refine At2.walk hp hA w192 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
-    trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  refine ⟨_, w192, ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
+      trivial, trivial, trivial, trivial⟩,
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩⟩
   · exact fun _ ⟨_, hc, _⟩ ↦ absurd (cond hc.1) (by rw [c47']; decide)
   · intro _ ⟨_, hc, _⟩
     have hp' : x.c.pad ≤ lane := by
@@ -177,7 +177,7 @@ theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       have h := cond hc.2.2.2.1
       rw [not_eval, cpad] at h
       simpa using h
-    exact .done _ (.inr (.inr (msg_start hx hA hPL e18 e19 hm hpc hp' (vE hp') (hmi hp'))))
+    exact (.inr (.inr (msg_start hx hA hPL e18 e19 hm hpc hp' (vE hp') (hmi hp'))))
   · exact fun _ ⟨_, hc, _⟩ ↦ absurd (cond hc.2.1) (by rw [c47]; decide)
   · exact fun _ ⟨_, hc, _⟩ ↦ absurd (cond hc.2.1) (by rw [c47]; decide)
   · intro st' ⟨hm, hc, hpc⟩
@@ -194,7 +194,7 @@ theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     simp only [decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt,
       Bool.not_eq_false'] at hl1 hrc hpd
     obtain ⟨hW, hF'⟩ := one hm hwi rfl z6 hpd hrc
-    exact .done _ (.inl (.inl (end_lane hx hA hPL hm hpc hok cv306 hW (by rw [← hl1]; exact hF'))))
+    exact (.inl (.inl (end_lane hx hA hPL hm hpc hok cv306 hW (by rw [← hl1]; exact hF'))))
   · intro st' ⟨hm, hc, hpc⟩
     have hok := w192_9
     have hwi : writesWithin w192.S6 [(14, 0, 8)] = true := by
@@ -209,17 +209,26 @@ theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     simp only [decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true', Nat.not_lt,
       Bool.not_eq_false'] at hl1 hrc hpd
     obtain ⟨hW, hF'⟩ := one hm hwi rfl z6 hpd hrc
-    exact .done _ (.inl (.inr (next_lane hx hA e18 e19 hPL hm hpc hok cvNext hW hl1 hF')))
+    exact (.inl (.inr (next_lane hx hA e18 e19 hPL hm hpc hok cvNext hW hl1 hF')))
   · intro st' ⟨hm, hc, hpc⟩
     have hrc := cond hc.1
     have hpd := cond hc.2.2.1
     rw [not_eval, cRC] at hrc
     rw [not_eval, cpad] at hpd
     simp only [decide_eq_true_eq, Bool.not_eq_false'] at hrc hpd
-    exact .done _ (.inr (.inl (pad_start hx hA hPL e18 e19 hm hpc hpd hrc (row0 hm (by
+    exact (.inr (.inl (pad_start hx hA hPL e18 e19 hm hpc hpd hrc (row0 hm (by
       have hok := w192_10
       simp only [edgeOk2, Bool.and_eq_true] at hok
       exact hok.1.1.2) rfl z7 hpd))))
+
+/-- **The lane loop's head**: a lane's first row, to its end (`LaneOut`), the padding rows (`c210`) or
+the message rows (`c240`). -/
+theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+      (∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47) ∨
+      (∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47)) st :=
+  (c192_leaves hx hA).steps hp hA
 
 end
 

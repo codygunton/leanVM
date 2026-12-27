@@ -67,9 +67,11 @@ theorem standard_run (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} 
     (hSi : invStack ≤ Sc) (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) (hf : FrobEntry σ0 S m0) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      StandardPost rt S σ0 dim m0 st.data) ∨ AtStop st) ⟨m0, Kraken.label! standardLabel⟩ := by
+      StandardPost rt S σ0 dim m0 st.data ∧ StandardCaps dim m0 st.data) ∨ AtStop st)
+      ⟨m0, Kraken.label! standardLabel⟩ := by
   have stop : ∀ {s}, AtStop s → Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
-      rspOf st.data = rspOf m0 + 8#64 ∧ StandardPost rt S σ0 dim m0 st.data) ∨ AtStop st) s :=
+      rspOf st.data = rspOf m0 + 8#64 ∧ StandardPost rt S σ0 dim m0 st.data ∧ StandardCaps dim m0 st.data) ∨
+        AtStop st) s :=
     fun h => .done _ (.inr h)
   refine entry_ok hp c hmal hSc fun st σ h1 => (fill_ok hp c h1).bind fun s hs => hs.elim (fun h18 => ?_) stop
   refine (alloc2_ok hp c hmal hSc h18).bind fun s ⟨σ', h2⟩ => (copy_ok hp c hmc hSc h2).bind fun s hs =>
@@ -84,13 +86,19 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`standard`'s contract**, from the callees' contracts. -/
-theorem standard_spec (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
+/-- **`standard`'s contract with the capacities**, from the callees' contracts. -/
+theorem standard_specC (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
     (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
-    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) : StandardSpec rt S := by
+    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) : StandardSpecC rt S := by
   intro σ dim m hpre
   obtain ⟨hdf, hal, hf⟩ := entryFacts_of_pre hpre
   exact standard_run hp ⟨StdPre.of_pre hpre, hdf, hal, by omega⟩ hSc hSi hmal hmc hms hinv hfree hf
+
+/-- **`standard`'s contract**, from the callees' contracts. -/
+theorem standard_spec (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
+    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
+    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) : StandardSpec rt S :=
+  (standard_specC hp hSc hSi hmal hmc hms hinv hfree).spec
 
 end
 

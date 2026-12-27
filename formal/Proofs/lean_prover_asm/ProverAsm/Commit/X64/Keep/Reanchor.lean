@@ -8,7 +8,7 @@ public import Elf.X64.Sym.Cfg.At2
 Between two of a call's segments other threads write shared memory: the machine stands at a cut, its
 registers and its own frame unchanged, its memory another (`d'`). `At2.reanchor`: a cut whose template reads
 no memory (`symFree`: its registers, words, aliases and bounds) holds at `d'` for the entry state `m0` with
-its memory `d'`, when `d'` keeps every byte that was data memory, agrees with the old memory on the template's
+its memory `d'`, when the cut's regions are data memory in `d'`, which agrees with the old memory on the template's
 words and holds the return address at the entry's stack pointer, given the new frame's outer and born
 conditions and facts. The ghosts stay.
 -/
@@ -122,13 +122,14 @@ instance (C : Cut2) : Decidable (MemFree C) := by unfold MemFree; infer_instance
 section
 variable [Host] {k fsz : Nat} {m0 : MachineData} {Out Out' : BitVec 64 → Prop}
   {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {C : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
-  {g : Nat → BitVec 64} {st : MachineState}
+  {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
 
-/-- **A cut at other memory**: a template that reads no memory (`hC`) holds at `d'` with the entry's memory
-`d'` when `d'` keeps the old memory's data memory, agrees with it on the template's words and holds the
+/-- **A cut at other memory**: a template that reads no memory (`hC`) holds at `d'` with the entry's memory `d'` when
+the cut's regions are data memory in `d'`, which agrees with the old memory on the template's words and holds the
 return address at the entry's stack pointer, given the new frame's outer and born conditions and facts. -/
-theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : DataMem}
-    (hk : Kept st.data.dmem d')
+theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st rel) (hC : MemFree C) {d' : DataMem}
+    (hmap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (C.regions g)[r]? = some (b, n) → ∀ i < n,
+      (d'.get? (b + BitVec.ofNat 64 i)).isSome)
     (hag : ∀ w ∈ C.words, ∀ i < w.n,
       d'.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
         st.data.dmem.get? ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
@@ -145,7 +146,7 @@ theorem At2.reanchor (hA : At2 k m0 fsz Out H C P g st) (hC : MemFree C) {d' : D
   have hwf := hA.wf
   refine ⟨hA.pc, ⟨hA.fixed.regs, hret.symm, hA.fixed.base⟩, ?_, ?_, fun _ h => h, fun _ _ => rfl, hout, hborn, hP⟩
   · rw [henv]
-    exact ⟨hwf.noWrap, fun r b n h i hi => hk _ (hwf.mapped r b n h i hi), hwf.disjointOf⟩
+    exact ⟨hwf.noWrap, hmap, hwf.disjointOf⟩
   · rw [henv]
     refine
       { regs := fun r v h => ?_

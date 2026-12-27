@@ -16,7 +16,7 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 `0`, ghost `51` (`DivG`); then `SCRATCH`'s state byte is `0` or `1` (`423`, `panic_access_error`, is
 not taken), its borrow flag `0` (`420`, `panic_already_borrowed`, is not taken), and the tile is one
 of the output's chunks. Two leaves remain for each width, the call of `register` (the state byte
-`1`, the thread's first use) and `.L…_13` (`98`); the caller continues from them.
+`1`, the thread's first use) and `.L…_13` (`98`); the caller continues from them. A `div` accesses no memory.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -67,10 +67,10 @@ public section
 
 variable [Kraken.Labels] {x : Ctx}
 
-theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.2.1
+theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.1
 
 theorem Ok.tiles (hx : Ok x) : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat →
-    (reg x.m0 .rdx).toNat ≤ x.c.tiles := hx.2.2.2.2.2.2.2.1
+    (reg x.m0 .rdx).toNat ≤ x.c.tiles := hx.2.2.2.2.2.2.1
 
 /-- The output is the job's tiles, each a chunk. -/
 theorem Ok.outLen_eq (hx : Ok x) : x.c.outLen = x.c.chunk * x.c.tiles := by
@@ -303,22 +303,24 @@ theorem rax64 (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x g
 
 /-- **The task loop's head**: its tests and its `div` (32- or 64-bit) pass, to the call of `register`
 (the thread's first use of `SCRATCH`) or to `.L…_13`, with the `div`'s ghosts set (`gD`). -/
-theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem head_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) {R : MachineState → Prop}
     (kReg : ∀ {S : SState} {st' : MachineState},
       callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true → S.reg .rsp = some (.ptr 0 0) →
       Match (head.envAt k (gD x g) st.data) S st'.data →
-      Stop.Ok (head.envAt k (gD x g) st.data) k st' (.call registerLbl 365) → Eventually (step1 Host.exe) R st')
+      Stop.Ok (head.envAt k (gD x g) st.data) k st' (.call registerLbl 365) → Eventually C.tr R st')
     (k98 : ∀ {S : SState} {st' : MachineState}, edgeOk2 σ98 head c98 9 S [(0, 24, 120)] = true →
       Match (head.envAt k (gD x g) st.data) S st'.data → st'.pc = Host.addrOf (k + 98) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hA' := head_gD hA
   have hP := hA.p
   have hP' := hA'.p
   obtain ⟨hb0, s, hz, hs01⟩ := cell_vals (c := head) hx
     (show some (gD x g 29, 40) = _ by rw [hP'.1.2.2.2.2.1]) hP'.2.2.2.2.2.1
-  refine At2.walk hp hA' wHead ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
+  have hcin := headR_in (c := head) hx rfl rfl (by decide) hA' hin hP'.1
+  refine At2.walkR C.lift hp hA' hcin wHead ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · intro st' ⟨_, hc, _⟩
     exact (chunk_cond hx hP' hc.1).elim
   · -- `divl`
@@ -329,12 +331,12 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     have h32 := div32_cond hx hP' hc.1
     obtain ⟨a1, a2, a3, a4⟩ := div_args hx hP hm (w := .W32) (Or.inl rfl) wHead_regs.2.1
       wHead_regs.2.2.1 (rax32 hx hP hm h32.1) fun _ ↦ h32.2
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 50) (j := 51)
+    refine Eventually.thenR C.lift (step_divAcc (Or.inl rfl) (r := .rdi) (i := 50) (j := 51)
       (infix_one hp.1 code_58) hm a1 a2 a3 a4) fun s1 hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
-    refine walk_then hp wD32 hA'.wf
+    refine walk_thenR C.lift hp wD32 hA'.wf
       ⟨trivial, rfl, trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩
-      (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+      (hcin.rd _ _) (hcin.wr _ _) (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     iterate 4 exact fun _ ⟨_, hc, _⟩ ↦ (tile_cond hx hP hc.2.2.1).elim
     · exact fun _ ⟨_, hc, _⟩ ↦ (state_cond hz hs01 hc.1 hc.2.1).elim
     · exact fun _ ⟨hm', _, hpc'⟩ ↦ kReg wD32_5 wD32_5_rsp hm' hpc'
@@ -347,12 +349,12 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     subst hpc
     obtain ⟨a1, a2, a3, a4⟩ := div_args hx hP hm (w := .W64) (Or.inr rfl) wHead_regs.2.2.2.2.1
       wHead_regs.2.2.2.2.2 (rax64 hx hP hm) fun h ↦ absurd h (by decide)
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .rdi) (i := 50) (j := 51)
+    refine Eventually.thenR C.lift (step_divAcc (Or.inr rfl) (r := .rdi) (i := 50) (j := 51)
       (infix_one hp.1 code_52) hm a1 a2 a3 a4) fun s1 hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
-    refine walk_then hp wD64 hA'.wf
+    refine walk_thenR C.lift hp wD64 hA'.wf
       ⟨trivial, rfl, trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩
-      (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+      (hcin.rd _ _) (hcin.wr _ _) (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     iterate 4 exact fun _ ⟨_, hc, _⟩ ↦ (tile_cond hx hP hc.2.2.1).elim
     · exact fun _ ⟨_, hc, _⟩ ↦ (state_cond hz hs01 hc.1 hc.2.1).elim
     · exact fun _ ⟨hm', _, hpc'⟩ ↦ kReg wD64_5 wD64_5_rsp hm' hpc'

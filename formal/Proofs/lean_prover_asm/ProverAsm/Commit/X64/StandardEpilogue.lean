@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.StandardCaps
 public import ProverAsm.Commit.X64.StandardWords
 public meta import ProverAsm.Commit.X64.StandardWords
 
@@ -232,7 +233,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : FreeSpec rt S) {st : MachineState}
     (h : AtB127 k rt S σ0 dim m0 σ B P T st) :
     Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
-      StandardPost rt S σ0 dim m0 s.data) st := by
+      StandardPost rt S σ0 dim m0 s.data ∧ StandardCaps dim m0 s.data) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1
   have hr := c.rsp
@@ -419,13 +420,15 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
     · exact own_or_unmapped ht.kept h'
     · obtain ⟨t, ht', rfl⟩ := addr_of_inRange h'
       exact h.blkB.fresh t ht'
-  refine ⟨hpc'.trans ?_, by rw [hrsp', hrsp], σf, P, T, ⟨⟨fun r hr => (hsv r hr).trans (hregs r hr),
+  refine ⟨hpc'.trans ?_, by rw [hrsp', hrsp], ⟨σf, P, T, ⟨⟨fun r hr => (hsv r hr).trans (hregs r hr),
     (ht.kept.step hk fun q hq => hq.elim (ht.own q) fun h' => by
       obtain ⟨t, ht', rfl⟩ := addr_of_inRange h'
       exact h.blkB.fresh t ht').mono fun _ => .inl⟩, hinv, hlive, ?_, fun q hq => (hng q hq).elim .inl
         (fun h' => .inr (.inl h')), hgot.1,
     hgot.2.1.trans ht.threads.1, hgot.2.2.trans ht.threads.2⟩,
-    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_, fun p hp hn => hpost.2 p hp (ht.hole p hp hn)⟩
+    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_, fun p hp hn => hpost.2 p hp (ht.hole p hp hn)⟩,
+    by rw [length_nttEvals' dim hd]; exact usizeAt_of_W (by omega) (by simpa using ko 0 (by omega) _ w0),
+    usizeAt_of_W (by omega) (ko 24 (by omega) _ w24)⟩
   · simp only [retOf, hrsp, loadInt_congr fun i hi => ret_kept c ht hi]
   · intro q hq
     have hmq : (m0.dmem.get? q).isSome := by

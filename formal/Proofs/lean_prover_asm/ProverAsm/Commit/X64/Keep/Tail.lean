@@ -100,14 +100,14 @@ def PC2 (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc 
   PE rt σ0 T pool wp cell sc m0 J (fun _ _ _ _ d => CopyAt m0 d.dmem) g d
 
 /-- **`J` across `free`** (`Sr` bytes of stack, all protected and none of the builder's) of one of the other blocks `bb ∈ os`, handed out
-along the fragment: the runtime takes from `σ` to `σ'`, its gift `G` in `bb`, which `free` may unmap, every other live
-block kept. -/
+along the fragment: the runtime takes from `σ` to `σ'`, its gift `G` in `bb`, which `free` may unmap, the hole left
+alone, every other live block kept. -/
 def JFree (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (J : JRel) :
     Prop :=
   ∀ os i σ σ' lines (d d' : MachineData) (bb : BitVec 64 × Nat) (G : BitVec 64 → Prop), J os i σ lines d →
     bb ∈ os → FreshK σ0 σ m0 bb d → (∀ a, G a → InRange bb.1 bb.2 a) →
     (∀ p, scratch d Sr p → Prot σ0 T sc m0 p ∧ ¬ InRange (frameAt m0 1344) 328 p) → RtPostFree rt Sr σ σ' G d d' →
-    (∀ c ∈ σ.live, c ≠ bb → c ∈ σ'.live) → J os i σ' lines d'
+    HoleKept d d' → (∀ c ∈ σ.live, c ≠ bb → c ∈ σ'.live) → J os i σ' lines d'
 
 end
 
@@ -293,7 +293,7 @@ theorem walkK (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (
     hJF _ _ _ _ _ _ hJ hk (hs1.mono fun a ha => ⟨prot_frame h hS (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) hl2 ha).2⟩),
     fun r hf p hp => hs1 p fun hw => (prot_frame h hS (slotW_frag h (hWL p hw))).not_fresh hf hp⟩
-  exact nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
+  exact nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
     obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) hl1 hw
     rcases List.mem_cons.mp hr with rfl | hr
     · exact hn ha
@@ -419,7 +419,7 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     fun q hq => by rw [hBa] at hq; exact absurd hq List.not_mem_nil,
     fun q hq => by rw [hBb] at hq; exact absurd hq List.not_mem_nil,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)),
-    hP' st2 hdf2 hk12 hrt2 ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => by
+    hP' st2 hdf2 hk12 hrt2 ⟨nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => by
         rcases List.mem_cons.mp hr with rfl | hr
         · exact keep2 a (slot_off h (o := 480) (n := 328) (o' := 1712) (n' := 48) (by decide) (by decide)
             (by decide) ha)
@@ -636,7 +636,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   refine (At2.call (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 (g 38).toNat)
       (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) s1.data)
     hA hm hpc (hfree σ (8 * winWords m0 (g 38).toNat)) hPc rfl hok fun st2 hq => ?_).mono fun _ h => ⟨_, h⟩
-  obtain ⟨⟨σ', hcase⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ', hcase, hhole⟩, hdf2⟩ := hq
   -- either branch: a return with a gift in the buffer, the other live blocks kept, none new
   obtain ⟨G, hG1, hpost, hl1, hl2⟩ : ∃ G : BitVec 64 → Prop,
       (∀ a, G a → InRange (g 42) (8 * winWords m0 (g 38).toNat) a) ∧
@@ -698,7 +698,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       · exact .inl (.inr (.inr (.inl hu)))
   obtain ⟨hN1, hft⟩ := hnl1
   have hnl2 : NttL σ0 m0 σ' T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st2.data := by
-    refine ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hfoot a ?_,
+    refine ⟨nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hfoot a ?_,
       fun r hr hn => ⟨(hft r hr hn).1.keep_off (hl1 r (hft r hr hn).1.1 fun e => ?_) hpost.1.2 fun i hi hR => ?_,
         (hft r hr hn).2⟩⟩
     · rcases List.mem_cons.mp hr with rfl | hr
@@ -729,7 +729,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     hJE _ _ σ σ' lines s1.data st2.data _ G hJ1 List.mem_cons_self hfb1 hG1
       (fun p hs => ⟨prot_below h (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1, fun hb =>
         hF.not_below h.2.2.2.1.1 (hF.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hb)
-          (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1⟩) hpost hl1, trivial⟩
+          (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1⟩) hpost hhole hl1, trivial⟩
 
 /-- **From `cF`: `memcpy` of the builder to `480`**, the plan keeping nothing, to `cC2` with `PC2`
 (`memcpy_call`). -/

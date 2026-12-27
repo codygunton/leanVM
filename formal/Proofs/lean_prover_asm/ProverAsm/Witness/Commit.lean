@@ -201,7 +201,8 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 other read-only tables from `0x80000`, the vtable of
 `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
 `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
-`SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); every runtime function (`runtimeSyms`) at `0x401000`. -/
+`SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); the jump table of the gathered pass's
+closure and its targets at `0x6A000`; every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
@@ -217,7 +218,9 @@ def commitLabelTab : List (Label × Int64) :=
     (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0),
     (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802E0), (".LCPI758_0", 0x80300), (".LCPI758_1", 0x80320),
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
-    (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000)]
+    (ProverAsm.Statement.Keccak.rcLabel, 0x82800), (claimOnceVtableLabel, 0x91000),
+    (".LJTI627_0", 0x6A000), (".LRunClosure0_20", 0x6A000), (".LRunClosure0_56", 0x6A000),
+    (".LRunClosure0_55", 0x6A000)]
 
 /-- The vtables the entry points read. -/
 def vtC : List (Label × Label) :=
@@ -480,8 +483,9 @@ def ents : List Ent := [
   (0x80550, 8, w (LeanVM.Parameters.keccakRC.getD 23 0).toNat)] ++
   -- The vtables' `call` slots, and their bytes before.
   vtEnts 0x90000 vtC ++ vtHeads 0x90000 vtC.length ++
-  -- `SCRATCH@TLSLD`'s `tls_index` (offset `0`).
-  [(0x69000, 16, z 16)]
+  -- The jump table of the gathered pass's closure, its targets at its own address, and `SCRATCH@TLSLD`'s `tls_index`
+  -- (offset `0`).
+  [(0x6A000, 16, z 16), (0x69000, 16, z 16)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -511,7 +515,8 @@ def lay : List (BitVec 64 × Nat) := [
   (0xA0000, 328), (0xA1000, 32), (BitVec.ofNat 64 (2 ^ 61), 96), (BitVec.ofNat 64 (2 ^ 60), 8),
   (BitVec.ofNat 64 (2 ^ 60 + 2 ^ 45), 8),
   (0x80400, 200), (0x80500, 32), (0x80520, 32), (0x80540, 8), (0x80548, 8), (0x80550, 8)] ++
-    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++ [(0x69000, 16)]
+    vtLay 0x90000 vtC.length ++ vtHeadLay 0x90000 vtC.length ++
+    [(0x6A000, 16), (0x69000, 16)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
   rw [ents, List.map_append, List.map_append, List.map_append, vtEnts_lay, vtHeads_lay]
@@ -1246,6 +1251,13 @@ theorem scratchTls_m : TlsIndexAt dm (addrOf scratchTlsIndexLabel) := by
   exact ⟨mapped_of (hold (ents.length - 1) (by decide)) 16 (by decide), noWrap_of (by decide),
     mapped_at (hold (ents.length - 1) (by decide)) 8 8 (by decide),
     (word (ents.length - 1) (by decide) 8 8 (by decide)).trans (by decide)⟩
+
+/-- The jump table of the gathered pass's closure at `0x6A000`: its four words are `0`. -/
+theorem jumpTable_m : ∀ i < 4, WordAt dm ((0x6A000 : BitVec 64) + BitVec.ofNat 64 (4 * i)) 4 0 := by
+  intro i hi
+  interval_cases i <;>
+    exact ⟨mapped_at (hold (ents.length - 2) (by decide)) _ 4 (by decide),
+      (word (ents.length - 2) (by decide) _ 4 (by decide)).trans (by decide)⟩
 
 /-- `SCRATCH`'s `@DTPOFF` is the scratches' `off`, `0`. -/
 theorem scratchDtpoff_scr : ScratchDtpoff scr.off := by unfold ScratchDtpoff; decide

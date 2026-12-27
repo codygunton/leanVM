@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.TlsCall
 public import ProverAsm.Witness.X64.Tramp.Pad
+public import ProverAsm.Runtime.X64.CallR
+public import ProverX64V3Clmul.Runtime.Live
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -11,6 +13,11 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 loop's head at the first tile `lo`, with the closure's words, the captures and the dispatcher's
 `SCRATCH` cell as regions (`HG`), nothing written yet (`Ph`), and the runtime as `RtStep` from the
 entry has it with the scratches as they were (`RtNow`).
+
+The runs of the closure's own code outside the lane loop and the copy out hold under any step relation `C` with its
+bytes (`Conf`) that has the code's (`BodyIn`): the machine's steps (`BodyIn.all`), or a claim's with each access
+confined. The code reads `BodyRd` and writes `BodyWr`, the call's stack and the worker's `SCRATCH` cell
+(`body_cut_in`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -25,7 +32,7 @@ open ProverAsm.Witness.X64.Tramp (Mapped.append)
 
 /-- The regions the closure only reads: the message, the `tls_index`, the closure's words and the
 captures. -/
-def roRegions [Kraken.Labels] (x : Ctx) : List (BitVec 64 × Nat) := (tlmRegions x.c x.a).tail
+def roRegions [Kraken.Labels] (x : Ctx) : List (BitVec 64 × Nat) := (bodyRegions x.c x.a).tail
 
 /-- The bytes the closure only reads hold in `d` what they held at the entry. -/
 def MemOk [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
@@ -47,10 +54,11 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
-entry; the hole left alone. -/
+entry, no new live block but worker `0`'s lines; the hole left alone. -/
 def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
-    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ x.HoleIn d.dmem
+    ((∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []) ∧
+    x.HoleIn d.dmem
 
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -75,6 +83,20 @@ the outer memory, what was not data memory at the entry, and the workers' scratc
 def Foot [Kraken.Labels] (x : Ctx) (p : BitVec 64) : Prop :=
   scratchRet x.m0 x.n p ∨ x.Out p ∨ Unm x.m0 p ∨
     ∃ i < x.T, InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p
+
+/-- **What the closure's own code reads outside the buffer and the output**: the call's stack, the worker's `SCRATCH`
+cell, the bytes it only reads, the GOT slots of `memcpy` and `memset`. -/
+def BodyRd [Kraken.Labels] (x : Ctx) (q : BitVec 64) : Prop :=
+  scratchRet x.m0 x.n q ∨ InRange x.cell scratchCellBytes q ∨ (∃ r ∈ roRegions x, InRange r.1 r.2 q) ∨
+    InRange (gotAddr "memcpy") 8 q ∨ InRange (gotAddr "memset") 8 q
+
+/-- **What it writes there**: the call's stack and the worker's `SCRATCH` cell. -/
+def BodyWr (x : Ctx) (q : BitVec 64) : Prop := scratchRet x.m0 x.n q ∨ InRange x.cell scratchCellBytes q
+
+/-- **The step relation `C` has these bytes.** -/
+structure BodyIn [Host] (C : X64.Conf) (x : Ctx) : Prop where
+  rd : ∀ q, BodyRd x q → C.Rd q
+  wr : ∀ q, BodyWr x q → C.Wr q
 
 end
 
@@ -122,25 +144,23 @@ theorem regions_some {c : Cut2} {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64
     exact ⟨q, rfl, hb.1.symm, hb.2.symm⟩
 
 theorem cl_mem {x : Ctx} [Kraken.Labels] : (x.c.cl, 16) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 theorem fp_mem {x : Ctx} [Kraken.Labels] : (x.c.fp, 8) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 theorem view_mem {x : Ctx} [Kraken.Labels] : (x.c.view, 24) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 theorem cap_mem {x : Ctx} [Kraken.Labels] : (x.c.cap, 56) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 
 end
 
 public section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem Ok.noWrapR (hx : Ok x) : ∀ r ∈ tlmRegions x.c x.a, NoWrap r.1 r.2 :=
-  hx.2.2.2.2.2.2.2.2.2.2.1
+theorem Ok.noWrapR (hx : Ok x) : ∀ r ∈ bodyRegions x.c x.a, NoWrap r.1 r.2 :=
+  hx.2.2.2.2.2.2.2.2.2.1
 
 theorem Ok.tls (hx : Ok x) : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem := hx.2.2.2.1
-
-theorem Ok.tlsAt (hx : Ok x) : TlsAt x.m0.dmem x.off := hx.2.2.2.2.1
 
 /-- A byte of the call's stack is data memory at the entry. -/
 theorem Ok.stackMapped (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) :
@@ -162,7 +182,7 @@ theorem Ok.memOk (hx : Ok x) {d : DataMem} {R : BitVec 64 → Prop} (hs : SameOu
     cases hm
 
 /-- A byte of a region of `TlmPre` that was data memory at the entry is no step's (`Foot`). -/
-theorem Ok.notFoot (hx : Ok x) {r : BitVec 64 × Nat} (hr : r ∈ tlmRegions x.c x.a) {p : BitVec 64}
+theorem Ok.notFoot (hx : Ok x) {r : BitVec 64 × Nat} (hr : r ∈ bodyRegions x.c x.a) {p : BitVec 64}
     (hp : InRange r.1 r.2 p) (hm : (x.m0.dmem.get? p).isSome) : ¬ Foot x p := by
   have hc := hx.regions r hr p hp
   rintro (h | h | h | ⟨i, hi, h⟩)
@@ -211,8 +231,10 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
   obtain ⟨σ, hrt, hl, ho, hth, hh⟩ := hrk
-  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr, hh⟩
-  rw [Function.update_eq_self]
+  rw [RtNow]
+  refine ⟨σ, x.lines 0, ?_, ?_, hh⟩ <;> rw [Function.update_eq_self]
+  swap
+  · exact ⟨fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr, NewLiveIn.of_live_eq hl⟩
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,
       InRange (scratchCell (x.tbs i) x.off) scratchCellBytes
@@ -317,18 +339,122 @@ theorem Ok.frameRet (hx : Ok x) : 0 < 184 ∧ ∀ j < 184, scratchRet x.m0 x.n (
   ⟨by decide, fun _ hj ↦ .inl (hx.frameByte hj).2.1⟩
 
 /-- `SCRATCH`'s cell: the dispatcher's block of thread-local storage plus `@DTPOFF`. -/
-theorem cell_eq (hx : Ok x) {tb : BitVec 64} (htb : tb = x.tbs 0) :
+theorem cell_eq (hi : Idx x) {tb : BitVec 64} (htb : tb = x.tbs 0) :
     tb + (Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec = x.cell := by
-  rw [htb, show scratchLbl = scratchSym from rfl, ← hx.tlsAt.2.2.2]
+  rw [htb, show scratchLbl = scratchSym from rfl, ← hi.1.2.2.2]
   rfl
 
+/-! ## The cuts' bytes -/
+
+/-- The machine's steps have every byte. -/
+theorem BodyIn.all : BodyIn X64.Conf.all x := ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩
+
+/-- A region the closure only reads, at a ghost that is its base. -/
+theorem ro_read {a b : BitVec 64} {n : Nat} (hq : (a, n) ∈ roRegions x) (e : b = a) :
+    ∀ i < n, BodyRd x (b + BitVec.ofNat 64 i) := fun i hi ↦ by
+  rw [e]
+  exact .inr (.inr (.inl ⟨_, hq, inRange_self hi⟩))
+
+/-- The cell, at a ghost that is its base. -/
+theorem cell_read {b : BitVec 64} (e : b = x.cell) : ∀ i < 40, BodyRd x (b + BitVec.ofNat 64 i) := fun i hi ↦ by
+  rw [e]
+  exact .inr (.inl (inRange_self (n := scratchCellBytes) hi))
+
+/-- **A cut of the closure is confined**, its first four regions the entry's: given that its other regions (`l`) are
+read, and that its writable ones past the frame are written. -/
+theorem cut_in_of {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = rs0 ++ l) (hl : c.labels = labs)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x)
+    (hrd : ∀ p : Nat × Nat, p ∈ l → ∀ i < p.2, C.Rd (g p.1 + BitVec.ofNat 64 i))
+    (hwr : ∀ (r : Nat) (p : Nat × Nat), c.rs[r]? = some p → r ∉ c.ro → 0 < r → ∀ i < p.2,
+      C.Wr (g p.1 + BitVec.ofNat 64 i)) :
+    Cut.In C.Rd C.Wr c.toCut g := by
+  have hreg : ∀ (r : Nat) (p : Nat × Nat), (rs0 ++ l)[r]? = some p →
+      (c.envAt k g st.data).regions[r]? = some (g p.1, p.2) := fun r p h ↦ by
+    show (c.regions g)[r]? = _
+    rw [Cut.regions_get, hc, h, Option.map_some]
+  have hlab : c.S.labels = labs := hl
+  have e17 := g17_eq hA
+  have e18 : g 18 = gotAddr "memcpy" :=
+    (Env.base_eq (hreg 2 (18, 8) rfl)).symm.trans
+      (hA.m.labels _ 2 ((congrArg (List.lookup ("memcpy" ++ "@GOTPCREL")) hlab).trans rfl))
+  have e19 : g 19 = gotAddr "memset" :=
+    (Env.base_eq (hreg 3 (19, 8) rfl)).symm.trans
+      (hA.m.labels _ 3 ((congrArg (List.lookup ("memset" ++ "@GOTPCREL")) hlab).trans rfl))
+  have h0 : ∀ p : Nat × Nat, p ∈ rs0 → ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i) := by
+    intro p hp
+    simp only [rs0, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl <;> intro i hi
+    · show BodyRd x (g 17 + BitVec.ofNat 64 i)
+      rw [e17]
+      exact .inl (hx.frameByte hi).2.1
+    · exact ro_read (show (x.a, 8) ∈ roRegions x by simp [roRegions, bodyRegions, TCapture.reads])
+        (hA.fixed.regs .rdi) i hi
+    · show BodyRd x (g 18 + BitVec.ofNat 64 i)
+      rw [e18]
+      exact .inr (.inr (.inr (.inl (inRange_self hi))))
+    · show BodyRd x (g 19 + BitVec.ofNat 64 i)
+      rw [e19]
+      exact .inr (.inr (.inr (.inr (inRange_self hi))))
+  intro r b n hb i hi
+  obtain ⟨q, hq, rfl, rfl⟩ := regions_some (c := c) hb
+  refine ⟨?_, fun h ↦ ?_⟩
+  · have hm := List.mem_of_getElem? hq
+    rw [hc] at hm
+    rcases List.mem_append.mp hm with h | h
+    · exact hin.rd _ (h0 q h i hi)
+    · exact hrd q h i hi
+  · rcases Nat.eq_zero_or_pos r with rfl | hr
+    · rw [hc] at hq
+      obtain rfl : (17, 184) = q := Option.some.inj hq
+      refine hin.wr _ ?_
+      show BodyWr x (g 17 + BitVec.ofNat 64 i)
+      rw [e17]
+      exact .inl (hx.frameByte hi).2.1
+    · exact hwr r q hq h hr i hi
+
+/-- **A cut of the closure is confined**: its first four regions are the entry's, the others (`l`) are read, and the
+frame and the cell alone are writable. -/
+theorem body_cut_in {c : Cut2} (hx : Ok x) {l : List (Nat × Nat)} (hc : c.rs = rs0 ++ l) (hl : c.labels = labs)
+    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x)
+    (hcell : 8 < c.rs.length → c.rs[8]? = some (29, 40) ∧ g 29 = x.cell)
+    (hrd : AllOf (fun p : Nat × Nat ↦ ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i)) l) :
+    Cut.In C.Rd C.Wr c.toCut g := by
+  refine cut_in_of hx hc hl hA hin (fun p hp i hi ↦ ?_) fun r p hq h h0 i hi ↦ ?_
+  · have h' := mem_of_allOf hrd hp
+    exact hin.rd _ (h' i hi)
+  · have hlt := (List.getElem?_eq_some_iff.mp hq).1
+    obtain rfl : r = 8 := (hro r hlt h).resolve_left (by omega)
+    obtain ⟨e, e29⟩ := hcell hlt
+    obtain rfl : (29, 40) = p := Option.some.inj (e.symm.trans hq)
+    refine hin.wr _ ?_
+    show BodyWr x (g 29 + BitVec.ofNat 64 i)
+    rw [e29]
+    exact .inr (inRange_self (n := scratchCellBytes) hi)
+
+/-- **A cut with the head's regions is confined.** -/
+theorem headR_in {c : Cut2} (hx : Ok x) (hc : c.rs = rsH) (hl : c.labels = labs)
+    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x) (h : HG x g) :
+    Cut.In C.Rd C.Wr c.toCut g :=
+  body_cut_in hx (l := [(20, 16), (21, 8), (22, 24), (23, 56), (29, 40)]) hc hl hro hA hin
+    (fun _ ↦ ⟨(congrArg (fun l : List (Nat × Nat) ↦ l[8]?) hc).trans rfl, h.2.2.2.2.1⟩)
+    ⟨ro_read cl_mem h.1, ro_read fp_mem h.2.1, ro_read view_mem h.2.2.1, ro_read cap_mem h.2.2.2.1,
+      cell_read h.2.2.2.2.1, trivial⟩
+
+/-! ## The runs -/
+
 /-- **`c15` to `c16`**: the cell's address. -/
-theorem c15_c16 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out NoH c15 (P15 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c16 (P16 x) g' st' (rtRel x.Rel)) st := by
+theorem c15_c16 (hp : Placed code k) (hx : Ok x) (hi : Idx x) {C : X64.Conf} (hin : BodyIn C x)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out NoH c15 (P15 x) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c16 (P16 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g42, g20, hrt, hdf⟩ := hA.p
   have hmo := hx.memOk_pro rfl rfl hA
-  refine At2.walk hp hA w15 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine At2.walkR C.lift hp hA (body_cut_in (c := c15) hx (l := []) rfl rfl (by decide) hA hin
+    (fun h ↦ absurd h (by decide)) trivial) w15 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
   refine .done _ ⟨gOf [(29, .bin .add .W64 (.var 42) dtpS)] (c15.envAt k g st.data), ?_⟩
   have hok := w15_0
@@ -342,7 +468,7 @@ theorem c15_c16 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
   have e20 : gOf [(29, .bin .add .W64 (.var 42) dtpS)] env 20 = x.c.cl := g20
   have e29 : gOf [(29, .bin .add .W64 (.var 42) dtpS)] env 29 = x.cell := by
     show g 42 + (Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec = _
-    exact cell_eq hx g42
+    exact cell_eq hi g42
   have hmap := hx.capture
   refine hA.next (S := w15.S0) (B := c16) (σ := [(29, .bin .add .W64 (.var 42) dtpS)]) (p := 4)
     (lim := []) hm hpc hok ?_ ?_ (fun q hq ↦ by simp [c16, pro] at hq)
@@ -392,11 +518,12 @@ theorem base_at {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.region
   rw [Env.base_eq hb, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **`c16` to `c17`**: the closure's words, the cell's `Vec`. -/
-theorem c16_c17 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out NoH c16 (P16 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c17 (P17 x) g' st' (rtRel x.Rel)) st := by
+theorem c16_c17 (hp : Placed code k) (hx : Ok x) (hi : Idx x) {C : X64.Conf} (hin : BodyIn C x)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out NoH c16 (P16 x) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c17 (P17 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g42, g20, g29, hmo, hrt, hdf⟩ := hA.p
-  refine At2.walk hp hA w16 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine At2.walkR C.lift hp hA (body_cut_in (c := c16) hx (l := [(20, 16)]) rfl rfl (by decide) hA hin
+    (fun h ↦ absurd h (by decide)) ⟨ro_read cl_mem g20, trivial⟩) w16 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
   let σ : List (Nat × Sym) := [(21, .load 4 0 8), (22, .load 4 8 8), (41, v41S)]
   let env := c16.envAt k g st.data
@@ -420,7 +547,7 @@ theorem c16_c17 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
       (hmo.word hx cl_mem (o := 8) (by simp) rfl hmap.2.2.1)
   have e41 : gOf σ env 41 = x.cell + 8#64 := by
     show g 42 + ((Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec + BitVec.ofInt 64 8) = _
-    rw [← BitVec.add_assoc, cell_eq hx g42]
+    rw [← BitVec.add_assoc, cell_eq hi g42]
     rfl
   have hk' := hA.kept.trans hk
   refine hA.next (S := w16.S0) (B := c17) (σ := σ) (p := 5) (lim := []) hm hpc hok ?_ ?_
@@ -553,17 +680,21 @@ theorem aliasesH_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat �
       hmap.2.2.2.1)]
     exact base_at hb7
 
-/-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. -/
-theorem c17_head (hp : Placed code k) (hx : Ok x)
-    (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {g : Nat → BitVec 64} {st : MachineState}
+/-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. The run writes the
+call's stack only. -/
+theorem c17_headL (hp : Placed code k) (hx : Ok x)
+    (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {C : X64.Conf}
+    (hin : BodyIn C x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) st := by
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) ∧
+      SameOutside st.data.dmem st'.data.dmem (scratchRet x.m0 x.n)) st := by
   obtain ⟨g20, g21, g22, g29, g41, hmo, hrt, hdf⟩ := hA.p
-  refine At2.walk hp hA w17 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine At2.walkR C.lift hp hA (body_cut_in (c := c17) hx (l := [(20, 16), (21, 8), (22, 24)]) rfl rfl (by decide)
+    hA hin (fun h ↦ absurd h (by decide)) ⟨ro_read cl_mem g20, ro_read fp_mem g21, ro_read view_mem g22, trivial⟩)
+    w17 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
   let σ : List (Nat × Sym) := [(23, .load 5 0 8), (30, .var 4)]
   let env := c17.envAt k g st.data
-  refine .done _ ⟨gOf σ env, ?_⟩
   have hok := w17_0
   have hwi : writesWithin w17.S0 [(0, 8, 88)] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -572,6 +703,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
   have hW := hm.sameOutside_within hA.wf hwi
   have hWs : ∀ a, InLim env [(0, 8, 88)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := c17) rfl (g17_eq hA) (by decide) h).1
+  refine .done _ ⟨⟨gOf σ env, ?_⟩, hW.mono hWs⟩
   have hmap := hx.capture
   have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
   have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
@@ -683,6 +815,14 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
         · exact (hts.2.2.2.1 _ hin).2 h
     · simp [head, rsH, rs0] at hq
   · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41, by rw [e30, ht]⟩ hmo'
+
+/-- `c17_headL` without its frame. -/
+theorem c17_head (hp : Placed code k) (hx : Ok x)
+    (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {C : X64.Conf}
+    (hin : BodyIn C x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) st :=
+  (c17_headL hp hx hlt ht hin hA).monoR fun _ h ↦ h.1
 
 end
 

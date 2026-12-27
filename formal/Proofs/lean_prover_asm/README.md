@@ -6,7 +6,7 @@
 
 In this tree the source is gone: `crates/fiat_shamir_prover/src/state.rs` is #1205's split of the prover's state, and this tree's crate, `crates/prover/fiat_shamir_prover`, has no such file. The committed `formal/Bridge/rustc/asm/transcript-*.s`, whose hashes `SHA256SUMS-transcript` pins and `ingest/faithful.sh` checks, and the committed known answers `scripts/transcript_kat.txt` are what the proofs and the checks read. `build-transcript.sh`, `scripts/transcript-kat.sh` and the `pin` part of `run/test-gates-mutation-transcript.sh` cannot run, and neither `formal/check-all.sh lean_prover_asm` nor CI runs them (`formal/check-all.sh` says why). Below, a mention of `state.rs` or of those scripts describes the build as #1205 made it.
 
-The transcript is the first block of the package. Each block has a directory `Transcript/` in every library.
+The transcript is the first block of the package. Each block has a directory `Transcript/` in every library. The package also holds proofs on the pinned build of the whole prover: "The pinned prover's commitment", below. Every other section is about the transcript's four entry points.
 
 ## The entry points
 
@@ -138,10 +138,11 @@ It runs the scanners, `formal/Bridge/rustc/build-transcript.sh --check`, the bui
 From `formal/Proofs/lean_prover_asm`:
 
 ```sh
+scripts/place-gen.py                     # writes ProverAsm/Witness/Place/, which the build reads; first formal/Bridge/rustc_prover/pin.sh
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
 run/axioms.sh                            # the axiom footprint of every checked declaration (--kernel: of the kernel-mode build)
-run/test-gates-mutation-transcript.sh    # each gate fails on a real change (parts: pin, compare, shared, aligns, kat, statement)
+run/test-gates-mutation-transcript.sh    # each gate fails on a real change (parts: pin, compare, shared, aligns, place, kat, statement)
 run/empirical-check.sh                   # the pinned assembly, linked with run/replay-kat.c, reproduces the known answers (--strict: no run skipped)
 scripts/transcript-kat.sh --check        # scripts/transcript_kat.txt is what crates/fiat_shamir_prover prints
 ```
@@ -150,7 +151,35 @@ scripts/transcript-kat.sh --check        # scripts/transcript_kat.txt is what cr
 
 The package requires `formal/Proofs/lean_sig_asm`, `formal/Proofs/elf`, `formal/Proofs/fast`, `formal/Bridge` and `formal/Spec` by path, and Kraken and Mathlib at the commits `formal/Proofs/lean_sig_asm` pins.
 
-## What the theorems do not cover
+## The pinned prover's commitment
+
+`formal/Bridge/rustc_prover` pins a build of this tree's prover for one CPU tier (`x86v3clmul`), and `formal/Bridge/ProverAsm/Statement/Prove.lean` states what its two entry points are to do. No theorem proves those statements. For the commitment, these theorems are about the pinned x86-64 instructions, at the directive numbers of the ingested `prove_execution`:
+
+| Theorem | Module | Run |
+| --- | --- | --- |
+| `transform_once` | `ProverX64V3Clmul/Ntt/Transform/Whole.lean` | the encoding, `AdditiveNttF64::transform`, with its dispatches to the thread pool, and the sink that hashes each finished block of rows |
+| `keepSink_placed` | `ProverAsm/Commit/X64/Keep/SinkCallees.lean` | that sink (`MerkleBuilder::absorb`), which the pool's threads run at the same time |
+| `commit_ood_code` | `ProverAsm/Commit/X64/Ood/Entry/CommitCode.lean` | `commit_keeping` and `ood_sample`, from 3267 to 3748 |
+| `commit_chain` | `ProverAsm/Commit/X64/Ood/Entry/Chain.lean` | the same with the code before it, from 2656 |
+
+A run goes to its end with the trusted postcondition, or to a stop entry (a panic, an abort or a failed allocation). The premises are:
+
+- the code of the commitment and of `prove_execution` is placed (`CodePlaced commitCode`, `Placed`);
+- the runtime's contracts (`RuntimeContracts`), which [`TCB-runtime.md`](TCB-runtime.md) explains, and `BcmpSpecDf`: `bcmp` leaves the direction flag clear, which `RuntimeContracts` does not say;
+- for `commit_chain`, the contract of the trace's drop glue (`DropTraceSpec`);
+- the state at the start: `CommitPre`, the loaded image (`ImageSource`), and what the run reads later. No theorem shows that a call of the prover reaches this state, and the thread pool is set up there.
+
+`Once::call`'s contract, for the run of one thread, is proved from its pinned code (`OnceWalk.onceCall_spec`). On the pool's threads, `Once::call` is a step of the abstract machine, which is trusted.
+
+`scripts/place-gen.py` writes `ProverAsm/Witness/Place/`, one host with every ingested function of the pinned prover. `prove_commit` (`Entry.lean` there) shows that the placed code, the contracts of the C library and one state at 3267, with two threads, hold together on it, and so do the premises of `transform` on its state. It does not show the contracts of `drain` and of the two initializers on this host, and no witness joins the premises of `commit_chain` at 2656. The host is synthetic: it is no linked file. Write the pinned assembly (`formal/Bridge/rustc_prover/pin.sh`) and then the host before a build:
+
+```sh
+formal/Bridge/rustc_prover/pin.sh
+formal/Proofs/lean_prover_asm/scripts/place-gen.py          # writes ProverAsm/Witness/Place/, which git ignores
+formal/Proofs/lean_prover_asm/scripts/place-gen.py --check  # fails when a module there is stale
+```
+
+## What the transcript's theorems do not cover
 
 - **The prover as it runs**: no prover and no binding links or calls these entry points. The theorems are about the pinned assembly's instructions at a layout, and the prover's build compiles other instructions from the same source. The one program that links them is the test driver of `run/empirical-check.sh`.
 - **A transcript**: each theorem is about one call. No theorem composes calls, and none says that a prover's transcript is the one the verifier replays.

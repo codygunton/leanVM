@@ -112,19 +112,6 @@ theorem addNot_eval {env : Env} {a b : Sym} {u v : Nat} (ha : a.eval env = BitVe
   congr 1
   omega
 
-/-- `-1 + v`, `-8 + v`: `v - 1`, `v - 8`. -/
-theorem addNeg_eval {env : Env} {a : Sym} {u c : Nat} (ha : a.eval env = BitVec.ofNat 64 u) (hc : c ≤ u)
-    (hu : u < 2 ^ 64) :
-    (Sym.bin .add .W64 a (.lit (2 ^ 64 - c))).eval env = BitVec.ofNat 64 (u - c) ∧
-      (Sym.bin .add .W64 (.lit (2 ^ 64 - c)) a).eval env = BitVec.ofNat 64 (u - c) := by
-  have e : BitVec.ofNat 64 u + BitVec.ofNat 64 (2 ^ 64 - c) = BitVec.ofNat 64 (u - c) := by
-    rw [← BitVec.ofNat_add]
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, show u + (2 ^ 64 - c) = (u - c) + 2 ^ 64 by omega,
-      Nat.add_mod_right]
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ha]
-  exact ⟨e, by rw [BitVec.add_comm]; exact e⟩
-
 /-- `v >> 3` of `8 v'`. -/
 theorem shr3_eval {env : Env} {a : Sym} {u : Nat} (ha : a.eval env = BitVec.ofNat 64 (8 * u))
     (hu : 8 * u < 2 ^ 64) : (Sym.bin .shr .W64 a (.lit 3)).eval env = BitVec.ofNat 64 u := by

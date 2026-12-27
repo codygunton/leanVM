@@ -11,7 +11,8 @@ public import Elf.X64.Sym.Cfg.RtKeep
 
 `Ctx` bundles a call of the closure: the entry state `m0`, the runtime `rt` at `σ0`, the callees'
 stack `S`, the workers' scratches (`T`, `tbs`, `off`, `lines`) and the captures `c`. `Ok` is the
-closure's precondition (`TlmPre`) on it. The frame is the 176 bytes below the entry's RSP and the
+closure's precondition (`TlmPre`) on it, without its clauses on the `tls_index` (`Idx`) and on
+`__cxa_thread_atexit_impl`. The frame is the 176 bytes below the entry's RSP and the
 return address (`fb`, 184 bytes, region `0` of every cut); below it the `56 + S` bytes the callees
 use (`register`'s frame and their stack).
 
@@ -81,9 +82,30 @@ def HoleIn (d : DataMem) : Prop := ∀ p, InHole p → Unm x.m0 p → (d.get? p)
 
 end Ctx
 
-/-- **The closure's precondition** on a call. -/
+/-- The regions the closure's own code reads and writes but the stack and the scratches: `tlmRegions` without the
+`tls_index`, which the closure hands to `__tls_get_addr` and does not read. -/
+def bodyRegions (c : TCapture) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  (c.out, 8 * c.outLen) :: (c.msg, 8 * c.msgLen) :: c.reads a
+
+/-- **What the closure's own code needs of a call**: `TlmPre` without the clauses on the `tls_index` (`Idx`) and on
+`__cxa_thread_atexit_impl`, which only the calls of `__tls_get_addr` and `register` read. -/
 def Ok [Kraken.Labels] (x : Ctx) : Prop :=
-  TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0
+  x.m0.df = false ∧ RtPre x.rt x.n x.σ0 x.m0 ∧ 0 < x.T ∧ TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem ∧
+    TCaptureAt x.m0.dmem x.a x.c ∧ x.c.Geometry ∧
+    ((reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat → (reg x.m0 .rdx).toNat ≤ x.c.tiles) ∧
+    Mapped x.m0.dmem x.c.out (8 * x.c.outLen) ∧ Mapped x.m0.dmem x.c.msg (8 * x.c.msgLen) ∧
+    (∀ r ∈ bodyRegions x.c x.a, NoWrap r.1 r.2) ∧
+    (∀ r ∈ (bodyRegions x.c x.a).tail, Apart x.c.out (8 * x.c.outLen) r.1 r.2) ∧
+    (∀ r ∈ bodyRegions x.c x.a, ∀ p, InRange r.1 r.2 p →
+      ¬ scratchRet x.m0 x.n p ∧ ¬ x.σ0.own p ∧ GotApart p 1 ∧
+        ∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p) ∧
+    (∀ i < x.T, ∀ p, InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p → ¬ scratchRet x.m0 x.n p) ∧
+    (∀ p, InScratch (scratchCell (x.tbs 0) x.off) (x.lines 0) p → GotApart p 1) ∧ x.c.out.toNat % 8 = 0
+
+/-- **What the call of `__tls_get_addr` needs besides**: `SCRATCH`'s `tls_index` and its `@DTPOFF` (`TlsAt`), the
+index off the call's stack. -/
+def Idx [Kraken.Labels] (x : Ctx) : Prop :=
+  TlsAt x.m0.dmem x.off ∧ ∀ p, InRange tlsIndex 16 p → ¬ scratchRet x.m0 x.n p
 
 end
 
@@ -111,31 +133,53 @@ public theorem outLow {x : Ctx} {p : BitVec 64} (h : InRange x.lo (x.n - 176) p)
 public section
 variable [Kraken.Labels] {x : Ctx}
 
+/-- `TlmPre` gives what the closure's own code needs. -/
+public theorem Ok.of_pre (h : TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0) : Ok x := by
+  obtain ⟨h1, h2, h3, h4, -, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, -, h17⟩ := h
+  have sub : ∀ r ∈ bodyRegions x.c x.a, r ∈ tlmRegions x.c x.a := fun r hr ↦ by
+    rcases List.mem_cons.mp hr with h | hr
+    · exact List.mem_cons.mpr (.inl h)
+    · rcases List.mem_cons.mp hr with h | hr
+      · exact List.mem_cons_of_mem _ (List.mem_cons.mpr (.inl h))
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
+  have sub' : ∀ r ∈ (bodyRegions x.c x.a).tail, r ∈ (tlmRegions x.c x.a).tail := fun r hr ↦ by
+    rcases List.mem_cons.mp hr with h | hr
+    · exact List.mem_cons.mpr (.inl h)
+    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
+  exact ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, fun r hr ↦ h11 r (sub r hr), fun r hr ↦ h12 r (sub' r hr),
+    fun r hr ↦ h13 r (sub r hr), h14, h15, h17⟩
+
+/-- `TlmPre` gives what the call of `__tls_get_addr` needs. -/
+public theorem Idx.of_pre (h : TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0) : Idx x :=
+  ⟨h.2.2.2.2.1, fun p hp ↦ (h.2.2.2.2.2.2.2.2.2.2.2.2.1 (tlsIndex, 16)
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) p hp).1⟩
+
 public theorem Ok.rtPre (hx : Ok x) : RtPre x.rt x.n x.σ0 x.m0 := hx.2.1
 
 public theorem Ok.stack (hx : Ok x) : StackOk x.m0 x.n := hx.rtPre.1
 
-public theorem Ok.capture (hx : Ok x) : TCaptureAt x.m0.dmem x.a x.c := hx.2.2.2.2.2.1
+public theorem Ok.capture (hx : Ok x) : TCaptureAt x.m0.dmem x.a x.c := hx.2.2.2.2.1
 
-public theorem Ok.regions (hx : Ok x) : ∀ r ∈ tlmRegions x.c x.a, ∀ p, InRange r.1 r.2 p →
+public theorem Ok.regions (hx : Ok x) : ∀ r ∈ bodyRegions x.c x.a, ∀ p, InRange r.1 r.2 p →
     ¬ scratchRet x.m0 x.n p ∧ ¬ x.σ0.own p ∧ GotApart p 1 ∧
       ∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p :=
-  hx.2.2.2.2.2.2.2.2.2.2.2.2.1
+  hx.2.2.2.2.2.2.2.2.2.2.2.1
 
 public theorem Ok.tlsT (hx : Ok x) : 0 < x.T := hx.2.2.1
 
 /-- Every worker's scratch is off the call's stack. -/
 public theorem Ok.scratchOff (hx : Ok x) : ∀ i < x.T, ∀ p,
     InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p → ¬ scratchRet x.m0 x.n p :=
-  hx.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  hx.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 public theorem Ok.linesOff (hx : Ok x) : ∀ p, InScratch x.cell (x.lines 0) p →
     ¬ scratchRet x.m0 x.n p ∧ GotApart p 1 :=
-  fun p h ↦ ⟨hx.scratchOff 0 hx.tlsT p h, hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h⟩
+  fun p h ↦ ⟨hx.scratchOff 0 hx.tlsT p h, hx.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h⟩
 
 
-/-- The word at RDI is a range of `tlmRegions`. -/
-public theorem a_mem : (x.a, 8) ∈ tlmRegions x.c x.a := by simp [tlmRegions, TCapture.reads]
+omit [Kraken.Labels] in
+/-- The word at RDI is a range of `bodyRegions`. -/
+public theorem a_mem : (x.a, 8) ∈ bodyRegions x.c x.a := by simp [bodyRegions, TCapture.reads]
 
 public theorem Ok.n_toNat (hx : Ok x) : x.n ≤ x.rsp0.toNat ∧ x.rsp0.toNat + 8 ≤ 2 ^ 64 ∧ 176 ≤ x.n := by
   have h := hx.stack

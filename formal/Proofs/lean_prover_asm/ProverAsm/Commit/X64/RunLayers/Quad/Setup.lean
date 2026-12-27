@@ -30,11 +30,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w36 := run code (jumpTable code) cuts c36.i c36.S
-sym_walk w79 := run code (jumpTable code) cuts c79.i c79.S
-sym_walk w103 := run code (jumpTable code) cuts c103.i c103.S
-sym_walk w98 := run code (jumpTable code) cuts c98.i c98.S
-sym_walk w117 := run code (jumpTable code) cuts c117.i c117.S
+sym_walk w36 := run code jt cuts c36.i c36.S
+sym_walk w79 := run code jt cuts c79.i c79.S
+sym_walk w103 := run code jt cuts c103.i c103.S
+sym_walk w98 := run code jt cuts c98.i c98.S
+sym_walk w117 := run code jt cuts c117.i c117.S
 
 /-! ## The edges -/
 
@@ -109,6 +109,7 @@ theorem e116 : edgeOkF 18 [] c116 c117 13 (divS c116 38 39) [] = true := by heav
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The source's block, or `0`. -/
 def srcB (a : QuadArgs) : BitVec 64 := (a.src.map fun s ↦ s.1 + BitVec.ofNat 64 (8 * a.start)).getD 0
@@ -187,16 +188,17 @@ theorem to_su (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     (hQ hb' hG')⟩
 
 /-- **A leaf at a panic block** of a cut with `R13`'s regions, RSP 8 into the frame. -/
-theorem su_stop (hp : Placed code k) {Out' : BitVec 64 → Prop}
+theorem su_stop (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    (hp : Placed code k) {Out' : BitVec 64 → Prop}
     {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 Out' H' A P g st) (hR : (A.regions g)[4]? = some (fBase 680 m0, 680)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat} {cs : List (SBool × Bool)}
     {S' : SState} {l : Label}
-    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
+    (hw : run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
-    (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually (step1 Host.exe) AtStop st' :=
-  At2.stop hA hm hp hw hl hpc hrsp hR (by decide) (by decide)
+    (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually tr AtStop st' :=
+  At2.stop C.lift hA hm hp hw hl hpc hrsp hR (by decide) (by decide) (frame_in C h hS)
 
 /-- No source when its pointer is zero. -/
 theorem src_none (h : QuadPre S a m0) (hw : (a.src.map (·.1)).getD 0 = 0) : a.src = none := by
@@ -241,9 +243,10 @@ def After36 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : 
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c36`**: the block and the source's block, to the first division. -/
-theorem c36_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c36_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st) :
-    Eventually (step1 Host.exe) (After36 k S a m0) st := by
+    Eventually tr (After36 k S a m0) st := by
   obtain ⟨⟨⟨⟨hb0, hG⟩, -, -, -, h29⟩, h30⟩, h31⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR := rs13_R (B := c36.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
@@ -258,11 +261,11 @@ theorem c36_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
   have V32 : (Sym.load 1 32 8).eval E = a.bufPtr := V.2.2.2.2
   have h4 := g4_eq h hA.fixed
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After36 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).mono fun _ h => .inl h
+      Eventually tr (After36 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop C h hS hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).monoR fun _ h => .inl h
   have eslab : BinOp.apply .mul .W64 ((Sym.load 10 0 8).eval E) ((Sym.load 9 0 8).eval E) =
       BitVec.ofNat 64 (a.q * a.n) := by
     rw [mul64, V10, V9, ← BitVec.ofNat_mul, Nat.mul_comm]
@@ -299,7 +302,7 @@ theorem c36_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
     fun s d' hb' hG' hs hpos => ⟨⟨hb', hG'⟩, ⟨h29, h30, h31⟩, hs, V7, V9, V10, V32, hpos⟩
   have hlow : ∀ s : Sym, ∀ j < 29, gOf (σ36 s) E j = g j := fun s j hj =>
     gOf_below hj (by simp [σ36])
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w36
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w36
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1496 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP1496 (by simp [stopEntries]) hm hpc (by decide),
@@ -339,7 +342,8 @@ theorem PS.congr {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 
 
 /-- **A setup `div`**, from `A` to `B` (both with `R13`'s regions and the captures' aliases):
 quotient and remainder in ghosts `i` and `j` from `36` to `39`. -/
-theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {wd : Width}
+theorem su_div (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {wd : Width}
     (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH A Q g st)
     (hG : G11 a m0 g) (hb : QuadBase S a m0 st.data)
@@ -352,7 +356,7 @@ theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B :
     (hPv : ∀ g', (∀ x, pij i j x = false → g' x = g x) → Q g' st.data)
     (hQ : ∀ (g' : Nat → BitVec 64) (d' : MachineData), QuadBase S a m0 d' →
       (∀ x, pij i j x = false → g' x = g x) → Q' g' d') :
-    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Out 680 S m0) NoH B Q' g' st) st := by
+    Eventually tr (fun st => ∃ g', At2 k m0 48 (Out 680 S m0) NoH B Q' g' st) st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR' : ∀ g' : Nat → BitVec 64, (∀ x, pij i j x = false → g' x = g x) →
       B.regions g' = R13 a m0 := fun g' hg' => by
@@ -362,7 +366,7 @@ theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B :
       omega)
     exact rs13_R hBR ((hlow 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans hrdi)) (G11_of hG hlow)
-  exact cut_div hp h hS hwd hA hb rfl rfl hR'
+  exact cut_div C.lift hp h hS hwd hA hb rfl rfl hR'
     (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR' g' hg', List.append_nil]) hso) hBbd (by rw [hBR]; decide)
     hdir (by omega) hfree hbase hBi hedge hrdx hr hcov hPv hQ
 
@@ -381,48 +385,52 @@ theorem slab_vals {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
     exact h56
 
 /-- **The first division, 64-bit.** -/
-theorem c78_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c78_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c78 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c79 (PS S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c79 (PS S a m0) g st) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩ := hA.p
   obtain ⟨hbe, hbl, h8l, -⟩ := nums h
   obtain ⟨hrcx, -⟩ := slab_vals hA rfl rfl h55 h56
-  exact su_div hp h hS (Or.inr rfl) hA hG hb0 rfl rfl rfl dir78 (by decide) (by decide) (by decide)
+  exact su_div C hp h hS (Or.inr rfl) hA hG hb0 rfl rfl rfl dir78 (by decide) (by decide) (by decide)
     rfl e78 (rdx_zero hA rfl _) (by rw [hrcx]; exact low64_ne hqn (by omega)) (by decide)
     (fun g' hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0)
     fun g' d' hd hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- **The first division, 32-bit.** -/
-theorem c102_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c102_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c102 (P102 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c103 (PS S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c103 (PS S a m0) g st) st := by
   obtain ⟨⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩, h32⟩ := hA.p
   obtain ⟨hrcx, -⟩ := slab_vals hA rfl rfl h55 h56
-  exact su_div hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir102 (by decide) (by decide) (by decide)
+  exact su_div C hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir102 (by decide) (by decide) (by decide)
     rfl e102 (rdx_zero hA rfl _) (by rw [hrcx]; exact low32_ne hqn h32) (by decide)
     (fun g' hg' => ⟨hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0, h32⟩)
     fun g' d' hd hg' => hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- **The second division, 64-bit.** -/
-theorem c97_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c97_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c97 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c98 (PS S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c98 (PS S a m0) g st) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   obtain ⟨-, hr14⟩ := slab_vals hA rfl rfl h55 h56
-  exact su_div hp h hS (Or.inr rfl) hA hG hb0 rfl rfl rfl dir97 (by decide) (by decide) (by decide)
+  exact su_div C hp h hS (Or.inr rfl) hA hG hb0 rfl rfl rfl dir97 (by decide) (by decide) (by decide)
     rfl e97 (rdx_zero hA rfl _) (by rw [hr14]; exact low64_ne (Nat.pos_of_mul_pos_left hqn) hnw)
     (by decide)
     (fun g' hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0)
     fun g' d' hd hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- **The second division, 32-bit.** -/
-theorem c116_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c116_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c116 (P116 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) st := by
   obtain ⟨⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩, h32⟩ := hA.p
   obtain ⟨-, hr14⟩ := slab_vals hA rfl rfl h55 h56
-  exact su_div hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir116 (by decide) (by decide) (by decide)
+  exact su_div C hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir116 (by decide) (by decide) (by decide)
     rfl e116 (rdx_zero hA rfl _) (by rw [hr14]; exact low32_ne (Nat.pos_of_mul_pos_left hqn) h32)
     (by decide)
     (fun g' hg' => ⟨hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0, h32⟩)
@@ -444,20 +452,21 @@ theorem n32 {g : Nat → BitVec 64} (h56 : g 56 = BitVec.ofNat 64 a.n) (hnw : a.
 
 set_option maxHeartbeats 1000000 in
 /-- **After the first division, 64-bit**: to the second. -/
-theorem c79_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c79_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c79 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (After79 k S a m0) st := by
+    Eventually tr (After79 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, -, h56, -, -⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR := rs13_R (B := c79.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c79.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After79 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).mono fun _ h => .inl h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w79
+      Eventually tr (After79 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop C h hS hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w79
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1486 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP109 (by simp [stopEntries]) hm hpc (by decide),
@@ -474,20 +483,21 @@ theorem c79_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
 
 set_option maxHeartbeats 1000000 in
 /-- **After the first division, 32-bit**: to the second. -/
-theorem c103_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c103_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c103 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (After79 k S a m0) st := by
+    Eventually tr (After79 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, -, h56, -, -⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR := rs13_R (B := c103.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c103.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After79 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).mono fun _ h => .inl h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w103
+      Eventually tr (After79 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop C h hS hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w103
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1486 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP1486 (by simp [stopEntries]) hm hpc (by decide),
@@ -503,13 +513,15 @@ theorem c103_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       (fun _ _ => rfl) fun hb' _ => hA.p.congr (fun _ _ => rfl) hb')))
 
 /-- **After the second division, 64-bit**: on to `c117`. -/
-theorem c98_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c98_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c98 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) st := by
   obtain ⟨⟨hb0, hG⟩, -⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR := rs13_R (B := c98.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w98 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide))
+    (cuts := cuts) (jt := jt) w98 ⟨trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (to_su h hS hA hR hb0 hG hm hpc e98_117 (by decide) c98_117
     rfl rfl rfl (fun _ _ => rfl) fun hb' _ => hA.p.congr (fun _ _ => rfl) hb'), trivial⟩
 
@@ -562,9 +574,10 @@ def After117 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) :
 set_option maxHeartbeats 1000000 in
 /-- **After the second division**: the rows of group `0`, to the loop's head, or with no group to
 the return's block. -/
-theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c117_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (After117 k S a m0) st := by
+    Eventually tr (After117 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, ⟨h29, h30, h31⟩, h35, h54, h55, h56, h57, hqn⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR := rs13_R (B := c117.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
@@ -590,7 +603,7 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have hq1 : CmpOp.apply .eq .W64 (g 55) (BitVec.ofNat 64 0) = false → 0 < a.q := fun hc => by
     rw [eq64, h55] at hc
     exact pos_of_ne hc
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w117
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w117
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -662,23 +675,24 @@ theorem to_loop (h : QuadPre S a m0) (hS : 800 ≤ S) {st : MachineState} :
       fun ⟨hP, hq0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl hq0)⟩⟩)
 
 /-- **From `c36` to the loop.** -/
-theorem setup_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem setup_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st) :
-    Eventually (step1 Host.exe) (AfterSu k S a m0) st := by
+    Eventually tr (AfterSu k S a m0) st := by
   have h117 : ∀ {st2 : MachineState}, (∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st2) →
-      Eventually (step1 Host.exe) (AfterSu k S a m0) st2 := fun ⟨_, hA2⟩ =>
-    (c117_step hp h hS hA2).mono fun _ h' => to_loop h hS h'
+      Eventually tr (AfterSu k S a m0) st2 := fun ⟨_, hA2⟩ =>
+    (c117_step C hp h hS hA2).monoR fun _ h' => to_loop h hS h'
   have h79 : ∀ {st2 : MachineState}, After79 k S a m0 st2 →
-      Eventually (step1 Host.exe) (AfterSu k S a m0) st2 := fun h' => match h' with
+      Eventually tr (AfterSu k S a m0) st2 := fun h' => match h' with
     | .inl hs => .done _ (.inl (.inr hs))
-    | .inr (.inl ⟨_, hA2⟩) => (c97_step hp h hS hA2).bind fun _ ⟨_, hA3⟩ =>
-      (c98_step hp h hS hA3).bind fun _ h4 => h117 h4
-    | .inr (.inr ⟨_, hA2⟩) => (c116_step hp h hS hA2).bind fun _ h3 => h117 h3
-  refine (c36_step hp h hS hA).bind fun _ h1 => ?_
+    | .inr (.inl ⟨_, hA2⟩) => (c97_step C hp h hS hA2).bindR fun _ ⟨_, hA3⟩ =>
+      (c98_step C hp h hS hA3).bindR fun _ h4 => h117 h4
+    | .inr (.inr ⟨_, hA2⟩) => (c116_step C hp h hS hA2).bindR fun _ h3 => h117 h3
+  refine (c36_step C hp h hS hA).bindR fun _ h1 => ?_
   rcases h1 with hs | ⟨_, hA1⟩ | ⟨_, hA1⟩
   · exact .done _ (.inl (.inr hs))
-  · exact (c78_step hp h hS hA1).bind fun _ ⟨_, hA2⟩ => (c79_step hp h hS hA2).bind fun _ h' => h79 h'
-  · exact (c102_step hp h hS hA1).bind fun _ ⟨_, hA2⟩ => (c103_step hp h hS hA2).bind fun _ h' => h79 h'
+  · exact (c78_step C hp h hS hA1).bindR fun _ ⟨_, hA2⟩ => (c79_step C hp h hS hA2).bindR fun _ h' => h79 h'
+  · exact (c102_step C hp h hS hA1).bindR fun _ ⟨_, hA2⟩ => (c103_step C hp h hS hA2).bindR fun _ h' => h79 h'
 
 end
 

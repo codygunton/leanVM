@@ -6,6 +6,7 @@ defaultTargets = [
   "NativeRustcProverArm",
   "NativeRustcProverX64",
   "ProverAsmWitness",
+  "ProverAsmWitnessPlace",
   "ProverAsmHeavy",
   "ProverAsmRuntimeSchemas",
   "ProverAsmFast",
@@ -67,9 +68,11 @@ defaultTargets = [
   "ProverX64V3ClmulMle",
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
+  "ProverX64V3ClmulHints",
   "ProverX64V3ClmulShim",
   "ProverX64V3ClmulDropGlue",
   "ProverAsmContractWhir",
+  "ProverAsmWhirRingX64",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
@@ -197,6 +200,13 @@ srcDir = "cli"
 name = "ProverAsmWitness"
 roots = []
 globs = ["ProverAsm.Witness.+"]
+
+# The host of all pinned functions, on which the premises of Prove's entry hold together: the top module of
+# `ProverAsm/Witness/Place/`, which `scripts/place-gen.py` writes (git ignores them). Run it, after
+# `Bridge/rustc_prover/build.sh`, before a build: this target names the module, so a build without it fails.
+[[lean_lib]]
+name = "ProverAsmWitnessPlace"
+roots = ["ProverAsm.Witness.Place.Entry"]
 
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]
@@ -490,9 +500,14 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
   "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
-  "ProverX64V3Clmul.Runtime.+", "ProverAsm.Runtime.BarFix",
+  "ProverX64V3Clmul.Runtime.+", "ProverAsm.Runtime.BarFix", "ProverAsm.Runtime.OnceSlot", "ProverAsm.Runtime.SharedRt",
   "ProverAsm.Runtime.CallPost", "ProverAsm.Runtime.ClaimIn", "ProverAsm.Runtime.ClaimTls",
-  "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.Late",
+  "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.OnceOwner",
+  "ProverAsm.Runtime.OnceFree", "ProverAsm.Runtime.OncePhase", "ProverAsm.Runtime.AtomicLoad",
+  "ProverAsm.Runtime.WalkGap", "ProverAsm.Runtime.SegKept", "ProverAsm.Runtime.SegQuiet", "ProverAsm.Runtime.SegRun",
+  "ProverAsm.Runtime.RunKept", "ProverAsm.Runtime.SegPath",
+  "ProverAsm.Runtime.LocalPost",
+  "ProverAsm.Runtime.Late",
   "ProverAsm.Runtime.LocalJob", "ProverAsm.Runtime.OpenCheck", "ProverAsm.Runtime.OpenKit",
   "ProverAsm.Runtime.OpenQuiet", "ProverAsm.Runtime.OpenSat", "ProverAsm.Runtime.OpenSite",
   "ProverAsm.Runtime.OpenVal", "ProverAsm.Runtime.OpenView", "ProverAsm.Runtime.Placed",
@@ -745,6 +760,12 @@ name = "ProverAsmWitnessX64"
 roots = []
 globs = ["ProverAsm.Witness.X64.+"]
 
+# The memory of the executor's discrete-logarithm table (`bounded_dlog`'s `TABLE`) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulHints"
+roots = []
+globs = ["ProverX64V3Clmul.Hints.+"]
+
 # The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]
 name = "ProverX64V3ClmulShim"
@@ -761,6 +782,13 @@ globs = ["ProverX64V3Clmul.DropGlue.+"]
 name = "ProverAsmContractWhir"
 roots = []
 globs = ["ProverAsm.Contract.Whir.+"]
+
+# The ring switch inlined into `open_batch_mixed_whir_stacked` (`Contract.Whir.RingSpec` at `openRingLoc`), run by the
+# symbolic executor's cut framework.
+[[lean_lib]]
+name = "ProverAsmWhirRingX64"
+roots = []
+globs = ["ProverAsm.Whir.X64.Ring.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractBus"

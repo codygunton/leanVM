@@ -198,6 +198,13 @@ theorem wW_writes : (∀ j < 3, ∀ i < 8, findWrite 1 (8 * j + i) wW.S0.mem = s
     (∀ j < 7, ∀ i < 8, findWrite 0 (2368 + 8 * j + i) wW.S0.mem = some (claimS.getD j (.lit 0), i)) := by
   decide +kernel
 
+/-- **`wW`'s copy of the commitment** (region 0's `2200` on): the 21 words at `2720(%rsp)` (region 0's `2728`), then
+`log_n` (ghost 18) and R13 (26). -/
+theorem wW_copy : (∀ j < 21, ∀ i < 8, findWrite 0 (2200 + 8 * j + i) wW.S0.mem = some (.load 0 (2728 + 8 * j) 8, i)) ∧
+    (∀ i < 8, findWrite 0 (2424 + i) wW.S0.mem = some (.var 18, i)) ∧
+    (∀ i < 8, findWrite 0 (2432 + i) wW.S0.mem = some (.var 26, i)) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Ood

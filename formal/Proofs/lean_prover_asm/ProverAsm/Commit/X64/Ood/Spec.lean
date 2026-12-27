@@ -6,12 +6,12 @@ public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
-# `ood_sample`'s contract (`OodSpec`)
+# `ood_sample`'s run, under its callees' contracts
 
 The fragment's cuts chained: from the start (`start_at`) `sample_vec` (`sv_call`), `mle_eval_par` (`me_call`), the
 grind check and `duplex` (`cM_step`), the store (`cJ_step`), `do_reserve_and_handle` when the proof is full
-(`res_call`, `cR_step`), the append to the stop (`cW_step`). The callees' contracts are hypotheses, each with its
-stack budget `Sr + 8 ≤ S`.
+(`res_call`, `cR_step`), the append to the stop (`cW_run`). The callees' contracts are hypotheses, each with its
+stack budget `Sr + 8 ≤ S`. The end is `OodEnd`, which gives `OodPost`.
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -27,28 +27,31 @@ set_option Elab.async false
 
 public section
 
-/-- **`ood_sample`'s contract** at `prove_execution`'s site (`proveOodLoc`), from directive 3677 to 3748 of the code
-placed at `k`, under the contracts of its callees `sample_vec`, `mle_eval_par`, `duplex` and
+/-- **`ood_sample`'s run**, `OodSpec` with `OodEnd`: at `prove_execution`'s site (`proveOodLoc`), from directive 3677
+to 3748 of the code placed at `k`, under the contracts of its callees `sample_vec`, `mle_eval_par`, `duplex` and
 `do_reserve_and_handle`, each called with `Sr + 8 ≤ S` bytes of stack (`duplex` with its own). -/
-theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat} {cell tb : BitVec 64} {off : Nat}
+theorem ood_run [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat} {cell tb : BitVec 64} {off : Nat}
      (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
     (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off)
     (hDup : DuplexSpec) (hRS : ReserveSpec rt Sr) :
-    OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc := by
+    ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
+      FragmentOrStop (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748))
+        (OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack)
+        (OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack) := by
   intro σ0 T pool wp sc sponge proof buf cap0 stack htb hoff m0 h
   subst htb hoff
   have hR : ∀ st, AtStop st → (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-      OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st :=
+      OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st :=
     fun _ h => .inr h
   have hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-        OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
-    fun _ _ hA => (cW_step h hS8 hp hA).mono fun _ h => .inl h
+        OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
+    fun _ _ hA => (cW_run h hS8 hp hA).mono fun _ h => .inl h
   have hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-        OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
+        OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
     fun _ _ hA => cJ_step hp h hS8 hA hR (fun _ _ hlf hm hpc hret => (res_call h hS8 hSr hRS hA hlf hm hpc hret).bind
       fun _ h2 => h2.elim (fun hA2 => cR_step h hS8 hp hA2 hW) fun h2 => .done _ (.inr h2)) hW
   have hA0 := start_at (k := k) (P := P0 m0) (H := fun _ _ => False) h hS8
@@ -62,7 +65,7 @@ theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Na
     · exact .done _ (.inr h4)
   · exact .done _ (.inr h2)
 
-#guard_axioms ood_spec
+#guard_axioms ood_run
 
 end
 

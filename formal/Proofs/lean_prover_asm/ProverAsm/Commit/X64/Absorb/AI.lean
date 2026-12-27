@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.AH
+public import ProverAsm.Commit.X64.Absorb.LeadIn
+public import ProverAsm.Commit.X64.Absorb.Loop
+import all ProverAsm.Commit.X64.Absorb.Loop
 
 /-!
 # `MerkleBuilder::absorb`: a chunk's climb to the cut
@@ -10,7 +13,12 @@ Chunk `k`'s `c` leaves climb level by level between the scratch's two halves (`B
 (`PK`, at `cK`). The model's climb of height `t` holds them (`Builder.climb`, `climb_succ`).
 
 - `cI0_step`: from `cL` to the climb's first level (a cut tree);
-- `cK_step`: from `cI`, a level's `hash_many_from_state_uninit`, to `cK`.
+- `cK_step`: from `cI`, a level's `hash_many_from_state_uninit`, to `cK`;
+- `cI_next`: from `cK` to `cI`, the climb's next level.
+
+`cI0_stepR` and `cK_stepR` hold under any step relation that takes the steps that read `leadRdO` and write the stack
+(`LiftO`). `cK_stepR` takes the run of `hash_many_from_state_uninit` in that relation, for a call with the arguments
+`ManyArgs`. `cI_nextR` runs no step: it is a fact on the state.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -22,12 +30,22 @@ open ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (BufAt stackOf TableAt tableRegions)
-open ProverAsm.Statement.Keccak (HashManyPre HashManyPost HashManySpec hashManyStack hashManyTables lanesOf)
+open ProverAsm.Statement.Keccak (HashManyPre HashManyPost HashManySpec hashManyStack hashManySym hashManyTables lanesOf)
+open ProverAsm.Keccak.X64 (hashManyRd hashManyWr)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 set_option Elab.async false
 
 @[expose] public section
+
+/-- The walks re-run without the header's `OnceLock` have the same leaves: they do not read it, and store to neither the
+builder nor `memcpy`'s slot. -/
+theorem wLGap : runGap headGap code (jumpTable code) cuts cL.i cL.S =
+    run code (jumpTable code) cuts cL.i cL.S := by
+  rw [wL]; decide +kernel
+theorem wIGap : runGap headGap code (jumpTable code) cuts cI.i cI.S =
+    run code (jumpTable code) cuts cI.i cI.S := by
+  rw [wI]; decide +kernel
 
 /-- The scratch's two halves, `x` and `y`, one each. -/
 def Bufs (m0 : MachineData) (x y : BitVec 64) : Prop :=
@@ -37,6 +55,13 @@ theorem Bufs.swap {m0 : MachineData} {x y : BitVec 64} (h : Bufs m0 x y) : Bufs 
   rcases h with h | h
   exacts [.inr ⟨h.2, h.1⟩, .inl ⟨h.2, h.1⟩]
 
+/-- **The arguments of a level's call of `hash_many_from_state_uninit`**, entered at `m`: `n` nodes in one half of the
+scratch, `64` bytes per input, `ZERO_STATE`, the `n / 2` parents in the other half. -/
+def ManyArgs [Kraken.Labels] (m0 m : MachineData) : Prop :=
+  rspOf m = rspOf m0 - BitVec.ofNat 64 fsz ∧ ∃ (x y : BitVec 64) (n : Nat), Bufs m0 x y ∧ n % 2 = 0 ∧ 2 ≤ n ∧
+    n ≤ 256 ∧ reg m .rdi = x ∧ (reg m .rsi).toNat = 32 * n ∧ (reg m .rdx).toNat = 64 ∧
+    reg m .rcx = (Kraken.label! zeroStateTable.1).toBitVec ∧ reg m .r8 = y ∧ (reg m .r9).toNat = 32 * (n / 2)
+
 /-- The climb's level facts: chunk `k`'s climb of height `t`, its level `t`'s nodes at `X`. -/
 abbrev ClimbAt (st : Builder) (first : Nat) (xs : List K) (c k t : Nat) (d : DataMem) (X : BitVec 64) : Prop :=
   LevelAt d ((cutSt st first xs c k).climb keccakF1600 0 (first + k * c) c t) t ((first + k * c) >>> t)
@@ -44,7 +69,8 @@ abbrev ClimbAt (st : Builder) (first : Nat) (xs : List K) (c k t : Nat) (d : Dat
 
 /-- At `cI`, chunk `k`'s level `t` below the cut next: its nodes at ghost 38, the other half at 39, their
 count (42), the levels left (43). -/
-def PI [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PI [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d ∧ t < st.cut ∧ (g 43).toNat = st.cut - t ∧
@@ -52,7 +78,8 @@ def PI [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     ClimbAt st first xs (g 23).toNat k t d.dmem (g 38)
 
 /-- At `cK`, after chunk `k`'s level `t`: level `t + 1`'s nodes at ghost 39, their count (42) and bytes (44). -/
-def PK [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PK [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d ∧ t < st.cut ∧ (g 43).toNat = st.cut - t ∧
@@ -60,7 +87,8 @@ def PK [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     Bufs m0 (g 38) (g 39) ∧ ClimbAt st first xs (g 23).toNat k (t + 1) d.dmem (g 39)
 
 /-- `PH` sees the ghosts up to `37`. -/
-theorem PH.of_eq [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 → Prop}
+theorem PH.of_eq [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 →
+    Prop}
     {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)}
     {done : Nat → Bool} {first : Nat} {xs : List K} {k : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d) (he : ∀ j, j ≤ 37 → g' j = g j) :
@@ -229,12 +257,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **From `cL` to the climb's first level**: a cut tree climbs. -/
-theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cI0_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc 0) g' s
         (rtRel σ0.own))
       s0 := by
@@ -254,7 +283,10 @@ theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
   have l320 := load_mineB hrt hS hA hDB hb1 hnwP (o := 320) (by omega) (.inr (by omega)) u320
     (p_mine8 h (by omega))
   have hcut8 : st.cut ≤ 8 := (apre_flags h).1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wL ⟨rfl, trivial, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  refine At2.walkGap hlift hp hA (headGap_fits (k := k) (A := cL) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := cL) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wLGap.trans wL) ⟨rfl, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => absurd hc.1 ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an uncut tree does not climb
     simp only [SBool.eval, Sym.eval]
@@ -297,15 +329,33 @@ theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, frameAt_add_toNat hrt hS (by show _ < 16528 + 8; omega)] at this
     omega
 
+/-- `cI0_stepR` in the plain step. -/
+theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
+      (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
+        (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc 0) g' s
+        (rtRel σ0.own))
+      s0 :=
+  cI0_stepR liftO_step1 hp h hS hA
+
 /-- **A level of chunk `k`'s climb**: from `cI`, `hash_many_from_state_uninit` of level `t`'s nodes into
-the other half of the scratch, to `cK` with level `t + 1`. -/
-theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManySpec Sh) {kc t : Nat}
+the other half of the scratch, to `cK` with level `t + 1`. `hspec` is the callee's run within `Rd` and `Wr`, which
+hold its accesses at every call with the arguments `ManyArgs` (`hacc`). -/
+theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) {Rd Wr : BitVec 64 → Prop}
+    (hspec : SpecR tr (Kraken.label! hashManySym)
+      (fun m => HashManyPre Sh m ∧ (∀ q, hashManyRd Sh m q → Rd q) ∧ ∀ q, hashManyWr Sh m q → Wr q)
+      (HashManyPost Sh))
+    (hacc : ∀ m, ManyArgs m0 m → (∀ q, hashManyRd Sh m q → Rd q) ∧ ∀ q, hashManyWr Sh m q → Wr q) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g' s
         (rtRel σ0.own))
       s0 := by
@@ -326,7 +376,10 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hDB : DirtyB fsz 328 288 312 cI = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wI ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  refine At2.walkGap hlift hp hA (headGap_fits (k := k) (A := cI) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := cI) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wIGap.trans wI) ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eK_ww
   have hso := hm.sameOutside_within hA.wf eK_ww96
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
@@ -355,8 +408,11 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     show (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 (g 42) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 5)).toNat = _
     rw [shl5_toNat _ (by rw [hhalf]; omega), hhalf]
   have hPc : HashManyPre Sh s1.data :=
-    hashManyPre_at h hSh ((df_leaf hm).trans hdf) hk0 hrsp hmine (x := g 38) (y := g 39) hbufs hme hm2 hm256 hrdi hrsi hrdx
+    hashManyPre_at h hSh ((df_leaf hm).trans hdf) hk0 hrsp hmine (x := g 38) (y := g 39) hbufs hme hm2 hm256 hrdi hrsi
+        hrdx
       hrcx hr8 hr9
+  have hargs : ManyArgs m0 s1.data :=
+    ⟨hrsp, g 38, g 39, m, hbufs, hme, hm2, hm256, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩
   -- the runtime at the call
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cI.envAt k g s0.data).regions[r]? = some (b, n) →
@@ -370,8 +426,8 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   obtain ⟨-, -, -, hY⟩ := bufs_facts hrt hSh hk0 hrsp hbufs.swap (n := 32 * (m / 2)) (n' := 32 * m) (by omega)
     (by omega) (by omega) (by omega)
   have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cK) (σ := σK) (res := []) (resM := []) (p := 3)
-    (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
+  refine Eventually.monoR (At2.callR hA hm hpc hspec ⟨hPc, hacc _ hargs⟩ rfl (B := cK) (σ := σK) (res := [])
+    (resM := []) (p := 3) (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t)
     (Rc := fun a => scratch s1.data (hashManyStack Sh) a) eK_ok ?_)
     fun s hs => ⟨_, hs⟩
@@ -401,11 +457,13 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hs2 : SameOutside s1.data.dmem st2.data.dmem (scratchRet m0 S) := hfr.mono fun a ha => ha.elim
     (fun ho => frame_scratch_of hrt hS (by have := (hY a ho).1; omega) (by have := (hY a ho).2; have := h16; omega))
     (fun h' => (callee_stack hrt hSh hrsp (scratchRet_of_scratch h')).1)
-  refine ⟨(hPH.of_eq fun j hj => hgC j (by omega) (by omega)) |> fun hP => ?_, htc, by rw [hgC 43 (by decide) (by decide)]; exact h43,
+  refine ⟨(hPH.of_eq fun j hj => hgC j (by omega) (by omega)) |> fun hP => ?_, htc,
+      by rw [hgC 43 (by decide) (by decide)]; exact h43,
     ?_, ?_, by rw [hgC 38 (by decide) (by decide), hgC 39 (by decide) (by decide)]; exact hbufs, ?_⟩
   · exact ⟨PB.of_same h (by simp) (by simp) hP.1 (fun a ha => (hs2 a ha).trans (hleafS a ha))
       (hk1.trans hsv.2) hdf2 fun _ _ => rfl, hP.2⟩
-  · show (BinOp.apply .shr .W64 (g 42) (BitVec.ofNat 64 1)).toNat = (gC σK [] [] (cI.envAt k g s0.data) st2.data 23).toNat >>> (t + 1)
+  · show (BinOp.apply .shr .W64 (g 42) (BitVec.ofNat 64 1)).toNat = (gC σK [] [] (cI.envAt k g s0.data) st2.data
+      23).toNat >>> (t + 1)
     rw [hhalf, hgC 23 (by decide) (by decide), Nat.shiftRight_succ, hmdef]
   · show (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 (g 42) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 5)).toNat =
       32 * ((gC σK [] [] (cI.envAt k g s0.data) st2.data 23).toNat >>> (t + 1))
@@ -426,8 +484,23 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [Nat.mul_div_cancel_left _ (by decide)] at hout
     exact level_hashMany hcl hme hfe hout
 
-/-- **The climb's next level**: from `cK` after level `t`, below the cut, to `cI` with level `t + 1`. -/
-theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+/-- `cK_stepR` in the plain step, from the callee's plain contract. -/
+theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManySpec Sh) {kc t : Nat}
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
+        (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g' s
+        (rtRel σ0.own))
+      s0 :=
+  cK_stepR liftO_step1 hp h hS hSh (Rd := fun _ => True) (Wr := fun _ => True) (fun m hm => hspec m hm.1)
+    (fun _ _ => ⟨fun _ _ => trivial, fun _ _ => trivial⟩) hA
+
+/-- **The climb's next level**: from `cK` after level `t`, below the cut, a leaf of the walk is at `cI` with level
+`t + 1`. No step is run. -/
+theorem cI_nextR (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {kc t : Nat} {g : Nat → BitVec 64} {s0 s : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
@@ -435,10 +508,9 @@ theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hm : Match (cK.envAt k g s0.data) wK.S0 s.data)
     (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = true)
     (hpc : s.pc = Host.addrOf (k + cI.i)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+    ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s
-        (rtRel σ0.own))
-      s := by
+        (rtRel σ0.own) := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hPH, htc, h43, h42, h44, hbufs, hclimb⟩ := hA.p
@@ -465,7 +537,7 @@ theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       simp only [σI, List.lookup]
       repeat' (rw [show (j == _) = false by simp; omega])]
     rfl
-  refine .done _ ⟨_, hA.nextF (B := cI) hm hpc (k0 := 18) (σ := σI) (p := 3) (lim := limF) eI_ok
+  refine ⟨_, hA.nextF (B := cI) hm hpc (k0 := 18) (σ := σI) (p := 3) (lim := limF) eI_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eI_cov h)) .inr) ?_⟩
   have hsc : SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) := hso.mono fun a ha => by
@@ -492,6 +564,21 @@ theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       (Runtime.inRange_add (a := g 39) (show 32 * i + u < 32 * ((g 23).toNat >>> (t + 1)) by omega))
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
     omega
+
+/-- `cI_nextR` as a run of the plain step. -/
+theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {kc t : Nat} {g : Nat → BitVec 64} {s0 s : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
+        (rtRel σ0.own))
+    (hm : Match (cK.envAt k g s0.data) wK.S0 s.data)
+    (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = true)
+    (hpc : s.pc = Host.addrOf (k + cI.i)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s
+        (rtRel σ0.own))
+      s :=
+  .done _ (cI_nextR h hS hA hm hc hpc)
 
 end
 

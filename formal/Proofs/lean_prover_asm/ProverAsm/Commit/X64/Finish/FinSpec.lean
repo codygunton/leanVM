@@ -1,14 +1,16 @@
 module
 
 public import ProverAsm.Commit.X64.Finish.FinRv
+public import ProverAsm.Commit.X64.Finish.Flag
 public import ProverAsm.Heavy
 
 /-!
 # `MerkleBuilder::finish`'s contract
 
-`finish_spec`: the ingested code placed on the host meets `FinishSpec`, given `realloc`'s contract
-with `Sr` bytes of stack and `Sr + 64` bytes for `finish`, and `drop_in_place::<Progress>`'s contract
-(`DropSpec`, proved by `drop_spec` from `free`'s) on `finish`'s stack. The cuts as a table
+`finish_specF`: the ingested code placed on the host meets `FinishSpec` and returns with the direction flag
+clear (`finish_spec` drops the flag), given `realloc`'s contract with `Sr` bytes of stack and `Sr + 64` bytes for
+`finish`, and `drop_in_place::<Progress>`'s contract (`DropSpec`, proved by `drop_spec` from `free`'s)
+on `finish`'s stack. The cuts as a table
 (`fnode`, `ffact`), each step strictly decreasing `fμ`: three per flag left and the cut's phase.
 -/
 
@@ -41,12 +43,14 @@ def fμ : Nat → (Nat → BitVec 64) → MachineData → Nat
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat}
 
-/-- **`MerkleBuilder::finish` meets its contract**, with `realloc`'s contract for `Sr` bytes of stack,
+/-- **`MerkleBuilder::finish` meets its contract and returns with the direction flag clear**, with `realloc`'s
+contract for `Sr` bytes of stack,
 `Sr + 64` bytes for `finish`, and `drop_in_place::<Progress>`'s on `finish`'s stack, for a batch width
 `lanes` between `1` and `512` (the flags give a tree, `flagsAt_finish`). At the tier's concrete width
 (`Merkle.Theorems`; x86v3's `Lane::WIDTH` is `4`) `decide` discharges `0 < lanes` and `lanes ≤ 512`. -/
-theorem finish_spec (hp : Placed code k) (hreal : ReallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
-    (hdrop : DropSpec rt S) {lanes : Nat} (hl0 : 0 < lanes) (hl512 : lanes ≤ 512) : FinishSpec rt S lanes := by
+theorem finish_specF (hp : Placed code k) (hreal : ReallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
+    (hdrop : DropSpec rt S) {lanes : Nat} (hl0 : 0 < lanes) (hl512 : lanes ≤ 512) :
+    FinishSpecF rt S lanes (· = false) := by
   intro σ0 st np up ups fp m0 hpre
   have hS : 64 ≤ S := by omega
   have hl : Kraken.label! finishLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -73,10 +77,16 @@ theorem finish_spec (hp : Placed code k) (hreal : ReallocSpec rt Sr) (hSr : Sr +
   | j + 2, hA =>
     exact Eventually.mono (frv_step hp hpre hS hdrop hA) fun s' h => .inl h
 
-end
+/-- **`MerkleBuilder::finish` meets its contract**: `finish_specF` without the flag. -/
+theorem finish_spec (hp : Placed code k) (hreal : ReallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
+    (hdrop : DropSpec rt S) {lanes : Nat} (hl0 : 0 < lanes) (hl512 : lanes ≤ 512) : FinishSpec rt S lanes :=
+  (finish_specF hp hreal hSr hdrop hl0 hl512).spec
 
 end
 
+end
+
+#guard_axioms finish_specF
 #guard_axioms finish_spec
 
 end ProverAsm.Commit.X64.Finish

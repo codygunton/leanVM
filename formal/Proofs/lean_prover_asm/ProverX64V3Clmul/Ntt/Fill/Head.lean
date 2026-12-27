@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Fill.Env
+public import ProverX64V3Clmul.Calib.RunIn
 public import Elf.X64.Sym.LinSound
 public import Elf.X64.Sym.Cfg.Cut
 
@@ -15,6 +16,7 @@ octet's lanes 4 to 7, `log_step` in the frame at 56, each data lane's base where
 bases in registers (`regU`).
 
 In the environment of the row (`Run.env`):
+- `row_acc`: the row's code reads `Run.Rd` and writes `Run.Wr`, so it does not write the message;
 - `match_headS`, `match_head0S`: `d` is `headS p`'s, `head0S`'s;
 - `laneCond_eval`, `condTest_eval`: a padding test is `k < p`, so a path's tests that `condTest`
   accepts hold.
@@ -30,8 +32,16 @@ namespace Run
 
 variable (R : Run)
 
-/-- The environment of row `i` at `d`. -/
-abbrev env (i : Nat) (d : MachineData) : Env := Env.ofMachine d (R.regions i)
+/-- The environment of row `i` at `d`: the message's lanes are read-only. -/
+abbrev env (i : Nat) (d : MachineData) : Env := { Env.ofMachine d (R.regions i) with roRegions := laneRo }
+
+/-- **The bytes that the function reads**: its frame, `Stage`, the message's words, the stage. -/
+def Rd (q : BitVec 64) : Prop :=
+  InRange R.F (fillStack + 8) q ∨ InRange (NativeRustcX64.reg R.m0 .rdi) 48 q ∨
+    InRange R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) q ∨ InRange R.s (8 * R.len) q
+
+/-- **The bytes that the function writes**: its frame and the stage. -/
+def Wr (q : BitVec 64) : Prop := InRange R.F (fillStack + 8) q ∨ InRange R.s (8 * R.len) q
 
 /-- **The head of the loop with padding**, row `i`. -/
 structure Head (i : Nat) (d : MachineData) : Prop where
@@ -95,9 +105,61 @@ theorem region_getElem? {i r : Nat} (hr : r < 10) : (R.regions i)[r]? = some (R.
   rw [regions, List.getElem?_map, List.getElem?_range hr]
   rfl
 
+/-- A region's base, by the regions. -/
+theorem env_base {i r : Nat} {d : MachineData} :
+    (R.env i d).base r = (((R.regions i)[r]?).map (·.1)).getD 0 := rfl
+
+theorem Rd_frame {q : BitVec 64} (hq : InRange R.F (fillStack + 8) q) : R.Rd q := .inl hq
+theorem Rd_stage {q : BitVec 64} (hq : InRange (NativeRustcX64.reg R.m0 .rdi) 48 q) : R.Rd q := .inr (.inl hq)
+theorem Rd_msg {q : BitVec 64} (hq : InRange R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) q) : R.Rd q :=
+  .inr (.inr (.inl hq))
+theorem Rd_row {q : BitVec 64} (hq : InRange R.s (8 * R.len) q) : R.Rd q := .inr (.inr (.inr hq))
+theorem Wr_frame {q : BitVec 64} (hq : InRange R.F (fillStack + 8) q) : R.Wr q := .inl hq
+theorem Wr_row {q : BitVec 64} (hq : InRange R.s (8 * R.len) q) : R.Wr q := .inr hq
+
+section
+variable (h : R.Pre) {i : Nat} {d : MachineData}
+include h
+
+/-- The environment of a row is well formed. -/
+theorem wf_row (hi : i < R.rows) (hk : Kept R.m0.dmem d.dmem) : (R.env i d).WF :=
+  have w := wf_env h hi hk
+  ⟨w.noWrap, w.mapped, w.disjoint⟩
+
+/-- **A row's accesses are the function's.** -/
+theorem row_acc (hi : i < R.rows) {exe : Executable} (s : MachineState) (P : MachineState → Prop)
+    (hs : step1Env (R.env i d) exe s P) : step1Acc R.Rd R.Wr exe s P := by
+  refine Kraken.Effects.AllAcc.mono (Env.rd_sub fun r b n hb j hj ↦ ?_)
+    (Env.wr_sub fun r b n hb hro j hj ↦ ?_) hs
+  · obtain ⟨hr, he⟩ := regions_getElem? (R := R) (i := i) hb
+    rcases within_region h hi hr with ⟨-, hw⟩ | ⟨-, hw⟩ | ⟨-, hw⟩ <;> rw [he] at hw
+    · have hin : InRange R.F (fillStack + 8) (b + BitVec.ofNat 64 j) :=
+        in_of_within (e := (b, n)) hw (frame_noWrap' h) hj
+      exact Rd_frame hin
+    · have hin : InRange R.s (8 * R.len) (b + BitVec.ofNat 64 j) := in_of_within (e := (b, n)) hw (s_noWrap h) hj
+      exact Rd_row hin
+    · have hin : InRange R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) (b + BitVec.ofNat 64 j) :=
+        in_of_within (e := (b, n)) hw (msg_noWrap h) hj
+      exact Rd_msg hin
+  · obtain ⟨hr, he⟩ := regions_getElem? (R := R) (i := i) hb
+    rcases within_region h hi hr with ⟨-, hw⟩ | ⟨-, hw⟩ | ⟨h2, -⟩
+    · rw [he] at hw
+      have hin : InRange R.F (fillStack + 8) (b + BitVec.ofNat 64 j) :=
+        in_of_within (e := (b, n)) hw (frame_noWrap' h) hj
+      exact Wr_frame hin
+    · rw [he] at hw
+      have hin : InRange R.s (8 * R.len) (b + BitVec.ofNat 64 j) := in_of_within (e := (b, n)) hw (s_noWrap h) hj
+      exact Wr_row hin
+    · refine absurd ?_ hro
+      show r ∈ laneRo
+      simp only [laneRo, List.mem_cons, List.not_mem_nil, or_false]
+      omega
+
+end
+
 theorem base_lane {i k : Nat} (hk8 : k < 8) (hk : R.p ≤ k) (d : MachineData) :
     (R.env i d).base (2 + k) = R.laneAddr i k := by
-  rw [Env.base_ofMachine_eq, region_getElem? (by omega), Nat.add_comm]
+  rw [env_base, region_getElem? (by omega), Nat.add_comm]
   simp only [region, show ¬k < R.p by omega, ↓reduceIte, Option.map_some, Option.getD_some]
 
 variable [Kraken.Labels] {i : Nat} {d : MachineData}
@@ -107,7 +169,7 @@ theorem eval_laneBaseS (hd : R.Head i d) {k : Nat} (hk8 : k < 8) (hk : R.p ≤ k
     (laneBaseS k).eval (R.env i d) = R.base k := by
   have hl := hd.lanes k hk hk8
   have h0 : (R.env i d).base 0 = R.F := by
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+    rw [env_base, region_getElem? (by decide)]
     rfl
   match k, hk8 with
   | 0, _ => exact KeccakF.load_of_wordAt (by rw [h0]; exact hl)
@@ -125,12 +187,12 @@ include h
 /-- **The head of the loop with padding** is `headS p`'s. -/
 theorem match_headS (hd : R.Head i d) : Match (R.env i d) (headS R.p) d := by
   have h0 : (R.env i d).base 0 = R.F := by
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+    rw [env_base, region_getElem? (by decide)]
     rfl
   have h1 : (R.env i d).base 1 = R.rowAddr i := by
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+    rw [env_base, region_getElem? (by decide)]
     rfl
-  refine match_ofMachine (by have := regionsOk_self (R.regions i); rwa [sizes_eq] at this)
+  refine match_ofMachine_ro (by have := regionsOk_self (R.regions i); rwa [sizes_eq] at this)
     ⟨?_, ?_, trivial⟩ trivial trivial (Cfg.allOf_of_forall fun a ha ↦ ?_)
   · show reg d .rsp = (R.env i d).base 0 + BitVec.ofInt 64 0
     rw [h0, hd.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
@@ -152,12 +214,12 @@ theorem match_headS (hd : R.Head i d) : Match (R.env i d) (headS R.p) d := by
 /-- **The head of the loop without padding** is `head0S`'s. -/
 theorem match_head0S (hp0 : R.p = 0) (hd : R.HeadU i d) : Match (R.env i d) head0S d := by
   have h0 : (R.env i d).base 0 = R.F := by
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+    rw [env_base, region_getElem? (by decide)]
     rfl
   have h1 : (R.env i d).base 1 = R.rowAddr i := by
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+    rw [env_base, region_getElem? (by decide)]
     rfl
-  refine match_ofMachine (by have := regionsOk_self (R.regions i); rwa [sizes_eq, hp0] at this)
+  refine match_ofMachine_ro (by have := regionsOk_self (R.regions i); rwa [sizes_eq, hp0] at this)
     ⟨?_, ?_, trivial⟩ trivial trivial (Cfg.allOf_of_forall fun a ha ↦ ?_)
   · show reg d .rsp = (R.env i d).base 0 + BitVec.ofInt 64 0
     rw [h0, hd.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]

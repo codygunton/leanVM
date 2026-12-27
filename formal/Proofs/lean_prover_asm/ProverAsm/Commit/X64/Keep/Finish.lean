@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Tail
+public import ProverAsm.Commit.X64.HoleHeld
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -18,6 +19,9 @@ memory the runtime could change at the start. After it the runtime is one call t
 (`DispatchRt.of_rtPostRel_lines` with the builder's blocks and the live blocks of no byte freed, `trans_live`, then
 `dispatchRt_drop`), and the tree's nodes are a block handed out after the dispatches (`FreshD`, from `finish`'s
 `Handed`).
+
+The steps carry a fact `E` of the direction flag at `finish`'s return (`FinishSpecH`), and that the hole is left alone:
+`cC_stepF`, `cC2_stepF`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -69,20 +73,26 @@ theorem cellsApart {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem}
   · exact (h i hi).2.2.1 j hj hij p (.inl hc) (.inr hl)
 
 /-- **The tree `finish` left at `240`**, its nodes' buffer ghost 57 and their count ghost 58: a model tree of
-`2^N` leaves cut at `cutOf N` whose nodes are the committed word's, its nodes in a block handed out after the
-dispatches since the start (`FreshD`). -/
-def TreeK (S : Nat) (σ0 σ : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+`2^N` leaves cut at `cutOf N` whose nodes are the committed word's. Its nodes are in a block of the `Vec`'s capacity,
+handed out after the dispatches since the start (`FreshD`) and off the scratches' lines. -/
+def TreeK (S : Nat) (σ0 σ : RtState) (T : Nat) (sc : Scratches) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData)
+    (msg : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t, CutTreeModelAt d.dmem (frameAt m0 240) (g 57) t ∧ t.numLeaves = 2 ^ codeLogOf m0 ∧
     t.cut = cutOf (codeLogOf m0) ∧
     (∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
       t.node j i = treeNode (codeLogOf m0)
         (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) ∧
     g 58 = BitVec.ofNat 64 (cutTreeNodes t).length ∧
-    ∃ n, 32 * (cutTreeNodes t).length ≤ n ∧ FreshD S σ0 σ T sc.lines m0 d (g 57) n
+    ∃ n, 32 * (cutTreeNodes t).length ≤ n ∧ FreshD S σ0 σ T sc.lines m0 d (g 57) n ∧ OffLines T lines (g 57, n) ∧
+      ∃ cap, n = 32 * cap ∧ UsizeAt d.dmem (frameAt m0 240) cap
 
-/-- **The facts after `finish`**: `PE`'s ghosts, plan, runtime and table, the tree at `240` (`TreeK`), and `X` for
-the plan's defer flag and deep layers. -/
+/-- **The tree's nodes** (ghost 57) **start in none of the blocks** `bs`, if the tree has a node (ghost 58). So the
+nodes' live block is none of the live blocks `bs`. -/
+def TreeOff (g : Nat → BitVec 64) (bs : List (BitVec 64 × Nat)) : Prop :=
+  0 < (g 58).toNat → ∀ r ∈ bs, ¬ InRange r.1 r.2 (g 57)
+
+/-- **The facts after `finish`**: `PE`'s ghosts, plan, runtime and table, the tree at `240` (`TreeK`), its nodes in
+none of the table's blocks (`TreeOff`), the hole left alone, and `X` for the plan's defer flag and deep layers. -/
 def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K)
     (X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
@@ -91,14 +101,16 @@ def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
     ∃ deferred deep maxG, PlanG m0 (g 38).toNat g deferred deep maxG ∧
       ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
         NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
-        TreeK S σ0 σ T sc m0 msg g d ∧ X deferred deep σ lines d
+        TreeK S σ0 σ T sc lines m0 msg g d ∧ TreeOff g (tableBlocks m0 ev tb) ∧ HoleKept m0 d ∧
+        X deferred deep σ lines d
 
 /-- `PC`'s codeword: the plan in one window, the tag (ghost 50), all rows in the buffer, the buffer. -/
 def XC (σ0 : RtState) (T : Nat) (m0 : MachineData) (msg : List K) (g : Nat → BitVec 64) (deferred : Bool)
     (deep : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
   (g 38).toNat = 0 ∧ g 50 = BitVec.ofNat 64 (if deferred = true then 1 else 0) ∧
     RowsAt m0 msg (g 42) deferred deep d.dmem ∧ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
-    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64)
+    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ TreeOff g [(g 42, 8 * winWords m0 (g 38).toNat)] ∧
+    ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64)
 
 /-- **After `finish`, the codeword keeping the buffer** (`cX`): `PX` with `PC`'s codeword. -/
 def PXC (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -325,10 +337,11 @@ theorem rtMem_not_poolReads (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
 /-- **`finish`'s call** from a cut whose regions are `rsL` to `B`, `Sf + 8 ≤ S` bytes of stack for it, after the
 windows: `J (2^b)` holds the builder at `1344`, copied to `480` (`CopyAt`). `finish` frees the builder's blocks;
 after it the runtime is one call that dispatches from the start with no block freed, the table and the window's
-buffer `bb` keep their bytes, and the tree is at `240` (`TreeK`). -/
+buffer `bb` keep their bytes, and the tree is at `240` (`TreeK`), its nodes in none of these blocks (`TreeOff`). With
+the hole left alone up to the call (`hJH`), it is so after it. -/
 theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sf lanes : Nat}
-    (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
-    (hJX : JFinish σ0 T sc lanes m0 msg J) {A B : Cut2}
+    {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecH rt Sf lanes E)
+    (hJX : JFinish σ0 T sc lanes m0 msg J) (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st (relK σ0 T sc m0)) (hrs : A.rs = rsL)
     (hl : A.labels = labsL) (hBr : B.rs.length ≤ 4) (hBa : B.aliases = []) (hBb : B.bounds = [])
@@ -344,9 +357,11 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hcopy : CopyAt m0 s1.data.dmem)
     (hP' : ∀ (st2 : MachineState) σ', DispatchRt rt σ0 σ' pool wp cell T sc [] lines m0 st2.data → NttL σ0 m0 σ' T
       lines bb ev tb st2.data →
-      TreeK S σ0 σ' T sc m0 msg (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data →
+      TreeK S σ0 σ' T sc lines m0 msg (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data →
+      TreeOff (gC [] [] resX (A.envAt k g st.data) st2.data) (tableBlocks m0 ev tb) → HoleKept m0 st2.data →
       (0 < bb.2 → FreshK σ0 σ m0 bb s1.data → FreshK σ0 σ' m0 bb st2.data ∧
-        ∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) →
+        (∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) ∧
+          TreeOff (gC [] [] resX (A.envAt k g st.data) st2.data) [bb]) → E st2.data.df →
       P' (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' g' s (relK σ0 T sc m0)) ∨ AtStop s) s1 := by
@@ -383,13 +398,17 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (Fragment.callee_scratch hRt.1 hSf hrsp hq).1
   refine (At2.callS (Stp := AtStop) (σ := []) (res := []) (resM := resX) (p := 4) (lim := [(0, 0, 8)])
     (clim := climX) (cp := []) (Rc := FinW Sf σ s1.data (builderRegions (frameAt m0 1344) np up ups fp stB).tail)
+    (Qc := fun m m' => FinishPost rt Sf σ stB np up ups fp m m' ∧ E m'.df ∧ HoleKept m m')
     hA hm hpc (hfin σ stB np up ups fp) hpre hi hok fun st2 hq => ?_).mono
     fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', t', np', hft', hpost, hno, htree, n, hnl', hnn, hhand, hkeep, hnew⟩ := hq
+  obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, cap, hcap, hnl', hnn, hhand, hkeep, hnew⟩, hE, hhole⟩ := hq
+  obtain ⟨n, hn32⟩ : ∃ n, n = 32 * cap := ⟨_, rfl⟩
+  rw [← hn32] at hnl' hnn hhand
+  simp only [← hn32] at hnew
   rw [hft, Option.some.injEq] at hft'
   subst hft'
   simp only [hrdi, hrsi, builderRegions_cons (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
-    at hpost hno htree hkeep
+    at hpost hno htree hkeep hcap
   have hk12 : KeptOff (fun p => σ.own p ∨ InRegions (builderRegions (frameAt m0 1344) np up ups fp stB).tail p)
       s1.data.dmem st2.data.dmem := hpost.1.2
   -- what `finish` writes: the tree's slot and `FinW`
@@ -505,7 +524,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         (ProverAsm.Runtime.inRange_add hi)
   obtain ⟨hN1, hftb⟩ := hnl
   have hnl2 : NttL σ0 m0 σ' T lines bb ev tb st2.data := by
-    refine ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => ?_,
+    refine ⟨nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => ?_,
       fun r hr hn => ⟨(hftb r hr hn).1.keep_off (osLive r (List.mem_cons_of_mem _ hr) hn (hftb r hr hn).1.1) hk12
           (osOff r (List.mem_cons_of_mem _ hr) (hftb r hr hn).1.1),
         (hftb r hr hn).2⟩⟩
@@ -525,6 +544,13 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         exact .inr (.inr ⟨j, List.mem_range.mp hj, hin⟩)
     · exact rtMem_of_none hk1 hu
     · exact rtmT _ ⟨_, List.mem_cons_self, hn⟩
+  have hoffL : OffLines T lines (np', n) := fun i hi q hq hin => by
+    have hll : lineBlock (lines i) ∈ σ.live := (hrt1.2.2.1.1.2.2.2.1 i hi).2.1 (line_pos hq)
+    obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hhand.2.1 hin
+    rcases (hhand.2.2 j hj).1 with ho | hu | hn
+    · exact live_not_own hrt1.1.2.1 hll hq ho
+    · exact none_of_some hu (live_mapped hrt1.1.2.1 hll hq)
+    · exact (hbr' _ List.mem_cons_self).2.2.2.1 i hi _ hq hn
   have hfd : FreshD S σ0 σ' T sc.lines m0 st2.data np' n := by
     refine ⟨⟨hhand.1, hhand.2.1, fun i hi => ⟨.inr (.inr (hByte i hi)), (hhand.2.2 i hi).2.1,
       fun hs => (prot_ret h hs).not_rtMem (hByte i hi)⟩⟩, hnl', ?_⟩
@@ -550,13 +576,27 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       rw [base0 hA hrs0, fragBase_frame m0 (o := 248) rfl]
     · show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 264) = _
       rw [base0 hA hrs0, fragBase_frame m0 (o := 256) rfl]
-  obtain ⟨⟨cap, -, u8, u16, -⟩, -⟩ := id htree
+  obtain ⟨⟨_, -, u8, u16, -⟩, -⟩ := id htree
   rw [off_frame] at u8 u16
   have g57 : gC [] [] resX (A.envAt k g st.data) st2.data 57 = np' := by
     rw [e5 57 256 (.inl ⟨rfl, rfl⟩), ProverAsm.Bus.X64.word_of_usizeAt u8]
     simp
   have g58 : gC [] [] resX (A.envAt k g st.data) st2.data 58 = BitVec.ofNat 64 (cutTreeNodes t).length := by
     rw [e5 58 264 (.inr ⟨rfl, rfl⟩), ProverAsm.Bus.X64.word_of_usizeAt u16]
+  -- the nodes' first byte was the runtime's, unmapped or the builder's, so it is in none of the other blocks
+  have npOff : 0 < (gC [] [] resX (A.envAt k g st.data) st2.data 58).toNat → ∀ r ∈ otherBlocks m0 bb ev tb,
+      r ∈ σ.live → ¬ InRange r.1 r.2 np' := fun h0' r hro hl hq => by
+    have hn0 : 0 < n := by
+      rw [g58, BitVec.toNat_ofNat] at h0'
+      have := Nat.mod_le (cutTreeNodes t).length (2 ^ 64)
+      omega
+    have hb := (hhand.2.2 0 hn0).1
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hb
+    rcases hb with ho | hu | hn
+    · exact live_not_own hrt1.1.2.1 hl hq ho
+    · exact none_of_some hu (live_mapped hrt1.1.2.1 hl hq)
+    · exact live_not_both hrt1.1.2.1 (hbr' _ List.mem_cons_self).1 hl
+        (fun e => (hbr' _ List.mem_cons_self).2.2.2.2 (e ▸ hro)) hn hq
   refine ⟨⟨fun a ha => hfoot a fun hx => hx.elim
       (fun h1 => ha (.inl (inLim_slot h h0 (o := 240) (n := 40) (by decide) (show (0, 248, 288) ∈ climX by decide)
         (by decide) (by decide) h1))) fun h1 => ha (.inr (.inl h1)),
@@ -577,10 +617,17 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     fun a ha => .inl (covered_all (gC_gok [] [] resX _ st2.data) (A := A) (B := B)
       (l := A.dirty ++ [(0, 0, 8)] ++ climX) hcov (ha.resolve_right fun h => h)),
     hP' st2 σ' hD hnl2
-      ⟨t, by rw [g57]; exact htree, htN, htc, htn, g58, n, hnn, by rw [g57]; exact hfd⟩
-      fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
-        fun p hp => osKeep bb List.mem_cons_self hfb p hp⟩⟩
-
+      ⟨t, by rw [g57]; exact htree, htN, htc, htn, g58, n, hnn, by rw [g57]; exact hfd, by rw [g57]; exact hoffL,
+        cap, hn32, hcap⟩
+      (fun h0' r hr hq => by
+        rw [g57] at hq
+        exact npOff h0' r (List.mem_cons_of_mem _ hr)
+          (hftb r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) hq)).1.1 hq) ((hJH _ _ _ _ _ hJ1).trans hhole)
+      (fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
+        fun p hp => osKeep bb List.mem_cons_self hfb p hp, fun h0' r hr hq => by
+          obtain rfl := List.mem_singleton.mp hr
+          rw [g57] at hq
+          exact npOff h0' r List.mem_cons_self hfb.1 hq⟩) hE⟩
 
 /-- **The builder's copy across a walk** that writes frame slots `lim` apart from `480` and `1344`. -/
 theorem copyAt_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
@@ -598,15 +645,17 @@ theorem gX_low {E : Env} {d : MachineData} {j : Nat} (h57 : j ≠ 57) (h58 : j �
     gC [] [] resX E d j = E.vars j :=
   gC_gok [] [] resX E d j (by simp [exOf, resX]; omega)
 
-/-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC`, or a stop. -/
-theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+/-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC` and `E` of the direction
+flag, or a stop. -/
+theorem cC_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecH rt Sf lanes E)
     (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PXC rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+      (fun g d => PXC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, h38, h50, hrows, hfb, hlb,
     hal, hcopy⟩ := hA.p
@@ -622,18 +671,18 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨hk, hrt1, hnl1, hJ1, hkeep⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
   have hfb1 := hfb.keep hfb.1 hk
-  refine finish_call h hSf hfin hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
+  refine finish_call h hSf hfin hJX hJH hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
     (hm.df.trans hdf) (b := (g 38).toNat) (by omega) rfl hrt1 hnl1 hJ1 hcopy1
-    fun st2 σ' hD hnl2 hT hbb => ?_
+    fun st2 σ' hD hnl2 hT hto hho hbb hE => ⟨?_, hE⟩
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
-  obtain ⟨hfb2, hbuf⟩ := hbb hpos8 hfb1
+  obtain ⟨hfb2, hbuf, hbo⟩ := hbb hpos8 hfb1
   unfold PXC PX XC
   rw [look 38 (by decide) (by decide), look 42 (by decide) (by decide), look 43 (by decide) (by decide),
     look 50 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, h38, h50, hrows.keep fun p hp => ?_, hfb2, hlb, hal⟩
+    hD, hnl2, hT, hto, hho, h38, h50, hrows.keep fun p hp => ?_, hfb2, hlb, hbo, hal⟩
   · unfold PlanG
     rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
       look 55 (by decide) (by decide), look 56 (by decide) (by decide)]
@@ -641,15 +690,17 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   · rw [← h38] at hp
     exact (hbuf p hp).trans (hkeep _ hfb p hp)
 
-/-- **From `cC2`: `finish`'s call**, the plan keeping nothing, to `cX2` with `PX2`, or a stop. -/
-theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+/-- **From `cC2`: `finish`'s call**, the plan keeping nothing, to `cX2` with `PX2` and `E` of the direction flag, or a
+stop. -/
+theorem cC2_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecH rt Sf lanes E)
     (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX2 rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+      (fun g d => PX2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, hcopy⟩ := hA.p
   obtain ⟨-, -, -, rdi, rsi, rsp⟩ := wC_regs
@@ -662,15 +713,16 @@ theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   replace hpc : Stop.Ok (cC2.envAt k g st.data) k s1 (.call finishLabel 3634) := hpc
   obtain ⟨-, hrt1, hnl1, hJ1, -⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
-  refine finish_call h hSf hfin hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
-    (hm.df.trans hdf) hb rfl hrt1 hnl1 hJ1 hcopy1 fun st2 σ' hD hnl2 hT _ => ?_
+  refine finish_call h hSf hfin hJX hJH hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
+    (hm.df.trans hdf) hb rfl hrt1 hnl1 hJ1 hcopy1
+    fun st2 σ' hD hnl2 hT hto hho _ hE => ⟨?_, hE⟩
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC2.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
   unfold PX2 PX
   rw [look 38 (by decide) (by decide), look 42 (by decide) (by decide), look 43 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, trivial⟩
+    hD, hnl2, hT, hto, hho, trivial⟩
   unfold PlanG
   rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
     look 55 (by decide) (by decide), look 56 (by decide) (by decide)]

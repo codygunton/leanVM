@@ -9,7 +9,8 @@ public import ProverAsm.Model.Merkle.Ood.Commit
 
 From `cS` to `cU` (`cU_leaf`): an uncut tree hashes the block's rows into its level `0`, through
 `LeafHasher::hash` at the nodes' buffer plus `32 * first` (`leafPre`, its entry state). At `cU` the
-builder holds the model's `hashLeaves` (`PU`).
+builder holds the model's `hashLeaves` (`PU`). `cU_leafR` is the same under any step relation, given the run of
+`LeafHasher::hash` in it.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -20,7 +21,7 @@ open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X6
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (TablesAt TableAt BufAt tableRegions stackOf)
-open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack hashManyTables)
+open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack leafHashSym hashManyTables)
 open LeanVM.Parameters
 open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
@@ -279,6 +280,13 @@ def PU [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
       BuilderAt d.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fp')
 
 
+/-- **The arguments of a call of `LeafHasher::hash`** by `absorb`, entered at `m0`, the callee entered at `m`: RSP below
+the frame, the hasher (the builder), `len` bytes of the rows from `o`, the digests' slots `out`, `cnt` rows. -/
+def HashArgs (m0 : MachineData) (o len cnt : Nat) (out : BitVec 64) (m : MachineData) : Prop :=
+  rspOf m = rspOf m0 - BitVec.ofNat 64 fsz ∧ reg m .rdi = reg m0 .rdi ∧
+    reg m .rsi = reg m0 .rdx + BitVec.ofNat 64 o ∧ (reg m .rdx).toNat = len ∧ reg m .rcx = out ∧
+    (reg m .r8).toNat = cnt
+
 /-- A byte of the builder's `OnceLock`, by address. -/
 theorem once_of_lt {p a : BitVec 64} (hnw : p.toNat + 328 ≤ 2 ^ 64)
     (h : p.toNat + 288 ≤ a.toNat ∧ a.toNat < p.toNat + 312) : InRange (off p 288) 24 a := by
@@ -348,18 +356,42 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **The uncut tree's leaves**: from `cS`, `LeafHasher::hash` of the block's rows into its leaves' slots, to
-`cU`. -/
-theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
-    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
+/-- **The test of the cut** in the walk from `cS`: true for an uncut tree alone. -/
+theorem cS_cut (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
+      (cS.envAt k g s0.data) = true ↔ st.cut = 0 := by
+  have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
+  have hb1 : (cS.envAt k g s0.data).regions[1]? = some (reg m0 .rdi, 328) := by rw [hreg]; rfl
+  have hDB : DirtyB fsz 328 288 312 cS = true := by decide
+  have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
+    (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
+  obtain ⟨-, -, -, -, -, -, -, -, -, u320, -⟩ := apre_b h
+  have l320 := load_mineB (apre_rt h) hS hA hDB hb1 hnwP (o := 320) (by omega) (.inr (by omega)) u320
+    (p_mine8 h (by omega))
+  have hcut8 : st.cut ≤ 8 := (apre_flags h).1
+  simp only [SBool.eval, Sym.eval]
+  rw [l320, and_self_apply, eq_apply, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  omega
+
+/-- **The uncut tree's leaves**: from the call of `LeafHasher::hash` on the block's rows into its leaves' slots, after
+the walk from `cS`, to `cU`. Under any step relation in which `hash` meets its contract (`hspec`) from an entry state
+`Pc`, which its precondition and the call's arguments give (`hargs`). -/
+theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
+    (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
+    (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl))
+    (hargs : ∀ m, HashArgs m0 0 (8 * xs.length) (rowsOf st.leaves.rowBytes xs).length
+      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre Sl m → Pc m)
+    {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own))
-    (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
-    (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
-      (cS.envAt k g s0.data) = true)
+    (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data) (hcut : st.cut = 0)
     (hpc : Stop.Ok (cS.envAt k g s0.data) k s1
       (.call "_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" 136)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)) s1 := by
   have hrt := apre_rt h
@@ -367,7 +399,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   obtain ⟨hd, h24f, hdf, hsh, hbl, hon, hkx⟩ := hA.p
   obtain ⟨h22, h21, h20, h23, hmul, -⟩ := id hsh
   obtain ⟨hpow, h25, hal, hfn, h24⟩ := id hbl
-  obtain ⟨-, ⟨K, hK, hK62⟩, -, hleaf, -, u248, u256, u264, -, u320, -, -, -⟩ := apre_b h
+  obtain ⟨-, ⟨K, hK, hK62⟩, -, hleaf, -, u248, u256, u264, -⟩ := apre_b h
   have hN62 : st.numLeaves ≤ 2 ^ 62 := by rw [hK]; exact Nat.pow_le_pow_right (by decide) hK62
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hf4 : (g 4).toNat = first := by rw [h4]; exact apre_first h
@@ -378,14 +410,8 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   have hDB : DirtyB fsz 328 288 312 cS = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  -- the cut
-  have hcut : st.cut = 0 := by
-    have l320 := load_mineB hrt hS hA hDB hb1 hnwP (o := 320) (by omega) (.inr (by omega)) u320
-      (p_mine8 h (by omega))
-    simp only [SBool.eval, Sym.eval] at hc
-    rw [l320, and_self_apply, eq_apply, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc
-    have := (apre_flags h).1
-    omega
+  have hlen : (rowsOf st.leaves.rowBytes xs).length = (g 20).toNat := by
+    simp only [rowsOf, List.length_map, List.length_range, length_flatMap_toBytes, h20]
   have hn0 : 0 < (g 20).toNat := by rw [hpow]; exact Nat.two_pow_pos _
   obtain ⟨hout, hnwO, hO, hapO, hoffO, hapC⟩ := out_facts h hn0 (leaves_fit h hcut hfn)
   generalize hout' : np + BitVec.ofNat 64 (32 * first) = out at hout hnwO hO hapO hoffO hapC
@@ -465,7 +491,9 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eU_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cU) (σ := []) (res := []) (resM := []) (p := 3)
+  have hPc' : Pc s1.data := hargs s1.data
+    ⟨hrsp, hrdi, by rw [hrsi, BitVec.add_zero], hrdx, hrcx.trans hout'.symm, hr8.trans hlen.symm⟩ hPc
+  refine Eventually.monoR (At2.callR hA hm hpc hspec hPc' rfl (B := cU) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)
     (P' := PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
     (Rc := fun a => scratch s1.data (leafHashStack Sl) a ∨ InRange out (32 * (g 20).toNat) a) eU_ok ?_)
@@ -530,8 +558,6 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       have hNmem0 : (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) ∈
           (builderRegions (reg m0 .rdi) np up ups none st).tail := by simp [builderRegions]
       rw [hcut, Nat.shiftRight_zero] at hNmem0
-      have hlen : (rowsOf st.leaves.rowBytes xs).length = (g 20).toNat := by
-        simp only [rowsOf, List.length_map, List.length_range, length_flatMap_toBytes, h20]
       intro j i v hcj hjl hiw hv
       simp only [leavesSt, Builder.width, Builder.hashLeaves_numLeaves, Builder.hashLeaves_cut, hcut] at hcj hjl hiw ⊢
       rw [leavesSt, hashLeaves_nodes] at hv
@@ -602,6 +628,21 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
         rw [hcut, Nat.shiftRight_zero] at hnwN
         rw [inRange_iff hnwO, toNat_add_ofNat _ _ (by omega), hout] at ho
         omega
+
+/-- `cU_leafR` in the plain step. -/
+theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
+    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own))
+    (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
+    (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
+      (cS.envAt k g s0.data) = true)
+    (hpc : Stop.Ok (cS.envAt k g s0.data) k s1
+      (.call "_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" 136)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+      (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+        (rtRel σ0.own)) s1 :=
+  cU_leafR h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ hP => hP) hA hm ((cS_cut h hS hA).mp hc) hpc
 
 end
 

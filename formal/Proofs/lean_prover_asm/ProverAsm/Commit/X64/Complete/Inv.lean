@@ -160,8 +160,8 @@ theorem g0_reg {m0 : MachineData} (r : Reg64) : g0 m0 r.idx = m0.regs.get64 r :=
 
 /-- The entry's regions. -/
 theorem entry_regions {m0 d : MachineData} :
-    (entry.envAt k (g0 m0) d).regions = [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328)] := by
-  show [(g0 m0 17, fsz + 8), (g0 m0 5, 328)] = _
+    (entry.envAt k (g0 m0) d).regions = [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 288)] := by
+  show [(g0 m0 17, fsz + 8), (g0 m0 5, 288)] = _
   rw [g0_17, show (5 : Nat) = Reg64.rdi.idx from rfl, g0_reg]
 
 namespace PreC
@@ -256,7 +256,7 @@ theorem mem0 : c.Mem c.st c.m0 ∧ c.Fr c.st c.m0 := by
 
 /-- The entry's regions: not wrapping, data memory, not outer memory, apart. -/
 theorem entry_facts :
-    let rs : List (BitVec 64 × Nat) := [(rspOf c.m0 - BitVec.ofNat 64 fsz, fsz + 8), (c.p, 328)]
+    let rs : List (BitVec 64 × Nat) := [(rspOf c.m0 - BitVec.ofNat 64 fsz, fsz + 8), (c.p, 288)]
     (∀ x ∈ rs, NoWrap x.1 x.2 ∧ Mapped c.m0.dmem x.1 x.2 ∧ ∀ i < x.2, ¬c.Out (x.1 + BitVec.ofNat 64 i)) ∧
       rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
@@ -273,7 +273,7 @@ theorem entry_facts :
   refine ⟨?_, ?_⟩
   · simp only [rs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     refine ⟨⟨by unfold NoWrap; rw [hf]; omega, fun i hi => ?_, fun i hi hout => ?_⟩,
-      ⟨hnwp, hp.pmap, fun i hi hout => ?_⟩⟩
+      ⟨by unfold NoWrap; omega, fun i hi => hp.pmap i (Nat.lt_of_lt_of_le hi (by decide)), fun i hi hout => ?_⟩⟩
     · have := hp.stackOk.2.2 (c.S - fsz + i) (by omega)
       rwa [show rspOf c.m0 - BitVec.ofNat 64 c.S + BitVec.ofNat 64 (c.S - fsz + i) =
         rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i by
@@ -285,7 +285,8 @@ theorem entry_facts :
       · apply hp.x_off h
         rw [inRange_iff (by rw [hlo]; omega), hlo, hp.frame_toNat hi]
         omega
-    · have hx : InRange c.p builderBytes (c.p + BitVec.ofNat 64 i) := inRange_add _ hi
+    · have hx : InRange c.p builderBytes (c.p + BitVec.ofNat 64 i) :=
+        inRange_add _ (Nat.lt_of_lt_of_le hi (by decide))
       rcases hp.out_cases hout with h | ⟨r, hr, hin⟩
       · rw [toNat_add_ofNat _ _ (by omega)] at h; omega
       · -- the builder is apart from its buffers

@@ -16,6 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+open ProverAsm.Runtime.X64 (MemcpyR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -125,10 +126,13 @@ theorem c306_c23 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (fun q hq ↦ by simp [c23, base] at hq) hP'
 
 /-- **One `memcpy` of the tile** (`c23` to `c30`). -/
-theorem c23_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st := by
-  refine At2.walk hp hA w23 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+theorem c23_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel))
+    (hin : CopyIn C x (g 54)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧
+      g' 54 = g 54) st := by
+  refine At2.walkRo C.lift hp hA (by decide) (copy_cut_in (c := c23) hx rfl rfl hA hA.p.1 hin) (w23Ro.trans w23)
+    ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP
   let env := c23.envAt k g st.data
@@ -148,7 +152,7 @@ theorem c23_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : N
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
-  refine copy_call hx hcpy hA hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (o := 0) (n := 8 * x.c.chunk)
+  refine copy_call hx hcpy hA hin hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (fun _ ↦ rfl) (o := 0) (n := 8 * x.c.chunk)
     (by omega) hrsp ?_ ?_ ?_ hP1 (fun r b m hb i hi ↦ ⟨?_, fun h ↦ absurd h List.not_mem_nil⟩)
     (fun d a h ↦ (covered_cov (gC_gok _ [] [] env d) w23_cov (H' := Hd x (gC [] [] [] env d))
       (fun a h ↦ h) a h).imp id .inl)

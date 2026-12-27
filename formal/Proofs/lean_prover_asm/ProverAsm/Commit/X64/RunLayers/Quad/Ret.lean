@@ -20,7 +20,7 @@ open ProverX64V3Clmul.Ntt.RunLayersClosure3
 
 set_option Elab.async false
 
-sym_walk w1431 := run code (jumpTable code) cuts c1431.i c1431.S
+sym_walk w1431 := run code jt cuts c1431.i c1431.S
 
 @[expose] public section
 
@@ -28,13 +28,16 @@ theorem x1431 : exitOk 48 c1431.toCut w1431.S0 (.var 16) [] = true := by heavy_d
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The return**, every group done: `QuadPost`. -/
-theorem c1431_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem c1431_step (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c1431 (P1431 S a m0) g st) :
-    Eventually (step1 Host.exe) (Fin S a m0) st := by
-  obtain ⟨⟨hb0, -⟩, hrows⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w1431 ⟨trivial, trivial⟩ ?_
+    Eventually tr (Fin S a m0) st := by
+  obtain ⟨⟨hb0, hG⟩, hrows⟩ := hA.p
+  refine At2.walkR C.lift hp hA (in13A C h hS hA rfl hG (by decide))
+    (cuts := cuts) (jt := jt) w1431 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x1431
   have hw : writesWithin w1431.S0 [] = true := by

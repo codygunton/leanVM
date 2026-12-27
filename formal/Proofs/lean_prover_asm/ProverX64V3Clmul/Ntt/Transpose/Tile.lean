@@ -40,11 +40,11 @@ end
 public section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem pad_mem : (x.c.pPad, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem rows_mem : (x.c.pRows, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem st_mem : (x.c.pStream, 1) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
+theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem pad_mem : (x.c.pPad, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem rows_mem : (x.c.pRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem st_mem : (x.c.pStream, 1) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
 
 /-- The tile is a whole chunk of the output. -/
 theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
@@ -53,7 +53,8 @@ theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
   rw [hx.outLen_eq, ← Nat.mul_succ]
   exact Nat.mul_le_mul_left _ (by omega)
 
-theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+omit [Kraken.Labels] in
+theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
 omit [Kraken.Labels] in
 theorem tileBytes_length {d : DataMem} {t i : Nat} : (x.c.tileBytes d t i).length = 8 := by
@@ -81,7 +82,7 @@ theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d
     (h : Done x t d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ a, W a → Foot x a) : Done x t d' := fun t' h1 h2 i hi j hj ↦ by
   have hin := hx.outByte h1 h2 ht hi (by rw [tileBytes_length] at hj; exact hj)
-  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
+  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
   exact h t' h1 h2 i hi j hj
 
 /-- The runtime at the head stays under writes on the call's stack. -/
@@ -110,6 +111,26 @@ end
 
 public section
 variable [Host] {k : Nat} {x : Ctx}
+
+/-- `.L…_13`'s regions past the entry's. -/
+abbrev valRs : List (Nat × Nat) :=
+  [(20, 16), (21, 8), (22, 24), (23, 56), (29, 40), (24, 8), (25, 8), (26, 8), (27, 8), (28, 1)]
+
+/-- **`.L…_13`'s regions past the entry's are read.** -/
+theorem valR_read {g : Nat → BitVec 64} (h : HG x g) (hV : VG x g) :
+    AllOf (fun p : Nat × Nat ↦ ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i)) valRs :=
+  ⟨ro_read cl_mem h.1, ro_read fp_mem h.2.1, ro_read view_mem h.2.2.1, ro_read cap_mem h.2.2.2.1,
+    cell_read h.2.2.2.2.1, ro_read tr_mem hV.1, ro_read rw_mem hV.2.1, ro_read pad_mem hV.2.2.1,
+    ro_read rows_mem hV.2.2.2.1, ro_read st_mem hV.2.2.2.2.1, trivial⟩
+
+/-- **A cut with `.L…_13`'s regions is confined.** -/
+theorem valR_in {c : Cut2} (hx : Ok x) (hc : c.rs = rsV) (hl : c.labels = labs)
+    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x) (h : HG x g)
+    (hV : VG x g) : Cut.In C.Rd C.Wr c.toCut g :=
+  body_cut_in hx (l := valRs) hc hl hro hA hin
+    (fun _ ↦ ⟨(congrArg (fun l : List (Nat × Nat) ↦ l[8]?) hc).trans rfl, h.2.2.2.2.1⟩) (valR_read h hV)
 
 /-- The tile's length, as the head computes it: the chunk. -/
 theorem v43_eval {env : Env} {a c : Nat} {u : BitVec 64} (ha : a < 2 ^ 64)

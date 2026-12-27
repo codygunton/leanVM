@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.TwiddleAcc
 public import ProverAsm.Commit.X64.TwiddleExec
 public import ProverAsm.Commit.X64.TwiddleSpec
 public import Bridge.ProverAsm.Statement.Commit.X64
@@ -124,24 +125,15 @@ theorem saved_ro [Kraken.Labels] {env : Env} {S₀ S : SState} {m₀ m : Machine
   obtain ⟨⟨v, hv⟩, hS⟩ := this
   exact Match.reg_eq hm₀ hm hv (hS.trans hv)
 
-theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit}
-    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k)
-    (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
-    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
-    (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
-    (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨m, pc⟩ := st
-  cases hpc
-  exact exec_then_ro hk hx hwf hret hm cont
-
 /-- **`twiddle` below `2^24` meets its contract.** -/
 theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat}
-    (h24 : block < 2 ^ 24) :
-    Spec (Kraken.label! twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block) := by
-  intro m hpre
+    (h24 : block < 2 ^ 24) {tr : MachineState → (MachineState → Prop) → Prop}
+    {Rd Wr : BitVec 64 → Prop} {m : MachineData} (hpre : TwiddlePre dim layer block m)
+    (hC : ∀ ev tb, NttAt m.dmem (reg m .rdi) ev tb dim → TwIn tr Rd Wr m dim ev tb) :
+    Eventually tr (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      TwiddlePost dim layer block m st.data) ⟨m, Kraken.label! twiddleLabel⟩ := by
   obtain ⟨hstk, _, ⟨ev, tb, hntt, hoff⟩, hdim, hrsi, hl, hrdx, hb⟩ := hpre
+  have C := hC ev tb hntt
   obtain ⟨-, ⟨cap, -, hptr, hcnt, -⟩, htbK⟩ := hntt
   have hoffP := hoff _ List.mem_cons_self
   have hoffT := hoff (tb, tableBytes * dim) (by simp [nttRegions])
@@ -245,8 +237,31 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
   have hlenL : b2Offset + 5 + loadPart.length = b3Offset := by
     rw [← b2_next]; simp [loadPart, List.length_drop]; decide
   rw [hlbl]
+  -- The bytes of the regions.
+  have hE : ∀ (a : Nat) (x : BitVec 64) (n : Nat), env.regions[a]? = some (x, n) → ∀ i < n,
+      Rd (x + BitVec.ofNat 64 i) ∧ (a ∉ env.roRegions → Wr (x + BitVec.ofNat 64 i)) := fun a x n h i hi => by
+    rw [show env.regions = regions m tb dim layer from rfl] at h
+    rw [show env.roRegions = [1, 2] from rfl]
+    match a, h with
+    | 0, h => cases h; exact ⟨(C.stack _ (Cfg.inRange_base_add hi)).1, fun _ => (C.stack _ (Cfg.inRange_base_add hi)).2⟩
+    | 1, h =>
+      cases h
+      refine ⟨?_, fun h => absurd (by decide) h⟩
+      rw [addr_add]
+      exact C.table (p, nttBytes) (by simp [nttRegions, hpdef]) _
+        (Cfg.inRange_base_add (show 32 + i < nttBytes by unfold nttBytes; omega))
+    | 2, h =>
+      cases h
+      refine ⟨?_, fun h => absurd (by decide) h⟩
+      rw [rowAt, addr_add]
+      exact C.table (tb, tableBytes * dim) (by simp [nttRegions]) _
+        (Cfg.inRange_base_add (show 6144 * (dim - layer - 1) + i < tableBytes * dim by
+          unfold tableBytes; omega))
+    | _ + 3, h => cases h
+  have hRd := fun a x n h i hi => (hE a x n h i hi).1
+  have hWr := fun a x n h ha i hi => (hE a x n h i hi).2 ha
   -- `b0`: the block is below `2^24`.
-  refine exec_then_ro hb0 p0.run hwf (fun _ h => by rw [p0_exit] at h; cases h) hm0
+  refine exec_atR C.lift hb0 p0.run hwf (fun _ h => by rw [p0_exit] at h; cases h) rfl hm0 hRd hWr
     fun st0 hm0' hpc0 => ?_
   rw [p0_exit] at hpc0
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc0
@@ -256,8 +271,9 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     simp [BitVec.ult, env, envAt]
     omega
   -- `b1`: the row is below the count.
-  refine exec_at_ro hb1 p1.run hwf (fun _ h => by rw [p1_exit] at h; cases h) hpc0
-    (by rw [after_b0]; exact hm0') fun st1 hm1 hpc1 => ?_
+  refine exec_atR C.lift hb1 p1.run hwf (fun _ h => by rw [p1_exit] at h; cases h) hpc0
+    (by rw [after_b0]; exact hm0')
+    hRd hWr fun st1 hm1 hpc1 => ?_
   rw [p1_exit] at hpc1
   have hpc1 : st1.pc = Host.addrOf (k + b2Offset) := by
     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64] at hpc1
@@ -265,8 +281,9 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     simp [BitVec.ult, ht, Sym.eval, hl8]
     omega
   -- `b2`'s first part: the row's address and the block's bytes.
-  refine exec_at_ro hrowP p2.run hwf (fun _ h => by rw [p2_exit] at h; cases h) hpc1
-    (by rw [after_b1]; exact hm1) fun st2 hm2 hpc2 => ?_
+  refine exec_atR C.lift hrowP p2.run hwf (fun _ h => by rw [p2_exit] at h; cases h) hpc1
+    (by rw [after_b1]; exact hm1)
+    hRd hWr fun st2 hm2 hpc2 => ?_
   rw [p2_exit, hlen5] at hpc2
   have hm2' : Match env loadS st2.data := by
     rw [loadS, rowS_eq]
@@ -276,14 +293,16 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     · rw [loSym_toNat]; omega
     · rw [topSym_toNat, hrdx']; omega
   -- `b2`'s second part: the three loads.
-  refine exec_at_ro hloadP p3.run hwf (fun _ h => by rw [p3_exit] at h; cases h)
-    (by rw [hpc2, Nat.add_assoc]) hm2' fun st3 hm3 hpc3 => ?_
+  refine exec_atR C.lift hloadP p3.run hwf (fun _ h => by rw [p3_exit] at h; cases h)
+    (by rw [hpc2, Nat.add_assoc]) hm2'
+    hRd hWr fun st3 hm3 hpc3 => ?_
   rw [p3_exit] at hpc3
   have hpc3 : st3.pc = Host.addrOf (k + b3Offset) := by
     simp only [PcOk] at hpc3; rw [hpc3, Nat.add_assoc, hlenL]
   -- `b3`: pop and return.
-  refine exec_at_ro hb3 p4.run hwf (fun _ h => by rw [p4_exit] at h; cases h) hpc3
-    (by rw [after_load]; exact hm3) fun st4 hm4 hpc4 => ?_
+  refine exec_atR C.lift hb3 p4.run hwf (fun _ h => by rw [p4_exit] at h; cases h) hpc3
+    (by rw [after_load]; exact hm3)
+    hRd hWr fun st4 hm4 hpc4 => ?_
   rw [p4_exit] at hpc4
   simp only [PcOk] at hpc4
   have hbase0 : env.base 0 = rspOf m - BitVec.ofNat 64 24 := rfl

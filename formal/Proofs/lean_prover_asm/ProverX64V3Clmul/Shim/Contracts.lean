@@ -111,7 +111,7 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 
 /-- `cpu::prove(res, &program, witness, len, &public, rate)`'s precondition (RDI, RSI, RDX, RCX,
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
-live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
+live and off the call's stack, the witness slice of `program`'s witness in live blocks off the call's
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
 input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
 -/
@@ -123,10 +123,22 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+      ∀ b ∈ wbl, b ∈ σ.live ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧ (rspOf m).toNat % 16 = 8
+
+/-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
+theorem CpuProvePre.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
+    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
+    (h : CpuProvePre PR rt S σ x program bl ρ m) : (rspOf m).toNat % 16 = 8 := h.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- A call from a frame of `n` bytes, the return address among them, keeps RSP `8` off a multiple of 16 if `16` divides
+`n`. -/
+theorem align_frame {a : BitVec 64} {n : Nat} (h : a.toNat % 16 = 8) (hn : n % 16 = 0) :
+    (a - BitVec.ofNat 64 n).toNat % 16 = 8 := by
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
 
 /-- The runtime keeps every live heap block that is not empty live. -/
 def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live
@@ -247,7 +259,8 @@ end Ctx
 /-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
 `R` and the output naming the buffer: the stack holds the frame and the callees' `S` bytes below
 it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
-tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart, none of the runtime's
+tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart,
+    none of the runtime's
 memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
 the runtime's memory. -/
 structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where

@@ -425,7 +425,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena fa) Pre) H
       (JInst σ0 T sc lanes m0 (merkleModelX cx (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free
         (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (2 ^ pin.b) X) pin) := by
-  intro b w buf ev tb σ σ' lines lines' d d' bs dd hb1 hw0 hwb hrsp hrt hfb hlb hJ hbl hsame hD hso hk' hheap
+  intro b w buf ev tb σ σ' lines lines' d d' bs dd hb1 hw0 hwb hrsp hrt hfb hlb hJ hbl hsame hD hso hk' hheap _
   obtain ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF0, hO,
     ⟨x, hR, hI, rfl, rfl, hq, hst, hdn⟩, hXd⟩ := hJ
   have hS : 8 ≤ S := by omega

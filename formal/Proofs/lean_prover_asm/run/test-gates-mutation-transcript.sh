@@ -4,13 +4,14 @@
 # (`formal/Bridge/rustc/build-transcript.sh`, and the pin check of `ingest/faithful.sh`), the
 # ingestion's faithfulness (`ingest/compare.py`, which `faithful.sh` runs), the functions shared with
 # the signature verifiers (`ingest/shared.sh`), the zero-padding alignments (`ingest/aligns.sh --check`),
-# the known answers (`check-transcript-kat`) and the proofs of the statement
+# the generated host (`scripts/place-gen.py --check`), the known answers (`check-transcript-kat`) and the proofs of the
+# statement
 # (`ProverAsm/Transcript/{X64,Arm}.lean` and the modules they import) each fail on a real change.
 # Runs in a temporary directory and never modifies the working tree.
 #
 # Usage: formal/Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh
-#          [pin] [compare] [shared] [aligns] [kat] [statement]
-# With no argument, all six parts run. `JOBS` is the number of statement mutants checked at once
+#          [pin] [compare] [shared] [aligns] [place] [kat] [statement]
+# With no argument, all seven parts run. `place` reads the assembly that `formal/Bridge/rustc_prover/pin.sh` writes. `JOBS` is the number of statement mutants checked at once
 # (default: the processors, at most 8).
 set -euo pipefail
 
@@ -25,7 +26,7 @@ pids=()
 trap '[ ${#pids[@]} -eq 0 ] || { kill "${pids[@]}" 2>/dev/null; wait "${pids[@]}" 2>/dev/null; } || true; rm -rf "$tmp"' EXIT
 
 parts=("$@")
-if [ ${#parts[@]} -eq 0 ]; then parts=(pin compare shared aligns kat statement); fi
+if [ ${#parts[@]} -eq 0 ]; then parts=(pin compare shared aligns place kat statement); fi
 wants() {
   local part
   for part in "${parts[@]}"; do
@@ -35,9 +36,9 @@ wants() {
 }
 for part in "${parts[@]}"; do
   case $part in
-    pin | compare | shared | aligns | kat | statement) ;;
+    pin | compare | shared | aligns | place | kat | statement) ;;
     *)
-      echo "usage: $0 [pin] [compare] [shared] [aligns] [kat] [statement]" >&2
+      echo "usage: $0 [pin] [compare] [shared] [aligns] [place] [kat] [statement]" >&2
       exit 2
       ;;
   esac
@@ -395,7 +396,42 @@ if wants aligns; then
 fi
 
 # ------------------------------------------------------------------------------
-# 5. `check-transcript-kat` must reject one flipped byte of the known answers, in a line of each
+# 5. `scripts/place-gen.py --check` must reject a module of the generated host with one changed byte, a missing module,
+#    and a module that the script does not write.
+# ------------------------------------------------------------------------------
+if wants place; then
+  # The script finds the package from its own path: copy it, and link what it reads.
+  place_pkg="$tmp/place/formal/Proofs/lean_prover_asm"
+  mkdir -p "$place_pkg/scripts" "$place_pkg/ProverAsm/Witness"
+  ln -s "$root/formal/Bridge" "$tmp/place/formal/Bridge"
+  ln -s "$pkg/ProverX64V3Clmul" "$place_pkg/ProverX64V3Clmul"
+  cp "$pkg/scripts/field-sites.py" "$pkg/scripts/place-gen.py" "$place_pkg/scripts/"
+  for p in "$pkg"/ProverAsm/*; do
+    [ "${p##*/}" = Witness ] || ln -s "$p" "$place_pkg/ProverAsm/"
+  done
+  for p in "$pkg"/ProverAsm/Witness/*; do
+    [ "${p##*/}" = Place ] || ln -s "$p" "$place_pkg/ProverAsm/Witness/"
+  done
+  place_gen="$place_pkg/scripts/place-gen.py"
+  place="$place_pkg/ProverAsm/Witness/Place"
+  if ! { python3 -I "$place_gen" && python3 -I "$place_gen" --check; } >"$tmp/gate.log" 2>&1; then
+    echo "FAIL: place-gen.py --check rejected the modules that the script wrote" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  fi
+  echo "PASS [accept] place-gen.py --check: the modules that the script wrote"
+  cp "$place/Entry.lean" "$tmp/Entry.lean"
+  FIRST=1 mutate "$tmp/Entry.lean" "$place/Entry.lean" 'module' 'modulE'
+  expect_gate_reject "place-gen.py --check: one changed byte" 'Entry\.lean: stale' python3 -I "$place_gen" --check
+  rm "$place/Entry.lean"
+  expect_gate_reject "place-gen.py --check: a missing module" 'Entry\.lean: missing' python3 -I "$place_gen" --check
+  cp "$tmp/Entry.lean" "$place/Entry.lean"
+  cp "$tmp/Entry.lean" "$place/Extra.lean"
+  expect_gate_reject "place-gen.py --check: a module more" "Extra\.lean: not one of the script's modules"     python3 -I "$place_gen" --check
+fi
+
+# ------------------------------------------------------------------------------
+# 6. `check-transcript-kat` must reject one flipped byte of the known answers, in a line of each
 #    kind: the layout, a digest of `new`, the scalar of an `observe`, the challenge of a `sample`,
 #    the state after an `absorb_nonce`, and the bytes of `proof`.
 # ------------------------------------------------------------------------------
@@ -438,7 +474,7 @@ PY
 fi
 
 # ------------------------------------------------------------------------------
-# 6. `ProverAsm/Transcript/{X64,Arm}.lean` must not check against a changed statement: the sponge an
+# 7. `ProverAsm/Transcript/{X64,Arm}.lean` must not check against a changed statement: the sponge an
 #    entry point leaves, the bytes of a state, a constant of the layout, a result at another
 #    address, a smaller write set, a smaller stack, a region left out, and a hypothesis replaced by
 #    `True`. The proofs import the statement (`formal/Bridge/ProverAsm/Statement/Transcript/`), so

@@ -12,7 +12,7 @@ in RDI and the codeword's log (ghost 29) in RSI; there `StandardPre` holds (`std
 fragment, the slot and `standard`'s tables off the callee's stack (`regions_slot`, `tablesAt_leaf`). After
 `standard` the cut is `cS` with `PS`: `PN`'s facts, the builder kept (`same_on`: the walk writes the callees'
 return slot, `standard` the table's slot, the runtime's memory and its stack), and the table of `standard(N)` at
-`1712(%rsp)`, its buffers handed out along the fragment (`NttK`).
+`1712(%rsp)`, its buffers handed out along the fragment (`NttKe`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -65,7 +65,7 @@ theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bi
 /-- **`standard`'s call to `cS`**: from `wN`'s leaf at the call, `standard`'s contract (with `Sr + 8 ≤ S` bytes of
 stack) returns at `cS` with `PS`, or the run stops. -/
 theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hstd : StandardSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hstd : StandardSpecC rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own))
     (hm : Match (cN.envAt k g st.data) wN.S0 st1.data)
@@ -120,9 +120,10 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
+    (Qc := fun m m' => StandardPost rt Sr σ (codeLogOf m0) m m' ∧ StandardCaps (codeLogOf m0) m m')
     hA hm ⟨hpc, hret⟩ (hstd σ _) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb, hhk⟩ := hq
-  rw [hrdi] at hpost hntt
+  obtain ⟨⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb, hhk⟩, hc1, hc2⟩ := hq
+  rw [hrdi] at hpost hntt hc1 hc2
   -- the builder's bytes: the walk writes the callees' return slot, `standard` the table's slot
   have hb1 : BuilderKe σ0 lanes m0 np up ups σ st1.data := hb.same h hS8 hrt hk0 (Kept.off hkw) (fun _ h => h)
     (hm.sameOutside_within hA.wf hwr) fun a hw => writes_lim h h0 (by decide) (by decide) hw
@@ -139,7 +140,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       (ha.resolve_right fun h => h)),
     hdf2, hG, σ', hrt1.post hk1 hpost hng hkl hhk
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1712) (n := 48) (by decide) ha)
-      (new_of_fresh hnl), np, up, ups, ev, tb, hb2, ⟨hntt, fun r hr hn => ?_⟩, fun r hr hn ht => ?_⟩
+      (new_of_fresh hnl), np, up, ups, ev, tb, hb2, ⟨⟨hntt, hc1, hc2⟩, fun r hr hn => ?_⟩, fun r hr hn ht => ?_⟩
   · -- the table's 48 bytes are the range `(0, 1720, 1768)` of the frame region
     have hnw : NoWrap (frameAt m0 1712) 48 :=
       (hF.offStack hstk hSr hrsp (o := 1712) (n := 48) (by decide) (by decide)).1

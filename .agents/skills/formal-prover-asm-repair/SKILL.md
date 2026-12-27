@@ -129,6 +129,15 @@ Before you delete or copy a lemma: the package imports `formal/Proofs/lean_sig_a
 
 `ProverAsm/Witness/{X64,Arm}.lean` place the programs on a synthetic layout (`lay`, no linked file's) and give each entry point an entry state that meets its hypotheses. They break when a hypothesis, a stack budget, a region or the list of placed programs changed: move the entry state's addresses so that the new regions are apart, and keep `theorems_apply` applying every field of `theorems_hold`. `ProverAsm/Witness/Layout.lean` (`stateBytes_exists`) follows `StateBytes`.
 
+`ProverAsm/Witness/Place/` is another witness, for the pinned build of the whole prover: git ignores it, and `scripts/place-gen.py` writes it from `formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s` and the ingestion. The package's default targets read it, so run both commands before a build of the whole package, and again after a change to the pin, the ingestion, `ProverAsm/Runtime/LibcWitness/Code.lean` or the image's lists (`ProverAsm/Contract/Prove/ImageLists.lean`):
+
+```bash
+formal/Bridge/rustc_prover/pin.sh
+formal/Proofs/lean_prover_asm/scripts/place-gen.py
+```
+
+`place-gen.py --check` fails when a written module is missing or stale.
+
 ## 8. The known answers
 
 ```bash
@@ -158,6 +167,6 @@ formal/tools/test-kernel-replay.sh
 
 `formal/check-all.sh lean_prover_asm` runs the scanners, `formal/Bridge/rustc/build-transcript.sh --check`, the build with the witnesses and the executables, `aligns.sh --check`, `shared.sh`, `faithful.sh`, `run/test-gates-mutation-transcript.sh`, `run/prover-check.sh`, `run/empirical-check.sh`, the axiom footprints, `formal/tools/fast-check.sh` on the executables and `formal/tools/kernel-replay.sh` on `formal/Bridge` and the package. It needs `rustup`, `cargo`, `clang` with the two musl targets, an LLVM linker and `llvm-readelf`.
 
-`run/test-gates-mutation-transcript.sh` names lines of `state.rs`, of the pinned assembly, of the ingested programs, of the alignment files and of the statement files. After a re-pin its mutants may no longer apply: a mutant that reports `broken` names a line that moved. Update the old and new text of that mutant to the same change on the new line, and never drop a mutant to make the test pass. A hypothesis mutant that changes from `rejected` to `proved` means a proof stopped reading that hypothesis: find out why before you mark it `proved`, and record the reason in the script and in `TCB.md`, "The hypothesis no proof reads". Run one part alone with `run/test-gates-mutation-transcript.sh statement` (or `pin`, `compare`, `shared`, `aligns`, `kat`).
+`run/test-gates-mutation-transcript.sh` names lines of `state.rs`, of the pinned assembly, of the ingested programs, of the alignment files and of the statement files. After a re-pin its mutants may no longer apply: a mutant that reports `broken` names a line that moved. Update the old and new text of that mutant to the same change on the new line, and never drop a mutant to make the test pass. A hypothesis mutant that changes from `rejected` to `proved` means a proof stopped reading that hypothesis: find out why before you mark it `proved`, and record the reason in the script and in `TCB.md`, "The hypothesis no proof reads". Run one part alone with `run/test-gates-mutation-transcript.sh statement` (or `pin`, `compare`, `shared`, `aligns`, `place`, `kat`).
 
 A module that you add to `formal/Bridge` for the statements to import needs its name in `formal/tools/statement-scan.py` (`BRIDGE_MODS`, or a prefix of `BRIDGE_STATEMENTS` or `BRIDGE_CODE`) and a library of `formal/Bridge/lakefile.toml` that builds it; the root theorems of a new block of statements need an owner in `.github/CODEOWNERS`, so that `statement-scan.py --codeowners .github/CODEOWNERS formal` passes. A change to a file of `formal/Bridge` changes its line count in the root `README.md` (`python3 formal/tools/loc.py --check`). If the statement, a stack budget, a gate or the list of what is trusted changed, update `README.md` and `TCB.md` of the package in the same change, and run `python3 -I formal/tools/docnames.py` for the names they cite.

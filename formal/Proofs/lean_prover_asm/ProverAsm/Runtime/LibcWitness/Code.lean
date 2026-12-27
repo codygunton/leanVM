@@ -553,15 +553,42 @@ def mb5 : List Directive := ⸨prog|
 
 /-! ## The program -/
 
-/-- The blocks, in program order. -/
-def blocks : List (List Directive) :=
-  [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, drj, dr4, cxa,
-    oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, pa, pb, mb0, mb1, mb2, mb3, mb4, mb5]
+/-- Other labels for the entries of the four stand-ins: `Once::call`, `drain`, and the setups of `TOPOLOGY` and `POOL`.
+With `none` a stand-in has the label of the pinned function that it stands for. A host that places the pinned functions
+too gives the stand-ins labels of their own, as one label has one address. -/
+structure Names where
+  topology : Option String := none
+  drain : Option String := none
+  once : Option String := none
+  pool : Option String := none
 
-/-- The witness's C library: every routine but `memcpy` and `memset`. -/
-def libc : List Directive := blocks.flatten
+/-- The pinned functions' own labels. -/
+abbrev pinned : Names := {}
 
-/-- The index in `libc` of block `i`. -/
+/-- A block that starts with a label, with the label `l` in its place if there is one. -/
+def named (l : Option String) (b : List Directive) : List Directive :=
+  match l with
+  | none => b
+  | some l => .label l :: b.tail
+
+/-- The blocks, in program order, the stand-ins at the labels `N`. -/
+def blocksOf (N : Names) : List (List Directive) :=
+  [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr,
+    named N.topology topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0,
+    re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, named N.drain dr0, dr1, dr2, drj, dr4, cxa,
+    named N.once oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, named N.pool pa, pb, mb0, mb1,
+    mb2, mb3, mb4, mb5]
+
+/-- The blocks at the pinned functions' labels. -/
+abbrev blocks : List (List Directive) := blocksOf pinned
+
+/-- The witness's C library: every routine but `memcpy` and `memset`, the stand-ins at the labels `N`. -/
+def libcOf (N : Names) : List Directive := (blocksOf N).flatten
+
+/-- The library at the pinned functions' labels. -/
+abbrev libc : List Directive := libcOf pinned
+
+/-- The index in `libcOf N` of block `i`, the same for all `N` (`off_eq`). -/
 def off (i : Nat) : Nat := ((blocks.take i).map List.length).sum
 
 end

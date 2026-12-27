@@ -278,17 +278,21 @@ theorem root_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   · exact hunm hx
 
 /-- **What `add_root` leaves at 3677**: `After` from 3267, the `ProverState` with the root observed and appended to the
-proof, the direction flag clear, the callee-saved registers, and the frame's bytes but the `ProverState`'s. -/
+proof, the direction flag clear, the callee-saved registers, the frame's bytes but the `ProverState`'s, and each block
+that the commitment made, live with its bytes and none of the proof's block. -/
 theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSx : addRootStack Sx + 8 ≤ S)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (c : Left rt S σ0 T pool wp cell sc m0 σ1 lines m1) (a : AtCall m0 m1 m2) (hrsp : rspOf m3 = rspOf m2 + 8#64)
-    (hq : AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ root m2 m3) :
+    (hq : AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ root m2 m3) (hhole : HoleKept m2 m3) :
     ∃ σ2 pv', After rt S σ0 T pool wp cell sc pv m0 σ2 lines (pv'.ptr, pv'.cap.toNat) m3 ∧
       ProverAsm.Statement.TranscriptTier.ProverStateAt σ2 m3.dmem (frameAt m0 960) (rootObserved sponge root)
         (proof ++ digestBytes root) [] ⟨pv', ⟨0, p⟩, []⟩ ∧ m3.df = false ∧
       (∀ r, calleeSaved r = true → m3.regs.get64 r = m2.regs.get64 r) ∧
-      ∀ o n, o + n ≤ 2888 → (o + n ≤ 960 ∨ 1248 ≤ o) → ∀ q, InRange (frameAt m0 o) n q →
-        m3.dmem.get? q = m1.dmem.get? q := by
+      (∀ o n, o + n ≤ 2888 → (o + n ≤ 960 ∨ 1248 ≤ o) → ∀ q, InRange (frameAt m0 o) n q →
+        m3.dmem.get? q = m1.dmem.get? q) ∧
+      ∀ r, 0 < r.2 → Keep.Made σ0 σ1 T sc lines m0 r →
+        (Keep.Made σ0 σ2 T sc lines m0 r ∧ r ∉ [(pv'.ptr, pv'.cap.toNat)]) ∧
+          ∀ q, InRange r.1 r.2 q → m3.dmem.get? q = m1.dmem.get? q := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   have hstk := hRt.1
@@ -372,8 +376,8 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     exact BitVec.sub_add_cancel _ _
   refine ⟨σ2, pv', ⟨hrsp0, hD.trans hD3 hkm ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ h.2.2.2.2.1
       fun _ hb => absurd hb List.not_mem_nil, fun q hq hm => ?_, fun q hq => ?_, ?_, fun q hq => ?_,
-      fun q hq i hi hl => ?_⟩,
-    hps, hdf, hpost.1.1, fun o n hon hap q hq => ?_⟩
+      fun q hq i hi hl => ?_, (hole_same c.hole a.same fun q hq => ?_).trans hhole⟩,
+    hps, hdf, hpost.1.1, fun o n hon hap q hq => ?_, fun r h0 hr => ?_⟩
   · -- what stays data memory
     obtain ⟨h1, h2, -⟩ := clean q fun h => hq (.inl h)
     exact hpost.1.2 q (fun h => h.elim h2 fun h => hq (.inr h)) h1
@@ -419,6 +423,8 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     · obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hnw hl
       exact not_none_of_some (hmap j hj) h
     · exact (bclean q h).2.2 i hi hl
+  · -- the callees' return slot is data memory at the start
+    exact e.frame.isSome hRt.1 hS (ProverAsm.Transcript.X64Tier.InRange.mono hq (by decide))
   · -- the frame but the `ProverState`
     have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hq
     have hf : Fragment.InFrag m0 2888 q := e.frame.inFrag_slot hon hq
@@ -437,6 +443,35 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     · exact hH.1 (.inr h)
     · exact h
     · exact not_none_of_some h1 h
+  · -- a block that the commitment made
+    obtain ⟨hlive, hoff, hby⟩ := hr
+    have hblk : ∀ q, InRange r.1 r.2 q → ¬ InRegions (pv.block 1) q := fun q hq hb => (block_off hRt e hb).1 (hby q hq)
+    have hno1 : ∀ q, InRange r.1 r.2 q → ¬ σ1.own q := fun q hq => Keep.live_not_own hD.1.2.1 hlive hq
+    have hsm : ∀ q, InRange r.1 r.2 q → (m2.dmem.get? q).isSome := fun q hq => Keep.live_mapped hD.1.2.1 hlive hq
+    have hself : InRange r.1 r.2 r.1 := inRange_self h0
+    refine ⟨⟨⟨hD3.2.1 r hlive (fun hb => ?_) fun hb => hblk _ hself ⟨r, hb, hself⟩, hoff, hby⟩, fun he => ?_⟩,
+      fun q hq => ?_⟩
+    · obtain ⟨i, hi, he⟩ := List.mem_map.mp hb
+      refine hoff i (List.mem_range.mp hi) r.1 ?_ hself
+      show InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 r.1
+      rw [show lineBlock (lines i) = r from he]
+      exact hself
+    · obtain rfl := List.mem_singleton.mp he
+      rcases hnew _ hself with h | h | h
+      · exact hno1 _ hself h
+      · exact not_none_of_some (hsm _ hself) h
+      · exact hblk _ hself h
+    · have hrt := hby q hq
+      refine (hpost.2.2.2.1 q ?_).trans (a.same q fun h => ?_)
+      · rintro (h | h | (h | h | h) | h)
+        · exact hno1 q hq h
+        · exact (held_scr hRt e (Fragment.callee_scratchRet hstk hSx a.rsp
+            (ProverAsm.Transcript.X64Tier.InRange.mono h (Nat.le_add_right _ _)))).1 (.inl hrt)
+        · exact (held_frag hRt hS e (hpsF q h)).1 (.inl hrt)
+        · exact hblk q hq h
+        · exact h
+        · exact not_none_of_some (hsm q hq) h
+      · exact (held_scr hRt e (retSlot_scr hstk h8 hS h)).1 (.inl hrt)
 
 end
 

@@ -190,7 +190,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   have hbufF : Apart buf cap (Fragment.fragBase m0) 2896 := hF.stackOffLive _ hlive0
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
-  obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, -, hz, hfr⟩ := store_mid h hS8 hA hm hw hst
+  obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, -, hz, hfr, hzl, hhole⟩ := store_mid h hS8 hA hm hw hst
   have hb0 : (cJ.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
     Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
   obtain ⟨-, -, hlen⟩ := vec_loads hb0 hps0.2.1.1
@@ -301,7 +301,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := limJ) (clim := [(0, 1208, 1224)]) (cp := [])
     (Rc := fun a => (σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) ∨ InRange buf cap a)
     (cut_relax hA fun _ h0 => .inl h0) hm ⟨hpc, hret⟩ (hRS σ (heap0 buf cap p).proof) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, -, hdf'⟩ := hq
+  obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, hhole', hdf'⟩ := hq
   rw [hrsi, hrdx] at hP
   rw [hrsi] at hby'
   have hso := hpost.2.2.2.1
@@ -329,6 +329,25 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       · rw [hob r hr] at hin
         exact .inr (.inr hin)
   have hnew0 : 0 < h'.cap.toNat := by omega
+  -- the new block is off the scratches' lines, live blocks at the call
+  have hpl : Keep.OffLines T lines (h'.ptr, h'.cap.toNat) := fun i hi q hl hq => by
+    have hbo : ¬ InRange buf cap q := buf_offLines h hD i hi q hl
+    have hlb := (hD.2.2.1.1.2.2.2.1 i hi).2.1 (Keep.line_pos hl)
+    obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+    rcases hmoved with heq | hh
+    · have hm' : (h'.ptr, 1 * h'.cap.toNat) ∈ (heap0 buf cap p).proof.block 1 := by
+        rw [← heq, hpvb]; exact List.mem_singleton_self _
+      have he := hob _ hm'
+      simp only [Prod.mk.injEq, Nat.one_mul] at he
+      rw [he.1, he.2] at hq
+      rw [he.1] at hbo
+      exact hbo hq
+    · rcases ((hh _ (by rw [hpvb]; exact List.mem_singleton_self _)).2.2 j (by simp only; omega)).1 with
+        ho | hn | ⟨r, hr, hin⟩
+      · exact Keep.live_not_own hrt.2.1 hlb hl ho
+      · exact not_none_of_some (Keep.live_mapped hrt.2.1 hlb hl) hn
+      · rw [hob r hr] at hin
+        exact hbo hin
   have hnbF : Apart h'.ptr h'.cap.toNat (Fragment.fragBase m0) 2896 :=
     Fragment.apart_of_disjoint hnew0 (by decide) hnbL.2.2 hF.noWrap fun q h1 h2 => by
       obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h1
@@ -495,7 +514,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       (ha.resolve_right fun h => h)),
     σ', lines, p, zcap, zp, h', ⟨hDall, ⟨?_, ?_, ?_, fun b hb => ?_, rfl, fun i hi => absurd hi (Nat.not_lt_zero _),
       ?_⟩, by omega, ⟨?_, fun _ => hnbL.1⟩, fun q hq => ⟨fun hz' => Fragment.not_apart hnbL.2.2
-        hfr.1.2.1 hq hz' hzA, ?_⟩, fun q hq hr => ?_, ?_, ?_⟩, hlimbs, hdf'⟩
+        hfr.1.2.1 hq hz' hzA, ?_⟩, fun q hq hr => ?_, ?_, ?_, ⟨hzl, hpl⟩, hhole.trans hhole'⟩, hlimbs, hdf'⟩
   · -- the sponge's state
     have hSS : ProverAsm.Statement.Transcript.stateSize = 240 := rfl
     exact ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hso fun i hi => hpsK i (by omega) (.inl (by omega))
@@ -600,12 +619,13 @@ theorem Room.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p zcap zp :
     {d d' : MachineData} (h : Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d)
     (hk : Kept d.dmem d'.dmem) (hs : ∀ q, d'.dmem.get? q = d.dmem.get? q) :
     Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
-  obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
+  obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr, hll, hhole⟩ := h
   have hso : SameOutside d.dmem d'.dmem (fun _ => False) := fun q _ => hs q
   refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep hps hk hso (fun _ h => h.elim) fun b hb => ?_, hroom,
     ⟨hmv.imp id fun hh b hb => Handed.keep (hh b hb) hk, hlv⟩, hbo, hpr,
-    ⟨dz, hv, hzc, hzp, fun q hq => (hs q).trans (hag q hq)⟩, ⟨Handed.keep hfr.1 hk, hfr.2⟩⟩
+    ⟨dz, hv, hzc, hzp, fun q hq => (hs q).trans (hag q hq)⟩, ⟨Handed.keep hfr.1 hk, hfr.2⟩, hll,
+    fun q hq hn => by rw [hs q]; exact hhole q hq hn⟩
   rcases List.mem_append.mp hb with hb | hb
   · rcases List.mem_append.mp hb with hb | hb
     · exact (hps.2.1.2.1 b hb).1

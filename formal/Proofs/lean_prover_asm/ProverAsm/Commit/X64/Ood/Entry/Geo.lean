@@ -58,15 +58,15 @@ abbrev startR (sc : Scratches) (m0 : MachineData) (msg : List K) (pv : VecHdr) :
 - `ps`, `ground`: the `ProverState` at `960(%rsp)` holds `sponge` and `proof`, its proof's `Vec` is `pv`, it has no
   opening, and no grind's challenge waits. Source: the transcript's calls before 3267, from `ProverState::new` on.
 - `tables`, `vtables`, `worker`, `safe`: the read-only data of `ood_sample` is in memory, none of the runtime's and of
-  the pool's. Source: the image (`ProveStatics`, `ImageOpen.worker`).
+  the pool's. Source: the loaded image.
 - `frame`, `scratch`: the frame, the message, `IN_TASK`, the proof's block and the read-only data are apart from what a
   dispatch reads, from the workers' memory and from their scratches. Source: `ProvePre`'s environment, and for the
   blocks the runtime's live blocks.
 - `regs`: they are off the stack, none of the runtime's, apart from the GOT slots, and apart but two read-only ones.
   Source: `ProvePre`'s frame, the image's sections and the live blocks.
 - `inTask`: the offset word of `IN_TASK`'s `tls_index` is `0`, and the dispatcher's `IN_TASK` byte is data memory and
-  `0`. An open premise at 3267. `OodPre` asks the same two words at 3677, where they are proved kept
-  (`Left.inTask`, `root_inTask`). `CommitPre` does not give them for one worker (`T = 1`). -/
+  `0`. `OodPre` asks the same two words at 3677, where they are proved kept (`Left.inTask`, `root_inTask`).
+  `CommitPre` does not give them for one worker (`T = 1`). -/
 structure OodEntry (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
     (sponge : Sponge) (proof : List UInt8) (pv : VecHdr) (p : BitVec 64) (m0 : MachineData) : Prop where
   ps : ProverAsm.Statement.TranscriptTier.ProverStateAt σ0 m0.dmem (frameAt m0 960) sponge proof [] ⟨pv, ⟨0, p⟩, []⟩

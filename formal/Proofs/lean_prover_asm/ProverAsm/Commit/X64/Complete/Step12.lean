@@ -31,8 +31,10 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After the climb**: the unit's division, to `c15` or a panic, under any step relation that takes the
-steps within `complete`'s accesses. -/
-theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c12_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
     Eventually tr (fun s => AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st := by
@@ -198,7 +200,7 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       by rw [e21, e22, e20, e23]; exact hp.mem_tr hN hM hs, by rw [e21, e22, e20, e23]; exact PreC.fr_tr hF hs⟩,
       by rw [g31, e24], by rw [g32, e24], by rw [g33, e22, e23], by rw [g40, g33, g31],
       by rw [g41, g33, g31], g34, by rw [g35, e24], by rw [g36, e24]⟩
-  have hin := hp.cut_in2 hA1 rfl (by decide)
+  have hin := hp.cut_in2N (Nd := Nd) hA1 rfl (by decide)
   refine At2.walkR hlift hk hA1 hin (cuts := cuts) (jt := jumpTable code) w12 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hk hA1.wf w12_noRet.1 w12P hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
       fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
@@ -257,6 +259,13 @@ theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat] at hb
     simp only [decide_eq_true_eq] at hb
     omega
+
+/-- `c12_stepN` for the whole nodes' buffer. -/
+theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st :=
+  c12_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **After the climb** (`c12_stepR`). -/
 theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

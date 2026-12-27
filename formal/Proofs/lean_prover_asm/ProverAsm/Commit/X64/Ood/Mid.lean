@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Ood.Sample
+public import ProverAsm.Commit.X64.Keep.Lines
 
 /-!
 # `ood_sample` between `mle_eval_par`'s return and the store: what the cuts carry
@@ -10,8 +11,8 @@ return slot, the challenge's slot at `480` (and the words up to `520`), the valu
 state (`wW`). `Mid` is what it carries meanwhile: the runtime along the fragment and since the start as after code
 that dispatches, the `ProverState` holding a sponge, its proof and heap as at the start, the challenges in the
 point's `Vec` and its block handed out since the start (`Fresh`). `Mid.keep` carries it across writes in `wW`
-(`wW_off`: none of them is the runtime's, a GOT slot's, a byte the pool reads, the point's `Vec`, the proof's
-`Vec` or its block).
+(none of them is the runtime's, a GOT slot's, a byte the pool reads, the point's `Vec`, the proof's `Vec` or its
+block).
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -39,9 +40,9 @@ def Limbs (x : E) (g : Nat → BitVec 64) : Prop :=
 /-- **What the fragment carries from `mle_eval_par`'s return to the store**, the `ProverState`'s sponge `s`: the
 runtime at some `σ` along the fragment and since the start as after code that dispatches (the scratches' lines
 `lines`), freeing nothing; the `ProverState` holding `s`, its proof and heap as at the start; the round constants
-(`RcAt`); the challenges in the
-point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memory `dz` that agrees with `d` on the
-`Vec`'s 24 bytes and its block, the block handed out since the start. -/
+(`RcAt`); the challenges in the point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memory `dz`
+that agrees with `d` on the `Vec`'s 24 bytes and its block, the block handed out since the start and off the
+scratches' lines; the hole left alone. -/
 def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (s : Sponge)
     (d : MachineData) : Prop :=
@@ -51,7 +52,8 @@ def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVe
     (∃ dz : DataMem, ProverAsm.Statement.VecEAt (fun _ ↦ True) dz (frameAt m0 320) (zOf sponge m0).1 ∧
       WordAt dz (frameAt m0 320) 8 zcap ∧ WordAt dz (frameAt m0 320 + 8#64) 8 zp ∧
       ∀ q, InRange (frameAt m0 320) 24 q ∨ InRange (BitVec.ofNat 64 zp) (24 * zcap) q → d.dmem.get? q = dz.get? q) ∧
-    Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
+    Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap) ∧ Keep.OffLines T lines (BitVec.ofNat 64 zp, 24 * zcap) ∧
+    HoleKept m0 d
 
 /-- **The facts at `cM`**, after `mle_eval_par`: `Mid` at the sponge after the challenges, the value's limbs in
 ghosts 20 to 22, the direction flag clear. -/
@@ -241,7 +243,7 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     (hfs : FsAt d'.dmem (proveOodLoc.ps m0) s') (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → MidW S m0 q) :
     Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s' d' := by
-  obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, ⟨dz, hvec, hzc, hzp, hag⟩, hfr⟩ := hM
+  obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, ⟨dz, hvec, hzc, hzp, hag⟩, hfr, hzl, hhole⟩ := hM
   have hoff := fun q (hq : W q) => midW_off h hS8 (hW q hq)
   have hno : ∀ q, W q → ¬ σ.own q := fun q hq ho => by
     obtain ⟨hm, hn, -⟩ := hoff q hq
@@ -278,7 +280,8 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
         (by rw [show ProverAsm.Statement.Keccak.rcBytes.length = 192 from rfl] at hi; exact hi)),
     ⟨dz, hvec, hzc, hzp, fun q hq => (hs q fun hw => hq.elim ((hoff q hw).2.2.2.2.1) (hzpW q hw)).trans
       (hag q hq)⟩,
-    ⟨⟨fun i hi => hk _ (hfr.1.1 i hi), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩⟩
+    ⟨⟨fun i hi => hk _ (hfr.1.1 i hi), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩, hzl,
+    hole_same hhole hs fun q hq => (hoff q hq).1⟩
   intro b hb
   have hps' := hps
   obtain ⟨-, ⟨-, hbl, -⟩, -, hob, hsl, -⟩ := hps'

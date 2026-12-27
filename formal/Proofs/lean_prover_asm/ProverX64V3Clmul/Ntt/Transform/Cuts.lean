@@ -11,9 +11,10 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Transform
 The cut proof of `transform` (`AdditiveNttF64Transform.code`, pinned assembly lines 244801 to 247029) runs
 on these cuts (`Cut2`), each a template at a directive. The frame is region `0` (ghost `17`, 632 bytes):
 a callee's return address, the 568 bytes `subq` reserves, the six pushes and the return address; in the body
-RSP is its offset `8`, so the code's `o(%rsp)` is the region's offset `o + 8`. The regions of the entry, each with its base ghost: `1` the
-window at RDX (ghost `3`, `windowBytes`), `2` the table at RSI (ghost `4`, 48 bytes: its evaluations'
-`Vec` and its tables' `Vec`, `log_domain_size` the length at `40`), `3` the source at R8 (ghost `8`,
+RSP is its offset `8`, so the code's `o(%rsp)` is the region's offset `o + 8`. The regions of the entry, each with its
+base ghost: `1` the window at RDX (ghost `3`, 33 bytes: its four words and the `stream` flag, the bytes `WindowAt`
+maps), `2` the table at RSI (ghost `4`, 48 bytes: its evaluations' `Vec` and its tables' `Vec`, `log_domain_size` the
+length at `40`), `3` the source at R8 (ghost `8`,
 32 bytes: the tag `3`, `Lanes`, the message's address and length, the lane count; `transform` writes it,
 the source being its own by-value copy), `4` the result at RDI (ghost `5`, 48 bytes), `5` `TOPOLOGY`'s 20
 bytes (its two counts and its `Once` word, `0`: `TopologyAt`). From the first cut on, region `6` is the
@@ -86,7 +87,7 @@ def fsz : Nat := 624
 
 /-- The entry's regions but the frame: the window, the table, the source, the result. -/
 def rest0 : List (Nat × Nat) :=
-  [(Reg64.rdx.idx, 40), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
+  [(Reg64.rdx.idx, 33), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32), (Reg64.rdi.idx, 48)]
 
 /-- The entry's label regions: `TOPOLOGY`'s 20 bytes. -/
 def labs0 : List (Label × Nat) := [(ProverAsm.Runtime.topologyLabel, 20)]

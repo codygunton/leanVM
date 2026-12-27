@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.Call
 public import ProverAsm.Commit.X64.Keep.Builder
 public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Commit.X64.StandardCaps
 
 /-!
 # What the fragment holds across its steps
@@ -46,12 +47,12 @@ abbrev tableBlocks (m0 : MachineData) (ev tb : BitVec 64) : List (BitVec 64 × N
   [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)]
 
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers `np`, `up`, `ups` handed out along the fragment and
-pairwise apart, at `σ` in `d`. -/
+pairwise apart, its counters aligned words, at `σ` in `d`. -/
 abbrev BuilderKe (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64))
     (σ : RtState) (d : MachineData) : Prop :=
   BuilderAt d.dmem (frameAt m0 1344) lanes (builder0 lanes m0) np up ups none ∧
     (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → FreshK σ0 σ m0 r d) ∧
-    (builderBlocks lanes m0 np up ups).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2)
+    (builderBlocks lanes m0 np up ups).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) ∧ ∀ u ∈ ups, u.toNat % 8 = 0
 
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers handed out along the fragment, at `σ` in `d`. -/
 def BuilderK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
@@ -59,7 +60,7 @@ def BuilderK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d 
 
 /-- **The table** of `standard(N)` at `1712(%rsp)`, its two buffers `ev`, `tb` handed out along the fragment. -/
 abbrev NttKe (σ0 : RtState) (m0 : MachineData) (ev tb : BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧ ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d
+  NttFull d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧ ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d
 
 /-- **The builder and the table** at `σ` in `d`, their buffers other blocks: `standard` hands the table's out
 after `new` hands the builder's. -/
@@ -214,22 +215,13 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderKe σ0 lanes m0 np up ups σ' d' := by
-  obtain ⟨hB, hf, hpw⟩ := hb
+  obtain ⟨hB, hf, hpw, hal⟩ := hb
   refine ⟨builderAt_agree hB (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
     (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
-    fun r hr hn => (hf r hr hn).keep_off (hl _ (hf r hr hn).1) hk (hrt.2.1.1 r (hf r hr hn).1), hpw⟩
+    fun r hr hn => (hf r hr hn).keep_off (hl _ (hf r hr hn).1) hk (hrt.2.1.1 r (hf r hr hn).1), hpw, hal⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
-
-theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
-    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
-      {W : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
-    BuilderK σ0 lanes m0 σ' d' :=
-  let ⟨np, up, ups, hb⟩ := hb
-  ⟨np, up, ups, hb.same h hS hrt hk0 hk hl hs hW⟩
 
 omit [Kraken.Labels] in
 /-- Words in memory that agrees on their bytes. -/
@@ -269,22 +261,35 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 32 (by decide) v8'
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 40 (by decide) v16'
 
+omit [Kraken.Labels] in
+/-- `nttAt_agree` with the capacities. -/
+theorem nttFull_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttFull d p ev tb dim)
+    (hnw : NoWrap p nttBytes) (ha : ∀ a, InRegions (nttRegions p ev tb dim) a → d'.get? a = d.get? a) :
+    NttFull d' p ev tb dim := by
+  have hb : ∀ i < 48, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
+    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi⟩
+  refine ⟨nttAt_agree h.1 hnw ha, ProverAsm.Bus.X64.UsizeAt.of_eq h.2.1 fun i hi => hb i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq h.2.2 fun i hi => ?_⟩
+  simp only [off]
+  rw [addr_add]
+  exact hb _ (by omega)
+
 /-- **The table at its slot survives a change of memory** that writes only `Writes` of its slot, its buffers handed
 out along the fragment. -/
-theorem nttAt_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σ : RtState} {d d' : MachineData} {ev tb : BitVec 64} (hN : NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0))
+theorem nttFull_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {σ : RtState} {d d' : MachineData} {ev tb : BitVec 64} (hN : NttFull d.dmem (frameAt m0 1712) ev tb (codeLogOf m0))
     (hf : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
       FreshK σ0 σ m0 r d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
     (hk0 : KeptOff σ0.own m0.dmem d.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) :
-    NttAt d'.dmem (frameAt m0 1712) ev tb (codeLogOf m0) := by
+    NttFull d'.dmem (frameAt m0 1712) ev tb (codeLogOf m0) := by
   have hF := h.2.2.1
   have hnw : NoWrap (frameAt m0 1712) nttBytes := by
     have : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
     show (frameAt m0 1712).toNat + 48 ≤ 2 ^ 64
     rw [show (frameAt m0 1712).toNat = (rspOf m0).toNat + 1712 from toNat_add_ofNat _ _ (by omega)]
     omega
-  refine nttAt_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_
+  refine nttFull_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
@@ -297,7 +302,7 @@ theorem NttKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
       {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttKe σ0 m0 ev tb σ' d' :=
-  ⟨nttAt_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' =>
+  ⟨nttFull_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' =>
     (hn.2 r hr hn').keep_off (hl _ (hn.2 r hr hn').1) hk (hrt.2.1.1 r (hn.2 r hr hn').1)⟩
 
 /-- **The builder and the table survive a change of memory** that writes only `Writes` of their slots, the

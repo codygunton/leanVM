@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.TwiddleSlowMath
 public import ProverAsm.Commit.X64.Twiddle
+public import ProverAsm.Commit.X64.TwiddleAcc
 
 /-!
 # `twiddle`'s loops from `2^24` on (x86-64)
@@ -132,18 +133,28 @@ theorem Ctx.row_mapped (c : Ctx m0 d1 dim layer block ev) {i n : Nat} (hin : i +
     · exact Nat.le_of_lt (BitVec.isLt _)
     · rw [c.row_toNat (by omega)]; omega
 
+/-- The bytes of the row from entry `i` are bytes of the evaluations. -/
+theorem Ctx.row_rd (c : Ctx m0 d1 dim layer block ev) {Rd : BitVec 64 → Prop}
+    (hR : ∀ q, InRange ev (8 * (nttEvals dim).length) q → Rd q) {i n : Nat} (hin : i + n ≤ layer) :
+    ∀ u < 8 * n, Rd (rowv ev dim layer + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 u) := fun u hu => by
+  have := c.hend
+  rw [rowv, Sym.addr_add, Sym.addr_add]
+  exact hR _ (Cfg.inRange_base_add (by omega))
+
 end
 
 /-! ## The return -/
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {d1 : DataMem} {dim layer block : Nat} {ev : BitVec 64}
+variable [Host] {k : Nat} {m0 : MachineData} {d1 : DataMem} {dim layer block : Nat} {ev tb : BitVec 64}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The return** (`b3`): from its address with RAX the twiddle, the contract's return. -/
-theorem exit_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
+theorem exit_ok (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
     (hK : Keep m0 d1 dim layer block ev st.data) (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hrax : reg st.data .rax = (twiddleOf dim layer block).lane.toBitVec) :
-    Eventually (step1 Host.exe) (Done m0 dim layer block) st := by
+    Eventually tr (Done m0 dim layer block) st := by
   have hfb := c.fbase_toNat
   have := c.s8
   let env := Env.ofMachine st.data [(fbase m0, 32)]
@@ -154,7 +165,14 @@ theorem exit_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Ma
     ⟨by show reg st.data .rsp = fbase m0 + BitVec.ofInt 64 0
         rw [hK.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩ trivial trivial trivial
   have hb3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (by simp [b3])
-  refine exec_at hb3 p3.run hwf (fun _ h => by rw [p3_exit] at h; cases h) hpc hm fun st' hm' hpc' => ?_
+  have hE : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i) ∧ Wr (b + BitVec.ofNat 64 i) := fun r b n h i hi => by
+    rw [show env.regions = [(fbase m0, 32)] from rfl] at h
+    match r, h with
+    | 0, h => cases h; exact C.stack _ (Cfg.inRange_base_add hi)
+    | _ + 1, h => cases h
+  refine exec_atR C.lift hb3 p3.run hwf.toWFRo (fun _ h => by rw [p3_exit] at h; cases h) hpc hm
+    (fun r b n h i hi => (hE r b n h i hi).1) (fun r b n h _ i hi => (hE r b n h i hi).2) fun st' hm' hpc' => ?_
   rw [p3_exit] at hpc'
   obtain ⟨hrbx, hr14, hrsp, hkeep⟩ := p3_regs
   have hmem : st'.data.dmem = d1 := (hm'.dmem_eq hwf p3_mem).trans hK.mem
@@ -227,6 +245,15 @@ theorem lane_kept {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SStat
   simp only [hj, ↓reduceIte]
   rfl
 
+/-- `lane_kept` in any environment that has the state's vector registers. -/
+theorem lane_kept' {env : Env} {d d' : MachineData} {S : SState} {r : RegMm} (hz : env.zmms r = d.zmms.get512 r)
+    (hm : Match env S d') (h : S.vreg r = some (mkLanes 8 (Sym.vreg r))) {j : Nat} (hj : j < 8) :
+    lane64 (d'.zmms.get512 r) j = lane64 (d.zmms.get512 r) j := by
+  rw [hm.vregs r _ h j (show 64 * j < 512 by omega), vlaneAt_mkLanes]
+  simp only [hj, ↓reduceIte]
+  show lane64 (env.zmms r) j = _
+  rw [hz]
+
 /-- Lane `j < n` of a vector register a block leaves as `mkLanes n f`. -/
 theorem lane_of {env : Env} {d' : MachineData} {S : SState} {r : RegMm} {n : Nat} {f : Nat → Sym}
     (hm : Match env S d') (h : S.vreg r = some ((List.range n).map f)) {j : Nat} (hj : j < n) (h8 : j < 8) :
@@ -259,7 +286,8 @@ end
 @[expose] def n4 (layer : Nat) : Nat := layer / 4 * 4
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {d1 : DataMem} {dim layer block : Nat} {ev : BitVec 64}
+variable [Host] {k : Nat} {m0 : MachineData} {d1 : DataMem} {dim layer block : Nat} {ev tb : BitVec 64}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- What the 16-wide loop and the blocks up to `b17` keep besides `Keep`. -/
 structure Mid (m0 : MachineData) (d1 : DataMem) (dim layer block : Nat) (ev : BitVec 64) (d : MachineData) :
@@ -328,16 +356,18 @@ theorem sel16 (c : Ctx m0 d1 dim layer block ev) {env : Env} {d : MachineData} {
 
 /-- **An iteration of the 16-wide loop**: 16 more entries in the accumulators, back at the head or
 after the loop. -/
-theorem l16_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
+theorem l16_step (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
     (hI : I16 k m0 d1 dim layer block ev i st) :
-    Eventually (step1 Host.exe) (fun st' => After16 k m0 d1 dim layer block ev st' ∨
+    Eventually tr (fun st' => After16 k m0 d1 dim layer block ev st' ∨
       ∃ i', n16 layer - i' < n16 layer - i ∧ I16 k m0 d1 dim layer block ev i' st') st := by
   have hlay := c.layer_le
   have hn16 : n16 layer ≤ layer := by unfold n16; omega
   have hlt := hI.lt
-  let env := Env.ofMachine st.data [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 128)]
+  let env : Env :=
+    { Env.ofMachine st.data [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 128)] with roRegions := [0] }
   have hrm := c.row_mapped (i := i) (n := 16) (by omega)
-  have hwf : env.WF := Env.wf_of ⟨⟨by rw [Env.ofMachine_mem0, hI.mem]; exact hrm.1, hrm.2⟩, trivial⟩
+  have hwf : env.WF := Env.wf_of ⟨⟨by rw [show env.mem0 = d1 from hI.mem]; exact hrm.1, hrm.2⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hb0 : env.base 0 = rowv ev dim layer + BitVec.ofNat 64 (8 * i) := rfl
   have hal : x16.eval env = env.base 0 + BitVec.ofInt 64 96 := by
@@ -346,17 +376,18 @@ theorem l16_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Na
     rw [hI.rax, hI.r14, hb0, show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl]
     generalize rowv ev dim layer = R
     bv_omega
-  have hm0 : Match env (init [128] (aliases := [(x16, 0, 96)])) st.data :=
-    match_ofMachine (m := st.data) (regions := [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 128)])
+  have hm0 : Match env (initRo [0] [128] (aliases := [(x16, 0, 96)])) st.data :=
+    match_ofMachine_ro (ro := [0]) (m := st.data) (regions := [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 128)])
       (sregions := [128]) (known := []) (labels := []) (bounds := []) (aliases := [(x16, 0, 96)])
       ⟨rfl, trivial⟩ trivial trivial trivial ⟨hal, trivial⟩
   have hm : Match env S16 st.data :=
-    hm0 |>.withVReg .mm0 (vecOk_vin _ _ _) |>.withVReg .mm1 (vecOk_vin _ _ _) |>.withVReg .mm2 (vecOk_vin _ _ _)
-      |>.withVReg .mm3 (vecOk_vin _ _ _) |>.withVReg .mm4 (vecOk_vin _ _ _) |>.withVReg .mm5 (vecOk_vin _ _ _)
-      |>.withVReg .mm6 (vecOk_vin _ _ _) |>.withVReg .mm7 (vecOk_vin _ _ _) |>.withVReg .mm8 (vecOk_vin _ _ _)
-      |>.withVReg .mm9 (vecOk_vin _ _ _) |>.withVReg .mm10 (vecOk_vin _ _ _) |>.withVReg .mm11 (vecOk_vin _ _ _)
+    hm0 |>.withVReg .mm0 (vecOk_vin' rfl) |>.withVReg .mm1 (vecOk_vin' rfl) |>.withVReg .mm2 (vecOk_vin' rfl)
+      |>.withVReg .mm3 (vecOk_vin' rfl) |>.withVReg .mm4 (vecOk_vin' rfl) |>.withVReg .mm5 (vecOk_vin' rfl)
+      |>.withVReg .mm6 (vecOk_vin' rfl) |>.withVReg .mm7 (vecOk_vin' rfl) |>.withVReg .mm8 (vecOk_vin' rfl)
+      |>.withVReg .mm9 (vecOk_vin' rfl) |>.withVReg .mm10 (vecOk_vin' rfl) |>.withVReg .mm11 (vecOk_vin' rfl)
   have hb14 : b14.IsInfixAt Host.prog (k + b14Offset) := b14_in_code.trans hp.1 (by simp [b14])
-  refine exec_at hb14 l16.run hwf (fun _ h => by rw [l16_exit] at h; cases h) hI.pc hm fun st' hm' hpc' => ?_
+  refine exec_roR (env := env) C.lift rfl rfl (c.row_rd C.evals (i := i) (n := 16) (by omega))
+    hb14 l16.run hwf (fun _ h => by rw [l16_exit] at h; cases h) hI.pc hm fun st' hm' hpc' => ?_
   obtain ⟨hr14, hregs⟩ := l16_regs
   obtain ⟨h2, h9, h10, h11, h3, hv⟩ := l16_vregs
   have hk : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15],
@@ -365,7 +396,7 @@ theorem l16_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Na
   have hz : env.zmms = fun r => st.data.zmms.get512 r := rfl
   have hvk : ∀ r ∈ [RegMm.mm0, .mm1, .mm4, .mm5, .mm6, .mm7, .mm8], ∀ j < 8,
       lane64 (st'.data.zmms.get512 r) j = lane64 (st.data.zmms.get512 r) j :=
-    fun r hr j hj => lane_kept hm' (hv r hr) hj
+    fun r hr j hj => lane_kept' rfl hm' (hv r hr) hj
   -- The index of lane `j` of accumulator `k`.
   have hidx : ∀ (q : RegMm) (a : Nat), (∀ j < 4, lane64 (st.data.zmms.get512 q) j = BitVec.ofNat 64 a) →
       ∀ j < 4, (Sym.bin .add .W64 (.vreg .mm3 j) (.vreg q j)).eval env = BitVec.ofNat 64 (i + (a + j)) := by
@@ -382,7 +413,7 @@ theorem l16_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Na
         lane64 (st.data.zmms.get512 .mm11) j ^^^ mw dim layer block (i + (12 + j)) := by
     intro j hj
     have hs := fun {cs : Sym} {t : Nat} (ht : t < 16) (hc : cs.eval env = BitVec.ofNat 64 (i + t)) =>
-      sel16 (env := env) (d := st.data) c hlt hz hb0 (by rw [Env.ofMachine_mem0, hI.mem]) hI.z1 hI.z7 (cs := cs)
+      sel16 (env := env) (d := st.data) c hlt hz hb0 (show env.mem0 = d1 from hI.mem) hI.z1 hI.z7 (cs := cs)
         hj ht hc
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [lane_of hm' h2 hj (by omega)]
@@ -473,11 +504,12 @@ theorem l16_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Na
       lt := by omega }⟩)
 
 /-- **The 16-wide loop** runs to its end. -/
-theorem loop16 (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
+theorem loop16 (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
     (hI : I16 k m0 d1 dim layer block ev i st) :
-    Eventually (step1 Host.exe) (After16 k m0 d1 dim layer block ev) st :=
+    Eventually tr (After16 k m0 d1 dim layer block ev) st :=
   Sym.loop (I := fun n st => ∃ i, n = n16 layer - i ∧ I16 k m0 d1 dim layer block ev i st)
-    (fun _ _ ⟨_, hn, hI⟩ => Eventually.mono (l16_step hp c hI) fun _ h =>
+    (fun _ _ ⟨_, hn, hI⟩ => Eventually.monoR (l16_step hp C c hI) fun _ h =>
       h.imp id fun ⟨i', hlt, hI'⟩ => ⟨_, hn ▸ hlt, i', rfl, hI'⟩) ⟨i, rfl, hI⟩
 
 
@@ -525,13 +557,14 @@ theorem keep_of {d d' : MachineData} {S : SState} (hm : Match (Env.ofMachine d [
 abbrev keepRegs : List Reg64 := [.rsp, .rbp, .r12, .r13, .r15, .rdx, .r8, .r10, .r11]
 
 /-- **`b20`**: the end of the row in RSI, then the scalar loop's head. -/
-theorem b20_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
+theorem b20_ok (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
     (hP : Pre20 k m0 d1 dim layer block ev n st) :
-    Eventually (step1 Host.exe) (ISc k m0 d1 dim layer block ev n) st := by
+    Eventually tr (ISc k m0 d1 dim layer block ev n) st := by
   have hl := c.layer_le
   have hend := c.hend
   have hb : b20.IsInfixAt Host.prog (k + b20Offset) := b20_in_code.trans hp.1 (by simp [b20])
-  refine exec_at hb p20.run (Env.wf_nil st.data) (fun _ h => by rw [p20_exit] at h; cases h) hP.pc
+  refine exec_nilR C.lift hb p20.run (fun _ h => by rw [p20_exit] at h; cases h) hP.pc
     (match_nil st.data) fun st' hm' hpc' => ?_
   obtain ⟨-, hrsi, hk⟩ := p20_regs
   have hK := keep_of hm' p20_mem hP.toKeep fun r hr => by
@@ -561,16 +594,17 @@ theorem beq_row {R : BitVec 64} {a b : Nat} (ha : a < 2 ^ 60) (hb : b < 2 ^ 60) 
     intro he; apply h; bv_omega
 
 /-- **`b22`**: one more entry, then the return or the scalar loop's head. -/
-theorem b22_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
+theorem b22_ok (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
     (hK : Keep m0 d1 dim layer block ev st.data) (hpc : st.pc = Host.addrOf (k + b22Offset))
     (hrax : reg st.data .rax = xs dim layer block (n + 1)) (hrcx : reg st.data .rcx = BitVec.ofNat 64 n)
     (hr9 : reg st.data .r9 = rowv ev dim layer + BitVec.ofNat 64 (8 * n))
     (hrsi : reg st.data .rsi = rowv ev dim layer + BitVec.ofNat 64 (8 * layer)) (hlt : n < layer) :
-    Eventually (step1 Host.exe) (fun st' => Done m0 dim layer block st' ∨
+    Eventually tr (fun st' => Done m0 dim layer block st' ∨
       ∃ n', layer - n' < layer - n ∧ ISc k m0 d1 dim layer block ev n' st') st := by
   have hl := c.layer_le
   have hb : b22.IsInfixAt Host.prog (k + b22Offset) := b22_in_code.trans hp.1 (by simp [b22])
-  refine exec_at hb p22.run (Env.wf_nil st.data) (fun _ h => by rw [p22_exit] at h; cases h) hpc
+  refine exec_nilR C.lift hb p22.run (fun _ h => by rw [p22_exit] at h; cases h) hpc
     (match_nil st.data) fun st' hm' hpc' => ?_
   obtain ⟨hrcx', hr9', hk⟩ := p22_regs
   have hK' := keep_of hm' p22_mem hK fun r hr => by
@@ -583,7 +617,7 @@ theorem b22_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat}
   rw [hr9, hrsi, beq_row (by omega) (by omega)] at hpc'
   by_cases hfin : n + 1 = layer
   · simp only [hfin, decide_true, ↓reduceIte] at hpc'
-    refine Eventually.mono (exit_ok hp c hK' (hpc'.trans (hp.label label_21_at)) ?_) fun _ h => .inl h
+    refine Eventually.monoR (exit_ok hp C c hK' (hpc'.trans (hp.label label_21_at)) ?_) fun _ h => .inl h
     rw [hrax', hfin]
     exact xs_layer c.hdim c.hl c.hb
   · simp only [hfin, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc'
@@ -604,16 +638,17 @@ theorem b22_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat}
       lt := by omega }⟩)
 
 /-- **An iteration of the scalar loop**: entry `n` XORed in where bit `n` of the block is set. -/
-theorem sc_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
+theorem sc_step (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
     (hI : ISc k m0 d1 dim layer block ev n st) :
-    Eventually (step1 Host.exe) (fun st' => Done m0 dim layer block st' ∨
+    Eventually tr (fun st' => Done m0 dim layer block st' ∨
       ∃ n', layer - n' < layer - n ∧ ISc k m0 d1 dim layer block ev n' st') st := by
   have hl := c.layer_le
   have hblk := c.block_lt
   have hn := hI.lt
   have hn64 : n < 64 := by omega
   have hb : b23.IsInfixAt Host.prog (k + b23Offset) := b23_in_code.trans hp.1 (by simp [b23])
-  refine exec_at hb p23.run (Env.wf_nil st.data) (fun _ h => by rw [p23_exit] at h; cases h) hI.pc
+  refine exec_nilR C.lift hb p23.run (fun _ h => by rw [p23_exit] at h; cases h) hI.pc
     (match_nil st.data) fun st' hm' hpc' => ?_
   have hk := p23_regs
   have hK := keep_of hm' p23_mem hI.toKeep fun r _ => hk r (mem_allRegs r)
@@ -628,17 +663,19 @@ theorem sc_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat
     simp only [hbit, hn64, decide_true, Bool.true_and, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc'
     have hpc24 : st'.pc = Host.addrOf (k + b24Offset) := by rw [hpc', Nat.add_assoc, b23_next]
     have hb24 : b24.IsInfixAt Host.prog (k + b24Offset) := b24_in_code.trans hp.1 (by simp [b24])
-    let env := Env.ofMachine st'.data [(rowv ev dim layer + BitVec.ofNat 64 (8 * n), 8)]
+    let env : Env :=
+      { Env.ofMachine st'.data [(rowv ev dim layer + BitVec.ofNat 64 (8 * n), 8)] with roRegions := [0] }
     have hrm := c.row_mapped (i := n) (n := 1) (by omega)
-    have hwf : env.WF := Env.wf_of ⟨⟨by rw [Env.ofMachine_mem0, hK.mem]; exact hrm.1, hrm.2⟩, trivial⟩
+    have hwf : env.WF := Env.wf_of ⟨⟨by rw [show env.mem0 = d1 from hK.mem]; exact hrm.1, hrm.2⟩, trivial⟩
       (List.pairwise_singleton _ _)
-    have hm : Match env S24 st'.data := match_ofMachine (m := st'.data)
+    have hm : Match env S24 st'.data := match_ofMachine_ro (ro := [0]) (m := st'.data)
       (regions := [(rowv ev dim layer + BitVec.ofNat 64 (8 * n), 8)]) (sregions := [8])
       (known := [(.r9, .ptr 0 0)]) (labels := []) (bounds := []) (aliases := []) ⟨rfl, trivial⟩
       ⟨by show reg st'.data .r9 = rowv ev dim layer + BitVec.ofNat 64 (8 * n) + BitVec.ofInt 64 0
           rw [hreg, hI.r9, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩
       trivial trivial trivial
-    refine exec_at hb24 p24.run hwf (fun _ h => by rw [p24_exit] at h; cases h) hpc24 hm fun st2 hm2 hpc2 => ?_
+    refine exec_roR (env := env) C.lift rfl rfl (c.row_rd C.evals (i := n) (n := 1) (by omega))
+      hb24 p24.run hwf (fun _ h => by rw [p24_exit] at h; cases h) hpc24 hm fun st2 hm2 hpc2 => ?_
     obtain ⟨hrax2, hr92, hk2⟩ := p24_regs
     have hK2 : Keep m0 d1 dim layer block ev st2.data :=
       { mem := (hm2.dmem_eq hwf p24_mem).trans hK.mem
@@ -653,13 +690,13 @@ theorem sc_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat
         r10 := (hm2.regs .r10 _ (hk2 .r10 (by simp))).trans hK.r10
         r11 := (hm2.regs .r11 _ (hk2 .r11 (by simp))).trans hK.r11 }
     rw [p24_exit] at hpc2
-    refine b22_ok hp c hK2 (hpc2.trans (hp.label label_20_at)) ?_
+    refine b22_ok hp C c hK2 (hpc2.trans (hp.label label_20_at)) ?_
       ((hm2.regs .rcx _ (hk2 .rcx (by simp))).trans ((hreg .rcx).trans hI.rcx)) ?_
       ((hm2.regs .rsi _ (hk2 .rsi (by simp))).trans ((hreg .rsi).trans hI.rsi)) hI.lt
     · refine (hm2.regs .rax _ hrax2).trans ?_
       show reg st'.data .rax ^^^ env.load 0 0 8 = _
       rw [hreg, hI.rax, xs_succ, show env.load 0 0 8 = env.load 0 (8 * 0) 8 from rfl,
-        c.load_row (i := n) rfl (by rw [Env.ofMachine_mem0, hK.mem]) (by omega), Nat.add_zero, mw]
+        c.load_row (i := n) rfl (show env.mem0 = d1 from hK.mem) (by omega), Nat.add_zero, mw]
       simp only [hbit, ↓reduceIte]
     · refine (hm2.regs .r9 _ hr92).trans ?_
       show env.base 0 + BitVec.ofInt 64 0 = _
@@ -667,17 +704,18 @@ theorem sc_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat
       rfl
   · -- Bit `n` clear: straight to `b22`.
     simp only [hbit, Bool.and_false, Bool.not_false, ↓reduceIte] at hpc'
-    refine b22_ok hp c hK (hpc'.trans (hp.label label_20_at)) ?_ ((hreg .rcx).trans hI.rcx)
+    refine b22_ok hp C c hK (hpc'.trans (hp.label label_20_at)) ?_ ((hreg .rcx).trans hI.rcx)
       ((hreg .r9).trans hI.r9) ((hreg .rsi).trans hI.rsi) hI.lt
     rw [hreg, hI.rax, xs_succ, mw]
     simp [hbit]
 
 /-- **The scalar loop** runs to the return. -/
-theorem scalar (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
-    (hP : Pre20 k m0 d1 dim layer block ev n st) : Eventually (step1 Host.exe) (Done m0 dim layer block) st :=
-  eventually_trans _ _ _ _ (b20_ok hp c hP) fun _ hI =>
+theorem scalar (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {n : Nat} {st : MachineState}
+    (hP : Pre20 k m0 d1 dim layer block ev n st) : Eventually tr (Done m0 dim layer block) st :=
+  eventually_trans _ _ _ _ (b20_ok hp C c hP) fun _ hI =>
     Sym.loop (I := fun j st => ∃ n, j = layer - n ∧ ISc k m0 d1 dim layer block ev n st)
-      (fun _ _ ⟨_, hj, hI⟩ => Eventually.mono (sc_step hp c hI) fun _ h =>
+      (fun _ _ ⟨_, hj, hI⟩ => Eventually.monoR (sc_step hp C c hI) fun _ h =>
         h.imp id fun ⟨n', hlt, hI'⟩ => ⟨_, hj ▸ hlt, n', rfl, hI'⟩) ⟨n, rfl, hI⟩
 
 
@@ -716,16 +754,18 @@ structure After4 (st : MachineState) : Prop extends Keep m0 d1 dim layer block e
   acc : X4 st.data = xs dim layer block (n4 layer)
 
 /-- **An iteration of the 4-wide loop.** -/
-theorem l4_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
+theorem l4_step (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
     (hI : I4 k m0 d1 dim layer block ev i st) :
-    Eventually (step1 Host.exe) (fun st' => After4 k m0 d1 dim layer block ev st' ∨
+    Eventually tr (fun st' => After4 k m0 d1 dim layer block ev st' ∨
       ∃ i', n4 layer - i' < n4 layer - i ∧ I4 k m0 d1 dim layer block ev i' st') st := by
   have hlay := c.layer_le
   have hn4 : n4 layer ≤ layer := by unfold n4; omega
   have hlt := hI.lt
-  let env := Env.ofMachine st.data [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 32)]
+  let env : Env :=
+    { Env.ofMachine st.data [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 32)] with roRegions := [0] }
   have hrm := c.row_mapped (i := i) (n := 4) (by omega)
-  have hwf : env.WF := Env.wf_of ⟨⟨by rw [Env.ofMachine_mem0, hI.mem]; exact hrm.1, hrm.2⟩, trivial⟩
+  have hwf : env.WF := Env.wf_of ⟨⟨by rw [show env.mem0 = d1 from hI.mem]; exact hrm.1, hrm.2⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hb0 : env.base 0 = rowv ev dim layer + BitVec.ofNat 64 (8 * i) := rfl
   have hal : x4w.eval env = env.base 0 + BitVec.ofInt 64 0 := by
@@ -734,15 +774,16 @@ theorem l4_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat
     rw [hI.r10, hI.r14, hb0, show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl]
     generalize rowv ev dim layer = R
     bv_omega
-  have hm0 : Match env (init [32] (aliases := [(x4w, 0, 0)])) st.data :=
-    match_ofMachine (m := st.data) (regions := [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 32)])
+  have hm0 : Match env (initRo [0] [32] (aliases := [(x4w, 0, 0)])) st.data :=
+    match_ofMachine_ro (ro := [0]) (m := st.data) (regions := [(rowv ev dim layer + BitVec.ofNat 64 (8 * i), 32)])
       (sregions := [32]) (known := []) (labels := []) (bounds := []) (aliases := [(x4w, 0, 0)])
       ⟨rfl, trivial⟩ trivial trivial trivial ⟨hal, trivial⟩
   have hm : Match env S18 st.data :=
-    hm0 |>.withVReg .mm0 (vecOk_vin _ _ _) |>.withVReg .mm1 (vecOk_vin _ _ _) |>.withVReg .mm2 (vecOk_vin _ _ _)
-      |>.withVReg .mm3 (vecOk_vin _ _ _) |>.withVReg .mm4 (vecOk_vin _ _ _)
+    hm0 |>.withVReg .mm0 (vecOk_vin' rfl) |>.withVReg .mm1 (vecOk_vin' rfl) |>.withVReg .mm2 (vecOk_vin' rfl)
+      |>.withVReg .mm3 (vecOk_vin' rfl) |>.withVReg .mm4 (vecOk_vin' rfl)
   have hb18 : b18.IsInfixAt Host.prog (k + b18Offset) := b18_in_code.trans hp.1 (by simp [b18])
-  refine exec_at hb18 l4.run hwf (fun _ h => by rw [l4_exit] at h; cases h) hI.pc hm fun st' hm' hpc' => ?_
+  refine exec_roR (env := env) C.lift rfl rfl (c.row_rd C.evals (i := i) (n := 4) (by omega))
+    hb18 l4.run hwf (fun _ h => by rw [l4_exit] at h; cases h) hI.pc hm fun st' hm' hpc' => ?_
   obtain ⟨hr14, hregs⟩ := l4_regs
   obtain ⟨h1, h2, hv⟩ := l4_vregs
   have hk : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15],
@@ -751,7 +792,7 @@ theorem l4_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat
   have hz : env.zmms = fun r => st.data.zmms.get512 r := rfl
   have hvk : ∀ r ∈ [RegMm.mm0, .mm3, .mm4], ∀ j < 8,
       lane64 (st'.data.zmms.get512 r) j = lane64 (st.data.zmms.get512 r) j :=
-    fun r hr j hj => lane_kept hm' (hv r hr) hj
+    fun r hr j hj => lane_kept' rfl hm' (hv r hr) hj
   have hacc : ∀ j < 4, lane64 (st'.data.zmms.get512 .mm1) j =
       lane64 (st.data.zmms.get512 .mm1) j ^^^ mw dim layer block (i + j) := by
     intro j hj
@@ -765,7 +806,7 @@ theorem l4_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat
     simp only [show i + j < 64 by omega, decide_true, Bool.true_and, mw]
     split
     · rw [show (Sym.load 0 (8 * j) 8).eval env = env.load 0 (8 * j) 8 from rfl,
-        c.load_row hb0 (by rw [Env.ofMachine_mem0, hI.mem]) (by omega)]
+        c.load_row hb0 (show env.mem0 = d1 from hI.mem) (by omega)]
       rfl
     · rfl
   have hX : X4 st'.data = xs dim layer block (i + 4) := by
@@ -824,12 +865,13 @@ theorem l4_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat
       lt := by omega }⟩)
 
 /-- **`b19`**: the 4 lanes' XOR, then the return or the scalar loop. -/
-theorem b19_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
-    (hA : After4 k m0 d1 dim layer block ev st) : Eventually (step1 Host.exe) (Done m0 dim layer block) st := by
+theorem b19_ok (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
+    (hA : After4 k m0 d1 dim layer block ev st) : Eventually tr (Done m0 dim layer block) st := by
   have hl := c.layer_le
   have hn4 : n4 layer ≤ layer := by unfold n4; omega
   have hb : b19.IsInfixAt Host.prog (k + b19Offset) := b19_in_code.trans hp.1 (by simp [b19])
-  refine exec_at hb p19.run (Env.wf_nil st.data) (fun _ h => by rw [p19_exit] at h; cases h) hA.pc
+  refine exec_nilR C.lift hb p19.run (fun _ h => by rw [p19_exit] at h; cases h) hA.pc
     ((match_nil st.data).withVReg .mm1 (vecOk_vin _ _ _)) fun st' hm' hpc' => ?_
   have hk := p19_regs
   have hK := keep_of hm' p19_mem hA.toKeep fun r hr => by
@@ -847,10 +889,10 @@ theorem b19_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Mac
   rw [hA.r11, hA.rcx, beq_ofNat (by omega) (by unfold n4; omega)] at hpc'
   by_cases hfin : layer = n4 layer
   · simp only [decide_eq_true hfin, ↓reduceIte] at hpc'
-    refine exit_ok hp c hK (hpc'.trans (hp.label label_21_at)) ?_
+    refine exit_ok hp C c hK (hpc'.trans (hp.label label_21_at)) ?_
     rw [hrax, ← hfin]; exact xs_layer c.hdim c.hl c.hb
   · simp only [decide_eq_false hfin, Bool.false_eq_true, ↓reduceIte] at hpc'
-    exact scalar hp c { hK with
+    exact scalar hp C c { hK with
       pc := by rw [hpc', Nat.add_assoc, b19_next]
       rax := hrax
       rcx := (hm'.regs .rcx _ (hk .rcx (by simp))).trans hA.rcx
@@ -860,14 +902,15 @@ theorem b19_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Mac
       lt := by omega }
 
 /-- **The 4-wide loop**, then `b19`, to the return. -/
-theorem loop4 (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
-    (hI : I4 k m0 d1 dim layer block ev i st) : Eventually (step1 Host.exe) (Done m0 dim layer block) st :=
+theorem loop4 (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
+    (hI : I4 k m0 d1 dim layer block ev i st) : Eventually tr (Done m0 dim layer block) st :=
   eventually_trans _ _ _ _
     (Sym.loop (Q := After4 k m0 d1 dim layer block ev)
       (I := fun n st => ∃ i, n = n4 layer - i ∧ I4 k m0 d1 dim layer block ev i st)
-      (fun _ _ ⟨_, hn, hI⟩ => Eventually.mono (l4_step hp c hI) fun _ h =>
+      (fun _ _ ⟨_, hn, hI⟩ => Eventually.monoR (l4_step hp C c hI) fun _ h =>
         h.imp id fun ⟨i', hlt, hI'⟩ => ⟨_, hn ▸ hlt, i', rfl, hI'⟩) ⟨i, rfl, hI⟩)
-    fun _ hA => b19_ok hp c hA
+    fun _ hA => b19_ok hp C c hA
 
 
 /-! ## From the 16-wide loop to the 4-wide loop -/
@@ -914,12 +957,13 @@ theorem or16 : ∀ l < 64, ∀ j < 4, BitVec.ofNat 64 (n16 l) ||| BitVec.ofNat 6
   decide
 
 /-- **`b17`**: the 4-wide loop's set-up. -/
-theorem b17_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
+theorem b17_ok (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
     (hM : Mid m0 d1 dim layer block ev st.data) (hpc : st.pc = Host.addrOf (k + b17Offset))
     (hrax : reg st.data .rax = xs dim layer block (n16 layer))
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 (n16 layer))
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 4611686018427387888) (h12 : 4 ≤ layer % 16) :
-    Eventually (step1 Host.exe) (I4 k m0 d1 dim layer block ev (n16 layer)) st := by
+    Eventually tr (I4 k m0 d1 dim layer block ev (n16 layer)) st := by
   have hl := c.layer_le
   have hlab : ∀ t ∈ twiddleTables, BytesAt d1 (Kraken.label! t.1).toBitVec t.2 ∧
       Mapped d1 (Kraken.label! t.1).toBitVec t.2.length ∧ NoWrap (Kraken.label! t.1).toBitVec t.2.length := c.tab
@@ -962,7 +1006,26 @@ theorem b17_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Mac
       |>.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .lit 4) (kb 2 _ _ rfl b1' 0 (by decide))
       |>.withVReg .mm0 (vecOk_vin' rfl)
   have hb17 : b17.IsInfixAt Host.prog (k + b17Offset) := b17_in_code.trans hp.1 (by simp [b17])
-  refine Twiddle.exec_at_ro hb17 p17.run hwf (fun _ h => by rw [p17_exit] at h; cases h) hpc hm fun st' hm' hpc' => ?_
+  have hP : ∀ l bs, (l, bs) ∈ twiddleTables → ∀ n, bs.length = n → ∀ i < n, Rd (L l + BitVec.ofNat 64 i) :=
+    fun l bs ht n hn i hi => C.pools (l, bs) ht _ (Cfg.inRange_base_add (show i < bs.length by omega))
+  have hE : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      (∀ i < n, Rd (b + BitVec.ofNat 64 i)) ∧ r ∈ env.roRegions := fun r b n h => by
+    rw [show env.regions = [(L ".LCPI638_0", 32), (L ".LCPI638_4", 8), (L ".LCPI638_1", 8)] from rfl] at h
+    rw [show env.roRegions = [0, 1, 2] from rfl]
+    match r, h with
+    | 0, h =>
+      cases h
+      exact ⟨hP ".LCPI638_0" ([0, 1, 2, 3].flatMap wordBytes) (by simp [twiddleTables]) 32
+        (by simp [length_wordBytes]), by decide⟩
+    | 1, h =>
+      cases h
+      exact ⟨hP ".LCPI638_4" (wordBytes 63) (by simp [twiddleTables]) 8 (length_wordBytes _), by decide⟩
+    | 2, h =>
+      cases h
+      exact ⟨hP ".LCPI638_1" (wordBytes 4) (by simp [twiddleTables]) 8 (length_wordBytes _), by decide⟩
+    | _ + 3, h => cases h
+  refine exec_atR C.lift hb17 p17.run hwf (fun _ h => by rw [p17_exit] at h; cases h) hpc hm
+    (fun r b n h => (hE r b n h).1) (fun r b n h hr => absurd (hE r b n h).2 hr) fun st' hm' hpc' => ?_
   obtain ⟨hrbx', hrcx', hr9', hr14', hk⟩ := p17_regs
   obtain ⟨hz0, hz1, hz2, hz3, hz4⟩ := p17_vregs
   have hreg : ∀ r ∈ [Reg64.rax, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r10, .r11, .r12, .r13, .r15],
@@ -1018,15 +1081,16 @@ theorem b17_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Mac
 
 /-- **After the 16-wide loop**: `b15` XORs the 16 lanes; the return, or `b16` and the scalar loop or
 `b17` and the 4-wide loop. -/
-theorem after16_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
-    (hA : After16 k m0 d1 dim layer block ev st) : Eventually (step1 Host.exe) (Done m0 dim layer block) st := by
+theorem after16_ok (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {st : MachineState}
+    (hA : After16 k m0 d1 dim layer block ev st) : Eventually tr (Done m0 dim layer block) st := by
   have hl := c.layer_le
   have hn16 : n16 layer ≤ layer := by unfold n16; omega
   have hb : b15.IsInfixAt Host.prog (k + b15Offset) := b15_in_code.trans hp.1 (by simp [b15])
   have hm : Match (Env.ofMachine st.data []) S15 st.data :=
     match_nil st.data |>.withVReg .mm0 (vecOk_vin _ _ _) |>.withVReg .mm2 (vecOk_vin _ _ _)
       |>.withVReg .mm9 (vecOk_vin _ _ _) |>.withVReg .mm10 (vecOk_vin _ _ _) |>.withVReg .mm11 (vecOk_vin _ _ _)
-  refine exec_at hb p15.run (Env.wf_nil st.data) (fun _ h => by rw [p15_exit] at h; cases h) hA.pc hm
+  refine exec_nilR C.lift hb p15.run (fun _ h => by rw [p15_exit] at h; cases h) hA.pc hm
     fun st' hm' hpc' => ?_
   have hk := p15_regs
   have hK := keep_of hm' p15_mem hA.toKeep fun r hr => by
@@ -1051,13 +1115,13 @@ theorem after16_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st :
   rw [hA.r11, hA.rcx, beq_ofNat (by omega) (by omega)] at hpc'
   by_cases hfin : layer = n16 layer
   · simp only [decide_eq_true hfin, ↓reduceIte] at hpc'
-    refine exit_ok hp c hK (hpc'.trans (hp.label label_21_at)) ?_
+    refine exit_ok hp C c hK (hpc'.trans (hp.label label_21_at)) ?_
     rw [hrax, ← hfin]; exact xs_layer c.hdim c.hl c.hb
   · simp only [decide_eq_false hfin, Bool.false_eq_true, ↓reduceIte] at hpc'
     -- `b16`: the test of `layer & 12`.
     have hpc16 : st'.pc = Host.addrOf (k + b16Offset) := by rw [hpc', Nat.add_assoc, b15_next]
     have hb16 : b16.IsInfixAt Host.prog (k + b16Offset) := b16_in_code.trans hp.1 (by simp [b16])
-    refine exec_at hb16 p16.run (Env.wf_nil st'.data) (fun _ h => by rw [p16_exit] at h; cases h) hpc16
+    refine exec_nilR C.lift hb16 p16.run (fun _ h => by rw [p16_exit] at h; cases h) hpc16
       ((match_nil st'.data).withVReg .mm0 (vecOk_vin _ _ _)) fun st2 hm2 hpc2 => ?_
     have hk2 := p16_regs
     have hreg2 : ∀ r, reg st2.data r = reg st'.data r := fun r => hm2.regs r _ (hk2 r (mem_allRegs r))
@@ -1084,7 +1148,7 @@ theorem after16_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st :
     by_cases h12 : layer % 16 < 4
     · -- Bits 2 and 3 clear: the scalar loop from `n16 layer`.
       simp only [h12, decide_true, ↓reduceIte] at hpc2
-      exact scalar hp c { hM2.toKeep with
+      exact scalar hp C c { hM2.toKeep with
         pc := hpc2.trans (hp.label label_17_at)
         rax := (hreg2 _).trans hrax
         rcx := (hreg2 _).trans ((hreg .rcx (by simp)).trans hA.rcx)
@@ -1093,14 +1157,15 @@ theorem after16_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st :
         rdi := hM2.rdi
         lt := by omega }
     · simp only [h12, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
-      exact eventually_trans _ _ _ _ (b17_ok hp c hM2 (by rw [hpc2, Nat.add_assoc, b16_next])
+      exact eventually_trans _ _ _ _ (b17_ok hp C c hM2 (by rw [hpc2, Nat.add_assoc, b16_next])
         ((hreg2 _).trans hrax) ((hreg2 _).trans ((hreg .rcx (by simp)).trans hA.rcx))
-        ((hreg2 _).trans ((hreg .rbx (by simp)).trans hA.rbx)) (by omega)) fun _ hI => loop4 hp c hI
+        ((hreg2 _).trans ((hreg .rbx (by simp)).trans hA.rbx)) (by omega)) fun _ hI => loop4 hp C c hI
 
 /-- **From the 16-wide loop's head to the return.** -/
-theorem from16 (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
-    (hI : I16 k m0 d1 dim layer block ev i st) : Eventually (step1 Host.exe) (Done m0 dim layer block) st :=
-  eventually_trans _ _ _ _ (loop16 hp c hI) fun _ hA => after16_ok hp c hA
+theorem from16 (hp : Placed code k) (C : TwIn tr Rd Wr m0 dim ev tb)
+    (c : Ctx m0 d1 dim layer block ev) {i : Nat} {st : MachineState}
+    (hI : I16 k m0 d1 dim layer block ev i st) : Eventually tr (Done m0 dim layer block) st :=
+  eventually_trans _ _ _ _ (loop16 hp C c hI) fun _ hA => after16_ok hp C c hA
 
 end
 

@@ -10,6 +10,9 @@ From `cO` to `c13` (`cO_step`), and from `c13` to `cX` (`c13_step`): the flags' 
 block's index `first >> log2 n` below it, else a panic. At `cX` the block's flag is region 3, born: a byte
 of the builder's flags' buffer or of the one `OnceLock::initialize` allocated (`OnceAt`), outer memory or
 not data memory at the entry.
+
+Both hold under any step relation that takes the steps that read `leadRd` and write the stack (`LiftL`): `cO_stepR`,
+`c13_stepR`, and `claim_tailR` from either cut.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -67,16 +70,21 @@ theorem once_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
   simp only [off]; rw [addr_add]; exact (p_mine h (show 288 + i < 328 by omega)).2.2.1
 
 /-- **From `cO` to `c13`.** -/
-theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cO_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually tr (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
         (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ?_
+  have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
+  -- the walk stores to the frame alone
+  have hsub : ∀ r ∈ cO.ro, r ∈ [1, 2] := by decide
+  have hled := lead_in (A := cO) hrt hS hreg
+  refine At2.walkRo hlift hp hA hsub hled (cuts := cuts) (jt := jumpTable code) (wORo.trans wO) ⟨trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   exact .done _ ⟨_, hA.nextF (B := c13) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limF) eO13_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
@@ -85,12 +93,23 @@ theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       hon.of_same hrt (same_leaf hrt hS hA rfl hm eO13_ww) (hm.kept_ro hA.wf) (once_off h) rfl,
       fun a ha hm0 => (same_leaf hrt hS hA rfl hm eO13_ww a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩⟩
 
+/-- `cO_stepR` in the plain step. -/
+theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s =>
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
+        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
+  cO_stepR liftL_step1 hp h hS hA
+
 /-- **From `c13` to `cX`**, or a panic. -/
-theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually tr (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
         (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
@@ -111,9 +130,18 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     simp only [off] at this
     rw [addr_add] at this
     exact this
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w13 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w13_noRet.1 w13P296 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w13_noRet.2 w13P321 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  -- the walk stores to the frame alone
+  have hsub : ∀ r ∈ c13.ro, r ∈ [1, 2] := by decide
+  have hled := lead_in (A := c13) hrt hS hreg
+  have hRd := hled.rdRo k s0.data
+  have hWr := hled.wrRo k s0.data
+  refine At2.walkRo hlift hp hA hsub hled (cuts := cuts) (jt := jumpTable code) (w13Ro.trans w13)
+    ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, _, hpc⟩ =>
+      (panic_walkRo hlift hp hA.wf w13_noRet.1 hsub (w13P296Ro.trans w13P296) hpc hm hRd hWr).monoR
+      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf w13_noRet.2 hsub (w13P321Ro.trans w13P321) hpc hm hRd hWr).monoR
+      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- the conditions: the flags' count the blocks', the block's index below it
   have hult := hc.1
@@ -218,6 +246,31 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     · rw [e 24 (by decide), ← heq]
       exact ProverAsm.Bus.X64.UsizeAt.of_eq hu8' fun i hi => hsame _ (hoff 296 i (by omega))
     · rw [e28]; exact low8_merge _ _
+
+/-- `c13_stepR` in the plain step. -/
+theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
+        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
+  c13_stepR liftL_step1 hp h hS hA
+
+/-- **From the claim's checks to the swap of the block's flag**: from `cO` or `c13` to `cX`, or a panic. -/
+theorem claim_tailR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
+    {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
+        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own) ∨
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
+        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
+        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
+  rcases hA with hA | hA
+  · exact (cO_stepR hlift hp h hS hA).bindR fun s ⟨g, hA⟩ => c13_stepR hlift hp h hS hA
+  · exact c13_stepR hlift hp h hS hA
 
 end
 

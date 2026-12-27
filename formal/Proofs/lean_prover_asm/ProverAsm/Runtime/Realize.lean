@@ -28,20 +28,23 @@ def RanTo {Loc : Type} (T : Nat) (steps : Claim → List (DataMem × Loc → Dat
 
 /-- **The trampoline's run of a claim is its steps in the model, segment by segment.** `Rep` relates the shared memory
 and the ghost state to the model's state; `At c m0 i` holds of a claim entered from `m0` at its boundary `i`, with the call of `Once::call` it has open; `Rd` and
-`Wr` are its footprint there; `Priv` the shared bytes that it needs unchanged while it waits; `Fin c` what a claim that
+`Wr` are its footprint there; `Priv` the shared bytes that it needs unchanged while it waits at
+that boundary; `Fin c` what a claim that
 has returned leaves behind for the end, and `Keep` the shared bytes that this needs. `seg` is told the words `held` on which
 another claim has a call of `Once::call` open, and where each other claim is that has taken a step: so a claim that finds a word
-RUNNING can show that its holder runs. `start` is told that the claims taken before are on earlier tasks, and that those of the same worker have returned. `A` says that no segment unmaps
-memory: then the claims that wait may use it (`False` promises nothing). -/
+RUNNING can show that its holder runs. `Mv` is what a claim that waits may know of another claim's segment besides
+`GhostStep`. `start` is told that the claims taken before are on earlier tasks, and that those of the same worker have
+returned. `A` says that no segment unmaps memory: then the claims that wait may use it (`False` promises nothing). -/
 structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
     (l0 : Claim → Loc) (Inv : DataMem → Prop) (Ready : Claim → DataMem → Prop) (Post : Ghost → DataMem → Prop)
     (Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop)
-    (Priv : Claim → MachineData → Ghost → BitVec 64 → Prop)
+    (Priv : Claim → MachineData → Nat → Ghost → Option OnceRun → MachineState → BitVec 64 → Prop)
     (Rd Wr : Claim → MachineData → Nat → Ghost → DataMem × (Claim → Loc) → BitVec 64 → Prop)
     (segs : Claim → List (List (DataMem × Loc → DataMem × Loc)))
     (At : Claim → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop)
     (Keep : Claim → Ghost → BitVec 64 → Prop)
-    (Fin : Claim → Ghost → DataMem → DataMem × (Claim → Loc) → Prop) : Prop where
+    (Fin : Claim → Ghost → DataMem → DataMem × (Claim → Loc) → Prop)
+    (Mv : Claim → Ghost → DataMem × (Claim → Loc) → Ghost → Prop) : Prop where
   init : Rep D.mem ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ (D.mem, l0)
   ghost : ∀ M γ s, Rep M γ s → GhostOk D.rt D.T γ M ∧ ∀ q, D.Local q → (M.get? q).isSome
   pool : ∀ M M' γ s, Rep M γ s → D.View M M' →
@@ -64,18 +67,20 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
       At c' m0' i' γ on' st' s ∧ ∀ o, on' = some o → held (reg o.m .rdi)) →
     let s' := runSteps (((segs c).getD i []).map (liftStep c)) s
     let oth := fun (F : Claim → MachineData → Nat → Ghost → DataMem × (Claim → Loc) → BitVec 64 → Prop) q ↦
-      ∃ c' m0' i' on' st', Concurrent c c' ∧ At c' m0' i' γ on' st' s ∧ F c' m0' i' γ s q
+      ∃ c' m0' i' on' st', Concurrent c c' ∧ At c' m0' i' γ on' st' s ∧
+        (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧ F c' m0' i' γ s q
     Eventually (RunStepIn Host.exe D.rt (Rd c m0 i γ s) (Wr c m0 i γ s))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (Rd c m0 i γ s) (Wr c m0 i γ s) (oth Rd) (oth Wr)
         held
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
           ¬ D.Fixed q) st₁ fun fr on' st' ↦
           ∃ γ', At c m0 (i + 1) γ' on' st' s' ∧ GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧
-            (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
+            Mv c γ s γ' ∧ (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
             (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
             ∀ c', RangesApart c c' → ∀ q, ¬ D.Local q →
               ((c.worker ≠ c'.worker ∧ ∃ m0' i' on₂ st₂, At c' m0' i' γ on₂ st₂ s ∧
-                (∀ p, ¬ D.Local p → st₂.data.dmem.get? p = st.data.dmem.get? p) ∧ Priv c' m0' γ q) ∨ Keep c' γ q) →
+                (∀ p, ¬ D.Local p → st₂.data.dmem.get? p = st.data.dmem.get? p) ∧
+                  Priv c' m0' i' γ on₂ st₂ q) ∨ Keep c' γ q) →
               st'.data.dmem.get? q = st.data.dmem.get? q) st
   excl : ∀ c c' m0 m0' i i' γ on on' st st' s q, Concurrent c c' → At c m0 i γ on st s → At c' m0' i' γ on' st' s →
     (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) → Wr c m0 i γ s q → ¬ D.Local q → ¬ Rd c' m0' i' γ s q ∧ ¬ Wr c' m0' i' γ s q
@@ -86,10 +91,10 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     (Rd c m0 i γ s q → Rd c m0 i γ' s' q) ∧ (Wr c m0 i γ s q → Wr c m0 i γ' s' q)
   stable : ∀ c c' m0 i γ γ' on st s s' M', At c m0 i γ on st s → OtherSeg D.T D.job.tasks segs c c' s s' →
     (∃ m0' i' on' st', i' < (segs c').length ∧ At c' m0' i' γ on' st' s ∧
-      s' = runSteps (((segs c').getD i' []).map (liftStep c')) s) →
+      s' = runSteps (((segs c').getD i' []).map (liftStep c')) s) → Mv c' γ s γ' →
     c.worker ≠ c'.worker → Rep M' γ' s' → GhostStep c'.worker γ γ' st.data.dmem M' →
     (A → Kept st.data.dmem M') →
-    (∀ q, D.Local q ∨ Priv c m0 γ q → M'.get? q = st.data.dmem.get? q) →
+    (∀ q, D.Local q ∨ Priv c m0 i γ on st q → M'.get? q = st.data.dmem.get? q) →
     At c m0 i γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   done : ∀ c m0 γ on st s, At c m0 (segs c).length γ on st s →
     (on = none ∧ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -201,11 +206,12 @@ section
 variable {D : Disp} {Loc : Type} {steps : Claim → List (DataMem × Loc → DataMem × Loc)}
   {l0 : Claim → Loc} {Inv : DataMem → Prop} {Ready : Claim → DataMem → Prop} {Post : Ghost → DataMem → Prop}
   {Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop}
-  {Priv : Claim → MachineData → Ghost → BitVec 64 → Prop}
+  {Priv : Claim → MachineData → Nat → Ghost → Option OnceRun → MachineState → BitVec 64 → Prop}
   {Rd Wr : Claim → MachineData → Nat → Ghost → DataMem × (Claim → Loc) → BitVec 64 → Prop}
   {segs : Claim → List (List (DataMem × Loc → DataMem × Loc))}
   {At : Claim → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop}
   {Keep : Claim → Ghost → BitVec 64 → Prop} {Fin : Claim → Ghost → DataMem → DataMem × (Claim → Loc) → Prop}
+  {Mv : Claim → Ghost → DataMem × (Claim → Loc) → Ghost → Prop}
 
 /-- The steps a worker has left. -/
 def remSteps (segs : Claim → List (List (DataMem × Loc → DataMem × Loc))) :
@@ -317,7 +323,8 @@ theorem view_refl {D : Disp} {a : DataMem} (hm : ∀ q, D.Local q → (a.get? q)
   fun q ↦ ⟨fun _ ↦ rfl, hm q⟩
 
 /-- **Steps that realize a model are safe on the machine.** -/
-theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready Post Rep Priv Rd Wr segs At Keep Fin)
+theorem CodeSteps.safe [Host] {A : Prop}
+    (h : CodeSteps D A steps l0 Inv Ready Post Rep Priv Rd Wr segs At Keep Fin Mv)
     {Pre : DataMem → Prop} (hrs : ReadySteps Pre Inv l0 Ready steps D.job.tasks) (hpre : Pre D.mem)
     (hrd : ∀ c, ClaimOf D.T D.job.tasks c → D.first ≤ c.start → Ready c D.mem)
     (hrest : ∀ w < D.T, AtRest D.tbs D.off ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem w) :
@@ -600,14 +607,14 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
       rw [feet_some hr'] at hq
       have R' := I.run v r' hr'
       exact ⟨r'.c, r'.m0, _, r'.once, r'.st, ⟨by rw [R.worker, R'.worker]; exact Ne.symm hv,
-        I.apart w v r r' (Ne.symm hv) hr hr'⟩, R'.at_, hq⟩
+        I.apart w v r r' (Ne.symm hv) hr hr'⟩, R'.at_, fun p hp ↦ ((R'.view p).1 hp).trans ((R.view p).1 hp).symm, hq⟩
     · rintro ⟨v, r', hv, hr', hq⟩
       rw [feet_some hr'] at hq
       have R' := I.run v r' hr'
       exact ⟨r'.c, r'.m0, _, r'.once, r'.st, ⟨by rw [R.worker, R'.worker]; exact Ne.symm hv,
-        I.apart w v r r' (Ne.symm hv) hr hr'⟩, R'.at_, hq⟩
+        I.apart w v r r' (Ne.symm hv) hr hr'⟩, R'.at_, fun p hp ↦ ((R'.view p).1 hp).trans ((R.view p).1 hp).symm, hq⟩
     · exact ⟨hq.1, by rw [← (R.view q).1 hq.1]; exact hq.2.1, hq.2.2⟩
-    obtain ⟨γ', hat, hgs, hfr, hka, hrst, hkeep⟩ := hG
+    obtain ⟨γ', hat, hgs, hmv, hfr, hka, hrst, hkeep⟩ := hG
     refine ⟨γ', hgs, hfr, fun C' hm ↦ ⟨runSteps (((segs r.c).getD i []).map (liftStep r.c)) s, ?_, ?_⟩⟩
     all_goals
       obtain ⟨hγ, hn, hV, hw, hoth⟩ := hm
@@ -637,7 +644,8 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
           have hlocM := (h.ghost _ _ _ hpool.1).2
           refine ⟨r₀, rfl, rfl, rfl, rfl, R₀.worker, R₀.of, by rw [hn]; exact R₀.taken, hVM, R₀.left, ?_⟩
           rw [hγ]
-          refine h.stable _ r.c _ _ _ _ _ _ _ _ M R₀.at_ ⟨R.of, hap, i, rfl⟩ ⟨r.m0, i, r.once, r.st, hilt, hat0, rfl⟩ hne (h.pool _ _ _ _ hpool.1 hVM).1 ?_ ?_ ?_
+          refine h.stable _ r.c _ _ _ _ _ _ _ _ M R₀.at_ ⟨R.of, hap, i, rfl⟩
+            ⟨r.m0, i, r.once, r.st, hilt, hat0, rfl⟩ hmv hne (h.pool _ _ _ _ hpool.1 hVM).1 ?_ ?_ ?_
           · rw [R.worker]
             exact ghostStep_congr hgsM (view_isSome R₀.view hloc) (view_isSome hVM hlocM)
           · intro ha q hq

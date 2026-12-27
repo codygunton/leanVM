@@ -23,7 +23,7 @@ vtable, which a worker could not supply: a worker runs with `IN_TASK` set, and t
   live blocks and the hole as they were (`HoleKept`), and the value at the result.
 - `MleEvalTaskSpec` stops only on an allocation failure (`SpecOrAlloc`).
 
-No caller proof yet; C8 (the claims job, `EvalsJobSpec`) is to use it. `S` is the stack of the run that calls it.
+`S` is the stack of the run that calls it.
 
 `MleEvalPre.task`: `mle_eval`'s precondition on the dispatching thread gives this one.
 -/

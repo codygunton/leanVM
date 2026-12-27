@@ -54,9 +54,6 @@ theorem ScratchAt.setAlive {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64
 
 variable [Kraken.Labels] {x : Ctx}
 
-theorem Ok.cxa (hx : Ok x) : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0 :=
-  hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
 /-- The callees' stack is the call's stack below the frame. -/
 theorem Ok.fb_sub (hx : Ok x) : x.fb - BitVec.ofNat 64 (x.S + 56) = x.lo := by
   obtain ⟨n1, n2, n3⟩ := hx.n_toNat
@@ -135,7 +132,8 @@ theorem own_rel {σ : RtState} {l : BitVec 64 × Nat} {d : DataMem} (hrt : RtAt 
 /-- **The runtime at a tile after a call** that keeps the live blocks and whose stack is the call's. -/
 theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d' : MachineData}
     {S : Nat} (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d)
-    (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) (hk0 : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem)
+    (ho : (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) [])
+    (hk0 : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem)
     (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
     (hh : x.HoleIn d.dmem) (hhk : HoleKept d d')
     (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
@@ -144,7 +142,8 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
   obtain ⟨-, hinv, hla, hso, hown, hgot, hth⟩ := hpost
   have unm : ∀ p, (d.dmem.get? p).isNone → x.Rel p ∨ Unm x.m0 p := fun p h ↦ hk0.isNoneRt h
   refine ⟨σ', l, ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, h3, fun b hb hn ↦ by rw [hlive]; exact h4 b hb hn,
-    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn, hth0.trans hth⟩, fun p hp ↦ ?_,
+    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn, hth0.trans hth⟩,
+    ⟨fun p hp ↦ ?_, fun b hb ↦ ho.2 b (by rw [← hlive]; exact hb)⟩,
     fun p hp hu ↦ hhk p hp (hh p hp hu)⟩
   · obtain ⟨hsc, hlv, hdis, hcell, htb, hwd, hoff⟩ := hts i hi
     refine ⟨hsc.of_sameOutside_rt hkp hso (fun j hj hm hR ↦ ?_) (fun q hq ho' ↦ ?_),
@@ -181,7 +180,7 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
       · exact .inr (.inl h')
     · exact h.elim
   · rcases hown p hp with h | h | h
-    · exact ho p h
+    · exact ho.1 p h
     · exact (unm p h).imp_left .inr
     · exact h.elim
 
@@ -242,7 +241,8 @@ public section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **`register`'s call**: from the head's leaf at the call to `c365`, at a tile's start (`PT`). -/
-theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g : Nat → BitVec 64}
+theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
+    (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) {S : SState}
     {st1 : MachineState} (hok : callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0))
@@ -287,7 +287,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     have hmap0 := hx.mappedH (c := head) rfl hHG (g17_eq hA') (hA'.fixed.regs .rdi) e18 e19 hr9 hr
       i hi
     rcases h with h | h | h
-    · rcases ho1 _ h with h | h
+    · rcases ho1.1 _ h with h | h
       · exact hout h
       · unfold Unm at h
         rw [Option.isNone_iff_eq_none.mp h] at hmap0
@@ -296,7 +296,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     · exact h
   refine Eventually.mono (At2.call (H' := Hh x) (P' := PT x) hA' hm hpc (hreg σ)
     ⟨hpre1, hm.df.trans hdf, (RtPre.gotAt hpre1 (List.singleton_sublist.mpr cxa_mem)
-      (areas := []) fun _ h ↦ absurd h List.not_mem_nil).1, hx.cxa⟩ rfl
+      (areas := []) fun _ h ↦ absurd h List.not_mem_nil).1, hcxa⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (x.S + 56) a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 h2 ↦ ?_)
     fun st2 h ↦ ⟨_, h⟩
@@ -308,7 +308,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
       (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)) → Foot x a := fun a h ↦ by
     rcases h with h | h | h | h | h
     · exact .inl (hWs a h)
-    · exact (ho1 a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
+    · exact (ho1.1 a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
     · exact .inl (outLow (hx.calleeStack hrsp1 h))
     · exact h.elim
     · exact (unm a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
@@ -330,23 +330,24 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
   · exact .inl h
   · exact .inr (.inl h)
 
-/-- **After `register`, `.L…_13`**: the state byte set to `0` (alive). -/
-theorem c365_c98 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) st := by
+/-- **After `register`, `.L…_13`**: the state byte set to `0` (alive). The run writes that byte only. -/
+theorem c365_c98L (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
+    Eventually C.tr
+      (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) ∧
+        SameOutside st.data.dmem st'.data.dmem (· = x.cell + 32#64)) st := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
   let env := c365.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
     show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
-  refine At2.walk hp hA w365 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR C.lift hp hA (headR_in (c := c365) hx rfl rfl (by decide) hA hin hHG) w365
+    ⟨trivial, trivial, trivial⟩
     ⟨?_, fun _ ⟨_, hc, _⟩ ↦ by
       have h := hc.1
       change CmpOp.apply .eq .W64 ((Sym.load 8 0 8).eval env) (BitVec.ofNat 64 0) = false at h
       rw [(cell_vals hx hb8 hrt).1] at h
       exact absurd h (by decide), trivial⟩
   intro st' ⟨hm, _, hpc⟩
-  refine .done _ ⟨gOf [] env, ?_⟩
   have hok := w365_0
   have hwi : writesWithin w365.S0 [(8, 32, 33)] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -355,6 +356,7 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   have hW := hm.sameOutside_within hA.wf hwi
   have hs32 : SameOutside st.data.dmem st'.data.dmem (· = x.cell + 32#64) :=
     hW.mono fun a h ↦ cell_lim32 hb8 h
+  refine .done _ ⟨⟨gOf [] env, ?_⟩, hs32⟩
   have hb : st'.data.dmem.get? (x.cell + 32#64) = some 0 := by
     have h := hm.bytesAt_write hb8 (o := 32) (n := 1) (v := .lit 0) (by decide) fun i hi ↦ by
       obtain rfl : i = 0 := by omega
@@ -376,6 +378,13 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     (fun q hq ↦ aliasesV_eval (c := c98) hx rfl hHG hVG hmo' q hq)
     (fun q hq ↦ by simp [c98, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w365_cov (H' := Hh x (gOf [] env)) fun _ h ↦ h) hP'
+
+/-- `c365_c98L` without its frame. -/
+theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
+    Eventually C.tr
+      (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) st :=
+  (c365_c98L hp hx hin hA).monoR fun _ h ↦ h.1
 
 end
 

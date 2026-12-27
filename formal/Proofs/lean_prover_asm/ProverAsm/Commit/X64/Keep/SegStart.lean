@@ -18,8 +18,8 @@ gives:
   `Regions`, from the sink's invariant (`MerkleInv`: the builder's and the tables' regions apart, not
   wrapping), the flags in `Arena`, each byte of them off the stack, none of the runtime's and apart from
   its GOT slots (`Safe`), and the rows apart from the builder and the flags;
-- `apreW_of_rep`: `AbsorbPreW` at a state whose memory meets the invariant and represents `x`, the
-  builder `x`'s (`builderAt_of_rep`), the flags `flagsOf`.
+- `apreW_of_call`: `AbsorbPreW` at a call of the sink whose memory represents `x`, the builder `x`'s, the
+  flags `flagsOf`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep

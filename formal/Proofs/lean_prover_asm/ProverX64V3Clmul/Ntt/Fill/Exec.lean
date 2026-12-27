@@ -14,6 +14,7 @@ loops'), the pushed registers at 136 to 176.
 - `headS p`: `.LStageFill_10`, the head of the loop with padding, `p` lanes of the octet padding:
   region 1 the stage's row (512 bytes, RSI at its 480), region `2 + k` lane `k`'s 64 bytes of the
   row (`keyS k`, its base plus `8 · (i << log_step)`, RAX the row `i`), empty for a padding lane.
+  The lanes' regions are read-only (`laneRo`).
   `row p` runs `rowPath p`, `tail p` the row's last block `b11` (`.LStageFill_42`), back to
   `.LStageFill_10` or out to `.LStageFill_45`.
 - `head0S`: `.LStageFill_44`, the head of the loop without padding (RCX the row); `rowU` runs its
@@ -31,6 +32,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Calib ProverX64V3Clmul.N
 
 @[expose] public section
 
+/-- The read-only regions of a row: the lanes' words of the message. -/
+def laneRo : List Nat := [2, 3, 4, 5, 6, 7, 8, 9]
+
 /-- R13 in the loop with padding: the row (RAX) shifted by `log_step`. -/
 def r13S : Sym := .bin .shl .W64 (.reg .rax) (.load 0 56 8)
 
@@ -47,7 +51,7 @@ def laneSize (p k : Nat) : Nat := if k < p then 0 else 64
 
 /-- **The head of the loop with padding**, `p` lanes padding. -/
 def headS (p : Nat) : SState :=
-  init (192 :: 512 :: (List.range 8).map (laneSize p)) [(.rsp, .ptr 0 0), (.rsi, .ptr 1 480)]
+  initRo laneRo (192 :: 512 :: (List.range 8).map (laneSize p)) [(.rsp, .ptr 0 0), (.rsi, .ptr 1 480)]
     (aliases := ((List.range 8).filter (p ≤ ·)).map fun k ↦ (keyS k, 2 + k, 0))
 
 /-- RDX in the loop without padding: the row (RCX) shifted by `log_step`. -/
@@ -63,7 +67,7 @@ def keyU (k : Nat) : Sym := .bin .add .W64 (baseU k) (.bin .mul .W64 rdxS (.lit 
 
 /-- **The head of the loop without padding.** -/
 def head0S : SState :=
-  init (192 :: 512 :: (List.range 8).map (laneSize 0)) [(.rsp, .ptr 0 0), (.rsi, .ptr 1 480)]
+  initRo laneRo (192 :: 512 :: (List.range 8).map (laneSize 0)) [(.rsp, .ptr 0 0), (.rsi, .ptr 1 480)]
     (aliases := (List.range 8).map fun k ↦ (keyU k, 2 + k, 0))
 
 /-- **The epilogue's state**: RSP the frame's base. -/

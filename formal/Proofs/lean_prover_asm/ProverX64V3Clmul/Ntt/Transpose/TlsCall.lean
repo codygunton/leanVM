@@ -57,7 +57,7 @@ theorem RtPre.mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The call of `__tls_get_addr`**: from the entry walk's call leaf to `c15`. -/
-theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
+theorem to_c15 (hx : Ok x) (hi : Idx x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     (hplt : PltJmp "__tls_get_addr") (htb : x.tbs 0 = tb) {st1 : MachineState}
     (hm : Match (entry.envAt k (g0 x) x.m0) wEntry.S1 st1.data)
     (hpc : Stop.Ok (entry.envAt k (g0 x) x.m0) k st1 (.call "__tls_get_addr@PLT" 15)) :
@@ -101,8 +101,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     RtPre.mono (ProverX64V3Clmul.Runtime.RtPre.of_push (S := x.S + 56) (j := 176)
       (by rw [show x.S + 56 + 176 = x.n by simp only [Ctx.n, tlmStack, tlmFrame]; omega]
           exact hx.rtPre) hrsp hk hpush) (by omega)
-  have htlsAt := hx.2.2.2.2.1
-  have htlsIn : (tlsIndex, 16) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+  obtain ⟨htlsAt, htlsOff⟩ := hi
   refine At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt x.σ0)
     ⟨hpre, by rw [hrdi]; exact fun i hi ↦ hk _ (htlsAt.1 i hi), by rw [hrdi]; exact htlsAt.2.1,
       hm.df.trans hx.1⟩ rfl (Rc := fun a ↦ x.σ0.own a ∨ scratch st1.data x.S a ∨
@@ -145,7 +144,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
       rw [BitVec.add_assoc, BitVec.add_comm tlsIndex, BitVec.add_sub_cancel, BitVec.toNat_add,
         BitVec.toNat_ofNat, BitVec.toNat_ofNat]
       omega
-    rw [hW _ fun h ↦ (hx.regions _ htlsIn _ hin).1 (hf _ h).1]
+    rw [hW _ fun h ↦ (htlsOff _ hin) (hf _ h).1]
     rfl
   refine ⟨hce, fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq ↦ by simp [c15, pro] at hq, fun q hq ↦ by simp [c15, pro] at hq, fun a h ↦ ?_, ?_⟩

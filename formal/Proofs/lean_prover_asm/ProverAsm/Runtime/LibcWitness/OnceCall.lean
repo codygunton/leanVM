@@ -130,7 +130,7 @@ theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runt
     · rcases h with h | h
       · unfold InRange at *; bv_omega
       · exact hoff q h (by unfold InRange at *; bv_omega)
-  refine exec_then (blk hp rfl (by simp [oc0])) e_oc0 hwf0 (fun _ h => nomatch h) hm0
+  refine exec_then (blk (b := oc0) hp rfl (by simp [oc0])) e_oc0 hwf0 (fun _ h => nomatch h) hm0
     fun st1 hm1 hpc1 => ?_
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq hwf0 rfl
   have hs1 : Saved m st1.data := Match.saved hm0 hm1 hwf0 rfl (by decide)
@@ -143,7 +143,7 @@ theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runt
       BitVec.toNat_ofNat]
     simp only [Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega)
-  rw [ite_eq_right (by rw [hw.2]; decide), nxt (i := 57) rfl] at hpc1
+  rw [ite_eq_right (by rw [hw.2]; decide), nxt (i := 57) (b := oc0) rfl] at hpc1
   -- `oc1`: the closure's `call_mut` word.
   let env1 := Env.ofMachine st1.data [(reg m .rdx + 32#64, 8)]
   have hwf1 : env1.WF := Env.wf_of ⟨⟨by rw [Env.ofMachine_mem0, hd1]; exact hf.1, hnwf⟩, trivial⟩
@@ -286,7 +286,7 @@ theorem once_done (hp : NativeRustcX64.Placed libc k) {rt : Runtime} {S : Nat} (
     trivial trivial trivial
   have hlw : env0.load 0 0 4 = BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi) 4) :=
     load4_of_wordAt (by rw [Env.ofMachine_mem0, hb0]; exact ⟨hwm, rfl⟩)
-  refine exec_then (blk hp rfl (by simp [oc0])) e_oc0 hwf0 (fun _ h => nomatch h) hm0
+  refine exec_then (blk (b := oc0) hp rfl (by simp [oc0])) e_oc0 hwf0 (fun _ h => nomatch h) hm0
     fun st1 hm1 hpc1 => ?_
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq hwf0 rfl
   have hs1 : Saved m st1.data := Match.saved hm0 hm1 hwf0 rfl (by decide)

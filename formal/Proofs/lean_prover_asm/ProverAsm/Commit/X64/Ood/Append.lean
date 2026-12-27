@@ -8,10 +8,12 @@ public meta import ProverAsm.Commit.X64.Ood.Walks
 
 The walk `wW` stores the value's limbs in the 24 bytes after the proof's (region 1), the proof's new length at
 `1216(%rsp)`, the claim at `2360(%rsp)` (the point's `Vec`, the offset `0`, the value) and the frame's slots from
-`2192` to `2432`, and stops at 3748 with RSP, RBP and R13 as at the start. There `OodPost` holds (`cW_step`): the
+`2192` to `2432`, and stops at 3748 with RSP, RBP and R13 as at the start. There `OodEnd` holds (`cW_run`): the
 runtime as after code that dispatches since the start, which may have freed the proof's old block; the sponge that
 observed the value; the proof's bytes and the value's in the block `pv`, grown from the old one (`Regrown`); the
-claim's point the challenges in their fresh block, its value the value's bytes.
+claim's point the challenges in their fresh block, its value the value's bytes. That is `OodPost`. `OodMore` has the
+copy of the commitment's `ProverData` at `2192`, `log_n` and the rate after it, the clear direction flag, the hole left
+alone, and the live block of the proof.
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -46,22 +48,184 @@ theorem frame_noPR (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
 
 end
 
+/-- `OodPost` with the runtime's state `σ'` at the stop named (`oodPost_iff`). -/
+@[expose] def OodPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat)
+    (stack : List K) (m m' : MachineData) : Prop :=
+  let z := (sampledN sponge (loc.logN m)).1
+  let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
+  ∃ ptr cap zp zcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m m') ∧
+    KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRange buf cap0 p) m.dmem m'.dmem ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
+      InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
+    ProverAsm.Statement.Transcript.X64.StateAt m'.dmem (loc.ps m)
+      (ProverAsm.Statement.Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
+    ProofBytesAt m'.dmem (loc.ps m) ptr (proof ++ value.toBytes) ∧ UsizeAt m'.dmem (off (loc.ps m) 240) cap ∧
+    Regrown S σ σ' T sc.lines m m' (buf, cap0) (ptr, cap) ∧
+    VecAt m'.dmem (loc.claim m) zp z.length ∧ BytesAt m'.dmem zp (z.flatMap E.toBytes) ∧
+    UsizeAt m'.dmem (loc.claim m) zcap ∧ Fresh S σ σ' m m' zp (24 * zcap) ∧
+    UsizeAt m'.dmem (off (loc.claim m) 24) 0 ∧ BytesAt m'.dmem (off (loc.claim m) 32) value.toBytes
+
+theorem oodPost_iff [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {loc : OodLoc} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat}
+    {stack : List K} {m m' : MachineData} : OodPost rt S σ T pool wp cell sc loc sponge proof buf cap0 stack m m' ↔
+      ∃ σ', OodPostAt rt S σ σ' T pool wp cell sc loc sponge proof buf cap0 stack m m' := .rfl
+
+/-- **What `ood_sample` leaves for the code after it, and `OodPost` does not say**, from its start `m0` to its stop `d`,
+the runtime there at `σ'`:
+
+- `data`, `logN`, `rate`: `pcs::Committed` at `2192(%rsp)`: the 168 bytes of the `ProverData` at `2720`, `log_n` and
+  `log_inv_rate`. The opening reads them there;
+- `df`: the direction flag is clear;
+- `hole`: the hole is left alone;
+- `ps`: the `ProverState` with its heap: the proof's block is live, also if it did not move, and the openings' `Vec` is
+  still empty. -/
+structure OodMore (σ' : RtState) (sponge : Sponge) (proof : List UInt8) (stack : List K) (m0 d : MachineData) :
+    Prop where
+  data : ∀ i < 168,
+    d.dmem.get? (frameAt m0 2192 + BitVec.ofNat 64 i) = m0.dmem.get? (frameAt m0 2720 + BitVec.ofNat 64 i)
+  logN : WordAt d.dmem (frameAt m0 2416) 8 (frameWord m0 120)
+  rate : WordAt d.dmem (frameAt m0 2424) 8 (frameWord m0 136)
+  df : d.df = false
+  hole : HoleKept m0 d
+  ps : ∃ pv p, ProverStateAt σ' d.dmem (proveOodLoc.ps m0)
+    (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0))
+    (proof ++ (valOf sponge stack m0).toBytes) [] ⟨pv, ⟨0, p⟩, []⟩
+
+/-- **The proof's block at the stop**, by the words of its `Vec` in the `ProverState` at `960(%rsp)`. -/
+@[expose] def proofBlockOf (m0 : MachineData) (d : DataMem) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off (frameAt m0 960) 248) 8), wordOf d (off (frameAt m0 960) 240) 8)
+
+/-- **The block of the claim's point at the stop**, by the words of its `Vec` in the claim at `2360(%rsp)`. -/
+@[expose] def claimBlockOf (m0 : MachineData) (d : DataMem) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off (frameAt m0 2360) 8) 8), 24 * wordOf d (frameAt m0 2360) 8)
+
+/-- **The two blocks that `ood_sample` leaves are no scratch line of the end, and share no byte**: the runtime goes from
+`σ` to `σ'` with the scratches' lines `lines'` at the end. -/
+@[expose] def OodBlocks [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (buf : BitVec 64) (cap0 : Nat) (m0 d : MachineData) : Prop :=
+  ∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m0 d ∧
+    Keep.OffLines T lines' (claimBlockOf m0 d.dmem) ∧ Keep.OffLines T lines' (proofBlockOf m0 d.dmem) ∧
+    ∀ q, InRange (proofBlockOf m0 d.dmem).1 (proofBlockOf m0 d.dmem).2 q →
+      ¬ InRange (claimBlockOf m0 d.dmem).1 (claimBlockOf m0 d.dmem).2 q
+
+/-- `OodPost`, `OodMore` and `OodBlocks` for one state of the runtime. -/
+@[expose] def OodEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
+    (m m' : MachineData) : Prop :=
+  ∃ σ', OodPostAt rt S σ σ' T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m m' ∧
+    OodMore σ' sponge proof stack m m' ∧ OodBlocks rt σ σ' T pool wp cell sc buf cap0 m m'
+
+theorem OodEnd.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
+    {m m' : MachineData} (h : OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack m m') :
+    OodPost rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m m' :=
+  oodPost_iff.mpr (h.imp fun _ h => h.1)
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
   {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
-/-- **`wW` to the stop**: from the append `cW`, the run reaches directive 3748 with `OodPost`. -/
-theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+/-- **The copy at `wW`'s leaf.** -/
+theorem cW_copy (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl1 σ0 T sc buf cap0))
+    {d : MachineData} (hm : Match (cW.envAt k g st.data) wW.S0 d) : (∀ i < 168,
+      d.dmem.get? (frameAt m0 2192 + BitVec.ofNat 64 i) = m0.dmem.get? (frameAt m0 2720 + BitVec.ofNat 64 i)) ∧
+      WordAt d.dmem (frameAt m0 2416) 8 (frameWord m0 120) ∧ WordAt d.dmem (frameAt m0 2424) 8 (frameWord m0 136) := by
+  obtain ⟨_, _, _, _, _, _, -, -, -, -, h26, -⟩ := hA.p
+  obtain ⟨hw1, hw2, hw3⟩ := wW_copy
+  have hF := h.2.2.1
+  have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  have hfbN := Fragment.fragBase_toNat hF.1
+  have h8 := hF.1
+  set env := cW.envAt k g st.data with henv
+  have h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896) := Fragment.region0 hA (size := 2888) rfl st.data
+  have hb0 : env.base 0 = Fragment.fragBase m0 := Env.base_eq h0
+  have hN : ∀ o < 2888, (rspOf m0 + BitVec.ofNat 64 o).toNat = (rspOf m0).toNat + o := fun o ho =>
+    toNat_add_ofNat _ _ (by omega)
+  have hfr : ∀ o < 2888, Fragment.InFrag m0 2888 (rspOf m0 + BitVec.ofNat 64 o) := fun o ho => by
+    unfold Fragment.InFrag
+    rw [inRange_iff (n := 2888 + 8) (x := Fragment.fragBase m0) hF.noWrap, hfbN, hN o ho]
+    omega
+  -- a frame byte that the way to the append did not write
+  have hst : ∀ o < 2888, ((8 ≤ o ∧ o < 320) ∨ 2720 ≤ o) →
+      st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 o) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 o) :=
+    fun o ho hr => hA.frame _ fun hw => by
+      rcases hw with ⟨q, hq, b, sz, hb, hlo, hhi⟩ | hw | hw | hw
+      · simp only [cW, dirtyM, dirtyS, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+          or_false] at hq
+        rcases hq with rfl | rfl | rfl | rfl | rfl <;>
+        · rw [h0, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, -⟩ := hb
+          rw [hN o ho, hfbN] at hlo hhi
+          dsimp only at hlo hhi
+          omega
+      · exact hw
+      · exact hw.2 ⟨_, List.mem_cons_self, hfr o ho⟩
+      · exact not_none_of_some (frame_facts h hS8 (hfr o ho)).1 hw
+  have hwr : ∀ {o : Nat} {v : Sym} (_ : o + 8 ≤ 2896), (∀ i < 8, findWrite 0 (o + i) wW.S0.mem = some (v, i)) →
+      ∀ i < 8, d.dmem.get? (Fragment.fragBase m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+        some (byteOf (v.eval env) i) := fun hle hw i hi => by
+    have := hm.bytesAt_write h0 hle hw i (by simpa using hi)
+    simpa using this
+  have hword : ∀ {o : Nat} {x : BitVec 64}, 8 ≤ o → o + 8 ≤ 2896 →
+      (∀ i < 8, d.dmem.get? (Fragment.fragBase m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = some (byteOf x i)) →
+      WordAt d.dmem (frameAt m0 (o - 8)) 8 x.toNat := fun {o x} h1 h2 hb => by
+    refine ProverAsm.Transcript.X64Tier.wordAt_of_bytes fun i hi => ?_
+    have := hb i hi
+    rwa [Fragment.fragBase_add m0 h1] at this
+  refine ⟨fun i hi => ?_, ?_, ?_⟩
+  · have h1 := hwr (o := 2200 + 8 * (i / 8)) (by omega) (hw1 (i / 8) (by omega)) (i % 8) (Nat.mod_lt _ (by decide))
+    have hsrc := hst (2720 + i) (by omega) (.inr (by omega))
+    have hsome := (frame_facts h hS8 (hfr (2720 + i) (by omega))).1
+    show d.dmem.get? (rspOf m0 + BitVec.ofNat 64 2192 + BitVec.ofNat 64 i) =
+      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 2720 + BitVec.ofNat 64 i)
+    rw [Fragment.fragBase_add m0 (j := 2200 + 8 * (i / 8)) (by omega), addr_add,
+      show 2200 + 8 * (i / 8) - 8 + i % 8 = 2192 + i by omega] at h1
+    rw [addr_add, addr_add, h1]
+    show some (byteOf (env.load 0 (2728 + 8 * (i / 8)) 8) (i % 8)) = _
+    rw [byteOf_load (Nat.mod_lt _ (by decide)) (by decide), hb0, ← addr_add,
+      Fragment.fragBase_add m0 (j := 2728 + 8 * (i / 8)) (by omega), addr_add,
+      show 2728 + 8 * (i / 8) - 8 + i % 8 = 2720 + i by omega]
+    show some ((st.data.dmem.get? _).getD 0) = _
+    rw [hsrc]
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hsome
+    rw [hx]
+    rfl
+  · have h1 := hword (o := 2424) (by decide) (by decide) (hwr (by decide) hw2)
+    have h2 : WordAt m0.dmem (frameAt m0 120) 8 (g 18).toNat := by
+      refine ProverAsm.Transcript.X64Tier.wordAt_of_bytes fun i hi => ?_
+      have hk := hA.m.known ⟨0, 128, 8, .var 18⟩ List.mem_cons_self i hi
+      rw [show (cW.envAt k g st.data).base 0 = Fragment.fragBase m0 from hb0, ← addr_add,
+        Fragment.fragBase_add m0 (j := 128) (by decide), addr_add] at hk
+      show m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 120 + BitVec.ofNat 64 i) = _
+      rw [addr_add, ← hst (120 + i) (by omega) (.inl (by omega))]
+      exact hk
+    have e : (g 18).toNat = frameWord m0 120 := h2.2.symm
+    rw [← e]
+    exact h1
+  · have h1 := hword (o := 2432) (by decide) (by decide) (hwr (by decide) hw3)
+    have e : (g 26).toNat = frameWord m0 136 := by
+      rw [h26, BitVec.toNat_ofNat]
+      exact Nat.mod_eq_of_lt (wordOf_lt_pow _ _ 8)
+    rw [← e]
+    exact h1
+
+/-- **`wW` to the stop**: from the append `cW`, the run reaches directive 3748 with `OodEnd`. -/
+theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl1 σ0 T sc buf cap0)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 3748) ∧
-      OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st'.data) st := by
-  refine At2.walk (cuts := cuts) (jt := jt) hp hA wW ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨hpc, ?_⟩,
-    trivial⟩
-  obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩, h24, h27, h25,
-    h26, hlimbs, -⟩ := hA.p
+      OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st'.data) st := by
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA wW ⟨trivial, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨hpc, ?_⟩, trivial⟩
+  obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr, hll, hhole⟩, h24,
+    h27, h25, h26, hlimbs, hdfW⟩ := hA.p
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, -, -⟩ := id h
   obtain ⟨hrbp, hr13, hrsp, hwW⟩ := wW_ok
   obtain ⟨hwV, hwL, hwC⟩ := wW_writes
@@ -229,22 +393,74 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hcl0 : UsizeAt s.data.dmem (proveOodLoc.claim m0) cap' := by
     have := hcw (j := 0) (by decide) (hload (o := 0) (by decide) hcapW) (by omega)
     rwa [show 8 * 0 = 0 from rfl, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-  refine ⟨σ, pv.ptr, pv.cap.toNat, BitVec.ofNat 64 ptr', cap', ?_, ?_, ⟨lines, ?_⟩,
-    (hA.kept.trans hk).off.mono fun _ h0 => h0.imp_left rtMem_of_rtL, ?_, ?_, ?_, ?_,
-    ⟨hrg.1.imp id fun hh b hb => Handed.keep (hh b hb) hk, hrg.2⟩, ?_, ?_, ?_,
-    ⟨Handed.keep hfr.1 hk, hfr.2⟩, ?_, ?_⟩
-  · -- RSP
-    have := hm.regs _ _ hrsp
-    simp only [Sym.eval] at this
-    rw [hb0] at this
-    exact (this.trans (Fragment.fragBase_add m0 (j := 8) (by omega))).trans (BitVec.add_zero _)
-  · -- RBP and R13
-    intro r hr
-    simp only [proveOodLoc, List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
-    · exact (hm.regs _ _ hrbp).trans h25
-    · exact (hm.regs _ _ hr13).trans h26
-  · -- the runtime and the pool: the walk writes none of their memory
+  -- the sponge's state
+  have hFs : ProverAsm.Statement.Transcript.X64.StateAt s.data.dmem (proveOodLoc.ps m0)
+      (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) := by
+    refine ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hs fun i hi => ?_
+    have hi' : i < 240 := hi
+    exact hkF 960 i (by omega) (by omega)
+  -- the proof's bytes and the value's
+  have hPB : ProofBytesAt s.data.dmem (proveOodLoc.ps m0) pv.ptr (proof ++ (valOf sponge stack m0).toBytes) := by
+    obtain ⟨⟨wcap, wptr, wlen, -⟩, -, hpb⟩ := hps.2.1
+    refine ⟨pv.cap.toNat, ?_, ?_, ?_, by rw [List.length_append, hvlen]; exact hroom, hliveB.2.2.2.1, hliveB.2.2.1,
+      by unfold NoWrap at hnwB ⊢; rw [List.length_append, hvlen]; omega, ?_⟩
+    · refine Bus.X64.usizeAt_of_wordAt (ProverAsm.Transcript.X64Tier.WordAt.keep wcap hs fun i hi => ?_) pv.cap.isLt
+      rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + BitVec.ofNat 64 i =
+        frameAt m0 960 + BitVec.ofNat 64 (240 + i) from addr_add _ _ _]
+      exact hkF 960 (240 + i) (by omega) (by omega)
+    · refine Bus.X64.usizeAt_of_wordAt ?_ pv.ptr.isLt
+      have := ProverAsm.Transcript.X64Tier.WordAt.keep wptr hs fun i hi => by
+        rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + 8#64 +
+          BitVec.ofNat 64 i = frameAt m0 960 + BitVec.ofNat 64 (248 + i) by
+            rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]
+            show off (rspOf m0) 960 + _ = off (rspOf m0) 960 + _
+            rw [show ProverAsm.Statement.TranscriptTier.proofOff + (8 + i) = 248 + i by
+              simp only [ProverAsm.Statement.TranscriptTier.proofOff]; omega]]
+        exact hkF 960 (248 + i) (by omega) (by omega)
+      rwa [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + 8#64 =
+        off (proveOodLoc.ps m0) 248 by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]] at this
+    · -- the new length, `24` more
+      have hx : ((Sym.bin .add .W64 (.lit 24) (.var 24)).eval env).toNat =
+          (proof ++ (valOf sponge stack m0).toBytes).length := by
+        rw [List.length_append, hvlen]
+        show (BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 24)).toNat = _
+        simp only [BinOp.apply, low_W64, ext_W64]
+        rw [h24, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+        omega
+      have := Bus.X64.usizeAt_of_bytes (d := s.data.dmem) (a := off (proveOodLoc.ps m0) 256)
+        (x := (Sym.bin .add .W64 (.lit 24) (.var 24)).eval env) fun i hi => by
+          have h' := hwr h0 (o := 1224) (by decide) hwL i hi
+          rw [Fragment.fragBase_add m0 (j := 1224) (by decide)] at h'
+          rw [show off (proveOodLoc.ps m0) 256 = off (rspOf m0) (1224 - 8) from off_add (rspOf m0) 960 256]
+          exact h'
+      rwa [hx] at this
+    · refine ProverAsm.Transcript.X64Tier.BytesAt.append
+        (ProverAsm.Transcript.X64Tier.BytesAt.keep hpb hs fun i hi => ?_) fun t ht => ?_
+      · have hq : InRange pv.ptr pv.cap.toNat (pv.ptr + BitVec.ofNat 64 i) :=
+          ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)
+        refine hkB _ hq fun h' => ?_
+        have hpN : (pv.ptr + BitVec.ofNat 64 proof.length).toNat = pv.ptr.toNat + proof.length :=
+          toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)
+        rw [inRange_iff (by rw [hpN]; unfold NoWrap at hnwB; omega), hpN,
+          toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)] at h'
+        omega
+      · rw [hvlen] at ht
+        have h' := hwr h1 (o := 8 * (t / 8)) (by omega) (hwV (t / 8) (by omega)) (t % 8) (Nat.mod_lt _ (by decide))
+        rw [h27, addr_add, show 8 * (t / 8) + t % 8 = t by omega] at h'
+        have hl := hlimbJ (t / 8) (by omega) (t % 8) (Nat.mod_lt _ (by decide))
+        rw [show 8 * (t / 8) + t % 8 = t by omega, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
+          Option.getD_some] at hl
+        rw [h']
+        exact congrArg some hl
+  -- the proof's capacity
+  have hCap : UsizeAt s.data.dmem (off (proveOodLoc.ps m0) 240) pv.cap.toNat := by
+    obtain ⟨⟨wcap, -, -, -⟩, -⟩ := hps.2.1
+    refine Bus.X64.usizeAt_of_wordAt (ProverAsm.Transcript.X64Tier.WordAt.keep wcap hs fun i hi => ?_) pv.cap.isLt
+    rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + BitVec.ofNat 64 i =
+      frameAt m0 960 + BitVec.ofNat 64 (240 + i) from addr_add _ _ _]
+    exact hkF 960 (240 + i) (by omega) (by omega)
+  -- the runtime and the pool: the walk writes none of their memory
+  have hDs : DispatchRt rt σ0 σ pool wp cell T sc [(buf, cap0)] lines m0 s.data := by
     refine hD.keep hk hs (fun q hw => ?_) fun l hl i hi hw => ?_
     · rcases hWc q hw with h' | h' | h'
       · have hfr := hWF q (.inl h')
@@ -275,6 +491,32 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       · exact hF.gotApart l hl i hi (hWF _ (.inl h'))
       · exact hF.gotApart l hl i hi (hWF _ (.inr h'))
       · exact hD.1.2.2.2.1 _ hbl.1 l hl i hi (hψ _ h')
+  -- the two blocks by their words
+  have hcb : claimBlockOf m0 s.data.dmem = (BitVec.ofNat 64 ptr', 24 * cap') := by
+    have h8 : UsizeAt s.data.dmem (off (frameAt m0 2360) 8) ptr' :=
+      hcw (j := 1) (by decide) (hload (o := 8) (by decide) hptrW) hptrZ.1
+    unfold claimBlockOf
+    rw [(Bus.X64.wordAt_of_usizeAt h8).2, (Bus.X64.wordAt_of_usizeAt (a := frameAt m0 2360) hcl0).2]
+  have hpb : proofBlockOf m0 s.data.dmem = (pv.ptr, pv.cap.toNat) := by
+    obtain ⟨_, -, h248, -⟩ := id hPB
+    unfold proofBlockOf
+    rw [(Bus.X64.wordAt_of_usizeAt (a := off (frameAt m0 960) 248) h248).2,
+      (Bus.X64.wordAt_of_usizeAt (a := off (frameAt m0 960) 240) hCap).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine ⟨σ, ⟨pv.ptr, pv.cap.toNat, BitVec.ofNat 64 ptr', cap', ?_, ?_, ⟨lines, hDs⟩,
+    (hA.kept.trans hk).off.mono fun _ h0 => h0.imp_left rtMem_of_rtL, ?_, hFs, hPB, hCap,
+    ⟨hrg.1.imp id fun hh b hb => Handed.keep (hh b hb) hk, hrg.2⟩, ?_, ?_, ?_,
+    ⟨Handed.keep hfr.1 hk, hfr.2⟩, ?_, ?_⟩, ?_, ⟨lines, hDs, hcb ▸ hll.1, hpb ▸ hll.2, fun q hq => ?_⟩⟩
+  · -- RSP
+    have := hm.regs _ _ hrsp
+    simp only [Sym.eval] at this
+    rw [hb0] at this
+    exact (this.trans (Fragment.fragBase_add m0 (j := 8) (by omega))).trans (BitVec.add_zero _)
+  · -- RBP and R13
+    intro r hr
+    simp only [proveOodLoc, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact (hm.regs _ _ hrbp).trans h25
+    · exact (hm.regs _ _ hr13).trans h26
   · -- memory changed only in the arguments' regions, the frame's slots and what code that dispatches may write
     intro a ha
     refine (hs a fun hw => ha ?_).trans (hA.frame a fun hw => ha ?_)
@@ -311,67 +553,6 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       · exact hw.elim
       · exact hw.elim .inl fun hb => .inr (.inl ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hb⟩)
       · exact .inl (.inr (.inr (.inl hw)))
-  · -- the sponge's state
-    refine ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hs fun i hi => ?_
-    have hi' : i < 240 := hi
-    exact hkF 960 i (by omega) (by omega)
-  · -- the proof's bytes and the value's
-    obtain ⟨⟨wcap, wptr, wlen, -⟩, -, hpb⟩ := hps.2.1
-    refine ⟨pv.cap.toNat, ?_, ?_, ?_, by rw [List.length_append, hvlen]; exact hroom, hliveB.2.2.2.1, hliveB.2.2.1,
-      by unfold NoWrap at hnwB ⊢; rw [List.length_append, hvlen]; omega, ?_⟩
-    · refine Bus.X64.usizeAt_of_wordAt (ProverAsm.Transcript.X64Tier.WordAt.keep wcap hs fun i hi => ?_) pv.cap.isLt
-      rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + BitVec.ofNat 64 i =
-        frameAt m0 960 + BitVec.ofNat 64 (240 + i) from addr_add _ _ _]
-      exact hkF 960 (240 + i) (by omega) (by omega)
-    · refine Bus.X64.usizeAt_of_wordAt ?_ pv.ptr.isLt
-      have := ProverAsm.Transcript.X64Tier.WordAt.keep wptr hs fun i hi => by
-        rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + 8#64 +
-          BitVec.ofNat 64 i = frameAt m0 960 + BitVec.ofNat 64 (248 + i) by
-            rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]
-            show off (rspOf m0) 960 + _ = off (rspOf m0) 960 + _
-            rw [show ProverAsm.Statement.TranscriptTier.proofOff + (8 + i) = 248 + i by
-              simp only [ProverAsm.Statement.TranscriptTier.proofOff]; omega]]
-        exact hkF 960 (248 + i) (by omega) (by omega)
-      rwa [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + 8#64 =
-        off (proveOodLoc.ps m0) 248 by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]] at this
-    · -- the new length, `24` more
-      have hx : ((Sym.bin .add .W64 (.lit 24) (.var 24)).eval env).toNat = (proof ++ (valOf sponge stack m0).toBytes).length := by
-        rw [List.length_append, hvlen]
-        show (BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 24)).toNat = _
-        simp only [BinOp.apply, low_W64, ext_W64]
-        rw [h24, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-        omega
-      have := Bus.X64.usizeAt_of_bytes (d := s.data.dmem) (a := off (proveOodLoc.ps m0) 256)
-        (x := (Sym.bin .add .W64 (.lit 24) (.var 24)).eval env) fun i hi => by
-          have h' := hwr h0 (o := 1224) (by decide) hwL i hi
-          rw [Fragment.fragBase_add m0 (j := 1224) (by decide)] at h'
-          rw [show off (proveOodLoc.ps m0) 256 = off (rspOf m0) (1224 - 8) from off_add (rspOf m0) 960 256]
-          exact h'
-      rwa [hx] at this
-    · refine ProverAsm.Transcript.X64Tier.BytesAt.append
-        (ProverAsm.Transcript.X64Tier.BytesAt.keep hpb hs fun i hi => ?_) fun t ht => ?_
-      · have hq : InRange pv.ptr pv.cap.toNat (pv.ptr + BitVec.ofNat 64 i) :=
-          ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)
-        refine hkB _ hq fun h' => ?_
-        have hpN : (pv.ptr + BitVec.ofNat 64 proof.length).toNat = pv.ptr.toNat + proof.length :=
-          toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)
-        rw [inRange_iff (by rw [hpN]; unfold NoWrap at hnwB; omega), hpN,
-          toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)] at h'
-        omega
-      · rw [hvlen] at ht
-        have h' := hwr h1 (o := 8 * (t / 8)) (by omega) (hwV (t / 8) (by omega)) (t % 8) (Nat.mod_lt _ (by decide))
-        rw [h27, addr_add, show 8 * (t / 8) + t % 8 = t by omega] at h'
-        have hl := hlimbJ (t / 8) (by omega) (t % 8) (Nat.mod_lt _ (by decide))
-        rw [show 8 * (t / 8) + t % 8 = t by omega, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
-          Option.getD_some] at hl
-        rw [h']
-        exact congrArg some hl
-  · -- the proof's capacity
-    obtain ⟨⟨wcap, -, -, -⟩, -⟩ := hps.2.1
-    refine Bus.X64.usizeAt_of_wordAt (ProverAsm.Transcript.X64Tier.WordAt.keep wcap hs fun i hi => ?_) pv.cap.isLt
-    rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + BitVec.ofNat 64 i =
-      frameAt m0 960 + BitVec.ofNat 64 (240 + i) from addr_add _ _ _]
-    exact hkF 960 (240 + i) (by omega) (by omega)
   · -- the claim's point: the point's `Vec`'s header
     have hp64 : ptr' < 2 ^ 64 := hptrZ.1
     refine ⟨cap', hcl0, ?_, hcw (j := 2) (by decide) (hload (o := 16) (by decide) hlenW) hlenZ.1, hleZ, h63Z,
@@ -425,6 +606,36 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       Option.getD_some] at hl
     rw [ha, h', hev]
     exact congrArg some hl
+  · -- what `OodPost` does not say
+    obtain ⟨hc1, hc2, hc3⟩ := cW_copy h hS8 hA hm
+    obtain ⟨-, ⟨-, hblk, -⟩, ⟨ho1, ho2, ho3, ho4⟩, hob, hos, -, hdj⟩ := hps
+    obtain ⟨c, u1, u2, u3, hle, -, -, -, hbs⟩ := hPB
+    have hc : c = pv.cap.toNat :=
+      (Bus.X64.wordAt_of_usizeAt u1).2.symm.trans (Bus.X64.wordAt_of_usizeAt hCap).2
+    have hkeep : ∀ {bs : List (BitVec 64 × Nat)}, ProverAsm.Statement.TranscriptTier.BlocksLive σ st.data.dmem bs →
+        ProverAsm.Statement.TranscriptTier.BlocksLive σ s.data.dmem bs := fun hb b hbm =>
+      ⟨(hb b hbm).1, fun i hi => hk _ ((hb b hbm).2.1 i hi), (hb b hbm).2.2⟩
+    have hps8 : ∀ o, frameAt m0 960 + BitVec.ofNat 64 o + 8#64 = frameAt m0 960 + BitVec.ofNat 64 (o + 8) := fun o =>
+      addr_add _ o 8
+    have hps16 : ∀ o, frameAt m0 960 + BitVec.ofNat 64 o + 16#64 = frameAt m0 960 + BitVec.ofNat 64 (o + 16) :=
+      fun o => addr_add _ o 16
+    have hw : ∀ {o v : Nat}, 264 ≤ o → o + 8 ≤ 288 → WordAt st.data.dmem (frameAt m0 960 + BitVec.ofNat 64 o) 8 v →
+        WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 o) 8 v := fun {o v} h1 h2 hwv =>
+      ProverAsm.Transcript.X64Tier.WordAt.keep hwv hs fun i hi => by
+        rw [addr_add]
+        exact hkF 960 (o + i) (by omega) (by omega)
+    refine ⟨hc1, hc2, hc3, hm.df.trans hdfW, hole_walk hhole hA.wf rfl hm, pv, BitVec.ofNat 64 p, hFs,
+      ⟨⟨Bus.X64.wordAt_of_usizeAt hCap, ?_, ?_, hc ▸ hle⟩, hkeep hblk, hbs⟩,
+      ⟨hw (by decide) (by decide) ho1, ?_, ?_, ho4⟩,
+      hkeep hob, hos, fun i hi => absurd hi (Nat.not_lt_zero _), hdj⟩
+    · exact (hps8 240).symm ▸ Bus.X64.wordAt_of_usizeAt u2
+    · exact (hps16 240).symm ▸ Bus.X64.wordAt_of_usizeAt u3
+    · exact (hps8 264).symm ▸ hw (o := 272) (by decide) (by decide) ((hps8 264) ▸ ho2)
+    · exact (hps16 264).symm ▸ hw (o := 280) (by decide) (by decide) ((hps16 264) ▸ ho3)
+  · -- the two blocks are apart
+    rw [hpb] at hq
+    rw [hcb]
+    exact (hbo q hq).1
 
 end
 
