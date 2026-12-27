@@ -27,9 +27,9 @@ include hp h
 /-- **The loop with padding**, from row `i`. -/
 theorem loop_pad (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (hd : R.Head i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b50Offset) ∧ R.Done st'.data) st :=
+    Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b50Offset) ∧ R.Done st'.data) st :=
   Sym.loop (fun n s ↦ ∃ i, n = R.rows - i ∧ i < R.rows ∧ s.pc = Host.addrOf (k + b12Offset) ∧ R.Head i s.data)
-    (fun _ s ⟨i, hn, hi, hpc, hd⟩ ↦ (row_step hp h h1 hi hpc hd).mono fun s' hs' ↦ by
+    (fun _ s ⟨i, hn, hi, hpc, hd⟩ ↦ (row_step hp h h1 hi hpc hd).monoR fun s' hs' ↦ by
       rcases hs' with ⟨hpc', hi', hd'⟩ | hdone
       · exact .inr ⟨_, by omega, i + 1, rfl, hi', hpc', hd'⟩
       · exact .inl hdone)
@@ -38,9 +38,9 @@ theorem loop_pad (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
 /-- **The loop without padding**, from row `i`. -/
 theorem loop_unpad (hp0 : R.p = 0) {i : Nat} (hi : i < R.rows) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b49Offset)) (hd : R.HeadU i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b50Offset) ∧ R.Done st'.data) st :=
+    Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b50Offset) ∧ R.Done st'.data) st :=
   Sym.loop (fun n s ↦ ∃ i, n = R.rows - i ∧ i < R.rows ∧ s.pc = Host.addrOf (k + b49Offset) ∧ R.HeadU i s.data)
-    (fun _ s ⟨i, hn, hi, hpc, hd⟩ ↦ (rowU_step hp h hp0 hi hpc hd).mono fun s' hs' ↦ by
+    (fun _ s ⟨i, hn, hi, hpc, hd⟩ ↦ (rowU_step hp h hp0 hi hpc hd).monoR fun s' hs' ↦ by
       rcases hs' with ⟨hpc', hi', hd'⟩ | hdone
       · exact .inr ⟨_, by omega, i + 1, rfl, hi', hpc', hd'⟩
       · exact .inl hdone)
@@ -48,7 +48,7 @@ theorem loop_unpad (hp0 : R.p = 0) {i : Nat} (hi : i < R.rows) {st : MachineStat
 
 /-- **The epilogue**: from `.LStageFill_45` with the rows written, the return meets `FillPost`. -/
 theorem epilogue {st : MachineState} (hpc : st.pc = Host.addrOf (k + b50Offset)) (hd : R.Done st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+    Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
       FillPost R.st R.msg R.m0 st'.data) st := by
   let env := frameEnv R.m0 st.data fillStack []
   have hF := frame_noWrap' h
@@ -60,8 +60,16 @@ theorem epilogue {st : MachineState} (hpc : st.pc = Host.addrOf (k + b50Offset))
     match_ofMachine ⟨rfl, trivial⟩ ⟨by
       show reg st.data .rsp = env.base 0 + BitVec.ofInt 64 0
       rw [hb0, hd.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩ trivial trivial trivial
-  refine exec_at (b50_in_code.trans hp.1 (List.cons_ne_nil _ _)) epi.run hwf
-    (fun l hl ↦ by rw [epi_exit] at hl; cases hl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ?_
+  have hacc : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ j < n,
+      InRange R.F (fillStack + 8) (b + BitVec.ofNat 64 j) := fun r b n hb j hj ↦ by
+    have hb' : [(R.F, fillStack + 8)][r]? = some (b, n) := hb
+    rcases r with _ | r
+    · cases hb'
+      exact in_of_self hF hj
+    · simp at hb'
+  refine exec_atAcc (b50_in_code.trans hp.1 (List.cons_ne_nil _ _)) epi.run hwf.toWFRo
+    (fun l hl ↦ by rw [epi_exit] at hl; cases hl) hpc hm (fun r b n hb j hj ↦ Rd_frame (hacc r b n hb j hj))
+    (fun r b n hb _ j hj ↦ Wr_frame (hacc r b n hb j hj)) fun st2 hm2 hpc2 ↦ .done _ ?_
   have hdm : st2.data.dmem = st.data.dmem := hm2.dmem_eq hwf epi_mem
   have hsame : ∀ j < 8, st.data.dmem.get? (rspOf R.m0 + BitVec.ofNat 64 j) =
       R.m0.dmem.get? (rspOf R.m0 + BitVec.ofNat 64 j) := fun j hj ↦ by

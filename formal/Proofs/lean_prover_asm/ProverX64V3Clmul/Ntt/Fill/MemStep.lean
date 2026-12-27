@@ -56,7 +56,7 @@ omit h hi in
 /-- A run of row `i` that writes only the row changes memory only there. -/
 theorem same_row (hm : Match (R.env i d) S d') (hwf : (R.env i d).WF) (hw : writesIn S = true) :
     SameOutside d.dmem d'.dmem (InRange (R.rowAddr i) 512) := by
-  refine KeccakF.same_region hm hwf (r := 1) (by rw [Env.ofMachine_regions, region_getElem? (by decide)]; rfl)
+  refine KeccakF.same_region hm hwf (r := 1) ((region_getElem? (by decide)).trans rfl)
     (fun w hw' ↦ ?_) (le_refl _)
   simp only [writesIn, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw
   exact hw w hw'
@@ -112,7 +112,7 @@ theorem memInv_step (hm : Match (R.env i d) S d') (hwf : (R.env i d).WF) (hrow :
       have hrow' := hrow
       simp only [rowOk, List.all_eq_true, List.mem_range, beq_iff_eq] at hrow'
       have hb := Match.bytesAt_write hm (r := 1) (o := 8 * j) (n := 8) (b := R.rowAddr i') (sz := 512)
-        (by rw [Env.ofMachine_regions, region_getElem? (by decide)]; rfl) (by omega)
+        ((region_getElem? (by decide)).trans rfl) (by omega)
         (fun t ht ↦ hrow' j hj t ht)
       rw [show R.rowAddr i' + BitVec.ofNat 64 (8 * j) = R.s + BitVec.ofNat 64 (8 * (64 * i' + j)) by
         unfold rowAddr

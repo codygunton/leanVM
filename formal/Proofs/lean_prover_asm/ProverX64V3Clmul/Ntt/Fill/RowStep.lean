@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Ntt.Fill.MemStep
 `row_step`: from the head of the loop with padding at row `i` (`.LStageFill_10`, `Head`), the
 machine runs the row's path (`rowPath p`, its tests the padding tests) and `b11`, writing the row:
 back at the head at row `i + 1`, or at `.LStageFill_45` after the last row (`Done`).
+The run reads `Run.Rd` and writes `Run.Wr`.
 `rowU_step`: the same for the loop without padding (`.LStageFill_44`, `HeadU`, the block `b49`).
 -/
 
@@ -51,7 +52,7 @@ include hp h
 /-- **A row of the loop with padding.** -/
 theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (hd : R.Head i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + b12Offset) ∧ i + 1 < R.rows ∧ R.Head (i + 1) st'.data) ∨
         (st'.pc = Host.addrOf (k + b50Offset) ∧ R.Done st'.data)) st := by
   obtain ⟨S, c, hpa, hrun, hct, S', x, htail, hok⟩ := row_facts h1 p_le
@@ -61,10 +62,11 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
   obtain ⟨cs, hx, hcx⟩ := execPath_of_part hrun
   have hc : c = condsB cs := (Exit.cond.inj hcx).1
   subst hc
-  have hwf : (R.env i st.data).WF := wf_env h hi hd.mem.kept
+  have hwf : (R.env i st.data).WF := wf_row h hi hd.mem.kept
   have hcs := condsB_eval (condTest_eval (fun j hj ↦ laneCond_eval h hd hj) hct)
   have hhead := pathAt_headD hpa'
-  refine path_then hwf.toWFRo _ _ (linked_pathAt hp _ hpa') hx hcs (match_headS h hd) ?_ fun st1 hm1 hpc1 ↦ ?_
+  refine path_thenR (row_acc h hi (d := st.data)) hwf.toWFRo _ _ (linked_pathAt hp _ hpa') hx hcs
+    (match_headS h hd) ?_ fun st1 hm1 hpc1 ↦ ?_
   · rw [hpc]
     cases js with
     | nil => cases hhead
@@ -72,8 +74,13 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
   simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨hx2, hrax⟩, hrsi⟩, hrsp⟩, hkeep⟩, hrow⟩, hwr⟩ := hok
   subst hx2
-  refine exec_at (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) htail hwf (fun l hl ↦ by cases hl) hpc1 hm1
-    fun st2 hm2 hpc2 ↦ .done _ ?_
+  obtain ⟨m1, pc1⟩ := st1
+  have e1 : pc1 = _ := hpc1
+  subst e1
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (row_acc h hi (d := st.data)) (exec_soundE
+    (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) htail hwf.toWFRo (fun l hl ↦ by cases hl) hm1))
+    fun st2 hs2 ↦ .done _ ?_
+  obtain ⟨hm2, hpc2⟩ := hs2
   have hkept : ∀ r ∈ keepP, reg st2.data r = reg st.data r := fun r hr ↦ hm2.regs r _ (hkeep r hr)
   have hsame := same_row hm2 hwf hwr
   have hmem := memInv_step h hi hm2 hwf hrow hwr hd.mem
@@ -81,7 +88,7 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
   have hF : reg st2.data .rsp = R.F := by
     rw [show reg st2.data .rsp = _ from hm2.regs .rsp _ hrsp]
     show (R.env i st.data).base 0 + BitVec.ofInt 64 0 = R.F
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    rw [env_base, region_getElem? (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     rfl
   have hC : (SBool.cmp .eq .W64 (.reg .rbp) (.bin .add .W64 (.reg .rax) (.lit 1))).eval (R.env i st.data) =
       decide (R.rows = i + 1) := by
@@ -106,7 +113,7 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
       · rw [hkept .rbp (by simp [keepP]), hd.rbp]
       · rw [show reg st2.data .rsi = _ from hm2.regs .rsi _ hrsi]
         show (R.env i st.data).base 1 + BitVec.ofInt 64 992 = _
-        rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+        rw [env_base, region_getElem? (by decide)]
         exact rowAddr_succ i
       · rw [hkept .r10 (by simp [keepP]), hd.r10]
       · rw [hkept .rdx (by simp [keepP]), hd.rdx]
@@ -128,29 +135,35 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
 /-- **A row of the loop without padding.** -/
 theorem rowU_step (hp0 : R.p = 0) {i : Nat} (hi : i < R.rows) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b49Offset)) (hd : R.HeadU i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + b49Offset) ∧ i + 1 < R.rows ∧ R.HeadU (i + 1) st'.data) ∨
         (st'.pc = Host.addrOf (k + b50Offset) ∧ R.Done st'.data)) st := by
   have hok := rowU_ok
   simp only [rowUOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨hx2, hrcx⟩, hrsi⟩, hrsp⟩, hkeep⟩, hrow⟩, hwr⟩ := hok
   rw [← hp0] at hrow
-  have hwf : (R.env i st.data).WF := wf_env h hi hd.mem.kept
-  refine exec_at (b49_in_code.trans hp.1 (List.cons_ne_nil _ _)) rowU.run hwf
-    (fun l hl ↦ by rw [hx2] at hl; cases hl) hpc (match_head0S h hp0 hd) fun st2 hm2 hpc2 ↦ .done _ ?_
-  have hkept : ∀ r ∈ keepU, reg st2.data r = reg st.data r := fun r hr ↦ hm2.regs r _ (hkeep r hr)
+  obtain ⟨m1, pc1⟩ := st
+  have e1 : pc1 = _ := hpc
+  subst e1
+  change R.HeadU i m1 at hd
+  have hwf : (R.env i m1).WF := wf_row h hi hd.mem.kept
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (row_acc h hi (d := m1)) (exec_soundE
+    (b49_in_code.trans hp.1 (List.cons_ne_nil _ _)) rowU.run hwf.toWFRo
+    (fun l hl ↦ by rw [hx2] at hl; cases hl) (match_head0S h hp0 hd))) fun st2 hs2 ↦ .done _ ?_
+  obtain ⟨hm2, hpc2⟩ := hs2
+  have hkept : ∀ r ∈ keepU, reg st2.data r = reg m1 r := fun r hr ↦ hm2.regs r _ (hkeep r hr)
   have hsame := same_row hm2 hwf hwr
   have hmem := memInv_step h hi hm2 hwf hrow hwr hd.mem
   have hdf : st2.data.df = R.m0.df := hm2.df.trans hd.df
   have hF : reg st2.data .rsp = R.F := by
     rw [show reg st2.data .rsp = _ from hm2.regs .rsp _ hrsp]
-    show (R.env i st.data).base 0 + BitVec.ofInt 64 0 = R.F
-    rw [Env.base_ofMachine_eq, region_getElem? (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    show (R.env i m1).base 0 + BitVec.ofInt 64 0 = R.F
+    rw [env_base, region_getElem? (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     rfl
   have hC : (SBool.not (.cmp .eq .W64 (.reg .r8) (.bin .add .W64 (.reg .rcx) (.lit 1)))).eval
-      (R.env i st.data) = !decide (R.rows = i + 1) := by
+      (R.env i m1) = !decide (R.rows = i + 1) := by
     simp only [SBool.eval, Sym.eval]
-    rw [show (R.env i st.data).regs .r8 = _ from hd.r8, show (R.env i st.data).regs .rcx = _ from hd.rcx,
+    rw [show (R.env i m1).regs .r8 = _ from hd.r8, show (R.env i m1).regs .rcx = _ from hd.rcx,
       add_one_ofNat, eq_ofNat rows_lt (by have := rows_lt (R := R); omega)]
   rw [hx2] at hpc2
   simp only [PcOk, hC] at hpc2
@@ -166,11 +179,11 @@ theorem rowU_step (hp0 : R.p = 0) {i : Nat} (hi : i < R.rows) {st : MachineState
     · refine ⟨?_, ?_, hF, ?_, frame_kept h hi hsame (by decide) hd.logStep, fun k' hk8 ↦ ?_, hmem, hdf⟩
       · rw [show reg st2.data .rcx = _ from hm2.regs .rcx _ hrcx]
         simp only [Sym.eval]
-        rw [show (R.env i st.data).regs .rcx = _ from hd.rcx, add_one_ofNat]
+        rw [show (R.env i m1).regs .rcx = _ from hd.rcx, add_one_ofNat]
       · rw [hkept .r8 (by simp [keepU]), hd.r8]
       · rw [show reg st2.data .rsi = _ from hm2.regs .rsi _ hrsi]
-        show (R.env i st.data).base 1 + BitVec.ofInt 64 992 = _
-        rw [Env.base_ofMachine_eq, region_getElem? (by decide)]
+        show (R.env i m1).base 1 + BitVec.ofInt 64 992 = _
+        rw [env_base, region_getElem? (by decide)]
         exact rowAddr_succ i
       · refine (hkept _ ?_).trans (hd.lanes k' hk8)
         match k', hk8 with

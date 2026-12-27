@@ -23,8 +23,9 @@ namespace Run
 
 @[expose] public section
 
-/-- The entry's environment: region 0 the frame, region 1 `Stage`. -/
-abbrev env0 (R : Run) : Env := frameEnv R.m0 R.m0 fillStack [(reg R.m0 .rdi, 48)]
+/-- The entry's environment: region 0 the frame, region 1 `Stage`, read-only. -/
+abbrev env0 (R : Run) : Env :=
+  { frameEnv R.m0 R.m0 fillStack [(reg R.m0 .rdi, 48)] with roRegions := [1] }
 
 end
 
