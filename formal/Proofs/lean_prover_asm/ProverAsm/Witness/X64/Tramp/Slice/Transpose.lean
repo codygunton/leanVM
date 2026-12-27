@@ -5,6 +5,8 @@ public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
 -- The walks' states, which `decide +kernel` unfolds.
 import all ProverAsm.Witness.X64.Tramp.Slice.Walks
+public import ProverAsm.Witness.X64.Transpose.Rows
+public meta import ProverAsm.Witness.X64.Transpose.Rows
 
 /-!
 # The slice's transpose on the machine
@@ -46,6 +48,9 @@ def TransposeOk : Bool :=
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
 theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by heavy_decide
 theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by heavy_decide
 theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by heavy_decide
@@ -67,11 +72,62 @@ def map2 : List Nat := [1, 512, 4, 8, 16, 32, 64, 128, 256, 2, 1024, 2048]
 def map3 : List Nat := [256, 2, 4, 8, 16, 32, 64, 128, 1, 512, 1024, 2048]
 def map4 : List Nat := [1, 2, 4, 8, 64, 128, 256, 512, 1024, 2048, 16, 32]
 
-theorem s0_map : MapOk (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 = true := by heavy_decide
-theorem s1_map : MapOk (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 = true := by heavy_decide
-theorem s2_map : MapOk (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 = true := by heavy_decide
-theorem s3_map : MapOk (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 = true := by heavy_decide
-theorem s4_map : MapOk (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 = true := by heavy_decide
+/-! Each map in eight blocks of eight words (`mapOk_of_blocks`), one kernel check each. -/
+
+theorem s0_b0 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 0 = true := by heavy_decide
+theorem s0_b1 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 1 = true := by heavy_decide
+theorem s0_b2 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 2 = true := by heavy_decide
+theorem s0_b3 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 3 = true := by heavy_decide
+theorem s0_b4 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 4 = true := by heavy_decide
+theorem s0_b5 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 5 = true := by heavy_decide
+theorem s0_b6 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 6 = true := by heavy_decide
+theorem s0_b7 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 7 = true := by heavy_decide
+theorem s0_map : MapOk (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 = true :=
+  mapOk_of_blocks s0_b0 s0_b1 s0_b2 s0_b3 s0_b4 s0_b5 s0_b6 s0_b7
+
+theorem s1_b0 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 0 = true := by heavy_decide
+theorem s1_b1 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 1 = true := by heavy_decide
+theorem s1_b2 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 2 = true := by heavy_decide
+theorem s1_b3 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 3 = true := by heavy_decide
+theorem s1_b4 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 4 = true := by heavy_decide
+theorem s1_b5 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 5 = true := by heavy_decide
+theorem s1_b6 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 6 = true := by heavy_decide
+theorem s1_b7 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 7 = true := by heavy_decide
+theorem s1_map : MapOk (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 = true :=
+  mapOk_of_blocks s1_b0 s1_b1 s1_b2 s1_b3 s1_b4 s1_b5 s1_b6 s1_b7
+
+theorem s2_b0 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 0 = true := by heavy_decide
+theorem s2_b1 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 1 = true := by heavy_decide
+theorem s2_b2 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 2 = true := by heavy_decide
+theorem s2_b3 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 3 = true := by heavy_decide
+theorem s2_b4 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 4 = true := by heavy_decide
+theorem s2_b5 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 5 = true := by heavy_decide
+theorem s2_b6 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 6 = true := by heavy_decide
+theorem s2_b7 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 7 = true := by heavy_decide
+theorem s2_map : MapOk (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 = true :=
+  mapOk_of_blocks s2_b0 s2_b1 s2_b2 s2_b3 s2_b4 s2_b5 s2_b6 s2_b7
+
+theorem s3_b0 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 0 = true := by heavy_decide
+theorem s3_b1 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 1 = true := by heavy_decide
+theorem s3_b2 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 2 = true := by heavy_decide
+theorem s3_b3 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 3 = true := by heavy_decide
+theorem s3_b4 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 4 = true := by heavy_decide
+theorem s3_b5 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 5 = true := by heavy_decide
+theorem s3_b6 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 6 = true := by heavy_decide
+theorem s3_b7 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 7 = true := by heavy_decide
+theorem s3_map : MapOk (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 = true :=
+  mapOk_of_blocks s3_b0 s3_b1 s3_b2 s3_b3 s3_b4 s3_b5 s3_b6 s3_b7
+
+theorem s4_b0 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 0 = true := by heavy_decide
+theorem s4_b1 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 1 = true := by heavy_decide
+theorem s4_b2 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 2 = true := by heavy_decide
+theorem s4_b3 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 3 = true := by heavy_decide
+theorem s4_b4 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 4 = true := by heavy_decide
+theorem s4_b5 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 5 = true := by heavy_decide
+theorem s4_b6 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 6 = true := by heavy_decide
+theorem s4_b7 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 7 = true := by heavy_decide
+theorem s4_map : MapOk (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 = true :=
+  mapOk_of_blocks s4_b0 s4_b1 s4_b2 s4_b3 s4_b4 s4_b5 s4_b6 s4_b7
 
 theorem s0_src : SrcAll s0.S0 768 256 = true := srcAll_of_map s0_map
 theorem s1_src : SrcAll s1.S0 768 768 = true := srcAll_of_map s1_map
