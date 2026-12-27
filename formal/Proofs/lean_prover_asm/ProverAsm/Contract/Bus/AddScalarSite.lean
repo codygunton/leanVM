@@ -1,78 +1,80 @@
 module
 
-public import ProverAsm.Contract.Prove.TranscriptAnnounce
+public import ProverAsm.Contract.Prove.AddScalarSite
 
 /-!
-# `add_scalar` inlined into `leaf::prove_balance`: the last claim's site
+# `add_scalar` inlined into `leaf::prove_balance`: the three sites with calls
 
-`prove_bytecode_shares` sends its last scalar with `ps.add_scalar(x)`, inlined (pinned assembly lines 121030 to
-121050, directives 5909 to 5925): the scalar's three words are loaded from the address at `56(%rsp)`, spilled at
-`272(%rsp)`, `FiatShamirState::observe` is called on the `ProverState` whose address is at `2520(%rsp)` (the last stack
-argument), the words are spilled again and `ProverState::send` appends them. This is one of the four out-of-line calls
-of `observe` in the pinned code.
+`prove_balance` has three inlined `ps.add_scalar(x)` that keep `FiatShamirState::observe` and `ProverState::send` as
+calls. In all, the scalar is spilled at `272(%rsp)` and the `ProverState`'s address is at `2520(%rsp)`, the last stack
+argument.
 
-`SitePre` and `SitePost` state the fragment.
+- `jobSite`, directives 5274 to 5284 (pinned assembly lines 120356 to 120369): a job's value, which `mle_eval_par` has
+  left at `1248(%rsp)`; `observe` reads it there;
+- `shareSite`, directives 5552 to 5568 (lines 120661 to 120681): a table's value, two words at `208(%rsp)` and the third
+  in RBX; the code also sets R14 and the word at `32(%rsp)` to 16;
+- `balanceSite`, directives 5909 to 5925 (lines 121030 to 121050): the last scalar of `prove_bytecode_shares`, read at
+  the address at `56(%rsp)`.
+
+`JobPre`, `SharePre` and `SitePre` state the entries; the exits are `SitePost` of the sites, with what is named above.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Contract.Bus.AddScalarSite
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.AddScalarSite
 open ProverAsm.Statement.Commit.X64 (frameAt)
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
-/-- The frame's bytes from RSP that the fragment knows: up to the last stack argument. -/
-abbrev frameBytes : Nat := 2528
+/-- The fragment's frame: up to the last stack argument (RBX, R12 and R15 take the scalar's words). -/
+def balanceSite : Site where
+  frame := 2528
+  spill := 272
+  psSlot := 2520
+  writes := [(272, 24)]
+  keep := [.rbp, .r13, .r14]
 
-/-- The callee-saved registers the fragment keeps (RBX, R12 and R15 take the scalar's words). -/
-def keptRegs : List Reg64 := [.rbp, .r13, .r14]
-
-/-- **The entry state** (5909), with `S` bytes of stack below RSP and the runtime at `σ`: the scalar `x` at `xa`, the
-`ProverState` at `ps` with no grind's challenge, the two addresses in the frame; the stack with the frame, the round
-constants, the scalar, the `ProverState` and its blocks pairwise apart; the frame and the `ProverState` none of the
-runtime's and off its GOT slots. -/
+/-- **The entry state** (5909): the fragment's (`SiteAt`), and the scalar `x` at `xa`, whose address is in the frame,
+apart from the stack and the frame. -/
 structure SitePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
-    (openings : List (List UInt8)) (h : PsHeap) (x : E) (xa ps : BitVec 64) (m : MachineData) : Prop where
-  df : m.df = false
-  align : (rspOf m).toNat % 16 = 0
-  rtPre : RtPre rt S σ m
-  frame : Mapped m.dmem (rspOf m) frameBytes
-  own : NotOwned σ [(rspOf m, frameBytes), (ps, psSize)]
-  got : GotApart (rspOf m) frameBytes
-  gotPs : GotApart ps psSize
-  rc : RcAt m.dmem
+    (openings : List (List UInt8)) (h : PsHeap) (x : E) (xa ps : BitVec 64) (m : MachineData) : Prop
+    extends SiteAt balanceSite rt S σ sponge proof openings h ps m where
   argX : WordAt m.dmem (frameAt m 56) 8 xa.toNat
-  argPs : WordAt m.dmem (frameAt m 2520) 8 ps.toNat
   xAt : BytesAt m.dmem xa x.toBytes
-  psAt : ProverStateAt σ m.dmem ps sponge proof openings h
-  ground : sponge.ground = none
-  apart : Disjoint ((rspOf m - BitVec.ofNat 64 S, S + frameBytes) :: (rcAddr, rcSize) :: (xa, scalarSize) ::
-    (ps, psSize) :: h.blocks)
+  xWrap : NoWrap xa scalarSize
+  xApart : Apart (rspOf m - BitVec.ofNat 64 S) (S + balanceSite.frame) xa scalarSize
 
-/-- **The state after `send`** (5925): the scalar observed and its bytes appended to the proof; RSP and `keptRegs` as at
-the start; the runtime at some `σ'`, the proof's block the old one or a new one that replaces it among the live blocks,
-made of bytes the runtime owned or of the old block; memory changed only on the stack below RSP, in the spill slot, in
-the `ProverState`, its old block and the runtime's memory. -/
-structure SitePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
-    (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m m' : MachineData) (σ' : RtState)
-    (pv : VecHdr) : Prop where
-  df : m'.df = false
-  rsp : rspOf m' = rspOf m
-  regs : ∀ r ∈ keptRegs, reg m' r = reg m r
-  inv : rt.Inv σ' m'.dmem
-  liveApart : LiveApart σ' m'.dmem
-  got : GotSlots σ' m'.dmem
-  threads : SameThreads σ σ'
-  own : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p
-  psAt : ProverStateAt σ' m'.dmem ps (observed sponge x) (proof ++ x.toBytes) openings { h with proof := pv }
-  live : LiveSwap σ σ' (h.proof.block 1) (pv.block 1)
-  block : pv.block 1 = h.proof.block 1 ∨ ∀ b ∈ pv.block 1, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
-    (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions (h.proof.block 1) (b.1 + BitVec.ofNat 64 i)
-  kept : KeptOff (fun p ↦ σ.own p ∨ InRegions (h.proof.block 1) p) m.dmem m'.dmem
-  same : SameOutside m.dmem m'.dmem fun p ↦ σ.own p ∨ (m.dmem.get? p).isNone ∨ scratch m S p ∨
-    InRange (frameAt m 272) scalarSize p ∨ InRange ps psSize p ∨ InRegions (h.proof.block 1) p
+/-- The jobs loop's fragment. -/
+def jobSite : Site where
+  frame := 2528
+  spill := 272
+  psSlot := 2520
+  writes := [(272, 24)]
+  keep := [.rbp, .rbx, .r12, .r13, .r14, .r15]
+
+/-- **The entry state of a job's value** (5274): the fragment's (`SiteAt`), and the value `x` at `1248(%rsp)`. -/
+structure JobPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+    (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m : MachineData) : Prop
+    extends SiteAt jobSite rt S σ sponge proof openings h ps m where
+  xAt : BytesAt m.dmem (frameAt m 1248) x.toBytes
+
+/-- The bytecode table's fragment (R14 takes the count 16, also stored at `32(%rsp)`). -/
+def shareSite : Site where
+  frame := 2528
+  spill := 272
+  psSlot := 2520
+  writes := [(272, 24), (32, 8)]
+  keep := [.rbp, .rbx, .r12, .r13, .r15]
+
+/-- **The entry state of a table's value** (5552): the fragment's (`SiteAt`), and the value `x`, its first two words at
+`208(%rsp)` and the third in RBX. -/
+structure SharePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+    (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m : MachineData) : Prop
+    extends SiteAt shareSite rt S σ sponge proof openings h ps m where
+  words : BytesAt m.dmem (frameAt m 208) (K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1))
+  word2 : reg m .rbx = (x.limb 2).lane.toBitVec
 
 end ProverAsm.Contract.Bus.AddScalarSite
 
