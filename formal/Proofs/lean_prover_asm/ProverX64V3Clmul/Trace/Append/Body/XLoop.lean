@@ -24,6 +24,12 @@ of `xSpillM`, RSP `F + 48`). The blocks take the job's invariant (`XCtx`: `Appen
 chunk's `AppendFits.chunk`.
 
 `xl_loop`: from task `t`'s head, every task's rows written, to `.LBB507_95` (`XDone`).
+
+THE SAME CODE ELSEWHERE. The `MUL` table's inline path (`MulInline.lean`) is these blocks at other places, with other labels: its
+jumps out (`.LBB507_95` and the three panics) go to other labels. So the proofs are taken for any segment `seg` whose walks are
+these with their labels moved by a map `f` (`XLoopCode seg f`): `xl_head_of`, `xl_row_of`, `xl_next_of`, `xl_task_of`,
+`xl_loop_of`, the end at `f ".LRowSetAppend_95"` (`XDoneL`). `xl_head` … `xl_loop` are their instances at `xLoopSeg`, `f = id`
+(`xLoopCode`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -90,6 +96,85 @@ set_option Elab.async false
 sym_walk wXlHead := run xLoopSeg (jumpTable xLoopSeg) xCuts 11 xHeadS
 sym_walk wXlRow := run xLoopSeg (jumpTable xLoopSeg) xCuts 32 xRowS
 sym_walk wXlNext := run xLoopSeg (jumpTable xLoopSeg) xCuts 7 xNextS
+
+@[expose] public section
+
+/-! ## The same code at other labels -/
+
+/-- A stop with its label moved by `f`, if it jumps out. -/
+def stopRelabel (f : Label → Label) : Stop → Stop
+  | .out l => .out (f l)
+  | s => s
+
+/-- A leaf with its stop's label moved by `f`. -/
+def Leaf.relabel (f : Label → Label) (lf : Leaf) : Leaf := { lf with stop := stopRelabel f lf.stop }
+
+/-- **The inline loop's code at `seg`**: its walks are `xLoopSeg`'s, their labels out moved by `f`. -/
+structure XLoopCode (seg : List Directive) (f : Label → Label) : Prop where
+  head : run seg (jumpTable seg) xCuts 11 xHeadS =
+    (run xLoopSeg (jumpTable xLoopSeg) xCuts 11 xHeadS).map (List.map (Leaf.relabel f))
+  row : run seg (jumpTable seg) xCuts 32 xRowS =
+    (run xLoopSeg (jumpTable xLoopSeg) xCuts 32 xRowS).map (List.map (Leaf.relabel f))
+  next : run seg (jumpTable seg) xCuts 7 xNextS =
+    (run xLoopSeg (jumpTable xLoopSeg) xCuts 7 xNextS).map (List.map (Leaf.relabel f))
+
+/-- `xLoopSeg` is its own code, no label moved. -/
+theorem xLoopCode : XLoopCode xLoopSeg id :=
+  ⟨by rw [wXlHead]; rfl, by rw [wXlRow]; rfl, by rw [wXlNext]; rfl⟩
+
+end
+
+/-! ## The `MUL` table's copy of the loop
+
+The `MUL` table's inline path, blocks 203 to 212 (`.LBB507_172`), is `xLoopSeg` instruction for instruction, at other labels.
+Its walks are here, where the `XOR` walks' states unfold. -/
+
+@[expose] public section
+
+/-- The `MUL` table's inline path, blocks 203 (`.LBB507_172`) to 212. -/
+def mulLoopSeg : List Directive :=
+  b203 ++ (b204 ++ (b205 ++ (b206 ++ (b207 ++ (b208 ++ (b209 ++ (b210 ++ (b211 ++ b212))))))))
+
+theorem mulLoopSeg_in_code : mulLoopSeg.IsInfixAt code b203Offset := by
+  have h211 := isInfixAt_append_of' b211_in_code b211_next b212_in_code
+  have h210 := isInfixAt_append_of' b210_in_code b210_next h211
+  have h209 := isInfixAt_append_of' b209_in_code b209_next h210
+  have h208 := isInfixAt_append_of' b208_in_code b208_next h209
+  have h207 := isInfixAt_append_of' b207_in_code b207_next h208
+  have h206 := isInfixAt_append_of' b206_in_code b206_next h207
+  have h205 := isInfixAt_append_of' b205_in_code b205_next h206
+  have h204 := isInfixAt_append_of' b204_in_code b204_next h205
+  exact isInfixAt_append_of' b203_in_code b203_next h204
+
+theorem mulLoopSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed mulLoopSeg (K + b203Offset) :=
+  Placed.infix hp mulLoopSeg_in_code (append_ne_nil (ne_nil_of_length b203_length (by decide)))
+
+/-- The `MUL` table's labels for the `XOR` table's: the loop's end and the three panics. -/
+def mulRelabel (l : Label) : Label :=
+  if l = ".LRowSetAppend_95" then ".LRowSetAppend_203"
+  else if l = ".LRowSetAppend_649" then ".LRowSetAppend_652"
+  else if l = ".LRowSetAppend_648" then ".LRowSetAppend_651"
+  else if l = ".LRowSetAppend_647" then ".LRowSetAppend_650"
+  else l
+
+theorem mulRelabel_end : mulRelabel ".LRowSetAppend_95" = ".LRowSetAppend_203" := by
+  simp [mulRelabel]
+
+end
+
+sym_walk wMlHead := run mulLoopSeg (jumpTable mulLoopSeg) xCuts 11 xHeadS
+sym_walk wMlRow := run mulLoopSeg (jumpTable mulLoopSeg) xCuts 32 xRowS
+sym_walk wMlNext := run mulLoopSeg (jumpTable mulLoopSeg) xCuts 7 xNextS
+
+public section
+
+/-- **The `MUL` table's inline loop is the `XOR` table's**, its labels moved by `mulRelabel`. -/
+theorem mulLoopCode : XLoopCode mulLoopSeg mulRelabel :=
+  ⟨wMlHead.trans (by rw [wXlHead]; simp [Leaf.relabel, stopRelabel, mulRelabel]; exact ⟨rfl, rfl, rfl⟩),
+    wMlRow.trans (by rw [wXlRow]; simp [Leaf.relabel, stopRelabel, mulRelabel]; exact ⟨rfl, rfl, rfl⟩),
+    wMlNext.trans (by rw [wXlNext]; simp [Leaf.relabel, stopRelabel, mulRelabel]; rfl)⟩
+
+end
 
 @[expose] public section
 
@@ -170,11 +255,15 @@ end
 section
 variable [Kraken.Labels]
 
-/-- **The tasks done** (`.LBB507_95`): RSP the frame, the direction flag clear, memory `m0`'s kept, with all the tasks' rows
+/-- **The tasks done**, at the label `l`: RSP the frame, the direction flag clear, memory `m0`'s kept, with all the tasks' rows
 written outside the spill slot. -/
-def XDone (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! ".LRowSetAppend_95" ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
+def XDoneL (l : Label) (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! l ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
     Kept m0.dmem st.data.dmem ∧ MemAt (xSpillM F m0) 16 (doneTo .drow L 0 L.n 0 m0.dmem) st.data.dmem
+
+/-- **The `XOR` table's tasks done** (`.LBB507_95`). -/
+def XDone (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
+  XDoneL ".LRowSetAppend_95" L F m0 st
 
 end
 
@@ -185,11 +274,12 @@ public section
 /-! ## The blocks -/
 
 section
-variable [Host] {k : Nat} {L : AppendLayout} {F : BitVec 64} {m0 : MachineData}
+variable [Host] {k : Nat} {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} {seg : List Directive}
+  {f : Label → Label}
 
 /-- **A task's head**: to the task's end for an empty task, else to its first row. `t` below the tasks' length: the bounds
 check's panic is not reached. -/
-theorem xl_head (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
+theorem xl_head_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : XOuter k L F m0 t st) :
     Eventually (step1 Host.exe) (fun st' ↦ if L.len t = 0 then XNext k L F m0 t st' else XInner k L F m0 t 0 st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
@@ -250,7 +340,10 @@ theorem xl_head (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t : Nat} (ht : t < L
       XRegs L F t d :=
     fun hm' h1 h2 h3 h4 ↦ ⟨(hm'.regs .rsp _ h1).trans hx.rsp, hm'.df.trans hx.df,
       (hm'.regs .rax _ h3).trans (add_ofInt_zero _), (hm'.regs .rdi _ h2).trans hx.rdi, (hm'.regs .r15 _ h4).trans hx.r15⟩
-  refine walk_then hp wXlHead hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
+  have hW := hL.head
+  rw [wXlHead] at hW
+  dsimp only [Option.map, List.map, Leaf.relabel, stopRelabel] at hW
+  refine walk_then hp hW hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- `t` past the tasks' length: the bounds check's panic, not reached.
     rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     exfalso
@@ -305,9 +398,10 @@ theorem xl_head (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t : Nat} (ht : t < L
 
 /-- **The tasks' loop's end**: `t + 1` against the task count in R15; to `.LBB507_95` past the last task, else to the next
 task's head. -/
-theorem xl_next (hp : Placed xLoopSeg k) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n) {st : MachineState}
-    (hs : XNext k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st := by
+theorem xl_next_of (hp : Placed seg k) (hL : XLoopCode seg f) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
+    {st : MachineState} (hs : XNext k L F m0 t st) :
+    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDoneL (f ".LRowSetAppend_95") L F m0 st'
+      else XOuter k L F m0 (t + 1) st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hwf := (Env.wf_nil st.data).toWFRo
   have hrdi1 : (Sym.bin .add .W64 (.reg .rdi) (.lit 1)).eval (Env.ofMachine st.data []) = BitVec.ofNat 64 (t + 1) := by
@@ -323,7 +417,10 @@ theorem xl_next (hp : Placed xLoopSeg k) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t
       exact hcs
   have hdm : ∀ {d : MachineData}, Match (Env.ofMachine st.data []) wXlNext.S0 d → d.dmem = st.data.dmem :=
     fun hm' ↦ hm'.dmem_eq_ro hwf rfl
-  refine walk_then hp wXlNext hwf ⟨trivial, trivial, trivial⟩ hpc (match_nil st.data) ⟨?_, ?_, trivial⟩
+  have hW := hL.next
+  rw [wXlNext] at hW
+  dsimp only [Option.map, List.map, Leaf.relabel, stopRelabel] at hW
+  refine walk_then hp hW hwf ⟨trivial, trivial, trivial⟩ hpc (match_nil st.data) ⟨?_, ?_, trivial⟩
   · -- Past the last task.
     rintro ⟨d, pc⟩ ⟨hm', hcs, hpc'⟩
     have he : t + 1 = L.n := of_decide_eq_true (hcond true hcs)
@@ -349,8 +446,8 @@ theorem xl_next (hp : Placed xLoopSeg k) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t
 /-- **A row**: source row `j` copied to the table's row `pos t + j` through the spill slot at `F + 32`; to the next row, or to
 the task's end after its last. The row's pc below its part's offsets' count (`AppendEnvAt.rows`) and the row's chunk below the
 table's chunks (`AppendFits.chunk`): neither bounds check's panic is reached. -/
-theorem xl_row (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t j : Nat} (ht : t < L.n) (hj : j < L.len t)
-    {st : MachineState} (hs : XInner k L F m0 t j st) :
+theorem xl_row_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) {t j : Nat} (ht : t < L.n)
+    (hj : j < L.len t) {st : MachineState} (hs : XInner k L F m0 t j st) :
     Eventually (step1 Host.exe) (fun st' ↦ if j + 1 = L.len t then XNext k L F m0 t st'
       else XInner k L F m0 t (j + 1) st') st := by
   obtain ⟨hpc, hx, hr9, hr10, hrsi, hr11, hrbx, hr8, hk, hm⟩ := hs
@@ -475,7 +572,10 @@ theorem xl_row (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t j : Nat} (ht : t < 
     rw [hlhs, hrhs, eq_apply_le (by omega) (by omega) (by omega) (by omega)]
     simp only [decide_eq_decide]
     omega
-  refine walk_then hp wXlRow hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
+  have hW := hL.row
+  rw [wXlRow] at hW
+  dsimp only [Option.map, List.map, Leaf.relabel, stopRelabel] at hW
+  refine walk_then hp hW hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- The pc past the part's offsets: the bounds check's panic, not reached.
     rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     exfalso
@@ -523,9 +623,10 @@ theorem xl_row (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t j : Nat} (ht : t < 
     exact hm''
 
 /-- **One task**: from task `t`'s head, its rows written, to the next task's head, or to `.LBB507_95` after the last task. -/
-theorem xl_task (hp : Placed xLoopSeg k) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
-    {st : MachineState} (hs : XOuter k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st := by
+theorem xl_task_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat}
+    (ht : t < L.n) {st : MachineState} (hs : XOuter k L F m0 t st) :
+    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDoneL (f ".LRowSetAppend_95") L F m0 st'
+      else XOuter k L F m0 (t + 1) st') st := by
   have rows : ∀ r j, j + r = L.len t → 0 < r → ∀ st, XInner k L F m0 t j st →
       Eventually (step1 Host.exe) (XNext k L F m0 t) st := by
     intro r
@@ -533,30 +634,71 @@ theorem xl_task (hp : Placed xLoopSeg k) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64)
     | zero => intro _ _ h; omega
     | succ r ih =>
       intro j hj _ st h'
-      refine Eventually.bind (xl_row hp h ht (by omega) h') fun st' h'' ↦ ?_
+      refine Eventually.bind (xl_row_of hp hL h ht (by omega) h') fun st' h'' ↦ ?_
       by_cases e : j + 1 = L.len t
       · rw [ite_eq_left e] at h''
         exact .done _ h''
       · rw [ite_eq_right e] at h''
         exact ih (j + 1) (by omega) (by omega) st' h''
-  refine Eventually.bind (Eventually.bind (xl_head hp h ht hs) fun st1 h1 ↦ ?_) fun st2 h2 ↦ xl_next hp hn64 ht h2
+  refine Eventually.bind (Eventually.bind (xl_head_of hp hL h ht hs) fun st1 h1 ↦ ?_) fun st2 h2 ↦
+    xl_next_of hp hL hn64 ht h2
   by_cases e : L.len t = 0
   · rw [ite_eq_left e] at h1
     exact .done _ h1
   · rw [ite_eq_right e] at h1
     exact rows (L.len t) 0 (by omega) (by omega) st1 h1
 
-/-- **The inline loop**: from task `t`'s head, every task's rows written, to `.LBB507_95`. -/
+/-- **The inline loop**: from task `t`'s head, every task's rows written, to the end at `f ".LRowSetAppend_95"`. -/
+theorem xl_loop_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat}
+    (ht : t < L.n) {st : MachineState} (hs : XOuter k L F m0 t st) :
+    Eventually (step1 Host.exe) (XDoneL (f ".LRowSetAppend_95") L F m0) st :=
+  claim_loop (len := L.len) (Outer := XOuter k L F m0) (Inner := XInner k L F m0) (Next := XNext k L F m0)
+    (fun _ _ ht _ hs ↦ xl_head_of hp hL h ht hs) (fun _ _ _ ht hj _ hs ↦ xl_row_of hp hL h ht hj hs)
+    (fun _ _ ht _ hs ↦ xl_next_of hp hL hn64 ht hs) t (Nat.zero_le t) ht st hs
+
+/-! ## The `XOR` table's instances -/
+
+/-- **A task's head** (`xl_head_of` at `xLoopSeg`). -/
+theorem xl_head (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
+    (hs : XOuter k L F m0 t st) :
+    Eventually (step1 Host.exe) (fun st' ↦ if L.len t = 0 then XNext k L F m0 t st' else XInner k L F m0 t 0 st') st :=
+  xl_head_of hp xLoopCode h ht hs
+
+/-- **The tasks' loop's end** (`xl_next_of` at `xLoopSeg`). -/
+theorem xl_next (hp : Placed xLoopSeg k) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n) {st : MachineState}
+    (hs : XNext k L F m0 t st) :
+    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st :=
+  xl_next_of hp xLoopCode hn64 ht hs
+
+/-- **A row** (`xl_row_of` at `xLoopSeg`). -/
+theorem xl_row (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t j : Nat} (ht : t < L.n) (hj : j < L.len t)
+    {st : MachineState} (hs : XInner k L F m0 t j st) :
+    Eventually (step1 Host.exe) (fun st' ↦ if j + 1 = L.len t then XNext k L F m0 t st'
+      else XInner k L F m0 t (j + 1) st') st :=
+  xl_row_of hp xLoopCode h ht hj hs
+
+/-- **One task** (`xl_task_of` at `xLoopSeg`). -/
+theorem xl_task (hp : Placed xLoopSeg k) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
+    {st : MachineState} (hs : XOuter k L F m0 t st) :
+    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st :=
+  xl_task_of hp xLoopCode h hn64 ht hs
+
+/-- **The inline loop**: from task `t`'s head, every task's rows written, to `.LBB507_95` (`xl_loop_of` at `xLoopSeg`). -/
 theorem xl_loop (hp : Placed xLoopSeg k) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
     {st : MachineState} (hs : XOuter k L F m0 t st) : Eventually (step1 Host.exe) (XDone L F m0) st :=
-  claim_loop (len := L.len) (Outer := XOuter k L F m0) (Inner := XInner k L F m0) (Next := XNext k L F m0)
-    (fun _ _ ht _ hs ↦ xl_head hp h ht hs) (fun _ _ _ ht hj _ hs ↦ xl_row hp h ht hj hs)
-    (fun _ _ ht _ hs ↦ xl_next hp hn64 ht hs) t (Nat.zero_le t) ht st hs
+  xl_loop_of hp xLoopCode h hn64 ht hs
 
 end
 
 end
 
+#guard_axioms xLoopCode
+#guard_axioms mulLoopCode
+#guard_axioms xl_head_of
+#guard_axioms xl_row_of
+#guard_axioms xl_next_of
+#guard_axioms xl_task_of
+#guard_axioms xl_loop_of
 #guard_axioms xl_head
 #guard_axioms xl_row
 #guard_axioms xl_next
