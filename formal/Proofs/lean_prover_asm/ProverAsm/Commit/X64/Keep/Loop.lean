@@ -372,7 +372,7 @@ The job `j`, its bytes `Jb`, its heap `H` and `J` are fixed. For all `b`, `w`, `
 state `d` such that
 
 - `w` is a window of `2^b`: `b ≤ 1`, `0 < w`, `w ≤ 2^b`;
-- `d` is entered at the frame's base: `rspOf d = fragBase m0`;
+- `d` is entered at the frame's base, `rspOf d = fragBase m0`, the result's slot in RDI;
 - the runtime went from `σ0` at `m0` to `σ` in `d` by code that dispatches (`DispatchRt`);
 - `J` holds in `d` with `2^b - w` windows done, for the buffer at `buf` and the table's buffers at `ev` and `tb`;
 - the window's buffer is off the job's `Fresh`;
@@ -386,7 +386,7 @@ def TransformRun (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp
     (J : JRel) : Prop :=
   ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
     SpecOrStop (Kraken.label! transformLabel)
-      (fun d ↦ b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧
+      (fun d ↦ b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧ reg d .rdi = frameAt m0 480 ∧
         DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
         J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
         (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
@@ -398,7 +398,7 @@ theorem TransformRun.of_spec {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : Tr
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob} {Jb : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps)
     (hcomp : j.Composes Jb H) : TransformRun rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, _, hAw, hpre⟩ ↦
+  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, _, _, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink hsteps hcomp hAw d hpre
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
@@ -443,7 +443,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
-    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrt1, hJ1, hAw, hpre⟩ rfl hok
+    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrdi, hrt1, hJ1, hAw, hpre⟩ rfl hok
       fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq

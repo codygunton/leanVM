@@ -17,7 +17,7 @@ import ProverAsm.Heavy
   the job's bytes as at `transform`'s entry.
 - `hand_rs`: where the bytes are that the closure only reads. `DrainEntry.hoAt`: the premises of `hoTrampOk`.
 
-**The premise** `Call.SinkOff` is what `TransformPre` does not say of the sink's vtable and of `IN_TASK`.
+**The premise** `Call.SinkOff` is what `TransformPreOnce` does not say of the sink's vtable and of `IN_TASK`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -62,14 +62,11 @@ def Call.hoArgs (c : Call) (Ss : Nat) : HoArgs where
 def Call.blk (c : Call) : Nat → List K :=
   blockRows c.a.N c.a.start c.a.numNtts (c.a.blockLog c.T) c.a.lane
 
-/-- **What `TransformPre` does not say of the sink.** The `call` slot of its vtable is off the stack, none of the
-runtime's, in no GOT slot, in no worker's scratch, none of the pool's bytes. The slot, the result and `IN_TASK`'s byte
-`it` are not of the job, and not of its `Fresh`. `IN_TASK` is `0`. -/
+/-- **What `TransformPreOnce` does not say of the sink's vtable and of `IN_TASK`**: the vtable's `call` slot is not one
+of
+the job's bytes `J` (`JobOff` has the rest), and `IN_TASK`'s byte `it` is `0`, not of the job and not of its `Fresh`. -/
 structure Call.SinkOff (c : Call) (it : BitVec 64) : Prop where
-  slot : ∀ q, InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q → ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧
-    GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
-      ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧ ¬ c.j.Fresh q
-  result : ∀ q, InRange (reg c.m0 .rdi) 48 q → ¬ JobByte c.J c.H c.m0.dmem q ∧ ¬ c.j.Fresh q
+  slot : ∀ q, InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q → ¬ c.J q
   inTask : ¬ JobByte c.J c.H c.m0.dmem it ∧ ¬ c.j.Fresh it
   clear : c.m0.dmem.get? it = some 0
 
@@ -128,7 +125,8 @@ theorem hand_rs_cases (hp : Pre c) {q : BitVec 64} (hq : InRegions (c.hoArgs Ss)
 /-- **The bytes that the closure only reads** are free at `drain`'s entry, and none of them is one of the job's or of
 its `Fresh`. -/
 theorem hand_rs (E : DrainEntry handSite c it k S ls σ m0.dmem o m) (h : PoolSite handSite c it ls σ m0) (hp : Pre c)
-    (hs : c.PubShared it) (hin : c.InlShared it) (hv : c.SinkOff it) (hS : S + drainFrame + 624 ≤ c.S)
+    (hs : c.PubShared it) (hin : c.InlShared it) (hv : c.SinkOff it)
+    (hjo : JobOff c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0) (hS : S + drainFrame + 624 ≤ c.S)
     (hstk : ∀ q, scratchRet c.m0 c.S q → ¬ c.j.Fresh q ∧ ¬ JobByte c.J c.H c.m0.dmem q)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {q : BitVec 64}
     (hq : InRegions (c.hoArgs Ss).rs q) :
@@ -137,12 +135,12 @@ theorem hand_rs (E : DrainEntry handSite c it k S ls σ m0.dmem o m) (h : PoolSi
   · have hst := hstk q (hp.fr_stk hq.1)
     have h88 := hq.2.1
     exact ⟨E.free_frame h hp hs hS hq.1 (by omega) (hand_inWr hp.fr_nw (by omega) hq.2.2), hst.2, hst.1⟩
-  · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hv.slot q hq
+  · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hjo.slot q hq
     have hm : (c.m0.dmem.get? q).isSome := by
       obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
         hsl, -⟩ := hp.pre
       exact BarFix.mapped hsl.1.1 hq
-    exact ⟨E.free_of h handSite_ok hp hs hS h1 h2 h3 h4 h5 hm, h6, h7⟩
+    exact ⟨E.free_of h handSite_ok hp hs hS h1 h2 h3 h4 h5 hm, fun hx => hx.elim (hv.slot q hq) h6, h7⟩
   · obtain ⟨ev, tb, hN, -, -, hI⟩ := hp.inputs hin
     have hr : InRegions (c.inRs ev tb) q := ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
       List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
@@ -265,6 +263,7 @@ inside the hole. -/
 theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
     (E : DrainEntry handSite c it k S ls σ m0.dmem o m) (h : PoolSite handSite c it ls σ m0) (hp : Pre c)
     (hs : c.PubShared it) (hv : c.VtOff it handOverVtableLabel) (hin : c.InlShared it) (hsv : c.SinkOff it)
+    (hjo : JobOff c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hS : S + drainFrame + 624 ≤ c.S) (hw : c.HandWin Ss m0.dmem)
     (hkh : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0.code kh)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) (hSs : Ss + 32 ≤ S)
@@ -291,7 +290,7 @@ theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Pr
   have rs : ∀ q, InRegions (c.hoArgs Ss).rs q → (¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ LocalJob.S0 D q ∧
       ¬ D.Barred q ∧ GotApart q 1) ∧ D.mem.get? q = m0.dmem.get? q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧
         ¬ c.j.Fresh q := fun q hq => by
-    obtain ⟨f, hj, hf⟩ := hand_rs E h hp hs hin hsv hS hstkJ hfr hq
+    obtain ⟨f, hj, hf⟩ := hand_rs E h hp hs hin hsv hjo hS hstkJ hfr hq
     obtain ⟨b1, b2⟩ := free_byte (S' := S) (job := handSite.job c) (lines := ls) (md := m) (c0 := 0) (stk := stk)
       (mem := mem) (slot := slot) (priv := fun _ => False) (stop := AtStop) h.two (hp.entryAt handVt_mem h.two hs hv)
       (E.mem.since h handSite_ok hp hs) E.rdi f.pool f.off.2.1 not_false

@@ -117,7 +117,7 @@ theorem Call.HandAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     (h : c.HandAt Ss it ls σ s.data) (hpc : s.pc = Host.addrOf (k + 1246)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ m σ' ls' bs, c.Handed it k S ls σ s.data.dmem m σ' ls' bs st)
       s := by
-  obtain ⟨Loc, steps, l0, L, W, hlin, hready, hwords, hreal⟩ := hP.2.2.2.2.2.2.2
+  obtain ⟨Loc, steps, l0, L, W, hlin, hready, hwords, hreal⟩ := hP.2.2.2.2.2.2.2.2
   have SO : ∀ {P : SinkParts Loc}, P.j = c.j → P.J = c.J → P.H = c.H →
       SinkStart P c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := fun e1 e2 e3 =>
     SinkStart.of_pre (by rw [e1, e2, e3]; exact hP)
@@ -176,8 +176,8 @@ theorem Call.HandAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
       (blk := c.blk) hreal ready g1 g3 (fun w hw => ⟨ls w, ((En.ok Pl).tls w hw).1, rfl⟩) ?_
     intro bsteps Op Rep Bl Rd Wr Priv segs At hlen hc Q
     refine ⟨_, ProverX64V3Clmul.Ntt.HandOver.hoTrampOk ((JE rfl rfl rfl rfl stk mem).place En Pl)
-      (E.hoAt h.site hp hs hv hin hso hS h.win hkh hfr hSs hC hBad (fun q hq => (hP.1 q hq).1) (SO rfl rfl rfl) rfl rfl
-        rfl rfl rfl rfl rfl rfl En (hDA.pool stk mem) Pl)
+      (E.hoAt h.site hp hs hv hin hso (hP.2.2.2.2.2.2.1 two) hS h.win hkh hfr hSs hC hBad
+        (fun q hq => (hP.1 q hq).1) (SO rfl rfl rfl) rfl rfl rfl rfl rfl rfl rfl rfl En (hDA.pool stk mem) Pl)
       (ProverX64V3Clmul.Ntt.HandOver.HoSinkRep.of_code hc S0.reads) hlen hwords⟩
   refine (sink_dispatch (P := siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T)
     c.blk) hd hDA safe).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, γ, h4⟩ => ?_

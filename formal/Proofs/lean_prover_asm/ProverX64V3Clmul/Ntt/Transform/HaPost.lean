@@ -223,6 +223,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   · exact .done _ (.inl h')
   obtain ⟨_, E⟩ := id H.entry
   have two := h.site.two
+  have hjo := hP.2.2.2.2.2.2.1 two
   have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
@@ -376,7 +377,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   have jLate : ∀ q, JobByte c.J c.H st.data.dmem q → s2.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     late (fun hx => hWP q (.inl (.inl ⟨two, .inl hx⟩)) (jOff hq))
       (fun e => (jOff hq).elim (by rw [e]; exact hso.inTask.1) (by rw [e]; exact hso.inTask.2))
-      fun hx => (jOff hq).elim (hso.result q hx).1 (hso.result q hx).2
+      fun hx => (jOff hq).elim (hjo.result q hx).1 (hjo.result q hx).2
   obtain ⟨eH, -⟩ := jobByte_same S0.reads jLate
   have eH : c.H s2.data.dmem = c.H st.data.dmem := eH
   obtain ⟨d, e1, e2⟩ := H.rel
@@ -487,7 +488,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
         (off c.a.w (8 * (r * c.a.numNtts + l)) + BitVec.ofNat 64 j) := by
       rw [show ∀ x, off c.a.w x = c.a.w + BitVec.ofNat 64 x from fun _ => rfl, po_off]
       exact ProverAsm.Runtime.inRange_ofLt hlt
-    obtain ⟨f, f1, f2⟩ := hand_rs (Ss := Ss) E h.site hp hs hin hso hS S0.stk hfr
+    obtain ⟨f, f1, f2⟩ := hand_rs (Ss := Ss) E h.site hp hs hin hso hjo hS S0.stk hfr
       ⟨winRegion c.a.w c.a.numNtts c.a.windowRows, by simp [ProverX64V3Clmul.Ntt.HandOver.HoArgs.rs, Call.hoArgs], hq⟩
     have hrw : ¬ InRange (reg c.m0 .rdi) 48 (off c.a.w (8 * (r * c.a.numNtts + l)) + BitVec.ofNat 64 j) := fun hx =>
       (hp.regs_free hit hin hs hc (.inl (rR hx))).1 hq
