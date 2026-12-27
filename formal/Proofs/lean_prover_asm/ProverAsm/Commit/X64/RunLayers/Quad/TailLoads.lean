@@ -155,124 +155,127 @@ theorem sv_ld (s : Bool) :
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The first whole load** (`c269`, `r ≥ 4`). -/
-theorem c269_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c269_walk (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c269 s) (P269 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s 1 g) st := by
+    Eventually tr (AfterL k S a m0 s 1 g) st := by
   obtain ⟨-, -, -, -, h1, h2, h3, h4⟩ := sv_ld s
   cases s with
   | true =>
     have hc := k269s
     rw [w269s, Option.getD_some] at hc
-    exact c269_step hp hmc hSm h hS hA w269s hc h1 h2 h3 h4
+    exact c269_step C hp hmc hSm h hS hA w269s hc h1 h2 h3 h4
   | false =>
     have hc := k269n
     rw [w269n, Option.getD_some] at hc
-    exact c269_step hp hmc hSm h hS hA w269n hc h1 h2 h3 h4
+    exact c269_step C hp hmc hSm h hS hA w269n hc h1 h2 h3 h4
 
 /-- **A load** (`cL s k`): the next half-row's `memcpy`, or the schedule's inputs. -/
-theorem cL_walk (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cL_walk (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk : kk < 8) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) :
-    Eventually (step1 Host.exe) (AfterL k S a m0 s (nxtL kk) g) st := by
+    Eventually tr (AfterL k S a m0 s (nxtL kk) g) st := by
   obtain ⟨hev, hodd, hwh, hkey, -⟩ := sv_ld s
   match s, kk, hk with
   | true, 0, _ =>
     have hc := kL0s
     rw [wL0s, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 0) rfl (by decide) hA wL0s hc
+    exact cLe_step C hp hmc hSm h hS (kk := 0) rfl (by decide) hA wL0s hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (by decide) (hev 0 (by decide) rfl) (hkey 0 (by decide))
   | true, 1, _ =>
     have hc := kL1s
     rw [wL1s, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 1) rfl (by decide) hA wL1s hc
+    exact cLo_step C hp hmc hSm h hS (kk := 1) rfl (by decide) hA wL1s hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (fun _ => by decide) (fun h => absurd h (by decide)) (hodd 1 (by decide) rfl) (fun _ => hwh 1 (by decide) rfl) (hkey 1 (by decide))
   | true, 2, _ =>
     have hc := kL2s
     rw [wL2s, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 2) rfl (by decide) hA wL2s hc
+    exact cLe_step C hp hmc hSm h hS (kk := 2) rfl (by decide) hA wL2s hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (by decide) (hev 2 (by decide) rfl) (hkey 2 (by decide))
   | true, 3, _ =>
     have hc := kL3s
     rw [wL3s, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 3) rfl (by decide) hA wL3s hc
+    exact cLo_step C hp hmc hSm h hS (kk := 3) rfl (by decide) hA wL3s hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (fun _ => by decide) (fun h => absurd h (by decide)) (hodd 3 (by decide) rfl) (fun _ => hwh 3 (by decide) rfl) (hkey 3 (by decide))
   | true, 4, _ =>
     have hc := kL4s
     rw [wL4s, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 4) rfl (by decide) hA wL4s hc
+    exact cLe_step C hp hmc hSm h hS (kk := 4) rfl (by decide) hA wL4s hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (by decide) (hev 4 (by decide) rfl) (hkey 4 (by decide))
   | true, 5, _ =>
     have hc := kL5s
     rw [wL5s, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 5) rfl (by decide) hA wL5s hc
+    exact cLo_step C hp hmc hSm h hS (kk := 5) rfl (by decide) hA wL5s hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (fun _ => by decide) (fun h => absurd h (by decide)) (hodd 5 (by decide) rfl) (fun _ => hwh 5 (by decide) rfl) (hkey 5 (by decide))
   | true, 6, _ =>
     have hc := kL6s
     rw [wL6s, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 6) rfl (by decide) hA wL6s hc
+    exact cLe_step C hp hmc hSm h hS (kk := 6) rfl (by decide) hA wL6s hc
       (fun h => absurd h (by decide)) (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl)
       (by decide) (hev 6 (by decide) rfl) (hkey 6 (by decide))
   | true, 7, _ =>
     have hc := kL7s
     rw [wL7s, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 7) rfl (by decide) hA wL7s hc
+    exact cLo_step C hp hmc hSm h hS (kk := 7) rfl (by decide) hA wL7s hc
       (fun h => absurd h (by decide)) (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl)
       (fun h => absurd h (by decide)) (fun _ => by decide) (hodd 7 (by decide) rfl) (fun h => absurd h (by decide)) (hkey 7 (by decide))
   | false, 0, _ =>
     have hc := kL0n
     rw [wL0n, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 0) rfl (by decide) hA wL0n hc
+    exact cLe_step C hp hmc hSm h hS (kk := 0) rfl (by decide) hA wL0n hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (by decide) (hev 0 (by decide) rfl) (hkey 0 (by decide))
   | false, 1, _ =>
     have hc := kL1n
     rw [wL1n, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 1) rfl (by decide) hA wL1n hc
+    exact cLo_step C hp hmc hSm h hS (kk := 1) rfl (by decide) hA wL1n hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (fun _ => by decide) (fun h => absurd h (by decide)) (hodd 1 (by decide) rfl) (fun _ => hwh 1 (by decide) rfl) (hkey 1 (by decide))
   | false, 2, _ =>
     have hc := kL2n
     rw [wL2n, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 2) rfl (by decide) hA wL2n hc
+    exact cLe_step C hp hmc hSm h hS (kk := 2) rfl (by decide) hA wL2n hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (by decide) (hev 2 (by decide) rfl) (hkey 2 (by decide))
   | false, 3, _ =>
     have hc := kL3n
     rw [wL3n, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 3) rfl (by decide) hA wL3n hc
+    exact cLo_step C hp hmc hSm h hS (kk := 3) rfl (by decide) hA wL3n hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (fun _ => by decide) (fun h => absurd h (by decide)) (hodd 3 (by decide) rfl) (fun _ => hwh 3 (by decide) rfl) (hkey 3 (by decide))
   | false, 4, _ =>
     have hc := kL4n
     rw [wL4n, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 4) rfl (by decide) hA wL4n hc
+    exact cLe_step C hp hmc hSm h hS (kk := 4) rfl (by decide) hA wL4n hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (by decide) (hev 4 (by decide) rfl) (hkey 4 (by decide))
   | false, 5, _ =>
     have hc := kL5n
     rw [wL5n, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 5) rfl (by decide) hA wL5n hc
+    exact cLo_step C hp hmc hSm h hS (kk := 5) rfl (by decide) hA wL5n hc
       (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl) (fun h => absurd h (by decide))
       (fun _ => by decide) (fun h => absurd h (by decide)) (hodd 5 (by decide) rfl) (fun _ => hwh 5 (by decide) rfl) (hkey 5 (by decide))
   | false, 6, _ =>
     have hc := kL6n
     rw [wL6n, Option.getD_some] at hc
-    exact cLe_step hp hmc hSm h hS (kk := 6) rfl (by decide) hA wL6n hc
+    exact cLe_step C hp hmc hSm h hS (kk := 6) rfl (by decide) hA wL6n hc
       (fun h => absurd h (by decide)) (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl)
       (by decide) (hev 6 (by decide) rfl) (hkey 6 (by decide))
   | false, 7, _ =>
     have hc := kL7n
     rw [wL7n, Option.getD_some] at hc
-    exact cLo_step hp hmc hSm h hS (kk := 7) rfl (by decide) hA wL7n hc
+    exact cLo_step C hp hmc hSm h hS (kk := 7) rfl (by decide) hA wL7n hc
       (fun h => absurd h (by decide)) (fun _ => ⟨rfl, rfl⟩) (fun h => absurd h (by decide)) (fun _ => rfl)
       (fun h => absurd h (by decide)) (fun _ => by decide) (hodd 7 (by decide) rfl) (fun h => absurd h (by decide)) (hkey 7 (by decide))
 

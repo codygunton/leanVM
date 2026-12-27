@@ -23,7 +23,8 @@ that the code computes: the sweep's layers, its blocks, a block's words, and a s
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
 
-open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Model.Ntt
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Model.Ntt
+open ProverAsm.Runtime
 
 set_option Elab.async false
 

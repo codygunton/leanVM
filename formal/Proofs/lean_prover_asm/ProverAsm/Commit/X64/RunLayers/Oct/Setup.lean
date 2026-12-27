@@ -226,7 +226,7 @@ theorem su_div (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {A B :
         show (x == i || x == j) = false
         simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
         omega)
-  exact cut_div hp h hS hwd hA hb rfl rfl hR'
+  exact cut_div lift_all hp h hS hwd hA hb rfl rfl hR'
     (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR' g' hg', List.append_nil]) hso) hBbd (by rw [hBR]; decide)
     hdir (by omega) hfree hbase hBi hedge hrdx hr hcov hPv hQ
 
@@ -333,7 +333,7 @@ theorem su_stop (hp : Placed code k) {Out' : BitVec 64 → Prop}
     (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
     (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually (step1 Host.exe) AtStop st' :=
-  At2.stop hA hm hp hw hl hpc hrsp hR (by decide) (by decide)
+  At2.stop lift_all hA hm hp hw hl hpc hrsp hR (by decide) (by decide) fun _ _ => ⟨trivial, trivial⟩
 
 /-- No source when its pointer is zero. -/
 theorem src_none (h : OctPre S a m0) (hw : (a.src.map (·.1)).getD 0 = 0) : a.src = none := by

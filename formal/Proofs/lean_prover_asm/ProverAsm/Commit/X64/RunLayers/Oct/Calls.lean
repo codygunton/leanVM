@@ -247,8 +247,8 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : OctPre S a m0) (
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c66 (P66 S a m0) g st) ∨
         AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
-    (At2.stop hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
-      (by decide)).mono fun _ h => .inr h
+    (At2.stop lift_all hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
+      (by decide) fun _ _ => ⟨trivial, trivial⟩).mono fun _ h => .inr h
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w11
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3002 (by simp [stopEntries]) hm hpc (by decide),

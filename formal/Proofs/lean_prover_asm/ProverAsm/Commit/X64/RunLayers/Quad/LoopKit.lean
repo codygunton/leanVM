@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.Setup
 public import ProverAsm.Commit.X64.RunLayers.Bfly
+public import ProverAsm.Commit.X64.RunLayers.TailLoad
 
 /-!
 # The radix-4 closure: the inner loop's facts
@@ -189,6 +190,68 @@ theorem rsX_R {B : Cut} {X : List (Nat × Nat)} (hB : B.rs = rs13 ++ X) {g : Nat
   show B.rs.map (fun p => (g p.1, p.2)) = _
   rw [hB, List.map_append, ← this]
   rfl
+
+/-- The group's chunks of `w` lanes as region templates: the block's four (regions `13` to `16`), with a source also the
+source's (`17` to `20`). -/
+def chX (s : Bool) (w : Nat) : List (Nat × Nat) :=
+  [(64, 8 * w), (65, 8 * w), (66, 8 * w), (67, 8 * w)] ++
+    if s then [(68, 8 * w), (69, 8 * w), (70, 8 * w), (71, 8 * w)] else []
+
+/-- **The regions of a cut with the group's chunks at lane `c` are bytes of the closure.** -/
+theorem in_ch {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {g : Nat → BitVec 64} {s : Bool}
+    {w : Nat} (hR : A.regions g = R13 a m0 ++ (chX s w).map fun p => (g p.1, p.2))
+    (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) (hros : s = true → ∀ j < 4, 17 + j ∈ A.ro) {i c : Nat} (hi : i < a.q)
+    (hc : c + w ≤ a.n) (hw : 0 < w) (hch : ChunkG a g i c) (hsrc : s = true → SrcG a g i c) :
+    A.toCut.In Rd Wr g := by
+  have hb : ∀ r < 4, ∀ u < 8 * w, InRange a.blk (8 * a.be) (g (64 + r) + BitVec.ofNat 64 u) := fun r hr u hu => by
+    rw [hch r hr]
+    exact chunk_blk h hi hr hc hw hu
+  refine in_regs C h hS R13_ok hR (nr := 13) rfl hro fun j b n hj => ?_
+  cases s with
+  | false =>
+    match j, hj with
+    | 0, hj => cases hj; exact .inr (hb 0 (by decide))
+    | 1, hj => cases hj; exact .inr (hb 1 (by decide))
+    | 2, hj => cases hj; exact .inr (hb 2 (by decide))
+    | 3, hj => cases hj; exact .inr (hb 3 (by decide))
+    | _ + 4, hj => cases hj
+  | true =>
+    obtain ⟨p, len, hs, hsr⟩ := hsrc rfl
+    have hsb : ∀ r < 4, ∀ u < 8 * w, SrcB a.src a.start (8 * a.be) (g (68 + r) + BitVec.ofNat 64 u) :=
+      fun r hr u hu => ⟨(p, len), hs, by
+        rw [hsr r hr]
+        exact chunk_src h hs hi hr hc hw hu⟩
+    match j, hj with
+    | 0, hj => cases hj; exact .inr (hb 0 (by decide))
+    | 1, hj => cases hj; exact .inr (hb 1 (by decide))
+    | 2, hj => cases hj; exact .inr (hb 2 (by decide))
+    | 3, hj => cases hj; exact .inr (hb 3 (by decide))
+    | 4, hj => cases hj; exact .inl ⟨hros rfl 0 (by decide), hsb 0 (by decide)⟩
+    | 5, hj => cases hj; exact .inl ⟨hros rfl 1 (by decide), hsb 1 (by decide)⟩
+    | 6, hj => cases hj; exact .inl ⟨hros rfl 2 (by decide), hsb 2 (by decide)⟩
+    | 7, hj => cases hj; exact .inl ⟨hros rfl 3 (by decide), hsb 3 (by decide)⟩
+    | _ + 8, hj => cases hj
+
+/-- `in_ch` for a cut with the block's chunks only. -/
+theorem in_blk {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out' H' A P g st) {w : Nat}
+    (hrs : A.rs = rs13 ++ chX false w) (hG : G11 a m0 g) (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) {i c : Nat}
+    (hi : i < a.q) (hc : c + w ≤ a.n) (hw : 0 < w) (hch : ChunkG a g i c) : A.toCut.In Rd Wr g :=
+  in_ch C h hS (rsX_R (B := A.toCut) hrs hA.fixed.base_eq ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG) hro
+    (fun hs => absurd hs (by decide)) hi hc hw hch fun hs => absurd hs (by decide)
+
+/-- `in_blk` for the chunks of eight lanes. -/
+theorem in_rsD {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out' H' A P g st)
+    (hrs : A.rs = rs13 ++ [(64, 64), (65, 64), (66, 64), (67, 64)]) (hG : G11 a m0 g)
+    (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) {i c : Nat} (hi : i < a.q) (hc : c + 8 ≤ a.n) (hch : ChunkG a g i c) :
+    A.toCut.In Rd Wr g :=
+  in_blk C h hS hA (w := 8) hrs hG hro hi hc (by decide) hch
 
 /-- **The loop's facts** under new ghosts that keep those below `32`, `quarter` and `num_ntts`, and
 new memory with the same `QuadBase`. -/

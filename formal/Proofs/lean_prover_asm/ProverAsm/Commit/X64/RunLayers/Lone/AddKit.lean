@@ -459,6 +459,26 @@ theorem place (h : LonePre S a m0) {j c m : Nat} (hj : j < a.half) (hcm : c + m 
     rw [hu]; exact toNat_add_ofNat _ _ (by omega)
   refine ⟨et, eu, ?_, ?_, ?_⟩ <;> omega
 
+/-- The regions of a cut with a chunk of `m` lanes in the top row `j` and in its bottom row are bytes of the
+closure. -/
+theorem in_two {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {S : Nat}
+    {a : LoneArgs} {m0 : MachineData} (C : LConf tr Rd Wr S a m0) (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2}
+    {g : Nat → BitVec 64} {x y : BitVec 64} {j c m : Nat} (hR : A.regions g = R13 a m0 ++ [(x, 8 * m), (y, 8 * m)])
+    (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) (hj : j < a.half) (hcm : c + m ≤ a.n) (hm : 0 < m)
+    (hx : x = a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)))
+    (hy : y = a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c))) : A.toCut.In Rd Wr g := by
+  obtain ⟨-, -, h1, h2, h3⟩ := place h hj hcm hm hx hy
+  have hnw := blk_nw h
+  have key : ∀ z : BitVec 64, a.blk.toNat ≤ z.toNat → z.toNat + 8 * m ≤ a.blk.toNat + 8 * a.be → ∀ u < 8 * m,
+      InRange a.blk (8 * a.be) (z + BitVec.ofNat 64 u) := fun z hz1 hz2 u hu => by
+    rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
+    omega
+  refine in_regs C h hS R13_ok hR (nr := 13) rfl hro fun i b n hi => .inr ?_
+  match i, hi with
+  | 0, hi => cases hi; exact key x h1 (by omega)
+  | 1, hi => cases hi; exact key y (by omega) h3
+  | _ + 2, hi => cases hi
+
 omit [Host] in
 /-- Two words equal as numbers below `2 ^ 64`. -/
 theorem ofNat_beq {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :

@@ -60,6 +60,7 @@ theorem c193_229s : (c193.dirty ++ [(4, 0, 680)]).all (covered σ193s [] c193 (c
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- `x`, `n` words on. -/
@@ -76,9 +77,10 @@ def After193 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **A group's head**: lane `0` next, at the inner loop's head or the tail's. -/
-theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c193_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c193 (P193 S a m0) g st) :
-    Eventually (step1 Host.exe) (After193 k S a m0 (grpM a g 0)) st := by
+    Eventually tr (After193 k S a m0 (grpM a g 0)) st := by
   obtain ⟨hq, i, hi, ⟨h41, h42, h43, h44, h45, hsrc⟩, hrows⟩ := hA.p
   obtain ⟨⟨hb0, hG⟩, -, -, h56, hn0⟩ := id hq
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -94,8 +96,8 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After193 k S a m0 (grpM a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop hp hA hR4 hm hw hl hpc hrsp).mono fun _ h => .inl (.inr h)
+      Eventually tr (After193 k S a m0 (grpM a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop C h hS hp hA hR4 hm hw hl hpc hrsp).monoR fun _ h => .inl (.inr h)
   have hlt : ∀ g' : Nat → BitVec 64, g' 41 = g 41 → g' 58 = BitVec.ofNat 64 0 → ∀ k' ≤ 5,
       0 < k' → μLane k' a g' < grpM a g 0 := fun g' e41 e58 k' hk hk0 => by
     unfold μLane
@@ -110,7 +112,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       obtain ⟨p, len⟩ := q
       rintro ⟨h46, -⟩
       exact absurd (h46.symm.trans h0) (srow_ne h hs hi (by simp) hn0)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w193
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w193
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1482 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,

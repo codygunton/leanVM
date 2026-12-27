@@ -33,6 +33,7 @@ sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- `QuadPre`'s numbers. -/
 theorem pre_nums (h : QuadPre S a m0) :
@@ -60,8 +61,9 @@ omit [Host] in
 theorem cEntry : [(0, 0, 48)].all (covered σE [] entry c10) = true := by decide
 
 /-- **From the entry to `c10`.** -/
-theorem entry_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c10 (P10 S a m0) g st)
+theorem entry_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) :
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c10 (P10 S a m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -70,7 +72,8 @@ theorem entry_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) :
       [(rspOf m0 - BitVec.ofNat 64 48, 56), (a.env, 72), (gotAddr "memcpy", 8), (tabAddr, 32)] := by
     have := entry_regions (tab := ".LCPI636_0") (k := k) (m0 := m0) (d := m0)
     rw [hrdi] at this; exact this
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in_reg C h hS (regOk_entry (by simp [offs]) (by simp [offs]) (by simp [offs]))
+    hER (nr := 4) rfl (by decide)) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := [(0, 0, 48)]) hA.p rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => .inr (scr_of_inLim h hS
@@ -193,6 +196,13 @@ theorem rs13_R [Kraken.Labels] {B : Cut} (hB : B.rs = rs13) {g : Nat → BitVec 
   rw [h17, h5, g18, g19, g20, g21, g22, g25, g26, g27, g28, g23, g24]
   rfl
 
+/-- The regions of a cut with `rs13`'s are bytes of the closure. -/
+theorem in13A (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out' H' A P g st) (hrs : A.rs = rs13)
+    (hG : G11 a m0 g) (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) : A.toCut.In Rd Wr g :=
+  in13 C h hS (rs13_R (B := A.toCut) hrs hA.fixed.base_eq ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG) hro
+
 /-- The edge from `c10` to `c11`: `sub`'s and `num_blocks`' pointers, words of `global`'s region. -/
 def σ11 : List (Nat × Sym) := [(23, .load 6 0 8), (24, .load 6 8 8)]
 
@@ -203,16 +213,18 @@ omit [Host] in
 theorem c10c : (c10.dirty ++ []).all (covered σ11 [] c10 c11) = true := by decide
 
 /-- **From `c10` to `c11`.** -/
-theorem c10_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c10_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c10 (P10 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c11 (P11 S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c11 (P11 S a m0) g st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hb0, hG⟩ := hA.p
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi
   have hRA := c10_R h17 h5 hG
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in_reg C h hS R10_ok hRA (nr := 11) rfl (by decide))
+    (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => (not_inLim_nil hx).elim

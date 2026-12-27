@@ -196,11 +196,14 @@ theorem hend_of {dim layer : Nat} (hl : layer < dim) : st0 dim layer + 1 + layer
   omega
 
 /-- **`twiddle` from `2^24` on meets its contract.** -/
-theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat} (h24 : 2 ^ 24 ≤ block) :
-    Spec (Kraken.label! twiddleLabel)
-      (TwiddlePre dim layer block) (TwiddlePost dim layer block) := by
-  intro m hpre
+theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Nat} (h24 : 2 ^ 24 ≤ block)
+    {tr : MachineState → (MachineState → Prop) → Prop}
+    {Rd Wr : BitVec 64 → Prop} {m : MachineData} (hpre : TwiddlePre dim layer block m)
+    (hC : ∀ ev tb, NttAt m.dmem (reg m .rdi) ev tb dim → TwIn tr Rd Wr m dim ev tb) :
+    Eventually tr (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      TwiddlePost dim layer block m st.data) ⟨m, Kraken.label! twiddleLabel⟩ := by
   obtain ⟨hstk, htab, ⟨ev, tb, hntt, hoff⟩, hdim, hrsi, hl, hrdx, hb⟩ := hpre
+  have C := hC ev tb hntt
   obtain ⟨⟨⟨cap, hcap, hev, hlen, -⟩, hks⟩, ⟨cap2, hcap2, htb, hcnt, -⟩, -⟩ := hntt
   have hoffP := hoff _ List.mem_cons_self
   have hoffE := hoff (ev, 8 * (nttEvals dim).length) (by simp [nttRegions])
@@ -352,8 +355,35 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     (BitVec.ofNat_add _ _).symm
   have hlbl : Kraken.label! twiddleLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
   rw [hlbl]
-  refine exec_then_ro (b0_in_code.trans hp.1 (by simp [b0])) q0.run hwf
-    (fun _ h => by rw [q0_exit] at h; cases h) hm fun s0 hm0' hpc0 => ?_
+  -- The bytes of the regions.
+  have hPl : ∀ l bs, (l, bs) ∈ twiddleTables → ∀ n, bs.length = n → ∀ i < n, Rd (lab l + BitVec.ofNat 64 i) :=
+    fun l bs ht n hn i hi => C.pools (l, bs) ht _ (Cfg.inRange_base_add (show i < bs.length by omega))
+  have hRd : ∀ (a : Nat) (x : BitVec 64) (n : Nat), env.regions[a]? = some (x, n) → ∀ i < n,
+      Rd (x + BitVec.ofNat 64 i) := fun a x n h i hi => by
+    rw [hreg] at h
+    match a, h with
+    | 0, h => cases h; exact (C.stack _ (Cfg.inRange_base_add hi)).1
+    | 1, h => cases h; exact C.table (p, nttBytes) (by simp [nttRegions, hpdef]) _ (Cfg.inRange_base_add hi)
+    | 2, h =>
+      cases h
+      exact hPl ".LCPI638_0" ([0, 1, 2, 3].flatMap wordBytes) (by simp [twiddleTables]) 32
+        (by simp [length_wordBytes]) i hi
+    | 3, h => cases h; exact hPl ".LCPI638_1" (wordBytes 4) (by simp [twiddleTables]) 8 (length_wordBytes _) i hi
+    | 4, h => cases h; exact hPl ".LCPI638_2" (wordBytes 8) (by simp [twiddleTables]) 8 (length_wordBytes _) i hi
+    | 5, h => cases h; exact hPl ".LCPI638_3" (wordBytes 12) (by simp [twiddleTables]) 8 (length_wordBytes _) i hi
+    | 6, h => cases h; exact hPl ".LCPI638_4" (wordBytes 63) (by simp [twiddleTables]) 8 (length_wordBytes _) i hi
+    | 7, h => cases h; exact hPl ".LCPI638_5" (wordBytes 16) (by simp [twiddleTables]) 8 (length_wordBytes _) i hi
+    | _ + 8, h => cases h
+  have hWr : ∀ (a : Nat) (x : BitVec 64) (n : Nat), env.regions[a]? = some (x, n) → a ∉ env.roRegions →
+      ∀ i < n, Wr (x + BitVec.ofNat 64 i) := fun a x n h => by
+    rw [hreg] at h
+    rw [show env.roRegions = [1, 2, 3, 4, 5, 6, 7] from rfl]
+    match a, h with
+    | 0, h => cases h; exact fun _ i hi => (C.stack _ (Cfg.inRange_base_add hi)).2
+    | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => exact fun ha => absurd (by decide) ha
+    | _ + 8, h => cases h
+  refine exec_atR C.lift (b0_in_code.trans hp.1 (by simp [b0])) q0.run hwf
+    (fun _ h => by rw [q0_exit] at h; cases h) rfl hm hRd hWr fun s0 hm0' hpc0 => ?_
   rw [q0_exit] at hpc0
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc0
   have hpc0 : s0.pc = Host.addrOf (k + b4Offset) := by
@@ -361,8 +391,9 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     · exact hp.label label_1_at
     · exfalso; simp [BitVec.ult, hdx] at hc; omega
   -- `b4`: no carry in the row's end.
-  refine Twiddle.exec_at_ro (b4_in_code.trans hp.1 (by simp [b4])) q4.run hwf
-    (fun _ h => by rw [q4_exit] at h; cases h) hpc0 (by rw [q0_after]; exact hm0') fun s4 hm4 hpc4 => ?_
+  refine exec_atR C.lift (b4_in_code.trans hp.1 (by simp [b4])) q4.run hwf
+    (fun _ h => by rw [q4_exit] at h; cases h) hpc0 (by rw [q0_after]; exact hm0')
+    hRd hWr fun s4 hm4 hpc4 => ?_
   rw [q4_exit] at hpc4
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc4
   have hpc4 : s4.pc = Host.addrOf (k + b5Offset) := by
@@ -373,8 +404,9 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       exact hc (by push_cast; omega)
     · rw [Nat.add_assoc, b4_next]
   -- `b5`: the row ends within the evaluations.
-  refine Twiddle.exec_at_ro (b5_in_code.trans hp.1 (by simp [b5])) q5.run hwf
-    (fun _ h => by rw [q5_exit] at h; cases h) hpc4 (by rw [q4_after]; exact hm4) fun s5 hm5 hpc5 => ?_
+  refine exec_atR C.lift (b5_in_code.trans hp.1 (by simp [b5])) q5.run hwf
+    (fun _ h => by rw [q5_exit] at h; cases h) hpc4 (by rw [q4_after]; exact hm4)
+    hRd hWr fun s5 hm5 hpc5 => ?_
   rw [q5_exit] at hpc5
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc5
   have hpc5 : s5.pc = Host.addrOf (k + b6Offset) := by
@@ -385,8 +417,9 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       exact hc.2 (congrArg _ (by omega))
     · rw [Nat.add_assoc, b5_next]
   -- `b6`: `layer + 1` is not zero.
-  refine Twiddle.exec_at_ro (b6_in_code.trans hp.1 (by simp [b6])) q6.run hwf
-    (fun _ h => by rw [q6_exit] at h; cases h) hpc5 (by rw [q5_after]; exact hm5) fun s6 hm6 hpc6 => ?_
+  refine exec_atR C.lift (b6_in_code.trans hp.1 (by simp [b6])) q6.run hwf
+    (fun _ h => by rw [q6_exit] at h; cases h) hpc5 (by rw [q5_after]; exact hm5)
+    hRd hWr fun s6 hm6 hpc6 => ?_
   rw [q6_exit] at hpc6
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc6
   have hpc6 : s6.pc = Host.addrOf (k + b7Offset) := by
@@ -399,8 +432,9 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       simp at this; omega
     · rw [Nat.add_assoc, b6_next]
   -- `b7`: `layer` is not zero.
-  refine Twiddle.exec_at_ro (b7_in_code.trans hp.1 (by simp [b7])) q7.run hwf
-    (fun _ h => by rw [q7_exit] at h; cases h) hpc6 (by rw [q6_after]; exact hm6) fun s7 hm7 hpc7 => ?_
+  refine exec_atR C.lift (b7_in_code.trans hp.1 (by simp [b7])) q7.run hwf
+    (fun _ h => by rw [q7_exit] at h; cases h) hpc6 (by rw [q6_after]; exact hm6)
+    hRd hWr fun s7 hm7 hpc7 => ?_
   rw [q7_exit] at hpc7
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc7
   have hpc7 : s7.pc = Host.addrOf (k + b8Offset) := by
@@ -412,16 +446,18 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
       simp at this; omega
     · rw [Nat.add_assoc, b7_next]
   -- `b8`, `b11`: `layer` is 4 or more, then 16 or more.
-  refine Twiddle.exec_at_ro (b8_in_code.trans hp.1 (by simp [b8])) q8.run hwf
-    (fun _ h => by rw [q8_exit] at h; cases h) hpc7 (by rw [q7_after]; exact hm7) fun s8 hm8 hpc8 => ?_
+  refine exec_atR C.lift (b8_in_code.trans hp.1 (by simp [b8])) q8.run hwf
+    (fun _ h => by rw [q8_exit] at h; cases h) hpc7 (by rw [q7_after]; exact hm7)
+    hRd hWr fun s8 hm8 hpc8 => ?_
   rw [q8_exit] at hpc8
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc8
   have hpc8 : s8.pc = Host.addrOf (k + b11Offset) := by
     rw [hpc8]; split <;> rename_i hc
     · exact hp.label label_8_at
     · exfalso; simp [BitVec.ult, lenS_eval hsi (show 1 ≤ layer by omega)] at hc; omega
-  refine Twiddle.exec_at_ro (b11_in_code.trans hp.1 (by simp [b11])) q11.run hwf
-    (fun _ h => by rw [q11_exit] at h; cases h) hpc8 (by rw [q8_after]; exact hm8) fun s11 hm11 hpc11 => ?_
+  refine exec_atR C.lift (b11_in_code.trans hp.1 (by simp [b11])) q11.run hwf
+    (fun _ h => by rw [q11_exit] at h; cases h) hpc8 (by rw [q8_after]; exact hm8)
+    hRd hWr fun s11 hm11 hpc11 => ?_
   rw [q11_exit] at hpc11
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc11
   have hpc11 : s11.pc = Host.addrOf (k + b13Offset) := by
@@ -429,8 +465,9 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     · exact hp.label label_10_at
     · exfalso; simp [BitVec.ult, lenS_eval hsi (show 1 ≤ layer by omega)] at hc; omega
   -- `b13`: the 16-wide loop's set-up.
-  refine Twiddle.exec_at_ro (b13_in_code.trans hp.1 (by simp [b13])) q13.run hwf
-    (fun _ h => by rw [q13_exit] at h; cases h) hpc11 (by rw [q11_after]; exact hm11) fun s13 hm13 hpc13 => ?_
+  refine exec_atR C.lift (b13_in_code.trans hp.1 (by simp [b13])) q13.run hwf
+    (fun _ h => by rw [q13_exit] at h; cases h) hpc11 (by rw [q11_after]; exact hm11)
+    hRd hWr fun s13 hm13 hpc13 => ?_
   rw [q13_exit] at hpc13
   simp only [PcOk] at hpc13
   -- Memory: the pushes in the frame.
@@ -486,7 +523,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
   have hbc : ∀ {r : RegMm} {v : Nat}, q13.out.vreg r = some (bc (.lit v)) → ∀ j, j < 4 →
       lane64 (s13.data.zmms.get512 r) j = BitVec.ofNat 64 v := fun h j hj => by
     rw [lane_lit hm13 h (by omega), vlaneAt_bc hj]; rfl
-  exact from16 hp c (i := 0)
+  exact from16 hp C c (i := 0)
     { mem := rfl
       df := hm13.df.trans hm.df.symm
       rsp := (hm13.regs _ _ hsp).trans (by

@@ -58,7 +58,7 @@ theorem tw_call (htw : TwiddleSpecT) (h : OctPre S a m0) (hS : 1600 ≤ S)
       (hg2 25 (by omega)).trans g25, (hg2 26 (by omega)).trans g26, (hg2 27 (by omega)).trans g27,
       (hg2 28 (by omega)).trans g28⟩, (hg2 23 (by omega)).trans g23, (hg2 24 (by omega)).trans g24,
       (hg2 29 (by omega)).trans g29⟩
-  refine RunLayers.tw_call htw h hS R14_ok rfl rfl rfl hA hb0 (rs14_R hAR h17 h5 hG)
+  refine RunLayers.tw_call (twR_all htw) h hS R14_ok rfl rfl rfl hA hb0 (rs14_R hAR h17 h5 hG)
     (by rw [hAR]; decide) hm hpc (hBR.trans hAR.symm) hBbd hj hσ (by rw [hAR]; decide) hok hcov hrsp
     vrdi vrsi vrdx hL hblk (fun d2 g2 hb2 hg2' hR2 => ?_)
     fun d2 g2 hb2 hg2' hres => hQ d2 g2 hb2 (hG2 g2 hg2') hg2' hres
