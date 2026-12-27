@@ -256,7 +256,7 @@ theorem frame_facts {PR : ProgramRepr} {x : Input} {program : ProverAsm.Model.Sh
     (hS : frameSize ≤ S) :
     (∀ q ∈ frameRs m0, NoWrap q.1 q.2 ∧ ∀ i < q.2, Ent σ0 S m0 (q.1 + BitVec.ofNat 64 i)) ∧
       (frameRs m0).Pairwise fun q q' ↦ Apart q.1 q.2 q'.1 q'.2 := by
-  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, hgap⟩ := hpre
+  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, hgap, -⟩ := hpre
   obtain ⟨⟨hS0, hS1, -⟩, -, -, -, ⟨hgs, -, hgpair⟩, hgoff⟩ := id hrt
   have hb := base_toNat (m0 := m0) (by omega)
   obtain ⟨hmr, hnwr, hor⟩ := hobjs _ (List.mem_cons_self ..)
@@ -353,7 +353,7 @@ theorem w0_facts (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frame
     {a : BitVec 64} (h : W0 m0 a) :
     Ent σ0 S m0 a ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) ∧
       (scratch m0 S a ∨ InRange (reg m0 .rdi) 296 a) := by
-  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, hgap⟩ := id hpre
+  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, hgap, -⟩ := id hpre
   obtain ⟨⟨hS0, hS1, -⟩, -, -, -, -, hgoff⟩ := id hrt
   have hb := base_toNat (m0 := m0) (by omega)
   obtain ⟨hmr, hnwr, hor⟩ := hobjs _ (List.mem_cons_self ..)
@@ -850,7 +850,8 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
         fun b hb i hi h ↦ hoffs b hb i hi (scratchRet_callee hpre.1 hS hrsp h), ?_,
         ⟨wbl, fun d' hd' ↦ ?_, fun b hb ↦ ⟨(hwoff b hb).1, fun i hi ↦ ⟨fun h ↦ (hwoff b hb).2 i hi
           (scratchRet_callee hpre.1 hS hrsp h), fun h ↦ (hwoff b hb).2 i hi (hvs _ h)⟩⟩⟩,
-        by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, fun q hq ↦ ?_, ?_⟩
+        by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, fun q hq ↦ ?_, ?_,
+        by rw [hrsp]; exact align_frame hpre.align rfl⟩
       · rw [hrsi]
         exact ProgramRepr.programAt_copy hprog
           (fun i hi ↦ hkeep _ (hoffO _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) i hi)) fun b hb i hi ↦

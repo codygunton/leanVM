@@ -80,12 +80,17 @@ def onceRd [Kraken.Labels] (m : MachineData) : List HeapBlock := [(reg m .rsi, 2
 
 /-- `execute_once(slot, &program, witness, len, &public, &mut lanes, segments)`'s precondition (RDI, RSI, RDX, RCX, R8,
 R9, the flag in the byte at `8(%rsp)`): `ExecuteWithPre`'s arguments, the `Vec` of length `0` with any capacity, its
-buffer live; what the call writes apart from each other and from what it reads; the shared memory `H`; `SegCall`. -/
+buffer live; what the call writes apart from each other and from what it reads; the shared memory `H`; `SegCall`.
+
+`align`: the code stores its frame's vectors with aligned moves (179548, `vmovaps %xmm0, 112(%rsp)`), and the set-ups of
+`TOPOLOGY` and `POOL` and `drain` ask the same of their calls. That the program is `start`'s on `x`, so that each hint's
+`pc` lies in the program, is no clause: `PR.only (StartProgram x)` says it (`ProgramRepr.only`). -/
 structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData)
     (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (seg : Bool) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : m.df = false
+  align : (rspOf m).toNat % 16 = 8
   prog : PR.programAt m.dmem (reg m .rsi) program bl
   blLive : ∀ b ∈ bl, b ∈ σ.live
   blOff : ∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i) ∧
@@ -120,13 +125,39 @@ def ExecuteOncePost [Kraken.Labels] (V : ExecVocab) (R : OnceRel Trace Block) (X
       HandedOut σ m (fun b ↦ b ∈ onceBuf m ∨ V.frees σ m.dmem H b) σ' H' (ebl ++ kbl) ∧
       OnceSlot XR m'.dmem (reg m .rdi) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T m'.dmem)
 
-/-- **`execute_once`'s contract** for its calls in the run from `m0`. -/
+/-- `SpecOrAlloc` with the stops `Stp` in the place of `AtAllocFailure`. -/
+def SpecOrStop [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
+
+/-- **`execute_once`'s contract** for its calls in the run from `m0`, with the stops `Stp`: the call returns with the
+postcondition, or the run reaches a state in `Stp`. `Stp` is `AtAllocFailure` where `TOPOLOGY` and `POOL` are set up; in
+a process with no pool it also has the stops of their set-ups (`SetupStop`), which are no allocation failures. -/
+def ExecuteOnceSharedIn [Host] (Stp : MachineState → Prop) (V : ExecVocab) (PR : ProgramRepr) (R : OnceRel Trace Block)
+    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) (Z : BitVec 64 → Prop) (σ0 : RtState)
+    (m0 : MachineData) : Prop :=
+  ∀ σ H program bl seg, SpecOrStop Stp (Kraken.label! executeOnceLabel)
+    (ExecuteOncePre V Z σ0 m0 PR rt S σ H x program bl seg) (ExecuteOncePost V R XR rt S σ H program seg)
+
+/-- **`execute_once`'s contract** for its calls in the run from `m0`: the only stop is the failure of an allocation. -/
 def ExecuteOnceShared [Host] (V : ExecVocab) (PR : ProgramRepr) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (x : Input) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop :=
   ∀ σ H program bl seg, SpecOrAlloc (Kraken.label! executeOnceLabel)
     (ExecuteOncePre V Z σ0 m0 PR rt S σ H x program bl seg) (ExecuteOncePost V R XR rt S σ H program seg)
 
 end
+
+end
+
+public section
+
+/-- With `AtAllocFailure` as the only stop, `ExecuteOnceSharedIn` is `ExecuteOnceShared`. -/
+theorem executeOnceSharedIn_alloc {Trace Block : Type} [Host] {V : ExecVocab} {PR : ProgramRepr}
+    {R : OnceRel Trace Block}
+    {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {x : Input} {Z : BitVec 64 → Prop} {σ0 : RtState}
+    {m0 : MachineData} : ExecuteOnceSharedIn AtAllocFailure V PR R XR rt S x Z σ0 m0 ↔
+      ExecuteOnceShared V PR R XR rt S x Z σ0 m0 := .rfl
 
 end
 

@@ -438,6 +438,7 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
   exact {
     rt := rtpre_callee H hS N hrsp hk
     df := N.df
+    align := by rw [hrsp]; exact align_frame H.align rfl
     prog := by
       rw [hrsi]
       exact ProgramRepr.programAt_copy H.pre.2.2.1

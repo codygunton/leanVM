@@ -131,7 +131,7 @@ theorem ExecuteWithSeg.spec (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.d
   obtain ⟨wbl, h7, h7'⟩ := h7
   refine (h r program bl m ⟨⟨hr, h2, h3, fun b hb ↦ mem_seg.mp (h4 b hb), h5, h6,
     ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mp (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩, hs,
-    segCall_mine hr hH hL (fun o ho ↦ ?_) h13.got⟩).mono fun _ ht ↦
+    segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩).mono fun _ ht ↦
         ht.imp_left fun ⟨a, b, σ', ⟨hp, e1, e2, e3, ebl, kbl, e4, e5, e6⟩, hl, hk⟩ ↦
       ⟨a, b, segSt Z σ0 m0 σ', rtPostW_seg hp hH hs (fun q hx ↦ ?_) hl hk, e1,
         slotsKept_seg e2 hc hL hH fun o ho ↦ ?_, fun b hb ↦ mem_seg.mpr (e3 b (mem_seg.mp hb)), ebl, kbl, e4,

@@ -126,7 +126,19 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
       ∀ b ∈ wbl, b ∈ σ.live ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧ (rspOf m).toNat % 16 = 8
+
+/-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
+theorem CpuProvePre.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
+    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
+    (h : CpuProvePre PR rt S σ x program bl ρ m) : (rspOf m).toNat % 16 = 8 := h.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- A call from a frame of `n` bytes, the return address among them, keeps RSP `8` off a multiple of 16 if `16` divides
+`n`. -/
+theorem align_frame {a : BitVec 64} {n : Nat} (h : a.toNat % 16 = 8) (hn : n % 16 = 0) :
+    (a - BitVec.ofNat 64 n).toNat % 16 = 8 := by
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
 
 /-- The runtime keeps every live heap block that is not empty live. -/
 def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live

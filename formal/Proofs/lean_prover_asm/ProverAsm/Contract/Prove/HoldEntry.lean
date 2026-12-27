@@ -451,7 +451,7 @@ theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveH
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, hwitn, fun b hb ↦
         ⟨(ht1.2 b (List.mem_append_left _ hb)).1, hfresh b (List.mem_append_left _ hb)⟩⟩, ?_,
-      fun j hj ↦ ?_, ?_, ?_, ?_⟩
+      fun j hj ↦ ?_, ?_, ?_, ?_, by rw [hrsp1]; exact align_frame he.align rfl⟩
     · rw [hrsi]
       refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2.1 i hi
       rw [addr_add, hkeep _ (by omega) (by rw [hr.pbytes] at hi; omega), ← addr_add]

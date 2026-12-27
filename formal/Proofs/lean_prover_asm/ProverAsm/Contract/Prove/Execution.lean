@@ -85,7 +85,7 @@ structure VecApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Pro
 /-- `execute_with(slot, &program, witness, len, &public, &mut lanes)`'s precondition (RDI, RSI,
 RDX, RCX, R8, R9): `CpuProvePre`'s, without the rate, and an empty `Vec` (capacity and length `0`)
 at R9; the slot, the program, the public input and the `Vec` apart from the runtime's memory and
-the call's stack. -/
+the call's stack; RSP `8` off a multiple of 16. -/
 def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) :
     Prop :=
@@ -99,7 +99,7 @@ def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 0 = 0 ∧ fieldOf m.dmem v 2 = 0 ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)] ∧ VecApart bl m
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)] ∧ VecApart bl m ∧ (rspOf m).toNat % 16 = 8
 
 /-- `execute_with`'s postcondition: the runtime from `σ` to some `σ'`, every live block still
 live, memory changed in the slot and the `Vec`; the `Vec` holds the model's lanes; the slot holds

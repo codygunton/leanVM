@@ -104,7 +104,11 @@ theorem In.rtp (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) : RtPre rt S �
 theorem In.objsOk (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) : CallerObjs σ0 m0 S (objs m0) :=
   H.pre.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem In.vec (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) : VecApart bl m0 := H.pre.2.2.2.2.2.2.2.2.2.2.2.2
+theorem In.vec (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) : VecApart bl m0 := H.pre.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- RSP at the entry, `8` off a multiple of 16. -/
+theorem In.align (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) : (rspOf m0).toNat % 16 = 8 :=
+  H.pre.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-! ## Membership in the regions' lists -/
 
