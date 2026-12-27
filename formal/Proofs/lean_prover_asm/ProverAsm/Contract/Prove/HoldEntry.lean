@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.HoldProve
 public import ProverX64V3Clmul.Shim.Main
+public meta import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
@@ -428,22 +429,28 @@ theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveH
       omega
   have hlive : ∀ b ∈ r.bl, b ∈ σ.live := fun b hb ↦ (ht1.2 b (by simp [hb])).1
   have hwlt : r.wlen < 2 ^ 63 := by have := hr.wcap; omega
+  have hfresh : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
+      ¬ scratchRet s1.data c.S (b.1 + BitVec.ofNat 64 i) := fun b hb i hi h ↦ by
+    -- The run's blocks are fresh, the call's stack is not.
+    have hf := (ht1.2 b hb).2.1 i hi
+    have := he.rsp
+    have hs := stack_toNat he
+    unfold scratchRet at h
+    rw [hrsp1] at h
+    obtain ⟨j, hj, hj'⟩ := inRange_exists (by unfold NoWrap; omega) h
+    rw [hj'] at hf
+    obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
+    exact Ctx.not_fresh h1 h2 hf
+  have hwitn : WitnessIn PR s1.data.dmem (reg s1.data .rdx).toNat r.program.decoded.witness (r.elems 0 ++ r.wb) :=
+    fun d' hd' ↦ by
+      rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
+      exact witness_frame hr fun b hb i hi ↦
+        (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi)
   have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
-    have hfresh : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
-        ¬ scratchRet s1.data c.S (b.1 + BitVec.ofNat 64 i) := fun b hb i hi h ↦ by
-      -- The run's blocks are fresh, the call's stack is not.
-      have hf := (ht1.2 b hb).2.1 i hi
-      have := he.rsp
-      have hs := stack_toNat he
-      unfold scratchRet at h
-      rw [hrsp1] at h
-      obtain ⟨j, hj, hj'⟩ := inRange_exists (by unfold NoWrap; omega) h
-      rw [hj'] at hf
-      obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
-      exact Ctx.not_fresh h1 h2 hf
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
-      ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb ↦ hfresh b (List.mem_append_left _ hb)⟩, ?_,
+      ⟨r.elems 0 ++ r.wb, hwitn, fun b hb ↦
+        ⟨(ht1.2 b (List.mem_append_left _ hb)).1, hfresh b (List.mem_append_left _ hb)⟩⟩, ?_,
       fun j hj ↦ ?_, ?_, ?_, ?_⟩
     · rw [hrsi]
       refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2.1 i hi
@@ -451,9 +458,6 @@ theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveH
       exact prog_at' hA0 hA hr hp.gw (fun w hw ↦ by simp [callProve, mk, hw]) i hi
     · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
       exact witness_frame hr fun b hb i hi ↦ (ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi
-    · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
-      exact witness_frame hr fun b hb i hi ↦
-        (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi)
     · rw [hrcx, hp.gw.wlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hr.wlen]
     · rw [hr8, ← hp.pub j hj, ← frame_field hA0 hA (off := 376) (g0 := 60) (n := 6)
         (fun w hw ↦ by simp [callProve, mk, hw]) hj]
@@ -502,10 +506,10 @@ theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveH
       · exact ⟨376, 48, rfl, by decide, by decide⟩
     obtain ⟨o, n, rfl, h0, hn⟩ := this
     exact K.objs.range hstkM _ hq (stack_of_frame he hn (inRange_offset hi))
-  have hvis : ∀ b ∈ r.bl, b ∉ H.L := fun b hb hL ↦ by
+  have hvis : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, b ∉ H.L := fun b hb hL ↦ by
     obtain ⟨-, h1, h2⟩ := K.held.hid b hL
     obtain ⟨h3, h4⟩ := h2 0 h1.2.2.2.1
-    rcases (ht1.2 b (by simp [hb])).2.1 0 h1.2.2.2.1 with hx | hx
+    rcases (ht1.2 b hb).2.1 0 h1.2.2.2.1 with hx | hx
     · exact K.held.own _ h3 h4 hx
     · exact isNone_not_some hx (K.held.isSome h3 h4)
   -- The ghosts past the call: the result's words (`70` on), the others the cut's.
@@ -517,12 +521,13 @@ theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveH
     unfold scratch at h
     rwa [hrsp1] at h
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := fun m ↦ CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho m ∧ HeldAt H c.S σ m ∧
-      OffObjs H.F [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)] ∧ ∀ b ∈ r.bl, b ∉ H.L)
+    (Pc := CpuProveHeldPre H PR c.rt c.S σ x r.program r.bl x.rho)
     (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
     (fun m hm ↦ (hcpu σ r.program r.bl x.rho ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
       hr.encodes, hr.mainFrame, hr.areas, hr.start⟩ m hm).mono fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', h, _⟩ ↦
-        ⟨a, b, σ', h⟩) ⟨hpre, hat, hoff, hvis⟩ rfl
+        ⟨a, b, σ', h⟩) ⟨hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
+      fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
+        hfresh b (List.mem_append_left _ hb)⟩⟩ rfl
     (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
     (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
     (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_

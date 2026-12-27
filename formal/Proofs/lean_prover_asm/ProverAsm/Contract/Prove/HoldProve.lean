@@ -167,21 +167,30 @@ def CpuProveEnd (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) 
   RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ KeepsLivePos σ σ' ∧
     CpuProvePost C x program ρ res σ m σ' m'.dmem
 
+/-- **`cpu::prove`'s entry for a call that holds `H`**: `CpuProvePre`, `HeldAt`, the held bytes off the call's objects,
+and no hidden block one of the program's or of the witness's. -/
+def CpuProveHeldPre (H : HoldSet) (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
+    (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) : Prop :=
+  CpuProvePre PR rt S σ x program bl ρ m ∧ HeldAt H S σ m ∧
+    OffObjs H.F [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)] ∧ (∀ b ∈ bl, b ∉ H.L) ∧
+    ∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
+      ∀ b ∈ wbl, (b ∈ σ.live ∧ b ∉ H.L) ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)
+
 /-- **`cpu::prove`'s contract for a call that holds the bytes `F`**: `CpuProveSpec`, whose entry has also `HeldAt`, with
 the bytes `F` off the call's objects and the hidden blocks none of the program's. They are held at the return. -/
 def CpuProveHeld (H : HoldSet) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (S : Nat) (x : Input) : Prop :=
   ∀ σ program bl ρ, StartProgram x program →
     SpecOrAlloc (Kraken.label! cpuProveLabel)
-      (fun m ↦ CpuProvePre PR rt S σ x program bl ρ m ∧ HeldAt H S σ m ∧
-        OffObjs H.F [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)] ∧ ∀ b ∈ bl, b ∉ H.L)
+      (CpuProveHeldPre H PR rt S σ x program bl ρ)
       (fun m m' ↦ ∃ σ', CpuProveEnd C rt S σ σ' x program ρ m m' ∧ Held H σ' m'.dmem)
 
 /-- **The plain contract at the runtime that holds `H` gives it.** -/
 theorem CpuProveHeld.of_spec (h : CpuProveSpec PR C (rt.hold H) S x) : CpuProveHeld H PR C rt S x := by
-  rintro σ program bl ρ hsp m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, hF, hL, hv⟩
+  rintro σ program bl ρ hsp m ⟨⟨h1, h2, h3, h4, h5, h6, -, h8, h9, h10, h11, h12⟩, hF, hL, hv, wbl, h7, hw⟩
   refine (h (σ.hold H) program bl ρ hsp m
-    ⟨h1.hold hF, h2, h3, fun b hb ↦ mem_hold.mpr ⟨h4 b hb, hv b hb⟩, h5, h6, h7, h8, h9, h10, h11.hold hL, h12⟩).mono
+    ⟨h1.hold hF, h2, h3, fun b hb ↦ mem_hold.mpr ⟨h4 b hb, hv b hb⟩, h5, h6,
+      ⟨wbl, h7, fun b hb ↦ ⟨mem_hold.mpr (hw b hb).1, (hw b hb).2⟩⟩, h8, h9, h10, h11.hold hL, h12⟩).mono
     fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', hp, e1, e2, bl', e3, e4⟩ ↦ ?_
   obtain ⟨r, rfl, hp, hH⟩ := hp.unhold hF
   refine ⟨a, b, r, ⟨hp, e1, fun b hb h0 ↦ ?_, bl', e3, owned_unhold e4 hH⟩, hH⟩

@@ -16,6 +16,9 @@ import ProverAsm.Heavy
 `ProveExecutionFreedSpec`. `okRunFreed_step` is the only step that changes: the call of `prove_execution`. The run's and
 the lanes' blocks were handed out since `cpu::prove`'s entry (`Owned`), so `cpu::prove`'s own contract stays as it is
 when `prove_execution` frees them or returns one of them.
+
+**`cpu_prove_freed_from`** is one call, where the callees' contracts may also ask `FromEntry`: what the walk knows of
+the runtime since the entry.
 -/
 
 namespace ProverX64V3Clmul.Shim.CpuProve
@@ -35,6 +38,15 @@ set_option linter.unusedSectionVars false
 
 variable {Trace Block : Type}
 
+/-- `prove_execution`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry`. -/
+def ProveExecutionFrom [Host] (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl e ks ebl kbl ρ,
+    C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
+    SpecOrAlloc (Kraken.label! proveExecutionLabel)
+      (fun m ↦ ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m)
+      (ProveExecutionFreedPost C rt S σ x program e ks ebl kbl ρ)
+
 sym_walk wOkRunFreed := run code (jumpTable code) cuts okRun.i okRun.S
 
 section
@@ -46,7 +58,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
 `376(%rsp)`, then `prove_execution`'s contract to `tail 67`.
 The blocks that it frees or hands on (`ProveExecutionFreedPost`) were handed out since `cpu::prove`'s entry, so they are
 new for `cpu::prove`'s caller. -/
-theorem okRunFreed_step (hp : Placed code k) (hpe : ProveExecutionFreedSpec PR C XR rt Sc x)
+theorem okRunFreed_step (hp : Placed code k) (hpe : ProveExecutionFrom σ0 m0 PR C XR rt Sc x)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
@@ -241,11 +253,12 @@ theorem okRunFreed_step (hp : Placed code k) (hpe : ProveExecutionFreedSpec PR C
     · exact (hgv a h).imp_left .inl
     · exact (hk01.isNoneRt h).imp_left .inl
   refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := ProveExecutionFreedPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
-      (reg m0 .r9).toNat)
+    (Pc := fun m ↦ ProveExecutionFreedPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
+      (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ1 m)
     (Qc := ProveExecutionFreedPost C rt Sc σ1 x program e (runOf C x program).2 ebl kbl
       (reg m0 .r9).toNat)
-    (hpe σ1 program bl e (runOf C x program).2 ebl kbl (reg m0 .r9).toNat (Prod.ext he rfl)) ⟨hPre, hObj⟩ rfl
+    (hpe σ1 program bl e (runOf C x program).2 ebl kbl (reg m0 .r9).toNat (Prod.ext he rfl))
+    ⟨⟨hPre, hObj⟩, hk01.off, hfr1'⟩ rfl
     (B := tail 67) (P' := FinP C rt σ0 m0 x program) (σ := []) (res := []) (resM := []) (p := 4)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)
     (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
@@ -302,14 +315,16 @@ theorem okRunFreed_step (hp : Placed code k) (hpe : ProveExecutionFreedSpec PR C
 
 end
 
-/-- **`cpu::prove` meets `CpuProveSpec`**, from `execute_with`'s contract, `prove_execution`'s with the blocks that it
-frees, `memcpy`'s and `free`'s, the callees' stack `Sc` with `Sc + 1024 ≤ S`. -/
-theorem cpu_prove_freed_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k)
+/-- **A call of `cpu::prove`** from `m0`, from the callees' contracts for their calls in this run. -/
+theorem cpu_prove_freed_from [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k)
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
-    {rt : Runtime} {S Sc : Nat} {x : Input} (hex : ExecuteWithSpec PR C XR rt Sc x)
-    (hpe : ProveExecutionFreedSpec PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
-    (hS : Sc + 1024 ≤ S) : CpuProveSpec PR C rt S x := by
-  intro σ0 program bl ρ _ m0 hpre
+    {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
+    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
+    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hex : ExecuteWithFrom σ0 m0 PR C XR rt Sc x)
+    (hpe : ProveExecutionFrom σ0 m0 PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
+    (hS : Sc + 1024 ≤ S) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      CpuProvePostM C rt S σ0 x program ρ m0 st.data) ∨ AtAllocFailure st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hρ : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   subst hρ
   have hS' : Sc + frameSize ≤ S := hS
@@ -332,6 +347,18 @@ theorem cpu_prove_freed_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed 
     · exact .done _ (.inl h)
     · exact Eventually.mono (tail_step hp hpre hS1 (.inr rfl) h) fun _ h ↦ .inl h
 
+/-- **`cpu::prove` meets `CpuProveSpec`**, from `execute_with`'s contract, `prove_execution`'s with the blocks that it
+frees, `memcpy`'s and `free`'s, the callees' stack `Sc` with `Sc + 1024 ≤ S`. -/
+theorem cpu_prove_freed_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k)
+    {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
+    {rt : Runtime} {S Sc : Nat} {x : Input} (hex : ExecuteWithSpec PR C XR rt Sc x)
+    (hpe : ProveExecutionFreedSpec PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
+    (hS : Sc + 1024 ≤ S) : CpuProveSpec PR C rt S x := by
+  intro σ0 program bl ρ _ m0 hpre
+  exact cpu_prove_freed_from hp hpre (fun σ p b m h ↦ hex σ p b m h.1)
+    (fun σ p b e ks ebl kbl ρ hr m h ↦ hpe σ p b e ks ebl kbl ρ hr m h.1) hmc hfree hS
+
+#guard_axioms cpu_prove_freed_from
 #guard_axioms cpu_prove_freed_spec
 
 end

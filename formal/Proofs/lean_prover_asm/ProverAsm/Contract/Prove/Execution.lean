@@ -74,6 +74,14 @@ def ExecRepr.vecAt {Trace Block : Type} (XR : ExecRepr Trace Block) (d : DataMem
     XR.lanesAt d (BitVec.ofNat 64 (fieldOf d a 1)) (fieldOf d a 2) ks ∧
     bl = vecBlock 200 (fieldOf d a 0) (fieldOf d a 1)
 
+/-- **The `Vec` of lanes (R9) is apart** from the slot (RDI), the program (RSI), the public input (R8) and the program's
+blocks `bl`; the slot and the `Vec` are apart from the GOT slots. `execute_with` needs it: it truncates the `Vec` and
+calls `execute_once` again with the program and the public input as they were. -/
+structure VecApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Prop where
+  objs : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .rsi, 216), (reg m .r8, 48)], Apart o.1 o.2 (reg m .r9) 24
+  got : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .r9, 24)], GotApart o.1 o.2
+  blocks : ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .r9) 24 (b.1 + BitVec.ofNat 64 i)
+
 /-- `execute_with(slot, &program, witness, len, &public, &mut lanes)`'s precondition (RDI, RSI,
 RDX, RCX, R8, R9): `CpuProvePre`'s, without the rate, and an empty `Vec` (capacity and length `0`)
 at R9; the slot, the program, the public input and the `Vec` apart from the runtime's memory and
@@ -86,11 +94,12 @@ def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+      ∀ b ∈ wbl, b ∈ σ.live ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i) ∧
+        ¬ InRange v 24 (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 0 = 0 ∧ fieldOf m.dmem v 2 = 0 ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)]
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)] ∧ VecApart bl m
 
 /-- `execute_with`'s postcondition: the runtime from `σ` to some `σ'`, every live block still
 live, memory changed in the slot and the `Vec`; the `Vec` holds the model's lanes; the slot holds
@@ -102,7 +111,8 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTyp
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
-    SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
+    SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧
+        Owned σ m σ' (ebl ++ kbl) ∧
     match run.1 with
     | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl
     | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧
@@ -132,7 +142,8 @@ def proveExecBytes {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
 
 /-- `prove_execution(res, &program, exec, blocks, &public, rate)`'s precondition (RDI, RSI, RDX,
 RCX, R8, R9): the runtime's; the program at RSI; the run `e` at RDX and its lanes `ks` in the `Vec`
-at RCX (both moved in), their blocks live and off the call's stack; the public input; the rate `ρ`, in `1..=4`; the slot,
+at RCX (both moved in), their blocks live and off the call's stack; the public input; the rate `ρ`,
+    in `1..=4`; the slot,
 the program, the run, the `Vec` and the public input apart from the runtime's memory and the
 call's stack. -/
 def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
