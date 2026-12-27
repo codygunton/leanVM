@@ -1,62 +1,32 @@
 module
 
-public import ProverAsm.Contract.Prove.HoldEntry
+public import ProverAsm.Contract.Prove.Hold
 public import ProverAsm.Contract.Prove.ImageCommit
 import ProverAsm.Heavy
 
 /-!
-# The bytes that the commitment reads of the image, held from Prove's entry
+# `ImageSource` at the commitment's start, from the held bytes
 
-`commitHeld` are the read-only bytes that the commitment's `ImageSource` speaks of, and `runHeld` has the dispatcher's
-`IN_TASK` byte beside them, which stays as at the entry until the first dispatch.
+`HeldTo` says that the run from Prove's entry to a state of `prove_execution` left the bytes that the image fixes
+alone, and that they are off the memory that the code there writes. `imageSource_of_held` gives `ImageSource` from it
+and from Prove's image.
 
-- `imageOff_of_image`: at the entry, Prove's image has these bytes at their place (`ImageOff`), which
-  `entry_held_spec` asks. One premise remains, on addresses: `start`'s static data and the entry's jump table are
-  other objects of the linked file.
-- `imageSource_of_held`: at the commitment's start, `Held` gives `ImageSource`. It asks less than `RunTo`: it speaks of
-  the bytes `commitHeld` only, not of all that the image fixes.
-- `Held.step`: a stage whose new memory and writes are in a set `N` holds the bytes outside `N`. So a stage that gives
-  a `RunSeg` holds these bytes, with `N` its `HeapByte`s.
+- `HeldTo.of_at`: from `Held` and `HeldAt`, up to the first dispatch (directive 118);
+- `HeldTo.build`: across `layout::build` (118 to 2656), which dispatches.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Statement.Commit.X64 (InRegions Scratches claimOnceSlot)
-open ProverAsm.Commit.X64.Keep (ImageAt ImageKept ImageSource RunOff)
+open ProverAsm.Statement.Commit.X64 (InRegions Scratches claimOnceSlot PoolReady DispatchMem DispatchRt)
+open ProverAsm.Commit.X64.Keep (ImageAt ImageKept ImageSource RunOff OffHeap)
 open ProverAsm.Contract.Commit.Merkle (absorbTables)
-open ProverX64V3Clmul.Shim (EntryHyp frameSize staticRegions)
 
 @[expose] public section
 
-theorem inRange_offset {a : BitVec 64} {i n : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
-  unfold InRange
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
-
 section
-variable [Kraken.Labels] {F F' : BitVec 64 → Prop} {d₀ d : DataMem} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
-
-omit [Kraken.Labels] in
-theorem _root_.ProverAsm.Runtime.Held.mono (h : Held F d₀ σ d) (hs : ∀ q, F' q → F q) : Held F' d₀ σ d :=
-  ⟨fun q hq ↦ h.same q (hs q hq), fun q hq ↦ h.mapped q (hs q hq), fun q hq ↦ h.own q (hs q hq),
-    fun b hb i hi hf ↦ h.live b hb i hi (hs _ hf)⟩
-
-theorem _root_.ProverAsm.Runtime.HeldAt.mono (h : HeldAt F d₀ S σ m) (hs : ∀ q, F' q → F q) : HeldAt F' d₀ S σ m :=
-  { toHeld := h.toHeld.mono hs
-    stack := fun q hq ↦ h.stack q (hs q hq)
-    got := fun l hl i hi hf ↦ h.got l hl i hi (hs _ hf) }
-
-omit [Kraken.Labels] in
-/-- **A stage holds the bytes `F`** if the runtime's memory and the live blocks after it, and the bytes that it writes,
-are in a set `N` that has none of `F`. For a `RunSeg`, `N` is `HeapByte` at the stage's start. -/
-theorem _root_.ProverAsm.Runtime.Held.step {N : BitVec 64 → Prop} {d' : DataMem} (hF : Held F d₀ σ d)
-    (hN : ∀ q, F q → ¬ N q) (hown : ∀ q, σ'.own q → N q) (hlive : ∀ b ∈ σ'.live, ∀ q, InRange b.1 b.2 q → N q)
-    (hs : SameOutside d d' N) : Held F d₀ σ' d' :=
-  ⟨fun q hq ↦ (hs q (hN q hq)).trans (hF.same q hq), hF.mapped, fun q hq ho ↦ hN q hq (hown q ho),
-    fun b hb _ hi hq ↦ hN _ hq (hlive b hb _ (inRange_offset hi))⟩
-
-/-! ## The bytes -/
+variable [Kraken.Labels] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S T : Nat} {R : BitVec 64 → Prop}
+  {buf : BitVec 64} {cap : Nat} {m m0 : MachineData} {sc : Scratches}
 
 /-- The regions of the image that `ImageSource` speaks of: `absorb`'s tables but `keccak_f`'s round constants, the GOT
 slot of `__errno_location`, `SCRATCH`'s `tls_index`, the jump table of the gathered pass's job, and the `call_mut` slot
@@ -67,9 +37,6 @@ def commitRegions : List (BitVec 64 × Nat) :=
 
 /-- **The read-only bytes that the commitment asks of the image.** -/
 def commitHeld (q : BitVec 64) : Prop := InRegions commitRegions q
-
-/-- **The bytes held until the first dispatch**: `commitHeld`, and the byte `IN_TASK` of the thread's block at `tb`. -/
-def runHeld (tb : BitVec 64) (q : BitVec 64) : Prop := commitHeld q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
 
 theorem table_region {t : Label × List UInt8} (ht : t ∈ absorbTables) (hl : t.1 ≠ ProverAsm.Statement.Keccak.rcLabel) :
     ((Kraken.label! t.1).toBitVec, t.2.length) ∈ commitRegions :=
@@ -94,118 +61,117 @@ theorem commitRegions_fixed {r : BitVec 64 × Nat} (hr : r ∈ commitRegions) : 
 theorem commitHeld_fixed {q : BitVec 64} (h : commitHeld q) : InRegions proveImage.fixed q :=
   let ⟨r, hr, hin⟩ := h; ⟨r, commitRegions_fixed hr, hin⟩
 
-/-- **`IN_TASK` is as at the entry** while `runHeld` is held. -/
-theorem held_inTask {tb : BitVec 64} (h : Held (runHeld tb) d₀ σ d) {v : Nat}
-    (h0 : ProverAsm.Runtime.WordAt d₀ (tb + addrOf inTaskDtpoffLabel) 1 v) :
-    ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 v :=
-  h0.of_agree fun _ hk ↦ h.same _ (.inr (ProverAsm.Runtime.inRange_add hk))
+/-- A byte that the image fixes: read-only data, a GOT slot or a `tls_index`. -/
+def FixedByte (q : BitVec 64) : Prop := InRegions proveImage.fixed q
 
-end
+/-- **What the run gives at a state `m0` of `prove_execution`'s body**, with the runtime at `σ0`, for the bytes that the
+image fixes. `S` is the stack below its frame.
 
-/-! ## At the entry -/
-
-section
-variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input}
-  {R : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat}
-
-omit [Host] in
-/-- The bytes of a list of words that lie in `R`. -/
-theorem words_area {d : DataMem} {a : BitVec 64} {ws : List Nat} (h : ProverAsm.Statement.WordsAt R d a ws) {i : Nat}
-    (hi : i < 8 * ws.length) : R (a + BitVec.ofNat 64 i) := by
-  have hl : i % 8 < (ProverAsm.Statement.leBytes 8 (ws[i / 8]'(by omega))).length := by
-    simp only [ProverAsm.Statement.leBytes, List.length_map, List.length_range]
-    omega
-  have h1 := (h.2 (i / 8) (by omega)).2.2 (i % 8) hl
-  rwa [ProverAsm.Statement.at', ProverAsm.Statement.at', ProverAsm.Runtime.add_ofNat_add, Nat.div_add_mod] at h1
-
-/-- The hint map's jump table is one of `start`'s statics. -/
-theorem hjt_static : (b.hjt, 64) ∈ staticRegions := by
-  unfold staticRegions ProverX64V3Clmul.Shim.startRo
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
-
-/-- **The held bytes at Prove's entry**, from its image. The premise `hst` is on addresses of the linked file: the held
-bytes are in no static that `start` reads and not in the entry's jump table. -/
-theorem imageOff_of_image (he : EntryHyp b x R)
-    (h : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hst : ∀ r ∈ (b.jt, 20) :: staticRegions, ∀ q, runHeld tb q → ¬ InRange r.1 r.2 q) :
-    ImageOff b (runHeld tb) R := by
-  have hcell : (tb + addrOf inTaskDtpoffLabel, 1) ∈ proveImage.cells tb :=
-    List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), by decide +kernel, rfl⟩
-  have hrun : ∀ q, runHeld tb q → (b.m0.dmem.get? q).isSome ∧ OffRun b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0 q := by
-    rintro q (⟨r, hr, hq⟩ | hq)
-    · obtain ⟨h1, h2⟩ := h.held.held r (List.mem_append_left _ (commitRegions_fixed hr))
-      exact ⟨BarFix.mapped h1 hq, h2 q hq⟩
-    · obtain ⟨h1, h2⟩ := h.held.cells _ hcell
-      exact ⟨BarFix.mapped h1 hq, h2 q hq⟩
-  have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ runHeld tb (gotAddr l + BitVec.ofNat 64 i) := by
-    rintro l hl i hi (⟨r, hr, hq⟩ | hq)
-    · exact h.link.got r (List.mem_append_left _ (commitRegions_fixed hr)) l hl i hi hq
-    · exact h.held.cellsGot _ hcell l hl i hi hq
-  have hstat : ∀ r ∈ (b.jt, 20) :: staticRegions, ∀ i < r.2, ¬ runHeld tb (r.1 + BitVec.ofNat 64 i) :=
-    fun r hr i hi hq ↦ hst r hr _ hq (inRange_offset hi)
-  refine ⟨fun q hq ↦ (hrun q hq).1, fun q hq ↦ (hrun q hq).2.1,
-    fun l hl i hi hq ↦ (hrun _ hq).2.2.1 l hl (inRange_offset hi), fun o ho i hi hq ↦ ?_, hgot,
-    fun i hi ↦ hstat (b.hjt, 64)
-      (List.mem_cons_of_mem _ hjt_static) i hi, fun r hr ↦ hstat r (List.mem_cons_of_mem _ hr),
-    fun q hR hq ↦ (hrun q hq).2.2.2 (.inl hR)⟩
-  have hc := (hrun _ hq).2.2.2
-  simp only [ProverX64V3Clmul.Shim.Ctx.objs, List.mem_cons, List.not_mem_nil, or_false] at ho
-  rcases ho with rfl | rfl | rfl | rfl | rfl
-  · refine hc (.inr (.inr (.inr ?_)))
-    rw [scratchRet, show rspOf b.m0 - BitVec.ofNat 64 (frameSize + b.S) = b.base - BitVec.ofNat 64 b.S by
-  rw [ProverX64V3Clmul.Shim.Ctx.base, BitVec.ofNat_add, BitVec.sub_sub], Nat.add_comm frameSize]
-    exact inRange_offset hi
-  · obtain ⟨-, -, -, A, pI, pH, pA, pNB, pNL, pS, pE, pV, -, hw, -⟩ := he.input
-    refine hc (.inl (words_area hw ?_))
-    have h6 : (ProverAsm.Statement.publicInputWords x.input).length = 6 := rfl
-    simp only [List.length_append, List.length_cons, List.length_nil, h6]
-    exact hi
-  · exact hc (.inr (.inl (inRange_offset hi)))
-  · exact hstat (b.jt, 20) List.mem_cons_self i hi hq
-  · exact hc (.inr (.inr (.inl (by rw [Nat.one_mul]; exact inRange_offset hi))))
-
-/-- **From Prove's entry to `prove_execution`'s, the bytes that the commitment reads of the image are held, and
-`IN_TASK`
-is as at the entry**: `entry_execution_held` for the bytes `runHeld`, their place at the entry from Prove's image. -/
-theorem entry_image_held {Trace Block : Type} {PR : ProverAsm.Model.End.ProgramRepr}
-    {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
-    {Sc k : Nat} (he : EntryHyp b x R) (h : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hst : ∀ r ∈ (b.jt, 20) :: staticRegions, ∀ q, runHeld tb q → ¬ InRange r.1 r.2 q)
-    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hp' : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
-    (hstart : ProverX64V3Clmul.Shim.StartSpec PR (b.rt.hold (runHeld tb) b.m0.dmem) b.S (fun _ ↦ False))
-    (hex : ExecuteWithSpec PR C XR (b.rt.hold (runHeld tb) b.m0.dmem) Sc x)
-    (hpe : ProveExecutionHeld (runHeld tb) b.m0.dmem PR C XR b.rt Sc x) (hmc : MemcpySpec Sc)
-    (hfree : FreeSpec b.rt Sc) (hS : Sc + 1024 ≤ b.S) (hfree' : FreeSpec b.rt b.S)
-    (hdrop : ProverX64V3Clmul.Shim.ProgramDropSpec PR b.rt b.S) (hmemcpy : MemcpySpec b.S) :
-    Eventually (step1 Host.exe) (ProverX64V3Clmul.Shim.Final C b x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  entry_execution_held he (imageOff_of_image he h hst) hp hp' hstart hex hpe hmc hfree hS hfree' hdrop hmemcpy
-
-end
-
-/-! ## At the commitment's start -/
-
-section
-variable [Kraken.Labels] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S T : Nat} {R : BitVec 64 → Prop}
-  {buf : BitVec 64} {cap : Nat} {m m0 : MachineData} {sc : Scratches}
-
-/-- **What the run gives at the commitment's start `m0`**, with the bytes that the commitment reads of the image held
-from the entry `m`:
-
-- `held`: they are as at the entry, none of the runtime's and in no live heap block;
-- `stack`: they are not in the commitment's stack and frame;
-- `workers`: they are not in a worker's thread-local bytes. -/
+- `same`: they are as at Prove's entry `m`;
+- `heap`: they are none of the runtime's and in no live heap block;
+- `stack`: they are not in the stack and the frame;
+- `workers`: they are not in a thread-local byte of the pool's threads. -/
 structure HeldTo (m : MachineData) (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) : Prop where
-  held : Held commitHeld m.dmem σ0 m0.dmem
-  stack : ∀ q, commitHeld q → ¬ scratch m0 S q ∧ ¬ Fragment.InFrag m0 2888 q
-  workers : ∀ i, 0 < i → i < T → ∀ q, TlsByte sc i q → ¬ commitHeld q
+  same : ∀ q, FixedByte q → m0.dmem.get? q = m.dmem.get? q
+  heap : ∀ q, FixedByte q → OffHeap σ0 q
+  stack : ∀ q, FixedByte q → ¬ scratch m0 S q ∧ ¬ Fragment.InFrag m0 2888 q
+  workers : ∀ i < T, ∀ q, TlsByte sc i q → ¬ FixedByte q
 
-/-- **The clause on the stack**, from `HeldAt` at the entry `mx` of the function whose stack has the commitment's. -/
-theorem HeldTo.of_at {σx : RtState} {mx : MachineData} {Sx : Nat} (hx : HeldAt commitHeld m.dmem Sx σx mx)
-    (h : Held commitHeld m.dmem σ0 m0.dmem)
+/-- **`HeldTo` from the held set `H`**, which has the image's bytes and hides no block with one of them. `mx` is a
+state at the entry of the function whose stack has the frame. -/
+theorem HeldTo.of_at {H : HoldSet} {σx : RtState} {mx : MachineData} {Sx : Nat} (hx : HeldAt H Sx σx mx)
+    (h : ProverAsm.Runtime.Held H σ0 m0.dmem) (hd : H.d₀ = m.dmem) (hF : ∀ q, FixedByte q → H.F q ∧ ¬ InHole q)
+    (hL : ∀ b ∈ H.L, ∀ q, FixedByte q → ¬ InRange b.1 b.2 q)
     (hs : ∀ q, scratch m0 S q ∨ Fragment.InFrag m0 2888 q → scratchRet mx Sx q)
-    (hw : ∀ i, 0 < i → i < T → ∀ q, TlsByte sc i q → ¬ commitHeld q) : HeldTo m S σ0 T sc m0 :=
-  ⟨h, fun q hq ↦ ⟨fun hx' ↦ hx.stack q hq (hs q (.inl hx')), fun hx' ↦ hx.stack q hq (hs q (.inr hx'))⟩, hw⟩
+    (hw : ∀ i < T, ∀ q, TlsByte sc i q → ¬ FixedByte q) : HeldTo m S σ0 T sc m0 where
+  same q hq := hd ▸ h.same q (hF q hq).1
+  heap q hq := ⟨h.own q (hF q hq).1 (hF q hq).2, fun b hb ↦ by
+    by_cases hbL : b ∈ H.L
+    · exact hL b hbL q hq
+    · exact h.not_live hb hbL (hF q hq).1⟩
+  stack q hq := ⟨fun hx' ↦ hx.stack q (hF q hq).1 (hs q (.inl hx')), fun hx' ↦ hx.stack q (hF q hq).1 (hs q (.inr hx'))⟩
+  workers := hw
+
+theorem fixedByte_isSome (h : CallImage proveImage σ tb off n unit R buf cap m) {q : BitVec 64} (hq : FixedByte q) :
+    (m.dmem.get? q).isSome := by
+  obtain ⟨r, hr, hq⟩ := hq
+  exact BarFix.mapped (h.held.held r (List.mem_append_left _ hr)).1 hq
+
+theorem HeldTo.isSome (hR : HeldTo m S σ0 T sc m0) (h : CallImage proveImage σ tb off n unit R buf cap m)
+    {q : BitVec 64} (hq : FixedByte q) : (m0.dmem.get? q).isSome := by
+  rw [hR.same q hq]
+  exact fixedByte_isSome h hq
+
+/-! ## Across a stage that dispatches -/
+
+/-- **A dispatch writes no byte that the image fixes.** `pool` and `wp` are the warm pool's. -/
+theorem fixed_off_dispatch (h : CallImage proveImage σ tb off n unit R buf cap m) (hR : HeldTo m S σ0 T sc m0)
+    {pool wp : BitVec 64} (hP : PoolReady σ0 T pool wp cell sc m0.dmem) {q : BitVec 64} (hq : FixedByte q) :
+    ¬ DispatchMem S σ0 pool wp T sc m0 q := by
+  have hlive := (hR.heap q hq).2
+  have hline : ∀ i < T, ¬ InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q := fun i hi hx ↦ by
+    by_cases h0 : 0 < (sc.lines i).2
+    · exact hlive _ ((hP.1.2.2.2.1 i hi).2.1 h0) hx
+    · have : (lineBlock (sc.lines i)).2 = 0 := by
+        show lineBytes * (sc.lines i).2 = 0
+        rw [Nat.eq_zero_of_not_pos h0, Nat.mul_zero]
+      unfold InRange at hx
+      omega
+  rintro (hx | hx | hx | ((⟨hT, hx⟩ | ⟨hT, hx⟩)) | hx)
+  · exact (hR.stack q hq).1 hx
+  · exact (hR.heap q hq).1 hx
+  · exact ProverAsm.Runtime.not_none_of_some (hR.isSome h hq) hx
+  · obtain ⟨h1, h2, h3, -⟩ := hP.1.2.2.2.2.2.2.1 hT
+    rcases hx with hx | hx | ⟨i, hi, ho, hx⟩
+    · exact hlive _ h1 hx
+    · exact hlive _ h2 hx
+    · exact hlive _ (h3 i hi ho).1 (inRange_parker hx)
+  · obtain ⟨-, -, -, h4⟩ := hP.1.2.2.2.2.2.2.1 hT
+    rcases hx with (⟨i, h0, hi, hx | hx⟩ | ⟨l, hl, hx⟩) | ⟨i, h0, hi, hx⟩
+    · exact hlive _ (h4 i h0 hi).1 hx
+    · exact hR.workers i hi q (.inr (.inr ⟨h0, hx⟩)) hq
+    · obtain ⟨r, hr, hin⟩ := hq
+      exact h.link.off r hr (addrOf l.1, l.2) (List.mem_map.mpr ⟨l, (by decide +kernel :
+        ∀ l ∈ startStatics, l ∈ proveImage.statics) l hl, rfl⟩) q hin hx
+    · exact hR.workers i hi q (.inr (.inl hx)) hq
+  · rcases hx with ⟨i, hi, hx | hx⟩ | hx | hx
+    · exact hR.workers i hi q (.inl hx) hq
+    · exact hline i hi hx
+    · exact (hR.heap q hq).1 hx
+    · exact ProverAsm.Runtime.not_none_of_some (hR.isSome h hq) hx
+
+/-- **Across `layout::build`** (118 to 2656), from the parts of `BuildPost`: `hrt`, `hs` and `hr`. The blocks `taken`
+that it frees are live at its start. -/
+theorem HeldTo.build (h : CallImage proveImage σ tb off n unit R buf cap m) (hR : HeldTo m S σ0 T sc m0)
+    {rt : Runtime} {pool wp : BitVec 64} (hP : PoolReady σ0 T pool wp cell sc m0.dmem) {σ1 : RtState}
+    {m1 : MachineData} {taken : List (BitVec 64 × Nat)} (ht : ∀ b ∈ taken, b ∈ σ0.live) {lines' : Nat → BitVec 64 × Nat}
+    {W : BitVec 64 → Prop} (hW : ∀ q, FixedByte q → ¬ W q)
+    (hrt : DispatchRt rt σ0 σ1 pool wp cell T sc taken lines' m0 m1)
+    (hs : SameOutside m0.dmem m1.dmem fun q ↦ DispatchMem S σ0 pool wp T sc m0 q ∨ InRegions taken q ∨ W q)
+    (hr : rspOf m1 = rspOf m0) : HeldTo m S σ1 T { sc with lines := lines' } m1 := by
+  have hD : ∀ q, FixedByte q → ¬ DispatchMem S σ0 pool wp T sc m0 q := fun q hq ↦ fixed_off_dispatch h hR hP hq
+  have hF : ∀ q, FixedByte q → ¬ InRegions taken q := fun q hq ⟨b, hb, hin⟩ ↦ (hR.heap q hq).2 b (ht b hb) hin
+  have hM : ∀ q, FixedByte q → ¬ RtMem σ0 T sc.lines m0.dmem q := fun q hq hx ↦ by
+    rcases hx with hx | hx | ⟨i, hi, hx⟩
+    · exact hD q hq (.inr (.inl hx))
+    · exact hD q hq (.inr (.inr (.inl hx)))
+    · exact hD q hq (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hx⟩)))))
+  refine ⟨fun q hq ↦ (hs q fun hx ↦ ?_).trans (hR.same q hq), fun q hq ↦ ⟨fun ho ↦ ?_, fun b hb hin ↦ ?_⟩,
+    fun q hq ↦ ?_, hR.workers⟩
+  · exact hx.elim (hD q hq) fun hx ↦ hx.elim (hF q hq) (hW q hq)
+  · rcases hrt.2.2.2.2.2.2.1 q ho with hx | hx | ⟨b, hb, hin⟩
+    · exact (hR.heap q hq).1 hx
+    · exact hM q hq (.inr (.inl hx))
+    · rcases List.mem_append.mp hb with hb | hb
+      · exact hF q hq ⟨b, hb, hin⟩
+      · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
+        exact hM q hq (.inr (.inr ⟨i, List.mem_range.mp hi, hin⟩))
+  · by_cases hb0 : b ∈ σ0.live
+    · exact (hR.heap q hq).2 b hb0 hin
+    · exact (hrt.2.2.2.2.2.1 b hb hb0 q hin).elim (hM q hq) (hF q hq)
+  · unfold scratch Fragment.InFrag Fragment.fragBase
+    rw [hr]
+    exact hR.stack q hq
 
 /-- **The linked file's part, in memory that keeps the held bytes.** -/
 theorem imageAt_held {d d' : DataMem} (h : ImageAt T d) (hs : ∀ q, commitHeld q → d'.get? q = d.get? q) :
@@ -234,19 +200,12 @@ theorem imageAt_held {d d' : DataMem} (h : ImageAt T d) (hs : ∀ q, commitHeld 
 theorem imageSource_of_held (h : CallImage proveImage σ tb off n unit R buf cap m) (hR : HeldTo m S σ0 T sc m0)
     (ht : sc.tbs 0 = tb) (hoff : sc.off = off) (hc : cell = tb + addrOf workerIdDtpoffLabel) :
     ImageSource S σ0 T cell sc m0 := by
-  have run : ∀ {r : BitVec 64 × Nat}, r ∈ commitRegions → RunOff S σ0 T sc m0 r := fun {r} hr ↦
-    { stack := fun q hq ↦ hR.stack q ⟨r, hr, hq⟩
-      heap := fun q hq ↦ ⟨hR.held.own q ⟨r, hr, hq⟩, fun b hb ↦ hR.held.not_live hb ⟨r, hr, hq⟩⟩
-      tls := fun q hq i hi hx ↦ by
-        by_cases h0 : 0 < i
-        · exact hR.workers i h0 hi q hx ⟨r, hr, hq⟩
-        · obtain rfl : i = 0 := by omega
-          obtain ⟨h1, h2⟩ := fixed_cells h.held h.loader.scratch (commitRegions_fixed hr) hq
-          rcases hx with hx | hx | hx
-          · rw [ht, hoff] at hx; exact h1 hx
-          · rw [ht] at hx; exact h2 hx
-          · exact absurd hx.1 (Nat.lt_irrefl 0) }
-  refine ⟨imageAt_held (imageAt_of h.link h.file h.loader h.held T) hR.held.same, ?_⟩
+  have fx : ∀ {r : BitVec 64 × Nat}, r ∈ commitRegions → ∀ {q}, InRange r.1 r.2 q → FixedByte q := fun hr _ hq ↦
+    ⟨_, commitRegions_fixed hr, hq⟩
+  have run : ∀ {r : BitVec 64 × Nat}, r ∈ commitRegions → RunOff S σ0 T sc m0 r := fun hr ↦
+    ⟨fun q hq ↦ hR.stack q (fx hr hq), fun q hq ↦ hR.heap q (fx hr hq),
+      fun q hq i hi hx ↦ hR.workers i hi q hx (fx hr hq)⟩
+  refine ⟨imageAt_held (imageAt_of h.link h.file h.loader h.held T) fun q ⟨_, hr, hq⟩ ↦ hR.same q (fx hr hq), ?_⟩
   exact {
     tab := fun t ht' hl ↦ run (table_region ht' hl)
     slot := run claim_region
@@ -264,10 +223,8 @@ end
 
 end
 
-#guard_axioms ProverAsm.Runtime.Held.step
-#guard_axioms imageOff_of_image
-#guard_axioms entry_image_held
 #guard_axioms HeldTo.of_at
+#guard_axioms HeldTo.build
 #guard_axioms imageSource_of_held
 
 end ProverAsm.Contract.Prove.EntryImage

@@ -6,14 +6,13 @@ public import ProverX64V3Clmul.Shim.Drop.Trace.Spec
 import ProverAsm.Heavy
 
 /-!
-# The image's bytes across `layout_of` and `drop_glue::<Trace>` in `prove_execution`
+# The held bytes across `layout_of` and `drop_glue::<Trace>` in `prove_execution`
 
-- `dropTrace_held` (directive 2656): the bytes `F` are held after `drop_glue::<Trace>`, from its contract: it frees live
-  blocks only, and adds none.
-- `layoutOfFrag_held` (directives 69 to 118): the fragment's contract at `rt`, with the bytes `F` held at its two ends.
-  The contract of the fragment says that the blocks live at its start stay live. It does not say where a new live block
-  comes from. So this is the fragment's theorem at the runtime `rt.hold F d₀`, and the premise on `layout_of` is its
-  contract there.
+Both are the stage's theorem at the runtime `rt.hold H`, with its conclusion at `rt` and `H` held at the end.
+
+- `dropTrace_held` (the call before directive 2658): `drop_glue::<Trace>`.
+- `layoutOfFrag_held` (directives 69 to 118): `layout_of` and the check of the stack's size. The premise on `layout_of`
+  is its contract at `rt.hold H`.
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -30,96 +29,156 @@ theorem mem_of_foldl_erase {b : BitVec 64 × Nat} :
   | [], _, h => h
   | _ :: bs, _, h => List.mem_of_mem_erase (mem_of_foldl_erase bs _ h)
 
-section
-variable [Host] {rt : Runtime} {F : BitVec 64 → Prop} {d₀ : DataMem} {S : Nat}
+theorem mem_foldl_erase {b : BitVec 64 × Nat} :
+    ∀ (bs l : List (BitVec 64 × Nat)), b ∈ l → b ∉ bs → b ∈ bs.foldl List.erase l
+  | [], _, h, _ => h
+  | a :: bs, _, h, hn =>
+    mem_foldl_erase bs _ ((List.mem_erase_of_ne (by rintro rfl; exact hn List.mem_cons_self)).mpr h)
+      fun hb ↦ hn (List.mem_cons_of_mem _ hb)
 
-/-- **`drop_glue::<Trace>` holds the bytes `F`.** -/
-theorem dropTrace_held (h : DropTraceSpec rt S) (σ : RtState) :
-    SpecOrStop (Kraken.label! dropTraceLabel) (fun m ↦ DropTracePre rt S σ m ∧ HeldAt F d₀ S σ m)
+section
+variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat}
+
+/-- **`drop_glue::<Trace>` with `H` held**, from its contract at the runtime `rt.hold H` (its proof is for each
+runtime).
+The trace's 224 bytes have no held byte and its blocks are none of the hidden ones. The live blocks at the return are
+those of the call without the trace's. -/
+theorem dropTrace_held (h : DropTraceSpec (rt.hold H) S) (σ : RtState) :
+    SpecOrStop (Kraken.label! dropTraceLabel) (fun m ↦ DropTracePre rt S σ m ∧ HeldAt H S σ m ∧
+        (∀ i < 224, ¬ H.F (reg m .rdi + BitVec.ofNat 64 i)) ∧ ∀ b ∈ traceBlocks m.dmem (reg m .rdi), b ∉ H.L)
       (fun m m' ↦ ∃ σ', RtPostRel rt S σ σ' (InRegions (traceBlocks m.dmem (reg m .rdi)))
-          (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' ∧
-        σ'.live = (traceBlocks m.dmem (reg m .rdi)).foldl List.erase σ.live ∧ m'.df = false ∧ Held F d₀ σ' m'.dmem) :=
-  fun m ⟨hp, hF⟩ ↦ (h σ m hp).mono fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', h1, h2, h3⟩ ↦
-    ⟨a, b, σ', h1, h2, h3.1, RtPostRel.held h1 hF
-      (fun _ hq ⟨r, hr, hin⟩ ↦ hF.not_live (hp.2.2.2.2.2 r hr).1 hq hin)
-      fun r hr ↦ hF.live r (mem_of_foldl_erase _ _ (h2 ▸ hr))⟩
+          (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' ∧ (∀ b ∈ σ'.live, b ∈ σ.live) ∧
+        (∀ b ∈ σ.live, b ∉ traceBlocks m.dmem (reg m .rdi) → b ∈ σ'.live) ∧ m'.df = false ∧ Held H σ' m'.dmem) := by
+  intro m ⟨⟨h1, h2, h3, h4, h5, h6⟩, hF, h224, hv⟩
+  have hreg : Regions (σ.hold H) m S ((reg m .rdi, 224) :: traceBlocks m.dmem (reg m .rdi)) := by
+    refine ⟨fun r hr ↦ ⟨(h5.1 r hr).1, fun i hi ho ↦ ho.elim ((h5.1 r hr).2.1 i hi) fun hf ↦ ?_, (h5.1 r hr).2.2⟩, h5.2⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact h224 i hi hf
+    · exact hF.vis r (h6 r hr).1 (hv r hr) i hi hf
+  refine (h (σ.hold H) m ⟨h1.hold hF, h2, h3, h4, hreg,
+    fun b hb ↦ ⟨mem_hold.mpr ⟨(h6 b hb).1, hv b hb⟩, (h6 b hb).2⟩⟩).mono
+    fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', p1, p2, p3⟩ ↦ ?_
+  obtain ⟨r, rfl, hr, hH⟩ := RtPostRel.unhold p1 hF
+  refine ⟨a, b, r, hr, fun b hb ↦ ?_, fun b hb hn ↦ ?_, p3.1, hH⟩
+  · by_cases hL : b ∈ H.L
+    · exact (hF.hid b hL).1
+    · exact (mem_hold.mp (mem_of_foldl_erase _ _ (p2 ▸ mem_hold.mpr ⟨hb, hL⟩))).1
+  · by_cases hL : b ∈ H.L
+    · exact (hH.hid b hL).1
+    · have := mem_foldl_erase _ _ (mem_hold.mpr ⟨hb, hL⟩) hn
+      rw [← p2] at this
+      exact (mem_hold.mp this).1
 
 end
 
 /-! ## `layout_of` -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {F : BitVec 64 → Prop} {d₀ : DataMem} {S : Nat} {σ σ' : RtState}
+variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
   {loc : LayoutOfLoc} {m m' : MachineData} {W : BitVec 64 → Prop}
 
-/-- **The fragment's entry at the runtime that holds `F`**: `F` is off the frame and off the regions. -/
-theorem layoutOfFragPre_hold (h : LayoutOfFragPre rt S σ loc m) (hF : HeldAt F d₀ S σ m)
-    (hfr : ∀ i < loc.frameBytes + 8, ¬ F (off (rspOf m - BitVec.ofNat 64 8) i))
+/-- **The fragment's entry at the runtime that holds `H`**: the held bytes are off the frame and off the regions. -/
+theorem layoutOfFragPre_hold (h : LayoutOfFragPre rt S σ loc m) (hF : HeldAt H S σ m)
+    (hfr : ∀ i < loc.frameBytes + 8, ¬ H.F (off (rspOf m - BitVec.ofNat 64 8) i))
     (hrg : ∀ r ∈ [(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m, ∀ i < r.2,
-      ¬ F (off r.1 i)) :
-    LayoutOfFragPre (rt.hold F d₀) S (σ.hold F) loc m := by
+      ¬ H.F (off r.1 i)) :
+    LayoutOfFragPre (rt.hold H) S (σ.hold H) loc m := by
   obtain ⟨h1, h2, ⟨f1, f2, f3, f4, f5, f6⟩, h4, h5, h6, ⟨h7, h7'⟩, h8, h9, h10, h11⟩ := h
-  exact ⟨h1, h2, ⟨f1, f2, f3, fun i hi ho ↦ ho.elim (f4 i hi) (hfr i hi), f5, f6⟩, h4.hold hF, h5, h6,
+  exact ⟨h1, h2, ⟨f1, f2, f3, fun i hi ho ↦ ho.elim (f4 i hi) (hfr i hi), f5, fun b hb ↦ f6 b (mem_hold.mp hb).1⟩,
+    h4.hold hF, h5, h6,
     ⟨fun r hr ↦ ⟨(h7 r hr).1, fun i hi ho ↦ ho.elim ((h7 r hr).2.1 i hi) (hrg r hr i hi), (h7 r hr).2.2⟩, h7'⟩, h8, h9,
     h10, h11⟩
 
-omit [Kraken.Labels] in
-/-- A call that gives the runtime that holds `F` nothing gives `rt` nothing. -/
-theorem noGift_unhold (h : NoGift (σ.hold F) (σ'.hold F) m) (hH : Held F d₀ σ' m'.dmem) : NoGift σ σ' m :=
-  fun q ho ↦ (h q (.inl ho)).imp_left fun hx ↦ hx.resolve_right fun hf ↦ hH.own q hf ho
+/-- A call that gives the runtime that holds `H` nothing gives `rt` nothing. -/
+theorem noGift_unhold (h : NoGift (σ.hold H) (σ'.hold H) m) (hF : HeldAt H S σ m) (hH : Held H σ' m'.dmem) :
+    NoGift σ σ' m := fun q ho ↦ by
+  by_cases hf : H.F q
+  · exact .inr (hF.isNone hf (hH.new_hole hf (.inl ho)))
+  · exact (h q (.inl ho)).imp_left fun hx ↦ hx.resolve_right hf
 
 /-- **What a fragment at the runtime that holds `F` leaves, at `rt`**, with `F` held after it. -/
-theorem fragRt_unhold (h : FragRt (rt.hold F d₀) S (σ.hold F) σ' W m m') (hF : HeldAt F d₀ S σ m) :
-    ∃ r : RtState, σ' = r.hold F ∧ FragRt rt S σ r W m m' ∧ Held F d₀ r m'.dmem := by
-  obtain ⟨h0, ⟨⟨r, rfl, h3, hH⟩, ⟨h4, h5, h6⟩, h9, h10, h11⟩, hk, h2, h8, h7⟩ := h
-  refine ⟨r, rfl, ⟨h0, ⟨h3, ⟨fun b hb i hi ho ↦ h4 b hb i hi (.inl ho), h5, h6⟩,
-    fun l hl ↦ ⟨(h9 l hl).1, (h9 l hl).2.1, fun i hi ho ↦ (h9 l hl).2.2 i hi (.inl ho)⟩, h10, h11⟩, hk,
+theorem fragRt_unhold (h : FragRt (rt.hold H) S (σ.hold H) σ' W m m') (hF : HeldAt H S σ m) :
+    ∃ r : RtState, σ' = r.hold H ∧ FragRt rt S σ r W m m' ∧ Held H r m'.dmem := by
+  obtain ⟨h0, ⟨⟨r, rfl, h3, hH⟩, h4, h9⟩, hk, h2, h8, h7⟩ := h
+  refine ⟨r, rfl, ⟨h0, ⟨h3, liveApart_unhold h4 hH, (gotSlots_unhold h9 hH).1⟩, keepsLive_unhold hk hH,
     fun q hq hm ↦ ?_, fun q ho ↦ ?_, fun q hq ↦ ?_⟩, hH⟩
-  · by_cases hf : F q
-    · exact hH.isSome hf
+  · by_cases hf : H.F q
+    · rw [(hH.same q hf).trans (hF.same q hf).symm]
+      exact hm
     · exact h2 q (fun hx ↦ hq (hx.resolve_right hf)) hm
-  · exact (h8 q (.inl ho)).imp_left fun hx ↦ hx.resolve_right fun hf ↦ hH.own q hf ho
-  · by_cases hf : F q
+  · by_cases hf : H.F q
+    · exact .inr (.inl (hF.isNone hf (hH.new_hole hf (.inl ho))))
+    · exact (h8 q (.inl ho)).imp_left fun hx ↦ hx.resolve_right hf
+  · by_cases hf : H.F q
     · exact (hH.same q hf).trans (hF.same q hf).symm
     · exact h7 q fun hx ↦ hq (hx.imp_left fun hx ↦ hx.resolve_right hf)
 
 omit [Kraken.Labels] in
-theorem fresh_unhold {p : BitVec 64} {n : Nat} (h : Fresh S (σ.hold F) (σ'.hold F) m m' p n)
-    (hH : Held F d₀ σ' m'.dmem) : Fresh S σ σ' m m' p n :=
-  ⟨⟨h.1.1, h.1.2.1, fun i hi ↦ ⟨(h.1.2.2 i hi).1.imp_left fun hx ↦ hx.resolve_right (hH.live _ h.2.1 i hi),
-    fun ho ↦ (h.1.2.2 i hi).2.1 (.inl ho), (h.1.2.2 i hi).2.2⟩⟩, h.2⟩
+theorem fresh_unhold {p : BitVec 64} {n : Nat} (h : Fresh S (σ.hold H) (σ'.hold H) m m' p n)
+    (hH : Held H σ' m'.dmem) : Fresh S σ σ' m m' p n :=
+  have h1 := mem_hold.mp h.2.1
+  ⟨⟨h.1.1, h.1.2.1, fun i hi ↦ ⟨(h.1.2.2 i hi).1.imp_left fun hx ↦ hx.resolve_right (hH.vis _ h1.1 h1.2 i hi),
+    fun ho ↦ (h.1.2.2 i hi).2.1 (.inl ho), (h.1.2.2 i hi).2.2⟩⟩, h1.1, fun hl ↦ h.2.2 (mem_hold.mpr ⟨hl, h1.2⟩)⟩
 
 end
 
 section
-variable [Host] {rt : Runtime} {F : BitVec 64 → Prop} {d₀ : DataMem} {S Sl k : Nat}
+variable [Kraken.Labels]
 
-/-- **The `layout_of` fragment holds the bytes `F`** (`layoutOfFrag_spec` at `rt.hold F d₀`): its `Ok` exit is
-`LayoutOfFragOk` at `rt` with `F` held, at the same state of the runtime. The other exit is on the error's path. -/
+/-- `LayoutOfFragOk` for `prove_execution`, its state `σ'` named. -/
+def LayoutOfFragOkAt (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
+  ∃ bs, FragRt rt S σ σ' (InRegions (proveLayoutOfLoc.frame m)) m m' ∧ NoGift σ σ' m ∧ SameThreads σ σ' ∧
+    RegsAt proveLayoutOfLoc.okRegs m m' ∧ SlotsAt (proveLayoutOfLoc.okSlots m) m'.dmem ∧
+    proveLayoutOfLoc.progLen m = 2 ^ (proveLayoutOfLoc.progLen m).log2 ∧
+    proveLayoutOfLoc.memLen m = 2 ^ (proveLayoutOfLoc.memLen m).log2 ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
+    LayoutIn m'.dmem (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
+    (proveLayoutOfLoc.layoutRs m).shape.mu ≤ Whir.maxLogStack
+
+/-- `LayoutOfFragOk` for `prove_execution`, with `H` held. -/
+def LayoutOfFragHeldOk (H : HoldSet) (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ∃ σ', LayoutOfFragOkAt rt S σ σ' m m' ∧ Held H σ' m'.dmem
+
+/-- `LayoutOfFragErr` for `prove_execution`, its state `σ'` named, with `H` held. -/
+def LayoutOfFragHeldErr (H : HoldSet) (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ∃ σ', (∃ bs, FragRt rt S σ σ' (fun p ↦ InRegions (proveLayoutOfLoc.frame m) p ∨
+      InRange (proveLayoutOfLoc.result m) 16 p) m m' ∧
+    NoGift σ σ' m ∧ SameThreads σ σ' ∧ RegsAt proveLayoutOfLoc.errRegs m m' ∧
+    proveLayoutOfLoc.progLen m = 2 ^ (proveLayoutOfLoc.progLen m).log2 ∧
+    proveLayoutOfLoc.memLen m = 2 ^ (proveLayoutOfLoc.memLen m).log2 ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
+    LayoutIn m'.dmem (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
+    Whir.maxLogStack < (proveLayoutOfLoc.layoutRs m).shape.mu ∧
+    UsizeAt m'.dmem (proveLayoutOfLoc.result m) witnessOutOfRangeTag ∧
+    UsizeAt m'.dmem (off (proveLayoutOfLoc.result m) 8) (proveLayoutOfLoc.layoutRs m).shape.mu) ∧ Held H σ' m'.dmem
+
+end
+
+section
+variable [Host] {rt : Runtime} {H : HoldSet} {S Sl k : Nat}
+
+/-- **The `layout_of` fragment holds the bytes `F`** (`layoutOfFrag_spec` at `rt.hold H`): its `Ok` exit is
+`LayoutOfFragOk` at `rt` with `H` held. So is the exit on the error's path. -/
 theorem layoutOfFrag_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hS : Sl + 8 ≤ S)
-    (hlo : LayoutOfSpec (rt.hold F d₀) Sl) {σ : RtState} {m : MachineData}
-    (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hF : HeldAt F d₀ S σ m)
-    (hfr : ∀ i < 2888 + 8, ¬ F (off (rspOf m - BitVec.ofNat 64 8) i))
+    (hlo : LayoutOfSpec (rt.hold H) Sl) {σ : RtState} {m : MachineData}
+    (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hF : HeldAt H S σ m)
+    (hfr : ∀ i < 2888 + 8, ¬ H.F (off (rspOf m - BitVec.ofNat 64 8) i))
     (hrg : ∀ r ∈ [(frameAt m 2432, 208), (frameAt m 480, 48), (reg m .r14, 16)] ++ proveLayoutOfLoc.reads m,
-      ∀ i < r.2, ¬ F (off r.1 i)) :
+      ∀ i < r.2, ¬ H.F (off r.1 i)) :
     Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 118) ∧ ∃ σ' bs,
-        FragRt rt S σ σ' (InRegions (proveLayoutOfLoc.frame m)) m st.data ∧ Held F d₀ σ' st.data.dmem ∧
-          NoGift σ σ' m ∧ SameThreads σ σ' ∧
-          RegsAt proveLayoutOfLoc.okRegs m st.data ∧ SlotsAt (proveLayoutOfLoc.okSlots m) st.data.dmem ∧
-          (∀ b ∈ bs, Fresh S σ σ' m st.data b.1 b.2) ∧
-          LayoutIn st.data.dmem (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
-          (proveLayoutOfLoc.layoutRs m).shape.mu ≤ Whir.maxLogStack) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ ∃ σ', FragRt rt S σ σ' (fun p ↦ InRegions (proveLayoutOfLoc.frame m) p ∨
-        InRange (proveLayoutOfLoc.result m) 16 p) m st.data ∧ Held F d₀ σ' st.data.dmem) ∨ AtStop st)
+      (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt S σ m st.data) ∨
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt S σ m st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 69)⟩ := by
-  refine (ProverAsm.Layout.X64.Frag.layoutOfFrag_spec hp (rt.hold F d₀) S Sl hS hlo (σ.hold F) m
+  refine (ProverAsm.Layout.X64.Frag.layoutOfFrag_spec hp (rt.hold H) S Sl hS hlo (σ.hold H) m
     (layoutOfFragPre_hold h hF hfr hrg)).mono fun st hs ↦ ?_
-  rcases hs with ⟨hpc, σ', bs, h1, hng, hth, h2, h3, -, -, h6, h7, h8⟩ | ⟨hpc, σ', bs, h1, -⟩ | hs
+  rcases hs with ⟨hpc, σ', bs, h1, hng, hth, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨hpc, σ', bs, h1, hng, hth, hr⟩ | hs
   · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
-    exact .inl ⟨hpc, r, bs, h1, hH, noGift_unhold hng hH, hth, h2, h3, fun b hb ↦ fresh_unhold (h6 b hb) hH, h7, h8⟩
+    exact .inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, h5, fun b hb ↦ fresh_unhold (h6 b hb) hH, h7,
+      h8⟩, hH⟩
   · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
-    exact .inr (.inl ⟨hpc, r, h1, hH⟩)
+    obtain ⟨h2, h3, h4, h5, h6⟩ := hr
+    exact .inr (.inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, fun b hb ↦ fresh_unhold (h5 b hb) hH,
+      h6⟩, hH⟩)
   · exact .inr (.inr hs)
 
 end
