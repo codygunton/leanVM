@@ -346,7 +346,7 @@ theorem tab_rsv {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k k2 : Nat} (hp : Place
   refine Eventually.bind (hres X.σ0 X.hc0 d1 hpre) fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
   · obtain ⟨σ', hc', hs2, hdf2, hsv⟩ :=
-      AState.of_reserve hi1 hy (hd0 ▸ hm1.kept hwf) hfr1 hrsp1 hrdi1 hrsi1 hrdx1 hx hpost
+      AState.of_reserve hi1 hy (hd0 ▸ hm1.kept hwf) hfr1 hrsp1 hrdi1 hrsi1 hrdx1 hx (by omega) hpost
     have hrsp2' : reg (Y.r.view st2.data) .rsp = X.F := by
       rw [Y.r.view_rsp]
       show rspOf st2.data = X.F

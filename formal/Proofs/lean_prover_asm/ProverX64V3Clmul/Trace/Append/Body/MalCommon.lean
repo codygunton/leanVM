@@ -177,6 +177,10 @@ theorem mal_stepR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L :
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
+  have hal : reg st2.data .rax ≠ 0 → MallocAligned X.cb (reg st2.data .rax) := fun h0 ↦ by
+    rcases ha.2.1 with ⟨e, -⟩ | ⟨-, -, hal, -⟩
+    · exact absurd e h0
+    · rwa [hrdi] at hal
   have hrsp2' : reg (ρ.view st2.data) .rsp = X.F := by
     rw [ρ.view_rsp]
     show rspOf st2.data = X.F
@@ -188,7 +192,7 @@ theorem mal_stepR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L :
   have hr14' : reg (ρ.view st2.data) .r14 = (Kraken.label! "malloc").toBitVec :=
     (hρ.view_saved hsv.1 (r := .r14) rfl).trans (hm1.regs .r14 (.label "malloc") hLr14)
   have hpc2' : st2.pc = Host.addrOf (k + i1) := hpc2.trans hret1
-  rw [← hρ.view_reg st2.data (r := .rax) rfl] at hnew
+  rw [← hρ.view_reg st2.data (r := .rax) rfl] at hnew hal
   set p := reg (ρ.view st2.data) .rax with hpdef
   -- After `malloc`: chunk `j`'s `Vec` and the chunks' length.
   obtain ⟨hbl, hbm, hbnw⟩ := buf_live hs2.live hcne
@@ -313,7 +317,7 @@ theorem mal_stepR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L :
         rw [addr_of_sub (centry hc.ptr j) q] at hq
         exact hq (.inr (.inr (hs2.buf_w (hEin _ hin))))) (hnL q fun hh ↦ hq (.inr (.inl hh)))).trans
         (hs2.same q hq), fun c hc' q hq ↦ ?_, fun c hc0 hcE i hi ↦ ?_,
-      fun q hn hm ↦ hkept q (hs2.kept q hn hm), hs2.threads⟩
+      fun q hn hm ↦ hkept q (hs2.kept q hn hm), hs2.threads, hs2.bufAl, fun c h0 hcj ↦ ?_⟩
     · have hl := low_of_frame hF (frame_of_inRange hF hq)
       have h3 := (hs2.rs.lowOk q hl).2.2
       rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
@@ -387,6 +391,13 @@ theorem mal_stepR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L :
     · exact (hagL _ (inLive_of_block hs2.live (centry_inBlock (by omega) hi hcap))
         (centry_apart (N := hc.cap.toNat) (by omega) (by omega) (by omega) hi hbnw)).trans
         (hs2.ents c hc0 hcE i hi)
+    · by_cases hcj' : c = j
+      · subst hcj'
+        simp only [cp', ↓reduceIte]
+        exact ⟨hp0, hal hp0⟩
+      · have hne : c ≠ j := hcj'
+        simp only [cp', hne, ↓reduceIte]
+        exact hs2.newAl c h0 (by omega)
   have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.reg .rsp = some (.ptr 0 8) →
       S'.reg .r14 = some (.label "malloc") → S'.reg .rbp = some (.reg .rbp) →
       reg d .rsp = X.F ∧ reg d .r14 = (Kraken.label! "malloc").toBitVec ∧ reg d .rbp = hc.ptr :=

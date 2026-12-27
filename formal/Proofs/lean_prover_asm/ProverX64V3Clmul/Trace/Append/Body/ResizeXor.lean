@@ -491,7 +491,7 @@ theorem xrsv_spec {k k2 : Nat} (hp : Placed xorTab.seg k) (hp2 : Placed xorTab.r
   refine Eventually.bind (hres X.σ0 X.hc0 d1 hpre) fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
   · obtain ⟨σ', hc', hs2, hdf2, hsv⟩ :=
-      AState.of_reserve hi1 hy (hd0 ▸ hm1.kept hwf) hfr1 hrsp1 hrdi1 hrsi1 hrdx1 hx hpost
+      AState.of_reserve hi1 hy (hd0 ▸ hm1.kept hwf) hfr1 hrsp1 hrdi1 hrsi1 hrdx1 hx (by omega) hpost
     have hrsp2' : reg st2.data .rsp = X.F := by
       show rspOf st2.data = X.F
       rw [hrsp2, hrsp1, BitVec.sub_add_cancel]

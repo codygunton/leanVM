@@ -46,7 +46,8 @@ def OutB (tb : Tbl) (C : CallG) (hc : VecHdr) (cp : Nat → BitVec 64) (q : BitV
 `hc` of `chunksOf E` chunks, and `E` rows (`rowsE`); chunk `c` is at `cp c`, an old one where it was. A chunk from `start / 2 ^
 14` on has the length of its rows; an old chunk's capacity and pointer, and its length below `start / 2 ^ 14`, are the entry's;
 a new chunk's capacity is `2 ^ 14`. Row `i` from `start` on is the row that the dispatch writes, and each other byte of an old
-chunk is the entry's. The chunks and the buffer do not wrap around, and no two chunks share a byte. -/
+chunk is the entry's. The chunks and the buffer do not wrap around, and no two chunks share a byte. The buffer is the entry's, or
+not at `0` and 8-byte aligned, as each new chunk is. -/
 structure TabOut [Kraken.Labels] (tb : Tbl) (C : CallG) (m : MachineData) (hc : VecHdr) (cp : Nat → BitVec 64) (d : DataMem) :
     Prop where
   vec : RawVecAt d (C.sf + BitVec.ofNat 64 tb.H) hc
@@ -68,6 +69,9 @@ structure TabOut [Kraken.Labels] (tb : Tbl) (C : CallG) (m : MachineData) (hc : 
     d.get? (rowAddr tb.kind cp i + BitVec.ofNat 64 b) = some (C.bytes tb i b)
   kept : ∀ c < C.c0 tb, ∀ q, InRange (cp c) tb.cb q →
     (∀ i, C.start tb ≤ i → i < rowsE C tb → ¬ rowReg tb.kind cp i q) → d.get? q = m.dmem.get? q
+  bufNw : NoWrap hc.ptr (24 * hc.cap.toNat)
+  bufAl : hc = C.hc0 tb ∨ (hc.ptr ≠ 0 ∧ hc.ptr.toNat % 8 = 0)
+  newAl : ∀ c, C.c0 tb ≤ c → c < chunksOf (rowsE C tb) → cp c ≠ 0 ∧ (cp c).toNat % 8 = 0
 
 section
 variable [Kraken.Labels]
@@ -433,7 +437,16 @@ theorem tabOut_of {K : BitVec 64 → Prop} {X : RCtx} {σ : RtState} {hv : VecHd
       obtain ⟨h1, h2, h3⟩ := hch c hc' q (e ▸ hq)
       exact (keep q (.inr (.inl ⟨c, hN, hq⟩)) hr
         (fun h' ↦ hH _ (inRange_of_add h' (by omega) (by decide)) ⟨_, lv hN, hq⟩)
-        fun c' _ hc1 h' ↦ offBuf hN hq (lenBuf hc1 h')).trans ((a.fixed q h1 h2).2.2.trans h3) }
+        fun c' _ hc1 h' ↦ offBuf hN hq (lenBuf hc1 h')).trans ((a.fixed q h1 h2).2.2.trans h3)
+    bufNw := by
+      by_cases hc1 : hc.cap = 0
+      · rw [hc1]
+        exact Nat.le_of_lt hc.ptr.isLt
+      · exact (a.live (hc.ptr, 24 * hc.cap.toNat) (by
+          simp only [VecHdr.block, hc1, ↓reduceIte, List.mem_singleton])).2.2
+    bufAl := a.bufAl
+    newAl := fun c h0 hc' ↦ ⟨(a.newAl c h0 hc').1,
+      (a.newAl c h0 hc').2 3 (by decide) (by show 2 ^ 3 ≤ tb.cb; cases tb <;> decide)⟩ }
 
 /-- **A row that the `RowSet` had**, in a chunk that it had, is as at the entry. -/
 theorem TabOut.oldRow (t : TabOut tb C m hc cp d) {i b : Nat} (hi : i < C.start tb) (hc0 : i / 16384 < C.c0 tb)
