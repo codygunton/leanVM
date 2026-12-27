@@ -161,6 +161,28 @@ end
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
 
+/-- **The dispatch lock's poison byte `0` at the `MUL` opening** from the dispatch lock free at its loop's start `m0`: the
+`Pool`'s bytes at `POOL`'s test are `m0`'s (`MPool.pool`), and the lock, the guard and the window (`OpenG`) do not write
+`p + 540`. -/
+theorem mopen_poison (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
+    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) {st : MachineState}
+    (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) {n : Nat} {mL o : MachineData} (hd : mL.dmem = st.data.dmem)
+    (x : OpenG C 24 .mul n mL o) (hlf : LockFree C m0.dmem) : WordAt o.dmem (C.p + BitVec.ofNat 64 540) 1 0 :=
+  hlf.poison.of_agree fun i hi ↦ by
+    obtain rfl : i = 0 := by omega
+    rw [add_ofNat_zero]
+    have hq : InRange C.p ProverAsm.Runtime.poolBytes (C.p + BitVec.ofNat 64 540) := by
+      unfold InRange ProverAsm.Runtime.poolBytes
+      bv_omega
+    have e := MPool.pool h hT hE hs _ hq
+    refine (x.same _ fun hx ↦ ?_).trans (by rw [hd]; exact e.1)
+    rcases hx with hx | hx | hx
+    · unfold InRange poolDispatchLock at hx
+      bv_omega
+    · exact e.2.2 (slot_range_low h.toAppendCallPre.frameFit (by omega) hx)
+    · unfold WinP InRange poolCounter poolExited poolJob at hx
+      bv_omega
+
 /-- **The result mutex free at the `MUL` opening** from its loop's start `m0`: the `Pool`'s bytes at `POOL`'s test are `m0`'s
 (`MPool.pool`), and the lock, the guard and the window (`OpenG`) do not write `p + 544` to `p + 560`. -/
 theorem mopen_resultFree (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
@@ -190,7 +212,7 @@ theorem xdropped_mulOpen (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ (σL σT : RtState) (d0 : DataMem) (hv : VecHdr),
       MLoopEndAt rt S C m σT d0 st.data σL hv C.lines ∧ (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T s ∨
-        AtMOpen K0 rt S C m s ∧ ResultFree C s.data.dmem)) st := by
+        AtMOpen K0 rt S C m s ∧ ResultFree C s.data.dmem ∧ WordAt s.data.dmem (C.p + BitVec.ofNat 64 540) 1 0)) st := by
   refine (append_mulStart_at hcode h hs).bind fun s1 ⟨σL, h1, hown⟩ ↦ ?_
   refine (mul_start_pub hcode hgrow hmal hres h h1 hown hs.inTask).bind fun s2 h2 ↦ ?_
   rcases h2 with ⟨σT', d0, hv', hE, h2 | h2⟩ | h2
@@ -199,7 +221,7 @@ theorem xdropped_mulOpen (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
     obtain ⟨hlf, hcl, hrf⟩ := AtXDropped.free h hT hs
     exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, hdm, hsp, hdf, _, w⟩ ↦
       .inr ⟨σL, σT', d0, hv', hE, .inr ⟨⟨σT', d0, _, σL, hv', _, s2, mM, hE, h2, hdm, hsp, hdf, hpc3, h2', w⟩,
-        mopen_resultFree h hT hE h2 hdm w hrf⟩⟩
+        mopen_resultFree h hT hE h2 hdm w hrf, mopen_poison h hT hE h2 hdm w hlf⟩⟩
   · exact .done _ (.inl h2)
 
 /-- **The pooled `XOR` publication from its opening `o` to the `MUL` table's opening** (x86-64): as `xor_mulPoolWin`, with
@@ -215,7 +237,7 @@ theorem xor_mulOpen {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h 
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL σT : RtState)
       (d0 : DataMem) (hv : VecHdr), MLoopEndAt rt S C m σT d0 stD.data σL hv l2 ∧ LockFree C stD.data.dmem ∧
       EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem ∧ (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T s ∨
-        AtMOpen K0 rt S C m s ∧ ResultFree C s.data.dmem)) o := by
+        AtMOpen K0 rt S C m s ∧ ResultFree C s.data.dmem ∧ WordAt s.data.dmem (C.p + BitVec.ofNat 64 540) 1 0)) o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT
@@ -225,7 +247,7 @@ theorem xor_mulOpen {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h 
   · exact .done _ (.inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, hrf, .inl h2⟩)
   · exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, hdm, hsp, hdf, _, w⟩ ↦
       .inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, hrf, .inr ⟨⟨σT', d0, _, σL, hv', _, s2, mM, hE, h2, hdm, hsp, hdf, hpc3,
-        h2', w⟩, mopen_resultFree h hT hE h2 hdm w hrf⟩⟩
+        h2', w⟩, mopen_resultFree h hT hE h2 hdm w hrf, mopen_poison h hT hE h2 hdm w hlf⟩⟩
   · exact .done _ (.inl h2)
 
 end
@@ -238,6 +260,7 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mview_st
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MPool.gpc
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.openJob
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mopen_poison
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mopen_resultFree
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xdropped_mulOpen
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xor_mulOpen

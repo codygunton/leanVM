@@ -293,8 +293,6 @@ theorem mul_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
 
 end
 
-end
-
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
@@ -332,6 +330,8 @@ theorem AtMOpen.cleared {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off)
   have P := mul_poolEnd hcode h hT hE r hKv hst hW hrsp hrdi (job := appendJob .drow (slot C.F 96) (Tbl.vt .mul)
     (tLayout .mul C hv dp cp).n) rfl hD hR hpc
   exact P.2.2.mono fun s'' hx ↦ ⟨s, s', hpc, hout, hR, hwk, hWt, ⟨σ'', l', hD⟩, P.1, hx⟩
+
+end
 
 end
 
