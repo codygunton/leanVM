@@ -114,7 +114,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 view `md` of `drain`'s call, with the release `XRelW` to `.LBB507_95` (`s95`) and the lines none of the `MUL` table's blocks
 or a later table's (`LinesOff`), the code reaches `MulStartAt` for the frees' last runtime and the lines `l2`, with `IN_TASK`
 `0` at the frees' end (the fix-up's, which the frees keep), and there the dispatch lock free (`XHead.lockFreeOut`),
-`Pool::entry` closed (the dispatch's `Waited` at the wait's end `dout`, `XRelW.closed`) and the result mutex free with no
+`Pool::entry` closed (the dispatch's `Waited` at the wait's end `dout`, `XRelL.closed`) and the result mutex free with no
 payload (`XHead.resultFreeOut`), all kept by the fix-up and the frees. -/
 theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     {mL mW md0 md : MachineData}
@@ -384,7 +384,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         · exact ln i hi h1
   -- `MulGap` at the end, from the runtime `σ2` before the frees.
   have gap : MulGap S C m stD.data σF (mulKr C m) := by
-    refine mulGap_of hP (σ' := σ2) (fun b hb hb0 q hin ↦ ?_) (fun b hb hbs hx ↦ ?_) hdst htask
+    refine mulGap_of hP (σ' := σ2) (fun b hb hb0 q hin ↦ ?_) (fun b hb hbs hx ↦ ?_) (hE0.threads.trans hE.step.2.2.2.2.2.2) hdst htask
       (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT vkeepO
       (r.saved.of_same fun q hu ↦ (vup q hu).1) (fun q hu ↦ (vup q hu).2)
       (fun q hq ↦

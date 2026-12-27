@@ -93,7 +93,7 @@ theorem JRaw.jobSt (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C m) {σ
     (fun q hlo hit ↦ r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (jobW_low hF h')) fun h' ↦
       h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit) r.it1 J.la itNL hdrNL
     (r'.frameW h (by omega) (off (by omega)) hwtls) (r'.frameW h (by omega) (off (by omega)) hwsf)
-    (r'.frameW h (by omega) (off (by omega)) hwend), r'.frameW h (by omega) (off (by omega)) hwpp⟩
+    (r'.frameW h (by omega) (off (by omega)) hwend), r'.frameW h (by omega) (off (by omega)) (hwpp (fun e ↦ by rw [e] at hk; exact absurd hk (by decide)))⟩
 
 /-- **The job after `IN_TASK`'s set** (`JRaw`), from `MPubAt`'s own job witnesses (`hA` to `hSs`); R15 through the job's state
 of `MPubAt`'s `MJobW`. -/
@@ -140,13 +140,13 @@ theorem JRaw.of_pub (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {d0 : Dat
   obtain ⟨-, σ, hc, cp, dp, dJ, hA, hD, hKJ, hSJ, hXW, -⟩ := hj
   exact ⟨σ, hc, cp, dp, dJ, JRaw.of_job h hE hs hA hD hKJ hSJ hXW hKs hSs⟩
 
-/-- **The job for the frees** (`TRaw`): `JRaw` and its job's facts (`JRaw.jobSt`); the job's head writes `jobW`, in `sJobW`. -/
+/-- **The job for the frees** (`TRaw`): `JRaw` and its job's facts (`JRaw.jobSt`); the job's head writes `jobW`, in `tJobW`. -/
 theorem JRaw.toT (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData}
     {σL : RtState} {hv : VecHdr} {ln : Nat → BitVec 64 × Nat} (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln) {σ : RtState}
     {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem} {md : MachineData}
     (r : JRaw tb K rt S C m σT dT σ hc cp dp dJ md) : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md := by
   obtain ⟨J, offOf, itNL, hdrNL, -, -⟩ := r.jobSt hk h hE
-  exact ⟨r.a, r.dst, r.kept, fun q hq ↦ r.same q fun h' ↦ hq (h'.elim (fun h' ↦ .inl (.inl h')) .inr), r.words, r.it1, J,
+  exact ⟨r.a, r.dst, r.kept, fun q hq ↦ r.same q fun h' ↦ hq (h'.elim (fun h' ↦ .inl (.inl (.inl h'))) .inr), r.words, r.it1, J,
     by rw [hk]; exact offOf, itNL, hdrNL⟩
 
 end

@@ -104,18 +104,9 @@ at `F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at th
 `σL`, `m0` for the workers' lines `l`, none of them the `RowSet`'s blocks (`PoolWay.of_loop` carries it to `σT`, `dT`); the
 parts' end at `F + 128` and their count at `F + 152`. `MLoopEndAt`: for the given `m0`, `σL`, `hv` and `l`; `MLoopEnd`: the
 entry's lines `C.lines`. -/
-def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
+abbrev MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
     (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) : Prop :=
-  LoopRt rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] σT hv dT ∧
-    (C.Q .mul).idx (C.Q .mul).P 0 ≤ hv.cap.toNat ∧ WordAt dT (slot C.F 64) 8 hv.ptr.toNat ∧
-    WordAt dT (slot C.F 72) 8 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
-    DoneAt dT hv.ptr (C.Q .mul) (C.start .mul) (C.Q .mul).P 0 ∧
-    MulGap S C m m0 σL (mulKr C m) ∧ ¬ σL.own C.it ∧ (m0.dmem.get? C.it).isSome ∧
-    WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
-    WordAt dT (slot C.F 16) 8 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) ∧
-    WordAt dT (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧ (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .mul) ∧
-    WordAt dT (slot C.F 128) 8 ((C.Q .mul).ent (C.Q .mul).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q .mul).P
+  TLoopEndAt .mul (mulKr C m) rt S C m σT dT m0 σL hv l
 
 @[inherit_doc MLoopEndAt]
 def MLoopEnd (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) : Prop :=
@@ -311,12 +302,12 @@ end
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
-/-- **From a table's tasks' loop's end to its `IN_TASK` test and beyond** (x86-64): from `TEnd` of the table `t` (but `KECCAK`) at
+/-- **From a table's tasks' loop's end to its `IN_TASK` test and beyond** (x86-64): from `TEnd` of the table `t` at
 `kT`, against its loop's start `m0`, the runtime `σL` there (not owning `IN_TASK`) and the lines `l`, with `IN_TASK` `0` at `m0`,
 under `malloc`'s and `do_reserve_and_handle`'s contracts: the resize and copy (the table's code `T`, placed), the job's words and
 `IN_TASK`'s test, to the inline path (`TabInline`) or `POOL`'s test (`TabPool`), with the loop's end facts (`TLoopEndAt`); or a
 stop. `K` is what the resize keeps: the table's kept bytes but `IN_TASK` (`hKr`). -/
-theorem tab_end_pub {t : Tbl} (ht : t ≠ .kec) {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR : T.RszOk) (hM : MalOk T)
+theorem tab_end_pub {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR : T.RszOk) (hM : MalOk T)
     (hC : T.CopyOk) {kT k k1 k2 k3 kP : Nat} (hT : T.At k k1 k2 k3) (hlab : Host.addrOf (kT + t.iEnd) = Host.addrOf (k + 0))
     (hJ : run T.seg (jumpTable T.seg) [214] 203 frS = run mulTab.seg (jumpTable mulTab.seg) [214] 203 frS)
     {segP : List Directive} {f : Label → Label} (hW : run segP (jumpTable segP) [24] 11 pubS =
@@ -360,7 +351,7 @@ theorem tab_end_pub {t : Tbl} (ht : t ≠ .kec) {T : Tab} (hH : t.H = T.H) (hcb 
   have hownT := hl.ownL
   have hsameT := hl.same
   have hLE : TLoopEndAt t K rt S C m σT st.data.dmem m0 σL hv l := ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
-    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp ht, hhdr,
+    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp, hhdr,
     hfr.cap, hw0, hfr.last, hfr.wP⟩
   -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
   have hit2 : WordAt st.data.dmem C.it 1 0 := hit0.of_agree fun i hi' ↦ by
@@ -407,7 +398,7 @@ theorem mul_start_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrow
       AtStop st') st1 := by
   refine (append_mulTasks_at hcode hgrow h h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
-  · exact tab_end_pub (by decide) rfl rfl mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode)
+  · exact tab_end_pub rfl rfl mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode)
       (((mulTSeg_placed hcode).label (j := Tbl.mul.iEnd) rfl).symm.trans ((mulTab_at hcode).seg.label (j := 0) rfl)) rfl
       mulPub_walk (mulPubSeg_placed hcode) (by rw [Nat.add_assoc, mulJob_eq]) hmal hres h (fun _ hk hi ↦ ⟨hk, hi⟩) h2.2.1
       h2.2.2.1 h2.2.2.2.1 hown hit0 h1.2.2.2.2.2

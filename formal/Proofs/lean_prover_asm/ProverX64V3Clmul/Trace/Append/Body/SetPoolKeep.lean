@@ -170,20 +170,20 @@ theorem set_tabIn (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : M
     { rs := hrF
       kr := fun q hq ↦ ?_
       later := fun b hb ↦ ?_
-      saved := rT.outAt h hE (lF := l2) (fun q hp hlo' hm ho nT nd nt ↦ keepP (hp hT).1.1 (hp hT).1.2 hlo' hm ho (hp hT).2 nT nd nt)
+      saved := rT.outAt h hE (lF := l2) (dd.drain.step.2.2.2.2.2.2.trans (frees_threads hdst htask)) (fun q hp hlo' hm ho nT nd nt ↦ keepP (hp hT).1.1 (hp hT).1.2 hlo' hm ho (hp hT).2 nT nd nt)
         (fun q ↦ notLiveF) (fun b hb hne hk ↦ frees_live hdst htask (hlive2 b hb fun i hi e ↦
           have hpos := (la.2.2 _ hb).2.2.2.2.1
           hne hT i hi (linePos (q := b.1) (by rw [← e]; unfold InRange; simp; exact hpos)) e.symm) (la.2.2 _ hb).2.2.2.2.1 hk)
         (fun _ b hb hne i hi _ ↦ newLines_ne la hKv hlines2 (fun j hj hp ↦ (hway.tls j hj).2.1 hp) hb hne i hi)
-        (fun _ ↦ hwF.tls) (rT.tabOut hP hE (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ (outMd q hq).2) fr.fix
+        (fun _ ↦ hwF.tls) (rT.tabOut hP hE (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ (outMd q hq).2) fr.fix.mem
           fun q hq ↦ (htab q (.inr hq)).1) fun q hq ↦ (htab q (.inr (.inl hq))).2
       it0 := hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1
       itOwn := (htab C.it (.inl hii)).2
       itLive := ?_
       wTls := hfw _ _ (by omega) (by omega) (rT.frameW hP (by omega) hwtls)
       wSf := hfw _ _ (by omega) (by omega) (rT.frameW hP (by omega) hwsf)
-      wPp := hfw _ _ (by omega) (by omega) (rT.frameW hP (by omega) hwpp)
-      wLast := hfw _ _ (by omega) (by omega) (rT.frameW hP (by omega) hlast)
+      wPp := hfw _ _ (by omega) (by omega) (rT.frameW hP (by omega) (hwpp (by decide)))
+      wLast := hfw _ _ (by omega) (by omega) (rT.frameW hP (.inr (.inr (.inr ⟨by decide, by omega, by omega⟩))) hlast)
       wP := hfw _ _ (by omega) (by omega) (rT.frameW hP (by omega) hwP) }
   · -- The bytes the resize keeps: in no live block at `σ`.
     obtain ⟨e, hm, ho, hnl⟩ := rT.keepK hP hE hK hq

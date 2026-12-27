@@ -48,13 +48,13 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
 /-- **The `MUL` table's job at its inline path, for the frees** (`TRaw .mul`): `MRaw` and its job's facts (`MRaw.jobSt`); the
-job's head writes `jobW`, in `sJobW`. -/
+job's head writes `jobW`, in `tJobW`. -/
 theorem MRaw.toT (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState}
     {hv : VecHdr} {ln : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln) {σ : RtState} {hc : VecHdr}
     {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : MRaw rt S C m σT dT σ hc cp dp dJ md) :
     TRaw .mul (mulKr C m) rt S C m σT dT hv σ hc cp dp dJ md := by
   obtain ⟨J, offOf, itNL, hdrNL, -, -⟩ := r.jobSt h hE
-  exact ⟨r.a, r.dst, r.kept, fun q hq ↦ r.same q fun h' ↦ hq (h'.elim (fun h' ↦ .inl (.inl h')) .inr), r.words, r.it1, J,
+  exact ⟨r.a, r.dst, r.kept, fun q hq ↦ r.same q fun h' ↦ hq (h'.elim (fun h' ↦ .inl (.inl (.inl h'))) .inr), r.words, r.it1, J,
     offOf, itNL, hdrNL⟩
 
 /-- **The `MUL` table's frees** (x86-64): from the end of its dispatch on the inline path (`AtMCleared`), for a call with
@@ -73,7 +73,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     omega
   have hK : ∀ q, mulKr C m q → ¬ InRange C.it 1 q ∧ ¬ C.Hdr .mul q := fun q hq ↦
     ⟨hq.2, by obtain ⟨⟨t, ht', -, hnh⟩, -⟩ := hq; exact hnh .mul ht'⟩
-  have d := tab_drop_at (tb := .mul) h hfree (by decide) (by decide) hK mulDropCode (mulDropSeg_placed hcode) e44 hE
+  have d := tab_drop_at (tb := .mul) h hfree (by decide) (by decide) (by decide) hK mulDropCode (mulDropSeg_placed hcode) e44 hE
     (MRaw.toT h.toAppendCallPre hE r) hk hm hx
   rw [e13] at d
   exact d

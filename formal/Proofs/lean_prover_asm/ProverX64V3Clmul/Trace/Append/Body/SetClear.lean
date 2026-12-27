@@ -113,7 +113,7 @@ theorem set_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd 
     ⟨laJ.1, laJ.2.1, fun b hb ↦ ⟨fun i hi ↦ hkst _ ((laJ.2.2 b hb).1 i hi), (laJ.2.2 b hb).2⟩⟩
   have c := setClG h a hl g hhdrM hkst eqst r.it1 la itNL hdrNL (wF (.inl (by omega)) hwtls)
     (wF (.inr ⟨by omega, by omega⟩) hwsf) (wF (.inl (by omega)) hwend)
-  have hpp : WordAt md.dmem (slot C.F 88) 8 (C.Q .set).pp.toNat := wF (.inr ⟨by omega, by omega⟩) hwpp
+  have hpp : WordAt md.dmem (slot C.F 88) 8 (C.Q .set).pp.toNat := wF (.inr ⟨by omega, by omega⟩) (hwpp (by decide))
   have hcon := (tabCtxK (k := .srow) rfl (by decide) (by decide) h J).hc
   obtain ⟨hpc, hrsp, hdf, hk, hm⟩ := hs
   -- A byte in no live block and off the spill slot is `md`'s.
@@ -200,7 +200,7 @@ theorem SetEndAt.loopEnd {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 
   have hm0 : (m0.dmem.get? C.it).isSome := by
     have := hit0.1 0 (by decide)
     rwa [add_ofNat_zero] at this
-  exact ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown, hm0, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr, hfr.cap,
+  exact ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown, hm0, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp, hhdr, hfr.cap,
     hw0, hfr.last, hfr.wP⟩
 
 /-- **From the `SET` table's tasks' end to its dispatch's end on the inline path** (x86-64): from `SetEndAt` for the lines `l`,

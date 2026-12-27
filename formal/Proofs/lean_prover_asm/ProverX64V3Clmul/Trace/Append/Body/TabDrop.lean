@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XWay
 
 After the `MUL` and `SET` tables' dispatch on the inline path (`XJEndGC` at the test before `dst`'s `free`), `RowSet::append`
 frees `dst` and the tasks' `Vec` with the `XOR` table's code (`XDropCode`, `xd_44G` and `xd_103G`). `tab_drop_at` is the one proof,
-for a table `tb` whose resize keeps the bytes `K` (none of them `IN_TASK` or the table's `RowSet` words, `hK`) and whose job's
+for a table `tb` but `KECCAK` (after which no table follows) whose resize keeps the bytes `K` (none of them `IN_TASK` or the table's `RowSet` words, `hK`) and whose job's
 head writes in `sJobW`, from the tasks' loop's end (`TLoopEndAt`) and the job at the inline path (`TRaw`); `append_mdrop`
 (`MulDrop.lean`) and `append_sdrop` (`SetDrop.lean`) are its instances.
 
@@ -42,9 +42,22 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 @[expose] public section
 
+/-- **What the end of a table's dispatch writes**, from `d0` to `dE`: memory kept; `IN_TASK` `0`; the table's length `E`; the length of
+each chunk from `start / 2 ^ 14` on. Nothing else. -/
+structure FixMem (hb ptr it : BitVec 64) (E start Cn : Nat) (d0 dE : DataMem) : Prop where
+  kept : Kept d0 dE
+  same : SameOutside d0 dE (fun q ↦ InRange it 1 q ∨ InRange (hb + BitVec.ofNat 64 24) 8 q ∨
+    ∃ c, start / 16384 ≤ c ∧ c < Cn ∧ InRange (centry ptr c + 16#64) 8 q)
+  it0 : WordAt dE it 1 0
+  len : WordAt dE (hb + BitVec.ofNat 64 24) 8 E ∧
+    ∀ c, start / 16384 ≤ c → c < Cn → WordAt dE (centry ptr c + 16#64) 8 (xLen E c)
+
 /-- The frame's bytes that the `SET` table's job's head writes: the job's words (`jobW`) and the task count at `F + 24`; the
 `MUL` table's job's head writes only `jobW`. -/
 def sJobW (F q : BitVec 64) : Prop := jobW F q ∨ InRange (slot F 24) 8 q
+
+/-- The frame's bytes that a table's job's head writes: `sJobW`; the `KECCAK` table's also the task count at `F + 128`. -/
+def tJobW (tb : Tbl) (F q : BitVec 64) : Prop := sJobW F q ∨ (tb = .kec ∧ InRange (slot F 128) 8 q)
 
 section
 variable [Host]
@@ -53,7 +66,8 @@ variable [Host]
 and `σL`, the tasks' `Vec` `hv` and its words and entries, `TabGap` for the bytes `K` the resize keeps, `IN_TASK` not the
 runtime's at `σL` and mapped at `m0`, the frame's words that the table's end reads, the table's `RowSet` words at `m0` as at the
 entry, with two threads or more `PoolWay` at `σL`, `m0` for the lines `l`, none of them a block of the table or a later one;
-the parts' end and count. `MLoopEndAt` and `SLoopEndAt` are its instances. -/
+the parts' end and count. The parts' array's word at `F + 88` is there for a table but `KECCAK`, whose loop keeps the part's entry
+there. `MLoopEndAt` and `SLoopEndAt` are its instances. -/
 def TLoopEndAt (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState)
     (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) : Prop :=
   LoopRt rt S m0 σL m0.dmem C.F (PartsBytes tb.H (C.Q tb)) (fun _ ↦ False) [] σT hv dT ∧
@@ -63,13 +77,13 @@ def TLoopEndAt (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C :
     TabGap tb S C m m0 σL K ∧ ¬ σL.own C.it ∧ (m0.dmem.get? C.it).isSome ∧
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0) ∧
-    WordAt dT (slot C.F 88) 8 (C.Q tb).pp.toNat ∧ (∀ q, C.Hdr tb q → m0.dmem.get? q = m.dmem.get? q) ∧
+    (tb ≠ .kec → WordAt dT (slot C.F 88) 8 (C.Q tb).pp.toNat) ∧ (∀ q, C.Hdr tb q → m0.dmem.get? q = m.dmem.get? q) ∧
     WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l tb) ∧
     WordAt dT (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q tb).P
 
 /-- **A table's job at its inline path's memory `md`**: the resize's and the copy's state at their memory `dJ` (`AState`, the
 runtime `σ`, the chunks' `Vec` `hc`, the chunks `cp`; `dst` at `dp`, `DstOk`), for the context `tblCtx C tb` at the tasks' end;
-from `dJ` memory kept and changed only in `sJobW`, the call's stack and `IN_TASK`; the job's words (`XWords`); `IN_TASK` `1`; the
+from `dJ` memory kept and changed only in `tJobW tb`, the call's stack and `IN_TASK`; the job's words (`XWords`); `IN_TASK` `1`; the
 job's facts (`JobSt`, for the tasks' `Vec` `hv`); a byte in no live block in no row; `IN_TASK` and the table's `RowSet` words in
 no live block. `MRaw.toT` and `SRaw.toT` give it. -/
 structure TRaw (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState)
@@ -78,7 +92,7 @@ structure TRaw (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C :
   a : AState rt S m K (tblCtx C tb σT dT) σ hc cp (chunksOf (tblCtx C tb σT dT).E) (chunksOf (tblCtx C tb σT dT).E) dJ
   dst : DstOk (tblCtx C tb σT dT) σ hc cp dp dJ
   kept : Kept dJ md.dmem
-  same : SameOutside dJ md.dmem (fun q ↦ sJobW C.F q ∨ callSt C.F S q ∨ InRange C.it 1 q)
+  same : SameOutside dJ md.dmem (fun q ↦ tJobW tb C.F q ∨ callSt C.F S q ∨ InRange C.it 1 q)
   words : XWords C.F (chunksOf (tblCtx C tb σT dT).E) dp md.dmem
   it1 : WordAt md.dmem C.it 1 1
   job : JobSt S C m tb hv dp cp σ md
@@ -145,6 +159,16 @@ end
 
 public section
 
+/-! ## The fix-up's memory -/
+
+theorem XJEndGC.mem [Host] {fc : FixCuts} {k : Nat} {F rs hb ptr it pp : BitVec 64} {E start Cn : Nat} {d0 : DataMem}
+    {st : MachineState} (h : XJEndGC fc k F rs hb ptr it E start Cn d0 pp st) :
+    FixMem hb ptr it E start Cn d0 st.data.dmem := ⟨h.1.2.2.2.2.1, h.1.2.2.2.2.2.1, h.1.2.2.2.2.2.2.1, h.1.2.2.2.2.2.2.2⟩
+
+theorem XJEndR.mem [Host] {fc : FixCuts} {k : Nat} {F rs hb ptr it pp : BitVec 64} {E start Cn : Nat} {d0 : DataMem}
+    {st : MachineState} (h : XJEndR fc k F rs hb ptr it E start Cn d0 pp st) :
+    FixMem hb ptr it E start Cn d0 st.data.dmem := ⟨h.1.2.2.2.2.1, h.1.2.2.2.2.2.1, h.1.2.2.2.2.2.2.1, h.1.2.2.2.2.2.2.2⟩
+
 /-! ## The frame's arithmetic -/
 
 theorem sJobW_low {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : sJobW F q) : low F S q := by
@@ -158,6 +182,9 @@ theorem sJobW_low {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : sJobW F q
   rw [Sym.inRange_iff (by omega)]
   rw [Sym.inRange_iff (by omega)] at h
   omega
+
+theorem tJobW_low {S : Nat} {tb : Tbl} {F q : BitVec 64} (hF : FrameFit S F) (h : tJobW tb F q) : low F S q :=
+  h.elim (sJobW_low hF) fun h ↦ slot_range_low hF (by omega) h.2
 
 /-- A frame byte below `F + 24`, from `F + 32` to `F + 96`, from `F + 128` to `F + 136` or from `F + 152` to `F + 168` is neither
 the `SET` table's job's writes nor the call's stack. -/
@@ -216,14 +243,14 @@ theorem TRaw.fixedOff (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K r
 apart from the GOT slots, `low` or `IN_TASK`. -/
 theorem TRaw.w1 (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln)
     (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) {q : BitVec 64}
-    (hq : sJobW C.F q ∨ callSt C.F S q ∨ InRange C.it 1 q) :
+    (hq : tJobW tb C.F q ∨ callSt C.F S q ∨ InRange C.it 1 q) :
     ¬ σ.own q ∧ GotApart q 1 ∧ (low C.F S q ∨ InRange C.it 1 q) := by
   have hF : FrameFit S C.F := h.frameFit
   have lowW : ∀ {q}, low C.F S q → ¬ σ.own q ∧ GotApart q 1 ∧ (low C.F S q ∨ InRange C.it 1 q) := fun {q} hlow ↦
     ⟨(r.a.rs.lowOk q hlow).2.1, GotApart.mono h.got fun p hp ↦ by rw [eq_of_inRange_one hp]; exact inRange_le hlow (by omega),
       .inl hlow⟩
   rcases hq with hq | hq | hq
-  · exact lowW (sJobW_low hF hq)
+  · exact lowW (tJobW_low hF hq)
   · exact lowW (callSt_low hF hq)
   · have := r.fixedOff h hE (.inr hq)
     exact ⟨this.1, this.2.2.1, .inr hq⟩
@@ -263,7 +290,7 @@ theorem TRaw.keepK (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt S
   have hlo : ¬ low C.F S q := hE.2.2.2.2.2.1.keepLow q hq
   refine ⟨(r.same q fun h' ↦ ?_).trans e, hm, ho, hl⟩
   rcases h' with h' | h' | h'
-  · exact hlo (sJobW_low hF h')
+  · exact hlo (tJobW_low hF h')
   · exact hlo (callSt_low hF h')
   · exact (hK q hq).1 h'
 
@@ -280,7 +307,7 @@ theorem TRaw.keepNL (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln) (hF : Fr
   have hJ : dJ.get? q = dT.get? q := r.a.same q fun h' ↦ h'.elim hlo fun h' ↦ h'.elim (fun hh ↦ hH (show InRange _ 32 q from
     inRange_le (show InRange _ 24 q from hh) (by omega))) hnF
   have hM : md.dmem.get? q = dJ.get? q := r.same q fun h' ↦
-    h'.elim (fun h' ↦ hlo (sJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
+    h'.elim (fun h' ↦ hlo (tJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
   refine ⟨hM.trans (hJ.trans hdT), fun ho' ↦ hnF (r.a.ownR q ho'), fun ⟨b, hb, hin⟩ ↦ ?_⟩
   by_cases hbT : b ∈ σT.live
   · by_cases hbL : b ∈ σL.live
@@ -342,11 +369,11 @@ theorem TRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : TL
     · exact wL.since.own q h1
     · exact unm wL h1
 
-/-- **A frame word off the job's words at the tasks' loop's end** (below `F + 24`, from `F + 32` to `F + 96`, at `F + 128` or
-`F + 152`) is the inline path's: the resize keeps the frame, the job's words and the call's stack are apart from it,
+/-- **A frame word off the job's words at the tasks' loop's end** (below `F + 24`, from `F + 32` to `F + 96`, at `F + 152`; for a
+table but `KECCAK`, at `F + 128`) is the inline path's: the resize keeps the frame, the job's words and the call's stack are apart from it,
 `IN_TASK` is not in it. -/
 theorem TRaw.frameW (h : AppendCallPre rt S Sw Sd C m) (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) {o v : Nat}
-    (hon : o + 8 ≤ 24 ∨ (32 ≤ o ∧ o + 8 ≤ 96) ∨ (128 ≤ o ∧ o + 8 ≤ 136) ∨ (152 ≤ o ∧ o + 8 ≤ 168))
+    (hon : o + 8 ≤ 24 ∨ (32 ≤ o ∧ o + 8 ≤ 96) ∨ (152 ≤ o ∧ o + 8 ≤ 168) ∨ (tb ≠ .kec ∧ 128 ≤ o ∧ o + 8 ≤ 136))
     (hw : WordAt dT (slot C.F o) 8 v) :
     WordAt md.dmem (slot C.F o) 8 v := by
   have hF : FrameFit S C.F := h.frameFit
@@ -356,12 +383,23 @@ theorem TRaw.frameW (h : AppendCallPre rt S Sw Sd C m) (r : TRaw tb K rt S C m �
     decide
   have itLow : ¬ low C.F S C.it := fun hl' ↦
     (h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (h.low_scr hl')
-  refine (r.a.word hF (by omega) hw).of_agree fun i hi ↦ ?_
+  have ho : o + 8 ≤ 168 := by omega
+  refine (r.a.word hF ho hw).of_agree fun i hi ↦ ?_
   have hq := inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)
-  refine r.same _ fun h' ↦ h'.elim (slot_off_sjob hF hon hq).1 fun h' ↦ h'.elim (slot_off_sjob hF hon hq).2
-    fun hin ↦ ?_
-  have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
-  exact itLow (e ▸ slot_range_low hF (by omega) hq)
+  have hoff := slot_off_sjob hF (o := o) (n := 8) (by omega) hq
+  refine r.same _ fun h' ↦ h'.elim (fun h' ↦ h'.elim hoff.1 fun ⟨hk, h'⟩ ↦ ?_) fun h' ↦ h'.elim hoff.2 fun hin ↦ ?_
+  · rcases hon with h1 | h1 | h1 | h1
+    pick_goal 4
+    · exact h1.1 hk
+    all_goals
+      have hh := hF.hi
+      have eo := hF.slot_toNat (o := o) (by omega)
+      have e128 := hF.slot_toNat (o := 128) (by omega)
+      change InRange (slot C.F 128) 8 (slot C.F o + BitVec.ofNat 64 i) at h'
+      rw [Sym.inRange_iff (by omega)] at hq h'
+      omega
+  · have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
+    exact itLow (e ▸ slot_range_low hF ho hq)
 
 /-- **A byte in no live block at the job's runtime, not `IN_TASK` and none of the table's `RowSet` words**, is none of the table's
 bytes (`TTab`), `dst`'s or the tasks'. -/
@@ -418,7 +456,7 @@ theorem TRaw.keepBlk (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt
     hl.same q fun h' ↦ h'.elim hlo fun h' ↦ h'.elim (InLive.not_own hl.laL hqL) (isSome_not_isNone hm0)
   have hJ : dJ.get? q = dT.get? q := (a.fixed q ⟨b, hbT, hq⟩ (notW q hq).1).2.2
   have hmd : md.dmem.get? q = dJ.get? q :=
-    r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (sJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit'
+    r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (tJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit'
   refine ⟨hmd.trans (hJ.trans hdT), hm0, ?_,
     fun hd ↦ (r.dst.off q hd).2 ⟨⟨b, hbT, hq⟩, (notW q hq).1⟩, fun ht' ↦ ?_⟩
   · rintro (w | w | ⟨c, hcN, hin⟩ | w)
@@ -490,7 +528,7 @@ theorem TRaw.outOff (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
   have hF : FrameFit S C.F := h.frameFit
   obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, hhdrM, -⟩ := id hE
   have same : ¬ low C.F S q → ¬ InRange C.it 1 q → md.dmem.get? q = dJ.get? q := fun hlo hit ↦ r.same q fun h' ↦
-    h'.elim (fun h' ↦ hlo (sJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
+    h'.elim (fun h' ↦ hlo (tJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
   rcases hq.blk with hH | ⟨b, hb, hin⟩
   · obtain ⟨f1, f2, -, f4⟩ := r.fixedOff h hE (.inl hH)
     have hit := (h.hdrApart tb q hH).2.2.1
@@ -541,17 +579,17 @@ theorem TRaw.outPool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : 
     · exact lbf q hq
 
 /-- **What the table holds after its dispatch and frees** (`TabOut`), by either path: `dM` the memory before the rows, which has the
-table's bytes as at the job; `d1` after them; `stE` after the lengths; `d` with the table's bytes as `stE`. -/
+table's bytes as at the job; `d1` after them; `dE` after the lengths (`FixMem`); `d` with the table's bytes as `dE`. -/
 theorem TRaw.tabOut (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln)
     (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) {dM d1 d : DataMem}
     (hM : ∀ q, OutB tb C hc cp q → dM.get? q = md.dmem.get? q)
     (hD : ∀ q, OutB tb C hc cp q →
       d1.get? q = (doneTo tb.kind (tLayout tb C hv dp cp) 0 (tLayout tb C hv dp cp).n 0 dM).get? q)
-    {fc : FixCuts} {k : Nat} {pp : BitVec 64} {stE : MachineState}
-    (hx : XJEndGC fc k C.F C.sf (C.sf + BitVec.ofNat 64 tb.H) hc.ptr C.it (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)
-      (C.start tb) (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) d1 pp stE)
-    (hF : ∀ q, OutB tb C hc cp q → d.get? q = stE.data.dmem.get? q) : TabOut tb C m hc cp d := by
-  obtain ⟨⟨-, -, -, -, -, hs, -, hln, hls⟩, -⟩ := hx
+    {dE : DataMem}
+    (hx : FixMem (C.sf + BitVec.ofNat 64 tb.H) hc.ptr C.it (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)
+      (C.start tb) (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) d1 dE)
+    (hF : ∀ q, OutB tb C hc cp q → d.get? q = dE.get? q) : TabOut tb C m hc cp d := by
+  obtain ⟨-, hs, -, hln, hls⟩ := hx
   obtain ⟨hl, -, -, -, -, g, -⟩ := id hE
   -- A block live at the loop's start: its bytes at the tasks' end.
   have keepT : ∀ {b : BitVec 64 × Nat} {q}, b ∈ σL.live → InRange b.1 b.2 q → dT.get? q = m0.dmem.get? q ∧ InLive σT q :=
@@ -560,7 +598,7 @@ theorem TRaw.tabOut (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
       have hL : InLive σL q := ⟨b, hb, hq⟩
       exact ⟨hl.same q fun h' ↦ h'.elim (fun h' ↦ hl.lowLive q h' hLT) fun h' ↦
         h'.elim (hL.not_own hl.laL) (isSome_not_isNone (hL.mapped hl.laL)), hLT⟩
-  refine tabOut_of (X := tblCtx C tb σT dT) (hv := hv) (dp := dp) (dM := dM) (d1 := d1) (dE := stE.data.dmem) h rfl rfl rfl rfl
+  refine tabOut_of (X := tblCtx C tb σT dT) (hv := hv) (dp := dp) (dM := dM) (d1 := d1) (dE := dE) h rfl rfl rfl rfl
     rfl rfl r.a (fun q hq ↦ ?_) (fun c hc' q hq ↦ ⟨(keepT (g.chunks c hc') hq).2, fun ⟨b, hb, hin⟩ ↦ ?_,
       (keepT (g.chunks c hc') hq).1.trans (g.chunksM c hc' q hq)⟩) r.hdrNL (fun q hq ↦ (r.outOff h hE hq).2.2.2.1)
     (fun q hq ↦ (hM q hq).trans (r.outOff h hE hq).2.2.2.2) hD hs hln hls hF
@@ -578,6 +616,7 @@ frees' end `σF`, `dF`, that a byte off the pool, the frame's words, the lines `
 (`hlv`) and is none of the new lines `lF` (`hln`); and what the table holds there. -/
 theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln)
     (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) {σF : RtState} {dF : DataMem} {lF : Nat → BitVec 64 × Nat}
+    (hthr : SameThreads σ σF)
     (hkeep : ∀ q, (2 ≤ C.T → (¬ PoolMem C.p C.wp C.T m.dmem q ∧ ¬ LateMem C.σ C.T C.tbs q) ∧
         ∀ i < C.T, ¬ InRange (lineBlock (ln i)).1 (lineBlock (ln i)).2 q) →
       ¬ low C.F S q → (md.dmem.get? q).isSome → ¬ σ.own q → ¬ TTab tb C hc cp q →
@@ -605,7 +644,7 @@ theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
   have notOut : ∀ {b}, b ∈ σL.live → b ∉ C.sfBlk tb → b ∉ outBlk tb C hc cp := fun {b} hb hn hb' ↦
     have hs := self (hl.laL.2.2 _ hb).2.2.2.2.1
     ((r.keepBlk hP hE hb hn).2 _ hs).2.2.1 (.inr (outB_of_blk hb' hs))
-  refine g.saved.next h (hc := hc) (cp := cp) (fun q ⟨hlo, hH, hit, hp⟩ hm ho hn ↦ ?_) (fun b hb hbn hp ↦ ?_)
+  refine g.saved.next h ((hl.threads.trans r.a.threads).trans hthr) (hc := hc) (cp := cp) (fun q ⟨hlo, hH, hit, hp⟩ hm ho hn ↦ ?_) (fun b hb hbn hp ↦ ?_)
     { out := hout
       hdr := fun q hq ↦
         have o := r.outOff hP hE (.inl hq)
@@ -638,7 +677,7 @@ theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
 and `TRaw`), for a call with `AppendCallSite`, under `free`'s contract `FreeSpec` at the call's stack, the frees' code `seg`
 (the `XOR` table's, `XDropCode`), placed at `kD` with its first test at `kE + fc.iEnd`, frees `dst` and the tasks (each unless its
 capacity is `0`) and reaches directive 13 (`AtTDroppedAt`), with `PoolWay` kept for the lines `ln`. -/
-theorem tab_drop_at (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) {tb : Tbl} {K : BitVec 64 → Prop}
+theorem tab_drop_at (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) {tb : Tbl} (hne : tb ≠ .kec) {K : BitVec 64 → Prop}
     {ln : Nat → BitVec 64 × Nat} (hpcO : tb.kind.pcOff + 4 ≤ tb.kind.size) (hbrO : tb.kind.brOff + 4 ≤ tb.kind.size)
     (hK : ∀ q, K q → ¬ InRange C.it 1 q ∧ ¬ C.Hdr tb q) {fc : FixCuts} {kE kD : Nat} {seg : List Directive}
     (hX : XDropCode seg) (hp : Placed seg kD) (hkD : kE + fc.iEnd = kD + 2) {σT : RtState} {dT : DataMem}
@@ -962,12 +1001,12 @@ theorem tab_drop_at (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) 
     hpc2, hrsp2, hdf2, hrbx2.trans (hrbx1.trans hrbx), hr142.trans (hr141.trans hr14), hrF,
     tabF, fun q hq ↦ ?_, notLiveF _ (r.fixedOff hP hE (.inr hii)).2.1, fun b hb ↦ ?_,
     fin (by omega) (by omega) (r.frameW hP (by omega) hwtlsT), fin (by omega) (by omega) (r.frameW hP (by omega) hwsfT),
-    fin (by omega) (by omega) (r.frameW hP (by omega) hwppT), fin (by omega) (by omega) (r.frameW hP (by omega) hlastT),
+    fin (by omega) (by omega) (r.frameW hP (by omega) (hwppT hne)), fin (by omega) (by omega) (r.frameW hP (.inr (.inr (.inr ⟨hne, by omega, by omega⟩))) hlastT),
     fin (by omega) (by omega) (r.frameW hP (by omega) hPT), wayF,
-    r.outAt h hE (fun q _ hlo hmq ho nT nd nt ↦ ?_) (fun q _ _ hn ↦ notLiveF q hn)
+    r.outAt h hE (frees_threads hdst htask) (fun q _ hlo hmq ho nT nd nt ↦ ?_) (fun q _ _ hn ↦ notLiveF q hn)
       (fun b hb _ hk' ↦ frees_live hdst htask hb (la.2.2 _ hb).2.2.2.2.1 hk') (fun hT b _ hne ↦ hne) (fun hT ↦ (wayF hT).tls)
       (r.tabOut hP hE (fun _ _ ↦ rfl) (fun q hq ↦ hm q fun hs ↦
-        (r.outOff hP hE hq).2.2.1 (slot_range_low hF (by omega) (xSpillM_scratch.mp hs))) hx fun q hq ↦ (tabF q (.inr hq)).1)
+        (r.outOff hP hE hq).2.2.1 (slot_range_low hF (by omega) (xSpillM_scratch.mp hs))) hx.mem fun q hq ↦ (tabF q (.inr hq)).1)
       fun q hq ↦ (tabF q (.inr (.inl hq))).2⟩
   · rcases hdst with ⟨h0, e, hd⟩ | ⟨h0, x⟩
     · exact .inl ⟨h0, e, hd⟩
@@ -1010,7 +1049,7 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.sJobW_low
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tJobW_low
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.slot_off_sjob
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.TLoopEndAt.notFresh
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.TRaw.fixedOff

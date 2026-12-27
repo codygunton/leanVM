@@ -48,29 +48,6 @@ theorem chunk_dsrc (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL h
     · exact src_of_fresh hE.jobLoop (.inr (.inr (hA.new c (by show C.c0 D.t ≤ c; omega) hcN q hin hL)))
     · exact src_of_fresh hE.jobLoop (hA.growR _ (hA.chunks c hcN) (fun hb ↦ hL ⟨_, hb, hin⟩) q hin)
 
-/-- **A byte of the `Pool` is not `RtMem` at the view** for the job's runtime `σ` and the loop's lines `l`: mapped at
-`POOL`'s test (`DPool.pool`), and neither `σ`'s nor in a line of `l` (those are `Loose` at the entry, `PoolWay.since`; the
-`Pool`'s bytes are not). -/
-theorem drow_poolRt (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
-    {st : MachineState} (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {md : MachineData}
-    (hKv : Kept st.data.dmem md.dmem) (hway : PoolWay rt C m σ l md.dmem) {q : BitVec 64}
-    (hq : InRange C.p ProverAsm.Runtime.poolBytes q) : ¬ RtMem σ C.T l md.dmem q := by
-  have E := h.entry hT .xor
-  have hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := Or.inl (Or.inl ⟨hT, .inl hq⟩)
-  have h' := E.shared.2.2.2.1 q hpb
-  have notLoose : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
-    rintro ((h1 | h1 | ⟨i, hi, h1⟩) | ⟨rg, hrg, hin⟩)
-    · exact h'.2.1 h1
-    · exact isSome_not_isNone (E.poolBytes_mapped hT hpb) h1
-    · exact h'.2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩), h1⟩
-    · exact h'.2.2.2 ⟨rg, List.mem_append_right _ hrg, hin⟩
-  have e := DPool.pool h hT hE hs q hq
-  rintro (h1 | h1 | ⟨i, hi, h1⟩)
-  · exact notLoose (hway.since.own q h1)
-  · exact isSome_not_isNone (hKv q (by rw [e.1]; exact e.2.1)) h1
-  · exact notLoose (hway.since.lines i hi q h1)
-
 /-- **The pooled dispatch's frees** (x86-64): from the dispatch's end (`D.lEnd`) after the release, with `DrainEnd` from the
 view `md` to `dout` returning the runtime `σ2`, the fix-up and `free`'s contract take the code to the next table's entry:
 `dst` freed from `σ2` to `σ1` (or its capacity `0`), the tasks freed from `σ1` to `σF` (or their capacity `0`), RSP `F`, RBX
@@ -79,7 +56,6 @@ and not `σF`'s, the frame's words from `F + 8` (but the guard's) as at `POOL`'s
 theorem drow_poolDrop (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     (hfree : FreeSpec rt S)
     (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l) {st : MachineState}
-    (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st)
     (r : JRaw D.t (tabKr D.t C m) rt S C m σT d0 σ hc cp dp dJ st.data)
     {md : MachineData} (hKv : Kept st.data.dmem md.dmem)
     (hst : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
@@ -217,7 +193,7 @@ theorem drow_poolDrop (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite r
     intro q hq
     rcases hq with hq | hq | hq <;> exact BarFix.sub hq (by unfold ProverAsm.Runtime.poolBytes; omega) (by decide)
   have poolRt : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → ¬ RtMem σ C.T l md.dmem q := fun q hq ↦
-    drow_poolRt h hT hE hs hKv hway hq
+    hway.poolRt h hT hq
   -- What is not `RtMem` at the view: not `σ2`'s, in no block new at `σ2`, and mapped through the release.
   have notOwn2 : ∀ q, ¬ RtMem σ C.T l md.dmem q → ¬ σ2.own q := fun q hq ho ↦ hq (hown2 q ho)
   have notLive2 : ∀ q, ¬ RtMem σ C.T l md.dmem q → ¬ InLive σ q → ¬ InLive σ2 q := by
@@ -413,7 +389,7 @@ theorem AtDOpen.dropped (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C
   have hT : 2 ≤ C.T := hs.2.2.1
   refine ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hrdi, hev.bind fun s' hs' ↦ ?_⟩
   obtain ⟨hpc, s, hout, hR, hwk, hWt, σ2, l2, hD⟩ := hs'
-  exact (drow_poolDrop hX hcode h hT hfree hE hs r hKv hst hW hrsp hrdi (job := appendJob .drow (slot C.F 96) (Tbl.vt D.t)
+  exact (drow_poolDrop hX hcode h hT hfree hE r hKv hst hW hrsp hrdi (job := appendJob .drow (slot C.F 96) (Tbl.vt D.t)
     (tLayout D.t C hv dp cp).n) rfl hD hR hpc).mono fun stD hx ↦ ⟨s, s', σ2, l2, hpc, hout, hR, hwk, hWt, hD, hx⟩
 
 end
@@ -423,6 +399,5 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.chunk_dsrc
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_poolRt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_poolDrop
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.dropped

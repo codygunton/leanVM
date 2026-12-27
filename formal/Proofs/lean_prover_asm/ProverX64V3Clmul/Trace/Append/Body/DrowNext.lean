@@ -44,7 +44,7 @@ theorem DrowTab.Ok.pub_at (O : D.Ok) (hcode : Placed code K0) (hgrow : GrowOneSp
   refine (tab_start_of h hnx hp O.ent O.rPart hs).bind fun st1 hs1 ↦ ?_
   refine (tab_tasks_at hp O.loop hgrow hs1).bind fun st2 hs2 ↦ ?_
   rcases hs2 with ⟨-, hE, hhdr, hit, hown, g, hw⟩ | hs2
-  · have x := tab_end_pub O.nkec O.H O.cbT O.rsz O.mal O.copy hA ((hp.label h1).symm.trans (hA.seg.label h2)) O.job O.pub
+  · have x := tab_end_pub O.H O.cbT O.rsz O.mal O.copy hA ((hp.label h1).symm.trans (hA.seg.label h2)) O.job O.pub
       (O.pP hcode) (by rw [Nat.add_assoc, O.kJob]) hmal hres h (K := tabKr D.t C m) (fun _ hk hi ↦ ⟨hk, hi⟩) hE hhdr g hown hit
       fun hT ↦ ⟨(hw hT).1.way, (hw hT).2⟩
     rw [O.inM] at x
@@ -67,7 +67,7 @@ theorem DrowTab.Ok.inline_next (O : D.Ok) (hcode : Placed code K0) (h : AppendCa
   obtain ⟨σT', dT', σL', hv', σ, hc, cp, dp, dJ, md, d203, hE', r, hk, hm, hx⟩ := h1
   have hK : ∀ q, tabKr D.t C m q → ¬ InRange C.it 1 q ∧ ¬ C.Hdr D.t q := fun q hq ↦
     ⟨hq.2, by obtain ⟨⟨t, ht', -, hnh⟩, -⟩ := hq; exact hnh D.t ht'⟩
-  have d := tab_drop_at (tb := D.t) h hfree (by rw [O.kind]; decide) (by rw [O.kind]; decide) hK O.drop (O.pD hcode)
+  have d := tab_drop_at (tb := D.t) h hfree O.nkec (by rw [O.kind]; decide) (by rw [O.kind]; decide) hK O.drop (O.pD hcode)
     (fc := xFC) (by have := O.kDrop; show K0 + D.oE + 44 = _; omega) hE' (r.toT O.kind hP hE') hk (by rw [O.kind]; exact hm) hx
   rw [Nat.add_assoc, O.kNext] at d
   exact d.mono fun _ h2 ↦ AtTDroppedAt.next h h2 (fun _ hq ↦ hq) hnx hfr

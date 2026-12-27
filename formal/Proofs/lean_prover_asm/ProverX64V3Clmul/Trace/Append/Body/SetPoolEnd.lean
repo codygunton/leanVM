@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.SetAfter
+public import ProverX64V3Clmul.Trace.Append.Body.JobPooled
 public import ProverX64V3Clmul.Trace.Append.Body.XPoolEnd
 
 /-!
@@ -14,7 +15,6 @@ chunks' entries; the frame's words (but the guard's at `F + 160`) and the header
 job's facts (`SRaw.clG`) give what the fix-up reads (`XClG`). `sf_run` then reaches the test before `dst`'s `free`
 (`XJEndGC setFC`, directive 43 of `setEndSeg`).
 
-- `appendEff_tilesK`: `appendEff_tiles` for rows of any kind.
 - `SRaw.clG`: what the fix-up reads (`XClG`, the header `64` above the `RowSet`) and the parts' array at `F + 88`, at `POOL`'s test.
 - `sbuf_ssrc`: a byte of the chunks' buffer is `DSrc` (the old buffer's, or `Fresh` at the resize).
 - `set_poolKeep`: a byte off the exceptions is as in `doneTo` of the view.
@@ -27,16 +27,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtim
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
 public section
-
-/-- **A table's claims over a tiling are its tasks in order**, for rows of any kind `k` (`appendEff_tiles` is the `.drow` one):
-`runClaims (appendEff …)` over the contract's tiling of tasks `0` to `n` is `doneTo k L 0 n 0`. -/
-theorem appendEff_tilesK {k : RowKind} {L : AppendLayout} {T : Nat} {cs : List Claim} (ht : Tiles T 0 L.n cs) (d : DataMem) :
-    runClaims (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) cs d = doneTo k L 0 L.n 0 d := by
-  have e : appendEff k L.chunkPtr L.bytes L.pos L.len L.n = loopEff (fun t d ↦ taskW k L t d) := by
-    funext c d
-    rfl
-  rw [e, ht.runClaims_loop]
-  rfl
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
@@ -57,7 +47,7 @@ theorem SRaw.clG (h : AppendCallPre rt S Sw Sd C m) (hE : SLoopEndAt rt S C m σ
     (fun q hlo hit ↦ r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (sJobW_low hF h')) fun h' ↦
       h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit)
     r.it1 rT.job.la rT.itNL rT.hdrNL (rT.frameW h (by omega) hwtls) (rT.frameW h (by omega) hwsf)
-    (rT.frameW h (by omega) hwend), rT.frameW h (by omega) hwpp⟩
+    (rT.frameW h (by omega) hwend), rT.frameW h (by omega) (hwpp (by decide))⟩
 
 /-- **A byte of the chunks' buffer is `DSrc`**: the old buffer's, or `Fresh` at the resize (`TRaw.loose`'s case). -/
 theorem sbuf_ssrc (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l)
@@ -84,23 +74,7 @@ theorem set_poolKeep {st : MachineState} {o : MachineData}
     (hl : ¬ LateFree σ C.wp C.T C.tbs q) (hrm : ¬ RtMem σ C.T l (sview K0 C Sd o).dmem q) :
     s'.data.dmem.get? q =
       (doneTo .srow (tLayout .set C hv dp cp) 0 (tLayout .set C hv dp cp).n 0 (sview K0 C Sd o).dmem).get? q := by
-  have hrdi := w.rdi
-  obtain ⟨cs, ht, hso⟩ := dd.drain.run
-  have e := appendEff_tilesK (k := .srow) (L := tLayout .set C hv dp cp) ht (sview K0 C Sd o).dmem
-  simp only [show (tLayout .set C hv dp cp).chunkPtr = cp from rfl] at e
-  rw [e] at hso
-  refine (hR.same q fun hw ↦ hp ?_).trans (hso q fun hx ↦ ?_)
-  · rcases hw with hw | hw | hw <;> exact BarFix.sub hw (by unfold ProverAsm.Runtime.poolBytes; omega) (by decide)
-  · rcases hx with hx | (hx | hx) | hx | ⟨hx, -⟩
-    · exact hs hx
-    · rw [hrdi] at hx
-      exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) (by decide))
-    · rw [hrdi] at hx
-      rcases hx with hx | hx
-      · exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolEntry; omega) (by decide))
-      · exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolExited; omega) (by decide))
-    · exact hl hx
-    · exact hrm hx
+  exact job_poolKeep (tb := .set) w.rdi rfl dd.drain hR hs hp hl hrm
 
 /-- **The pooled `SET` dispatch's end at `.LRowSetAppend_311`** (x86-64): from the opening with its job (`SOpened`) and the
 dispatch's result at the wait's `out` `s` (`SDispatched`), with the release's writes (`XRelW`) to the state `s'` at
@@ -334,7 +308,6 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.appendEff_tilesK
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.SRaw.clG
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.sbuf_ssrc
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_poolKeep

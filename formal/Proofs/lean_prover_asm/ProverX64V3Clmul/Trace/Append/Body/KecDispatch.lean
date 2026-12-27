@@ -27,7 +27,7 @@ variable [Host]
 
 /-- **The `KECCAK` dispatch's result at `.LRowSetAppend_634`** (`st'`), for the job's runtime `σ`, the loop's lines `l` and `POOL`'s test's
 memory `d`: `drain`'s call's view `md` (its memory `d` but for the `Pool`, the return slot at `F - 8` and the flag at `F + 88`; `PoolWay`
-there); the wait's end's memory `dout` with the workers' array as `Woken` says, `Pool::entry` closed and the pool contract's `DrainEnd` of
+there, the lock's and the mutex's poison bytes and the payload `0`); the wait's end's memory `dout` with the workers' array as `Woken` says, `Pool::entry` closed and the pool contract's `DrainEnd` of
 the job's effect to the runtime `σ2` and the lines `l2`; and the release's writes from there. -/
 structure KDispatched (rt : Runtime) (Sd : Nat) (C : CallG) (m : MachineData) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) (σ : RtState)
     (cp : Nat → BitVec 64) (dp : BitVec 64) (d : DataMem) (md : MachineData) (dout : DataMem) (σ2 : RtState)
@@ -38,7 +38,8 @@ structure KDispatched (rt : Runtime) (Sd : Nat) (C : CallG) (m : MachineData) (h
   way : PoolWay rt C m σ l md.dmem
   rsp : rspOf md = C.F - 8#64
   rdi : reg md .rdi = C.p
-  vals : XVals C.p md.dmem
+  poison : WordAt md.dmem (C.p + BitVec.ofNat 64 540) 1 0
+  result : ResultFree C md.dmem
   woken : ProverAsm.Runtime.Woken C.T C.wp σ.thr md.dmem dout
   waited : ∃ j, Waited C.p j dout
   drain : DrainEnd Sd C.T (appendJob .krow (slot C.F 96) (Tbl.vt .kec) (tLayout .kec C hv dp cp).n) 0
@@ -108,7 +109,8 @@ theorem kec_dispatch (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallS
   rw [hrdi] at hWt
   obtain ⟨σ2, l2, hDE⟩ := hDE
   exact (kec_release h hcode ho hA hcf J1 hpcS hI ⟨σ2, l2, hDE⟩).mono fun st' ⟨h1, h2⟩ ↦
-    ⟨h1, _, _, σ2, l2, hK, hsm, O.way, hrspV, hrdi, ho.vals kecSite_ok h, hwk, hWt, hDE, h2⟩
+    ⟨h1, _, _, σ2, l2, hK, hsm, O.way, hrspV, hrdi, wf.free.poison.of_agree (ho.view_pool kecSite_ok h (by omega) (by omega)),
+      ⟨(ho.vals kecSite_ok h).mutex, (ho.vals kecSite_ok h).payload⟩, hwk, hWt, hDE, h2⟩
 
 end
 

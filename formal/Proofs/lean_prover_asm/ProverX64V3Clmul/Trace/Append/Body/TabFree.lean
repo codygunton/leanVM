@@ -77,7 +77,7 @@ theorem AtTDroppedAt.pool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
   -- The job's head.
   have nF : ¬ (tblCtx C tb σT dT).Fresh q := fun h' ↦ nL (lfr q h')
   have eM : md.dmem.get? q = dJ.get? q :=
-    r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (sJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
+    r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (tJobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
   have hmM : (md.dmem.get? q).isSome := by rw [eM, eJ]; exact hm0
   -- The inline rows and the fix-up.
   have offR : OffRows tb.kind (tLayout tb C hv dp cp) q := fun i _ hi0 hr0 ↦ by

@@ -86,7 +86,7 @@ theorem drow_keepOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
       rw [Tbl.cb_drow hX.tab.kind]
       exact inBlock_inRange (row_inBlock .drow cp i hw) hw hr⟩)))
   have e1 : s.data.dmem.get? q = st.data.dmem.get? q :=
-    (drow_poolKeep hrdi hjob hD hR (fun hs ↦ hlo (drain_low hP hrsp (scratchRet_of_scratch hs))) np nlate nrt).trans
+    (drow_poolKeep hX hrdi hjob hD hR (fun hs ↦ hlo (drain_low hP hrsp (scratchRet_of_scratch hs))) np nlate nrt).trans
       ((doneTo_out hcon offR _ _ _ _).trans (hst q np (fun hr ↦ hlo (low_of_frame hF (inRange_le hr (by omega))))
         fun hg ↦ hlo (slot_range_low hF (by omega) hg)))
   -- The fix-up and the frees.
@@ -147,6 +147,7 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     have o := keep_offPool h hT hf
     keepP o.1 o.2.1 o.2.2
   obtain ⟨-, -, -, -, -, -, -, -, hwtls, hwsf, -, hwpp, -, -, hw0, hlast, hwP⟩ := id hE
+  have hne := hX.tab.nkec
   have hlo : LinesOff C l D.t := (hw0 hT).2
   obtain ⟨-, -, hlines2, hlive2, -, hnew2, -⟩ := hD.step
   have hx' := hx
@@ -191,7 +192,7 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     obtain ⟨npm, nlm⟩ := loose_pool h hT lo
     have np : ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun hq ↦ npm ⟨hT, .inl hq⟩
     refine ⟨hst q np (fun hr ↦ hlo' (low_of_frame hF (inRange_le hr (by omega)))) fun hg ↦ hlo' (slot_range_low hF (by omega) hg),
-      drow_poolKeep hrdi hjob hD hR (fun hs ↦ hlo' (drain_low hP hrsp (scratchRet_of_scratch hs))) np
+      drow_poolKeep hX hrdi hjob hD hR (fun hs ↦ hlo' (drain_low hP hrsp (scratchRet_of_scratch hs))) np
         (notLateFree h hT hway.since.threads.2 npm nlm) ?_⟩
     rintro (h1 | h1 | ⟨i, hi, h1⟩)
     · exact ho h1
@@ -201,20 +202,20 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     { rs := hrF
       kr := fun q hq ↦ ?_
       later := fun b hb ↦ ?_
-      saved := rT.outAt h hE (lF := l2) (fun q hp hlo' hm ho nT nd nt ↦ keepP (hp hT).1.1 (hp hT).1.2 hlo' hm ho (hp hT).2 nT nd nt)
+      saved := rT.outAt h hE (lF := l2) (hD.step.2.2.2.2.2.2.trans (frees_threads hdst htask)) (fun q hp hlo' hm ho nT nd nt ↦ keepP (hp hT).1.1 (hp hT).1.2 hlo' hm ho (hp hT).2 nT nd nt)
         (fun q ↦ notLiveF) (fun b hb hne hk ↦ frees_live hdst htask (hlive2 b hb fun i hi e ↦
           have hpos := (la.2.2 _ hb).2.2.2.2.1
           hne hT i hi (linePos (q := b.1) (by rw [← e]; unfold InRange; simp; exact hpos)) e.symm) (la.2.2 _ hb).2.2.2.2.1 hk)
         (fun _ b hb hne i hi _ ↦ newLines_ne la hKv hlines2 (fun j hj hp ↦ (hway.tls j hj).2.1 hp) hb hne i hi)
-        (fun _ ↦ hwF.tls) (rT.tabOut hP hE (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ by rw [hX.tab.kind]; exact (outMd q hq).2) hx'
+        (fun _ ↦ hwF.tls) (rT.tabOut hP hE (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ by rw [hX.tab.kind]; exact (outMd q hq).2) hx'.mem
           fun q hq ↦ (htab q (.inr hq)).1) fun q hq ↦ (htab q (.inr (.inl hq))).2
       it0 := hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1
       itOwn := (htab C.it (.inl hii)).2
       itLive := ?_
       wTls := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (by omega) hwtls)
       wSf := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (by omega) hwsf)
-      wPp := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (by omega) hwpp)
-      wLast := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (by omega) hlast)
+      wPp := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (by omega) (hwpp hne))
+      wLast := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (.inr (.inr (.inr ⟨hne, by omega, by omega⟩))) hlast)
       wP := hfw _ _ (by omega) (by omega) (by omega) (rT.frameW hP (by omega) hwP) }
   · -- The bytes the resize keeps: in no live block at `σ`.
     obtain ⟨e, hm, ho, hnl⟩ := rT.keepK hP hE hK hq

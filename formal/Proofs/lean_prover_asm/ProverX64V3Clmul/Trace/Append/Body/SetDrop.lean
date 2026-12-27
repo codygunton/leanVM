@@ -48,7 +48,7 @@ theorem SRaw.toT (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMe
     TRaw .set (setKr C m) rt S C m σT dT hv σ hc cp dp dJ md := by
   obtain ⟨hl, hle, hptr, hwn, hdone, g, hown, hit0, -, -, -, -, hhdrM, -, -, -, -⟩ := id hE
   obtain ⟨J, offOf, itNL, hdrNL⟩ := r.jobSt h hl hle hptr hwn hdone g hown hit0 hhdrM
-  exact ⟨r.a, r.dst, r.kept, r.same, r.words, r.it1, J, offOf, itNL, hdrNL⟩
+  exact ⟨r.a, r.dst, r.kept, fun q hq ↦ r.same q fun h' ↦ hq (h'.imp_left .inl), r.words, r.it1, J, offOf, itNL, hdrNL⟩
 
 /-- **The `SET` table's frees** (x86-64): from the end of its dispatch on the inline path (`AtSCleared`, the lines `l`), for a
 call with `AppendCallSite`, under `free`'s contract `FreeSpec` at the call's stack, the pinned code, placed at `K0`, frees `dst`
@@ -66,7 +66,7 @@ theorem append_sdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     omega
   have hK : ∀ q, setKr C m q → ¬ InRange C.it 1 q ∧ ¬ C.Hdr .set q := fun q hq ↦
     ⟨hq.2, by obtain ⟨⟨t, ht', -, hnh⟩, -⟩ := hq; exact hnh .set ht'⟩
-  have d := tab_drop_at (tb := .set) h hfree (by decide) (by decide) hK setDropCode (setDropSeg_placed hcode) e43 hE
+  have d := tab_drop_at (tb := .set) h hfree (by decide) (by decide) (by decide) hK setDropCode (setDropSeg_placed hcode) e43 hE
     (r.toT h.toAppendCallPre hE) hk hm hx
   rw [e13] at d
   exact d

@@ -12,7 +12,6 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetPoolEnd
 - `SFreed`: the frees' end: the fix-up's end `stE`, each free (or a capacity `0`), the registers, `RsRt` at `σF`, the `SET`
   table's bytes (`TTab .set`) as at the fix-up's end, the frame's words below the guard's as at `POOL`'s test.
 - `schunk_ssrc`: a byte of a chunk is `DSrc` (an old chunk of the `RowSet`, the old buffer's, or `Fresh` at the resize).
-- `PoolWay.poolRt`: a byte of the `Pool` is not `RtMem` where `PoolWay` holds.
 - `RsRt` at the fix-up's end for `σ2`: `RtAt` from `RtStep` at the dispatch's end, through the release's writes (the `Pool`'s
   words from `p + 536`, not `RtMem` at the view) and the fix-up's (`IN_TASK`, the table's length, the chunks' entries: the table's
   bytes, `TTab .set`, not `RtMem` at the view). The frame and the header: mapped (`DrainEnd.saved`), not `σ2`'s, in no block live
@@ -83,24 +82,6 @@ theorem schunk_ssrc (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l)
   · by_cases hL : InLive σT q
     · exact src_of_fresh hE.jobLoop (.inr (.inr (hA.new c (by show C.c0 .set ≤ c; omega) hcN q hin hL)))
     · exact src_of_fresh hE.jobLoop (hA.growR _ (hA.chunks c hcN) (fun hb ↦ hL ⟨_, hb, hin⟩) q hin)
-
-/-- **A byte of the `Pool` is not `RtMem`** where `PoolWay` holds, for its runtime `σ` and lines `l`: mapped there (`pool_mapped`),
-and neither `σ`'s nor in a line of `l` (those are `Loose` at the entry, `PoolWay.since`; the `Pool`'s bytes are not). -/
-theorem PoolWay.poolRt (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {d : DataMem} (hway : PoolWay rt C m σ l d)
-    {q : BitVec 64} (hq : InRange C.p ProverAsm.Runtime.poolBytes q) : ¬ RtMem σ C.T l d q := by
-  have E := h.entry hT .xor
-  have hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := Or.inl (Or.inl ⟨hT, .inl hq⟩)
-  have h' := E.shared.2.2.2.1 q hpb
-  have notLoose : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
-    rintro ((h1 | h1 | ⟨i, hi, h1⟩) | ⟨rg, hrg, hin⟩)
-    · exact h'.2.1 h1
-    · exact isSome_not_isNone (E.poolBytes_mapped hT hpb) h1
-    · exact h'.2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩), h1⟩
-    · exact h'.2.2.2 ⟨rg, List.mem_append_right _ hrg, hin⟩
-  rintro (h1 | h1 | ⟨i, hi, h1⟩)
-  · exact notLoose (hway.since.own q h1)
-  · exact isSome_not_isNone (BarFix.mapped (pool_mapped h hT hway) hq) h1
-  · exact notLoose (hway.since.lines i hi q h1)
 
 /-- **The pooled `SET` dispatch's frees** (x86-64): from `.LRowSetAppend_311` after the release, with the dispatch's result
 returning the runtime `σ2` (`SDispatched`), the fix-up and `free`'s contract take the code to `.LRowSetAppend_321` (`SFreed`). -/
@@ -404,6 +385,5 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.schunk_ssrc
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.poolRt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_poolDrop
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtSOpen.dropped

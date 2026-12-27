@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.DrowRelJoin
+public import ProverX64V3Clmul.Trace.Append.Body.JobPooled
 public import ProverX64V3Clmul.Trace.Append.Body.XPoolEnd
 
 /-!
@@ -69,7 +70,7 @@ theorem buf_dsrc (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv 
 
 /-- **A byte off `DrainEnd.run`'s exceptions and the release's writes** (`drain`'s stack, the `Pool`, `LateFree`, `RtMem` at the
 view `md`) is, after the release, as in `doneTo` of the view. -/
-theorem drow_poolKeep {md : MachineData} (hrdi : reg md .rdi = C.p) {job : Job}
+theorem drow_poolKeep (hX : P.Ok) {md : MachineData} (hrdi : reg md .rdi = C.p) {job : Job}
     (hjob : job.tasks = (tLayout D.t C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout D.t C hv dp cp).bytes (tLayout D.t C hv dp cp).pos
       (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
@@ -78,23 +79,8 @@ theorem drow_poolKeep {md : MachineData} (hrdi : reg md .rdi = C.p) {job : Job}
     (hp : ¬ InRange C.p ProverAsm.Runtime.poolBytes q) (hl : ¬ LateFree σ C.wp C.T C.tbs q)
     (hrm : ¬ RtMem σ C.T l md.dmem q) :
     s.data.dmem.get? q = (doneTo .drow (tLayout D.t C hv dp cp) 0 (tLayout D.t C hv dp cp).n 0 md.dmem).get? q := by
-  obtain ⟨cs, ht, hso⟩ := hD.run
-  rw [hjob] at ht
-  have e := appendEff_tiles (L := tLayout D.t C hv dp cp) ht md.dmem
-  simp only [show (tLayout D.t C hv dp cp).chunkPtr = cp from rfl] at e
-  rw [e] at hso
-  refine (hR.same q fun hw ↦ hp ?_).trans (hso q fun hx ↦ ?_)
-  · rcases hw with hw | hw | hw <;> exact BarFix.sub hw (by unfold ProverAsm.Runtime.poolBytes; omega) (by decide)
-  · rcases hx with hx | (hx | hx) | hx | ⟨hx, -⟩
-    · exact hs hx
-    · rw [hrdi] at hx
-      exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) (by decide))
-    · rw [hrdi] at hx
-      rcases hx with hx | hx
-      · exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolEntry; omega) (by decide))
-      · exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolExited; omega) (by decide))
-    · exact hl hx
-    · exact hrm hx
+  rw [← hX.tab.kind] at hD ⊢
+  exact job_poolKeep hrdi hjob hD hR hs hp hl hrm
 
 /-- **The pooled dispatch's end** (`D.lEnd`) (x86-64): for `drain`'s view `md` (kept from `POOL`'s test `st`, its memory
 `st`'s but for the `Pool`, `F - 8` and `F + 24`, `PoolWay` there for the job's runtime `σ` and the loop's lines `l`), the
@@ -150,7 +136,7 @@ theorem drow_poolEnd (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite rt
   have keep203 : ∀ q, ¬ scratch md (Sd + drainFrame) q → ¬ PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q →
       ¬ RtMem σ C.T l md.dmem q →
       s.data.dmem.get? q = (doneTo .drow (tLayout D.t C hv dp cp) 0 (tLayout D.t C hv dp cp).n 0 md.dmem).get? q :=
-    fun _ hs hpb hrm ↦ drow_poolKeep hrdi hjob hD hR hs (fun hp ↦ hpb (poolOf hp)) (fun hl ↦ hpb (lateOf hl)) hrm
+    fun _ hs hpb hrm ↦ drow_poolKeep hX hrdi hjob hD hR hs (fun hp ↦ hpb (poolOf hp)) (fun hl ↦ hpb (lateOf hl)) hrm
   have dsub : ∀ {q : BitVec 64}, scratch md (Sd + drainFrame) q → scratchRet m (S + 224) q := fun hq ↦
     (drain_sub hP hrsp (scratchRet_of_scratch hq)).1
   -- A line's block is live at `σ`.

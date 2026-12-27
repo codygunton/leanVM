@@ -594,7 +594,7 @@ end
 
 /-- **`MulGap` at `.LBB507_105`** from the runtime `σ'` before the two frees (`hgrow`: a block live there and not at the entry is
 made of bytes the runtime's at the entry, unmapped there or in a block live there; `hlive`: a block of the `RowSet` or the
-parts live at the entry, not the `XOR` table's old buffer, is live there), the two frees (or their no-free cases), the freed
+parts live at the entry, not the `XOR` table's old buffer, is live there; the entry's threads), the two frees (or their no-free cases), the freed
 blocks' freshness, the keep of the safe bytes that are fixed or in a block of the `RowSet` or the parts, the saved registers
 (`hsv`, `hup`), the bytes that the call does not touch (`hidle`), and the `XOR` table finished: what it holds (`hout`), its words
 and its blocks (`hhO`, `hob`), none of them a line (`hln`), and the blocks that the call does not own (`hfk`, `hfl`). -/
@@ -603,6 +603,7 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
     (hgrow : ∀ b ∈ σ'.live, b ∉ C.σ.live → ∀ q, InRange b.1 b.2 q →
       C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InLive C.σ q)
     (hlive : ∀ b ∈ C.σ.live, b ∈ C.sfBlks ++ C.Bp ∨ Foreign C m b → b ∉ (C.hc0 .xor).block 24 → b ∈ σ'.live)
+    (hthr : SameThreads C.σ σ')
     (hdst : (n = 0 ∧ σ1 = σ' ∧ d1 = dE) ∨ (n ≠ 0 ∧ XFree rt S C.F σ' dE σ1 d1 (dp, 8 * n)))
     (htask : (hv.cap.toNat = 0 ∧ σF = σ1 ∧ mF.dmem = d1) ∨
       (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF mF.dmem (hv.ptr, 32 * hv.cap.toNat)))
@@ -716,7 +717,7 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
     fun q hq hlo ↦ ?_, fun q hq hh ↦ ?_, fun b hb ↦ ?_, ?_, fun t' ht' b hb ↦ ?_,
     .first ⟨hsv, fun q hq ↦ ⟨(hup q hq).1, (hup q hq).2,
       have xo := xoff_upper h hq
-      notLiveF xo.mapped xo.notOwn (h.stackLive q (h.upper_scr hq))⟩⟩
+      notLiveF xo.mapped xo.notOwn (h.stackLive q (h.upper_scr hq))⟩⟩ (hthr.trans (frees_threads hdst htask))
       (fun q hq ↦ ⟨(hidle q hq).1, (hidle q hq).2, notLiveF hq.mapped hq.notOwn hq.notLive⟩)
       (fun b fb ↦
         have hpos : 0 < b.2 := (hla0.2.2 _ fb.live).2.2.2.2.1
@@ -961,7 +962,7 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
   have gap : MulGap S C m st.data σF (mulKr C m) :=
     mulGap_of hP (fun b hb hb0 q hin ↦ (hE.grow b hb hb0 q hin).imp_right (Or.imp_right fun ⟨b', hb', hin'⟩ ↦
       ⟨b', hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))), hin'⟩))
-      (fun b hb _ hx ↦ hE.live b hb hx) hdst htask (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT
+      (fun b hb _ hx ↦ hE.live b hb hx) hE.threads hdst htask (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT
       (fun _ hq _ ↦ keepS hq) (r.saved.of_same fun _ hq ↦ (keepO (xoff_upper hP hq)).1) (fun _ hq ↦ (keepO (xoff_upper hP hq)).2)
       (fun q hq ↦ ⟨(keepS (hq.safe hP)).1, (keepS (hq.safe hP)).2.2⟩)
       (r.tabOut hP (fun _ _ ↦ rfl) (fun q hq ↦ hm q fun hs ↦

@@ -13,7 +13,7 @@ For any table `nx` after a table `tb`, whose code's entry and loop are `EntCode`
   What the entry takes there: `THyp` (the parts' words are fixed bytes that `tb`'s resize keeps, or bytes of a block it keeps
   live, none of them `tb`'s), the length word, and `TabGap nx` (what `nx`'s resize needs).
 - `tab_tasks_at`: the loop, under `grow_one`'s contract, to its end (`TabEndAt`) or a stop.
-- `TabEndAt.loopEnd`: what follows the resize takes of the loop's end (`TLoopEndAt`), for a table but `KECCAK`.
+- `TabEndAt.loopEnd`: what follows the resize takes of the loop's end (`TLoopEndAt`).
 
 The code is placed at `kT`, the address of the table's entry.
 -/
@@ -184,16 +184,15 @@ theorem tab_tasks_at {t : Tbl} {seg : List Directive} {kT : Nat} (hp : Placed se
       h'.imp_left fun ht ↦ ⟨hy, ht, hhdr, hit, hown, g, hw⟩
   · exact .done _ (.inl ⟨hy, hcut, hhdr, hit, hown, g, hw⟩)
 
-/-- **What follows a table's resize takes of its tasks' loop's end** (`TLoopEndAt`), for a table but `KECCAK` (whose frame keeps
-the part's entry where the others keep the parts' array). -/
-theorem TabEndAt.loopEnd {t : Tbl} (ht : t ≠ .kec) {kT : Nat} {m0 : MachineData} {σL : RtState}
+/-- **What follows a table's resize takes of its tasks' loop's end** (`TLoopEndAt`). -/
+theorem TabEndAt.loopEnd {t : Tbl} {kT : Nat} {m0 : MachineData} {σL : RtState}
     {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : TabEndAt t kT rt S C m m0 σL l st) :
     ∃ (σT : RtState) (hv : VecHdr), TLoopEndAt t (tabKr t C m) rt S C m σT st.data.dmem m0 σL hv l := by
   obtain ⟨-, ⟨-, σT, hv, hl, hfr, hdone⟩, hhdr, hit0, hown, g, hw⟩ := hE
   have hm0 : (m0.dmem.get? C.it).isSome := by
     have := hit0.1 0 (by decide)
     rwa [add_ofNat_zero] at this
-  exact ⟨σT, hv, hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown, hm0, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp ht, hhdr, hfr.cap,
+  exact ⟨σT, hv, hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown, hm0, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp, hhdr, hfr.cap,
     fun hT ↦ ⟨(hw hT).1.way, (hw hT).2⟩, hfr.last, hfr.wP⟩
 
 end

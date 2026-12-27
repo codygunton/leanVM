@@ -115,12 +115,13 @@ structure TabFin (tb : Tbl) (n : Nat) (C : CallG) (m : MachineData) (σ : RtStat
 
 /-- **The first `n` tables done**, the runtime at `σ`, memory `d`, against the entry `m`: the saved registers and return address
 (`SavedAt`); each byte that the call does not touch as at the entry, not the runtime's, in no live block; each live block that the
-call does not own live, with its bytes, and none of the workers' lines at `d`; each of the `n` tables
+call does not own live, with its bytes, and none of the workers' lines at `d`; the entry's threads; each of the `n` tables
 finished (`TabFin`), no two with a block in common. -/
 structure OutAt (n S : Nat) (C : CallG) (m : MachineData) (σ : RtState) (d : DataMem) : Prop extends SavedAt C m σ d where
   idle : ∀ q, Idle S C m q → d.get? q = m.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InLive σ q
   foreign : ∀ b, Foreign C m b → b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q) ∧
     (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b)
+  threads : SameThreads C.σ σ
   fin : ∃ (hc : Tbl → VecHdr) (cp : Tbl → Nat → BitVec 64), (∀ t : Tbl, t.idx < n → TabFin t n C m σ d (hc t) (cp t)) ∧
     ∀ t t' : Tbl, t.idx < n → t'.idx < n → t ≠ t' → ∀ b ∈ outBlk t C (hc t) (cp t), b ∉ outBlk t' C (hc t') (cp t')
 
@@ -679,6 +680,18 @@ theorem frees_live (hdst : (n = 0 ∧ σ1 = σ ∧ d1 = dE) ∨ (n ≠ 0 ∧ XFr
   · rw [x.live]
     exact (List.mem_erase_of_ne fun e ↦ (hk _ self).2 (by rw [e] at self ⊢; exact self)).mpr h1
 
+/-- **The frees keep the threads.** -/
+theorem frees_threads (hdst : (n = 0 ∧ σ1 = σ ∧ d1 = dE) ∨ (n ≠ 0 ∧ XFree rt S F σ dE σ1 d1 (dp, 8 * n)))
+    (htask : (hv.cap.toNat = 0 ∧ σF = σ1 ∧ dF = d1) ∨
+      (hv.cap.toNat ≠ 0 ∧ XFree rt S F σ1 d1 σF dF (hv.ptr, 32 * hv.cap.toNat))) : SameThreads σ σF := by
+  have h1 : SameThreads σ σ1 := by
+    rcases hdst with ⟨-, rfl, -⟩ | ⟨-, x⟩
+    · exact ⟨rfl, rfl⟩
+    · exact x.threads
+  rcases htask with ⟨-, rfl, -⟩ | ⟨-, x⟩
+  · exact h1
+  · exact h1.trans x.threads
+
 end
 
 /-! ## A table passed -/
@@ -686,7 +699,7 @@ end
 variable {σ σ' : RtState} {d d' : DataMem}
 
 /-- **The first table done**: what the call has kept, and the `XOR` table's fields. -/
-theorem OutAt.first {hc : VecHdr} {cp : Nat → BitVec 64} (hs : SavedAt C m σ d)
+theorem OutAt.first {hc : VecHdr} {cp : Nat → BitVec 64} (hs : SavedAt C m σ d) (hthr : SameThreads C.σ σ)
     (hi : ∀ q, Idle S C m q → d.get? q = m.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InLive σ q)
     (hfo : ∀ b, Foreign C m b → b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q) ∧
       (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b))
@@ -695,6 +708,7 @@ theorem OutAt.first {hc : VecHdr} {cp : Nat → BitVec 64} (hs : SavedAt C m σ 
   exact { hs with
     idle := hi
     foreign := hfo
+    threads := hthr
     fin := ⟨fun _ ↦ hc, fun _ ↦ cp, fun t ht ↦ by rw [ex ht]; exact f,
       fun t t' ht ht' hne ↦ absurd ((ex ht).trans (ex ht').symm) hne⟩ }
 
@@ -702,7 +716,7 @@ theorem OutAt.first {hc : VecHdr} {cp : Nat → BitVec 64} (hs : SavedAt C m σ 
 dispatch and frees keep from there to `σ'` and `d'`: a byte in no live block that is `OffT` (`hfree`); a live block that is none
 that the `RowSet` had for `tb`, off the pool and none of the workers' lines, which stays live, with its bytes, none of `tb`'s
 blocks nor of the new lines (`hblk`); and `tb` finished there. -/
-theorem OutAt.next (h : AppendCallSite rt S Sw Sd C m) {tb : Tbl} (o : OutAt tb.idx S C m σ d) {hc : VecHdr}
+theorem OutAt.next (h : AppendCallSite rt S Sw Sd C m) {tb : Tbl} (o : OutAt tb.idx S C m σ d) (hthr : SameThreads σ σ') {hc : VecHdr}
     {cp : Nat → BitVec 64}
     (hfree : ∀ q, OffT S C m tb q → (d.get? q).isSome → ¬ σ.own q → ¬ InLive σ q →
       d'.get? q = d.get? q ∧ ¬ σ'.own q ∧ ¬ InLive σ' q)
@@ -738,6 +752,7 @@ theorem OutAt.next (h : AppendCallSite rt S Sw Sd C m) {tb : Tbl} (o : OutAt tb.
       have k := o.foreign b fb
       have k' := hblk b k.1 (fun hb ↦ fb.notSf (CallG.mem_sfBlks hb)) fun hT ↦ ⟨fb.pool hT, k.2.2 hT⟩
       ⟨k'.1, fun q hq ↦ (k'.2.1 q hq).trans (k.2.1 q hq), k'.2.2.2⟩
+    threads := o.threads.trans hthr
     fin := ⟨fun t ↦ if t = tb then hc else hc0 t, fun t ↦ if t = tb then cp else cp0 t, fun t ht ↦ ?_, fun t t' ht ht' hne b hb ↦ ?_⟩ }
   · obtain ⟨e, ho, hl⟩ := o.idle q hq
     have k := hfree q (hq.offT hP tb) (by rw [e]; exact hq.mapped) ho hl

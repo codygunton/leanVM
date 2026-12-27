@@ -5,8 +5,6 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetPoolKeep
 /-!
 # The pooled `SET` publication to the next table's entry, the pool free (x86-64)
 
-- `set_poolOut`: the `Pool`'s words from `p + 536` to `p + 560` at the wait's `out` are the view's: none of `DrainEnd.run`'s
-  exceptions (`drain`'s stack, the counter and the counts, `LateFree`, `RtMem`) and no row (a row's byte is `Loose`);
 - `set_lockOut`: after the release (`XRelW`), the fix-up and the frees, the dispatch lock is free (its futex word the release's
   `0`, its poison byte the view's), `Pool::entry` closed (the dispatch's `Waited`), the result mutex free and no payload (the
   mutex's word and the payload the release's `0`, its poison byte the view's): the fix-up and the frees keep the `Pool`'s bytes;
@@ -25,62 +23,6 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
   {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
   {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem}
-
-/-- **The `Pool`'s words from `p + 536` at the `SET` wait's `out` are the view's.** -/
-theorem set_poolOut (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : MachineData}
-    (w : SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o) {s : MachineState} {σ2 : RtState}
-    {l2 : Nat → BitVec 64 × Nat} (dd : SDispatched K0 rt Sd C hv l σ cp dp o s σ2 l2)
-    {q : BitVec 64} (hq : InRange (C.p + BitVec.ofNat 64 536) 24 q) :
-    s.data.dmem.get? q = (sview K0 C Sd o).dmem.get? q := by
-  obtain ⟨hE, hs, r, -, -, hway, hrsp, hrdi, -, -⟩ := w
-  have hD := dd.drain
-  generalize sview K0 C Sd o = md at hway hrsp hrdi hD ⊢
-  have hT : 2 ≤ C.T := hs.2.2.1
-  have hP := h.toAppendCallPre
-  have E := h.entry hT .xor
-  have PP := h.pool hT
-  have J := (r.toT hP hE).job
-  have hcon := (tabCtxK (k := .srow) rfl (by decide) (by decide) hP J).hc
-  have hthr : σ.thr = C.σ.thr := hway.since.threads.2
-  have pnw : NoWrap C.p ProverAsm.Runtime.poolBytes := PP.pool.2.2.2.1
-  have anw : NoWrap C.wp (workerBytes * C.T) := (PoolAt.array PP.pool).2
-  have hlo := E.ready.2.2.1 hT
-  have hp : InRange C.p ProverAsm.Runtime.poolBytes q :=
-    BarFix.sub hq (by unfold ProverAsm.Runtime.poolBytes; omega) (by decide)
-  have hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := Or.inl (Or.inl ⟨hT, .inl hp⟩)
-  have h' := E.shared.2.2.2.1 q hpb
-  have notLoose : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
-    rintro ((h1 | h1 | ⟨i, hi, h1⟩) | ⟨rg, hrg, hin⟩)
-    · exact h'.2.1 h1
-    · exact isSome_not_isNone (E.poolBytes_mapped hT hpb) h1
-    · exact h'.2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩), h1⟩
-    · exact h'.2.2.2 ⟨rg, List.mem_append_right _ hrg, hin⟩
-  obtain ⟨cs, ht, hso⟩ := hD.run
-  have e := appendEff_tilesK (k := .srow) (L := tLayout .set C hv dp cp) ht md.dmem
-  simp only [show (tLayout .set C hv dp cp).chunkPtr = cp from rfl] at e
-  rw [e] at hso
-  refine (hso q fun hx ↦ ?_).trans
-    (doneTo_out hcon (fun _ _ hi hr ↦ notLoose (tsrc_loose hT hE.jobLoop (job_rowWhere hE.jobLoop r.a J hi hr).2)) _ _ _ _)
-  rcases hx with hx | hx | hx | ⟨hx, -⟩
-  · exact h'.1 (drain_sub hP hrsp (scratchRet_of_scratch hx)).1
-  · rw [hrdi] at hx
-    unfold NoWrap ProverAsm.Runtime.poolBytes at pnw
-    rcases hx with hx | hx | hx
-    · unfold InRange poolCounter at hx; unfold InRange at hq; bv_omega
-    · unfold InRange poolEntry at hx; unfold InRange at hq; bv_omega
-    · unfold InRange poolExited at hx; unfold InRange at hq; bv_omega
-  · rcases hx with lm | ⟨i, -, hi, ha⟩
-    · have lm' : LateMem C.σ C.T C.tbs q := by
-        unfold LateMem StartMem at lm ⊢
-        rwa [hthr] at lm
-      exact (hlo q lm').1 hp
-    · have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
-      have ha' : InRange C.wp (workerBytes * C.T) q := by
-        unfold NoWrap workerBytes at anw
-        unfold InRange workerBytes at *
-        bv_omega
-      exact ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers pnw anw ha' hp
-  · exact hway.poolRt h hT hp hx
 
 /-- **The dispatch lock and the result mutex free, `Pool::entry` closed, after the pooled `SET` frees** (x86-64): from the view's
 poison bytes and payload `0` (`SOpened`), the one dispatch's `DrainEnd` and `Waited` at the wait's `out` (`SDispatched`), the release
@@ -102,31 +44,8 @@ theorem set_lockOut (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o :
   obtain ⟨-, -, -, -, hown2, -, -⟩ := dd.drain.step
   have hkept := dd.drain.saved.2
   have pnw : NoWrap C.p ProverAsm.Runtime.poolBytes := (h.pool hT).pool.2.2.2.1
-  -- The release's poison bytes and the view's.
-  have pois : ∀ {o' : Nat}, (o' = 540 ∨ o' = 548) →
-      s'.data.dmem.get? (C.p + BitVec.ofNat 64 o') = (sview K0 C Sd o).dmem.get? (C.p + BitVec.ofNat 64 o') := fun {o'} ho ↦ by
-    refine (hR.same _ fun hw ↦ ?_).trans (set_poolOut h w dd ?_)
-    · unfold NoWrap ProverAsm.Runtime.poolBytes at pnw
-      rcases hw with hw | hw | hw <;> (unfold InRange at hw; bv_omega)
-    · unfold NoWrap ProverAsm.Runtime.poolBytes at pnw
-      unfold InRange
-      bv_omega
-  have lf : LockFree C s'.data.dmem := ⟨hR.lock, w.poison.of_agree fun i hi ↦ by
-    obtain rfl : i = 0 := by omega
-    rw [add_ofNat_zero]
-    exact pois (.inl rfl)⟩
-  have rf : ResultFree C s'.data.dmem := by
-    refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_, hR.payload⟩
-    rw [Nat.zero_div]
-    by_cases h4 : i < 4
-    · have := hR.mutex.byte h4
-      rwa [Nat.zero_div] at this
-    · obtain rfl : i = 4 := by omega
-      have e := w.result.mutex.byte (i := 4) (by omega)
-      rw [Nat.zero_div, add_ofNat_add_ofNat] at e
-      rw [add_ofNat_add_ofNat, pois (.inr rfl)]
-      exact e
-  have cl : EntryClosed C s'.data.dmem := hR.closed dd.waited.choose_spec
+  obtain ⟨lf, cl, rf⟩ := job_relFree (tb := .set) h hT hE.jobLoop r.a (r.toT hP hE).job w.way w.rsp w.rdi w.poison w.result rfl
+    dd.drain dd.waited hR
   -- The fix-up and the frees keep the `Pool`'s bytes.
   obtain ⟨⟨-, -, -, -, hkE, hsE, -, -, -⟩, -⟩ := fr.fix
   have hcap : chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) ≤ hc.cap.toNat := a.capC
@@ -204,6 +123,5 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_poolOut
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_lockOut
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtSOpen.next
