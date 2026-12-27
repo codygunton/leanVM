@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.Resize
+public import ProverX64V3Clmul.Trace.Append.Body.Ren
 public import ProverX64V3Clmul.Trace.Append.States
 public import ProverX64V3Clmul.Trace.Append.Resize
 public import ProverX64V3Clmul.Trace.Append.Leaves
@@ -16,6 +17,9 @@ and goes to `iL` (`MEndAt iL`); or `malloc` fails and the code reaches `T.fail` 
 What differs between the tables is a hypothesis: the code `T.seg`, its directives `i0`, `i1`, `iL`, the call's walk and leaf
 (`MalLeaf`), the walk after `malloc` and its leaves' kinds (`PostLeafOk`: the failure, the next chunk, the last, or a leaf whose
 condition `R13 + 1 = 0` cannot hold), the failure's walk and label. `mal_loop_gen` is the loop, by the chunks left.
+
+The registers are read through a renaming `ρ` (`Ren.lean`): `mal_stepR` and `mal_loopR` take the walks read so (`WalkAs`), for the
+`KECCAK` table; `mal_step_gen` and `mal_loop_gen` are they with no register renamed.
 
 R12 IS KEPT. Both take R12 `w` at the head and give R12 `w` at the next head and at the end: the walks do not write R12 (`MalLeaf`,
 `PostLeafOk`) and `malloc` keeps it (callee-saved, `Saved`). `w` is what the table's setup leaves in R12. In the `MUL` table's
@@ -33,20 +37,20 @@ variable [Host]
 
 /-- The allocation loop's head at directive `i0`, `j` chunks: RBX past chunk `j`'s capacity, R13 `j`, R15 the chunks to go, R14
 `malloc`, RBP the buffer. -/
-@[expose] public def MLoopAt (i0 k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+@[expose] public def MLoopAt (ρ : RegRen) (i0 k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (j : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + i0) ∧ X.c0 ≤ j ∧ j < chunksOf X.E ∧ ∃ σ hc cp,
-    AState rt S m0 K X σ hc cp j X.c0 st.data.dmem ∧ reg st.data .rsp = X.F ∧ st.data.df = false ∧
-    reg st.data .rbx = centry hc.ptr j + 16#64 ∧
-    reg st.data .r13 = BitVec.ofNat 64 j ∧ reg st.data .r15 = BitVec.ofNat 64 (chunksOf X.E - j) ∧
-    reg st.data .r14 = (Kraken.label! "malloc").toBitVec ∧ reg st.data .rbp = hc.ptr
+    AState rt S m0 K X σ hc cp j X.c0 st.data.dmem ∧ reg (ρ.view st.data) .rsp = X.F ∧ st.data.df = false ∧
+    reg (ρ.view st.data) .rbx = centry hc.ptr j + 16#64 ∧
+    reg (ρ.view st.data) .r13 = BitVec.ofNat 64 j ∧ reg (ρ.view st.data) .r15 = BitVec.ofNat 64 (chunksOf X.E - j) ∧
+    reg (ρ.view st.data) .r14 = (Kraken.label! "malloc").toBitVec ∧ reg (ρ.view st.data) .rbp = hc.ptr
 
 /-- The chunks allocated, at directive `iL`: `end`'s chunks, the header's length theirs; RBP the buffer, R13 the chunks. -/
-@[expose] public def MEndAt (iL k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+@[expose] public def MEndAt (ρ : RegRen) (iL k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + iL) ∧ ∃ σ hc cp,
-    AState rt S m0 K X σ hc cp (chunksOf X.E) (chunksOf X.E) st.data.dmem ∧ reg st.data .rsp = X.F ∧
-    st.data.df = false ∧ reg st.data .rbp = hc.ptr ∧ reg st.data .r13 = BitVec.ofNat 64 (chunksOf X.E)
+    AState rt S m0 K X σ hc cp (chunksOf X.E) (chunksOf X.E) st.data.dmem ∧ reg (ρ.view st.data) .rsp = X.F ∧
+    st.data.df = false ∧ reg (ρ.view st.data) .rbp = hc.ptr ∧ reg (ρ.view st.data) .r13 = BitVec.ofNat 64 (chunksOf X.E)
 
 end
 
@@ -115,20 +119,23 @@ public section
 
 variable [Host]
 
-/-- **A step of a table's allocation loop**: `malloc(T.cb)`, chunk `j`'s `Vec` written, to the next chunk or, after the last, the
+/-- **A table's failed allocation ends at a stop**: from `T.lFail`, RSP the frame. -/
+@[expose] def FailStops (T : Tab) : Prop :=
+  ∀ {F : BitVec 64} {st : MachineState}, st.pc = Kraken.label! T.lFail → reg st.data .rsp = F →
+    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Eventually (step1 Host.exe) AtStop st
+
+/-- **A step of a table's allocation loop**, the registers read through `ρ`: `malloc(T.cb)`, chunk `j`'s `Vec` written, to the next chunk or, after the last, the
 length stored and on to `iL`, R12 kept; or, the allocation failing, a stop. -/
-theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf} {Ls : List Leaf}
-    (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
-    (hmw : run T.seg (jumpTable T.seg) cuts i0 malS = some [L]) (hL : MalLeaf T i1 L)
-    (hpw : run T.seg (jumpTable T.seg) cuts i1 (malPostS T.H) = some Ls)
-    (hLs : ∀ lf ∈ Ls, PostLeafOk T i0 iL lf)
-    (hfw : run T.fail (jumpTable T.fail) [] 0 frS = some (failL T)) (hfl : T.fail[0]? = some (.label T.lFail))
+theorem mal_stepR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L : Leaf} {Ls : List Leaf}
+    (hp : Placed T.seg k) (hmw : WalkAs ρ ρ T.seg i0 malS [L]) (hL : MalLeaf T i1 L)
+    (hpw : WalkAs ρ ρ T.seg i1 (malPostS T.H) Ls)
+    (hLs : ∀ lf ∈ Ls, PostLeafOk T i0 iL lf) (hfail : FailStops T)
     (hcb64 : T.cb < 2 ^ 64) (hcbPos : 0 < T.cb) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
-    (h : MLoopAt i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt iL k rt S m0 K X st'
-      else MLoopAt i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ AtStop st') st := by
+    (h : MLoopAt ρ i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg (ρ.view st.data) .r12 = w) :
+    Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt ρ iL k rt S m0 K X st'
+      else MLoopAt ρ i0 k rt S m0 K X (j + 1) st') ∧ reg (ρ.view st'.data) .r12 = w) ∨ AtStop st') st := by
   obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp⟩ := h
   obtain ⟨hLstop, hLrsp, hLmem, hLwi, hLregs, hLrdi, hLr14⟩ := hL
   have hF := hy.frame
@@ -138,49 +145,51 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
   have hcne : hc.cap ≠ 0 := cap_ne (show j < hc.cap.toNat by omega)
   have hC64 : C < 2 ^ 64 := by have := hc.cap.isLt; omega
   -- The call of `malloc` through R14.
-  let env : Env := Env.ofMachine st.data [(X.F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + i1)).toBitVec
+  let env : Env := Env.ofMachine (ρ.view st.data) [(X.F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + i1)).toBitVec
   have hfm : Mapped st.data.dmem (X.F - 8#64) 176 := fun i hi ↦ (hs.rs.lowOk _ (frame_low hF hi)).1
   have hwf : env.WF := Env.wf_of ⟨⟨hfm, hF.noWrap⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm0 : Match env malS st.data := by
+  have hm0 : Match env malS (ρ.view st.data) := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, hr14, trivial⟩ trivial trivial trivial
-    show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
+    show reg (ρ.view st.data) .rsp = X.F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
-  refine walk_cases hp hmw hwf.toWFRo (fun lf hlf ↦ by
-    rw [List.mem_singleton] at hlf; subst hlf; rw [hLstop]; rfl) hpc hm0 fun lf hlf ↦ ?_
-  rw [List.mem_singleton] at hlf
-  subst hlf
+  refine hmw hp hwf.toWFRo ⟨by show L.stop.RetOk env k; rw [hLstop]; rfl, trivial⟩ hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d1, pc1⟩ ⟨hm1, -, hst1⟩
   rw [hLstop] at hst1
   obtain ⟨hpc1, hret1⟩ := hst1
+  rw [ρ.view_retOf] at hret1
   have hpc1' : pc1 = Kraken.label! "malloc" := hpc1
   subst hpc1'
-  have hrsp1 : rspOf d1 = X.F - 8#64 := (hm1.regs .rsp (.ptr 0 0) hLrsp).trans (add_ofInt_zero _)
+  have hrsp1 : rspOf d1 = X.F - 8#64 :=
+    (ρ.view_rsp _).symm.trans ((hm1.regs .rsp (.ptr 0 0) hLrsp).trans (add_ofInt_zero _))
   have hdf1 : d1.df = false := hm1.df.trans hdf
   -- The push wrote the return slot only.
   have hd1 : ∀ q, ¬ low X.F S q ∨ InRange X.F 168 q → d1.dmem.get? q = st.data.dmem.get? q :=
     push_only hF hm1 hwf rfl hLmem hLwi
-  have hs1 := hs.of_low hy (hm1.kept hwf) hd1
-  have hk1 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg d1 r = reg st.data r := fun r hr ↦
+  have hs1 : AState rt S m0 K X σ hc cp _ _ d1.dmem := hs.of_low hy (hm1.kept hwf) hd1
+  have hk1 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg (ρ.view d1) r = reg (ρ.view st.data) r := fun r hr ↦
     hm1.regs r (.reg r) (hLregs r hr)
   have hrdi : (reg d1 .rdi).toNat = X.cb := by
-    have e : reg d1 .rdi = BitVec.ofNat 64 T.cb := hm1.regs .rdi (.lit T.cb) hLrdi
+    have e : reg d1 .rdi = BitVec.ofNat 64 T.cb :=
+      (hρ.view_reg d1 (r := .rdi) rfl).symm.trans (hm1.regs .rdi (.lit T.cb) hLrdi)
     rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcb64, hx.cbT]
   refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hcbPos, hdf1⟩)
     fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
-  have hrsp2' : reg st2.data .rsp = X.F := by
+  have hrsp2' : reg (ρ.view st2.data) .rsp = X.F := by
+    rw [ρ.view_rsp]
     show rspOf st2.data = X.F
     rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
-  have hk2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg st2.data r = reg st.data r :=
-    fun r hr ↦ (hsv.1 r (by
+  have hk2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg (ρ.view st2.data) r = reg (ρ.view st.data) r :=
+    fun r hr ↦ (hρ.view_saved hsv.1 (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)).trans (hk1 r hr)
-  have hr14' : reg st2.data .r14 = (Kraken.label! "malloc").toBitVec :=
-    (hsv.1 .r14 rfl).trans (hm1.regs .r14 (.label "malloc") hLr14)
+  have hr14' : reg (ρ.view st2.data) .r14 = (Kraken.label! "malloc").toBitVec :=
+    (hρ.view_saved hsv.1 (r := .r14) rfl).trans (hm1.regs .r14 (.label "malloc") hLr14)
   have hpc2' : st2.pc = Host.addrOf (k + i1) := hpc2.trans hret1
-  set p := reg st2.data .rax with hpdef
+  rw [← hρ.view_reg st2.data (r := .rax) rfl] at hnew
+  set p := reg (ρ.view st2.data) .rax with hpdef
   -- After `malloc`: chunk `j`'s `Vec` and the chunks' length.
   obtain ⟨hbl, hbm, hbnw⟩ := buf_live hs2.live hcne
   have hEin : ∀ i < 24, InRegions (hc.block 24) (centry hc.ptr j + BitVec.ofNat 64 i) := fun i hi ↦
@@ -201,7 +210,7 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     unfold NoWrap at h ⊢
     rw [e80, toNat_add_ofNat _ _ (by omega)]
     omega
-  let env2 : Env := Env.ofMachine st2.data
+  let env2 : Env := Env.ofMachine (ρ.view st2.data)
     [(X.F - 8#64, 176), (centry hc.ptr j, 24), (X.hb + 16#64, 8)]
   have hfm2 : Mapped st2.data.dmem (X.F - 8#64) 176 := fun i hi ↦ (hs2.rs.lowOk _ (frame_low hF hi)).1
   have hwf2 : env2.WF := by
@@ -223,35 +232,35 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
       exact hEl _ hin
   have hb1 : env2.regions[1]? = some (centry hc.ptr j, 24) := rfl
   have hb2 : env2.regions[2]? = some (X.hb + 16#64, 8) := rfl
-  have hm2 : Match env2 (malPostS T.H) st2.data := by
+  have hm2 : Match env2 (malPostS T.H) (ρ.view st2.data) := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
-    · show reg st2.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
+    · show reg (ρ.view st2.data) .rsp = X.F - 8#64 + BitVec.ofInt 64 8
       rw [hrsp2', fb_add8]
     · exact hr14'
-    · show reg st2.data .rbx = centry hc.ptr j + BitVec.ofInt 64 16
+    · show reg (ρ.view st2.data) .rbx = centry hc.ptr j + BitVec.ofInt 64 16
       rw [hk2 .rbx (by simp), hrbx]
       rfl
     · show env2.load 0 88 8 = X.hb + 16#64 + BitVec.ofInt 64 (-((T.H + 16 : Nat) : Int))
       rw [frame_load (o := 80) rfl rfl (hs2.word hF (by omega) hx.wsf), ofNat_toNat']
       exact (sf_of_hb hx.hbT 16).symm
-  have hr13' : reg st2.data .r13 = BitVec.ofNat 64 j := (hk2 .r13 (by simp)).trans hr13
-  have hr15' : reg st2.data .r15 = BitVec.ofNat 64 (C - j) := (hk2 .r15 (by simp)).trans hr15
-  have hr12' : reg st2.data .r12 = w := (hk2 .r12 (by simp)).trans hw
+  have hr13' : reg (ρ.view st2.data) .r13 = BitVec.ofNat 64 j := (hk2 .r13 (by simp)).trans hr13
+  have hr15' : reg (ρ.view st2.data) .r15 = BitVec.ofNat 64 (C - j) := (hk2 .r15 (by simp)).trans hr15
+  have hr12' : reg (ρ.view st2.data) .r12 = w := (hk2 .r12 (by simp)).trans hw
   have hA : mAcond.eval env2 =
       decide (p = 0) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 p p) (BitVec.ofNat 64 0) = _
     rw [and_self_apply, eq_zero_apply]
   have hB : mBcond.eval env2 =
       decide (j + 1 = C) := by
-    show CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (reg st2.data .r15) (BitVec.ofNat 64 1))
+    show CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (reg (ρ.view st2.data) .r15) (BitVec.ofNat 64 1))
       (BitVec.ofNat 64 0) = _
     rw [hr15', sub_ofNat_apply (by omega) (by omega), eq_apply (by omega) (by decide)]
     simp only [decide_eq_decide]
     omega
   have hD : mDcond.eval env2 = false := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64
-      (BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1))
-      (BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = _
+      (BinOp.apply .add .W64 (reg (ρ.view st2.data) .r13) (BitVec.ofNat 64 1))
+      (BinOp.apply .add .W64 (reg (ρ.view st2.data) .r13) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = _
     rw [hr13', add_ofNat_apply, and_self_apply, eq_apply (by omega) (by decide)]
     simp
   -- The state after the walk: chunk `j` written, the length `len'`.
@@ -384,7 +393,7 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     fun hm h1 h2 h3 ↦
     ⟨(hm.regs .rsp _ h1).trans (fb_add8 X.F), (hm.regs .r14 _ h2),
       (hm.regs .rbp _ h3).trans ((hk2 .rbp (by simp)).trans hrbp)⟩
-  refine walk_cases hp hpw hwf2.toWFRo (fun lf hlf ↦ ?_) hpc2' hm2 fun lf hlf st3 hH ↦ ?_
+  refine hpw.cases hp hwf2.toWFRo (fun lf hlf ↦ ?_) hpc2' hm2 fun lf hlf st3 hH ↦ ?_
   · rcases hLs lf hlf with h | h | h | ⟨-, h⟩
     · rw [h.1]; trivial
     · rw [h.1]; trivial
@@ -397,7 +406,7 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     ⟨hstop, hb, ha, hw1, hw0, hw8, hw16, hwl, hs3, hs14, hsbp, hs13, hs12⟩ | ⟨hd, -⟩
   · -- `malloc` failed.
     rw [hstop] at hst3
-    exact Eventually.mono (fail_stop hfw hfl hp1 hst3 ((hm3.regs .rsp _ hrsp3).trans (fb_add8 X.F))
+    exact Eventually.mono (hfail hst3 ((ρ.view_rsp _).symm.trans ((hm3.regs .rsp _ hrsp3).trans (fb_add8 X.F)))
       (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap) fun _ h ↦ .inr h
   · -- The next chunk.
     rw [hstop] at hst3
@@ -412,21 +421,21 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
       hs2.len.of_agree fun i hi ↦ by
         have := hm3.mem 2 _ 8 hb2 i hi
         unfold memByte at this
-        rw [hn i hi] at this
+        rw [plain_mem, hn i hi] at this
         exact this
     obtain ⟨g1, g2, g3⟩ := hregs hm3 hs3 hs14 hsbp
     refine .done _ (.inl ⟨?_, (hm3.regs .r12 _ hs12).trans hr12'⟩)
     simp only [hne, ↓reduceIte]
-    refine ⟨hst3, by omega, by omega, σ', hc, cp', post hm3 hw1 hp0 hw0 hw8 hw16 hlen, g1, hm3.df.trans hdf2,
+    refine ⟨hst3, by omega, by omega, σ', hc, cp', post (d := ρ.view st3.data) hm3 hw1 hp0 hw0 hw8 hw16 hlen, g1, hm3.df.trans hdf2,
       ?_, ?_, ?_, g2, g3⟩
     · refine (hm3.regs .rbx _ hsbx).trans ?_
-      show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (reg st2.data .rbx) = _
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (reg (ρ.view st2.data) .rbx) = _
       rw [hk2 .rbx (by simp), hrbx, centry_succ]
     · refine (hm3.regs .r13 _ hs13).trans ?_
-      show BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1) = _
+      show BinOp.apply .add .W64 (reg (ρ.view st2.data) .r13) (BitVec.ofNat 64 1) = _
       rw [hr13', add_ofNat_apply]
     · refine (hm3.regs .r15 _ hs15).trans ?_
-      show BinOp.apply .sub .W64 (reg st2.data .r15) (BitVec.ofNat 64 1) = _
+      show BinOp.apply .sub .W64 (reg (ρ.view st2.data) .r15) (BitVec.ofNat 64 1) = _
       rw [hr15', sub_ofNat_apply (by omega) (by omega), Nat.sub_sub]
   · -- The last chunk: the length stored.
     rw [hstop] at hst3
@@ -440,19 +449,19 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     have hlen : WordAt st3.data.dmem (X.hb + 16#64) 8 C := by
       have := wordAt_of_bytesAt (hm3.bytesAt_write hb2 (o := 0)
         (v := .bin .add .W64 (.reg .r13) (.lit 1)) (by omega) hwl)
-      rw [add_ofNat_zero] at this
+      rw [add_ofNat_zero, ρ.view_dmem] at this
       convert this using 1
-      show C = (BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1)).toNat
+      show C = (BinOp.apply .add .W64 (reg (ρ.view st2.data) .r13) (BitVec.ofNat 64 1)).toNat
       rw [hr13', add_ofNat_apply, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega
     obtain ⟨g1, -, g3⟩ := hregs hm3 hs3 hs14 hsbp
     refine .done _ (.inl ⟨?_, (hm3.regs .r12 _ hs12).trans hr12'⟩)
     simp only [hlast, ↓reduceIte]
-    have hst := post hm3 hw1 hp0 hw0 hw8 hw16 hlen
+    have hst := post (d := ρ.view st3.data) hm3 hw1 hp0 hw0 hw8 hw16 hlen
     rw [hlast] at hst
     refine ⟨hst3, σ', hc, cp', hst, g1, hm3.df.trans hdf2, g3, ?_⟩
     refine (hm3.regs .r13 _ hs13).trans ?_
-    show BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1) = _
+    show BinOp.apply .add .W64 (reg (ρ.view st2.data) .r13) (BitVec.ofNat 64 1) = _
     rw [hr13', add_ofNat_apply, hlast]
   · -- R13 wrapping to `0`: ruled out.
     have hc := mem_of_allOf hcs hd
@@ -461,6 +470,46 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     exact absurd hc (by decide)
 
 /-- **The allocation loop**, from chunk `j`, R12 `w`: the chunks allocated, at `iL`, R12 `w`; or a stop. -/
+theorem mal_loopR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L : Leaf} {Ls : List Leaf}
+    (hp : Placed T.seg k) (hmw : WalkAs ρ ρ T.seg i0 malS [L]) (hL : MalLeaf T i1 L)
+    (hpw : WalkAs ρ ρ T.seg i1 (malPostS T.H) Ls)
+    (hLs : ∀ lf ∈ Ls, PostLeafOk T i0 iL lf) (hfail : FailStops T)
+    (hcb64 : T.cb < 2 ^ 64) (hcbPos : 0 < T.cb) {rt : Runtime} {S : Nat}
+    (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
+    (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
+    ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt ρ i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg (ρ.view st.data) .r12 = w →
+      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt ρ iL k rt S m0 K X st' ∧ reg (ρ.view st'.data) .r12 = w) ∨ AtStop st') st := by
+  intro n
+  induction n with
+  | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
+  | succ n ih =>
+    intro j hj st h w hw
+    refine Eventually.bind (mal_stepR hρ hp hmw hL hpw hLs hfail hcb64 hcbPos hmal hy hx h hw) fun st1 h1 ↦ ?_
+    rcases h1 with ⟨h1, hw1⟩ | h1
+    · by_cases hl : j + 1 = chunksOf X.E
+      · simp only [hl, ↓reduceIte] at h1
+        exact .done _ (.inl ⟨h1, hw1⟩)
+      · simp only [hl, ↓reduceIte] at h1
+        exact ih (j + 1) (by omega) st1 h1 hw1
+    · exact .done _ (.inr h1)
+
+/-- `mal_stepR`, no register renamed, from the walks. -/
+theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf} {Ls : List Leaf}
+    (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
+    (hmw : run T.seg (jumpTable T.seg) cuts i0 malS = some [L]) (hL : MalLeaf T i1 L)
+    (hpw : run T.seg (jumpTable T.seg) cuts i1 (malPostS T.H) = some Ls)
+    (hLs : ∀ lf ∈ Ls, PostLeafOk T i0 iL lf)
+    (hfw : run T.fail (jumpTable T.fail) [] 0 frS = some (failL T)) (hfl : T.fail[0]? = some (.label T.lFail))
+    (hcb64 : T.cb < 2 ^ 64) (hcbPos : 0 < T.cb) {rt : Runtime} {S : Nat}
+    (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
+    (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
+    (h : MLoopAt .id i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
+    Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
+      else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ AtStop st') st :=
+  mal_stepR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+    hmal hy hx h hw
+
+/-- `mal_loopR`, no register renamed, from the walks. -/
 theorem mal_loop_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf} {Ls : List Leaf}
     (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
     (hmw : run T.seg (jumpTable T.seg) cuts i0 malS = some [L]) (hL : MalLeaf T i1 L)
@@ -470,21 +519,10 @@ theorem mal_loop_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     (hcb64 : T.cb < 2 ^ 64) (hcbPos : 0 < T.cb) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
-    ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
-      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ AtStop st') st := by
-  intro n
-  induction n with
-  | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
-  | succ n ih =>
-    intro j hj st h w hw
-    refine Eventually.bind (mal_step_gen hp hp1 hmw hL hpw hLs hfw hfl hcb64 hcbPos hmal hy hx h hw) fun st1 h1 ↦ ?_
-    rcases h1 with ⟨h1, hw1⟩ | h1
-    · by_cases hl : j + 1 = chunksOf X.E
-      · simp only [hl, ↓reduceIte] at h1
-        exact .done _ (.inl ⟨h1, hw1⟩)
-      · simp only [hl, ↓reduceIte] at h1
-        exact ih (j + 1) (by omega) st1 h1 hw1
-    · exact .done _ (.inr h1)
+    ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt .id i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
+      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ AtStop st') st :=
+  mal_loopR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+    hmal hy hx
 
 end
 

@@ -10,7 +10,8 @@ public meta import ProverX64V3Clmul.Trace.Append.States
 /-!
 # The `MUL` table's job, from the resize's start (x86-64)
 
-- `tab_to_job`: `mul_to_job` for a table's code `T` placed by `Tab.At` (its walks `Tab.RszOk`, `MalOk`, `Tab.CopyOk`).
+- `tab_to_jobR`: `mul_to_job` for a table's code `T` placed by `Tab.At`, its walks at a layout `Y` (`RszAs`, `CopyAs`);
+  `tab_to_job`: with no register renamed (`Tab.RszOk`, `MalOk`, `Tab.CopyOk`).
 - `mul_to_job`: from the resize's start (`RStart`, `.LBB507_114`, directive 0 of `mulTab.seg`), the function placed at `K0`
   (`Placed code K0`, which places `mulTab.seg`, `.fail`, `.rsv`, `.fail2`: `mulTab_at`), under `malloc`'s and
   `do_reserve_and_handle`'s contracts, `RowSet::append` reaches the job (`MJob`, `.LBB507_146`, directive 203) with the body's
@@ -46,6 +47,15 @@ variable [Host]
     reg st.data .rsp = X.F ∧ st.data.df = false ∧ reg st.data .rax = dp ∧
     reg st.data .r13 = BitVec.ofNat 64 (chunksOf X.E) ∧ reg st.data .r12 = X.tls
 
+/-- **At a table's job, at the layout `Y`** (directive `Y.cc.job`): `MJob`, the registers read through `Y.c`, and R12 the frame's
+word at `F + 8` only if the layout loads it (`Y.tls`). -/
+@[expose] public def MJobR (Y : RszLay) (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + Y.cc.job) ∧ ∃ σ hc cp dp,
+    AState rt S m0 K X σ hc cp (chunksOf X.E) (chunksOf X.E) st.data.dmem ∧ DstOk X σ hc cp dp st.data.dmem ∧
+    reg (Y.c.view st.data) .rsp = X.F ∧ st.data.df = false ∧ reg (Y.c.view st.data) .rax = dp ∧
+    reg (Y.c.view st.data) .r13 = BitVec.ofNat 64 (chunksOf X.E) ∧ (Y.tls = true → reg (Y.c.view st.data) .r12 = X.tls)
+
 /-- **The job's words written** (directive 214, `IN_TASK`'s test): the job's state (`AState`, `dst`) at its memory `dJ`; from
 there memory changed only in the job's words (or the call's stack, which the head does not write); the job's words (`XWords`);
 RSP the frame, R13 the chunks' count, R12 the frame's word at `F + 8` (`IN_TASK`'s test reads through it), R15 the task count
@@ -65,22 +75,32 @@ public section
 
 variable [Host]
 
-/-- **A table's resize and copy, to the job**, or a stop: its code placed (`Tab.At`), its walks (`Tab.RszOk`, `MalOk`,
-`Tab.CopyOk`). -/
+/-- **A table's resize and copy, to the job**, or a stop: its code placed (`Tab.At`), its walks at the layout `Y` (`RszAs`,
+`CopyAs`). -/
+theorem tab_to_jobR {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hC : CopyAs Y.c T Y.cc) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
+    (hfail : FailStops T) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
+    {st : MachineState} (h : RStart k X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ MJobR Y k rt S m0 K X st' ∨ AtStop st') st := by
+  refine Eventually.bind (tab_resizeR hR hfail hT.seg hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
+  rcases h1 with ⟨σ, hc, cp, hs, hrsp, hdf, hr12, ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩⟩ | h1
+  · refine (copy_specR hC hT.seg hT.fail2 hmal hy
+      ⟨hpc, h0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13⟩ rfl).mono fun st' h' ↦ h'.imp_left ?_
+    rintro ⟨dp, hpc', σ', hc', cp', hcs, hrsp', hdf', hrax', hr13', -, hr12'⟩
+    exact ⟨hpc', σ', hc', cp', dp, hcs.ast, hcs.dstOk', hrsp', hdf', hrax', hr13', fun hb ↦ hr12'.trans (hr12 hb)⟩
+  · exact .done _ (.inl ⟨hpc, σ, hc, cp, BitVec.ofNat 64 8, hs, .none h0, hrsp, hdf, hrax, by rw [h0]; exact hr13, hr12⟩)
+  · exact .done _ (.inr h1)
+
+/-- `tab_to_jobR` for a table with no register renamed: its walks `Tab.RszOk`, `MalOk`, `Tab.CopyOk`. -/
 theorem tab_to_job {T : Tab} (hR : T.RszOk) (hM : MalOk T) (hC : T.CopyOk) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
     {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob k rt S m0 K X st' ∨ AtStop st') st := by
-  refine Eventually.bind (tab_resize hR hM hT.seg hT.fail hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
-  rcases h1 with ⟨σ, hc, cp, hs, hrsp, hdf, hr12, ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩⟩ | h1
-  · refine (copy_spec_r12 (tab_copyOk hC) hT.seg hT.fail2 hmal hy
-      ⟨hpc, h0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13⟩ hr12).mono fun st' h' ↦ h'.imp_left ?_
-    rintro ⟨dp, hpc', σ', hc', cp', hcs, hrsp', hdf', hrax', hr13', -, hr12'⟩
-    exact ⟨hpc', σ', hc', cp', dp, hcs.ast, hcs.dstOk', hrsp', hdf', hrax', hr13', hr12'⟩
-  · exact .done _ (.inl ⟨hpc, σ, hc, cp, BitVec.ofNat 64 8, hs, .none h0, hrsp, hdf, hrax, by rw [h0]; exact hr13, hr12⟩)
-  · exact .done _ (.inr h1)
+    Eventually (step1 Host.exe) (fun st' ↦ MJob k rt S m0 K X st' ∨ AtStop st') st :=
+  (tab_to_jobR (hR.as hM) (tab_copyOk hC).as hT (hR.failStops hT.fail) hmal hres hy hx hi h).mono fun _ h' ↦ h'.imp_left fun
+    ⟨hpc, σ, hc, cp, dp, h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨hpc, σ, hc, cp, dp, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
 /-- **`MUL`'s resize and copy, to the job** (`tab_to_job` at the `MUL` table's code), or a stop. -/
 theorem mul_to_job {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
@@ -172,6 +192,7 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_to_jobR
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_to_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_to_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_job_words
