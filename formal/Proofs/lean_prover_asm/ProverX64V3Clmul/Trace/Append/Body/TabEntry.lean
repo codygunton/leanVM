@@ -66,7 +66,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 call with `AppendCallSite`, `nx`'s code `seg` (`EntCode`), placed at `kT`, resets the tasks' `Vec`, stores the table's length as
 `end` and reaches part `0`'s head or, with no part, the tasks' end: `TabStartAt nx` but its last part, the pool. No contract is
 called. -/
-theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb.idx < nx.idx) {seg : List Directive}
+theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx.idx = tb.idx + 1) {seg : List Directive}
     {kT : Nat} (hp : Placed seg kT) (hX : EntCode nx seg) (hrp : nx.rPart = .r14) {st : MachineState} {σF : RtState}
     (x : TabIn tb rt S C m σF st.data.dmem) (hpc : st.pc = Host.addrOf kT) (hrsp : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q tb).pp) :
@@ -79,6 +79,7 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb
       (∀ q, C.Hdr nx q → st.data.dmem.get? q = m.dmem.get? q) ∧ WordAt st.data.dmem (slot C.F 8) 8 C.it.toNat ∧
       WordAt st.data.dmem C.it 1 0 ∧ ¬ σF.own C.it ∧ TabGap nx S C m st.data σF (tabKr nx C m)) st := by
   obtain ⟨hrF, hkr, hlat, hit0, hitO, hitF, w8, w80, w88, w128, w152, hsv⟩ := x
+  have hlt : tb.idx < nx.idx := by omega
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -138,6 +139,8 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb
       bufLive := fun b hb ↦ (hlat b (hsetB (List.mem_append_left _ hb))).1
       chunks := fun c hc ↦ (hlat _ (hsetB (List.mem_append_right _
         (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))).1
+      chunksM := fun c hc q hq ↦ (latB _ (hsetB (List.mem_append_right _
+        (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩))) q hq).1
       keep := fun q hq ↦ by
         obtain ⟨⟨t, ht, hk⟩, hit⟩ := hq
         have hm' : tabKr tb C m q := ⟨⟨t, Nat.le_trans (Nat.le_of_lt hlt) ht, hk⟩, hit⟩
@@ -155,18 +158,18 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb
       parts := fun b hb ↦ hlat b (.inl hb)
       itOff := hitF
       later := fun t' ht' b hb ↦ hlat b (.inr ⟨t', Nat.lt_trans hlt ht', hb⟩)
-      saved := hsv }
+      saved := hnx ▸ hsv }
   refine (tbl_entry hp hX hP hrF hy (fun q hq ↦ (pk q hq).2) hlenF
     (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨nx, .inl (hdrLen i hi)⟩))).2.2.2.1 (hP.low_scr hl)) w8 w80 w88 w128 w152
     hpc hrsp hdf hrbx hr14 hrp).mono fun _ h' ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩
 
 /-- **A table's tasks' loop's start, from the table before** (x86-64): from the entry `kT` of `nx` after `tb` (`NextAt tb nx`),
 `tab_start_in`: `TabStartAt nx` from the machine `st.data`, for the same runtime `σF` and lines `l`. -/
-theorem tab_start_of (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb.idx < nx.idx) {seg : List Directive}
+theorem tab_start_of (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx.idx = tb.idx + 1) {seg : List Directive}
     {kT : Nat} (hp : Placed seg kT) (hX : EntCode nx seg) (hrp : nx.rPart = .r14) {st : MachineState} {σF : RtState}
     {l : Nat → BitVec 64 × Nat} (hs : NextAt tb nx kT rt S C m σF l st) :
     Eventually (step1 Host.exe) (TabStartAt nx kT rt S C m st.data σF l) st :=
-  (tab_start_in h hlt hp hX hrp hs.tin hs.pc hs.rsp hs.df hs.rbx hs.r14).mono
+  (tab_start_in h hnx hp hX hrp hs.tin hs.pc hs.rsp hs.df hs.rbx hs.r14).mono
     fun _ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩ ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hs.way⟩
 
 /-- **A table's tasks' loop** (x86-64): from `TabStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with the

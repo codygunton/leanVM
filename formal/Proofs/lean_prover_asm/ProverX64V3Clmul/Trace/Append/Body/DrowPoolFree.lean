@@ -245,8 +245,9 @@ theorem AtDOpen.next (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.ce
   have hj : (appendJob .drow (slot C.F 96) (Tbl.vt D.t) (tLayout D.t C hv dp cp).n).tasks =
     (tLayout D.t C hv dp cp).n := rfl
   obtain ⟨hlf, hcl, hrF⟩ := drow_lockOut hX h hT hE hs r hKv hW hrsp hrdi hpzV hrfV hj hD hWt hR hx hdst htask
-  exact ⟨σF, l2, drow_tabIn hX h hT hE r hKv hst hW hrsp hrdi hj hD hR hx hdst htask hrsD htabD hfwD,
-    fun _ ↦ ⟨⟨drow_poolWay hX h hT hE r hKv hW hrsp hrdi hj hD hwk hR hx hdst htask, hlf, hcl, hrF⟩,
+  have hwF := drow_poolWay hX h hT hE r hKv hW hrsp hrdi hj hD hwk hR hx hdst htask
+  exact ⟨σF, l2, drow_tabIn hX h hT hE r hKv hst hW hrsp hrdi hj hD hR hx hdst htask hrsD htabD hfwD hwF,
+    fun _ ↦ ⟨⟨hwF, hlf, hcl, hrF⟩,
       drow_linesOff hX h hT hE r hKv hD hnx⟩, hpcD, hrspD, hdfD, hrbxD, hr14D⟩
 
 /-- **A `.drow` table's pooled path** (x86-64): from `POOL`'s test (`DPool`, two tasks and two threads at least) after the table's

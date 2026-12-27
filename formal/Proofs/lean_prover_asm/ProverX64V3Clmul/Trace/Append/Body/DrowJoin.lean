@@ -29,14 +29,14 @@ theorem DrowPool.Ok.next {D : DrowTab} {P : DrowPool D} (hX : P.Ok) (hd : DrainS
     (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
-    {tb nx : Tbl} (hlt : tb.idx < D.t.idx) (hnx : D.t.idx < nx.idx) {st : MachineState} {σF : RtState}
+    {tb nx : Tbl} (htb : D.t.idx = tb.idx + 1) (hnx : D.t.idx < nx.idx) {st : MachineState} {σF : RtState}
     {l : Nat → BitVec 64 × Nat} (hs : NextAt tb D.t (K0 + D.oT) rt S C m σF l st) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt D.t nx (K0 + D.oN) rt S C m σF' l' s) st := by
   have hfr : 2 ≤ C.T → LockFree C st.data.dmem ∧ EntryClosed C st.data.dmem ∧ ResultFree C st.data.dmem := fun hT ↦
     have w := (hs.way hT).1
     ⟨w.free, w.closed, w.result⟩
-  refine (hX.tab.pub_at hcode hgrow hmal hres h hlt hs).bind fun s1 h1 ↦ ?_
+  refine (hX.tab.pub_at hcode hgrow hmal hres h htb hs).bind fun s1 h1 ↦ ?_
   rcases h1 with ⟨σT, d0, hv, hE, h1 | h1⟩ | h1
   · exact (hX.tab.inline_next hcode h hfree (Nat.le_of_lt hnx) hE h1 hfr).mono fun _ ⟨σF', x⟩ ↦ .inr ⟨σF', l, x⟩
   · exact (DPool.next hX hd h hfree hcode hpT h56 hbud hE (hfr h1.2.2.1) h1 hnx).mono fun _ x ↦ .inr x

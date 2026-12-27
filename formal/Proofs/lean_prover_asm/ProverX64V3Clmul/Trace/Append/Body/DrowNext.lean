@@ -33,7 +33,7 @@ path (`TabInline`) or `POOL`'s test (`TabPool`), for the resize's context at the
 machine `st.data` at the entry, the runtime `σF` and the lines `l` there (`TLoopEndAt`); or a stop. -/
 theorem DrowTab.Ok.pub_at (O : D.Ok) (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
-    {tb : Tbl} (hlt : tb.idx < D.t.idx) {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
+    {tb : Tbl} (hnx : D.t.idx = tb.idx + 1) {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt tb D.t (K0 + D.oT) rt S C m σF l st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 st.data σF hv l ∧
       (TabInline D.lIn (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st' ∨
@@ -41,7 +41,7 @@ theorem DrowTab.Ok.pub_at (O : D.Ok) (hcode : Placed code K0) (hgrow : GrowOneSp
   have hp := O.pT hcode
   have hA := O.at_ hcode
   obtain ⟨lb, h1, h2⟩ := O.endT
-  refine (tab_start_of h hlt hp O.ent O.rPart hs).bind fun st1 hs1 ↦ ?_
+  refine (tab_start_of h hnx hp O.ent O.rPart hs).bind fun st1 hs1 ↦ ?_
   refine (tab_tasks_at hp O.loop hgrow hs1).bind fun st2 hs2 ↦ ?_
   rcases hs2 with ⟨-, hE, hhdr, hit, hown, g, hw⟩ | hs2
   · have x := tab_end_pub O.nkec O.H O.cbT O.rsz O.mal O.copy hA ((hp.label h1).symm.trans (hA.seg.label h2)) O.job O.pub

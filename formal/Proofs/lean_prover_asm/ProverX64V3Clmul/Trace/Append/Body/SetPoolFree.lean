@@ -194,7 +194,8 @@ theorem AtSOpen.next {KT : Nat} (hdr : DrainSpecMachine rt Sd C.cell C.off) (h :
     AtSOpen.dropped (Sw := Sw) hdr h hfree hcode hpT h56 hbud ho
   refine hev.mono fun stD ⟨s, s', σ2, l2, dd, hR, _, stE, σ1, d1, σF, fr⟩ ↦ ?_
   obtain ⟨hlf, hcl, hrf⟩ := set_lockOut h w dd hR fr
-  exact ⟨σF, l2, set_tabIn h w dd hR fr, fun _ ↦ ⟨⟨set_poolWay h w dd hR fr, hlf, hcl, hrf⟩, set_linesOff h w dd⟩, fr.pc, fr.rsp,
+  have hwF := set_poolWay h w dd hR fr
+  exact ⟨σF, l2, set_tabIn h w dd hR fr hwF, fun _ ↦ ⟨⟨hwF, hlf, hcl, hrf⟩, set_linesOff h w dd⟩, fr.pc, fr.rsp,
     fr.df, fr.rbx, fr.r14⟩
 
 end

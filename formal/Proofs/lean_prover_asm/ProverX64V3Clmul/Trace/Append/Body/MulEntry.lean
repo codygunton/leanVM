@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.XDropEnd
+public import ProverX64V3Clmul.Trace.Append.Body.Out
 public import ProverX64V3Clmul.Trace.Append.Body.MulLoop
 public import ProverX64V3Clmul.Trace.Append.Body.TblEnt
 public import Elf.X64.Sym.WalkCmd
@@ -39,22 +39,17 @@ and `MUL` tables) but `IN_TASK`, which the `XOR` table's publication writes. -/
 def mulKr [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
   (C.ghost m.dmem).Krd .mul q ∧ ¬ InRange C.it 1 q
 
-/-- **The entry's saved registers and return address in the frame** (`F + 168` to `F + 224`), the runtime at `σ`, memory `d`:
-still those of the entry `m` (`PSaved`); their bytes data memory, not the runtime's and in no live block. -/
-structure SavedAt [Kraken.Labels] (C : CallG) (m : MachineData) (σ : RtState) (d : DataMem) : Prop where
-  saved : PSaved C.F m d
-  off : ∀ q, upper C.F q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
-
 /-- **What the `MUL` table's resize needs at `.LBB507_105`** (the machine `m0`, the runtime `σL`) and `MulStart` does not
 carry, against the entry `m`, the bytes `K` that the resize keeps; and the parts' blocks, live at `σL`, their bytes as at the
-entry (what the `MUL` table's job reads of the parts); and the entry's saved registers and return address (`SavedAt`), which no
-table's code writes and `RowSet::append`'s end reads. -/
+entry (what the `MUL` table's job reads of the parts); and what the tables before have left (`OutAt`): the entry's saved registers
+and return address, the bytes that the call does not touch, and those tables finished. -/
 structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
     (K : BitVec 64 → Prop) : Prop where
   hdrOff : ∀ q, C.Hdr t q → ¬ σL.own q ∧ ¬ InLive σL q
   buf : ∀ q, InRegions ((C.hc0 t).block 24) q → m0.dmem.get? q = m.dmem.get? q ∧ ¬ σL.own q
   bufLive : ∀ b ∈ (C.hc0 t).block 24, b ∈ σL.live
   chunks : ∀ c < C.c0 t, (C.cp0 t c, t.cb) ∈ σL.live
+  chunksM : ∀ c < C.c0 t, ∀ q, InRange (C.cp0 t c) t.cb q → m0.dmem.get? q = m.dmem.get? q
   keep : ∀ q, K q → m0.dmem.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σL.own q ∧ ¬ InLive σL q
   keepLow : ∀ q, K q → ¬ low C.F S q
   keepHdr : ∀ q, K q → ¬ hdr (C.sf + BitVec.ofNat 64 t.H) q
@@ -62,7 +57,7 @@ structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : Machine
   itOff : ¬ InLive σL C.it
   later : ∀ t' : Tbl, t.idx < t'.idx → ∀ b ∈ C.sfBlk t', b ∈ σL.live ∧
     ∀ q, InRange b.1 b.2 q → m0.dmem.get? q = m.dmem.get? q
-  saved : SavedAt C m σL m0.dmem
+  saved : OutAt t.idx S C m σL m0.dmem
 
 /-- `TabGap` for the `MUL` table. -/
 abbrev MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) : Prop :=
@@ -125,23 +120,6 @@ public section
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
-
-/-- **A step keeps the saved registers** if it keeps each of their bytes: its value, not the runtime's, in no live block. -/
-theorem SavedAt.step {σ σ' : RtState} {d d' : DataMem} (h : SavedAt C m σ d)
-    (he : ∀ q, upper C.F q → (d.get? q).isSome → ¬ σ.own q → ¬ InLive σ q →
-      d'.get? q = d.get? q ∧ ¬ σ'.own q ∧ ¬ InLive σ' q) : SavedAt C m σ' d' := by
-  have he' := fun q hq ↦ he q hq (h.off q hq).1 (h.off q hq).2.1 (h.off q hq).2.2
-  exact ⟨h.saved.of_same fun q hq ↦ (he' q hq).1, fun q hq ↦ ⟨by rw [(he' q hq).1]; exact (h.off q hq).1, (he' q hq).2⟩⟩
-
-/-- A byte of the saved registers is off the frame's words and the stack below them, no `RowSet` word and not `IN_TASK`. -/
-theorem upper_off (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : upper C.F q) :
-    ¬ low C.F S q ∧ (∀ t, ¬ C.Hdr t q) ∧ ¬ InRange C.it 1 q := by
-  have hs := h.upper_scr hq
-  refine ⟨fun hl ↦ ?_, fun t hh ↦ (h.fixed q (.inl (.inl ⟨t, .inl hh⟩))).2.2.2.1 hs,
-    fun hi ↦ (h.fixed q (.inl (CallG.fixed_of (.inr (.inr (.inl hi)))))).2.2.2.1 hs⟩
-  have h1 := (upper_nums h.frameHi hq).1
-  have h2 := (low_nums h.frameFit hl).2
-  omega
 
 /-- The call's stack at the entry is the frame and the stack below it (`low`) and the frame up to the return address. -/
 theorem AppendCallPre.scr_split (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : scratchRet m (S + 224) q) :
@@ -467,11 +445,148 @@ theorem xsafe_hdr (hP : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : C.Hd
   exact ⟨hfx.1, hfx.2.1, hfx.2.2.2.1, fun h' ↦ hnw (.inl h'), fun h' ↦ hnw (.inr (.inl h')),
     fun c hc hin ↦ hnw (.inr (.inr ⟨c, hc, hin⟩)), (hP.hdrApart .mul q hq).2.2.1⟩
 
+/-! ## The `XOR` table finished -/
+
+section
+variable {dS dT dJ d2 : DataMem} {σT σ σ' : RtState} {hv hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
+  {m0 : MachineData}
+
+/-- An `Idle` byte is a safe one: the `XOR` table's old buffer and chunks are live at the entry. -/
+theorem Idle.safe (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : Idle S C m q) : XSafe S C m q :=
+  ⟨hq.mapped, hq.notOwn, hq.notScr, hq.notHdr .xor,
+    fun ⟨b, hb, hin⟩ ↦ hq.notLive ⟨b, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩,
+    fun c hc hin ↦ hq.notLive ⟨_, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (List.mem_append_right _
+      (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))), hin⟩, hq.notIt⟩
+
+/-- **The `XOR` table's blocks at its head's end**: live, made of bytes the runtime's at the entry, unmapped there or of the table's
+old blocks, and none of `dst`'s or the tasks'. -/
+theorem XHead.outBlks (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 m0)
+    {b : BitVec 64 × Nat} (hb : b ∈ outBlk .xor C hc cp) : b ∈ σ'.live ∧ ∀ q, InRange b.1 b.2 q →
+      (C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (C.sfBlk .xor) q) ∧
+      ¬ InRange dp (8 * chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) q ∧
+      ¬ InRange hv.ptr (32 * hv.cap.toNat) q := by
+  have fr : ∀ {q}, C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q →
+      C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (C.sfBlk .xor) q := fun {q} h' ↦
+    h'.imp_right (Or.imp_right fun ⟨b, hb, hin⟩ ↦ ⟨b, CallG.buf_sfBlk hb, hin⟩)
+  have bufL : ∀ {q}, InRegions ((C.hc0 .xor).block 24) q → InLive C.σ q := fun ⟨b, hb, hin⟩ ↦
+    ⟨b, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
+  have task : ∀ {q}, InRange hv.ptr (32 * hv.cap.toNat) q → InLive σT q ∧ ¬ InLive C.σ q := fun {q} ht ↦
+    (r.tasksIn h fun h0 ↦ by rw [h0] at ht; unfold InRange at ht; simp at ht).2.1 q ht
+  rw [r.call.live]
+  rcases mem_outBlk.mp hb with hb | ⟨c, hcN, rfl⟩
+  · refine ⟨(r.rsz.live b hb).1, fun q hq ↦ ⟨?_, fun hd ↦ (r.dst.off q hd).1 ⟨b, hb, hq⟩, fun ht ↦ ?_⟩⟩
+    · by_cases hbT : b ∈ σT.live
+      · by_cases hob : InRegions ((C.hc0 .xor).block 24) q
+        · exact fr (.inr (.inr hob))
+        · exact absurd ⟨b, hb, hq⟩ (r.rsz.fixed q ⟨b, hbT, hq⟩ hob).2.1
+      · exact fr (r.loop.fresh_entry (r.rsz.growR b (r.rsz.live b hb).1 hbT q hq))
+    · exact (r.rsz.fixed q (task ht).1 fun h' ↦ (task ht).2 (bufL h')).2.1 ⟨b, hb, hq⟩
+  · have hlv : (cp c, Tbl.xor.cb) ∈ σ.live := r.rsz.chunks c hcN
+    by_cases hc0 : c < C.c0 .xor
+    · have e : cp c = C.cp0 .xor c := r.rsz.old c hc0
+      have hsf : (C.cp0 .xor c, Tbl.xor.cb) ∈ C.sfBlk .xor :=
+        List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc0, rfl⟩)
+      refine ⟨hlv, fun q hq ↦ ⟨.inr (.inr ⟨_, hsf, e ▸ hq⟩), fun hd ↦ r.dst.noChunk q hd c hcN hq, fun ht ↦
+        (task ht).2 ⟨_, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks hsf)), e ▸ hq⟩⟩⟩
+    · refine ⟨hlv, fun q hq ↦ ⟨?_, fun hd ↦ r.dst.noChunk q hd c hcN hq, fun ht ↦
+        (task ht).2 (bufL (r.rsz.new c (Nat.le_of_not_lt hc0) hcN q hq (task ht).1))⟩⟩
+      by_cases hL : InLive σT q
+      · exact fr (.inr (.inr (r.rsz.new c (Nat.le_of_not_lt hc0) hcN q hq hL)))
+      · exact fr (r.loop.fresh_entry (r.rsz.growR _ hlv (fun hm' ↦ hL ⟨_, hm', hq⟩) q hq))
+
+/-- **The `XOR` table's bytes at its head's end**: mapped, not the runtime's, off the frame's words, `IN_TASK`, `dst` and the tasks,
+and as at the resize's end. -/
+theorem XHead.outOff (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 m0)
+    {q : BitVec 64} (hq : OutB .xor C hc cp q) : (m0.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ low C.F S q ∧ ¬ InRange C.it 1 q ∧
+      ¬ InRange dp (8 * chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) q ∧
+      ¬ InRange hv.ptr (32 * hv.cap.toNat) q ∧ m0.dmem.get? q = dJ.get? q := by
+  have hF : FrameFit S C.F := h.frameFit
+  have hE1 : EntrySince rt S C .xor m σ dJ := EntrySince.of_resize h r.start r.loop r.rsz
+  have hE : EntrySince rt S C .xor m σ' m0.dmem := (hE1.tls h r.call r.rt2).head h r.kept r.same r.rs.rt
+  have bufL : ∀ {q}, InRegions ((C.hc0 .xor).block 24) q → InLive C.σ q := fun ⟨b, hb, hin⟩ ↦
+    ⟨b, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
+  -- The head's writes since the resize.
+  have same : (dJ.get? q).isSome → ¬ σ.own q → ¬ low C.F S q → ¬ InRange C.it 1 q → m0.dmem.get? q = dJ.get? q :=
+    fun hm ho hlo hit ↦ (r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (slot_range_low hF (by omega) h')) hit).trans
+      (r.call.same q fun h' ↦ h'.elim (fun h' ↦ hlo (jobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h'))
+        fun h' ↦ h'.elim ho (isSome_not_isNone hm))
+  rcases hq.blk with hH | ⟨b, hb, hin⟩
+  · have fx := h.fixed q (.inl (.inl ⟨.xor, .inl hH⟩))
+    have hlo : ¬ low C.F S q := fun hl ↦ fx.2.2.2.1 (h.low_scr hl)
+    have hit := (h.hdrApart .xor q hH).2.2.1
+    have nb : ¬ InRegions ((C.hc0 .xor).block 24) q := fun h' ↦ fx.2.2.1 (bufL h')
+    have nl : ¬ InLive σ' q := fun ⟨b, hb, hin⟩ ↦ by
+      by_cases hb0 : b ∈ C.σ.live
+      · exact fx.2.2.1 ⟨b, hb0, hin⟩
+      · exact (hE.grow b hb hb0 q hin).elim fx.2.1 fun h' ↦ h'.elim (isSome_not_isNone fx.1) nb
+    refine ⟨hE.kept q (fun h' ↦ h'.elim fx.2.1 nb) fx.1, fun ho ↦ (hE.own q ho).elim fx.2.1 fun h' ↦
+      h'.elim (isSome_not_isNone fx.1) nb, hlo, hit, fun hd ↦ nl ⟨_, r.dst.live (Nat.pos_of_ne_zero fun h0 ↦ ?_), hd⟩,
+      fun ht ↦ nl ⟨_, (r.tasksIn h fun h0 ↦ ?_).1, ht⟩, same (hE1.kept q (fun h' ↦ h'.elim fx.2.1 nb) fx.1)
+      (fun ho ↦ (hE1.own q ho).elim fx.2.1 fun h' ↦ h'.elim (isSome_not_isNone fx.1) nb) hlo hit⟩
+    · change chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) = 0 at h0
+      rw [h0] at hd
+      unfold InRange at hd
+      omega
+    · rw [h0] at ht
+      unfold InRange at ht
+      omega
+  · obtain ⟨hlv, hs⟩ := r.outBlks h hb
+    have hL : InLive σ' q := ⟨b, hlv, hin⟩
+    have hL1 : InLive σ q := by rw [r.call.live] at hlv; exact ⟨b, hlv, hin⟩
+    have la := r.rs.rt.2.1
+    have la1 := r.rsz.rs.rt.2.1
+    have hlo : ¬ low C.F S q := fun hl ↦ (r.rs.lowOk q hl).2.2 hL
+    have hit : ¬ InRange C.it 1 q := fun hi ↦ by
+      have fx := h.fixed q (.inl (CallG.fixed_of (.inr (.inr (.inl hi)))))
+      by_cases hb0 : b ∈ C.σ.live
+      · exact fx.2.2.1 ⟨b, hb0, hin⟩
+      · exact (hE.grow b hlv hb0 q hin).elim fx.2.1 fun h' ↦ h'.elim (isSome_not_isNone fx.1) fun h' ↦ fx.2.2.1 (bufL h')
+    exact ⟨hL.mapped la, hL.not_own la, hlo, hit, (hs q hin).2.1, (hs q hin).2.2,
+      same (hL1.mapped la1) (hL1.not_own la1) hlo hit⟩
+
+/-- **What the `XOR` table holds after its dispatch and frees** (`TabOut`), by either path: `dM` the memory before the rows, which has
+the table's bytes as at the head's end; `d1` after them; `stE` after the lengths; `d` with the table's bytes as `stE`. -/
+theorem XHead.tabOut (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 m0)
+    {dM d1 d : DataMem} (hM : ∀ q, OutB .xor C hc cp q → dM.get? q = m0.dmem.get? q)
+    (hD : ∀ q, OutB .xor C hc cp q →
+      d1.get? q = (doneTo .drow (xLayout C hv dp cp) 0 (xLayout C hv dp cp).n 0 dM).get? q)
+    {k : Nat} {pp : BitVec 64} {stE : MachineState}
+    (hx : XJEnd k C.F C.sf hc.ptr C.it (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) (C.start .xor)
+      (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) d1 pp stE)
+    (hF : ∀ q, XTab C hc cp q → d.get? q = stE.data.dmem.get? q) : TabOut .xor C m hc cp d := by
+  obtain ⟨⟨-, -, -, -, -, hs, -, hl, hls⟩, -⟩ := hx
+  have hE : EntrySince rt S C .xor m σ' m0.dmem :=
+    ((EntrySince.of_resize h r.start r.loop r.rsz).tls h r.call r.rt2).head h r.kept r.same r.rs.rt
+  have keep : ∀ b ∈ C.sfBlk .xor, ∀ q, InRange b.1 b.2 q → dT.get? q = m.dmem.get? q := fun b hb q hq ↦
+    (r.loop.keep q ⟨.xor, Nat.le_refl _, .inr (.inl ⟨b, List.mem_append_left _ hb, hq⟩)⟩).1
+  have chB : ∀ c < C.c0 .xor, (C.cp0 .xor c, Tbl.xor.cb) ∈ C.sfBlk .xor := fun c hc' ↦
+    List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc', rfl⟩)
+  have lv : ∀ {b}, b ∈ C.sfBlk .xor → b ∈ C.σ.live := fun hb ↦ h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks hb))
+  refine tabOut_of (X := rszCtx C m σT dT) (hv := hv) (dp := dp) (dM := dM) (d1 := d1) (dE := stE.data.dmem) h rfl rfl rfl rfl
+    rfl rfl r.rsz (fun q ⟨b, hb, hq⟩ ↦ keep b (CallG.buf_sfBlk hb) q hq) (fun c hc' q hq ↦
+      ⟨⟨_, r.loop.liveL _ (lv (chB c hc')), hq⟩, fun ⟨b, hb, hin⟩ ↦ ?_, keep _ (chB c hc') q hq⟩) (fun q hH ⟨b, hb, hin⟩ ↦ ?_)
+    (fun q hq ↦ (r.outOff h hq).2.2.2.1) (fun q hq ↦ (hM q hq).trans (r.outOff h hq).2.2.2.2.2.2) hD
+    (by rw [xorHb]; exact hs) (by rw [xorHb]; exact hl) hls fun q hq ↦ hF q (.inr hq)
+  · refine inRange_live_apart h.la (lv (chB c hc')) (lv (CallG.buf_sfBlk hb)) (fun e ↦ h.chunkNe .xor c hc' (e.trans ?_)) hq hin
+    unfold VecHdr.block at hb
+    split at hb
+    · exact absurd hb List.not_mem_nil
+    · exact List.mem_singleton.mp hb
+  · have fx := h.fixed q (.inl (.inl ⟨.xor, .inl hH⟩))
+    rw [← r.call.live] at hb
+    by_cases hb0 : b ∈ C.σ.live
+    · exact fx.2.2.1 ⟨b, hb0, hin⟩
+    · exact (hE.grow b hb hb0 q hin).elim fx.2.1 fun h' ↦ h'.elim (isSome_not_isNone fx.1) fun ⟨b', hb', hin'⟩ ↦
+        fx.2.2.1 ⟨b', lv (CallG.buf_sfBlk hb'), hin'⟩
+
+end
+
 /-- **`MulGap` at `.LBB507_105`** from the runtime `σ'` before the two frees (`hgrow`: a block live there and not at the entry is
 made of bytes the runtime's at the entry, unmapped there or in a block live there; `hlive`: a block of the `RowSet` or the
 parts live at the entry, not the `XOR` table's old buffer, is live there), the two frees (or their no-free cases), the freed
-blocks' freshness, the keep of the safe bytes that are fixed or in a block of the `RowSet` or the parts, and the saved registers
-(`hsv`, `hup`). -/
+blocks' freshness, the keep of the safe bytes that are fixed or in a block of the `RowSet` or the parts, the saved registers
+(`hsv`, `hup`), the bytes that the call does not touch (`hidle`), and the `XOR` table finished: what it holds (`hout`), its words
+and its blocks (`hhO`, `hob`), none of them a line (`hln`). -/
 theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE d1 : DataMem} {mF : MachineData}
     {n : Nat} {dp : BitVec 64} {hv : VecHdr}
     (hgrow : ∀ b ∈ σ'.live, b ∉ C.σ.live → ∀ q, InRange b.1 b.2 q →
@@ -485,7 +600,13 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
     (htF : ∀ q, InRegions (hv.block 32) q → C.σ.own q ∨ (m.dmem.get? q).isNone)
     (hkeep : ∀ q, XSafe S C m q → C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q →
       mF.dmem.get? q = m.dmem.get? q ∧ (mF.dmem.get? q).isSome ∧ ¬ σF.own q)
-    (hsv : PSaved C.F m mF.dmem) (hup : ∀ q, upper C.F q → (mF.dmem.get? q).isSome ∧ ¬ σF.own q) :
+    (hsv : PSaved C.F m mF.dmem) (hup : ∀ q, upper C.F q → (mF.dmem.get? q).isSome ∧ ¬ σF.own q)
+    (hidle : ∀ q, Idle S C m q → mF.dmem.get? q = m.dmem.get? q ∧ ¬ σF.own q) {hc : VecHdr} {cp : Nat → BitVec 64}
+    (hout : TabOut .xor C m hc cp mF.dmem) (hhO : ∀ q, C.Hdr .xor q → ¬ σF.own q)
+    (hob : ∀ b ∈ outBlk .xor C hc cp, b ∈ σF.live ∧ ∀ q, InRange b.1 b.2 q →
+      C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (C.sfBlk .xor) q)
+    (hln : 2 ≤ C.T → ∀ l, TlsScratch σF C.T C.tbs C.off l mF.dmem → ∀ b ∈ outBlk .xor C hc cp, ∀ i < C.T, 0 < (l i).2 →
+      lineBlock (l i) ≠ b) :
     MulGap S C m mF σF (mulKr C m) := by
   have hA := append_call_pre h
   -- The `XOR` table's old buffer and chunks: live at the entry.
@@ -576,10 +697,22 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
       · have hmem := hsfX _ (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩))
         exact inRange_live_apart hla0 hl0 (h.live _ (List.mem_append_left _ hmem)).1
           (fun e ↦ h.bpOther b hb (e ▸ hmem)) hq hq'
-  refine ⟨fun q hq ↦ ?_, fun q ⟨b, hb, hin⟩ ↦ ?_, fun b hb ↦ ?_, fun c hc ↦ ?_, fun q hq ↦ ?_, fun q hq hlo ↦ ?_,
-    fun q hq hh ↦ ?_, fun b hb ↦ ?_, ?_, fun t' ht' b hb ↦ ?_, hsv, fun q hq ↦ ⟨(hup q hq).1, (hup q hq).2,
+  refine ⟨fun q hq ↦ ?_, fun q ⟨b, hb, hin⟩ ↦ ?_, fun b hb ↦ ?_, fun c hc ↦ ?_, fun c hc q hin ↦ ?_, fun q hq ↦ ?_,
+    fun q hq hlo ↦ ?_, fun q hq hh ↦ ?_, fun b hb ↦ ?_, ?_, fun t' ht' b hb ↦ ?_,
+    .first ⟨hsv, fun q hq ↦ ⟨(hup q hq).1, (hup q hq).2,
       have xo := xoff_upper h hq
       notLiveF xo.mapped xo.notOwn (h.stackLive q (h.upper_scr hq))⟩⟩
+      (fun q hq ↦ ⟨(hidle q hq).1, (hidle q hq).2, notLiveF hq.mapped hq.notOwn hq.notLive⟩)
+      { out := hout
+        hdr := fun q hq ↦
+          have fx := h.fixed q (.inl (.inl ⟨.xor, .inl hq⟩))
+          ⟨hhO q hq, notLiveF fx.1 fx.2.1 fx.2.2.1⟩
+        live := fun b hb ↦ (hob b hb).1
+        other := fun b hb ↦
+          have o := src_other h (hob b hb).2
+          ⟨o.1, fun t ht ↦ o.2 t fun e ↦ by subst e; exact absurd ht (by decide)⟩
+        loose := fun _ b hb q hq ↦ src_loose ((hob b hb).2 q hq)
+        lines := hln }⟩
   · -- The header: safe, fixed.
     have hfx := h.fixed q (.inl (.inl ⟨.mul, .inl hq⟩))
     have hnw := hA.wrApart .mul .xor q (by decide) (.inl hq)
@@ -602,6 +735,15 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
     have lk := h.live_ok hbl hin
     have wr := hA.wrApart .mul .xor _ (by decide) (.inr (.inr ⟨c, hc, hin⟩))
     exact liveF hbl hbs hin lk.2.2 lk.2.1 fun h' ↦ wr (.inr (.inl h'))
+  · -- An old chunk's bytes.
+    have hbs : (C.cp0 .mul c, Tbl.mul.cb) ∈ C.sfBlks ++ C.Bp := List.mem_append_left _ (CallG.mem_sfBlks
+      (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))
+    have hbl := h.blk_live hbs
+    have lk := h.live_ok hbl hin
+    have wr := hA.wrApart .mul .xor q (by decide) (.inr (.inr ⟨c, hc, hin⟩))
+    exact (hkeep q ⟨lk.2.2, lk.2.1, lk.1, fun h' ↦ wr (.inl h'), fun h' ↦ wr (.inr (.inl h')),
+      fun c' hc' h' ↦ wr (.inr (.inr ⟨c', hc', h'⟩)),
+      fun hit ↦ (h.fixed q (.inl (CallG.fixed_of (.inr (.inr (.inl hit)))))).2.2.1 ⟨_, hbl, hin⟩⟩ (.inr ⟨_, hbs, hin⟩)).1
   · -- The kept bytes: fixed, none of the `XOR` table's `RowSet` words, not `IN_TASK`.
     obtain ⟨⟨t, ht, hfx, hnh⟩, hit⟩ := hq
     have fx := h.fixed q (.inl hfx)
@@ -698,7 +840,8 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, hpc, hrsp,
-    hdf, hrbx, hr14, hrtF, -⟩ := hs
+    hdf, hrbx, hr14, hrtF, htabX⟩ := hs
+  have hx' := hx
   obtain ⟨⟨-, -, -, -, hk2, hs2, hitE, -⟩, -⟩ := hx
   have hF : FrameFit S C.F := hP.frameFit
   obtain ⟨hkE, hsE, hW⟩ := r.endW hP hk hm hk2 hs2
@@ -779,12 +922,6 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       have hmem : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := by
         simp only [VecHdr.block, hcap, ↓reduceIte, List.mem_singleton]
       exact notFresh ((r.loop.freshT _ ⟨_, hmem, hin⟩).elim .inl fun h' ↦ .inr (.inl h'))
-  have hE := ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
-  have gap : MulGap S C m st.data σF (mulKr C m) :=
-    mulGap_of hP (fun b hb hb0 q hin ↦ (hE.grow b hb hb0 q hin).imp_right (Or.imp_right fun ⟨b', hb', hin'⟩ ↦
-      ⟨b', hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))), hin'⟩))
-      (fun b hb _ hx ↦ hE.live b hb hx) hdst htask (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT
-      (fun _ hq _ ↦ keepS hq) (r.saved.of_same fun _ hq ↦ (keepO (xoff_upper hP hq)).1) fun _ hq ↦ (keepO (xoff_upper hP hq)).2
   -- The `PoolWay` at `.LBB507_105`.
   have hway : 2 ≤ C.T → PoolWay rt C m σF C.lines st.data.dmem := fun hT ↦ by
     have w0 : PoolWay rt C m σ' C.lines m0.dmem :=
@@ -801,6 +938,27 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
       exact PoolWay.of_free h hT w1 x (hl2 h0) fun q hq ↦
         (r.loop.freshT q ⟨_, hmem, hq⟩).elim .inl fun h' ↦ .inr (.inl h')
+  have hE := ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
+  have gap : MulGap S C m st.data σF (mulKr C m) :=
+    mulGap_of hP (fun b hb hb0 q hin ↦ (hE.grow b hb hb0 q hin).imp_right (Or.imp_right fun ⟨b', hb', hin'⟩ ↦
+      ⟨b', hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))), hin'⟩))
+      (fun b hb _ hx ↦ hE.live b hb hx) hdst htask (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT
+      (fun _ hq _ ↦ keepS hq) (r.saved.of_same fun _ hq ↦ (keepO (xoff_upper hP hq)).1) (fun _ hq ↦ (keepO (xoff_upper hP hq)).2)
+      (fun q hq ↦ ⟨(keepS (hq.safe hP)).1, (keepS (hq.safe hP)).2.2⟩)
+      (r.tabOut hP (fun _ _ ↦ rfl) (fun q hq ↦ hm q fun hs ↦
+        (r.outOff hP hq).2.2.1 (slot_range_low hF (by omega) (xSpillM_scratch.mp hs))) hx' htabX)
+      (fun q hq ↦
+        have o := r.outOff hP (.inl hq)
+        (frees_keep hdst htask (hkE q o.1) o.2.1 o.2.2.1 o.2.2.2.2.1 o.2.2.2.2.2.1).2.2)
+      (fun b hb ↦
+        have o := r.outBlks hP hb
+        ⟨frees_live hdst htask o.1 (r.rs.rt.2.1.2.2 _ o.1).2.2.2.2.1 fun q hq ↦ (o.2 q hq).2, fun q hq ↦ (o.2 q hq).1⟩)
+      fun hT l hl b hb i hi _ e ↦ by
+        rw [lines_eq hl (hway hT).tls hi] at e
+        have o := r.outBlks hP hb
+        have hpos := (r.rs.rt.2.1.2.2 _ o.1).2.2.2.2.1
+        have hq : InRange b.1 b.2 b.1 := by unfold InRange; simp; exact hpos
+        exact src_line hP hT (o.2 _ hq).1 i hi (e ▸ hq)
   exact mul_start_of hcode h hrF (fun q hq ↦ keepS (xsafe_parts hP hq))
     (fun q hq ↦ (keepS (xsafe_hdr hP hq)).1) gap hitOwn (fun hT ↦ ⟨hway hT, linesOff_entry h hT⟩) hwTls hwSf hwPp hwLast hwP
     hpc hrsp hdf hrbx hr14
@@ -838,7 +996,6 @@ end
 
 end
 
-#guard_axioms SavedAt.step
 #guard_axioms XHead.offKeep
 #guard_axioms XHead.safeKeep
 #guard_axioms mulGap_of
@@ -853,3 +1010,6 @@ end
 #guard_axioms append_mulTasks
 
 end ProverX64V3Clmul.Trace.Append.Body
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.outBlks
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.outOff
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.tabOut

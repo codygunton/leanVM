@@ -36,7 +36,8 @@ theorem set_keepOut (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o :
     {l2 : Nat → BitVec 64 × Nat} (dd : SDispatched K0 rt Sd C hv l σ cp dp o s σ2 l2)
     {s' stE stD : MachineState} {σ1 σF : RtState} {d1 : DataMem} (hR : XRelW C.p C.F s.data.dmem s'.data)
     (fr : SFreed K0 rt S C m σT d0 hv st hc cp dp s'.data.dmem σ2 stE σ1 d1 σF stD)
-    {q : BitVec 64} (hf : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q ∨ upper C.F q) (hm : (st.data.dmem.get? q).isSome)
+    {q : BitVec 64} (npm : ¬ PoolMem C.p C.wp C.T m.dmem q) (nlm : ¬ LateMem C.σ C.T C.tbs q) (hlo : ¬ low C.F S q)
+    (hm : (st.data.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hln : ∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q)
     (htab : ¬ TTab .set C hc cp q)
     (hd : ¬ InRange dp (8 * chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) q)
@@ -51,21 +52,9 @@ theorem set_keepOut (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o :
   obtain ⟨c, -⟩ := r.clG hP hE
   have hcon := (tabCtxK (k := .srow) rfl (by decide) (by decide) hP J).hc
   obtain ⟨-, -, -, -, hown2, -, -⟩ := dd.drain.step
-  obtain ⟨npm, nlm, hlo⟩ := keep_offPool h hT hf
   -- The dispatch's exceptions.
   have np : ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun hq ↦ npm ⟨hT, .inl hq⟩
-  have nlate : ¬ LateFree σ C.wp C.T C.tbs q := by
-    rintro (lm | ⟨i, -, hi, ha⟩)
-    · refine nlm ?_
-      have hthr : σ.thr = C.σ.thr := hway.since.threads.2
-      unfold LateMem StartMem at lm ⊢
-      rwa [hthr] at lm
-    · refine npm ⟨hT, .inr (.inl ?_)⟩
-      have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
-      have anw := (PoolAt.array (h.pool hT).pool).2
-      unfold NoWrap workerBytes at anw
-      unfold InRange workerBytes at *
-      bv_omega
+  have nlate : ¬ LateFree σ C.wp C.T C.tbs q := notLateFree h hT hway.since.threads.2 npm nlm
   have nrt : ¬ RtMem σ C.T l (sview K0 C Sd o).dmem q := by
     rintro (h1 | h1 | ⟨i, hi, h1⟩)
     · exact ho h1
@@ -115,18 +104,21 @@ theorem set_tabIn (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : M
     (w : SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o) {s : MachineState} {σ2 : RtState}
     {l2 : Nat → BitVec 64 × Nat} (dd : SDispatched K0 rt Sd C hv l σ cp dp o s σ2 l2)
     {s' stE stD : MachineState} {σ1 σF : RtState} {d1 : DataMem} (hR : XRelW C.p C.F s.data.dmem s'.data)
-    (fr : SFreed K0 rt S C m σT d0 hv st hc cp dp s'.data.dmem σ2 stE σ1 d1 σF stD) :
-    TabIn .set rt S C m σF stD.data.dmem := by
+    (fr : SFreed K0 rt S C m σT d0 hv st hc cp dp s'.data.dmem σ2 stE σ1 d1 σF stD)
+    (hwF : PoolWay rt C m σF l2 stD.data.dmem) : TabIn .set rt S C m σF stD.data.dmem := by
   have hT : 2 ≤ C.T := w.pool.2.2.1
-  obtain ⟨hE, -, r, hKv, -, hway, -, -, -, -⟩ := id w
+  obtain ⟨hE, -, r, hKv, hst, hway, hrsp, -, -, -⟩ := id w
   have hP := h.toAppendCallPre
   have rT := r.toT hP hE
   have la : LiveApart σ st.data.dmem := rT.job.la
-  have keep := fun {q} ↦ set_keepOut (q := q) h w dd hR fr
+  have keepP := fun {q} ↦ set_keepOut (q := q) h w dd hR fr
+  have keep := fun {q} (hf : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q ∨ upper C.F q) ↦
+    have o := keep_offPool h hT hf
+    keepP o.1 o.2.1 o.2.2
   obtain ⟨-, -, -, -, -, -, -, -, hwtls, hwsf, -, hwpp, -, -, hw0, hlast, hwP⟩ := id hE
   have hlo : LinesOff C l .set := (hw0 hT).2
   obtain ⟨-, hdst, htask, -, -, -, -, -, hrF, htab, hfw⟩ := id fr
-  obtain ⟨-, -, -, hlive2, -, hnew2, -⟩ := dd.drain.step
+  obtain ⟨-, -, hlines2, hlive2, -, hnew2, -⟩ := dd.drain.step
   obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := fr.fix
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
@@ -159,11 +151,32 @@ theorem set_tabIn (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : M
       · exact ho h1
       · exact isSome_not_isNone (hKv q hm) h1
       · exact hnl ⟨_, lineLive hi h1, h1⟩
+  -- The table's bytes at the view, as at `POOL`'s test, and after the release: the job's rows done.
+  have hF : FrameFit S C.F := hP.frameFit
+  have outMd : ∀ q, OutB .set C hc cp q → (sview K0 C Sd o).dmem.get? q = st.data.dmem.get? q ∧ s'.data.dmem.get? q =
+      (doneTo .srow (tLayout .set C hv dp cp) 0 (tLayout .set C hv dp cp).n 0 (sview K0 C Sd o).dmem).get? q := fun q hq ↦ by
+    obtain ⟨lo, ln⟩ := rT.outPool h hT hE hq
+    obtain ⟨hm, ho, hlo', -⟩ := rT.outOff hP hE hq
+    obtain ⟨npm, nlm⟩ := loose_pool h hT lo
+    have np : ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun hq ↦ npm ⟨hT, .inl hq⟩
+    refine ⟨hst q np (fun hr ↦ hlo' (low_of_frame hF (inRange_le hr (by omega)))) fun hg ↦ hlo' (slot_range_low hF (by omega) hg),
+      set_poolKeep w dd hR (fun hs ↦ hlo' (drain_low hP hrsp (scratchRet_of_scratch hs))) np
+        (notLateFree h hT hway.since.threads.2 npm nlm) ?_⟩
+    rintro (h1 | h1 | ⟨i, hi, h1⟩)
+    · exact ho h1
+    · exact isSome_not_isNone (hKv q hm) h1
+    · exact ln i hi h1
   refine
     { rs := hrF
       kr := fun q hq ↦ ?_
       later := fun b hb ↦ ?_
-      saved := (rT.savedAt hP hE).step fun q hu hm ho hnl ↦ ?_
+      saved := rT.outAt h hE (lF := l2) (fun q hp hlo' hm ho nT nd nt ↦ keepP (hp hT).1.1 (hp hT).1.2 hlo' hm ho (hp hT).2 nT nd nt)
+        (fun q ↦ notLiveF) (fun b hb hne hk ↦ frees_live hdst htask (hlive2 b hb fun i hi e ↦
+          have hpos := (la.2.2 _ hb).2.2.2.2.1
+          hne hT i hi (linePos (q := b.1) (by rw [← e]; unfold InRange; simp; exact hpos)) e.symm) (la.2.2 _ hb).2.2.2.2.1 hk)
+        (fun _ b hb hne i hi _ ↦ newLines_ne la hKv hlines2 (fun j hj hp ↦ (hway.tls j hj).2.1 hp) hb hne i hi)
+        (fun _ ↦ hwF.tls) (rT.tabOut hP hE (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ (outMd q hq).2) fr.fix
+          fun q hq ↦ (htab q (.inr hq)).1) fun q hq ↦ (htab q (.inr (.inl hq))).2
       it0 := hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1
       itOwn := (htab C.it (.inl hii)).2
       itLive := ?_
@@ -211,11 +224,6 @@ theorem set_tabIn (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : M
     refine notLiveF ?_ f1 f2
     have := r.it1.1 0 (by decide)
     rwa [add_ofNat_zero] at this
-  · -- The saved registers.
-    obtain ⟨-, hH, hitu⟩ := upper_off hP hu
-    obtain ⟨nT, nd, nt⟩ := rT.offTab hnl hitu (hH .set)
-    obtain ⟨e', o'⟩ := keep (.inr (.inr hu)) hm ho (fun i hi hin ↦ hnl ⟨_, lineLive hi hin, hin⟩) nT nd nt
-    exact ⟨e', o', notLiveF hm ho hnl⟩
 
 end
 

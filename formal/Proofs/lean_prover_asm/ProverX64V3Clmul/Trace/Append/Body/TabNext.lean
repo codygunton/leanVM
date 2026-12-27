@@ -24,8 +24,8 @@ variable [Kraken.Labels]
 /-- **What the entry of the table after `tb` takes**, the runtime at `σF`, memory `d`: what the runtime's state keeps (`RsRt`);
 the bytes that `tb`'s resize keeps (`Krd tb` but `IN_TASK`) as at the entry `m`, not the runtime's, in no live block; the parts'
 blocks and the later tables' blocks live, their bytes as at the entry; `IN_TASK` `0`, not the runtime's, in no live block; the
-frame's words that a table's loop keeps (`IN_TASK`'s address, the `RowSet`, the parts, their end and count); the entry's saved
-registers and return address (`SavedAt`), which `RowSet::append`'s end reads. -/
+frame's words that a table's loop keeps (`IN_TASK`'s address, the `RowSet`, the parts, their end and count); the tables up to
+`tb` finished, the entry's saved registers and return address and the bytes that the call does not touch as at the entry (`OutAt`). -/
 structure TabIn (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σF : RtState) (d : DataMem) : Prop where
   rs : RsRt rt S m C.F (fun _ ↦ False) (C.sf + BitVec.ofNat 64 tb.H) σF d
   kr : ∀ q, (C.ghost m.dmem).Krd tb q ∧ ¬ InRange C.it 1 q →
@@ -40,7 +40,7 @@ structure TabIn (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData
   wPp : WordAt d (slot C.F 88) 8 (C.Q tb).pp.toNat
   wLast : WordAt d (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat
   wP : WordAt d (slot C.F 152) 8 (C.Q tb).P
-  saved : SavedAt C m σF d
+  saved : OutAt (tb.idx + 1) S C m σF d
 
 end
 

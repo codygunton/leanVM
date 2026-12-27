@@ -51,7 +51,8 @@ theorem drow_keepOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
         XFree rt S C.F σ2 stE.data.dmem σ1 d1 (dp, 8 * chunksOf (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0))))
     (htask : (hv.cap.toNat = 0 ∧ σF = σ1 ∧ stD.data.dmem = d1) ∨
       (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF stD.data.dmem (hv.ptr, 32 * hv.cap.toNat)))
-    {q : BitVec 64} (hf : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q ∨ upper C.F q) (hm : (st.data.dmem.get? q).isSome)
+    {q : BitVec 64} (npm : ¬ PoolMem C.p C.wp C.T m.dmem q) (nlm : ¬ LateMem C.σ C.T C.tbs q) (hlo : ¬ low C.F S q)
+    (hm : (st.data.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hln : ∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q)
     (htab : ¬ TTab D.t C hc cp q)
     (hd : ¬ InRange dp (8 * chunksOf (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0)) q)
@@ -62,21 +63,9 @@ theorem drow_keepOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
   obtain ⟨J, -, -, -, c, -⟩ := r.jobSt hX.tab.kind hP hE
   have hcon := (tabCtx hX.tab.kind hP J).hc
   obtain ⟨-, -, -, -, hown2, -, -⟩ := hD.step
-  obtain ⟨npm, nlm, hlo⟩ := keep_offPool h hT hf
   -- The dispatch's exceptions.
   have np : ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun hq ↦ npm ⟨hT, .inl hq⟩
-  have nlate : ¬ LateFree σ C.wp C.T C.tbs q := by
-    rintro (lm | ⟨i, -, hi, ha⟩)
-    · refine nlm ?_
-      have hthr : σ.thr = C.σ.thr := hway.since.threads.2
-      unfold LateMem StartMem at lm ⊢
-      rwa [hthr] at lm
-    · refine npm ⟨hT, .inr (.inl ?_)⟩
-      have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
-      have anw := (PoolAt.array (h.pool hT).pool).2
-      unfold NoWrap workerBytes at anw
-      unfold InRange workerBytes at *
-      bv_omega
+  have nlate : ¬ LateFree σ C.wp C.T C.tbs q := notLateFree h hT hway.since.threads.2 npm nlm
   have nrt : ¬ RtMem σ C.T l md.dmem q := by
     rintro (h1 | h1 | ⟨i, hi, h1⟩)
     · exact ho h1
@@ -148,14 +137,19 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     (hrF : RsRt rt S m C.F (fun _ ↦ False) (tblCtx C D.t σT d0).hb σF stD.data.dmem)
     (htab : ∀ q, TTab D.t C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q ∧ ¬ σF.own q)
     (hfw : ∀ o v : Nat, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
-      WordAt stD.data.dmem (slot C.F o) 8 v) : TabIn D.t rt S C m σF stD.data.dmem := by
+      WordAt stD.data.dmem (slot C.F o) 8 v) (hwF : PoolWay rt C m σF l2 stD.data.dmem) :
+    TabIn D.t rt S C m σF stD.data.dmem := by
   have hP := h.toAppendCallPre
   have rT := r.toT hX.tab.kind hP hE
   have la : LiveApart σ st.data.dmem := rT.job.la
-  have keep := fun {q} ↦ drow_keepOut hX (q := q) h hT hE r hKv hst hway hrsp hrdi hjob hD hR hx hdst htask
+  have keepP := fun {q} ↦ drow_keepOut hX (q := q) h hT hE r hKv hst hway hrsp hrdi hjob hD hR hx hdst htask
+  have keep := fun {q} (hf : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q ∨ upper C.F q) ↦
+    have o := keep_offPool h hT hf
+    keepP o.1 o.2.1 o.2.2
   obtain ⟨-, -, -, -, -, -, -, -, hwtls, hwsf, -, hwpp, -, -, hw0, hlast, hwP⟩ := id hE
   have hlo : LinesOff C l D.t := (hw0 hT).2
-  obtain ⟨-, -, -, hlive2, -, hnew2, -⟩ := hD.step
+  obtain ⟨-, -, hlines2, hlive2, -, hnew2, -⟩ := hD.step
+  have hx' := hx
   obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := hx
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
@@ -188,11 +182,32 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
       · exact ho h1
       · exact isSome_not_isNone (hKv q hm) h1
       · exact hnl ⟨_, lineLive hi h1, h1⟩
+  -- The table's bytes at the view, as at `POOL`'s test, and after the release: the job's rows done.
+  have hF : FrameFit S C.F := hP.frameFit
+  have outMd : ∀ q, OutB D.t C hc cp q → md.dmem.get? q = st.data.dmem.get? q ∧
+      s.data.dmem.get? q = (doneTo .drow (tLayout D.t C hv dp cp) 0 (tLayout D.t C hv dp cp).n 0 md.dmem).get? q := fun q hq ↦ by
+    obtain ⟨lo, ln⟩ := rT.outPool h hT hE hq
+    obtain ⟨hm, ho, hlo', -⟩ := rT.outOff hP hE hq
+    obtain ⟨npm, nlm⟩ := loose_pool h hT lo
+    have np : ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun hq ↦ npm ⟨hT, .inl hq⟩
+    refine ⟨hst q np (fun hr ↦ hlo' (low_of_frame hF (inRange_le hr (by omega)))) fun hg ↦ hlo' (slot_range_low hF (by omega) hg),
+      drow_poolKeep hrdi hjob hD hR (fun hs ↦ hlo' (drain_low hP hrsp (scratchRet_of_scratch hs))) np
+        (notLateFree h hT hway.since.threads.2 npm nlm) ?_⟩
+    rintro (h1 | h1 | ⟨i, hi, h1⟩)
+    · exact ho h1
+    · exact isSome_not_isNone (hKv q hm) h1
+    · exact ln i hi h1
   refine
     { rs := hrF
       kr := fun q hq ↦ ?_
       later := fun b hb ↦ ?_
-      saved := (rT.savedAt hP hE).step fun q hu hm ho hnl ↦ ?_
+      saved := rT.outAt h hE (lF := l2) (fun q hp hlo' hm ho nT nd nt ↦ keepP (hp hT).1.1 (hp hT).1.2 hlo' hm ho (hp hT).2 nT nd nt)
+        (fun q ↦ notLiveF) (fun b hb hne hk ↦ frees_live hdst htask (hlive2 b hb fun i hi e ↦
+          have hpos := (la.2.2 _ hb).2.2.2.2.1
+          hne hT i hi (linePos (q := b.1) (by rw [← e]; unfold InRange; simp; exact hpos)) e.symm) (la.2.2 _ hb).2.2.2.2.1 hk)
+        (fun _ b hb hne i hi _ ↦ newLines_ne la hKv hlines2 (fun j hj hp ↦ (hway.tls j hj).2.1 hp) hb hne i hi)
+        (fun _ ↦ hwF.tls) (rT.tabOut hP hE (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ by rw [hX.tab.kind]; exact (outMd q hq).2) hx'
+          fun q hq ↦ (htab q (.inr hq)).1) fun q hq ↦ (htab q (.inr (.inl hq))).2
       it0 := hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1
       itOwn := (htab C.it (.inl hii)).2
       itLive := ?_
@@ -240,11 +255,6 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     refine notLiveF ?_ f1 f2
     have := r.it1.1 0 (by decide)
     rwa [add_ofNat_zero] at this
-  · -- The saved registers.
-    obtain ⟨-, hH, hitu⟩ := upper_off hP hu
-    obtain ⟨nT, nd, nt⟩ := rT.offTab hnl hitu (hH D.t)
-    obtain ⟨e', o'⟩ := keep (.inr (.inr hu)) hm ho (fun i hi hin ↦ hnl ⟨_, lineLive hi hin, hin⟩) nT nd nt
-    exact ⟨e', o', notLiveF hm ho hnl⟩
 
 end
 

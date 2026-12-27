@@ -139,7 +139,8 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
   have hthr : σ'.thr = C.σ.thr := hE0.threads.2
   obtain ⟨-, hframe, -⟩ := XHead.poolEnd hcode h hT r x w hk hsm hrsp hrdi hjob hE hR hpc95
-  obtain ⟨stE, σ1, d1, σF, ⟨hx, hdst, htask, hpcD, hrspD, hdfD, hrbxD, hr14D, hrtF, -⟩, hwayF⟩ := hD
+  obtain ⟨stE, σ1, d1, σF, ⟨hx, hdst, htask, hpcD, hrspD, hdfD, hrbxD, hr14D, hrtF, htabX⟩, hwayF⟩ := hD
+  have hx' := hx
   obtain ⟨⟨-, -, -, -, hk2, hs2, hitE, -⟩, -⟩ := hx
   obtain ⟨-, -, -, hlive2, hown2, hgrow2, -⟩ := hE.step
   have hsaved := hE.saved.2
@@ -355,11 +356,60 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     · exact .inl hf
   have hhdr : ∀ q, C.Hdr .mul q → stD.data.dmem.get? q = m.dmem.get? q := fun q hq ↦
     (vkeepO q (xsafe_hdr hP hq) (.inl (.inl ⟨.mul, .inl hq⟩))).1
+  -- The `XOR` table's bytes at the view, as at the head, and after the release: the job's rows done.
+  have outMd : ∀ q, OutB .xor C hc cp q → md.dmem.get? q = mL.dmem.get? q ∧
+      s95.data.dmem.get? q = (doneTo .drow (xLayout C hv dp cp) 0 (xLayout C hv dp cp).n 0 md.dmem).get? q := fun q hq ↦ by
+    have o := r.outOff hP hq
+    obtain ⟨lo, ln⟩ : Loose C.σ C.T C.lines C.regs m.dmem q ∧
+        ∀ i < C.T, ¬ InRange (lineBlock (C.lines i)).1 (lineBlock (C.lines i)).2 q := by
+      rcases hq.blk with hH | ⟨b, hb, hin⟩
+      · exact ⟨hdr_loose hP hH, lineFixedE hP hT (.inl ⟨.xor, .inl hH⟩)⟩
+      · have hs := ((r.outBlks hP hb).2 q hin).1
+        exact ⟨src_loose hs, src_line hP hT hs⟩
+    obtain ⟨npm, nlm⟩ := loose_pool h hT lo
+    refine ⟨(XDrainEntry.keep (st := ⟨md, 0⟩) h hT r x w hsm).1 q npm o.2.2.1, ?_⟩
+    refine (hR.same q fun hw ↦ npm ?_).trans (hso q fun hx ↦ ?_)
+    · rcases hw with hw | hw | hw <;> exact poolIn (by unfold ProverAsm.Runtime.poolBytes; omega) hw
+    · rcases hx with hx | hx | hx | ⟨hx, -⟩
+      · exact o.2.2.1 (dsub hx)
+      · rw [hrdi] at hx
+        rcases hx with hx | hx | hx
+        · exact npm (poolIn (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) hx)
+        · exact npm (poolIn (by unfold ProverAsm.Runtime.poolBytes poolEntry; omega) hx)
+        · exact npm (poolIn (by unfold ProverAsm.Runtime.poolBytes poolExited; omega) hx)
+      · exact notLateFree h hT hthr npm nlm hx
+      · rcases hx with h1 | h1 | ⟨i, hi, h1⟩
+        · exact o.2.1 h1
+        · exact isSome_not_isNone (hK q o.1) h1
+        · exact ln i hi h1
   -- `MulGap` at the end, from the runtime `σ2` before the frees.
   have gap : MulGap S C m stD.data σF (mulKr C m) := by
     refine mulGap_of hP (σ' := σ2) (fun b hb hb0 q hin ↦ ?_) (fun b hb hbs hx ↦ ?_) hdst htask
       (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT vkeepO
-      (r.saved.of_same fun q hu ↦ (vup q hu).1) fun q hu ↦ (vup q hu).2
+      (r.saved.of_same fun q hu ↦ (vup q hu).1) (fun q hu ↦ (vup q hu).2)
+      (fun q hq ↦
+        have k := r.safeKeep hP (hq.safe hP) (voff q ((hq.safe hP).off hP) (hq.notPool hP hT) (hq.notLate hT)
+          fun i hi hl ↦ hq.notLive ⟨_, lineLiveE hP hT hi hl, hl⟩)
+        ⟨k.1, k.2.2⟩)
+      (r.tabOut hP (fun q hq ↦ (outMd q hq).1) (fun q hq ↦ (outMd q hq).2) hx' htabX)
+      (fun q hq ↦
+        have fx := hP.fixed q (.inl (.inl ⟨.xor, .inl hq⟩))
+        have o := r.outOff hP (.inl hq)
+        (chain q fx.1 fx.2.1 (fun h' ↦ fx.2.2.1 (xbufL h')) o.1 o.2.1 (lineFixedE hP hT (.inl ⟨.xor, .inl hq⟩))).2.2.2.2.1)
+      (fun b hb ↦
+        have o := r.outBlks hP hb
+        have hpos := (hlaH.2.2 _ o.1).2.2.2.2.1
+        have self : InRange b.1 b.2 b.1 := by unfold InRange; simp; exact hpos
+        ⟨frees_live hdst htask (hlive2 b o.1 fun i hi e ↦ src_line hP hT (o.2 _ self).1 i hi (e ▸ self)) hpos
+          fun q hq ↦ (o.2 q hq).2, fun q hq ↦ (o.2 q hq).1⟩)
+      (fun _ l hl b hb i hi _ e ↦ by
+        have o := r.outBlks hP hb
+        have hpos := (hlaH.2.2 _ o.1).2.2.2.2.1
+        have self : InRange b.1 b.2 b.1 := by unfold InRange; simp; exact hpos
+        rw [lines_eq hl hwayF.tls hi] at e
+        refine newLines_ne hlaH hK hE.step.2.2.1 (fun j hj hp ↦ hE0.live _ ((hP.scratch hT j hj).2.1 hp) fun hb' ↦
+          hP.linesB hT j hj (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb')))) o.1 (fun j hj _ e' ↦
+          src_line hP hT (o.2 _ self).1 j hj (e' ▸ self)) i hi e)
     · -- A block live at `σ2` and not at the entry: live at the head (grown since the entry), or new at the dispatch.
       have fromE : C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q →
           C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InLive C.σ q := fun h' ↦ h'.imp_right (Or.imp_right xbufL)
