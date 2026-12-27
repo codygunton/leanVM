@@ -36,6 +36,10 @@ public section
 theorem xoff_apart {p q : BitVec 64} {o1 n1 o2 n2 : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (h1 : o1 + n1 ≤ 640)
     (h2 : o2 + n2 ≤ 640) (hd : o1 + n1 ≤ o2 ∨ o2 + n2 ≤ o1) (h : InRange (p + BitVec.ofNat 64 o1) n1 q) :
     ¬ InRange (p + BitVec.ofNat 64 o2) n2 q := by
+  have hn1 : 0 < n1 := by unfold InRange at h; omega
+  intro h'
+  have hn2 : 0 < n2 := by unfold InRange at h'; omega
+  revert h'
   have e1 : (p + BitVec.ofNat 64 o1).toNat = p.toNat + o1 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o1 < 2 ^ 64),
       Nat.mod_eq_of_lt (show p.toNat + o1 < 2 ^ 64 by omega)]
@@ -49,6 +53,7 @@ theorem xoff_apart {p q : BitVec 64} {o1 n1 o2 n2 : Nat} (hnw : p.toNat + 640 �
 /-- A word of the `Pool` at an offset is in the `Pool`. -/
 theorem xoff_in {p q : BitVec 64} {o n : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (h1 : o + n ≤ 640)
     (h : InRange (p + BitVec.ofNat 64 o) n q) : InRange p ProverAsm.Runtime.poolBytes q := by
+  have hn : 0 < n := by unfold InRange at h; omega
   have e1 : (p + BitVec.ofNat 64 o).toNat = p.toNat + o := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o < 2 ^ 64),
       Nat.mod_eq_of_lt (show p.toNat + o < 2 ^ 64 by omega)]
@@ -60,6 +65,9 @@ theorem xoff_in {p q : BitVec 64} {o n : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (
 /-- A byte of the `Pool`'s first word is not in a word at an offset from `8`. -/
 theorem xoff_apart0 {p q : BitVec 64} {o2 n2 : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (h2 : o2 + n2 ≤ 640) (h8 : 8 ≤ o2)
     (h : InRange p 8 q) : ¬ InRange (p + BitVec.ofNat 64 o2) n2 q := by
+  intro h'
+  have hn2 : 0 < n2 := by unfold InRange at h'; omega
+  revert h'
   have e2 : (p + BitVec.ofNat 64 o2).toNat = p.toNat + o2 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o2 < 2 ^ 64),
       Nat.mod_eq_of_lt (show p.toNat + o2 < 2 ^ 64 by omega)]
