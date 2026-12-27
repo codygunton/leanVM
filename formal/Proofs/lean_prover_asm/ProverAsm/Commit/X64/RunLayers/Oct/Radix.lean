@@ -41,6 +41,7 @@ theorem row_fit : ∀ n < 64, ∀ l < 64, l + 3 ≤ n →
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The evaluations' pointer, `self`'s word at `8`. -/
 abbrev evP (a : OctArgs) (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m0.dmem (a.self + 8#64) 8)
@@ -110,9 +111,10 @@ theorem piece_alias (x : BitVec 64) : x = x + BitVec.ofNat 64 8 + BitVec.ofInt 6
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c78` to `c98`**: the rows' and the block's bounds checks. -/
-theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+theorem c78_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c78 (P78 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨ AtStop st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -127,11 +129,11 @@ theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g :
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c78.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨
+      Eventually tr (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨
         AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
-    (At2.stop lift_all hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
-      (by decide) fun _ _ => ⟨trivial, trivial⟩).mono fun _ h => .inr h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w78
+    (At2.stop C.lift hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
+      (by decide) (frame_in C h hS)).monoR fun _ h => .inr h
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w78
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3021 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP3025 (by simp [stopEntries]) hm hpc (by decide),

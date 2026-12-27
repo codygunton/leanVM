@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.RunLayers.Oct.LoopKit
 public import ProverAsm.Commit.X64.RunLayers.Oct.Words
 public import ProverAsm.Commit.X64.RunLayers.Lanes
+public import ProverAsm.Commit.X64.RunLayers.TailLoad
 
 /-!
 # The radix-8 closure: eight lanes' facts
@@ -349,6 +350,53 @@ theorem to_ch (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2}
         exact (hsl p len hs).1
       · rw [hbs 7 (by decide), h0, BitVec.add_zero, hsr 7 (by decide)]
         exact (hsl p len hs).2
+
+/-- **The regions of a cut of lane `c`'s chunks are bytes of the closure.** -/
+theorem in_lane {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out' H' A P g st) {sc : Bool}
+    (hArs : A.rs = rs14 ++ chX sc) (hro : A.ro = chRo sc) (hG : G11 a m0 g) {i c : Nat} (hi : i < a.e)
+    (hc : c + 8 ≤ a.n) (hch : ChunkG a g i c) (hsg : sc = true → SrcG a g i c) : A.toCut.In Rd Wr g := by
+  have hR := rsX_R (B := A.toCut) hArs hA.fixed.base_eq ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG
+  refine in_regs C h hS R14_ok hR (nr := 14) rfl (by rw [hro]; cases sc <;> decide) fun j b n hj => ?_
+  rw [List.getElem?_map] at hj
+  obtain ⟨⟨x, nx⟩, hx, he⟩ := Option.map_eq_some_iff.mp hj
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+  rcases Nat.lt_or_ge j 8 with h8 | h8
+  · rw [chX_blk sc j h8] at hx
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hx)
+    refine .inr fun u hu => ?_
+    rw [hch j h8]
+    exact chunk_blk h (w := 8) hi (by simpa using h8) hc (by decide) hu
+  · cases sc with
+    | false =>
+      rw [List.getElem?_eq_none (by simp [chX, blkC]; omega)] at hx
+      cases hx
+    | true =>
+      obtain ⟨j', rfl⟩ := Nat.exists_eq_add_of_le h8
+      have hj' : j' < 8 := by
+        by_contra hn
+        rw [List.getElem?_eq_none (by simp [chX, blkC, srcC]; omega)] at hx
+        cases hx
+      rw [chX_src j' hj'] at hx
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hx)
+      obtain ⟨p, len, hs, hsr⟩ := hsg rfl
+      refine .inl ⟨?_, fun u hu => ⟨(p, len), hs, ?_⟩⟩
+      · rw [hro]
+        simp only [chRo, List.mem_append, List.mem_map, List.mem_range]
+        exact .inr ⟨j', hj', by omega⟩
+      · rw [hsr j' hj']
+        exact chunk_src h hs (w := 8) hi (by simpa using hj') hc (by decide) hu
+
+/-- `in_lane` at a lane cut. -/
+theorem in_st {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {Y F : List (Nat × Nat × Nat × Nat)} {zs : List Nat}
+    {s : Bool} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out' H' A (PSt Y F zs S a m0 s) g st)
+    (hArs : A.rs = rs14 ++ chX false) (hro : A.ro = chRo false) : A.toCut.In Rd Wr g :=
+  let ⟨hP, _, _, hi, _, hc, _, _, hch, _⟩ := hA.p
+  in_lane C h hS hA hArs hro hP.1.1.1.1.1.2 hi hc hch fun h => nomatch h
 
 /-- **The chunks' bytes** at a cut of lane `c`'s chunks: in the block. -/
 theorem ch_blk (h : OctPre S a m0) {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {sc : Bool}

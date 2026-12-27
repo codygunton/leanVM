@@ -54,6 +54,7 @@ theorem s458s : storesOk radix8Schedule 8 14 (laneL y458 f458) (ghS 200) twS (fu
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The cuts `c458`'s walk reaches, below the measure `M`. -/
 def After458 (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (M : Nat) (st : MachineState) :
@@ -63,10 +64,11 @@ def After458 (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (M : Nat) (
 
 set_option maxHeartbeats 1000000 in
 /-- **The stores**: eight more lanes of the group done, on to the next eight or to the tail. -/
-theorem c458_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c458_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c458 s) (PSt y458 f458 [] S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After458 k S a m0 s (μLane 11 a g)) st := by
+    Eventually tr (After458 k S a m0 s (μLane 11 a g)) st := by
   obtain ⟨hP, -, i, hi, c, hc, hL, hsl, hch, hrows, hln⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hn61 : 8 * a.n < 2 ^ 64 := by
@@ -162,12 +164,14 @@ theorem c458_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
     omega
   cases s with
   | false =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w458n ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
+      (cuts := cuts) (jt := jumpTable code) w458n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to367 hm hpc ((hcnd _ c0).mpr rfl) e458n_367 c458n_367
         s458n),
       fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to492 hm hpc (hge c0 rfl) e458n_492 c458n_492 s458n), trivial⟩
   | true =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w458s ⟨trivial, trivial, trivial⟩ ?_
+    refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
+      (cuts := cuts) (jt := jumpTable code) w458s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to367 hm hpc ((hcnd _ c0).mpr rfl) e458s_367 c458s_367
         s458s),
       fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to492 hm hpc (hge c0 rfl) e458s_492 c458s_492 s458s), trivial⟩
