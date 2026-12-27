@@ -12,7 +12,9 @@ the pool, a static the pool reads, an image's word the pool's threads read or a 
 runtime's, not on the stack and in no region of the call; a worker's line is a live block at the entry other than the `RowSet`'s,
 so the freed block is none of them.
 
-`CallSince.trans'` joins two `CallSince` whose regions differ, the second's loose at the first's start.
+`PoolWay.of_freeG` takes the block's bytes `Loose` at the entry and no block live at the entry but the `RowSet`'s the block;
+`PoolWay.of_free` is its `XOR` instance. `CallSince.trans'` joins two `CallSince` whose regions differ, the second's loose at
+the first's start.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -21,34 +23,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtim
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
 public section
-
-/-- **The `RowSet`'s 192 bytes are the six tables' `RowSet` words.** -/
-theorem rows_hdr {rows q : BitVec 64} (hnw : NoWrap rows 192) (hq : InRange rows 192 q) :
-    ∃ tb : Tbl, InRange (rows + BitVec.ofNat 64 tb.H) 32 q := by
-  unfold NoWrap at hnw
-  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw] at hq
-  have key : ∀ tb : Tbl, tb.H ≤ q.toNat - rows.toNat → q.toNat - rows.toNat < tb.H + 32 →
-      InRange (rows + BitVec.ofNat 64 tb.H) 32 q := fun tb h1 h2 ↦ by
-    have hH := tb.H_le
-    have e : (rows + BitVec.ofNat 64 tb.H).toNat = rows.toNat + tb.H := toNat_add_ofNat _ _ (by omega)
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
-    omega
-  have e0 : Tbl.xor.H = 0 := rfl
-  have e1 : Tbl.mul.H = 32 := rfl
-  have e2 : Tbl.set.H = 64 := rfl
-  have e3 : Tbl.deref.H = 96 := rfl
-  have e4 : Tbl.jump.H = 128 := rfl
-  have e5 : Tbl.kec.H = 160 := rfl
-  rcases (show q.toNat - rows.toNat < 32 ∨ (32 ≤ q.toNat - rows.toNat ∧ q.toNat - rows.toNat < 64) ∨
-      (64 ≤ q.toNat - rows.toNat ∧ q.toNat - rows.toNat < 96) ∨ (96 ≤ q.toNat - rows.toNat ∧ q.toNat - rows.toNat < 128) ∨
-      (128 ≤ q.toNat - rows.toNat ∧ q.toNat - rows.toNat < 160) ∨ 160 ≤ q.toNat - rows.toNat by omega)
-    with h | h | h | h | h | h
-  · exact ⟨.xor, key .xor (by omega) (by omega)⟩
-  · exact ⟨.mul, key .mul (by omega) (by omega)⟩
-  · exact ⟨.set, key .set (by omega) (by omega)⟩
-  · exact ⟨.deref, key .deref (by omega) (by omega)⟩
-  · exact ⟨.jump, key .jump (by omega) (by omega)⟩
-  · exact ⟨.kec, key .kec (by omega) (by omega)⟩
 
 section
 variable {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
@@ -77,35 +51,15 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **`PoolWay` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call and made of
-bytes that the runtime owned at the entry, that were unmapped there or that were the `XOR` table's old chunks' buffer's. -/
-theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
+/-- **`PoolWay` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call, its bytes
+`Loose` at the entry, and no block live at the entry but the `RowSet`'s. -/
+theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
     {b : BitVec 64 × Nat} (w : PoolWay rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
-    (hb : ∀ q, InRange b.1 b.2 q → C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q) :
-    PoolWay rt C m σ2 C.lines d2 := by
+    (hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q)
+    (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b) : PoolWay rt C m σ2 C.lines d2 := by
   have E := h.entry hT .xor
   have hla := h.la
   have hla' : LiveApart σ d := w.rt.2.1
-  have bufS : ∀ {q}, InRegions ((C.hc0 .xor).block 24) q → InRegions C.sfBlks q := fun ⟨b', hb', hin⟩ ↦
-    ⟨b', CallG.mem_sfBlks (CallG.buf_sfBlk hb'), hin⟩
-  have regsOf : ∀ {q}, InRegions C.sfBlks q → InRegions C.regs q := fun ⟨b', hb', hin⟩ ↦
-    ⟨b', List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hb')), hin⟩
-  have liveOf : ∀ {q}, InRegions C.sfBlks q → InLive C.σ q := fun ⟨b', hb', hin⟩ ↦
-    ⟨b', h.blk_live (List.mem_append_left _ hb'), hin⟩
-  -- The block's bytes are loose at the entry.
-  have hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q := fun q hq ↦ by
-    rcases hb q hq with h1 | h1 | h1
-    · exact .inl (.inl h1)
-    · exact .inl (.inr (.inl h1))
-    · exact .inr (regsOf (bufS h1))
-  -- A byte of a block live at the entry and none of the `RowSet`'s is not one the block was made of.
-  have notFresh : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → ∀ q, InRange b0.1 b0.2 q → ¬ InRange b.1 b.2 q := by
-    intro b0 hb0 hn q hq hin
-    rcases hb q hin with h1 | h1 | ⟨b', hb', hin'⟩
-    · exact (InLive.not_own hla ⟨b0, hb0, hq⟩) h1
-    · exact isSome_not_isNone (InLive.mapped hla ⟨b0, hb0, hq⟩) h1
-    · have hb's := CallG.mem_sfBlks (CallG.buf_sfBlk hb')
-      exact inRange_live_apart hla hb0 (h.blk_live (List.mem_append_left _ hb's)) (fun e ↦ hn (e ▸ hb's)) hq hin'
   -- A byte that is not loose at the entry is mapped at `d` and not the runtime's at `σ`.
   have since := w.since
   have notOwn : ∀ {q}, ¬ Loose C.σ C.T C.lines C.regs m.dmem q → ¬ σ.own q := fun hn ho ↦ hn (since.own _ ho)
@@ -140,9 +94,7 @@ theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ
     fun i hi hp ↦ ⟨((h.scratch hT) i hi).2.1 hp, fun hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)⟩
   have lineNe : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ≠ b := fun i hi hp e ↦ by
     obtain ⟨hl1, hl2⟩ := lineL i hi hp
-    have hpos : 0 < (lineBlock (C.lines i)).2 := (hla.2.2 _ hl1).2.2.2.2.1
-    exact notFresh _ hl1 hl2 (lineBlock (C.lines i)).1 (by unfold InRange; simp; omega)
-      (by rw [← e]; unfold InRange; simp; omega)
+    exact hne _ hl1 hl2 e
   exact
     { since := CallSince.trans' (rs' := C.regs ++ [b]) since
         (CallSince.of_agree
@@ -165,9 +117,7 @@ theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ
       live := fun b0 hb0 hnl hnr ↦ by
         rw [x.live]
         refine (List.mem_erase_of_ne fun e ↦ ?_).mpr (w.live b0 hb0 hnl hnr)
-        have hpos : 0 < b0.2 := (hla.2.2 _ hb0).2.2.2.2.1
-        have hns : b0 ∉ C.sfBlks := fun hm ↦ hnr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hm)))
-        exact notFresh b0 hb0 hns b0.1 (by unfold InRange; simp; omega) (by rw [← e]; unfold InRange; simp; omega)
+        exact hne b0 hb0 (fun hm ↦ hnr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hm)))) e
       workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by
@@ -229,7 +179,7 @@ theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ
             rw [show (lineBlock (C.lines i)).1 = (C.lines i).1 from rfl]
             exact inRange_off0 hj (by have := (hla'.2.2 _ hl).2.2.2.1; omega)
           exact x.kept _ (fun h' ↦ h'.elim (InLive.not_own hla' ⟨_, hl, hin⟩) fun hb' ↦
-            notFresh _ (lineL i hi hp).1 (lineL i hi hp).2 _ hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
+            inRange_live_apart hla' hl hbl (lineNe i hi hp) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
         · rw [x.live]
           exact (List.mem_erase_of_ne (lineNe i hi hp)).mpr (t2 hp)
         · rcases x.own q ho with h1 | h1 | h1
@@ -242,11 +192,34 @@ theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ
           · exact isSome_not_isNone (t6 q hq).1 h1
           · exact t7 q (.inr hq) b hbl h1 }
 
-end
+
+/-- **`PoolWay` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call and made of
+bytes that the runtime owned at the entry, that were unmapped there or that were the `XOR` table's old chunks' buffer's. -/
+theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
+    {b : BitVec 64 × Nat} (w : PoolWay rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+    (hb : ∀ q, InRange b.1 b.2 q → C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q) :
+    PoolWay rt C m σ2 C.lines d2 := by
+  have hla := h.la
+  refine PoolWay.of_freeG h hT w x hbl (fun q hq ↦ ?_) fun b0 hb0 hn e ↦ ?_
+  · rcases hb q hq with h1 | h1 | ⟨b', hb', hin⟩
+    · exact .inl (.inl h1)
+    · exact .inl (.inr (.inl h1))
+    · exact .inr ⟨b', List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _
+        (CallG.mem_sfBlks (CallG.buf_sfBlk hb')))), hin⟩
+  · subst e
+    have hpos : 0 < b0.2 := (hla.2.2 _ hb0).2.2.2.2.1
+    have hq : InRange b0.1 b0.2 b0.1 := by unfold InRange; simp; omega
+    rcases hb _ hq with h1 | h1 | ⟨b', hb', hin'⟩
+    · exact (InLive.not_own hla ⟨b0, hb0, hq⟩) h1
+    · exact isSome_not_isNone (InLive.mapped hla ⟨b0, hb0, hq⟩) h1
+    · have hb's := CallG.mem_sfBlks (CallG.buf_sfBlk hb')
+      exact inRange_live_apart hla hb0 (h.blk_live (List.mem_append_left _ hb's)) (fun e ↦ hn (e ▸ hb's)) hq hin'
 
 end
 
-#guard_axioms rows_hdr
+end
+
+#guard_axioms PoolWay.of_freeG
 #guard_axioms PoolWay.of_free
 
 end ProverX64V3Clmul.Trace.Append.Body
