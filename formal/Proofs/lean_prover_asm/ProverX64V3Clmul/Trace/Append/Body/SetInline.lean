@@ -276,11 +276,11 @@ for `tLayout .set`, before `SET`'s `IN_TASK` clear), `IN_TASK` still `1`; or `PO
 an end cut), with two threads or more `PoolWay` at the job's runtime; or a stop. -/
 theorem set_end_inline (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
-    {σL : RtState} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL st) :
+    {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ hv dp cp md, SDone (tLayout .set C hv dp cp) C.F md st' ∧
       WordAt st'.data.dmem C.it 1 1) ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
-        (2 ≤ C.T → PoolWay rt C m σ C.lines st'.data.dmem)) ∨ AtStop st') st := by
+        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by

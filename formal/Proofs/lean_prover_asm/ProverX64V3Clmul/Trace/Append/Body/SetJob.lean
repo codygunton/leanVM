@@ -24,7 +24,7 @@ at 214) and, unlike the `MUL` table, stores the task count (the word at `F + 72`
 the count into R15). `set_job_words` states it as it is (`SJobAt`, the write set `sJobW`).
 
 `set_end_words`: from `SetEndAt`, the job's words at `IN_TASK`'s test, R12 the frame's word at `F + 8`, for the body's `AState`;
-with two threads or more `PoolWay` at the job's runtime (`PoolWay.of_loop`, `PoolWay.of_resize`, `PoolWay.of_writeG`); `IN_TASK`
+with two threads or more `PoolWay` at the job's runtime (`PoolWay.of_loop`, `PoolWay.of_resizeL`, `PoolWay.of_writeL`); `IN_TASK`
 still `0`: not the runtime's at the loop's start (`SetEndAt`), so kept by the loop, the resize and the job's head.
 -/
 
@@ -248,13 +248,13 @@ tasks' end, the bytes `setKr C m` kept, with two threads or more `PoolWay` at th
 `σ`'s; or a stop. -/
 theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
-    {σL : RtState} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL st) :
+    {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
         (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ r15 σ, SJobAt (K0 + b271Offset) rt S m (setKr C m)
-          (tblCtx C .set σT st.data.dmem) r15 σ st' ∧ (2 ≤ C.T → PoolWay rt C m σ C.lines st'.data.dmem) ∧
+          (tblCtx C .set σT st.data.dmem) r15 σ st' ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
           WordAt st'.data.dmem C.it 1 0 ∧ ¬ σ.own C.it) ∨ AtStop st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
@@ -291,7 +291,7 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
       exact isSome_not_isNone this hn
     · exact hfx.2.2.1 ⟨b, hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
   -- `PoolWay` at the tasks' end.
-  have hwT : 2 ≤ C.T → PoolWay rt C m σT C.lines st.data.dmem := fun hT2 ↦ PoolWay.of_loop h hT2 (hw0 hT2) hl
+  have hwT : 2 ≤ C.T → PoolWay rt C m σT l st.data.dmem := fun hT2 ↦ PoolWay.of_loop h hT2 (hw0 hT2).1 hl
   refine (set_to_job hcode hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | h3
   swap
@@ -302,10 +302,10 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
   obtain ⟨-, hc, cp, dp, dJ, hs, -, hk, hsame, -⟩ := h4'
   refine .inl ⟨_, σ, h4, fun hT2 ↦ ?_, ?_, fun ho ↦ hnotFresh (hs.ownR _ ho)⟩
   · -- The resize writes `low`, its header and fresh bytes; the job's head `low`.
-    have w1 := PoolWay.of_resize (X := tblCtx C .set σT st.data.dmem) h hT2 (hwT hT2) hs rfl
+    have w1 := PoolWay.of_resizeL (X := tblCtx C .set σT st.data.dmem) h hT2 (hwT hT2) (hw0 hT2).2 hs rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb))
       fun q hq ↦ ⟨.set, hdr32 hq⟩
-    refine PoolWay.of_writeG h hT2 .set w1 hk hsame fun q hq ↦ ?_
+    refine PoolWay.of_writeL h hT2 .set w1 hk hsame fun q hq ↦ ?_
     have hlow : low C.F S q := hq.elim (sJobW_low hF) (callSt_low hF)
     exact ⟨.inl (hP.low_scr hlow), (hs.rs.lowOk q hlow).2.1,
       GotApart.mono hP.got fun p hp ↦ by rw [eq_of_inRange_one hp]; exact inRange_le hlow (by omega)⟩

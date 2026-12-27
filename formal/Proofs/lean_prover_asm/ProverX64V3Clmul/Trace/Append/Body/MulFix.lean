@@ -38,7 +38,7 @@ chunks' lengths and the table's length set, R14 the parts' array (`XJEndG`). -/
 def AtMCleared (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ (σT : RtState) (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
     (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem) (md : MachineData) (d203 : DataMem),
-    MLoopEndAt rt S C m σT dT m0 σL hv ∧ MRaw rt S C m σT dT σ hc cp dp dJ md ∧ Kept md.dmem d203 ∧
+    MLoopEndAt rt S C m σT dT m0 σL hv C.lines ∧ MRaw rt S C m σT dT σ hc cp dp dJ md ∧ Kept md.dmem d203 ∧
     MemAt (xSpillM C.F md) 16 (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem) d203 ∧
     XJEndG (K0 + b250Offset) C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it
       (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
@@ -57,7 +57,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 with the job at `md` (`MRaw`), the code clears `IN_TASK`, sets the table's chunks' lengths and its length, and reaches the test
 before `dst`'s `free` (`AtMCleared`). No contract is called. -/
 theorem mul_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem}
-    {m0 : MachineData} {σL : RtState} {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {σ : RtState} {hc : VecHdr}
+    {m0 : MachineData} {σL : RtState} {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv C.lines) {σ : RtState} {hc : VecHdr}
     {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : MRaw rt S C m σT dT σ hc cp dp dJ md)
     {st : MachineState} (hs : XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st) :
     Eventually (step1 Host.exe) (AtMCleared K0 rt S C m) st := by
