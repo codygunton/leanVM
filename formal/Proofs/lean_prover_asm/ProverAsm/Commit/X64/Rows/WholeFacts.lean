@@ -70,7 +70,7 @@ structure Whole [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps 
   len : xs.length = 2 ^ N * n
 
 /-- **The codeword is kept before its deep layers**: tag 1, and the words, repeated, are its rows before the layers
-from `deep` on. They are whole sub-blocks. -/
+from `deep` on. They are `2^e` rows, no fewer than a sub-block's. -/
 structure Before [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep n : Nat) (lane : Nat → Array K)
     (ps : List Nat) (xs : List K) (w : BitVec 64) (m0 : MachineData) : Prop
     extends ArmPre rt S σ0 N n ps xs w m0 where
@@ -81,7 +81,9 @@ structure Before [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep n
   N_le : N ≤ 63
   xs0 : 0 < xs.length
   rows : ∀ r < 2 ^ N, ∀ l < n, xs.getD ((r * n + l) % xs.length) 0 = beforeDeepAt N start deep lane r l
-  sub : 2 ^ (N - deep) * n ∣ xs.length
+  dim0 : 0 < N
+  fits : n * 2 ^ N ≤ 2 ^ 61
+  sub : ∃ e, N - deep ≤ e ∧ xs.length = n * 2 ^ e
 
 /-- Words back to back, from the first. -/
 theorem mapped_words {d : DataMem} {a : BitVec 64} : ∀ c : Nat,
@@ -196,7 +198,7 @@ theorem Before.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lan
   rcases harm with ⟨h0, -⟩ | ⟨-, w, xs, hv, hxs0, hrows⟩ | ⟨h0, -⟩
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
   · have hA := ArmPre.of_pre h hm h1 (by decide) hv
-    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, ?_⟩
+    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, hm.dim, hm.fits, ?_⟩
     have := hm.subBlocks h1 deep hdeep
     rwa [(ProverAsm.Bus.X64.wordAt_of_usizeAt hA.cwLen).2] at this
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
