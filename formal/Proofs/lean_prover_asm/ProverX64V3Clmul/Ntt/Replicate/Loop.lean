@@ -29,13 +29,16 @@ theorem hi_lt : R.hi < 2 ^ 64 := (reg R.m0 .rdx).isLt
 
 omit h in
 /-- **The loop's tail**: the next task's head, or the epilogue after the last. -/
-theorem tail_then {t : Nat} {st : MachineState} (hn : R.Next t st.data) (hpc : st.pc = Host.addrOf (k + b4Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + b5Offset) ∧ t + 1 < R.hi ∧
+theorem tail_then (C : X64.Conf) {t : Nat} {st : MachineState} (hn : R.Next t st.data)
+    (hpc : st.pc = Host.addrOf (k + b4Offset)) :
+    Eventually C.tr (fun st' ↦ (st'.pc = Host.addrOf (k + b5Offset) ∧ t + 1 < R.hi ∧
       R.Head (t + 1) st'.data) ∨ (st'.pc = Host.addrOf (k + b13Offset) ∧ R.Fin st'.data)) st := by
   have hwf := Env.wf_nil st.data
   have hm : Match (Env.ofMachine st.data []) (init []) st.data :=
     match_ofMachine (regions := []) trivial trivial trivial trivial trivial
-  refine exec_at (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) tail.run hwf
+  have hl : ∀ s P, step1Env (Env.ofMachine st.data []) Host.exe s P → C.tr s P :=
+    lift_env (fun _ ⟨_, _, _, h, _⟩ ↦ by simp [Env.ofMachine] at h) fun _ ⟨_, _, _, h, _⟩ ↦ by simp [Env.ofMachine] at h
+  refine exec_atE hl (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) tail.run hwf.toWFRo
     (fun l hl ↦ by rw [tail_exit] at hl; cases hl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ?_
   obtain ⟨hk, hmem⟩ := tail_keeps
   simp only [List.all_eq_true, beq_iff_eq] at hk
@@ -79,12 +82,13 @@ theorem tail_then {t : Nat} {st : MachineState} (hn : R.Next t st.data) (hpc : s
     · rw [hd2]; exact hn.mem
 
 /-- **The task loop**, from task `t`'s head to the epilogue. -/
-theorem loop (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.Head t st.data)
+theorem loop {C : X64.Conf} (hC : R.In C) (hmc : X64.MemcpyR C R.S)
+    {t : Nat} {st : MachineState} (hd : R.Head t st.data)
     (hpc : st.pc = Host.addrOf (k + b5Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b13Offset) ∧ R.Fin st'.data) st :=
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b13Offset) ∧ R.Fin st'.data) st :=
   Sym.loop (fun n s ↦ ∃ t, n = R.hi - t ∧ s.pc = Host.addrOf (k + b5Offset) ∧ R.Head t s.data)
-    (fun _ s ⟨t, hn, hpc, hd⟩ ↦ (task_step h hp hmc hd hpc).bind fun s1 ⟨hpc1, hn1⟩ ↦
-      (tail_then hp hn1 hpc1).mono fun s2 hs2 ↦ by
+    (fun _ s ⟨t, hn, hpc, hd⟩ ↦ eventually_trans _ _ _ _ (task_step h hp hC hmc hd hpc) fun s1 ⟨hpc1, hn1⟩ ↦
+      (tail_then hp C hn1 hpc1).monoR fun s2 hs2 ↦ by
         rcases hs2 with ⟨hpc2, hlt, hd2⟩ | hfin
         · exact .inr ⟨_, by have := hd.lt_hi; omega, t + 1, rfl, hpc2, hd2⟩
         · exact .inl hfin)
