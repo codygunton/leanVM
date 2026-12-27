@@ -71,6 +71,28 @@ end
 
 public section
 
+/-! ## Arithmetic -/
+
+private theorem lockIn' {p q : BitVec 64} (h : InRange (p + BitVec.ofNat 64 poolDispatchLock) 4 q) :
+    InRange p ProverAsm.Runtime.poolBytes q := by
+  unfold InRange poolDispatchLock ProverAsm.Runtime.poolBytes at *; bv_omega
+
+private theorem slot8_frame {F q : BitVec 64} (h : InRange (F - 8#64) 8 q) : InRange (F - 8#64) 176 q := by
+  unfold InRange at *; omega
+
+private theorem pool_off {p : BitVec 64} {o k i : Nat} (ho : o + k ≤ 640) (hi : i < k) :
+    InRange p ProverAsm.Runtime.poolBytes (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  unfold InRange ProverAsm.Runtime.poolBytes; bv_omega
+
+private theorem stack_low {S n i : Nat} {F : BitVec 64} (hlo : S + 8 ≤ F.toNat) (hhi : F.toNat + 176 ≤ 2 ^ 64)
+    (hn : n ≤ S) (hi : i < n + 8) : low F S (F - 8#64 - BitVec.ofNat 64 n + BitVec.ofNat 64 i) := by
+  unfold low InRange; bv_omega
+
+private theorem slot96_ne {F : BitVec 64} (hhi : F.toNat + 176 ≤ 2 ^ 64) : slot F 96 ≠ 0 := fun e ↦ by
+  have := congrArg BitVec.toNat e
+  unfold slot at this
+  bv_omega
+
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
@@ -131,7 +153,7 @@ private theorem keepFacts {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {st : M
   have poolLow : ∀ q, PoolMem C.p C.wp C.T m.dmem q → ¬ low C.F S q := fun q hq hl ↦
     (E.shared.2.2.2.1 q (.inl (.inl hq))).1 (hP.low_scr hl)
   have lockIn : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → InRange C.p ProverAsm.Runtime.poolBytes q :=
-    fun q hq ↦ by unfold InRange poolDispatchLock ProverAsm.Runtime.poolBytes at *; bv_omega
+    fun _ hq ↦ lockIn' hq
   -- The workers' array at the window is the entry's.
   have arrOff : ∀ q, InRange C.wp (workerBytes * C.T) q → ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun q h1 h2 ↦ by
     have hA := PP.workers
@@ -148,7 +170,7 @@ private theorem keepFacts {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {st : M
       (r.poolMem h hT q ⟨hT, .inr (.inl hq)⟩)
   have hwk : WakeOk C.p C.wp C.T mW.dmem := PP.wakeOk.of_agree hArr
   have callOff : ∀ q, InRange (C.F - 8#64) 8 q → low C.F S q := fun q hq ↦
-    low_of_frame hF (by unfold InRange at *; omega)
+    low_of_frame hF (slot8_frame hq)
   -- From the window's machine: off the parker words and the futex wake's stack.
   have kW : ∀ q, ¬ Parkers C.wp C.T mW.dmem q → ¬ low C.F S q → st.data.dmem.get? q = mW.dmem.get? q := fun q hk hl ↦
     (hsm q fun hc ↦ hl (callOff q hc)).trans (w.woken.2 q fun hx ↦ hx.elim hk fun hst ↦ hl (wakeSt_low hF hP.sw hst))
@@ -185,7 +207,7 @@ theorem AtXDrainEntry.drainPre {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {s
     (kL q hpm (hy.keepLow _ (hy.zKeep _ (ht.zKr _ hK)))).trans (r.rs.keep q ⟨hK, hit⟩).1
   have poolSt : ∀ {o k v : Nat}, o + k ≤ 640 → WordAt mW.dmem (C.p + BitVec.ofNat 64 o) k v →
       WordAt st.data.dmem (C.p + BitVec.ofNat 64 o) k v := fun ho hw ↦ hw.of_agree fun i hi ↦
-    kP _ (by unfold InRange ProverAsm.Runtime.poolBytes; bv_omega)
+    kP _ (pool_off ho hi)
   have hFlo := hF.lo
   have hFhi := hF.hi
   have hsd := hP.sd
@@ -208,16 +230,13 @@ theorem AtXDrainEntry.drainPre {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {s
     (h.vt .xor).of_agree fun i hi ↦ kK _ (he.vtK i hi) (he.vtIt i hi) (h.poolVt hT .xor i hi)
   -- The stack below `F - 8`: `low`, mapped since the lock.
   have hst : StackOk st.data (Sd + drainFrame) := by
-    refine ⟨by rw [hrsp, hfb]; unfold drainFrame at *; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩
+    have hsd' : Sd + 128 ≤ S := hsd
+    refine ⟨by rw [hrsp, hfb, show drainFrame = 128 from rfl]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩
     rw [hrsp]
-    have hl : low C.F S (C.F - 8#64 - BitVec.ofNat 64 (Sd + drainFrame) + BitVec.ofNat 64 i) := by
-      unfold low InRange drainFrame at *
-      bv_omega
+    have hl : low C.F S (C.F - 8#64 - BitVec.ofNat 64 (Sd + drainFrame) + BitVec.ofNat 64 i) :=
+      stack_low hFlo hFhi (by rw [show drainFrame = 128 from rfl]; omega) hi
     exact hk _ (w.woken.1 _ (x.kept _ (r.rs.lowOk _ hl).1))
-  have hd0 : slot C.F 96 ≠ 0 := fun e ↦ by
-    have := congrArg BitVec.toNat e
-    unfold slot at this
-    bv_omega
+  have hd0 : slot C.F 96 ≠ 0 := slot96_ne hFhi
   refine ⟨⟨hst, by rw [hrsp, hfb]; omega, htopo, (PoolAt.bytes hpa).2, poolSt (by decide) x.counter,
     ⟨hd0, poolSt (by decide) x.data, poolSt (by decide) x.vtable, poolSt (by decide) x.tasks, hvt, h.vtNw .xor⟩,
     hcell, by omega, hdf⟩, poolSt (by decide) x.entry, poolSt (by decide) x.exited⟩

@@ -34,6 +34,11 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 public section
 
+private theorem sub_ret {F q : BitVec 64} {S Sd : Nat} (hlo : S + 8 ≤ F.toNat) (hhi : F.toNat + 224 ≤ 2 ^ 64)
+    (hsd : Sd + 128 ≤ S) (hq : InRange (F - 8#64 - BitVec.ofNat 64 (Sd + 128)) (Sd + 128 + 8) q) :
+    InRange (F + BitVec.ofNat 64 216 - BitVec.ofNat 64 (S + 224)) (S + 224 + 8) q := by
+  unfold InRange at *; bv_omega
+
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
@@ -92,14 +97,10 @@ theorem xor_dispatch {K0 : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : 
   have hsub : ∀ q, scratchRet st0.data (Sd + drainFrame) q → scratchRet m (S + 224) q := fun q hq ↦ by
     have e1 : rspOf st0.data = C.F - 8#64 := hrsp
     have e2 : rspOf m = C.F + BitVec.ofNat 64 216 := hP.rsp
-    have := hF.lo
-    have := hP.frameHi
-    have := hP.sd
-    unfold scratchRet InRange at *
+    unfold scratchRet at hq ⊢
     rw [e1] at hq
     rw [e2]
-    unfold drainFrame at *
-    bv_omega
+    exact sub_ret hF.lo hP.frameHi hP.sd hq
   have O : Opening rt S Sd C .xor (slot C.F 96) ((C.Q .xor).idx (C.Q .xor).P 0) m σ lines o st0.data slot priv out J₀ I stop :=
     ⟨hway, ⟨hrdi, hst, hsub, hslot⟩, hal, hdf, hd0, hdat, hvtb, htk, hctr, he0, hx0, hroom, hopen, hwait, hstops⟩
   exact ClaimRunIn.dispatch hd (O.dispatchAt h hT) hrun hc hap (fun stk mem ↦ O.jobOk h hT hB hR hW stk mem) hInv
