@@ -16,9 +16,10 @@ bytes) and the claims' walk (`ClaimRunIn`). This module says what of them the ca
 - `Opening.dispatchAt`: they give `DispatchAt`. `Opening.jobOk`: with the places of the job's bytes (`JobBytes`), `JobOk`.
 
 NO DISPATCH OF THE BODY IS PROVED HERE, and nothing says that the code reaches an `Opening`. Of the `XOR` table, the
-tasks' loop (`append_tasks`), the resize (`append_resize`) and the copy of the chunks' pointers (`append_copy`) are proved. Not
-proved on this base: the other tables' loops, resizes and copies, `__tls_get_addr`, the publication's lock and window, and the
-trampolines' walks as claims that run at the same time (`ClaimRunIn`).
+tasks' loop (`append_tasks`), the resize (`append_resize`), the copy of the chunks' pointers (`append_copy`) and the job's words
+with the call of `__tls_get_addr` (`append_tls`) are proved. Not proved on this base: the other tables' loops, resizes and
+copies, the publication (its test of `IN_TASK`, its lock and its window), and the trampolines' walks as claims that run at the
+same time (`ClaimRunIn`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
