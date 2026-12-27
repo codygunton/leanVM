@@ -1,16 +1,16 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.MulDrop
-public import ProverX64V3Clmul.Trace.Append.Body.TabNext
+public import ProverX64V3Clmul.Trace.Append.Body.TabEntry
 
 /-!
 # The `SET` table's tasks, after the `MUL` table's inline dispatch (x86-64)
 
 At `.LBB507_213` (`setSeg` directive 0, `AtMDropped`), the `SET` table's entry is the `MUL` table's but for the `RowSet`'s word
-(`88(%rbx)`, `H = 64`) and the cuts (`set_entCode`): `tbl_entry` runs it to part `0`'s head (`TOut .set`) or, with no part, the
+(`88(%rbx)`, `H = 64`) and the cuts (`set_entCode`): `tab_start_in` runs it to part `0`'s head (`TOut .set`) or, with no part, the
 tasks' end (`TEnd .set`). From there `part_loop` with `set_loopCode` runs the loop to its end or a stop.
 
-`set_start_of` is the one proof for every way of the `MUL` table's dispatch, from `TabIn .mul`; `append_setStart_at` is it after the
+`set_start_of` is `tab_start_in` for every way of the `MUL` table's dispatch, from `TabIn .mul`; `append_setStart_at` is it after the
 inline path (`AtTDroppedAt.tabIn`), `AtMOpen.setStart` (`SetStart.lean`) after the pooled one. What the entry takes at `.LBB507_213`
 (`TabIn .mul`, `PoolWay` and the lines):
 
@@ -91,92 +91,9 @@ theorem set_start_of (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     (hway : 2 ≤ C.T → PoolWay rt C m σF l st.data.dmem ∧ LinesOff C l .set)
     (hpc : st.pc = Host.addrOf (K0 + b260Offset)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false)
     (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q .mul).pp) :
-    Eventually (step1 Host.exe) (SetStartAt K0 rt S C m st.data σF l) st := by
-  obtain ⟨hrF, hkr, hlat, hit0, hitO, hitF, w8, w80, w88, w128, w152⟩ := x
-  have hP := h.toAppendCallPre
-  have hA := append_call_pre hP
-  have hF : FrameFit S C.F := hP.frameFit
-  have hlaF : LiveApart σF st.data.dmem := hrF.rt.2.1
-  -- A later block: live at `σF`, its bytes as at the entry and not the runtime's.
-  have latB : ∀ b, (b ∈ C.Bp ∨ ∃ t, Tbl.mul.idx < t.idx ∧ b ∈ C.sfBlk t) → ∀ q, InRange b.1 b.2 q →
-      st.data.dmem.get? q = m.dmem.get? q ∧ ¬ σF.own q := fun b hb q hq ↦
-    ⟨(hlat b hb).2 q hq, InLive.not_own hlaF ⟨b, (hlat b hb).1, hq⟩⟩
-  -- The `SET` table's `RowSet` words: fixed bytes the `MUL` table's resize keeps.
-  have hdrK : ∀ q, C.Hdr .set q → mulKr C m q := fun q hH ↦ by
-    refine ⟨⟨.mul, Nat.le_refl _, .inl ⟨.set, .inl hH⟩, fun t' ht' hH' ↦ ?_⟩, (hP.hdrApart .set q hH).2.2.1⟩
-    have hne : Tbl.set ≠ t' := fun e ↦ by subst e; simp [Tbl.idx] at ht'
-    exact hA.wrApart .set t' q hne (.inl hH) (.inl hH')
-  -- The `SET` table's parts' words: as at the entry, not the runtime's.
-  have hyS := hA.thyp .set
-  have pk : ∀ q, PartsBytes Tbl.set.H (C.Q .set) q → st.data.dmem.get? q = m.dmem.get? q ∧ ¬ σF.own q := by
-    intro q hq
-    have hFP : C.FP .set q := .inl hq
-    have hit := hA.fpIt .set q hFP
-    rcases hA.fpKr .mul .set q (by decide) hFP with hK | ⟨b, hb, hin⟩
-    · exact ⟨(hkr q ⟨hK, hit⟩).1, (hkr q ⟨hK, hit⟩).2.1⟩
-    · obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hb
-      have hle : Tbl.mul.idx ≤ t.idx := of_decide_eq_true (List.mem_filter.mp ht).2
-      have hbt' : b ∈ C.sfBlk t ++ C.Bp := hbt
-      rcases List.mem_append.mp hbt' with hbs | hbp
-      · by_cases htm : t = .mul
-        · subst htm
-          refine absurd ?_ (hA.fpWr .mul .set q (by decide) hFP)
-          rcases List.mem_append.mp hbs with hb' | hb'
-          · exact .inr (.inl ⟨b, hb', hin⟩)
-          · obtain ⟨c, hc', rfl⟩ := List.mem_map.mp hb'
-            exact .inr (.inr ⟨c, List.mem_range.mp hc', hin⟩)
-        · have hlt : Tbl.mul.idx < t.idx := by
-            rcases t with _ | _ | _ | _ | _ | _ <;> simp [Tbl.idx] at hle htm ⊢
-          exact latB b (.inr ⟨t, hlt, hbs⟩) q hin
-      · exact latB b (.inl hbp) q hin
-  have hy : THyp Tbl.set.H S st.data C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) :=
-    ⟨hF, GotApart.mono hP.got fun p hp ↦ inRange_le hp (by omega),
-      hyS.parts.of_agree fun q hq ↦ (pk q hq).1, hyS.fit, fun _ h ↦ h,
-      fun q hq ↦ hyS.keepLow q (hyS.keepParts q hq),
-      fun q hq ↦ by rw [(pk q hq).1]; exact hyS.keepMapped q (hyS.keepParts q hq), fun _ h ↦ h.elim,
-      fun _ h ↦ absurd h List.not_mem_nil⟩
-  -- The `SET` table's length word.
-  have hdr88 : ∀ i < 8, C.Hdr .set (C.sf + BitVec.ofNat 64 (Tbl.set.H + 24) + BitVec.ofNat 64 i) := fun i hi ↦ by
-    show InRange (C.sf + BitVec.ofNat 64 Tbl.set.H) 32 _
-    rw [show C.sf + BitVec.ofNat 64 (Tbl.set.H + 24) + BitVec.ofNat 64 i =
-      C.sf + BitVec.ofNat 64 Tbl.set.H + BitVec.ofNat 64 (24 + i) by
-        rw [add_ofNat_add_ofNat, add_ofNat_add_ofNat, Nat.add_assoc]]
-    exact inRange_off0 (by omega) (by decide)
-  have hlenF : WordAt st.data.dmem (C.sf + BitVec.ofNat 64 (Tbl.set.H + 24)) 8 (C.start .set) :=
-    (hP.len .set).of_agree fun i hi ↦ (hkr _ (hdrK _ (hdr88 i hi))).1
-  have hhdr : ∀ q, C.Hdr .set q → st.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ (hkr q (hdrK q hq)).1
-  -- What the `SET` table's resize needs.
-  have hsetB : ∀ {b}, b ∈ C.sfBlk .set → b ∈ C.Bp ∨ ∃ t, Tbl.mul.idx < t.idx ∧ b ∈ C.sfBlk t := fun hb ↦
-    .inr ⟨.set, by decide, hb⟩
-  have gap : TabGap .set S C m st.data σF (setKr C m) :=
-    { hdrOff := fun q hH ↦ ⟨(hkr q (hdrK q hH)).2.1, (hkr q (hdrK q hH)).2.2⟩
-      buf := fun q ⟨b, hb, hin⟩ ↦ latB b (hsetB (List.mem_append_left _ hb)) q hin
-      bufLive := fun b hb ↦ (hlat b (hsetB (List.mem_append_left _ hb))).1
-      chunks := fun c hc ↦ (hlat _ (hsetB (List.mem_append_right _
-        (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))).1
-      keep := fun q hq ↦ by
-        obtain ⟨⟨t, ht, hk⟩, hit⟩ := hq
-        have hm' : mulKr C m q := ⟨⟨t, Nat.le_trans (by decide) ht, hk⟩, hit⟩
-        obtain ⟨e, o, l⟩ := hkr q hm'
-        exact ⟨e, (hP.fixed q (.inl hk.1)).1, o, l⟩
-      keepLow := fun q hq hlo ↦ by
-        obtain ⟨⟨t, -, hfx, -⟩, -⟩ := hq
-        exact (hP.fixed q (.inl hfx)).2.2.2.1 (hP.low_scr hlo)
-      keepHdr := fun q hq hh ↦ by
-        obtain ⟨⟨t, ht, -, hnh⟩, -⟩ := hq
-        refine hnh .set ht (show InRange _ 32 q from ?_)
-        have hw : InRange _ 24 q := hh
-        unfold InRange at hw ⊢
-        exact Nat.lt_trans hw (by decide)
-      parts := fun b hb ↦ hlat b (.inl hb)
-      itOff := hitF
-      later := fun t' ht' b hb ↦ hlat b (.inr ⟨t', by
-        have : Tbl.set.idx = 2 := rfl
-        have : Tbl.mul.idx = 1 := rfl
-        omega, hb⟩) }
-  refine (tbl_entry (setSeg_placed hcode) set_entCode hP hrF hy (fun q hq ↦ (pk q hq).2) hlenF
-    (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨.set, .inl (hdr88 i hi)⟩))).2.2.2.1 (hP.low_scr hl)) w8 w80 w88 w128 w152
-    hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hway⟩
+    Eventually (step1 Host.exe) (SetStartAt K0 rt S C m st.data σF l) st :=
+  (tab_start_in h (by decide) (setSeg_placed hcode) set_entCode rfl x hpc hrsp hdf hrbx hr14).mono
+    fun _ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩ ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hway⟩
 
 /-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
 (`AtMDropped`, the tasks' loop's start `m0` and the lines `l`), `set_start_of`: `SetStartAt` at the machine `st.data` there, for a
