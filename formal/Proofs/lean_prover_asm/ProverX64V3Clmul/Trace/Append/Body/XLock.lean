@@ -24,6 +24,12 @@ public meta import ProverX64V3Clmul.Trace.Append.States
 
 The machine is sequential: no other thread writes between the entry and the attempt. That the lock is free at the entry is the
 call's premise (`PoolPre`, "both locks are free"); no other fact is used.
+
+ONE PROOF FOR THE `XOR` AND THE `MUL` TABLE. The `MUL` table's attempt (blocks 180, 181, `mlockSeg`) is the `XOR` table's but
+for the lock's register `lr` (`LockLay`: `XOR` R14, `MUL` RBX). `lockG_post` (an attempt's taken leaf, `LockLeaf L`, gives
+`LockedG C L`) and `lock_run` (the attempt at any segment whose walk has its two leaves, the busy one NAMED: `LockContended`,
+to `Mutex::lock_contended`) are shared; `xorLockCode` and `mulLockCode` are the two tables' walks (`wXLock`, `wMLock`) and leaves.
+`append_xlock` is `lock_run` for the `XOR` table, the busy leaf excluded by the entry's free lock.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -46,42 +52,171 @@ theorem xlockSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed xlockSeg 
 /-- The attempt's start: region 0 `POOL`'s 12 bytes, read only; region 1 the `Pool` (at `POOL`'s word). -/
 def xlockS : SState := initRo [0] [12, 640] [] [(poolLabel, 0)] [] [(.load 0 0 8, 1, 0)]
 
+/-- **A table's layout for the lock, the guard and the window**, where its pinned instructions differ: the lock's register `lr`
+(the dispatch lock's address while the code reads it), the guard's frame slot `gs` (the guard stores `lr` at `F + gs`), and as
+the window's walk names them: the source `cnt` of the task count it stores at `p + 528`, RSP `sp` and the job's environment
+`dat` (`F + 96`) it stores at `p + 512`. -/
+structure LockLay where
+  lr : Reg64
+  gs : Nat
+  cnt : Sym
+  sp : Sym
+  dat : Sym
+
+/-- The `XOR` table's layout: the lock in R14, the guard at `F + 24`, the task count from R15, the frame from RSP. -/
+def xorLay : LockLay := ⟨.r14, 24, .reg .r15, .reg .rsp, .bin .add .W64 (.reg .rsp) (.lit 96)⟩
+/-- The `MUL` table's layout: the lock in RBX, the guard at `F + 24`, the task count from R15, the frame from RSP. -/
+def mulLay : LockLay := ⟨.rbx, 24, .reg .r15, .reg .rsp, .bin .add .W64 (.reg .rsp) (.lit 96)⟩
+
+/-- The `MUL` table's lock (blocks 180, 181). -/
+def mlockSeg : List Directive := b180 ++ b181
+
+theorem mlocked_eq : b180Offset + 7 = b181Offset := rfl
+
+theorem mlockSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed mlockSeg (K + b180Offset) :=
+  Placed.infix hp (isInfixAt_append_of' b180_in_code b180_next b181_in_code)
+    (append_ne_nil (ne_nil_of_length b180_length (by decide)))
+
+/-- The attempt's branch: the lock's word `0` (the exchange succeeds). -/
+def cLock : SBool := .cmp .eq .W32 (.lit 0) (.load 1 536 4)
+
+/-- **What the attempt's taken leaf does**: it writes only the `Pool`'s lock word (`1`), keeps RSP and R15, loads the pool into
+R13 and the lock's address into `L.lr`. -/
+def LockLeaf (L : LockLay) (S' : SState) : Prop :=
+  writesIn [1] S' = true ∧ keepsOff 1 640 [(536, 540)] S'.mem = true ∧ wroteAt 1 536 4 (.lit 1) S'.mem = true ∧
+    S'.reg .rsp = some (.reg .rsp) ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.load 0 0 8) ∧
+    S'.reg L.lr = some (.bin .add .W64 (.load 0 0 8) (.lit 536))
+
+/-- The attempt's environment: region 0 `POOL`'s 12 bytes (read only), region 1 the `Pool`. -/
+def lockEnv [Kraken.Labels] (C : CallG) (ms : MachineData) : Env :=
+  { Env.ofMachine ms [(addrOf poolLabel, poolStaticBytes), (C.p, poolBytes)] with roRegions := [0] }
+
 end
 
 set_option Elab.async false
 
--- The attempt, to block 52 or the slow path.
+-- The attempt, to block 52 or the slow path; the `MUL` table's, to block 181 or its slow path.
 sym_walk wXLock := run xlockSeg (jumpTable xlockSeg) [7] 0 xlockS
+sym_walk wMLock := run mlockSeg (jumpTable mlockSeg) [7] 0 xlockS
 
 @[expose] public section
 
 section
 variable [Host]
 
-/-- **The dispatch lock taken**, from the machine `mL` at the lock to `md`: memory changed only at the lock's 4-byte word, now `1`;
-RSP, RBX, R15 and the direction flag as at the lock; R13 the pool, R14 the lock's address. -/
-structure XLocked (C : CallG) (mL md : MachineData) : Prop where
-  kept : Kept mL.dmem md.dmem
-  same : SameOutside mL.dmem md.dmem (InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4)
+/-- **The lock taken, for layout `L`**, from `ms` to `md`: memory changed only at the lock's word (now `1`); RSP, R15, DF kept;
+R13 the pool, `L.lr` the lock's address. -/
+structure LockedG (C : CallG) (L : LockLay) (ms md : MachineData) : Prop where
+  kept : Kept ms.dmem md.dmem
+  same : SameOutside ms.dmem md.dmem (InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4)
   lock : WordAt md.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  df : md.df = mL.df
-  rsp : reg md .rsp = reg mL .rsp
-  rbx : reg md .rbx = reg mL .rbx
-  r15 : reg md .r15 = reg mL .r15
+  df : md.df = ms.df
+  rsp : reg md .rsp = reg ms .rsp
+  r15 : reg md .r15 = reg ms .r15
   r13 : reg md .r13 = C.p
-  r14 : reg md .r14 = C.p + BitVec.ofNat 64 poolDispatchLock
+  lr : reg md L.lr = C.p + BitVec.ofNat 64 poolDispatchLock
+
+/-- **The lock busy** at `ms` (the outcome to `Mutex::lock_contended`): its word not `0`. -/
+def LockContended (C : CallG) (ms : MachineData) : Prop :=
+  ¬ WordAt ms.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 0
 
 /-- **The dispatch lock taken** (`.LBB507_46`, block 52's first directive): the state at the lock (`XHead`) at its machine `mL`,
-and the attempt's effect from there (`XLocked`). -/
+and the attempt's effect from there (`LockedG` for the `XOR` table's lock register R14). -/
 def AtXLocked (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ dS σT hv dT σ hc cp dp dJ σ' d2, ∃ mL : MachineData, st.pc = Host.addrOf (K0 + b52Offset) ∧
-    2 ≤ (C.Q .xor).idx (C.Q .xor).P 0 ∧ 2 ≤ C.T ∧ XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL ∧ XLocked C mL st.data
+    2 ≤ (C.Q .xor).idx (C.Q .xor).P 0 ∧ 2 ≤ C.T ∧ XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL ∧
+    LockedG C xorLay mL st.data
 
 end
 
 end
 
 public section
+
+/-- **The `XOR` table's attempt** (blocks 51, 52): busy out to `_86`, taken with the lock in R14. -/
+theorem xorLockCode : ∃ S0 S1, run xlockSeg (jumpTable xlockSeg) [7] 0 xlockS =
+    some [{ conds := [(cLock, true)], S := S0, stop := .at 7 },
+      { conds := [(cLock, false)], S := S1, stop := .out ".LRowSetAppend_86" }] ∧ LockLeaf xorLay S0 :=
+  ⟨_, _, wXLock, by decide, by decide +kernel, by decide, rfl, rfl, rfl, rfl⟩
+
+/-- **The `MUL` table's attempt** (blocks 180, 181): busy out to `_194`, taken with the lock in RBX. -/
+theorem mulLockCode : ∃ S0 S1, run mlockSeg (jumpTable mlockSeg) [7] 0 xlockS =
+    some [{ conds := [(cLock, true)], S := S0, stop := .at 7 },
+      { conds := [(cLock, false)], S := S1, stop := .out ".LRowSetAppend_194" }] ∧ LockLeaf mulLay S0 :=
+  ⟨_, _, wMLock, by decide, by decide +kernel, by decide, rfl, rfl, rfl, rfl⟩
+
+section
+variable [Host] {C : CallG} {L : LockLay}
+
+/-! ## The attempt, for any table -/
+
+theorem lockFree_cond {ms : MachineData} (h : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 0) :
+    cLock.eval (lockEnv C ms) = true := by
+  have hL1 : (lockEnv C ms).load 1 536 4 = BitVec.ofNat 64 0 := eval_load h
+  show CmpOp.apply .eq .W32 (BitVec.ofNat 64 0) ((lockEnv C ms).load 1 536 4) = true
+  rw [hL1]; decide
+
+theorem contended_of {ms : MachineData} (h : cLock.eval (lockEnv C ms) = false) : LockContended C ms :=
+  fun h0 ↦ by rw [lockFree_cond h0] at h; cases h
+
+/-- **The attempt's taken leaf gives `LockedG`** (`append_xlock`'s `post`, for layout `L`). -/
+theorem lockG_post {ms : MachineData} (hwf : (lockEnv C ms).WFRo) (hL0 : (lockEnv C ms).load 0 0 8 = C.p)
+    {S' : SState} {d : MachineData} (hm' : Match (lockEnv C ms) S' d) (hl : LockLeaf L S') : LockedG C L ms d := by
+  obtain ⟨hwi, hko, hwl, hsp, h15, h13, h14⟩ := hl
+  have hb1 : (lockEnv C ms).regions[1]? = some (C.p, poolBytes) := rfl
+  have kept : Kept ms.dmem d.dmem := hm'.kept_ro hwf
+  have same : SameOutside ms.dmem d.dmem (InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4) := fun q hq ↦ by
+    by_cases hin : InRange C.p poolBytes q
+    · have hi : (q - C.p).toNat < 640 := hin
+      have hoff : ¬ (536 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < 540) := fun ⟨h1, h2⟩ ↦ hq (by
+        unfold InRange poolDispatchLock
+        bv_omega)
+      have := hm'.mem 1 C.p poolBytes hb1 (q - C.p).toNat hi
+      unfold memByte at this
+      rw [keepsOff_none hko hi fun ab hab ↦ by
+        rw [List.mem_singleton] at hab
+        subst hab
+        exact hoff, addr_of_sub'] at this
+      exact this
+    · refine get?_of_unwritten hm' hwf hwi fun r' hr b sz hb hin' ↦ ?_
+      rw [List.mem_singleton] at hr
+      subst hr
+      rw [hb1] at hb
+      cases hb
+      exact hin hin'
+  have lock : WordAt d.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1 := by
+    have hb := hm'.bytesAt_write hb1 (o := 536) (n := 4) (by decide) (wroteAt_get hwl)
+    refine wordAt_of_digits (v := 1) (by decide) fun i hi ↦ ?_
+    have := hb i (by simpa using hi)
+    rw [show (536#64 : BitVec 64) = BitVec.ofNat 64 poolDispatchLock from rfl] at this
+    rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
+    rfl
+  exact ⟨kept, same, lock, hm'.df, hm'.regs .rsp _ hsp, hm'.regs .r15 _ h15, (hm'.regs .r13 _ h13).trans hL0,
+    (hm'.regs L.lr _ h14).trans (by
+      show BinOp.apply .add .W64 ((lockEnv C ms).load 0 0 8) (BitVec.ofNat 64 536) = C.p + BitVec.ofNat 64 poolDispatchLock
+      rw [hL0, add_apply]
+      rfl)⟩
+
+/-- **The attempt**, at a segment `seg` placed at `K` whose walk has the attempt's two leaves (the taken one at `7`, `LockLeaf L`;
+the busy one out to `lc`): the lock taken (`LockedG`) at `K + 7`, or `Mutex::lock_contended`'s path with the lock busy. -/
+theorem lock_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {S0 S1 : SState} {lc : Label}
+    (hw : run seg (jumpTable seg) [7] 0 xlockS =
+      some [{ conds := [(cLock, true)], S := S0, stop := .at 7 }, { conds := [(cLock, false)], S := S1, stop := .out lc }])
+    (hl : LockLeaf L S0) {st : MachineState} (hpc : st.pc = Host.addrOf (K + 0))
+    (hwf : (lockEnv C st.data).WFRo) (hL0 : (lockEnv C st.data).load 0 0 8 = C.p) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K + 7) ∧ LockedG C L st.data st'.data) ∨
+      (st'.pc = Kraken.label! lc ∧ LockContended C st.data)) st := by
+  have hm0 : Match (lockEnv C st.data) xlockS st.data := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ trivial ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
+    show (lockEnv C st.data).load 0 0 8 = C.p + BitVec.ofInt 64 0
+    rw [hL0, add_ofInt_zero]
+  refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
+    exact .done _ (.inl ⟨hpc', lockG_post hwf hL0 hm' hl⟩)
+  · rintro st' ⟨-, ⟨hc1, -⟩, hpc'⟩
+    exact .done _ (.inr ⟨hpc', contended_of hc1⟩)
+
+end
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {dS dT dJ d2 : DataMem}
@@ -120,7 +255,8 @@ theorem XHead.lockFree {md : MachineData} (r : XHead rt S C m dS σT hv dT σ hc
   obtain ⟨-, -, hmap, hnw, hlock, -⟩ := (h.pool hT).pool
   refine ⟨fun i hi ↦ ?_, hnw, apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
       ((h.pool hT).statics _ ⟨hT, .inl hin⟩).1 (.inr (.inl (inRange_ofLt hi))),
-    hlock.of_agree fun i hi ↦ hpm _ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide)
+    hlock.of_agree fun i hi ↦ hpm _ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi)
+      (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide)
       (by decide))⟩⟩
   rw [hpm _ ⟨hT, .inl (inRange_ofLt hi)⟩]
   exact hmap i hi
@@ -142,10 +278,8 @@ theorem append_xlock {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
   have hp : Placed xlockSeg (K0 + b51Offset) := xlockSeg_placed hcode
   obtain ⟨hpw, -⟩ := r.pool h.toAppendCallPre hT
   obtain ⟨hmapP, hnwP, hap, hfree⟩ := r.lockFree h hT
-  -- The walk: region 0 `POOL`'s 12 bytes, read only; region 1 the `Pool`.
-  let env : Env := { Env.ofMachine st.data [(addrOf poolLabel, poolStaticBytes), (C.p, poolBytes)] with roRegions := [0] }
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ ?_, h.pub.poolNw⟩, ⟨hmapP, hnwP⟩, trivial⟩ ?_
+  have hwf : (lockEnv C st.data).WFRo := by
+    refine Env.wf_of_ro (env := lockEnv C st.data) ⟨⟨fun i hi ↦ ?_, h.pub.poolNw⟩, ⟨hmapP, hnwP⟩, trivial⟩ ?_
     · obtain ⟨e, hs⟩ := r.poolBytes h.toAppendCallPre hi
       show (st.data.dmem.get? (addrOf poolLabel + BitVec.ofNat 64 i)).isSome
       rw [e]
@@ -162,77 +296,28 @@ theorem append_xlock {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
       cases h1
       cases h2
       exact hap
-  have hb1 : env.regions[1]? = some (C.p, poolBytes) := rfl
-  have hL0' : env.load 0 0 8 = BitVec.ofNat 64 C.p.toNat :=
+  have hL0' : (lockEnv C st.data).load 0 0 8 = BitVec.ofNat 64 C.p.toNat :=
     eval_load (by show WordAt st.data.dmem (addrOf poolLabel + BitVec.ofNat 64 0) 8 C.p.toNat
                   rw [add_ofNat_zero]; exact hpw)
-  have hL0 : env.load 0 0 8 = C.p := by rw [hL0', ofNat_toNat']
-  have hm0 : Match env xlockS st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ trivial ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
-    show env.load 0 0 8 = C.p + BitVec.ofInt 64 0
-    rw [hL0, add_ofInt_zero]
-  have hL1 : env.load 1 536 4 = BitVec.ofNat 64 0 :=
-    eval_load (by
-      show WordAt st.data.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 0
-      have := WordAt.zero_sub hfree (o := 0) (m := 4) (by decide)
-      rwa [add_ofNat_zero] at this)
-  have c_lock : (SBool.cmp .eq .W32 (.lit 0) (.load 1 536 4)).eval env = true := by
-    show CmpOp.apply .eq .W32 (BitVec.ofNat 64 0) (env.load 1 536 4) = true
-    rw [hL1]; decide
-  -- The state after the attempt, from a leaf's facts.
-  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [1] S' = true →
-      keepsOff 1 640 [(536, 540)] S'.mem = true → wroteAt 1 536 4 (.lit 1) S'.mem = true →
-      S'.reg .rsp = some (.reg .rsp) → S'.reg .rbx = some (.reg .rbx) → S'.reg .r15 = some (.reg .r15) →
-      S'.reg .r13 = some (.load 0 0 8) → S'.reg .r14 = some (.bin .add .W64 (.load 0 0 8) (.lit 536)) →
-      XLocked C st.data d := by
-    intro S' d hm' hwi hko hwl hsp hbx h15 h13 h14
-    have kept : Kept st.data.dmem d.dmem := hm'.kept_ro hwf
-    have same : SameOutside st.data.dmem d.dmem (InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4) := fun q hq ↦ by
-      by_cases hin : InRange C.p poolBytes q
-      · have hi : (q - C.p).toNat < 640 := hin
-        have hoff : ¬ (536 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < 540) := fun ⟨h1, h2⟩ ↦ hq (by
-          unfold InRange poolDispatchLock
-          bv_omega)
-        have := hm'.mem 1 C.p poolBytes hb1 (q - C.p).toNat hi
-        unfold memByte at this
-        rw [keepsOff_none hko hi fun ab hab ↦ by
-          rw [List.mem_singleton] at hab
-          subst hab
-          exact hoff, addr_of_sub'] at this
-        exact this
-      · refine get?_of_unwritten hm' hwf hwi fun r' hr b sz hb hin' ↦ ?_
-        rw [List.mem_singleton] at hr
-        subst hr
-        rw [hb1] at hb
-        cases hb
-        exact hin hin'
-    have lock : WordAt d.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1 := by
-      have hb := hm'.bytesAt_write hb1 (o := 536) (n := 4) (by decide) (wroteAt_get hwl)
-      refine wordAt_of_digits (v := 1) (by decide) fun i hi ↦ ?_
-      have := hb i (by simpa using hi)
-      rw [show (536#64 : BitVec 64) = BitVec.ofNat 64 poolDispatchLock from rfl] at this
-      rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
-      rfl
-    exact ⟨kept, same, lock, hm'.df, hm'.regs .rsp _ hsp, hm'.regs .rbx _ hbx, hm'.regs .r15 _ h15,
-      (hm'.regs .r13 _ h13).trans hL0,
-      (hm'.regs .r14 _ h14).trans (by
-        show BinOp.apply .add .W64 (env.load 0 0 8) (BitVec.ofNat 64 536) = C.p + BitVec.ofNat 64 poolDispatchLock
-        rw [hL0, add_apply]
-        rfl)⟩
+  have hL0 : (lockEnv C st.data).load 0 0 8 = C.p := by rw [hL0', ofNat_toNat']
+  have hfree4 : WordAt st.data.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 0 := by
+    have := WordAt.zero_sub hfree (o := 0) (m := 4) (by decide)
+    rwa [add_ofNat_zero] at this
+  obtain ⟨S0, S1, hw, hl⟩ := xorLockCode
   have hpc0 : st.pc = Host.addrOf (K0 + b51Offset + 0) := hpc.trans (by rw [Nat.add_zero])
-  refine walk_then hp wXLock hwf ⟨trivial, trivial, trivial⟩ hpc0 hm0 ⟨?_, ?_, trivial⟩
-  · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-    exact .done _ ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, st.data,
-      Eq.trans hpc' (by rw [Nat.add_assoc K0 b51Offset 7, xlocked_eq]), hn, hT, r,
-      post hm' (by decide) (by decide +kernel) (by decide) rfl rfl rfl rfl rfl⟩
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_lock] at hc1
-    cases hc1
-
+  refine (lock_run hp hw hl hpc0 hwf hL0).mono fun st' h' ↦ ?_
+  rcases h' with ⟨hpc', hx⟩ | ⟨-, hc⟩
+  · exact ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, st.data,
+      Eq.trans hpc' (by rw [Nat.add_assoc K0 b51Offset 7, xlocked_eq]), hn, hT, r, hx⟩
+  · exact absurd hfree4 hc
 end
 
 end
 
+#guard_axioms lockG_post
+#guard_axioms lock_run
+#guard_axioms xorLockCode
+#guard_axioms mulLockCode
 #guard_axioms append_xlock
 #guard_axioms XHead.poolMem
 #guard_axioms XHead.lockFree

@@ -26,6 +26,13 @@ release.
 The writes are exactly the window's bytes (`WinW`), all in the `Pool`'s `poolBytes` and off the lock's word (`WinW.pool`), and off
 the frame (the pool's memory is not `low`, `EntryOk.shared`). The state is the lock's (`XHead` at its machine `mL`) with what
 changed since (`XWin`).
+
+ONE PROOF FOR THE `XOR` AND THE `MUL` TABLE. The `MUL` table's window (blocks 183, 184, `mulWinSeg`) is the `XOR` table's but
+for the vtable's label and the stops' labels. `WinG C L tb n mL md`: the window written for table `tb`'s vtable and the layout
+`L` (`LockLay`: its guard slot `F + gs`, its task count's source `ts`); no register holds the lock (the guard's word does).
+`winG_post`: a window's leaf (`WinLeaf L tb`: its writes and registers, decided on
+the leaf), from the state at the guard's end (`WinPre`, `winPre_of` from `GuardedG`), gives `WinG`. `XWin` is `WinG xorLay .xor`;
+`mwin_leaves` checks the `MUL` table's leaf, `mwin_conds` its branches against the `XOR` table's.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -45,6 +52,9 @@ theorem xwinSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed xwinSeg (K
 /-- The window's start: region 0 the `Pool` (R13). -/
 def xwinS : SState := initRo [] [640] [(.r13, .ptr 0 0)]
 
+/-- The `MUL` table's window (blocks 183, 184) and `drain`'s call (185), which the walk does not enter. -/
+def mulWinSeg : List Directive := b183 ++ (b184 ++ b185)
+
 /-- **The window's bytes** in the `Pool` at `p`: the generation (`0`), `counter`, `entry`, `exited` (8 bytes each) and `job`
 (24 bytes). -/
 def WinW (p q : BitVec 64) : Prop :=
@@ -61,38 +71,80 @@ end
 
 set_option Elab.async false
 
--- The window, to the wake loop's setup, the empty-pool panic or `drain`'s call.
+-- The window, to the wake loop's setup, the empty-pool panic or `drain`'s call; the `MUL` table's.
 sym_walk wXWin := run xwinSeg (jumpTable xwinSeg) [17] 0 xwinS
+sym_walk wMWin := run mulWinSeg (jumpTable mulWinSeg) [17] 0 xwinS
 
 @[expose] public section
 
 section
 variable [Host]
 
-/-- **The job's window written**, for `n` tasks, from the machine `mL` at the lock to `md`: memory changed only at the lock's word
-(now `1`), the guard's word (the lock's address) and the window (`WinW`): the generation plus one, the counter, `entry` and
-`exited` `0`, the job's environment `F + 96`, vtable `Tbl.vt .xor` and task count `n`; RSP, R15 and the direction flag as at the
-lock; R13 the pool, R14 the lock's address, RBX the workers' bytes `24 T`, RBP `0`. -/
-structure XWin (C : CallG) (n : Nat) (mL md : MachineData) : Prop where
+/-- **What a window's leaf does**, for table `tb` and layout `L`: it writes only the `Pool` (region 0), there only the window's
+words: the generation plus one, `counter`, `entry`, `exited` `0`, the job's environment (`L.dat`), `tb`'s vtable and the task
+count (`L.cnt`); RSP (`L.sp`), R15, R13, RBP kept; RBX the workers' bytes. -/
+def WinLeaf (L : LockLay) (tb : Tbl) (S' : SState) : Prop :=
+  writesIn [0] S' = true ∧
+    keepsOff 0 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 536)] S'.mem = true ∧
+    wroteAt 0 0 8 (.bin .add .W64 (.load 0 0 8) (.lit 1)) S'.mem = true ∧ wroteAt 0 128 8 (.lit 0) S'.mem = true ∧
+    wroteAt 0 256 8 (.lit 0) S'.mem = true ∧ wroteAt 0 384 8 (.lit 0) S'.mem = true ∧
+    wroteAt 0 512 8 L.dat S'.mem = true ∧
+    wroteAt 0 520 8 (.label (Tbl.vtLabel tb)) S'.mem = true ∧ wroteAt 0 528 8 L.cnt S'.mem = true ∧
+    S'.reg .rsp = some L.sp ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.ptr 0 0) ∧
+    S'.reg .rbp = some (.reg .rbp) ∧
+    S'.reg .rbx = some (.bin .add .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3))
+      (.bin .mul .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3)) (.lit 2)))
+
+/-- **The job's window written, for table `tb`**: `XWin` with `tb`'s vtable and without the lock's register. -/
+structure WinG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop where
   kept : Kept mL.dmem md.dmem
   same : SameOutside mL.dmem md.dmem
-    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F 24) 8 q ∨ WinW C.p q)
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q ∨ WinW C.p q)
   lock : WordAt md.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  guard : WordAt md.dmem (slot C.F 24) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  guard : WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
   gen : WordAt md.dmem C.p 8 (BitVec.ofNat 64 (wordOf mL.dmem C.p 8) + BitVec.ofNat 64 1).toNat
   counter : WordAt md.dmem (C.p + BitVec.ofNat 64 poolCounter) 8 0
   entry : WordAt md.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 0
   exited : WordAt md.dmem (C.p + BitVec.ofNat 64 poolExited) 8 0
   data : WordAt md.dmem (C.p + BitVec.ofNat 64 poolJob) 8 (slot C.F 96).toNat
-  vtable : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 8)) 8 (Tbl.vt .xor).toNat
+  vtable : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 8)) 8 (Tbl.vt tb).toNat
   tasks : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 16)) 8 n
   df : md.df = mL.df
   rsp : reg md .rsp = reg mL .rsp
   r15 : reg md .r15 = reg mL .r15
   r13 : reg md .r13 = C.p
-  r14 : reg md .r14 = C.p + BitVec.ofNat 64 poolDispatchLock
   rbx : reg md .rbx = BitVec.ofNat 64 (24 * C.T)
   rbp : reg md .rbp = 0
+
+/-- The window's environment: region 0 the `Pool`, then the regions `extra` (none for the `XOR` and `MUL` tables), `ro` read
+only. -/
+def winEnv (C : CallG) (ms : MachineData) (extra : List (BitVec 64 × Nat)) (ro : List Nat) : Env :=
+  { Env.ofMachine ms ((C.p, ProverAsm.Runtime.poolBytes) :: extra) with roRegions := ro }
+
+/-- **The state at the guard's end that the window reads**, from the lock's machine `mL` to `ms`: the lock's and the guard's words
+(memory changed only there), the frame `F` in RSP, R15 as at the lock, R13 the pool, RBP `0`; the `Pool` mapped, its
+generation the lock's, its workers' count `T`, off the guard's word. The task count is `winG_post`'s `hcnt`, by its source. -/
+structure WinPre (C : CallG) (gs : Nat) (mL ms : MachineData) : Prop where
+  kept : Kept mL.dmem ms.dmem
+  same : SameOutside mL.dmem ms.dmem
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q)
+  lock : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
+  guard : WordAt ms.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  df : ms.df = mL.df
+  rsp : reg ms .rsp = C.F
+  rspL : reg mL .rsp = C.F
+  r15 : reg ms .r15 = reg mL .r15
+  r13 : reg ms .r13 = C.p
+  rbp : reg ms .rbp = 0
+  mapped : Mapped ms.dmem C.p ProverAsm.Runtime.poolBytes
+  nw : NoWrap C.p ProverAsm.Runtime.poolBytes
+  gen : WordAt ms.dmem C.p 8 (wordOf mL.dmem C.p 8)
+  len : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolWorkersLen) 8 C.T
+  t24 : 24 * C.T < 2 ^ 64
+  guardOff : ∀ q, WinW C.p q → ¬ InRange (slot C.F gs) 8 q
+
+/-- **The job's window written for the `XOR` table** (`WinG xorLay .xor`). -/
+abbrev XWin (C : CallG) (n : Nat) (mL md : MachineData) : Prop := WinG C 24 .xor n mL md
 
 /-- **At the wake loop's setup** (`.LBB507_75`): the state at the lock (`XHead`) at its machine `mL`, and what changed since
 (`XWin`). -/
@@ -115,6 +167,81 @@ theorem XWin.blocksLive {n : Nat} {mL md : MachineData} (x : XWin C n mL md) {σ
     (h : BlocksLive σ mL.dmem bs) : BlocksLive σ md.dmem bs :=
   fun b hb ↦ ⟨(h b hb).1, fun i hi ↦ x.kept _ ((h b hb).2.1 i hi), (h b hb).2.2⟩
 
+/-! ## The window, for any table -/
+
+/-- **A window's leaf gives `WinG`** (the `XOR` table's `append_xwin`'s `post`, for any table `tb`). -/
+theorem winG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : MachineData} (x : WinPre C L.gs mL ms)
+    {extra : List (BitVec 64 × Nat)} {ro : List Nat} (hwf : (winEnv C ms extra ro).WFRo)
+    (hsp : L.sp.eval (winEnv C ms extra ro) = reg ms .rsp) (hdat : L.dat.eval (winEnv C ms extra ro) = slot C.F 96)
+    (hcnt : (L.cnt.eval (winEnv C ms extra ro)).toNat = n) {S' : SState} {d : MachineData}
+    (hm : Match (winEnv C ms extra ro) S' d) (hl : WinLeaf L tb S') : WinG C L.gs tb n mL d := by
+  obtain ⟨hwi, hko, w0, w128, w256, w384, w512, w520, w528, hsp', h15, h13, hbp, hbx⟩ := hl
+  have hb0 : (winEnv C ms extra ro).regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
+  have hgenS : WordAt ms.dmem (C.p + BitVec.ofNat 64 0) 8 (wordOf mL.dmem C.p 8) := by
+    rw [add_ofNat_zero]; exact x.gen
+  have hLlen : (winEnv C ms extra ro).load 0 584 8 = BitVec.ofNat 64 C.T := eval_load x.len
+  have hL0 : (winEnv C ms extra ro).load 0 0 8 = BitVec.ofNat 64 (wordOf mL.dmem C.p 8) := eval_load hgenS
+  have e24 : (Sym.bin .add .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3))
+      (.bin .mul .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3)) (.lit 2))).eval (winEnv C ms extra ro) =
+      BitVec.ofNat 64 (24 * C.T) := by
+    show BinOp.apply .add .W64 (BinOp.apply .shl .W64 ((winEnv C ms extra ro).load 0 584 8) (BitVec.ofNat 64 3))
+      (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 ((winEnv C ms extra ro).load 0 584 8) (BitVec.ofNat 64 3))
+        (BitVec.ofNat 64 2)) = _
+    rw [hLlen, shl_apply _ _ (by decide), mul_apply, add_ofNat_apply]
+    exact congrArg (BitVec.ofNat 64) (by omega)
+  have kept : Kept ms.dmem d.dmem := hm.kept_ro hwf
+  have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
+      WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval (winEnv C ms extra ro)).toNat := fun ho hw ↦
+    wordAt_of_bytesAt (hm.bytesAt_write hb0 ho (wroteAt_get hw))
+  -- Off the window, memory is as at the guard.
+  have sameW : ∀ q, ¬ WinW C.p q → d.dmem.get? q = ms.dmem.get? q := fun q hq ↦ by
+    by_cases hin : InRange C.p ProverAsm.Runtime.poolBytes q
+    · have hi : (q - C.p).toNat < 640 := hin
+      have hoff : ∀ ab ∈ [((0 : Nat), (8 : Nat)), (128, 136), (256, 264), (384, 392), (512, 536)],
+          ¬ (ab.1 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < ab.2) := by
+        intro ab hab ⟨h1, h2⟩
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
+        refine hq ?_
+        unfold WinW InRange poolCounter poolEntry poolExited poolJob
+        rcases hab with rfl | rfl | rfl | rfl | rfl <;> simp only at h1 h2 <;> bv_omega
+      have := hm.mem 0 C.p ProverAsm.Runtime.poolBytes hb0 (q - C.p).toNat hi
+      unfold memByte at this
+      rw [keepsOff_none hko hi hoff, addr_of_sub'] at this
+      exact this
+    · refine get?_of_unwritten hm hwf hwi fun r' hr b sz hb hin' ↦ ?_
+      rw [List.mem_singleton] at hr
+      subst hr
+      rw [hb0] at hb
+      cases hb
+      exact hin hin'
+  have eGen : ((Sym.bin .add .W64 (.load 0 0 8) (.lit 1)).eval (winEnv C ms extra ro)) =
+      BitVec.ofNat 64 (wordOf mL.dmem C.p 8) + BitVec.ofNat 64 1 := by
+    show BinOp.apply .add .W64 ((winEnv C ms extra ro).load 0 0 8) (BitVec.ofNat 64 1) = _
+    rw [hL0, add_apply]
+  have hgen := wr (o := 0) (by decide) w0
+  rw [add_ofNat_zero, eGen] at hgen
+  have hdata := wr (by decide) w512
+  rw [hdat] at hdata
+  have htasks := wr (by decide) w528
+  rw [hcnt] at htasks
+  exact ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ by
+      simp only [not_or] at hq
+      exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
+    x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.pool.2 (inRange_ofLt hi),
+    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ x.guardOff _ hw (inRange_ofLt hi),
+    hgen, wr (by decide) w128, wr (by decide) w256, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
+    hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans hsp).trans (x.rsp.trans x.rspL.symm), (hm.regs .r15 _ h15).trans x.r15,
+    (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbx _ hbx).trans e24, (hm.regs .rbp _ hbp).trans x.rbp⟩
+
+omit [Host] in
+/-- **The guard's end feeds the window** (`WinPre`), with what the window reads of the `Pool`. -/
+theorem winPre_of {gs : Nat} {mL ms : MachineData} (g : GuardedG C gs mL ms) (hspL : reg mL .rsp = C.F)
+    (hmap : Mapped ms.dmem C.p ProverAsm.Runtime.poolBytes)
+    (hnw : NoWrap C.p ProverAsm.Runtime.poolBytes) (hgen : WordAt ms.dmem C.p 8 (wordOf mL.dmem C.p 8))
+    (hlen : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolWorkersLen) 8 C.T) (h24 : 24 * C.T < 2 ^ 64)
+    (hoff : ∀ q, WinW C.p q → ¬ InRange (slot C.F gs) 8 q) : WinPre C gs mL ms :=
+  ⟨g.kept, g.same, g.lock, g.guard, g.df, g.rsp.trans hspL, hspL, g.r15, g.r13, g.rbp, hmap, hnw, hgen, hlen, h24, hoff⟩
+
 /-! ## The run -/
 
 /-- **The job's window in `RowSet::append`'s `XOR` publication** (x86-64): from the guard (`AtXGuarded`), for a call with
@@ -130,7 +257,6 @@ theorem append_xwin {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S
   have E := h.entry hT .xor
   have hpa := (h.pool hT).pool
   obtain ⟨hmapP, hnwP, -, -⟩ := r.lockFree h hT
-  have hsp : reg st.data .rsp = C.F := x.rsp.trans r.frame.rsp
   have hn64 : (C.Q .xor).idx (C.Q .xor).P 0 < 2 ^ 64 := by
     have := r.frame.le
     have := hv.cap.isLt
@@ -164,20 +290,18 @@ theorem append_xwin {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S
         (offLock (o := 0) (k := 8) (by decide) (by decide) hi)
       rwa [add_ofNat_zero] at this
   -- The walk: region 0 the `Pool`.
-  let env : Env := { Env.ofMachine st.data [(C.p, ProverAsm.Runtime.poolBytes)] with roRegions := [] }
+  let env : Env := winEnv C st.data [] []
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ x.kept _ (hmapP i hi), hnwP⟩, trivial⟩ ?_
     intro r' r'' b b' m' m'' _ hne h1 h2
     have h1' : r' < 1 := (List.getElem?_eq_some_iff.mp h1).1
     have h2' : r'' < 1 := (List.getElem?_eq_some_iff.mp h2).1
     omega
-  have hb0 : env.regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
   have hm0 : Match env xwinS st.data := by
     refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .r13 = C.p + BitVec.ofInt 64 0
     rw [x.r13, add_ofInt_zero]
   have hLlen : env.load 0 584 8 = BitVec.ofNat 64 C.T := eval_load hLen
-  have hL0 : env.load 0 0 8 = BitVec.ofNat 64 (wordOf mL.dmem C.p 8) := eval_load hgenS
   have e24 : (Sym.bin .add .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3))
       (.bin .mul .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3)) (.lit 2))).eval env = BitVec.ofNat 64 (24 * C.T) := by
     show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.load 0 584 8) (BitVec.ofNat 64 3))
@@ -199,72 +323,22 @@ theorem append_xwin {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S
       (.bin .mul .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3)) (.lit 2))).eval env) (BitVec.ofNat 64 24)) = true
     rw [e24, eq_apply h24 (by decide)]
     simp only [Bool.not_eq_true', decide_eq_false_iff_not]; omega
-  -- The state after the window, from a leaf's facts.
-  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0] S' = true →
-      keepsOff 0 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 536)] S'.mem = true →
-      wroteAt 0 0 8 (.bin .add .W64 (.load 0 0 8) (.lit 1)) S'.mem = true → wroteAt 0 128 8 (.lit 0) S'.mem = true →
-      wroteAt 0 256 8 (.lit 0) S'.mem = true → wroteAt 0 384 8 (.lit 0) S'.mem = true →
-      wroteAt 0 512 8 (.bin .add .W64 (.reg .rsp) (.lit 96)) S'.mem = true →
-      wroteAt 0 520 8 (.label (Tbl.vtLabel .xor)) S'.mem = true → wroteAt 0 528 8 (.reg .r15) S'.mem = true →
-      S'.reg .rsp = some (.reg .rsp) → S'.reg .r15 = some (.reg .r15) → S'.reg .r13 = some (.ptr 0 0) →
-      S'.reg .r14 = some (.reg .r14) → S'.reg .rbp = some (.reg .rbp) →
-      S'.reg .rbx = some (.bin .add .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3))
-        (.bin .mul .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3)) (.lit 2))) →
-      XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL d := by
-    intro S' d hm hwi hko w0 w128 w256 w384 w512 w520 w528 hsp' h15 h13 h14 hbp hbx
-    have kept : Kept st.data.dmem d.dmem := hm.kept_ro hwf
-    have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
-        WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval env).toNat := fun ho hw ↦
-      wordAt_of_bytesAt (hm.bytesAt_write hb0 ho (wroteAt_get hw))
-    -- Off the window, memory is as at the guard.
-    have sameW : ∀ q, ¬ WinW C.p q → d.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ by
-      by_cases hin : InRange C.p ProverAsm.Runtime.poolBytes q
-      · have hi : (q - C.p).toNat < 640 := hin
-        have hoff : ∀ ab ∈ [((0 : Nat), (8 : Nat)), (128, 136), (256, 264), (384, 392), (512, 536)],
-            ¬ (ab.1 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < ab.2) := by
-          intro ab hab ⟨h1, h2⟩
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-          refine hq ?_
-          unfold WinW InRange poolCounter poolEntry poolExited poolJob
-          rcases hab with rfl | rfl | rfl | rfl | rfl <;> simp only at h1 h2 <;> bv_omega
-        have := hm.mem 0 C.p ProverAsm.Runtime.poolBytes hb0 (q - C.p).toNat hi
-        unfold memByte at this
-        rw [keepsOff_none hko hi hoff, addr_of_sub'] at this
-        exact this
-      · refine get?_of_unwritten hm hwf hwi fun r' hr b sz hb hin' ↦ ?_
-        rw [List.mem_singleton] at hr
-        subst hr
-        rw [hb0] at hb
-        cases hb
-        exact hin hin'
-    have winOff : ∀ q, WinW C.p q → ¬ InRange (slot C.F 24) 8 q := fun q hw hs ↦
-      poolLow q ⟨hT, .inl hw.pool.1⟩ (slot_range_low hF (by omega) hs)
-    have eData : (Sym.bin .add .W64 (.reg .rsp) (.lit 96)).eval env = slot C.F 96 := by
-      show BinOp.apply .add .W64 (reg st.data .rsp) (BitVec.ofNat 64 96) = _
-      rw [hsp, add_apply]
-      rfl
-    have eTasks : ((Sym.reg .r15).eval env).toNat = (C.Q .xor).idx (C.Q .xor).P 0 := by
-      show (reg st.data .r15).toNat = _
-      rw [x.r15, r.r15, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
-    have eGen : ((Sym.bin .add .W64 (.load 0 0 8) (.lit 1)).eval env) =
-        BitVec.ofNat 64 (wordOf mL.dmem C.p 8) + BitVec.ofNat 64 1 := by
-      show BinOp.apply .add .W64 (env.load 0 0 8) (BitVec.ofNat 64 1) = _
-      rw [hL0, add_apply]
-    have hgen := wr (o := 0) (by decide) w0
-    rw [add_ofNat_zero, eGen] at hgen
-    have hdata := wr (by decide) w512
-    rw [eData] at hdata
-    have htasks := wr (by decide) w528
-    rw [eTasks] at htasks
-    exact ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ by
-        simp only [not_or] at hq
-        exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
-      x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.pool.2 (inRange_ofLt hi),
-      x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ winOff _ hw (inRange_ofLt hi),
-      hgen, wr (by decide) w128, wr (by decide) w256, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
-      hm.df.trans x.df, (hm.regs .rsp _ hsp').trans x.rsp, (hm.regs .r15 _ h15).trans x.r15,
-      (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .r14 _ h14).trans x.r14,
-      (hm.regs .rbx _ hbx).trans e24, (hm.regs .rbp _ hbp).trans x.rbp⟩
+  -- The window's start (`WinPre`) from the guard's end.
+  have winOff : ∀ q, WinW C.p q → ¬ InRange (slot C.F 24) 8 q := fun q hw hs ↦
+    poolLow q ⟨hT, .inl hw.pool.1⟩ (slot_range_low hF (by omega) hs)
+  have hgen : WordAt st.data.dmem C.p 8 (wordOf mL.dmem C.p 8) := by
+    have := hgenS
+    rwa [add_ofNat_zero] at this
+  have hn15 : (reg mL .r15).toNat = (C.Q .xor).idx (C.Q .xor).P 0 := by
+    rw [r.r15, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+  have wp : WinPre C 24 mL st.data := winPre_of x r.frame.rsp (fun i hi ↦ x.kept _ (hmapP i hi)) hnwP hgen hLen h24 winOff
+  have hdat : xorLay.dat.eval env = slot C.F 96 := by
+    show BinOp.apply .add .W64 (reg st.data .rsp) (BitVec.ofNat 64 96) = _
+    rw [x.rsp.trans r.frame.rsp, add_apply]
+    rfl
+  have hcnt : (xorLay.cnt.eval env).toNat = (C.Q .xor).idx (C.Q .xor).P 0 := by
+    show (reg st.data .r15).toNat = _
+    rw [x.r15, hn15]
   have hpc0 : st.pc = Host.addrOf (K0 + b54Offset + 0) := hpc.trans (by rw [Nat.add_zero])
   refine walk_then hp wXWin hwf ⟨trivial, trivial, trivial, trivial⟩ hpc0 hm0 ⟨?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
@@ -272,11 +346,31 @@ theorem append_xwin {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S
     cases hc1
   · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
     exact .done _ ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc', hn, hT, r,
-      post hm' (by decide) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-        (by decide) rfl rfl rfl rfl rfl rfl⟩
+      winG_post (L := xorLay) (tb := .xor) wp hwf rfl hdat hcnt hm' ⟨by decide, by decide +kernel, by decide, by decide,
+        by decide, by decide, by decide, by decide, by decide, rfl, rfl, rfl, rfl, rfl⟩⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_24] at hc1
     cases hc1
+
+
+omit [Host] in
+/-- **The `MUL` window's leaf** (to `.LBB507_181` and to `drain`'s call) does what `WinLeaf mulLay .mul` says: `winG_post`
+takes it. -/
+theorem mwin_leaves : ∀ lf ∈ [(wMWin.S1 : SState)], WinLeaf mulLay .mul lf := by
+  intro lf hlf
+  simp only [List.mem_singleton] at hlf
+  subst hlf
+  exact ⟨by decide, by decide +kernel, by decide, by decide, by decide, by decide, by decide, by decide, by decide, rfl, rfl,
+    rfl, rfl, rfl⟩
+
+omit [Host] in
+/-- **The `MUL` window's walk is the `XOR` window's with the stops' labels moved** (`.LBB507_89` to `.LBB507_197`,
+`.LBB507_75` to `.LBB507_181`) and its leaf's state the `MUL` one: the branch conditions are the same. -/
+theorem mwin_conds :
+    (run mulWinSeg (jumpTable mulWinSeg) [17] 0 xwinS).map (List.map Leaf.conds) =
+      (run xwinSeg (jumpTable xwinSeg) [17] 0 xwinS).map (List.map Leaf.conds) := by
+  rw [wMWin, wXWin]
+  rfl
 
 end
 
@@ -284,6 +378,10 @@ end
 
 #guard_axioms WinW.pool
 #guard_axioms XWin.blocksLive
+#guard_axioms winG_post
+#guard_axioms winPre_of
+#guard_axioms mwin_leaves
+#guard_axioms mwin_conds
 #guard_axioms append_xwin
 
 end ProverX64V3Clmul.Trace.Append.Body

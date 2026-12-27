@@ -54,7 +54,8 @@ variable [Host]
 
 /-- **At the opening**, from the machine `mL` at the lock to `md`: memory changed only at the lock's word (now `1`), the guard's
 word and `WinP`: the job's environment `F + 96`, vtable `Tbl.vt .xor` and `n` tasks, `counter` and `exited` `0`; `Pool::entry`
-still closed; RSP, R15 and the direction flag as at the lock; R13 the pool, R14 the lock's address, RBP `0`. -/
+still closed; RSP, R15 and the direction flag as at the lock; R13 the pool, RBP `0`. No register holds the lock: the guard's
+word does. -/
 structure XOpenSt (C : CallG) (n : Nat) (mL md : MachineData) : Prop where
   kept : Kept mL.dmem md.dmem
   same : SameOutside mL.dmem md.dmem
@@ -71,7 +72,6 @@ structure XOpenSt (C : CallG) (n : Nat) (mL md : MachineData) : Prop where
   rsp : reg md .rsp = reg mL .rsp
   r15 : reg md .r15 = reg mL .r15
   r13 : reg md .r13 = C.p
-  r14 : reg md .r14 = C.p + BitVec.ofNat 64 poolDispatchLock
   rbp : reg md .rbp = 0
 
 /-- **At the opening store** (`movq $0, 256(%r13)`, directive 8 of block 54): the state `o` of the pool's contract. -/
@@ -136,9 +136,9 @@ theorem append_xopen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
       wroteAt 0 512 8 (.bin .add .W64 (.reg .rsp) (.lit 96)) S'.mem = true →
       wroteAt 0 520 8 (.label (Tbl.vtLabel .xor)) S'.mem = true → wroteAt 0 528 8 (.reg .r15) S'.mem = true →
       S'.reg .rsp = some (.reg .rsp) → S'.reg .r15 = some (.reg .r15) → S'.reg .r13 = some (.ptr 0 0) →
-      S'.reg .r14 = some (.reg .r14) → S'.reg .rbp = some (.reg .rbp) →
+      S'.reg .rbp = some (.reg .rbp) →
       XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL d := by
-    intro S' d hm hwi hko w128 w384 w512 w520 w528 hsp' h15 h13 h14 hbp
+    intro S' d hm hwi hko w128 w384 w512 w520 w528 hsp' h15 h13 hbp
     have kept : Kept st.data.dmem d.dmem := hm.kept_ro hwf
     have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
         WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval env).toNat := fun ho hw ↦
@@ -187,14 +187,13 @@ theorem append_xopen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
       ⟨v, hv1, hwv.of_agree fun i hi ↦ sameW _ fun hw ↦ by
         unfold WinP InRange poolCounter poolExited poolJob poolEntry at hw; bv_omega⟩,
       hm.df.trans x.df, (hm.regs .rsp _ hsp').trans x.rsp, (hm.regs .r15 _ h15).trans x.r15,
-      (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .r14 _ h14).trans x.r14,
-      (hm.regs .rbp _ hbp).trans x.rbp⟩
+      (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbp _ hbp).trans x.rbp⟩
   have hpc0 : st.pc = Host.addrOf (K0 + b54Offset + 0) := hpc.trans (by rw [Nat.add_zero])
   refine walk_then hp wXOpen hwf ⟨trivial, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
   exact .done _ ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc', hn, hT, r,
     post hm' (by decide) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-      rfl rfl rfl rfl rfl⟩
+      rfl rfl rfl rfl⟩
 
 end
 

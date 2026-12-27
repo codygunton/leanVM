@@ -151,7 +151,6 @@ theorem AtXOpen.winW {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Machine
       (by unfold poolJob; omega) (by unfold poolJob; omega) x.data, keepW (by unfold poolJob; omega) (by unfold poolJob; omega)
       (by unfold poolJob; omega) x.vtable, keepW (by unfold poolJob; omega) (by unfold poolJob; omega)
       (by unfold poolJob; omega) x.tasks, x.df, hrsp, (get64_set64_ne _ _ (by decide)).trans x.r15, hr13,
-      (get64_set64_ne _ _ (by decide)).trans x.r14,
       (show (o.data.regs.set64 .rbx (BitVec.ofNat 64 (24 * C.T))).get64 .rbx = _ from get64_set64_self _ _ _), hrbp⟩
     · simp only [not_or] at hq
       obtain ⟨h1, h2, h3⟩ := hq
