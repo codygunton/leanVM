@@ -121,14 +121,15 @@ section
 variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **The field `seg` at boundary `2`** for these sets and the words `sinkL` (`sinkAt2_segXN`). -/
+/-- **The field `seg` at boundary `2`** for these sets and the words `sinkL` (`sinkAt2_segXN`), for each
+`pre` of the runtime. -/
 theorem sinkAt2_segSets {ka kq : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ σ₀ : RtState} {c : Claim} {i : Nat} {m : MachineData}
+    (hSs : Absorb.fsz ≤ Ss) {σ σ₀ : RtState} {pr : RtState → Prop} {c : Claim} {i : Nat} {m : MachineData}
     {st : MachineState} {s : DataMem × (Claim → MLoc)}
     (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
@@ -138,23 +139,25 @@ theorem sinkAt2_segSets {ka kq : Nat}
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe (rt.at σ₀) (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m 2 s)
+    Eventually (SegStepIn Host.exe { rt with pre := pr } (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m 2 s)
         (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m 2 s))
       (fun st₁ ↦ AtStop st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st :=
-  sinkAt2_segXN (L := sinkL m0 (ctrWords m0 pin)) (Nd := blockClimb cx m0 pin (callRow cx m0 msg pin w i)) hpa hpq h hS
-    hRI hps hcx hfa hSs sinkL_ctr h2 hsees hbl hleaf hSl hSc hb hHM hS0 (fun _ hq ↦ hq) (fun _ hq ↦ hq) fun _ hq ↦ hq
+  sinkAt2_segXN (pr := pr) (L := sinkL m0 (ctrWords m0 pin))
+    (Nd := blockClimb cx m0 pin (callRow cx m0 msg pin w i)) hpa hpq h hS hRI hps hcx hfa hSs sinkL_ctr h2 hsees
+    hbl hleaf hSl hSc hb hHM hS0 (fun _ hq ↦ hq) (fun _ hq ↦ hq) fun _ hq ↦ hq
 
-/-- **The field `seg` at each boundary from `3` on** for these sets and the words `sinkL` (`sinkAtX_segN`). -/
+/-- **The field `seg` at each boundary from `3` on** for these sets and the words `sinkL` (`sinkAtX_segN`),
+for each `pre` of the runtime. -/
 theorem sinkAtX_segSets {ka kq b : Nat} (hb3 : 3 ≤ b)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    {σ σ₀ : RtState} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
+    {σ σ₀ : RtState} {pr : RtState → Prop} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)}
     (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b st s)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
@@ -163,7 +166,7 @@ theorem sinkAtX_segSets {ka kq b : Nat} (hb3 : 3 ≤ b)
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD b []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe (rt.at σ₀) (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s)
+    Eventually (SegStepIn Host.exe { rt with pre := pr } (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s)
         (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s))
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
@@ -174,8 +177,8 @@ theorem sinkAtX_segSets {ka kq b : Nat} (hb3 : 3 ≤ b)
       sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m (k + 3) s q := fun _ hq ↦ hq
   have hW : ∀ q, placeWr Ss m0 pin m (s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q →
       sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m (k + 3) s q := fun _ hq ↦ hq
-  refine sinkAtX_segN (L := sinkL m0 (ctrWords m0 pin)) hb3 hpa hpq h hS hRI hps hcx hfa sinkL_ctr hx hsees hSc hb hHM
-    hS0 (fun q hq ↦ hR q ?_) (fun q hq ↦ hW q (Or.inl hq)) (fun f lv F n hn q hq ↦ hR q ?_)
+  refine sinkAtX_segN (pr := pr) (L := sinkL m0 (ctrWords m0 pin)) hb3 hpa hpq h hS hRI hps hcx hfa sinkL_ctr hx hsees
+    hSc hb hHM hS0 (fun q hq ↦ hR q ?_) (fun q hq ↦ hW q (Or.inl hq)) (fun f lv F n hn q hq ↦ hR q ?_)
     fun f lv F n hn q hq ↦ hW q ?_
   · rcases hq with hq | hq | hq
     · exact Or.inl (Or.inl hq)
