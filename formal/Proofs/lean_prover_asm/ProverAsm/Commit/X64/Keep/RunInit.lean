@@ -78,7 +78,7 @@ theorem frame_off_base (m : MachineData) {j : Nat} (h : 8 ≤ j) (h' : j < Absor
   omega
 
 /-- The return address depends on RSP and the 8 bytes there. -/
-theorem retOf_same {x y : MachineData} (hr : rspOf x = rspOf y)
+theorem retOf_congr {x y : MachineData} (hr : rspOf x = rspOf y)
     (hd : ∀ i < 8, x.dmem.get? (rspOf y + BitVec.ofNat 64 i) = y.dmem.get? (rspOf y + BitVec.ofNat 64 i)) :
     retOf x = retOf y := by
   unfold retOf
@@ -90,12 +90,12 @@ def RetSlot (m : MachineData) (d : DataMem) (x : Int64) : Prop :=
 
 theorem RetSlot.mk_of {m y : MachineData} {x : Int64} (hr : rspOf y = frameBase m) (h : retOf y = x) :
     RetSlot m y.dmem x := fun z hz hd ↦
-  (retOf_same (hz.trans hr.symm) fun _ _ ↦ by rw [hd]).trans h
+  (retOf_congr (hz.trans hr.symm) fun _ _ ↦ by rw [hd]).trans h
 
 theorem RetSlot.of_mem {m : MachineData} {d d' : DataMem} {x : Int64} (h : RetSlot m d x)
     (hs : ∀ q, InRange (frameBase m) 8 q → d'.get? q = d.get? q) : RetSlot m d' x := fun y hy hd ↦ by
   rw [← h { y with dmem := d } hy rfl]
-  refine retOf_same rfl fun i hi ↦ ?_
+  refine retOf_congr rfl fun i hi ↦ ?_
   rw [hd]
   show d'.get? (rspOf y + _) = d.get? (rspOf y + _)
   rw [hy]
@@ -466,7 +466,7 @@ theorem run_seg1 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
             rdi := (hreg' .rdi (by decide)).trans hI.rdi
             rsi := (hreg' .rsi (by decide)).trans hI.rsi
             df := hdf'.trans hI.df
-            ret := (retOf_same hrs' fun _ _ ↦ by rw [hd']).trans hI.ret }
+            ret := (retOf_congr hrs' fun _ _ ↦ by rw [hd']).trans hI.ret }
         frame := by
           rw [hd']
           exact hfr1.of_regs fun r hr ↦ hreg' r (by rintro rfl; cases hr) }
@@ -516,7 +516,7 @@ theorem RunAt2.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
             rdi := hA.init.rdi
             rsi := hA.init.rsi
             df := hA.init.df
-            ret := (retOf_same (x := { st.data with dmem := M' }) (y := st.data) rfl fun j hj ↦ hsame _ (by
+            ret := (retOf_congr (x := { st.data with dmem := M' }) (y := st.data) rfl fun j hj ↦ hsame _ (by
               rw [hA.init.rsp]
               exact base_in hs.frame (ProverAsm.Runtime.inRange_add hj))).trans hA.init.ret }
         frame := hA.frame.of_mem hs.frame hsame }
