@@ -46,7 +46,8 @@ section
 variable [Kraken.Labels]
 
 /-- **`run_layers`' entry with a table of its own dimension `D`**, with `S` bytes of stack: `RunLayersPre` with `D` for
-the table, no list of live rows, and `memcpy`'s GOT slot. -/
+the table, no list of live rows, `memcpy`'s GOT slot, and the return address and the stack arguments in one piece, the
+arguments apart from the buffer: the code reads them again in each sweep. -/
 structure RunLayersWidePre (S D : Nat) (ev tb : BitVec 64) (a : RunLayersArgs) (m : MachineData) : Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -72,6 +73,7 @@ structure RunLayersWidePre (S D : Nat) (ev tb : BitVec 64) (a : RunLayersArgs) (
     stackArg m 5 = 0
   live : a.live = none
   argsMap : Mapped m.dmem (off (rspOf m) 8) 48
+  argsOff : NoWrap (rspOf m) 56 ∧ Apart (off (rspOf m) 8) 48 a.bufPtr (8 * a.buf.length)
   layers : a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ D ∧ D ≤ 63 ∧ a.sub < 2 ^ a.outer
 
 /-- The bytes that the call may read: the table, the read-only tables, the source, the GOT slot, the buffer, the stack
@@ -380,7 +382,7 @@ theorem layers_call {k N0 : Nat} (hR : RunLayersWide N0) (hN : N0 + 560 ≤ N) :
         off_lines q (hlines q (hsrc q hq)) hs⟩, apart_of hs0 hb0 fun q hq hq' =>
           T.scr_off H hrest (hsrc q hq) (hbuf q hq')⟩, ?_, ⟨hstk 1 64 (by simp),
       hstk 2 X.y.gp.layer (by simp), hstk 3 X.y.gp.layer (by simp), hstk 4 bl (by simp), hstk 5 0 (by simp)⟩, rfl,
-      fun i hi => (H.loop.foot _ (.inr (.inl (hargm i hi)))).1,
+      fun i hi => (H.loop.foot _ (.inr (.inl (hargm i hi)))).1, ⟨?_, apart_of (by decide) hb0 fun q hq hq' => ?_⟩,
       ⟨Nat.le_refl _, Nat.le_add_right _ _, hok.layer_g, T.lane.dim, hsub⟩⟩
     · have e := dn_toNat h0 h560
       have h16 := H.loop.pre.2.2.2.2.1
@@ -410,6 +412,16 @@ theorem layers_call {k N0 : Nat} (hR : RunLayersWide N0) (hN : N0 + 560 ≤ N) :
       have := T.lane.dim
       rw [h9, BitVec.toNat_ofNat]
       omega
+    · have e := dn_toNat h0 h560
+      have h1 := h0.1
+      have h2 := h0.2.1
+      show (rspOf st.data).toNat + 56 ≤ 2 ^ 64
+      rw [hsp, e]
+      omega
+    · -- the arguments are on the claim's stack, and the buffer is in the worker's lines
+      have h := hargm (q - off (rspOf st.data) 8).toNat hq
+      rw [BarFix.at_off] at h
+      exact H.loop.off T.site T.co (.inr (hbw q hq')) h
   have hval : ∀ r < X.y.rows, ∀ l < 64, layersWide X.y.gp.D a r l = X.y.blockG bl x t r l := fun r hr l hl =>
     blockG_eq hok hx (buf := lanesOf 64 xs) (src := lanesOf 64 ys)
       (fun i hi j hj => lanes_ofFn (R := X.y.rows) (fun r l => X.y.msgG x t r l) hi hj)
