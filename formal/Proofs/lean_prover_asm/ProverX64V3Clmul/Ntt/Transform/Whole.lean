@@ -1,19 +1,17 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.WholePre
+public import ProverX64V3Clmul.Ntt.Transform.WholeParts
 public import ProverX64V3Clmul.Ntt.Transform.WholeJoin
-public import ProverX64V3Clmul.Ntt.Transform.WpLand
-public import ProverX64V3Clmul.Ntt.Transform.DpStart
-public import ProverX64V3Clmul.Ntt.Transform.DpSite
 public import ProverX64V3Clmul.Ntt.Transform.SkSite
 import ProverX64V3Clmul.Ntt.Transform.DpPost
+import ProverX64V3Clmul.Ntt.Transform.DpPool
+import ProverX64V3Clmul.Ntt.Transform.DpOpen
 import ProverX64V3Clmul.Ntt.Transform.HaPost
 import ProverX64V3Clmul.Ntt.Transform.HaJoin
 import ProverX64V3Clmul.Ntt.Transform.HiEnd
 import ProverX64V3Clmul.Ntt.Transform.Plan3
 import ProverX64V3Clmul.Ntt.Transform.Transpose
 import ProverX64V3Clmul.Ntt.Transform.Tls1
-public import ProverX64V3Clmul.Ntt.Replicate.FnProof
 import ProverAsm.Heavy
 
 /-!
@@ -28,10 +26,8 @@ The parts of `transform`, one after the other, from its first directive to its r
 | `Call.Parts.hand` | 1160 | the return |
 | `Call.Parts.deep` | 1021 | the return |
 
-`WholeParts` has the placed code, the contracts of the C library and of the pool, and the bounds between the stacks.
-
-**One part is open here**, `Call.DeepOpen`: the deep pass's task closure, as the claims of its dispatch and as a call on
-the caller's thread.
+`WholeParts` (`WholeParts.lean`) has the placed code, the contracts of the C library and of the pool, and the bounds
+between the stacks.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -50,56 +46,6 @@ set_option Elab.async false
 
 section
 variable [Host]
-
-/-- **What `transform`'s run takes besides its precondition**, its code at `k`, for a runtime `rt`, `S` bytes of stack,
-and the sink's calls with `Ss`: `__tls_get_addr` runs with `Sc` bytes, the transpose's callees with `St`, a claim with
-`Sg`, and `memcpy` with `Sr` in the task closure of `source::replicate`. -/
-structure WholeParts (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off k Sc St Sg Sr : Nat) : Prop where
-  code : NativeRustcX64.Placed AdditiveNttF64Transform.code k
-  tile : ∃ kt, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt
-  run : ∃ kg, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg
-  handOver : ∃ kh, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0.code kh
-  replicate : ∃ kr, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.SourceReplicate.code kr
-  replTask : ∃ kt, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kt
-  register : ∃ kr, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr
-  alloc : ∃ ka, NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka
-  finish : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf
-  numeric : ∃ ks kl k0 k1 k2 kt, NumPlaced ks kl k0 k1 k2 kt
-  tls : TlsGetAddrSpec rt Sc tb
-  plt : PltJmp "__tls_get_addr"
-  tlm : TlmCallees rt St tb
-  lib : LoneLib rt tb
-  drain : DrainSpecMachine rt Sg cell off
-  drainRepl : DrainSpecMachine rt (replStack Sr) cell off
-  memcpy : MemcpySpec Sr
-  tlsStack : Sc + 624 ≤ S
-  tlmStack : tlmStack St + 624 ≤ S
-  claimStack : Sg + 1384 ≤ S
-  replRoom : rt.budget ≤ Sr
-  replTls : Sc + 176 + 624 ≤ S
-  replBound : replStack Sr + drainFrame + 176 + 624 ≤ S
-  sinkStack : Ss + 32 ≤ Sg
-  room : rt.budget + 2384 ≤ Sg
-
-/-- `WholeParts` for the call `c`. -/
-abbrev Call.Parts (c : Call) (Ss k Sc St Sg Sr : Nat) : Prop :=
-  WholeParts c.rt c.S Ss c.cell (c.sc.tbs 0) c.sc.off k Sc St Sg Sr
-
-/-- **At `transform`'s return**, with its postcondition. -/
-def Call.Returned (c : Call) (st : MachineState) : Prop :=
-  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data
-
-/-- **What is open of the deep pass**, the claims' stack `S` bytes, the sink's `Ss`:
-
-- `dispatch`: at the dispatch (1036) the trampoline of `DeepPass::in_place`'s closure meets the pool's contract;
-- `inline`: the closure's call on the caller's thread (1149) ends at 1156, after the sink's last call, or at a stop. -/
-structure Call.DeepOpen (c : Call) (k S Ss : Nat) (it : BitVec 64) (Bad : BitVec 64 → Prop) : Prop where
-  dispatch : ∀ ls σ (s : MachineState), c.DeepSet it ls σ s.data → s.pc = Host.addrOf (k + 1036) →
-    2 ≤ c.a.windowRows / 2 ^ c.a.blockLog c.T → 2 ≤ c.T → c.TrampAt deepSite it k S Ss ls σ s.data.dmem Bad
-  inline : ∀ ls σ (s : MachineState), c.DeepSet it ls σ s.data → s.pc = Host.addrOf (k + 1149) →
-    (c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ∨ c.T = 1) → Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧ ∃ bs ls' σ', c.EndAt it true bs ls' σ' st.data) s
 
 /-- **After the setup**: the transpose's call on the caller's thread (424), its dispatch (305), or, with no transpose,
 the passes' call of `__tls_get_addr` (438). -/
@@ -219,7 +165,7 @@ theorem Call.Parts.hand {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
   rcases h1 with ⟨hpc, -, hT⟩ | ⟨hpc, -⟩
   · exact (hS.at1246 E.pre hP E.offShared E.inl E.pub hv hT).returns hk hkh E.pre hP hBad E.itOk E.offShared E.pub hv
       E.inl E.caller E.callerPool E.sink (by have : drainFrame = 128 := rfl; omega)
-      (by have := H.room; omega) H.sinkStack H.drain hst hC hfr hpc
+      (by have := H.room; omega) (Nat.le_trans (Nat.add_le_add_left (by decide) _) H.sinkStack) H.drain hst hC hfr hpc
   · refine (hS.inlined hk E.pre hP E.pub E.inl E.sink (by omega) hsink hst hC hfr hpc).bind fun s2 h2 => ?_
     rcases h2 with h2 | ⟨hpc, hw, _, _, h2⟩
     · exact .done _ (.inl h2)
@@ -229,9 +175,9 @@ theorem Call.Parts.hand {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
 /-- **The deep pass**, from its call of `__tls_get_addr` (1021), with its job in the frame, to the return, or a stop. -/
 theorem Call.Parts.deep {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
     (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
-    (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
+    (hBad : ∀ q, Bad q → InHole q) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q)
-    (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) (hO : c.DeepOpen k Sg Ss it Bad) {s : MachineState}
+    (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) (hO : c.DeepOpen k it) {s : MachineState}
     (h : c.AtM k it c1021 c.Deep s) (hE : c.DeepEnv s.data.dmem) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Returned st) s := by
   have hk := H.code
@@ -239,25 +185,27 @@ theorem Call.Parts.deep {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
   have hv := E.vt _ deepVt_mem
   refine (h.deepSet hk E.pre hP E.itOk E.offShared E.pub E.inl E.caller E.callerPool E.inTaskTls E.sink hC H.tlsStack
     H.tls H.plt he hE).bind fun s1 ⟨σ, ls, hS, h1⟩ => ?_
-  rcases h1 with ⟨hpc, hn, hT⟩ | ⟨hpc, hn⟩
-  · exact hS.returns hk E.pre hP E.itOk E.offShared E.pub hv E.inl E.caller E.callerPool E.sink
-      (by have : drainFrame = 128 := rfl; omega) (by have := H.room; omega) H.drain hst hC hfr hT
-      (hO.dispatch ls σ s1 hS hpc hn hT) hpc
+  rcases h1 with ⟨hpc, -, hT⟩ | ⟨hpc, hn⟩
+  · obtain ⟨_, hkc⟩ := H.deepTask
+    obtain ⟨_, hka⟩ := H.alloc
+    obtain ⟨_, hkf⟩ := H.finish
+    obtain ⟨_, hkr⟩ := H.register
+    obtain ⟨_, _, _, _, _, _, hN⟩ := H.numeric
+    have h2 := H.room
+    have h3 : drainFrame = 128 := rfl
+    exact hS.returns hk E.pre hP E.itOk E.offShared E.pub hv E.inl E.caller E.callerPool E.sink
+        (by omega) (by omega) H.drain hst hC hfr hT
+        (hS.tramp E.pre hP hBad E.offShared E.pub hv E.inl E.sink E.tls E.winNe hC hfr hkc hka hkf hkr
+          (hN.wide (Nat.le_refl 1824)) (by omega) H.sinkStack (by omega) (by omega) hT) hpc
   · refine (hO.inline ls σ s1 hS hpc hn).bind fun s2 h2 => ?_
     rcases h2 with h2 | ⟨hpc, hbx, _, _, _, h2⟩
     · exact .done _ (.inl h2)
     · exact (h2.deepReturns hk E.pre hP E.itOk E.offShared E.pub E.inl E.caller E.callerPool E.sink hC hbx hpc).mono
         fun _ => .inr
 
-/-- **`transform` meets its contract** for a sink with a split initializer, given the task closure of
-its deep pass (`hdeep`). -/
+/-- **`transform` meets its contract** for a sink with a split initializer. -/
 theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
-    (hBad : ∀ q, Bad q → InHole q) (H : WholeParts rt S Ss cell tb off k Sc St Sg Sr)
-    (hdeep : ∀ c : Call, c.exe = Host.exe → c.rt = rt → c.S = S → c.cell = cell → c.sc.tbs 0 = tb → c.sc.off = off →
-      c.Entry c.inTask →
-      TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0 →
-      SinkSpec c.rt Ss c.a.sink c.j c.J c.H → c.j.Steps → c.j.Composes c.J c.H →
-      (∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) → c.DeepOpen k Sg Ss c.inTask Bad) :
+    (hBad : ∀ q, Bad q → InHole q) (H : WholeParts rt S Ss cell tb off k Sc St Sg Sr) :
     TransformSpecOnce Bad rt S Ss cell tb off := by
   intro σ T pool wp sc a j J Hp htb hoff hsink hst hC hfr m hP
   subst htb hoff
@@ -271,7 +219,7 @@ theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell
     rcases h2 with h2 | h2 | ⟨h2, h3⟩
     · exact .done _ (.inl h2)
     · exact hH.hand E hP hBad hsink hst hC hfr rfl h2
-    · exact hH.deep E hP hst hC hfr rfl (hdeep c rfl rfl rfl rfl rfl rfl E hP hsink hst hC hfr) h2 h3
+    · exact hH.deep E hP hBad hst hC hfr rfl (hH.deepOpen E hP hsink hst hC hfr) h2 h3
   rw [show Kraken.label! transformLabel = Host.addrOf (k + 0) from H.code.label (j := 0) rfl]
   exact run.mono fun _ => Or.symm
 

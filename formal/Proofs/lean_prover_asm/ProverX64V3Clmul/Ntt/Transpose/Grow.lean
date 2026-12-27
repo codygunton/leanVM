@@ -135,7 +135,7 @@ theorem LineIn.all {l : BitVec 64 × Nat} : LineIn X64.Conf.all x l :=
 
 /-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity: to `c379` with the lines
 grown, or to a stop. -/
-theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
+theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel))
     {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
@@ -280,7 +280,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
   have hneed : len < needOf x := by unfold needOf; omega
   rw [reserveLbl_eq] at hpc
   refine Eventually.mono (At2.callS (H' := Hh x) (P' := fun g d ↦ ∃ l, PG x 69 l g d) hA hm hpc
-    (hres σ1 (hdrOf l)) hpre rfl
+    (hres σ1 (hdrOf l)) ⟨hpre, by rw [hrsiN, hrdx]; unfold needOf; omega⟩ rfl
     (σ := [(69, .load 8 24 8), (70, v70S)]) (res := []) (resM := []) (p := 14)
     (lim := [(0, 0, 104), (8, 0, 8)]) (clim := [(8, 8, 24)]) (cp := [])
     (Rc := fun a ↦ σ1.own a ∨ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a ∨

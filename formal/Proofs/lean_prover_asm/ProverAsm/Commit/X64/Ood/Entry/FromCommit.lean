@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 `commit_ood`: the run of `commit_keeping` (3267 to 3673, `keep_start`) and then `entry_ood_placed` (3673 to 3748). What
 the second needs of the state at 3673, `CommitPost` and the clear direction flag, is the first's end: `finish` returns
 with the flag clear (`finishSpecF_placed`) and nothing after it changes it. All premises on memory speak of 3267:
-`CommitPre`, `OodEntry`, and what the commitment's proof leaves open there (`KeepOpen`).
+`CommitPre`, `OodEntry`, a message not at the null address, and what the commitment's proof leaves open there
+(`KeepOpen`).
 
 Of the commitment's callees `finish` and its drop come from their placed code. `MerkleBuilder::new` (`NewSpec`),
 `AdditiveNttF64::standard` (`StandardSpec`) and `transform` (`TransformSpecOnce InHole`) stay premises by contract.
@@ -63,6 +64,7 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hSd : duplexStack + frameSize ≤ Sr) (hSr : Sr + 8 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hmsg : proveCommitLoc.msg m0 ≠ 0)
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSD : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
@@ -76,7 +78,8 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
       AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   refine (Keep.keep_start hp hSn hnew hSD hstd (by omega) hmal (by omega) hfree hSm hmc (by omega)
-    (Keep.finishSpecF_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h e hopen).bind fun s hs => ?_
+    (Keep.finishSpecF_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h
+    (.of_ood h (by omega) e hmsg) hopen).bind fun s hs => ?_
   rcases hs with ⟨hpc, hq, hdf⟩ | hs
   swap
   · exact .done _ (.inr hs)

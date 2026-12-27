@@ -22,7 +22,8 @@ claims of `S0` bytes only. `RuntimeContracts rt S0 Sw` has it for each stack fro
 - `commitFrames`, `commitFrames_fit`: the frames' numbers, from the two stacks of the end statement.
 - `ood_new`: the field `ood` holds at them.
 
-`transform`, `rows` and `commit` have no proof. For `rows` no stack of its claims is known.
+`transform` and `commit` hold with more clauses in their preconditions (`Keep/CommitField.lean`). `rows` has no proof,
+and no stack of its claims is known.
 -/
 
 namespace ProverAsm.Commit.X64
@@ -146,12 +147,12 @@ theorem dispatch_room (S0 : Nat) :
     ht.replicate, hj.deep, hj.handOver⟩
 
 /-- **The frames' numbers**: `commit` is the deepest of `standard`, `transform`, `commit` and `ood`, and it is
-`max 280 S0 + 37312`. The workers need `max 280 S0 + 36552`. So an entry of the prover with `commitStack S0` bytes below
+`max 280 S0 + 37944`. The workers need `max 280 S0 + 36552`. So an entry of the prover with `commitStack S0` bytes below
 `prove_execution`'s frame has room for the four calls. -/
 theorem commitFrames_fit (S0 Sw layers rows off : Nat) :
     let F := commitFrames S0 Sw layers rows off
     F.standard + 8 ≤ F.commit ∧ F.transform + 8 ≤ F.commit ∧ F.ood ≤ F.commit ∧
-      F.commit = max 280 S0 + 37312 ∧ jobStack S0 = max 280 S0 + 36552 := by
+      F.commit = max 280 S0 + 37944 ∧ jobStack S0 = max 280 S0 + 36552 := by
   obtain ⟨-, -, -, he⟩ := commit_fits (Nat.le_refl S0) (Nat.le_refl (jobStack S0)) (Nat.le_refl (commitStack S0))
   obtain ⟨-, h2, -, h4⟩ := stack_eqs S0
   have hs : max S0 invStack + 6656 ≤ commitStack S0 := he.standard

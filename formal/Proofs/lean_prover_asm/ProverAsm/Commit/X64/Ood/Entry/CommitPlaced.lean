@@ -70,6 +70,7 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
     (hSd : duplexStack + frameSize ≤ Sr) (hSr : Sr + 8 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hmsg : proveCommitLoc.msg m0 ≠ 0)
     (hcal : CallocSpec rt S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hSD : max S0 invStack + 6656 ≤ S)
     (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
@@ -89,7 +90,7 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
     Standard.standard_spec hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega))
   exact commit_ood hp hpF hpD hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
-    hplt hdr hS0 hSd hSr htb hoff h e
+    hplt hdr hS0 hSd hSr htb hoff h e hmsg
     (by simp only [Merkle.Sc, ProverAsm.Statement.Keccak.keccakFStack]; omega) hnew (by omega) hstd (by omega) hmc hSt
     htr hopen
 

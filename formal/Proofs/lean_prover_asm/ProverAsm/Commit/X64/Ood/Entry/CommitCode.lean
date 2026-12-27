@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Ood.Entry.CommitPlaced
 public import ProverAsm.Commit.X64.Keep.KeepPlaced
 public import ProverAsm.Commit.X64.Keep.CommitCode
 public import ProverAsm.Commit.X64.Keep.StackBudget
+public import ProverAsm.Commit.X64.Keep.TransformCode
 import ProverAsm.Heavy
 
 /-!
@@ -16,16 +17,18 @@ import ProverAsm.Heavy
 - the stack bounds from `commit_fits`: `jobStack S0 ≤ Sw` and `commitStack S0 ≤ S`;
 - the sink's part (`KeepOpen`) from its placed code and the loaded image (`keepOpen_image`).
 
-Open premises, each with no proof yet: `TransformSpecOnce InHole` (`transform`'s contract at these stacks),
-`ImageSource` (the loaded image at 3267), `OodEntry` and `CommitPre` (the state at 3267), and that the message is not at
-the null address.
+`transform`'s contract is proved at these stacks (`Keep/TransformCode.lean`). The proof is for the runtime with the
+budget `S0` (`Runtime.withBudget`), and no fact of the statement reads the budget.
+
+Open premises, each with no proof yet: `ImageSource` (the loaded image at 3267), `OodEntry` and `CommitPre` (the state
+at 3267), that the message is not at the null address, and `BcmpSpecDf` (`bcmp` leaves the direction flag clear).
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit (TransformSpecOnce)
-open ProverAsm.Commit.X64.Keep (commitCode CommitCode sinkStack jobStack transformStack commitStack commit_fits)
+open ProverAsm.Commit.X64.Keep (commitCode CommitCode jobStack commitStack commit_fits
+  transform_code)
 open ProverAsm.Commit.X64.Absorb (CodePlaced absorbCode)
 open ProverAsm.Commit.X64.Ood
 open ProverAsm.Statement.TranscriptTier (VecHdr rootObserved)
@@ -38,15 +41,14 @@ variable [Host] {rt : Runtime} {S0 Sw S : Nat} {σ0 : RtState} {T : Nat} {pool w
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 : MachineData} {k : Nat}
 
-/-- **`commit_keeping` and `ood_sample`, from the caller's host and the runtime's contracts.** `k` is the place of
-`prove_execution`. -/
-theorem commit_ood_code (hP : CodePlaced commitCode)
+/-- `commit_ood_code` for a runtime whose budget is the contracts' own. -/
+theorem commit_ood_budget (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S)
-    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hR : RuntimeContracts rt S0 Sw tb cell off) (hbudget : rt.budget = S0)
+    (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
-    (hmsg : proveCommitLoc.msg m0 ≠ 0)
-    (htr : TransformSpecOnce InHole rt (transformStack S0) (sinkStack S0) cell tb off) :
+    (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg))
@@ -56,6 +58,7 @@ theorem commit_ood_code (hP : CodePlaced commitCode)
         (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
       AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP
+  have htr := transform_code hC hR hbudget hbc hSw
   obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, hpma, hfree, -, htls, hplt, -⟩, hdr, honce⟩ := hR
   obtain ⟨hs, hj, -, he⟩ := commit_fits hb hSw hS
   obtain ⟨_, hpN⟩ := hC.builderNew
@@ -80,10 +83,28 @@ theorem commit_ood_code (hP : CodePlaced commitCode)
   obtain ⟨_, hpd⟩ := hC.fillEqDoubling
   obtain ⟨_, hpj⟩ := hC.claimShim2
   exact commit_ood_placed hp hpN hpK hpS hpI hpG hpF hpD hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hb
-    hmal hrea hpma hfree htls hplt (hdr _ hj.evalRuntime hj.evalWorkers) he.eval he.sample he.ood htb hoff h e hcal hmc
-    hms he.standard he.transform htr
+    hmal hrea hpma hfree htls hplt (hdr _ hj.evalRuntime hj.evalWorkers) he.eval he.sample he.ood htb hoff h e hmsg hcal
+    hmc hms he.standard he.transform htr
     (Keep.keepOpen_image (hP.mono (List.subset_append_left _ _)) (honce _) hcal hms hmc hb hs.absorb h
-      (Nat.le_trans (Nat.le_add_left _ _) he.runtime) hI hmsg)
+      (Nat.le_trans (Nat.le_add_left _ _) he.runtime) hI)
+
+/-- **`commit_keeping` and `ood_sample`, from the caller's host and the runtime's contracts.** `k` is the place of
+`prove_execution`. -/
+theorem commit_ood_code (hP : CodePlaced commitCode)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S)
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
+    (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
+      OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
+        (rootObserved sponge (commitRoot m0 msg))
+        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m ∧
+      OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
+        (rootObserved sponge (commitRoot m0 msg))
+        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
+      AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+  exact commit_ood_budget (rt := rt.withBudget S0) hP hp hR.withBudget rfl hSw hS htb hoff h e hI hmsg hbc
 
 end
 

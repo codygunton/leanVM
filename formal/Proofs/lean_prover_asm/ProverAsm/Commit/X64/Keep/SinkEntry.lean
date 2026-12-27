@@ -1,21 +1,21 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.PoolOff
-public import ProverAsm.Commit.X64.Keep.CallOff
+public import ProverAsm.Commit.X64.Keep.KeepTls
 import ProverAsm.Heavy
 
 /-!
 # `IN_TASK`'s byte and the sink's vtable against the published job
 
 `Call.SinkOff` (`Ntt/Transform/HaPool.lean`) has three facts that no clause of `transform`'s entry gives. Here they are
-at each call of `transform` in `commit_keeping`, from `CommitPre`, `OodEntry` and `ReadPlaced` (which `ImageSource`
+at each call of `transform` in `commit_keeping`, from `CommitPre`, `KeepTls` and `ReadPlaced` (which `ImageSource`
 gives, `Keep/ImagePlaced.lean`).
 
 - `job_slot`: the `call` slot of the sink's vtable is not one of the job's bytes.
 - `job_inTask`: `IN_TASK`'s byte is not of the job, its heap with it, and not of its `Fresh`.
-- `sink_off`: the three facts as the clause `InTaskOff` of `TransformPreOnce`.
-- `call_inTask`: `IN_TASK` is `0` at the call. The byte is `OodEntry`'s (`OodEntry.inTask`), and no code from the start
-  to the call changes it: `transform` sets it and clears it again, so an earlier call keeps it.
+- `fragSame_inTask`: `IN_TASK` is `0` at the call. No code from the start to the call changes it: `transform` sets it
+  and clears it again, so an earlier call keeps it.
+- `sink_off`: these facts as the clause `InTaskOff` of `TransformPreOnce`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -41,10 +41,8 @@ theorem readAddrs_cases [Kraken.Labels] {m0 : MachineData} {q : BitVec 64} (hq :
     · exact .inr ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hin⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat} {cx : Ctx} {pin : JPins}
-  {sponge : LeanVM.Protocol.Compile.Sponge} {proof : List UInt8}
-  {pv : ProverAsm.Statement.TranscriptTier.VecHdr} {p : BitVec 64}
 
 /-- A protected byte off the frame's two slots and off `sinkRo` is not one of the job's bytes. -/
 theorem not_readJ (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
@@ -73,32 +71,27 @@ theorem job_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 /-- **`IN_TASK`'s byte is not of the published job**, its heap with it, and not of its `Fresh`, at a call of
 `transform`. -/
 theorem job_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hS : 8 ≤ S)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m0) (hS : 8 ≤ S)
     (hR : ReadPlaced S σ0 T pool wp cell sc m0) {σp : RtState} {dp : MachineData}
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d) :
     ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
       ¬ keepArena σ0 T sc lanes m0 pin (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
-  obtain ⟨hP, hf⟩ := inTask_start h ho hS
+  have hP := ho.it.prot
   refine ⟨fun hx => hx.elim ?_ fun hx => rtMem_not_prot (keep_heap_src hps hJ hx) hP, fun hx => rtMem_not_prot hx.1 hP⟩
-  exact not_readJ h hS hps hP (hf 1344 328 (by decide)) (hf 296 8 (by decide))
+  exact not_readJ h hS hps hP (ho.it.slot h (o := 1344) (by decide)) (ho.it.slot h (o := 296) (by decide))
     fun ⟨r, hr, hx⟩ => hR.inTask ⟨r, List.mem_cons_of_mem _ hr, hx⟩
 
 /-- **`IN_TASK` is `0` wherever the fragment's memory is the start's but for what it writes** (`FragSame`). -/
 theorem fragSame_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hS : 8 ≤ S) {d : MachineData}
-    (hf : FragSame S σ0 pool wp T sc m0 d) : d.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = some 0 := by
-  have hmem : Ood.Entry.itR sc ∈ Ood.Entry.heldR sc m0 msg := List.mem_cons_of_mem _ List.mem_cons_self
-  obtain ⟨hsome, hoff⟩ := held_offStart h hS ho hmem (ProverX64V3Clmul.Ntt.Transform.self_one _)
-  refine (offStart_same h hf hsome hoff).trans ?_
-  have hb := ho.inTask.2.byte (i := 0) (by decide)
-  rwa [show sc.tbs 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = sc.tbs 0 + addrOf inTaskDtpoffLabel from
-    BitVec.add_zero _] at hb
+    (ho : KeepTls S σ0 T pool wp cell sc msg m0) {d : MachineData}
+    (hf : FragSame S σ0 pool wp T sc m0 d) : d.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = some 0 :=
+  (offStart_same h hf ho.it.mapped ho.it.off).trans ho.zero
 
 /-- **`transform`'s clause on `IN_TASK`** (`InTaskOff`), at a call of `commit_keeping`. -/
 theorem sink_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hS : 8 ≤ S)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m0) (hS : 8 ≤ S)
     (hR : ReadPlaced S σ0 T pool wp cell sc m0) {σp : RtState} {dp : MachineData}
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d)
@@ -108,20 +101,7 @@ theorem sink_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       (readHeap lanes m0 pin) d :=
   have ⟨h1, h2⟩ := job_inTask h ho hS hR hps hJ
   ⟨fun _ hq => job_slot h hS hR hps hq, fun _ hq e => hR.inTask ⟨_, List.mem_cons_self, e ▸ hq⟩,
-    ⟨h1, fun hx => h2 (hj _ hx)⟩, fragSame_inTask h ho hS hf⟩
-
-/-- **`IN_TASK` is `0` at each call of `transform`**: the walk `wL` from the loop's head `cL` ends at the call in
-`e`. -/
-theorem call_inTask (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hS : 8 ≤ S)
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st e : MachineState}
-    {rel : Option (BitVec 64 → Prop)}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL P g st rel)
-    (hm : Match (cL.envAt k g st.data) wL.S0 e.data) :
-    e.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = some 0 := by
-  have hrs : cL.rs[0]? = some (17, 2888 + 8) := rfl
-  obtain ⟨-, -, hwr⟩ := wL_ok
-  exact fragSame_inTask h ho hS (fragSame_leaf h hA hrs (by decide) hm (by decide) hwr)
+    ⟨h1, fun hx => h2 (hj _ hx)⟩, fragSame_inTask h ho hf⟩
 
 end
 
@@ -131,6 +111,5 @@ end
 #guard_axioms job_inTask
 #guard_axioms fragSame_inTask
 #guard_axioms sink_off
-#guard_axioms call_inTask
 
 end ProverAsm.Commit.X64.Keep

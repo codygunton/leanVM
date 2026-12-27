@@ -18,7 +18,8 @@ The commitment's proofs ask for many bounds between stacks. `S0` is the stack of
 - `sinkStack S0`: the sink's;
 - `jobStack S0`: a claim's on the pool. The deepest job is the deep pass's closure, whose frame is 160 bytes with the
   return address, over the sink;
-- `transformStack S0`: `transform`'s. The deepest path is `transform` (624), `drain` (`drainFrame`), the job;
+- `transformStack S0`: `transform`'s. The deepest path is `transform` (624), the gathered pass that runs its job with no
+  worker (760), the job; a dispatch takes less (`drainFrame`);
 - `commitStack S0`: `prove_execution`'s below its frame, from 3267 to 3748: `transform`'s with its return address.
 
 `commit_fits` gives every bound from three: the runtime's budget is at most `S0`, `jobStack S0` at most the workers'
@@ -46,20 +47,20 @@ def sinkStack (S0 : Nat) : Nat := Absorb.absorbStack S0
 def jobStack (S0 : Nat) : Nat := sinkStack S0 + 160
 
 /-- `transform`'s stack. -/
-def transformStack (S0 : Nat) : Nat := jobStack S0 + drainFrame + ProverX64V3Clmul.Ntt.Transform.fsz
+def transformStack (S0 : Nat) : Nat := jobStack S0 + 760 + ProverX64V3Clmul.Ntt.Transform.fsz
 
 /-- **The commitment's stack** below `prove_execution`'s frame. -/
 def commitStack (S0 : Nat) : Nat := transformStack S0 + 8
 
 /-- The numbers. -/
 theorem stack_eqs (S0 : Nat) : sinkStack S0 = max 280 S0 + 36392 ∧ jobStack S0 = max 280 S0 + 36552 ∧
-    transformStack S0 = max 280 S0 + 37304 ∧ commitStack S0 = max 280 S0 + 37312 := by
+    transformStack S0 = max 280 S0 + 37936 ∧ commitStack S0 = max 280 S0 + 37944 := by
   have h1 : sinkStack S0 = leafHashStack S0 + 16528 := rfl
   have h2 : leafHashStack S0 = 48 + 16584 + 8 + max (hashManyStack S0) S0 := rfl
   have h3 : hashManyStack S0 = 48 + 32 + 3136 + 8 + max keccakFStack S0 := rfl
   have h4 : keccakFStack = 48 + 104 + 128 := rfl
   have h5 : jobStack S0 = sinkStack S0 + 160 := rfl
-  have h6 : transformStack S0 = jobStack S0 + 128 + 624 := rfl
+  have h6 : transformStack S0 = jobStack S0 + 760 + 624 := rfl
   have h7 : commitStack S0 = transformStack S0 + 8 := rfl
   omega
 
@@ -97,6 +98,8 @@ structure TransformFits (S0 Ss Sj St : Nat) : Prop where
   transposeCall : S0 + 856 ≤ St
   handOver : Ss + 624 ≤ St
   deep : Ss + 160 + 624 ≤ St
+  claim : Sj + 1384 ≤ St
+  replicateCall : S0 + 176 + 624 ≤ St
 
 /-- `prove_execution`'s bounds, each callee with its return address: `transform`, the runtime, `new`, `standard`,
 `finish`, and `ood_sample`'s callees at `Sr`. -/
@@ -128,7 +131,7 @@ theorem commit_fits {b S0 Sw S : Nat} (hb : b ≤ S0) (hw : jobStack S0 ≤ Sw) 
       (?_ : leafHashStack S0 + 16528 ≤ _), (?_ : hashManyStack S0 + 16528 ≤ _),
       (?_ : 112 + hashManyStack S0 + 16528 ≤ _)⟩,
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, (?_ : S0 ≤ 64 + S0), (?_ : 64 + S0 ≤ _), hw, ?_, ?_⟩,
-    ⟨?_, ?_, (?_ : 64 + S0 + 128 + 176 + 624 ≤ _), ?_, (?_ : 176 + 56 + S0 + 624 ≤ _), ?_, ?_, ?_⟩,
+    ⟨?_, ?_, (?_ : 64 + S0 + 128 + 176 + 624 ≤ _), ?_, (?_ : 176 + 56 + S0 + 624 ≤ _), ?_, ?_, ?_, ?_, ?_⟩,
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, (?_ : 296 + 112 ≤ _)⟩⟩
   all_goals omega
 

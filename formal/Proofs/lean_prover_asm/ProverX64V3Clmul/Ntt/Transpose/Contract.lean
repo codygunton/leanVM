@@ -223,12 +223,18 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
       NewLiveIn σ σ' T lines (Function.update lines 0 l0) []) ∧
     SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = m.df ∧ HoleKept m m'
 
+/-- **The contract of `pcs`'s `do_reserve_and_handle` on `Vec<Line>`**, for a length whose sum with the lines to add
+does not overflow (`Ntt/Transpose/ReserveCall.lean` proves it). -/
+def ReserveLinesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h, SpecOrStop (Kraken.label! pcsReserveSym) (fun m ↦ ReservePreFor lineBytes lineBytes true rt S σ h m ∧
+    (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 64) (ReservePostFor lineBytes lineBytes rt S σ h)
+
 /-- The contracts the closure calls, each with `S` bytes of stack: `memcpy`, `memset`,
 `__tls_get_addr` on the thread's block `tb` and its PLT entry, `register`, and `pcs`'s
 `do_reserve_and_handle` on `Vec<Line>`. -/
 def TlmCallees [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   MemcpySpec S ∧ MemsetSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
-    Runtime.Register.RegisterSpec rt S ∧ ReserveSpecFor pcsReserveSym lineBytes lineBytes true rt S
+    Runtime.Register.RegisterSpec rt S ∧ ReserveLinesSpec rt S
 
 /-- **The closure's contract**, with `S` bytes of stack for its callees, on the dispatcher's block of
 thread-local storage `tb` (worker `0`'s), `SCRATCH` at `@DTPOFF` `off`. -/

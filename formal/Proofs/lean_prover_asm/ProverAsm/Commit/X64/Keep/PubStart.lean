@@ -12,13 +12,13 @@ import ProverAsm.Heavy
 /-!
 # `commit_keeping`'s contract with the published job
 
-`keep_start` runs `commit_keeping` from one start. `keep_spec` runs it from each start that has `CommitPre`, `OodEntry`,
-the loaded image (`ImageSource`) and a message that is not at the null address. `transform`'s contract is
+`keep_start` runs `commit_keeping` from one start. `keep_spec` runs it from each start that has `CommitPre`, `KeepTls`
+and the loaded image (`ImageSource`). `transform`'s contract is
 `TransformSpecOnce InHole`, and the sink's job is `readJobP`: its bytes are `readJ` with the read-only memory, its heap
 is `readHeap`, and its claims' steps are `runLab`, with the flags' allocation as a step of its own and the claim that
 allocates them in the model's state. The model's flags are at `2^62`, in the hole.
 
-`KeepOpen` is what this module leaves open at a start: the loaded image, the message's address, and the sink's code
+`KeepOpen` is what this module leaves open at a start: the loaded image, and the sink's code
 (`KeepSink`, `Keep/SinkGoal.lean`). `Keep/SinkCallees.lean` proves `KeepSink` from the placed code and the contracts of
 its callees. The job's
 facts are proved here: `SinkJob.Steps` (`pubJob_steps`), `SinkJob.Composes` (`readHeap_composes`), `Linearizable` and
@@ -66,11 +66,10 @@ theorem readJobP_same (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lan
   merkleJob_same.trans merkleJob_same.symm
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0`, with `S` bytes of stack: the loaded image
-(`ImageSource`) and that the message is not at the null address, which `CommitPre` does not give, and the sink's code
-(`KeepSink`). -/
+(`ImageSource`), which `CommitPre` does not give, and the sink's code (`KeepSink`). -/
 def KeepOpen (rt : Runtime) (S Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ImageSource S σ0 T cell sc m0 ∧ proveCommitLoc.msg m0 ≠ 0 ∧ KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0
+  ImageSource S σ0 T cell sc m0 ∧ KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0
 
 end
 
@@ -93,14 +92,13 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {sponge : LeanVM.Protocol.Compile.Sponge} {proof : List UInt8} {pv : ProverAsm.Statement.TranscriptTier.VecHdr}
-    {p : BitVec 64} (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
-  obtain ⟨hI0, hmsg, hopen⟩ := hopen
+  obtain ⟨hI0, hopen⟩ := hopen
   have hP := hI0.placed h
   obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
   refine keep_runF hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr (Ss := 2 ^ 64)
@@ -144,7 +142,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
           (job_inputs h hS hI0 hps hsi hN hJ fun _ hq => hq))
       (fun _ _ _ _ _ _ _ _ _ hf hJ => sink_off h ho hS hP hps hf hJ fun _ hq => hq)
       (fun _ _ _ _ _ _ _ _ _ hd hdi hsi h8 hrt hf hN hbuf hJ =>
-        call_mem h ho hI0 hmsg hSr hd hdi hsi h8 hrt hf hJ.2.2.1.2.1 hN hbuf)
+        call_mem h ho hI0 hSr hd hdi hsi h8 hrt hf hJ.2.2.1.2.1 hN hbuf)
       fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
         exact runWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),
@@ -157,8 +155,8 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
       (b_of_pin h hps).1 (ups_of_pin hps).1 (ups_of_pin hps).2 (keepX_step hcx hbb)⟩
 
 /-- **`commit_keeping`'s contract from the starts that hold the loaded image**: from 3267 to 3673 of `code` placed at
-`k`, `CommitSpec`'s run from each start with `CommitPre`, with `ImageSource` and a message not at the null address. The
-sink's code is asked at these starts only (`KeepSink`).
+`k`, `CommitSpec`'s run from each start with `CommitPre`, `KeepTls` and `ImageSource`. The sink's code is asked at these
+starts only (`KeepSink`).
 
 The premises are the placed `code`, the contracts of the callees with their stacks, and `KeepSink` (`hopen`).
 `keep_spec_placed` (`Keep/KeepPlaced.lean`) has no `hopen`, and lists what is left. -/
@@ -173,12 +171,11 @@ theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off
     ∀ σ0 T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673))
         (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧
-          (∃ sponge proof pv p, Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) ∧
-          ImageSource S σ0 T cell sc m0 ∧ proveCommitLoc.msg m0 ≠ 0)
+          KeepTls S σ0 T pool wp cell sc msg m0 ∧ ImageSource S σ0 T cell sc m0)
         (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
-  fun σ0 T pool wp sc msg htb hoff m0 ⟨h, ⟨_, _, _, _, ho⟩, hI, hmsg⟩ =>
+  fun σ0 T pool wp sc msg htb hoff m0 ⟨h, ho, hI⟩ =>
     (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr hl0 hl htb hoff h ho
-      ⟨hI, hmsg, hopen σ0 T pool wp sc msg m0 h hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
+      ⟨hI, hopen σ0 T pool wp sc msg m0 h hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
 
 #guard_axioms keep_start
 #guard_axioms keep_spec
