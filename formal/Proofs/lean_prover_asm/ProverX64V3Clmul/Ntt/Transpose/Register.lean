@@ -328,11 +328,12 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
   · exact .inl h
   · exact .inr (.inl h)
 
-/-- **After `register`, `.L…_13`**: the state byte set to `0` (alive). -/
-theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+/-- **After `register`, `.L…_13`**: the state byte set to `0` (alive). The run writes that byte only. -/
+theorem c365_c98L (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
     Eventually C.tr
-      (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) ∧
+        SameOutside st.data.dmem st'.data.dmem (· = x.cell + 32#64)) st := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
   let env := c365.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
@@ -345,7 +346,6 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
       rw [(cell_vals hx hb8 hrt).1] at h
       exact absurd h (by decide), trivial⟩
   intro st' ⟨hm, _, hpc⟩
-  refine .done _ ⟨gOf [] env, ?_⟩
   have hok := w365_0
   have hwi : writesWithin w365.S0 [(8, 32, 33)] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -354,6 +354,7 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
   have hW := hm.sameOutside_within hA.wf hwi
   have hs32 : SameOutside st.data.dmem st'.data.dmem (· = x.cell + 32#64) :=
     hW.mono fun a h ↦ cell_lim32 hb8 h
+  refine .done _ ⟨⟨gOf [] env, ?_⟩, hs32⟩
   have hb : st'.data.dmem.get? (x.cell + 32#64) = some 0 := by
     have h := hm.bytesAt_write hb8 (o := 32) (n := 1) (v := .lit 0) (by decide) fun i hi ↦ by
       obtain rfl : i = 0 := by omega
@@ -375,6 +376,13 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
     (fun q hq ↦ aliasesV_eval (c := c98) hx rfl hHG hVG hmo' q hq)
     (fun q hq ↦ by simp [c98, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w365_cov (H' := Hh x (gOf [] env)) fun _ h ↦ h) hP'
+
+/-- `c365_c98L` without its frame. -/
+theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
+    Eventually C.tr
+      (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) st :=
+  (c365_c98L hp hx hin hA).monoR fun _ h ↦ h.1
 
 end
 

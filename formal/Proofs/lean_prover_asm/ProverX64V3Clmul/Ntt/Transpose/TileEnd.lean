@@ -33,8 +33,9 @@ theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hm : Match (c30.envAt k g st.data) S st'.data) (hwi : writesWithin S [(8, 0, 8)] = true)
     (hfl : ∀ i < 8, findWrite 8 i S.mem = some (.bin .add .W64 (.load 8 0 8) (.lit 1), i)) :
     Done x ((g 30).toNat + 1) st'.data.dmem ∧ MemOk x st'.data.dmem ∧ RtNow x st'.data ∧
-      ∀ a, InLim (c30.envAt k g st.data) [(8, 0, 8)] a → InRange x.cell scratchCellBytes a := by
-  obtain ⟨⟨hHG, -, hlo, hhi, hdone, hmo, -⟩, l, len, hIn, -, -, -, hcop⟩ := hA.p
+      (∀ a, InLim (c30.envAt k g st.data) [(8, 0, 8)] a → InRange x.cell scratchCellBytes a) ∧
+      ∃ l len, 0 < l.2 ∧ RtIn x st'.data l len 0 := by
+  obtain ⟨⟨hHG, -, hlo, hhi, hdone, hmo, -⟩, l, len, hIn, hcl, -, -, hcop⟩ := hA.p
   obtain ⟨_, _, hF0, _⟩ := id hIn
   let env := c30.envAt k g st.data
   have h0 := hx.tlsT
@@ -67,16 +68,22 @@ theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     · exact hdone t' h1 h
     · obtain rfl : t' = (g 30).toNat := by omega
       exact hcop.words
-  exact ⟨hD.trans hx (by omega) hW hFoot, hmo.trans hx hW hFoot,
-    (rtNow_iff hx).mpr ⟨l, len, RtIn.frame' hx hIn hk hW (fun p hp ↦ .inr (.inr (hWc p hp))) hF1⟩, hWc⟩
+  have hIn1 := RtIn.frame' hx hIn hk hW (fun p hp ↦ .inr (.inr (hWc p hp))) hF1
+  have hl : 0 < l.2 := by
+    have := hx.chunk_pos
+    have := hF0.2.2.2.1.2
+    omega
+  exact ⟨hD.trans hx (by omega) hW hFoot, hmo.trans hx hW hFoot, (rtNow_iff hx).mpr ⟨l, len, hIn1⟩, hWc,
+    l, len, hl, hIn1⟩
 
 /-- **A tile's end** (`c30`): the borrow released, then the return with every tile done (`TlmPost`), or
-the head with the next tile. -/
-theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+the head with the next tile. The scratch has lines, at rest. -/
+theorem c30_stepL (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st (rtRel x.Rel)) :
-    Eventually C.tr (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-        TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st := by
+    Eventually C.tr (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+        TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data ∧ x.t + 1 = (reg x.m0 .rdx).toNat) ∨
+      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) ∧
+      ∃ l len, 0 < l.2 ∧ RtIn x st'.data l len 0) st := by
   obtain ⟨⟨hHG, hVG, hlo, hhi, -, -, hdf⟩, -⟩ := hA.p
   let env := c30.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
@@ -95,8 +102,8 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
       decide ((g 30).toNat + 1 = (reg x.m0 .rdx).toNat) :=
     eq_cond (add_eval v30 lit_eval) v3 hti (reg x.m0 .rdx).isLt
   refine At2.walkR C.lift hp hA (valR_in (c := c30) hx rfl rfl (by decide) hA hin hHG hVG) w30
-    ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ?_),
-    fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ?_), trivial⟩
+    ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ?_,
+    fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- The return.
     have he := cond hc.1
     rw [cE] at he
@@ -105,11 +112,13 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
     have hwi : writesWithin w30.S0 [(8, 0, 8)] = true := by
       simp only [exitOk, Bool.and_eq_true] at hok
       exact hok.2
-    obtain ⟨hD, -, hrt, hWc⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).1
+    obtain ⟨hD, -, hrt, hWc, hln⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).1
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
     obtain ⟨σ, l, hst, -, hh⟩ := hrt
-    refine ⟨h1, h2, by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst⟩,
-      saved_rt _ h3 fun _ ↦ hx.rel_rtMem, (hm.df.trans hdf).trans hx.1.symm, hh⟩
+    refine ⟨.inl ⟨h1, h2, ⟨by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst⟩,
+      saved_rt _ h3 fun _ ↦ hx.rel_rtMem, (hm.df.trans hdf).trans hx.1.symm, hh⟩, ?_⟩, hln⟩
+    swap
+    · rw [← he, hHG.2.2.2.2.2.2]
     rcases h with h | h | h | h
     · obtain ⟨q, hq, rest⟩ := h
       simp only [c30, base, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -136,7 +145,7 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
     have hwi : writesWithin w30.S1 [(8, 0, 8)] = true := by
       simp only [edgeOk2, Bool.and_eq_true] at hok
       exact hok.1.1.2
-    obtain ⟨hD, hmo, hrt, -⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).2
+    obtain ⟨hD, hmo, hrt, -, hln⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).2
     let g' := gOf [(30, .bin .add .W64 (.var 30) (.lit 1))] env
     have e30 : (g' 30).toNat = (g 30).toNat + 1 := by
       show ((Sym.bin .add .W64 (.var 30) (.lit 1)).eval env).toNat = _
@@ -150,10 +159,10 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
       · show (g' 30).toNat < (reg x.m0 .rdx).toNat
         rw [e30]; omega
       · rw [e30]; exact hD
-    refine ⟨g', hA.next_out (B := head) (H' := Hh x) (P' := Ph { x with t := x.t + 1 }) hm hpc hok
+    refine ⟨.inr ⟨g', hA.next_out (B := head) (H' := Hh x) (P' := Ph { x with t := x.t + 1 }) hm hpc hok
       (fresh2_none (B := head) (by decide))
-      (fun q hq ↦ aliasesH_eval (x := { x with t := x.t + 1 }) (c := head) hx rfl hHG' hmo q hq) (fun q hq ↦ by simp [head] at hq)
-      (fun a h ↦ ?_) hP⟩
+      (fun q hq ↦ aliasesH_eval (x := { x with t := x.t + 1 }) (c := head) hx rfl hHG' hmo q hq)
+      (fun q hq ↦ by simp [head] at hq) (fun a h ↦ ?_) hP⟩, hln⟩
     rcases h with h | h
     · exact .inl (covered_all (ex := []) (fun _ _ ↦ rfl) w30_cov h)
     · refine .inr (.inl ?_)
@@ -163,6 +172,14 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C
       · exact .inl ⟨t, h1, by omega, h⟩
       · exact .inr h
       · exact .inl ⟨(g 30).toNat, hlo, by omega, h⟩
+
+/-- `c30_stepL` without the scratch. -/
+theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+        TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨
+      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st :=
+  (c30_stepL hp hx hin hA).monoR fun _ h ↦ h.1.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 end
 

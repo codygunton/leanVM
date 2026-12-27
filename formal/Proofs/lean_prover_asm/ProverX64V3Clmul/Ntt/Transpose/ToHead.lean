@@ -676,12 +676,14 @@ theorem aliasesH_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat �
       hmap.2.2.2.1)]
     exact base_at hb7
 
-/-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. -/
-theorem c17_head (hp : Placed code k) (hx : Ok x)
+/-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. The run writes the
+call's stack only. -/
+theorem c17_headL (hp : Placed code k) (hx : Ok x)
     (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {C : X64.Conf}
     (hin : BodyIn C x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st (rtRel x.Rel)) :
-    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) st := by
+    Eventually C.tr (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) ∧
+      SameOutside st.data.dmem st'.data.dmem (scratchRet x.m0 x.n)) st := by
   obtain ⟨g20, g21, g22, g29, g41, hmo, hrt, hdf⟩ := hA.p
   refine At2.walkR C.lift hp hA (body_cut_in (c := c17) hx (l := [(20, 16), (21, 8), (22, 24)]) rfl rfl (by decide)
     hA hin (fun h ↦ absurd h (by decide)) ⟨ro_read cl_mem g20, ro_read fp_mem g21, ro_read view_mem g22, trivial⟩)
@@ -689,7 +691,6 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
   intro st' ⟨hm, _, hpc⟩
   let σ : List (Nat × Sym) := [(23, .load 5 0 8), (30, .var 4)]
   let env := c17.envAt k g st.data
-  refine .done _ ⟨gOf σ env, ?_⟩
   have hok := w17_0
   have hwi : writesWithin w17.S0 [(0, 8, 88)] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -698,6 +699,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
   have hW := hm.sameOutside_within hA.wf hwi
   have hWs : ∀ a, InLim env [(0, 8, 88)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := c17) rfl (g17_eq hA) (by decide) h).1
+  refine .done _ ⟨⟨gOf σ env, ?_⟩, hW.mono hWs⟩
   have hmap := hx.capture
   have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
   have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
@@ -809,6 +811,14 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
         · exact (hts.2.2.2.1 _ hin).2 h
     · simp [head, rsH, rs0] at hq
   · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41, by rw [e30, ht]⟩ hmo'
+
+/-- `c17_headL` without its frame. -/
+theorem c17_head (hp : Placed code k) (hx : Ok x)
+    (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {C : X64.Conf}
+    (hin : BodyIn C x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) st :=
+  (c17_headL hp hx hlt ht hin hA).monoR fun _ h ↦ h.1
 
 end
 
