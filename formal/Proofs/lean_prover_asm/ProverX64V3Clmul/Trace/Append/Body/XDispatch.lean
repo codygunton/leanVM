@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.XCall
+public import ProverX64V3Clmul.Trace.Append.Body.XDrainPre
 public import ProverX64V3Clmul.Trace.Append.Body.XOpen
 public import ProverX64V3Clmul.Trace.Append.Body.Dispatch
 
@@ -13,7 +13,7 @@ of block 54 (`AtXOpen`, reached by `append_xopen`). Its sequential view `m` of `
 
 `xor_dispatch` applies the contract (through `Opening.dispatchAt`, `Opening.jobOk` and `ClaimRunIn.dispatch`) from `o`. What our
 state gives is proved: at `o`, `Pool::entry` closed (`xopen_shut`, the contract's `QuietOpen.shut`); at the view, `DrainPre`, the
-job's words, the counter, `entry` and `exited` `0` (`AtXDrainEntry.drainPre`), the counter's room (`CounterRoom`, from the tasks'
+job's words, the counter, `entry` and `exited` `0` (`AtXDrainEntry.facts`, `XDrainFacts.drainPre`), the counter's room (`CounterRoom`, from the tasks'
 `Vec` and the workers' array), and of `SiteOn` the pool in RDI, `drain`'s stack and its place in the call's.
 
 What our state does not give is an EXPLICIT PREMISE of `xor_dispatch`, each with its role:
@@ -42,15 +42,11 @@ private theorem sub_ret {F q : BitVec 64} {S Sd : Nat} (_hlo : S + 8 ≤ F.toNat
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- The `XOR` table's job: the environment `F + 96`, the vtable `Tbl.vt .xor`, its tasks. -/
-abbrev xorJob (C : CallG) : Job :=
-  appendJob (Tbl.kind .xor) (slot C.F 96) (Tbl.vt .xor) ((C.Q .xor).idx (C.Q .xor).P 0)
-
 /-- **`QuietOpen.shut` at the opening**: `Pool::entry` closed at `o`, at the address the view's RDI names. -/
 theorem xopen_shut {K0 : Nat} {o st0 : MachineState} (ho : AtXOpen K0 rt S C m o) (hv : AtXDrainEntry K0 rt S Sw C m st0) :
     ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (reg st0.data .rdi + BitVec.ofNat 64 poolEntry) 8 v := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hrdi, -⟩ := hv
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, x⟩ := ho
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, -, hrdi, -⟩ := hv
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, -, -, x⟩ := ho
   rw [hrdi]
   exact x.shut
 
@@ -79,12 +75,10 @@ theorem xor_dispatch {K0 : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : 
       (∃ σ' lines', DrainEnd Sd C.T (xorJob C) 0 eff (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off lines st0.data
         { st0.data with dmem := st.data.dmem } σ' lines') ∧
       ProverAsm.Runtime.Woken C.T C.wp σ.thr st0.data.dmem st.data.dmem) o := by
-  obtain ⟨hpre, he0, hx0⟩ := hv.drainPre h
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hT, r, -, -, -, -, -, hrsp, hrdi, -, -, hdf⟩ := hv
+  have f := hv.facts h
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, -, -, -, hT, r, -, -, -, -, hrsp, hrdi, -, -, hdf⟩ := hv
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
-  obtain ⟨hst, hal, -, -, hctr, ⟨hd0, hdat, hvtb, htk, -⟩, -, -, -⟩ := hpre
-  rw [hrdi] at hctr hdat hvtb htk he0 hx0
   -- The counter's room: at most `2 ^ 58` tasks (the tasks' `Vec`), fewer than `2 ^ 61` workers.
   have hroom : CounterRoom C.T ((C.Q .xor).idx (C.Q .xor).P 0) 0 := by
     have h1 := r.frame.le
@@ -102,7 +96,8 @@ theorem xor_dispatch {K0 : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : 
     rw [e2]
     exact sub_ret hF.lo hP.frameHi hP.sd hq
   have O : Opening rt S Sd C .xor (slot C.F 96) ((C.Q .xor).idx (C.Q .xor).P 0) m σ lines o st0.data slot priv out J₀ I stop :=
-    ⟨hway, ⟨hrdi, hst, hsub, hslot⟩, hal, hdf, hd0, hdat, hvtb, htk, hctr, he0, hx0, hroom, hopen, hwait, hstops⟩
+    ⟨hway, ⟨hrdi, f.stack, hsub, hslot⟩, f.align, hdf, f.data0, f.data, f.vtable, f.tasks, f.counter, f.entry, f.exited, hroom,
+      hopen, hwait, hstops⟩
   exact ClaimRunIn.dispatch hd (O.dispatchAt h hT) hrun hc hap (fun stk mem ↦ O.jobOk h hT hB hR hW stk mem) hInv
 
 end

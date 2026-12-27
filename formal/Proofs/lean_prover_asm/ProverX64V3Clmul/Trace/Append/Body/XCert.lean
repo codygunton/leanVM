@@ -54,7 +54,7 @@ private theorem hiWord {p : BitVec 64} {o i : Nat} (h1 : 540 ≤ o) (h2 : o + 8 
   unfold WinP InRange poolDispatchLock poolCounter poolExited poolJob
   refine ⟨?_, ?_, ?_⟩ <;> bv_omega
 
-private theorem stkLow {S N : Nat} {F q : BitVec 64} (hlo : S + 8 ≤ F.toNat) (hhi : F.toNat + 176 ≤ 2 ^ 64) (hN : N ≤ S)
+private theorem stkLow {S N : Nat} {F q : BitVec 64} (_hlo : S + 8 ≤ F.toNat) (_hhi : F.toNat + 176 ≤ 2 ^ 64) (hN : N ≤ S)
     (hq : InRange (F - 8#64 - BitVec.ofNat 64 N) (N + 8) q) : low F S q := by
   unfold low InRange at *
   bv_omega
@@ -84,7 +84,7 @@ theorem AtXOpen.cert {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (cert : Open
       (∀ z q, z ≠ .recd → z ≠ .own → (xopenCtx C Sd cert C.σ.thr o.data).In z q → (o.data.dmem.get? q).isSome) ∧
       (∀ i, 0 < i → i < C.T → WordAt o.data.dmem (onceAddr C.wp i) 4 0 →
         Open.Bytes o.data.dmem (C.wp + BitVec.ofNat 64 (24 * i)) 8 (C.σ.thr i)) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, mL, -, -, hT, r, x⟩ := ho
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, mL, -, -, hT, r, x⟩ := ho
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
