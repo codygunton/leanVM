@@ -202,8 +202,8 @@ theorem RunJob.other (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M
 theorem ClaimFrame.of_mem {ka first : Nat} {xs : List K} {rg : Reg64 → BitVec 64} {d d' : DataMem}
     (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) (hS : Absorb.fsz ≤ Ss)
     (hs : ∀ q, scratchRet m Ss q → d'.get? q = d.get? q) : ClaimFrame rt Ss m0 pin cx ka first xs m rg d' := by
-  obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, h3, h4, h5,
+  obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5, h6⟩ := h
+  exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5,
     fun j hj hj' ↦ (hs _ (scratchRet_frame hS hj')).trans (h6 j hj hj')⟩
 
 variable {on : Option OnceRun} {st : MachineState}
@@ -220,7 +220,8 @@ theorem RunAt0.stable (h0 : RunAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m 
     have h2 := congrArg Kraken.MachineState.pc h0.at_
     rw [h2]
     exact (congrArg (fun x : MachineData ↦ (⟨{ x with dmem := M' }, (keepSink m0).entry⟩ : MachineState)) h1 :)
-  refine ⟨hat, h0.job.other hs h, ?_, h0.shut⟩
+  refine ⟨hat, h0.job.other hs h, ?_, h0.shut, (word_same fun _ hj ↦
+    h.same _ (.inl (scratchRet_ret (ProverAsm.Runtime.inRange_add hj)))).trans h0.ret⟩
   unfold Opens
   rw [hloc]
   exact h0.idle

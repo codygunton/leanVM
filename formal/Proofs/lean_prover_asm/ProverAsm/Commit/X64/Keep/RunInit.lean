@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.RunStable
 public import ProverAsm.Commit.X64.Keep.PubAnchor
 public import ProverAsm.Commit.X64.Absorb.OnceDone
+public import ProverAsm.Bus.X64.Kit
 import ProverAsm.Heavy
 
 /-!
@@ -11,7 +12,8 @@ import ProverAsm.Heavy
 `absorb` tests the value that it loaded. `0` goes on to the claim. Each other value calls `OnceLock::initialize`, which
 loads the word again. Other claims can move between the two loads.
 
-- `ClaimFrame.facts`: the builder in R15 and the blocks' count `cx.G0` in the frame's slot at 24.
+- `ClaimFrame.facts`: the builder in R15 and the blocks' count `cx.G0` in the frame's slot at 24. `ClaimFrame.ret`: the
+  call's return address is the entry's.
 - `InitAt`: the registers at `initialize`'s entry, and its return address. `initPre_now`: `initialize`'s precondition in
   the memory now, with the word INCOMPLETE (`lock_none`) or COMPLETE (`lock_some`), from the job's facts now
   (`RunJob`). No earlier memory is in it.
@@ -158,18 +160,39 @@ def RunAt2 (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) 
 /-! ## Facts of the frame and of the job -/
 
 theorem ClaimFrame.of_regs {ka first : Nat} {xs : List K} {rg rg' : Reg64 → BitVec 64} {d : DataMem}
-    (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) (hr : ∀ r, calleeSaved r = true → rg' r = rg r) :
+    (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) (hrg : ∀ r, calleeSaved r = true → rg' r = rg r) :
     ClaimFrame rt Ss m0 pin cx ka first xs m rg' d := by
-  obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, h3, h4, fun r hr' ↦ (hr r hr').trans (h5 r hr'), h6⟩
+  obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5, h6⟩ := h
+  exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, fun r hr' ↦ (hrg r hr').trans (h5 r hr'), h6⟩
 
 /-- The frame is as before if its bytes above the return address are. -/
 theorem ClaimFrame.of_frame {ka first : Nat} {xs : List K} {rg : Reg64 → BitVec 64} {d d' : DataMem}
     (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) (hs : ∀ j, 8 ≤ j → j < Absorb.fsz + 8 →
       d'.get? (frameBase m + BitVec.ofNat 64 j) = d.get? (frameBase m + BitVec.ofNat 64 j)) :
     ClaimFrame rt Ss m0 pin cx ka first xs m rg d' := by
-  obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, h3, h4, h5, fun j hj hj' ↦ (hs j hj hj').trans (h6 j hj hj')⟩
+  obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5, h6⟩ := h
+  exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5, fun j hj hj' ↦ (hs j hj hj').trans (h6 j hj hj')⟩
+
+/-- **The call's return address is the entry's.** It is the word above the frame, and `absorb`'s cut names it. -/
+theorem ClaimFrame.ret {ka first : Nat} {xs : List K} {rg : Reg64 → BitVec 64} {d : DataMem}
+    (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) : RetKept m d := by
+  obtain ⟨σ₁, e, m1, s0, b, fp, g, ht, -, hr, -, hA, -, hfr⟩ := h
+  have hrsp : rspOf m1 = rspOf m := (Sink.rspOf_tail ht :)
+  have hb0 : (Absorb.cLd.envAt ka g s0.data).regions[0]? =
+      some (rspOf m1 - BitVec.ofNat 64 Absorb.fsz, Absorb.fsz + 8) := by
+    rw [Absorb.rs3_regions (k := ka) hA rfl rfl (d := s0.data)]
+    rfl
+  have hu := usize_known hA.m hA.m hb0 (off := Absorb.fsz) (v := .var 16) (by decide) (by decide) (fun _ _ ↦ rfl)
+  have hu' := ProverAsm.Bus.X64.UsizeAt.of_eq (d' := d) hu fun j hj ↦ by
+    rw [hrsp, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hfr _ (Nat.le_trans (by decide) (Nat.le_add_right _ _)) (by omega)
+  rw [BitVec.sub_add_cancel, hrsp] at hu'
+  have hw : NativeRustcX64.word d (rspOf m) = g 16 := by
+    rw [ProverAsm.Bus.X64.word_of_usizeAt hu', BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rfl
+  have h1 : g 16 = NativeRustcX64.word m1.dmem (rspOf m1) := hA.fixed.ret
+  rw [hrsp, show m1.dmem = e from ht.1] at h1
+  exact (hw.trans h1).trans hr
 
 /-- **The call's rows are one block** of the context's rows. -/
 theorem RunJob.rows (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s)
@@ -186,7 +209,7 @@ theorem ClaimFrame.facts {ka first : Nat} {xs : List K} {rg : Reg64 → BitVec 6
     (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) (h0 : 0 < cx.lh.rowBytes)
     (hlen : 8 * xs.length = 2 ^ cx.sh.b * cx.lh.rowBytes) :
     rg .r15 = frameAt m0 1344 ∧ UsizeAt d (frameBase m + BitVec.ofNat 64 24) cx.G0 := by
-  obtain ⟨σ₁, e, m1, s0, b, fp, g, ht, hr1, ⟨hbl, -, hbn⟩, hA, hreg, hfr⟩ := h
+  obtain ⟨σ₁, e, m1, s0, b, fp, g, ht, hr1, -, ⟨hbl, -, hbn⟩, hA, hreg, hfr⟩ := h
   obtain ⟨-, -, hsh, hbk, -⟩ := hA.p
   have h25 : (g 25).toNat = cx.sh.b := blockLog_of hsh hbk (by rw [hbl]; exact h0) (by rw [hbl]; exact hlen)
   have h24 : (g 24).toNat = cx.G0 := by
@@ -525,6 +548,7 @@ end
 
 end
 
+#guard_axioms ClaimFrame.ret
 #guard_axioms ClaimFrame.facts
 #guard_axioms lock_some
 #guard_axioms initPre_now

@@ -238,6 +238,10 @@ structure RunJob (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scrat
   fits : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b (callRow cx m0 msg pin w i)
     (callRows cx m0 msg pin w i).length s.1
 
+/-- **The call's return address is the one of its entry** `m`, in memory `d`. -/
+abbrev RetKept (m : MachineData) (d : DataMem) : Prop :=
+  NativeRustcX64.word d (rspOf m) = NativeRustcX64.word m.dmem (rspOf m)
+
 /-- **Boundary `0`**: the call is at the closure's entry, its own call of `Once::call` not open. -/
 structure RunAt0 (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat) (m : MachineData)
@@ -246,6 +250,7 @@ structure RunAt0 (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scrat
   job : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st.data.dmem γ s
   idle : ¬Opens s c
   shut : on = none
+  ret : RetKept m st.data.dmem
 
 /-- The base of `absorb`'s frame in a call entered with `m`: its RSP is 8 above it. -/
 abbrev frameBase (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 Absorb.fsz
@@ -253,12 +258,14 @@ abbrev frameBase (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 Abso
 /-- **`absorb`'s frame and callee-saved registers since the load of the `Once` word**, for registers `rg` and memory `d`
 now: at the load the machine was at some `s0`, `absorb`'s cut `cLd`, for the builder at `m0`'s frame. The callee-saved
 registers and the frame are as at `s0`, but for the 8 bytes at the frame's base, where a call puts its return address.
+The call's own return address, above the frame, was the entry's in the memory `e` of the closure's entry.
 The other bytes of memory can have changed since, so nothing is said of them. -/
 def ClaimFrame (rt : Runtime) (Ss : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (ka first : Nat) (xs : List K)
     (m : MachineData) (rg : Reg64 → BitVec 64) (d : DataMem) : Prop :=
   ∃ (σ₁ : RtState) (e : DataMem) (m1 : MachineData) (s0 : MachineState) (b : Builder)
     (fp : Option (BitVec 64 × Nat)) (g : Nat → BitVec 64), Sink.Tail { m with dmem := e } m1 ∧
-      reg m1 .rdi = frameAt m0 1344 ∧ (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
+      reg m1 .rdi = frameAt m0 1344 ∧ RetKept m e ∧
+      (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
       AtF ka m1 Absorb.fsz σ₁ Ss (Xa m1 b pin.np pin.up pin.ups fp) Absorb.cLd
         (PLd rt σ₁ m1 (Xa m1 b pin.np pin.up pin.ups fp) b first xs) g s0 (rtRel σ₁.own) ∧
       (∀ r, calleeSaved r = true → rg r = s0.data.regs.get64 r) ∧
@@ -449,7 +456,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
           rax := hax
           rsp := (hreg .rsp (by decide)).trans hrsp1
           df := hdf.trans hL.p.1
-          frame := ⟨γ.rt, M, m1, st₁, b, fp, g, ht, hr1, hshp, hL, fun r hr ↦ hreg r (by rintro rfl; cases hr),
+          frame := ⟨γ.rt, M, m1, st₁, b, fp, g, ht, hr1, h0.ret, hshp, hL, fun r hr ↦ hreg r (by rintro rfl; cases hr),
             fun j _ _ ↦ by rw [hd]⟩ }⟩ }
 
 end
