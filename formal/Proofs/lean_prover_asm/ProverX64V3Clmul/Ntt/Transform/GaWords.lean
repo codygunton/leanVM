@@ -227,17 +227,18 @@ theorem gaByte_eval (st : Bool) :
     cases gaStB.eval E <;> decide +kernel
 
 /-- **The blocks' and the group's values**: `D = N - s` the layers left, `G` the pass's, `fr` the window's first row,
-`rows` its rows in the ghost `q`. -/
-theorem setup_vals {N s G fr rows q : Nat} (v21 : E.vars 21 = BitVec.ofNat 64 N)
+`rows` its rows in the ghost `q`, `W` a group's row width. -/
+theorem setup_vals {N s G W fr rows q : Nat} (v21 : E.vars 21 = BitVec.ofNat 64 N)
     (v80 : E.vars 80 = BitVec.ofNat 64 s) (eG : gaG.eval E = BitVec.ofNat 64 G)
-    (l24 : E.load 1 24 8 = BitVec.ofNat 64 fr) (vq : E.vars q = BitVec.ofNat 64 rows) (ht3 : gaT3.eval E = true)
-    (hsN : s ≤ N) (hN : N ≤ 63) (hG : G ≤ N - s) (hgrp : 64 * 2 ^ G < 2 ^ 64) (hfr : fr + rows ≤ 2 ^ N) :
+    (l24 : E.load 1 24 8 = BitVec.ofNat 64 fr) (vq : E.vars q = BitVec.ofNat 64 rows)
+    (hW : gaWid.eval E = BitVec.ofNat 64 W)
+    (hsN : s ≤ N) (hN : N ≤ 63) (hG : G ≤ N - s) (hgrp : W * 2 ^ G < 2 ^ 64) (hfr : fr + rows ≤ 2 ^ N) :
     gaLs.eval E = BitVec.ofNat 64 (N - s - G) ∧
       (Sym.bin .shl .W64 (.lit 1) gaSh).eval E = BitVec.ofNat 64 (2 ^ (N - s)) ∧
       gaFb.eval E = BitVec.ofNat 64 (fr / 2 ^ (N - s)) ∧
       (Sym.bin .add .W64 (gaNb q) gaFb).eval E = BitVec.ofNat 64 (fr / 2 ^ (N - s) + rows / 2 ^ (N - s)) ∧
-      gaGrp.eval E = BitVec.ofNat 64 (2 ^ G * 64) ∧
-      (gaW127 q).eval E = BitVec.ofNat 64 (if 1 < rows / 2 ^ (N - s) then 2 ^ G * 64 else 0) := by
+      gaGrp.eval E = BitVec.ofNat 64 (2 ^ G * W) ∧
+      (gaW127 q).eval E = BitVec.ofNat 64 (if 1 < rows / 2 ^ (N - s) then 2 ^ G * W else 0) := by
   have hN64 : N < 2 ^ 64 := by omega
   have hD : N - s < 64 := by omega
   have hD64 : N - s < 2 ^ 64 := by omega
@@ -266,9 +267,9 @@ theorem setup_vals {N s G fr rows q : Nat} (v21 : E.vars 21 = BitVec.ofNat 64 N)
   have eNb : (gaNb q).eval E = BitVec.ofNat 64 (rows / 2 ^ (N - s)) := by
     show BinOp.apply .shr .W64 (E.vars q) (gaSh.eval E) = _
     rw [vq, eSh, shr_nat hD hro64]
-  have eGrp : gaGrp.eval E = BitVec.ofNat 64 (2 ^ G * 64) := by
+  have eGrp : gaGrp.eval E = BitVec.ofNat 64 (2 ^ G * W) := by
     show BinOp.apply .shl .W64 (gaWid.eval E) (gaG.eval E) = _
-    rw [show gaWid.eval E = BitVec.ofNat 64 64 from ite_t3 ht3 _ _, eG, shl_nat hG6 hgrp, Nat.mul_comm]
+    rw [hW, eG, shl_nat hG6 hgrp, Nat.mul_comm]
   refine ⟨?_, ?_, eFb, ?_, eGrp, ?_⟩
   · show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (E.vars 21) (E.vars 80)) (gaG.eval E) = _
     rw [eD, eG, sub_nat hG hD64]
@@ -401,7 +402,7 @@ theorem Call.passV (hp : Pre c) {g : Nat → BitVec 64} {d : MachineData} (hD : 
     rw [hE]
     exact hq
   have ht3 : gaT3.eval E = true := gaT3_eval v82
-  obtain ⟨eLs, eB, eFb, eNb, eGrp, e127⟩ := setup_vals v21 v80 eG hl.first vq ht3 hsN hN63 hGN hgrp hfr'
+  obtain ⟨eLs, eB, eFb, eNb, eGrp, e127⟩ := setup_vals v21 v80 eG hl.first vq (ite_t3 ht3 _ _) hsN hN63 hGN hgrp hfr'
   have h127 : (if 1 < c.a.windowRows / 2 ^ (c.a.N - c.a.start) then 2 ^ c.passG * 64 else 0) < 2 ^ 64 := by
     split
     · exact hgrp'
