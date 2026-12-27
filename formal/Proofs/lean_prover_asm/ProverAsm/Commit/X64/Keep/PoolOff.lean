@@ -1,0 +1,209 @@
+module
+
+public import ProverAsm.Commit.X64.Keep.PubReady
+public import ProverAsm.Contract.Commit.TransformOnce
+import ProverAsm.Heavy
+
+/-!
+# The Merkle sink's bytes are off what the pool's code uses
+
+`TransformPreOnce` asks of the sink's job facts that `TransformPre` does not say: its bytes are off what a worker's
+start writes (`LateMem`), its heap and its `Fresh` are off what a dispatch reads, and what the sink writes is off the
+read-only bytes of a dispatch (`dispatchRo`). They are proved here for the published job.
+
+- `keepJ_src`: a byte of the builder is in its frame slot, or was the runtime's or unmapped at the start.
+- `keep_heap_src`: a byte of the job's heap was the runtime's, in a scratch line, or unmapped at the start.
+- `src_late`, `src_ro`: such a byte is off `LateMem` and off `dispatchRo`, because `CommitPre` puts what the pool's code
+  uses in data memory that is none of the runtime's and off the frame.
+- `read_late`: the read-only bytes of the job are off `LateMem`. They need not be off `dispatchRo`: the GOT slot of
+  `__errno_location` is in both.
+- `job_late`, `heap_off`, `arena_off`: the facts at `transform`'s call, for the job, its heap and its `Fresh`.
+  `sinkWrites_read` (`Keep/RunSink.lean`) is the fact of what the sink writes.
+-/
+
+namespace ProverAsm.Commit.X64.Keep
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Commit ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
+open ProverX64V3Clmul.Prove.CpuProveExecution
+
+@[expose] public section
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {q : BitVec 64}
+
+/-! ## Where the bytes are at the start -/
+
+/-- **A byte of the builder** is in its frame slot, or it was the runtime's or not data memory at the start. -/
+theorem keepJ_src (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hq : keepJ m0 lanes pin q) :
+    InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q := by
+  obtain ⟨hu1, hu2⟩ := ups_of_pin hps
+  rcases hq with ho | hw
+  · rcases merkleOwn_common (st := builder0 lanes m0) (inv_of_pin h hS hps) ⟨_, rfl⟩ rfl rfl hu1 hu2 ho with
+      hs | ⟨r, hr, hin⟩
+    · exact .inl hs
+    · have hr' : r ∈ builderBlocks lanes m0 pin.np pin.up pin.ups := by
+        unfold builderBlocks
+        rw [regions_tail]
+        exact List.mem_append_left _ hr
+      exact .inr (((hps.2.2.1.2.1 r hr' (pos_of_inRange hin)).byte hin).elim .inl fun hu ↦ .inr (.inl hu))
+  · exact .inl (hdrW_slot hw)
+
+/-- **A byte of the job's heap at `transform`'s call** is in a block that was the runtime's, a scratch line, or not data
+memory at the start. -/
+theorem keep_heap_src {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
+    {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d)
+    (hq : HeapAt (readHeap lanes m0 pin) d.dmem q) : RtMem σ0 T sc.lines m0.dmem q := by
+  have hups := ups_of_pin hps
+  obtain ⟨b, hb, hin⟩ := hq
+  obtain ⟨-, -, -, st, fp, done, -, -, hO, ⟨x, hRep, -, rfl, rfl, -, -, -⟩, -⟩ := hJ
+  have hr : b ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) d.dmem) x.1).tail ∧
+      0 < b.2 := by
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hb
+      refine ⟨?_, pos_of_inRange hin⟩
+      rw [regions_tail, flagsOf_done ho]
+      exact List.mem_append_right _ (List.mem_singleton_self _)
+    · refine ⟨?_, pos_of_inRange hin⟩
+      have e : builderRegions (frameAt m0 1344) pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) d.dmem) x.1 =
+          pinRegions lanes m0 pin ++ (flagsOf (frameAt m0 1344) d.dmem).toList :=
+        builderRegions_eq hRep.1.numLeaves_eq hRep.1.cut_eq hups.1 hups.2
+      have e' : pinRegions lanes m0 pin = (frameAt m0 1344, mbBytes) :: (pinRegions lanes m0 pin).tail := rfl
+      rw [e, e', List.cons_append, List.tail_cons]
+      exact List.mem_append_left _ hb
+  exact (hO.2 b hr.1 hr.2).2.2.1 q hin
+
+/-! ## Off what the pool's code uses -/
+
+/-- **A byte of the frame's slot, or one that the runtime could change, is off what a worker's start writes.** -/
+theorem src_late (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hq : InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q) : ¬ (2 ≤ T ∧ LateMem σ0 T sc.tbs q) :=
+  fun ⟨hT, hl⟩ ↦
+    have hc : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q :=
+      .inr (lateMem_worker hT hl)
+    hq.elim (fun hf ↦ frame_not_reads h (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hf) hc)
+      fun hr ↦ rtMem_not_reads h hr hc
+
+/-- **The `call` slot of a vtable of `transform`** is protected at the start, and it is in one of the start's
+regions. -/
+theorem vtable_prot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {v : Label × Label}
+    (hv : v ∈ transformVtables) (hin : InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q) :
+    Prot σ0 T sc m0 q ∧ InRegions (rsK m0 msg) q := by
+  have hvt : VtableSlotAt m0.dmem (addrOf v.1) vtableCall (Kraken.label! v.2) := by
+    obtain ⟨-, -, -, -, -, -, -, hvt, -⟩ := id h
+    exact hvt v (List.mem_append_right _ hv)
+  have hk : (q - (addrOf v.1 + BitVec.ofNat 64 vtableCall)).toNat < 8 := hin
+  have e := ProverAsm.Runtime.eq_add_of_inRange hin
+  have hm : (m0.dmem.get? q).isSome := by
+    have hm := hvt.1.1 _ hk
+    rwa [← e] at hm
+  have hr : (addrOf v.1, vtableCall + 8) ∈ rsK m0 msg :=
+    List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨(v.1, vtableCall + 8),
+      List.mem_map.mpr ⟨v, List.mem_append_right _ hv, rfl⟩, rfl⟩))
+  have hin' : InRange (addrOf v.1) (vtableCall + 8) q := by
+    rw [e, add_ofNat_add]
+    exact ProverAsm.Runtime.inRange_add (by omega)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := id h
+  refine ⟨⟨?_, hm, fun hs ↦ hsp _ hs ⟨_, List.mem_append_left _ hr, hin'⟩⟩, _, hr, hin'⟩
+  obtain ⟨i, hi, e'⟩ := Fragment.off_of_inRange (hreg _ hr).1.1 hin'
+  have ho : ¬ σ0.own (addrOf v.1 + BitVec.ofNat 64 i) := (hreg _ hr).2.1 i hi
+  have e' : q = addrOf v.1 + BitVec.ofNat 64 i := e'
+  rwa [← e'] at ho
+
+/-- **A byte of the frame's slot, or one that the runtime could change, is off the read-only bytes of a dispatch.** -/
+theorem src_ro (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hq : InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q) : ¬ dispatchRo T q := by
+  rintro (⟨hT, hr⟩ | ⟨v, hv, hin⟩)
+  · obtain ⟨-, h2, -, h4, h5, -⟩ := threadRo_facts h hT hr
+    have hm : (m0.dmem.get? q).isSome := (h.2.2.1.sharedApart.2.2.2.2.2 hT).1 q (.inr hr)
+    exact hq.elim (fun hf ↦ h5 (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) hf)) fun hx ↦
+      rtMem_not_prot hx ⟨h2, hm, h4⟩
+  · obtain ⟨hP, hrs⟩ := vtable_prot h hv hin
+    refine hq.elim (fun hf ↦ ?_) fun hx ↦ rtMem_not_prot hx hP
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
+    exact hap _ (slot_loc h (o := 1344) (n := 328) (o' := 1344) (n' := 328) (by decide) le_rfl le_rfl (by decide)
+      (by decide) hf) hrs
+
+/-- **The read-only bytes of the job are off what a worker's start writes.** -/
+theorem read_late (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hR : ReadStart S σ0 T pool wp sc m0) (hq : q ∈ readAddrs m0) : ¬ (2 ≤ T ∧ LateMem σ0 T sc.tbs q) := by
+  intro hl
+  have hF := h.2.2.1
+  have hc : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q :=
+    .inr (lateMem_worker hl.1 hl.2)
+  obtain ⟨r, hr, hq⟩ := List.mem_flatMap.mp hq
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
+  have hi := List.mem_range.mp hi
+  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi
+  rcases List.mem_append.mp hr with hr | hr
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    by_cases hl' : t.1 = ProverAsm.Statement.Keccak.rcLabel
+    · have hall : ∀ t ∈ absorbTables, t.1 = ProverAsm.Statement.Keccak.rcLabel →
+          t = (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) := by decide +kernel
+      obtain rfl := hall t ht hl'
+      have hi8 : i < 192 := rcBytes_length ▸ hi
+      have hrs : (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∈ rsK m0 msg :=
+        List.mem_append_right _ List.mem_cons_self
+      exact (hF.used hc).2.2.2 ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _
+        (List.mem_append_left _ hrs)), ProverAsm.Runtime.inRange_add hi8⟩
+    · exact (hR.tab t ht hl' _ hin).2.2.2.2.1 (.inr hl)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · exact (hR.slot _ hin).2.2.2.1 (.inr hl)
+    · exact frame_not_reads h (hF.inFrag_slot (o := 296) (n := 8) (by decide) hin) hc
+    · exact ((h.2.2.2.2.1.2.2.2 hl.1).2.2 _ (.inl (.inl ⟨"__errno_location", by decide, hin⟩))).2 hl.2
+
+/-! ## At `transform`'s call -/
+
+/-- **No byte of the published job, its heap with it, is one that a worker's start writes**, at a call of `transform`:
+the threads are those of the start. -/
+theorem job_late (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hR : ReadStart S σ0 T pool wp sc m0) {σp : RtState} {dp : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d)
+    (hq : JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q) : ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q) := by
+  rintro ⟨hT, hl⟩
+  have hl0 : 2 ≤ T ∧ LateMem σ0 T sc.tbs q := ⟨hT, hl.imp_left (startMem_start hrt.2.2.2.2.2.2.2)⟩
+  rcases hq with hq | hq
+  · exact (readJ_cases hq).elim (fun hq ↦ src_late h (keepJ_src h hS hps hq) hl0) fun hq ↦ read_late h hR hq hl0
+  · exact src_late h (.inr (keep_heap_src hps hJ hq)) hl0
+
+/-- **No byte of the published job's heap is one that a dispatch reads**, at a call of `transform`. -/
+theorem heap_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {σp : RtState} {dp : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {os : List (BitVec 64 × Nat)}
+    {i : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d)
+    (hq : HeapAt (readHeap lanes m0 pin) d.dmem q) :
+    ¬ DispatchReads pool wp T cell d.dmem q ∧ ¬ dispatchRo T q :=
+  have hr := keep_heap_src hps hJ hq
+  ⟨fun hc ↦ rtMem_not_reads h hr (used_start hrt (.inl hc)), src_ro h (.inr hr)⟩
+
+/-- **No byte of the published job's `Fresh` is one that the pool's code uses**, at a call of `transform`. -/
+theorem arena_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hq : keepArena σ0 T sc lanes m0 pin q) :
+    ¬ DispatchReads pool wp T cell d.dmem q ∧ ¬ dispatchRo T q ∧ ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q) :=
+  ⟨fun hc ↦ rtMem_not_reads h hq.1 (used_start hrt (.inl hc)), src_ro h (.inr hq.1), fun ⟨hT, hl⟩ ↦
+    src_late h (.inr hq.1) ⟨hT, hl.imp_left (startMem_start hrt.2.2.2.2.2.2.2)⟩⟩
+
+end
+
+end
+
+#guard_axioms keepJ_src
+#guard_axioms keep_heap_src
+#guard_axioms src_late
+#guard_axioms vtable_prot
+#guard_axioms src_ro
+#guard_axioms read_late
+#guard_axioms job_late
+#guard_axioms heap_off
+#guard_axioms arena_off
+
+end ProverAsm.Commit.X64.Keep

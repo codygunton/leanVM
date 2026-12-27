@@ -15,6 +15,7 @@ that they are data memory that nobody frees. `SinkCodeStepsOnce` states this in 
 - `runRd_in`: a read is of the job's bytes, the call's stack, its rows, or the GOT slot of a function that it calls.
 - `runRd_regs`, `runWr_regs`: the sets read only RSP and RDX of the call's entry.
 - `runRep_heap`: a block of the heap is one of the builder's own, or the flags' block: held, and in the arena.
+- `runRep_flags`, `sinkL_cases`: the flags' block is in the arena, and a word of `sinkL` is a flag or the builder's.
 - `sinkL_job`, `sinkL_word`: the words of the atomic instructions are the job's, and apart from the `Once` word.
 - `runWr_hdr`, `sinkL_run`: from boundary `5` on a segment writes no byte of the builder's header, so its atomic words
   are those of the memory at its start.
@@ -179,20 +180,16 @@ theorem runWr_regs (h1 : rspOf m = rspOf m') (hq : runWr Ss σ0 m0 msg pin cx w 
 
 /-! ## The heap and the atomic words -/
 
-/-- **The field `heap`**: a block of the heap is one of the builder's own blocks, which each memory has in the heap, or
-the flags' block. That block is held, and it lies in the arena. -/
-theorem runRep_heap (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (h : RunRep rt cx σ0 T sc 4 m0 pin a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ readHeap 4 m0 pin M) :
-    x ∈ readHeap 4 m0 pin M0 ∨ (HeldBlock T γ x ∧ ∀ q, InRange x.1 x.2 q → keepArena σ0 T sc 4 m0 pin q) := by
-  rcases List.mem_append.mp hx with hx | hx
-  swap
-  · exact .inl (List.mem_append_right _ hx)
+/-- **The flags' block** is held, and it lies in the arena. -/
+theorem runRep_flags (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
+    (h : RunRep rt cx σ0 T sc 4 m0 pin a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ merkleHeap (frameAt m0 1344) M) :
+    HeldBlock T γ x ∧ ∀ q, InRange x.1 x.2 q → keepArena σ0 T sc 4 m0 pin q := by
   rcases h.2 with hC | ⟨_, _, hO⟩
   swap
   · rw [heap_running hO.run] at hx
     cases hx
   obtain ⟨σp, dp, hps⟩ := hs.pins
-  refine .inr ⟨hC.held x hx, fun q hq ↦ ?_⟩
+  refine ⟨hC.held x hx, fun q hq ↦ ?_⟩
   obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hx
   obtain ⟨⟨⟨-, d0, y, hR, -⟩, d, hd, -, ha⟩, -⟩ := hC.rep
   obtain ⟨e1, -, -, e4, -⟩ := hdr_words (cx := cx) (p := frameAt m0 1344) (Arena := keepArena σ0 T sc 4 m0 pin)
@@ -201,21 +198,34 @@ theorem runRep_heap (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx 
   have h2 := (len_of_onceP (layout_of_pin hs.pre hs.stack hps) hR (hd.once_iff.mp h1)).1
   exact arena_of_flagsIn (e4.mpr ((hd.flagsIn h1).mpr h2)) hq
 
-/-- **The field `words`**: a word of an atomic instruction is a flag or a counter of the builder. -/
-theorem sinkL_job (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
-    JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) M q := by
+/-- **The field `heap`**: a block of the heap is one of the builder's own blocks, which each memory has in the heap, or
+the flags' block. That block is held, and it lies in the arena. -/
+theorem runRep_heap (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
+    (h : RunRep rt cx σ0 T sc 4 m0 pin a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ readHeap 4 m0 pin M) :
+    x ∈ readHeap 4 m0 pin M0 ∨ (HeldBlock T γ x ∧ ∀ q, InRange x.1 x.2 q → keepArena σ0 T sc 4 m0 pin q) :=
+  (List.mem_append.mp hx).symm.imp (List.mem_append_right _) (runRep_flags hs h)
+
+omit [Host] in
+/-- A word of an atomic instruction is a flag or a counter of the builder. -/
+theorem sinkL_cases (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
+    (∃ y ∈ merkleHeap (frameAt m0 1344) M, InRange y.1 y.2 q) ∨ keepJ m0 4 pin q := by
   obtain ⟨x, hx, hin⟩ := hq
   rcases List.mem_append.mp hx with hx | hx
   · obtain ⟨y, hy, hx⟩ := List.mem_flatMap.mp hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-    refine .inr ⟨y, readHeap_sub _ _ hy, ?_⟩
+    refine .inl ⟨y, hy, ?_⟩
     have h0 : (q - (y.1 + BitVec.ofNat 64 t)).toNat = 0 := Nat.lt_one_iff.mp hin
     have e := ProverAsm.Runtime.eq_add_of_inRange hin
     dsimp only at e
     rw [h0, add_ofNat_add] at e
     rw [e]
     exact ProverAsm.Runtime.inRange_add (List.mem_range.mp ht)
-  · exact .inl (merkleJ_builder (ctrWords_in ⟨x, hx, hin⟩))
+  · exact .inr (merkleJ_builder (ctrWords_in ⟨x, hx, hin⟩))
+
+/-- **The field `words`**: a word of an atomic instruction is the job's. -/
+theorem sinkL_job (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
+    JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) M q :=
+  (sinkL_cases hq).symm.imp readJ_of_keepJ fun ⟨y, hy, hin⟩ ↦ ⟨y, readHeap_sub _ _ hy, hin⟩
 
 /-- **The field `wordsOff`**: no word of an atomic instruction has a byte of the `Once` word. -/
 theorem sinkL_word (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)

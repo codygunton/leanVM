@@ -437,7 +437,8 @@ theorem run_seg1 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
   have hso : SameOutside d.dmem st₁.data.dmem (scratchRet m Ss) := hso
   rcases hst with ⟨h0, hpc, hd, hdf, hreg⟩ | ⟨-, hE⟩
   · -- the load found `0`
-    refine .inl (hG st₁ (.inl ?_) (claimMove_same hso (by rw [hd]; exact Kept.toRel fun _ hq ↦ hq)))
+    refine .inl (hG st₁ (.inl ?_) (claimMove_same hso (fun q hq _ ↦ hmq q hq)
+      (by rw [hd]; exact Kept.toRel fun _ hq ↦ hq)))
     exact
       { job := by rw [hd]; exact hJ
         idle := h1.idle
@@ -478,7 +479,7 @@ theorem run_seg1 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     rw [hW] at hat hstep
     refine .inr (.inl ⟨(lockWord m0, 4), lockWord_aligned hs.pre, hsh, hat, .inr ?_⟩)
     refine allIn_mono (fun q hq ↦ .inr hq) (fun _ hq ↦ hq.elim) (fun s' ⟨hpc', hd', hdf', hax', hreg'⟩ ↦
-      hG s' (.inr ?_) (by rw [hd']; exact claimMove_same hso hk)) _ hstep
+      hG s' (.inr ?_) (by rw [hd']; exact claimMove_same hso (fun q hq _ ↦ hmq q hq) hk)) _ hstep
     refine ⟨by rw [hd']; exact hJ1, h1.idle, h1.shut, v2, hv2, hv20, ?_⟩
     have hrs' : rspOf s'.data = rspOf d1 := hreg' .rsp (by decide)
     exact

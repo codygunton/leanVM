@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.ReadPlace
+public import ProverAsm.Commit.X64.Keep.PoolOff
 public import ProverAsm.Commit.X64.Keep.RunWin
 import ProverAsm.Heavy
 
@@ -158,6 +159,8 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     .of_once htr htb hoff hsink (pubJob_steps h hS hps hcx hfa) (readHeap_composes h hS hps hfa)
       (fun d hd q hq => ⟨transform_stack_off h hSr d hd q hq, fun hf =>
         transform_stack_rt h hSr d hd q hq (show keepArena σ0 T sc lanes m0 pin q from hf).1⟩)
+      (fun _ _ _ _ _ hrt hJ => ⟨fun _ hq => job_late h hS hP.start hps hrt hJ hq, fun _ hq =>
+        heap_off h hps hrt hJ hq, fun q hq => arena_off h hrt (show keepArena σ0 T sc lanes m0 pin q from hq)⟩)
       fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
         exact runWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),

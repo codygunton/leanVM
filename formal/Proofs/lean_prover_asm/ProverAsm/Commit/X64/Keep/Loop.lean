@@ -373,6 +373,7 @@ state `d` such that
 
 - `w` is a window of `2^b`: `b ≤ 1`, `0 < w`, `w ≤ 2^b`;
 - `d` is entered at the frame's base: `rspOf d = fragBase m0`;
+- the runtime went from `σ0` at `m0` to `σ` in `d` by code that dispatches (`DispatchRt`);
 - `J` holds in `d` with `2^b - w` windows done, for the buffer at `buf` and the table's buffers at `ev` and `tb`;
 - the window's buffer is off the job's `Fresh`;
 - `TransformPre` holds in `d`, with the stack `Sr` for `transform` and `Ss` for the sink, the runtime at `σ`, the
@@ -380,11 +381,13 @@ state `d` such that
 
 `transform` runs from `d` to its return with `TransformPost`, or to a stop. These are all its premises. The caller
 proves each of them at its call (`cL_step`). `TransformRun.of_spec` gives it from the general `TransformSpec`. -/
-def TransformRun (rt : Runtime) (Sr Ss : Nat) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
+def TransformRun (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (J : JRel) : Prop :=
   ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
     SpecOrStop (Kraken.label! transformLabel)
       (fun d ↦ b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧
+        DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
         J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
         (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
         TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
@@ -394,8 +397,8 @@ def TransformRun (rt : Runtime) (Sr Ss : Nat) (T : Nat) (pool wp cell : BitVec 6
 theorem TransformRun.of_spec {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob} {Jb : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps)
-    (hcomp : j.Composes Jb H) : TransformRun rt Sr Ss T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, hAw, hpre⟩ ↦
+    (hcomp : j.Composes Jb H) : TransformRun rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
+  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, _, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink hsteps hcomp hAw d hpre
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
@@ -405,7 +408,8 @@ clauses and the window's words off its `Fresh` (`SinkReadyAt`), its footprint (`
 (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {J : JRel} (htr : TransformRun rt Sr Ss T pool wp cell sc m0 msg j Jb H J) (hJF : JFrame σ0 T sc m0 J)
+    {J : JRel} (htr : TransformRun rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -439,7 +443,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
-    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hJ1, hAw, hpre⟩ rfl hok
+    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrt1, hJ1, hAw, hpre⟩ rfl hok
       fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq

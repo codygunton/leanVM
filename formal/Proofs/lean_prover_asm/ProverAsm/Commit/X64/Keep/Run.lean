@@ -44,7 +44,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
     {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
     (hmc : MemcpySpec Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
-    (htr : TransformRun rt Sr Ss T pool wp cell sc m0 msg j Jb H J) (hJF : JFrame σ0 T sc m0 J)
+    (htr : TransformRun rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
@@ -87,7 +87,7 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
     (hJX : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
       JFinish σ0 T sc lanes m0 msg (J pin))
     (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
-      TransformRun rt Sr Ss T pool wp cell sc m0 msg j Jb H (J pin) ∧
+      TransformRun rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧
       SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
       SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
@@ -168,7 +168,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hJX : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
       JFinish σ0 T sc lanes m0 msg (J pin))
     (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
-      TransformRun rt Sr Ss T pool wp cell sc m0 msg j Jb H (J pin) ∧
+      TransformRun rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧
       SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
       SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧

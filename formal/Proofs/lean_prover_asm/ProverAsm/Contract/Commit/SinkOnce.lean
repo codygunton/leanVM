@@ -55,10 +55,11 @@ def SinkGot [Kraken.Labels] (q : BitVec 64) : Prop :=
   ∃ l ∈ ["memcpy", "memmove", "memset", "bcmp", "calloc"], InRange (gotAddr l) 8 q
 
 /-- **What a segment of a call does to memory and to the ghost state**, from `d` to `d'`: it is a step of worker `wk`
-(`GhostStep`), no worker's own blocks change, and memory changes only in the call's write set `W`, in the runtime's
-memory, in unmapped memory, and in the `Once` words `O`. -/
+(`GhostStep`), no worker's own blocks change, it frees no byte, it maps no byte of the hole, and memory changes only in
+the call's write set `W`, in the runtime's memory, in unmapped memory, and in the `Once` words `O`. -/
 def SinkMove (wk : Nat) (O W : BitVec 64 → Prop) (γ γ' : Ghost) (d d' : DataMem) : Prop :=
-  GhostStep wk γ γ' d d' ∧ γ'.tok = γ.tok ∧
+  GhostStep wk γ γ' d d' ∧ γ'.tok = γ.tok ∧ (∀ q, γ'.gone q → γ.gone q) ∧
+    (∀ p, InHole p → (d.get? p).isNone → (d'.get? p).isNone) ∧
     SameOutside d d' fun q ↦ W q ∨ γ.rt.own q ∨ (d.get? q).isNone ∨ ∃ a, O a ∧ InRange a 4 q
 
 /-- **Another claim's segment**: `s'` is `s`, or the state after the steps of one segment of a call of a claim that is
@@ -122,7 +123,7 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
     (∀ a, held a → ∃ c' i' m0' b' o st', Concurrent c c' ∧ At c' i' m0' b' γ (some o) st' s ∧ reg o.m .rdi = a) →
     (∀ c', Op (s.2 c') → c' = c ∨ ∃ i' m0' b' o st', Concurrent c c' ∧ At c' i' m0' b' γ (some o) st' s ∧
       held (reg o.m .rdi)) →
-    (∀ q, J q → Sh q) →
+    (∀ a q, W a → InRange a 4 q → Sh q) →
     (∀ q, J q → oR q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Rd c' i' m0' b' s q) →
     (∀ q, J q → oW q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Wr c' i' m0' b' s q) →
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
@@ -175,15 +176,25 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
     SavedOff (fun q ↦ j.Fresh q ∧ ¬ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q) m0 st.data ∧
     st.data.df = false ∧ Bl c (i + 1) (s.2 c) ∧ ∀ b ∈ H st.data.dmem, b ∈ γ.rt.live
 
+/-- **What the sink writes of the job's bytes is off `Ro`**, a set of bytes that other code reads: the segments' writes,
+the words of the atomic instructions, and the `Once` words, which are the job's. The job's bytes also hold read-only
+memory, such as a GOT slot, and that memory can be in `Ro`. -/
+structure SinkWrites (S : Nat) (J Ro : BitVec 64 → Prop) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop)
+    {Loc : Type} (Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop)
+    (Wr : Claim → Nat → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop) : Prop where
+  wr : ∀ c i m0 b s q, Wr c i m0 b s q → (J q ∧ ¬ Ro q) ∨ scratchRet m0 S q
+  words : ∀ M γ s q, Rep M γ s → InWords (L M) q → J q → ¬ Ro q
+  once : ∀ a q, W a → InRange a 4 q → J q ∧ ¬ Ro q
+
 /-- **The sink's code realizes its claims' steps with the initializer's call split**, for some representation, block
 starts, access sets, segments and boundaries. Two more facts go with it, because the choice is hidden from the function
-that dispatches: each block has a segment, and the `Once` words are the job's. -/
-def SinkStepsRealizedOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
+that dispatches: each block has a segment, and what the sink writes of the job's bytes is off `Ro` (`SinkWrites`). -/
+def SinkStepsRealizedOnce [Kraken.Labels] (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
     (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
     (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
     (Same : DataMem → DataMem → Prop) : Prop :=
-  ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ (∀ a q, W a → InRange a 4 q → J q) ∧
+  ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ SinkWrites S J Ro L W Rep Wr ∧
     SinkCodeStepsOnce Bad exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr Priv segs
       At
 

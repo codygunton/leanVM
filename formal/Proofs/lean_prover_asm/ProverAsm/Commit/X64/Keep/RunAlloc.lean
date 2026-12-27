@@ -75,12 +75,18 @@ theorem RunJob.header (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m 
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a) : Mapped M (frameAt m0 1344) 328 :=
   fun j hj ↦ hJ.mapped hs (readJ_header j hj)
 
-/-- A byte of the `OnceLock`'s box is the job's. -/
-theorem lockBox_job {n : Nat} (hn : n ≤ 24) {q : BitVec 64} (hq : InRange (lockAt m0) n q) : readJ m0 lanes pin q := by
-  rw [ProverAsm.Runtime.eq_add_of_inRange hq, show lockAt m0 + BitVec.ofNat 64 (q - lockAt m0).toNat =
-    frameAt m0 1344 + BitVec.ofNat 64 (288 + (q - lockAt m0).toNat) from add_ofNat_add _ _ _]
+omit [Host] in
+/-- A byte of the `OnceLock`'s box is one of the builder's header. -/
+theorem lockBox_hdr {n : Nat} (hn : n ≤ 24) {q : BitVec 64} (hq : InRange (lockAt m0) n q) :
+    Hdr (frameAt m0 1344) q := by
   have h : (q - lockAt m0).toNat < n := hq
-  exact readJ_header _ (by unfold mbBytes; omega)
+  exact ⟨288 + (q - lockAt m0).toNat, by unfold mbBytes; omega, (ProverAsm.Runtime.eq_add_of_inRange hq).trans
+    (show lockAt m0 + BitVec.ofNat 64 (q - lockAt m0).toNat =
+      frameAt m0 1344 + BitVec.ofNat 64 (288 + (q - lockAt m0).toNat) from add_ofNat_add _ _ _)⟩
+
+/-- A byte of the `OnceLock`'s box is the job's. -/
+theorem lockBox_job {n : Nat} (hn : n ≤ 24) {q : BitVec 64} (hq : InRange (lockAt m0) n q) : readJ m0 lanes pin q :=
+  readJ_hdr (lockBox_hdr hn hq)
 
 /-! ## The closure's precondition now -/
 
@@ -315,11 +321,12 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (hWr : ∀ q, scratchRet m Ss q ∨ InRange (lockAt m0) 16 q → Wr q)
     (hG : ∀ γ' s', RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ' on s' s →
       ClaimMove c.worker γ γ' st.data.dmem s'.data.dmem (scratchRet m Ss) → γ'.tok = γ.tok →
-        G (fun _ ↦ False) on s') :
+        (∀ q, γ'.gone q → γ.gone q) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h3 with hP | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
-  · exact .done _ (.inr (.inl (hG γ st (.inl hP) (claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)) rfl)))
+  · exact .done _ (.inr (.inl (hG γ st (.inl hP) claimMove_refl rfl
+      fun _ h ↦ h)))
   subst hon
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ o.m1 with dmem := M }, Kraken.label! claimOnceClosureLabel⟩ := ⟨_, hst⟩
   subst hst
@@ -390,7 +397,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   have hkz : Kept M z.data.dmem := hc.kept
   have hJz := hJ.stack hsz' (Kept.toRel hkz)
   -- the allocation
-  obtain ⟨σ', ⟨hrp, hblk, -⟩, hzero⟩ := hpost
+  obtain ⟨σ', ⟨hrp, hblk, hholez⟩, hzero⟩ := hpost
   have hrp : RtPost rt Sc γ.rt σ' (fun _ ↦ False) z.data s'.data := hrp
   rw [hnz] at hblk hzero
   have hsczS : ∀ q, scratch z.data Sc q → scratchRet m Ss q := fun q hq ↦ kS q (hscz q (ret_of_scratch hq))
@@ -433,7 +440,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
         omega
     rw [e1, e2, hstk q hq]
   refine hG (allocGhost γ σ') s' (.inr ⟨o, rfl, hJ', hop, hoc, ?_, hbx, hdf, hup, fun hp ↦ ?_⟩)
-    ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_⟩ rfl
+    ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_, fun p hp hn ↦ hholez p hp ?_⟩ rfl fun _ h ↦ h.1
   · -- the closure's frame, for its entry in the memory when the call began
     exact
       { pc := hbk.pc
@@ -475,6 +482,9 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     · exact .inl (hsczS q h)
     · exact h.elim
     · exact .inr (.inr (hnone q h))
+  · have hn : (M.get? p).isNone := hn
+    rw [← Option.not_isSome, ← hiso p, Option.not_isSome]
+    exact hn
 
 /-! ## `stable` -/
 

@@ -2,13 +2,15 @@ module
 
 public import ProverAsm.Witness.CommitMerkle
 public import ProverAsm.Contract.Commit.TransformOnce
+public import ProverAsm.Runtime.DispatchRt
 
 /-!
 # `transform`'s preconditions off the hole hold with the Merkle sink
 
 `transform_preOnce_merkle`: `TransformPreOnce InHole` at the window of `transform_pre_merkle`. So its clauses hold
-together: `transform`'s stack is off the hole and off the job's `Fresh`, and the clauses of `TransformPre` hold at the
-sink's stack `2 ^ 64`.
+together: `transform`'s stack is off the hole and off the job's `Fresh`, the job's bytes are off what the pool's code
+uses (there is one thread, the job's heap is empty at the entry, and `Fresh` is not data memory), and the clauses of
+`TransformPre` hold at the sink's stack `2 ^ 64`.
 
 Two hypotheses stay. `hmodel` is the trusted steps at the stack `2 ^ 64`, where they are facts of the model
 (`sinkStepsRealized_model`). `hsink` is the sink's code (`SinkAdmissibleOnce`). For the job of `commit_keeping`,
@@ -38,14 +40,30 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     (hmodel : SinkStepsRealized exe rt (2 ^ 64) aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
       (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
       (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM))
-    (hsink : SinkAdmissibleOnce InHole exe rt Ss 1 aTr jM JM HM) :
-    TransformPreOnce InHole exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr :=
+    (hsink : SinkAdmissibleOnce InHole (dispatchRo 1) exe rt Ss 1 aTr jM JM HM) :
+    TransformPreOnce InHole exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hpre := transform_pre_merkle exe (2 ^ 64) L O hLa hOa hmodel
   have hs : StackOk sTr 0 := hpre.2.2.1.1
-  ⟨fun q hq ↦ ⟨sTr_off_hole q hq, fun hf ↦ by
-      have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
-      rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
-      exact arena_none hf hm⟩, ⟨2 ^ 64, hpre⟩, hsink⟩
+  have hvt : VtablesAt dm transformVtables := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, hvt, -⟩ := id hpre
+    exact hvt
+  have hHM : HM sTr.dmem = [] := by
+    show HM dm = []
+    unfold HM merkleHeap
+    split
+    · exact absurd ‹_› not_once
+    · rfl
+  refine ⟨fun q hq ↦ ⟨sTr_off_hole q hq, fun hf ↦ ?_⟩, fun _ _ h ↦ absurd h.1 (by decide), fun q ⟨b, hb, _⟩ ↦ ?_,
+    fun q ha ↦ ⟨fun hc ↦ arena_none ha (PoolReady.reads_mapped hpre.2.2.2.1 (.inl hc)), ?_,
+      fun h ↦ absurd h.1 (by decide)⟩, ⟨2 ^ 64, hpre⟩, hsink⟩
+  · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
+    rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
+    exact arena_none hf hm
+  · rw [hHM] at hb
+    cases hb
+  · rintro (⟨h, -⟩ | ⟨v, hv, hin⟩)
+    · exact absurd h (by decide)
+    · exact arena_none ha (mapped_inRange (hvt v hv).1.1 hin)
 
 end ProverAsm.Witness.CommitMerkle
 

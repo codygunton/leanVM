@@ -17,9 +17,12 @@ Here is a contract of `transform` that asks for the sink's code in the form that
 (`SinkStepsRealizedOnce`), for the calls whose stacks are off a set `Bad` of bytes. For the Merkle sink `Bad` is the
 hole (`InHole`), where the model's flags are.
 
-- `SinkAdmissibleOnce Bad`: the claims are linearizable, and the sink's code realizes their steps.
-- `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the clauses of `TransformPre`
-  that do not speak of the sink's code, and `SinkAdmissibleOnce Bad`.
+- `SinkAdmissibleOnce Bad Ro`: the claims are linearizable, the sink's code realizes their steps, and what it writes of
+  the job's bytes is off `Ro`.
+- `dispatchRo`: the read-only bytes of the pool's threads and of `transform`'s vtables. `transform` uses it as `Ro`.
+- `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the job's bytes are off what
+  the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code, and
+  `SinkAdmissibleOnce Bad`.
 - `TransformSpecOnce Bad`: `TransformSpec` with this precondition. No proof of it is here. It is `transform`'s own
   obligation. `codeSteps_of_sink` (`SinkPool.lean`) is the step from the sink's code to the pool's machine for it.
 
@@ -67,8 +70,8 @@ theorem sinkStepsRealized_model [Kraken.Labels] {exe : Executable} {rt : Runtime
 /-- **The window's claims are linearizable, and the sink's code realizes their steps** for the calls whose stacks are
 off `Bad`, the initializer's call split: the second branch of `SinkAdmissible` at `transform`'s arguments `a` (the block
 log of `a` and `T`, the rows of the lane), with `SinkStepsRealizedOnce Bad` in place of `SinkStepsRealized`. `W` are the
-`Once` words. -/
-def SinkAdmissibleOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
+`Once` words. What the sink writes of the job's bytes is off `Ro`. -/
+def SinkAdmissibleOnce [Kraken.Labels] (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
     (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   let k := a.blockLog T
   let blk := blockRows a.N a.start a.numNtts k a.lane
@@ -78,11 +81,25 @@ def SinkAdmissibleOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executa
     (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop),
     Linearizable Pre j.Same steps l0 (claimEff (a.blockEff j k)) T ∧
     ReadySteps Pre j.Inv l0 (a.claimReady j k) steps n ∧ (∀ d, AlignedWords (L d)) ∧
-    SinkStepsRealizedOnce Bad exe rt Ss a.sink j J H T n a.firstRow k blk L W steps l0 Pre j.Same
+    SinkStepsRealizedOnce Bad Ro exe rt Ss a.sink j J H T n a.firstRow k blk L W steps l0 Pre j.Same
+
+/-- **The read-only bytes that the code of `transform`'s dispatches reads**: with two threads or more the words that a
+worker's start only reads (`ThreadRo`), and the `call` slots of `transform`'s vtables. -/
+def dispatchRo [Kraken.Labels] (T : Nat) (q : BitVec 64) : Prop :=
+  (2 ≤ T ∧ ThreadRo q) ∨ ∃ v ∈ transformVtables, InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q
 
 /-- **`TransformPre` for a sink with a split initializer**: `transform`'s stack is off `Bad` and off the job's `Fresh`,
-`TransformPre` holds at some stack `Ss'` of the sink, and the sink's code is realized at the real `Ss`
-(`SinkAdmissibleOnce`).
+the job's bytes are off what the pool's code uses, `TransformPre` holds at some stack `Ss'` of the sink, and the sink's
+code is realized at the real `Ss` (`SinkAdmissibleOnce`).
+
+`TransformPre` does not say these facts of the job's bytes, and the pool needs them (`TrampOk.job`, `TrampOk.fix`):
+
+- no byte of the job, its heap with it, is one that a worker's start writes (`LateMem`);
+- no byte of the job's heap is one that a dispatch reads, or in `dispatchRo`;
+- the same three facts for the job's `Fresh`: a block that the sink puts in the job's heap lies there, and the contract
+  of the sink does not say that the block was not live at the dispatch's entry;
+- no byte of the job that the sink writes is in `dispatchRo` (`SinkWrites`). The job's bytes also hold the GOT slot of
+  `__errno_location`, which is in `ThreadRo`, so this is false for the whole job.
 
 `TransformPre` does not say that the stack is off `Fresh`. The pool needs it: a block that a call of the sink puts in
 the job's heap lies in `Fresh`, and it must be off the claims' stacks (`TrampOk.job`).
@@ -99,8 +116,13 @@ No clause bounds `Ss` against `S`, here or in `TransformPre`. That bound is a pr
 def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
     (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  (∀ q, scratchRet m S q → ¬ Bad q ∧ ¬ j.Fresh q) ∧ (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
-    SinkAdmissibleOnce Bad exe rt Ss T a j J H
+  (∀ q, scratchRet m S q → ¬ Bad q ∧ ¬ j.Fresh q) ∧
+    (∀ q, JobByte J H m.dmem q → ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)) ∧
+    (∀ q, HeapAt H m.dmem q → ¬ DispatchReads pool wp T cell m.dmem q ∧ ¬ dispatchRo T q) ∧
+    (∀ q, j.Fresh q → ¬ DispatchReads pool wp T cell m.dmem q ∧ ¬ dispatchRo T q ∧
+      ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)) ∧
+    (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
+    SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H
 
 /-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`. `Bad`
 must be inside the hole for it, as the pool keeps the claims' stacks off the hole (`Placed.new`) or in the stack of

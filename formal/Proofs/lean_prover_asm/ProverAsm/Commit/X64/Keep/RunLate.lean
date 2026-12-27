@@ -292,7 +292,8 @@ theorem late_run (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     refine (h6 q fun h ↦ hq (.inr ⟨x, ?_, h⟩)).trans (hso' q hq)
     rwa [sinkL_congr fun q hh ↦ hso' q fun h ↦ (lateWr_job hs hC.rep.1 hoff h).2 hh] at hx
   · exact .inr (.inr ⟨runLate_mk hs hrep ho hidle hsees hoff hhole hlo hhi hso' hk hst,
-      claimMove_same hso (Kept.toRel hk)⟩)
+      claimMove_same hso (fun q hq hi ↦ (hWr q hq).elim (fun h ↦ absurd hi (hhole q h)) fun h ↦
+        prep_mapped hs hC.rep.1 (buffer_job h)) (Kept.toRel hk)⟩)
 
 /-- **The segment from a boundary after the claim** (`2 ≤ b < 67`). -/
 theorem RunLate.seg (h : RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b γ on st s)

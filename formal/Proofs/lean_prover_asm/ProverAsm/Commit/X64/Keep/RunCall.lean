@@ -367,22 +367,30 @@ theorem runCall_priv
   · rw [heap_running (hrep.cold hop).1] at hx
     cases hx
 
-/-- **`wrIn`**: the writes are of the job's bytes or of the call's stack. -/
-theorem runCall_wrIn (hq : runWr Ss σ0 m0 msg pin cx w c i m b s q) : readJ m0 4 pin q ∨ scratchRet m Ss q := by
+/-- **The writes are of the builder's bytes or of the call's stack**: no segment writes the read-only memory. -/
+theorem runWr_keep (hq : runWr Ss σ0 m0 msg pin cx w c i m b s q) : keepJ m0 4 pin q ∨ scratchRet m Ss q := by
+  have box : InRange (lockAt m0) 16 q → keepJ m0 4 pin q := fun h ↦ merkleJ_hdr (lockBox_hdr (by decide) h)
+  have node : ∀ {L F n : Nat}, climbNd m0 pin L F n q → keepJ m0 4 pin q := fun h ↦
+    merkleJ_builder (climbSet_builder h)
   match b, hq with
   | 0, hq => exact .inr hq
   | 1, hq => exact .inr hq
   | 2, hq => exact .inr hq
-  | 3, hq => exact hq.elim .inr fun h ↦ .inl (lockBox_job (by decide) h.2)
-  | 4, hq => exact hq.elim .inr fun h ↦ .inl (lockBox_job (by decide) h.2)
+  | 3, hq => exact hq.elim .inr fun h ↦ .inl (box h.2)
+  | 4, hq => exact hq.elim .inr fun h ↦ .inl (box h.2)
   | 5, hq => exact .inr hq
-  | k + 6, hq =>
-    rcases laterWr_in (H := fun _ ↦ []) (Q := False) c i σ0 m (b := k + 2) (by omega) (dropRun s) q hq with
-      (h | ⟨_, h, -⟩) | h | h
-    · exact .inl h
-    · cases h
-    · exact .inr h
-    · exact h.elim
+  | 6, hq =>
+    have hq : arriveWrN Ss m (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
+    exact hq.elim .inr fun h ↦ .inl (node h)
+  | k + 7, hq =>
+    have hq : placeWr Ss m0 pin m ((dropRun s).2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
+    rcases hq with hq | ⟨_, _, _, _, -, hq⟩
+    · exact .inr hq
+    · exact .inl (node hq)
+
+/-- **`wrIn`**: the writes are of the job's bytes or of the call's stack. -/
+theorem runCall_wrIn (hq : runWr Ss σ0 m0 msg pin cx w c i m b s q) : readJ m0 4 pin q ∨ scratchRet m Ss q :=
+  (runWr_keep hq).imp_left readJ_of_keepJ
 
 /-- **`atomicOnly`**: no set has a byte of an atomic word. -/
 theorem runCall_atomicOnly (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)

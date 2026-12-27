@@ -224,7 +224,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
   · exact .done _ (.inr (.inl (hG on st s (.inl ⟨rfl, hP.shut⟩) hP
-      (claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)))))
+      claimMove_refl)))
   subst hon
   have hsome : (some o) ≠ none := Option.some_ne_none _
   obtain ⟨n1, n2, hmq⟩ := hJ.nums
@@ -331,7 +331,8 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
         (hup _ hq (by omega) (.inr (by rw [hn]; exact Nat.le_add_right _ _))))
     have h := (OnceInit.s0_iff hpre _).1 h
     omega
-  refine hG none s' _ (.inr ⟨rfl, hsome⟩) ?_ (claimMove_same hsM (Kept.toRel hkM))
+  refine hG none s' _ (.inr ⟨rfl, hsome⟩) ?_ (claimMove_same hsM (fun q hq _ ↦ hq.elim (hmq q) fun h ↦
+    hJ.mapped hs (hboxJ q h)) (Kept.toRel hkM))
   exact
     { job := hJ5
       idle := hid

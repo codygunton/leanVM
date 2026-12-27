@@ -74,16 +74,16 @@ theorem runCall_next (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx
   have h3 := hkept q h1 h2
   by_cases hq : W0 q
   · exact (hW q hq).elim (hJ.nums.2.2 q) (hJ.mapped hs)
-  · rw [hmv.2 q fun h ↦ h.elim hq fun h ↦ h.elim (fun h ↦ h1 (hfresh q (.inl h))) fun h ↦ not_isSome h h3]
+  · rw [hmv.2.1 q fun h ↦ h.elim hq fun h ↦ h.elim (fun h ↦ h1 (hfresh q (.inl h))) fun h ↦ not_isSome h h3]
     exact h3
 
 omit [Host] in
 /-- The segment's move in the contract's form. -/
 theorem sinkMove_of {wk : Nat} {M M' : DataMem} {W0 Wr : BitVec 64 → Prop} (h : ClaimMove wk γ γ' M M' W0)
-    (hW : ∀ q, W0 q → Wr q ∨ InRange (lockWord m0) 4 q) (ht : γ'.tok = γ.tok := by rfl) :
-    SinkMove wk (· = lockWord m0) Wr γ γ' M M' :=
-  ⟨h.1, ht, fun q hq ↦ h.2 q fun h ↦ hq (h.elim (fun h ↦ (hW q h).elim .inl fun h ↦ .inr (.inr (.inr ⟨_, rfl, h⟩)))
-    fun h ↦ .inr (h.imp_right .inl))⟩
+    (hW : ∀ q, W0 q → Wr q ∨ InRange (lockWord m0) 4 q) (ht : γ'.tok = γ.tok := by rfl)
+    (hz : ∀ q, γ'.gone q → γ.gone q := by exact fun _ h ↦ h) : SinkMove wk (· = lockWord m0) Wr γ γ' M M' :=
+  ⟨h.1, ht, hz, h.2.2, fun q hq ↦ h.2.1 q fun h ↦ hq (h.elim
+    (fun h ↦ (hW q h).elim .inl fun h ↦ .inr (.inr (.inr ⟨_, rfl, h⟩))) fun h ↦ .inr (h.imp_right .inl))⟩
 
 /-- What a segment's end is, in the contract. -/
 abbrev RunEnd (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
@@ -198,7 +198,7 @@ theorem runSeg_three (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx
   have hJ : RunJob rt Ss σ0 T sc 4 m0 msg pin cx a w c i m st.data.dmem γ s :=
     Or.elim h3 (·.job) fun ⟨_, _, h, _⟩ ↦ h
   have hstay : ∀ {W : BitVec 64 → Prop}, ClaimMove c.worker γ γ st.data.dmem st.data.dmem W :=
-    claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)
+    claimMove_refl
   rcases id h3 with hP | ⟨_, _, _, ho, _⟩
   · have h4 : RunAt4 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki kk w c i m γ on st s := .inl hP
     exact .done _ (.inr (.inr (.inl ⟨fun _ h ↦ h, γ, .inl ⟨by decide, h4, hkept, hhole⟩,
@@ -209,8 +209,8 @@ theorem runSeg_three (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 3 γ st.data.dmem s s)
       h3 hs hK.pk hK.stack hK.budget
       (fun _ hq ↦ hq.imp_right (Or.imp_left fun hq ↦ ⟨ho, hq⟩)) (fun _ hq ↦ hq.imp_right fun hq ↦ ⟨ho, hq⟩)
-      fun γ' st' h4 hmv ht ↦ ⟨fun _ h ↦ h, γ', runCall_next hs (b := 4) (by decide) hkept hhole hJ.fresh h4 hmv
-        (fun _ hq ↦ .inl hq), sinkMove_of hmv (fun _ hq ↦ .inl (.inl hq)) ht⟩).monoR fun _ h ↦ h.imp_right .inr
+      fun γ' st' h4 hmv ht hz ↦ ⟨fun _ h ↦ h, γ', runCall_next hs (b := 4) (by decide) hkept hhole hJ.fresh h4 hmv
+        (fun _ hq ↦ .inl hq), sinkMove_of hmv (fun _ hq ↦ .inl (.inl hq)) ht hz⟩).monoR fun _ h ↦ h.imp_right .inr
 
 /-- From boundary `4`: the publication. -/
 theorem runSeg_four (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
@@ -226,7 +226,7 @@ theorem runSeg_four (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx 
     Or.elim h4 (·.job) fun ⟨_, _, h, _⟩ ↦ h
   have hrep := hJ.rep
   have hstay : ∀ {W : BitVec 64 → Prop}, ClaimMove c.worker γ γ st.data.dmem st.data.dmem W :=
-    claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)
+    claimMove_refl
   rcases id h4 with hP | ⟨o, hon, _, ho, _⟩
   · have e : liftStep c (pubStep cx σ0 T sc 4 m0 pin a w i) s = s :=
       (hrep.late (hrep.closed_of_once hP.once).2 c (winTask cx pin w + i)).2
@@ -271,7 +271,7 @@ theorem runCall_seg (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx 
     (hop : ∀ c', Opens s c' → c' = c ∨ ∃ i' m' b' o st', Concurrent c c' ∧
       RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ (some o) st' s ∧
       held (reg o.m .rdi))
-    (hSh : ∀ q, readJ m0 4 pin q → Sh q)
+    (hSh : ∀ q, InRange (lockWord m0) 4 q → Sh q)
     (hoR : ∀ q, readJ m0 4 pin q → oR q → ∃ c' i' m' b' on' st', Concurrent c c' ∧
       RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ on' st' s ∧
       runRd Ss σ0 m0 msg pin cx w c' i' m' b' s q)
@@ -284,7 +284,7 @@ theorem runCall_seg (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx 
     RunSegAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s s' tb oR oW held Sh := by
   -- the word is shared, no other claim writes it, and before the flags are allocated none reads it
   have hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q := fun q hq ↦
-    ⟨hSh q (lockWord_job hq), fun ho ↦ by
+    ⟨hSh q hq, fun ho ↦ by
       obtain ⟨_, _, _, _, _, _, -, hA', hw⟩ := hoW q (lockWord_job hq) ho
       exact hA'.word_wr hs hq hw⟩
   have hqr : ¬OnceDone (frameAt m0 1344) s.1 → ∀ q, InRange (lockWord m0) 4 q → ¬oR q := fun hn q hq ho ↦ by
@@ -351,9 +351,7 @@ theorem seg_named (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
   refine ⟨x, hx, hx1, step1_mono (step1_and (atomicAt_writes hx1 hp) (step1_kept hp)) ?_⟩
   intro st' ⟨⟨h2, h3⟩, h4⟩
   have hkept : Kept st.data.dmem st'.data.dmem := fun q hq ↦ h4 q (hk q hq)
-  have hg : ClaimMove c.worker γ γ st.data.dmem st'.data.dmem (fun _ ↦ True) :=
-    claimMove_same (fun q hq ↦ (hq trivial).elim) (Kept.toRel hkept)
-  exact ⟨h2, hg.1, fun q hq ↦ (h3 q fun h ↦ hq (.inr h)).trans (hw q fun h ↦ hq (.inl h))⟩
+  exact ⟨h2, ghostStep_same (Kept.toRel hkept), fun q hq ↦ (h3 q fun h ↦ hq (.inr h)).trans (hw q fun h ↦ hq (.inl h))⟩
 
 /-- **The field `stable`.** -/
 theorem RunCall.stable {M' : DataMem}
@@ -467,7 +465,8 @@ theorem sinkCodeStepsOnce_read (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m
       seg := fun c i m b γ on st s tb held Sh oR oW hb h _ _ hop hSh hoR hoW ↦ by
         intro s'
         rw [hlen c i] at hb ⊢
-        exact seg_named hs h (runCall_seg (s' := s') hs hK hR h hb hop hSh hoR hoW rfl)
+        exact seg_named hs h (runCall_seg (s' := s') hs hK hR h hb hop (fun q hq ↦ hSh _ q rfl hq)
+          hoR hoW rfl)
       rdIn := fun _ _ _ _ _ _ hq ↦ runRd_in hs hq
       wrIn := fun _ _ _ _ _ _ hq ↦ runCall_wrIn hq
       sets := fun _ _ _ _ _ _ _ h1 h2 ↦ ⟨runRd_regs h1 h2, runWr_regs h1⟩

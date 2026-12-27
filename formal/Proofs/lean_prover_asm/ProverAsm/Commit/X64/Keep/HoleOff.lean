@@ -13,8 +13,9 @@ import ProverAsm.Heavy
 the hole (`transform_stack_off`) and off the job's `Fresh` (`transform_stack_rt`), and `transform`'s contract off the
 hole (`TransformSpecOnce InHole`) gives its run at `commit_keeping`'s calls (`TransformRun.of_once`).
 
-`TransformPreOnce` asks for the other clauses of `TransformPre` at some stack `Ss'` of the sink. `TransformRun` has
-them at `Ss'`, and `Keep/PubStart.lean` takes `2 ^ 64`.
+`TransformPreOnce` asks that the job's bytes are off what the pool's code uses. `Keep/PoolOff.lean` proves it, and
+`TransformRun.of_once` takes it as a premise. `TransformPreOnce` asks for the other clauses of `TransformPre` at some
+stack `Ss'` of the sink. `TransformRun` has them at `Ss'`, and `Keep/PubStart.lean` takes `2 ^ 64`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -58,21 +59,27 @@ theorem transform_stack_rt (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
 
 /-- **`transform`'s contract off `Bad` gives its run for a job** (`TransformRun`, at each `Ss'`): the job meets the
 contract's premises at the real `Ss`, `transform`'s stack is off `Bad` and `Fresh` at each entry at the frame's base,
-and the window's claims are admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds
+the job's bytes are off what the pool's code uses at each call where `J` holds (`hpool`), and the window's claims are
+admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds
 of some memory: `TransformPre` gives it at each call. -/
 theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : BitVec 64} {off0 : Nat}
     (htr : TransformSpecOnce Bad rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob}
     {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : (∃ d, j.Inv d) → j.Steps) (hcomp : j.Composes Jb H)
     (hstk : ∀ d, rspOf d = Fragment.fragBase m0 → ∀ q, scratchRet d Sr q → ¬ Bad q ∧ ¬ j.Fresh q)
+    (hpool : ∀ os i σ lines d, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d → J os i σ lines d →
+      (∀ q, JobByte Jb H d.dmem q → ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)) ∧
+        (∀ q, HeapAt H d.dmem q → ¬ DispatchReads pool wp T cell d.dmem q ∧ ¬ dispatchRo T q) ∧
+        ∀ q, j.Fresh q → ¬ DispatchReads pool wp T cell d.dmem q ∧ ¬ dispatchRo T q ∧ ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q))
     (hcode : ∀ b w buf ev tb σ lines d, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
-      SinkAdmissibleOnce Bad Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H) :
-    TransformRun rt Sr Ss' T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf ev tb σ lines d ⟨hb1, hw0, hwb, hd, hJ, hAw, hpre⟩ ↦
+      SinkAdmissibleOnce Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H) :
+    TransformRun rt Sr Ss' σ0 T pool wp cell sc m0 msg j Jb H J :=
+  fun b w buf ev tb σ lines d ⟨hb1, hw0, hwb, hd, hrt, hJ, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink
       (hsteps ⟨_, hpre.2.2.2.2.1.1⟩) hcomp hAw d
-      ⟨hstk d hd, ⟨Ss', hpre⟩, hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩
+      ⟨hstk d hd, (hpool _ _ _ _ _ hrt hJ).1, (hpool _ _ _ _ _ hrt hJ).2.1, (hpool _ _ _ _ _ hrt hJ).2.2, ⟨Ss', hpre⟩,
+        hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩
 
 /-- **`J` fixes the window's buffer and the by-halves flag**: they are the pins'. -/
 theorem keep_pins (h1 : 1 ≤ codeLogOf m0) (hrw : 0 < rwOf m0) {lanes : Nat} {Model : JModel} {pin : JPins}

@@ -282,17 +282,39 @@ structure AfterLoad (rt : Runtime) (Ss : Nat) (m0 : MachineData) (pin : JPins) (
   frame : ClaimFrame rt Ss m0 pin cx ka first xs m st.data.regs.get64 st.data.dmem
 
 /-- **What a segment of worker `wk` did to memory and to the ghost state**: the ghost state's step (`GhostStep`), and
-each byte that is not in `W` is as before, but for the runtime's memory and bytes that were not data memory. -/
+each byte that is not in `W` is as before, but for the runtime's memory and bytes that were not data memory. No byte of
+the hole becomes data memory. -/
 def ClaimMove (wk : Nat) (γ γ' : Ghost) (M M' : DataMem) (W : BitVec 64 → Prop) : Prop :=
-  GhostStep wk γ γ' M M' ∧ SameOutside M M' fun q ↦ W q ∨ γ.rt.own q ∨ (M.get? q).isNone
+  GhostStep wk γ γ' M M' ∧ (SameOutside M M' fun q ↦ W q ∨ γ.rt.own q ∨ (M.get? q).isNone) ∧
+    ∀ p, InHole p → (M.get? p).isNone → (M'.get? p).isNone
 
 omit [Host] in
-/-- **A segment that leaves the ghost state as it is**, and unmaps at most the runtime's bytes. -/
+/-- **A run that leaves the ghost state as it is**, and unmaps at most the runtime's bytes. -/
+theorem ghostStep_same {wk : Nat} {γ : Ghost} {M M' : DataMem} (hk : KeptRel (rtRel γ.rt.own) M M') :
+    GhostStep wk γ γ M M' :=
+  ⟨fun _ hp hm ↦ hk.getRt (fun ho ↦ hp (.inl ho)) hm, fun _ _ ↦ rfl, fun _ hb ↦ .inl hb, fun _ ho ↦ .inl ho,
+    fun _ hb hn ↦ absurd hb hn, fun _ hb ↦ .inl hb, fun _ hq ↦ .inl hq, rfl, rfl⟩
+
+omit [Host] in
+/-- **A segment that leaves the ghost state as it is**: a byte of the hole that it writes was data memory. -/
 theorem claimMove_same {wk : Nat} {γ : Ghost} {M M' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside M M' W)
-    (hk : KeptRel (rtRel γ.rt.own) M M') : ClaimMove wk γ γ M M' W :=
-  ⟨⟨fun _ hp hm ↦ hk.getRt (fun ho ↦ hp (.inl ho)) hm, fun _ _ ↦ rfl, fun _ hb ↦ .inl hb, fun _ ho ↦ .inl ho,
-    fun _ hb hn ↦ absurd hb hn, fun _ hb ↦ .inl hb, fun _ hq ↦ .inl hq, rfl, rfl⟩,
-    fun q hq ↦ hs q fun hw ↦ hq (.inl hw)⟩
+    (hW : ∀ q, W q → InHole q → (M.get? q).isSome) (hk : KeptRel (rtRel γ.rt.own) M M') : ClaimMove wk γ γ M M' W := by
+  refine ⟨ghostStep_same hk, fun q hq ↦ hs q fun hw ↦ hq (.inl hw), fun p hp hn ↦ ?_⟩
+  rw [hs p fun hw ↦ ?_]
+  · exact hn
+  · have h := hW p hw hp
+    rw [Option.isNone_iff_eq_none.mp hn] at h
+    cases h
+
+omit [Host] in
+/-- A segment that does nothing. -/
+theorem claimMove_refl {wk : Nat} {γ : Ghost} {M : DataMem} {W : BitVec 64 → Prop} : ClaimMove wk γ γ M M W :=
+  ⟨ghostStep_same (Kept.toRel fun _ h ↦ h), fun _ _ ↦ rfl, fun _ _ h ↦ h⟩
+
+omit [Host] in
+theorem ClaimMove.mono {wk : Nat} {γ γ' : Ghost} {M M' : DataMem} {W W' : BitVec 64 → Prop}
+    (h : ClaimMove wk γ γ' M M' W) (hW : ∀ q, W q → W' q) : ClaimMove wk γ γ' M M' W' :=
+  ⟨h.1, fun q hq ↦ h.2.1 q fun hw ↦ hq (hw.imp_left (hW q)), h.2.2⟩
 
 /-- **Boundary `1`**: the call is right after its first load of the `Once` word (`AfterLoad`), which found one of the
 word's four values. If it found `0`, the model has the flags allocated. The word now can be another value. -/
@@ -446,7 +468,8 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     rw [Sink.rspOf_tail ht] at h1
     exact h1
   refine allIn_mono (fun q hq ↦ .inr hq) (fun _ hq ↦ hq.elim)
-    (fun s' ⟨hpc', hd, hdf, hax, hreg⟩ ↦ hG s' ?_ (by rw [hd]; exact claimMove_same hso hk)) _ hstep
+    (fun s' ⟨hpc', hd, hdf, hax, hreg⟩ ↦ hG s' ?_ (by rw [hd]; exact claimMove_same hso (fun q hq _ ↦
+      mapped_of_scratchRet (m := { m with dmem := M }) hrt.1 hq) hk)) _ hstep
   exact
     { job := by rw [hd]; exact hJ'
       idle := h0.idle

@@ -162,7 +162,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
         SegEnd Host.exe (rt.at γ.rt) tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   rcases h2 with hP | ⟨hJ, hidle, hon, v, hv, hv0, hA⟩
   · -- past the initializer
-    refine .done _ (.inr (.inl (hG on st (.inl ?_) (claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)))))
+    refine .done _ (.inr (.inl (hG on st (.inl ?_) claimMove_refl)))
     rw [opens_done hP.once]
     exact hP
   subst hon
@@ -188,8 +188,8 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
   have hso : SameOutside d.dmem st₁.data.dmem (scratchRet m Ss) := hso
   rcases hst with ⟨h0, hpc, hrsp, hsv, hdf, hd⟩ | ⟨-, ha, hpc, hret⟩
   · -- the load found `0`: `initialize` returns
-    refine .inl (hG none st₁ (.inl ?_) (claimMove_same (fun q hq ↦ hso q fun h ↦ hq (.inl h))
-      (by rw [hd]; exact Kept.toRel fun _ h ↦ h)))
+    refine .inl (hG none st₁ (.inl ?_) ((claimMove_same hso (fun q hq _ ↦ hmq q hq)
+      (by rw [hd]; exact Kept.toRel fun _ h ↦ h)).mono fun _ ↦ .inl))
     rw [opens_done (hv0 h0)]
     exact
       { job := by rw [hd]; exact hJ
@@ -255,7 +255,9 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
         omega
     obtain ⟨hJ3, hop⟩ := hJ.begin hw hsM hkM ⟨hrt1.2.1, hrt1.2.2.1, hrt1.2.2.2.2.1⟩ (by rw [← hW1]; exact h8)
     refine hG (some ⟨S', st₁.data, m1⟩) ⟨m1, _⟩ (.inr ⟨_, rfl, hJ3, hop, ?_, rfl, fun _ _ ↦ rfl⟩)
-      (claimMove_same hsM (Kept.toRel hkM))
+      (claimMove_same hsM (fun q hq _ ↦ hq.elim (hmq q) fun h ↦ by
+        rw [ProverAsm.Runtime.eq_add_of_inRange h]
+        exact hw.1 _ h) (Kept.toRel hkM))
     exact ⟨e1', hW1, d, γ.rt, hpre, hI, ha, hret, hcb, e7, hF.of_frame fun j _ hj ↦ hup j hj,
       (RetSlot.mk_of hI.rsp hI.ret).of_mem fun q hq ↦ by
         rw [ProverAsm.Runtime.eq_add_of_inRange hq]
@@ -285,7 +287,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
       · have hb := OnceInit.base_toNat hpre
         rw [NativeRustcX64.Sym.inRange_iff (by rw [hb]; omega), hb] at h
         omega
-    refine hG none s2 (.inl ?_) (claimMove_same (fun q hq ↦ hsM q fun h ↦ hq (.inl h)) (Kept.toRel hkM))
+    refine hG none s2 (.inl ?_) ((claimMove_same hsM (fun q hq _ ↦ hmq q hq) (Kept.toRel hkM)).mono fun _ ↦ .inl)
     rw [opens_done ho]
     exact
       { job := hJ.stack hsM (Kept.toRel hkM)
