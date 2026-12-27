@@ -261,7 +261,7 @@ theorem cntOut : F.CntOut rt σ lines m1 σ2 lines m2 0x13000#64 where
   same q hq := m2_out fun h ↦ hq (by
     unfold CntAt at h
     by_cases hs : 0x20210 ≤ q.toNat
-    · exact .inl (.inl (by unfold stk; exact fix_in (a := 0x1FE88#64) (n := 2824) (by decide) (by
+    · exact .inl (.inl (by unfold stk; exact fix_in (a := 0x1FDC0#64) (n := 3024) (by decide) (by
         simp only [BitVec.toNat_ofNat]; omega)))
     · by_cases hb : 0x13000 ≤ q.toNat
       · exact .inl (.inr (.inr (.inr (.inr (.inl (.inr (by omega)))))))

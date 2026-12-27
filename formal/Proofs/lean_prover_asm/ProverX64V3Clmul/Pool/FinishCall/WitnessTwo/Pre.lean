@@ -282,8 +282,8 @@ theorem ready : ProverAsm.Statement.Commit.X64.PoolReady σ 2 0x12000#64 0x12300
 
 /-! ## The regions of `run` -/
 
-theorem scr_iff {q : BitVec 64} (h : scratchRet m0 2816 q) : 0x1FE88 ≤ q.toNat ∧ q.toNat < 0x20990 :=
-  rg (a := 0x1FE88#64) (n := 2824) h (by decide)
+theorem scr_iff {q : BitVec 64} (h : scratchRet m0 3016 q) : 0x1FDC0 ≤ q.toNat ∧ q.toNat < 0x20990 :=
+  rg (a := 0x1FDC0#64) (n := 3024) h (by decide)
 
 /-- The scratches' regions. -/
 theorem regions_iff {q : BitVec 64} (h : ProverAsm.Statement.Commit.X64.InRegions (F.sc.regions 2) q) :
@@ -331,7 +331,7 @@ theorem pool_bytes {q : BitVec 64} (h : DispatchReads 0x12000#64 0x12300#64 2 0x
   · have := wid_iff hi h; omega
   · have := start_iff rfl h; omega
 
-theorem rtPre : RtPre rt 2816 σ m0 := by
+theorem rtPre : RtPre rt 3016 σ m0 := by
   refine ⟨⟨by decide, by decide, fun i hi ↦ ?_⟩, like.inv, like.liveApart, fun q hq ho ↦ ?_, like.gotSlots, fun l hl i hi h ↦ ?_⟩
   · have e : rspOf m0 = 0x20988#64 := rfl
     rw [e]
@@ -344,7 +344,7 @@ theorem rtPre : RtPre rt 2816 σ m0 := by
     omega
 
 /-- **What a function that dispatches asks at its entry holds** of the witness, for each table's vtable. -/
-theorem entry (tb : Tbl) : EntryOk rt 2816 σ 2 0x12000#64 0x12300#64 0x10340#64 F.sc F.rs0 tb.vt m0 where
+theorem entry (tb : Tbl) : EntryOk rt 3016 σ 2 0x12000#64 0x12300#64 0x10340#64 F.sc F.rs0 tb.vt m0 where
   rt := rtPre
   ready := ready
   shared := by
@@ -392,7 +392,7 @@ theorem finStack : F.FinStack where
   L55 := by decide
   low q hq := by
     have := stk_iff hq
-    exact (ProverX64V3Clmul.Runtime.inRange_iff (a := 0x1FE88#64) (n := 2824) (by decide)).2 (by
+    exact (ProverX64V3Clmul.Runtime.inRange_iff (a := 0x1FDC0#64) (n := 3024) (by decide)).2 (by
       simp only [BitVec.toNat_ofNat]; omega)
   noLive q hq h := by have := stk_iff hq; have := live_iff h; omega
   wL := wordFrame (by decide) (by decide) (by decide) (by decide)

@@ -445,7 +445,7 @@ variable [Host] {k : Nat} {rt : Runtime} {F : FinG} {σ1 σ2 : RtState} {l1 l2 :
 /-- **`RowSet::append` is called with its precondition after both passes of `finish`** (x86-64), CONDITIONAL on
 `FinG.SrcPcs`. `segments::run`'s code is placed at `k`. At `L731` (directive `4567`) the machine has the memory `m2` that
 the two passes left: `h1` is the fixups' post, from `L567`'s memory `F.d` to `m1`, and `h2` the count pass's, from `m1` to
-`m2`. Then the code runs to a stop (an allocation failed), or to `RowSet::append`'s entry, called from `4663`, where
+`m2`. Then the code reaches a stop entry (`AtStop`; nothing is said of why), or `RowSet::append`'s entry, called from `4663`, where
 `AppendCallPre` holds for the caller's values `F.callG m2 l2 σ' pp`, and with it, for two threads or more, `EntryOk` for
 each table's dispatch (`AppendCallSite`). The rows' bytes in these values are read in `m2`: each row's `bytecode_read`
 with its fixups, increased by the serial count of its pc.

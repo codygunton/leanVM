@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.Pool.Fixups
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
-open ProverAsm.Runtime (WordAt AtStop FixupsLayout FixupsInv SegFixupsAt SegFixupsReads segReg
+open ProverAsm.Runtime (EnvIn walk_thenIn WordAt AtStop FixupsLayout FixupsInv SegFixupsAt SegFixupsReads segReg
   fixupsJT addrOf)
 open ProverAsm.Model.Segments (RawTable Over Segment)
 
@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- A byte of output `j` is one of the outputs'. -/
@@ -53,10 +53,12 @@ theorem out_byte {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {j 
 theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitVec 64 × Nat)}
     {F : FixupsLayout} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 59))
     (hrsp : rspOf st.data = stackBelow m 200) (hf : Mapped st.data.dmem (stackBelow m 208) 216)
-    (hnf : NoWrap (stackBelow m 208) 216) (hinv : FixupsInv fx F st.data.dmem)
+    (hnf : NoWrap (stackBelow m 208) 216) (hfr : FrameIn Rd Wr m)
+    (hinv : FixupsInv fx F st.data.dmem)
     (hR : ∀ p, F.J fx p → ¬ InFrame m p) {j : Nat} (hj : j < F.L)
+    (hRd : ∀ p, F.Reads p → Rd p) (hRw : ∀ p, segReg fx j p → Rd p ∧ Wr p)
     (hr13 : reg st.data .r13 = F.out j) (hrbx : reg st.data .rbx = foldC) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 284) ∧ SegOut m st.data (fx j) st'.data)) st := by
   obtain ⟨s, fp, ctrl, t, cp, nch, addr, hseg, hsr⟩ := hinv.segs j hj
   have hJr : ∀ p, F.Reads p → p.toNat < 2 ^ 63 ∧ ¬ InFrame m p :=
@@ -69,6 +71,7 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     fun i hi ↦ hJr _ (.inr (.inl (out_byte hinv.outLow hj hi)))
   let env := fenv m st.data [(F.out j, 584)] [1]
   have hwf : env.WFRo := fenv_wf hf hnf (by simpa using hreg) (.inl (by simp))
+  have hin : EnvIn Rd Wr env := fenv_in1 hfr fun i hi ↦ hRd _ (.inr (.inl (out_byte hinv.outLow hj hi)))
   have hb1 : env.base 1 = F.out j := fenv_base (r := 0) rfl
   have hld : ∀ {off v : Nat}, WordAt st.data.dmem (F.out j + BitVec.ofNat 64 off) 8 v →
       env.load 1 off 8 = BitVec.ofNat 64 v := fun h ↦ load_eval (by rw [hb1]; exact h)
@@ -91,9 +94,9 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
   -- The counts' bytes are outside the frame.
   have hcnt : ∀ x ∈ fx j, ∀ p, InRange x.1 4 p → p.toNat < 2 ^ 63 ∧ ¬ InFrame m p :=
     fun x hx p hp ↦ ⟨hinv.low p (.inr ⟨j, hj, x, hx, hp⟩), hR p (.inr ⟨j, hj, x, hx, hp⟩)⟩
-  refine walk_then hp wSeg_eq hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+  refine walk_thenIn hp wSeg_eq hwf hin (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ (panic_spec hp (by decide) hpc1
-      (leaf_rsp hm1 wSeg_S1) (leaf_frame hm1 hwf hf) hnf).mono fun _ h ↦ .inl h,
+      (leaf_rsp hm1 wSeg_S1) (leaf_frame hm1 hwf hf) hnf hfr).monoR fun _ h ↦ .inl h,
       fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, trivial⟩
   · -- No fixup: the segment's end.
     simp only [CondsOk, AllOf, hcNoFix, and_true, decide_eq_true_eq] at hc1
@@ -171,6 +174,10 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
         rw [hseg.list, List.mem_ofFn]
         exact ⟨⟨i, hi⟩, rfl⟩
       exact hinv.apart p hr j hj ⟨_, hx, hin⟩
+  have hSI : SegIn Rd Wr (F.out j) fp ctrl s.fixups.size t.mask cp nch addr :=
+    ⟨fun p hp ↦ hRd p (hp.elim (hsr p) fun hp ↦ .inr (.inr (.inr hp))), fun i hi q hq ↦ hRw _ ⟨(addr i, deltaOf s i hi), by
+      rw [hseg.list, List.mem_ofFn]
+      exact ⟨⟨i, hi⟩, rfl⟩, inRange_self_add hq (by decide)⟩⟩
   have hreg1 : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r12], reg st1.data r = reg st.data r := hkA
   have hld1 : ∀ {off : Nat} {x : BitVec 64}, WordAt st.data.dmem (F.out j + BitVec.ofNat 64 off) 8
       x.toNat → (Sym.load 1 off 8).eval env = x := fun h ↦ by
@@ -180,7 +187,7 @@ theorem seg_spec (hp : Placed code k) {m : MachineData} {fx : Nat → List (BitV
     have := hseg.table.mask
     rwa [ProverAsm.Runtime.add_ofNat_ofNat _ rfl] at this
   have hmaskLt := wordAt_lt hmaskW
-  refine Eventually.bind (fixes_loop hp hnf (s.fixups.size - 1) 0 st1 (by omega) hpc1 hrspA hfA
+  refine Eventually.bindR (fixes_loop hp hnf hfr hSI (s.fixups.size - 1) 0 st1 (by omega) hpc1 hrspA hfA
     hSeg ((hreg1 .rbx (by simp)).trans hrbx) ((hm1.regs .rbp _ hrbp1).trans (hld1 hseg.table.ptr))
     ((hm1.regs .r10 _ hr101).trans (by
       show env.load _ _ _ = _

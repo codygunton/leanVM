@@ -129,7 +129,7 @@ theorem live_iff {q : BitVec 64} (h : InLive σ q) :
     (0x11000 ≤ q.toNat ∧ q.toNat < 0x12430) ∨ (0x13800 ≤ q.toNat ∧ q.toNat < 0x139C8) := by
   obtain ⟨b, hb, hq⟩ := h
   simp only [σ, blocks, List.mem_cons, List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     (have := rg hq (by decide); simp only [BitVec.toNat_ofNat] at this; omega)
 
 theorem bs_iff {q : BitVec 64} {b : BitVec 64 × Nat} (hb : b ∈ A.Bs) (h : InRange b.1 b.2 q) :
@@ -138,7 +138,7 @@ theorem bs_iff {q : BitVec 64} {b : BitVec 64 × Nat} (hb : b ∈ A.Bs) (h : InR
   rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     (have := rg h (by decide); simp only [BitVec.toNat_ofNat] at this; omega)
 
-theorem stk_iff {q : BitVec 64} (h : stk 0x20000#64 368 q) : 0x1FE88 ≤ q.toNat ∧ q.toNat < 0x20990 := by
+theorem stk_iff {q : BitVec 64} (h : stk 0x20000#64 568 q) : 0x1FDC0 ≤ q.toNat ∧ q.toNat < 0x20990 := by
   unfold stk InRange at h; bv_omega
 
 theorem statics_iff {q : BitVec 64} (h : Statics q) : 0x10600 ≤ q.toNat ∧ q.toNat < 0x10648 := by
