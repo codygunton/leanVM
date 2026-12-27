@@ -24,6 +24,11 @@ Each test is a walk (`wXd44`, `wXd103`): its two leaves are the jump over the ca
 stack, the runtime's state before the call (`RsRt`, with no kept bytes) giving `RtPre`. What the call may change is `XFree`: the
 runtime's bytes, the call's stack (`F - S - 8` to `F`), the freed block's bytes and unmapped bytes; the block is no longer live,
 and only the runtime's bytes and the block's may be unmapped.
+
+The `MUL` table's frees (blocks 256 to 260, `mulDropSeg`, from `.LBB507_209` to `.LBB507_213`) are this code instruction for
+instruction but for the labels and the table's length word `.LBB507_209` stores before the tests. `xd_44G` and `xd_103G` take the
+code as `XDropCode` (its walks from the two tests are the `XOR` walks); `mulDropCode` runs the `MUL` walks (`wMd44`, `wMd103`)
+from the `MUL` table's own code and proves them the `XOR` walks. `xd_44` and `xd_103` are the `XOR` instances.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -55,6 +60,41 @@ set_option Elab.async false
 
 sym_walk wXd44 := run xDropSeg (jumpTable xDropSeg) [7, 13] 2 xdS
 sym_walk wXd103 := run xDropSeg (jumpTable xDropSeg) [13] 7 xdS
+
+@[expose] public section
+
+/-- The `MUL` table's frees, blocks 256 (`.LBB507_209`) to 260 (`.LBB507_213`): the `XOR` table's (`xDropSeg`) but for the
+labels and the table's length word that `.LBB507_209` stores (`56(%rbx)`), before the tests. -/
+def mulDropSeg : List Directive := b256 ++ (b257 ++ (b258 ++ (b259 ++ b260)))
+
+theorem mulDropSeg_in_code : mulDropSeg.IsInfixAt code b256Offset := by
+  have h259 := isInfixAt_append_of' b259_in_code b259_next b260_in_code
+  have h258 := isInfixAt_append_of' b258_in_code b258_next h259
+  have h257 := isInfixAt_append_of' b257_in_code b257_next h258
+  exact isInfixAt_append_of' b256_in_code b256_next h257
+
+theorem mulDropSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed mulDropSeg (K + b256Offset) :=
+  Placed.infix hp mulDropSeg_in_code (append_ne_nil (ne_nil_of_length b256_length (by decide)))
+
+/-- **The frees' code at `seg`**: from the two tests (directives 2 and 7), its walks are the `XOR` table's. -/
+structure XDropCode (seg : List Directive) : Prop where
+  w44 : run seg (jumpTable seg) [7, 13] 2 xdS = run xDropSeg (jumpTable xDropSeg) [7, 13] 2 xdS
+  w103 : run seg (jumpTable seg) [13] 7 xdS = run xDropSeg (jumpTable xDropSeg) [13] 7 xdS
+
+end
+
+sym_walk wMd44 := run mulDropSeg (jumpTable mulDropSeg) [7, 13] 2 xdS
+sym_walk wMd103 := run mulDropSeg (jumpTable mulDropSeg) [13] 7 xdS
+
+public section
+
+/-- **The `MUL` table's frees are the `XOR` table's code** from the two tests: their walks, run from the `MUL` table's own code,
+are the `XOR` walks. -/
+theorem mulDropCode : XDropCode mulDropSeg :=
+  ⟨by rw [wMd44, wXd44]; simp only [Option.some.injEq, List.cons.injEq, and_true]; exact ⟨rfl, rfl⟩,
+    by rw [wMd103, wXd103]; simp only [Option.some.injEq, List.cons.injEq, and_true]; exact ⟨rfl, rfl⟩⟩
+
+end
 
 @[expose] public section
 
@@ -257,7 +297,7 @@ block `b` freed (`XFree`, from the runtime at `σ`), with what the runtime's sta
 
 /-- **`dst`'s free** (directive 2 of `xDropSeg`, `cmpq $0, 104(%rsp)`): its capacity `c` at `F + 104`, its pointer `p` at
 `F + 112`; to `.LBB507_103` (directive 7), with `free` of the live block `(p, n)` unless `c` is `0`. -/
-theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ : RtState}
+theorem xd_44G {seg : List Directive} (hX : XDropCode seg) {k : Nat} (hp : Placed seg k) (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ : RtState}
     {st : MachineState} (hr : RsRt rt S m0 F (fun _ ↦ False) hb σ st.data.dmem) (hpc : st.pc = Host.addrOf (k + 2))
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 104) 8 c) (hpw : WordAt st.data.dmem (slot F 112) 8 p.toNat)
@@ -266,7 +306,7 @@ theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : R
   have hwf := xd_wf hy hr (Host.addrOf (k + 7)).toBitVec
   have hm0 := xd_match hr hrsp (Host.addrOf (k + 7)).toBitVec
   have hcv := xd_cond (ret := (Host.addrOf (k + 7)).toBitVec) (o := 104) hc hcw
-  refine walk_then hp wXd44 hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine walk_then hp (hX.w44.trans wXd44) hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcv] at hc1
     exact .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf, hm'.regs .rbx _ rfl, hm'.regs .r14 _ rfl,
@@ -285,7 +325,7 @@ theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : R
 
 /-- **The tasks' free** (`.LBB507_103`, directive 7 of `xDropSeg`, `cmpq $0, 56(%rsp)`): their capacity `c` at `F + 56`, their
 pointer `p` at `F + 64`; to `.LBB507_105` (directive 13), with `free` of the live block `(p, n)` unless `c` is `0`. -/
-theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ : RtState}
+theorem xd_103G {seg : List Directive} (hX : XDropCode seg) {k : Nat} (hp : Placed seg k) (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ : RtState}
     {st : MachineState} (hr : RsRt rt S m0 F (fun _ ↦ False) hb σ st.data.dmem) (hpc : st.pc = Host.addrOf (k + 7))
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 56) 8 c) (hpw : WordAt st.data.dmem (slot F 64) 8 p.toNat)
@@ -294,7 +334,7 @@ theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : 
   have hwf := xd_wf hy hr (Host.addrOf (k + 13)).toBitVec
   have hm0 := xd_match hr hrsp (Host.addrOf (k + 13)).toBitVec
   have hcv := xd_cond (ret := (Host.addrOf (k + 13)).toBitVec) (o := 56) hc hcw
-  refine walk_then hp wXd103 hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine walk_then hp (hX.w103.trans wXd103) hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcv] at hc1
     exact .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf, hm'.regs .rbx _ rfl, hm'.regs .r14 _ rfl,
@@ -311,6 +351,24 @@ theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : 
       (hl hc0) fun st2 σ' h1 h2 h3 h4 x hr2 ↦ .done _ ⟨h1.trans hret1, h2, h4,
         (h3 .rbx rfl).trans (hm1.regs .rbx _ rfl), (h3 .r14 rfl).trans (hm1.regs .r14 _ rfl), .inr ⟨hc0, σ', x, hr2⟩⟩
 
+/-- **`dst`'s free** (`xd_44G` at the `XOR` table's code). -/
+theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ : RtState}
+    {st : MachineState} (hr : RsRt rt S m0 F (fun _ ↦ False) hb σ st.data.dmem) (hpc : st.pc = Host.addrOf (k + 2))
+    (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
+    (hcw : WordAt st.data.dmem (slot F 104) 8 c) (hpw : WordAt st.data.dmem (slot F 112) 8 p.toNat)
+    (hl : c ≠ 0 → (p, n) ∈ σ.live) :
+    Eventually (step1 Host.exe) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st :=
+  xd_44G ⟨rfl, rfl⟩ hp hfree hy hr hpc hrsp hdf hc hcw hpw hl
+
+/-- **The tasks' free** (`xd_103G` at the `XOR` table's code). -/
+theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ : RtState}
+    {st : MachineState} (hr : RsRt rt S m0 F (fun _ ↦ False) hb σ st.data.dmem) (hpc : st.pc = Host.addrOf (k + 7))
+    (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
+    (hcw : WordAt st.data.dmem (slot F 56) 8 c) (hpw : WordAt st.data.dmem (slot F 64) 8 p.toNat)
+    (hl : c ≠ 0 → (p, n) ∈ σ.live) :
+    Eventually (step1 Host.exe) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st :=
+  xd_103G ⟨rfl, rfl⟩ hp hfree hy hr hpc hrsp hdf hc hcw hpw hl
+
 end
 
 end
@@ -318,6 +376,9 @@ end
 #guard_axioms got_free_byte
 #guard_axioms XFree.rsRt
 #guard_axioms xd_free
+#guard_axioms mulDropCode
+#guard_axioms xd_44G
+#guard_axioms xd_103G
 #guard_axioms xd_44
 #guard_axioms xd_103
 

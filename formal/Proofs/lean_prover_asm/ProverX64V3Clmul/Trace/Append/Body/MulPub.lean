@@ -85,20 +85,26 @@ def MPool (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 
     MPubAt (K0 + b141Offset) rt S m0 K X st
 
 /-- **The `MUL` table's tasks' loop's end, for what follows the resize**, the runtime `σT` and memory `dT` there: the loop
-(`LoopRt`) from the machine `m0` at `.LBB507_105` and the runtime `σL` there; the tasks' `Vec` `hv`, its words at `F + 64`,
-`F + 72` and its entries (`TFrame`'s, `DoneAt`); `MulGap` at `m0`, `σL`; `IN_TASK` not the runtime's at `σL`, mapped at `m0`;
-the frame's words that the table's end reads (`TFrame`'s: `IN_TASK`'s address at `F + 8`, the `RowSet` at `F + 80`, `end` at
-`F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at the entry. -/
-def MLoopEnd (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) : Prop :=
-  ∃ (m0 : MachineData) (σL : RtState) (hv : VecHdr),
-    LoopRt rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] σT hv dT ∧
+(`LoopRt`) from the machine `m0` at `.LBB507_105` and the runtime `σL` there; the tasks' `Vec` `hv`, its words at `F + 56`,
+`F + 64`, `F + 72` and its entries (`TFrame`'s, `DoneAt`); `MulGap` at `m0`, `σL`; `IN_TASK` not the runtime's at `σL`, mapped at
+`m0`; the frame's words that the table's end reads (`TFrame`'s: `IN_TASK`'s address at `F + 8`, the `RowSet` at `F + 80`, `end`
+at `F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at the entry; with two threads or more, `PoolWay` at
+`σL`, `m0` (`PoolWay.of_loop` carries it to `σT`, `dT`). `MLoopEndAt`: for the given `m0`, `σL` and `hv`. -/
+def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
+    (σL : RtState) (hv : VecHdr) : Prop :=
+  LoopRt rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] σT hv dT ∧
     (C.Q .mul).idx (C.Q .mul).P 0 ≤ hv.cap.toNat ∧ WordAt dT (slot C.F 64) 8 hv.ptr.toNat ∧
     WordAt dT (slot C.F 72) 8 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
     DoneAt dT hv.ptr (C.Q .mul) (C.start .mul) (C.Q .mul).P 0 ∧
     MulGap S C m m0 σL (mulKr C m) ∧ ¬ σL.own C.it ∧ (m0.dmem.get? C.it).isSome ∧
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) ∧
-    WordAt dT (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧ ∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q
+    WordAt dT (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧ (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧
+    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem)
+
+@[inherit_doc MLoopEndAt]
+def MLoopEnd (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) : Prop :=
+  ∃ (m0 : MachineData) (σL : RtState) (hv : VecHdr), MLoopEndAt rt S C m σT dT m0 σL hv
 
 /-- **At the `MUL` table's inline path** (`.LBB507_172`): fewer than two tasks (R15) or threads. -/
 def MInline (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx) (T : Nat)
@@ -299,6 +305,7 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
   refine (append_mulStart_at hcode h hs).bind fun st1 ⟨σL, h1, hown⟩ ↦ ?_
+  have hw0 := h1.2.2.2.2.2
   refine (append_mulTasks_at hcode hgrow h h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
   swap
@@ -308,7 +315,8 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
   have hownT := hl.ownL
   have hsameT := hl.same
   have hLE : MLoopEnd rt S C m σT st2.data.dmem := ⟨st.data, σL, hv, hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
-    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr⟩
+    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr,
+    hfr.cap, hw0⟩
   -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
   have hit2 : WordAt st2.data.dmem C.it 1 0 := hit0.of_agree fun i hi' ↦ by
     obtain rfl : i = 0 := by omega

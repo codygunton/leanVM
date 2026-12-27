@@ -163,6 +163,44 @@ theorem slot_off_job {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) {o n : Nat}
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
+/-- **The `MUL` table's job at its inline path's memory `md`**: the resize's and the copy's state at their memory `dJ`
+(`AState`, the runtime `σ`, the chunks' `Vec` `hc`, the chunks `cp`; `dst` at `dp`, `DstOk`), for the context `mulCtx` at the
+tasks' end; from `dJ` memory kept and changed only in the job's words, the call's stack and `IN_TASK`; the job's words (`XWords`);
+`IN_TASK` `1`; R15 the task count. -/
+structure MRaw (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (σ : RtState)
+    (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem) (md : MachineData) : Prop where
+  a : AState rt S m (mulKr C m) (mulCtx C σT dT) σ hc cp (chunksOf (mulCtx C σT dT).E) (chunksOf (mulCtx C σT dT).E) dJ
+  dst : DstOk (mulCtx C σT dT) σ hc cp dp dJ
+  kept : Kept dJ md.dmem
+  same : SameOutside dJ md.dmem (fun q ↦ jobW C.F q ∨ callSt C.F S q ∨ InRange C.it 1 q)
+  words : XWords C.F (chunksOf (mulCtx C σT dT).E) dp md.dmem
+  it1 : WordAt md.dmem C.it 1 1
+  r15 : reg md .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0)
+
+/-- **The job at `MInline`** (`MRaw`), from the tasks' loop's end (`MLoopEndAt`, its tasks' count at `F + 72`). -/
+theorem MInline.raw (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState}
+    {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {T : Nat} {st : MachineState}
+    (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
+    ∃ σ hc cp dp dJ, MRaw rt S C m σT dT σ hc cp dp dJ st.data := by
+  have hF : FrameFit S C.F := h.frameFit
+  have hwn := hE.2.2.2.1
+  obtain ⟨-, -, s, hj, -, -, -, -, -, hr15, hks, hss, hit1⟩ := hs
+  obtain ⟨-, σ, hc, cp, dp, dJ, a, hd, hkJ, hsJ, hw, -, -, -, -, hr15J⟩ := hj
+  have hii : InRange C.it 1 C.it := by
+    show (C.it - C.it).toNat < 1
+    rw [BitVec.sub_self]
+    decide
+  have itLow : ¬ low C.F S C.it := fun hl' ↦
+    (h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (h.low_scr hl')
+  have ws : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt s.data.dmem (slot C.F o) 8 v → WordAt st.data.dmem (slot C.F o) 8 v :=
+    fun {o _} ho hw' ↦ hw'.of_agree fun i hi ↦ hss _ fun hin ↦ by
+      have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
+      exact itLow (e ▸ slot_range_low hF ho (inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)))
+  refine ⟨σ, hc, cp, dp, dJ, a, hd, fun p hp ↦ hks p (hkJ p hp), fun q hq ↦ ?_,
+    ⟨ws (by omega) hw.data, ws (by omega) hw.dcap, ws (by omega) hw.dptr, ws (by omega) hw.dlen, ws (by omega) hw.tasks,
+      ws (by omega) hw.dst⟩, hit1, hr15.trans (hr15J _ (a.word hF (by omega) hwn))⟩
+  exact (hss q fun hin ↦ hq (.inr (.inr hin))).trans (hsJ q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (.inl h')))
+
 /-- **What the `MUL` table's end reads** (`XClG`, its header `32` above the `RowSet`), in memory `d` after the job's state
 `dJ` (`AState`, the chunks' `Vec` `hc`): the frame's words given; the chunks' `Vec` the resize's, kept since (a byte off `low` and
 `IN_TASK` is `dJ`'s); the table's length the entry's, kept by the tasks' loop (`LoopRt.same`, the header not `σL`'s and mapped),
@@ -299,19 +337,20 @@ job's words (`MJobW`) and `IN_TASK`'s set (`MPubAt`): the frame's words by `ASta
 old one (a block of the entry, live at `σL`) or a new one (in the old buffer if it was live before). Also R15 the task count;
 a byte in no live block (the frame's, the table's `RowSet` words', `IN_TASK`) in no row; and what the table's end reads
 (`XClG`, its header `32` above the `RowSet`, the chunks' `Vec` `hc` the resize's) and the parts' word at `F + 88`. -/
-theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} (hE : MLoopEnd rt S C m σT dT)
-    {T : Nat} {st : MachineState} (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
-    ∃ hv dp cp σ, JobSt S C m .mul hv dp cp σ st.data ∧
-      reg st.data .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
+theorem MRaw.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState}
+    {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64}
+    {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : MRaw rt S C m σT dT σ hc cp dp dJ md) :
+    JobSt S C m .mul hv dp cp σ md ∧
       (∀ q, ¬ InLive σ q → OffRows .drow (tLayout .mul C hv dp cp) q) ∧ ¬ InLive σ C.it ∧
       (∀ q, C.Hdr .mul q → ¬ InLive σ q) ∧
-      (∃ hc : VecHdr, XClG C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it 32
+      XClG C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it 32
         (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
-        (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) st.data.dmem) ∧
-      WordAt st.data.dmem (slot C.F 88) 8 (C.Q .mul).pp.toNat := by
-  obtain ⟨m0, σL, hv, hl, hle, hptr, hwn, hdone, g, hown, hit0, hwtls, hwsf, hwend, hwpp, hhdrM⟩ := hE
-  obtain ⟨-, -, s, hj, -, -, -, -, -, hr15, hks, hss, hit1⟩ := hs
-  obtain ⟨-, σ, hc, cp, dp, dJ, a, hd, hkJ, hsJ, hw, -, -, -, -, hr15J⟩ := hj
+        (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) md.dmem ∧
+      WordAt md.dmem (slot C.F 88) 8 (C.Q .mul).pp.toNat := by
+  obtain ⟨hl, hle, hptr, hwn, hdone, g, hown, hit0, hwtls, hwsf, hwend, hwpp, hhdrM, -, -⟩ := hE
+  have a := r.a
+  have hd := r.dst
+  have hit1 := r.it1
   have hF : FrameFit S C.F := h.frameFit
   have hla0 : LiveApart C.σ m.dmem := h.pre.2.2.1
   have hii : InRange C.it 1 C.it := by
@@ -326,14 +365,14 @@ theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : D
   set N := chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) with hN
   have hNE : chunksOf (mulCtx C σT dT).E = N := rfl
   -- Memory at `MInline` from the copy's end `dJ`: changed only in the job's words, the call's stack (`low`) and `IN_TASK`.
-  have hkst : Kept dJ st.data.dmem := fun p hp ↦ hks p (hkJ p hp)
-  have eqst : ∀ q, ¬ low C.F S q → ¬ InRange C.it 1 q → st.data.dmem.get? q = dJ.get? q := fun q hlo hit ↦
-    (hss q hit).trans (hsJ q fun h' ↦ h'.elim (fun h' ↦ hlo (jobW_low hF h')) fun h' ↦ hlo (callSt_low hF h'))
-  have wF : ∀ {o v : Nat}, o + 8 ≤ 96 → WordAt dT (slot C.F o) 8 v → WordAt st.data.dmem (slot C.F o) 8 v :=
+  have hkst : Kept dJ md.dmem := r.kept
+  have eqst : ∀ q, ¬ low C.F S q → ¬ InRange C.it 1 q → md.dmem.get? q = dJ.get? q := fun q hlo hit ↦
+    r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (jobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit
+  have wF : ∀ {o v : Nat}, o + 8 ≤ 96 → WordAt dT (slot C.F o) 8 v → WordAt md.dmem (slot C.F o) 8 v :=
     fun {o _} hon hw' ↦ (a.word hF (by omega) hw').of_agree fun i hi ↦ by
       have hq := inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)
-      exact (hss _ fun hin ↦ notIt hin (slot_range_low hF (by omega) hq)).trans
-        (hsJ _ fun h' ↦ h'.elim (slot_off_job hF hon hq).1 (slot_off_job hF hon hq).2)
+      exact r.same _ fun h' ↦ h'.elim (slot_off_job hF hon hq).1 fun h' ↦ h'.elim (slot_off_job hF hon hq).2
+        fun hin ↦ notIt hin (slot_range_low hF (by omega) hq)
   -- The old buffer: mapped at `m0`, not the runtime's at `σL`.
   have oldMapped : ∀ q, InRegions ((C.hc0 .mul).block 24) q → (m0.dmem.get? q).isSome ∧ ¬ σL.own q := fun q hq ↦ by
     obtain ⟨b, hb, hin⟩ := hq
@@ -356,17 +395,17 @@ theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : D
     (hl.freshT _ hq).elim hown (isSome_not_isNone hit0)
   -- The live blocks.
   have laJ : LiveApart σ dJ := a.rs.rt.2.1
-  have la : LiveApart σ st.data.dmem :=
+  have la : LiveApart σ md.dmem :=
     ⟨laJ.1, laJ.2.1, fun b hb ↦ ⟨fun i hi ↦ hkst _ ((laJ.2.2 b hb).1 i hi), (laJ.2.2 b hb).2⟩⟩
   -- The tasks.
-  have taskEq : ∀ q, InRegions (hv.block 32) q → st.data.dmem.get? q = dT.get? q := fun q hq ↦ by
+  have taskEq : ∀ q, InRegions (hv.block 32) q → md.dmem.get? q = dT.get? q := fun q hq ↦ by
     have hlo : ¬ low C.F S q := fun hlo ↦ (hl.lowOk q hlo).2.2 hq
     rw [eqst q hlo fun hin ↦ itTask (eq_of_inRange_one hin ▸ hq)]
     exact (a.fixed q (inLive_of_block hl.live hq) (notOldT q hq)).2.2
-  have tasks : DoneAt st.data.dmem hv.ptr (C.Q .mul) (C.start .mul) (C.Q .mul).P 0 :=
+  have tasks : DoneAt md.dmem hv.ptr (C.Q .mul) (C.start .mul) (C.Q .mul).P 0 :=
     hdone.of_agree fun p' c' hc' hb j hj ↦
       taskEq _ (entry_inBlock (Nat.lt_of_lt_of_le ((C.Q .mul).idx_lt_of_before hc' hb) hle) hj hl.cap)
-  have tlive : BlocksLive σ st.data.dmem (hv.block 32) := fun b hb ↦ by
+  have tlive : BlocksLive σ md.dmem (hv.block 32) := fun b hb ↦ by
     obtain ⟨rfl, h0⟩ := mem_block hb
     have hbl : (hv.ptr, 32 * hv.cap.toNat) ∈ σ.live := a.blk _ (hl.live _ hb).1 fun hb' ↦ by
       have hin : InRange hv.ptr (32 * hv.cap.toNat) hv.ptr := by
@@ -380,7 +419,7 @@ theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : D
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
-  have parts : ∀ b ∈ C.Bp, ∀ q, InRange b.1 b.2 q → st.data.dmem.get? q = m.dmem.get? q ∧ InLive σ q := by
+  have parts : ∀ b ∈ C.Bp, ∀ q, InRange b.1 b.2 q → md.dmem.get? q = m.dmem.get? q ∧ InLive σ q := by
     intro b hb q hq
     obtain ⟨bL, hbm⟩ := g.parts b hb
     have hb0 : b ∈ C.σ.live := h.blk_live (List.mem_append_right _ hb)
@@ -462,14 +501,9 @@ theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : D
     exact notLive q (fun hl' ↦ fx.2.2.2.1 (h.low_scr hl')) (g.hdrOff q hH).1 (g.hdrOff q hH).2
       (by rw [hhdrM _ hH]; exact fx.1) fun ⟨b, hb, hin⟩ ↦ fx.2.2.1 ⟨b, oldBlk hb, hin⟩
   -- The job's words and `dst`'s pointers.
-  have ws : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt s.data.dmem (slot C.F o) 8 v → WordAt st.data.dmem (slot C.F o) 8 v :=
-    fun {o _} ho hw' ↦ hw'.of_agree fun i hi ↦
-      hss _ fun hin ↦ notIt hin (slot_range_low hF ho (inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)))
-  refine ⟨hv, dp, cp, σ, ⟨la, fun q hq ↦ ⟨hkst _ (a.rs.lowOk q hq).1, (a.rs.lowOk q hq).2.2⟩, parts, hle, hl.cap,
-    wF (by omega) hptr, wF (by omega) hwn, tasks, tlive, a.chunks,
-    ⟨ws (by omega) hw.data, ws (by omega) hw.dcap, ws (by omega) hw.dptr, ws (by omega) hw.dlen, ws (by omega) hw.tasks,
-      ws (by omega) hw.dst⟩, hd.live, hd.noChunk, fun c hc ↦ ?_, rowOff⟩,
-    hr15.trans (hr15J _ (a.word hF (by omega) hwn)), offOf, itNL, hdrNL, ⟨hc, ?_⟩, wF (by omega) hwpp⟩
+  refine ⟨⟨la, fun q hq ↦ ⟨hkst _ (a.rs.lowOk q hq).1, (a.rs.lowOk q hq).2.2⟩, parts, hle, hl.cap,
+    wF (by omega) hptr, wF (by omega) hwn, tasks, tlive, a.chunks, r.words, hd.live, hd.noChunk, fun c hc ↦ ?_, rowOff⟩,
+    offOf, itNL, hdrNL, ?_, wF (by omega) hwpp⟩
   swap
   · exact mulClG h a hl g hhdrM hkst eqst hit1 la itNL hdrNL (wF (by omega) hwtls) (wF (by omega) hwsf)
       (wF (by omega) hwend)
@@ -480,6 +514,22 @@ theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : D
     inRange_of_add (inRange_off0 hi (by decide)) (by omega) (by omega)
   exact eqst _ (fun hlo ↦ (a.rs.lowOk _ hlo).2.2 ⟨_, hdl, hq⟩)
     (fun hin ↦ notFreshIt (eq_of_inRange_one hin ▸ hd.fresh _ hq))
+
+/-- **The `MUL` table's job's facts at its inline path** (`MRaw.jobSt` on `MInline.raw`), with R15 the task count. -/
+theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} (hE : MLoopEnd rt S C m σT dT)
+    {T : Nat} {st : MachineState} (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
+    ∃ hv dp cp σ, JobSt S C m .mul hv dp cp σ st.data ∧
+      reg st.data .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
+      (∀ q, ¬ InLive σ q → OffRows .drow (tLayout .mul C hv dp cp) q) ∧ ¬ InLive σ C.it ∧
+      (∀ q, C.Hdr .mul q → ¬ InLive σ q) ∧
+      (∃ hc : VecHdr, XClG C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it 32
+        (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
+        (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) st.data.dmem) ∧
+      WordAt st.data.dmem (slot C.F 88) 8 (C.Q .mul).pp.toNat := by
+  obtain ⟨m0, σL, hv, hE⟩ := hE
+  obtain ⟨σ, hc, cp, dp, dJ, r⟩ := MInline.raw h hE hs
+  obtain ⟨J, offOf, itNL, hdrNL, cl, hpp⟩ := r.jobSt h hE
+  exact ⟨hv, dp, cp, σ, J, r.r15, offOf, itNL, hdrNL, ⟨hc, cl⟩, hpp⟩
 
 /-- **From the `XOR` table's inline path through the `MUL` table's inline path** (x86-64): from `.LBB507_105` after the `XOR`
 table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, under
@@ -519,5 +569,7 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_inline_loop
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.slot_off_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mulClG
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.MInline.raw
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.MRaw.jobSt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MInline.jobSt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_inline

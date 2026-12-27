@@ -10,10 +10,11 @@ public import ProverX64V3Clmul.Trace.Append.Body.MulInline
 `48(%rbx)`, `56(%rbx)`: the header `32` above the `RowSet`) and its labels. `XFix.lean` runs the `MUL` table's walks from its own code and
 proves them the `XOR` walks with their labels moved (`mulFixCode`); the one proof of the end (`xf_runG`) is then `mf_run`.
 
-- `mul_inline_clear`: from `.LBB507_203` after the inline rows (`XDoneL`), with the job's facts at the inline path (`JobSt`, the
-  bytes in no live block in no row, `XClG` there, from `MInline.jobSt`): what the end reads is still there (the rows are in live
-  blocks; the frame's words, the table's `RowSet` words and `IN_TASK` are not), so `mf_run`: `IN_TASK` cleared, the chunks'
-  lengths and the table's length set, to the test before `dst`'s `free` (directive 44 of `mulEndSeg`, `AtMCleared`).
+- `mul_inline_clear`: from `.LBB507_203` after the inline rows (`XDoneL`), with the job at the inline path (`MRaw`, from
+  `MInline.raw`; `MRaw.jobSt` gives what the end reads, `XClG`, and which bytes no row writes): what the end reads is still there
+  (the rows are in live blocks; the frame's words, the table's `RowSet` words and `IN_TASK` are not), so `mf_run`: `IN_TASK`
+  cleared, the chunks' lengths and the table's length set, to the test before `dst`'s `free` (directive 44 of `mulEndSeg`,
+  `AtMCleared`).
 - `mul_xdropped_clear`: from `AtXDropped`, all of it, to `AtMCleared`, or `POOL`'s test (`MPool`, an end cut), or a stop.
 
 WHAT IS NOT HERE. From directive 44 on: `dst`'s and the tasks' frees (`.LBB507_211`, `.LBB507_213`), then the next table.
@@ -30,19 +31,14 @@ section
 variable [Host]
 
 /-- **The `MUL` table's dispatch ended, from the inline path** (directive 44 of `mulEndSeg`, before `dst`'s `free`): the tasks'
-loop's end (`MLoopEnd`, the runtime `σT` and memory `dT`); the job's facts at the inline path's memory `md` (`JobSt`, the runtime
-`σ`; a byte in no live block at `σ` in no row; `IN_TASK` and the table's `RowSet` words in none; what the end reads, `XClG`, the
-chunks' `Vec` `hc`); the memory `d203` at `.LBB507_203`, `md`'s with the inline rows written outside the spill slot; from `d203`,
-`IN_TASK` `0`, the chunks' lengths and the table's length set, R14 the parts' array (`XJEndG`). -/
+loop's end (`MLoopEndAt`, the runtime `σT` and memory `dT`, from `m0`, `σL`, the tasks' `Vec` `hv`); the job at the inline
+path's memory `md` (`MRaw`: the resize's state at `dJ`, the runtime `σ`, the chunks' `Vec` `hc`, the chunks `cp`, `dst` at `dp`);
+the memory `d203` at `.LBB507_203`, `md`'s with the inline rows written outside the spill slot; from `d203`, `IN_TASK` `0`, the
+chunks' lengths and the table's length set, R14 the parts' array (`XJEndG`). -/
 def AtMCleared (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
-  ∃ (σT : RtState) (dT : DataMem) (hv : VecHdr) (dp : BitVec 64) (cp : Nat → BitVec 64) (σ : RtState) (hc : VecHdr)
-    (md : MachineData) (d203 : DataMem),
-    MLoopEnd rt S C m σT dT ∧ JobSt S C m .mul hv dp cp σ md ∧
-    (∀ q, ¬ InLive σ q → OffRows .drow (tLayout .mul C hv dp cp) q) ∧ ¬ InLive σ C.it ∧
-    (∀ q, C.Hdr .mul q → ¬ InLive σ q) ∧
-    XClG C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it 32 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)
-      (C.start .mul) (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) md.dmem ∧
-    Kept md.dmem d203 ∧
+  ∃ (σT : RtState) (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
+    (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem) (md : MachineData) (d203 : DataMem),
+    MLoopEndAt rt S C m σT dT m0 σL hv ∧ MRaw rt S C m σT dT σ hc cp dp dJ md ∧ Kept md.dmem d203 ∧
     MemAt (xSpillM C.F md) 16 (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem) d203 ∧
     XJEndG (K0 + b250Offset) C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it
       (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
@@ -58,20 +54,15 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
 /-- **The `MUL` table's dispatch's end, from `.LBB507_203`** (x86-64): after the inline rows (`XDoneL`, from the memory `md`),
-with the job's facts at `md` (`JobSt`; a byte in no live block in no row; `IN_TASK` and the table's `RowSet` words in no live
-block; what the end reads, `XClG`; the parts' word at `F + 88`), the code clears `IN_TASK`, sets the table's chunks' lengths and
-its length, and reaches the test before `dst`'s `free` (`AtMCleared`). No contract is called. -/
+with the job at `md` (`MRaw`), the code clears `IN_TASK`, sets the table's chunks' lengths and its length, and reaches the test
+before `dst`'s `free` (`AtMCleared`). No contract is called. -/
 theorem mul_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem}
-    (hE : MLoopEnd rt S C m σT dT) {hv : VecHdr} {dp : BitVec 64} {cp : Nat → BitVec 64} {σ : RtState} {hc : VecHdr}
-    {md : MachineData} (J : JobSt S C m .mul hv dp cp σ md)
-    (offOf : ∀ q, ¬ InLive σ q → OffRows .drow (tLayout .mul C hv dp cp) q) (itNL : ¬ InLive σ C.it)
-    (hdrNL : ∀ q, C.Hdr .mul q → ¬ InLive σ q)
-    (c : XClG C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it 32 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)
-      (C.start .mul) (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) md.dmem)
-    (hpp : WordAt md.dmem (slot C.F 88) 8 (C.Q .mul).pp.toNat) {st : MachineState}
-    (hs : XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st) :
+    {m0 : MachineData} {σL : RtState} {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {σ : RtState} {hc : VecHdr}
+    {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : MRaw rt S C m σT dT σ hc cp dp dJ md)
+    {st : MachineState} (hs : XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st) :
     Eventually (step1 Host.exe) (AtMCleared K0 rt S C m) st := by
   have hF : FrameFit S C.F := h.frameFit
+  obtain ⟨J, offOf, -, hdrNL, c, hpp⟩ := r.jobSt h hE
   have hcon := (tabCtx rfl h J).hc
   obtain ⟨hpc, hrsp, hdf, hk, hm⟩ := hs
   -- A byte in no live block and off the spill slot is `md`'s.
@@ -122,7 +113,7 @@ theorem mul_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd 
       hbE := c.hbE }
   have hp := mulEndSeg_placed hcode
   exact (mf_run hp (mul295Seg_placed hcode) c' (frameW (by omega) (by omega) hpp) (hpc.trans (hp.label rfl)) hrsp
-    hdf).mono fun _ h' ↦ ⟨σT, dT, hv, dp, cp, σ, hc, md, st.data.dmem, hE, J, offOf, itNL, hdrNL, c, hk, hm, h'⟩
+    hdf).mono fun _ h' ↦ ⟨σT, dT, m0, σL, hv, σ, hc, cp, dp, dJ, md, st.data.dmem, hE, r, hk, hm, h'⟩
 
 /-- **From the `XOR` table's inline path through the `MUL` table's inline path and dispatch's end** (x86-64): from `.LBB507_105`
 after the `XOR` table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSite`, the pinned code, placed at
@@ -145,10 +136,12 @@ theorem mul_xdropped_clear (hcode : Placed code K0) (hgrow : GrowOneSpecFor even
     (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
   refine (mul_xdropped_pub hcode hgrow hmal hres h hs).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σT, d0, hE, h1 | h1⟩ | h1
-  · obtain ⟨hv, dp, cp, σ, J, hn, offOf, itNL, hdrNL, ⟨hc, cl⟩, hpp⟩ := MInline.jobSt hP hE h1
+  · obtain ⟨m0, σL, hv, hE⟩ := hE
+    obtain ⟨σ, hc, cp, dp, dJ, r⟩ := MInline.raw hP hE h1
+    obtain ⟨J, offOf, itNL, -⟩ := r.jobSt hP hE
     refine (mul_inline_loop (X := mulCtx C σT d0) (L := tLayout .mul C hv dp cp) hcode hF itLow h1 (tabCtx rfl hP J) rfl
-      hn (lt_of_wordAt J.wn) (offOf _ itNL)).bind fun st2 h2 ↦ ?_
-    exact (mul_inline_clear hcode hP hE J offOf itNL hdrNL cl hpp h2.1).mono fun _ h' ↦ .inl h'
+      r.r15 (lt_of_wordAt J.wn) (offOf _ itNL)).bind fun st2 h2 ↦ ?_
+    exact (mul_inline_clear hcode hP hE r h2.1).mono fun _ h' ↦ .inl h'
   · exact .done _ (.inr (.inl ⟨σT, d0, h1⟩))
   · exact .done _ (.inr (.inr h1))
 

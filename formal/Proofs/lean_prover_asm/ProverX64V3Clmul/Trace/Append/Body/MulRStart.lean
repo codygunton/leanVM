@@ -146,8 +146,177 @@ theorem mul_start_job (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrow
 
 end
 
+
+public section
+
+section
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+
+/-- **`PoolWay` survives a resize** (`AState`) from its start `X` (the runtime `X.σ0`, memory `X.d0`) with `PoolWay` there: the
+resize's frame the call's, its old buffer a block of the `RowSet` live at its start, its header in the `RowSet`'s words. A byte
+the resize writes is `low`, its header's or `Fresh` (the runtime's at the start, unmapped there or the old buffer's): none is a
+byte that `PoolWay` reads; a block live since is made of `Fresh` bytes. -/
+theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem}
+    (w : PoolWay rt C m X.σ0 C.lines X.d0) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
+    (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
+    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ C.lines d := by
+  have E := h.entry hT .xor
+  have hla := h.la
+  have hla0 : LiveApart X.σ0 X.d0 := w.rt.2.1
+  have since := w.since
+  have regsOf : ∀ {q}, InRegions (X.hc0.block 24) q → InRegions C.regs q := fun ⟨b, hb, hin⟩ ↦
+    ⟨b, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hold b hb))), hin⟩
+  have bufE : ∀ {q}, InRegions (X.hc0.block 24) q → InLive C.σ q := fun ⟨b, hb, hin⟩ ↦
+    ⟨b, h.blk_live (List.mem_append_left _ (hold b hb)), hin⟩
+  have bufS : ∀ {q}, InRegions (X.hc0.block 24) q → InLive X.σ0 q := fun ⟨b, hb, hin⟩ ↦ ⟨b, hbufL b hb, hin⟩
+  have hdrR : ∀ {q}, hdr X.hb q → InRegions C.regs q := fun hq ↦ by
+    obtain ⟨t, ht⟩ := hhdr _ hq
+    exact ⟨(C.sf, 192), List.mem_cons_self, Tbl.hdr_rows h.sfNw t ht⟩
+  -- The bytes the resize keeps.
+  have keep : ∀ q, ¬ scratchRet m (S + 224) q → ¬ hdr X.hb q → (X.d0.get? q).isSome → ¬ X.σ0.own q →
+      ¬ InRegions (X.hc0.block 24) q → d.get? q = X.d0.get? q := fun q hr hh hm ho hb ↦ a.same q fun h' ↦ by
+    rcases h' with h' | h' | h' | h' | h'
+    · exact hr (h.low_scr (hF ▸ h'))
+    · exact hh h'
+    · exact ho h'
+    · exact isSome_not_isNone hm h'
+    · exact hb h'
+  have offR : ∀ q, (m.dmem.get? q).isSome → ¬ C.σ.own q →
+      ¬ InRegions ((⟨C.tbs, C.off, C.lines⟩ : ProverAsm.Statement.Commit.X64.Scratches).regions C.T ++ C.regs) q →
+      ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
+    rintro q hm ho hn ((h1 | h1 | ⟨i, hi, h1⟩) | ⟨r, hr, hin⟩)
+    · exact ho h1
+    · exact isSome_not_isNone hm h1
+    · exact hn ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩), h1⟩
+    · exact hn ⟨r, List.mem_append_right _ hr, hin⟩
+  -- A byte not loose at the entry, mapped there, in no region of the call: kept.
+  have keepL : ∀ q, (m.dmem.get? q).isSome → ¬ Loose C.σ C.T C.lines C.regs m.dmem q → ¬ scratchRet m (S + 224) q →
+      ¬ InRegions C.regs q → d.get? q = X.d0.get? q := fun q hm hn hr hreg ↦
+    keep q hr (fun hh ↦ hreg (hdrR hh)) (since.kept q hn hm) (fun ho ↦ hn (since.own _ ho)) fun hb ↦ hreg (regsOf hb)
+  have pool : ∀ q, PoolMem C.p C.wp C.T m.dmem q → d.get? q = X.d0.get? q := fun q hq ↦ by
+    have h' := E.shared.2.2.2.1 q (.inl (.inl hq))
+    have hm := (h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
+    exact keepL q hm (offR q hm h'.2.1 h'.2.2.2) h'.1 fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
+  have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
+  have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live ∧ lineBlock (C.lines i) ∉ C.sfBlks :=
+    fun i hi hp ↦ ⟨((h.scratch hT) i hi).2.1 hp, fun hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)⟩
+  -- A byte in no block live at the resize's start, mapped there and not the runtime's: in no block live at `σ`.
+  have notNew : ∀ q, (X.d0.get? q).isSome → ¬ X.σ0.own q → (∀ b ∈ X.σ0.live, ¬ InRange b.1 b.2 q) →
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := fun q hm ho hl b hb hin ↦ by
+    by_cases hb' : b ∈ X.σ0.live
+    · exact hl b hb' hin
+    · rcases a.growR b hb hb' q hin with h1 | h1 | ⟨b1, hb1, hin1⟩
+      · exact ho h1
+      · exact isSome_not_isNone hm h1
+      · exact hl b1 (hbufL b1 hb1) hin1
+  exact
+    { since := CallSince.trans since
+        (CallSince.of_agree
+          (fun q hn hm ↦ a.kept q (fun h' ↦ hn (h'.elim (fun ho ↦ .inl (.inl ho)) fun hb ↦ .inr (regsOf hb))) hm)
+          (fun q hq ↦ by
+            rcases a.ownR q hq with h1 | h1 | h1
+            · exact .inl (.inl h1)
+            · exact .inl (.inr (.inl h1))
+            · exact .inr (regsOf h1))
+          (fun w hw _ h' ↦ .inl (.inr (.inr ⟨w, hw, h'⟩))) a.threads (PoolAt.array (h.pool hT).pool).2
+          fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
+            (by decide))) fun hq ↦ .inr (.inl hq)⟩)
+      live := fun b0 hb0 hnl hnr ↦ a.blk b0 (w.live b0 hb0 hnl hnr) fun hb ↦ hnr
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hold b0 hb))))
+      workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
+      len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
+      stat := fun q hq ↦ by
+        have hF' : (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange C.it 1 q ∨
+            InRange C.cell 8 q ∨ InRange (addrOf inTaskTlsld) 16 q :=
+          hq.imp_right fun hq ↦ hq.imp_right fun hq ↦ .inr (.inl hq)
+        obtain ⟨h1, h2, h3, h4, -⟩ := h.fixed q (.inl (CallG.fixed_of hF'))
+        have hit : ¬ InRange C.it 1 q := fun hit ↦ by
+          obtain rfl := eq_of_inRange_one hit
+          have hii : InRange C.it 1 C.it := by simp [InRange]
+          rcases hq with ⟨t, ht⟩ | hs | hc
+          · have hv := h.vtIt t _ ht
+            rw [addr_of_sub'] at hv
+            exact hv hii
+          · exact h.pub.itStatics hs
+          · exact h.pub.itCell hc
+        have hreg : ¬ InRegions C.regs q := fun ⟨r, hr, hin⟩ ↦ by
+          rcases List.mem_cons.mp hr with rfl | hr
+          · obtain ⟨tb, htb⟩ := rows_hdr h.sfNw hin
+            exact h.noHdr hF' tb htb
+          rcases List.mem_cons.mp hr with rfl | hr
+          · exact hit hin
+          · exact h3 ⟨r, h.blk_live hr, hin⟩
+        have hn : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
+          rintro ((h5 | h5 | ⟨i, hi, h5⟩) | h5)
+          · exact h2 h5
+          · exact isSome_not_isNone h1 h5
+          · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+              simp only [lineBlock, lineBytes, InRange, h0] at h5
+              omega
+            exact h3 ⟨_, (lineL i hi hp).1, h5⟩
+          · exact hreg h5
+        exact (keepL q h1 hn h4 hreg).trans (w.stat q hq)
+      ro := fun q hq ↦ by
+        have h' := E.shared.2.2.2.2.1 hT q hq
+        have hm := (E.shared.2.2.2.2.2 hT).1 q (.inr hq)
+        have hn : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := offR q hm h'.2.1 fun ⟨r, hr, hin⟩ ↦ by
+          rcases List.mem_append.mp hr with hr | hr
+          · exact h'.2.2.2.1 ⟨r, hr, hin⟩
+          · exact E.ro hT q hq ⟨r, hr, hin⟩
+        exact (keepL q hm hn h'.1 (E.ro hT q hq)).trans (w.ro q hq)
+      rt := a.rs.rt
+      tls := fun i hi ↦ by
+        obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := w.tls i hi
+        have cellM : ∀ q, InRange (scratchCell (C.tbs i) C.off) scratchCellBytes q → (X.d0.get? q).isSome := fun q hq ↦ by
+          have := t1.2.2.2.2.2.2.2.2.1 (q - scratchCell (C.tbs i) C.off).toNat hq
+          rwa [addr_of_sub'] at this
+        have notBuf : ∀ q, (∀ b ∈ X.σ0.live, ¬ InRange b.1 b.2 q) → ¬ InRegions (X.hc0.block 24) q :=
+          fun q hl hb ↦ by obtain ⟨b, hb, hin⟩ := bufS hb; exact hl b hb hin
+        have notFr : ∀ q, (X.d0.get? q).isSome → ¬ X.σ0.own q → (∀ b ∈ X.σ0.live, ¬ InRange b.1 b.2 q) → ¬ X.Fresh q :=
+          fun q hm ho hl h' ↦ by
+            rcases h' with h' | h' | h'
+            · exact ho h'
+            · exact isSome_not_isNone hm h'
+            · exact notBuf q hl h'
+        refine ⟨LocalJob.scratchAt_congr t1 (fun q hq ↦ ?_) fun j hj ↦ ?_, fun hp ↦ ?_, t3,
+          fun q hq ↦ ⟨fun ho ↦ ?_, (t4 q hq).2⟩, by rw [a.threads.1]; exact t5, fun q hq ↦ ⟨?_, fun ho ↦ ?_, (t6 q hq).2.2⟩,
+          fun q hq ↦ ?_⟩
+        · obtain ⟨-, -, -, h4, -⟩ := h.fixed q (.inr ⟨hT, i, hi, hq⟩)
+          exact keep q h4 (fun hh ↦ by
+              obtain ⟨t, ht⟩ := hhdr _ hh
+              exact h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inl ⟨t, .inl ht⟩))
+            (cellM q hq) (t4 q hq).1 (notBuf q (t7 q (.inl hq)))
+        · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+            rw [h0] at hj
+            simp at hj
+          have hl := t2 hp
+          have hin : InRange (lineBlock (C.lines i)).1 (lineBlock (C.lines i)).2
+              ((C.lines i).1 + BitVec.ofNat 64 j) := by
+            rw [show (lineBlock (C.lines i)).1 = (C.lines i).1 from rfl]
+            exact inRange_off0 hj (by have := (hla0.2.2 _ hl).2.2.2.1; omega)
+          refine a.kept _ (fun h' ↦ h'.elim (InLive.not_own hla0 ⟨_, hl, hin⟩) fun ⟨b, hb, hin'⟩ ↦ ?_)
+            (t1.2.2.2.2.2.2.2.1 j hj)
+          obtain ⟨hl1, hl2⟩ := lineL i hi hp
+          exact inRange_live_apart hla hl1 (h.blk_live (List.mem_append_left _ (hold b hb)))
+            (fun e ↦ hl2 (e ▸ hold b hb)) hin hin'
+        · have hp' := lineL i hi hp
+          exact a.blk _ (t2 hp) fun hb ↦ hp'.2 (hold _ hb)
+        · exact notFr q (cellM q hq) (t4 q hq).1 (t7 q (.inl hq)) (a.ownR q ho)
+        · exact a.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (notBuf q (t7 q (.inr hq)))) (t6 q hq).1
+        · exact notFr q (t6 q hq).1 (t6 q hq).2.1 (t7 q (.inr hq)) (a.ownR q ho)
+        · rcases hq with hq | hq
+          · exact notNew q (cellM q hq) (t4 q hq).1 (t7 q (.inl hq))
+          · exact notNew q (t6 q hq).1 (t6 q hq).2.1 (t7 q (.inr hq)) }
+
+end
+
+end
+
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rstart
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_end_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_start_job
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resize
