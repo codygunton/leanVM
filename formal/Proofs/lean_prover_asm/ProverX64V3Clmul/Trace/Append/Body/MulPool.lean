@@ -124,7 +124,8 @@ theorem mul_pool_guard (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C
     (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) (hfree : LockFree C m0.dmem) {st : MachineState}
     (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b183Offset) ∧ ∃ mL : MachineData,
-      mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧ reg mL .r15 = reg st.data .r15 ∧ GuardedG C 24 mL st'.data) st := by
+      mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧ mL.df = false ∧ reg mL .r15 = reg st.data .r15 ∧
+      GuardedG C 24 mL st'.data) st := by
   have hpub := hs.2.2.2
   have poolEq := MPool.pool h hT hE hs
   obtain ⟨hpc, -, -, -⟩ := hs
@@ -192,6 +193,7 @@ theorem mul_pool_guard (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
   have hd : d.dmem = st.data.dmem := hm'.dmem_eq_ro hwf1 rfl
   have hdsp : reg d .rsp = C.F := (hm'.regs .rsp _ rfl).trans hrsp
+  have hddf : d.df = false := hm'.df.trans (by obtain ⟨_, _, _, _, h', -⟩ := hpub; exact h')
   have hd15 : reg d .r15 = reg st.data .r15 := hm'.regs .r15 _ rfl
   -- The attempt.
   have hwf2 : (lockEnv C d).WFRo := by
@@ -273,7 +275,7 @@ theorem mul_pool_guard (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C
   rotate_left
   · exact absurd hG2 hpn
   · exact absurd hP2 hpo
-  exact .done _ ⟨hpcG.trans (by rw [Nat.add_assoc, mguard_eq]), d, hd, hdsp, hd15, g⟩
+  exact .done _ ⟨hpcG.trans (by rw [Nat.add_assoc, mguard_eq]), d, hd, hdsp, hddf, hd15, g⟩
 
 /-- **The `MUL` table's pooled publication to the wake** (x86-64): `mul_pool_guard`, then the window (`wMWin`, `winG_post` for
 `mulLay` and `.mul`): `Pool::workers`' length `T ≥ 2`, so neither the empty-pool panic (`.LBB507_197`) nor `drain`'s call
@@ -285,7 +287,7 @@ theorem mul_pool_win (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_181" ∧
       2 ≤ (C.Q .mul).idx (C.Q .mul).P 0 ∧ ∃ mL : MachineData, mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧
-      reg mL .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
+      mL.df = false ∧ reg mL .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
       WinG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mL st'.data) st := by
   have poolEq := MPool.pool h hT hE hs
   have hr15 := MPubAt.r15 hE hs.2.2.2 h.toAppendCallPre.frameFit
@@ -308,7 +310,7 @@ theorem mul_pool_win (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   have hLen0 : WordAt st.data.dmem (C.p + BitVec.ofNat 64 poolWorkersLen) 8 C.T := w0.len.of_agree fun i hi ↦
     (poolEq _ (by unfold InRange ProverAsm.Runtime.poolBytes poolWorkersLen; bv_omega)).1
   have poolLow : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → ¬ low C.F S q := fun q hq ↦ (poolEq q hq).2.2
-  refine (mul_pool_guard hcode h hT hE hfree hs).bind fun s3 ⟨hpcG, d, hd, hdsp, hd15, g⟩ ↦ ?_
+  refine (mul_pool_guard hcode h hT hE hfree hs).bind fun s3 ⟨hpcG, d, hd, hdsp, hddf, hd15, g⟩ ↦ ?_
   have hp4 : Placed mulWinSeg (K0 + b183Offset) := mulWinSeg_placed hcode
   have h24 : 24 * C.T < 2 ^ 64 := mul24_lt (by
     have := (PoolAt.array PP.pool).2; unfold NoWrap workerBytes at this; omega)
@@ -377,7 +379,7 @@ theorem mul_pool_win (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     rw [c_len] at hc1
     cases hc1
   · rintro ⟨d', pc'⟩ ⟨hm', -, hpc'⟩
-    exact .done _ ⟨hpc', hn ▸ h15, d, hd, hdsp, hd15.trans hr15,
+    exact .done _ ⟨hpc', hn ▸ h15, d, hd, hdsp, hddf, hd15.trans hr15,
       winG_post (L := mulLay) (tb := .mul) wp hwf rfl hdat hcnt hm' (mwin_leaves _ (List.mem_singleton_self _))⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_24] at hc1
@@ -393,7 +395,7 @@ theorem mul_pool_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
     {st : MachineState} (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b183Offset + 8) ∧
       2 ≤ (C.Q .mul).idx (C.Q .mul).P 0 ∧ ∃ mL : MachineData, mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧
-      reg mL .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
+      mL.df = false ∧ reg mL .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
       OpenG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mL st'.data) st := by
   have poolEq := MPool.pool h hT hE hs
   have hr15 := MPubAt.r15 hE hs.2.2.2 h.toAppendCallPre.frameFit
@@ -414,7 +416,7 @@ theorem mul_pool_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
   have poolLow : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → ¬ low C.F S q := fun q hq ↦ (poolEq q hq).2.2
   have hcl0 : EntryClosed C st.data.dmem := hcl.of_agree fun q hq ↦
     (poolEq q (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))).1
-  refine (mul_pool_guard hcode h hT hE hfree hs).bind fun s3 ⟨hpcG, d, hd, hdsp, hd15, g⟩ ↦ ?_
+  refine (mul_pool_guard hcode h hT hE hfree hs).bind fun s3 ⟨hpcG, d, hd, hdsp, hddf, hd15, g⟩ ↦ ?_
   have hshut : ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v := by
     obtain ⟨v, hv1, hw⟩ := hcl0
     refine ⟨v, hv1, hw.of_agree fun i hi ↦ ?_⟩
@@ -448,7 +450,7 @@ theorem mul_pool_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
   have hpc4 : s3.pc = Host.addrOf (K0 + b183Offset + 0) := hpcG
   refine walk_then (mulWinSeg_placed hcode) wMOpen hwf ⟨trivial, trivial⟩ hpc4 hm0 ⟨?_, trivial⟩
   rintro ⟨d', pc'⟩ ⟨hm', -, hpc'⟩
-  exact .done _ ⟨hpc', hn ▸ h15, d, hd, hdsp, hd15.trans hr15,
+  exact .done _ ⟨hpc', hn ▸ h15, d, hd, hdsp, hddf, hd15.trans hr15,
     openG_post (L := mulLay) (tb := .mul) g hshut hwf winOff rfl hdat hcnt hm' ⟨by decide, by decide +kernel, by decide,
       by decide, by decide, by decide, by decide, rfl, rfl, rfl, rfl⟩⟩
 
@@ -536,7 +538,7 @@ theorem xdropped_mulPoolOpen (hcode : Placed code K0) (hgrow : GrowOneSpecFor ev
   · exact .done _ (.inr ⟨σL, σT', d0, hv', hE, .inl h2⟩)
   · have hT : 2 ≤ C.T := h2.2.2.1
     obtain ⟨hlf, hcl⟩ := AtXDropped.free h hT hs
-    exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, w⟩ ↦
+    exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, _, w⟩ ↦
       .inr ⟨σL, σT', d0, hv', hE, .inr ⟨hpc3, h2', mM, hsp, w⟩⟩
   · exact .done _ (.inl h2)
 
@@ -569,7 +571,7 @@ theorem xor_mulPoolWin {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) 
   refine (mul_start_pub hcode hgrow hmal hres h h1 hown hit).bind fun s2 h2 ↦ ?_
   rcases h2 with ⟨σT', d0, hv', hE, h2 | h2⟩ | h2
   · exact .done _ (.inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inl h2⟩)
-  · exact (mul_pool_win hcode h hT hE hlf h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, w⟩ ↦
+  · exact (mul_pool_win hcode h hT hE hlf h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, _, w⟩ ↦
       .inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inr ⟨hpc3, h2', mM, hsp, w⟩⟩
   · exact .done _ (.inl h2)
 
@@ -595,7 +597,7 @@ theorem xor_mulPoolOpen {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off)
   refine (mul_start_pub hcode hgrow hmal hres h h1 hown hit).bind fun s2 h2 ↦ ?_
   rcases h2 with ⟨σT', d0, hv', hE, h2 | h2⟩ | h2
   · exact .done _ (.inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inl h2⟩)
-  · exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, w⟩ ↦
+  · exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, _, w⟩ ↦
       .inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inr ⟨hpc3, h2', mM, hsp, w⟩⟩
   · exact .done _ (.inl h2)
 
