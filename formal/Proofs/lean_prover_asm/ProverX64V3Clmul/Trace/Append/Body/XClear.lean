@@ -31,13 +31,13 @@ variable [Host]
 
 /-- **The `XOR` table's dispatch ended, from the inline path** (directive 44 of `xEndSeg`, before `dst`'s `free`): fewer than two
 tasks or threads; the head's state at `m0`; the memory `d95` at `.LBB507_95`, `m0`'s with the inline rows written outside the
-spill slot; from `d95`, `IN_TASK` `0`, the chunks' lengths and the table's length set (`XJEnd`). -/
+spill slot; from `d95`, `IN_TASK` `0`, the chunks' lengths and the table's length set, R14 the parts' array (`XJEnd`). -/
 def AtXCleared (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ dS σT hv dT σ hc cp dp dJ σ' d2 m0 d95, ((C.Q .xor).idx (C.Q .xor).P 0 < 2 ∨ C.T < 2) ∧
     XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 m0 ∧ Kept m0.dmem d95 ∧
     MemAt (xSpillM C.F m0) 16 (doneTo .drow (xLayout C hv dp cp) 0 ((C.Q .xor).idx (C.Q .xor).P 0) 0 m0.dmem) d95 ∧
     XJEnd (K0 + b119Offset) C.F C.sf hc.ptr C.it (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) (C.start .xor)
-      (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) d95 st
+      (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) d95 (C.Q .xor).pp st
 
 end
 
@@ -293,7 +293,20 @@ theorem xclear_of (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {m
       st.data.dmem) :
     Eventually (step1 Host.exe) (AtXCleared K0 rt S C m) st := by
   have hp := xEndSeg_placed hcode
-  exact (xf_run hp (x187Seg_placed hcode) (r.clAfter h hk hm) (hpc.trans (hp.label rfl)) hrsp hdf).mono fun st' h' ↦
+  have hF := h.frameFit
+  -- The parts' array at `F + 88`, as at the head's end: the inline rows and the spill slot are not the frame's word.
+  have hpp : WordAt st.data.dmem (slot C.F 88) 8 (C.Q .xor).pp.toNat :=
+    (r.frame.wpp (by decide)).of_agree fun i hi ↦ by
+      have hlow := slot_range_low hF (o := 88) (n := 8) (by omega) (inRange_off0 hi (by decide))
+      rw [hm _ fun hsc ↦ ?_]
+      · exact doneTo_out (r.ctx h).hc (fun i' _ hi' hr ↦ (r.rs.lowOk _ hlow).2.2 (r.rowLive hi' hr)) 0 _ 0 m0.dmem
+      · have hs := xSpillM_scratch.mp hsc
+        have hh := hF.hi
+        have e1 := hF.slot_toNat (o := 32) (by omega)
+        have e2 := hF.slot_toNat (o := 88) (by omega)
+        rw [Sym.inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at hs
+        omega
+  exact (xf_run hp (x187Seg_placed hcode) (r.clAfter h hk hm) hpp (hpc.trans (hp.label rfl)) hrsp hdf).mono fun st' h' ↦
     ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, st.data.dmem, hfew, r, hk, hm, h'⟩
 
 /-- **The end of the `XOR` table's dispatch, from the inline path** (x86-64): from `.LBB507_95` after the inline tasks
@@ -309,9 +322,14 @@ theorem append_xclear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m
     rw [hn0]
     simp [doneTo]
 
+/-- **R14 is the parts' array** at the dispatch's end. -/
+theorem AtXCleared.r14 {st : MachineState} (hs : AtXCleared K0 rt S C m st) : reg st.data .r14 = (C.Q .xor).pp := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, -, h14⟩ := hs
+  exact h14
+
 /-- **`IN_TASK` is `0`** at the dispatch's end. -/
 theorem AtXCleared.inTask {st : MachineState} (hs : AtXCleared K0 rt S C m st) : WordAt st.data.dmem C.it 1 0 := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, ⟨_, _, _, _, _, _, hit, _⟩⟩ := hs
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, ⟨_, _, _, _, _, _, hit, _⟩, _⟩ := hs
   exact hit
 
 end
@@ -325,5 +343,6 @@ end
 #guard_axioms XHead.clAfter
 #guard_axioms append_xclear
 #guard_axioms AtXCleared.inTask
+#guard_axioms AtXCleared.r14
 
 end ProverX64V3Clmul.Trace.Append.Body
