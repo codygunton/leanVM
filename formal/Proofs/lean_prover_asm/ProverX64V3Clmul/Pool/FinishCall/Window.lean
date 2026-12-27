@@ -34,8 +34,8 @@ def waitCode (ret : Nat) : List Directive := (code.drop ret).take 18
 /-- The checker's states of the wait: no register of known value. -/
 def waitTable (ret : Nat) : List (Nat × Quiet.AS) := Quiet.table .rbp [] (waitCode ret) 17 (Quiet.start [])
 
-/-- What the code after the wait uses, as at the call: RSP, the pool in RBP, the dispatch lock's flag in R13. -/
-def waitRegs : List (Reg64 × Quiet.AV) := [(.rsp, .ini .rsp 0), (.rbp, .ini .rbp 0), (.r13, .ini .r13 0)]
+/-- What the code after the wait uses, as at the call: RSP, the pool in RBP, the dispatch lock's flag in R13, the site's RBX. -/
+def waitRegs : List (Reg64 × Quiet.AV) := [(.rsp, .ini .rsp 0), (.rbp, .ini .rbp 0), (.r13, .ini .r13 0), (.rbx, .ini .rbx 0)]
 
 /-- The site: its call entered at `m`, for the pool at `p`. -/
 abbrev waitCtx (p : BitVec 64) (m : MachineData) : Quiet.Ctx := ⟨p, m, .rbp, []⟩
@@ -44,18 +44,19 @@ abbrev waitCtx (p : BitVec 64) (m : MachineData) : Quiet.Ctx := ⟨p, m, .rbp, [
 def headOf (cert : Open.Cert) (opn : Nat) : Open.St := Open.cutOf cert code 60 opn (Open.openSt .rbp [] cert)
 
 /-- **A dispatch's window and wait, checked**: opened at `opn`, `drain`'s call at `cert.call`, its return at `ret`; the callee-saved registers at the
-call are `fin`: RBP the pool, R13 as at the opening. -/
+call are `fin`: RBP the pool, R13 as at the opening, and RBX where the site needs it (`kb`). -/
 structure Window where
   opn : Nat
   ret : Nat
   cert : Open.Cert
   fin : Open.Vals
+  kb : Bool
   call : cert.call + 1 = ret
   rd : cert.rd = []
   wr : cert.wr = []
   check : Open.check cert fin code (headOf cert opn) 60 opn (Open.openSt .rbp [] cert) = true
   fixed : fin.fixed cert = true
-  regs : fin.regs.lookup .rbp = some (.var 1) ∧ fin.regs.lookup .r13 = some (.var 33)
+  regs : fin.regs.lookup .rbp = some (.var 1) ∧ fin.regs.lookup .r13 = some (.var 33) ∧ (kb = true → fin.regs.lookup .rbx = some (.var 21))
   wait : Quiet.check .rbp [] (waitCode ret) 17 (Quiet.start []) = true
   waitOut : (waitTable ret).all (fun x ↦ decide (x.1 ≤ 17) && (decide (x.1 ≠ 17) || (decide (x.2.ph = .waited) &&
     waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true
@@ -75,6 +76,7 @@ def fixWin : Window where
   ret := 3776
   cert := fixCert
   fin := Open.finalsOf fixCert code 60 [] (headOf fixCert 3763)
+  kb := false
   call := rfl
   rd := rfl
   wr := rfl
@@ -91,6 +93,7 @@ def cntWin : Window where
   ret := 4007
   cert := cntCert
   fin := Open.finalsOf cntCert code 60 [] (headOf cntCert 3994)
+  kb := false
   call := rfl
   rd := rfl
   wr := rfl
@@ -116,11 +119,11 @@ theorem Window.quiet (hp : NativeRustcX64.Placed code k) {J : MachineState → P
     QuietWait Host.exe p (waitCtx p m).Slot m J (Host.addrOf (k + (W.ret + 17))) (Quiet.Inv (waitCtx p m) (k + W.ret) (waitTable W.ret)) :=
   Quiet.quietWait_of (K := waitCtx p m) (o := 17) (kn := []) (Quiet.Frag.of_placed hp W.ret 18) hK hJ (fun _ _ h ↦ nomatch h) hret W.wait
 
-/-- **At the wait's end** RSP, RBP and R13 are as the call left them. -/
+/-- **At the wait's end** RSP, RBP, R13 and RBX are as the call left them. -/
 theorem Window.out (hp : NativeRustcX64.Placed code k) {st : MachineState} (h : Quiet.Inv (waitCtx p m) (k + W.ret) (waitTable W.ret) st)
     (hpc : st.pc = Host.addrOf (k + (W.ret + 17))) :
     rspOf st.data = rspOf m + 8#64 ∧ st.data.regs.get64 .rbp = m.regs.get64 .rbp ∧ st.data.regs.get64 .r13 = m.regs.get64 .r13 ∧
-      st.data.df = false := by
+      st.data.regs.get64 .rbx = m.regs.get64 .rbx ∧ st.data.df = false := by
   have hall := List.all_eq_true.mp W.waitOut
   obtain ⟨x, hx, hxo, t, hs⟩ := Quiet.Inv.out (o := 17) (Quiet.Frag.of_placed hp W.ret 18) h hpc
     (fun x hx ↦ of_decide_eq_true (Bool.and_eq_true_iff.mp (hall x hx)).1) W.last
@@ -133,7 +136,8 @@ theorem Window.out (hp : NativeRustcX64.Placed code k) {st : MachineState} (h : 
     intro r hne h
     have h : st.data.regs.get64 r = Quiet.Ctx.ini (waitCtx p m) r + BitVec.ofNat 64 0 := h
     rw [h, BitVec.add_zero, Quiet.Ctx.ini, ite_eq_right hne]
-  refine ⟨?_, hini nofun (hreg (.rbp, .ini .rbp 0) (by simp [waitRegs])), hini nofun (hreg (.r13, .ini .r13 0) (by simp [waitRegs])), hs.df⟩
+  refine ⟨?_, hini nofun (hreg (.rbp, .ini .rbp 0) (by simp [waitRegs])), hini nofun (hreg (.r13, .ini .r13 0) (by simp [waitRegs])),
+    hini nofun (hreg (.rbx, .ini .rbx 0) (by simp [waitRegs])), hs.df⟩
   have h : st.data.regs.get64 .rsp = Quiet.Ctx.ini (waitCtx p m) .rsp + BitVec.ofNat 64 0 := hreg (.rsp, .ini .rsp 0) (by simp [waitRegs])
   rw [BitVec.add_zero, Quiet.Ctx.ini, ite_eq_left rfl] at h
   exact h

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Pool.FinishCall.SiteG
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
 public import ProverX64V3Clmul.Trace.Append.CallPre
 public import ProverAsm.Runtime.FinishSite
@@ -26,7 +27,6 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
-open ProverAsm.Statement.Commit.X64 (Scratches)
 open ProverX64V3Clmul.Trace.Append (Tbl CallG InLive Parts centry chunksOf rowVal)
 
 @[expose] public section
@@ -69,18 +69,12 @@ def Bp (pp : BitVec 64) (L : Nat) : List (BitVec 64 × Nat) :=
 
 end ASrc
 
-/-- **The values at `finish`'s first block** (`L567`): `m0` has its memory, and the RSP and the stack of `S0` bytes of
-the call that the pool's precondition is stated for (`FinPool.entry`). `run`'s frame is at `R`; `steps`' header at `sv`
-(`h0`, of `len0` states `B0`); `L` outputs at `base`, output `j`'s `nl j` lanes at `ln j`; the `RowSet` at `rows` and
-what `RowSet::append` reads (`A`). The pool: `T` threads, the `Pool` at `p`, its workers at `wp`, `WORKER_ID` at `cell`,
-the threads' blocks of thread-local storage `tbs`, `SCRATCH` at `@DTPOFF` `off`, their lines `lines`; the runtime at `σ`.
-The passes: segment `k`'s fixups `fx k`; the `P` counts at `tot`, segment `k`'s at `seg k`. The stacks: `S` below the
-frame, `Sr` for `do_reserve_and_handle`, `Sm` for `memcpy`, `Sa` for the allocation, `Sap` for `RowSet::append`, whose
-futex wake has `Sw` and whose `drain` `Sd`. -/
-structure FinG where
-  m0 : MachineData
-  S0 : Nat
-  R : BitVec 64
+/-- **The values at `finish`'s first block** (`L567`): the dispatch site's (`SiteG`: `m0` has the memory, and the RSP and the stack of `S0`
+bytes of the call that the pool's precondition is stated for, `FinPool.entry`); `steps`' header at `sv` (`h0`, of `len0` states `B0`); `L`
+outputs at `base`, output `j`'s `nl j` lanes at `ln j`; the `RowSet` at `rows` and what `RowSet::append` reads (`A`). The passes: segment
+`k`'s fixups `fx k`; the `P` counts at `tot`, segment `k`'s at `seg k`. The stacks: `Sr` for `do_reserve_and_handle`, `Sm` for `memcpy`,
+`Sa` for the allocation, `Sap` for `RowSet::append`, whose futex wake has `Sw` and whose `drain` `Sd`. -/
+structure FinG extends SiteG where
   sv : BitVec 64
   h0 : VecHdr
   len0 : Nat
@@ -91,50 +85,20 @@ structure FinG where
   nl : Nat → Nat
   rows : BitVec 64
   A : ASrc
-  T : Nat
-  p : BitVec 64
-  wp : BitVec 64
-  cell : BitVec 64
-  tbs : Nat → BitVec 64
-  off : Nat
-  lines : Nat → BitVec 64 × Nat
-  σ : RtState
   fx : Nat → List (BitVec 64 × Nat)
   tot : BitVec 64
   seg : Nat → BitVec 64
   P : Nat
-  S : Nat
   Sr : Nat
   Sm : Nat
   Sa : Nat
   Sap : Nat
   Sw : Nat
-  Sd : Nat
-
-/-- **From one memory of `finish` to a later one**, with the runtime's states and the workers' lines there: only the
-runtime's bytes may be unmapped, owned or a line's; the live blocks that are no line stay live, and a new one is of the
-runtime's bytes; the threads are the same. With two threads or more the pool is between two dispatches again, and its
-workers' array has changed only as `CallSince` says. -/
-structure RtReach (T : Nat) (p wp : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
-    (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d' : DataMem) : Prop where
-  kept : KeptOff (RtMem σ T lines d) d d'
-  own : ∀ q, σ'.own q → RtMem σ T lines d q
-  newLines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q → RtMem σ T lines d q
-  newLive : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → RtMem σ T lines d q
-  keep : ∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live
-  threads : SameThreads σ σ'
-  pool : 2 ≤ T → CallSince T p wp [] σ lines d σ' lines' d' ∧ PoolIdle p wp T d'
 
 namespace FinG
 
 section
 variable (F : FinG)
-
-/-- `L567`'s memory. -/
-abbrev d : DataMem := F.m0.dmem
-
-/-- The workers' scratches. -/
-abbrev sc : Scratches := ⟨F.tbs, F.off, F.lines⟩
 
 /-- The steps loop's context at `L731`, memory `m2`, the runtime at `σ2`. -/
 abbrev C (σ2 : RtState) (m2 : DataMem) : SCtx :=
@@ -142,19 +106,10 @@ abbrev C (σ2 : RtState) (m2 : DataMem) : SCtx :=
 
 variable [Kraken.Labels]
 
-/-- `IN_TASK`'s address. -/
-abbrev it : BitVec 64 := F.tbs 0 + addrOf inTaskDtpoffLabel
-
 /-- What `finish` writes itself, but its stack: `steps`' header, `IN_TASK`; and what it may give back or pass on:
 `steps`' block, the `RowSet` with its blocks, the outputs' blocks. -/
 abbrev rs0 : List (BitVec 64 × Nat) :=
   (F.sv, 24) :: (F.it, 1) :: (F.rows, 192) :: (F.h0.block 200 ++ (F.A.sfBlks ++ F.A.Bs))
-
-/-- **What a pass leaves unstated**, from memory `d1`, the runtime at `σ1`, the scratches' lines `l1`: `run`'s stack and
-frame, `IN_TASK`, the pool's memory and its threads', the scratches, the runtime's memory and what was unmapped. -/
-def FixG (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d1 : DataMem) (q : BitVec 64) : Prop :=
-  stk F.R F.S q ∨ InRange F.it 1 q ∨
-    (2 ≤ F.T ∧ (PoolMem F.p F.wp F.T d1 q ∨ LateMem σ1 F.T F.tbs q)) ∨ ScratchFree σ1 F.T F.tbs F.off l1 d1 q
 
 /-- **The fixups have joined** (`L608`): memory `m1`, the runtime at `σ1`, the scratches' lines `l1`. Every segment's
 words are as its fixups leave them, and all else is as at `L567`, but for `FixG`; the frame's words that `finish` reads
@@ -185,16 +140,6 @@ structure CntOut (rt : Runtime) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) 
     ∀ i < F.T, (b, 8 * F.L) ≠ lineBlock (l2 i)
 
 /-! ## The bytes -/
-
-/-- **A byte that only the two passes may write until `L731`**, and neither maps nor unmaps: data memory at `L567`, not
-the runtime's, no GOT slot's, in no scratch, off the stack and the frame, `IN_TASK`, the pool's memory and its
-threads'. -/
-structure Still (q : BitVec 64) : Prop where
-  m : (F.d.get? q).isSome
-  off : OffRt F.σ F.T F.tbs F.off F.lines q
-  stk : ¬ stk F.R F.S q
-  it : ¬ InRange F.it 1 q
-  pool : 2 ≤ F.T → ¬ PoolMem F.p F.wp F.T F.d q ∧ ¬ LateMem F.σ F.T F.tbs q
 
 /-- **A byte that only the two passes may write until the call**: `Still`, and none of `steps`' header and block, which
 `finish` writes between the passes and the call. -/

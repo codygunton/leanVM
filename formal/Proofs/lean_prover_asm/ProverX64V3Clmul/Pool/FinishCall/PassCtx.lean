@@ -1,16 +1,16 @@
 module
 
-public import ProverX64V3Clmul.Pool.FinishCall.CallSite
+public import ProverX64V3Clmul.Pool.FinishCall.SiteG
 public import ProverX64V3Clmul.Pool.FinishCall.PassLock
 
 /-!
-# What each pass of `finish` needs of the runtime, the pool and its thread (x86-64)
+# What a dispatch of `segments::run` needs of the runtime, the pool and its thread (x86-64)
 
-`FinG.PassCtx`: the part of `FinPre` that a pass's dispatch uses, of the memory `F.d` where the pass starts. `FinPre.ctx` gives it at `L567`;
-`PassCtx.move` carries it to a later memory of `finish`, the context `F.move` (the runtime's state, the scratches' lines, the memory there), so that both
-passes dispatch by the same lemmas.
+`SiteG.PassCtx`: what a dispatch uses of the memory `F.d` where its site starts. `FinPre.ctx` (`FinCtx`) gives it at `finish`'s `L567`;
+`PassCtx.move` carries it to a later memory, the site `F.move` (the runtime's state, the scratches' lines, the memory there), so that all
+sites dispatch by the same lemmas.
 
-`FinG.Near`: a memory of a pass before its claims run, against `F.d`: it differs only on `run`'s stack and frame, `IN_TASK` and, with two threads or
+`SiteG.Near`: a memory of a pass before its claims run, against `F.d`: it differs only on `run`'s stack and frame, `IN_TASK` and, with two threads or
 more, the `Pool`.
 -/
 
@@ -18,7 +18,6 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Trace.Append (Tbl)
 open ProverAsm.Statement.Commit.X64 (Scratches)
 
 public section
@@ -35,31 +34,22 @@ theorem notRt_of_free {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} {q
 
 end
 
-namespace FinG
+namespace SiteG
 
 @[expose] public section
 
-variable (F : FinG)
+variable [Kraken.Labels] (F : SiteG)
 
-/-- **`finish` at a later memory** `d1`, with the runtime at `σ1` and the scratches' lines `l1`: all else as at `L567`. -/
-def move (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d1 : DataMem) : FinG :=
-  { F with m0 := { F.m0 with dmem := d1 }, σ := σ1, lines := l1 }
-
-variable [Kraken.Labels]
-
-/-- `run`'s frame and stack: as in `FinStack`. -/
+/-- `run`'s frame and stack. -/
 structure CtxStack : Prop where
   frame : FrameFit F.S F.R
   align : F.R.toNat % 16 = 0
-  sa : F.Sa ≤ F.S
-  sap : F.Sap + 232 ≤ F.S
-  sd : F.Sd + drainFrame ≤ F.Sap
-  L55 : F.L < 2 ^ 55
+  sd : F.Sd + drainFrame + 232 ≤ F.S
   low : ∀ q, FinishCall.stk F.R F.S q → scratchRet F.m0 F.S0 q
 
 /-- **What a pass's dispatch needs** of the memory where the pass starts: the pool's precondition for a function that gives no region (`ex`, for some
 vtable off the runtime's memory; `EntryOk.vtable` gives it for a job's), the thread's words, `IN_TASK`'s byte, and the statics, `WORKER_ID` and the threads' own
-words `Still`. All of it follows from `FinPre` (`FinPre.ctx`). -/
+words `Still`. At `finish` all of it follows from `FinPre` (`FinPre.ctx`). -/
 structure PassCtx (rt : Runtime) : Prop where
   stack : F.CtxStack
   rtp : RtPre rt F.S0 F.σ F.m0
@@ -93,7 +83,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {d d' : DataMem}
+variable [Kraken.Labels] {F : SiteG} {rt : Runtime} {d d' : DataMem}
 
 /-! ## The runtime and the stack -/
 
@@ -198,7 +188,6 @@ theorem PassCtx.sitePlace (h : F.PassCtx rt) (hT : 2 ≤ F.T) : SitePlace F.S F.
 theorem PassCtx.drain_stk (h : F.PassCtx rt) {m : MachineData} (hrsp : rspOf m = F.R - 8#64) {q : BitVec 64}
     (hq : scratchRet m (F.Sd + drainFrame) q) : stk F.R F.S q := by
   have h1 := h.stack.sd
-  have h2 := h.stack.sap
   refine wakeSt_stk h.stack.frame (Sw := F.Sd + drainFrame) (by omega) ?_
   unfold scratchRet at hq
   rwa [hrsp] at hq
@@ -207,7 +196,6 @@ theorem PassCtx.drain_stk (h : F.PassCtx rt) {m : MachineData} (hrsp : rspOf m =
 theorem PassCtx.drain_below (h : F.PassCtx rt) {m : MachineData} (hrsp : rspOf m = F.R - 8#64) {q : BitVec 64}
     (hq : scratchRet m (F.Sd + drainFrame) q) : q.toNat < F.R.toNat := by
   have h1 := h.stack.sd
-  have h2 := h.stack.sap
   have hlo := h.stack.frame.lo
   have hhi := h.stack.frame.hi
   have e := h.stack.frame.wakeSt_toNat (Sw := F.Sd + drainFrame) (by omega)
@@ -285,7 +273,7 @@ theorem Still.move {q : BitVec 64} (hq : F.Still q) (hr : RtReach F.T F.p F.wp F
   pool hT := ⟨fun hm ↦ (poolMem_since (sc := F.sc) (m := F.m0) hT (hr.pool hT).1 hm).elim (hq.pool hT).1 fun h ↦ (hq.pool hT).2 (.inl h),
     fun hl ↦ (hq.pool hT).2 (lateMem_same hr.threads hl)⟩
 
-/-- **`PassCtx` at a later memory of `finish`**: the runtime and the pool since (`RtReach`), the runtime's state and the scratches there, and the statics,
+/-- **`PassCtx` at a later memory**: the runtime and the pool since (`RtReach`), the runtime's state and the scratches there, and the statics,
 `WORKER_ID` and the threads' own words as before. -/
 theorem PassCtx.move (h : F.PassCtx rt) (hr : RtReach F.T F.p F.wp F.σ F.lines F.d σ1 l1 d1) (hrt : RtAt rt σ1 d1)
     (htls : TlsScratch σ1 F.T F.tbs F.off l1 d1)
@@ -333,7 +321,7 @@ theorem PassCtx.move (h : F.PassCtx rt) (hr : RtReach F.T F.p F.wp F.σ F.lines 
     · rw [List.mem_singleton.1 hr'] at hin
       exact hn (hr.newLines i hi q hin)
   exact
-  { stack := ⟨h.stack.frame, h.stack.align, h.stack.sa, h.stack.sap, h.stack.sd, h.stack.L55, h.stack.low⟩
+  { stack := ⟨h.stack.frame, h.stack.align, h.stack.sd, h.stack.low⟩
     rtp := hrtp
     scr := ⟨htls, hscr⟩
     ex := hent
@@ -351,25 +339,8 @@ theorem PassCtx.move (h : F.PassCtx rt) (hr : RtReach F.T F.p F.wp F.σ F.lines 
 
 end
 
-/-- **`PassCtx` at `L567`.** -/
-theorem FinPre.ctx (h : F.FinPre rt) : F.PassCtx rt := by
-  have E := h.pool.entry .xor
-  refine ⟨⟨h.stack.frame, h.stack.align, h.stack.sa, h.stack.sap, h.stack.sd, h.stack.L55, h.stack.low⟩, E.rt,
-    ⟨E.ready.1.2.2.2.1, E.scr⟩, fun _ ↦ ⟨Tbl.vt .xor, E.rt, E.ready,
-    SharedApart.of_sub E.shared (rs' := []) (fun _ hr ↦ absurd hr List.not_mem_nil) (fun _ hr ↦ absurd hr List.not_mem_nil), E.scr,
-    fun _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil, fun _ _ _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil, fun q hq ↦ ?_⟩, h.pool.pub.topo, h.pool.pub.cellW,
-    h.pool.pub.topoNw, h.pool.pub.poolNw, h.pool.pub.panicNw, h.pool.tlt, h.pool.itM, h.pool.itOff, h.it_stk, fun hq ↦ (h.stat hq).1.toStill, fun hT q hq ↦ ?_⟩
-  · obtain ⟨h1, h2, h3, h4⟩ := E.vt q hq
-    refine ⟨h1, h2, h3, fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, ?_, hin⟩⟩
-    rw [List.append_nil] at hr
-    exact List.mem_append_left _ hr
-  · obtain ⟨h1, h2, h3, h4, h5⟩ := E.shared.2.2.2.2.1 hT q hq
-    have hm := (E.shared.2.2.2.2.2 hT).1 q (.inr hq)
-    obtain ⟨-, -, c3, c4⟩ := h.clean hm h1 h2 h4 fun ⟨r, hr, hin⟩ ↦ absurd (h5 r hr hin) List.not_mem_nil
-    exact ⟨hm, ⟨h2, h3, fun i hi hin ↦ h4 (inScratch_regions (sc := F.sc) hi hin)⟩, c3, c4, fun hT ↦ (E.ready.2.2.2 hT).2.2 q hq⟩
-
 end
 
-end FinG
+end SiteG
 
 end ProverX64V3Clmul.Pool.FinishCall

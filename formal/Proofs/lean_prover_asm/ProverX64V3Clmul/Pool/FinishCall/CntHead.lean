@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.FinishCall.Copy
-public import ProverX64V3Clmul.Pool.FinishCall.PassCtx
+public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
 
 /-!
 # The count pass's head in `segments::run`: `IN_TASK` cleared, the buffer allocated and filled (x86-64)

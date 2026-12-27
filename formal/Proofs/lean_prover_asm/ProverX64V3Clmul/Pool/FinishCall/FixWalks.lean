@@ -263,6 +263,7 @@ def fixLock : LockCode where
   start := 3735
   opn := 3763
   lo := 80
+  ed := 704
   vt := fixVt
   nS := .reg .rbx
   sPool := 4456
@@ -293,6 +294,8 @@ def fixUnlock : UnlockCode where
   sWake := 4522
   sPay := 5154
   sLock := 4477
+  jne := false
+  kb := false
   s0 := pU.S0
   s1 := pU.S1
   s2 := pU.S2

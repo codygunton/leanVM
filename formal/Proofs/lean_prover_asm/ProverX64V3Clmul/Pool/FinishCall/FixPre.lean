@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Pool.FinishCall.PassCtx
+public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
 public import ProverX64V3Clmul.Pool.FinishCall.FixHead
 public import ProverAsm.Runtime.FixupsTable
 
@@ -10,7 +10,7 @@ public import ProverAsm.Runtime.FixupsTable
 `FinG.FixPre`: INPUT facts about the memory `F.d` at `finish`'s first block, all in one structure. They are not a proved real entry: each
 field's docstring says where it is expected from, and names a supplier only where a theorem or a contract on this base states the fact.
 
-`Near.inv` gives the job's invariant (`FixupsInv`) at a memory of the pass (`FinG.Near`), once the head has written the environment's words.
+`FixPre.inv` gives the job's invariant (`FixupsInv`) at a memory of the pass (`SiteG.Near`), once the head has written the environment's words.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -122,7 +122,7 @@ theorem FinPre.env_above (h : F.FinPre rt) {q : BitVec 64} (hq : InRange (F.R + 
   omega
 
 /-- **The job's invariant before the claims.** -/
-theorem Near.inv (h : F.FinPre rt) (hx : F.FixPre sb) (N : F.Near d) (henv : FinishFixupsEnvAt (F.fixF sb) d) : FixupsInv F.fx (F.fixF sb) d := by
+theorem FixPre.inv (hx : F.FixPre sb) (h : F.FinPre rt) (N : F.Near d) (henv : FinishFixupsEnvAt (F.fixF sb) d) : FixupsInv F.fx (F.fixF sb) d := by
   have hout : ∀ i < 584 * F.L, F.FixReads sb (F.base + BitVec.ofNat 64 i) := fun i hi ↦ .inl (inRange_add (by have := hx.outLow; omega) hi)
   refine ⟨henv, fun k hk ↦ ?_, fun k hk x hxm i hi ↦ ?_, fun q hq k hk hs ↦ ?_, fun i hi ↦ ?_, hx.outLow, fun i hi ↦ ?_, fun q hq ↦ ?_⟩
   · obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := hx.segs k hk
@@ -153,7 +153,7 @@ theorem FinPre.cell_fix (h : F.FinPre rt) : ∀ i < 8, ¬ F.FixWrites (F.cell + 
 /-! ## The pass's effect -/
 
 /-- **The fixups' bytes at the end**: memory is the tasks run in order from a memory of the pass, but for what a pass leaves unstated. -/
-theorem Near.bytes (hx : F.FixPre sb) (hcell : ∀ i < 8, ¬ F.FixWrites (F.cell + BitVec.ofNat 64 i)) (N : F.Near d) {w : Nat} (hw : 0 < w)
+theorem FixPre.bytes (hx : F.FixPre sb) (hcell : ∀ i < 8, ¬ F.FixWrites (F.cell + BitVec.ofNat 64 i)) (N : F.Near d) {w : Nat} (hw : 0 < w)
     (h : ∀ q, ¬ F.FixG F.σ F.lines F.d q → d'.get? q = (tasksRun (fixupsTask F.fx w F.L) ((F.L + w - 1) / w) d).get? q) :
     FixupsBytes F.fx F.L (F.FixG F.σ F.lines F.d) F.d d' := by
   have hb := fixupsBytes_of_tasksRun hw (hx.fixApart hcell) h

@@ -61,6 +61,7 @@ structure CntPre (rs : BitVec 64) : Prop where
 
 /-- **What the count pass's code reads and writes, where the pass starts** (`F.d` is the memory there). Supplier: `CntPre.at`. -/
 structure CntIn (rs : BitVec 64) : Prop where
+  sa : F.Sa ≤ F.S
   wL : WordAt F.d (F.R + 16#64) 8 F.L
   wBase : WordAt F.d (F.R + 24#64) 8 F.base.toNat
   wEnd : WordAt F.d (F.R + 104#64) 8 (outA F.base F.L).toNat
@@ -108,7 +109,8 @@ theorem CntPre.at (hc : F.CntPre rs) (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 
   have mv : ∀ {q}, F.Still q → (F.move σ1 l1 m1).Still q := fun hq ↦ hq.move h1.reach
   have e40 : rs + 32#64 + BitVec.ofNat 64 8 = rs + 40#64 := by rw [BitVec.add_assoc]; rfl
   exact
-  { wL := h1.frame.word (o := 16) (by decide) h.stack.wL
+  { sa := h.stack.sa
+    wL := h1.frame.word (o := 16) (by decide) h.stack.wL
     wBase := h1.frame.word (o := 24) (by decide) h.stack.wBase
     wEnd := h1.frame.word (o := 104) (by decide) h.stack.wEnd
     wIt := h64
@@ -151,7 +153,7 @@ theorem CntIn.site (hc : F.CntIn rs) (h : F.PassCtx rt) :
     · exact (hc.cnt q hq).1
   exact
   { frame := hF
-    sa := h.stack.sa
+    sa := hc.sa
     lowOk := fun q hq ↦ ⟨(h.stk_off hq).1, (h.stk_off hq).2.1⟩
     got := fun l hl i hi hq ↦ (h.stk_off hq).2.2.1 l hl i hi (BarFix.self _)
     rt := h.rtAt

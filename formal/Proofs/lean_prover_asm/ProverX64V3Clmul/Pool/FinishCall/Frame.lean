@@ -52,6 +52,18 @@ end
 
 public section
 
+theorem pairwise_mem' {α : Type} {R : α → α → Prop} {l : List α} (hl : l.Pairwise R) {x y : α}
+    (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : R x y ∨ R y x := by
+  induction l with
+  | nil => cases hx
+  | cons z t ih =>
+    rw [List.pairwise_cons] at hl
+    rcases List.mem_cons.mp hx with hx1 | hx1 <;> rcases List.mem_cons.mp hy with hy1 | hy1
+    · exact absurd (hx1.trans hy1.symm) hne
+    · subst hx1; exact .inl (hl.1 y hy1)
+    · subst hy1; exact .inr (hl.1 x hx1)
+    · exact ih hl.2 hx1 hy1
+
 theorem FWords.trans {os : List Nat} {R : BitVec 64} {d d' d'' : DataMem} (h1 : FWords os R d d')
     (h2 : FWords os R d' d'') : FWords os R d d'' := fun o ho i hi ↦ (h2 o ho i hi).trans (h1 o ho i hi)
 

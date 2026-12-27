@@ -68,6 +68,7 @@ def cntLock : LockCode where
   start := 3965
   opn := 3994
   lo := 128
+  ed := 704
   vt := cntVt
   nS := .load 0 88 8
   sPool := 4491
@@ -98,6 +99,8 @@ def cntUnlock : UnlockCode where
   sWake := 4556
   sPay := 5169
   sLock := 4532
+  jne := false
+  kb := false
   s0 := cR.S0
   s1 := cR.S1
   s2 := cR.S2
@@ -110,7 +113,7 @@ def cntUnlock : UnlockCode where
   low := by decide
 
 /-- **The count pass's dispatch code.** -/
-def cntCode : PassCode := ⟨cntLock, cntWin, cntUnlock, rfl, rfl, rfl⟩
+def cntCode : PassCode := ⟨cntLock, cntWin, cntUnlock, rfl, rfl, rfl, rfl⟩
 
 end
 

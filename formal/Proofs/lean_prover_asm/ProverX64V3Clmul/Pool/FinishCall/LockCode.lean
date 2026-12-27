@@ -10,11 +10,12 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import ProverAsm.Runtime.FinishSite
 
 /-!
-# The dispatches of `finish` in `segments::run`: the lock and the release (x86-64)
+# The dispatches of `segments::run`: the lock and the release (x86-64)
 
-`finish` dispatches twice, with one code shape: `POOL`'s test, the dispatch lock taken, the job's words written, up to the store that opens the
-dispatch (`LockCode`); and, from the end of the wait, the panic lock taken, no payload, both locks released (`UnlockCode`). The two differ in their
-directives, in the frame's word that holds the lock's address (`lo`), in the job's vtable, and in where the task count is. Each pass gives its walks
+`segments::run` dispatches three times (the segments, and `finish`'s fixups and counts), with one code shape: `POOL`'s test, the dispatch lock taken, the job's words written, up to the store that opens the
+dispatch (`LockCode`); and, from the end of the wait, the panic lock taken, no payload, both locks released (`UnlockCode`). They differ in their
+directives, in the frame's words that hold the lock's address (`lo`) and the job's environment (`ed`), in the job's vtable, in where the task count is,
+and in the payload's jump. Each pass gives its walks
 (`Fix.fixLock`, `Fix.fixUnlock`, `cntLock`, `cntUnlock`).
 
 Region 0 is `run`'s frame from `R - 8`, so the frame's word at `R + o` is `load 0 (o + 8)`.
@@ -59,11 +60,11 @@ def cPoison : SBool :=
   (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 3 540 1))
     (.un (.zext .W8) .W32 (.load 3 540 1))) (.lit 0)).not
 
-/-- What the lock's walk writes: the counters, the job's words (data the frame's `704`, the vtable `vt`, `nS` tasks), the lock, the lock's address in
+/-- What the lock's walk writes: the counters, the job's words (data the frame's `ed`, the vtable `vt`, `nS` tasks), the lock, the lock's address in
 the frame at `lo`. -/
-def jobMem (lo : Nat) (vt : Label) (nS : Sym) : List Write :=
+def jobMem (lo ed : Nat) (vt : Label) (nS : Sym) : List Write :=
   [⟨3, 384, 8, .lit 0⟩, ⟨3, 128, 8, .lit 0⟩, ⟨3, 528, 8, nS⟩, ⟨3, 520, 8, .label vt⟩,
-    ⟨3, 512, 8, .ptr 0 712⟩, ⟨3, 536, 4, .lit 1⟩, ⟨0, lo + 8, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩]
+    ⟨3, 512, 8, .ptr 0 ((ed + 8 : Nat) : Int)⟩, ⟨3, 536, 4, .lit 1⟩, ⟨0, lo + 8, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩]
 
 /-- **A dispatch's lock**: from `POOL`'s test at `start` to the store that opens the dispatch, at `opn`. The slow paths are the walk's other ends. -/
 structure LockCode where
@@ -72,6 +73,7 @@ structure LockCode where
   start : Nat
   opn : Nat
   lo : Nat
+  ed : Nat
   vt : Label
   nS : Sym
   sPool : Nat
@@ -89,10 +91,10 @@ structure LockCode where
      ⟨[(cPoison, true), (cGpc, false), (cLock, true), (cPool, false)], s2, .at sPoison⟩,
      ⟨[(cPoison, false), (cGpc, false), (cLock, true), (cPool, false)], s3, .at opn⟩,
      ⟨[(cLock, false), (cPool, false)], s4, .at sLock⟩]
-  /-- At the opening: the job published but for `Pool::entry`; RBP the pool, R13 the dispatch lock's flag, `0`. -/
+  /-- At the opening: the job published but for `Pool::entry`; RBP the pool, R13 the dispatch lock's flag, `0`; RBX as at the start. -/
   out : s3.reg .rsp = some (.ptr 0 8) ∧ s3.reg .rbp = some (.load 1 0 8) ∧ s3.reg .r13 = some (.lit 0) ∧
-    s3.mem = jobMem lo vt nS ∧ writesIn [0, 3] s3 = true
-  wrote : wroteAt 3 512 8 (.ptr 0 712) s3.mem = true ∧ wroteAt 3 520 8 (.label vt) s3.mem = true ∧ wroteAt 3 528 8 nS s3.mem = true ∧
+    s3.mem = jobMem lo ed vt nS ∧ writesIn [0, 3] s3 = true ∧ s3.reg .rbx = some (.reg .rbx)
+  wrote : wroteAt 3 512 8 (.ptr 0 ((ed + 8 : Nat) : Int)) s3.mem = true ∧ wroteAt 3 520 8 (.label vt) s3.mem = true ∧ wroteAt 3 528 8 nS s3.mem = true ∧
     wroteAt 3 128 8 (.lit 0) s3.mem = true ∧ wroteAt 3 384 8 (.lit 0) s3.mem = true ∧ wroteAt 3 536 4 (.lit 1) s3.mem = true ∧
     wroteAt 0 (lo + 8) 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) s3.mem = true
   /-- The lock's address is a word of the frame below the environment. -/
@@ -119,6 +121,12 @@ def cLock2 : SBool := .cmp .eq .W32 (.load 1 536 4) (.lit 2)
 /-- No payload. -/
 def cNoPay : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 1 552 8) (.load 1 552 8)) (.lit 0)
 
+/-- The two ends of the payload's test, with the taken branch first: the code jumps on no payload to the pass's end (`jne` false), or on a payload to
+its block (`jne` true). -/
+def payEnds (jne : Bool) (cs : List (SBool × Bool)) (S : SState) (out sPay : Nat) : List Leaf :=
+  if jne then [⟨(cNoPay.not, true) :: cs, S, .at sPay⟩, ⟨(cNoPay.not, false) :: cs, S, .at out⟩]
+  else [⟨(cNoPay, true) :: cs, S, .at out⟩, ⟨(cNoPay, false) :: cs, S, .at sPay⟩]
+
 /-- **A dispatch's release**: from the end of the wait at `start` to `out`; the dispatch lock's address is the frame's word at `lo`. -/
 structure UnlockCode where
   jt : List (Nat × Nat)
@@ -133,6 +141,8 @@ structure UnlockCode where
   sWake : Nat
   sPay : Nat
   sLock : Nat
+  jne : Bool
+  kb : Bool
   s0 : SState
   s1 : SState
   s2 : SState
@@ -140,20 +150,17 @@ structure UnlockCode where
   s4 : SState
   s5 : SState
   s6 : SState
-  eq : run code jt cuts start (unlockS lo) = some
+  eq : run code jt cuts start (unlockS lo) = some (
     [⟨[(cGpcJ, true), (cPanicLock, true)], s0, .at sGpc⟩,
      ⟨[(cPanicPoison, true), (cGpcJ, false), (cPanicLock, true)], s1, .at sPoison⟩,
      ⟨[(cGpcJ, true), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], s2, .at sGpc2⟩,
      ⟨[(cGpcJ, true), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], s3, .at sGpc3⟩,
-     ⟨[(cLock2, true), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], s4, .at sWake⟩,
-     ⟨[(cNoPay, true), (cLock2, false), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)],
-       s5, .at out⟩,
-     ⟨[(cNoPay, false), (cLock2, false), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)],
-       s5, .at sPay⟩,
-     ⟨[(cPanicLock, false)], s6, .at sLock⟩]
-  /-- Both locks' futex words and the payload's first word `0`. -/
+     ⟨[(cLock2, true), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], s4, .at sWake⟩] ++
+    (payEnds jne [(cLock2, false), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)] s5 out sPay ++
+     [⟨[(cPanicLock, false)], s6, .at sLock⟩]))
+  /-- Both locks' futex words and the payload's first word `0`; where the site needs it (`kb`), RBX as at the start. -/
   rel : s5.reg .rsp = some (.ptr 0 8) ∧ s5.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
-    writesIn [1] s5 = true
+    writesIn [1] s5 = true ∧ (kb = true → s5.reg .rbx = some (.reg .rbx))
   low : lo + 8 ≤ 2448
 
 end

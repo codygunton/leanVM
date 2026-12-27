@@ -19,7 +19,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 @[expose] public section
 
 /-- The first pass's dispatch code. -/
-def Fix.passCode : PassCode := ⟨Fix.fixLock, fixWin, Fix.fixUnlock, rfl, rfl, rfl⟩
+def Fix.passCode : PassCode := ⟨Fix.fixLock, fixWin, Fix.fixUnlock, rfl, rfl, rfl, rfl⟩
 
 namespace FinG
 
@@ -33,7 +33,7 @@ abbrev fixJob (sb : BitVec 64 → Prop) : PassJob where
   vt := Fix.fixVt
   entry := finishFixupsTrampoline
   n := F.nT
-  f := fixupsTask F.fx (Fix.chunkW F.L F.T) F.L
+  ed := 704
   J := (F.fixF sb).J F.fx
   Rd := (F.fixF sb).Reads
   Wr := F.FixWrites
@@ -73,14 +73,15 @@ theorem FixPre.job (hx : F.FixPre sb) (h : F.FinPre rt) : F.JobPre (F.fixJob sb)
   vtNw := hx.vtNw
   vtOff q hq := ⟨(hx.vtOff q hq).1, fun hw ↦ (hx.vtOff q hq).2.1 (.inl hw), (hx.vtOff q hq).2.2⟩
   tasks := Nat.lt_of_le_of_lt (Fixups.nTasks_le (F.fixF sb)) h.stack.L55
-  runOff d _ hq := fixRun_off d hq
+  ed := show (704 : Nat) < 2448 by decide
 
 end
 
 /-- **The fixups' dispatch.** -/
 theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {kt : Nat} {e : DataMem}
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
-    (hx : F.FixPre sb) (h : F.FinPre rt) (hT : 2 ≤ F.T) (henv : FinishFixupsEnvAt (F.fixF sb) e) : F.JobRuns rt (F.fixJob sb) 80 e := fun {o m slot priv out J₀ I} P hA hJ ↦ by
+    (hx : F.FixPre sb) (h : F.FinPre rt) (hT : 2 ≤ F.T) (henv : FinishFixupsEnvAt (F.fixF sb) e) :
+    F.JobRuns rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) := fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
   have henv1 : FinishFixupsEnvAt (F.fixF sb) m.dmem := env_keep henv fun q hq ↦ by
     have ha := h.env_above hq
     have eq : q = F.R + BitVec.ofNat 64 (q.toNat - F.R.toNat) := by
@@ -91,7 +92,8 @@ theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {
     exact P.fr _ (by omega) (by omega)
   have hcell : ∀ i < 8, ¬ (F.fixF sb).Reads (F.cell + BitVec.ofNat 64 i) := fun i hi hr ↦
     (hx.job h).job_free h.ctx hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
-  exact Fixups.fixups_dispatch hpT hd h208 (stop := AtStop) (F := F.fixF sb) (fx := F.fx) (vt := addrOf Fix.fixVt) (fun _ h ↦ h) hA (P.near.inv h hx henv1) (hx.fixApart h.cell_fix) hcell hJ
+  refine Eventually.mono (Fixups.fixups_dispatch hpT hd h208 (stop := AtStop) (F := F.fixF sb) (fx := F.fx) (vt := addrOf Fix.fixVt) (fun _ h ↦ h) hA (hx.inv h P.near henv1) (hx.fixApart h.cell_fix) hcell hJ)
+    fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦ ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ fixRun_off d hq) hE⟩, hk⟩
 
 end
 

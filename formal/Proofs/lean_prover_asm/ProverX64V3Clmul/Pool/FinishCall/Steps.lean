@@ -623,18 +623,6 @@ end
 
 /-! ## The reserve -/
 
-theorem pairwise_mem' {α : Type} {R : α → α → Prop} {l : List α} (hl : l.Pairwise R) {x y : α}
-    (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : R x y ∨ R y x := by
-  induction l with
-  | nil => cases hx
-  | cons z t ih =>
-    rw [List.pairwise_cons] at hl
-    rcases List.mem_cons.mp hx with hx1 | hx1 <;> rcases List.mem_cons.mp hy with hy1 | hy1
-    · exact absurd (hx1.trans hy1.symm) hne
-    · subst hx1; exact .inl (hl.1 y hy1)
-    · subst hy1; exact .inr (hl.1 x hx1)
-    · exact ih hl.2 hx1 hy1
-
 theorem sub_ofNat_eq {c : BitVec 64} {l : Nat} (h : l ≤ c.toNat) :
     c - BitVec.ofNat 64 l = BitVec.ofNat 64 (c.toNat - l) := by
   have := c.isLt

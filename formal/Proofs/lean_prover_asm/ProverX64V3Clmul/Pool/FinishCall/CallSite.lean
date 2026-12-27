@@ -22,23 +22,6 @@ open ProverX64V3Clmul.Trace.Append (Tbl InLive not_own_of_live)
 
 public section
 
-theorem callSince_mono {T : Nat} {p wp : BitVec 64} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
-    {rs : List (BitVec 64 × Nat)} (h : CallSince T p wp [] σ l d σ' l' d') : CallSince T p wp rs σ l d σ' l' d' := by
-  have hl : ∀ {q}, Loose σ T l [] d q → Loose σ T l rs d q := fun h ↦
-    h.elim .inl fun ⟨r, hr, _⟩ ↦ absurd hr List.not_mem_nil
-  exact ⟨h.kept.mono fun _ ↦ hl, fun q hq ↦ hl (h.own q hq), fun w hw q hq ↦ hl (h.lines w hw q hq), h.threads, h.workers,
-    h.started⟩
-
-/-- A scratch survives where its cell's bytes are the same and its lines stay mapped. -/
-theorem scratchAt_keep {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64 × Nat} (h : ScratchAt d cell line)
-    (hc : ∀ q, InRange cell scratchCellBytes q → d'.get? q = d.get? q)
-    (hl : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → (d'.get? q).isSome) : ScratchAt d' cell line := by
-  refine h.of_inScratch (R := fun q ↦ d'.get? q ≠ d.get? q) (fun q hq hm ↦ ?_)
-    (fun q hq ↦ Classical.not_not.mp hq) fun i hi _ hne ↦ hne (hc _ (inRange_add (by decide) hi))
-  rcases hq with hq | hq
-  · rw [hc q hq]; exact hm
-  · exact hl q hq
-
 namespace FinG
 
 variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}

@@ -72,7 +72,7 @@ theorem fixOut_local (h : F.FinPre rt) (hx : F.FixPre sb) (N : F.Near d) (hW : F
     obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h.tls i hi
     exact ⟨scratchAt_keep h1 (fun q hq ↦ hsame q fun hn ↦ (hx.off h hn).2.2.2 i hi (.inl hq)) fun q hq ↦ hkd q (live_mapped h.live (h2 (linePos hq)) hq),
       h2, h3, h4, h5, fun q hq ↦ ⟨hkd q (h6 q hq).1, (h6 q hq).2⟩, h7⟩
-  · exact N.bytes hx h.cell_fix (Fix.chunkW_pos F.L F.T) fun q hq ↦ hs q fun hs' ↦ hq (.inl hs'.1)
+  · exact hx.bytes h.cell_fix N (Fix.chunkW_pos F.L F.T) fun q hq ↦ hs q fun hs' ↦ hq (.inl hs'.1)
 
 end
 
@@ -135,7 +135,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
         rcases fixF_J hj with hj | hj
         · have := h.env_above hj
           omega
-        · exact (hx.still q hj).stk hs) (N1.inv h hx henv1)
+        · exact (hx.still q hj).stk hs) (hx.inv h N1 henv1)
       ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ _ _ _ _ _ _ ↦ ⟨trivial, trivial⟩⟩).step1
     have est : st1 = ⟨st1.data, Kraken.label! finishFixupsTrampoline⟩ := by rw [← hpc1]
     rw [est]
@@ -219,16 +219,18 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
   rcases hpc2 with ⟨hpc2, -, hT⟩ | ⟨hpc2, -⟩
   · -- The pool.
     have hW3 : FWords (64 :: 120 :: finOs) F.R F.d st2.data.dmem := hm2 ▸ hW1
-    refine (pool_pass Fix.passCode rfl hp hbud h.ctx (hx.job h) hT hpc2 hrsp2 (hdf2.trans hdf1)
+    refine (SiteG.pool_pass Fix.passCode rfl rfl hp hbud h.ctx (hx.job h) hT hpc2 hrsp2 (hdf2.trans hdf1)
       (.inl ⟨rfl, (hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx⟩) (hm2 ▸ N1)
       (fun i hi ↦ by rw [hm2]; exact hpool1 hT _ ⟨hT, .inl (inRange_ofLt hi)⟩)
-      (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, hrsp3, hdf3, hfr3, σ', l', dm, hr3, hrt3, htl3, hN3, hby3⟩ ↦ ?_
+      (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, ho⟩ ↦ ?_
+    obtain ⟨hrsp3, hdf3, -, hfr3, -⟩ := id ho
+    obtain ⟨σ', l', dm, hr3, hrt3, htl3, hN3, hby3⟩ := ho.effect h.ctx hT
     have hfr4 : FWords (64 :: 120 :: finOs) F.R F.d st3.data.dmem := hW3.trans fun o ho i hi ↦
       hfr3 _ (by simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho; omega) (by
         show o + i < 80 ∨ 80 + 8 ≤ o + i
         simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho; omega)
     exact ⟨hpc3, hrsp3, hdf3, hfr4.word (.head _) hx.wIt, fun o ho ↦ hfr4 o (by rw [List.mem_singleton.1 ho]; exact .tail _ (.head _)), σ', l', hr3, hrt3,
-      htl3, fun o ho ↦ hfr4 o (.tail _ (.tail _ ho)), hN3.bytes hx h.cell_fix (Fix.chunkW_pos F.L F.T) hby3⟩
+      htl3, fun o ho ↦ hfr4 o (.tail _ (.tail _ ho)), hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩
   · -- In place.
     exact pass_inline hp hpT h208 h hx hpc2 hrsp2 (hdf2.trans hdf1) ((hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx)
       ((hreg2 .r14 (by simp [Fix.pubKeep])).trans H.r14)
