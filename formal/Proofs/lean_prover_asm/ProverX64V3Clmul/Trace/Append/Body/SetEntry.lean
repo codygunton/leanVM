@@ -55,7 +55,7 @@ def SetStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineDa
       TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st) ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
     WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧ TabGap .set S C m m0 σL (setKr C m) ∧
-    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l)
+    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set)
 
 /-- **The `SET` table's tasks' loop's end** (`TEnd .set`), as `SetStartAt` says it from `m0`, `TabGap .set` at `m0` and `σL`;
 with two threads or more, `PoolWay` at `m0` (the loop's start) and at the machine's memory. -/
@@ -66,7 +66,7 @@ def SetEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData
     TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧
     TabGap .set S C m m0 σL (setKr C m) ∧
-    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l) ∧ (2 ≤ C.T → ∃ σ, PoolWay rt C m σ l st.data.dmem)
+    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set) ∧ (2 ≤ C.T → ∃ σ, PoolWay rt C m σ l st.data.dmem)
 
 end
 

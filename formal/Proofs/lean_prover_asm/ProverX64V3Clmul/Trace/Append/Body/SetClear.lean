@@ -44,7 +44,7 @@ def SLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtS
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) ∧
     WordAt dT (slot C.F 88) 8 (C.Q .set).pp.toNat ∧ (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l) ∧
+    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set) ∧
     WordAt dT (slot C.F 128) 8 ((C.Q .set).ent (C.Q .set).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q .set).P
 
 /-- **The `SET` table's dispatch ended, from the inline path** (directive 43 of `setEndSeg`, before `dst`'s `free`): the tasks'

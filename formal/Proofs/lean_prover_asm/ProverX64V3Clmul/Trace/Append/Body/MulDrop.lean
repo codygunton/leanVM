@@ -137,7 +137,8 @@ theorem MRaw.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoo
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
   have wJ : PoolWay rt C m σ ln dJ :=
-    PoolWay.of_resizeL h hT (X := mulCtx C σT dT) (PoolWay.of_loop h hT (hw hT).1 hl) (hw hT).2 r.a rfl
+    PoolWay.of_resizeL h hT (X := mulCtx C σT dT) (PoolWay.of_loop h hT (hw hT).1 hl)
+      (fun _ hi hp _ hb ↦ (hw hT).2.buf (t' := .mul) (Nat.le_refl _) hi hp hb) r.a rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb)) fun q hq ↦ ⟨.mul, hdr32 hq⟩
   refine PoolWay.of_writeL h hT .mul wJ r.kept r.same fun q hq ↦ ?_
   obtain ⟨h1, h2, h3⟩ := r.w1 hP hE hq

@@ -302,7 +302,8 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
   obtain ⟨-, hc, cp, dp, dJ, hs, -, hk, hsame, -⟩ := h4'
   refine .inl ⟨_, σ, h4, fun hT2 ↦ ?_, ?_, fun ho ↦ hnotFresh (hs.ownR _ ho)⟩
   · -- The resize writes `low`, its header and fresh bytes; the job's head `low`.
-    have w1 := PoolWay.of_resizeL (X := tblCtx C .set σT st.data.dmem) h hT2 (hwT hT2) (hw0 hT2).2 hs rfl
+    have w1 := PoolWay.of_resizeL (X := tblCtx C .set σT st.data.dmem) h hT2 (hwT hT2)
+      (fun _ hi hp _ hb ↦ (hw0 hT2).2.buf (t' := .set) (Nat.le_refl _) hi hp hb) hs rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb))
       fun q hq ↦ ⟨.set, hdr32 hq⟩
     refine PoolWay.of_writeL h hT2 .set w1 hk hsame fun q hq ↦ ?_

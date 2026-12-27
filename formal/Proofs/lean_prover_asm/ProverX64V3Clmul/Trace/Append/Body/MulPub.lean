@@ -102,7 +102,7 @@ def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtS
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) ∧
     WordAt dT (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧ (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l) ∧
+    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .mul) ∧
     WordAt dT (slot C.F 128) 8 ((C.Q .mul).ent (C.Q .mul).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q .mul).P
 
 @[inherit_doc MLoopEndAt]
