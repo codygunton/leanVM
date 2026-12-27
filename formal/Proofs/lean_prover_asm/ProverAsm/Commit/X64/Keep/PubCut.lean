@@ -48,7 +48,7 @@ Each step is one instruction. It reads within `callRd` and writes only the call'
 
 At the `xchgb` the call is at `ClaimAt` for its entry taken in the memory of `st`, and for the builder of the
 configuration `x` that this memory represents. Memory still represents `s` (`ClaimRep`), and the block's flag is clear.
-The call's return address is the one of its entry `m`. -/
+The call's return address is the one of its entry `m`. `absorb`'s precondition holds of the memory of `st`. -/
 theorem sinkCut_claim {ka ki Sc : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
@@ -65,6 +65,9 @@ theorem sinkCut_claim {ka ki Sc : Nat}
         (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x ∧
       AtStart (x.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) ∧
       retOf { m with dmem := st.data.dmem } = retOf m ∧
+      (∀ m1, Sink.Tail { m with dmem := st.data.dmem } m1 → AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups
+        (flagsOf (frameAt m0 1344) st.data.dmem) (flagsDone (frameAt m0 1344) st.data.dmem)
+        (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1) ∧
       Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
         (fun s' ↦ AtStop s' ∨
           (ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
@@ -140,7 +143,7 @@ theorem sinkCut_claim {ka ki Sc : Nat}
         ⟨_, hT, by rw [hf]; exact h'⟩
   have hret : retOf { m with dmem := st.data.dmem } = retOf m := by
     rw [retOf_eq_word, retOf_eq_word]; exact congrArg Int64.ofBitVec hs.ret
-  refine ⟨d0, x, hR, hst, hret, (eventually_accFrame hrun).monoR fun s' ⟨hs', hk⟩ ↦
+  refine ⟨d0, x, hR, hst, hret, hA, (eventually_accFrame hrun).monoR fun s' ⟨hs', hk⟩ ↦
     hs'.imp_right fun hs' ↦ ?_⟩
   -- memory represents the model's state, in which the block is at its first step
   obtain ⟨⟨-, d1, y, hRy, -⟩, -⟩ := id hs.entry.rep
