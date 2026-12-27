@@ -24,7 +24,8 @@ panicking-thread path (`.LBB507_87`) nor the poisoned-mutex path (`.LBB507_88`) 
 ONE PROOF FOR THE `XOR` AND THE `MUL` TABLE. The `MUL` table's guard (blocks 181 to 183, `mguardSeg`) is the `XOR` table's but
 for the lock's register `lr` (`LockLay`), which the guard reads once, to store it at the layout's slot `F + gs` (`F + 24`
 for both). After that store no fact of a
-register holds the lock: the guard's word does (`GuardedG`, no lock register; the window overwrites the `MUL` table's). IN_TASK's
+register holds the lock: the guard's word does (`GuardedG`, no lock register; the window overwrites the `MUL` table's). A layout
+without `held` keeps the lock's register instead (`GuardedL`). IN_TASK's
 register is read by none of these blocks (the code reloads it from `F + 8`) and no fact of it is kept. `guardG_post` and
 `guard_run` (the guard at any segment whose walk has its three leaves; the panicking and poisoned outcomes NAMED:
 `GuardPanicking`, `GuardPoisoned`) are shared; `xorGuardCode` and `mulGuardCode` are the two tables' walks and leaves.
@@ -52,8 +53,11 @@ theorem xguardSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed xguardSe
   Placed.infix hp (isInfixAt_append_of' b52_in_code b52_next (isInfixAt_append_of' b53_in_code b53_next b54_in_code))
     (append_ne_nil (ne_nil_of_length b52_length (by decide)))
 
-/-- The guard's start: region 0 the frame (RSP its `8`), region 1 `GLOBAL_PANIC_COUNT`, region 2 the `Pool` (R13), both read
+/-- The guard's start: region 0 the frame (RSP its `8`), region 1 `GLOBAL_PANIC_COUNT`, region 2 the `Pool` (`pr`), both read
 only. -/
+def guardS (pr : Reg64) : SState := initRo [1, 2] [176, 8, 640] [(.rsp, .ptr 0 8), (pr, .ptr 2 0)] [(globalPanicCountLabel, 1)]
+
+/-- `guardS` for the tables with the pool in R13. -/
 def xguardS : SState := initRo [1, 2] [176, 8, 640] [(.rsp, .ptr 0 8), (.r13, .ptr 2 0)] [(globalPanicCountLabel, 1)]
 
 /-- The `MUL` table's guard (blocks 181, 182, 183). -/
@@ -71,13 +75,19 @@ def cPan : SBool := (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 1
 def cPoi : SBool := (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 2 540 1))
   (.un (.zext .W8) .W32 (.load 2 540 1))) (.lit 0)).not
 
-/-- **What the guard's leaf does**: it writes only the frame's word at `F + 24` (the lock's register), keeps R15, RSP the frame,
-R13 the pool, RBP `0`. -/
+/-- The word the guard stores, as its walk names it: the lock's register, or the flag `0`. -/
+def LockLay.stored (L : LockLay) : Sym := bif L.held then .reg L.lr else .lit 0
+
+/-- The register `L.guard.fr` at the guard's end, as its walk names it: RBP `0`, or the lock's register kept. -/
+def LockLay.fixed (L : LockLay) : Sym := bif L.held then .lit 0 else .reg L.lr
+
+/-- **What the guard's leaf does**: it writes only the guard's word at `F + gs`, keeps R15, RSP the frame, `L.pr` the pool, and
+the register that the guard's form fixes (RBP `0`, or the lock's register). -/
 def GuardLeaf (L : LockLay) (S' : SState) : Prop :=
-  writesIn [0] S' = true ∧ keepsOff 0 176 [(L.gs + 8, L.gs + 16)] S'.mem = true ∧
-    wroteAt 0 (L.gs + 8) 8 (.reg L.lr) S'.mem = true ∧
-    S'.reg .rsp = some (.ptr 0 8) ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.ptr 2 0) ∧
-    S'.reg .rbp = some (.lit 0)
+  writesIn [0] S' = true ∧ keepsOff 0 176 [(L.gs + 8, L.gs + 8 + L.guard.n)] S'.mem = true ∧
+    wroteAt 0 (L.gs + 8) L.guard.n L.stored S'.mem = true ∧
+    S'.reg .rsp = some (.ptr 0 8) ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg L.pr = some (.ptr 2 0) ∧
+    S'.reg L.guard.fr = some L.fixed
 
 /-- The guard's environment: region 0 the frame, region 1 `GLOBAL_PANIC_COUNT`, region 2 the `Pool`; 1 and 2 read only. -/
 def guardEnv [Kraken.Labels] (C : CallG) (ms : MachineData) : Env :=
@@ -97,19 +107,36 @@ sym_walk wMGuard := run mguardSeg (jumpTable mguardSeg) [10] 0 xguardS
 section
 variable [Host]
 
-/-- **The guard set up**, from the lock's machine `mL` to `md`: the lock's word `1`, the guard's word at `F + 24` the lock's
-address (memory changed only there); RSP, R15, DF as at the lock; R13 the pool, RBP `0`. No lock register. -/
-structure GuardedG (C : CallG) (gs : Nat) (mL md : MachineData) : Prop where
+/-- **The guard set up**, from the lock's machine `mL` to `md`: the lock's word `1`, the guard's word at `F + gs` (memory changed
+only there); RSP, R15, DF as at the lock; `G.pr` the pool. The guard's form: the 8 bytes are the lock's address and RBP is `0`, or
+the 4 bytes are the flag `0` and the lock's register holds its address. -/
+structure GuardedL (C : CallG) (G : GuardLay) (mL md : MachineData) : Prop where
   kept : Kept mL.dmem md.dmem
   same : SameOutside mL.dmem md.dmem
-    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q)
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F G.gs) G.n q)
   lock : WordAt md.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  guard : WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  guard : WordAt md.dmem (slot C.F G.gs) G.n (G.word (C.p + BitVec.ofNat 64 poolDispatchLock))
   df : md.df = mL.df
   rsp : reg md .rsp = reg mL .rsp
   r15 : reg md .r15 = reg mL .r15
-  r13 : reg md .r13 = C.p
-  rbp : reg md .rbp = 0
+  pr : reg md G.pr = C.p
+  fr : reg md G.fr = G.val (C.p + BitVec.ofNat 64 poolDispatchLock)
+
+/-- **The guard set up with the lock's address at `F + gs`**, the pool in R13, RBP `0`. No lock register. -/
+def GuardedG (C : CallG) (gs : Nat) (mL md : MachineData) : Prop := GuardedL C (heldG gs) mL md
+
+section
+omit [Host]
+variable {C : CallG} {gs : Nat} {mL md : MachineData}
+
+theorem GuardedG.same (x : GuardedG C gs mL md) : SameOutside mL.dmem md.dmem
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q) := GuardedL.same (G := heldG gs) x
+theorem GuardedG.guard (x : GuardedG C gs mL md) :
+    WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat := GuardedL.guard (G := heldG gs) x
+theorem GuardedG.r13 (x : GuardedG C gs mL md) : reg md .r13 = C.p := GuardedL.pr (G := heldG gs) x
+theorem GuardedG.rbp (x : GuardedG C gs mL md) : reg md .rbp = 0 := GuardedL.fr (G := heldG gs) x
+
+end
 
 /-- **A thread panicking** at `ms` (the outcome to `panic_count::is_zero_slow_path`): `GLOBAL_PANIC_COUNT` not `0`. -/
 def GuardPanicking (ms : MachineData) : Prop := ¬ WordAt ms.dmem (addrOf globalPanicCountLabel) 8 0
@@ -159,53 +186,66 @@ theorem noPoison_cond {ms : MachineData} (h : WordAt ms.dmem (C.p + BitVec.ofNat
 theorem poisoned_of {ms : MachineData} (h : cPoi.eval (guardEnv C ms) = true) : GuardPoisoned C ms :=
   fun h0 ↦ by rw [noPoison_cond h0] at h; cases h
 
-/-- **The guard's leaf gives `GuardedG`** (`append_xguard`'s `post`, for layout `L`), from the lock's machine `mL`. -/
+/-- **The guard's leaf gives `GuardedL`** (`append_xguard`'s `post`, for layout `L`), from the lock's machine `mL`. -/
 theorem guardG_post {S : Nat} (hF : FrameFit S C.F) {mL ms : MachineData} (x : LockedG C L mL ms)
     (hwf : (guardEnv C ms).WFRo) (hspL : reg mL .rsp = C.F)
     (hgs : L.gs + 8 ≤ 168)
     (lockOff : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → ¬ InRange (slot C.F L.gs) 8 q)
-    {S' : SState} {d : MachineData} (hm : Match (guardEnv C ms) S' d) (hl : GuardLeaf L S') : GuardedG C L.gs mL d := by
-  obtain ⟨hwi, hko, hwg, hsp', h15, h13, hbp⟩ := hl
+    {S' : SState} {d : MachineData} (hm : Match (guardEnv C ms) S' d) (hl : GuardLeaf L S') : GuardedL C L.guard mL d := by
+  obtain ⟨hwi, hko, hwg, hsp', h15, h13, hfr⟩ := hl
+  have hn := L.guard_n
   have hb0 : (guardEnv C ms).regions[0]? = some (C.F - 8#64, 176) := rfl
   have kept : Kept ms.dmem d.dmem := hm.kept_ro hwf
-  have sameS : ∀ q, ¬ InRange (slot C.F L.gs) 8 q → d.dmem.get? q = ms.dmem.get? q := fun q hq ↦
-    frame_same hm hwf hb0 (rs := []) hwi (P := fun i ↦ L.gs + 8 ≤ i ∧ i < L.gs + 16)
+  have sameS : ∀ q, ¬ InRange (slot C.F L.gs) L.guard.n q → d.dmem.get? q = ms.dmem.get? q := fun q hq ↦
+    frame_same hm hwf hb0 (rs := []) hwi (P := fun i ↦ L.gs + 8 ≤ i ∧ i < L.gs + 8 + L.guard.n)
       (fun i hi hP ↦ keepsOff_none hko hi fun ab hab hab' ↦ hP (by
         rw [List.mem_singleton] at hab
         subst hab
         exact hab'))
-      (fun hin hP ↦ hq (frame_slot_of_off hF hin (o := L.gs) (n := 8) (by omega) hP.1 hP.2))
+      (fun hin hP ↦ hq (frame_slot_of_off hF hin (o := L.gs) (n := L.guard.n) (by omega) hP.1 hP.2))
       fun _ hr ↦ absurd hr List.not_mem_nil
-  have hg := frame_write hm hb0 (o := L.gs) (by omega) (wroteAt_get hwg)
-  refine ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ ?_, x.lock.of_agree fun i hi ↦ sameS _ (lockOff _ (inRange_ofLt hi)),
-    ?_, hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans (fb_add8 C.F)).trans hspL.symm, (hm.regs .r15 _ h15).trans x.r15,
-    (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), hm.regs .rbp _ hbp⟩
-  · simp only [not_or] at hq
-    exact (sameS q hq.2).trans (x.same q hq.1)
-  · have e : ((Sym.reg L.lr).eval (guardEnv C ms)) = C.p + BitVec.ofNat 64 poolDispatchLock := x.lr
-    rw [e] at hg
-    exact hg
+  -- The stored word and the fixed register, by the guard's form.
+  have hval : (L.stored.eval (guardEnv C ms)).toNat = L.guard.word (C.p + BitVec.ofNat 64 poolDispatchLock) ∧
+      (L.stored.eval (guardEnv C ms)).toNat < 256 ^ L.guard.n ∧
+      L.fixed.eval (guardEnv C ms) = L.guard.val (C.p + BitVec.ofNat 64 poolDispatchLock) := by
+    have hlr : (Sym.reg L.lr).eval (guardEnv C ms) = C.p + BitVec.ofNat 64 poolDispatchLock := x.lr
+    unfold LockLay.stored LockLay.fixed LockLay.guard
+    cases L.held
+    · exact ⟨rfl, show (0 : Nat) < 256 ^ 4 by decide, hlr⟩
+    · exact ⟨congrArg BitVec.toNat hlr, (BitVec.isLt _).trans_eq (show 2 ^ 64 = 256 ^ 8 by decide), rfl⟩
+  have hg := hm.bytesAt_write hb0 (o := L.gs + 8) (by omega) (wroteAt_get hwg)
+  rw [slot_eq] at hg
+  have hg := wordAt_of_bytesAt_n' hg hval.2.1
+  rw [hval.1] at hg
+  refine ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ ?_,
+    x.lock.of_agree fun i hi ↦ sameS _ fun h ↦ lockOff _ (inRange_ofLt hi) (Nat.lt_of_lt_of_le h hn),
+    hg, hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans (fb_add8 C.F)).trans hspL.symm, (hm.regs .r15 _ h15).trans x.r15,
+    (hm.regs L.pr _ h13).trans (add_ofInt_zero C.p), (hm.regs L.guard.fr _ hfr).trans hval.2.2⟩
+  simp only [not_or] at hq
+  exact (sameS q hq.2).trans (x.same q hq.1)
 
 /-- **The guard**, at a segment `seg` placed at `K` whose walk has the guard's three leaves (panicking out to `lp`, poisoned out
-to `lq`, the window at `10`, `GuardLeaf L`): the guard set up (`GuardedG`) at `K + 10`, or a named outcome. -/
-theorem guard_run {S K : Nat} {seg : List Directive} (hp : Placed seg K) {G0 G1 : SState} {lp lq : Label}
-    (hw : run seg (jumpTable seg) [10] 0 xguardS =
+to `lq`, the window at the cut `iG`, `GuardLeaf L`): the guard set up (`GuardedL`) at `K + iG`, or a named outcome. -/
+theorem guard_run {S K iG : Nat} {seg : List Directive} (hp : Placed seg K) {s G0 G1 : SState} {lp lq : Label}
+    (hw : run seg (jumpTable seg) [iG] 0 s =
       some [{ conds := [(cPan, true)], S := G0, stop := .out lp },
         { conds := [(cPoi, true), (cPan, false)], S := G1, stop := .out lq },
-        { conds := [(cPoi, false), (cPan, false)], S := G1, stop := .at 10 }])
+        { conds := [(cPoi, false), (cPan, false)], S := G1, stop := .at iG }])
     (hl : GuardLeaf L G1) (hF : FrameFit S C.F) {mL : MachineData} {st : MachineState} (x : LockedG C L mL st.data)
     (hpc : st.pc = Host.addrOf (K + 0)) (hwf : (guardEnv C st.data).WFRo) (hspL : reg mL .rsp = C.F)
     (hgs : L.gs + 8 ≤ 168)
-    (lockOff : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → ¬ InRange (slot C.F L.gs) 8 q) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K + 10) ∧ GuardedG C L.gs mL st'.data) ∨
+    (lockOff : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → ¬ InRange (slot C.F L.gs) 8 q)
+    (hs : s = guardS L.pr := by rfl) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K + iG) ∧ GuardedL C L.guard mL st'.data) ∨
       (st'.pc = Kraken.label! lp ∧ GuardPanicking st.data) ∨ (st'.pc = Kraken.label! lq ∧ GuardPoisoned C st.data)) st := by
+  subst hs
   have hsp : reg st.data .rsp = C.F := (x.rsp.trans hspL)
-  have hm0 : Match (guardEnv C st.data) xguardS st.data := by
+  have hm0 : Match (guardEnv C st.data) (guardS L.pr) st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     · show reg st.data .rsp = C.F - 8#64 + BitVec.ofInt 64 8
       rw [hsp, fb_add8]
-    · show reg st.data .r13 = C.p + BitVec.ofInt 64 0
-      rw [x.r13, add_ofInt_zero]
+    · show reg st.data L.pr = C.p + BitVec.ofInt 64 0
+      rw [x.pr, add_ofInt_zero]
   refine walk_then hp hw hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, hpc'⟩
     exact .done _ (.inr (.inl ⟨hpc', panicking_of hc1⟩))

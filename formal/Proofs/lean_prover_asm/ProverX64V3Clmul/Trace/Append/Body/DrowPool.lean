@@ -175,6 +175,13 @@ theorem mpool_leaf : PoolLeaf wMPool.S0 := ⟨rfl, rfl, rfl⟩
 theorem mrel_leaf : RelLeaf wMRel.S5 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, rfl, rfl⟩
 
+/-- The `MUL` table's release's leaves pass the check. -/
+theorem mrel_check {lv : List Leaf} (h : run mrelSeg (jumpTable mrelSeg) [45] 0 xrelS = some lv) :
+    ∀ lf ∈ lv, RelCheck .r13 24 ".LRowSetAppend_203" lf := by
+  rw [wMRel] at h
+  cases h
+  decide +kernel
+
 theorem relabel_map_id (o : Option (List Leaf)) : o.map (List.map (Leaf.relabel id)) = o := by
   rw [relabel_id, List.map_id_fun]
   exact Option.map_id_apply ..

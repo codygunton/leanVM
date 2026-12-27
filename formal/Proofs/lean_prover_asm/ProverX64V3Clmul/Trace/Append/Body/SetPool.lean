@@ -34,7 +34,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 /-- The `SET` table's layout: the lock in RBX, the guard at `F + 160`, the task count from the frame's `F + 24` (region 1, offset
 `32`), RSP the frame's `8`, the job's environment its `104`. -/
-def setLay : LockLay := ⟨.rbx, 160, .load 1 32 8, .ptr 1 8, .ptr 1 104⟩
+def setLay : LockLay := ⟨.rbx, .r13, .rbx, 160, true, .load 1 32 8, .ptr 1 8, .ptr 1 104⟩
 
 /-- The `SET` table's lock (blocks 310, 311), guard (311, 312, 313) and window (313, 314, 315). -/
 def slockSeg : List Directive := b310 ++ b311

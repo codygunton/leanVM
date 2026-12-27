@@ -103,11 +103,11 @@ theorem DPool.frame (h : AppendCallSite rt S Sw Sd C m) {σT : RtState} {d0 : Da
     bv_omega
   exact ha.frame q hin
 
-/-- **`Ctx.Ok` for a window's site** whose certificate's own slots are `[8]` (`xcert`, `P.cert`), for the call's pool, array,
+/-- **`Ctx.Ok` for a window's site** whose certificate has no own slot but `8`, for the call's pool, array,
 frame, workers, `drain`'s stack and records: from the entry's facts alone. -/
-theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
+theorem site_ctxOk_of (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
     {K : Open.Ctx} (hp : K.p = C.p) (hwp : K.wp = C.wp) (hF : K.F = C.F) (hT : K.T = C.T) (hN : K.N = Sd + drainFrame)
-    (hthr : K.thr = C.σ.thr) (hown : K.C.own = [8]) : K.Ok := by
+    (hthr : K.thr = C.σ.thr) (hown : ∀ o ∈ K.C.own, o = 8) : K.Ok := by
   have hP := h.toAppendCallPre
   have E := h.entry hT2 .xor
   have PP := h.pool hT2
@@ -135,8 +135,7 @@ theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
   have zrecd : ∀ q, K.In .recd q → LateMem C.σ C.T C.tbs q := fun q hq ↦ .inl (zrecdS q hq)
   have zrecdW : ∀ q, K.In .recd q → WorkerMem C.σ C.wp C.T C.tbs m.dmem q := fun q hq ↦ .inr ⟨hT2, zrecdS q hq⟩
   have zown : ∀ q, K.In .own q → low C.F S q := fun q ⟨o, ho, hq⟩ ↦ by
-    rw [hown, List.mem_singleton] at ho
-    subst ho
+    obtain rfl := hown o ho
     rw [hF] at hq
     exact slot_range_low hP.frameFit (o := 8) (n := 8) (by omega) hq
   have zstk : ∀ q, K.In .stk q → low C.F S q := fun q hq ↦ by
@@ -173,12 +172,10 @@ theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
     rw [hT] at hi
     exact (h.la.2.2 _ (hlive.2.2.2 i h0 hi).1).2.1
   · rw [hN, hF]; unfold drainFrame at hsd ⊢; omega
-  · rw [hown, List.mem_singleton] at ho
-    subst ho
+  · obtain rfl := hown o ho
     rw [hF]
     omega
-  · rw [hown, List.mem_singleton] at ho ho'
-    exact absurd (ho.trans ho'.symm) hne
+  · exact absurd ((hown o ho).trans (hown o' ho').symm) hne
   · have e1 : ∀ q, K.In .pool q → K.In .arr q → False := fun q h1 h2 ↦ by
       have h1 : InRange K.p poolBytes q := h1
       have h2 : InRange K.wp (24 * K.T) q := h2
@@ -211,8 +208,7 @@ theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
       · exact zgot q h2 (sh q (.inl (zarr q h1))).2
       · exact zgot q h2 (sh q (.inr (zrecdW q h1))).2
     have eOS : ∀ q, K.In .own q → K.In .stk q → False := fun q ⟨o, ho, h1⟩ h2 ↦ by
-      rw [hown, List.mem_singleton] at ho
-      subst ho
+      obtain rfl := hown o ho
       have h2 : InRange (K.F - 8#64 - BitVec.ofNat 64 K.N) (K.N + 8) q := h2
       rw [hF] at h1
       rw [hF, hN] at h2
@@ -236,6 +232,14 @@ theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
       | exact (eG q (.inr (.inr h1)) h2).elim | exact (eG q (.inr (.inr h2)) h1).elim
       | exact (eFG q (.inl h1) h2).elim | exact (eFG q (.inl h2) h1).elim
       | exact (eFG q (.inr h1) h2).elim | exact (eFG q (.inr h2) h1).elim
+
+/-- `site_ctxOk_of` for a certificate whose own slots are `[8]` (`xcert`, `P.cert`). -/
+theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
+    {K : Open.Ctx} (hp : K.p = C.p) (hwp : K.wp = C.wp) (hF : K.F = C.F) (hT : K.T = C.T) (hN : K.N = Sd + drainFrame)
+    (hthr : K.thr = C.σ.thr) (hown : K.C.own = [8]) : K.Ok :=
+  site_ctxOk_of h hT2 hp hwp hF hT hN hthr fun o ho ↦ by
+    rw [hown] at ho
+    exact List.mem_singleton.mp ho
 
 /-- **A low byte at the table's `POOL` test is mapped** (the resize's `RsRt.lowOk` at the job's words, kept). -/
 theorem DPool.lowMapped {σT : RtState} {d0 : DataMem} {st : MachineState}

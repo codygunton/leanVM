@@ -53,20 +53,51 @@ theorem xlockSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed xlockSeg 
 def xlockS : SState := initRo [0] [12, 640] [] [(poolLabel, 0)] [] [(.load 0 0 8, 1, 0)]
 
 /-- **A table's layout for the lock, the guard and the window**, where its pinned instructions differ: the lock's register `lr`
-(the dispatch lock's address while the code reads it), the guard's frame slot `gs` (the guard stores `lr` at `F + gs`), and as
-the window's walk names them: the source `cnt` of the task count it stores at `p + 528`, RSP `sp` and the job's environment
-`dat` (`F + 96`) it stores at `p + 512`. -/
+(the dispatch lock's address while the code reads it), the pool's register `pr`, the register `wb` of the workers' bytes `24 T`,
+the guard's frame slot `gs`, and as the window's walk names them: the source `cnt` of the task count it stores at `p + 528`, RSP
+`sp` and the job's environment `dat` (`F + 96`) it stores at `p + 512`. `held`: the guard stores `lr` in the 8 bytes at `F + gs`,
+and RBP is its "was panicking" flag, `0`. Else the 4 bytes at `F + gs` are that flag, `0`, and `lr` keeps the lock's address up to
+the release. -/
 structure LockLay where
   lr : Reg64
+  pr : Reg64
+  wb : Reg64
   gs : Nat
+  held : Bool
   cnt : Sym
   sp : Sym
   dat : Sym
 
+/-- **What the states from the guard on depend on**, of a table's layout: `LockLay`'s `pr`, `wb` and `gs`, and the guard's form for
+the lock's address `a`: the `n` bytes it writes at `F + gs`, their value `word a`, the register `fr` that it fixes to the release
+(RBP, or the lock's) and its value `val a`. -/
+structure GuardLay where
+  pr : Reg64
+  wb : Reg64
+  gs : Nat
+  n : Nat
+  word : BitVec 64 → Nat
+  fr : Reg64
+  val : BitVec 64 → BitVec 64
+
+/-- The guard's part of a layout. -/
+def LockLay.guard (L : LockLay) : GuardLay :=
+  ⟨L.pr, L.wb, L.gs, bif L.held then 8 else 4, fun a ↦ bif L.held then a.toNat else 0, bif L.held then .rbp else L.lr,
+    fun a ↦ bif L.held then 0 else a⟩
+
+/-- The guard's part of the layouts with the lock's address in the frame, the pool in R13 and the workers' bytes in RBX. -/
+abbrev heldG (gs : Nat) : GuardLay := ⟨.r13, .rbx, gs, 8, BitVec.toNat, .rbp, fun _ ↦ 0⟩
+
+theorem LockLay.guard_n (L : LockLay) : L.guard.n ≤ 8 := by
+  unfold LockLay.guard
+  cases L.held
+  · exact show (4 : Nat) ≤ 8 by decide
+  · exact Nat.le_refl 8
+
 /-- The `XOR` table's layout: the lock in R14, the guard at `F + 24`, the task count from R15, the frame from RSP. -/
-def xorLay : LockLay := ⟨.r14, 24, .reg .r15, .reg .rsp, .bin .add .W64 (.reg .rsp) (.lit 96)⟩
+def xorLay : LockLay := ⟨.r14, .r13, .rbx, 24, true, .reg .r15, .reg .rsp, .bin .add .W64 (.reg .rsp) (.lit 96)⟩
 /-- The `MUL` table's layout: the lock in RBX, the guard at `F + 24`, the task count from R15, the frame from RSP. -/
-def mulLay : LockLay := ⟨.rbx, 24, .reg .r15, .reg .rsp, .bin .add .W64 (.reg .rsp) (.lit 96)⟩
+def mulLay : LockLay := ⟨.rbx, .r13, .rbx, 24, true, .reg .r15, .reg .rsp, .bin .add .W64 (.reg .rsp) (.lit 96)⟩
 
 /-- The `MUL` table's lock (blocks 180, 181). -/
 def mlockSeg : List Directive := b180 ++ b181
@@ -81,10 +112,10 @@ theorem mlockSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed mlockSeg 
 def cLock : SBool := .cmp .eq .W32 (.lit 0) (.load 1 536 4)
 
 /-- **What the attempt's taken leaf does**: it writes only the `Pool`'s lock word (`1`), keeps RSP and R15, loads the pool into
-R13 and the lock's address into `L.lr`. -/
+`L.pr` and the lock's address into `L.lr`. -/
 def LockLeaf (L : LockLay) (S' : SState) : Prop :=
   writesIn [1] S' = true ∧ keepsOff 1 640 [(536, 540)] S'.mem = true ∧ wroteAt 1 536 4 (.lit 1) S'.mem = true ∧
-    S'.reg .rsp = some (.reg .rsp) ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.load 0 0 8) ∧
+    S'.reg .rsp = some (.reg .rsp) ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg L.pr = some (.load 0 0 8) ∧
     S'.reg L.lr = some (.bin .add .W64 (.load 0 0 8) (.lit 536))
 
 /-- The attempt's environment: region 0 `POOL`'s 12 bytes (read only), region 1 the `Pool`. -/
@@ -105,7 +136,7 @@ section
 variable [Host]
 
 /-- **The lock taken, for layout `L`**, from `ms` to `md`: memory changed only at the lock's word (now `1`); RSP, R15, DF kept;
-R13 the pool, `L.lr` the lock's address. -/
+`L.pr` the pool, `L.lr` the lock's address. -/
 structure LockedG (C : CallG) (L : LockLay) (ms md : MachineData) : Prop where
   kept : Kept ms.dmem md.dmem
   same : SameOutside ms.dmem md.dmem (InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4)
@@ -113,7 +144,7 @@ structure LockedG (C : CallG) (L : LockLay) (ms md : MachineData) : Prop where
   df : md.df = ms.df
   rsp : reg md .rsp = reg ms .rsp
   r15 : reg md .r15 = reg ms .r15
-  r13 : reg md .r13 = C.p
+  pr : reg md L.pr = C.p
   lr : reg md L.lr = C.p + BitVec.ofNat 64 poolDispatchLock
 
 /-- **The lock busy** at `ms` (the outcome to `Mutex::lock_contended`): its word not `0`. -/
@@ -144,6 +175,14 @@ theorem mulLockCode : ∃ S0 S1, run mlockSeg (jumpTable mlockSeg) [7] 0 xlockS 
     some [{ conds := [(cLock, true)], S := S0, stop := .at 7 },
       { conds := [(cLock, false)], S := S1, stop := .out ".LRowSetAppend_194" }] ∧ LockLeaf mulLay S0 :=
   ⟨_, _, wMLock, by decide, by decide +kernel, by decide, rfl, rfl, rfl, rfl⟩
+
+/-- A write of `n` bytes of a value below `256 ^ n` leaves the word. -/
+theorem wordAt_of_bytesAt_n' {d : DataMem} {a x : BitVec 64} {n : Nat}
+    (h : BytesAt d a ((List.range n).map (Sym.byteOf x))) (hx : x.toNat < 256 ^ n) :
+    WordAt d a n x.toNat := by
+  refine wordAt_of_digits hx fun i hi ↦ ?_
+  have := h i (by simp; exact hi)
+  rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
 
 section
 variable [Host] {C : CallG} {L : LockLay}
@@ -191,7 +230,7 @@ theorem lockG_post {ms : MachineData} (hwf : (lockEnv C ms).WFRo) (hL0 : (lockEn
     rw [show (536#64 : BitVec 64) = BitVec.ofNat 64 poolDispatchLock from rfl] at this
     rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
     rfl
-  exact ⟨kept, same, lock, hm'.df, hm'.regs .rsp _ hsp, hm'.regs .r15 _ h15, (hm'.regs .r13 _ h13).trans hL0,
+  exact ⟨kept, same, lock, hm'.df, hm'.regs .rsp _ hsp, hm'.regs .r15 _ h15, (hm'.regs L.pr _ h13).trans hL0,
     (hm'.regs L.lr _ h14).trans (by
       show BinOp.apply .add .W64 ((lockEnv C ms).load 0 0 8) (BitVec.ofNat 64 536) = C.p + BitVec.ofNat 64 poolDispatchLock
       rw [hL0, add_apply]

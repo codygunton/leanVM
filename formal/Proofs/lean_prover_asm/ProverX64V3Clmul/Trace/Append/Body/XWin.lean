@@ -29,7 +29,8 @@ changed since (`XWin`).
 
 ONE PROOF FOR THE `XOR` AND THE `MUL` TABLE. The `MUL` table's window (blocks 183, 184, `mulWinSeg`) is the `XOR` table's but
 for the vtable's label and the stops' labels. `WinG C L tb n mL md`: the window written for table `tb`'s vtable and the layout
-`L` (`LockLay`: its guard slot `F + gs`, its task count's source `ts`); no register holds the lock (the guard's word does).
+`L` (`LockLay`: its guard slot `F + gs`, its task count's source `cnt`); no register holds the lock (the guard's word does).
+`WinL` is the same for any guard's form (`GuardLay`).
 `winG_post`: a window's leaf (`WinLeaf L tb`: its writes and registers, decided on
 the leaf), from the state at the guard's end (`WinPre`, `winPre_of` from `GuardedG`), gives `WinG`. `XWin` is `WinG xorLay .xor`.
 -/
@@ -80,7 +81,7 @@ variable [Host]
 
 /-- **What a window's leaf does**, for table `tb` and layout `L`: it writes only the `Pool` (region 0), there only the window's
 words: the generation plus one, `counter`, `entry`, `exited` `0`, the job's environment (`L.dat`), `tb`'s vtable and the task
-count (`L.cnt`); RSP (`L.sp`), R15, R13, RBP kept; RBX the workers' bytes. -/
+count (`L.cnt`); RSP (`L.sp`), R15, `L.pr` and `L.guard.fr` (RBP, or the lock's register) kept; `L.wb` the workers' bytes. -/
 def WinLeaf (L : LockLay) (tb : Tbl) (S' : SState) : Prop :=
   writesIn [0] S' = true ∧
     keepsOff 0 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 536)] S'.mem = true ∧
@@ -88,18 +89,18 @@ def WinLeaf (L : LockLay) (tb : Tbl) (S' : SState) : Prop :=
     wroteAt 0 256 8 (.lit 0) S'.mem = true ∧ wroteAt 0 384 8 (.lit 0) S'.mem = true ∧
     wroteAt 0 512 8 L.dat S'.mem = true ∧
     wroteAt 0 520 8 (.label (Tbl.vtLabel tb)) S'.mem = true ∧ wroteAt 0 528 8 L.cnt S'.mem = true ∧
-    S'.reg .rsp = some L.sp ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.ptr 0 0) ∧
-    S'.reg .rbp = some (.reg .rbp) ∧
-    S'.reg .rbx = some (.bin .add .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3))
+    S'.reg .rsp = some L.sp ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg L.pr = some (.ptr 0 0) ∧
+    S'.reg L.guard.fr = some (.reg L.guard.fr) ∧
+    S'.reg L.wb = some (.bin .add .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3))
       (.bin .mul .W64 (.bin .shl .W64 (.load 0 584 8) (.lit 3)) (.lit 2)))
 
-/-- **The job's window written, for table `tb`**: `XWin` with `tb`'s vtable and without the lock's register. -/
-structure WinG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop where
+/-- **The job's window written, for table `tb`**, with the guard as `GuardedL`; `G.wb` the workers' bytes. -/
+structure WinL (C : CallG) (G : GuardLay) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop where
   kept : Kept mL.dmem md.dmem
   same : SameOutside mL.dmem md.dmem
-    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q ∨ WinW C.p q)
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F G.gs) G.n q ∨ WinW C.p q)
   lock : WordAt md.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  guard : WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  guard : WordAt md.dmem (slot C.F G.gs) G.n (G.word (C.p + BitVec.ofNat 64 poolDispatchLock))
   gen : WordAt md.dmem C.p 8 (BitVec.ofNat 64 (wordOf mL.dmem C.p 8) + BitVec.ofNat 64 1).toNat
   counter : WordAt md.dmem (C.p + BitVec.ofNat 64 poolCounter) 8 0
   entry : WordAt md.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 0
@@ -110,9 +111,25 @@ structure WinG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData)
   df : md.df = mL.df
   rsp : reg md .rsp = reg mL .rsp
   r15 : reg md .r15 = reg mL .r15
-  r13 : reg md .r13 = C.p
-  rbx : reg md .rbx = BitVec.ofNat 64 (24 * C.T)
-  rbp : reg md .rbp = 0
+  pr : reg md G.pr = C.p
+  wb : reg md G.wb = BitVec.ofNat 64 (24 * C.T)
+  fr : reg md G.fr = G.val (C.p + BitVec.ofNat 64 poolDispatchLock)
+
+/-- **The job's window written, with the lock's address at `F + gs`**: the pool in R13, RBX the workers' bytes, RBP `0`. -/
+def WinG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop := WinL C (heldG gs) tb n mL md
+
+section
+variable {C : CallG} {gs : Nat} {tb : Tbl} {n : Nat} {mL md : MachineData}
+
+theorem WinG.same (x : WinG C gs tb n mL md) : SameOutside mL.dmem md.dmem
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q ∨ WinW C.p q) := WinL.same (G := heldG gs) x
+theorem WinG.guard (x : WinG C gs tb n mL md) :
+    WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat := WinL.guard (G := heldG gs) x
+theorem WinG.r13 (x : WinG C gs tb n mL md) : reg md .r13 = C.p := WinL.pr (G := heldG gs) x
+theorem WinG.rbx (x : WinG C gs tb n mL md) : reg md .rbx = BitVec.ofNat 64 (24 * C.T) := WinL.wb (G := heldG gs) x
+theorem WinG.rbp (x : WinG C gs tb n mL md) : reg md .rbp = 0 := WinL.fr (G := heldG gs) x
+
+end
 
 /-- The window's environment: region 0 the `Pool`, then the regions `extra` (none for the `XOR` and `MUL` tables), `ro` read
 only. -/
@@ -120,26 +137,42 @@ def winEnv (C : CallG) (ms : MachineData) (extra : List (BitVec 64 × Nat)) (ro 
   { Env.ofMachine ms ((C.p, ProverAsm.Runtime.poolBytes) :: extra) with roRegions := ro }
 
 /-- **The state at the guard's end that the window reads**, from the lock's machine `mL` to `ms`: the lock's and the guard's words
-(memory changed only there), the frame `F` in RSP, R15 as at the lock, R13 the pool, RBP `0`; the `Pool` mapped, its
+(memory changed only there), the frame `F` in RSP, R15 as at the lock, the pool and the guard's register as `GuardedL`; the `Pool` mapped, its
 generation the lock's, its workers' count `T`, off the guard's word. The task count is `winG_post`'s `hcnt`, by its source. -/
-structure WinPre (C : CallG) (gs : Nat) (mL ms : MachineData) : Prop where
+structure WinPreL (C : CallG) (G : GuardLay) (mL ms : MachineData) : Prop where
   kept : Kept mL.dmem ms.dmem
   same : SameOutside mL.dmem ms.dmem
-    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q)
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F G.gs) G.n q)
   lock : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  guard : WordAt ms.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  guard : WordAt ms.dmem (slot C.F G.gs) G.n (G.word (C.p + BitVec.ofNat 64 poolDispatchLock))
   df : ms.df = mL.df
   rsp : reg ms .rsp = C.F
   rspL : reg mL .rsp = C.F
   r15 : reg ms .r15 = reg mL .r15
-  r13 : reg ms .r13 = C.p
-  rbp : reg ms .rbp = 0
+  pr : reg ms G.pr = C.p
+  fr : reg ms G.fr = G.val (C.p + BitVec.ofNat 64 poolDispatchLock)
   mapped : Mapped ms.dmem C.p ProverAsm.Runtime.poolBytes
   nw : NoWrap C.p ProverAsm.Runtime.poolBytes
   gen : WordAt ms.dmem C.p 8 (wordOf mL.dmem C.p 8)
   len : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolWorkersLen) 8 C.T
   t24 : 24 * C.T < 2 ^ 64
-  guardOff : ∀ q, WinW C.p q → ¬ InRange (slot C.F gs) 8 q
+  guardOff : ∀ q, WinW C.p q → ¬ InRange (slot C.F G.gs) 8 q
+
+/-- `WinPreL` with the lock's address at `F + gs`: the pool in R13, RBP `0`. -/
+def WinPre (C : CallG) (gs : Nat) (mL ms : MachineData) : Prop := WinPreL C (heldG gs) mL ms
+
+section
+omit [Host]
+variable {C : CallG} {gs : Nat} {mL ms : MachineData}
+
+theorem WinPre.same (x : WinPre C gs mL ms) : SameOutside mL.dmem ms.dmem
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q) := WinPreL.same (G := heldG gs) x
+theorem WinPre.guard (x : WinPre C gs mL ms) :
+    WordAt ms.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat := WinPreL.guard (G := heldG gs) x
+theorem WinPre.r13 (x : WinPre C gs mL ms) : reg ms .r13 = C.p := WinPreL.pr (G := heldG gs) x
+theorem WinPre.rbp (x : WinPre C gs mL ms) : reg ms .rbp = 0 := WinPreL.fr (G := heldG gs) x
+
+end
 
 /-- **The job's window written for the `XOR` table** (`WinG xorLay .xor`). -/
 abbrev XWin (C : CallG) (n : Nat) (mL md : MachineData) : Prop := WinG C 24 .xor n mL md
@@ -167,13 +200,13 @@ theorem XWin.blocksLive {n : Nat} {mL md : MachineData} (x : XWin C n mL md) {σ
 
 /-! ## The window, for any table -/
 
-/-- **A window's leaf gives `WinG`** (the `XOR` table's `append_xwin`'s `post`, for any table `tb`). -/
-theorem winG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : MachineData} (x : WinPre C L.gs mL ms)
+/-- **A window's leaf gives `WinL`** (the `XOR` table's `append_xwin`'s `post`, for any table `tb`). -/
+theorem winG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : MachineData} (x : WinPreL C L.guard mL ms)
     {extra : List (BitVec 64 × Nat)} {ro : List Nat} (hwf : (winEnv C ms extra ro).WFRo)
     (hsp : L.sp.eval (winEnv C ms extra ro) = reg ms .rsp) (hdat : L.dat.eval (winEnv C ms extra ro) = slot C.F 96)
     (hcnt : (L.cnt.eval (winEnv C ms extra ro)).toNat = n) {S' : SState} {d : MachineData}
-    (hm : Match (winEnv C ms extra ro) S' d) (hl : WinLeaf L tb S') : WinG C L.gs tb n mL d := by
-  obtain ⟨hwi, hko, w0, w128, w256, w384, w512, w520, w528, hsp', h15, h13, hbp, hbx⟩ := hl
+    (hm : Match (winEnv C ms extra ro) S' d) (hl : WinLeaf L tb S') : WinL C L.guard tb n mL d := by
+  obtain ⟨hwi, hko, w0, w128, w256, w384, w512, w520, w528, hsp', h15, h13, hfr, hwb⟩ := hl
   have hb0 : (winEnv C ms extra ro).regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
   have hgenS : WordAt ms.dmem (C.p + BitVec.ofNat 64 0) 8 (wordOf mL.dmem C.p 8) := by
     rw [add_ofNat_zero]; exact x.gen
@@ -226,19 +259,19 @@ theorem winG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : Machin
       simp only [not_or] at hq
       exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
     x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.pool.2 (inRange_ofLt hi),
-    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ x.guardOff _ hw (inRange_ofLt hi),
+    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ x.guardOff _ hw (Nat.lt_of_lt_of_le (inRange_ofLt hi) L.guard_n),
     hgen, wr (by decide) w128, wr (by decide) w256, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
     hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans hsp).trans (x.rsp.trans x.rspL.symm), (hm.regs .r15 _ h15).trans x.r15,
-    (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbx _ hbx).trans e24, (hm.regs .rbp _ hbp).trans x.rbp⟩
+    (hm.regs L.pr _ h13).trans (add_ofInt_zero C.p), (hm.regs L.wb _ hwb).trans e24, (hm.regs L.guard.fr _ hfr).trans x.fr⟩
 
 omit [Host] in
-/-- **The guard's end feeds the window** (`WinPre`), with what the window reads of the `Pool`. -/
-theorem winPre_of {gs : Nat} {mL ms : MachineData} (g : GuardedG C gs mL ms) (hspL : reg mL .rsp = C.F)
+/-- **The guard's end feeds the window** (`WinPreL`), with what the window reads of the `Pool`. -/
+theorem winPre_of {G : GuardLay} {mL ms : MachineData} (g : GuardedL C G mL ms) (hspL : reg mL .rsp = C.F)
     (hmap : Mapped ms.dmem C.p ProverAsm.Runtime.poolBytes)
     (hnw : NoWrap C.p ProverAsm.Runtime.poolBytes) (hgen : WordAt ms.dmem C.p 8 (wordOf mL.dmem C.p 8))
     (hlen : WordAt ms.dmem (C.p + BitVec.ofNat 64 poolWorkersLen) 8 C.T) (h24 : 24 * C.T < 2 ^ 64)
-    (hoff : ∀ q, WinW C.p q → ¬ InRange (slot C.F gs) 8 q) : WinPre C gs mL ms :=
-  ⟨g.kept, g.same, g.lock, g.guard, g.df, g.rsp.trans hspL, hspL, g.r15, g.r13, g.rbp, hmap, hnw, hgen, hlen, h24, hoff⟩
+    (hoff : ∀ q, WinW C.p q → ¬ InRange (slot C.F G.gs) 8 q) : WinPreL C G mL ms :=
+  ⟨g.kept, g.same, g.lock, g.guard, g.df, g.rsp.trans hspL, hspL, g.r15, g.pr, g.fr, hmap, hnw, hgen, hlen, h24, hoff⟩
 
 /-! ## The run -/
 

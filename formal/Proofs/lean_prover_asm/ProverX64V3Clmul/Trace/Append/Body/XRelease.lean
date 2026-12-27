@@ -27,6 +27,9 @@ guard's "was panicking", `XWoken.rbp`) and the guard's word at `F + 24` the disp
 
 `xrel_run` proves this from `XOut`, carrying the exact writes (`XRelW`: `p + 536` 4 bytes `0`, `p + 544` 4 bytes `0`, `p + 552` 8
 bytes `0`, nothing else). The other exits are cases, not claims.
+
+ONE PROOF FOR EVERY TABLE. `rel_run`: a release at any segment whose leaves pass `RelCheck`, for the pool's register and the
+guard's slot, ends with its writes (`XRelL`, by `relL_post`) when the tested bytes are known (`XVals`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -75,9 +78,9 @@ structure XOut (k : Nat) (p F : BitVec 64) (st : MachineState) : Prop where
   apG : Apart (p + BitVec.ofNat 64 536) 32 (addrOf globalPanicCountLabel) 8
   guard : WordAt st.data.dmem (slot F 24) 8 (p + BitVec.ofNat 64 536).toNat
 
-/-- **The release's writes**, from `st0` to `d`: memory kept, changed only at the dispatch lock's word (`p + 536`), the result
-mutex's (`p + 544`) and the payload's (`p + 552`), each now `0`; RSP, R13, the direction flag as at `out`. -/
-structure XRelW (p F : BitVec 64) (d0 : DataMem) (d : MachineData) : Prop where
+/-- **The release's writes**, from memory `d0` to `d`: memory kept, changed only at the dispatch lock's word (`p + 536`), the
+result mutex's (`p + 544`) and the payload's (`p + 552`), each now `0`; RSP the frame, `pr` the pool, the direction flag clear. -/
+structure XRelL (pr : Reg64) (p F : BitVec 64) (d0 : DataMem) (d : MachineData) : Prop where
   kept : Kept d0 d.dmem
   same : SameOutside d0 d.dmem (fun q ↦ InRange (p + BitVec.ofNat 64 536) 4 q ∨ InRange (p + BitVec.ofNat 64 544) 4 q ∨
     InRange (p + BitVec.ofNat 64 552) 8 q)
@@ -85,8 +88,69 @@ structure XRelW (p F : BitVec 64) (d0 : DataMem) (d : MachineData) : Prop where
   mutex : WordAt d.dmem (p + BitVec.ofNat 64 544) 4 0
   payload : WordAt d.dmem (p + BitVec.ofNat 64 552) 8 0
   rsp : reg d .rsp = F
-  r13 : reg d .r13 = p
+  pr : reg d pr = p
   df : d.df = false
+
+/-- **The release's writes**, with the pool in R13. -/
+def XRelW (p F : BitVec 64) (d0 : DataMem) (d : MachineData) : Prop := XRelL .r13 p F d0 d
+
+omit [Host] in
+theorem XRelW.r13 {p F : BitVec 64} {d0 : DataMem} {d : MachineData} (h : XRelW p F d0 d) : reg d .r13 = p := XRelL.pr h
+
+/-- **The bytes the release tests**, at `out`. -/
+structure XVals [Kraken.Labels] (p : BitVec 64) (d : DataMem) : Prop where
+  lock : WordAt d (p + BitVec.ofNat 64 536) 4 1
+  mutex : WordAt d (p + BitVec.ofNat 64 544) 5 0
+  payload : WordAt d (p + BitVec.ofNat 64 552) 8 0
+  gpc : WordAt d (addrOf globalPanicCountLabel) 8 0
+
+/-! ## The release, for any table -/
+
+/-- The release's environment: region 0 the guard's word at `F + gs`, region 1 `GLOBAL_PANIC_COUNT`, both read only; region 2 the
+`Pool`'s 32 bytes from `p + 536`. -/
+def relEnv (gs : Nat) (p F : BitVec 64) (ms : MachineData) : Env :=
+  { Env.ofMachine ms [(slot F gs, 8), (addrOf globalPanicCountLabel, 8), (p + BitVec.ofNat 64 536, 32)] with
+    roRegions := [0, 1] }
+
+/-- **The memory the release's walk needs**, for the guard's word at `F + gs`: its three regions mapped, not wrapping around, the
+`Pool`'s apart from both others. -/
+structure RelMem (gs : Nat) (p F : BitVec 64) (d : DataMem) : Prop where
+  frameM : Mapped d (slot F gs) 8
+  frameNw : NoWrap (slot F gs) 8
+  gpcM : Mapped d (addrOf globalPanicCountLabel) 8
+  gpcNw : NoWrap (addrOf globalPanicCountLabel) 8
+  poolM : Mapped d (p + BitVec.ofNat 64 536) 32
+  poolNw : NoWrap (p + BitVec.ofNat 64 536) 32
+  apF : Apart (p + BitVec.ofNat 64 536) 32 (slot F gs) 8
+  apG : Apart (p + BitVec.ofNat 64 536) 32 (addrOf globalPanicCountLabel) 8
+
+/-- **What a release's leaf at its end does**: it writes only the `Pool`'s 32 bytes from `p + 536` (region 2), there only the two
+futex words and the payload, all `0`; RSP the frame, `pr` the pool. -/
+def RelLeafL (pr : Reg64) (gs : Nat) (S' : SState) : Prop :=
+  writesIn [2] S' = true ∧ keepsOff 2 32 [(0, 4), (8, 12), (16, 24)] S'.mem = true ∧
+    wroteAt 2 0 4 (.lit 0) S'.mem = true ∧ wroteAt 2 8 4 (.lit 0) S'.mem = true ∧ wroteAt 2 16 8 (.lit 0) S'.mem = true ∧
+    S'.reg .rsp = some (.ptr 0 (-(gs : Int))) ∧ S'.reg pr = some (.ptr 2 (-536))
+
+instance (pr : Reg64) (gs : Nat) (S' : SState) : Decidable (RelLeafL pr gs S') := by unfold RelLeafL; infer_instance
+
+/-- **The tests of the release's side exits**, each with the value that takes the exit: `GLOBAL_PANIC_COUNT` not `0`, the result
+mutex's poison byte not `0`, the mutex not free, a waiter on the dispatch lock, a payload. -/
+def relTests : List (SBool × Bool) :=
+  [((SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 1 0 8) (.lit 1))
+      (.bin .shl .W64 (.load 1 0 8) (.lit 1))) (.lit 0)).not, true),
+    ((SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 2 12 1))
+      (.un (.zext .W8) .W32 (.load 2 12 1))) (.lit 0)).not, true),
+    (.cmp .eq .W32 (.lit 0) (.load 2 8 4), false), (.cmp .eq .W32 (.load 2 0 4) (.lit 2), true),
+    (.cmp .eq .W64 (.bin .and .W64 (.load 2 16 8) (.load 2 16 8)) (.lit 0), false)]
+
+/-- **A release's leaf is its end or a side exit whose test is one of `relTests`**, a check: the end is out to `l`. -/
+def RelCheck (pr : Reg64) (gs : Nat) (l : Label) (lf : Leaf) : Prop :=
+  (match lf.stop with | .out _ | .at _ => True | _ => False) ∧
+    ((lf.stop = .out l ∧ RelLeafL pr gs lf.S) ∨ ∃ c ∈ lf.conds, c ∈ relTests)
+
+instance (pr : Reg64) (gs : Nat) (l : Label) (lf : Leaf) : Decidable (RelCheck pr gs l lf) := by
+  unfold RelCheck
+  cases lf.stop <;> infer_instance
 
 end
 
@@ -112,13 +176,139 @@ theorem xrel_labels : xrelSeg[0]? = some (.label ".LRowSetAppend_55") ∧ xrelSe
 /-- `out` is block 62's first directive. -/
 theorem xrel_out : b57Offset + 19 = b62Offset := rfl
 
-/-- A write of `n` bytes of a value below `256 ^ n` leaves the word. -/
-theorem wordAt_of_bytesAt_n' {d : DataMem} {a x : BitVec 64} {n : Nat}
-    (h : BytesAt d a ((List.range n).map (Sym.byteOf x))) (hx : x.toNat < 256 ^ n) :
-    WordAt d a n x.toNat := by
-  refine wordAt_of_digits hx fun i hi ↦ ?_
-  have := h i (by simp; exact hi)
-  rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
+section
+variable [Host] {pr : Reg64} {gs : Nat} {p F : BitVec 64} {ms : MachineData}
+
+theorem RelMem.wf (h : RelMem gs p F ms.dmem) : (relEnv gs p F ms).WFRo := by
+  refine Env.wf_of_ro (env := relEnv gs p F ms) ⟨⟨h.frameM, h.frameNw⟩, ⟨h.gpcM, h.gpcNw⟩, ⟨h.poolM, h.poolNw⟩, trivial⟩ ?_
+  intro r r' b b' n n' hr hne h1 h2
+  have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
+  have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
+  have hr2 : r = 2 := by
+    rcases (show r = 0 ∨ r = 1 ∨ r = 2 by omega) with h0 | h0 | h0
+    · subst h0; exact absurd List.mem_cons_self hr
+    · subst h0; exact absurd (List.mem_cons_of_mem _ List.mem_cons_self) hr
+    · exact h0
+  subst hr2
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1).symm
+  rcases (show r' = 0 ∨ r' = 1 by omega) with rfl | rfl <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2).symm
+  · exact h.apF
+  · exact h.apG
+
+omit [Host] in
+/-- RSP from the guard's word. -/
+theorem slot_back (F : BitVec 64) (gs : Nat) : slot F gs + BitVec.ofInt 64 (-(gs : Int)) = F := by
+  unfold slot
+  rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, BitVec.add_assoc, BitVec.add_right_neg, BitVec.add_zero]
+
+omit [Host] in
+/-- The pool from its bytes at `536`. -/
+theorem pool_back (p : BitVec 64) : p + BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536) = p := by
+  rw [BitVec.add_assoc, show BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536) = 0#64 by decide, BitVec.add_zero]
+
+/-- **The release's writes, from a leaf's facts.** -/
+theorem relL_post (h : RelMem gs p F ms.dmem) (hdf : ms.df = false) {S' : SState} {d : MachineData}
+    (hm : Match (relEnv gs p F ms) S' d) (hl : RelLeafL pr gs S') : XRelL pr p F ms.dmem d := by
+  obtain ⟨hwi, hko, w536, w544, w552, hsp, h13⟩ := hl
+  have hwf := h.wf
+  have hb2 : (relEnv gs p F ms).regions[2]? = some (p + BitVec.ofNat 64 536, 32) := rfl
+  have wr : ∀ {o n : Nat}, o + n ≤ 32 → n ≤ 8 → wroteAt 2 o n (.lit 0) S'.mem = true →
+      WordAt d.dmem (p + BitVec.ofNat 64 536 + BitVec.ofNat 64 o) n 0 := fun {o n} ho hn hw ↦ by
+    have := wordAt_of_bytesAt_n' (hm.bytesAt_write hb2 ho (wroteAt_get hw)) (by
+      show (BitVec.ofNat 64 0).toNat < 256 ^ n
+      simp only [BitVec.toNat_ofNat, Nat.zero_mod]
+      exact Nat.pow_pos (by decide))
+    exact this
+  have w0 := wr (by omega) (by omega) w536
+  have w8 := wr (by omega) (by omega) w544
+  have w16 := wr (by omega) (by omega) w552
+  rw [add_ofNat_zero] at w0
+  rw [add_ofNat_add_ofNat] at w8 w16
+  refine ⟨hm.kept_ro hwf, fun q hq ↦ ?_, w0, w8, w16, (hm.regs .rsp _ hsp).trans (slot_back F gs),
+    (hm.regs pr _ h13).trans (pool_back p), hm.df.trans hdf⟩
+  simp only [not_or] at hq
+  obtain ⟨q1, q2, q3⟩ := hq
+  have hnw := h.poolNw
+  by_cases hin : InRange (p + BitVec.ofNat 64 536) 32 q
+  · have e := hm.mem 2 _ 32 hb2 _ hin
+    unfold memByte at e
+    have hi : (q - (p + BitVec.ofNat 64 536)).toNat < 32 := hin
+    have hn : findWrite 2 (q - (p + BitVec.ofNat 64 536)).toNat S'.mem = none := keepsOff_none hko hi fun ab hab hab' ↦ by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
+      unfold NoWrap at hnw
+      rcases hab with rfl | rfl | rfl
+      · exact q1 (by unfold InRange at hin ⊢; bv_omega)
+      · exact q2 (by unfold InRange at hin ⊢; bv_omega)
+      · exact q3 (by unfold InRange at hin ⊢; bv_omega)
+    rw [hn, addr_of_sub'] at e
+    exact e
+  · exact get?_of_unwritten hm hwf (rs := [2]) hwi fun r hr b sz hb hin' ↦ by
+      rw [List.mem_singleton] at hr
+      subst hr
+      rw [hb2] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      exact hin hin'
+
+/-- **With the tested bytes known (`XVals`) no side exit's test holds.** -/
+theorem relTests_false (hv : XVals p ms.dmem) : ∀ c ∈ relTests, c.1.eval (relEnv gs p F ms) ≠ c.2 := by
+  have hb1 : (relEnv gs p F ms).base 1 = addrOf globalPanicCountLabel := rfl
+  have hb2 : (relEnv gs p F ms).base 2 = p + BitVec.ofNat 64 536 := rfl
+  have hG : (relEnv gs p F ms).load 1 0 8 = BitVec.ofNat 64 0 :=
+    eval_load (by rw [hb1, add_ofNat_zero]; exact hv.gpc)
+  have hL : (relEnv gs p F ms).load 2 0 4 = BitVec.ofNat 64 1 :=
+    eval_load (by rw [hb2, add_ofNat_zero]; exact hv.lock)
+  have hMu : (relEnv gs p F ms).load 2 8 4 = BitVec.ofNat 64 0 := eval_load (by
+    have := WordAt.zero_sub hv.mutex (o := 0) (m := 4) (by omega)
+    rw [add_ofNat_zero] at this
+    rw [hb2, add_ofNat_add_ofNat]
+    exact this)
+  have hP : (relEnv gs p F ms).load 2 12 1 = BitVec.ofNat 64 0 := eval_load (by
+    have := WordAt.zero_sub hv.mutex (o := 4) (m := 1) (by omega)
+    rw [add_ofNat_add_ofNat] at this
+    rw [hb2, add_ofNat_add_ofNat]
+    exact this)
+  have hY : (relEnv gs p F ms).load 2 16 8 = BitVec.ofNat 64 0 := eval_load (by
+    rw [hb2, add_ofNat_add_ofNat]
+    exact hv.payload)
+  intro c hc
+  simp only [relTests, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> simp only [SBool.eval, Sym.eval, hG, hL, hMu, hP, hY] <;> decide
+
+/-- **The release with the bytes it tests known** (`XVals`), at a segment `seg` placed at `K`, for the pool's register `pr` and the
+guard's word at `F + gs`: the dispatch lock `1`, the result mutex and its poison byte `0`, no payload, `GLOBAL_PANIC_COUNT` `0`.
+Every side exit's test fails (`RelCheck` on each leaf), so the release ends at `l` with its writes. -/
+theorem rel_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {cuts : List Nat} {s : SState} {lv : List Leaf} {l : Label}
+    (hw : run seg (jumpTable seg) cuts 0 s = some lv) (hc : ∀ lf ∈ lv, RelCheck pr gs l lf) {st : MachineState}
+    (h : RelMem gs p F st.data.dmem) (hdf : st.data.df = false) (hv : XVals p st.data.dmem) (hpc : st.pc = Host.addrOf K)
+    (hm : Match (relEnv gs p F st.data) s st.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! l ∧ XRelL pr p F st.data.dmem st'.data) st := by
+  refine walk_cases hp hw h.wf (fun lf hlf ↦ ?_) (hpc.trans (by rw [Nat.add_zero])) hm fun lf hlf st' ⟨hm', hcs, hpc'⟩ ↦ ?_
+  · have := (hc lf hlf).1
+    cases hs : lf.stop <;> rw [hs] at this <;> trivial
+  · rcases (hc lf hlf).2 with ⟨hs, hl⟩ | ⟨c, hc1, hc2⟩
+    · rw [hs] at hpc'
+      exact .done _ ⟨hpc', relL_post h hdf hm' hl⟩
+    · exact absurd (mem_of_allOf hcs hc1) (relTests_false hv c hc2)
+
+/-- **The walk's start with the lock's address in the frame**: RSP `F`, R13 the pool, RBP `0`, the guard's word at `F + gs` the
+dispatch lock's address (`xrelS`, `srelS`). -/
+theorem relHeld_match (hsp : reg ms .rsp = F) (h13 : reg ms .r13 = p) (hbp : reg ms .rbp = 0)
+    (hg : WordAt ms.dmem (slot F gs) 8 (p + BitVec.ofNat 64 536).toNat) {s : SState}
+    (hs : s = initRo [0, 1] [8, 8, 32] [(.rsp, .ptr 0 (-(gs : Int))), (.r13, .ptr 2 (-536)), (.rbp, .lit 0)]
+      [(globalPanicCountLabel, 1)] [] [(.load 0 0 8, 2, 0)]) : Match (relEnv gs p F ms) s ms := by
+  subst hs
+  refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, hbp, trivial⟩ ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
+  · exact hsp.trans (slot_back F gs).symm
+  · exact h13.trans (pool_back p).symm
+  · have hg' : WordAt (relEnv gs p F ms).mem0 ((relEnv gs p F ms).base 0 + BitVec.ofNat 64 0) 8
+        (p + BitVec.ofNat 64 536).toNat := by
+      show WordAt ms.dmem (slot F gs + BitVec.ofNat 64 0) 8 _
+      rw [add_ofNat_zero]
+      exact hg
+    show (relEnv gs p F ms).load 0 0 8 = p + BitVec.ofNat 64 536 + BitVec.ofInt 64 0
+    rw [eval_load hg', BitVec.ofNat_toNat, BitVec.setWidth_eq, add_ofInt_zero]
+
+end
 
 section
 variable [Host] {k : Nat} {p F : BitVec 64}
@@ -134,89 +324,11 @@ theorem xrel_run (hp : Placed code k) {st : MachineState} (h : XOut k p F st) :
       st'.pc = Kraken.label! ".LRowSetAppend_90" ∨ st'.pc = Kraken.label! ".LRowSetAppend_91" ∨
       st'.pc = Kraken.label! ".LRowSetAppend_92" ∨ st'.pc = Kraken.label! ".LRowSetAppend_665" ∨
       st'.pc = Kraken.label! ".LRowSetAppend_667" ∨ st'.pc = Kraken.label! ".LRowSetAppend_94") st := by
-  have hs := xrelSeg_placed hp
-  let env : Env := { Env.ofMachine st.data [(slot F 24, 8), (addrOf globalPanicCountLabel, 8), (p + BitVec.ofNat 64 536, 32)] with
-    roRegions := [0, 1] }
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro (env := env) ⟨⟨h.frameM, h.frameNw⟩, ⟨h.gpcM, h.gpcNw⟩, ⟨h.poolM, h.poolNw⟩, trivial⟩ ?_
-    intro r r' b b' n n' hr hne h1 h2
-    have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
-    have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
-    have hr2 : r = 2 := by
-      rcases (show r = 0 ∨ r = 1 ∨ r = 2 by omega) with h0 | h0 | h0
-      · subst h0; exact absurd List.mem_cons_self hr
-      · subst h0; exact absurd (List.mem_cons_of_mem _ List.mem_cons_self) hr
-      · exact h0
-    subst hr2
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1).symm
-    rcases (show r' = 0 ∨ r' = 1 by omega) with rfl | rfl <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2).symm
-    · exact h.apF
-    · exact h.apG
-  have hb2 : env.regions[2]? = some (p + BitVec.ofNat 64 536, 32) := rfl
-  have e24 : slot F 24 + BitVec.ofInt 64 (-24) = F := by
-    unfold slot
-    rw [BitVec.add_assoc, show BitVec.ofNat 64 24 + BitVec.ofInt 64 (-24) = 0#64 by decide, BitVec.add_zero]
-  have e536 : p + BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536) = p := by
-    rw [BitVec.add_assoc, show BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536) = 0#64 by decide, BitVec.add_zero]
-  have hm0 : Match env xrelS st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
-    · show reg st.data .rsp = slot F 24 + BitVec.ofInt 64 (-24)
-      rw [h.rsp, e24]
-    · show reg st.data .r13 = p + BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536)
-      rw [h.r13, e536]
-    · exact h.rbp
-    · have hg : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 0) 8 (p + BitVec.ofNat 64 536).toNat := by
-        show WordAt st.data.dmem (slot F 24 + BitVec.ofNat 64 0) 8 _
-        rw [add_ofNat_zero]
-        exact h.guard
-      show env.load 0 0 8 = p + BitVec.ofNat 64 536 + BitVec.ofInt 64 0
-      rw [eval_load hg, BitVec.ofNat_toNat, BitVec.setWidth_eq, add_ofInt_zero]
-  -- The release's writes, from a leaf's facts.
-  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [2] S' = true →
-      keepsOff 2 32 [(0, 4), (8, 12), (16, 24)] S'.mem = true →
-      wroteAt 2 0 4 (.lit 0) S'.mem = true → wroteAt 2 8 4 (.lit 0) S'.mem = true →
-      wroteAt 2 16 8 (.lit 0) S'.mem = true →
-      S'.reg .rsp = some (.ptr 0 (-24)) → S'.reg .r13 = some (.ptr 2 (-536)) → XRelW p F st.data.dmem d := by
-    intro S' d hm hwi hko w536 w544 w552 hsp h13
-    have wr : ∀ {o n : Nat}, o + n ≤ 32 → n ≤ 8 → wroteAt 2 o n (.lit 0) S'.mem = true →
-        WordAt d.dmem (p + BitVec.ofNat 64 536 + BitVec.ofNat 64 o) n 0 := fun {o n} ho hn hw ↦ by
-      have := wordAt_of_bytesAt_n' (hm.bytesAt_write hb2 ho (wroteAt_get hw)) (by
-        show (BitVec.ofNat 64 0).toNat < 256 ^ n
-        simp only [BitVec.toNat_ofNat, Nat.zero_mod]
-        exact Nat.pow_pos (by decide))
-      exact this
-    have w0 := wr (by omega) (by omega) w536
-    have w8 := wr (by omega) (by omega) w544
-    have w16 := wr (by omega) (by omega) w552
-    rw [add_ofNat_zero] at w0
-    rw [add_ofNat_add_ofNat] at w8 w16
-    refine ⟨hm.kept_ro hwf, fun q hq ↦ ?_, w0, w8, w16, (hm.regs .rsp _ hsp).trans e24, (hm.regs .r13 _ h13).trans e536,
-      hm.df.trans h.df⟩
-    simp only [not_or] at hq
-    obtain ⟨q1, q2, q3⟩ := hq
-    have hnw := h.poolNw
-    by_cases hin : InRange (p + BitVec.ofNat 64 536) 32 q
-    · have e := hm.mem 2 _ 32 hb2 _ hin
-      unfold memByte at e
-      have hi : (q - (p + BitVec.ofNat 64 536)).toNat < 32 := hin
-      have hn : findWrite 2 (q - (p + BitVec.ofNat 64 536)).toNat S'.mem = none := keepsOff_none hko hi fun ab hab hab' ↦ by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-        unfold NoWrap at hnw
-        rcases hab with rfl | rfl | rfl
-        · exact q1 (by unfold InRange at hin ⊢; bv_omega)
-        · exact q2 (by unfold InRange at hin ⊢; bv_omega)
-        · exact q3 (by unfold InRange at hin ⊢; bv_omega)
-      rw [hn, addr_of_sub'] at e
-      exact e
-    · exact get?_of_unwritten hm hwf (rs := [2]) hwi fun r hr b sz hb hin' ↦ by
-        rw [List.mem_singleton] at hr
-        subst hr
-        rw [hb2] at hb
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-        exact hin hin'
+  have hR : RelMem 24 p F st.data.dmem := ⟨h.frameM, h.frameNw, h.gpcM, h.gpcNw, h.poolM, h.poolNw, h.apF, h.apG⟩
   have hpc0 : st.pc = Host.addrOf (k + b62Offset + 0) := h.pc.trans (by rw [Nat.add_zero])
-  refine walk_then hs wXRel hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  refine walk_then (xrelSeg_placed hp) wXRel hR.wf
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0
+    (relHeld_match h.rsp h.r13 h.rbp h.guard rfl) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨-, -, hpc'⟩
     exact .done _ (.inr (.inr (.inr (.inl hpc'))))
   · rintro ⟨d, pc⟩ ⟨-, -, hpc'⟩
@@ -228,24 +340,13 @@ theorem xrel_run (hp : Placed code k) {st : MachineState} (h : XOut k p F st) :
   · rintro ⟨d, pc⟩ ⟨-, -, hpc'⟩
     exact .done _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr hpc')))))))
   · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-    exact .done _ (.inl ⟨hpc', post hm' (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl⟩)
+    exact .done _ (.inl ⟨hpc', relL_post hR h.df hm' (by decide +kernel)⟩)
   · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-    exact .done _ (.inr (.inl ⟨hpc', post hm' (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl⟩))
+    exact .done _ (.inr (.inl ⟨hpc', relL_post hR h.df hm' (by decide +kernel)⟩))
   · rintro ⟨d, pc⟩ ⟨-, -, hpc'⟩
     exact .done _ (.inr (.inr (.inl hpc')))
 
 end
-
-end
-
-@[expose] public section
-
-/-- **The bytes the release tests**, at `out`. -/
-structure XVals [Kraken.Labels] (p : BitVec 64) (d : DataMem) : Prop where
-  lock : WordAt d (p + BitVec.ofNat 64 536) 4 1
-  mutex : WordAt d (p + BitVec.ofNat 64 544) 5 0
-  payload : WordAt d (p + BitVec.ofNat 64 552) 8 0
-  gpc : WordAt d (addrOf globalPanicCountLabel) 8 0
 
 end
 
@@ -258,133 +359,10 @@ variable [Host] {k : Nat} {p F : BitVec 64}
 payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends at `.LBB507_95` with its writes. -/
 theorem xrel_sel (hp : Placed code k) {st : MachineState} (h : XOut k p F st) (hv : XVals p st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦
-      st'.pc = Kraken.label! ".LRowSetAppend_95" ∧ XRelW p F st.data.dmem st'.data) st := by
-  have hs := xrelSeg_placed hp
-  let env : Env := { Env.ofMachine st.data [(slot F 24, 8), (addrOf globalPanicCountLabel, 8), (p + BitVec.ofNat 64 536, 32)] with
-    roRegions := [0, 1] }
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro (env := env) ⟨⟨h.frameM, h.frameNw⟩, ⟨h.gpcM, h.gpcNw⟩, ⟨h.poolM, h.poolNw⟩, trivial⟩ ?_
-    intro r r' b b' n n' hr hne h1 h2
-    have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
-    have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
-    have hr2 : r = 2 := by
-      rcases (show r = 0 ∨ r = 1 ∨ r = 2 by omega) with h0 | h0 | h0
-      · subst h0; exact absurd List.mem_cons_self hr
-      · subst h0; exact absurd (List.mem_cons_of_mem _ List.mem_cons_self) hr
-      · exact h0
-    subst hr2
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1).symm
-    rcases (show r' = 0 ∨ r' = 1 by omega) with rfl | rfl <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2).symm
-    · exact h.apF
-    · exact h.apG
-  have hb2 : env.regions[2]? = some (p + BitVec.ofNat 64 536, 32) := rfl
-  have e24 : slot F 24 + BitVec.ofInt 64 (-24) = F := by
-    unfold slot
-    rw [BitVec.add_assoc, show BitVec.ofNat 64 24 + BitVec.ofInt 64 (-24) = 0#64 by decide, BitVec.add_zero]
-  have e536 : p + BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536) = p := by
-    rw [BitVec.add_assoc, show BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536) = 0#64 by decide, BitVec.add_zero]
-  have hm0 : Match env xrelS st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
-    · show reg st.data .rsp = slot F 24 + BitVec.ofInt 64 (-24)
-      rw [h.rsp, e24]
-    · show reg st.data .r13 = p + BitVec.ofNat 64 536 + BitVec.ofInt 64 (-536)
-      rw [h.r13, e536]
-    · exact h.rbp
-    · have hg : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 0) 8 (p + BitVec.ofNat 64 536).toNat := by
-        show WordAt st.data.dmem (slot F 24 + BitVec.ofNat 64 0) 8 _
-        rw [add_ofNat_zero]
-        exact h.guard
-      show env.load 0 0 8 = p + BitVec.ofNat 64 536 + BitVec.ofInt 64 0
-      rw [eval_load hg, BitVec.ofNat_toNat, BitVec.setWidth_eq, add_ofInt_zero]
-  -- The release's writes, from a leaf's facts.
-  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [2] S' = true →
-      keepsOff 2 32 [(0, 4), (8, 12), (16, 24)] S'.mem = true →
-      wroteAt 2 0 4 (.lit 0) S'.mem = true → wroteAt 2 8 4 (.lit 0) S'.mem = true →
-      wroteAt 2 16 8 (.lit 0) S'.mem = true →
-      S'.reg .rsp = some (.ptr 0 (-24)) → S'.reg .r13 = some (.ptr 2 (-536)) → XRelW p F st.data.dmem d := by
-    intro S' d hm hwi hko w536 w544 w552 hsp h13
-    have wr : ∀ {o n : Nat}, o + n ≤ 32 → n ≤ 8 → wroteAt 2 o n (.lit 0) S'.mem = true →
-        WordAt d.dmem (p + BitVec.ofNat 64 536 + BitVec.ofNat 64 o) n 0 := fun {o n} ho hn hw ↦ by
-      have := wordAt_of_bytesAt_n' (hm.bytesAt_write hb2 ho (wroteAt_get hw)) (by
-        show (BitVec.ofNat 64 0).toNat < 256 ^ n
-        simp only [BitVec.toNat_ofNat, Nat.zero_mod]
-        exact Nat.pow_pos (by decide))
-      exact this
-    have w0 := wr (by omega) (by omega) w536
-    have w8 := wr (by omega) (by omega) w544
-    have w16 := wr (by omega) (by omega) w552
-    rw [add_ofNat_zero] at w0
-    rw [add_ofNat_add_ofNat] at w8 w16
-    refine ⟨hm.kept_ro hwf, fun q hq ↦ ?_, w0, w8, w16, (hm.regs .rsp _ hsp).trans e24, (hm.regs .r13 _ h13).trans e536,
-      hm.df.trans h.df⟩
-    simp only [not_or] at hq
-    obtain ⟨q1, q2, q3⟩ := hq
-    have hnw := h.poolNw
-    by_cases hin : InRange (p + BitVec.ofNat 64 536) 32 q
-    · have e := hm.mem 2 _ 32 hb2 _ hin
-      unfold memByte at e
-      have hi : (q - (p + BitVec.ofNat 64 536)).toNat < 32 := hin
-      have hn : findWrite 2 (q - (p + BitVec.ofNat 64 536)).toNat S'.mem = none := keepsOff_none hko hi fun ab hab hab' ↦ by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-        unfold NoWrap at hnw
-        rcases hab with rfl | rfl | rfl
-        · exact q1 (by unfold InRange at hin ⊢; bv_omega)
-        · exact q2 (by unfold InRange at hin ⊢; bv_omega)
-        · exact q3 (by unfold InRange at hin ⊢; bv_omega)
-      rw [hn, addr_of_sub'] at e
-      exact e
-    · exact get?_of_unwritten hm hwf (rs := [2]) hwi fun r hr b sz hb hin' ↦ by
-        rw [List.mem_singleton] at hr
-        subst hr
-        rw [hb2] at hb
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-        exact hin hin'
-  -- The tested bytes' values in the walk's environment.
-  have hb1 : env.base 1 = addrOf globalPanicCountLabel := rfl
-  have hb2' : env.base 2 = p + BitVec.ofNat 64 536 := rfl
-  have hG : env.load 1 0 8 = BitVec.ofNat 64 0 :=
-    eval_load (by rw [hb1, add_ofNat_zero]; exact hv.gpc)
-  have hL : env.load 2 0 4 = BitVec.ofNat 64 1 :=
-    eval_load (by rw [hb2', add_ofNat_zero]; exact hv.lock)
-  have hMu : env.load 2 8 4 = BitVec.ofNat 64 0 := eval_load (by
-    have := WordAt.zero_sub hv.mutex (o := 0) (m := 4) (by omega)
-    rw [add_ofNat_zero] at this
-    rw [hb2', add_ofNat_add_ofNat]
-    exact this)
-  have hP : env.load 2 12 1 = BitVec.ofNat 64 0 := eval_load (by
-    have := WordAt.zero_sub hv.mutex (o := 4) (m := 1) (by omega)
-    rw [add_ofNat_add_ofNat] at this
-    rw [hb2', add_ofNat_add_ofNat]
-    exact this)
-  have hY : env.load 2 16 8 = BitVec.ofNat 64 0 := eval_load (by
-    rw [hb2', add_ofNat_add_ofNat]
-    exact hv.payload)
-  have hpc0 : st.pc = Host.addrOf (k + b62Offset + 0) := h.pc.trans (by rw [Nat.add_zero])
-  refine walk_then hs wXRel hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hG] at hc1
-    exact absurd hc1 (by decide)
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hP] at hc1
-    exact absurd hc1 (by decide)
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hG] at hc1
-    exact absurd hc1 (by decide)
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hG] at hc1
-    exact absurd hc1 (by decide)
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hL] at hc1
-    exact absurd hc1 (by decide)
-  · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-    exact .done _ ⟨hpc', post hm' (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl⟩
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hY] at hc1
-    exact absurd hc1 (by decide)
-  · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
-    simp only [SBool.eval, Sym.eval, hMu] at hc1
-    exact absurd hc1 (by decide)
+      st'.pc = Kraken.label! ".LRowSetAppend_95" ∧ XRelW p F st.data.dmem st'.data) st :=
+  rel_run (xrelSeg_placed hp) wXRel (by decide +kernel)
+    ⟨h.frameM, h.frameNw, h.gpcM, h.gpcNw, h.poolM, h.poolNw, h.apF, h.apG⟩ h.df hv h.pc
+    (relHeld_match h.rsp h.r13 h.rbp h.guard rfl)
 
 end
 
@@ -393,5 +371,7 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xrel_labels
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.relL_post
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.rel_run
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xrel_run
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xrel_sel

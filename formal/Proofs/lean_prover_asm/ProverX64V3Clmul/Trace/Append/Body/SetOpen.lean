@@ -15,7 +15,7 @@ public meta import ProverX64V3Clmul.Trace.Append.States
 `set_open`: from the guard's end (block 313), the `SET` window's head writes the job's words (the environment `F + 96`,
 `SET`'s vtable, the task count loaded from the frame's `F + 24`), `counter` and `exited` `0`, and is at the opening store
 `movq $0, 256(%r13)` (block 313 directive 9, `wSOpen` on `setWinSeg` with the cut `[9]`), `Pool::entry` still closed:
-`OpenG C 160 .set n` (`sopenG_post`, `openG_post` for `SET`'s window environment, whose frame is region 1).
+`OpenG C 160 .set n` (`openG_post` in `SET`'s window environment, whose frame is region 1).
 
 `set_pooledOpen`: `SPool` with `PoolWayFree` through the `POOL` test, the lock, the guard and the window's head to the opening.
 
@@ -69,57 +69,6 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {σ
 
 /-! ## The window's head -/
 
-/-- **The `SET` window's head's leaf gives `OpenG`** (`openG_post` for `SET`'s window environment `setWinEnv`, the frame region 1
-read only), from the guard's end `ms` with `Pool::entry` closed there. -/
-theorem sopenG_post {n : Nat} {mL ms : MachineData} (x : GuardedG C 160 mL ms)
-    (hshut : ∃ v, entryClosed ≤ v ∧ WordAt ms.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v)
-    (hwf : (setWinEnv C ms).WFRo) (winOff : ∀ q, WinP C.p q → ¬ InRange (slot C.F 160) 8 q)
-    (hsp : setLay.sp.eval (setWinEnv C ms) = reg ms .rsp) (hdat : setLay.dat.eval (setWinEnv C ms) = slot C.F 96)
-    (hcnt : (setLay.cnt.eval (setWinEnv C ms)).toNat = n) {S' : SState} {d : MachineData}
-    (hm : Match (setWinEnv C ms) S' d) (hl : OpenLeaf setLay .set S') : OpenG C 160 .set n mL d := by
-  obtain ⟨hwi, hko, w128, w384, w512, w520, w528, hsp', h15, h13, hbp⟩ := hl
-  have hb0 : (setWinEnv C ms).regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
-  have kept : Kept ms.dmem d.dmem := hm.kept_ro hwf
-  have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
-      WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval (setWinEnv C ms)).toNat := fun ho hw ↦
-    wordAt_of_bytesAt (hm.bytesAt_write hb0 ho (wroteAt_get hw))
-  -- Off `WinP`, memory is as at the guard.
-  have sameW : ∀ q, ¬ WinP C.p q → d.dmem.get? q = ms.dmem.get? q := fun q hq ↦ by
-    by_cases hin : InRange C.p ProverAsm.Runtime.poolBytes q
-    · have hi : (q - C.p).toNat < 640 := hin
-      have hoff : ∀ ab ∈ [((128 : Nat), (136 : Nat)), (384, 392), (512, 536)],
-          ¬ (ab.1 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < ab.2) := by
-        intro ab hab ⟨h1, h2⟩
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-        refine hq ?_
-        unfold WinP InRange poolCounter poolExited poolJob
-        rcases hab with rfl | rfl | rfl <;> simp only at h1 h2 <;> bv_omega
-      have := hm.mem 0 C.p ProverAsm.Runtime.poolBytes hb0 (q - C.p).toNat hi
-      unfold memByte at this
-      rw [keepsOff_none hko hi hoff, addr_of_sub'] at this
-      exact this
-    · refine get?_of_unwritten hm hwf hwi fun r' hr b sz hb hin' ↦ ?_
-      rw [List.mem_singleton] at hr
-      subst hr
-      rw [hb0] at hb
-      cases hb
-      exact hin hin'
-  have hdata := wr (by decide) w512
-  rw [hdat] at hdata
-  have htasks := wr (by decide) w528
-  rw [hcnt] at htasks
-  obtain ⟨v, hv1, hwv⟩ := hshut
-  exact ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ by
-      simp only [not_or] at hq
-      exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
-    x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.win.pool.2 (inRange_ofLt hi),
-    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ winOff _ hw (inRange_ofLt hi),
-    wr (by decide) w128, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
-    ⟨v, hv1, hwv.of_agree fun i hi ↦ sameW _ fun hw ↦ by
-      unfold WinP InRange poolCounter poolExited poolJob poolEntry at hw; bv_omega⟩,
-    hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans hsp).trans x.rsp, (hm.regs .r15 _ h15).trans x.r15,
-    (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbp _ hbp).trans x.rbp⟩
-
 /-- **The `SET` table's window's head** (x86-64): from the guard's end (block 313, `GuardedG C 160` and `WinPre C 160`) with the
 task count `n` at `F + 24` and `Pool::entry` closed, the pinned code writes the job's words, `counter` and `exited` and reaches
 the opening store (block 313 directive 9), `OpenG C 160 .set n`. -/
@@ -155,7 +104,7 @@ theorem set_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (h
     pool_notLow h hT hw.win.pool.1 (slot_range_low hF (by omega) hs)
   refine walk_then (setWinSeg_placed hcode) wSOpen hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-  exact .done _ ⟨hpc', sopenG_post g hshut hwf winOff hsp hdat hcnt hm' ⟨by decide, by decide +kernel, by decide,
+  exact .done _ ⟨hpc', openG_post (L := setLay) (tb := .set) g hshut hwf winOff hsp hdat hcnt hm' ⟨by decide, by decide +kernel, by decide,
     by decide, by decide, by decide, by decide, rfl, rfl, rfl, rfl⟩⟩
 
 /-- **The `SET` table's pooled prologue to its opening** (x86-64): from `SPool` with `PoolWayFree` at its memory `d`, `POOL`'s test,
@@ -556,7 +505,6 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.sopenG_post
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_open
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_pooledOpen
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.SPool.count

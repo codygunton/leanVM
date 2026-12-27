@@ -54,14 +54,14 @@ variable [Host]
 
 /-- **At the opening, for table `tb`**, from the machine `mL` at the lock to `md`: memory changed only at the lock's word (now
 `1`), the guard's word at `F + gs` and `WinP`: the job's environment `F + 96`, vtable `Tbl.vt tb` and `n` tasks, `counter` and
-`exited` `0`; `Pool::entry` still closed; RSP, R15 and the direction flag as at the lock; R13 the pool, RBP `0`. No register
-holds the lock: the guard's word does. -/
-structure OpenG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop where
+`exited` `0`; `Pool::entry` still closed; RSP, R15 and the direction flag as at the lock; the guard, the pool's register and the
+guard's as `GuardedL`. -/
+structure OpenL (C : CallG) (G : GuardLay) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop where
   kept : Kept mL.dmem md.dmem
   same : SameOutside mL.dmem md.dmem
-    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q ∨ WinP C.p q)
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F G.gs) G.n q ∨ WinP C.p q)
   lock : WordAt md.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  guard : WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  guard : WordAt md.dmem (slot C.F G.gs) G.n (G.word (C.p + BitVec.ofNat 64 poolDispatchLock))
   counter : WordAt md.dmem (C.p + BitVec.ofNat 64 poolCounter) 8 0
   exited : WordAt md.dmem (C.p + BitVec.ofNat 64 poolExited) 8 0
   data : WordAt md.dmem (C.p + BitVec.ofNat 64 poolJob) 8 (slot C.F 96).toNat
@@ -71,21 +71,36 @@ structure OpenG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData
   df : md.df = mL.df
   rsp : reg md .rsp = reg mL .rsp
   r15 : reg md .r15 = reg mL .r15
-  r13 : reg md .r13 = C.p
-  rbp : reg md .rbp = 0
+  pr : reg md G.pr = C.p
+  fr : reg md G.fr = G.val (C.p + BitVec.ofNat 64 poolDispatchLock)
+
+/-- **At the opening, with the lock's address at `F + gs`**: the pool in R13, RBP `0`. No register holds the lock. -/
+def OpenG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop := OpenL C (heldG gs) tb n mL md
+
+section
+variable {C : CallG} {gs : Nat} {tb : Tbl} {n : Nat} {mL md : MachineData}
+
+theorem OpenG.same (x : OpenG C gs tb n mL md) : SameOutside mL.dmem md.dmem
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q ∨ WinP C.p q) := OpenL.same (G := heldG gs) x
+theorem OpenG.guard (x : OpenG C gs tb n mL md) :
+    WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat := OpenL.guard (G := heldG gs) x
+theorem OpenG.r13 (x : OpenG C gs tb n mL md) : reg md .r13 = C.p := OpenL.pr (G := heldG gs) x
+theorem OpenG.rbp (x : OpenG C gs tb n mL md) : reg md .rbp = 0 := OpenL.fr (G := heldG gs) x
+
+end
 
 /-- **At the `XOR` table's opening** (`OpenG` at the guard's `F + 24`). -/
 abbrev XOpenSt (C : CallG) (n : Nat) (mL md : MachineData) : Prop := OpenG C 24 .xor n mL md
 
 /-- **What the window's head does to the opening store**, for layout `L` and table `tb`: it writes only the `Pool` (region 0),
 there only `counter`, `exited` (`0`) and the job's words: the environment (`L.dat`), `tb`'s vtable and the task count
-(`L.cnt`); RSP (`L.sp`), R15, R13, RBP kept. -/
+(`L.cnt`); RSP (`L.sp`), R15, `L.pr` and `L.guard.fr` (RBP, or the lock's register) kept. -/
 def OpenLeaf (L : LockLay) (tb : Tbl) (S' : SState) : Prop :=
   writesIn [0] S' = true ∧ keepsOff 0 640 [(128, 136), (384, 392), (512, 536)] S'.mem = true ∧
     wroteAt 0 128 8 (.lit 0) S'.mem = true ∧ wroteAt 0 384 8 (.lit 0) S'.mem = true ∧ wroteAt 0 512 8 L.dat S'.mem = true ∧
     wroteAt 0 520 8 (.label (Tbl.vtLabel tb)) S'.mem = true ∧ wroteAt 0 528 8 L.cnt S'.mem = true ∧
-    S'.reg .rsp = some L.sp ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.ptr 0 0) ∧
-    S'.reg .rbp = some (.reg .rbp)
+    S'.reg .rsp = some L.sp ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg L.pr = some (.ptr 0 0) ∧
+    S'.reg L.guard.fr = some (.reg L.guard.fr)
 
 /-- **At the opening store** (`movq $0, 256(%r13)`, directive 8 of block 54): the state `o` of the pool's contract. -/
 def AtXOpen (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
@@ -102,19 +117,20 @@ public section
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **A window's head's leaf gives `OpenG`** (`append_xopen`'s `post`, for layout `L` and table `tb`), from the guard's end `ms`
-(`GuardedG` from the lock's machine `mL`) with `Pool::entry` closed there. -/
-theorem openG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : MachineData} (x : GuardedG C L.gs mL ms)
+/-- **A window's head's leaf gives `OpenL`** (`append_xopen`'s `post`, for layout `L` and table `tb`), from the guard's end `ms`
+(`GuardedL` from the lock's machine `mL`) with `Pool::entry` closed there. -/
+theorem openG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : MachineData} (x : GuardedL C L.guard mL ms)
+    {extra : List (BitVec 64 × Nat)} {ro : List Nat}
     (hshut : ∃ v, entryClosed ≤ v ∧ WordAt ms.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v)
-    (hwf : (winEnv C ms [] []).WFRo) (winOff : ∀ q, WinP C.p q → ¬ InRange (slot C.F L.gs) 8 q)
-    (hsp : L.sp.eval (winEnv C ms [] []) = reg ms .rsp) (hdat : L.dat.eval (winEnv C ms [] []) = slot C.F 96)
-    (hcnt : (L.cnt.eval (winEnv C ms [] [])).toNat = n) {S' : SState} {d : MachineData}
-    (hm : Match (winEnv C ms [] []) S' d) (hl : OpenLeaf L tb S') : OpenG C L.gs tb n mL d := by
-  obtain ⟨hwi, hko, w128, w384, w512, w520, w528, hsp', h15, h13, hbp⟩ := hl
-  have hb0 : (winEnv C ms [] []).regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
+    (hwf : (winEnv C ms extra ro).WFRo) (winOff : ∀ q, WinP C.p q → ¬ InRange (slot C.F L.gs) 8 q)
+    (hsp : L.sp.eval (winEnv C ms extra ro) = reg ms .rsp) (hdat : L.dat.eval (winEnv C ms extra ro) = slot C.F 96)
+    (hcnt : (L.cnt.eval (winEnv C ms extra ro)).toNat = n) {S' : SState} {d : MachineData}
+    (hm : Match (winEnv C ms extra ro) S' d) (hl : OpenLeaf L tb S') : OpenL C L.guard tb n mL d := by
+  obtain ⟨hwi, hko, w128, w384, w512, w520, w528, hsp', h15, h13, hfr⟩ := hl
+  have hb0 : (winEnv C ms extra ro).regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
   have kept : Kept ms.dmem d.dmem := hm.kept_ro hwf
   have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
-      WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval (winEnv C ms [] [])).toNat := fun ho hw ↦
+      WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval (winEnv C ms extra ro)).toNat := fun ho hw ↦
     wordAt_of_bytesAt (hm.bytesAt_write hb0 ho (wroteAt_get hw))
   -- Off `WinP`, memory is as at the guard.
   have sameW : ∀ q, ¬ WinP C.p q → d.dmem.get? q = ms.dmem.get? q := fun q hq ↦ by
@@ -146,12 +162,12 @@ theorem openG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : Machi
       simp only [not_or] at hq
       exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
     x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.win.pool.2 (inRange_ofLt hi),
-    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ winOff _ hw (inRange_ofLt hi),
+    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ winOff _ hw (Nat.lt_of_lt_of_le (inRange_ofLt hi) L.guard_n),
     wr (by decide) w128, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
     ⟨v, hv1, hwv.of_agree fun i hi ↦ sameW _ fun hw ↦ by
       unfold WinP InRange poolCounter poolExited poolJob poolEntry at hw; bv_omega⟩,
     hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans hsp).trans x.rsp, (hm.regs .r15 _ h15).trans x.r15,
-    (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbp _ hbp).trans x.rbp⟩
+    (hm.regs L.pr _ h13).trans (add_ofInt_zero C.p), (hm.regs L.guard.fr _ hfr).trans x.fr⟩
 
 /-- **The window's head in `RowSet::append`'s `XOR` publication** (x86-64): from the guard (`AtXGuarded`), for a call with
 `AppendCallSite`, the pinned code, placed at `K0`, writes the job's words, the counter and `exited` and reaches the opening store
