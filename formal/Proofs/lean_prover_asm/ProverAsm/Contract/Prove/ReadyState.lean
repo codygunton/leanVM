@@ -648,5 +648,3 @@ end
 #guard_axioms not_held
 
 end ProverAsm.Contract.Prove.EntryImage
-
--- rebuild

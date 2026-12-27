@@ -111,5 +111,3 @@ end
 #guard_axioms linearTables_sub
 
 end ProverAsm.Contract.Prove.EntryImage
-
--- rebuild

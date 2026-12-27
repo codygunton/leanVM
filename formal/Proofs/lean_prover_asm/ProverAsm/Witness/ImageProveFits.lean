@@ -133,5 +133,3 @@ end
 #guard_axioms prove_linkOk
 
 end ProverAsm.Witness.ImageWindows
-
--- rebuild

@@ -972,5 +972,3 @@ end
 #guard_axioms entry_execution_held
 
 end ProverAsm.Contract.Prove
-
--- rebuild

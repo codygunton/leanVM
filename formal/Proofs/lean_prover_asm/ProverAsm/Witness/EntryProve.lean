@@ -607,5 +607,3 @@ end
 #guard_axioms entry_ready
 
 end ProverAsm.Witness.EntryProve
-
--- rebuild

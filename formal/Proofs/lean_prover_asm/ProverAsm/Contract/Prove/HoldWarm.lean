@@ -513,5 +513,3 @@ end
 #guard_axioms WarmPre.start
 
 end ProverAsm.Contract.Prove.EntryImage
-
--- rebuild

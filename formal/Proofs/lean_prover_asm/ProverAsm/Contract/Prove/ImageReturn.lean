@@ -157,5 +157,3 @@ end
 #guard_axioms topology_stays
 
 end ProverAsm.Contract.Prove.EntryImage
-
--- rebuild

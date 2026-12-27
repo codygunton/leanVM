@@ -211,5 +211,3 @@ end
 #guard_axioms cpu_prove_held
 
 end ProverAsm.Contract.Prove
-
--- rebuild

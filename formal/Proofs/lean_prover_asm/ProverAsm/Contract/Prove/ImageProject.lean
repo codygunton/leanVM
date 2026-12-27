@@ -251,5 +251,3 @@ end
 #guard_axioms LoadedImage.imageAt
 
 end ProverAsm.Contract.Prove.EntryImage
-
--- rebuild
