@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Absorb.CX
 public import ProverAsm.Commit.X64.Absorb.AW
 public import ProverAsm.Commit.X64.LeafHash.Outer
+public import ProverAsm.Commit.X64.Keep.ClimbNodes
 public import ProverAsm.Commit.X64.Keep.SegAbsorb
 public import ProverAsm.Commit.X64.Keep.SegSwap
 import all ProverAsm.Commit.X64.Absorb.CX
@@ -23,6 +24,8 @@ The sets, for `absorb` entered at `m0` with `S` bytes of stack, a block of `n` r
 - `Absorb.blockRd`: `blockWr`, the builder's header, the rows, the tables, the GOT slots of `memset` and `memcpy`.
 - `segWr`: the stack and the whole nodes' buffer, since `completeWr` holds the whole buffer. `segRd`: `segWr`, `blockRd`
   and the outer box of the counters. `blockWr_seg`: `blockWr` is in `segWr`.
+- `segWrN`, `segRdN`: the same with any set of the nodes' bytes in place of the whole buffer. `blockSet` is the least
+  one here, the nodes of the block's climb. The theorems with `N` in their names have these sets.
 
 The runs:
 
@@ -345,6 +348,36 @@ def segRd [Kraken.Labels] (S : Nat) (m0 : MachineData) (st : Builder) (np up : B
     (first : Nat) (xs : List K) (q : BitVec 64) : Prop :=
   segWr S m0 st np q ∨ InRange up (16 * ups.length) q ∨ blockRd S m0 st np first xs q
 
+/-- `segWr` with any set `Nd` of the nodes' bytes in place of the whole buffer. -/
+def segWrN (S : Nat) (m0 : MachineData) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+  scratchRet m0 S q ∨ Nd q
+
+/-- `segRd` with any set `Nd` of the nodes' bytes in place of the whole buffer. -/
+def segRdN [Kraken.Labels] (S : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (first : Nat) (xs : List K) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+  segWrN S m0 Nd q ∨ InRange up (16 * ups.length) q ∨ blockRd S m0 st np first xs q
+
+/-- **The nodes of the climb of the block `xs`** from row `first` (`climbSet`): its nodes at the cut and their
+ancestors, up to the block's first `lock xadd`. -/
+abbrev blockSet (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K) : BitVec 64 → Prop :=
+  climbSet np st.numLeaves st.cut st.cut (first >>> st.cut) ((rowsOf st.leaves.rowBytes xs).length >>> st.cut)
+
+/-- The block's digests are nodes of its climb. -/
+theorem blockWr_segN [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+    {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
+    {m0 : MachineData} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
+    (hsh : Absorb.Shape st xs g) (hbl : Absorb.Block st first g) {Nd : BitVec 64 → Prop}
+    (hNd : ∀ q, blockSet st np first xs q → Nd q) {q : BitVec 64} (hq : blockWr S m0 st np first xs q) :
+    segWrN S m0 Nd q := by
+  rcases hq with hq | hq
+  · exact .inl hq
+  obtain ⟨-, -, hle⟩ := Absorb.cut_args h hsh hbl
+  rw [← Absorb.rows_length hsh] at hle
+  obtain ⟨-, ⟨e, hN, -⟩, -⟩ := Absorb.apre_b h
+  refine .inr (hNd q (climbSet_range (t := 0) hN (Nat.le_refl _) hle (Nat.zero_le _) ?_))
+  rw [Nat.add_zero, Nat.sub_self, Nat.zero_add, Nat.shiftRight_zero, Nat.shiftRight_zero]
+  exact hq
+
 /-- **The block's digests are in the nodes' buffer.** -/
 theorem blockWr_seg [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
@@ -472,11 +505,14 @@ and `segWr`, the machine gets to a stop, to a return of `complete` (`Ret`), or t
 run. It returns without a `lock xadd` only if the block's nodes of the cut are the whole level. `complete`'s cut for
 the climb of a whole level names no group (`Call.P2`), so this is a proof in the model: that climb changes no counter,
 and the call's result has a changed one if the group is not the level (`complete_counts`).
-`HashMany.hash_many_specIn` gives `hHM`. -/
-theorem into_to_xaddW {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+`HashMany.hash_many_specIn` gives `hHM`.
+The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block's climb (`blockSet`). -/
+theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
+    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (hrt : RtPre rt S σ0 m0) {Sc S0 : Nat} (hSc : Sc + Absorb.fsz ≤ S) (hb : rt'.budget ≤ S0)
     (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q) (hWr : ∀ q, segWr S m0 st np q → Wr q)
+    (hNd : ∀ q, blockSet st np first xs q → Nd q)
+    (hRd : ∀ q, segRdN S m0 st np up ups first xs Nd q → Rd q) (hWr : ∀ q, segWrN S m0 Nd q → Wr q)
     {Ret : MachineState → Prop} {s : MachineState} (hs : Absorb.IntoTree Sc 4 m0 st np up ups first xs Ret s) :
     Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
       (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
@@ -488,14 +524,11 @@ theorem into_to_xaddW {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.C
     (rowsOf st.leaves.rowBytes xs).length >>> st.cut, (· = Absorb.hashedSt st first xs)⟩
   have hp : Complete.Pre c := Complete.Pre.of hP hS0 rfl
   -- the accesses of `complete`
-  have hW : ∀ q, Complete.completeWr c q → segWr S m0 st np q := fun q hq ↦ by
+  have hW : ∀ q, Complete.nodeWr c Nd q → segWrN S m0 Nd q := fun q hq ↦ by
     rcases hq with hq | hq
     · exact .inl (Finish.callee_stack hrt hSc hrsp hq).1
-    · replace hq : InRange np (32 * ((2 * (Absorb.hashedSt st first xs).numLeaves) >>>
-        (Absorb.hashedSt st first xs).cut - 1)) q := hq
-      rw [Absorb.hashedSt_numLeaves, Absorb.hashedSt_cut] at hq
-      exact .inr hq
-  have hR : ∀ q, Complete.completeRd c q → Rd q := fun q hq ↦ hRd q (by
+    · exact .inr hq
+  have hR : ∀ q, Complete.nodeRd c Nd q → Rd q := fun q hq ↦ hRd q (by
     rcases hq with hq | hq | hq | hq | hq
     · exact .inl (hW q hq)
     · replace hq : InRange (reg m .rdi) builderBytes q := hq
@@ -504,14 +537,30 @@ theorem into_to_xaddW {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.C
     · exact .inr (.inl hq)
     · exact .inr (.inr (.inr (.inr (.inr (.inl hq)))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))
-  have hW' : ∀ q, Complete.completeWr c q → Wr q := fun q hq ↦ hWr q (hW q hq)
+  have hW' : ∀ q, Complete.nodeWr c Nd q → Wr q := fun q hq ↦ hWr q (hW q hq)
+  have hHMN : Complete.HashManyN c Nd (step0In Host.exe rt' Rd Wr) :=
+    HashManySpecIn.toN hR hW' hb (show HashManySpecIn c.S0 from hHM)
+  -- the nodes of the one climb
+  obtain ⟨-, hin, hn0⟩ := hp.level_le
+  have hset : ∀ H, H ≤ (if c.n = c.N >>> c.level then Nat.log2 c.n else Builder.climbHeight 4 c.n) →
+      ∀ q, c.groupNd c.level c.first c.n H q → Nd q := fun H hH q hq ↦ by
+    obtain ⟨e, hN, -⟩ := hp.toPreC.shape
+    have h1 := climbSet_of hN hp.cutLe hin hH hq
+    refine hNd q ?_
+    show climbSet np st.numLeaves st.cut st.cut (first >>> st.cut) ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) q
+    have h1 : climbSet np (Absorb.hashedSt st first xs).numLeaves (Absorb.hashedSt st first xs).cut st.cut
+      (first >>> st.cut) ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) q := h1
+    rwa [Absorb.hashedSt_numLeaves, Absorb.hashedSt_cut] at h1
   have hl : Kraken.label! completeLabel = Host.addrOf (kq + 0) := hpq.label (j := 0) rfl
   have hdone : ∀ s2, c.Done s2 → Ret s2 := fun s2 h ↦ hK s2 h.1 h.2.1 h.2.2.1
   rw [hpc, hl, Nat.add_zero]
-  refine (Complete.entry_stepR (Complete.lift_step0In hR hW') hpq hp).bindR fun s hs ↦ ?_
-  rcases hs with ⟨g, hA, e20, e21, e22⟩ | ⟨g, hA⟩
+  refine (Complete.entry_stepN (Complete.lift_step0InN hR hW') hpq hp).bindR fun s hs ↦ ?_
+  rcases hs with ⟨g, hA, e20, e21, e22⟩ | ⟨g, hA, e20, e21⟩
   · -- a group below the whole level: no return before the `lock xadd`
-    refine (to_xaddIn hR hW' hpq hp.toPreC ⟨hb, hHM⟩ (j := 0) (by decide) hA).monoR fun s h ↦ ?_
+    refine (to_xaddN (Complete.lift_step0InN hR hW') hpq hp.toPreC hHMN (j := 0) (by decide) hA
+      (fun _ _ _ hK _ q hq ↦ hset _ (climbHeight_set hn0) q (by
+        obtain ⟨k20, k21, -, k22⟩ := hK
+        rwa [k20, k21, k22, e20, e21, e22] at hq)) fun _ _ _ _ h6 ↦ absurd h6 (by decide)).monoR fun s h ↦ ?_
     rcases h with ⟨h6, -⟩ | h | ⟨g', hX, -, h20, h21, -, h22⟩
     · exact absurd h6 (by decide)
     · exact .inl h
@@ -541,12 +590,38 @@ theorem into_to_xaddW {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.C
         rw [← hcl]
         rw [Builder.climb_with (π := LeanVM.Semantics.keccakF1600)]
       exact h1
-    refine (to_xaddIn hR hW' hpq hp.toPreC ⟨hb, hHM⟩ (j := 6) (by decide) hA).monoR fun s h ↦ ?_
+    refine (to_xaddN (Complete.lift_step0InN hR hW') hpq hp.toPreC hHMN (j := 6) (by decide) hA
+      (fun _ _ _ _ h4 ↦ absurd h4 (by decide)) fun _ _ _ hK _ q hq ↦ by
+        have hwh' : c.n = c.N >>> c.level := hwh
+        have h0 : c.first + c.n ≤ c.n := Nat.le_trans hin (Nat.le_of_eq hwh'.symm)
+        have hf0 : c.first = 0 := by omega
+        refine hset _ (Nat.le_of_eq (ite_eq_left hwh').symm) q ?_
+        obtain ⟨k20, k21, -, -⟩ := hK
+        rw [k20, k21, e20, e21] at hq
+        rw [hf0]
+        exact hq).monoR fun s h ↦ ?_
     rcases h with ⟨-, h⟩ | h | ⟨-, -, h4, -⟩
     · exact .inr (.inl ⟨hdone s h,
         hwh.trans (congrArg (· >>> st.cut) (Absorb.hashedSt_numLeaves st first xs))⟩)
     · exact .inl h
     · exact absurd h4 (by decide)
+
+/-- `into_to_xaddN` for the whole nodes' buffer. -/
+theorem into_to_xaddW {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    (hrt : RtPre rt S σ0 m0) {Sc S0 : Nat} (hSc : Sc + Absorb.fsz ≤ S) (hb : rt'.budget ≤ S0)
+    (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
+    (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q) (hWr : ∀ q, segWr S m0 st np q → Wr q)
+    {Ret : MachineState → Prop} {s : MachineState} (hs : Absorb.IntoTree Sc 4 m0 st np up ups first xs Ret s) :
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
+      (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
+      AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
+  have hN : ∃ e, st.numLeaves = 2 ^ e := by
+    obtain ⟨-, -, -, -, _, hP, -⟩ := id hs
+    obtain ⟨-, ⟨e, hN, -⟩, -⟩ := hP.2.2.1
+    exact ⟨e, (Absorb.hashedSt_numLeaves st first xs).symm.trans hN⟩
+  obtain ⟨e, hN⟩ := hN
+  exact into_to_xaddN (Nd := InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) hpq hrt hSc hb hHM hS0
+    (fun _ hq ↦ climbSet_buf hN hq) hRd hWr hs
 
 /-- **From `complete`'s entry to its first `lock xadd`, confined**: `into_to_xaddW`, a return with no more said. -/
 theorem into_to_xaddIn {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
@@ -567,6 +642,8 @@ end
 #guard_axioms Absorb.cS_leavesIn
 #guard_axioms blockWr_seg
 #guard_axioms complete_counts
+#guard_axioms blockWr_segN
+#guard_axioms into_to_xaddN
 #guard_axioms into_to_xaddW
 #guard_axioms into_to_xaddIn
 

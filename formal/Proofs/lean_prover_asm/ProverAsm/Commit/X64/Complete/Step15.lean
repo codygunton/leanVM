@@ -87,8 +87,10 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After the division**: the unit's index in bounds, to the `lock xadd`; else a panic; under any step
-relation that takes the steps within `complete`'s accesses. -/
-theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+relation that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c15_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g st) :
     Eventually tr (fun s => AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ Keep g g') st := by
@@ -124,7 +126,7 @@ theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     rw [load_usize hr2 (ProverAsm.Bus.X64.UsizeAt.of_eq hu0' fun i hi => hkeep 0 i (by omega))]
     exact BitVec.eq_of_toNat_eq (by simp)
   -- the cut's regions: the frame, the builder and the level's entry of the counters' outer box (read only)
-  have hin : c15.In (completeRd c) (completeWr c) g := hp.cut_in hA (ex := [(36, 16)]) rfl (by decide)
+  have hin : c15.In (nodeRd c Nd) (nodeWr c Nd) g := hp.cut_inN (Nd := Nd) hA (ex := [(36, 16)]) rfl (by decide)
     fun r b n hb i hi => by
       match r, hb with
       | 0, hb =>
@@ -204,6 +206,13 @@ theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       h31, h32, h33, h40, h41, h34, h35, h36⟩, l20, ?_, hidx, g39⟩
     show (BinOp.apply .shr .W64 (g 20) (g 23)).toNat = _
     exact shr_toNat _ h23lt
+
+/-- `c15_stepN` for the whole nodes' buffer. -/
+theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g st) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ Keep g g') st :=
+  c15_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **After the division** (`c15_stepR`). -/
 theorem c15_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

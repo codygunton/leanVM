@@ -58,12 +58,15 @@ theorem loadN {g : Nat → BitVec 64} (hg : g 5 = c.p) {d : MachineData} (hd : d
 end Pre
 
 /-- **From the entry**, to the outer loop's head, the group's ghosts the call's, or the whole level's climb,
-under any step relation that takes the steps within `complete`'s accesses. -/
-theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+under any step relation that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem entry_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : Pre c) :
     Eventually tr (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
         (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) ∨
-      ∃ g, At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g s) ⟨c.m0, Host.addrOf k⟩ := by
+      ∃ g, At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g s ∧ (g 20).toNat = c.n ∧ (g 21).toNat = c.level)
+      ⟨c.m0, Host.addrOf k⟩ := by
   have hA := hp.entry_at (k := k)
   obtain ⟨hL, hin, hn0⟩ := hp.level_le
   obtain ⟨h, hN, hh, -, -⟩ := hp.shape
@@ -93,7 +96,7 @@ theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hl
   have hgN : ∀ (σ : List (Nat × Sym)), sv σ 42 = .load 1 256 8 →
       gOf σ (entry.envAt k (g0 c.m0) c.m0) 42 = BitVec.ofNat 64 c.N := fun σ h => by
     rw [gOf, h]; exact hload
-  refine At2.walkR hlift hk hA (hp.toPreC.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code)
+  refine At2.walkR hlift hk hA (hp.toPreC.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code)
     wEntry ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not the whole level: the outer loop's head, the full fuel
@@ -119,7 +122,8 @@ theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hl
     have hs := hp.frame_leaf hA rfl hm eE2_ww
     refine .done _ (.inr ⟨_, hA.nextF (B := c2) hm hpc (k0 := 18) (σ := σE2) (p := 2) (lim := limF)
       eE2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eE2_cov h)) .inr) ?_⟩)
+      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eE2_cov h)) .inr) ?_,
+      hg σE2 20 rfl, hgL σE2 21 rfl⟩)
     refine ⟨(df_leaf hm).trans hp.df, hgN σE2 rfl, c.st, hp.mem_tr hN hM0 hs, PreC.fr_tr hF0 hs, ?_⟩
     rw [hg σE2 20 rfl, hgL σE2 21 rfl]
     have hw : c.n = c.st.width c.level := heq
@@ -129,6 +133,14 @@ theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hl
     refine ⟨?_, heq, hp.cutLe, hL, fun i hi => hok.1 i (by omega) (by omega), hp.pin0⟩
     show _ = complete keccakF1600 (63 + 1) c.st c.level c.first c.n
     rw [complete, ite_eq_left hw]
+
+/-- `entry_stepN` for the whole nodes' buffer. -/
+theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : Pre c) :
+    Eventually tr (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
+        (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) ∨
+      ∃ g, At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g s) ⟨c.m0, Host.addrOf k⟩ :=
+  (entry_stepN (Nd := c.buf) hlift hk hp).monoR fun _ h => h.imp_right fun ⟨g, hA, _⟩ => ⟨g, hA⟩
 
 /-- **From the entry** (`entry_stepR`). -/
 theorem entry_step (hk : Placed code k) (hp : Pre c) :

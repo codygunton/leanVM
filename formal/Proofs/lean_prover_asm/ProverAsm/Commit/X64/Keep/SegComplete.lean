@@ -40,41 +40,59 @@ variable [Host] {k : Nat} {c : Call}
 /-- **To the `lock xadd`**: from a cut `j` of `complete` other than its `lock xadd` (`node 5`), the machine
 reaches the return, from the whole level's cuts (`6 ≤ j`) only, a stop, or the `lock xadd`, then from a group's
 cut (`j ≤ 4`) with that group's ghosts; under any step relation that takes the steps within `complete`'s
-accesses and in which `hash_many_from_state_uninit` meets its contract. -/
+accesses and in which `hash_many_from_state_uninit` meets its contract. The nodes' bytes are any set `Nd` that holds
+the nodes of the one climb: the group's (`hN1`) or the whole level's (`hN7`). -/
+theorem to_xaddN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k) (hp : PreC c) (hHM : HashManyN c Nd tr) {j : Nat} (hj : j ≠ 5)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st)
+    (hN1 : ∀ g' d, c.P10 g' d → Keep g g' → j ≤ 4 →
+      ∀ q, c.groupNd (g' 21).toNat (g' 22).toNat (g' 20).toNat
+        (ProverAsm.Model.Merkle.Builder.climbHeight 4 (g' 20).toNat) q → Nd q)
+    (hN7 : ∀ g' d, c.P5 g' d → Keep g g' → 6 ≤ j →
+      ∀ q, c.groupNd (g' 21).toNat 0 (g' 20).toNat (Nat.log2 (g' 20).toNat) q → Nd q) :
+    Eventually tr (fun s => (6 ≤ j ∧ c.Done s) ∨ AtStop s ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ j ≤ 4 ∧ Keep g g') st := by
+  refine Cfg.spec2R node (fun _ => c.Hx)
+    (fun i g' d => (if i = 5 then False else fact c i g' d) ∧ (i ≤ 5 → j ≤ 4) ∧ Keep g g' ∧ (j ≤ 4 → i ≤ 4))
+    (μ c) (fun i gi sti hA => ?_) (j := j)
+    { hA with p := ⟨by rw [ite_eq_right hj]; exact hA.p, fun h => by omega, ⟨rfl, rfl, rfl, rfl⟩, id⟩ }
+  obtain ⟨hf, hj5, hKi, hj4⟩ := hA.p
+  by_cases h5 : i = 5
+  · subst h5; simp at hf
+  rw [ite_eq_right h5] at hf
+  have h6j : 6 ≤ i → 6 ≤ j := fun hi => by
+    rcases Nat.lt_or_ge j 5 with hj' | hj'
+    · have := hj4 (by omega); omega
+    · omega
+  refine (complete_stepN hlift hk hp hHM i h5 gi sti { hA with p := hf }
+    (fun h e => hN1 gi sti.data h hKi (hj5 (by omega))) fun h e => hN7 gi sti.data h hKi (h6j (by omega))).monoR
+    fun s h => ?_
+  rcases h with (⟨hi5, h⟩ | h) | ⟨j', g', h, hlt, hK4, h6⟩
+  · exact .inl (.inl ⟨h6j (by omega), h⟩)
+  · exact .inl (.inr (.inl h))
+  · have hK' : Keep gi g' := by
+      rcases Nat.lt_or_ge i 5 with h' | h'
+      · exact (hK4 (by omega)).2
+      · exact (h6 (by omega)).2
+    have hi4 : j' ≤ 5 → i ≤ 4 := fun hj' => by
+      rcases Nat.lt_or_ge i 6 with h' | h'
+      · omega
+      · have := (h6 h').1; omega
+    by_cases h5' : j' = 5
+    · subst h5'
+      exact .inl (.inr (.inr ⟨g', h, hj5 (by have := hi4 le_rfl; omega), keep_trans hKi hK'⟩))
+    · refine .inr ⟨j', g', { h with p := ⟨by rw [ite_eq_right h5']; exact h.p,
+        fun hj' => hj5 (by have := hi4 hj'; omega), keep_trans hKi hK', fun hj' => ?_⟩ }, hlt⟩
+      have := (hK4 (hj4 hj')).1
+      omega
+
+/-- `to_xaddN` for the whole nodes' buffer. -/
 theorem to_xaddR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
     (hp : PreC c) (hHM : HashManyR c tr) {j : Nat} (hj : j ≠ 5)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually tr (fun s => (6 ≤ j ∧ c.Done s) ∨ AtStop s ∨
-      ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ j ≤ 4 ∧ Keep g g') st := by
-  refine Cfg.spec2R node (fun _ => c.Hx)
-    (fun i g' d => (if i = 5 then False else fact c i g' d) ∧ (i ≤ 5 → j ≤ 4 ∧ Keep g g') ∧ (j ≤ 4 → i ≤ 4))
-    (μ c) (fun i gi sti hA => ?_) (j := j)
-    { hA with p := ⟨by rw [ite_eq_right hj]; exact hA.p, fun h => ⟨by omega, rfl, rfl, rfl, rfl⟩, id⟩ }
-  obtain ⟨hf, hinv, hj4⟩ := hA.p
-  by_cases h5 : i = 5
-  · subst h5; simp at hf
-  rw [ite_eq_right h5] at hf
-  refine (complete_stepR hlift hk hp hHM i h5 gi sti { hA with p := hf }).monoR fun s h => ?_
-  rcases h with (⟨hi5, h⟩ | h) | ⟨j', g', h, hlt, hK4, h6⟩
-  · refine .inl (.inl ⟨?_, h⟩)
-    rcases Nat.lt_or_ge j 5 with hj' | hj'
-    · exact absurd (hj4 (by omega)) (by omega)
-    · omega
-  · exact .inl (.inr (.inl h))
-  · have hi4 : j' ≤ 5 → i ≤ 4 := fun hj' => by
-      rcases Nat.lt_or_ge i 6 with h' | h'
-      · omega
-      · have := h6 h'; omega
-    by_cases h5' : j' = 5
-    · subst h5'
-      obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 le_rfl; omega)
-      exact .inl (.inr (.inr ⟨g', h, hj4, keep_trans hKg (hK4 (hi4 le_rfl)).2⟩))
-    · refine .inr ⟨j', g', { h with p := ⟨by rw [ite_eq_right h5']; exact h.p, fun hj' => ?_, fun hj' => ?_⟩ },
-        hlt⟩
-      · obtain ⟨hj4, hKg⟩ := hinv (by have := hi4 hj'; omega)
-        exact ⟨hj4, keep_trans hKg (hK4 (hi4 hj')).2⟩
-      · have := (hK4 (hj4 hj')).1
-        omega
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ j ≤ 4 ∧ Keep g g') st :=
+  to_xaddN (Nd := c.buf) hlift hk hp hHM hj hA (fun _ _ h _ _ => hp.p10_buf h) fun _ _ h _ _ => hp.p5_buf h
 
 /-- **To the `lock xadd`** (`to_xaddR`). -/
 theorem to_xadd (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {j : Nat} (hj : j ≠ 5)

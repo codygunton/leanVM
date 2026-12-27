@@ -18,6 +18,7 @@ module gives boundary `3`, right after the block's first `lock xadd`, and the se
 - `sinkAt3_rep`, `sinkAt3_stable`: the fields `rep` and `stable`. The snapshot reads the past memory and the call's
   stack, so another claim's step keeps it.
 - `sinkAt2_seg`: the field `seg` at boundary `2`, with its three ends. `Rd`, `Wr` and `L` are parameters.
+  `sinkAt2_segN`: the same, and the sets hold the nodes of the block's climb alone.
 
 The definition does not fix how many arrivals the claim has made. Only `loc` and `XaddBack` name its place.
 
@@ -345,8 +346,10 @@ theorem sinkAt3_of {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc prove
 
 /-- **The field `seg` of `SinkCodeSteps`** at boundary `2`, for access sets that hold the segment's (`arriveRd`,
 `arriveWr`) and words `L` that hold each counter that memory has (`hLc`). Its ends are a stop, the `lock xadd` with one
-step after it into boundary `3`, and, for a block that is the whole level of the cut, boundary `3` itself. -/
-theorem sinkAt2_seg {ka kq : Nat}
+step after it into boundary `3`, and, for a block that is the whole level of the cut, boundary `3` itself.
+
+The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block's climb (`blockClimb`). -/
+theorem sinkAt2_segN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
@@ -360,8 +363,9 @@ theorem sinkAt2_seg {ka kq : Nat}
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
     (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, arriveRd Ss m0 pin (callRows cx m0 msg pin w i).length m q → Rd q)
-    (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
+    (hNd : ∀ q, blockClimb cx m0 pin (callRow cx m0 msg pin w i) q → Nd q)
+    (hRd : ∀ q, arriveRdN Ss m0 pin (callRows cx m0 msg pin w i).length m Nd q → Rd q)
+    (hWr : ∀ q, arriveWrN Ss m Nd q → Wr q) :
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
@@ -374,8 +378,8 @@ theorem sinkAt2_seg {ka kq : Nat}
   have hlen : 2 + 1 < segs.length := Nat.lt_of_lt_of_eq (show 2 + 1 < 67 by decide)
     (pSegs_length_eq cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).symm
-  obtain ⟨x, m1, hT, hp1, hsh, hA, hloc, hin, hrun⟩ := sinkAt2_arriveT hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl
-    hleaf hSl hSc hb hHM hS0 hRd hWr
+  obtain ⟨x, m1, hT, hp1, hsh, hA, hloc, hin, hrun⟩ := sinkAt2_arriveN hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl
+    hleaf hSl hSc hb hHM hS0 hNd hRd hWr
   have hrsp : rspOf m1 = rspOf m := (Sink.rspOf_tail hT).trans rfl
   -- the return address, from `absorb`'s epilogue
   have hrw : ∀ s2 : MachineState, AbsorbEnd rt Ss ka σ₀ m1 x.1 pin (flagsHeld m0 (clearFlag (frameAt m0 1344)
@@ -403,6 +407,35 @@ theorem sinkAt2_seg {ka kq : Nat}
       ⟨_, st₁.data.dmem, σ₀, x.1, _, _, m1, hsh, hT, hp1, hA, Or.inr ⟨hdn, hr⟩, fun _ _ ↦ rfl⟩
       ⟨st₁.data.dmem, hrw st₁ hr, fun _ _ ↦ rfl⟩))
 
+/-- `sinkAt2_segN` for the whole nodes' buffer. -/
+theorem sinkAt2_seg {ka kq : Nat}
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {Rd Wr : BitVec 64 → Prop} {L : DataMem → List (BitVec 64 × Nat)}
+    (hLc : ∀ d j u, InUnits (2 ^ codeLogOf m0) j u → (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ L d) {c : Claim}
+    {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
+    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
+    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
+      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
+    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
+    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
+    (hRd : ∀ q, arriveRd Ss m0 pin (callRows cx m0 msg pin w i).length m q → Rd q)
+    (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
+    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
+      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
+    let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
+    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
+      (fun st₁ ↦ AtStop st₁ ∨
+        (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
+          step1 Host.exe st₁ (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
+        SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s') st :=
+  sinkAt2_segN (Nd := InRange pin.np (32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 4 m0).cut - 1)))
+    hpa hpq h hS hRI hps hcx hfa hSs hLc h2 hsees hbl hleaf hSl hSc hb hHM hS0
+    (fun _ hq ↦ climbSet_buf rfl hq) hRd hWr
+
 end
 
 end
@@ -413,6 +446,7 @@ end
 #guard_axioms sinkAt3_stable
 #guard_axioms absorbEnd_ret
 #guard_axioms sinkAt3_of
+#guard_axioms sinkAt2_segN
 #guard_axioms sinkAt2_seg
 
 end ProverAsm.Commit.X64.Keep

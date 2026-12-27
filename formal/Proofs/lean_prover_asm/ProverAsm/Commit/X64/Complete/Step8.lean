@@ -81,8 +81,10 @@ theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec
 end PreC
 
 /-- **From the outer loop's head**, to the climb's loop or after it, under any step relation that takes the
-steps within `complete`'s accesses. -/
-theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c8_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
     Eventually tr (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st := by
@@ -110,7 +112,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       decide (0 < climbHeight 4 (g 20).toNat) := by
     rw [ult_toNat, hLH]
     simp
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w8
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w8
     ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no level to climb: after the climb
@@ -149,6 +151,13 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     · show 0 < (hSym.eval _).toNat
       rw [hHv]
       exact hH0
+
+/-- `c8_stepN` for the whole nodes' buffer. -/
+theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
+    Eventually tr (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
+  c8_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **From the outer loop's head** (`c8_stepR`). -/
 theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

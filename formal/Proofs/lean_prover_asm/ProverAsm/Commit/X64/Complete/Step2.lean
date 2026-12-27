@@ -47,9 +47,21 @@ theorem Call.whole_shape {stc : Builder} {L n h : Nat} (hN : c.N = 2 ^ h)
   rw [hlog] at hL
   exact ⟨hL, hn.trans (shiftRight_two_pow hN hL)⟩
 
+/-- The nodes of the climb at `c5` are in the nodes' buffer. -/
+theorem PreC.p5_buf (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h : c.P5 g d) :
+    ∀ q, c.groupNd (g 21).toNat 0 (g 20).toNat (Nat.log2 (g 20).toNat) q → c.buf q := by
+  obtain ⟨t, ⟨-, -, stc, hW, -⟩, -⟩ := h
+  obtain ⟨h, hN, -, -, -⟩ := hp.shape
+  obtain ⟨-, hn⟩ := Call.whole_shape hN hW
+  obtain ⟨-, hw, hcL, hL, -⟩ := hW
+  refine hp.groupNd_buf hcL hL hn ?_ (Nat.zero_mod _) (by omega)
+  rw [hn, Nat.log2_two_pow]
+
 /-- **The whole level's climb**: no level, the return; else the loop; under any step relation that takes the
-steps within `complete`'s accesses. -/
-theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c2_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
     Eventually tr (fun s => AtStop s ∨ c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st := by
@@ -77,7 +89,7 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hg5 : g 5 = c.p := hA.fixed.regs .rdi
   have hst := hM.1
   obtain ⟨-, -, -, -, -, h248, -, h264, -⟩ := hp.b
-  have hin := hp.cut_in2 hA rfl (by decide)
+  have hin := hp.cut_in2N (Nd := Nd) hA rfl (by decide)
   refine At2.walkR hlift hk hA hin (cuts := cuts) (jt := jumpTable code) w2 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hk hA.wf w2_noRet w2P hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
       fun _ h => .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_,
@@ -120,6 +132,13 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     · show 0 < (logSym.eval _).toNat
       rw [hlog]; exact hpos
 
+/-- `c2_stepN` for the whole nodes' buffer. -/
+theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
+    Eventually tr (fun s => AtStop s ∨ c.Done s ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st :=
+  c2_stepN (Nd := c.buf) hlift hk hp hA
+
 /-- **The whole level's climb** (`c2_stepR`). -/
 theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
@@ -128,10 +147,13 @@ theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
   c2_stepR lift_step1 hk hp hA
 
 /-- **A level of the whole level's climb**: `hash_many_from_state_uninit` climbs level `L + t`, to `c5r`, under
-any step relation that takes the steps within `complete`'s accesses. -/
-theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
+any step relation that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyN c Nd tr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st)
+    (hNd : ∀ q, c.groupNd (g 21).toNat 0 (g 20).toNat (Nat.log2 (g 20).toNat) q → Nd q) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
   obtain ⟨t, ⟨hdf, h42, stc, hW, htl, hM, hF⟩, ⟨h43, h25, h30, h26, h28⟩, h29, h29p⟩ := hA.p
@@ -157,7 +179,7 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hst : ∃ nodes units, stc.climb keccakF1600 L 0 n t = { c.st with nodes, units } := hM.1
   obtain ⟨hnw, -, -, -, -⟩ := hp.np_facts
   have hnb : 32 * c.len < 2 ^ 63 := hp.nodesBound
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w5
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w5
     (by simp [AllOf, Stop.RetOk]; rfl)
     ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hs := hp.frame_leaf hA rfl hm e5_ww
@@ -204,7 +226,10 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rfl
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm'
     hrdi hrsi hrdx hrcx hr8 hr9
-  have hacc := hp.call_acc hN hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrcx hr8 hr9
+  have hacc := hp.call_accN (Nd := Nd) hrsp (j := L + t) (f := 0) (m := n >>> t)
+    (fun q hq => hNd q ⟨t, by omega, by rw [Nat.zero_shiftRight]; exact hq⟩)
+    (fun q hq => hNd q ⟨t + 1, by omega, by rw [Nat.zero_shiftRight, Nat.shiftRight_succ]; exact hq⟩)
+    hrdi hrsi hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
       InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a →
@@ -313,6 +338,14 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       ⟨by rw [e43]; exact h43, by rw [e25]; exact h25, by rw [e30]; exact h30, by rw [e26, e21],
         by rw [e28, e20]⟩, by rw [e29, e20]; exact h29, by rw [e29]; exact h29p⟩
 
+/-- `c5_stepN` for the whole nodes' buffer. -/
+theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
+    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) st :=
+  c5_stepN (Nd := c.buf) hlift hk hp hHM hA (hp.p5_buf hA.p)
+
 /-- **A level of the whole level's climb** (`c5_stepR`). -/
 theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
@@ -321,8 +354,10 @@ theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g 
   c5_stepR lift_step1 hk hp hHM.toR hA
 
 /-- **After a level of the whole level's climb**: the next level, one fewer left, or the return, under any
-step relation that takes the steps within `complete`'s accesses. -/
-theorem c5r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+step relation that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c5r_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g st) :
     Eventually tr (fun s => c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) st := by
@@ -338,7 +373,7 @@ theorem c5r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     congr 1
     simp only [Nat.zero_mod, decide_eq_decide]
     omega
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w5r
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w5r
     ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- another level
@@ -367,6 +402,13 @@ theorem c5r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     rw [show Nat.log2 (g 20).toNat = t + 1 by omega] at hres
     exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
       ((df_leaf hm).trans hdf)))
+
+/-- `c5r_stepN` for the whole nodes' buffer. -/
+theorem c5r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g st) :
+    Eventually tr (fun s => c.Done s ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) st :=
+  c5r_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **After a level of the whole level's climb** (`c5r_stepR`). -/
 theorem c5r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

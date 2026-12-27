@@ -19,8 +19,8 @@ memory now (`nowCall`): the builder is the one that memory represents now, and t
 - `AtNode`: the machine is at `Complete.cXa` in a call with the entry's memory the memory now, the unit filled, with
   `PreC` and the group's facts. `callIn_node`, `sinkClimb_node` give it from the boundary, with `complete`'s
   return (`RetIn`) for the new call, which is one of the sink call too (`CallIn`).
-- `atNode_climbR`: from there the machine reaches the unit's own climb (`Complete.c8`) or the whole level's
-  (`Complete.c2`), with their facts (`P8`, `P2`) for the new call. `to_xaddR` goes on from them.
+- `atNode_climbN`, `atNode_climbR`: from there the machine reaches the unit's own climb (`Complete.c8`) or the whole
+  level's (`Complete.c2`), with their facts (`P8`, `P2`) for the new call. `to_xaddR` goes on from them.
 
 The count of the unit in the builder now is not needed: the comparison reads registers, and the group's facts come from
 the model's run (`groupOk_of_rep`).
@@ -402,9 +402,10 @@ open ProverAsm.Bus.X64.Coarsen (df_leaf)
 
 /-- **The unit is filled: `complete` goes to the next climb.** From `AtNode` the machine reaches the outer loop's head
 (`c8`) with the unit's group, or the whole level's climb (`c2`), with their facts for the call entered again. The steps
-are within `complete`'s accesses for that call. -/
-theorem atNode_climbR [Host] {kq : Nat} {C : Complete.Call} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Complete.Lift C tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+are within `complete`'s accesses for that call. The nodes' bytes are any set `Nd`. -/
+theorem atNode_climbN [Host] {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
+    {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Complete.LiftN C Nd tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     {st : MachineState} (h : AtNode kq C st) :
     Eventually tr (fun s ↦
       (∃ g, At2 kq C.m0 Complete.fsz C.Out C.Hx c8 C.P8 g s ∧ (g 21).toNat = C.level ∧ (g 22).toNat = C.first ∧
@@ -428,7 +429,7 @@ theorem atNode_climbR [Host] {kq : Nat} {C : Complete.Call} {tr : MachineState �
     have hNlt : C.N < 2 ^ 64 := by rw [hN]; exact Nat.pow_lt_pow_right (by decide) (by omega)
     rw [eq_toNat, l256, shr_toNat _ (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hNlt, h32]
   have hsub : (BinOp.apply .sub .W64 (g 33) (g 41)).toNat = (g 33).toNat - (g 41).toNat := sub_toNat h41le
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := Complete.cuts)
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := Complete.cuts)
     (jt := jumpTable ProverX64V3Clmul.Commit.MerkleBuilderComplete.code) wXa ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨_, hc, _⟩ ↦ ?_, fun s ⟨hm, hc, hpc⟩ ↦ ?_, fun s ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hc1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 38) (g 44)) (g 31))) = true := hc.1
@@ -463,6 +464,17 @@ theorem atNode_climbR [Host] {kq : Nat} {C : Complete.Call} {tr : MachineState �
     show C.Whole C.st (g 24).toNat (g 31).toNat
     rw [h24, h31]
     exact hwh hwe'
+
+/-- `atNode_climbN` for the whole nodes' buffer. -/
+theorem atNode_climbR [Host] {kq : Nat} {C : Complete.Call} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Complete.Lift C tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    {st : MachineState} (h : AtNode kq C st) :
+    Eventually tr (fun s ↦
+      (∃ g, At2 kq C.m0 Complete.fsz C.Out C.Hx c8 C.P8 g s ∧ (g 21).toNat = C.level ∧ (g 22).toNat = C.first ∧
+        (g 20).toNat = C.n ∧ C.n ≠ C.N >>> C.level) ∨
+      ∃ g, At2 kq C.m0 Complete.fsz C.Out C.Hx c2 C.P2 g s ∧ (g 21).toNat = C.level ∧ (g 20).toNat = C.n ∧
+        C.n = C.N >>> C.level) st :=
+  atNode_climbN (Nd := C.buf) hlift hk h
 
 end
 
@@ -577,6 +589,7 @@ end
 #guard_axioms preC_of_pre
 #guard_axioms RetIn.move
 #guard_axioms callIn_node
+#guard_axioms atNode_climbN
 #guard_axioms atNode_climbR
 #guard_axioms sinkClimb_node
 
