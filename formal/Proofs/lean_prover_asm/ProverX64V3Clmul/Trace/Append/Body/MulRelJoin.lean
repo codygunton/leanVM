@@ -32,7 +32,10 @@ theorem AtMOpen.release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off)
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
       (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       MLoopEndAt rt S C m σT d0 m0 σL hv l ∧ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st ∧
-      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧
+      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧ Kept st.data.dmem (mview K0 C Sd o.data).dmem ∧
+      (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
+        (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWay rt C m σ l (mview K0 C Sd o.data).dmem ∧
+      rspOf (mview K0 C Sd o.data) = C.F - 8#64 ∧ reg (mview K0 C Sd o.data) .rdi = C.p ∧
       Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Kraken.label! ".LRowSetAppend_203" ∧
         ∃ s, MOut K0 C.p C.F s ∧ XRelW C.p C.F s.data.dmem s'.data ∧
           ProverAsm.Runtime.Woken C.T C.wp σ.thr (mview K0 C Sd o.data).dmem s.data.dmem ∧
@@ -42,9 +45,9 @@ theorem AtMOpen.release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off)
               (tLayout .mul C hv dp cp).n)
             (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l (mview K0 C Sd o.data)
             { mview K0 C Sd o.data with dmem := s.data.dmem } σ'' l') o := by
-  obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hev⟩ :=
+  obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hrdi, hev⟩ :=
     AtMOpen.dispatch (Sw := Sw) hd h hcode hpT h56 hbud ho hrf
-  exact ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hev.bind fun s ⟨_, _, hWt, hE', hwk, hout, hvs⟩ ↦
+  exact ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hrdi, hev.bind fun s ⟨_, _, hWt, hE', hwk, hout, hvs⟩ ↦
     (mrel_sel hcode hout hvs).mono fun _ ⟨h1, h2⟩ ↦ ⟨h1, s, hout, h2, hwk, hWt, hE'⟩⟩
 
 end

@@ -135,7 +135,10 @@ theorem AtMOpen.dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
       (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       MLoopEndAt rt S C m σT d0 m0 σL hv l ∧ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st ∧
-      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧
+      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧ Kept st.data.dmem (mview K0 C Sd o.data).dmem ∧
+      (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
+        (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWay rt C m σ l (mview K0 C Sd o.data).dmem ∧
+      rspOf (mview K0 C Sd o.data) = C.F - 8#64 ∧ reg (mview K0 C Sd o.data) .rdi = C.p ∧
       Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (K0 + mwaitOffset + 18) ∧
         Quiet.Inv (xwaitCtx C.p (mview K0 C Sd o.data)) (K0 + mwaitOffset) mwaitTable s ∧
         (∃ j, Waited C.p j s.data.dmem) ∧
@@ -146,7 +149,7 @@ theorem AtMOpen.dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off
           { mview K0 C Sd o.data with dmem := s.data.dmem } σ'' lines') ∧
         ProverAsm.Runtime.Woken C.T C.wp σ.thr (mview K0 C Sd o.data).dmem s.data.dmem ∧
         MOut K0 C.p C.F s ∧ XVals C.p s.data.dmem) o := by
-  obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hrsp, hr13, hrbp, hguard, hvals, O, J1, J2⟩ :=
+  obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hr13, hrbp, hguard, hvals, O, J1, J2⟩ :=
     AtMOpen.openJob (Sw := Sw) h hcode hbud ho
   have hT : 2 ≤ C.T := hs.2.2.1
   have hP := h.toAppendCallPre
@@ -174,7 +177,7 @@ theorem AtMOpen.dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off
     unfold ProverAsm.Runtime.poolBytes
     omega
   have e : C.p = reg (mview K0 C Sd o.data) .rdi := O.site.rdi.symm
-  refine ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, ?_⟩
+  refine ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, e.symm, ?_⟩
   refine (ClaimRunIn.dispatch hd hA
     (Drow.trampoline_in hpT rt h56 (tLayout .mul C hv dp cp) (Parts.tpos_consecutive (C.Q .mul) (C.start .mul)) (Tbl.vt .mul)
       C.cell)

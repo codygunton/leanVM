@@ -48,6 +48,23 @@ theorem mview_agree (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (K0 : N
     · exact hw hx.win
   · exact hjob q hq
 
+/-- **The `MUL` view's memory is `POOL`'s test's** but for the `Pool`, the return slot at `F - 8` and the guard's word at
+`F + 24`: the lock and the window write the `Pool`, the guard `F + 24`, the call `F - 8`. -/
+theorem mview_st (K0 : Nat) {st : MachineState} {n : Nat} {mL : MachineData} {o : MachineState}
+    (hd : mL.dmem = st.data.dmem) (x : OpenG C 24 .mul n mL o.data) :
+    ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
+      (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q := by
+  intro q hp hr hg
+  have hw : ¬ WinW C.p q := fun hw ↦ hp (WinW.pool hw).1
+  rw [mview_mem, Open.put_off hr]
+  show (Open.put (Open.put o.data.dmem _ _ 8) C.p _ 8).get? q = _
+  rw [Open.put_off fun h1 ↦ hw (.inl h1), Open.put_off fun h0 ↦ hw (.inr (.inr (.inl h0)))]
+  refine (x.same q fun hx ↦ ?_).trans (by rw [hd])
+  rcases hx with hx | hx | hx
+  · exact hp (xlockIn hx)
+  · exact hg hx
+  · exact hw hx.win
+
 /-- **`GLOBAL_PANIC_COUNT` at the `MUL` table's `POOL` test** is the entry's `0` (`NoPanic`): a static, kept by the job's state
 (`MJobW.keepK`) and `IN_TASK`'s set. -/
 theorem MPool.gpc {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem}
@@ -76,7 +93,9 @@ theorem AtMOpen.openJob {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : 
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
       (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       MLoopEndAt rt S C m σT d0 m0 σL hv l ∧ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st ∧
-      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧
+      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧ Kept st.data.dmem (mview K0 C Sd o.data).dmem ∧
+      (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
+        (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWay rt C m σ l (mview K0 C Sd o.data).dmem ∧
       rspOf (mview K0 C Sd o.data) = C.F - 8#64 ∧ reg (mview K0 C Sd o.data) .r13 = C.p ∧
       reg (mview K0 C Sd o.data) .rbp = 0 ∧
       WordAt (mview K0 C Sd o.data).dmem (slot C.F 24) 8 (C.p + BitVec.ofNat 64 536).toNat ∧
@@ -133,7 +152,8 @@ theorem AtMOpen.openJob {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : 
       inRange_off0 hi (by decide)
     have hfx := h.toAppendCallPre.fixed _ (.inl (CallG.fixed_of (.inr (.inl (.inr (.inr hq))))))
     exact hag _ (fun hp ↦ ((h.pool hT).statics _ hp).2 hq) (.inl fun hl ↦ hfx.2.2.2.1 (h.toAppendCallPre.low_scr hl))
-  exact ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hrsp, hr13, hrbp, hguard, hvals, O, J⟩
+  exact ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hK, mview_st (Sd := Sd) K0 hd x, O.way,
+    hrsp, hr13, hrbp, hguard, hvals, O, J⟩
 
 end
 
@@ -215,6 +235,7 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mview_agree
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mview_st
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MPool.gpc
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.openJob
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mopen_resultFree
