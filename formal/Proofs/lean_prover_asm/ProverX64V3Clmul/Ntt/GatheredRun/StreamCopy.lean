@@ -106,6 +106,14 @@ variable {d0 : DataMem} {dst : Nat → BitVec 64} {s pass base sp : BitVec 64} {
 
 /-! ## The memory of a copy -/
 
+/-- `Lines` with fewer bytes off the lines. -/
+theorem Lines.mono {Off' : BitVec 64 → Prop} (L : Lines d0 dst s pass n J Off Rd Wr) (h : ∀ q, Off' q → Off q) :
+    Lines d0 dst s pass n J Off' Rd Wr :=
+  { L with
+    apart := fun c hc q hq => ⟨(L.apart c hc q hq).1, (L.apart c hc q hq).2.1,
+      fun hq' => (L.apart c hc q hq).2.2 (h q hq')⟩
+    read := fun q hq => L.read q (hq.imp_right fun hq => hq.imp_right (h q)) }
+
 theorem Moved.zero (d0 : DataMem) (dst : Nat → BitVec 64) (s : BitVec 64) : Moved d0 d0 dst s 0 :=
   ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ _ => rfl, fun _ h => h⟩
 
