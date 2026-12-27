@@ -52,20 +52,20 @@ sym_walk wXOpen := run xwinSeg (jumpTable xwinSeg) [8] 0 xwinS
 section
 variable [Host]
 
-/-- **At the opening**, from the machine `mL` at the lock to `md`: memory changed only at the lock's word (now `1`), the guard's
-word and `WinP`: the job's environment `F + 96`, vtable `Tbl.vt .xor` and `n` tasks, `counter` and `exited` `0`; `Pool::entry`
-still closed; RSP, R15 and the direction flag as at the lock; R13 the pool, RBP `0`. No register holds the lock: the guard's
-word does. -/
-structure XOpenSt (C : CallG) (n : Nat) (mL md : MachineData) : Prop where
+/-- **At the opening, for table `tb`**, from the machine `mL` at the lock to `md`: memory changed only at the lock's word (now
+`1`), the guard's word at `F + gs` and `WinP`: the job's environment `F + 96`, vtable `Tbl.vt tb` and `n` tasks, `counter` and
+`exited` `0`; `Pool::entry` still closed; RSP, R15 and the direction flag as at the lock; R13 the pool, RBP `0`. No register
+holds the lock: the guard's word does. -/
+structure OpenG (C : CallG) (gs : Nat) (tb : Tbl) (n : Nat) (mL md : MachineData) : Prop where
   kept : Kept mL.dmem md.dmem
   same : SameOutside mL.dmem md.dmem
-    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F 24) 8 q ∨ WinP C.p q)
+    (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F gs) 8 q ∨ WinP C.p q)
   lock : WordAt md.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  guard : WordAt md.dmem (slot C.F 24) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
+  guard : WordAt md.dmem (slot C.F gs) 8 (C.p + BitVec.ofNat 64 poolDispatchLock).toNat
   counter : WordAt md.dmem (C.p + BitVec.ofNat 64 poolCounter) 8 0
   exited : WordAt md.dmem (C.p + BitVec.ofNat 64 poolExited) 8 0
   data : WordAt md.dmem (C.p + BitVec.ofNat 64 poolJob) 8 (slot C.F 96).toNat
-  vtable : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 8)) 8 (Tbl.vt .xor).toNat
+  vtable : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 8)) 8 (Tbl.vt tb).toNat
   tasks : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 16)) 8 n
   shut : ∃ v, entryClosed ≤ v ∧ WordAt md.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v
   df : md.df = mL.df
@@ -73,6 +73,19 @@ structure XOpenSt (C : CallG) (n : Nat) (mL md : MachineData) : Prop where
   r15 : reg md .r15 = reg mL .r15
   r13 : reg md .r13 = C.p
   rbp : reg md .rbp = 0
+
+/-- **At the `XOR` table's opening** (`OpenG` at the guard's `F + 24`). -/
+abbrev XOpenSt (C : CallG) (n : Nat) (mL md : MachineData) : Prop := OpenG C 24 .xor n mL md
+
+/-- **What the window's head does to the opening store**, for layout `L` and table `tb`: it writes only the `Pool` (region 0),
+there only `counter`, `exited` (`0`) and the job's words: the environment (`L.dat`), `tb`'s vtable and the task count
+(`L.cnt`); RSP (`L.sp`), R15, R13, RBP kept. -/
+def OpenLeaf (L : LockLay) (tb : Tbl) (S' : SState) : Prop :=
+  writesIn [0] S' = true ∧ keepsOff 0 640 [(128, 136), (384, 392), (512, 536)] S'.mem = true ∧
+    wroteAt 0 128 8 (.lit 0) S'.mem = true ∧ wroteAt 0 384 8 (.lit 0) S'.mem = true ∧ wroteAt 0 512 8 L.dat S'.mem = true ∧
+    wroteAt 0 520 8 (.label (Tbl.vtLabel tb)) S'.mem = true ∧ wroteAt 0 528 8 L.cnt S'.mem = true ∧
+    S'.reg .rsp = some L.sp ∧ S'.reg .r15 = some (.reg .r15) ∧ S'.reg .r13 = some (.ptr 0 0) ∧
+    S'.reg .rbp = some (.reg .rbp)
 
 /-- **At the opening store** (`movq $0, 256(%r13)`, directive 8 of block 54): the state `o` of the pool's contract. -/
 def AtXOpen (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
@@ -88,6 +101,57 @@ public section
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+
+/-- **A window's head's leaf gives `OpenG`** (`append_xopen`'s `post`, for layout `L` and table `tb`), from the guard's end `ms`
+(`GuardedG` from the lock's machine `mL`) with `Pool::entry` closed there. -/
+theorem openG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : MachineData} (x : GuardedG C L.gs mL ms)
+    (hshut : ∃ v, entryClosed ≤ v ∧ WordAt ms.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v)
+    (hwf : (winEnv C ms [] []).WFRo) (winOff : ∀ q, WinP C.p q → ¬ InRange (slot C.F L.gs) 8 q)
+    (hsp : L.sp.eval (winEnv C ms [] []) = reg ms .rsp) (hdat : L.dat.eval (winEnv C ms [] []) = slot C.F 96)
+    (hcnt : (L.cnt.eval (winEnv C ms [] [])).toNat = n) {S' : SState} {d : MachineData}
+    (hm : Match (winEnv C ms [] []) S' d) (hl : OpenLeaf L tb S') : OpenG C L.gs tb n mL d := by
+  obtain ⟨hwi, hko, w128, w384, w512, w520, w528, hsp', h15, h13, hbp⟩ := hl
+  have hb0 : (winEnv C ms [] []).regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
+  have kept : Kept ms.dmem d.dmem := hm.kept_ro hwf
+  have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
+      WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval (winEnv C ms [] [])).toNat := fun ho hw ↦
+    wordAt_of_bytesAt (hm.bytesAt_write hb0 ho (wroteAt_get hw))
+  -- Off `WinP`, memory is as at the guard.
+  have sameW : ∀ q, ¬ WinP C.p q → d.dmem.get? q = ms.dmem.get? q := fun q hq ↦ by
+    by_cases hin : InRange C.p ProverAsm.Runtime.poolBytes q
+    · have hi : (q - C.p).toNat < 640 := hin
+      have hoff : ∀ ab ∈ [((128 : Nat), (136 : Nat)), (384, 392), (512, 536)],
+          ¬ (ab.1 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < ab.2) := by
+        intro ab hab ⟨h1, h2⟩
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
+        refine hq ?_
+        unfold WinP InRange poolCounter poolExited poolJob
+        rcases hab with rfl | rfl | rfl <;> simp only at h1 h2 <;> bv_omega
+      have := hm.mem 0 C.p ProverAsm.Runtime.poolBytes hb0 (q - C.p).toNat hi
+      unfold memByte at this
+      rw [keepsOff_none hko hi hoff, addr_of_sub'] at this
+      exact this
+    · refine get?_of_unwritten hm hwf hwi fun r' hr b sz hb hin' ↦ ?_
+      rw [List.mem_singleton] at hr
+      subst hr
+      rw [hb0] at hb
+      cases hb
+      exact hin hin'
+  have hdata := wr (by decide) w512
+  rw [hdat] at hdata
+  have htasks := wr (by decide) w528
+  rw [hcnt] at htasks
+  obtain ⟨v, hv1, hwv⟩ := hshut
+  exact ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ by
+      simp only [not_or] at hq
+      exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
+    x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.win.pool.2 (inRange_ofLt hi),
+    x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ winOff _ hw (inRange_ofLt hi),
+    wr (by decide) w128, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
+    ⟨v, hv1, hwv.of_agree fun i hi ↦ sameW _ fun hw ↦ by
+      unfold WinP InRange poolCounter poolExited poolJob poolEntry at hw; bv_omega⟩,
+    hm.df.trans x.df, ((hm.regs .rsp _ hsp').trans hsp).trans x.rsp, (hm.regs .r15 _ h15).trans x.r15,
+    (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbp _ hbp).trans x.rbp⟩
 
 /-- **The window's head in `RowSet::append`'s `XOR` publication** (x86-64): from the guard (`AtXGuarded`), for a call with
 `AppendCallSite`, the pinned code, placed at `K0`, writes the job's words, the counter and `exited` and reaches the opening store
@@ -118,88 +182,39 @@ theorem append_xopen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
       poolLow _ ⟨hT, .inl hin⟩ (slot_range_low hF (by omega) hs)).trans (r.poolMem h hT _ ⟨hT, .inl hin⟩)
     unfold InRange poolDispatchLock poolEntry at hl; bv_omega
   -- The walk: region 0 the `Pool`.
-  let env : Env := { Env.ofMachine st.data [(C.p, ProverAsm.Runtime.poolBytes)] with roRegions := [] }
+  let env : Env := winEnv C st.data [] []
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ x.kept _ (hmapP i hi), hnwP⟩, trivial⟩ ?_
     intro r' r'' b b' m' m'' _ hne h1 h2
     have h1' : r' < 1 := (List.getElem?_eq_some_iff.mp h1).1
     have h2' : r'' < 1 := (List.getElem?_eq_some_iff.mp h2).1
     omega
-  have hb0 : env.regions[0]? = some (C.p, ProverAsm.Runtime.poolBytes) := rfl
   have hm0 : Match env xwinS st.data := by
     refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .r13 = C.p + BitVec.ofInt 64 0
     rw [x.r13, add_ofInt_zero]
-  have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0] S' = true →
-      keepsOff 0 640 [(128, 136), (384, 392), (512, 536)] S'.mem = true →
-      wroteAt 0 128 8 (.lit 0) S'.mem = true → wroteAt 0 384 8 (.lit 0) S'.mem = true →
-      wroteAt 0 512 8 (.bin .add .W64 (.reg .rsp) (.lit 96)) S'.mem = true →
-      wroteAt 0 520 8 (.label (Tbl.vtLabel .xor)) S'.mem = true → wroteAt 0 528 8 (.reg .r15) S'.mem = true →
-      S'.reg .rsp = some (.reg .rsp) → S'.reg .r15 = some (.reg .r15) → S'.reg .r13 = some (.ptr 0 0) →
-      S'.reg .rbp = some (.reg .rbp) →
-      XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL d := by
-    intro S' d hm hwi hko w128 w384 w512 w520 w528 hsp' h15 h13 hbp
-    have kept : Kept st.data.dmem d.dmem := hm.kept_ro hwf
-    have wr : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 640 → wroteAt 0 o 8 v S'.mem = true →
-        WordAt d.dmem (C.p + BitVec.ofNat 64 o) 8 (v.eval env).toNat := fun ho hw ↦
-      wordAt_of_bytesAt (hm.bytesAt_write hb0 ho (wroteAt_get hw))
-    -- Off `WinP`, memory is as at the guard.
-    have sameW : ∀ q, ¬ WinP C.p q → d.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ by
-      by_cases hin : InRange C.p ProverAsm.Runtime.poolBytes q
-      · have hi : (q - C.p).toNat < 640 := hin
-        have hoff : ∀ ab ∈ [((128 : Nat), (136 : Nat)), (384, 392), (512, 536)],
-            ¬ (ab.1 ≤ (q - C.p).toNat ∧ (q - C.p).toNat < ab.2) := by
-          intro ab hab ⟨h1, h2⟩
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-          refine hq ?_
-          unfold WinP InRange poolCounter poolExited poolJob
-          rcases hab with rfl | rfl | rfl <;> simp only at h1 h2 <;> bv_omega
-        have := hm.mem 0 C.p ProverAsm.Runtime.poolBytes hb0 (q - C.p).toNat hi
-        unfold memByte at this
-        rw [keepsOff_none hko hi hoff, addr_of_sub'] at this
-        exact this
-      · refine get?_of_unwritten hm hwf hwi fun r' hr b sz hb hin' ↦ ?_
-        rw [List.mem_singleton] at hr
-        subst hr
-        rw [hb0] at hb
-        cases hb
-        exact hin hin'
-    have winOff : ∀ q, WinP C.p q → ¬ InRange (slot C.F 24) 8 q := fun q hw hs ↦
-      poolLow q ⟨hT, .inl hw.win.pool.1⟩ (slot_range_low hF (by omega) hs)
-    have eData : (Sym.bin .add .W64 (.reg .rsp) (.lit 96)).eval env = slot C.F 96 := by
-      show BinOp.apply .add .W64 (reg st.data .rsp) (BitVec.ofNat 64 96) = _
-      rw [hsp, add_apply]
-      rfl
-    have eTasks : ((Sym.reg .r15).eval env).toNat = (C.Q .xor).idx (C.Q .xor).P 0 := by
-      show (reg st.data .r15).toNat = _
-      rw [x.r15, r.r15, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
-    have hdata := wr (by decide) w512
-    rw [eData] at hdata
-    have htasks := wr (by decide) w528
-    rw [eTasks] at htasks
-    obtain ⟨v, hv1, hwv⟩ := hshut
-    exact ⟨fun q hq ↦ kept q (x.kept q hq), fun q hq ↦ by
-        simp only [not_or] at hq
-        exact (sameW q hq.2.2).trans (x.same q (not_or.2 ⟨hq.1, hq.2.1⟩)),
-      x.lock.of_agree fun i hi ↦ sameW _ fun hw ↦ hw.win.pool.2 (inRange_ofLt hi),
-      x.guard.of_agree fun i hi ↦ sameW _ fun hw ↦ winOff _ hw (inRange_ofLt hi),
-      wr (by decide) w128, wr (by decide) w384, hdata, wr (by decide) w520, htasks,
-      ⟨v, hv1, hwv.of_agree fun i hi ↦ sameW _ fun hw ↦ by
-        unfold WinP InRange poolCounter poolExited poolJob poolEntry at hw; bv_omega⟩,
-      hm.df.trans x.df, (hm.regs .rsp _ hsp').trans x.rsp, (hm.regs .r15 _ h15).trans x.r15,
-      (hm.regs .r13 _ h13).trans (add_ofInt_zero C.p), (hm.regs .rbp _ hbp).trans x.rbp⟩
+  have winOff : ∀ q, WinP C.p q → ¬ InRange (slot C.F 24) 8 q := fun q hw hs ↦
+    poolLow q ⟨hT, .inl hw.win.pool.1⟩ (slot_range_low hF (by omega) hs)
+  have hdat : xorLay.dat.eval env = slot C.F 96 := by
+    show BinOp.apply .add .W64 (reg st.data .rsp) (BitVec.ofNat 64 96) = _
+    rw [hsp, add_apply]
+    rfl
+  have hcnt : (xorLay.cnt.eval env).toNat = (C.Q .xor).idx (C.Q .xor).P 0 := by
+    show (reg st.data .r15).toNat = _
+    rw [x.r15, r.r15, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   have hpc0 : st.pc = Host.addrOf (K0 + b54Offset + 0) := hpc.trans (by rw [Nat.add_zero])
   refine walk_then hp wXOpen hwf ⟨trivial, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
   exact .done _ ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc', hn, hT, r,
-    post hm' (by decide) (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-      rfl rfl rfl rfl⟩
+    openG_post (L := xorLay) (tb := .xor) x hshut hwf winOff rfl hdat hcnt hm' ⟨by decide, by decide +kernel, by decide,
+      by decide, by decide, by decide, by decide, rfl, rfl, rfl, rfl⟩⟩
 
 end
 
 end
 
 #guard_axioms WinP.win
+#guard_axioms openG_post
 #guard_axioms append_xopen
 
 end ProverX64V3Clmul.Trace.Append.Body
