@@ -104,7 +104,9 @@ theorem oct_next (hD : D ≤ 63) (hN : N ≤ D) (h1 : outer ≤ L) (hs : sub < 2
           twiddleOf D (L + 2) (4 * (sub * 2 ^ (L - outer) + b) + 2),
           twiddleOf D (L + 2) (4 * (sub * 2 ^ (L - outer) + b) + 3)]
         ((List.range 8).map fun i => f (b * 2 ^ (N - L) + (i * 2 ^ (N - L - 3) + r)) l)).getD k 0 := by
-  have hle : 3 ≤ N - L := h3 ▸ radixLayers_le (N - L)
+  have hle : 3 ≤ N - L := by
+    have h := radixLayers_le (N - L)
+    rwa [h3] at h
   have hgb := dom_lt h1 hs hb
   obtain ⟨e1, e2⟩ := slabs h1 hle
   unfold sweep
@@ -129,7 +131,9 @@ theorem quad_next (hD : D ≤ 63) (hN : N ≤ D) (h1 : outer ≤ L) (hs : sub < 
           twiddleOf D (L + 1) (2 * (sub * 2 ^ (L - outer) + b)),
           twiddleOf D (L + 1) (2 * (sub * 2 ^ (L - outer) + b) + 1)]
         ((List.range 4).map fun i => f (b * 2 ^ (N - L) + (i * 2 ^ (N - L - 2) + r)) l)).getD k 0 := by
-  have hle : 2 ≤ N - L := h3 ▸ radixLayers_le (N - L)
+  have hle : 2 ≤ N - L := by
+    have h := radixLayers_le (N - L)
+    rwa [h3] at h
   have hgb := dom_lt h1 hs hb
   obtain ⟨e1, e2⟩ := slabs h1 hle
   unfold sweep
@@ -149,7 +153,9 @@ theorem lone_next (hD : D ≤ 63) (hN : N ≤ D) (h1 : outer ≤ L) (hs : sub < 
       sweep (AdditiveNtt.standard D) N outer sub L f (b * 2 ^ (N - L) + (2 ^ (N - L - 1) + r)) l =
         (bfly (twiddleOf D L (sub * 2 ^ (L - outer) + b)) (f (b * 2 ^ (N - L) + r) l)
           (f (b * 2 ^ (N - L) + (2 ^ (N - L - 1) + r)) l)).2 := by
-  have hle : 1 ≤ N - L := h3 ▸ radixLayers_le (N - L)
+  have hle : 1 ≤ N - L := by
+    have h := radixLayers_le (N - L)
+    rwa [h3] at h
   have hgb := dom_lt h1 hs hb
   obtain ⟨e1, e2⟩ := slabs h1 hle
   rw [Nat.pow_one] at e2
