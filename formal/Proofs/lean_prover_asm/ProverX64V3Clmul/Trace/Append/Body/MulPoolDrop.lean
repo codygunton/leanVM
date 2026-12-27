@@ -72,7 +72,8 @@ theorem mul_poolRt (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : ML
 /-- **The pooled `MUL` dispatch's frees** (x86-64): from `.LBB507_203` after the release, with `DrainEnd` from the view `md` to
 `dout` returning the runtime `σ2`, the fix-up and `free`'s contract take the code to `.LBB507_213`: `dst` freed from `σ2` to `σ1`
 (or its capacity `0`), the tasks freed from `σ1` to `σF` (or their capacity `0`), RSP `F`, RBX the `RowSet`, R14 the parts' array,
-the runtime's state at `σF`, the `MUL` table's bytes as at the fix-up's end. -/
+what the runtime's state keeps at `σF` (`RsRt`), the `MUL` table's bytes as at the fix-up's end and not `σF`'s, the frame's words
+from `F + 8` (but the guard's) as at `POOL`'s test. -/
 theorem mul_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hfree : FreeSpec rt S)
     (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) {st : MachineState}
     (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) (r : MRaw rt S C m σT d0 σ hc cp dp dJ st.data)
@@ -95,8 +96,11 @@ theorem mul_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
       ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ stD.data.dmem = d1) ∨
         (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF stD.data.dmem (hv.ptr, 32 * hv.cap.toNat))) ∧
       stD.pc = Host.addrOf (K0 + b260Offset) ∧ reg stD.data .rsp = C.F ∧ stD.data.df = false ∧ reg stD.data .rbx = C.sf ∧
-      reg stD.data .r14 = (C.Q .mul).pp ∧ RtAt rt σF stD.data.dmem ∧
-      ∀ q, TTab .mul C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q) s := by
+      reg stD.data .r14 = (C.Q .mul).pp ∧
+      RsRt rt S m C.F (fun _ ↦ False) (tblCtx C .mul σT d0).hb σF stD.data.dmem ∧
+      (∀ q, TTab .mul C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q ∧ ¬ σF.own q) ∧
+      ∀ o v : Nat, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
+        WordAt stD.data.dmem (slot C.F o) 8 v) s := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hpre := h.pool hT
@@ -261,18 +265,19 @@ theorem mul_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
       fun q hq ↦ ⟨mapE q (hdrRt q hq) (r.kept q (a.rs.hdrOk q hq).1), notOwn2 q (hdrRt q hq),
         notLive2 q (hdrRt q hq) (a.rs.hdrOk q hq).2.2⟩,
       fun _ h ↦ h.elim⟩
-  -- The frame's words the tests read: `POOL`'s test's.
-  have fwE : ∀ {o v : Nat}, 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
-      WordAt stE.data.dmem (slot C.F o) 8 v := fun {o v} h1 h2 hw ↦ hw.of_agree fun i hi ↦ by
+  -- The frame's words but the guard's: `POOL`'s test's.
+  have fwE : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
+      WordAt stE.data.dmem (slot C.F o) 8 v := fun {o v} h8 h1 h2 hw ↦ hw.of_agree fun i hi ↦ by
     have hlow : low C.F S (slot C.F o + BitVec.ofNat 64 i) :=
       slot_range_low hF (o := o) (n := 8) (by omega) (inRange_off0 hi (by decide))
-    refine (hsE _ fun hq ↦ (tabOff _ (fixW _ hq)).2.2.2.1 hlow).trans (frameV (by omega) (.inr h1) h2 i hi)
+    refine (hsE _ fun hq ↦ (tabOff _ (fixW _ hq)).2.2.2.1 hlow).trans (frameV h8 h1 h2 i hi)
   have hEn : C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0 < 2 ^ 62 := hP.rowsLt .mul
   have hc64 : N < 2 ^ 64 := by rw [hN]; unfold chunksOf; omega
-  have hcw : WordAt stE.data.dmem (slot C.F 104) 8 N := fwE (by omega) (by omega) r.words.dcap
-  have hpw : WordAt stE.data.dmem (slot C.F 112) 8 dp.toNat := fwE (by omega) (by omega) r.words.dptr
-  have htc : WordAt stE.data.dmem (slot C.F 56) 8 hv.cap.toNat := fwE (by omega) (by omega) (rT.frameW hP (by omega) hcapT)
-  have htp : WordAt stE.data.dmem (slot C.F 64) 8 hv.ptr.toNat := fwE (by omega) (by omega) J.ptr
+  have hcw : WordAt stE.data.dmem (slot C.F 104) 8 N := fwE (by omega) (by omega) (by omega) r.words.dcap
+  have hpw : WordAt stE.data.dmem (slot C.F 112) 8 dp.toNat := fwE (by omega) (by omega) (by omega) r.words.dptr
+  have htc : WordAt stE.data.dmem (slot C.F 56) 8 hv.cap.toNat :=
+    fwE (by omega) (by omega) (by omega) (rT.frameW hP (by omega) hcapT)
+  have htp : WordAt stE.data.dmem (slot C.F 64) 8 hv.ptr.toNat := fwE (by omega) (by omega) (by omega) J.ptr
   -- `dst` and the tasks' block, live at `σ2`: live at `σ`, no worker's line (their bytes `MSrc`).
   have notLine : ∀ {b : BitVec 64 × Nat}, b ∈ σ.live → 0 < b.2 → (∀ q, InRange b.1 b.2 q → MSrc C m0 σL q) →
       ∀ i < C.T, b ≠ lineBlock (l i) := by
@@ -329,21 +334,31 @@ theorem mul_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   have e13 : K0 + b256Offset + 13 = K0 + b260Offset := by
     have : b256Offset + 13 = b260Offset := by decide
     omega
-  obtain ⟨σF, hrtF, htask, tab2⟩ : ∃ σF, RtAt rt σF st2.data.dmem ∧
+  obtain ⟨σF, hrF, htask, tab2⟩ : ∃ σF, RsRt rt S m C.F (fun _ ↦ False) (tblCtx C .mul σT d0).hb σF st2.data.dmem ∧
       ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ st2.data.dmem = st1.data.dmem) ∨
         (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 st1.data.dmem σF st2.data.dmem (hv.ptr, 32 * hv.cap.toNat))) ∧
-      ∀ q, TTab .mul C hc cp q → st2.data.dmem.get? q = st1.data.dmem.get? q := by
-    rcases hcase2 with ⟨h0, hd⟩ | ⟨h0, σF, x2, -⟩
-    · exact ⟨σ1, hd ▸ hr1.rt, .inl ⟨h0, rfl, hd⟩, fun q _ ↦ by rw [hd]⟩
-    · refine ⟨σF, x2.rt, .inr ⟨h0, x2⟩, fun q hq ↦ ?_⟩
+      ∀ q, TTab .mul C hc cp q → st2.data.dmem.get? q = st1.data.dmem.get? q ∧ ¬ σF.own q := by
+    rcases hcase2 with ⟨h0, hd⟩ | ⟨h0, σF, x2, hrF⟩
+    · exact ⟨σ1, hd ▸ hr1, .inl ⟨h0, rfl, hd⟩, fun q hq ↦ ⟨by rw [hd], (tab1 q hq).2.2.1⟩⟩
+    · refine ⟨σF, hrF, .inr ⟨h0, x2⟩, fun q hq ↦ ?_⟩
       obtain ⟨-, h2, h3, h4, h5⟩ := tab1 q hq
-      exact (x2.keepAt h2 h3 (stkLow h4) h5).1
+      have k := x2.keepAt h2 h3 (stkLow h4) h5
+      exact ⟨k.1, k.2.2⟩
   refine ⟨stE, σ1, st1.data.dmem, σF, hx, ?_, htask, ?_, hrsp2, hdf2, hrbx2.trans (hrbx1.trans hrbxE),
-    hr142.trans (hr141.trans hr14E), hrtF, fun q hq ↦ (tab2 q hq).trans (tab1 q hq).1⟩
+    hr142.trans (hr141.trans hr14E), hrF, fun q hq ↦ ⟨(tab2 q hq).1.trans (tab1 q hq).1, (tab2 q hq).2⟩,
+    fun o v h8 ho ho' hw ↦ ?_⟩
   · rcases hdst with ⟨h0, e, hd⟩ | ⟨h0, x1⟩
     · exact .inl ⟨h0, e, hd⟩
     · exact .inr ⟨h0, x1⟩
   · rw [hpc2, e13]
+  · have hwE := fwE h8 ho ho' hw
+    have hw1 : WordAt st1.data.dmem (slot C.F o) 8 v := by
+      rcases hdst with ⟨-, -, hd⟩ | ⟨h0, x1⟩
+      · rw [hd]; exact hwE
+      · exact x1.frameWord hF hrE (hl1 h0) ho' hwE
+    rcases htask with ⟨-, -, hd⟩ | ⟨h0, x2⟩
+    · rw [hd]; exact hw1
+    · exact x2.frameWord hF hr1 (hl2 h0) ho' hw1
 
 end
 
@@ -384,8 +399,11 @@ theorem AtMOpen.dropped {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off)
           ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ stD.data.dmem = d1) ∨
             (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF stD.data.dmem (hv.ptr, 32 * hv.cap.toNat))) ∧
           stD.pc = Host.addrOf (K0 + b260Offset) ∧ reg stD.data .rsp = C.F ∧ stD.data.df = false ∧
-          reg stD.data .rbx = C.sf ∧ reg stD.data .r14 = (C.Q .mul).pp ∧ RtAt rt σF stD.data.dmem ∧
-          ∀ q, TTab .mul C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q) o := by
+          reg stD.data .rbx = C.sf ∧ reg stD.data .r14 = (C.Q .mul).pp ∧
+          RsRt rt S m C.F (fun _ ↦ False) (tblCtx C .mul σT d0).hb σF stD.data.dmem ∧
+          (∀ q, TTab .mul C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q ∧ ¬ σF.own q) ∧
+          ∀ o v : Nat, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
+            WordAt stD.data.dmem (slot C.F o) 8 v) o := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hrdi, hev⟩ :=
     AtMOpen.release (Sw := Sw) hd h hcode hpT h56 hbud ho hrf
   have hT : 2 ≤ C.T := hs.2.2.1

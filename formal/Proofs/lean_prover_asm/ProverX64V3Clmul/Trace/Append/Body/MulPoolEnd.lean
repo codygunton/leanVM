@@ -15,6 +15,7 @@ chunks' entries; the frame's words and the header's are `POOL`'s test's (the vie
 (`MRaw.jobSt`) give what the fix-up reads (`XClG`). `mf_run` then reaches the test before `dst`'s `free` (`XJEndG`).
 
 - `mbuf_msrc`: a byte of the chunks' buffer is `MSrc` (the old buffer's, or `Fresh` at the resize).
+- `mul_poolKeep`: a byte off the exceptions is as in `doneTo` of the view.
 - `mul_poolEnd`: the rows done and the fix-up's end.
 -/
 
@@ -44,6 +45,35 @@ theorem mbuf_msrc (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
     · exact oldM hold
     · exact absurd ⟨_, hmem, hq⟩ (hA.fixed q ⟨_, hbT, hq⟩ hold).2.1
   · exact msrc_of_fresh hE (hA.growR _ (hA.live _ hmem).1 hbT q hq)
+
+/-- **A byte off `DrainEnd.run`'s exceptions and the release's writes** (`drain`'s stack, the `Pool`, `LateFree`, `RtMem` at the
+view `md`) is, after the release, as in `doneTo` of the view. -/
+theorem mul_poolKeep {md : MachineData} (hrdi : reg md .rdi = C.p) {job : Job}
+    (hjob : job.tasks = (tLayout .mul C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
+    (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout .mul C hv dp cp).bytes (tLayout .mul C hv dp cp).pos
+      (tLayout .mul C hv dp cp).len (tLayout .mul C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
+      { md with dmem := dout } σ2 l2)
+    {s : MachineState} (hR : XRelW C.p C.F dout s.data) {q : BitVec 64} (hs : ¬ scratch md (Sd + drainFrame) q)
+    (hp : ¬ InRange C.p ProverAsm.Runtime.poolBytes q) (hl : ¬ LateFree σ C.wp C.T C.tbs q)
+    (hrm : ¬ RtMem σ C.T l md.dmem q) :
+    s.data.dmem.get? q = (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem).get? q := by
+  obtain ⟨cs, ht, hso⟩ := hD.run
+  rw [hjob] at ht
+  have e := appendEff_tiles (L := tLayout .mul C hv dp cp) ht md.dmem
+  simp only [show (tLayout .mul C hv dp cp).chunkPtr = cp from rfl] at e
+  rw [e] at hso
+  refine (hR.same q fun hw ↦ hp ?_).trans (hso q fun hx ↦ ?_)
+  · rcases hw with hw | hw | hw <;> exact BarFix.sub hw (by unfold ProverAsm.Runtime.poolBytes; omega) (by decide)
+  · rcases hx with hx | (hx | hx) | hx | ⟨hx, -⟩
+    · exact hs hx
+    · rw [hrdi] at hx
+      exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) (by decide))
+    · rw [hrdi] at hx
+      rcases hx with hx | hx
+      · exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolEntry; omega) (by decide))
+      · exact hp (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolExited; omega) (by decide))
+    · exact hl hx
+    · exact hrm hx
 
 /-- **The pooled `MUL` dispatch's end at `.LBB507_203`** (x86-64): for `drain`'s view `md` (kept from `POOL`'s test `st`, its
 memory `st`'s but for the `Pool`, `F - 8` and `F + 24`, `PoolWay` there for the job's runtime `σ` and the loop's lines `l`), the
@@ -79,12 +109,6 @@ theorem mul_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
   have rT := r.toT hP hE
   have hcon := (tabCtx rfl hP J).hc
   have hlo : LinesOff C l .mul := (hE.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT).2
-  -- The contract's run: the tasks `0` to `n` of the view, outside its exceptions.
-  obtain ⟨cs, ht, hso⟩ := hD.run
-  rw [hjob] at ht
-  have e := appendEff_tiles (L := tLayout .mul C hv dp cp) ht md.dmem
-  simp only [show (tLayout .mul C hv dp cp).chunkPtr = cp from rfl] at e
-  rw [e] at hso
   have poolOf : ∀ {q : BitVec 64}, InRange C.p ProverAsm.Runtime.poolBytes q →
       PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := fun hq ↦ Or.inl (Or.inl ⟨hT, .inl hq⟩)
   have lateOf : ∀ {q : BitVec 64}, LateFree σ C.wp C.T C.tbs q → PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := by
@@ -103,20 +127,8 @@ theorem mul_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
   -- Off the exceptions, off the release's writes: `doneTo` of the view.
   have keep203 : ∀ q, ¬ scratch md (Sd + drainFrame) q → ¬ PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q →
       ¬ RtMem σ C.T l md.dmem q →
-      s.data.dmem.get? q = (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem).get? q := by
-    intro q hs hpb hrm
-    refine (hR.same q fun hw ↦ hpb (poolOf ?_)).trans (hso q fun hx ↦ ?_)
-    · rcases hw with hw | hw | hw <;> exact BarFix.sub hw (by unfold ProverAsm.Runtime.poolBytes; omega) (by decide)
-    · rcases hx with hx | (hx | hx) | hx | ⟨hx, -⟩
-      · exact hs hx
-      · rw [hrdi] at hx
-        exact hpb (poolOf (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) (by decide)))
-      · rw [hrdi] at hx
-        rcases hx with hx | hx
-        · exact hpb (poolOf (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolEntry; omega) (by decide)))
-        · exact hpb (poolOf (BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolExited; omega) (by decide)))
-      · exact hpb (lateOf hx)
-      · exact hrm hx
+      s.data.dmem.get? q = (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem).get? q :=
+    fun _ hs hpb hrm ↦ mul_poolKeep hrdi hjob hD hR hs (fun hp ↦ hpb (poolOf hp)) (fun hl ↦ hpb (lateOf hl)) hrm
   have dsub : ∀ {q : BitVec 64}, scratch md (Sd + drainFrame) q → scratchRet m (S + 224) q := fun hq ↦
     (drain_sub hP hrsp (scratchRet_of_scratch hq)).1
   -- A line's block is live at `σ`.
@@ -338,5 +350,6 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mbuf_msrc
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_poolKeep
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_poolEnd
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.cleared
