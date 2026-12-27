@@ -42,6 +42,13 @@ def SegCall (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat
     (σ : RtState) (m : MachineData) : Prop :=
   RunSeg Z σ0 m0 σ m ∧ ∀ q, scratchRet m S q ∨ (∃ o ∈ L, InRange o.1 o.2 q) → HeapByte Z σ0 m0 q
 
+/-- **The objects `L` that a call in the run from `m0` only reads** are of bytes that this run may write, or in the GOT
+slots of the runtime. So they are none of the read-only data. The GOT case is there because `ProveExecutionPre` says
+nothing of the GOT slots for these objects. A proof of `prove_execution` may not assume that they are off the slots. -/
+def SegReads [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (L : List (BitVec 64 × Nat)) :
+    Prop :=
+  ∀ q, (∃ o ∈ L, InRange o.1 o.2 q) → HeapByte Z σ0 m0 q ∨ GotByte q
+
 /-- `ExecuteWithPostM` with its state `σ'` named. -/
 def ExecuteWithEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime)
     (S : Nat) (σ σ' : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
@@ -84,13 +91,15 @@ def ProveExecutionFreedEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)
       (e.unconstrainedReads ≠ [] → ∀ b ∈ ebl ++ kbl, b ∈ F ∨ b ∈ rbl)
 
 /-- **`prove_execution`'s contract for its call in `cpu::prove`'s run from `m0`**: `ProveExecutionFreedSpec`, whose
-entry has also `RunSeg Z σ0 m0`, and whose end has the two clauses for its own run. -/
+entry has also `SegCall` (so `RunSeg Z σ0 m0`) and `SegReads`, and whose end has the two clauses for its own run. -/
 def ProveExecutionSeg [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
   ∀ σ program bl e ks ebl kbl ρ,
     C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
     SpecOrAlloc (Kraken.label! proveExecutionLabel)
-      (fun m ↦ ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧ RunSeg Z σ0 m0 σ m)
+      (fun m ↦ ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧
+        SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .rdx, 296), (reg m .rcx, 24)] σ m ∧
+        SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)])
       (fun m m' ↦ ∃ σ', ProveExecutionFreedEnd C rt S σ σ' x program e ks ebl kbl ρ m m' ∧
         NewLiveFrom σ m σ' ∧ HoleKept m m')
 
@@ -155,13 +164,22 @@ theorem ProveExecutionSeg.spec (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m
     fun ho _ hx ↦ ⟨callerObjs_some hc ho hx, fun hq ↦ hL.range ho _ hq hx⟩
   have h6' : ∀ b ∈ bl ++ ebl ++ kbl, b ∈ r.live := fun b hb ↦ mem_seg.mp (h6 b hb)
   refine (h r program bl e ks ebl kbl ρ hrun m
-    ⟨⟨⟨hr, h2, h3, h4, h5, h6', h7, h8, h9, h10, h11, hc⟩, h13⟩, hs⟩).mono fun _ ht ↦ ht.imp_left
+    ⟨⟨⟨hr, h2, h3, h4, h5, h6', h7, h8, h9, h10, h11, hc⟩, h13⟩,
+      ⟨hs, segCall_mine hr hH hL (fun o ho ↦ ?_) fun o ho ↦ h13.got o ?_⟩, fun q ⟨o, ho, hq⟩ ↦ ?_⟩).mono fun _ ht ↦
+          ht.imp_left
       fun ⟨a, b, σ', ⟨F, hp, e1, e2, e3, e4, e5, rbl, e6, e7, e8, e9⟩, hl, hk⟩ ↦
         ⟨a, b, segSt Z σ0 m0 σ', F, rtPostRel_seg hp hH hs (fun q hx ↦ ?_) hl hk, e1, fun p hx ↦ ?_, e3,
           slotsKept_seg e4 hc hL hH fun o ho ↦ ?_,
           fun b hb h0 hn ↦ mem_seg.mpr (e5 b (mem_seg.mp hb) h0 hn), rbl, e6, e7, fun b hb ↦ ⟨(e8 b hb).1,
             mem_seg.mpr (e8 b hb).2.1,
             (e8 b hb).2.2.imp_right fun hx i hi ↦ source_seg (hx i hi)⟩, e9⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    rcases ho with rfl | rfl | rfl <;> simp
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    rcases ho with rfl | rfl | rfl <;> simp
+  · refine (byte_cases Z σ0 m0 q).imp_right fun h ↦ h.resolve_right fun h ↦ hL.range (b := o) ?_ q h hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    rcases ho with rfl | rfl <;> simp
   · rcases hx with hx | hx | hx | ⟨b, hb, hx⟩
     · exact hobj (o := (reg m .rdi, 296)) (by simp) hx
     · exact hobj (o := (reg m .rdx, 296)) (by simp) hx

@@ -4,6 +4,7 @@ public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.OneWorker
 public import ProverAsm.Runtime.LibcWitness.SiteOpen
 public import ProverAsm.Runtime.LibcWitness.SiteWait
+public import ProverAsm.Runtime.LibcWitness.AnyHost
 public import ProverAsm.Runtime.Hole
 
 open Kraken.X64 (Operation)
@@ -11,8 +12,11 @@ open Kraken.X64 (Operation)
 /-!
 # `drain` meets its contract on the pool's machine
 
-`drain_spec`: on the witness's host, `drain` meets `DrainSpecMachine` for every job that is safe on the machine, with every
-number of workers, blocks of thread-local storage, scratch lines, end and invariant that the contract quantifies over.
+`drain_spec`: on each host that places the witness's library with its `drain` at the label of the pinned one, `drain`
+meets `DrainSpecMachine` for every job that is safe on the machine, with every number of workers, blocks of thread-local
+storage, scratch lines, end and invariant that the contract quantifies over. The host's other code can be any code. This
+`drain` is a stand-in: one claim of all tasks on the caller's thread. It is not the pinned `drain`, which runs claims on
+real threads.
 
 With the counter `c` at or above the task count `n`, `drain` returns at once, having made no claim: the machine's end
 holds of the entry's memory (`machine_none`). Below it, `drain` loads the job's environment, its vtable and the trampoline
@@ -20,6 +24,8 @@ holds of the entry's memory (`machine_none`). Below it, `drain` loads the job's 
 the target is no label) on the range `[c, n)` as worker `0`. The machine with that one claim runs on the host
 (`machine_run`), so the call returns in a memory that meets the job's end, or stops. `drain`'s return address is a byte
 that no claim may write, so `drain` returns to its caller.
+
+`drain_to_claim`, `drain_from_claim`: the two parts of that run, for a caller that has no safe job.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -29,7 +35,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 section
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {lt lo lp : Option String}
 
 /-- A call site of a contract that may stop, as `Spec.apply`. -/
 theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
@@ -84,9 +90,9 @@ theorem call_rax {j : Nat} (hk : drt.IsInfixAt Host.prog j) (s : MachineData) (h
       simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
       omega
 
-/-- **`drain`'s run up to its claim**: with no task left, at its `retq`; else at its call of the trampoline, 8 bytes below the
-entry's stack pointer, the trampoline's arguments in place and memory as at the entry. -/
-theorem drain_head (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {m : MachineData}
+/-- `drain_head`, on a host where every step keeps the direction flag. -/
+theorem drain_head_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {m : MachineData}
     (hpre : DrainPre S T job cell c w0 m) :
     Eventually (step1 Host.exe) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
       ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
@@ -156,10 +162,10 @@ theorem drain_head (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat
     show (env0.load 1 16 8).toNat = _
     rw [hlt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt htl]
   have hpc1 := pc_cond (P := job.tasks ≤ c) hpc1 (by
-    simp [SBool.eval, Sym.eval, CmpOp.apply, BitVec.ult, hlc, hlt, Nat.mod_eq_of_lt hcl,
-      Nat.mod_eq_of_lt htl]
+    simp [SBool.eval, Sym.eval, CmpOp.apply, BitVec.ult, hlc, hlt]
     rw [Bool.eq_iff_iff]
-    simp)
+    simp
+    omega)
   by_cases hge : job.tasks ≤ c
   · rw [ite_eq_left hge, lbl hp (i := 55) rfl] at hpc1
     exact .done _ ⟨hd1, hs1, .inl ⟨hpc1, hsp1, hge⟩⟩
@@ -248,6 +254,83 @@ theorem drain_head (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat
       ((Match.reg_eq (match_nil _) hm4 rfl rfl).trans (Match.reg_eq hm2' hm3 rfl rfl))]
     exact hdx2
 
+/-- `drain_ret0`, on a host where every step keeps the direction flag. -/
+theorem drain_ret0_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hdf : DfKept) {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 55)) (hstk : StackOk m 0)
+    (hsp : reg st.data .rsp = rspOf m) (hd : st.data.dmem = m.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      st'.data.dmem = m.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st :=
+  ((ret0 hp (i := 55) rfl (by simp [dr4]) e_dr4 rfl rfl rfl (by decide) hpc hstk hsp hd).dfKept hdf).mono
+    fun _ ⟨⟨h1, h2, h3, _, h5⟩, h6⟩ => ⟨⟨h1, h2, h3, h5⟩, h6⟩
+
+/-- `drain_ret1`, on a host where every step keeps the direction flag. -/
+theorem drain_ret1_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hdf : DfKept) {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 66)) (hstk : StackOk m 0)
+    (hsp : rspOf st.data = rspOf m - 8#64)
+    (hslot : ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      st'.data.dmem = st.data.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st := by
+  refine Eventually.dfKept hdf ?_
+  refine run0 hp (i := 66) rfl (by simp [dra]) e_dra (fun _ h => nomatch h) hpc fun st2 hm2 hpc2 => ?_
+  simp only [PcOk] at hpc2
+  have hd2 := hm2.dmem_eq (Env.wf_nil _) rfl
+  refine (ret1 hp (i := 67) rfl (by simp [drr]) e_drr rfl rfl rfl (by decide) hpc2 hstk ?_ fun i hi => ?_).mono
+    fun st' ⟨g1, g2, g3, _, g5⟩ => ⟨g1, g2, g3.trans hd2,
+      (Match.saved (match_nil _) hm2 (Env.wf_nil _) rfl (by decide)).trans g5⟩
+  · show st2.data.regs.get64 .rsp = _
+    rw [hm2.regs .rsp _ rfl]
+    have : st.data.regs.get64 .rsp = rspOf m - 8#64 := hsp
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, this]
+    exact (BitVec.add_comm _ _).trans (BitVec.sub_add_cancel _ _)
+  · rw [hd2]
+    exact hslot _ (inRange_ofNat hi (by decide))
+
+omit [Host] in
+/-- **`drain`'s run up to its claim**, on any host that places the library: with no task left, at its `retq`; else at
+its
+call of the trampoline, 8 bytes below the entry's stack pointer, the trampoline's arguments in place and memory as at
+the entry. -/
+theorem drain_head [h : Host] (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {S T : Nat} {job : Job}
+    {cell : BitVec 64} {c w0 : Nat} {m : MachineData} (hpre : DrainPre S T job cell c w0 m) :
+    Eventually (step1 Host.exe) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
+      ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
+      (st.pc = Host.addrOf (k + off 65) ∧ reg st.data .rsp = rspOf m - 8#64 ∧ c < job.tasks ∧
+        reg st.data .rax = job.entry.toBitVec ∧ reg st.data .rdi = job.data ∧
+        (reg st.data .rsi).toNat = c ∧ (reg st.data .rdx).toNat = job.tasks)))
+      ⟨m, Kraken.label! drainLabel⟩ := by
+  have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
+  have hA : ∀ i, @Host.addrOf (stripZmmsDfHost h) i = Host.addrOf i := addrOf_stripZmmsDfHost h
+  have e := @drain_head_kept (stripZmmsDfHost h) k _ _ _ (hp.toStripZmmsDf hno) (dfKept_stripZmmsDf h) S T job cell c w0
+    m (by rw [hL]; exact hpre)
+  rw [hL] at e
+  simp only [hA] at e
+  exact (Eventually.lift_stripZmmsDf e).mono fun _ h => h.1
+
+omit [Host] in
+/-- `drain`'s return with no task left. -/
+theorem drain_ret0 [h : Host] (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true)
+    {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 55)) (hstk : StackOk m 0)
+    (hsp : reg st.data .rsp = rspOf m) (hd : st.data.dmem = m.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      st'.data.dmem = m.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st :=
+  (Eventually.lift_stripZmmsDf (@drain_ret0_kept (stripZmmsDfHost h) k _ _ _ (hp.toStripZmmsDf hno)
+    (dfKept_stripZmmsDf h) m st (hpc.trans (addrOf_stripZmmsDfHost h _).symm) hstk hsp hd)).mono fun _ h => h.1
+
+omit [Host] in
+/-- `drain`'s return after its claim: from the trampoline's return, where `drain`'s return address is as at the entry.
+-/
+theorem drain_ret1 [h : Host] (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true)
+    {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 66)) (hstk : StackOk m 0)
+    (hsp : rspOf st.data = rspOf m - 8#64)
+    (hslot : ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      st'.data.dmem = st.data.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st :=
+  (Eventually.lift_stripZmmsDf (@drain_ret1_kept (stripZmmsDfHost h) k _ _ _ (hp.toStripZmmsDf hno)
+    (dfKept_stripZmmsDf h) m st (hpc.trans (addrOf_stripZmmsDfHost h _).symm) hstk hsp hslot)).mono fun _ h => h.1
+
 omit [Host] in
 /-- The return address of `drain`'s call is on `drain`'s scratch stack. -/
 theorem slot_scratch {S : Nat} {m : MachineData} {q : BitVec 64}
@@ -286,21 +369,16 @@ structure Called (k : Nat) (job : Job) (c : Nat) (m m0 : MachineData) : Prop whe
   kept : Kept m.dmem m0.dmem
   ret : retOf m0 = Host.addrOf (k + off 65 + 1)
 
-/-- **`drain` around its one claim**: the claim's run from the trampoline's entry to its return, in a memory that meets `E`
-and has `drain`'s return address, or to a state of `Stp`, gives `drain`'s run to its own return, or to `Stp`. -/
-theorem drain_call (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat}
-    {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks) {E : DataMem → Prop}
-    {Stp : MachineState → Prop}
-    (h : ∀ m0, Called k job c m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧
-      rspOf st.data = rspOf m0 + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧
-      st.data.df = false ∧ E st.data.dmem ∧
-      ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) ∨ Stp st) ⟨m0, job.entry⟩) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ E st.data.dmem ∧
-      (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false) ∨ Stp st)
+/-- **`drain` reaches its claim**: from its entry with a task left to the trampoline's entry, for the claim of the tasks
+from the counter to the last one by worker `0`. -/
+theorem drain_to_claim (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {S T : Nat} {job : Job}
+    {cell : BitVec 64} {c w0 : Nat} {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ m0, st = ⟨m0, job.entry⟩ ∧ Called k job c m m0)
       ⟨m, Kraken.label! drainLabel⟩ := by
   have hstk := hpre.1
   have hstk1 := hstk.1
-  refine (drain_head hp hdf hpre).bind fun st ⟨hdf1, hd1, hsv1, hst⟩ => ?_
+  refine (drain_head hp hno hpre).bind fun st ⟨hdf1, hd1, hsv1, hst⟩ => ?_
   rcases hst with ⟨-, -, hge⟩ | ⟨hpc, hsp, -, hax, hdi, hsi, hdx⟩
   · omega
   obtain ⟨d, pc⟩ := st
@@ -309,39 +387,52 @@ theorem drain_call (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {S T : Nat
   have hsp' : rspOf d - 8#64 = rspOf m - 16#64 := by
     rw [show rspOf d = rspOf m - 8#64 from hsp]
     bv_omega
-  refine (call_rax (blk hp (i := 65) rfl (by simp [drt])) d (fun i hi => ?_)
+  refine call_rax (blk hp (i := 65) rfl (by simp [drt])) d (fun i hi => ?_)
     (post := fun st ↦ ∃ m0, st = ⟨m0, job.entry⟩ ∧ Called k job c m m0) fun m0 h1 h2 h3 h4 h5 =>
       ⟨m0, ?_, h1.trans hsp', (h2 .rdi (by decide)).trans hdi, by rw [h2 .rsi (by decide)]; exact hsi,
         by rw [h2 .rdx (by decide)]; exact hdx, h3.trans hdf1, fun g hg => ?_, by rw [← hsp', ← hd1]; exact h4.1,
-        by rw [← hd1]; exact h4.2, h5⟩).bind ?_
+        by rw [← hd1]; exact h4.2, h5⟩
   · rw [hd1, hsp']
     exact mapped_of_scratchRet hstk (scratch_scratchRet (slot_scratch (inRange_ofNat hi (by decide))))
   · rw [show d.regs.get64 .rax = job.entry.toBitVec from hax, Int64.ofBitVec_toBitVec]
   · exact (h2 g (by rintro rfl; cases hg)).trans (hsv1.1 g hg)
+
+/-- **`drain` returns after its claim**: from the trampoline's return, with the callee-saved registers and `drain`'s
+return address kept, to `drain`'s return. Memory stays as the claim leaves it. -/
+theorem drain_from_claim (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {job : Job} {c : Nat}
+    {m m0 : MachineData} (hstk : StackOk m 0) (hc : Called k job c m m0) {st : MachineState} (e1 : st.pc = retOf m0)
+    (e2 : rspOf st.data = rspOf m0 + 8#64)
+    (e3 : ∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) (e4 : st.data.df = false)
+    (e6 : ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      st'.data.dmem = st.data.dmem ∧ (∀ g, calleeSaved g = true → st'.data.regs.get64 g = m.regs.get64 g) ∧
+      st'.data.df = false) st :=
+  (drain_ret1 hp hno (by rw [e1, hc.ret]; exact nxt (i := 65) (b := drt) rfl) hstk
+    (e2.trans (by rw [hc.rsp]; bv_omega)) e6).mono fun _ ⟨⟨g1, g2, g3, g5⟩, g6⟩ =>
+      ⟨g1, g2, g3, fun g hg => (g5.1 g hg).trans ((e3 g hg).trans (hc.saved g hg)), g6.trans e4⟩
+
+/-- **`drain` around its one claim**: the claim's run from the trampoline's entry to its return, in a memory that meets `E`
+and has `drain`'s return address, or to a state of `Stp`, gives `drain`'s run to its own return, or to `Stp`. -/
+theorem drain_call (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {S T : Nat} {job : Job}
+    {cell : BitVec 64} {c w0 : Nat} {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks)
+    {E : DataMem → Prop} {Stp : MachineState → Prop}
+    (h : ∀ m0, Called k job c m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧
+      st.data.df = false ∧ E st.data.dmem ∧
+      ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) ∨ Stp st) ⟨m0, job.entry⟩) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ E st.data.dmem ∧
+      (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false) ∨ Stp st)
+      ⟨m, Kraken.label! drainLabel⟩ := by
+  refine (drain_to_claim hp hno hpre hlt).bind ?_
   rintro st ⟨m0, rfl, hc⟩
   refine (h m0 hc).bind fun st he => ?_
   rcases he with ⟨e1, e2, e3, e4, e5, e6⟩ | he
   rotate_left
   · exact .done _ (.inr he)
-  have hpc1 : st.pc = Host.addrOf (k + off 66) := by
-    rw [e1, hc.ret]
-    exact nxt (i := 65) (b := drt) rfl
-  refine Eventually.mono (Eventually.dfKept hdf (Q := fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-    st'.data.dmem = st.data.dmem ∧ Saved st.data st'.data) ?_) fun st' ⟨⟨g1, g2, g3, g5⟩, g6⟩ =>
-      .inl ⟨g1, g2, by rw [g3]; exact e5, fun g hg => (g5.1 g hg).trans ((e3 g hg).trans (hc.saved g hg)), g6.trans e4⟩
-  refine run0 hp (i := 66) rfl (by simp [dra]) e_dra (fun _ h => nomatch h) hpc1 fun st2 hm2 hpc2 => ?_
-  simp only [PcOk] at hpc2
-  have hd2 := hm2.dmem_eq (Env.wf_nil _) rfl
-  refine (ret1 hp (i := 67) rfl (by simp [drr]) e_drr rfl rfl rfl (by decide) hpc2 (stackOk_zero hstk) ?_ fun i hi => ?_).mono
-    fun st' ⟨g1, g2, g3, _, g5⟩ => ⟨g1, g2, g3.trans hd2,
-      (Match.saved (match_nil _) hm2 (Env.wf_nil _) rfl (by decide)).trans g5⟩
-  · show st2.data.regs.get64 .rsp = _
-    rw [hm2.regs .rsp _ rfl]
-    have : st.data.regs.get64 .rsp = rspOf m - 8#64 := e2.trans (by rw [hc.rsp]; bv_omega)
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, this]
-    exact (BitVec.add_comm _ _).trans (BitVec.sub_add_cancel _ _)
-  · rw [hd2]
-    exact e6 _ (inRange_ofNat hi (by decide))
+  exact (drain_from_claim hp hno (stackOk_zero hpre.1) hc e1 e2 e3 e4 e6).mono fun _ ⟨g1, g2, g3, g4, g5⟩ =>
+    .inl ⟨g1, g2, by rw [g3]; exact e5, g4, g5⟩
 
 omit [Host] in
 /-- A block a worker holds is one of its scratch's. -/
@@ -447,10 +538,13 @@ theorem DrainPre.congr {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {
   have := ht (k := 0) (n := 8) (v := a) (by decide) (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact t1)
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
-/-- **`drain` meets its contract on the pool's machine**, for every job that is safe on it. The site runs from the opening to the call
+/-- **The stand-in for `drain` meets its contract on the pool's machine**, on each host that places the library with it
+at the pinned `drain`'s label, for every job that is safe on the machine. The site runs from the opening to the call
 (`open_run`). With no task left `drain` returns; else it makes one claim of all the tasks on its own stack. Then the site's wait ends, as no worker joined. -/
-theorem drain_spec (hp : NativeRustcX64.Placed libc k) {B S : Nat} {cell : BitVec 64} {dtpoff : Nat}
-    {Op : MachineData → MachineData → Prop} (L : LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op) : DrainSpecMachine (wrt B) S cell dtpoff := by
+theorem drain_spec (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
+    (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {B S : Nat} {cell : BitVec 64}
+    {dtpoff : Nat} {Op : OnceRun → Prop} (L : LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op) :
+    DrainSpecMachine (wrt B) S cell dtpoff := by
   rintro T job c σ tbs lines Post slot out priv J I stop μ wp o m hpre hce hrt htls - hoff P - hen hex hqo hq - hsafe
   obtain rfl : BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8) = wp := by
     rw [P.array.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -473,7 +567,7 @@ theorem drain_spec (hp : NativeRustcX64.Placed libc k) {B S : Nat} {cell : BitVe
   have hpv : ∀ q, priv q → ¬ InRange (reg m .rdi) poolBytes q ∧ ¬ InRange wp (workerBytes * T) q := fun q h => by
     have hb := (hsl q (.inr h)).2.2.2.1
     exact ⟨fun h' => hb (.inl h'), fun h' => hb (.inr (.inl (by rw [hDwp]; exact ⟨P.two, .inr (.inl h')⟩)))⟩
-  refine (open_run L.prog L.futexWake hstk hrt P hpv hqo).bind fun st0 hop => ?_
+  refine (open_run L.futexWake hstk hrt P hpv hqo).bind fun st0 hop => ?_
   have hdf0 := (hqo.last st0 hop.j hop.pc hop.rsp hop.rdi).1
   have hret0 : ∀ q, InRange (rspOf m) 8 q → st0.data.dmem.get? q = m.dmem.get? q := fun q h =>
     (hqo.last st0 hop.j hop.pc hop.rsp hop.rdi).2 q (.inr (.inl h))
@@ -528,7 +622,7 @@ theorem drain_spec (hp : NativeRustcX64.Placed libc k) {B S : Nat} {cell : BitVe
       hk _ (.inr (.inr (inRange_ofNat hi (by decide))))
     have hI := hq.enter _ st hJ0 rfl hr0 hdi0 h1 h2 h3 h4 (fun q h => hk q (.inl h)) (fun q h => by rw [hk q (.inr h)]; exact hcm q h)
       ⟨0, h0c, he0⟩
-    refine (site_run L.prog hq hI he0 hx0).mono fun st' ⟨g1, g2, g3, g4⟩ => .inr ⟨g1, g2, ⟨0, h0c, g3⟩, γ, ?_⟩
+    refine (site_run hq hI he0 hx0).mono fun st' ⟨g1, g2, g3, g4⟩ => .inr ⟨g1, g2, ⟨0, h0c, g3⟩, γ, ?_⟩
     have hnE : ∀ q, ¬ Counts (reg m .rdi) q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q h => g4 q fun h' => h (.inl h')
     have hR' : RtAt (wrt B) γ.rt st'.data.dmem := rtAt_congr hR (fun q ho => hnE q fun h => hO q h ho) (fun b hb q hq' => by
         by_cases hc : InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
@@ -543,10 +637,10 @@ theorem drain_spec (hp : NativeRustcX64.Placed libc k) {B S : Nat} {cell : BitVe
     · exact fun q _ hnc => hnE q hnc
   by_cases hge : job.tasks ≤ c
   · -- No task left.
-    refine (drain_head hp L.df hprex).bind fun st ⟨hdf1, hd1, hsv1, hst⟩ => ?_
+    refine (drain_head hp hno hprex).bind fun st ⟨hdf1, hd1, hsv1, hst⟩ => ?_
     obtain ⟨hpc, hsp, -⟩ := hst.resolve_right fun h => by have := h.2.2.1; omega
-    refine ((ret0 hp (i := 55) rfl (by simp [dr4]) e_dr4 rfl rfl rfl (by decide) hpc (stackOk_zero hstkx) hsp hd1).dfKept
-      L.df).bind fun st' ⟨⟨g1, g2, g3, _, g5⟩, g6⟩ => site st' (g1.trans hretx) (by rw [g2, hr0]) (fun g hg => (hsv1.trans g5).1 g hg) (g6.trans hdf1) ?_
+    refine (drain_ret0 hp hno hpc (stackOk_zero hstkx) hsp hd1).bind fun st' ⟨⟨g1, g2, g3, g5⟩, g6⟩ =>
+      site st' (g1.trans hretx) (by rw [g2, hr0]) (fun g hg => (hsv1.trans g5).1 g hg) (g6.trans hdf1) ?_
         (fun q h => by rw [g3]; exact hKpx q (.inr (.inr h))) fun q h => by rw [g3]; exact hK0 q (mapped_of_scratchRet hstk (scratch_scratchRet h))
     rw [g3]
     obtain ⟨γ, hγ, hP⟩ := machine_none hs hge (M := x.dmem) (fun q => ⟨hLoc q, fun h => hK0 q (hloc q (.inl h)).1⟩) fun q h => hKpx q (.inl h)
@@ -557,7 +651,8 @@ theorem drain_spec (hp : NativeRustcX64.Placed libc k) {B S : Nat} {cell : BitVe
         (fun h => (hoff _ (scratch_scratchRet h)).2.1 l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide))
         fun h => (hfarS _ h).1.2.1 l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)
   · -- One claim, on the stack below `drain`'s frame.
-    refine (drain_call hp L.df hprex (by omega) (E := fun d ↦ (∃ γ : Ghost, (∀ j < entryClosed, ∀ d', EndMem S T (fun _ ↦ rspOf m - 16#64) m j d d' →
+    refine (drain_call hp hno hprex (by omega) (E := fun d ↦ (∃ γ : Ghost,
+        (∀ j < entryClosed, ∀ d', EndMem S T (fun _ ↦ rspOf m - 16#64) m j d d' →
         ∀ σ' d'', Late (wrt B) T wp tbs γ.rt d' σ' d'' → Post { γ with rt := σ' } d'') ∧ RtAt (wrt B) γ.rt d ∧ ∀ q, Counts (reg m .rdi) q → ¬ γ.rt.own q) ∧
       (∀ q, slot q ∨ Counts (reg m .rdi) q → d.get? q = m.dmem.get? q) ∧ ∀ q, scratch m (S + drainFrame) q → (d.get? q).isSome)
       (Stp := stop) fun m0 h0 => ?_).bind fun st h => ?_
@@ -591,6 +686,8 @@ end
 
 end
 
+#guard_axioms drain_to_claim
+#guard_axioms drain_from_claim
 #guard_axioms drain_spec
 
 end ProverAsm.Runtime.LibcWitness

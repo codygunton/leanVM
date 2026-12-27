@@ -33,6 +33,17 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 theorem num_add {a : BitVec 64} {k : Nat} (h : a.toNat + k < 2 ^ 64) : (a + BitVec.ofNat 64 k).toNat = a.toNat + k := by
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.add_mod_mod, Nat.mod_eq_of_lt h]
 
+/-- **The window's words fit in an allocation**: at most `2^28` rows of at most 64 words. -/
+theorem CommitSizes.window [Kraken.Labels] {msg : List K} {m : MachineData} (h : CommitSizes msg m)
+    (h4 : frameWord m 136 ≤ 4) : 8 * ProverAsm.Commit.X64.Keep.winWords m 0 < 2 ^ 63 := by
+  have h1 : ProverAsm.Commit.X64.Keep.codeLogOf m ≤ 28 := by
+    show frameWord m 1992 - 6 + frameWord m 136 ≤ 28
+    have := h.logLe
+    omega
+  have h2 : ProverAsm.Commit.X64.Keep.rwOf m ≤ 64 := Nat.min_le_right _ _
+  have h3 : 2 ^ (ProverAsm.Commit.X64.Keep.codeLogOf m - 0) ≤ 2 ^ 28 := Nat.pow_le_pow_right (by decide) h1
+  exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.mul_le_mul h3 h2)) (by decide)
+
 section
 variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {S T : Nat} {σe σ σ1 σ2 : RtState}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {me mx d m1 m2 : MachineData} {o n unit : Nat}
@@ -268,7 +279,8 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
       fun q hq ↦ ⟨fun hx ↦ hoffF q hq (h1.flat q (lateStat_flat htb (.inl hx))), fun hx ↦
         hoffF q hq (h1.flat q (lateStat_flat htb (.inr hx)))⟩
     late := lateIn_of_bytes h hR ?_ ?_ (fun r hr' ↦ ?_) hL.rt hL.frame hS h472 hlive hpl
-    msgNe := hne }⟩
+    msgNe := hne
+    sizes := hL.sizes }⟩
   · obtain ⟨⟨f1, f2, f3⟩, f4, -⟩ := hfresh b hb
     exact ⟨⟨f1, f2, fun i hi ↦ ⟨(f3 i hi).1.imp_right fun hx ↦ hx.imp_right False.elim, (f3 i hi).2⟩⟩, f4⟩
   · rw [hiv]
@@ -285,37 +297,39 @@ end
 
 section
 variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
-  {b : ProverX64V3Clmul.Shim.Ctx} {off : Nat} {R : BitVec 64 → Prop} {Trace Block : Type}
+  {σ₀ : RtState} {m₀ : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
+  {Trace Block : Type}
   {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
   {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
   {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Trace Block)} {ks : ProverAsm.Model.Orch.Blocks}
   {ρ : Nat} {σ : RtState} {mx : MachineData}
 
-/-- **`prove_execution` from its entry to the end of `ood_sample` (3748), for a warm call, with `At2656` proved.** The
-call is warm: an earlier call left the pool, `TOPOLOGY` and `TABLES` ready (`WarmStart`). The first call of a process
-has no theorem. Nor has a call with two threads or more in which `execute_with` dispatched: the premise `h` fails there
-(see `Assembly.lean`).
+/-- **`prove_execution` from its entry to the end of `ood_sample` (3748), from a warm state `m₀`,
+    with `At2656` proved.** The
+pool, `TOPOLOGY` and `TABLES` are ready at `m₀` (`WarmBase`),
+    and nothing dispatched since (`h`). `WarmRestart.lean` gives
+both at `prove_execution`'s entry. The first call of a process has no theorem.
 
 The premises that no theorem of the package gives: `W` and `hT`; `hX`; `hL` and `hM`, on the caller; `hbuild`, the
 build's contract with `BuildMore` and `HoleKept`; `hargs`, that `BuildPre` holds at 118 for a run's arguments; `hc` and
 `hw`, on the linked file; and the contracts of the runtime. -/
 theorem prove_execution_to_ood_warm (hP : ProverAsm.Commit.X64.Absorb.CodePlaced ProverAsm.Commit.X64.Keep.commitCode)
-    (W : WarmStart b R tb off T pool wp cell sc)
-    (hT : ProverAsm.Statement.Build.X64.GPowTablesAt b.σ₀ b.m0.dmem) (hla : LiveApart b.σ₀ b.m0.dmem)
+    (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    (hT : ProverAsm.Statement.Build.X64.GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : ∀ H : HoldSet, ProverAsm.Contract.Bus.Callees.LayoutOfSpec (rt.hold H) Sl)
+    (hlo : LayoutOfImageSpec rt Sl)
     (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc fun σ2 lines' m1 m2 ↦ BuildMore (S + 8) σ2 T lines' m1 m2)
     (hargs : ∀ d σ1 m1,
-      At118 rt (WarmStart.set b tb T pool wp sc) b.m0 (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
-      ∃ a, ArgsKnown (WarmStart.set b tb T pool wp sc) d m1 a ∧
+      At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
+      ∃ a, ArgsKnown (warmHold σ₀ tb T pool wp sc m₀.dmem) d m1 a ∧
         BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : ProverAsm.Commit.X64.Keep.jobStack S0 ≤ Sw)
     (hS : ProverAsm.Commit.X64.Keep.commitStack S0 ≤ S + 8) (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
-    (h : ProveExecutionHeldPre (WarmStart.set b tb T pool wp sc) shimRepr XR rt
+    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) shimRepr XR rt
       (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : ProverX64V3Clmul.Shim.ProveExec.LayoutPre (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ mx)
     (hM : LateCaller σ mx) :
@@ -323,7 +337,7 @@ theorem prove_execution_to_ood_warm (hP : ProverAsm.Commit.X64.Absorb.CodePlaced
       (st.pc = Host.addrOf (k + 3748) ∧ AtOod rt (S + 8) T pool wp cell sc
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) st.data) ∨
-      FrontErr (WarmStart.set b tb T pool wp sc) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
+      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨-, -, hprog, -, -, -, -, hpi, hρ, h1, h4, hobj⟩ := h.1.1
   refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hSl hlo hX hbuild
@@ -344,6 +358,7 @@ end
 
 #guard_axioms At118.quiet
 #guard_axioms at2656_of_build
+#guard_axioms CommitSizes.window
 #guard_axioms prove_execution_to_ood_warm
 
 end ProverAsm.Contract.Prove.EntryImage

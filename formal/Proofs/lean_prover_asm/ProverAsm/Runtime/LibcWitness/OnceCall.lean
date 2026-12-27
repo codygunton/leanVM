@@ -303,6 +303,32 @@ theorem once_done (hp : NativeRustcX64.Placed libc k) {rt : Runtime} {S : Nat} (
   exact Eventually.mono (ret0 hp rfl (by simp [oc4]) e_oc4 rfl rfl rfl (by decide) hpc1 hstk0 hsp1 hd1)
     fun st' ⟨g1, g2, g3, _, g5⟩ => ⟨g1, g2, g3, hs1.trans g5⟩
 
+/-- `once_end` as the pool's move: from a state with `OnceEndIn` in the open call. -/
+theorem once_end_in (hp : NativeRustcX64.Placed libc k) {o : OnceRun} (ho : Opened k o.m o.m1)
+    {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (h : OnceEndIn Rd Wr o st post) :
+    Eventually (step1 Host.exe) post st := by
+  obtain ⟨hpc, hr, hs, hdf, hf, hw, -, -, hpost⟩ := h
+  obtain ⟨m2, pc⟩ := st
+  dsimp only at hpc hr hs hdf hf hw hpost
+  subst hpc
+  have hwm : Mapped m2.dmem (reg o.m .rdi) 4 := hw.elim (fun h ↦ h.1) fun h ↦ h.1
+  refine (once_end hp ho hr hs hf hwm).mono fun st' ⟨e1, e2, e3, e4, e5⟩ ↦ hpost st' e1 e2 e3 (e4.trans hdf) ?_ ?_ ?_ ?_
+  · rw [e5]; exact put4_kept _ _ _
+  · exact HoleKept.of_sameOutside (R := InRange (reg o.m .rdi) 4) (fun p h ↦ by rw [e5]; exact put4_out h)
+      fun p h ↦ hwm.isSome_of_inRange h
+  · rw [e5]; exact put4_word _ _ (by decide)
+  · intro p h
+    rw [e5]; exact put4_out fun h' ↦ h (.inl h')
+
+/-- `once_done` as the pool's move. -/
+theorem once_done_ret (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} (σ : RtState)
+    (f : Int64) (m : MachineData) (hpm : OncePre rt S σ f m) (h0 : WordAt m.dmem (reg m .rdi) 4 0) :
+    Eventually (step1 Host.exe) (RetOf (fun m m' ↦ (∀ g, calleeSaved g = true → m'.regs.get64 g = m.regs.get64 g) ∧
+      m'.df = false ∧ Kept m.dmem m'.dmem ∧ SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)) ∧ HoleKept m m') m)
+      ⟨m, Kraken.label! onceCallLabel⟩ :=
+  ((once_done hp σ f m hpm h0).dfKept hdf).mono fun _ ⟨⟨e1, e2, e3, e4⟩, e5⟩ ↦ ⟨e1, e2, e4.1, e5.trans hpm.2.1,
+    fun p hp ↦ by rw [e3]; exact hp, fun p _ ↦ by rw [e3], fun _ _ hn ↦ by rwa [e3]⟩
+
 /-- **`Once::call`'s run**, for every runtime, given the closure's run from the word `3`. -/
 theorem onceCall_run (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} (Stp : MachineState → Prop) (σ : RtState) (f : Int64)
     (Q : MachineData → MachineData → MachineData → Prop) (m : MachineData) (hpm : OncePre rt S σ f m)

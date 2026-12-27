@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.OnceRoom
 public import ProverAsm.Commit.X64.Absorb.ClosureSplit
 public import ProverAsm.Runtime.AtomicLoad
 
@@ -29,19 +30,18 @@ open ProverAsm.Commit.X64.Once (closureFrame ClosurePre)
 section
 variable [Host] {k : Nat} {rt : Runtime} {Sc n : Nat} {σ : RtState} {m0 : MachineData}
 
-/-- **The call on a COMPLETE word**: at `Once::call`'s entry in `initialize`, entered at `m0` with the flags there, one
-move of the machine (`OnceDoneIn`) returns to `initialize`, right after `Once::call` (`Published`). `Rd` has the
-vtable's word and `initialize`'s stack, `Wr` that stack. No premise asks for the word in them. -/
-theorem once_done {fp : BitVec 64 × Nat} (h : OnceInitPre rt (initStack Sc) σ n (some fp) m0) {st : MachineState}
+/-- `once_done` with at least `b` bytes for the call, as `once_begin_from`. -/
+theorem once_done_from {fp : BitVec 64 × Nat} (h : OnceInitPre rt (initStack Sc) σ n (some fp) m0) {st : MachineState}
     (a : AtCall m0 st.data) (hpc : st.pc = Kraken.label! onceCallLabel)
-    (hret : retOf st.data = Host.addrOf (k + b3Offset)) (hσ : rt.pre σ) {Rd Wr : BitVec 64 → Prop}
+    (hret : retOf st.data = Host.addrOf (k + b3Offset)) (hσ : rt.pre σ) {Rd Wr : BitVec 64 → Prop} {b : Nat}
+    (hb : b ≤ Sc + closureFrame)
     (hRd : ∀ q, InRange claimOnceSlot.1 8 q ∨ scratchRet m0 (initStack Sc) q → Rd q)
-    (hWr : ∀ q, scratch m0 (initStack Sc) q → Wr q) : OnceDoneIn rt Rd Wr st (Published k Sc m0 st.data) := by
+    (hWr : ∀ q, scratch m0 (initStack Sc) q → Wr q) : DoneFrom b rt Rd Wr st (Published k Sc m0 st.data) := by
   obtain ⟨f, nf⟩ := fp
   obtain ⟨hpreO, hdf, h16, hw, hnwW, hwOff, hgotW, hvt, hvnw⟩ := once_pre_at h a h.2.2.2.2.1.1
   obtain ⟨hsr, hs⟩ := once_stack h a
   refine ⟨Sc + closureFrame, σ, Kraken.label! claimOnceClosureLabel, hpc,
-    ⟨hσ, hpreO, hdf, h16, .inr hw, hnwW, hwOff, hgotW, hvt, hvnw⟩, hw, fun q hq ↦ ?_, fun q hq ↦ hWr q (hs q hq),
+    ⟨⟨hb, hσ⟩, hpreO, hdf, h16, .inr hw, hnwW, hwOff, hgotW, hvt, hvnw⟩, hw, fun q hq ↦ ?_, fun q hq ↦ hWr q (hs q hq),
     fun s' ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ?_⟩
   · rcases hq with hq | hq
     · rw [a.rdx] at hq
@@ -54,6 +54,16 @@ theorem once_done {fp : BitVec 64 × Nat} (h : OnceInitPre rt (initStack Sc) σ 
     unfold scratch InRange at hx
     unfold scratchRet InRange
     omega
+
+/-- **The call on a COMPLETE word**: at `Once::call`'s entry in `initialize`, entered at `m0` with the flags there, one
+move of the machine (`OnceDoneIn`) returns to `initialize`, right after `Once::call` (`Published`). `Rd` has the
+vtable's word and `initialize`'s stack, `Wr` that stack. No premise asks for the word in them. -/
+theorem once_done {fp : BitVec 64 × Nat} (h : OnceInitPre rt (initStack Sc) σ n (some fp) m0) {st : MachineState}
+    (a : AtCall m0 st.data) (hpc : st.pc = Kraken.label! onceCallLabel)
+    (hret : retOf st.data = Host.addrOf (k + b3Offset)) (hσ : rt.pre σ) {Rd Wr : BitVec 64 → Prop}
+    (hRd : ∀ q, InRange claimOnceSlot.1 8 q ∨ scratchRet m0 (initStack Sc) q → Rd q)
+    (hWr : ∀ q, scratch m0 (initStack Sc) q → Wr q) : OnceDoneIn rt Rd Wr st (Published k Sc m0 st.data) :=
+  (once_done_from h a hpc hret hσ (Nat.zero_le _) hRd hWr).done
 
 /-- **The call on a RUNNING word**: `Once::call`'s entry has the word as it was after the load's segment began
 (`hrun`), RUNNING. The word is off `initialize`'s locals. -/
@@ -81,6 +91,7 @@ end
 
 end
 
+#guard_axioms once_done_from
 #guard_axioms once_done
 #guard_axioms once_wait
 

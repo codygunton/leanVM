@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.LibcWitness.Confine
+public import ProverAsm.Runtime.LibcWitness.Frame
 public import ProverAsm.Runtime.LibcWitness.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 
@@ -17,16 +17,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
 public section
 
-/-- Two facts of one step are a fact of it. -/
-theorem all_and {P Q : MachineState → Prop} {e : Effects} (h : e.All P) (h' : e.All Q) : e.All fun s => P s ∧ Q s := by
-  induction e with
-  | done a => exact ⟨h, h'⟩
-  | undefined _ ih => exact fun v => ih v (h v) (h' v)
-  | require_read_access _ _ ih => exact ih () h h'
-  | require_write_access _ _ ih => exact ih () h h'
-  | require_exec_access _ _ ih => exact ih () h h'
-  | _ => exact h.elim
-
 /-- `Pool::exited` is off `Pool::entry`. -/
 theorem exited_off {p : BitVec 64} {i : Nat} (hi : i < 8) :
     ¬ InRange (p + BitVec.ofNat 64 poolEntry) 8 (p + BitVec.ofNat 64 poolExited + BitVec.ofNat 64 i) := by
@@ -36,7 +26,7 @@ theorem exited_off {p : BitVec 64} {i : Nat} (hi : i < 8) :
 variable [Host]
 
 /-- **The site's wait ends**, with no worker joined. -/
-theorem site_run (hall : Host.prog.all plain = true) {p : BitVec 64} {slot : BitVec 64 → Prop} {m : MachineData} {out : Int64}
+theorem site_run {p : BitVec 64} {slot : BitVec 64 → Prop} {m : MachineData} {out : Int64}
     {J I : MachineState → Prop} (hq : QuietWait Host.exe p slot m J out I) {st0 : MachineState} (hI : I st0)
     (h0 : WordAt st0.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 0) (hx : WordAt st0.data.dmem (p + BitVec.ofNat 64 poolExited) 8 0) :
     Eventually (step1 Host.exe) (fun st => st.pc = out ∧ I st ∧ Waited p 0 st.data.dmem ∧
@@ -62,11 +52,11 @@ theorem site_run (hall : Host.prog.all plain = true) {p : BitVec 64} {slot : Bit
     intro hI he hx hs
     rcases hq.quiet s hI with h | h | ⟨-, h⟩
     · exact .done _ (fin s hI hx hs h)
-    · refine .step _ _ (all_and ht (step1In_frame hall h)) fun s' ⟨hm, hI', hf⟩ => ih s' hm hI' ?_ ?_ fun q hq' =>
+    · refine .step _ _ (step1_and ht (step1In_fr h)) fun s' ⟨hm, hI', hf⟩ => ih s' hm hI' ?_ ?_ fun q hq' =>
         (hf.1 q id).trans (hs q hq')
       · exact he.imp (fun h => h.of_agree fun i _ => hf.1 _ id) fun h => h.of_agree fun i _ => hf.1 _ id
       · exact hx.of_agree fun i _ => hf.1 _ id
-    refine .step _ _ (all_and ht (step1In_frame hall h)) fun s' ⟨hm, ⟨hI', hv⟩, hf⟩ => ih s' hm hI' ?_ ?_ fun q hq' =>
+    refine .step _ _ (step1_and ht (step1In_fr h)) fun s' ⟨hm, ⟨hI', hv⟩, hf⟩ => ih s' hm hI' ?_ ?_ fun q hq' =>
       (hf.1 q hq').trans (hs q hq')
     · rcases he with he | he
       · exact (hv 0 he).imp id And.right

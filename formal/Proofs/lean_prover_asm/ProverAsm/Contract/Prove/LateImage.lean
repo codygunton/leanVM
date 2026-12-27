@@ -60,7 +60,7 @@ theorem oodTables_mem {t : Label × List UInt8} (ht : t ∈ oodTables) : t ∈ p
   simp only [ht, true_or, or_true]
 
 theorem vtable_mem {v : Label × Nat} (hv : v ∈ commitVtableReads) : v ∈ proveImage.reads :=
-  List.mem_append_right _ hv
+  List.mem_append_right _ (List.mem_append_left _ hv)
 
 theorem rc_mem : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImage.tables :=
   keccakFTables_sub List.mem_cons_self

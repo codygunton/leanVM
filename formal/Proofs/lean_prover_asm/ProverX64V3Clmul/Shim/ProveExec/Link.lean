@@ -68,47 +68,33 @@ theorem headPre_of [Kraken.Labels] (hX : HeadRepr XR)
       nodup := hnd
       blocks := fun b hb i hi ↦ ⟨hoff b (hmem b hb) i hi, hO.blocks b ((hin b).mp hb) i hi⟩ }
 
-/-- **The head of `cpu::prove_execution` on its own precondition**: directive 69 for a run without unconstrained reads,
-or the return with the function's postcondition, the hole left alone. -/
-theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hdk : DfKept)
-    (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (C : Callees (EntryTypes Trace Block)) (hX : HeadRepr XR)
-    (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (e.unconstrainedReads = [] ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
-      (e.unconstrainedReads ≠ [] ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ HoleKept m st.data ∧
-        ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ m st.data)) ⟨m, Host.addrOf k⟩ := by
-  obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
-  refine (head_spec hp hp2 hdk hS hfree hH).mono fun st hst ↦ ?_
-  rcases hst with ⟨hu, hpc, hA⟩ | ⟨hu, hpc, hrsp, σ', hE, h0, h1, h2, h3, hur⟩
-  · exact .inl ⟨List.length_eq_zero_iff.mp (hlen.symm.trans hu), hpc, hA⟩
-  have hne : e.unconstrainedReads ≠ [] := fun h0 ↦ hu (by rw [hlen, h0]; rfl)
-  have hb : proveExecBytes C x.prog x.input program e ks ρ = .error (.unconstrainedReads e.unconstrainedReads) := by
-    simp [proveExecBytes, proveExecution, hne]
+/-- **The function's postcondition at an error exit**: from what every error exit leaves (`ErrPost`), the result's words
+and the blocks `rbl` of the result. -/
+theorem ErrPost.freed {C : Callees (EntryTypes Trace Block)} {a : RunMem} {B : BitVec 64 → Nat} {σ' : RtState}
+    {m' : MachineData} [Kraken.Labels]
+        (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
+    (hH : HeadPre rt S σ a B m) (hin : ∀ b, b ∈ a.given B m.dmem (reg m .rdx) ↔ b ∈ ebl ++ kbl)
+    (hE : ErrPost rt (S + hF.P + 8) σ σ' (a.all B m.dmem (reg m .rdx)) m m') {rbl : List HeapBlock}
+    (hres : ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
+      (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf m'.dmem (reg m .rdi)) m'.dmem
+      (proveExecBytes C x.prog x.input program e ks ρ) rbl) (hnd : rbl.Nodup)
+    (hbl : ∀ b ∈ rbl, 0 < b.2 ∧ b ∈ σ'.live ∧ b ∈ ebl ++ kbl ∧ b ∉ a.all B m.dmem (reg m .rdx))
+    (hall : e.unconstrainedReads ≠ [] → ∀ b ∈ ebl ++ kbl, b ∈ a.all B m.dmem (reg m .rdx) ∨ b ∈ rbl) :
+    ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ m m' := by
   have hF : ∀ b ∈ a.all B m.dmem (reg m .rdx), b ∈ ebl ++ kbl := fun b hb ↦
     (hin b).mp ((all_sub a B m.dmem _).subset hb)
-  have hug : ∀ b ∈ a.ur, b ∈ a.given B m.dmem (reg m .rdx) := fun b hb ↦
-    List.mem_append_left _ (List.mem_append_right _ hb)
-  have hun : a.ur.Nodup :=
-    hH.run.nodup.sublist ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
   have hobj := h.1.2.2.2.2.2.2.2.2.2.2.2
-  have hup : ∀ b ∈ a.ur, 0 < b.2 := fun b hb ↦ by
-    unfold RunMem.ur at hb
-    split at hb
-    · cases hb
-    · obtain rfl := List.mem_singleton.mp hb
-      dsimp only
-      omega
   have hG : ∀ p, InRange (reg m .rdi) 32 p ∨ InBlocks (a.all B m.dmem (reg m .rdx)) p →
       InRange (reg m .rdi) 296 p ∨ InRange (reg m .rdx) 296 p ∨ InRange (reg m .rcx) 24 p ∨
         ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p := fun p hp ↦ by
     rcases hp with hp | ⟨b, hb, hp⟩
     · exact .inl (Nat.lt_of_lt_of_le (m := 32) hp (by decide))
     · exact .inr (.inr (.inr ⟨b, hF b hb, hp⟩))
-  refine .inr ⟨hne, hpc, hrsp, hE.hole, σ', _, ⟨hE.post.1, hE.post.2.1, hE.post.2.2.1,
+  refine ⟨σ', _, ⟨hE.post.1, hE.post.2.1, hE.post.2.2.1,
     hE.post.2.2.2.1.mono fun p hp ↦ hp.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_left (hG p),
     fun p hp ↦ (hE.post.2.2.2.2.1 p hp).imp_right fun h ↦ h.imp_right (hG p), hE.post.2.2.2.2.2⟩, hF, fun p hp ↦ ?_,
-    hE.df, fun q hq i hi ho ↦ ?_, fun b hb _ hf ↦ hE.keeps b hb hf, a.ur, ?_, hun,
-    fun b hb ↦ ⟨hup b hb, (hur b hb).1, .inl ⟨(hin b).mp (hug b hb), (hur b hb).2⟩⟩, fun _ b hb ↦ ?_⟩
+    hE.df, fun q hq i hi ho ↦ ?_, fun b hb _ hf ↦ hE.keeps b hb hf, rbl, hres, hnd,
+    fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1, .inl (hbl b hb).2.2⟩, hall⟩
   · exact (hE.own p hp).imp_right fun h ↦ h.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, hb, h⟩
   · have hq5 : q ∈ [((reg m .rdi, 296) : Blk), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24),
         (reg m .r8, 48)] := by
@@ -126,6 +112,36 @@ theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1
     · rw [inRange_iff (h.1.1.2.2.1.2.2 b (hH.run.live b ((hin b).mpr (hF b hb)))).2.1] at ho
       obtain ⟨j, hj, hj'⟩ := Sym.Cfg.addr_of_range ho.1 ho.2
       exact h.2.blocks b (hF b hb) j hj q hq3 (hj' ▸ NativeRustcX64.inRange_lt hi)
+
+/-- **The head of `cpu::prove_execution` on its own precondition**: directive 69 for a run without unconstrained reads,
+or the return with the function's postcondition, the hole left alone. -/
+theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hdk : DfKept)
+    (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (C : Callees (EntryTypes Trace Block)) (hX : HeadRepr XR)
+    (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (e.unconstrainedReads = [] ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
+      (e.unconstrainedReads ≠ [] ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ HoleKept m st.data ∧
+        ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ m st.data)) ⟨m, Host.addrOf k⟩ := by
+  obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
+  refine (head_spec hp hp2 hdk hS hfree hH).mono fun st hst ↦ ?_
+  rcases hst with ⟨hu, hpc, hA⟩ | ⟨hu, hpc, hrsp, σ', hE, h0, h1, h2, h3, hur⟩
+  · exact .inl ⟨List.length_eq_zero_iff.mp (hlen.symm.trans hu), hpc, hA⟩
+  have hne : e.unconstrainedReads ≠ [] := fun h0 ↦ hu (by rw [hlen, h0]; rfl)
+  have hb : proveExecBytes C x.prog x.input program e ks ρ = .error (.unconstrainedReads e.unconstrainedReads) := by
+    simp [proveExecBytes, proveExecution, hne]
+  have hug : ∀ b ∈ a.ur, b ∈ a.given B m.dmem (reg m .rdx) := fun b hb ↦
+    List.mem_append_left _ (List.mem_append_right _ hb)
+  have hun : a.ur.Nodup :=
+    hH.run.nodup.sublist ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
+  have hup : ∀ b ∈ a.ur, 0 < b.2 := fun b hb ↦ by
+    unfold RunMem.ur at hb
+    split at hb
+    · cases hb
+    · obtain rfl := List.mem_singleton.mp hb
+      dsimp only
+      omega
+  refine .inr ⟨hne, hpc, hrsp, hE.hole, hE.freed h hH hin (rbl := a.ur) ?_ hun
+    (fun b hb ↦ ⟨hup b hb, (hur b hb).1, (hin b).mp (hug b hb), (hur b hb).2⟩) fun _ b hb ↦ ?_⟩
   · rw [hb]
     refine ⟨h0, ?_⟩
     rw [h1, h2]
@@ -139,6 +155,7 @@ theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1
 
 end
 
+#guard_axioms ErrPost.freed
 #guard_axioms prove_head
 
 end ProverX64V3Clmul.Shim.ProveExec

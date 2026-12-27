@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.ImageObjects
+public import ProverAsm.Contract.Prove.LayoutImage
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.FinishSite
 public import ProverX64V3Clmul.Shim.Start.Statics
@@ -105,7 +106,8 @@ def commitVtableReads : List (Label × Nat) :=
     Commit.X64.fillEqVtables).map fun v ↦ (v.1, vtableCall + 8)
 
 /-- **What the proving stages read beside it**: the commitment's and the opening's, the build's and the layout's, the
-bus's and the table sumcheck's; `SCRATCH`'s `tls_index`; and the objects that no other list names and that only Prove
+bus's and the table sumcheck's; what `layout_of` reads through pointers (`layoutExtra`); `SCRATCH`'s `tls_index`; and
+the objects that no other list names and that only Prove
 reads (`ImageObjects.lean`). The commitment's sink needs its tables, `transform`'s tables and its `call_mut` word
 pairwise apart. -/
 def proveOnly : Image where
@@ -114,21 +116,23 @@ def proveOnly : Image where
     Build.X64.blockLanesTables ++ Build.X64.runRodata ++ Build.X64.keccakPaddingTables ++ Build.X64.tableFillTables ++
     Bus.layoutConsts ++ Bus.squareRodata ++ Bus.stateDerivedRodata ++ Bus.flushesRodata ++ Bus.flushesArithRodata ++
     Bus.tablesRodata ++ Bus.balanceRodata ++ Bus.tableRodata ++ Whir.X64.openTables ++ Whir.X64.calleeTables ++
-    Whir.X64.foldRowsTables ++ proveTables
-  reads := commitVtableReads
-  aligns := proveAligns
+    Whir.X64.foldRowsTables ++ proveTables ++ layoutExtra.tables
+  parts := layoutExtra.parts
+  reads := commitVtableReads ++ layoutExtra.reads
+  aligns := proveAligns ++ layoutExtra.aligns
   slots := [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut, Commit.X64.claimOnceClosureLabel)] ++
     callSlots Commit.X64.transformVtables ++ callSlots Commit.X64.rowsVtables ++ callSlots Commit.X64.fillEqVtables ++
     callSlots Commit.X64.mleEvalVtables ++ callSlots Commit.X64.commitVtables ++
     callSlots Build.X64.buildJobVtables ++ callSlots Build.X64.tableFillVtables ++ callSlots Bus.X64.gkrVtables ++
     callSlots Bus.X64.tableVtables ++ callSlots Bus.X64.balanceVtables ++ callSlots TranscriptTier.grindVtables ++
     callSlots Whir.X64.whirVtables ++ callSlots Whir.X64.openVtables ++ proveSlots ++
-    Build.X64.tableVtables.flatMap fun v ↦ [(v.vtable, Build.X64.tableNCommitted, v.nCommitted),
+    layoutExtra.slots ++ Build.X64.tableVtables.flatMap fun v ↦ [(v.vtable, Build.X64.tableNCommitted, v.nCommitted),
       (v.vtable, Build.X64.tablePadding, v.padding), (v.vtable, Build.X64.tableFill, v.fill)]
   jumps := proveJumps
   tls := [scratchTlsIndexLabel]
   groups := [(ProverAsm.Contract.Commit.Merkle.absorbTables ++ Commit.X64.transformTables,
-    [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut), (Commit.X64.commitSinkVtableLabel, vtableCall)])]
+    [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut), (Commit.X64.commitSinkVtableLabel, vtableCall)])] ++
+    layoutExtra.groups
 
 /-- **What `leanvm_prover_prove` reads.** -/
 def proveImage : Image := executeImage.add proveOnly
@@ -136,8 +140,67 @@ def proveImage : Image := executeImage.add proveOnly
 /-- What Execute reads, Prove reads too. -/
 theorem execute_sub_prove : executeImage.Sub proveImage := Image.sub_add_left _ _
 
+/-! ## What `layout_of` reads -/
+
+theorem layoutOwn_mem : ∀ t ∈ layoutOwn, t ∈ proveTables := by decide +kernel
+
+theorem layoutData_mem : ∀ t ∈ layoutOfData, t ∈ Build.X64.buildTables := by decide +kernel
+
+theorem stackPools_mem : ∀ t ∈ stackPools, t ∈ Bus.balanceRodata := by decide +kernel
+
+theorem layoutAligns_mem : ∀ a ∈ [((".LCPI327_2" : Label), 32), (".LCPI327_5", 16), (".LCPI469_0", 32)],
+    a ∈ proveAligns := by decide +kernel
+
+theorem layoutJumps_mem : ∀ j ∈ layoutJumps, j ∈ proveJumps := by decide +kernel
+
+/-- **What `layout_of` and its callees read, Prove reads.** -/
+theorem layout_sub_prove : layoutImage.Sub proveImage where
+  tables t ht := by
+    have key : t ∈ startImage.tables ∨ t ∈ proveOnly.tables := by
+      unfold layoutImage at ht
+      simp only [List.mem_append] at ht
+      unfold startImage proveOnly
+      simp only [List.mem_append]
+      rcases ht with h | h | h | h | h | h | h | h | h | h | h | h
+      · have h : t ∈ layoutExtra.tables := h
+        simp only [h, or_true]
+      · simp only [layoutOwn_mem t h, true_or, or_true]
+      · simp only [layoutData_mem t h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [h, true_or, or_true]
+      · simp only [stackPools_mem t h, true_or, or_true]
+    rcases key with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))
+    · exact List.mem_append_right _ h
+  parts _ h := List.mem_append_right _ h
+  reads _ h := List.mem_append_right _ (List.mem_append_right _ h)
+  aligns a h := List.mem_append_right _ ((List.mem_append.mp h).elim (fun h ↦ List.mem_append_right _ h) fun h ↦
+    List.mem_append_left _ (layoutAligns_mem a h))
+  slots s h := by
+    have h : s ∈ layoutExtra.slots := h
+    refine List.mem_append_right _ ?_
+    show s ∈ proveOnly.slots
+    unfold proveOnly
+    simp only [List.mem_append]
+    simp only [h, true_or, or_true]
+  jumps j h := List.mem_append_right _ (layoutJumps_mem j h)
+  got := List.nil_subset _
+  weak := List.nil_subset _
+  tls := List.nil_subset _
+  statics := List.nil_subset _
+  onces := List.nil_subset _
+  locals := List.nil_subset _
+  groups _ h := List.mem_append_right _ (List.mem_append_right _ h)
+
 end
 
 #guard_axioms execute_sub_prove
+#guard_axioms layout_sub_prove
 
 end ProverAsm.Contract.Prove.EntryImage

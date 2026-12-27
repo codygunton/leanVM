@@ -7,7 +7,8 @@ public import ProverAsm.Runtime.Late
 /-!
 # A dispatch site from the opening of the dispatch to the call of `drain`, on a host with one worker
 
-`open_run`: a site that opens the dispatch as `QuietOpen` says runs, by its bound `μ`, to the call of `drain`. It has written only its own slots, the
+`open_from`, `open_run`: a site that opens the dispatch as `QuietOpen` says runs, by its bound `μ`, to the call of
+`drain`. It has written only its own slots, the
 stack, the generation, the parker words of started workers (`Prk`) and `Pool::entry`, which is `0`. So the memory at the call is `m`'s, but on `drain`'s
 stack and these parker words (`Opens.eq`), which are bytes that each worker has for itself (`Disp.Local`).
 -/
@@ -109,8 +110,10 @@ structure Opens (S T : Nat) (wp : BitVec 64) (priv : BitVec 64 → Prop) (o : Ma
   entry : WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0
   same : SameOutside o.data.dmem st.data.dmem fun q ↦ SiteW S T wp priv o.data.dmem m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
 
-/-- **The site reaches the call of `drain`.** -/
-theorem open_run (hall : Host.prog.all plain = true) (hfx : ∀ S, FutexWakeSpec S) (hstk : StackOk m (S + drainFrame)) (hrt : RtAt rt σ m.dmem)
+/-- **The site reaches the call of `drain`**, by the contract of the futex wake at each budget that the site can give.
+-/
+theorem open_from (hfx : ∀ S', rt.budget ≤ S' → FutexWakeSpec S') (hstk : StackOk m (S + drainFrame))
+    (hrt : RtAt rt σ m.dmem)
     (P : PoolThere S T tbs off cell σ lines job wp m)
     (hpv : ∀ q, priv q → ¬ InRange (reg m .rdi) poolBytes q ∧ ¬ InRange wp (workerBytes * T) q)
     (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ) :
@@ -120,7 +123,8 @@ theorem open_run (hall : Host.prog.all plain = true) (hfx : ∀ S, FutexWakeSpec
   suffices key : ∀ n st, μ st = n → J st → Kept o.data.dmem st.data.dmem → WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 →
       SameOutside o.data.dmem st.data.dmem (fun q ↦ SiteW S T wp priv o.data.dmem m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q) →
       Eventually (step1 Host.exe) (Opens S T wp priv o m J) st from
-    .step _ _ (step1In_frame hall hq.opens) fun st ⟨⟨h1, h2⟩, hf⟩ => key _ st rfl h2 hf.2 h1 fun q hq => hf.1 q fun h => hq (.inr h)
+    .step _ _ (step1In_fr hq.opens) fun st ⟨⟨h1, h2⟩, hf⟩ =>
+      key _ st rfl h2 hf.2 h1 fun q hq => hf.1 q fun h => hq (.inr h)
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
@@ -129,22 +133,31 @@ theorem open_run (hall : Host.prog.all plain = true) (hfx : ∀ S, FutexWakeSpec
         Fr W st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) (Opens S T wp priv o m J) st' := fun W st' hW ⟨hJ', hl⟩ hf =>
       ih _ (hn ▸ hl) st' rfl hJ' (fun q h => hf.2 q (hk q h)) (hw.of_agree fun i hi => hf.1 _ fun h => hent _ (inRange_ofNat hi (by decide)) (hW _ h))
         fun q h => (hf.1 q fun h' => h (.inl (hW q h'))).trans (hs q h)
-    rcases hq.quiet st hJ with ⟨h1, h2, h3⟩ | ⟨a, -, h⟩ | ⟨a, ha, -, h⟩ | ⟨S', -, hS, hr, hpc, hpre, hdf, hpost⟩
+    rcases hq.quiet st hJ with ⟨h1, h2, h3⟩ | ⟨a, -, h⟩ | ⟨a, ha, -, h⟩ | ⟨S', hbu, hS, hr, hpc, hpre, hdf, hpost⟩
     · exact .done _ ⟨hJ, h1, h2, h3, hk, hw, hs⟩
-    · refine .step _ _ (step1In_frame hall h) fun st' ⟨h1, h2⟩ => go _ st' ?_ h1 h2
+    · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => go _ st' ?_ h1 h2
       rintro q (h | h)
       · exact .inl h
       · obtain ⟨i, hi, rfl⟩ := InRange.offset h
         exact .inr (.inl (slot_scratchRet hstk hi))
-    · refine .step _ _ (step1In_frame hall h) fun st' ⟨h1, h2⟩ => go _ st' (fun q h => ?_) h1 h2
+    · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => go _ st' (fun q h => ?_) h1 h2
       rcases ha with rfl | ⟨i, h0, hi, hon, rfl⟩
       · exact .inr (.inr (.inl h))
       · obtain ⟨e1, e2⟩ := started_congr (d := st.data.dmem) (d' := o.data.dmem) hT
           (fun q hq => (hs q fun h' => h'.elim (harr q hq).1 (harr q hq).2).symm) hi
         exact .inr (.inr (.inr ⟨i, h0, hi, e1 hon, by rw [e2]; exact h⟩))
-    · refine (Spec.apply (hfx S') hpc ⟨hpre, hdf⟩).bind fun st' h => go (scratch st.data S') st' (fun q h' => ?_) (hpost st' h) ⟨h.2.2.1.1, h.2.2.1.2.2⟩
+    · refine (Spec.apply (hfx S' hbu) hpc ⟨hpre, hdf⟩).bind fun st' h =>
+        go (scratch st.data S') st' (fun q h' => ?_) (hpost st' h) ⟨h.2.2.1.1, h.2.2.1.2.2⟩
       have h'' : scratch m S' q := by unfold scratch at *; rwa [hr] at h'
       exact .inr (.inl (scratch_scratchRet (scratch_mono' hstk hS h'')))
+
+/-- `open_from`, with the futex wake at each budget. -/
+theorem open_run (hfx : ∀ S, FutexWakeSpec S) (hstk : StackOk m (S + drainFrame)) (hrt : RtAt rt σ m.dmem)
+    (P : PoolThere S T tbs off cell σ lines job wp m)
+    (hpv : ∀ q, priv q → ¬ InRange (reg m .rdi) poolBytes q ∧ ¬ InRange wp (workerBytes * T) q)
+    (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ) :
+    Eventually (step1 Host.exe) (Opens S T wp priv o m J) o :=
+  open_from (fun S' _ => hfx S') hstk hrt P hpv hq
 
 /-- **The memory at the call is `m`'s**, but on `drain`'s stack and the started workers' parker words. -/
 theorem Opens.eq {st : MachineState} (h : Opens S T wp priv o m J st) (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ)

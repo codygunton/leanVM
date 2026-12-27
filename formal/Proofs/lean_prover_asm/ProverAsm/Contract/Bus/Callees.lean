@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Bus.Balance
 public import ProverAsm.Contract.Bus.Lanes
 public import ProverAsm.Model.Layout.LayoutOf
+public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
 
@@ -142,29 +143,45 @@ natural numbers (`Bus.X64.LayoutOf.Bounds`):
   `1 << kappa` (`shlxq`, masked mod 64) and the stack's running sums over its `108` blocks stay below `2^43`.
 
 `layout_of` is called before `prove_execution` checks the stack's size against `MAX_STACKED_LOG`, so these are
-wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`). -/
+wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`).
+
+At the call the direction flag is clear and RSP is `8` modulo `16`: the frame has a fixed size, and
+`verifier::layout::tables`, which `layout_of` calls, asks both (`TablesPre`). What the code reads of the loaded image is
+in `LayoutOfImageSpec` (`Contract/Prove/LayoutHeld.lean`). -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
-    logBc ≤ 32 ∧ logMem ≤ 32 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
+    logBc ≤ 32 ∧ logMem ≤ 32 ∧ (∀ i (h : i < 6), rows[i] ≤ 2 ^ 30) ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8
 
 /-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
-buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
-there. -/
+buffers, each block's coordinates' buffers, the placements' buffer): in every memory that agrees with `d` there it is
+`L`, and its heap blocks are `bs` (`LayoutDrop.layoutBlocks`, in the order in which its drop frees them). -/
 def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs) :
     Prop :=
-  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) → LayoutAt d' a L
+  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) →
+    LayoutAt d' a L ∧ bs = LayoutDrop.layoutBlocks L d' a
+
+/-- **What `layout_of` leaves with its layout**, from `m` with the runtime at `σ` to `m'` with it at `σ'`: the `Layout`
+`L` at `a` in its heap blocks `bs` (`LayoutIn`), each listed once; no other new block is live, so the code that drops
+the layout is left with the blocks that were live at `m`; the hole is left alone, and the direction flag is clear. -/
+structure LayoutLeft (σ σ' : RtState) (m m' : MachineData) (a : BitVec 64) (bs : List (BitVec 64 × Nat))
+    (L : ProverAsm.Model.Layout.LayoutRs) : Prop where
+  layout : LayoutIn m'.dmem a bs L
+  nodup : bs.Nodup
+  live : ∀ b ∈ σ'.live, b ∈ σ.live ∨ b ∈ bs
+  hole : HoleKept m m'
+  df : m'.df = false
 
 /-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
 fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
-take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
+take the layout's bytes as its own (`LayoutLeft`); memory changed only in the result, the runtime's memory and the
 stack; the runtime given nothing (`NoGift`). -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+    LayoutLeft σ σ' m m' (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -190,7 +207,8 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
 /-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
 fresh one; every other live block kept. The runtime does not own the form's 72 bytes or its coefficients' buffer:
 only the old products' buffer may be freed. -/
-def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
+def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
+    (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
   ∃ σ', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rcx) 72 p ∨ InRange pp (40 * cap) p ∨
@@ -288,7 +306,8 @@ def SlotsAt (d : DataMem) (a : BitVec 64) (xs : Array (Option E)) : Prop :=
 /-- `fill`'s entry state: the runtime at `σ`; the block `lb` at RDI, its terms at `tp`; `z0` in RSI; the output's
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
 bytes `inputs`, apart from the output. -/
-def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock) (tp : BitVec 64)
+def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
+    (tp : BitVec 64)
     (z0 : Nat) (out : Array (Option E)) (cols : List (List K)) (cs : List (BitVec 64))
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let inp := fun d ↦ LeafBlockAt d (reg m .rdi) tp lb ∧ ColsAt d (reg m .r8) cs cols
@@ -300,7 +319,8 @@ def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prover
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
 coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`). -/
-def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock) (z0 : Nat)
+def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
+    (z0 : Nat)
     (out : Array (Option E)) (cols : List (List K)) (m m' : MachineData) : Prop :=
   ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdx) (24 * out.size)) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
     reg m' .rax = reg m .rdx ∧ (reg m' .rdx).toNat = out.size ∧

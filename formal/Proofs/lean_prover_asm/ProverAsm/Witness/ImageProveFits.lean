@@ -87,6 +87,13 @@ theorem prove_off : ∀ k ∈ (proveImage.statics.map (·.1)).map labelKey, k �
 theorem prove_tlsOff : ∀ k ∈ proveImage.tls.map labelKey, k ∉ (readOnlyLabels proveImage).map labelKey := by
   decide +kernel
 
+/-- Prove's image has two groups: the Merkle sink's, and `stack_offsets`' constant pools. -/
+theorem mem_groups {g : List (Label × List UInt8) × List (Label × Nat)} (hg : g ∈ proveImage.groups) :
+    g = sinkGroup ∨ g = (stackPools, []) := by
+  rcases List.mem_cons.mp (show g ∈ [sinkGroup, (stackPools, [])] from hg) with h | h
+  · exact .inl h
+  · exact .inr (List.mem_singleton.mp h)
+
 /-- **Prove's lists fit the windows.** -/
 theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) where
   tables := small_prove
@@ -101,21 +108,22 @@ theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) wh
   once := by decide +kernel
   align a ha := idxAddr_align _ _ ((show ∀ a ∈ proveImage.aligns, a.2 ∣ 0x4000 by decide +kernel) a ha)
   groupTables g hg := by
-    obtain rfl := List.mem_singleton.mp hg
-    exact ⟨fun _ ht => (List.mem_append.mp ht).elim absorb_mem transform_mem, by decide +kernel⟩
+    rcases mem_groups hg with rfl | rfl
+    · exact ⟨fun _ ht => (List.mem_append.mp ht).elim absorb_mem transform_mem, by decide +kernel⟩
+    · exact ⟨fun _ ht => layout_sub_prove.tables (layoutImage_rodata.2.2.2.2.2.2.2 ht), by decide +kernel⟩
   groupSlots g hg := by
-    obtain rfl := List.mem_singleton.mp hg
-    exact ⟨fun _ hs => by
-      rcases List.mem_cons.mp hs with rfl | hs
-      · exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
-          (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))), by decide +kernel⟩
-      · obtain rfl := List.mem_singleton.mp hs
-        obtain ⟨_, hf⟩ := sinkVt_mem
-        exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
-          (List.mem_map.mpr ⟨_, hf, rfl⟩))), by decide +kernel⟩, by decide +kernel⟩
+    rcases mem_groups hg with rfl | rfl
+    · exact ⟨fun _ hs => by
+        rcases List.mem_cons.mp hs with rfl | hs
+        · exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+            (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))), by decide +kernel⟩
+        · obtain rfl := List.mem_singleton.mp hs
+          obtain ⟨_, hf⟩ := sinkVt_mem
+          exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+            (List.mem_map.mpr ⟨_, hf, rfl⟩))), by decide +kernel⟩, by decide +kernel⟩
+    · exact ⟨fun _ hs => absurd hs List.not_mem_nil, List.Pairwise.nil⟩
   groupApart g hg := by
-    obtain rfl := List.mem_singleton.mp hg
-    decide +kernel
+    rcases mem_groups hg with rfl | rfl <;> decide +kernel
 
 /-- **`LinkOk` holds for Prove's whole image** under labels that put its objects at `idxAddr proveLabels`, the listed
 GOT slots at `G`, and these and the runtime's in `[lo, hi)` below 16 MiB. -/
