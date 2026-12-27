@@ -9,7 +9,9 @@ public import ProverX64V3Clmul.Trace.Append.Body.MulEntry
 `mul_rstart`: at the end of the `MUL` table's tasks' loop (`TEnd .mul`, `.LBB507_114`, the loop run from the machine `m0` at
 `.LBB507_105` and the runtime `σL` there), for a call with `AppendCallPre` at the entry `m`, the resize's start (`RStart` at
 `K0 + b141Offset`) holds for `mulCtx C σT dT` (the loop's end's runtime and memory), with `RHyp`, `RFacts mulTab` and `RInit`
-against the entry `m`, the bytes `K` that the resize keeps. `RFacts.wtls`: `X.tls = C.it`, the word at `F + 8` that the loop's
+against the entry `m`, the bytes `K` that the resize keeps; and, from the loop (`LoopRt`), what the runtime owns at the loop's end
+(its own at `σL` or unmapped at `m0`) and the memory there (as at `m0` but in `low`, the runtime's at `σL` or unmapped at
+`m0`). `RFacts.wtls`: `X.tls = C.it`, the word at `F + 8` that the loop's
 frame carries (`TFrame`'s `tls`, `IN_TASK`'s address, as `MulStart` states it at `m0`).
 
 `MulGap` (`MulEntry`) is what the resize needs at `.LBB507_105` beyond the loop's facts: the `MUL` table's header not the
@@ -57,7 +59,9 @@ theorem mul_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
     (hhdr : ∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) (g : MulGap S C m m0 σL K) :
     ∃ σT, RStart (K0 + b141Offset) (mulCtx C σT st.data.dmem) st ∧
       RHyp S C.F K (mulCtx C σT st.data.dmem).hb ∧ RFacts mulTab (mulCtx C σT st.data.dmem) ∧
-      RInit rt S m K (mulCtx C σT st.data.dmem) st.data.dmem := by
+      RInit rt S m K (mulCtx C σT st.data.dmem) st.data.dmem ∧
+      (∀ q, σT.own q → σL.own q ∨ (m0.dmem.get? q).isNone) ∧
+      SameOutside m0.dmem st.data.dmem (fun q ↦ low C.F S q ∨ σL.own q ∨ (m0.dmem.get? q).isNone) := by
   obtain ⟨hpc, σT, hv, hl, hfr, -⟩ := hT
   have hy := (append_call_pre h).thyp .mul
   have ht := (append_call_pre h).rtab .mul
@@ -99,7 +103,7 @@ theorem mul_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
     ⟨⟨hl.rt, fun q hq ↦ ⟨(hl.lowOk q hq).1, (hl.lowOk q hq).2.1, hl.lowLive q hq⟩, fun q hq ↦ ?_, fun q hq ↦ ?_⟩,
       ⟨?_, ?_⟩, ?_, ht.c0cap, ht.cap63, fun b hb ↦ ⟨hl.liveL b (g.bufLive b hb), (hlm b (hl.liveL b (g.bufLive b hb))).1,
         (hlm b (hl.liveL b (g.bufLive b hb))).2.1⟩, fun c hc ↦ ?_, fun c hc ↦ hl.liveL _ (g.chunks c hc), ht.chunkNe,
-      ht.chunkInj⟩⟩
+      ht.chunkInj⟩, hl.ownL, hl.same⟩
   · -- The tasks' end and the resize's start are one label.
     exact hpc.trans (((mulTSeg_placed hcode).label (j := Tbl.mul.iEnd) rfl).symm.trans
       ((mulTab_at hcode).seg.label (j := 0) rfl))
@@ -126,7 +130,7 @@ theorem mul_end_job (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : Re
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st := by
   obtain ⟨m0, σL, -, hT, hhdr, g, -⟩ := hs
-  obtain ⟨σT, hst, hy, hx, hi⟩ := mul_rstart hcode h hT hhdr g
+  obtain ⟨σT, hst, hy, hx, hi, -, -⟩ := mul_rstart hcode h hT hhdr g
   exact (mul_to_job hcode hmal hres hy hx hi hst).mono fun _ h' ↦ h'.imp_left fun hj ↦ ⟨σT, _, hj⟩
 
 /-- **From the `MUL` table's tasks' loop's start to its job** (x86-64): the loop (`append_mulTasks`), the resize's start
