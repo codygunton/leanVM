@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.RunLink
+public import ProverAsm.Commit.X64.Keep.RunPhase
 import ProverAsm.Heavy
 
 /-!
