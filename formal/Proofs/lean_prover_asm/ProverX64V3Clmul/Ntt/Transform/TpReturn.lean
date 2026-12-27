@@ -16,7 +16,7 @@ the result and `TOPOLOGY`, and the `IN_TASK` byte) are off all that the closure 
 
 **The premise** `Call.CallerOff` is what `TransformPre` does not say of two places of the caller: the stack argument's
 word is apart from the window and in no worker's scratch; `IN_TASK`'s byte is off the call's stack and in no worker's
-scratch. `Keep.first_callerOff` proves it for the first invocation.
+scratch. `Call.Entry.of_pre` (`WholePre.lean`) gives it from `TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

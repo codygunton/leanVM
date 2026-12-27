@@ -12,17 +12,15 @@ public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Transform
 import ProverAsm.Heavy
 
 /-!
-# `transform`'s first dispatch, the inline path: the task closure's precondition
+# `transform`'s first dispatch, the inline path: the call of the task closure
 
 From directive 728 (`c728`, `Call.InlAt`) the call enters `GatheredPass::run`'s task closure, with every task as one
-claim of worker `0`. `Call.InlAt.jobPre` proves `JobPre` there, for the job that `GatheredRunSpec` names
-(`Call.jobSpec_of`). The closure is not run.
-
-**The closure's stack**, `S` bytes, is an argument: `S + 624 ≤ c.S`, as the frame and the return address take `624`.
-`GatheredRunSpec` names no number for it.
+claim of worker `0`. This module has the call's walk and the job's inputs in memory at the closure's entry
+(`Call.runInv`). The closure is not run.
 
 **The premises** beside `Call.PubShared` are `Call.InlShared`: `IN_TASK`'s byte is in none of the job's inputs, and the
-window's record is data memory up to its padding. `TransformPre` states neither. They are open inputs of this module.
+window's record is data memory up to its padding. `TransformPre` states neither. `inlShared_of_mem` gives `InlShared`
+from `TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -81,13 +79,13 @@ theorem Call.inRs_cases {c : Call} {ev tb : BitVec 64} {P : BitVec 64 × Nat →
   · obtain ⟨t, h, rfl⟩ := List.mem_map.mp hr
     exact ht t h
 
-/-- The job's bytes, as `GatheredRunSpec` lists them. -/
+/-- The job's bytes. -/
 def Call.runRs (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
   [(c.fr 216, 32), (c.fr 328, 193), (c.a.win, windowBytes), (c.fr 88, 8),
       winRegion c.a.w c.a.numNtts c.a.windowRows] ++
     nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables ++ [(c.a.msgPtr, 8 * c.a.msg.length)]
 
-/-- The job's invariant, as `GatheredRunSpec` states it. -/
+/-- The job's invariant: its environment and its inputs are in memory. -/
 def Call.runInv (c : Call) (ev tb : BitVec 64) (stream : Bool) (d : DataMem) : Prop :=
   GEnvAt d (c.fr 216) (c.fr 328) c.a.win (reg c.m0 .rsi) (c.fr 88) c.a.w c.passGp c.passSrc stream ∧
     NttAt d (reg c.m0 .rsi) ev tb c.a.N ∧ (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧
@@ -103,14 +101,6 @@ end
 
 section
 variable [Host] {k : Nat} {c : Call} {Sc : Nat} {it : BitVec 64}
-
-/-- **The closure's contract at this pass**: `GatheredRunSpec`'s instance for the job of 619 and 728. -/
-theorem Call.jobSpec_of {rt : Runtime} {S : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
-    (h : GatheredRunSpec rt S cell tbs off) (hok : c.passGp.Ok) (ev tb : BitVec 64) (stream : Bool) :
-    JobSpec rt S c.T tbs off c.passJob cell (c.runInv ev tb stream) (fun p => InRegions (c.runRs ev tb) p)
-      (fun _ _ => True) (gatheredEff c.passGp (c.passSrc.model c.a.msg.toArray) 8 c.a.w) Eq (fun _ => []) :=
-  h c.T c.passGp c.passSrc stream c.a.msg.toArray (c.fr 216) (c.fr 328) c.a.win (reg c.m0 .rsi) (c.fr 88) c.a.w
-    ev tb hok
 
 /-- **The pass's window is whole blocks.** -/
 theorem Pre.passGp_ok (hp : Pre c) : c.passGp.Ok := by
@@ -128,15 +118,6 @@ theorem Pre.passGp_ok (hp : Pre c) : c.passGp.Ok := by
     omega
   · show 2 ^ (c.a.N - c.a.start) ∣ c.a.firstRow
     exact Nat.dvd_trans hw (Nat.dvd_of_mod_eq_zero hmod)
-
-/-- **The inline call's claim is one of the job's**, for a pass that reads the lanes. -/
-theorem Call.claim_of (hp : Pre c) (hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.start) :
-    ClaimOf c.T c.passJob.tasks ⟨0, c.passStep / 8, 0⟩ := by
-  have h8 := Call.eight_le_step hrl
-  obtain ⟨_, _, -, -, -, -, hT⟩ := hp.topo
-  refine ⟨?_, Nat.le_refl _, hT⟩
-  show 0 < c.passStep / 8
-  omega
 
 /-! ## The inputs at the entry -/
 
@@ -227,30 +208,6 @@ theorem fr_slot (hnw : NoWrap c.fbase 632) {o n : Nat} (h : 88 ≤ o ∧ 0 < n �
   have hq1 : InRange (c.fbase + BitVec.ofNat 64 o) n q := hq
   rw [po_in h.2.1 (by omega)] at hq1
   exact ⟨(NativeRustcX64.Sym.inRange_iff hB).mpr ⟨by omega, by omega⟩, by omega⟩
-
-/-- **A byte of the job** is one of the frame, above the closure's return address, or one of the inputs. -/
-theorem runRs_cases (hp : Pre c) {ev tb q : BitVec 64} (hq : InRegions (c.runRs ev tb) q) :
-    (InRange c.fbase 632 q ∧ c.fbase.toNat + 88 ≤ q.toNat) ∨ InRegions (c.inRs ev tb) q := by
-  obtain ⟨r, hr, hq⟩ := hq
-  have rest : ∀ {x : BitVec 64 × Nat}, x ∈ (c.a.msgPtr, 8 * c.a.msg.length) ::
-      (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables) → x ∈ c.inRs ev tb := fun h =>
-    List.mem_append_right _ h
-  unfold Call.runRs at hr
-  rcases List.mem_append.mp hr with hr | hr
-  · rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl | rfl | rfl
-        · exact .inl (fr_slot hp.fr_nw ⟨by decide, Nat.le_of_ble_eq_true rfl, Nat.le_of_ble_eq_true rfl⟩ hq)
-        · exact .inl (fr_slot hp.fr_nw ⟨by decide, Nat.le_of_ble_eq_true rfl, Nat.le_of_ble_eq_true rfl⟩ hq)
-        · exact .inr ⟨_, List.mem_append_left _ List.mem_cons_self, hq⟩
-        · exact .inl (fr_slot hp.fr_nw ⟨by decide, Nat.le_of_ble_eq_true rfl, Nat.le_of_ble_eq_true rfl⟩ hq)
-        · exact .inr ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
-            List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
-      · exact .inr ⟨r, rest (List.mem_cons_of_mem _ (List.mem_append_left _ hr)), hq⟩
-    · exact .inr ⟨r, rest (List.mem_cons_of_mem _ (List.mem_append_right _ hr)), hq⟩
-  · rw [List.mem_singleton.mp hr] at hq
-    exact .inr ⟨_, rest List.mem_cons_self, hq⟩
 
 /-- A byte that the runtime did not own at the entry, data memory there, in no GOT slot and no scratch, is off the
 runtime's state `σ`, which owns only what it owned and what was unmapped. -/
@@ -361,54 +318,10 @@ theorem Call.DAt.runInv {g : Nat → BitVec 64} {d d' : MachineData} (hD : c.DAt
   · rw [ProverAsm.Commit.X64.RunLayers.length_flatMap_toBytes]
     exact rest (x := (c.a.msgPtr, 8 * c.a.msg.length)) List.mem_cons_self
 
-/-- **At the closure's entry** of the inline call, `S` bytes of stack for it: the return address 729, and `JobPre` for
-the claim of all tasks by worker `0`, at a state of the runtime with the entry's threads and live blocks. -/
-def Call.InlEntry (c : Call) (k S : Nat) (e : MachineState) : Prop :=
-  e.pc = c.passJob.entry ∧ retOf e.data = Host.addrOf (k + 729) ∧ CellsGot c.T c.sc.tbs c.sc.off ∧
-    ∃ σ ev tb stream, SameThreads c.σ σ ∧ σ.live = c.σ.live ∧
-      JobPre c.rt S c.T c.sc.tbs c.sc.off c.passJob c.cell (c.runInv ev tb stream)
-        (fun p => InRegions (c.runRs ev tb) p) (fun _ _ => True) (fun _ => []) ⟨0, c.passStep / 8, 0⟩ σ c.sc.lines
-        e.data
-
-/-- **The inline call meets the closure's precondition**: from directive 728 to the closure's entry, where `JobPre`
-holds for the claim of all tasks, by worker `0`, with `S` bytes of stack. -/
-theorem Call.InlAt.jobPre (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c) (hit : c.ItOk it)
-    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
-    (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) {S : Nat} (hS : S + 624 ≤ c.S)
-    {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (c.InlEntry k S) s := by
-  obtain ⟨-, stream, -, henv⟩ := Call.InlAt.env hp hit harg hSc hA
-  obtain ⟨ev, tb, hntt, htab, hks, hI⟩ := hp.inputs hin
-  refine (Call.InlAt.enter hk hA).mono fun e ⟨hpc, hret, hsp, hdi, hsi, hdx, hdf, hk1, hs1⟩ => ?_
-  have hD : c.DAt Sc it g e.data := hA.p.1.1.step hp hit (fun _ _ => rfl) hdf hk1
-    (hs1.mono fun _ hq => .inl (Nat.lt_of_lt_of_le hq (by decide)))
-  have hk0 : KeptOff c.σ.own c.m0.dmem e.data.dmem := fun p h1 h2 => hk1 p (hA.kept.getRt h1 h2)
-  obtain ⟨σ, hat, hth, hlive, hown, hPR⟩ := hD.poolReady hp hSc hsh hk0
-  have hsame : ∀ q, InRegions (c.inRs ev tb) q → e.data.dmem.get? q = c.m0.dmem.get? q := fun q hq => by
-    obtain ⟨h1, h2, -, -, h5, h6, h7⟩ := hI q hq
-    exact hD.memAt.far_same hp hSc h1 h2 h5 h6 h7
-  obtain ⟨hst, hal⟩ := hp.callee_ok hS hsp fun q hq => hk0 q (hp.pre.2.2.1.2.2.2.1 q hq) (hp.stk_some hq)
-  refine ⟨hpc, hret, hPR.2.1, σ, ev, tb, stream, hth, hlive, ⟨hdi, by rw [hsi]; rfl, hdx, hst, hal, fun q hq hJ => ?_,
-    hPR.1.2.2.1, hD.runInv hp hit harg hSc hk0 henv hs1 hntt htab hks hsame, trivial, hdf⟩, heapPre_nil, hat,
-    hPR.1.2.2.2.1, fun q hq => ?_⟩
-  · obtain ⟨h1, h2⟩ := hp.callee_stk hS hsp hq
-    rcases runRs_cases hp hJ with ⟨-, h⟩ | h
-    · omega
-    · exact (hI q h).1 h1
-  · rcases hq with hq | hq
-    · rcases runRs_cases hp hq with ⟨h, -⟩ | h
-      · exact stk_offRt hp hs hown (hp.fr_stk h)
-      · obtain ⟨-, h2, h3, h4, -, -, h7⟩ := hI q h
-        exact offRt_of hown h2 h7 h3 h4
-    · exact stk_offRt hp hs hown (hp.callee_stk hS hsp hq).1
-
 end
 
 end
 
-#guard_axioms Call.jobSpec_of
 #guard_axioms Pre.passGp_ok
-#guard_axioms Call.InlAt.jobPre
 
 end ProverX64V3Clmul.Ntt.Transform

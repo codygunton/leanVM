@@ -17,10 +17,9 @@ import ProverAsm.Heavy
   closure nor the pool's code is run.
 - `Call.InlT.args`, `Call.InlT.rt`, `Call.PoolT.pool`: the call's registers, the runtime and the pool at the edges.
 
-**What the edges still need.** The closure's contract is `Transpose.TlmSpec`. Of its precondition `TlmPre` the first
-fact that no statement here gives is `TlsAt`: the 16 bytes of `SCRATCH`'s `tls_index` (`scratchTlsIndexLabel`) mapped,
-not wrapping around, its offset word `0`. The pool's path needs `DrainSpec` and a `JobSpec` of the same closure, whose
-claims read the same `tls_index`.
+The closure's contract is `Transpose.TlmSpec`. Its precondition `TlmPre` also asks `TlsAt`: the 16 bytes of `SCRATCH`'s
+`tls_index` (`scratchTlsIndexLabel`) mapped, not wrapping around, its offset word `0`. `TpInline.lean` has it from
+`Call.ScratchTls`. The claims on the pool's path read the same `tls_index`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

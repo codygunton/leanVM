@@ -214,7 +214,8 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 /-- **The Merkle sink's code realizes its claims' steps on the window `w` of `2^pin.b`** (`SinkStepsRealized`, in the
 laid out program, with `Ss` bytes of stack, synchronizing through the aligned words `L` and `O`), for the job `j`,
 its bytes `Jb` and heap `H`, the claims' steps those of the model's machine (`cstep`, the flags at `fa`) from task
-`2^(h - b - pin.b) · (w - 1)`. Decision 10's obligation: the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`. -/
+`2^(h - b - pin.b) · (w - 1)`. It is used only for `2 ^ 64` bytes of stack, at which no call starts. The sink's code at
+its real stack has the form `WinRealizedOnce`. -/
 def WinRealized (rt : Runtime) (Ss T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K) (cx : Ctx)
     (pin : JPins) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (uptr : Nat → BitVec 64)
     (N cut : Nat) (Arena : BitVec 64 → Prop) (fa : BitVec 64) (w : Nat) : Prop :=

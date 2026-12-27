@@ -257,34 +257,11 @@ theorem srcNeed_le (hgp : gp.Ok) (hheld : 0 < gp.held) (inPlace : Bool) :
     omega
   · omega
 
-/-- **A claim needs a word**, if a row has one. -/
-theorem srcNeed_pos (h : 0 < gp.numNtts) (inPlace : Bool) : 0 < srcNeed gp inPlace :=
-  Nat.lt_of_lt_of_le (Nat.mul_pos (Nat.two_pow_pos _) h) (Nat.le_add_right _ _)
-
-/-- **The need of a pass that `planFit` allows**: `g` is at most `planFit (2 ^ 17) num_ntts`, so a group has at most
-`2 ^ 17` words or two rows. -/
-theorem srcNeed_fit (hfit : gp.g ≤ planFit (2 ^ 17) gp.numNtts) (inPlace : Bool) :
-    srcNeed gp inPlace ≤ max (2 ^ 18) (4 * gp.numNtts) := by
-  have hm : max (2 ^ 17 / gp.numNtts) 2 ≠ 0 := by omega
-  have h1 : 2 ^ gp.g ≤ max (2 ^ 17 / gp.numNtts) 2 :=
-    Nat.le_trans (Nat.pow_le_pow_right (by decide) hfit) (Nat.log2_self_le hm)
-  have h2 := Nat.mul_le_mul_right gp.numNtts h1
-  have h3 : 2 ^ 17 / gp.numNtts * gp.numNtts ≤ 2 ^ 17 := Nat.div_mul_le_self _ _
-  have h4 : max (2 ^ 17 / gp.numNtts) 2 * gp.numNtts ≤ max (2 ^ 17) (2 * gp.numNtts) := by
-    rcases Nat.le_total (2 ^ 17 / gp.numNtts) 2 with h | h
-    · rw [Nat.max_eq_right h]
-      exact Nat.le_max_right _ _
-    · rw [Nat.max_eq_left h]
-      exact Nat.le_trans h3 (Nat.le_max_left _ _)
-  unfold srcNeed
-  split <;> omega
-
 end
 
 #guard_axioms gatheredG_reads
 #guard_axioms gatheredEff_in
 #guard_axioms gatheredEff_local
 #guard_axioms srcNeed_le
-#guard_axioms srcNeed_fit
 
 end ProverX64V3Clmul.Ntt.GatheredRun

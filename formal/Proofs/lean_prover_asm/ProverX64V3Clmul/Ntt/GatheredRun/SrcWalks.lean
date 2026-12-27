@@ -161,19 +161,11 @@ def winSyms : List (Nat × Sym) :=
   [(56, ptrS), (72, scrS), (80, stageS), (104, restS), (176, .ptr 2 8), (184, .bin .shr .W64 restS (.lit 3)),
     (192, alignS restS scrS), (248, .bin .shr .W64 stageS (.lit 3)), (256, alignS stageS ptrS)]
 
-/-- The bytes that `wWin` writes at 166. -/
-def winRanges : List (Nat × Nat) := (23, 24) :: winSyms.map fun w => (w.1, w.1 + 8)
-
 /-- **A leaf that writes the slots `ws` of the frame**, a region of `n` bytes, each with its value, and the bytes `rs`.
 It writes nothing else. -/
 def slotsOk (n : Nat) (rs : List (Nat × Nat)) (ws : List (Nat × Sym)) (S : SState) : Bool :=
   ws.all (fun w => ProverX64V3Clmul.Runtime.wroteAt 0 w.1 8 w.2 S.mem) && ProverX64V3Clmul.Trace.writesIn [0] S &&
     ProverX64V3Clmul.Runtime.keepsOff 0 n (rs ++ ws.map fun w => (w.1, w.1 + 8)) S.mem
-
-/-- The registers at the division of the stage's words, `ax` the dividend. -/
-def divRegsW (ax : Sym) : List (Reg64 × Sym) :=
-  [(.rsp, .ptr 0 8), (.rax, ax), (.rdx, .lit 0), (.r8, .load 3 0 8), (.rsi, .load 1 136 8), (.r9, .load 0 80 8),
-    (.rcx, .reg .rcx), (.rdi, .reg .rdi), (.r10, .reg .r10)]
 
 /-- The arguments that both calls of `run_layers` push, by offset, and the registers that they keep. -/
 def layerArgsW : List (Nat × Sym) :=
@@ -217,13 +209,6 @@ theorem wWTask_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 
     regsOk [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r12, .reg .r12), (.rax, .load 0 200 8), (.rcx, .load 2 16 8),
       (.r10, .load 2 24 8), (.rdi, .bin .mul .W64 (.load 1 104 8) (.load 1 128 8))] S = true :=
   ⟨_, wWTask, by decide +kernel⟩
-
-theorem wWStage_run : ∃ S0 S1 S2, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 461 sStageW =
-      some [⟨[(cNoRowW, true)], S0, .at 1550⟩, ⟨[(cThinW, true), (cNoRowW, false)], S1, .at 481⟩,
-        ⟨[(cThinW, false), (cNoRowW, false)], S2, .at 476⟩] ∧
-    (slotsOk 520 [] [(24, rowS)] S1 = true ∧ regsOk (divRegsW (.un .trunc .W32 (.load 0 80 8))) S1 = true) ∧
-    slotsOk 520 [] [(24, rowS)] S2 = true ∧ regsOk (divRegsW (.load 0 80 8)) S2 = true :=
-  ⟨_, _, _, wWStage, by decide +kernel⟩
 
 theorem wWQuot_run : ∃ S0 S1, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 482 sQuotW =
       some [⟨[(cShortW, true)], S0, .at 511⟩, ⟨[(cShortW, false)], S1, .at 497⟩] ∧

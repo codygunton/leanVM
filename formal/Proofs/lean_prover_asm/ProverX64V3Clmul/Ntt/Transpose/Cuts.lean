@@ -246,9 +246,6 @@ def c240 : Cut2 :=
   base 240 ((.rbp, .ptr 15 0) :: (.r13, .ptr 14 0) :: (.rcx, .var 57) :: (.r12, .var 59) :: laneRegs)
     wLane (rs := rsV ++ [(56, 8), (58, 8)]) (born := [14]) (ro := roV ++ [15])
 
-/-- **The lane loop without `tile_rows`** (directive `255`, `.L…_38`). -/
-def c255 : Cut2 := base 255 [(.r15, .var 43)] wLane
-
 /-- **The copy out** (directive `306`, `.L…_47`): R15 the tile's length. -/
 def c306 : Cut2 := base 306 [(.r15, .var 43)] wLane 322
 

@@ -95,9 +95,6 @@ theorem w83_0 : edgeOk2 (σ106 w83.S0) c66 c106 7 w83.S0 limF = true := by
 theorem w83_1 : edgeOk2 (σ106 w83.S1) c66 c106 7 w83.S1 limF = true := by
   decide +kernel
 
-theorem w98a_0 : edgeOk2 (σ106 w98a.S0) c66 c106 7 w98a.S0 limF = true := by
-  decide +kernel
-
 theorem w98b_0 : edgeOk2 (σ106 w98b.S0) c66 c106 7 w98b.S0 limF = true := by
   decide +kernel
 
@@ -153,13 +150,6 @@ theorem w157_3 : edgeOk2 (σ180 w157.S2) c157 c180 7 w157.S2 limF = true := by
 sym_walk w180 := run code jt cuts c180.i c180.S
 
 sym_walk w191 := run code jt cuts 191 (afterDiv 52 53 w180.S1)
-
-theorem w191_0 : edgeOk2 [(28, .var 52)] c180 c196 7 w191.S0 limF = true := by
-  decide +kernel
-
-/-- The division at 195, continued at the cut `c196`. -/
-theorem w180_0 : edgeOk2 [(28, .var 54)] c180 c196 7 (afterDiv 54 55 w180.S0) limF = true := by
-  decide +kernel
 
 end
 

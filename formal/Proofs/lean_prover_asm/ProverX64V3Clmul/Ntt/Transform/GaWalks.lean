@@ -169,13 +169,6 @@ theorem w722_1 : edgeOk2 [] c722 c728 8 w722.S1 dirtyG = true := by
 theorem w722_cov : (c722.dirty ++ dirtyG).all (covered [] [] c722 c728) = true := by
   decide +kernel
 
-/-- Directive 728 is the call of the pass's task closure. -/
-theorem code_728 : AdditiveNttF64Transform.code[728]? =
-    some (.instr (.regular .W64 .W64 (.call (.rel (.sub
-      (.label "_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8gatheredNtB4_12GatheredPass3run0B8_")
-      .after_current_instruction))))) := by
-  decide +kernel
-
 end
 
 end ProverX64V3Clmul.Ntt.Transform

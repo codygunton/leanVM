@@ -22,8 +22,8 @@ after the call, at the runtime state that the call leaves.
 with the record.
 
 **The premise** `Call.InTaskTls` is what `TransformPre` does not say: `IN_TASK`'s `tls_index` is in place at the entry
-and is none of the bytes that may differ after the transpose, nor in the source's record. `Keep.first_inTaskTls` proves
-it for the first invocation.
+and is none of the bytes that may differ after the transpose, nor in the source's record. `Call.Entry.of_pre`
+(`WholePre.lean`) gives it from `TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

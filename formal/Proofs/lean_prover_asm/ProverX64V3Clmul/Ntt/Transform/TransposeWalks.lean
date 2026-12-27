@@ -103,12 +103,6 @@ theorem c196r_free : stFree (some 56) c196r.S = true ∧ stFree (some 57) c196r.
     stFree (some 61) c196r.S = true := by
   decide +kernel
 
-/-- Directive 290 is the call of `__tls_get_addr@PLT`. -/
-theorem code_tls290 : code[290]? =
-    some (.instr (.regular .W64 .W64
-      (.call (.rel (.sub (.label "__tls_get_addr@PLT") .after_current_instruction))))) := by
-  decide +kernel
-
 /-- RSP and RDI at the call. -/
 theorem c290_regs : c290.S.reg .rsp = some (.ptr 0 8) ∧
     c290.S.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) := by

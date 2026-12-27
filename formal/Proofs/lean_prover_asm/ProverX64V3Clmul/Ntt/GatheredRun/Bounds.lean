@@ -13,9 +13,9 @@ the return of `__tls_get_addr` (directive 20), and the return of `register` (159
 destructor registered, the borrow of `SCRATCH` (27). `Rest` is the caller's: the later boundaries. At all three the
 window's rows and the shared bytes are as at the dispatch, and the worker's scratch is at rest.
 
-`Site` is what the job needs of the dispatch. Its fields `tls`, `dtp` and `cxa` are not in `GatheredRunSpec`: without
-the `tls_index` in memory the closure's first call has no precondition. `room` is the stack: 568 bytes of frames above
-the runtime's budget.
+`Site` is what the job needs of the dispatch. Its fields `tls`, `dtp` and `cxa` are for the closure's first call:
+without the `tls_index` in memory that call has no precondition. `room` is the stack: 568 bytes of frames above the
+runtime's budget.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun

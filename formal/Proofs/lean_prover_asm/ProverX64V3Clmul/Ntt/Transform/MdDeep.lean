@@ -213,17 +213,6 @@ theorem Call.s820_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tr
       Call.s842_1021 hp hk hit harg hsh hin hs hc hcp h2).mono fun _ h => .inl h
   · exact .done _ (.inr h1)
 
-/-- **`hand_over`'s start** (1160) from this part's end with no deep pass, as facts on registers and memory: the
-window's rows are the codeword's. -/
-theorem Call.AtM.at1160 (hp : Pre c) {s : MachineState} (h : c.AtM k it c1160m c.NoDeep s) :
-    ∃ g σ ls, At2 k c.m0 fsz c.Out (fun _ _ => False) c1160m (fun g d => c.MidAt it g d ∧ c.NoDeep g) g s
-        (rtRel c.RtGone) ∧ c.LateRt (c.LateS it) σ ls s.data.dmem ∧ (2 ≤ c.T → PoolWords c.pool c.wp c.T s.data.dmem) ∧
-      NewLiveIn c.σ σ c.T c.sc.lines ls [] ∧ ∀ r < c.a.windowRows, ∀ l < c.a.numNtts,
-        BytesAt s.data.dmem (off c.a.w (8 * (r * c.a.numNtts + l)))
-          (codewordAt c.a.N c.a.start c.a.lane (c.a.firstRow + r) l).toBytes := by
-  obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
-  exact ⟨g, σ, ls, hA, hL.core, hL.words, hL.new, hR.codeword hp hA.p.2.full⟩
-
 end
 
 end
@@ -231,6 +220,5 @@ end
 #guard_axioms Call.deepEnv
 #guard_axioms Call.s820r_1021
 #guard_axioms Call.s820_1021
-#guard_axioms Call.AtM.at1160
 
 end ProverX64V3Clmul.Ntt.Transform

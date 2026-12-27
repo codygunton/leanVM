@@ -15,11 +15,9 @@ import ProverAsm.Heavy
 the direction flag is clear and memory is the entry's but in the frame. The walk `w430` has 2 leaves: the jump to 820
 (no gathered pass), refuted by `ReadsLanes` (`start < deep_start`), and the call. No stop is on the way.
 
-**What the call still needs.** `TlsGetAddrSpec` asks of the state at the callee's entry `RtPre` for the stack below the
-frame, a clear direction flag, and the 16 bytes of the `tls_index` at `addrOf inTaskTlsIndexLabel` mapped and not
-wrapping around. `TransformPre` says neither of these bytes. After the call, the code reads the dispatcher's `IN_TASK`:
-its address needs the `tls_index`'s offset word (at `8`) to be `0`, and a dispatch needs the byte mapped and `0`. These
-facts are open; no theorem here assumes them.
+The call also needs the 16 bytes of the `tls_index` at `addrOf inTaskTlsIndexLabel`, mapped and not wrapping around, its
+offset word (at `8`) `0`, and the dispatcher's `IN_TASK` byte mapped and `0`. `TransformPre` says none of these.
+`TransformPreOnce` does, and `Call.Entry.of_pre` (`WholePre.lean`) gives them to the call.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -43,12 +41,6 @@ def c438 : Cut2 :=
 sym_walk w430 := run AdditiveNttF64Transform.code jt [438, 820] c430.i c430.S
 
 theorem w430_1 : edgeOk2 [] c430 c438 7 w430.S1 limF = true := by
-  decide +kernel
-
-/-- Directive 438 is the call of `__tls_get_addr@PLT`. -/
-theorem code_tls430 : AdditiveNttF64Transform.code[438]? =
-    some (.instr (.regular .W64 .W64
-      (.call (.rel (.sub (.label "__tls_get_addr@PLT") .after_current_instruction))))) := by
   decide +kernel
 
 /-- RSP and RDI at the call. -/
@@ -121,7 +113,6 @@ end
 
 end
 
-#guard_axioms code_tls430
 #guard_axioms Call.atTls_of
 #guard_axioms Pre.s430
 

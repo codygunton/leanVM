@@ -10,8 +10,8 @@ return slot, the challenge's slot at `480` (and the words up to `520`), the valu
 state (`wW`). `Mid` is what it carries meanwhile: the runtime along the fragment and since the start as after code
 that dispatches, the `ProverState` holding a sponge, its proof and heap as at the start, the challenges in the
 point's `Vec` and its block handed out since the start (`Fresh`). `Mid.keep` carries it across writes in `wW`
-(`wW_off`: none of them is the runtime's, a GOT slot's, a byte the pool reads, the point's `Vec`, the proof's
-`Vec` or its block).
+(none of them is the runtime's, a GOT slot's, a byte the pool reads, the point's `Vec`, the proof's `Vec` or its
+block).
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -39,9 +39,8 @@ def Limbs (x : E) (g : Nat → BitVec 64) : Prop :=
 /-- **What the fragment carries from `mle_eval_par`'s return to the store**, the `ProverState`'s sponge `s`: the
 runtime at some `σ` along the fragment and since the start as after code that dispatches (the scratches' lines
 `lines`), freeing nothing; the `ProverState` holding `s`, its proof and heap as at the start; the round constants
-(`RcAt`); the challenges in the
-point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memory `dz` that agrees with `d` on the
-`Vec`'s 24 bytes and its block, the block handed out since the start. -/
+(`RcAt`); the challenges in the point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memory `dz`
+that agrees with `d` on the `Vec`'s 24 bytes and its block, the block handed out since the start. -/
 def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (s : Sponge)
     (d : MachineData) : Prop :=

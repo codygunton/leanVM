@@ -12,7 +12,7 @@ in RDI and the codeword's log (ghost 29) in RSI; there `StandardPre` holds (`std
 fragment, the slot and `standard`'s tables off the callee's stack (`regions_slot`, `tablesAt_leaf`). After
 `standard` the cut is `cS` with `PS`: `PN`'s facts, the builder kept (`same_on`: the walk writes the callees'
 return slot, `standard` the table's slot, the runtime's memory and its stack), and the table of `standard(N)` at
-`1712(%rsp)`, its buffers handed out along the fragment (`NttK`).
+`1712(%rsp)`, its buffers handed out along the fragment (`NttKe`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep

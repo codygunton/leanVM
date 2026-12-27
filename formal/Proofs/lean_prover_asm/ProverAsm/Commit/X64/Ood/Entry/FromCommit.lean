@@ -11,8 +11,7 @@ import ProverAsm.Heavy
 `commit_ood`: the run of `commit_keeping` (3267 to 3673, `keep_start`) and then `entry_ood_placed` (3673 to 3748). What
 the second needs of the state at 3673, `CommitEnd` and the clear direction flag, is the first's end: `finish` returns
 with the flag clear (`finishSpecF_placed`) and nothing after it changes it. All premises on memory speak of 3267:
-`CommitPre`, `OodEntry`, a message not at the null address, and what the commitment's proof leaves open there
-(`KeepOpen`).
+`CommitPre`, `OodEntry`, a message not at the null address, and `KeepOpen`: the loaded image and the sink's code.
 
 Of the commitment's callees `finish` and its drop come from their placed code. `MerkleBuilder::new` (`NewSpec`),
 `AdditiveNttF64::standard` (`StandardSpecC`) and `transform` (`TransformSpecOnce InHole`) stay premises by contract.

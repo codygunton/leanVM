@@ -312,12 +312,11 @@ variable [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np 
 
 /-- **From `complete`'s entry to its first `lock xadd`, confined**: each step within `Rd` and `Wr`, which hold
 `segRdN` and `segWrN`, the machine gets to a stop, to a return of `complete` (`Ret`), or to the `lock xadd`, which it
-has not
-run. It returns without a `lock xadd` only if the block's nodes of the cut are the whole level. `complete`'s cut for
-the climb of a whole level names no group (`Call.P2`), so this is a proof in the model: that climb changes no counter,
-and the call's result has a changed one if the group is not the level (`complete_counts`).
-`HashMany.hash_many_specIn` gives `hHM`.
-The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block's climb (`blockSet`). -/
+has not run. It returns without a `lock xadd` only if the block's nodes of the cut are the whole level. `complete`'s
+cut for the climb of a whole level names no group (`Call.P2`), so this is a proof in the model: that climb changes no
+counter, and the call's result has a changed one if the group is not the level (`complete_counts`).
+`HashMany.hash_many_specIn` gives `hHM`. The sets have any set `Nd` of the nodes' bytes that holds the nodes of the
+block's climb (`blockSet`). -/
 theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (hrt : RtPre rt S σ0 m0) {Sc S0 : Nat} (hSc : Sc + Absorb.fsz ≤ S) (hb : rt'.budget ≤ S0)

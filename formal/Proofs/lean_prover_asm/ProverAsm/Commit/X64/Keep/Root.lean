@@ -85,8 +85,8 @@ def XKeep (σ0 : RtState) (m0 : MachineData)
 
 /-- `PXC`'s buffer facts keep across a change of memory that keeps the bytes of blocks handed out since the start. -/
 theorem xKeepC (g : Nat → BitVec 64) : XKeep σ0 m0 (XC σ0 T m0 msg g) :=
-  fun _ _ _ _ _ _ ⟨h38, h50, hrows, hfb, hlb, hal⟩ hk hag =>
-    ⟨h38, h50, hrows.keep fun p hp => hag _ hfb p (by rw [h38]; exact hp), hfb.keep hfb.1 hk, hlb, hal⟩
+  fun _ _ _ _ _ _ ⟨h38, h50, hrows, hfb, hlb, hto, hal⟩ hk hag =>
+    ⟨h38, h50, hrows.keep fun p hp => hag _ hfb p (by rw [h38]; exact hp), hfb.keep hfb.1 hk, hlb, hto, hal⟩
 
 end
 
@@ -177,12 +177,12 @@ theorem px_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     slotW_of_inLim hF.1 hF.2.1 h0 hsl ha
   have hprot : ∀ a, InLim (A.envAt k g st.data) lim a → Prot σ0 T sc m0 a := fun a ha =>
     prot_frame h hS (slotW_frag h (hWL a ha))
-  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN0, hft⟩, hT, hx⟩ := hp
+  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN0, hft⟩, hT, hto, hx⟩ := hp
   refine ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, dispatchRt_walk h hS hrt hk hs1 hWL,
     ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩⟩,
     hT.keep hk fun p hp => hs1 p fun hw => hp.elim (lim_frame h h0 (o := 240) (n := 40) (by decide) hl2 hw).2
       ((hprot p hw).not_rtMem),
-    hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
+    hto, hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
   exact nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
     obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) hl1 hw
     rcases List.mem_cons.mp hr with rfl | hr
@@ -223,8 +223,8 @@ theorem PX.congr {X X' : Bool → Nat → RtState → (Nat → BitVec 64 × Nat)
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PX rt S σ0 T pool wp cell sc m0 msg X g d)
     (he : ∀ j < 59, g' j = g j) (hX : ∀ deferred deep σ lines, X deferred deep σ lines d → X' deferred deep σ lines d) :
     PX rt S σ0 T pool wp cell sc m0 msg X' g' d := by
-  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hT, hx⟩ := h
-  refine ⟨hG.of_low fun j hj => he j (by omega), ?_, ?_, deferred, deep, maxG, ?_, σ, lines, ev, tb, hrt, ?_, ?_,
+  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hT, hto, hx⟩ := h
+  refine ⟨hG.of_low fun j hj => he j (by omega), ?_, ?_, deferred, deep, maxG, ?_, σ, lines, ev, tb, hrt, ?_, ?_, ?_,
     hX _ _ _ _ hx⟩
   · unfold FlagOk at *
     rw [he 38 (by decide)]
@@ -240,12 +240,15 @@ theorem PX.congr {X X' : Bool → Nat → RtState → (Nat → BitVec 64 × Nat)
   · unfold TreeK at *
     rw [he 57 (by decide), he 58 (by decide)]
     exact hT
+  · unfold TreeOff at *
+    rw [he 57 (by decide), he 58 (by decide)]
+    exact hto
 
 theorem PXC.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : PXC rt S σ0 T pool wp cell sc m0 msg g d)
     (he : ∀ j < 59, g' j = g j) : PXC rt S σ0 T pool wp cell sc m0 msg g' d :=
   PX.congr h he fun _ _ _ _ hx => by
-    unfold XC at *
-    rw [he 38 (by decide), he 42 (by decide), he 50 (by decide)]
+    unfold XC TreeOff at *
+    rw [he 38 (by decide), he 42 (by decide), he 50 (by decide), he 57 (by decide), he 58 (by decide)]
     exact hx
 
 theorem PX2.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : PX2 rt S σ0 T pool wp cell sc m0 msg g d)

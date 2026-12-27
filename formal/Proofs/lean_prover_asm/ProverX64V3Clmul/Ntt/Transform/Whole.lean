@@ -203,7 +203,9 @@ theorem Call.Parts.deep {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
     · exact (h2.deepReturns hk E.pre hP E.itOk E.offShared E.pub E.inl E.caller E.callerPool E.sink hC hbx hpc).mono
         fun _ => .inr
 
-/-- **`transform` meets its contract** for a sink with a split initializer. -/
+/-- **`transform` meets its contract** (`TransformSpecOnce`) for a sink with a split initializer, from the placed code
+and the contracts of its callees (`WholeParts`), for each set `Bad` of bytes in the hole that `transform`'s stack is
+off. The run returns or ends at a stop entry. -/
 theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
     (hBad : ∀ q, Bad q → InHole q) (H : WholeParts rt S Ss cell tb off k Sc St Sg Sr) :
     TransformSpecOnce Bad rt S Ss cell tb off := by

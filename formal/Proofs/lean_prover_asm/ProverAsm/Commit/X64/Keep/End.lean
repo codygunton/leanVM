@@ -12,9 +12,9 @@ dispatch may write the lines and free them, so from `CommitPost` alone no block 
 tree is known to keep its bytes, or to stay live, across `ood_sample`. `CommitEnd` says it (`Made`).
 
 `DataAt`: the `ProverData` at an address, with its blocks made by the commitment, live and off the scratch lines. A
-block has the bytes of its `Vec`'s capacity, as the opening takes it. It
-holds at 3673 (`CommitEnd.data`), and `DataAt.step` takes it across code that keeps such blocks and copies the 168
-bytes.
+block has the bytes of its `Vec`'s capacity, as the opening takes it. The blocks are pairwise apart (`BlocksApart`).
+`DataAt` holds at 3673 (`CommitEnd.parts`), and `DataAt.step` takes it across code that keeps such blocks and copies
+the 168 bytes.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -46,12 +46,16 @@ def dataBlocks (b : DataBufs) (d : DataMem) (p : BitVec 64) : List (BitVec 64 ×
   (b.ev, 8 * wordOf d (off p 72) 8) :: (b.tb, tableBytes * wordOf d (off p 96) 8) ::
     (b.nodes, 32 * wordOf d (off p 120) 8) :: codewordBlock d p
 
-/-- **The `ProverData` at `p` with its blocks**: the commitment from `m0` made each block of a positive size, and none
-is one of the live blocks `os`. -/
+/-- The blocks of a positive size are pairwise apart. -/
+def BlocksApart (bs : List (BitVec 64 × Nat)) : Prop :=
+  bs.Pairwise fun r r' => 0 < r.2 → 0 < r'.2 → Apart r.1 r.2 r'.1 r'.2
+
+/-- **The `ProverData` at `p` with its blocks**: the commitment from `m0` made each block of a positive size, none is
+one of the live blocks `os`, and they are pairwise apart. -/
 def DataAt (σ0 σ : RtState) (T : Nat) (sc : Scratches) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData)
     (msg : List K) (os : List (BitVec 64 × Nat)) (p : BitVec 64) (d : DataMem) : Prop :=
   ∃ b, ProverDataAt d p b (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
-    ∀ r ∈ dataBlocks b d p, 0 < r.2 → Made σ0 σ T sc lines m0 r ∧ r ∉ os
+    (∀ r ∈ dataBlocks b d p, 0 < r.2 → Made σ0 σ T sc lines m0 r ∧ r ∉ os) ∧ BlocksApart (dataBlocks b d p)
 
 /-- `CommitPost` with its witnesses named: the runtime at `σ'`, the table's two buffers `ev` and `tb`, the tree's nodes
 at `np`. -/
@@ -74,12 +78,13 @@ def CommitPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T 
     CutTreeAt m'.dmem (loc.tree m) np N (cutOf N) word ∧
     ∃ n, 32 * (cutNodes N (cutOf N) word).length ≤ n ∧ FreshD S σ σ' T sc.lines m m' np n
 
-/-- **`commit_keeping`'s end**: `CommitPost`, and the result's blocks `Made`. -/
+/-- **`commit_keeping`'s end**: `CommitPost`, and the result's blocks `Made` and pairwise apart. -/
 def CommitEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 d : MachineData) : Prop :=
   ∃ σ lines ev tb np, CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
-    ∀ b ∈ dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720), 0 < b.2 → Made σ0 σ T sc lines m0 b
+    (∀ b ∈ dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720), 0 < b.2 → Made σ0 σ T sc lines m0 b) ∧
+    BlocksApart (dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720))
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -102,8 +107,8 @@ theorem CommitEnd.parts (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) : �
     CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
       DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       DataAt σ0 σ T sc lines m0 msg [] (frameAt m0 2720) d.dmem := by
-  obtain ⟨σ, lines, ev, tb, np, hq, hD, hm⟩ := h
-  refine ⟨σ, lines, ev, tb, np, hq, hD, ⟨ev, tb, np⟩, ?_, fun r hr h0 => ⟨hm r hr h0, List.not_mem_nil⟩⟩
+  obtain ⟨σ, lines, ev, tb, np, hq, hD, hm, hap⟩ := h
+  refine ⟨σ, lines, ev, tb, np, hq, hD, ⟨ev, tb, np⟩, ?_, fun r hr h0 => ⟨hm r hr h0, List.not_mem_nil⟩, hap⟩
   obtain ⟨-, -, -, -, -, -, -, hN, -, -, hc, -, hrw, ht, -⟩ := hq
   have fa : ∀ j, off (frameAt m0 2720) j = frameAt m0 (2720 + j) := fun j => addr_add _ 2720 j
   refine ⟨hc, ?_, ?_, ?_⟩
@@ -229,11 +234,11 @@ theorem DataAt.step {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches} {lines lin
     (hb : ∀ r, 0 < r.2 → Made σ0 σ T sc lines m0 r → r ∉ os →
       (Made σ0 σ' T sc lines' m0 r ∧ r ∉ os') ∧ ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) :
     DataAt σ0 σ' T sc lines' m0 msg os' p' d' := by
-  obtain ⟨b, hd, hm⟩ := h
+  obtain ⟨b, hd, hm, hap⟩ := h
   have H : ∀ r ∈ dataBlocks b d p, 0 < r.2 → _ := fun r hr h0 => hb r h0 (hm r hr h0).1 (hm r hr h0).2
   exact ⟨b, proverDataAt_copy hd hs fun r hr i hi =>
     (H r hr (by omega)).2 _ (ProverAsm.Runtime.inRange_add hi), fun r hr h0 =>
-      (H r (dataBlocks_copy b hs ▸ hr) h0).1⟩
+      (H r (dataBlocks_copy b hs ▸ hr) h0).1, (dataBlocks_copy b hs).symm ▸ hap⟩
 
 #guard_axioms CommitEnd.parts
 #guard_axioms DataAt.step

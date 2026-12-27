@@ -15,10 +15,10 @@ From the loop's head `cL` the walk `wL` writes the window and the source and cal
 its sink clauses from the Merkle builder's state `J` (`SinkReady`). After `transform` the cut is `cT` with `PT`
 (`cL_step`): the window done (`J` one window on, `SinkStep`), the runtime after one more dispatch
 (`DispatchRt.trans`), the result's plan and the window's words (`ResultAt`). The call's footprint
-(`transform_eff`) is what code that dispatches may write, the window's words, and the sink's (`SinkFoot`): the
+is what code that dispatches may write, the window's words, and the sink's (`SinkFoot`): the
 builder's slot and the blocks it allocates.
 
-The hypotheses on `J` (`JFrame`, `SinkReady`, `SinkFoot`, `SinkStep`) are the bridge's (`commit-merkle-bridge`).
+The hypotheses on `J` are `JFrame`, `SinkReady`, `SinkFoot` and `SinkStep`.
 `TransformPre`'s `SharedApart` comes from `FragmentFrame`'s (`call_regions`): the bytes a dispatch reads are the
 start's and protected.
 -/

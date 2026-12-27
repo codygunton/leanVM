@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 `Call.PoolT.transposed`: from the cut at 305, under the pool's contract, a stop, or directive 366 with the wait over and
 every tile of the output in memory, made from the message at 305 (`Transpose.TlmEnd`).
 
-**The open inputs** are premises on the caller's memory: `Call.PubShared`, `Call.TpShared`, `Call.InlShared` and
-`Call.ScratchTls`.
+The premises on the caller's memory are `Call.PubShared`, `Call.TpShared`, `Call.InlShared` and `Call.ScratchTls`.
+`Call.Entry.of_pre` (`WholePre.lean`) gives them from `TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

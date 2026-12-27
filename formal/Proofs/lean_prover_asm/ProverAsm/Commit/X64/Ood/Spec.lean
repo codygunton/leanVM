@@ -6,12 +6,12 @@ public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
-# `ood_sample`'s contract (`OodSpec`)
+# `ood_sample`'s run, under its callees' contracts
 
 The fragment's cuts chained: from the start (`start_at`) `sample_vec` (`sv_call`), `mle_eval_par` (`me_call`), the
 grind check and `duplex` (`cM_step`), the store (`cJ_step`), `do_reserve_and_handle` when the proof is full
-(`res_call`, `cR_step`), the append to the stop (`cW_step`). The callees' contracts are hypotheses, each with its
-stack budget `Sr + 8 ≤ S`.
+(`res_call`, `cR_step`), the append to the stop (`cW_run`). The callees' contracts are hypotheses, each with its
+stack budget `Sr + 8 ≤ S`. The end is `OodEnd`, which gives `OodPost`.
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -65,18 +65,7 @@ theorem ood_run [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat
     · exact .done _ (.inr h4)
   · exact .done _ (.inr h2)
 
-/-- **`ood_sample`'s contract** (`OodSpec`), from `ood_run`. -/
-theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat} {cell tb : BitVec 64} {off : Nat}
-     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
-    (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off)
-    (hDup : DuplexSpec) (hRS : ReserveSpec rt Sr) :
-    OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc :=
-  fun σ T pool wp sc sponge proof buf cap0 stack htb hoff m h =>
-    (ood_run hp hS8 hSr hDS hsv hmle hDup hRS σ T pool wp sc sponge proof buf cap0 stack htb hoff m h).mono
-      fun _ h => h.imp_left fun h => ⟨h.1, h.2.post⟩
-
 #guard_axioms ood_run
-#guard_axioms ood_spec
 
 end
 

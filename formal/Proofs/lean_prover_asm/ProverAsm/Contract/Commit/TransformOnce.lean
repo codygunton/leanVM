@@ -24,8 +24,9 @@ hole (`InHole`), where the model's flags are.
 - `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the job's bytes are off what
   the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code,
   `SinkAdmissibleOnce Bad`, and what the call needs of its caller's memory (`CallerMem`).
-- `TransformSpecOnce Bad`: `TransformSpec` with this precondition. No proof of it is here. It is `transform`'s own
-  obligation. `codeSteps_of_sink` (`SinkPool.lean`) is the step from the sink's code to the pool's machine for it.
+- `TransformSpecOnce Bad`: `TransformSpec` with this precondition. `transform_once`
+  (`ProverX64V3Clmul/Ntt/Transform/Whole.lean`) proves it from the placed code. `codeSteps_of_sink` (`SinkPool.lean`)
+  is the step from the sink's code to the pool's machine for it.
 
 `TransformPre` reads the sink's stack `Ss` only in the sink's code steps. At `Ss = 2 ^ 64` no call starts, so there only
 the model's fields are left (`sinkStepsRealized_model`). So a caller proves the other clauses of `TransformPre` at that

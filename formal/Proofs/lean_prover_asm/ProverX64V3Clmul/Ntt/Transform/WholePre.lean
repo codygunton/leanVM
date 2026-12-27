@@ -6,7 +6,8 @@ public import ProverX64V3Clmul.Ntt.Transform.TpPool
 public import ProverX64V3Clmul.Ntt.Transform.TpTls
 public import ProverX64V3Clmul.Ntt.Transform.HaPool
 public import ProverX64V3Clmul.Ntt.Transform.WpLate
-import ProverX64V3Clmul.Ntt.Transform.PoClosed
+import ProverX64V3Clmul.Ntt.GatheredRun.Closed
+import ProverX64V3Clmul.Ntt.Transform.PoGathered
 import ProverAsm.Heavy
 
 /-!

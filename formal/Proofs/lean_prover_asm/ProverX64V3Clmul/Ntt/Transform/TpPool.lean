@@ -18,7 +18,7 @@ The pool's words at 366 are `WaitEnd`'s: the site took the dispatch lock (`PubMe
 of the cut's regions are as at 305 but for the site's words of the frame (`Call.Transposed.regs_same`).
 
 **The premise** `Call.CallerPool` is what `TransformPre` does not say: the stack argument's word and `IN_TASK`'s byte
-are none of the pool's bytes. `Keep.first_callerPool` proves it for the first invocation.
+are none of the pool's bytes. `Call.Entry.of_pre` (`WholePre.lean`) gives it from `TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

@@ -112,8 +112,7 @@ theorem inv_nil {tabs : List (BitVec 64 × List UInt8)}
   · exact absurd ht List.not_mem_nil
 
 /-- **The invariant with the read bytes** from the one without: each read byte at its value, none of the flags' bytes,
-no
-scratch cell and in no region of the builder. Nothing is asked of two read regions together. -/
+no scratch cell and in no region of the builder. Nothing is asked of two read regions together. -/
 theorem readInv_of (hI : MerkleInv p base units uptr N cut lh [] Arena Free d)
     (h : ∀ q ∈ readAddrs m0, d.get? q = some (readByte m0 q) ∧ ¬ Arena q ∧ ¬ Free q ∧
       ∀ r ∈ merkleRegions p base units uptr N cut [], ¬ InRange r.1 r.2 q) :
@@ -153,8 +152,7 @@ def startSlot (m0 : MachineData) : List UInt8 :=
 /-- **What `CommitPre` does not say of `absorb`'s read-only data at the start** `m0`; the loaded image and the frame's
 place.
 - `tab`: each table but the round constants (`CommitPre` has these) holds its bytes, aligned, not wrapping around, off
-the
-  environment word of the frame.
+  the environment word of the frame.
 - `slot`: the `call_mut` slot, whose value `CommitPre` has, is off that word.
 - `apart`: the tables and the slot are pairwise apart. Only `absorb`'s precondition asks it (`Regions` of `AbsorbPreW`);
   the job does not.

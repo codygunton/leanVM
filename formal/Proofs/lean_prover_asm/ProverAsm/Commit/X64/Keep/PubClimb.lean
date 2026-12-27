@@ -294,10 +294,9 @@ variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {poo
   {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **A state after a segment from a boundary `SinkClimb` is at one too.** The call was at the boundary in `st`, with
-the runtime at `σ₀`. In `st₂` memory represents `s'`. It is as in `st` off the call's stack, the nodes and the counters,
-and on `absorb`'s frame, and each mapped byte stays mapped. The claim changed only its place of this block's task
-(`hnext`),
-which is now at `pc`, and the machine is at that place (`ClimbBack`). -/
+the runtime at `σ₀`. In `st₂` memory represents `s'`. It is as in `st` off the call's stack, the nodes and the
+counters, and on `absorb`'s frame, and each mapped byte stays mapped. The claim changed only its place of this block's
+task (`hnext`), which is now at `pc`, and the machine is at that place (`ClimbBack`). -/
 theorem sinkClimb_of {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
     (hcx : KeepCtx cx T 4 m0 msg) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}

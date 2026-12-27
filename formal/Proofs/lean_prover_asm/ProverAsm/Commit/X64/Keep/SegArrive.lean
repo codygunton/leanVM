@@ -312,10 +312,10 @@ variable [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np 
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m0 : MachineData} {ka kq : Nat}
 
-/-- **From the claimed flag to `complete`'s first `lock xadd`, confined**, for a call of `absorb` entered at `m0`: each
-step within `Rd` and `Wr`, which hold `segRdN` and `segWrN`, the machine gets from `cXs` at `s0` to a stop, to
-`absorb`'s
-epilogue after `complete` returned (the block's group was the whole level of the cut), or to the `lock xadd`. There:
+/-- **From the claimed flag to `complete`'s first `lock xadd`, confined**, for a call of `absorb` entered at `m0`:
+each step within `Rd` and `Wr`, which hold `segRdN` and `segWrN`, the machine gets from `cXs` at `s0` to a stop, to
+`absorb`'s epilogue after `complete` returned (the block's group was the whole level of the cut), or to the `lock
+xadd`. There:
 
 - memory at `complete`'s entry represents the block's hashed builder (`XaddCall.repMem`);
 - each byte off `segWrN` is as at `s0`;

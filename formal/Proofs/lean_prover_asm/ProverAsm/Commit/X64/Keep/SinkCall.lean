@@ -22,7 +22,7 @@ The premises on the runtime are `OnceCallSpec`, `CallocSpec`, `MemsetSpec` and `
   counters'.
 - `samePRep_rest`: the model's part, for any count of steps of the claimed block.
 - `sinkAt1_call`: from boundary `1` to the block's claim, boundary `2`. `sinkAt2_call`: from there to the return.
-- `sinkSpec_call`: the contract. `sinkSpec_placed`: from the placed code.
+- `sinkSpec_call`: the contract. `sinkSpec_callees` (`Keep/SinkCallees.lean`) has it from the placed code.
 -/
 
 namespace ProverAsm.Commit.X64.Keep

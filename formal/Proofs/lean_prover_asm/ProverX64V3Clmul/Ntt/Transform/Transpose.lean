@@ -22,8 +22,8 @@ is clear and memory is the entry's but in the frame. Every other leaf of the wal
 | 1601 | `num_ntts ≤ 4096` | the step's hypothesis, which `TransformPre` does not give |
 | 1608 | a tile's rows divide the rows | both are powers of two (`tile_pow`) |
 
-**What the call still needs.** `TlsGetAddrSpec` asks for the 16 bytes of the `tls_index` at `addrOf inTaskTlsIndexLabel`
-mapped and not wrapping around. `TransformPre` says neither. These facts are open; no theorem here assumes them.
+The call also needs the 16 bytes of the `tls_index` at `addrOf inTaskTlsIndexLabel`, mapped and not wrapping around.
+`TransformPre` does not say it. `TransformPreOnce` does, and `Call.Entry.of_pre` (`WholePre.lean`) gives it to the call.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

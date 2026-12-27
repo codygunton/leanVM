@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 /-!
 # From `commit_keeping`'s start to `ood_sample`'s stop, with one placement premise and one stack bound
 
-`commit_ood_code` is `commit_ood_placed` with
+`commit_ood_stop` is `commit_ood_placed` with:
 
 - one premise for the code of all callees (`CodePlaced commitCode`);
 - the runtime's contracts as the end statements have them (`RuntimeContracts`), at the budget `S0`;
@@ -20,8 +20,11 @@ import ProverAsm.Heavy
 `transform`'s contract is proved at these stacks (`Keep/TransformCode.lean`). The proof is for the runtime with the
 budget `S0` (`Runtime.withBudget`), and no fact of the statement reads the budget.
 
-Open premises, each with no proof yet: `ImageSource` (the loaded image at 3267), `OodEntry` and `CommitPre` (the state
-at 3267), that the message is not at the null address, and `BcmpSpecDf` (`bcmp` leaves the direction flag clear).
+The premises on the state at 3267 are `CommitPre`, `OodEntry`, `ImageSource` (the loaded image) and that the message is
+not at the null address. `commit_chain` (`Chain.lean`) gives them from the state at 2656. `BcmpSpecDf` says that `bcmp`
+leaves the direction flag clear, which `RuntimeContracts` does not say.
+
+`commit_ood_code` is `commit_ood_stop` with the trusted `OodPost` at the end.
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry

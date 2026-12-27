@@ -24,8 +24,8 @@ left. Then it is at the passes' call of `__tls_get_addr@PLT` (438), before it ru
 `Call.s425` is this run. It asks nothing of the runtime, the output or the scratches: its facts (`Call.TiledAt`) are on
 the plan's numbers and the addresses, and it says which bytes it writes. A caller carries the rest over these writes.
 
-`TpReturn.lean` proves `c425` after the closure's return, and `TpPool.lean` after the pool's wait. **What is not here**:
-the call at `c438t`, as `Call.tls_call` starts from `c438`.
+`TpReturn.lean` proves `c425` after the closure's return, and `TpPool.lean` after the pool's wait. `TpTls.lean` has the
+call at `c438t`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

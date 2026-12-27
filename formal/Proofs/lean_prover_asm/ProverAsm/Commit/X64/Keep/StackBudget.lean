@@ -64,7 +64,7 @@ theorem stack_eqs (S0 : Nat) : sinkStack S0 = max 280 S0 + 36392 ∧ jobStack S0
   have h7 : commitStack S0 = transformStack S0 + 8 := rfl
   omega
 
-/-- The sink's bounds: `once_init`, `leaf_hash`, and `complete` over `hash_many`. -/
+/-- The sink's bounds: `absorb`, the initializer of its flags, the leaf hasher, and `complete` over `hash_many`. -/
 structure SinkFits (S0 Ss : Nat) : Prop where
   absorb : Absorb.absorbStack S0 ≤ Ss
   once : OnceInit.initStack S0 + Absorb.fsz ≤ Ss

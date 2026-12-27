@@ -8,10 +8,12 @@ public meta import ProverAsm.Commit.X64.Ood.Walks
 
 The walk `wW` stores the value's limbs in the 24 bytes after the proof's (region 1), the proof's new length at
 `1216(%rsp)`, the claim at `2360(%rsp)` (the point's `Vec`, the offset `0`, the value) and the frame's slots from
-`2192` to `2432`, and stops at 3748 with RSP, RBP and R13 as at the start. There `OodPost` holds (`cW_step`): the
+`2192` to `2432`, and stops at 3748 with RSP, RBP and R13 as at the start. There `OodEnd` holds (`cW_run`): the
 runtime as after code that dispatches since the start, which may have freed the proof's old block; the sponge that
 observed the value; the proof's bytes and the value's in the block `pv`, grown from the old one (`Regrown`); the
-claim's point the challenges in their fresh block, its value the value's bytes.
+claim's point the challenges in their fresh block, its value the value's bytes. That is `OodPost`. `OodMore` has the
+copy of the commitment's `ProverData` at `2192`, `log_n` and the rate after it, the clear direction flag, and the live
+block of the proof.
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -598,15 +600,6 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     · exact (hps16 240).symm ▸ Bus.X64.wordAt_of_usizeAt u3
     · exact (hps8 264).symm ▸ hw (o := 272) (by decide) (by decide) ((hps8 264) ▸ ho2)
     · exact (hps16 264).symm ▸ hw (o := 280) (by decide) (by decide) ((hps16 264) ▸ ho3)
-
-/-- `cW_run` with `OodPost` alone. -/
-theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl1 σ0 T sc buf cap0)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 3748) ∧
-      OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st'.data) st :=
-  (cW_run h hS8 hp hA).mono fun _ h => ⟨h.1, h.2.post⟩
 
 end
 

@@ -6,9 +6,10 @@ public import ProverAsm.Runtime.BarFix
 /-!
 # `source::replicate`: the contract that `transform` uses
 
-`FnSpec` is `ReplicateFnSpec` with what the caller's record needs besides (`Call.LateRt`): no new block stays live but
-the workers' lines, the hole stays unmapped, the workers' starts (`Woken`), and the bytes that the call may write
-(`FnW`), which leave the dispatcher's entry of the workers' array as it is.
+`FnSpec`: from `transform`'s call (`ReplicateFnPre`), the window holds what the model's `replicate` leaves. It also has
+what the caller's record needs (`Call.LateRt`): no new block stays live but the workers' lines, the hole stays unmapped,
+the workers' starts (`Woken`), and the bytes that the call may write (`FnW`), which leave the dispatcher's entry of the
+workers' array as it is.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Replicate
@@ -25,7 +26,8 @@ def FnW [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
   scratch m S q ∨ RtMem σ T sc.lines m.dmem q ∨ InRegions (sc.regions T) q ∨
     2 ≤ T ∧ (InRange pool poolBytes q ∨ LateFree σ wp T sc.tbs q)
 
-/-- **`replicate`'s return** (`ReplicateFnPost`), with the runtime's step. -/
+/-- **`replicate`'s return**: the window's words are the model's `replicate`'s, in the memory that code that dispatches
+leaves, with the runtime's step. -/
 def FnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts firstRow held msgRows : Nat) (msgW : List K) (m m' : MachineData) : Prop :=
   let w := reg m .rdi

@@ -1,7 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.LaRows
-public import ProverX64V3Clmul.Ntt.Transform.PoClosed
+public import ProverX64V3Clmul.Ntt.GatheredRun.Closed
+public import ProverX64V3Clmul.Ntt.Transform.PoGathered
 public import ProverX64V3Clmul.Ntt.Transform.WpPasses
 import ProverAsm.Heavy
 

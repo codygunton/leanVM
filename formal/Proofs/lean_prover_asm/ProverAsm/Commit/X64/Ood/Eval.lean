@@ -81,11 +81,6 @@ theorem kr_arg {r : BitVec 64 × Nat} (hr : r ∈ KR m0 stack.length (sc.tbs 0 +
   · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)))
 
-/-- `restT`'s regions are `KR`'s. -/
-theorem restT_kr {r : BitVec 64 × Nat} {it tls : BitVec 64} (hr : r ∈ restT it tls) :
-    r ∈ KR m0 stack.length it tls :=
-  List.mem_cons_of_mem _ hr
-
 /-- **The regions the fragment keeps are apart** from the `ProverState`, the proof's block and the claim. -/
 theorem kr_apart (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {r : BitVec 64 × Nat} (hr : r ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) :

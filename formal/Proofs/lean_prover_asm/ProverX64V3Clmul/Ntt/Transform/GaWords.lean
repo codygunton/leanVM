@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 The setup (461 to 602) writes the pass's 24 words, the address of the window's words and the stream byte in the frame.
 `LeafW` lays out a leaf's values as symbols, for a pass that reads the lanes. `Call.passV` gives their values
-(`Call.PassV`): the words of `GatheredRunSpec`'s environment (`gpassWords`) for the pass `Call.passGp` and the source
+(`Call.PassV`): the words of the task closure's environment (`gpassWords`) for the pass `Call.passGp` and the source
 `Call.passSrc`, the message in lane blocks.
 -/
 

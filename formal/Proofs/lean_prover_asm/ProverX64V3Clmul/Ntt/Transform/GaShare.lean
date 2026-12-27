@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 /-!
 # `transform`'s first dispatch's edges: the environment, the pool and the scratches
 
-The facts at 728 (`Call.InlAt`) and at 619 (`Call.PoolAt`) that `GatheredRunSpec`'s and `DrainSpec`'s preconditions
-take, from `TransformPre` and the cut. Neither the task closure nor the pool's code is run.
+The facts at 728 (`Call.InlAt`) and at 619 (`Call.PoolAt`) that the task closure's precondition and `DrainSpec`'s take,
+from `TransformPre` and the cut. Neither the task closure nor the pool's code is run.
 
 - `Call.DAt.poolReady`: `PoolReady` in this memory, at the runtime's state after the call of `__tls_get_addr`. It holds
   `CellsGot`, the `WORKER_ID` word, `TlsScratch` (`Call.InlAt.rt`) and, for two threads or more, `POOL`'s `Once` word

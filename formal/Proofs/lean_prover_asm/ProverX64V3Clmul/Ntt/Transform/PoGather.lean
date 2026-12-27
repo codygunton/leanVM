@@ -14,7 +14,8 @@ what the pool, the runtime and the other workers use.
 **The premise** `Call.ScratchTls` is what the closure's calls of `__tls_get_addr` and `register` need, and what
 `TransformPre` does not say. Most of its fields are on the `tls_index` of `SCRATCH`: it is in memory with offset `0`,
 and apart from all that is written. The rest: `SCRATCH`'s offset, that `__cxa_thread_atexit_impl` is linked, and that
-the window is apart from the `call` slot of the job's vtable. They are open inputs of this module.
+the window is apart from the `call` slot of the job's vtable. `Call.Entry.of_pre` (`WholePre.lean`) gives it from
+`TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

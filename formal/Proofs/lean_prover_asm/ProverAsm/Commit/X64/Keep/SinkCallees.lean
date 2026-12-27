@@ -25,8 +25,7 @@ builder. `absorb`'s whole-call precondition does not hold there (`not_absorbPre_
   `calloc` or `Once::call` is a step of the pool's machine here, so no contract of these four is used.
 - `sinkSpec_callees`: the sink's contract (`SinkSpec`), which `transform`'s contract also takes. It is from
   `leaf_hash_correct`, `hash_many_spec_placed`, `complete_spec` and `Once::call`'s contract, all from the placed code,
-  and
-  the contracts of the other three. This is the run of one thread. `Once::call`'s contract is for that run only: a
+  and the contracts of the other three. This is the run of one thread. `Once::call`'s contract is for that run only: a
   thread that waits for another thread's initializer is not in it.
 
 Both facts for each pin, context and window are `KeepSink` (`keepSink_placed`).

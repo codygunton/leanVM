@@ -52,8 +52,6 @@ def gDrop (m : MachineData) (j : Nat) : BitVec 64 := if j < 18 then fixedG m 0 j
 /-- The header of a `Vec` with no block. -/
 abbrev noVec : VecHdr := ⟨0, 0⟩
 
-theorem noVec_block : noVec.block 1 = [] := rfl
-
 theorem no_slots : SlotsOk [] := ⟨fun _ h => (by cases h), fun _ _ _ h => (by cases h)⟩
 
 theorem mem_foldl_erase {b : BitVec 64 × Nat} : ∀ (bs l : List (BitVec 64 × Nat)), l.Nodup →

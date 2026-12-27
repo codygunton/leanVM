@@ -7,9 +7,8 @@ import ProverAsm.Heavy
 # What `commit_keeping` needs at its start beside `CommitPre` and the image
 
 `KeepTls` has the facts on `IN_TASK`, the dispatcher's thread-local flag, and on the message's address that
-`transform`'s
-code uses and `CommitPre` does not give. It has nothing of `ood_sample`: no `ProverState`, no proof, no table of its
-own.
+`transform`'s code uses and `CommitPre` does not give. It has nothing of `ood_sample`: no `ProverState`, no proof, no
+table of its own.
 
 | Field | Its producer in `prove_execution` |
 |---|---|

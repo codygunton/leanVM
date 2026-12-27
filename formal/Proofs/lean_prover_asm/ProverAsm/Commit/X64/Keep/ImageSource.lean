@@ -26,7 +26,8 @@ other than the round constants, the `call_mut` slot of the vtable that `OnceLock
 - `ImageAt.of_same`: the first part along memory that keeps the image's bytes, as from the entry to this start.
 - `OffHeap.step`: the heap's clause along a call of the runtime that takes nothing.
 
-No theorem gives `ImageSource`: `EntryPre` says nothing of these bytes (`ProverX64V3Clmul/Shim/EntryImage.lean`).
+`EntryPre` says nothing of these bytes (`ProverX64V3Clmul/Shim/EntryImage.lean`). `imageSource_of_held`
+(`Contract/Prove/HoldCommit.lean`) gives `ImageSource` from a condition on the loaded image and on the prover's memory.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -135,9 +136,8 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
 - `dtpoff`: the scratches' `off` is `SCRATCH`'s linked offset;
 - `inTask`, `inTaskIndex`, `inTaskRunJt`, `inTaskRead`: the dispatcher's `IN_TASK` byte is in none of `transform`'s
   tables, not in the `call` slots of `transform`'s vtables (`InTaskImage`, for each number of threads), not in
-  `SCRATCH`'s
-  `tls_index`, not in that jump table, not in what the sink's code only reads (`sinkRo`), and not in the `call` slot of
-  the sink's vtable. These speak of addresses only, and Prove's image condition gives them
+  `SCRATCH`'s `tls_index`, not in that jump table, not in what the sink's code only reads (`sinkRo`), and not in the
+  `call` slot of the sink's vtable. These speak of addresses only, and Prove's image condition gives them
   (`Contract/Prove/ImageTransform.lean`). -/
 structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc : Scratches) (m0 : MachineData) :
     Prop where

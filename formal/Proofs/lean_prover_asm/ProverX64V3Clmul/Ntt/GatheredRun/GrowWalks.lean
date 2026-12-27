@@ -134,46 +134,9 @@ theorem and7_apply (x : BitVec 64) :
 section
 variable [Kraken.Labels] {env : Env} {n len cap : Nat}
 
-theorem remS_eval (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h8 : n % 8 = 0) :
-    remS.eval env = true := by
-  have e := and7_apply (env.regs .r13)
-  rw [h13, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, h8] at e
-  show (low .W64 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.regs .r13)) (BitVec.ofNat 64 7))).ult
-    (low .W64 (BitVec.ofNat 64 1)) = true
-  rw [low_W64, low_W64, h13]
-  refine decide_eq_true ?_
-  rw [e]
-  decide
-
-/-- The lines of `n` words, `n` a multiple of 8. -/
-theorem linesS_eval (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h8 : n % 8 = 0) :
-    linesS.eval env = BitVec.ofNat 64 (n / 8) := by
-  have hz := remS_eval h13 hn h8
-  simp only [linesS, Sym.eval, hz, ↓reduceIte, BinOp.apply, low_W64, ext_W64, h13]
-  rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by decide]
-  change (BitVec.ofNat 64 n >>> 3) - BitVec.ofNat 64 ones - BitVec.ofNat 64 1 = _
-  have e : (BitVec.ofNat 64 n >>> 3).toNat = n / 8 := by
-    rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, Nat.shiftRight_eq_div_pow]
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_sub, BitVec.toNat_sub, e, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  unfold ones
-  omega
-
 theorem len8S_eval (hl : env.load 1 24 8 = BitVec.ofNat 64 len) : len8S.eval env = BitVec.ofNat 64 (8 * len) := by
   simp only [len8S, lenS, Sym.eval, BinOp.apply, low_W64, ext_W64, hl]
   rw [← BitVec.ofNat_mul, Nat.mul_comm]
-
-theorem addS_eval (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h8 : n % 8 = 0)
-    (hl : env.load 1 24 8 = BitVec.ofNat 64 len) (hle : len ≤ n / 8) :
-    addS.eval env = BitVec.ofNat 64 (n / 8 - len) := by
-  have e := linesS_eval h13 hn h8
-  show BinOp.apply .sub .W64 (linesS.eval env) (env.load 1 24 8) = _
-  rw [e, hl]
-  simp only [BinOp.apply, low_W64, ext_W64]
-  change BitVec.ofNat 64 (n / 8) - BitVec.ofNat 64 len = _
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  omega
 
 /-- 87: the lines hold `n` words, or not. -/
 theorem cFull_iff (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
@@ -184,58 +147,6 @@ theorem cFull_iff (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
   show (!decide ((BitVec.ofNat 64 (8 * len)).toNat < (BitVec.ofNat 64 n).toNat)) = _
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen, Nat.mod_eq_of_lt hn, ← decide_not]
   exact decide_eq_decide.mpr Nat.not_lt
-
-/-- 81 has no run while the lines hold fewer than `n` words. -/
-theorem cNone_false (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h8 : n % 8 = 0)
-    (hl : env.load 1 24 8 = BitVec.ofNat 64 len) (hlt : 8 * len < n) : cNone.eval env = false := by
-  show ((low .W64 (linesS.eval env)).ult (low .W64 (env.load 1 24 8)) ||
-    (low .W64 (linesS.eval env) == low .W64 (env.load 1 24 8))) = false
-  rw [low_W64, low_W64, linesS_eval h13 hn h8, hl, Bool.or_eq_false_iff]
-  have e1 : (BitVec.ofNat 64 (n / 8)).toNat = n / 8 := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  have e2 : (BitVec.ofNat 64 len).toNat = len := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  refine ⟨?_, ?_⟩
-  · show decide ((BitVec.ofNat 64 (n / 8)).toNat < (BitVec.ofNat 64 len).toNat) = false
-    rw [e1, e2]
-    exact decide_eq_false (by omega)
-  · refine beq_eq_false_iff_ne.mpr fun e => ?_
-    have := congrArg BitVec.toNat e
-    rw [e1, e2] at this
-    omega
-
-/-- The call of `do_reserve_and_handle`: the capacity is below the lines that `n` words need. -/
-theorem cRoom_iff (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h8 : n % 8 = 0)
-    (hl : env.load 1 24 8 = BitVec.ofNat 64 len) (hc : env.load 1 8 8 = BitVec.ofNat 64 cap) (hcap : cap < 2 ^ 64)
-    (hle : len ≤ cap) (hlt : 8 * len < n) : cRoom.eval env = decide (cap < n / 8) := by
-  have ea := addS_eval h13 hn h8 hl (by omega)
-  have ef : freeS.eval env = BitVec.ofNat 64 (cap - len) := by
-    show BinOp.apply .sub .W64 (env.load 1 8 8) (env.load 1 24 8) = _
-    rw [hc, hl]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    change BitVec.ofNat 64 cap - BitVec.ofNat 64 len = _
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    omega
-  have e1 : (BitVec.ofNat 64 (n / 8 - len)).toNat = n / 8 - len := by
-    rw [BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by omega)
-  have e2 : (BitVec.ofNat 64 (cap - len)).toNat = cap - len := by
-    rw [BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by omega)
-  show ((!((low .W64 (addS.eval env)).ult (low .W64 (freeS.eval env)))) &&
-    (!(low .W64 (addS.eval env) == low .W64 (freeS.eval env)))) = _
-  rw [low_W64, low_W64, ea, ef]
-  have h1 : (BitVec.ofNat 64 (n / 8 - len)).ult (BitVec.ofNat 64 (cap - len)) =
-      decide (n / 8 - len < cap - len) := by
-    show decide ((BitVec.ofNat 64 (n / 8 - len)).toNat < (BitVec.ofNat 64 (cap - len)).toNat) = _
-    rw [e1, e2]
-  have h2 : (BitVec.ofNat 64 (n / 8 - len) == BitVec.ofNat 64 (cap - len)) = decide (n / 8 - len = cap - len) := by
-    rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
-    refine ⟨fun e => ?_, fun e => by rw [e]⟩
-    have := congrArg BitVec.toNat e
-    rwa [e1, e2] at this
-  rw [h1, h2, Bool.eq_iff_iff]
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq]
-  omega
 
 end
 

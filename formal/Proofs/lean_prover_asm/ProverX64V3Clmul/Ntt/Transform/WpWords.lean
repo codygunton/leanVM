@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `LeafK` lays out the values of a leaf of the setup (461 to 602) as symbols, for the tag `1` (`inP`: the source is the
 window's first block) and the tag `0` (the window's replicas). `Call.wordsW` gives their values (`PassWords`): the words
-of `GatheredRunSpec`'s environment for the pass from the layer `s` (`Call.gpAt`).
+of the task closure's environment (`gpassWords`) for the pass from the layer `s` (`Call.gpAt`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -161,12 +161,6 @@ theorem w491L_5 : LeafL w491.S5 := by
 
 section
 variable [Kraken.Labels] {E : Env}
-
-theorem σK_100 (inP : Bool) (S : SState) (q : Nat) (st : Bool) :
-    gOf (σK inP S q st) E 100 = Sym.eval E (Sym.load 1 0 8) := rfl
-
-theorem σK_131 (inP : Bool) (S : SState) (q : Nat) (st : Bool) :
-    gOf (σK inP S q st) E 131 = Sym.eval E (gaByte st) := rfl
 
 theorem σK_106 (inP : Bool) (S : SState) (q : Nat) (st : Bool) :
     gOf (σK inP S q st) E 106 = Sym.eval E (Sym.var 82) := rfl

@@ -17,7 +17,9 @@ Both hold for the placed code (`CodePlaced commitCode`) and `RuntimeContracts`, 
 stack up to the workers' `Sw` and `Once::call`'s. The trusted `Contracts` has `drain`'s contract at `S0` only.
 
 - `transform_field`: `TransformSpec` with two more clauses in the precondition: `TransformMore InHole`, the facts that
-  `TransformPre` does not say, and `SinkAdmissibleOnce InHole`, the sink's code with a split initializer.
+  `TransformPre` does not say, and `SinkAdmissibleOnce InHole`, the sink's code with a split initializer. The trusted
+  `TransformPre` at the sink's real stack has `SinkAdmissible`, which has no proof for the commitment's own sink. So
+  the commitment uses `transform_code`, which takes `TransformPre` at any stack of the sink.
 - `commit_field`: `CommitSpec` with two more clauses in the precondition, `KeepTls` and `ImageSource`. `CommitPre` says
   nothing of `IN_TASK`, of the message's null address, and of the loaded image.
 

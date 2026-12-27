@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 - `fuse_byte`, `sink_eval`, `defer_byte`: with `0 < deep_start < log_d` the deep pass has the sink and defers; with
   `log_d ≤ deep_start` it has no sink and the flag is `0`.
-- `lt_eval`: `log_task`. `chunk_eval`: a task's words. `first_eval`: the window's first task.
+- `ltS_eval`: `log_task`. `chunk_eval`: a task's words.
 - `ceil_eval`: the task count, when the remainder is `0`.
 -/
 

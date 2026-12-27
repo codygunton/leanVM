@@ -115,14 +115,6 @@ theorem w418_1 : edgeOk2 [] c418 c424 8 w418.S1 dirtyG = true := by
 theorem w418_cov : (c418.dirty ++ dirtyG).all (covered [] [] c418 c424) = true := by
   decide +kernel
 
-/-- Directive 424 is the call of the transpose's task closure, the function in its vtable's `call` slot. -/
-theorem code_424 : AdditiveNttF64Transform.code[424]? =
-    some (.instr (.regular .W64 .W64 (.call (.rel (.sub
-      (.label ((ProverAsm.Statement.Commit.X64.transformVtables.lookup
-        ProverAsm.Statement.Commit.X64.transposeLaneMajorVtableLabel).getD ""))
-      .after_current_instruction))))) := by
-  decide +kernel
-
 end
 
 end ProverX64V3Clmul.Ntt.Transform

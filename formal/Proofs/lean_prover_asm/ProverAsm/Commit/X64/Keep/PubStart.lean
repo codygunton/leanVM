@@ -18,12 +18,11 @@ and the loaded image (`ImageSource`). `transform`'s contract is
 is `readHeap`, and its claims' steps are `runLab`, with the flags' allocation as a step of its own and the claim that
 allocates them in the model's state. The model's flags are at `2^62`, in the hole.
 
-`KeepOpen` is what this module leaves open at a start: the loaded image, and the sink's code
-(`KeepSink`, `Keep/SinkGoal.lean`). `Keep/SinkCallees.lean` proves `KeepSink` from the placed code and the contracts of
-its callees. The job's
-facts are proved here: `SinkJob.Steps` (`pubJob_steps`), `SinkJob.Composes` (`readHeap_composes`), `Linearizable` and
-`ReadySteps` (`runWinAdmissible`), the clauses at `transform`'s calls (`pubReady`), the footprint and the step of
-`J`.
+`KeepOpen` is what this module leaves open at a start: the loaded image, and the sink's code (`KeepSink`,
+`Keep/SinkGoal.lean`). `Keep/SinkCallees.lean` proves `KeepSink` from the placed code and the contracts of its
+callees. The job's facts are proved here: `SinkJob.Steps` (`pubJob_steps`), `SinkJob.Composes` (`readHeap_composes`),
+`Linearizable` and `ReadySteps` (`runWinAdmissible`), the clauses at `transform`'s calls (`pubReady`), the footprint
+and the step of `J`.
 
 **There is no `CommitSpec` here.** `CommitSpec` asks the run from each start with `CommitPre`. `CommitPre` allows a
 start where a table of `absorb` is not data memory. The sink's code faults there, so its obligation is false at such a

@@ -18,7 +18,7 @@ table's blocks, and its model places the flags' block in the window's buffer.
 The flags' placement. Two blocks hold flags. The real one is its own allocation: `Progress::claim`'s
 `get_or_init` closure (`Once::call_once_force`'s closure for `Progress::claim`) `calloc`s it, apart from the window's
 buffer, and the job's heap `H` lists it (`TransformPost`'s `JobHeap`). The model's, which the sink's effect
-places by ruling (c), is at the window's buffer `pin.buf`, and the job's `Same` renames the real block to it.
+places, is at the window's buffer `pin.buf`, and the job's `Same` renames the real block to it.
 `TransformPre` keeps the job's bytes (`Jb`) off the window's words, which are the whole
 buffer (`8 · winWords` bytes, `a.w` the buffer). So the model's flags lie inside that range, and `Jb` holds the
 builder's flags' pointer word, not the flag bytes: the flags' block is a block the claims allocate (`B` of

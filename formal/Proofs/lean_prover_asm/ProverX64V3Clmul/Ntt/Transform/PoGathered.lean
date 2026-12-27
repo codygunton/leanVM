@@ -12,9 +12,9 @@ import ProverAsm.Heavy
 `Call.PoolAt.gathered`: from the cut at 619, under the pool's contract, a stop, or directive 678 with the wait over and
 memory as `DrainEnd` says for the gathered pass's effect.
 
-**The open inputs**: `LoopCalls` for the calls that the closure's loops make; the premises on the caller's memory,
-`Call.PubShared`, `Call.InlShared` and `Call.ScratchTls`; and that the message's address is not 0 (`hmsg`), which
-neither `TransformPre` nor `CommitPre` states.
+The premises beside `TransformPre` are `LoopCalls`, for the calls that the closure's loops make; `Call.PubShared`,
+`Call.InlShared` and `Call.ScratchTls`, on the caller's memory; and that the message's address is not 0 (`hmsg`).
+`Call.Entry.of_pre` (`WholePre.lean`) gives the last four from `TransformPreOnce`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

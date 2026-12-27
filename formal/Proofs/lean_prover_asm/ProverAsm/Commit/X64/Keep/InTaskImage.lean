@@ -12,8 +12,6 @@ publishes jobs with four of them: the transpose's, the gathered passes', `DeepPa
 `hand_over`'s (1286). So the thread's block of thread-local memory is off these parts of the image. `CommitPre` does not
 give this. The condition on Prove's loaded image gives it (`HeldApart.inTaskImage`,
 `Contract/Prove/ImageTransform.lean`), and `ImageSource` carries it (`ImageKept.inTask`, `Keep/ImageSource.lean`).
-
-A user is `first_call_transpose_end` (`Keep/CallTpEnd.lean`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep

@@ -21,8 +21,8 @@ All of them take `absorb`'s entry memory `m0` as the anchor. The nodes and the c
 bytes are as at `m0`. The bytes that the claim itself has changed since `m0` are others: the block's flag, the
 `OnceLock` and new flags if there were none, the stack, and the runtime's memory. `RepMem` does not read them.
 
-Not here: the nodes and the counters that other claims write after `m0`. The facts at `cS` (`Absorb.PS`) say that there
-are none. An anchor that permits them is still open.
+So these are for a call with no write of another claim between `m0` and the step: the facts at `cS` (`Absorb.PS`) say
+that there is none. `Keep/PubAnchor.lean` has the anchor that permits the other claims' writes.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb

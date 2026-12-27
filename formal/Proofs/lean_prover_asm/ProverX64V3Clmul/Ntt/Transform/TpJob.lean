@@ -17,8 +17,8 @@ call (`c424`) and on the pool's path (`c305`). No code is run.
 - `Call.tcap_mapped`: the output and the message are data memory, do not wrap around, and the output is aligned.
 - `Call.InlT.job`, `Call.PoolT.job`: these facts at the two edges.
 
-**What `TlmPre` still asks.** No statement here gives `TlsAt`, whose first clause is the 16 bytes of `SCRATCH`'s
-`tls_index` as data memory. No caller bounds `transform`'s stack by the closure's (`tlmStack`).
+`TlmPre` asks two more facts: `TlsAt`, whose first clause is the 16 bytes of `SCRATCH`'s `tls_index` as data memory
+(`Call.ScratchTls` gives it), and room for the closure's stack in `transform`'s (`WholeParts.tlmStack`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

@@ -51,12 +51,11 @@ pool's job closures, the sink (`absorbCode`), and `ood_sample`'s callees.
 - `CommitCode.of_placed`: the host gives it.
 - `CommitCode.num`: the numeric code below the gathered pass (`NumPlaced`).
 
-The sink's list has `Once::call`. The list does not have the pool (`drain`, `POOL`'s and `TOPOLOGY`'s initializers), the
-C library and the panic entries:
-the runtime's contracts and the stops speak of them. It does not have `deep_pass_with_message` and its closure:
-`transform` calls them only with the message still apart, and every run to the deep pass has the source's tag `0`
-(`Call.s820_1021`, `Call.s820r_1021` in `Ntt/Transform/MdDeep.lean`). A host that has more functions gives the premise
-by `CodePlaced.mono`.
+The sink's list has `Once::call`. The list does not have the pool (`drain`, `POOL`'s and `TOPOLOGY`'s initializers),
+the C library and the panic entries: the runtime's contracts and the stops speak of them. It does not have
+`deep_pass_with_message` and its closure: `transform` calls them only with the message still apart, and every run to
+the deep pass has the source's tag `0` (`Call.s820_1021`, `Call.s820r_1021` in `Ntt/Transform/MdDeep.lean`). A host
+that has more functions gives the premise by `CodePlaced.mono`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep

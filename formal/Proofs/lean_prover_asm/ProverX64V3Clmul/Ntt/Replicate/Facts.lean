@@ -79,10 +79,6 @@ theorem start_lt {t : Nat} (ht : t < R.c.chunks * R.c.replicas) (hR : 0 < R.c.re
 
 theorem len_le (t : Nat) : R.c.len t ≤ chunk := Nat.min_le_left _ _
 
-theorem start_add_len {t : Nat} : R.c.start t + R.c.len t ≤ R.c.msgLen ∨ R.c.msgLen ≤ R.c.start t := by
-  unfold Capture.len
-  omega
-
 /-- A task's copy is in its replica. -/
 theorem off_add_len_le {t : Nat} (ht : t < R.c.chunks * R.c.replicas) (hR : 0 < R.c.replicas) :
     R.off t + R.c.len t ≤ (t % R.c.replicas + 1) * R.c.msgLen := by

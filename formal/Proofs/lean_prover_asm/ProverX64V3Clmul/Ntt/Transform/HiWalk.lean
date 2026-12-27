@@ -17,9 +17,8 @@ import ProverAsm.Heavy
 With one task or one thread the code calls the sink on its own thread. The loop is a copy of the task closure's loop.
 
 - `inlSite`: the copy as a `HoSite`. The task is in R15, the end in R14, the environment's words at RBX. The frame
-region
-  is the call's return address and `IN_TASK`'s address at `(%rsp)`: the closure's words lie above, in the same frame,
-  and the loop only reads them.
+  region is the call's return address and `IN_TASK`'s address at `(%rsp)`: the closure's words lie above, in the same
+  frame, and the loop only reads them.
 - `inlCode`: its walks. `inl_enter`: from 1356 to the head of the first task (1362).
 -/
 

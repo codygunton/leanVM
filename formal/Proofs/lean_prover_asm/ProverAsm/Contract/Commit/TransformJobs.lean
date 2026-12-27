@@ -9,43 +9,39 @@ public import ProverAsm.Model.Ntt.Drivers.Transform
 /-!
 # The contracts of the jobs `transform` dispatches and of `source::replicate`
 
-`AdditiveNttF64::transform` (pinned assembly lines 244801 to 247029) inlines four pool dispatches and
-calls one function that dispatches. Two have proved contracts: `transpose_lane_major`'s task closure
-(`Ntt.Transpose.TlmSpec`) and `replicate`'s task closure (`Ntt.Replicate.ReplSpec`). The others are
-stated here as hypotheses of `transform_spec`, each on its own. Each is a proof obligation, not an
-assumption of the end theorem: a machine proof of its closure (a `JobSpec` instance) or of `replicate`
-must discharge it, as `tlm_spec` and `repl_spec` discharge `TlmSpec` and `ReplSpec`.
+`AdditiveNttF64::transform` inlines four pool dispatches and calls one function that dispatches. This
+module has what the proofs of these jobs share: each job's environment in memory, and its effect on the
+window's words.
 
-| contract | code | where `transform` reaches it |
+| job | code | where `transform` reaches it |
 | --- | --- | --- |
-| `GatheredRunSpec` | `GatheredPass::run`'s task closure (`gatheredRunVtableLabel`'s trampoline) | its job at directive 659 (`drain`), its call at 728 (inline) |
-| `DeepInPlaceSpec` | `DeepPass::in_place`'s `for_each_chunks_mut` closure (`deepInPlaceVtableLabel`'s) | its job at 1077, its call at 1155 |
-| `HandOverSpec` | `hand_over`'s `for_each_chunks_mut` closure (`handOverVtableLabel`'s) | its job at 1286 (the inline path, 1356 to 1413, calls the sink itself) |
-| `ReplicateFnSpec` | `ntt::source::replicate` | its call at 840 |
+| the transpose | `transpose_lane_major`'s task closure (`Ntt.Transpose.TlmSpec`) | its job at directive 305, its call
+at 424 |
+| a gathered pass | `GatheredPass::run`'s task closure (`gatheredRunVtableLabel`'s trampoline) | its job at 659, its
+call at 728 |
+| the deep pass | `DeepPass::in_place`'s `for_each_chunks_mut` closure (`deepInPlaceVtableLabel`'s) | its job at 1077,
+its call at 1155 |
+| the sink's blocks | `hand_over`'s `for_each_chunks_mut` closure (`handOverVtableLabel`'s), `HandOverSpec` | its job at
+1286 (the inline path, 1356 to 1413, calls the sink itself) |
+| the replicas | `ntt::source::replicate` (`ReplicateFnPre`) | its call at 840 |
 
-The three task closures are stated as the pool's `JobSpec` of their job: a claim `[lo, hi)` runs the
-tasks `lo, …, hi - 1` of the model's site (`Runtime.Sites.Commit.Ntt`), its effect on the window's
-words the tasks' (`loopEff`, `ownEff` of the site's owner) on the window read as the model's buffer
-(`winBuf`), written back (`writeWin`). `loopEff` is the pool's (`Runtime.Order`), as every task
-model's; `writeWin` is the one write of a window's words, by `writeBytes` (`Runtime.Bytes`): no
-existing contract of `transform`'s callees writes a window as the model's buffer (`TlmSpec` and
-`ReplSpec` state their words by `BytesAt`). Each job's environment is the words the assembly stores
-before the publication, listed by offset:
+A claim `[lo, hi)` of a job runs the tasks `lo, …, hi - 1` of the model's site
+(`Runtime.Sites.Commit.Ntt`), its effect on the window's words the tasks' on the window read as the
+model's buffer (`winBuf`), written back (`writeWin`, the one write of a window's words, by `writeBytes`).
+Each job's environment is the words the assembly stores before the publication, listed by offset:
 
 - `GatheredPass::run` (directives 555 to 601): the environment at RDI, four words (the pass, the
   window, the table, the address of a word holding the window's words); the pass's 193 bytes
   (`gpassWords`, from `transform`'s frame offset `320`).
 - `DeepPass::in_place` (directives 903 to 963, 1014 to 1019): the environment a word holding the
   address of two words, the closure's captures' address and the `chunks_mut` view (the window's
-  words, the task's words, the window's words' count); the captures, ten addresses (`deepCaps`).
+  words, the task's words, the window's words' count); the captures, ten addresses (`DeepCapsAt`).
 - `hand_over` (directives 1189 to 1228): the environment a word holding the address of two words,
   the sink's captures' address and the view; the captures' word the address of the sink, its
   vtable, and the addresses of `first_row` and `log_rows`.
 
-`ReplicateFnSpec` is a function's contract, as `RowsSpec`: from `transform`'s call (RDI the window's
-words, RSI their count, RDX the message or `0` for the window's own first replica, RCX the message's
-words), the window's words `replicate` leaves (`ProverAsm.Model.Ntt.replicate`), memory changed only
-there and in what code that dispatches may write (`DispatchPostAt`).
+`ReplicateFnPre` is the state at `transform`'s call of `replicate`: RDI the window's words, RSI their
+count, RDX the message or `0` for the window's own first replica, RCX the message's words.
 -/
 
 @[expose] public section
@@ -178,31 +174,6 @@ def gatheredEff (gp : Gathered) (src : Source) (batch : Nat) (w : BitVec 64) (c 
   writeWin d w gp.numNtts gp.firstRow gp.held
     (loopEff (ownEff (gatheredOwnOf gp batch) (fun f p ↦ gatheredG gp src f p)) c (winBuf d w gp.numNtts gp.firstRow))
 
-/-- **`GatheredPass::run`'s task closure**, on a pool of `T` threads, `S` bytes of stack, the workers'
-scratches at `tbs` (`SCRATCH` at `@DTPOFF` `off`), the dispatcher's `WORKER_ID` at `cell`: for a pass
-`gp` (`Gathered.Ok`, a table of `standard(D)` at `ntt`) from the source `src` (the lanes `lane` of the
-message at `msg`), its job (the environment `env`, the vtable `gatheredRunVtableLabel`, `step / batch`
-tasks) meets the pool's `JobSpec`: memory holds the environment, the table and the message (`Inv`), its
-claims read and write the window's words, the environment, the pass, the table and the message (`J`), and
-a claim's effect is its tasks' layers on the window (`gatheredEff`), up to equality, with no heap.
-(pinned assembly: the closure `_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8gatheredNtB4_12GatheredPass3run0B8_`,
-`transform`'s directives 555 to 659 and 722 to 728.) -/
-def GatheredRunSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
-    Prop :=
-  ∀ T (gp : Gathered) (src : GSrc) (stream : Bool) (msg : Array K) (env pass win ntt basep w ev tb : BitVec 64),
-    gp.Ok →
-    let batch := if src.staged then 8 else 1
-    let job : Job := ⟨env, addrOf gatheredRunVtableLabel, gp.step / batch, vtEntry gatheredRunVtableLabel⟩
-    let rs : List (BitVec 64 × Nat) :=
-      [(env, 32), (pass, 193), (win, windowBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
-        nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++
-        (match src with | .lanes m len _ => [(m, 8 * len)] | _ => [])
-    JobSpec rt S T tbs off job cell
-      (fun d ↦ GEnvAt d env pass win ntt basep w gp src stream ∧ NttAt d ntt ev tb gp.D ∧
-        (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧
-        (match src with | .lanes m len _ => KsAt d m msg.toList ∧ msg.size = len | _ => True))
-      (fun p ↦ InRegions rs p) (fun _ _ ↦ True) (gatheredEff gp (src.model msg) batch w) Eq (fun _ ↦ [])
-
 /-! ## `DeepPass::in_place` -/
 
 /-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963): the
@@ -238,62 +209,6 @@ def deepRows (p : Plan) (lt k : Nat) (f : Buf) : List K :=
   (List.range (2 ^ lt * p.numNtts)).map fun x ↦
     layers (AdditiveNtt.standard p.logD).twiddle p.logD p.deepStart (p.logD - p.deepStart) f
       (k * 2 ^ lt + x / p.numNtts) (x % p.numNtts)
-
-/-- Task `i` of `DeepPass::in_place` on the window from `firstRow` (`held` rows at `w`): unless
-deferred, its rows set to the deep layers; then, with a sink, the sink's call on them. -/
-def deepTaskEff (p : Plan) (lt firstRow held : Nat) (w : BitVec 64) (sink : Option SinkJob) (defer : Bool)
-    (i : Nat) (d : DataMem) : DataMem :=
-  let k := firstRow / 2 ^ lt + i
-  let f := winBuf d w p.numNtts firstRow
-  let d' := if defer then d else
-    writeWin d w p.numNtts firstRow held
-      (ownEff (deepOwn lt (firstRow / 2 ^ lt))
-        (layers (AdditiveNtt.standard p.logD).twiddle p.logD p.deepStart (p.logD - p.deepStart)) i f)
-  match sink with
-  | some j => j.eff (k * 2 ^ lt) (deepRows p lt k f) d'
-  | none => d'
-
-/-- A task of `DeepPass::in_place` is ready for the sink: its block not done, fitting, with its `Pre`. -/
-def deepReady (p : Plan) (lt firstRow : Nat) (w : BitVec 64) (sink : Option SinkJob) (c : Claim)
-    (d : DataMem) : Prop :=
-  ∀ j ∈ sink, ∀ i, c.start ≤ i → i < c.stop →
-    let k := firstRow / 2 ^ lt + i
-    ¬ j.Done d (k * 2 ^ lt) ∧ j.Fits lt (k * 2 ^ lt) (2 ^ lt * p.numNtts) d ∧
-      j.Pre (k * 2 ^ lt) (deepRows p lt k (winBuf d w p.numNtts firstRow)) d
-
-/-- **`DeepPass::in_place`'s `chunks_mut` closure**, on a pool of `T` threads: for the plan `p` (its
-deep pass `log_task = lt`, at least the deep layers, `log_d ≤ 63`), the window of `held` rows from
-`firstRow` at `w`, a table of `standard(log_d)` at `ntt`, and the sink `sink` (meeting `SinkSpec` with
-the job `j`, its bytes `J` and heap `H`) or none, the job (the environment `env`, the vtable
-`deepInPlaceVtableLabel`, `held / 2^lt` tasks) meets the pool's `JobSpec`: memory holds the environment,
-the captures, the table, `twiddle`'s tables and the sink's invariant (`Inv`); its claims read and write
-the window's words, the environment and the captures, besides the sink's bytes `J`; a claim is ready
-when each of its tasks' blocks is (`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up to
-the sink's `Same`, with the sink's heap. (pinned assembly: the closure
-`…for_each_chunks_mut…DeepPass8in_place0E0E0E0B2C_`, `transform`'s directives 903 to 1155.)
-
-With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
-not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
-realized by the claims (`SinkCodeSteps`). -/
-def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
-    Prop :=
-  ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool) (env e clp cl view w ntt ev tb : BitVec 64)
-    (sink : Option (Sink × SinkJob)) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
-    p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
-    (∀ s ∈ sink, SinkSpec rt Ss s.1 s.2 J H) →
-    let job : Job := ⟨env, addrOf deepInPlaceVtableLabel, held / 2 ^ lt, vtEntry deepInPlaceVtableLabel⟩
-    let rs : List (BitVec 64 × Nat) :=
-      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), winRegion w p.numNtts held] ++
-        nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
-        (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
-    JobSpecIn rt S T tbs off job cell
-      (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
-        DeepCapsAt d cl ntt p lt firstRow (sink.map (·.1)) defer ∧ NttAt d ntt ev tb p.logD ∧
-        (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ ∀ s ∈ sink, s.2.Inv d)
-      (fun q ↦ InRegions rs q ∨ (sink.isSome ∧ J q))
-      (deepReady p lt firstRow w (sink.map (·.2)))
-      (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
-      (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
 
 /-! ## `hand_over` -/
 
@@ -412,25 +327,5 @@ def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     (reg m .rdx ≠ 0 → KsAt m.dmem (reg m .rdx) msgW ∧ msgW.length = msgRows * numNtts) ∧
     VtablesAt m.dmem [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")] ∧
     Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧ SharedApart σ S pool wp T cell sc rs m
-
-/-- `replicate`'s return: the window's words as `replicate` leaves them (`ProverAsm.Model.Ntt.replicate`,
-the message the words `msgW` or the window's first replica), memory changed only there and in what code
-that dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`). -/
-def ReplicateFnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (sc : Scratches) (numNtts firstRow held msgRows : Nat) (msgW : List K) (m m' : MachineData) : Prop :=
-  let w := reg m .rdi
-  let msg : Option Buf := if reg m .rdx = 0 then none else some fun i l ↦ msgW.getD (i * numNtts + l) 0
-  ∃ σ' lines', DispatchPostAt rt S σ σ' pool wp cell T sc (fun _ ↦ False)
-    (writeWin m.dmem w numNtts firstRow held
-      (replicate msg numNtts msgRows firstRow held (winBuf m.dmem w numNtts firstRow))) lines' m m'
-
-/-- **`source::replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`.
-(pinned assembly: `_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate`, called at `transform`'s
-directive 840.) -/
-def ReplicateFnSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) numNtts firstRow held msgRows msgW,
-    SpecOrStop (Kraken.label! "_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate")
-      (ReplicateFnPre rt S σ T pool wp cell sc numNtts held msgRows msgW)
-      (ReplicateFnPost rt S σ T pool wp cell sc numNtts firstRow held msgRows msgW)
 
 end ProverAsm.Contract.Commit.TransformJobs

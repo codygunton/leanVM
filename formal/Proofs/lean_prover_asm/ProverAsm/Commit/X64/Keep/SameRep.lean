@@ -13,8 +13,6 @@ import ProverAsm.Heavy
 
 - `sameRep_init`, `sameRep_reads`, `sameRep_final`: the three fields, for any job's bytes `J` and heap `H`. `reads` has
   no premise on the bytes that are not the job's: they may be unmapped.
-
-The other fields of `SinkCodeSteps` stay open.
 -/
 
 namespace ProverAsm.Commit.X64.Keep

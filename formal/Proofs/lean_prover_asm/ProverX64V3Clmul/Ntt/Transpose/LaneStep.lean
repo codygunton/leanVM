@@ -35,8 +35,6 @@ variable [Kraken.Labels]
 
 theorem not_eval {env : Env} {b : SBool} : (SBool.not b).eval env = !b.eval env := rfl
 
-theorem and_eval {env : Env} {b c : SBool} : (SBool.and b c).eval env = (b.eval env && c.eval env) := rfl
-
 /-- `a + n`, `n` the two's complement of `c ≤ a`. -/
 theorem addLit_eval {env : Env} {a : Sym} {u n c : Nat} (ha : a.eval env = BitVec.ofNat 64 u)
     (hn : n + c = 2 ^ 64) (hc : c ≤ u) :

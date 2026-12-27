@@ -477,10 +477,6 @@ omit [Host] in
 theorem site438 : TlsSite c438r c439 439 w438.S0 :=
   ⟨⟨rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, w438, w438_0, w438_cov, w438_regs.1, w438_regs.2⟩
 
-/-- The ghosts after the call at 438 but RAX's are those before it. -/
-theorem gC_439 {g : Nat → BitVec 64} {d d2 : MachineData} {j : Nat} (hj : j ≠ 30) :
-    gC [] [(.rax, 30)] [] (c438r.envAt k g d) d2 j = g j := gC_ne hj
-
 /-- **The gathered passes' call of `__tls_get_addr`**, for any invocation `c` whose fields the equations name: from
 directive 438 to 439, under the callee's contract for `Sc` bytes of stack, `Sc + 624 ≤ Sr`. -/
 theorem Call.tls_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)

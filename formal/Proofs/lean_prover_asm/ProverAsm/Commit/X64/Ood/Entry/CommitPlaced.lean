@@ -15,8 +15,8 @@ import ProverAsm.Heavy
 `commit_ood_placed` proves both: `new` (`Merkle.new_spec`) from its pinned code and `keccak_f`'s, `standard`
 (`Standard.standard_specC`) from its own, `F64::inv`'s and `frobenius`'s, placed in the program, and the C
 library's contracts. Of the commitment's callees only `transform` (`TransformSpecOnce InHole`) stays a premise by
-contract, with what its sink
-leaves open (`KeepOpen`).
+contract, with the loaded image and the sink's code (`KeepOpen`). `commit_ood_stop` (`CommitCode.lean`) proves both
+from the placed code and `ImageSource`.
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry

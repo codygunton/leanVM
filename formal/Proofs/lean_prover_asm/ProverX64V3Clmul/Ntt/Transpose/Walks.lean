@@ -265,11 +265,6 @@ theorem w98_3_cov :
 /-- The borrow flag's write: `-1`. -/
 theorem w98_3_flag : (List.range 8).all (fun i ↦ findWrite 8 i w98.S3.mem == some (.lit m1, i)) = true := by
   decide +kernel
-theorem w98_7 :
-    edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
-      (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])
-      c98 c192 14 w98.S7 [(0, 16, 128), (8, 0, 32)] = true := by
-  decide +kernel
 theorem w98_8 :
     callOk2 ([(69, .load 8 24 8), (70, v70S)])
       [] [] c98 c379 14 w98.S8 [(0, 0, 104), (8, 0, 8)] [(8, 8, 24)] [] = true := by
@@ -369,25 +364,9 @@ def σ210n : List (Nat × Sym) := [(56, v56S), (57, v57S)]
 def σ240n : List (Nat × Sym) := [(58, .ptr 15 8), (56, v56S'), (57, v57S), (59, v59S2)]
 
 sym_walk w192 := run code jt cuts c192.i c192.S
-theorem w192_3 :
-    edgeOk2 ([]) c192 c306 14 w192.S3 [] = true := by
-  decide +kernel
-theorem w192_4 :
-    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
-      (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
-      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]) c192 c192 14 w192.S3 [] = true := by
-  decide +kernel
 theorem w192_5 :
     edgeOk2 ([(58, v58S), (56, .var 48), (57, .var 49), (59, v59S)])
       c192 c240 14 w192.S4 [] = true := by
-  decide +kernel
-theorem w192_6 :
-    edgeOk2 ([]) c192 c306 14 w192.S5 [] = true := by
-  decide +kernel
-theorem w192_7 :
-    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
-      (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
-      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)]) c192 c192 14 w192.S5 [] = true := by
   decide +kernel
 theorem w192_8 :
     edgeOk2 ([]) c192 c306 14 w192.S6 [(14, 0, 8)] = true := by
@@ -439,15 +418,6 @@ theorem w240_1 :
 theorem w240_2 :
     edgeOk2 ([(58, .ptr 15 8), (56, v56S'), (57, v57S), (59, v59S2)])
       c240 c240 14 w240.S1 [(14, 0, 8)] = true := by
-  decide +kernel
-theorem w240_3 :
-    edgeOk2 ([]) c240 c306 14 w240.S2 [(14, 0, 8)] = true := by
-  decide +kernel
-theorem w240_4 :
-    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)),
-      (48, .bin .add .W64 (.lit 8) (.var 48)), (49, v49S2),
-      (52, .bin .add .W64 (.lit 8) (.var 52)), (53, v53S2)])
-      c240 c192 14 w240.S2 [(14, 0, 8)] = true := by
   decide +kernel
 
 /-- A message lane's word: the message's. -/
