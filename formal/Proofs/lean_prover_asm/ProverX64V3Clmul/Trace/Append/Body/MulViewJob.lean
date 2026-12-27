@@ -32,7 +32,7 @@ public section
 
 /-- **A byte that the `MUL` table's loop, resize and copy may have taken**: the runtime's at the loop's start `σL`, unmapped at
 `m0`, or in a block of the `MUL` table or the parts. -/
-def MSrc (C : CallG) (m0 : MachineData) (σL : RtState) (q : BitVec 64) : Prop :=
+@[expose] def MSrc (C : CallG) (m0 : MachineData) (σL : RtState) (q : BitVec 64) : Prop :=
   σL.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions (C.sfBlk .mul ++ C.Bp) q
 
 /-- A frame word from `F + 64` to `F + 152` is one from `F + 56` to `F + 152`. -/

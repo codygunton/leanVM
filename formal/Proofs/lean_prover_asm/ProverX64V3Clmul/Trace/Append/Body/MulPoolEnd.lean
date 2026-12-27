@@ -48,7 +48,8 @@ theorem mbuf_msrc (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
 /-- **The pooled `MUL` dispatch's end at `.LBB507_203`** (x86-64): for `drain`'s view `md` (kept from `POOL`'s test `st`, its
 memory `st`'s but for the `Pool`, `F - 8` and `F + 24`, `PoolWay` there for the job's runtime `σ` and the loop's lines `l`), the
 contract's `DrainEnd` from `md` to `dout` with the `MUL` job's effect, and the release's writes (`XRelW`) to the state `s` at
-`.LBB507_203`: each byte of the job is `doneTo .drow L 0 n 0` of `md`'s; the fix-up runs (`mf_run`) to `XJEndG`. -/
+`.LBB507_203`: each byte of the job is `doneTo .drow L 0 n 0` of `md`'s; the frame's words from `F + 8` (but the guard's)
+are `POOL`'s test's; the fix-up runs (`mf_run`) to `XJEndG`. -/
 theorem mul_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) {st : MachineState} (r : MRaw rt S C m σT d0 σ hc cp dp dJ st.data)
     {md : MachineData} (hKv : Kept st.data.dmem md.dmem)
@@ -62,6 +63,8 @@ theorem mul_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
     {s : MachineState} (hR : XRelW C.p C.F dout s.data) (hpc : s.pc = Kraken.label! ".LRowSetAppend_203") :
     (∀ q, (tLayout .mul C hv dp cp).J .drow q →
       s.data.dmem.get? q = (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem).get? q) ∧
+    (∀ {o : Nat}, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → ∀ i < 8,
+      s.data.dmem.get? (slot C.F o + BitVec.ofNat 64 i) = st.data.dmem.get? (slot C.F o + BitVec.ofNat 64 i)) ∧
     Eventually (step1 Host.exe) (XJEndG (K0 + b250Offset) C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it
       (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
       (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) s.data.dmem (C.Q .mul).pp) s := by
@@ -285,7 +288,7 @@ theorem mul_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
       start := c.start
       hbE := c.hbE }
   have hp := mulEndSeg_placed hcode
-  exact ⟨rowsDone, mf_run hp (mul295Seg_placed hcode) c' (frameW (by omega) (by omega) (by omega) hpp)
+  exact ⟨rowsDone, frameV, mf_run hp (mul295Seg_placed hcode) c' (frameW (by omega) (by omega) (by omega) hpp)
     (hpc.trans (hp.label rfl)) hR.rsp hR.df⟩
 
 end
@@ -328,7 +331,7 @@ theorem AtMOpen.cleared {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off)
   obtain ⟨hpc, s, hout, hR, hwk, hWt, σ'', l', hD⟩ := hs'
   have P := mul_poolEnd hcode h hT hE r hKv hst hW hrsp hrdi (job := appendJob .drow (slot C.F 96) (Tbl.vt .mul)
     (tLayout .mul C hv dp cp).n) rfl hD hR hpc
-  exact P.2.mono fun s'' hx ↦ ⟨s, s', hpc, hout, hR, hwk, hWt, ⟨σ'', l', hD⟩, P.1, hx⟩
+  exact P.2.2.mono fun s'' hx ↦ ⟨s, s', hpc, hout, hR, hwk, hWt, ⟨σ'', l', hD⟩, P.1, hx⟩
 
 end
 
