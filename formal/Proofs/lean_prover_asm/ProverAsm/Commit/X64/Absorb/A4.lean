@@ -46,10 +46,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `c4` to `c8`**, or a panic, under any step relation that takes `absorb`'s own steps there, none of which
-reads the header's `OnceLock` (`LiftO`). -/
-theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
-    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+/-- **From `c4` to `c8`** (`c4_stepO`), from what `absorb` asks up to its load of the `Once` word (`AbsorbPreL`). -/
+theorem c4_stepG {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
@@ -57,14 +56,13 @@ theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
         (rtRel σ0.own))
       s0 := by
-  have hrt := apre_rt h
-  have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
+  have hrt := h.run
+  have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => lead_xa h
   obtain ⟨hdf, hσ, h22, h21, h20, hxk⟩ := hA0.p
-  have hL := apre_lenB h
-  have hb0 : 0 < st.leaves.rowBytes := (apre_leaf h).1
-  have hcut8 : st.cut ≤ 8 := (apre_flags h).1
-  have hB := apre_b h
-  obtain ⟨-, -, -, -, -, -, -, -, -, hcutU, -⟩ := hB
+  have hL := h.lenB
+  have hb0 : 0 < st.leaves.rowBytes := h.leaf.1
+  have hcut8 : st.cut ≤ 8 := h.cut8
+  have hcutU := h.cutU
   -- `n`, the chunk, and the ghosts 40 and 41 the quotient and the remainder of `n` by it
   have hnb : (g 20).toNat * st.leaves.rowBytes ≤ 8 * xs.length := by
     rw [h20]; exact Nat.div_mul_le_self _ _
@@ -87,10 +85,10 @@ theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c4.envAt k g1 s0.data).regions[r]? = some (b, n) →
       RegOk σ0 S m0 (Xa m0 st np up ups fp) fsz b n := fun r b n hr => by
     rw [hreg] at hr
-    exact aregs_ok h (List.mem_of_getElem? hr)
+    exact lead_regs h (List.mem_of_getElem? hr)
   have hb1 : (c4.envAt k g1 s0.data).regions[1]? = some (reg m0 .rdi, 328) := by rw [hreg]; rfl
   have l320 : (c4.envAt k g1 s0.data).load 1 320 8 = BitVec.ofNat 64 st.cut :=
-    load_mine hrt hS hA (by decide) hb1 hcutU (p_mine8 h (by decide))
+    load_mine hrt hS hA (by decide) hb1 hcutU (lead_mine8 h (by decide))
   -- the conditions
   have hassert : ∀ b, (SBool.not (.cmp .eq .W64 (.var 21) (.bin .mul .W64 (.var 20) (.var 22)))).eval
       (c4.envAt k g1 s0.data) = b → b = false → (g 20).toNat * st.leaves.rowBytes = 8 * xs.length := by
@@ -134,7 +132,7 @@ theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       rw [min256_toNat, e20]
     have g20 : gOf σ8 (c4.envAt k g1 s0.data) 20 = g 20 := e20
     refine ⟨⟨(df_leaf (st := s0) hm).trans hdf, rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ,
-      ?_, ?_, ?_, xa_leaf h hS hA rfl hm hw hxk⟩, ?_, ?_, ?_⟩
+      ?_, ?_, ?_, lead_leaf h hS hA rfl hm hw hxk⟩, ?_, ?_, ?_⟩
     · show (g1 22).toNat = _; rw [e22]; exact h22
     · show (g1 21).toNat = _; rw [e21]; exact h21
     · rw [g20]; exact h20
@@ -248,6 +246,19 @@ theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rw [and_self_apply, eq_apply, e41, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hn64)] at hrm
     exact hnext hm' hpc' e58_ok e58_ww hmul fun _ => ⟨hsh, by simpa using hrm⟩
+
+/-- **From `c4` to `c8`**, or a panic, under any step relation that takes `absorb`'s own steps there, none of which
+reads the header's `OnceLock` (`LiftO`). -/
+theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
+        (rtRel σ0.own))
+      s0 :=
+  c4_stepG hlift hp h.lead hS hA0
 
 /-- **From `c4` to `c8`**, or a panic, under any step relation that takes `absorb`'s own steps there (`LiftL`). -/
 theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)

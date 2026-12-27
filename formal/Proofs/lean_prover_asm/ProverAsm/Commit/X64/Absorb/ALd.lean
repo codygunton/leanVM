@@ -37,37 +37,36 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `c8` to the load of the `Once` word**, or a panic, under any step relation that takes `absorb`'s own steps
-there, none of which reads the header's `OnceLock` (`LiftO`). -/
-theorem c8_loadO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
-    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+/-- **From `c8` to the load of the `Once` word** (`c8_loadO`), from what `absorb` asks up to there (`AbsorbPreL`). -/
+theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
     Eventually tr (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cLd (PLd rt σ0 m0 (Xa m0 st np up ups fp) st first xs) g' s
         (rtRel σ0.own)) s0 := by
-  have hrt := apre_rt h
-  have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
+  have hrt := h.run
+  have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => lead_xa h
   obtain ⟨⟨hdf, hσ, h22, h21, h20, hxk⟩, h23, hmul, hcut⟩ := hA.p
   have hshape : Shape st xs g := ⟨h22, h21, h20, h23, hmul, hcut⟩
-  have hL := apre_lenB h
+  have hL := h.lenB
   have hn63 : (g 20).toNat < 2 ^ 63 := by rw [h20]; exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hL
-  have hB := apre_b h
-  obtain ⟨-, ⟨K, hNK, hK62⟩, -, -, -, -, -, -, hNU, -⟩ := hB
+  obtain ⟨K, hNK, hK62⟩ := h.pow
+  have hNU := h.leavesU
   have hN62 : st.numLeaves ≤ 2 ^ 62 := by rw [hNK]; exact Nat.pow_le_pow_right (by decide) hK62
-  have hfN := apre_firstN h
+  have hfN := h.firstN
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
-  have hf4 : (g 4).toNat = first := by rw [h4]; exact apre_first h
+  have hf4 : (g 4).toNat = first := by rw [h4]; exact h.rsi
   -- the regions, the load of the leaves' count
   have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c8.envAt k g s0.data).regions[r]? = some (b, n) →
       RegOk σ0 S m0 (Xa m0 st np up ups fp) fsz b n := fun r b n hr => by
     rw [hreg] at hr
-    exact aregs_ok h (List.mem_of_getElem? hr)
+    exact lead_regs h (List.mem_of_getElem? hr)
   have hb1 : (c8.envAt k g s0.data).regions[1]? = some (reg m0 .rdi, 328) := by rw [hreg]; rfl
   have l312 : (c8.envAt k g s0.data).load 1 312 8 = BitVec.ofNat 64 st.numLeaves :=
-    load_mine hrt hS hA (by decide) hb1 hNU (p_mine8 h (by decide))
+    load_mine hrt hS hA (by decide) hb1 hNU (lead_mine8 h (by decide))
   -- the block, from the walk's conditions
   have hblock : ∀ {g' : Nat → BitVec 64},
       (SBool.not (.cmp .eq .W32 (.un .popcnt .W64 (.var 20)) (.lit 1))).eval (c8.envAt k g s0.data) = false →
@@ -106,12 +105,25 @@ theorem c8_loadO {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     ⟨(df_leaf hm).trans hdf,
       rtIn_leaf hrt hS hX hA hregOk hm eLd_ww (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ,
       hshape.of_eq fun j h1 h2 => gO_low h1 h2, hblock hc.2.2.1 hc.2.1 hc.1 fun _ => rfl,
-      xa_leaf h hS hA rfl hm eLd_ww hxk⟩⟩)
+      lead_leaf h hS hA rfl hm eLd_ww hxk⟩⟩)
+
+/-- **From `c8` to the load of the `Once` word**, or a panic, under any step relation that takes `absorb`'s own steps
+there, none of which reads the header's `OnceLock` (`LiftO`). -/
+theorem c8_loadO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cLd (PLd rt σ0 m0 (Xa m0 st np up ups fp) st first xs) g' s
+        (rtRel σ0.own)) s0 :=
+  c8_loadG hlift hp h.lead hS hA
 
 end
 
 end
 
+#guard_axioms c8_loadG
 #guard_axioms c8_loadO
 
 end ProverAsm.Commit.X64.Absorb

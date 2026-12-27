@@ -18,7 +18,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
-open ProverAsm.Commit.X64.Absorb (AbsorbPreW Xa PLd)
+open ProverAsm.Commit.X64.Absorb (AbsorbPreL AbsorbPreW Xa PLd)
 open ProverAsm.Commit.X64.Finish (AtF)
 
 @[expose] public section
@@ -34,14 +34,14 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up :
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
 
 /-- **The run to the load of the `Once` word**, or a panic, under any step relation that takes the program's steps
-within `Rd` and `Wr`. `Rd` need not hold a byte of the `OnceLock`. -/
-theorem claim_toLoad {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka lanes : Nat}
+within `Rd` and `Wr`. `Rd` need not hold a byte of the `OnceLock`, and the word can have any value (`AbsorbPreL`). -/
+theorem claim_toLoadG {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m : MachineData}
     (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
-    (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1) (hS : Absorb.fsz ≤ S)
+    (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreL rt S σ0 st np up ups fp first xs m1) (hS : Absorb.fsz ≤ S)
     (hRd : ∀ q, prefixRdO S m q → Rd q) (hWr : ∀ q, scratchRet m S q → Wr q) :
     Eventually tr (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cLd (PLd rt σ0 m1 (Xa m1 st np up ups fp) st first xs)
@@ -66,13 +66,29 @@ theorem claim_toLoad {tr : MachineState → (MachineState → Prop) → Prop} {R
       · exact .inl (hsr q hq)
       · rw [ht.2.2.1] at hq; exact .inr (.inr (.inl hq))
       · exact .inr (.inr (.inr hq)))) (fun q hq ↦ hWr q (hsr q hq)) h)
-  refine (Absorb.aentry_stepO hL hpa (hpre m1 ht) hS).bindR fun s hs ↦ ?_
+  refine (Absorb.aentry_stepG hL hpa (hpre m1 ht) hS).bindR fun s hs ↦ ?_
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inl hs)
-  refine (Absorb.c4_stepO hL hpa (hpre m1 ht) hS hA).bindR fun s hs ↦ ?_
+  refine (Absorb.c4_stepG hL hpa (hpre m1 ht) hS hA).bindR fun s hs ↦ ?_
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inl hs)
-  exact (Absorb.c8_loadO hL hpa (hpre m1 ht) hS hA).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
+  exact (Absorb.c8_loadG hL hpa (hpre m1 ht) hS hA).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
+
+/-- **The run to the load of the `Once` word** (`claim_toLoadG`), or a panic, under any step relation that takes the
+program's steps within `Rd` and `Wr`. `Rd` need not hold a byte of the `OnceLock`. -/
+theorem claim_toLoad {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka lanes : Nat}
+    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
+    (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m : MachineData}
+    (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
+    (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1) (hS : Absorb.fsz ≤ S)
+    (hRd : ∀ q, prefixRdO S m q → Rd q) (hWr : ∀ q, scratchRet m S q → Wr q) :
+    Eventually tr (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
+      AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cLd (PLd rt σ0 m1 (Xa m1 st np up ups fp) st first xs)
+        g s (rtRel σ0.own))
+      ⟨m, Kraken.label! Sink.closureLabel⟩ :=
+  claim_toLoadG hlift hpc hkc hpa hst hdm hdnw (fun m1 ht ↦ (hpre m1 ht).lead) hS hRd hWr
 
 /-- **At `cLd` the machine is at an atomic access to the `Once` word** of the builder `absorb` was handed, and the step
 reads the word alone, writes nothing and leaves its value `v` in RAX (`claim_load`). `v` is the word's value in the
@@ -100,6 +116,7 @@ end
 
 end
 
+#guard_axioms claim_toLoadG
 #guard_axioms claim_toLoad
 #guard_axioms load_at
 
