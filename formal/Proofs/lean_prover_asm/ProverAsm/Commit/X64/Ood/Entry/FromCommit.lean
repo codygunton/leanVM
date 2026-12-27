@@ -76,7 +76,7 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
       AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   refine (Keep.keep_start hp hSn hnew hSD hstd (by omega) hmal (by omega) hfree hSm hmc (by omega)
-    (Keep.finishSpecF_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h hopen).bind fun s hs => ?_
+    (Keep.finishSpecF_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h e hopen).bind fun s hs => ?_
   rcases hs with ⟨hpc, hq, hdf⟩ | hs
   swap
   · exact .done _ (.inr hs)

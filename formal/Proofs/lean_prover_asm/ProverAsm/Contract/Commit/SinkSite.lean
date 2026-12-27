@@ -61,7 +61,7 @@ variable [Kraken.Labels] {Loc : Type} {P : SinkParts Loc} {rt : Runtime} {S : Na
 theorem SinkStart.of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} {a : TransformArgs}
     (h : TransformPreOnce Bad exe rt S Ss σ0 T pool wp cell sc a P.j P.J P.H m) :
     SinkStart P S σ0 T pool wp cell sc m := by
-  obtain ⟨h1, h2, h3, h4, h5, -, -, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨h1, h2, h3, h4, h5, -, -, -, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hdJ, hA, hr, hH, -, hf⟩, -⟩ := h
   obtain ⟨_, _, _, _, hU, -, -, -, -, -, -, hJ, -⟩ := hA
   refine ⟨hR.1, hr, fun q hq ↦ ⟨(h1 q hq).2, ?_⟩, fun q hq ↦ ?_, fun q hq ↦ (h3 q hq).2, h4, fun b hb ↦ (hH.1 b hb).1,
@@ -84,7 +84,7 @@ theorem entryOk_of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} 
     (h : TransformPreOnce Bad exe rt S Ss σ0 T pool wp cell sc a j J H m) (hT : 2 ≤ T) {v : Label × Label}
     (hv : v ∈ transformVtables) :
     ProverAsm.Runtime.EntryOk rt S σ0 T pool wp cell sc [] (addrOf v.1) m := by
-  obtain ⟨-, -, -, -, -, hO, -, ⟨Ss', hpre⟩, -⟩ := h
+  obtain ⟨-, -, -, -, -, hO, -, -, ⟨Ss', hpre⟩, -⟩ := h
   have hV : VtablesAt m.dmem transformVtables := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hV, -⟩ := id hpre
     exact hV

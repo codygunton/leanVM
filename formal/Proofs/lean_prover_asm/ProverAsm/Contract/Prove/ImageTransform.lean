@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Commit.X64.Keep (InTaskImage LinkOff runClosureJt sinkRo)
+open ProverAsm.Commit.X64.Keep (InTaskImage LinkOff runClosureJt sinkRo commitSinkSlot)
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Shim (RelJtAt)
 
@@ -88,9 +88,14 @@ theorem HeldApart.inTask_runJt (h : HeldApart proveImage σ tb n unit R buf cap 
     ¬ InRange (addrOf ".LJTI627_0") 16 (tb + addrOf inTaskDtpoffLabel) :=
   h.inTask_off (jump_fixed runClosure_jump)
 
-/-- **`IN_TASK`'s byte is in nothing that the sink's code only reads.** -/
+/-- **`IN_TASK`'s byte is in nothing that the sink's code only reads**, and not in the `call` slot of the sink's vtable.
+-/
 theorem HeldApart.inTask_read (h : HeldApart proveImage σ tb n unit R buf cap m) :
-    ¬ InRegions sinkRo (tb + addrOf inTaskDtpoffLabel) := fun ⟨_, hr, hin⟩ => h.inTask_off (sinkRo_fixed hr) hin
+    ¬ InRegions (commitSinkSlot :: sinkRo) (tb + addrOf inTaskDtpoffLabel) := fun ⟨_, hr, hin⟩ => by
+  rcases List.mem_cons.mp hr with rfl | hr
+  · obtain ⟨_, hf⟩ := sinkVt_mem
+    exact h.inTask_off (slot_fixed hf) hin
+  · exact h.inTask_off (sinkRo_fixed hr) hin
 
 /-! ## The jump tables -/
 

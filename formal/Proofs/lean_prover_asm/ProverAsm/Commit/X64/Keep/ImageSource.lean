@@ -27,9 +27,7 @@ other than the round constants, the `call_mut` slot of the vtable that `OnceLock
 - `ImageAt.of_same`: the first part along memory that keeps the image's bytes, as from the entry to this start.
 - `OffHeap.step`: the heap's clause along a call of the runtime that takes nothing.
 
-`CallImage.imageSource` (`Contract/Prove/ImageCommit.lean`) gives `ImageSource` from Prove's image at the entry and what
-the code before this start keeps (`RunTo`). `EntryPre` says nothing of the image
-(`ProverX64V3Clmul/Shim/EntryImage.lean`).
+No theorem gives `ImageSource`: `EntryPre` says nothing of these bytes (`ProverX64V3Clmul/Shim/EntryImage.lean`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -135,8 +133,9 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
 - `dtpoff`: the scratches' `off` is `SCRATCH`'s linked offset;
 - `inTask`, `inTaskIndex`, `inTaskRunJt`, `inTaskRead`: the dispatcher's `IN_TASK` byte is in none of `transform`'s
   tables, not in the `call` slots of `transform`'s vtables (two threads or more, `InTaskImage`), not in `SCRATCH`'s
-  `tls_index`, not in that jump table, and not in what the sink's code only reads (`sinkRo`). These speak of addresses
-  only, and Prove's image condition gives them (`Contract/Prove/ImageTransform.lean`). -/
+  `tls_index`, not in that jump table, not in what the sink's code only reads (`sinkRo`), and not in the `call` slot of
+  the sink's vtable. These speak of addresses only, and Prove's image condition gives them
+  (`Contract/Prove/ImageTransform.lean`). -/
 structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc : Scratches) (m0 : MachineData) :
     Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -150,7 +149,7 @@ structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc :
   inTask : InTaskImage T (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskIndex : ¬ InRange (addrOf scratchTlsIndexLabel) 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskRunJt : ¬ InRange (addrOf ".LJTI627_0") 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
-  inTaskRead : ¬ InRegions sinkRo (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  inTaskRead : ¬ InRegions (commitSinkSlot :: sinkRo) (sc.tbs 0 + addrOf inTaskDtpoffLabel)
 
 /-- **What the commitment needs of the loaded image** and `CommitPre` does not give, at the start `m0`: the linked
 file's part (`ImageAt`) and the run's part (`ImageKept`). -/

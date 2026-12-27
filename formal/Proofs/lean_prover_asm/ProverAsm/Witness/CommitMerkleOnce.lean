@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.CommitMerkle
 public import ProverAsm.Contract.Commit.TransformOnce
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Runtime.BarFix
 
 /-!
 # `transform`'s preconditions off the hole hold with the Merkle sink
@@ -33,6 +34,44 @@ theorem sTr_off_hole : ∀ q, scratchRet sTr 0 q → ¬ InHole q := fun q hq hh 
   unfold InHole at hh
   omega
 
+/-- The `call` slot of the sink's vtable, and `IN_TASK`'s byte. -/
+abbrev vtR : BitVec 64 × Nat := (aTr.sink.vtable + BitVec.ofNat 64 vtableCall, 8)
+abbrev itR : BitVec 64 × Nat := (scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)
+
+/-- What a dispatch reads and a worker uses with one thread: `TOPOLOGY`, `POOL`, the dispatcher's `WORKER_ID` (twice),
+and the panic count. -/
+def useLay : List (BitVec 64 × Nat) :=
+  [(addrOf topologyLabel, topoBytes), (addrOf poolLabel, poolStaticBytes), (0x6000, 8),
+    (addrOf globalPanicCountLabel, 8), (scr.tbs 0 + addrOf workerIdDtpoffLabel, 8)]
+
+/-- The job's heap is empty at the entry. -/
+theorem no_heap (q : BitVec 64) : ¬ HeapAt HM sTr.dmem q := fun ⟨b, hb, _⟩ ↦ by
+  have hHM : HM sTr.dmem = [] := by
+    show HM dm = []
+    unfold HM merkleHeap
+    split
+    · exact absurd ‹_› not_once
+    · rfl
+  rw [hHM] at hb
+  cases hb
+
+/-- A `usize` is data memory. -/
+theorem mapped_usize {a : BitVec 64} {n : Nat} (h : UsizeAt dm a n) : Mapped dm a 8 := fun i hi ↦ by
+  rw [h.2 i hi]
+  rfl
+
+/-- `IN_TASK`'s byte is `0`. -/
+theorem inTask_zero : sTr.dmem.get? itR.1 = some 0 := by
+  show dm.get? (scr.tbs 0 + addrOf inTaskDtpoffLabel) = some 0
+  have h := inTask_m.byte (i := 0) (by decide)
+  rw [show ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a from BitVec.add_zero] at h
+  exact h
+
+/-- **Data memory off the builder** is not of the job, and not of its `Fresh`. -/
+theorem off_job {r : BitVec 64 × Nat} (h : RegionsApart ownLay [r]) {q : BitVec 64} (hm : (dm.get? q).isSome)
+    (hq : InRange r.1 r.2 q) : ¬ JobByte JM HM sTr.dmem q ∧ ¬ jM.Fresh q :=
+  ⟨fun hx ↦ hx.elim (fun hx ↦ apart h (jM_in hx) (inRegions_head hq)) (no_heap q), fun hf ↦ arena_none hf hm⟩
+
 /-- **The Merkle sink's job meets `transform`'s preconditions off the hole**, in a program `exe` whose sink code
 realizes the claims' steps for the calls whose stacks are off the hole (`hsink`). -/
 theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
@@ -47,27 +86,83 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
   have hvt : VtablesAt dm transformVtables := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hvt, -⟩ := id hpre
     exact hvt
-  have hHM : HM sTr.dmem = [] := by
-    show HM dm = []
-    unfold HM merkleHeap
-    split
-    · exact absurd ‹_› not_once
-    · rfl
-  refine ⟨fun q hq ↦ ⟨sTr_off_hole q hq, fun hf ↦ ?_⟩, fun _ _ h ↦ absurd h.1 (by decide), fun q ⟨b, hb, _⟩ ↦ ?_,
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3, -, -, -, -, -, -, -, -,
+    ⟨⟨hvm, -⟩, -⟩, hres, -⟩ := id hpre
+  have vt_mapped : ∀ {q}, InRange vtR.1 vtR.2 q → (dm.get? q).isSome := fun hq ↦ mapped_inRange hvm hq
+  have hres : Mapped dm 0x36000 48 := hres
+  have hsrc : Mapped dm 0x32000 32 := fun i hi ↦ by
+    have h : ∀ k < 4, Mapped dm (0x32000 + BitVec.ofNat 64 (8 * k)) 8 := fun k hk ↦ by
+      interval_cases k
+      · exact mapped_usize s0
+      · exact mapped_usize s1
+      · exact mapped_usize s2
+      · exact mapped_usize s3
+    have := h (i / 8) (by omega) (i % 8) (by omega)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
+  refine ⟨fun q hq ↦ ⟨sTr_off_hole q hq, fun hf ↦ ?_⟩, fun _ _ h ↦ absurd h.1 (by decide),
+    fun q hq ↦ absurd hq (no_heap q),
     fun q ha ↦ ⟨fun hc ↦ arena_none ha (PoolReady.reads_mapped hpre.2.2.2.1 (.inl hc)), ?_,
       fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨fun q hq hs ↦ ?_, fun h ↦ absurd h (by decide)⟩,
-    fun h ↦ absurd h (by decide), ⟨2 ^ 64, hpre⟩, hsink⟩
+    ⟨fun i hi q hq hf ↦ arena_none hf (mapped_free ⟨i, hi, hq⟩), fun q hq ↦ ?_, fun q hq ↦ ?_, fun v hv q hq hx ↦ ?_,
+      fun q hq ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink⟩
   · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
     rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
     exact arena_none hf hm
-  · rw [hHM] at hb
-    cases hb
   · rintro (⟨h, -⟩ | ⟨v, hv, hin⟩)
     · exact absurd h (by decide)
     · exact arena_none ha (mapped_inRange (hvt v hv).1.1 hin)
   · exact (show MerkleSame pM ArenaM FreeM d d' from hs).outside q hf hc fun hp ↦ hj (.inl (.inl hp))
   · exact regionsApart_of (scr.regions 1) [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel) q hq
       ⟨_, List.mem_cons_self, hs⟩
+  · -- the `call` slot of the sink's vtable
+    have hS : InRegions [vtR] q := inRegions_head hq
+    refine ⟨fun hx ↦ ?_, id, fun l hl i hi hx ↦ ?_, fun hx ↦ ?_, fun hx ↦ ?_, no_heap q,
+      fun hf ↦ arena_none hf (vt_mapped hq)⟩
+    · exact apart (regionsApart_of [vtR] [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel)) hS
+        (inRegions_head hx)
+    · obtain ⟨h1, h2⟩ := (inRange_iff (show vtR.1.toNat + vtR.2 ≤ 2 ^ 64 by decide +kernel)).mp hq
+      have hg : (gotAddr l).toNat + 8 ≤ 104 :=
+        (show ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 104 by decide +kernel) l hl
+      have hv : 104 ≤ vtR.1.toNat := by decide +kernel
+      have e : (gotAddr l + BitVec.ofNat 64 i).toNat = (gotAddr l).toNat + i := toNat_add_ofNat (by omega)
+      rw [← ProverAsm.Runtime.BarFix.one hx, e] at h1
+      omega
+    · exact apart (regionsApart_of [vtR] (scr.regions 1) (by decide +kernel)) hS hx
+    · refine apart (regionsApart_of [vtR] useLay (by decide +kernel)) hS ?_
+      rcases hx with (⟨h, -⟩ | hx | hx | hx | hx) | ⟨i, hi, ⟨h, -⟩ | hx⟩ | ⟨h, -⟩
+      · exact absurd h (by decide)
+      · exact ⟨_, List.mem_cons_self, hx⟩
+      · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hx⟩
+      · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hx⟩
+      · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), hx⟩
+      · exact absurd h (by decide)
+      · obtain rfl : i = 0 := by omega
+        exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))), hx⟩
+      · exact absurd h (by decide)
+  · exact ⟨fun hx ↦ apart (regionsApart_of [vtR] [(0x31000, 16)] (by decide +kernel)) (inRegions_head hq)
+        (inRegions_head hx),
+      fun hx ↦ apart (regionsApart_of [vtR] [(0x32000, 32)] (by decide +kernel)) (inRegions_head hq)
+        (inRegions_head hx)⟩
+  · exact apart (regionsApart_of (transformVtables.map fun v ↦ (addrOf v.1 + BitVec.ofNat 64 vtableCall, 8))
+      [(0x31000, 16)] (by decide +kernel))
+      ⟨(addrOf v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map_of_mem hv, hq⟩
+      (inRegions_head (show InRange 0x31000 16 q from hx))
+  · have hq : InRange 0x36000 48 q := hq
+    exact off_job (r := (0x36000, 48)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hres hq) hq
+  · have hq : InRange 0x32000 32 q := hq
+    exact off_job (r := (0x32000, 32)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hsrc hq) hq
+  · exact apart (regionsApart_of ownLay [vtR] (by decide +kernel)) (jM_in hx) (inRegions_head hq)
+  · exact apart (regionsApart_of [vtR] [itR] (by decide +kernel)) (inRegions_head hq) (inRegions_head (by
+      rw [e]
+      exact ProverAsm.Runtime.BarFix.self _))
+  · exact fun hx ↦ hx.elim (fun hx ↦ apart (regionsApart_of ownLay [itR] (by decide +kernel)) (jM_in hx)
+      (inRegions_head (ProverAsm.Runtime.BarFix.self _))) (no_heap _)
+  · exact fun hf ↦ arena_none hf (by
+      show (sTr.dmem.get? itR.1).isSome
+      rw [inTask_zero]
+      rfl)
+  · exact inTask_zero
 
 end ProverAsm.Witness.CommitMerkle
 

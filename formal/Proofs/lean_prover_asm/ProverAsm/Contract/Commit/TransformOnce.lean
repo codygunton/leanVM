@@ -124,6 +124,19 @@ structure JobOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
   result : ∀ q, InRange (reg m .rdi) 48 q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
   source : ∀ q, InRange (reg m .r8) 32 q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
 
+/-- **The sink's job against `IN_TASK`**, the dispatcher's byte `it`, which `transform` sets while a job runs:
+
+- `slot`: the `call` slot of the sink's vtable is not of the job's bytes `J` (`JobOff.slot` has its heap);
+- `slotIt`: that slot does not hold `it`;
+- `inTask`: `it` is not of the job, and not of its `Fresh`;
+- `clear`: `it` is `0`. -/
+structure InTaskOff (it : BitVec 64) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+  slot : ∀ q, InRange (a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q → ¬ J q
+  slotIt : ∀ q, InRange (a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q → q ≠ it
+  inTask : ¬ JobByte J H m.dmem it ∧ ¬ j.Fresh it
+  clear : m.dmem.get? it = some 0
+
 /-- **`TransformPre` for a sink with a split initializer**: `transform`'s stack is off `Bad` and off the job's `Fresh`,
 the job's bytes are off what the pool's code uses, `TransformPre` holds at some stack `Ss'` of the sink, and the sink's
 code is realized at the real `Ss` (`SinkAdmissibleOnce`).
@@ -137,6 +150,7 @@ code is realized at the real `Ss` (`SinkAdmissibleOnce`).
 - two memories that `Same` relates are the same off the job's bytes, `Fresh` and the scratches' cells;
 - the scratches are off the stack, and the vtables off all that is written (`DispatchOff`);
 - the scratches' cells, the sink's vtable, the result and the source's record against the job (`JobOff`);
+- the dispatcher's `IN_TASK` byte is `0`, off the job and off the sink's vtable (`InTaskOff`);
 - no byte of the job that the sink writes is in `dispatchRo` (`SinkWrites`). The job's bytes also hold the GOT slot of
   `__errno_location`, which is in `ThreadRo`, so this is false for the whole job.
 
@@ -163,6 +177,7 @@ def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executabl
     (∀ d d', j.Same d d' → ∀ q, ¬ J q → ¬ j.Fresh q →
       ¬ (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d.get? q = d'.get? q) ∧
     DispatchOff S σ T pool wp sc m ∧ JobOff S σ T pool wp cell sc a j J H m ∧
+    InTaskOff (sc.tbs 0 + addrOf inTaskDtpoffLabel) a j J H m ∧
     (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
     SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H
 

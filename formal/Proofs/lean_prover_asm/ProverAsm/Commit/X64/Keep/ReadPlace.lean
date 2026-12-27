@@ -59,7 +59,7 @@ def commitSinkSlot : BitVec 64 × Nat := (addrOf commitSinkVtableLabel + BitVec.
 - `errno`: the GOT slot of `__errno_location` with one thread, data memory and `ReadOff`;
 - `errnoStatics`: with two threads or more, that slot is off the statics that a dispatch reads;
 - `sinkVt`: the `call` slot of the sink's vtable is in none of these objects;
-- `inTask`: the dispatcher's `IN_TASK` byte is in none of them. -/
+- `inTask`: the dispatcher's `IN_TASK` byte is in none of them, and not in that slot. -/
 structure ReadPlaced (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) : Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -70,7 +70,7 @@ structure ReadPlaced (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 
     ReadOff S σ0 T pool wp cell sc m0 (gotAddr "__errno_location", 8)
   errnoStatics : 2 ≤ T → ∀ q, InRange (gotAddr "__errno_location") 8 q → OffStatics cell q
   sinkVt : ∀ q, InRange commitSinkSlot.1 8 q → ¬ InRegions sinkRo q
-  inTask : ¬ InRegions sinkRo (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  inTask : ¬ InRegions (commitSinkSlot :: sinkRo) (sc.tbs 0 + addrOf inTaskDtpoffLabel)
 
 variable {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {m0 : MachineData}
 

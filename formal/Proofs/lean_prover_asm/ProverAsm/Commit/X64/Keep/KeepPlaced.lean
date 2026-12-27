@@ -77,8 +77,8 @@ The batch width is `4`. The premises that are left:
   `FinishSpec`, and `TransformSpecOnce InHole`, which has no proof yet;
 - the contracts of the sink's callees: `OnceCallSpec`, `CallocSpec`, `MemSpecs`, `LeafHashSpecIn`, `HashManySpecIn`;
 - the bounds between the stacks;
-- at the start: `CommitPre`, and the read-only memory in place (`ReadPlaced`, `ReadImage`), which `CommitPre` does not
-  give. -/
+- at the start: `CommitPre`, and what it does not give: `ood_sample`'s premises (`OodEntry`, for `IN_TASK`), and the
+  read-only memory in place (`ReadPlaced`, `ReadImage`). -/
 theorem keep_spec_placed {kc ka ki kf kq : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -97,8 +97,10 @@ theorem keep_spec_placed {kc ka ki kf kq : Nat}
     (hb0 : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sy) :
     ∀ σ0 T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673))
-        (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧ ReadPlaced S σ0 T pool wp cell sc m0 ∧
-          ReadImage m0) (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
+        (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧
+          (∃ sponge proof pv p, Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) ∧
+          ReadPlaced S σ0 T pool wp cell sc m0 ∧ ReadImage m0)
+        (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
   keep_spec hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr (by decide) (by decide)
     fun _ _ _ _ _ _ _ h _ hRI ↦
       keepSink_placed hpc hpa hpq hpi hpf honce hcal hM h (Nat.le_trans (Nat.le_add_left _ _) hSn) hRI hbc hSs hSy hbl

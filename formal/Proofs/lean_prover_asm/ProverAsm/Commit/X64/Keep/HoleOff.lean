@@ -60,8 +60,8 @@ theorem transform_stack_rt (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
 /-- **`transform`'s contract off `Bad` gives its run for a job** (`TransformRun`, at each `Ss'`): the job meets the
 contract's premises at the real `Ss`, `transform`'s stack is off `Bad` and `Fresh` at each entry at the frame's base,
 the job's bytes are off what the pool's code uses at each call where `J` holds (`hpool`), the job's `Same` keeps the
-bytes off the job (`hagree`), the entry has what a dispatch needs (`hentry`, `hjob`), and the window's claims are
-admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds
+bytes off the job (`hagree`), the entry has what a dispatch needs (`hentry`, `hjob`, `hits`), and the window's claims
+are admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds
 of some memory: `TransformPre` gives it at each call. -/
 theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : BitVec 64} {off0 : Nat}
     (htr : TransformSpecOnce Bad rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob}
@@ -80,18 +80,22 @@ theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : Bi
       reg d .r8 = frameAt m0 240 → DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) i σ lines d →
       JobOff Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
+    (hits : ∀ b w buf ev tb i σ lines d, FragSame S σ0 pool wp T sc m0 d →
+      J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) i σ lines d →
+      InTaskOff (sc.tbs 0 + addrOf inTaskDtpoffLabel) (keepArgs m0 msg b w buf) j Jb H d)
     (hcode : ∀ b w buf ev tb σ lines d, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
       SinkAdmissibleOnce Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H) :
-    TransformRun rt Sr Ss' σ0 T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf ev tb σ lines d ⟨hb1, hw0, hwb, hd, hdi, hrt, hJ, hAw, hpre⟩ ↦
+    TransformRun rt S Sr Ss' σ0 T pool wp cell sc m0 msg j Jb H J :=
+  fun b w buf ev tb σ lines d ⟨hb1, hw0, hwb, hd, hdi, hrt, hfs, hJ, hAw, hpre⟩ ↦
     have h8 : reg d .r8 = frameAt m0 240 := by
       obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, h8, -⟩ := id hpre
       exact h8
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink
       (hsteps ⟨_, hpre.2.2.2.2.1.1⟩) hcomp hAw d
       ⟨hstk d hd, (hpool _ _ _ _ _ hrt hJ).1, (hpool _ _ _ _ _ hrt hJ).2.1, (hpool _ _ _ _ _ hrt hJ).2.2, hagree,
-        hentry σ lines d hd hrt h8, hjob b w buf ev tb _ σ lines d hb1 hd hdi h8 hrt hJ, ⟨Ss', hpre⟩,
+        hentry σ lines d hd hrt h8, hjob b w buf ev tb _ σ lines d hb1 hd hdi h8 hrt hJ,
+        hits b w buf ev tb _ σ lines d hfs hJ, ⟨Ss', hpre⟩,
         hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩
 
 /-- **`J` fixes the window's buffer and the by-halves flag**: they are the pins'. -/

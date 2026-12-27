@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.ReadPlace
-public import ProverAsm.Commit.X64.Keep.PoolOff
+public import ProverAsm.Commit.X64.Keep.SinkEntry
 public import ProverAsm.Commit.X64.Keep.RunWin
 import ProverAsm.Heavy
 
@@ -122,6 +122,8 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {sponge : LeanVM.Protocol.Compile.Sponge} {proof : List UInt8} {pv : ProverAsm.Statement.TranscriptTier.VecHdr}
+    {p : BitVec 64} (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
@@ -167,6 +169,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
       (fun _ _ _ _ _ _ _ _ _ hb1 hd hdi h8 hrt hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
         exact job_place h hS hSr hP.start hps hd hdi h8 hrt hJ fun _ hq => hq)
+      (fun _ _ _ _ _ _ _ _ _ hf hJ => sink_off h ho hS hP hps hf hJ fun _ hq => hq)
       fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
         exact runWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),
@@ -194,10 +197,12 @@ theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off
       ReadPlaced S σ0 T pool wp cell sc m0 → ReadImage m0 → KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0) :
     ∀ σ0 T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673))
-        (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧ ReadPlaced S σ0 T pool wp cell sc m0 ∧
-          ReadImage m0) (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
-  fun σ0 T pool wp sc msg htb hoff m0 ⟨h, hP, hI⟩ =>
-    (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr hl0 hl htb hoff h
+        (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧
+          (∃ sponge proof pv p, Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) ∧
+          ReadPlaced S σ0 T pool wp cell sc m0 ∧ ReadImage m0)
+        (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
+  fun σ0 T pool wp sc msg htb hoff m0 ⟨h, ⟨_, _, _, _, ho⟩, hP, hI⟩ =>
+    (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr hl0 hl htb hoff h ho
       ⟨hP, hopen σ0 T pool wp sc msg m0 h hP hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
 
 #guard_axioms keep_start
