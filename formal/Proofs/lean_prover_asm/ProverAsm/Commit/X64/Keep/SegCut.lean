@@ -74,7 +74,7 @@ theorem claim_seg1 {kc ka ki kf Sc : Nat}
     fun s hs ↦ ?_
   rcases hs with hs | ⟨m1, ht, g, hA⟩
   · exact .done _ (.inl hs)
-  obtain ⟨hW, hR⟩ := first_call (S := S) ht
+  obtain ⟨hW, hR⟩ := call_sets (S := S) ht
   refine (Absorb.claim_segIn hpa (hpre m1 ht) hpi hpf hb hσ hS (fun q hq ↦ hRd q (hR q hq))
     (fun q hq ↦ hWr q (hW q hq)) hA).monoR fun s hs ↦ ?_
   rcases hs with hs | hs | hs
@@ -95,7 +95,7 @@ theorem claim_seg2 {ka ki Sc : Nat}
     Eventually (step1In Host.exe Rd Wr)
       (fun s ↦ AtStop s ∨ ClaimAt rt S σ0 st np up ups fp done first xs ka m s) s := by
   obtain ⟨m1, ht, hs⟩ := hs
-  obtain ⟨hW, hR⟩ := first_call (S := S) ht
+  obtain ⟨hW, hR⟩ := call_sets (S := S) ht
   exact (Absorb.init_tail (fun _ _ h ↦ step1Acc_iff.mp (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (hR q hq))
     (fun q hq ↦ hWr q (hW q hq)) h)) hpa (hpre m1 ht) hpi hS hs).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
 

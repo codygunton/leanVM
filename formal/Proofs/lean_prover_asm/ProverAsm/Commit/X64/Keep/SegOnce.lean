@@ -65,7 +65,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up :
 
 omit [Host] in
 /-- **The sets of `absorb`'s entry `m1` are the call's.** -/
-theorem first_call [Kraken.Labels] {m m1 : MachineData} (ht : Sink.Tail m m1) :
+theorem call_sets [Kraken.Labels] {m m1 : MachineData} (ht : Sink.Tail m m1) :
     (∀ q, Absorb.firstWr S m1 q → callWr S m q) ∧ ∀ q, Absorb.firstRd S m1 q → callRd S m q := by
   have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
@@ -108,7 +108,7 @@ theorem claim_first {Rd Wr : BitVec 64 → Prop} {kc ka ki kf lanes Sc : Nat}
     fun q hq ↦ hWr q (.inl hq)).bindR fun s hs ↦ ?_
   rcases hs with hs | ⟨m1, ht, g, hA⟩
   · exact .done _ (.inl hs)
-  obtain ⟨hW, hR⟩ := first_call (S := S) ht
+  obtain ⟨hW, hR⟩ := call_sets (S := S) ht
   exact (Absorb.c8_stepIn hpa (hpre m1 ht) hS' hpi hpf hb hσ hS (fun q hq ↦ hRd q (hR q hq))
     (fun q hq ↦ hWr q (hW q hq)) hA).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
 

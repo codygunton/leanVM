@@ -131,7 +131,7 @@ theorem claim_seg1_kept {kc ka ki kf Sc : Nat}
     fun s8 ⟨hs, hsame8⟩ ↦ ?_
   rcases hs with hs | ⟨m1, ht, g, hA⟩
   · exact .done _ (.inl hs)
-  obtain ⟨hW, hR⟩ := first_call (S := S) ht
+  obtain ⟨hW, hR⟩ := call_sets (S := S) ht
   have h := hpre m1 ht
   have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
