@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.GrowWalks
+public import ProverX64V3Clmul.Ntt.GatheredRun.GrowRound
 public import ProverX64V3Clmul.Ntt.GatheredRun.Bounds
 public import ProverX64V3Clmul.Ntt.Transpose.Lane
 public import ProverX64V3Clmul.Ntt.Transpose.Register
@@ -18,8 +19,9 @@ and compares the lines with what the claim needs (`GJob.need` words). It ends at
   `do_reserve_and_handle` (1608) is `Ready` too. So the later code has one start.
 - `AtReserve`: at the call of `do_reserve_and_handle`, for a capacity that is too small.
 
-**The one numeric premise**: the pass has at most 18 layers (`y.gp.g ≤ 18`), as `planFit` gives it. Without a bound,
-the size of the new lines could be more than `2 ^ 63` bytes.
+**The one numeric premise** is `y.need ≤ 2 ^ 61`: the words have a size in 64 bits. `GJob.need_fits` gives it for a pass
+that stages a lane-major message, of at most 18 layers. `GJob.need_window` gives it for a source in the window, whose
+need is at most the window.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -27,29 +29,34 @@ namespace ProverX64V3Clmul.Ntt.GatheredRun
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Ntt.Transpose (ScratchF)
+open ProverAsm.Contract.Commit.TransformJobs (gpassWords)
 
 set_option Elab.async false
 
 @[expose] public section
 
-/-- **The words that a claim's stage and scratch need**: a group of `2 ^ g` rows of 64 words, twice if the window has
-more than one block. -/
-def GJob.need (y : GJob) : Nat :=
-  2 ^ y.gp.g * 64 + if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0
+/-- **The words that a claim's stage and scratch need**. A pass that stages a lane-major message needs a group of
+`2 ^ g` rows of 64 words, twice if the window has more than one block. `srcNeed` is the need for a source in the
+window. -/
+def GJob.need {κ : SrcKind} (y : GJob κ) : Nat :=
+  match κ with
+  | .lanes => 2 ^ y.gp.g * 64 + if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0
+  | .inPlace => srcNeed y.gp true
+  | .replicas => srcNeed y.gp false
 
 /-- **The frame's words after the borrow**, by offset: the prologue's, the pass, the cell's address, the table. -/
-def bodyWords (y : GJob) (m0 : MachineData) (cell : BitVec 64) : List (Nat × BitVec 64) :=
+def bodyWords {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64) : List (Nat × BitVec 64) :=
   (32, y.pass) :: (152, cell) :: (168, y.ntt) :: proWords y m0
 
 /-- **The frame after the borrow**: its words, and the closure's return address. -/
-structure Frame (y : GJob) (m0 : MachineData) (cell : BitVec 64) (d : DataMem) : Prop where
+structure Frame {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64) (d : DataMem) : Prop where
   words : ∀ w ∈ bodyWords y m0 cell, WordAt d (fr m0 w.1) 8 w.2.toNat
   ret : ∀ j < 8, d.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
 
 /-- **The lines are ready to use or to resize**: the scratch is borrowed (flag `-1`), its lines `line`, its length
 `len`. At 87 the length is enough. At 52, and at the return of `do_reserve_and_handle` (1608), the capacity is. -/
-structure Ready [Host] (k : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat) (len : Nat)
-    (st : MachineState) : Prop where
+structure Ready [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
+    (line : BitVec 64 × Nat) (len : Nat) (st : MachineState) : Prop where
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
   frame : Frame y m0 cell st.data.dmem
@@ -58,13 +65,13 @@ structure Ready [Host] (k : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64
       reg st.data .rsi = BitVec.ofNat 64 y.need ∧ reg st.data .r15 = y.pass ∧ reg st.data .r12 = y.ntt) ∨
     ((st.pc = Host.addrOf (k + 1608) ∨ (st.pc = Host.addrOf (k + 52) ∧ reg st.data .rcx = cell ∧
         reg st.data .r12 = BitVec.ofNat 64 len)) ∧
-      8 * len < y.need ∧ y.need / 8 ≤ line.2 ∧ reg st.data .rbx = BitVec.ofNat 64 (y.need / 8) ∧
+      8 * len < y.need ∧ (y.need + 7) / 8 ≤ line.2 ∧ reg st.data .rbx = BitVec.ofNat 64 ((y.need + 7) / 8) ∧
       reg st.data .r13 = BitVec.ofNat 64 y.need ∧ reg st.data .r14 = BitVec.ofNat 64 len ∧
-      reg st.data .r15 = BitVec.ofNat 64 (y.need / 8 - len))
+      reg st.data .r15 = BitVec.ofNat 64 ((y.need + 7) / 8 - len))
 
 /-- **At the call of `do_reserve_and_handle`**: `line` has fewer lines than the claim needs. -/
-structure AtReserve [Host] (k : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat)
-    (len : Nat) (st : MachineState) : Prop where
+structure AtReserve [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
+    (line : BitVec 64 × Nat) (len : Nat) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! reserveSym
   ret : retOf st.data = Host.addrOf (k + 1608)
   rsp : rspOf st.data = fr m0 0
@@ -72,23 +79,23 @@ structure AtReserve [Host] (k : Nat) (y : GJob) (m0 : MachineData) (cell : BitVe
   frame : Frame y m0 cell st.data.dmem
   scr : ScratchF st.data.dmem cell line (2 ^ 64 - 1) len
   short : 8 * len < y.need
-  few : line.2 < y.need / 8
+  few : line.2 < (y.need + 7) / 8
   rdi : reg st.data .rdi = cell + 8#64
   rsi : reg st.data .rsi = BitVec.ofNat 64 len
-  rdx : reg st.data .rdx = BitVec.ofNat 64 (y.need / 8 - len)
+  rdx : reg st.data .rdx = BitVec.ofNat 64 ((y.need + 7) / 8 - len)
   rcx : reg st.data .rcx = 64#64
   r8 : reg st.data .r8 = 64#64
-  rbx : reg st.data .rbx = BitVec.ofNat 64 (y.need / 8)
+  rbx : reg st.data .rbx = BitVec.ofNat 64 ((y.need + 7) / 8)
   r13 : reg st.data .r13 = BitVec.ofNat 64 y.need
   r14 : reg st.data .r14 = BitVec.ofNat 64 len
-  r15 : reg st.data .r15 = BitVec.ofNat 64 (y.need / 8 - len)
+  r15 : reg st.data .r15 = BitVec.ofNat 64 ((y.need + 7) / 8 - len)
 
 /-- The environment of `wA` and `wB`: the frame and the worker's cell, both written. -/
 def envG (m0 : MachineData) (cell : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine d [(fr m0 0, 520), (cell, scratchCellBytes)] (ret := ret) with roRegions := [] }
 
 /-- **What a leaf of `wB` leaves in memory**, whichever it is. -/
-structure Grew (y : GJob) (m0 : MachineData) (cell : BitVec 64) (d d' : MachineData) : Prop where
+structure Grew {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64) (d d' : MachineData) : Prop where
   kept : Kept d.dmem d'.dmem
   same : SameOutside d.dmem d'.dmem fun q => InRange (fr m0 0) 520 q ∨ InRange cell scratchCellBytes q
   df : d'.df = d.df
@@ -101,28 +108,51 @@ public section
 
 /-! ## What a claim needs -/
 
-/-- The need is a multiple of 8, not 0, and small for a pass of at most 18 layers. -/
-theorem GJob.need_bounds {y : GJob} (hg : y.gp.g ≤ 18) : y.need % 8 = 0 ∧ 64 ≤ y.need ∧ y.need ≤ 2 ^ 25 := by
-  have h1 : 0 < 2 ^ y.gp.g := Nat.two_pow_pos _
+/-- The need of a pass that stages a lane-major message fits, for a pass of at most 18 layers. -/
+theorem GJob.need_fits {y : GJob} (hg : y.gp.g ≤ 18) : y.need ≤ 2 ^ 61 := by
   have h2 : 2 ^ y.gp.g ≤ 2 ^ 18 := Nat.pow_le_pow_right (by decide) hg
-  unfold GJob.need
+  show 2 ^ y.gp.g * 64 + (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0) ≤ 2 ^ 61
   split <;> omega
 
+/-- The need of a pass whose source is in the window fits, for a window with a row. -/
+theorem GJob.need_window {κ : SrcKind} {y : GJob κ} (hκ : κ ≠ .lanes) (hgp : y.gp.Ok) (hheld : 0 < y.gp.held)
+    (hn : y.winLen ≤ 2 ^ 64) : y.need ≤ 2 ^ 61 := by
+  have hw : 8 * (y.gp.held * y.gp.numNtts) ≤ 2 ^ 64 := hn
+  have h1 : y.need ≤ y.gp.held * y.gp.numNtts := by
+    cases κ with
+    | lanes => exact absurd rfl hκ
+    | inPlace => exact srcNeed_le hgp hheld true
+    | replicas => exact srcNeed_le hgp hheld false
+  omega
+
 /-- **R13 after the prologue** is the need. -/
-theorem GJob.Inv.need [Kraken.Labels] {y : GJob} {d : DataMem} (h : y.Inv d) :
+theorem GJob.Inv.need [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {d : DataMem} (h : y.Inv d) :
     BitVec.ofNat 64 (wordOf d (off y.pass 160) 8) + BitVec.ofNat 64 (wordOf d (off y.pass 168) 8) =
       BitVec.ofNat 64 y.need := by
   obtain ⟨⟨-, -, -, -, -, hw, -⟩, -⟩ := h
-  have h1 := hw (160, 2 ^ y.gp.g * 64) (List.mem_of_getElem? (i := 14) rfl)
-  have h2 := hw (168, if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0)
-    (List.mem_of_getElem? (i := 15) rfl)
-  rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt h2).2, ← BitVec.ofNat_add]
-  rfl
+  have key : ∀ a b : Nat, (160, a) ∈ gpassWords y.gp y.src y.stream → (168, b) ∈ gpassWords y.gp y.src y.stream →
+      a + b = y.need → BitVec.ofNat 64 (wordOf d (off y.pass 160) 8) + BitVec.ofNat 64 (wordOf d (off y.pass 168) 8) =
+        BitVec.ofNat 64 y.need := fun a b ha hb e => by
+    rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (160, a) ha)).2,
+      (ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (168, b) hb)).2, ← BitVec.ofNat_add, e]
+  cases κ with
+  | lanes =>
+    exact key (2 ^ y.gp.g * 64) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0)
+      (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl) rfl
+  | inPlace =>
+    exact key (2 ^ y.gp.g * y.gp.numNtts) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * y.gp.numNtts else 0)
+      (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl) rfl
+  | replicas =>
+    exact key 0 (2 ^ y.gp.g * y.gp.numNtts) (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl)
+      (by
+        show 0 + 2 ^ y.gp.g * y.gp.numNtts = srcNeed y.gp false
+        unfold srcNeed
+        simp)
 
 /-! ## The frame -/
 
 section
-variable {y : GJob} {m0 : MachineData} {cell : BitVec 64}
+variable {κ : SrcKind} {y : GJob κ} {m0 : MachineData} {cell : BitVec 64}
 
 /-- The words of the frame are at offsets from 32 to 512. -/
 theorem bodyWords_at {w : Nat × BitVec 64} (hw : w ∈ bodyWords y m0 cell) : 32 ≤ w.1 ∧ w.1 + 8 ≤ 512 := by
@@ -146,7 +176,7 @@ end
 /-! ## The walks -/
 
 section
-variable [Host] {k : Nat} {D : Disp} {y : GJob} {m0 d : MachineData} {cell : BitVec 64}
+variable [Host] {k : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {m0 d : MachineData} {cell : BitVec 64}
 
 omit [Host] in
 /-- The regions of `wA` and `wB`: mapped, not wrapping, the frame apart from the cell. -/
@@ -332,7 +362,7 @@ theorem alive_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.c
     exact absurd hc1 (by decide)
 
 /-- **From the borrow** to the lines ready, or to the call of `do_reserve_and_handle`. -/
-theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.gp.g ≤ 18)
+theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.need ≤ 2 ^ 61)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 27)) (hrsp : rspOf st.data = fr m0 8)
     (hbx : reg st.data .rbx = cell) (hdf : st.data.df = false) (hB : Body D y m0 st.data) (hI : y.Inv D.mem)
     (hcell : WordAt st.data.dmem (fr m0 152) 8 cell.toNat)
@@ -343,8 +373,7 @@ theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     Eventually (step1Acc Rd Wr Host.exe) (fun s => Grew y m0 cell st.data s.data ∧ ∃ len,
       Ready k y m0 cell line len s ∨ AtReserve k y m0 cell line len s) st := by
   obtain ⟨len, hF⟩ := ScratchF.of_scratchAt hline
-  obtain ⟨n8, n64, nmax⟩ := GJob.need_bounds hg
-  have hn : y.need < 2 ^ 64 := Nat.lt_of_le_of_lt nmax (by decide)
+  have hn : y.need < 2 ^ 64 := Nat.lt_of_le_of_lt hg (by decide)
   have h13 : (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec).regs .r13 = BitVec.ofNat 64 y.need :=
     hB.r13.trans hI.need
   have hl : (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec).load 1 24 8 = BitVec.ofNat 64 len :=
@@ -392,7 +421,7 @@ theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     have h1 : cFull.eval (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec) = false := hcs.2.1
     have h2 : cNone.eval (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec) = true := hcs.1
     rw [hcf, decide_eq_false_iff_not] at h1
-    rw [cNone_false h13 hn n8 hl (by omega)] at h2
+    rw [cNone_round h13 hn hl (by omega)] at h2
     exact Bool.false_ne_true h2
   · -- the call
     rintro s ⟨hm, hcs, hpc'⟩
@@ -400,11 +429,11 @@ theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     have h1 : cFull.eval (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec) = false := hcs.2.2.1
     have h2 : cRoom.eval (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec) = true := hcs.1
     rw [hcf, decide_eq_false_iff_not, Nat.not_le] at h1
-    rw [cRoom_iff h13 hn n8 hl hc hcap hle h1, decide_eq_true_iff] at h2
-    have hadd := addS_eval h13 hn n8 hl (by omega)
+    rw [cRoom_round h13 hn hl hc hcap hle h1, decide_eq_true_iff] at h2
+    have hadd := addS_round h13 hn hl (by omega)
     refine .done _ ⟨G, len, .inr ⟨hpc'.1, hpc'.2, ?_, G.df.trans hdf, G.frame, G.scr _ _ hF, h1, h2, ?_,
       (hm.regs .rsi _ r3).trans hl, (hm.regs .rdx _ r4).trans hadd, hm.regs .rcx _ r5, hm.regs .r8 _ r6,
-      (hm.regs .rbx _ r7).trans (linesS_eval h13 hn n8), (hm.regs .r13 _ r8).trans h13, (hm.regs .r14 _ r9).trans hl,
+      (hm.regs .rbx _ r7).trans (linesS_round h13 hn), (hm.regs .r13 _ r8).trans h13, (hm.regs .r14 _ r9).trans hl,
       (hm.regs .r15 _ r10).trans hadd⟩⟩
     · exact (hm.regs .rsp _ r1).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _)
     · refine (hm.regs .rdi _ r2).trans ?_
@@ -417,15 +446,15 @@ theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     have h1 : cFull.eval (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec) = false := hcs.2.2.1
     have h2 : cRoom.eval (envG m0 cell st.data (Host.addrOf (k + 1608)).toBitVec) = false := hcs.1
     rw [hcf, decide_eq_false_iff_not, Nat.not_le] at h1
-    rw [cRoom_iff h13 hn n8 hl hc hcap hle h1, decide_eq_false_iff_not, Nat.not_lt] at h2
+    rw [cRoom_round h13 hn hl hc hcap hle h1, decide_eq_false_iff_not, Nat.not_lt] at h2
     exact .done _ ⟨G, len, .inl ⟨(hm.regs .rsp _ p1).trans (fr_add m0 0 8), G.df.trans hdf, G.frame, G.scr _ _ hF,
       .inr ⟨.inr ⟨hpc', (hm.regs .rcx _ p2).trans h152, (hm.regs .r12 _ p3).trans hl⟩, h1, h2,
-        (hm.regs .rbx _ p4).trans (linesS_eval h13 hn n8), (hm.regs .r13 _ p5).trans h13,
-        (hm.regs .r14 _ p6).trans hl, (hm.regs .r15 _ p7).trans (addS_eval h13 hn n8 hl (by omega))⟩⟩⟩
+        (hm.regs .rbx _ p4).trans (linesS_round h13 hn), (hm.regs .r13 _ p5).trans h13,
+        (hm.regs .r14 _ p6).trans hl, (hm.regs .r15 _ p7).trans (addS_round h13 hn hl (by omega))⟩⟩⟩
 
 /-- **From boundary 2**, at the return of `register` or at the borrow, to the lines ready or to the call of
 `do_reserve_and_handle`. The code writes the frame and the cell. -/
-theorem borrow_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.gp.g ≤ 18)
+theorem borrow_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.need ≤ 2 ^ 61)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1593) ∨ st.pc = Host.addrOf (k + 27))
     (hrsp : rspOf st.data = fr m0 8) (hbx : reg st.data .rbx = cell) (hdf : st.data.df = false)
     (hB : Body D y m0 st.data) (hI : y.Inv D.mem) (hcell : WordAt st.data.dmem (fr m0 152) 8 cell.toNat) {N : Nat}

@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The environment of `w0`: the frame, the job's environment and the pass. -/
-def env0 (y : GJob) (d : MachineData) (ret : BitVec 64) : Env :=
+def env0 {κ : SrcKind} (y : GJob κ) (d : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine d [(fr d 0, 520), (y.env, 32), (y.pass, 193)] (ret := ret) with roRegions := [1, 2] }
 
 end
@@ -45,10 +45,10 @@ theorem load_usize [Kraken.Labels] {env : Env} {r o v : Nat} (h : UsizeAt env.me
   ProverX64V3Clmul.Trace.eval_load (ProverAsm.Bus.X64.wordAt_of_usizeAt h)
 
 section
-variable [Host] {k : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 d : MachineData}
+variable [Host] {k : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 d : MachineData}
 
 /-- **What the prologue leaves**, at the call of `__tls_get_addr`, from the entry's state `d`. -/
-structure Pro (k : Nat) (D : Disp) (y : GJob) (d : MachineData) (st : MachineState) : Prop where
+structure Pro (k : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (d : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! "__tls_get_addr@PLT"
   ret : retOf st.data = Host.addrOf (k + 20)
   rsp : rspOf st.data = fr d 0
@@ -70,9 +70,9 @@ theorem env0_wf (h : Site D y) (hs : StackOk d D.S) (hloc : ∀ q, scratchRet d 
     rw [← fr_sub]
     exact fr_stk hs hN hi
   have hR1 : ∀ i < 32, y.R (y.env + BitVec.ofNat 64 i) := fun i hi =>
-    .inl ⟨(y.env, 32), by simp [GJob.reads], ProverAsm.Runtime.inRange_ofLt hi⟩
+    .inl ⟨(y.env, 32), y.env_reads, ProverAsm.Runtime.inRange_ofLt hi⟩
   have hR2 : ∀ i < 193, y.R (y.pass + BitVec.ofNat 64 i) := fun i hi =>
-    .inl ⟨(y.pass, 193), by simp [GJob.reads], ProverAsm.Runtime.inRange_ofLt hi⟩
+    .inl ⟨(y.pass, 193), y.pass_reads, ProverAsm.Runtime.inRange_ofLt hi⟩
   have hap : ∀ {a : BitVec 64} {n : Nat}, 0 < n → (∀ i < n, y.R (a + BitVec.ofNat 64 i)) → Apart (fr d 0) 520 a n :=
     fun hn hr => ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) hn fun i hi hin => by
       have e := hfr _ hin
@@ -106,7 +106,7 @@ theorem pro_of (h : Site D y) {ret : BitVec 64} (hwf : (env0 y d ret).WFRo)
   -- the environment's words
   have hE : GEnvAt D.mem y.env y.pass y.win y.ntt y.basep y.w y.gp y.src y.stream := h.inv.1
   have word : ∀ {o v : Nat}, o + 8 ≤ 32 → UsizeAt D.mem (off y.env o) v → UsizeAt d.dmem (off y.env o) v := fun ho hu =>
-    ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => hmem _ (.inl ⟨(y.env, 32), by simp [GJob.reads],
+    ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => hmem _ (.inl ⟨(y.env, 32), y.env_reads,
       LocalJob.inRange_add (by omega) (show 32 ≤ 2 ^ 32 by decide)⟩)
   have back : ∀ x : BitVec 64, BitVec.ofNat 64 x.toNat = x := ProverX64V3Clmul.Trace.ofNat_toNat'
   have l0 : (env0 y d ret).load 1 0 8 = y.pass := by
@@ -122,7 +122,7 @@ theorem pro_of (h : Site D y) {ret : BitVec 64} (hwf : (env0 y d ret).WFRo)
     fun o ho => by
       rw [ProverX64V3Clmul.Trace.load_eq_wordOf']
       refine congrArg (BitVec.ofNat 64) (wordOf_congr fun i hi =>
-        hmem _ (.inl ⟨(y.pass, 193), by simp [GJob.reads], ?_⟩))
+        hmem _ (.inl ⟨(y.pass, 193), y.pass_reads, ?_⟩))
       exact LocalJob.inRange_add (by omega) (show 193 ≤ 2 ^ 32 by decide)
   have hw8 : ∀ {o : Nat} {x : Sym}, o + 8 ≤ 520 → ProverX64V3Clmul.Runtime.wroteAt 0 o 8 x w0.S0.mem = true →
       WordAt st.data.dmem (fr d o) 8 (x.eval (env0 y d ret)).toNat := fun {o x} ho hw => by
@@ -187,7 +187,7 @@ theorem pro_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
       ProverX64V3Clmul.Trace.ofNat_toNat']
     show UsizeAt d.dmem (y.env + BitVec.ofNat 64 0) y.pass.toNat
     rw [BitVec.add_zero]
-    refine ProverAsm.Bus.X64.UsizeAt.of_eq h.inv.1.1 fun i hi => hmem _ (.inl ⟨(y.env, 32), by simp [GJob.reads], ?_⟩)
+    refine ProverAsm.Bus.X64.UsizeAt.of_eq h.inv.1.1 fun i hi => hmem _ (.inl ⟨(y.env, 32), y.env_reads, ?_⟩)
     exact LocalJob.inRange_add0 (by omega) (show 32 ≤ 2 ^ 32 by decide)
   have hm0 : Match (env0 y d (Host.addrOf (k + 20)).toBitVec) s0 d := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
@@ -206,9 +206,9 @@ theorem pro_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
     · cases hb
       exact hRd _ (.inl (hfr i hi))
     · cases hb
-      exact hRd _ (.inr (.inl ⟨(y.env, 32), by simp [GJob.reads], ProverAsm.Runtime.inRange_ofLt hi⟩))
+      exact hRd _ (.inr (.inl ⟨(y.env, 32), y.env_reads, ProverAsm.Runtime.inRange_ofLt hi⟩))
     · cases hb
-      exact hRd _ (.inr (.inl ⟨(y.pass, 193), by simp [GJob.reads], ProverAsm.Runtime.inRange_ofLt hi⟩))
+      exact hRd _ (.inr (.inl ⟨(y.pass, 193), y.pass_reads, ProverAsm.Runtime.inRange_ofLt hi⟩))
     · simp [env0, Env.ofMachine] at hb
   · rcases r with _ | _ | _ | r
     · cases hb
@@ -270,7 +270,7 @@ theorem seg0 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
   have htls : ∀ i < 16, st1.data.dmem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) =
       D.mem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) := fun i hi => by
     have hin : y.R (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) :=
-      .inl ⟨(addrOf scratchTlsIndexLabel, 16), by simp [GJob.reads], ProverAsm.Runtime.inRange_ofLt hi⟩
+      .inl ⟨(addrOf scratchTlsIndexLabel, 16), y.tls_reads, ProverAsm.Runtime.inRange_ofLt hi⟩
     refine (hq.same _ fun h' => (h.bytes _ (.inl hin)).1 (hloc _ h')).trans (r.mem _ (.inl hin))
   refine hq.tls trivial hA hn (Nat.le_refl _) hP.pc ?_ ?_ (fun q hq => ?_) fun σ' st' hp hl h1 h2 h3 h4 => ?_
   · rw [hP.rdi]
@@ -278,7 +278,7 @@ theorem seg0 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
   · rw [hP.rdi]
     exact h.tls.2.1
   · rw [hP.rdi] at hq
-    exact .inl ⟨(addrOf scratchTlsIndexLabel, 16), by simp [GJob.reads], hq⟩
+    exact .inl ⟨(addrOf scratchTlsIndexLabel, 16), y.tls_reads, hq⟩
   · -- the return: boundary 1
     have hrsp1 : rspOf st1.data = fr m0 0 := hP.rsp.trans (hfr 0)
     have habove : ∀ o, o < 520 → st'.data.dmem.get? (fr m0 o) = st1.data.dmem.get? (fr m0 o) := fun o ho =>

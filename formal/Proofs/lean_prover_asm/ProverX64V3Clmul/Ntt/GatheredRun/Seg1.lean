@@ -33,7 +33,8 @@ def env20 (m0 : MachineData) (cell : BitVec 64) (d : MachineData) (ret : BitVec 
 
 /-- **What `w20` leaves**: memory changed in the frame only, there the word below it (a call's return address) and the
 cell's address at offset 152. -/
-structure Left (D : Disp) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (d d' : MachineData) : Prop where
+structure Left (D : Disp) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
+    (d d' : MachineData) : Prop where
   kept : Kept d.dmem d'.dmem
   same : SameOutside d.dmem d'.dmem (InRange (fr m0 0) 520)
   df : d'.df = d.df
@@ -46,7 +47,7 @@ end
 public section
 
 section
-variable [Host] {k : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 d : MachineData} {cell : BitVec 64}
+variable [Host] {k : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 d : MachineData} {cell : BitVec 64}
 
 omit [Host] in
 /-- The regions of `w20`: mapped, not wrapping, the frame apart from the cell. -/

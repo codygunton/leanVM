@@ -20,7 +20,7 @@ the entry of the allocator's functions is `gbase m0`, 640 bytes below the closur
 - `Still.call`, `cell_call`, `base_call`: what a call of the allocator leaves as it was.
 
 **The premises beside `Site`** are `GrowOk`: 640 bytes of stack above the runtime's budget, the cells off the GOT
-slots, and at most 18 layers in the pass.
+slots, at most 18 layers in the pass, and a need that has a size in 64 bits.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -37,17 +37,19 @@ set_option Elab.async false
 abbrev cellOf (D : Disp) (c : Claim) : BitVec 64 := scratchCell (D.tbs c.worker) D.off
 
 /-- **What the growth needs of a dispatch beside `Site`.** -/
-structure GrowOk [Kraken.Labels] (D : Disp) (y : GJob) : Prop where
+structure GrowOk [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
   room : D.rt.budget + 640 ≤ D.S
   cells : CellsGot D.T D.tbs D.off
   small : y.gp.g ≤ 18
+  fits : y.need ≤ 2 ^ 61
 
 /-- The RSP at the entries of the allocator's functions. -/
 def gbase (m0 : MachineData) : BitVec 64 := fr m0 0 - 128#64
 
 /-- **What holds at every boundary from the borrow on**: the claim's entry, the claim's bytes as at the dispatch, and
 the frame. -/
-structure Still [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (d : DataMem) : Prop where
+structure Still [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (d : DataMem) :
+    Prop where
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
   stk : rspOf m0 = D.stk c.worker
   mem : ∀ q, y.R q ∨ y.W c q → d.get? q = D.mem.get? q
@@ -65,21 +67,22 @@ def resOf [Host] (k : Nat) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 
 
 /-- **The numbers of a growth**: the capacity is too small, the new capacity `nc` is enough; and the closure's registers
 that the growth keeps. -/
-structure Nums (y : GJob) (line : BitVec 64 × Nat) (len : Nat) (sv : Reg64 → BitVec 64) (nc : BitVec 64) : Prop where
+structure Nums {κ : SrcKind} (y : GJob κ) (line : BitVec 64 × Nat) (len : Nat) (sv : Reg64 → BitVec 64)
+    (nc : BitVec 64) : Prop where
   short : 8 * len < y.need
-  few : line.2 < y.need / 8
+  few : line.2 < (y.need + 7) / 8
   le : len ≤ line.2
-  enough : y.need / 8 ≤ nc.toNat
-  small : nc.toNat ≤ 2 ^ 24
-  rbx : sv .rbx = BitVec.ofNat 64 (y.need / 8)
+  enough : (y.need + 7) / 8 ≤ nc.toNat
+  small : 64 * nc.toNat + 64 ≤ 2 ^ 63
+  rbx : sv .rbx = BitVec.ofNat 64 ((y.need + 7) / 8)
   r13 : sv .r13 = BitVec.ofNat 64 y.need
   r14 : sv .r14 = BitVec.ofNat 64 len
-  r15 : sv .r15 = BitVec.ofNat 64 (y.need / 8 - len)
+  r15 : sv .r15 = BitVec.ofNat 64 ((y.need + 7) / 8 - len)
 
 /-- **At the return of `posix_memalign`** in `finish_grow` (placed at `kf`), for the old capacity 0 (98) or not (66).
 `do_reserve_and_handle` is placed at `ka`. -/
-structure Asked [Host] (k ka kf : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat)
-    (len : Nat) (sv : Reg64 → BitVec 64) (nc : BitVec 64) (st : MachineState) : Prop where
+structure Asked [Host] (k ka kf : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
+    (line : BitVec 64 × Nat) (len : Nat) (sv : Reg64 → BitVec 64) (nc : BitVec 64) (st : MachineState) : Prop where
   rsp : rspOf st.data = gbase m0 + 8#64
   scr : ScratchF st.data.dmem cell line (2 ^ 64 - 1) len
   nums : Nums y line len sv nc
@@ -95,8 +98,8 @@ def Bare (d : DataMem) (cell : BitVec 64) (len : Nat) : Prop :=
     Mapped d cell scratchCellBytes ∧ NoWrap cell scratchCellBytes
 
 /-- **At the return of `free`** of the old lines `line`; the new block is at `q`. -/
-structure Freed [Host] (k ka kf : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat)
-    (len : Nat) (sv : Reg64 → BitVec 64) (nc q : BitVec 64) (st : MachineState) : Prop where
+structure Freed [Host] (k ka kf : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
+    (line : BitVec 64 × Nat) (len : Nat) (sv : Reg64 → BitVec 64) (nc q : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (kf + 80)
   rsp : rspOf st.data = gbase m0 + 8#64
   bare : Bare st.data.dmem cell len
@@ -105,8 +108,8 @@ structure Freed [Host] (k ka kf : Nat) (y : GJob) (m0 : MachineData) (cell : Bit
   align : q.toNat % 64 = 0
 
 /-- **Boundary 3**: the lines are ready; or `posix_memalign` returned, with the block `(q, 64 * nc)` or with none. -/
-def Rest3 [Host] (k ka kf : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (tk : List (BitVec 64 × Nat))
-    (st : MachineState) : Prop :=
+def Rest3 [Host] (k ka kf : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
+    (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   Still D y c m0 st.data.dmem ∧ ∃ line len, (tk = lineTok line ∧ Ready k y m0 (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf y m0 (cellOf D c) line len sv nc st ∧
       ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
@@ -114,8 +117,8 @@ def Rest3 [Host] (k ka kf : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : Machine
           ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 
 /-- **Boundary 4**: the lines are ready; or `free` took the old lines, and the worker holds the new block only. -/
-def Rest4 [Host] (k ka kf : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (tk : List (BitVec 64 × Nat))
-    (st : MachineState) : Prop :=
+def Rest4 [Host] (k ka kf : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
+    (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   Still D y c m0 st.data.dmem ∧ ((∃ line len, tk = lineTok line ∧ Ready k y m0 (cellOf D c) line len st) ∨
     ∃ line len sv nc q, tk = [(q, 64 * nc.toNat)] ∧ Freed k ka kf y m0 (cellOf D c) line len sv nc q st)
 
@@ -246,7 +249,7 @@ end
 /-! ## Stability -/
 
 section
-variable [Kraken.Labels] {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData}
+variable [Kraken.Labels] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
 
 /-- What is still, stays so where the claim's bytes and its frame agree. -/
 theorem Still.move {d d' : DataMem} (h : Still D y c m0 d) (hs : ∀ q, y.R q ∨ y.W c q → d'.get? q = d.get? q)
@@ -256,7 +259,7 @@ theorem Still.move {d d' : DataMem} (h : Still D y c m0 d) (hs : ∀ q, y.R q �
 end
 
 section
-variable [Host] {k ka kf : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData}
+variable [Host] {k ka kf : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
 
 /-- The lines ready, where the frame and the cell agree and the lines are data memory. -/
 theorem Ready.stable {cell : BitVec 64} {line : BitVec 64 × Nat} {len : Nat} {st : MachineState} {M : DataMem}
@@ -347,7 +350,8 @@ end
 /-! ## The premises of `ReservePcsSeg` -/
 
 section
-variable [Host] {k : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData} {γ : Ghost} {cell : BitVec 64}
+variable [Host] {k : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
+  {γ : Ghost} {cell : BitVec 64}
   {line : BitVec 64 × Nat} {sv : Reg64 → BitVec 64}
 
 /-- **The frames, the cell and the GOT slots** of a growth, in a memory `d` with the runtime's slots. -/
@@ -403,7 +407,7 @@ end
 /-! ## What a call of the allocator leaves as it was -/
 
 section
-variable [Host] {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData} {γ : Ghost} {d : DataMem} {S : Nat}
+variable [Host] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData} {γ : Ghost} {d : DataMem} {S : Nat}
   {m m' : MachineData} {σ' : RtState} {G Rel : BitVec 64 → Prop}
 
 /-- **The frames above the allocator's**, from offset 32 on, for a call that takes the frames' first 32 bytes or memory

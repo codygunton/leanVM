@@ -140,7 +140,7 @@ theorem line_W (hok : y.gp.Ok) (h : BlockIx y bl x t) (hc : c < 8 * y.rows) {cl 
     unfold GJob.row
     rw [h.byte_row hj]
   have et : y.task (8 * (y.slot bl x c * y.gp.numNtts + 8 * t) + j) = x := by
-    unfold GJob.task
+    show y.row (8 * (y.slot bl x c * y.gp.numNtts + 8 * t) + j) % y.gp.step / 8 = x
     have eB : y.gp.B = y.rows * y.gp.step := y.gp.B_eq hok.layer_g
     have hs := (h.in_block hok hc).1
     rw [e, h.row_eq hok c, eB, show bl * (y.rows * y.gp.step) + (8 * x + c % 8 + c / 8 * y.gp.step) =

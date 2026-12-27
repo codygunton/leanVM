@@ -65,7 +65,7 @@ theorem lineTok_zero {line : BitVec 64 × Nat} (h : line.2 = 0) : lineTok line =
   exact ite_eq_right (by omega)
 
 section
-variable [Host] {k ka kf : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData} {γ : Ghost}
+variable [Host] {k ka kf : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData} {γ : Ghost}
 
 /-- **`do_reserve_and_handle` returned** with the new lines at `q`: the lines are ready. -/
 theorem done_ready (h : Site D y) (hG : GrowOk D y) (hco : ClaimOf D.T D.job.tasks c) {line : BitVec 64 × Nat}

@@ -28,7 +28,7 @@ public section
 theorem reserve_at : ProverX64V3Clmul.Std.AllocGlobal2.code[0]? = some (.label reserveSym) := by decide +kernel
 
 section
-variable [Host] {k ka kf : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData} {γ : Ghost}
+variable [Host] {k ka kf : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData} {γ : Ghost}
 
 /-- **What the footprint of a claim needs of the job.** -/
 theorem Site.footOk (h : Site D y) (hG : GrowOk D y)
@@ -42,37 +42,29 @@ theorem Site.footOk (h : Site D y) (hG : GrowOk D y)
 
 omit [Host] in
 /-- `len` and the lines to add, as registers. -/
-theorem reg_small {n : Nat} (hn : n ≤ 2 ^ 32) : (BitVec.ofNat 64 n).toNat = n := by
+theorem reg_small {n : Nat} (hn : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hn (by decide))
+  exact Nat.mod_eq_of_lt hn
 
-/-- **From the call of `do_reserve_and_handle` to `posix_memalign`.** -/
+/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
 theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hN : 640 ≤ D.S)
-    (hg : y.gp.g ≤ 18) (h0 : StackOk m0 D.S) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
+    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
     (A : AtReserve k y m0 (cellOf D c) line len st)
     (hR : ReservePcsSeg.Room (resOf k m0 (cellOf D c) line (reg st.data)) st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
-      (fun s => ∃ nc, Nums y line len (reg st.data) nc ∧ 4 ≤ nc.toNat ∧
+      (fun s => X64.Reserve.AtHandleError s ∨ ∃ nc, Nums y line len (reg st.data) nc ∧ 4 ≤ nc.toNat ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg st.data)) ka kf 98 nc
             (reg st.data .r12) st.data.dmem s) ∨
           (line.2 ≠ 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg st.data)) ka kf 66 nc 64#64
               st.data.dmem s ∧
             ReservePcsSeg.W8 s.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2)))) st := by
-  obtain ⟨-, n64, nmax⟩ := GJob.need_bounds hg
   have hshort := A.short
   have hfew := A.few
   have hle : len ≤ line.2 := A.scr.2.2.2.1.2
   have e1 : (BitVec.ofNat 64 len).toNat = len := reg_small (by omega)
-  have e2 : (BitVec.ofNat 64 (y.need / 8 - len)).toNat = y.need / 8 - len := reg_small (by omega)
+  have e2 : (BitVec.ofNat 64 ((y.need + 7) / 8 - len)).toNat = (y.need + 7) / 8 - len := reg_small (by omega)
   have e3 : (BitVec.ofNat 64 line.2).toNat = line.2 := reg_small (by omega)
-  have hcap : X64.Reserve.newCap (BitVec.ofNat 64 len).toNat (BitVec.ofNat 64 (y.need / 8 - len)).toNat
-      (BitVec.ofNat 64 line.2).toNat 64 ≤ 2 ^ 24 := by
-    rw [e1, e2, e3]
-    unfold X64.Reserve.newCap
-    refine Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, ?_⟩⟩
-    rw [ite_eq_right (show ¬ 64 = 1 by decide)]
-    decide
   have hptr := ReservePcsSeg.W8.of_wordAt A.scr.2.2.1
   rw [ProverX64V3Clmul.Trace.ofNat_toNat'] at hptr
   have hbase : gbase m0 + 128#64 = fr m0 0 := gbase_fr m0 0
@@ -83,18 +75,22 @@ theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGloba
     have e := ReservePcsSeg.W8.of_ret hm
     rwa [A.rsp, A.ret, ← hbase] at e
   have hS : ReservePcsSeg.Start (resOf k m0 (cellOf D c) line (reg st.data)) (BitVec.ofNat 64 len)
-      (BitVec.ofNat 64 (y.need / 8 - len)) st.data :=
+      (BitVec.ofNat 64 ((y.need + 7) / 8 - len)) st.data :=
     ⟨A.rsp.trans hbase.symm, A.rdi, A.rsi, A.rdx, A.rcx, A.r8, fun _ _ => rfl, A.df,
       ReservePcsSeg.W8.of_wordAt A.scr.2.1, by
         show ReservePcsSeg.W8 st.data.dmem (cellOf D c + 8#64 + 8#64) line.1
         rw [BitVec.add_assoc]
         exact hptr, hret⟩
-  have hrun := ReservePcsSeg.to_memalign
+  have hrun := ReservePcsSeg.to_memalign_or
     (C := X64.Conf.claim D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ)) hka hkf (A.pc.trans
-    (hka.label reserve_at)) hS (by rw [e1, e2]; omega)
-    (Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left 64 hcap) 64) (by decide)) hR (acc_of (γ := γ) h0 hN)
-  refine Eventually.monoR hrun fun s ⟨nc, h1, _, h3, h4, h5⟩ => ⟨nc, ⟨hshort, hfew, hle, ?_, Nat.le_trans h4 hcap,
-    A.rbx, A.r13, A.r14, A.r15⟩, h3, ?_⟩
+    (hka.label reserve_at)) hS (by rw [e1, e2]; omega) (by
+      show (BitVec.ofNat 64 line.2).toNat < 2 ^ 63
+      rw [e3]
+      omega) hR (acc_of (γ := γ) h0 hN)
+  refine Eventually.monoR hrun fun s h => ?_
+  rcases h with h | ⟨nc, h1, _, h3, h4, h5⟩
+  · exact .inl h
+  refine .inr ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r13, A.r14, A.r15⟩, h3, ?_⟩
   · rw [e1, e2] at h1
     omega
   · rcases h5 with ⟨h5, h6⟩ | ⟨h5, h6, h7⟩
@@ -205,9 +201,9 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hB : ∀ tk st, Rest3 k ka kf D y c m0 tk st → B c m0 3 tk st) {st : MachineState}
     (hco : ClaimOf D.T D.job.tasks c) (r : Rests D y c m0 (γ.tok c.worker) st) (a : AtAlive k D y c m0 st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
-    (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
+    (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) (hstop : ∀ st, AtStop st → D.stop st) :
     Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
-      (fun s => SegPost D True A y.W Q n B c m0 2 γ st (fun _ => False) s ∨
+      (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 2 γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
           (SegPost D True A y.W Q n B c m0 2 γ st fun _ => False)) st := by
   have hO := h.ok
@@ -229,7 +225,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     hO.cell_loc hco.2.2 hq (hloc q hq')
   obtain ⟨line, hline, htok⟩ := r.line
   have hcn : NoWrap (cellOf D c) scratchCellBytes := hline.2.2.2.2.2.2.2.2.2
-  refine (toRun (borrow_run hk hG.small a.pc a.rsp a.rbx a.df a.body h.inv a.cell (by omega) hs0
+  refine (toRun (borrow_run hk hG.fits a.pc a.rsp a.rbx a.df a.body h.inv a.cell (by omega) hs0
     (fun q hq => (hff q (.inr (.inl hq))).2.1) hap hline (fun q hq => .inr (.inr (hW q hq))) hW)).bindR ?_
   rintro s ⟨hkept, hsame, len, hs⟩
   have hmem : ∀ q, y.R q ∨ y.W c q → s.data.dmem.get? q = D.mem.get? q := fun q hq => by
@@ -237,7 +233,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     exact (hsame q fun h' => h'.elim (fun h' => u1 (hloc q (hfr q h'))) (u5 _ hco.2.2)).trans (r.mem q hq)
   rcases hs with R | R
   · -- no call
-    refine .done _ (.inl ?_)
+    refine .done _ (.inr (.inl ?_))
     have hc : SegCall D True y.W c m0 γ st.data.dmem D.rt.budget s.data := by
       refine SegCall.of hO hF hco r.stk hs0 hg hpl hkept (hsame.mono hW) R.df (j := 504) ?_ (by omega)
       rw [R.rsp]
@@ -252,7 +248,10 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
         fun l hl i hi => hsame _ fun h' => (hff _ (hW _ h')).2.2.2 l hl i hi (BarFix.self _)
     have hR := room_of (k := k) (line := line) (sv := reg s.data) hgs.1.2.2 hs0 (by omega) hj
       (fun i hi => hkept _ (hline.2.2.2.2.2.2.2.2.1 i hi)) hcn hap
-    refine Eventually.monoR (reserve_run hka hkf (by omega) hG.small hs0 R hR) fun s1 ⟨nc, hN, h4, hs1⟩ => .inr ?_
+    refine Eventually.monoR (reserve_run hka hkf (by omega) hG.fits hs0 R hR) fun s1 hrun => ?_
+    rcases hrun with hrun | ⟨nc, hN, h4, hs1⟩
+    · exact .inl (hstop s1 (X64.Reserve.AtHandleError.atStop hrun))
+    refine .inr (.inr ?_)
     have go : ∀ (i : Nat) (v : BitVec 64),
         ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf i nc v s.data.dmem s1 →
         ((line.2 = 0 ∧ i = 98 ∧ v = reg s.data .r12) ∨ (line.2 ≠ 0 ∧ i = 66 ∧ v = 64#64 ∧

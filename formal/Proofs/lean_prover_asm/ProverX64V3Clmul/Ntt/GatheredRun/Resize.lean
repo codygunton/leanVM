@@ -28,8 +28,8 @@ set_option Elab.async false
 
 /-- **At 87 the length is enough**: the scratch is borrowed, its lines `line`, its length `len`. RBX is `8 * len`, RSI
 the words that the claim needs, R15 the pass, R12 the table. -/
-structure Sized [Host] (k : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat) (len : Nat)
-    (st : MachineState) : Prop where
+structure Sized [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
+    (line : BitVec 64 × Nat) (len : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 87)
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
@@ -60,27 +60,27 @@ structure ResizeAt [Kraken.Labels] (N S : Nat) (m0 : MachineData) (cell : BitVec
   gacc : ∀ q, InRange (gotAddr "memset") 8 q → Rd q
 
 /-- **At 52**, with lines to add, in the memory `d`. -/
-structure At52 [Host] (k : Nat) (y : GJob) (m0 : MachineData) (cell : BitVec 64) (len : Nat) (d : DataMem)
-    (st : MachineState) : Prop where
+structure At52 [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64) (len : Nat)
+    (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 52)
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
   mem : ∀ q, st.data.dmem.get? q = d.get? q
   rcx : reg st.data .rcx = cell
   r12 : reg st.data .r12 = BitVec.ofNat 64 len
-  rbx : reg st.data .rbx = BitVec.ofNat 64 (y.need / 8)
+  rbx : reg st.data .rbx = BitVec.ofNat 64 ((y.need + 7) / 8)
   r13 : reg st.data .r13 = BitVec.ofNat 64 y.need
   r14 : reg st.data .r14 = BitVec.ofNat 64 len
-  r15 : reg st.data .r15 = BitVec.ofNat 64 (y.need / 8 - len)
+  r15 : reg st.data .r15 = BitVec.ofNat 64 ((y.need + 7) / 8 - len)
 
 /-- **At 71**: RDI is the last new line, R12 its index; the new lines but this one are zeroed. -/
-structure At71 [Host] (k : Nat) (y : GJob) (m0 : MachineData) (line : BitVec 64 × Nat) (S : Nat) (d : DataMem)
-    (st : MachineState) : Prop where
+structure At71 [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (line : BitVec 64 × Nat) (S : Nat)
+    (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 71)
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
-  rdi : reg st.data .rdi = line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))
-  r12 : reg st.data .r12 = BitVec.ofNat 64 (y.need / 8 - 1)
+  rdi : reg st.data .rdi = line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))
+  r12 : reg st.data .r12 = BitVec.ofNat 64 ((y.need + 7) / 8 - 1)
   r13 : reg st.data .r13 = BitVec.ofNat 64 y.need
   kept : Kept d st.data.dmem
   same : SameOutside d st.data.dmem fun q =>
@@ -144,7 +144,8 @@ theorem keep_byte [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm
   exact e
 
 section
-variable [Host] {k N S : Nat} {y : GJob} {m0 : MachineData} {cell : BitVec 64} {line : BitVec 64 × Nat} {len : Nat}
+variable [Host] {k N S : Nat} {κ : SrcKind} {y : GJob κ} {m0 : MachineData} {cell : BitVec 64}
+  {line : BitVec 64 × Nat} {len : Nat}
   {d : DataMem} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
 
 omit [Host] in
@@ -178,8 +179,8 @@ theorem to52 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hF : Frame y m0 cell st.data.dmem) (hs : ScratchF st.data.dmem cell line (2 ^ 64 - 1) len)
     (hpc : st.pc = Host.addrOf (k + 1608) ∨ (st.pc = Host.addrOf (k + 52) ∧ reg st.data .rcx = cell ∧
       reg st.data .r12 = BitVec.ofNat 64 len))
-    (hbx : reg st.data .rbx = BitVec.ofNat 64 (y.need / 8)) (h13 : reg st.data .r13 = BitVec.ofNat 64 y.need)
-    (h14 : reg st.data .r14 = BitVec.ofNat 64 len) (h15 : reg st.data .r15 = BitVec.ofNat 64 (y.need / 8 - len)) :
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 ((y.need + 7) / 8)) (h13 : reg st.data .r13 = BitVec.ofNat 64 y.need)
+    (h14 : reg st.data .r14 = BitVec.ofNat 64 len) (h15 : reg st.data .r15 = BitVec.ofNat 64 ((y.need + 7) / 8 - len)) :
     Eventually (step1Acc Rd Wr Host.exe) (At52 k y m0 cell len st.data.dmem) st := by
   rcases hpc with hpc | ⟨hpc, hcx, h12⟩
   · have hN : 512 ≤ N := by have := C.room; omega
@@ -230,7 +231,7 @@ theorem to52 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
 
 /-- **After `memset`**, to the last new line. -/
 theorem last_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
-    (hpc : st.pc = Host.addrOf (k + 65)) {n : Nat} (h1 : len < n) (hn : n < 2 ^ 58)
+    (hpc : st.pc = Host.addrOf (k + 65)) {n : Nat} (h1 : len < n) (hn : n ≤ 2 ^ 58)
     (hbp : reg st.data .rbp = line.1) (h12 : reg st.data .r12 = BitVec.ofNat 64 len)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 (n - len)) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s => s.pc = Host.addrOf (k + 71) ∧ rspOf s.data = rspOf st.data ∧
@@ -267,8 +268,8 @@ theorem last_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
 /-- **From 52 to the last new line**: `memset` zeroes the new lines before it. -/
 theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
-    (C : ResizeAt N S m0 cell line d Rd Wr) (hs : ScratchF d cell line (2 ^ 64 - 1) len) (hlt : len < y.need / 8)
-    (hcap : y.need / 8 ≤ line.2) (hmax : y.need / 8 < 2 ^ 57) (A : At52 k y m0 cell len d st) :
+    (C : ResizeAt N S m0 cell line d Rd Wr) (hs : ScratchF d cell line (2 ^ 64 - 1) len) (hlt : len < (y.need + 7) / 8)
+    (hcap : (y.need + 7) / 8 ≤ line.2) (hmax : (y.need + 7) / 8 ≤ 2 ^ 58) (A : At52 k y m0 cell len d st) :
     Eventually (RunStepIn Host.exe rt Rd Wr) (At71 k y m0 line S d) st := by
   have hroom := C.room
   have hN : 512 ≤ N := by omega
@@ -316,11 +317,11 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     rw [ProverX64V3Clmul.Trace.add_apply, hptr, ProverX64V3Clmul.Ntt.Transpose.shl6_eval h12]
   obtain ⟨p1, p2, p3, p4, p5⟩ := wD_one
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9⟩ := wD_call
-  have h15 : (reg st.data .r15).toNat = y.need / 8 - len := by
+  have h15 : (reg st.data .r15).toNat = (y.need + 7) / 8 - len := by
     rw [A.r15, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (by omega)
   have hcond : ∀ b : Bool, (SBool.cmp .ult .W64 (.reg .r15) (.lit 2)).eval
-      (envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec) = b → b = decide (y.need / 8 - len < 2) := by
+      (envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec) = b → b = decide ((y.need + 7) / 8 - len < 2) := by
     rintro b rfl
     show (low .W64 (reg st.data .r15)).ult (low .W64 (BitVec.ofNat 64 2)) = _
     rw [low_W64, low_W64]
@@ -349,15 +350,15 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     · simp [envD, Env.ofMachine] at hb
   -- the two ends of the walk
   have hrun : Eventually (step1Acc Rd Wr Host.exe) (fun s => At71 k y m0 line S d s ∨
-      (2 ≤ y.need / 8 - len ∧ Match (envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec) wD.S1 s.data ∧
+      (2 ≤ (y.need + 7) / 8 - len ∧ Match (envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec) wD.S1 s.data ∧
         s.pc = Kraken.label! "memset" ∧ retOf s.data = Host.addrOf (k + 65))) st := by
     refine walk_thenAcc hk wD hwf ⟨trivial, rfl, trivial⟩ hrd hwr A.pc hm0 ⟨?_, ?_, trivial⟩
     · rintro s ⟨hm, hc, hpc⟩
       have h2 := hcond _ hc.1
-      have h2 : y.need / 8 - len < 2 := of_decide_eq_true h2.symm
+      have h2 : (y.need + 7) / 8 - len < 2 := of_decide_eq_true h2.symm
       have hsm : ∀ q, s.data.dmem.get? q = st.data.dmem.get? q := fun q =>
         ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf p5 fun r hr => absurd hr List.not_mem_nil
-      have e : len = y.need / 8 - 1 := by omega
+      have e : len = (y.need + 7) / 8 - 1 := by omega
       refine .done _ (.inl ⟨hpc, (hm.regs .rsp _ p1).trans (fr_add m0 0 8), hm.df.trans A.df, ?_, ?_,
         (hm.regs .r13 _ p4).trans A.r13, fun q hq => ?_, fun q _ => (hsm q).trans (A.mem q)⟩)
       · rw [← e]
@@ -368,7 +369,7 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
         exact hq
     · rintro s ⟨hm, hc, hpc⟩
       have h2 := hcond _ hc.1
-      have h2 : ¬ y.need / 8 - len < 2 := of_decide_eq_false h2.symm
+      have h2 : ¬ (y.need + 7) / 8 - len < 2 := of_decide_eq_false h2.symm
       refine .done _ (.inr ⟨by omega, hm, ?_, hpc.2⟩)
       have e : s.pc = Int64.ofBitVec ((envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec).load 2 0 8) := hpc.1
       rw [e, hgot]
@@ -379,9 +380,9 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
   -- `memset`
   have hsp : rspOf s1.data = fr m0 0 := (hm.regs .rsp _ c1).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _)
   have hdi : reg s1.data .rdi = line.1 + BitVec.ofNat 64 (64 * len) := (hm.regs .rdi _ c2).trans hnew
-  have hdx : (reg s1.data .rdx).toNat = 64 * (y.need / 8 - len - 1) := by
+  have hdx : (reg s1.data .rdx).toNat = 64 * ((y.need + 7) / 8 - len - 1) := by
     have hv : (Sym.bin .add .W64 (.un .not .W64 (.reg .r14)) (.reg .rbx)).eval
-        (envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec) = BitVec.ofNat 64 (y.need / 8 - len - 1) := by
+        (envD m0 cell st.data (Host.addrOf (k + 65)).toBitVec) = BitVec.ofNat 64 ((y.need + 7) / 8 - len - 1) := by
       show BinOp.apply .add .W64 (UnOp.apply .not .W64 (reg st.data .r14)) (reg st.data .rbx) = _
       rw [ProverX64V3Clmul.Trace.add_apply, A.r14, A.rbx]
       simp only [UnOp.apply, low_W64, ext_W64]
@@ -413,11 +414,11 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     rw [hsp]
     exact ProverAsm.Runtime.inRange_ofLt hi
   -- the zeroed bytes are lines
-  have hz : ∀ q, InRange (line.1 + BitVec.ofNat 64 (64 * len)) (64 * (y.need / 8 - len - 1)) q →
+  have hz : ∀ q, InRange (line.1 + BitVec.ofNat 64 (64 * len)) (64 * ((y.need + 7) / 8 - len - 1)) q →
       InRange line.1 (lineBytes * line.2) q := fun q hq => by
     rw [← BarFix.at_off (line.1 + BitVec.ofNat 64 (64 * len)) q, ProverAsm.Runtime.add_ofNat_add]
     refine ProverAsm.Runtime.inRange_ofLt ?_
-    have : (q - (line.1 + BitVec.ofNat 64 (64 * len))).toNat < 64 * (y.need / 8 - len - 1) := hq
+    have : (q - (line.1 + BitVec.ofNat 64 (64 * len))).toNat < 64 * ((y.need + 7) / 8 - len - 1) := hq
     unfold lineBytes
     omega
   have hpre : MemsetPre s1.data ∧ StackOk s1.data S ∧ s1.data.df = false ∧ (∀ q, scratchRet s1.data S q → Rd q) ∧
@@ -492,10 +493,10 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
 /-- **From 71 to 87**: the last new line zeroed, the new length in the cell. -/
 theorem len_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : ResizeAt N S m0 cell line d Rd Wr) (hF : Frame y m0 cell d) (hs : ScratchF d cell line (2 ^ 64 - 1) len)
-    (h8 : y.need % 8 = 0) (hpos : 0 < y.need / 8) (hcap : y.need / 8 ≤ line.2) (A : At71 k y m0 line S d st) :
+    (hpos : 0 < (y.need + 7) / 8) (hcap : (y.need + 7) / 8 ≤ line.2) (A : At71 k y m0 line S d st) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s => Kept d s.data.dmem ∧ SameOutside d s.data.dmem (fun q =>
         InRange (fr m0 0 - BitVec.ofNat 64 S) (S + 8) q ∨ InRange line.1 (lineBytes * line.2) q ∨
-          InRange cell scratchCellBytes q) ∧ Sized k y m0 cell line (y.need / 8) s) st := by
+          InRange cell scratchCellBytes q) ∧ Sized k y m0 cell line ((y.need + 7) / 8) s) st := by
   have hroom := C.room
   have hN : 512 ≤ N := by omega
   have h01 := C.stk.1
@@ -504,16 +505,17 @@ theorem len_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
   have hlnw : line.1.toNat + 64 * line.2 ≤ 2 ^ 64 := hs.2.2.2.2.2.2.1
   have hlmap : Mapped d line.1 (64 * line.2) := hs.2.2.2.2.2.2.2.1
   -- the last line is one of the lines
-  have hlast : ∀ q, InRange (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) 64 q →
+  have hlast : ∀ q, InRange (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) 64 q →
       InRange line.1 (lineBytes * line.2) q := fun q hq => by
-    rw [← BarFix.at_off (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) q, ProverAsm.Runtime.add_ofNat_add]
+    rw [← BarFix.at_off (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) q, ProverAsm.Runtime.add_ofNat_add]
     refine ProverAsm.Runtime.inRange_ofLt ?_
-    have : (q - (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1)))).toNat < 64 := hq
+    have : (q - (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1)))).toNat < 64 := hq
     unfold lineBytes
     omega
-  have hat : (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))).toNat = line.1.toNat + 64 * (y.need / 8 - 1) :=
+  have hat : (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))).toNat =
+      line.1.toNat + 64 * ((y.need + 7) / 8 - 1) :=
     toNat_add_ofNat _ _ (by omega)
-  have hwf : (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data).WFRo := by
+  have hwf : (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data).WFRo := by
     refine wf3 ⟨fun i hi => A.kept _ (C.smap _ (frame_in C.stk hN (ProverAsm.Runtime.inRange_ofLt hi))),
       frame_nw C.stk hN⟩ ⟨fun i hi => A.kept _ (C.cmap i hi), C.cnw⟩ ⟨fun i hi => A.kept _ ?_, ?_⟩
       (frame_apart C.stk hN (by decide) C.coff)
@@ -546,41 +548,43 @@ theorem len_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
     A.same q fun h => h.elim (fun h => C.coff q hq (hstk q h)) fun h => (C.loff q h).2 hq
   have hF1 : Frame y m0 cell st.data.dmem := hF.move fun o h32 ho => hfr o (by omega) ho
   have word : ∀ w ∈ bodyWords y m0 cell,
-      (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data).load 0 w.1 8 = w.2 := fun w hw => by
-    have e : (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data).load 0 w.1 8 =
+      (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data).load 0 w.1 8 = w.2 :=
+    fun w hw => by
+    have e : (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data).load 0 w.1 8 =
         BitVec.ofNat 64 w.2.toNat := ProverX64V3Clmul.Trace.eval_load (by
       show WordAt st.data.dmem (fr m0 0 + BitVec.ofNat 64 w.1) 8 w.2.toNat
       rw [fr_add, Nat.zero_add]
       exact hF1.words w hw)
     rw [e]
     exact ProverX64V3Clmul.Trace.ofNat_toNat' _
-  have hm0 : Match (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data) sF st.data := by
+  have hm0 : Match (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data) sF st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial ⟨?_, trivial⟩ ⟨?_, trivial⟩
     · show reg st.data .rsp = fr m0 0 + BitVec.ofInt 64 8
       rw [show reg st.data .rsp = _ from A.rsp]
       exact (fr_add m0 0 8).symm
-    · show reg st.data .rdi = line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1)) + BitVec.ofInt 64 0
+    · show reg st.data .rdi = line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1)) + BitVec.ofInt 64 0
       rw [A.rdi, ProverX64V3Clmul.Trace.add_ofInt_zero]
-    · show (BinOp.apply .and .W64 (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1)) + BitVec.ofInt 64 0)
+    · show (BinOp.apply .and .W64 (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1)) + BitVec.ofInt 64 0)
         (BitVec.ofNat 64 31)).toNat < 1
       rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
       simp only [BinOp.apply, low_W64, ext_W64]
-      have h32 : (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))).toNat % 32 = 0 := by
+      have h32 : (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))).toNat % 32 = 0 := by
         rw [hat]
         omega
       rw [ProverX64V3Clmul.Ntt.Transpose.and31 h32]
       exact Nat.one_pos
-    · show (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data).load 0 152 8 =
+    · show (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data).load 0 152 8 =
         cell + BitVec.ofInt 64 0
       rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
       exact word (152, cell) (by simp [bodyWords])
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := wF_regs
-  have hb1 : (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data).regions[1]? =
+  have hb1 : (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data).regions[1]? =
       some (cell, scratchCellBytes) := rfl
-  have hinc : incS.eval (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * (y.need / 8 - 1))) st.data) =
-      BitVec.ofNat 64 (y.need / 8) := by
+  have hinc : incS.eval (envF m0 cell (line.1 + BitVec.ofNat 64 (64 * ((y.need + 7) / 8 - 1))) st.data) =
+      BitVec.ofNat 64 ((y.need + 7) / 8) := by
     show BinOp.apply .add .W64 (reg st.data .r12) (BitVec.ofNat 64 1) = _
-    rw [ProverX64V3Clmul.Trace.add_apply, A.r12, ← BitVec.ofNat_add, show y.need / 8 - 1 + 1 = y.need / 8 by omega]
+    rw [ProverX64V3Clmul.Trace.add_apply, A.r12, ← BitVec.ofNat_add,
+      show (y.need + 7) / 8 - 1 + 1 = (y.need + 7) / 8 by omega]
   refine walk_thenAcc hk wF hwf ⟨trivial, trivial⟩ (fun r b n hb i hi => ?_) (fun r b n hb hr i hi => ?_) A.pc hm0
     ⟨?_, trivial⟩
   · rcases r with _ | _ | _ | r
@@ -609,13 +613,13 @@ theorem len_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
         exact .inl hin
       · cases hb
         exact .inr (hlast q hin)
-    have hlenw : WordAt s.data.dmem (cell + 24#64) 8 (y.need / 8) := by
+    have hlenw : WordAt s.data.dmem (cell + 24#64) 8 ((y.need + 7) / 8) := by
       have e := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
         (hm.bytesAt_write hb1 (o := 24) (by decide) (ProverX64V3Clmul.Runtime.wroteAt_get g8))
-      rwa [hinc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show y.need / 8 < 2 ^ 64 by omega)] at e
+      rwa [hinc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show (y.need + 7) / 8 < 2 ^ 64 by omega)] at e
     have hs1 : ScratchF st.data.dmem cell line (2 ^ 64 - 1) len :=
       scratchF_congr hs hcl fun i hi => A.kept _ (hlmap i hi)
-    have hscr : ScratchF s.data.dmem cell line (2 ^ 64 - 1) (y.need / 8) :=
+    have hscr : ScratchF s.data.dmem cell line (2 ^ 64 - 1) ((y.need + 7) / 8) :=
       hs1.setLen hkept (R := fun q => s.data.dmem.get? q ≠ st.data.dmem.get? q)
         (fun q hq => Classical.not_not.mp hq) (fun i hi ho hne => hne (keep_byte hm hb1 g7 hi (by
           simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -633,7 +637,7 @@ theorem len_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
 end
 
 section
-variable [Host] {k : Nat} {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData} {γ : Ghost}
+variable [Host] {k : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData} {γ : Ghost}
 
 /-- **Where the resize works**, from what `LocalJob.walk` gives. -/
 theorem ResizeAt.of (h : Site D y) (hG : GrowOk D y) (hco : ClaimOf D.T D.job.tasks c) {st : MachineState}
@@ -679,12 +683,12 @@ theorem resize_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.
       (fun s => Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (jWr D True y.W c m0 γ) ∧
         Still D y c m0 s.data.dmem ∧ ∃ len, Sized k y m0 (cellOf D c) line len s) st := by
   have C := ResizeAt.of h hG hco S R.scr ht hg hpl hh
-  obtain ⟨n8, n64, nmax⟩ := GJob.need_bounds hG.small
+  have nmax := hG.fits
   rcases R.place with ⟨h1, h2, h3, h4, h5, h6⟩ | ⟨h1, h2, h3, h4, h5, h6, h7⟩
   · exact .done _ ⟨fun _ h' => h', fun _ _ => rfl, S, len, h1, R.rsp, R.df, R.frame, R.scr, h2, h3, h4, h5, h6⟩
   · refine (toRun (to52 hk C R.rsp R.df R.frame R.scr h1 h4 h5 h6 h7)).bindR fun s1 A => ?_
     refine (zero_run (Nat.le_refl _) hk C R.scr (by omega) h3 (by omega) A).bindR fun s2 B => ?_
-    refine (toRun (len_run hk C R.frame R.scr n8 (by omega) h3 B)).monoR ?_
+    refine (toRun (len_run hk C R.frame R.scr (by omega) h3 B)).monoR ?_
     rintro s ⟨t1, t2, t3⟩
     have hroom := C.room
     have h0 := C.stk

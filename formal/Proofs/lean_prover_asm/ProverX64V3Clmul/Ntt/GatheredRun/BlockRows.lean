@@ -177,7 +177,7 @@ theorem Done.rows (h : Done y c d fun _ _ _ => True) (hok : y.gp.Ok) (hn : y.win
   obtain ⟨bl, t, p, j, hx, hp', hj, eb, eg⟩ := byte_place hok h8 hp hs hb
   have e := h bl (y.task b) t hx h1 h2 trivial p hp' j hj
   rw [dst_eq, BitVec.add_assoc, ← BitVec.ofNat_add, eb, eg] at e
-  rw [e, GJob.eff_byte hn c M hb, loopEff_in _ (GJob.own_byte hok hb) h1 h2]
+  rw [e, GJob.eff_byte hn c M hb, loopEff_in _ (GJob.own_lane hok hb) h1 h2]
 
 end
 

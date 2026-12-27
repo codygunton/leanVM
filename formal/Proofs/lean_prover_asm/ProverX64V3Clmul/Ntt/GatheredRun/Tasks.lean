@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **All the boundaries**: `Bd`'s first three, `Rest3`, `Rest4`, and the return. -/
-def Bounds [Host] (k ka kf : Nat) (D : Disp) (y : GJob) :
+def Bounds [Host] (k ka kf : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) :
     Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop :=
   Bd k D y (fun c m0 i tk st => match i with
     | 0 => Rest3 k ka kf D y c m0 tk st
@@ -47,8 +47,8 @@ end
 public section
 
 /-- **The pass's claims run locally** where the window is data memory. -/
-theorem GJob.runsLocal {y : GJob} (hgp : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) {d : DataMem} (hm : Mapped d y.w y.winLen)
-    (T n : Nat) : RunsLocal y.eff y.W T n d :=
+theorem GJob.runsLocal {κ : SrcKind} {y : GJob κ} (hgp : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) {d : DataMem}
+    (hm : Mapped d y.w y.winLen) (T n : Nat) : RunsLocal y.eff y.W T n d :=
   fun cs _ hp => GJob.runClaims_eff hgp hn cs hp d hm
 
 section
@@ -90,7 +90,7 @@ theorem task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
   have hap : ∀ q, InRange (cellOf D c) scratchCellBytes q → ¬ scratchRet m0 D.S q := fun q hq hq' =>
     h.ok.cell_loc hco.2.2 hq (hloc q hq')
   -- the pass's bytes are among those that every claim reads
-  have hpR : ∀ q, InRange y.pass 193 q → y.R q := fun q hq => .inl ⟨(y.pass, 193), by simp [GJob.reads], hq⟩
+  have hpR : ∀ q, InRange y.pass 193 q → y.R q := fun q hq => .inl ⟨(y.pass, 193), y.pass_reads, hq⟩
   have solid : ∀ q, y.R q ∨ InRange y.w y.winLen q → (st.data.dmem.get? q).isSome := fun q hq =>
     (hpl q (h.bytes q hq).2.1 (h.bytes q hq).2.2.1).1
   have hI : y.Inv st.data.dmem := h.inv.agree (fun q hq => S.mem q (.inl (.inl hq))) fun i hi =>
@@ -192,8 +192,8 @@ theorem localJob_of_tasks (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunCl
       exact (seg1 hk hkr h id (show 2 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' =>
         .inr (h'.imp_right fun h' => .inr (.inr h'))
     | 2, _, ⟨r, a⟩ =>
-      exact (seg2 hk hka hkf h hG id (show 3 ≠ 5 by decide) (fun _ _ h' => h') hco r a hg hpl htok).monoR
-        fun _ h' => .inr (h'.imp_right fun h' => .inr (.inr h'))
+      exact (seg2 hk hka hkf h hG id (show 3 ≠ 5 by decide) (fun _ _ h' => h') hco r a hg hpl htok hstop).monoR
+        fun _ h' => h'.imp_right fun h' => h'.imp_right fun h' => .inr (.inr h')
     | 3, _, hb =>
       exact (seg3 hka hkf h hG hstop id (show 4 ≠ 5 by decide) (fun _ _ h' => h') hco hb hg hpl htok).monoR
         fun _ h' => h'.imp_right fun h' => h'.imp_right .inl
@@ -235,7 +235,7 @@ theorem dispatch_tasks (hd : DrainSpecMachine rt S cell off)
     priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
     hA.quiet hA.stops fun stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp_right ?_
   · exact LocalJob.dispatch (hA.entry stk mem) P
-      (localJob_of_tasks hk hkr hka hkf hT (hS stk mem P) ⟨hroom, hA.cells, hg⟩ hL htk hN hstop)
+      (localJob_of_tasks hk hkr hka hkf hT (hS stk mem P) ⟨hroom, hA.cells, hg, GJob.need_fits hg⟩ hL htk hN hstop)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_of_runs (m' := { m with dmem := st.data.dmem })
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem)

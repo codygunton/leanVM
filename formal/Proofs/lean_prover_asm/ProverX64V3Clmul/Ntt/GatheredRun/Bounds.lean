@@ -31,7 +31,7 @@ set_option Elab.async false
 def fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 512 + BitVec.ofNat 64 o
 
 /-- **What the job `y` needs of its dispatch `D`.** -/
-structure Site [Kraken.Labels] (D : Disp) (y : GJob) : Prop where
+structure Site [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
   ok : LocalJob.EntryOk D
   entry : D.job.entry = Kraken.label! ProverX64V3Clmul.Ntt.RunClosure0.entryLabel
   data : D.job.data = y.env
@@ -50,13 +50,13 @@ structure Site [Kraken.Labels] (D : Disp) (y : GJob) : Prop where
   room : D.rt.budget + 568 ≤ D.S
 
 /-- **The words that the prologue leaves in the frame**, by offset. -/
-def proWords (y : GJob) (m0 : MachineData) : List (Nat × BitVec 64) :=
+def proWords {κ : SrcKind} (y : GJob κ) (m0 : MachineData) : List (Nat × BitVec 64) :=
   [(64, reg m0 .rsi), (200, y.basep), (216, reg m0 .rdx), (224, y.win), (464, reg m0 .rbx), (472, reg m0 .r12),
     (480, reg m0 .r13), (488, reg m0 .r14), (496, reg m0 .r15), (504, reg m0 .rbp)]
 
 /-- **The claim's registers and frame after the prologue**: the pass in R15, the table in R12, the words that the
 claim's stage and scratch need in R13, and the frame's words. `D` gives the pass's words. -/
-structure Body (D : Disp) (y : GJob) (m0 d : MachineData) : Prop where
+structure Body (D : Disp) {κ : SrcKind} (y : GJob κ) (m0 d : MachineData) : Prop where
   r15 : reg d .r15 = y.pass
   r12 : reg d .r12 = y.ntt
   r13 : reg d .r13 =
@@ -65,7 +65,7 @@ structure Body (D : Disp) (y : GJob) (m0 d : MachineData) : Prop where
   ret : ∀ j < 8, d.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
 
 /-- **What holds at each of the first boundaries** of claim `c`, entered at `m0`. -/
-structure Rests [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData)
+structure Rests [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   line : ∃ line, ScratchAt st.data.dmem (scratchCell (D.tbs c.worker) D.off) line ∧ tk = lineTok line
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
@@ -73,7 +73,8 @@ structure Rests [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineD
   mem : ∀ q, y.R q ∨ y.W c q → st.data.dmem.get? q = D.mem.get? q
 
 /-- The state at boundary `1`, the return of `__tls_get_addr`. -/
-structure AtTls [Host] (k : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (st : MachineState) : Prop where
+structure AtTls [Host] (k : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
+    (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 20)
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
@@ -81,7 +82,8 @@ structure AtTls [Host] (k : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : Machine
   body : Body D y m0 st.data
 
 /-- The state at boundary `2`: after `register`, or at the borrow. -/
-structure AtAlive [Host] (k : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (st : MachineState) : Prop where
+structure AtAlive [Host] (k : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
+    (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1593) ∨ st.pc = Host.addrOf (k + 27)
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
@@ -96,7 +98,7 @@ structure AtEntry (D : Disp) (m0 : MachineData) (st : MachineState) : Prop where
   same : ∀ q, scratchRet m0 D.S q → st.data.dmem.get? q = m0.dmem.get? q
 
 /-- **The boundaries**: the first three, then the caller's `Rest`. -/
-def Bd [Host] (k : Nat) (D : Disp) (y : GJob)
+def Bd [Host] (k : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ)
     (Rest : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) (c : Claim) (m0 : MachineData)
     (i : Nat) (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   match i with
@@ -159,7 +161,7 @@ theorem fr_above {N S : Nat} (h0 : StackOk m0 N) (hN : 512 ≤ N) (hS : S + 512 
 end
 
 section
-variable {D : Disp} {y : GJob} {m0 : MachineData}
+variable {D : Disp} {κ : SrcKind} {y : GJob κ} {m0 : MachineData}
 
 /-- **The body's facts survive** a change that keeps its three registers and the frame from offset 8 on. -/
 theorem Body.move {d d' : MachineData} (h : Body D y m0 d) (h15 : reg d' .r15 = reg d .r15)
@@ -179,7 +181,7 @@ theorem Body.move {d d' : MachineData} (h : Body D y m0 d) (h15 : reg d' .r15 = 
 end
 
 section
-variable [Kraken.Labels] {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData}
+variable [Kraken.Labels] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
 
 /-- A claim's bytes are bytes of the site. -/
 theorem Site.use (h : Site D y) {q : BitVec 64} (hq : y.R q ∨ y.W c q) : ¬ D.Local q ∧ (D.mem.get? q).isSome ∧
@@ -206,7 +208,7 @@ theorem Rests.stable {tk : List (BitVec 64 × Nat)} {st : MachineState} {M : Dat
 end
 
 section
-variable [Host] {k : Nat} {D : Disp} {y : GJob}
+variable [Host] {k : Nat} {D : Disp} {κ : SrcKind} {y : GJob κ}
   {Rest : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
 
 /-- **`LocalJob.start`**: the entry is boundary `0`. -/
