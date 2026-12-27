@@ -219,7 +219,7 @@ theorem sview_st {n : Nat} {mL : MachineData} {o st : MachineState} (hd : mL.dme
   · exact hw hx.win
 
 /-- **The `SET` view's memory is `POOL`'s test's** off the `Pool`'s memory and the frame's stack, and on the job's words from
-`F + 56` to `F + 152` (`set_viewJob`'s `hag`): the lock, the guard's word at `F + 160`, the window's `Pool` words and the return
+`F + 56` to `F + 152` (`job_viewJob`'s `hag`): the lock, the guard's word at `F + 160`, the window's `Pool` words and the return
 slot at `F - 8` are none of them. -/
 theorem sview_agree (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {n : Nat} {mL : MachineData}
     {o st : MachineState} (hd : mL.dmem = st.data.dmem) (x : OpenG C 160 .set n mL o.data) :

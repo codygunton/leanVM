@@ -7,11 +7,8 @@ public import ProverX64V3Clmul.Trace.Append.Body.XRelJoin
 /-!
 # A `.drow` table's dispatch under the pool's contract, from its opening (x86-64)
 
-From `AtDOpen.openJob`'s one opening and job: its rows apart from each other and from the dispatcher's `WORKER_ID`
-(`drow_rowsApart`: distinct chunks apart by the resize's `sep`; a row's byte `DSrc`, so `Loose` at the entry, so no byte of
-the dispatch's); the trampoline's reads off the rows and the cell (`drow_readsOff`); the claims `Confined` to their rows and
-the reads (`drow_confinedR`) and apart (`drow_hap`). `AtDOpen.dispatch` applies the generic trampoline (`Drow.trampoline_in`
-for `tLayout D.t`) and `ClaimRunIn.dispatch` once.
+`AtDOpen.dispatch`: from `AtDOpen.openJob`'s one opening and job, its claims `Confined` to their rows and the reads (`job_confinedR`)
+and apart (`job_hap`), the generic trampoline (`Drow.trampoline_in` for `tLayout D.t`) and `ClaimRunIn.dispatch`, applied once.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -20,116 +17,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtim
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
 public section
-
-section
-variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
-  {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
-  {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem}
-
-/-- **The dispatcher's `WORKER_ID` is no `DSrc` byte**: such a byte is `Loose` at the entry, so none of the dispatch's reads. -/
-theorem dsrc_cell (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
-    {q : BitVec 64} (hc : InRange C.cell 8 q) (hq : DSrc D.t C m0 σL q) : False :=
-  (loose_off (D := D) h hT (dsrc_loose hT hE hq)).1 (.inl (.inr (.inr (.inr (.inl hc)))))
-
-/-- **The job's rows are apart** (`RowsApart`): from each other (one chunk's rows by their offsets, distinct chunks by the
-resize's `sep`) and from the dispatcher's `WORKER_ID` (`dsrc_cell`). -/
-theorem drow_rowsApart (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
-    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
-      (chunksOf (tblCtx C D.t σT d0).E) dJ)
-    {md : MachineData} (J : JobSt S C m D.t hv dp cp σ md) :
-    RowsApart .drow cp ((C.Q D.t).tpos (C.start D.t) ((C.Q D.t).idx (C.Q D.t).P 0)) C.cell := by
-  have hla : LiveApart σ md.dmem := J.la
-  have hposn := (C.Q D.t).tpos_idx0 (C.start D.t) _ (Nat.le_refl _)
-  have hcN : ∀ {i}, i < (C.Q D.t).tpos (C.start D.t) ((C.Q D.t).idx (C.Q D.t).P 0) →
-      i / 16384 < chunksOf (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0) := fun {i} hi ↦ by
-    rw [hposn] at hi
-    unfold chunksOf
-    omega
-  have hcb : D.t.cb = RowKind.drow.size * 16384 := Tbl.cb_drow hX.tab.kind
-  have hlive : ∀ {i}, i < (C.Q D.t).tpos (C.start D.t) ((C.Q D.t).idx (C.Q D.t).P 0) →
-      (cp (i / 16384), D.t.cb) ∈ σ.live := fun hi ↦ J.chunks _ (hcN hi)
-  -- A row's byte, as a number: in its chunk, at its offset.
-  have rowNat : ∀ {i} {q : BitVec 64}, i < (C.Q D.t).tpos (C.start D.t) ((C.Q D.t).idx (C.Q D.t).P 0) →
-      rowReg .drow cp i q → (cp (i / 16384)).toNat + 24 * (i % 16384) ≤ q.toNat ∧
-        q.toNat < (cp (i / 16384)).toNat + 24 * (i % 16384) + 24 ∧ InRange (cp (i / 16384)) D.t.cb q := by
-    intro i q hi hq
-    have hw := (hla.2.2 _ (hlive hi)).2.1
-    have hin : InRange (cp (i / 16384)) D.t.cb q := by
-      rw [hcb] at hw ⊢
-      exact inBlock_inRange (row_inBlock .drow cp i hw) hw hq
-    have hw' : (cp (i / 16384)).toNat + 393216 ≤ 2 ^ 64 := by rw [hcb] at hw; exact hw
-    have hlt : i % 16384 < 16384 := Nat.mod_lt _ (by decide)
-    have e : (rowAddr .drow cp i).toNat = (cp (i / 16384)).toNat + 24 * (i % 16384) := by
-      simp only [rowAddr, RowKind.size, BitVec.toNat_add, BitVec.toNat_ofNat]
-      omega
-    have hq' : InRange (rowAddr .drow cp i) 24 q := hq
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hq'
-    exact ⟨hq'.1, hq'.2, hin⟩
-  refine ⟨fun i i' hi hi' hne q hq hq' ↦ ?_, fun i hi j hj hq ↦ ?_⟩
-  · obtain ⟨a1, a2, a3⟩ := rowNat hi hq
-    obtain ⟨b1, b2, b3⟩ := rowNat hi' hq'
-    by_cases hcc : i / 16384 = i' / 16384
-    · rw [← hcc] at b1 b2
-      have : i % 16384 = i' % 16384 := by omega
-      exact hne (by rw [← Nat.div_add_mod i 16384, ← Nat.div_add_mod i' 16384, hcc, this])
-    · exact (hA.sep _ (hcN hi) q a3).2 _ (hcN hi') (Ne.symm hcc) b3
-  · exact dsrc_cell h hT hE (inRange_off0 hj (by decide)) (drow_rowWhere hX hE hA J hi hq).2
-
-/-- **The trampoline's reads are off the rows and the dispatcher's `WORKER_ID`**: a frame word (no cell, a fixed byte, is
-`low`) or an `DSrc` byte (`dsrc_cell`). -/
-theorem drow_readsOff (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
-    (hD : DstOk (tblCtx C D.t σT d0) σ hc cp dp dJ) {md : MachineData} (J : JobSt S C m D.t hv dp cp σ md)
-    {q : BitVec 64} (hq : (tLayout D.t C hv dp cp).Reads .drow q) :
-    (∀ i, (tLayout D.t C hv dp cp).pos 0 ≤ i → i < (tLayout D.t C hv dp cp).pos (tLayout D.t C hv dp cp).n →
-      ¬ rowReg .drow cp i q) ∧ ¬ InRange C.cell 8 q := by
-  have hP := h.toAppendCallPre
-  refine ⟨fun i h0 hi ↦ (tabCtx hX.tab.kind hP J).inv.apart q hq i h0 hi, fun hc ↦ ?_⟩
-  rcases drow_readsWhere hX hP hE hD J hq with hf | ⟨-, hm⟩
-  · exact (hP.fixed q (.inl (.inr (.inr (.inr (.inl hc)))))).2.2.2.1 (frame_scr' hP hf)
-  · exact dsrc_cell h hT hE hc hm
-
-/-- **The job's claims are confined** to their tasks' rows and the trampoline's reads, none of them the dispatcher's
-`WORKER_ID` (`XHead.confinedR` for the table). -/
-theorem drow_confinedR (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
-    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
-      (chunksOf (tblCtx C D.t σT d0).E) dJ)
-    (hD : DstOk (tblCtx C D.t σT d0) σ hc cp dp dJ) {md : MachineData} (J : JobSt S C m D.t hv dp cp σ md) :
-    Confined (appendEff .drow cp (C.bytes D.t) (tLayout D.t C hv dp cp).pos (tLayout D.t C hv dp cp).len
-        (tLayout D.t C hv dp cp).n)
-      (appendW .drow cp (tLayout D.t C hv dp cp).pos (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n)
-      (fun _ ↦ (tLayout D.t C hv dp cp).Reads .drow) C.cell := by
-  obtain ⟨c1, c2, c3⟩ := regions_confined
-    (((rows_taskRegions (drow_rowsApart hX h hT hE hA J) (C.bytes D.t)).ranges
-      (tabCtx hX.tab.kind h.toAppendCallPre J).hc.disjoint) (tLayout D.t C hv dp cp).n)
-  exact ⟨c1, fun c d d' hdd p hw ↦ c2 c d d' (fun p hp ↦ hdd p (hp.elim False.elim .inr)) p hw,
-    fun c i hi ↦ ⟨(c3 c i hi).1, fun hR ↦ (drow_readsOff hX h hT hE hD J hR).2 (inRange_off0 hi (by decide))⟩⟩
-
-/-- **`hap` for the job**: claims on ranges apart do not race (`XHead.hap` for the table). -/
-theorem drow_hap (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
-    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
-      (chunksOf (tblCtx C D.t σT d0).E) dJ)
-    (hD : DstOk (tblCtx C D.t σT d0) σ hc cp dp dJ) {md : MachineData} (J : JobSt S C m D.t hv dp cp σ md) :
-    ∀ c c', ClaimOf C.T (tLayout D.t C hv dp cp).n c → ClaimOf C.T (tLayout D.t C hv dp cp).n c' → RangesApart c c' →
-      ∀ q, appendW .drow cp (tLayout D.t C hv dp cp).pos (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n c q →
-        ¬ appendW .drow cp (tLayout D.t C hv dp cp).pos (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n c' q ∧
-          ¬ (tLayout D.t C hv dp cp).Reads .drow q := by
-  have X := tabCtx hX.tab.kind h.toAppendCallPre J
-  intro c c' _ _ hra q hw
-  have ht := (rows_taskRegions (drow_rowsApart hX h hT hE hA J) (C.bytes D.t)).ranges X.hc.disjoint (tLayout D.t C hv dp cp).n
-  obtain ⟨t, h1, h2, htn, hr⟩ := hw
-  refine ⟨fun ⟨t', h1', h2', htn', hr'⟩ ↦ ht.disjoint t t' htn htn' (fun e ↦ ?_) q hr hr', fun hR ↦ ?_⟩
-  · subst e
-    unfold RangesApart at hra
-    omega
-  · obtain ⟨e, he1, -, hen, hrr⟩ := hr
-    exact (drow_readsOff hX h hT hE hD J hR).1 e ((X.hc.pos_zero_le t).trans he1) hen hrr
-
-end
 
 section
 variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
@@ -171,7 +58,9 @@ theorem AtDOpen.dispatch (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd 
   have J := (r.jobSt hX.tab.kind hP hE).1
   have hA := O.dispatchAt h hT
   rw [hX.tab.kind] at hA
-  have hcf := drow_confinedR hX h hT hE r.a r.dst J
+  have hcf := job_confinedR h hT hE.jobLoop r.a r.dst J
+  have hap := job_hap h hT hE.jobLoop r.a r.dst J
+  rw [hX.tab.kind] at hcf hap
   have hv0 := hvals hrf
   have hsp : rspOf (P.view K0 C Sd o.data) + 8#64 = C.F := by rw [hrsp, BitVec.sub_add_cancel]
   have eS : (slot C.F 24).toNat = C.F.toNat + 24 := by
@@ -192,7 +81,7 @@ theorem AtDOpen.dispatch (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd 
   refine (ClaimRunIn.dispatch hd hA
     (Drow.trampoline_in hpT rt h56 (tLayout D.t C hv dp cp) (Parts.tpos_consecutive (C.Q D.t) (C.start D.t)) (Tbl.vt D.t)
       C.cell)
-    hcf (drow_hap hX h hT hE r.a r.dst J) J1 J2).mono fun s hst ↦ ?_
+    hcf hap J1 J2).mono fun s hst ↦ ?_
   rcases hst with hst | ⟨hpc, hI, hWt, hE', hwk⟩
   · exact hst.elim
   obtain ⟨hrsp', hr13', hrbp', hdf', h24⟩ := drow_wait_out hX hcode hI hpc
@@ -232,9 +121,4 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.dsrc_cell
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_rowsApart
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_readsOff
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_confinedR
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_hap
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.dispatch

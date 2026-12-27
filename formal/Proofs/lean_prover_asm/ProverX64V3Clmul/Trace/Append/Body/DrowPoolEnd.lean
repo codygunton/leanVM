@@ -30,6 +30,27 @@ variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C
   {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
   {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem}
 
+/-- **Where a row is** at `POOL`'s test: in a chunk, a block live at `σ` whose bytes are `DSrc` (an old chunk is a block of
+the table; a new one is in the old buffer or `Fresh` at the resize's start). -/
+theorem drow_rowWhere (hX : P.Ok) (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
+    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
+      (chunksOf (tblCtx C D.t σT d0).E) dJ)
+    {md : MachineData} (J : JobSt S C m D.t hv dp cp σ md) {i : Nat}
+    (hi : i < (tLayout D.t C hv dp cp).pos (tLayout D.t C hv dp cp).n) {q : BitVec 64} (hq : rowReg .drow cp i q) :
+    InLive σ q ∧ DSrc D.t C m0 σL q := by
+  rw [← hX.tab.kind] at hq
+  exact job_rowWhere hE.jobLoop hA J hi hq
+
+/-- **Where a job byte is** at `POOL`'s test: a frame word, or in a block live at `σ` whose bytes are `DSrc`. -/
+theorem drow_jWhere (hX : P.Ok) (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
+    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
+      (chunksOf (tblCtx C D.t σT d0).E) dJ)
+    (hD : DstOk (tblCtx C D.t σT d0) σ hc cp dp dJ) {md : MachineData} (J : JobSt S C m D.t hv dp cp σ md)
+    {q : BitVec 64} (hq : (tLayout D.t C hv dp cp).J .drow q) :
+    InRange (slot C.F 64) 88 q ∨ (InLive σ q ∧ DSrc D.t C m0 σL q) := by
+  rw [← hX.tab.kind] at hq
+  exact (job_jWhere h hE.jobLoop hA hD J hq).imp_left (JobFr.wide h.frameFit)
+
 /-- **A byte of the chunks' buffer is `DSrc`**: the old buffer's, or `Fresh` at the resize (`TRaw.loose`'s case). -/
 theorem buf_dsrc (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
     (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
@@ -39,12 +60,12 @@ theorem buf_dsrc (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv 
   have hmem : (hc.ptr, 24 * hc.cap.toNat) ∈ hc.block 24 := by
     simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
   have oldM : InRegions ((C.hc0 D.t).block 24) q → DSrc D.t C m0 σL q := fun hold ↦
-    dsrc_of_fresh hE (.inr (.inr hold))
+    src_of_fresh hE.jobLoop (.inr (.inr hold))
   by_cases hbT : (hc.ptr, 24 * hc.cap.toNat) ∈ σT.live
   · by_cases hold : InRegions ((C.hc0 D.t).block 24) q
     · exact oldM hold
     · exact absurd ⟨_, hmem, hq⟩ (hA.fixed q ⟨_, hbT, hq⟩ hold).2.1
-  · exact dsrc_of_fresh hE (hA.growR _ (hA.live _ hmem).1 hbT q hq)
+  · exact src_of_fresh hE.jobLoop (hA.growR _ (hA.live _ hmem).1 hbT q hq)
 
 /-- **A byte off `DrainEnd.run`'s exceptions and the release's writes** (`drain`'s stack, the `Pool`, `LateFree`, `RtMem` at the
 view `md`) is, after the release, as in `doneTo` of the view. -/
@@ -173,8 +194,8 @@ theorem drow_poolEnd (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite rt
   have srcCls : ∀ q, InLive σ q → DSrc D.t C m0 σL q →
       ¬ scratch md (Sd + drainFrame) q ∧ ¬ PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q ∧ ¬ RtMem σ C.T l md.dmem q := by
     intro q ⟨b, hb, hin⟩ hq
-    have lo := loose_off (D := D) h hT (dsrc_loose hT hE hq)
-    have off := dsrc_off h hT hE hlo hway.rt hb hin hq
+    have lo := src_apart D.t h hT (tsrc_loose hT hE.jobLoop hq)
+    have off := src_off h hT hE.jobLoop hlo hway.rt hb hin hq
     refine ⟨fun hs ↦ lo.2.1 (dsub hs), lo.1, ?_⟩
     rintro (ho | hn | ⟨i, hi, hl⟩)
     · exact off.1 ho

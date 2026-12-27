@@ -71,7 +71,7 @@ theorem drow_poolOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
   simp only [show (tLayout D.t C hv dp cp).chunkPtr = cp from rfl] at e
   rw [e] at hso
   refine (hso q fun hx ↦ ?_).trans
-    (doneTo_out hcon (fun _ _ hi hr ↦ notLoose (dsrc_loose hT hE (drow_rowWhere hX hE r.a J hi hr).2)) _ _ _ _)
+    (doneTo_out hcon (fun _ _ hi hr ↦ notLoose (tsrc_loose hT hE.jobLoop (drow_rowWhere hX hE r.a J hi hr).2)) _ _ _ _)
   rcases hx with hx | hx | hx | ⟨hx, -⟩
   · exact h'.1 (drain_sub hP hrsp (scratchRet_of_scratch hx)).1
   · rw [hrdi] at hx
@@ -180,15 +180,15 @@ theorem drow_lockOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
         have hin : InRange hc.ptr (24 * hc.cap.toNat) q := by
           unfold InRange centry at *
           bv_omega
-        exact notLoose (dsrc_loose hT hE (buf_dsrc hE a hin))
+        exact notLoose (tsrc_loose hT hE.jobLoop (buf_dsrc hE a hin))
     have hmE : (stE.data.dmem.get? q).isSome := hkE q hmS
     have nd : ¬ InRange dp (8 * chunksOf (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0)) q := fun hd ↦
-      notLoose (dsrc_loose hT hE (dsrc_of_fresh hE (r.dst.fresh q hd)))
+      notLoose (tsrc_loose hT hE.jobLoop (src_of_fresh hE.jobLoop (r.dst.fresh q hd)))
     have nt : ¬ InRange hv.ptr (32 * hv.cap.toNat) q := fun ht' ↦ by
       have hc0 : hv.cap ≠ 0 := fun e ↦ by rw [e] at ht'; unfold InRange at ht'; simp at ht'
       have hmem : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := by
         simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
-      exact notLoose (dsrc_loose hT hE ((hl.freshT q ⟨_, hmem, ht'⟩).elim .inl fun h1 ↦ .inr (.inl h1)))
+      exact notLoose (tsrc_loose hT hE.jobLoop ((hl.freshT q ⟨_, hmem, ht'⟩).elim .inl fun h1 ↦ .inr (.inl h1)))
     obtain ⟨e1, m1, o1⟩ : d1.get? q = stE.data.dmem.get? q ∧ (d1.get? q).isSome ∧ ¬ σ1.own q := by
       rcases hdst with ⟨-, rfl, rfl⟩ | ⟨-, x1⟩
       · exact ⟨rfl, hmE, ho2⟩

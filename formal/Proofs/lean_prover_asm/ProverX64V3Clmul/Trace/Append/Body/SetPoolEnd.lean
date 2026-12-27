@@ -16,7 +16,7 @@ job's facts (`SRaw.clG`) give what the fix-up reads (`XClG`). `sf_run` then reac
 
 - `appendEff_tilesK`: `appendEff_tiles` for rows of any kind.
 - `SRaw.clG`: what the fix-up reads (`XClG`, the header `64` above the `RowSet`) and the parts' array at `F + 88`, at `POOL`'s test.
-- `sbuf_ssrc`: a byte of the chunks' buffer is `SSrc` (the old buffer's, or `Fresh` at the resize).
+- `sbuf_ssrc`: a byte of the chunks' buffer is `DSrc` (the old buffer's, or `Fresh` at the resize).
 - `set_poolKeep`: a byte off the exceptions is as in `doneTo` of the view.
 - `set_poolEnd`: the rows done and the fix-up's end.
 -/
@@ -59,20 +59,20 @@ theorem SRaw.clG (h : AppendCallPre rt S Sw Sd C m) (hE : SLoopEndAt rt S C m σ
     r.it1 rT.job.la rT.itNL rT.hdrNL (rT.frameW h (by omega) hwtls) (rT.frameW h (by omega) hwsf)
     (rT.frameW h (by omega) hwend), rT.frameW h (by omega) hwpp⟩
 
-/-- **A byte of the chunks' buffer is `SSrc`**: the old buffer's, or `Fresh` at the resize (`TRaw.loose`'s case). -/
+/-- **A byte of the chunks' buffer is `DSrc`**: the old buffer's, or `Fresh` at the resize (`TRaw.loose`'s case). -/
 theorem sbuf_ssrc (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l)
     (hA : AState rt S m (setKr C m) (tblCtx C .set σT d0) σ hc cp (chunksOf (tblCtx C .set σT d0).E) (chunksOf (tblCtx C .set σT d0).E) dJ)
-    {q : BitVec 64} (hq : InRange hc.ptr (24 * hc.cap.toNat) q) : SSrc C m0 σL q := by
+    {q : BitVec 64} (hq : InRange hc.ptr (24 * hc.cap.toNat) q) : DSrc .set C m0 σL q := by
   have hc0 : hc.cap ≠ 0 := fun e ↦ by rw [e] at hq; unfold InRange at hq; simp at hq
   have hmem : (hc.ptr, 24 * hc.cap.toNat) ∈ hc.block 24 := by
     simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
-  have oldM : InRegions ((C.hc0 .set).block 24) q → SSrc C m0 σL q := fun hold ↦
-    ssrc_of_fresh hE (.inr (.inr hold))
+  have oldM : InRegions ((C.hc0 .set).block 24) q → DSrc .set C m0 σL q := fun hold ↦
+    src_of_fresh hE.jobLoop (.inr (.inr hold))
   by_cases hbT : (hc.ptr, 24 * hc.cap.toNat) ∈ σT.live
   · by_cases hold : InRegions ((C.hc0 .set).block 24) q
     · exact oldM hold
     · exact absurd ⟨_, hmem, hq⟩ (hA.fixed q ⟨_, hbT, hq⟩ hold).2.1
-  · exact ssrc_of_fresh hE (hA.growR _ (hA.live _ hmem).1 hbT q hq)
+  · exact src_of_fresh hE.jobLoop (hA.growR _ (hA.live _ hmem).1 hbT q hq)
 
 /-- **A byte off `DrainEnd.run`'s exceptions and the release's writes** (`drain`'s stack, the `Pool`, `LateFree`, `RtMem` at the
 view) is, after the release, as in `doneTo` of the view. -/
@@ -193,22 +193,22 @@ theorem set_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
       · exact fo.1 ho
       · exact isSome_not_isNone (hKv q hm) hn
       · exact fo.2.1 (lineLive hi hl)
-  -- A live byte of `SSrc`: off everything.
-  have srcCls : ∀ q, InLive σ q → SSrc C m0 σL q →
+  -- A live byte of `DSrc`: off everything.
+  have srcCls : ∀ q, InLive σ q → DSrc .set C m0 σL q →
       ¬ scratch md (Sd + drainFrame) q ∧ ¬ PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q ∧ ¬ RtMem σ C.T l md.dmem q := by
     intro q ⟨b, hb, hin⟩ hq
-    have lo := looseS_off h hT (ssrc_loose hT hE hq)
-    have off := ssrc_off h hT hE hlo hway.rt hb hin hq
+    have lo := src_apart .set h hT (tsrc_loose hT hE.jobLoop hq)
+    have off := src_off h hT hE.jobLoop hlo hway.rt hb hin hq
     refine ⟨fun hs ↦ lo.2.1 (dsub hs), lo.1, ?_⟩
     rintro (ho | hn | ⟨i, hi, hl⟩)
     · exact off.1 ho
     · exact isSome_not_isNone (hKv q (BarFix.mapped (J.la.2.2 b hb).1 hin)) hn
     · exact off.2.2 i hi (.inr hl)
-  -- The job's bytes: a frame word or a live `SSrc` byte.
+  -- The job's bytes: a frame word or a live `DSrc` byte.
   have rowsDone : ∀ q, (tLayout .set C hv dp cp).J .srow q →
       s'.data.dmem.get? q = (doneTo .srow (tLayout .set C hv dp cp) 0 (tLayout .set C hv dp cp).n 0 md.dmem).get? q := by
     intro q hq
-    rcases set_jWhere hP hE r.a r.dst J hq with hf | ⟨hl, hm⟩
+    rcases (job_jWhere hP hE.jobLoop r.a r.dst J hq).imp_left (JobFr.wide hP.frameFit) with hf | ⟨hl, hm⟩
     · have hfr : InRange (C.F - 8#64) 176 q := by
         have := hF.lo
         have := hF.hi

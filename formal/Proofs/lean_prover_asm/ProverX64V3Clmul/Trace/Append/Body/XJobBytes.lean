@@ -393,11 +393,10 @@ theorem XHead.invView (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
 
 end
 
-/-- **`ClaimRunIn.dispatch`'s `hInv`** from the job's invariant at the view: a memory that agrees with the view on what a claim
-reads and writes, and maps the job's bytes, holds the invariant. -/
-theorem appendInv_agree {L : AppendLayout} {d0 : DataMem} (hinv : AppendInv .drow L d0) {P : Claim → Prop} :
-    ∀ c d, P c → (∀ q, L.Reads .drow q ∨ appendW .drow L.chunkPtr L.pos L.len L.n c q → d.get? q = d0.get? q) →
-      (∀ q, L.J .drow q → (d.get? q).isSome) → AppendInv .drow L d := fun _ _ _ hag hJ ↦
+/-- **`ClaimRunIn.dispatch`'s `hInv`** from the job's invariant at the view, for rows of any kind `k`: a memory that agrees with the view on what a claim reads and writes, and maps the job's bytes, holds it. -/
+theorem appendInv_agree {k : RowKind} {L : AppendLayout} {d0 : DataMem} (hinv : AppendInv k L d0) {P : Claim → Prop} :
+    ∀ c d, P c → (∀ q, L.Reads k q ∨ appendW k L.chunkPtr L.pos L.len L.n c q → d.get? q = d0.get? q) →
+      (∀ q, L.J k q → (d.get? q).isSome) → AppendInv k L d := fun _ _ _ hag hJ ↦
   ⟨hinv.env.of_agree hinv.srcFit hinv.offsFit fun p hp ↦ hag p (.inl hp),
     fun i h0 hi _ hj ↦ hJ _ (.inr ⟨i, h0, hi, NativeRustcX64.Sym.Cfg.inRange_base_add hj⟩),
     fun t ht _ hj ↦ hJ _ (.inl (.inr ⟨t, ht, .inl (NativeRustcX64.Sym.Cfg.inRange_base_add hj)⟩)),

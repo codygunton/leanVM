@@ -12,10 +12,10 @@ returns from the view of `drain`'s call:
 - `set_wayOut`: `PoolWay` at the wait's `out` for `σ2` and `l2`: the view's `PoolWay` (for the job's runtime `σ` and the loop's
   lines `l`), then the dispatch's step (`CallSince.dispatch`); the `Pool`'s `workers` and `len` words, the vtables' `call` slots, the
   statics, `WORKER_ID`, the words only the threads read and the dispatcher's entry of the array are the view's (`DrainEnd.run`: none
-  is on `drain`'s stack, the counter or the counts, `LateFree`, `RtMem` or a row: a row's byte is `SSrc`, so `Loose` at the entry,
+  is on `drain`'s stack, the counter or the counts, `LateFree`, `RtMem` or a row: a row's byte is `DSrc`, so `Loose` at the entry,
   and these are not);
 - `set_poolWay`: then the release (`PoolWay.of_release`), the fix-up (`PoolWay.of_writeL`: `IN_TASK`, the table's length, the chunks'
-  entries) and the frees (`PoolWay.of_freeW`: `dst`'s and the tasks' blocks, their bytes `SSrc`, so `Loose` at the entry, no block
+  entries) and the frees (`PoolWay.of_freeW`: `dst`'s and the tasks' blocks, their bytes `DSrc`, so `Loose` at the entry, no block
   live at the entry that `PoolWay` keeps live, and no line of `l2`) to `.LRowSetAppend_321`, for the frees' last runtime `σF`;
 - `set_linesOff`: the lines `l2` are none of the later tables' blocks nor the parts' (`LinesOff C l2 .deref`).
 -/
@@ -78,9 +78,9 @@ theorem set_wayOut (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : 
     · exact BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) (by decide)
     · exact BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolEntry; omega) (by decide)
     · exact BarFix.sub hx (by unfold ProverAsm.Runtime.poolBytes poolExited; omega) (by decide)
-  -- A byte not `Loose` at the entry is in no row (a row's byte is `SSrc`).
+  -- A byte not `Loose` at the entry is in no row (a row's byte is `DSrc`).
   have rowsOff : ∀ {q : BitVec 64}, ¬ Loose C.σ C.T C.lines C.regs m.dmem q → OffRows .srow (tLayout .set C hv dp cp) q :=
-    fun hn _ _ hi hr ↦ hn (ssrc_loose hT hE (set_rowWhere hE r.a J hi hr).2)
+    fun hn _ _ hi hr ↦ hn (tsrc_loose hT hE.jobLoop (job_rowWhere hE.jobLoop r.a J hi hr).2)
   -- A byte that is none of the run's exceptions and not `Loose`: the view's.
   have outEq : ∀ q, ¬ scratchRet m (S + 224) q →
       ¬ (InRange (C.p + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts C.p q) → ¬ LateFree σ C.wp C.T C.tbs q →
@@ -239,13 +239,13 @@ theorem set_wayOut (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : 
       exact hfx.2.2.1 ⟨b, hb, hq0⟩
     · exact inRange_live_apart hla (h.blk_live hrg'') hb (fun e' ↦ hnr (e' ▸ hrg)) h1 hq0
 
-/-- **A live block of `SSrc` bytes at the `SET` job's runtime `σ`**, for the dispatch's result to `σ2` and `l2`: live at `σ2`,
+/-- **A live block of `DSrc` bytes at the `SET` job's runtime `σ`**, for the dispatch's result to `σ2` and `l2`: live at `σ2`,
 none of `l2`'s lines (a line of `l2` is `RtMem` at the view), and none of the blocks live at the entry that `PoolWay` keeps
-(those are live at `σL`, where an `SSrc` byte is in no live block but the `RowSet`'s and the parts', which are regions). -/
+(those are live at `σL`, where an `DSrc` byte is in no live block but the `RowSet`'s and the parts', which are regions). -/
 theorem set_srcBlk (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : MachineData}
     (w : SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o) {s : MachineState} {σ2 : RtState}
     {l2 : Nat → BitVec 64 × Nat} (dd : SDispatched K0 rt Sd C hv l σ cp dp o s σ2 l2)
-    {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hf : ∀ q, InRange b.1 b.2 q → SSrc C m0 σL q) :
+    {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hf : ∀ q, InRange b.1 b.2 q → DSrc .set C m0 σL q) :
     b ∈ σ2.live ∧ (∀ i < C.T, 0 < (l2 i).2 → lineBlock (l2 i) ≠ b) ∧
       ∀ b0 ∈ C.σ.live, (∀ i < C.T, b0 ≠ lineBlock (C.lines i)) → b0 ∉ C.regs → b0 ≠ b := by
   obtain ⟨hE, hs, r, hKv, -, w1, -, -, -, -⟩ := w
@@ -261,7 +261,7 @@ theorem set_srcBlk (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : 
   have hla := J.la
   have hpos : 0 < b.2 := (hla.2.2 _ hb).2.2.2.2.1
   have hq0 : InRange b.1 b.2 b.1 := by unfold InRange; simp; omega
-  have off := fun {q} (hin : InRange b.1 b.2 q) ↦ ssrc_off h hT hE hlo w1.rt hb hin (hf q hin)
+  have off := fun {q} (hin : InRange b.1 b.2 q) ↦ src_off h hT hE.jobLoop hlo w1.rt hb hin (hf q hin)
   refine ⟨hlive2 b hb fun i hi e ↦ (off hq0).2.2 i hi (.inr (e ▸ hq0)), fun i hi _ e ↦ ?_, fun b0 hb0 hnl hnr e ↦ ?_⟩
   · have hin : InRange (lineBlock (l2 i)).1 (lineBlock (l2 i)).2 b.1 := e ▸ hq0
     rcases hlines2 i hi _ hin with h1 | h1 | ⟨j, hj, h1⟩
@@ -355,8 +355,8 @@ theorem set_poolWay (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o :
         simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
       have hb := (a.live _ hmem).1
       have hm := sbuf_ssrc hE a hin
-      have off := ssrc_off h hT hE hlo w1.rt hb hin hm
-      refine ⟨.inr (.inl (ssrc_loose hT hE hm)), fun ho ↦ ?_,
+      have off := src_off h hT hE.jobLoop hlo w1.rt hb hin hm
+      refine ⟨.inr (.inl (tsrc_loose hT hE.jobLoop hm)), fun ho ↦ ?_,
         GotApart.mono ((rT.rtAt hP hE).2.2.2.1 _ hb) fun p hp ↦ by rw [eq_of_inRange_one hp]; exact hin⟩
       rcases hown2 q ho with h1 | h1 | ⟨i, hi, h1⟩
       · exact off.1 h1
@@ -364,20 +364,20 @@ theorem set_poolWay (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o :
       · exact off.2.2 i hi (.inr h1)
   -- `dst`'s free.
   set N := chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) with hN
-  have dstSrc : ∀ q, InRange dp (8 * N) q → SSrc C m0 σL q := fun q hq ↦ ssrc_of_fresh hE (r.dst.fresh q hq)
+  have dstSrc : ∀ q, InRange dp (8 * N) q → DSrc .set C m0 σL q := fun q hq ↦ src_of_fresh hE.jobLoop (r.dst.fresh q hq)
   have w1' : PoolWay rt C m σ1 l2 d1 := by
     rcases hdst with ⟨-, rfl, rfl⟩ | ⟨h0, x1⟩
     · exact wE
     · have hb := r.dst.live (Nat.pos_of_ne_zero h0)
       obtain ⟨hb2, hlb, hne⟩ := set_srcBlk h w dd hb dstSrc
-      exact PoolWay.of_freeW h hT wE x1 hb2 (fun q hq ↦ ssrc_loose hT hE (dstSrc q hq)) hne hlb
+      exact PoolWay.of_freeW h hT wE x1 hb2 (fun q hq ↦ tsrc_loose hT hE.jobLoop (dstSrc q hq)) hne hlb
   -- The tasks' free.
   rcases htask with ⟨-, rfl, rfl⟩ | ⟨h0, x2⟩
   · exact w1'
   · have hc0 : hv.cap ≠ 0 := fun e ↦ h0 (by rw [e]; rfl)
     have hmem : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := by
       simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
-    have tSrc : ∀ q, InRange hv.ptr (32 * hv.cap.toNat) q → SSrc C m0 σL q :=
+    have tSrc : ∀ q, InRange hv.ptr (32 * hv.cap.toNat) q → DSrc .set C m0 σL q :=
       fun q hq ↦ (hl.freshT q ⟨_, hmem, hq⟩).elim .inl fun h1 ↦ .inr (.inl h1)
     have hbT := (J.tlive _ hmem).1
     obtain ⟨hb2, hlb, hne⟩ := set_srcBlk h w dd hbT tSrc
@@ -400,7 +400,7 @@ theorem set_poolWay (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o :
       rcases hdst with ⟨-, rfl, -⟩ | ⟨-, x1⟩
       · exact hb2
       · rw [x1.live]; exact (List.mem_erase_of_ne tneD).mpr hb2
-    exact PoolWay.of_freeW h hT w1' x2 hb1 (fun q hq ↦ ssrc_loose hT hE (tSrc q hq)) hne hlb
+    exact PoolWay.of_freeW h hT w1' x2 hb1 (fun q hq ↦ tsrc_loose hT hE.jobLoop (tSrc q hq)) hne hlb
 
 /-- **The lines `l2` that the pooled `SET` dispatch's `DrainEnd` returns are none of the later tables' blocks nor the parts'**
 (`LinesOff C l2 .deref`): such a block is live at the loop's start `σL` (`TabGap`) and at the job's runtime `σ`, so its bytes are

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.DrowOpening
-public import ProverX64V3Clmul.Trace.Append.Body.DrowViewJob
+public import ProverX64V3Clmul.Trace.Append.Body.JobDispatch
 public import ProverX64V3Clmul.Trace.Append.Body.DrowRelease
 public import ProverX64V3Clmul.Trace.Append.Body.XRelSel
 
@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XRelSel
 
 `AtDOpen.openJob`: from the opening `o` (`AtDOpen`), with `MPubAt`'s own job witnesses destructured once (the runtime `σ`,
 the chunks `cp`, `dst` at `dp`), the `Opening` at the view `P.view K0 C Sd o` (`drow_opening`) and the job's `JobOk` and
-invariant there (`drow_viewJob`), for the tasks' loop's lines `l`. `dview_agree`, `dview_st`: the view's memory against
+invariant there (`job_viewJob`), for the tasks' loop's lines `l`. `dview_agree`, `dview_st`: the view's memory against
 `POOL`'s test. `dopen_poison`, `dopen_resultFree`: the lock's poison byte and the result mutex at the opening, from the
 loop's start.
 -/
@@ -26,7 +26,7 @@ section
 variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The view's memory is `POOL`'s test's** off the `Pool`'s memory and the frame's stack, and on the job's words from
-`F + 56` to `F + 152` (`drow_viewJob`'s `hag`). -/
+`F + 56` to `F + 152` (`job_viewJob`'s `hag`). -/
 theorem dview_agree (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (K0 : Nat) {σT : RtState} {d0 : DataMem}
     {st : MachineState} (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {n : Nat} {mL : MachineData}
     {o : MachineState} (hd : mL.dmem = st.data.dmem) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false)
@@ -124,8 +124,9 @@ theorem AtDOpen.openJob (hX : P.Ok) {K0 : Nat} (h : AppendCallSite rt S Sw Sd C 
   obtain ⟨hK, w, hpw, -⟩ := dview_mem_facts hX (Sw := Sw) (Sd := Sd) h hT K0 hs hd hrspL hdfL x
   obtain ⟨hrsp, -, hr13, -, hrbp, -⟩ := dview_regs hX (C := C) (Sd := Sd) K0 x hdfL
   have hag := dview_agree hX (Sw := Sw) (Sd := Sd) h hT K0 hs hd hrspL hdfL x
-  have J := drow_viewJob hX (dp := dp) h hT hE ((hE.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT).2) hs hA hD hKJ hSJ hXW hKs hSs hK hag
-    hrsp O
+  have J := job_viewJob h hT hE.jobLoop hA hD (r.jobSt hX.tab.kind h.toAppendCallPre hE).1 hK
+    (fun q hp hq ↦ hag q hp (hq.imp_right (JobFr.wide56 h.toAppendCallPre.frameFit))) hrsp O
+  rw [hX.tab.kind] at J
   have hF : FrameFit S C.F := h.toAppendCallPre.frameFit
   have hmem := dview_mem (P := P) (C := C) (Sd := Sd) K0 o.data
   -- The guard's word: the window's, off the return slot.

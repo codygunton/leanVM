@@ -14,7 +14,7 @@ next table's entry. The runtime's state for the frees is the one `DrainEnd` retu
   words from `p + 536`, not `RtMem` at the view: `PoolWay.since`) and the fix-up's (`IN_TASK`, the table's length, the chunks'
   entries: the table's bytes, `TTab D.t`, not `RtMem` at the view). The frame and the header: mapped (`DrainEnd.saved`), not
   `σ2`'s, in no block live at `σ2`.
-- `dst` and the tasks' block are live at `σ2` (`RtStep`: live at `σ`, and no worker's line: their bytes are `DSrc`, `dsrc_off`).
+- `dst` and the tasks' block are live at `σ2` (`RtStep`: live at `σ`, and no worker's line: their bytes are `DSrc`, `src_off`).
 - The frame's words that the tests read (`F + 104`, `F + 112`, `F + 56`, `F + 64`) are `POOL`'s test's (`drow_poolEnd`).
 - A table's bytes (`TTab D.t`) at the next table's entry are the fix-up end's.
 
@@ -45,8 +45,8 @@ theorem chunk_dsrc (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL h
     exact .inr (.inr ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc0, rfl⟩)),
       hin⟩)
   · by_cases hL : InLive σT q
-    · exact dsrc_of_fresh hE (.inr (.inr (hA.new c (by show C.c0 D.t ≤ c; omega) hcN q hin hL)))
-    · exact dsrc_of_fresh hE (hA.growR _ (hA.chunks c hcN) (fun hb ↦ hL ⟨_, hb, hin⟩) q hin)
+    · exact src_of_fresh hE.jobLoop (.inr (.inr (hA.new c (by show C.c0 D.t ≤ c; omega) hcN q hin hL)))
+    · exact src_of_fresh hE.jobLoop (hA.growR _ (hA.chunks c hcN) (fun hb ↦ hL ⟨_, hb, hin⟩) q hin)
 
 /-- **A byte of the `Pool` is not `RtMem` at the view** for the job's runtime `σ` and the loop's lines `l`: mapped at
 `POOL`'s test (`DPool.pool`), and neither `σ`'s nor in a line of `l` (those are `Loose` at the entry, `PoolWay.since`; the
@@ -130,7 +130,7 @@ theorem drow_poolDrop (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite r
   -- A live `DSrc` byte is in no line.
   have srcLine : ∀ {b : BitVec 64 × Nat}, b ∈ σ.live → ∀ {q}, InRange b.1 b.2 q → DSrc D.t C m0 σL q →
       ∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q := fun {_} hb {_} hin hm i hi hq ↦
-    (dsrc_off h hT hE hlo hway.rt hb hin hm).2.2 i hi (.inr hq)
+    (src_off h hT hE.jobLoop hlo hway.rt hb hin hm).2.2 i hi (.inr hq)
   -- `RtMem` of `σ` at the view: not of what is mapped at `POOL`'s test, not `σ`'s and in no line.
   have offRt : ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q →
       (∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q) → ¬ RtMem σ C.T l md.dmem q := by
@@ -291,7 +291,7 @@ theorem drow_poolDrop (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite r
     exact srcLine hb hin (hf b.1 hin) i hi hin'
   have hl1 : N ≠ 0 → (dp, 8 * N) ∈ σ2.live := fun h0 ↦
     hlive2 _ (r.dst.live (Nat.pos_of_ne_zero h0)) (notLine (r.dst.live (Nat.pos_of_ne_zero h0))
-      (by show 0 < 8 * N; omega) fun q hq ↦ dsrc_of_fresh hE (r.dst.fresh q hq))
+      (by show 0 < 8 * N; omega) fun q hq ↦ src_of_fresh hE.jobLoop (r.dst.fresh q hq))
   have hp := hX.tab.pD hcode
   have e44 : K0 + D.oE + xFC.iEnd = K0 + D.oD + 2 := by
     have : D.oE + xFC.iEnd = D.oD + 2 := hX.tab.kDrop

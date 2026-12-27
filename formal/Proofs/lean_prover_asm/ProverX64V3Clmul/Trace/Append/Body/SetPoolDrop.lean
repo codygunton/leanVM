@@ -11,13 +11,13 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetPoolEnd
 
 - `SFreed`: the frees' end: the fix-up's end `stE`, each free (or a capacity `0`), the registers, `RsRt` at `σF`, the `SET`
   table's bytes (`TTab .set`) as at the fix-up's end, the frame's words below the guard's as at `POOL`'s test.
-- `schunk_ssrc`: a byte of a chunk is `SSrc` (an old chunk of the `RowSet`, the old buffer's, or `Fresh` at the resize).
+- `schunk_ssrc`: a byte of a chunk is `DSrc` (an old chunk of the `RowSet`, the old buffer's, or `Fresh` at the resize).
 - `PoolWay.poolRt`: a byte of the `Pool` is not `RtMem` where `PoolWay` holds.
 - `RsRt` at the fix-up's end for `σ2`: `RtAt` from `RtStep` at the dispatch's end, through the release's writes (the `Pool`'s
   words from `p + 536`, not `RtMem` at the view) and the fix-up's (`IN_TASK`, the table's length, the chunks' entries: the table's
   bytes, `TTab .set`, not `RtMem` at the view). The frame and the header: mapped (`DrainEnd.saved`), not `σ2`'s, in no block live
   at `σ2`.
-- `dst` and the tasks' block are live at `σ2` (`RtStep`: live at `σ`, and no worker's line: their bytes are `SSrc`, `ssrc_off`).
+- `dst` and the tasks' block are live at `σ2` (`RtStep`: live at `σ`, and no worker's line: their bytes are `DSrc`, `src_off`).
 - The frame's words that the tests read (`F + 104`, `F + 112`, `F + 56`, `F + 64`) are `POOL`'s test's (`set_poolEnd`).
 - `AtSOpen.dropped`: all of it from the opening, the dispatch applied once.
 
@@ -70,19 +70,19 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
   {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
   {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem}
 
-/-- **A byte of a chunk is `SSrc`**: an old chunk of the `RowSet` (`sfBlk .set`), in the old buffer, or `Fresh` at the resize
+/-- **A byte of a chunk is `DSrc`**: an old chunk of the `RowSet` (`sfBlk .set`), in the old buffer, or `Fresh` at the resize
 (`TRaw.loose`'s case). -/
 theorem schunk_ssrc (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l)
     (hA : AState rt S m (setKr C m) (tblCtx C .set σT d0) σ hc cp (chunksOf (tblCtx C .set σT d0).E) (chunksOf (tblCtx C .set σT d0).E) dJ)
     {c : Nat} (hcN : c < chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) {q : BitVec 64}
-    (hin : InRange (cp c) Tbl.set.cb q) : SSrc C m0 σL q := by
+    (hin : InRange (cp c) Tbl.set.cb q) : DSrc .set C m0 σL q := by
   by_cases hc0 : c < C.c0 .set
   · rw [hA.old c hc0] at hin
     exact .inr (.inr ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc0, rfl⟩)),
       hin⟩)
   · by_cases hL : InLive σT q
-    · exact ssrc_of_fresh hE (.inr (.inr (hA.new c (by show C.c0 .set ≤ c; omega) hcN q hin hL)))
-    · exact ssrc_of_fresh hE (hA.growR _ (hA.chunks c hcN) (fun hb ↦ hL ⟨_, hb, hin⟩) q hin)
+    · exact src_of_fresh hE.jobLoop (.inr (.inr (hA.new c (by show C.c0 .set ≤ c; omega) hcN q hin hL)))
+    · exact src_of_fresh hE.jobLoop (hA.growR _ (hA.chunks c hcN) (fun hb ↦ hL ⟨_, hb, hin⟩) q hin)
 
 /-- **A byte of the `Pool` is not `RtMem`** where `PoolWay` holds, for its runtime `σ` and lines `l`: mapped there (`pool_mapped`),
 and neither `σ`'s nor in a line of `l` (those are `Loose` at the entry, `PoolWay.since`; the `Pool`'s bytes are not). -/
@@ -138,10 +138,10 @@ theorem set_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
         simp only [lineBlock, lineBytes, InRange, h0] at hq
         omega
       exact ⟨_, (hway.tls i hi).2.1 hp, hq⟩
-  -- A live `SSrc` byte is in no line.
-  have srcLine : ∀ {b : BitVec 64 × Nat}, b ∈ σ.live → ∀ {q}, InRange b.1 b.2 q → SSrc C m0 σL q →
+  -- A live `DSrc` byte is in no line.
+  have srcLine : ∀ {b : BitVec 64 × Nat}, b ∈ σ.live → ∀ {q}, InRange b.1 b.2 q → DSrc .set C m0 σL q →
       ∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q := fun {_} hb {_} hin hm i hi hq ↦
-    (ssrc_off h hT hE hlo hway.rt hb hin hm).2.2 i hi (.inr hq)
+    (src_off h hT hE.jobLoop hlo hway.rt hb hin hm).2.2 i hi (.inr hq)
   -- `RtMem` of `σ` at the view: not of what is mapped at `POOL`'s test, not `σ`'s and in no line.
   have offRt : ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q →
       (∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q) → ¬ RtMem σ C.T l md.dmem q := by
@@ -169,7 +169,7 @@ theorem set_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     obtain ⟨e, ho⟩ := g.buf q ⟨b, hb, hin⟩
     have hk0 := hP.live_ok (oldBlk hb) hin
     exact (hl.freshT q ⟨_, hmem, hq⟩).elim ho (isSome_not_isNone (by rw [e]; exact hk0.2.2))
-  have tasksSrc : ∀ {q}, InRange hv.ptr (32 * hv.cap.toNat) q → SSrc C m0 σL q := fun {q} hq ↦ by
+  have tasksSrc : ∀ {q}, InRange hv.ptr (32 * hv.cap.toNat) q → DSrc .set C m0 σL q := fun {q} hq ↦ by
     have hc0 : hv.cap ≠ 0 := fun e ↦ by rw [e] at hq; unfold InRange at hq; simp at hq
     have hmem : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := by
       simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
@@ -292,8 +292,8 @@ theorem set_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   have hpw : WordAt stE.data.dmem (slot C.F 112) 8 dp.toNat := fwE (by omega) (by omega) r.words.dptr
   have htc : WordAt stE.data.dmem (slot C.F 56) 8 hv.cap.toNat := fwE (by omega) (by omega) (rT.frameW hP (by omega) hcapT)
   have htp : WordAt stE.data.dmem (slot C.F 64) 8 hv.ptr.toNat := fwE (by omega) (by omega) J.ptr
-  -- `dst` and the tasks' block, live at `σ2`: live at `σ`, no worker's line (their bytes `SSrc`).
-  have notLine : ∀ {b : BitVec 64 × Nat}, b ∈ σ.live → 0 < b.2 → (∀ q, InRange b.1 b.2 q → SSrc C m0 σL q) →
+  -- `dst` and the tasks' block, live at `σ2`: live at `σ`, no worker's line (their bytes `DSrc`).
+  have notLine : ∀ {b : BitVec 64 × Nat}, b ∈ σ.live → 0 < b.2 → (∀ q, InRange b.1 b.2 q → DSrc .set C m0 σL q) →
       ∀ i < C.T, b ≠ lineBlock (l i) := by
     intro b hb hb0 hf i hi e
     have hin : InRange b.1 b.2 b.1 := by unfold InRange; simp; omega
@@ -301,7 +301,7 @@ theorem set_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     exact srcLine hb hin (hf b.1 hin) i hi hin'
   have hl1 : N ≠ 0 → (dp, 8 * N) ∈ σ2.live := fun h0 ↦
     hlive2 _ (r.dst.live (Nat.pos_of_ne_zero h0)) (notLine (r.dst.live (Nat.pos_of_ne_zero h0))
-      (by show 0 < 8 * N; omega) fun q hq ↦ ssrc_of_fresh hE (r.dst.fresh q hq))
+      (by show 0 < 8 * N; omega) fun q hq ↦ src_of_fresh hE.jobLoop (r.dst.fresh q hq))
   have hp := setDropSeg_placed hcode
   have e43 : K0 + b381Offset + setFC.iEnd = K0 + b387Offset + 2 := by
     have : b381Offset + setFC.iEnd = b387Offset + 2 := by decide
