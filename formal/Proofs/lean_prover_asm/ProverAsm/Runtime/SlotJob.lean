@@ -663,7 +663,7 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
         (R c q ∨ K.Wr W m0 c q ∨ Scr D.tbs D.off c.worker (γ.tok c.worker) q))
       (fun c m0 _ γ _ ↦ jRd D U R (K.Wr W m0) c m0 γ) (fun c m0 _ γ _ ↦ jWr D U (K.Wr W m0) c m0 γ)
       (fun c ↦ List.replicate (n c) [tick]) (At D U A K R W Q n B) (fun _ _ _ ↦ False)
-      (fun c _ _ s ↦ ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) := by
+      (fun c _ _ s ↦ ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) (fun _ _ _ _ ↦ True) := by
   constructor
   case init =>
     have hg : GhostOk D.rt D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem := by
@@ -777,7 +777,7 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
       · exact hp.2.1 h6
       · rw [← Option.not_isSome, hp.1] at h6; cases h6
     refine ⟨γ', ⟨rfl, hc, hi', by rw [run_tick, ite_eq_left rfl, hsi], hstk, fun c' h ↦ ?_, hh.step hw k3,
-      ⟨ks, hks.congr fun x _ hx ↦ by rw [run_tick, ite_eq_right hx], hI⟩, k1, hrep⟩, k3, k4, ka,
+      ⟨ks, hks.congr fun x _ hx ↦ by rw [run_tick, ite_eq_right hx], hI⟩, k1, hrep⟩, k3, trivial, k4, ka,
       fun w hwT hne ⟨line, h1, h2⟩ ↦ ⟨line, ?_, by rw [k3.2.1 w hne]; exact h2⟩, fun c' hra q _ hq ↦ ?_⟩
     · by_cases e : c' = c
       · exact .inl e
@@ -862,7 +862,8 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     rw [ht]
     exact ⟨id, id⟩
   case stable =>
-    rintro c c' m0 i γ γ' on st s s' M' ⟨hon, hc, hi, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ ⟨hc', hra, j, rfl⟩ _ hne hrep hgs _ hsame
+    rintro c c' m0 i γ γ' on st s s' M' ⟨hon, hc, hi, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ ⟨hc', hra, j, rfl⟩ _ _
+      hne hrep hgs _ hsame
     have ht : γ'.tok c.worker = γ.tok c.worker := hgs.2.1 _ hne
     have hcc := ne_of_apart hc.1 hc'.1 hra
     have hrun : ∀ x, x ≠ c' → (runSteps (((List.replicate (n c') [tick]).getD j []).map (liftStep c')) s).2 x = s.2 x := by

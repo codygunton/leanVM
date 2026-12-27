@@ -315,8 +315,9 @@ theorem HoAt.own (o : HoAt D x k P Bad) (hp : HoPre D x c m0) :
 /-- **The sink's contract gives `HoSinkRep`.** -/
 theorem HoSinkRep.of_code {n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
     {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop}
-    (h : SinkCodeStepsOnce Bad Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps P.bsteps l0
-      P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At) (hr : HeapReads P.J P.H) : HoSinkRep D P :=
+    {Base : BitVec 64 × Nat → Prop}
+    (h : SinkCodeStepsOnce Bad Base Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps P.bsteps
+      l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At) (hr : HeapReads P.J P.H) : HoSinkRep D P :=
   ⟨h.ghost, hr, fun M γ s hR b hb ↦ (h.heap M D.mem γ s hR b hb).imp_right (·.2)⟩
 
 variable (J : JobPlace D P)
@@ -471,7 +472,7 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
       (hoTramp D x k P).Frm c m0 i m2 γ m2.dmem s :=
     ⟨m1, by rw [o.sink], hent, hcall, hfr,
       fun q hq ↦ o.bad q (.inl ⟨_, hcl.2.2, LocalJob.scratch_stk hrsp (hp.sink o.stack hsp1 hq).1⟩), hfrm⟩
-  exact ⟨rfl, γ, hgs, fun _ h ↦ h.elim, fun w hw _ _ ↦ g1.rest w hw, hG1, g1,
+  exact ⟨rfl, γ, hgs, fun _ h ↦ h, fun _ h ↦ h.elim, fun w hw _ _ ↦ g1.rest w hw, hG1, g1,
     fun q hq ↦ hsame1 q fun h ↦ hq (.inl h), hnext⟩
 
 /-- **The own segments.** -/
@@ -550,8 +551,8 @@ theorem ho_walk (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
           else if e + 1 < 1 then some (.own (t + 1) (e + 1)) else none) = _
         rw [ite_eq_right (by omega), ite_eq_right (by omega)]
       rw [hN]
-      exact ⟨rfl, γ, hgs, fun _ h ↦ h.elim, fun w hw _ _ ↦ g1.rest w hw, hG1, g1, fun q _ ↦ by rw [hm],
-        (show HoFin m0 d' from ⟨e1, e2, e3, e5.trans (d5.trans hdf)⟩)⟩
+      exact ⟨rfl, γ, hgs, fun _ h ↦ h, fun _ h ↦ h.elim, fun w hw _ _ ↦ g1.rest w hw, hG1, g1,
+        fun q _ ↦ by rw [hm], (show HoFin m0 d' from ⟨e1, e2, e3, e5.trans (d5.trans hdf)⟩)⟩
     · have hmore : c.stop ≠ t + 1 := hmore
       exact ho_call J o r hcl hrsp hR hp hlo (by omega) d6 d2 hrg' (d5.trans hdf) hpush' hret'
         (fun q _ ↦ by rw [d1]) fun q hq ↦ by rw [d1]; exact hq
@@ -751,7 +752,7 @@ theorem hoTrampOk {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {
           rest := fun w hw ↦ ⟨_, (E.tls w hw).1, rfl⟩
           pool := PoolSince.refl D
           same := fun _ _ ↦ rfl })⟩
-      final := fun M γ s cs hR hd hrest _ ht _ _ hran ↦ ⟨cs, s, ht, hran, hd, hR.2.1, (glob hR).pool,
+      final := fun M γ s cs hR hd hheld hrest _ ht _ _ hran ↦ ⟨cs, s, ht, hran, hd, hR.2.1, hheld, (glob hR).pool,
         r.ghost _ _ _ hR.1, hrest, (glob hR).same⟩ }
 
 end

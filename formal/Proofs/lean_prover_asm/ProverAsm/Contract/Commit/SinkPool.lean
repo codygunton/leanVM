@@ -28,6 +28,9 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 
 /-! ## The parts -/
 
+/-- The ghost state at the entry of the dispatch. -/
+abbrev entGhost (D : Disp) : Ghost := ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩
+
 /-- **The sink's part**: the arguments of `SinkCodeStepsOnce`. -/
 structure SinkParts (Loc : Type) where
   S : Nat
@@ -159,12 +162,14 @@ def Needed (c c' : Claim) (γ : Ghost) (M : DataMem) (s : DataMem × (Claim → 
 def Plain [Kraken.Labels] (M : DataMem) (γ : Ghost) (q : BitVec 64) : Prop :=
   (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧ ∀ w < D.T, ¬ InWords (γ.tok w) q
 
-/-- **What an own segment leads to**, from the state `st`: a step of the worker, which changes memory only in the
-segment's write set, in the runtime's or unmapped memory, and in the worker's own blocks; and the next position. -/
+/-- **What an own segment leads to**, from the state `st`: a step of the worker, which hands out no block but to the
+worker, and changes memory only in the segment's write set, in the runtime's or unmapped memory, and in the worker's own
+blocks; and the next position. -/
 def OwnNext [Kraken.Labels] (Bad : BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (i e : Nat) (γ : Ghost)
     (st : MachineState) (s : DataMem × (Claim → Loc)) (fr : BitVec 64 → Prop) (on : Option OnceRun)
     (st' : MachineState) : Prop :=
-  on = none ∧ ∃ γ', GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ'.gone q) ∧
+  on = none ∧ ∃ γ', GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧
+    (∀ b, HeldBlock D.T γ' b → HeldBlock D.T γ b) ∧ (∀ q, fr q → γ'.gone q) ∧
     (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
     GhostOk D.rt D.T γ' st'.data.dmem ∧ X.Glob st'.data.dmem γ' s ∧
     SameOutside st.data.dmem st'.data.dmem (fun q ↦ X.WrO c m0 i e (γ.tok c.worker) q ∨ γ.rt.own q ∨
@@ -279,6 +284,7 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
     (∀ x ∈ P.H D.mem, HeldBlock D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ x) ∧
     X.Glob D.mem ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ (D.mem, l0)
   final : ∀ M γ s cs, poolRep D P X Q M γ s → (∃ d, Same d s.1 ∧ ∀ q, JobByte P.J P.H M q → M.get? q = d.get? q) →
+    (∀ b, HeldBlock D.T γ b → HeldBlock D.T (entGhost D) b ∨ b ∈ P.H M) →
     (∀ w < D.T, AtRest D.tbs D.off γ M w) → (∀ q, D.Id q → M.get? q = D.mem.get? q) →
     Tiles D.T D.first D.job.tasks cs → (∀ c ∈ cs, X.Left c γ M s) → (∀ c, s.2 c ≠ l0 c → c ∈ cs) →
     RanTo D.T steps l0 D.mem cs s → Post γ M
@@ -406,12 +412,18 @@ theorem sinkSeg_of (ho : OtherSeg D.T D.job.tasks (posSegs P.segs X.np X.ne) c c
       obtain ⟨h1, h2, -⟩ := sinkPoss_mem (Nat.le_of_lt hcl.1) hp
       exact .inr ⟨c', i, b, hcl, ⟨hne, hra⟩, h1, h2, rfl⟩
 
+/-- What a claim that waits knows of the segment of claim `c`: a new held block comes only from a claim with its call
+open. -/
+abbrev poolMv (D : Disp) (P : SinkParts Loc) (c : Claim) (γ : Ghost) (s : DataMem × (Claim → Loc)) (γ' : Ghost) :
+    Prop :=
+  P.Op (s.2 c) ∨ ∀ b, HeldBlock D.T γ' b → HeldBlock D.T γ b
+
 /-- **What a segment leads to**, in the form of `CodeSteps.seg`. -/
 abbrev MoveTo (D : Disp) (P : SinkParts Loc) (X : SinkTramp Loc) (Q : DataMem × (Claim → Loc) → Prop) (c : Claim)
     (m0 : MachineData) (e : Nat) (γ : Ghost) (st : MachineState) (s s' : DataMem × (Claim → Loc))
     (fr : BitVec 64 → Prop) (on' : Option OnceRun) (st' : MachineState) : Prop :=
   ∃ γ', poolAt D P X Q c m0 (e + 1) γ' on' st' s' ∧ GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧
-    (∀ q, fr q → γ'.gone q) ∧ (False → Kept st.data.dmem st'.data.dmem) ∧
+    poolMv D P c γ s γ' ∧ (∀ q, fr q → γ'.gone q) ∧ (False → Kept st.data.dmem st'.data.dmem) ∧
     (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
     ∀ c', RangesApart c c' → ∀ q, ¬ D.Local q →
       ((c.worker ≠ c'.worker ∧ ∃ m0' i' on₂ st₂, poolAt D P X Q c' m0' i' γ on₂ st₂ s ∧
@@ -420,8 +432,8 @@ abbrev MoveTo (D : Disp) (P : SinkParts Loc) (X : SinkTramp Loc) (Q : DataMem ×
       st'.data.dmem.get? q = st.data.dmem.get? q
 
 section
-variable (h : SinkCodeStepsOnce Bad Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks P.first P.k P.blk P.L P.W
-    steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
+variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks
+    P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
 include h
 
 /-- The sets of a call are those of its entry. -/
@@ -478,8 +490,8 @@ theorem other_later (hr : ∀ c c', c.stop ≤ D.job.tasks → c'.stop ≤ D.job
 end
 
 section
-variable (h : SinkCodeStepsOnce Bad Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks P.first P.k P.blk P.L P.W
-    steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
+variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks
+    P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
   (t : TrampOk D P X Q Bad steps l0 Same Post)
 include h t
 
@@ -519,7 +531,7 @@ theorem own_next (hinv : ∀ s, Q s → P.j.Inv s.1) (hcl : ClaimOf D.T D.job.ta
     (hR : poolRep D P X Q st.data.dmem γ s) {k : Nat} (hp : (poss P X c)[e]? = some (.own i k))
     (hat : posAt P X c m0 γ on st s (.own i k)) {fr : BitVec 64 → Prop} {on' : Option OnceRun} {st' : MachineState}
     (hN : OwnNext D P X Bad c m0 i k γ st s fr on' st') : MoveTo D P X Q c m0 e γ st s s fr on' st' := by
-  obtain ⟨rfl, γ', hg, hfr, hrest, hG', hglob, hsame, hnext⟩ := hN
+  obtain ⟨rfl, γ', hg, hback, hfr, hrest, hG', hglob, hsame, hnext⟩ := hN
   obtain ⟨-, hop, hbl, hlater, hO⟩ := hat
   have hw := hcl.2.2
   have hnn : ∀ {q}, (st.data.dmem.get? q).isSome → ¬ (st.data.dmem.get? q).isNone := fun h1 h2 ↦ by
@@ -537,8 +549,8 @@ theorem own_next (hinv : ∀ s, Q s → P.j.Inv s.1) (hcl : ClaimOf D.T D.job.ta
   have hstep : ∀ x, HeldBlock D.T γ x → HeldBlock D.T γ' x := fun x hx ↦ hx.step hg hw
   have hheap := (jobByte_same t.reads hjob).1
   have hR' : poolRep D P X Q st'.data.dmem γ' s :=
-    ⟨h.reads _ _ _ _ _ hR.1 hG' hstep hjob, fun x hx ↦ hstep x (hR.2.1 x (hheap ▸ hx)), hR.2.2.1, hglob⟩
-  refine ⟨γ', ⟨hcl, hrsp, hR', ?_⟩, hg, hfr, fun hf ↦ hf.elim, hrest, fun c' hra q hl hq ↦ ?_⟩
+    ⟨h.reads _ _ _ _ _ hR.1 hG' hstep hback hjob, fun x hx ↦ hstep x (hR.2.1 x (hheap ▸ hx)), hR.2.2.1, hglob⟩
+  refine ⟨γ', ⟨hcl, hrsp, hR', ?_⟩, hg, .inr hback, hfr, fun hf ↦ hf.elim, hrest, fun c' hra q hl hq ↦ ?_⟩
   · have hnx := sinkPoss_next hcl.1 (t.np_pos c) (t.ne_pos c) (t.len_pos c) hp
     cases hN : nextPos X.np X.ne (fun c i ↦ (P.segs c i).length) c (.own i k) with
     | none =>
@@ -569,7 +581,7 @@ theorem call_next (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀
     (hF : X.Frm c m0 i m1 γ st.data.dmem s) (hL : Later P c (i + 1) s.1)
     (hs' : s' = runSteps (((P.segs c i).getD b []).map (liftStep c)) s) {fr : BitVec 64 → Prop} (hfr : ∀ q, ¬ fr q)
     {on' : Option OnceRun} {st' : MachineState} (hA' : P.At c i m1 (b + 1) γ' on' st' s')
-    (hg : GhostStep c.worker γ γ' st.data.dmem st'.data.dmem) (htok : γ'.tok = γ.tok)
+    (hg : GhostStep c.worker γ γ' st.data.dmem st'.data.dmem) (hmv : poolMv D P c γ s γ') (htok : γ'.tok = γ.tok)
     (hgone : ∀ q, γ'.gone q → γ.gone q)
     (hhole : ∀ p, InHole p → (st.data.dmem.get? p).isNone → (st'.data.dmem.get? p).isNone)
     (hsame : SameOutside st.data.dmem st'.data.dmem fun q ↦ JobByte P.J P.H st.data.dmem q ∨ scratchRet m1 P.S q ∨
@@ -593,7 +605,7 @@ theorem call_next (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀
   have hL' : Later P c (i + 1) s'.1 := fun i' h1 h2 ↦ by
     rw [hs']
     exact h.later c i m1 b γ on st s i' hcl hlo (by omega) h2 hA (hL i' h1 h2)
-  refine ⟨γ', ⟨hcl, hrsp, hR', .inl ?_⟩, hg, fun q hq ↦ (hfr q hq).elim, fun hf ↦ hf.elim, hrest,
+  refine ⟨γ', ⟨hcl, hrsp, hR', .inl ?_⟩, hg, hmv, fun q hq ↦ (hfr q hq).elim, fun hf ↦ hf.elim, hrest,
     fun c' hra q hl hq ↦ ?_⟩
   · have hnx := sinkPoss_next hcl.1 (t.np_pos c) (t.ne_pos c) (t.len_pos c) hp
     by_cases hb' : b + 1 < (P.segs c i).length
@@ -713,13 +725,13 @@ theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
       oR oW held Sh st₁ (MoveTo D P X Q c m0 e γ st s s')) st
   rw [entRd h hE, entWr h hE]
   have next : ∀ {fr : BitVec 64 → Prop} {γ' on' st'}, (∀ q, ¬ fr q) → P.At c i m1 (b + 1) γ' on' st' s' →
-      GhostStep c.worker γ γ' st.data.dmem st'.data.dmem → γ'.tok = γ.tok →
+      GhostStep c.worker γ γ' st.data.dmem st'.data.dmem → poolMv D P c γ s γ' → γ'.tok = γ.tok →
       (∀ q, γ'.gone q → γ.gone q) →
       (∀ p, InHole p → (st.data.dmem.get? p).isNone → (st'.data.dmem.get? p).isNone) →
       (SameOutside st.data.dmem st'.data.dmem fun q ↦ JobByte P.J P.H st.data.dmem q ∨ scratchRet m1 P.S q ∨
         γ.rt.own q ∨ (st.data.dmem.get? q).isNone) → MoveTo D P X Q c m0 e γ st s s' fr on' st' :=
-    fun hfr hA' hg htok hgone hhole hsame ↦
-      call_next h t hq hcl hrsp hR hp hA hE hF hL hs' hfr hA' hg htok hgone hhole hsame
+    fun hfr hA' hg hmv htok hgone hhole hsame ↦
+      call_next h t hq hcl hrsp hR hp hA hE hF hL hs' hfr hA' hg hmv htok hgone hhole hsame
   subst hs'
   refine hrun.monoR fun st₁ hst ↦ ?_
   rcases hst with hst | ⟨-, x, hx, hat, hst⟩ | hst
@@ -738,7 +750,7 @@ theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
       fun q hq ↦ ⟨hSh q (hxj q hq) (u.words _ _ _ q hR.1 (hin q hq)), fun ho ↦ ?_⟩, hat, .inl
       ⟨fun q hq ↦ ⟨fun ho ↦ ?_, fun a ha hw ↦ ?_, fun o ho hw ↦ ?_⟩,
         NativeRustcX64.Sym.step1_mono hst fun st' ⟨hA', hg, hsame⟩ ↦
-          next (fun _ h ↦ h) hA' hg rfl (fun _ h ↦ h)
+          next (fun _ h ↦ h) hA' hg (.inr fun _ h ↦ h) rfl (fun _ h ↦ h)
             (fun p _ hn ↦ (congrArg Option.isNone (hsame p fun hb ↦ ?_)).trans hn)
             fun q hq ↦ hsame q fun hb ↦ hq ?_⟩⟩))
     · rw [List.mem_singleton.mp ha]
@@ -762,8 +774,8 @@ theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
       · exact (hWr q hb).imp_right .inl
       · exact .inl (hxj q hb)
   · refine .inr (SegEnd.mono (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h)
-      (fun fr on' st' ⟨hfr, γ', hA', hg, htok, hgone, hhole, hsame⟩ ↦ next hfr hA' hg htok hgone hhole
-        fun q hq ↦ hsame q fun hb ↦ hq ?_) hst)
+      (fun fr on' st' ⟨hfr, γ', hA', ⟨hg, htok, hgone, hhole, hsame⟩, hmv⟩ ↦
+        next hfr hA' hg hmv htok hgone hhole fun q hq ↦ hsame q fun hb ↦ hq ?_) hst)
     rcases hb with hb | hb | hb | ⟨a, ha, hb⟩
     · exact (hWr q hb).imp_right .inl
     · exact .inr (.inr (.inl hb))
@@ -778,8 +790,8 @@ end
 one call, its writes off `P.Ro` (`SinkWrites`) and the premises on the claim's own code (`TrampOk`), the fields of
 `CodeSteps` for the whole claim. `hq` and `hr` are what `ReadySteps` says of the model's run invariant `Q`. -/
 theorem codeSteps_of_sink
-    (h : SinkCodeStepsOnce Bad Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks P.first P.k P.blk P.L P.W
-      steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
+    (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks
+      P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
     (t : TrampOk D P X Q Bad steps l0 Same Post) (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr) (hpre : Pre D.mem)
     (hQ0 : Q (D.mem, l0))
     (hinv : ∀ s, Q s → P.j.Inv s.1)
@@ -787,17 +799,17 @@ theorem codeSteps_of_sink
     (hr : ∀ c c', c.stop ≤ D.job.tasks → c'.stop ≤ D.job.tasks → RangesApart c c' → ∀ f ∈ steps c',
       ∀ s, Q s → Later P c c.start s.1 → Later P c c.start (liftStep c' f s).1) :
     CodeSteps D False steps l0 P.j.Inv (fun c d ↦ Later P c c.start d) Post (poolRep D P X Q) (poolPriv P X)
-      (poolRd P X) (poolWr P X) (posSegs P.segs X.np X.ne) (poolAt D P X Q) X.Keep (poolFin P X) := by
+      (poolRd P X) (poolWr P X) (posSegs P.segs X.np X.ne) (poolAt D P X Q) X.Keep (poolFin P X) (poolMv D P) := by
   constructor
   case init =>
     obtain ⟨h1, h2, h3⟩ := t.init
-    exact ⟨h.init _ _ hpre h1 h2, h2, hQ0, h3⟩
+    exact ⟨h.init _ _ hpre h1 h2 fun _ hb ↦ hb, h2, hQ0, h3⟩
   case ghost => exact fun M γ s hR ↦ ⟨h.ghost _ _ _ hR.1, fun q hl ↦ t.loc M γ s q hR hl⟩
   case pool =>
     intro M M' γ s hR hv
     obtain ⟨h1, h2, h3⟩ := t.pool M M' γ s hR hv
     have hj : ∀ q, JobByte P.J P.H M q → M'.get? q = M.get? q := fun q hq ↦ (hv q).1 (t.job _ _ _ q hR hq).1
-    exact ⟨⟨h.reads _ _ _ _ _ hR.1 h1 (fun _ hx ↦ hx) hj,
+    exact ⟨⟨h.reads _ _ _ _ _ hR.1 h1 (fun _ hx ↦ hx) (fun _ hx ↦ hx) hj,
       fun x hx ↦ hR.2.1 x ((jobByte_same t.reads hj).1 ▸ hx), hR.2.2.1, h2⟩, h3⟩
   case flat =>
     intro c
@@ -972,7 +984,7 @@ theorem codeSteps_of_sink
              rw [ht, entWr h hE]
              exact hk.2 (by rw [← entWr h hE]; exact hq'))
   case stable =>
-    intro c c' m0 e γ γ' on st s s' M' ha ho _ hne hR' hg _ hsame
+    intro c c' m0 e γ γ' on st s s' M' ha ho _ hmv hne hR' hg _ hsame
     have hcl' := ho.1
     have hcc : Concurrent c c' := ⟨hne, ho.2.1⟩
     have hseg := sinkSeg_of ho hne
@@ -1015,6 +1027,7 @@ theorem codeSteps_of_sink
         · exact .inr hq'
       refine ⟨m1, ?_, hE', hF', hlater (i + 1) (by omega) hL⟩
       refine h.stable c i m1 b γ γ' on st s s' M' hA hseg hR'.1 (fun x hx ↦ hx.step hg hcl'.2.2)
+        (Or.imp_left (fun ho ↦ ⟨c', fun e ↦ hne (congrArg Claim.worker e).symm, ho⟩) hmv)
         (fun q h1 h2 ↦ hg.1 q ((hsrc q).resolve_left h1) h2) (fun q hq' ↦ ?_) (fun x hx ↦ (hR'.2.1 x hx).1)
         (fun q hq' ↦ ?_) (t.fresh _ _ _ hR').1 (fun x hx ↦ ?_)
       · rcases hq' with hq' | hq' | hq'
@@ -1065,10 +1078,12 @@ theorem codeSteps_of_sink
     exact ⟨by rw [hloc]; exact hf.1, t.leftStable c c' γ γ' M M' s s' hf.2 hR ho.1 ho.2.1 hloc hR' hg hk⟩
   case final =>
     intro M γ s cs hR hrest hid htile hfin hran hto
-    refine t.final M γ s cs hR (h.final M γ s hR.1 fun c hop ↦ ?_) hrest hid htile (fun c hc ↦ (hfin c hc).2) hran hto
-    by_cases hc : s.2 c = l0 c
-    · exact h.idle0 c (hc ▸ hop)
-    · exact (hfin c (hran c hc)).1 hop
+    have hn : ∀ c, ¬ P.Op (s.2 c) := fun c hop ↦ by
+      by_cases hc : s.2 c = l0 c
+      · exact h.idle0 c (hc ▸ hop)
+      · exact (hfin c (hran c hc)).1 hop
+    exact t.final M γ s cs hR (h.final M γ s hR.1 hn) (h.known M γ s hR.1 hn) hrest hid htile
+      (fun c hc ↦ (hfin c hc).2) hran hto
 
 end
 

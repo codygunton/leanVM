@@ -32,8 +32,9 @@ and the ghost state to the model's state; `At c m0 i` holds of a claim entered f
 that boundary; `Fin c` what a claim that
 has returned leaves behind for the end, and `Keep` the shared bytes that this needs. `seg` is told the words `held` on which
 another claim has a call of `Once::call` open, and where each other claim is that has taken a step: so a claim that finds a word
-RUNNING can show that its holder runs. `start` is told that the claims taken before are on earlier tasks, and that those of the same worker have returned. `A` says that no segment unmaps
-memory: then the claims that wait may use it (`False` promises nothing). -/
+RUNNING can show that its holder runs. `Mv` is what a claim that waits may know of another claim's segment besides
+`GhostStep`. `start` is told that the claims taken before are on earlier tasks, and that those of the same worker have
+returned. `A` says that no segment unmaps memory: then the claims that wait may use it (`False` promises nothing). -/
 structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
     (l0 : Claim → Loc) (Inv : DataMem → Prop) (Ready : Claim → DataMem → Prop) (Post : Ghost → DataMem → Prop)
     (Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop)
@@ -42,7 +43,8 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     (segs : Claim → List (List (DataMem × Loc → DataMem × Loc)))
     (At : Claim → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop)
     (Keep : Claim → Ghost → BitVec 64 → Prop)
-    (Fin : Claim → Ghost → DataMem → DataMem × (Claim → Loc) → Prop) : Prop where
+    (Fin : Claim → Ghost → DataMem → DataMem × (Claim → Loc) → Prop)
+    (Mv : Claim → Ghost → DataMem × (Claim → Loc) → Ghost → Prop) : Prop where
   init : Rep D.mem ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ (D.mem, l0)
   ghost : ∀ M γ s, Rep M γ s → GhostOk D.rt D.T γ M ∧ ∀ q, D.Local q → (M.get? q).isSome
   pool : ∀ M M' γ s, Rep M γ s → D.View M M' →
@@ -73,7 +75,7 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
           ¬ D.Fixed q) st₁ fun fr on' st' ↦
           ∃ γ', At c m0 (i + 1) γ' on' st' s' ∧ GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧
-            (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
+            Mv c γ s γ' ∧ (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
             (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
             ∀ c', RangesApart c c' → ∀ q, ¬ D.Local q →
               ((c.worker ≠ c'.worker ∧ ∃ m0' i' on₂ st₂, At c' m0' i' γ on₂ st₂ s ∧
@@ -89,7 +91,7 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     (Rd c m0 i γ s q → Rd c m0 i γ' s' q) ∧ (Wr c m0 i γ s q → Wr c m0 i γ' s' q)
   stable : ∀ c c' m0 i γ γ' on st s s' M', At c m0 i γ on st s → OtherSeg D.T D.job.tasks segs c c' s s' →
     (∃ m0' i' on' st', i' < (segs c').length ∧ At c' m0' i' γ on' st' s ∧
-      s' = runSteps (((segs c').getD i' []).map (liftStep c')) s) →
+      s' = runSteps (((segs c').getD i' []).map (liftStep c')) s) → Mv c' γ s γ' →
     c.worker ≠ c'.worker → Rep M' γ' s' → GhostStep c'.worker γ γ' st.data.dmem M' →
     (A → Kept st.data.dmem M') →
     (∀ q, D.Local q ∨ Priv c m0 i γ on st q → M'.get? q = st.data.dmem.get? q) →
@@ -209,6 +211,7 @@ variable {D : Disp} {Loc : Type} {steps : Claim → List (DataMem × Loc → Dat
   {segs : Claim → List (List (DataMem × Loc → DataMem × Loc))}
   {At : Claim → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop}
   {Keep : Claim → Ghost → BitVec 64 → Prop} {Fin : Claim → Ghost → DataMem → DataMem × (Claim → Loc) → Prop}
+  {Mv : Claim → Ghost → DataMem × (Claim → Loc) → Ghost → Prop}
 
 /-- The steps a worker has left. -/
 def remSteps (segs : Claim → List (List (DataMem × Loc → DataMem × Loc))) :
@@ -320,7 +323,8 @@ theorem view_refl {D : Disp} {a : DataMem} (hm : ∀ q, D.Local q → (a.get? q)
   fun q ↦ ⟨fun _ ↦ rfl, hm q⟩
 
 /-- **Steps that realize a model are safe on the machine.** -/
-theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready Post Rep Priv Rd Wr segs At Keep Fin)
+theorem CodeSteps.safe [Host] {A : Prop}
+    (h : CodeSteps D A steps l0 Inv Ready Post Rep Priv Rd Wr segs At Keep Fin Mv)
     {Pre : DataMem → Prop} (hrs : ReadySteps Pre Inv l0 Ready steps D.job.tasks) (hpre : Pre D.mem)
     (hrd : ∀ c, ClaimOf D.T D.job.tasks c → D.first ≤ c.start → Ready c D.mem)
     (hrest : ∀ w < D.T, AtRest D.tbs D.off ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem w) :
@@ -610,7 +614,7 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
       exact ⟨r'.c, r'.m0, _, r'.once, r'.st, ⟨by rw [R.worker, R'.worker]; exact Ne.symm hv,
         I.apart w v r r' (Ne.symm hv) hr hr'⟩, R'.at_, fun p hp ↦ ((R'.view p).1 hp).trans ((R.view p).1 hp).symm, hq⟩
     · exact ⟨hq.1, by rw [← (R.view q).1 hq.1]; exact hq.2.1, hq.2.2⟩
-    obtain ⟨γ', hat, hgs, hfr, hka, hrst, hkeep⟩ := hG
+    obtain ⟨γ', hat, hgs, hmv, hfr, hka, hrst, hkeep⟩ := hG
     refine ⟨γ', hgs, hfr, fun C' hm ↦ ⟨runSteps (((segs r.c).getD i []).map (liftStep r.c)) s, ?_, ?_⟩⟩
     all_goals
       obtain ⟨hγ, hn, hV, hw, hoth⟩ := hm
@@ -640,7 +644,8 @@ theorem CodeSteps.safe [Host] {A : Prop} (h : CodeSteps D A steps l0 Inv Ready P
           have hlocM := (h.ghost _ _ _ hpool.1).2
           refine ⟨r₀, rfl, rfl, rfl, rfl, R₀.worker, R₀.of, by rw [hn]; exact R₀.taken, hVM, R₀.left, ?_⟩
           rw [hγ]
-          refine h.stable _ r.c _ _ _ _ _ _ _ _ M R₀.at_ ⟨R.of, hap, i, rfl⟩ ⟨r.m0, i, r.once, r.st, hilt, hat0, rfl⟩ hne (h.pool _ _ _ _ hpool.1 hVM).1 ?_ ?_ ?_
+          refine h.stable _ r.c _ _ _ _ _ _ _ _ M R₀.at_ ⟨R.of, hap, i, rfl⟩
+            ⟨r.m0, i, r.once, r.st, hilt, hat0, rfl⟩ hmv hne (h.pool _ _ _ _ hpool.1 hVM).1 ?_ ?_ ?_
           · rw [R.worker]
             exact ghostStep_congr hgsM (view_isSome R₀.view hloc) (view_isSome hVM hlocM)
           · intro ha q hq

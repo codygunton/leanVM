@@ -15,8 +15,8 @@ import ProverAsm.Heavy
 - `JobPlace.byte`, `JobPlace.fresh`, `JobPlace.init`: the premises `job`, `fix`, `fresh` and `init` of `TrampOk`. A
   block of the heap that was live at the entry and not in the job's heap there is covered: it lies in `Fresh`, and
   `JobPlace.old` puts such a block off what the pool's code uses.
-- `SinkEnd`: what the claims leave. `SinkEnd.runtime`: the runtime's part of `drain`'s post on the real memory, if each
-  new block is in the job's heap.
+- `SinkEnd`: what the claims leave. `SinkEnd.runtime`: the runtime's part of `drain`'s post on the real memory. Each new
+  block is in the job's heap, or it is a worker's line.
 -/
 
 namespace ProverAsm.Contract.Commit
@@ -24,9 +24,6 @@ namespace ProverAsm.Contract.Commit
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 @[expose] public section
-
-/-- The ghost state at the entry of the dispatch. -/
-abbrev entGhost (D : Disp) : Ghost := ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩
 
 /-- **What the moves since the entry did to the runtime's state**, for claims that free no byte. -/
 structure PoolSince (D : Disp) (γ : Ghost) (M : DataMem) : Prop where
@@ -66,14 +63,15 @@ def SinkFoot {Loc : Type} (D : Disp) (P : SinkParts Loc) (q : BitVec 64) : Prop 
   D.Local q ∨ LocalJob.S0 D q ∨ P.J q ∨ P.j.Fresh q ∨ HeapAt P.H D.mem q
 
 /-- **What the claims leave**, at the machine's end: a tiling, the model's state `s` after an interleaving of the
-claims' steps, the job's bytes as the model has them up to `Same`, the job's heap held, the runtime's state with each
-worker at rest, and all other memory as at the entry. -/
+claims' steps, the job's bytes as the model has them up to `Same`, the job's heap held, each other held block held
+at the entry, the runtime's state with each worker at rest, and all other memory as at the entry. -/
 def SinkEnd [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc)
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
     (γ : Ghost) (M : DataMem) : Prop :=
   ∃ cs s, Tiles D.T D.first D.job.tasks cs ∧ RanTo D.T steps l0 D.mem cs s ∧
     (∃ d, Same d s.1 ∧ ∀ q, JobByte P.J P.H M q → M.get? q = d.get? q) ∧
-    (∀ x ∈ P.H M, HeldBlock D.T γ x) ∧ PoolSince D γ M ∧ GhostOk D.rt D.T γ M ∧
+    (∀ x ∈ P.H M, HeldBlock D.T γ x) ∧ (∀ x, HeldBlock D.T γ x → HeldBlock D.T (entGhost D) x ∨ x ∈ P.H M) ∧
+    PoolSince D γ M ∧ GhostOk D.rt D.T γ M ∧
     (∀ w < D.T, AtRest D.tbs D.off γ M w) ∧ SameOutside D.mem M (SinkFoot D P)
 
 end
@@ -208,17 +206,22 @@ theorem JobEntry.place (J : JobEntry D P) (E : EntryAt D)
 
 /-! ## The end -/
 
-/-- **The runtime's part of `drain`'s post, on the real memory `d`** when the wait is over. `hnew` is what the sink's
-contract does not say: each block handed out since the entry and in no worker's hands is in the job's heap. -/
+/-- **The runtime's part of `drain`'s post, on the real memory `d`** when the wait is over. `hheld`: a block that no
+worker has in its hands was so at the entry, or it is in the job's heap (`SinkCodeStepsOnce.known`). -/
 theorem SinkEnd.runtime {j : Nat} {d : DataMem} (E : EntryAt D)
     (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) (hd : EndMem D.S D.T D.stk D.m j M d)
     (hS : PoolSince D γ M) (hG : GhostOk D.rt D.T γ M) (hrest : ∀ w < D.T, AtRest D.tbs D.off γ M w)
-    (hnew : ∀ b ∈ γ.rt.live, (b ∉ D.σ.live ∨ ∃ w < D.T, b ∈ lineTok (D.lines w)) →
-      b ∈ P.H M ∨ ∃ w < D.T, b ∈ γ.tok w) :
+    (hheld : ∀ b, HeldBlock D.T γ b → HeldBlock D.T (entGhost D) b ∨ b ∈ P.H M) :
     ∃ lines', (∀ w < D.T, γ.tok w = lineTok (lines' w)) ∧
       RtStep D.rt D.T D.tbs D.off D.σ D.lines γ.rt lines' D.m { D.m with dmem := d } ∧
       NewLiveIn D.σ γ.rt D.T D.lines lines' (P.H M) ∧ HoleKept D.m { D.m with dmem := d } ∧
       KeptOff (RtMem D.σ D.T D.lines D.m.dmem) D.m.dmem d := by
+  have hnew : ∀ b ∈ γ.rt.live, (b ∉ D.σ.live ∨ ∃ w < D.T, b ∈ lineTok (D.lines w)) →
+      b ∈ P.H M ∨ ∃ w < D.T, b ∈ γ.tok w := fun b hb hn ↦ by
+    by_cases ht : ∃ w < D.T, b ∈ γ.tok w
+    · exact .inr ht
+    refine .inl ((hheld b ⟨hb, fun w hw h ↦ ht ⟨w, hw, h⟩⟩).resolve_left fun h ↦ ?_)
+    exact hn.elim (fun hn ↦ hn h.1) fun ⟨w, hw, h'⟩ ↦ h.2 w hw h'
   obtain ⟨lines', h1, h2, h3, h4, h5⟩ :=
     end_runtime (m := D.ent) (E.ok Pl).tls (since_blocks (K' := P.H M) hS.since hnew) hG hrest
   refine ⟨lines', h1, hd.rtStep E Pl h2, h3, fun q hq hn ↦ ?_, fun q hq hm ↦

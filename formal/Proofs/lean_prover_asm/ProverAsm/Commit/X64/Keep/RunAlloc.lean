@@ -321,12 +321,13 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (hWr : ∀ q, scratchRet m Ss q ∨ InRange (lockAt m0) 16 q → Wr q)
     (hG : ∀ γ' s', RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ' on s' s →
       ClaimMove c.worker γ γ' st.data.dmem s'.data.dmem (scratchRet m Ss) → γ'.tok = γ.tok →
-        (∀ q, γ'.gone q → γ.gone q) → G (fun _ ↦ False) on s') :
+        (∀ q, γ'.gone q → γ.gone q) →
+        (∀ x, FlagsHeld T γ' x → FlagsHeld T γ x ∨ x = (reg s'.data .rax, cx.G0)) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h3 with hP | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
   · exact .done _ (.inr (.inl (hG γ st (.inl hP) claimMove_refl rfl
-      fun _ h ↦ h)))
+      (fun _ h ↦ h) fun _ h ↦ .inl h)))
   subst hon
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ o.m1 with dmem := M }, Kraken.label! claimOnceClosureLabel⟩ := ⟨_, hst⟩
   subst hst
@@ -440,7 +441,8 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
         omega
     rw [e1, e2, hstk q hq]
   refine hG (allocGhost γ σ') s' (.inr ⟨o, rfl, hJ', hop, hoc, ?_, hbx, hdf, hup, fun hp ↦ ?_⟩)
-    ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_, fun p hp hn ↦ hholez p hp ?_⟩ rfl fun _ h ↦ h.1
+    ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_, fun p hp hn ↦ hholez p hp ?_⟩ rfl (fun _ h ↦ h.1)
+    fun x hx ↦ ?_
   · -- the closure's frame, for its entry in the memory when the call began
     exact
       { pc := hbk.pc
@@ -485,6 +487,14 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   · have hn : (M.get? p).isNone := hn
     rw [← Option.not_isSome, ← hiso p, Option.not_isSome]
     exact hn
+  · -- the live blocks are those before, and the new one
+    have hl : x ∈ σ'.live := hx.1
+    have ht : ∀ v < T, x ∉ γ.tok v := hx.2
+    rcases hblk with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    · rw [e] at hl
+      exact .inl ⟨hl, ht⟩
+    · rw [e] at hl
+      exact (List.mem_cons.mp hl).symm.imp_left fun h ↦ ⟨h, ht⟩
 
 /-! ## `stable` -/
 

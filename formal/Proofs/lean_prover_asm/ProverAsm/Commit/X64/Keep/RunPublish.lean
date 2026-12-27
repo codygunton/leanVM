@@ -219,12 +219,13 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (hG : ∀ on' s' z, (z = s ∧ on = none ∨ z = liftStep c (pubStep cx σ0 T sc lanes m0 pin a w i) s ∧ on ≠ none) →
       RunPast rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on' s' z →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (fun q ↦ scratchRet m Ss q ∨ InRange (lockAt m0) 20 q) →
+      (on ≠ none → (reg st.data .rax, cx.G0) ∈ merkleHeap (frameAt m0 1344) s'.data.dmem) →
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
   · exact .done _ (.inr (.inl (hG on st s (.inl ⟨rfl, hP.shut⟩) hP
-      claimMove_refl)))
+      claimMove_refl fun h ↦ absurd hP.shut h)))
   subst hon
   have hsome : (some o) ≠ none := Option.some_ne_none _
   obtain ⟨n1, n2, hmq⟩ := hJ.nums
@@ -332,7 +333,10 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     have h := (OnceInit.s0_iff hpre _).1 h
     omega
   refine hG none s' _ (.inr ⟨rfl, hsome⟩) ?_ (claimMove_same hsM (fun q hq _ ↦ hq.elim (hmq q) fun h ↦
-    hJ.mapped hs (hboxJ q h)) (Kept.toRel hkM))
+    hJ.mapped hs (hboxJ q h)) (Kept.toRel hkM)) fun _ ↦ mem_merkleHeap_iff.mpr ⟨hw0.2, Prod.ext ?_ hlen.2.symm⟩
+  rotate_left
+  · show reg st.data .rax = BitVec.ofNat 64 (wordOf s'.data.dmem (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr) 8)
+    rw [hptr.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   exact
     { job := hJ5
       idle := hid
