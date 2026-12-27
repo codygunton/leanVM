@@ -91,6 +91,13 @@ theorem xLoose_off (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {q : Bit
     exact kinds h'.2.1 (isSome_not_isNone ((E.shared.2.2.2.2.2 hT).1 q (.inr ht)))
       fun b hb hin ↦ List.not_mem_nil (h'.2.2.2.2 b (rg hb) hin)
 
+/-- **A byte loose at the entry in a block of the `RowSet`** is not the `Pool`'s and not on the call's stack (`xLoose_off`). -/
+theorem sfLoose_off (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {q : BitVec 64}
+    (hq : C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions C.sfBlks q) :
+    ¬ PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q ∧ ¬ scratchRet m (S + 224) q :=
+  have k := xLoose_off h hT (hq.imp_right (Or.imp_right fun ⟨b, hb, hin⟩ ↦ ⟨b, List.mem_append_left _ hb, hin⟩))
+  ⟨k.1, k.2.2.1⟩
+
 /-- **`drain`'s stack within the call's**, below the frame's words, at a view with RSP `F - 8`. -/
 theorem drain_sub (h : AppendCallPre rt S Sw Sd C m) {md : MachineData} (hrsp : rspOf md = C.F - 8#64) {q : BitVec 64}
     (hq : scratchRet md (Sd + drainFrame) q) : scratchRet m (S + 224) q ∧ ¬ InRange (slot C.F 64) 88 q := by
@@ -387,6 +394,7 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xLoose_off
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.sfLoose_off
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.drain_sub
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.readsWhere
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.jWhere
