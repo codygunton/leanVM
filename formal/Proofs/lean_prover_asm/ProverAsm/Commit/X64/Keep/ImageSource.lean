@@ -27,7 +27,9 @@ other than the round constants, the `call_mut` slot of the vtable that `OnceLock
 - `ImageAt.of_same`: the first part along memory that keeps the image's bytes, as from the entry to this start.
 - `OffHeap.step`: the heap's clause along a call of the runtime that takes nothing.
 
-No theorem gives `ImageSource`: `EntryPre` says nothing of these bytes (`ProverX64V3Clmul/Shim/EntryImage.lean`).
+`CallImage.imageSource` (`Contract/Prove/ImageCommit.lean`) gives `ImageSource` from Prove's image at the entry and what
+the code before this start keeps (`RunTo`). `EntryPre` says nothing of the image
+(`ProverX64V3Clmul/Shim/EntryImage.lean`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep

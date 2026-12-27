@@ -142,33 +142,39 @@ theorem LinkOk.linkOff (h : LinkOk proveImage) {r : BitVec 64 × Nat} (hr : r �
     unfold InRange at hin ⊢
     omega
 
-/-- **What the commitment asks of the linked file**, from the loaded image of Prove. -/
-theorem LoadedImage.imageAt (h : LoadedImage proveImage σ tb off n unit R buf cap m) (T : Nat) :
+/-- **What the commitment asks of the linked file**, from the four parts of Prove's image that hold at each call, cold
+or not. -/
+theorem imageAt_of (hl : LinkOk proveImage) (hf : FileAt proveImage m.dmem) (ho : LoaderAt proveImage off m)
+    (hh : HeldApart proveImage σ tb n unit R buf cap m) (T : Nat) :
     ImageAt T m.dmem where
-  tab t ht _ := ⟨h.file.table t (absorb_mem ht),
-    h.link.noWrap _ (List.mem_append_left _ (table_fixed (absorb_mem ht))),
-    h.link.linkOff (table_fixed (absorb_mem ht))⟩
-  slot := h.link.linkOff (slot_fixed claim_mem)
+  tab t ht _ := ⟨hf.table t (absorb_mem ht),
+    hl.noWrap _ (List.mem_append_left _ (table_fixed (absorb_mem ht))),
+    hl.linkOff (table_fixed (absorb_mem ht))⟩
+  slot := hl.linkOff (slot_fixed claim_mem)
   apart := by
-    have hg := h.link.groups (absorbTables, [(claimOnceVtableLabel, vtableCallMut),
+    have hg := hl.groups (absorbTables, [(claimOnceVtableLabel, vtableCallMut),
       (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall)]) (List.mem_append_right _ List.mem_cons_self)
     exact hg.sublist (List.Sublist.append_left (List.Sublist.cons_cons _ (List.nil_sublist _)) _)
-  sinkVt _ hq := h.link.sinkVt_off hq
-  errnoWrap := h.link.noWrap _ (List.mem_append_left _ (got_fixed errno_mem))
+  sinkVt _ hq := hl.sinkVt_off hq
+  errnoWrap := hl.noWrap _ (List.mem_append_left _ (got_fixed errno_mem))
   errnoStatics := fun q hq ⟨s, hs, hin⟩ =>
-    (h.link.linkOff (got_fixed errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, hin⟩
-  errnoOne _ := ⟨(h.held.held _ (List.mem_append_left _ (got_fixed errno_mem))).1,
-    h.link.got _ (List.mem_append_left _ (got_fixed errno_mem))⟩
-  index := ⟨(h.held.held _ (List.mem_append_left _ (tls_fixed scratch_mem))).1,
-    h.link.noWrap _ (List.mem_append_left _ (tls_fixed scratch_mem)), h.loader.tls _ scratch_mem⟩
-  indexOff := h.link.linkOff (tls_fixed scratch_mem)
-  runJt := ⟨h.link.noWrap _ (List.mem_append_left _ (jump_fixed runClosure_jump)), fun i hi => by
-    obtain ⟨v, hw, he⟩ := h.file.jump _ runClosure_jump i hi
+    (hl.linkOff (got_fixed errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, hin⟩
+  errnoOne _ := ⟨(hh.held _ (List.mem_append_left _ (got_fixed errno_mem))).1,
+    hl.got _ (List.mem_append_left _ (got_fixed errno_mem))⟩
+  index := ⟨(hh.held _ (List.mem_append_left _ (tls_fixed scratch_mem))).1,
+    hl.noWrap _ (List.mem_append_left _ (tls_fixed scratch_mem)), ho.tls _ scratch_mem⟩
+  indexOff := hl.linkOff (tls_fixed scratch_mem)
+  runJt := ⟨hl.noWrap _ (List.mem_append_left _ (jump_fixed runClosure_jump)), fun i hi => by
+    obtain ⟨v, hw, he⟩ := hf.jump _ runClosure_jump i hi
     refine ⟨v.toNat, hw, ?_⟩
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
     exact he⟩
-  runJtOff := h.link.linkOff (jump_fixed runClosure_jump)
-  cxa := h.loader.cxa
+  runJtOff := hl.linkOff (jump_fixed runClosure_jump)
+  cxa := ho.cxa
+
+/-- `imageAt_of` at a first call. -/
+theorem LoadedImage.imageAt (h : LoadedImage proveImage σ tb off n unit R buf cap m) (T : Nat) :
+    ImageAt T m.dmem := imageAt_of h.link h.file h.loader h.held T
 
 end
 
@@ -176,6 +182,7 @@ end
 
 #guard_axioms LinkOk.linkOff
 #guard_axioms LinkOk.sinkVt_off
+#guard_axioms imageAt_of
 #guard_axioms LoadedImage.imageAt
 
 end ProverAsm.Contract.Prove.EntryImage
