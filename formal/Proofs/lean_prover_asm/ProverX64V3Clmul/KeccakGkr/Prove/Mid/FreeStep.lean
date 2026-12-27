@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeState
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKit
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.WalksFree
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsSpec
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import ProverX64V3Clmul.KeccakGkr.Prove.Steps
 public import ProverAsm.Heavy
 public import NativeRustcX64.Hasher.Bytes
