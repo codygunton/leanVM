@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # The sink's data clauses at `transform`'s first call
 
-`transform`'s entry takes ten clauses of its sink's job besides `SinkAdmissible` (`SinkClauses`): `SinkData` is these ten,
+`transform`'s entry takes nine clauses of its sink's job besides `SinkAdmissible` (`SinkClauses`): `SinkData` is these nine,
 and `sinkClauses_of_data` adds `SinkAdmissible` to them. `first_data` proves `SinkData` of the Merkle sink's job with the
 read bytes (`readJob`, `readJ`) at `transform`'s entry for the first window (`FirstCall`).
 
