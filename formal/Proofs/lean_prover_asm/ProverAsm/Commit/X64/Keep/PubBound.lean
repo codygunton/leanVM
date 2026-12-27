@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.Keep.PubCall
 public import ProverAsm.Commit.X64.Keep.PubHeap
 public import ProverAsm.Commit.X64.Keep.PubRun
 public import ProverAsm.Commit.X64.Keep.PubSegs
@@ -15,7 +16,8 @@ segment `0` is the flags' allocation.
 
 - `SinkAt0`: the machine is at the closure's entry. The facts are those of the field `start`. They speak of the memory
   now, which other calls can change after the entry, and of any runtime state that meets them.
-- `SinkCut`: the machine is at the return of the call's `Once::call` (`ClaimCut`, `KeptCut`).
+- `SinkCut`: the machine is at the return of the call's `Once::call`. The facts speak of the memory now: the call's
+  precondition holds of it, and the call's own stack is as `Once::call` left it.
 - `SinkAt1`: a warm call, still at the entry with the flags allocated, or a call at `SinkCut`.
 - `sinkAt0_start`: the field `start`. `sinkAt0_rep`, `sinkAt1_rep`: the field `rep`.
 - `readCallPre_of_prep`, `SinkAt0.callPre`: the field `start` gives the job's clauses at the model's memory. They hold
@@ -80,33 +82,30 @@ structure SinkAt0 [Host] (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc
   fits : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b (callRow cx m0 msg pin w i)
     (callRows cx m0 msg pin w i).length s.1
 
-/-- **A cold call at the return of its `Once::call`**, the model in the state `s`.
+/-- **A cold call at the return of its `Once::call`**, the model in the state `s`. Another claim's step can change
+memory here. So the cut keeps `ClaimCut` for an old memory only: `ClaimCut` holds `OnceInitPost`, which says that each
+flag is clear, and that is false after another claim's `xchg` of its own flag.
 
-- `cut`: the call left boundary `0` at some state `e`, from the runtime state `σ₀` of the segment (`SinkSees`). It is at
-  `ClaimCut` with `KeptCut`, for the builder of the configuration `x` that `e`'s memory represents. This is what
-  `claim_swap_readH` gives at its cut.
-- `rep`, `bl`: memory represents `s`, in which the claim is still at the start of block `i`.
-- `task`: in the model the block's task is at its first step. -/
+- `entry`, `once`: the facts of boundary `0` hold of the memory now, for the call's registers at the entry, and the
+  flags are allocated.
+- `kept`, `ret`: each byte off `Fresh` that was data memory at the entry is data memory, and the return address is the
+  entry's.
+- `back`: `Once::call` returned with memory `dc` (`ClaimCut`), for the call entered with memory `d` and a builder `b` of
+  the context's shape. The call's stack is as in `dc`. -/
 structure SinkCut [Host] (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
     (m0 : MachineData) (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki w : Nat) (c : Claim) (i : Nat)
     (m : MachineData) (st : MachineState) (s : DataMem × (Claim → MLoc)) : Prop where
-  cut : ∃ (e : MachineState) (s0 : DataMem × (Claim → MLoc)) (σ₀ : RtState) (d0 : DataMem) (x : MerkleConf),
-    SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m e s0 ∧
-    SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ e.data e.data.dmem ∧
-    RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (e.data.dmem, canonLs x.2) x ∧
-    AtStart (x.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) ∧
-    ClaimCut rt Ss Sc σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) e.data.dmem)
-      (flagsDone (frameAt m0 1344) e.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka ki
-      e.data st ∧
-    KeptCut (frameAt m0 1344) Ss σ₀ e.data st.data.dmem
-  rep : readPRep cx σ0 T sc lanes m0 pin w st.data.dmem s
-  bl : mBl (winTask cx pin w) c i (s.2 c)
-  task : ∃ (d1 : DataMem) (y : MerkleConf),
-    RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d1
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) (winTask cx pin w) s y ∧
-    AtStart (y.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b))
+  entry : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i { m with dmem := st.data.dmem }
+    ⟨{ m with dmem := st.data.dmem }, (keepSink m0).entry⟩ s
+  once : OnceDone (frameAt m0 1344) st.data.dmem
+  kept : KeptOff (readJobP cx σ0 T sc lanes m0 msg pin a).Fresh m.dmem st.data.dmem
+  ret : NativeRustcX64.word st.data.dmem (rspOf m) = NativeRustcX64.word m.dmem (rspOf m)
+  back : ∃ (d dc : DataMem) (σ₀ : RtState) (b : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool),
+    (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
+    NativeRustcX64.word d (reg m .rdi) = frameAt m0 1344 ∧
+    ClaimCut rt Ss Sc σ₀ b pin.np pin.up pin.ups fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka ki
+      { m with dmem := d } ⟨{ st.data with dmem := dc }, st.pc⟩ ∧
+    ∀ q, scratchRet m Ss q → st.data.dmem.get? q = dc.get? q
 
 /-- **Boundary `1`**: a warm call, still at the closure's entry with the flags allocated in the machine's memory, or a
 cold call at the return of its `Once::call`. -/
@@ -181,7 +180,7 @@ theorem sinkAt1_rep {Sc ka ki : Nat} (c : Claim) (i : Nat) (m : MachineData) (st
     (s : DataMem × (Claim → MLoc))
     (h : SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m st s) :
     readPRep cx σ0 T sc lanes m0 pin w st.data.dmem s :=
-  Or.elim h (fun h ↦ h.1.rep) fun h ↦ h.rep
+  Or.elim h (fun h ↦ h.1.rep) fun h ↦ h.entry.rep
 
 /-! ## The sink's precondition at the machine's memory -/
 
@@ -263,10 +262,12 @@ theorem seg0_sinkAt {Sc ka ki : Nat} {σ₀ : RtState} {Rd Wr : BitVec 64 → Pr
     readJ_header h0.rep ho (Or.inl ⟨h0, ho⟩) (fun _ ↦ a) (winTask cx pin w) c i
 
 /-- **A cold call's segment `0` ends at boundary `1`.** `claim_swap_readH`, from the call's state `st0` at boundary `0`,
-gives the configuration `x` (`hR`, `hst`) and, at the return of `Once::call`, its `Cut` (`hcut`). That state is at
-boundary `1`, the model's state after segment `0`. `hsees` is the premise of the field `seg`. -/
+gives the configuration `x` (`hR`) and, at the return of `Once::call`, its `Cut` (`hcut`). That state is at
+boundary `1`, the model's state after segment `0`. `hsees` is the premise of the field `seg`. The block is still at its
+first step in the model (`samePRep_startP`), so the job's clauses hold (`mqP_ready`). `claimCut_call` gives the
+machine's part. -/
 theorem sinkAt1_of_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
+    (hRI : ReadImage m0) {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
     {Sc ka ki : Nat} {c : Claim} {i : Nat} {m : MachineData} {st0 st : MachineState}
@@ -276,7 +277,6 @@ theorem sinkAt1_of_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     {d0 : DataMem} {x : MerkleConf}
     (hR : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
       (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st0.data.dmem, canonLs x.2) x)
-    (hst : AtStart (x.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)))
     (hcut : ClaimCut rt Ss Sc σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st0.data.dmem)
         (flagsDone (frameAt m0 1344) st0.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka ki
         st0.data st ∧
@@ -289,15 +289,55 @@ theorem sinkAt1_of_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
           (liftStep c)) s0) := by
   obtain ⟨hc, hk, hM⟩ := hcut
   obtain ⟨σ, hpre⟩ := h0.callPre h hS hps hfa
+  have hsees' := sinkSees_data h0.data hsees
+  have hL := layout_of_pin h hS hps
   -- the block is at its first step in the model's state after the allocation
-  obtain ⟨d1, y, hRy, hy⟩ := samePRep_startP (layout_of_pin h hS hps) hfa h0.rep hpre.2.2.2.2.2.2.1 c
+  obtain ⟨d1, y, hRy, hy⟩ := samePRep_startP hL hfa h0.rep hpre.2.2.2.2.2.2.1 c
     (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)
+  obtain ⟨⟨hI0, -⟩, -⟩ := id h0.rep
+  obtain ⟨hQ1, -⟩ := id hM
+  obtain ⟨hxs, -⟩ := id h0.pre
+  have hhi := h0.hi
+  have hstop : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) := h0.claim.2.1
+  obtain ⟨h1, h2, h3⟩ := mqP_ready hL (by rw [hcx.hh]) (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hI0 hQ1 (i := i)
+    (by omega) (callRow_task h hps hcx w i) hxs hRy hy
+  -- the machine's part, in the memory there
+  obtain ⟨hword, ho, hkept, σ', hcall, hfresh⟩ := claimCut_call h hS hRI hps (sinkCallPre_sees hpre hsees')
+    (live_of_sees hsees') hc hk
+  have he : ({ st0.data with dmem := st.data.dmem } : MachineData) = { m with dmem := st.data.dmem } :=
+    (congrArg (fun x : MachineData ↦ { x with dmem := st.data.dmem }) h0.data).trans rfl
+  have hcall' : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ'
+      (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) { m with dmem := st.data.dmem } := by
+    rw [← he]; exact hcall
+  have hrsp : rspOf st0.data = rspOf m := (congrArg rspOf h0.data).trans rfl
+  have hrdi : reg st0.data .rdi = reg m .rdi := (congrArg (fun x ↦ reg x .rdi) h0.data).trans rfl
+  have hret := claimCut_ret hc
+  rw [hrsp] at hret
+  rw [hrdi] at hword
+  have hc' : ClaimCut rt Ss Sc σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st0.data.dmem)
+      (flagsDone (frameAt m0 1344) st0.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka ki
+      { m with dmem := st0.data.dmem } st := by rw [← h0.data]; exact hc
   rw [pSegs_zero_run, ← callRow_task h hps hcx w i]
   exact Or.inr
-    { cut := ⟨st0, s0, σ₀, d0, x, h0, sinkSees_data h0.data hsees, hR, hst, hc, hk⟩
-      rep := hM
-      bl := by rw [pstep_snd]; exact h0.bl
-      task := ⟨d1, y, hRy, hy⟩ }
+    { entry :=
+        { pc := rfl
+          data := rfl
+          stack := fun _ _ ↦ rfl
+          kept := fun _ _ hq ↦ hq
+          claim := h0.claim
+          lo := h0.lo
+          hi := h0.hi
+          call := ⟨σ', hcall', hfresh⟩
+          rep := hM
+          bl := by rw [pstep_snd]; exact h0.bl
+          pre := h1
+          notDone := h2
+          fits := h3 _ h0.fits }
+      once := ho
+      kept := fun q hq hm ↦ hkept q hq (h0.kept q hq hm)
+      ret := hret.trans (word_same fun _ hi ↦
+        h0.stack _ (Or.inl (scratchRet_ret (ProverAsm.Runtime.inRange_add hi))))
+      back := ⟨st0.data.dmem, st.data.dmem, σ₀, x.1, _, _, repP_shape hR, hword, hc', fun _ _ ↦ rfl⟩ }
 
 /-- **The field `seg` of `SinkCodeSteps` at boundary `0`**, for every call: from `SinkAt0` and `SinkSees`, the machine
 gets to a stop or to `SinkAt1`, the model's state after segment `0`. A warm call takes no step (`seg0_sinkAt`). A cold
@@ -333,7 +373,7 @@ theorem sinkAt0_seg {kc ka ki kf Sc : Nat}
   obtain ⟨sd, pc⟩ := st
   obtain rfl : pc = (keepSink m0).entry := h0.pc
   obtain ⟨σ, hpre⟩ := h0.callPre h hS hps hfa
-  obtain ⟨d0, x, hR, hst, -, hrun⟩ := claim_swap_readH hpc hpa hpi hpf h hS hRI hps hcx hfa hb hSs hpre
+  obtain ⟨d0, x, hR, -, -, hrun⟩ := claim_swap_readH hpc hpa hpi hpf h hS hRI hps hcx hfa hb hSs hpre
     (sinkSees_data h0.data hsees) h0.rep c hRd hWr
   -- each step up to the call is one instruction
   have hrun' : Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) _ _ := hrun.of_imp fun _ _ h ↦ Or.inl (Or.inl h)
@@ -345,7 +385,7 @@ theorem sinkAt0_seg {kc ka ki kf Sc : Nat}
   refine .step _ _ (Or.inr hcall) fun s2 hs2 ↦ ?_
   rcases hs2 with hs2 | ⟨hcut, -⟩
   · exact .done _ (Or.inl hs2)
-  · exact .done _ (Or.inr (Or.inr (sinkAt1_of_cut h hS hps hcx hfa h0 hsees hR hst hcut)))
+  · exact .done _ (Or.inr (Or.inr (sinkAt1_of_cut h hS hRI hps hcx hfa h0 hsees hR hcut)))
 
 end
 
