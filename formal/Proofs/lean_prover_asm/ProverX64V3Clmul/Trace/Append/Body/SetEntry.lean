@@ -213,13 +213,13 @@ theorem mdropped_setIn {l : Nat → BitVec 64 × Nat} {kE kF : Nat} {st : Machin
     (htab C.it (.inl hii)).2, hitF, w8, w80, w88, w128, w152⟩, hway, hpc, hrsp, hdf, hrbx, hr14⟩
 
 /-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
-(`AtMDropped`), `set_start_of` for the entry's lines: `SetStartAt` at the machine `st.data` there, for a runtime state `σL`. No
-contract is called. -/
+(`AtMDropped`, the tasks' loop's start `m0` and the lines `l`), `set_start_of`: `SetStartAt` at the machine `st.data` there, for a
+runtime state `σL` and the lines `l`. No contract is called. -/
 theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtMDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL C.lines st') st := by
-  obtain ⟨σF, x, hway, hpc, hrsp, hdf, hrbx, hr14⟩ := mdropped_setIn hs
-  exact (set_start_of hcode h x (fun hT ↦ ⟨hway hT, linesOff_entry h hT⟩) hpc hrsp hdf hrbx hr14).mono fun _ h' ↦ ⟨σF, h'⟩
+    {m0 : MachineData} {l : Nat → BitVec 64 × Nat} (hs : AtMDropped K0 rt S C m m0 l st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL l st') st := by
+  obtain ⟨σF, x, hway, hpc, hrsp, hdf, hrbx, hr14⟩ := mdropped_setIn ⟨m0, hs⟩
+  exact (set_start_of hcode h x (fun hT ↦ ⟨hway hT, hs.linesOff hT⟩) hpc hrsp hdf hrbx hr14).mono fun _ h' ↦ ⟨σF, h'⟩
 
 /-- **The `SET` table's tasks' loop** (x86-64): from `SetStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
 `set_loopCode` runs the loop to its end (`SetEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop

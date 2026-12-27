@@ -517,10 +517,12 @@ theorem MRaw.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : Data
   exact eqst _ (fun hlo ↦ (a.rs.lowOk _ hlo).2.2 ⟨_, hdl, hq⟩)
     (fun hin ↦ notFreshIt (eq_of_inRange_one hin ▸ hd.fresh _ hq))
 
-/-- **The `MUL` table's job's facts at its inline path** (`MRaw.jobSt` on `MInline.raw`), with R15 the task count. -/
-theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} (hE : MLoopEnd rt S C m σT dT)
-    {T : Nat} {st : MachineState} (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
-    ∃ hv dp cp σ, JobSt S C m .mul hv dp cp σ st.data ∧
+/-- **The `MUL` table's job's facts at its inline path** (`MRaw.jobSt` on `MInline.raw`), with R15 the task count, for the
+loop's lines `ln`. -/
+theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState}
+    {hv : VecHdr} {ln : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln) {T : Nat} {st : MachineState}
+    (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
+    ∃ dp cp σ, JobSt S C m .mul hv dp cp σ st.data ∧
       reg st.data .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
       (∀ q, ¬ InLive σ q → OffRows .drow (tLayout .mul C hv dp cp) q) ∧ ¬ InLive σ C.it ∧
       (∀ q, C.Hdr .mul q → ¬ InLive σ q) ∧
@@ -528,10 +530,9 @@ theorem MInline.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : D
         (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
         (chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) st.data.dmem) ∧
       WordAt st.data.dmem (slot C.F 88) 8 (C.Q .mul).pp.toNat := by
-  obtain ⟨m0, σL, hv, hE⟩ := hE
   obtain ⟨σ, hc, cp, dp, dJ, r⟩ := MInline.raw h hE hs
   obtain ⟨J, offOf, itNL, hdrNL, cl, hpp⟩ := r.jobSt h hE
-  exact ⟨hv, dp, cp, σ, J, r.r15, offOf, itNL, hdrNL, ⟨hc, cl⟩, hpp⟩
+  exact ⟨dp, cp, σ, J, r.r15, offOf, itNL, hdrNL, ⟨hc, cl⟩, hpp⟩
 
 /-- **From the `XOR` table's inline path through the `MUL` table's inline path** (x86-64): from `.LBB507_105` after the `XOR`
 table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, under
@@ -553,8 +554,8 @@ theorem mul_xdropped_inline (hcode : Placed code K0) (hgrow : GrowOneSpecFor eve
   have itLow : ¬ low C.F S C.it := fun hl' ↦
     (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
   refine (mul_xdropped_pub hcode hgrow hmal hres h hs).bind fun st1 h1 ↦ ?_
-  rcases h1 with ⟨σT, d0, hE, h1 | h1⟩ | h1
-  · obtain ⟨hv, dp, cp, σ, J, hn, offOf, itNL, -⟩ := MInline.jobSt hP hE h1
+  rcases h1 with ⟨σT, d0, ⟨m0, σL, hv, hE⟩, h1 | h1⟩ | h1
+  · obtain ⟨dp, cp, σ, J, hn, offOf, itNL, -⟩ := MInline.jobSt hP hE h1
     exact (mul_inline_loop (X := mulCtx C σT d0) (L := tLayout .mul C hv dp cp) hcode hF itLow h1 (tabCtx rfl hP J) rfl
       hn (lt_of_wordAt J.wn) (offOf _ itNL)).mono fun _ h' ↦
       .inl ⟨hv, dp, cp, st1.data, h'⟩
