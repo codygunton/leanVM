@@ -7,7 +7,7 @@ public import ProverAsm.Contract.Commit.MerklePre
 
 `cstep` takes the flags' allocation and the block's claim as one step. The machine ends `Once::call` between them. This
 module states the allocation alone (`pstep`) and the memory after it (`Pub`: the flags allocated and clear, no block
-begun, which `Rep` excludes). No definition or statement elsewhere uses them.
+begun, which `Rep` excludes). Only the job with the publication apart (`MerklePublishPre`) uses them.
 
 - `cstep_pstep`: `pstep` and then `cstep` is `cstep`, on any memory; `pSteps_run`: so is a claim's whole run with a
   `pstep` before each task's steps.
