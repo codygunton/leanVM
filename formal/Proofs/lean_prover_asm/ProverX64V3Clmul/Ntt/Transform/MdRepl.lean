@@ -76,11 +76,6 @@ def Call.AtM [Host] (c : Call) (k : Nat) (it : BitVec 64) (B : Cut2) (Q : (Nat �
   ∃ g σ ls, At2 k c.m0 fsz c.Out (fun _ _ => False) B (fun g d => c.MidAt it g d ∧ Q g) g s (rtRel c.RtGone) ∧
     c.LateM it σ ls s.data.dmem ∧ c.RowsD s.data.dmem
 
-/-- **At 820 after a transpose** with no gathered pass, the record with its live blocks. -/
-def Call.At820n [Host] (c : Call) (k : Nat) (it : BitVec 64) (s : MachineState) : Prop :=
-  ∃ g σ ls, At2 k c.m0 fsz c.Out (fun _ _ => False) c820t (c.TiledAt it) g s (rtRel c.RtGone) ∧
-    c.Late it σ ls s.data.dmem ∧ NewLiveIn c.σ σ c.T c.sc.lines ls []
-
 end
 
 end

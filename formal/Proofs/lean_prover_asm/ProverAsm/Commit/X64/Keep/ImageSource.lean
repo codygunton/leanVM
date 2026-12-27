@@ -132,7 +132,8 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
 - `errnoCell`: with two threads or more, that slot is off the dispatcher's `WORKER_ID`;
 - `dtpoff`: the scratches' `off` is `SCRATCH`'s linked offset;
 - `inTask`, `inTaskIndex`, `inTaskRunJt`, `inTaskRead`: the dispatcher's `IN_TASK` byte is in none of `transform`'s
-  tables, not in the `call` slots of `transform`'s vtables (two threads or more, `InTaskImage`), not in `SCRATCH`'s
+  tables, not in the `call` slots of `transform`'s vtables (`InTaskImage`, for each number of threads), not in
+  `SCRATCH`'s
   `tls_index`, not in that jump table, not in what the sink's code only reads (`sinkRo`), and not in the `call` slot of
   the sink's vtable. These speak of addresses only, and Prove's image condition gives them
   (`Contract/Prove/ImageTransform.lean`). -/
@@ -146,7 +147,7 @@ structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc :
   index : RunOff S σ0 T sc m0 (addrOf scratchTlsIndexLabel, 16)
   runJt : RunOff S σ0 T sc m0 (addrOf ".LJTI627_0", 16)
   dtpoff : ScratchDtpoff sc.off
-  inTask : InTaskImage T (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  inTask : ∀ n, InTaskImage n (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskIndex : ¬ InRange (addrOf scratchTlsIndexLabel) 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskRunJt : ¬ InRange (addrOf ".LJTI627_0") 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskRead : ¬ InRegions (commitSinkSlot :: sinkRo) (sc.tbs 0 + addrOf inTaskDtpoffLabel)

@@ -372,9 +372,11 @@ The job `j`, its bytes `Jb`, its heap `H` and `J` are fixed. For all `b`, `w`, `
 state `d` such that
 
 - `w` is a window of `2^b`: `b ≤ 1`, `0 < w`, `w ≤ 2^b`;
-- `d` is entered at the frame's base, `rspOf d = fragBase m0`, the result's slot in RDI;
+- `d` is entered at the frame's base, `rspOf d = fragBase m0`, the result's slot in RDI and the table's in RSI;
 - the runtime went from `σ0` at `m0` to `σ` in `d` by code that dispatches (`DispatchRt`);
 - memory is `m0`'s but for what the fragment writes, with its `S` bytes of stack (`FragSame`);
+- the table is in its slot, its buffers at `ev` and `tb` (`NttL`), and the window's buffer is new since the start
+  (`FreshK`);
 - `J` holds in `d` with `2^b - w` windows done, for the buffer at `buf` and the table's buffers at `ev` and `tb`;
 - the window's buffer is off the job's `Fresh`;
 - `TransformPre` holds in `d`, with the stack `Sr` for `transform` and `Ss` for the sink, the runtime at `σ`, the
@@ -388,7 +390,9 @@ def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool 
   ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
     SpecOrStop (Kraken.label! transformLabel)
       (fun d ↦ b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧ reg d .rdi = frameAt m0 480 ∧
-        DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧ FragSame S σ0 pool wp T sc m0 d ∧
+        reg d .rsi = frameAt m0 1712 ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+        FragSame S σ0 pool wp T sc m0 d ∧ NttL σ0 m0 σ T lines (buf, 8 * winWords m0 b) ev tb d ∧
+        FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d ∧
         J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
         (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
         TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
@@ -399,7 +403,7 @@ theorem TransformRun.of_spec {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : Tr
     (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob} {Jb : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps)
     (hcomp : j.Composes Jb H) : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, _, _, _, hAw, hpre⟩ ↦
+  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, _, _, _, _, _, _, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink hsteps hcomp hAw d hpre
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
@@ -427,7 +431,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   rw [hb38] at v43 v47 v46 hwb
   have hrs : cL.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 := Fragment.region0 hA hrs st.data
-  obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
+  obtain ⟨rdi, rsi, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, hwr⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_preAt h hSr hJF hJR hA hm
@@ -444,8 +448,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
-    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrdi, hrt1,
-      fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, hJ1, hAw, hpre⟩ rfl hok
+    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrdi, reg_frame hA hrs hm rsi rfl,
+      hrt1, fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩ rfl hok
       fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq

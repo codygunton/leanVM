@@ -45,8 +45,9 @@ from the loaded image (`ImageSource`). `CommitPre` does not give it. -/
 theorem keepOpen_image (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
     (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hI : ImageSource S σ0 T cell sc m0) : KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0 :=
-  ⟨hI.placed h, keepSink_placed hk hcall hcal hms hmc hb hSs h hS (hI.readImage h)⟩
+    (hI : ImageSource S σ0 T cell sc m0) (hmsg : proveCommitLoc.msg m0 ≠ 0) :
+    KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0 :=
+  ⟨hI, hmsg, keepSink_placed hk hcall hcal hms hmc hb hSs h hS (hI.readImage h)⟩
 
 end
 
@@ -62,7 +63,7 @@ The batch width is `4`. The premises that are left:
 - the contracts of the sink's callees in the C library: `OnceCallSpec`, `CallocSpec`, `MemsetSpec`, `MemcpySpec`;
 - the bounds between the stacks;
 - at the start: `CommitPre`, and what it does not give: `ood_sample`'s premises (`OodEntry`, for `IN_TASK`), and the
-  read-only memory in place (`ReadPlaced`, `ReadImage`). -/
+  loaded image (`ImageSource`), and that the message is not at the null address. -/
 theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {cell tb : BitVec 64} {off : Nat}
     {Sn Sd Sa Sf Sm Sx Sr Ss S0 : Nat}
@@ -76,11 +77,11 @@ theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
       FragmentOrStop (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673))
         (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧
           (∃ sponge proof pv p, Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) ∧
-          ReadPlaced S σ0 T pool wp cell sc m0 ∧ ReadImage m0)
+          ImageSource S σ0 T cell sc m0 ∧ proveCommitLoc.msg m0 ≠ 0)
         (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
   keep_spec hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr (by decide) (by decide)
-    fun _ _ _ _ _ _ _ h _ hRI ↦
-      keepSink_placed hk hcall hcal hms hmc0 hb hSs h (Nat.le_trans (Nat.le_add_left _ _) hSn) hRI
+    fun _ _ _ _ _ _ _ h hI ↦
+      keepSink_placed hk hcall hcal hms hmc0 hb hSs h (Nat.le_trans (Nat.le_add_left _ _) hSn) (hI.readImage h)
 
 end
 

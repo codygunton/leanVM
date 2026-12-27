@@ -10,8 +10,8 @@ public import ProverAsm.Runtime.BarFix
 
 `transform_preOnce_merkle`: `TransformPreOnce InHole` at the window of `transform_pre_merkle`. So its clauses hold
 together: `transform`'s stack is off the hole and off the job's `Fresh`, the job's bytes are off what the pool's code
-uses (there is one thread, the job's heap is empty at the entry, and `Fresh` is not data memory), and the clauses of
-`TransformPre` hold at the sink's stack `2 ^ 64`.
+uses (there is one thread, the job's heap is empty at the entry, and `Fresh` is not data memory), the clauses of
+`TransformPre` hold at the sink's stack `2 ^ 64`, and `CallerMem` holds (`callerMem_merkle`).
 
 Two hypotheses stay. `hmodel` is the trusted steps at the stack `2 ^ 64`, where they are facts of the model
 (`sinkStepsRealized_model`). `hsink` is the sink's code (`SinkAdmissibleOnce`). For the job of `commit_keeping`,
@@ -72,6 +72,123 @@ theorem off_job {r : BitVec 64 × Nat} (h : RegionsApart ownLay [r]) {q : BitVec
     (hq : InRange r.1 r.2 q) : ¬ JobByte JM HM sTr.dmem q ∧ ¬ jM.Fresh q :=
   ⟨fun hx ↦ hx.elim (fun hx ↦ apart h (jM_in hx) (inRegions_head hq)) (no_heap q), fun hf ↦ arena_none hf hm⟩
 
+/-- **What `transform` may write here**: the return address, the source's record, the window, the GOT slots, what a
+dispatch uses, and the scratch. -/
+def busyLay : List (BitVec 64 × Nat) :=
+  [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8), (0x32000, 32), (0x31000, 16), (0, 104)] ++ (useLay ++ scr.regions 1)
+
+/-- A byte of data memory off `busyLay` is a `CallerByte`. -/
+theorem callerByte_lay {r : BitVec 64 × Nat} (hm : Mapped dm r.1 r.2) (hb : RegionsApart [r] busyLay)
+    {q : BitVec 64} (hq : InRange r.1 r.2 q) : CallerByte 0 σ 1 0x4000 0x5000 0x6000 scr aTr sTr q := by
+  have no : ∀ {x : BitVec 64 × Nat}, x ∈ busyLay → ¬ InRange x.1 x.2 q := fun hx hin ↦
+    hb q (inRegions_head hq) ⟨_, hx, hin⟩
+  have use : ∀ {x : BitVec 64 × Nat}, x ∈ useLay → ¬ InRange x.1 x.2 q := fun hx ↦
+    no (List.mem_append_right _ (List.mem_append_left _ hx))
+  refine ⟨mapped_inRange hm hq, id, fun l hl i hi hx ↦ ?_, no List.mem_cons_self,
+    fun ⟨x, hx, hin⟩ ↦ no (List.mem_append_right _ (List.mem_append_right _ hx)) hin,
+    no (x := (0x32000, 32)) (List.mem_cons_of_mem _ List.mem_cons_self),
+    no (x := (0x31000, 16)) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), ?_⟩
+  · refine no (x := (0, 104)) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      List.mem_cons_self))) ?_
+    have hg : (gotAddr l).toNat + 8 ≤ 104 :=
+      (show ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 104 by decide +kernel) l hl
+    have e : (gotAddr l + BitVec.ofNat 64 i).toNat = (gotAddr l).toNat + i := toNat_add_ofNat (by omega)
+    rw [← ProverAsm.Runtime.BarFix.one hx]
+    refine (inRange_iff (a := 0) (n := 104) (by decide)).mpr ⟨Nat.zero_le _, ?_⟩
+    rw [e]
+    show _ < 0 + 104
+    omega
+  · rintro ((⟨h, -⟩ | hx | hx | hx | hx) | ⟨i, hi, ⟨h, -⟩ | hx⟩ | ⟨h, -⟩)
+    · exact absurd h (by decide)
+    · exact use List.mem_cons_self hx
+    · exact use (List.mem_cons_of_mem _ List.mem_cons_self) hx
+    · exact use (x := (0x6000, 8)) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hx
+    · exact use (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hx
+    · exact absurd h (by decide)
+    · obtain rfl : i = 0 := by omega
+      exact use (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        List.mem_cons_self)))) hx
+    · exact absurd h (by decide)
+
+/-- The jump table of the gathered pass's closure at `0x6A000`: its words are `0`, its targets at its address. -/
+theorem passTable_m : PassTableAt dm := by
+  have e : addrOf passTable = (0x6A000 : BitVec 64) := by decide
+  refine ⟨noWrap_of (by rw [e]; decide), fun i hi ↦ ⟨0, ?_, ?_⟩⟩
+  · rw [e]
+    exact jumpTable_m i hi
+  · exact (show ∀ l ∈ passArms, (BitVec.ofNat 32 0).signExtend 64 + addrOf passTable = addrOf l by decide +kernel) _
+      (List.getElem_mem hi)
+
+/-- That table's bytes are data memory. -/
+theorem mapped_table {d : DataMem} (h : PassTableAt d) : Mapped d (addrOf passTable) 16 := fun i hi ↦ by
+  obtain ⟨v, hv, -⟩ := h.2 (i / 4) (show i / 4 < 4 by omega)
+  have hb := hv.1 (i % 4) (Nat.mod_lt _ (by decide))
+  rwa [ProverAsm.Runtime.add_ofNat_add, show 4 * (i / 4) + i % 4 = i by omega] at hb
+
+/-- The table's header determines its buffers. -/
+theorem ntt_buffers {ev tb : BitVec 64} (h : NttAt dm nttP ev tb 1) : ev = nttEv ∧ tb = nttTb := by
+  have word : ∀ {a x y : BitVec 64}, UsizeAt dm a x.toNat → UsizeAt dm a y.toNat → x = y := fun hx hy ↦ by
+    have e := (ProverAsm.Bus.X64.word_of_usizeAt hx).symm.trans (ProverAsm.Bus.X64.word_of_usizeAt hy)
+    simpa only [BitVec.ofNat_toNat, BitVec.setWidth_eq] using e
+  obtain ⟨⟨⟨_, -, h1, -⟩, -⟩, ⟨_, -, h2, -⟩, -⟩ := h
+  obtain ⟨⟨⟨_, -, h1', -⟩, -⟩, ⟨_, -, h2', -⟩, -⟩ := nttAt_dm
+  exact ⟨word h1 h1', word h2 h2'⟩
+
+/-- **`transform`'s clause on its caller's memory holds here** (`CallerMem`). -/
+theorem callerMem_merkle (hvt : VtablesAt dm transformVtables) :
+    CallerMem 0 σ 1 0x4000 0x5000 0x6000 scr aTr (scr.tbs 0 + addrOf inTaskDtpoffLabel) sTr := by
+  have hit : Mapped dm itR.1 1 := fun i hi ↦ by
+    obtain rfl : i = 0 := by omega
+    rw [show itR.1 + BitVec.ofNat 64 0 = itR.1 from BitVec.add_zero _]
+    show (sTr.dmem.get? itR.1).isSome
+    rw [inTask_zero]
+    rfl
+  have byte : ∀ {r : BitVec 64 × Nat}, Mapped dm r.1 r.2 → RegionsApart [r] (itR :: busyLay) → ∀ q, InRange r.1 r.2 q →
+      CallerByte 0 σ 1 0x4000 0x5000 0x6000 scr aTr sTr q ∧ q ≠ scr.tbs 0 + addrOf inTaskDtpoffLabel :=
+    fun hm hb q hq ↦ ⟨callerByte_lay hm (fun q h1 h2 ↦ hb q h1 (inRegions_cons_of h2)) hq, fun e ↦
+      hb q (inRegions_head hq) (inRegions_head (e ▸ ProverAsm.Runtime.BarFix.self _))⟩
+  have harg : Mapped dm (off (rspOf sTr) 8) 8 := mapped_at (hold 24 (by decide +kernel)) 8 8 (by decide +kernel)
+  have hrec : Mapped dm aTr.win windowBytes := fun i hi ↦ by
+    have hi : i < 40 := hi
+    have h : ∀ k < 5, Mapped dm (0x30000 + BitVec.ofNat 64 (8 * k)) 8 := fun k hk ↦ by
+      interval_cases k
+      · exact mapped_of (hold 26 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 27 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 28 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 29 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 30 (by decide +kernel)) 8 (by decide +kernel)
+    have := h (i / 8) (by omega) (i % 8) (by omega)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
+  exact {
+    arg := fun q hq ↦ callerByte_lay (r := (off (rspOf sTr) 8, 8)) harg
+      (regionsApart_of _ _ (by decide +kernel)) hq
+    argSource := .inr (by decide +kernel)
+    argResult := .inr (by decide +kernel)
+    inTask := callerByte_lay (r := itR) hit (regionsApart_of _ _ (by decide +kernel)) (ProverAsm.Runtime.BarFix.self _)
+    itArg := fun hx ↦ regionsApart_of [itR] [(off (rspOf sTr) 8, 8)] (by decide +kernel) _
+      (inRegions_head (ProverAsm.Runtime.BarFix.self _)) (inRegions_head hx)
+    itArgs := fun ev tb hN hx ↦ by
+      obtain ⟨rfl, rfl⟩ := ntt_buffers hN
+      rw [aTr_regions] at hx
+      exact regionsApart_of [itR] _ (by decide +kernel) _ (inRegions_head (ProverAsm.Runtime.BarFix.self _)) hx
+    itRo := fun h ↦ absurd h (by decide)
+    ro := callerRo_cases (byte tlsIndex_m.1 (regionsApart_of _ _ (by decide +kernel)))
+      (byte scratchTls_m.1 (regionsApart_of _ _ (by decide +kernel)))
+      (byte (mapped_table passTable_m) (regionsApart_of _ _ (by decide +kernel)))
+      fun v hv ↦ byte (hvt v hv).1.1 fun q h1 h2 ↦
+        regionsApart_of (transformVtables.map fun v ↦ (addrOf v.1 + BitVec.ofNat 64 vtableCall, 8)) (itR :: busyLay)
+          (by decide +kernel) q (h1.elim fun r ⟨hr, hin⟩ ↦
+            ⟨_, List.mem_map_of_mem hv, List.mem_singleton.mp hr ▸ hin⟩) h2
+    inTaskIndex := ⟨tlsIndex_m.1, noWrap_of (by decide), tlsIndex_m.2⟩
+    scratchIndex := scratchTls_m
+    table := passTable_m
+    record := hrec
+    lanes := by decide
+    msgNe := by decide
+    winNe := by decide
+    dtpoff := scratchDtpoff_scr
+    cxa := cxaLinked }
+
 /-- **The Merkle sink's job meets `transform`'s preconditions off the hole**, in a program `exe` whose sink code
 realizes the claims' steps for the calls whose stacks are off the hole (`hsink`). -/
 theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
@@ -104,7 +221,8 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     fun q ha ↦ ⟨fun hc ↦ arena_none ha (PoolReady.reads_mapped hpre.2.2.2.1 (.inl hc)), ?_,
       fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨fun q hq hs ↦ ?_, fun h ↦ absurd h (by decide)⟩,
     ⟨fun i hi q hq hf ↦ arena_none hf (mapped_free ⟨i, hi, hq⟩), fun q hq ↦ ?_, fun q hq ↦ ?_, fun v hv q hq hx ↦ ?_,
-      fun q hq ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink⟩
+      fun q hq ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink,
+    callerMem_merkle hvt⟩
   · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
     rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
     exact arena_none hf hm

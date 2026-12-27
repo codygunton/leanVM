@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Commit.CallerMem
 public import ProverAsm.Contract.Commit.SinkOnce
 import ProverAsm.Heavy
 
@@ -21,8 +22,8 @@ hole (`InHole`), where the model's flags are.
   the job's bytes is off `Ro`.
 - `dispatchRo`: the read-only bytes of the pool's threads and of `transform`'s vtables. `transform` uses it as `Ro`.
 - `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the job's bytes are off what
-  the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code, and
-  `SinkAdmissibleOnce Bad`.
+  the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code,
+  `SinkAdmissibleOnce Bad`, and what the call needs of its caller's memory (`CallerMem`).
 - `TransformSpecOnce Bad`: `TransformSpec` with this precondition. No proof of it is here. It is `transform`'s own
   obligation. `codeSteps_of_sink` (`SinkPool.lean`) is the step from the sink's code to the pool's machine for it.
 
@@ -151,6 +152,7 @@ code is realized at the real `Ss` (`SinkAdmissibleOnce`).
 - the scratches are off the stack, and the vtables off all that is written (`DispatchOff`);
 - the scratches' cells, the sink's vtable, the result and the source's record against the job (`JobOff`);
 - the dispatcher's `IN_TASK` byte is `0`, off the job and off the sink's vtable (`InTaskOff`);
+- the stack argument, `IN_TASK`'s byte and the read-only data are off all that the call may write (`CallerMem`);
 - no byte of the job that the sink writes is in `dispatchRo` (`SinkWrites`). The job's bytes also hold the GOT slot of
   `__errno_location`, which is in `ThreadRo`, so this is false for the whole job.
 
@@ -179,7 +181,8 @@ def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executabl
     DispatchOff S σ T pool wp sc m ∧ JobOff S σ T pool wp cell sc a j J H m ∧
     InTaskOff (sc.tbs 0 + addrOf inTaskDtpoffLabel) a j J H m ∧
     (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
-    SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H
+    SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H ∧
+    CallerMem S σ T pool wp cell sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) m
 
 /-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`. `Bad`
 must be inside the hole for it, as the pool keeps the claims' stacks off the hole (`Placed.new`) or in the stack of

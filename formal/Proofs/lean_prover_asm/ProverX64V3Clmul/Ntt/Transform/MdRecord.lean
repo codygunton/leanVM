@@ -60,8 +60,8 @@ theorem Call.LateRt.mono [Kraken.Labels] {W W' : BitVec 64 → Prop} (h : c.Late
   { h with mem := fun q hq => h.mem q fun hx => hq (hw q hx) }
 
 /-- **The record after the transpose** is the record from 820 on. -/
-theorem Call.Late.toM (h : c.Late it σ ls d) (hn : NewLiveIn c.σ σ c.T c.sc.lines ls []) : c.LateM it σ ls d :=
-  ⟨h.core.toLateRt.mono fun _ => Or.inl, h.words, hn⟩
+theorem Call.Late.toM (h : c.Late it σ ls d) : c.LateM it σ ls d :=
+  ⟨h.core.toLateRt.mono fun _ => Or.inl, h.words, h.new⟩
 
 /-! ## The entry's bytes -/
 

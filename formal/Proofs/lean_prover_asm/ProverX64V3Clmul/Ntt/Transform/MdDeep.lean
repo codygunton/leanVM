@@ -205,7 +205,7 @@ theorem Call.s820_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tr
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hv : c.MidRo it)
     (hS : Sr + 624 ≤ c.S) (hF : FnSpec c.rt Sr c.cell (c.sc.tbs 0) c.sc.off)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
-    (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820n k it s) :
+    (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820t k it s) :
     Eventually (step1 Host.exe) (fun s' => c.MidEnd k it s' ∨ AtStop s') s := by
   refine (Call.s820t hp hk hit harg hsh hs hin hc hcp hv hS hF he hds h).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1

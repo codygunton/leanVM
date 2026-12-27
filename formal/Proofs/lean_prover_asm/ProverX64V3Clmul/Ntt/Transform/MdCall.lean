@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 
 - `Call.LateM.fnShared`: what `replicate`'s dispatch needs besides its precondition.
 - `Call.fnRows`: after the call, the window holds the replicas of the lanes.
-- `Call.s820t`: the run, from 820 after a transpose with no gathered pass (`Call.At820n`) to 841.
+- `Call.s820t`: the run, from 820 after a transpose with no gathered pass (`Call.At820t`) to 841.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -159,9 +159,9 @@ theorem Call.s820t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
     (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hv : c.MidRo it)
     (hS : Sr + 624 ≤ c.S) (hF : FnSpec c.rt Sr c.cell (c.sc.tbs 0) c.sc.off)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
-    (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820n k it s) :
+    (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820t k it s) :
     Eventually (step1 Host.exe) (fun s' => c.AtM k it c841 (fun _ => True) s' ∨ AtStop s') s := by
-  obtain ⟨g, σ, ls, hA0, hL, hnew⟩ := h
+  obtain ⟨g, σ, ls, hA0, hL⟩ := h
   have hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c820c (c.TiledAt it) g s (rtRel c.RtGone) :=
     ⟨hA0.pc, hA0.fixed, ⟨hA0.wf.noWrap, hA0.wf.mapped, hA0.wf.disjointOf⟩, Match.ret hA0.m c820c_free, hA0.kept,
       hA0.frame, hA0.outer, hA0.born, hA0.p⟩
@@ -199,7 +199,7 @@ theorem Call.s820t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
   have hL1 : c.Late it σ ls st1.data.dmem := hL.write hp hrl hit hin hs hc hcp hk1
     ((hm.sameOutside_within hA.wf w820t_w.2).mono fun a ha =>
       Call.wd_of_lim (k := k) (A := c820c) rfl h17 h8 hT.addr ha)
-  have hM := hL1.toM hnew
+  have hM := hL1.toM
   have L := hM.core
   obtain ⟨rsp0, rdi0, rsi0, rdx0, rcx0⟩ := w820t_regs
   have hsp : rspOf st1.data = c.fbase := by
