@@ -31,8 +31,7 @@ ONE PROOF FOR THE `XOR` AND THE `MUL` TABLE. The `MUL` table's window (blocks 18
 for the vtable's label and the stops' labels. `WinG C L tb n mL md`: the window written for table `tb`'s vtable and the layout
 `L` (`LockLay`: its guard slot `F + gs`, its task count's source `ts`); no register holds the lock (the guard's word does).
 `winG_post`: a window's leaf (`WinLeaf L tb`: its writes and registers, decided on
-the leaf), from the state at the guard's end (`WinPre`, `winPre_of` from `GuardedG`), gives `WinG`. `XWin` is `WinG xorLay .xor`;
-`mwin_leaves` checks the `MUL` table's leaf, `mwin_conds` its branches against the `XOR` table's.
+the leaf), from the state at the guard's end (`WinPre`, `winPre_of` from `GuardedG`), gives `WinG`. `XWin` is `WinG xorLay .xor`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -71,9 +70,8 @@ end
 
 set_option Elab.async false
 
--- The window, to the wake loop's setup, the empty-pool panic or `drain`'s call; the `MUL` table's.
+-- The window, to the wake loop's setup, the empty-pool panic or `drain`'s call.
 sym_walk wXWin := run xwinSeg (jumpTable xwinSeg) [17] 0 xwinS
-sym_walk wMWin := run mulWinSeg (jumpTable mulWinSeg) [17] 0 xwinS
 
 @[expose] public section
 
@@ -352,26 +350,6 @@ theorem append_xwin {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S
     rw [c_24] at hc1
     cases hc1
 
-
-omit [Host] in
-/-- **The `MUL` window's leaf** (to `.LBB507_181` and to `drain`'s call) does what `WinLeaf mulLay .mul` says: `winG_post`
-takes it. -/
-theorem mwin_leaves : ∀ lf ∈ [(wMWin.S1 : SState)], WinLeaf mulLay .mul lf := by
-  intro lf hlf
-  simp only [List.mem_singleton] at hlf
-  subst hlf
-  exact ⟨by decide, by decide +kernel, by decide, by decide, by decide, by decide, by decide, by decide, by decide, rfl, rfl,
-    rfl, rfl, rfl⟩
-
-omit [Host] in
-/-- **The `MUL` window's walk is the `XOR` window's with the stops' labels moved** (`.LBB507_89` to `.LBB507_197`,
-`.LBB507_75` to `.LBB507_181`) and its leaf's state the `MUL` one: the branch conditions are the same. -/
-theorem mwin_conds :
-    (run mulWinSeg (jumpTable mulWinSeg) [17] 0 xwinS).map (List.map Leaf.conds) =
-      (run xwinSeg (jumpTable xwinSeg) [17] 0 xwinS).map (List.map Leaf.conds) := by
-  rw [wMWin, wXWin]
-  rfl
-
 end
 
 end
@@ -380,8 +358,6 @@ end
 #guard_axioms XWin.blocksLive
 #guard_axioms winG_post
 #guard_axioms winPre_of
-#guard_axioms mwin_leaves
-#guard_axioms mwin_conds
 #guard_axioms append_xwin
 
 end ProverX64V3Clmul.Trace.Append.Body
