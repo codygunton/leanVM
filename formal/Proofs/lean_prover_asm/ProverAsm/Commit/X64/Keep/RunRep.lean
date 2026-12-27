@@ -4,7 +4,8 @@ public import ProverAsm.Commit.X64.Keep.PubOff
 public import ProverAsm.Commit.X64.Keep.PubStable
 public import ProverAsm.Contract.Commit.MerklePublishLin
 public import ProverAsm.Runtime.Realize
-public import ProverAsm.Runtime.OncePhase
+public import ProverAsm.Runtime.OnceOwner
+public import ProverAsm.Runtime.Placed
 import ProverAsm.Heavy
 
 /-!

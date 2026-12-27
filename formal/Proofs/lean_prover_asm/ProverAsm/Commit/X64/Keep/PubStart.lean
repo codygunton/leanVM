@@ -18,7 +18,8 @@ is `readHeap`, and its claims' steps are `runLab`, with the flags' allocation as
 allocates them in the model's state. The model's flags are at `2^62`, in the hole.
 
 `KeepOpen` is what this module leaves open at a start: the loaded image, the message's address, and the sink's code
-(`KeepSink`). `Keep/KeepPlaced.lean` proves `KeepSink` from the placed code and the contracts of its callees. The job's
+(`KeepSink`, `Keep/SinkGoal.lean`). `Keep/SinkCallees.lean` proves `KeepSink` from the placed code and the contracts of
+its callees. The job's
 facts are proved here: `SinkJob.Steps` (`pubJob_steps`), `SinkJob.Composes` (`readHeap_composes`), `Linearizable` and
 `ReadySteps` (`runWinAdmissible`), the clauses at `transform`'s calls (`pubReady`), the footprint and the step of
 `J`.
@@ -51,20 +52,6 @@ theorem sinkStep_congr {rt : Runtime} {Sr : Nat} {σ0 : RtState} {T : Nat} {pool
   rw [he, hs]
   exact h
 
-section
-variable {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
-  {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {eff : Nat → List K → DataMem → DataMem}
-  {Pre : Nat → List K → DataMem → Prop}
-
-omit [Host] in
-theorem merkleJob_eff : (merkleJob p base units uptr N cut lh tabs Arena Free eff Pre).eff = eff := rfl
-
-omit [Host] in
-theorem merkleJob_same :
-    (merkleJob p base units uptr N cut lh tabs Arena Free eff Pre).Same = MerkleSame p Arena Free := rfl
-
-end
-
 /-- The published job has the effect of `keepJob`. -/
 theorem readJobP_eff (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (msg : List K) (pin : JPins) (a : BitVec 64) :
@@ -76,26 +63,6 @@ theorem readJobP_same (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lan
     (msg : List K) (pin : JPins) (a : BitVec 64) :
     (readJobP cx σ0 T sc lanes m0 msg pin a).Same = (keepJob cx σ0 T sc lanes m0 msg pin a).Same :=
   merkleJob_same.trans merkleJob_same.symm
-
-/-- **What `commit_keeping`'s proof leaves open of the sink's code** at a start `m0` (the runtime at `σ0`, `T` workers,
-the scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Ss` the stack of `transform`'s sink. For
-each pin's entry `d`, the Merkle sink's context `cx` and each gap `a` of `G0` unmapped bytes in `d` for the model's
-flags (`FlagsGap`), all in the hole (`InHole`), for the published job `readJobP` with its flags at `a`: the sink's
-contract for a call alone (`SinkSpec`), and on each window the sink's code realizing the claims' steps for the calls
-whose stacks are off the hole, the initializer's call split (`WinRealizedOnce`). `keepSink_placed` proves it.
-
-**Only gaps in the hole.** `keep_start` uses the obligations at one gap, `2^62`. Such a gap exists (decision 11): the
-hole is unmapped at the start (`CommitPre`) and at each pin's entry (`PinStart`'s `HoleKept`), so `2^62` is one
-(`flagsGap_of_hole`), and its `G0 ≤ 2^62` bytes are in the hole (`gap_in_hole`). So the smaller obligation is enough.
-For a gap outside the hole the sink's `excl` can be false: a call's stack can hold the model's flags
-(`sinkCodeSteps_stack_conflict`). The obligations hold for each gap in the hole, uniformly in `a`. -/
-def KeepSink (rt : Runtime) (Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ∀ pin σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d → ∀ cx, KeepCtx cx T lanes m0 msg →
-    ∀ a, FlagsGap cx.G0 d.dmem a → (∀ q, InRange a cx.G0 q → InHole q) →
-      SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-        (readHeap lanes m0 pin) ∧
-      ∀ w, 0 < w → w ≤ 2 ^ pin.b → WinRealizedOnce InHole rt Ss σ0 T sc lanes m0 msg cx pin a w
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0`, with `S` bytes of stack: the loaded image
 (`ImageSource`) and that the message is not at the null address, which `CommitPre` does not give, and the sink's code

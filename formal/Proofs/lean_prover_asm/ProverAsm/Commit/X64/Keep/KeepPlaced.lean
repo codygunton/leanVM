@@ -8,11 +8,9 @@ import ProverAsm.Heavy
 /-!
 # `commit_keeping`'s contract with the sink's code placed
 
-- `keepSink_placed`: `KeepSink`, what `keep_spec` leaves open of the sink's code, from the placed code and the contracts
-  of `Once::call`, `calloc`, `memset` and `memcpy`.
-- `keepOpen_image`: with the sink's read-only memory from the loaded image, all that `keep_start` leaves open
-  (`KeepOpen`).
-- `keep_spec_placed`: `keep_spec` with the first. No premise on the sink's code is left open.
+- `keepOpen_image`: `keepSink_placed` (`Keep/SinkCallees.lean`) with the sink's read-only memory from the loaded
+  image: all that `keep_start` leaves open (`KeepOpen`).
+- `keep_spec_placed`: `keep_spec` with `keepSink_placed`. No premise on the sink's code is left open.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -27,18 +25,6 @@ open ProverAsm.Contract.Commit (TransformSpecOnce)
 section
 variable [Host] {S0 : Nat} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
-
-/-- **The sink's code, its callees placed** (`KeepSink`), from the contracts of `Once::call`, `calloc`, `memset` and
-`memcpy`, for each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
-tables and slots in its memory (`ReadImage`). -/
-theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
-    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
-    (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hRI : ReadImage m0) : KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 :=
-  fun _ σ d hps _ hcx _ hg hah ↦
-    have hc := Absorb.AbsorbCode.of_placed hk
-    have hs := ⟨h, hS, hRI, ⟨σ, d, hps, hg⟩, hcx, hah⟩
-    ⟨sinkSpec_callees hc hcall hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hb hSs hs⟩
 
 /-- **What `commit_keeping`'s proof leaves open** (`KeepOpen`), from the same premises, with the sink's read-only memory
 from the loaded image (`ImageSource`). `CommitPre` does not give it. -/
@@ -87,7 +73,6 @@ end
 
 end
 
-#guard_axioms keepSink_placed
 #guard_axioms keepOpen_image
 #guard_axioms keep_spec_placed
 

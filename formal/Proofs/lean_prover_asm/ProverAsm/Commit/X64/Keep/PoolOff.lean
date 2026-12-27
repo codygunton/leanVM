@@ -1,6 +1,9 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.PubReady
+public import ProverAsm.Commit.X64.Keep.FirstOff
+public import ProverAsm.Commit.X64.Keep.PubHeap
+public import ProverAsm.Commit.X64.Keep.PubSegs
+public import ProverAsm.Runtime.Placed
 public import ProverAsm.Commit.X64.Keep.SameRep
 public import ProverAsm.Contract.Commit.TransformOnce
 public import ProverAsm.Runtime.BarFix

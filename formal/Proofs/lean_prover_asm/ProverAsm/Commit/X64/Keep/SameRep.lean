@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.FirstData
+public import ProverAsm.Commit.X64.Keep.ClaimRead
 import ProverAsm.Heavy
 
 /-!
@@ -16,7 +16,6 @@ while the machine's flags' block is where the model puts it, and its `reads` tak
   no premise on the bytes that are not the job's: they may be unmapped.
 - `readRep_init`, `readRep_reads`, `readRep_final`: the fields for the job with the read bytes (`readJob`, `readJ`) at
   each window. The pins are those of Keep's start.
-- `first_rep`: the machine's memory at `transform`'s first call represents the model's first state.
 
 The other fields of `SinkCodeSteps` stay open.
 -/
@@ -149,18 +148,6 @@ theorem readRep_final (a : BitVec 64) (w : Nat) (M : DataMem) (s : DataMem × (C
       ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
   sameRep_final h
 
-/-- **The machine's memory at `transform`'s first call represents the model's first state**, the window the topmost. -/
-theorem first_rep {k : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hR : ReadStart S σ0 T pool wp sc m0) (hG : ReadGot T) (hX : ReadStatics cell) (hcx : KeepCtx cx T lanes m0 msg)
-    {s : MachineState} (hs : FirstCall k rt S σ0 T pool wp cell sc msg m0 lanes cx pin s) (a : BitVec 64) :
-    readRep cx σ0 T sc lanes m0 pin (2 ^ pin.b) s.data.dmem (s.data.dmem, l0) := by
-  obtain ⟨σ, lines, -, hD, -⟩ := first_data (Sr := 0) h hS hR hG hX hcx hs a
-  obtain ⟨⟨σp, dp, hps⟩, -⟩ := hs
-  have hk : (keepArgs m0 msg pin.b (2 ^ pin.b) pin.buf).blockLog T = cx.sh.b := hcx.hb.symm
-  have hr := hD.1.1
-  rw [hk] at hr
-  exact readRep_init h hS hps hcx a _ _ hr
-
 end
 
 end
@@ -170,6 +157,5 @@ end
 #guard_axioms readRep_init
 #guard_axioms readRep_reads
 #guard_axioms readRep_final
-#guard_axioms first_rep
 
 end ProverAsm.Commit.X64.Keep

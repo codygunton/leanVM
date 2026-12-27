@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.RunSink
-public import ProverAsm.Commit.X64.Keep.RunWin
+public import ProverAsm.Commit.X64.Keep.SinkGoal
 public import ProverAsm.Commit.X64.Keep.SinkCall
 public import ProverAsm.Commit.X64.Absorb.CodePlaced
 import ProverAsm.Heavy
@@ -26,7 +26,7 @@ builder. `absorb`'s whole-call precondition does not hold there (`not_absorbPre_
 - `sinkSpec_callees`: the sink's contract (`SinkSpec`), which `transform`'s contract also takes. It is from
   `leaf_hash_correct`, `hash_many_spec_placed` and `complete_spec`, and the contracts of these four functions.
 
-Both facts for each pin, context and window are `KeepSink` (`keepSink_placed`, `Keep/KeepPlaced.lean`).
+Both facts for each pin, context and window are `KeepSink` (`keepSink_placed`).
 
 One bound is left on the stack: `absorbStack S0` bytes for the sink, where each function of the C library has `S0`
 bytes. It is the bound of `absorb_spec_stack`.
@@ -117,6 +117,18 @@ theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcall : OnceCallSpec rt (S0 +
   exact sinkSpec_call hpc hpa hpi hpf hcall hcal (hk.complete_spec hmc (Nat.le_refl _)) (hk.leafHash_spec hms hmc)
     (hk.hashMany_spec hmc) hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3 (by omega) (by omega) h2
 
+/-- **The sink's code, its callees placed** (`KeepSink`), from the contracts of `Once::call`, `calloc`, `memset` and
+`memcpy`, for each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
+tables and slots in its memory (`ReadImage`). -/
+theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
+    (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hRI : ReadImage m0) : KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 :=
+  fun _ σ d hps _ hcx _ hg hah ↦
+    have hc := Absorb.AbsorbCode.of_placed hk
+    have hs := ⟨h, hS, hRI, ⟨σ, d, hps, hg⟩, hcx, hah⟩
+    ⟨sinkSpec_callees hc hcall hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hb hSs hs⟩
+
 end
 
 end
@@ -124,5 +136,6 @@ end
 #guard_axioms sinkRealized_callees
 #guard_axioms winRealized_callees
 #guard_axioms sinkSpec_callees
+#guard_axioms keepSink_placed
 
 end ProverAsm.Commit.X64.Keep

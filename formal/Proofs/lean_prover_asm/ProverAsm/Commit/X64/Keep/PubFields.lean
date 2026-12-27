@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.PubEntry
-public import ProverAsm.Commit.X64.Keep.PubRep
+public import ProverAsm.Commit.X64.Keep.SameRep
 import ProverAsm.Heavy
 
 /-!

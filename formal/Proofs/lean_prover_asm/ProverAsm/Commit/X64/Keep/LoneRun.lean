@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.LoneInv
 public import ProverAsm.Commit.X64.Keep.PubClaim
-public import ProverAsm.Commit.X64.Keep.PubStart
+public import ProverAsm.Commit.X64.Keep.SinkGoal
 public import ProverAsm.Commit.X64.Absorb.OnceLive
 import ProverAsm.Heavy
 

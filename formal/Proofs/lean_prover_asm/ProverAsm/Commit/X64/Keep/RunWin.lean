@@ -2,13 +2,12 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.RunLin
+public import ProverAsm.Commit.X64.Keep.SinkGoal
 import ProverAsm.Heavy
 
 /-!
 # The published job's windows are admissible, the initializer's call split
 
-- `WinRealizedOnce Bad`: the sink's code realizes the claims' steps on a window (`SinkStepsRealizedOnce`), for the calls
-  whose stacks are off `Bad`. The steps are those of the model with the opener (`runLab`).
 - `merkleP_sinkAdmissibleOnce`: `SinkAdmissibleOnce Bad` from the sink's code. `Linearizable` and `ReadySteps` are the
   published model's (`Linearizable.run`, `ReadySteps.run`).
 - `admissibleOnce_args`: the same with the arguments that the steps read given by equations.
@@ -82,21 +81,6 @@ end
 section
 variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64}
-
-/-- **The sink's code realizes the published claims' steps on the window `w`** of `2^pin.b`, the initializer's call
-split, for the calls whose stacks are off `Bad` (`SinkStepsRealizedOnce`, in the laid out program, with `Ss` bytes of
-stack, synchronizing through some aligned words `L` and some `Once` words `W`, its writes off
-`dispatchRo`). The job is `readJobP` with the model's
-flags at `a`, its bytes `readJ`, its heap `readHeap`. The claims' steps are `runLab`. -/
-def WinRealizedOnce (Bad : BitVec 64 → Prop) (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches)
-    (lanes : Nat) (m0 : MachineData) (msg : List K) (cx : Ctx) (pin : JPins) (a : BitVec 64) (w : Nat) : Prop :=
-  ∃ (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop), (∀ d, AlignedWords (L d)) ∧
-    SinkStepsRealizedOnce Bad (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a)
-      (readJ m0 lanes pin) (readHeap lanes m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
-      (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
-      L W (runLab cx σ0 T sc lanes m0 pin a w) runL0 (readPReady cx σ0 T sc lanes m0 msg pin a w)
-      (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc))
 
 /-- **The published job's calls on the window `w` are admissible off `Bad`**, from the sink's code there. -/
 theorem runWinAdmissible {Bad : BitVec 64 → Prop} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
