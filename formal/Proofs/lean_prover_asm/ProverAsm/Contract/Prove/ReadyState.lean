@@ -15,6 +15,9 @@ same for both (`CallImage`). The statics are not: the first call finds them as t
 the pool, `TOPOLOGY` and `TABLES` as an earlier call left them.
 
 - `ReadyState`: the statics at a legal call, each cold or as a call leaves it. `M` is the memory that they hold.
+- `PoolStatics`: the statics that the pool's threads write (`startStatics`). They are writable objects of the image, so
+  they have their own part of `ReadyState` and are not in `M`. `lateMem_iff` splits what the threads write
+  (`LateMem`) into them and the threads' own memory (`LateOwn`), which is in `M`.
 - `MemSafe`: `M` is off the runtime's memory, the GOT slots and the image.
 - `LoadedImage.ready`, `ownThread_safe`: the cold case, from `LoadedImage` and `ProcessStart`.
 - `PoolWarm.of_dispatchRt`: the pool after the last dispatch of a call (`DispatchRt`).
@@ -24,6 +27,9 @@ the pool, `TOPOLOGY` and `TABLES` as an earlier call left them.
 It covers calls one after the other on the process's first thread. It does not cover a call from inside a pool task, two
 calls at the same time, or a caller that takes memory from the runtime between the calls: the next call's objects are
 off all that the runtime and the statics hold at the return.
+
+It also does not cover a worker that starts between the calls: `next_call` asks that all held bytes keep their values
+from the return to the next entry, and such a worker writes some (`LateMem`).
 
 **Not covered yet.** `bounded_dlog`'s static `TABLE`: no contract of the package says what it holds once it is built.
 -/
@@ -42,10 +48,11 @@ def readyStatics : List (Label × Nat) :=
   [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8), (spawnMinLabel, 8), (minStackDlsymLabel, 8),
     (envLockLabel, 12), (hrkDevice, 8), (hrkAvail, 1), (hrkInsecure, 1), (gPowTablesLabel, 56)]
 
-/-- **The image lists what the cold case needs**: the statics, the three `Once` words, `TABLES`' alignment and the
-dispatcher's thread-locals. -/
+/-- **The image lists what the cold case needs**: the statics, those of the pool's threads, the three `Once` words,
+`TABLES`' alignment and the dispatcher's thread-locals. -/
 structure HasStatics (I : Image) : Prop where
   statics : ∀ l ∈ readyStatics, l ∈ I.statics
+  starts : ∀ l ∈ startStatics, l ∈ I.statics
   topology : (topologyLabel, 16) ∈ I.onces
   pool : (poolLabel, 8) ∈ I.onces
   tables : (gPowTablesLabel, 48) ∈ I.onces
@@ -57,6 +64,7 @@ structure HasStatics (I : Image) : Prop where
 
 theorem executeImage_statics : HasStatics executeImage where
   statics := by decide +kernel
+  starts := by decide +kernel
   topology := by decide +kernel
   pool := by decide +kernel
   tables := by decide +kernel
@@ -68,6 +76,7 @@ theorem executeImage_statics : HasStatics executeImage where
 
 theorem HasStatics.mono {I J : Image} (hs : I.Sub J) (h : HasStatics I) : HasStatics J where
   statics l hl := hs.statics (h.statics l hl)
+  starts l hl := hs.statics (h.starts l hl)
   topology := hs.onces h.topology
   pool := hs.onces h.pool
   tables := hs.onces h.tables
@@ -101,16 +110,55 @@ structure PoolCold (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 
   scratch : ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
     ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p
 
-/-- **The pool between two dispatches**: `PoolReady`, and all that its threads can write or keep is in `M`. -/
+/-- The byte `p` is in one of the statics that the code of the pool's threads can write. -/
+def StartStatic (p : BitVec 64) : Prop := ∃ l ∈ startStatics, InRange (addrOf l.1) l.2 p
+
+/-- **The threads' own part of what they write between two dispatches**: each worker's record, the thread-locals that
+its start writes, and its `WORKER_ID`. -/
+def LateOwn (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (p : BitVec 64) : Prop :=
+  (∃ i, 0 < i ∧ i < T ∧
+      (InRange (σ.thr i) threadBytes p ∨ ∃ l ∈ startLocals, InRange (tbs i + addrOf l.1) l.2 p)) ∨
+    ∃ i, 0 < i ∧ i < T ∧ InRange (tbs i + addrOf workerIdDtpoffLabel) 8 p
+
+/-- **What the pool's threads write is their own memory and the statics of `PoolStatics`.** -/
+theorem lateMem_iff {T : Nat} {tbs : Nat → BitVec 64} {p : BitVec 64} :
+    LateMem σ T tbs p ↔ LateOwn σ T tbs p ∨ StartStatic p := by
+  constructor
+  · rintro ((h | h) | h)
+    · exact .inl (.inl h)
+    · exact .inr h
+    · exact .inl (.inr h)
+  · rintro ((h | h) | h)
+    · exact .inl (.inl h)
+    · exact .inr h
+    · exact .inl (.inr h)
+
+/-- **The statics of the pool's threads** (`startStatics`), in the memory `d` with the runtime at `σ`. By label:
+
+- `ThreadId::new`'s `COUNTER`, 8 bytes: the last thread id given. Each spawn takes one, so the pool's setup writes it.
+- the thread-local destructors' key `enable::DTORS`, 16 bytes: a thread writes it at its start if it is `0`.
+- `SPIN_LOCK` and `LOCK` of the table of the guard pages, 8 bytes each: a thread takes and gives them back when it ends.
+
+**Who writes them, and when**: before the pool's setup only the calling thread. After it, with two threads or more, a
+worker too, at any time, also between two calls (`LateMem`, `lateMem_iff`). So no value is stated. What holds at each
+time is that they are data memory, off the runtime's memory and the live blocks. -/
+structure PoolStatics (σ : RtState) (d : DataMem) : Prop where
+  mapped : ∀ l ∈ startStatics, Mapped d (addrOf l.1) l.2
+  noWrap : ∀ l ∈ startStatics, NoWrap (addrOf l.1) l.2
+  off : ∀ p, StartStatic p → ¬ σ.own p ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p
+
+/-- **The pool between two dispatches**: `PoolReady`, and all that its threads can write or keep is in `M`, but for the
+statics of `PoolStatics`. -/
 def PoolWarm (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (d : DataMem) : Prop :=
   ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
     ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
-      2 ≤ T ∧ LateMem σ T sc.tbs p → M p
+      2 ≤ T ∧ LateOwn σ T sc.tbs p → M p
 
 /-- **The statics at a legal call**, in the memory `d` with the runtime at `σ`, the memory that they hold in `M`:
 
 - `topology`: `TOPOLOGY` not detected, or detected with a number of threads below `2 ^ 64`;
 - `pool`: the pool before its first use, or between two dispatches;
+- `starts`: the statics that the pool's threads write, which are not in `M`;
 - `tables`, `tablesMem`: `g_pow`'s `TABLES` not built, or built with its buffers live and in `M`;
 - `panic`, `env`, `random`, `inTask`: no thread panics, std's lock of the environment is free, the statics of
   `hashmap_random_keys` are usable, and the dispatcher is in no task. -/
@@ -118,6 +166,7 @@ structure ReadyState (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVe
   topology : ProverAsm.Runtime.WordAt d (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 ∨
     ∃ T < 2 ^ 64, TopologyAt T d
   pool : PoolCold σ tb cell off M d ∨ PoolWarm σ tb cell off M d
+  starts : PoolStatics σ d
   tables : GPowTablesAt σ d
   tablesMem : ∀ p, InRegions (gPowBlocks d) p → M p
   panic : NoPanic d
@@ -125,6 +174,13 @@ structure ReadyState (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVe
   random : RandomStatics d
   inTask : ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0
   thread : ∀ p, OwnThread tb cell off p → M p
+
+/-- **What the threads of a warm pool write** is in `M` or in one of the statics of `PoolStatics`. -/
+theorem PoolWarm.late (h : PoolWarm σ tb cell off M d) : ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧
+    PoolReady σ T pool wp cell sc d ∧ (2 ≤ T → ∀ p, LateMem σ T sc.tbs p → M p ∨ StartStatic p) := by
+  obtain ⟨T, pool, wp, sc, h1, h2, h3, h4⟩ := h
+  exact ⟨T, pool, wp, sc, h1, h2, h3, fun h2 p hp =>
+    (lateMem_iff.mp hp).imp_left fun hp => h4 p (.inr (.inr (.inr ⟨h2, hp⟩)))⟩
 
 /-- **The statics' memory is the program's**: none of it is the runtime's, a GOT slot's or the image's. -/
 def MemSafe (I : Image) (σ : RtState) (M : BitVec 64 → Prop) : Prop :=
@@ -278,6 +334,7 @@ theorem ReadyState.kept (h : ReadyState σ tb cell off M d) (hk : Kept d d') (hl
       · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi =>
           htop i (by unfold topoBytes at hi; omega)⟩
     pool := h.pool.imp (fun hp => hp.kept hk h.thread hM hb) fun hp => hp.kept hk hla h.thread hM hs
+    starts := ⟨fun l hl _ hi => hk _ (h.starts.mapped l hl _ hi), h.starts.noWrap, h.starts.off⟩
     tables := gPowTables_kept h.tables hk hgp fun p hp => hM p (h.tablesMem p hp)
     tablesMem := fun p hp => h.tablesMem p (by rwa [gPowBlocks_same hgp] at hp)
     panic := ProverAsm.Runtime.WordAt.of_agree h.panic
@@ -302,7 +359,7 @@ theorem PoolWarm.of_dispatchRt {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {
     {freed : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
     (h : DispatchRt rt σ0 σ pool wp cell T sc freed lines m0 m)
     (hM : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (({ sc with lines := lines } : Scratches).regions T) p ∨
-      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p → M p) :
+      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p) :
     PoolWarm σ (sc.tbs 0) cell sc.off M m.dmem :=
   ⟨T, pool, wp, { sc with lines := lines }, rfl, rfl, h.2.2.1, hM⟩
 
@@ -437,6 +494,14 @@ theorem no_buffers (h : LoadedImage I σ tb off n unit R buf cap m) (hS : HasSta
   rintro ⟨r, hr, -⟩
   exact absurd hr List.not_mem_nil
 
+/-- The statics of the pool's threads, from the image. -/
+theorem poolStatics_of (h : LoadedImage I σ tb off n unit R buf cap m) (hS : HasStatics I) : PoolStatics σ m.dmem := by
+  have hr : ∀ l ∈ startStatics, (addrOf l.1, l.2) ∈ I.fixed ++ I.writable := fun l hl =>
+    List.mem_append_right _ (List.mem_map.mpr ⟨l, hS.starts l hl, rfl⟩)
+  refine ⟨fun l hl => (h.held.held _ (hr l hl)).1, fun l hl => h.link.noWrap _ (hr l hl), fun p hp => ?_⟩
+  obtain ⟨l, hl, hp⟩ := hp
+  exact ⟨((h.held.held _ (hr l hl)).2 p hp).1, ((h.held.held _ (hr l hl)).2 p hp).2.1⟩
+
 /-- **The cold case**: at the process's first call the statics are ready, and the memory that they hold is the
 dispatcher's thread-locals. -/
 theorem LoadedImage.ready (h : LoadedImage I σ tb off n unit R buf cap m) (hS : HasStatics I)
@@ -445,6 +510,7 @@ theorem LoadedImage.ready (h : LoadedImage I σ tb off n unit R buf cap m) (hS :
       m.dmem where
   topology := .inl (once_at h hS.topology)
   pool := .inl (pool_cold h hS hP)
+  starts := poolStatics_of h hS
   tables := tables_cold h hS
   tablesMem _ hp := absurd hp (no_buffers h hS)
   panic := h.first.panic
@@ -485,7 +551,9 @@ def Held (I : Image) (σ : RtState) (tb : BitVec 64) (M : BitVec 64 → Prop) (p
 /-- **Two calls in a row.** From what a return leaves (`LeftReady`) and the image's linked addresses and cells, a state
 `m` that keeps the held bytes and the mapped bytes, with the next call's input, output, buffer, stack and return address
 in place and none of these a held byte, meets the entries' premise `EntryPre`, the image's condition `CallImage` and
-`ReadyState`. -/
+`ReadyState`.
+
+No state with two or more threads is shown to meet the premise yet. -/
 theorem next_call (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftReady I rt σ tb cell off M mr)
     (hlink : LinkOk I) (hcw : ∀ r ∈ I.cells tb, NoWrap r.1 r.2) (hcg : ∀ r ∈ I.cells tb, GotApart r.1 r.2)
     (hco : ∀ r ∈ I.fixed ++ I.writable, ∀ c ∈ I.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange c.1 c.2 q)
@@ -569,6 +637,8 @@ end
 
 end
 
+#guard_axioms lateMem_iff
+#guard_axioms PoolWarm.late
 #guard_axioms ReadyState.kept
 #guard_axioms PoolWarm.of_dispatchRt
 #guard_axioms LoadedImage.ready

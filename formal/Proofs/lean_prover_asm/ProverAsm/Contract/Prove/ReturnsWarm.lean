@@ -22,7 +22,7 @@ It is not part of the runtime's memory (`σ.own`). These writable objects are NO
 
 - `frame_rest`: outside `ReturnW` the frame is that of `Returns`.
 - `frame_of_returns`: a run with the frame of `Returns` has this one, for each statics' memory.
-- `topology_returnW`: `TOPOLOGY`'s bytes are in `ReturnW`.
+- `topology_returnW`: `TOPOLOGY`'s bytes are in `ReturnW`. `late_returnW`: so is all that the pool's threads write.
 - `returnW_fixed`, `returnW_call`: no byte of the immutable image and none of the call's objects is in it.
 - `left_ready`: a return gives `LeftReady`. `next_warm`: so a next legal call has `WarmPre` again.
 -/
@@ -78,11 +78,12 @@ def PoolSt.At (σ : RtState) (tb cell : BitVec 64) (off : Nat) (d : DataMem) : P
 
 /-- **The storage of the pool**, the byte `p` of it: before the first use the calling thread's scratch line; after it
 the `Pool`, the workers' array and the parker words (`PoolMem`), the threads' scratches, the workers' thread-local
-words, and what a worker's late start writes (`LateMem`). -/
+words, and the threads' own part of what a worker's late start writes (`LateOwn`). The rest of that, `startStatics`, is
+in `returnStatics`. -/
 def PoolSt.mem (σ : RtState) (d : DataMem) : PoolSt → BitVec 64 → Prop
   | .cold line, p => InRange (lineBlock line).1 (lineBlock line).2 p
   | .warm T pool wp sc, p => PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨
-      (∃ i, 0 < i ∧ i < T ∧ ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateMem σ T sc.tbs p
+      (∃ i, 0 < i ∧ i < T ∧ ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p
 
 /-- **The statics' memory in the frame of a return**, at an entry with the memory `d` and the pool at `P`. -/
 def ReturnW (σ : RtState) (tb : BitVec 64) (P : PoolSt) (d : DataMem) (p : BitVec 64) : Prop :=
@@ -92,6 +93,13 @@ def ReturnW (σ : RtState) (tb : BitVec 64) (P : PoolSt) (d : DataMem) (p : BitV
 /-- **`TOPOLOGY` is in the frame.** -/
 theorem topology_returnW {p : BitVec 64} (h : InRange (addrOf topologyLabel) 24 p) : ReturnW σ tb P d p :=
   .inl ⟨(addrOf topologyLabel, 24), List.mem_map.mpr ⟨(topologyLabel, 24), (by decide +kernel), rfl⟩, h⟩
+
+/-- **All that the pool's threads write is in the frame.** -/
+theorem late_returnW {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (hT : 2 ≤ T) {p : BitVec 64}
+    (h : LateMem σ T sc.tbs p) : ReturnW σ tb (.warm T pool wp sc) d p := by
+  rcases lateMem_iff.mp h with h | ⟨l, hl, h⟩
+  · exact .inr (.inr (.inr (.inr (.inr ⟨hT, h⟩))))
+  · exact .inl ⟨(addrOf l.1, l.2), List.mem_map.mpr ⟨l, List.mem_append_right _ hl, rfl⟩, h⟩
 
 omit [Kraken.Labels] in
 /-- **Outside the statics' memory the frame is that of `Returns`**: a byte that is not in `W` and that `Returns` keeps
@@ -228,7 +236,9 @@ theorem left_ready {σ' : RtState} {M' : BitVec 64 → Prop} (h : CallImage I σ
 
 /-- **Two calls in a row.** A legal call from `m0` that returned at `mr` with the frame and `LeftBy`, and a next state
 `m` that keeps the mapped bytes and what the runtime and the statics hold, with the next call's objects in place and off
-all that: the next call is legal again, for the state that the first one left. -/
+all that: the next call is legal again, for the state that the first one left.
+
+No state with two or more threads is shown to meet the premise yet. -/
 theorem next_warm (h : WarmPre I S Sw n unit x R buf cap m0 retAddr rt σ tb cell off M P) (hI : HasReturn I)
     (hstat : HasStatics I)
     (hf : SameOutside m0.dmem mr.dmem (RetFrame n unit σ.own (ReturnW σ tb P m0.dmem) buf cap m0))
@@ -260,6 +270,7 @@ end
 #guard_axioms frame_rest
 #guard_axioms frame_of_returns
 #guard_axioms topology_returnW
+#guard_axioms late_returnW
 #guard_axioms returnW_fixed
 #guard_axioms returnW_call
 #guard_axioms left_ready
