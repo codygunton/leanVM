@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Prove.LoadedImage
+public import ProverAsm.Contract.Prove.ImageObjects
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.FinishSite
 public import ProverX64V3Clmul.Shim.Start.Statics
@@ -16,10 +16,11 @@ import ProverAsm.Heavy
 of the thread pool or of a hash map runs, and the executor. `executeImage` joins them. `proveOnly` is what the proving
 stages read beside it, and `proveImage` joins both.
 
-**Not complete.** The lists hold only objects that this package names by label. Missing are the executor's constants and
-jump tables, the Keccak reduction's constants and vtables, the stages' other jump tables, and `decode_op`'s and
-`cpu::prove`'s jump tables, whose targets the package names by index (`DecodeOp.TableAt`, `JumpTableAt`). The inventory
-of the review packet lists them.
+The lists here hold the objects that this package names by label. The other constants, jump tables and vtable words that
+the ingested code reads come from the assembly (`ImageObjects.lean`, written by `image-lean.py`).
+
+**Not covered.** `bounded_dlog`'s static `TABLE`, for which the package has no contract, and the
+constants and jump tables that only functions outside the ingested set read (formatting and panics).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -79,34 +80,39 @@ def setupImage : Image where
   locals := [(scratchDtpoffLabel, scratchCellBytes), (workerIdDtpoffLabel, 8), (inTaskDtpoffLabel, 1),
     (keysDtpoffLabel, 24), (spawnHooksDtpoffLabel, 16)]
 
-/-- **What the executor reads**, as far as this package names it: the tables of `F64::inv` (`FROBENIUS`
-and `.LCPI747_0`), which the `Inverse` hint needs, `Cell::UNWRITTEN`, and the fixups' jump table. -/
+/-- **What the executor reads**: the tables of `F64::inv` (`FROBENIUS`
+and `.LCPI747_0`), which the `Inverse` hint needs, `Cell::UNWRITTEN`, and the fixups' jump table; and the objects that
+no other list names and that both entries read (`ImageObjects.lean`). -/
 def runImage : Image where
   tables := Commit.X64.frobeniusTables ++ [(".LCPI747_0", Commit.X64.nibbleReduceBytes)] ++
-    Build.X64.unwrittenCellTables
-  jumps := [(fixupsJT, (List.range 6).map fixupsArm)]
+    Build.X64.unwrittenCellTables ++ runTables
+  aligns := runAligns
+  slots := runSlots
+  jumps := [(fixupsJT, (List.range 6).map fixupsArm)] ++ runJumps
 
 /-- **What `leanvm_prover_execute` reads.** -/
 def executeImage : Image := (startImage.add setupImage).add runImage
 
 /-- **What the proving stages read beside it**: the commitment's and the opening's, the build's and the layout's, the
-bus's and the table sumcheck's; and `SCRATCH`'s `tls_index`. The commitment's sink needs its tables and its `call_mut`
-word pairwise apart. -/
+bus's and the table sumcheck's; `SCRATCH`'s `tls_index`; and the objects that no other list names and that only Prove
+reads (`ImageObjects.lean`). The commitment's sink needs its tables and its `call_mut` word pairwise apart. -/
 def proveOnly : Image where
   tables := ProverAsm.Contract.Commit.Merkle.absorbTables ++ Commit.X64.transformTables ++ Commit.X64.standardTables ++
     Commit.X64.oodTables ++ Keccak.firstNonceTables ++ Keccak.linearTables ++ Build.X64.buildTables ++
     Build.X64.blockLanesTables ++ Build.X64.runRodata ++ Build.X64.keccakPaddingTables ++ Build.X64.tableFillTables ++
     Bus.layoutConsts ++ Bus.squareRodata ++ Bus.stateDerivedRodata ++ Bus.flushesRodata ++ Bus.flushesArithRodata ++
     Bus.tablesRodata ++ Bus.balanceRodata ++ Bus.tableRodata ++ Whir.X64.openTables ++ Whir.X64.calleeTables ++
-    Whir.X64.foldRowsTables
+    Whir.X64.foldRowsTables ++ proveTables
+  aligns := proveAligns
   slots := [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut, Commit.X64.claimOnceClosureLabel)] ++
     callSlots Commit.X64.transformVtables ++ callSlots Commit.X64.rowsVtables ++ callSlots Commit.X64.fillEqVtables ++
     callSlots Commit.X64.mleEvalVtables ++ callSlots Commit.X64.commitVtables ++
     callSlots Build.X64.buildJobVtables ++ callSlots Build.X64.tableFillVtables ++ callSlots Bus.X64.gkrVtables ++
     callSlots Bus.X64.tableVtables ++ callSlots Bus.X64.balanceVtables ++ callSlots TranscriptTier.grindVtables ++
-    callSlots Whir.X64.whirVtables ++ callSlots Whir.X64.openVtables ++
+    callSlots Whir.X64.whirVtables ++ callSlots Whir.X64.openVtables ++ proveSlots ++
     Build.X64.tableVtables.flatMap fun v ↦ [(v.vtable, Build.X64.tableNCommitted, v.nCommitted),
       (v.vtable, Build.X64.tablePadding, v.padding), (v.vtable, Build.X64.tableFill, v.fill)]
+  jumps := proveJumps
   tls := [scratchTlsIndexLabel]
   groups := [(ProverAsm.Contract.Commit.Merkle.absorbTables,
     [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut)])]
