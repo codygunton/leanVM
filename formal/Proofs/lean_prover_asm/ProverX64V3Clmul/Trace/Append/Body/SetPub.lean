@@ -81,6 +81,14 @@ public section
 section
 variable [Host]
 
+omit [Host] in
+/-- The leaves of `IN_TASK`'s test pass `job_pub`'s check. -/
+theorem setPub_check {Ls : List Leaf} (hw : run pubSeg (jumpTable pubSeg) [25] 12 pubS = some Ls) :
+    ∀ lf ∈ Ls, PubCheck .r12 [.r13, .r15] 24 ".LRowSetAppend_280" 25 lf := by
+  rw [wSetPub] at hw
+  cases hw
+  decide
+
 /-- **`IN_TASK`'s test at the `SET` table's job** (x86-64): from `SJobAt` (directive 215), `IN_TASK` `0` and `TOPOLOGY`
 initialized, to `POOL`'s test (`SPool`) or the inline path (`SInline`), memory kept and changed only at `IN_TASK`. No contract
 is called. -/
@@ -92,120 +100,16 @@ theorem set_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat
     (hitTopo : ¬ Statics X.tls) :
     Eventually (step1 Host.exe) (fun st' ↦ (SPool K0 rt S m0 K X T σ st' ∨ SInline K0 rt S m0 K X T σ st') ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange X.tls 1)) st := by
-  have hp := pubSeg_placed hcode
-  have h' := h
-  obtain ⟨hpc, hc, cp, dp, dJ, hs, -, hkJ, -, -, ⟨n, hn, -⟩, hrsp, hdf, -, hr12, -⟩ := h'
+  obtain ⟨hpc, hc, cp, dp, dJ, hs, -, hkJ, -, -, ⟨n, hn, -⟩, hrsp, hdf, -, hr12, -⟩ := id h
   have hpc0 : st.pc = Host.addrOf (K0 + b305Offset + 12) := by
     rw [hpc, show K0 + b271Offset + 215 = K0 + b305Offset + 12 by rw [← setJob_eq]; omega]
-  obtain ⟨perf, eff, hperf, heff, hT, hT1⟩ := TopologyAt.counts htopo
-  have hitLow' : ∀ i < 1, ¬ low X.F S (X.tls + BitVec.ofNat 64 i) := fun i hi ↦ by
-    obtain rfl : i = 0 := by omega
-    rw [add_ofNat_zero]
-    exact hitLow
-  have hitTopo' : Apart X.tls 1 (addrOf topologyLabel) topoBytes :=
-    apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ by
-      have e := eq_of_inRange_one hin
-      exact hitTopo (e ▸ .inl (inRange_off0 hi (by decide)))
-  let env : Env := { Env.ofMachine st.data [(X.F - 8#64, 176), (X.tls, 1), (addrOf topologyLabel, topoBytes)]
-    with roRegions := [2] }
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ hkJ _ (hs.rs.lowOk _ (frame_low hF hi)).1, hF.noWrap⟩,
-      ⟨hit.1, X.tls.isLt⟩, ⟨TopologyAt.mapped htopo, htNw⟩, trivial⟩ ?_
-    intro r r' b b' m m' hr hne h1 h2
-    have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
-    have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
-    have hr01 : r = 0 ∨ r = 1 := by
-      simp only [env, List.mem_cons, List.not_mem_nil, or_false] at hr
-      omega
-    rcases hr01 with rfl | rfl <;> cases h1
-    · rcases (show r' = 1 ∨ r' = 2 by omega) with rfl | rfl <;> cases h2
-      · exact frame_apart hF (by decide) hitLow'
-      · exact frame_apart hF (by decide) htopoLow
-    · rcases (show r' = 0 ∨ r' = 2 by omega) with rfl | rfl <;> cases h2
-      · exact apart_symm (frame_apart hF (by decide) hitLow')
-      · exact hitTopo'
-  have hm0 : Match env pubS st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
-    · show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
-      rw [hrsp, fb_add8]
-    · show reg st.data .r12 = X.tls + BitVec.ofInt 64 0
-      rw [hr12, add_ofInt_zero]
-  have hL1 : env.load 1 0 1 = BitVec.ofNat 64 0 :=
-    eval_load (by show WordAt st.data.dmem (X.tls + BitVec.ofNat 64 0) 1 0; rw [add_ofNat_zero]; exact hit)
-  have hL2 : env.load 2 16 4 = BitVec.ofNat 64 0 :=
-    eval_load (by show WordAt st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 0
-                  exact TopologyAt.once htopo)
-  have hLp : env.load 2 0 8 = BitVec.ofNat 64 perf :=
-    eval_load (by show WordAt st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 0) 8 perf
-                  rw [add_ofNat_zero]; exact hperf)
-  have hLe : env.load 2 8 8 = BitVec.ofNat 64 eff :=
-    eval_load (by show WordAt st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 8) 8 eff
-                  exact heff)
-  have c_it : ((SBool.cmp .eq .W8 (.load 1 0 1) (.lit 0)).not).eval env = false := by
-    show (!CmpOp.apply .eq .W8 (env.load 1 0 1) (BitVec.ofNat 64 0)) = false
-    rw [hL1]; decide
-  have c_topo : ((SBool.cmp .eq .W32 (.bin .and .W32 (.load 2 16 4) (.load 2 16 4)) (.lit 0)).not).eval env =
-      false := by
-    show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 2 16 4) (env.load 2 16 4))
-      (BitVec.ofNat 64 0)) = false
-    rw [hL2]; decide
-  -- The task count: the frame's word at `F + 24`.
-  have hn64 : n < 2 ^ 64 := hn.2 ▸ wordOf_lt_pow st.data.dmem (slot X.F 24) 8
-  have c_n : (SBool.cmp .ult .W64 (.load 0 32 8) (.lit 2)).eval env = decide (n < 2) := by
-    show CmpOp.apply .ult .W64 (env.load 0 32 8) (BitVec.ofNat 64 2) = _
-    rw [frame_load (o := 24) rfl rfl hn, ult_apply hn64 (by decide)]
-  have c_T : ((SBool.cmp .ult .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 1)).or
-      (SBool.cmp .eq .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 1))).eval env =
-      decide (T ≤ 1) := by
-    show (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 2 8 8) (env.load 2 0 8)) (BitVec.ofNat 64 1) ||
-      CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (env.load 2 8 8) (env.load 2 0 8)) (BitVec.ofNat 64 1)) = _
-    rw [hLe, hLp, add_ofNat_apply, ult_apply (by omega) (by decide), eq_apply (by omega) (by decide)]
-    by_cases h1 : eff + perf < 1 <;> by_cases h2 : eff + perf = 1 <;> simp [h1, h2] <;> omega
-  -- The memory after the walk: `IN_TASK` written, `1`; the task count's word kept.
-  have post : ∀ {S' : SState} {st' : MachineState}, Match env S' st'.data → writesIn [1] S' = true →
-      wroteAt 1 0 1 (.lit 1) S'.mem = true → S'.reg .rsp = some (.ptr 0 8) → S'.reg .r12 = some (.ptr 1 0) →
-      S'.reg .r13 = some (.reg .r13) → S'.reg .r15 = some (.reg .r15) →
-      SPubAt (K0 + b271Offset) rt S m0 K X σ st' ∧ WordAt st'.data.dmem (slot X.F 24) 8 n ∧
-        Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange X.tls 1) := by
-    intro S' st' hm hwi wit hsp hs12 hs13 hs15
-    replace wit := wroteAt_get wit
-    have hsame : SameOutside st.data.dmem st'.data.dmem (InRange X.tls 1) :=
-      fun q hq ↦ get?_of_unwritten hm hwf (rs := [1]) hwi fun r hr b sz hb hin ↦ by
-        rw [List.mem_singleton] at hr
-        subst hr
-        cases hb
-        exact hq hin
-    refine ⟨⟨st, r15, h, hit, (hm.regs .rsp _ hsp).trans (fb_add8 X.F), hm.df.trans hdf,
-      (hm.regs .r12 _ hs12).trans (add_ofInt_zero _), hm.regs .r13 _ hs13, hm.regs .r15 _ hs15, hm.kept_ro hwf,
-      hsame, ?_⟩, hn.of_agree fun i hi ↦ hsame _ fun hin ↦ ?_, hm.kept_ro hwf, hsame⟩
-    · have := wordAt1_of_bytesAt (hm.bytesAt_write (r := 1) rfl (o := 0) (n := 1) (by omega) wit)
-        (by show (BitVec.ofNat 64 1).toNat < 256; decide)
-      rw [add_ofNat_zero] at this
-      exact this
-    · rw [← eq_of_inRange_one hin] at hitLow
-      exact hitLow (sJobW_low hF (.inr (inRange_off0 hi (by decide))))
-  refine walk_then hp wSetPub hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
-    ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_it] at hc1
-    cases hc1
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_topo] at hc1
-    cases hc1
-  · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
-    rw [c_n] at hc1
-    obtain ⟨g, hn', hk', hs'⟩ := post hm' (by decide) (by decide) rfl rfl rfl rfl
-    exact .done _ ⟨.inr ⟨hpc', .inl ⟨n, hn', of_decide_eq_true hc1⟩, g⟩, hk', hs'⟩
-  · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
-    rw [c_T] at hc1
-    obtain ⟨g, -, hk', hs'⟩ := post hm' (by decide) (by decide) rfl rfl rfl rfl
-    exact .done _ ⟨.inr ⟨hpc', .inr (by have := of_decide_eq_true hc1; omega), g⟩, hk', hs'⟩
-  · rintro st' ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
-    rw [c_T] at hc1
-    rw [c_n] at hc2
-    obtain ⟨g, hn', hk', hs'⟩ := post hm' (by decide) (by decide) rfl rfl rfl rfl
-    exact .done _ ⟨.inl ⟨hpc', ⟨n, hn', by have := of_decide_eq_false hc2; omega⟩,
-      by have := of_decide_eq_false hc1; omega, g⟩, hk', hs'⟩
+  refine (job_pub (o := 24) (ri := .r12) (rs := [.r13, .r15]) (lI := ".LRowSetAppend_280") (j := 25) (pubSeg_placed hcode)
+    wSetPub (setPub_check wSetPub) (by omega) hF hpc0 (fun i hi ↦ hkJ _ (hs.rs.lowOk _ (frame_low hF hi)).1) hrsp hdf hr12 hit hn htopo
+    hT64 htNw hitLow htopoLow hitTopo).mono fun st' ⟨hw, h1, h2, h3, hr, hk, hsm, h4, h5⟩ ↦ ⟨?_, hk, hsm⟩
+  have g : SPubAt (K0 + b271Offset) rt S m0 K X σ st' := ⟨st, r15, h, hit, h1, h2, h3, hr .r13 (by simp), hr .r15 (by simp), hk,
+    hsm, h4⟩
+  exact hw.elim (fun ⟨e, hn2, hT2⟩ ↦ .inl ⟨e, ⟨n, h5, hn2⟩, hT2, g⟩)
+    fun ⟨e, hlt⟩ ↦ .inr ⟨e, hlt.imp_left fun hn2 ↦ ⟨n, h5, hn2⟩, g⟩
 
 end
 

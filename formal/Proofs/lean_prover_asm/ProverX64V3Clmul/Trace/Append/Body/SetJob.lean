@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Body.SetEntry
 public import ProverX64V3Clmul.Trace.Append.Set
+public import ProverX64V3Clmul.Trace.Append.Body.JobHead
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.States
@@ -74,33 +75,6 @@ end
 
 public section
 
-/-! ## The frame's arithmetic -/
-
-/-- The frame's offsets that the `SET` table's job's head writes are `sJobW`'s or the return slot. -/
-theorem sWritten_w {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hin : InRange (F - 8#64) 176 q)
-    (h : ∃ ab ∈ [((0 : Nat), (8 : Nat)), (32, 40), (104, 136), (144, 160)],
-      ab.1 ≤ (q - (F - 8#64)).toNat ∧ (q - (F - 8#64)).toNat < ab.2) :
-    sJobW F q ∨ callSt F S q := by
-  have h1 := hF.fb
-  have h2 := hF.lowBase
-  have hh := hF.hi
-  have hl := hF.lo
-  have e24 := hF.slot_toNat (o := 24) (by omega)
-  have e96 := hF.slot_toNat (o := 96) (by omega)
-  have e136 := hF.slot_toNat (o := 136) (by omega)
-  have hq := (Sym.inRange_iff (by omega)).mp hin
-  have hoff : (q - (F - 8#64)).toNat = q.toNat - (F.toNat - 8) := by
-    have := q.isLt
-    have := F.isLt
-    rw [BitVec.toNat_sub]
-    omega
-  obtain ⟨ab, hab, ha1, ha2⟩ := h
-  rw [hoff] at ha1 ha2
-  unfold sJobW jobW callSt
-  rw [Sym.inRange_iff (by omega), Sym.inRange_iff (by omega), Sym.inRange_iff (by omega), Sym.inRange_iff (by omega)]
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-  rcases hab with rfl | rfl | rfl | rfl <;> dsimp only at ha1 ha2 <;> omega
-
 /-- `SET`'s allocation leaves. -/
 theorem setMalOk : MalOk setTab := ⟨fun L hL ↦ by rw [List.mem_singleton.mp hL]; decide +kernel, setPostLeaves⟩
 
@@ -127,75 +101,9 @@ theorem set_job_words (hp : Placed setTab.seg k) (hy : RHyp S X.F K X.hb) {st : 
     (h : MJob k rt S m0 K X st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ, SJobAt k rt S m0 K X (reg st.data .r15) σ st') st := by
   obtain ⟨hpc, σ, hc, cp, dp, hs, hd, hrsp, hdf, hrax, hr13, hr12⟩ := h
-  have hF := hy.frame
-  have hC64 : chunksOf X.E < 2 ^ 64 := by
-    have := hs.capC
-    have := hc.cap.isLt
-    omega
-  let env : Env := Env.ofMachine st.data [(X.F - 8#64, 176)]
-  have hfm : Mapped st.data.dmem (X.F - 8#64) 176 := fun i hi ↦ (hs.rs.lowOk _ (frame_low hF hi)).1
-  have hwf : env.WF := Env.wf_of ⟨⟨hfm, hF.noWrap⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hb0 : env.regions[0]? = some (X.F - 8#64, 176) := rfl
-  have hm0 : Match env frS st.data := by
-    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
-    rw [hrsp, fb_add8]
-  refine walk_then hp setJobHW hwf.toWFRo ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
-  rintro ⟨d1, pc1⟩ ⟨hm1, -, hpc1⟩
-  simp only [Stop.Ok] at hpc1
-  subst hpc1
-  have hwi : writesIn [0] setJobHW.S0 = true := by decide
-  have hko : keepsOff 0 176 [(0, 8), (32, 40), (104, 136), (144, 160)] setJobHW.S0.mem = true := by decide
-  have hk01 : Kept st.data.dmem d1.dmem := hm1.kept hwf
-  have hpt : ∀ {x : Int} (o : Nat), x = ((o + 8 : Nat) : Int) → (Sym.ptr 0 x).eval env = slot X.F o :=
-    fun o hx' ↦ ptr_slot X.F o hx'
-  have hr13v : ((Sym.reg .r13).eval env).toNat = chunksOf X.E := by
-    show (reg st.data .r13).toNat = _
-    rw [hr13, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hC64]
-  have w1 : XWords X.F (chunksOf X.E) dp d1.dmem := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · have := frame_write hm1 hb0 (o := 96) (by omega)
-        (wroteAt_get (show wroteAt 0 (96 + 8) 8 (.ptr 0 144) setJobHW.S0.mem = true by decide))
-      rwa [hpt (x := 144) 136 rfl] at this
-    · have := frame_write hm1 hb0 (o := 104) (by omega)
-        (wroteAt_get (show wroteAt 0 (104 + 8) 8 (.reg .r13) setJobHW.S0.mem = true by decide))
-      rwa [hr13v] at this
-    · have := frame_write hm1 hb0 (o := 112) (by omega)
-        (wroteAt_get (show wroteAt 0 (112 + 8) 8 (.reg .rax) setJobHW.S0.mem = true by decide))
-      rwa [show (Sym.reg .rax).eval env = dp from hrax] at this
-    · have := frame_write hm1 hb0 (o := 120) (by omega)
-        (wroteAt_get (show wroteAt 0 (120 + 8) 8 (.reg .r13) setJobHW.S0.mem = true by decide))
-      rwa [hr13v] at this
-    · have := frame_write hm1 hb0 (o := 136) (by omega)
-        (wroteAt_get (show wroteAt 0 (136 + 8) 8 (.ptr 0 64) setJobHW.S0.mem = true by decide))
-      rwa [hpt (x := 64) 56 rfl] at this
-    · have := frame_write hm1 hb0 (o := 144) (by omega)
-        (wroteAt_get (show wroteAt 0 (144 + 8) 8 (.ptr 0 112) setJobHW.S0.mem = true by decide))
-      rwa [hpt (x := 112) 104 rfl] at this
-  have w24 : ∃ n, WordAt d1.dmem (slot X.F 24) 8 n ∧ ∀ v, WordAt st.data.dmem (slot X.F 72) 8 v → n = v :=
-    ⟨_, frame_write hm1 hb0 (o := 24) (by omega)
-      (wroteAt_get (show wroteAt 0 (24 + 8) 8 (.load 0 80 8) setJobHW.S0.mem = true by decide)), fun v hv ↦ by
-        have hv64 : v < 2 ^ 64 := hv.2 ▸ wordOf_lt_pow st.data.dmem (slot X.F 72) 8
-        rw [show (Sym.load 0 80 8).eval env = BitVec.ofNat 64 v from frame_load (o := 72) rfl rfl hv, BitVec.toNat_ofNat,
-          Nat.mod_eq_of_lt hv64]⟩
-  have hout : ∀ q, ¬ InRange (X.F - 8#64) 176 q → d1.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
-    get?_of_unwritten hm1 hwf.toWFRo (rs := [0]) hwi fun r' hr b sz hb hin ↦ by
-      rw [List.mem_singleton] at hr
-      subst hr
-      rw [hb0] at hb
-      cases hb
-      exact hq hin
-  refine .done _ ⟨σ, rfl, hc, cp, dp, st.data.dmem, hs, hd, hk01, fun q hq ↦ ?_, w1, w24,
-    (hm1.regs .rsp _ rfl).trans (fb_add8 X.F), hm1.df.trans hdf, (hm1.regs .r13 _ rfl).trans hr13,
-    (hm1.regs .r12 _ rfl).trans hr12, hm1.regs .r15 _ rfl⟩
-  simp only [not_or] at hq
-  obtain ⟨hj, hcs⟩ := hq
-  by_cases hin : InRange (X.F - 8#64) 176 q
-  · exact frame_same hm1 hwf.toWFRo hb0 (rs := []) hwi
-      (P := fun i ↦ ∃ ab ∈ [((0 : Nat), (8 : Nat)), (32, 40), (104, 136), (144, 160)], ab.1 ≤ i ∧ i < ab.2)
-      (fun i hi hP ↦ keepsOff_none hko hi fun ab hab h ↦ hP ⟨ab, hab, h⟩)
-      (fun hin' hP ↦ (sWritten_w hF hin' hP).elim hj hcs) (fun r' hr ↦ by cases hr)
-  · exact hout q hin
+  exact (job_head hp setJobHW (rc := .r13) (o := 24) (by decide) (by omega) hy hpc hs hd hrsp hdf hrax hr13).mono
+    fun st' ⟨hpc', dJ, a, d, hk, hsm, hw, hn, h1, h2, hr, _⟩ ↦ ⟨σ, hpc', hc, cp, dp, dJ, a, d, hk, hsm, hw, hn, h1, h2,
+      (hr .r13 .r13 rfl).trans hr13, (hr .r12 .r12 rfl).trans hr12, hr .r15 .r15 rfl⟩
 
 end
 

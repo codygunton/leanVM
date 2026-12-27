@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetInline
 `.LRowSetAppend_311` on is the `XOR` table's `.LBB507_95` on but for the header `64` and one directive (`setFixCode`,
 `XFix.lean`).
 
-- `setClG`: what the end reads (`XClG`, the header `64` above the `RowSet`) at the inline path's memory: `mulClG`'s proof for the
+- `setClG`: what the end reads (`XClG`, the header `64` above the `RowSet`) at the inline path's memory: `tabClG` for the
   `SET` table (`TabGap .set`, `setKr`).
 - `set_inline_clear`: from `.LRowSetAppend_311` after the inline rows (`SDone`), with the job at the inline path (`SRaw`): what
   the end reads is still there (the rows are in live blocks; the frame's words, the table's `RowSet` words and `IN_TASK` are
@@ -77,119 +77,8 @@ theorem setClG (h : AppendCallPre rt S Sw Sd C m) {m0 : MachineData} {σL σT σ
     (fIt : WordAt d (slot C.F 8) 8 C.it.toNat) (fSf : WordAt d (slot C.F 80) 8 C.sf.toNat)
     (fE : WordAt d (slot C.F 16) 8 (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) :
     XClG C.F C.sf (C.sf + BitVec.ofNat 64 64) hc.ptr C.it 64 (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)
-      (C.start .set) (chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) d := by
-  have hF : FrameFit S C.F := h.frameFit
-  have hnw : NoWrap C.sf 192 := h.sfNw
-  have ehb : (C.sf + BitVec.ofNat 64 64).toNat = C.sf.toNat + 64 := by
-    unfold NoWrap at hnw
-    rw [toNat_add_ofNat _ _ (by omega)]
-  have hii : InRange C.it 1 C.it := by
-    show (C.it - C.it).toNat < 1
-    rw [BitVec.sub_self]
-    decide
-  have hfx := h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
-  have oldBlk : ∀ {b}, b ∈ (C.hc0 .set).block 24 → b ∈ C.σ.live := fun hb ↦
-    h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb)))
-  -- The header's bytes.
-  have hdrOf : ∀ {o i : Nat}, o + i < 32 →
-      C.Hdr .set (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun {o i} hoi ↦ by
-    show InRange (C.sf + BitVec.ofNat 64 64) 32 _
-    rw [add_ofNat_add_ofNat]
-    exact inRange_off0 hoi (by decide)
-  have lowH : ∀ {q}, C.Hdr .set q → ¬ low C.F S q := fun {q} hH hl' ↦
-    (h.fixed q (.inl (.inl ⟨.set, .inl hH⟩))).2.2.2.1 (h.low_scr hl')
-  have itH : ∀ {q}, C.Hdr .set q → ¬ InRange C.it 1 q := fun {q} hH ↦ (h.hdrApart .set q hH).2.2.1
-  have hdrW : ∀ {o v : Nat}, o + 8 ≤ 32 → WordAt dJ (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 o) 8 v →
-      WordAt d (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 o) 8 v :=
-    fun {o _} ho hw ↦ hw.of_agree fun i hi ↦ eqst _ (lowH (hdrOf (by omega))) (itH (hdrOf (by omega)))
-  have hPtr : WordAt d (C.sf + BitVec.ofNat 64 64 + 8#64) 8 hc.ptr.toNat := hdrW (o := 8) (by omega) a.vec.2
-  have hCn : WordAt d (C.sf + BitVec.ofNat 64 64 + 16#64) 8 (chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) :=
-    hdrW (o := 16) (by omega) a.len
-  -- The table's length: the entry's.
-  have hLen : WordAt d (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 24) 8 (C.start .set) := by
-    have hlen : WordAt m.dmem (C.sf + BitVec.ofNat 64 (Tbl.set.H + 24)) 8 (C.start .set) := h.len .set
-    rw [show C.sf + BitVec.ofNat 64 (Tbl.set.H + 24) = C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 24 by
-      rw [add_ofNat_add_ofNat]; rfl] at hlen
-    refine hlen.of_agree fun i hi ↦ ?_
-    have hH := hdrOf (o := 24) (i := i) (by omega)
-    have fx := h.fixed _ (.inl (.inl ⟨.set, .inl hH⟩))
-    have hm0 : (m0.dmem.get? (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 24 + BitVec.ofNat 64 i)).isSome := by
-      rw [hhdrM _ hH]; exact fx.1
-    have hdT := hl.same _ fun h' ↦ h'.elim (lowH hH) fun h' ↦ h'.elim (g.hdrOff _ hH).1 (isSome_not_isNone hm0)
-    refine (eqst _ (lowH hH) (itH hH)).trans ((a.same _ fun h' ↦ ?_).trans (hdT.trans (hhdrM _ hH)))
-    rcases h' with h' | h' | h' | h' | ⟨b, hb, hin⟩
-    · exact lowH hH h'
-    · have hw : InRange (C.sf + BitVec.ofNat 64 64) 24 (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 24 + BitVec.ofNat 64 i) :=
-        h'
-      rw [add_ofNat_add_ofNat] at hw
-      unfold NoWrap at hnw
-      rw [Sym.inRange_iff (by omega), toNat_add_ofNat (C.sf + BitVec.ofNat 64 64) _ (by omega)] at hw
-      omega
-    · exact (hl.ownL _ h').elim (g.hdrOff _ hH).1 (isSome_not_isNone hm0)
-    · change (dT.get? _).isNone = true at h'
-      rw [hdT] at h'
-      exact isSome_not_isNone hm0 h'
-    · exact fx.2.2.1 ⟨b, oldBlk hb, hin⟩
-  -- The entries: in the buffer, a live block.
-  have hcap : chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) ≤ hc.cap.toNat := a.capC
-  have hbuf : 0 < chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) →
-      (hc.ptr, 24 * hc.cap.toNat) ∈ σ.live := fun h0 ↦ by
-    have hc0 : hc.cap ≠ 0 := fun e ↦ by rw [e] at hcap; simp at hcap; omega
-    exact (a.live _ (by simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton])).1
-  have hent : ∀ c < chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0), ∀ i < 8,
-      InLive σ (centry hc.ptr c + 16#64 + BitVec.ofNat 64 i) ∧
-        (d.get? (centry hc.ptr c + 16#64 + BitVec.ofNat 64 i)).isSome := fun c hc' i hi ↦ by
-    have hb := hbuf (by omega)
-    have hlm : Mapped d hc.ptr (24 * hc.cap.toNat) ∧ NoWrap hc.ptr (24 * hc.cap.toNat) ∧ hc.ptr ≠ 0 ∧
-        24 * hc.cap.toNat < 2 ^ 63 ∧ 0 < 24 * hc.cap.toNat ∧ hc.ptr.toNat + 24 * hc.cap.toNat < 2 ^ 64 := la.2.2 _ hb
-    have e : centry hc.ptr c + 16#64 + BitVec.ofNat 64 i = hc.ptr + BitVec.ofNat 64 (24 * c + 16 + i) := by
-      unfold centry
-      rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat, add_ofNat_add_ofNat,
-        Nat.add_assoc]
-    rw [e]
-    have hlt : 24 * c + 16 + i < 24 * hc.cap.toNat := by omega
-    exact ⟨⟨_, hb, inRange_off0 hlt (by have := hlm.2.2.2.1; omega)⟩, hlm.1 _ hlt⟩
-  have hentNw : hc.ptr.toNat + 24 * chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) < 2 ^ 64 := by
-    by_cases h0 : chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) = 0
-    · rw [h0]; have := hc.ptr.isLt; omega
-    · have : hc.ptr.toNat + 24 * hc.cap.toNat < 2 ^ 64 := (la.2.2 _ (hbuf (by omega))).2.2.2.2.2
-      omega
-  refine
-    { fIt := fIt
-      fSf := fSf
-      fE := fE
-      hPtr := hPtr
-      hCn := hCn
-      hLen := hLen
-      frameM := fun i hi ↦ hkst _ (a.rs.lowOk _ (frame_low hF hi)).1
-      frameNw := hF.noWrap
-      hdrM := fun i hi ↦ ?_
-      hdrNw := by unfold NoWrap at hnw ⊢; omega
-      itM := hit1.1
-      itNw := by unfold NoWrap; have := C.it.isLt; omega
-      itFrame := apart_symm (apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ ?_)
-      itHdr := apart_symm (apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ ?_)
-      entM := fun c hc' i hi ↦ (hent c hc' i hi).2
-      entNw := hentNw
-      itEnt := fun c hc' ↦ apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        itNL (eq_of_inRange_one hin ▸ (hent c hc' i hi).1)
-      lenEnt := fun c hc' ↦ apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hdrNL _ (show InRange (C.sf + BitVec.ofNat 64 64) 32 _ from inRange_of_add hin (by omega) (by omega))
-          (hent c hc' i hi).1
-      cn := rfl
-      eLt := h.rowsLt .set
-      start := Nat.le_add_right _ _
-      hbE := rfl }
-  · by_cases h24 : i < 24
-    · exact hkst _ (a.rs.hdrOk (C.sf + BitVec.ofNat 64 64 + BitVec.ofNat 64 i) (inRange_off0 h24 (by decide))).1
-    · have := hLen.1 (i - 24) (by omega)
-      rwa [add_ofNat_add_ofNat, show 24 + (i - 24) = i by omega] at this
-  · obtain rfl : i = 0 := by omega
-    rw [add_ofNat_zero] at hin
-    exact hfx.2.2.2.1 (h.frame_scr (inRange_le hin (by decide)))
-  · obtain rfl : i = 0 := by omega
-    rw [add_ofNat_zero] at hin
-    exact (h.hdrApart .set C.it hin).2.2.1 hii
+      (C.start .set) (chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) d :=
+  tabClG (tb := .set) h a hl g hhdrM hkst eqst hit1 la itNL hdrNL fIt fSf fE
 
 /-- **The `SET` table's dispatch's end, from `.LRowSetAppend_311`** (x86-64): after the inline rows (`SDone`, from the memory
 `md`), with the job at `md` (`SRaw`), the code clears `IN_TASK`, sets the table's chunks' lengths and its length, and reaches the
