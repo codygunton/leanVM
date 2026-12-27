@@ -24,8 +24,10 @@ piece before `prove_execution` and the piece to the exit together.
 - The piece from Prove's entry to `prove_execution`'s, with `ReadyAt` there: `start` and `execute_with`. Their contracts
   do not say where a new live block comes from (`NewLiveFrom`), nor that the hole stays unmapped.
 - The piece from the return of `prove_execution` to Prove's return: the frees and the writes of `cpu::prove` and
-  `leanvm_prover_prove`. For exit B also the code from 112 to the return of `prove_execution`.
-- `layout_of`'s contract is at the runtime `leftRt`, not at `rt`.
+  `leanvm_prover_prove`. For exit B also `ReadyAt` across the code from 112 to the return of `prove_execution`, whose
+  run and postcondition `range_return` (`RangeExit.lean`) gives.
+- `layout_of`'s contract is at the runtime `leftRt`, not at `rt`. `leftRt` does not hold the image's bytes, which
+  `layout_of` reads, so `layoutOfSpec_hold` (`LayoutHeld.lean`) does not give this contract.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -314,7 +316,7 @@ def LayoutOfFragErrAt (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : Machin
     proveLayoutOfLoc.progLen m = 2 ^ (proveLayoutOfLoc.progLen m).log2 ∧
     proveLayoutOfLoc.memLen m = 2 ^ (proveLayoutOfLoc.memLen m).log2 ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
+    LayoutLeft σ σ' m m' (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
     Whir.maxLogStack < (proveLayoutOfLoc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (proveLayoutOfLoc.result m) witnessOutOfRangeTag ∧
     UsizeAt m'.dmem (Statement.Commit.off (proveLayoutOfLoc.result m) 8) (proveLayoutOfLoc.layoutRs m).shape.mu
@@ -457,7 +459,7 @@ theorem layoutErr_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.cod
     exact ⟨p1, p2, p3, ⟨q1, ⟨q2, fun b hb ↦ .inl (mem_hold.mp hb).1⟩, q3⟩, p4⟩
   refine (ProverAsm.Layout.X64.Frag.layoutOfFrag_spec hp (leftRt rt σ d) (S + 8) Sl (by omega) (hlo d hA) _ d
     hpre2).mono fun st hs ↦ ?_
-  rcases hs with ⟨hpc, -⟩ | ⟨hpc, σw, bs, ⟨f0, ⟨⟨f1, hN⟩, f2, f3⟩, f4⟩, hng, hth, h2, h3, h4, h5, h6⟩ | hs
+  rcases hs with ⟨hpc, -⟩ | ⟨hpc, σw, bs, ⟨f0, ⟨⟨f1, hN⟩, f2, f3⟩, f4⟩, hng, hth, h2, h3, h4, h5, h6, h7⟩ | hs
   · exact .inl hpc
   swap
   · exact .inr (.inr hs)
@@ -494,7 +496,7 @@ theorem layoutErr_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.cod
     fun b hb _ _ _ ↦ hf.2.2.1 b hb
   refine .inr (.inl ⟨hpc, d, r, hA, ⟨bs, hf, hng', hth', h2, h3, h4, fun b hb ↦ fresh_unhold (h5 b hb) hh, ?_⟩, hR2,
     hf.2.1, hth', hseg1.trans hseg2, fun p hp ↦ (hng' p hp).imp_right fun hx ↦ ?_⟩)
-  · exact h6
+  · exact ⟨layoutLeft_unhold h6 hheld, h7⟩
   · by_contra hs
     exact isNone_not_some hx (hA.kept p (by simpa using hs))
 

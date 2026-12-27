@@ -115,9 +115,9 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc
     (loc.progLen m).log2 ≤ 32 ∧ (loc.memLen m).log2 ≤ 32 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
 
 /-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
-from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none
-of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), its `mu` at most
-`MAX_STACKED_LOG` (`Whir.maxLogStack`); the runtime given nothing (`NoGift`: the frame is still none of its
+from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutLeft`, `Fresh`: none
+of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), no other new block live, its
+`mu` at most `MAX_STACKED_LOG` (`Whir.maxLogStack`); the runtime given nothing (`NoGift`: the frame is still none of its
 memory), its threads the same; the live registers and slots hold their values; memory changed only in
 the frame's clobbered slots and where `layout_of` may write (`FragRt`). -/
 def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
@@ -126,7 +126,7 @@ def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc 
     RegsAt loc.okRegs m m' ∧
     SlotsAt (loc.okSlots m) m'.dmem ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn m'.dmem (loc.layout m) bs (loc.layoutRs m) ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutLeft σ σ' m m' (loc.layout m) bs (loc.layoutRs m) ∧
     (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack
 
 /-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: both lengths powers of two, the model's
@@ -139,7 +139,7 @@ def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc
   ∃ σ' bs, FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
     NoGift σ σ' m ∧ SameThreads σ σ' ∧ RegsAt loc.errRegs m m' ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn m'.dmem (loc.layout m) bs (loc.layoutRs m) ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutLeft σ σ' m m' (loc.layout m) bs (loc.layoutRs m) ∧
     Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (loc.result m) witnessOutOfRangeTag ∧
     UsizeAt m'.dmem (off (loc.result m) 8) (loc.layoutRs m).shape.mu

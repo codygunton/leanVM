@@ -76,7 +76,7 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) (hS8 : 8 
     (hW2 : ∀ a, InLim (cL.envAt k g st.data) lim a → W a) :
     ∃ σ' bs, FragRt rt S σ0 σ' W m0 st'.data ∧ NoGift σ0 σ' m0 ∧ SameThreads σ0 σ' ∧
         (∀ b ∈ bs, Fresh S σ0 σ' m0 st'.data b.1 b.2) ∧
-      LayoutIn st'.data.dmem (proveLayoutOfLoc.layout m0) bs (proveLayoutOfLoc.layoutRs m0) := by
+      LayoutLeft σ0 σ' m0 st'.data (proveLayoutOfLoc.layout m0) bs (proveLayoutOfLoc.layoutRs m0) := by
   obtain ⟨-, -, -, -, -, -, -, σ', bs, ⟨hinv, hla, hgot⟩, hkl, hown, hth, hfresh, hin⟩ := hA.p
   have hF := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
@@ -108,7 +108,8 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) (hS8 : 8 
       LibcWitness.LiveApart.kept hla hk', LibcWitness.GotSlots.frame hgot fun l hl i hi =>
         hs' _ fun hl' => (hres _ hl').2.2.2 l hl i hi rfl⟩, hkl, (hA.kept.trans hk').off, fun p hp =>
             (hown p hp).imp_right .inl, ?_⟩,
-    hown, hth, fun b hb => ?_, fun d' hd' => hin d' fun p hp => (hd' p hp).trans (hs' p fun hl => ?_)⟩
+    hown, hth, fun b hb => ?_, ⟨fun d' hd' => hin.layout d' fun p hp => (hd' p hp).trans (hs' p fun hl => ?_),
+      hin.nodup, hin.live, hin.hole.trans (HoleKept.of_sameOutside hs' fun p hl => ?_), hm.df.trans hin.df⟩⟩
   · -- RSP as at the start
     have := hm.regs _ _ hrsp
     simp only [Sym.eval] at this
@@ -131,6 +132,8 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) (hS8 : 8 
     rcases hp with hp | ⟨b, hb, hp⟩
     · exact hnl hp
     · exact hnb b hb hp
+  · obtain ⟨hno, hmp, -⟩ := result_off h (hlim p hl)
+    exact hA.kept.getRt hno hmp
 
 /-- A word the cut `cL` knows in the frame (`(0, o + 8, 8, v)`), at an exit whose leaf writes nothing there: the
 frame slot `o(%rsp)` holds `v`. -/
@@ -161,7 +164,7 @@ theorem mu_load (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) {g : Nat → 
     (cL.envAt k g st.data).load 0 2536 8 = BitVec.ofNat 64 (proveLayoutOfLoc.layoutRs m0).shape.mu ∧
       (proveLayoutOfLoc.layoutRs m0).shape.mu < 2 ^ 64 := by
   obtain ⟨-, -, -, -, -, -, -, σ', bs, -, -, -, -, -, hin⟩ := hA.p
-  have hL := hin st.data.dmem fun _ _ => rfl
+  have hL := (hin.layout st.data.dmem fun _ _ => rfl).1
   have hmu := hL.2.2.2.2.1
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.top
   have h8 := h.2.2.1.low

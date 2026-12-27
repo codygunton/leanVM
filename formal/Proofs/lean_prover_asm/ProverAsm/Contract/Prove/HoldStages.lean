@@ -113,6 +113,14 @@ theorem fragRt_unhold (h : FragRt (rt.hold H) S (σ.hold H) σ' W m m') (hF : He
     · exact (hH.same q hf).trans (hF.same q hf).symm
     · exact h7 q fun hx ↦ hq (hx.imp_left fun hx ↦ hx.resolve_right hf)
 
+/-- **What `layout_of` leaves at the runtime that holds `H`, at `rt`**: a hidden block was live before. -/
+theorem layoutLeft_unhold {a : BitVec 64} {bs : List (BitVec 64 × Nat)} {L : ProverAsm.Model.Layout.LayoutRs}
+    (h : LayoutLeft (σ.hold H) (σ'.hold H) m m' a bs L) (hF : HeldAt H S σ m) : LayoutLeft σ σ' m m' a bs L :=
+  ⟨h.layout, h.nodup, fun b hb ↦ by
+    by_cases hL : b ∈ H.L
+    · exact .inl (hF.hid b hL).1
+    · exact (h.live b (mem_hold.mpr ⟨hb, hL⟩)).imp_left fun h ↦ (mem_hold.mp h).1, h.hole, h.df⟩
+
 omit [Kraken.Labels] in
 theorem fresh_unhold {p : BitVec 64} {n : Nat} (h : Fresh S (σ.hold H) (σ'.hold H) m m' p n)
     (hH : Held H σ' m'.dmem) : Fresh S σ σ' m m' p n :=
@@ -132,7 +140,7 @@ def LayoutOfFragOkAt (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : Machine
     proveLayoutOfLoc.progLen m = 2 ^ (proveLayoutOfLoc.progLen m).log2 ∧
     proveLayoutOfLoc.memLen m = 2 ^ (proveLayoutOfLoc.memLen m).log2 ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
+    LayoutLeft σ σ' m m' (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
     (proveLayoutOfLoc.layoutRs m).shape.mu ≤ Whir.maxLogStack
 
 /-- `LayoutOfFragOk` for `prove_execution`, with `H` held. -/
@@ -147,7 +155,7 @@ def LayoutOfFragHeldErr (H : HoldSet) (rt : Runtime) (S : Nat) (σ : RtState) (m
     proveLayoutOfLoc.progLen m = 2 ^ (proveLayoutOfLoc.progLen m).log2 ∧
     proveLayoutOfLoc.memLen m = 2 ^ (proveLayoutOfLoc.memLen m).log2 ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
+    LayoutLeft σ σ' m m' (proveLayoutOfLoc.layout m) bs (proveLayoutOfLoc.layoutRs m) ∧
     Whir.maxLogStack < (proveLayoutOfLoc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (proveLayoutOfLoc.result m) witnessOutOfRangeTag ∧
     UsizeAt m'.dmem (off (proveLayoutOfLoc.result m) 8) (proveLayoutOfLoc.layoutRs m).shape.mu) ∧ Held H σ' m'.dmem
@@ -173,12 +181,13 @@ theorem layoutOfFrag_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
     (layoutOfFragPre_hold h hF hfr hrg)).mono fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ', bs, h1, hng, hth, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨hpc, σ', bs, h1, hng, hth, hr⟩ | hs
   · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
-    exact .inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, h5, fun b hb ↦ fresh_unhold (h6 b hb) hH, h7,
+    exact .inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, h5, fun b hb ↦ fresh_unhold (h6 b hb) hH,
+      layoutLeft_unhold h7 hF,
       h8⟩, hH⟩
   · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
-    obtain ⟨h2, h3, h4, h5, h6⟩ := hr
+    obtain ⟨h2, h3, h4, h5, h6, h7⟩ := hr
     exact .inr (.inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, fun b hb ↦ fresh_unhold (h5 b hb) hH,
-      h6⟩, hH⟩)
+      layoutLeft_unhold h6 hF, h7⟩, hH⟩)
   · exact .inr (.inr hs)
 
 end
