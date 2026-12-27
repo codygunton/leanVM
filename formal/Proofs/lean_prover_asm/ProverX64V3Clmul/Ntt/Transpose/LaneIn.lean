@@ -161,16 +161,16 @@ theorem lane_word {b : BitVec 64} {w i : Nat} (hw : w < x.c.chunk) (hi : i < 8) 
 omit [Host] in
 /-- The walks of the lane loop with every region but the row's word read-only have the same leaves: they store to no
 other. -/
-theorem w192Ro : runRo code (jumpTable code) cuts c192.i c192.S (List.range 14) =
-    run code (jumpTable code) cuts c192.i c192.S := by
+theorem w192Ro : runRo code jt cuts c192.i c192.S (List.range 14) =
+    run code jt cuts c192.i c192.S := by
   rw [w192]; decide +kernel
 omit [Host] in
-theorem w210Ro : runRo code (jumpTable code) cuts c210.i c210.S (List.range 15) =
-    run code (jumpTable code) cuts c210.i c210.S := by
+theorem w210Ro : runRo code jt cuts c210.i c210.S (List.range 15) =
+    run code jt cuts c210.i c210.S := by
   rw [w210]; decide +kernel
 omit [Host] in
-theorem w240Ro : runRo code (jumpTable code) cuts c240.i c240.S (List.range 14 ++ [15]) =
-    run code (jumpTable code) cuts c240.i c240.S := by
+theorem w240Ro : runRo code jt cuts c240.i c240.S (List.range 14 ++ [15]) =
+    run code jt cuts c240.i c240.S := by
   rw [w240]; decide +kernel
 
 /-- The lane is in the tile. -/

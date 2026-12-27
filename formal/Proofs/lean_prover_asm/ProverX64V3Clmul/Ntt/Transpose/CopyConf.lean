@@ -44,19 +44,19 @@ public section
 
 /-- The copy out's walks with all regions but the frame read-only, and but the block in the output, have the same
 leaves: they store to no other. -/
-theorem w306Ro : runRo code (jumpTable code) cuts c306.i c306.S cpRo =
-    run code (jumpTable code) cuts c306.i c306.S := by
+theorem w306Ro : runRo code jt cuts c306.i c306.S cpRo =
+    run code jt cuts c306.i c306.S := by
   rw [w306]; decide +kernel
-theorem w23Ro : runRo code (jumpTable code) cuts c23.i c23.S cpRo = run code (jumpTable code) cuts c23.i c23.S := by
+theorem w23Ro : runRo code jt cuts c23.i c23.S cpRo = run code jt cuts c23.i c23.S := by
   rw [w23]; decide +kernel
-theorem w322Ro : runRo code (jumpTable code) cuts c322.i c322.S cpRo =
-    run code (jumpTable code) cuts c322.i c322.S := by
+theorem w322Ro : runRo code jt cuts c322.i c322.S cpRo =
+    run code jt cuts c322.i c322.S := by
   rw [w322]; decide +kernel
-theorem w334Ro : runRo code (jumpTable code) cuts c334.i c334.S (cpRo ++ [15]) =
-    run code (jumpTable code) cuts c334.i c334.S := by
+theorem w334Ro : runRo code jt cuts c334.i c334.S (cpRo ++ [15]) =
+    run code jt cuts c334.i c334.S := by
   rw [w334]; decide +kernel
-theorem w354Ro : runRo code (jumpTable code) cuts c354.i c354.S cpRo =
-    run code (jumpTable code) cuts c354.i c354.S := by
+theorem w354Ro : runRo code jt cuts c354.i c354.S cpRo =
+    run code jt cuts c354.i c354.S := by
   rw [w354]; decide +kernel
 
 variable [Host] {k : Nat} {x : Ctx}

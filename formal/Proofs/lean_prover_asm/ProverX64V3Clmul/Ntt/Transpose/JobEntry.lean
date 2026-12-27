@@ -39,8 +39,8 @@ end
 public section
 
 /-- The entry's walk with the word at RDI read-only has the same leaves. -/
-theorem wEntryRo : runRo code (jumpTable code) cuts entry.i entry.S [1, 2, 3] =
-    run code (jumpTable code) cuts entry.i entry.S := by
+theorem wEntryRo : runRo code jt cuts entry.i entry.S [1, 2, 3] =
+    run code jt cuts entry.i entry.S := by
   rw [wEntry]; decide +kernel
 
 variable [Host] {k : Nat} {D : Disp} {t : TCapture} {c : Claim} {m0 : MachineData} {γ : Ghost} {u : Nat}

@@ -43,7 +43,7 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 /-- **The walk from the cut `A` ends at states of `R`**: from `A` at ghosts `g` and data `d`, each leaf that holds is a
 state of `R`. -/
 def LeafTo [Host] (k : Nat) (A : Cut2) (g : Nat → BitVec 64) (d : MachineData) (R : MachineState → Prop) : Prop :=
-  ∃ lv, run code (jumpTable code) cuts A.i A.S = some lv ∧
+  ∃ lv, run code jt cuts A.i A.S = some lv ∧
     AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g d) k) lv ∧
       AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g d) k st' → R st') lv
 
@@ -65,7 +65,7 @@ theorem LeafTo.steps (h : LeafTo k A g st.data R) (hp : Placed code k) (hA : At2
 of the regions not in `ro`. -/
 theorem LeafTo.stepsIn {Rd Wr : BitVec 64 → Prop} (h : LeafTo k A g st.data R) (hp : Placed code k)
     (hA : At2 k m0 fsz Out H A P g st rel) {ro : List Nat}
-    (hro : runRo code (jumpTable code) cuts A.i A.S ro = run code (jumpTable code) cuts A.i A.S)
+    (hro : runRo code jt cuts A.i A.S ro = run code jt cuts A.i A.S)
     (hsub : ∀ r ∈ A.ro, r ∈ ro) (hin : Cut.In Rd Wr { A.toCut with ro := ro } g) :
     Eventually (step1Acc Rd Wr Host.exe) R st := by
   obtain ⟨lv, hw, hret, hR⟩ := h
