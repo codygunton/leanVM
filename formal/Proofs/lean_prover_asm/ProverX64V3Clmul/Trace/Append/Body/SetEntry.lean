@@ -21,7 +21,8 @@ What the entry takes at `.LBB507_213`, all from `AtMDropped`:
   `σF`, their bytes as at the entry; `IN_TASK` in no live block;
 - `IN_TASK` `0`, not the runtime's; with two threads or more, `PoolWay` at `σF` (the loop's start: the baseline).
 
-`SetStartAt` and `SetEndAt` are `MulStartAt` and `MulEndAt` for the `SET` table, with `IN_TASK` `0` at `m0`.
+`SetStartAt` and `SetEndAt` are `MulStartAt` and `MulEndAt` for the `SET` table, with `IN_TASK` `0` at `m0` and not
+the runtime's at `σL`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -43,8 +44,8 @@ abbrev setK (C : CallG) : BitVec 64 → Prop := PartsBytes Tbl.set.H (C.Q .set)
 
 /-- **The `SET` table's tasks' loop's start**, at `TOut .set` part `0` or `TEnd .set` with no part, against the machine `m0` at
 `.LBB507_213` and the runtime `σL` there: `THyp` at `m0`; the `SET` table's `RowSet` words as at the entry `m`; the frame's
-word at `F + 8`, `IN_TASK`'s address, at `m0`; `IN_TASK` `0` at `m0`; what the table's resize needs at `m0` and `σL`
-(`TabGap .set`, its kept bytes `setKr`); with two threads or more, `PoolWay` at `m0`. -/
+word at `F + 8`, `IN_TASK`'s address, at `m0`; `IN_TASK` `0` at `m0`, not the runtime's at `σL`; what the table's resize needs
+at `m0` and `σL` (`TabGap .set`, its kept bytes `setKr`); with two threads or more, `PoolWay` at `m0`. -/
 def SetStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (st : MachineState) :
     Prop :=
     THyp Tbl.set.H S m0 C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) ∧
@@ -52,7 +53,8 @@ def SetStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineDa
         st ∨
       TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st) ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
-    WordAt m0.dmem C.it 1 0 ∧ TabGap .set S C m m0 σL (setKr C m) ∧ (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem)
+    WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧ TabGap .set S C m m0 σL (setKr C m) ∧
+    (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem)
 
 /-- **The `SET` table's tasks' loop's end** (`TEnd .set`), as `SetStartAt` says it from `m0`, `TabGap .set` at `m0` and `σL`;
 with two threads or more, `PoolWay` at `m0` (the loop's start) and at the machine's memory. -/
@@ -60,7 +62,8 @@ def SetEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData
     Prop :=
     THyp Tbl.set.H S m0 C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) ∧
     TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st ∧
-    (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ TabGap .set S C m m0 σL (setKr C m) ∧
+    (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧
+    TabGap .set S C m m0 σL (setKr C m) ∧
     (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem) ∧ (2 ≤ C.T → ∃ σ, PoolWay rt C m σ C.lines st.data.dmem)
 
 end
@@ -75,10 +78,11 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 /-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
 (`AtMDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets the tasks' `Vec`, stores the `SET`
 table's length as `end` and reaches part `0`'s head (`TOut .set`) or, with no part, the tasks' end (`TEnd .set`): `SetStartAt`
-at the machine `st.data` there, and a runtime state `σL` that does not own `IN_TASK`. No contract is called. -/
+at the machine `st.data` there, for a runtime state `σL` that does not own `IN_TASK` (`AtMDropped`'s `MTab` bytes, kept off
+the runtime by `free`'s post for each freed block). No contract is called. -/
 theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : AtMDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL st' ∧ ¬ σL.own C.it) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL st') st := by
   have hit0 := hs.inTask
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
@@ -169,7 +173,7 @@ theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         omega, hb⟩) }
   refine (tbl_entry (setSeg_placed hcode) set_entCode hP hrF hy (fun q hq ↦ (pk q hq).2) hlenF
     (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨.set, .inl (hdr88 i hi)⟩))).2.2.2.1 (hP.low_scr hl)) w8 w80 w88 w128 w152
-    hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨σF, ⟨hy, h', hhdr, w8, hit0, gap, hway⟩, (htab C.it (.inl hii)).2⟩
+    hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨σF, hy, h', hhdr, w8, hit0, (htab C.it (.inl hii)).2, gap, hway⟩
 
 /-- **The `SET` table's tasks' loop** (x86-64): from `SetStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
 `set_loopCode` runs the loop to its end (`SetEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop
@@ -178,10 +182,10 @@ theorem append_setTasks_at (hcode : Placed code K0) (hgrow : GrowOneSpecFor even
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {st : MachineState}
     (hs : SetStartAt K0 rt S C m m0 σL st) :
     Eventually (step1 Host.exe) (fun st' ↦ SetEndAt K0 rt S C m m0 σL st' ∨ AtStop st') st := by
-  obtain ⟨hy, hcut, hhdr, -, hit, g, hw⟩ := hs
+  obtain ⟨hy, hcut, hhdr, -, hit, hown, g, hw⟩ := hs
   have fin : ∀ st', TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set)
       (C.start .set) C.it C.sf st' → SetEndAt K0 rt S C m m0 σL st' := fun st' ht ↦
-    ⟨hy, ht, hhdr, hit, g, hw, fun hT ↦ by
+    ⟨hy, ht, hhdr, hit, hown, g, hw, fun hT ↦ by
       obtain ⟨-, σ, hv, hl, -⟩ := ht
       exact ⟨σ, PoolWay.of_loop h hT (hw hT) hl⟩⟩
   rcases hcut with hcut | hcut
@@ -196,13 +200,13 @@ dispatch and frees, then the `SET` table's entry and tasks' loop, to its end (`S
 theorem mul_xdropped_setTasks (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hfree : FreeSpec rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ m0 σL, SetEndAt K0 rt S C m m0 σL st' ∧ ¬ σL.own C.it) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ m0 σL, SetEndAt K0 rt S C m m0 σL st') ∨
       (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ AtStop st') st := by
   refine (mul_xdropped_drop hcode hgrow hmal hres hfree h hs).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
-  · refine (append_setStart_at hcode h h1).bind fun st2 ⟨σL, h2, hown⟩ ↦ ?_
+  · refine (append_setStart_at hcode h h1).bind fun st2 ⟨σL, h2⟩ ↦ ?_
     exact (append_setTasks_at hcode hgrow h h2).mono fun _ h' ↦
-      h'.elim (fun h3 ↦ .inl ⟨_, σL, h3, hown⟩) fun h3 ↦ .inr (.inr h3)
+      h'.elim (fun h3 ↦ .inl ⟨_, σL, h3⟩) fun h3 ↦ .inr (.inr h3)
   · exact .done _ (.inr (.inl h1))
   · exact .done _ (.inr (.inr h1))
 
