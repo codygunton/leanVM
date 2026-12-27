@@ -26,7 +26,7 @@ set_option Elab.async false
 
 /-- **In the task `t`**, its blocks from `u` on done: the frame's registers and words, the claim's frame, the claim's
 bytes of the window. -/
-structure SrcAt [Host] (X : SrcCx) (t u : Nat) (st : MachineState) : Prop where
+structure SrcAt [Host] {κ : SrcKind} (X : SrcCx κ) (t u : Nat) (st : MachineState) : Prop where
   rsp : rspOf st.data = fr X.m0 8
   df : st.data.df = false
   loop : WLoop X.y X.m0 (cellOf X.D X.c) X.line t st.data.dmem
@@ -34,7 +34,7 @@ structure SrcAt [Host] (X : SrcCx) (t u : Nat) (st : MachineState) : Prop where
   win : WinAt X.y X.c X.D.mem st.data.dmem (Past X.y t u)
 
 /-- The number after the window's last block. -/
-def SrcCx.top (X : SrcCx) : Nat := X.y.gp.firstBlock + X.y.nBlocks
+def SrcCx.top {κ : SrcKind} (X : SrcCx κ) : Nat := X.y.gp.firstBlock + X.y.nBlocks
 
 /-- The offsets of the frame's bytes that `WLoop` states. -/
 def LoopOff (o : Nat) : Prop :=
@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Host] {X : SrcCx} {N0 k t u : Nat} {st s : MachineState}
+variable [Host] {κ : SrcKind} {X : SrcCx κ} {N0 k t u : Nat} {st s : MachineState}
 
 /-- The claim's registers and frame, as the parts of the loop take them. -/
 theorem SrcAt.task (A : SrcAt X t u st) : InTaskW X.y X.m0 (cellOf X.D X.c) X.line X.len t st :=
@@ -77,8 +77,18 @@ theorem SrcIn.pword {d : DataMem} (H : SrcIn X d) (i o v : Nat)
   obtain ⟨⟨-, -, -, -, -, hw, -⟩, -⟩ := H.inv
   exact ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (o, v) (List.mem_of_getElem? hi))
 
+/-- **The pass's words of the copies**: a row's words, a piece's words and the words between two pieces. -/
+theorem SrcIn.widths [h : κ.Win] {d : DataMem} (H : SrcIn X d) :
+    WordAt d (X.y.pass + BitVec.ofNat 64 144) 8 X.y.gp.numNtts ∧
+      WordAt d (X.y.pass + BitVec.ofNat 64 176) 8 (if X.y.stream = true then 8 else X.y.gp.numNtts) ∧
+      WordAt d (X.y.pass + BitVec.ofNat 64 184) 8 (if X.y.stream = true then 8 else X.y.gp.numNtts) := by
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace => exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
+  | replicas => exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
+
 /-- **The regions of the way to the gathering.** -/
-theorem SrcIn.stageEnv {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) :
+theorem SrcIn.stageEnv [κ.Win] {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) :
     StageEnv d (fr X.m0 0) X.y.pass X.y.win X.y.basep X.Rd X.Wr := by
   obtain ⟨h0, h560⟩ := H.stack T
   have hN : 512 ≤ X.D.S := by omega
@@ -119,7 +129,7 @@ theorem SrcIn.win_nw {d : DataMem} (H : SrcIn X d) : X.y.w.toNat + X.y.winLen �
   H.inv.1.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **A task's row in the window** does not wrap around, is data memory, and is the claim's. -/
-theorem SrcIn.row {d : DataMem} {bl i : Nat} (T : SrcOk X N0) (H : SrcIn X d) (hx : RowIx X.y bl t i)
+theorem SrcIn.row [κ.Win] {d : DataMem} {bl i : Nat} (T : SrcOk X N0) (H : SrcIn X d) (hx : RowIx X.y bl t i)
     (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) : NoWrap (X.y.rowAt (X.y.wrow bl t i)) (8 * X.y.gp.numNtts) ∧
       Mapped d (X.y.rowAt (X.y.wrow bl t i)) (8 * X.y.gp.numNtts) ∧
       ∀ q, InRange (X.y.rowAt (X.y.wrow bl t i)) (8 * X.y.gp.numNtts) q → X.y.W X.c q := by
@@ -136,36 +146,36 @@ theorem SrcIn.row {d : DataMem} {bl i : Nat} (T : SrcOk X N0) (H : SrcIn X d) (h
 
 omit [Host] in
 /-- The words of a group, by rows of bytes. -/
-theorem group_bytes (X : SrcCx) : 2 ^ X.y.gp.g * (8 * X.y.gp.numNtts) = 8 * X.y.stageLen := by
+theorem group_bytes (X : SrcCx κ) : 2 ^ X.y.gp.g * (8 * X.y.gp.numNtts) = 8 * X.y.winGroup := by
   show 2 ^ X.y.gp.g * (8 * X.y.gp.numNtts) = 8 * (2 ^ X.y.gp.g * X.y.gp.numNtts)
   exact Nat.mul_left_comm _ _ _
 
 omit [Host] in
-/-- Where the code reads row `i` of the task `t`. -/
-theorem srcRow_eq (y : GJob .inPlace) (t i : Nat) :
-    y.w + BitVec.ofNat 64 (y.gp.numNtts * (t + y.gp.firstBlock * y.gp.B - y.gp.firstRow) * 8) +
-      BitVec.ofNat 64 (i * (y.gp.step * y.gp.numNtts * 8)) = y.rowAt (y.wrow y.gp.firstBlock t i) := by
+/-- Where the code reads row `i` of the task `t` in the block `b`. -/
+theorem srcRow_eq (y : GJob κ) (b t i : Nat) :
+    y.w + BitVec.ofNat 64 (y.gp.numNtts * (t + b * y.gp.B - y.gp.firstRow) * 8) +
+      BitVec.ofNat 64 (i * (y.gp.step * y.gp.numNtts * 8)) = y.rowAt (y.wrow b t i) := by
   unfold GJob.rowAt GJob.wrow
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_comm y.gp.firstBlock]
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_comm b]
   refine congrArg (fun n => y.w + BitVec.ofNat 64 n) ?_
-  generalize t + y.gp.B * y.gp.firstBlock - y.gp.firstRow = p
+  generalize t + y.gp.B * b - y.gp.firstRow = p
   simp only [Nat.mul_add, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
 
-/-- **Where the gathering works.** -/
-theorem SrcIn.gatherEnv {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) (h1 : X.c.start ≤ t) (h2 : t < X.c.stop)
-    (hb : 0 < X.y.nBlocks) : GatherEnv d
-      (X.y.w + BitVec.ofNat 64 (X.y.gp.numNtts * (t + X.y.gp.firstBlock * X.y.gp.B - X.y.gp.firstRow) * 8)) X.line.1
+/-- **Where a gathering works**: from the rows of the block `b`, into the group at `buf`. -/
+theorem SrcIn.gatherEnv [κ.Win] {d : DataMem} {b : Nat} {buf : BitVec 64} (T : SrcOk X N0) (H : SrcIn X d)
+    (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (hb : X.y.gp.firstBlock ≤ b) (hb' : b < X.top)
+    (g1 : ∀ q, InRange buf (8 * X.y.winGroup) q → InWords (X.γ.tok X.c.worker) q)
+    (g2 : buf.toNat + 8 * X.y.winGroup ≤ 2 ^ 64) : GatherEnv d
+      (X.y.w + BitVec.ofNat 64 (X.y.gp.numNtts * (t + b * X.y.gp.B - X.y.gp.firstRow) * 8)) buf
       (fr X.m0 0) (2 ^ X.y.gp.g) X.y.gp.numNtts (X.y.gp.step * X.y.gp.numNtts * 8) X.D.rt.budget
       (scratchRet X.m0 X.D.S) X.Rd X.Wr := by
-  obtain ⟨g1, g2, -, -, -, -⟩ := H.groups T
   obtain ⟨c1, c2, c3, c4⟩ := H.callee T
   have ht : t < X.y.gp.step := by
     have := T.co.2.1
     rw [T.tasks] at this
     omega
-  have hx : ∀ i < 2 ^ X.y.gp.g, RowIx X.y X.y.gp.firstBlock t i := fun i hi =>
-    ⟨Nat.le_refl _, Nat.lt_add_of_pos_right hb, ht, hi⟩
-  have hg : ∀ q, InRange X.line.1 (2 ^ X.y.gp.g * (8 * X.y.gp.numNtts)) q → InWords (X.γ.tok X.c.worker) q :=
+  have hx : ∀ i < 2 ^ X.y.gp.g, RowIx X.y b t i := fun i hi => ⟨hb, hb', ht, hi⟩
+  have hg : ∀ q, InRange buf (2 ^ X.y.gp.g * (8 * X.y.gp.numNtts)) q → InWords (X.γ.tok X.c.worker) q :=
     fun q hq => g1 q (by rwa [group_bytes X] at hq)
   refine ⟨T.win.pos, by rw [group_bytes X]; exact g2, fun i hi =>
     (H.foot _ (SrcCx.own_wr (.inr (.inl (hg _ (ProverAsm.Runtime.inRange_ofLt hi)))))).1,
@@ -194,13 +204,14 @@ theorem SrcIn.slot_stk {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) {w : Nat} 
 /-! ## The gathering -/
 
 /-- **A task's stage is filled** (511). -/
-structure AtFilledW (X : SrcCx) (k t : Nat) (s : MachineState) : Prop where
+structure AtFilledW (X : SrcCx .inPlace) (k t : Nat) (s : MachineState) : Prop where
   pc : s.pc = Host.addrOf (k + 511)
   at' : SrcAt X t X.top s
-  stage : SrcStageAt X.y X.D.mem s.data.dmem X.line.1 t
+  stage : SrcStageAt X.y X.D.mem s.data.dmem X.line.1 X.y.gp.firstBlock t
 
 /-- **From the head of a task to its stage filled.** -/
-theorem gather_task (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (T : SrcOk X N0)
+theorem gather_task {X : SrcCx .inPlace}
+    (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (T : SrcOk X N0)
     (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (hb : 0 < X.y.nBlocks) (A : SrcAt X t X.top st)
     (hpc : st.pc = Host.addrOf (k + 166)) (h15 : reg st.data .r15 = X.y.pass) (h12 : reg st.data .r12 = X.y.ntt) :
     X.Run (AtFilledW X k t) st := by
@@ -209,14 +220,14 @@ theorem gather_task (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
   have hR0 : 0 < 2 ^ X.y.gp.g := Nat.two_pow_pos _
   obtain ⟨h0, h560⟩ := A.mem.stack T
   have hN : 512 ≤ X.D.S := by omega
-  have hsl := (A.mem.groups T).2.2.2.2.2
+  have hsl := (A.mem.groups T).2.2.2.2.2.1
   have hst : ∀ q, scratchRet X.m0 X.D.S q → (st.data.dmem.get? q).isSome := fun q hq => A.mem.stk_map hq
   have hx0 : RowIx X.y X.y.gp.firstBlock t 0 := by
     have := T.co.2.1
     rw [T.tasks] at this
     exact ⟨Nat.le_refl _, Nat.lt_add_of_pos_right hb, by omega, hR0⟩
   -- the jump through the table
-  refine (toRun (task_jump hk h0 hN hst A.mem.inv (A.mem.reads T)
+  refine (toRun (task_jump hk (fun h => by cases h) h0 hN hst A.mem.inv (A.mem.reads T)
     ⟨hpc, A.rsp, A.df, h15, h12, A.loop, A.mem.scr⟩ (fun q hq => (SrcCx.stk_acc hq).1)
     fun q hq => (SrcCx.stk_acc hq).2)).bindR fun s1 J => ?_
   have hk1 : Kept st.data.dmem s1.data.dmem := fun q hq => by
@@ -267,7 +278,8 @@ theorem gather_task (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
     unfold LoopOff at hl
     exact h.elim (H1.slot_off T ho (by decide) (by omega)) (H1.slot_off T ho (by decide) (by omega))
   -- the rows
-  have E := A3.mem.gatherEnv T h1 h2 hb
+  obtain ⟨g1, g2, -, -, -, -⟩ := A3.mem.groups T
+  have E := A3.mem.gatherEnv T h1 h2 (Nat.le_refl _) (Nat.lt_add_of_pos_right hb) g1 g2
   refine Eventually.monoR (gather_rows (f := s3.data.dmem) (Nat.le_refl _) hk E G.row G.stride (2 ^ X.y.gp.g - 1) 0 s3
     (by omega) G.pc ⟨G.rsp, ?_, ?_, ?_, G.r12, G.df, fun _ _ _ => rfl, fun _ h => absurd h (Nat.not_lt_zero _),
       fun _ _ => rfl, fun _ h => h⟩) fun s4 ⟨hpc4, B⟩ => ?_
@@ -276,8 +288,7 @@ theorem gather_task (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
   · rw [G.r15, Nat.zero_mul]
     exact (BitVec.add_zero _).symm
   · rw [G.rbp, Nat.sub_zero]
-  · obtain ⟨g1, -, -, -, -, -⟩ := A3.mem.groups T
-    obtain ⟨-, -, c3, -⟩ := A3.mem.callee T
+  · obtain ⟨-, -, c3, -⟩ := A3.mem.callee T
     refine ⟨hpc4, A3.move T (fun q hq => hq.imp (fun hq => g1 q (by rwa [group_bytes X] at hq))
       fun hq => c3 q (call_in hq)) B.mem.kept B.mem.same (fun o ho hl => ?_) (B.rsp.trans (fr_base X.m0 8)) B.df,
       fun i hi j hj => ?_⟩

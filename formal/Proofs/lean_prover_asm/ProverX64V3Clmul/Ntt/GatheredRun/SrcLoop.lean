@@ -29,15 +29,15 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At a border between tasks**, at the directive `i`: the registers that the code keeps. -/
-structure AtBorder [Host] (X : SrcCx) (k i t u : Nat) (s : MachineState) : Prop where
+structure AtBorder [Host] {κ : SrcKind} (X : SrcCx κ) (k i t u : Nat) (s : MachineState) : Prop where
   pc : s.pc = Host.addrOf (k + i)
   at' : SrcAt X t u s
   r15 : reg s.data .r15 = X.y.pass
-  r12 : reg s.data .r12 = X.y.ntt
+  r12 : κ = .inPlace → reg s.data .r12 = X.y.ntt
 
 /-- **At the return of the claim**, from the memory `d` at the end of its loop: the ABI's registers, the scratch at rest
 with the same block, and no change of memory but the worker's cell. -/
-structure SrcRet [Kraken.Labels] (X : SrcCx) (d : DataMem) (s : MachineState) : Prop where
+structure SrcRet [Kraken.Labels] {κ : SrcKind} (X : SrcCx κ) (d : DataMem) (s : MachineState) : Prop where
   pc : s.pc = retOf X.m0
   rsp : rspOf s.data = rspOf X.m0 + 8#64
   regs : ∀ g, calleeSaved g = true → reg s.data g = reg X.m0 g
@@ -46,26 +46,34 @@ structure SrcRet [Kraken.Labels] (X : SrcCx) (d : DataMem) (s : MachineState) : 
   kept : Kept d s.data.dmem
   same : SameOutside d s.data.dmem (InRange (cellOf X.D X.c) scratchCellBytes)
 
+/-- **Each task runs**, from its head (166) to its end (160). -/
+def TaskRun [Host] {κ : SrcKind} (X : SrcCx κ) (k : Nat) : Prop :=
+  ∀ (t : Nat) (st : MachineState), X.c.start ≤ t → t < X.c.stop → AtBorder X k 166 t X.top st →
+    X.Run (fun s => X.D.stop s ∨ AtBorder X k 160 t X.y.gp.firstBlock s) st
+
 end
 
 public section
 
-variable [Host] {X : SrcCx} {N0 k t : Nat} {st : MachineState}
-
-/-! ## The blocks of a task -/
+variable [Host] {κ : SrcKind} {N0 k t : Nat} {st : MachineState}
 
 /-- The bytes of the frame are not the worker's cell. -/
-theorem SrcIn.cell_frame {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) : ∀ q,
+theorem SrcIn.cell_frame {X : SrcCx κ} {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) : ∀ q,
     InRange (cellOf X.D X.c) scratchCellBytes q → ¬ InRange (fr X.m0 0) 520 q := fun q hq h => by
   obtain ⟨h0, h560⟩ := H.stack T
   exact H.cell T hq (.inr (.inr (frame_in h0 (by omega) h)))
+
+section
+variable {X : SrcCx .inPlace}
+
+/-! ## The blocks of a task -/
 
 /-- **The blocks of a task**, from its block `fb + n` down to the window's first one. -/
 theorem src_blocks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hL : RunLayersWide N0)
     (T : SrcOk X N0) (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) :
     ∀ (n : Nat) (st : MachineState), X.y.gp.firstBlock + n < X.top → SrcAt X t (X.y.gp.firstBlock + n + 1) st →
       AtHeadW k X.y X.m0 (cellOf X.D X.c) X.line X.len t (X.y.gp.firstBlock + n + 1) st →
-      SrcStageAt X.y X.D.mem st.data.dmem X.line.1 t →
+      SrcStageAt X.y X.D.mem st.data.dmem X.line.1 X.y.gp.firstBlock t →
       X.Run (fun s => X.D.stop s ∨ AtBorder X k 160 t X.y.gp.firstBlock s) st := by
   intro n
   induction n with
@@ -77,9 +85,9 @@ theorem src_blocks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosu
     obtain ⟨h0, h560⟩ := E.at'.mem.stack T
     refine Eventually.monoR (toRun (block_next hk h0 (by omega) (fun q hq => E.at'.mem.stk_map hq)
       (E.at'.mem.cell_frame T) (E.at'.mem.reads T) (fun q hq => (SrcCx.stk_acc hq).1) (fun q hq => (SrcCx.stk_acc hq).2)
-      E.pc E.at'.task E.r12 E.first E.cur E.idx)) fun s' ⟨hF, _, h⟩ => .inr ?_
+      E.pc E.at'.task (E.r12 rfl) E.first E.cur E.idx)) fun s' ⟨hF, _, h⟩ => .inr ?_
     obtain ⟨hpc, hT, h15, h12⟩ := h (Nat.le_refl _)
-    exact ⟨hpc, E.at'.frame T hF hT, h15, h12⟩
+    exact ⟨hpc, E.at'.frame T hF hT, h15, fun _ => h12⟩
   | succ n ih =>
     intro st hn A W hS
     refine (src_block_run hk hL T h1 h2 (Nat.le_add_right _ _) hn A W hS).bindR fun s h => ?_
@@ -89,19 +97,19 @@ theorem src_blocks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosu
     obtain ⟨h0, h560⟩ := E.at'.mem.stack T
     refine (toRun (block_next hk h0 (by omega) (fun q hq => E.at'.mem.stk_map hq)
       (E.at'.mem.cell_frame T) (E.at'.mem.reads T) (fun q hq => (SrcCx.stk_acc hq).1) (fun q hq => (SrcCx.stk_acc hq).2)
-      E.pc E.at'.task E.r12 E.first E.cur E.idx)).bindR fun s' ⟨hF, h, _⟩ => ?_
+      E.pc E.at'.task (E.r12 rfl) E.first E.cur E.idx)).bindR fun s' ⟨hF, h, _⟩ => ?_
     have W' := h hlt
-    obtain ⟨g1, -, -, -, -, -⟩ := E.at'.mem.groups T
+    obtain ⟨g1, -⟩ := E.at'.mem.groups T
     exact ih s' (by omega) (E.at'.frame T hF W'.task) W' ((hS' hlt).move hF.same fun q hq h =>
       E.at'.mem.off T (.inr (g1 q hq)) (frame_in h0 (by omega) h))
 
-/-- **A task**, from its head (166) to its end (160). -/
+/-- **A task**, from its head (166) to its end (160), for a pass in place. -/
 theorem src_task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hL : RunLayersWide N0)
-    (T : SrcOk X N0) (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (B : AtBorder X k 166 t X.top st) :
-    X.Run (fun s => X.D.stop s ∨ AtBorder X k 160 t X.y.gp.firstBlock s) st := by
+    (T : SrcOk X N0) : TaskRun X k := by
+  intro t st h1 h2 B
   have hb : 0 < X.y.nBlocks :=
     Nat.div_pos (Nat.le_of_dvd T.held T.site.gpOk.held) (block_pos (gp := X.y.gp))
-  refine (gather_task hk T h1 h2 hb B.at' B.pc B.r15 B.r12).bindR fun s1 F => ?_
+  refine (gather_task hk T h1 h2 hb B.at' B.pc B.r15 (B.r12 rfl)).bindR fun s1 F => ?_
   obtain ⟨h0, h560⟩ := F.at'.mem.stack T
   refine (toRun (blocks_start hk h0 (by omega) (fun q hq => F.at'.mem.stk_map hq) (F.at'.mem.cell_frame T)
     F.at'.mem.inv (F.at'.mem.reads T) (fun q hq => (SrcCx.stk_acc hq).1) (fun q hq => (SrcCx.stk_acc hq).2) hb F.pc
@@ -109,14 +117,18 @@ theorem src_task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
   have e : X.top = X.y.gp.firstBlock + (X.y.nBlocks - 1) + 1 := by
     unfold SrcCx.top
     omega
-  obtain ⟨g1, -, -, -, -, -⟩ := F.at'.mem.groups T
+  obtain ⟨g1, -⟩ := F.at'.mem.groups T
   have A := F.at'.frame T hF W.task
   have W : AtHeadW k X.y X.m0 (cellOf X.D X.c) X.line X.len t X.top s2 := W
   rw [e] at A W
   exact src_blocks_run hk hL T h1 h2 (X.y.nBlocks - 1) s2 (by omega) A W (F.stage.move hF.same fun q hq h =>
     F.at'.mem.off T (.inr (g1 q hq)) (frame_in h0 (by omega) h))
 
+end
+
 /-! ## The tasks of the claim -/
+
+variable {X : SrcCx κ}
 
 omit [Host] in
 /-- The task's slot is none of the words of the loop's frame. -/
@@ -127,7 +139,7 @@ theorem winWords_task {κ : SrcKind} {y : GJob κ} {m0 : MachineData} {cell : Bi
     rfl | rfl | rfl <;> simp only <;> decide
 
 /-- **From the end of a task** (160): to the next task, or to the end of the loop. -/
-theorem src_task_next (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (T : SrcOk X N0)
+theorem src_task_next [κ.Win] (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (T : SrcOk X N0)
     (ht : t < X.c.stop) (B : AtBorder X k 160 t X.y.gp.firstBlock st) : X.Run (fun s => (t + 1 ≠ X.c.stop →
       AtBorder X k 166 (t + 1) X.top s) ∧ (t + 1 = X.c.stop → AtBorder X k 1516 (t + 1) X.top s)) st := by
   obtain ⟨S1, hw, hs, hr⟩ := wWNext_run
@@ -206,7 +218,7 @@ theorem src_task_next (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
     refine ⟨hpc', ⟨hsp, hm.df.trans A.df, ⟨fun w hw => ?_, ?_, (hkeep 23 (by decide) (by decide)).trans A.loop.strm,
       fun hy => slot (by decide) (.inr (by decide)) (A.loop.scrAl hy),
       fun hy => slot (by decide) (.inr (by decide)) (A.loop.stageAl hy), fun j hj => ?_⟩, hmem, ?_⟩,
-      (hm.regs .r15 _ r2).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _), (hm.regs .r12 _ r3).trans B.r12⟩
+      (hm.regs .r15 _ r2).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _), fun h => (hm.regs .r12 _ r3).trans (B.r12 h)⟩
     · exact slot (Nat.le_trans (winWords_at hw).2 (by decide)) (winWords_task hw) (A.loop.words w hw)
     · have h := frame_word hm hb0 hs (o := 64) (e := nextW) List.mem_cons_self (by decide) vn
       rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h
@@ -242,14 +254,14 @@ theorem src_task_next (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
     exact .done _ ⟨fun _ => fin s 166 hm hpc', fun h' => absurd h' h⟩
 
 /-- **The claim's tasks**, from the task `t` to the end of the loop (1516). -/
-theorem src_tasks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hL : RunLayersWide N0)
-    (T : SrcOk X N0) : ∀ (n t : Nat) (st : MachineState), t + n + 1 = X.c.stop → X.c.start ≤ t →
+theorem src_tasks_run [κ.Win] (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
+    (hT : TaskRun X k) (T : SrcOk X N0) : ∀ (n t : Nat) (st : MachineState), t + n + 1 = X.c.stop → X.c.start ≤ t →
       AtBorder X k 166 t X.top st → X.Run (fun s => X.D.stop s ∨ AtBorder X k 1516 X.c.stop X.top s) st := by
   intro n
   induction n with
   | zero =>
     intro t st hn h1 B
-    refine (src_task_run hk hL T h1 (by omega) B).bindR fun s h => ?_
+    refine (hT t st h1 (by omega) B).bindR fun s h => ?_
     rcases h with h | B'
     · exact .done _ (.inl h)
     · refine Eventually.monoR (src_task_next hk T (by omega) B') fun s' h => .inr ?_
@@ -257,7 +269,7 @@ theorem src_tasks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
       rwa [show t + 1 = X.c.stop by omega] at h
   | succ n ih =>
     intro t st hn h1 B
-    refine (src_task_run hk hL T h1 (by omega) B).bindR fun s h => ?_
+    refine (hT t st h1 (by omega) B).bindR fun s h => ?_
     rcases h with h | B'
     · exact .done _ (.inl h)
     · exact (src_task_next hk T (by omega) B').bindR fun s' h =>
@@ -390,6 +402,7 @@ theorem src_tail_run {u : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.
 
 end
 
+#guard_axioms src_task_run
 #guard_axioms src_tasks_run
 #guard_axioms src_tail_run
 

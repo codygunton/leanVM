@@ -30,19 +30,14 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **At a call of `run_layers`** for the block `bl`, from the state `st`: on `n` words at `buf`, from the source at
+/-- **At a call of `run_layers`** for the block `bl`: on `n` words at `buf`, from the source at
 `src`, 0 for none. The call returns to the directive `back`. -/
-structure AtLayersCall [Host] (k back : Nat) (y : GJob .inPlace) (m0 : MachineData) (buf src : BitVec 64) (n bl : Nat)
-    (st s : MachineState) : Prop where
+structure AtCallW [Host] (k back : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (buf src : BitVec 64)
+    (n bl : Nat) (s : MachineState) : Prop where
   pc : s.pc = Kraken.Labels.label! layersL
   ret : retOf s.data = Host.addrOf (k + back)
   rsp : rspOf s.data = fr m0 0 - 48#64
   df : s.data.df = false
-  r12 : reg s.data .r12 = reg st.data .r12
-  r13 : reg s.data .r13 = reg st.data .r13
-  r14 : reg s.data .r14 = reg st.data .r14
-  r15 : reg s.data .r15 = BitVec.ofNat 64 y.gp.numNtts
-  rbx : reg s.data .rbx = BitVec.ofNat 64 y.gp.step
   rdi : reg s.data .rdi = y.ntt
   rsi : reg s.data .rsi = buf
   rdx : reg s.data .rdx = BitVec.ofNat 64 n
@@ -50,6 +45,15 @@ structure AtLayersCall [Host] (k back : Nat) (y : GJob .inPlace) (m0 : MachineDa
   r9 : reg s.data .r9 = BitVec.ofNat 64 (y.gp.layer + y.gp.g)
   args : ∀ w ∈ [(8, y.gp.numNtts), (16, y.gp.layer), (24, y.gp.layer), (32, bl), (40, 0)],
     WordAt s.data.dmem (fr m0 0 - 48#64 + BitVec.ofNat 64 w.1) 8 w.2
+
+/-- **A call for a source in place**: the registers that the copy reads, and what the way to the call writes. -/
+structure AtLayersCall [Host] (k back : Nat) (y : GJob .inPlace) (m0 : MachineData) (buf src : BitVec 64) (n bl : Nat)
+    (st s : MachineState) : Prop extends AtCallW k back y m0 buf src n bl s where
+  r12 : reg s.data .r12 = reg st.data .r12
+  r13 : reg s.data .r13 = reg st.data .r13
+  r14 : reg s.data .r14 = reg st.data .r14
+  r15 : reg s.data .r15 = BitVec.ofNat 64 y.gp.numNtts
+  rbx : reg s.data .rbx = BitVec.ofNat 64 y.gp.step
   kept : Kept st.data.dmem s.data.dmem
   same : SameOutside st.data.dmem s.data.dmem (InRange (fr m0 0 - 48#64) 48)
 
@@ -174,12 +178,11 @@ theorem layers_leaf {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × 
       WordAt s.data.dmem (fr m0 0 - 48#64 + BitVec.ofNat 64 o) 8 v := fun {o v e} hi ho he hv => by
     have h := wrote_word hm hb0 ho (gs (o, e) hi) he
     rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at h
-  refine ⟨hpc, hret, (hm.regs .rsp _ g4).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _), hm.df.trans A.task.df,
-    hm.regs .r12 _ g7, hm.regs .r13 _ g8, hm.regs .r14 _ g9, (hm.regs .r15 _ g5).trans wn.1,
-    (hm.regs .rbx _ g6).trans wp.1, (hm.regs .rdi _ g10).trans A.r12, (hm.regs .rsi _ g1).trans hsi,
-    (hm.regs .rdx _ g2).trans hdx, (hm.regs .rcx _ g3).trans hcx,
-    (hm.regs .r9 _ g11).trans (add_ev (a := .load 1 80 8) (b := .load 1 88 8) wL.1 wg.1), fun u hu => ?_,
-    hm.kept_ro hwf, fun q hq => ?_⟩
+  refine ⟨⟨hpc, hret, (hm.regs .rsp _ g4).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _), hm.df.trans A.task.df,
+    (hm.regs .rdi _ g10).trans A.r12, (hm.regs .rsi _ g1).trans hsi, (hm.regs .rdx _ g2).trans hdx,
+    (hm.regs .rcx _ g3).trans hcx, (hm.regs .r9 _ g11).trans (add_ev (a := .load 1 80 8) (b := .load 1 88 8) wL.1 wg.1),
+    fun u hu => ?_⟩, hm.regs .r12 _ g7, hm.regs .r13 _ g8, hm.regs .r14 _ g9, (hm.regs .r15 _ g5).trans wn.1,
+    (hm.regs .rbx _ g6).trans wp.1, hm.kept_ro hwf, fun q hq => ?_⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
     rcases hu with rfl | rfl | rfl | rfl | rfl
     · exact arg (o := 8) (e := .load 1 144 8) (by simp [layerArgsW]) (by decide) ww.1 ww.2

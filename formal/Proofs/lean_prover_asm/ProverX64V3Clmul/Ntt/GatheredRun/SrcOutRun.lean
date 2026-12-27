@@ -4,11 +4,12 @@ public import ProverX64V3Clmul.Ntt.GatheredRun.SrcTask
 import ProverAsm.Heavy
 
 /-!
-# `GatheredPass::run`'s task closure, for a source in place: a block's rows from its group to the window
+# `GatheredPass::run`'s task closure, for a source in the window: a block's rows from its group to the window
 
 - `OutAt`: a block's rows are computed in the group at `buf`, and the frame has the block's words.
-- `EndAt`: the block's rows are in the window (522).
-- `streamed_run`, `plain_run`: a streamed copy, and a copy with `memcpy`, take the one to the other.
+- `EndAt`: the block's rows are in the window.
+- `copy_streamed`, `copy_plain`: a streamed copy, and a copy with `memcpy`, take the one to the other. `streamed_run`,
+  `plain_run`: the copies of a source in place, which end at 522.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -22,39 +23,42 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The block's rows are computed** at `buf`, in the claim's lines. The frame has the block's words, and the registers
-have the rows' stride, the table, a block's rows and the block's place. -/
-structure OutAt [Host] (X : SrcCx) (t bl : Nat) (buf : BitVec 64) (st : MachineState) : Prop where
+/-- **The block's rows are computed** at `buf`, in the claim's lines. The frame has the block's words. -/
+structure OutAt [Host] {κ : SrcKind} (X : SrcCx κ) (t bl : Nat) (buf : BitVec 64) (st : MachineState) : Prop where
   at' : SrcAt X t (bl + 1) st
   ix : ∀ i < 2 ^ X.y.gp.g, RowIx X.y bl t i
   lo : X.c.start ≤ t
   hi : t < X.c.stop
+  first : WordAt st.data.dmem (fr X.m0 160) 8 X.y.gp.firstBlock
+  idx : WordAt st.data.dmem (fr X.m0 88) 8 bl
+  cur : WordAt st.data.dmem (fr X.m0 112) 8 bl
+  width : WordAt st.data.dmem (fr X.m0 40) 8 X.y.gp.numNtts
+  row : WordAt st.data.dmem (fr X.m0 48) 8 X.y.gp.firstRow
+  inLines : ∀ q, InRange buf (8 * X.y.winGroup) q → InWords (X.γ.tok X.c.worker) q
+  bufNw : buf.toNat + 8 * X.y.winGroup ≤ 2 ^ 64
+  rows : GroupOut X.y X.D.mem st.data.dmem buf bl t
+
+/-- **The registers before a copy, for a source in place**: the rows' stride, the table, a block's rows, the block's
+place, and the window's address in the frame. -/
+structure OutRegs [Host] (X : SrcCx .inPlace) (t bl : Nat) (st : MachineState) : Prop where
   rbx : reg st.data .rbx = BitVec.ofNat 64 (X.y.gp.step * X.y.gp.numNtts)
   r12 : reg st.data .r12 = X.y.ntt
   r13 : reg st.data .r13 = BitVec.ofNat 64 X.y.gp.B
   r14 : reg st.data .r14 = BitVec.ofNat 64 (X.y.placeW bl t)
-  first : WordAt st.data.dmem (fr X.m0 160) 8 X.y.gp.firstBlock
-  idx : WordAt st.data.dmem (fr X.m0 88) 8 bl
-  cur : WordAt st.data.dmem (fr X.m0 112) 8 bl
   base : WordAt st.data.dmem (fr X.m0 24) 8 X.y.w.toNat
-  width : WordAt st.data.dmem (fr X.m0 40) 8 X.y.gp.numNtts
-  row : WordAt st.data.dmem (fr X.m0 48) 8 X.y.gp.firstRow
-  inLines : ∀ q, InRange buf (8 * X.y.stageLen) q → InWords (X.γ.tok X.c.worker) q
-  bufNw : buf.toNat + 8 * X.y.stageLen ≤ 2 ^ 64
-  rows : GroupOut X.y X.D.mem st.data.dmem buf bl t
 
-/-- **The block's rows are in the window** (522), from the memory `d`. -/
-structure EndAt [Host] (X : SrcCx) (k t bl : Nat) (d : DataMem) (s : MachineState) : Prop where
-  pc : s.pc = Host.addrOf (k + 522)
+/-- **The block's rows are in the window**, at the directive `e`, from the memory `d`. -/
+structure EndAt [Host] {κ : SrcKind} (X : SrcCx κ) (k e t bl : Nat) (d : DataMem) (s : MachineState) : Prop where
+  pc : s.pc = Host.addrOf (k + e)
   at' : SrcAt X t bl s
-  r12 : reg s.data .r12 = X.y.ntt
+  r12 : κ = .inPlace → reg s.data .r12 = X.y.ntt
   first : WordAt s.data.dmem (fr X.m0 160) 8 X.y.gp.firstBlock
   idx : WordAt s.data.dmem (fr X.m0 88) 8 bl
   cur : WordAt s.data.dmem (fr X.m0 112) 8 bl
   same : SameOutside d s.data.dmem fun q => X.y.W X.c q ∨ scratchRet X.m0 X.D.S q
 
 /-- The address of the block's first row in the window. -/
-def GJob.outX (y : GJob .inPlace) (bl t : Nat) : BitVec 64 :=
+def GJob.outX {κ : SrcKind} (y : GJob κ) (bl t : Nat) : BitVec 64 :=
   y.w + BitVec.ofNat 64 (8 * ((t + y.gp.B * bl - y.gp.firstRow) * y.gp.numNtts))
 
 end
@@ -68,14 +72,15 @@ theorem nowrap_part {a : BitVec 64} {A W N : Nat} (h : NoWrap a N) (hA : A + W �
   rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [Host] {X : SrcCx} {N0 k t bl : Nat} {buf : BitVec 64} {st s : MachineState}
+variable [Host] {κ : SrcKind} {X : SrcCx κ} {N0 k t bl : Nat} {buf : BitVec 64} {st s : MachineState}
 
 /-- **After a copy**: the block's rows in the window are its rows in the group, and nothing else changed but the slots
 of a copy and the callee's stack. -/
-theorem OutAt.done (T : SrcOk X N0) (O : OutAt X t bl buf st) (hpc : s.pc = Host.addrOf (k + 522))
-    (hsp : reg s.data .rsp = fr X.m0 0 + 8#64) (h12 : reg s.data .r12 = X.y.ntt) (hdf : s.data.df = false)
+theorem OutAt.done [κ.Win] {e : Nat} (T : SrcOk X N0) (O : OutAt X t bl buf st) (hpc : s.pc = Host.addrOf (k + e))
+    (hsp : reg s.data .rsp = fr X.m0 0 + 8#64) (h12 : κ = .inPlace → reg s.data .r12 = X.y.ntt)
+    (hdf : s.data.df = false)
     (hM : Spread st.data.dmem s.data.dmem (X.y.outX bl t) buf (8 * X.y.gp.numNtts) (X.y.gp.step * X.y.gp.numNtts)
-      (2 ^ X.y.gp.g) (CopyMem (fr X.m0 0) X.D.rt.budget)) : EndAt X k t bl st.data.dmem s := by
+      (2 ^ X.y.gp.g) (CopyMem (fr X.m0 0) X.D.rt.budget)) : EndAt X k e t bl st.data.dmem s := by
   have A := O.at'
   have hok := T.site.gpOk
   obtain ⟨c1, c2, c3, c4⟩ := A.mem.callee T
@@ -133,7 +138,7 @@ theorem OutAt.done (T : SrcOk X N0) (O : OutAt X t bl buf st) (hpc : s.pc = Host
 /-! ## A copy with `memcpy` -/
 
 /-- The accesses and the places of the block's rows. -/
-theorem OutAt.spreadEnv (T : SrcOk X N0) (O : OutAt X t bl buf st) : SpreadEnv st.data.dmem (X.y.outX bl t) buf
+theorem OutAt.spreadEnv [κ.Win] (T : SrcOk X N0) (O : OutAt X t bl buf st) : SpreadEnv st.data.dmem (X.y.outX bl t) buf
     (fr X.m0 0) (2 ^ X.y.gp.g) X.y.gp.numNtts (X.y.gp.step * X.y.gp.numNtts) X.D.rt.budget (scratchRet X.m0 X.D.S)
     X.Rd X.Wr := by
   have A := O.at'
@@ -165,11 +170,17 @@ theorem OutAt.spreadEnv (T : SrcOk X N0) (O : OutAt X t bl buf st) : SpreadEnv s
       omega
     exact hne (Nat.eq_of_mul_eq_mul_right X.y.gp.step_pos e2)
 
-/-- **A copy with `memcpy`**, for a window without the stream byte. -/
-theorem plain_run {c : PlainOut} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
-    (C : PlainOutCode c ∧ c.Win) (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream = false)
-    (hon : WordAt st.data.dmem (fr X.m0 c.on) 8 X.y.stageLen) (hos : WordAt st.data.dmem (fr X.m0 c.os) 8 buf.toNat)
-    (hpc : st.pc = Host.addrOf (k + c.start)) : X.Run (EndAt X k t bl st.data.dmem) st := by
+/-- **A copy with `memcpy`**, for a window without the stream byte. `hx` gives the address that the code computes. -/
+theorem copy_plain [κ.Win] {c : PlainOut} {v13 : BitVec 64}
+    (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (C : PlainOutCode c) (T : SrcOk X N0)
+    (O : OutAt X t bl buf st) (hy : X.y.stream = false)
+    (hon : WordAt st.data.dmem (fr X.m0 c.on) 8 X.y.winGroup) (hos : WordAt st.data.dmem (fr X.m0 c.os) 8 buf.toNat)
+    (hpc : st.pc = Host.addrOf (k + c.start)) (hm0 : Match (envU (fr X.m0 0) X.y.pass st.data) c.st0 st.data)
+    (hI : reg st.data c.rI = BitVec.ofNat 64 (X.y.gp.step * X.y.gp.numNtts)) (h13 : reg st.data .r13 = v13)
+    (hx : ∀ d : MachineData, (∀ q, d.dmem.get? q = st.data.dmem.get? q) → reg d .r13 = v13 →
+      c.dst.eval (envU (fr X.m0 0) X.y.pass d) = X.y.outX bl t)
+    (hs : ∀ e ∈ c.saved, WordAt st.data.dmem (fr X.m0 e.2) 8 X.y.ntt.toNat)
+    (h12 : κ = .inPlace → ∃ o, (.r12, o) ∈ c.saved) : X.Run (EndAt X k c.done t bl st.data.dmem) st := by
   have A := O.at'
   have E := A.mem.reads T
   have word : ∀ {o v : Nat}, WordAt st.data.dmem (fr X.m0 o) 8 v →
@@ -178,26 +189,16 @@ theorem plain_run {c : PlainOut} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Nt
     exact h
   have hpiece : WordAt st.data.dmem (X.y.pass + BitVec.ofNat 64 176) 8 X.y.gp.numNtts := by
     have h : WordAt st.data.dmem (X.y.pass + BitVec.ofNat 64 176) 8 (if X.y.stream = true then 8 else X.y.gp.numNtts) :=
-      A.mem.pword 16 176 _ rfl
+      A.mem.widths.2.1
     rwa [hy, ite_eq_right Bool.false_ne_true] at h
-  have hN : X.y.stageLen = X.y.gp.numNtts * 2 ^ X.y.gp.g := Nat.mul_comm _ _
-  obtain ⟨C, c1, c2, c3, c4, c5⟩ := C
-  have hpw := word (A.loop.words (32, X.y.pass) (by simp [winWords, keptWords]))
+  have hN : X.y.winGroup = X.y.gp.numNtts * 2 ^ X.y.gp.g := Nat.mul_comm _ _
   have P : PlainPre c st.data.dmem (fr X.m0 0) X.y.pass buf X.y.ntt (2 ^ X.y.gp.g) X.y.gp.numNtts
       (scratchRet X.m0 X.D.S) X.Rd :=
-    ⟨E.pass.1, E.pass.2, fun q hq => (E.off q (.inl hq)).symm, A.mem.pword 12 144 _ rfl, hpiece, fun e he => by
-      rw [c3, List.mem_singleton] at he
-      subst he
-      exact word (A.loop.words (168, X.y.ntt) (by simp [winWords, keptWords])), word (hN ▸ hon), word hos⟩
-  refine (plain_out (x := X.y.outX bl t) (Nat.le_refl _) hk C (O.spreadEnv T) P (Nat.two_pow_pos _) hpc ?_
-    (by rw [c2]; exact O.rbx) O.r13 A.df hpw fun d hd h13 => ?_).monoR fun s F => ?_
-  · rw [c5]
-    exact envU_match hpw (fun _ => rfl) (A.rsp.trans (fr_base X.m0 8).symm)
-  · rw [c4]
-    exact dstP_eval (word O.base) (word O.width) (word O.row) (word A.loop.task) (word O.idx)
-      ((O.ix 0 (Nat.two_pow_pos _)).at' T.site.gpOk).1 hd h13
-  · exact O.done T (by rw [← c1]; exact F.pc) F.rsp (F.saved (.r12, 168) (by rw [c3]; exact List.mem_singleton_self _))
-      F.df F.mem
+    ⟨E.pass.1, E.pass.2, fun q hq => (E.off q (.inl hq)).symm, A.mem.widths.1, hpiece,
+      fun e he => word (hs e he), word (hN ▸ hon), word hos⟩
+  refine (plain_out (x := X.y.outX bl t) (Nat.le_refl _) hk C (O.spreadEnv T) P (Nat.two_pow_pos _) hpc hm0 hI h13 A.df
+    (word (A.loop.words (32, X.y.pass) (by simp [winWords, keptWords]))) hx).monoR fun s F => ?_
+  exact O.done T F.pc F.rsp (fun h => (h12 h).elim fun o ho => F.saved (.r12, o) ho) F.df F.mem
 
 /-! ## A streamed copy -/
 
@@ -213,7 +214,7 @@ theorem line_row {x : BitVec 64} {I L R c : Nat} (hc : c < L * R) : c / L < R �
   rw [show 8 * (c % L * 8) = 64 * (c % L) by omega]
 
 /-- **The lines of the block's rows.** -/
-theorem OutAt.lines (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream = true) {L : Nat}
+theorem OutAt.lines [κ.Win] (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream = true) {L : Nat}
     (hL : X.y.gp.numNtts = 8 * L) : Lines st.data.dmem (rowDst (X.y.outX bl t) (X.y.gp.step * X.y.gp.numNtts) L) buf
       X.y.pass (L * 2 ^ X.y.gp.g) 8 (InRange (fr X.m0 0) 520) X.Rd X.Wr := by
   have A := O.at'
@@ -221,7 +222,7 @@ theorem OutAt.lines (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream 
   have E := A.mem.reads T
   obtain ⟨h0, h560⟩ := A.mem.stack T
   have hpR : ∀ q, InRange X.y.pass 193 q → X.y.R q := fun q hq => .inl ⟨_, X.y.pass_reads, hq⟩
-  have hs : 64 * (L * 2 ^ X.y.gp.g) = 8 * X.y.stageLen := by
+  have hs : 64 * (L * 2 ^ X.y.gp.g) = 8 * X.y.winGroup := by
     show _ = 8 * (2 ^ X.y.gp.g * X.y.gp.numNtts)
     rw [hL, Nat.mul_left_comm (2 ^ X.y.gp.g) 8 L, Nat.mul_comm L]
     omega
@@ -242,7 +243,7 @@ theorem OutAt.lines (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream 
     exact (A.mem.row T (O.ix _ (hrow c hc)) O.lo O.hi).2.2 q h
   have hstride : WordAt st.data.dmem (X.y.pass + BitVec.ofNat 64 184) 8 8 := by
     have h : WordAt st.data.dmem (X.y.pass + BitVec.ofNat 64 184) 8 (if X.y.stream = true then 8 else X.y.gp.numNtts) :=
-      A.mem.pword 17 184 _ rfl
+      A.mem.widths.2.2
     rwa [ite_eq_left hy] at h
   refine ⟨fun c hc => ?_, fun c hc j hj => (A.mem.foot _ (.inl (hW c hc _
     (ProverAsm.Runtime.inRange_ofLt hj)))).1, fun c hc c' hc' hne q hq hq' => ?_, by rw [hs]; exact O.bufNw,
@@ -278,13 +279,17 @@ theorem OutAt.lines (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream 
     · exact .inl (hpR q hq)
     · exact (SrcCx.stk_acc (hFr q hq)).1
 
-/-- **A streamed copy**, from the end of its division. -/
-theorem streamed_run {c : StreamOut} {L i0 : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
-    (C : StreamOutCode c ∧ c.Win) (T : SrcOk X N0) (O : OutAt X t bl buf st) (hy : X.y.stream = true)
-    (hL : X.y.gp.numNtts = 8 * L) (hos : WordAt st.data.dmem (fr X.m0 c.os) 8 buf.toNat) (hi0 : i0 ∈ [c.q64, c.q32])
+/-- **A streamed copy**, from the end of its division. `hx` gives the address that the code computes. -/
+theorem copy_streamed [κ.Win] {c : StreamOut} {L i0 : Nat}
+    (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (C : StreamOutCode c) (T : SrcOk X N0)
+    (O : OutAt X t bl buf st) (hy : X.y.stream = true) (hL : X.y.gp.numNtts = 8 * L)
+    (hos : WordAt st.data.dmem (fr X.m0 c.os) 8 buf.toNat) (hi0 : i0 ∈ [c.q64, c.q32])
     (hpc : st.pc = Host.addrOf (k + i0)) (hsi : reg st.data .rsi = BitVec.ofNat 64 (L * 2 ^ X.y.gp.g))
-    (hdx : reg st.data .rdx = 0#64) (hcx : reg st.data .rcx = BitVec.ofNat 64 L) :
-    X.Run (EndAt X k t bl st.data.dmem) st := by
+    (hdx : reg st.data .rdx = 0#64) (hcx : reg st.data .rcx = BitVec.ofNat 64 L)
+    (hI : reg st.data c.rI = BitVec.ofNat 64 (X.y.gp.step * X.y.gp.numNtts))
+    (hx : c.dest.eval (envR (fr X.m0 0) st.data) = X.y.outX bl t)
+    (h12 : κ = .inPlace → c.rK = .r12 ∧ reg st.data .r12 = X.y.ntt) :
+    X.Run (EndAt X k c.done t bl st.data.dmem) st := by
   have A := O.at'
   have E := O.lines T hy hL
   have hL0 : 0 < L := by
@@ -296,7 +301,6 @@ theorem streamed_run {c : StreamOut} {L i0 : Nat} (hk : NativeRustcX64.Placed Pr
       WordAt st.data.dmem (fr X.m0 0 + BitVec.ofNat 64 o) 8 v := fun h => by
     rw [fr_base]
     exact h
-  obtain ⟨C, c1, c2, c3, c4⟩ := C
   have hal : ∀ c < L * 2 ^ X.y.gp.g,
       (rowDst (X.y.outX bl t) (X.y.gp.step * X.y.gp.numNtts) L c).toNat % 32 = 0 := fun c _ => by
     unfold rowDst GJob.outX
@@ -307,21 +311,16 @@ theorem streamed_run {c : StreamOut} {L i0 : Nat} (hk : NativeRustcX64.Placed Pr
     rw [e1, e2, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.toNat_add,
       BitVec.toNat_ofNat]
     omega
-  have hx : c.dest.eval (envR (fr X.m0 0) st.data) = X.y.outX bl t := by
-    rw [c4]
-    show BinOp.apply .add .W64 ((envR (fr X.m0 0) st.data).load 0 24 8) (BinOp.apply .mul .W64 (reg st.data .r14)
-      (BitVec.ofNat 64 8)) = _
-    rw [ProverX64V3Clmul.Trace.add_apply, envR_load (word O.base), ProverX64V3Clmul.Trace.ofNat_toNat', O.r14,
-      mul_apply, Nat.mul_comm]
-    rfl
-  refine (toRun (stream_out (v12 := X.y.ntt) hk C hi0 E hal (frame_nw h0 (by omega))
+  refine (toRun (stream_out (v12 := reg st.data c.rK) hk C hi0 E hal (frame_nw h0 (by omega))
     (fun i hi => A.mem.stk_map (frame_in h0 (by omega) (ProverAsm.Runtime.inRange_ofLt hi)))
     (word (A.loop.words (32, X.y.pass) (by simp [winWords, keptWords]))) hx (word hos) hL0 (Nat.two_pow_pos _) hpc
-    (A.rsp.trans (fr_base X.m0 8).symm) hsi hdx hcx (by rw [c2]; exact O.rbx) (by rw [c3]; exact O.r12)
-    A.df)).monoR fun s F => ?_
-  refine O.done T (by rw [← c1]; exact F.pc) F.rsp (by rw [← c3]; exact F.rK) F.df
-    ⟨fun i hi j hj => ?_, fun q hq => F.mem.same q fun ⟨c, hc, h⟩ => hq (.inl ?_),
-    F.mem.kept⟩
+    (A.rsp.trans (fr_base X.m0 8).symm) hsi hdx hcx hI rfl A.df)).monoR fun s F => ?_
+  refine O.done T F.pc F.rsp (fun h => ?_) F.df
+    ⟨fun i hi j hj => ?_, fun q hq => F.mem.same q fun ⟨c, hc, h⟩ => hq (.inl ?_), F.mem.kept⟩
+  · obtain ⟨e1, e2⟩ := h12 h
+    have h := F.rK
+    rw [e1] at h
+    exact h.trans e2
   · have hq : j / 64 < L := by omega
     have hc : L * i + j / 64 < L * 2 ^ X.y.gp.g := by
       have := Nat.mul_le_mul_left L (show i + 1 ≤ 2 ^ X.y.gp.g from hi)
@@ -340,6 +339,55 @@ theorem streamed_run {c : StreamOut} {L i0 : Nat} (hk : NativeRustcX64.Placed Pr
     have h : InRange (rowDst (X.y.outX bl t) (X.y.gp.step * X.y.gp.numNtts) L c) 64 q := h
     rw [l3] at h
     exact inRange_part (by omega) h
+
+/-! ## The copies for a source in place -/
+
+section
+variable {X : SrcCx .inPlace}
+
+/-- **A copy with `memcpy`**, from a group in place. -/
+theorem plain_run {c : PlainOut} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
+    (C : PlainOutCode c ∧ c.Win) (T : SrcOk X N0) (O : OutAt X t bl buf st) (G : OutRegs X t bl st)
+    (hy : X.y.stream = false) (hon : WordAt st.data.dmem (fr X.m0 c.on) 8 X.y.winGroup)
+    (hos : WordAt st.data.dmem (fr X.m0 c.os) 8 buf.toNat) (hpc : st.pc = Host.addrOf (k + c.start)) :
+    X.Run (EndAt X k 522 t bl st.data.dmem) st := by
+  obtain ⟨C, c1, c2, c3, c4, c5⟩ := C
+  have A := O.at'
+  have word : ∀ {o v : Nat}, WordAt st.data.dmem (fr X.m0 o) 8 v →
+      WordAt st.data.dmem (fr X.m0 0 + BitVec.ofNat 64 o) 8 v := fun h => by
+    rw [fr_base]
+    exact h
+  rw [← c1]
+  refine copy_plain hk C T O hy hon hos hpc ?_ (by rw [c2]; exact G.rbx) G.r13 (fun d hd h13 => ?_) (fun e he => ?_)
+    fun _ => ⟨168, by rw [c3]; exact List.mem_singleton_self _⟩
+  · rw [c5]
+    exact envU_match (word (A.loop.words (32, X.y.pass) (by simp [winWords, keptWords]))) (fun _ => rfl)
+      (A.rsp.trans (fr_base X.m0 8).symm)
+  · rw [c4]
+    exact dstP_eval (word G.base) (word O.width) (word O.row) (word A.loop.task) (word O.idx)
+      ((O.ix 0 (Nat.two_pow_pos _)).at' T.site.gpOk).1 hd h13
+  · rw [c3, List.mem_singleton] at he
+    subst he
+    exact A.loop.words (168, X.y.ntt) (by simp [winWords, keptWords])
+
+/-- **A streamed copy**, from a group in place. -/
+theorem streamed_run {c : StreamOut} {L i0 : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
+    (C : StreamOutCode c ∧ c.Win) (T : SrcOk X N0) (O : OutAt X t bl buf st) (G : OutRegs X t bl st)
+    (hy : X.y.stream = true) (hL : X.y.gp.numNtts = 8 * L) (hos : WordAt st.data.dmem (fr X.m0 c.os) 8 buf.toNat)
+    (hi0 : i0 ∈ [c.q64, c.q32]) (hpc : st.pc = Host.addrOf (k + i0))
+    (hsi : reg st.data .rsi = BitVec.ofNat 64 (L * 2 ^ X.y.gp.g)) (hdx : reg st.data .rdx = 0#64)
+    (hcx : reg st.data .rcx = BitVec.ofNat 64 L) : X.Run (EndAt X k 522 t bl st.data.dmem) st := by
+  obtain ⟨C, c1, c2, c3, c4⟩ := C
+  rw [← c1]
+  refine copy_streamed hk C T O hy hL hos hi0 hpc hsi hdx hcx (by rw [c2]; exact G.rbx) ?_ fun _ => ⟨c3, G.r12⟩
+  rw [c4]
+  show BinOp.apply .add .W64 ((envR (fr X.m0 0) st.data).load 0 24 8) (BinOp.apply .mul .W64 (reg st.data .r14)
+    (BitVec.ofNat 64 8)) = _
+  rw [ProverX64V3Clmul.Trace.add_apply, envR_load (by rw [fr_base]; exact G.base),
+    ProverX64V3Clmul.Trace.ofNat_toNat', G.r14, mul_apply, Nat.mul_comm]
+  rfl
+
+end
 
 end
 

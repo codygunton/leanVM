@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s task closure, for a source in the window: to its loop over tasks, and through the jump table
 
 - `win_head`: from directive 87 (`Sized`) to the head of the claim's first task (`AtTaskW`, 166).
-- `task_jump`: from the head of a task to 461, for a source in place. The code jumps through the table `.LJTI627_0` on
+- `task_jump`: from the head of a task to 461 for a source in place, to 178 for replicas. The code
+  jumps through the table `.LJTI627_0` on
   the source's tag.
 
 The loop writes the current task at offset 64 of the frame, where the prologue put the claim's start. So `WLoop` has the
@@ -77,24 +78,30 @@ structure WLoop {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 6
   stageAl : y.stream = true → WordAt d (fr m0 256) 8 0
   ret : ∀ j < 8, d.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
 
-/-- **At the head of task `t`** (166). -/
+/-- **At the head of task `t`** (166), with `v12` in R12. -/
 structure AtTaskW [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (cell : BitVec 64)
-    (line : BitVec 64 × Nat) (len t : Nat) (st : MachineState) : Prop where
+    (line : BitVec 64 × Nat) (len t : Nat) (v12 : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 166)
   rsp : rspOf st.data = fr m0 8
   df : st.data.df = false
   r15 : reg st.data .r15 = y.pass
-  r12 : reg st.data .r12 = y.ntt
+  r12 : reg st.data .r12 = v12
   loop : WLoop y m0 cell line t st.data.dmem
   scr : ScratchF st.data.dmem cell line (2 ^ 64 - 1) len
 
-/-- **At the start of the gathering** (461), from the state `st` at the head of the task: memory is `st`'s. -/
+/-- The directive to which the jump on the source's tag goes: 461 for a source in place, 178 for replicas. -/
+def GJob.armDir {κ : SrcKind} (_y : GJob κ) : Nat :=
+  match κ with
+  | .inPlace => 461
+  | _ => 178
+
+/-- **After the jump on the source's tag**, from the state `st` at the head of the task: memory is `st`'s. -/
 structure AtSource [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (st s : MachineState) : Prop where
-  pc : s.pc = Host.addrOf (k + 461)
+  pc : s.pc = Host.addrOf (k + y.armDir)
   rsp : rspOf s.data = fr m0 8
   df : s.data.df = false
   r15 : reg s.data .r15 = y.pass
-  r12 : reg s.data .r12 = y.ntt
+  r12 : reg s.data .r12 = reg st.data .r12
   rax : reg s.data .rax = y.basep
   rcx : reg s.data .rcx = BitVec.ofNat 64 y.gp.numNtts
   r10 : reg s.data .r10 = BitVec.ofNat 64 y.gp.firstRow
@@ -187,9 +194,19 @@ theorem alignS_eight [Kraken.Labels] {env : Env} {len addr : Sym} (hl : (len.eva
   rw [e, and_low_zero (by decide) ha]
   decide
 
-/-- The label of the arm for a source in place. -/
-theorem src_arm : ProverX64V3Clmul.Ntt.RunClosure0.code[461]? = some (.label ".LRunClosure0_56") := by
-  decide +kernel
+/-- The labels of the two arms, by the source's tag. -/
+theorem src_arm (hκ : κ ≠ .lanes) : y.src.tag < 4 ∧
+    ProverX64V3Clmul.Ntt.RunClosure0.code[y.armDir]? = some (.label (srcArm y.src.tag)) := by
+  cases κ with
+  | lanes => exact absurd rfl hκ
+  | inPlace =>
+    refine ⟨show 1 < 4 by decide, ?_⟩
+    show ProverX64V3Clmul.Ntt.RunClosure0.code[461]? = some (.label ".LRunClosure0_56")
+    decide +kernel
+  | replicas =>
+    refine ⟨show 0 < 4 by decide, ?_⟩
+    show ProverX64V3Clmul.Ntt.RunClosure0.code[178]? = some (.label ".LRunClosure0_20")
+    decide +kernel
 
 /-! ## The runs -/
 
@@ -209,7 +226,7 @@ theorem win_head (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     (hWr : ∀ q, scratchRet m0 N q → Wr q) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s => Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (scratchRet m0 N) ∧
-      AtTaskW k y m0 cell line len (reg m0 .rsi).toNat s) st := by
+      AtTaskW k y m0 cell line len (reg m0 .rsi).toNat y.ntt s) st := by
   obtain ⟨S0, S1, S2, S3, S4, hw, hs3, hstr, hr3⟩ := wWin_run
   have hsplit := GJob.need_parts (y := y) hκ
   have hal : line.1.toNat % 64 = 0 := A.scr.2.2.2.2.2.1
@@ -412,10 +429,11 @@ theorem win_head (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
       ProverX64V3Clmul.Trace.eval_load i3, beq_self_eq_true] at h
     exact Bool.false_ne_true h.symm
 
-/-- **From the head of a task through the jump table**, for a source in place. The code writes nothing. -/
-theorem task_jump {y : GJob .inPlace} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
+/-- **From the head of a task through the jump table**. The code writes nothing. -/
+theorem task_jump (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hκ : κ ≠ .lanes)
     (h0 : StackOk m0 N) (hN : 512 ≤ N) (hst : ∀ q, scratchRet m0 N q → (st.data.dmem.get? q).isSome)
-    (hI : y.Inv st.data.dmem) (E : WinReads y m0 N st.data.dmem Rd) {t : Nat} (A : AtTaskW k y m0 cell line len t st)
+    (hI : y.Inv st.data.dmem) (E : WinReads y m0 N st.data.dmem Rd) {t : Nat} {v12 : BitVec 64}
+    (A : AtTaskW k y m0 cell line len t v12 st)
     (hRd : ∀ q, scratchRet m0 N q → Rd q) (hWr : ∀ q, scratchRet m0 N q → Wr q) :
     Eventually (step1Acc Rd Wr Host.exe) (AtSource k y m0 st) st := by
   obtain ⟨S, hw, hs, hr⟩ := wWTask_run
@@ -450,7 +468,8 @@ theorem task_jump {y : GJob .inPlace} (hk : NativeRustcX64.Placed ProverX64V3Clm
         exact A.loop.words w hw)
     rw [e]
     exact ProverX64V3Clmul.Trace.ofNat_toNat' _
-  have etag : (envTW y m0 st.data).load 1 0 8 = BitVec.ofNat 64 1 := ProverX64V3Clmul.Trace.eval_load i3
+  obtain ⟨htag, harm⟩ := src_arm (y := y) hκ
+  have etag : (envTW y m0 st.data).load 1 0 8 = BitVec.ofNat 64 y.src.tag := ProverX64V3Clmul.Trace.eval_load i3
   have hm0 : Match (envTW y m0 st.data) sTaskW st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ ⟨rfl, trivial⟩ ⟨?_, trivial⟩
       ⟨?_, ?_, trivial⟩
@@ -460,8 +479,8 @@ theorem task_jump {y : GJob .inPlace} (hk : NativeRustcX64.Placed ProverX64V3Clm
     · show reg st.data .r15 = y.pass + BitVec.ofInt 64 0
       rw [A.r15, ProverX64V3Clmul.Trace.add_ofInt_zero]
     · show ((envTW y m0 st.data).load 1 0 8).toNat < 4
-      rw [etag]
-      decide
+      rw [etag, BitVec.toNat_ofNat]
+      omega
     · show (envTW y m0 st.data).load 0 224 8 = y.win + BitVec.ofInt 64 0
       rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
       exact word (224, y.win) (by simp [winWords, keptWords])
@@ -469,26 +488,32 @@ theorem task_jump {y : GJob .inPlace} (hk : NativeRustcX64.Placed ProverX64V3Clm
       rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
       exact word (200, y.basep) (by simp [winWords, keptWords])
   -- the table's entry
-  have etgt : Int64.ofBitVec (srcTarget.eval (envTW y m0 st.data)) = Host.addrOf (k + 461) := by
-    obtain ⟨v, hv, he⟩ := E.table.2.2 1 (by decide)
-    have hload : (envTW y m0 st.data).load 4 (0 + 4) 4 = BitVec.ofNat 64 v := ProverX64V3Clmul.Trace.eval_load hv
-    have hoff : (BinOp.apply .mul .W64 ((envTW y m0 st.data).load 1 0 8) (BitVec.ofNat 64 4)).toNat = 4 := by
+  have etgt : Int64.ofBitVec (srcTarget.eval (envTW y m0 st.data)) = Host.addrOf (k + y.armDir) := by
+    obtain ⟨v, hv, he⟩ := E.table.2.2 y.src.tag htag
+    have hload : (envTW y m0 st.data).load 4 (0 + 4 * y.src.tag) 4 = BitVec.ofNat 64 v :=
+      ProverX64V3Clmul.Trace.eval_load (by
+        rw [Nat.zero_add]
+        exact hv)
+    have hoff : (BinOp.apply .mul .W64 ((envTW y m0 st.data).load 1 0 8) (BitVec.ofNat 64 4)).toNat =
+        4 * y.src.tag := by
       rw [etag]
-      decide
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat]
+      omega
     have hlow : low .W32 (BitVec.ofNat 64 v) = BitVec.ofNat 32 v := by
       apply BitVec.eq_of_toNat_eq
       rw [toNat_low]
       simp only [BitVec.toNat_ofNat, Width.bits]
       rw [Nat.mod_mod_of_dvd _ (by decide)]
-    have e : srcTarget.eval (envTW y m0 st.data) = addrOf (srcArm 1) := by
+    have e : srcTarget.eval (envTW y m0 st.data) = addrOf (srcArm y.src.tag) := by
       show BinOp.apply .add .W64 (addrOf srcTable) (ext .W64 ((low .W32 ((envTW y m0 st.data).load 4 (0 +
         (BinOp.apply .mul .W64 ((envTW y m0 st.data).load 1 0 8) (BitVec.ofNat 64 4)).toNat) 4)).signExtend 64)) = _
       rw [ProverX64V3Clmul.Trace.add_apply, hoff, hload, hlow, ext_W64, BitVec.add_comm]
       exact he
     rw [e]
-    show Int64.ofBitVec (Kraken.label! ".LRunClosure0_56").toBitVec = _
+    show Int64.ofBitVec (Kraken.label! (srcArm y.src.tag)).toBitVec = _
     rw [Int64.ofBitVec_toBitVec]
-    exact hk.label src_arm
+    exact hk.label harm
   refine walk_thenAcc hk hw hwf ⟨trivial, trivial⟩ (fun r b n hb i hi => ?_) (fun r b n hb hr i hi => ?_) A.pc hm0
     ⟨?_, trivial⟩
   · rcases r with _ | _ | _ | _ | _ | r
@@ -514,7 +539,7 @@ theorem task_jump {y : GJob .inPlace} (hk : NativeRustcX64.Placed ProverX64V3Clm
     have hm : Match (envTW y m0 st.data) S s.data := hm
     have hpc : s.pc = Int64.ofBitVec (srcTarget.eval (envTW y m0 st.data)) := hpc
     refine .done _ ⟨hpc.trans etgt, (hm.regs .rsp _ r1).trans (fr_add m0 0 8), hm.df.trans A.df,
-      (hm.regs .r15 _ r2).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _), (hm.regs .r12 _ r3).trans A.r12,
+      (hm.regs .r15 _ r2).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _), hm.regs .r12 _ r3,
       (hm.regs .rax _ r4).trans (word (200, y.basep) (by simp [winWords, keptWords])),
       (hm.regs .rcx _ r5).trans (ProverX64V3Clmul.Trace.eval_load i4),
       (hm.regs .r10 _ r6).trans (ProverX64V3Clmul.Trace.eval_load i5), (hm.regs .rdi _ r7).trans ?_, fun q => ?_⟩

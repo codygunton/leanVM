@@ -23,18 +23,20 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The claim's stack below the frame. -/
-def SrcCx.Low (X : SrcCx) (q : BitVec 64) : Prop := InRange (rspOf X.m0 - BitVec.ofNat 64 X.D.S) (X.D.S - 504) q
+def SrcCx.Low {κ : SrcKind} (X : SrcCx κ) (q : BitVec 64) : Prop :=
+  InRange (rspOf X.m0 - BitVec.ofNat 64 X.D.S) (X.D.S - 504) q
 
 /-- **After a block**, at its end (522), from the memory `d`: its rows are in the window, and memory changed only there,
 in the group at `buf` and on the stack. -/
-def BlockEnd [Host] (X : SrcCx) (k t bl : Nat) (buf : BitVec 64) (d : DataMem) (s : MachineState) : Prop :=
-  ∃ d', EndAt X k t bl d' s ∧ SameOutside d d' fun q => InRange buf (8 * X.y.stageLen) q ∨ X.Low q
+def BlockEnd [Host] (X : SrcCx .inPlace) (k t bl : Nat) (buf : BitVec 64) (d : DataMem) (s : MachineState) : Prop :=
+  ∃ d', EndAt X k 522 t bl d' s ∧ SameOutside d d' fun q => InRange buf (8 * X.y.stageLen) q ∨ X.Low q
 
 end
 
 public section
 
-variable [Host] {X : SrcCx} {N0 k t bl : Nat} {st s1 s2 : MachineState}
+section
+variable [Host] {κ : SrcKind} {X : SrcCx κ} {N0 t : Nat}
 
 /-- The stack below the frame is the claim's, and no byte of the frame from 8 on is in it. -/
 theorem SrcIn.low {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) : (∀ q, X.Low q → scratchRet X.m0 X.D.S q) ∧
@@ -55,13 +57,32 @@ theorem SrcIn.push_low {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) {q : BitVe
 
 omit [Host] in
 /-- The stage's rows survive a change off the stage. -/
-theorem SrcStageAt.move {y : GJob .inPlace} {d0 d d' : DataMem} {s : BitVec 64} {U : BitVec 64 → Prop}
-    (h : SrcStageAt y d0 d s t) (hs : SameOutside d d' U) (hU : ∀ q, InRange s (8 * y.stageLen) q → ¬ U q) :
-    SrcStageAt y d0 d' s t := fun i hi j hj => by
+theorem SrcStageAt.move {y : GJob κ} {d0 d d' : DataMem} {s : BitVec 64} {b : Nat} {U : BitVec 64 → Prop}
+    (h : SrcStageAt y d0 d s b t) (hs : SameOutside d d' U) (hU : ∀ q, InRange s (8 * y.winGroup) q → ¬ U q) :
+    SrcStageAt y d0 d' s b t := fun i hi j hj => by
   refine (hs _ (hU _ ?_)).trans (h i hi j hj)
   have h1 : InRange s (2 ^ y.gp.g * (8 * y.gp.numNtts)) (s + BitVec.ofNat 64 (i * (8 * y.gp.numNtts) + j)) :=
     row_group hi hj
-  rwa [show 2 ^ y.gp.g * (8 * y.gp.numNtts) = 8 * y.stageLen from Nat.mul_left_comm _ _ _] at h1
+  rwa [show 2 ^ y.gp.g * (8 * y.gp.numNtts) = 8 * y.winGroup from Nat.mul_left_comm _ _ _] at h1
+
+/-- The window is data memory at the dispatch. -/
+theorem SrcOk.win_map (T : SrcOk X N0) : Mapped X.D.mem X.y.w X.y.winLen := fun _ hi =>
+  (T.site.bytes _ (.inr (ProverAsm.Runtime.inRange_ofLt hi))).2.1
+
+omit [Host] in
+/-- The number of the words of a task's rows. -/
+theorem srcWords_length (y : GJob κ) (d0 : DataMem) (b t : Nat) :
+    (y.srcWords d0 b t).length = 2 ^ y.gp.g * y.gp.numNtts := List.length_ofFn
+
+/-- The frame's word of a stage's address or length. -/
+theorem SrcAt.word {u : Nat} {st : MachineState} (A : SrcAt X t u st) (o : Nat) (v : BitVec 64)
+    (h : (o, v) ∈ winWords X.y X.m0 (cellOf X.D X.c) X.line) : WordAt st.data.dmem (fr X.m0 o) 8 v.toNat :=
+  A.loop.words (o, v) h
+
+end
+
+section
+variable [Host] {X : SrcCx .inPlace} {N0 k t bl : Nat} {st s1 s2 : MachineState}
 
 /-- **From a call of `run_layers` to the end of the block**: the frame at the call is that of the state `s1` at the
 block's layers. The group is at `buf`, with its address at `cs.os`, its words at `cp.on` and its lines at `on`. -/
@@ -87,7 +108,7 @@ theorem group_run {i back oa on e0 d64 d32 : Nat} {cs : StreamOut} {cp : PlainOu
     (wcp : WordAt s1.data.dmem (fr X.m0 cp.os) 8 buf.toNat) :
     X.Run (fun s => X.D.stop s ∨ BlockEnd X k t bl buf s1.data.dmem s) s2 := by
   have hR0 : 0 < 2 ^ X.y.gp.g := Nat.two_pow_pos _
-  have hsl := (A1.mem.groups T).2.2.2.2.2
+  have hsl := (A1.mem.groups T).2.2.2.2.2.1
   have hstage : X.y.stageLen = 2 ^ X.y.gp.g * X.y.gp.numNtts := rfl
   obtain ⟨low, lowF⟩ := A1.mem.low T
   -- a part that changes the group and the stack below the frame keeps the claim's frame
@@ -106,7 +127,7 @@ theorem group_run {i back oa on e0 d64 d32 : Nat} {cs : StreamOut} {cp : PlainOu
   have hs2 : SameOutside s1.data.dmem s2.data.dmem fun q => InRange buf (8 * X.y.stageLen) q ∨ X.Low q :=
     C.same.mono fun q hq => .inr (A1.mem.push_low T hq)
   have H2 : SrcIn X s2.data.dmem := A1.mem.move T C.kept (hs2.mono fun q hq => .inr (hU q hq))
-  refine (srcLayers_run hL T H2 (hx 0 hR0) C hxl hxs (fun q hq => hbuf q (by rwa [hxl, ← hstage] at hq)) hsrc
+  refine (srcLayers_run hL T H2 (hx 0 hR0) C.toAtCallW hxl hxs (fun q hq => hbuf q (by rwa [hxl, ← hstage] at hq)) hsrc
     (by rw [← hstage]; exact hsl) hin).bindR fun s3 h3 => ?_
   rcases h3 with h3 | B
   · exact .done _ (.inl h3)
@@ -165,43 +186,29 @@ theorem group_run {i back oa on e0 d64 d32 : Nat} {cs : StreamOut} {cp : PlainOu
   have hk14 : Kept s1.data.dmem s4.data.dmem := fun q hq => hk34 q (hk13 q hq)
   have slot : ∀ {o v : Nat}, 8 ≤ o ∧ o + 8 ≤ 520 → WordAt s1.data.dmem (fr X.m0 o) 8 v →
       WordAt s4.data.dmem (fr X.m0 o) 8 v := fun ho h => (slot3 ho h).of_agree fun j _ => F.mem _
-  have O : OutAt X t bl buf s4 := by
-    refine ⟨A1.move T hU hk14 hs14 (fun o ho hl => (F.mem _).trans (frm o (h8L hl) ho)) F.rsp F.df, hx, h1, h2, F.rbx,
-      F.r12.trans ((B.regs .r12 rfl).trans (C.r12.trans L1.r12)),
-      F.r13.trans ((B.regs .r13 rfl).trans (C.r13.trans L1.r13)),
-      F.r14.trans ((B.regs .r14 rfl).trans (C.r14.trans L1.r14)), slot ⟨by decide, by decide⟩ L1.first,
-      slot ⟨by decide, by decide⟩ L1.idx, slot ⟨by decide, by decide⟩ L1.cur, slot ⟨by decide, by decide⟩ L1.base,
+  have O : OutAt X t bl buf s4 :=
+    ⟨A1.move T hU hk14 hs14 (fun o ho hl => (F.mem _).trans (frm o (h8L hl) ho)) F.rsp F.df, hx, h1, h2,
+      slot ⟨by decide, by decide⟩ L1.first, slot ⟨by decide, by decide⟩ L1.idx, slot ⟨by decide, by decide⟩ L1.cur,
       slot ⟨by decide, by decide⟩ L1.width, slot ⟨by decide, by decide⟩ L1.row, hbuf, hbufNw, fun i hi j hj =>
         (F.mem _).trans (B.rows i hi j hj)⟩
-  have fin : ∀ s, EndAt X k t bl s4.data.dmem s → X.D.stop s ∨ BlockEnd X k t bl buf s1.data.dmem s := fun s e =>
+  have G : OutRegs X t bl s4 := ⟨F.rbx, F.r12.trans ((B.regs .r12 rfl).trans (C.r12.trans L1.r12)),
+    F.r13.trans ((B.regs .r13 rfl).trans (C.r13.trans L1.r13)),
+    F.r14.trans ((B.regs .r14 rfl).trans (C.r14.trans L1.r14)), slot ⟨by decide, by decide⟩ L1.base⟩
+  have fin : ∀ s, EndAt X k 522 t bl s4.data.dmem s → X.D.stop s ∨ BlockEnd X k t bl buf s1.data.dmem s := fun s e =>
     .inr ⟨_, e, hs14⟩
   cases hy : X.y.stream with
-  | false => exact Eventually.monoR (plain_run hk Cp T O hy (slot p4 wcn) (slot p5 wcp) (by rw [he]; exact f1 hy)) fin
+  | false => exact Eventually.monoR (plain_run hk Cp T O G hy (slot p4 wcn) (slot p5 wcp) (by rw [he]; exact f1 hy)) fin
   | true =>
     obtain ⟨⟨i0, hi0, hpc⟩, r1, r2, r3⟩ := f2 hy
-    exact Eventually.monoR (streamed_run hk Cs T O hy (hal hy).2.2.1 (slot p3 wcs) (hq i0 hi0) hpc r1 r2 r3) fin
-
-/-- The window is data memory at the dispatch. -/
-theorem SrcOk.win_map (T : SrcOk X N0) : Mapped X.D.mem X.y.w X.y.winLen := fun _ hi =>
-  (T.site.bytes _ (.inr (ProverAsm.Runtime.inRange_ofLt hi))).2.1
-
-omit [Host] in
-/-- The number of the words of a task's rows. -/
-theorem srcWords_length (y : GJob .inPlace) (d0 : DataMem) (t : Nat) :
-    (y.srcWords d0 t).length = 2 ^ y.gp.g * y.gp.numNtts := List.length_ofFn
-
-/-- The frame's word of a stage's address or length. -/
-theorem SrcAt.word {u : Nat} (A : SrcAt X t u st) (o : Nat) (v : BitVec 64)
-    (h : (o, v) ∈ winWords X.y X.m0 (cellOf X.D X.c) X.line) : WordAt st.data.dmem (fr X.m0 o) 8 v.toNat :=
-  A.loop.words (o, v) h
+    exact Eventually.monoR (streamed_run hk Cs T O G hy (hal hy).2.2.1 (slot p3 wcs) (hq i0 hi0) hpc r1 r2 r3) fin
 
 /-- **A block of a task**, from its head (528): its rows go to the window. The stage survives for the next block. -/
 theorem src_block_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hL : RunLayersWide N0)
     (T : SrcOk X N0) (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (hlo : X.y.gp.firstBlock ≤ bl) (hhi : bl < X.top)
     (A : SrcAt X t (bl + 1) st) (W : AtHeadW k X.y X.m0 (cellOf X.D X.c) X.line X.len t (bl + 1) st)
-    (hS : SrcStageAt X.y X.D.mem st.data.dmem X.line.1 t) :
-    X.Run (fun s => X.D.stop s ∨ ∃ d, EndAt X k t bl d s ∧ (X.y.gp.firstBlock < bl →
-      SrcStageAt X.y X.D.mem s.data.dmem X.line.1 t)) st := by
+    (hS : SrcStageAt X.y X.D.mem st.data.dmem X.line.1 X.y.gp.firstBlock t) :
+    X.Run (fun s => X.D.stop s ∨ ∃ d, EndAt X k 522 t bl d s ∧ (X.y.gp.firstBlock < bl →
+      SrcStageAt X.y X.D.mem s.data.dmem X.line.1 X.y.gp.firstBlock t)) st := by
   have hok := T.site.gpOk
   have hn0 := T.win.pos
   obtain ⟨h0, h560⟩ := A.mem.stack T
@@ -222,29 +229,27 @@ theorem src_block_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
   refine (toRun (win_block_head (bl := bl) hk h0 hN (fun q hq => A.mem.stk_map hq) hap A.mem.inv (A.mem.reads T) rd wr
     hbl ((hx 0 (Nat.two_pow_pos _)).at' hok).1 W)).bindR fun s1 ⟨hF, L1⟩ => ?_
   have A1 : SrcAt X t (bl + 1) s1 := A.frame T hF L1.task
-  obtain ⟨g1, g2, g3, g4, g5, g6⟩ := A1.mem.groups T
+  obtain ⟨g1, g2, g3, g4, g5, g6, -⟩ := A1.mem.groups T
   obtain ⟨low, lowF⟩ := A1.mem.low T
-  have hS1 : SrcStageAt X.y X.D.mem s1.data.dmem X.line.1 t := hS.move hF.same fun q hq h =>
+  have hS1 : SrcStageAt X.y X.D.mem s1.data.dmem X.line.1 X.y.gp.firstBlock t := hS.move hF.same fun q hq h =>
     A.mem.off T (.inr (g1 q hq)) (frame_in h0 hN h)
   have hst1 : ∀ q, scratchRet X.m0 X.D.S q → (s1.data.dmem.get? q).isSome := fun q hq => A1.mem.stk_map hq
   have hstage : X.y.stageLen = 2 ^ X.y.gp.g * X.y.gp.numNtts := rfl
   -- the stage's rows at a call
   have ws : ∀ {s2 : MachineState}, SameOutside s1.data.dmem s2.data.dmem (InRange (fr X.m0 0 - 48#64) 48) →
-      SrcStageAt X.y X.D.mem s2.data.dmem X.line.1 t ∧ KsAt s2.data.dmem X.line.1 (X.y.srcWords X.D.mem t) := by
+      SrcStageAt X.y X.D.mem s2.data.dmem X.line.1 X.y.gp.firstBlock t ∧
+        KsAt s2.data.dmem X.line.1 (X.y.srcWords X.D.mem X.y.gp.firstBlock t) := by
     intro s2 hs
     have h := hS1.move hs fun q hq h => A1.mem.off T (.inr (g1 q hq)) (low q (A1.mem.push_low T h))
-    exact ⟨h, h.words hok T.win_map (by
-      have := hlo
-      have := hhi
-      unfold SrcCx.top GJob.nBlocks at this
-      omega) ht (by rw [← hstage]; exact g2)⟩
+    exact ⟨h, h.words hok T.win_map (Nat.le_refl _) (Nat.lt_of_le_of_lt hlo hhi) ht (by rw [← hstage]; exact g2)⟩
   have off64 : ∀ {a : Nat}, a < 2 ^ 64 → (BitVec.ofNat 64 a).toNat = a := fun h => by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
   -- the end
   have fin : ∀ {buf : BitVec 64}, (X.y.gp.firstBlock < bl → ∀ q, InRange X.line.1 (8 * X.y.stageLen) q →
       ¬ InRange buf (8 * X.y.stageLen) q) → ∀ s, (X.D.stop s ∨ BlockEnd X k t bl buf s1.data.dmem s) →
-      X.D.stop s ∨ ∃ d, EndAt X k t bl d s ∧ (X.y.gp.firstBlock < bl →
-        SrcStageAt X.y X.D.mem s.data.dmem X.line.1 t) := fun {buf} hb s h => h.imp_right fun ⟨d', e, hs⟩ =>
+      X.D.stop s ∨ ∃ d, EndAt X k 522 t bl d s ∧ (X.y.gp.firstBlock < bl →
+        SrcStageAt X.y X.D.mem s.data.dmem X.line.1 X.y.gp.firstBlock t) :=
+    fun {buf} hb s h => h.imp_right fun ⟨d', e, hs⟩ =>
     ⟨d', e, fun hlt => (hS1.move hs fun q hq h => h.elim (hb hlt q hq) fun h =>
       A1.mem.off T (.inr (g1 q hq)) (low q h)).move e.same fun q hq h =>
         h.elim (fun h => A1.mem.rows_lines T h (g1 q hq)) (A1.mem.off T (.inr (g1 q hq)))⟩
@@ -253,8 +258,9 @@ theorem src_block_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
     rw [ite_eq_left hb] at L1
     refine (toRun (first_layers hk h0 h560 hst1 A1.mem.inv (A1.mem.reads T) rd wr hbl L1)).bindR fun s2 C => ?_
     obtain ⟨hS2, hK⟩ := ws C.same
-    refine Eventually.monoR (group_run (xs := X.y.srcWords X.D.mem t) (src := none) hk hL T hx h1 h2 A1 L1 C g1 g2
-      (srcWords_length _ _ _) hK rfl (fun i hi l => srcWords_lanes hi) back_first ⟨code_divO.1, code_divO.2.1⟩
+    refine Eventually.monoR (group_run (xs := X.y.srcWords X.D.mem X.y.gp.firstBlock t) (src := none) hk hL T hx
+      h1 h2 A1 L1 C g1 g2
+      (srcWords_length _ _ _ _) hK rfl (fun i hi l => srcWords_lanes hi) back_first ⟨code_divO.1, code_divO.2.1⟩
       ⟨code_outS, win_out.1⟩ ⟨code_plainS, win_out.2.2.1⟩ rfl (by decide) (by decide)
       A1.loop.stageAl ?_ (A1.word 56 X.line.1 (by simp [winWords])) ?_
       (A1.word 56 X.line.1 (by simp [winWords]))) (fin fun hlt => absurd hlt (by omega))
@@ -293,8 +299,9 @@ theorem src_block_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
       show InRange X.scr (8 * X.y.stageLen) (X.scr + BitVec.ofNat 64 (8 * (r * X.y.gp.numNtts + l)) + BitVec.ofNat 64 j)
       rw [BitVec.add_assoc, ← BitVec.ofNat_add, hstage]
       exact ProverAsm.Runtime.inRange_ofLt (by omega)
-    have hzl := srcWords_length X.y X.D.mem t
-    have hsa : SrcArg X s2.data X.scr X.line.1 xs.length (some (X.line.1, X.y.srcWords X.D.mem t)) := by
+    have hzl := srcWords_length X.y X.D.mem X.y.gp.firstBlock t
+    have hsa : SrcArg X s2.data X.scr X.line.1 xs.length
+        (some (X.line.1, X.y.srcWords X.D.mem X.y.gp.firstBlock t)) := by
       refine ⟨rfl, A1.mem.nonnull, ?_, by rw [hzl, hxl], hK, fun q hq => g1 q ?_, fun q hq => ?_⟩
       · rw [hzl]
         exact h8
@@ -311,6 +318,8 @@ theorem src_block_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
       rwa [hrest, off64 (by omega)] at h
     · have h := A1.word 104 (BitVec.ofNat 64 X.y.scrLen) (by simp [winWords])
       rwa [hrest, off64 (by omega)] at h
+
+end
 
 end
 

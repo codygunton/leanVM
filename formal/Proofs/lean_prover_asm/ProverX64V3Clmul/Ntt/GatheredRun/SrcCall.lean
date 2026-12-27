@@ -26,10 +26,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A claim of a pass in place. `d0` is the memory at the start of its last segment. -/
-structure SrcCx where
+/-- A claim of a pass whose source is the window. `d0` is the memory at the start of its last segment. -/
+structure SrcCx (κ : SrcKind) where
   D : Disp
-  y : GJob .inPlace
+  y : GJob κ
   c : Claim
   m0 : MachineData
   γ : Ghost
@@ -39,28 +39,30 @@ structure SrcCx where
 
 namespace SrcCx
 
+variable {κ : SrcKind}
+
 /-- The bytes that the claim reads. -/
-abbrev Rd [Kraken.Labels] (X : SrcCx) : BitVec 64 → Prop := jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ
+abbrev Rd [Kraken.Labels] (X : SrcCx κ) : BitVec 64 → Prop := jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ
 
 /-- The bytes that the claim writes. -/
-abbrev Wr (X : SrcCx) : BitVec 64 → Prop := jWr X.D True X.y.W X.c X.m0 X.γ
+abbrev Wr (X : SrcCx κ) : BitVec 64 → Prop := jWr X.D True X.y.W X.c X.m0 X.γ
 
 /-- A run within the claim's footprint. -/
-abbrev Run [Host] (X : SrcCx) (P : MachineState → Prop) (st : MachineState) : Prop :=
+abbrev Run [Host] (X : SrcCx κ) (P : MachineState → Prop) (st : MachineState) : Prop :=
   Eventually (RunStepIn Host.exe X.D.rt X.Rd X.Wr) P st
 
 /-- The scratch's address: after the stage. -/
-def scr (X : SrcCx) : BitVec 64 := X.line.1 + BitVec.ofNat 64 (8 * X.y.stageLen)
+def scr (X : SrcCx κ) : BitVec 64 := X.line.1 + BitVec.ofNat 64 (8 * X.y.stageLen)
 
 /-- **What may change** in the loop: the claim's rows, its lines, its stack. -/
-def Own (X : SrcCx) (q : BitVec 64) : Prop :=
+def Own (X : SrcCx κ) (q : BitVec 64) : Prop :=
   X.y.W X.c q ∨ InWords (X.γ.tok X.c.worker) q ∨ scratchRet X.m0 X.D.S q
 
 end SrcCx
 
-/-- **What a pass in place needs of its site**, with `N0` bytes of stack for `run_layers` above the runtime's budget.
-The window at a claim's entry is as at the dispatch. -/
-structure SrcSite [Host] (D : Disp) (y : GJob .inPlace) (N0 : Nat) : Prop where
+/-- **What a pass on the window needs of its site**, with `N0` bytes of stack for `run_layers` above the runtime's
+budget. The window at a claim's entry is as at the dispatch. -/
+structure SrcSite [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) (N0 : Nat) : Prop where
   site : Site D y
   grow : GrowOk D y
   win : WinOk y
@@ -78,11 +80,11 @@ structure SrcSite [Host] (D : Disp) (y : GJob .inPlace) (N0 : Nat) : Prop where
   entry : ∀ q, InRange y.w y.winLen q → D.mem.get? q = D.m.dmem.get? q
 
 /-- **What a claim needs**: its site, and that it is a claim of the job. -/
-structure SrcOk [Host] (X : SrcCx) (N0 : Nat) : Prop extends SrcSite X.D X.y N0 where
+structure SrcOk [Host] {κ : SrcKind} (X : SrcCx κ) (N0 : Nat) : Prop extends SrcSite X.D X.y N0 where
   co : ClaimOf X.D.T X.D.job.tasks X.c
 
 /-- **In the loop over the claim's tasks**, at the memory `d`. -/
-structure SrcIn [Kraken.Labels] (X : SrcCx) (d : DataMem) : Prop where
+structure SrcIn [Kraken.Labels] {κ : SrcKind} (X : SrcCx κ) (d : DataMem) : Prop where
   pre : ClaimPre X.D.S X.D.job X.D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) X.c X.m0
   stk : rspOf X.m0 = X.D.stk X.c.worker
   read : ∀ q, X.y.R q → d.get? q = X.D.mem.get? q
@@ -101,7 +103,7 @@ end
 
 public section
 
-variable [Host] {X : SrcCx} {N0 : Nat} {d d' : DataMem}
+variable [Host] {κ : SrcKind} {X : SrcCx κ} {N0 : Nat} {d d' : DataMem}
 
 /-! ## The claim's bytes -/
 
@@ -169,14 +171,39 @@ theorem SrcCx.stk_acc {q : BitVec 64} (h : scratchRet X.m0 X.D.S q) : X.Rd q ∧
 theorem SrcIn.stk_map (H : SrcIn X d) {q : BitVec 64} (h : scratchRet X.m0 X.D.S q) : (d.get? q).isSome :=
   (H.foot q (SrcCx.stk_acc h).2).1
 
+omit [Host] in
+/-- The jump table is a region that every claim reads. -/
+theorem GJob.table_reads [Kraken.Labels] [h : κ.Win] (y : GJob κ) : (addrOf srcTable, 16) ∈ y.reads := by
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace => simp [GJob.reads]
+  | replicas => simp [GJob.reads]
+
+omit [Host] in
+/-- The jump table is in memory. -/
+theorem GJob.Inv.table [Kraken.Labels] [h : κ.Win] {y : GJob κ} (hI : y.Inv d) : SrcTableAt d := by
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace => exact hI.2.2.2
+  | replicas => exact hI.2.2.2
+
+omit [Host] in
+/-- The stage and the scratch have a word. -/
+theorem GJob.parts_pos [h : κ.Win] (y : GJob κ) (hn : 0 < y.gp.numNtts) : 0 < y.stageLen + y.scrLen := by
+  have hp : 0 < y.winGroup := Nat.mul_pos (Nat.two_pow_pos _) hn
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace => exact Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)
+  | replicas => exact Nat.lt_of_lt_of_le hp (Nat.le_add_left _ _)
+
 /-- **The regions that the closure reads in the loop.** -/
-theorem SrcIn.reads (T : SrcOk X N0) (H : SrcIn X d) : WinReads X.y X.m0 X.D.S d X.Rd := by
+theorem SrcIn.reads [κ.Win] (T : SrcOk X N0) (H : SrcIn X d) : WinReads X.y X.m0 X.D.S d X.Rd := by
   have hreg : ∀ r ∈ X.y.reads, ∀ q, InRange r.1 r.2 q → X.y.R q := fun r hr q hq => .inl ⟨r, hr, hq⟩
   have hm : ∀ r ∈ X.y.reads, Mapped d r.1 r.2 := fun r hr i hi =>
     (H.shared T (hreg r hr _ (ProverAsm.Runtime.inRange_ofLt hi))).1
-  have ht : (addrOf srcTable, 16) ∈ X.y.reads := by simp [GJob.reads]
+  have ht : (addrOf srcTable, 16) ∈ X.y.reads := X.y.table_reads
   refine ⟨⟨hm _ X.y.pass_reads, T.site.passNw⟩, ⟨hm _ X.y.win_reads, T.winRec⟩, ⟨hm _ X.y.basep_reads, T.base⟩,
-    ⟨hm _ ht, H.inv.2.2.2⟩, fun q hq => ?_⟩
+    ⟨hm _ ht, H.inv.table⟩, fun q hq => ?_⟩
   have hR : X.y.R q := by
     rcases hq with hq | hq | hq | hq
     · exact hreg _ X.y.pass_reads q hq
@@ -188,20 +215,20 @@ theorem SrcIn.reads (T : SrcOk X N0) (H : SrcIn X d) : WinReads X.y X.m0 X.D.S d
 /-! ## The stage and the scratch -/
 
 /-- **The stage and the scratch are in the claim's lines**, and do not wrap around. The scratch is after the stage. -/
-theorem SrcIn.groups (T : SrcOk X N0) (H : SrcIn X d) :
+theorem SrcIn.groups [κ.Win] (T : SrcOk X N0) (H : SrcIn X d) :
     (∀ q, InRange X.line.1 (8 * X.y.stageLen) q → InWords (X.γ.tok X.c.worker) q) ∧
       X.line.1.toNat + 8 * X.y.stageLen ≤ 2 ^ 64 ∧
       (∀ q, InRange X.scr (8 * X.y.scrLen) q → InWords (X.γ.tok X.c.worker) q) ∧
       (0 < X.y.scrLen → X.scr.toNat + 8 * X.y.scrLen ≤ 2 ^ 64) ∧
-      (∀ q, InRange X.line.1 (8 * X.y.stageLen) q → ¬ InRange X.scr (8 * X.y.scrLen) q) ∧ X.y.stageLen < 2 ^ 61 := by
+      (∀ q, InRange X.line.1 (8 * X.y.stageLen) q → ¬ InRange X.scr (8 * X.y.scrLen) q) ∧ X.y.stageLen < 2 ^ 61 ∧
+      X.y.scrLen < 2 ^ 61 := by
   have hen := H.enough
-  rw [GJob.need_parts (y := X.y) (fun h => by cases h)] at hen
+  rw [GJob.need_parts (y := X.y) SrcKind.Win.ne] at hen
   have hle : X.len ≤ X.line.2 := H.scr.2.2.2.1.2
   have hnw : X.line.1.toNat + 64 * X.line.2 ≤ 2 ^ 64 := H.scr.2.2.2.2.2.2.1
   have hft := T.grow.fits
-  rw [GJob.need_parts (y := X.y) (fun h => by cases h)] at hft
+  rw [GJob.need_parts (y := X.y) SrcKind.Win.ne] at hft
   have h0 : X.line.1.toNat ≠ 0 := fun h => H.nonnull (BitVec.eq_of_toNat_eq h)
-  have hp : 0 < X.y.stageLen := Nat.mul_pos (Nat.two_pow_pos _) T.win.pos
   -- a scratch with no word can start at the end of the address space
   have e1 : 0 < X.y.scrLen → X.scr.toNat = X.line.1.toNat + 8 * X.y.stageLen := fun h =>
     NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
@@ -209,7 +236,7 @@ theorem SrcIn.groups (T : SrcOk X N0) (H : SrcIn X d) :
     have hlt : (q - X.scr).toNat < 8 * X.y.scrLen := hq
     omega
   refine ⟨fun q hq => lines_words H.tok ?_, by omega, fun q hq => lines_words H.tok ?_, fun h => by rw [e1 h]; omega,
-    fun q hq hq' => ?_, by omega⟩
+    fun q hq hq' => ?_, by omega, by omega⟩
   · have hlt : (q - X.line.1).toNat < 8 * X.y.stageLen := hq
     show (q - X.line.1).toNat < 64 * X.line.2
     omega
@@ -225,7 +252,8 @@ theorem SrcIn.groups (T : SrcOk X N0) (H : SrcIn X d) :
 
 /-- **After a call of `run_layers`** on a group at `buf`, from the state `st`: at the directive `back`, the callee-saved
 registers kept, memory changed in the group and on the stack below the frame, and the block's rows at `buf`. -/
-structure SrcBack (X : SrcCx) (k back : Nat) (buf : BitVec 64) (bl t : Nat) (st s : MachineState) : Prop where
+structure SrcBack {κ : SrcKind} (X : SrcCx κ) (k back : Nat) (buf : BitVec 64) (bl t : Nat)
+    (st s : MachineState) : Prop where
   pc : s.pc = Host.addrOf (k + back)
   rsp : rspOf s.data = fr X.m0 0 - 48#64 + 8#64
   df : s.data.df = false
@@ -236,7 +264,7 @@ structure SrcBack (X : SrcCx) (k back : Nat) (buf : BitVec 64) (bl t : Nat) (st 
   rows : GroupOut X.y X.D.mem s.data.dmem buf bl t
 
 /-- What a source gives to a call of `run_layers`: nothing for a group in place. -/
-@[expose] def SrcArg (X : SrcCx) (m : MachineData) (buf srcp : BitVec 64) (len : Nat) :
+@[expose] def SrcArg (X : SrcCx κ) (m : MachineData) (buf srcp : BitVec 64) (len : Nat) :
     Option (BitVec 64 × List K) → Prop
   | none => srcp = 0#64
   | some (p, zs) => srcp = p ∧ p ≠ 0#64 ∧ reg m .r8 = BitVec.ofNat 64 zs.length ∧ zs.length = len ∧ KsAt m.dmem p zs ∧
@@ -244,17 +272,18 @@ structure SrcBack (X : SrcCx) (k back : Nat) (buf : BitVec 64) (bl t : Nat) (st 
       ∀ q, InRange p (8 * zs.length) q → ¬ InRange buf (8 * len) q
 
 /-- **The call of `run_layers`**, on the words `xs` at `buf`, from the source `src`. `hin` states that the call's input
-is the task's rows of the window's first block. -/
-theorem srcLayers_run {k back bl t : Nat} {buf srcp : BitVec 64} {xs : List K} {src : Option (BitVec 64 × List K)}
-    {st0 st : MachineState} (hL : RunLayersWide N0) (T : SrcOk X N0) (H : SrcIn X st.data.dmem)
-    (hx : RowIx X.y bl t 0) (C : AtLayersCall k back X.y X.m0 buf srcp (2 ^ X.y.gp.g * X.y.gp.numNtts) bl st0 st)
+is the task's rows of the source's block. -/
+theorem srcLayers_run [κ.Win] {k back bl t : Nat} {buf srcp : BitVec 64} {xs : List K}
+    {src : Option (BitVec 64 × List K)} {st : MachineState} (hL : RunLayersWide N0) (T : SrcOk X N0)
+    (H : SrcIn X st.data.dmem) (hx : RowIx X.y bl t 0)
+    (C : AtCallW k back X.y X.m0 buf srcp (2 ^ X.y.gp.g * X.y.gp.numNtts) bl st)
     (hxl : xs.length = 2 ^ X.y.gp.g * X.y.gp.numNtts) (hxs : KsAt st.data.dmem buf xs)
     (hbw : ∀ q, InRange buf (8 * xs.length) q → InWords (X.γ.tok X.c.worker) q)
     (hsrc : SrcArg X st.data buf srcp xs.length src) (hsm : 2 ^ X.y.gp.g * X.y.gp.numNtts < 2 ^ 61)
     (hin : ∀ i < 2 ^ X.y.gp.g, ∀ l, (src.map fun s => lanesOf X.y.gp.numNtts s.2).getD
       (lanesOf X.y.gp.numNtts xs) i l = if l < X.y.gp.numNtts then
         ProverAsm.Contract.Commit.TransformJobs.winBuf X.D.mem X.y.w X.y.gp.numNtts X.y.gp.firstRow
-          (X.y.gp.firstRow + X.y.wrow X.y.gp.firstBlock t i) l else 0) :
+          (X.y.gp.firstRow + X.y.wrow (X.y.srcBlk bl) t i) l else 0) :
     X.Run (fun s => X.D.stop s ∨ SrcBack X k back buf bl t st s) st := by
   obtain ⟨S, eS⟩ : ∃ S, S = X.D.rt.budget + N0 := ⟨_, rfl⟩
   have hS : S + 560 ≤ X.D.S := by
@@ -295,7 +324,7 @@ theorem srcLayers_run {k back bl t : Nat} {buf srcp : BitVec 64} {xs : List K} {
       apart_of hn hk0 fun q h1 h2 => (shr (hR q h1)).2 (hbw q h2)⟩
   -- the table
   have hnttR : ∀ r ∈ nttRegions X.y.ntt X.y.ev X.y.tb X.y.gp.D, ∀ q, InRange r.1 r.2 q → X.y.R q := fun r hr q hq =>
-    .inl ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hq⟩
+    .inl ⟨r, X.y.rest_reads (List.mem_append_left _ hr), hq⟩
   have hntt : ∀ r ∈ nttRegions X.y.ntt X.y.ev X.y.tb X.y.gp.D,
       OffStack st.data S r.1 r.2 ∧ Apart r.1 r.2 buf (8 * xs.length) := fun r hr => by
     obtain ⟨⟨-, he⟩, -, ht⟩ := H.inv.2.1
@@ -313,7 +342,7 @@ theorem srcLayers_run {k back bl t : Nat} {buf srcp : BitVec 64} {xs : List K} {
   -- the read-only tables
   have hsub : ∀ u ∈ runLayersTables, u ∈ transformTables := fun u hu => List.mem_append_left _ hu
   have htabR : ∀ u ∈ runLayersTables, ∀ q, InRange (addrOf u.1) u.2.length q → X.y.R q := fun u hu q hq =>
-    .inl ⟨(addrOf u.1, u.2.length), List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr
+    .inl ⟨(addrOf u.1, u.2.length), X.y.rest_reads (List.mem_append_right _ (List.mem_map.mpr
       ⟨u, hsub u hu, rfl⟩)), hq⟩
   have htabs : TablesAt st.data S runLayersTables := fun u hu => by
     obtain ⟨h1, h2⟩ := T.tabs u (hsub u hu)

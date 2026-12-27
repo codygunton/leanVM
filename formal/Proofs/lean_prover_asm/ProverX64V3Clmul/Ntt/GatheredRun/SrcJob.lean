@@ -5,10 +5,11 @@ public import ProverX64V3Clmul.Ntt.GatheredRun.Tasks
 import ProverAsm.Heavy
 
 /-!
-# `GatheredPass::run`'s job, for a source in place
+# `GatheredPass::run`'s job, for a source in the window
 
 - `SrcIn.start`: the claim's frame at directive 87.
-- `src_last_run`: a claim's run from directive 87 to its return (`LastRun`), from the open input `RunLayersWide`.
+- `src_last_run`: a claim's run from directive 87 to its return (`LastRun`).
+  Its tasks run (`TaskRun`).
 - `dispatch_src`: a dispatch of the job, from its opening to the end of the site's wait.
 -/
 
@@ -25,7 +26,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {X : SrcCx} {N0 k : Nat} {st : MachineState}
+variable [Host] {κ : SrcKind} [κ.Win] {X : SrcCx κ} {N0 k : Nat} {st : MachineState}
 
 /-- **`SrcIn` at directive 87**, at the memory from which the claim's last segment runs. -/
 theorem SrcIn.start (T : SrcOk X N0) (S : Still X.D X.y X.c X.m0 X.d0) (hen : X.y.need ≤ 8 * X.len)
@@ -39,8 +40,8 @@ theorem SrcIn.start (T : SrcOk X N0) (S : Still X.D X.y X.c X.m0 X.d0) (hen : X.
   obtain ⟨g1, g2, -⟩ := hg.1.2.2.1 _ hm
   -- the lines are a live block
   have h0 : 0 < X.line.2 := by
-    have h1 : 0 < X.y.stageLen := Nat.mul_pos (Nat.two_pow_pos _) T.win.pos
-    have h2 := GJob.need_parts (y := X.y) (fun h => by cases h)
+    have h1 := X.y.parts_pos T.win.pos
+    have h2 := GJob.need_parts (y := X.y) SrcKind.Win.ne
     have h3 : X.len ≤ X.line.2 := hs.2.2.2.1.2
     omega
   have hin : lineBlock X.line ∈ X.γ.tok X.c.worker := by
@@ -64,7 +65,7 @@ theorem src_head_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
   have hpc : ∀ q, InRange X.y.pass 193 q → ¬ InRange (cellOf X.D X.c) scratchCellBytes q := fun q hq =>
     (T.site.use (c := X.c) (.inl (.inl ⟨_, X.y.pass_reads, hq⟩))).2.2.2.2 _ T.co.2.2
   have hs2 : (reg X.m0 .rdx).toNat = X.c.stop := S.pre.2.2.1
-  refine Eventually.monoR (toRun (win_head (N := X.D.S) hk (fun h => by cases h) T.win T.grow.fits h0 (by omega)
+  refine Eventually.monoR (toRun (win_head (N := X.D.S) hk SrcKind.Win.ne T.win T.grow.fits h0 (by omega)
     (fun q hq => H.stk_map hq) (fun q hq h => H.cell T hq (.inr (.inr h))) H.inv E.pass.1 E.pass.2
     (fun q hq => ⟨(E.off q (.inl hq)).1, hpc q hq⟩) (by rw [hs1, hs2]; exact T.co.1) A (fun q hq => ?_)
     fun q hq => (SrcCx.stk_acc hq).2))
@@ -74,7 +75,7 @@ theorem src_head_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
     · exact .inr (.inr (.inr (.inr (.inl ⟨trivial, hq⟩))))
     · exact (E.off q (.inl hq)).2
   · rw [hs1] at W
-    refine ⟨W.pc, ⟨W.rsp, W.df, W.loop, H.move T hK (hS.mono fun q hq => .inr (.inr hq)), ?_⟩, W.r15, W.r12⟩
+    refine ⟨W.pc, ⟨W.rsp, W.df, W.loop, H.move T hK (hS.mono fun q hq => .inr (.inr hq)), ?_⟩, W.r15, fun _ => W.r12⟩
     refine WinAt.start (fun q hq => ?_) _ (Nat.le_refl _) T.site.gpOk
     rw [hS q (H.off T (.inl hq)), hd]
     exact S.mem q (.inr hq)
@@ -82,18 +83,18 @@ theorem src_head_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
 end
 
 section
-variable [Host] {D : Disp} {y : GJob .inPlace} {N0 k : Nat}
+variable [Host] {κ : SrcKind} [κ.Win] {D : Disp} {y : GJob κ} {N0 k : Nat}
 
-/-- **A claim's run from directive 87 to its return**, for a pass in place. -/
-theorem src_last_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hL : RunLayersWide N0)
-    (P : SrcSite D y N0) : LastRun k D y := by
+/-- **A claim's run from directive 87 to its return**, for a pass whose tasks run. -/
+theorem src_last_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
+    (hT : ∀ X : SrcCx κ, SrcOk X N0 → TaskRun X k) (P : SrcSite D y N0) : LastRun k D y := by
   intro c m0 γ line len st hco S A ht hg hpl hh
-  let X : SrcCx := ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩
+  let X : SrcCx κ := ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩
   have T : SrcOk X N0 := ⟨P, hco⟩
   have H : SrcIn X st.data.dmem := SrcIn.start (X := X) T S A.enough A.scr ht hg hpl hh
   have h1 : c.start < c.stop := hco.1
   refine Eventually.bindR (src_head_run (X := X) hk T S H rfl A) fun s1 B => ?_
-  refine Eventually.bindR (src_tasks_run (X := X) hk hL T (c.stop - c.start - 1) c.start s1
+  refine Eventually.bindR (src_tasks_run (X := X) hk (hT X T) T (c.stop - c.start - 1) c.start s1
     (show c.start + (c.stop - c.start - 1) + 1 = c.stop by omega) (Nat.le_refl _) B) fun s2 h => ?_
   rcases h with h | B2
   · exact .done _ (.inl h)
@@ -112,15 +113,16 @@ end
 section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64}
-  {J₀ I stop : MachineState → Prop} {k ka kf kr N0 : Nat} {y : GJob .inPlace}
+  {J₀ I stop : MachineState → Prop} {k ka kf kr N0 : Nat} {κ : SrcKind} [κ.Win] {y : GJob κ}
 
-/-- **A dispatch of the job of a pass in place**, from its opening to the end of the site's wait. -/
+/-- **A dispatch of the job of a pass on the window**, from its opening to the end of the site's wait. -/
 theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hL : RunLayersWide N0)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
+    (hT : ∀ X : SrcCx κ, SrcOk X N0 → TaskRun X k)
     (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18) (hfit : y.need ≤ 2 ^ 61) (hroom : rt.budget + 640 ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen) (hstop : ∀ st, AtStop st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
@@ -130,7 +132,7 @@ theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
   dispatch_last hd hA hk hkr hka hkf hgp hg hfit hroom hn hm hstop fun stk mem P =>
-    ⟨(hS stk mem P).site, src_last_run hk hL (hS stk mem P)⟩
+    ⟨(hS stk mem P).site, src_last_run hk hT (hS stk mem P)⟩
 
 end
 

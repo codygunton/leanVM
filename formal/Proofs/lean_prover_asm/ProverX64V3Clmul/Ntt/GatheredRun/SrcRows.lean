@@ -29,54 +29,87 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- **The sources in the window.** -/
+class SrcKind.Win (κ : SrcKind) : Prop where
+  ne : κ ≠ .lanes
+
+instance : SrcKind.Win .inPlace := ⟨fun h => by cases h⟩
+
+instance : SrcKind.Win .replicas := ⟨fun h => by cases h⟩
+
+/-- The block that a block's rows come from: the window's first one, or the block. -/
+def GJob.srcBlk {κ : SrcKind} (y : GJob κ) (bl : Nat) : Nat :=
+  match κ with
+  | .inPlace => y.gp.firstBlock
+  | _ => bl
+
 /-- **Row `i` of the task `t` in the block `bl`** of the window. -/
-structure RowIx (y : GJob .inPlace) (bl t i : Nat) : Prop where
+structure RowIx {κ : SrcKind} (y : GJob κ) (bl t i : Nat) : Prop where
   lo : y.gp.firstBlock ≤ bl
   hi : bl < y.gp.firstBlock + y.gp.held / y.gp.B
   task : t < y.gp.step
   row : i < 2 ^ y.gp.g
 
 /-- The window's row of row `i` of the task `t` in the block `bl`. -/
-def GJob.wrow (y : GJob .inPlace) (bl t i : Nat) : Nat := t + y.gp.B * bl - y.gp.firstRow + i * y.gp.step
+def GJob.wrow {κ : SrcKind} (y : GJob κ) (bl t i : Nat) : Nat := t + y.gp.B * bl - y.gp.firstRow + i * y.gp.step
 
 /-- The address of the window's row `r`. -/
-def GJob.rowAt (y : GJob .inPlace) (r : Nat) : BitVec 64 := y.w + BitVec.ofNat 64 (8 * (r * y.gp.numNtts))
+def GJob.rowAt {κ : SrcKind} (y : GJob κ) (r : Nat) : BitVec 64 := y.w + BitVec.ofNat 64 (8 * (r * y.gp.numNtts))
 
 /-- The rows of the tasks before `t`, and the rows of the task `t` in the blocks from `u` on. -/
-def Past (y : GJob .inPlace) (t u r : Nat) : Prop := r % y.gp.step < t ∨ (r % y.gp.step = t ∧ u ≤ r / y.gp.B)
+def Past {κ : SrcKind} (y : GJob κ) (t u r : Nat) : Prop := r % y.gp.step < t ∨ (r % y.gp.step = t ∧ u ≤ r / y.gp.B)
 
 /-- **The claim's bytes of the window**, at the memory `d`: the rows of `P` have the values that the claim leaves from
 the memory `d0`, and the others are as in `d0`. -/
-structure WinAt (y : GJob .inPlace) (c : Claim) (d0 d : DataMem) (P : Nat → Prop) : Prop where
+structure WinAt {κ : SrcKind} (y : GJob κ) (c : Claim) (d0 d : DataMem) (P : Nat → Prop) : Prop where
   done : ∀ b < y.winLen, c.start ≤ y.task b → y.task b < c.stop → P (y.row b) →
     d.get? (y.w + BitVec.ofNat 64 b) = (y.eff c d0).get? (y.w + BitVec.ofNat 64 b)
   rest : ∀ b < y.winLen, c.start ≤ y.task b → y.task b < c.stop → ¬ P (y.row b) →
     d.get? (y.w + BitVec.ofNat 64 b) = d0.get? (y.w + BitVec.ofNat 64 b)
 
-/-- **The task's rows of the window's first block are at `s`**, one after the other. -/
-def SrcStageAt (y : GJob .inPlace) (d0 d : DataMem) (s : BitVec 64) (t : Nat) : Prop :=
+/-- **The task's rows of the window's block `b` are at `s`**, one after the other. -/
+def SrcStageAt {κ : SrcKind} (y : GJob κ) (d0 d : DataMem) (s : BitVec 64) (b t : Nat) : Prop :=
   ∀ i < 2 ^ y.gp.g, ∀ j < 8 * y.gp.numNtts, d.get? (s + BitVec.ofNat 64 (i * (8 * y.gp.numNtts) + j)) =
-    d0.get? (y.rowAt (y.wrow y.gp.firstBlock t i) + BitVec.ofNat 64 j)
+    d0.get? (y.rowAt (y.wrow b t i) + BitVec.ofNat 64 j)
 
 /-- The word `l` of the pass's row that row `i` of the task `t` in the block `bl` goes to. -/
-def GJob.outV (y : GJob .inPlace) (d0 : DataMem) (bl t i l : Nat) : K :=
-  gatheredG y.gp .inPlace (winBuf d0 y.w y.gp.numNtts y.gp.firstRow) (y.gp.firstRow + y.wrow bl t i) l
+def GJob.outV {κ : SrcKind} (y : GJob κ) (d0 : DataMem) (bl t i l : Nat) : K :=
+  gatheredG y.gp (y.src.model y.msg) (winBuf d0 y.w y.gp.numNtts y.gp.firstRow) (y.gp.firstRow + y.wrow bl t i) l
 
 /-- **The task's rows of the block `bl` are computed**, at `s`, one after the other. -/
-def GroupOut (y : GJob .inPlace) (d0 d : DataMem) (s : BitVec 64) (bl t : Nat) : Prop :=
+def GroupOut {κ : SrcKind} (y : GJob κ) (d0 d : DataMem) (s : BitVec 64) (bl t : Nat) : Prop :=
   ∀ i < 2 ^ y.gp.g, ∀ j < 8 * y.gp.numNtts, d.get? (s + BitVec.ofNat 64 (i * (8 * y.gp.numNtts) + j)) =
     some ((y.outV d0 bl t i (j / 8)).toBytes.getD (j % 8) 0)
 
-/-- The words of the task's rows of the first block, one after the other. -/
-def GJob.srcWords (y : GJob .inPlace) (d0 : DataMem) (t : Nat) : List K :=
+/-- The words of the task's rows of the block `b`, one after the other. -/
+def GJob.srcWords {κ : SrcKind} (y : GJob κ) (d0 : DataMem) (b t : Nat) : List K :=
   List.ofFn (n := 2 ^ y.gp.g * y.gp.numNtts) fun i => winBuf d0 y.w y.gp.numNtts y.gp.firstRow
-    (y.gp.firstRow + y.wrow y.gp.firstBlock t (i.val / y.gp.numNtts)) (i.val % y.gp.numNtts)
+    (y.gp.firstRow + y.wrow b t (i.val / y.gp.numNtts)) (i.val % y.gp.numNtts)
 
 end
 
 public section
 
-variable {y : GJob .inPlace} {bl t i : Nat} {c : Claim} {d0 d d' : DataMem}
+variable {κ : SrcKind} {y : GJob κ} {bl t i : Nat} {c : Claim} {d0 d d' : DataMem}
+
+/-! ## The kinds -/
+
+/-- The owner of a byte is its row's residue. -/
+theorem GJob.task_win [h : κ.Win] (y : GJob κ) (b : Nat) : y.task b = y.row b % y.gp.step := by
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace => exact Nat.div_one _
+  | replicas => exact Nat.div_one _
+
+/-- **The effect on a claim's bytes**, for a source in the window. -/
+theorem GJob.eff_win [h : κ.Win] (hok : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) {b : Nat} (hb : b < y.winLen)
+    (h1 : c.start ≤ y.task b) (h2 : y.task b < c.stop) : (y.eff c d0).get? (y.w + BitVec.ofNat 64 b) =
+      some ((gatheredG y.gp (y.src.model y.msg) (winBuf d0 y.w y.gp.numNtts y.gp.firstRow)
+        (y.gp.firstRow + b / 8 / y.gp.numNtts) (b / 8 % y.gp.numNtts)).toBytes.getD (b % 8) 0) := by
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace => exact gatheredEff_in (src := .inPlace) (batch := 1) hok (.inr rfl) hn d0 hb h1 h2
+  | replicas => exact gatheredEff_in (src := .replicas) (batch := 1) hok (.inl rfl) hn d0 hb h1 h2
 
 /-! ## The places -/
 
@@ -150,32 +183,31 @@ theorem rowAt_sep (hn : y.winLen ≤ 2 ^ 64) {r r' : Nat} (hr : r < y.gp.held) (
   rw [← (byte_split (r := r) hj).1, hb, (byte_split hj').1]
 
 /-- Where the code puts row `i` of a block's group. -/
-theorem outRow_eq (y : GJob .inPlace) (bl t i : Nat) :
+theorem outRow_eq (y : GJob κ) (bl t i : Nat) :
     outRow (y.w + BitVec.ofNat 64 (8 * ((t + y.gp.B * bl - y.gp.firstRow) * y.gp.numNtts)))
       (y.gp.step * y.gp.numNtts) i = y.rowAt (y.wrow bl t i) := by
   unfold outRow GJob.rowAt GJob.wrow
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, ← Nat.mul_add, Nat.add_mul _ (i * y.gp.step), Nat.mul_assoc i]
 
 /-- The task and the row of a byte of a task's row. -/
-theorem RowIx.byte (hok : y.gp.Ok) (h : RowIx y bl t i) {j : Nat} (hj : j < 8 * y.gp.numNtts) :
+theorem RowIx.byte [κ.Win] (hok : y.gp.Ok) (h : RowIx y bl t i) {j : Nat} (hj : j < 8 * y.gp.numNtts) :
     y.row (8 * (y.wrow bl t i * y.gp.numNtts) + j) = y.gp.firstRow + y.wrow bl t i ∧
       y.task (8 * (y.wrow bl t i * y.gp.numNtts) + j) = t := by
   have e : y.row (8 * (y.wrow bl t i * y.gp.numNtts) + j) = y.gp.firstRow + y.wrow bl t i := by
     unfold GJob.row
     rw [(byte_split hj).1]
   refine ⟨e, ?_⟩
-  show y.row _ % y.gp.step / 1 = t
-  rw [e, (h.parts hok).2.1, Nat.div_one]
+  rw [y.task_win, e, (h.parts hok).2.1]
 
 /-- **A task's row is the claim's**, for a task of the claim. -/
-theorem RowIx.claim (hok : y.gp.Ok) (h : RowIx y bl t i) (h1 : c.start ≤ t) (h2 : t < c.stop) {q : BitVec 64}
+theorem RowIx.claim [κ.Win] (hok : y.gp.Ok) (h : RowIx y bl t i) (h1 : c.start ≤ t) (h2 : t < c.stop) {q : BitVec 64}
     (hq : InRange (y.rowAt (y.wrow bl t i)) (8 * y.gp.numNtts) q) : y.W c q := by
   obtain ⟨j, hj, rfl⟩ := rowAt_in hq
   have e := (h.byte hok hj).2
   exact ⟨_, row_byte_lt (h.at' hok).2.2 hj, rfl, by rw [e]; exact h1, by rw [e]; exact h2⟩
 
 /-- **A byte of the window is in a task's row**: the task, the block and the row from the window's row. -/
-theorem byte_ix (hok : y.gp.Ok) {b : Nat} (hb : b < y.winLen) : RowIx y (y.row b / y.gp.B) (y.task b)
+theorem byte_ix [κ.Win] (hok : y.gp.Ok) {b : Nat} (hb : b < y.winLen) : RowIx y (y.row b / y.gp.B) (y.task b)
     (y.row b % y.gp.B / y.gp.step) ∧ y.gp.firstRow + y.wrow (y.row b / y.gp.B) (y.task b)
       (y.row b % y.gp.B / y.gp.step) = y.row b ∧
     InRange (y.rowAt (y.wrow (y.row b / y.gp.B) (y.task b) (y.row b % y.gp.B / y.gp.step))) (8 * y.gp.numNtts)
@@ -184,9 +216,7 @@ theorem byte_ix (hok : y.gp.Ok) {b : Nat} (hb : b < y.winLen) : RowIx y (y.row b
   have h1 : y.gp.firstRow ≤ y.row b := Nat.le_add_right _ _
   have h2 := GJob.row_lt hb
   obtain ⟨m1, m2⟩ := (Gathered.mem_blocks y.gp _).mp (Gathered.mem_blocks_of y.gp hok _ h1 h2)
-  have et : y.task b = y.row b % y.gp.step := by
-    show y.row b % y.gp.step / 1 = _
-    exact Nat.div_one _
+  have et : y.task b = y.row b % y.gp.step := y.task_win b
   obtain ⟨e1, e2⟩ := Gathered.row_decomp y.gp hok.layer_g (y.row b)
   have hx : RowIx y (y.row b / y.gp.B) (y.task b) (y.row b % y.gp.B / y.gp.step) :=
     ⟨m1, m2, by rw [et]; exact Nat.mod_lt _ y.gp.step_pos, e2⟩
@@ -215,12 +245,12 @@ theorem byte_ix (hok : y.gp.Ok) {b : Nat} (hb : b < y.winLen) : RowIx y (y.row b
 /-! ## The claim's bytes -/
 
 /-- The claim's bytes at the start: no row is done. -/
-theorem WinAt.start (h : ∀ q, y.W c q → d.get? q = d0.get? q) (u : Nat)
+theorem WinAt.start [κ.Win] (h : ∀ q, y.W c q → d.get? q = d0.get? q) (u : Nat)
     (hu : y.gp.firstBlock + y.gp.held / y.gp.B ≤ u) (hok : y.gp.Ok) : WinAt y c d0 d (Past y c.start u) := by
   refine ⟨fun b hb h1 h2 hp => ?_, fun b hb h1 h2 _ => h _ ⟨b, hb, rfl, h1, h2⟩⟩
   exfalso
   have hx := (byte_ix hok hb).1
-  have et : y.task b = y.row b % y.gp.step := Nat.div_one _
+  have et : y.task b = y.row b % y.gp.step := y.task_win b
   have := hx.hi
   rcases hp with hp | ⟨-, hp⟩ <;> omega
 
@@ -231,7 +261,7 @@ theorem WinAt.move {P : Nat → Prop} (h : WinAt y c d0 d P) (hs : ∀ q, y.W c 
     fun b hb h1 h2 hp => (hs _ ⟨b, hb, rfl, h1, h2⟩).trans (h.rest b hb h1 h2 hp)⟩
 
 /-- **A task done**: after the window's first block, the next task starts at the last block. -/
-theorem WinAt.task (h : WinAt y c d0 d (Past y t y.gp.firstBlock)) (hok : y.gp.Ok) :
+theorem WinAt.task [κ.Win] (h : WinAt y c d0 d (Past y t y.gp.firstBlock)) (hok : y.gp.Ok) :
     WinAt y c d0 d (Past y (t + 1) (y.gp.firstBlock + y.gp.held / y.gp.B)) := by
   have key : ∀ b < y.winLen, (Past y t y.gp.firstBlock (y.row b) ↔
       Past y (t + 1) (y.gp.firstBlock + y.gp.held / y.gp.B) (y.row b)) := fun b hb => by
@@ -244,7 +274,7 @@ theorem WinAt.task (h : WinAt y c d0 d (Past y t y.gp.firstBlock)) (hok : y.gp.O
     fun b hb h1 h2 hp => h.rest b hb h1 h2 fun hp' => hp ((key b hb).mp hp')⟩
 
 /-- **A block done**: its rows have the effect's values, and nothing else in the claim's bytes changed. -/
-theorem WinAt.block (h : WinAt y c d0 d (Past y t (bl + 1))) (hok : y.gp.Ok)
+theorem WinAt.block [κ.Win] (h : WinAt y c d0 d (Past y t (bl + 1))) (hok : y.gp.Ok)
     (hr : ∀ i < 2 ^ y.gp.g, ∀ j < 8 * y.gp.numNtts, d'.get? (y.rowAt (y.wrow bl t i) + BitVec.ofNat 64 j) =
       (y.eff c d0).get? (y.rowAt (y.wrow bl t i) + BitVec.ofNat 64 j))
     (hs : ∀ q, y.W c q → (∀ i < 2 ^ y.gp.g, ¬ InRange (y.rowAt (y.wrow bl t i)) (8 * y.gp.numNtts) q) →
@@ -262,8 +292,8 @@ theorem WinAt.block (h : WinAt y c d0 d (Past y t (bl + 1))) (hok : y.gp.Ok)
         have e4 := rowAt_sep hn (hx.at' hok).2.2 (hx'.at' hok).2.2 hin' hin
         obtain ⟨p1, p2, -⟩ := hx'.parts hok
         rw [← e4, e3] at p1 p2
-        exact ⟨(Nat.div_one _).trans p2, p1⟩
-  have et : ∀ b, y.task b = y.row b % y.gp.step := fun b => Nat.div_one _
+        exact ⟨(y.task_win b).trans p2, p1⟩
+  have et : ∀ b, y.task b = y.row b % y.gp.step := y.task_win
   refine ⟨fun b hb h1 h2 hp => ?_, fun b hb h1 h2 hp => ?_⟩
   · by_cases e : y.task b = t ∧ y.row b / y.gp.B = bl
     · obtain ⟨hx, -, hin⟩ := byte_ix hok hb
@@ -281,17 +311,16 @@ theorem WinAt.block (h : WinAt y c d0 d (Past y t (bl + 1))) (hok : y.gp.Ok)
     omega
 
 /-- **All the claim's tasks done**: the claim's bytes have the effect's values. -/
-theorem WinAt.all {u : Nat} (h : WinAt y c d0 d (Past y c.stop u)) {q : BitVec 64} (hq : y.W c q) :
+theorem WinAt.all [κ.Win] {u : Nat} (h : WinAt y c d0 d (Past y c.stop u)) {q : BitVec 64} (hq : y.W c q) :
     d.get? q = (y.eff c d0).get? q := by
   obtain ⟨b, hb, rfl, h1, h2⟩ := hq
-  have et : y.task b = y.row b % y.gp.step := Nat.div_one _
+  have et : y.task b = y.row b % y.gp.step := y.task_win b
   exact h.done b hb h1 h2 (.inl (by omega))
 
-/-- **The rows that a task reads are as before**, until it writes the window's first block. -/
-theorem WinAt.source {u : Nat} (h : WinAt y c d0 d (Past y t u)) (hu : y.gp.firstBlock < u) (hok : y.gp.Ok)
-    (hx : RowIx y y.gp.firstBlock t i) (h1 : c.start ≤ t) (h2 : t < c.stop) {j : Nat} (hj : j < 8 * y.gp.numNtts) :
-    d.get? (y.rowAt (y.wrow y.gp.firstBlock t i) + BitVec.ofNat 64 j) =
-      d0.get? (y.rowAt (y.wrow y.gp.firstBlock t i) + BitVec.ofNat 64 j) := by
+/-- **The rows that a task reads are as before**, until it writes their block. -/
+theorem WinAt.source [κ.Win] {u : Nat} (h : WinAt y c d0 d (Past y t u)) (hu : bl < u) (hok : y.gp.Ok)
+    (hx : RowIx y bl t i) (h1 : c.start ≤ t) (h2 : t < c.stop) {j : Nat} (hj : j < 8 * y.gp.numNtts) :
+    d.get? (y.rowAt (y.wrow bl t i) + BitVec.ofNat 64 j) = d0.get? (y.rowAt (y.wrow bl t i) + BitVec.ofNat 64 j) := by
   obtain ⟨e1, e2⟩ := hx.byte hok hj
   obtain ⟨p1, p2, -⟩ := hx.parts hok
   rw [rowAt_add]
@@ -306,8 +335,9 @@ theorem WinAt.source {u : Nat} (h : WinAt y c d0 d (Past y t u)) (hu : y.gp.firs
 /-! ## The values -/
 
 /-- **The effect in a task's row.** -/
-theorem eff_row (hok : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) (hx : RowIx y bl t i) (h1 : c.start ≤ t) (h2 : t < c.stop)
-    {j : Nat} (hj : j < 8 * y.gp.numNtts) : (y.eff c d0).get? (y.rowAt (y.wrow bl t i) + BitVec.ofNat 64 j) =
+theorem eff_row [κ.Win] (hok : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) (hx : RowIx y bl t i) (h1 : c.start ≤ t)
+    (h2 : t < c.stop) {j : Nat} (hj : j < 8 * y.gp.numNtts) :
+    (y.eff c d0).get? (y.rowAt (y.wrow bl t i) + BitVec.ofNat 64 j) =
       some ((y.outV d0 bl t i (j / 8)).toBytes.getD (j % 8) 0) := by
   obtain ⟨-, e2⟩ := hx.byte hok hj
   obtain ⟨s1, s2, s3⟩ := byte_split (r := y.wrow bl t i) hj
@@ -318,21 +348,39 @@ theorem eff_row (hok : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) (hx : RowIx y bl t i)
     rw [e2]
     exact h2
   rw [rowAt_add]
-  refine (gatheredEff_in (src := .inPlace) (batch := 1) hok (.inr rfl) hn d0 (c := c)
-    (row_byte_lt (hx.at' hok).2.2 hj) b1 b2).trans ?_
+  refine (GJob.eff_win hok hn (row_byte_lt (hx.at' hok).2.2 hj) b1 b2).trans ?_
   rw [s1, s2, s3]
   rfl
 
-/-- **`run_layers` on the task's rows of the first block gives the pass's rows.** -/
-theorem layersW_eq (hok : y.gp.Ok) (hx : RowIx y bl t i) {buf : Buf} {src : Option Buf}
+/-- **The source's row** for a row of a block is the row of the block that its rows come from. -/
+theorem src_row [h : κ.Win] (hok : y.gp.Ok) (hx : RowIx y bl t i) (f : Buf) (j : Nat) :
+    (y.src.model y.msg).buf y.gp.B y.gp.firstRow y.gp.numNtts f (bl * y.gp.B + t + i * y.gp.step) j =
+      f (y.gp.firstRow + y.wrow (y.srcBlk bl) t i) j := by
+  cases κ with
+  | lanes => exact absurd rfl h.ne
+  | inPlace =>
+    have hx0 : RowIx y y.gp.firstBlock t i := ⟨Nat.le_refl _, Nat.lt_of_le_of_lt hx.lo hx.hi, hx.task, hx.row⟩
+    obtain ⟨-, -, p3⟩ := hx.parts hok
+    rw [(hx.at' hok).2.1] at p3
+    have e0 := (hx0.at' hok).2.1
+    have ef : y.gp.firstBlock * y.gp.B = y.gp.firstRow := Nat.div_mul_cancel hok.first
+    show f (y.gp.firstRow + (bl * y.gp.B + t + i * y.gp.step) % y.gp.B) j =
+      f (y.gp.firstRow + y.wrow y.gp.firstBlock t i) j
+    rw [p3, e0, ef, Nat.add_assoc]
+  | replicas =>
+    show f (bl * y.gp.B + t + i * y.gp.step) j = f (y.gp.firstRow + y.wrow bl t i) j
+    rw [(hx.at' hok).2.1]
+
+/-- **`run_layers` on the task's rows of the source's block gives the pass's rows.** -/
+theorem layersW_eq [κ.Win] (hok : y.gp.Ok) (hx : RowIx y bl t i) {buf : Buf} {src : Option Buf}
     (hin : ∀ i < 2 ^ y.gp.g, ∀ l, src.getD buf i l = if l < y.gp.numNtts then
-      winBuf d0 y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow y.gp.firstBlock t i) l else 0) {l : Nat}
+      winBuf d0 y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow (y.srcBlk bl) t i) l else 0) {l : Nat}
     (hl : l < y.gp.numNtts) :
     runLayersSub (AdditiveNtt.standard y.gp.D) buf src (y.gp.layer + y.gp.g) y.gp.layer y.gp.layer bl none i l =
       y.outV d0 bl t i l := by
   let f : Buf := winBuf d0 y.w y.gp.numNtts y.gp.firstRow
   -- the replicas, 0 past the lanes
-  let G : Buf := Source.inPlace.buf y.gp.B y.gp.firstRow y.gp.numNtts f
+  let G : Buf := (y.src.model y.msg).buf y.gp.B y.gp.firstRow y.gp.numNtts f
   let G' : Buf := fun p l => if l < y.gp.numNtts then G p l else 0
   let σ : Nat → Nat := fun j => if j < y.gp.numNtts then j else y.gp.numNtts
   have e := Gathered.runGroup_eq y.gp hok.layer_g buf src bl (fun _ => t) σ (fun _ => hx.task) G' (fun i hi j => ?_)
@@ -347,38 +395,32 @@ theorem layersW_eq (hok : y.gp.Ok) (hx : RowIx y bl t i) {buf : Buf} {src : Opti
     show _ = if σ j < y.gp.numNtts then G (bl * y.gp.B + t + i * y.gp.step) (σ j) else 0
     by_cases h : j < y.gp.numNtts
     · have es : σ j = j := ite_eq_left h
-      have hx' : RowIx y bl t i := ⟨hx.lo, hx.hi, hx.task, hi⟩
-      have hx0 : RowIx y y.gp.firstBlock t i := ⟨Nat.le_refl _, Nat.lt_of_le_of_lt hx.lo hx.hi, hx.task, hi⟩
-      obtain ⟨-, -, p3⟩ := hx'.parts hok
-      rw [(hx'.at' hok).2.1] at p3
-      have e0 := (hx0.at' hok).2.1
-      have ef : y.gp.firstBlock * y.gp.B = y.gp.firstRow := Nat.div_mul_cancel hok.first
       rw [es, ite_eq_left h, ite_eq_left h]
-      show f _ j = f (y.gp.firstRow + (bl * y.gp.B + t + i * y.gp.step) % y.gp.B) j
-      rw [p3, e0, ef, Nat.add_assoc]
+      exact (src_row hok ⟨hx.lo, hx.hi, hx.task, hi⟩ f j).symm
     · have es : σ j = y.gp.numNtts := ite_eq_right h
       rw [es, ite_eq_right h, ite_eq_right (Nat.lt_irrefl _)]
 
 /-- The stage's words are the words of the task's rows. -/
-theorem SrcStageAt.words {s : BitVec 64} (h : SrcStageAt y d0 d s t) (hok : y.gp.Ok) (hm : Mapped d0 y.w y.winLen)
-    (hlo : 0 < y.gp.held / y.gp.B) (ht : t < y.gp.step) (hnw : NoWrap s (8 * (2 ^ y.gp.g * y.gp.numNtts))) :
-    KsAt d s (y.srcWords d0 t) := by
+theorem SrcStageAt.words {s : BitVec 64} {b : Nat} (h : SrcStageAt y d0 d s b t) (hok : y.gp.Ok)
+    (hm : Mapped d0 y.w y.winLen) (hlo : y.gp.firstBlock ≤ b) (hhi : b < y.gp.firstBlock + y.gp.held / y.gp.B)
+    (ht : t < y.gp.step) (hnw : NoWrap s (8 * (2 ^ y.gp.g * y.gp.numNtts))) :
+    KsAt d s (y.srcWords d0 b t) := by
   refine ProverAsm.Commit.X64.Keep.ksAt_ofFn (f := fun r l => winBuf d0 y.w y.gp.numNtts y.gp.firstRow
-    (y.gp.firstRow + y.wrow y.gp.firstBlock t r) l) hnw fun r hr l hl m hm' => ?_
+    (y.gp.firstRow + y.wrow b t r) l) hnw fun r hr l hl m hm' => ?_
   have hm8 : m < 8 := by rwa [ProverAsm.Commit.X64.Keep.length_toBytes] at hm'
-  have hx : RowIx y y.gp.firstBlock t r := ⟨Nat.le_refl _, by omega, ht, hr⟩
+  have hx : RowIx y b t r := ⟨hlo, hhi, ht, hr⟩
   have hj : 8 * l + m < 8 * y.gp.numNtts := by omega
-  have ea : winAddr y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow y.gp.firstBlock t r) l =
-      y.w + BitVec.ofNat 64 (8 * (y.wrow y.gp.firstBlock t r * y.gp.numNtts) + 8 * l) := by
+  have ea : winAddr y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow b t r) l =
+      y.w + BitVec.ofNat 64 (8 * (y.wrow b t r * y.gp.numNtts) + 8 * l) := by
     unfold winAddr off
     rw [Nat.add_sub_cancel_left, Nat.mul_add]
-  have hw8 : Mapped d0 (winAddr y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow y.gp.firstBlock t r) l) 8 :=
+  have hw8 : Mapped d0 (winAddr y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow b t r) l) 8 :=
     fun k hk => by
       rw [ea, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]
       exact hm _ (row_byte_lt (hx.at' hok).2.2 (by omega))
   have e := h r hr _ hj
-  rw [rowAt_add, ← Nat.add_assoc (8 * (y.wrow y.gp.firstBlock t r * y.gp.numNtts)) (8 * l) m,
-    BitVec.ofNat_add (8 * (y.wrow y.gp.firstBlock t r * y.gp.numNtts) + 8 * l) m, ← BitVec.add_assoc, ← ea,
+  rw [rowAt_add, ← Nat.add_assoc (8 * (y.wrow b t r * y.gp.numNtts)) (8 * l) m,
+    BitVec.ofNat_add (8 * (y.wrow b t r * y.gp.numNtts) + 8 * l) m, ← BitVec.add_assoc, ← ea,
     lane_byte hw8 hm8] at e
   rw [← getD_at _ 0 hm']
   refine Eq.trans ?_ e
@@ -388,13 +430,13 @@ theorem SrcStageAt.words {s : BitVec 64} (h : SrcStageAt y d0 d s t) (hok : y.gp
       rw [Nat.mul_add, Nat.mul_left_comm, Nat.add_assoc]]
 
 /-- The words of the task's rows as a buffer. -/
-theorem srcWords_lanes {l : Nat} (hi : i < 2 ^ y.gp.g) : lanesOf y.gp.numNtts (y.srcWords d0 t) i l =
+theorem srcWords_lanes {b l : Nat} (hi : i < 2 ^ y.gp.g) : lanesOf y.gp.numNtts (y.srcWords d0 b t) i l =
     if l < y.gp.numNtts then
-      winBuf d0 y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow y.gp.firstBlock t i) l else 0 := by
+      winBuf d0 y.w y.gp.numNtts y.gp.firstRow (y.gp.firstRow + y.wrow b t i) l else 0 := by
   by_cases h : l < y.gp.numNtts
   · rw [ite_eq_left h]
     exact lanes_ofFn (R := 2 ^ y.gp.g) (fun r l => winBuf d0 y.w y.gp.numNtts y.gp.firstRow
-      (y.gp.firstRow + y.wrow y.gp.firstBlock t r) l) hi h
+      (y.gp.firstRow + y.wrow b t r) l) hi h
   · rw [ite_eq_right h]
     exact ite_eq_right h
 
