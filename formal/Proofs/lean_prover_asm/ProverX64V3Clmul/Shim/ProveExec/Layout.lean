@@ -9,7 +9,9 @@ public import ProverAsm.Contract.Layout.X64
 `At69.layoutPre`: the state at 69 is one that the `layout_of` fragment (`Contract.Layout.LayoutOfFragSpec`, stage 5)
 starts from, at the runtime's state of the entry. `LayoutPre` is what that takes of the entry besides `HeadPre`: RSP
 `8` modulo `16`, as at any call; the live blocks off the call's stack; the program's length data memory apart from the
-stack, the runtime, the GOT slots, the result and the execution; and the sizes that a run and a program have.
+stack, the runtime, the GOT slots, the result and the execution; and the sizes that a run and a program have. The bound
+on the program's length (`progLe`) comes from `Program::new`, which refuses a program of more than `2^MAX_LOG_BYTECODE`
+instructions, the verifier's `30`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
@@ -30,7 +32,7 @@ structure LayoutPre [Kraken.Labels] (N : Nat) (σ : RtState) (m : MachineData) :
   got : GotApart (off (reg m .rsi) 16) 8
   res : Apart (off (reg m .rsi) 16) 8 (reg m .rdi) 296
   exec : Apart (off (reg m .rsi) 16) 8 (reg m .rdx) 296
-  progLe : (wordOf m.dmem (off (reg m .rsi) 16) 8).log2 ≤ 32
+  progLe : (wordOf m.dmem (off (reg m .rsi) 16) 8).log2 ≤ 31
   memLe : (wordOf m.dmem (off (reg m .rdx) 24) 8).log2 ≤ 32
   rowsLe : ∀ t < 6, wordOf m.dmem (off (reg m .rdx) (80 + 32 * t)) 8 ≤ 2 ^ 30
 
@@ -271,7 +273,7 @@ theorem At69.layoutPre (h : HeadPre rt S σ a B m) (hL : LayoutPre (S + hF.P + 8
     · exact (clean_off V hd cR' (Nat.succ_pos _)).2 p hp hin
     · exact (clean_off V hd cP (Nat.succ_pos _)).2 p hp hin
     · exact (clean_off V hd cE' (Nat.succ_pos _)).2 p hp hin
-  · show (wordOf d.dmem (off (reg d .rsi) 16) 8).log2 ≤ 32
+  · show (wordOf d.dmem (off (reg d .rsi) 16) 8).log2 ≤ 31
     have := word cP (o := 0) (show 0 + 8 ≤ 8 by decide)
     rw [e0] at this
     rw [hsi, this]
