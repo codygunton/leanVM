@@ -40,7 +40,7 @@ theorem dropTrace_held (h : DropTraceSpec rt S) (σ : RtState) :
           (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' ∧
         σ'.live = (traceBlocks m.dmem (reg m .rdi)).foldl List.erase σ.live ∧ m'.df = false ∧ Held F d₀ σ' m'.dmem) :=
   fun m ⟨hp, hF⟩ ↦ (h σ m hp).mono fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', h1, h2, h3⟩ ↦
-    ⟨a, b, σ', h1, h2, h3, RtPostRel.held h1 hF
+    ⟨a, b, σ', h1, h2, h3.1, RtPostRel.held h1 hF
       (fun _ hq ⟨r, hr, hin⟩ ↦ hF.not_live (hp.2.2.2.2.2 r hr).1 hq hin)
       fun r hr ↦ hF.live r (mem_of_foldl_erase _ _ (h2 ▸ hr))⟩
 
