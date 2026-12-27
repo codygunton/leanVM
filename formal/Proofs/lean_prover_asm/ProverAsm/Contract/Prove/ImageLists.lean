@@ -19,8 +19,8 @@ stages read beside it, and `proveImage` joins both.
 The lists here hold the objects that this package names by label. The other constants, jump tables and vtable words that
 the ingested code reads come from the assembly (`ImageObjects.lean`, written by `image-lean.py`).
 
-**Not covered.** `bounded_dlog`'s static `TABLE`, for which the package has no contract, and the
-constants and jump tables that only functions outside the ingested set read (formatting and panics).
+**Not covered.** What `bounded_dlog`'s static `TABLE` holds once it is built (the package has no contract for it), and
+the constants and jump tables that only functions outside the ingested set read (formatting and panics).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -80,6 +80,9 @@ def setupImage : Image where
   locals := [(scratchDtpoffLabel, scratchCellBytes), (workerIdDtpoffLabel, 8), (inTaskDtpoffLabel, 1),
     (keysDtpoffLabel, 24), (spawnHooksDtpoffLabel, 16)]
 
+/-- `bounded_dlog`'s static `TABLE` (`cpu/hints.rs`), an `OnceLock` of 664 bytes: its `Once` word is at `656`. -/
+def dlogTableLabel : Label := "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
+
 /-- **What the executor reads**: the tables of `F64::inv` (`FROBENIUS`
 and `.LCPI747_0`), which the `Inverse` hint needs, `Cell::UNWRITTEN`, and the fixups' jump table; and the objects that
 no other list names and that both entries read (`ImageObjects.lean`). -/
@@ -89,6 +92,8 @@ def runImage : Image where
   aligns := runAligns
   slots := runSlots
   jumps := [(fixupsJT, (List.range 6).map fixupsArm)] ++ runJumps
+  statics := [(dlogTableLabel, 664)]
+  onces := [(dlogTableLabel, 656)]
 
 /-- **What `leanvm_prover_execute` reads.** -/
 def executeImage : Image := (startImage.add setupImage).add runImage
