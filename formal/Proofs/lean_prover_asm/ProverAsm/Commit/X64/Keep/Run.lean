@@ -10,9 +10,12 @@ public import ProverAsm.Commit.X64.Keep.JReady
 /-!
 # `commit_keeping` from its start to its stop
 
-`windows_run` is the loop over the windows: strong induction on the windows left (ghost 48), which `cL_step`
+`keep_to_windows` chains the cuts from the start to the first window. `keep_to_call` goes on to the first call of
+`transform`. `windows_run` is the loop over the windows: strong induction on the windows left (ghost 48), which
+`cL_step`
 drops by one and `cT_step` keeps back at `cL`, until `cT` leaves for `cFr` (the plan keeps nothing) or `cC` (the
-window copied). `keep_runF` chains the cuts: `c0` (`start_at`) to `new`'s call (`c0_step`, `new_call`), `cN` to
+window copied). `keep_runF` chains
+all the cuts: `c0` (`start_at`) to `new`'s call (`c0_step`, `new_call`), `cN` to
 `standard`'s (`cN_step`, `std_call`), `cS`, `cQ`, `cR`, `cD` to `cP`, `malloc` to `cM`, `cM` to `cL` with the
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitEnd`.
@@ -118,6 +121,52 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
     · exact .done _ (.inr (.inr hr))
   · exact .done _ (.inr (.inr hs))
 
+/-- **From the start to the windows**: from `CommitPre` at 3267 to `cL`, with the pins `J` is taken at, or a stop. The
+callees are `new`, `standard` and `malloc`. No code on this path dispatches or calls `transform`. -/
+theorem keep_to_windows (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {lanes Sn Sd Sa : Nat} (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S)
+    (hstd : StandardSpecC rt Sd) (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa)
+    {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) :
+    Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+      ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
+        (relK σ0 T sc m0)) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+  have hS : 8 ≤ S := by omega
+  have stop : ∀ s, AtStop s → Eventually (step1 Host.exe) (fun s =>
+      (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+        ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
+          (relK σ0 T sc m0)) ∨ AtStop s) s :=
+    fun s hs => .done _ (.inr hs)
+  -- `cP` to `cL`, through `malloc` and the pins
+  have rP : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
+      (PP rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
+        (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+          ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
+            (relK σ0 T sc m0)) ∨ AtStop s) st := fun g st hA =>
+    (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => cM_step hp h hS hJ hM) (stop s)
+  -- `cS` to `cP`: the shape and the plan
+  have rS : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
+      (PS rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
+        (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+          ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
+            (relK σ0 T sc m0)) ∨ AtStop s) st := fun g st hA => by
+    refine (cS_step hp h hS hA).bind fun s hs => hs.elim (fun ⟨_, hQ⟩ => ?_) (stop s)
+    refine (cQ_step hp h hS hQ).bind fun s hs => ?_
+    rcases hs with ⟨_, hR⟩ | ⟨_, hP⟩ | hs
+    · refine (cR_step hp h hS hR).bind fun s hs => ?_
+      rcases hs with ⟨_, hD⟩ | ⟨_, hP⟩ | hs
+      · exact (cD_step hp h hS hD).bind fun s hs => hs.elim (fun ⟨_, hP⟩ => rP _ _ hP) (stop s)
+      · exact rP _ _ hP
+      · exact stop s hs
+    · exact rP _ _ hP
+    · exact stop s hs
+  -- the start, `new` and `standard`
+  have hA0 := (start_at (k := k) h hS (Out := OutK S σ0 pool wp T sc m0) (H := fun _ _ => False) (P := P0 m0)
+    (fun _ hp => hp.2) rfl).toRel (rel := rtRel σ0.own)
+  refine c0_step hp hA0 (fun s hs => .inr hs) fun st1 hm hpc hret => ?_
+  refine (new_call h hSn hnew hA0 hm hpc hret).bind fun s hs => hs.elim (fun hN => ?_) (stop s)
+  refine cN_step hp hN fun st2 hm2 hpc2 hret2 => ?_
+  exact (std_call h hSd hstd hN hm2 hpc2 hret2).bind fun s hs => hs.elim (rS _ _) (stop s)
+
 /-- **`commit_keeping` from its start to its stop**: from `CommitPre` at directive 3267, under the callees'
 contracts (each with `8` bytes of stack less than the fragment's), `CommitEnd` at 3673 with
 `E` of the direction flag, `finish`'s (`FinishSpecH`), or a stop. `J` is the
@@ -162,51 +211,46 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
           AtStop s) st := fun g st hA =>
     (cX2_step hp h hS hA).bind fun s hs => hs.elim
       (fun ⟨_, hY⟩ => (cY2_step hp h hS hY).mono fun _ => .inl) (stop s)
-  -- `cP` to the stop, through `malloc`, the pins and the windows
-  have rP : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
-      (PP rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
-        (s.pc = Host.addrOf (k + 3673) ∧
-          CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨
-          AtStop s) st := fun g st hA => by
-    refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
-    refine (cM_step hp h hS hJ.hole hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
-    obtain ⟨j, Jb, H, htr, hJR, hJT, hJS⟩ := hsk pin hps
-    have hJF' := (hJF pin hps).hole
-    refine (windows_run hp h hSr hSm hmc htr.hole hJF' hJR.hole hJT.hole hJS.hole _ rfl hL).bind
-      fun s hs => ?_
-    rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
-    · refine (cFr_step hp h hSf hfree hJF' (hJE pin hps).hole hFr).bind fun s ⟨_, hF⟩ => ?_
-      refine (cF_step hp h hSm hmc hJF' hF).bind fun s ⟨_, hC2⟩ => ?_
-      exact (cC2_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC2).bind fun s hs =>
-        hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
-    · exact (cC_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC).bind fun s hs =>
-        hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
-    · exact stop s hs
-  -- `cS` to `cP`: the shape and the plan
-  have rS : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
-      (PS rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
-        (s.pc = Host.addrOf (k + 3673) ∧
-          CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨
-          AtStop s) st := fun g st hA => by
-    refine (cS_step hp h hS hA).bind fun s hs => hs.elim (fun ⟨_, hQ⟩ => ?_) (stop s)
-    refine (cQ_step hp h hS hQ).bind fun s hs => ?_
-    rcases hs with ⟨_, hR⟩ | ⟨_, hP⟩ | hs
-    · refine (cR_step hp h hS hR).bind fun s hs => ?_
-      rcases hs with ⟨_, hD⟩ | ⟨_, hP⟩ | hs
-      · exact (cD_step hp h hS hD).bind fun s hs => hs.elim (fun ⟨_, hP⟩ => rP _ _ hP) (stop s)
-      · exact rP _ _ hP
-      · exact stop s hs
-    · exact rP _ _ hP
-    · exact stop s hs
-  -- the start, `new` and `standard`
-  have hA0 := (start_at (k := k) h hS (Out := OutK S σ0 pool wp T sc m0) (H := fun _ _ => False) (P := P0 m0)
-    (fun _ hp => hp.2) rfl).toRel (rel := rtRel σ0.own)
-  refine c0_step hp hA0 (fun s hs => .inr hs) fun st1 hm hpc hret => ?_
-  refine (new_call h hSn hnew hA0 hm hpc hret).bind fun s hs => hs.elim (fun hN => ?_) (stop s)
-  refine cN_step hp hN fun st2 hm2 hpc2 hret2 => ?_
-  exact (std_call h hSd hstd hN hm2 hpc2 hret2).bind fun s hs => hs.elim (rS _ _) (stop s)
+  -- the windows to the stop
+  refine (keep_to_windows hp h hSn hnew hSd hstd hSa hmal hJ.hole).bind fun s hs =>
+    hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
+  obtain ⟨j, Jb, H, htr, hJR, hJT, hJS⟩ := hsk pin hps
+  have hJF' := (hJF pin hps).hole
+  refine (windows_run hp h hSr hSm hmc htr.hole hJF' hJR.hole hJT.hole hJS.hole _ rfl hL).bind
+    fun s hs => ?_
+  rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
+  · refine (cFr_step hp h hSf hfree hJF' (hJE pin hps).hole hFr).bind fun s ⟨_, hF⟩ => ?_
+    refine (cF_step hp h hSm hmc hJF' hF).bind fun s ⟨_, hC2⟩ => ?_
+    exact (cC2_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC2).bind fun s hs =>
+      hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
+  · exact (cC_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC).bind fun s hs =>
+      hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
+  · exact stop s hs
+
+/-- **From the start to the first call of `transform`**: the state at its entry is `CallAt` for the sink's job of the
+pins, or the run stops. -/
+theorem keep_to_call (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {lanes Sn Sd Sa Sr Ss : Nat} (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S)
+    (hstd : StandardSpecC rt Sd) (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSr : Sr + 8 ≤ S)
+    {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
+    (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
+    {Q : MachineData → Prop}
+    (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
+      SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧
+      ∀ b w buf ev tb σ lines d, CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) b w buf ev tb σ lines d →
+        Q d) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧ Q s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ :=
+  (keep_to_windows hp h hSn hnew hSd hstd hSa hmal hJ).bind fun _ hs => hs.elim
+    (fun ⟨pin, hps, _, hL⟩ =>
+      have ⟨_, _, _, hJR, hQ⟩ := hsk pin hps
+      (cL_call hp h hSr (hJF pin hps) hJR hL).mono fun _ ⟨h1, h2, _, _, _, _, _, _, _, hc⟩ =>
+        .inl ⟨h1, h2, hQ _ _ _ _ _ _ _ _ hc⟩)
+    fun hs => .done _ (.inr hs)
 
 #guard_axioms windows_run
+#guard_axioms keep_to_windows
+#guard_axioms keep_to_call
 #guard_axioms keep_runF
 
 end

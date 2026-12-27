@@ -13,9 +13,8 @@ import ProverAsm.Heavy
 more: `KeepTls` and `ImageSource` (`Commit/X64/Keep/CommitField.lean`). `keep_tls_two` and `image_source_two` prove
 them there, and `commit_premises_two` joins the three.
 
-`commit_run_two` applies `commit_field` to that state: on a host with the code and the C library, the run from 3267
-goes to 3673 with `CommitPost`, or to a stop. Its open premises are the contracts of three pinned functions: `drain` and
-the two initializers. `Once::call`'s comes from its placed code.
+`commit_call_two` is the run from there to the entry of `transform`. All premises of `transform`'s contract hold in the
+state there, with the real Merkle sink. It has no open premise.
 
 `Witness/Place/Entry.lean` has the host.
 -/
@@ -198,33 +197,28 @@ attribute [local instance high] instLabelsOfHost
 section
 variable [Host] [End] {G C : Label → Nat}
 
-/-- **The run of the commitment from that state**, on a host with the pinned code and the C library, to the drop of the
-trace with `CommitPost`, or to a stop. -/
-theorem commit_run_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlaced commitCode)
-    (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP) (hbc : BcmpSpecDf 64) {Sw : Nat}
-    (hSw : jobStack 64 ≤ Sw) (h1 : TopologyInitSpec (wrt 64) 64 tbP)
-    (h2 : PoolInitSpec (wrt 64) 64 tbP (C scratchDtpoffLabel))
-    (h3 : ∀ S, 64 ≤ S → S ≤ Sw → DrainSpec (wrt 64) S cellW (C scratchDtpoffLabel)) :
+/-- **The commitment's first call of `transform` from that state**, on a host with the pinned code and the C library:
+the
+run goes from 3267 to the entry of `transform`, and the state there has all premises of `transform`'s contract together,
+with two threads and the real Merkle sink (`TransformCall`), or the run stops. No contract of a pinned function is a
+premise. -/
+theorem commit_call_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlaced commitCode)
+    (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP) :
     ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3673) ∧
-        CommitPost (wrt 64) (commitStack 64) sT 2 pE wE cellW (scW C) proveCommitLoc (zs 128) (mC G C) st.data) ∨
-          AtStop st) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! transformLabel ∧
+        retOf st.data = Host.addrOf (k + 3568) ∧
+          TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 128) (mC G C)
+            st.data) ∨ AtStop st) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove
-  have h4 : ∀ S, OnceCallSpec (wrt 64) S := fun S => (CommitCode.of_placed hP).sink.onceCall_spec S
-  have hj : 64 ≤ Sw := by
-    have := stack_eqs 64
-    omega
-  have hR : RuntimeContracts (wrt 64) 64 Sw tbP cellW (C scratchDtpoffLabel) :=
-    ⟨⟨hfit, rfl, hL.memcpy, hL.memmove, hL.memset, hL.bcmp, hL.malloc, hL.calloc, hL.realloc, hL.memalign, hL.free,
-      hL.futexWake, hL.tls, hL.plt, hL.log10, hL.cxa, h1, h2, h3 64 (Nat.le_refl _) hj, h4 64⟩, h3, h4⟩
-  exact ⟨k, hp, commit_field hP hp hR hbc hSw (Nat.le_refl _) sT 2 pE wE (scW C) (zs 128) tb_eq.symm rfl (mC G C)
-    (commit_premises_two hF hT)⟩
+  obtain ⟨h1, h2, h3⟩ := commit_premises_two hF hT
+  exact ⟨k, hp, commit_to_transform hP hp hfit.1 hL.memcpy hL.memset hL.malloc hL.calloc hL.free (Nat.le_refl _) h1 h2
+    h3⟩
 
 end
 
 end
 
 #guard_axioms commit_premises_two
-#guard_axioms commit_run_two
+#guard_axioms commit_call_two
 
 end ProverAsm.Witness.TwoState

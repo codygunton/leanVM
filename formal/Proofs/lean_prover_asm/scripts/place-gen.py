@@ -746,6 +746,16 @@ theorem prove_warm : ∃ _ : LibcWitness.Two.End,
 
 end
 
+/-- **The premises of a dispatch with no pool hold together**: the process, the addresses and the stack of a setup's
+call, for each size of at most `0x4000` bytes. -/
+theorem prove_cold {S : Nat} (hS : S ≤ 0x4000) :
+    @ColdAt (@instLabelsOfHost host) proveImage (wrt 64) σ0 EntryProve.tbP (startOf cellsAt scratchDtpoffLabel)
+        scratchEmpty (@EntryProve.mP (@instLabelsOfHost host) slotOf (startOf cellsAt)) ∧
+      @ImageLink (@instLabelsOfHost host) proveImage EntryProve.tbP ∧
+      @SetupStack (@instLabelsOfHost host) proveImage S σ0 EntryProve.tbP scratchEmpty
+        (@EntryProve.mP (@instLabelsOfHost host) slotOf (startOf cellsAt)) :=
+  @EntryProve.cold_premises host _ _ host_facts S hS
+
 """
 
 
@@ -758,10 +768,11 @@ section
 attribute [local instance] host
 attribute [local instance high] instLabelsOfHost
 
-/-- **The premises of the commitment and of `transform` hold together on the host of all pinned functions**, with two
-threads, and with no premise: each function of the commitment is placed; the C library has its contracts; one state has
+/-- **The state premises, the placed code and the C library's contracts hold together** on the host of all pinned
+functions, with two threads: each function of the commitment is placed; the C library has its contracts; one state has
 the commitment's precondition, its image and its stack; and for each stack of the sink one state has all premises of
-`transform`'s contract. -/
+`transform`'s contract, with a `ret` as the sink's code (`prove_commit_call` has the real sink). The contracts of
+`drain` and of the two setups are not shown on this host. -/
 theorem prove_commit : ∃ _ : LibcWitness.Two.End,
     CodePlaced commitCode ∧ CContracts (wrt 64) 64 EntryProve.tbP ∧ BcmpSpecDf 64 ∧
       TwoState.CommitPremises (startOf cellsAt) (TwoState.mC slotOf (startOf cellsAt)) ∧
@@ -771,21 +782,20 @@ theorem prove_commit : ∃ _ : LibcWitness.Two.End,
   exact ⟨E, commit_placed, host_contracts 64 64, host_bcmp 64, TwoState.commit_premises_two host_facts thread_facts,
     TwoState.transform_premises_two host_facts thread_facts hp⟩
 
-/-- **The run of the commitment on this host**, from the state of `prove_commit` at 3267, goes to 3673 with
-`CommitPost`, or to a stop. The premises are the contracts of three pinned functions that this host does not show: the
-two initializers and `drain`. -/
-theorem prove_commit_run {Sw : Nat} (hSw : jobStack 64 ≤ Sw) (h1 : TopologyInitSpec (wrt 64) 64 EntryProve.tbP)
-    (h2 : PoolInitSpec (wrt 64) 64 EntryProve.tbP (startOf cellsAt scratchDtpoffLabel))
-    (h3 : ∀ S, 64 ≤ S → S ≤ Sw → DrainSpec (wrt 64) S WarmProve.cellW (startOf cellsAt scratchDtpoffLabel)) :
-    ∃ (_ : LibcWitness.Two.End) (k : Nat),
-      NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3673) ∧
-        CommitPost (wrt 64) (commitStack 64) TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW
-          (WarmProve.scW (startOf cellsAt)) proveCommitLoc (Commit.zs 128) (TwoState.mC slotOf (startOf cellsAt))
+/-- **The commitment calls `transform` on this host with all its premises**: the run goes from the state of
+`prove_commit` at 3267 to the entry of `transform`, called at 3567. One state there has all premises of `transform`'s
+contract, with two threads and the placed code of the Merkle sink (`TransformCall`). Or the run stops, as `malloc` can
+fail. The theorem has no premise. -/
+theorem prove_commit_call : ∃ (_ : LibcWitness.Two.End) (k : Nat),
+    NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! transformLabel ∧
+      retOf st.data = Host.addrOf (k + 3568) ∧
+        TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
+          WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 128) (TwoState.mC slotOf (startOf cellsAt))
           st.data) ∨ AtStop st) ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
   obtain ⟨E⟩ := WarmProve.end_exists
-  obtain ⟨k, h⟩ := TwoState.commit_run_two host_facts thread_facts commit_placed (host_fits (Nat.le_refl 64))
-    (host_contracts 64 64) (host_bcmp 64) hSw h1 h2 h3
+  obtain ⟨k, h⟩ := TwoState.commit_call_two host_facts thread_facts commit_placed (host_fits (Nat.le_refl 64))
+    (host_contracts 64 64)
   exact ⟨E, k, h⟩
 
 end
@@ -845,27 +855,28 @@ def entry_text(mods, inside, tls, commit):
     body += COMMITMENT
     return module(
         "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.EntryProve", "ProverAsm.Witness.WarmProve",
-                  "ProverAsm.Witness.CommitHost", "ProverAsm.Witness.BcmpDf"],
+                  "ProverAsm.Witness.CommitHost", "ProverAsm.Witness.BcmpDf", "ProverAsm.Witness.ColdHost"],
         """# Prove's entry on the host of all pinned functions
 
 - `host_facts`: the host has the addresses that `EntryProve` needs. The kernel finds each target of a jump table in the
   code of its function, by the index that the ingestion gives.
 - `prove_entry`: all clauses at the entry hold together there.
 - `prove_warm`: so do those between two calls, with a pool of two threads.
-- `prove_commit`: so do the premises of the commitment and of `transform`, and all their functions are placed
-  (`commit_placed`). `prove_commit_run`: the run of the commitment from there, for the contracts of three pinned
-  functions.
+- `prove_cold`: so do the premises of a dispatch with no pool.
+- `prove_commit`: so do the state premises of the commitment, its placed code (`commit_placed`) and the C library's
+  contracts. `prove_commit_call`: the run from there to the call of `transform`, and all its premises there.
 
 The targets of some jump tables have no ingested code. They are labels with no code (`stubLabels`), as are the C
 functions that this host does not have. Written by a script.""",
         "open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage\n"
         "open ProverAsm.Runtime.LibcWitness (wrt σ0 CContracts bcmpDf_anyHost)\n"
         "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
-        "open ProverAsm.Commit.X64.Keep (commitCode CommitCode commitStack jobStack)\n"
-        "open ProverAsm.Statement.Commit.X64 (CommitPost proveCommitLoc)\n"
+        "open ProverAsm.Commit.X64.Keep (commitCode CommitCode TransformCall transformStack sinkStack)\n"
+        "open ProverAsm.Statement.Commit.X64 (transformLabel)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.LibHost "
         "ProverAsm.Witness.Place.All",
-        body, ["host_facts", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_run"])
+        body, ["host_facts", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
+               "prove_cold"])
 
 
 # --- The files --------------------------------------------------------------------------------------------

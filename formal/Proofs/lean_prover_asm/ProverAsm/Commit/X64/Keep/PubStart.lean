@@ -12,8 +12,10 @@ import ProverAsm.Heavy
 /-!
 # `commit_keeping`'s contract with the published job
 
-`keep_start` runs `commit_keeping` from one start. `keep_spec` runs it from each start that has `CommitPre`, `KeepTls`
-and the loaded image (`ImageSource`). `transform`'s contract is
+`keep_job` has the facts of the sink's job at the builder's blocks. `transform_premises_at_commit` is the run to the
+first
+call of `transform`, where all its premises hold. `keep_start` runs `commit_keeping` from one start. `keep_spec` runs it
+from each start that has `CommitPre`, `KeepTls` and the loaded image (`ImageSource`). `transform`'s contract is
 `TransformSpecOnce InHole`, and the sink's job is `readJobP`: its bytes are `readJ` with the read-only memory, its heap
 is `readHeap`, and its claims' steps are `runLab`, with the flags' allocation as a step of its own and the claim that
 allocates them in the model's state. The model's flags are at `2^62`, in the hole.
@@ -34,7 +36,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
-open ProverAsm.Contract.Commit (TransformSpecOnce)
+open ProverAsm.Contract.Commit (TransformSpecOnce TransformPreOnce)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 @[expose] public section
@@ -74,39 +76,39 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`commit_keeping` from one start**, from 3267 to 3673 of `code` placed at `k`, `CommitEnd` and `E` of the
-direction flag at 3673, `finish`'s (`FinishSpecH`), or a stop: under the callees' contracts, each with `8` bytes of
-stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what the proof leaves open at this start
-(`KeepOpen`). The sink's job is the published one, `readJobP`. `J` is `JInst` with the model's part `keepModel` at the
-Merkle sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`), reading only the builder
-(`keepModel_frame`), giving `finish`'s tree after the windows (`keepX_finish`). The job has `Steps` (`pubJob_steps`)
-and its calls compose (`readHeap_composes`); `transform`'s run with it is `TransformRun.of_once`, its clauses
-`pubReady`, its footprint `sinkFoot` and its step `sinkStep` (`sinkStep_congr`, `keepX_step`). -/
-theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
-    {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
-    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
-    {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (ho : KeepTls S σ0 T pool wp cell sc msg m0)
-    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-      CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
-      ⟨m0, Host.addrOf (k + 3267)⟩ := by
+/-- **The Merkle sink's job at the pins `pin`**, the published one (`readJobP`), with its bytes `readJ` and its heap
+`readHeap`, at some address `a` of the model's flags: all that `commit_keeping` uses of it.
+
+- `SinkSpec`, at the real stack `Ss`: the contract of the sink's placed code for a call alone (`KeepSink`);
+- `SinkJob.Steps` (`pubJob_steps`) and `SinkJob.Composes` (`readHeap_composes`);
+- each state at a call of `transform` has `TransformPreOnce` at `Ss` (`CallAt.preOnce`);
+- the clauses at the calls (`pubReady`), the footprint (`sinkFoot`) and the step of `J` (`sinkStep_congr`,
+  `keepX_step`). -/
+theorem keep_job {lanes Sr Ss : Nat} (hSr : Sr + 8 ≤ S)
+    {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
+    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg)
+    {pin : JPins} (hpin : ∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
+    ∃ a, SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
+        (readHeap lanes m0 pin) ∧
+      ((∃ d, (readJobP cx σ0 T sc lanes m0 msg pin a).Inv d) → (readJobP cx σ0 T sc lanes m0 msg pin a).Steps) ∧
+      (readJobP cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧
+      (∀ b w buf ev tb σ lines d, CallAt rt S Sr (2 ^ 64) σ0 T pool wp cell sc m0 msg
+          (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
+          (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) b w buf ev tb σ lines d →
+        TransformPreOnce InHole Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
+          (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin) d) ∧
+      SinkReadyAt S rt Sr (2 ^ 64) σ0 T pool wp cell sc m0 msg (readJobP cx σ0 T sc lanes m0 msg pin a)
+        (readJ m0 lanes pin) (readHeap lanes m0 pin)
+        (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) ∧
+      SinkFoot σ0 T sc m0 msg (readJobP cx σ0 T sc lanes m0 msg pin a)
+        (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) ∧
+      SinkStep rt Sr σ0 T pool wp cell sc m0 msg (readJobP cx σ0 T sc lanes m0 msg pin a) (readHeap lanes m0 pin)
+        (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) := by
   have hS : 8 ≤ S := by omega
   obtain ⟨hI0, hopen⟩ := hopen
   have hP := hI0.placed h
-  obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
-  refine keep_runF hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr (Ss := 2 ^ 64)
-    (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
-    (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
-    (fun _ ⟨_, _, hps⟩ => jFree (keepModel_frame hps) fun _ ha =>
-      prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
-    (fun _ ⟨_, _, hps⟩ => jFinish fun b st _ done _ hb hw hM =>
-      keepX_finish h hl0 hl (b_of_pin h hps).2 (keepLog_cut h) b st done hb hw hM.2)
-    fun pin ⟨σ, d, hps⟩ => ?_
+  obtain ⟨σ, d, hps⟩ := hpin
   -- The flags' gap at `2^62`: the hole unmapped at the start (`CommitPre`), left alone to the pin's entry.
   have hhu : HoleUnmapped m0.dmem := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hhu⟩ := h
@@ -124,9 +126,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
   have hF : ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut q →
       ¬ keepFree T sc q := fun q hq => (hI.1 q (.inr (.inr (.inr (.inl hq))))).2.1
   have hh1 : 1 ≤ codeLogOf m0 := (log_rw_pos h).1
-  -- `transform`'s run, from its contract off the hole.
-  refine ⟨readJobP cx σ0 T sc lanes m0 msg pin a, readJ m0 lanes pin, readHeap lanes m0 pin,
-    .of_once htr htb hoff hsink (pubJob_steps h hS hps hcx hfa) (readHeap_composes h hS hps hfa)
+  exact ⟨a, hsink, pubJob_steps h hS hps hcx hfa, readHeap_composes h hS hps hfa, fun _ _ _ _ _ _ _ _ hc => hc.preOnce
       (fun d hd q hq => ⟨transform_stack_off h hSr d hd q hq, fun hf =>
         transform_stack_rt h hSr d hd q hq (show keepArena σ0 T sc lanes m0 pin q from hf).1⟩)
       (fun _ _ _ _ _ hrt hJ => ⟨fun _ hq => job_late h hS hP.start hps hrt hJ hq, fun _ hq =>
@@ -152,6 +152,83 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
       (hcx.hh ▸ (log_rw_pos h).1) hrw (fun _ _ _ => hcx.hb.symm) (by rw [hcx.hb, hcx.hh]; exact hbb)
       (b_of_pin h hps).1 (ups_of_pin hps).1 (ups_of_pin hps).2 (keepX_step hcx hbb)⟩
 
+/-- **`commit_keeping` from one start**, from 3267 to 3673 of `code` placed at `k`, `CommitEnd` and `E` of the
+direction flag at 3673, `finish`'s (`FinishSpecH`), or a stop: under the callees' contracts, each with `8` bytes of
+stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what the proof leaves open at this start
+(`KeepOpen`). The sink's job is the published one, `readJobP`. `J` is `JInst` with the model's part `keepModel` at the
+Merkle sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`), reading only the builder
+(`keepModel_frame`), giving `finish`'s tree after the windows (`keepX_finish`). `keep_job` has the job's facts, and
+`transform`'s run with it is `TransformRun.of_once`. -/
+theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
+    {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
+    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m0)
+    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+      CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
+      ⟨m0, Host.addrOf (k + 3267)⟩ := by
+  have hS : 8 ≤ S := by omega
+  obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
+  refine keep_runF hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr (Ss := 2 ^ 64)
+    (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
+    (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
+    (fun _ ⟨_, _, hps⟩ => jFree (keepModel_frame hps) fun _ ha =>
+      prot_frame h hS (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) ha))
+    (fun _ ⟨_, _, hps⟩ => jFinish fun b st _ done _ hb hw hM =>
+      keepX_finish h hl0 hl (b_of_pin h hps).2 (keepLog_cut h) b st done hb hw hM.2)
+    fun _ hps => ?_
+  obtain ⟨_, hsink, hst, hcomp, hpre, hready, hfoot, hstep⟩ := keep_job hSr h ho hopen hcx hps
+  exact ⟨_, _, _, .of_once htr htb hoff hsink hst hcomp hpre, hready, hfoot, hstep⟩
+
+/-- **All premises of `transform` at `commit_keeping`'s call, with the Merkle sink**, for the state `d` there: a window
+`w` of `2^b` at `buf`; the runtime `σ` and the scratches' lines after the code since the start; and for the sink's job
+at the builder's blocks `pin` (`readJobP`, `readJ`, `readHeap`):
+
+- `SinkSpec` at the real stack `Ss`, `SinkJob.Steps`, `SinkJob.Composes`, and the window's words off the job's `Fresh`;
+- `TransformPreOnce`, which has `transform`'s own stack of `Sr` bytes, its frame and arguments, the pool's workers with
+  their scratches, and `SinkAdmissibleOnce` for the claims between the threads. -/
+def TransformCall (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (msg : List K) (m0 d : MachineData) : Prop :=
+  ∃ (b w : Nat) (buf : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (cx : Ctx) (pin : JPins)
+    (a : BitVec 64), b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+    (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+    let j := readJobP cx σ0 T sc lanes m0 msg pin a
+    SinkSpec rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧ j.Steps ∧
+      j.Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧
+      (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
+      TransformPreOnce InHole Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j
+        (readJ m0 lanes pin) (readHeap lanes m0 pin) d
+
+/-- **The run from the commitment's start to its first call of `transform`** (3567, its return address 3568): the state
+at the entry of `transform` has all premises of the contract `TransformSpecOnce`, with the Merkle sink
+(`TransformCall`), or the run stops. The callees on the path are `new`, `standard` and `malloc`. Neither `transform`'s
+contract nor `drain`'s is a premise. -/
+theorem transform_premises_at_commit (hp : NativeRustcX64.Placed code k) {cell : BitVec 64} {lanes Sn Sd Sa Sr Ss : Nat}
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
+    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSr : Sr + 8 ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
+    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧ TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data) ∨
+        AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+  have hS : 8 ≤ S := by omega
+  obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
+  refine keep_to_call hp h hSn hnew hSd hstd hSa hmal hSr (Ss := 2 ^ 64)
+    (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
+    (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
+    fun pin hps => ?_
+  obtain ⟨a, hsink, hst, hcomp, hpre, hready, -, -⟩ := keep_job hSr h ho hopen hcx hps
+  refine ⟨_, _, _, hready, fun b w buf ev tb σ lines d hc => ?_⟩
+  have ⟨hb1, hw0, hwb, _, _, _, hrt, _, _, _, _, hAw, hc'⟩ := id hc
+  exact ⟨b, w, buf, σ, lines, cx, pin, a, hb1, hw0, hwb, hrt, hps, hsink, hst ⟨_, hc'.2.2.2.2.1.1⟩, hcomp, hAw,
+    hpre b w buf ev tb σ lines d hc⟩
+
 /-- **`commit_keeping`'s contract from the starts that hold the loaded image**: from 3267 to 3673 of `code` placed at
 `k`, `CommitSpec`'s run from each start with `CommitPre`, `KeepTls` and `ImageSource`. The sink's code is asked at these
 starts only (`KeepSink`).
@@ -176,6 +253,7 @@ theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off
       ⟨hI, hopen σ0 T pool wp sc msg m0 h hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2.post⟩
 
 #guard_axioms keep_start
+#guard_axioms transform_premises_at_commit
 #guard_axioms keep_spec
 
 end

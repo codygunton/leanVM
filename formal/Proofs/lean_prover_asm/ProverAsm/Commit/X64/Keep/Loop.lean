@@ -39,7 +39,8 @@ that dispatches may write, the window's buffer `bb`, and what the sink may take 
 def TrW (Sr : Nat) (σ0 σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (lines : Nat → BitVec 64 × Nat)
     (m0 : MachineData) (bb : BitVec 64 × Nat) (os : List (BitVec 64 × Nat)) (d : MachineData) (a : BitVec 64) :
     Prop :=
-  ¬ GotB a ∧ (DispatchMem Sr σ pool wp T { sc with lines := lines } d a ∨ InRange bb.1 bb.2 a ∨ NewB σ0 σ T sc.lines m0 os a)
+  ¬ GotB a ∧ (DispatchMem Sr σ pool wp T { sc with lines := lines } d a ∨ InRange bb.1 bb.2 a ∨
+    NewB σ0 σ T sc.lines m0 os a)
 
 /-- **The GOT slots' bytes** at two states whose runtime's GOT slots hold its functions are the same. -/
 theorem got_same {σ σ' : RtState} {d d' : DataMem} (h1 : GotSlots σ d) (h2 : GotSlots σ' d') {a : BitVec 64}
@@ -140,7 +141,8 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {a : BitVec 64}
-    {os : List (BitVec 64 × Nat)} (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb os d a) : OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
+    {os : List (BitVec 64 × Nat)} (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb os d a) :
+    OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
   have hS : 8 ≤ S := by omega
   obtain ⟨hng, hx⟩ := ha
   have own : σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a := fun ho => by
@@ -173,7 +175,8 @@ theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Mach
     {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64} (hP : Prot σ0 T sc m0 p)
     (hns : ¬ scratch d Sr p) (hnp : ¬ (PoolMem pool wp T m0.dmem p ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs p))
       {os : List (BitVec 64 × Nat)} :
-    ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨ NewB σ0 σ T sc.lines m0 os p) := by
+    ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨
+      NewB σ0 σ T sc.lines m0 os p) := by
   have hsome : (d.dmem.get? p).isSome := hP.mapped hk
   have hnone : ¬ (d.dmem.get? p).isNone := fun hu => by
     rw [Option.isNone_iff_eq_none.mp hu] at hsome
@@ -208,7 +211,8 @@ theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} :
-    ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨ NewB σ0 σ T sc.lines m0 os p) := by
+    ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨
+      NewB σ0 σ T sc.lines m0 os p) := by
   intro hx
   have hF := h.2.2.1
   refine prot_not_trW hrt hk hfb (prot_frame h (by omega) hp) (fun hs => ?_) (fun hpm => ?_) hx
@@ -367,9 +371,7 @@ theorem keep_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       · exact hnw (.inr (.inl hx))
       · exact hnw (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
 
-/-- **`transform`'s run for one job at `commit_keeping`'s calls**: what the proof of the windows uses of `transform`.
-The job `j`, its bytes `Jb`, its heap `H` and `J` are fixed. For all `b`, `w`, `buf`, `ev`, `tb`, `σ`, `lines` and each
-state `d` such that
+/-- **The state `d` at a call of `transform`**, for the sink's job `j`, its bytes `Jb`, its heap `H` and `J`:
 
 - `w` is a window of `2^b`: `b ≤ 1`, `0 < w`, `w ≤ 2^b`;
 - `d` is entered at the frame's base, `rspOf d = fragBase m0`, the result's slot in RDI and the table's in RSI;
@@ -380,24 +382,52 @@ state `d` such that
 - `J` holds in `d` with `2^b - w` windows done, for the buffer at `buf` and the table's buffers at `ev` and `tb`;
 - the window's buffer is off the job's `Fresh`;
 - `TransformPre` holds in `d`, with the stack `Sr` for `transform` and `Ss` for the sink, the runtime at `σ`, the
-  scratches holding `lines`, and the arguments `keepArgs m0 msg b w buf`,
+  scratches holding `lines`, and the arguments `keepArgs m0 msg b w buf`. -/
+def CallAt (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (J : JRel) (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData) :
+    Prop :=
+  b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧ reg d .rdi = frameAt m0 480 ∧
+    reg d .rsi = frameAt m0 1712 ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+    FragSame S σ0 pool wp T sc m0 d ∧ NttL σ0 m0 σ T lines (buf, 8 * winWords m0 b) ev tb d ∧
+    FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d ∧
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
+    (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
+    TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d
 
-`transform` runs from `d` to its return with `TransformPost` and the hole left alone, or to a stop. These are all its
-premises. The caller proves each of them at its call (`cL_step`). -/
+/-- **`transform`'s run for one job at `commit_keeping`'s calls**: what the proof of the windows uses of `transform`.
+From each state at a call (`CallAt`), `transform` runs to its return with `TransformPost` and the hole left alone, or to
+a stop. The caller proves `CallAt` at its call (`cL_step`). -/
 def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
   ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
     SpecOrStop (Kraken.label! transformLabel)
-      (fun d ↦ b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧ reg d .rdi = frameAt m0 480 ∧
-        reg d .rsi = frameAt m0 1712 ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
-        FragSame S σ0 pool wp T sc m0 d ∧ NttL σ0 m0 σ T lines (buf, 8 * winWords m0 b) ev tb d ∧
-        FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d ∧
-        J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
-        (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
-        TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
+      (CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines)
       fun d d' ↦ TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d d' ∧
         HoleKept d d'
+
+/-- **From `cL` to the entry of `transform`**: `wL` calls it at 3567, and the state there is `CallAt`, for the next
+window. Nothing of `transform` itself is a premise. -/
+theorem cL_call (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {J : JRel} (hJF : JFrame σ0 T sc m0 J) (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! transformLabel ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧ ∃ b w buf ev tb σ lines,
+        CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data) st := by
+  obtain ⟨-, -, -, hfl, -, -, -, -, hw0, hwb, -⟩ := hA.p
+  have hb1 : (g 38).toNat ≤ 1 := hfl.elim (fun e => by rw [e]; decide) fun e => by rw [e.1]; decide
+  have hrs : cL.rs[0]? = some (17, 2888 + 8) := rfl
+  obtain ⟨rdi, rsi, -, -, -, -, rsp⟩ := wL_regs
+  obtain ⟨-, -, hwr⟩ := wL_ok
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  obtain ⟨σ, lines, ev, tb, hrt1, hN, hfb1, -, hJ1, hAw, hpre⟩ := transform_preAt h hSr hJF hJR hA hm
+  exact .done _ ⟨hpc.1, hpc.2, (g 38).toNat, (g 48).toNat, g 42, ev, tb, σ, lines, hb1, hw0, hwb,
+    rsp_frag hA hrs hm rsp, reg_frame hA hrs hm rdi rfl, reg_frame hA hrs hm rsi rfl, hrt1,
+    fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, hN, hfb1, hJ1, hAw, hpre⟩
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s run is
