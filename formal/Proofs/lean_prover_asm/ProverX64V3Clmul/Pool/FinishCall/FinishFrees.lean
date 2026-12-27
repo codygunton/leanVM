@@ -192,6 +192,7 @@ namespace FinG
 
 variable {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ σE : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
   {m1 m2 d1 dS d dE : DataMem} {hh : VecHdr} {pp b : BitVec 64} {m : MachineData} {D : List (BitVec 64 × Nat)}
+  {W : BitVec 64 → Prop}
 
 /-- The blocks that `finish` frees after `RowSet::append`: with an output, the count pass's buffer and the parts' array. -/
 @[expose] def freed (F : FinG) (pp b : BitVec 64) : List (BitVec 64 × Nat) :=
@@ -201,28 +202,20 @@ section
 variable [Kraken.Labels]
 
 /-- `run`'s frame after the append takes a `free`. -/
-theorem Left.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D σ l d) :
+theorem Left.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D W σ l d) :
     FreeAt rt F.Sap F.R σ d := by
   have h := H.pre
   have hsap := h.stack.sap
   have hF := h.stack.frame
-  refine ⟨by have := hF.lo; omega, hF.hi, w.rt, fun q hq ↦ ?_, fun l hl i hi hq ↦ ?_⟩
-  · rcases hq with hq | hq
-    · exact w.stk q hq
-    · have hi := H.idle_frame hq
-      obtain ⟨e, h1, h2⟩ := w.idle q hi
-      exact ⟨by rw [e]; exact hi.mapped, h1, h2⟩
-  · refine (h.stk_off (q := gotAddr l + BitVec.ofNat 64 i) ?_).2.2.1 l hl i hi (BarFix.self _)
-    rcases hq with hq | hq
-    · exact h.callStk_stk hq
-    · refine hF.win_stk (lo := 0) (n := 2448) (by decide) (by decide) ?_
-      rw [BitVec.add_zero]
-      exact hq
+  exact ⟨by have := hF.lo; omega, hF.hi, w.rt, fun q hq ↦ w.stkOk H hq, fun l hl i hi hq ↦
+    (h.stk_off (q := gotAddr l + BitVec.ofNat 64 i) (h.frame_stk hq)).2.2.1 l hl i hi (BarFix.self _)⟩
 
 /-- A word of the frame that `finish` set before the call, after the append. -/
-theorem Left.frameW (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D σ l d) {o v : Nat}
-    (ho : o + 8 ≤ 2448) (hw : WordAt m2 (F.R + BitVec.ofNat 64 o) 8 v) : WordAt d (F.R + BitVec.ofNat 64 o) 8 v :=
-  (H.frameW ho hw).of_agree fun i hi ↦ (w.idle _ (H.idle_frame (inRange_word (by decide) (by omega)))).1
+theorem Left.frameW (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D W σ l d) {o v : Nat}
+    (ho : o + 8 ≤ 2448) (hn : ∀ i < 8, ¬ W (F.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i))
+    (hw : WordAt m2 (F.R + BitVec.ofNat 64 o) 8 v) :
+    WordAt d (F.R + BitVec.ofNat 64 o) 8 v :=
+  (H.frameW ho hw).of_agree fun i hi ↦ (w.idle _ (H.idle_frame (inRange_word (by decide) (by omega)))).1 (hn i hi)
 
 end
 
@@ -232,7 +225,7 @@ theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt 
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (cl : F.Called k rt σ2 l2 m2 σ' pp m) {st : MachineState}
     (r : AppendRet rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtR k 4679 F.R st' ∧
-      ∃ σE, F.Left rt l2 m2 σ' pp m (F.freed pp b) σE l st'.data.dmem) st := by
+      ∃ σE, F.Left rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σE l st'.data.dmem) st := by
   obtain ⟨d1, dS, hh, H⟩ := cl.here
   have h := H.pre
   have w0 := H.left r
@@ -241,8 +234,8 @@ theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt 
     show rspOf st.data = F.R
     rw [r.rsp, show rspOf m = F.R - 8#64 from H.cm.rsp, BitVec.sub_add_cancel]
   have hnw := h.steps.outNw
-  have hbase := w0.frameW H (o := 24) (by decide) H.after.restPre.pf.wBase
-  have hend := w0.frameW H (o := 104) (by decide) H.after.restPre.fix.wEnd
+  have hbase := w0.frameW H (o := 24) (by decide) (fun _ _ ↦ id) H.after.restPre.pf.wBase
+  have hend := w0.frameW H (o := 104) (by decide) (fun _ _ ↦ id) H.after.restPre.fix.wEnd
   have eE : (outA F.base F.L).toNat = F.base.toNat + 584 * F.L := toNat_add_ofNat _ _ hnw
   refine Eventually.bind (run_free hp hfree tF1_eq g1 g2 (P := F.L = 0) (p := pp) (n := 24 * F.L) (w0.freeAt H)
     ⟨r.pc.trans cl.ret, hR, r.df⟩ ?_ ?_ fun hL ↦ (w0.foreign _ (H.pp_foreign hL) List.not_mem_nil).1) fun st1 ⟨a1, h1⟩ ↦ ?_
@@ -254,7 +247,7 @@ theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt 
     omega
   · exact (r.regs .rbx rfl).trans H.cm.rbx
   -- The buffer, with what the first test left.
-  have w1 : ∃ σE, F.Left rt l2 m2 σ' pp m (if F.L = 0 then [] else [(pp, 24 * F.L)]) σE l st1.data.dmem := by
+  have w1 : ∃ σE, F.Left rt l2 m2 σ' pp m (if F.L = 0 then [] else [(pp, 24 * F.L)]) (fun _ ↦ False) σE l st1.data.dmem := by
     rcases h1 with ⟨hL, e⟩ | ⟨hL, σE, x⟩
     · rw [ite_eq_left hL, e]
       exact ⟨σ, w0⟩
@@ -262,8 +255,8 @@ theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt 
       exact ⟨σE, w0.free H x (H.pp_foreign hL) List.not_mem_nil
         (.inl fun _ hq ho ↦ H.not_born ho (H.pp_born hL hq))⟩
   obtain ⟨σE, w1⟩ := w1
-  have hcap := w1.frameW H (o := 528) (by decide) hC.bufCap
-  have hbuf := w1.frameW H (o := 536) (by decide) hC.buf
+  have hcap := w1.frameW H (o := 528) (by decide) (fun _ _ ↦ id) hC.bufCap
+  have hbuf := w1.frameW H (o := 536) (by decide) (fun _ _ ↦ id) hC.buf
   have hne : F.L ≠ 0 → (b, 8 * F.L) ∉ (if F.L = 0 then [] else [(pp, 24 * F.L)] : List (BitVec 64 × Nat)) := fun hL hm ↦ by
     rw [ite_eq_right hL, List.mem_singleton] at hm
     have : 8 * F.L = 24 * F.L := congrArg Prod.snd hm

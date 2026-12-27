@@ -51,11 +51,13 @@ end
 
 section
 variable [Kraken.Labels] {rt : Runtime} {T S off : Nat} {tbs : Nat → BitVec 64} {σ σ2 : RtState}
-  {l : Nat → BitVec 64 × Nat} {d d2 : DataMem} {F : BitVec 64} {b : BitVec 64 × Nat}
+  {l : Nat → BitVec 64 × Nat} {d d2 : DataMem} {F : BitVec 64}
 
-/-- **The workers' scratches survive a free** of a live block that is none of their lines, their cells off the free's stack. -/
-theorem tls_free (t : TlsScratch σ T tbs off l d) (hla : LiveApart σ d) (x : XFree rt S F σ d σ2 d2 b) (hbl : b ∈ σ.live)
-    (hlb : ∀ i < T, 0 < (l i).2 → lineBlock (l i) ≠ b)
+/-- **The workers' scratches survive a call that gives back live blocks** that are none of their lines, their cells off the call's
+stack. -/
+theorem tls_frees {bl : List (BitVec 64 × Nat)} (t : TlsScratch σ T tbs off l d) (hla : LiveApart σ d)
+    (x : XFrees rt S F σ d σ2 d2 bl)
+    (hbl : ∀ b ∈ bl, b ∈ σ.live) (hlb : ∀ i < T, 0 < (l i).2 → lineBlock (l i) ∉ bl)
     (hcs : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
       ¬ InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) q) : TlsScratch σ2 T tbs off l d2 := by
   intro i hi
@@ -65,12 +67,13 @@ theorem tls_free (t : TlsScratch σ T tbs off l d) (hla : LiveApart σ d) (x : X
     rwa [addr_of_sub'] at this
   refine ⟨LocalJob.scratchAt_congr t1 (fun q hq ↦ ?_) fun j hj ↦ ?_, fun hp ↦ ?_, t3, fun q hq ↦ ⟨fun ho ↦ ?_, (t4 q hq).2⟩,
     by rw [x.threads.1]; exact t5, fun q hq ↦ ⟨?_, fun ho ↦ ?_, (t6 q hq).2.2⟩,
-    fun q hq b' hb' ↦ t7 q hq b' (List.mem_of_mem_erase (x.live ▸ hb'))⟩
+    fun q hq b' hb' ↦ t7 q hq b' ((x.live b').mp hb').1⟩
   · refine x.same q fun h' ↦ ?_
     rcases h' with h' | h' | h' | h'
     · exact (t4 q hq).1 h'
     · exact hcs i hi q hq h'
-    · exact t7 q (.inl hq) b hbl h'
+    · obtain ⟨b, hb, h'⟩ := h'
+      exact t7 q (.inl hq) b (hbl b hb) h'
     · exact isSome_not_isNone (cellM q hq) h'
   · have hp : 0 < (l i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
       rw [h0] at hj
@@ -80,19 +83,20 @@ theorem tls_free (t : TlsScratch σ T tbs off l d) (hla : LiveApart σ d) (x : X
         ((l i).1 + BitVec.ofNat 64 j) := by
       rw [show (lineBlock (l i)).1 = (l i).1 from rfl]
       exact inRange_off0 hj (by have := (hla.2.2 _ hl).2.2.2.1; omega)
-    exact x.kept _ (fun h' ↦ h'.elim (InLive.not_own hla ⟨_, hl, hin⟩) fun hb' ↦
-      inRange_live_apart hla hl hbl (hlb i hi hp) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
-  · rw [x.live]
-    exact (List.mem_erase_of_ne (hlb i hi hp)).mpr (t2 hp)
+    exact x.kept _ (fun h' ↦ h'.elim (InLive.not_own hla ⟨_, hl, hin⟩) fun ⟨b, hb, hb'⟩ ↦
+      inRange_live_apart hla hl (hbl b hb) (fun e ↦ hlb i hi hp (e ▸ hb)) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
+  · exact (x.live _).mpr ⟨t2 hp, hlb i hi hp⟩
   · rcases x.own q ho with h1 | h1 | h1
     · exact (t4 q hq).1 h1
     · exact isSome_not_isNone (cellM q hq) h1
-    · exact t7 q (.inl hq) b hbl h1
-  · exact x.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (t7 q (.inr hq) b hbl)) (t6 q hq).1
+    · obtain ⟨b, hb, h1⟩ := h1
+      exact t7 q (.inl hq) b (hbl b hb) h1
+  · exact x.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (fun ⟨b, hb, h'⟩ ↦ t7 q (.inr hq) b (hbl b hb) h')) (t6 q hq).1
   · rcases x.own q ho with h1 | h1 | h1
     · exact (t6 q hq).2.1 h1
     · exact isSome_not_isNone (t6 q hq).1 h1
-    · exact t7 q (.inr hq) b hbl h1
+    · obtain ⟨b, hb, h1⟩ := h1
+      exact t7 q (.inr hq) b (hbl b hb) h1
 
 end
 
@@ -206,7 +210,8 @@ theorem PoolWay.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
         have hmd : (d.get? q).isSome := by rw [w.ro q hq]; exact hm
         exact (keep q hmd (notOwn hn) h'.1 fun hin ↦ hn (hbL q hin)).trans (w.ro q hq)
       rt := x.rt
-      tls := tls_free w.tls hla' x hbl hlb fun i hi q hq hs ↦
+      tls := tls_frees w.tls hla' (x.frees hla') (fun b' h ↦ List.mem_singleton.mp h ▸ hbl)
+        (fun i hi hp h ↦ hlb i hi hp (List.mem_singleton.mp h)) fun i hi q hq hs ↦
         (h.fixed q (.inr ⟨hT, i, hi, hq⟩)).2.2.2.1 (h.low_scr (inRange_le hs (by omega))) }
 
 /-- **`PoolWay` survives a free, for any lines `l`** (`PoolWay.of_freeW`), no block live at the entry but the `RowSet`'s. -/

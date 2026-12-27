@@ -155,6 +155,13 @@ theorem FinPre.live (h : F.FinPre rt) : LiveApart F.σ F.d := (h.pool.entry .xor
 
 theorem FinPre.tls (h : F.FinPre rt) : TlsScratch F.σ F.T F.tbs F.off F.lines F.d := (h.pool.entry .xor).ready.1.2.2.2.1
 
+/-- A `Still` byte is none that the passes' other writes may touch, in either pass. -/
+theorem FixOut.not_fixG (h1 : F.FixOut rt σ1 l1 m1) {q : BitVec 64} (hq : F.Still q) :
+    ¬ F.FixG F.σ F.lines F.d q ∧ ¬ F.FixG σ1 l1 m1 q :=
+  ⟨hq.not_fixG id (fun _ ↦ .inl) id, hq.not_fixG h1.reach.rtMem
+    (fun hT hm ↦ (poolMem_since (sc := F.sc) (m := F.m0) hT (h1.reach.pool hT).1 hm).imp_right .inl)
+    (lateMem_same h1.reach.threads)⟩
+
 /-- **`L731` after both passes.** -/
 theorem After.of_passes (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 m1) (h2 : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) :
     F.After rt σ2 l2 m2 where
@@ -164,10 +171,7 @@ theorem After.of_passes (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 m1) (h2 : F.C
   tls := h2.tls
   frame := h1.frame.trans h2.frame
   same q hq hp := by
-    have g0 : ¬ F.FixG F.σ F.lines F.d q := hq.not_fixG id (fun _ ↦ .inl) id
-    have g1 : ¬ F.FixG σ1 l1 m1 q := hq.not_fixG h1.reach.rtMem
-      (fun hT hm ↦ (poolMem_since (sc := F.sc) (m := F.m0) hT (h1.reach.pool hT).1 hm).imp_right .inl)
-      (lateMem_same h1.reach.threads)
+    obtain ⟨g0, g1⟩ := h1.not_fixG hq
     exact (h2.same q (not_or.mpr ⟨g1, fun ⟨j, hj, hs⟩ ↦ hp (.inr ⟨j, hj, hs⟩)⟩)).trans
       ((h1.bytes q g0).2 fun k hk hs ↦ hp (.inl ⟨k, hk, hs⟩))
 

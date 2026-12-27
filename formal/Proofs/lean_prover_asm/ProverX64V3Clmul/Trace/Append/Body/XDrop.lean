@@ -138,6 +138,18 @@ structure XFree (rt : Runtime) (S : Nat) (F : BitVec 64) (σ : RtState) (d : Dat
   live : σ'.live = σ.live.erase b
   threads : SameThreads σ σ'
 
+/-- **What a call that gives back the live blocks `bl` may change** (a drop of a value that owns several): as `XFree`, for each
+of them. -/
+structure XFrees (rt : Runtime) (S : Nat) (F : BitVec 64) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem)
+    (bl : List (BitVec 64 × Nat)) : Prop where
+  kept : KeptOff (fun q ↦ σ.own q ∨ InRegions bl q) d d'
+  rt : RtAt rt σ' d'
+  same : SameOutside d d' (fun q ↦ σ.own q ∨ InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) q ∨ InRegions bl q ∨
+    (d.get? q).isNone)
+  own : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ InRegions bl q
+  live : ∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∧ b ∉ bl
+  threads : SameThreads σ σ'
+
 end
 
 end
@@ -166,6 +178,53 @@ theorem got_free_byte {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {i : Nat
   simp only [BitVec.setWidth_eq] at hv
   rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi)] at hv
   exact hb.trans hv
+
+omit [Kraken.Labels] in
+/-- The live blocks are distinct. -/
+theorem live_nodup {σ : RtState} {d : DataMem} (la : LiveApart σ d) : σ.live.Nodup := by
+  refine List.Pairwise.imp_of_mem (fun {a b} ha _ hab e ↦ ?_) la.2.1
+  subst e
+  have := (la.2.2 a ha).2.2.2.2.1
+  unfold Apart at hab
+  omega
+
+theorem XFree.frees {rt : Runtime} {S : Nat} {F : BitVec 64} {σ σ' : RtState} {d d' : DataMem} {b : BitVec 64 × Nat}
+    (x : XFree rt S F σ d σ' d' b) (la : LiveApart σ d) : XFrees rt S F σ d σ' d' [b] := by
+  have e : ∀ {q}, InRegions [b] q ↔ InRange b.1 b.2 q := fun {q} ↦
+    ⟨fun ⟨r, hr, hq⟩ ↦ List.mem_singleton.mp hr ▸ hq, fun hq ↦ ⟨b, List.mem_singleton_self _, hq⟩⟩
+  exact
+    { kept := fun q hn ↦ x.kept q fun h ↦ hn (h.imp_right e.mpr)
+      rt := x.rt
+      same := fun q hn ↦ x.same q fun h ↦ hn (h.imp_right (Or.imp_right (Or.imp_left e.mpr)))
+      own := fun q hq ↦ (x.own q hq).imp_right (Or.imp_right e.mpr)
+      live := fun b' ↦ by rw [x.live, (live_nodup la).mem_erase_iff, List.mem_singleton]; exact And.comm
+      threads := x.threads }
+
+section
+variable {rt : Runtime} {S : Nat} {F : BitVec 64} {σ σ' : RtState} {d d' : DataMem} {bl : List (BitVec 64 × Nat)}
+
+/-- `XFree.off` for a call that gives back several blocks. -/
+theorem XFrees.off (x : XFrees rt S F σ d σ' d' bl) (hl : ∀ b ∈ bl, b ∈ σ.live) {q : BitVec 64}
+    (h : (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q) : (d'.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InLive σ' q := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨x.kept q (fun h ↦ h.elim h2 fun ⟨b, hb, hin⟩ ↦ h3 ⟨b, hl b hb, hin⟩) h1, fun ho ↦ ?_, fun ⟨b', hb', hin⟩ ↦
+    h3 ⟨b', ((x.live b').mp hb').1, hin⟩⟩
+  rcases x.own q ho with ho | hn | ⟨b, hb, hin⟩
+  · exact h2 ho
+  · exact isSome_not_isNone h1 hn
+  · exact h3 ⟨b, hl b hb, hin⟩
+
+/-- **A byte that such a call keeps**: mapped, not the runtime's, off the call's stack and in none of the blocks. -/
+theorem XFrees.keepAt (x : XFrees rt S F σ d σ' d' bl) {q : BitVec 64} (hm : (d.get? q).isSome) (ho : ¬ σ.own q)
+    (hs : ¬ InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) q) (hb : ¬ InRegions bl q) : d'.get? q = d.get? q :=
+  x.same q fun h' ↦ by
+    rcases h' with h' | h' | h' | h'
+    · exact ho h'
+    · exact hs h'
+    · exact hb h'
+    · exact isSome_not_isNone hm h'
+
+end
 
 /-- **A mapped byte that is not the runtime's and in no live block stays so over a free.** -/
 theorem XFree.off {rt : Runtime} {S : Nat} {F : BitVec 64} {σ σ' : RtState} {d d' : DataMem} {b : BitVec 64 × Nat}
@@ -400,6 +459,8 @@ end
 end
 
 #guard_axioms got_free_byte
+#guard_axioms XFree.frees
+#guard_axioms XFrees.off
 #guard_axioms XFree.off
 #guard_axioms XFree.rsRt
 #guard_axioms xd_free
