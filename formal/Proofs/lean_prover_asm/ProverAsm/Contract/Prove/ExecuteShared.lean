@@ -145,7 +145,7 @@ def ExecuteWithShared [Host] {Trace Block : Type} (V : ExecVocab) (PR : ProgramR
 
 /-- **`prove_execution`'s contract for its call in `cpu::prove`'s run from `m0`**: `ProveExecutionFreedSpec` with the
 shared memory; the blocks `F` of the run's and the lanes' freed, besides those of the shared memory; at the entry
-`RunSeg` from `m0`. -/
+`SegCall` and `SegReads` from `m0`. -/
 def ProveExecutionShared [Host] {Trace Block : Type} (V : ExecVocab) (Z : BitVec 64 → Prop) (σ0 : RtState)
     (m0 : MachineData) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (x : Input) : Prop :=
@@ -155,7 +155,9 @@ def ProveExecutionShared [Host] {Trace Block : Type} (V : ExecVocab) (Z : BitVec
       (fun m ↦ ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧
         SharedAt V S σ H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)]
             m ∧
-        (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) ∧ RunSeg Z σ0 m0 σ m ∧ HeldIn Z σ0 m0 σ H)
+        (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) ∧
+        SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .rdx, 296), (reg m .rcx, 24)] σ m ∧
+        SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ HeldIn Z σ0 m0 σ H)
       (fun m m' ↦ ∃ (σ' : RtState) (H' : BitVec 64 → Prop) (F : List HeapBlock), SharedStep V rt S σ σ' H H'
           (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .rdx) 296 p ∨ InRange (reg m .rcx) 24 p ∨
             ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) (fun b ↦ b ∈ F ∨ V.frees σ m.dmem H b) m m' ∧
@@ -392,14 +394,16 @@ theorem ProveExecutionShared.seg
     (h : ProveExecutionShared V (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR C XR rt S x) :
     ProveExecutionSeg Z (view σ0 H0 (outKept σ0 m0 H0)) m0 PR C XR
         (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S x := by
-  rintro σ program bl e ks ebl kbl ρ hrun m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩, h14⟩
+  rintro σ program bl e ks ebl kbl ρ hrun m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩, h14', h15⟩
+  have h14 := h14'.1
   obtain ⟨r, H, rfl, hr, hs, hx, hst⟩ := rtPre_unview h1
   obtain ⟨hc, hL⟩ := callerObjs_unview h12
   have hbl : ∀ b ∈ bl ++ ebl ++ kbl, b ∈ r.live ∧ ¬ Meets H b := fun b hb ↦ mem_view.mp (h6 b hb)
   have hsub : ∀ b ∈ ebl ++ kbl, b ∈ bl ++ ebl ++ kbl := fun b hb ↦ by
     rw [List.append_assoc]; exact List.mem_append_right _ hb
   refine (h r H program bl e ks ebl kbl ρ hrun m ⟨⟨⟨hr, h2, h3, h4, h5, fun b hb ↦ (hbl b hb).1, h7, h8, h9, h10, h11,
-    hc⟩, h13⟩, ⟨hs, fun p hp ↦ ⟨hst p (.inl hp), hL p hp⟩⟩, fun b hb ↦ (hbl b hb).2, h14.unview hx,
+    hc⟩, h13⟩, ⟨hs, fun p hp ↦ ⟨hst p (.inl hp), hL p hp⟩⟩, fun b hb ↦ (hbl b hb).2, h14'.unview hx,
+    fun q hq ↦ (h15 q hq).imp_left heapByte_unview,
     fun q hq ↦ heapByte_unview (h14.own q (.inr (.inl hq))).heap⟩).mono
       fun _ ht ↦ ht.imp_left fun ⟨a, b, σ', H', F, hS, e1, rbl, e6, e7, e8, e9⟩ ↦
         ⟨a, b, view σ' H' (outKept σ0 m0 H0), ⟨F, hS.toPost hs (hS.fixed hs

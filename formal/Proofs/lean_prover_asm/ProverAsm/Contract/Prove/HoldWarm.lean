@@ -394,6 +394,26 @@ structure WarmStart (b : ProverX64V3Clmul.Shim.Ctx) (R : BitVec 64 → Prop) (tb
   threads : ∀ i, 0 < i → i < T →
     ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
 
+/-- **A warm state** `m₀`, the runtime at `σ₀`, from which the assembly holds the warm set: `WarmStart` without the
+facts on the call's objects. `m₀` is Prove's entry (`WarmStart.base`), or a later state, after code that dispatched
+(`WarmRestart.lean`). `n` to `cap` are the image's names for the call at `m₀`. -/
+structure WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
+    (buf : BitVec 64) (cap T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) : Prop where
+  image : CallImage proveImage σ₀ tb off n unit R buf cap m₀
+  poolReady : PoolReady σ₀ T pool wp cell sc m₀.dmem
+  tbs : sc.tbs 0 = tb
+  offEq : sc.off = off
+  inTask : ProverAsm.Runtime.WordAt m₀.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
+  hole : HoleUnmapped m₀.dmem
+  cells : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q
+  threads : ∀ i, 0 < i → i < T →
+    ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
+
+theorem WarmStart.base {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {tb : BitVec 64} {off T : Nat}
+    {pool wp cell : BitVec 64} {sc : Scratches} (W : WarmStart b R tb off T pool wp cell sc) :
+    WarmBase b.σ₀ b.m0 tb off (frameSize + b.S) 1 R b.buf b.cap T pool wp cell sc :=
+  ⟨W.image, W.poolReady, W.tbs, W.offEq, W.inTask, W.hole, W.cells, W.threads⟩
+
 /-- What a warm call of Prove holds from its entry. -/
 noncomputable abbrev WarmStart.set (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) : HoldSet := warmHold b.σ₀ tb T pool wp sc b.m0.dmem

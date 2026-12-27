@@ -1,15 +1,15 @@
 module
 
-public import ProverAsm.Contract.Prove.HoldWarm
+public import ProverAsm.Contract.Prove.HoldMore
 public import ProverAsm.Contract.Prove.LayoutHeld
 import ProverAsm.Heavy
 
 /-!
 # `layout_of`'s contract in a warm call
 
-`WarmStart.layoutOf`: `prove_execution_to_build` and the theorems on it take `LayoutOfSpec` at the runtime that holds
-the warm set. The warm set has the image's bytes, so this premise follows from `LayoutOfImageSpec` at `rt`, the contract
-that is to be proved from the code of `layout_of`.
+`WarmBase.holdsLayout`: the warm set has the image's bytes that `layout_of` reads, and so has a larger set
+(`HoldsImage.add`). So `prove_execution_to_build` and the theorems on it take `LayoutOfImageSpec` at `rt`, the contract
+that is to be proved from the code of `layout_of` (`layoutOfSpec_hold`).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -40,25 +40,27 @@ theorem FileAt.of_sub {d : DataMem} (h : FileAt J d) (hs : I.Sub J) : FileAt I d
 end
 
 public section
-variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {tb cell pool wp : BitVec 64} {off T : Nat}
-  {sc : Scratches} {rt : Runtime} {S : Nat}
+variable [Host] {σ₀ : RtState} {m₀ : MachineData} {R : BitVec 64 → Prop} {tb cell pool wp buf : BitVec 64}
+  {off n unit cap T : Nat} {sc : Scratches} {H : HoldSet} {E : BitVec 64 → Prop} {d : DataMem} {I : Image}
 
 /-- The warm set holds what `layout_of` reads. -/
-theorem WarmStart.holdsLayout (W : WarmStart b R tb off T pool wp cell sc) :
-    HoldsImage layoutImage (WarmStart.set b tb T pool wp sc) where
+theorem WarmBase.holdsLayout (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
+    HoldsImage layoutImage (warmHold σ₀ tb T pool wp sc m₀.dmem) where
   link := W.image.link.of_sub layout_sub_prove
   file := W.image.file.of_sub layout_sub_prove
   held r hr q hq := by
     have hx : FixedByte q := ⟨r, layout_sub_prove.fixed hr, hq⟩
     exact ⟨.inr (.inl (.inl hx)), hole_isSome W.hole (fixedByte_isSome W.image hx)⟩
 
-/-- **`layout_of`'s contract in a warm call**, from the contract that reads the image. -/
-theorem WarmStart.layoutOf (W : WarmStart b R tb off T pool wp cell sc) (h : LayoutOfImageSpec rt S) :
-    LayoutOfSpec (rt.hold (WarmStart.set b tb T pool wp sc)) S := layoutOfSpec_hold h W.holdsLayout
+/-- More held bytes, in a memory `d` where the first ones are as before, hold the image too. -/
+theorem HoldsImage.add (h : HoldsImage I H) (hs : ∀ q, H.F q → d.get? q = H.d₀.get? q) : HoldsImage I (H.add E d) where
+  link := h.link
+  file := h.file.of_same fun r hr q hq ↦ hs q (h.held r hr q hq).1
+  held r hr q hq := ⟨.inl (h.held r hr q hq).1, (h.held r hr q hq).2⟩
 
 end
 
-#guard_axioms WarmStart.holdsLayout
-#guard_axioms WarmStart.layoutOf
+#guard_axioms WarmBase.holdsLayout
+#guard_axioms HoldsImage.add
 
 end ProverAsm.Contract.Prove.EntryImage
