@@ -74,7 +74,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   have hK : ∀ q, mulKr C m q → ¬ InRange C.it 1 q ∧ ¬ C.Hdr .mul q := fun q hq ↦
     ⟨hq.2, by obtain ⟨⟨t, ht', -, hnh⟩, -⟩ := hq; exact hnh .mul ht'⟩
   have d := tab_drop_at (tb := .mul) h hfree (by decide) (by decide) hK mulDropCode (mulDropSeg_placed hcode) e44 hE
-    (r.toT h.toAppendCallPre hE) hk hm hx
+    (MRaw.toT h.toAppendCallPre hE r) hk hm hx
   rw [e13] at d
   exact d
 
