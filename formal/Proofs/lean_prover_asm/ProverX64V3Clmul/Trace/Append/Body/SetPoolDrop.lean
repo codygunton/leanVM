@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetPoolEnd
 /-!
 # The pooled `SET` dispatch's frees, to the next table's entry (x86-64)
 
-`mul_poolDrop` for the `SET` table: from `.LRowSetAppend_311` after the release (`XRelW`), through the fix-up (`set_poolEnd`, to
+`drow_poolDrop` for the `SET` table: from `.LRowSetAppend_311` after the release (`XRelW`), through the fix-up (`set_poolEnd`, to
 `XJEndGC setFC`) and the frees (`xd_44G`, `xd_103G` on `setDropCode`, `free`'s contract `FreeSpec`) to `.LRowSetAppend_321`, block
 391. The runtime's state for the frees is the one `DrainEnd` returns (`σ2`, its `RtStep`), not the job's `σ`.
 
@@ -379,7 +379,7 @@ end
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
 
-/-- **The pooled `SET` dispatch from its opening `o` to its frees' end** (`AtMOpen.dropped` for the `SET` table):
+/-- **The pooled `SET` dispatch from its opening `o` to its frees' end** (`AtDOpen.dropped` for the `SET` table):
 `AtSOpen.release` (the one dispatch, its `Woken`, `Waited` and `DrainEnd` to `σ2` and `l2`, and the release to
 `.LRowSetAppend_311`), then `set_poolDrop` (the fix-up, `dst`'s and the tasks' frees from `σ2`) to `.LRowSetAppend_321`. The rows done
 at `s'` are `set_poolEnd`'s. -/

@@ -1,25 +1,21 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.MulPool
-public import ProverX64V3Clmul.Trace.Append.Body.MulOpenCert
-public import ProverX64V3Clmul.Trace.Append.Body.MulInline
+public import ProverX64V3Clmul.Trace.Append.Body.DrowPoolOpen
 
 /-!
-# The `MUL` window's site at its opening (x86-64)
+# A `.drow` table's window's site at its opening (x86-64)
 
-`AtMOpen`: the `MUL` table's opening store (`mul_pool_open`'s end): the loop's end facts from `m0` (`MLoopEndAt`), `POOL`'s
-test `st` (`MPool`), the lock's machine `mL` (its memory `st`'s) and `OpenG` from there for the `MUL` table's task count.
+`AtDOpen`: the table's opening store (`drow_pool_open`'s end): the loop's end facts from `m0` (`TLoopEndAt`), `POOL`'s test `st`
+(`DPool`), the lock's machine `mL` (its memory `st`'s) and `OpenG` from there for the table's task count.
 
-What the window's check (`mcert`) reads at the opening, as `AtXOpen.cert` says it for the `XOR` table:
+What the window's check (`DrowPool.cert`) reads at the opening:
 
-- `MPool.pb`: a byte of the pool's memory or a worker's (`PoolBytes`) at `st` is `m0`'s, mapped there, off `low` (`MPubAt.keep`;
-  not loose at the entry, so mapped at `m0` and not `σL`'s, `PoolWay.since`).
-- `AtMOpen.cert`: the array's address and length (`PoolWay.workers`, `len` at `m0`), `syscall`'s GOT slot (`RtAt` in the job's
-  resize state, `AState.rs`), the generation, RSP, R13, the direction flag, the zones mapped but the records and the own slot,
-  and a started worker's handle: `PoolWay.since.started` from the entry's `PoolLive` (a worker started since has the entry
-  runtime's handle).
-- `AtMOpen.recd`, `AtMOpen.slot8`: the records mapped; the frame's word at `F + 8` is `IN_TASK`'s address (`MLoopEndAt`, kept by
-  the resize's frame, the job's words, `IN_TASK`'s set and `OpenG`).
+- `DPool.pb`: a byte of the pool's memory or a worker's (`PoolBytes`) at `st` is `m0`'s, mapped there, off `low`
+  (`TLoopEndAt.pubKeep`; not loose at the entry, so mapped at `m0` and not `σL`'s, `PoolWay.since`).
+- `AtDOpen.cert`: the array's address and length, `syscall`'s GOT slot, the generation, RSP, R13, the direction flag, the zones
+  mapped but the records and the own slot, and a started worker's handle.
+- `AtDOpen.slot8`: the frame's word at `F + 8` is `IN_TASK`'s address; `AtDOpen.mapAll`: every zone mapped.
+- `AtDOpen.sat`, `AtDOpen.quietOpen`: the check's state, and `QuietOpen` for the site.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -32,17 +28,18 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 section
 variable [Host]
 
-/-- **At the `MUL` table's opening store** (`movq $0, 256(%r13)`, block 183's directive 8): `mul_pool_open`'s end. -/
-def AtMOpen (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (o : MachineState) : Prop :=
+/-- **At the table's opening store** (`movq $0, 256(%r13)`, the window's directive 8): `drow_pool_open`'s end. -/
+def AtDOpen {D : DrowTab} (P : DrowPool D) (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData)
+    (o : MachineState) : Prop :=
   ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
-    (st : MachineState) (mL : MachineData), MLoopEndAt rt S C m σT d0 m0 σL hv l ∧
-    MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st ∧ mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧ mL.df = false ∧
-    o.pc = Host.addrOf (K0 + b183Offset + 8) ∧ 2 ≤ (C.Q .mul).idx (C.Q .mul).P 0 ∧
-    OpenG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mL o.data
+    (st : MachineState) (mL : MachineData), TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l ∧
+    DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st ∧ mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧ mL.df = false ∧
+    o.pc = Host.addrOf (K0 + P.oWin + 8) ∧ 2 ≤ (C.Q D.t).idx (C.Q D.t).P 0 ∧
+    OpenG C 24 D.t ((C.Q D.t).idx (C.Q D.t).P 0) mL o.data
 
-/-- **The `MUL` site at the opening, with its slot's value**: `xopenCtx` for `mcert`, `sl 8` `IN_TASK`'s address. -/
-def mctx [Kraken.Labels] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
-  { xopenCtx C Sd mcert C.σ.thr o with sl := fun o' ↦ if o' = 8 then C.it else 0 }
+/-- **The site at the opening, with its slot's value**: `xopenCtx` for `P.cert`, `sl 8` `IN_TASK`'s address. -/
+def DrowPool.ctx [Kraken.Labels] {D : DrowTab} (P : DrowPool D) (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
+  { xopenCtx C Sd P.cert C.σ.thr o with sl := fun o' ↦ if o' = 8 then C.it else 0 }
 
 end
 
@@ -51,12 +48,12 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
+variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
 
-/-- **A byte of the pool's or a worker's memory at the `MUL` table's `POOL` test** is `m0`'s, mapped there, off `low`. -/
-theorem MPool.pb (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
-    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
-    {st : MachineState} (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) {q : BitVec 64}
+/-- **A byte of the pool's or a worker's memory at the table's `POOL` test** is `m0`'s, mapped there, off `low`. -/
+theorem DPool.pb (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
+    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
+    {st : MachineState} (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {q : BitVec 64}
     (hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q) :
     st.data.dmem.get? q = m0.dmem.get? q ∧ (m0.dmem.get? q).isSome ∧ ¬ low C.F S q := by
   have hP := h.toAppendCallPre
@@ -75,19 +72,19 @@ theorem MPool.pb (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtS
     · exact inR hrg hin
   have hm0 : (m0.dmem.get? q).isSome := w0.since.kept q hloose (E.poolBytes_mapped hT hpb)
   have hlo : ¬ low C.F S q := fun hl ↦ hsh.1 (hP.low_scr hl)
-  refine ⟨MPubAt.keep hE hF hs.2.2.2 hm0 (fun h' ↦ hloose (w0.since.own q h')) hlo (fun hh ↦ ?_)
+  refine ⟨TLoopEndAt.pubKeep hE hF hs.2.2.2 hm0 (fun h' ↦ hloose (w0.since.own q h')) hlo (fun hh ↦ ?_)
     (fun ⟨b, hb', hin⟩ ↦ inR (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))))) hin)
     (fun hi ↦ inR (r := (C.it, 1)) (List.mem_cons_of_mem _ List.mem_cons_self) hi), hm0, hlo⟩
-  have hh' : C.Hdr .mul q := show InRange _ 32 q by
+  have hh' : C.Hdr D.t q := show InRange _ 32 q by
     have hw : InRange _ 24 q := hh
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
-  exact inR (r := (C.sf, 192)) List.mem_cons_self (Tbl.hdr_rows h.sfNw .mul hh')
+  exact inR (r := (C.sf, 192)) List.mem_cons_self (Tbl.hdr_rows h.sfNw D.t hh')
 
-/-- **A byte of the frame at the `MUL` table's `POOL` test**, below `F + 96` or from `F + 152`, is the tasks' end's. -/
-theorem MPool.frame (h : AppendCallSite rt S Sw Sd C m) {σT : RtState} {d0 : DataMem} {st : MachineState}
-    (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) {o n : Nat}
+/-- **A byte of the frame at the table's `POOL` test**, below `F + 96` or from `F + 152`, is the tasks' end's. -/
+theorem DPool.frame (h : AppendCallSite rt S Sw Sd C m) {σT : RtState} {d0 : DataMem} {st : MachineState}
+    (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {o n : Nat}
     (hon : o + n ≤ 96 ∨ (152 ≤ o ∧ o + n ≤ 168)) {q : BitVec 64} (hq : InRange (slot C.F o) n q) :
     st.data.dmem.get? q = d0.get? q := by
   have hP := h.toAppendCallPre
@@ -106,7 +103,7 @@ theorem MPool.frame (h : AppendCallSite rt S Sw Sd C m) {σT : RtState} {d0 : Da
     bv_omega
   exact ha.frame q hin
 
-/-- **`Ctx.Ok` for a window's site** whose certificate's own slots are `[8]` (`xcert`, `mcert`), for the call's pool, array,
+/-- **`Ctx.Ok` for a window's site** whose certificate's own slots are `[8]` (`xcert`, `P.cert`), for the call's pool, array,
 frame, workers, `drain`'s stack and records: from the entry's facts alone. -/
 theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
     {K : Open.Ctx} (hp : K.p = C.p) (hwp : K.wp = C.wp) (hF : K.F = C.F) (hT : K.T = C.T) (hN : K.N = Sd + drainFrame)
@@ -240,23 +237,23 @@ theorem site_ctxOk (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
       | exact (eFG q (.inl h1) h2).elim | exact (eFG q (.inl h2) h1).elim
       | exact (eFG q (.inr h1) h2).elim | exact (eFG q (.inr h2) h1).elim
 
-/-- **A low byte at the `MUL` table's `POOL` test is mapped** (the resize's `RsRt.lowOk` at the job's words, kept). -/
-theorem MPool.lowMapped {σT : RtState} {d0 : DataMem} {st : MachineState}
-    (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) {q : BitVec 64} (hl : low C.F S q) :
+/-- **A low byte at the table's `POOL` test is mapped** (the resize's `RsRt.lowOk` at the job's words, kept). -/
+theorem DPool.lowMapped {σT : RtState} {d0 : DataMem} {st : MachineState}
+    (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {q : BitVec 64} (hl : low C.F S q) :
     (st.data.dmem.get? q).isSome := by
   obtain ⟨s, hj, -, -, -, -, -, -, hk, -, -⟩ := hs.2.2.2
   obtain ⟨-, σ, hc, cp, dp, dJ, ha, -, hkJ, -⟩ := hj
   exact hk q (hkJ q (ha.rs.lowOk q hl).1)
 
-/-- **The `MUL` opening's state for the check**, but the workers' records: what `Open.Sat` and `Open.Mem` ask of `o` for the
-site `xopenCtx C Sd mcert C.σ.thr o.data`, but `Mem.map` at `.recd` and `.own` (`AtXOpen.cert` for the `XOR` table). -/
-theorem AtMOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtMOpen K0 rt S C m o) :
+/-- **The opening's state for the check**, but the workers' records: what `Open.Sat` and `Open.Mem` ask of `o` for the
+site `xopenCtx C Sd P.cert C.σ.thr o.data`, but `Mem.map` at `.recd` and `.own` (`AtXOpen.cert` for the `XOR` table). -/
+theorem AtDOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtDOpen P K0 rt S C m o) :
     Open.Bytes o.data.dmem (C.p + BitVec.ofNat 64 576) 8 C.wp ∧
       Open.Bytes o.data.dmem (C.p + BitVec.ofNat 64 584) 8 (BitVec.ofNat 64 C.T) ∧
       Open.Bytes o.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec ∧
-      Open.Bytes o.data.dmem C.p 8 (xopenCtx C Sd mcert C.σ.thr o.data).g0 ∧
+      Open.Bytes o.data.dmem C.p 8 (xopenCtx C Sd P.cert C.σ.thr o.data).g0 ∧
       o.data.regs.get64 .rsp = C.F ∧ o.data.regs.get64 .r13 = C.p ∧ o.data.df = false ∧
-      (∀ z q, z ≠ .recd → z ≠ .own → (xopenCtx C Sd mcert C.σ.thr o.data).In z q → (o.data.dmem.get? q).isSome) ∧
+      (∀ z q, z ≠ .recd → z ≠ .own → (xopenCtx C Sd P.cert C.σ.thr o.data).In z q → (o.data.dmem.get? q).isSome) ∧
       (∀ i, 0 < i → i < C.T → WordAt o.data.dmem (onceAddr C.wp i) 4 0 →
         Open.Bytes o.data.dmem (C.wp + BitVec.ofNat 64 (24 * i)) 8 (C.σ.thr i)) := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hd, hrspL, hdfL, -, -, x⟩ := ho
@@ -270,7 +267,7 @@ theorem AtMOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hw0, -, -⟩ := id hE
   have w0 : PoolWay rt C m σL l m0.dmem := (hw0 hT).1
   have pb : ∀ {q}, PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q →
-      st.data.dmem.get? q = m0.dmem.get? q ∧ (m0.dmem.get? q).isSome ∧ ¬ low C.F S q := fun hq ↦ MPool.pb h hT hE hs hq
+      st.data.dmem.get? q = m0.dmem.get? q ∧ (m0.dmem.get? q).isSome ∧ ¬ low C.F S q := fun hq ↦ DPool.pb h hT hE hs hq
   have hn1 := (PoolAt.bytes hpa).2
   have lockPool : ∀ {q}, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → InRange C.p ProverAsm.Runtime.poolBytes q :=
     fun hq ↦ BarFix.sub hq (show poolDispatchLock + 4 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)
@@ -304,16 +301,16 @@ theorem AtMOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
     (hP.fixed q (.inl hq)).2.2.2.2 "syscall" hsys i hi (by rw [e]; unfold InRange; simp)
   have hgotS : ∀ i < 8, st.data.dmem.get? (gotAddr "syscall" + BitVec.ofNat 64 i) =
       m0.dmem.get? (gotAddr "syscall" + BitVec.ofNat 64 i) := fun i hi ↦ by
-    refine MPubAt.keep hE hF hs.2.2.2 (hgs.1.1 i hi) (hgs.2.2 i hi) (fun hl ↦ hP.got _ hsys i hi ?_) (fun hh ↦ ?_)
+    refine TLoopEndAt.pubKeep hE hF hs.2.2.2 (hgs.1.1 i hi) (hgs.2.2 i hi) (fun hl ↦ hP.got _ hsys i hi ?_) (fun hh ↦ ?_)
       (fun ⟨b, hb, hin⟩ ↦ ?_) (fun hit ↦ gotFix i hi (CallG.fixed_of (.inr (.inr (.inl hit)))) rfl)
     · unfold low InRange at hl
       unfold InRange
       omega
-    · have hh' : C.Hdr .mul (gotAddr "syscall" + BitVec.ofNat 64 i) := show InRange _ 32 _ by
+    · have hh' : C.Hdr D.t (gotAddr "syscall" + BitVec.ofNat 64 i) := show InRange _ 32 _ by
         have hw : InRange _ 24 _ := hh
         unfold InRange at hw ⊢
         exact Nat.lt_trans hw (by decide)
-      exact gotFix i hi (.inl ⟨.mul, .inl hh'⟩) rfl
+      exact gotFix i hi (.inl ⟨D.t, .inl hh'⟩) rfl
     · exact hP.pre.2.2.2.2.1.2.1 _ (hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))))
         "syscall" hsys i hi hin
   have hgot : WordAt o.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
@@ -348,20 +345,20 @@ theorem AtMOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
   · cases z with
     | pool =>
-      have hq : InRange (xopenCtx C Sd mcert C.σ.thr o.data).p ProverAsm.Runtime.poolBytes q := hq
+      have hq : InRange (xopenCtx C Sd P.cert C.σ.thr o.data).p ProverAsm.Runtime.poolBytes q := hq
       rw [xopenCtx_p] at hq
       have := hpm (q - C.p).toNat hq
       rwa [Open.at_off] at this
     | arr =>
-      have hq : InRange (xopenCtx C Sd mcert C.σ.thr o.data).wp (24 * (xopenCtx C Sd mcert C.σ.thr o.data).T) q := hq
+      have hq : InRange (xopenCtx C Sd P.cert C.σ.thr o.data).wp (24 * (xopenCtx C Sd P.cert C.σ.thr o.data).T) q := hq
       rw [xopenCtx_wp, xopenCtx_T] at hq
       rw [hArr q hq]
       exact arrM q hq
     | recd => exact absurd rfl h1
     | own => exact absurd rfl h2
     | stk =>
-      have hq : InRange ((xopenCtx C Sd mcert C.σ.thr o.data).F - 8#64 - BitVec.ofNat 64 (xopenCtx C Sd mcert C.σ.thr o.data).N)
-          ((xopenCtx C Sd mcert C.σ.thr o.data).N + 8) q := hq
+      have hq : InRange ((xopenCtx C Sd P.cert C.σ.thr o.data).F - 8#64 - BitVec.ofNat 64 (xopenCtx C Sd P.cert C.σ.thr o.data).N)
+          ((xopenCtx C Sd P.cert C.σ.thr o.data).N + 8) q := hq
       rw [xopenCtx_F, xopenCtx_N] at hq
       have hsd : Sd + drainFrame ≤ S := hP.sd
       have hl : low C.F S q := by
@@ -370,7 +367,7 @@ theorem AtMOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
         unfold drainFrame at hsd hq
         unfold low InRange at *
         bv_omega
-      exact x.kept _ (by rw [hd]; exact MPool.lowMapped hs hl)
+      exact x.kept _ (by rw [hd]; exact DPool.lowMapped hs hl)
     | got =>
       have hq : InRange (gotAddr "syscall") 8 q := hq
       have := hgot.1 (q - gotAddr "syscall").toNat hq
@@ -390,13 +387,13 @@ theorem AtMOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
       show BitVec.ofNat 64 (wordOf o.data.dmem (C.wp + BitVec.ofNat 64 (24 * i)) 8) =
         BitVec.ofNat 64 (wordOf m0.dmem (C.wp + BitVec.ofNat 64 (24 * i)) 8)
       rw [wordOf_congr fun j hj ↦ hArr _ (harrB j hj)]
-    have hb := Open.thr_bytes (K := xopenCtx C Sd mcert C.σ.thr o.data) (d := o.data.dmem) (j := i) (x := C.σ.thr i)
+    have hb := Open.thr_bytes (K := xopenCtx C Sd P.cert C.σ.thr o.data) (d := o.data.dmem) (j := i) (x := C.σ.thr i)
       (fun j hj ↦ by rw [xopenCtx_wp, hArr _ (harrB j hj)]; exact arrM _ (harrB j hj)) (by rw [xopenCtx_wp]; exact heq)
     rwa [xopenCtx_wp] at hb
 
-/-- **The frame's word at `F + 8` at the `MUL` opening is `IN_TASK`'s address**: the tasks' end's (`MLoopEndAt`), kept by
-the resize's frame, the job's words and `IN_TASK`'s set (`MPool.frame`) and by the lock, the guard and the window (`OpenG`). -/
-theorem AtMOpen.slot8 {o : MachineState} (ho : AtMOpen K0 rt S C m o) (h : AppendCallSite rt S Sw Sd C m) :
+/-- **The frame's word at `F + 8` at the opening is `IN_TASK`'s address**: the tasks' end's (`TLoopEndAt`), kept by
+the resize's frame, the job's words and `IN_TASK`'s set (`DPool.frame`) and by the lock, the guard and the window (`OpenG`). -/
+theorem AtDOpen.slot8 {o : MachineState} (ho : AtDOpen P K0 rt S C m o) (h : AppendCallSite rt S Sw Sd C m) :
     WordAt o.data.dmem (slot C.F 8) 8 C.it.toNat := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hd, -, -, -, -, x⟩ := ho
   have hT : 2 ≤ C.T := hs.2.2.1
@@ -409,7 +406,7 @@ theorem AtMOpen.slot8 {o : MachineState} (ho : AtMOpen K0 rt S C m o) (h : Appen
   have hl : low C.F S (slot C.F 8 + BitVec.ofNat 64 i) := slot_range_low hF (by omega) hq
   have poolOff : ¬ InRange C.p ProverAsm.Runtime.poolBytes (slot C.F 8 + BitVec.ofNat 64 i) := fun hp ↦
     (E.shared.2.2.2.1 _ (.inl (.inl ⟨hT, .inl hp⟩))).1 (hP.low_scr hl)
-  refine (x.same _ fun hw ↦ ?_).trans (by rw [hd]; exact MPool.frame h hs (by omega) hq)
+  refine (x.same _ fun hw ↦ ?_).trans (by rw [hd]; exact DPool.frame h hs (by omega) hq)
   rcases hw with hw | hw | hw
   · exact poolOff (BarFix.sub hw (show poolDispatchLock + 4 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))
   · have := hF.lo
@@ -418,13 +415,13 @@ theorem AtMOpen.slot8 {o : MachineState} (ho : AtMOpen K0 rt S C m o) (h : Appen
     bv_omega
   · exact poolOff hw.win.pool.1
 
-/-- **`Open.Mem.map` at the `MUL` opening, all six zones**, for the site `xopenCtx C Sd mcert C.σ.thr o.data`: `AtMOpen.cert`
-and the records (a worker's memory, `MPool.pb`) and the own slot (the frame) mapped. -/
-theorem AtMOpen.mapAll (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtMOpen K0 rt S C m o)
-    (hT : (xopenCtx C Sd mcert C.σ.thr o.data).T = C.T) (hthr : (xopenCtx C Sd mcert C.σ.thr o.data).thr = C.σ.thr)
-    (hF : (xopenCtx C Sd mcert C.σ.thr o.data).F = C.F) (hC : (xopenCtx C Sd mcert C.σ.thr o.data).C = mcert) :
-    ∀ z q, (xopenCtx C Sd mcert C.σ.thr o.data).In z q → (o.data.dmem.get? q).isSome := by
-  have hc := (AtMOpen.cert (Sd := Sd) h ho).2.2.2.2.2.2.2.1
+/-- **`Open.Mem.map` at the opening, all six zones**, for the site `xopenCtx C Sd P.cert C.σ.thr o.data`: `AtDOpen.cert`
+and the records (a worker's memory, `DPool.pb`) and the own slot (the frame) mapped. -/
+theorem AtDOpen.mapAll (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtDOpen P K0 rt S C m o)
+    (hT : (xopenCtx C Sd P.cert C.σ.thr o.data).T = C.T) (hthr : (xopenCtx C Sd P.cert C.σ.thr o.data).thr = C.σ.thr)
+    (hF : (xopenCtx C Sd P.cert C.σ.thr o.data).F = C.F) (hC : (xopenCtx C Sd P.cert C.σ.thr o.data).C = P.cert) :
+    ∀ z q, (xopenCtx C Sd P.cert C.σ.thr o.data).In z q → (o.data.dmem.get? q).isSome := by
+  have hc := (AtDOpen.cert (Sd := Sd) h ho).2.2.2.2.2.2.2.1
   obtain ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hd, -, -, -, -, x⟩ := ho
   have hT2 : 2 ≤ C.T := hs.2.2.1
   have hP := h.toAppendCallPre
@@ -434,7 +431,7 @@ theorem AtMOpen.mapAll (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (h
     obtain ⟨i, h0, hi, hq⟩ := hq
     rw [hT] at hi
     rw [hthr] at hq
-    have e := MPool.pb h hT2 hE hs (q := q) (.inr (.inr ⟨hT2, .inl ⟨i, h0, hi, .inl hq⟩⟩))
+    have e := DPool.pb h hT2 hE hs (q := q) (.inr (.inr ⟨hT2, .inl ⟨i, h0, hi, .inl hq⟩⟩))
     exact x.kept _ (by rw [hd, e.1]; exact e.2.1)
   by_cases hw : z = .own
   · subst hw
@@ -443,29 +440,29 @@ theorem AtMOpen.mapAll (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (h
     rw [hF] at hq
     have hoff : off = 8 := List.mem_singleton.mp hoff
     subst hoff
-    exact x.kept _ (by rw [hd]; exact MPool.lowMapped hs (slot_range_low hP.frameFit (by omega) hq))
+    exact x.kept _ (by rw [hd]; exact DPool.lowMapped hs (slot_range_low hP.frameFit (by omega) hq))
   exact hc z q hr hw hq
 
-/-- **The check's state at the `MUL` opening** (`Open.sat_open`), for the site `mctx`: the pool in R13, no own slot holding it. -/
-theorem AtMOpen.sat {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtMOpen K0 rt S C m o)
-    (hp : (xopenCtx C Sd mcert C.σ.thr o.data).p = C.p) (hwp : (xopenCtx C Sd mcert C.σ.thr o.data).wp = C.wp)
-    (hF : (xopenCtx C Sd mcert C.σ.thr o.data).F = C.F) (hT : (xopenCtx C Sd mcert C.σ.thr o.data).T = C.T)
-    (hthr : (xopenCtx C Sd mcert C.σ.thr o.data).thr = C.σ.thr) (hC : (xopenCtx C Sd mcert C.σ.thr o.data).C = mcert)
-    (hini : (xopenCtx C Sd mcert C.σ.thr o.data).ini = fun r ↦ o.data.regs.get64 r) :
-    Open.Sat (mctx C Sd o.data) 0 1#64 (Open.openSt .r13 [] mcert) o.data := by
-  obtain ⟨hwpB, hlenB, hgotB, hg0, hrsp, hr13, hdf, -, hhdl⟩ := AtMOpen.cert h ho
-  have hmap := AtMOpen.mapAll h ho hT hthr hF hC
-  have h8 := AtMOpen.slot8 ho h
-  have hp' : (mctx C Sd o.data).p = C.p := hp
-  have hwp' : (mctx C Sd o.data).wp = C.wp := hwp
-  have hF' : (mctx C Sd o.data).F = C.F := hF
-  have hT' : (mctx C Sd o.data).T = C.T := hT
-  have hthr' : (mctx C Sd o.data).thr = C.σ.thr := hthr
-  have hC' : (mctx C Sd o.data).C = mcert := hC
-  have hsl : (mctx C Sd o.data).sl 8 = C.it := by
+/-- **The check's state at the opening** (`Open.sat_open`), for the site `mctx`: the pool in R13, no own slot holding it. -/
+theorem AtDOpen.sat {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtDOpen P K0 rt S C m o)
+    (hp : (xopenCtx C Sd P.cert C.σ.thr o.data).p = C.p) (hwp : (xopenCtx C Sd P.cert C.σ.thr o.data).wp = C.wp)
+    (hF : (xopenCtx C Sd P.cert C.σ.thr o.data).F = C.F) (hT : (xopenCtx C Sd P.cert C.σ.thr o.data).T = C.T)
+    (hthr : (xopenCtx C Sd P.cert C.σ.thr o.data).thr = C.σ.thr) (hC : (xopenCtx C Sd P.cert C.σ.thr o.data).C = P.cert)
+    (hini : (xopenCtx C Sd P.cert C.σ.thr o.data).ini = fun r ↦ o.data.regs.get64 r) :
+    Open.Sat (P.ctx C Sd o.data) 0 1#64 (Open.openSt .r13 [] P.cert) o.data := by
+  obtain ⟨hwpB, hlenB, hgotB, hg0, hrsp, hr13, hdf, -, hhdl⟩ := AtDOpen.cert h ho
+  have hmap := AtDOpen.mapAll h ho hT hthr hF hC
+  have h8 := AtDOpen.slot8 ho h
+  have hp' : (P.ctx C Sd o.data).p = C.p := hp
+  have hwp' : (P.ctx C Sd o.data).wp = C.wp := hwp
+  have hF' : (P.ctx C Sd o.data).F = C.F := hF
+  have hT' : (P.ctx C Sd o.data).T = C.T := hT
+  have hthr' : (P.ctx C Sd o.data).thr = C.σ.thr := hthr
+  have hC' : (P.ctx C Sd o.data).C = P.cert := hC
+  have hsl : (P.ctx C Sd o.data).sl 8 = C.it := by
     show (if (8 : Nat) = 8 then C.it else 0) = C.it
     simp
-  have hst := Open.sat_open (K := mctx C Sd o.data) (pR := .r13) (ps := [])
+  have hst := Open.sat_open (K := P.ctx C Sd o.data) (pR := .r13) (ps := [])
     (d := o.data) ⟨by rw [hp', hwp']; exact hwpB, by rw [hp', hT']; exact hlenB, hgotB, fun z q hq ↦ hmap z q hq,
       fun i h0 hi ho' ↦ by
         rw [hT'] at hi
@@ -482,30 +479,30 @@ theorem AtMOpen.sat {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineS
   rw [hC'] at hst
   exact hst
 
-/-- **`QuietOpen` for the `MUL` site** at the opening, from `Open.quietOpen_view` on `mcert`, for the site `mctx` and a runtime
+/-- **`QuietOpen` for the site** at the opening, from `Open.quietOpen_view` on `P.cert`, for the site `mctx` and a runtime
 `σ` with the entry's threads. -/
-theorem AtMOpen.quietOpen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {o : MachineState}
-    (ho : AtMOpen K0 rt S C m o)
-    (hp : (xopenCtx C Sd mcert C.σ.thr o.data).p = C.p) (hwp : (xopenCtx C Sd mcert C.σ.thr o.data).wp = C.wp)
-    (hF : (xopenCtx C Sd mcert C.σ.thr o.data).F = C.F) (hT : (xopenCtx C Sd mcert C.σ.thr o.data).T = C.T)
-    (hN : (xopenCtx C Sd mcert C.σ.thr o.data).N = Sd + drainFrame)
-    (hthr : (xopenCtx C Sd mcert C.σ.thr o.data).thr = C.σ.thr) (hC : (xopenCtx C Sd mcert C.σ.thr o.data).C = mcert)
-    (hini : (xopenCtx C Sd mcert C.σ.thr o.data).ini = fun r ↦ o.data.regs.get64 r)
+theorem AtDOpen.quietOpen (hX : P.Ok) {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {o : MachineState}
+    (ho : AtDOpen P K0 rt S C m o)
+    (hp : (xopenCtx C Sd P.cert C.σ.thr o.data).p = C.p) (hwp : (xopenCtx C Sd P.cert C.σ.thr o.data).wp = C.wp)
+    (hF : (xopenCtx C Sd P.cert C.σ.thr o.data).F = C.F) (hT : (xopenCtx C Sd P.cert C.σ.thr o.data).T = C.T)
+    (hN : (xopenCtx C Sd P.cert C.σ.thr o.data).N = Sd + drainFrame)
+    (hthr : (xopenCtx C Sd P.cert C.σ.thr o.data).thr = C.σ.thr) (hC : (xopenCtx C Sd P.cert C.σ.thr o.data).C = P.cert)
+    (hini : (xopenCtx C Sd P.cert C.σ.thr o.data).ini = fun r ↦ o.data.regs.get64 r)
     (hbud : rt.budget ≤ Sd + drainFrame) {slot : BitVec 64 → Prop}
     (hslot : ∀ q, InRange (C.F + BitVec.ofNat 64 8) 8 q → slot q)
     {σ : RtState} (hσ : σ.thr = C.σ.thr) :
       QuietOpen Host.exe rt Sd C.T C.wp σ slot (fun _ ↦ False) o
-        ((mctx C Sd o.data).view mfin (Host.addrOf (K0 + mcert.call + 1)) o.data)
-        (fun st ↦ ∃ r, Open.Pos ((mctx C Sd o.data).seen mfin (Host.addrOf (K0 + mcert.call + 1)) o.data) mfin code K0 mhead 60
+        ((P.ctx C Sd o.data).view P.fin (Host.addrOf (K0 + P.cert.call + 1)) o.data)
+        (fun st ↦ ∃ r, Open.Pos ((P.ctx C Sd o.data).seen P.fin (Host.addrOf (K0 + P.cert.call + 1)) o.data) P.fin code K0 P.head 60
           r st)
-        (Open.bound ((mctx C Sd o.data).seen mfin (Host.addrOf (K0 + mcert.call + 1)) o.data) mfin code K0 mhead 60) := by
-  have hp' : (mctx C Sd o.data).p = C.p := hp
-  have hwp' : (mctx C Sd o.data).wp = C.wp := hwp
-  have hF' : (mctx C Sd o.data).F = C.F := hF
-  have hT' : (mctx C Sd o.data).T = C.T := hT
-  have hN' : (mctx C Sd o.data).N = Sd + drainFrame := hN
-  have hthr' : (mctx C Sd o.data).thr = C.σ.thr := hthr
-  have hC' : (mctx C Sd o.data).C = mcert := hC
+        (Open.bound ((P.ctx C Sd o.data).seen P.fin (Host.addrOf (K0 + P.cert.call + 1)) o.data) P.fin code K0 P.head 60) := by
+  have hp' : (P.ctx C Sd o.data).p = C.p := hp
+  have hwp' : (P.ctx C Sd o.data).wp = C.wp := hwp
+  have hF' : (P.ctx C Sd o.data).F = C.F := hF
+  have hT' : (P.ctx C Sd o.data).T = C.T := hT
+  have hN' : (P.ctx C Sd o.data).N = Sd + drainFrame := hN
+  have hthr' : (P.ctx C Sd o.data).thr = C.σ.thr := hthr
+  have hC' : (P.ctx C Sd o.data).C = P.cert := hC
   have hSat := ho.sat h hp hwp hF hT hthr hC hini
   have hfrag : Quiet.Frag code K0 := by
     have := Quiet.Frag.of_placed hcode 0 code.length
@@ -513,17 +510,17 @@ theorem AtMOpen.quietOpen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSit
   obtain ⟨_, _, _, _, _, _, _, mL, -, hs, -, -, -, hpc, -, x⟩ := ho
   have hT2 : 2 ≤ C.T := hs.2.2.1
   have hOk := site_ctxOk h hT2 hp' hwp' hF' hT' hN' hthr' (by rw [hC']; rfl)
-  have hshut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem ((mctx C Sd o.data).p + BitVec.ofNat 64 poolEntry) 8 v := by
+  have hshut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem ((P.ctx C Sd o.data).p + BitVec.ofNat 64 poolEntry) 8 v := by
     rw [hp']
     exact x.shut
-  have hpc' : o.pc = Host.addrOf (K0 + (b183Offset + 8)) := by rw [hpc, Nat.add_assoc]
-  have hal : (mctx C Sd o.data).p.toNat % 128 = 0 := by
+  have hpc' : o.pc = Host.addrOf (K0 + (P.oWin + 8)) := by rw [hpc, Nat.add_assoc]
+  have hal : (P.ctx C Sd o.data).p.toNat % 128 = 0 := by
     rw [hp']
     exact (h.pool hT2).align
-  have hchk : Open.check (mctx C Sd o.data).C mfin code mhead 60 (b183Offset + 8) (Open.openSt .r13 [] mcert) = true := by
-    rw [hC']; exact mcert_check
-  have hfix : mfin.fixed (mctx C Sd o.data).C = true := by rw [hC']; exact mcert_fixed
-  have q := Open.quietOpen_view (K := mctx C Sd o.data) (rt := rt) (S := Sd) (σ := σ) (slot := slot)
+  have hchk : Open.check (P.ctx C Sd o.data).C P.fin code P.head 60 (P.oWin + 8) (Open.openSt .r13 [] P.cert) = true := by
+    rw [hC']; exact hX.check
+  have hfix : P.fin.fixed (P.ctx C Sd o.data).C = true := by rw [hC']; exact hX.fixed
+  have q := Open.quietOpen_view (K := P.ctx C Sd o.data) (rt := rt) (S := Sd) (σ := σ) (slot := slot)
     (priv := fun _ ↦ False) hfrag hOk hchk hfix hpc' hSat (hthr'.trans hσ.symm) hN' hbud hal
     (fun q ⟨o', ho', hq⟩ ↦ by
       rw [hC'] at ho'
@@ -541,11 +538,11 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.MPool.pb
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.MPool.frame
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.DPool.pb
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.DPool.frame
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.site_ctxOk
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.cert
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.slot8
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.mapAll
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.sat
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtMOpen.quietOpen
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.cert
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.slot8
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.mapAll
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.sat
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtDOpen.quietOpen

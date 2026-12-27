@@ -1,6 +1,8 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.MulPoolFree
+public import ProverX64V3Clmul.Trace.Append.Body.MulPooled
+public import ProverX64V3Clmul.Trace.Append.Body.MulDrop
+public import ProverX64V3Clmul.Trace.Append.Body.SetEntry
 public import ProverX64V3Clmul.Trace.Append.Body.TabFree
 
 /-!

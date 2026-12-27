@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XJobBytes
 /-!
 # The `SET` job's `JobOk` and invariant at `drain`'s call (x86-64)
 
-`set_viewJob`: the `SET` analogue of `mul_viewJob` (and of `XHead.viewJob`). At a view `md` of the pooled `SET` dispatch's call of
+`set_viewJob`: the `SET` analogue of `drow_viewJob` (and of `XHead.viewJob`). At a view `md` of the pooled `SET` dispatch's call of
 `drain`, for the job `L = tLayout .set C hv dp cp` (`.srow` rows) of `SPool`'s own witnesses (the runtime `σ`; `SJobAt`'s chunks
 `cp`, `dst` at `dp`), the lines `l` of the tasks' loop's end (`SLoopEndAt`, whose `LinesOff C l .set` it uses),
 `ClaimRunIn.dispatch`'s `hJ` (`JobOk`, through `Opening.jobOk`) and `hInv` (`AppendInv`, through `appendInv_agreeK`).

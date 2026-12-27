@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetDispatchJob
 /-!
 # The `SET` table's dispatch and release, from its opening to `.LRowSetAppend_311` (x86-64)
 
-`AtSOpen.release` (`AtMOpen.release` for the `SET` table): from the opening `o` (`AtSOpen`, whose `PoolWayFree` has the result
+`AtSOpen.release` (`AtDOpen.release` for the `SET` table): from the opening `o` (`AtSOpen`, whose `PoolWayFree` has the result
 mutex free), the one dispatch (`AtSOpen.dispatch`) reaches the wait's `out` with the bytes that the release tests (`XVals`); there
 the release (`srel_sel`) ends at `.LRowSetAppend_311` with its writes (`XRelW`). The dispatch's result (`SDispatched`: `Woken`,
 `Waited`, `DrainEnd`) is kept for the fix-up and the frees.

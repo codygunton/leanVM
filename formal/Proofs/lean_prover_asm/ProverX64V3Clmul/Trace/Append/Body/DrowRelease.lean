@@ -1,25 +1,18 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.XRelease
-public import ProverX64V3Clmul.Trace.Append.Body.MulWait
-public import Elf.X64.Sym.WalkCmd
-public import Elf.X64.Sym.Cfg.Acc
+public import ProverX64V3Clmul.Trace.Append.Body.DrowWait
 public import ProverAsm.Heavy
-public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.Trace.Append.Body.XRelease
-public meta import ProverX64V3Clmul.Trace.Append.States
+public import Elf.X64.Sym.Cfg.Acc
 
 /-!
-# From the `MUL` table's wait to the dispatch lock's release (x86-64)
+# From a `.drow` table's wait to the dispatch lock's release (x86-64)
 
-The `XOR` table's release (`XRelease`) for the `MUL` table, from the wait's `out` (`.LBB507_161`, block 191, `mul_quiet`'s `out`),
-with R13 the `Pool` `p`, RSP the frame `F`, RBP `0` and the guard's word at `F + 24` the dispatch lock's address `p + 536`
-(`MOut`, `XOut` at block 191). The code is the `XOR` table's but for its labels and R12 (`p + 544`, the result mutex's address):
-the result mutex taken (else `.LBB507_198`, contended), `GLOBAL_PANIC_COUNT` tested (else `.LBB507_199`, `.LBB507_669`,
-`.LBB507_671`), the mutex's poison byte (else `.LBB507_200`, a stop), the payload taken and `p + 552 := 0`, the mutex released (a
-waiter, `.LBB507_201`, is ruled out by the walk), the dispatch lock released through the guard (a waiter: `.LBB507_202`), and no
-payload: `.LBB507_203`; a payload: `resume_unwind`'s call (`.LBB507_171`, directive 45). With the tested bytes known (`XVals`)
-every side exit's test fails (`mrel_sel`); the side exits are not claimed.
+From the wait's `out` (`drow_quiet`'s `out`), with R13 the `Pool` `p`, RSP the frame `F`, RBP `0` and the guard's word at `F
++ 24` the dispatch lock's address `p + 536` (`DOut`): the result mutex taken, `GLOBAL_PANIC_COUNT` tested, the mutex's poison
+byte, the payload taken and `p + 552 := 0`, the mutex released, the dispatch lock released through the guard, and no payload:
+the dispatch's end (`D.lEnd`). With the tested bytes known (`XVals`) every side exit's test fails (`drow_relSel`); the side
+exits (the mutex contended or poisoned, a panicking thread, a waiter, a payload) are not claimed. The walk is
+`DrowPool.Ok.wRel`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -29,24 +22,12 @@ open ProverX64V3Clmul.Execute.RowSetAppend
 
 @[expose] public section
 
-/-- From the `MUL` wait's `out` (`.LBB507_161`, block 191) to `resume_unwind`'s call (`.LBB507_171`, block 201). -/
-def mrelSeg : List Directive :=
-  b191 ++ (b192 ++ (b193 ++ (b194 ++ (b195 ++ (b196 ++ (b197 ++ (b198 ++ (b199 ++ (b200 ++ b201)))))))))
-
-end
-
-set_option Elab.async false
-
-sym_walk wMRel := run mrelSeg (jumpTable mrelSeg) [45] 0 xrelS
-
-@[expose] public section
-
 section
-variable [Host]
+variable [Host] {D : DrowTab} {P : DrowPool D}
 
-/-- **At the `MUL` wait's `out`** (`XOut` at block 191). -/
-structure MOut (k : Nat) (p F : BitVec 64) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b191Offset)
+/-- **At the wait's `out`** (`XOut` for a `.drow` table). -/
+structure DOut {D : DrowTab} (P : DrowPool D) (k : Nat) (p F : BitVec 64) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + P.oRel)
   rsp : reg st.data .rsp = F
   r13 : reg st.data .r13 = p
   rbp : reg st.data .rbp = 0
@@ -67,34 +48,16 @@ end
 
 public section
 
-theorem mrelSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed mrelSeg (K + b191Offset) :=
-  Placed.infix hp (isInfixAt_append_of' b191_in_code b191_next (isInfixAt_append_of' b192_in_code b192_next
-    (isInfixAt_append_of' b193_in_code b193_next (isInfixAt_append_of' b194_in_code b194_next
-    (isInfixAt_append_of' b195_in_code b195_next (isInfixAt_append_of' b196_in_code b196_next
-    (isInfixAt_append_of' b197_in_code b197_next (isInfixAt_append_of' b198_in_code b198_next
-    (isInfixAt_append_of' b199_in_code b199_next (isInfixAt_append_of' b200_in_code b200_next b201_in_code))))))))))
-    (append_ne_nil (ne_nil_of_length b191_length (by decide)))
-
-/-- **The segment's labels**: `out` and the blocks' of the pinned assembly. -/
-theorem mrel_labels : mrelSeg[0]? = some (.label ".LRowSetAppend_161") ∧ mrelSeg[10]? = some (.label ".LRowSetAppend_163") ∧
-    mrelSeg[15]? = some (.label ".LRowSetAppend_164") ∧ mrelSeg[25]? = some (.label ".LRowSetAppend_166") ∧
-    mrelSeg[32]? = some (.label ".LRowSetAppend_168") ∧ mrelSeg[37]? = some (.label ".LRowSetAppend_169") ∧
-    mrelSeg[45]? = some (.label ".LRowSetAppend_171") := by
-  decide +kernel
-
-/-- `out` is block 191's first directive. -/
-theorem mrel_out : mwaitOffset + 18 = b191Offset := rfl
-
 section
-variable [Host] {k : Nat} {p F : BitVec 64}
+variable [Host] {D : DrowTab} {P : DrowPool D} {k : Nat} {p F : BitVec 64}
 
-/-- **The `MUL` table's release with the bytes it tests known** (`XVals`, `xrel_sel` for the `MUL` table): the dispatch lock
-`1`, the result mutex and its poison byte `0`, no
-payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends at `.LBB507_203` with its writes. -/
-theorem mrel_sel (hp : Placed code k) {st : MachineState} (h : MOut k p F st) (hv : XVals p st.data.dmem) :
+/-- **A table's release with the bytes it tests known** (`XVals`, `xrel_sel` for the table): the dispatch lock `1`, the
+result mutex and its poison byte `0`, no payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends
+at the dispatch's end (`D.lEnd`) with its writes. -/
+theorem drow_relSel (hX : P.Ok) (hp : Placed code k) {st : MachineState} (h : DOut P k p F st) (hv : XVals p st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦
-      st'.pc = Kraken.label! ".LRowSetAppend_203" ∧ XRelW p F st.data.dmem st'.data) st := by
-  have hs := mrelSeg_placed hp
+      st'.pc = Kraken.label! D.lEnd ∧ XRelW p F st.data.dmem st'.data) st := by
+  have hs := hX.inRel.placed hp
   let env : Env := { Env.ofMachine st.data [(slot F 24, 8), (addrOf globalPanicCountLabel, 8), (p + BitVec.ofNat 64 536, 32)] with
     roRegions := [0, 1] }
   have hwf : env.WFRo := by
@@ -194,8 +157,11 @@ theorem mrel_sel (hp : Placed code k) {st : MachineState} (h : MOut k p F st) (h
   have hY : env.load 2 16 8 = BitVec.ofNat 64 0 := eval_load (by
     rw [hb2', add_ofNat_add_ofNat]
     exact hv.payload)
-  have hpc0 : st.pc = Host.addrOf (k + b191Offset + 0) := h.pc.trans (by rw [Nat.add_zero])
-  refine walk_then hs wMRel hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
+  have hpc0 : st.pc = Host.addrOf (k + P.oRel + 0) := h.pc.trans (by rw [Nat.add_zero])
+  have w1 := hX.wRel
+  rw [wMRel] at w1
+  simp only [Option.map_some, List.map_cons, List.map_nil, Leaf.relabel, stopRelabel, hX.fEnd] at w1
+  refine walk_then hs w1 hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
     simp only [SBool.eval, Sym.eval, hG] at hc1
@@ -213,8 +179,8 @@ theorem mrel_sel (hp : Placed code k) {st : MachineState} (h : MOut k p F st) (h
     simp only [SBool.eval, Sym.eval, hL] at hc1
     exact absurd hc1 (by decide)
   · rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-    exact .done _ ⟨hpc', post hm' (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-      (by decide +kernel) rfl rfl⟩
+    obtain ⟨l1, l2, l3, l4, l5, l6, l7⟩ := mrel_leaf
+    exact .done _ ⟨hpc', post hm' l1 l2 l3 l4 l5 l6 l7⟩
   · rintro ⟨d, pc⟩ ⟨-, ⟨hc1, -⟩, -⟩
     simp only [SBool.eval, Sym.eval, hY] at hc1
     exact absurd hc1 (by decide)
@@ -228,5 +194,4 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mrel_labels
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mrel_sel
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_relSel

@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetViewJob
 /-!
 # The `SET` job's rows apart and its claims confined (x86-64)
 
-`mul_rowsApart` … `mul_hap` (`MulDispatch.lean`) for the `SET` table's `.srow` job `tLayout .set C hv dp cp`, from `SPool`'s own
+`drow_rowsApart` … `drow_hap` (`DrowDispatch.lean`) for the `SET` table's `.srow` job `tLayout .set C hv dp cp`, from `SPool`'s own
 job witnesses at `POOL`'s test (`SRaw`, `SPool.raw`):
 
 - `ssrc_cell`: the dispatcher's `WORKER_ID` is no `SSrc` byte (`Loose` at the entry, `looseS_off`).

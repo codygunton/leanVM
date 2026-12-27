@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetDrop
 /-!
 # The `SET` table's dispatch under the pool's contract, from its opening (x86-64)
 
-`AtMOpen.dispatch` for the `SET` table.
+`AtDOpen.dispatch` for the `SET` table.
 
 - `SOpened`: what holds at the contract's view `sview K0 C Sd o` for the one opening `o`, on explicit job witnesses: the tasks'
   loop's end (`SLoopEndAt`), `POOL`'s test (`SPool`) and the job there (`SRaw`, `SPool`'s own witnesses: the runtime `σ`, the

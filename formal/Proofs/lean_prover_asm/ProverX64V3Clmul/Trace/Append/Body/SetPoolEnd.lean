@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XPoolEnd
 /-!
 # The pooled `SET` dispatch's end at `.LRowSetAppend_311`: the rows done, and the fix-up (x86-64)
 
-`mul_poolEnd` for the `SET` table. At `.LRowSetAppend_311` after the release (`XRelW`), every byte of the job (`L.J .srow` for
+`drow_poolEnd` for the `SET` table. At `.LRowSetAppend_311` after the release (`XRelW`), every byte of the job (`L.J .srow` for
 `L = tLayout .set C hv dp cp`) is as in `doneTo .srow L 0 n 0` of the view of `drain`'s call (`DrainEnd.run` over its tiling,
 `appendEff_tilesK`): it is in none of `DrainEnd.run`'s exceptions (`drain`'s stack, the counter and the counts, `LateFree`, the
 runtime's memory) and not written by the release. So are the frame's words, the `SET` table's `RowSet` words, `IN_TASK` and the

@@ -90,8 +90,11 @@ theorem mul_to_job {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} 
     Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ AtStop st') st :=
   tab_to_job mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode) hmal hres hy hx hi h
 
-/-- **`MUL`'s job's words**: from the job to `IN_TASK`'s test (directive 214), R12 kept. -/
-theorem mul_job_words {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+/-- **A table's job's words**: from the job to `IN_TASK`'s test (directive 214), R12 kept, for a table's code `seg` whose walk
+there is `MUL`'s (`hW`). -/
+theorem tab_job_words {seg : List Directive}
+    (hW : run seg (jumpTable seg) [214] 203 frS = run mulTab.seg (jumpTable mulTab.seg) [214] 203 frS)
+    {k : Nat} (hp : Placed seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {st : MachineState} (h : MJob k rt S m0 K X st) :
     Eventually (step1 Host.exe) (MJobW k rt S m0 K X) st := by
   obtain ⟨hpc, σ, hc, cp, dp, hs, hd, hrsp, hdf, hrax, hr13, hr12⟩ := h
@@ -108,7 +111,7 @@ theorem mul_job_words {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : N
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
-  refine walk_then hp mulJobW hwf.toWFRo ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
+  refine walk_then hp (hW.trans mulJobW) hwf.toWFRo ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d1, pc1⟩ ⟨hm1, -, hpc1⟩
   simp only [Stop.Ok] at hpc1
   subst hpc1
@@ -159,10 +162,17 @@ theorem mul_job_words {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : N
       (fun hin' hP ↦ (written_w hF hin' hP).elim hj hcs) (fun r' hr ↦ by cases hr)
   · exact hout q hin
 
+/-- **`MUL`'s job's words** (`tab_job_words` at the `MUL` table's code). -/
+theorem mul_job_words {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {st : MachineState} (h : MJob k rt S m0 K X st) :
+    Eventually (step1 Host.exe) (MJobW k rt S m0 K X) st :=
+  tab_job_words rfl hp hy h
+
 end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_to_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_to_job
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_job_words
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_job_words

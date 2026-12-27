@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XPoolWay
 /-!
 # The pool's way after the pooled `SET` publication, at `.LRowSetAppend_321` (x86-64)
 
-`mul_wayOut` and `mul_poolWay` for the `SET` table, for the runtime `σ2` and the lines `l2` that the pool contract's `DrainEnd`
+`drow_wayOut` and `drow_poolWay` for the `SET` table, for the runtime `σ2` and the lines `l2` that the pool contract's `DrainEnd`
 returns from the view of `drain`'s call:
 
 - `set_wayOut`: `PoolWay` at the wait's `out` for `σ2` and `l2`: the view's `PoolWay` (for the job's runtime `σ` and the loop's

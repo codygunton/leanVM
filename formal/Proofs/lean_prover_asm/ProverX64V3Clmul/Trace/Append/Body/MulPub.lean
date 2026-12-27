@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.MulRStart
+public import ProverX64V3Clmul.Trace.Append.Body.TabDrop
+public import ProverX64V3Clmul.Trace.Append.Body.XLoop
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Mul
@@ -78,6 +79,17 @@ def MPubAt (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 
     reg st.data .r15 = reg s.data .r15 ∧ Kept s.data.dmem st.data.dmem ∧
     SameOutside s.data.dmem st.data.dmem (InRange X.tls 1) ∧ WordAt st.data.dmem X.tls 1 1
 
+/-- **At a table's `POOL` test** (directive 24 of the segment at `kP` that `IN_TASK`'s test is in): two tasks (R15) and two threads at
+least; the job's words written by the resize's segment at `kR` (`MPubAt`). -/
+def TabPool (kP kR : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx) (T : Nat)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (kP + 24) ∧ 2 ≤ (reg st.data .r15).toNat ∧ 2 ≤ T ∧ MPubAt kR rt S m0 K X st
+
+/-- **At a table's inline path** (the label `lI`): fewer than two tasks (R15) or threads. -/
+def TabInline (lI : Label) (kR : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx) (T : Nat)
+    (st : MachineState) : Prop :=
+  st.pc = Kraken.label! lI ∧ ((reg st.data .r15).toNat < 2 ∨ T < 2) ∧ MPubAt kR rt S m0 K X st
+
 /-- **At `POOL`'s test** (block 179, `movl POOL+8(%rip)`, the pooled path's opening): two tasks (R15) and two threads at least. -/
 def MPool (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx) (T : Nat)
     (st : MachineState) : Prop :=
@@ -143,21 +155,31 @@ end
 section
 variable [Host]
 
-/-- **`IN_TASK`'s test at the `MUL` table's job** (x86-64): from `MJobW` (directive 214), `IN_TASK` `0` and `TOPOLOGY`
-initialized, to `POOL`'s test (`MPool`) or the inline path (`MInline`). No contract is called. -/
-theorem mul_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} {m0 : MachineData}
+omit [Host] in
+/-- A walk that is another's with the labels out moved by `f`, from the other's leaves. -/
+theorem walk_relabel {r r' : Option (List Leaf)} {f : Label → Label} (h : r = r'.map (List.map (Leaf.relabel f)))
+    {lv : List Leaf} (h' : r' = some lv) : r = some (lv.map (Leaf.relabel f)) := by
+  rw [h, h']
+  rfl
+
+/-- **`IN_TASK`'s test at a table's job** (x86-64): from `MJobW` (directive 214 of the resize's segment at `kR`), `IN_TASK` `0` and
+`TOPOLOGY` initialized, to `POOL`'s test (`TabPool`) or the inline path (`TabInline`). The code at `kP` is `segP`, whose walk is the
+`MUL` table's with its labels out moved by `f` (`hW`). No contract is called. -/
+theorem tab_pub_head {segP : List Directive} {f : Label → Label}
+    (hW : run segP (jumpTable segP) [24] 11 pubS =
+      (run mulPubSeg (jumpTable mulPubSeg) [24] 11 pubS).map (List.map (Leaf.relabel f)))
+    {kP kR : Nat} (hp : Placed segP kP) (hk : kR + 203 = kP) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} {T : Nat} (hF : FrameFit S X.F) {st : MachineState}
-    (h : MJobW (K0 + b141Offset) rt S m0 K X st) (hit : WordAt st.data.dmem X.tls 1 0)
+    (h : MJobW kR rt S m0 K X st) (hit : WordAt st.data.dmem X.tls 1 0)
     (htopo : TopologyAt T st.data.dmem) (hT64 : T < 2 ^ 64) (htNw : NoWrap (addrOf topologyLabel) topoBytes)
     (hitLow : ¬ low X.F S X.tls) (htopoLow : ∀ i < topoBytes, ¬ low X.F S (addrOf topologyLabel + BitVec.ofNat 64 i))
     (hitTopo : ¬ Statics X.tls) :
-    Eventually (step1 Host.exe) (fun st' ↦ MPool K0 rt S m0 K X T st' ∨ MInline K0 rt S m0 K X T st') st := by
-  have hp := mulPubSeg_placed hcode
+    Eventually (step1 Host.exe) (fun st' ↦ TabPool kP kR rt S m0 K X T st' ∨
+      TabInline (f ".LRowSetAppend_172") kR rt S m0 K X T st') st := by
   have h' := h
   obtain ⟨hpc, σ, hc, cp, dp, dJ, hs, -, hkJ, -, -, hrsp, hdf, -, hr12, -⟩ := h'
-  have hpc0 : st.pc = Host.addrOf (K0 + b175Offset + 11) := by
-    rw [hpc, ← mulJob_eq]
-    congr 1
+  have hpc0 : st.pc = Host.addrOf (kP + 11) := by
+    rw [hpc, ← hk]
   obtain ⟨perf, eff, hperf, heff, hT, hT1⟩ := TopologyAt.counts htopo
   have hitLow' : ∀ i < 1, ¬ low X.F S (X.tls + BitVec.ofNat 64 i) := fun i hi ↦ by
     obtain rfl : i = 0 := by omega
@@ -226,7 +248,7 @@ theorem mul_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat
   have post : ∀ {S' : SState} {st' : MachineState}, Match env S' st'.data → writesIn [1] S' = true →
       wroteAt 1 0 1 (.lit 1) S'.mem = true → S'.reg .rsp = some (.ptr 0 8) → S'.reg .r12 = some (.ptr 1 0) →
       S'.reg .r13 = some (.reg .r13) → S'.reg .r15 = some (.reg .r15) →
-      MPubAt (K0 + b141Offset) rt S m0 K X st' := by
+      MPubAt kR rt S m0 K X st' := by
     intro S' st' hm hwi wit hsp hs12 hs13 hs15
     replace wit := wroteAt_get wit
     refine ⟨st, h, hit, (hm.regs .rsp _ hsp).trans (fb_add8 X.F), hm.df.trans hdf,
@@ -240,7 +262,7 @@ theorem mul_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat
         (by show (BitVec.ofNat 64 1).toNat < 256; decide)
       rw [add_ofNat_zero] at this
       exact this
-  refine walk_then hp wMulPub hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
+  refine walk_then hp (walk_relabel hW wMulPub) hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc0 hm0
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_it] at hc1
@@ -250,25 +272,125 @@ theorem mul_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat
     cases hc1
   · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [c_n] at hc1
-    have g := post hm' (by decide) (by decide) rfl rfl rfl rfl
+    have g := post hm' rfl rfl rfl rfl rfl rfl
     have e15 : reg st'.data .r15 = reg st.data .r15 := hm'.regs .r15 _ rfl
     exact .done _ (.inr ⟨hpc', .inl (by rw [e15]; exact of_decide_eq_true hc1), g⟩)
   · rintro st' ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [c_T] at hc1
-    have g := post hm' (by decide) (by decide) rfl rfl rfl rfl
+    have g := post hm' rfl rfl rfl rfl rfl rfl
     exact .done _ (.inr ⟨hpc', .inr (by have := of_decide_eq_true hc1; omega), g⟩)
   · rintro st' ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
     rw [c_T] at hc1
     rw [c_n] at hc2
-    have g := post hm' (by decide) (by decide) rfl rfl rfl rfl
+    have g := post hm' rfl rfl rfl rfl rfl rfl
     have e15 : reg st'.data .r15 = reg st.data .r15 := hm'.regs .r15 _ rfl
     exact .done _ (.inl ⟨hpc', by rw [e15]; have := of_decide_eq_false hc2; omega,
       by have := of_decide_eq_false hc1; omega, g⟩)
+
+
+omit [Host] in
+/-- The `MUL` table's walk is its own, no label moved. -/
+theorem mulPub_walk : run mulPubSeg (jumpTable mulPubSeg) [24] 11 pubS =
+    (run mulPubSeg (jumpTable mulPubSeg) [24] 11 pubS).map (List.map (Leaf.relabel id)) := by
+  rw [wMulPub]
+  rfl
+
+/-- **`IN_TASK`'s test at the `MUL` table's job** (`tab_pub_head` at the `MUL` table's code). -/
+theorem mul_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {K : BitVec 64 → Prop} {X : RCtx} {T : Nat} (hF : FrameFit S X.F) {st : MachineState}
+    (h : MJobW (K0 + b141Offset) rt S m0 K X st) (hit : WordAt st.data.dmem X.tls 1 0)
+    (htopo : TopologyAt T st.data.dmem) (hT64 : T < 2 ^ 64) (htNw : NoWrap (addrOf topologyLabel) topoBytes)
+    (hitLow : ¬ low X.F S X.tls) (htopoLow : ∀ i < topoBytes, ¬ low X.F S (addrOf topologyLabel + BitVec.ofNat 64 i))
+    (hitTopo : ¬ Statics X.tls) :
+    Eventually (step1 Host.exe) (fun st' ↦ MPool K0 rt S m0 K X T st' ∨ MInline K0 rt S m0 K X T st') st :=
+  tab_pub_head mulPub_walk (mulPubSeg_placed hcode) (by rw [Nat.add_assoc, mulJob_eq]) hF h hit htopo hT64 htNw hitLow htopoLow
+    hitTopo
 
 end
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
+
+/-- **From a table's tasks' loop's end to its `IN_TASK` test and beyond** (x86-64): from `TEnd` of the table `t` (but `KECCAK`) at
+`kT`, against its loop's start `m0`, the runtime `σL` there (not owning `IN_TASK`) and the lines `l`, with `IN_TASK` `0` at `m0`,
+under `malloc`'s and `do_reserve_and_handle`'s contracts: the resize and copy (the table's code `T`, placed), the job's words and
+`IN_TASK`'s test, to the inline path (`TabInline`) or `POOL`'s test (`TabPool`), with the loop's end facts (`TLoopEndAt`); or a
+stop. `K` is what the resize keeps: the table's kept bytes but `IN_TASK` (`hKr`). -/
+theorem tab_end_pub {t : Tbl} (ht : t ≠ .kec) {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR : T.RszOk) (hM : MalOk T)
+    (hC : T.CopyOk) {kT k k1 k2 k3 kP : Nat} (hT : T.At k k1 k2 k3) (hlab : Host.addrOf (kT + t.iEnd) = Host.addrOf (k + 0))
+    (hJ : run T.seg (jumpTable T.seg) [214] 203 frS = run mulTab.seg (jumpTable mulTab.seg) [214] 203 frS)
+    {segP : List Directive} {f : Label → Label} (hW : run segP (jumpTable segP) [24] 11 pubS =
+      (run mulPubSeg (jumpTable mulPubSeg) [24] 11 pubS).map (List.map (Leaf.relabel f)))
+    (hpP : Placed segP kP) (hk : k + 203 = kP) (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {K : BitVec 64 → Prop}
+    (hKr : ∀ q, (C.ghost m.dmem).Krd t q → ¬ InRange C.it 1 q → K q) {m0 : MachineData} {σL : RtState}
+    {l : Nat → BitVec 64 × Nat} {st : MachineState}
+    (hE : TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st)
+    (hhdr : ∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) (g : TabGap t S C m m0 σL K) (hown : ¬ σL.own C.it)
+    (hit0 : WordAt m0.dmem C.it 1 0) (hw0 : 2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l t) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt t K rt S C m σT d0 m0 σL hv l ∧
+      (TabInline (f ".LRowSetAppend_172") k rt S m K (tblCtx C t σT d0) C.T st' ∨
+        TabPool kP k rt S m K (tblCtx C t σT d0) C.T st')) ∨ AtStop st') st := by
+  have hP := h.toAppendCallPre
+  have hA := append_call_pre hP
+  have hF : FrameFit S C.F := hP.frameFit
+  have hii : InRange C.it 1 C.it := by
+    show (C.it - C.it).toNat < 1
+    rw [BitVec.sub_self]
+    decide
+  have hfx := hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
+  have hitLow : ¬ low C.F S C.it := fun hl ↦ hfx.2.2.2.1 (hP.low_scr hl)
+  have hmap0 : (m0.dmem.get? C.it).isSome := by
+    have := hit0.1 0 (by decide)
+    rwa [add_ofNat_zero] at this
+  have hpe := hA.pub t
+  have hpub := hpe.pub
+  have hitSt : ¬ Statics C.it := hpub.itStatics
+  have htopo0 : TopologyAt C.T m.dmem := hpub.topo
+  -- `TOPOLOGY`'s bytes: kept by the resize.
+  have hK : ∀ i < topoBytes, K (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    hKr _ (hpe.pubK _ (.inl (.inl (inRange_off0 hi (by decide))))) fun hin ↦ by
+      have e := eq_of_inRange_one hin
+      exact hitSt (e ▸ .inl (inRange_off0 hi (by decide)))
+  have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 t.H) q → C.Hdr t q := fun {q} hq ↦ show InRange _ 32 q by
+    have hw : InRange _ 24 q := hq
+    unfold InRange at hw ⊢
+    exact Nat.lt_trans hw (by decide)
+  obtain ⟨σT, hv, hst, hy, hx, hi, hl, hfr, hdone⟩ := tab_rstart hH hcb hlab hP hE hhdr g
+  have hownT := hl.ownL
+  have hsameT := hl.same
+  have hLE : TLoopEndAt t K rt S C m σT st.data.dmem m0 σL hv l := ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
+    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp ht, hhdr,
+    hfr.cap, hw0, hfr.last, hfr.wP⟩
+  -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
+  have hit2 : WordAt st.data.dmem C.it 1 0 := hit0.of_agree fun i hi' ↦ by
+    obtain rfl : i = 0 := by omega
+    rw [add_ofNat_zero]
+    exact hsameT _ fun h' ↦ h'.elim hitLow fun h' ↦ h'.elim hown (isSome_not_isNone hmap0)
+  have hnotFresh : ¬ (tblCtx C t σT st.data.dmem).Fresh C.it := by
+    rintro (ho | hn | ⟨b, hb, hin⟩)
+    · rcases hownT _ ho with h' | h'
+      · exact hown h'
+      · exact isSome_not_isNone hmap0 h'
+    · have := hit2.1 0 (by decide)
+      rw [add_ofNat_zero] at this
+      exact isSome_not_isNone this hn
+    · exact hfx.2.2.1 ⟨b, hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
+  have hnotHdr : ¬ hdr (tblCtx C t σT st.data.dmem).hb C.it := fun hh ↦
+    (hP.hdrApart t C.it (hdr32 hh)).2.2.1 hii
+  refine (tab_to_job hR hM hC hT hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
+  rcases h3 with h3 | h3
+  swap
+  · exact .done _ (.inr h3)
+  refine (tab_job_words hJ hT.seg hy h3).bind fun st4 h4 ↦ ?_
+  have hit4 : WordAt st4.data.dmem C.it 1 0 := hit2.of_agree fun i hi' ↦ by
+    obtain rfl : i = 0 := by omega
+    rw [add_ofNat_zero]
+    exact MJobW.byte h4 hF hitLow hnotHdr hnotFresh
+  have htopo4 : TopologyAt C.T st4.data.dmem := TopologyAt.of_agree htopo0 fun i hi' ↦
+    MJobW.keepK h4 hF (hy.keepLow _ (hK i hi')) (hK i hi')
+  exact (tab_pub_head hW hpP hk hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ hy.keepLow _ (hK i hi'))
+    hitSt).mono fun _ h5 ↦ .inl ⟨σT, st.data.dmem, hv, hLE, h5.symm⟩
 
 /-- **From the `MUL` table's tasks' loop's start to its `IN_TASK` test and beyond** (x86-64): from `MulStartAt` at the machine
 `m0` of `.LBB507_105`, the runtime `σL` there (not owning `IN_TASK`) and the lines `l`, with `IN_TASK` `0` at `m0`, for a call
@@ -283,72 +405,13 @@ theorem mul_start_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrow
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, MLoopEndAt rt S C m σT d0 m0 σL hv l ∧
       (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
       AtStop st') st1 := by
-  have hP := h.toAppendCallPre
-  have hA := append_call_pre hP
-  have hF : FrameFit S C.F := hP.frameFit
-  have hii : InRange C.it 1 C.it := by
-    show (C.it - C.it).toNat < 1
-    rw [BitVec.sub_self]
-    decide
-  have hfx := hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
-  have hitLow : ¬ low C.F S C.it := fun hl ↦ hfx.2.2.2.1 (hP.low_scr hl)
-  have hmap0 : (m0.dmem.get? C.it).isSome := by
-    have := hit0.1 0 (by decide)
-    rwa [add_ofNat_zero] at this
-  have hpe := hA.pub .mul
-  have hpub := hpe.pub
-  have hitSt : ¬ Statics C.it := hpub.itStatics
-  have htopo0 : TopologyAt C.T m.dmem := hpub.topo
-  -- `TOPOLOGY`'s bytes: kept by the resize (`mulKr`).
-  have hK : ∀ i < topoBytes, mulKr C m (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi ↦
-    ⟨hpe.pubK _ (.inl (.inl (inRange_off0 hi (by decide)))), fun hin ↦ by
-      have e := eq_of_inRange_one hin
-      exact hitSt (e ▸ .inl (inRange_off0 hi (by decide)))⟩
-  have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q → C.Hdr .mul q := fun {q} hq ↦ show InRange _ 32 q by
-    have hw : InRange _ 24 q := hq
-    unfold InRange at hw ⊢
-    exact Nat.lt_trans hw (by decide)
-  have hw0 := h1.2.2.2.2.2
   refine (append_mulTasks_at hcode hgrow h h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
-  swap
+  · exact tab_end_pub (by decide) rfl rfl mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode)
+      (((mulTSeg_placed hcode).label (j := Tbl.mul.iEnd) rfl).symm.trans ((mulTab_at hcode).seg.label (j := 0) rfl)) rfl
+      mulPub_walk (mulPubSeg_placed hcode) (by rw [Nat.add_assoc, mulJob_eq]) hmal hres h (fun _ hk hi ↦ ⟨hk, hi⟩) h2.2.1
+      h2.2.2.1 h2.2.2.2.1 hown hit0 h1.2.2.2.2.2
   · exact .done _ (.inr h2)
-  obtain ⟨-, hT, hhdr, g, -⟩ := h2
-  obtain ⟨σT, hv, hst, hy, hx, hi, hl, hfr, hdone⟩ := mul_rstart hcode hP hT hhdr g
-  have hownT := hl.ownL
-  have hsameT := hl.same
-  have hLE : MLoopEndAt rt S C m σT st2.data.dmem m0 σL hv l := ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
-    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr,
-    hfr.cap, hw0, hfr.last, hfr.wP⟩
-  -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
-  have hit2 : WordAt st2.data.dmem C.it 1 0 := hit0.of_agree fun i hi' ↦ by
-    obtain rfl : i = 0 := by omega
-    rw [add_ofNat_zero]
-    exact hsameT _ fun h' ↦ h'.elim hitLow fun h' ↦ h'.elim hown (isSome_not_isNone hmap0)
-  have hnotFresh : ¬ (mulCtx C σT st2.data.dmem).Fresh C.it := by
-    rintro (ho | hn | ⟨b, hb, hin⟩)
-    · rcases hownT _ ho with h' | h'
-      · exact hown h'
-      · exact isSome_not_isNone hmap0 h'
-    · have := hit2.1 0 (by decide)
-      rw [add_ofNat_zero] at this
-      exact isSome_not_isNone this hn
-    · exact hfx.2.2.1 ⟨b, hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
-  have hnotHdr : ¬ hdr (mulCtx C σT st2.data.dmem).hb C.it := fun hh ↦
-    (hP.hdrApart .mul C.it (hdr32 hh)).2.2.1 hii
-  refine (mul_to_job hcode hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
-  rcases h3 with h3 | h3
-  swap
-  · exact .done _ (.inr h3)
-  refine (mul_job_words (mulTab_at hcode).seg hy h3).bind fun st4 h4 ↦ ?_
-  have hit4 : WordAt st4.data.dmem C.it 1 0 := hit2.of_agree fun i hi' ↦ by
-    obtain rfl : i = 0 := by omega
-    rw [add_ofNat_zero]
-    exact MJobW.byte h4 hF hitLow hnotHdr hnotFresh
-  have htopo4 : TopologyAt C.T st4.data.dmem := TopologyAt.of_agree htopo0 fun i hi' ↦
-    MJobW.keepK h4 hF (hy.keepLow _ (hK i hi')) (hK i hi')
-  exact (mul_pub_head hcode hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ hy.keepLow _ (hK i hi'))
-    hitSt).mono fun _ h5 ↦ .inl ⟨σT, st2.data.dmem, hv, hLE, h5.symm⟩
 
 /-- **From the `XOR` table's inline path to the `MUL` table's `IN_TASK` test and beyond** (x86-64): from `.LBB507_105` after the
 `XOR` table's inline dispatch and frees (`AtXDropped`): `append_mulStart_at`, then `mul_start_pub` with `IN_TASK` the `0` that
@@ -363,29 +426,6 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
     (mul_start_pub hcode hgrow hmal hres h h1 hown hs.inTask).mono fun _ h2 ↦
       h2.imp_left fun ⟨σT, d0, hv, hE, h5⟩ ↦ ⟨σT, d0, ⟨st.data, σL, hv, hE⟩, h5⟩
 
-/-- **A byte at the `MUL` table's publication** (`MPubAt`, its `POOL` test or inline path): mapped at the loop's start `m0`, not
-the runtime's there (`σL`), off `low`, the `MUL` table's header, its old chunks' buffer and `IN_TASK`, it is `m0`'s: the loop
-(`LoopRt.same`), the resize and the job's words (`MJobW.byte`) and `IN_TASK`'s set (`MPubAt`) keep it. -/
-theorem MPubAt.keep {k : Nat} {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr}
-    {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) (hF : FrameFit S C.F) {st : MachineState}
-    (hp : MPubAt k rt S m (mulKr C m) (mulCtx C σT d0) st) {q : BitVec 64} (hm : (m0.dmem.get? q).isSome)
-    (ho : ¬ σL.own q) (hlo : ¬ low C.F S q) (hh : ¬ hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q)
-    (hb : ¬ InRegions ((C.hc0 .mul).block 24) q) (hit : ¬ InRange C.it 1 q) : st.data.dmem.get? q = m0.dmem.get? q := by
-  obtain ⟨s, hj, -, -, -, -, -, -, -, hso, -⟩ := hp
-  have hl := hE.1
-  have hd0 : d0.get? q = m0.dmem.get? q := hl.same _ fun h' ↦ h'.elim hlo fun h' ↦ h'.elim ho (isSome_not_isNone hm)
-  have hfr : ¬ (mulCtx C σT d0).Fresh q := by
-    rintro (ho' | hn | hb')
-    · rcases hl.ownL _ ho' with h' | h'
-      · exact ho h'
-      · exact isSome_not_isNone hm h'
-    · have hn' : (d0.get? q).isNone := hn
-      rw [hd0] at hn'
-      exact isSome_not_isNone hm hn'
-    · exact hb hb'
-  rw [hso q hit, MJobW.byte hj hF hlo hh hfr]
-  exact hd0
-
 end
 
 end
@@ -395,5 +435,7 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mulPubSeg_placed
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MJobW.byte
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MJobW.keepK
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_pub_head
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_pub_head
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_end_pub
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_pub

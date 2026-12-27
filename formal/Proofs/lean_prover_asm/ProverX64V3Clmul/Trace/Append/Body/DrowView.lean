@@ -1,15 +1,15 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.MulOpenSite
-public import ProverX64V3Clmul.Trace.Append.Body.MulWait
+public import ProverX64V3Clmul.Trace.Append.Body.DrowSite
+public import ProverX64V3Clmul.Trace.Append.Body.DrowWait
 
 /-!
-# The pool's contract's view of the `MUL` table's `drain` call (x86-64)
+# The pool's contract's view of a `.drow` table's `drain` call (x86-64)
 
-As for the `XOR` table (`XViewMW`, `XViewEntry`): `mview K0 C Sd o` is `Open.quietOpen_view`'s view of the call from the
-`MUL` opening `o` (`mctx`, `mfin`); its memory is `xmW C o` (the opening's memory with `Pool::entry` `0` and the generation one
-more) with the return address at `F - 8` (`mview_mem`). `mul_winW`: `xmW C o` is a window's end from the lock (`WinG` for the
-`MUL` table) and its own wake's end (`XWoken`, no worker woken). `mfin_rbp`: the certificate keeps RBP.
+`P.view K0 C Sd o` is `Open.quietOpen_view`'s view of the call from the opening `o` (`DrowPool.ctx`, `DrowPool.fin`); its memory
+is `xmW C o` (the opening's memory with `Pool::entry` `0` and the generation one more) with the return address at `F - 8`
+(`dview_mem`). `drow_winW`: `xmW C o` is a window's end from the lock (`WinG`) and its own wake's end (`XWoken`, no worker woken).
+`dview_regs`: its registers; `dview_mem_facts`: its memory against `POOL`'s test's.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -19,35 +19,33 @@ open ProverX64V3Clmul.Execute.RowSetAppend
 
 @[expose] public section
 
-/-- **The pool's contract's view of the `MUL` table's `drain` call** from the opening `o`, returning after the call. -/
-abbrev mview [Host] (K0 : Nat) (C : CallG) (Sd : Nat) (o : MachineData) : MachineData :=
-  (mctx C Sd o).view mfin (Host.addrOf (K0 + mcert.call + 1)) o
+/-- **The pool's contract's view of a `.drow` table's `drain` call** from the opening `o`, returning after the call. -/
+abbrev DrowPool.view [Host] {D : DrowTab} (P : DrowPool D) (K0 : Nat) (C : CallG) (Sd : Nat) (o : MachineData) : MachineData :=
+  (P.ctx C Sd o).view P.fin (Host.addrOf (K0 + P.cert.call + 1)) o
 
 end
 
 public section
 
-theorem mfin_rbp : mfin.regs.lookup .rbp = some (.var 27) := by decide +kernel
-
 section
-variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **The `MUL` view's memory** is `xmW`'s with the return address at `F - 8`. -/
-theorem mview_mem (K0 : Nat) (o : MachineData) : (mview K0 C Sd o).dmem =
-    Open.put (xmW C o).dmem (C.F - 8#64) (Host.addrOf (K0 + mcert.call + 1)).toBitVec 8 := by
-  have hKp : (mctx C Sd o).p = C.p := xopenCtx_p
-  have hKF : (mctx C Sd o).F = C.F := xopenCtx_F
-  have hKg : (mctx C Sd o).g0 = BitVec.ofNat 64 (wordOf o.dmem C.p 8) := xopenCtx_g0
-  have hKC : (mctx C Sd o).C = mcert := xopenCtx_C
-  show (mctx C Sd o).viewMem mfin _ o.dmem = _
+/-- **The view's memory** is `xmW`'s with the return address at `F - 8`. -/
+theorem dview_mem (K0 : Nat) (o : MachineData) : (P.view K0 C Sd o).dmem =
+    Open.put (xmW C o).dmem (C.F - 8#64) (Host.addrOf (K0 + P.cert.call + 1)).toBitVec 8 := by
+  have hKp : (P.ctx C Sd o).p = C.p := xopenCtx_p
+  have hKF : (P.ctx C Sd o).F = C.F := xopenCtx_F
+  have hKg : (P.ctx C Sd o).g0 = BitVec.ofNat 64 (wordOf o.dmem C.p 8) := xopenCtx_g0
+  have hKC : (P.ctx C Sd o).C = P.cert := xopenCtx_C
+  show (P.ctx C Sd o).viewMem P.fin _ o.dmem = _
   unfold Open.Ctx.viewMem
   rw [hKC, hKp, hKg, hKF]
   rfl
 
-/-- **The `MUL` window's end and wake at the view**, from the opening's `OpenG` (`AtXOpen.winW` for the `XOR` table). -/
-theorem mul_winW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {n : Nat} {mL : MachineData} {o : MachineState}
-    (x : OpenG C 24 .mul n mL o.data) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false) :
-    WinG C 24 .mul n mL (xmW C o.data) ∧ XWoken C Sw (xmW C o.data) (xmW C o.data) := by
+/-- **The window's end and wake at the view**, from the opening's `OpenG` (`AtXOpen.winW` for the `XOR` table). -/
+theorem drow_winW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {n : Nat} {mL : MachineData} {o : MachineState}
+    (x : OpenG C 24 D.t n mL o.data) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false) :
+    WinG C 24 D.t n mL (xmW C o.data) ∧ XWoken C Sw (xmW C o.data) (xmW C o.data) := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
@@ -118,85 +116,85 @@ theorem mul_winW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {n : Nat} 
   · exact ⟨Woken.refl _ _ _ _, hlock, hrsp.trans hrspL, x.df.trans hdfL, hr13, hrbp⟩
 
 
-/-- **The `MUL` view's registers**: RSP `F - 8`, RDI and R13 the pool, R12 `IN_TASK`'s address (`movq 8(%rsp), %r12`), RBP `0`,
-the direction flag clear, the return address `drain`'s return in the wait (`mwaitOffset`). -/
-theorem mview_regs (K0 : Nat) {n : Nat} {mL : MachineData} {o : MachineState} (x : OpenG C 24 .mul n mL o.data)
+/-- **The view's registers**: RSP `F - 8`, RDI and R13 the pool, R12 `IN_TASK`'s address (`movq 8(%rsp), %r12`), RBP `0`,
+the direction flag clear, the return address `drain`'s return in the wait (`P.oWait`). -/
+theorem dview_regs (hX : P.Ok) (K0 : Nat) {n : Nat} {mL : MachineData} {o : MachineState} (x : OpenG C 24 D.t n mL o.data)
     (hdfL : mL.df = false) :
-    rspOf (mview K0 C Sd o.data) = C.F - 8#64 ∧ reg (mview K0 C Sd o.data) .rdi = C.p ∧
-      reg (mview K0 C Sd o.data) .r13 = C.p ∧ reg (mview K0 C Sd o.data) .r12 = C.it ∧
-      reg (mview K0 C Sd o.data) .rbp = 0 ∧ (mview K0 C Sd o.data).df = false ∧
-      retOf (mview K0 C Sd o.data) = Host.addrOf (K0 + mwaitOffset) := by
-  have hKp : (mctx C Sd o.data).p = C.p := xopenCtx_p
-  have hKF : (mctx C Sd o.data).F = C.F := xopenCtx_F
-  have hKini : (mctx C Sd o.data).ini = fun r ↦ o.data.regs.get64 r := xopenCtx_ini
-  have hKsl : (mctx C Sd o.data).sl 8 = C.it := by
+    rspOf (P.view K0 C Sd o.data) = C.F - 8#64 ∧ reg (P.view K0 C Sd o.data) .rdi = C.p ∧
+      reg (P.view K0 C Sd o.data) .r13 = C.p ∧ reg (P.view K0 C Sd o.data) .r12 = C.it ∧
+      reg (P.view K0 C Sd o.data) .rbp = 0 ∧ (P.view K0 C Sd o.data).df = false ∧
+      retOf (P.view K0 C Sd o.data) = Host.addrOf (K0 + P.oWait) := by
+  have hKp : (P.ctx C Sd o.data).p = C.p := xopenCtx_p
+  have hKF : (P.ctx C Sd o.data).F = C.F := xopenCtx_F
+  have hKini : (P.ctx C Sd o.data).ini = fun r ↦ o.data.regs.get64 r := xopenCtx_ini
+  have hKsl : (P.ctx C Sd o.data).sl 8 = C.it := by
     show (if (8 : Nat) = 8 then C.it else 0) = C.it
     rfl
-  have hvr := Open.viewRegs_get (K := mctx C Sd o.data) (fin := mfin) o.data.regs
-  have hreg : ∀ (r : Reg64) (v : Sym), r ∈ Open.callee → mfin.regs.lookup r = some v →
-      reg (mview K0 C Sd o.data) r = v.eval ((mctx C Sd o.data).E 0 1#64) := fun r v hr hlk ↦ by
+  have hvr := Open.viewRegs_get (K := P.ctx C Sd o.data) (fin := P.fin) o.data.regs
+  have hreg : ∀ (r : Reg64) (v : Sym), r ∈ Open.callee → P.fin.regs.lookup r = some v →
+      reg (P.view K0 C Sd o.data) r = v.eval ((P.ctx C Sd o.data).E 0 1#64) := fun r v hr hlk ↦ by
     refine (hvr.2.2 r hr).trans ?_
     unfold Open.Ctx.regV
     rw [hlk]
     rfl
   refine ⟨hvr.2.1.trans (by rw [hKF]), hvr.1.trans hKp,
-    (hreg .r13 (.var 1) (by simp [Open.callee]) mcert_fin.1).trans hKp,
-    (hreg .r12 (.var 108) (by simp [Open.callee]) mcert_fin.2).trans
-      ((Open.v_slot (K := mctx C Sd o.data) (t := 0) (w := 1#64) (o := 8)).trans hKsl), ?_,
+    (hreg .r13 (.var 1) (by simp [Open.callee]) hX.fin13).trans hKp,
+    (hreg .r12 (.var 108) (by simp [Open.callee]) hX.fin12).trans
+      ((Open.v_slot (K := P.ctx C Sd o.data) (t := 0) (w := 1#64) (o := 8)).trans hKsl), ?_,
     (Open.view_df).trans (x.df.trans hdfL), by rw [Open.view_ret]; rfl⟩
-  refine (hreg .rbp (.var 27) (by simp [Open.callee]) mfin_rbp).trans ?_
-  refine (Open.v_reg (K := mctx C Sd o.data) (t := 0) (w := 1#64) (i := 7) (by decide)).trans ?_
+  refine (hreg .rbp (.var 27) (by simp [Open.callee]) hX.finBp).trans ?_
+  refine (Open.v_reg (K := P.ctx C Sd o.data) (t := 0) (w := 1#64) (i := 7) (by decide)).trans ?_
   rw [hKini]
   show o.data.regs.get64 .rbp = 0
   exact x.rbp
 
-/-- **The `MUL` view's memory against `POOL`'s test**: kept mapped; the `Pool`'s window words as the window wrote them; drain's
+/-- **The view's memory against `POOL`'s test**: kept mapped; the `Pool`'s window words as the window wrote them; drain's
 stack mapped (`StackOk`) and RSP 16-byte aligned but 8; the frame's job words from `F + 56` to `F + 152` as at `POOL`'s test
 (the lock, the guard at `F + 24`, the window's `Pool` words and the return slot at `F - 8` are none of them). -/
-theorem mview_mem_facts (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (K0 : Nat) {σT : RtState} {d0 : DataMem}
-    {st : MachineState} (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) {n : Nat} {mL : MachineData}
+theorem dview_mem_facts (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (K0 : Nat) {σT : RtState} {d0 : DataMem}
+    {st : MachineState} (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {n : Nat} {mL : MachineData}
     {o : MachineState} (hd : mL.dmem = st.data.dmem) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false)
-    (x : OpenG C 24 .mul n mL o.data) :
-    Kept st.data.dmem (mview K0 C Sd o.data).dmem ∧
-      WinG C 24 .mul n mL (xmW C o.data) ∧
+    (x : OpenG C 24 D.t n mL o.data) :
+    Kept st.data.dmem (P.view K0 C Sd o.data).dmem ∧
+      WinG C 24 D.t n mL (xmW C o.data) ∧
       (∀ {o' k v : Nat}, o' + k ≤ 640 → WordAt (xmW C o.data).dmem (C.p + BitVec.ofNat 64 o') k v →
-        WordAt (mview K0 C Sd o.data).dmem (C.p + BitVec.ofNat 64 o') k v) ∧
-      StackOk (mview K0 C Sd o.data) (Sd + drainFrame) ∧ (rspOf (mview K0 C Sd o.data)).toNat % 16 = 8 ∧
-      ∀ q, InRange (slot C.F 56) 96 q → (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q := by
+        WordAt (P.view K0 C Sd o.data).dmem (C.p + BitVec.ofNat 64 o') k v) ∧
+      StackOk (P.view K0 C Sd o.data) (Sd + drainFrame) ∧ (rspOf (P.view K0 C Sd o.data)).toNat % 16 = 8 ∧
+      ∀ q, InRange (slot C.F 56) 96 q → (P.view K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
   have hnw : C.p.toNat + 640 ≤ 2 ^ 64 := (PoolAt.bytes (h.pool hT).pool).2
   have poolLow : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → ¬ low C.F S q := fun q hq hl ↦
     (E.shared.2.2.2.1 q (.inl (.inl ⟨hT, .inl hq⟩))).1 (hP.low_scr hl)
-  obtain ⟨w, -⟩ := mul_winW (Sw := Sw) h hT x hrspL hdfL
-  have hmem := mview_mem (C := C) (Sd := Sd) K0 o.data
+  obtain ⟨w, -⟩ := drow_winW (Sw := Sw) h hT x hrspL hdfL
+  have hmem := dview_mem (P := P) (C := C) (Sd := Sd) K0 o.data
   have hkW : Kept o.data.dmem (xmW C o.data).dmem := fun q hq ↦ Open.put_kept (Open.put_kept hq)
-  have hkV : Kept (xmW C o.data).dmem (mview K0 C Sd o.data).dmem := fun q hq ↦ by rw [hmem]; exact Open.put_kept hq
-  have hK : Kept st.data.dmem (mview K0 C Sd o.data).dmem := fun q hq ↦ hkV q (hkW q (x.kept q (by rw [hd]; exact hq)))
+  have hkV : Kept (xmW C o.data).dmem (P.view K0 C Sd o.data).dmem := fun q hq ↦ by rw [hmem]; exact Open.put_kept hq
+  have hK : Kept st.data.dmem (P.view K0 C Sd o.data).dmem := fun q hq ↦ hkV q (hkW q (x.kept q (by rw [hd]; exact hq)))
   -- Off the return slot, the view's memory is `xmW`'s.
-  have offRet : ∀ q, ¬ InRange (C.F - 8#64) 8 q → (mview K0 C Sd o.data).dmem.get? q = (xmW C o.data).dmem.get? q :=
+  have offRet : ∀ q, ¬ InRange (C.F - 8#64) 8 q → (P.view K0 C Sd o.data).dmem.get? q = (xmW C o.data).dmem.get? q :=
     fun q hq ↦ by rw [hmem]; exact Open.put_off hq
   have hpw : ∀ {o' k v : Nat}, o' + k ≤ 640 → WordAt (xmW C o.data).dmem (C.p + BitVec.ofNat 64 o') k v →
-      WordAt (mview K0 C Sd o.data).dmem (C.p + BitVec.ofNat 64 o') k v := fun {o' k v} ho hw ↦ hw.of_agree fun i hi ↦
+      WordAt (P.view K0 C Sd o.data).dmem (C.p + BitVec.ofNat 64 o') k v := fun {o' k v} ho hw ↦ hw.of_agree fun i hi ↦
     offRet _ fun hr ↦ poolLow _ (xpool_off ho hi) (low_of_frame hF (by unfold InRange at *; omega))
   -- The stack below the frame: mapped at `POOL`'s test.
-  have hrsp : rspOf (mview K0 C Sd o.data) = C.F - 8#64 := (mview_regs (Sd := Sd) K0 x hdfL).1
+  have hrsp : rspOf (P.view K0 C Sd o.data) = C.F - 8#64 := (dview_regs hX (Sd := Sd) K0 x hdfL).1
   have hFlo := hF.lo
   have hFhi := hF.hi
   have hsd : Sd + 128 ≤ S := hP.sd
   have hal := hP.align
   have hfb := hF.fb
-  have e : (rspOf (mview K0 C Sd o.data)).toNat = C.F.toNat - 8 := by rw [hrsp, hfb]
-  have hmap : Mapped (mview K0 C Sd o.data).dmem (rspOf (mview K0 C Sd o.data) - BitVec.ofNat 64 (Sd + drainFrame))
+  have e : (rspOf (P.view K0 C Sd o.data)).toNat = C.F.toNat - 8 := by rw [hrsp, hfb]
+  have hmap : Mapped (P.view K0 C Sd o.data).dmem (rspOf (P.view K0 C Sd o.data) - BitVec.ofNat 64 (Sd + drainFrame))
       (Sd + drainFrame + 8) := fun i hi ↦ by
     have hl : low C.F S (C.F - 8#64 - BitVec.ofNat 64 (Sd + drainFrame) + BitVec.ofNat 64 i) :=
       xstack_low hFlo hFhi (by rw [show drainFrame = 128 from rfl]; omega) hi
     rw [hrsp]
-    exact hK _ (MPool.lowMapped hs hl)
-  have h1 : Sd + drainFrame ≤ (rspOf (mview K0 C Sd o.data)).toNat := by rw [e, show drainFrame = 128 from rfl]; omega
-  have h2 : (rspOf (mview K0 C Sd o.data)).toNat + 8 ≤ 2 ^ 64 := by rw [e]; omega
-  have h3 : (rspOf (mview K0 C Sd o.data)).toNat % 16 = 8 := by rw [e]; omega
+    exact hK _ (DPool.lowMapped hs hl)
+  have h1 : Sd + drainFrame ≤ (rspOf (P.view K0 C Sd o.data)).toNat := by rw [e, show drainFrame = 128 from rfl]; omega
+  have h2 : (rspOf (P.view K0 C Sd o.data)).toNat + 8 ≤ 2 ^ 64 := by rw [e]; omega
+  have h3 : (rspOf (P.view K0 C Sd o.data)).toNat % 16 = 8 := by rw [e]; omega
   refine ⟨hK, w, hpw, ⟨h1, h2, hmap⟩, h3, fun q hq ↦ ?_⟩
   -- A job word of the frame: not the return slot, not the `Pool`, not the guard's word.
   have hl : low C.F S q := slot_range_low hF (by omega) hq
@@ -215,10 +213,9 @@ end
 
 end
 
-#guard_axioms mfin_rbp
-#guard_axioms mview_mem
-#guard_axioms mul_winW
-#guard_axioms mview_regs
-#guard_axioms mview_mem_facts
+#guard_axioms dview_mem
+#guard_axioms drow_winW
+#guard_axioms dview_regs
+#guard_axioms dview_mem_facts
 
 end ProverX64V3Clmul.Trace.Append.Body

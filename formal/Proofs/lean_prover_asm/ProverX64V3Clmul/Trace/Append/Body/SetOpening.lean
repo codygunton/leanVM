@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.SetView
-public import ProverX64V3Clmul.Trace.Append.Body.MulWay
+public import ProverX64V3Clmul.Trace.Append.Body.DrowWay
 public import ProverX64V3Clmul.Trace.Append.Body.XStopsSlot
 
 /-!
@@ -87,7 +87,7 @@ theorem sview_way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtS
   · exact hl (slot_range_low hF (by omega) hx)
   · exact hw hx.win
 
-/-- **The `SET` table's `Opening` at the contract's view** (`mul_opening` for the `SET` table), from the opening's own witnesses:
+/-- **The `SET` table's `Opening` at the contract's view** (`drow_opening` for the `SET` table), from the opening's own witnesses:
 the runtime `σ` and the lines `l` of `POOL`'s test, the layout's task count. -/
 theorem set_opening (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0) (hbud : rt.budget ≤ Sd + drainFrame)
     {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}

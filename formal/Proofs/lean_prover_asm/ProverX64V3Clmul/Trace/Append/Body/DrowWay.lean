@@ -1,14 +1,15 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.MulView
+public import ProverX64V3Clmul.Trace.Append.Body.DrowView
 
 /-!
-# The pool's way at the `MUL` table's `drain` call (x86-64)
+# The pool's way at a `.drow` table's `drain` call (x86-64)
 
-`mul_way_st`: `PoolWay` at `POOL`'s test for the job's runtime `σ` (`MJobW`'s) and the loop's lines `l`: from `MLoopEndAt`'s
+`drow_way_st`: `PoolWay` at `POOL`'s test for the job's runtime `σ` (`MJobW`'s) and the loop's lines `l`: from `TLoopEndAt`'s
 `PoolWay` at `m0` through the tasks' loop (`PoolWay.of_loop`), the resize (`PoolWay.of_resizeL`, the lines off the old buffer by
 `LinesOff.buf`), the job's words (`PoolWay.of_writeL`: the frame) and `IN_TASK`'s set (`PoolWay.of_writeL`: `IN_TASK`, not the
-job runtime's), as `SetJob` does it for the `SET` table.
+job runtime's). `PoolWay.of_winLow`: `PoolWay` through writes to the window's words, the lock and the stack. `dview_way`: at the
+view of `drain`'s call.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -19,34 +20,35 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
+variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
 
-/-- **`PoolWay` at the `MUL` table's `POOL` test** for the job's runtime `σ` and the loop's lines `l`, from `MPubAt`'s own
+/-- **`PoolWay` at the table's `POOL` test** for the job's runtime `σ` and the loop's lines `l`, from `MPubAt`'s own
 witnesses (the job's state `s`, its resize state `dJ`). -/
-theorem mul_way_st (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
-    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
+theorem drow_way_st (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
+    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
     {st s : MachineState} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dJ : DataMem}
-    (hA : AState rt S m (mulKr C m) (mulCtx C σT d0) σ hc cp (chunksOf (mulCtx C σT d0).E) (chunksOf (mulCtx C σT d0).E) dJ)
+    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
+      (chunksOf (tblCtx C D.t σT d0).E) dJ)
     (hKJ : Kept dJ s.data.dmem) (hSJ : SameOutside dJ s.data.dmem (fun q ↦ jobW C.F q ∨ callSt C.F S q))
     (hKs : Kept s.data.dmem st.data.dmem) (hSs : SameOutside s.data.dmem st.data.dmem (InRange C.it 1)) :
     PoolWay rt C m σ l st.data.dmem := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   obtain ⟨hl, -, -, -, -, g, hown, hmap0, -, -, -, -, -, -, hw0, -, -⟩ := hE
-  have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q → C.Hdr .mul q := fun {q} hq ↦ show InRange _ 32 q by
+  have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 D.t.H) q → C.Hdr D.t q := fun {q} hq ↦ show InRange _ 32 q by
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
   have wT : PoolWay rt C m σT l d0 := PoolWay.of_loop h hT (hw0 hT).1 hl
-  have w1 := PoolWay.of_resizeL (X := mulCtx C σT d0) h hT wT
-    (fun _ hi hp _ hb ↦ (hw0 hT).2.buf (t' := .mul) (Nat.le_refl _) hi hp hb) hA rfl
+  have w1 := PoolWay.of_resizeL (X := tblCtx C D.t σT d0) h hT wT
+    (fun _ hi hp _ hb ↦ (hw0 hT).2.buf (t' := D.t) (Nat.le_refl _) hi hp hb) hA rfl
     (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb))
-    fun q hq ↦ ⟨.mul, hdr32 hq⟩
-  have w2 := PoolWay.of_writeL h hT .mul w1 hKJ hSJ fun q hq ↦ by
+    fun q hq ↦ ⟨D.t, hdr32 hq⟩
+  have w2 := PoolWay.of_writeL h hT D.t w1 hKJ hSJ fun q hq ↦ by
     have hlow : low C.F S q := hq.elim (jobW_low hF) (callSt_low hF)
     exact ⟨.inl (hP.low_scr hlow), (hA.rs.lowOk q hlow).2.1,
       GotApart.mono hP.got fun p hp ↦ by rw [eq_of_inRange_one hp]; exact inRange_le hlow (by omega)⟩
-  refine PoolWay.of_writeL h hT .mul w2 hKs hSs fun q hq ↦ ?_
+  refine PoolWay.of_writeL h hT D.t w2 hKs hSs fun q hq ↦ ?_
   have e := eq_of_inRange_one hq
   subst e
   have hii : InRange C.it 1 C.it := by
@@ -151,22 +153,23 @@ theorem PoolWay.of_winLow (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
     exact fun hw ↦ (hW q hw).elim (fun hp ↦ h.scrPool q ⟨hT, i, hi, .inl hq⟩ ⟨hT, pm hp⟩)
       fun hl ↦ (hP.fixed q (.inr ⟨hT, i, hi, hq⟩)).2.2.2.1 (hP.low_scr hl)
 
-/-- **`PoolWay` at the `MUL` table's view of `drain`'s call** (`mview`) for the job's runtime `σ` and the loop's lines `l`:
-`mul_way_st` at `POOL`'s test, then the opening's lock, guard and window (`OpenG`), `xmW`'s window words and the return slot
+/-- **`PoolWay` at the table's view of `drain`'s call** (`mview`) for the job's runtime `σ` and the loop's lines `l`:
+`drow_way_st` at `POOL`'s test, then the opening's lock, guard and window (`OpenG`), `xmW`'s window words and the return slot
 (`PoolWay.of_winLow`); the job's runtime owns no byte of the frame's stack (`AState`'s `lowOk`). -/
-theorem mview_way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
-    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
+theorem dview_way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
+    {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
     {st s : MachineState} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dJ : DataMem}
-    (hA : AState rt S m (mulKr C m) (mulCtx C σT d0) σ hc cp (chunksOf (mulCtx C σT d0).E) (chunksOf (mulCtx C σT d0).E) dJ)
+    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
+      (chunksOf (tblCtx C D.t σT d0).E) dJ)
     (hKJ : Kept dJ s.data.dmem) (hSJ : SameOutside dJ s.data.dmem (fun q ↦ jobW C.F q ∨ callSt C.F S q))
     (hKs : Kept s.data.dmem st.data.dmem) (hSs : SameOutside s.data.dmem st.data.dmem (InRange C.it 1))
     (K0 : Nat) {n : Nat} {mL : MachineData} {o : MachineState} (hd : mL.dmem = st.data.dmem)
-    (x : OpenG C 24 .mul n mL o.data) (hK : Kept st.data.dmem (mview K0 C Sd o.data).dmem) :
-    PoolWay rt C m σ l (mview K0 C Sd o.data).dmem := by
+    (x : OpenG C 24 D.t n mL o.data) (hK : Kept st.data.dmem (P.view K0 C Sd o.data).dmem) :
+    PoolWay rt C m σ l (P.view K0 C Sd o.data).dmem := by
   have hF : FrameFit S C.F := h.toAppendCallPre.frameFit
-  have hmem := mview_mem (C := C) (Sd := Sd) K0 o.data
+  have hmem := dview_mem (P := P) (C := C) (Sd := Sd) K0 o.data
   refine PoolWay.of_winLow (W := fun q ↦ (WinW C.p q ∨ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q) ∨ low C.F S q)
-    h hT (mul_way_st h hT hE hA hKJ hSJ hKs hSs) hK (fun q hq ↦ ?_) (fun _ hq ↦ hq) fun q hl ↦ (hA.rs.lowOk q hl).2.1
+    h hT (drow_way_st h hT hE hA hKJ hSJ hKs hSs) hK (fun q hq ↦ ?_) (fun _ hq ↦ hq) fun q hl ↦ (hA.rs.lowOk q hl).2.1
   have hl : ¬ low C.F S q := fun hl ↦ hq (.inr hl)
   have hw : ¬ WinW C.p q := fun hw ↦ hq (.inl (.inl hw))
   rw [hmem, Open.put_off fun hr ↦ hl (low_of_frame hF (by unfold InRange at *; omega))]
@@ -184,7 +187,7 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_way_st
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_way_st
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.winLock_pool
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_winLow
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mview_way
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.dview_way

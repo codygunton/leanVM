@@ -1,16 +1,16 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.MulWay
+public import ProverX64V3Clmul.Trace.Append.Body.DrowWay
 public import ProverX64V3Clmul.Trace.Append.Body.XStopsSlot
 public import ProverX64V3Clmul.Trace.Append.Body.Dispatch
 
 /-!
-# The `MUL` table's `Opening` at the contract's view (x86-64)
+# A `.drow` table's `Opening` at the contract's view (x86-64)
 
-`mul_opening`: `xor_opening`'s `Opening` for the `MUL` table, from one opening `o` (`AtMOpen`'s witnesses, given apart) and the
-job's own witnesses of `MPubAt` (its runtime `σ`, its resize state `dJ`, its state `s`), for the loop's lines `l`. The view is
-`mview K0 C Sd o`; the way `mview_way`; the window's words `mview_mem_facts`; the opening's `QuietOpen` `AtMOpen.quietOpen` for
-`σ` (its threads the entry's, by `PoolWay`); the wait's `QuietWait` `mul_quiet`, on the wait's slots `F + 8` and `F + 24`.
+`drow_opening`: from one opening `o` (`AtDOpen`'s witnesses, given apart) and the job's own witnesses of `MPubAt` (its
+runtime `σ`, its resize state `dJ`, its state `s`), for the loop's lines `l`. The view is `P.view K0 C Sd o`; the way
+`dview_way`; the window's words `dview_mem_facts`; the opening's `QuietOpen` `AtDOpen.quietOpen`; the wait's `QuietWait`
+`drow_quiet`, on the wait's slots `F + 8` and `F + 24`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -26,25 +26,26 @@ private theorem msub_ret {F q : BitVec 64} {S Sd : Nat} (_hlo : S + 8 ≤ F.toNa
   unfold InRange at *; bv_omega
 
 section
-variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **The `MUL` table's `Opening` at the contract's view** (`xor_opening`'s for the `MUL` table), for the job's runtime `σ` and
+/-- **A table's `Opening` at the contract's view** (`xor_opening`'s for the table), for the job's runtime `σ` and
 the loop's lines `l`. -/
-theorem mul_opening {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
+theorem drow_opening (hX : P.Ok) {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
     (hbud : rt.budget ≤ Sd + drainFrame) {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr}
-    {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) {st : MachineState}
-    (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) {mL : MachineData} (hd : mL.dmem = st.data.dmem)
-    (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false) {o : MachineState} (hpc : o.pc = Host.addrOf (K0 + b183Offset + 8))
-    (h2 : 2 ≤ (C.Q .mul).idx (C.Q .mul).P 0) (x : OpenG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mL o.data)
+    {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l) {st : MachineState}
+    (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {mL : MachineData} (hd : mL.dmem = st.data.dmem)
+    (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false) {o : MachineState} (hpc : o.pc = Host.addrOf (K0 + P.oWin + 8))
+    (h2 : 2 ≤ (C.Q D.t).idx (C.Q D.t).P 0) (x : OpenG C 24 D.t ((C.Q D.t).idx (C.Q D.t).P 0) mL o.data)
     {s : MachineState} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dJ : DataMem}
-    (hA : AState rt S m (mulKr C m) (mulCtx C σT d0) σ hc cp (chunksOf (mulCtx C σT d0).E) (chunksOf (mulCtx C σT d0).E) dJ)
+    (hA : AState rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) σ hc cp (chunksOf (tblCtx C D.t σT d0).E)
+      (chunksOf (tblCtx C D.t σT d0).E) dJ)
     (hKJ : Kept dJ s.data.dmem) (hSJ : SameOutside dJ s.data.dmem (fun q ↦ jobW C.F q ∨ callSt C.F S q))
     (hKs : Kept s.data.dmem st.data.dmem) (hSs : SameOutside s.data.dmem st.data.dmem (InRange C.it 1)) :
-    Opening rt S Sd C .mul (slot C.F 96) ((C.Q .mul).idx (C.Q .mul).P 0) m σ l o (mview K0 C Sd o.data)
-      (xwaitCtx C.p (mview K0 C Sd o.data)).Slot (fun _ ↦ False) (Host.addrOf (K0 + mwaitOffset + 18))
-      (fun st ↦ ∃ r, Open.Pos ((mctx C Sd o.data).seen mfin (Host.addrOf (K0 + mcert.call + 1)) o.data) mfin code K0 mhead 60
+    Opening rt S Sd C D.t (slot C.F 96) ((C.Q D.t).idx (C.Q D.t).P 0) m σ l o (P.view K0 C Sd o.data)
+      (xwaitCtx C.p (P.view K0 C Sd o.data)).Slot (fun _ ↦ False) (Host.addrOf (K0 + P.oWait + 18))
+      (fun st ↦ ∃ r, Open.Pos ((P.ctx C Sd o.data).seen P.fin (Host.addrOf (K0 + P.cert.call + 1)) o.data) P.fin code K0 P.head 60
         r st)
-      (Quiet.Inv (xwaitCtx C.p (mview K0 C Sd o.data)) (K0 + mwaitOffset) mwaitTable) (fun _ ↦ False) := by
+      (Quiet.Inv (xwaitCtx C.p (P.view K0 C Sd o.data)) (K0 + P.oWait) P.waitTable) (fun _ ↦ False) := by
   have hT : 2 ≤ C.T := hs.2.2.1
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
@@ -53,22 +54,22 @@ theorem mul_opening {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Plac
   have hnw' : C.p.toNat + 640 ≤ 2 ^ 64 := hnw
   have poolLow : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → ¬ low C.F S q := fun q hq hl ↦
     (E.shared.2.2.2.1 q (.inl (.inl ⟨hT, .inl hq⟩))).1 (hP.low_scr hl)
-  obtain ⟨hrsp, hrdi, hr13, -, -, hdf, hret⟩ := mview_regs (C := C) (Sd := Sd) K0 x hdfL
-  obtain ⟨hK, w, hpw, hstack, halign, -⟩ := mview_mem_facts (Sw := Sw) h hT K0 hs hd hrspL hdfL x
-  have W := mview_way h hT hE hA hKJ hSJ hKs hSs K0 hd x hK
+  obtain ⟨hrsp, hrdi, hr13, -, -, hdf, hret⟩ := dview_regs hX (C := C) (Sd := Sd) K0 x hdfL
+  obtain ⟨hK, w, hpw, hstack, halign, -⟩ := dview_mem_facts hX (Sw := Sw) h hT K0 hs hd hrspL hdfL x
+  have W := dview_way h hT hE hA hKJ hSJ hKs hSs K0 hd x hK
   have hσ : σ.thr = C.σ.thr := W.since.threads.2
   -- The wait's site at the view: its slots `F + 8` and `F + 24`, mapped, apart from `Pool::entry`.
-  have hsp : rspOf (mview K0 C Sd o.data) + 8#64 = C.F := by rw [hrsp, BitVec.sub_add_cancel]
+  have hsp : rspOf (P.view K0 C Sd o.data) + 8#64 = C.F := by rw [hrsp, BitVec.sub_add_cancel]
   have eF : ∀ o' : Nat, o' + 8 ≤ 168 → (C.F + BitVec.ofNat 64 o').toNat = C.F.toNat + o' := fun o' ho' ↦ by
     have := hF.hi
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o' < 2 ^ 64),
       Nat.mod_eq_of_lt (show C.F.toNat + o' < 2 ^ 64 by omega)]
-  have hKw : (xwaitCtx C.p (mview K0 C Sd o.data)).Ok := by
+  have hKw : (xwaitCtx C.p (P.view K0 C Sd o.data)).Ok := by
     refine xwaitCtx_ok hr13 hnw (fun o' ho' i hi ↦ ?_) (fun o' ho' ↦ ?_) (fun o' ho' ↦ ?_)
     · have h8 : o' + 8 ≤ 168 := by simp only [List.mem_cons, List.not_mem_nil, or_false] at ho'; omega
       have hl : low C.F S (slot C.F o' + BitVec.ofNat 64 i) := slot_range_low hF h8 (inRange_ofLt hi)
       rw [hsp]
-      exact hK _ (MPool.lowMapped hs hl)
+      exact hK _ (DPool.lowMapped hs hl)
     · have h8 : o' + 8 ≤ 168 := by simp only [List.mem_cons, List.not_mem_nil, or_false] at ho'; omega
       rw [hsp, eF o' h8]
       have := hF.hi
@@ -94,22 +95,22 @@ theorem mul_opening {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Plac
         rw [eF o' h8]
         omega
       exact poolLow _ hq1 (slot_range_low hF h8 hq2)
-  have hslot : ∀ q, InRange (C.F + BitVec.ofNat 64 8) 8 q → (xwaitCtx C.p (mview K0 C Sd o.data)).Slot q :=
-    fun q hq ↦ ⟨8, by simp, by show InRange (rspOf (mview K0 C Sd o.data) + 8#64 + _) 8 q; rw [hsp]; exact hq⟩
+  have hslot : ∀ q, InRange (C.F + BitVec.ofNat 64 8) 8 q → (xwaitCtx C.p (P.view K0 C Sd o.data)).Slot q :=
+    fun q hq ↦ ⟨8, by simp, by show InRange (rspOf (P.view K0 C Sd o.data) + 8#64 + _) 8 q; rw [hsp]; exact hq⟩
   -- The opening's `QuietOpen` and the wait's `QuietWait`, on one slot set.
-  have ho : AtMOpen K0 rt S C m o := ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hd, hrspL, hdfL, hpc, h2, x⟩
-  have hopen := AtMOpen.quietOpen hcode h ho xopenCtx_p xopenCtx_wp xopenCtx_F xopenCtx_T xopenCtx_N xopenCtx_thr xopenCtx_C
+  have ho : AtDOpen P K0 rt S C m o := ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hd, hrspL, hdfL, hpc, h2, x⟩
+  have hopen := AtDOpen.quietOpen hX hcode h ho xopenCtx_p xopenCtx_wp xopenCtx_F xopenCtx_T xopenCtx_N xopenCtx_thr xopenCtx_C
     xopenCtx_ini hbud hslot hσ
-  have hvr := Open.viewRegs_get (K := mctx C Sd o.data) (fin := mfin) o.data.regs
-  have hal : (reg (mview K0 C Sd o.data) .rdi).toNat % 128 = 0 := by
+  have hvr := Open.viewRegs_get (K := P.ctx C Sd o.data) (fin := P.fin) o.data.regs
+  have hal : (reg (P.view K0 C Sd o.data) .rdi).toNat % 128 = 0 := by
     rw [hrdi]; exact (h.pool hT).align
-  have hwait := mul_quiet (J := fun st ↦ ∃ r, Open.Pos ((mctx C Sd o.data).seen mfin (Host.addrOf (K0 + mcert.call + 1)) o.data)
-      mfin code K0 mhead 60 r st) hcode (fun st₀ hj hpc' h1 h2' ↦
-    Open.saved_of (K := (mctx C Sd o.data).seen mfin (Host.addrOf (K0 + mcert.call + 1)) o.data) (fin := mfin) (f := code)
-      (k := K0) (hd := mhead) (M := 60) hal hvr.1 hvr.2.1 st₀ hj hpc'
-      h1 (h2'.trans (xopenCtx_p (C := C) (Sd := Sd) (cert := mcert) (thr := C.σ.thr) (o := o.data)).symm)) hKw hret
+  have hwait := drow_quiet hX (J := fun st ↦ ∃ r, Open.Pos ((P.ctx C Sd o.data).seen P.fin (Host.addrOf (K0 + P.cert.call + 1)) o.data)
+      P.fin code K0 P.head 60 r st) hcode (fun st₀ hj hpc' h1 h2' ↦
+    Open.saved_of (K := (P.ctx C Sd o.data).seen P.fin (Host.addrOf (K0 + P.cert.call + 1)) o.data) (fin := P.fin) (f := code)
+      (k := K0) (hd := P.head) (M := 60) hal hvr.1 hvr.2.1 st₀ hj hpc'
+      h1 (h2'.trans (xopenCtx_p (C := C) (Sd := Sd) (cert := P.cert) (thr := C.σ.thr) (o := o.data)).symm)) hKw hret
   -- The counter's room: at most `2 ^ 58` tasks (the tasks' `Vec`), fewer than `2 ^ 61` workers.
-  have hroom : CounterRoom C.T ((C.Q .mul).idx (C.Q .mul).P 0) 0 := by
+  have hroom : CounterRoom C.T ((C.Q D.t).idx (C.Q D.t).P 0) 0 := by
     have h1 := hE.2.1
     have h2 := hE.1.cap
     have h3 : 24 * C.T < 2 ^ 64 := mul24_lt (by
@@ -117,7 +118,7 @@ theorem mul_opening {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Plac
     refine ⟨Nat.zero_le _, ?_⟩
     simp only [Nat.max_def]
     split <;> omega
-  have hsub : ∀ q, scratchRet (mview K0 C Sd o.data) (Sd + drainFrame) q → scratchRet m (S + 224) q := fun q hq ↦ by
+  have hsub : ∀ q, scratchRet (P.view K0 C Sd o.data) (Sd + drainFrame) q → scratchRet m (S + 224) q := fun q hq ↦ by
     have e2 : rspOf m = C.F + BitVec.ofNat 64 216 := hP.rsp
     unfold scratchRet at hq ⊢
     rw [hrsp] at hq
@@ -139,4 +140,4 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_opening
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.drow_opening

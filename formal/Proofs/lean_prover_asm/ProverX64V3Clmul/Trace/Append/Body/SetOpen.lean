@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Body.SetDrain
 public import ProverX64V3Clmul.Trace.Append.Body.SetOpenCert
-public import ProverX64V3Clmul.Trace.Append.Body.MulOpenSite
+public import ProverX64V3Clmul.Trace.Append.Body.DrowSite
 public import ProverX64V3Clmul.Trace.Append.Body.SetClear
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
