@@ -10,12 +10,14 @@ The sink hands out one block, the flags, and puts it in the job's heap. So at th
 worker has in its hands is one of the start (`Base`), or it is in the job's heap (`SinkCodeStepsOnce.known`). This is
 false between `calloc` and the end of `Once::call`. There the opener knows the one other block: it is in RAX.
 
-- `Counted`: no other block. `RunKnown`: the representation, and `Counted` while no claim has the call open.
+- `Counted`: no other block. `RunKnown`: the representation, `Counted` while no claim has the call open, and the blocks
+  `H0` still in the job's heap.
 - `RunCallK`: a boundary, and what its opener knows: `Counted` at boundary `3`, before `calloc`, and `Counted` but for
   the block in RAX at boundary `4`.
 - `RunNew`: what a segment did to the held blocks. `RunCallK.next`: the next boundary from it.
 - `RunCallK.stable`: another claim's segment. It makes no held block, because it is not the opener's.
 - `RunCall.box_kept`: with the flags allocated no segment changes the two words that name the job's heap.
+- `RunKnown.final`: the field `final`. The model's memory can hold any bytes in `keepArena`, off the flags.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -49,19 +51,20 @@ theorem RunNew.same {T : Nat} {m0 : MachineData} {pin : JPins} {cx : Ctx} {c : C
 section
 variable [Host]
 
-/-- **The representation, with the live blocks counted** while no claim has the call open. -/
-def RunKnown (Base : BitVec 64 × Nat → Prop) (rt : Runtime) (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches)
-    (m0 : MachineData) (pin : JPins) (a : BitVec 64) (w : Nat) (M : DataMem) (γ : Ghost)
+/-- **The representation, with the live blocks counted** while no claim has the call open, and `H0` in the heap. -/
+def RunKnown (Base : BitVec 64 × Nat → Prop) (H0 : List (BitVec 64 × Nat)) (rt : Runtime) (cx : Ctx) (σ0 : RtState)
+    (T : Nat) (sc : Scratches) (m0 : MachineData) (pin : JPins) (a : BitVec 64) (w : Nat) (M : DataMem) (γ : Ghost)
     (s : DataMem × (Claim → RLoc)) : Prop :=
-  RunRep rt cx σ0 T sc 4 m0 pin a w M γ s ∧ ((∀ c, ¬Opens s c) → Counted Base T m0 pin M γ)
+  RunRep rt cx σ0 T sc 4 m0 pin a w M γ s ∧ ((∀ c, ¬Opens s c) → Counted Base T m0 pin M γ) ∧
+    ∀ x ∈ H0, x ∈ readHeap 4 m0 pin M
 
 /-- **A boundary, with the live blocks counted.** -/
-def RunCallK (Base : BitVec 64 × Nat → Prop) (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat)
-    (sc : Scratches) (m0 : MachineData) (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kk kq w : Nat)
-    (c : Claim) (i : Nat) (m : MachineData) (b : Nat) (γ : Ghost) (on : Option OnceRun) (st : MachineState)
-    (s : DataMem × (Claim → RLoc)) : Prop :=
+def RunCallK (Base : BitVec 64 × Nat → Prop) (H0 : List (BitVec 64 × Nat)) (rt : Runtime) (Ss Sc Sx S0 : Nat)
+    (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K) (pin : JPins) (cx : Ctx)
+    (a : BitVec 64) (ka ki kk kq w : Nat) (c : Claim) (i : Nat) (m : MachineData) (b : Nat) (γ : Ghost)
+    (on : Option OnceRun) (st : MachineState) (s : DataMem × (Claim → RLoc)) : Prop :=
   RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s ∧
-    ((∀ c', ¬Opens s c') → Counted Base T m0 pin st.data.dmem γ) ∧
+    (((∀ c', ¬Opens s c') → Counted Base T m0 pin st.data.dmem γ) ∧ ∀ x ∈ H0, x ∈ readHeap 4 m0 pin st.data.dmem) ∧
     (Opens s c → (b = 3 → Counted Base T m0 pin st.data.dmem γ) ∧
       (b = 4 → ∀ x, HeldBlock T γ x → Base x ∨ x ∈ readHeap 4 m0 pin st.data.dmem ∨ x = (reg st.data .rax, cx.G0)))
 
@@ -72,9 +75,9 @@ end
 public section
 
 section
-variable [Host] {Base : BitVec 64 × Nat → Prop} {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx}
-  {a : BitVec 64} {ka ki kk kq w : Nat} {c : Claim} {i : Nat} {m : MachineData} {b : Nat} {γ γ' : Ghost}
+variable [Host] {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)} {rt : Runtime} {S Ss Sc Sx S0 : Nat}
+  {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins}
+  {cx : Ctx} {a : BitVec 64} {ka ki kk kq w : Nat} {c : Claim} {i : Nat} {m : MachineData} {b : Nat} {γ γ' : Ghost}
   {on on' : Option OnceRun} {st st' : MachineState} {s s' : DataMem × (Claim → RLoc)} {M M' : DataMem}
   {x : BitVec 64 × Nat}
 
@@ -179,37 +182,44 @@ theorem runSeg_once
     rwa [e]
 
 /-- **The next boundary, with the live blocks counted.** -/
-theorem RunCallK.next (hA : RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s)
+theorem RunCallK.next (hA : RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s)
     (hA' : RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s')
     (hN : RunNew T m0 pin cx c b γ γ' s (reg st.data .rax) (reg st'.data .rax) st'.data.dmem)
     (hoth : ∀ c', c' ≠ c → s'.2 c' = s.2 c') (h3 : b = 3 → s' = s)
     (hd : OnceDone (frameAt m0 1344) s.1 → OnceDone (frameAt m0 1344) s'.1)
     (hbox : ¬Opens s c → OnceDone (frameAt m0 1344) s.1 → ∀ q, InRange (lockAt m0) 16 q →
       st'.data.dmem.get? q = st.data.dmem.get? q) :
-    RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' := by
-  obtain ⟨h, hK, hB⟩ := hA
+    RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' := by
+  obtain ⟨h, ⟨hK, h0⟩, hB⟩ := hA
   have hR := h.rep
   have hR' := hA'.rep
+  -- the job's heap keeps its blocks
+  have hm : ∀ x ∈ readHeap 4 m0 pin st.data.dmem, x ∈ readHeap 4 m0 pin st'.data.dmem := fun x hx ↦ by
+    by_cases ho : ∃ c', Opens s c'
+    · obtain ⟨c', ho⟩ := ho
+      exact heap_open hR ho hx _
+    · exact heap_kept hR hR' hd (hbox fun h ↦ ho ⟨c, h⟩) hx
+  have h0' : ∀ x ∈ H0, x ∈ readHeap 4 m0 pin st'.data.dmem := fun x hx ↦ hm x (h0 x hx)
   have all : Counted Base T m0 pin st'.data.dmem γ' →
-      RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' := fun hc ↦
-    ⟨hA', fun _ ↦ hc, fun _ ↦ ⟨fun _ ↦ hc, fun _ x hx ↦ (hc x hx).imp_right .inl⟩⟩
+      RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' := fun hc ↦
+    ⟨hA', ⟨fun _ ↦ hc, h0'⟩, fun _ ↦ ⟨fun _ ↦ hc, fun _ x hx ↦ (hc x hx).imp_right .inl⟩⟩
   by_cases ho : Opens s c
   · rcases hN.2 ho with ⟨rfl, hx⟩ | ⟨rfl, hx, hin⟩
     · -- `calloc`
       have e := h3 rfl
       subst e
-      refine ⟨hA', fun hn ↦ absurd ho (hn c), fun _ ↦ ⟨fun e ↦ absurd e (by decide), fun _ x hh ↦ ?_⟩⟩
+      refine ⟨hA', ⟨fun hn ↦ absurd ho (hn c), h0'⟩, fun _ ↦ ⟨fun e ↦ absurd e (by decide), fun _ x hh ↦ ?_⟩⟩
       rcases hx x hh with hh | e
-      · exact ((hB ho).1 rfl x hh).imp_right fun hm ↦ .inl (heap_open hR ho hm _)
+      · exact ((hB ho).1 rfl x hh).imp_right fun h ↦ .inl (hm x h)
       · exact .inr (.inr e)
     · -- the publication
       refine all fun x hh ↦ ?_
       rcases (hB ho).2 rfl x (hx x hh) with h1 | h1 | h1
       · exact .inl h1
-      · exact .inr (heap_open hR ho h1 _)
+      · exact .inr (hm x h1)
       · exact .inr (by rw [h1]; exact hin)
   by_cases hn : ∀ c', ¬Opens s c'
-  · exact all fun x hh ↦ (hK hn x (hN.1 ho x hh)).imp_right (heap_kept hR hR' hd (hbox ho))
+  · exact all fun x hh ↦ (hK hn x (hN.1 ho x hh)).imp_right (hm x)
   · -- another claim has the call open
     obtain ⟨c', ho'⟩ : ∃ c', Opens s c' := Classical.byContradiction fun h ↦ hn fun c' ho' ↦ h ⟨c', ho'⟩
     have hne : c' ≠ c := fun e ↦ ho (e ▸ ho')
@@ -217,15 +227,15 @@ theorem RunCallK.next (hA : RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx 
       unfold Opens
       rw [hoth c' hne]
       exact ho'
-    exact ⟨hA', fun hn' ↦ absurd ho2 (hn' c'), fun hc ↦ absurd (hR'.one ho2 hc) hne⟩
+    exact ⟨hA', ⟨fun hn' ↦ absurd ho2 (hn' c'), h0'⟩, fun hc ↦ absurd (hR'.one ho2 hc) hne⟩
 
 /-- **The field `stable`**, from the boundary after the other claim's segment. -/
-theorem RunCallK.stable (hA : RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s)
+theorem RunCallK.stable (hA : RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s)
     (hA' : RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ' on
       ⟨{ st.data with dmem := M' }, st.pc⟩ s')
-    (hloc : s'.2 c = s.2 c) (hR' : RunKnown Base rt cx σ0 T sc m0 pin a w M' γ' s')
+    (hloc : s'.2 c = s.2 c) (hR' : RunKnown Base H0 rt cx σ0 T sc m0 pin a w M' γ' s')
     (hback : (∃ c', c' ≠ c ∧ Opens s c') ∨ ∀ x, HeldBlock T γ' x → HeldBlock T γ x) :
-    RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ' on
+    RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ' on
       ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   refine ⟨hA', hR'.2, fun ho' ↦ ?_⟩
   have ho : Opens s c := by
@@ -237,16 +247,60 @@ theorem RunCallK.stable (hA : RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin c
     fun e x hx ↦ ((hA.2.2 ho).2 e x (hb x hx)).imp_right (Or.imp_left fun h ↦ heap_open hR ho h _)⟩
 
 /-- **The field `reads`.** -/
-theorem RunKnown.silent (h : RunKnown Base rt cx σ0 T sc m0 pin a w M γ s) (hG : GhostOk rt T γ' M')
+theorem RunKnown.silent (h : RunKnown Base H0 rt cx σ0 T sc m0 pin a w M γ s) (hG : GhostOk rt T γ' M')
     (hF : ∀ x, HeldBlock T γ x → HeldBlock T γ' x) (hB : ∀ x, HeldBlock T γ' x → HeldBlock T γ x)
     (hk : ∀ q, JobByte (readJ m0 4 pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) :
-    RunKnown Base rt cx σ0 T sc m0 pin a w M' γ' s := by
+    RunKnown Base H0 rt cx σ0 T sc m0 pin a w M' γ' s := by
   have e : readHeap 4 m0 pin M' = readHeap 4 m0 pin M :=
     congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ (pinRegions 4 m0 pin).tail)
       (merkleHeap_hdr M M' fun q hq ↦ hk q (.inl (readJ_hdr hq)))
-  refine ⟨h.1.silent hG hF hk, fun hn x hx ↦ ?_⟩
-  rw [e]
-  exact h.2 hn x (hB x hx)
+  refine ⟨h.1.silent hG hF hk, fun hn x hx ↦ ?_, fun x hx ↦ ?_⟩
+  · rw [e]
+    exact h.2.1 hn x (hB x hx)
+  · rw [e]
+    exact h.2.2 x hx
+
+/-- **The field `final`.** The renaming of the flags says nothing of `keepArena` off the flags' block, so the model's
+memory can hold the machine's bytes there. -/
+theorem RunKnown.final (h : RunKnown Base H0 rt cx σ0 T sc m0 pin a w M γ s) (hn : ∀ c, ¬Opens s c) :
+    ∃ d, MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc) d s.1 ∧
+      ∀ q, JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) M q ∨ keepArena σ0 T sc 4 m0 pin q → M.get? q = d.get? q := by
+  have hC : RunClosed cx σ0 T sc 4 m0 pin a w M γ s := by
+    rcases h.1.2 with hC | ⟨c, _, hO⟩
+    · exact hC
+    · exact absurd ((hO.one c).mpr rfl) (hn c)
+  obtain ⟨d, hs, hj⟩ := readPRepAt_finalH w M (dropRun s) hC.rep
+  have hin : ∀ q, keepArena σ0 T sc 4 m0 pin q → (patch d M (keepArena σ0 T sc 4 m0 pin)).get? q = M.get? q :=
+    fun q hq ↦ by rw [get?_patch, ite_eq_left hq]
+  have hout : ∀ q, ¬keepArena σ0 T sc 4 m0 pin q → (patch d M (keepArena σ0 T sc 4 m0 pin)).get? q = d.get? q :=
+    fun q hq ↦ by rw [get?_patch, ite_eq_right hq]
+  have hjob : ∀ q, JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) M q →
+      (patch d M (keepArena σ0 T sc 4 m0 pin)).get? q = d.get? q := fun q hq ↦ by
+    by_cases ha : keepArena σ0 T sc 4 m0 pin q
+    · exact (hin q ha).trans (hj q hq)
+    · exact hout q ha
+  have hhdr : ∀ i < mbBytes, (patch d M (keepArena σ0 T sc 4 m0 pin)).get? (frameAt m0 1344 + BitVec.ofNat 64 i) =
+      d.get? (frameAt m0 1344 + BitVec.ofNat 64 i) := fun i hi ↦ hjob _ (.inl (readJ_header i hi))
+  have hhM : ∀ i < mbBytes, M.get? (frameAt m0 1344 + BitVec.ofNat 64 i) =
+      d.get? (frameAt m0 1344 + BitVec.ofNat 64 i) := fun i hi ↦ hj _ (.inl (readJ_header i hi))
+  obtain ⟨o1, p1, l1, i1, -⟩ := hdr_words (cx := cx) (Arena := keepArena σ0 T sc 4 m0 pin) hhdr
+  obtain ⟨o2, p2, l2, -, -⟩ := hdr_words (cx := cx) (Arena := keepArena σ0 T sc 4 m0 pin) hhM
+  refine ⟨patch d M (keepArena σ0 T sc 4 m0 pin), ⟨fun q ha hf hp ↦ (hout q ha).trans (hs.outside q ha hf hp),
+    fun i hi hp ↦ (hhdr i hi).trans (hs.header i hi hp), fun i hi ↦ ?_, fun ho i hi ↦ ?_, fun ho ↦
+      i1.trans (hs.flagsIn (o1.mp ho))⟩, fun q hq ↦ ?_⟩
+  · rw [hhdr (mbFlagsPtr + i) (by unfold mbFlagsPtr mbBytes; omega)]
+    exact hs.ptrMapped i hi
+  · rw [l1] at hi
+    have hd := o1.mp ho
+    rw [p1]
+    refine (hjob _ (.inr ⟨_, readHeap_sub _ _ (mem_merkleHeap_iff.mpr ⟨o2.mpr hd, rfl⟩), ?_⟩)).trans (hs.flags hd i hi)
+    show InRange (flagsPtr (frameAt m0 1344) M) (flagsLen (frameAt m0 1344) M)
+      (flagsPtr (frameAt m0 1344) d + BitVec.ofNat 64 i)
+    rw [p2, l2]
+    exact ProverAsm.Runtime.inRange_add hi
+  · by_cases ha : keepArena σ0 T sc 4 m0 pin q
+    · exact (hin q ha).symm
+    · exact (hj q (hq.resolve_right ha)).trans (hout q ha).symm
 
 end
 
@@ -258,5 +312,6 @@ end
 #guard_axioms RunCallK.next
 #guard_axioms RunCallK.stable
 #guard_axioms RunKnown.silent
+#guard_axioms RunKnown.final
 
 end ProverAsm.Commit.X64.Keep

@@ -55,9 +55,10 @@ theorem lateRun (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
 
 /-- **What the sink writes of the job's bytes is off the read-only bytes of a dispatch**: it writes only the builder's
 bytes, and the flags, which are in the arena. -/
-theorem sinkWrites_read {Base : BitVec 64 × Nat → Prop} (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a) :
+theorem sinkWrites_read {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)}
+    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a) :
     SinkWrites Ss (readJ m0 4 pin) (dispatchRo T) (sinkL m0 (ctrWords m0 pin)) (· = lockWord m0)
-      (RunKnown Base rt cx σ0 T sc m0 pin a w) (runWr Ss σ0 m0 msg pin cx w) := by
+      (RunKnown Base H0 rt cx σ0 T sc m0 pin a w) (runWr Ss σ0 m0 msg pin cx w) := by
   obtain ⟨σp, dp, hps⟩ := hs.pins
   have off : ∀ q, keepJ m0 4 pin q → ¬ dispatchRo T q := fun q hq ↦
     src_ro hs.pre (keepJ_src hs.pre hs.stack hps hq)
@@ -85,8 +86,8 @@ theorem sinkStepsRealizedOnce_read (hs : RunSite rt S Ss σ0 T pool wp cell sc m
       (sinkL m0 (ctrWords m0 pin)) (· = lockWord m0) (runLab cx σ0 T sc 4 m0 pin a w) runL0
       (readPReady cx σ0 T sc 4 m0 msg pin a w)
       (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc)) := by
-  intro Base
-  refine ⟨_, _, _, _, _, _, _, _, _, ?_, sinkWrites_read (Base := Base) hs, sinkCodeStepsOnce_read hs ha hK
+  intro Base H0
+  refine ⟨_, _, _, _, _, _, _, _, _, ?_, sinkWrites_read (Base := Base) (H0 := H0) hs, sinkCodeStepsOnce_read hs ha hK
     (lateRun hs hK.pa hpq hSx hbl hleaf hSl hb0 hHM hS0)
     (lateStable hs (Nat.le_trans (Nat.le_add_left _ _) hSl))⟩
   intro c i

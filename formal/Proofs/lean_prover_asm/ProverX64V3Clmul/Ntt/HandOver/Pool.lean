@@ -315,9 +315,9 @@ theorem HoAt.own (o : HoAt D x k P Bad) (hp : HoPre D x c m0) :
 /-- **The sink's contract gives `HoSinkRep`.** -/
 theorem HoSinkRep.of_code {n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
     {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop}
-    {Base : BitVec 64 × Nat → Prop}
-    (h : SinkCodeStepsOnce Bad Base Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps P.bsteps
-      l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At) (hr : HeapReads P.J P.H) : HoSinkRep D P :=
+    {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)}
+    (h : SinkCodeStepsOnce Bad Base H0 Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps
+      P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At) (hr : HeapReads P.J P.H) : HoSinkRep D P :=
   ⟨h.ghost, hr, fun M γ s hR b hb ↦ (h.heap M D.mem γ s hR b hb).imp_right (·.2)⟩
 
 variable (J : JobPlace D P)
@@ -752,8 +752,18 @@ theorem hoTrampOk {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {
           rest := fun w hw ↦ ⟨_, (E.tls w hw).1, rfl⟩
           pool := PoolSince.refl D
           same := fun _ _ ↦ rfl })⟩
-      final := fun M γ s cs hR hd hheld hrest _ ht _ _ hran ↦ ⟨cs, s, ht, hran, hd, hR.2.1, hheld, (glob hR).pool,
-        r.ghost _ _ _ hR.1, hrest, (glob hR).same⟩ }
+      final := fun M γ s cs hR hd hknown hold hrest hid ht _ _ hran ↦ ⟨cs, s,
+        { tiles := ht
+          ran := hran
+          model := hd
+          heap := fun x hx ↦ ⟨hR.2.1 x hx, r.heap M γ s hR.1 x hx⟩
+          old := hold
+          known := hknown
+          since := (glob hR).pool
+          ghost := r.ghost _ _ _ hR.1
+          rest := hrest
+          ids := hid
+          same := (glob hR).same }⟩ }
 
 end
 

@@ -161,6 +161,8 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
         transform_stack_rt h hSr d hd q hq (show keepArena σ0 T sc lanes m0 pin q from hf).1⟩)
       (fun _ _ _ _ _ hrt hJ => ⟨fun _ hq => job_late h hS hP.start hps hrt hJ hq, fun _ hq =>
         heap_off h hps hrt hJ hq, fun q hq => arena_off h hrt (show keepArena σ0 T sc lanes m0 pin q from hq)⟩)
+      (fun d d' hs _ hj hf hc => same_agree
+        (show MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d d' from hs) hj hf hc)
       fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
         exact runWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),

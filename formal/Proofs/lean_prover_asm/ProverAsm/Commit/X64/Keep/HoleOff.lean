@@ -59,7 +59,8 @@ theorem transform_stack_rt (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
 
 /-- **`transform`'s contract off `Bad` gives its run for a job** (`TransformRun`, at each `Ss'`): the job meets the
 contract's premises at the real `Ss`, `transform`'s stack is off `Bad` and `Fresh` at each entry at the frame's base,
-the job's bytes are off what the pool's code uses at each call where `J` holds (`hpool`), and the window's claims are
+the job's bytes are off what the pool's code uses at each call where `J` holds (`hpool`), the job's `Same` keeps the
+bytes off the job (`hagree`), and the window's claims are
 admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds
 of some memory: `TransformPre` gives it at each call. -/
 theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : BitVec 64} {off0 : Nat}
@@ -71,6 +72,8 @@ theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : Bi
       (∀ q, JobByte Jb H d.dmem q → ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)) ∧
         (∀ q, HeapAt H d.dmem q → ¬ DispatchReads pool wp T cell d.dmem q ∧ ¬ dispatchRo T q) ∧
         ∀ q, j.Fresh q → ¬ DispatchReads pool wp T cell d.dmem q ∧ ¬ dispatchRo T q ∧ ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q))
+    (hagree : ∀ d d', j.Same d d' → ∀ q, ¬ Jb q → ¬ j.Fresh q →
+      ¬ (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d.get? q = d'.get? q)
     (hcode : ∀ b w buf ev tb σ lines d, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
       SinkAdmissibleOnce Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H) :
@@ -78,8 +81,8 @@ theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : Bi
   fun b w buf ev tb σ lines d ⟨hb1, hw0, hwb, hd, hrt, hJ, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink
       (hsteps ⟨_, hpre.2.2.2.2.1.1⟩) hcomp hAw d
-      ⟨hstk d hd, (hpool _ _ _ _ _ hrt hJ).1, (hpool _ _ _ _ _ hrt hJ).2.1, (hpool _ _ _ _ _ hrt hJ).2.2, ⟨Ss', hpre⟩,
-        hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩
+      ⟨hstk d hd, (hpool _ _ _ _ _ hrt hJ).1, (hpool _ _ _ _ _ hrt hJ).2.1, (hpool _ _ _ _ _ hrt hJ).2.2, hagree,
+        ⟨Ss', hpre⟩, hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩
 
 /-- **`J` fixes the window's buffer and the by-halves flag**: they are the pins'. -/
 theorem keep_pins (h1 : 1 ≤ codeLogOf m0) (hrw : 0 < rwOf m0) {lanes : Nat} {Model : JModel} {pin : JPins}

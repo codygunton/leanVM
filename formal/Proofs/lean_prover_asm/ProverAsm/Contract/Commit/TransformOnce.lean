@@ -98,6 +98,7 @@ code is realized at the real `Ss` (`SinkAdmissibleOnce`).
 - no byte of the job's heap is one that a dispatch reads, or in `dispatchRo`;
 - the same three facts for the job's `Fresh`: a block that the sink puts in the job's heap lies there, and the contract
   of the sink does not say that the block was not live at the dispatch's entry;
+- two memories that `Same` relates are the same off the job's bytes, `Fresh` and the scratches' cells;
 - no byte of the job that the sink writes is in `dispatchRo` (`SinkWrites`). The job's bytes also hold the GOT slot of
   `__errno_location`, which is in `ThreadRo`, so this is false for the whole job.
 
@@ -121,6 +122,8 @@ def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executabl
     (∀ q, HeapAt H m.dmem q → ¬ DispatchReads pool wp T cell m.dmem q ∧ ¬ dispatchRo T q) ∧
     (∀ q, j.Fresh q → ¬ DispatchReads pool wp T cell m.dmem q ∧ ¬ dispatchRo T q ∧
       ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)) ∧
+    (∀ d d', j.Same d d' → ∀ q, ¬ J q → ¬ j.Fresh q →
+      ¬ (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d.get? q = d'.get? q) ∧
     (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
     SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H
 

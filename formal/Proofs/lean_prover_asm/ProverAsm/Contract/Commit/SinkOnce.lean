@@ -36,7 +36,8 @@ What changes against `SinkCodeSteps`:
   of the call puts it in the job's heap.
 - **The live blocks are counted** (`known`), from a set `Base` of blocks that `init` starts with. While no call is open,
   each held block is in `Base` or in the job's heap. Only a segment of a claim with its call open makes a held block,
-  and `stable` is told so.
+  and `stable` is told so. The job's heap keeps the blocks `H0` that it starts with (`old`).
+- **`final` also speaks of `Fresh`**: the model's memory can hold any bytes there, so it can hold the machine's.
 - **A call starts only if its stack is off a set `Bad`** of bytes (`start`). For the Merkle sink this is the hole.
 
 `sinkStepsRealizedOnce_read` (`Commit/X64/Keep/RunSink.lean`) proves it for the Merkle sink. `codeSteps_of_sink`
@@ -80,7 +81,7 @@ def BlockReady (j : SinkJob) (first k : Nat) (blk : Nat → List K) (i : Nat) (d
 /-- **The sink's code realizes its claims' steps, the initializer's call split.** The arguments are those of
 `SinkCodeSteps`, but:
 
-- `Base`: the held blocks at the start;
+- `Base`: the held blocks at the start; `H0`: the job's heap there;
 - `W`: the `Once` words whose calls are split, in place of `O`;
 - `Op`: a claim with this local state has a call of `Once::call` open;
 - `Priv`: the bytes that a call at a boundary needs unchanged besides its stack, its rows and the job's bytes. They are
@@ -90,9 +91,9 @@ The sets `Rd` and `Wr` do not read the ghost state. `held` in `seg` is the set o
 the bytes that a claim may share, `oR` and `oW` the others' sets: on the job's bytes they are the sets of calls at some
 boundary. -/
 structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (Base : BitVec 64 × Nat → Prop)
-    (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
-    (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
-    (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
+    (H0 : List (BitVec 64 × Nat)) (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
+    (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc))
     (bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Op : Loc → Prop)
     (Pre : DataMem → Prop) (Same : DataMem → DataMem → Prop)
@@ -103,13 +104,14 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (Base : B
     (At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop) :
     Prop where
   init : ∀ d γ, Pre d → GhostOk rt T γ d → (∀ b ∈ H d, HeldBlock T γ b) → (∀ b, HeldBlock T γ b → Base b) →
-    Rep d γ (d, l0)
+    H d = H0 → Rep d γ (d, l0)
   ghost : ∀ M γ s, Rep M γ s → GhostOk rt T γ M
   reads : ∀ M M' γ γ' s, Rep M γ s → GhostOk rt T γ' M' → (∀ b, HeldBlock T γ b → HeldBlock T γ' b) →
     (∀ b, HeldBlock T γ' b → HeldBlock T γ b) → (∀ q, JobByte J H M q → M'.get? q = M.get? q) → Rep M' γ' s
   final : ∀ M γ s, Rep M γ s → (∀ c, ¬ Op (s.2 c)) →
-    ∃ d, Same d s.1 ∧ ∀ q, JobByte J H M q → M.get? q = d.get? q
+    ∃ d, Same d s.1 ∧ ∀ q, JobByte J H M q ∨ j.Fresh q → M.get? q = d.get? q
   known : ∀ M γ s, Rep M γ s → (∀ c, ¬ Op (s.2 c)) → ∀ b, HeldBlock T γ b → Base b ∨ b ∈ H M
+  old : ∀ M γ s, Rep M γ s → ∀ b ∈ H0, b ∈ H M
   split : ∀ c, steps c = (List.range' c.start (c.stop - c.start)).flatMap (bsteps c)
   bl0 : ∀ c, Bl c c.start (l0 c)
   idle0 : ∀ c, ¬ Op (l0 c)
@@ -196,21 +198,21 @@ structure SinkWrites (S : Nat) (J Ro : BitVec 64 → Prop) (L : DataMem → List
   once : ∀ a q, W a → InRange a 4 q → J q ∧ ¬ Ro q
 
 /-- **The sink's code realizes its claims' steps with the initializer's call split**, for some representation, block
-starts, access sets, segments and boundaries, for each set `Base` of blocks held at the start. Two more facts go with
-it, because the choice is hidden from the function that dispatches: each block has a segment, and what the sink writes
-of the job's bytes is off `Ro` (`SinkWrites`). -/
+starts, access sets, segments and boundaries, for each set `Base` of blocks held at the start and each heap `H0`
+there. Two more facts go with it, because the choice is hidden from the function that dispatches: each block has a
+segment, and what the sink writes of the job's bytes is off `Ro` (`SinkWrites`). -/
 def SinkStepsRealizedOnce [Kraken.Labels] (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
     (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
     (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
     (Same : DataMem → DataMem → Prop) : Prop :=
-  ∀ Base, ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ SinkWrites S J Ro L W Rep Wr ∧
-    SinkCodeStepsOnce Bad Base exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr Priv
-      segs At
+  ∀ Base H0, ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ SinkWrites S J Ro L W Rep Wr ∧
+    SinkCodeStepsOnce Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
+      Priv segs At
 
 section
 variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {Base : BitVec 64 × Nat → Prop}
-  {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink}
+  {H0 : List (BitVec 64 × Nat)} {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink}
   {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat}
   {blk : Nat → List K} {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} {Loc : Type}
   {steps : Claim → List (DataMem × Loc → DataMem × Loc)}
@@ -224,7 +226,7 @@ variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {Base : BitVec 64 × Nat →
 /-- **A call that has returned has none open**: `transform` can go on to the claim's next block, whose `start` asks for
 this. -/
 theorem SinkCodeStepsOnce.idle_done
-    (h : SinkCodeStepsOnce Bad Base exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
+    (h : SinkCodeStepsOnce Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
       Priv segs At) {c : Claim} {i : Nat} {m0 : MachineData} {γ : Ghost} {on : Option OnceRun} {st : MachineState}
     {s : DataMem × (Claim → Loc)} (ha : At c i m0 (segs c i).length γ on st s) : ¬ Op (s.2 c) := fun ho ↦
   (h.link _ _ _ _ _ _ _ _ ha).1.mp ho (h.done _ _ _ _ _ _ _ ha).1

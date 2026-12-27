@@ -15,8 +15,8 @@ import ProverAsm.Heavy
 - `JobPlace.byte`, `JobPlace.fresh`, `JobPlace.init`: the premises `job`, `fix`, `fresh` and `init` of `TrampOk`. A
   block of the heap that was live at the entry and not in the job's heap there is covered: it lies in `Fresh`, and
   `JobPlace.old` puts such a block off what the pool's code uses.
-- `SinkEnd`: what the claims leave. `SinkEnd.runtime`: the runtime's part of `drain`'s post on the real memory. Each new
-  block is in the job's heap, or it is a worker's line.
+- `SinkLeft`, `SinkEnd`: what the claims leave. `SinkLeft.runtime`: the runtime's part of `drain`'s post on the real
+  memory. Each new block is in the job's heap, or it is a worker's line.
 -/
 
 namespace ProverAsm.Contract.Commit
@@ -62,17 +62,34 @@ structure JobEntry [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc) :
 def SinkFoot {Loc : Type} (D : Disp) (P : SinkParts Loc) (q : BitVec 64) : Prop :=
   D.Local q ∨ LocalJob.S0 D q ∨ P.J q ∨ P.j.Fresh q ∨ HeapAt P.H D.mem q
 
-/-- **What the claims leave**, at the machine's end: a tiling, the model's state `s` after an interleaving of the
-claims' steps, the job's bytes as the model has them up to `Same`, the job's heap held, each other held block held
-at the entry, the runtime's state with each worker at rest, and all other memory as at the entry. -/
+/-- **What the claims leave**, at the machine's end, for the tiling `cs` and the model's state `s`:
+
+- `ran`: `s` is after an interleaving of the claims' steps; `model`: the machine has the model's bytes up to `Same`, on
+  the job's bytes and on `Fresh`;
+- `heap`: each block of the job's heap is held, and it was in the heap at the entry or lies in `Fresh`; `old`: the heap
+  keeps its blocks; `known`: each other held block was held at the entry;
+- `since`, `ghost`, `rest`: the runtime's state, each worker at rest;
+- `ids`, `same`: the workers' numbers and all memory off `SinkFoot` are as at the entry. -/
+structure SinkLeft [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc)
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
+    (γ : Ghost) (M : DataMem) (cs : List Claim) (s : DataMem × (Claim → Loc)) : Prop where
+  tiles : Tiles D.T D.first D.job.tasks cs
+  ran : RanTo D.T steps l0 D.mem cs s
+  model : ∃ d, Same d s.1 ∧ ∀ q, JobByte P.J P.H M q ∨ P.j.Fresh q → M.get? q = d.get? q
+  heap : ∀ x ∈ P.H M, HeldBlock D.T γ x ∧ (x ∈ P.H D.mem ∨ ∀ q, InRange x.1 x.2 q → P.j.Fresh q)
+  old : ∀ x ∈ P.H D.mem, x ∈ P.H M
+  known : ∀ x, HeldBlock D.T γ x → HeldBlock D.T (entGhost D) x ∨ x ∈ P.H M
+  since : PoolSince D γ M
+  ghost : GhostOk D.rt D.T γ M
+  rest : ∀ w < D.T, AtRest D.tbs D.off γ M w
+  ids : ∀ q, D.Id q → M.get? q = D.mem.get? q
+  same : SameOutside D.mem M (SinkFoot D P)
+
+/-- **What the claims leave**, for some tiling and some state of the model. -/
 def SinkEnd [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc)
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
     (γ : Ghost) (M : DataMem) : Prop :=
-  ∃ cs s, Tiles D.T D.first D.job.tasks cs ∧ RanTo D.T steps l0 D.mem cs s ∧
-    (∃ d, Same d s.1 ∧ ∀ q, JobByte P.J P.H M q → M.get? q = d.get? q) ∧
-    (∀ x ∈ P.H M, HeldBlock D.T γ x) ∧ (∀ x, HeldBlock D.T γ x → HeldBlock D.T (entGhost D) x ∨ x ∈ P.H M) ∧
-    PoolSince D γ M ∧ GhostOk D.rt D.T γ M ∧
-    (∀ w < D.T, AtRest D.tbs D.off γ M w) ∧ SameOutside D.mem M (SinkFoot D P)
+  ∃ cs s, SinkLeft D P steps l0 Same γ M cs s
 
 end
 
@@ -206,12 +223,12 @@ theorem JobEntry.place (J : JobEntry D P) (E : EntryAt D)
 
 /-! ## The end -/
 
-/-- **The runtime's part of `drain`'s post, on the real memory `d`** when the wait is over. `hheld`: a block that no
-worker has in its hands was so at the entry, or it is in the job's heap (`SinkCodeStepsOnce.known`). -/
-theorem SinkEnd.runtime {j : Nat} {d : DataMem} (E : EntryAt D)
-    (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) (hd : EndMem D.S D.T D.stk D.m j M d)
-    (hS : PoolSince D γ M) (hG : GhostOk D.rt D.T γ M) (hrest : ∀ w < D.T, AtRest D.tbs D.off γ M w)
-    (hheld : ∀ b, HeldBlock D.T γ b → HeldBlock D.T (entGhost D) b ∨ b ∈ P.H M) :
+/-- **The runtime's part of `drain`'s post, on the real memory `d`** when the wait is over. A new block that no worker
+has in its hands is in the job's heap (`SinkLeft.known`). -/
+theorem SinkLeft.runtime {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
+    {Same : DataMem → DataMem → Prop} {cs : List Claim} {s : DataMem × (Claim → Loc)}
+    (L : SinkLeft D P steps l0 Same γ M cs s) {j : Nat} {d : DataMem} (E : EntryAt D)
+    (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) (hd : EndMem D.S D.T D.stk D.m j M d) :
     ∃ lines', (∀ w < D.T, γ.tok w = lineTok (lines' w)) ∧
       RtStep D.rt D.T D.tbs D.off D.σ D.lines γ.rt lines' D.m { D.m with dmem := d } ∧
       NewLiveIn D.σ γ.rt D.T D.lines lines' (P.H M) ∧ HoleKept D.m { D.m with dmem := d } ∧
@@ -220,10 +237,10 @@ theorem SinkEnd.runtime {j : Nat} {d : DataMem} (E : EntryAt D)
       b ∈ P.H M ∨ ∃ w < D.T, b ∈ γ.tok w := fun b hb hn ↦ by
     by_cases ht : ∃ w < D.T, b ∈ γ.tok w
     · exact .inr ht
-    refine .inl ((hheld b ⟨hb, fun w hw h ↦ ht ⟨w, hw, h⟩⟩).resolve_left fun h ↦ ?_)
+    refine .inl ((L.known b ⟨hb, fun w hw h ↦ ht ⟨w, hw, h⟩⟩).resolve_left fun h ↦ ?_)
     exact hn.elim (fun hn ↦ hn h.1) fun ⟨w, hw, h'⟩ ↦ h.2 w hw h'
   obtain ⟨lines', h1, h2, h3, h4, h5⟩ :=
-    end_runtime (m := D.ent) (E.ok Pl).tls (since_blocks (K' := P.H M) hS.since hnew) hG hrest
+    end_runtime (m := D.ent) (E.ok Pl).tls (since_blocks (K' := P.H M) L.since.since hnew) L.ghost L.rest
   refine ⟨lines', h1, hd.rtStep E Pl h2, h3, fun q hq hn ↦ ?_, fun q hq hm ↦
     hd.mapped hm (h5 q (fun h ↦ hq (Pl.rtMem h)) (Pl.mapped hm))⟩
   have hn : (D.m.dmem.get? q).isNone := hn
@@ -245,6 +262,6 @@ end
 #guard_axioms JobPlace.fresh
 #guard_axioms JobPlace.init
 #guard_axioms JobEntry.place
-#guard_axioms SinkEnd.runtime
+#guard_axioms SinkLeft.runtime
 
 end ProverAsm.Contract.Commit

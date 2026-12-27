@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.PubReady
+public import ProverAsm.Commit.X64.Keep.SameRep
 public import ProverAsm.Contract.Commit.TransformOnce
 import ProverAsm.Heavy
 
@@ -17,6 +18,8 @@ read-only bytes of a dispatch (`dispatchRo`). They are proved here for the publi
   uses in data memory that is none of the runtime's and off the frame.
 - `read_late`: the read-only bytes of the job are off `LateMem`. They need not be off `dispatchRo`: the GOT slot of
   `__errno_location` is in both.
+- `same_agree`: the job's `Same` relates memories that are the same off the job's bytes, its `Fresh` and the scratches'
+  cells.
 - `job_late`, `heap_off`, `arena_off`: the facts at `transform`'s call, for the job, its heap and its `Fresh`.
   `sinkWrites_read` (`Keep/RunSink.lean`) is the fact of what the sink writes.
 -/
@@ -157,6 +160,14 @@ theorem read_late (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     · exact frame_not_reads h (hF.inFrag_slot (o := 296) (n := 8) (by decide) hin) hc
     · exact ((h.2.2.2.2.1.2.2.2 hl.1).2.2 _ (.inl (.inl ⟨"__errno_location", by decide, hin⟩))).2 hl.2
 
+/-- **The renaming of the flags changes only the flags' pointer**, which is the job's, besides `Fresh` and the cells of
+the scratches. -/
+theorem same_agree {d d' : DataMem}
+    (hs : MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d d')
+    (hj : ¬ readJ m0 lanes pin q) (hf : ¬ keepArena σ0 T sc lanes m0 pin q)
+    (hc : ¬ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : d.get? q = d'.get? q :=
+  hs.outside q hf hc fun hp ↦ hj (readJ_hdr (hdr_of_ptrWord hp))
+
 /-! ## At `transform`'s call -/
 
 /-- **No byte of the published job, its heap with it, is one that a worker's start writes**, at a call of `transform`:
@@ -202,6 +213,7 @@ end
 #guard_axioms vtable_prot
 #guard_axioms src_ro
 #guard_axioms read_late
+#guard_axioms same_agree
 #guard_axioms job_late
 #guard_axioms heap_off
 #guard_axioms arena_off

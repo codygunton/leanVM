@@ -283,8 +283,9 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
   init : GhostOk D.rt D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem ∧
     (∀ x ∈ P.H D.mem, HeldBlock D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ x) ∧
     X.Glob D.mem ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ (D.mem, l0)
-  final : ∀ M γ s cs, poolRep D P X Q M γ s → (∃ d, Same d s.1 ∧ ∀ q, JobByte P.J P.H M q → M.get? q = d.get? q) →
-    (∀ b, HeldBlock D.T γ b → HeldBlock D.T (entGhost D) b ∨ b ∈ P.H M) →
+  final : ∀ M γ s cs, poolRep D P X Q M γ s →
+    (∃ d, Same d s.1 ∧ ∀ q, JobByte P.J P.H M q ∨ P.j.Fresh q → M.get? q = d.get? q) →
+    (∀ b, HeldBlock D.T γ b → HeldBlock D.T (entGhost D) b ∨ b ∈ P.H M) → (∀ b ∈ P.H D.mem, b ∈ P.H M) →
     (∀ w < D.T, AtRest D.tbs D.off γ M w) → (∀ q, D.Id q → M.get? q = D.mem.get? q) →
     Tiles D.T D.first D.job.tasks cs → (∀ c ∈ cs, X.Left c γ M s) → (∀ c, s.2 c ≠ l0 c → c ∈ cs) →
     RanTo D.T steps l0 D.mem cs s → Post γ M
@@ -432,8 +433,8 @@ abbrev MoveTo (D : Disp) (P : SinkParts Loc) (X : SinkTramp Loc) (Q : DataMem ×
       st'.data.dmem.get? q = st.data.dmem.get? q
 
 section
-variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks
-    P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
+variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+    D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
 include h
 
 /-- The sets of a call are those of its entry. -/
@@ -490,8 +491,8 @@ theorem other_later (hr : ∀ c c', c.stop ≤ D.job.tasks → c'.stop ≤ D.job
 end
 
 section
-variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks
-    P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
+variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+    D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
   (t : TrampOk D P X Q Bad steps l0 Same Post)
 include h t
 
@@ -790,8 +791,8 @@ end
 one call, its writes off `P.Ro` (`SinkWrites`) and the premises on the claim's own code (`TrampOk`), the fields of
 `CodeSteps` for the whole claim. `hq` and `hr` are what `ReadySteps` says of the model's run invariant `Q`. -/
 theorem codeSteps_of_sink
-    (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) Host.exe D.rt P.S P.sink P.j P.J P.H D.T D.job.tasks
-      P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
+    (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+      D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
     (t : TrampOk D P X Q Bad steps l0 Same Post) (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr) (hpre : Pre D.mem)
     (hQ0 : Q (D.mem, l0))
     (hinv : ∀ s, Q s → P.j.Inv s.1)
@@ -803,7 +804,7 @@ theorem codeSteps_of_sink
   constructor
   case init =>
     obtain ⟨h1, h2, h3⟩ := t.init
-    exact ⟨h.init _ _ hpre h1 h2 fun _ hb ↦ hb, h2, hQ0, h3⟩
+    exact ⟨h.init _ _ hpre h1 h2 (fun _ hb ↦ hb) rfl, h2, hQ0, h3⟩
   case ghost => exact fun M γ s hR ↦ ⟨h.ghost _ _ _ hR.1, fun q hl ↦ t.loc M γ s q hR hl⟩
   case pool =>
     intro M M' γ s hR hv
@@ -1082,8 +1083,8 @@ theorem codeSteps_of_sink
       by_cases hc : s.2 c = l0 c
       · exact h.idle0 c (hc ▸ hop)
       · exact (hfin c (hran c hc)).1 hop
-    exact t.final M γ s cs hR (h.final M γ s hR.1 hn) (h.known M γ s hR.1 hn) hrest hid htile
-      (fun c hc ↦ (hfin c hc).2) hran hto
+    exact t.final M γ s cs hR (h.final M γ s hR.1 hn) (h.known M γ s hR.1 hn) (h.old M γ s hR.1) hrest hid
+      htile (fun c hc ↦ (hfin c hc).2) hran hto
 
 end
 

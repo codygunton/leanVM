@@ -425,20 +425,21 @@ theorem word_of_ready (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin c
       omega⟩)).2.2.2
 
 /-- **The field `seg`**: the segments, with the live blocks counted. -/
-theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {tb : BitVec 64} {held Sh oR oW : BitVec 64 → Prop}
+theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)} {tb : BitVec 64}
+    {held Sh oR oW : BitVec 64 → Prop}
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a) (hK : RunCode rt Ss Sc kc ka ki kk)
     (hR : LateRun rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w)
-    (hA : RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s) (hb : b < 71)
+    (hA : RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s) (hb : b < 71)
     (hsees : CallSees rt Ss σ0 T sc m0 msg pin cx a w i γ.rt m st.data.dmem)
     (hop : ∀ c', Opens s c' → c' = c ∨ ∃ i' m' b' o st', Concurrent c c' ∧
-      RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ (some o) st' s ∧
+      RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ (some o) st' s ∧
       held (reg o.m .rdi))
     (hSh : ∀ q, InRange (lockWord m0) 4 q → Sh q)
     (hoR : ∀ q, readJ m0 4 pin q → oR q → ∃ c' i' m' b' on' st', Concurrent c c' ∧
-      RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ on' st' s ∧
+      RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ on' st' s ∧
       runRd Ss σ0 m0 msg pin cx w c' i' m' b' s q)
     (hoW : ∀ q, readJ m0 4 pin q → oW q → ∃ c' i' m' b' on' st', Concurrent c c' ∧
-      RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ on' st' s ∧
+      RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c' i' m' b' γ on' st' s ∧
       runWr Ss σ0 m0 msg pin cx w c' i' m' b' s q)
     (hs' : s' = runSteps (((runSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b []).map
@@ -446,12 +447,12 @@ theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {tb : BitVec 64} {held S
     Eventually (RunStepIn Host.exe rt (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (b + 1 < 71 ∧ ∃ x ∈ sinkL m0 (ctrWords m0 pin) st.data.dmem, AtomicAt Host.exe [x] st₁ ∧
         step1 Host.exe st₁ fun st' ↦
-          RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on st' s' ∧
+          RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on st' s' ∧
           GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem fun q ↦
             runWr Ss σ0 m0 msg pin cx w c i m b s q ∨ InRange x.1 x.2 q) ∨
         SegEnd Host.exe (rt.at γ.rt) tb on (runRd Ss σ0 m0 msg pin cx w c i m b s)
           (runWr Ss σ0 m0 msg pin cx w c i m b s) oR oW held Sh st₁ fun fr on' st' ↦ (∀ q, ¬fr q) ∧ ∃ γ',
-            RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' ∧
+            RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' ∧
             SinkMove c.worker (· = lockWord m0) (runWr Ss σ0 m0 msg pin cx w c i m b s) γ γ' st.data.dmem
               st'.data.dmem ∧ (Opens s c ∨ ∀ x, HeldBlock T γ' x → HeldBlock T γ x)) st := by
   have h := hA.1
@@ -492,12 +493,12 @@ theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {tb : BitVec 64} {held S
       · exact .inr (hnew.1 ho)
 
 /-- **The Merkle sink's code meets the contract with the split initializer** on the window `w`. -/
-theorem sinkCodeStepsOnce_read {Base : BitVec 64 × Nat → Prop}
+theorem sinkCodeStepsOnce_read {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)}
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (ha : ∀ q, InRange a cx.G0 q → InHole q) (hK : RunCode rt Ss Sc kc ka ki kk)
     (hR : LateRun rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w)
     (hF : LateStable rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w) :
-    SinkCodeStepsOnce InHole Base Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
+    SinkCodeStepsOnce InHole Base H0 Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
       (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
       (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
       (sinkL m0 (ctrWords m0 pin)) (· = lockWord m0) (runLab cx σ0 T sc 4 m0 pin a w)
@@ -505,11 +506,11 @@ theorem sinkCodeStepsOnce_read {Base : BitVec 64 × Nat → Prop}
         (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w))
       runL0 (fun l ↦ l.2 = true) (readPReady cx σ0 T sc 4 m0 msg pin a w)
       (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc))
-      (RunKnown Base rt cx σ0 T sc m0 pin a w) (fun c i l ↦ mBl (winTask cx pin w) c i l.1)
+      (RunKnown Base H0 rt cx σ0 T sc m0 pin a w) (fun c i l ↦ mBl (winTask cx pin w) c i l.1)
       (runRd Ss σ0 m0 msg pin cx w) (runWr Ss σ0 m0 msg pin cx w) (fun _ _ b on st ↦ runPriv cx b on st)
       (runSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
         (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w))
-      (RunCallK Base rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w) := by
+      (RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w) := by
   obtain ⟨σp, dp, hps⟩ := hs.pins
   have hlen := runSegs_length cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
     (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)
@@ -519,17 +520,16 @@ theorem sinkCodeStepsOnce_read {Base : BitVec 64 × Nat → Prop}
       OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (runLab cx σ0 T sc 4 m0 pin a w) c s s' := fun c s s' h ↦
     h.imp_right fun ⟨c', i, b, h1, h2, h3, h4, e⟩ ↦ ⟨c', _, h1, h2, fun _ hg ↦ runSegs_sub h3 h4 hg, e⟩
   exact
-    { init := fun d γ hd hG hH hbase ↦ ⟨RunRep.init hG (word_of_ready hs hd)
+    { init := fun d γ hd hG hH hbase h0 ↦ ⟨RunRep.init hG (word_of_ready hs hd)
         (readPRepAt_init hs.pre hs.stack hps hs.ctx a w d hd)
-        fun b hb ↦ hH b (readHeap_sub _ _ hb), fun _ x hx ↦ .inl (hbase x hx)⟩
+        fun b hb ↦ hH b (readHeap_sub _ _ hb), fun _ x hx ↦ .inl (hbase x hx),
+          fun x hx ↦ by rw [h0]; exact hx⟩
       ghost := fun _ _ _ h ↦ h.1.1
       reads := fun M M' γ γ' s h hG hH hback hq ↦ h.silent hG hH hback fun q hj ↦
         hq q (by rw [jobByte_readHeap]; exact hj)
-      final := fun M γ s h hn ↦ by
-        rcases h.1.2 with hC | ⟨c, _, hO⟩
-        · exact readPRepAt_finalH w M (dropRun s) hC.rep
-        · exact absurd ((hO.one c).mpr rfl) (hn c)
-      known := fun _ _ _ h hn ↦ h.2 hn
+      final := fun _ _ _ h hn ↦ h.final hn
+      known := fun _ _ _ h hn ↦ h.2.1 hn
+      old := fun _ _ _ h ↦ h.2.2
       split := fun c ↦ runSegs_split _ _ _ _ _ _ _ _ _ c
       bl0 := fun _ _ _ ↦ rfl
       idle0 := fun _ h ↦ by cases h

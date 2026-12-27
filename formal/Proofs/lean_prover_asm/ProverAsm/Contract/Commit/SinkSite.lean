@@ -29,7 +29,9 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 - `job`: a byte of the job is none of the runtime's, and off what the pool's code uses;
 - `ro`, `fresh`: the job's heap and `Fresh` are off the read-only bytes of a dispatch, and `Fresh` is off what the
   pool's code uses;
-- `live`: the job's heap is live; `src`: what the runtime can hand out is in `Fresh`. -/
+- `live`: the job's heap is live; `src`: what the runtime can hand out is in `Fresh`;
+- `trans`, `agree`: the job's `Same` composes, and it relates memories that are the same off the job's bytes, `Fresh`
+  and the scratches' cells. -/
 structure SinkStart [Kraken.Labels] {Loc : Type} (P : SinkParts Loc) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (m : MachineData) : Prop where
   inv : P.j.Inv m.dmem
@@ -42,6 +44,9 @@ structure SinkStart [Kraken.Labels] {Loc : Type} (P : SinkParts Loc) (S : Nat) (
     ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)
   live : ∀ b ∈ P.H m.dmem, b ∈ σ.live
   src : ∀ q, RtMem σ T sc.lines m.dmem q → P.j.Fresh q
+  trans : ∀ d d' d'', P.j.Same d d' → P.j.Same d' d'' → P.j.Same d d''
+  agree : ∀ d d', P.j.Same d d' → ∀ q, ¬ P.J q → ¬ P.j.Fresh q →
+    ¬ (∃ w < T, InRange (scratchCell (sc.tbs w) sc.off) scratchCellBytes q) → d.get? q = d'.get? q
 
 end
 
@@ -55,11 +60,11 @@ variable [Kraken.Labels] {Loc : Type} {P : SinkParts Loc} {rt : Runtime} {S : Na
 theorem SinkStart.of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} {a : TransformArgs}
     (h : TransformPreOnce Bad exe rt S Ss σ0 T pool wp cell sc a P.j P.J P.H m) :
     SinkStart P S σ0 T pool wp cell sc m := by
-  obtain ⟨h1, h2, h3, h4, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨h1, h2, h3, h4, h5, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hdJ, hA, hr, hH, -, hf⟩, -⟩ := h
-  obtain ⟨_, _, _, _, -, -, -, -, -, -, -, hJ, -⟩ := hA
+  obtain ⟨_, _, _, _, hU, -, -, -, -, -, -, hJ, -⟩ := hA
   refine ⟨hR.1, hr, fun q hq ↦ ⟨(h1 q hq).2, ?_⟩, fun q hq ↦ ?_, fun q hq ↦ (h3 q hq).2, h4, fun b hb ↦ (hH.1 b hb).1,
-    hf⟩
+    hf, hU.trans, h5⟩
   · rintro (hj | ⟨b, hb, hin⟩)
     · exact hsJ q hq hj
     · exact hH.2 b hb q hin hq
