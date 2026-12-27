@@ -66,6 +66,7 @@ structure Call.Late (c : Call) (it : BitVec 64) (σ : RtState) (ls : Nat → Bit
     Prop where
   core : c.LateC it σ ls d
   words : 2 ≤ c.T → PoolWords c.pool c.wp c.T d
+  new : NewLiveIn c.σ σ c.T c.sc.lines ls []
 
 /-- **A byte that `Call.LateC` does not speak of**: a write there keeps the record. -/
 structure Call.Quiet (c : Call) (it q : BitVec 64) : Prop where
@@ -260,7 +261,7 @@ theorem Call.Late.write (h : c.Late it σ ls d) (hp : Pre c) (hrl : ¬ ReadsLane
     (hk : Kept d d') (hw : SameOutside d d' (c.WD it)) : c.Late it σ ls d' :=
   ⟨h.core.write hp hrl hk hw fun _ hq => (hp.wd_quiet hit hin hs hc hcp hq).1, fun hT =>
     (h.words hT).keep fun q hq => hw q fun hx =>
-      (hp.wd_quiet hit hin hs hc hcp hx).2 (.inl (.inl ⟨hT, .inl hq⟩))⟩
+      (hp.wd_quiet hit hin hs hc hcp hx).2 (.inl (.inl ⟨hT, .inl hq⟩)), h.new⟩
 
 /-- **The pool is ready for the next dispatch**, if the bytes that it fixes are the entry's. -/
 theorem Call.LateRt.ready {W : BitVec 64 → Prop} (h : c.LateRt W σ ls d) (hp : Pre c)
@@ -334,7 +335,7 @@ theorem Call.InlinedT.late {s st : MachineState} (h : c.InlinedT k S' σ s.data 
     obtain ⟨_, _, -, -, -, -, hT⟩ := hp.topo
     exact hT
   obtain ⟨σ1, -, -, -, -, hh⟩ := hD.rt
-  obtain ⟨e, hsp, hk1, hs1, -, -, ⟨σ', l0, r1, r2, r3, r4, r5, r6, r7⟩, -, -, t7⟩ := id h.call
+  obtain ⟨e, hsp, hk1, hs1, -, -, ⟨σ', l0, ⟨r1, r2, r3, r4, r5, r6, r7⟩, hnew⟩, -, -, t7⟩ := id h.call
   -- what the closure's step may take is what may be released
   have rtm : ∀ p, RtMem σ c.T c.sc.lines e.dmem p → c.RtGone p := fun p hx => by
     rcases hx with hx | hx | hx
@@ -367,7 +368,8 @@ theorem Call.InlinedT.late {s st : MachineState} (h : c.InlinedT k S' σ s.data 
     fun b hb hnb p hx => rtm p (r6 b hb (by rw [h.live]; exact hnb) p hx),
     fun p hg hm => h.kept p hg (hA.kept.getRt (fun ho => hg (.inl ho)) hm), fun p hp0 hu => t7 p hp0 ?_, fun q hq => ?_,
     fun hT => Woken.of_kept fun q hq => pool q ⟨hT, .inr (.inl hq)⟩⟩, hD.tiles hp hSc hin h.tiles⟩,
-    fun hT => (hPR.1.2.1 hT).words.keep fun q hq => pool q ⟨hT, .inl hq⟩⟩
+    fun hT => (hPR.1.2.1 hT).words.keep fun q hq => pool q ⟨hT, .inl hq⟩,
+    fun b hb hn => hnew b hb (by rw [h.live]; exact hn)⟩
   · rw [hs1 p fun hx => ProverAsm.Runtime.not_none_of_some
       (hp.stk_some (hp.fr_stk (Nat.lt_of_lt_of_le hx (by decide)))) hu]
     exact hh p hp0 hu
@@ -479,7 +481,8 @@ theorem Call.Transposed.late {m : MachineData} {s st : MachineState} (h : c.Tran
         (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hx hq,
       .inr (.inr (.inr (.inr (.inr ⟨hT, .inl hq⟩))))⟩
   exact ⟨σ', ls, core.write hp hrl hrel.kept (W := InRange c.pool poolBytes) hrel.far quiet, fun _ =>
-    (h'.same hp hrl).words E hS0 tileSite_ok hp hs hS (fun _ hq hx => (hp.window_off hin hx).1 hq) h.waited hrel⟩
+    (h'.same hp hrl).words E hS0 tileSite_ok hp hs hS (fun _ hq hx => (hp.window_off hin hx).1 hq) h.waited hrel,
+    fun b hb hn => P.new b hb (by rw [hlv]; exact hn)⟩
 
 end
 

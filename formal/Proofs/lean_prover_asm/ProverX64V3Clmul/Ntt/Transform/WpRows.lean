@@ -267,6 +267,30 @@ theorem Pre.lateFree_bytes (hp : Pre c) (hT : 2 ≤ c.T) {q : BitVec 64} (h : La
     rw [NativeRustcX64.Sym.inRange_iff hnw]
     omega
 
+/-- **The rows after a pass**, from the window's bytes: each is the pass's value of the source in the memory `d0`. -/
+theorem Call.SrcRows.rows_of {d0 d : DataMem} (hm : c.SrcRows s inP d0) (hp : Pre c) (hl : c.LayerOk s)
+    (h : ∀ b < 8 * (c.a.windowRows * c.a.numNtts), d.get? (c.a.w + BitVec.ofNat 64 b) =
+      some ((gatheredG (c.gpAt s) ((winSrc inP).model #[]) (winBuf d0 c.a.w c.a.numNtts c.a.firstRow)
+        (c.a.firstRow + b / 8 / c.a.numNtts) (b / 8 % c.a.numNtts)).toBytes.getD (b % 8) 0)) :
+    c.RowsAt (s + c.gAt s) d := by
+  intro r hr l hln
+  rw [← hm.layers hp hl hr hln #[]]
+  have hn := hp.num_pos
+  have hle : (r + 1) * c.a.numNtts ≤ c.a.windowRows * c.a.numNtts := Nat.mul_le_mul_right _ hr
+  rw [Nat.succ_mul] at hle
+  intro i hi
+  have h8 : i < 8 := by
+    rw [lane_length] at hi
+    exact hi
+  have hx := h (8 * (r * c.a.numNtts + l) + i) (by omega)
+  rw [show (8 * (r * c.a.numNtts + l) + i) / 8 = r * c.a.numNtts + l by omega,
+    show (8 * (r * c.a.numNtts + l) + i) % 8 = i by omega, Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hln,
+    Nat.add_comm (r * c.a.numNtts) l, Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt hln, Nat.zero_add,
+    Nat.add_comm l] at hx
+  unfold Call.wordAddr off
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hx, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+    Option.getD_some]
+
 /-- **A byte of the window after the pass**: the pass's layers on the window at `drain`'s entry. -/
 theorem Call.WGathered.byte (h : c.WGathered it k S s inP ev tb stream σ ls s0.dmem m st)
     (L : c.LateP it σ ls s0.dmem) (hT : 2 ≤ c.T) (hp : Pre c) (hl : c.LayerOk s) (hin : c.InlShared it)
@@ -319,23 +343,8 @@ theorem Call.WGathered.rows (h : c.WGathered it k S s inP ev tb stream σ ls s0.
   have hm : c.SrcRows s inP m.dmem := hw.keep hp fun b hb => E.mem.same _ fun hx => hx.elim
     (fun hx => (hp.window_off hin (ProverAsm.Runtime.inRange_ofLt hb)).2 (hp.fr_stk ((winSite_ok s).inWr hx)))
     (npl b hb)
-  refine Call.RowsAt.keep (d := st.data.dmem) (fun r hr l hln => ?_) fun b hb => hrel.far _ (npl b hb)
-  rw [← hm.layers hp hl hr hln #[]]
-  have hn := hp.num_pos
-  have hle : (r + 1) * c.a.numNtts ≤ c.a.windowRows * c.a.numNtts := Nat.mul_le_mul_right _ hr
-  rw [Nat.succ_mul] at hle
-  intro i hi
-  have h8 : i < 8 := by
-    rw [lane_length] at hi
-    exact hi
-  have hx := h.byte L hS0.two hp hl hin hS (b := 8 * (r * c.a.numNtts + l) + i) (by omega)
-  rw [show (8 * (r * c.a.numNtts + l) + i) / 8 = r * c.a.numNtts + l by omega,
-    show (8 * (r * c.a.numNtts + l) + i) % 8 = i by omega, Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hln,
-    Nat.add_comm (r * c.a.numNtts) l, Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt hln, Nat.zero_add,
-    Nat.add_comm l] at hx
-  unfold Call.wordAddr off
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hx, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
-    Option.getD_some]
+  exact Call.RowsAt.keep (d := st.data.dmem) (hm.rows_of hp hl fun b hb => h.byte L hS0.two hp hl hin hS hb)
+    fun b hb => hrel.far _ (npl b hb)
 
 end
 

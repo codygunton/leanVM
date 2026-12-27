@@ -114,8 +114,8 @@ theorem c30_stepL (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn 
       exact hok.2
     obtain ⟨hD, -, hrt, hWc, hln⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).1
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-    obtain ⟨σ, l, hst, -, hh⟩ := hrt
-    refine ⟨.inl ⟨h1, h2, ⟨by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst⟩,
+    obtain ⟨σ, l, hst, ⟨-, hnew⟩, hh⟩ := hrt
+    refine ⟨.inl ⟨h1, h2, ⟨by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst, hnew⟩,
       saved_rt _ h3 fun _ ↦ hx.rel_rtMem, (hm.df.trans hdf).trans hx.1.symm, hh⟩, ?_⟩, hln⟩
     swap
     · rw [← he, hHG.2.2.2.2.2.2]

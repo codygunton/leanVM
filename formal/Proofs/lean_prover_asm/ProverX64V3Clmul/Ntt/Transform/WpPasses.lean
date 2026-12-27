@@ -167,13 +167,13 @@ theorem Call.PassEnv.all (H : c.PassEnv it k S N0) (hI : c.InlRuns k it) (hl : c
     H.passes hI _ s _ st1 (Nat.le_refl _) hl h1
 
 /-- **After the transpose**, from directive 439 to the first pass's head: the record and the transpose's tiles give the
-memory before the pass, if no new block is live but the workers' lines. -/
+memory before the pass. -/
 theorem Call.PassEnv.head (H : c.PassEnv it k S N0) {g : Nat → BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c439t (fun g d => c.TiledAt it g d ∧ g 47 = g 30) g st
-      (rtRel c.RtGone)) (hL : c.Late it σ ls st.data.dmem) (hn : NewLiveIn c.σ σ c.T c.sc.lines ls []) :
+      (rtRel c.RtGone)) (hL : c.Late it σ ls st.data.dmem) :
     Eventually (step1 Host.exe) (c.Head k it c.a.start true) st :=
   (Call.s439t H.pre H.code (H.before (s := c.a.start) (inP := true)) hA
-    ⟨hL.lateP hn, rfl, hL.core.out.block H.pre⟩).mono fun _ h => ⟨σ, ls, h⟩
+    ⟨hL.lateP, rfl, hL.core.out.block H.pre⟩).mono fun _ h => ⟨σ, ls, h⟩
 
 end
 

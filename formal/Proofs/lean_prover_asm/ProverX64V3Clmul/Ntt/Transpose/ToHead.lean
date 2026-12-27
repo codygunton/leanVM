@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.TlsCall
 public import ProverAsm.Witness.X64.Tramp.Pad
 public import ProverAsm.Runtime.X64.CallR
+public import ProverX64V3Clmul.Runtime.Live
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -53,10 +54,11 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
-entry; the hole left alone. -/
+entry, no new live block but worker `0`'s lines; the hole left alone. -/
 def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
-    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ x.HoleIn d.dmem
+    ((∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []) ∧
+    x.HoleIn d.dmem
 
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -229,8 +231,10 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
   obtain ⟨σ, hrt, hl, ho, hth, hh⟩ := hrk
-  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr, hh⟩
-  rw [Function.update_eq_self]
+  rw [RtNow]
+  refine ⟨σ, x.lines 0, ?_, ?_, hh⟩ <;> rw [Function.update_eq_self]
+  swap
+  · exact ⟨fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr, NewLiveIn.of_live_eq hl⟩
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,
       InRange (scratchCell (x.tbs i) x.off) scratchCellBytes

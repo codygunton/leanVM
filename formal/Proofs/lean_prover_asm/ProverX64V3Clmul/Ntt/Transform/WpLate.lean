@@ -40,8 +40,8 @@ structure Call.LateP (c : Call) (it : BitVec 64) (σ : RtState) (ls : Nat → Bi
 
 /-- After the transpose. -/
 theorem Call.Late.lateP {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : DataMem}
-    (h : c.Late it σ ls d) (hn : NewLiveIn c.σ σ c.T c.sc.lines ls []) : c.LateP it σ ls d :=
-  ⟨h.core.toLateRt, h.words, hn⟩
+    (h : c.Late it σ ls d) : c.LateP it σ ls d :=
+  ⟨h.core.toLateRt, h.words, h.new⟩
 
 /-- **A byte of the entry that is off all that may differ** between two passes. -/
 structure Call.FarOff (c : Call) (it q : BitVec 64) : Prop where

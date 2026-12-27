@@ -132,7 +132,8 @@ theorem own_rel {σ : RtState} {l : BitVec 64 × Nat} {d : DataMem} (hrt : RtAt 
 /-- **The runtime at a tile after a call** that keeps the live blocks and whose stack is the call's. -/
 theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d' : MachineData}
     {S : Nat} (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d)
-    (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) (hk0 : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem)
+    (ho : (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) [])
+    (hk0 : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem)
     (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
     (hh : x.HoleIn d.dmem) (hhk : HoleKept d d')
     (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
@@ -141,7 +142,8 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
   obtain ⟨-, hinv, hla, hso, hown, hgot, hth⟩ := hpost
   have unm : ∀ p, (d.dmem.get? p).isNone → x.Rel p ∨ Unm x.m0 p := fun p h ↦ hk0.isNoneRt h
   refine ⟨σ', l, ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, h3, fun b hb hn ↦ by rw [hlive]; exact h4 b hb hn,
-    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn, hth0.trans hth⟩, fun p hp ↦ ?_,
+    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn, hth0.trans hth⟩,
+    ⟨fun p hp ↦ ?_, fun b hb ↦ ho.2 b (by rw [← hlive]; exact hb)⟩,
     fun p hp hu ↦ hhk p hp (hh p hp hu)⟩
   · obtain ⟨hsc, hlv, hdis, hcell, htb, hwd, hoff⟩ := hts i hi
     refine ⟨hsc.of_sameOutside_rt hkp hso (fun j hj hm hR ↦ ?_) (fun q hq ho' ↦ ?_),
@@ -178,7 +180,7 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
       · exact .inr (.inl h')
     · exact h.elim
   · rcases hown p hp with h | h | h
-    · exact ho p h
+    · exact ho.1 p h
     · exact (unm p h).imp_left .inr
     · exact h.elim
 
@@ -285,7 +287,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     have hmap0 := hx.mappedH (c := head) rfl hHG (g17_eq hA') (hA'.fixed.regs .rdi) e18 e19 hr9 hr
       i hi
     rcases h with h | h | h
-    · rcases ho1 _ h with h | h
+    · rcases ho1.1 _ h with h | h
       · exact hout h
       · unfold Unm at h
         rw [Option.isNone_iff_eq_none.mp h] at hmap0
@@ -306,7 +308,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
       (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)) → Foot x a := fun a h ↦ by
     rcases h with h | h | h | h | h
     · exact .inl (hWs a h)
-    · exact (ho1 a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
+    · exact (ho1.1 a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
     · exact .inl (outLow (hx.calleeStack hrsp1 h))
     · exact h.elim
     · exact (unm a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))

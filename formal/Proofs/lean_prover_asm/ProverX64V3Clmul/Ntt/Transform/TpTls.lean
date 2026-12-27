@@ -134,7 +134,8 @@ theorem Call.Late.rtCall {σ σ2 : RtState} {ls : Nat → BitVec 64 × Nat} {m m
     fun p h1 h2 => hhk p h1 (hC.hole p h1 h2), fun q hq => ?_, fun hT => (hC.woken hT).trans (Woken.of_kept
       fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩))⟩,
     hC.out.keep hp hrl fun q hq => hpost.frame q fun hx => ?_⟩,
-    fun hT => (h.words hT).keep fun q hq => reads q (.inl (.inl ⟨hT, .inl hq⟩)) (there q ⟨hT, .inl hq⟩)⟩
+    fun hT => (h.words hT).keep fun q hq => reads q (.inl (.inl ⟨hT, .inl hq⟩)) (there q ⟨hT, .inl hq⟩),
+    fun b hb => h.new b (by rw [← hlive]; exact hb)⟩
   · rcases hpost.owns q hq with hx | hx | hx
     · exact hC.own q hx
     · exact none_gone q hx
