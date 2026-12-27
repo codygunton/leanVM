@@ -25,7 +25,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 /-- Two ranges with no common byte, neither wrapping, are `Apart`. -/
-theorem apart_of_disj {a b : BitVec 64} {n n' : Nat} (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + n' ≤ 2 ^ 64)
+theorem apart_of_disj {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + n' ≤ 2 ^ 64)
     (h : ∀ q, InRange a n q → ¬ InRange b n' q) : Apart a n b n' := by
   unfold Apart
   by_contra hc
@@ -91,7 +91,7 @@ theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h 
   obtain ⟨hrsp', hr13', hrbp', hdf', h24⟩ := xor_wait_out hcode hI hpc
   rw [e] at hA J1 hI hvals
   obtain ⟨hmF, hmP, hmG⟩ := xpost_mapped (k := K0) hA hc J1 hI hE
-  rw [← e, hsp] at hmF
+  rw [hsp] at hmF
   rw [← e] at hmP
   have hout : XOut K0 C.p C.F st := {
     pc := by rw [hpc, Nat.add_assoc, xrel_out]
@@ -105,9 +105,9 @@ theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h 
     gpcNw := h.pub.panicNw
     poolM := hmP
     poolNw := by show (C.p + BitVec.ofNat 64 536).toNat + 32 ≤ 2 ^ 64; rw [eP]; omega
-    apF := apart_of_disj (by rw [eP]; omega) (by rw [eS]; have := hF.hi; omega) fun q hq hs ↦
+    apF := apart_of_disj (by decide) (by decide) (by rw [eP]; omega) (by rw [eS]; have := hF.hi; omega) fun q hq hs ↦
       poolLow _ (inPool q hq) (slot_range_low hF (by omega) hs)
-    apG := apart_of_disj (by rw [eP]; omega) hgnw fun q hq hg ↦
+    apG := apart_of_disj (by decide) (by decide) (by rw [eP]; omega) hgnw fun q hq hg ↦
       (h.pool hT).not_statics ⟨hT, .inl (inPool q hq)⟩ (.inr (.inr hg))
     guard := w.guard.of_agree fun i hi ↦ by
       have hq : InRange (slot C.F 24) 8 (slot C.F 24 + BitVec.ofNat 64 i) := inRange_ofLt hi
