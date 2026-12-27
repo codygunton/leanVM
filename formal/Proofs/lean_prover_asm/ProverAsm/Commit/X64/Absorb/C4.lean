@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.Div
+public import ProverAsm.Commit.X64.Absorb.HeadGap
 public import ProverAsm.Commit.X64.Absorb.Cuts
-public import Elf.X64.Sym.Cfg.AccRo
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -14,7 +14,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderAbsorb
 
 The walk from `c4` (`w4`): the whole-rows assertion, the chunk, and for a cut tree the shape checks, whose
 division by the chunk, 64-bit (`wD58`) or 32-bit (`wD144`), is continued to `c8`; the panics' blocks
-(`w4P*`, `wD*P`); the checks of the three edges to `c8`.
+(`w4P*`, `wD*P`); the checks of the three edges to `c8`. The `w*Gap` theorems re-run each walk with the frame alone to
+write and without the header's `OnceLock` (`headGap`). They replace the re-runs with the builder read-only (`runRo`),
+which could read the `OnceLock`.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -35,29 +37,30 @@ sym_walk w4P147 := run code (jumpTable code) cuts 147 w4.S3
 sym_walk wD58P := run code (jumpTable code) cuts 147 wD58.S0
 sym_walk wD144P := run code (jumpTable code) cuts 147 wD144.S0
 
-/-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
-theorem w4Ro : runRo code (jumpTable code) cuts c4.i c4.S [1, 2] =
+/-- The walks re-run without the header's `OnceLock` (`headGap`), only the frame to write, have the same leaves: they do
+not read it, and they store to the frame alone. -/
+theorem w4Gap : runGap headGap code (jumpTable code) cuts c4.i c4.S =
     run code (jumpTable code) cuts c4.i c4.S := by
   rw [w4]; decide +kernel
-theorem wD58Ro : runRo code (jumpTable code) cuts 59 (afterDiv 40 41 w4.S5) [1, 2] =
+theorem wD58Gap : runGap headGap code (jumpTable code) cuts 59 (afterDiv 40 41 w4.S5) =
     run code (jumpTable code) cuts 59 (afterDiv 40 41 w4.S5) := by
   rw [wD58]; decide +kernel
-theorem wD144Ro : runRo code (jumpTable code) cuts 145 (afterDiv 40 41 w4.S4) [1, 2] =
+theorem wD144Gap : runGap headGap code (jumpTable code) cuts 145 (afterDiv 40 41 w4.S4) =
     run code (jumpTable code) cuts 145 (afterDiv 40 41 w4.S4) := by
   rw [wD144]; decide +kernel
-theorem w4P279Ro : runRo code (jumpTable code) cuts 279 w4.S0 [1, 2] =
+theorem w4P279Gap : runGap headGap code (jumpTable code) cuts 279 w4.S0 =
     run code (jumpTable code) cuts 279 w4.S0 := by
   rw [w4P279]; decide +kernel
-theorem w4P308Ro : runRo code (jumpTable code) cuts 308 w4.S2 [1, 2] =
+theorem w4P308Gap : runGap headGap code (jumpTable code) cuts 308 w4.S2 =
     run code (jumpTable code) cuts 308 w4.S2 := by
   rw [w4P308]; decide +kernel
-theorem w4P147Ro : runRo code (jumpTable code) cuts 147 w4.S3 [1, 2] =
+theorem w4P147Gap : runGap headGap code (jumpTable code) cuts 147 w4.S3 =
     run code (jumpTable code) cuts 147 w4.S3 := by
   rw [w4P147]; decide +kernel
-theorem wD58PRo : runRo code (jumpTable code) cuts 147 wD58.S0 [1, 2] =
+theorem wD58PGap : runGap headGap code (jumpTable code) cuts 147 wD58.S0 =
     run code (jumpTable code) cuts 147 wD58.S0 := by
   rw [wD58P]; decide +kernel
-theorem wD144PRo : runRo code (jumpTable code) cuts 147 wD144.S0 [1, 2] =
+theorem wD144PGap : runGap headGap code (jumpTable code) cuts 147 wD144.S0 =
     run code (jumpTable code) cuts 147 wD144.S0 := by
   rw [wD144P]; decide +kernel
 

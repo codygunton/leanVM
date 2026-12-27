@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Absorb.LeadIn
+public import ProverAsm.Commit.X64.Absorb.LeadGap
 public import ProverAsm.Commit.X64.Absorb.Entry
 
 /-!
@@ -153,8 +153,9 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   (hm.sameOutside_within hA.wf hw a fun hl => xa_off h ha (scratchRet_of_scratch
     (inLim_scratch (apre_rt h) hS hA hrs (l := limF) (by decide) hl))).trans (hx a ha)
 
-/-- **From the entry to `c4`**, or a panic, under any step relation that takes `absorb`'s own steps there (`LiftL`). -/
-theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)
+/-- **From the entry to `c4`**, or a panic, under any step relation that takes `absorb`'s own steps there, none of which
+reads the header's `OnceLock` (`LiftO`). -/
+theorem aentry_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
     Eventually tr (fun s => AtStop s ∨
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
@@ -227,15 +228,13 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (h
     rw [gOf, hσ]
     show (BinOp.apply .shl .W64 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 2) (BitVec.ofNat 64 3)).toNat = _
     rw [e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha64]
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ entry.ro, r ∈ [1, 2] := by decide
-  have hin := lead_in (A := entry) hrt hS hreg
-  have hRd := hin.rdRo k m0
-  have hWr := hin.wrRo k m0
-  refine At2.walkRo hlift hp hA hsub hin (cuts := cuts) (jt := jumpTable code) (wEntryRo.trans wEntry)
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  have hfit := headGap_fits (k := k) (A := entry) (d := m0) hreg rfl
+  have hin := headGap_in (k := k) (A := entry) (d := m0) hrt hS hreg
+  refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wEntryGap.trans wEntry)
     ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, _, hpc⟩ =>
-      (panic_walkRo hlift hp hA.wf wEntry_noRet hsub (wEPRo.trans wEP) hpc hm hRd hWr).monoR
+      (panic_walkGap hlift hp hA.wf wEntry_noRet hfit (wEPGap.trans wEP) hpc hm hin).monoR
         fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -259,7 +258,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (h
     refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code33) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact low32_ne h32.2 hb0)
       (by rw [hrax, hr8, hq32]; exact v40) (by rw [hrax, hr8, hr32]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenRo hlift hp (wD33Ro.trans wD33) hA.wf hsub ⟨trivial, trivial⟩ hRd hWr (by rw [hps]) hms
+    refine walk_thenGap hlift hp (wD33Gap.trans wD33) hfit hA.wf ⟨trivial, trivial⟩ hin (by rw [hps]) hms
       ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
     have h20 : (gOf σ33 (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 20).toNat =
         8 * xs.length / st.leaves.rowBytes := by
@@ -284,7 +283,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (h
     refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r8) (i := 40) (j := 41) (placed_infix hp code27) hm
       (by rw [hrdx]; rfl) (by rw [hr8]; exact ofNat_ne hb64 hb0)
       (by rw [hrax, hr8, hq.1]; exact v40) (by rw [hrax, hr8, hq.2]; exact v41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenRo hlift hp (wD27Ro.trans wD27) hA.wf hsub ⟨trivial, trivial⟩ hRd hWr (by rw [hps]) hms
+    refine walk_thenGap hlift hp (wD27Gap.trans wD27) hfit hA.wf ⟨trivial, trivial⟩ hin (by rw [hps]) hms
       ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
     have h20 : (gOf σ27 (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 20).toNat =
         8 * xs.length / st.leaves.rowBytes := by
@@ -294,6 +293,14 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (h
       e27_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e27_cov h)) .inr)
       (hP4 hm' e27_ww (g22 σ27 rfl) (g21 σ27 rfl) h20)⟩)
+
+/-- **From the entry to `c4`**, or a panic, under any step relation that takes `absorb`'s own steps there (`LiftL`). -/
+theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
+      ⟨m0, Host.addrOf k⟩ :=
+  aentry_stepO (liftO_of hlift) hp h hS
 
 /-- **From the entry to `c4`**, or a panic (`aentry_stepR`). -/
 theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
