@@ -154,10 +154,11 @@ theorem itw_of {iR : Option Reg64} {B p it : BitVec 64} {d d' : MachineData} {S 
 end
 
 section
-variable [Host] {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {σ : RtState}
+variable [Host] {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat}
+  {σ : RtState}
 
 /-- **From the site's first directive to the store that opens the dispatch**, the thread alone. -/
-theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it σ st.data)
+theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it ls σ st.data)
     (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it)
     (hpc : st.pc = Host.addrOf (k + X.start)) :
     Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + X.opens) ∧ Opened X c it st.data.dmem o.data)
@@ -253,7 +254,7 @@ theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it σ st.data)
       (hm.bytesAt_write hb3 (o := 536) (v := .lit 1) (by decide) (ProverX64V3Clmul.Runtime.wroteAt_get w536))
       (by decide)
   · exact ProverX64V3Clmul.DispKit.wordAt_of_bytesAt' (x := BitVec.ofNat 64 0) (n := 4)
-      (hm.bytesAt_write hb0 (o := 16) (v := .lit 0) (by decide) (ProverX64V3Clmul.Runtime.wroteAt_get w16))
+      (hm.bytesAt_write hb0 (o := X.flagO) (v := .lit 0) hX.flag.2 (ProverX64V3Clmul.Runtime.wroteAt_get w16))
       (by decide)
   · rw [ho] at wlk
     have wlk : ProverX64V3Clmul.Runtime.wroteAt 0 o 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) lf.S.mem = true := wlk

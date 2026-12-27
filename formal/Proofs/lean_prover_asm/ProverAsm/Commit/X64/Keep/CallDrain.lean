@@ -266,7 +266,7 @@ theorem first_call_drain (hp : NativeRustcX64.Placed code k)
             c.InlEntry kt Sg s ∨
             (s.pc = Host.addrOf (kt + 648) ∧ ∃ σ1 d0,
               ProverX64V3Clmul.Ntt.Transform.DrainEntry ProverX64V3Clmul.Ntt.Transform.passSite c
-                (sc.tbs 0 + addrOf inTaskDtpoffLabel) kt Sg σ1 d0 s
+                (sc.tbs 0 + addrOf inTaskDtpoffLabel) kt Sg c.sc.lines σ1 d0 s
                 (c.poView ProverX64V3Clmul.Ntt.Transform.passSite kt Sg σ1.thr s.data)))) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hSc : Sc + 624 ≤ Sr := by omega

@@ -67,19 +67,19 @@ noncomputable def Call.poMu (c : Call) (X : PubSite) (k S : Nat) (thr : Nat → 
   Open.bound ((c.poCtx X S thr o).seen X.fin (Host.addrOf (k + X.ret)) o) X.fin AdditiveNttF64Transform.code k X.head 60
 
 /-- **At `drain`'s entry**, `m` the sequential view from the opening `o`, `d0` the memory at the site's start, a claim's
-stack of `S` bytes: the premises of `DrainSpecMachine` but the wait after the call, its stops and the job's `Safe`; the
-return address, the callee-saved registers that the code after the call reads, and memory. -/
-structure DrainEntry (X : PubSite) (c : Call) (it : BitVec 64) (k S : Nat) (σ : RtState) (d0 : DataMem)
-    (o : MachineState) (m : MachineData) : Prop where
+stack of `S` bytes, the workers' lines `ls`: the premises of `DrainSpecMachine` but the wait after the call, its stops
+and the job's `Safe`; the return address, the callee-saved registers that the code after the call reads, and memory. -/
+structure DrainEntry (X : PubSite) (c : Call) (it : BitVec 64) (k S : Nat)
+    (ls : Nat → BitVec 64 × Nat) (σ : RtState) (d0 : DataMem) (o : MachineState) (m : MachineData) : Prop where
   pre : DrainPre S c.T (X.job c) c.cell 0 0 m
   rdi : reg m .rdi = c.pool
   rsp : rspOf m = c.fbase
   cellEq : c.cell = c.sc.tbs 0 + addrOf workerIdDtpoffLabel
   rtAt : RtAt c.rt σ m.dmem
-  tls : TlsScratch σ c.T c.sc.tbs c.sc.off c.sc.lines m.dmem
+  tls : TlsScratch σ c.T c.sc.tbs c.sc.off ls m.dmem
   cells : CellsGot c.T c.sc.tbs c.sc.off
-  stk : ∀ q, scratchRet m (S + drainFrame) q → OffRt σ c.T c.sc.tbs c.sc.off c.sc.lines q
-  there : PoolThere S c.T c.sc.tbs c.sc.off c.cell σ c.sc.lines (X.job c) c.wp m
+  stk : ∀ q, scratchRet m (S + drainFrame) q → OffRt σ c.T c.sc.tbs c.sc.off ls q
+  there : PoolThere S c.T c.sc.tbs c.sc.off c.cell σ ls (X.job c) c.wp m
   room : CounterRoom c.T (X.job c).tasks 0
   entry0 : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0
   exited0 : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0
@@ -93,7 +93,7 @@ structure DrainEntry (X : PubSite) (c : Call) (it : BitVec 64) (k S : Nat) (σ :
   regs : X.regs c (reg m)
   mem : PubMem X c it d0 m.dmem
 
-variable {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {σ : RtState}
+variable {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
 
 /-! ## The view -/
 
@@ -144,7 +144,7 @@ theorem view_mem (hX : X.Ok) {S : Nat} {thr : Nat → BitVec 64} {o : MachineDat
 
 /-- **`drain`'s precondition** in a memory with the job published. -/
 theorem drainPre_of (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOff it X.vtl) {S : Nat}
-    (hS : S + drainFrame + 624 ≤ c.S) {m0 m : MachineData} (h : PoolSite X c it σ m0)
+    (hS : S + drainFrame + 624 ≤ c.S) {m0 m : MachineData} (h : PoolSite X c it ls σ m0)
     (hM : PubMem X c it m0.dmem m.dmem) (hdi : reg m .rdi = c.pool)
     (hsp : rspOf m = c.fbase) (hdf : m.df = false) : DrainPre S c.T (X.job c) c.cell 0 0 m := by
   have hT := h.two
@@ -159,15 +159,15 @@ theorem drainPre_of (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOff
 
 /-- **The pool that `drain` runs is there.** -/
 theorem poolThere_of (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOff it X.vtl) {S : Nat}
-    (hS : S + drainFrame + 624 ≤ c.S) {m0 m : MachineData} (h : PoolSite X c it σ m0)
+    (hS : S + drainFrame + 624 ≤ c.S) {m0 m : MachineData} (h : PoolSite X c it ls σ m0)
     (hM : PubMem X c it m0.dmem m.dmem) (hdi : reg m .rdi = c.pool)
     (hsp : rspOf m = c.fbase) (hst : StackOk m (S + drainFrame)) :
-    PoolThere S c.T c.sc.tbs c.sc.off c.cell σ c.sc.lines (X.job c) c.wp m := by
+    PoolThere S c.T c.sc.tbs c.sc.off c.cell σ ls (X.job c) c.wp m := by
   have hw := ProverX64V3Clmul.Runtime.PoolAt.workers h.pool.pool
   have hO : SiteOn c.m0 m c.S S c.pool (fun _ => False) fun _ => False :=
     ⟨hdi, hst, fun q hq => (hp.callee_stk hS hsp hq).1, fun q hq => False.elim (hq.elim id id)⟩
   refine poolThere_of_since h.two (hp.entryAt hX.vt h.two hs hv) (hM.since h hX hp hs) hO (fun q hq => ?_)
-    (fun b hb _ _ => by rw [h.live]; exact hb) ?_ ?_ fun q hq => hM.ro h hX hp hs hq
+    (fun b hb h1 _ => h.live b hb h1) ?_ ?_ fun q hq => hM.ro h hX hp hs hq
   · obtain ⟨-, -, -, -, -, h6, h7⟩ := hv h.two q hq
     exact ⟨h6, h7⟩
   · exact ProverX64V3Clmul.Runtime.wordAt_pool hM.pool (by decide)
@@ -176,7 +176,7 @@ theorem poolThere_of (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOf
       (fun j hj => by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkersLen; omega) hw.2
 
 /-- The counter has room for the job's tasks. -/
-theorem job_room (hX : X.Ok) (hp : Pre c) {m : MachineData} (h : PoolSite X c it σ m) :
+theorem job_room (hX : X.Ok) (hp : Pre c) {m : MachineData} (h : PoolSite X c it ls σ m) :
     CounterRoom c.T (X.job c).tasks 0 := by
   have hnw : c.wp.toNat + workerBytes * c.T ≤ 2 ^ 64 := (ProverX64V3Clmul.Runtime.PoolAt.array h.pool.pool).2
   have hwb : workerBytes = 24 := rfl
@@ -190,8 +190,9 @@ theorem job_room (hX : X.Ok) (hp : Pre c) {m : MachineData} (h : PoolSite X c it
 
 /-- **The site at the opening meets what the check of the window asks.** -/
 theorem poCtx_ok (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS : S + drainFrame + 624 ≤ c.S)
-    {m0 o m : MachineData} (h : PoolSite X c it σ m0) (hM0 : PubMem X c it m0.dmem o.dmem) (hdi : reg m .rdi = c.pool)
-    (hsp : rspOf m = c.fbase) (hth : PoolThere S c.T c.sc.tbs c.sc.off c.cell σ c.sc.lines (X.job c) c.wp m) :
+    {m0 o m : MachineData} (h : PoolSite X c it ls σ m0) (hM0 : PubMem X c it m0.dmem o.dmem)
+    (hdi : reg m .rdi = c.pool) (hsp : rspOf m = c.fbase)
+    (hth : PoolThere S c.T c.sc.tbs c.sc.off c.cell σ ls (X.job c) c.wp m) :
     (c.poCtx X S σ.thr o).Ok := by
   obtain ⟨g1, g2, g3, g4⟩ := hp.geo
   have hF : (c.fbase + 8#64).toNat = c.fbase.toNat + 8 := po_add (a := c.fbase) (o := 8) (by omega)
@@ -204,7 +205,7 @@ theorem poCtx_ok (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS : 
 
 /-- **The state at the opening is the one that the check starts from.** -/
 theorem poCtx_sat (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS : S + drainFrame + 624 ≤ c.S)
-    {m0 o m : MachineData} (h : PoolSite X c it σ m0)
+    {m0 o m : MachineData} (h : PoolSite X c it ls σ m0)
     (hO : Opened X c it m0.dmem o) (hsp : rspOf m = c.fbase) :
     Open.Sat (c.poCtx X S σ.thr o) 0 1#64 (Open.openSt X.pR [] X.cert) o := by
   have hM0 := hO.mem
@@ -214,7 +215,7 @@ theorem poCtx_sat (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS :
   have hwb : workerBytes = 24 := rfl
   rw [hwb] at hnw
   have hlive : PoolLive σ c.pool c.wp c.T o.dmem :=
-    (since_facts h.two (hp.entryOk h.two hs) (hM0.since h hX hp hs) fun b hb _ _ => by rw [h.live]; exact hb).live
+    (since_facts h.two (hp.entryOk h.two hs) (hM0.since h hX hp hs) fun b hb h1 _ => h.live b hb h1).live
   have hMem : Open.Mem (c.poCtx X S σ.thr o) o.dmem := by
     refine Open.mem_of (K := c.poCtx X S σ.thr o) (hM0.rtAt h hX hp hs) hlive rfl (by show 24 * c.T ≤ 2 ^ 64; omega)
       (ProverX64V3Clmul.Runtime.wordAt_pool hM0.pool (by decide)
@@ -236,8 +237,8 @@ theorem poCtx_sat (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS :
 theorem Opened.drainEntry {m0 : MachineData} {o : MachineState} (hO : Opened X c it m0.dmem o.data)
     (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it)
     (hv : c.VtOff it X.vtl) {S : Nat} (hS : S + drainFrame + 624 ≤ c.S) (hbud : c.rt.budget ≤ S)
-    (h : PoolSite X c it σ m0) (hpc : o.pc = Host.addrOf (k + X.opens)) :
-    DrainEntry X c it k S σ m0.dmem o (c.poView X k S σ.thr o.data) := by
+    (h : PoolSite X c it ls σ m0) (hpc : o.pc = Host.addrOf (k + X.opens)) :
+    DrainEntry X c it k S ls σ m0.dmem o (c.poView X k S σ.thr o.data) := by
   obtain ⟨hdi, hsp, hret, hdf, hpR, hreg⟩ := view_facts (k := k) hX (S := S) hO σ.thr
   have hvm := view_mem (k := k) (c := c) hX (S := S) (thr := σ.thr) (o := o.data)
   have hM : PubMem X c it m0.dmem (c.poView X k S σ.thr o.data).dmem :=
@@ -272,12 +273,12 @@ theorem Opened.drainEntry {m0 : MachineData} {o : MachineState} (hO : Opened X c
 
 /-- **The pool's path to `drain`'s entry**: from the site's first directive, the thread alone, to the opening, where
 every premise of the pool's contract that `DrainEntry` lists holds of the sequential view. -/
-theorem PoolSite.to_drain {st : MachineState} (h : PoolSite X c it σ st.data)
+theorem PoolSite.to_drain {st : MachineState} (h : PoolSite X c it ls σ st.data)
     (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it)
     (hv : c.VtOff it X.vtl) {S : Nat} (hS : S + drainFrame + 624 ≤ c.S) (hbud : c.rt.budget ≤ S)
     (hpc : st.pc = Host.addrOf (k + X.start)) :
     Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + X.opens) ∧
-      DrainEntry X c it k S σ st.data.dmem o (c.poView X k S σ.thr o.data)) st :=
+      DrainEntry X c it k S ls σ st.data.dmem o (c.poView X k S σ.thr o.data)) st :=
   (h.opened hk hX hp hs hpc).mono fun _ ⟨ho, hO⟩ => ⟨ho, hO.drainEntry hk hX hp hs hv hS hbud h ho⟩
 
 end

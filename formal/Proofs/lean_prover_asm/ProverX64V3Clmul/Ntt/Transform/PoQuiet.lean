@@ -78,15 +78,15 @@ end
 /-! ## The site's part of the dispatch -/
 
 section
-variable [Host] {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {σ : RtState}
+variable [Host] {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
 
 /-- **What the site shows of its call of `drain`**: every premise of the pool's contract but the job's `Safe`, for
 claims of `S` bytes of stack that may reach any stop entry. -/
 theorem DrainEntry.dispatchAt {m0 m : MachineData} {o : MachineState} {S : Nat}
-    (E : DrainEntry X c it k S σ m0.dmem o m) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok)
+    (E : DrainEntry X c it k S ls σ m0.dmem o m) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok)
     (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOff it X.vtl) (hS : S + drainFrame + 624 ≤ c.S)
-    (h : PoolSite X c it σ m0) :
-    DispatchAt c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ c.sc.lines c.wp o m (X.waitCtx c.pool m).Slot
+    (h : PoolSite X c it ls σ m0) :
+    DispatchAt c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls c.wp o m (X.waitCtx c.pool m).Slot
       (fun _ => False) (Host.addrOf (k + X.ret + X.out)) (c.poJ X k S σ.thr o.data)
       (Quiet.Inv (X.waitCtx c.pool m) (k + X.ret) X.waitTable) AtStop := by
   have hKS : ∀ q, ¬ (X.waitCtx c.pool m).Slot q := fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil

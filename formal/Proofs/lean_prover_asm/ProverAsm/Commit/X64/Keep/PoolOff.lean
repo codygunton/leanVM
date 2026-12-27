@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.SameRep
 public import ProverAsm.Contract.Commit.TransformOnce
+public import ProverAsm.Runtime.BarFix
 import ProverAsm.Heavy
 
 /-!
@@ -20,6 +21,8 @@ read-only bytes of a dispatch (`dispatchRo`). They are proved here for the publi
   `__errno_location` is in both.
 - `same_agree`: the job's `Same` relates memories that are the same off the job's bytes, its `Fresh` and the scratches'
   cells.
+- `vtable_start`, `dispatch_off`: the `call` slots of `transform`'s vtables are off all that a call writes, and the
+  scratches are off its stack (`DispatchOff`).
 - `job_late`, `heap_off`, `arena_off`: the facts at `transform`'s call, for the job, its heap and its `Fresh`.
   `sinkWrites_read` (`Keep/RunSink.lean`) is the fact of what the sink writes.
 -/
@@ -117,6 +120,24 @@ theorem vtable_prot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   have e' : q = addrOf v.1 + BitVec.ofNat 64 i := e'
   rwa [← e'] at ho
 
+/-- **The `call` slot of a vtable of `transform` at the start**: off the stack, protected, none of the pool's bytes, and
+not in the slot of the source's record. -/
+theorem vtable_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {v : Label × Label}
+    (hv : v ∈ transformVtables) (hin : InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q) :
+    ¬ scratchRet m0 S q ∧ Prot σ0 T sc m0 q ∧ ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧
+      ¬ InRange (frameAt m0 240) 40 q := by
+  obtain ⟨hP, hrs⟩ := vtable_prot h hv hin
+  have hfr : ¬ InRange (frameAt m0 240) 40 q := fun hf ↦ by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
+    exact hap _ (slot_loc h (o := 240) (n := 40) (o' := 240) (n' := 40) (by decide) le_rfl le_rfl (by decide)
+      (by decide) hf) hrs
+  have hstk : StackOk m0 S := h.2.2.2.1.1
+  obtain ⟨r, hr, hin'⟩ := hrs
+  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := h
+  exact ⟨Fragment.not_scratchRet_of_offStack hstk (hreg _ hr).1 hin', hP, fun hx ↦
+    (hF.sharedApart.2.2.2.1 q hx).2.2.2
+      ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr)), hin'⟩, hfr⟩
+
 /-- **A byte of the frame's slot, or one that the runtime could change, is off the read-only bytes of a dispatch.** -/
 theorem src_ro (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hq : InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q) : ¬ dispatchRo T q := by
@@ -170,6 +191,24 @@ theorem same_agree {d d' : DataMem}
 
 /-! ## At `transform`'s call -/
 
+/-- **`transform`'s entry has what a dispatch needs of it** (`DispatchOff`), at a call of `commit_keeping`, entered
+at the frame's base with `Sr` bytes of stack and the source's record in its slot. -/
+theorem dispatch_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : rspOf d = Fragment.fragBase m0)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (h8 : reg d .r8 = frameAt m0 240) :
+    DispatchOff Sr σ T pool wp { sc with lines := lines } d where
+  scr := h.2.2.1.scratch_callee_dispatch h.2.2.2.1 hSr hd hrt
+  vt hT v hv q hq := by
+    obtain ⟨h1, h2, h3, h4⟩ := vtable_start h hv hq
+    have used : ¬ PoolBytes σ T pool wp cell sc.tbs d.dmem q := fun hx ↦ h3 (used_start hrt hx)
+    refine ⟨h2.not_own hrt, fun hx ↦ h1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hx), h2.not_scratch hrt,
+      fun hx ↦ h4 ?_, fun hx ↦ used (.inl (.inl hx)), fun hx ↦ ?_⟩
+    · rw [h8] at hx
+      exact Nat.lt_of_lt_of_le hx (by decide)
+    · rcases hx with hx | ⟨i, -, hi, hx⟩
+      · exact used (.inr (.inr ⟨hT, hx⟩))
+      · exact used (.inr (.inl ⟨i, hi, .inr hx⟩))
+
 /-- **No byte of the published job, its heap with it, is one that a worker's start writes**, at a call of `transform`:
 the threads are those of the start. -/
 theorem job_late (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
@@ -211,9 +250,11 @@ end
 #guard_axioms keep_heap_src
 #guard_axioms src_late
 #guard_axioms vtable_prot
+#guard_axioms vtable_start
 #guard_axioms src_ro
 #guard_axioms read_late
 #guard_axioms same_agree
+#guard_axioms dispatch_off
 #guard_axioms job_late
 #guard_axioms heap_off
 #guard_axioms arena_off

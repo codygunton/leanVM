@@ -134,6 +134,7 @@ theorem passSite_ok [Kraken.Labels] : passSite.Ok where
   lockO := fun o ho => by
     have ho : (none : Option Nat) = some o := ho
     cases ho
+  flag := by decide
 
 /-- A byte of the frame from `88` on is in none of the site's words. -/
 theorem pass_inWr {B q : BitVec 64} (hnw : NoWrap B 632) (h88 : B.toNat + 88 ≤ q.toNat) : ¬ passSite.InWr B q := by
@@ -156,7 +157,7 @@ variable [Host] {k : Nat} {c : Call} {Sc : Nat} {it : BitVec 64}
 theorem Call.PoolAt.site (hp : Pre c) (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hs : c.PubShared it)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    ∃ σ, PoolSite passSite c it σ s.data := by
+    ∃ σ, σ.live = c.σ.live ∧ PoolSite passSite c it c.sc.lines σ s.data := by
   obtain ⟨hN, -, hT⟩ := hA.p
   have hD : c.DAt Sc it g s.data := hN.1
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
@@ -185,8 +186,8 @@ theorem Call.PoolAt.to_drain (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (hbud : c.rt.budget ≤ S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + 648) ∧
-      ∃ σ d0, DrainEntry passSite c it k S σ d0 o (c.poView passSite k S σ.thr o.data)) s := by
-  obtain ⟨σ, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
+      ∃ σ d0, DrainEntry passSite c it k S c.sc.lines σ d0 o (c.poView passSite k S σ.thr o.data)) s := by
+  obtain ⟨σ, -, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
   exact (h.to_drain hk passSite_ok hp hs hs.vt hS hbud hA.pc).mono fun _ ⟨h1, h2⟩ => ⟨h1, σ, _, h2⟩
 
 end

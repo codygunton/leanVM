@@ -30,11 +30,11 @@ structure Call.Transposed [Host] (c : Call) (it : BitVec 64) (k S : Nat) (σ : R
   pc : st.pc = Host.addrOf (k + 366)
   regs : Quiet.Inv (tileSite.waitCtx c.pool m) (k + 347) tileSite.waitTable st
   waited : ∃ j, Waited (reg m .rdi) j st.data.dmem
-  entry : ∃ o, DrainEntry tileSite c it k S σ d0 o m
+  entry : ∃ o, DrainEntry tileSite c it k S c.sc.lines σ d0 o m
   post : ∃ σ' lines', ProverX64V3Clmul.Ntt.Transpose.TlmEnd c.rt S c.T c.sc.tbs c.sc.off c.wp σ c.sc.lines m c.tcap d0
     σ' lines' st.data.dmem
   woken : Woken c.T c.wp σ.thr m.dmem st.data.dmem
-  site : ∃ s0 : MachineData, s0.dmem = d0 ∧ PoolSite tileSite c it σ s0
+  site : ∃ s0 : MachineData, s0.dmem = d0 ∧ σ.live = c.σ.live ∧ PoolSite tileSite c it c.sc.lines σ s0
 
 end
 
@@ -53,7 +53,7 @@ theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s := by
-  obtain ⟨σ, h⟩ := Call.PoolT.site hp hSc hsh hs hv.vt hA
+  obtain ⟨σ, hl, h⟩ := Call.PoolT.site hp hSc hsh hs hv.vt hA
   have hJ := Call.PoolT.job hp hA
   have hrl := hA.p.1.plan.noLanes
   -- the `tls_index` is the entry's
@@ -66,7 +66,7 @@ theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
     congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 347 19)
   refine (ProverX64V3Clmul.Ntt.Transpose.tlm_dispatch hd hDA hkt hkr hka hkf (t := c.tcap) rfl hJ.geometry hJ.outWrap
     fun stk mem P => ?_).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>
-      ⟨σ, _, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5, ⟨_, rfl, h⟩⟩
+      ⟨σ, _, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5, ⟨_, rfl, hl, h⟩⟩
   exact E.tlm_site h hJ hp hrl hs hv hin ht htl hS hroom
     (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil)
     (fun _ h => ProverAsm.Runtime.X64.Reserve.AtHandleError.atStop h) rfl (hDA.entry stk mem) (hDA.pool stk mem) P

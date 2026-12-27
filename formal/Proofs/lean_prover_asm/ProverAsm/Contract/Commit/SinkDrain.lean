@@ -205,14 +205,16 @@ theorem SinkLeft.rel (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (Jp : JobPla
   · exact ⟨.inr hf, hj⟩
 
 /-- **The end on the real memory `d`** when the wait is over: the runtime's step to some lines, each new block in the
-job's heap or a worker's line, the heap in place and as in the machine, and the job's bytes as in the machine. So what
+job's heap or a worker's line, the heap in place and as in the machine, and the job's bytes as in the machine and off
+what the pool uses. So what
 the machine's memory is up to `Same`, the real memory is too, but for the stacks and the pool's counts (`hR`). -/
 theorem SinkLeft.real {Same : DataMem → DataMem → Prop} (L : SinkLeft D P steps l0 Same γ M cs s) (Jp : JobPlace D P)
     (hr : HeapReads P.J P.H) {i : Nat} {d : DataMem} (E : EntryAt D)
     (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) (hd : EndMem D.S D.T D.stk D.m i M d) :
-    ∃ lines', RtStep D.rt D.T D.tbs D.off D.σ D.lines γ.rt lines' D.m { D.m with dmem := d } ∧
+    ∃ lines', P.H d = P.H M ∧ RtStep D.rt D.T D.tbs D.off D.σ D.lines γ.rt lines' D.m { D.m with dmem := d } ∧
       NewLiveIn D.σ γ.rt D.T D.lines lines' (P.H d) ∧ JobHeap γ.rt D.T D.tbs D.off lines' P.H d ∧
       HoleKept D.m { D.m with dmem := d } ∧ KeptOff (RtMem D.σ D.T D.lines D.m.dmem) D.m.dmem d ∧
+      (∀ q, JobByte P.J P.H d q → ¬ D.Local q ∧ ¬ D.Barred q ∧ (d.get? q).isSome ∧ ¬ γ.rt.own q) ∧
       ∀ (R : BitVec 64 → Prop) (e : DataMem), SinkRel P.j (fun q ↦ R q ∧ ¬ JobByte P.J P.H M q) M e →
         SinkRel P.j (fun q ↦ (R q ∨ D.Stacks q ∨ Counts (reg D.m .rdi) q) ∧ ¬ JobByte P.J P.H d q) d e := by
   obtain ⟨lines', h1, h2, h3, h4, h5⟩ := L.runtime E Pl hd
@@ -222,7 +224,8 @@ theorem SinkLeft.real {Same : DataMem → DataMem → Prop} (L : SinkLeft D P st
     obtain ⟨⟨a1, -, -, -, a2, -⟩, -⟩ := byte hq
     exact hd.eq (fun h ↦ a1 (.inl (.inl h))) fun h ↦ a2 (.inl (.inl (counts_pool h)))
   obtain ⟨eH, hiff⟩ := jobByte_same hr hjob
-  refine ⟨lines', h2, by rw [eH]; exact h3, fun b hb ↦ ?_, h4, h5, fun R e ⟨d2, k1, k2⟩ ↦ ⟨d2, k1, fun q hq ↦ ?_⟩⟩
+  refine ⟨lines', eH, h2, by rw [eH]; exact h3, fun b hb ↦ ?_, h4, h5, fun q hq ↦ ?_,
+    fun R e ⟨d2, k1, k2⟩ ↦ ⟨d2, k1, fun q hq ↦ ?_⟩⟩
   · have hb : b ∈ P.H M := by rw [← eH]; exact hb
     have hl := (L.heap b hb).1.1
     refine ⟨hl, fun p hp ↦ ?_⟩
@@ -231,6 +234,9 @@ theorem SinkLeft.real {Same : DataMem → DataMem → Prop} (L : SinkLeft D P st
     rintro w hw (h | h)
     · exact a7 w hw h
     · exact a6 w hw ⟨lineBlock (lines' w), by rw [h1 w hw]; exact mem_lineTok.2 ⟨rfl, line_pos h⟩, h⟩
+  · have hq' := (hiff q).1 hq
+    obtain ⟨⟨a1, b1, b2, -, a2, -⟩, -⟩ := byte hq'
+    exact ⟨a1, a2, by rw [hjob q hq']; exact b1, b2⟩
   · by_cases hs : D.Stacks q ∨ Counts (reg D.m .rdi) q
     · by_cases hj : JobByte P.J P.H d q
       · have hj' := (hiff q).1 hj

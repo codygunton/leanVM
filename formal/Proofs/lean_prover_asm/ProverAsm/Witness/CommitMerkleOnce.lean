@@ -55,7 +55,8 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     · rfl
   refine ⟨fun q hq ↦ ⟨sTr_off_hole q hq, fun hf ↦ ?_⟩, fun _ _ h ↦ absurd h.1 (by decide), fun q ⟨b, hb, _⟩ ↦ ?_,
     fun q ha ↦ ⟨fun hc ↦ arena_none ha (PoolReady.reads_mapped hpre.2.2.2.1 (.inl hc)), ?_,
-      fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨2 ^ 64, hpre⟩, hsink⟩
+      fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨fun q hq hs ↦ ?_, fun h ↦ absurd h (by decide)⟩,
+    ⟨2 ^ 64, hpre⟩, hsink⟩
   · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
     rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
     exact arena_none hf hm
@@ -65,6 +66,8 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     · exact absurd h (by decide)
     · exact arena_none ha (mapped_inRange (hvt v hv).1.1 hin)
   · exact (show MerkleSame pM ArenaM FreeM d d' from hs).outside q hf hc fun hp ↦ hj (.inl (.inl hp))
+  · exact regionsApart_of (scr.regions 1) [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel) q hq
+      ⟨_, List.mem_cons_self, hs⟩
 
 end ProverAsm.Witness.CommitMerkle
 

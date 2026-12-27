@@ -12,6 +12,7 @@ import ProverAsm.Heavy
 precondition says it of the memory of its own entry. `CallSince` relates the two memories.
 
 - `SinkStart`: what `TransformPreOnce` says of the sink's bytes (`SinkStart.of_pre`).
+- `entryOk_of_pre`: the pool's bytes there (`EntryOk`), for each vtable of `transform`.
 - `SinkStart.jobEntry`: `JobEntry` at a dispatch, from the entry (`SinkStart`, `EntryOk`), the way to the dispatch
   (`CallSince`) and the site's place on the call's stack (`SiteOn`). The call has not changed the job's bytes before the
   dispatch. The blocks `rs` that it may give back are in `Fresh`.
@@ -60,7 +61,7 @@ variable [Kraken.Labels] {Loc : Type} {P : SinkParts Loc} {rt : Runtime} {S : Na
 theorem SinkStart.of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} {a : TransformArgs}
     (h : TransformPreOnce Bad exe rt S Ss σ0 T pool wp cell sc a P.j P.J P.H m) :
     SinkStart P S σ0 T pool wp cell sc m := by
-  obtain ⟨h1, h2, h3, h4, h5, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨h1, h2, h3, h4, h5, -, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hdJ, hA, hr, hH, -, hf⟩, -⟩ := h
   obtain ⟨_, _, _, _, hU, -, -, -, -, -, -, hJ, -⟩ := hA
   refine ⟨hR.1, hr, fun q hq ↦ ⟨(h1 q hq).2, ?_⟩, fun q hq ↦ ?_, fun q hq ↦ (h3 q hq).2, h4, fun b hb ↦ (hH.1 b hb).1,
@@ -75,6 +76,27 @@ theorem SinkStart.of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat
     · rcases hq with hj | hh
       · exact fun hd ↦ hdJ q hd hj
       · exact (h3 q hh).1
+
+/-- **`transform`'s precondition says of the pool's bytes** what the pool's contract asks of a function that dispatches,
+for each vtable of `transform`. -/
+theorem entryOk_of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} {a : TransformArgs} {j : SinkJob}
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    (h : TransformPreOnce Bad exe rt S Ss σ0 T pool wp cell sc a j J H m) (hT : 2 ≤ T) {v : Label × Label}
+    (hv : v ∈ transformVtables) :
+    ProverAsm.Runtime.EntryOk rt S σ0 T pool wp cell sc [] (addrOf v.1) m := by
+  obtain ⟨-, -, -, -, -, hO, ⟨Ss', hpre⟩, -⟩ := h
+  have hV : VtablesAt m.dmem transformVtables := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, hV, -⟩ := id hpre
+    exact hV
+  obtain ⟨rs, hSA⟩ : ∃ rs, SharedApart σ0 S pool wp T cell sc rs m := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      -, -, -, -, -, -, hSA, -⟩ := id hpre
+    exact ⟨_, hSA⟩
+  refine ⟨hpre.2.2.1, hpre.2.2.2.1, SharedApart.of_sub hSA (fun _ hr ↦ absurd hr List.not_mem_nil)
+    fun _ hr ↦ absurd hr List.not_mem_nil, hO.scr, fun _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil,
+    fun _ _ _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil, fun q hq ↦ ?_⟩
+  obtain ⟨h1, h2, h3, -⟩ := hO.vt hT v hv q hq
+  exact ⟨BarFix.mapped (hV v hv).1.1 hq, h1, h2, by rwa [List.append_nil]⟩
 
 /-- **The pool's bytes and its threads'** are those that a dispatch reads and those that a worker's start writes: a
 worker that has started has the record that the runtime's state names. -/
@@ -160,6 +182,7 @@ end
 end
 
 #guard_axioms SinkStart.of_pre
+#guard_axioms entryOk_of_pre
 #guard_axioms poolBytes_late
 #guard_axioms SinkStart.jobEntry
 

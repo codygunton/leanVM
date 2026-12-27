@@ -116,13 +116,14 @@ theorem Call.tcap_out_le (hp : Pre c) (hrl : ¬ ReadsLanes c.T c.a.N c.a.numNtts
   exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))
 
 /-- **Each byte that a claim uses, but the GOT slots, is free.** -/
-theorem DrainEntry.tlm_free (E : DrainEntry tileSite c it k S σ m0.dmem o m) (h : PoolSite tileSite c it σ m0)
+theorem DrainEntry.tlm_free (E : DrainEntry tileSite c it k S c.sc.lines σ m0.dmem o m)
+    (h : PoolSite tileSite c it c.sc.lines σ m0)
     (hp : Pre c) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : S + drainFrame + 624 ≤ c.S) {q : BitVec 64}
     (hq : c.tcap.ClaimR (c.fr 176) q ∨ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
-    c.Free S σ m0.dmem m q := by
+    c.Free S c.sc.lines σ m0.dmem m q := by
   obtain ⟨ev, tb, hN, -, -, hI⟩ := hp.inputs hin
-  have inp : InRegions (c.inRs ev tb) q → c.Free S σ m0.dmem m q := fun hq => by
+  have inp : InRegions (c.inRs ev tb) q → c.Free S c.sc.lines σ m0.dmem m q := fun hq => by
     obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hI q hq
     exact E.free_of h tileSite_ok hp hs hS h1 h2 h3 h4 (hp.input_pool hN hq).1 h7
   rcases hq with hq | hq
@@ -179,7 +180,8 @@ theorem Call.TpJob.regions {d : DataMem} (hJ : c.TpJob d) (hp : Pre c)
 
 /-- **The transpose's job is a site of its closure** at `drain`'s entry, for a claim's stack of `S` bytes and each legal
 place of the claims' stacks; the message in the machine's memory is the one at 305. -/
-theorem DrainEntry.tlm_site (E : DrainEntry tileSite c it k S σ m0.dmem o m) (h : PoolSite tileSite c it σ m0)
+theorem DrainEntry.tlm_site (E : DrainEntry tileSite c it k S c.sc.lines σ m0.dmem o m)
+    (h : PoolSite tileSite c it c.sc.lines σ m0)
     (hJ : c.TpJob m0.dmem) (hp : Pre c)
     (hrl : ¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hs : c.PubShared it) (hv : c.TpShared it)
     (hin : c.InlShared it) (ht : c.ScratchTls it) (htl : ∀ q, TlsByte q → m0.dmem.get? q = c.m0.dmem.get? q)
@@ -190,7 +192,7 @@ theorem DrainEntry.tlm_site (E : DrainEntry tileSite c it k S σ m0.dmem o m) (h
     (hB : BarFix D) (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) :
     ProverX64V3Clmul.Ntt.Transpose.Site D c.tcap ∧ c.tcap.SameMsg m0.dmem D.mem := by
   have hF : ∀ q, c.tcap.ClaimR (c.fr 176) q ∨ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
-      c.Free S σ m0.dmem m q := fun q hq => E.tlm_free h hp hs hin ht hS hq
+      c.Free S c.sc.lines σ m0.dmem m q := fun q hq => E.tlm_free h hp hs hin ht hS hq
   have hout : ∀ q, InRange c.tcap.out (8 * c.tcap.outLen) q →
       InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := fun q hq =>
     Nat.lt_of_lt_of_le hq (Call.tcap_out_le hp hrl)

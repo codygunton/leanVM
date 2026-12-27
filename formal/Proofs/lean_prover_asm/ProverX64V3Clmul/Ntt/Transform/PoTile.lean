@@ -126,6 +126,7 @@ theorem tileSite_ok [Kraken.Labels] : tileSite.Ok where
     have ho : some 104 = some o := ho
     cases ho
     decide
+  flag := by decide
 
 /-- A byte of the frame from `88` on, but the lock's address at `104`, is in none of the site's words. -/
 theorem tile_inWr {B q : BitVec 64} (hnw : NoWrap B 632) (h88 : B.toNat + 88 ≤ q.toNat)
@@ -149,7 +150,7 @@ variable [Host] {k : Nat} {c : Call} {Sc : Nat} {it : BitVec 64}
 theorem Call.PoolT.site (hp : Pre c) (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hs : c.PubShared it)
     (hv : c.VtOff it transposeLaneMajorVtableLabel) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    ∃ σ, PoolSite tileSite c it σ s.data := by
+    ∃ σ, σ.live = c.σ.live ∧ PoolSite tileSite c it c.sc.lines σ s.data := by
   obtain ⟨hN, -, hT⟩ := hA.p
   have hD : c.MemAt Sc it g s.data := hN.mem
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]

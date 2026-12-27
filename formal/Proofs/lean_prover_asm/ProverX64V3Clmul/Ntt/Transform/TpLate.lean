@@ -41,8 +41,8 @@ def Call.LateW (c : Call) (it q : BitVec 64) : Prop :=
 def Call.TilesAt (c : Call) (d : DataMem) : Prop :=
   ∀ i < c.tcap.tiles, ∀ j < c.tcap.chunk, BytesAt d (c.tcap.outAddr i j) (c.tcap.tileBytes c.m0.dmem i j)
 
-/-- **The runtime and memory after the transpose**, but for the `Pool`'s words; `it` is `IN_TASK`'s byte. -/
-structure Call.LateC (c : Call) (it : BitVec 64) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (d : DataMem) :
+/-- **The runtime and memory after a dispatch**, but for the `Pool`'s words: memory is the entry's but in `W`. -/
+structure Call.LateRt (c : Call) (W : BitVec 64 → Prop) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (d : DataMem) :
     Prop where
   rt : RtAt c.rt σ d
   scratch : TlsScratch σ c.T c.sc.tbs c.sc.off ls d
@@ -53,8 +53,12 @@ structure Call.LateC (c : Call) (it : BitVec 64) (σ : RtState) (ls : Nat → Bi
   fresh : ∀ b ∈ σ.live, b ∉ c.σ.live → ∀ q, InRange b.1 b.2 q → c.RtGone q
   kept : KeptOff c.RtGone c.m0.dmem d
   hole : ∀ p, InHole p → Unm c.m0 p → (d.get? p).isNone
-  mem : SameOutside c.m0.dmem d (c.LateW it)
+  mem : SameOutside c.m0.dmem d W
   woken : 2 ≤ c.T → Woken c.T c.wp c.σ.thr c.m0.dmem d
+
+/-- **The runtime and memory after the transpose**, but for the `Pool`'s words; `it` is `IN_TASK`'s byte. -/
+structure Call.LateC (c : Call) (it : BitVec 64) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (d : DataMem) : Prop
+    extends c.LateRt (c.LateW it) σ ls d where
   out : c.TilesAt d
 
 /-- **The runtime, the pool and memory after the transpose.** -/
@@ -135,17 +139,22 @@ theorem Pre.reads_some (hp : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
   exact PoolReady.reads_mapped hPR (.inl hq)
 
+omit [Host] in
+/-- A dispatch reads the bytes that a ready pool fixes. -/
+theorem fixed_reads [Kraken.Labels] {q : BitVec 64} (hq : PoolFixed c.T c.wp c.cell q) :
+    DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := by
+  rcases hq with (hq | hq | hq) | hq | ⟨hT, hq⟩
+  · exact .inr (.inl hq)
+  · exact .inr (.inr (.inl hq))
+  · exact .inr (.inr (.inr (.inl hq)))
+  · exact .inr (.inr (.inr (.inr hq)))
+  · exact .inl ⟨hT, .inr (.inl (Nat.lt_of_lt_of_le hq (Nat.le_mul_of_pos_right _ (by omega))))⟩
+
 /-- **The bytes that a ready pool fixes** are the entry's after the transpose. -/
 theorem Pre.fixed_off (hp : Pre c) (hsh : c.OffShared it) (hin : c.InlShared it) {q : BitVec 64}
     (hq : PoolFixed c.T c.wp c.cell q) : ¬ c.LateW it q := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
-  have hr : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := by
-    rcases hq with (hq | hq | hq) | hq | ⟨hT, hq⟩
-    · exact .inr (.inl hq)
-    · exact .inr (.inr (.inl hq))
-    · exact .inr (.inr (.inr (.inl hq)))
-    · exact .inr (.inr (.inr (.inr hq)))
-    · exact .inl ⟨hT, .inr (.inl (Nat.lt_of_lt_of_le hq (Nat.le_mul_of_pos_right _ (by omega))))⟩
+  have hr := fixed_reads (c := c) hq
   obtain ⟨h1, h2, -, h4, h5⟩ := hp.pool_off (.inl hr)
   rintro ((hx | hx | hx) | hx | hx | hx | hx | ⟨hT, hx⟩)
   · exact h1 (hp.fr_stk (Nat.lt_of_lt_of_le hx (by decide)))
@@ -217,14 +226,14 @@ theorem Call.TilesAt.keep (h : c.TilesAt d) (hp : Pre c) (hrl : ¬ ReadsLanes c.
   exact (hs _ (Nat.lt_of_lt_of_le (TCapture.tile_out (Call.tcap_geometry hp) hnw hi (TCapture.word_tile hj hn8))
     (Call.tcap_out_le hp hrl))).trans (h i hi j hj n hn)
 
-/-- **The record across writes on quiet bytes.** -/
-theorem Call.LateC.write (h : c.LateC it σ ls d) (hp : Pre c)
-    (hrl : ¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hk : Kept d d') {W : BitVec 64 → Prop}
-    (hs : SameOutside d d' W) (hW : ∀ q, W q → c.Quiet it q) : c.LateC it σ ls d' where
-  rt := ProverX64V3Clmul.Runtime.RtAt.of_same h.rt hk hs (fun q hq ho => (hW q hq).gone (h.own q ho))
-    fun l hl i hi hq => (hW _ hq).got l hl i hi (BarFix.self _)
+/-- **The record across writes** `W'` off the runtime, the scratches and the workers' array. -/
+theorem Call.LateRt.write {W W' : BitVec 64 → Prop} (h : c.LateRt W σ ls d) (hk : Kept d d')
+    (hs : SameOutside d d' W') (hW : ∀ q, W' q → ¬ c.RtGone q ∧ GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
+      (2 ≤ c.T → ¬ InRange c.wp (workerBytes * c.T) q) ∧ W q) : c.LateRt W σ ls d' where
+  rt := ProverX64V3Clmul.Runtime.RtAt.of_same h.rt hk hs (fun q hq ho => (hW q hq).1 (h.own q ho))
+    fun l hl i hi hq => (hW _ hq).2.1 l hl i hi (BarFix.self _)
   scratch := ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside h.scratch hk hs
-    fun _ hi q hq hw => (hW q hw).scr (cell_region hi hq)
+    fun _ hi q hq hw => (hW q hw).2.2.1 (cell_region hi hq)
   own := h.own
   lines := h.lines
   threads := h.threads
@@ -232,10 +241,17 @@ theorem Call.LateC.write (h : c.LateC it σ ls d) (hp : Pre c)
   fresh := h.fresh
   kept := fun q h1 h2 => hk q (h.kept q h1 h2)
   hole := fun p h1 h2 => by
-    rw [hs p fun hw => (hW p hw).gone (.inr (.inl h2))]
+    rw [hs p fun hw => (hW p hw).1 (.inr (.inl h2))]
     exact h.hole p h1 h2
-  mem := fun q hq => (hs q fun hw => hq (hW q hw).late).trans (h.mem q hq)
-  woken := fun hT => (h.woken hT).trans (Woken.of_kept fun q hq => hs q fun hw => (hW q hw).array hT hq)
+  mem := fun q hq => (hs q fun hw => hq (hW q hw).2.2.2.2).trans (h.mem q hq)
+  woken := fun hT => (h.woken hT).trans (Woken.of_kept fun q hq => hs q fun hw => (hW q hw).2.2.2.1 hT hq)
+
+/-- **The record across writes on quiet bytes.** -/
+theorem Call.LateC.write (h : c.LateC it σ ls d) (hp : Pre c)
+    (hrl : ¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hk : Kept d d') {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ q, W q → c.Quiet it q) : c.LateC it σ ls d' where
+  toLateRt := h.toLateRt.write hk hs fun q hq =>
+    ⟨(hW q hq).gone, (hW q hq).got, (hW q hq).scr, (hW q hq).array, (hW q hq).late⟩
   out := h.out.keep hp hrl fun q hq => hs q fun hw => (hW q hw).window hq
 
 /-- **The record across the code's own writes.** -/
@@ -246,17 +262,23 @@ theorem Call.Late.write (h : c.Late it σ ls d) (hp : Pre c) (hrl : ¬ ReadsLane
     (h.words hT).keep fun q hq => hw q fun hx =>
       (hp.wd_quiet hit hin hs hc hcp hx).2 (.inl (.inl ⟨hT, .inl hq⟩))⟩
 
-/-- **The pool is ready for the next dispatch.** -/
-theorem Call.Late.ready (h : c.Late it σ ls d) (hp : Pre c) (hsh : c.OffShared it) (hin : c.InlShared it) :
+/-- **The pool is ready for the next dispatch**, if the bytes that it fixes are the entry's. -/
+theorem Call.LateRt.ready {W : BitVec 64 → Prop} (h : c.LateRt W σ ls d) (hp : Pre c)
+    (hw : 2 ≤ c.T → PoolWords c.pool c.wp c.T d) (hfix : ∀ q, PoolFixed c.T c.wp c.cell q → ¬ W q) :
     PoolReady σ c.T c.pool c.wp c.cell { c.sc with lines := ls } d := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
-  refine PoolReady.carry hPR h.core.threads h.core.rt.2.1 h.core.rt.2.2 h.core.scratch
-    (fun b hb ⟨q, hq, hm⟩ => h.core.live b hb fun i hi e => ?_)
-    (fun i h0 hi => h.core.live _ ?_ fun j _ => threadBlock_ne_line _ _) h.words
-    (fun q hq => h.core.mem q (hp.fixed_off hsh hin hq)) h.core.woken
+  refine PoolReady.carry hPR h.threads h.rt.2.1 h.rt.2.2 h.scratch
+    (fun b hb ⟨q, hq, hm⟩ => h.live b hb fun i hi e => ?_)
+    (fun i h0 hi => h.live _ ?_ fun j _ => threadBlock_ne_line _ _) hw
+    (fun q hq => h.mem q (hfix q hq)) h.woken
   · rw [e] at hq
     exact (hp.pool_off (.inl (.inl hm))).2.2.2.1 (line_region hi hq)
   · exact ((hPR.1.2.2.2.2.2.2.1 (by omega)).2.2.2 i h0 hi).1
+
+/-- **The pool is ready for the next dispatch.** -/
+theorem Call.Late.ready (h : c.Late it σ ls d) (hp : Pre c) (hsh : c.OffShared it) (hin : c.InlShared it) :
+    PoolReady σ c.T c.pool c.wp c.cell { c.sc with lines := ls } d :=
+  h.core.ready hp h.words fun _ hq => hp.fixed_off hsh hin hq
 
 /-- **What a dispatch reads later** is off the call's stack and none of the runtime's. -/
 theorem Call.Late.reads_off (h : c.Late it σ ls d) (hp : Pre c) (hsh : c.OffShared it) (hin : c.InlShared it)
@@ -339,12 +361,12 @@ theorem Call.InlinedT.late {s st : MachineState} (h : c.InlinedT k S' σ s.data 
       · exact h4 (line_region hT0 hx)
     · exact h2 hx
     · exact ProverAsm.Runtime.not_none_of_some (hp.reads_some (.inl hq)) hx
-  refine ⟨σ', Function.update c.sc.lines 0 l0, ⟨r1, r2, fun p hx => rtm p (r5 p hx),
+  refine ⟨σ', Function.update c.sc.lines 0 l0, ⟨⟨r1, r2, fun p hx => rtm p (r5 p hx),
     fun i hi p hx => rtm p (r3 i hi p hx), ⟨r7.1.trans h.threads.1, r7.2.trans h.threads.2⟩,
     fun b hb hne => r4 b (by rw [h.live]; exact hb) hne,
     fun b hb hnb p hx => rtm p (r6 b hb (by rw [h.live]; exact hnb) p hx),
     fun p hg hm => h.kept p hg (hA.kept.getRt (fun ho => hg (.inl ho)) hm), fun p hp0 hu => t7 p hp0 ?_, fun q hq => ?_,
-    fun hT => Woken.of_kept fun q hq => pool q ⟨hT, .inr (.inl hq)⟩, hD.tiles hp hSc hin h.tiles⟩,
+    fun hT => Woken.of_kept fun q hq => pool q ⟨hT, .inr (.inl hq)⟩⟩, hD.tiles hp hSc hin h.tiles⟩,
     fun hT => (hPR.1.2.1 hT).words.keep fun q hq => pool q ⟨hT, .inl hq⟩⟩
   · rw [hs1 p fun hx => ProverAsm.Runtime.not_none_of_some
       (hp.stk_some (hp.fr_stk (Nat.lt_of_lt_of_le hx (by decide)))) hu]
@@ -376,7 +398,7 @@ theorem Call.Transposed.late {m : MachineData} {s st : MachineState} (h : c.Tran
     (hS : S + drainFrame + 624 ≤ c.S) {g : Nat → BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own))
     (hrel : Released c.pool st.data.dmem d) : ∃ σ' ls, c.Late it σ' ls d := by
-  obtain ⟨s0, he, hS0⟩ := id h.site
+  obtain ⟨s0, he, hlv, hS0⟩ := id h.site
   have h' : c.Transposed it k S σ s0.dmem m st := by
     rw [he]
     exact h
@@ -387,11 +409,8 @@ theorem Call.Transposed.late {m : MachineData} {s st : MachineState} (h : c.Tran
   have hrl := hA.p.1.plan.noLanes
   have PP := hS0.pool
   have hb := ProverX64V3Clmul.Runtime.PoolAt.bytes PP.pool
-  have hnw : c.pool.toNat + 640 ≤ 2 ^ 64 := hb.2
   obtain ⟨σ1, -, -, -, -, hh⟩ := hD.rt
   obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := P.step
-  have inP : ∀ i < 640, InRange c.pool poolBytes (c.pool + BitVec.ofNat 64 i) := fun i hi =>
-    ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
   have mapped : ∀ q, ¬ c.σ.own q → (c.m0.dmem.get? q).isSome → (m.dmem.get? q).isSome := fun q h1 h2 =>
     E.mem.kept q (by rw [he]; exact hA.kept.getRt h1 h2)
   have rtm : ∀ p, RtMem σ c.T c.sc.lines m.dmem p → c.RtGone p := fun p hx => by
@@ -409,12 +428,12 @@ theorem Call.Transposed.late {m : MachineData} {s st : MachineState} (h : c.Tran
     · exact .inr (.inr hx)
   -- the record at the end of the wait
   have core : c.LateC it σ' ls st.data.dmem := by
-    refine ⟨r1, r2, fun p hx => rtm p (r5 p hx), fun i hi p hx => rtm p (r3 i hi p hx),
+    refine ⟨⟨r1, r2, fun p hx => rtm p (r5 p hx), fun i hi p hx => rtm p (r3 i hi p hx),
       ⟨r7.1.trans hS0.since.threads.1, r7.2.trans hS0.since.threads.2⟩,
-      fun b hb hne => r4 b (by rw [hS0.live]; exact hb) hne,
-      fun b hb hnb p hx => rtm p (r6 b hb (by rw [hS0.live]; exact hnb) p hx),
+      fun b hb hne => r4 b (by rw [hlv]; exact hb) hne,
+      fun b hb hnb p hx => rtm p (r6 b hb (by rw [hlv]; exact hnb) p hx),
       fun p hg hm => P.kept p (fun hx => hg (rtm p hx)) (mapped p (fun ho => hg (.inl ho)) hm),
-      fun p hp0 hu => P.hole p hp0 ?_, fun q hq => ?_, fun _ => ?_, hD.tiles hp hSc hin P.tiles⟩
+      fun p hp0 hu => P.hole p hp0 ?_, fun q hq => ?_, fun _ => ?_⟩, hD.tiles hp hSc hin P.tiles⟩
     · rw [E.mem.same p fun hx => ?_]
       · rw [he]
         exact hh p hp0 hu
@@ -459,40 +478,8 @@ theorem Call.Transposed.late {m : MachineData} {s st : MachineState} (h : c.Tran
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers hb.2
         (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hx hq,
       .inr (.inr (.inr (.inr (.inr ⟨hT, .inl hq⟩))))⟩
-  refine ⟨σ', ls, core.write hp hrl hrel.kept (W := InRange c.pool poolBytes) hrel.far quiet, fun _ => ?_⟩
-  -- the `Pool`'s words
-  have w0 := PP.words
-  have byte : ∀ i < 640, ¬ (536 ≤ i ∧ i < 540 ∨ 544 ≤ i ∧ i < 548 ∨ 552 ≤ i ∧ i < 560) → 392 ≤ i ∧ (i < 512 ∨ 540 ≤ i) →
-      d.get? (c.pool + BitVec.ofNat 64 i) = s0.dmem.get? (c.pool + BitVec.ofNat 64 i) := fun i hi hn h1 => by
-    have hno : ∀ {x : Nat}, x + 8 ≤ 392 →
-        ¬ InRange (c.pool + BitVec.ofNat 64 x) 8 (c.pool + BitVec.ofNat 64 i) := fun hx hq => by
-      rw [po_in (by decide) (by omega), po_add (by omega)] at hq
-      omega
-    refine (hrel.pool i hi hn).trans ((h'.shared hS0 hp hs hin hS hrl (.inl (inP i hi))
-      (hp.reads_some (.inl ⟨hT, .inl (inP i hi)⟩))
-      ⟨hno (by decide), fun hx => hx.elim (hno (by decide)) (hno (by decide))⟩).trans (E.mem.pool i hi ?_))
-    unfold ProverX64V3Clmul.Runtime.PubOff
-    omega
-  have word : ∀ {o n v : Nat}, 560 ≤ o ∧ o + n ≤ 640 → WordAt s0.dmem (c.pool + BitVec.ofNat 64 o) n v →
-      WordAt d (c.pool + BitVec.ofNat 64 o) n v := fun ho hw => hw.of_agree fun i hi => by
-    rw [po_off]
-    exact byte _ (by omega) (by omega) (by omega)
-  -- a lock: its futex word is written, its poison byte is not
-  have lock : ∀ {o : Nat}, o = 536 ∨ o = 544 → WordAt d (c.pool + BitVec.ofNat 64 o) 4 0 →
-      WordAt s0.dmem (c.pool + BitVec.ofNat 64 o) 5 0 → WordAt d (c.pool + BitVec.ofNat 64 o) 5 0 := fun ho h1 h2 =>
-    ProverX64V3Clmul.Runtime.wordAt_zero_iff.mpr fun i hi => by
-      by_cases h4 : i < 4
-      · exact ProverX64V3Clmul.Runtime.wordAt_zero_iff.mp h1 i h4
-      · have := ProverX64V3Clmul.Runtime.wordAt_zero_iff.mp h2 i hi
-        rw [po_off] at this ⊢
-        exact (byte _ (by omega) (by omega) (by omega)).trans this
-  obtain ⟨w1, w2, -, w4, w5, -⟩ := w0
-  obtain ⟨j, hw, -⟩ := h.waited
-  rw [E.rdi] at hw
-  refine ⟨lock (.inl rfl) hrel.lock w1, lock (.inr rfl) hrel.panicLock w2, hrel.payload, word (by decide) w4,
-    word (by decide) w5, _, Nat.le_add_right _ j, hw.of_agree fun i hi => ?_⟩
-  rw [po_off]
-  exact hrel.pool _ (by unfold poolEntry poolBytes; omega) (by unfold poolEntry; omega)
+  exact ⟨σ', ls, core.write hp hrl hrel.kept (W := InRange c.pool poolBytes) hrel.far quiet, fun _ =>
+    (h'.same hp hrl).words E hS0 tileSite_ok hp hs hS (fun _ hq hx => (hp.window_off hin hx).1 hq) h.waited hrel⟩
 
 end
 

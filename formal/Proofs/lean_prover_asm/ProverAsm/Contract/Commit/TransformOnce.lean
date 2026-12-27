@@ -88,6 +88,18 @@ worker's start only reads (`ThreadRo`), and the `call` slots of `transform`'s vt
 def dispatchRo [Kraken.Labels] (T : Nat) (q : BitVec 64) : Prop :=
   (2 ≤ T ∧ ThreadRo q) ∨ ∃ v ∈ transformVtables, InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q
 
+/-- **What a dispatch of `transform` needs of its entry `m`** and `TransformPre` does not say, `S` its bytes of stack:
+
+- `scr`: no worker's scratch, its line with it, is on the stack;
+- `vt`: with two threads or more, the `call` slot of each vtable of `transform` is off all that the call and the pool's
+  threads write: the runtime's memory, the stack, the scratches, the source's record, the pool's memory, `LateMem`. -/
+structure DispatchOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+    (m : MachineData) : Prop where
+  scr : ∀ q, InRegions (sc.regions T) q → ¬ scratchRet m S q
+  vt : 2 ≤ T → ∀ v ∈ transformVtables, ∀ q, InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q →
+    ¬ σ.own q ∧ ¬ scratchRet m S q ∧ ¬ InRegions (sc.regions T) q ∧ ¬ InRange (reg m .r8) 32 q ∧
+      ¬ PoolMem pool wp T m.dmem q ∧ ¬ LateMem σ T sc.tbs q
+
 /-- **`TransformPre` for a sink with a split initializer**: `transform`'s stack is off `Bad` and off the job's `Fresh`,
 the job's bytes are off what the pool's code uses, `TransformPre` holds at some stack `Ss'` of the sink, and the sink's
 code is realized at the real `Ss` (`SinkAdmissibleOnce`).
@@ -99,6 +111,7 @@ code is realized at the real `Ss` (`SinkAdmissibleOnce`).
 - the same three facts for the job's `Fresh`: a block that the sink puts in the job's heap lies there, and the contract
   of the sink does not say that the block was not live at the dispatch's entry;
 - two memories that `Same` relates are the same off the job's bytes, `Fresh` and the scratches' cells;
+- the scratches are off the stack, and the vtables off all that is written (`DispatchOff`);
 - no byte of the job that the sink writes is in `dispatchRo` (`SinkWrites`). The job's bytes also hold the GOT slot of
   `__errno_location`, which is in `ThreadRo`, so this is false for the whole job.
 
@@ -124,7 +137,7 @@ def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executabl
       ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q)) ∧
     (∀ d d', j.Same d d' → ∀ q, ¬ J q → ¬ j.Fresh q →
       ¬ (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d.get? q = d'.get? q) ∧
-    (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
+    DispatchOff S σ T pool wp sc m ∧ (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
     SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H
 
 /-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`. `Bad`

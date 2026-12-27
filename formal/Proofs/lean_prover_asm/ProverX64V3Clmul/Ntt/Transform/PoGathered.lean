@@ -34,7 +34,7 @@ structure Call.Gathered [Host] (c : Call) (it : BitVec 64) (k S : Nat) (ev tb : 
   pc : st.pc = Host.addrOf (k + 678)
   regs : Quiet.Inv (passSite.waitCtx c.pool m) (k + 660) passSite.waitTable st
   waited : ∃ j, Waited (reg m .rdi) j st.data.dmem
-  entry : ∃ o, DrainEntry passSite c it k S σ d0 o m
+  entry : ∃ o, DrainEntry passSite c it k S c.sc.lines σ d0 o m
   post : ∃ σ' lines', DrainEnd S c.T c.passJob 0 (c.gjob ev tb stream).eff (CellsLate σ c.wp c.T c.sc.tbs c.sc.off) c.rt
     σ c.sc.tbs c.sc.off c.sc.lines m { m with dmem := st.data.dmem } σ' lines'
   woken : Woken c.T c.wp σ.thr m.dmem st.data.dmem
@@ -77,7 +77,7 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
       NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧ c.runInv ev tb stream s.data.dmem ∧
         c.Gathered it k S ev tb stream σ s.data.dmem m st) s := by
-  obtain ⟨σ, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
+  obtain ⟨σ, -, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
   obtain ⟨ev, tb, stream, hNt, hI, hal, htl⟩ := Call.PoolAt.inv hp hit harg hSc hin ht hA
   refine (h.to_drain hk passSite_ok hp hs hs.vt hS (by omega) hA.pc).bind fun o ⟨_, E⟩ => ?_
   have hDA := E.dispatchAt hk passSite_ok hp hs hs.vt hS h
@@ -85,7 +85,7 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 660 18)
   -- the window at `drain`'s entry
   have hwin : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
-      c.Free S σ s.data.dmem (c.poView passSite k S σ.thr o.data) q := fun q hq =>
+      c.Free S c.sc.lines σ s.data.dmem (c.poView passSite k S σ.thr o.data) q := fun q hq =>
     E.free (stream := stream) h hp hs hin ht hS hNt (.inr hq)
   have hnw : 8 * (c.a.windowRows * c.a.numNtts) ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.le_add_left _ _) hI.1.2.2.2.2.2.2.2.2.2.2.2.2.1
