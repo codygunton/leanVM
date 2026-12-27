@@ -156,7 +156,7 @@ theorem xor_dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
       hdf, f.data0, f.data, f.vtable, f.tasks, f.counter, f.entry, f.exited, hroom, ⟨_, hopen⟩, hwait, stopsOk_false⟩
   have VJ := XHead.viewJob h hT r w wk hk hsm hrsp O
   refine (ClaimRunIn.dispatch hd (O.dispatchAt h hT)
-    (Drow.trampoline_in hpT rt h56 (xLayout C hv dp cp) (tpos_consecutive (C.Q .xor) (C.start .xor)) (Tbl.vt .xor) C.cell)
+    (Drow.trampoline_in hpT rt h56 (xLayout C hv dp cp) (Parts.tpos_consecutive (C.Q .xor) (C.start .xor)) (Tbl.vt .xor) C.cell)
     (XHead.confinedR hP r) (XHead.hap hP r C.T) VJ.1 VJ.2).mono fun st hst ↦ ?_
   rcases hst with hst | hst
   · exact hst.elim
