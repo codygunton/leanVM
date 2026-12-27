@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.Plan2
+public import ProverX64V3Clmul.Ntt.Transform.TransposeCuts
 import all ProverX64V3Clmul.Ntt.Transform.Walks
 import ProverAsm.Heavy
 
@@ -11,10 +12,11 @@ import ProverAsm.Heavy
   pass reads the lanes (`ReadsLanes`, `Plan::reads_lanes`). The leaves of `w157`, 4: `num_ntts` not a multiple of `8`,
   `deep_start ≤ start`, and at most two layers past the first gathered pass go to `c180`, each with `¬ ReadsLanes`; the
   last goes to `c430`, the gathered passes, with `ReadsLanes`. No fact at `c157` excludes `c430`, so it stays.
-- `Pre.s180`, `c180` to `c196`: the window's rows (ghost `28`), its length by `num_ntts`. The leaves of `w180`, 2: the
-  divisions at 195 (`divl %ecx`, both operands below `2^32`) and 190 (`divq %rcx`), by `num_ntts`, which is nonzero.
-  `w191`, after 190, has one leaf, at `c196`.
-- `Pre.s106_196` joins the steps from `c106`: `c196` or `c430`.
+- `Pre.s180r`, `c180` to `c196r`: the window's rows (ghost `28`), its length by `num_ntts`, and its length in R8 (ghost
+  `39`), which 182 loads. `Pre.s180` is its corollary at `c196`, which does not name R8 (`Pre.at196`). The leaves of
+  `w180`, 2: the divisions at 195 (`divl %ecx`, both operands below `2^32`) and 190 (`divq %rcx`), by `num_ntts`, which
+  is nonzero. `w191`, after 190, has one leaf, at `c196`.
+- `Pre.s106_196r` joins the steps from `c106`: `c196r` or `c430`. `Pre.s106_196` is its corollary at `c196`.
 
 No stop is on the way, and no walk calls, or reads the pool, the thread's storage or a `Once` word. `c196` and `c430`
 are the ends of the checked walks.
@@ -116,6 +118,18 @@ theorem σ180_vals : σ180 w157.S0 = [(27, fitS (.var 24) (.var 24))] ∧
     σ180 w157.S1 = [(27, fitS (.var 24) (.var 24))] ∧ σ180 w157.S2 = [(27, fitS (.var 24) (.var 24))] := by
   decide +kernel
 
+/-- `w191_0` with R8, the window's length (ghost `39`). -/
+theorem w191_0r : edgeOk2 [(28, .var 52), (39, .load 1 8 8)] c180 c196r 7 w191.S0 limF = true := by
+  decide +kernel
+
+/-- `w180_0` with R8, the window's length (ghost `39`). -/
+theorem w180_0r : edgeOk2 [(28, .var 54), (39, .load 1 8 8)] c180 c196r 7 (afterDiv 54 55 w180.S0) limF = true := by
+  decide +kernel
+
+/-- `c196r` is `c196` with one more register. -/
+theorem c196r_196 : edgeOk2 [] c196r c196 7 c196r.S limF = true := by
+  decide +kernel
+
 /-! ## The facts at `c180`, `c196` and `c430` -/
 
 section
@@ -132,6 +146,10 @@ def Call.P180 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **At `.L…_36`** (`c196`): the facts at `c180`, and the window's rows (ghost `28`). -/
 def Call.P196 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   c.P180 g d ∧ (g 28).toNat = c.a.windowRows
+
+/-- **At `.L…_36` with R8** (`c196r`): the facts at `c196`, and the window's length (ghost `39`). -/
+def Call.P196r (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  c.P196 g d ∧ (g 39).toNat = c.a.windowRows * c.a.numNtts
 
 /-- **At `.L…_75`** (`c430`): the plan, whose first gathered pass reads the lanes. -/
 def Call.P430 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -156,6 +174,19 @@ theorem P180_of (h : c.P180 g d) (hd : d'.df = false) (hf : c.Fr0 d')
 theorem P180_low (hg : ∀ j < 44, g' j = g j) (h : c.P180 g d) : c.P180 g' d :=
   P180_of h h.1.1.1.1.1.1 h.1.1.1.1.1.2.1 fun j hj =>
     hg j ((by decide : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 29], j < 44) j hj)
+
+/-- As `P180_of`, at `c196r`. -/
+theorem P196r_of (h : c.P196r g d) (hd : d'.df = false) (hf : c.Fr0 d')
+    (hg : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 39], g' j = g j) : c.P196r g' d' :=
+  ⟨⟨P180_of h.1.1 hd hf fun j hj =>
+      hg j ((by decide : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 29],
+        j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 39]) j hj),
+    by rw [hg 28 (by decide)]; exact h.1.2⟩, by rw [hg 39 (by decide)]; exact h.2⟩
+
+/-- The facts at `c196r` name no ghost from `44` on. -/
+theorem P196r_low (hg : ∀ j < 44, g' j = g j) (h : c.P196r g d) : c.P196r g' d :=
+  P196r_of h h.1.1.1.1.1.1.1.1 h.1.1.1.1.1.1.1.2.1 fun j hj =>
+    hg j ((by decide : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 39], j < 44) j hj)
 
 end
 
@@ -279,10 +310,10 @@ theorem Pre.win_load (h : Pre c) {A : Cut2} (hAl : BaseLike A) {P : (Nat → Bit
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact h.frame_same hF aFW hnW (by omega)
 
-/-- **From `c180` to `c196`**, with the window's rows. No stop is on the way. -/
-theorem Pre.s180 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
+/-- **From `c180` to `c196r`**, with the window's rows, and its length in R8. No stop is on the way. -/
+theorem Pre.s180r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c180 c.P180 g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s) st := by
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) st := by
   obtain ⟨_, _, -, -, hwin, -⟩ := hp.args
   have hn0 := hp.num_pos
   have hLlt : c.a.windowRows * c.a.numNtts < 2 ^ 64 := hwin.2.1.1
@@ -313,19 +344,23 @@ theorem Pre.s180 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
   have v29 : E.vars 29 = BitVec.ofNat 64 c.a.numNtts := ofNat_of_toNat hA1.p.1.1.1.1.1.2.2.2.2
   have l8 : E.load 1 8 8 = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts) :=
     hp.win_load hBl hA1 hA1.p.1.1.1.1.1.2.1 (by decide) hwin.2.1
-  have go : ∀ {S : SState} {s : MachineState} {q : Nat}, Match E S s.data → s.pc = Host.addrOf (k + c196.i) →
-      edgeOk2 [(28, .var q)] c180 c196 7 S limF = true →
+  have go : ∀ {S : SState} {s : MachineState} {q : Nat}, Match E S s.data → s.pc = Host.addrOf (k + c196r.i) →
+      edgeOk2 [(28, .var q), (39, .load 1 8 8)] c180 c196r 7 S limF = true →
       g1 q = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts / c.a.numNtts) →
-      Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s) s := by
+      Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) s := by
     intro S s q hm hpc hok hq
-    have hlk : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 29], List.lookup j [(28, Sym.var q)] = none := by
+    have hlk : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 29],
+        List.lookup j [(28, Sym.var q), (39, Sym.load 1 8 8)] = none := by
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro j (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> rfl
-    have e28 : gOf [(28, .var q)] E 28 = g1 q := rfl
-    have h28 : (gOf [(28, .var q)] E 28).toNat = c.a.windowRows := by
+    have e28 : gOf [(28, .var q), (39, .load 1 8 8)] E 28 = g1 q := rfl
+    have e39 : gOf [(28, .var q), (39, .load 1 8 8)] E 39 = E.load 1 8 8 := rfl
+    have h28 : (gOf [(28, .var q), (39, .load 1 8 8)] E 28).toNat = c.a.windowRows := by
       rw [e28, hq, hdiv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hrow]
+    have h39 : (gOf [(28, .var q), (39, .load 1 8 8)] E 39).toNat = c.a.windowRows * c.a.numNtts := by
+      rw [e39, l8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLlt]
     exact .done _ ⟨_, hp.edge hBl ⟨rfl, rfl, rfl, rfl⟩ hA1 hA1.p.1.1.1.1.1.1 hA1.p.1.1.1.1.1.2.1 hm hpc hok rfl
-      fun hd hf => ⟨P180_of hA1.p hd hf fun j hj => gOf_none (hlk j hj) E, h28⟩⟩
+      fun hd hf => ⟨⟨P180_of hA1.p hd hf fun j hj => gOf_none (hlk j hj) E, h28⟩, h39⟩⟩
   obtain ⟨rax0, rdx0, rcx0, rax1, rdx1, rcx1⟩ := w180_regs
   refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w180 ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -346,7 +381,7 @@ theorem Pre.s180 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
       (placed_infix hk code_div180.2) hm (by rw [hrdx]; rfl)
       (by rw [hrcx]; exact ProverAsm.Commit.X64.Absorb.low32_ne h0.2 hn0)
       (by rw [hrax, hrcx, hq]; exact e54) (by rw [hrax, hrcx, hr]; exact e55)) fun _ ⟨hps, hms⟩ => ?_
-    exact go hms (by rw [hps]; rfl) w180_0 e54
+    exact go hms (by rw [hps]; rfl) w180_0r e54
   · -- `divq %rcx` (190)
     obtain ⟨d, pc⟩ := s
     change pc = Host.addrOf (k + 190) at hpc
@@ -360,9 +395,34 @@ theorem Pre.s180 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
       (by rw [hrcx]; exact ProverAsm.Commit.X64.Absorb.ofNat_ne hn64 hn0)
       (by rw [hrax, hrcx, hq]; exact e52) (by rw [hrax, hrcx, hr]; exact e53)) fun _ ⟨hps, hms⟩ => ?_
     exact walk_then hk w191 hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun _ ⟨hm', _, hpc'⟩ => go hm' hpc' w191_0 e52, trivial⟩
+      ⟨fun _ ⟨hm', _, hpc'⟩ => go hm' hpc' w191_0r e52, trivial⟩
+
+/-- **`c196r` is at `c196`**, R8 forgotten. -/
+theorem Pre.at196 (hp : Pre c) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g s) :
+    ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s :=
+  ⟨_, hp.edge (A := c196r) (B := c196) (P := c.P196r) (P' := c.P196) (σ := []) ⟨rfl, rfl, rfl, rfl⟩
+    ⟨rfl, rfl, rfl, rfl⟩ hA hA.p.1.1.1.1.1.1.1.1 hA.p.1.1.1.1.1.1.1.2.1 hA.m hA.pc c196r_196 rfl fun hd hf =>
+      (P196r_of hA.p hd hf fun _ _ => gOf_none rfl _).1⟩
+
+/-- **From `c180` to `c196`**, with the window's rows. No stop is on the way. -/
+theorem Pre.s180 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c180 c.P180 g st) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s) st :=
+  (hp.s180r hk hA).mono fun _ ⟨_, h⟩ => hp.at196 h
 
 /-! ## `c106` to `c196` or `c430` -/
+
+/-- **From `c106`**: to `c196r`, the transpose with R8 named, with the facts `Call.P196r`, or to `c430`, the gathered
+passes, with `Call.P430`. No stop is on the way. -/
+theorem Pre.s106_196r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g st) :
+    Eventually (step1 Host.exe)
+      (fun s => (∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) ∨
+        ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c430 c.P430 g' s) st :=
+  (hp.s106 hk hA).bind fun _ ⟨_, h140⟩ => (hp.s140 hk h140).bind fun _ ⟨_, h157⟩ =>
+    (hp.s157 hk h157).bind fun _ h => h.elim
+      (fun ⟨_, h180⟩ => (hp.s180r hk h180).mono fun _ h196 => .inl h196) fun h430 => .done _ (.inr h430)
 
 /-- **From `c106`**: to `c196`, the transpose, with the facts `Call.P196`, or to `c430`, the gathered passes, with
 `Call.P430`. No stop is on the way. -/
@@ -371,16 +431,17 @@ theorem Pre.s106_196 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tran
     Eventually (step1 Host.exe)
       (fun s => (∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s) ∨
         ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c430 c.P430 g' s) st :=
-  (hp.s106 hk hA).bind fun _ ⟨_, h140⟩ => (hp.s140 hk h140).bind fun _ ⟨_, h157⟩ =>
-    (hp.s157 hk h157).bind fun _ h => h.elim
-      (fun ⟨_, h180⟩ => (hp.s180 hk h180).mono fun _ h196 => .inl h196) fun h430 => .done _ (.inr h430)
+  (hp.s106_196r hk hA).mono fun _ h => h.imp_left fun ⟨_, h196⟩ => hp.at196 h196
 
 end
 
 end
 
 #guard_axioms Pre.s157
+#guard_axioms Pre.s180r
+#guard_axioms Pre.at196
 #guard_axioms Pre.s180
+#guard_axioms Pre.s106_196r
 #guard_axioms Pre.s106_196
 
 end ProverX64V3Clmul.Ntt.Transform
