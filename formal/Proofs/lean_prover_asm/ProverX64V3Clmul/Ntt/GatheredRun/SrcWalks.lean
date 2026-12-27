@@ -140,7 +140,7 @@ def cOutW : SBool := .not (.cmp .ult .W64 (.load 0 160 8) (.load 0 112 8))
 
 /-- 528: the block at this head, its first word in the window, and the test that it is not the window's first block. -/
 def blkW : Sym := .bin .sub .W64 (.reg .r11) (.lit 1)
-def placeW : Sym :=
+def srcPlaceW : Sym :=
   .bin .mul .W64 (.bin .sub .W64 (.bin .add .W64 (.load 0 64 8) (.bin .mul .W64 (.load 1 128 8) blkW)) (.load 2 24 8))
     (.load 2 16 8)
 def cOtherW : SBool := .not (.cmp .eq .W64 blkW (.load 1 112 8))
@@ -263,7 +263,7 @@ theorem wWStep_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 
 theorem wWHead_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 528 sLoop =
       some [⟨[(cOtherW, true)], S, .at 590⟩, ⟨[(cOtherW, false)], S, .at 547⟩] ∧
     slotsOk 520 [] [(24, .load 3 0 8), (40, .load 2 16 8), (48, .load 2 24 8), (112, blkW)] S = true ∧
-    regsOk [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r12, .reg .r12), (.r13, .load 1 128 8), (.r14, placeW),
+    regsOk [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r12, .reg .r12), (.r13, .load 1 128 8), (.r14, srcPlaceW),
       (.r11, blkW)] S = true :=
   ⟨_, wWHead, by decide +kernel⟩
 
