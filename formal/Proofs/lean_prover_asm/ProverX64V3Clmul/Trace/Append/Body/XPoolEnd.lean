@@ -54,6 +54,7 @@ the wake and the call, the contract's `DrainEnd` from `md` to `dout` with the `X
 state and lines the head's (`σ'`, `C.lines`), and the release's writes (`XRelW`) to the state `st` at `.LBB507_95`:
 
 - the job's rows are done: each byte of the job is `doneTo .drow L 0 n 0` of `md`'s (so each row its bytes);
+- the frame's words from `F + 8` (but the guard's at `F + 24`) are the head's;
 - the fix-up runs (`xf_run`) to `XJEnd`: `IN_TASK` cleared, the chunks' lengths, the table's length set, R14 the parts' array. -/
 theorem XHead.poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     {mL mW md0 md : MachineData}
@@ -67,6 +68,8 @@ theorem XHead.poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
     {st : MachineState} (hR : XRelW C.p C.F dout st.data) (hpc : st.pc = Kraken.label! ".LRowSetAppend_95") :
     (∀ q, (xLayout C hv dp cp).J .drow q →
       st.data.dmem.get? q = (doneTo .drow (xLayout C hv dp cp) 0 (xLayout C hv dp cp).n 0 md.dmem).get? q) ∧
+    (∀ {o : Nat}, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → ∀ i < 8,
+      st.data.dmem.get? (slot C.F o + BitVec.ofNat 64 i) = mL.dmem.get? (slot C.F o + BitVec.ofNat 64 i)) ∧
     Eventually (step1 Host.exe) (XJEnd (K0 + b119Offset) C.F C.sf hc.ptr C.it
       (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) (C.start .xor)
       (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) st.data.dmem (C.Q .xor).pp) st := by
@@ -185,7 +188,9 @@ theorem XHead.poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
       · exact (jb.off q hq).1 ho
       · exact isSome_not_isNone (jb.mapped q hq) hn
       · exact (jb.off q hq).2.2 i hi (.inr hl)⟩
-  refine ⟨fun q hq ↦ have k := jobCls q hq; keep95 q k.1 k.2.1 k.2.2, ?_⟩
+  have rowsDone : ∀ q, (xLayout C hv dp cp).J .drow q →
+      st.data.dmem.get? q = (doneTo .drow (xLayout C hv dp cp) 0 (xLayout C hv dp cp).n 0 md.dmem).get? q :=
+    fun q hq ↦ have k := jobCls q hq; keep95 q k.1 k.2.1 k.2.2
   -- The values of the frame's words and the header at `.LBB507_95`: the head's.
   have hArr := XDrainEntry.arr h hT r x
   have poolLow : ∀ q, PoolMem C.p C.wp C.T m.dmem q → ¬ low C.F S q := fun q hq hl ↦
@@ -290,7 +295,7 @@ theorem XHead.poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
   have hpp : WordAt st.data.dmem (slot C.F 88) 8 (C.Q .xor).pp.toNat :=
     (r.frame.wpp (by decide)).of_agree (frameV (by omega) (by omega) (by omega))
   have hp := xEndSeg_placed hcode
-  exact xf_run hp (x187Seg_placed hcode) cl95 hpp (hpc.trans (hp.label rfl)) hR.rsp hR.df
+  exact ⟨rowsDone, frameV, xf_run hp (x187Seg_placed hcode) cl95 hpp (hpc.trans (hp.label rfl)) hR.rsp hR.df⟩
 
 end
 

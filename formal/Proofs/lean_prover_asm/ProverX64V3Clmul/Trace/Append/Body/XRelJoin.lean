@@ -39,15 +39,20 @@ theorem apart_of_disj {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n')
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **The `XOR` table's dispatch and release from its opening `o`**, for the caller's lock state: a state at `.LBB507_95` with the
-release's writes (`XRelW`) from a state at the wait's `out` (`XOut`). -/
-theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+/-- **The `XOR` table's dispatch and release from its opening `o`, with the dispatch's end kept**, for the caller's lock state: a
+state at `.LBB507_95` with the release's writes (`XRelW`) from a state `st` at the wait's `out` (`XOut`), and the pool contract's
+`DrainEnd` of the view to `st`'s memory (the one the release starts from). -/
+theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
-      ∃ st, XOut K0 C.p C.F st ∧ XRelW C.p C.F st.data.dmem st'.data) o := by
+      ∃ st, XOut K0 C.p C.F st ∧ XRelW C.p C.F st.data.dmem st'.data ∧
+        ∃ σ'' l', DrainEnd Sd C.T (xorJob C) 0
+          (appendEff .drow cp (C.bytes .xor) (xLayout C hv dp cp).pos (xLayout C hv dp cp).len (xLayout C hv dp cp).n)
+          (LateFree σ' C.wp C.T C.tbs) rt σ' C.tbs C.off C.lines (xview K0 C Sd o.data)
+          { xview K0 C Sd o.data with dmem := st.data.dmem } σ'' l') o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT
@@ -118,15 +123,28 @@ theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h 
       unfold slot at hq
       bv_omega }
   rw [e] at hout
-  refine (xrel_post hcode hA hc J1 (st := st) hE.choose_spec.choose_spec hvals hout).mono fun st' h' ↦ ⟨h'.1, st, ?_, ?_⟩
+  refine (xrel_post hcode hA hc J1 (st := st) hE.choose_spec.choose_spec hvals hout).mono fun st' h' ↦ ⟨h'.1, st, ?_, ?_, hE⟩
   · rw [← e] at hout; exact hout
   · rw [e]; exact h'.2
+
+
+/-- **The `XOR` table's dispatch and release from its opening `o`**, for the caller's lock state: a state at `.LBB507_95` with the
+release's writes (`XRelW`) from a state at the wait's `out` (`XOut`). -/
+theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+    (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
+    (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
+    {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
+    (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
+      ∃ st, XOut K0 C.p C.F st ∧ XRelW C.p C.F st.data.dmem st'.data) o :=
+  (xor_release' hd h hcode hpT h56 hbud ho r x).mono fun _ ⟨hpc, st, ho', hw, _⟩ ↦ ⟨hpc, st, ho', hw⟩
 
 end
 
 end
 
 #guard_axioms apart_of_disj
+#guard_axioms xor_release'
 #guard_axioms xor_release
 
 end ProverX64V3Clmul.Trace.Append.Body
