@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AFacts
 public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Keccak.X64.HashManyIn
 public import Elf.X64.Sym.Cfg.AccRo
+public import Elf.X64.Sym.WalkIn
 
 /-!
 # What `MerkleBuilder::absorb` accesses before its first call
@@ -36,6 +38,26 @@ abbrev LiftL (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState �
 /-- `step1` takes every step. -/
 theorem liftL_step1 : LiftL S m0 (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
 
+/-- `SegStepIn` within sets that hold `leadRd` and the stack takes every step. -/
+theorem liftL_seg {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, leadRd S m0 q → Rd q)
+    (hWr : ∀ q, scratchRet m0 S q → Wr q) : LiftL S m0 (SegStepIn Host.exe rt Rd Wr) :=
+  fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
+
+/-- A step of `SegStepIn` within `Rd` and `Wr` is one within any larger sets. -/
+theorem segStepIn_mono {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
+    (hWr : ∀ q, Wr q → Wr' q) {exe : Executable} {s : MachineState} {post : MachineState → Prop}
+    (h : SegStepIn exe rt Rd Wr s post) : SegStepIn exe rt Rd' Wr' s post := by
+  rcases h with h | ⟨S, σ, f, Rc, Wc, Q, h1, h2, h3, h4, h5, h6⟩
+  · exact .inl (ProverAsm.Keccak.X64.step0In_mono hRd hWr h)
+  · exact .inr ⟨S, σ, f, Rc, Wc, Q, h1, h2, fun q hq ↦ hRd q (h3 q hq), fun q hq ↦ hWr q (h4 q hq), h5, h6⟩
+
+/-- A byte of the frame, return address included, is of the call's stack. -/
+theorem lead_frame {rt : Runtime} {σ0 : RtState} (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {i : Nat}
+    (hi : i < fsz + 8) : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by
+  have hfr := frame_byte hrt hS hi
+  have := stack_facts hrt
+  exact frame_stack hrt hS (by rw [hfr]; omega) (by rw [hfr]; omega)
+
 /-- **Coverage**: a cut `A` whose regions are the frame, the builder and `memcpy`'s slot is within `leadRd` and the
 stack, the builder and the slot read-only. -/
 theorem lead_in {rt : Runtime} {σ0 : RtState} (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {A : Cut2}
@@ -48,10 +70,7 @@ theorem lead_in {rt : Runtime} {σ0 : RtState} (hrt : RtPre rt S σ0 m0) (hS : f
   match r, hb with
   | 0, hb =>
     cases hb
-    have hs : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by
-      have hfr := frame_byte hrt hS hi
-      have := stack_facts hrt
-      exact frame_stack hrt hS (by rw [hfr]; omega) (by rw [hfr]; omega)
+    have hs := lead_frame hrt hS hi
     exact ⟨.inl hs, fun _ ↦ hs⟩
   | 1, hb =>
     cases hb
