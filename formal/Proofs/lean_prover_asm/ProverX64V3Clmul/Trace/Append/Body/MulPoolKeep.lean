@@ -12,7 +12,7 @@ From the `MUL` job at `POOL`'s test `st` (`MRaw`, the runtime `σ`), the view `m
 - `mul_keepOut`: a fixed byte or a byte of a block of the `RowSet` or the parts, mapped at `st`, not `σ`'s, in no line of `l`
   and none of the `MUL` table's bytes (`TTab .mul`), `dst`'s or the tasks', is `st`'s at the frees' end and not `σF`'s: it is off
   `DrainEnd.run`'s exceptions (`offPool`, `mul_poolKeep`), every row, the release's, the fix-up's and the frees' writes;
-- `mul_setIn`: `SetIn` at the frees' end. The bytes that the resize keeps are in no live block at `σ` (`TRaw.keepK`), so none of
+- `mul_tabIn`: `TabIn .mul` at the frees' end. The bytes that the resize keeps are in no live block at `σ` (`TRaw.keepK`), so none of
   the exclusions, and in no block new at `σ2` (`RtStep`: such a block is `RtMem` at the view); the parts' blocks and the later
   tables' are live at `σ`, none of the table's places (`TRaw.later`) and none of the lines `l` (`LinesOff C l .mul`), so live
   at `σ2` (`RtStep`) and at `σF`; `IN_TASK` is the fix-up's `0`.
@@ -124,9 +124,9 @@ theorem mul_keepOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : M
   · have k := x2.keepAt m3 o3 stk ht
     exact ⟨by rw [k.1, e3, e2, e1], k.2.2⟩
 
-/-- **`SetIn` after the pooled `MUL` publication's frees** (x86-64), from what `mul_poolDrop` gives at the frees' end: `RsRt`, the
+/-- **`TabIn .mul` after the pooled `MUL` publication's frees** (x86-64), from what `mul_poolDrop` gives at the frees' end: `RsRt`, the
 `MUL` table's bytes the fix-up's and not `σF`'s, the frame's words `POOL`'s test's. -/
-theorem mul_setIn (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
+theorem mul_tabIn (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
     {st : MachineState} (r : MRaw rt S C m σT d0 σ hc cp dp dJ st.data) {md : MachineData}
     (hKv : Kept st.data.dmem md.dmem)
     (hst : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
@@ -148,7 +148,7 @@ theorem mul_setIn (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLo
     (hrF : RsRt rt S m C.F (fun _ ↦ False) (tblCtx C .mul σT d0).hb σF stD.data.dmem)
     (htab : ∀ q, TTab .mul C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q ∧ ¬ σF.own q)
     (hfw : ∀ o v : Nat, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
-      WordAt stD.data.dmem (slot C.F o) 8 v) : SetIn rt S C m σF stD.data.dmem := by
+      WordAt stD.data.dmem (slot C.F o) 8 v) : TabIn .mul rt S C m σF stD.data.dmem := by
   have hP := h.toAppendCallPre
   have rT := r.toT hP hE
   have la : LiveApart σ st.data.dmem := rT.job.la
@@ -247,4 +247,4 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_keepOut
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_setIn
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_tabIn

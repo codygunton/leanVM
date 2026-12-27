@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XWay
 # The frees after a table's dispatch on its inline path (x86-64)
 
 After the `MUL` and `SET` tables' dispatch on the inline path (`XJEndGC` at the test before `dst`'s `free`), `RowSet::append`
-frees `dst` and the tasks' `Vec` with the `XOR` table's code (`XDropCode`, `xd_44G` and `xd_103G`). `tab_drop` is the one proof,
+frees `dst` and the tasks' `Vec` with the `XOR` table's code (`XDropCode`, `xd_44G` and `xd_103G`). `tab_drop_at` is the one proof,
 for a table `tb` whose resize keeps the bytes `K` (none of them `IN_TASK` or the table's `RowSet` words, `hK`) and whose job's
 head writes in `sJobW`, from the tasks' loop's end (`TLoopEndAt`) and the job at the inline path (`TRaw`); `append_mdrop`
 (`MulDrop.lean`) and `append_sdrop` (`SetDrop.lean`) are its instances.
@@ -101,7 +101,7 @@ section
 variable [Host]
 
 /-- **After a table's frees** (directive 13 of the frees' code, placed so that `kF` is its address, the next table's entry), for
-the tasks' loop's start `m0` (`AtTDropped`: for some `m0`):
+the tasks' loop's start `m0`:
 the dispatch's end at `stE` (`XJEndGC fc` at `kE`, the test before `dst`'s `free`); `dst` freed from the runtime at `σ` to `σ1`
 and memory `d1`, or its capacity (the chunks' count) `0`; the tasks freed from there to `σF` and the machine's memory, or their
 capacity `0`; RSP `F`, RBX the `RowSet`, R14 the parts' array; what the runtime's state keeps at `σF` (`RsRt`); the table's bytes
@@ -135,11 +135,6 @@ def AtTDroppedAt (fc : FixCuts) (kE kF : Nat) (tb : Tbl) (K : BitVec 64 → Prop
     WordAt st.data.dmem (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat ∧
     WordAt st.data.dmem (slot C.F 152) 8 (C.Q tb).P ∧
     (2 ≤ C.T → PoolWay rt C m σF ln st.data.dmem)
-
-@[inherit_doc AtTDroppedAt]
-def AtTDropped (fc : FixCuts) (kE kF : Nat) (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C : CallG)
-    (m : MachineData) (ln : Nat → BitVec 64 × Nat) (st : MachineState) : Prop :=
-  ∃ m0 : MachineData, AtTDroppedAt fc kE kF tb K rt S C m m0 ln st
 
 end
 
@@ -806,22 +801,6 @@ theorem tab_drop_at (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) 
       exact PoolWay.of_freeW h hT w1 x (hl2 h0) ltk (fun bk hbk hnl hnr ↦ tNot (wL.live bk hbk hnl hnr))
         fun i hi hp ↦ tNot ((wL.tls i hi).2.1 hp)
 
-/-- **A table's frees** (x86-64), `tab_drop_at` without the loop's start. -/
-theorem tab_drop (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) {tb : Tbl} {K : BitVec 64 → Prop}
-    {ln : Nat → BitVec 64 × Nat} (hpcO : tb.kind.pcOff + 4 ≤ tb.kind.size) (hbrO : tb.kind.brOff + 4 ≤ tb.kind.size)
-    (hK : ∀ q, K q → ¬ InRange C.it 1 q ∧ ¬ C.Hdr tb q) {fc : FixCuts} {kE kD : Nat} {seg : List Directive}
-    (hX : XDropCode seg) (hp : Placed seg kD) (hkD : kE + fc.iEnd = kD + 2) {σT : RtState} {dT : DataMem}
-    {m0 : MachineData} {σL : RtState} {hv : VecHdr} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
-    {dJ : DataMem} {md : MachineData} {d203 : DataMem} {st : MachineState}
-    (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln) (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md)
-    (hk : Kept md.dmem d203)
-    (hm : MemAt (xSpillM C.F md) 16 (doneTo tb.kind (tLayout tb C hv dp cp) 0 (tLayout tb C hv dp cp).n 0 md.dmem) d203)
-    (hx : XJEndGC fc kE C.F C.sf (C.sf + BitVec.ofNat 64 tb.H) hc.ptr C.it
-      (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0) (C.start tb)
-      (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) d203 (C.Q tb).pp st) :
-    Eventually (step1 Host.exe) (AtTDropped fc kE (kD + 13) tb K rt S C m ln) st :=
-  (tab_drop_at h hfree hpcO hbrO hK hX hp hkD hE r hk hm hx).mono fun _ h' ↦ ⟨m0, h'⟩
-
 end
 
 end
@@ -841,4 +820,3 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.TRaw.offTab
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.TRaw.later
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_drop_at
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_drop

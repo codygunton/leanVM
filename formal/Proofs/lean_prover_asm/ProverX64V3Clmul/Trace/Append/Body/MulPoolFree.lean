@@ -209,7 +209,7 @@ the dispatch lock's poison byte `0` at the opening, `AtMOpen.dropped` (the one d
 reaches `.LBB507_213` for the frees' last runtime `σF` and the lines `l2` that the dispatch's `DrainEnd` returns, with `PoolWay`
 there (`mul_poolWay`), the lines none of the `SET` table's blocks or a later table's nor the parts' (`mul_linesOff`), the
 dispatch lock free, `Pool::entry` closed and the result mutex free (`mul_lockOut`), and what the `SET` table's entry takes
-(`SetIn`, `mul_setIn`). -/
+(`TabIn .mul`, `mul_tabIn`). -/
 theorem AtMOpen.setReady {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtMOpen K0 rt S C m o)
@@ -218,7 +218,7 @@ theorem AtMOpen.setReady {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off
       stD.pc = Host.addrOf (K0 + b260Offset) ∧ reg stD.data .rsp = C.F ∧ stD.data.df = false ∧
       reg stD.data .rbx = C.sf ∧ reg stD.data .r14 = (C.Q .mul).pp ∧ RtAt rt σF stD.data.dmem ∧
       PoolWay rt C m σF l2 stD.data.dmem ∧ LinesOff C l2 .set ∧ LockFree C stD.data.dmem ∧
-      EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem ∧ SetIn rt S C m σF stD.data.dmem) o := by
+      EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem ∧ TabIn .mul rt S C m σF stD.data.dmem) o := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hrdi, hev⟩ :=
     AtMOpen.dropped (Sw := Sw) hd h hfree hcode hpT h56 hbud ho hrf
   have hT : 2 ≤ C.T := hs.2.2.1
@@ -248,7 +248,7 @@ theorem AtMOpen.setReady {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off
   obtain ⟨hlf, hcl, hrF⟩ := mul_lockOut h hT hE hs r hKv hW hrsp hrdi hpzV hrfV hj hD hWt hR hx hdst htask
   exact ⟨σF, l2, hpcD, hrspD, hdfD, hrbxD, hr14D, hrsD.rt,
     mul_poolWay h hT hE r hKv hW hrsp hrdi hj hD hwk hR hx hdst htask, mul_linesOff h hT hE r hKv hD, hlf, hcl, hrF,
-    mul_setIn h hT hE r hKv hst hW hrsp hrdi hj hD hR hx hdst htask hrsD htabD hfwD⟩
+    mul_tabIn h hT hE r hKv hst hW hrsp hrdi hj hD hR hx hdst htask hrsD htabD hfwD⟩
 
 end
 

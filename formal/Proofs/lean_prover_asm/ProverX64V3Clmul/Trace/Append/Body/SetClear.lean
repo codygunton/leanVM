@@ -14,6 +14,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetInline
   the end reads is still there (the rows are in live blocks; the frame's words, the table's `RowSet` words and `IN_TASK` are
   not), so `sf_run`: `IN_TASK` cleared, the chunks' lengths and the table's length set, to the test before `dst`'s `free`
   (directive 43 of `setEndSeg`, `AtSCleared`).
+- `SInline.clear`: the inline path (`SInline`) from its entry to `AtSCleared`, for the loop's start `m0` and lines `l`.
 - `set_end_clear`: from `SetEndAt`, all of it, to `AtSCleared`, or `POOL`'s test (`SPool`, an end cut), or a stop.
 
 WHAT IS NOT HERE. From directive 43 on: `dst`'s and the tasks' frees. The frees' walks (`xd_44G`) are at the `XOR` and `MUL`
@@ -38,12 +39,12 @@ abbrev SLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : 
   TLoopEndAt .set (setKr C m) rt S C m σT dT m0 σL hv l
 
 /-- **The `SET` table's dispatch ended, from the inline path** (directive 43 of `setEndSeg`, before `dst`'s `free`): the tasks'
-loop's end (`SLoopEndAt`, the lines `l`); the job at the inline path's memory `md` (`SRaw`); the memory `d311` at
+loop's end (`SLoopEndAt`, from its start `m0`, the lines `l`); the job at the inline path's memory `md` (`SRaw`); the memory `d311` at
 `.LRowSetAppend_311`, `md`'s with the inline rows written outside the spill slot; from `d311`, `IN_TASK` `0`, the chunks' lengths
 and the table's length set, R14 the parts' array (`XJEndGC setFC`). -/
-def AtSCleared (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (l : Nat → BitVec 64 × Nat)
+def AtSCleared (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (l : Nat → BitVec 64 × Nat)
     (st : MachineState) : Prop :=
-  ∃ (σT : RtState) (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
+  ∃ (σT : RtState) (dT : DataMem) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
     (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem) (md : MachineData) (d311 : DataMem),
     SLoopEndAt rt S C m σT dT m0 σL hv l ∧ SRaw rt S C m σT dT σ hc cp dp dJ md ∧ Kept md.dmem d311 ∧
     MemAt (xSpillM C.F md) 16 (doneTo .srow (tLayout .set C hv dp cp) 0 (tLayout .set C hv dp cp).n 0 md.dmem) d311 ∧
@@ -198,7 +199,7 @@ theorem set_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd 
     (hE : SLoopEndAt rt S C m σT dT m0 σL hv l) {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
     {dJ : DataMem} {md : MachineData} (r : SRaw rt S C m σT dT σ hc cp dp dJ md) {st : MachineState}
     (hs : SDone (tLayout .set C hv dp cp) C.F md st) :
-    Eventually (step1 Host.exe) (AtSCleared K0 rt S C m l) st := by
+    Eventually (step1 Host.exe) (AtSCleared K0 rt S C m m0 l) st := by
   have hF : FrameFit S C.F := h.frameFit
   obtain ⟨hl, hle, hptr, hwn, hdone, g, hown, hit0, hwtls, hwsf, hwend, hwpp, hhdrM, -, -, -, -⟩ := id hE
   obtain ⟨J, offOf, itNL, hdrNL⟩ := r.jobSt h hl hle hptr hwn hdone g hown hit0 hhdrM
@@ -274,7 +275,28 @@ theorem set_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd 
       hbE := c.hbE }
   have hp := setEndSeg_placed hcode
   exact (sf_run hp (set403Seg_placed hcode) c' (frameW (by omega) (by omega) hpp) (hpc.trans (hp.label rfl)) hrsp
-    hdf).mono fun _ h' ↦ ⟨σT, dT, m0, σL, hv, σ, hc, cp, dp, dJ, md, st.data.dmem, hE, r, hk, hm, h'⟩
+    hdf).mono fun _ h' ↦ ⟨σT, dT, σL, hv, σ, hc, cp, dp, dJ, md, st.data.dmem, hE, r, hk, hm, h'⟩
+
+/-- **The `SET` table's inline path and its dispatch's end** (x86-64): from `.LRowSetAppend_280` (`SInline`, fewer than two tasks
+or threads), after the tasks' loop from its start `m0` for the lines `l` (`SLoopEndAt`), the pinned code, placed at `K0`, writes
+every task's rows, clears `IN_TASK`, sets the chunks' lengths and the table's length, and reaches the test before `dst`'s `free`
+(`AtSCleared` at `m0` and `l`). No contract is called. -/
+theorem SInline.clear (hcode : Placed code K0) (hP : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem}
+    {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : SLoopEndAt rt S C m σT dT m0 σL hv l)
+    {T : Nat} {σ : RtState} {st : MachineState} (hs : SInline K0 rt S m (setKr C m) (tblCtx C .set σT dT) T σ st) :
+    Eventually (step1 Host.exe) (AtSCleared K0 rt S C m m0 l) st := by
+  have hF : FrameFit S C.F := hP.frameFit
+  have hii : InRange C.it 1 C.it := by
+    show (C.it - C.it).toNat < 1
+    rw [BitVec.sub_self]
+    decide
+  have itLow : ¬ low C.F S C.it := fun hl' ↦
+    (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
+  obtain ⟨hl, hle, hptr, hwn, hdone, g, hown, hit0, -, -, -, -, hhdr, -⟩ := id hE
+  obtain ⟨hc, cp, dp, dJ, r⟩ := SInline.raw hP hwn hs
+  obtain ⟨J, offOf, itNL, -⟩ := r.jobSt hP hl hle hptr hwn hdone g hown hit0 hhdr
+  exact (set_inline_loop (X := tblCtx C .set σT dT) hcode hF itLow hs (r.ctx hP J offOf) (offOf _ itNL)).bind
+    fun _ h2 ↦ set_inline_clear hcode hP hE r h2.1
 
 /-- **`SLoopEndAt` from the `SET` table's tasks' end** (`SetEndAt`) and `set_end_pub`'s loop (`LoopRt`), frame (`TFrame`) and done
 words (`DoneAt`), for the same lines `l`. -/
@@ -300,30 +322,13 @@ test (`SPool`, an end cut), with two threads or more `PoolWay` at the job's runt
 theorem set_end_clear (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtSCleared K0 rt S C m l st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtSCleared K0 rt S C m m0 l st' ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
         (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
-  have hP := h.toAppendCallPre
-  have hF : FrameFit S C.F := hP.frameFit
-  have hii : InRange C.it 1 C.it := by
-    show (C.it - C.it).toNat < 1
-    rw [BitVec.sub_self]
-    decide
-  have itLow : ¬ low C.F S C.it := fun hl' ↦
-    (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
-  obtain ⟨-, -, hhdr, hit0, hown, g, -⟩ := id hE
-  have hm0 : (m0.dmem.get? C.it).isSome := by
-    have := hit0.1 0 (by decide)
-    rwa [add_ofNat_zero] at this
   obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub hcode hmal hres h hE
-  have hLE : SLoopEndAt rt S C m σT st.data.dmem m0 σL hv l := hE.loopEnd hl hfr hdone
   refine hw.bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, h1 | h1, hway⟩ | h1
-  · obtain ⟨hc, cp, dp, dJ, r⟩ := SInline.raw hP hfr.wn h1
-    obtain ⟨J, offOf, itNL, -⟩ := r.jobSt hP hl hfr.le hfr.ptr hfr.wn hdone g hown hm0 hhdr
-    refine (set_inline_loop (X := tblCtx C .set σT st.data.dmem) hcode hF itLow h1 (r.ctx hP J offOf)
-      (offOf _ itNL)).bind fun st2 h2 ↦ ?_
-    exact (set_inline_clear hcode hP hLE r h2.1).mono fun _ h' ↦ .inl h'
+  · exact (h1.clear hcode h.toAppendCallPre (hE.loopEnd hl hfr hdone)).mono fun _ h' ↦ .inl h'
   · exact .done _ (.inr (.inl ⟨σT, _, σ, h1, hway⟩))
   · exact .done _ (.inr (.inr h1))
 
@@ -335,5 +340,6 @@ end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.setClG
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_inline_clear
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.SInline.clear
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.SetEndAt.loopEnd
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_end_clear
