@@ -98,7 +98,7 @@ structure Com (p : BitVec 64) (len : Nat) (w : BitVec 64) (m d : MachineData) : 
   r9 : reg d .r9 = w
 
 /-- The result: what the fragment keeps, and the public input's address in R9. -/
-def Post (w : BitVec 64) (m d : MachineData) : Prop := Keep m d ∧ reg d .r9 = w
+@[expose] def Post (w : BitVec 64) (m d : MachineData) : Prop := Keep m d ∧ reg d .r9 = w
 
 theorem SizePre.small (h : SizePre p len w m) : 24 * len ≤ 2 ^ 64 := by
   have := h.itemsNoWrap

@@ -1,0 +1,237 @@
+module
+
+public import ProverAsm.Commit.X64.Ood.Entry.DropStep
+public import ProverAsm.Commit.X64.Finish.Nodes
+import ProverAsm.Heavy
+
+/-!
+# From the end of `layout::build` to the commitment
+
+`drop_commit`: from 2656, where `layout::build` ends, to 3267, where the commitment starts, or the machine stops. The
+code between is `drop_glue::<Trace>`, `Witness::committed_size` and the start of the transcript. `PoolReady`,
+`PanicFree`, `RodataSafe`, the frame, the regions, the scratches and `IN_TASK = 0` go through: they are fields of
+`CommitPre` and `OodStart` at 2656, and of `CommitPre` and `OodEntry` at 3267.
+
+The premises at 2656, which the code before it owes: `CommitPre … startLoc` and `OodStart`; the trace at `536(%rsp)`,
+its blocks live and apart; `LendOff`, that no block of the trace holds a byte that the commitment's facts speak of;
+`LateIn`, what the code reads until 3267.
+-/
+
+namespace ProverAsm.Commit.X64.Ood.Entry
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpec)
+open ProverAsm.Contract.Transcript
+open ProverAsm.Layout.X64.Committed (SizePre sizeConsts size_spec)
+open ProverAsm.Statement.TranscriptTier (VecHdr)
+open ProverAsm.Statement.Transcript (digestSize)
+open ProverAsm.Transcript.X64Tier (inRange_add)
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+
+set_option Elab.async false
+
+@[expose] public section
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {rs ro bs : List (BitVec 64 × Nat)}
+  {slots : List (Nat × Nat)} {pv : VecHdr} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
+
+/-- What the code from 2656 to 3267 reads off its frame, besides the round constants: the layout's placements, the
+constants of `committed_size`, the IV in the program, the public input at `w`. -/
+def lateReads (p : BitVec 64) (len : Nat) (w : BitVec 64) (m : MachineData) : List (BitVec 64 × Nat) :=
+  (p, 24 * len) :: (ivAddr m, digestSize) :: (w, 48) ::
+    sizeConsts.map fun c ↦ ((Kraken.label! c.1).toBitVec, c.2.length)
+
+/-- **What the code from 2656 to 3267 reads**: as `committed_size`'s precondition; the IV at `184(%rbp)` and the public
+input at `w`, off the stack and the frame; and no byte of these is the runtime's, on the stack or in a block of `bs`. -/
+structure LateIn (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat)) (iv pi : Digest256) (p : BitVec 64) (len : Nat)
+    (w : BitVec 64) (m : MachineData) : Prop where
+  size : SizePre p len w m
+  iv : BytesAt m.dmem (ivAddr m) (digestBytes iv)
+  pi : BytesAt m.dmem w (piBytes pi)
+  noWrap : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], NoWrap r.1 r.2
+  apart : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 2888)
+  off : ∀ q, InRegions (lateReads p len w m) q → ¬ σ.own q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q
+
+omit [Kraken.Labels] in
+theorem piBytes_len (pi : Digest256) : (piBytes pi).length = 48 := by
+  simp [piBytes, piWords, wordBytes]
+
+/-- A word of the frame after a quiet piece that does not write it. -/
+theorem quiet_word (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888) (hstk : StackOk m S)
+    (hS : 8 ≤ S) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) {o : Nat} (ho : 8 ≤ o ∧ o + 8 ≤ 2888)
+    (hoff : ∀ s ∈ slots, o + 8 ≤ s.1 ∨ s.1 + s.2 ≤ o) : frameWord m' o = frameWord m o := by
+  refine a.word hstk hF.2.1 hF.1 hs (fun i hi => ?_) ho hoff
+  have h1 : Fragment.InFrag m 2888 (frameAt m i) := by
+    have := inRange_add (Fragment.fragBase m) (show i + 8 < 2888 + 8 by omega)
+    rwa [Fragment.fragBase_add m (by omega), Nat.add_sub_cancel] at this
+  exact ⟨hF.isSome hstk hS h1, (hF.byte h1).1⟩
+
+/-- The announced sizes after a quiet piece that does not write their slots. -/
+theorem sizesOf_quiet (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888) (hstk : StackOk m S)
+    (hS : 8 ≤ S) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro)
+    (hoff : ∀ o ∈ sizeSlots, ∀ s ∈ slots, o + 8 ≤ s.1 ∨ s.1 + s.2 ≤ o) : sizesOf m' = sizesOf m := by
+  have hb : ∀ o ∈ sizeSlots, 8 ≤ o ∧ o + 8 ≤ 2888 := by decide
+  exact List.map_congr_left fun o ho => by rw [quiet_word a hs hstk hS hF (hb o ho) (hoff o ho)]
+
+/-- **What the late code reads is there after the drop.** -/
+theorem LateIn.drop (h : LateIn S σ bs iv pi p len w m) (a : Quiet rt S (lend σ bs) [] noVec m σ' m')
+    (hstk : StackOk m S) (hS : 8 ≤ S) (hF : FragmentFrame (lend σ bs) pool wp cell T sc S 2888 rs m ro)
+    (hbp : reg m' .rbp = reg m .rbp) :
+    SizePre p len w m' ∧ BytesAt m'.dmem (ivAddr m') (digestBytes iv) ∧ BytesAt m'.dmem w (piBytes pi) := by
+  have hget : ∀ q, InRegions (lateReads p len w m) q → (m.dmem.get? q).isSome →
+      m'.dmem.get? q = m.dmem.get? q := fun q hq hm => a.same q (by
+    obtain ⟨h1, h2, h3⟩ := h.off q hq
+    rintro ((h4 | h4) | h4 | h4 | ⟨_, hr, _⟩)
+    · exact h1 h4
+    · exact h2 h4
+    · exact not_none_of_some hm h4
+    · exact h3 h4
+    · cases hr)
+  have hbytes : ∀ {x : BitVec 64} {b : List UInt8}, (x, b.length) ∈ lateReads p len w m → BytesAt m.dmem x b →
+      BytesAt m'.dmem x b := fun hr hb i hi =>
+    (hget _ ⟨_, hr, inRange_add _ hi⟩ (by rw [hb i hi]; rfl)).trans (hb i hi)
+  have hz := h.size
+  have hiv : ivAddr m' = ivAddr m := by show reg m' .rbp + _ = reg m .rbp + _; rw [hbp]
+  have hfr : Mapped m'.dmem (rspOf m) 2888 := fun i hi => by
+    have h1 : Fragment.InFrag m 2888 (rspOf m + BitVec.ofNat 64 i) := by
+      have := inRange_add (Fragment.fragBase m) (show i + 8 < 2888 + 8 by omega)
+      rwa [Fragment.fragBase_add m (by omega), Nat.add_sub_cancel] at this
+    exact a.kept _ (hF.byte h1).1 (hz.frame i hi)
+  have hword : ∀ {o v : Nat}, 8 ≤ o ∧ o + 8 ≤ 2888 → WordAt m.dmem (frameAt m o) 8 v →
+      WordAt m'.dmem (frameAt m' o) 8 v := fun {o v} ho hv => by
+    refine ⟨fun i hi => ?_, (quiet_word a no_slots.1 hstk hS hF ho fun _ h => (by cases h)).trans hv.2⟩
+    have he : frameAt m' o + BitVec.ofNat 64 i = rspOf m + BitVec.ofNat 64 (o + i) := by
+      show rspOf m' + BitVec.ofNat 64 o + BitVec.ofNat 64 i = _
+      rw [a.rsp, BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [he]
+    exact hfr _ (by omega)
+  refine ⟨⟨by rw [a.rsp]; exact hz.noWrap, by rw [a.rsp]; exact hfr, hword (by decide) hz.ptrW,
+    hword (by decide) hz.lenW, hword (by decide) hz.inputW, hz.itemsNoWrap, fun i hi => ?_,
+    by rw [a.rsp]; exact hz.itemsApart, fun c hc => ?_,
+    hz.align⟩, ?_, ?_⟩
+  · rw [hget _ ⟨_, List.mem_cons_self, inRange_add _ hi⟩ (hz.items i hi)]
+    exact hz.items i hi
+  · obtain ⟨h1, h2, h3⟩ := hz.consts c hc
+    rw [a.rsp]
+    exact ⟨hbytes (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_map.mpr ⟨c, hc, rfl⟩)))) h1, h2, h3⟩
+  · rw [hiv]
+    refine hbytes ?_ h.iv
+    rw [show (digestBytes iv).length = digestSize from ProverAsm.Commit.X64.Finish.length_digestBytes iv]
+    exact List.mem_cons_of_mem _ List.mem_cons_self
+  · refine hbytes ?_ h.pi
+    rw [show (piBytes pi).length = 48 from piBytes_len pi]
+    exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+
+end
+
+section
+variable [Host] {rt : Runtime} {S Sd Sr : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {msg : List K} {m : MachineData} {k : Nat} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
+
+/-- **From 2656 to the commitment.** `m1` is the state at 2950: the transcript's part of the result speaks of it. The
+announced sizes are the frame's words at 2656, and the message's address is as there: `witness_msgNe` says at 2656 that
+it is not 0. -/
+theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
+    (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
+    (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
+    (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
+    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S)
+    (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
+    (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
+    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
+    (hb : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m)
+    (hl : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
+      rspOf m1 = rspOf m ∧ (∀ r, calleeSaved r = true → reg m1 r = reg m r) ∧
+      proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
+      StartPost rt S σ1 iv pi m1 st.data σ' pv ∧
+      CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
+      OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
+        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
+  have hS : 8 ≤ S := by omega
+  have hRt := h.2.2.2.1
+  have hstk := hRt.1
+  have hla := hRt.2.2.1
+  have hpl := commitPre_lend h hb
+  have hel := oodStart_lend e hla hb
+  refine Eventually.bind (drop_quiet hp hdrop hSd hRt e.frame h.1 htr hreg hb.live) ?_
+  rintro ⟨m1, pc1⟩ (⟨hpc1, σ1, a1, hinv1, hdf1, hsav1⟩ | hs)
+  swap
+  · exact .done _ (.inr hs)
+  obtain rfl : pc1 = _ := hpc1
+  dsimp only at a1 hinv1 hdf1 hsav1
+  have h1 : CommitPre rt S σ1 T pool wp cell sc startLoc msg m1 :=
+    CommitPre.swapRt (commitPre_quiet a1 no_slots hS (L' := frameLive) hpl hel hdf1
+      (frameLive_quiet a1 no_slots hstk hS hel.frame hpl.2.2.2.2.2.1)) hinv1
+  have e1 := oodStart_quiet a1 no_slots hS hpl hel
+  obtain ⟨z1, iv1, pi1⟩ := hl.drop a1 hstk hS hel.frame (hsav1 .rbp rfl)
+  have hsz1 := sizesOf_quiet a1 no_slots.1 hstk hS hel.frame fun _ _ _ h => (by cases h)
+  refine Eventually.bind (size_spec hp z1) ?_
+  rintro ⟨m2, pc2⟩ ⟨hpc2, hK, h9⟩
+  obtain rfl : pc2 = _ := hpc2
+  dsimp only at hK h9
+  have hRt1 := h1.2.2.2.1
+  have a2 := quiet_of_size hRt1 hS e1.frame hK
+  have hso : SlotsOk [(192, 32)] := by constructor <;> decide
+  have h2 : CommitPre rt S σ1 T pool wp cell sc startLoc msg m2 :=
+    commitPre_quiet a2 hso hS (L' := frameLive) h1 e1 (hK.df.trans hdf1)
+      (frameLive_quiet a2 hso hRt1.1 hS e1.frame h1.2.2.2.2.2.1)
+  have e2 := oodStart_quiet a2 hso hS h1 e1
+  have hsz2 := sizesOf_quiet a2 hso.1 hRt1.1 hS e1.frame (by decide)
+  have hsav2 : ∀ r, calleeSaved r = true → reg m2 r = reg m r := fun r hr => (hK.saved.1 r hr).trans (hsav1 r hr)
+  have hrsp : rspOf m2 = rspOf m := hK.rsp.trans a1.rsp
+  have hiv2 : ivAddr m2 = ivAddr m := by show reg m2 .rbp + _ = reg m .rbp + _; rw [hsav2 .rbp rfl]
+  have hiv1 : ivAddr m1 = ivAddr m := by show reg m1 .rbp + _ = reg m .rbp + _; rw [hsav1 .rbp rfl]
+  have hfar : ∀ {x : BitVec 64} {b : List UInt8}, NoWrap x b.length →
+      Apart x b.length (rspOf m - BitVec.ofNat 64 S) (S + 2888) → BytesAt m1.dmem x b → BytesAt m2.dmem x b :=
+    fun hn ha hb i hi => by
+      refine (hK.far z1 hn ?_ hi).trans (hb i hi)
+      rw [a1.rsp]
+      have h3 := Fragment.sub_toNat hstk.1
+      have h4 := hstk.1
+      unfold Apart at ha ⊢
+      omega
+  have hPF := proveFrame_of h2 e2
+  have hi : InitPre S iv pi m2 := by
+    refine ⟨h2.1, h2.2.1, h2.2.2.2.1.1, hPF.noWrap, hPF.frame, hPF.rc, ?_, ?_, fun r hr => ?_, fun r hr => ?_⟩
+    · rw [hiv2]
+      refine hfar ?_ ?_ (hiv1 ▸ iv1)
+      · rw [ProverAsm.Commit.X64.Finish.length_digestBytes]
+        exact hl.noWrap _ List.mem_cons_self
+      · rw [ProverAsm.Commit.X64.Finish.length_digestBytes]
+        exact hl.apart _ List.mem_cons_self
+    · rw [h9]
+      refine hfar ?_ ?_ pi1
+      · rw [piBytes_len]
+        exact hl.noWrap _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      · rw [piBytes_len]
+        exact hl.apart _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact hPF.rcNoWrap
+      · rw [hiv2, h9] at hr
+        exact hl.noWrap r hr
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact hPF.rcApart
+      · rw [hiv2, h9] at hr
+        rw [hrsp]
+        exact hl.apart r hr
+  refine (start_commit hp hd hr hf hmal hre hSx hSr hi h2 e2).mono fun st hs => hs.imp_left ?_
+  rintro ⟨hpc, σ', pv, hq, hc, ho⟩
+  rw [hsz2, hsz1] at ho
+  have hw : frameWord st.data 1832 = frameWord m 1832 :=
+    ((quiet_of_start hq).words start_slots h2.2.2.2.1.1 hS e2.frame 1832 (by decide)).trans
+      ((a2.words hso hRt1.1 hS e1.frame 1832 (by decide)).trans (a1.words no_slots hstk hS hel.frame 1832 (by decide)))
+  exact ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, hq, hc, ho⟩
+
+end
+
+end
+
+#guard_axioms drop_commit
+
+end ProverAsm.Commit.X64.Ood.Entry
