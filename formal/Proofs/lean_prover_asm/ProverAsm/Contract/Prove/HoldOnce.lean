@@ -110,3 +110,5 @@ end
 #guard_axioms OnceCallInv.hold
 
 end ProverAsm.Runtime
+
+-- rebuild

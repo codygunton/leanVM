@@ -98,6 +98,12 @@ def runImage : Image where
 /-- **What `leanvm_prover_execute` reads.** -/
 def executeImage : Image := (startImage.add setupImage).add runImage
 
+/-- **The commitment's vtables, whole**: 48 bytes each. The contracts ask that no byte of them is the runtime's, the
+pool's or in a live block (`RodataSafe`, `Regions`). The code reads only their `call` words, which are in `slots`. -/
+def commitVtableReads : List (Label × Nat) :=
+  (Commit.X64.commitVtables ++ Commit.X64.transformVtables ++ Commit.X64.mleEvalVtables ++
+    Commit.X64.fillEqVtables).map fun v ↦ (v.1, vtableCall + 8)
+
 /-- **What the proving stages read beside it**: the commitment's and the opening's, the build's and the layout's, the
 bus's and the table sumcheck's; `SCRATCH`'s `tls_index`; and the objects that no other list names and that only Prove
 reads (`ImageObjects.lean`). The commitment's sink needs its tables, `transform`'s tables and its `call_mut` word
@@ -109,6 +115,7 @@ def proveOnly : Image where
     Bus.layoutConsts ++ Bus.squareRodata ++ Bus.stateDerivedRodata ++ Bus.flushesRodata ++ Bus.flushesArithRodata ++
     Bus.tablesRodata ++ Bus.balanceRodata ++ Bus.tableRodata ++ Whir.X64.openTables ++ Whir.X64.calleeTables ++
     Whir.X64.foldRowsTables ++ proveTables
+  reads := commitVtableReads
   aligns := proveAligns
   slots := [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut, Commit.X64.claimOnceClosureLabel)] ++
     callSlots Commit.X64.transformVtables ++ callSlots Commit.X64.rowsVtables ++ callSlots Commit.X64.fillEqVtables ++

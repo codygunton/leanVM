@@ -228,3 +228,5 @@ end
 #guard_axioms imageSource_of_held
 
 end ProverAsm.Contract.Prove.EntryImage
+
+-- rebuild

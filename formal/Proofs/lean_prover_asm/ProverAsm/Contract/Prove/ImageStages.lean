@@ -273,3 +273,5 @@ end
 #guard_axioms inTask_size
 
 end ProverAsm.Contract.Prove.EntryImage
+
+-- rebuild
