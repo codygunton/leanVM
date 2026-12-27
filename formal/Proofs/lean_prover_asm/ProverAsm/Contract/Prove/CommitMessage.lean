@@ -2,10 +2,12 @@ module
 
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Contract.Prove.TranscriptAnnounce
+public import ProverAsm.Model.Witness.Columns.Values
 public import Bridge.ProverAsm.Statement.Commit.X64
 import ProverAsm.Commit.X64.Ood.Point
 import ProverAsm.Commit.X64.Absorb.ASink
 import ProverAsm.Transcript.X64Tier.Init.Spec
+import ProverAsm.Model.Witness.Columns.NoWitness
 import ProverAsm.Heavy
 
 /-!
@@ -19,6 +21,7 @@ pointer of the lane-major message. `CommitPre` does not say it. The message is t
 - `witness_msgNe`: the fact at a state that holds the `Witness`.
 - `build_msgNe`: at the commitment's start, from `BuildPost` and from the word at `1832(%rsp)` kept since the build's
   end (2656). In the pinned code one store names the word, at 2603, before the build's end.
+- `run_msgNe`: the same with the build's result proved, for a run at the verifier's layout (`build_isSome`).
 - `start_msgNe`: the transcript's start (2950 to 3267) keeps the fact, from its postcondition `StartPost`.
 
 **Open.** The code from 2656 to 2950 has no contract here: `build_msgNe`'s premise on the word is the caller's for it.
@@ -84,6 +87,22 @@ theorem build_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {p
   rw [hk]
   exact witness_msgNe hW
 
+/-- **The message's address at the commitment's start `m0`** for an execution's run: the arguments agree with the rows
+`acc`, their layout is the verifier's of the rows' sizes, and the code after the build keeps the word at
+`1832(%rsp)`. -/
+theorem run_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
+    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    {κ : Nat} {img : LeanVM.Semantics.MemoryImage κ} {acc : LeanVM.Prover.Rows} {bytecode : List K}
+    {L : LeanVM.Protocol.Verifier.Layout}
+    (hL : LeanVM.Protocol.Verifier.buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
+    (hl : a.stackLayout = ProverAsm.Model.Witness.Columns.StackLayout.ofLayout L) (hmem : acc.mem.size = 2 ^ κ)
+    (hbc : acc.bc.size = 2 ^ L.logBytecode) (hr : ProverAsm.Model.Witness.Columns.RunAgrees img acc a.run)
+    (hfill : ProverAsm.Model.Witness.Columns.FillsTables acc L.tableLogHeights a.fill)
+    (hk : frameWord m0 1832 = frameWord m 1832) : proveCommitLoc.msg m0 ≠ 0 :=
+  build_msgNe h (fun chunk hc => by
+    rw [hl]
+    exact ProverAsm.Model.Witness.Columns.build_isSome hL hmem hbc hr hfill hc) hk
+
 /-- **The transcript's start keeps the message's address**: it writes no byte of the word at `1832(%rsp)`. -/
 theorem start_msgNe [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {iv pi : LeanVM.Protocol.Digest256}
     {pv : ProverAsm.Statement.TranscriptTier.VecHdr} (hF : ProverAsm.Contract.Transcript.ProveFrame rt S σ m)
@@ -137,6 +156,7 @@ end
 
 #guard_axioms witness_msgNe
 #guard_axioms build_msgNe
+#guard_axioms run_msgNe
 #guard_axioms start_msgNe
 
 end ProverAsm.Contract.Prove
