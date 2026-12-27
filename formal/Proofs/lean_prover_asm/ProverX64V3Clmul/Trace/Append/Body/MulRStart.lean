@@ -179,11 +179,12 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **`PoolWay` survives a resize** (`AState`) from its start `X` (the runtime `X.σ0`, memory `X.d0`) with `PoolWay` there: the
 resize's frame the call's, its old buffer a block of the `RowSet` live at its start, its header in the `RowSet`'s words. A byte
 the resize writes is `low`, its header's or `Fresh` (the runtime's at the start, unmapped there or the old buffer's): none is a
-byte that `PoolWay` reads; a block live since is made of `Fresh` bytes. For any lines `l`, none of them the `RowSet`'s blocks
-(`LinesOff`): a line is live at the start and not the old buffer, so the resize keeps it. -/
+byte that `PoolWay` reads; a block live since is made of `Fresh` bytes. For any lines `l`, none of them the old buffer
+(`hlB`, from `LinesOff.buf`): a line is live at the start and not the old buffer, so the resize keeps it. -/
 theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem} {l : Nat → BitVec 64 × Nat}
-    (w : PoolWay rt C m X.σ0 l X.d0) (hlB : LinesOff C l) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
+    (w : PoolWay rt C m X.σ0 l X.d0) (hlB : ∀ i < C.T, 0 < (l i).2 → ∀ b ∈ X.hc0.block 24, lineBlock (l i) ≠ b)
+    (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
     (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
     (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ l d := by
   have E := h.entry hT .xor
@@ -321,8 +322,8 @@ theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
             exact inRange_off0 hj (by have := (hla0.2.2 _ hl).2.2.2.1; omega)
           refine a.kept _ (fun h' ↦ h'.elim (InLive.not_own hla0 ⟨_, hl, hin⟩) fun ⟨b, hb, hin'⟩ ↦ ?_)
             (t1.2.2.2.2.2.2.2.1 j hj)
-          exact inRange_live_apart hla0 hl (hbufL b hb) (fun e ↦ hlB i hi hp (e ▸ hold b hb)) hin hin'
-        · exact a.blk _ (t2 hp) fun hb ↦ hlB i hi hp (hold _ hb)
+          exact inRange_live_apart hla0 hl (hbufL b hb) (fun e ↦ hlB i hi hp b hb e) hin hin'
+        · exact a.blk _ (t2 hp) fun hb ↦ hlB i hi hp _ hb rfl
         · exact notFr q (cellM q hq) (t4 q hq).1 (t7 q (.inl hq)) (a.ownR q ho)
         · exact a.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (notBuf q (t7 q (.inr hq)))) (t6 q hq).1
         · exact notFr q (t6 q hq).1 (t6 q hq).2.1 (t7 q (.inr hq)) (a.ownR q ho)
@@ -337,7 +338,8 @@ theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
     (w : PoolWay rt C m X.σ0 C.lines X.d0) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
     (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
     (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ C.lines d :=
-  PoolWay.of_resizeL h hT w (linesOff_entry h hT) a hF hold hbufL hhdr
+  PoolWay.of_resizeL h hT w (fun i hi _ b hb e ↦ h.linesB hT i hi (List.mem_append_left _ (e ▸ hold b hb))) a hF hold hbufL
+    hhdr
 
 end
 

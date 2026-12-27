@@ -60,9 +60,11 @@ structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : Machine
 abbrev MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) : Prop :=
   TabGap .mul S C m m0 σL K
 
-/-- **The workers' lines `l` are none of the `RowSet`'s blocks**, for `C`'s threads: what the resize and the frees need of the
-lines that `PoolWay` holds at (`C.lines` at the entry, `AppendCallSite.linesOff`; the pool's returned lines otherwise). -/
-def LinesOff (C : CallG) (l : Nat → BitVec 64 × Nat) : Prop := ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ∉ C.sfBlks
+/-- **The workers' lines `l` are none of the blocks of the tables from `t` on**, for `C`'s threads: what the resize of table
+`t` and later ones need of the lines that `PoolWay` holds at (`C.lines` at the entry, `linesOff_entry`; the pool's returned lines
+after an earlier table's dispatch, which may reuse that table's freed blocks, `XHead.linesOff`). -/
+def LinesOff (C : CallG) (l : Nat → BitVec 64 × Nat) (t : Tbl) : Prop :=
+  ∀ i < C.T, 0 < (l i).2 → ∀ t', t.idx ≤ t'.idx → lineBlock (l i) ∉ C.sfBlk t'
 
 section
 variable [Host]
@@ -82,7 +84,7 @@ def MulStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineDa
     (TOut .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf 0 st ∨
       TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf st) ∧
     (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
-    MulGap S C m m0 σL (mulKr C m) ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l)
+    MulGap S C m m0 σL (mulKr C m) ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .mul)
 
 @[inherit_doc MulStartAt]
 def MulStart (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
@@ -145,8 +147,14 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- The entry's lines are none of the `RowSet`'s blocks. -/
-theorem linesOff_entry (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) : LinesOff C C.lines :=
-  fun i hi _ hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)
+theorem linesOff_entry (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {t : Tbl} : LinesOff C C.lines t :=
+  fun i hi _ _ _ hm ↦ h.linesB hT i hi (List.mem_append_left _ (CallG.mem_sfBlks hm))
+
+omit [Kraken.Labels] in
+/-- Lines off the tables from `t` on are not the old buffer of such a table. -/
+theorem LinesOff.buf {l : Nat → BitVec 64 × Nat} {t t' : Tbl} (hl : LinesOff C l t) (ht : t.idx ≤ t'.idx) {i : Nat}
+    (hi : i < C.T) (hp : 0 < (l i).2) {b : BitVec 64 × Nat} (hb : b ∈ (C.hc0 t').block 24) : lineBlock (l i) ≠ b :=
+  fun e ↦ hl i hi hp t' ht (e ▸ CallG.buf_sfBlk hb)
 
 /-- **`PoolWay` survives a tasks' loop** (`LoopRt`) whose start is the machine `m0` with `PoolWay` at the runtime `σL`, for any
 lines `ln`. -/

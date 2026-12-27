@@ -30,22 +30,12 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 section
 variable [Host]
 
-/-- **The `SET` table's tasks' loop's end, for what follows the resize** (`MLoopEndAt` for the `SET` table): the loop (`LoopRt`)
-from `m0` and `σL`, the tasks' `Vec` `hv` and its words and entries, `TabGap .set`, `IN_TASK` not the runtime's at `σL` and mapped
-at `m0`, the frame's words that the table's end reads, the table's `RowSet` words at `m0` as at the entry, with two threads or
-more `PoolWay` at `σL`, `m0` for the lines `l`, none of them the `RowSet`'s blocks; the parts' end and count. -/
-def SLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
+/-- **The `SET` table's tasks' loop's end, for what follows the resize** (`TLoopEndAt` for the `SET` table, the bytes `setKr`
+its resize keeps): with two threads or more `PoolWay` at `σL`, `m0` for the lines `l`, none of them a block of the `SET` table
+or a later one. -/
+abbrev SLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
     (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) : Prop :=
-  LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv dT ∧
-    (C.Q .set).idx (C.Q .set).P 0 ≤ hv.cap.toNat ∧ WordAt dT (slot C.F 64) 8 hv.ptr.toNat ∧
-    WordAt dT (slot C.F 72) 8 ((C.Q .set).idx (C.Q .set).P 0) ∧
-    DoneAt dT hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
-    TabGap .set S C m m0 σL (setKr C m) ∧ ¬ σL.own C.it ∧ (m0.dmem.get? C.it).isSome ∧
-    WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
-    WordAt dT (slot C.F 16) 8 (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) ∧
-    WordAt dT (slot C.F 88) 8 (C.Q .set).pp.toNat ∧ (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l) ∧
-    WordAt dT (slot C.F 128) 8 ((C.Q .set).ent (C.Q .set).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q .set).P
+  TLoopEndAt .set (setKr C m) rt S C m σT dT m0 σL hv l
 
 /-- **The `SET` table's dispatch ended, from the inline path** (directive 43 of `setEndSeg`, before `dst`'s `free`): the tasks'
 loop's end (`SLoopEndAt`, the lines `l`); the job at the inline path's memory `md` (`SRaw`); the memory `d311` at

@@ -28,7 +28,8 @@ and only the runtime's bytes and the block's may be unmapped.
 The `MUL` table's frees (blocks 256 to 260, `mulDropSeg`, from `.LBB507_209` to `.LBB507_213`) are this code instruction for
 instruction but for the labels and the table's length word `.LBB507_209` stores before the tests. `xd_44G` and `xd_103G` take the
 code as `XDropCode` (its walks from the two tests are the `XOR` walks); `mulDropCode` runs the `MUL` walks (`wMd44`, `wMd103`)
-from the `MUL` table's own code and proves them the `XOR` walks. `xd_44` and `xd_103` are the `XOR` instances.
+from the `MUL` table's own code and proves them the `XOR` walks; `setDropCode` (`wSd44`, `wSd103`) the same for the `SET`
+table's frees (blocks 387 to 391, `setDropSeg`). `xd_44` and `xd_103` are the `XOR` instances.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -81,10 +82,25 @@ structure XDropCode (seg : List Directive) : Prop where
   w44 : run seg (jumpTable seg) [7, 13] 2 xdS = run xDropSeg (jumpTable xDropSeg) [7, 13] 2 xdS
   w103 : run seg (jumpTable seg) [13] 7 xdS = run xDropSeg (jumpTable xDropSeg) [13] 7 xdS
 
+/-- The `SET` table's frees, blocks 387 (`.LRowSetAppend_317`) to 391 (`.LRowSetAppend_321`): the `XOR` table's (`xDropSeg`) but
+for the labels and the table's length word that `.LRowSetAppend_317` stores (`88(%rbx)`), before the tests. -/
+def setDropSeg : List Directive := b387 ++ (b388 ++ (b389 ++ (b390 ++ b391)))
+
+theorem setDropSeg_in_code : setDropSeg.IsInfixAt code b387Offset := by
+  have h390 := isInfixAt_append_of' b390_in_code b390_next b391_in_code
+  have h389 := isInfixAt_append_of' b389_in_code b389_next h390
+  have h388 := isInfixAt_append_of' b388_in_code b388_next h389
+  exact isInfixAt_append_of' b387_in_code b387_next h388
+
+theorem setDropSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed setDropSeg (K + b387Offset) :=
+  Placed.infix hp setDropSeg_in_code (append_ne_nil (ne_nil_of_length b387_length (by decide)))
+
 end
 
 sym_walk wMd44 := run mulDropSeg (jumpTable mulDropSeg) [7, 13] 2 xdS
 sym_walk wMd103 := run mulDropSeg (jumpTable mulDropSeg) [13] 7 xdS
+sym_walk wSd44 := run setDropSeg (jumpTable setDropSeg) [7, 13] 2 xdS
+sym_walk wSd103 := run setDropSeg (jumpTable setDropSeg) [13] 7 xdS
 
 public section
 
@@ -93,6 +109,12 @@ are the `XOR` walks. -/
 theorem mulDropCode : XDropCode mulDropSeg :=
   ⟨by rw [wMd44, wXd44]; simp only [Option.some.injEq, List.cons.injEq, and_true]; exact ⟨rfl, rfl⟩,
     by rw [wMd103, wXd103]; simp only [Option.some.injEq, List.cons.injEq, and_true]; exact ⟨rfl, rfl⟩⟩
+
+/-- **The `SET` table's frees are the `XOR` table's code** from the two tests: their walks, run from the `SET` table's own code,
+are the `XOR` walks. -/
+theorem setDropCode : XDropCode setDropSeg :=
+  ⟨by rw [wSd44, wXd44]; simp only [Option.some.injEq, List.cons.injEq, and_true]; exact ⟨rfl, rfl⟩,
+    by rw [wSd103, wXd103]; simp only [Option.some.injEq, List.cons.injEq, and_true]; exact ⟨rfl, rfl⟩⟩
 
 end
 
@@ -377,6 +399,7 @@ end
 #guard_axioms XFree.rsRt
 #guard_axioms xd_free
 #guard_axioms mulDropCode
+#guard_axioms setDropCode
 #guard_axioms xd_44G
 #guard_axioms xd_103G
 #guard_axioms xd_44

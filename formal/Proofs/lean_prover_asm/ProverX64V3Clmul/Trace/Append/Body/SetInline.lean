@@ -24,23 +24,6 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 public section
 
-/-- A frame byte below `F + 24`, from `F + 32` to `F + 96`, from `F + 128` to `F + 136` or from `F + 152` to `F + 168` is neither
-the `SET` table's job's writes nor the call's stack. -/
-theorem slot_off_sjob {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) {o n : Nat}
-    (hon : o + n ≤ 24 ∨ (32 ≤ o ∧ o + n ≤ 96) ∨ (128 ≤ o ∧ o + n ≤ 136) ∨ (152 ≤ o ∧ o + n ≤ 168))
-    (hq : InRange (slot F o) n q) : ¬ sJobW F q ∧ ¬ callSt F S q := by
-  have h2 := hF.lowBase
-  have hh := hF.hi
-  have hl := hF.lo
-  have eo := hF.slot_toNat (o := o) (by omega)
-  have e24 := hF.slot_toNat (o := 24) (by omega)
-  have e96 := hF.slot_toNat (o := 96) (by omega)
-  have e136 := hF.slot_toNat (o := 136) (by omega)
-  rw [Sym.inRange_iff (by omega)] at hq
-  unfold sJobW jobW callSt
-  rw [Sym.inRange_iff (by omega), Sym.inRange_iff (by omega), Sym.inRange_iff (by omega), Sym.inRange_iff (by omega)]
-  omega
-
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
@@ -309,7 +292,6 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.slot_off_sjob
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.SInline.raw
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.SRaw.jobSt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.SRaw.ctx

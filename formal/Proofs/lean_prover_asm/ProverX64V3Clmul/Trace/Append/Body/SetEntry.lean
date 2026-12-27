@@ -55,7 +55,7 @@ def SetStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineDa
       TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st) ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
     WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧ TabGap .set S C m m0 σL (setKr C m) ∧
-    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l)
+    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set)
 
 /-- **The `SET` table's tasks' loop's end** (`TEnd .set`), as `SetStartAt` says it from `m0`, `TabGap .set` at `m0` and `σL`;
 with two threads or more, `PoolWay` at `m0` (the loop's start) and at the machine's memory. -/
@@ -66,7 +66,7 @@ def SetEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData
     TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧
     TabGap .set S C m m0 σL (setKr C m) ∧
-    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l) ∧ (2 ≤ C.T → ∃ σ, PoolWay rt C m σ l st.data.dmem)
+    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set) ∧ (2 ≤ C.T → ∃ σ, PoolWay rt C m σ l st.data.dmem)
 
 end
 
@@ -80,7 +80,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 /-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
 (`AtMDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets the tasks' `Vec`, stores the `SET`
 table's length as `end` and reaches part `0`'s head (`TOut .set`) or, with no part, the tasks' end (`TEnd .set`): `SetStartAt`
-at the machine `st.data` there, for a runtime state `σL` that does not own `IN_TASK` (`AtMDropped`'s `MTab` bytes, kept off
+at the machine `st.data` there, for a runtime state `σL` that does not own `IN_TASK` (`AtMDropped`'s `TTab .mul` bytes, kept off
 the runtime by `free`'s post for each freed block). No contract is called. -/
 theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : AtMDropped K0 rt S C m st) :

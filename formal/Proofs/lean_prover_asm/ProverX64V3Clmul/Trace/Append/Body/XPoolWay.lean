@@ -22,8 +22,8 @@ the next dispatch (`PoolWay`) holds at `.LBB507_105` for the frees' last runtime
   (a line of `l2` is `RtMem` at the view, `RtStep`; the block's bytes are not).
 
 `PoolWay.of_writeL` (`XWay`) and `PoolWay.of_freeL` (`XDropWay`) are the writes and frees for any lines `l`; `of_writeG` and
-`of_freeG` are their `C.lines` instances. `xor_release'` keeps `Woken` of `ClaimRunIn.dispatch`; `xor_dropW` is `xor_drop` that ends
-in `XPoolDroppedW` (`XPoolDropped` and `PoolWay`).
+`of_freeG` are their `C.lines` instances. `xor_release'` keeps `Woken` of `ClaimRunIn.dispatch`; `xor_dropW` (`XPoolLines`) is
+`xor_drop` that ends in `XPoolDroppedW` (`XPoolDropped` and `PoolWay`).
 
 Map for later shared pooled proofs (MUL, not used here): from its `POOL` test, MUL's pooled path is XOR's instruction for
 instruction, labels shifted by `+106` (`_45→_151`, `_46→_152`, `_48→_154`, `_50→_156`, `_52→_158`, `_54→_160`, `_55→_161`,
@@ -512,41 +512,10 @@ theorem XHead.poolWay (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
 
 end
 
-section
-variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
-
-/-- **The pooled `XOR` publication from its opening `o` to its frees' end with the pool's way** (`.LBB507_105`): `xor_drop`, with
-`PoolWay` for the frees' last runtime and the lines that the pool contract's `DrainEnd` returns (`XHead.poolWay`), from the same
-witnesses (`AtXOpen.winW`, the view of `o`, `xor_release'`'s `DrainEnd` and `Woken`). -/
-theorem xor_dropW {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
-    (hfree : FreeSpec rt S)
-    (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
-    (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
-    {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
-    (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun s ↦ ∃ (s95 : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
-      XPoolDroppedW K0 rt S C m hv hc dp cp σ2 l2 s95 s) o := by
-  have hT : 2 ≤ C.T := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
-    exact hT
-  obtain ⟨w, wk⟩ := AtXOpen.winW (Sw := Sw) h ho r x
-  have hv := AtXOpen.viewEntry (Sw := Sw) h ho
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, hrsp, hrdi, -, -, -, -⟩ := hv
-  have hmem := xview_mem (C := C) (Sd := Sd) K0 o.data
-  have hk : Kept (xmW C o.data).dmem (xview K0 C Sd o.data).dmem := fun q hq ↦ by rw [hmem]; exact Open.put_kept hq
-  have hsm : SameOutside (xmW C o.data).dmem (xview K0 C Sd o.data).dmem (InRange (C.F - 8#64) 8) := fun q hq ↦ by
-    rw [hmem]; exact Open.put_off hq
-  refine (xor_release' hd h hcode hpT h56 hbud ho r x).bind fun s95 ⟨hpc, _, _, hR, hwk, σ2, l2, hE⟩ ↦ ?_
-  exact (XHead.poolDrop hcode h hT hfree r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hR hpc).mono
-    fun s hs ↦ ⟨s95, σ2, l2, XHead.poolWay h hT r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hwk hR hs⟩
-
-end
-
 end
 
 #guard_axioms PoolWay.of_release
 #guard_axioms XHead.wayOut
 #guard_axioms XHead.poolWay
-#guard_axioms xor_dropW
 
 end ProverX64V3Clmul.Trace.Append.Body
