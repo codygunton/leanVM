@@ -398,15 +398,15 @@ theorem TransformRun.of_spec {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : Tr
   fun b w buf _ _ σ lines d ⟨_, _, _, _, _, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink hsteps hcomp hAw d hpre
 
-/-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
+/-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s run is
 `TransformRun` for the sink's job (`TransformRun.of_spec` from `TransformSpec`); `J`'s bridge gives the sink's
-clauses and the window's words off its `Fresh` (`SinkReady`), its footprint (`SinkFoot`) and its step
+clauses and the window's words off its `Fresh` (`SinkReadyAt`), its footprint (`SinkFoot`) and its step
 (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (htr : TransformRun rt Sr Ss T pool wp cell sc m0 msg j Jb H J) (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
@@ -425,7 +425,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, -⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_pre h hSr hJF hJR hA hm
+  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_preAt h hSr hJF hJR hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hAw hpre
   have e48 : ∀ d, (gC σT [] [] (cL.envAt k g st.data) d 48).toNat = (g 48).toNat - 1 := fun d => by
     rw [gC_gok σT [] [] _ d 48 (by simp [exOf])]

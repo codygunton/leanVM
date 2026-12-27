@@ -935,14 +935,60 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
+/-- **The environment word at a cut** whose words hold the builder's address (`builderW`). -/
+theorem env_cut {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hw : builderW ∈ A.words) : ∀ i < 8,
+      st.data.dmem.get? (frameAt m0 296 + BitVec.ofNat 64 i) = some (byteOf (frameAt m0 1344) i) := by
+  intro i hi
+  have hk := hA.m.known builderW hw i hi
+  have hb := base0 hA hrs st.data
+  simp only [builderW, Sym.eval] at hk
+  rw [hb] at hk
+  have e1 : Fragment.fragBase m0 + BitVec.ofNat 64 (304 + i) = frameAt m0 296 + BitVec.ofNat 64 i := by
+    rw [Fragment.fragBase_add m0 (by omega), show 304 + i - 8 = 296 + i by omega, BitVec.ofNat_add,
+      ← BitVec.add_assoc]
+    rfl
+  have e2 : Fragment.fragBase m0 + BitVec.ofInt 64 (1352 : Int) = frameAt m0 1344 := by
+    rw [show BitVec.ofInt 64 (1352 : Int) = BitVec.ofNat 64 1352 from rfl, Fragment.fragBase_add m0 (by omega)]
+    rfl
+  rwa [e1, e2] at hk
+
+/-- **The read-only memory of the fragment is in place** at the state `d`: `d` differs from the start only where the
+fragment writes (`FragSame`), and the environment word of the sink, at `296(%rsp)`, holds the builder's address. The
+bytes that the sink's code only reads (`readAddrs`, `Keep/ClaimRead.lean`) have their values by it (`read_byte`). -/
+def ReadFrame (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m0 d : MachineData) : Prop :=
+  FragSame S σ0 pool wp T sc m0 d ∧
+    ∀ i < 8, d.dmem.get? (frameAt m0 296 + BitVec.ofNat 64 i) = some (byteOf (frameAt m0 1344) i)
+
+/-- **`SinkReady` for a job that also reads the fragment's read-only memory**: one more premise on the state `d` at
+`transform`'s call, `ReadFrame`. -/
+def SinkReadyAt (S : Nat) (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
+  ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
+    DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
+    (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d ∧ OffLines T lines r) →
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d → ReadFrame S σ0 T pool wp sc m0 d →
+    SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d ∧
+      ∀ p, InRange buf (8 * winWords m0 b) p → ¬ j.Fresh p
+
+/-- A job that needs nothing of the read-only memory. -/
+theorem SinkReady.toAt {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
+    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
+    SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
+  fun b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 h9 _ => hJR b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 h9
+
 /-- **At `transform`'s call** from `cL` (`wL`'s leaf), the window `w = g48` of `2^b` (`b = g38`): the runtime after
 the dispatches so far, the table, the window's buffer and `J` as at the cut, the window's buffer off the job's
 `Fresh`, and `TransformPre` for `keepArgs` with `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J`
-(`SinkReady`). -/
-theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+(`SinkReadyAt`). -/
+theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0))
@@ -1024,9 +1070,14 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩
   have hCR := call_regions (msg := msg) h hSr hrt1 hk1 hrsp hfs hfb1 hlb hpos hft1
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
+  -- the walk does not write the environment word
+  have hrf : ReadFrame S σ0 T pool wp sc m0 st1.data := ⟨hfs, fun i hi => by
+    rw [← env_cut hA hrs (by decide) i hi]
+    exact hs1 _ fun hw => (lim_frame h h0 (o := 296) (n := 8) (by decide) (by decide) hw).2
+      (ProverAsm.Runtime.inRange_add hi)⟩
   obtain ⟨⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sWH, sFr⟩, sAw⟩ :=
     hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hfb1 hlb
-      (fun r hr hn => ⟨(hft1 r hr hn).1, (hft1 r hr hn).2.1⟩) hJ1
+      (fun r hr hn => ⟨(hft1 r hr hn).1, (hft1 r hr hn).2.1⟩) hJ1 hrf
   refine ⟨sAw, ?_⟩
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
   have e48 : g 48 = BitVec.ofNat 64 (g 48).toNat := ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl
@@ -1167,5 +1218,25 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [hrsp]
     exact ProverAsm.Commit.X64.Absorb.usizeAt_wordOf
       (ProverAsm.Bus.X64.Coarsen.usize_leaf (off := 8) hm h0 (by decide) fun t ht => w8 t (List.mem_range.mpr ht))
+
+/-- **`transform_preAt` for a job that needs nothing of the read-only memory** (`SinkReady`). -/
+theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {J : JRel} (hJF : JFrame σ0 T sc m0 J)
+    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0))
+    (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
+    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
+      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st1.data ∧
+      FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
+      OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
+      J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
+        st1.data ∧
+      (∀ p, InRange (g 42) (8 * winWords m0 (g 38).toNat) p → ¬ j.Fresh p) ∧
+      TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines }
+        (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H st1.data :=
+  transform_preAt h hSr hJF hJR.toAt hA hm
 
 end

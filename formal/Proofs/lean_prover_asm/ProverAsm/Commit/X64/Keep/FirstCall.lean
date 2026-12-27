@@ -82,26 +82,6 @@ theorem offStart_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   · exact unm hw
   · exact unm hw
 
-/-- **The environment word at a cut** whose words hold the builder's address (`builderW`). -/
-theorem env_cut {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2888 + 8))
-    (hw : builderW ∈ A.words) : ∀ i < 8,
-      st.data.dmem.get? (frameAt m0 296 + BitVec.ofNat 64 i) = some (byteOf (frameAt m0 1344) i) := by
-  intro i hi
-  have hk := hA.m.known builderW hw i hi
-  have hb := base0 hA hrs st.data
-  simp only [builderW, Sym.eval] at hk
-  rw [hb] at hk
-  have e1 : Fragment.fragBase m0 + BitVec.ofNat 64 (304 + i) = frameAt m0 296 + BitVec.ofNat 64 i := by
-    rw [Fragment.fragBase_add m0 (by omega), show 304 + i - 8 = 296 + i by omega, BitVec.ofNat_add,
-      ← BitVec.add_assoc]
-    rfl
-  have e2 : Fragment.fragBase m0 + BitVec.ofInt 64 (1352 : Int) = frameAt m0 1344 := by
-    rw [show BitVec.ofInt 64 (1352 : Int) = BitVec.ofNat 64 1352 from rfl, Fragment.fragBase_add m0 (by omega)]
-    rfl
-  rwa [e1, e2] at hk
-
 /-- **Each read byte at a state of the fragment** whose environment word holds the builder's address: protected
 (`Prot`), off the builder's header, and at its value. -/
 theorem read_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)

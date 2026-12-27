@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.Run
+public import ProverAsm.Commit.X64.Keep.PubStart
 public import ProverAsm.Commit.X64.Keep.FinishPlaced
 public import ProverAsm.Commit.X64.Ood.Entry.Placed
 import ProverAsm.Heavy
@@ -65,7 +65,7 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSD : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOff InHole rt St Ss cell tb off)
-    (hopen : Keep.KeepOpen rt Ss 4 σ0 T pool wp cell sc msg m0) :
+    (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg))
