@@ -24,7 +24,8 @@ no single step for it. This file gives the runs between these calls. They serve 
 `malloc` nor `realloc`. With the capacity 0 it calls `posix_memalign` only. Else it calls `posix_memalign`, `memcpy` for
 the old lines, and `free`.
 
-- `to_memalign`: from the entry to the entry of `posix_memalign`.
+- `to_memalign`: from the entry to the entry of `posix_memalign`, when the new lines fit in `2 ^ 63` bytes.
+- `to_memalign_or`: the same without that bound. When the new lines do not fit, the run is at `handle_error`.
 - `regrow`: from the return of `posix_memalign`, with a block, to the entry of `free`. The old lines are copied.
 - `finish_old`: from the return of `free` to the return of `do_reserve_and_handle`.
 - `finish_new`: from the return of `posix_memalign`, with a block, to that return, for the old capacity 0.
@@ -388,12 +389,15 @@ def midOk (S : SState) (bp v : Sym) : Bool :=
   decide (S.reg .rbx = some (.ptr 1 0)) && decide (S.reg .rbp = some bp) && decide (S.reg .r12 = some v) &&
     decide (S.reg .r13 = some (.lit 1)) && decide (S.reg .r14 = some nbytes) && decide (S.reg .r15 = some (.var 3))
 
-/-- A return of `finish_grow` with the words `t` and `v` in its result. -/
-def retOk (S : SState) (t : Nat) (v : Sym) : Bool :=
+/-- A return of `finish_grow` with the words `t` and `v` in its result, whatever it writes elsewhere. -/
+def retRegs (S : SState) (t : Nat) (v : Sym) : Bool :=
   decide (S.reg .rsp = some (.ptr 0 88)) && decide (S.reg .rbx = some (.var 1)) &&
     decide (S.reg .rbp = some (.var 7)) && decide (S.reg .r12 = some (.var 12)) &&
     decide (S.reg .r13 = some (.var 13)) && decide (S.reg .r14 = some (.var 14)) &&
-    decide (S.reg .r15 = some (.var 15)) && writesWithin S [(1, 0, 24)] && wrote S 1 24 [(0, .lit t), (8, v)]
+    decide (S.reg .r15 = some (.var 15)) && wrote S 1 24 [(0, .lit t), (8, v)]
+
+/-- Such a return that writes the result only. -/
+def retOk (S : SState) (t : Nat) (v : Sym) : Bool := retRegs S t v && writesWithin S [(1, 0, 24)]
 
 /-- The result of `posix_memalign` is zero: `testl %eax, %eax`. -/
 def cEax : SBool := .cmp .eq .W32 (.bin .and .W32 (.var 30) (.var 30)) (.lit 0)
@@ -849,34 +853,33 @@ theorem match_r {c : Cut2} {ws : List Write} (hc : IsRes c ws) {len add t p : Bi
 
 /-! ## The end: `finish_grow`'s return and what follows -/
 
-/-- **A return of `finish_grow`**: its result, and memory changed only in the result's 24 bytes. -/
-theorem ret_leaf {env : Env} {s : SState} {st : MachineState} (hm : Match env s st.data) (hwf : env.WFRo)
+/-- **A return of `finish_grow`**: its result, where the leaf writes the frames below the caller's words only. -/
+theorem ret_leaf {env : Env} {s : SState} {st : MachineState} (hm : Match env s st.data)
     (hreg : env.regions = fgRegions x) (hv : env.vars = gF x k nc a q) (hdf : env.df = false) {t : Nat} {sv : Sym}
-    (hs : retOk s t sv = true) (hpc : st.pc = Int64.ofBitVec ((Sym.var 16).eval env))
-    (hh : Held x k nc env.mem0) :
-    Back x k nc (BitVec.ofNat 64 t) (sv.eval env) st ∧ SameOutside env.mem0 st.data.dmem (Span x.base 88 112) := by
-  simp only [retOk, Bool.and_eq_true, decide_eq_true_eq] at hs
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := hs
+    (hs : retRegs s t sv = true) {lo : Nat} (hso : SameOutside env.mem0 st.data.dmem (Span x.base lo 112))
+    (hpc : st.pc = Int64.ofBitVec ((Sym.var 16).eval env))
+    (w112 : W8 env.mem0 (x.base + 112#64) (x.sv .rbx)) (w120 : W8 env.mem0 (x.base + 120#64) (x.sv .r14))
+    (w128 : W8 env.mem0 (x.base + 128#64) x.ret) :
+    Back x k nc (BitVec.ofNat 64 t) (sv.eval env) st := by
+  simp only [retRegs, Bool.and_eq_true, decide_eq_true_eq] at hs
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h9⟩ := hs
   have b0 : env.regions[0]? = some (x.base, 88) := by rw [hreg]; rfl
   have b1 : env.regions[1]? = some (x.base + 88#64, 24) := by rw [hreg]; rfl
-  have hso : SameOutside env.mem0 st.data.dmem (Span x.base 88 112) :=
-    (same_of_leaf hm hwf b1 h8).mono fun _ h => h.shift (j := 88)
   have hk : ∀ o, 112 ≤ o → o < 136 →
       st.data.dmem.get? (x.base + BitVec.ofNat 64 o) = env.mem0.get? (x.base + BitVec.ofNat 64 o) :=
     fun o h h' => hso _ (not_span (.inr h) (by omega) (by omega))
   obtain ⟨w0, w8, -⟩ := words_at hm b1 h9
-  obtain ⟨-, -, -, -, -, -, -, w112, w120, w128, -⟩ := hh
   have up : ∀ {o : Nat} {w : BitVec 64}, 112 ≤ o → o + 8 ≤ 136 → W8 env.mem0 (x.base + BitVec.ofNat 64 o) w →
       W8 st.data.dmem (x.base + BitVec.ofNat 64 o) w := fun h h' hw i hi => by
     have := hw i hi
     rw [addr_add] at this ⊢
     rw [hk _ (by omega) (by omega)]
     exact this
-  refine ⟨⟨?_, (hm.regs .rsp _ h1).trans (eval_ptr b0 88), (hm.regs .rbx _ h2).trans (congrFun hv 1),
+  refine ⟨?_, (hm.regs .rsp _ h1).trans (eval_ptr b0 88), (hm.regs .rbx _ h2).trans (congrFun hv 1),
     (hm.regs .r14 _ h6).trans (congrFun hv 14), (hm.regs .rbp _ h3).trans (congrFun hv 7),
     (hm.regs .r12 _ h4).trans (congrFun hv 12), (hm.regs .r13 _ h5).trans (congrFun hv 13),
     (hm.regs .r15 _ h7).trans (congrFun hv 15), hm.df.trans hdf, up (by omega) (by omega) w128,
-    up (by omega) (by omega) w120, up (by omega) (by omega) w112, ?_, ?_⟩, hso⟩
+    up (by omega) (by omega) w120, up (by omega) (by omega) w112, ?_, ?_⟩
   · rw [hpc, show (Sym.var 16).eval env = ra k from congrFun hv 16]
     exact Int64.ofBitVec_toBitVec _
   · have h : W8 st.data.dmem (x.base + 88#64 + 0#64) (BitVec.ofNat 64 t) := w0
@@ -885,6 +888,14 @@ theorem ret_leaf {env : Env} {s : SState} {st : MachineState} (hm : Match env s 
   · have h : W8 st.data.dmem (x.base + 88#64 + 8#64) (sv.eval env) := w8
     rw [addr_add] at h
     exact h
+
+/-- A return leaf that writes the result only. -/
+theorem ret_same {env : Env} {s : SState} {st : MachineState} (hm : Match env s st.data) (hwf : env.WFRo)
+    (hreg : env.regions = fgRegions x) {t : Nat} {sv : Sym} (hs : retOk s t sv = true) :
+    retRegs s t sv = true ∧ SameOutside env.mem0 st.data.dmem (Span x.base 88 112) := by
+  have b1 : env.regions[1]? = some (x.base + 88#64, 24) := by rw [hreg]; rfl
+  obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp hs
+  exact ⟨h1, (same_of_leaf hm hwf b1 h2).mono fun _ h => h.shift (j := 88)⟩
 
 /-- **After `finish_grow`**: the return with the new capacity and block, or `handle_error`. -/
 theorem post_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k) {st : MachineState}
@@ -945,7 +956,9 @@ theorem end_ok (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.cod
     (hs : retOk s 0 sv = true) (hpc : st.pc = Int64.ofBitVec ((Sym.var 16).eval env)) (hh : Held x k nc env.mem0)
     (hR : Room x env.mem0) (hA : Acc C x) : Eventually C.tr (Done x nc (sv.eval env) env.mem0) st := by
   have hwf := wf_fg hreg hro hR
-  obtain ⟨hB, hso⟩ := ret_leaf hm hwf hreg hv hdf hs hpc hh
+  obtain ⟨-, -, -, -, -, -, -, w112, w120, w128, -⟩ := hh
+  obtain ⟨hs1, hso⟩ := ret_same hm hwf hreg hs
+  have hB := ret_leaf hm hreg hv hdf hs1 hso hpc w112 w120 w128
   have hk1 := hm.kept_ro hwf
   refine (post_run hk (hR.span hk1 (by omega) hso) hA hB).monoR fun s2 h => ?_
   rcases h with ⟨-, h⟩ | ⟨h, -⟩
@@ -960,7 +973,9 @@ theorem end_fail (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     (hs : retOk s 1 sv = true) (hpc : st.pc = Int64.ofBitVec ((Sym.var 16).eval env)) (hh : Held x k nc env.mem0)
     (hR : Room x env.mem0) (hA : Acc C x) : Eventually C.tr AtHandleError st := by
   have hwf := wf_fg hreg hro hR
-  obtain ⟨hB, hso⟩ := ret_leaf hm hwf hreg hv hdf hs hpc hh
+  obtain ⟨-, -, -, -, -, -, -, w112, w120, w128, -⟩ := hh
+  obtain ⟨hs1, hso⟩ := ret_same hm hwf hreg hs
+  have hB := ret_leaf hm hreg hv hdf hs1 hso hpc w112 w120 w128
   refine (post_run hk (hR.span (hm.kept_ro hwf) (by omega) hso) hA hB).monoR fun s2 h => ?_
   rcases h with ⟨h, -⟩ | ⟨-, h⟩
   · exact absurd rfl h
@@ -1385,20 +1400,90 @@ theorem fg_entry (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
       exact hfit)
     exact absurd (hok.symm.trans hc.1) (by decide)
 
-/-- **From the entry of `do_reserve_and_handle` to the entry of `posix_memalign`**, when the length and the lines to add
-fit in 64 bits and the new lines in `2 ^ 63` bytes. The new capacity `nc` is at least the length with the lines to add,
-the old capacity, and 4. -/
-theorem to_memalign (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+/-- **The piece of `finish_grow`** from its entry to `handle_error`, for new lines that do not fit in `2 ^ 63` bytes. -/
+theorem fg_over (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    (hpc : st.pc = Host.addrOf kf) (hsp : rspOf st.data = x.base + 80#64)
+    (hdi : reg st.data .rdi = x.base + 88#64) (hsi : reg st.data .rsi = x.cap) (hdx : reg st.data .rdx = x.ptr)
+    (hcx : reg st.data .rcx = nc) (h8 : reg st.data .r8 = 64#64) (h9 : reg st.data .r9 = 64#64)
+    (hbx : reg st.data .rbx = x.cell) (h14 : reg st.data .r14 = nc) (hbp : reg st.data .rbp = x.sv .rbp)
+    (h12 : reg st.data .r12 = x.sv .r12) (h13 : reg st.data .r13 = x.sv .r13) (h15 : reg st.data .r15 = x.sv .r15)
+    (hdf : st.data.df = false) (w80 : W8 st.data.dmem (x.base + 80#64) (ra k))
+    (w112 : W8 st.data.dmem (x.base + 112#64) (x.sv .rbx)) (w120 : W8 st.data.dmem (x.base + 120#64) (x.sv .r14))
+    (w128 : W8 st.data.dmem (x.base + 128#64) x.ret) (hfit : ¬ 64 * nc.toNat + 64 ≤ 2 ^ 63)
+    (hR : Room x st.data.dmem) (hA : Acc C x) : Eventually C.tr AtHandleError st := by
+  have hreg : (envF kf entryF x k nc 0 0 st.data).regions = fgRegions x := isEntryF.regions
+  have hwf : (envF kf entryF x k nc 0 0 st.data).WFRo := wf_fg hreg rfl hR
+  have b0 : (envF kf entryF x k nc 0 0 st.data).regions[0]? = some (x.base, 88) := by rw [hreg]; rfl
+  have b1 : (envF kf entryF x k nc 0 0 st.data).regions[1]? = some (x.base + 88#64, 24) := by rw [hreg]; rfl
+  have hm : Match (envF kf entryF x k nc 0 0 st.data) entryF.S st.data :=
+    match_fg isEntryF hR ⟨hsp.trans (eval_ptr b0 80).symm, hdi.trans (eval_base b1).symm, hsi, hdx, hcx, h8, h9, hbx,
+      hbp, h12, h13, h14, h15, trivial⟩ ⟨⟨rfl, rfl, w80⟩, trivial⟩
+  have key : cOk.eval (envF kf entryF x k nc 0 0 st.data) = true → False := fun h =>
+    hfit (cOk_spec (env := envF kf entryF x k nc 0 0 st.data) (show (64#64 : BitVec 64).toNat ≤ _ by decide) h).1
+  refine fg_run hkf isEntryF wEntryF hR hA hpc hm ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · rintro s ⟨-, hc, -⟩
+    exact (key hc.2.2.1).elim
+  · rintro s ⟨-, hc, -⟩
+    exact (key hc.2.2.2.1).elim
+  · rintro s ⟨-, hc, -⟩
+    exact (key hc.2.2.2.1).elim
+  · rintro s ⟨-, hc, -⟩
+    exact (key hc.2.2.1).elim
+  · rintro s ⟨-, hc, -⟩
+    exact (key hc.2.2.1).elim
+  · -- the error
+    rintro s ⟨hm1, -, hpc1⟩
+    -- the leaf pushed the registers, then wrote the result
+    have hwi : writesWithin wEntryF.S5 [(0, 0, 80), (1, 0, 24)] = true := by decide +kernel
+    have hso : SameOutside st.data.dmem s.data.dmem (Span x.base 0 112) :=
+      (hm1.sameOutside_within hwf hwi).mono fun a ⟨q, hq, rest⟩ => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl
+        · exact (span_of_lim hwf b0 ⟨_, List.mem_singleton_self _, rest⟩).mono (by omega) (by omega)
+        · exact ((span_of_lim hwf b1 ⟨_, List.mem_singleton_self _, rest⟩).shift (j := 88)).mono (by omega) (by omega)
+    have hB := ret_leaf (t := 1) (sv := ((findWrite 1 8 wEntryF.S5.mem).map (·.1)).getD (.lit 0)) hm1 hreg rfl hdf
+      (by decide +kernel) hso hpc1 w112 w120 w128
+    refine (post_run hk (hR.span (hm1.kept_ro hwf) (by omega) hso) hA hB).monoR fun s2 h => ?_
+    rcases h with ⟨h, -⟩ | ⟨-, h⟩
+    · exact absurd rfl h
+    · exact h
+
+/-- **At the entry of `finish_grow`**, called by `do_reserve_and_handle` with the new capacity `nc`; `d` is the memory
+at the entry of `do_reserve_and_handle`. -/
+structure AtGrow (x : Res) (k kf : Nat) (nc : BitVec 64) (d : DataMem) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf kf
+  rsp : rspOf st.data = x.base + 80#64
+  rdi : reg st.data .rdi = x.base + 88#64
+  rsi : reg st.data .rsi = x.cap
+  rdx : reg st.data .rdx = x.ptr
+  rcx : reg st.data .rcx = nc
+  r8 : reg st.data .r8 = 64#64
+  r9 : reg st.data .r9 = 64#64
+  rbx : reg st.data .rbx = x.cell
+  r14 : reg st.data .r14 = nc
+  rbp : reg st.data .rbp = x.sv .rbp
+  r12 : reg st.data .r12 = x.sv .r12
+  r13 : reg st.data .r13 = x.sv .r13
+  r15 : reg st.data .r15 = x.sv .r15
+  df : st.data.df = false
+  w80 : W8 st.data.dmem (x.base + 80#64) (ra k)
+  w112 : W8 st.data.dmem (x.base + 112#64) (x.sv .rbx)
+  w120 : W8 st.data.dmem (x.base + 120#64) (x.sv .r14)
+  w128 : W8 st.data.dmem (x.base + 128#64) x.ret
+  room : Room x st.data.dmem
+  kept : Kept d st.data.dmem
+  same : SameOutside d st.data.dmem (Span x.base 80 128)
+
+/-- **From the entry of `do_reserve_and_handle` to the entry of `finish_grow`**, when the length and the lines to add
+fit in 64 bits. The new capacity `nc` is at least the length with the lines to add, the old capacity, and 4. -/
+theorem to_grow (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
     {len add : BitVec 64} (hpc : st.pc = Host.addrOf k) (hs : Start x len add st.data)
-    (hsum : len.toNat + add.toNat < 2 ^ 64)
-    (hfit : 64 * newCap len.toNat add.toNat x.cap.toNat 64 + 64 ≤ 2 ^ 63)
-    (hR : Room x st.data.dmem) (hA : Acc C x) :
+    (hsum : len.toNat + add.toNat < 2 ^ 64) (hcap : x.cap.toNat < 2 ^ 63) (hR : Room x st.data.dmem) (hA : Acc C x) :
     Eventually C.tr (fun s => ∃ nc : BitVec 64, len.toNat + add.toNat ≤ nc.toNat ∧ x.cap.toNat ≤ nc.toNat ∧
-      4 ≤ nc.toNat ∧ nc.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 ∧
-      ((x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) st.data.dmem s) ∨
-        (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 st.data.dmem s ∧
-          W8 s.data.dmem (x.base + 24#64) x.cap))) st := by
+      4 ≤ nc.toNat ∧ nc.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 ∧ AtGrow x k kf nc st.data.dmem s) st := by
   have hreg : (envR k entryR x len add 0 0 0 st.data).regions = rRegions x := isEntryR.regions
   have hwf : (envR k entryR x len add 0 0 0 st.data).WFRo := wf_r hreg hR
   have b0 : (envR k entryR x len add 0 0 0 st.data).regions[0]? = some (x.base + 80#64, 56) := by rw [hreg]; rfl
@@ -1435,10 +1520,8 @@ theorem to_memalign (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal
     unfold newCap
     rw [ite_eq_right_of_eq_false _ _ (eq_false (by decide : ¬ 64 = 1))]
     omega
-  have h2c : 2 * x.cap.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 :=
-    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
   have hcle := cap_le_ncap (env := envR k entryR x len add 0 0 0 st.data) (c := x.cap.toNat) (by rw [hl0])
-    (by omega)
+    hcap
   have hcx1 : reg s1.data .rcx = ncapS.eval (envR k entryR x len add 0 0 0 st.data) := hm1.regs .rcx ncapS rfl
   have h141 : reg s1.data .r14 = ncapS.eval (envR k entryR x len add 0 0 0 st.data) := hm1.regs .r14 ncapS rfl
   generalize ncapS.eval (envR k entryR x len add 0 0 0 st.data) = nc at n1 n4 hle' hcle hcx1 h141
@@ -1459,28 +1542,72 @@ theorem to_memalign (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal
     have h := W8.of_ret (m := s1.data) (by rw [hsp1]; exact hR1.map.shift (o := 80) (n' := 8) (by omega))
     rw [hsp1, hpc1.2] at h
     exact h
-  refine (fg_entry hkf (hpc1.1.trans (hkf.label (j := 0) rfl)) hsp1 ?_ ((hm1.regs .rsi (.load 1 0 8) rfl).trans hl0)
-    ((hm1.regs .rdx (.load 1 8 8) rfl).trans hl8) hcx1 (hm1.regs .r8 (.var 2) rfl) (hm1.regs .r9 (.var 8) rfl)
-    ((hm1.regs .rbx (.ptr 1 0) rfl).trans (eval_base b1)) h141 (hm1.regs .rbp (.var 7) rfl)
-    (hm1.regs .r12 (.var 12) rfl) (hm1.regs .r13 (.var 13) rfl) (hm1.regs .r15 (.var 15) rfl) (hm1.df.trans hs.df) w80
-    w112 w120 w128 (by omega) (by omega) hR1 hA).monoR fun s h => ⟨nc, by omega, hcle, n4, hle', ?_⟩
-  · have h := (hm1.regs .rdi (.ptr 0 8) rfl).trans (eval_ptr b0 8)
-    rw [addr_add] at h
-    exact h
-  · -- the first piece's memory
-    have up : ∀ {i : Nat} {v : BitVec 64}, AtMemalign x k kf i nc v s1.data.dmem s →
-        AtMemalign x k kf i nc v st.data.dmem s := fun h =>
-      ⟨h.pc, h.ret, h.rsp, h.rdi, h.rsi, h.rdx, h.mid, fun a ha => h.kept a (hk1 a ha), fun a ha =>
-        (h.same a ha).trans (hso1 a fun h' => ha (h'.mono (by omega) (by omega)))⟩
-    rcases h with ⟨h0, h⟩ | ⟨h0, h, h'⟩
-    · exact .inl ⟨h0, up h⟩
-    · exact .inr ⟨h0, up h, h'⟩
+  refine .done _ ⟨nc, by omega, hcle, n4, hle', hpc1.1.trans (hkf.label (j := 0) rfl), hsp1, ?_,
+    (hm1.regs .rsi (.load 1 0 8) rfl).trans hl0, (hm1.regs .rdx (.load 1 8 8) rfl).trans hl8, hcx1,
+    hm1.regs .r8 (.var 2) rfl, hm1.regs .r9 (.var 8) rfl, (hm1.regs .rbx (.ptr 1 0) rfl).trans (eval_base b1), h141,
+    hm1.regs .rbp (.var 7) rfl, hm1.regs .r12 (.var 12) rfl, hm1.regs .r13 (.var 13) rfl, hm1.regs .r15 (.var 15) rfl,
+    hm1.df.trans hs.df, w80, w112, w120, w128, hR1, hk1, hso1⟩
+  have h := (hm1.regs .rdi (.ptr 0 8) rfl).trans (eval_ptr b0 8)
+  rw [addr_add] at h
+  exact h
+
+/-- `finish_grow`'s piece in the memory at the entry of `do_reserve_and_handle`. -/
+theorem AtGrow.memalign {d : DataMem} {st : MachineState} (G : AtGrow x k kf nc d st)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hnc : 0 < nc.toNat)
+    (hfit : 64 * nc.toNat + 64 ≤ 2 ^ 63) (hA : Acc C x) :
+    Eventually C.tr (fun s => (x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) d s) ∨
+      (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 d s ∧ W8 s.data.dmem (x.base + 24#64) x.cap)) st := by
+  refine (fg_entry hkf G.pc G.rsp G.rdi G.rsi G.rdx G.rcx G.r8 G.r9 G.rbx G.r14 G.rbp G.r12 G.r13 G.r15 G.df G.w80
+    G.w112 G.w120 G.w128 hnc hfit G.room hA).monoR fun s h => ?_
+  have up : ∀ {i : Nat} {v : BitVec 64}, AtMemalign x k kf i nc v st.data.dmem s → AtMemalign x k kf i nc v d s :=
+    fun h => ⟨h.pc, h.ret, h.rsp, h.rdi, h.rsi, h.rdx, h.mid, fun a ha => h.kept a (G.kept a ha), fun a ha =>
+      (h.same a ha).trans (G.same a fun h' => ha (h'.mono (by omega) (by omega)))⟩
+  rcases h with ⟨h0, h⟩ | ⟨h0, h, h'⟩
+  · exact .inl ⟨h0, up h⟩
+  · exact .inr ⟨h0, up h, h'⟩
+
+/-- **From the entry of `do_reserve_and_handle` to the entry of `posix_memalign`**, when the length and the lines to add
+fit in 64 bits and the new lines in `2 ^ 63` bytes. The new capacity `nc` is at least the length with the lines to add,
+the old capacity, and 4. -/
+theorem to_memalign (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    {len add : BitVec 64} (hpc : st.pc = Host.addrOf k) (hs : Start x len add st.data)
+    (hsum : len.toNat + add.toNat < 2 ^ 64)
+    (hfit : 64 * newCap len.toNat add.toNat x.cap.toNat 64 + 64 ≤ 2 ^ 63)
+    (hR : Room x st.data.dmem) (hA : Acc C x) :
+    Eventually C.tr (fun s => ∃ nc : BitVec 64, len.toNat + add.toNat ≤ nc.toNat ∧ x.cap.toNat ≤ nc.toNat ∧
+      4 ≤ nc.toNat ∧ nc.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 ∧
+      ((x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) st.data.dmem s) ∨
+        (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 st.data.dmem s ∧
+          W8 s.data.dmem (x.base + 24#64) x.cap))) st := by
+  have h2c : 2 * x.cap.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 :=
+    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+  refine (to_grow hk hkf hpc hs hsum (by omega) hR hA).bindR fun s ⟨nc, n1, n2, n3, n4, G⟩ => ?_
+  exact (G.memalign hkf (by omega) (by omega) hA).monoR fun _ h => ⟨nc, n1, n2, n3, n4, h⟩
+
+/-- **From the entry of `do_reserve_and_handle`**, without a bound on the new lines: at `handle_error`, or at the entry
+of `posix_memalign` with new lines that fit in `2 ^ 63` bytes. -/
+theorem to_memalign_or (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    {len add : BitVec 64} (hpc : st.pc = Host.addrOf k) (hs : Start x len add st.data)
+    (hsum : len.toNat + add.toNat < 2 ^ 64) (hcap : x.cap.toNat < 2 ^ 63) (hR : Room x st.data.dmem) (hA : Acc C x) :
+    Eventually C.tr (fun s => AtHandleError s ∨ ∃ nc : BitVec 64, len.toNat + add.toNat ≤ nc.toNat ∧
+      x.cap.toNat ≤ nc.toNat ∧ 4 ≤ nc.toNat ∧ 64 * nc.toNat + 64 ≤ 2 ^ 63 ∧
+      ((x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) st.data.dmem s) ∨
+        (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 st.data.dmem s ∧
+          W8 s.data.dmem (x.base + 24#64) x.cap))) st := by
+  refine (to_grow hk hkf hpc hs hsum hcap hR hA).bindR fun s ⟨nc, n1, n2, n3, _, G⟩ => ?_
+  by_cases hfit : 64 * nc.toNat + 64 ≤ 2 ^ 63
+  · exact (G.memalign hkf (by omega) hfit hA).monoR fun _ h => .inr ⟨nc, n1, n2, n3, hfit, h⟩
+  · exact (fg_over hk hkf G.pc G.rsp G.rdi G.rsi G.rdx G.rcx G.r8 G.r9 G.rbx G.r14 G.rbp G.r12 G.r13 G.r15 G.df G.w80
+      G.w112 G.w120 G.w128 hfit G.room hA).monoR fun _ h => .inl h
 
 end
 
 end
 
 #guard_axioms to_memalign
+#guard_axioms to_memalign_or
 #guard_axioms regrow
 #guard_axioms finish_old
 #guard_axioms finish_new
