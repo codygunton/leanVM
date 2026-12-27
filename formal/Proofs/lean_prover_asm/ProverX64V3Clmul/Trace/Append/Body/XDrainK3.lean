@@ -16,6 +16,7 @@ public section
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
+omit [Host] in
 /-- **From the wake loop's start (`mW`) to `drain`'s entry (`st`)**: a byte off the parker words and off the frame's stack
 (`low`) is as at `mW`. -/
 theorem XDrainEntry.fromWin (hF : FrameFit S C.F) (hSw : Sw ≤ S) {mW md0 : MachineData} {st : MachineState}
