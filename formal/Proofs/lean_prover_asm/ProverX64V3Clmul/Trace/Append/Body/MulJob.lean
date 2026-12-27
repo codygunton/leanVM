@@ -10,6 +10,7 @@ public meta import ProverX64V3Clmul.Trace.Append.States
 /-!
 # The `MUL` table's job, from the resize's start (x86-64)
 
+- `tab_to_job`: `mul_to_job` for a table's code `T` placed by `Tab.At` (its walks `Tab.RszOk`, `MalOk`, `Tab.CopyOk`).
 - `mul_to_job`: from the resize's start (`RStart`, `.LBB507_114`, directive 0 of `mulTab.seg`), the function placed at `K0`
   (`Placed code K0`, which places `mulTab.seg`, `.fail`, `.rsv`, `.fail2`: `mulTab_at`), under `malloc`'s and
   `do_reserve_and_handle`'s contracts, `RowSet::append` reaches the job (`MJob`, `.LBB507_146`, directive 203) with the body's
@@ -64,21 +65,30 @@ public section
 
 variable [Host]
 
-/-- **`MUL`'s resize and copy, to the job**, or a stop. -/
-theorem mul_to_job {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+/-- **A table's resize and copy, to the job**, or a stop: its code placed (`Tab.At`), its walks (`Tab.RszOk`, `MalOk`,
+`Tab.CopyOk`). -/
+theorem tab_to_job {T : Tab} (hR : T.RszOk) (hM : MalOk T) (hC : T.CopyOk) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
+    {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
-    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
-    {st : MachineState} (h : RStart (K0 + b141Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ AtStop st') st := by
-  have hT := mulTab_at hcode
-  refine Eventually.bind (mul_resize hT.seg hT.fail hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
+    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
+    {st : MachineState} (h : RStart k X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ MJob k rt S m0 K X st' ∨ AtStop st') st := by
+  refine Eventually.bind (tab_resize hR hM hT.seg hT.fail hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, hc, cp, hs, hrsp, hdf, hr12, ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩⟩ | h1
-  · refine (copy_spec_r12 mul_copyOk hT.seg hT.fail2 hmal hy
+  · refine (copy_spec_r12 (tab_copyOk hC) hT.seg hT.fail2 hmal hy
       ⟨hpc, h0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13⟩ hr12).mono fun st' h' ↦ h'.imp_left ?_
     rintro ⟨dp, hpc', σ', hc', cp', hcs, hrsp', hdf', hrax', hr13', -, hr12'⟩
     exact ⟨hpc', σ', hc', cp', dp, hcs.ast, hcs.dstOk', hrsp', hdf', hrax', hr13', hr12'⟩
   · exact .done _ (.inl ⟨hpc, σ, hc, cp, BitVec.ofNat 64 8, hs, .none h0, hrsp, hdf, hrax, by rw [h0]; exact hr13, hr12⟩)
   · exact .done _ (.inr h1)
+
+/-- **`MUL`'s resize and copy, to the job** (`tab_to_job` at the `MUL` table's code), or a stop. -/
+theorem mul_to_job {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
+    {st : MachineState} (h : RStart (K0 + b141Offset) X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ AtStop st') st :=
+  tab_to_job mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode) hmal hres hy hx hi h
 
 /-- **`MUL`'s job's words**: from the job to `IN_TASK`'s test (directive 214), R12 kept. -/
 theorem mul_job_words {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
@@ -153,5 +163,6 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_to_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_to_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_job_words

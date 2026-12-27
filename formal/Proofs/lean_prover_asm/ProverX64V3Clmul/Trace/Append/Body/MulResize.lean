@@ -10,16 +10,18 @@ public import ProverX64V3Clmul.Trace.Append.Body.MulMal
 chunks and reaches `MRszEnd`: with a chunk the copy's start `CStart mulCuts` (`.LBB507_122`, 55), with none the job (203), R12
 in both the frame's word at `F + 8` (`X.tls`); or an allocation fails, a stop. The pieces:
 
-- `mul_rsz_head`: the chunk count against the table's (all five leaves of `mulTab_rszOk.rsz`): fewer ruled out; none or as many,
+- `tab_rsz_head`: the chunk count against the table's (all five leaves of `mulTab_rszOk.rsz`): fewer ruled out; none or as many,
   the length stored again, to `MRszEnd`; more with room, to the setup (`MR72`, 17); more without room, to the reserve (`MRsv`);
-- `mul_rsv`: `do_reserve_and_handle` (`mulTab.rsv`, `.LBB507_191`; walks `mulTab_rszOk.rsv`, `.rsvPost`), the body's `AState` by
+- `tab_rsv`: `do_reserve_and_handle` (`mulTab.rsv`, `.LBB507_191`; walks `mulTab_rszOk.rsv`, `.rsvPost`), the body's `AState` by
   `AState.of_reserve`, back at the setup (`MR72`, `.LBB507_116`), or a stop;
 - `mul_r72` and `mul_mal_loop'` (`MulMal`): the setup and the allocation loop, to `CStart mulCuts`.
 
 R12: the entry's leaves to the job and to the copy load it from `F + 8` (`.LBB507_121`); the reserve's return writes it (the
 table's length, `MR72`), and the setup reloads it from `F + 8` (`mul_r72`); the allocation loop keeps it (`mal_loop_gen`).
 
-The proofs are `xrsz_head`'s and `xrsv_spec`'s with `mulTab`'s walks and directives; the walks are the main branch's.
+The proofs (`tab_rsz_head`, `tab_rsv`, `tab_r72_done`, `tab_resize`) hold for a table's code `T` with the `MUL` table's
+directives (`Tab.RszOk`, `MalOk`); `mul_resize` is `tab_resize` for `mulTab`. They are `xrsz_head`'s and `xrsv_spec`'s; the walks
+are the main branch's.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -31,8 +33,8 @@ section
 variable [Host]
 
 /-- At the reserve's call (`.LBB507_191`, `mulTab.lRsv`): as `XRsv`, and RDI the header (set before the call, unlike `XOR`'s). -/
-@[expose] public def MRsv (X : RCtx) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! mulTab.lRsv ∧ X.c0 < chunksOf X.E ∧ reg st.data .rsp = X.F ∧
+@[expose] public def MRsv (T : Tab) (X : RCtx) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! T.lRsv ∧ X.c0 < chunksOf X.E ∧ reg st.data .rsp = X.F ∧
     st.data.df = false ∧ st.data.dmem = X.d0 ∧ reg st.data .rbx = X.sf ∧
     reg st.data .r12 = BitVec.ofNat 64 X.c0 ∧ reg st.data .r15 = BitVec.ofNat 64 (chunksOf X.E - X.c0) ∧
     reg st.data .rdi = X.hb
@@ -57,10 +59,10 @@ public section
 variable [Host]
 
 /-- **`MUL`'s resize's entry**: the chunk count against the table's. -/
-theorem mul_rsz_head {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
-    {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X)
+theorem tab_rsz_head {T : Tab} (hR : T.RszOk) {k : Nat} (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X)
     (hi : RInit rt S m0 K X X.d0) {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MR72 k rt S m0 K X st' ∨ MRsv X st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ MR72 k rt S m0 K X st' ∨ MRsv T X st' ∨
       MRszEnd k rt S m0 K X st') st := by
   obtain ⟨hpc, hrsp, hdf, hd0⟩ := h
   have hF := hy.frame
@@ -142,11 +144,11 @@ theorem mul_rsz_head {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Na
   have c_zero : (SBool.cmp .eq .W64 (.bin .and .W64 symC symC) (.lit 0)).eval env = decide (C = 0) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (symC.eval env) (symC.eval env)) (BitVec.ofNat 64 0) = _
     rw [hCs, and_self_apply, eq_apply hC64 (by decide)]
-  have hm0 : Match env (rszS mulTab.H) st.data := by
+  have hm0 : Match env (rszS T.H) st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, trivial⟩ ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
     · show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
       rw [hrsp, fb_add8]
-    · show env.load 0 88 8 = X.hb + BitVec.ofInt 64 (-(mulTab.H : Int))
+    · show env.load 0 88 8 = X.hb + BitVec.ofInt 64 (-(T.H : Int))
       rw [hsfv]
       exact (sf_of_hb0 hx.hbT).symm
   -- The equal case: the length stored again.
@@ -178,7 +180,7 @@ theorem mul_rsz_head {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Na
         exact congrArg (fun d ↦ Std.ExtHashMap.get? d q) hd0
     · have := wordAt_of_bytesAt (hm.bytesAt_write (r := 1) rfl (o := 16) (by omega) hw16)
       rwa [e80, hCs, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hC64] at this
-  refine walk_then hp mulTab_rszOk.rsz hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
+  refine walk_then hp hR.rsz hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- Fewer chunks: ruled out.
     rintro st' ⟨-, ⟨hc1, hc2, -⟩, -⟩
@@ -218,7 +220,7 @@ theorem mul_rsz_head {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Na
     refine .done _ (.inr (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 X.F),
       hm'.df.trans hdf, hdm.trans hd0, (hm'.regs .rbx _ rfl).trans hsfv, (hm'.regs .r12 _ rfl).trans hc0v,
       (hm'.regs .r15 _ rfl).trans hR15, (hm'.regs .rdi _ rfl).trans ?_⟩))
-    show BinOp.apply .add .W64 (env.load 0 88 8) (BitVec.ofNat 64 mulTab.H) = _
+    show BinOp.apply .add .W64 (env.load 0 88 8) (BitVec.ofNat 64 T.H) = _
     rw [hsfv, add_apply, hx.hbT]
   · -- More chunks, room: to the allocation's setup.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
@@ -236,10 +238,10 @@ theorem mul_rsz_head {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Na
 
 /-- **`MUL`'s reserve** (`.LBB507_191`): `do_reserve_and_handle` on the chunks' `Vec` for `end`'s chunks, then back to
 `.LBB507_116` with room, or a stop. -/
-theorem mul_rsv {k k2 : Nat} (hp : Placed mulTab.seg k) (hp2 : Placed mulTab.rsv k2) {rt : Runtime} {S : Nat}
+theorem tab_rsv {T : Tab} (hR : T.RszOk) {k k2 : Nat} (hp : Placed T.seg k) (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat}
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
-    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
-    {st : MachineState} (h : MRsv X st) :
+    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
+    {st : MachineState} (h : MRsv T X st) :
     Eventually (step1 Host.exe) (fun st' ↦ MR72 k rt S m0 K X st' ∨ AtStop st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
   have hF := hy.frame
@@ -254,8 +256,8 @@ theorem mul_rsv {k k2 : Nat} (hp : Placed mulTab.seg k) (hp2 : Placed mulTab.rsv
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
-  have hpc0 : st.pc = Host.addrOf (k2 + 0) := hpc.trans (hp2.label mulTab_rszOk.lRsv)
-  refine walk_then hp2 mulTab_rszOk.rsv hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
+  have hpc0 : st.pc = Host.addrOf (k2 + 0) := hpc.trans (hp2.label hR.lRsv)
+  refine walk_then hp2 hR.rsv hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro ⟨d1, pc1⟩ ⟨hm1, -, hpc1, hret1⟩
   have hpc1' : pc1 = Kraken.label! coreReserveSym := hpc1
   subst hpc1'
@@ -353,17 +355,17 @@ theorem mul_rsv {k k2 : Nat} (hp : Placed mulTab.seg k) (hp2 : Placed mulTab.rsv
       rw [List.mem_singleton] at hb
       subst hb
       exact frame_apart hF (by simp) fun i hi' hl ↦ hy.hdrLow _ (hHd i hi') hl
-    have hm2 : Match env2 (rsvPostS mulTab.H) st2.data := by
+    have hm2 : Match env2 (rsvPostS T.H) st2.data := by
       refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
       · show reg st2.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
         rw [hrsp2', fb_add8]
-      · show reg st2.data .rbx = X.hb + BitVec.ofInt 64 (-(mulTab.H : Int))
+      · show reg st2.data .rbx = X.hb + BitVec.ofInt 64 (-(T.H : Int))
         rw [hk .rbx (by simp), hrbx]
         exact (sf_of_hb0 hx.hbT).symm
     have e80 : X.hb + BitVec.ofNat 64 16 = X.hb + 16#64 := rfl
-    refine walk_then hp2 mulTab_rszOk.rsvPost hwf2.toWFRo ⟨trivial, trivial⟩ (hpc2.trans hret1) hm2 ⟨?_, trivial⟩
+    refine walk_then hp2 hR.rsvPost hwf2.toWFRo ⟨trivial, trivial⟩ (hpc2.trans hret1) hm2 ⟨?_, trivial⟩
     rintro ⟨d3, pc3⟩ ⟨hm3, -, hpc3⟩
-    have hpc3' : pc3 = Host.addrOf (k + 17) := hpc3.trans (hp.label mulTab_rszOk.lAlloc)
+    have hpc3' : pc3 = Host.addrOf (k + 17) := hpc3.trans (hp.label hR.lAlloc)
     subst hpc3'
     have hdm : d3.dmem = st2.data.dmem := hm3.dmem_eq hwf2 rfl
     refine .done _ (.inl ⟨rfl, hlt, σ', hc', hdm ▸ hs2, (hm3.regs .rsp _ rfl).trans (fb_add8 X.F),
@@ -380,34 +382,46 @@ theorem MRszEnd.of_cstart {k : Nat} {rt : Runtime} {S : Nat} {m0 : MachineData} 
   ⟨σ, hc, cp, hs, h1, h2, hr, .inl ⟨hpc, hC, h3, h4⟩⟩
 
 /-- From the setup (`.LBB507_116`): the allocation loop, to the copy's start, or a stop. -/
-theorem mul_r72_done {k k1 : Nat} (hp : Placed mulTab.seg k) (hp1 : Placed mulTab.fail k1) {rt : Runtime}
+theorem tab_r72_done {T : Tab} (hR : T.RszOk) (hM : MalOk T) {k k1 : Nat} (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
+    {rt : Runtime}
     {S : Nat} (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
-    (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) {st : MachineState} (h : MR72 k rt S m0 K X st) :
+    (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState} (h : MR72 k rt S m0 K X st) :
     Eventually (step1 Host.exe) (fun st' ↦ MRszEnd k rt S m0 K X st' ∨ AtStop st') st :=
-  Eventually.bind (mul_r72 hp hy hx h) fun _ h1 ↦
-    (mul_mal_loop' hp hp1 hmal hy hx h1.1 h1.2).mono fun _ h2 ↦ h2.imp_left fun h3 ↦ MRszEnd.of_cstart h3.1 h3.2
+  Eventually.bind (tab_r72 hR hp hy hx h) fun _ h1 ↦
+    (tab_mal_loop hR hM hp hp1 hmal hy hx h1.1 h1.2).mono fun _ h2 ↦ h2.imp_left fun h3 ↦ MRszEnd.of_cstart h3.1 h3.2
 
 /-- **The `MUL` table's chunks resized**, from the resize's start (`RStart`): to `MRszEnd` (with a chunk the copy's start
 `CStart mulCuts`, with none the job), or to a stop entry (an allocation fails). -/
+theorem tab_resize {T : Tab} (hR : T.RszOk) (hM : MalOk T) {k k1 k2 : Nat} (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
+    (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
+    {st : MachineState} (h : RStart k X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd k rt S m0 K X st' ∨ AtStop st') st := by
+  refine Eventually.bind (tab_rsz_head hR hp hy hx hi h) fun st1 h1 ↦ ?_
+  rcases h1 with h1 | h1 | h1
+  · exact tab_r72_done hR hM hp hp1 hmal hy hx h1
+  · refine Eventually.bind (tab_rsv hR hp hp2 hres hy hx hi h1) fun st2 h2 ↦ ?_
+    rcases h2 with h2 | h2
+    · exact tab_r72_done hR hM hp hp1 hmal hy hx h2
+    · exact .done _ (.inr h2)
+  · exact .done _ (.inl h1)
+
+
+/-- **The `MUL` table's chunks resized** (`tab_resize` at the `MUL` table's code). -/
 theorem mul_resize {k k1 k2 : Nat} (hp : Placed mulTab.seg k) (hp1 : Placed mulTab.fail k1)
     (hp2 : Placed mulTab.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd k rt S m0 K X st' ∨ AtStop st') st := by
-  refine Eventually.bind (mul_rsz_head hp hy hx hi h) fun st1 h1 ↦ ?_
-  rcases h1 with h1 | h1 | h1
-  · exact mul_r72_done hp hp1 hmal hy hx h1
-  · refine Eventually.bind (mul_rsv hp hp2 hres hy hx hi h1) fun st2 h2 ↦ ?_
-    rcases h2 with h2 | h2
-    · exact mul_r72_done hp hp1 hmal hy hx h2
-    · exact .done _ (.inr h2)
-  · exact .done _ (.inl h1)
+    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd k rt S m0 K X st' ∨ AtStop st') st :=
+  tab_resize mulTab_rszOk mulMalOk hp hp1 hp2 hmal hres hy hx hi h
 
 end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rsz_head
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rsv
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_rsz_head
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_rsv
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.tab_resize
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_resize
