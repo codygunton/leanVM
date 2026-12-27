@@ -31,7 +31,7 @@ structure XDrainFacts (Sd : Nat) (C : CallG) (n : Nat) (md : MachineData) : Prop
   entry : WordAt md.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 0
   exited : WordAt md.dmem (C.p + BitVec.ofNat 64 poolExited) 8 0
   cell : WordAt md.dmem C.cell 8 0
-  slot : WordAt md.dmem (Tbl.vt .xor + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! (Tbl.kind .xor).trampoline).toBitVec.toNat
+  vtSlot : WordAt md.dmem (Tbl.vt .xor + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! (Tbl.kind .xor).trampoline).toBitVec.toNat
   vtNw : NoWrap (Tbl.vt .xor) (vtableCall + 8)
   rdi : reg md .rdi = C.p
   df : md.df = false

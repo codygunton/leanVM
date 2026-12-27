@@ -28,7 +28,7 @@ theorem XDrainFacts.drainPre {n : Nat} {md : MachineData} (f : XDrainFacts Sd C 
       WordAt md.dmem (reg md .rdi + BitVec.ofNat 64 poolExited) 8 0 := by
   rw [f.rdi]
   exact ⟨drainPre_of f.rdi f.stack f.align f.topo f.noWrap f.counter
-    (jobAt_of f.data0 f.data f.vtable f.tasks f.slot f.vtNw) f.cell (by have := f.two; omega) f.df, f.entry, f.exited⟩
+    (jobAt_of f.data0 f.data f.vtable f.tasks f.vtSlot f.vtNw) f.cell (by have := f.two; omega) f.df, f.entry, f.exited⟩
 
 end
 
