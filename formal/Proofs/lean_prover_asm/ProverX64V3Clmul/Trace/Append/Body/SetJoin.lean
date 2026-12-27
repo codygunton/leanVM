@@ -54,12 +54,15 @@ theorem pool_init (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : Pool
   exact (static_at h w (.inr (.inl (inRange_off0 (show 8 + i < poolStaticBytes by unfold poolStaticBytes; omega)
     (by decide))))).1
 
-/-- **The `SET` table's `POOL` test** (x86-64): from block 309 with memory `d`, the lock (block 310) with the memory still `d`,
-RSP and DF kept. -/
-theorem set_pool_test {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (w : PoolWay rt C m σ l d) {st : MachineState} (hpc : st.pc = Host.addrOf (K0 + b309Offset + 0))
+/-- **A table's `POOL` test** (x86-64), at a segment `seg` placed at `K` whose walk has the test's two leaves: from memory `d`, the
+lock (directive 3) with the memory still `d`, RSP and DF kept. `POOL`'s setup is not reached. -/
+theorem pool_test_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {S0 S1 : SState} {lp : Label}
+    (hw1 : run seg (jumpTable seg) [3] 0 xpoolS =
+      some [{ conds := [(cOnce, true)], S := S0, stop := .out lp }, { conds := [(cOnce, false)], S := S1, stop := .at 3 }])
+    (hmem : S1.mem = []) (hrsp : S1.reg .rsp = some (.reg .rsp)) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
+    (w : PoolWay rt C m σ l d) {st : MachineState} (hpc : st.pc = Host.addrOf (K + 0))
     (hd : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b310Offset) ∧ st'.data.dmem = d ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K + 3) ∧ st'.data.dmem = d ∧
       reg st'.data .rsp = reg st.data .rsp ∧ st'.data.df = st.data.df) st := by
   subst hd
   obtain ⟨hmS, -⟩ := poolStatic h hT w
@@ -75,12 +78,22 @@ theorem set_pool_test {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt
     have : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 0 8 4) (env.load 0 8 4)) (BitVec.ofNat 64 0)) = true := hc
     rw [hL] at this
     exact absurd this (by decide)
-  refine walk_then (spoolSeg_placed hcode) wSPool hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine walk_then hp hw1 hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     exact absurd hc1 once_of
   · rintro ⟨dd, pc⟩ ⟨hm', -, hpc'⟩
-    exact .done _ ⟨Eq.trans hpc' (by rw [Nat.add_assoc K0 b309Offset 3, slock_eq]), hm'.dmem_eq_ro hwf rfl,
-      hm'.regs .rsp _ rfl, hm'.df⟩
+    exact .done _ ⟨hpc', hm'.dmem_eq_ro hwf hmem,
+      hm'.regs .rsp _ hrsp, hm'.df⟩
+
+/-- **The `SET` table's `POOL` test** (x86-64): from block 309 with memory `d`, the lock (block 310) with the memory still `d`,
+RSP and DF kept. -/
+theorem set_pool_test {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
+    (w : PoolWay rt C m σ l d) {st : MachineState} (hpc : st.pc = Host.addrOf (K0 + b309Offset + 0))
+    (hd : st.data.dmem = d) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b310Offset) ∧ st'.data.dmem = d ∧
+      reg st'.data .rsp = reg st.data .rsp ∧ st'.data.df = st.data.df) st :=
+  (pool_test_run (spoolSeg_placed hcode) wSPool rfl rfl h hT w hpc hd).mono fun _ h ↦
+    ⟨h.1.trans (by rw [Nat.add_assoc K0 b309Offset 3, slock_eq]), h.2⟩
 
 end
 
@@ -89,4 +102,5 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.pool_init
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.pool_test_run
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_pool_test
