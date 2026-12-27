@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.OnceCall
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.OnceOwner
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 
 /-!
@@ -14,8 +15,8 @@ thread's write inside the move:
 
 - `begin_run`: from a state with `OnceBeginIn`, the code gets to the closure's entry, the word `1`, in a state of the
   move's post. The call is then open (`Opened`): the frame holds what the code reads after the closure;
-- `end_run`: from a state with `OnceEndIn` in an open call, the code gets to a state of the move's post. The word there
-  is `1`, or `5` when a caller waits. From `5` the code calls the futex wake: its contract is a premise
+- `end_lone`, `end_run`: from a state with `OnceEndIn` in an open call, the code gets to a state of the move's post. The
+word there is `1`, or `5` when a caller waits. From `5` the code calls the futex wake: its contract is a premise
   (`FutexWakeSpec`),
   with the slot of `syscall`. Between the begin and this state other threads may have run: only the registers, the
   frame and the word RUNNING are asked;
@@ -258,6 +259,30 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
       omega
     · exact .inl h
 
+/-- **The publication, no caller waiting**: from a state with `OnceEndIn` in the open call `o` and the word `1`, the
+pinned code gets to a state of the move's post. It asks that the call's stack is mapped. -/
+theorem end_lone (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho : Opened k rt o)
+    {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (h : OnceEndIn Rd Wr o st post)
+    (hstk : ∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome)
+    (h1 : WordAt st.data.dmem (reg o.m .rdi) 4 1) : Eventually (step1 Host.exe) post st := by
+  obtain ⟨σ, f, hpre, h3, hmt, hra⟩ := ho
+  obtain ⟨hpc, hrsp2, hsv, hdf, hfr, -, -, -, hpost⟩ := h
+  have hcb := callback hpre h3 hmt
+  obtain ⟨h112, hR, htop⟩ := frame_toNat hpre.1
+  have hw : WordAt st.data.dmem (onceStateAt o.m) 4 0 := hcb.2.2.1.of_agree fun i hi ↦ hfr _ (by
+    have hst : (onceStateAt o.m).toNat = (rspOf o.m).toNat - 72 :=
+      ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (r := rspOf o.m) (S := 72) (by omega)
+    have hd : (rspOf o.m - rspOf o.m1).toNat = 112 := by rw [hcb.2.2.2]; bv_omega
+    rw [hd, hcb.2.2.2, inRange_iff (by omega), toNat_add_of_lt (by omega)]
+    omega)
+  refine Eventually.mono (back_run hp hpre h3 hmt (hpc.trans hra) hrsp2 hsv (fun p h _ ↦ hfr p h)
+    (fun i hi ↦ hstk _ (stack_in hpre.1 (inRange_add hi))) h1 hw) fun v hv ↦ ?_
+  have hs : SameOutside st.data.dmem v.data.dmem fun p ↦
+      InRange (reg o.m .rdi) 4 p ∨ scratch o.m (o.S + onceFrame) p := fun p h ↦ hv.same p fun h' ↦
+    h (h'.imp_right fun h ↦ (frame_scratch hpre.1 h).1)
+  exact hpost v hv.pc hv.rsp hv.saved (hv.df.trans hdf) hv.kept
+    (HoleKept.of_sameOutside hs fun p h ↦ h.elim h1.1.isSome_of_inRange fun h ↦ hstk p (ret_of_scratch h)) hv.word hs
+
 /-- **The publication**: from a state with `OnceEndIn` in the open call `o`, the pinned code gets to a state of the
 move's post. Besides the move it asks what the code needs when a caller waits: the call's stack mapped (`Conf.Good` has
 it of a footprint, and `OnceEndIn` has the stack in the claim's), the GOT slot of `syscall` with its value (no claim
@@ -267,8 +292,8 @@ theorem end_run (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho :
     (hstk : ∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome)
     (hsys : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat) {Sw : Nat}
     (hwake : FutexWakeSpec Sw) (hS : Sw ≤ o.S) : Eventually (step1 Host.exe) post st := by
-  obtain ⟨σ, f, hpre, h3, hmt, hra⟩ := ho
-  obtain ⟨hpc, hrsp2, hsv, hdf, hfr, hrun, -, -, hpost⟩ := h
+  obtain ⟨σ, f, hpre, h3, hmt, hra⟩ := id ho
+  obtain ⟨hpc, hrsp2, hsv, hdf, hfr, hrun, -, -, hpost⟩ := id h
   have hcb := callback hpre h3 hmt
   have hk : FrameKept o.m o.m1 st.data.dmem := fun p h _ ↦ hfr p h
   obtain ⟨h112, hR, htop⟩ := frame_toNat hpre.1
@@ -285,15 +310,14 @@ theorem end_run (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho :
         rw [ProverX64V3Clmul.KeccakGkr.scratch_iff hpre.1.1.1] at h
         exact (scratchRet_iff hpre.1.1.1 htop).mpr (by omega))) hv.word hv.same
   rcases hrun with h1 | h5
-  · exact Eventually.mono (back_run hp hpre h3 hmt (hpc.trans hra) hrsp2 hsv hk
-      (fun i hi ↦ hstk _ (stack_in hpre.1 (inRange_add hi))) h1 hw) fun v hv ↦
-        hret v { hv with same := fun p h ↦ hv.same p fun h' ↦ h (h'.imp_right fun h ↦ (frame_scratch hpre.1 h).1) }
+  · exact end_lone hp ho h hstk h1
   · exact Eventually.mono (wake_run hp hpre h3 hmt (hpc.trans hra) hrsp2 hsv hk hdf hstk h5 hw hsys hwake hS) hret
 
 end
 
 #guard_axioms begin_run
 #guard_axioms done_run
+#guard_axioms end_lone
 #guard_axioms end_run
 
 end ProverAsm.Runtime.OnceWalk
