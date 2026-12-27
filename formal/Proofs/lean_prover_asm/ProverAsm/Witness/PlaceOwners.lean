@@ -12,12 +12,13 @@ literals, for each module alone. The check that all are different, and that no d
 small numbers.
 
 - `owners_ok`: different rests mean different owners, and a label with another rest has another owner.
+- `owners_lib`: the same, with the owners of one more program's labels.
 - `all_of_chunks`: what holds for each chunk of a list holds for the list.
 -/
 
 namespace ProverAsm.Witness.PlaceOwners
 
-open NativeRustcX64 ProverAsm.Witness.SeqHost
+open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Witness.SeqHost
 
 @[expose] public section
 
@@ -36,6 +37,25 @@ theorem owners_ok {M : Nat} {fs : List Fn} {rs ks : List Nat} (hr : rests M fs =
   exact ⟨List.Pairwise.of_map (fun o ↦ Nat.mod o M) (fun _ _ hk he => hk (congrArg (fun o ↦ Nat.mod o M) he)) h.1,
     fun l hl hm => (h.2.2 _ hl).1 (List.mem_map.mpr ⟨_, hm, rfl⟩)⟩
 
+/-- `owners_ok` with the rests `ls` of other owners in front: the functions own none of them, and none is in `ks`. -/
+theorem owners_lib {M : Nat} {fs : List Fn} {ls rs ks : List Nat} (hr : rests M fs = rs)
+    (hs : Bits.scanOwn M ks (ls ++ rs) 0 = true) :
+    (fs.flatMap (·.own)).Nodup ∧ (∀ l : Label, Nat.mod (ownOf l) M ∈ ks → ownOf l ∉ fs.flatMap (·.own)) ∧
+      (∀ l : Label, Nat.mod (ownOf l) M ∈ ls → ownOf l ∉ fs.flatMap (·.own)) ∧ ∀ r ∈ ks, r ∉ ls := by
+  subst hr
+  have h := Bits.scanOwn_sound hs
+  obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp h.1
+  exact ⟨List.Pairwise.of_map (fun o ↦ Nat.mod o M) (fun _ _ hk he => hk (congrArg (fun o ↦ Nat.mod o M) he)) h2,
+    fun l hl hm => (h.2.2 _ hl).1 (List.mem_append_right _ (List.mem_map.mpr ⟨_, hm, rfl⟩)),
+    fun l hl hm => h3 _ hl _ (List.mem_map.mpr ⟨_, hm, rfl⟩) rfl,
+    fun r hk hm => (h.2.2 r hk).1 (List.mem_append_left _ hm)⟩
+
+/-- Labels with different rests are different. -/
+theorem labels_nodup {M : Nat} {ls : List Label}
+    (h : Bits.scanOwn M [] (ls.map fun l ↦ Nat.mod (labelKey l) M) 0 = true) : ls.Nodup :=
+  List.Pairwise.of_map (fun l ↦ Nat.mod (labelKey l) M)
+    (fun _ _ hk he => hk (congrArg (fun l ↦ Nat.mod (labelKey l) M) he)) (Bits.scanOwn_sound h).1
+
 theorem all_of_chunks {α : Type} {L : List α} {n K : Nat} {p : α → Prop} (hn : 0 < n) (hl : L.length ≤ n * K)
     (h : ∀ i, i < K → ∀ x ∈ (L.drop (n * i)).take n, p x) : ∀ x ∈ L, p x := by
   intro x hx
@@ -47,6 +67,8 @@ theorem all_of_chunks {α : Type} {L : List α} {n K : Nat} {p : α → Prop} (h
 end
 
 #guard_axioms owners_ok
+#guard_axioms owners_lib
+#guard_axioms labels_nodup
 #guard_axioms all_of_chunks
 
 end ProverAsm.Witness.PlaceOwners
