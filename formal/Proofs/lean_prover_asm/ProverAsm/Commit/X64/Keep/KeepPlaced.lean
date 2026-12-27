@@ -25,23 +25,24 @@ open ProverAsm.Contract.Commit (TransformSpecOnce)
 @[expose] public section
 
 section
-variable [Host] {kc ka ki kk kq kl kh kf S0 : Nat} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {S0 : Nat} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **The sink's code, its callees placed** (`KeepSink`), from the contracts of `Once::call`, `calloc`, `memset` and
 `memcpy`, for each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
 tables and slots in its memory (`ReadImage`). -/
-theorem keepSink_placed (hk : SinkPlaced kc ka ki kk kq kl kh kf) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
+theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
     (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hRI : ReadImage m0) : KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 :=
   fun _ σ d hps _ hcx _ hg hah ↦
+    have hc := Absorb.AbsorbCode.of_placed hk
     have hs := ⟨h, hS, hRI, ⟨σ, d, hps, hg⟩, hcx, hah⟩
-    ⟨sinkSpec_callees hk hcall hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hk hb hSs hs⟩
+    ⟨sinkSpec_callees hc hcall hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hb hSs hs⟩
 
 /-- **What `commit_keeping`'s proof leaves open** (`KeepOpen`), from the same premises, with the sink's read-only memory
 from the loaded image (`ImageSource`). `CommitPre` does not give it. -/
-theorem keepOpen_image (hk : SinkPlaced kc ka ki kk kq kl kh kf) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
+theorem keepOpen_image (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
     (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hI : ImageSource S σ0 T cell sc m0) : KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0 :=
@@ -55,14 +56,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 /-- **`commit_keeping`'s contract from the starts that hold the sink's read-only memory, with the sink's code placed.**
 The batch width is `4`. The premises that are left:
 
-- the placed code: `commit_keeping`'s, and the sink's eight functions (`SinkPlaced`);
+- the placed code: `commit_keeping`'s, and the sink's with that of its callees (`CodePlaced absorbCode`);
 - the contracts of `commit_keeping`'s callees: `NewSpec`, `StandardSpec`, `MallocSpec`, `FreeSpec`, `MemcpySpec`,
   `FinishSpec`, and `TransformSpecOnce InHole`, which has no proof yet;
 - the contracts of the sink's callees in the C library: `OnceCallSpec`, `CallocSpec`, `MemsetSpec`, `MemcpySpec`;
 - the bounds between the stacks;
 - at the start: `CommitPre`, and what it does not give: `ood_sample`'s premises (`OodEntry`, for `IN_TASK`), and the
   read-only memory in place (`ReadPlaced`, `ReadImage`). -/
-theorem keep_spec_placed {kc ka ki kk kq kl kh kf : Nat} (hk : SinkPlaced kc ka ki kk kq kl kh kf)
+theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {cell tb : BitVec 64} {off : Nat}
     {Sn Sd Sa Sf Sm Sx Sr Ss S0 : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)

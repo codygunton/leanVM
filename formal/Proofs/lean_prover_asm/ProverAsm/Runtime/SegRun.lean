@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.SegQuiet
+public import Bridge.ProverAsm.Statement.Runtime.Pool
 import ProverAsm.Heavy
 
 /-!

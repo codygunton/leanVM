@@ -3,7 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.RunSink
 public import ProverAsm.Commit.X64.Keep.RunWin
 public import ProverAsm.Commit.X64.Keep.SinkCall
-public import ProverAsm.Commit.X64.Absorb.Placed
+public import ProverAsm.Commit.X64.Absorb.CodePlaced
 import ProverAsm.Heavy
 
 /-!
@@ -14,7 +14,8 @@ import ProverAsm.Heavy
 builder. `absorb`'s whole-call precondition does not hold there (`not_absorbPre_claimed`, `Keep/AbsorbSeq.lean`), so
 `absorb_spec_stack` does not apply. The run is cut at its atomic accesses instead (`SinkCodeStepsOnce`).
 
-- `SinkPlaced`: the placements of the eight functions that the sink runs, one field for each.
+- The premise on the code is `Absorb.AbsorbCode` (`Absorb/CodePlaced.lean`): the sink, `absorb` and its callees are
+  placed.
 - `SinkSite`: what the call sites have: the commitment's entry (`CommitPre`), the sink's read-only memory (`ReadImage`),
   the pins and the context of the windows' loop, and the place of the model's flags in the hole.
 - `sinkRealized_callees`, `winRealized_callees`: the sink's code realizes the claims' steps on each window for each
@@ -41,19 +42,6 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 @[expose] public section
 
-/-- **The placed code of the sink**: the closure at `kc`, `absorb` at `ka`, `OnceLock::initialize` at `ki`, the
-initializer's closure at `kk`, `complete` at `kq`, `LeafHasher::hash` at `kl`, `hash_many_from_state_uninit` at `kh`,
-`keccak_f` at `kf`. -/
-structure SinkPlaced [Host] (kc ka ki kk kq kl kh kf : Nat) : Prop where
-  closure : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc
-  absorb : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka
-  init : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki
-  flags : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kk
-  complete : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq
-  leaf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.LeafHasherHash.code kl
-  hashMany : NativeRustcX64.Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh
-  keccak : NativeRustcX64.Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf
-
 /-- **Each callee of `absorb` fits below its frame**, in `absorbStack S0` bytes: `OnceLock::initialize`, `complete` with
 its call of `hash_many_from_state_uninit`, and `LeafHasher::hash`. -/
 theorem absorbStack_fits {S0 Ss : Nat} (h : Absorb.absorbStack S0 ≤ Ss) :
@@ -67,7 +55,7 @@ theorem absorbStack_fits {S0 Ss : Nat} (h : Absorb.absorbStack S0 ≤ Ss) :
 
 section
 variable [Host] {rt : Runtime} {S Ss S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {kc ka ki kk kq kl kh kf w : Nat}
+  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **What a call site of the sink has**: `commit_keeping`'s entry `m0`, the sink's read-only memory in place there, the
 pins and the context of the windows' loop, and the model's flags at `a`, in the hole. `flags` is the gap of unmapped
@@ -89,7 +77,7 @@ theorem SinkSite.run (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) (
 
 /-- **The sink's code realizes the published claims' steps on the window `w`, its callees placed.** The calls run at the
 same time on the pool's `T` threads. -/
-theorem sinkRealized_callees (hk : SinkPlaced kc ka ki kk kq kl kh kf) (hb : rt.budget ≤ S0)
+theorem sinkRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
     SinkStepsRealizedOnce InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
       (readJ m0 4 pin) (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
@@ -99,30 +87,35 @@ theorem sinkRealized_callees (hk : SinkPlaced kc ka ki kk kq kl kh kf) (hb : rt.
       (readPReady cx σ0 T sc 4 m0 msg pin a w)
       (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc)) := by
   obtain ⟨h1, h2, h3⟩ := absorbStack_fits hSs
+  obtain ⟨_, hpc⟩ := hk.sink
+  obtain ⟨_, hpa⟩ := hk.absorb
+  obtain ⟨_, hpi⟩ := hk.onceInit
+  obtain ⟨_, hpf⟩ := hk.onceClosure
+  obtain ⟨_, hpm⟩ := hk.complete
   exact sinkStepsRealizedOnce_read (h.run (Nat.le_trans (Nat.le_add_left _ _) h3)) h.hole
-    ⟨hk.closure, hk.absorb, hk.init, hk.flags, hb, h1⟩ hk.complete h2 hb
-    (LeafHash.leaf_hash_specIn_placed hk.leaf hk.hashMany hk.keccak) h3 hb
-    (ProverAsm.Keccak.X64.HashMany.hash_many_specIn hk.hashMany hk.keccak) (Nat.le_refl _)
+    ⟨hpc, hpa, hpi, hpf, hb, h1⟩ hpm h2 hb (hk.leafHashIn S0) h3 hb (hk.hashManyIn S0) (Nat.le_refl _)
 
 /-- **`sinkRealized_callees` in the form that `transform`'s call takes** (`WinRealizedOnce`). -/
-theorem winRealized_callees (hk : SinkPlaced kc ka ki kk kq kl kh kf) (hb : rt.budget ≤ S0)
+theorem winRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
     WinRealizedOnce InHole rt Ss σ0 T sc 4 m0 msg cx pin a w := by
   obtain ⟨σp, dp, hps, -⟩ := h.flags
   exact ⟨sinkL m0 (ctrWords m0 pin), (· = lockWord m0), sinkL_ctr_aligned hps, sinkRealized_callees hk hb hSs h⟩
 
 /-- **The sink's contract, its callees placed**, from the contracts of `Once::call`, `calloc`, `memset` and `memcpy`. -/
-theorem sinkSpec_callees (hk : SinkPlaced kc ka ki kk kq kl kh kf) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
+theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
     (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
     (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
     SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) := by
   obtain ⟨h1, h2, h3⟩ := absorbStack_fits hSs
   obtain ⟨σp, dp, hps, hg⟩ := h.flags
-  have hhm := ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hk.hashMany hk.keccak hmc
+  obtain ⟨_, hpc⟩ := hk.sink
+  obtain ⟨_, hpa⟩ := hk.absorb
+  obtain ⟨_, hpi⟩ := hk.onceInit
+  obtain ⟨_, hpf⟩ := hk.onceClosure
   have h4 : S0 ≤ leafHashStack S0 := by unfold leafHashStack; omega
-  exact sinkSpec_call hk.closure hk.absorb hk.init hk.flags hcall hcal
-    (Complete.complete_spec hk.complete hhm (Nat.le_refl _)) (LeafHash.leaf_hash_correct hk.leaf ⟨hhm, hms, hmc⟩) hhm
-    hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3 (by omega) (by omega) h2
+  exact sinkSpec_call hpc hpa hpi hpf hcall hcal (hk.complete_spec hmc (Nat.le_refl _)) (hk.leafHash_spec hms hmc)
+    (hk.hashMany_spec hmc) hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3 (by omega) (by omega) h2
 
 end
 
