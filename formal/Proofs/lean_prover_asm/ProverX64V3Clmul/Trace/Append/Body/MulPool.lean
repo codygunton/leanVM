@@ -460,11 +460,12 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
 
 /-- **Between the `XOR` table's inline path and the `MUL` table's start** (`.LBB507_105`, `AtXDropped`), with two threads or
-more: the dispatch lock free and `Pool::entry` closed, as at the entry (`PoolAt`'s lock word, `PoolPre.closed`). The `Pool`'s
+more: the dispatch lock free, `Pool::entry` closed and the result mutex free, as at the entry (`PoolAt`'s lock, mutex and
+payload words, `PoolPre.closed`). The `Pool`'s
 bytes are the entry's: the head's (`XHead.poolMem`), none of what the inline path writes (`XHead.endW`: they are not `XLoose`),
 and kept by the frees (mapped, not the runtime's, off the stack, in no freed block). -/
 theorem AtXDropped.free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {st : MachineState}
-    (hs : AtXDropped K0 rt S C m st) : LockFree C st.data.dmem ∧ EntryClosed C st.data.dmem := by
+    (hs : AtXDropped K0 rt S C m st) : LockFree C st.data.dmem ∧ EntryClosed C st.data.dmem ∧ ResultFree C st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, -⟩ := hs
   obtain ⟨⟨-, -, -, -, hk2, hs2, -⟩, -⟩ := hx
   have hP := h.toAppendCallPre
@@ -515,11 +516,13 @@ theorem AtXDropped.free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {st
       · exact (x2.keepAt m1 o1 stk nt).1
     rw [e2, e1, eE]
     exact r.poolMem h hT q hpm
-  obtain ⟨-, -, -, -, hlock, -⟩ := PP.pool
+  obtain ⟨-, -, -, -, hlock, hmu, hpay, -⟩ := PP.pool
   exact ⟨(LockFree.of_five hlock).of_agree fun q hq ↦ keep q
       (BarFix.sub hq (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)),
     (show EntryClosed C m.dmem from PP.closed).of_agree fun q hq ↦ keep q
-      (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
+      (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)),
+    (⟨hmu, hpay⟩ : ResultFree C m.dmem).of_agree fun q hq ↦ keep q
+      (BarFix.sub hq (show 544 + 16 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
 
 end
 
@@ -546,7 +549,7 @@ theorem xor_mulPoolWin {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) 
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT
-  refine (xor_mulStart hd h hfree hcode hpT h56 hbud ho r x).bind fun s1 ⟨stD, l2, σL, h1, hown, hit, hlf, hcl⟩ ↦ ?_
+  refine (xor_mulStart hd h hfree hcode hpT h56 hbud ho r x).bind fun s1 ⟨stD, l2, σL, h1, hown, hit, hlf, hcl, _⟩ ↦ ?_
   refine (mul_start_pub hcode hgrow hmal hres h h1 hown hit).bind fun s2 h2 ↦ ?_
   rcases h2 with ⟨σT', d0, hv', hE, h2 | h2⟩ | h2
   · exact .done _ (.inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inl h2⟩)

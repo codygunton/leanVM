@@ -92,8 +92,9 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 (`XPoolDroppedW`, at `.LBB507_105`) for the runtime `σ2` and the lines `l2` that the pool contract's `DrainEnd` returns from the
 view `md` of `drain`'s call, with the release `XRelW` to `.LBB507_95` (`s95`) and the lines none of the `MUL` table's blocks
 or a later table's (`LinesOff`), the code reaches `MulStartAt` for the frees' last runtime and the lines `l2`, with `IN_TASK`
-`0` at the frees' end (the fix-up's, which the frees keep), and there the dispatch lock free (`XHead.lockFreeOut`) and
-`Pool::entry` closed (the dispatch's `Waited` at the wait's end `dout`, `XRelW.closed`), both kept by the fix-up and the frees. -/
+`0` at the frees' end (the fix-up's, which the frees keep), and there the dispatch lock free (`XHead.lockFreeOut`),
+`Pool::entry` closed (the dispatch's `Waited` at the wait's end `dout`, `XRelW.closed`) and the result mutex free with no
+payload (`XHead.resultFreeOut`), all kept by the fix-up and the frees. -/
 theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     {mL mW md0 md : MachineData}
     (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW)
@@ -107,7 +108,8 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     (hpc95 : s95.pc = Kraken.label! ".LRowSetAppend_95")
     (hD : XPoolDroppedW K0 rt S C m hv hc dp cp σ2 l2 s95 stD) (hlo : LinesOff C l2 .mul) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m stD.data σL l2 st' ∧ ¬ σL.own C.it ∧
-      WordAt stD.data.dmem C.it 1 0 ∧ LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem) stD := by
+      WordAt stD.data.dmem C.it 1 0 ∧ LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem ∧
+      ResultFree C stD.data.dmem) stD := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have PP := h.pool hT
@@ -485,7 +487,9 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       (XHead.lockFreeOut h hT r x w hk hsm hrsp hrdi hjob hE hR).of_agree fun q hq ↦ poolKeep q
         (BarFix.sub hq (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)),
       (hR.closed hWt.choose_spec).of_agree fun q hq ↦ poolKeep q
-        (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
+        (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)),
+      (XHead.resultFreeOut h hT r x w hk hsm hrsp hrdi hjob hE hR).of_agree fun q hq ↦ poolKeep q
+        (BarFix.sub hq (show 544 + 16 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
 
 end
 
@@ -495,7 +499,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **The pooled `XOR` publication from its opening `o` to the `MUL` table's tasks' loop's start** (x86-64): `xor_dropW`'s
 chain (`AtXOpen.winW`, the view of `o`, `xor_release'`'s `DrainEnd` and `Woken`, `XHead.poolDrop`), then
 `XHead.poolMulStart` at the frees' end `stD`, for the frees' last runtime and the lines `l2` that `DrainEnd` returns, with
-`IN_TASK` `0`, the dispatch lock free and `Pool::entry` closed at `stD`. -/
+`IN_TASK` `0`, the dispatch lock free, `Pool::entry` closed and the result mutex free at `stD`. -/
 theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
@@ -504,7 +508,7 @@ theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL : RtState),
       MulStartAt K0 rt S C m stD.data σL l2 s ∧ ¬ σL.own C.it ∧ WordAt stD.data.dmem C.it 1 0 ∧
-        LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem) o := by
+        LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem) o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT

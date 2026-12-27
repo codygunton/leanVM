@@ -98,7 +98,7 @@ theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
   obtain ⟨hrsp', hr13', hrbp', hdf', h24⟩ := xor_wait_out hcode hI hpc
   rw [e] at hA J1 hI hvals
   rw [← e] at hWt
-  obtain ⟨hmF, hmP, hmG⟩ := xpost_mapped (k := K0) hA hc J1 hI hE
+  obtain ⟨hmF, hmP, hmG⟩ := xpost_mapped hA hc J1 hI hE
   rw [hsp] at hmF
   rw [← e] at hmP
   have hout : XOut K0 C.p C.F st := {

@@ -130,7 +130,7 @@ theorem xpost_mapped {k : Nat}
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m (xwaitCtx (reg m .rdi) m).Slot priv out J₀ I stop)
     (hc : Confined eff W R cell)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m (xwaitCtx (reg m .rdi) m).Slot priv stop stk mem) Jb R W)
-    {st : MachineState} (hI : Quiet.Inv (xwaitCtx (reg m .rdi) m) (k + b57Offset) xwaitTable st)
+    {tab : List (Nat × AS)} {st : MachineState} (hI : Quiet.Inv (xwaitCtx (reg m .rdi) m) k tab st)
     (hE : ∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ'
       lines') :
     Mapped st.data.dmem (rspOf m + 8#64 + BitVec.ofNat 64 24) 8 ∧

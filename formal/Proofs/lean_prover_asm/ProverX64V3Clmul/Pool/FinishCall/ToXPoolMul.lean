@@ -13,7 +13,8 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (AppendCallSite)
-open ProverX64V3Clmul.Trace.Append.Body (AtXInline EntryClosed LockFree MulStartAt PoolWay append_xopen xor_mulStart)
+open ProverX64V3Clmul.Trace.Append.Body (AtXInline EntryClosed LockFree MulStartAt PoolWay ResultFree append_xopen
+  xor_mulStart)
 
 public section
 
@@ -21,7 +22,8 @@ public section
 (x86-64). From `L567` (directive `3625`) the code reaches a stop entry (`AtStop`; nothing is said of why), the inline path
 (`AtXInline`, `.LBB507_66`, with `PoolWay` there), or, after the pooled dispatch, the release, the fix-up and the frees
 (`xor_mulStart`), the `MUL` table's tasks' loop's start (`MulStartAt` for the frees' last runtime and the lines `lOut` that
-`DrainEnd` returns, with `IN_TASK` `0`, the dispatch lock free and `Pool::entry` closed at the frees' end `stD`). The entry
+`DrainEnd` returns, with `IN_TASK` `0`, the dispatch lock free, `Pool::entry` closed and the result mutex free at the frees'
+end `stD`). The entry
 `m`, called from directive `4663`, had `AppendCallSite` for the caller's values `F.callG m2 l2 σ' pp`. The premises are
 `finish_to_xpooldropW`'s. NOTHING ON THIS BASE SUPPLIES `hpcs`. -/
 theorem finish_to_xmulstart [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}
@@ -45,7 +47,7 @@ theorem finish_to_xmulstart [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fin
         ((∃ (stD : MachineState) (lOut : Nat → BitVec 64 × Nat) (σL : RtState),
             MulStartAt ka rt F.Sap (F.callG m2 l2 σ' pp) m stD.data σL lOut st' ∧ ¬ σL.own (F.callG m2 l2 σ' pp).it ∧
             WordAt stD.data.dmem (F.callG m2 l2 σ' pp).it 1 0 ∧ LockFree (F.callG m2 l2 σ' pp) stD.data.dmem ∧
-            EntryClosed (F.callG m2 l2 σ' pp) stD.data.dmem) ∨
+            EntryClosed (F.callG m2 l2 σ' pp) stD.data.dmem ∧ ResultFree (F.callG m2 l2 σ' pp) stD.data.dmem) ∨
           (AtXInline rt F.Sap (F.callG m2 l2 σ' pp) m st' ∧
             (2 ≤ F.T → ∃ σ, PoolWay rt (F.callG m2 l2 σ' pp) m σ l2 st'.data.dmem)))) st := by
   have h56 : 56 ≤ F.Sd := by omega
