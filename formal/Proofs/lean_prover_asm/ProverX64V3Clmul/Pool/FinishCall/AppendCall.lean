@@ -322,9 +322,11 @@ theorem Here.callSite (hpcs : F.SrcPcs) : AppendCallSite rt F.Sap F.Sw F.Sd (F.c
   have scrOff : ∀ {q i}, i < F.T → InScratch (scratchCell (F.tbs i) F.off) (l2 i) q →
       F.Old q → OffRt F.σ F.T F.tbs F.off F.lines q → False := fun {q i} hi hs ho hr ↦
     hs.elim (fun hs ↦ hr.2.2 i hi (.inl hs)) fun hs ↦ ho.1 (H.line_rt hi hs)
-  refine { toAppendCallPre := ?_, entry := fun hT tb ↦ H.entry hT tb, tb0 := fun _ ↦ rfl, lateVt := fun hT tb i hi hl ↦ ?_ }
-  swap
+  refine { toAppendCallPre := ?_, entry := fun hT tb ↦ H.entry hT tb, tb0 := fun _ ↦ rfl,
+           lateVt := fun hT tb i hi hl ↦ ?_, lateTls := fun hT i hi hl ↦ ?_ }
+  rotate_left
   · exact ((h.vt_firm tb (inRange_add (by decide) hi)).1.pool hT).2 (lateMem_same H.threads hl)
+  · exact ((hY.reads _ (.inr (.inr (.inr (.inl (inRange_add (by decide) hi)))))).1.pool hT).2 (lateMem_same H.threads hl)
   exact
   { rsp := by
       rw [H.cm.rsp]

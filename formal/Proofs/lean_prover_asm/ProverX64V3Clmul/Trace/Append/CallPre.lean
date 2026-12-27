@@ -219,7 +219,8 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
 /-- **`AppendCallPre`, and the pool's part as a dispatch asks it** (a proof-side form for a caller, stronger than
 `AppendCallPre`): with two threads or more, for each table, the entry predicate of a function that dispatches
 (`EntryOk`), for its dispatch's vtable, with the regions `CallG.regs` that the call writes or gives back; the first
-worker is this thread; each vtable's `call` slot is off what the pool's threads may write at any time. -/
+worker is this thread; each vtable's `call` slot and `IN_TASK`'s `tls_index` are off what the pool's threads may write at any
+time. -/
 structure AppendCallSite (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineData) : Prop
     extends AppendCallPre rt S Sw Sd C m where
   entry : 2 ≤ C.T → ∀ tb : Tbl,
@@ -227,6 +228,7 @@ structure AppendCallSite (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : Machine
   tb0 : 2 ≤ C.T → C.tbs 0 = C.tbk
   lateVt : 2 ≤ C.T → ∀ tb : Tbl, ∀ i < 8,
     ¬ LateMem C.σ C.T C.tbs (tb.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  lateTls : 2 ≤ C.T → ∀ i < 16, ¬ LateMem C.σ C.T C.tbs (addrOf inTaskTlsld + BitVec.ofNat 64 i)
 
 end
 
