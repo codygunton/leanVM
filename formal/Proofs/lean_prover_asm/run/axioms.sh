@@ -2,8 +2,8 @@
 # The axiom footprint of the package's declarations (`formal/tools/axiom-footprint.sh`), from a built package: the one
 # list that `formal/check-all.sh`, `.github/workflows/prover-asm-proofs.yml` and `prover-asm-kernel.yml` check.
 #
-#   run/axioms.sh [--kernel] [RUN...]    RUN: x64, arm, tier, models, pool, or a model library (ProverAsmModel<X>);
-#                                        default: the first five
+#   run/axioms.sh [--kernel] [RUN...]    RUN: x64, arm, tier, models, pool, a model library (ProverAsmModel<X>), or
+#                                        ProverAsmWitnessPlace; default: the first five
 #
 # - x64, arm: every declaration of the trees `NativeProver`, `NativeRustcProver{X64,Arm}`, `ProverAsm.Transcript` and
 #   `ProverAsm.Witness`, and of `Bridge`'s `Bridge.NativeRustcProver{X64,Arm}` and `Bridge.ProverAsm`, the root theorems
@@ -18,6 +18,7 @@
 #   machine proofs of `keccak_gkr::witness` (`ProverAsm.Witness.X64.*`, not the x64 run's: see there).
 # - ProverAsmModel<X>: every declaration of `ProverAsm.Model.<X>`, the libraries that a pull request's narrowed job
 #   builds (`.github/scripts/affected.py`, `prover_asm_targets`); one run for all those given.
+# - ProverAsmWitnessPlace: every declaration of the host that `scripts/place-gen.py` writes. The x64 run has them too.
 #
 # Each depends on Lean's three standard axioms at most. In development mode (the default) `heavy_decide` is
 # `native_decide` (`ProverAsm/Heavy.lean`), so the tier's, the models' and the pool's runs also allow its auxiliary
@@ -75,12 +76,16 @@ for run in "$@"; do
         "$(modules_in Proofs/lean_prover_asm NONE ProverX64V3Clmul/Pool ProverAsm/Witness/X64)" \
         'ProverX64V3Clmul.Pool.*' 'ProverAsm.Witness.X64.*' || status=1
       ;;
+    ProverAsmWitnessPlace)
+      footprint Proofs/lean_prover_asm \
+        "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Witness/Place)" 'ProverAsm.Witness.Place.*' || status=1
+      ;;
     ProverAsmModel?*)
       libraries+=("ProverAsm/Model/${run#ProverAsmModel}")
       roots+=("ProverAsm.Model.${run#ProverAsmModel}.*")
       ;;
     *)
-      echo "axioms.sh: unknown run '$run' (x64, arm, tier, models, pool or ProverAsmModel<X>)" >&2
+      echo "axioms.sh: unknown run '$run' (x64, arm, tier, models, pool, ProverAsmWitnessPlace, ProverAsmModel<X>)" >&2
       exit 2
       ;;
   esac
