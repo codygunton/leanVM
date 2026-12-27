@@ -65,6 +65,24 @@ theorem EntryOk.of_sub {rs' : List (BitVec 64 × Nat)} (E : EntryOk rt S σ T po
       ⟨a, b, c, fun ⟨r, hr, hin⟩ ↦ e ⟨r, (List.mem_append.1 hr).elim (List.mem_append_left _) fun hr ↦
         List.mem_append_right _ (hs r hr), hin⟩⟩ }
 
+/-- **What the pool's code uses at a later call, it could use at the entry.** -/
+theorem poolBytes_since (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) {d : DataMem}
+    (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines d)
+    (hlive : ∀ b ∈ σ0.live, (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∉ rs → b ∈ σ.live) {q : BitVec 64}
+    (hq : PoolBytes σ T pool wp cell sc.tbs d q) : PoolBytes σ0 T pool wp cell sc.tbs m.dmem q := by
+  have F := since_facts hT2 E L hlive
+  revert hq
+  rintro ((hq | hq) | ⟨i, hi, ⟨-, h0, ho, hq⟩ | hq⟩ | ⟨-, hq⟩)
+  · exact (F.poolB q hq).1
+  · exact .inl (.inr hq)
+  · rcases L.started i hi ho with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · rw [h2] at hq
+      exact .inr (.inl ⟨i, hi, .inl ⟨hT2, h0, h1, hq⟩⟩)
+    · rw [h2] at hq
+      exact (F.late q (.inl (.inl ⟨i, h1, hi, .inl hq⟩))).1
+  · exact .inr (.inl ⟨i, hi, .inr hq⟩)
+  · exact (F.late q (lateMem_same L.threads (.inl hq))).1
+
 /-- **`EntryOk` at a later call**, for the callee's stack `S1`, blocks `rs1` and vtable `vt1`: the runtime's own
 precondition (`hrt`) and the pool's readiness (`hrdy`) hold there, the callee's stack is part of the caller's (`hst`),
 and the callee's blocks are the caller's or memory that the runtime could hand out (`hrs`). -/
@@ -101,18 +119,8 @@ theorem EntryOk.later (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs
       · rw [List.mem_singleton.1 hr] at hin
         exact ho.2.2 i (List.mem_range.1 hi) (.inr hin)
     · exact hl (hrs q ⟨r, hr, hin⟩)
-  -- What the pool's code uses now, it could use at the entry.
-  have back : ∀ q, PoolBytes σ T pool wp cell sc.tbs m1.dmem q → PoolBytes σ0 T pool wp cell sc.tbs m.dmem q := by
-    rintro q ((hq | hq) | ⟨i, hi, ⟨-, h0, ho, hq⟩ | hq⟩ | ⟨-, hq⟩)
-    · exact (F.poolB q hq).1
-    · exact .inl (.inr hq)
-    · rcases L.started i hi ho with ⟨h1, h2⟩ | ⟨h1, h2⟩
-      · rw [h2] at hq
-        exact .inr (.inl ⟨i, hi, .inl ⟨hT2, h0, h1, hq⟩⟩)
-      · rw [h2] at hq
-        exact (F.late q (.inl (.inl ⟨i, h1, hi, .inl hq⟩))).1
-    · exact .inr (.inl ⟨i, hi, .inr hq⟩)
-    · exact (F.late q (lateMem_same L.threads (.inl hq))).1
+  have back : ∀ q, PoolBytes σ T pool wp cell sc.tbs m1.dmem q → PoolBytes σ0 T pool wp cell sc.tbs m.dmem q :=
+    fun q ↦ poolBytes_since hT2 E L hlive
   have ro : ∀ q, ThreadRo q → OffRt σ T sc.tbs sc.off lines q ∧ ¬ scratchRet m S q ∧
       ¬ InRegions (Scratches.regions { sc with lines := lines } T ++ rs1) q := fun q hq ↦ by
     have h := F.ro q hq

@@ -20,10 +20,10 @@ arithmetic for every `j` at once:
 | `0x10300`, `0x10400` | the two threads' blocks: `SCRATCH` at `0`, `WORKER_ID` at `0x40`, `IN_TASK` at `0x48`, what a start writes to `0x88`, `CURRENT` at `0x90` |
 | `0x10600` to `0x10690` | `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the statics of a thread's start |
 | `0x10700` to `0x107B0` | the threads' vtables and `tls_index`es |
-| `0x10900`, `0x10980` | the fixups' vtable, their trampoline's jump table |
+| `0x10900`, `0x10940`, `0x10980` | the fixups' vtable, the count pass's, the fixups' trampoline's jump table |
 | `0x10A00`, `0x10C00` | the six tables' vtables, `IN_TASK`'s TLS descriptor |
 | `0x10D00`, `0x10D80` | the GOT slots of the runtime's functions, and of the threads' |
-| `0x10E00` | the run's count of the pc |
+| `0x10E00`, `0x10E80` | the run's count of the pc; the run's state, whose counts' `Vec` has its address at `32`, its length at `40` |
 | `0x10F00`, `0x10F40` | `steps`' header, the `RowSet` |
 | `0x12000`, `0x12300`, `0x12400` | the `Pool`, its two workers, worker `1`'s record |
 | `0x1FDC0`, `0x20000` | `run`'s stack for its calls (568 bytes and the return slot), its frame |
@@ -45,7 +45,8 @@ open ProverX64V3Clmul.Trace.Append (Tbl InLive Parts)
 def labelTab : List (Label × Nat) :=
   [(topologyLabel, 0x10600), (poolLabel, 0x10620), (globalPanicCountLabel, 0x10640), (startVtableLabel, 0x10700),
     (handleVtableLabel, 0x10740), (currentTlsIndexLabel, 0x10780), (spawnHooksTlsIndexLabel, 0x10790),
-    (workerIdTlsIndexLabel, 0x107A0), (".Lanon.fa7bb112913a791c48da4d7d7df50f96.21", 0x10900), (fixupsJT, 0x10980), (inTaskTlsld, 0x10C00), (workerIdDtpoffLabel, 0x40)] ++
+    (workerIdTlsIndexLabel, 0x107A0), (".Lanon.fa7bb112913a791c48da4d7d7df50f96.21", 0x10900),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.22", 0x10940), (fixupsJT, 0x10980), (inTaskTlsld, 0x10C00), (workerIdDtpoffLabel, 0x40)] ++
     (List.range 6).map (fun i ↦ (fixupsArm i, 0x10980)) ++
     Tbl.all.map (fun tb ↦ (tb.vtLabel, 0x10A00 + 0x40 * tb.idx)) ++
     (startStatics.map (·.1)).zip [0x10660, 0x10670, 0x10680, 0x10688] ++
@@ -126,7 +127,7 @@ theorem gotApart1 {q : BitVec 64} (h : q.toNat < 0x10D00 ∨ 0x10D68 ≤ q.toNat
 
 /-- The low bytes' words that no pass writes, by address; every other one is `0`. -/
 def words : List (Nat × Nat) :=
-  [(0x10490, 0x12410), (0x10600, 2), (0x10620, 0x12000), (0x12100, 2 ^ 63), (0x12240, 0x12300), (0x12248, 2), (0x12308, 3), (0x12318, 0x12400)]
+  [(0x10490, 0x12410), (0x10600, 2), (0x10EA0, 0x10E00), (0x10EA8, 1), (0x10620, 0x12000), (0x12100, 2 ^ 63), (0x12240, 0x12300), (0x12248, 2), (0x12308, 3), (0x12318, 0x12400)]
 
 def lowWord (n : Nat) : Nat := (words.lookup n).getD 0
 
@@ -141,13 +142,13 @@ def lowVal (L s n : Nat) : Nat :=
   else if n = 0x10410 then (line1 s).1.toNat
   else lowWord n
 
-/-- The frame's words, by offset from `R`: `L`, the outputs' base, `IN_TASK`'s address, the outputs' end, `steps`, the pair mask, the `RowSet`; and
+/-- The frame's words, by offset from `R`: `L`, the outputs' base, `IN_TASK`'s address, the outputs' end, the run's state, `steps`, the pair mask, the `RowSet`; and
 once the count pass has joined, its buffer. -/
 def frameVal (L s o : Nat) : Nat :=
   if o = 528 then if s = 2 then L else 0
   else if o = 536 then if s = 2 then 0x58000 else 0
   else if o = 16 then L else if o = 24 then 0x30000 else if o = 64 then 0x10348 else if o = 104 then 0x30000 + 584 * L
-  else if o = 272 then 0x10F00 else if o = 984 then 2 ^ 55 - 2 else if o = 992 then 0x10F40 else 0
+  else if o = 120 then 0x10E80 else if o = 272 then 0x10F00 else if o = 984 then 2 ^ 55 - 2 else if o = 992 then 0x10F40 else 0
 
 /-- Output `j`'s words, by offset: its offsets, its `XOR` table's chunks, its fixups, its overlay's table, its lane. -/
 def outVal (j o : Nat) : Nat :=

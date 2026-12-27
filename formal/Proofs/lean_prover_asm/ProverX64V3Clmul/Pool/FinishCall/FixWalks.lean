@@ -1,13 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Pool.Basic
-public import ProverX64V3Clmul.Pool.Fixups.States
-public import ProverX64V3Clmul.Trace.Common
-public import Elf.X64.Sym.Walk
-public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
-public import Bridge.ProverAsm.Statement.Runtime.Pool
-public import ProverAsm.Runtime.FinishSite
-public meta import ProverX64V3Clmul.Pool.Basic
+public import ProverX64V3Clmul.Pool.FinishCall.LockCode
+public meta import ProverX64V3Clmul.Pool.FinishCall.LockCode
 public meta import ProverX64V3Clmul.Trace.Common
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public meta import Elf.X64.Sym.WalkCmd
@@ -15,7 +9,7 @@ public meta import Elf.X64.Sym.WalkCmd
 /-!
 # `finish`'s first pass in `segments::run`, run by the symbolic executor (x86-64)
 
-The fixups' pass, but for the window from its opening to the end of its wait (`FixWait`), in walks from cut to cut:
+The fixups' pass, but for the window from its opening to the end of its wait (`Window`), in walks from cut to cut:
 
 - `hA`, `hA64` (`3625`, `L567`): `TOPOLOGY`'s threads, the count `⌈L / 32·T⌉` by a 64- or 32-bit `div`;
 - `hB`, `hB32`, `hB64` (`3674`, `L578`): the chunk width, the environment's chain in the frame, the task count by a second `div`;
@@ -35,7 +29,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall.Fix
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Pool.Fixups (keepsAll)
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel finishFixupsTrampoline)
+open ProverAsm.Runtime (topologyLabel finishFixupsTrampoline)
 open ProverX64V3Clmul.Trace (writesIn)
 
 @[expose] public section
@@ -118,19 +112,8 @@ def chainB : List Write :=
 /-- The job: region 0 the frame, region 1 `TOPOLOGY` (read-only). -/
 def pubS : SState := initRo [1] [2456, 20] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)]
 
-/-- `POOL`'s test: region 0 the frame, region 1 `POOL`'s 12 bytes, region 2 `GLOBAL_PANIC_COUNT`
-(both read-only), region 3 the pool (`POOL`'s word). -/
-def lockS : SState :=
-  initRo [1, 2] [2456, 12, 8, 640] [(.rsp, .ptr 0 8)] [(poolLabel, 1), (globalPanicCountLabel, 2)]
-    [] [(.load 1 0 8, 3, 0)]
-
 /-- The frame alone. -/
 def frS : SState := initRo [] [2456] [(.rsp, .ptr 0 8)]
-
-/-- At the end of the wait, RBP the pool, R13 the dispatch lock's flag `0`, the dispatch lock's address the frame's word at `80`: region 0
-the frame, region 1 the pool, region 2 `GLOBAL_PANIC_COUNT` (read-only). -/
-def unlockS : SState := initRo [2] [2456, 640, 8] [(.rsp, .ptr 0 8), (.rbp, .ptr 1 0), (.r13, .lit 0)]
-  [(globalPanicCountLabel, 2)] [] [(.load 0 88 8, 1, 536)]
 
 end
 
@@ -145,7 +128,7 @@ sym_walk hB64 := run code jt cuts 3706 (afterDiv hB.S1)
 sym_walk pA := run code jt cuts 3728 pubS
 sym_walk pL := run code jt cuts 3735 lockS
 sym_walk pI := run code jt cuts 3839 frS
-sym_walk pU := run code jt cuts 3793 unlockS
+sym_walk pU := run code jt cuts 3793 (unlockS 80)
 
 @[expose] public section
 
@@ -255,42 +238,6 @@ theorem pA_S : pA.S0.reg .rsp = some (.ptr 0 8) ∧ pA.S0.mem = [] ∧ keepsAll 
     pA.S1.reg .rsp = some (.ptr 0 8) ∧ pA.S1.mem = [] ∧ keepsAll pA.S1 pubKeep = true := by
   decide +kernel
 
-/-! ## The lock and the job's words -/
-
-/-- `POOL` not initialized. -/
-def cPool : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 1 8 4) (.load 1 8 4)) (.lit 0)).not
-
-/-- A panic in progress. -/
-def cGpc : SBool :=
-  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1))
-    (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0)).not
-
-/-- The lock free (its word `0`). -/
-def cLock : SBool := .cmp .eq .W32 (.lit 0) (.load 3 536 4)
-
-/-- The lock poisoned. -/
-def cPoison : SBool :=
-  (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 3 540 1))
-    (.un (.zext .W8) .W32 (.load 3 540 1))) (.lit 0)).not
-
-/-- What `pL` writes: the counters, the job's words, the lock, the lock's address in the frame. -/
-def jobMem : List Write :=
-  [⟨3, 384, 8, .lit 0⟩, ⟨3, 128, 8, .lit 0⟩, ⟨3, 528, 8, .reg .rbx⟩, ⟨3, 520, 8, .label fixVt⟩,
-    ⟨3, 512, 8, .ptr 0 712⟩, ⟨3, 536, 4, .lit 1⟩, ⟨0, 88, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩]
-
-theorem pL_eq : run code jt cuts 3735 lockS = some
-    [⟨[(cPool, true)], pL.S0, .at 4456⟩,
-     ⟨[(cGpc, true), (cLock, true), (cPool, false)], pL.S1, .at 4468⟩,
-     ⟨[(cPoison, true), (cGpc, false), (cLock, true), (cPool, false)], pL.S2, .at 5099⟩,
-     ⟨[(cPoison, false), (cGpc, false), (cLock, true), (cPool, false)], pL.S3, .at 3763⟩,
-     ⟨[(cLock, false), (cPool, false)], pL.S4, .at 4460⟩] := by
-  rw [pL]; rfl
-
-/-- At the opening: the job published but for `Pool::entry`; RBP the pool, R13 the dispatch lock's flag, `0`. -/
-theorem pL_S3 : pL.S3.reg .rsp = some (.ptr 0 8) ∧ pL.S3.reg .rbp = some (.load 1 0 8) ∧ pL.S3.reg .r13 = some (.lit 0) ∧
-    pL.S3.mem = jobMem ∧ writesIn [0, 3] pL.S3 = true := by
-  decide +kernel
-
 /-! ## The inline path -/
 
 /-- The chunks empty: the width above the last index. -/
@@ -307,44 +254,55 @@ theorem pI_S : pI.S0.reg .rsp = some (.ptr 0 8) ∧ pI.S0.mem = [] ∧
     pI.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ writesIn [0] pI.S1 = true := by
   decide +kernel
 
-/-! ## The locks' release -/
+/-! ## The dispatch -/
 
-/-- The panic lock free. -/
-def cPanicLock : SBool := .cmp .eq .W32 (.lit 0) (.load 1 544 4)
+/-- **The fixups' lock.** -/
+def fixLock : LockCode where
+  jt := jt
+  cuts := cuts
+  start := 3735
+  opn := 3763
+  lo := 80
+  vt := fixVt
+  nS := .reg .rbx
+  sPool := 4456
+  sGpc := 4468
+  sPoison := 5099
+  sLock := 4460
+  s0 := pL.S0
+  s1 := pL.S1
+  s2 := pL.S2
+  s3 := pL.S3
+  s4 := pL.S4
+  eq := by rw [pL]; rfl
+  out := by decide +kernel
+  wrote := by decide +kernel
+  low := by decide
 
-/-- A panic in progress. -/
-def cGpcJ : SBool :=
-  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1))
-    (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0)).not
-
-/-- The panic lock poisoned. -/
-def cPanicPoison : SBool :=
-  (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 1 548 1))
-    (.un (.zext .W8) .W32 (.load 1 548 1))) (.lit 0)).not
-
-/-- The dispatch lock contended (its word `2`). -/
-def cLock2 : SBool := .cmp .eq .W32 (.load 1 536 4) (.lit 2)
-
-/-- No payload. -/
-def cNoPay : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 1 552 8) (.load 1 552 8)) (.lit 0)
-
-theorem pU_eq : run code jt cuts 3793 unlockS = some
-    [⟨[(cGpcJ, true), (cPanicLock, true)], pU.S0, .at 4484⟩,
-     ⟨[(cPanicPoison, true), (cGpcJ, false), (cPanicLock, true)], pU.S1, .at 5132⟩,
-     ⟨[(cGpcJ, true), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], pU.S2, .at 4757⟩,
-     ⟨[(cGpcJ, true), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], pU.S3, .at 4763⟩,
-     ⟨[(cLock2, true), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)], pU.S4, .at 4522⟩,
-     ⟨[(cNoPay, true), (cLock2, false), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)],
-       pU.S5, .at 3847⟩,
-     ⟨[(cNoPay, false), (cLock2, false), (cGpcJ, false), (cGpcJ, false), (cPanicPoison, false), (cGpcJ, false), (cPanicLock, true)],
-       pU.S5, .at 5154⟩,
-     ⟨[(cPanicLock, false)], pU.S6, .at 4477⟩] := by
-  rw [pU]; rfl
-
-/-- At `L608`: both locks' futex words and the payload's first word `0`. -/
-theorem pU_S5 : pU.S5.reg .rsp = some (.ptr 0 8) ∧ pU.S5.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
-    writesIn [1] pU.S5 = true := by
-  decide +kernel
+/-- **The fixups' release**, to `L608`. -/
+def fixUnlock : UnlockCode where
+  jt := jt
+  cuts := cuts
+  start := 3793
+  out := 3847
+  lo := 80
+  sGpc := 4484
+  sPoison := 5132
+  sGpc2 := 4757
+  sGpc3 := 4763
+  sWake := 4522
+  sPay := 5154
+  sLock := 4477
+  s0 := pU.S0
+  s1 := pU.S1
+  s2 := pU.S2
+  s3 := pU.S3
+  s4 := pU.S4
+  s5 := pU.S5
+  s6 := pU.S6
+  eq := by rw [pU]; rfl
+  rel := by decide +kernel
+  low := by decide
 
 end
 

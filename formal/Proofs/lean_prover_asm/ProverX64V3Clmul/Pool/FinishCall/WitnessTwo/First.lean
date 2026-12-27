@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.FinishCall.WitnessTwo.Posts
-public import ProverX64V3Clmul.Pool.FinishCall.FirstPass
+public import ProverX64V3Clmul.Pool.FinishCall.CntPre
 
 /-!
 # The witness of the first pass's premises
@@ -9,9 +9,13 @@ public import ProverX64V3Clmul.Pool.FinishCall.FirstPass
 `fixPre`: what `first_pass` asks at `L567` besides `FinPre` holds of the witness: each output has one fixup, on its row's first count, and an
 overlay's table of two buckets that gives the fixup's cell the delta `3 + j`.
 
+`cntPre`: what the count pass asks at `L567` besides these holds of the witness, with `seg` the outputs' offsets' words.
+
 `pooled_premises_hold`: with `L = 65` the pass is TWO tasks, the outputs `0` to `63` and the output `64`, so with two threads the code dispatches them on
-the pool (`Head`); the premises of `first_pass` and of `append_call_of_passes` hold together for this one context, with the fixups' and the count
+the pool (`Head`); the premises of `first_pass`, of the count pass and of `append_call_of_passes` hold together for this one context, with the fixups' and the count
 pass's words in both tasks' outputs. `inline_premises_hold`: the same with `L = 2`, one task, which the code runs in place.
+
+In both the program has ONE pc, so the count pass scans in place. The count pass's dispatch, for `4097` pcs and two threads or more, HAS NO WITNESS.
 
 This is a STATIC witness: three states that meet the premises. It is not a run through the two passes. It shows that the premises can hold together; it
 does not show that the code can be placed so, that a real run reaches these states, or that `DrainSpecMachine` holds.
@@ -300,6 +304,84 @@ theorem fixPre (hL : 0 < L ∧ L ≤ 65) : (F L).FixPre (sb L) where
     simp only [BitVec.toNat_ofNat] at this
     exact ⟨still (.inl (by unfold FirmAt; omega)), fun h ↦ not_pass (by omega) (pass_iff hL h), fun h ↦ by have := scr_iff h; omega⟩
 
+theorem a_cntVt : addrOf Cnt.cntVt = 0x10940#64 := by rw [addrOf_eq]; decide +kernel
+theorem l_cntTr : Kraken.label! finishCountsTrampoline = 0 := by rw [label!_eq]; decide +kernel
+
+/-- The counts' addresses: the run's, then each output's. -/
+theorem count_toNat {q : Nat} (hq : q < 66) :
+    (countAddr (F L).tot (F L).seg 0 q).toNat = if q = 0 then 0x10E00 else 0x40000 + 1024 * (q - 1) := by
+  rcases q with _ | j
+  · rw [count0]; rfl
+  · rw [countS, BitVec.toNat_ofNat, ite_eq_right (Nat.succ_ne_zero j), Nat.add_sub_cancel]
+    omega
+
+/-- The bytes that the count pass writes, by address. -/
+theorem cntW_iff (hL : 0 < L ∧ L ≤ 65) {q : BitVec 64} (h : (F L).CntW q) :
+    (0x10E00 ≤ q.toNat ∧ q.toNat < 0x10E04) ∨ (0x40000 ≤ q.toNat ∧ q.toNat < 0x50400) := by
+  obtain ⟨j, hj, h⟩ := h
+  rcases slot_iff hL hj h with h | ⟨i, hi, h⟩
+  · exact .inl h
+  · clear hj
+    exact .inr (by omega)
+
+/-- **What the count pass needs at `L567` besides `FinPre` and `FixPre`** holds of the witness; the run's state is at `0x10E80`. -/
+theorem cntPre (hL : 0 < L ∧ L ≤ 65) : (F L).CntPre 0x10E80#64 where
+  wRs := by show WordAt (mem L 0) _ 8 0x10E80; exact wordFrame (by decide) rfl (by decide)
+  rsTot := by show WordAt (mem L 0) 0x10EA0#64 8 0x10E00; w_at
+  rsP := by show WordAt (mem L 0) 0x10EA8#64 8 1; w_at
+  rsNw := by unfold NoWrap; decide
+  rsFirm q h := by
+    have := rg (a := 0x10EA0#64) (n := 16) h (by decide)
+    simp only [BitVec.toNat_ofNat] at this
+    exact ⟨still (.inl (by unfold FirmAt; omega)), fun h ↦ not_pass (by omega) (pass_iff hL h)⟩
+  seg _ _ := rfl
+  apart :=
+    { apart := fun j j' q q' hj hj' hq hq' hne p h h' ↦ by
+        have hj : j < 1 := hj
+        have hj' : j' < 1 := hj'
+        have hq : q < L + 1 := hq
+        have hq' : q' < L + 1 := hq'
+        obtain rfl : j = 0 := by omega
+        obtain rfl : j' = 0 := by omega
+        have e := count_toNat (L := L) (q := q) (by omega)
+        have e' := count_toNat (L := L) (q := q') (by omega)
+        have hn : q ≠ q' := fun e ↦ hne (by rw [e])
+        have h1 := rg h (by rw [e]; split <;> omega)
+        have h2 := rg h' (by rw [e']; split <;> omega)
+        rw [e] at h1
+        rw [e'] at h2
+        split at h1 <;> split at h2 <;> omega
+      cell := fun j hj q hq i hi h ↦ by
+        have hj : j < 1 := hj
+        have hq : q < L + 1 := hq
+        obtain rfl : j = 0 := by omega
+        have e := count_toNat (L := L) (q := q) (by omega)
+        have h1 := rg h (by rw [e]; split <;> omega)
+        have h2 : ((F L).cell + BitVec.ofNat 64 i).toNat = 0x10340 + i := by show (0x10340#64 + BitVec.ofNat 64 i).toNat = _; bv_omega
+        rw [e, h2] at h1
+        split at h1 <;> omega }
+  totNw := by show (0x10E00#64).toNat + 4 * 1 < _; decide
+  cntNw j hj q hq := by
+    have hj : j < 1 := hj
+    have hq : q < L + 1 := hq
+    obtain rfl : j = 0 := by omega
+    rw [count_toNat (by omega)]
+    split <;> omega
+  cnt q h := by
+    have := cntW_iff hL h
+    exact still (.inl (by unfold FirmAt; omega))
+  cntPool _ q h h' := by
+    have := cntW_iff hL h
+    have := pool_bytes h'
+    omega
+  vt := by rw [a_cntVt, l_cntTr]; show WordAt (mem L 0) _ 8 0; w_at
+  vtNw := by rw [a_cntVt]; unfold NoWrap; decide
+  vtOff q h := by
+    rw [a_cntVt] at h
+    have := rg (a := 0x10968#64) (n := 8) h (by decide)
+    simp only [BitVec.toNat_ofNat] at this
+    exact ⟨still (.inl (by unfold FirmAt; omega)), fun h ↦ not_pass (by omega) (pass_iff hL h), fun h ↦ by have := scr_iff h; omega⟩
+
 /-- Worker `1` has started. -/
 theorem started : WordAt (mem L 0) (onceAddr 0x12300#64 1) 4 0 := by w_at
 
@@ -322,23 +404,23 @@ theorem two_tasks : (F 65).nT = 2 ∧ ((F 65).fixF (sb 65)).w = 64 := by decide
 theorem one_task : (F 2).nT = 1 := by decide
 
 /-- **The witness of the pooled path**: one context, `F 65`, of two threads and two tasks, for which the premises of `first_pass` on the memory and the
-numbers, and those of `append_call_of_passes` on the memory, hold together, the three stages distinct. In each task an output (`0` of the first, `64` of
+numbers, and those of the count pass and of `append_call_of_passes` on the memory, hold together, the three stages distinct. In each task an output (`0` of the first, `64` of
 the second; each other one too) has a fixup's word and a count's word that `RowSet::append` reads. -/
 theorem pooled_premises_hold : (F 65).nT = 2 ∧ 2 ≤ (F 65).T ∧ WordAt (F 65).d (onceAddr (F 65).wp 1) 4 0 ∧ 208 ≤ (F 65).Sd ∧ rt.budget ≤ (F 65).Sd ∧
-    (F 65).FinPre rt ∧ (F 65).FixPre (sb 65) ∧ (F 65).SrcPcs ∧ (F 65).FixOut rt (sig 65 1) (lns 1) (mem 65 1) ∧
+    (F 65).FinPre rt ∧ (F 65).FixPre (sb 65) ∧ (F 65).CntPre 0x10E80#64 ∧ (F 65).SrcPcs ∧ (F 65).FixOut rt (sig 65 1) (lns 1) (mem 65 1) ∧
     (F 65).CntOut rt (sig 65 1) (lns 1) (mem 65 1) (sig 65 2) (lns 2) (mem 65 2) 0x58000#64 ∧
     ((F 65).d ≠ mem 65 1 ∧ mem 65 1 ≠ mem 65 2 ∧ (F 65).d ≠ mem 65 2) ∧
     (∀ j ∈ [0, 64], (∃ q, segReg (F 65).fx j q ∧ (F 65).SrcReads q) ∧ ∃ q, slotReg (F 65).tot (F 65).seg (F 65).L 0 q ∧ (F 65).SrcReads q) :=
   have hL : 0 < 65 ∧ 65 ≤ 65 := by decide
-  ⟨two_tasks.1, Nat.le_refl _, started, Nat.le_refl _, Nat.zero_le _, finPre hL, fixPre hL, pcs hL, fixOut hL, cntOut hL, (stages_differ hL).1, fun j hj ↦
+  ⟨two_tasks.1, Nat.le_refl _, started, Nat.le_refl _, Nat.zero_le _, finPre hL, fixPre hL, cntPre hL, pcs hL, fixOut hL, cntOut hL, (stages_differ hL).1, fun j hj ↦
     have hj : j < 65 := by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega
     ⟨⟨_, fix_read hL hj⟩, _, slot_read hL hj⟩⟩
 
 /-- **The witness of the path in place**: the same premises with two outputs, one task. -/
-theorem inline_premises_hold : (F 2).nT = 1 ∧ 208 ≤ (F 2).Sd ∧ rt.budget ≤ (F 2).Sd ∧ (F 2).FinPre rt ∧ (F 2).FixPre (sb 2) ∧ (F 2).SrcPcs ∧
+theorem inline_premises_hold : (F 2).nT = 1 ∧ 208 ≤ (F 2).Sd ∧ rt.budget ≤ (F 2).Sd ∧ (F 2).FinPre rt ∧ (F 2).FixPre (sb 2) ∧ (F 2).CntPre 0x10E80#64 ∧ (F 2).SrcPcs ∧
     (F 2).FixOut rt (sig 2 1) (lns 1) (mem 2 1) ∧ (F 2).CntOut rt (sig 2 1) (lns 1) (mem 2 1) (sig 2 2) (lns 2) (mem 2 2) 0x58000#64 :=
   have hL : 0 < 2 ∧ 2 ≤ 65 := by decide
-  ⟨one_task, Nat.le_refl _, Nat.zero_le _, finPre hL, fixPre hL, pcs hL, fixOut hL, cntOut hL⟩
+  ⟨one_task, Nat.le_refl _, Nat.zero_le _, finPre hL, fixPre hL, cntPre hL, pcs hL, fixOut hL, cntOut hL⟩
 
 end
 
