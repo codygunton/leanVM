@@ -6,14 +6,14 @@ import ProverAsm.Heavy
 /-!
 # The sink's data clauses at `transform`'s first call
 
-`transform`'s entry takes nine clauses of its sink's job besides `SinkAdmissible` (`SinkClauses`): `SinkData` is these nine,
-and `sinkClauses_of_data` adds `SinkAdmissible` to them. `first_data` proves `SinkData` of the Merkle sink's job with the
-read bytes (`readJob`, `readJ`) at `transform`'s entry for the first window (`FirstCall`).
+`transform`'s entry takes nine clauses of its sink's job besides `SinkAdmissible` (`SinkClauses`): `SinkData` is these
+nine, and `sinkClauses_of_data` adds `SinkAdmissible` to them. `first_data` proves `SinkData` of the Merkle sink's job
+with the read bytes (`readJob`, `readJ`) at `transform`'s entry for the first window (`FirstCall`).
 
 The model's facts are those `sinkReady` takes from Keep's `J` (no window done: every block at its first step), here
-without the sink's code. The read bytes come from the start: `read_start`, and `ReadStatics`, which puts the tables, the
-`call_mut` slot and the GOT slot of `__errno_location` off the statics a dispatch reads. `CommitPre` does not say this of
-that GOT slot for any number of threads.
+without the sink's code. The read bytes come from the start: `read_start`, and `ReadStatics`, which puts the tables,
+the `call_mut` slot and the GOT slot of `__errno_location` off the statics a dispatch reads. `CommitPre` does not say
+this of that GOT slot for any number of threads.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -35,8 +35,9 @@ variable [Kraken.Labels]
 def OffStatics (cell q : BitVec 64) : Prop :=
   ¬ DispatchStatics cell q ∧ ¬ InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q
 
-/-- **What `CommitPre` does not say of the read bytes and the statics a dispatch reads**: `absorb`'s tables but the round
-constants, the `call_mut` slot and the GOT slot of `__errno_location` are off them. It speaks of addresses only. -/
+/-- **What `CommitPre` does not say of the read bytes and the statics a dispatch reads**: `absorb`'s tables but the
+round constants, the `call_mut` slot and the GOT slot of `__errno_location` are off them. It speaks of addresses only.
+-/
 structure ReadStatics (cell : BitVec 64) : Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
     ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → OffStatics cell q
@@ -49,9 +50,9 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
 
-/-- **The read bytes are none a dispatch reads** at a state after the dispatches since the start: the environment word is
-a frame slot, `CommitPre` places the round constants, and the others are off the pool's memory (`ReadStart`, or for the
-GOT slot from two threads on `PoolReady`) and the statics (`ReadStatics`). -/
+/-- **The read bytes are none a dispatch reads** at a state after the dispatches since the start: the environment word
+is a frame slot, `CommitPre` places the round constants, and the others are off the pool's memory (`ReadStart`, or for
+the GOT slot from two threads on `PoolReady`) and the statics (`ReadStatics`). -/
 theorem read_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hR : ReadStart S σ0 T pool wp sc m0) (hX : ReadStatics cell) {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     {d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) {q : BitVec 64}
@@ -59,7 +60,8 @@ theorem read_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     ¬ (InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q ∨ DispatchShared pool wp T cell d.dmem q) := by
   intro hp
   have hF := h.2.2.1
-  have off : ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) → OffStatics cell q → False := fun h1 h2 => by
+  have off : ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) → OffStatics cell q → False := by
+    intro h1 h2
     rcases hp with hp | hp | hp
     · exact h2.2 hp
     · exact h1 (pool_start hrt (.inl hp))
@@ -93,9 +95,9 @@ theorem read_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
 /-! ## The clauses -/
 
 /-- **The data clauses of a sink's job at `transform`'s entry** `d`: `SinkClauses` without `SinkAdmissible`. The job is
-ready for the window; its bytes are off the callee's stack, the window's words and what a dispatch reads; each block fits;
-its heap reads only its bytes, is live, off the runtime's state, the stack and the window; and the runtime can hand out
-only `Fresh` memory. -/
+ready for the window; its bytes are off the callee's stack, the window's words and what a dispatch reads; each block
+fits; its heap reads only its bytes, is live, off the runtime's state, the stack and the window; and the runtime can
+hand out only `Fresh` memory. -/
 def SinkData (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs)
     (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   let k := a.blockLog T
@@ -115,16 +117,17 @@ theorem sinkClauses_of_data {σ : RtState} {a : TransformArgs} {j : SinkJob} {Jb
     (hD : SinkData Sr σ T pool wp cell sc a j Jb H d)
     (hA : SinkAdmissible Host.exe rt Ss a.sink j a.firstRow (a.blockLog T)
       (blockRows a.N a.start a.numNtts (a.blockLog T) a.lane) σ T sc cell (a.blockEff j (a.blockLog T)) j.Same
-      (j.Ready a.firstRow a.windowRows (a.blockLog T) (blockRows a.N a.start a.numNtts (a.blockLog T) a.lane)) j.Inv Jb H
-      (a.claimReady j (a.blockLog T)) (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
+      (j.Ready a.firstRow a.windowRows (a.blockLog T) (blockRows a.N a.start a.numNtts (a.blockLog T) a.lane))
+      j.Inv Jb H (a.claimReady j (a.blockLog T))
+      (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
         sc.regions T) (a.windowRows / 2 ^ a.blockLog T)) :
     SinkClauses rt Sr Ss σ T pool wp cell sc m0 a j Jb H ev tb d :=
   let ⟨⟨h1, h2, h3, h4, h5⟩, h6, h7, h8, h9⟩ := hD
   ⟨h1, h2, h3, h4, h5, hA, h6, h7, h8, h9⟩
 
-/-- **Keep's `J` and the runtime at `transform`'s first call**, with the window's buffer and the table's off the scratches'
-lines, the buffer the pins'. -/
+/-- **Keep's `J` and the runtime at `transform`'s first call**, with the window's buffer and the table's off the
+scratches' lines, the buffer the pins'. -/
 theorem first_loop (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {s : MachineState}
     (hs : FirstCall k rt S σ0 T pool wp cell sc msg m0 lanes cx pin s) :
     ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 s.data ∧
@@ -150,9 +153,9 @@ theorem first_loop (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     jFrame (keepModel_frame hps) _ _ _ _ _ _ hJ hk (hs1.mono fun a ha => ⟨prot_frame h hS (slotW_frag h (hW a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) (by decide) ha).2⟩)⟩
 
-/-- **The data clauses of the job with the read bytes at `transform`'s first call** (`SinkData`), the window the topmost of
-`2^pin.b`, for `Sr + 8 ≤ S` bytes of `transform`'s stack, at the runtime's state and the scratches' lines that Keep's loop
-carries; and the window's buffer is none of the job's `Fresh` bytes, as `TransformSpec` asks. -/
+/-- **The data clauses of the job with the read bytes at `transform`'s first call** (`SinkData`), the window the
+topmost of `2^pin.b`, for `Sr + 8 ≤ S` bytes of `transform`'s stack, at the runtime's state and the scratches' lines
+that Keep's loop carries; and the window's buffer is none of the job's `Fresh` bytes, as `TransformSpec` asks. -/
 theorem first_data (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hR : ReadStart S σ0 T pool wp sc m0) (hG : ReadGot T) (hX : ReadStatics cell) (hcx : KeepCtx cx T lanes m0 msg)
     {s : MachineState} (hs : FirstCall k rt S σ0 T pool wp cell sc msg m0 lanes cx pin s) (a : BitVec 64) :
@@ -305,8 +308,8 @@ theorem first_data (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
 /-- **From `commit_keeping`'s start to `transform`'s first call with the sink's data clauses**: a stop, or `transform`'s
 entry for the first window with `first_data`'s clauses for every place `a` of the model's flags. -/
 theorem first_transform_data (hp : NativeRustcX64.Placed code k)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadStart S σ0 T pool wp sc m0) (hG : ReadGot T)
-    (hX : ReadStatics cell) (hcx : KeepCtx cx T lanes m0 msg) {Sn Sd Sa : Nat} (hSn : Sn + 8 ≤ S)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadStart S σ0 T pool wp sc m0)
+    (hG : ReadGot T) (hX : ReadStatics cell) (hcx : KeepCtx cx T lanes m0 msg) {Sn Sd Sa : Nat} (hSn : Sn + 8 ≤ S)
     (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd) (hSa : Sa + 8 ≤ S)
     (hmal : MallocSpec rt Sa) (hSr : Sr + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun s => (∃ pin, FirstCall k rt S σ0 T pool wp cell sc msg m0 lanes cx pin s ∧
