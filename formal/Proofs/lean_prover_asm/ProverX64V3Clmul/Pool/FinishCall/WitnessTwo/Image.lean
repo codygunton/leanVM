@@ -3,13 +3,17 @@ module
 public import ProverX64V3Clmul.Pool.FinishCall.CallSite
 public import ProverAsm.Runtime.FinishSite
 public import ProverAsm.Runtime.Witness
+public import ProverX64V3Clmul.Runtime.Join
 
 /-!
-# The witness of `RowSet::append`'s call after both passes: labels, memory and places
+# The witness of `finish`'s two passes: labels, memories and values
 
-The witness of `append_call_of_passes`'s hypotheses has two threads and two outputs. This module has its placement of the
-labels (`witLabels`), its memory at `L567` (`mem`), its values (`F`), and what each byte that the hypotheses name is, by
-place (`…_iff`). `[0x10000, 0x14000)` is:
+The witness has two threads and `L` outputs, for any `L` from `1` to `65`; `First` and `Posts` take `L = 65`, two tasks of the fixups, and `L = 2`, one
+task. This module has its placement of the labels (`witLabels`), and for the stages `s = 0, 1, 2` (`L567`, `L608` when the fixups have joined, `L731`
+when the count pass has joined) its memory `mem L s`, the runtime's state `sig L s` and the workers' lines `lns s`; its values are `F L`.
+
+A memory has the bytes `[0x10000, 0x60000)`. An aligned word's value is a function of its address (`val`), so that a word of output `j` is found by
+arithmetic for every `j` at once:
 
 | place | bytes |
 |---|---|
@@ -21,14 +25,11 @@ place (`…_iff`). `[0x10000, 0x14000)` is:
 | `0x10D00`, `0x10D80` | the GOT slots of the runtime's functions, and of the threads' |
 | `0x10E00` | the run's count of the pc |
 | `0x10F00`, `0x10F40` | `steps`' header, the `RowSet` |
-| `0x11000` | the two outputs |
-| `0x11500`, `0x11600`, `0x11700` | output `j`'s count, chunks' `Vec` and row, each `0x40` apart |
-| `0x11800`, `0x11860` | output `j`'s fixup, overlay's table (control bytes at `0x118C0`), each `0x100` apart |
 | `0x12000`, `0x12300`, `0x12400` | the `Pool`, its two workers, worker `1`'s record |
-| `0x13000` | `256` bytes that the runtime owns, of which the count pass's buffer is allocated |
-| `0x13800` | the outputs' lanes, `0x100` apart |
-
-`run`'s frame is at `0x20000`, with `568` bytes of stack for its calls.
+| `0x1FDC0`, `0x20000` | `run`'s stack for its calls (568 bytes and the return slot), its frame |
+| `0x30000 + 584 j` | output `j` |
+| `0x40000 + 1024 j` | output `j`'s count at `0`, chunks' `Vec` at `0x40`, row at `0x80`, fixup at `0x100`, overlay's table at `0x140`, lane at `0x200` |
+| `0x58000` | `4096` bytes of the runtime's heap: the count pass's buffer at `0`, worker `1`'s lines at `0x400`, then at `0x440` |
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall.WitnessTwo
@@ -121,82 +122,170 @@ theorem gotApart {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
 theorem gotApart1 {q : BitVec 64} (h : q.toNat < 0x10D00 ∨ 0x10D68 ≤ q.toNat) : GotApart q 1 :=
   gotApart (by have := q.isLt; omega) (by omega)
 
-/-! ## The memory -/
+/-! ## The memories -/
 
-/-- The low bytes' words, by offset from `0x10000`; every other byte is `0`, but the overlays' control bytes. -/
+/-- The low bytes' words that no pass writes, by address; every other one is `0`. -/
 def words : List (Nat × Nat) :=
-  [(0x490, 0x12410), (0x600, 2), (0x620, 0x12000), (0xE00, 5),
-    (0x1020, 0x11500), (0x1028, 1), (0x1030, 1), (0x1038, 0x11600), (0x1040, 1), (0x1048, 1),
-    (0x1140, 0x11800), (0x1148, 1), (0x1198, 0x118C0), (0x11A0, 1), (0x11B0, 1), (0x1238, 0x13800), (0x1240, 1),
-    (0x1268, 0x11540), (0x1270, 1), (0x1278, 1), (0x1280, 0x11640), (0x1288, 1), (0x1290, 1),
-    (0x1388, 0x11900), (0x1390, 1), (0x13E0, 0x119C0), (0x13E8, 1), (0x13F8, 1), (0x1480, 0x13900), (0x1488, 1),
-    (0x1500, 2), (0x1540, 3), (0x1600, 1), (0x1608, 0x11700), (0x1610, 1), (0x1640, 1), (0x1648, 0x11740), (0x1650, 1),
-    (0x1708, 4), (0x1710, 2 ^ 32), (0x1748, 6), (0x1750, 2 * 2 ^ 32),
-    (0x1888, 3 * 2 ^ 32), (0x18B8, 3 * 2 ^ 32), (0x1988, 4 * 2 ^ 32), (0x19B8, 4 * 2 ^ 32),
-    (0x2100, 2 ^ 63), (0x2240, 0x12300), (0x2248, 2), (0x2308, 3), (0x2318, 0x12400)]
+  [(0x10490, 0x12410), (0x10600, 2), (0x10620, 0x12000), (0x12100, 2 ^ 63), (0x12240, 0x12300), (0x12248, 2), (0x12308, 3), (0x12318, 0x12400)]
 
-/-- The low bytes' byte `k`, from `0x10000`. -/
-def lowByte (k : Nat) : UInt8 :=
-  if (0x18C1 ≤ k ∧ k < 0x18D2) ∨ (0x19C1 ≤ k ∧ k < 0x19D2) then 0xFF
-  else ((words.find? fun w ↦ w.1 ≤ k && decide (k < w.1 + 8)).map fun w ↦ UInt8.ofNat (w.2 / 256 ^ (k - w.1))).getD 0
+def lowWord (n : Nat) : Nat := (words.lookup n).getD 0
 
-/-- The frame's words, by offset from `R`: `L`, the outputs' base, `IN_TASK`'s address, the outputs' end, `steps`, the pair
-mask, the `RowSet`. -/
-def frameVal (o : Nat) : Nat :=
-  if o = 16 then 2 else if o = 24 then 0x11000 else if o = 64 then 0x10348 else if o = 104 then 0x11490 else if o = 272 then 0x10F00
-  else if o = 984 then 2 ^ 55 - 2 else if o = 992 then 0x10F40 else 0
+/-- Worker `1`'s lines: none, then one, then two in a new block. -/
+def line1 (s : Nat) : BitVec 64 × Nat := if s = 1 then (0x58400#64, 1) else if s = 2 then (0x58440#64, 2) else (0#64, 0)
 
-/-- The stack's byte `k`, from `R - 576`. -/
-def stkByte (k : Nat) : UInt8 := UInt8.ofNat (frameVal ((k - 576) / 8 * 8) / 256 ^ ((k - 576) % 8))
+/-- The low bytes' words: the run's count, `IN_TASK`, which the head of the first pass sets, and worker `1`'s scratch may change. -/
+def lowVal (L s n : Nat) : Nat :=
+  if n = 0x10E00 then if s = 2 then 5 + 2 * L else 5
+  else if n = 0x10348 then if s = 0 then 0 else 1
+  else if n = 0x10408 then (line1 s).2
+  else if n = 0x10410 then (line1 s).1.toNat
+  else lowWord n
 
-/-- The memory with its value, opaque: the kernel compares two facts about it by their addresses and never
-runs the writes. -/
-opaque memBox : { d : DataMem // d = writeBytes (writeBytes ∅ 0x10000#64 lowByte 0x4000) 0x1FDC0#64 stkByte 3024 } :=
-  ⟨_, rfl⟩
+/-- The frame's words, by offset from `R`: `L`, the outputs' base, `IN_TASK`'s address, the outputs' end, `steps`, the pair mask, the `RowSet`; and
+once the count pass has joined, its buffer. -/
+def frameVal (L s o : Nat) : Nat :=
+  if o = 528 then if s = 2 then L else 0
+  else if o = 536 then if s = 2 then 0x58000 else 0
+  else if o = 16 then L else if o = 24 then 0x30000 else if o = 64 then 0x10348 else if o = 104 then 0x30000 + 584 * L
+  else if o = 272 then 0x10F00 else if o = 984 then 2 ^ 55 - 2 else if o = 992 then 0x10F40 else 0
 
-/-- The memory at `L567`: the low bytes, and `run`'s frame and stack. -/
-def mem : DataMem := memBox.1
+/-- Output `j`'s words, by offset: its offsets, its `XOR` table's chunks, its fixups, its overlay's table, its lane. -/
+def outVal (j o : Nat) : Nat :=
+  if o = 32 then 0x40000 + 1024 * j else if o = 40 then 1 else if o = 48 then 1 else if o = 56 then 0x40000 + 1024 * j + 0x40
+  else if o = 64 then 1 else if o = 72 then 1 else if o = 320 then 0x40000 + 1024 * j + 0x100 else if o = 328 then 1
+  else if o = 408 then 0x40000 + 1024 * j + 0x1A0 else if o = 416 then 1 else if o = 432 then 1
+  else if o = 568 then 0x40000 + 1024 * j + 0x200 else if o = 576 then 1 else 0
 
-theorem mem_eq : mem = writeBytes (writeBytes ∅ 0x10000#64 lowByte 0x4000) 0x1FDC0#64 stkByte 3024 := memBox.2
+/-- What output `j` points to, by offset: its count (`2`, then serial), its chunks' `Vec`, its row's first count (`4`, then with the fixup's `3 + j`)
+and `bytecode_read` (`1`), its fixup (all `0`), its overlay's table (two buckets with the delta `3 + j`, the first full). -/
+def itemVal (L s j o : Nat) : Nat :=
+  if o = 0 then if s = 2 ∧ j < L then 5 + 2 * j else 2
+  else if o = 0x88 then if s ≠ 0 ∧ j < L then 7 + j else 4
+  else if o = 0x40 then 1 else if o = 0x48 then 0x40000 + 1024 * j + 0x80 else if o = 0x50 then 1 else if o = 0x90 then 2 ^ 32
+  else if o = 0x168 then (3 + j) * 2 ^ 32 else if o = 0x198 then (3 + j) * 2 ^ 32
+  else if o = 0x1A0 then 2 ^ 64 - 2 ^ 8 else if o = 0x1A8 then 2 ^ 64 - 1 else if o = 0x1B0 then 2 ^ 16 - 1 else 0
 
-theorem get_stk {q : BitVec 64} (h1 : 0x1FDC0 ≤ q.toNat) (h2 : q.toNat < 0x20990) :
-    mem.get? q = some (stkByte (q.toNat - 0x1FDC0)) := by
-  have e : (q - 0x1FDC0#64).toNat = q.toNat - 0x1FDC0 := by bv_omega
-  rw [mem_eq, get?_writeBytes _ _ _ _ _ (by decide), e, ite_eq_left (by omega)]
+/-- The heap: the count pass's buffer, the outputs' counts' addresses. -/
+def heapVal (L s o : Nat) : Nat := if s = 2 ∧ o < 8 * L then 0x40000 + 1024 * (o / 8) else 0
 
-theorem get_low {q : BitVec 64} (h1 : 0x10000 ≤ q.toNat) (h2 : q.toNat < 0x14000) :
-    mem.get? q = some (lowByte (q.toNat - 0x10000)) := by
+/-- The word at the aligned address `n`, at stage `s`. -/
+def val (L s n : Nat) : Nat :=
+  if n < 0x1F000 then lowVal L s n
+  else if n < 0x20000 then 0
+  else if n < 0x30000 then frameVal L s (n - 0x20000)
+  else if n < 0x40000 then outVal ((n - 0x30000) / 584) ((n - 0x30000) % 584)
+  else if n < 0x58000 then itemVal L s ((n - 0x40000) / 1024) ((n - 0x40000) % 1024)
+  else heapVal L s (n - 0x58000)
+
+/-- The byte at the address `n`. -/
+def byteAt (L s n : Nat) : UInt8 := UInt8.ofNat (val L s (n / 8 * 8) / 256 ^ (n % 8))
+
+/-- The memory with its value, opaque: the kernel compares two facts about it by their addresses and never runs the writes. -/
+opaque memBox (L s : Nat) : { d : DataMem // d = writeBytes ∅ 0x10000#64 (fun k ↦ byteAt L s (0x10000 + k)) 0x50000 } := ⟨_, rfl⟩
+
+/-- **The memory at stage `s`**: `L567` (`0`), `L608` (`1`), `L731` (`2`). -/
+def mem (L s : Nat) : DataMem := (memBox L s).1
+
+variable {L s : Nat}
+
+theorem get_mem {q : BitVec 64} (h1 : 0x10000 ≤ q.toNat) (h2 : q.toNat < 0x60000) : (mem L s).get? q = some (byteAt L s q.toNat) := by
   have e : (q - 0x10000#64).toNat = q.toNat - 0x10000 := by bv_omega
-  have e' : ¬ (q - 0x1FDC0#64).toNat < 3024 := by bv_omega
-  rw [mem_eq, get?_writeBytes _ _ _ _ _ (by decide), ite_eq_right e', get?_writeBytes _ _ _ _ _ (by decide), e,
-    ite_eq_left (by omega)]
+  rw [mem, (memBox L s).2, get?_writeBytes _ _ _ _ _ (by decide), e, ite_eq_left (by omega), show 0x10000 + (q.toNat - 0x10000) = q.toNat by omega]
 
-theorem m_low {q : BitVec 64} (h1 : 0x10000 ≤ q.toNat) (h2 : q.toNat < 0x14000) : (mem.get? q).isSome := by
-  rw [get_low h1 h2]; rfl
+theorem get_out {q : BitVec 64} (h : ¬ (0x10000 ≤ q.toNat ∧ q.toNat < 0x60000)) : (mem L s).get? q = none := by
+  have e : ¬ (q - 0x10000#64).toNat < 0x50000 := by bv_omega
+  rw [mem, (memBox L s).2, get?_writeBytes _ _ _ _ _ (by decide), ite_eq_right e]
+  exact Std.ExtHashMap.getElem?_empty
 
-theorem m_stk {q : BitVec 64} (h1 : 0x1FDC0 ≤ q.toNat) (h2 : q.toNat < 0x20990) : (mem.get? q).isSome := by
-  rw [get_stk h1 h2]; rfl
+theorem mapped {q : BitVec 64} (h1 : 0x10000 ≤ q.toNat) (h2 : q.toNat < 0x60000) : ((mem L s).get? q).isSome := by
+  rw [get_mem h1 h2]; rfl
 
-/-- **A word of the low bytes**, its bytes checked. -/
-theorem word {a : BitVec 64} {n v : Nat} (h1 : 0x10000 ≤ a.toNat) (h2 : a.toNat + n ≤ 0x14000) (hv : v < 256 ^ n)
-    (h : ∀ i < n, lowByte (a.toNat - 0x10000 + i) = UInt8.ofNat (v / 256 ^ i)) : WordAt mem a n v :=
-  wordAt_of_digits hv fun i hi ↦ by
+/-- What one stage has mapped, each has. -/
+theorem kept {s' : Nat} : Kept (mem L s) (mem L s') := fun q hq ↦ by
+  by_cases h : 0x10000 ≤ q.toNat ∧ q.toNat < 0x60000
+  · exact mapped h.1 h.2
+  · rw [get_out h] at hq; cases hq
+
+/-- Two stages have the same byte where its word's digit is the same. -/
+theorem get_same {s' : Nat} {q : BitVec 64} (h : val L s (q.toNat / 8 * 8) / 256 ^ (q.toNat % 8) = val L s' (q.toNat / 8 * 8) / 256 ^ (q.toNat % 8)) :
+    (mem L s).get? q = (mem L s').get? q := by
+  by_cases hq : 0x10000 ≤ q.toNat ∧ q.toNat < 0x60000
+  · rw [get_mem hq.1 hq.2, get_mem hq.1 hq.2, byteAt, byteAt, h]
+  · rw [get_out hq, get_out hq]
+
+/-! ## The words -/
+
+/-- **The bytes inside one aligned word.** -/
+theorem word {a : BitVec 64} {n v : Nat} (h : 0x10000 ≤ a.toNat ∧ a.toNat + n ≤ 0x60000 ∧ a.toNat % 8 + n ≤ 8)
+    (hv : val L s (a.toNat / 8 * 8) / 256 ^ (a.toNat % 8) % 256 ^ n = v) : WordAt (mem L s) a n v := by
+  refine wordAt_of_digits (by rw [← hv]; exact Nat.mod_lt _ (Nat.pow_pos (by decide))) fun i hi ↦ ?_
+  have e : (a + BitVec.ofNat 64 i).toNat = a.toNat + i := by bv_omega
+  rw [get_mem (by omega) (by omega), byteAt, e, show (a.toNat + i) / 8 * 8 = a.toNat / 8 * 8 by omega, show (a.toNat + i) % 8 = a.toNat % 8 + i by omega,
+    Nat.pow_add, ← Nat.div_div_eq_div_mul, ← hv]
+  generalize val L s (a.toNat / 8 * 8) / 256 ^ (a.toNat % 8) = V
+  obtain ⟨m, rfl⟩ : ∃ m, n = i + (m + 1) := ⟨n - i - 1, by omega⟩
+  rw [Nat.pow_add, Nat.mod_mul_right_div_self, Nat.pow_succ]
+  refine congrArg some (UInt8.toNat_inj.1 ?_)
+  rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat', Nat.mul_comm, Nat.mod_mul_right_mod]
+
+/-- An aligned word. -/
+theorem word8 {a : BitVec 64} {v : Nat} (h : 0x10000 ≤ a.toNat ∧ a.toNat + 8 ≤ 0x60000 ∧ a.toNat % 8 = 0) (hv : v < 2 ^ 64)
+    (e : val L s a.toNat = v) : WordAt (mem L s) a 8 v :=
+  word (by omega) (by rw [show a.toNat / 8 * 8 = a.toNat by omega, h.2.2, e, Nat.pow_zero, Nat.div_one]; exact Nat.mod_eq_of_lt hv)
+
+/-- A low word that no stage changes. -/
+theorem wlow {a : BitVec 64} {n v : Nat} (h : 0x10000 ≤ a.toNat ∧ a.toNat < 0x1F000 ∧ a.toNat % 8 + n ≤ 8 ∧ a.toNat / 8 * 8 ≠ 0x10E00 ∧
+    a.toNat / 8 * 8 ≠ 0x10348 ∧ a.toNat / 8 * 8 ≠ 0x10408 ∧ a.toNat / 8 * 8 ≠ 0x10410 ∧
+    lowWord (a.toNat / 8 * 8) / 256 ^ (a.toNat % 8) % 256 ^ n = v) : WordAt (mem L s) a n v :=
+  word (by omega) (by
+    rw [val, ite_eq_left (by omega), lowVal, ite_eq_right h.2.2.2.1, ite_eq_right h.2.2.2.2.1, ite_eq_right h.2.2.2.2.2.1, ite_eq_right h.2.2.2.2.2.2.1]
+    exact h.2.2.2.2.2.2.2)
+
+/-- A low word at a literal address. -/
+macro "w_at" : tactic => `(tactic| exact wlow (by decide +kernel))
+
+/-- A run of low bytes all `0`. -/
+theorem wzero {a : BitVec 64} {n lo N : Nat} (h1 : lo ≤ a.toNat ∧ a.toNat + n ≤ lo + N) (h2 : 0x10000 ≤ lo ∧ lo + N ≤ 0x1F000)
+    (h : ∀ k < N, lowWord ((lo + k) / 8 * 8) = 0 ∧ (lo + k) / 8 * 8 ≠ 0x10E00 ∧ (lo + k) / 8 * 8 ≠ 0x10348 ∧ (lo + k) / 8 * 8 ≠ 0x10408 ∧
+      (lo + k) / 8 * 8 ≠ 0x10410) : WordAt (mem L s) a n 0 :=
+  wordAt_zero_iff.2 fun i hi ↦ by
     have e : (a + BitVec.ofNat 64 i).toNat = a.toNat + i := by bv_omega
-    rw [get_low (by omega) (by omega), e, ← h i hi, show a.toNat + i - 0x10000 = a.toNat - 0x10000 + i by omega]
+    obtain ⟨h0, h3, h4, h5, h6⟩ := h (a.toNat + i - lo) (by omega)
+    rw [show lo + (a.toNat + i - lo) = a.toNat + i by omega] at h0 h3 h4 h5 h6
+    rw [get_mem (by omega) (by omega), byteAt, e, val, ite_eq_left (by omega), lowVal, ite_eq_right h3, ite_eq_right h4, ite_eq_right h5, ite_eq_right h6, h0,
+      Nat.zero_div]
+    rfl
 
-/-- A word of the low bytes at a literal address. -/
-macro "w_at" : tactic =>
-  `(tactic| exact word (by decide) (by decide) (by decide) (by decide +kernel))
+theorem wordFrame {o v : Nat} (ho : o % 8 = 0 ∧ o + 8 ≤ 2448) (hv : frameVal L s o = v) (hv' : v < 2 ^ 64) :
+    WordAt (mem L s) (0x20000#64 + BitVec.ofNat 64 o) 8 v := by
+  have e : (0x20000#64 + BitVec.ofNat 64 o).toNat = 0x20000 + o := by bv_omega
+  refine word8 (by omega) hv' ?_
+  rw [e, val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show 0x20000 + o - 0x20000 = o by omega, hv]
 
-theorem wordFrame {o v : Nat} (ho : o % 8 = 0) (hlt : o + 8 ≤ 2448) (hv : frameVal o = v) (hv' : v < 2 ^ 64) :
-    WordAt mem (0x20000#64 + BitVec.ofNat 64 o) 8 v :=
-  wordAt_of_digits (by simpa using hv') fun i hi ↦ by
-    have e : (0x20000#64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = 0x20000 + o + i := by bv_omega
-    rw [get_stk (by omega) (by omega), e, stkByte,
-      show (0x20000 + o + i - 0x1FDC0 - 576) / 8 * 8 = o by omega,
-      show (0x20000 + o + i - 0x1FDC0 - 576) % 8 = i by omega, hv]
+theorem val_out {j o : Nat} (hj : j < 65) (ho : o < 584) : val L s (0x30000 + 584 * j + o) = outVal j o := by
+  rw [val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    show (0x30000 + 584 * j + o - 0x30000) / 584 = j by omega, show (0x30000 + 584 * j + o - 0x30000) % 584 = o by omega]
 
-/-! ## The values -/
+theorem val_item {j o : Nat} (hj : j < 96) (ho : o < 1024) : val L s (0x40000 + 1024 * j + o) = itemVal L s j o := by
+  rw [val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    show (0x40000 + 1024 * j + o - 0x40000) / 1024 = j by omega, show (0x40000 + 1024 * j + o - 0x40000) % 1024 = o by omega]
+
+/-- **An aligned word of output `j`.** -/
+theorem out8 {j : Nat} (o : Nat) (hj : j < 65) {a : BitVec 64} {v : Nat} (ha : a.toNat = 0x30000 + 584 * j + o) (ho : o % 8 = 0 ∧ o < 584)
+    (hv : v < 2 ^ 64) (e : outVal j o = v) : WordAt (mem L s) a 8 v :=
+  word8 (by omega) hv (by rw [ha, val_out hj ho.2, e])
+
+/-- **An aligned word of output `j`'s items.** -/
+theorem item8 {j : Nat} (o : Nat) (hj : j < 65) {a : BitVec 64} {v : Nat} (ha : a.toNat = 0x40000 + 1024 * j + o) (ho : o % 8 = 0 ∧ o < 1024)
+    (hv : v < 2 ^ 64) (e : itemVal L s j o = v) : WordAt (mem L s) a 8 v :=
+  word8 (by omega) hv (by rw [ha, val_item (by omega) ho.2, e])
+
+/-- Bytes of a word of output `j`'s items: `o` the word's offset, `r` theirs in it. -/
+theorem itemN {j : Nat} (o r : Nat) (hj : j < 65) {a : BitVec 64} {n v : Nat} (ha : a.toNat = 0x40000 + 1024 * j + (o + r)) (ho : o % 8 = 0 ∧ o < 1024)
+    (hr : r + n ≤ 8 ∧ r < 8) (e : itemVal L s j o / 256 ^ r % 256 ^ n = v) : WordAt (mem L s) a n v :=
+  word (by omega) (by rw [show a.toNat / 8 * 8 = 0x40000 + 1024 * j + o by omega, show a.toNat % 8 = r by omega, val_item (by omega) ho.2, e])
+
+/-! ## The runtime -/
 
 /-- The threads' blocks of thread-local storage; there are two threads. -/
 def tls (i : Nat) : BitVec 64 := if i = 0 then 0x10300#64 else if i = 1 then 0x10400#64 else 0#64
@@ -204,25 +293,31 @@ def tls (i : Nat) : BitVec 64 := if i = 0 then 0x10300#64 else if i = 1 then 0x1
 /-- Worker `1`'s record. -/
 def thr (_ : Nat) : BitVec 64 := 0x12400#64
 
-/-- The live blocks: the outputs, their counts, chunks' `Vec`s, rows, lanes, fixups and overlays' tables; the `Pool`, its workers and worker `1`'s
-record. -/
-def blocks : List (BitVec 64 × Nat) :=
-  [(0x11000#64, 1168), (0x11500#64, 4), (0x11540#64, 4), (0x11600#64, 24), (0x11640#64, 24), (0x11700#64, 24),
-    (0x11740#64, 24), (0x11800#64, 12), (0x11860#64, 114), (0x11900#64, 12), (0x11960#64, 114), (0x12000#64, 640),
-    (0x12300#64, 48), (0x12400#64, 48), (0x13800#64, 200), (0x13900#64, 200)]
+/-- The workers' lines at stage `s`. -/
+def lns (s : Nat) (i : Nat) : BitVec 64 × Nat := if i = 1 then line1 s else (0#64, 0)
 
-/-- The runtime at `L567`: it owns worker `1`'s `CURRENT` and the `256` bytes at `0x13000`. -/
-def σ : RtState where
-  own q := (0x10490 ≤ q.toNat ∧ q.toNat < 0x10498) ∨ (0x13000 ≤ q.toNat ∧ q.toNat < 0x13100)
-  live := blocks
-  tls := tls
-  thr := thr
-  arg _ := 0#64
+/-- The bytes of the heap that a block has at stage `s`, by address: worker `1`'s lines, the count pass's buffer. -/
+def Taken (L s n : Nat) : Prop :=
+  (s = 1 ∧ 0x58400 ≤ n ∧ n < 0x58440) ∨ (s = 2 ∧ ((0x58000 ≤ n ∧ n < 0x58000 + 8 * L) ∨ (0x58440 ≤ n ∧ n < 0x584C0)))
 
-/-- The runtime when the count pass has joined: it has handed out the `16` bytes at `0x13000`, the count pass's buffer. -/
-def σ2 : RtState where
-  own q := (0x10490 ≤ q.toNat ∧ q.toNat < 0x10498) ∨ (0x13010 ≤ q.toNat ∧ q.toNat < 0x13100)
-  live := (0x13000#64, 16) :: blocks
+/-- The blocks of the heap. -/
+def heap (L s : Nat) : List (BitVec 64 × Nat) :=
+  if s = 1 then [(0x58400#64, 64)] else if s = 2 then [(0x58000#64, 8 * L), (0x58440#64, 128)] else []
+
+/-- What output `j` points to: each block's offset and size. The first three are what `RowSet::append` reads. -/
+def itemOff : List (Nat × Nat) := [(0, 4), (0x40, 24), (0x80, 24), (0x100, 12), (0x140, 114), (0x200, 200)]
+
+def itemB (j : Nat) (x : Nat × Nat) : BitVec 64 × Nat := (BitVec.ofNat 64 (0x40000 + 1024 * j + x.1), x.2)
+
+/-- The live blocks: the heap's; the `Pool`, its workers and worker `1`'s record; the outputs and what they point to. -/
+def blocks (L s : Nat) : List (BitVec 64 × Nat) :=
+  heap L s ++ ([(0x12000#64, 640), (0x12300#64, 48), (0x12400#64, 48), (0x30000#64, 584 * L)] ++
+    (List.range L).flatMap fun j ↦ itemOff.map (itemB j))
+
+/-- **The runtime at stage `s`**: it owns worker `1`'s `CURRENT` and the heap but its blocks. -/
+def sig (L s : Nat) : RtState where
+  own q := (0x10490 ≤ q.toNat ∧ q.toNat < 0x10498) ∨ (0x58000 ≤ q.toNat ∧ q.toNat < 0x59000 ∧ ¬ Taken L s q.toNat)
+  live := blocks L s
   tls := tls
   thr := thr
   arg _ := 0#64
@@ -230,55 +325,53 @@ def σ2 : RtState where
 /-- The runtime whose invariant says where the threads' blocks and records are, `CURRENT` at `0x90`. -/
 def rt : Runtime := Witness.trivialRuntimeAt 0x90#64 tls thr
 
-/-- No worker has scratch lines. -/
-abbrev lines : Nat → BitVec 64 × Nat := fun _ ↦ (0#64, 0)
+/-! ## The values -/
 
-/-- What `RowSet::append` reads: an empty `RowSet`; two outputs, each with one row of `XOR` and one offset. -/
-def A : ASrc where
+/-- What `RowSet::append` reads: an empty `RowSet`; `L` outputs, each with one row of `XOR` and one offset. -/
+def A (L : Nat) : ASrc where
   start _ := 0
   hc0 _ := ⟨0#64, 0#64⟩
   c0 _ := 0
   cp0 _ _ := 0#64
-  op j := BitVec.ofNat 64 (0x11500 + 0x40 * j)
+  op j := BitVec.ofNat 64 (0x40000 + 1024 * j + 0)
   ol _ := 1
-  cp tb j := if tb = .xor then BitVec.ofNat 64 (0x11600 + 0x40 * j) else 0#64
+  cp tb j := if tb = .xor then BitVec.ofNat 64 (0x40000 + 1024 * j + 0x40) else 0#64
   nc tb _ := if tb = .xor then 1 else 0
   cl _ _ _ := 1
-  src _ j _ := BitVec.ofNat 64 (0x11700 + 0x40 * j)
-  Bs := [(0x11000#64, 1168), (0x11500#64, 4), (0x11540#64, 4), (0x11600#64, 24), (0x11640#64, 24), (0x11700#64, 24),
-    (0x11740#64, 24)]
+  src _ j _ := BitVec.ofNat 64 (0x40000 + 1024 * j + 0x80)
+  Bs := (0x30000#64, 584 * L) :: (List.range L).flatMap fun j ↦ (itemOff.take 3).map (itemB j)
 
 /-- `L567`'s memory, and the RSP whose `3016` bytes of stack and return address are `run`'s stack and frame. -/
-def m0 : MachineData where
+def m0 (L : Nat) : MachineData where
   regs := { rsp := 0x20988 }
-  dmem := mem
+  dmem := mem L 0
 
 /-- **The witness's values.** Output `j`'s fixup adds `3 + j` to its row's first count. -/
-def F : FinG where
-  m0 := m0
+def F (L : Nat) : FinG where
+  m0 := m0 L
   S0 := 3016
   R := 0x20000#64
   sv := 0x10F00#64
   h0 := ⟨0#64, 0#64⟩
   len0 := 0
   B0 := []
-  base := 0x11000#64
-  L := 2
-  ln j := BitVec.ofNat 64 (0x13800 + 0x100 * j)
+  base := 0x30000#64
+  L := L
+  ln j := BitVec.ofNat 64 (0x40000 + 1024 * j + 0x200)
   nl _ := 1
   rows := 0x10F40#64
-  A := A
+  A := A L
   T := 2
   p := 0x12000#64
   wp := 0x12300#64
   cell := 0x10340#64
   tbs := tls
   off := 0
-  lines := lines
-  σ := σ
-  fx j := [(BitVec.ofNat 64 (0x11708 + 0x40 * j), 3 + j)]
+  lines := lns 0
+  σ := sig L 0
+  fx j := [(BitVec.ofNat 64 (0x40000 + 1024 * j + 0x88), 3 + j)]
   tot := 0x10E00#64
-  seg j := BitVec.ofNat 64 (0x11500 + 0x40 * j)
+  seg j := BitVec.ofNat 64 (0x40000 + 1024 * j + 0)
   P := 1
   S := 568
   Sr := 0
