@@ -53,18 +53,26 @@ OUTSIDE = [
 # outside code the closure takes itself, which the components call: `RustReallocSpec` is proved from its code;
 # `__rust_alloc_zeroed` is ingested, and its corrected contract (`RustAllocZeroedSpec`) and its proof are pending
 # (held 0469b9a6d2).
+# C13 again, after C14: the standard library's code compiled for the verifier that `layout_of` calls, `BTreeMap<usize,
+# u64>::from_iter`'s stable sort (`driftsort_main` and the sort functions it reaches) and `BTreeMap<usize, u64>`'s
+# drop glue, roots of outside code the closure takes itself; after C14, so that it takes none of C14's functions.
 # A closure takes no standard-library (`rt`) instance compiled for a tier crate (a symbol ending in `x86v3clmul`):
 # those are C15's.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
     ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove", "__rustc::__rust_alloc_zeroed",
                 "__rustc::__rust_realloc"], ["rt:isa", "rt:verifier", "rt"]),
+    ("C13", 2, ["core::slice::sort::stable::driftsort_main::<(usize, u64), <[(usize, u64)]>::sort_by<<alloc::collections"
+                "::btree::map::BTreeMap<usize, u64> as core::iter::traits::collect::FromIterator<(usize, u64)>>::"
+                "from_iter<",
+                "core::ptr::drop_glue::<alloc::collections::btree::map::BTreeMap<usize, u64>>"], ["rt"]),
 ]
 # C15: the standard library's generic code (`rt`: `alloc`, `core`, `hashbrown`, ...) instantiated in a component's crate
 # (`COMPONENT_CRATES`, the crate that ends its symbol: `instance_crate`) and reached from a component's function by
 # direct calls through such code: the prover's own code, compiled from the library's source, which the ingestion
 # takes as it takes the rest. But `RUNTIME_OWNED`: `do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and
-# `fiat_shamir_prover`, which `prover-fv/a-reserve`'s `RUNTIME` (`wrappers.py`) ingests on its own, each once.
+# `fiat_shamir_prover`, and `do_reserve_and_handle` of `verifier`, which `RUNTIME` (`wrappers.py`) ingests on its own,
+# each once.
 INSTANCES = ("C15", 2)
 COMPONENT_CRATES = frozenset({"primitives_x86v3clmul", "keccak256_x86v3clmul", "fiat_shamir_prover_x86v3clmul",
                               "pcs_x86v3clmul", "keccak_gkr_x86v3clmul", "lean_vm_core_x86v3clmul", "parallel"})
@@ -75,6 +83,8 @@ RUNTIME_OWNED = frozenset({
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
     "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
     "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+    "ECs2L9M1WNSt1a_8verifier",
 })
 B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
