@@ -217,6 +217,10 @@ theorem frame_commit (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536
     unfold Area at h4
     omega
 
+/-- The message's address. -/
+theorem msg_commit : proveCommitLoc.msg (mC G C) = 0x20003000#64 :=
+  congrArg (BitVec.ofNat 64) (word_commit (k := 1832) (v := 0x20003000) (hold_commit 3 (by decide)))
+
 /-- **`commit_keeping`'s precondition at `prove_execution`'s site**, with two threads and `S` bytes of stack. -/
 theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     CommitPre (wrt 64) S sT 2 pE wE cellW (scW C) proveCommitLoc (zs 128) (mC G C) := by
@@ -225,11 +229,10 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
   have hR := regs_commit hF
   have w136 : frameWord (mC G C) 136 = 1 := word_commit (hold_commit 1 (by decide))
   have w920 : frameWord (mC G C) 920 = 2 ^ 63 - 8 := word_commit (hold_commit 2 (by decide))
-  have w1832 : frameWord (mC G C) 1832 = 0x20003000 := word_commit (hold_commit 3 (by decide))
   have w1840 : frameWord (mC G C) 1840 = 128 := word_commit (hold_commit 4 (by decide))
   have w1992 : frameWord (mC G C) 1992 = 13 := word_commit (hold_commit 5 (by decide))
   have w2000 : frameWord (mC G C) 2000 = 1 := word_commit (hold_commit 6 (by decide))
-  have hmsg : proveCommitLoc.msg (mC G C) = 0x20003000#64 := congrArg (BitVec.ofNat 64) w1832
+  have hmsg : proveCommitLoc.msg (mC G C) = 0x20003000#64 := msg_commit
   have hlen : proveCommitLoc.msgLen (mC G C) = 128 := w1840
   have hlog : proveCommitLoc.logN (mC G C) = 13 := w1992
   have hrate : proveCommitLoc.rate (mC G C) = 1 := w136

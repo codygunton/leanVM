@@ -31,39 +31,29 @@ open ProverAsm.Witness.RetSink
 open ProverAsm.Statement (tableRegions)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit
 
+@[expose] public section
+
+-- The labels are the host's, not those of the model states that this file imports.
+attribute [local instance high] instLabelsOfHost in
+/-- **All premises of `TransformSpecOnce` in one state**, with two threads: a call whose plan has a gathered pass and a
+deep pass, a job with a live heap block, and the precondition at the commitment's stack for `transform`. `C` has the
+offsets of the thread-locals, `Ss` is the sink's stack. -/
+def TransformPremises [Host] [End] (C : Label → Nat) (Ss : Nat) : Prop :=
+  ∃ (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData),
+    (a.start < planDeepStart 2 a.N a.numNtts a.start ∧ planDeepStart 2 a.N a.numNtts a.start < a.N) ∧
+      (∀ d, ∃ b ∈ H d, 0 < b.2) ∧ SinkSpec (wrt 64) Ss a.sink j J H ∧ j.Steps ∧ j.Composes J H ∧
+      (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) ∧
+      TransformPreOnce InHole Host.exe (wrt 64) (ProverAsm.Commit.X64.Keep.transformStack 64) Ss sT 2 pE wE cellW
+        (scW C) a j J H m
+
+end
+
 public section
 
 theorem inTask_index : inTaskTlsIndexLabel ∈ proveImage.tls := by decide +kernel
 
 section
 variable [Kraken.Labels] [End] {G C : Label → Nat} {e : Int64} {S : Nat}
-
-/-- The dispatcher's `IN_TASK` byte. -/
-abbrev itT : BitVec 64 := tbE 0 + addrOf inTaskDtpoffLabel
-
-omit [End] in
-theorem it_at (hT : ThreadFacts C) : 0x30000000 ≤ itT.toNat ∧ itT.toNat < 0x30000098 := by
-  have := task_at hT
-  unfold itT
-  omega
-
-/-- It is `0`. -/
-theorem it_clear (hF : HostFacts G C) (hT : ThreadFacts C) : (dT G C (esT e)).get? itT = some 0 := by
-  have hi := it_at hT
-  rw [dT_off (data_two e) (by unfold Area; omega) (by omega) (by omega)]
-  have h : ProverAsm.Runtime.WordAt (dW G C) (tbP + addrOf inTaskDtpoffLabel) 1 0 := (ready hF hT).inTask
-  rw [tb_eq] at h
-  obtain ⟨hm, hw⟩ := h
-  have hm := hm 0 (by decide)
-  have e0 : tbE 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = itT := BitVec.add_zero _
-  rw [e0] at hm
-  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hm
-  rw [hb]
-  have hw : (((dW G C).get? (tbE 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0)).getD 0).toNat * 256 ^ 0 + 0 = 0 :=
-    hw
-  rw [e0, hb] at hw
-  have hw : b.toNat = 0 := by simpa using hw
-  exact congrArg some (UInt8.toNat_inj.mp hw)
 
 /-! ## Bytes that the call does not write -/
 
@@ -110,41 +100,16 @@ theorem it_caller (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
   have hD := data_two e
   have hs : StackAt (mT G C e) S 0x200F0008 0x20100008 := stack_two hS
   have hq := it_at hT
-  have self : ∀ n, 0 < n → InRange (tbE 0 + addrOf inTaskDtpoffLabel) n itT := fun n hn => by
-    have h := ProverAsm.Runtime.inRange_add (a := tbE 0 + addrOf inTaskDtpoffLabel) (n := n) (i := 0) hn
-    rwa [BitVec.add_zero] at h
-  have hr := pool_readyT hF hT hD
-  have hp := hr.1.2.1 (Nat.le_refl _)
-  refine ⟨dT_some hD (by omega), fun ho => ?_, got_byte hF (by omega), fun h => ?_, fun h => ?_, fun h => ?_,
-    fun h => ?_, ?_⟩
+  refine ⟨dT_some hD (by omega), fun ho => ?_, got_byte hF (by omega), fun h => ?_, it_scratch hT, fun h => ?_,
+    fun h => ?_, it_used hF hT hD⟩
   · have := own_at ho
     omega
   · have := hs.inside h
     omega
-  · obtain ⟨i, hi, h⟩ := scratch_at hT h
-    exact local_ne hT (i := i) (j := 0) hi (by decide) scratch_mem inTask_mem
-      (Ne.symm (locals_diff _ List.mem_cons_self).1) h (self 1 (by decide))
   · have := rgN (A := 0x20002000) (n := 32) h (by decide)
     omega
   · have := win_rg h
     omega
-  · have word : ∀ {j : Nat}, j < 2 → ¬ InRange (tbE j + addrOf workerIdDtpoffLabel) 8 itT := fun {_} hj h =>
-      local_ne hT hj (j := 0) (by decide) worker_mem inTask_mem (Ne.symm (locals_diff _ List.mem_cons_self).2) h
-        (self 1 (by decide))
-    have stat : ∀ {s : Label × Nat}, s ∈ busyStatics → ¬ InRange (addrOf s.1) s.2 itT := fun {_} hm h => by
-      obtain ⟨s, -, h⟩ := static_win hF hm h
-      have := win_low hF h
-      omega
-    rintro ((h | h | h | h | h) | ⟨j, hj, ⟨-, -, h, -⟩ | h⟩ | ⟨-, h⟩)
-    · exact hp.itApart h
-    · exact stat dispatch_mem.1 (Nat.lt_of_lt_of_le h (by decide))
-    · exact stat dispatch_mem.2.1 (Nat.lt_of_lt_of_le h (by decide))
-    · rw [show cellW = tbE 0 + addrOf workerIdDtpoffLabel from congrArg (· + addrOf workerIdDtpoffLabel) tb_eq] at h
-      exact word (by decide) h
-    · exact stat dispatch_mem.2.2 h
-    · exact absurd h (once_kept hD hj)
-    · exact word hj h
-    · exact (hr.2.2.2 (Nat.le_refl _)).1 (.inl h)
 
 /-! ## The clauses -/
 
@@ -231,7 +196,8 @@ theorem job_off (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
 theorem inTask_off (hF : HostFacts G C) (hT : ThreadFacts C) :
     InTaskOff itT (aT e) (jT G C e) (retJ aJ) HT (mT G C e) := by
   have hi := it_at hT
-  refine ⟨fun q h hj => ?_, fun q h hq => ?_, ⟨fun hj => ?_, not_fresh (by omega) fun ho => ?_⟩, it_clear hF hT⟩
+  refine ⟨fun q h hj => ?_, fun q h hq => ?_, ⟨fun hj => ?_, not_fresh (by omega) fun ho => ?_⟩,
+    it_clear hF hT (data_two e)⟩
   · have h1 := slot_at h
     have h2 := job_area hj
     omega
@@ -242,27 +208,6 @@ theorem inTask_off (hF : HostFacts G C) (hT : ThreadFacts C) :
     omega
   · have := own_at ho
     omega
-
-theorem index_two (hF : HostFacts G C) {l : Label} (hl : l ∈ proveImage.tls) :
-    ProverAsm.Statement.TlsIndexAt (mT G C e).dmem (addrOf l) := by
-  have h := part_at hF (tls_label hl) (o := 0) (n := 16) (by decide)
-  have e0 : (addrOf l).toNat = idxAddr proveLabels l + 0 := (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
-  refine ⟨fun i hi => dT_some (data_two e) ?_, ?_, (loader_at (m := mT G C e) hF (data_two e) rfl).tls l hl⟩
-  · have := win_low hF (win_of0 hF (tls_label hl) (n := 16) (by decide) (ProverAsm.Runtime.inRange_add hi))
-    omega
-  · unfold NoWrap
-    omega
-
-/-- The jump table of the gathered pass. -/
-theorem pass_table (hF : HostFacts G C) : PassTableAt (mT G C e).dmem := by
-  have h := part_at hF (l := ".LJTI627_0") (jump_label runClosure_jump) (o := 0) (n := 16) (by decide)
-  have e0 : (addrOf passTable).toNat = idxAddr proveLabels ".LJTI627_0" + 0 :=
-    (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
-  refine ⟨by unfold NoWrap; omega, fun i hi => ?_⟩
-  obtain ⟨v, h1, h2⟩ := (file_at hF (data_two e)).jump _ runClosure_jump i hi
-  refine ⟨v.toNat, h1, ?_⟩
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
-  exact h2
 
 /-- **The caller's memory.** -/
 theorem caller_mem (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
@@ -305,9 +250,9 @@ theorem caller_mem (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) 
     · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hr
       obtain ⟨hl, hw⟩ := vt_win hF hv h
       exact image_caller hF hT hS hl.2.1 hw
-  inTaskIndex := index_two hF inTask_index
-  scratchIndex := index_two hF ProverAsm.Contract.Prove.EntryImage.scratch_mem
-  table := pass_table hF
+  inTaskIndex := index_at hF (data_two e) inTask_index
+  scratchIndex := index_at hF (data_two e) ProverAsm.Contract.Prove.EntryImage.scratch_mem
+  table := pass_table hF (data_two e)
   record := map_two (A := 0x20001000) (by decide)
   lanes := Nat.le_refl _
   msgNe := show (0x20003000#64 : BitVec 64) ≠ 0 by decide
@@ -375,16 +320,10 @@ theorem ret_placed {n : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Ad
   exact ⟨_, hp.1.getElem?_of hi rfl⟩
 
 /-- **All premises of `TransformSpecOnce` hold together in one state**, at the stack that the commitment gives
-`transform` over 64 bytes for the runtime, for each stack `Ss` of the sink. The plan has a gathered pass and a deep
-pass. -/
+`transform` over 64 bytes for the runtime, for each stack `Ss` of the sink. -/
 theorem transform_premises_two {n : Nat} (hF : HostFacts G C) (hT : ThreadFacts C)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code n) (Ss : Nat) :
-    ∃ (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData),
-      (a.start < planDeepStart 2 a.N a.numNtts a.start ∧ planDeepStart 2 a.N a.numNtts a.start < a.N) ∧
-        (∀ d, ∃ b ∈ H d, 0 < b.2) ∧ SinkSpec (wrt 64) Ss a.sink j J H ∧ j.Steps ∧ j.Composes J H ∧
-        (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) ∧
-        TransformPreOnce InHole Host.exe (wrt 64) (ProverAsm.Commit.X64.Keep.transformStack 64) Ss sT 2 pE wE cellW
-          (scW C) a j J H m := by
+    TransformPremises C Ss := by
   obtain ⟨i, hk⟩ := ret_placed hp
   obtain ⟨h1, h2, -⟩ := plan_two (Host.addrOf i)
   obtain ⟨-, -, h3, h4, h5, h6⟩ := transform_sink_two (G := G) (C := C) hk Ss

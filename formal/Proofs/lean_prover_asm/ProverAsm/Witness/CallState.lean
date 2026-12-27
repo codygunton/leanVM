@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.TwoState
+public import ProverAsm.Contract.Commit.CallerMem
 import ProverAsm.Heavy
 
 /-!
@@ -10,7 +11,7 @@ import ProverAsm.Heavy
 each is in `Area` or in the window of a label that is no static of the pool and that no worker's start reads (`Free`).
 Its stack is in `Area` (`StackAt`). From this come the clauses that the preconditions of the commitment's functions
 share: `Regions`, `SharedApart`, `ScratchPre`, `PanicFree`, `RodataSafe`, `RtPre`, and the tables and vtables of the
-image.
+image. The dispatcher's `IN_TASK` byte `itT` is `0`, and nothing that a dispatch or a thread uses.
 -/
 
 namespace ProverAsm.Witness.TwoState
@@ -52,6 +53,9 @@ structure CallRegs (rs : List (BitVec 64 × Nat)) (lo R : Nat) : Prop where
   noWrap : ∀ r ∈ rs, NoWrap r.1 r.2
   stack : ∀ r ∈ rs, r.1.toNat + r.2 ≤ lo ∨ R + 8 ≤ r.1.toNat
   apart : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
+
+/-- The dispatcher's `IN_TASK` byte. -/
+abbrev itT [Kraken.Labels] : BitVec 64 := tbE 0 + addrOf inTaskDtpoffLabel
 
 /-- The part of a label's object: `n` bytes from the offset `o`. -/
 abbrev partOf [Kraken.Labels] (p : Label × Nat × Nat) : BitVec 64 × Nat := (addrOf p.1 + BitVec.ofNat 64 p.2.1, p.2.2)
@@ -452,6 +456,72 @@ theorem FreeRegs.shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es)
       omega
     · exact absurd hq (free_ro hF (h r hr q h'))
 
+/-! ## `IN_TASK` -/
+
+omit [End] in
+theorem it_at (hT : ThreadFacts C) : 0x30000000 ≤ itT.toNat ∧ itT.toNat < 0x30000098 := by
+  have := task_at hT
+  unfold itT
+  omega
+
+/-- It is `0`. -/
+theorem it_clear (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) : (dT G C es).get? itT = some 0 := by
+  have hi := it_at hT
+  rw [dT_off hD (by unfold Area; omega) (by omega) (by omega)]
+  have h : ProverAsm.Runtime.WordAt (dW G C) (tbP + addrOf inTaskDtpoffLabel) 1 0 := (ready hF hT).inTask
+  rw [tb_eq] at h
+  obtain ⟨hm, hw⟩ := h
+  have hm := hm 0 (by decide)
+  have e0 : tbE 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = itT := BitVec.add_zero _
+  rw [e0] at hm
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hm
+  rw [hb]
+  have hw : (((dW G C).get? (tbE 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0)).getD 0).toNat * 256 ^ 0 + 0 = 0 :=
+    hw
+  rw [e0, hb] at hw
+  have hw : b.toNat = 0 := by simpa using hw
+  exact congrArg some (UInt8.toNat_inj.mp hw)
+
+omit [End] in
+theorem it_self {n : Nat} (hn : 0 < n) : InRange itT n itT := by
+  have h := ProverAsm.Runtime.inRange_add (a := itT) (n := n) (i := 0) hn
+  rwa [BitVec.add_zero] at h
+
+omit [End] in
+/-- It is in no scratch. -/
+theorem it_scratch (hT : ThreadFacts C) : ¬ InRegions ((scW C).regions 2) itT := fun h => by
+  obtain ⟨i, hi, h⟩ := scratch_at hT h
+  exact local_ne hT (i := i) (j := 0) hi (by decide) scratch_mem inTask_mem
+    (Ne.symm (locals_diff _ List.mem_cons_self).1) h (it_self (by decide))
+
+/-- **No thread of the pool writes it**, before its start or after. -/
+theorem it_late (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) : ¬ LateMem sT 2 tbE itT :=
+  ((pool_readyT hF hT hD).2.2.2 (Nat.le_refl _)).1
+
+/-- **No dispatch reads it, and no thread of the pool uses it.** -/
+theorem it_used (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
+    ¬ (DispatchReads pE wE 2 cellW (dT G C es) itT ∨ WorkerMem sT wE 2 tbE (dT G C es) itT) := by
+  have hq := it_at hT
+  have hr := pool_readyT hF hT hD
+  have hp := hr.1.2.1 (Nat.le_refl _)
+  have word : ∀ {j : Nat}, j < 2 → ¬ InRange (tbE j + addrOf workerIdDtpoffLabel) 8 itT := fun {_} hj h =>
+    local_ne hT hj (j := 0) (by decide) worker_mem inTask_mem (Ne.symm (locals_diff _ List.mem_cons_self).2) h
+      (it_self (by decide))
+  have stat : ∀ {s : Label × Nat}, s ∈ busyStatics → ¬ InRange (addrOf s.1) s.2 itT := fun {_} hm h => by
+    obtain ⟨s, -, h⟩ := static_win hF hm h
+    have := win_low hF h
+    omega
+  rintro ((h | h | h | h | h) | ⟨j, hj, ⟨-, -, h, -⟩ | h⟩ | ⟨-, h⟩)
+  · exact hp.itApart h
+  · exact stat dispatch_mem.1 (Nat.lt_of_lt_of_le h (by decide))
+  · exact stat dispatch_mem.2.1 (Nat.lt_of_lt_of_le h (by decide))
+  · rw [show cellW = tbE 0 + addrOf workerIdDtpoffLabel from congrArg (· + addrOf workerIdDtpoffLabel) tb_eq] at h
+    exact word (by decide) h
+  · exact stat dispatch_mem.2.2 h
+  · exact absurd h (once_kept hD hj)
+  · exact word hj h
+  · exact it_late hF hT hD (.inl h)
+
 /-! ## The image's tables -/
 
 /-- **The tables of the image.** -/
@@ -467,6 +537,29 @@ theorem StackAt.tables (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C
   show (addrOf t.1 + BitVec.ofNat 64 i).toNat < _
   rw [e, nat_add (by omega)]
   omega
+
+/-- **A `tls_index` of the image.** -/
+theorem index_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ proveImage.tls) :
+    ProverAsm.Statement.TlsIndexAt (dT G C es) (addrOf l) := by
+  have h := part_at hF (tls_label hl) (o := 0) (n := 16) (by decide)
+  have e0 : (addrOf l).toNat = idxAddr proveLabels l + 0 := (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
+  refine ⟨fun i hi => dT_some hD ?_, ?_,
+    (loader_at (m := { mW G C with dmem := dT G C es }) hF hD rfl).tls l hl⟩
+  · have := win_low hF (win_of0 hF (tls_label hl) (n := 16) (by decide) (ProverAsm.Runtime.inRange_add hi))
+    omega
+  · unfold NoWrap
+    omega
+
+/-- **The jump table of the gathered pass.** -/
+theorem pass_table (hF : HostFacts G C) (hD : Data es) : ProverAsm.Contract.Commit.PassTableAt (dT G C es) := by
+  have h := part_at hF (l := ".LJTI627_0") (jump_label runClosure_jump) (o := 0) (n := 16) (by decide)
+  have e0 : (addrOf ProverAsm.Contract.Commit.passTable).toNat = idxAddr proveLabels ".LJTI627_0" + 0 :=
+    (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
+  refine ⟨by unfold NoWrap; omega, fun i hi => ?_⟩
+  obtain ⟨v, h1, h2⟩ := (file_at hF hD).jump _ runClosure_jump i hi
+  refine ⟨v.toNat, h1, ?_⟩
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
+  exact h2
 
 /-- **The vtables of the image.** -/
 theorem vtables_at (hF : HostFacts G C) (hD : Data es) {vs : List (Label × Label)} {o : Nat}

@@ -12,7 +12,8 @@ It writes `ProverAsm/Witness/Place/`, which git ignores: run it before building 
 - `Cells.lean`: the labels of the thread-locals' offsets and of the GOT slots.
 - `Rests.lean`, `Owners<k>.lean`, `Chunks<k>.lean`: the labels are different, on small numbers.
 - `All.lean`: the host, its addresses and the contracts of the C library.
-- `Entry.lean`: the top module. All clauses at Prove's entry, and between two calls with two threads, hold there.
+- `Entry.lean`: the top module. All clauses at Prove's entry, and between two calls with two threads, hold there, and
+  so do the premises of the commitment and of `transform`, whose functions are all placed.
 
 Its inputs are files of the repository, and the pinned assembly that `Bridge/rustc_prover/build.sh` writes, at the hash
 of `SHA256SUMS`. The same inputs give the same bytes.
@@ -64,6 +65,11 @@ JUMPS = [
     (fs.PKG / "ProverAsm/Runtime/FinishSite.lean", r"^def fixupsArm .*?^\s*$", 1),
     (fs.PKG / "ProverX64V3Clmul/Shim/ProgramNew/Contract.lean", r"^def jumpTables .*?^\s*$", 1),
 ]
+
+
+# The lists of the functions that the commitment's proof runs through, in the order of `commitCode`.
+COMMIT = [(fs.PKG / "ProverAsm/Commit/X64/Absorb/CodePlaced.lean", "absorbCode"),
+          (fs.PKG / "ProverAsm/Commit/X64/Keep/CommitCode.lean", "commitOnlyCode")]
 
 
 def need(ok, text):
@@ -213,6 +219,19 @@ def jump_targets(asm, prefix, rows):
         else:
             outside.append(label)
     return inside, outside
+
+
+def commit_functions(rows):
+    """The functions of `commitCode`: for each of its lists the pairs (directory, Lean name)."""
+    pinned, lists = {(d, n) for _, n, d in rows}, []
+    for path, name in COMMIT:
+        m = re.search(rf"^def {name} : List \(List Directive\) :=\s*\[(.*?)\]", read(path), re.M | re.S)
+        need(m, f"{path}: `{name}` is not a list of codes")
+        fns = [re.fullmatch(r"ProverX64V3Clmul\.(\w+)\.(\w+)\.code", x.strip()) for x in m[1].split(",")]
+        need(all(fns), f"{path}: `{name}` has an entry that is no pinned code")
+        lists.append([(f[1], f[2]) for f in fns])
+        need(set(lists[-1]) <= pinned, f"{path}: `{name}` has a function that `{NAMES.name}` does not have")
+    return lists
 
 
 # --- The numbers ------------------------------------------------------------------------------------------
@@ -423,7 +442,7 @@ noncomputable def chunkCheck (i : Nat) : Bool := Bits.scanOwn M (chunk i) (restL
             f"# No function owns a data label, part {k}\n\nWritten by a script.",
             "open ProverAsm.Witness.Place.Rests", body, [f"chunk{i}" for i in part])
     out["All"] = all_text(names, ["Cells", *names], len(rows), stubs, tls, low)
-    out["Entry"] = entry_text(mods, inside, tls)
+    out["Entry"] = entry_text(mods, inside, tls, commit_functions(rows))
     for name, text in out.items():
         for n, line in enumerate(text.split("\n"), 1):
             need(len(line) <= 120 and line == line.rstrip(), f"{name}.lean:{n}: a line is too long or ends in a space")
@@ -691,6 +710,7 @@ theorem thread_facts : @WarmProve.ThreadFacts (@instLabelsOfHost host) (startOf 
 
 section
 attribute [local instance] host
+attribute [local instance high] instLabelsOfHost
 
 /-- **What a first call from `prove_entry`'s state can leave, with a pool of two threads**, is a state from which a
 second call is legal. With no premise:
@@ -729,13 +749,58 @@ end
 """
 
 
-def entry_text(mods, inside, tls):
-    """`Entry.lean`: the targets of the jump tables, then the clauses at Prove's entry and between two calls."""
+COMMITMENT = """/-- `bcmp` of the library keeps the direction flag clear. -/
+theorem host_bcmp (S : Nat) : @BcmpSpecDf host S := by
+  obtain ⟨_, h⟩ := lib_placed
+  exact bcmpDf_anyHost (h := host) h lib_flags
+
+section
+attribute [local instance] host
+attribute [local instance high] instLabelsOfHost
+
+/-- **The premises of the commitment and of `transform` hold together on the host of all pinned functions**, with two
+threads, and with no premise: each function of the commitment is placed; the C library has its contracts; one state has
+the commitment's precondition, its image and its stack; and for each stack of the sink one state has all premises of
+`transform`'s contract. -/
+theorem prove_commit : ∃ _ : LibcWitness.Two.End,
+    CodePlaced commitCode ∧ CContracts (wrt 64) 64 EntryProve.tbP ∧ BcmpSpecDf 64 ∧
+      TwoState.CommitPremises (startOf cellsAt) (TwoState.mC slotOf (startOf cellsAt)) ∧
+      ∀ Ss, TwoState.TransformPremises (startOf cellsAt) Ss := by
+  obtain ⟨E⟩ := WarmProve.end_exists
+  obtain ⟨_, hp⟩ := (CommitCode.of_placed commit_placed).transform
+  exact ⟨E, commit_placed, host_contracts 64 64, host_bcmp 64, TwoState.commit_premises_two host_facts thread_facts,
+    TwoState.transform_premises_two host_facts thread_facts hp⟩
+
+/-- **The run of the commitment on this host**, from the state of `prove_commit` at 3267, goes to 3673 with
+`CommitPost`, or to a stop. The premises are the contracts of three pinned functions that this host does not show: the
+two initializers and `drain`. -/
+theorem prove_commit_run {Sw : Nat} (hSw : jobStack 64 ≤ Sw) (h1 : TopologyInitSpec (wrt 64) 64 EntryProve.tbP)
+    (h2 : PoolInitSpec (wrt 64) 64 EntryProve.tbP (startOf cellsAt scratchDtpoffLabel))
+    (h3 : ∀ S, 64 ≤ S → S ≤ Sw → DrainSpec (wrt 64) S WarmProve.cellW (startOf cellsAt scratchDtpoffLabel)) :
+    ∃ (_ : LibcWitness.Two.End) (k : Nat),
+      NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3673) ∧
+        CommitPost (wrt 64) (commitStack 64) TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW
+          (WarmProve.scW (startOf cellsAt)) proveCommitLoc (Commit.zs 128) (TwoState.mC slotOf (startOf cellsAt))
+          st.data) ∨ AtStop st) ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨E⟩ := WarmProve.end_exists
+  obtain ⟨k, h⟩ := TwoState.commit_run_two host_facts thread_facts commit_placed (host_fits (Nat.le_refl 64))
+    (host_contracts 64 64) (host_bcmp 64) hSw h1 h2 h3
+  exact ⟨E, k, h⟩
+
+end
+
+"""
+
+
+def entry_text(mods, inside, tls, commit):
+    """`Entry.lean`: the targets of the jump tables, the clauses at Prove's entry and between two calls, the premises of
+    the commitment."""
     names = [name for name, _ in mods]
     place = {(d, n): (name, k) for name, rs in mods for k, (_, n, d) in enumerate(rs)}
     body = "theorem forall_nil {p : Label → Prop} : ∀ l ∈ ([] : List Label), p l := " \
         "fun _ h => absurd h List.not_mem_nil\n\n"
-    for name in sorted({place[f][0] for f in inside}):
+    for name in sorted({place[f][0] for f in [*inside, *(f for fns in commit for f in fns)]}):
         i = names.index(name)
         after = len(names) - 1 - i
         body += f"theorem in_{name} {{f : Fn}} (h : f ∈ Place.{name}.fns) : f ∈ functions := by\n  unfold functions\n"
@@ -762,22 +827,45 @@ def entry_text(mods, inside, tls):
     body += f"  iterate {len(fns) - 1} refine List.forall_mem_append.mpr ⟨?_, ?_⟩\n  all_goals first\n"
     body += "".join(f"    | exact at{n}\n" for n in fns) + "\n"
     body += ENTRY.replace("TLS_END", str(tls)).replace("CURRENT_AT", str(CURRENT_AT))
+    body += "/-! ## The commitment -/\n\n"
+    for d, n in dict.fromkeys(f for fns in commit for f in fns):
+        name, k = place[d, n]
+        body += f"""theorem placed_{d}_{n} :
+    ∃ k, @NativeRustcX64.Placed host ProverX64V3Clmul.{d}.{n}.code k :=
+  all_placed (f := Place.{name}.f{n}) (in_{name} (List.mem_of_getElem?
+    (show Place.{name}.fns[{k}]? =
+      some Place.{name}.f{n} from rfl)))
+
+"""
+    body += "/-- **Each function of the commitment is placed.** -/\n"
+    body += "theorem commit_placed : @CodePlaced host commitCode :=\n"
+    body += "  List.forall_mem_append.mpr ⟨\n" + ",\n".join(
+        "".join(f"    List.forall_mem_cons.mpr ⟨placed_{d}_{n},\n" for d, n in fns) +
+        "    fun _ h => absurd h List.not_mem_nil" + "⟩" * len(fns) for fns in commit) + "⟩\n\n"
+    body += COMMITMENT
     return module(
-        "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.EntryProve", "ProverAsm.Witness.WarmProve"],
+        "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.EntryProve", "ProverAsm.Witness.WarmProve",
+                  "ProverAsm.Witness.CommitHost", "ProverAsm.Witness.BcmpDf"],
         """# Prove's entry on the host of all pinned functions
 
 - `host_facts`: the host has the addresses that `EntryProve` needs. The kernel finds each target of a jump table in the
   code of its function, by the index that the ingestion gives.
 - `prove_entry`: all clauses at the entry hold together there.
 - `prove_warm`: so do those between two calls, with a pool of two threads.
+- `prove_commit`: so do the premises of the commitment and of `transform`, and all their functions are placed
+  (`commit_placed`). `prove_commit_run`: the run of the commitment from there, for the contracts of three pinned
+  functions.
 
 The targets of some jump tables have no ingested code. They are labels with no code (`stubLabels`), as are the C
 functions that this host does not have. Written by a script.""",
         "open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage\n"
-        "open ProverAsm.Runtime.LibcWitness (wrt σ0)\n"
+        "open ProverAsm.Runtime.LibcWitness (wrt σ0 CContracts bcmpDf_anyHost)\n"
+        "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
+        "open ProverAsm.Commit.X64.Keep (commitCode CommitCode commitStack jobStack)\n"
+        "open ProverAsm.Statement.Commit.X64 (CommitPost proveCommitLoc)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.LibHost "
         "ProverAsm.Witness.Place.All",
-        body, ["host_facts", "prove_entry", "prove_warm"])
+        body, ["host_facts", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_run"])
 
 
 # --- The files --------------------------------------------------------------------------------------------
