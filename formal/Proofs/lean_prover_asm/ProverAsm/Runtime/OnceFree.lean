@@ -55,6 +55,19 @@ structure RtOff (D : Disp) (Z : BitVec 64 → Prop) (C : Conf) : Prop where
   view : ∀ w r, C.thr w = some r → ∀ q, Z q → r.st.data.dmem.get? q = C.mem.get? q
   free : ∀ q, Z q → (C.mem.get? q).isSome ∧ ¬ C.gh.rt.own q ∧ ∀ w < D.T, ¬ InWords (C.gh.tok w) q
 
+/-- The entry has `RtOff`, for shared bytes that are not in the memory from which blocks can come. -/
+theorem RtOff.entry {D : Disp} {Z : BitVec 64 → Prop} {C : Conf}
+    (hZ : ∀ q, Z q → ¬ D.Local q ∧ ¬ RtMem D.σ D.T D.lines D.mem q) (h1 : C.mem = D.mem)
+    (h2 : C.gh = ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩) (h3 : ∀ w, C.thr w = none) : RtOff D Z C := by
+  have no : ∀ w r, C.thr w ≠ some r := fun w r hr ↦ by
+    rw [h3 w] at hr
+    cases hr
+  refine ⟨fun w r hr ↦ absurd hr (no w r), fun w r hr ↦ absurd hr (no w r), fun q hq ↦ ?_⟩
+  have hn : ¬ Src D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem q := fun a ↦ (hZ q hq).2 (src_iff.1 a)
+  rw [h1, h2]
+  exact ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hn (.inr (.inl (by rw [e]; rfl))), fun a ↦ hn (.inl a),
+    fun w hw a ↦ hn (.inr (.inr ⟨w, hw, a⟩))⟩
+
 /-- **A move keeps `RtOff`** if the bytes are free in the mover's memory and ghost state. -/
 theorem RtOff.moved {D : Disp} {Z : BitVec 64 → Prop} {C C' : Conf} (h : RtOff D Z C) (hZ : ∀ q, Z q → ¬ D.Local q)
     {w n : Nat} {x : Option Running} {d : DataMem} {γ : Ghost} (hC : C.Moved D w x d γ n C')
@@ -97,14 +110,7 @@ theorem Safe.rtOff (h : Safe D Post Inv fp) {Z : BitVec 64 → Prop}
     Safe D Post (fun x C ↦ Inv x C ∧ RtOff D Z C) fp where
   init C h1 h2 h3 h4 := by
     obtain ⟨x, hx⟩ := h.init C h1 h2 h3 h4
-    have no : ∀ w r, C.thr w ≠ some r := fun w r hr ↦ by
-      rw [h4 w] at hr
-      cases hr
-    refine ⟨x, hx, fun w r hr ↦ absurd hr (no w r), fun w r hr ↦ absurd hr (no w r), fun q hq ↦ ?_⟩
-    have hn : ¬ Src D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem q := fun a ↦ (hZ q hq).2 (src_iff.1 a)
-    rw [h1, h2]
-    exact ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hn (.inr (.inl (by rw [e]; rfl))), fun a ↦ hn (.inl a),
-      fun w hw a ↦ hn (.inr (.inr ⟨w, hw, a⟩))⟩
+    exact ⟨x, hx, .entry hZ h1 h2 h4⟩
   good x C hx := h.good x C hx.1
   start x C c m0 hx hi hc hn hp hs hid hv := by
     obtain ⟨n, hn'⟩ := h.start x C c m0 hx.1 hi hc hn hp hs hid hv
@@ -160,6 +166,7 @@ theorem Placed.shared_entry {D : Disp} (P : Placed D.S D.T D.stk D.σ D.m D.mem)
 end
 
 #guard_axioms GhostStep.free
+#guard_axioms RtOff.entry
 #guard_axioms RtOff.moved
 #guard_axioms Safe.rtOff
 #guard_axioms Safe.onceOwn_of_entry

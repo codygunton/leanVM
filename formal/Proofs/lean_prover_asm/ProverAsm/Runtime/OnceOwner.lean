@@ -22,6 +22,8 @@ state: `Running.once`. This module proves that this record is an ownership.
 - `Safe.open_quiet`, `Safe.open_run`: while a claim has a call open, no claim's footprint has a byte of the word, and no
   claim's run inside a segment changes one.
 - `SegEnd.complete`: a COMPLETE word stays COMPLETE at the end of a segment, and no call on it begins there.
+- `AtomicWrite`: the atomic accesses but the loads. `SegEnd.lockStep_writes` and `SegEnd.complete_writes` are the two
+  facts for an end that can load the word atomically.
 
 `Safe.onceOwn` has one premise that the machine does not give: the runtime does not own a byte of an open call's word.
 `GhostStep` lets the runtime take bytes of the mover's own blocks, and `Conf.Good` keeps the runtime's bytes only off
@@ -206,6 +208,72 @@ theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (
         exact ⟨h1, hs e hf _ hso⟩
     | _ => exact hf.elim
 
+/-- The instruction `i` is a `mov` load of a word into a register: the form of `AtomicForm` that writes no memory. -/
+def IsLoad (i : Instr) : Prop :=
+  match i with
+  | .regular _ _ (.mov (.reg _) (.regOrMem (.mem _))) => True
+  | _ => False
+
+/-- The machine at `st` is about to run an atomic access to the word `a` that is not a load: a `lock`-prefixed
+instruction or an `xchg`. -/
+def AtomicWrite [Kraken.Labels] (exe : Executable) (a : BitVec 64 × Nat) (st : MachineState) : Prop :=
+  ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧ exe.addrOf k = st.pc ∧
+    ¬ IsLoad i ∧ AtomicForm i st.data.regs ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
+
+omit [Host] in
+theorem AtomicWrite.at [Kraken.Labels] {exe : Executable} {a : BitVec 64 × Nat} (h : AtomicWrite exe a st) :
+    AtomicAt exe [a] st := by
+  obtain ⟨k, i, sz, hk, hsz, hpc, -, hf⟩ := h
+  exact ⟨k, i, sz, hk, hsz, hpc, a, List.mem_singleton.mpr rfl, hf⟩
+
+/-- **An atomic access that is no write changes no memory**, on every host. -/
+theorem atomicAt_load {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (hn : ¬ AtomicWrite Host.exe a st)
+    (h : step1 Host.exe st P) :
+    step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem fun _ ↦ False := by
+  obtain ⟨m, pc⟩ := st
+  obtain ⟨k, i, sz, hk, hsz, hpc, x, hx, hf⟩ := ha
+  rw [List.mem_singleton.mp hx] at hf
+  have hi : IsLoad i := Classical.byContradiction fun hi ↦ hn ⟨k, i, sz, hk, hsz, hpc, hi, hf⟩
+  rw [Host.exe_getElem?] at hk
+  obtain ⟨d, hd, hd'⟩ := Option.map_eq_some_iff.mp hk
+  obtain ⟨rfl, rfl⟩ := Kraken.Sized.mk.inj hd'
+  dsimp only at hpc
+  subst hpc
+  have hz : ∀ ret : Int64 → MachineData → Effects,
+      Directives.interp (Host.exe.directivesAtAddress (Host.addrOf k)) m (Host.addrOf k) ret =
+        Directives.interp [{directive := .instr i, size := Host.layout.size k}] m (Host.addrOf k) ret := fun ret ↦
+    Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
+      (Host.directivesAtAddress_addrOf hd hsz) m ret
+  replace h : (Directives.interp (Host.exe.directivesAtAddress (Host.addrOf k)) m (Host.addrOf k)
+    (fun pc s => .done ⟨s, pc⟩)).All P := h
+  show (Directives.interp (Host.exe.directivesAtAddress (Host.addrOf k)) m (Host.addrOf k)
+    (fun pc s => .done ⟨s, pc⟩)).All _
+  rw [hz] at h ⊢
+  simp only [Directives.interp, Directive.interp] at h ⊢
+  cases i with
+  | avx _ _ _ => exact False.elim hi
+  | regular _ ow op =>
+    cases op with
+    | mov dst src =>
+      cases dst with
+      | mem _ => cases src <;> exact False.elim hi
+      | reg _ =>
+        cases src with
+        | imm _ => exact False.elim hi
+        | regOrMem rm =>
+          cases rm with
+          | reg _ => exact False.elim hi
+          | mem _ =>
+            simp only [Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set,
+              Kraken.Effects.All] at h ⊢
+            unfold MachineData.load at h ⊢
+            rw [Kraken.Effects.All_require_read_access] at h ⊢
+            generalize Mem.loadInt m.dmem _ ow.bytes = o at h ⊢
+            cases o with
+            | none => exact h.elim
+            | some v => exact ⟨h, fun _ _ ↦ rfl⟩
+    | _ => exact False.elim hi
+
 omit [Host] in
 theorem ret_of_scratch {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q :=
   Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)
@@ -282,11 +350,11 @@ theorem rtCallIn_writes (h : RtCallIn (rt.at σ₀) tb Rd Wr st P) :
 /-! ## The end of a segment -/
 
 /-- **Each end of a segment is a `LockStep`** for words `K` below `256` that the claim does not write, that the runtime
-does not own, and that no atomic access of this end writes. -/
-theorem SegEnd.lockStep {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
+does not own, and that no atomic write of this end is on. An atomic load of a word of `K` is admitted. -/
+theorem SegEnd.lockStep_writes {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hK : ∀ b, K b → (∃ v, v < 256 ∧ WordAt st.data.dmem b 4 v) ∧ ∀ q, InRange b 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
-    (hat : ∀ a, AtomicAt Host.exe [a] st → (∀ q, InRange a.1 a.2 q → (∀ x, held x → ¬ InRange x 4 q) ∧
+    (hat : ∀ a, AtomicWrite Host.exe a st → (∀ q, InRange a.1 a.2 q → (∀ x, held x → ¬ InRange x 4 q) ∧
       ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q) → ∀ b, K b → ∀ q, InRange b 4 q → ¬ InRange a.1 a.2 q)
     (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
     SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
@@ -303,8 +371,11 @@ theorem SegEnd.lockStep {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → P
   · exact .inl ⟨h, off _ fun _ _ ↦ rfl⟩
   · refine .inr (.inl ⟨a, ha, hq, hat', ?_⟩)
     rcases h with ⟨h1, h⟩ | h
-    · exact .inl ⟨h1, step1_mono (atomicAt_writes hat' h) fun st' ⟨h, hs⟩ ↦ ⟨h, .inl ⟨rfl, fun b hb q hi ↦
-        hs q (hat a hat' (fun q hi ↦ (h1 q hi).2) b hb q hi)⟩⟩⟩
+    · by_cases hw : AtomicWrite Host.exe a st
+      · exact .inl ⟨h1, step1_mono (atomicAt_writes hat' h) fun st' ⟨h, hs⟩ ↦ ⟨h, .inl ⟨rfl, fun b hb q hi ↦
+          hs q (hat a hw (fun q hi ↦ (h1 q hi).2) b hb q hi)⟩⟩⟩
+      · exact .inl ⟨h1, step1_mono (atomicAt_load hat' hw h) fun st' ⟨h, hs⟩ ↦
+          ⟨h, .inl ⟨rfl, fun _ _ q _ ↦ hs q id⟩⟩⟩
     · refine .inr (allIn_mono (fun _ h ↦ h) (fun _ h ↦ h) ?_ _ (step1In_writes h))
       exact fun st' h ↦ ⟨h.1, off _ h.2⟩
   · obtain rfl : σ = σ₀ := hb.2
@@ -343,17 +414,28 @@ theorem SegEnd.lockStep {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → P
     exact fun q hq ↦ hso q fun hs ↦ hq (h8 q hs)
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨h1, h2, h3, h4⟩)))))))
 
+/-- `SegEnd.lockStep_writes`, for words that no atomic access of this end is on. -/
+theorem SegEnd.lockStep {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
+    {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
+    (hK : ∀ b, K b → (∃ v, v < 256 ∧ WordAt st.data.dmem b 4 v) ∧ ∀ q, InRange b 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
+    (hat : ∀ a, AtomicAt Host.exe [a] st → (∀ q, InRange a.1 a.2 q → (∀ x, held x → ¬ InRange x 4 q) ∧
+      ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q) → ∀ b, K b → ∀ q, InRange b 4 q → ¬ InRange a.1 a.2 q)
+    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
+    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
+      G fr on' st' ∧ LockStep K Sh on on' st.data.dmem st'.data.dmem :=
+  SegEnd.lockStep_writes hK (fun a ha ↦ hat a ha.at) h
+
 /-- **A COMPLETE word stays COMPLETE at the end of a segment, and no call on it begins there**, if the claim does not
-write it, the runtime does not own it, and no atomic access at `st` is on it. The machine does not give these premises
-(the module's text has a case where they fail). -/
-theorem SegEnd.complete {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop} {a : BitVec 64}
+write it, the runtime does not own it, and no atomic write at `st` is on it. An atomic load of the word is admitted. The
+machine does not give these premises (the module's text has a case where they fail). -/
+theorem SegEnd.complete_writes {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop} {a : BitVec 64}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (h0 : WordAt st.data.dmem a 4 0)
     (hn : ∀ q, InRange a 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
-    (hat : ∀ x, AtomicAt Host.exe [x] st → ∀ q, InRange a 4 q → ¬ InRange x.1 x.2 q)
+    (hat : ∀ x, AtomicWrite Host.exe x st → ∀ q, InRange a 4 q → ¬ InRange x.1 x.2 q)
     (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
     SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
       G fr on' st' ∧ WordAt st'.data.dmem a 4 0 ∧ ∀ o, on' = some o → on = some o ∨ reg o.m .rdi ≠ a := by
-  have h' := SegEnd.lockStep (K := fun b ↦ b = a)
+  have h' := SegEnd.lockStep_writes (K := fun b ↦ b = a)
     (fun b (hb : b = a) ↦ by subst hb; exact ⟨⟨0, by decide, h0⟩, hn⟩)
     (fun x hx _ b (hb : b = a) ↦ by subst hb; exact hat x hx) h
   refine SegEnd.mono (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) ?_ h'
@@ -369,6 +451,16 @@ theorem SegEnd.complete {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Pro
       rw [← e] at hr
       exact absurd (hr.val h0) (by decide)
     exact ⟨hG, h0.kept (hk a rfl hne), fun o' ho ↦ by cases ho⟩
+
+/-- `SegEnd.complete_writes`, if no atomic access at `st` is on the word. -/
+theorem SegEnd.complete {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop} {a : BitVec 64}
+    {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (h0 : WordAt st.data.dmem a 4 0)
+    (hn : ∀ q, InRange a 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
+    (hat : ∀ x, AtomicAt Host.exe [x] st → ∀ q, InRange a 4 q → ¬ InRange x.1 x.2 q)
+    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
+    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
+      G fr on' st' ∧ WordAt st'.data.dmem a 4 0 ∧ ∀ o, on' = some o → on = some o ∨ reg o.m .rdi ≠ a :=
+  SegEnd.complete_writes h0 hn (fun x hx ↦ hat x hx.at) h
 
 end
 
@@ -541,7 +633,10 @@ end
 end
 
 #guard_axioms atomicAt_writes
+#guard_axioms atomicAt_load
+#guard_axioms SegEnd.lockStep_writes
 #guard_axioms SegEnd.lockStep
+#guard_axioms SegEnd.complete_writes
 #guard_axioms SegEnd.complete
 #guard_axioms OnceOwn.moved
 #guard_axioms Safe.open_quiet
