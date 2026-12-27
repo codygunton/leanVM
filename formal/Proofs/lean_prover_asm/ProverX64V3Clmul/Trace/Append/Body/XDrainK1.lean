@@ -19,8 +19,8 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **The workers' array at the wake loop's start (`mW`) is the entry's**: it is the pool's memory off the `Pool`, which neither
 the head, the lock, the guard nor the window wrote. -/
 theorem XDrainEntry.arr (h : AppendCallSite rt S Sw Sd C m) {dS dT dJ d2 : DataMem} {σT σ σ' : RtState} {hv hc : VecHdr}
-    {cp : Nat → BitVec 64} {dp : BitVec 64} {mL mW : MachineData} (hT : 2 ≤ C.T)
-    (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW) :
+    {cp : Nat → BitVec 64} {dp : BitVec 64} {mL mW : MachineData} {n : Nat} (hT : 2 ≤ C.T)
+    (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C n mL mW) :
     ∀ q, InRange C.wp (workerBytes * C.T) q → mW.dmem.get? q = m.dmem.get? q := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
