@@ -378,7 +378,7 @@ theorem Call.InlAt.jobPre (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (c.InlEntry k S) s := by
-  obtain ⟨-, stream, henv⟩ := Call.InlAt.env hp hit harg hSc hA
+  obtain ⟨-, stream, -, henv⟩ := Call.InlAt.env hp hit harg hSc hA
   obtain ⟨ev, tb, hntt, htab, hks, hI⟩ := hp.inputs hin
   refine (Call.InlAt.enter hk hA).mono fun e ⟨hpc, hret, hsp, hdi, hsi, hdx, hdf, hk1, hs1⟩ => ?_
   have hD : c.DAt Sc it g e.data := hA.p.1.1.step hp hit (fun _ _ => rfl) hdf hk1

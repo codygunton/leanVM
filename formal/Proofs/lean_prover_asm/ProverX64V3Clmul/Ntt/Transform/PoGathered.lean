@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Ntt.Transform.Transpose
 public import ProverX64V3Clmul.Ntt.Transform.PoGather
 public import ProverX64V3Clmul.Ntt.GatheredRun.Tasks
 public import ProverAsm.Commit.X64.Keep.PlanArith
@@ -11,8 +12,9 @@ import ProverAsm.Heavy
 `Call.PoolAt.gathered`: from the cut at 619, under the pool's contract, a stop, or directive 678 with the wait over and
 memory as `DrainEnd` says for the gathered pass's effect.
 
-**The open inputs**: `TaskSpec` for the closure's code from directive 87 on; and the premises on the caller's
-memory, `Call.PubShared`, `Call.InlShared` and `Call.ScratchTls`.
+**The open inputs**: `LoopSpec` for the loop of the closure's code; the premises on the caller's memory,
+`Call.PubShared`, `Call.InlShared` and `Call.ScratchTls`; and that the message's address is not 0 (`hmsg`), which
+neither `TransformPre` nor `CommitPre` states.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -43,6 +45,13 @@ public section
 
 variable [Host] {k kg kr ka kf N : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64}
 
+/-- **The message as the closure reads it**, for a pass that reads the lanes. -/
+theorem Pre.laneOk (hp : Pre c) (hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hmsg : c.a.msgPtr ≠ 0#64)
+    (ev tb : BitVec 64) {stream : Bool} (hal : stream = true → c.a.w.toNat % 64 = 0) :
+    LaneOk (c.gjob ev tb stream) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, h63, -, -, -, -, -, -, -, -, -, hlen, -⟩ := hp.pre
+  exact ⟨hmsg, hrl.2.1, hp.num_pos, hp.lanes_le, hlen, Call.eight_le_step hrl, h63, hal⟩
+
 /-- **`transform`'s first gathered pass on the pool**, from directive 619 to the end of the wait. -/
 theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg)
@@ -52,13 +61,14 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 640 ≤ S) (hN : c.rt.budget + N ≤ S)
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : TaskSpec kg N) {g : Nat → BitVec 64} {s : MachineState}
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : LoopSpec kg N)
+    (hmsg : c.a.msgPtr ≠ 0#64) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
       NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧ c.runInv ev tb stream s.data.dmem ∧
         c.Gathered k S ev tb stream σ s.data.dmem m st) s := by
   obtain ⟨σ, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
-  obtain ⟨ev, tb, stream, hNt, hI, htl⟩ := Call.PoolAt.inv hp hit harg hSc hin ht hA
+  obtain ⟨ev, tb, stream, hNt, hI, hal, htl⟩ := Call.PoolAt.inv hp hit harg hSc hin ht hA
   refine (pool_to_drain hk hp hs hS (by omega) hA.pc h).bind fun o ⟨_, E⟩ => ?_
   have hDA := E.dispatchAt hk hp hs hS h
   -- the window at `drain`'s entry
@@ -69,7 +79,8 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     Nat.le_trans (Nat.le_add_left _ _) hI.1.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hg : (c.gjob ev tb stream).gp.g ≤ 18 := Nat.le_trans (Nat.min_le_right _ _)
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
-  refine (dispatch_tasks (y := c.gjob ev tb stream) hd hDA hkg hkr hka hkf hT hp.passGp_ok hg hroom hN hnw
+  refine (dispatch_tasks (y := c.gjob ev tb stream) hd hDA hkg hkr hka hkf hT
+    (hp.laneOk hA.p.1.1.plan.2.2.2.2.2.2.2.2.2 hmsg ev tb hal) rfl hp.passGp_ok hg hroom hN hnw
     (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) (fun _ h => h) fun stk mem P => ?_).mono
     fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ => ⟨ev, tb, stream, σ, _, hNt, hI, h1, h2, h3, ⟨o, E⟩, h4, h5⟩
   exact E.gsite h hp hs hin ht htl hS (by omega) hNt hI (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil) rfl

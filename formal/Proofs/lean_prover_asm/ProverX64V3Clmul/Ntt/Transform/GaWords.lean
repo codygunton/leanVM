@@ -201,14 +201,27 @@ theorem gaS176_eval (ht3 : gaT3.eval E = true) (st : Bool) : (gaS176 st).eval E 
   · exact ite_t3 ht3 _ _
   · exact ite_t3 ht3 _ _
 
-/-- The stream byte is `0` or `1`. -/
+/-- The stream test holds only for a window on 64-byte lines. -/
+theorem gaStB_align (h : gaStB.eval E = true) : (E.load 1 0 8).toNat % 64 = 0 := by
+  have h1 : (low .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (E.load 1 0 8) (BitVec.ofNat 64 56))
+      (BitVec.ofNat 64 18446744073709551552)) == low .W64 (E.load 1 0 8)) = true := h
+  rw [beq_iff_eq] at h1
+  simp only [BinOp.apply, low_W64, ext_W64] at h1
+  have h2 : E.load 1 0 8 &&& BitVec.ofNat 64 63 = 0#64 := by
+    rw [← h1, BitVec.and_assoc,
+      show BitVec.ofNat 64 18446744073709551552 &&& BitVec.ofNat 64 63 = 0#64 by decide, BitVec.and_zero]
+  have h3 : (E.load 1 0 8).toNat &&& 63 = 0 := (BitVec.toNat_and _ _).symm.trans (congrArg BitVec.toNat h2)
+  rwa [show (E.load 1 0 8).toNat &&& 63 = (E.load 1 0 8).toNat % 64 from Nat.and_two_pow_sub_one_eq_mod _ 6] at h3
+
+/-- The stream byte is `0`, or `1` for a window on 64-byte lines. -/
 theorem gaByte_eval (st : Bool) :
-    ∃ stream : Bool, ((gaByte st).eval E).toNat % 256 = if stream then 1 else 0 := by
+    ∃ stream : Bool, ((gaByte st).eval E).toNat % 256 = (if stream then 1 else 0) ∧
+      (stream = true → (E.load 1 0 8).toNat % 64 = 0) := by
   cases st
-  · exact ⟨false, rfl⟩
+  · exact ⟨false, rfl, fun h => absurd h (by decide)⟩
   · have h : gaSt.eval E = (BitVec.ofNat 64 0).replaceLow (low .W8 (if gaStB.eval E = true then BitVec.ofNat 64 1 else
         BitVec.ofNat 64 0)) := rfl
-    refine ⟨gaStB.eval E, ?_⟩
+    refine ⟨gaStB.eval E, ?_, gaStB_align⟩
     show (UnOp.apply .trunc .W8 (gaSt.eval E)).toNat % 256 = _
     rw [h]
     cases gaStB.eval E <;> decide +kernel
@@ -290,16 +303,17 @@ def Call.passGp (c : Call) : ProverAsm.Model.Ntt.Gathered where
 /-- **The first gathered pass's source**: the message in lane blocks. -/
 def Call.passSrc (c : Call) : GSrc := .lanes c.a.msgPtr c.a.msg.length c.a.nLanes
 
-/-- **The pass's words as ghosts**: the address of the window's words (`100`), the stream byte (`131`) and
-`gpassWords`, the word at `8 i` the ghost `106 + i`. -/
+/-- **The pass's words as ghosts**: the address of the window's words (`100`), the stream byte (`131`), `1`
+only for a window on 64-byte lines, and `gpassWords`, the word at `8 i` the ghost `106 + i`. -/
 def Call.PassV (c : Call) (g : Nat → BitVec 64) : Prop :=
   g 100 = c.a.w ∧ ∃ stream : Bool, (g 131).toNat % 256 = (if stream then 1 else 0) ∧
-    ∀ w ∈ gpassWords c.passGp c.passSrc stream, (g (106 + w.1 / 8)).toNat = w.2
+    (stream = true → c.a.w.toNat % 64 = 0) ∧ ∀ w ∈ gpassWords c.passGp c.passSrc stream, (g (106 + w.1 / 8)).toNat = w.2
 
 theorem Call.PassV.congr {c : Call} {g g' : Nat → BitVec 64} (h : c.PassV g) (hg : ∀ j, 100 ≤ j → g' j = g j) :
     c.PassV g' := by
-  obtain ⟨hw, stream, hs, hp⟩ := h
-  refine ⟨by rw [hg 100 (by decide)]; exact hw, stream, by rw [hg 131 (by decide)]; exact hs, fun w hw => ?_⟩
+  obtain ⟨hw, stream, hs, hal, hp⟩ := h
+  refine ⟨by rw [hg 100 (by decide)]; exact hw, stream, by rw [hg 131 (by decide)]; exact hs, hal,
+    fun w hw => ?_⟩
   rw [hg (106 + w.1 / 8) (by omega)]
   exact hp w hw
 
@@ -392,10 +406,10 @@ theorem Call.passV (hp : Pre c) {g : Nat → BitVec 64} {d : MachineData} (hD : 
     split
     · exact hgrp'
     · decide
-  obtain ⟨stream, hs⟩ := gaByte_eval (E := E) st
+  obtain ⟨stream, hs, hal⟩ := gaByte_eval (E := E) st
   unfold LeafW at hW
   rw [hW]
-  refine ⟨hl.w, stream, hs, fun w hw => ?_⟩
+  refine ⟨hl.w, stream, hs, fun e => hl.w ▸ hal e, fun w hw => ?_⟩
   obtain ⟨o, v⟩ := w
   have hw' : (o, v) ∈ ([(0, 3), (56, c.a.N - c.a.start - c.passG), (64, 2 ^ (c.a.N - c.a.start)), (72, c.a.numNtts),
       (80, c.a.start), (88, c.passG), (96, c.a.numNtts), (104, c.a.firstRow / 2 ^ (c.a.N - c.a.start)),

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg1
-public import ProverX64V3Clmul.Ntt.GatheredRun.Resize
+public import ProverX64V3Clmul.Ntt.GatheredRun.LoopHead
 public import ProverAsm.Runtime.LocalPost
 import ProverAsm.Heavy
 
@@ -9,16 +9,17 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s job as a `LocalJob`, from its tasks
 
 A claim runs in 5 segments. Segments 0 to 3 are proved: the entry, the borrow of `SCRATCH`, and the growth of its
-lines. The resize of the lines is proved too (`resize_run`). `TaskSpec` states what is left of the closure's code. From
-directive 87, with lines enough (`Sized`), the code runs the claim's tasks, gives the borrow back and returns
-(`TaskEnd`). That code calls only `memcpy` and the numeric functions, so it ends no segment before the return.
+lines. In segment 4 the resize of the lines (`resize_run`), the way to the loop (`head_run`) and the way from it to the
+return (`tail_run`) are proved. `LoopSpec` states what is left of the closure's code: its loop over the groups of eight
+lanes, the tasks and the blocks. It calls only `memcpy` and the numeric functions, so it ends no segment.
 
-- `seg4`: the last segment, from `ready_run`, `resize_run` and `TaskSpec`.
-- `localJob_of_tasks`: the job is a `LocalJob`, given `TaskSpec`.
+- `task_run`: from directive 87 to the return, given `LoopSpec`.
+- `seg4`: the last segment, from `ready_run`, `resize_run` and `task_run`.
+- `localJob_of_tasks`: the job is a `LocalJob`, given `LoopSpec`.
 - `dispatch_tasks`: a dispatch of the job, from its opening to the end of the site's wait.
 
-**`TaskSpec k N`** asks for `N` bytes of stack above the runtime's budget. `GrowOk` asks for 640. So a proof of
-`TaskSpec` names the stack of the numeric functions, and the dispatch takes the larger of the two.
+**`LoopSpec k N`** asks for `N` bytes of stack above the runtime's budget. `GrowOk` asks for 640. So a proof of
+`LoopSpec` names the stack of the numeric functions, and the dispatch takes the larger of the two.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -30,29 +31,16 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **At the return of claim `c`**, whose tasks ran from the memory `d` with the lines `line`: the ABI's registers, the
-scratch at rest with the same block, memory changed in the claim's footprint only, and the claim's rows. -/
-structure TaskEnd [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost)
-    (line : BitVec 64 × Nat) (d : DataMem) (st : MachineState) : Prop where
-  pc : st.pc = retOf m0
-  rsp : rspOf st.data = rspOf m0 + 8#64
-  regs : ∀ g, calleeSaved g = true → reg st.data g = reg m0 g
-  df : st.data.df = false
-  scr : ScratchAt st.data.dmem (cellOf D c) line
-  kept : Kept d st.data.dmem
-  same : SameOutside d st.data.dmem (jWr D True y.W c m0 γ)
-  rows : ∀ q, y.W c q → st.data.dmem.get? q = (y.eff c D.m.dmem).get? q
-
-/-- **What is left of the closure's code**, placed at `k`: from directive 87 to the return, for a claim with `N`
-bytes of stack above the runtime's budget. -/
-def TaskSpec [Host] (k N : Nat) : Prop :=
+/-- **What is left of the closure's code**, placed at `k`: its loop over the groups of eight lanes, the tasks and the
+blocks, from its head (941) to its end (1516), for a claim with `N` bytes of stack above the runtime's budget. -/
+def LoopSpec [Host] (k N : Nat) : Prop :=
   ∀ (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost) (line : BitVec 64 × Nat) (len : Nat)
-    (st : MachineState), Site D y → GrowOk D y → D.rt.budget + N ≤ D.S → (∀ st, AtStop st → D.stop st) →
-    ClaimOf D.T D.job.tasks c → Still D y c m0 st.data.dmem → Sized k y m0 (cellOf D c) line len st →
-    γ.tok c.worker = lineTok line → GhostOk D.rt D.T γ st.data.dmem → Solid D γ st.data.dmem →
-    (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
+    (st : MachineState), Site D y → GrowOk D y → LaneOk y → D.job.tasks = y.gp.step / 8 → D.rt.budget + N ≤ D.S →
+    (∀ st, AtStop st → D.stop st) → ClaimOf D.T D.job.tasks c → Still D y c m0 st.data.dmem → y.need ≤ 8 * len →
+    AtOctet k y m0 (cellOf D c) line len 0 st → γ.tok c.worker = lineTok line → GhostOk D.rt D.T γ st.data.dmem →
+    Solid D γ st.data.dmem → (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
     Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
-      (fun s => D.stop s ∨ TaskEnd D y c m0 γ line st.data.dmem s) st
+      (fun s => D.stop s ∨ AtDone k D y c m0 γ line st.data.dmem s) st
 
 /-- **All the boundaries**: `Bd`'s first three, `Rest3`, `Rest4`, and the return. -/
 def Bounds [Host] (k ka kf : Nat) (D : Disp) (y : GJob) :
@@ -92,11 +80,64 @@ theorem Bounds.stable (h : Site D y) (hG : GrowOk D y) {c : Claim} {m0 : Machine
     exact ⟨h1, h2, h3, h4, line, LocalJob.scratchAt_congr h5 (fun q hq => hag q (.inr (.inr (.inr (.inl hq)))))
       (lines_mapped fun b hb => hm b (by rwa [h6])), h6⟩
 
+/-- **From directive 87 to the return**, given the loop. -/
+theorem task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hT : LoopSpec k N)
+    (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8) (hN : D.rt.budget + N ≤ D.S)
+    (hstop : ∀ st, AtStop st → D.stop st) {c : Claim} {m0 : MachineData} {γ : Ghost} {line : BitVec 64 × Nat}
+    {len : Nat} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (S : Still D y c m0 st.data.dmem)
+    (A : Sized k y m0 (cellOf D c) line len st) (ht : γ.tok c.worker = lineTok line)
+    (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
+    (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
+    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+      (fun s => D.stop s ∨ TaskEnd D y c m0 γ line st.data.dmem s) st := by
+  have hroom := hG.room
+  have hS : 512 ≤ D.S := by omega
+  have h0 : StackOk m0 D.S := S.pre.2.2.2.1
+  have hff : ∀ q, jWr D True y.W c m0 γ q → ¬ D.Id q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧
+    GotApart q 1 := fun q hq => foot_facts h.ok (h.footOk hG hh) hco S.stk hg hpl hq
+  have hloc : ∀ q, scratchRet m0 D.S q → D.Local q := fun q hq => LocalJob.scratch_local S.stk hco hq
+  have hst : ∀ q, scratchRet m0 D.S q → (st.data.dmem.get? q).isSome := fun q hq => (hff q (.inr (.inl hq))).2.1
+  have hap : ∀ q, InRange (cellOf D c) scratchCellBytes q → ¬ scratchRet m0 D.S q := fun q hq hq' =>
+    h.ok.cell_loc hco.2.2 hq (hloc q hq')
+  -- the pass's bytes are among those that every claim reads
+  have hpR : ∀ q, InRange y.pass 193 q → y.R q := fun q hq => .inl ⟨(y.pass, 193), by simp [GJob.reads], hq⟩
+  have solid : ∀ q, y.R q ∨ InRange y.w y.winLen q → (st.data.dmem.get? q).isSome := fun q hq =>
+    (hpl q (h.bytes q hq).2.1 (h.bytes q hq).2.2.1).1
+  have hI : y.Inv st.data.dmem := h.inv.agree (fun q hq => S.mem q (.inl (.inl hq))) fun i hi =>
+    solid _ (.inr (ProverAsm.Runtime.inRange_ofLt hi))
+  refine (toRun (head_run hk hL hG.small h0 hS hst hap hI
+    (fun i hi => solid _ (.inl (hpR _ (ProverAsm.Runtime.inRange_ofLt hi)))) h.passNw
+    (fun q hq => ⟨fun h' => (h.use (c := c) (.inl (hpR q hq))).1 (hloc q h'),
+      (h.use (c := c) (.inl (hpR q hq))).2.2.2.2 _ hco.2.2⟩) (by rw [S.pre.2.1, S.pre.2.2.1]; exact hco.1) A
+    (Rd := jRd D True (fun _ => y.R) y.W c m0 γ) (Wr := jWr D True y.W c m0 γ)
+    (fun q hq => hq.elim (fun hq => .inr (.inr (.inr (.inl hq)))) fun hq => hq.elim
+      (fun hq => .inr (.inr (.inr (.inr (.inl ⟨trivial, hq⟩))))) fun hq => .inl (hpR q hq))
+    fun q hq => .inr (.inl hq))).bindR ?_
+  rintro s ⟨K, V, O⟩
+  have hV : SameOutside st.data.dmem s.data.dmem (jWr D True y.W c m0 γ) := V.mono fun q hq => .inr (.inl hq)
+  have hgs : GhostOk D.rt D.T γ s.data.dmem :=
+    LocalJob.ghostOk_congr hg (fun q hq => hV q fun h' => (hff q h').2.2.1 hq) K
+      fun l hl i hi => hV _ fun h' => (hff _ h').2.2.2 l hl i hi (BarFix.self _)
+  have hSs : Still D y c m0 s.data.dmem :=
+    ⟨S.pre, S.stk, fun q hq => (V q fun h' => (h.use hq).1 (hloc q h')).trans (S.mem q hq), O.loop.frame⟩
+  refine (hT D y c m0 γ line len s h hG hL htk hN hstop hco hSs A.enough O ht hgs
+    (fun q h1 h2 => ⟨K q (hpl q h1 h2).1, (hpl q h1 h2).2⟩) hh).bindR fun e he => ?_
+  rcases he with he | E
+  · exact .done _ (.inl he)
+  · refine (toRun (tail_run (Rd := jRd D True (fun _ => y.R) y.W c m0 γ) (Wr := jWr D True y.W c m0 γ) hk h0 hS
+      (fun q hq => E.kept q (K q (hst q hq))) hap (fun q hq => (h.use (.inr hq)).2.2.2.2 _ hco.2.2) E
+      (fun q hq => hq.elim (fun hq => .inr (.inr (.inr (.inl hq)))) fun hq =>
+        .inr (.inr (.inr (.inr (.inl ⟨trivial, hq⟩)))))
+      fun q hq => .inr (.inr (.inl ⟨trivial, hq⟩)))).monoR fun f F => .inr ?_
+    exact ⟨F.pc, F.rsp, F.regs, F.df, F.scr, fun q hq => F.kept q (K q hq),
+      fun q hq => (F.same q hq).trans (hV q hq), F.rows⟩
+
 /-- **Segment 4**: `LocalJob.walk` from the return of `free` to the claim's return. -/
 theorem seg4 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : TaskSpec k N)
-    (h : Site D y) (hG : GrowOk D y) (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopSpec k N)
+    (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8)
+    (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st)
     {c : Claim} {m0 : MachineData} {γ : Ghost} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c)
     (r : Rest4 k ka kf D y c m0 (γ.tok c.worker) st) (hg : GhostOk D.rt D.T γ st.data.dmem)
     (hpl : Solid D γ st.data.dmem) (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
@@ -120,7 +161,7 @@ theorem seg4 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
   have hK : Kept st.data.dmem s.data.dmem := fun q hq => K q (W.kept q hq)
   have hW : SameOutside st.data.dmem s.data.dmem (jWr D True y.W c m0 γ) := fun q hq =>
     (V q hq).trans (hW1 q hq)
-  refine Eventually.monoR (hT D y c m0 γ line len s h hG hN hstop hco S R ht (move _ hK hW)
+  refine Eventually.monoR (task_run hk hT h hG hL htk hN hstop hco S R ht (move _ hK hW)
     (fun q h1 h2 => ⟨hK q (hpl q h1 h2).1, (hpl q h1 h2).2⟩) hh) fun e he => he.imp_right fun E => ?_
   have hkept : Kept st.data.dmem e.data.dmem := fun q hq => E.kept q (hK q hq)
   have hsame : SameOutside st.data.dmem e.data.dmem (jWr D True y.W c m0 γ) := fun q hq =>
@@ -142,8 +183,9 @@ theorem seg4 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
 theorem localJob_of_tasks (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : TaskSpec k N)
-    (h : Site D y) (hG : GrowOk D y) (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st) :
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopSpec k N)
+    (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8)
+    (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st) :
     LocalJob D True False (fun _ => y.R) y.W (y.Q D.m.dmem) (fun _ => 5) (Bounds k ka kf D y) where
   pos _ := Nat.succ_pos 4
   apart _ _ _ _ hap _ hq := GJob.claim_apart h.winNw (fun q hq => (h.winOff q hq).1) hap hq
@@ -165,7 +207,7 @@ theorem localJob_of_tasks (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunCl
     | 3, _, hb =>
       exact (seg3 hka hkf h hG hstop id (show 4 ≠ 5 by decide) (fun _ _ h' => h') hco hb hg hpl htok).monoR
         fun _ h' => h'.imp_right fun h' => h'.imp_right .inl
-    | 4, _, hb => exact (seg4 hk hka hkf hT h hG hN hstop hco hb hg hpl htok).monoR fun _ h' =>
+    | 4, _, hb => exact (seg4 hk hka hkf hT h hG hL htk hN hstop hco hb hg hpl htok).monoR fun _ h' =>
         h'.imp_right .inl
     | i + 5, hi, _ => exact absurd hi (by omega)
   done c m0 tk st hco hb := hb
@@ -185,8 +227,9 @@ theorem dispatch_tasks (hd : DrainSpecMachine rt S cell off)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : TaskSpec k N)
-    (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18) (hroom : rt.budget + 640 ≤ S) (hN : rt.budget + N ≤ S)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopSpec k N)
+    (hL : LaneOk y) (htk : job.tasks = y.gp.step / 8) (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18)
+    (hroom : rt.budget + 640 ≤ S) (hN : rt.budget + N ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen) (hstop : ∀ st, AtStop st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       Site (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y) :
@@ -202,7 +245,7 @@ theorem dispatch_tasks (hd : DrainSpecMachine rt S cell off)
     priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
     hA.quiet hA.stops fun stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp_right ?_
   · exact LocalJob.dispatch (hA.entry stk mem) P
-      (localJob_of_tasks hk hkr hka hkf hT (hS stk mem P) ⟨hroom, hA.cells, hg⟩ hN hstop)
+      (localJob_of_tasks hk hkr hka hkf hT (hS stk mem P) ⟨hroom, hA.cells, hg⟩ hL htk hN hstop)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_of_runs (m' := { m with dmem := st.data.dmem })
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem)

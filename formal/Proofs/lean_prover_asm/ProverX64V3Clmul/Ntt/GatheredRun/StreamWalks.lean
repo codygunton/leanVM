@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s task closure: the walks of its two streamed copies
 
 A task writes a group's rows to the window. If the window's lines are aligned, it moves each line of 64 bytes with two
-`vmovntdq`. The code has this copy twice: for the first block, whose group is in the stage (`A`: 1319 to 1347), and for
-the other blocks, whose group is in the scratch (`B`: 1365 to 1391). Each copy is two loops:
+`vmovntdq`. The code has this copy twice: for a block whose group is in the scratch (`A`: 1319 to 1347), and for the
+first block, whose group is in the stage (`B`: 1365 to 1391). Each copy is two loops:
 
 - `wAo`, `wBo`: the head of the loop over rows (1319, 1365), to the head of the loop over lines;
 - `wAi`, `wBi`: one line (1328, 1373). Region `0` is the line in the window, region `1` the line of the group, region

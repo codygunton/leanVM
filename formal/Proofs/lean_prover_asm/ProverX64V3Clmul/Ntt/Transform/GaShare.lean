@@ -247,9 +247,9 @@ theorem Call.GaN.genv {B : Cut2} (hp : Pre c) (hit : c.ItOk it)
     (hBr : B.rs = gaRs) (hBw : ∀ w ∈ passW, w ∈ B.words) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) B P g s (rtRel c.σ.own)) (hN : c.GaN Sc it g s.data) :
-    ∃ stream, GEnvAt s.data.dmem (c.fr 216) (c.fr 328) c.a.win (reg c.m0 .rsi) (c.fr 88) c.a.w c.passGp c.passSrc
-      stream := by
-  obtain ⟨hD, -, -, -, -, hw, stream, hst, hpw⟩ := hN
+    ∃ stream, (stream = true → c.a.w.toNat % 64 = 0) ∧ GEnvAt s.data.dmem (c.fr 216) (c.fr 328) c.a.win
+      (reg c.m0 .rsi) (c.fr 88) c.a.w c.passGp c.passSrc stream := by
+  obtain ⟨hD, -, -, -, -, hw, stream, hst, hal, hpw⟩ := hN
   obtain ⟨_, _, -, hrdx, -⟩ := hp.args
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have b0 : (B.envAt k g s.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 fsz :=
@@ -280,7 +280,7 @@ theorem Call.GaN.genv {B : Cut2} (hp : Pre c) (hit : c.ItOk it)
   have m240 : (⟨0, 240, 8, .ptr 0 88⟩ : Write) ∈ passW := by decide +kernel
   have m88 : (⟨0, 88, 8, .var 100⟩ : Write) ∈ passW := by decide +kernel
   have m520 : (⟨0, 520, 1, .var 131⟩ : Write) ∈ passW := by decide +kernel
-  refine ⟨stream, frame_word hBr hA (hBw _ m216) e0, ?_, ?_, ?_, frame_word hBr hA (hBw _ m88) hw, fun w hm => ?_,
+  refine ⟨stream, hal, frame_word hBr hA (hBw _ m216) e0, ?_, ?_, ?_, frame_word hBr hA (hBw _ m88) hw, fun w hm => ?_,
     fun i hi => ?_, hD.window hp hit harg hSc fun p h1 h2 => hA.kept.getRt h1 h2⟩
   · rw [Call.fr_off]
     exact frame_word hBr hA (hBw _ m224) e1
@@ -313,8 +313,8 @@ theorem Call.InlAt.env (hp : Pre c) (hit : c.ItOk it)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
     (reg s.data .rdi = c.fr 216 ∧ reg s.data .rsi = 0 ∧ (reg s.data .rdx).toNat = c.passStep / 8) ∧
-      ∃ stream, GEnvAt s.data.dmem (c.fr 216) (c.fr 328) c.a.win (reg c.m0 .rsi) (c.fr 88) c.a.w c.passGp c.passSrc
-        stream := by
+      ∃ stream, (stream = true → c.a.w.toNat % 64 = 0) ∧ GEnvAt s.data.dmem (c.fr 216) (c.fr 328) c.a.win
+        (reg c.m0 .rsi) (c.fr 88) c.a.w c.passGp c.passSrc stream := by
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have b0 : (c728.envAt k g s.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 fsz :=
     (Env.base_eq (regions_at (A := c728) (r := 0) (j := 17) (n := fsz + 8) rfl)).trans h17

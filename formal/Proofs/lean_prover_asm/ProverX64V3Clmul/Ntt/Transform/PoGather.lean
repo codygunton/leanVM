@@ -255,19 +255,20 @@ theorem Call.gwindow (hp : Pre c) (hin : c.InlShared it) (ht : c.ScratchTls it)
 
 /-! ## The environment at `drain`'s entry -/
 
-/-- **The job's invariant at 619**, on the pool's path, and the `tls_index` as at the entry. -/
+/-- **The job's invariant at 619**, on the pool's path; a window that streams is on 64-byte lines; and the `tls_index`
+is as at the entry. -/
 theorem Call.PoolAt.inv (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hin : c.InlShared it) (ht : c.ScratchTls it) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
     ∃ ev tb stream, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧ c.runInv ev tb stream s.data.dmem ∧
-      ∀ q, TlsByte q → s.data.dmem.get? q = c.m0.dmem.get? q := by
-  obtain ⟨stream, henv⟩ := Call.GaN.genv hp hit harg hSc (B := c619) rfl
+      (stream = true → c.a.w.toNat % 64 = 0) ∧ ∀ q, TlsByte q → s.data.dmem.get? q = c.m0.dmem.get? q := by
+  obtain ⟨stream, hal, henv⟩ := Call.GaN.genv hp hit harg hSc (B := c619) rfl
     (fun w hw => List.mem_append_right _ (List.mem_append_left _ hw)) hA hA.p.1
   obtain ⟨ev, tb, hntt, htab, hks, hI⟩ := hp.inputs hin
   have hD : c.DAt Sc it g s.data := hA.p.1.1
   refine ⟨ev, tb, stream, hntt, hD.runInv hp hit harg hSc (fun p h1 h2 => hA.kept.getRt h1 h2) henv (fun _ _ => rfl)
-    hntt htab hks fun q hq => ?_, fun q hq => hD.far_same hp hSc (ht.stack q hq) (ht.own q hq) (ht.src q hq)
+    hntt htab hks fun q hq => ?_, hal, fun q hq => hD.far_same hp hSc (ht.stack q hq) (ht.own q hq) (ht.src q hq)
       (ht.inTask q hq) (BarFix.mapped ht.index.1 hq)⟩
   obtain ⟨h1, h2, -, -, h5, h6, h7⟩ := hI q hq
   exact hD.far_same hp hSc h1 h2 h5 h6 h7

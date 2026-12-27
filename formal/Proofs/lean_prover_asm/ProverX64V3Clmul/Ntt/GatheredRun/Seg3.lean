@@ -151,7 +151,8 @@ theorem ready_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2
     obtain ⟨b1, b2, -, -, b5, -⟩ := hg.1.2.1.2.2 _ (hg.2.1 _ hco.2.2 _ hb)
     have hrun := ReservePcsSeg.finish_old
       (C := X64.Conf.claim D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ)) hka hkf F.pc F.rsp F.mid
-      hR (acc_of (γ := γ) h0 (by omega)) refine Eventually.monoR hrun fun s R => ?_
+      hR (acc_of (γ := γ) h0 (by omega))
+    refine Eventually.monoR hrun fun s R => ?_
     obtain ⟨p1, p2, p3⟩ := done_ready h hG hco S F.bare F.nums b1 b2 F.align R
     exact ⟨p1, p2, (q, nc.toNat), len, ht.trans (lineTok_pos (by
       have : 0 < 64 * nc.toNat := b5
