@@ -420,7 +420,8 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
       rwa [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + 8#64 =
         off (proveOodLoc.ps m0) 248 by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]] at this
     · -- the new length, `24` more
-      have hx : ((Sym.bin .add .W64 (.lit 24) (.var 24)).eval env).toNat = (proof ++ (valOf sponge stack m0).toBytes).length := by
+      have hx : ((Sym.bin .add .W64 (.lit 24) (.var 24)).eval env).toNat =
+          (proof ++ (valOf sponge stack m0).toBytes).length := by
         rw [List.length_append, hvlen]
         show (BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 24)).toNat = _
         simp only [BinOp.apply, low_W64, ext_W64]

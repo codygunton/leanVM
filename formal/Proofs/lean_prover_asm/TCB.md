@@ -1,6 +1,6 @@
 # What the prover transcript's machine-code proofs trust
 
-This page lists what stands between the Lean theorems of `formal/Proofs/lean_prover_asm` and the Fiat-Shamir transcript of a prover that runs. Each claim has one of three labels. **Proved**: a Lean theorem whose axioms are `propext`, `Classical.choice` and `Quot.sound`. **Checked**: a script, a test or an executable check that runs on concrete inputs or artifacts, and can miss a case. **Trusted**: no proof and no check. [`README.md`](README.md) says which build is proved, lists the statement files, and says how to run the gates.
+This page lists what stands between the Lean theorems of `formal/Proofs/lean_prover_asm` and the Fiat-Shamir transcript of a prover that runs. Each claim has one of three labels. **Proved**: a Lean theorem whose axioms are `propext`, `Classical.choice` and `Quot.sound`. **Checked**: a script, a test or an executable check that runs on concrete inputs or artifacts, and can miss a case. **Trusted**: no proof and no check. [`README.md`](README.md) says which build is proved, lists the statement files, and says how to run the gates. The proofs on the pinned build of the whole prover (`README.md`, "The pinned prover's commitment") trust the runtime's contracts of [`TCB-runtime.md`](TCB-runtime.md) instead of a caller, and nothing below lists their gaps.
 
 ## What is proved
 
@@ -144,7 +144,7 @@ One job, which `lean.yml` calls (job `lean-prover-asm-formalization`, on every p
 1. `formal/Bridge/rustc/build-transcript.sh --check`, by `.github/actions/proved-assembly` with the toolchain file `formal/Bridge/rustc/rust-toolchain.toml`;
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py` on `formal/Bridge`, `formal/Proofs/elf`, `formal/Proofs/fast`, `formal/Proofs/lean_sig_asm` and `formal/Proofs/lean_prover_asm`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
 3. `formal/tools/test-axiom-footprint.sh`, `formal/tools/test-kernel-replay.sh` and `formal/tools/test-fast-check.sh`;
-4. `lake build` of `formal/Bridge`, then of the package's default targets, the witnesses among them, and of `print-transcript-code-{arm,x64}` and `check-transcript-kat`, then `formal/tools/fast-check.sh` (no executable reaches the statement's slow Keccak);
+4. `formal/Bridge/rustc_prover/pin.sh` and `scripts/place-gen.py`, which write what the build reads, `escape-scan.py` on the written modules, then `lake build` of `formal/Bridge`, then of the package's default targets, the witnesses among them, and of `print-transcript-code-{arm,x64}` and `check-transcript-kat`, then `formal/tools/fast-check.sh` (no executable reaches the statement's slow Keccak);
 5. the axiom footprint of every declaration of `NativeProver`, `NativeRustcProver{X64,Arm}`, `ProverAsm.Transcript` and `ProverAsm.Witness`, in the package and in `formal/Bridge`, a run per architecture, and of the models' end lemmas and `heavy_decide`'s test with `native_decide`'s auxiliary axioms allowed (`--allow-native`): `run/axioms.sh`, which `check-all.sh` runs too;
 6. `lakefile-scan.py` again, over the fetched packages;
 7. `ingest/aligns.sh --check`, `ingest/shared.sh` and `ingest/faithful.sh`;
@@ -167,12 +167,13 @@ No release workflow calls it: nothing that is released holds this code.
 
 ### `run/test-gates-mutation-transcript.sh`
 
-Six parts, each a gate that must fail on a real change:
+Seven parts, each a gate that must fail on a real change:
 
 - `pin`: `formal/Bridge/rustc/build-transcript.sh` rejects a one-token edit of `state.rs` (the tag of a sent scalar, the tag of a nonce, the challenge's first limb), and `build-transcript.sh --check` and `faithful.sh` one flipped instruction in each pinned file;
 - `compare`: `compare.py` rejects, in the ingested program of each entry point on both architectures, an inserted instruction, a changed register, immediate or branch condition, a changed call target and, on AArch64, a changed relocation addend against the data a panic passes;
 - `shared`: `shared.sh` rejects, on both architectures, one flipped instruction in `keccak_f`, an inserted instruction in `memset`, a changed first round constant, and a function with no instruction in both files;
 - `aligns`: `aligns.sh --check` rejects, on both architectures, an alignment directive `memset` does not have, and on x86-64 one said to pad zero bytes;
+- `place`: `scripts/place-gen.py --check` rejects one changed byte in a module of the generated host, a missing module, and a module that the script does not write;
 - `kat`: `check-transcript-kat` rejects one flipped byte in a line of each kind;
 - `statement`: `ProverAsm/Transcript/{X64,Arm}.lean` and the modules between them and the statement do not check against a changed statement that still elaborates: another sponge for an entry point, a changed constant or field of the layout, a result at another address, a smaller write set, a smaller stack, a region left out, another program placed, or a hypothesis replaced by `True`, with the one exception above.
 

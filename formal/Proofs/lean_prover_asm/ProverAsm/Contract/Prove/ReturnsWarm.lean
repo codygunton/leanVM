@@ -4,11 +4,11 @@ public import ProverAsm.Contract.Prove.ReadyState
 import ProverAsm.Heavy
 
 /-!
-# The return of a call, with the statics in its frame (draft for a review)
+# The return of a call, with the statics in its frame
 
 `Returns` (`Bridge/ProverAsm/Statement/Prove.lean`) lets a call change the output, the stack, the runtime's memory and
 bytes that were unmapped. `ReturnsWarm` is the same text with one more set of bytes, `ReturnW`, and one more conclusion,
-`LeftBy`. No trusted text is changed.
+`LeftBy`. The trusted text does not have them.
 
 **`ReturnW` is not a parameter that a caller chooses.** The state at the entry fixes it. It has three parts:
 
@@ -238,7 +238,7 @@ theorem left_ready {σ' : RtState} {M' : BitVec 64 → Prop} (h : CallImage I σ
 `m` that keeps the mapped bytes and what the runtime and the statics hold, with the next call's objects in place and off
 all that: the next call is legal again, for the state that the first one left.
 
-No state with two or more threads is shown to meet the premise yet. -/
+`Witness/WarmProve.lean` has a state with two threads that meets the premise, but for `RuntimeContracts`. -/
 theorem next_warm (h : WarmPre I S Sw n unit x R buf cap m0 retAddr rt σ tb cell off M P) (hI : HasReturn I)
     (hstat : HasStatics I)
     (hf : SameOutside m0.dmem mr.dmem (RetFrame n unit σ.own (ReturnW σ tb P m0.dmem) buf cap m0))

@@ -18,8 +18,8 @@ at the call's entry. A claim of a dispatch runs in segments, and between two of 
 cannot use the facts of the run before it. Here is the way around: at each boundary the claim is a new call.
 
 - `Site`: what the job needs of its dispatch. Its field `tls` is the index clause: the `tls_index` of `SCRATCH` and its
-  `@DTPOFF` in the dispatch's memory. No theorem gives it yet. `stop`: the dispatch stops at `handle_error`, where the
-  growth of a worker's lines goes when the allocator gives no block.
+  `@DTPOFF` in the dispatch's memory. It is a premise of the job. `stop`: the dispatch stops at `handle_error`, where
+  the growth of a worker's lines goes when the allocator gives no block.
 - `jctx`: the call whose entry memory is the memory `d` at the boundary, with the registers that the claim was entered
   with, one worker (the claim's), and the line in that worker's `SCRATCH`.
 - `pin`: the runtime of that call. It has one state only, the ghost state's. The segments between two calls of the C

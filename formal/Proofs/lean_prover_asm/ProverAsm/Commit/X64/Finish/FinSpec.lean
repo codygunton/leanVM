@@ -8,8 +8,9 @@ public import ProverAsm.Heavy
 # `MerkleBuilder::finish`'s contract
 
 `finish_specF`: the ingested code placed on the host meets `FinishSpec` and returns with the direction flag
-clear (`finish_spec` drops the flag), given `realloc`'s contract with `Sr` bytes of stack and `Sr + 64` bytes for `finish`, and `drop_in_place::<Progress>`'s contract
-(`DropSpec`, proved by `drop_spec` from `free`'s) on `finish`'s stack. The cuts as a table
+clear (`finish_spec` drops the flag), given `realloc`'s contract with `Sr` bytes of stack and `Sr + 64` bytes for
+`finish`, and `drop_in_place::<Progress>`'s contract (`DropSpec`, proved by `drop_spec` from `free`'s)
+on `finish`'s stack. The cuts as a table
 (`fnode`, `ffact`), each step strictly decreasing `fμ`: three per flag left and the cut's phase.
 -/
 

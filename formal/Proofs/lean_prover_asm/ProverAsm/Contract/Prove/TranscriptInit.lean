@@ -8,9 +8,8 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 
 rustc inlines `ProverState::new` (`FiatShamirState::new`, then `from_fs`) at its one caller in the pinned prover,
 `cpu::prove_execution`. It has no symbol of its own: the ingested `TranscriptProverStateProverState` is
-`drop_glue::<ProverState>`. The fragment starts at `.LBB325_466` (pinned assembly line 103269), after the witness is
-built, and stops at the first instruction of the first inlined `add_scalar` (line 103323,
-`cmpq $0, 960(%rsp)`).
+`drop_glue::<ProverState>`. The fragment starts at `.LBB325_466`, after the witness is built, and stops at the first
+instruction of the first inlined `add_scalar` (`cmpq $0, 960(%rsp)`).
 
 It reads the program's Fiat-Shamir IV (32 bytes at `184(%rbp)`) and the public input (48 bytes at `(%r9)`: two
 scalars, each two lanes and a zero third limb, `piBytes`), writes the seed's lanes into a `FiatShamirState` at

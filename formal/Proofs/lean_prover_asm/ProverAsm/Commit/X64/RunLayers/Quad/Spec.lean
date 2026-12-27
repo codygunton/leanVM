@@ -271,8 +271,8 @@ theorem quad_run [Host] {tr : MachineState → (MachineState → Prop) → Prop}
 contracts and 800 bytes of stack more than `memcpy` needs. -/
 theorem quad_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k)
     {quad : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpecT) (hmc : MemcpySpecDf Sm)
-    (hSm : Sm + 800 ≤ S) : QuadSpec quad S :=
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpecT)
+    (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) : QuadSpec quad S :=
   fun _ _ h => quad_run hp hl .all (twR_all htw) (mcR_all hmc) hSm h
 
 #guard_axioms quad_run

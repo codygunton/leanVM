@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Runtime.Common
 import ProverAsm.Heavy
 
 /-!
-# The mutable state between two calls (draft for a review)
+# The mutable state between two calls
 
 A legal call is the process's first one, or one that starts after an earlier call returned. The immutable image is the
 same for both (`CallImage`). The statics are not: the first call finds them as the file holds them. A later one finds
@@ -31,7 +31,7 @@ off all that the runtime and the statics hold at the return.
 It also does not cover a worker that starts between the calls: `next_call` asks that all held bytes keep their values
 from the return to the next entry, and such a worker writes some (`LateMem`).
 
-**Not covered yet.** `bounded_dlog`'s static `TABLE`: no contract of the package says what it holds once it is built.
+**Not covered.** `bounded_dlog`'s static `TABLE`: no contract of the package says what it holds once it is built.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -553,7 +553,7 @@ def Held (I : Image) (σ : RtState) (tb : BitVec 64) (M : BitVec 64 → Prop) (p
 in place and none of these a held byte, meets the entries' premise `EntryPre`, the image's condition `CallImage` and
 `ReadyState`.
 
-No state with two or more threads is shown to meet the premise yet. -/
+`Witness/WarmProve.lean` has a state with two threads that meets the premise, but for `RuntimeContracts`. -/
 theorem next_call (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftReady I rt σ tb cell off M mr)
     (hlink : LinkOk I) (hcw : ∀ r ∈ I.cells tb, NoWrap r.1 r.2) (hcg : ∀ r ∈ I.cells tb, GotApart r.1 r.2)
     (hco : ∀ r ∈ I.fixed ++ I.writable, ∀ c ∈ I.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange c.1 c.2 q)

@@ -521,6 +521,7 @@ lean_prover_asm() {
   step "lean_prover_asm: the host of the pinned functions, written (scripts/place-gen.py)"
   python3 -I Proofs/lean_prover_asm/scripts/place-gen.py ||
     fail "lean_prover_asm: ProverAsm/Witness/Place is not written (place-gen.py)"
+  rescan Proofs/lean_prover_asm
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
@@ -556,7 +557,7 @@ lean_prover_asm() {
       fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
   fi
   step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh, but its pin part)"
-  Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns kat statement >&2 ||
+  Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns place kat statement >&2 ||
     fail "lean_prover_asm: a gate accepts a mutant"
   step "lean_prover_asm: the known answers, and the axioms of the end theorems and the witnesses (prover-check.sh)"
   LAKE_BUILD="python3 -I $PWD/lake-build.py ." Proofs/lean_prover_asm/run/prover-check.sh >&2 ||

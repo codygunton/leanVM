@@ -10,7 +10,7 @@ public import Bridge.ProverAsm.Statement.Build.X64
 import ProverAsm.Heavy
 
 /-!
-# The objects that each entry reads (draft for a review)
+# The objects that each entry reads
 
 `startImage`, `setupImage` and `runImage` are what both entries read: the common `start`, the setups that the first use
 of the thread pool or of a hash map runs, and the executor. `executeImage` joins them. `proveOnly` is what the proving

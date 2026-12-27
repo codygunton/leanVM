@@ -277,8 +277,8 @@ theorem frame_toNat {i : Nat} (hi : i < x.L.fsz) : (x.F + BitVec.ofNat 64 i).toN
   rw [toNat_add_ofNat _ _ (by omega)]
 
 /-- A region of the job's is data memory at `d`, which keeps the entry's mapped memory. -/
-theorem rs_mapped_at {d : DataMem} (hk : KeptOff (RtMem x.σ0 x.T x.lines x.m0.dmem) x.m0.dmem d) {q : BitVec 64 × Nat} (hq : q ∈ x.rs) :
-    Mapped d q.1 q.2 := fun _ hi ↦
+theorem rs_mapped_at {d : DataMem} (hk : KeptOff (RtMem x.σ0 x.T x.lines x.m0.dmem) x.m0.dmem d) {q : BitVec 64 × Nat}
+    (hq : q ∈ x.rs) : Mapped d q.1 q.2 := fun _ hi ↦
   hk _ (h.keep_safe (.inl ⟨q, hq, inRange_add' hi⟩)).not_rtMem (rs_mapped h.inv ⟨q, hq, inRange_add' hi⟩)
 
 /-- **The head's environment is well formed.** -/

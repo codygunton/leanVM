@@ -61,7 +61,7 @@ flags (`FlagsGap`), all in the hole (`InHole`), for the published job `readJobP`
 contract for a call alone (`SinkSpec`), and on each window the sink's code realizing the claims' steps for the calls
 whose stacks are off the hole, the initializer's call split (`WinRealizedOnce`). `keepSink_placed` proves it.
 
-**Only gaps in the hole.** `keep_start` uses the obligations at one gap, `2^62`. Such a gap exists (decision 11): the
+**Only gaps in the hole.** `keep_start` uses the obligations at one gap, `2^62`. Such a gap exists: the
 hole is unmapped at the start (`CommitPre`) and at each pin's entry (`PinStart`'s `HoleKept`), so `2^62` is one
 (`flagsGap_of_hole`), and its `G0 ≤ 2^62` bytes are in the hole (`gap_in_hole`). So the smaller obligation is enough.
 For a gap outside the hole the sink's `excl` can be false: a call's stack can hold the model's flags

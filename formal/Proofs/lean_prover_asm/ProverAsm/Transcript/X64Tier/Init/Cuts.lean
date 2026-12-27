@@ -7,8 +7,8 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 # `ProverState::new` inlined into `cpu::prove_execution`: the fragment's cuts
 
 The fragment of `ProverAsm.Contract.Transcript.InitSpec`, from directive 2950 of
-`ProverX64V3Clmul.Prove.CpuProveExecution.code` (`.LBB325_466`, pinned assembly line 103269) to directive 3004
-(`cmpq $0, 960(%rsp)`, line 103323). Its one call is `duplex(1344(%rsp), 480(%rsp))` at 2981, back at 2982. A public
+`ProverX64V3Clmul.Prove.CpuProveExecution.code` (`.LBB325_466`) to directive 3004
+(`cmpq $0, 960(%rsp)`). Its one call is `duplex(1344(%rsp), 480(%rsp))` at 2981, back at 2982. A public
 input whose third limbs are not zero jumps to `.LBB325_1280` (7829), whose call of `panic_fmt` (7834) is a stop entry;
 the contract's public input has zeros there.
 

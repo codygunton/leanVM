@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.Ranges
 import ProverAsm.Heavy
 
 /-!
-# The immutable image at a return (draft for a review)
+# The immutable image at a return
 
 `CallImage` is `LoadedImage` without the statics' values: the linked addresses, the static bytes, the loader's words and
 where the objects lie. It holds at a cold call and at a later one.
@@ -16,7 +16,7 @@ where the objects lie. It holds at a cold call and at a later one.
   is enough: the output, the stack, the runtime's memory, the statics' memory `W` and bytes that were unmapped.
 - `statics_same`, `topology_stays`: the frame of `Returns` (`Statement/Prove.lean`) has no `W`. With it a return keeps
   each writable static of the image, so after a cold call `TOPOLOGY` is still not detected at such a return. The code
-  detects it on the first use of the pool. So two clauses conflict under the draft premise: `HeldApart`, which puts the
+  detects it on the first use of the pool. So two clauses conflict: `HeldApart`, which puts the
   statics off the runtime's memory, and that frame.
 -/
 

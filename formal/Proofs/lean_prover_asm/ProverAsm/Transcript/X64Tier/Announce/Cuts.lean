@@ -10,8 +10,8 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 # `announce_public` inlined into `cpu::prove_execution`: the cuts and what each walk must show
 
 The fragment of `ProverAsm.Contract.Transcript.AnnounceSpec`, from directive 3004 of
-`ProverX64V3Clmul.Prove.CpuProveExecution.code` (pinned assembly line 103323, where `ProverState::new` ends) to 3267
-(line 103586, where `commit_keeping` starts): eight inlined `add_scalar`, each of the scalar `(n, 0, 0)` for a size `n`.
+`ProverX64V3Clmul.Prove.CpuProveExecution.code` (where `ProverState::new` ends) to 3267
+(where `commit_keeping` starts): eight inlined `add_scalar`, each of the scalar `(n, 0, 0)` for a size `n`.
 No call of `observe` or `add_scalar`.
 
 Scalar `j` is ghost `20 + j`: `log_mem`, the six tables' rows, `log_inv_rate`. Its site has three cuts:

@@ -5,10 +5,10 @@ public import Bridge.ProverAsm.Statement.Tables
 import ProverAsm.Heavy
 
 /-!
-# One condition on the loaded image at an entry (draft for a review)
+# One condition on the loaded image at an entry
 
 `EntryPre` (`Bridge/ProverAsm/Statement/Prove.lean`) says nothing of the loaded image but the runtime's GOT slots. This
-module states the missing part as a proof-side draft. It changes no trusted text, and no end theorem uses it.
+module states the missing part. The trusted text does not have it.
 
 - `Image`: the objects that an entry reads, by label. Prove and Execute have different ones.
 - `LoadedImage`: the condition at the entry state, in five parts. The first two are what the linked file gives:
@@ -19,10 +19,10 @@ module states the missing part as a proof-side draft. It changes no trusted text
 - `RuntimeAt`: `RuntimeOk`'s facts at given witnesses. `RuntimeImage` opens the runtime state `σ`, the thread's block
   `tb` and the offset `off` once, for both.
 - `EntryImagePre`: `EntryPre` with `RuntimeImage` in the place of `RuntimeOk`, at `EntryPre`'s own `stackSize`.
-- `RuntimeImage.runtimeOk`, `EntryImagePre.entryPre`: the old facts, by projection.
+- `RuntimeImage.runtimeOk`, `EntryImagePre.entryPre`: `RuntimeOk` and `EntryPre`, by projection.
 - `LoadedImage.mono`: the condition for more objects gives it for fewer, so Prove's gives the shared part.
 
-`FirstState` is the state at the first call of the process. A later call needs another form (see the review packet).
+`FirstState` is the state at the first call of the process. A later call needs another form (`ReadyState`).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
