@@ -10,7 +10,9 @@ import ProverAsm.Heavy
 - `Call.DAt`: the facts from 461 on. Memory (`Call.FrGa`) is `transform`'s entry's but in the frame, the source's tag,
   the dispatcher's `IN_TASK` byte, and what the call of `__tls_get_addr` may have changed. The runtime is at the state
   of that call's return (`Call.RtTls`).
-- `Call.gaEdge`: a leaf at a cut from 461 on, the runtime's bytes kept but those that it may have unmapped (`rtRel`).
+- `Call.memEdge`: a leaf at a cut after the call, for either path, from `Call.MemAt`, the part of `Call.DAt` that does
+  not speak of the plan. The runtime's bytes are kept but those that it may have unmapped (`rtRel`).
+- `Call.gaEdge`: `Call.memEdge` for the passes' cuts, with `Call.DAt`.
 - `Call.s439`: 439 to 461 (`c461k`), the `IN_TASK` byte known `0`.
 
 **The premises** on `IN_TASK`'s byte (`Call.ItOk`): it is in none of the call's regions, none of the runtime's, data
@@ -105,7 +107,19 @@ structure Call.DAt (c : Call) (Sc : Nat) (it : BitVec 64) (g : Nat → BitVec 64
   mem : c.FrGa Sc it d
   rt : c.RtTls d
 
+/-- **The memory and the runtime after a call of `__tls_get_addr`**, on either path: the direction flag clear,
+`IN_TASK`'s address (ghost `81`), the stack argument's place, memory and the runtime. -/
+structure Call.MemAt (c : Call) (Sc : Nat) (it : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  df : d.df = false
+  addr : g 81 = it
+  stk : g 17 + 632#64 = g 19
+  mem : c.FrGa Sc it d
+  rt : c.RtTls d
+
 variable {c : Call} {Sc : Nat} {it : BitVec 64} {g g' : Nat → BitVec 64} {d d' : MachineData}
+
+/-- The passes' facts without the plan. -/
+theorem Call.DAt.memAt (h : c.DAt Sc it g d) : c.MemAt Sc it g d := ⟨h.df, h.addr, h.stk, h.mem, h.rt⟩
 
 omit [Kraken.Labels] in
 /-- The plan's numbers for ghosts that agree below `30`. -/
@@ -210,6 +224,14 @@ theorem Call.DAt.step {g g' : Nat → BitVec 64} {d d' : MachineData} (h : c.DAt
   exact ⟨hdf, h1.plan, h1.layer, h1.addr, h1.tag, h1.stk,
     fun p hq => (hs p fun hw => hq (Or.inl hw)).trans (h.mem p hq), h.rt.step hk hs fun p hw => hp.priv hit hw⟩
 
+/-- `Call.DAt.step` without the plan, the ghosts `17`, `19` and `81` kept. -/
+theorem Call.MemAt.step {g g' : Nat → BitVec 64} {d d' : MachineData} (h : c.MemAt Sc it g d)
+    (hp : Pre c) (hit : c.ItOk it) (h17 : g' 17 = g 17) (h19 : g' 19 = g 19) (h81 : g' 81 = g 81)
+    (hdf : d'.df = false) (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem (c.WD it)) :
+    c.MemAt Sc it g' d' :=
+  ⟨hdf, h81.trans h.addr, by rw [h17, h19]; exact h.stk,
+    fun p hq => (hs p fun hw => hq (Or.inl hw)).trans (h.mem p hq), h.rt.step hk hs fun p hw => hp.priv hit hw⟩
+
 /-- The bytes that a walk from a cut from 461 on writes. -/
 theorem Call.wd_of_lim {A : Cut2} (hAr : A.rs = gaRs) {g : Nat → BitVec 64} {d : MachineData}
     (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8) (h81 : g 81 = it) {a : BitVec 64}
@@ -255,6 +277,35 @@ def Call.Lands (c : Call) (k : Nat) (B : Cut2) (P : (Nat → BitVec 64) → Mach
     Prop :=
   ∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) B P g s (rtRel c.σ.own)
 
+/-- **A leaf at a cut after a call of `__tls_get_addr`**, its regions `gaRs`: from a cut `A` with `Call.MemAt`, under
+`σ` that keeps the ghosts `17`, `19` and `81`, to `B` with its aliases and its facts, given them from `Call.MemAt`
+there. -/
+theorem Call.memEdge (hp : Pre c) (hit : c.ItOk it) {A B : Cut2} (hAr : A.rs = gaRs) (hBr : B.rs = gaRs)
+    (hBb : B.bounds = []) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState}
+    {S : SState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g st (rtRel c.σ.own))
+    (hD : c.MemAt Sc it g st.data) (hm : Match (A.envAt k g st.data) S s.data) (hpc : s.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 8 S dirtyG = true)
+    (hcov : (A.dirty ++ dirtyG).all (covered σ [] A B) = true) (e17 : gOf σ (A.envAt k g st.data) 17 = g 17)
+    (e19 : gOf σ (A.envAt k g st.data) 19 = g 19) (e81 : gOf σ (A.envAt k g st.data) 81 = g 81)
+    (hal : c.MemAt Sc it (gOf σ (A.envAt k g st.data)) s.data → ∀ q ∈ B.aliases,
+      q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) s.data) =
+        (B.envAt k (gOf σ (A.envAt k g st.data)) s.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hP : c.MemAt Sc it (gOf σ (A.envAt k g st.data)) s.data → P' (gOf σ (A.envAt k g st.data)) s.data) :
+    At2 k c.m0 fsz c.Out (fun _ _ => False) B P' (gOf σ (A.envAt k g st.data)) s (rtRel c.σ.own) := by
+  have hw : writesWithin S dirtyG = true := by
+    have := hok
+    simp only [edgeOk2, Bool.and_eq_true] at this
+    exact this.1.1.2
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have h8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
+  have hs : SameOutside st.data.dmem s.data.dmem (c.WD it) :=
+    (hm.sameOutside_within hA.wf hw).mono fun a ha => Call.wd_of_lim (k := k) hAr h17 h8 hD.addr ha
+  have hD' : c.MemAt Sc it (gOf σ (A.envAt k g st.data)) s.data :=
+    hD.step hp hit e17 e19 e81 (hm.df.trans hD.df) (hm.kept_ro hA.wf) hs
+  exact hA.next hm hpc hok (fresh2_none (by rw [hBr]; decide)) (hal hD')
+    (fun q hq => by rw [hBb] at hq; cases hq)
+    (fun a ha => covered_cov (ex := []) (H' := fun _ => False) (fun _ _ => rfl) hcov (fun _ h => h) a ha) (hP hD')
+
 /-- **A leaf at a cut from 461 on**: from a cut `A` with the facts `Call.DAt`, under `σ` naming ghosts from `83` on, to
 `B` with its facts, given them from `Call.DAt` there. -/
 theorem Call.gaEdge (hp : Pre c) (hit : c.ItOk it) {A B : Cut2} (hAr : A.rs = gaRs) (hBr : B.rs = gaRs)
@@ -266,19 +317,11 @@ theorem Call.gaEdge (hp : Pre c) (hit : c.ItOk it) {A B : Cut2} (hAr : A.rs = ga
     (hσ : σ.all (fun q => decide (83 ≤ q.1)) = true)
     (hP : c.DAt Sc it (gOf σ (A.envAt k g st.data)) s.data → P' (gOf σ (A.envAt k g st.data)) s.data) :
     At2 k c.m0 fsz c.Out (fun _ _ => False) B P' (gOf σ (A.envAt k g st.data)) s (rtRel c.σ.own) := by
-  have hw : writesWithin S dirtyG = true := by
-    have := hok
-    simp only [edgeOk2, Bool.and_eq_true] at this
-    exact this.1.1.2
-  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
-  have h8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
-  have hs : SameOutside st.data.dmem s.data.dmem (c.WD it) :=
-    (hm.sameOutside_within hA.wf hw).mono fun a ha => Call.wd_of_lim (k := k) hAr h17 h8 hD.addr ha
-  have hD' : c.DAt Sc it (gOf σ (A.envAt k g st.data)) s.data :=
-    hD.step hp hit (fun j hj => gOf_lt hσ (A.envAt k g st.data) hj) (hm.df.trans hD.df) (hm.kept_ro hA.wf) hs
-  exact hA.next hm hpc hok (fresh2_none (by rw [hBr]; decide)) (ga_alias hBr hBa hD'.stk)
-    (fun q hq => by rw [hBb] at hq; cases hq)
-    (fun a ha => covered_cov (ex := []) (H' := fun _ => False) (fun _ _ => rfl) hcov (fun _ h => h) a ha) (hP hD')
+  have hlo : ∀ j < 83, gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_lt hσ (A.envAt k g st.data) hj
+  have h1 := hD.congr hlo
+  exact Call.memEdge hp hit hAr hBr hBb hA hD.memAt hm hpc hok hcov (hlo 17 (by decide)) (hlo 19 (by decide))
+    (hlo 81 (by decide)) (fun h => ga_alias hBr hBa h.stk)
+    fun h => hP ⟨h.df, h1.plan, h1.layer, h1.addr, h1.tag, h1.stk, h.mem, h.rt⟩
 
 /-! ## 439 to 461 -/
 
@@ -478,6 +521,7 @@ end
 
 #guard_axioms Pre.priv
 #guard_axioms Call.RtTls.step
+#guard_axioms Call.memEdge
 #guard_axioms Call.gaEdge
 #guard_axioms Call.s439
 

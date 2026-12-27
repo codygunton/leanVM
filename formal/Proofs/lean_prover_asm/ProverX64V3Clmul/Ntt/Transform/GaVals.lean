@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.GaStep
+public import ProverX64V3Clmul.Ntt.Transform.ShiftNat
 import all ProverX64V3Clmul.Ntt.Transform.GaWalks
 import ProverAsm.Heavy
 
@@ -37,10 +38,6 @@ theorem in_off {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 32) : In
 
 theorem toNat_lit {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
-
-/-- A 64-bit shift count below `64` is kept. -/
-theorem shiftCount_table : ∀ x < 64, shiftCount .W64 (BitVec.ofNat 64 x) = x := by
-  decide +kernel
 
 /-- `1 << m`. -/
 theorem shl_one {m : Nat} (hm : m < 64) :
@@ -142,7 +139,7 @@ variable [Host] {k : Nat} {c : Call} {Sc : Nat} {it : BitVec 64}
 
 /-- **A region's bytes are the entry's**, for a region of the cuts, mapped at the entry, apart from the frame and from
 the source. -/
-theorem Call.DAt.same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
+theorem Call.MemAt.same {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (hm : Mapped c.m0.dmem b n)
     (haF : Apart (rspOf c.m0 - BitVec.ofNat 64 fsz) (fsz + 8) b n) (haS : Apart (reg c.m0 .r8) 32 b n)
@@ -170,7 +167,7 @@ theorem Call.DAt.same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it
     cases hs
 
 /-- **The window's bytes and `TOPOLOGY`'s are the entry's.** -/
-theorem Call.DAt.same2 {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
+theorem Call.MemAt.same2 {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S) :
     (∀ q, InRange (reg c.m0 .rdx) 33 q → d.dmem.get? q = c.m0.dmem.get? q) ∧
       ∀ q, InRange (addrOf topologyLabel) 20 q → d.dmem.get? q = c.m0.dmem.get? q := by
@@ -188,6 +185,22 @@ theorem Call.DAt.same2 {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc i
       (fun _ hq => ⟨(reg c.m0 .rdx, 33), by simp [Call.regs], hq⟩) hq,
     fun _ hq => h.same hp hit harg hSc nT mT aFT aST
       (fun _ hq => ⟨(addrOf topologyLabel, 20), by simp [Call.regs], hq⟩) hq⟩
+
+/-- `Call.MemAt.same` for the passes' facts. -/
+theorem Call.DAt.same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
+    {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (hm : Mapped c.m0.dmem b n)
+    (haF : Apart (rspOf c.m0 - BitVec.ofNat 64 fsz) (fsz + 8) b n) (haS : Apart (reg c.m0 .r8) 32 b n)
+    (hr : ∀ q, InRange b n q → InRegions c.regs q) {q : BitVec 64} (hq : InRange b n q) :
+    d.dmem.get? q = c.m0.dmem.get? q :=
+  h.memAt.same hp hit harg hSc hnw hm haF haS hr hq
+
+/-- `Call.MemAt.same2` for the passes' facts. -/
+theorem Call.DAt.same2 {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S) :
+    (∀ q, InRange (reg c.m0 .rdx) 33 q → d.dmem.get? q = c.m0.dmem.get? q) ∧
+      ∀ q, InRange (addrOf topologyLabel) 20 q → d.dmem.get? q = c.m0.dmem.get? q :=
+  h.memAt.same2 hp hit harg hSc
 
 /-- **A window word** at a cut from 461 on: the entry's. -/
 theorem Call.DAt.win_load (hp : Pre c) (hit : c.ItOk it)
@@ -207,13 +220,13 @@ theorem Call.DAt.win_load (hp : Pre c) (hit : c.ItOk it)
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact (hD.same2 hp hit harg hSc).1 _ (in_off (by omega) (by decide))
 
-/-- **A `TOPOLOGY` word** at a cut from 461 on: the entry's. -/
-theorem Call.DAt.topo_load (hp : Pre c) (hit : c.ItOk it)
+/-- **A `TOPOLOGY` word** at a cut after a call of `__tls_get_addr`: the entry's. -/
+theorem Call.MemAt.topo_load (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     {A : Cut2} (hl : A.labels.lookup topologyLabel = some 5) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g st (rtRel c.σ.own)) (hD : c.DAt Sc it g st.data) {o v : Nat}
-    (ho : o + 8 ≤ 20) (hw : WordAt c.m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v) :
+    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g st (rtRel c.σ.own)) (hD : c.MemAt Sc it g st.data)
+    {o v : Nat} (ho : o + 8 ≤ 20) (hw : WordAt c.m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v) :
     (A.envAt k g st.data).load 5 o 8 = BitVec.ofNat 64 v := by
   have hb5 : (A.envAt k g st.data).base 5 = addrOf topologyLabel := hA.m.labels topologyLabel 5 hl
   refine ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) ?_
@@ -221,6 +234,16 @@ theorem Call.DAt.topo_load (hp : Pre c) (hit : c.ItOk it)
   refine ProverAsm.Runtime.WordAt.of_agree hw fun j hj => ?_
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact (hD.same2 hp hit harg hSc).2 _ (in_off (by omega) (by decide))
+
+/-- `Call.MemAt.topo_load` for the passes' facts. -/
+theorem Call.DAt.topo_load (hp : Pre c) (hit : c.ItOk it)
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
+    {A : Cut2} (hl : A.labels.lookup topologyLabel = some 5) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g st (rtRel c.σ.own)) (hD : c.DAt Sc it g st.data)
+    {o v : Nat} (ho : o + 8 ≤ 20) (hw : WordAt c.m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v) :
+    (A.envAt k g st.data).load 5 o 8 = BitVec.ofNat 64 v :=
+  Call.MemAt.topo_load hp hit harg hSc hl hA hD.memAt ho hw
 
 /-! ## The pass's layers and step -/
 
@@ -289,6 +312,8 @@ end
 
 end
 
+#guard_axioms Call.MemAt.same2
+#guard_axioms Call.MemAt.topo_load
 #guard_axioms Call.DAt.same2
 #guard_axioms Call.DAt.vals
 

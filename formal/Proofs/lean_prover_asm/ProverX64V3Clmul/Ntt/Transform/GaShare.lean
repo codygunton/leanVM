@@ -123,7 +123,7 @@ theorem Pre.reads_off (h : Pre c) (hsh : c.OffShared it) {q : BitVec 64}
     exact ⟨hsh.2 i hi q hq, ((hPR.1.2.2.2.1 i hi).2.2.2.1 q hq).1, fun hin => hSP q hc ⟨_, msrc, hin⟩⟩
 
 /-- **The pool ready in this memory**, at a state of the runtime with the entry's live blocks and threads. -/
-theorem Call.DAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)
+theorem Call.MemAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
     (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hk : KeptOff c.σ.own c.m0.dmem d.dmem) :
     ∃ σ', RtAt c.rt σ' d.dmem ∧ SameThreads c.σ σ' ∧ σ'.live = c.σ.live ∧
       (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧ PoolReady σ' c.T c.pool c.wp c.cell c.sc d.dmem := by
@@ -142,16 +142,45 @@ theorem Call.DAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt 
     rw [Option.isNone_iff_eq_none.mp hw] at hm
     cases hm
 
+/-- `Call.MemAt.poolReady` for the passes' facts. -/
+theorem Call.DAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)
+    (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hk : KeptOff c.σ.own c.m0.dmem d.dmem) :
+    ∃ σ', RtAt c.rt σ' d.dmem ∧ SameThreads c.σ σ' ∧ σ'.live = c.σ.live ∧
+      (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧ PoolReady σ' c.T c.pool c.wp c.cell c.sc d.dmem :=
+  h.memAt.poolReady hp hSc hsh hk
+
+/-- **After a call of `__tls_get_addr`**: the `SCRATCH` cells off the GOT slots, the dispatcher's `WORKER_ID` word `0`,
+the runtime at a state with the workers' scratches in place. -/
+theorem Call.MemAt.scratches {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
+    (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hk : KeptOff c.σ.own c.m0.dmem d.dmem) :
+    CellsGot c.T c.sc.tbs c.sc.off ∧ WordAt d.dmem c.cell 8 0 ∧ ∃ σ', RtAt c.rt σ' d.dmem ∧
+      SameThreads c.σ σ' ∧ σ'.live = c.σ.live ∧ (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧
+      TlsScratch σ' c.T c.sc.tbs c.sc.off c.sc.lines d.dmem := by
+  obtain ⟨σ', hat, hth, hlive, hown, hPR⟩ := h.poolReady hp hSc hsh hk
+  exact ⟨hPR.2.1, hPR.1.2.2.1, σ', hat, hth, hlive, hown, hPR.1.2.2.2.1⟩
+
+/-- **After a call of `__tls_get_addr`, with two threads or more**: the runtime at a state at which the pool is ready.
+`POOL` holds the pool's address, its `Once` word is `0`, and the pool is as between two dispatches (`PoolPre`), its lock
+free. -/
+theorem Call.MemAt.pool {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
+    (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hk : KeptOff c.σ.own c.m0.dmem d.dmem) (hT : 2 ≤ c.T) :
+    WordAt d.dmem (addrOf poolLabel) 8 c.pool.toNat ∧ WordAt d.dmem (addrOf poolLabel + 8#64) 4 0 ∧
+      ∃ σ', RtAt c.rt σ' d.dmem ∧ SameThreads c.σ σ' ∧ σ'.live = c.σ.live ∧
+        (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧
+        PoolReady σ' c.T c.pool c.wp c.cell c.sc d.dmem ∧
+        PoolPre c.pool c.wp c.T (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) c.cell σ' d.dmem := by
+  obtain ⟨σ', hat, hth, hlive, hown, hPR⟩ := h.poolReady hp hSc hsh hk
+  have hP := hPR.1.2.1 hT
+  exact ⟨hP.pool.1, hP.pool.2.1, σ', hat, hth, hlive, hown, hPR, hP⟩
+
 /-- **At the inline call** (728): the `SCRATCH` cells off the GOT slots, the dispatcher's `WORKER_ID` word `0`, the
 runtime at a state with the workers' scratches in place. -/
 theorem Call.InlAt.rt {B : Cut2} {g : Nat → BitVec 64} {s : MachineState} (hp : Pre c) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) B (c.InlAt Sc it) g s (rtRel c.σ.own)) :
     CellsGot c.T c.sc.tbs c.sc.off ∧ WordAt s.data.dmem c.cell 8 0 ∧ ∃ σ', RtAt c.rt σ' s.data.dmem ∧
       SameThreads c.σ σ' ∧ σ'.live = c.σ.live ∧ (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧
-      TlsScratch σ' c.T c.sc.tbs c.sc.off c.sc.lines s.data.dmem := by
-  obtain ⟨σ', hat, hth, hlive, hown, hPR⟩ :=
-    hA.p.1.1.poolReady hp hSc hsh fun p h1 h2 => hA.kept.getRt h1 h2
-  exact ⟨hPR.2.1, hPR.1.2.2.1, σ', hat, hth, hlive, hown, hPR.1.2.2.2.1⟩
+      TlsScratch σ' c.T c.sc.tbs c.sc.off c.sc.lines s.data.dmem :=
+  hA.p.1.1.memAt.scratches hp hSc hsh fun _ h1 h2 => hA.kept.getRt h1 h2
 
 /-- **On the pool's path** (619): the runtime at a state at which the pool is ready, so `POOL` holds the pool's address,
 its `Once` word is `0`, and the pool is as between two dispatches (`PoolPre`), its lock free. -/
@@ -161,11 +190,8 @@ theorem Call.PoolAt.pool {B : Cut2} {g : Nat → BitVec 64} {s : MachineState} (
       ∃ σ', RtAt c.rt σ' s.data.dmem ∧ SameThreads c.σ σ' ∧ σ'.live = c.σ.live ∧
         (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧
         PoolReady σ' c.T c.pool c.wp c.cell c.sc s.data.dmem ∧
-        PoolPre c.pool c.wp c.T (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) c.cell σ' s.data.dmem := by
-  obtain ⟨σ', hat, hth, hlive, hown, hPR⟩ :=
-    hA.p.1.1.poolReady hp hSc hsh fun p h1 h2 => hA.kept.getRt h1 h2
-  have hP := hPR.1.2.1 hA.p.2.2
-  exact ⟨hP.pool.1, hP.pool.2.1, σ', hat, hth, hlive, hown, hPR, hP⟩
+        PoolPre c.pool c.wp c.T (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) c.cell σ' s.data.dmem :=
+  hA.p.1.1.memAt.pool hp hSc hsh (fun _ h1 h2 => hA.kept.getRt h1 h2) hA.p.2.2
 
 /-! ## The job's environment -/
 
@@ -307,6 +333,8 @@ end
 
 end
 
+#guard_axioms Call.MemAt.scratches
+#guard_axioms Call.MemAt.pool
 #guard_axioms Call.DAt.poolReady
 #guard_axioms Call.InlAt.rt
 #guard_axioms Call.PoolAt.pool

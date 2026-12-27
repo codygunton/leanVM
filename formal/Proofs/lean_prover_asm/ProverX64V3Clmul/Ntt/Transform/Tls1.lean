@@ -13,6 +13,8 @@ import ProverAsm.Heavy
 /-!
 # `transform`: the gathered passes' call of `__tls_get_addr`, run
 
+`Call.tls_site`: a call of `__tls_get_addr@PLT` at any site of the plan (`TlsSite`), the cuts before and after it given.
+
 `Call.tls_call`: from directive 438 (`Call.AtTls`), under `TlsGetAddrSpec` and `PltJmp`, the machine returns to 439
 (`Call.AfterTls`). RAX is the thread's block of thread-local storage, RSP and the callee-saved registers are as before
 the call, and the direction flag is clear. No stop is on the way.
@@ -145,6 +147,21 @@ theorem Call.PlanAt.of (hg : ∀ j < 30, g' j = g j) (h : c.P430 g d) : c.PlanAt
   · rw [hg 29 (by decide)]; exact h29
 
 end
+
+/-- **A call site of `__tls_get_addr@PLT`** on `IN_TASK`'s `tls_index`, returning to `j`: the cuts `A` before the call
+and `B` after it are cuts of the plan (`BaseLike`), the walk from `A` has one leaf, the callee's entry `S`, and `B`
+holds after the call with RAX's ghost `30` (`callOk2`). All fields are checks on the code and the cuts. -/
+structure TlsSite (A B : Cut2) (j : Nat) (S : SState) : Prop where
+  likeA : BaseLike A
+  likeB : BaseLike B
+  retA : A.ret = j
+  iB : B.i = j
+  bornA : A.born = []
+  walk : run AdditiveNttF64Transform.code jt [j] A.i A.S = some [⟨[], S, .call "__tls_get_addr@PLT" j⟩]
+  ok : callOk2 [] [(.rax, 30)] [] A B 7 S limF [] [] = true
+  cov : (A.dirty ++ limF ++ []).all (covered [] (exOf [(.rax, 30)] []) A B) = true
+  rsp : S.reg .rsp = some (.ptr 0 0)
+  rdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)
 
 section
 variable [Host] {k : Nat} {c : Call}
@@ -308,58 +325,60 @@ theorem Call.afterTls_of {Sc : Nat} {tb : BitVec 64} {g g' : Nat → BitVec 64} 
       rw [hb, ha, hg 45 (by decide)]
 
 /-- The ghosts after the call but RAX's are those before it. -/
-theorem gC_439 {g : Nat → BitVec 64} {d d2 : MachineData} {j : Nat} (hj : j ≠ 30) :
-    gC [] [(.rax, 30)] [] (c438r.envAt k g d) d2 j = g j := by
+theorem gC_ne {A : Cut2} {g : Nat → BitVec 64} {d d2 : MachineData} {j : Nat} (hj : j ≠ 30) :
+    gC [] [(.rax, 30)] [] (A.envAt k g d) d2 j = g j := by
   unfold gC
   simp only [List.find?, show ((30 : Nat) == j) = false from by simpa using Ne.symm hj]
   rfl
 
-/-- **The gathered passes' call of `__tls_get_addr`**, for any invocation `c` whose fields the equations name: from
-directive 438 to 439, under the callee's contract for `Sc` bytes of stack, `Sc + 624 ≤ Sr`. -/
-theorem Call.tls_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
-    {g : Nat → BitVec 64} {s : MachineState} (hA : c.AtTls k g s) {rt : Runtime} {σ : RtState} {Sr Sc : Nat}
-    {m : MachineData} {tb : BitVec 64} (hrt : c.rt = rt) (hσ : c.σ = σ) (hS : c.S = Sr) (hm0 : c.m0 = m)
-    (hSc : Sc + 624 ≤ Sr) (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
-    (harg : ∀ q, InRange (off (rspOf m) 8) 8 q → ¬ σ.own q ∧ ¬ scratchRet m Sr q)
+/-- **The call of `__tls_get_addr` at a site**, under the callee's contract for `Sc` bytes of stack: from `A`, with
+memory the entry's but in the frame, to `B`. Its facts `P'` follow from the ghosts kept but RAX's, which is the thread's
+block `tb`, the direction flag clear, and memory and the runtime after the call. -/
+theorem Call.tls_site (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {A B : Cut2} {j : Nat}
+    {S : SState} (hs : TlsSite A B j S) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {s : MachineState} (hA0 : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g s) (hdf : s.data.df = false)
+    (hFs : c.Fr0 s.data) {Sc : Nat} {tb : BitVec 64} (hSc : Sc + 624 ≤ c.S) (htls : TlsGetAddrSpec c.rt Sc tb)
+    (hplt : PltJmp "__tls_get_addr")
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q)
     (hti : ∀ d : MachineData,
-      SameOutside m.dmem d.dmem (fun p => InRange (rspOf m - BitVec.ofNat 64 624) 624 p) →
-        TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel)) :
-    Eventually (step1 Host.exe) (fun s2 => c.AfterTls k Sc tb s s2) s := by
-  subst hrt hσ hS hm0
-  obtain ⟨g1, hA0⟩ := Call.at438r hA.1
-  have hdf : s.data.df = false := hA0.p.1.1.1.1.1.1
-  have hFs : c.Fr0 s.data := hA0.p.1.1.1.1.1.2.1
-  have hA1 : At2 k c.m0 fsz c.Out (fun _ _ => False) c438r c.P430 g1 s (rtRel c.σ.own) := hA0.toRel
+      SameOutside c.m0.dmem d.dmem (fun p => InRange (rspOf c.m0 - BitVec.ofNat 64 624) 624 p) →
+        TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel))
+    (hP : ∀ (g' : Nat → BitVec 64) (d2 : MachineData), (∀ i, i ≠ 30 → g' i = g i) → g' 30 = tb → d2.df = false →
+      c.FrTls Sc d2 → c.RtTls d2 → P' g' d2) :
+    Eventually (step1 Host.exe) (fun s2 => ∃ g', (∀ i, i ≠ 30 → g' i = g i) ∧
+      At2 k c.m0 fsz c.Out (fun _ _ => False) B P' g' s2 (rtRel c.σ.own)) s := by
+  have hA1 : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g s (rtRel c.σ.own) := hA0.toRel
   have hf : fsz = 624 := rfl
   have hstk := hp.stackOk
   have hS0 := hstk.1
   have hS1 := hstk.2.1
   have hfr : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz :=
     ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
-  have h17 : g1 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
     rw [← hA0.fixed.base, BitVec.add_sub_cancel]
-  have r0 : (c438r.envAt k g1 s.data).regions[0]? = some (g1 17, fsz + 8) :=
-    regions_at (A := c438r) (r := 0) (j := 17) (n := fsz + 8) rfl
-  have r6 : (c438r.envAt k g1 s.data).regions[6]? = some (g1 19, 8) :=
-    regions_at (A := c438r) (r := 6) (j := 19) (n := 8) rfl
-  have hw : writesWithin w438.S0 limF = true := by
-    have := w438_0
+  have r0 : (A.envAt k g s.data).regions[0]? = some (g 17, fsz + 8) :=
+    regions_at (A := A) (r := 0) (j := 17) (n := fsz + 8) (by rw [hs.likeA.rs]; rfl)
+  have r6 : (A.envAt k g s.data).regions[6]? = some (g 19, 8) :=
+    regions_at (A := A) (r := 6) (j := 19) (n := 8) (by rw [hs.likeA.rs]; rfl)
+  have hw : writesWithin S limF = true := by
+    have := hs.ok
     simp only [callOk2, Bool.and_eq_true] at this
     exact this.1.1.1.1.2
-  refine At2.walk (cuts := [439]) (jt := jt) hk hA1 w438 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walk (cuts := [j]) (jt := jt) hk hA1 hs.walk
+    ⟨(by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hs.retA]), trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   -- the callee's entry
   have hk1 : Kept s.data.dmem st1.data.dmem := hm.kept_ro hA1.wf
   have hk0 : Kept c.m0.dmem st1.data.dmem := fun p hp' => hk1 p (hA0.kept p hp')
   have hrsp1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-    have h0 : rspOf st1.data = (c438r.envAt k g1 s.data).base 0 + BitVec.ofInt 64 0 :=
-      hm.regs .rsp _ w438_regs.1
+    have h0 : rspOf st1.data = (A.envAt k g s.data).base 0 + BitVec.ofInt 64 0 :=
+      hm.regs .rsp _ hs.rsp
     rw [h0, Env.base_eq r0, h17, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  have hrdi1 : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs .rdi _ w438_regs.2
+  have hrdi1 : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs .rdi _ hs.rdi
   have hF1 : c.Fr0 st1.data := fun a ha => by
     refine (hm.sameOutside_within hA1.wf hw a fun ⟨x, hx, b, sz, hb, h1, h2⟩ => ha ?_).trans (hFs a ha)
     simp only [limF, List.mem_singleton] at hx
     subst hx
-    have hb' : some (g1 17, fsz + 8) = some (b, sz) := r0.symm.trans hb
+    have hb' : some (g 17, fsz + 8) = some (b, sz) := r0.symm.trans hb
     cases hb'
     rw [h17, hfr] at h1 h2
     rw [NativeRustcX64.Sym.inRange_iff (by rw [hfr]; omega), hfr]
@@ -382,50 +401,51 @@ theorem Call.tls_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tra
       have := hk0 p (by rw [h0]; rfl)
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
-  refine Eventually.mono (At2.call (B := c439) (H' := fun _ _ => False) (P' := c.P439 Sc tb) hA1 hm hpc
+  refine Eventually.mono (At2.call (B := B) (H' := fun _ _ => False) (P' := P') hA1 hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt c.σ)
-    ⟨hpre, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hnw, hm.df.trans hdf⟩ rfl
-    (Rc := fun a => c.σ.own a ∨ scratch st1.data Sc a ∨ (fun _ => False) a ∨ (st1.data.dmem.get? a).isNone) w438_0
+    ⟨hpre, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hnw, hm.df.trans hdf⟩ hs.iB
+    (Rc := fun a => c.σ.own a ∨ scratch st1.data Sc a ∨ (fun _ => False) a ∨ (st1.data.dmem.get? a).isNone) hs.ok
     fun st2 ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_)
-    fun s2 hB => Call.afterTls_of hA0 hB fun j hj => gC_439 hj
+    fun _ hB => ⟨_, fun _ hj => gC_ne hj, hB⟩
   refine ⟨CallEff.of_rt (Rel := c.σ.own) hpost (Kept.toRel hk0) (fun a h => .inl h)
       (fun a h => .inl fun hr => (hp.regs_off harg hSc hr).1 h)
       (fun a h => .inl fun hr => (hp.regs_off harg hSc hr).2 (hscr a h)) (fun _ h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA1.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
-    fun x hx => absurd hx List.not_mem_nil, fresh2_none (by decide), fun q hq => ?_,
-    fun q (hq : q ∈ c439.bounds) => absurd hq List.not_mem_nil, fun a h => ?_, ?_⟩
+    fun x hx => absurd hx List.not_mem_nil, fresh2_none (by rw [hs.likeB.rs]; decide), fun q hq => ?_,
+    (fun q hq => by rw [hs.likeB.bounds] at hq; cases hq), fun a h => ?_, ?_⟩
   · -- the cut's regions are none of the runtime's and off the callee's stack
     have hreg : InRegions c.regs (b + BitVec.ofNat 64 i) :=
-      Classical.not_not.mp (hA1.outer r b n hr List.not_mem_nil i hi)
+      Classical.not_not.mp (hA1.outer r b n hr (by rw [hs.bornA]; exact List.not_mem_nil) i hi)
     rcases h with h | h | h
     · exact (hp.regs_off harg hSc hreg).1 h
     · exact (hp.regs_off harg hSc hreg).2 (hscr _ h)
     · exact h
   · -- the stack argument's alias
-    have hq' : q ∈ stkA := hq
-    simp only [stkA, List.mem_singleton] at hq'
-    subst hq'
-    have hal : (c438r.envAt k g1 s.data).base 0 + BitVec.ofInt 64 632 =
-        (c438r.envAt k g1 s.data).base 6 + BitVec.ofInt 64 0 := hA1.m.aliases (.ptr 0 632) 6 0 rfl
+    rw [hs.likeB.aliases] at hq
+    simp only [stkA, List.mem_singleton] at hq
+    subst hq
+    have hal : (A.envAt k g s.data).base 0 + BitVec.ofInt 64 632 =
+        (A.envAt k g s.data).base 6 + BitVec.ofInt 64 0 :=
+      hA1.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rw [hs.likeA.aliases, hs.likeA.bounds]; rfl)
     rw [Env.base_eq r0, Env.base_eq r6] at hal
-    have b0 := regions_at (k := k) (A := c439)
-      (g := gC [] [(.rax, 30)] [] (c438r.envAt k g1 s.data) st2.data) (d := st2.data) (r := 0) (j := 17)
-      (n := fsz + 8) rfl
-    have b6 := regions_at (k := k) (A := c439)
-      (g := gC [] [(.rax, 30)] [] (c438r.envAt k g1 s.data) st2.data) (d := st2.data) (r := 6) (j := 19)
-      (n := 8) rfl
-    rw [gC_439 (by decide)] at b0 b6
-    show (c439.envAt k _ st2.data).base 0 + BitVec.ofInt 64 632 = (c439.envAt k _ st2.data).base 6 + BitVec.ofInt 64 0
+    have b0 := regions_at (k := k) (A := B)
+      (g := gC [] [(.rax, 30)] [] (A.envAt k g s.data) st2.data) (d := st2.data) (r := 0) (j := 17)
+      (n := fsz + 8) (by rw [hs.likeB.rs]; rfl)
+    have b6 := regions_at (k := k) (A := B)
+      (g := gC [] [(.rax, 30)] [] (A.envAt k g s.data) st2.data) (d := st2.data) (r := 6) (j := 19)
+      (n := 8) (by rw [hs.likeB.rs]; rfl)
+    rw [gC_ne (by decide)] at b0 b6
+    show (B.envAt k _ st2.data).base 0 + BitVec.ofInt 64 632 = (B.envAt k _ st2.data).base 6 + BitVec.ofInt 64 0
     rw [Env.base_eq b0, Env.base_eq b6]
     exact hal
   · -- the frame stays dirty
-    rcases covered_cov (H' := fun _ => False) (gC_gok _ _ _ _ _) w438_cov (fun _ h => h) a h with h | h
+    rcases covered_cov (H' := fun _ => False) (gC_gok _ _ _ _ _) hs.cov (fun _ h => h) a h with h | h
     · exact .inl h
     · exact h.elim
-  · -- the facts at 439
-    refine ⟨hdf2, Call.PlanAt.of (fun j hj => gC_439 (by omega)) hA0.p, ?_, fun q hq => ?_,
-      σ', hpost.rtAt, hlive, fun p h => ?_, hpost.threads, fun p hp' hu => hhk p hp' ?_⟩
-    · have h30 : gC [] [(.rax, 30)] [] (c438r.envAt k g1 s.data) st2.data 30 = reg st2.data .rax := rfl
+  · -- the facts after the call
+    refine hP _ st2.data (fun _ hj => gC_ne hj) ?_ hdf2 (fun q hq => ?_)
+      ⟨σ', hpost.rtAt, hlive, fun p h => ?_, hpost.threads, fun p hp' hu => hhk p hp' ?_⟩
+    · have h30 : gC [] [(.rax, 30)] [] (A.envAt k g s.data) st2.data 30 = reg st2.data .rax := rfl
       rw [h30, hrax, hrdi1, hw0.2]
       exact BitVec.add_zero _
     · refine (hpost.frame q fun h => hq ?_).trans (hF1 q fun hin => hq (.inl hin))
@@ -452,6 +472,33 @@ theorem Call.tls_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tra
         rw [Option.isNone_iff_eq_none.mp hu] at h3
         cases h3
 
+omit [Host] in
+/-- The gathered passes' call site. -/
+theorem site438 : TlsSite c438r c439 439 w438.S0 :=
+  ⟨⟨rfl, rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, w438, w438_0, w438_cov, w438_regs.1, w438_regs.2⟩
+
+/-- The ghosts after the call at 438 but RAX's are those before it. -/
+theorem gC_439 {g : Nat → BitVec 64} {d d2 : MachineData} {j : Nat} (hj : j ≠ 30) :
+    gC [] [(.rax, 30)] [] (c438r.envAt k g d) d2 j = g j := gC_ne hj
+
+/-- **The gathered passes' call of `__tls_get_addr`**, for any invocation `c` whose fields the equations name: from
+directive 438 to 439, under the callee's contract for `Sc` bytes of stack, `Sc + 624 ≤ Sr`. -/
+theorem Call.tls_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : c.AtTls k g s) {rt : Runtime} {σ : RtState} {Sr Sc : Nat}
+    {m : MachineData} {tb : BitVec 64} (hrt : c.rt = rt) (hσ : c.σ = σ) (hS : c.S = Sr) (hm0 : c.m0 = m)
+    (hSc : Sc + 624 ≤ Sr) (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
+    (harg : ∀ q, InRange (off (rspOf m) 8) 8 q → ¬ σ.own q ∧ ¬ scratchRet m Sr q)
+    (hti : ∀ d : MachineData,
+      SameOutside m.dmem d.dmem (fun p => InRange (rspOf m - BitVec.ofNat 64 624) 624 p) →
+        TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel)) :
+    Eventually (step1 Host.exe) (fun s2 => c.AfterTls k Sc tb s s2) s := by
+  subst hrt hσ hS hm0
+  obtain ⟨g1, hA0⟩ := Call.at438r hA.1
+  exact (Call.tls_site (P' := c.P439 Sc tb) hp hk site438 hA0 hA0.p.1.1.1.1.1.1 hA0.p.1.1.1.1.1.2.1 hSc htls hplt harg
+    hti fun _ _ hg h30 hdf hfr hrt =>
+      ⟨hdf, Call.PlanAt.of (fun j hj => hg j (by omega)) hA0.p, h30, hfr, hrt⟩).mono
+    fun _ ⟨_, hg, hB⟩ => Call.afterTls_of hA0 hB hg
+
 end
 
 end
@@ -461,6 +508,7 @@ end
 #guard_axioms Pre.regs_off
 #guard_axioms Call.at438r
 #guard_axioms Call.afterTls_of
+#guard_axioms Call.tls_site
 #guard_axioms Call.tls_call
 
 end ProverX64V3Clmul.Ntt.Transform
