@@ -42,22 +42,20 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
 
-/-- **The run to `c8`, confined**: from the closure's entry `m`, each step within `Rd` and `Wr`, which hold `prefixRd`
-and the call's stack, the machine reaches a stop, or `absorb`'s cut `c8` with the rows' count and the chunk (`P8`). The
-steps are the program's own instructions, so the runtime `rt'` of `SegStepIn` is any. -/
-theorem claim_prefix {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {kc ka lanes : Nat}
+/-- **The run to `c8`** (`claim_prefix`), under any step relation that takes the program's steps within `Rd` and `Wr`.
+-/
+theorem claim_prefixR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka lanes : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m : MachineData}
     (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1) (hS : Absorb.fsz ≤ S)
     (hRd : ∀ q, prefixRd S m q → Rd q) (hWr : ∀ q, scratchRet m S q → Wr q) :
-    Eventually (SegStepIn Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
+    Eventually tr (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.c8 (P8 rt σ0 m1 (Xa m1 st np up ups fp) st xs) g s
         (rtRel σ0.own))
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
-  have hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → SegStepIn Host.exe rt' Rd Wr s P :=
-    fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp h))
   have hlab : Kraken.label! absorbLabel = Host.addrOf (ka + 0) := hpa.label (j := 0) rfl
   have hret : ∀ i < 8, rspOf m + BitVec.ofNat 64 i =
       rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) := fun i _ ↦ by
@@ -71,7 +69,7 @@ theorem claim_prefix {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {kc ka lanes :
   rw [hpc1, hlab, Nat.add_zero]
   have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
-  have hL : Absorb.LiftL S m1 (SegStepIn Host.exe rt' Rd Wr) := fun s P h ↦
+  have hL : Absorb.LiftL S m1 tr := fun s P h ↦
     hlift s P (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (by
       rcases hq with hq | hq | hq
       · exact .inl (hsr q hq)
@@ -81,6 +79,22 @@ theorem claim_prefix {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {kc ka lanes :
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inl hs)
   exact (Absorb.c4_stepR hL hpa (hpre m1 ht) hS hA).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
+
+/-- **The run to `c8`, confined**: from the closure's entry `m`, each step within `Rd` and `Wr`, which hold `prefixRd`
+and the call's stack, the machine reaches a stop, or `absorb`'s cut `c8` with the rows' count and the chunk (`P8`). The
+steps are the program's own instructions, so the runtime `rt'` of `SegStepIn` is any. -/
+theorem claim_prefix {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {kc ka lanes : Nat}
+    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
+    (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m : MachineData}
+    (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
+    (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1) (hS : Absorb.fsz ≤ S)
+    (hRd : ∀ q, prefixRd S m q → Rd q) (hWr : ∀ q, scratchRet m S q → Wr q) :
+    Eventually (SegStepIn Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
+      AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.c8 (P8 rt σ0 m1 (Xa m1 st np up ups fp) st xs) g s
+        (rtRel σ0.own))
+      ⟨m, Kraken.label! Sink.closureLabel⟩ :=
+  claim_prefixR (fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp h))) hpc hkc hpa hst hdm hdnw hpre hS hRd hWr
 
 variable {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
   {pin : JPins}

@@ -20,8 +20,8 @@ run.
 The run is of one call, without steps of other calls. `callRd` and `callWr` bound its own accesses; the allocator's
 effects are not in them. That they are apart from the flags, or from another call's accesses, is not stated.
 
-When this call initializes the flags, the run is not one segment of `SinkCodeSteps`: there `Once::call` ends its segment,
-so a boundary comes after it, before `claim_tail`.
+When this call initializes the flags, the run is not one segment of `SinkCodeSteps`: there `Once::call` ends its
+segment. `Keep/SegCut.lean` cuts it there.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -105,6 +105,35 @@ theorem blockLog_of {g : Nat → BitVec 64} {b : Nat} (hs : Absorb.Shape st xs g
 
 variable {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins}
 
+/-- **The byte of the claim's `xchgb` in a call of the sink** (`xchg_flag`), the builder at `p`, for the configuration
+`x` that memory represents and a block of the codeword's rows: the flag of block `first / 2 ^ b`. -/
+theorem xchg_flag_read (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {cx : Ctx}
+    (hcx : KeepCtx cx T lanes m0 msg) {p' np' : BitVec 64} {uptr : Nat → BitVec 64} {N cut f0 : Nat}
+    {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {M : DataMem × (Claim → MLoc)} {x : MerkleConf}
+    (hRep : Rep cx p' np' uptr N cut d0 Arena Free f0 M x) (hxs : xs = keepBlk T m0 msg first) {rt' : Runtime}
+    {Ss ka : Nat} {σ₀ : RtState}
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m1 : MachineData}
+    {p : BitVec 64} (hp : reg m1 .rdi = p) {g : Nat → BitVec 64} {s : MachineState}
+    (hX : AtF ka m1 Absorb.fsz σ₀ Ss (Xa m1 x.1 np up ups fp) Absorb.cX
+      (Absorb.PX rt' Ss σ₀ m1 (Xa m1 x.1 np up ups fp) (Xn m1 x.1 np up ups) x.1 fp done first xs) g s
+        (rtRel σ₀.own)) :
+    OnceDone p s.data.dmem ∧ first / 2 ^ cx.sh.b < flagsLen p s.data.dmem ∧
+      AtomicAt Host.exe [(flagsPtr p s.data.dmem + BitVec.ofNat 64 (first / 2 ^ cx.sh.b), 1)] s := by
+  -- the block's rows: `2 ^ b` of the builder's
+  have hrb : x.1.leaves.rowBytes = 8 * rwOf m0 := by
+    obtain ⟨B0, C, B, φ, hrun⟩ := hRep.2.2.2.2.2
+    rw [hrun.inv.leaves, hcx.hlh]
+    rfl
+  have hxs : xs.length = 2 ^ keepLog T m0 * rwOf m0 := by
+    rw [hxs]; simp [keepBlk, blockRows]
+  have hlen : 8 * xs.length = 2 ^ cx.sh.b * x.1.leaves.rowBytes := by
+    rw [hxs, hrb, hcx.hb, Nat.mul_left_comm]
+  have h0 : 0 < x.1.leaves.rowBytes := by
+    obtain ⟨-, -, -, h8, -⟩ := plan_vals h
+    omega
+  have hf := xchg_flag hpa hX
+  rwa [hp, blockLog_of hX.p.1.2.1 hX.p.1.2.2.1 h0 hlen] at hf
+
 /-- **The run of a call of the sink to its claim's `xchgb`**, the call's read bytes in its job, the calls of the C
 library from a state `σ₀` of the pool's machine: `claim_first_read` and `claim_tail`, in any sets that hold `callRd` and
 `callWr`. The machine reaches a stop, or `absorb`'s `cX`, at an atomic access to the flag of block
@@ -144,19 +173,6 @@ theorem claim_xchg_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
   obtain ⟨d0, x, hRep, hst, hA⟩ := apreW_of_sinkCall h hS hps hcx hpk hI
   have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
   have hS' : Absorb.fsz ≤ Ss := Nat.le_trans (Nat.le_add_left _ _) hSs
-  -- the block's rows: `2 ^ b` of the builder's
-  have hrb : x.1.leaves.rowBytes = 8 * rwOf m0 := by
-    obtain ⟨B0, C, B, φ, hrun⟩ := hRep.2.2.2.2.2
-    rw [hrun.inv.leaves, hcx.hlh]
-    rfl
-  have hxs : xs.length = 2 ^ keepLog T m0 * rwOf m0 := by
-    obtain ⟨-, -, -, -, -, -, ⟨hxs, -⟩, -⟩ := hpk
-    rw [hxs]; simp [keepBlk, blockRows]
-  have hlen : 8 * xs.length = 2 ^ cx.sh.b * x.1.leaves.rowBytes := by
-    rw [hxs, hrb, hcx.hb, Nat.mul_left_comm]
-  have h0 : 0 < x.1.leaves.rowBytes := by
-    obtain ⟨-, -, -, h8, -⟩ := plan_vals h
-    omega
   refine ⟨d0, x, hRep, hst, ?_⟩
   refine (claim_first (rt := rt.at σ₀) hpc (hpc.label (j := 0) rfl) hpa hpi hpf hpre.1.1
     (by rw [hrdi]; exact hI.envm) (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA hb rfl hSs hRd
@@ -166,8 +182,7 @@ theorem claim_xchg_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
   refine (claim_tail (rt := rt.at σ₀) hpa ht (hA m1 ht) hS' (fun q hq ↦ hRd q (.inr (.inl hq)))
     (fun q hq ↦ hWr q (.inl hq)) hs).monoR fun s hs ↦ hs.imp_right fun ⟨g, hX⟩ ↦ ⟨⟨m1, ht, g, hX⟩, ?_⟩
   have hp : reg m1 .rdi = frameAt m0 1344 := by rw [ht.2.2.1, hrdi]; exact hI.env
-  have hf := xchg_flag hpa hX
-  rwa [hp, blockLog_of hX.p.1.2.1 hX.p.1.2.2.1 h0 hlen] at hf
+  exact xchg_flag_read h hcx hRep hpk.2.2.2.2.2.2.1.1 hpa hp hX
 
 end
 
@@ -175,6 +190,7 @@ end
 
 #guard_axioms claim_tail
 #guard_axioms xchg_flag
+#guard_axioms xchg_flag_read
 #guard_axioms claim_xchg_read
 
 end ProverAsm.Commit.X64.Keep
