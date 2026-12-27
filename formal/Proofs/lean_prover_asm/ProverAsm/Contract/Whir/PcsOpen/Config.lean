@@ -19,9 +19,6 @@ open LeanVM.Parameters ProverAsm.Contract.Whir
 
 @[expose] public section
 
-/-- The entry of `WHIR_QUERIES` the code reads at `(μ, ρ)`. -/
-def slotIdx (μ ρ : Nat) : Nat := 15 * (ρ - 1) + (μ - 16)
-
 /-- The query counts of entry `k`, as the pinned arrays hold them. -/
 def slotQueries (k : Nat) : List Nat := (querySlot k).2
 
