@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.LeafRuns
 public import ProverX64V3Clmul.Ntt.GatheredRun.ReplLoop
-public import ProverAsm.Commit.X64.RunLayers.WideRun
+public import ProverAsm.Commit.X64.RunLayers.LiveRun
 import ProverAsm.Heavy
 
 /-!
@@ -12,6 +12,7 @@ The closure's loops call `Stage::fill` and `run_layers`, which calls its three l
 says that this code is placed. From it alone:
 
 - `NumPlaced.wide`: `RunLayersWide N0`, from 1824 bytes of stack above the runtime's budget: 1600 for `s0`, and 224.
+  `NumPlaced.live`: `RunLayersLive N0`, the same for any list of live rows.
 - `NumPlaced.loopCalls`: `LoopCalls k N`, from 2384 bytes: 560 more.
 - `dispatch_lanes_placed`, `dispatch_win_placed`: a dispatch of the job, for a pass that stages a lane-major message and
   for a pass with its source in the window.
@@ -43,6 +44,12 @@ variable [Host] {kf kl k0 k1 k2 kt : Nat}
 /-- **`run_layers` within the caller's bytes**, for a table of its own dimension. -/
 theorem NumPlaced.wide (P : NumPlaced kf kl k0 k1 k2 kt) {N0 : Nat} (hN : 1824 ≤ N0) : RunLayersWide N0 :=
   ProverAsm.Commit.X64.RunLayers.Wide.run_layers_wide (NL := 1600) P.layers (oct_in P.oct P.twiddle (Nat.le_refl _))
+    (quad_in P.quad P.twiddle (by omega)) (lone_in P.lone P.twiddle (by omega)) hN
+
+/-- **`run_layers` within the caller's bytes, for any list of live rows.** -/
+theorem NumPlaced.live (P : NumPlaced kf kl k0 k1 k2 kt) {N0 : Nat} (hN : 1824 ≤ N0) :
+    ProverAsm.Commit.X64.RunLayers.Wide.RunLayersLive N0 :=
+  ProverAsm.Commit.X64.RunLayers.Wide.run_layers_live (NL := 1600) P.layers (oct_in P.oct P.twiddle (Nat.le_refl _))
     (quad_in P.quad P.twiddle (by omega)) (lone_in P.lone P.twiddle (by omega)) hN
 
 /-- **What is left of the closure's code**, from the placed code. -/
