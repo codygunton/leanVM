@@ -25,9 +25,9 @@ What the code reads there is `m0`'s for the `Pool` (`MPubAt.keep`) and the entry
 `MUL` table's task count (`MPubAt.r15`). `mul_pool_open` stops at the opening store instead (`OpenG`, `Pool::entry` closed from
 `EntryClosed` at `m0`). No contract is called; `drain`'s call and what follows are not here.
 
-The callers: `xor_mulPoolWin` and `xor_mulPoolOpen` after the pooled `XOR` publication (`xor_mulStart`'s `MulStartAt`,
-`LockFree`, `EntryClosed`), `xdropped_mulPoolOpen` after its inline path (`AtXDropped.free`, from the entry's `PoolAt` and
-`PoolPre.closed`).
+The callers: `xor_mulPoolWin` after the pooled `XOR` publication (`xor_mulStart`'s `MulStartAt`, `LockFree`, `EntryClosed`);
+`AtXDropped.free` gives the latter two after its inline path (from the entry's `PoolAt` and `PoolPre.closed`). `MulOpenJob`'s
+`xor_mulOpen` and `xdropped_mulOpen` call `mul_pool_open` on both ways.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -521,27 +521,6 @@ theorem AtXDropped.free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {st
     (show EntryClosed C m.dmem from PP.closed).of_agree fun q hq ↦ keep q
       (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
 
-/-- **The `XOR` table's inline path to the `MUL` table's opening** (x86-64): from `.LBB507_105` after the inline path
-(`AtXDropped`), `append_mulStart_at` and `mul_start_pub` (with `IN_TASK` the `0` the inline path wrote), then from `POOL`'s test
-`mul_pool_open` with the dispatch lock free and `Pool::entry` closed there (`AtXDropped.free`): the `MUL` table's opening store
-with `OpenG`; or the `MUL` inline path, or a stop. -/
-theorem xdropped_mulPoolOpen (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
-    {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ (σL σT : RtState) (d0 : DataMem) (hv : VecHdr),
-      MLoopEndAt rt S C m σT d0 st.data σL hv C.lines ∧ (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T s ∨
-        (s.pc = Host.addrOf (K0 + b183Offset + 8) ∧ 2 ≤ (C.Q .mul).idx (C.Q .mul).P 0 ∧ ∃ mM : MachineData,
-          reg mM .rsp = C.F ∧ OpenG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mM s.data))) st := by
-  refine (append_mulStart_at hcode h hs).bind fun s1 ⟨σL, h1, hown⟩ ↦ ?_
-  refine (mul_start_pub hcode hgrow hmal hres h h1 hown hs.inTask).bind fun s2 h2 ↦ ?_
-  rcases h2 with ⟨σT', d0, hv', hE, h2 | h2⟩ | h2
-  · exact .done _ (.inr ⟨σL, σT', d0, hv', hE, .inl h2⟩)
-  · have hT : 2 ≤ C.T := h2.2.2.1
-    obtain ⟨hlf, hcl⟩ := AtXDropped.free h hT hs
-    exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, _, w⟩ ↦
-      .inr ⟨σL, σT', d0, hv', hE, .inr ⟨hpc3, h2', mM, hsp, w⟩⟩
-  · exact .done _ (.inl h2)
-
 end
 
 section
@@ -575,32 +554,6 @@ theorem xor_mulPoolWin {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) 
       .inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inr ⟨hpc3, h2', mM, hsp, w⟩⟩
   · exact .done _ (.inl h2)
 
-/-- **The pooled `XOR` publication from its opening `o` to the `MUL` table's opening** (x86-64): as `xor_mulPoolWin`, with
-`mul_pool_open` from `POOL`'s test: the `MUL` table's opening store with `OpenG` (`Pool::entry` closed) for its task count; or
-the `MUL` inline path, or a stop. -/
-theorem xor_mulPoolOpen {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
-    (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
-    (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
-    (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
-    {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
-    (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL σT : RtState)
-      (d0 : DataMem) (hv : VecHdr), MLoopEndAt rt S C m σT d0 stD.data σL hv l2 ∧ LockFree C stD.data.dmem ∧
-      EntryClosed C stD.data.dmem ∧ (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T s ∨
-        (s.pc = Host.addrOf (K0 + b183Offset + 8) ∧ 2 ≤ (C.Q .mul).idx (C.Q .mul).P 0 ∧ ∃ mM : MachineData,
-          reg mM .rsp = C.F ∧ OpenG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mM s.data))) o := by
-  have hT : 2 ≤ C.T := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
-    exact hT
-  refine (xor_mulStart hd h hfree hcode hpT h56 hbud ho r x).bind fun s1 ⟨stD, l2, σL, h1, hown, hit, hlf, hcl⟩ ↦ ?_
-  refine (mul_start_pub hcode hgrow hmal hres h h1 hown hit).bind fun s2 h2 ↦ ?_
-  rcases h2 with ⟨σT', d0, hv', hE, h2 | h2⟩ | h2
-  · exact .done _ (.inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inl h2⟩)
-  · exact (mul_pool_open hcode h hT hE hlf hcl h2).mono fun s3 ⟨hpc3, h2', mM, _, hsp, _, _, w⟩ ↦
-      .inr ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, .inr ⟨hpc3, h2', mM, hsp, w⟩⟩
-  · exact .done _ (.inl h2)
-
 end
 
 end
@@ -615,6 +568,4 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_pool_win
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xor_mulPoolWin
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_pool_open
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.xor_mulPoolOpen
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.AtXDropped.free
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.xdropped_mulPoolOpen

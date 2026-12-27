@@ -41,7 +41,7 @@ def XJLoose [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop
   C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (C.sfBlks ++ C.Bp) q
 
 /-- The rows below `E`, which the claims write. -/
-def XRows (L : AppendLayout) (q : BitVec 64) : Prop :=
+@[expose] def XRows (L : AppendLayout) (q : BitVec 64) : Prop :=
   ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg .drow L.chunkPtr i q
 
 section
