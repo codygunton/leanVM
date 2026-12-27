@@ -53,7 +53,8 @@ def proveExecutionLabel : Label :=
 the 296-byte `Execution` at `a` holds `e`, its heap the blocks `bl`; `lanesAt d p n ks`, the `n`
 lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. A run moves
 (`execAt_move`: `cpu::prove` moves it from `execute_with`'s slot to `prove_execution`'s
-argument), so an instance's 296 bytes hold no pointer into themselves. -/
+argument), so an instance's 296 bytes hold no pointer into themselves. `p` is a `Vec`'s buffer: not null, 8-byte aligned
+(`lanesAt_ptr`). -/
 structure ExecRepr (Trace Block : Type) where
   execAt : DataMem → BitVec 64 → Execution (EntryTypes Trace Block) → List HeapBlock → Prop
   execAt_move : ∀ {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes Trace Block)}
@@ -65,6 +66,7 @@ structure ExecRepr (Trace Block : Type) where
   lanesAt_frame : ∀ {d d' : DataMem} {p : BitVec 64} {n : Nat} {ks : Blocks}, lanesAt d p n ks →
     (∀ i < 200 * n, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) →
     lanesAt d' p n ks
+  lanesAt_ptr : ∀ {d : DataMem} {p : BitVec 64} {n : Nat} {ks : Blocks}, lanesAt d p n ks → p ≠ 0 ∧ p.toNat % 8 = 0
 
 /-- The `Vec<[u64; 25]>` at `a` (`(cap, ptr, len)`) holds the lanes `ks`, its buffer the blocks
 `bl` (`vecBlock 200`). -/
@@ -76,11 +78,14 @@ def ExecRepr.vecAt {Trace Block : Type} (XR : ExecRepr Trace Block) (d : DataMem
 
 /-- **The `Vec` of lanes (R9) is apart** from the slot (RDI), the program (RSI), the public input (R8) and the program's
 blocks `bl`; the slot and the `Vec` are apart from the GOT slots. `execute_with` needs it: it truncates the `Vec` and
-calls `execute_once` again with the program and the public input as they were. -/
+calls `execute_once` again with the program and the public input as they were. The `Vec`'s buffer is not null and 8-byte
+aligned, as `Vec::new` leaves it: a run with no `KECCAK` step returns it as it is. -/
 structure VecApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Prop where
   objs : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .rsi, 216), (reg m .r8, 48)], Apart o.1 o.2 (reg m .r9) 24
   got : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .r9, 24)], GotApart o.1 o.2
   blocks : ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .r9) 24 (b.1 + BitVec.ofNat 64 i)
+  ptr : BitVec.ofNat 64 (fieldOf m.dmem (reg m .r9) 1) ≠ 0 ∧
+    (BitVec.ofNat 64 (fieldOf m.dmem (reg m .r9) 1)).toNat % 8 = 0
 
 /-- `execute_with(slot, &program, witness, len, &public, &mut lanes)`'s precondition (RDI, RSI,
 RDX, RCX, R8, R9): `CpuProvePre`'s, without the rate, and an empty `Vec` (capacity and length `0`)

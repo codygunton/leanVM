@@ -899,7 +899,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
           unfold Apart at h ⊢
           rw [h8]
           omega
-        refine ⟨fun o ho ↦ ?_, fun o ho l hl i hi hin ↦ ?_, fun b hb i hi h ↦ hoffs b hb i hi (hvs _ h)⟩
+        refine ⟨fun o ho ↦ ?_, fun o ho l hl i hi hin ↦ ?_, fun b hb i hi h ↦ hoffs b hb i hi (hvs _ h), ?_⟩
         · simp only [hr9, hrdi, hrsi, hr8, List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
           rcases ho with rfl | rfl | rfl
           · unfold Apart
@@ -912,6 +912,15 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
           rcases ho with rfl | rfl
           · exact hfb (o := 384) (n := 296) (by decide) _ hin
           · exact hfb (o := 8) (n := 24) (by decide) _ hin
+        · have hv := wordOf_at hm (region0 hreg) (off := 8 + 8 * 1) (v := .lit 8) (by decide)
+            (by heavy_decide)
+          have e : fieldOf st1.data.dmem (reg st1.data .r9) 1 = 8 := by
+            rw [hr9]
+            unfold fieldOf
+            rw [addr_add, hv]
+            rfl
+          rw [e]
+          decide
     refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
       (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m)
       (Qc := ExecuteWithPostM C XR rt Sc σ0 x program) (hex σ0 program bl)

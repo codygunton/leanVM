@@ -80,7 +80,8 @@ def onceRd [Kraken.Labels] (m : MachineData) : List HeapBlock := [(reg m .rsi, 2
 
 /-- `execute_once(slot, &program, witness, len, &public, &mut lanes, segments)`'s precondition (RDI, RSI, RDX, RCX, R8,
 R9, the flag in the byte at `8(%rsp)`): `ExecuteWithPre`'s arguments, the `Vec` of length `0` with any capacity, its
-buffer live; what the call writes apart from each other and from what it reads; the shared memory `H`; `SegCall`.
+buffer not null, 8-byte aligned, live; what the call writes apart from each other and from what it reads; the shared
+memory `H`; `SegCall`.
 
 `align`: the code stores its frame's vectors with aligned moves (179548, `vmovaps %xmm0, 112(%rsp)`), and the set-ups of
 `TOPOLOGY` and `POOL` and `drain` ask the same of their calls. That the program is `start`'s on `x`, so that each hint's
@@ -100,6 +101,8 @@ structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop
   pub : ∀ j < 6, fieldOf m.dmem (reg m .r8) j = (publicInputWords x.input).getD j 0
   len0 : fieldOf m.dmem (reg m .r9) 2 = 0
   cap : 200 * fieldOf m.dmem (reg m .r9) 0 < 2 ^ 63
+  ptr : BitVec.ofNat 64 (fieldOf m.dmem (reg m .r9) 1) ≠ 0 ∧
+    (BitVec.ofNat 64 (fieldOf m.dmem (reg m .r9) 1)).toNat % 8 = 0
   buf : ∀ b ∈ onceBuf m, b ∈ σ.live ∧ ¬ Meets H b ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i) ∧
     ∀ o ∈ onceWr m ++ onceRd m, ¬ InRange o.1 o.2 (b.1 + BitVec.ofNat 64 i)
   flag : ProverAsm.Runtime.WordAt m.dmem (rspOf m + 8#64) 1 seg.toNat

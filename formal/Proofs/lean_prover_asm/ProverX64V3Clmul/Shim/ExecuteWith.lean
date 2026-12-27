@@ -363,6 +363,8 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
     (hrcx : reg d .rcx = reg m0 .rcx) (hr8 : reg d .r8 = reg m0 .r8) (hr9 : reg d .r9 = reg m0 .r9)
     {o : Nat} (hrdi : reg d .rdi = base m0 + BitVec.ofNat 64 o) (ho : 16 ≤ o) (hon : o + 296 ≤ frameSize + 8)
     (hv2 : fieldOf d.dmem (reg m0 .r9) 2 = 0) (hcap : 200 * fieldOf d.dmem (reg m0 .r9) 0 < 2 ^ 63)
+    (hptr : BitVec.ofNat 64 (fieldOf d.dmem (reg m0 .r9) 1) ≠ 0 ∧
+      (BitVec.ofNat 64 (fieldOf d.dmem (reg m0 .r9) 1)).toNat % 8 = 0)
     (hkb : kbl0 = vecBlock 200 (fieldOf d.dmem (reg m0 .r9) 0) (fieldOf d.dmem (reg m0 .r9) 1))
     {seg : Bool} (hflag : ProverAsm.Runtime.WordAt d.dmem (rspOf d + 8#64) 1 seg.toNat) :
     ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl seg d := by
@@ -458,6 +460,7 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
           (by simp only; omega))
     len0 := by rw [hr9]; exact hv2
     cap := by rw [hr9]; exact hcap
+    ptr := by rw [hr9]; exact hptr
     buf := fun b hb ↦ by
       rw [hB] at hb
       obtain ⟨-, h2, h3, h4⟩ := N.out.2 b hb
@@ -668,7 +671,7 @@ theorem entry_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt S
     once_pre H hS N1 hrsp hk1r (fun a ha ↦ hkeepS a ha.2.2.1) (hvar .rsi (by heavy_decide))
       (hvar .rdx (by heavy_decide)) (hvar .rcx (by heavy_decide)) (hvar .r8 (by heavy_decide)) hr9
       hrdi (by decide) (by decide) ((hvk 2 (by decide)).trans H.pre.2.2.2.2.2.2.2.2.2.2.1)
-          (by rw [hv0']; decide) hkb hflag
+          (by rw [hv0']; decide) (by rw [hvk 1 (by decide)]; exact H.vec.ptr) hkb hflag
   refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
     (Pc := ExecuteOncePre V Z σz mz PR rt Sc σ0 H0 x program bl true)
     (Qc := ExecuteOncePost V R XR rt Sc σ0 H0 program true)
@@ -980,7 +983,7 @@ theorem after1_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt 
       rw [BitVec.add_zero] at this
       rw [show 8 * 2 = 16 from rfl, this]
       rfl
-    obtain ⟨hle, hcap, -, hkbl⟩ := hvec
+    obtain ⟨hle, hcap, hlanes, hkbl⟩ := hvec
     have hflag : WordAt st1.data.dmem (rspOf st1.data + 8#64) 1 (false : Bool).toNat := by
       have hb := hm.mem 0 _ _ (region0 hreg') 8 (by decide)
       rw [show memByte (after1.envAt k g st.data) wAfter1.S1.mem 0 (base m0) 8 =
@@ -997,7 +1000,7 @@ theorem after1_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt 
     have hPre : ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false st1.data :=
       once_pre H hS N1 hrsp hk01 hfix (hvar .rsi (by heavy_decide)) (hvar .rdx (by heavy_decide))
         (hvar .rcx (by heavy_decide)) (hvar .r8 (by heavy_decide)) hr9 hrdi (by decide) (by decide) hv2
-        (by rw [hvf 0 (by decide)]; exact hcap) hkb hflag
+        (by rw [hvf 0 (by decide)]; exact hcap) (by rw [hvf 1 (by decide)]; exact XR.lanesAt_ptr hlanes) hkb hflag
     refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
       (Pc := ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false)
       (Qc := ExecuteOncePost V R XR rt Sc σ1 H1 program false)
