@@ -247,11 +247,11 @@ theorem xd_free (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ
   show rspOf st2.data = F
   rw [h2, hrsp1, BitVec.sub_add_cancel]
 
-/-- **After a test** (`xd_44`, `xd_103`): at directive `j`, RSP `F`, RBX `rbx`; the capacity `c` `0` and memory `d` as it was, or the
+/-- **After a test** (`xd_44`, `xd_103`): at directive `j`, RSP `F`, RBX `rbx`, R14 `r14`; the capacity `c` `0` and memory `d` as it was, or the
 block `b` freed (`XFree`, from the runtime at `σ`), with what the runtime's state keeps. -/
 @[expose] def XdOut (k j : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F hb : BitVec 64) (σ : RtState) (d : DataMem) (c : Nat)
-    (b : BitVec 64 × Nat) (rbx : BitVec 64) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + j) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .rbx = rbx ∧
+    (b : BitVec 64 × Nat) (rbx r14 : BitVec 64) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + j) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .rbx = rbx ∧ reg st.data .r14 = r14 ∧
     ((c = 0 ∧ st.data.dmem = d) ∨
       (c ≠ 0 ∧ ∃ σ', XFree rt S F σ d σ' st.data.dmem b ∧ RsRt rt S m0 F (fun _ ↦ False) hb σ' st.data.dmem))
 
@@ -262,14 +262,14 @@ theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : R
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 104) 8 c) (hpw : WordAt st.data.dmem (slot F 112) 8 p.toNat)
     (hl : c ≠ 0 → (p, n) ∈ σ.live) :
-    Eventually (step1 Host.exe) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx)) st := by
+    Eventually (step1 Host.exe) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st := by
   have hwf := xd_wf hy hr (Host.addrOf (k + 7)).toBitVec
   have hm0 := xd_match hr hrsp (Host.addrOf (k + 7)).toBitVec
   have hcv := xd_cond (ret := (Host.addrOf (k + 7)).toBitVec) (o := 104) hc hcw
   refine walk_then hp wXd44 hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcv] at hc1
-    exact .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf, hm'.regs .rbx _ rfl,
+    exact .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf, hm'.regs .rbx _ rfl, hm'.regs .r14 _ rfl,
       .inl ⟨of_decide_eq_true hc1, hm'.dmem_eq hwf rfl⟩⟩
   · rintro ⟨d1, pc1⟩ ⟨hm1, ⟨hc1, -⟩, hpc1, hret1⟩
     rw [hcv] at hc1
@@ -280,8 +280,8 @@ theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : R
       show (xdEnv st.data F (Host.addrOf (k + 7)).toBitVec).load 0 (112 + 8) 8 = p
       rw [frame_load rfl rfl hpw, ofNat_toNat']
     refine xd_free hfree hy hr hpc1 hrsp1 (hm1.df.trans hdf) (hm1.kept hwf) (xd_push hm1 hwf rfl rfl) hrdi
-      (hl hc0) fun st2 σ' h1 h2 h3 h4 x hr2 ↦ .done _ ⟨h1.trans hret1, h2, h4, ?_, .inr ⟨hc0, σ', x, hr2⟩⟩
-    exact (h3 .rbx rfl).trans (hm1.regs .rbx _ rfl)
+      (hl hc0) fun st2 σ' h1 h2 h3 h4 x hr2 ↦ .done _ ⟨h1.trans hret1, h2, h4,
+        (h3 .rbx rfl).trans (hm1.regs .rbx _ rfl), (h3 .r14 rfl).trans (hm1.regs .r14 _ rfl), .inr ⟨hc0, σ', x, hr2⟩⟩
 
 /-- **The tasks' free** (`.LBB507_103`, directive 7 of `xDropSeg`, `cmpq $0, 56(%rsp)`): their capacity `c` at `F + 56`, their
 pointer `p` at `F + 64`; to `.LBB507_105` (directive 13), with `free` of the live block `(p, n)` unless `c` is `0`. -/
@@ -290,14 +290,14 @@ theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : 
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 56) 8 c) (hpw : WordAt st.data.dmem (slot F 64) 8 p.toNat)
     (hl : c ≠ 0 → (p, n) ∈ σ.live) :
-    Eventually (step1 Host.exe) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx)) st := by
+    Eventually (step1 Host.exe) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st := by
   have hwf := xd_wf hy hr (Host.addrOf (k + 13)).toBitVec
   have hm0 := xd_match hr hrsp (Host.addrOf (k + 13)).toBitVec
   have hcv := xd_cond (ret := (Host.addrOf (k + 13)).toBitVec) (o := 56) hc hcw
   refine walk_then hp wXd103 hwf.toWFRo ⟨trivial, rfl, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcv] at hc1
-    exact .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf, hm'.regs .rbx _ rfl,
+    exact .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf, hm'.regs .rbx _ rfl, hm'.regs .r14 _ rfl,
       .inl ⟨of_decide_eq_true hc1, hm'.dmem_eq hwf rfl⟩⟩
   · rintro ⟨d1, pc1⟩ ⟨hm1, ⟨hc1, -⟩, hpc1, hret1⟩
     rw [hcv] at hc1
@@ -308,8 +308,8 @@ theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : 
       show (xdEnv st.data F (Host.addrOf (k + 13)).toBitVec).load 0 (64 + 8) 8 = p
       rw [frame_load rfl rfl hpw, ofNat_toNat']
     refine xd_free hfree hy hr hpc1 hrsp1 (hm1.df.trans hdf) (hm1.kept hwf) (xd_push hm1 hwf rfl rfl) hrdi
-      (hl hc0) fun st2 σ' h1 h2 h3 h4 x hr2 ↦ .done _ ⟨h1.trans hret1, h2, h4, ?_, .inr ⟨hc0, σ', x, hr2⟩⟩
-    exact (h3 .rbx rfl).trans (hm1.regs .rbx _ rfl)
+      (hl hc0) fun st2 σ' h1 h2 h3 h4 x hr2 ↦ .done _ ⟨h1.trans hret1, h2, h4,
+        (h3 .rbx rfl).trans (hm1.regs .rbx _ rfl), (h3 .r14 rfl).trans (hm1.regs .r14 _ rfl), .inr ⟨hc0, σ', x, hr2⟩⟩
 
 end
 

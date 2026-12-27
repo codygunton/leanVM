@@ -56,22 +56,23 @@ variable [Host]
 
 /-- **After the frees** (`.LBB507_105`, directive 13 of `xDropSeg`): the dispatch's end at `stE` (`AtXCleared`'s witnesses); `dst`
 freed from the runtime at `σ'` to `σ1` and memory `d1`, or its capacity (the chunks' count) `0`; the tasks freed from there to
-`σF` and the machine's memory, or their capacity `0`; RSP `F`, RBX the `RowSet`; the runtime's state at `σF`; the `XOR` table's
-bytes as at the dispatch's end. -/
+`σF` and the machine's memory, or their capacity `0`; RSP `F`, RBX the `RowSet`, R14 the parts' array; the runtime's state at
+`σF`; the `XOR` table's bytes as at the dispatch's end. -/
 def AtXDropped (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ dS σT hv dT σ hc cp dp dJ σ' d2 m0 d95 stE σ1 d1 σF,
     ((C.Q .xor).idx (C.Q .xor).P 0 < 2 ∨ C.T < 2) ∧ XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 m0 ∧
     Kept m0.dmem d95 ∧
     MemAt (xSpillM C.F m0) 16 (doneTo .drow (xLayout C hv dp cp) 0 ((C.Q .xor).idx (C.Q .xor).P 0) 0 m0.dmem) d95 ∧
     XJEnd (K0 + b119Offset) C.F C.sf hc.ptr C.it (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) (C.start .xor)
-      (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) d95 stE ∧
+      (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) d95 (C.Q .xor).pp stE ∧
     ((chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) = 0 ∧ σ1 = σ' ∧ d1 = stE.data.dmem) ∨
       (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) ≠ 0 ∧
         XFree rt S C.F σ' stE.data.dmem σ1 d1 (dp, 8 * chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)))) ∧
     ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ st.data.dmem = d1) ∨
       (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF st.data.dmem (hv.ptr, 32 * hv.cap.toNat))) ∧
     st.pc = Host.addrOf (K0 + b129Offset) ∧ reg st.data .rsp = C.F ∧ st.data.df = false ∧ reg st.data .rbx = C.sf ∧
-    RtAt rt σF st.data.dmem ∧ ∀ q, XTab C hc cp q → st.data.dmem.get? q = stE.data.dmem.get? q
+    reg st.data .r14 = (C.Q .xor).pp ∧ RtAt rt σF st.data.dmem ∧
+    ∀ q, XTab C hc cp q → st.data.dmem.get? q = stE.data.dmem.get? q
 
 end
 
@@ -280,7 +281,7 @@ theorem append_xdrop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
     (hs : AtXCleared K0 rt S C m st) : Eventually (step1 Host.exe) (AtXDropped K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, hfew, r, hk, hm, hx⟩ := hs
   have hx' := hx
-  obtain ⟨hpc, hrsp, hdf, hrbx, hk2, hs2, -⟩ := hx'
+  obtain ⟨⟨hpc, hrsp, hdf, hrbx, hk2, hs2, -⟩, hr14⟩ := hx'
   have hF : FrameFit S C.F := h.frameFit
   obtain ⟨hkE, hsE, hW⟩ := r.endW h hk hm hk2 hs2
   have ht := (append_call_pre h).rtab .xor
@@ -319,7 +320,7 @@ theorem append_xdrop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
   have stkLow : ∀ {q}, ¬ low C.F S q → ¬ InRange (C.F - BitVec.ofNat 64 (S + 8)) (S + 8) q :=
     fun hl hs ↦ hl (inRange_le hs (by omega))
   refine (xd_44 hp hfree hry hrE hpc' hrsp hdf hc64 hcw hpw hl1).bind fun st1 hst1 ↦ ?_
-  obtain ⟨hpc1, hrsp1, hdf1, hrbx1, hcase1⟩ := hst1
+  obtain ⟨hpc1, hrsp1, hdf1, hrbx1, hr141, hcase1⟩ := hst1
   -- After `dst`'s free: the runtime at `σ1`.
   obtain ⟨σ1, hr1, hdst⟩ : ∃ σ1, RsRt rt S m C.F (fun _ ↦ False) (rszCtx C m σT dT).hb σ1 st1.data.dmem ∧
       ((Cn = 0 ∧ σ1 = σ' ∧ st1.data.dmem = st.data.dmem) ∨
@@ -350,7 +351,7 @@ theorem append_xdrop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
       exact ⟨e1, e2, e3, h3, h5⟩
   refine (xd_103 hp hfree hry hr1 hpc1 hrsp1 hdf1 (hv.cap.isLt) htc1 htp1 hl2).mono
     fun st2 hst2 ↦ ?_
-  obtain ⟨hpc2, hrsp2, hdf2, hrbx2, hcase2⟩ := hst2
+  obtain ⟨hpc2, hrsp2, hdf2, hrbx2, hr142, hcase2⟩ := hst2
   have e13 : b125Offset + 13 = b129Offset := by decide
   obtain ⟨σF, hrtF, htask, tab2⟩ : ∃ σF, RtAt rt σF st2.data.dmem ∧
       ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ st2.data.dmem = st1.data.dmem) ∨
@@ -362,7 +363,7 @@ theorem append_xdrop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
       obtain ⟨-, h2, h3, h4, h5⟩ := tab1 q hq
       exact (x.keepAt h2 h3 (stkLow h4) h5).1
   refine ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, st, σ1, st1.data.dmem, σF, hfew, r, hk, hm, hx, ?_, htask,
-    ?_, hrsp2, hdf2, hrbx2.trans (hrbx1.trans hrbx), hrtF, fun q hq ↦ (tab2 q hq).trans (tab1 q hq).1⟩
+    ?_, hrsp2, hdf2, hrbx2.trans (hrbx1.trans hrbx), hr142.trans (hr141.trans hr14), hrtF, fun q hq ↦ (tab2 q hq).trans (tab1 q hq).1⟩
   · rcases hdst with ⟨h0, e, hd⟩ | ⟨h0, x⟩
     · exact .inl ⟨h0, e, hd⟩
     · exact .inr ⟨h0, x⟩
@@ -370,8 +371,8 @@ theorem append_xdrop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
 
 /-- **`IN_TASK` is still `0`** after the frees. -/
 theorem AtXDropped.inTask {st : MachineState} (hs : AtXDropped K0 rt S C m st) : WordAt st.data.dmem C.it 1 0 := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, stE, _, _, _, -, -, -, -, hx, -, -, -, -, -, -, -, htab⟩ := hs
-  obtain ⟨-, -, -, -, -, -, hit, -⟩ := hx
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, stE, _, _, _, -, -, -, -, hx, -, -, -, -, -, -, -, -, htab⟩ := hs
+  obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := hx
   exact hit.of_agree fun i hi ↦ htab _ (.inl (inRange_off0 hi (by decide)))
 
 /-- **The pool's way after the frees** (x86-64): with two threads or more, for a call with `AppendCallSite`, `PoolWay` holds at
@@ -379,7 +380,7 @@ theorem AtXDropped.inTask {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
 theorem AtXDropped.way {st : MachineState} (hs : AtXDropped K0 rt S C m st) (h : AppendCallSite rt S Sw Sd C m)
     (hT : 2 ≤ C.T) : ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, -⟩ := hs
-  obtain ⟨-, -, -, -, hk2, hs2, -⟩ := hx
+  obtain ⟨⟨-, -, -, -, hk2, hs2, -⟩, -⟩ := hx
   have hP := h.toAppendCallPre
   obtain ⟨hkE, hsE, hW⟩ := r.endW hP hk hm hk2 hs2
   have w0 : PoolWay rt C m σ' C.lines m0.dmem :=

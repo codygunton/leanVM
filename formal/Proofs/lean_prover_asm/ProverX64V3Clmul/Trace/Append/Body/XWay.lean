@@ -191,7 +191,7 @@ call with `AppendCallSite`, `PoolWay` holds at `AtXCleared`, for the runtime's s
 theorem AtXCleared.way {st : MachineState} (hs : AtXCleared K0 rt S C m st) (h : AppendCallSite rt S Sw Sd C m)
     (hT : 2 ≤ C.T) : ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, -, r, hk, hm, hx⟩ := hs
-  obtain ⟨-, -, -, -, hk2, hs2, -⟩ := hx
+  obtain ⟨⟨-, -, -, -, hk2, hs2, -⟩, -⟩ := hx
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hla : LiveApart σ' m0.dmem := r.rs.rt.2.1

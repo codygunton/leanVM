@@ -17,7 +17,8 @@ ends the `XOR` table's dispatch:
   (`xLen`): `.LBB507_98` for the first, the loop `.LBB507_100` for the others;
 - at `.LBB507_101` it stores the table's new length `E` (the word at `F + 16`).
 
-It reaches `xFixEnd`, directive 44 of `xEndSeg`: `cmpq $0, 104(%rsp)`, the test before `dst`'s `free`. The frees are not here.
+It reaches `XJEnd`, directive 44 of `xEndSeg`: `cmpq $0, 104(%rsp)`, the test before `dst`'s `free`. The frees are not here.
+`.LBB507_95` (or `.LBB507_187`) loads R14 from the frame's word at `F + 88`, the parts' array `pp`; every cut from there carries it.
 
 The walks run on what they read (`XCl`: the frame's words, the `RowSet`'s, `IN_TASK`'s and the chunks' entries' places), from a
 memory `d0`; their memory invariant is `XLens`: `d0` but for `IN_TASK`, `0`, and the entries' lengths so far.
@@ -132,35 +133,39 @@ section
 variable [Host]
 
 /-- **The first chunk to set** (`.LBB507_98`, the segment at `k`), `c0 = start / 2^14`. -/
-def XJ98 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 16) ∧ start / 16384 < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
+def XJ98 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 16) ∧ start / 16384 < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
     reg st.data .rcx = ptr ∧ reg st.data .rdx = BitVec.ofNat 64 Cn ∧ reg st.data .r8 = centry ptr (start / 16384) ∧
     reg st.data .rdi = BitVec.ofNat 64 (16384 * (start / 16384)) ∧ reg st.data .rax = BitVec.ofNat 64 (start / 16384) ∧
     reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧
-    XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem
+    XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) ∧ reg st.data .r14 = pp
 
 /-- **Chunk `c`** (`.LBB507_100`), after the first: RSI its entry, RAX and RDI its rows from its first on, RCX the entries' end. -/
-def XJ100 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (c : Nat) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 34) ∧ start / 16384 < c ∧ c < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
+def XJ100 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (c : Nat)
+    (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 34) ∧ start / 16384 < c ∧ c < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
     reg st.data .rcx = centry ptr Cn ∧ reg st.data .rdx = BitVec.ofNat 64 16384 ∧ reg st.data .rsi = centry ptr c ∧
     reg st.data .rax = BitVec.ofNat 64 (E - 16384 * c) ∧ reg st.data .rdi = BitVec.ofNat 64 (E - 16384 * c) ∧
-    reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) c d0 st.data.dmem
+    reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) c d0 st.data.dmem) ∧
+    reg st.data .r14 = pp
 
 /-- **The table's length** (`.LBB507_101`): every chunk's length set. -/
-def XJ101 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 42) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .r10 = BitVec.ofNat 64 E ∧
-    reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) Cn d0 st.data.dmem
+def XJ101 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 42) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .r10 = BitVec.ofNat 64 E ∧
+    reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) Cn d0 st.data.dmem) ∧ reg st.data .r14 = pp
 
 /-- **The dispatch's end done** (directive 44, `cmpq $0, 104(%rsp)`, before `dst`'s `free`): RSP `F`, the direction flag clear,
 RBX the `RowSet`; from `d0`, `IN_TASK` `0`, every chunk from `start / 2^14` on its length (`xLen`), the table's length `E`, and
 every other byte as before. -/
-def XJEnd (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 44) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .rbx = sf ∧
+def XJEnd (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
+    Prop :=
+  (st.pc = Host.addrOf (k + 44) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .rbx = sf ∧
     Kept d0 st.data.dmem ∧
     SameOutside d0 st.data.dmem (fun q ↦ InRange it 1 q ∨ InRange (sf + BitVec.ofNat 64 24) 8 q ∨
       ∃ c, start / 16384 ≤ c ∧ c < Cn ∧ InRange (centry ptr c + 16#64) 8 q) ∧
     WordAt st.data.dmem it 1 0 ∧ WordAt st.data.dmem (sf + BitVec.ofNat 64 24) 8 E ∧
-    ∀ c, start / 16384 ≤ c → c < Cn → WordAt st.data.dmem (centry ptr c + 16#64) 8 (xLen E c)
+    ∀ c, start / 16384 ≤ c → c < Cn → WordAt st.data.dmem (centry ptr c + 16#64) 8 (xLen E c)) ∧
+    reg st.data .r14 = pp
 
 end
 
@@ -294,15 +299,16 @@ end
 /-! ## The blocks -/
 
 section
-variable [Host] {k k' : Nat} {F sf ptr it : BitVec 64} {E start Cn : Nat} {d0 : DataMem}
+variable [Host] {k k' : Nat} {F sf ptr it pp : BitVec 64} {E start Cn : Nat} {d0 : DataMem}
 
 /-- **The first chunk's length** (`.LBB507_98`): to chunk `c0 + 1` (`.LBB507_100`), or to the table's length (`.LBB507_101`) if
 it is the last. -/
 theorem xf_98 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st : MachineState}
-    (hs : XJ98 k F sf ptr it E start Cn d0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F sf ptr it E start Cn d0 (start / 16384 + 1) st' ∨
-      XJ101 k F sf ptr it E start Cn d0 st') st := by
-  obtain ⟨hpc, hc, hrsp, hdf, hrcx, hrdx, hr8, hrdi, hrax, hr10, hrbx, l⟩ := hs
+    (hs : XJ98 k F sf ptr it E start Cn d0 pp st) :
+    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F sf ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
+      XJ101 k F sf ptr it E start Cn d0 pp st') st := by
+  obtain ⟨hpc, hc, hrsp, hdf, hrcx, hrdx, hr8, hrdi, hrax, hr10, hrbx, l⟩ := hs.1
+  have hr14 := hs.2
   set c0 := start / 16384 with hc0
   have hcn := h.cn
   have hE := h.eLt
@@ -364,8 +370,8 @@ theorem xf_98 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st : 
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
     have e : c0 + 1 = Cn := of_decide_eq_true hc1
-    refine .done _ (.inr ⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .r10 _ rfl).trans hr10,
-      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩)
+    refine .done _ (.inr ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .r10 _ rfl).trans hr10,
+      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
     rw [← e]
     exact post hm' (by decide) rfl
   · -- The next chunk.
@@ -381,17 +387,18 @@ theorem xf_98 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st : 
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
       omega
-    exact .done _ (.inl ⟨hpc', by omega, by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
+    exact .done _ (.inl ⟨⟨hpc', by omega, by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hend, hm'.regs .rdx (.lit 16384) rfl, (hm'.regs .rsi _ rfl).trans hnext,
       (hm'.regs .rax _ rfl).trans hrax, (hm'.regs .rdi _ rfl).trans hrax, (hm'.regs .r10 _ rfl).trans hr10,
-      (hm'.regs .rbx _ rfl).trans hrbx, post hm' (by decide) rfl⟩)
+      (hm'.regs .rbx _ rfl).trans hrbx, post hm' (by decide) rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
 
 /-- **A next chunk's length** (`.LBB507_100`): to chunk `c + 1`, or to the table's length after the last. -/
 theorem xf_100 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {c : Nat} {st : MachineState}
-    (hs : XJ100 k F sf ptr it E start Cn d0 c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F sf ptr it E start Cn d0 (c + 1) st' ∨
-      XJ101 k F sf ptr it E start Cn d0 st') st := by
-  obtain ⟨hpc, hc0, hc, hrsp, hdf, hrcx, hrdx, hrsi, hrax, hrdi, hr10, hrbx, l⟩ := hs
+    (hs : XJ100 k F sf ptr it E start Cn d0 pp c st) :
+    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F sf ptr it E start Cn d0 pp (c + 1) st' ∨
+      XJ101 k F sf ptr it E start Cn d0 pp st') st := by
+  obtain ⟨hpc, hc0, hc, hrsp, hdf, hrcx, hrdx, hrsi, hrax, hrdi, hr10, hrbx, l⟩ := hs.1
+  have hr14 := hs.2
   have hcn := h.cn
   have hE := h.eLt
   have hnw := h.entNw
@@ -444,23 +451,24 @@ theorem xf_100 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {c : 
       show BinOp.apply .sub .W64 (reg st.data .rax) (BitVec.ofNat 64 16384) = _
       rw [hrax, xsub_apply, xofNat_sub (a := E - 16384 * c) (b := 16384) (by omega) (by omega),
         show E - 16384 * c - 16384 = E - 16384 * (c + 1) by omega]
-    exact .done _ (.inl ⟨hpc', by omega, by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
+    exact .done _ (.inl ⟨⟨hpc', by omega, by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hrcx, (hm'.regs .rdx _ rfl).trans hrdx, (hm'.regs .rsi _ rfl).trans hnext,
       (hm'.regs .rax _ rfl).trans hrax', (hm'.regs .rdi _ rfl).trans hrax', (hm'.regs .r10 _ rfl).trans hr10,
-      (hm'.regs .rbx _ rfl).trans hrbx, post hm' (by decide) rfl⟩)
+      (hm'.regs .rbx _ rfl).trans hrbx, post hm' (by decide) rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
   · -- The last chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
     have e : c + 1 = Cn := by simpa using hc1
-    refine .done _ (.inr ⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .r10 _ rfl).trans hr10,
-      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩)
+    refine .done _ (.inr ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .r10 _ rfl).trans hr10,
+      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
     rw [← e]
     exact post hm' (by decide) rfl
 
 /-- **The table's length** (`.LBB507_101`): `E` at `sf + 24`; to the dispatch's end done. -/
 theorem xf_101 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st : MachineState}
-    (hs : XJ101 k F sf ptr it E start Cn d0 st) : Eventually (step1 Host.exe) (XJEnd k F sf ptr it E start Cn d0) st := by
-  obtain ⟨hpc, hrsp, hdf, hr10, hrbx, l⟩ := hs
+    (hs : XJ101 k F sf ptr it E start Cn d0 pp st) : Eventually (step1 Host.exe) (XJEnd k F sf ptr it E start Cn d0 pp) st := by
+  obtain ⟨hpc, hrsp, hdf, hr10, hrbx, l⟩ := hs.1
+  have hr14 := hs.2
   have hE := h.eLt
   have hnw := h.hdrNw
   have hlnw : NoWrap (sf + BitVec.ofNat 64 24) 8 := by
@@ -500,8 +508,8 @@ theorem xf_101 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st :
   -- The table's length word is in the `RowSet`'s 32 bytes, apart from `IN_TASK` and the length words.
   have hlenIn : ∀ {q}, InRange (sf + BitVec.ofNat 64 24) 8 q → InRange sf 32 q := fun hq ↦
     inRange_of_add hq (by omega) (by omega)
-  refine .done _ ⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .rbx _ rfl).trans (add24_neg24 sf),
-    fun q hq ↦ hk q (l.kept q hq), fun q hq ↦ ?_, l.it.of_agree fun i hi ↦ ?_, hw, fun c h0 h1 ↦ ?_⟩
+  refine .done _ ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .rbx _ rfl).trans (add24_neg24 sf),
+    fun q hq ↦ hk q (l.kept q hq), fun q hq ↦ ?_, l.it.of_agree fun i hi ↦ ?_, hw, fun c h0 h1 ↦ ?_⟩, (hm'.regs .r14 _ rfl).trans hr14⟩
   · simp only [not_or] at hq
     obtain ⟨h1, h2, h3⟩ := hq
     exact (hs q h2).trans (l.same q fun h' ↦ h'.elim h1 fun ⟨c, a, b, e⟩ ↦ h3 ⟨c, a, b, e⟩)
@@ -517,12 +525,13 @@ theorem XLens.empty {it ptr : BitVec 64} {E c0 c c' : Nat} {d0 d : DataMem} (l :
     fun _ a b ↦ absurd b (by omega)⟩
 
 /-- **`.LBB507_187`**: the first chunk to set is past the chunks (to the table's length), or chunk `c0` (to `.LBB507_98`). -/
-theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf ptr it E start Cn d0) {st : MachineState}
+theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf ptr it E start Cn d0)
+    (hpp : WordAt d0 (slot F 88) 8 pp.toNat) {st : MachineState}
     (l : XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) (hpc : st.pc = Host.addrOf (k' + 0))
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) (hrax : reg st.data .rax = BitVec.ofNat 64 (start / 16384))
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 Cn) (hrcx : reg st.data .rcx = ptr)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 start) (hrbx : reg st.data .rbx = sf) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F sf ptr it E start Cn d0 st' ∨ XJ101 k F sf ptr it E start Cn d0 st')
+    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F sf ptr it E start Cn d0 pp st' ∨ XJ101 k F sf ptr it E start Cn d0 pp st')
       st := by
   have hE := h.eLt
   have hst := h.start
@@ -547,6 +556,8 @@ theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf p
     rw [hrsp, fb_add8]
   have hF24 : env.load 0 24 8 = BitVec.ofNat 64 E :=
     frame_load (env := env) rfl rfl (h.fE.of_agree fun i hi ↦ hfr _ (frame_byte (o := 16) (by omega)))
+  have h88 : env.load 0 96 8 = pp := by
+    rw [frame_load (env := env) rfl rfl (hpp.of_agree fun i hi ↦ hfr _ (frame_byte (o := 88) (by omega))), ofNat_toNat']
   have hcond : ((SBool.cmp .ult .W64 (.reg .rax) (.reg .rdx)).not).eval env = !decide (start / 16384 < Cn) := by
     show (!CmpOp.apply .ult .W64 (reg st.data .rax) (reg st.data .rdx)) = _
     rw [hrax, hrdx, ult_apply hc064 hCn64]
@@ -557,8 +568,8 @@ theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf p
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
     have e : ¬ start / 16384 < Cn := by simpa using hc1
-    refine .done _ (.inr ⟨hpc'.trans (hp.label rfl), (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
-      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩)
+    refine .done _ (.inr ⟨⟨hpc'.trans (hp.label rfl), (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
+      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
     show XLens it ptr E (start / 16384) Cn d0 d.dmem
     rw [hdm hm' rfl]
     exact l.empty (Nat.le_refl _) (by omega)
@@ -581,10 +592,10 @@ theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf p
       simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
       rw [Nat.mod_eq_of_lt hst64, show 18446744073709535232 % 2 ^ 64 = 18446744073709535232 from rfl,
         and_mask14 hst64, Nat.mod_eq_of_lt (by omega)]
-    refine .done _ (.inl ⟨hpc'.trans (hp.label rfl), e, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
+    refine .done _ (.inl ⟨⟨hpc'.trans (hp.label rfl), e, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hrcx, (hm'.regs .rdx _ rfl).trans hrdx, (hm'.regs .r8 _ rfl).trans hr8,
       (hm'.regs .rdi _ rfl).trans hrdi', (hm'.regs .rax _ rfl).trans hrax, (hm'.regs .r10 _ rfl).trans hF24,
-      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩)
+      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
     show XLens it ptr E (start / 16384) (start / 16384) d0 d.dmem
     rw [hdm hm' rfl]
     exact l
@@ -592,10 +603,11 @@ theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf p
 /-- **`.LBB507_95`**: `IN_TASK` cleared, the table's words read; to the first chunk to set (`.LBB507_98`, through
 `.LBB507_187` when it is not chunk `0`), or to the table's length when there is none. -/
 theorem xf_95 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineState}
-    (h : XCl F sf ptr it E start Cn st.data.dmem) (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
+    (h : XCl F sf ptr it E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
+    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F sf ptr it E start Cn st.data.dmem st' ∨
-      XJ101 k F sf ptr it E start Cn st.data.dmem st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F sf ptr it E start Cn st.data.dmem pp st' ∨
+      XJ101 k F sf ptr it E start Cn st.data.dmem pp st') st := by
   have hE := h.eLt
   have hst := h.start
   have hcn := h.cn
@@ -619,6 +631,7 @@ theorem xf_95 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineSta
   have hA16 : env.load 0 16 8 = it := by rw [frame_load (env := env) rfl rfl h.fIt, ofNat_toNat']
   have hA88 : env.load 0 88 8 = sf := by rw [frame_load (env := env) rfl rfl h.fSf, ofNat_toNat']
   have hF24 : env.load 0 24 8 = BitVec.ofNat 64 E := frame_load (env := env) rfl rfl h.fE
+  have h88 : env.load 0 96 8 = pp := by rw [frame_load (env := env) rfl rfl hpp, ofNat_toNat']
   have hL24 : env.load 2 24 8 = BitVec.ofNat 64 start := eval_load h.hLen
   have hL16 : env.load 2 16 8 = BitVec.ofNat 64 Cn := eval_load h.hCn
   have hL8 : env.load 2 8 8 = ptr := by rw [eval_load (v := ptr.toNat) h.hPtr, ofNat_toNat']
@@ -661,7 +674,7 @@ theorem xf_95 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineSta
   refine walk_then hp wXe95 hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- `start / 2^14` not `0`: `.LBB507_187`.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
-    refine xf_187 hp hp' h (post hm' (by decide) rfl) (hpc'.trans (hp'.label rfl)) ((hm'.regs .rsp _ rfl).trans
+    refine xf_187 hp hp' h hpp (post hm' (by decide) rfl) (hpc'.trans (hp'.label rfl)) ((hm'.regs .rsp _ rfl).trans
       (fb_add8 F)) (hm'.df.trans hdf) ((hm'.regs .rax _ rfl).trans hshr) ((hm'.regs .rdx _ rfl).trans hL16)
       ((hm'.regs .rcx _ rfl).trans hL8) ((hm'.regs .rdi _ rfl).trans hL24) ((hm'.regs .rbx _ rfl).trans hA88)
   · -- No chunk: to the table's length.
@@ -670,8 +683,8 @@ theorem xf_95 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineSta
     rw [c_shr] at hc2
     have e1 : Cn = 0 := of_decide_eq_true hc1
     have e2 : start / 16384 = 0 := by simpa using hc2
-    refine .done _ (.inr ⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
-      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hA88, ?_⟩)
+    refine .done _ (.inr ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
+      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hA88, ?_⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
     exact (post hm' (by decide) rfl).empty (Nat.le_refl _) (by omega)
   · -- Chunk `0`.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
@@ -687,28 +700,28 @@ theorem xf_95 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineSta
     have hrdi : (Sym.lit 0).eval env = BitVec.ofNat 64 (16384 * (start / 16384)) := by
       rw [e2]
       rfl
-    exact .done _ (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
+    exact .done _ (.inl ⟨⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hL8, (hm'.regs .rdx _ rfl).trans hL16, (hm'.regs .r8 _ rfl).trans hr8,
       (hm'.regs .rdi _ rfl).trans hrdi, (hm'.regs .rax _ rfl).trans hshr, (hm'.regs .r10 _ rfl).trans hF24,
-      (hm'.regs .rbx _ rfl).trans hA88, post hm' (by decide) rfl⟩)
+      (hm'.regs .rbx _ rfl).trans hA88, post hm' (by decide) rfl⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
 
 /-- **The dispatch's end** (x86-64): from `.LBB507_95` with what it reads (`XCl`), the code clears `IN_TASK`, sets every chunk's
 length from chunk `start / 2^14` on, stores the table's length and reaches the test before `dst`'s `free` (`XJEnd`). -/
 theorem xf_run (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineState}
-    (h : XCl F sf ptr it E start Cn st.data.dmem) (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
-    (hdf : st.data.df = false) : Eventually (step1 Host.exe) (XJEnd k F sf ptr it E start Cn st.data.dmem) st := by
-  have loop : ∀ r c, Cn - c = r → ∀ st', XJ100 k F sf ptr it E start Cn st.data.dmem c st' →
-      Eventually (step1 Host.exe) (XJ101 k F sf ptr it E start Cn st.data.dmem) st' := by
+    (h : XCl F sf ptr it E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat) (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
+    (hdf : st.data.df = false) : Eventually (step1 Host.exe) (XJEnd k F sf ptr it E start Cn st.data.dmem pp) st := by
+  have loop : ∀ r c, Cn - c = r → ∀ st', XJ100 k F sf ptr it E start Cn st.data.dmem pp c st' →
+      Eventually (step1 Host.exe) (XJ101 k F sf ptr it E start Cn st.data.dmem pp) st' := by
     intro r
     induction r with
-    | zero => intro c e st' hs; have := hs.2.2.1; omega
+    | zero => intro c e st' hs; have := hs.1.2.2.1; omega
     | succ r ih =>
       intro c e st' hs
       refine (xf_100 hp h hs).bind fun st'' h' ↦ ?_
       rcases h' with h' | h'
-      · exact ih (c + 1) (by have := h'.2.2.1; omega) st'' h'
+      · exact ih (c + 1) (by have := h'.1.2.2.1; omega) st'' h'
       · exact .done _ h'
-  refine (xf_95 hp hp' h hpc hrsp hdf).bind fun st1 h1 ↦ ?_
+  refine (xf_95 hp hp' h hpp hpc hrsp hdf).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · refine (xf_98 hp h h1).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
@@ -719,6 +732,7 @@ theorem xf_run (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineSt
 end
 
 end
+
 
 #guard_axioms xf_98
 #guard_axioms xf_100

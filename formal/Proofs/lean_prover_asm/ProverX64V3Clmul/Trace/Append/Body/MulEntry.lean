@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.XDropR
+public import ProverX64V3Clmul.Trace.Append.Body.XDropEnd
 public import ProverX64V3Clmul.Trace.Append.Body.MulLoop
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -9,7 +9,7 @@ public meta import ProverX64V3Clmul.Trace.Append.Body.MulLoop
 /-!
 # The `MUL` table's tasks, after the `XOR` table's inline dispatch (x86-64)
 
-At `.LBB507_105` (`mulTSeg` directive 0, `AtXDroppedR`), `RowSet::append` resets the tasks' `Vec` (`F + 56` to `F + 72`: `0`, `8`,
+At `.LBB507_105` (`mulTSeg` directive 0, `AtXDropped`), `RowSet::append` resets the tasks' `Vec` (`F + 56` to `F + 72`: `0`, `8`,
 `0`), stores the `MUL` table's length (the `RowSet`'s word at `+ 56`) at `F + 16` as `end`, and tests the parts' count at `F + 152`:
 with none, to the tasks' end (`TEnd .mul`, directive 56), else to part `0`'s head (`TOut .mul`, directive 17), R14 the parts'
 array, RAX the tasks' pointer `8`, RBP `0` (`append_mulStart`, walk `wMul0`). From there `part_loop` with `mul_loopCode` runs the
@@ -42,14 +42,14 @@ variable [Host]
 abbrev mulK (C : CallG) : BitVec 64 → Prop := PartsBytes Tbl.mul.H (C.Q .mul)
 
 /-- **The `MUL` table's tasks' loop's start**, at `TOut .mul` part `0` or `TEnd .mul` with no part, against the machine `m0` at
-`.LBB507_105` and the runtime `σL` there: `THyp` at `m0`; the `MUL` table's `RowSet` words as at the entry `m`; with two threads or
-more, `PoolWay` at `m0`. -/
+`.LBB507_105` and the runtime `σL` there: `THyp` at `m0`; the `MUL` table's `RowSet` words as at the entry `m`; the frame's word at
+`F + 8`, `IN_TASK`'s address, at `m0`; with two threads or more, `PoolWay` at `m0`. -/
 def MulStart (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ (m0 : MachineData) (σL : RtState),
     THyp Tbl.mul.H S m0 C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) ∧
     (TOut .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf 0 st ∨
       TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf st) ∧
-    (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧
+    (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
     (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem)
 
 /-- **The `MUL` table's tasks' loop's end** (`TEnd .mul`), as `MulStart` says it from `m0`; with two threads or more, `PoolWay`
@@ -368,16 +368,16 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
 /-- **The `MUL` table's tasks' loop's start** (x86-64): from `.LBB507_105` after the `XOR` table's inline dispatch and frees
-(`AtXDroppedR`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets the tasks' `Vec`, stores the `MUL`
+(`AtXDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets the tasks' `Vec`, stores the `MUL`
 table's length as `end` and reaches part `0`'s head (`TOut .mul`) or, with no part, the tasks' end (`TEnd .mul`): `MulStart`. No
 contract is called. -/
 theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXDroppedR K0 rt S C m st) : Eventually (step1 Host.exe) (MulStart K0 rt S C m) st := by
+    (hs : AtXDropped K0 rt S C m st) : Eventually (step1 Host.exe) (MulStart K0 rt S C m) st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
-  obtain ⟨⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, hpc, hrsp,
-    hdf, hrbx, hrtF, -⟩, hr14⟩ := hs
-  obtain ⟨-, -, -, -, hk2, hs2, -⟩ := hx
+  obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, hpc, hrsp,
+    hdf, hrbx, hr14, hrtF, -⟩ := hs
+  obtain ⟨⟨-, -, -, -, hk2, hs2, -⟩, -⟩ := hx
   have hF : FrameFit S C.F := hP.frameFit
   obtain ⟨hkE, hsE, hW⟩ := r.endW hP hk hm hk2 hs2
   set Cn := chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) with hCn
@@ -587,7 +587,7 @@ theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd 
     first
     | -- No part: the tasks' end.
       have hP0 : (C.Q .mul).P = 0 := of_decide_eq_true hc1
-      refine .done _ ⟨st.data, σF, hy, .inr ⟨hpc', σF, ⟨0#64, 8#64⟩, hl, ?_, ?_⟩, hhdr, hway⟩
+      refine .done _ ⟨st.data, σF, hy, .inr ⟨hpc', σF, ⟨0#64, 8#64⟩, hl, ?_, ?_⟩, hhdr, hwTls, hway⟩
       · rw [hP0]; exact tf
       · rw [hP0]; exact DoneAt.zero
     | -- Part `0`'s head.
@@ -595,14 +595,14 @@ theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd 
       refine .done _ ⟨st.data, σF, hy, .inl ⟨hpc', Nat.pos_of_ne_zero hP0, σF, ⟨0#64, 8#64⟩, hl, tf,
         hm'.regs .rax _ rfl, (hm'.regs .rbp _ rfl).trans (by rw [idx_zero]; rfl),
         (hm'.regs .r14 _ rfl).trans (hr14.trans (by unfold Parts.ent; rw [Nat.mul_zero, add_ofNat_zero]; rfl)), DoneAt.zero⟩,
-        hhdr, hway⟩
+        hhdr, hwTls, hway⟩
 
 /-- **The `MUL` table's tasks' loop** (x86-64): from `MulStart`, under `grow_one`'s contract, `part_loop` with `mul_loopCode` runs
 the loop to its end (`MulEnd`, with `PoolWay` for two threads or more) or a stop entry (`AtStop`). -/
 theorem append_mulTasks (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : MulStart K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun st' ↦ MulEnd K0 rt S C m st' ∨ AtStop st') st := by
-  obtain ⟨m0, σL, hy, hcut, hhdr, hw⟩ := hs
+  obtain ⟨m0, σL, hy, hcut, hhdr, -, hw⟩ := hs
   have fin : ∀ st', TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul)
       (C.start .mul) C.it C.sf st' → MulEnd K0 rt S C m st' := fun st' ht ↦
     ⟨m0, σL, hy, ht, hhdr, fun hT ↦ by
