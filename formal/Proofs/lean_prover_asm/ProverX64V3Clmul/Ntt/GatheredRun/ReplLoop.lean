@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 - `repl_block_run`: a block, from its head (196) to its end (189).
 - `repl_task_run`: a task, from its head (166) to its end (160).
-- `task_runs`: the tasks of each source in the window. `dispatch_win`: a dispatch of the job, from the open input
+- `task_runs`: the tasks of each source in the window. `dispatch_win`: a dispatch of the job, from the premise
   `RunLayersWide` and the facts of the site (`SrcSite`).
 -/
 

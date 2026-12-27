@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 
 `LoopCx` names what is fixed in a claim's loop. `LoopCx.Turn` is what the loop needs of its site.
 
-**The open inputs** are three, each on the claim's footprint, at a state that the loop reaches:
+The loops take three premises (`LoopCalls`), each on the claim's footprint, at a state that the loop reaches.
+`NumPlaced.loopCalls` proves them for the placed code:
 
 - `FillCall`: the call of `Stage::fill`, for one task and eight lanes. It writes the message's rows in the stage.
 - `LayersCall`: the call of `run_layers` for a block that is not the window's first, from the stage to the scratch.

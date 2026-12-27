@@ -7,8 +7,9 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s task closure: `LoopCalls` from the callees' contracts
 
 `loopCalls_of` proves `LoopCalls`, what is left of the closure's code, for a placed closure and a placed `Stage::fill`.
-Its open inputs are the contracts of the code below: `run_layers` with a table of its own dimension (`RunLayersWide`),
-and its three leaves (`OctIn`, `QuadIn`, `LoneIn`), each with its stack above the runtime's budget.
+Its premises are the contracts of the code below: `run_layers` with a table of its own dimension (`RunLayersWide`),
+and its three leaves (`OctIn`, `QuadIn`, `LoneIn`), each with its stack above the runtime's budget. `Closed.lean`
+proves them for the placed code.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun

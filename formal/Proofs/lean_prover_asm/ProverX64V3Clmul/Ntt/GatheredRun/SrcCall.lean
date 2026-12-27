@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 - `SrcSite`, `SrcOk`: what the pass and the claim need of their site. `SrcIn`: what holds at each point of the loop
   over tasks.
 - `SrcIn.move`: `SrcIn` survives a change of the claim's rows, of its lines and of its stack.
-- `srcLayers_run`: a call of `run_layers`, from the open input `RunLayersWide`.
+- `srcLayers_run`: a call of `run_layers`, from the premise `RunLayersWide` (`NumPlaced.wide`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun

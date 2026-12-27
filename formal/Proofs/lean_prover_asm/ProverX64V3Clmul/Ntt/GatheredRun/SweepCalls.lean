@@ -11,12 +11,12 @@ import ProverAsm.Heavy
 The closure calls one of `run_layers`' three leaves for each block of a sweep: `s0` for three layers (`octL`), `s1` for
 two (`quadL`), `s2` for one (`loneL`).
 
-**The open inputs** are `OctIn N0`, `QuadIn N0` and `LoneIn N0` (`LeafIn`): the leaves' contracts `OctSpec`, `QuadSpec`
+The premises are `OctIn N0`, `QuadIn N0` and `LoneIn N0` (`LeafIn`): the leaves' contracts `OctSpec`, `QuadSpec`
 and `LoneSpec`, within the bytes that the caller gives, with `N0` bytes of stack above the runtime's budget.
 
 - `InS`: in the layers of the first block, at a memory `d`: the frame's words `ws`, and the group in the stage.
 - `BlockCall r`: the call of the leaf of a sweep of `r` layers takes `GJob.sweepG L b` to `GJob.sweepG L (b + 1)`.
-- `oct_call`, `quad_call`, `lone_call` prove it from the open inputs.
+- `oct_call`, `quad_call`, `lone_call` prove it from the premises.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
