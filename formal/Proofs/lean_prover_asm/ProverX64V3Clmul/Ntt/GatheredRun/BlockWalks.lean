@@ -76,7 +76,7 @@ def cStop : SBool := .cmp .eq .W64 nextS (.load 0 216 8)
 def cLast : SBool := .cmp .eq .W64 (.load 0 384 8) (.load 0 376 8)
 
 /-- The window has no block. -/
-def cNone : SBool := .not (.cmp .ult .W64 (.load 1 112 8) (.load 1 120 8))
+def cNoLeft : SBool := .not (.cmp .ult .W64 (.load 1 112 8) (.load 1 120 8))
 
 /-- The block was the window's first. -/
 def cOut : SBool := .not (.cmp .ult .W64 (.load 0 256 8) (.load 0 112 8))
@@ -139,7 +139,7 @@ theorem wTask_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtB cutsB 9
   ⟨_, wTask, by decide +kernel⟩
 
 theorem wFill_run : ∃ S0 S1, run ProverX64V3Clmul.Ntt.RunClosure0.code jtB cutsB 967 sLoop =
-      some [⟨[(cNone, true)], S0, .at 951⟩, ⟨[(cNone, false)], S1, .at 982⟩] ∧
+      some [⟨[(cNoLeft, true)], S0, .at 951⟩, ⟨[(cNoLeft, false)], S1, .at 982⟩] ∧
     (loopOk [(256, .load 1 112 8)] S0 = true ∧ regsOk [(.rsp, .ptr 0 8), (.r12, .reg .r12)] S0 = true) ∧
     loopOk [(256, .load 1 112 8), (160, .bin .add .W64 (.load 1 120 8) (.lit 18446744073709551615))] S1 = true ∧
     regsOk [(.rsp, .ptr 0 8), (.r12, .reg .r12), (.r14, .load 1 120 8)] S1 = true :=
