@@ -8,7 +8,8 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 At `c30` the tile is in the output and the scratch borrowed (flag `-1`). The walk adds `1` to the flag
 (`release`: the runtime as at the head, `RtNow`, and tile `t` done), then returns when `t + 1` is
-`hi` (`TlmPost`), else goes to the head with tile `t + 1`, the context's tile (`c30_step`).
+`hi` (`TlmPost`), else goes to the head with tile `t + 1`, the context's tile (`c30_step`). The run holds under any
+step relation with the closure's bytes (`BodyIn`): it writes the flag and nothing else.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -71,12 +72,12 @@ theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A tile's end** (`c30`): the borrow released, then the return with every tile done (`TlmPost`), or
 the head with the next tile. -/
-theorem c30_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+theorem c30_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st (rtRel x.Rel)) :
+    Eventually C.tr (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st := by
-  obtain ⟨⟨hHG, -, hlo, hhi, -, -, hdf⟩, -⟩ := hA.p
+  obtain ⟨⟨hHG, hVG, hlo, hhi, -, -, hdf⟩, -⟩ := hA.p
   let env := c30.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
     show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
@@ -93,7 +94,8 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   have cE : (SBool.cmp .eq .W64 (.bin .add .W64 (.var 30) (.lit 1)) (.var 3)).eval env =
       decide ((g 30).toNat + 1 = (reg x.m0 .rdx).toNat) :=
     eq_cond (add_eval v30 lit_eval) v3 hti (reg x.m0 .rdx).isLt
-  refine At2.walk hp hA w30 ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ?_),
+  refine At2.walkR C.lift hp hA (valR_in (c := c30) hx rfl rfl (by decide) hA hin hHG hVG) w30
+    ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ?_),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ?_), trivial⟩
   · -- The return.
     have he := cond hc.1

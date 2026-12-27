@@ -329,15 +329,16 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
   · exact .inr (.inl h)
 
 /-- **After `register`, `.L…_13`**: the state byte set to `0` (alive). -/
-theorem c365_c98 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe)
+theorem c365_c98 (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g st (rtRel x.Rel)) :
+    Eventually C.tr
       (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
   let env := c365.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
     show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
-  refine At2.walk hp hA w365 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR C.lift hp hA (headR_in (c := c365) hx rfl rfl (by decide) hA hin hHG) w365
+    ⟨trivial, trivial, trivial⟩
     ⟨?_, fun _ ⟨_, hc, _⟩ ↦ by
       have h := hc.1
       change CmpOp.apply .eq .W64 ((Sym.load 8 0 8).eval env) (BitVec.ofNat 64 0) = false at h

@@ -52,11 +52,11 @@ theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
     Eventually.bind (c98_lane hp hx hres hset h) fun _ h ↦ h.elim
       (fun ⟨_, h⟩ ↦ Eventually.bind (lane_loop hp hx _ (Nat.lt_succ_self _) h) fun _ ⟨_, h⟩ ↦
         Eventually.bind (copy_out hp hx hcpy h) fun _ ⟨_, h⟩ ↦
-          (c30_step hp hx h).mono fun _ h ↦ h.imp .inl id)
+          (c30_step (C := X64.Conf.all) hp hx .all h).mono fun _ h ↦ h.imp .inl id)
       fun h ↦ .done _ (.inl (.inr h))
-  exact head_step hp hx hA
+  exact head_step (C := X64.Conf.all) hp hx .all hA
     (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx hreg hcxa hA hok hrsp hm hpc) fun _ ⟨_, h⟩ ↦
-      Eventually.bind (c365_c98 hp hx h) fun _ ⟨_, h⟩ ↦ from98 h)
+      Eventually.bind (c365_c98 (C := X64.Conf.all) hp hx .all h) fun _ ⟨_, h⟩ ↦ from98 h)
     (fun hok hm hpc ↦ from98 (head_c98 hx hA hok hm hpc).choose_spec)
 
 /-- **The tile loop**, by the tiles left: from the head at tile `t` to the closure's return or a
@@ -98,8 +98,9 @@ theorem tlm_main (hp : Placed code k) (hx : Ok x) (hi : Idx x)
     simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq] at this
     exact this
   refine Eventually.bind (to_c15 hx hi htls hplt rfl hm hpc) fun _ h ↦
-    Eventually.bind (c15_c16 hp hx hi h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c16_c17 hp hx hi h) fun _ ⟨_, h⟩ ↦
-      Eventually.bind (c17_head hp hx hlt ht h) fun _ ⟨_, h⟩ ↦ ?_
+    Eventually.bind (c15_c16 (C := X64.Conf.all) hp hx hi .all h) fun _ ⟨_, h⟩ ↦
+      Eventually.bind (c16_c17 (C := X64.Conf.all) hp hx hi .all h) fun _ ⟨_, h⟩ ↦
+        Eventually.bind (c17_head (C := X64.Conf.all) hp hx hlt ht .all h) fun _ ⟨_, h⟩ ↦ ?_
   exact tile_loop hp hx hcpy hset hres hreg hcxa _ x.t (Nat.lt_succ_self _) h
 
 end
