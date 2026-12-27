@@ -54,14 +54,14 @@ public section
 /-! ## The layers keep a word's lane, block and residue -/
 
 /-- **The layers run on each lane alone.** -/
-theorem layers_lane (tw : Nat → Nat → K) (logD : Nat) (p l : Nat) : ∀ (count first : Nat) (f : Buf),
+theorem layers_alone (tw : Nat → Nat → K) (logD : Nat) (p l : Nat) : ∀ (count first : Nat) (f : Buf),
     layers tw logD first count f p l = layers tw logD first count (fun q _ => f q l) p l
   | 0, _, _ => rfl
   | count + 1, first, f => by
     show layers tw logD (first + 1) count (layerPass (tw first) logD first f) p l =
       layers tw logD (first + 1) count (layerPass (tw first) logD first fun q _ => f q l) p l
-    rw [layers_lane tw logD p l count (first + 1) (layerPass (tw first) logD first f),
-      layers_lane tw logD p l count (first + 1) (layerPass (tw first) logD first fun q _ => f q l)]
+    rw [layers_alone tw logD p l count (first + 1) (layerPass (tw first) logD first f),
+      layers_alone tw logD p l count (first + 1) (layerPass (tw first) logD first fun q _ => f q l)]
     rfl
 
 variable {gp : Gathered}
@@ -99,8 +99,8 @@ theorem gatheredG_reads (hgp : gp.Ok) {src : Source} (hsrc : InWindow src) {f f'
     (h : ∀ q, gp.firstRow ≤ q → q < gp.firstRow + gp.held → q % gp.step = p % gp.step → f q l = f' q l) :
     gatheredG gp src f p l = gatheredG gp src f' p l := by
   unfold gatheredG
-  rw [layers_lane _ _ _ _ _ _ (src.buf gp.B gp.firstRow gp.numNtts f),
-    layers_lane _ _ _ _ _ _ (src.buf gp.B gp.firstRow gp.numNtts f')]
+  rw [layers_alone _ _ _ _ _ _ (src.buf gp.B gp.firstRow gp.numNtts f),
+    layers_alone _ _ _ _ _ _ (src.buf gp.B gp.firstRow gp.numNtts f')]
   refine congrFun (gatheredLayers_reads _ hgp.layer_g _ _ p fun q hq => ?_) l
   obtain ⟨hb, hr⟩ := Prod.mk.inj hq
   have hb : q / gp.B = p / gp.B := hb
