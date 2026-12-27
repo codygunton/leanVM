@@ -199,7 +199,7 @@ variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {poo
 
 /-! ## Boundary 0 -/
 
-/-- **The field `start` of `SinkCodeStepsOff InHole`**, with `readPRepAt`. Its premise on the call's stack is `off`. -/
+/-- **The field `start` of `SinkCodeStepsOnce InHole`**, with `readPRepAt`. Its premise on the call's stack is `off`. -/
 theorem sinkAt0_startH : ∀ (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) (s : DataMem × (Claim → MLoc)),
     ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c → c.start ≤ i → i < c.stop →
     SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ

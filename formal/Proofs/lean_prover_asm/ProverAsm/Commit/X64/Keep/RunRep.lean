@@ -27,7 +27,7 @@ them, and other claims move in between. This module has the representation for t
   the model's flags are not allocated then. `OnceOwn` (`Runtime/OnceOwner.lean`) says of the machine's own record of
   open calls what `one` says of the model's flags.
 
-**How the fields of `SinkCodeStepsOff` change for this**, with `K` the `Once` words whose calls are split:
+**How the fields of `SinkCodeSteps` change for this**, with `K` the `Once` words whose calls are split:
 
 - `seg`: `At` also takes the open call (`Option OnceRun`). A segment's steps are those of `SegStepIn`, but
   `Once::call` is one step only on a word that is not in `K`. A segment may also end in `SegEnd`'s begin, end, return at
@@ -38,8 +38,7 @@ them, and other claims move in between. This module has the representation for t
 - `stable`: `At` keeps the open call. The other claim's step can be a begin or a publication, so `Rep` also reads the
   ghost state, and the field takes the ghost state's step.
 
-For `K` empty the steps and the ends are the trusted ones, so the trusted `SinkCodeSteps` give this form, as
-`SinkStepsRealizedOff.of_all` does for the stacks.
+For `K` empty the steps and the ends are the trusted ones.
 
 Not here: that form of the contract, the boundaries, and that their segments make these moves.
 -/

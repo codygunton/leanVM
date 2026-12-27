@@ -1,18 +1,18 @@
 module
 
-public import ProverAsm.Contract.Commit.TransformOff
+public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 import ProverAsm.Heavy
 
 /-!
 # The sink's step contract with the initializer's call split
 
-`SinkCodeStepsOff` takes a call of `Once::call` as one step. The step writes the `OnceLock`, and two calls of the sink
-can each be at the point where it can start. So `excl` is false there (`Keep/PubAssemble.lean`, `OnceExcl`). The pool's
+`SinkCodeSteps` takes a call of `Once::call` as one step. The step writes the `OnceLock`, and two calls of the sink
+can each be at the point where it can start. So `excl` is false there for two calls that could both allocate. The pool's
 machine (`Safe`, `SegEnd`) has the call in parts: a begin, the closure's own code, `calloc`, and an end, with other
 claims' moves between them. `SinkCodeStepsOnce` is the sink's contract for these parts.
 
-What changes against `SinkCodeStepsOff`:
+What changes against `SinkCodeSteps`:
 
 - **The runtime is the pool's ghost state** `γ` (`Ghost`), not a state that the call's entry fixes. `Rep` and `At` read
   it, because the block of an open call is live before the model has it.
@@ -34,8 +34,10 @@ What changes against `SinkCodeStepsOff`:
 - **`heap`**: a block of the job's heap is there in each memory, or it is a held block that lies in `Fresh`.
 - **`Priv`**: the bytes that a call needs unchanged but are no job bytes: the block that `calloc` gave, before the end
   of the call puts it in the job's heap.
+- **A call starts only if its stack is off a set `Bad`** of bytes (`start`). For the Merkle sink this is the hole.
 
-This is a definition. No proof of it for the Merkle sink is here, and no proof that `transform` can use it.
+`sinkStepsRealizedOnce_read` (`Commit/X64/Keep/RunSink.lean`) proves it for the Merkle sink. `codeSteps_of_sink`
+(`SinkPool.lean`) gives the pool's steps from it.
 -/
 
 namespace ProverAsm.Contract.Commit
@@ -72,7 +74,7 @@ def BlockReady (j : SinkJob) (first k : Nat) (blk : Nat → List K) (i : Nat) (d
     j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length d
 
 /-- **The sink's code realizes its claims' steps, the initializer's call split.** The arguments are those of
-`SinkCodeStepsOff`, but:
+`SinkCodeSteps`, but:
 
 - `W`: the `Once` words whose calls are split, in place of `O`;
 - `Op`: a claim with this local state has a call of `Once::call` open;
@@ -174,14 +176,16 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
     st.data.df = false ∧ Bl c (i + 1) (s.2 c) ∧ ∀ b ∈ H st.data.dmem, b ∈ γ.rt.live
 
 /-- **The sink's code realizes its claims' steps with the initializer's call split**, for some representation, block
-starts, access sets, segments and boundaries. -/
+starts, access sets, segments and boundaries. Two more facts go with it, because the choice is hidden from the function
+that dispatches: each block has a segment, and the `Once` words are the job's. -/
 def SinkStepsRealizedOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
     (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
     (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
     (Same : DataMem → DataMem → Prop) : Prop :=
-  ∃ bsteps Op Rep Bl Rd Wr Priv segs At, SinkCodeStepsOnce Bad exe rt S sink j J H T n first k blk L W steps bsteps l0
-    Op Pre Same Rep Bl Rd Wr Priv segs At
+  ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ (∀ a q, W a → InRange a 4 q → J q) ∧
+    SinkCodeStepsOnce Bad exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr Priv segs
+      At
 
 section
 variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink}

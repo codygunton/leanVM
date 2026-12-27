@@ -197,7 +197,7 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
   loc : ∀ M γ s q, poolRep D P X Q M γ s → D.Local q → (M.get? q).isSome
   job : ∀ M γ s q, poolRep D P X Q M γ s → JobByte P.J P.H M q → ¬ D.Local q ∧ ¬ D.Fixed q ∧ Plain D M γ q
   got : ∀ M γ s q, poolRep D P X Q M γ s → SinkGot q → ¬ D.Local q ∧ D.Fixed q ∧ Plain D M γ q
-  stk : ∀ M γ s w q, poolRep D P X Q M γ s → w < D.T → D.Stk w q → ¬ D.Fixed q ∧ ¬ P.j.Fresh q ∧ Plain D M γ q
+  stk : ∀ M γ s w q, poolRep D P X Q M γ s → w < D.T → D.Stk w q → ¬ D.Fixed q ∧ Plain D M γ q
   ent : ∀ c m0 i l q, ClaimOf D.T D.job.tasks c → rspOf m0 = D.stk c.worker → scratchRet (X.Ent c m0 i l) P.S q →
     D.Stk c.worker q
   fresh : ∀ M γ s, poolRep D P X Q M γ s → RtFresh P.j γ.rt M ∧ ∀ w < D.T, ∀ q, InWords (γ.tok w) q → P.j.Fresh q
@@ -665,7 +665,7 @@ theorem call_seg (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀ 
   have hsees : SinkSees D.rt P.S P.j P.J P.H (P.blk (P.first + i * 2 ^ P.k)) γ.rt m1 st.data.dmem := by
     refine ⟨hG.1, fun x hx ↦ (hR.2.1 x hx).1, hfresh.1, ?_⟩
     rintro q (hq | hq | hq)
-    · exact (t.stk _ _ _ _ q hR hcl.2.2 (t.ent c m0 i _ q hcl hrsp (hE.stack hq))).2.2.2.1
+    · exact (t.stk _ _ _ _ q hR hcl.2.2 (t.ent c m0 i _ q hcl hrsp (hE.stack hq))).2.2.1
     · exact (t.rows _ _ _ c m0 i m1 q hR hcl hF hE hq).2.1
     · exact (t.job _ _ _ q hR hq).2.2.2.1
   have hWr : ∀ q, P.Wr c i m1 b s q → JobByte P.J P.H st.data.dmem q ∨ scratchRet m1 P.S q := fun q hq ↦
@@ -810,7 +810,7 @@ theorem codeSteps_of_sink
           ¬ γ.gone q ∧ ¬ D.Barred q ∧ (D.Local q → D.Stk c.worker q ∨ InRange (D.idAt c.worker) 8 q) ∧
           (posWr P X c m0 γ s (.call i b) q → ¬ D.Fixed q) := fun hs ↦ by
         have hk := t.ent c m0 i _ q hcl hrsp hs
-        obtain ⟨h2, -, h3, h4, h5, h6, -⟩ := t.stk _ _ _ _ q hR hcl.2.2 hk
+        obtain ⟨h2, h3, h4, h5, h6, -⟩ := t.stk _ _ _ _ q hR hcl.2.2 hk
         exact ⟨h3, h4, h5, h6, fun _ ↦ .inl hk, fun _ ↦ h2⟩
       have write : P.Wr c i (X.Ent c m0 i (γ.tok c.worker)) b s q → P.J q ∨
           scratchRet (X.Ent c m0 i (γ.tok c.worker)) P.S q := h.wrIn _ _ _ _ _ _
@@ -999,7 +999,7 @@ theorem codeSteps_of_sink
         refine .inr fun hbad ↦ ?_
         have hb : (st.data.dmem.get? q).isSome ∧ ¬ InWords (γ.tok c'.worker) q := by
           rcases hbad with hb | hb | hb
-          · obtain ⟨-, -, h3, -, -, -, h6⟩ := t.stk _ _ _ _ q hR hcl.2.2 (hstk q hb)
+          · obtain ⟨-, h3, -, -, -, h6⟩ := t.stk _ _ _ _ q hR hcl.2.2 (hstk q hb)
             exact ⟨h3, h6 _ hcl'.2.2⟩
           · have hx := t.rows _ _ _ c m0 i m1 q hR hcl hF hE hb
             have hn := t.need c' c _ γ s q hcl' (rangesApart_symm ho.2.1) hR hx.2.2.2.2.1
@@ -1016,7 +1016,7 @@ theorem codeSteps_of_sink
         · exact hb.2 h1
       · refine (h.heap M' st.data.dmem γ' s' hR'.1 x hx).imp_right fun ⟨hx1, hx2⟩ q hin hbad ↦ ?_
         rcases hbad with hb | hb
-        · exact (t.stk _ _ _ _ q hR' hcl.2.2 (hstk q hb)).2.1 (hx2 q hin)
+        · exact (t.job _ _ _ q hR' (.inr ⟨x, hx, hin⟩)).1 (.inl (.inl ⟨_, hcl.2.2, hstk q hb⟩))
         · obtain ⟨y, hy, hyq⟩ := (t.rows _ _ _ c m0 i m1 q hR' hcl hF' hE' hb).2.2.2.2.2 (hx2 q hin)
           have hG' := h.ghost _ _ _ hR'.1
           have e1 := live_eq hG' hx1.1 (hG'.2.1 _ hcl.2.2 y hy) hin hyq

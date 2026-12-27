@@ -57,8 +57,8 @@ noncomputable abbrev lateTo (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches
     (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b []).map
       fun f ↦ RunStep.fn (frameAt m0 1344) (.run f)).map (liftStep c)) s
 
-/-- **The runs of the published boundaries from `2` on, under the machine's steps**: `LaterSeg` with `RunStepIn`, for
-the sets `laterRd` and `laterWr`. -/
+/-- **The runs of the published boundaries from `2` on, under the machine's steps** (`RunStepIn`), for the
+sets `laterRd` and `laterWr`. -/
 def LateRun (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) : Prop :=
   ∀ (c : Claim) (i : Nat) (m : MachineData) (b : Nat) (st : MachineState) (s : DataMem × (Claim → MLoc))
@@ -73,7 +73,7 @@ def LateRun (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : S
         callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) st₁
           (segTo cx σ0 T sc 4 m0 pin a w c i b s)) st
 
-/-- **Another claim's steps keep the published boundaries from `2` on**: `CallFields.stable` for the steps of a whole
+/-- **Another claim's steps keep the published boundaries from `2` on**, for the steps of a whole
 segment of the other claim (`OtherSteps`). Between two steps of a segment the pool has no state, so the premises are on
 the memory `M'` after all of them. -/
 def LateStable (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)

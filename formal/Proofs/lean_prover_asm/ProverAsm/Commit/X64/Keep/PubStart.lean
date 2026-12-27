@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.ReadPlace
+public import ProverAsm.Commit.X64.Keep.RunWin
 import ProverAsm.Heavy
 
 /-!
@@ -9,14 +10,15 @@ import ProverAsm.Heavy
 
 `keep_start` runs `commit_keeping` from one start. `keep_spec` runs it from each start that has `CommitPre` and the
 sink's read-only memory in place (`ReadPlaced`, `ReadImage`). `transform`'s contract is
-`TransformSpecOff InHole`, and the sink's job is `readJobP`: its bytes are `readJ` with the read-only memory, its heap
-is `readHeap`, and its claims' steps are `pSteps`, with the flags' allocation as a step of its own. The model's flags
-are at `2^62`, in the hole.
+`TransformSpecOnce InHole`, and the sink's job is `readJobP`: its bytes are `readJ` with the read-only memory, its heap
+is `readHeap`, and its claims' steps are `runLab`, with the flags' allocation as a step of its own and the claim that
+allocates them in the model's state. The model's flags are at `2^62`, in the hole.
 
-`KeepOpen` is what the proof leaves open at a start: the placement of the sink's read-only memory, and the sink's code
-(`KeepSink`). The job's facts are proved: `SinkJob.Steps` (`pubJob_steps`),
-`SinkJob.Composes` (`readHeap_composes`), `Linearizable` and `ReadySteps` (`pubWinAdmissible`), the clauses at
-`transform`'s calls (`pubReady`), the footprint and the step of `J`.
+`KeepOpen` is what this module leaves open at a start: the placement of the sink's read-only memory, and the sink's code
+(`KeepSink`). `Keep/KeepPlaced.lean` proves `KeepSink` from the placed code and the contracts of its callees. The job's
+facts are proved here: `SinkJob.Steps` (`pubJob_steps`), `SinkJob.Composes` (`readHeap_composes`), `Linearizable` and
+`ReadySteps` (`runWinAdmissible`), the clauses at `transform`'s calls (`pubReady`), the footprint and the step of
+`J`.
 
 **There is no `CommitSpec` here.** `CommitSpec` asks the run from each start with `CommitPre`. `CommitPre` allows a
 start where a table of `absorb` is not data memory. The sink's code faults there, so its obligation is false at such a
@@ -28,7 +30,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
-open ProverAsm.Contract.Commit (TransformSpecOff)
+open ProverAsm.Contract.Commit (TransformSpecOnce)
 open ProverAsm.Commit.X64.Finish (FinishSpecF)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
@@ -77,7 +79,7 @@ the scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Ss` 
 each pin's entry `d`, the Merkle sink's context `cx` and each gap `a` of `G0` unmapped bytes in `d` for the model's
 flags (`FlagsGap`), all in the hole (`InHole`), for the published job `readJobP` with its flags at `a`: the sink's
 contract for a call alone (`SinkSpec`), and on each window the sink's code realizing the claims' steps for the calls
-whose stacks are off the hole (`WinRealizedOff`, decision 10's obligation).
+whose stacks are off the hole, the initializer's call split (`WinRealizedOnce`). `keepSink_placed` proves it.
 
 **Only gaps in the hole.** `keep_start` uses the obligations at one gap, `2^62`. Such a gap exists (decision 11): the
 hole is unmapped at the start (`CommitPre`) and at each pin's entry (`PinStart`'s `HoleKept`), so `2^62` is one
@@ -90,7 +92,7 @@ def KeepSink (rt : Runtime) (Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp 
     ∀ a, FlagsGap cx.G0 d.dmem a → (∀ q, InRange a cx.G0 q → InHole q) →
       SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
         (readHeap lanes m0 pin) ∧
-      ∀ w, 0 < w → w ≤ 2 ^ pin.b → WinRealizedOff InHole rt Ss σ0 T sc lanes m0 msg cx pin a w
+      ∀ w, 0 < w → w ≤ 2 ^ pin.b → WinRealizedOnce InHole rt Ss σ0 T sc lanes m0 msg cx pin a w
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0`, with `S` bytes of stack: the placement of the sink's
 read-only memory (`ReadPlaced`), which `CommitPre` does not give, and the sink's code (`KeepSink`). -/
@@ -109,14 +111,14 @@ stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and wha
 (`KeepOpen`). The sink's job is the published one, `readJobP`. `J` is `JInst` with the model's part `keepModel` at the
 Merkle sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`), reading only the builder
 (`keepModel_frame`), giving `finish`'s tree after the windows (`keepX_finish`). The job has `Steps` (`pubJob_steps`)
-and its calls compose (`readHeap_composes`); `transform`'s run with it is `TransformRun.of_off`, its clauses
+and its calls compose (`readHeap_composes`); `transform`'s run with it is `TransformRun.of_once`, its clauses
 `pubReady`, its footprint `sinkFoot` and its step `sinkStep` (`sinkStep_congr`, `keepX_step`). -/
 theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecF rt Sx lanes E)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpecOff InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
@@ -153,11 +155,13 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
   have hh1 : 1 ≤ codeLogOf m0 := (log_rw_pos h).1
   -- `transform`'s run, from its contract off the hole.
   refine ⟨readJobP cx σ0 T sc lanes m0 msg pin a, readJ m0 lanes pin, readHeap lanes m0 pin,
-    .of_off htr htb hoff hsink (pubJob_steps h hS hps hcx hfa) (readHeap_composes h hS hps hfa)
-      (transform_stack_off h hSr) fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
+    .of_once htr htb hoff hsink (pubJob_steps h hS hps hcx hfa) (readHeap_composes h hS hps hfa)
+      (fun d hd q hq => ⟨transform_stack_off h hSr d hd q hq, fun hf =>
+        transform_stack_rt h hSr d hd q hq (show keepArena σ0 T sc lanes m0 pin q from hf).1⟩)
+      fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
-        exact pubWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),
-    pubReady h hSr hP.start hP.got hP.statics hps hcx hfa hSR,
+        exact runWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),
+    pubReady h hSr hP.start hP.got hP.statics hps hcx hfa,
     sinkFoot hL (fun _ hq => hq) hfa.2 keepArena_rt (keepModel_regions hps),
     sinkStep_congr (readJobP_eff cx σ0 T sc lanes m0 msg pin a) (readJobP_same cx σ0 T sc lanes m0 msg pin a) <|
       sinkStep h hSr hL hF hfa keepArena_rt (read_off_F hI) (fun _ ho => readHeap_sub _ _ (mem_merkleHeap ho))
@@ -167,13 +171,16 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
 
 /-- **`commit_keeping`'s contract from the starts that hold the sink's read-only memory**: from 3267 to 3673 of `code`
 placed at `k`, `CommitSpec`'s run from each start with `CommitPre`, with this memory in place (`ReadPlaced`) and its
-contents (`ReadImage`). The sink's code is asked at these starts only (`KeepSink`). -/
+contents (`ReadImage`). The sink's code is asked at these starts only (`KeepSink`).
+
+The premises are the placed `code`, the contracts of the callees with their stacks, and `KeepSink` (`hopen`).
+`keep_spec_placed` (`Keep/KeepPlaced.lean`) has no `hopen`, and lists what is left. -/
 theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S) (htr : TransformSpecOff InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
       ReadPlaced S σ0 T pool wp cell sc m0 → ReadImage m0 → KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0) :
     ∀ σ0 T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →

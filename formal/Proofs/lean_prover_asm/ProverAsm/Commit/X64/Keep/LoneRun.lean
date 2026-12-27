@@ -566,7 +566,7 @@ theorem sinkSpec_lone {kc ka ki kf kq : Nat}
   · exact ⟨h4.pc, h4.rsp, lonePost h hS hps hfa hI hrt.1 hrt.2.2.2.1 hsJ hHS hfr h4.rep heff h4.saved.1 h4.df hret⟩
 
 /-- **The premise of `keep_start` on the sink's code** (`KeepSink`), from the premises of `sinkSpec_lone` at the start,
-and the windows' part (`WinRealizedOff`) for each pin and each gap. -/
+and the windows' part (`WinRealizedOnce`) for each pin and each gap. -/
 theorem keepSink_of_lone {kc ka ki kf kq : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -580,7 +580,7 @@ theorem keepSink_of_lone {kc ka ki kf kq : Nat}
     (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sx)
     (hwin : ∀ pin σ d, PinStart rt σ0 T pool wp cell 4 sc m0 pin σ d → ∀ cx, KeepCtx cx T 4 m0 msg →
       ∀ a, FlagsGap cx.G0 d.dmem a → (∀ q, InRange a cx.G0 q → InHole q) →
-        ∀ w, 0 < w → w ≤ 2 ^ pin.b → WinRealizedOff InHole rt Ss σ0 T sc 4 m0 msg cx pin a w) :
+        ∀ w, 0 < w → w ≤ 2 ^ pin.b → WinRealizedOnce InHole rt Ss σ0 T sc 4 m0 msg cx pin a w) :
     KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 := fun pin σ d hps cx hcx a hg hah ↦
   ⟨sinkSpec_lone hpc hpa hpq hpi hpf honce hcal hM h hS hRI hps hcx (flags_of_pin hps hg) hSs hSx hbl hleaf hSl hb0
     hHM hS0, hwin pin σ d hps cx hcx a hg hah⟩

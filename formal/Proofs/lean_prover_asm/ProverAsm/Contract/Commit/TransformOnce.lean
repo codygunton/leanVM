@@ -1,0 +1,120 @@
+module
+
+public import ProverAsm.Contract.Commit.SinkOnce
+import ProverAsm.Heavy
+
+/-!
+# `transform`'s contract for a sink with a split initializer
+
+The trusted `TransformPre` asks for the sink's code between the threads as `SinkAdmissible`. For the Merkle sink this is
+not provable, for two reasons:
+
+- `SinkCodeSteps.start` admits a call whose stack holds bytes where the job's model keeps its heap. Two such calls can
+  make `excl` false (`sinkCodeSteps_stack_conflict`, `Keep/SinkConflict.lean`).
+- `SinkCodeSteps` takes a call of `Once::call` as one step. So `excl` is false for two calls that could both allocate.
+
+Here is a contract of `transform` that asks for the sink's code in the form that the pool's machine uses
+(`SinkStepsRealizedOnce`), for the calls whose stacks are off a set `Bad` of bytes. For the Merkle sink `Bad` is the
+hole (`InHole`), where the model's flags are.
+
+- `SinkAdmissibleOnce Bad`: the claims are linearizable, and the sink's code realizes their steps.
+- `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the clauses of `TransformPre`
+  that do not speak of the sink's code, and `SinkAdmissibleOnce Bad`.
+- `TransformSpecOnce Bad`: `TransformSpec` with this precondition. No proof of it is here. It is `transform`'s own
+  obligation. `codeSteps_of_sink` (`SinkPool.lean`) is the step from the sink's code to the pool's machine for it.
+
+`TransformPre` reads the sink's stack `Ss` only in the sink's code steps. At `Ss = 2 ^ 64` no call starts, so there only
+the model's fields are left (`sinkStepsRealized_model`). So a caller proves the other clauses of `TransformPre` at that
+`Ss`, by the theorems for each `Ss`.
+
+**`TransformSpecOnce` does not give the trusted `TransformSpec`.** The premise of `TransformSpec` on the sink's code is
+`SinkAdmissible`, and no theorem goes from it to `SinkAdmissibleOnce`.
+-/
+
+namespace ProverAsm.Contract.Commit
+
+open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+
+@[expose] public section
+
+/-- **With `2 ^ 64` bytes of stack no call starts**, so the trusted steps there are facts of the model: its
+representation, and the cut of the claims' steps into blocks and segments. -/
+theorem sinkStepsRealized_model [Kraken.Labels] {exe : Executable} {rt : Runtime} {sink : Sink} {j : SinkJob}
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat} {blk : Nat → List K}
+    {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
+    {steps : Claim → List (DataMem × Loc → DataMem × Loc)}
+    {bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Pre : DataMem → Prop}
+    {Same : DataMem → DataMem → Prop} {Rep : DataMem → DataMem × (Claim → Loc) → Prop} {Bl : Claim → Nat → Loc → Prop}
+    {segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc))}
+    (init : ∀ d, Pre d → Rep d (d, l0))
+    (reads : ∀ M M' s, Rep M s → (∀ q, JobByte J H M q → M'.get? q = M.get? q) → Rep M' s)
+    (final : ∀ M s, Rep M s → ∃ d, Same d s.1 ∧ ∀ q, JobByte J H M q → M.get? q = d.get? q)
+    (split : ∀ c, steps c = (List.range' c.start (c.stop - c.start)).flatMap (bsteps c))
+    (bl0 : ∀ c, Bl c c.start (l0 c)) (flat : ∀ c i, (segs c i).flatten = bsteps c i) :
+    SinkStepsRealized exe rt (2 ^ 64) sink j J H T n first k blk L O steps l0 Pre Same :=
+  ⟨bsteps, Rep, Bl, fun _ _ _ _ _ _ _ ↦ False, fun _ _ _ _ _ _ _ ↦ False, segs, fun _ _ _ _ _ _ _ ↦ False,
+    { init := init, reads := reads, final := final, split := split, bl0 := bl0, flat := flat
+      start := fun _ _ _ m0 _ _ _ _ hc ↦ absurd (rspOf m0).isLt (Nat.not_lt.mpr hc.1.1.1)
+      rep := fun _ _ _ _ _ _ _ h ↦ False.elim h
+      seg := fun _ _ _ _ _ _ _ _ _ h ↦ False.elim h
+      wrIn := fun _ _ _ _ _ _ _ h ↦ False.elim h
+      excl := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h ↦ False.elim h
+      atomicOnly := fun _ _ _ _ _ _ _ _ h ↦ False.elim h
+      keep := fun _ _ _ _ _ _ _ _ _ h ↦ False.elim h
+      stable := fun _ _ _ _ _ _ _ _ _ h ↦ False.elim h
+      done := fun _ _ _ _ _ _ h ↦ False.elim h }⟩
+
+/-- **The window's claims are linearizable, and the sink's code realizes their steps** for the calls whose stacks are
+off `Bad`, the initializer's call split: the second branch of `SinkAdmissible` at `transform`'s arguments `a` (the block
+log of `a` and `T`, the rows of the lane), with `SinkStepsRealizedOnce Bad` in place of `SinkStepsRealized`. `W` are the
+`Once` words. -/
+def SinkAdmissibleOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
+    (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  let k := a.blockLog T
+  let blk := blockRows a.N a.start a.numNtts k a.lane
+  let Pre := j.Ready a.firstRow a.windowRows k blk
+  let n := a.windowRows / 2 ^ k
+  ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop),
+    Linearizable Pre j.Same steps l0 (claimEff (a.blockEff j k)) T ∧
+    ReadySteps Pre j.Inv l0 (a.claimReady j k) steps n ∧ (∀ d, AlignedWords (L d)) ∧
+    SinkStepsRealizedOnce Bad exe rt Ss a.sink j J H T n a.firstRow k blk L W steps l0 Pre j.Same
+
+/-- **`TransformPre` for a sink with a split initializer**: `transform`'s stack is off `Bad` and off the job's `Fresh`,
+`TransformPre` holds at some stack `Ss'` of the sink, and the sink's code is realized at the real `Ss`
+(`SinkAdmissibleOnce`).
+
+`TransformPre` does not say that the stack is off `Fresh`. The pool needs it: a block that a call of the sink puts in
+the job's heap lies in `Fresh`, and it must be off the claims' stacks (`TrampOk.job`).
+
+`TransformPre` reads `Ss'` only in `SinkAdmissible`, so a proof of `TransformSpecOnce` gets from it the clauses that do
+not speak of the sink's stack, and nothing about the real `Ss`. In particular `Ss'` can be so large that its steps say
+nothing of the sink's code. About the real `Ss` the proof gets three things:
+
+- `transform`'s own stack is there: `RtPre` with its `S` bytes (`StackOk`), as in `TransformPre`;
+- the sink's contract for a call alone, `SinkSpec rt Ss`, a premise of `TransformSpecOnce`;
+- the sink's code between the threads, `SinkAdmissibleOnce` at `Ss`.
+
+No clause bounds `Ss` against `S`, here or in `TransformPre`. That bound is a premise of the proof of the contract. -/
+def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
+    (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob)
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  (∀ q, scratchRet m S q → ¬ Bad q ∧ ¬ j.Fresh q) ∧ (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
+    SinkAdmissibleOnce Bad exe rt Ss T a j J H
+
+/-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`. `Bad`
+must be inside the hole for it, as the pool keeps the claims' stacks off the hole (`Placed.new`) or in the stack of
+`drain`. -/
+def TransformSpecOnce [Host] (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) :
+    Prop :=
+  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
+    SinkSpec rt Ss a.sink j J H →
+    j.Steps → j.Composes J H → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
+    SpecOrStop (Kraken.label! transformLabel) (TransformPreOnce Bad Host.exe rt S Ss σ T pool wp cell sc a j J H)
+      (TransformPost rt S σ T pool wp cell sc a j H)
+
+end
+
+#guard_axioms sinkStepsRealized_model
+
+end ProverAsm.Contract.Commit

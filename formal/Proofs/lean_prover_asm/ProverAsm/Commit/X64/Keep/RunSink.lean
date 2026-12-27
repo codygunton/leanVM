@@ -9,9 +9,8 @@ import ProverAsm.Heavy
 # The Merkle sink's code meets the contract with the split initializer
 
 `lateRun`: the runs from the claim on under the machine's steps (`sinkAt2_segR`, `sinkAtX_segR`).
-`sinkStepsRealizedOnce_read`: `sinkCodeStepsOnce_read` with these runs. Its premises on the code are those of
-`sinkCodeStepsOff_of_once`, without `OnceExcl`. `lateStable`: the boundaries
-from the claim on hold after another claim's segment (`pubCall_stable`).
+`sinkStepsRealizedOnce_read`: `sinkCodeStepsOnce_read` with these runs. `lateStable`: the boundaries from the claim on
+hold after another claim's segment (`pubCall_stable`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -65,9 +64,16 @@ theorem sinkStepsRealizedOnce_read (hs : RunSite rt S Ss σ0 T pool wp cell sc m
       (sinkL m0 (ctrWords m0 pin)) (· = lockWord m0) (runLab cx σ0 T sc 4 m0 pin a w) runL0
       (readPReady cx σ0 T sc 4 m0 msg pin a w)
       (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc)) := by
-  exact ⟨_, _, _, _, _, _, _, _, _, sinkCodeStepsOnce_read hs ha hK
+  refine ⟨_, _, _, _, _, _, _, _, _, ?_, ?_, sinkCodeStepsOnce_read hs ha hK
     (lateRun hs hK.pa hpq hSx hbl hleaf hSl hb0 hHM hS0)
     (lateStable hs (Nat.le_trans (Nat.le_add_left _ _) hSl))⟩
+  · intro c i
+    rw [runSegs_length]
+    decide
+  · intro x q e hq
+    have e : x = lockWord m0 := e
+    subst e
+    exact lockWord_job hq
 
 end
 

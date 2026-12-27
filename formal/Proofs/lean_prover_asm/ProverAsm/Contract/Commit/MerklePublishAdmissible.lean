@@ -2,19 +2,18 @@ module
 
 public import ProverAsm.Contract.Commit.MerklePublishLin
 public import ProverAsm.Contract.Commit.MerklePublishReady
-public import ProverAsm.Contract.Commit.TransformOff
+public import Bridge.ProverAsm.Statement.Commit.X64
 import ProverAsm.Heavy
 
 /-!
 # The published Merkle job's calls are admissible for the pool's contract
 
-`merkle_sinkAdmissible` and `merkle_sinkAdmissibleOff` for the enriched job: its precondition is `MerklePreP`, and a
+`merkle_sinkAdmissible` for the enriched job: its precondition is `MerklePreP`, and a
 claim's steps are `pSteps`, with the flags' allocation as a step of its own.
 
 - `merkleP_sinkAdmissible`: `SinkAdmissible`, from the sink's code realized by `SinkCodeSteps`. The effect of a claim is
   the same as for `MerklePre`, so are its footprints. The renaming keeps the readiness by `merklePreP_same`. The
   linearizable branch is `pubLinearizable` and `pubReadySteps`.
-- `merkleP_sinkAdmissibleOff`: `SinkAdmissibleOff Bad`, from the sink's code for the calls whose stacks are off `Bad`.
 -/
 
 namespace ProverAsm.Contract.Commit.Merkle
@@ -133,37 +132,10 @@ theorem merkleP_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Sc
     exact eff_agree (X := fun q ↦ ¬ Free q) (fun q hh ↦ hHdrF q hh) hF hAF first0 c
       (fun q hq ↦ (hs q hq).symm) q hq
 
-/-- **The published job's calls on the window are admissible off `Bad`** (`SinkAdmissibleOff`), from the sink's code for
-the calls whose stacks are off `Bad`. -/
-theorem merkleP_sinkAdmissibleOff [Kraken.Labels] {Bad : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs}
-    {first0 wt : Nat} {blk : Nat → List K} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
-    (hN : N = 2 ^ cx.sh.h) (hkT : aT.blockLog T = cx.sh.b) (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b)
-    (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt) (hw : wt ∣ first0) {exe : Executable} {rt : Runtime}
-    {Ss : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} (hLa : ∀ d, AlignedWords (L d))
-    (hOa : AlignedWords O)
-    (hreal : SinkStepsRealizedOff Bad exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
-      (merkleEff cx p base uptr N cut Arena a) (MerklePreP cx p base uptr N cut Arena Free wt blk)) J H T wt
-      aT.firstRow cx.sh.b (blockRows aT.N aT.start aT.numNtts cx.sh.b aT.lane) L O
-      (pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0) l0
-      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
-        (MerklePreP cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows cx.sh.b
-          (blockRows aT.N aT.start aT.numNtts cx.sh.b aT.lane))
-      (MerkleSame p Arena Free)) :
-    SinkAdmissibleOff Bad exe rt Ss T aT (merkleJob p base units uptr N cut lh tabs Arena Free
-      (merkleEff cx p base uptr N cut Arena a) (MerklePreP cx p base uptr N cut Arena Free wt blk)) J H := by
-  unfold SinkAdmissibleOff
-  dsimp only
-  rw [hkT, hwt]
-  exact ⟨MLoc, pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0, l0, L, O,
-    pubLinearizable hL hF hfa hfirst hwt hw0 hw T, pubReadySteps hL hF hfa hN hfirst hwt hw0 hw, hLa, hOa, hreal⟩
-
 end
 
 end
 
 #guard_axioms merkleP_sinkAdmissible
-#guard_axioms merkleP_sinkAdmissibleOff
 
 end ProverAsm.Contract.Commit.Merkle

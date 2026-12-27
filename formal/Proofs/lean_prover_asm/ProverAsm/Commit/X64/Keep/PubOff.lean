@@ -18,7 +18,7 @@ not said to be equal. `readPRepAt` is `readPRep` with this fact.
 - `segAt_off`: with the `G0` bytes from `a` in the hole and the call's stack off the hole, the call's stack is off the
   model's block. `segs_excl_hole` is `excl` from it.
 
-**How this goes into `SinkCodeStepsOff InHole`**, with `Rep := readPRepAt`:
+**How this goes into `SinkCodeStepsOnce InHole`**, with `Rep := readPRepAt`:
 
 - `start` gives both facts: its premise is that the stack is off the hole, and `Rep` holds at the entry.
 - `At` at a boundary is `segAt` and these two facts. The first speaks of the entry only, so it is the same at each

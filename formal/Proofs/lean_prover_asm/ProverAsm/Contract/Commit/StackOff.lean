@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 /-!
 # The stacks of the sink's calls are off the hole
 
-`SinkCodeStepsOff InHole` asks for a sink call only if its stack is off the hole. These lemmas give that premise at each
-call that `transform` makes, from one fact: the stack of `transform` is off the hole.
+`SinkCodeStepsOnce InHole` asks for a sink call only if its stack is off the hole. These lemmas give that premise at
+each call that `transform` makes, from one fact: the stack of `transform` is off the hole.
 
 - `stack_off_hole`: a stack in data memory is off the hole, if the hole is unmapped.
 - `stack_off_nested`: a stack that lies in a stack off `Bad` is off `Bad`. The callee's RSP is `k` below the caller's,

@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The boundaries of a sink call as one predicate
 
 `callAt` is the boundary of block `i`'s call for each `b`: `SinkAt0`, `SinkAt1`, `SinkAt2`, and `SinkAtX b` from `3` on.
-`pubCall` is the `At` of `SinkCodeStepsOff InHole`: `callAt` with three facts that `atomicOnly` and `excl` need.
+`pubCall` is the `At` of `SinkCodeStepsOnce InHole`: `callAt` with three facts that `atomicOnly` and `excl` need.
 
 - `HoleAt.off`, `HoleAt.place`: the call's stack is off the hole, and the model's flags are at `a` or in the machine's
   block.
@@ -57,7 +57,7 @@ structure CallOff (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : M
   heapGot : ∀ b ∈ readHeap 4 m0 pin d, GotApart b.1 b.2
   jobGot : ∀ q, readJ m0 4 pin q → GotApart q 1
 
-/-- **`At` of `SinkCodeStepsOff InHole`**: `callAt` and `CallOff`, with the call's stack off the hole and the model's
+/-- **`At` of `SinkCodeStepsOnce InHole`**: `callAt` and `CallOff`, with the call's stack off the hole and the model's
 flags at `a` or in the machine's block. -/
 abbrev pubCall (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) (c : Claim)

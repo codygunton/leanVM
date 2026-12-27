@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Loop
 public import ProverAsm.Commit.X64.Keep.JReady
-public import ProverAsm.Contract.Commit.TransformOff
+public import ProverAsm.Contract.Commit.TransformOnce
 public import ProverAsm.Contract.Commit.StackOff
 import ProverAsm.Heavy
 
@@ -10,10 +10,10 @@ import ProverAsm.Heavy
 # `commit_keeping` calls `transform` with its stack off the hole
 
 `commit_keeping`'s stack is data memory at its start, and the hole is not (`CommitPre`). So `transform`'s stack is off
-the hole (`transform_stack_off`), and `transform`'s contract off the hole (`TransformSpecOff InHole`) gives its run at
-`commit_keeping`'s calls (`TransformRun.of_off`).
+the hole (`transform_stack_off`) and off the job's `Fresh` (`transform_stack_rt`), and `transform`'s contract off the
+hole (`TransformSpecOnce InHole`) gives its run at `commit_keeping`'s calls (`TransformRun.of_once`).
 
-`TransformPreOff` asks for the other clauses of `TransformPre` at some stack `Ss'` of the sink. `TransformRun` has
+`TransformPreOnce` asks for the other clauses of `TransformPre` at some stack `Ss'` of the sink. `TransformRun` has
 them at `Ss'`, and `Keep/PubStart.lean` takes `2 ^ 64`.
 -/
 
@@ -48,23 +48,31 @@ theorem transform_stack_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
     exact hhu
   exact fun q hq ↦ stack_off_hole hstk hhu (Fragment.callee_scratchRet hstk hSr hd hq)
 
+/-- **`transform`'s stack is none of the memory that the runtime could change at the start**: it is data memory there,
+none of the runtime's, and off the scratches. So it is off the job's `Fresh`. -/
+theorem transform_stack_rt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    (d : MachineData) (hd : rspOf d = Fragment.fragBase m0) :
+    ∀ q, scratchRet d Sr q → ¬ RtMem σ0 T sc.lines m0.dmem q := fun _ hq ↦
+  have hstk : StackOk m0 S := h.2.2.2.1.1
+  (rtMem_not_ret h (Fragment.callee_scratchRet hstk hSr hd hq)).2
+
 /-- **`transform`'s contract off `Bad` gives its run for a job** (`TransformRun`, at each `Ss'`): the job meets the
-contract's premises at the real `Ss`, `transform`'s stack is off `Bad` at each entry at the frame's base, and the
-window's claims are admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds of some
-memory: `TransformPre` gives it at each call. -/
-theorem TransformRun.of_off {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : BitVec 64} {off0 : Nat}
-    (htr : TransformSpecOff Bad rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob}
+contract's premises at the real `Ss`, `transform`'s stack is off `Bad` and `Fresh` at each entry at the frame's base,
+and the window's claims are admissible off `Bad` where `J` holds. `SinkJob.Steps` can use that the job's invariant holds
+of some memory: `TransformPre` gives it at each call. -/
+theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : BitVec 64} {off0 : Nat}
+    (htr : TransformSpecOnce Bad rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob}
     {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : (∃ d, j.Inv d) → j.Steps) (hcomp : j.Composes Jb H)
-    (hstk : ∀ d, rspOf d = Fragment.fragBase m0 → ∀ q, scratchRet d Sr q → ¬ Bad q)
+    (hstk : ∀ d, rspOf d = Fragment.fragBase m0 → ∀ q, scratchRet d Sr q → ¬ Bad q ∧ ¬ j.Fresh q)
     (hcode : ∀ b w buf ev tb σ lines d, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
-      SinkAdmissibleOff Bad Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H) :
+      SinkAdmissibleOnce Bad Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H) :
     TransformRun rt Sr Ss' T pool wp cell sc m0 msg j Jb H J :=
   fun b w buf ev tb σ lines d ⟨hb1, hw0, hwb, hd, hJ, hAw, hpre⟩ ↦
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink
       (hsteps ⟨_, hpre.2.2.2.2.1.1⟩) hcomp hAw d
-      ⟨hstk d hd, .inr ⟨⟨Ss', hpre⟩, hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩⟩
+      ⟨hstk d hd, ⟨Ss', hpre⟩, hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ⟩
 
 /-- **`J` fixes the window's buffer and the by-halves flag**: they are the pins'. -/
 theorem keep_pins (h1 : 1 ≤ codeLogOf m0) (hrw : 0 < rwOf m0) {lanes : Nat} {Model : JModel} {pin : JPins}
@@ -84,7 +92,8 @@ end
 
 #guard_axioms gap_in_hole
 #guard_axioms transform_stack_off
-#guard_axioms TransformRun.of_off
+#guard_axioms transform_stack_rt
+#guard_axioms TransformRun.of_once
 #guard_axioms keep_pins
 
 end ProverAsm.Commit.X64.Keep

@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 `sinkCodeStepsOnce_read` is `SinkCodeStepsOnce` for the published job `readJobP` on a window, with the boundaries
 `RunCall`, the sets `runRd` and `runWr`, and the segments `runSegs`. It has no premise on the `OnceLock`: the exclusion
-of `SinkCodeStepsOff` that was open (`OnceExcl`) is a theorem here (`runCall_excl`).
+of two calls that could both allocate is a theorem here (`runCall_excl`).
 
 - `RunCode`: where the code is, and the stack that each callee has.
 - `runSeg_zero` to `runSeg_five`, `runCall_seg`: the segments, one lemma for each boundary up to the claim.
