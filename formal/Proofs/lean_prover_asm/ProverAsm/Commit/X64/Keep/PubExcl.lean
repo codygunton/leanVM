@@ -7,9 +7,9 @@ import ProverAsm.Heavy
 # Which bytes two sink calls share at the boundaries `0` and `1`
 
 `SinkCodeSteps` asks two things of the access sets that this module reads at the boundaries `0` and `1`, for the sets
-`segRd` and `segWr`.
+`sinkRd` and `sinkWr`.
 
-- `atomicOnly`: no set holds a byte of a word of `L`. `segs_atomicOnly` proves it for `segL m0 C`, for words `C` that
+- `atomicOnly`: no set holds a byte of a word of `L`. `segs_atomicOnly` proves it for `sinkL m0 C`, for words `C` that
   are counters of the builder (`counterWords`).
 - `excl`: a job byte that one call may write is in no set of a concurrent call, but for the words `O`.
   `segs_excl` gives the exact answer outside the 24 bytes of the `OnceLock`, and `segs_excl_once` the one inside them.
@@ -21,7 +21,8 @@ premise of the field `start` says this. `SinkCallAt` puts the stack off the heap
 the start and is in none of the regions that `keepArena` names is in `keepArena`. A legal stack of a worker can be of
 bytes that are not data memory at the dispatch, and two workers can have the same place (`Placed`).
 
-**Inside the `OnceLock`** a call at boundary `0` has all 24 bytes in `segWr`, and each call has them in `segRd`. So the
+**Inside the `OnceLock`** a call at boundary `0` has all 24 bytes in `sinkWr`, and each call has them in `sinkRd`. So
+the
 conclusion of `excl` fails for each pair of calls with a writer at boundary `0`. The offsets are from the builder:
 
 - `288` to `303`: the initializer's closure writes the flags' pointer and their count (`Once.closureWr`);
@@ -80,9 +81,9 @@ theorem claimRd_cases [Kraken.Labels] {Ss : Nat} {m0 m : MachineData} {q : BitVe
   · exact Or.inr (Or.inr (Or.inr ⟨"calloc", by decide, _, hq, eq_add_of_inRange hq⟩))
 
 /-- The sets of the boundaries `0` and `1` are in `claimRd`. -/
-theorem segSets_claim [Kraken.Labels] {Ss : Nat} {m0 m : MachineData} {lr lw : SegSet} {c : Claim} {i : Nat}
+theorem sinkSets_claim [Kraken.Labels] {Ss : Nat} {m0 m : MachineData} {lr lw : SegSet} {c : Claim} {i : Nat}
     {σ : RtState} {b : Nat} (hb : b < 2) {s : DataMem × (Claim → MLoc)} {q : BitVec 64}
-    (hq : segRd Ss m0 lr c i σ m b s q ∨ segWr Ss m0 lw c i σ m b s q) : claimRd Ss m0 m q := by
+    (hq : sinkRd Ss m0 lr c i σ m b s q ∨ sinkWr Ss m0 lw c i σ m b s q) : claimRd Ss m0 m q := by
   match b, hb, hq with
   | 0, _, hq =>
     rcases hq with hq | hq
@@ -127,7 +128,7 @@ theorem segAt_stack {c : Claim} {i : Nat} {σ : RtState} {m : MachineData} {b : 
 
 /-! ## `atomicOnly` -/
 
-/-- **The field `atomicOnly`** at the boundaries `0` and `1`, for the words `segL m0 C`, `C` of the builder's nodes
+/-- **The field `atomicOnly`** at the boundaries `0` and `1`, for the words `sinkL m0 C`, `C` of the builder's nodes
 and counters (`counterWords_in` for the counters). A flag is in a live block of the heap, in `keepArena`. So it is off
 the call's stack, the header, the read bytes and the GOT slots. A counter is one of the job's bytes, off the header and
 the read bytes. -/
@@ -140,10 +141,10 @@ theorem segs_atomicOnly (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     {lr lw : SegSet} (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) {b : Nat} (hb : b < 2) (st : MachineState)
     (s : DataMem × (Claim → MLoc)) (q : BitVec 64)
     (hat : segAt rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w later c i σ m b st s)
-    (hq : segRd Ss m0 lr c i σ m b s q ∨ segWr Ss m0 lw c i σ m b s q) :
-    ¬ InWords (segL m0 C st.data.dmem) q := by
+    (hq : sinkRd Ss m0 lr c i σ m b s q ∨ sinkWr Ss m0 lw c i σ m b s q) :
+    ¬ InWords (sinkL m0 C st.data.dmem) q := by
   have h0 := segAt_entry hb hat
-  have hcases := claimRd_cases (segSets_claim hb hq)
+  have hcases := claimRd_cases (sinkSets_claim hb hq)
   obtain ⟨σ₁, hpre⟩ := h0.callPre h hS hps hfa
   obtain ⟨hrt, -, -, -, -, hInv, -, -, -, -, -, hsJ, hJo, hHl, -, -, -, -, -, -, hHS⟩ := id hpre
   obtain ⟨-, -, -, -, hgs, -⟩ := hrt
@@ -194,9 +195,9 @@ memory. The writer's facts are enough: its stack holds no byte of `readJ` and no
 theorem segs_excl {lr lw : SegSet} {c c' : Claim} {i i' : Nat} {σ σ' : RtState} {m m' : MachineData} {b b' : Nat}
     (hb : b < 2) (hb' : b' < 2) {st : MachineState} {s : DataMem × (Claim → MLoc)} {q : BitVec 64}
     (hat : segAt rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w later c i σ m b st s)
-    (hw : segWr Ss m0 lw c i σ m b s q) (hj : JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q)
+    (hw : sinkWr Ss m0 lw c i σ m b s q) (hj : JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q)
     (ho : ¬ InRange (off (frameAt m0 1344) 288) 24 q) :
-    (¬ segRd Ss m0 lr c' i' σ' m' b' s q ∧ ¬ segWr Ss m0 lw c' i' σ' m' b' s q) ∨
+    (¬ sinkRd Ss m0 lr c' i' σ' m' b' s q ∧ ¬ sinkWr Ss m0 lw c' i' σ' m' b' s q) ∨
       (scratchRet m Ss q ∧ scratchRet m' Ss q ∧ HeapAt (merkleHeap (frameAt m0 1344)) s.1 q) := by
   -- the byte is on the writer's stack
   have hs : scratchRet m Ss q := by
@@ -217,8 +218,8 @@ theorem segs_excl {lr lw : SegSet} {c c' : Claim} {i i' : Nat} {σ σ' : RtState
     · exact hnJ (readJ_hdr h1)
     · exact hnJ (readJ_of_read h1)
     · exact hnG l hl j hj e
-  exact Or.inl ⟨fun hr ↦ hn (segSets_claim (lr := lr) (lw := lw) hb' (Or.inl hr)),
-    fun hr ↦ hn (segSets_claim (lr := lr) (lw := lw) hb' (Or.inr hr))⟩
+  exact Or.inl ⟨fun hr ↦ hn (sinkSets_claim (lr := lr) (lw := lw) hb' (Or.inl hr)),
+    fun hr ↦ hn (sinkSets_claim (lr := lr) (lw := lw) hb' (Or.inr hr))⟩
 
 /-- **The conclusion of `excl` outside the `OnceLock`**, if the writer's stack is off the flags' block of the model's
 memory (`hoff`). No premise of the field `start` gives `hoff`. -/
@@ -226,9 +227,9 @@ theorem segs_excl_of_off {lr lw : SegSet} {c c' : Claim} {i i' : Nat} {σ σ' : 
     {b b' : Nat} (hb : b < 2) (hb' : b' < 2) {st : MachineState} {s : DataMem × (Claim → MLoc)} {q : BitVec 64}
     (hat : segAt rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w later c i σ m b st s)
     (hoff : ∀ q, scratchRet m Ss q → ¬ HeapAt (merkleHeap (frameAt m0 1344)) s.1 q)
-    (hw : segWr Ss m0 lw c i σ m b s q) (hj : JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q)
+    (hw : sinkWr Ss m0 lw c i σ m b s q) (hj : JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q)
     (ho : ¬ InRange (off (frameAt m0 1344) 288) 24 q) :
-    ¬ segRd Ss m0 lr c' i' σ' m' b' s q ∧ ¬ segWr Ss m0 lw c' i' σ' m' b' s q :=
+    ¬ sinkRd Ss m0 lr c' i' σ' m' b' s q ∧ ¬ sinkWr Ss m0 lw c' i' σ' m' b' s q :=
   (segs_excl hb hb' hat hw hj ho).resolve_right fun ⟨h1, _, h3⟩ ↦ hoff q h1 h3
 
 /-- **`excl` inside the `OnceLock`**: each of its 24 bytes is a job byte that a call at boundary `0` may write, that
@@ -236,8 +237,8 @@ another call at boundary `0` may read and write, and that another call at bounda
 `excl` is false for these bytes if two concurrent calls are at these boundaries at one state `s` of the model. -/
 theorem segs_excl_once {lr lw : SegSet} (c c' : Claim) (i i' : Nat) (σ σ' : RtState) (m m' : MachineData)
     (s : DataMem × (Claim → MLoc)) {q : BitVec 64} (hq : InRange (off (frameAt m0 1344) 288) 24 q) :
-    segWr Ss m0 lw c i σ m 0 s q ∧ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q ∧
-      (segRd Ss m0 lr c' i' σ' m' 0 s q ∧ segWr Ss m0 lw c' i' σ' m' 0 s q) ∧ segRd Ss m0 lr c' i' σ' m' 1 s q := by
+    sinkWr Ss m0 lw c i σ m 0 s q ∧ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q ∧
+      (sinkRd Ss m0 lr c' i' σ' m' 0 s q ∧ sinkWr Ss m0 lw c' i' σ' m' 0 s q) ∧ sinkRd Ss m0 lr c' i' σ' m' 1 s q := by
   have hw : ∀ m : MachineData, claimWr Ss m0 m q := fun _ ↦ Or.inr hq
   have hr : claimRd Ss m0 m' q := Or.inl (hw m')
   exact ⟨hw m, Or.inl (readJ_hdr (hdr_of_sub (o := mbFlagsPtr) (n := 24) (by decide) hq)), ⟨hr, hw m'⟩, hr⟩
@@ -248,7 +249,7 @@ end
 
 #guard_axioms counterWords_in
 #guard_axioms claimRd_cases
-#guard_axioms segSets_claim
+#guard_axioms sinkSets_claim
 #guard_axioms segAt_entry
 #guard_axioms segAt_stack
 #guard_axioms segs_atomicOnly
