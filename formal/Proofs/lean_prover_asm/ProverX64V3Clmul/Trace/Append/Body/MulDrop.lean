@@ -22,8 +22,10 @@ What the frees need is carried from what the chain has. At the job's memory (`MR
   so it is neither `dst` nor the tasks' block (`Fresh` bytes).
 
 `append_mdrop`: from `AtMCleared` to `.LBB507_213` (`AtMDropped`), each free unless its capacity is `0`; the table's bytes
-(`MTab`: `IN_TASK`, `0`, its `RowSet` words, its chunks, their buffer) as at the dispatch's end; the later tables' bytes
-(`mulKr`) as at the entry, not the runtime's; with two threads or more, `PoolWay`.
+(`MTab`: `IN_TASK`, `0`, its `RowSet` words, its chunks, their buffer) as at the dispatch's end; the later tables' fixed bytes
+(`mulKr`) as at the entry, not the runtime's, in no live block; the parts' blocks and the later tables' blocks (from
+`TabGap.later`) live, their bytes as at the entry (each free's block is neither: `XFree.live` erases only it); what the
+runtime's state keeps; the frame's words the next table reads; with two threads or more, `PoolWay`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -129,7 +131,7 @@ through the loop, the resize and the writes since. -/
 theorem MRaw.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
     (r : MRaw rt S C m σT dT σ hc cp dp dJ md) : PoolWay rt C m σ C.lines md.dmem := by
   have hP := h.toAppendCallPre
-  obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, -, hw⟩ := id hE
+  obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
   have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q → C.Hdr .mul q := fun {q} hq ↦ show InRange _ 32 q by
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
@@ -167,7 +169,7 @@ theorem MRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : ML
     (∀ q, InRange dp (8 * chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) q →
       Loose C.σ C.T C.lines C.regs m.dmem q) ∧
     (∀ q, InRange hv.ptr (32 * hv.cap.toNat) q → Loose C.σ C.T C.lines C.regs m.dmem q) := by
-  obtain ⟨hl, -, -, -, -, -, -, -, -, -, -, -, -, -, hw⟩ := id hE
+  obtain ⟨hl, -, -, -, -, -, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
   have wT := PoolWay.of_loop h hT (hw hT) hl
   have wL := hw hT
   have regsOf : ∀ {b q}, b ∈ C.sfBlks → InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q := fun hb hin ↦
@@ -209,10 +211,11 @@ theorem MRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : ML
     · exact wL.since.own q h1
     · exact unm wL h1
 
-/-- **A frame word below `F + 96` at the tasks' loop's end** is the inline path's: the resize keeps the frame, the job's words
-and the call's stack are above or below it, `IN_TASK` is not in it. -/
+/-- **A frame word off the job's words at the tasks' loop's end** (below `F + 96`, at `F + 128` or `F + 152`) is the inline
+path's: the resize keeps the frame, the job's words and the call's stack are apart from it, `IN_TASK` is not in it. -/
 theorem MRaw.frameW (h : AppendCallPre rt S Sw Sd C m) (r : MRaw rt S C m σT dT σ hc cp dp dJ md) {o v : Nat}
-    (hon : o + 8 ≤ 96) (hw : WordAt dT (slot C.F o) 8 v) : WordAt md.dmem (slot C.F o) 8 v := by
+    (hon : o + 8 ≤ 96 ∨ (128 ≤ o ∧ o + 8 ≤ 136) ∨ (152 ≤ o ∧ o + 8 ≤ 168)) (hw : WordAt dT (slot C.F o) 8 v) :
+    WordAt md.dmem (slot C.F o) 8 v := by
   have hF : FrameFit S C.F := h.frameFit
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
@@ -222,7 +225,8 @@ theorem MRaw.frameW (h : AppendCallPre rt S Sw Sd C m) (r : MRaw rt S C m σT dT
     (h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (h.low_scr hl')
   refine (r.a.word hF (by omega) hw).of_agree fun i hi ↦ ?_
   have hq := inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)
-  refine r.same _ fun h' ↦ h'.elim (slot_off_job hF hon hq).1 fun h' ↦ h'.elim (slot_off_job hF hon hq).2 fun hin ↦ ?_
+  refine r.same _ fun h' ↦ h'.elim (slot_off_job hF (by omega) hq).1 fun h' ↦ h'.elim (slot_off_job hF (by omega) hq).2
+    fun hin ↦ ?_
   have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
   exact itLow (e ▸ slot_range_low hF (by omega) hq)
 
@@ -249,9 +253,11 @@ variable [Host]
 /-- **After the `MUL` table's frees** (`.LBB507_213`, directive 13 of `mulDropSeg`, the next table's entry): the dispatch's end at
 `stE` (`AtMCleared`'s witnesses); `dst` freed from the runtime at `σ` to `σ1` and memory `d1`, or its capacity (the chunks' count)
 `0`; the tasks freed from there to `σF` and the machine's memory, or their capacity `0`; RSP `F`, RBX the `RowSet`, R14 the parts'
-array; the runtime's state at `σF`; the `MUL` table's bytes (`MTab`) as at the dispatch's end; the bytes the resize keeps
-(`mulKr`: the later tables' fixed bytes but `IN_TASK`) as at the entry and not the runtime's; with two threads or more,
-`PoolWay` at `σF`. -/
+array; what the runtime's state keeps at `σF` (`RsRt`); the `MUL` table's bytes (`MTab`) as at the dispatch's end, not the
+runtime's; the bytes the resize keeps (`mulKr`: the later tables' fixed bytes but `IN_TASK`) as at the entry, not the runtime's,
+in no live block; `IN_TASK` in no live block; the parts' blocks and the later tables' blocks live, their bytes as at the entry;
+the frame's words the next table reads (`IN_TASK`'s address, the `RowSet`, the parts, their end and count); with two threads or
+more, `PoolWay` at `σF`. -/
 def AtMDropped (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ (σT : RtState) (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
     (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem) (md : MachineData) (d203 : DataMem) (stE : MachineState)
@@ -267,9 +273,15 @@ def AtMDropped (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData)
     ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ st.data.dmem = d1) ∨
       (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF st.data.dmem (hv.ptr, 32 * hv.cap.toNat))) ∧
     st.pc = Host.addrOf (K0 + b260Offset) ∧ reg st.data .rsp = C.F ∧ st.data.df = false ∧ reg st.data .rbx = C.sf ∧
-    reg st.data .r14 = (C.Q .mul).pp ∧ RtAt rt σF st.data.dmem ∧
-    (∀ q, MTab C hc cp q → st.data.dmem.get? q = stE.data.dmem.get? q) ∧
-    (∀ q, mulKr C m q → st.data.dmem.get? q = m.dmem.get? q ∧ ¬ σF.own q) ∧
+    reg st.data .r14 = (C.Q .mul).pp ∧ RsRt rt S m C.F (fun _ ↦ False) (mulCtx C σT dT).hb σF st.data.dmem ∧
+    (∀ q, MTab C hc cp q → st.data.dmem.get? q = stE.data.dmem.get? q ∧ ¬ σF.own q) ∧
+    (∀ q, mulKr C m q → st.data.dmem.get? q = m.dmem.get? q ∧ ¬ σF.own q ∧ ¬ InLive σF q) ∧ ¬ InLive σF C.it ∧
+    (∀ b, (b ∈ C.Bp ∨ ∃ t, Tbl.mul.idx < t.idx ∧ b ∈ C.sfBlk t) →
+      b ∈ σF.live ∧ ∀ q, InRange b.1 b.2 q → st.data.dmem.get? q = m.dmem.get? q) ∧
+    WordAt st.data.dmem (slot C.F 8) 8 C.it.toNat ∧ WordAt st.data.dmem (slot C.F 80) 8 C.sf.toNat ∧
+    WordAt st.data.dmem (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧
+    WordAt st.data.dmem (slot C.F 128) 8 ((C.Q .mul).ent (C.Q .mul).P).toNat ∧
+    WordAt st.data.dmem (slot C.F 152) 8 (C.Q .mul).P ∧
     (2 ≤ C.T → PoolWay rt C m σF C.lines st.data.dmem)
 
 end
@@ -293,7 +305,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   have hF : FrameFit S C.F := hP.frameFit
   have hla0 := hP.pre.2.2.1
   obtain ⟨J, offOf, itNL, hdrNL, cl, -⟩ := r.jobSt hP hE
-  obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, hcapT, hw⟩ := id hE
+  obtain ⟨hl, -, -, -, -, g, -, -, hwtlsT, hwsfT, -, hwppT, -, hcapT, hw, hlastT, hPT⟩ := id hE
   have hcon := (tabCtx rfl hP J).hc
   have la : LiveApart σ md.dmem := J.la
   have rtM : RtAt rt σ md.dmem := r.rtAt hP hE
@@ -369,7 +381,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     ⟨rtE, fun q hq ↦ ⟨hkE q (r.kept q (a.rs.lowOk q hq).1), (a.rs.lowOk q hq).2⟩,
       fun q hq ↦ ⟨hkE q (r.kept q (a.rs.hdrOk q hq).1), (a.rs.hdrOk q hq).2⟩, fun _ h ↦ h.elim⟩
   -- The frame's words at the dispatch's end: as at the inline path.
-  have fw : ∀ {o v : Nat}, 48 ≤ o → o + 8 ≤ 168 → WordAt md.dmem (slot C.F o) 8 v →
+  have fw : ∀ {o v : Nat}, o + 8 ≤ 32 ∨ 48 ≤ o → o + 8 ≤ 168 → WordAt md.dmem (slot C.F o) 8 v →
       WordAt st.data.dmem (slot C.F o) 8 v := fun {o v} ho1 ho2 hw' ↦ hw'.of_agree fun i hi ↦ hsE _ fun hq ↦ by
     have hlow : low C.F S (slot C.F o + BitVec.ofNat 64 i) :=
       slot_range_low hF (o := o) (n := 8) (by omega) (inRange_off0 hi (by decide))
@@ -384,7 +396,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   have hc64 : N < 2 ^ 64 := by rw [hN]; unfold chunksOf; omega
   have hcw : WordAt st.data.dmem (slot C.F 104) 8 N := fw (by omega) (by omega) r.words.dcap
   have hpw : WordAt st.data.dmem (slot C.F 112) 8 dp.toNat := fw (by omega) (by omega) r.words.dptr
-  have htc : WordAt st.data.dmem (slot C.F 56) 8 hv.cap.toNat := fw (by omega) (by omega) (r.frameW hP (by omega) hcapT)
+  have htc : WordAt st.data.dmem (slot C.F 56) 8 hv.cap.toNat := fw (by omega) (by omega) (r.frameW hP (.inl (by omega)) hcapT)
   have htp : WordAt st.data.dmem (slot C.F 64) 8 hv.ptr.toNat := fw (by omega) (by omega) J.ptr
   have hl1 : N ≠ 0 → (dp, 8 * N) ∈ σ.live := fun h0 ↦ r.dst.live (Nat.pos_of_ne_zero h0)
   -- The tasks' block.
@@ -459,6 +471,75 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
           · exact hnH h''
           · exact hnl ⟨_, hbufM (by unfold InRange at hin; omega), hin⟩
     refine ⟨e2.trans e, hkE q (by rw [e]; exact hm0), ho, hlo, fun hd ↦ hnl (dstL hd), fun ht' ↦ hnl ⟨_, (tasksB ht').1, ht'⟩⟩
+  -- The parts' blocks and the later tables' blocks: live since `σL`, none of the `MUL` table's places, their bytes as at the
+  -- entry at the dispatch's end.
+  have hii : InRange C.it 1 C.it := by
+    show (C.it - C.it).toNat < 1
+    rw [BitVec.sub_self]
+    decide
+  have fxIt := hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
+  have selfB : ∀ {b : BitVec 64 × Nat}, 0 < b.2 → InRange b.1 b.2 b.1 := fun {b} h0 ↦ by unfold InRange; simp; omega
+  have laterB : ∀ b, (b ∈ C.Bp ∨ ∃ t, Tbl.mul.idx < t.idx ∧ b ∈ C.sfBlk t) →
+      b ∈ C.σ.live ∧ b ∈ σL.live ∧ b ∈ σT.live ∧ b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q →
+        ¬ InRegions ((C.hc0 .mul).block 24) q ∧ (∀ c < C.c0 .mul, ¬ InRange (C.cp0 .mul c) Tbl.mul.cb q) ∧
+        st.data.dmem.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome := by
+    intro b hb
+    obtain ⟨hbL, hbm⟩ : b ∈ σL.live ∧ ∀ q, InRange b.1 b.2 q → m0.dmem.get? q = m.dmem.get? q := by
+      rcases hb with hb | ⟨t', ht', hb⟩
+      · exact g.parts b hb
+      · exact g.later t' ht' b hb
+    have hb0 : b ∈ C.σ.live := by
+      rcases hb with hb | ⟨t', -, hb⟩
+      · exact hP.blk_live (List.mem_append_right _ hb)
+      · exact hP.blk_live (List.mem_append_left _ (List.mem_flatMap.mpr ⟨t', by cases t' <;> simp [Tbl.all], hb⟩))
+    -- None of the `MUL` table's old buffer and old chunks.
+    have notW : ∀ q, InRange b.1 b.2 q → ¬ InRegions ((C.hc0 .mul).block 24) q ∧
+        ∀ c < C.c0 .mul, ¬ InRange (C.cp0 .mul c) Tbl.mul.cb q := by
+      intro q hq
+      rcases hb with hb | ⟨t', ht', hb⟩
+      · refine ⟨fun ⟨b', hb', hin⟩ ↦ inRange_live_apart hla0 hb0 (oldBlk hb')
+          (fun e ↦ hP.bpOther b hb (e ▸ CallG.mem_sfBlks (CallG.buf_sfBlk hb'))) hq hin, fun c hc hin ↦ ?_⟩
+        have hcm : (C.cp0 .mul c, Tbl.mul.cb) ∈ C.sfBlks := CallG.mem_sfBlks (List.mem_append_right _
+          (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩))
+        exact inRange_live_apart hla0 hb0 (hP.blk_live (List.mem_append_left _ hcm))
+          (fun e ↦ hP.bpOther b hb (e ▸ hcm)) hq hin
+      · have hne : t' ≠ .mul := fun e ↦ by subst e; simp at ht'
+        have wrT : TG.Wr t' C.sf ((C.ghost m.dmem).g t') q := by
+          rcases List.mem_append.mp hb with hb' | hb'
+          · exact .inr (.inl ⟨b, hb', hq⟩)
+          · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hb'
+            exact .inr (.inr ⟨c, List.mem_range.mp hc, hq⟩)
+        have wr := (append_call_pre hP).wrApart t' .mul q hne wrT
+        exact ⟨fun h' ↦ wr (.inr (.inl h')), fun c hc h' ↦ wr (.inr (.inr ⟨c, hc, h'⟩))⟩
+    have hpos : 0 < b.2 := (hla0.2.2 _ hb0).2.2.2.2.1
+    have hbT := hl.liveL b hbL
+    have hbJ : b ∈ σ.live := a.blk b hbT fun hbo ↦ (notW _ (selfB hpos)).1 ⟨b, hbo, selfB hpos⟩
+    refine ⟨hb0, hbL, hbT, hbJ, fun q hq ↦ ⟨(notW q hq).1, (notW q hq).2, ?_, (hP.live_ok hb0 hq).2.2⟩⟩
+    have hqL : InLive σL q := ⟨b, hbL, hq⟩
+    have hm0 := InLive.mapped hl.laL hqL
+    have hlo : ¬ low C.F S q := fun hlw ↦ hP.stackLive q (hP.low_scr hlw) ⟨b, hb0, hq⟩
+    have hit' : ¬ InRange C.it 1 q := fun hin ↦ by
+      have e := eq_of_inRange_one hin
+      subst e
+      exact fxIt.2.2.1 ⟨b, hb0, hq⟩
+    have hdT : dT.get? q = m0.dmem.get? q :=
+      hl.same q fun h' ↦ h'.elim hlo fun h' ↦ h'.elim (InLive.not_own hl.laL hqL) (isSome_not_isNone hm0)
+    have hJ : dJ.get? q = dT.get? q := (a.fixed q ⟨b, hbT, hq⟩ (notW q hq).1).2.2
+    have hmd : md.dmem.get? q = dJ.get? q :=
+      r.same q fun h' ↦ h'.elim (fun h' ↦ hlo (jobW_low hF h')) fun h' ↦ h'.elim (fun h' ↦ hlo (callSt_low hF h')) hit'
+    have hE' : st.data.dmem.get? q = md.dmem.get? q := hsE q fun hW ↦ by
+      rcases (wr2 q hW).2.2.2 with w | ⟨c, hcN, hin⟩ | w | w | w
+      · exact hlo w
+      · by_cases hc0 : c < C.c0 .mul
+        · rw [a.old c hc0] at hin
+          exact (notW q hq).2 c hc0 hin
+        · exact (notW q hq).1 (a.new c (by show C.c0 .mul ≤ c; omega) hcN q hin ⟨b, hbT, hq⟩)
+      · exact fxIt.2.2.1 (by have e := eq_of_inRange_one w; subst e; exact ⟨b, hb0, hq⟩)
+      · exact (hP.fixed q (.inl (.inl ⟨.mul, .inl w⟩))).2.2.1 ⟨b, hb0, hq⟩
+      · have hc0 : hc.cap ≠ 0 := fun e ↦ by rw [e] at w; unfold InRange at w; simp at w
+        exact (a.fixed q ⟨b, hbT, hq⟩ (notW q hq).1).2.1
+          ⟨(hc.ptr, 24 * hc.cap.toNat), by simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton], w⟩
+    exact hE'.trans (hmd.trans (hJ.trans (hdT.trans (hbm q hq))))
   have hp := mulDropSeg_placed hcode
   have e44 : b250Offset + 44 = b256Offset + 2 := by decide
   have hpc' : st.pc = Host.addrOf (K0 + b256Offset + 2) := by rw [hpc, Nat.add_assoc, e44, ← Nat.add_assoc]
@@ -496,28 +577,79 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
   refine (xd_103G mulDropCode hp hfree hry hr1 hpc1 hrsp1 hdf1 (hv.cap.isLt) htc1 htp1 hl2).mono fun st2 hst2 ↦ ?_
   obtain ⟨hpc2, hrsp2, hdf2, hrbx2, hr142, hcase2⟩ := hst2
   have e13 : b256Offset + 13 = b260Offset := by decide
-  obtain ⟨σF, hrtF, htask, keep2⟩ : ∃ σF, RtAt rt σF st2.data.dmem ∧
+  obtain ⟨σF, hrF, htask, keep2⟩ : ∃ σF, RsRt rt S m C.F (fun _ ↦ False) (mulCtx C σT dT).hb σF st2.data.dmem ∧
       ((hv.cap.toNat = 0 ∧ σF = σ1 ∧ st2.data.dmem = st1.data.dmem) ∨
         (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 st1.data.dmem σF st2.data.dmem (hv.ptr, 32 * hv.cap.toNat))) ∧
       ∀ q, (st1.data.dmem.get? q).isSome → ¬ σ1.own q → ¬ low C.F S q → ¬ InRange hv.ptr (32 * hv.cap.toNat) q →
         st2.data.dmem.get? q = st1.data.dmem.get? q ∧ ¬ σF.own q := by
-    rcases hcase2 with ⟨h0, hd⟩ | ⟨h0, σF, x, -⟩
-    · exact ⟨σ1, hd ▸ hr1.rt, .inl ⟨h0, rfl, hd⟩, fun q _ ho _ _ ↦ ⟨by rw [hd], ho⟩⟩
-    · exact ⟨σF, x.rt, .inr ⟨h0, x⟩, fun q h1 h2 h3 h4 ↦
+    rcases hcase2 with ⟨h0, hd⟩ | ⟨h0, σF, x, hrF⟩
+    · exact ⟨σ1, hd ▸ hr1, .inl ⟨h0, rfl, hd⟩, fun q _ ho _ _ ↦ ⟨by rw [hd], ho⟩⟩
+    · exact ⟨σF, hrF, .inr ⟨h0, x⟩, fun q h1 h2 h3 h4 ↦
         ⟨(x.keepAt h1 h2 (stkLow h3) h4).1, (x.keepAt h1 h2 (stkLow h3) h4).2.2⟩⟩
+  -- The live blocks after the frees: `σ`'s but the freed ones.
+  have sub1 : ∀ b ∈ σ1.live, b ∈ σ.live := fun b hb ↦ by
+    rcases hdst with ⟨-, rfl, -⟩ | ⟨-, x⟩
+    · exact hb
+    · rw [x.live] at hb; exact List.mem_of_mem_erase hb
+  have subF : ∀ b ∈ σF.live, b ∈ σ.live := fun b hb ↦ by
+    rcases htask with ⟨-, rfl, -⟩ | ⟨-, x⟩
+    · exact sub1 b hb
+    · rw [x.live] at hb; exact sub1 b (List.mem_of_mem_erase hb)
+  have notLiveF : ∀ q, ¬ InLive σ q → ¬ InLive σF q := fun q hn ⟨b, hb, hin⟩ ↦ hn ⟨b, subF b hb, hin⟩
+  -- A frame's word at the inline path: at the frees' end.
+  have fin : ∀ {o v : Nat}, o + 8 ≤ 32 ∨ 48 ≤ o → o + 8 ≤ 168 → WordAt md.dmem (slot C.F o) 8 v →
+      WordAt st2.data.dmem (slot C.F o) 8 v := fun {o v} ho1 ho2 hw' ↦ by
+    have hwE := fw ho1 ho2 hw'
+    have hw1 : WordAt st1.data.dmem (slot C.F o) 8 v := by
+      rcases hdst with ⟨-, -, hd⟩ | ⟨h0, x⟩
+      · rw [hd]; exact hwE
+      · exact x.frameWord hF hrE (hl1 h0) ho2 hwE
+    rcases hcase2 with ⟨-, hd⟩ | ⟨h0, σF', x, -⟩
+    · rw [hd]; exact hw1
+    · exact x.frameWord hF hr1 (hl2 h0) ho2 hw1
   refine ⟨σT, dT, m0, σL, hv, σ, hc, cp, dp, dJ, md, d203, st, σ1, st1.data.dmem, σF, hE, r, hk, hm, hx, ?_, htask,
-    by rw [hpc2, Nat.add_assoc, e13], hrsp2, hdf2, hrbx2.trans (hrbx1.trans hrbx), hr142.trans (hr141.trans hr14), hrtF,
-    fun q hq ↦ ?_, fun q hq ↦ ?_, fun hT ↦ ?_⟩
+    by rw [hpc2, Nat.add_assoc, e13], hrsp2, hdf2, hrbx2.trans (hrbx1.trans hrbx), hr142.trans (hr141.trans hr14), hrF,
+    fun q hq ↦ ?_, fun q hq ↦ ?_, notLiveF _ (r.fixedOff hP hE (.inr hii)).2.1, fun b hb ↦ ?_,
+    fin (by omega) (by omega) (r.frameW hP (by omega) hwtlsT), fin (by omega) (by omega) (r.frameW hP (by omega) hwsfT),
+    fin (by omega) (by omega) (r.frameW hP (by omega) hwppT), fin (by omega) (by omega) (r.frameW hP (by omega) hlastT),
+    fin (by omega) (by omega) (r.frameW hP (by omega) hPT), fun hT ↦ ?_⟩
   · rcases hdst with ⟨h0, e, hd⟩ | ⟨h0, x⟩
     · exact .inl ⟨h0, e, hd⟩
     · exact .inr ⟨h0, x⟩
   · obtain ⟨h1, h2, h3, h4, h5⟩ := tabOff q hq
     obtain ⟨e1, e2, e3⟩ := keep1 q h1 h2 h3 h4
-    exact (keep2 q e2 e3 h3 h5).1.trans e1
+    exact ⟨(keep2 q e2 e3 h3 h5).1.trans e1, (keep2 q e2 e3 h3 h5).2⟩
   · obtain ⟨e0, h1, h2, h3, h4, h5⟩ := keepE q hq
     obtain ⟨e1, e2, e3⟩ := keep1 q h1 h2 h3 h4
     obtain ⟨e4, e5⟩ := keep2 q e2 e3 h3 h5
-    exact ⟨e4.trans (e1.trans e0), e5⟩
+    exact ⟨e4.trans (e1.trans e0), e5, notLiveF q (r.keepK hP hE hq).2.2.2⟩
+  · -- A later block: live at `σ`, neither `dst`'s nor the tasks' block; its bytes kept by the frees.
+    obtain ⟨-, hbL, hbT, hbJ, hbq⟩ := laterB b hb
+    have offD : ∀ q, InRange b.1 b.2 q → ¬ InRange dp (8 * N) q := fun q hq hd ↦
+      (r.dst.off q hd).2 ⟨⟨b, hbT, hq⟩, (hbq q hq).1⟩
+    have offT : ∀ q, InRange b.1 b.2 q → ¬ InRange hv.ptr (32 * hv.cap.toNat) q := fun q hq ht' ↦ by
+      have hc0 : hv.cap ≠ 0 := fun e ↦ by rw [e] at ht'; unfold InRange at ht'; simp at ht'
+      have hmem : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := by
+        simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
+      exact (hl.freshT q ⟨_, hmem, ht'⟩).elim (InLive.not_own hl.laL ⟨b, hbL, hq⟩)
+        (isSome_not_isNone (InLive.mapped hl.laL ⟨b, hbL, hq⟩))
+    have hpos : 0 < b.2 := (hla0.2.2 _ (laterB b hb).1).2.2.2.2.1
+    have kb : ∀ q, InRange b.1 b.2 q → st2.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
+      have h1 : (st.data.dmem.get? q).isSome := by rw [(hbq q hq).2.2.1]; exact (hbq q hq).2.2.2
+      have h2 : ¬ σ.own q := InLive.not_own la ⟨b, hbJ, hq⟩
+      have h3 : ¬ low C.F S q := fun hlw ↦ (J.lowOk q hlw).2 ⟨b, hbJ, hq⟩
+      obtain ⟨e1, e2, e3⟩ := keep1 q h1 h2 h3 (offD q hq)
+      exact ((keep2 q e2 e3 h3 (offT q hq)).1.trans e1).trans (hbq q hq).2.2.1
+    have hb1 : b ∈ σ1.live := by
+      rcases hdst with ⟨-, rfl, -⟩ | ⟨-, x⟩
+      · exact hbJ
+      · rw [x.live]
+        exact (List.mem_erase_of_ne fun e ↦ offD b.1 (selfB hpos) (by rw [e]; exact selfB (by rw [← e]; exact hpos))).mpr hbJ
+    refine ⟨?_, kb⟩
+    rcases htask with ⟨-, rfl, -⟩ | ⟨-, x⟩
+    · exact hb1
+    · rw [x.live]
+      exact (List.mem_erase_of_ne fun e ↦ offT b.1 (selfB hpos) (by rw [e]; exact selfB (by rw [← e]; exact hpos))).mpr hb1
   · -- The pool's way: the writes since the inline path, then each free.
     obtain ⟨-, lch, lbf, lds, ltk⟩ := r.loose h hT hE
     have wT := PoolWay.of_loop h hT (hw hT) hl
@@ -578,7 +710,7 @@ theorem mul_xdropped_drop (hcode : Placed code K0) (hgrow : GrowOneSpecFor event
 theorem AtMDropped.inTask {st : MachineState} (hs : AtMDropped K0 rt S C m st) : WordAt st.data.dmem C.it 1 0 := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, stE, _, _, _, -, -, -, -, hx, -, -, -, -, -, -, -, -, htab, -⟩ := hs
   obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := hx
-  exact hit.of_agree fun i hi ↦ htab _ (.inl (inRange_off0 hi (by decide)))
+  exact hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1
 
 end
 

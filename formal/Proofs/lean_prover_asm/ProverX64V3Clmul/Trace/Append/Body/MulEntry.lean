@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Trace.Append.Body.XDropEnd
 public import ProverX64V3Clmul.Trace.Append.Body.MulLoop
+public import ProverX64V3Clmul.Trace.Append.Body.TblEnt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.MulLoop
@@ -12,8 +13,8 @@ public meta import ProverX64V3Clmul.Trace.Append.Body.MulLoop
 At `.LBB507_105` (`mulTSeg` directive 0, `AtXDropped`), `RowSet::append` resets the tasks' `Vec` (`F + 56` to `F + 72`: `0`, `8`,
 `0`), stores the `MUL` table's length (the `RowSet`'s word at `+ 56`) at `F + 16` as `end`, and tests the parts' count at `F + 152`:
 with none, to the tasks' end (`TEnd .mul`, directive 56), else to part `0`'s head (`TOut .mul`, directive 17), R14 the parts'
-array, RAX the tasks' pointer `8`, RBP `0` (`append_mulStart`, walk `wMul0`). From there `part_loop` with `mul_loopCode` runs the
-`MUL` table's tasks' loop to its end or a stop (`append_mulTasks`).
+array, RAX the tasks' pointer `8`, RBP `0` (`append_mulStart`: `tbl_entry` at `mul_entCode`, `TblEnt.lean`). From there
+`part_loop` with `mul_loopCode` runs the `MUL` table's tasks' loop to its end or a stop (`append_mulTasks`).
 
 `TOut` and `TEnd` are taken against the machine at `.LBB507_105` (`m0`, the runtime at `σL`): the loop's kept bytes are the `MUL`
 table's parts' words (`PartsBytes`), none in no live block, no block kept live. `THyp` holds there: the parts' words are the
@@ -33,10 +34,6 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 @[expose] public section
 
-/-- At `.LBB507_105`: region 0 the frame from the return slot, region 1 the `MUL` table's length in the `RowSet` (RBX the
-`RowSet`), read-only. -/
-def mul0S : SState := initRo [1] [176, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 (-56))] [] [] []
-
 /-- **The bytes the `MUL` table's resize keeps**: its resize's (`Krd .mul`: the fixed bytes but the `RowSet` words of the `XOR`
 and `MUL` tables) but `IN_TASK`, which the `XOR` table's publication writes. -/
 def mulKr [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -45,17 +42,23 @@ def mulKr [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :
 /-- **What the `MUL` table's resize needs at `.LBB507_105`** (the machine `m0`, the runtime `σL`) and `MulStart` does not
 carry, against the entry `m`, the bytes `K` that the resize keeps; and the parts' blocks, live at `σL`, their bytes as at the
 entry (what the `MUL` table's job reads of the parts). -/
-structure MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) :
-    Prop where
-  hdrOff : ∀ q, C.Hdr .mul q → ¬ σL.own q ∧ ¬ InLive σL q
-  buf : ∀ q, InRegions ((C.hc0 .mul).block 24) q → m0.dmem.get? q = m.dmem.get? q ∧ ¬ σL.own q
-  bufLive : ∀ b ∈ (C.hc0 .mul).block 24, b ∈ σL.live
-  chunks : ∀ c < C.c0 .mul, (C.cp0 .mul c, Tbl.mul.cb) ∈ σL.live
+structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
+    (K : BitVec 64 → Prop) : Prop where
+  hdrOff : ∀ q, C.Hdr t q → ¬ σL.own q ∧ ¬ InLive σL q
+  buf : ∀ q, InRegions ((C.hc0 t).block 24) q → m0.dmem.get? q = m.dmem.get? q ∧ ¬ σL.own q
+  bufLive : ∀ b ∈ (C.hc0 t).block 24, b ∈ σL.live
+  chunks : ∀ c < C.c0 t, (C.cp0 t c, t.cb) ∈ σL.live
   keep : ∀ q, K q → m0.dmem.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σL.own q ∧ ¬ InLive σL q
   keepLow : ∀ q, K q → ¬ low C.F S q
-  keepHdr : ∀ q, K q → ¬ hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q
+  keepHdr : ∀ q, K q → ¬ hdr (C.sf + BitVec.ofNat 64 t.H) q
   parts : ∀ b ∈ C.Bp, b ∈ σL.live ∧ ∀ q, InRange b.1 b.2 q → m0.dmem.get? q = m.dmem.get? q
   itOff : ¬ InLive σL C.it
+  later : ∀ t' : Tbl, t.idx < t'.idx → ∀ b ∈ C.sfBlk t', b ∈ σL.live ∧
+    ∀ q, InRange b.1 b.2 q → m0.dmem.get? q = m.dmem.get? q
+
+/-- `TabGap` for the `MUL` table. -/
+abbrev MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) : Prop :=
+  TabGap .mul S C m m0 σL K
 
 section
 variable [Host]
@@ -98,18 +101,10 @@ end
 
 set_option Elab.async false
 
-sym_walk wMul0 := run mulTSeg (jumpTable mulTSeg) Tbl.mul.cutsT 0 mul0S
 
 public section
 
 /-! ## Arithmetic -/
-
-theorem add56_neg56 (x : BitVec 64) : x + BitVec.ofNat 64 56 + BitVec.ofInt 64 (-56) = x := by
-  rw [BitVec.add_assoc, show BitVec.ofNat 64 56 + BitVec.ofInt 64 (-56) = 0#64 by decide, BitVec.add_zero]
-
-theorem idx_zero (Q : Parts) : Q.idx 0 0 = 0 := by simp [Parts.idx, Parts.chunksBefore]
-
-theorem rowsBefore_zero (Q : Parts) : Q.rowsBefore 0 0 = 0 := by simp [Parts.rowsBefore]
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
@@ -479,7 +474,7 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dX
         exact inRange_live_apart hla0 hl0 (h.live _ (List.mem_append_left _ hmem)).1
           (fun e ↦ h.bpOther b hb (e ▸ hmem)) hq hq'
   refine ⟨fun q hq ↦ ?_, fun q ⟨b, hb, hin⟩ ↦ ?_, fun b hb ↦ ?_, fun c hc ↦ ?_, fun q hq ↦ ?_, fun q hq hlo ↦ ?_,
-    fun q hq hh ↦ ?_, fun b hb ↦ ?_, ?_⟩
+    fun q hq hh ↦ ?_, fun b hb ↦ ?_, ?_, fun t' ht' b hb ↦ ?_⟩
   · -- The header: safe, fixed.
     have hfx := h.fixed q (.inl (.inl ⟨.mul, .inl hq⟩))
     have hnw := hA.wrApart .mul .xor q (by decide) (.inl hq)
@@ -519,27 +514,24 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dX
       decide
     have fx := h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
     exact notLiveF fx.1 fx.2.1 fx.2.2.1
-
-end
-
-section
-variable [Host] {F : BitVec 64}
-
-/-- `wMul0`'s writes are the frame's words at `F + 16`, `F + 56`, `F + 64` and `F + 72`: no other byte of the frame. -/
-theorem mul0_unw {S : Nat} (hF : FrameFit S F) {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d)
-    (hwf : env.WFRo) (hb0 : env.regions[0]? = some (F - 8#64, 176))
-    (hmem : S'.mem = [⟨0, 24, 8, .load 1 0 8⟩, ⟨0, 80, 8, .lit 0⟩, ⟨0, 72, 8, .lit 8⟩, ⟨0, 64, 8, .lit 0⟩])
-    {o i : Nat} (ho : o + 8 ≤ 16 ∨ (24 ≤ o ∧ o + 8 ≤ 56) ∨ 80 ≤ o) (ho' : o + 8 ≤ 168) (hi : i < 8) :
-    d.dmem.get? (slot F o + BitVec.ofNat 64 i) = env.mem0.get? (slot F o + BitVec.ofNat 64 i) := by
-  have hfb := hF.fb
-  have hlo := hF.lo
-  have e := hF.slot_toNat (o := o) (by omega)
-  have hh := hF.hi
-  have ea : (slot F o + BitVec.ofNat 64 i).toNat = F.toNat + o + i := by rw [toNat_add_ofNat _ _ (by omega), e]
-  refine hm.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ ?_
-  rw [hmem] at hw
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-  rcases hw with rfl | rfl | rfl | rfl <;> (rw [hb0] at hb; cases hb; dsimp only at h1 h2; rw [ea, hfb] at h1 h2; omega)
+  · -- A later table's blocks: live at the entry, safe (none of the `XOR` table's places), live at `σF`, as at the entry.
+    have hsf : b ∈ C.sfBlks := List.mem_flatMap.mpr ⟨t', by cases t' <;> simp [Tbl.all], hb⟩
+    have hbl := h.blk_live (List.mem_append_left _ hsf)
+    have hne : t' ≠ .xor := fun e ↦ by subst e; simp [Tbl.idx] at ht'
+    have wrT : ∀ {q}, InRange b.1 b.2 q → TG.Wr t' C.sf ((C.ghost m.dmem).g t') q := fun {q} hin ↦ by
+      rcases List.mem_append.mp hb with hb' | hb'
+      · exact .inr (.inl ⟨b, hb', hin⟩)
+      · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hb'
+        exact .inr (.inr ⟨c, List.mem_range.mp hc, hin⟩)
+    have bSafe : ∀ {q}, InRange b.1 b.2 q → XSafe S C m q := fun {q} hin ↦ by
+      have lk := h.live_ok hbl hin
+      have wr := hA.wrApart t' .xor q hne (wrT hin)
+      exact ⟨lk.2.2, lk.2.1, lk.1, fun h' ↦ wr (.inl h'), fun h' ↦ wr (.inr (.inl h')),
+        fun c hc h' ↦ wr (.inr (.inr ⟨c, hc, h'⟩)),
+        fun hit ↦ (h.fixed q (.inl (CallG.fixed_of (.inr (.inr (.inl hit)))))).2.2.1 ⟨b, hbl, hin⟩⟩
+    have hpos : 0 < b.2 := (hla0.2.2 _ hbl).2.2.2.2.1
+    have xs := bSafe (self hpos)
+    exact ⟨liveF hbl (self hpos) xs.mapped xs.notOwn xs.notBuf, fun q hq ↦ (hkeep q (bSafe hq)).1⟩
 
 end
 
@@ -661,47 +653,6 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     exact inRange_off0 (by omega) (by decide)
   have hlenF : WordAt st.data.dmem (C.sf + BitVec.ofNat 64 56) 8 (C.start .mul) :=
     (hP.len .mul).of_agree fun i hi ↦ (keepS (hdrSafe _ (hdr56 i hi))).1
-  have hsfNw := hP.sfNw
-  have hlenNw : NoWrap (C.sf + BitVec.ofNat 64 56) 8 := by
-    unfold NoWrap at hsfNw ⊢
-    rw [toNat_add_ofNat _ _ (by omega)]
-    omega
-  have hst := hP.rowsLt .mul
-  have hP64 := hP.P64
-  -- The walk.
-  have hp := mulTSeg_placed hcode
-  let env : Env := { Env.ofMachine st.data [(C.F - 8#64, 176), (C.sf + BitVec.ofNat 64 56, 8)] with roRegions := [1] }
-  have hap : Apart (C.F - 8#64) 176 (C.sf + BitVec.ofNat 64 56) 8 :=
-    apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-      (hP.fixed _ (.inl (.inl ⟨.mul, .inl (hdr56 i hi)⟩))).2.2.2.1 (hP.low_scr (low_of_frame hF hin))
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ (hrF.lowOk _ (frame_low hF hi)).1, hF.noWrap⟩,
-      ⟨fun i hi ↦ (keepS (hdrSafe _ (hdr56 i hi))).2.1, hlenNw⟩, trivial⟩ ?_
-    intro r r' b b' n n' hr hne h1 h2
-    have hr2 : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
-    have hr2' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
-    have hr0 : r = 0 := by
-      simp only [env, List.mem_cons, List.not_mem_nil, or_false] at hr
-      omega
-    subst hr0
-    cases h1
-    obtain rfl : r' = 1 := by omega
-    cases h2
-    exact hap
-  have hm0 : Match env mul0S st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
-    · show reg st.data .rsp = C.F - 8#64 + BitVec.ofInt 64 8
-      rw [hrsp, fb_add8]
-    · show reg st.data .rbx = C.sf + BitVec.ofNat 64 56 + BitVec.ofInt 64 (-56)
-      rw [hrbx, add56_neg56]
-  have hlen : env.load 1 0 8 = BitVec.ofNat 64 (C.start .mul) := eval_load (by rw [add_ofNat_zero]; exact hlenF)
-  have h152 : env.load 0 160 8 = BitVec.ofNat 64 C.P := frame_load (env := env) rfl rfl hwP
-  have hcond : (SBool.cmp .eq .W64 (.load 0 160 8) (.lit 0)).eval env = decide (C.P = 0) := by
-    show CmpOp.apply .eq .W64 (env.load 0 160 8) (BitVec.ofNat 64 0) = _
-    rw [h152, eq_zero_apply]
-    simp only [decide_eq_decide]
-    exact ofNat_eq_zero_iff' hP64
-  have hpc0 : st.pc = Host.addrOf (K0 + b129Offset + 0) := hpc
   -- The `PoolWay` at `.LBB507_105`.
   have hway : 2 ≤ C.T → PoolWay rt C m σF C.lines st.data.dmem := fun hT ↦ by
     have w0 : PoolWay rt C m σ' C.lines m0.dmem :=
@@ -726,87 +677,9 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       fun q hq ↦ hyM.keepLow q (hyM.keepParts q hq), fun q hq ↦ (keepS (partsSafe q hq)).2.1, fun _ h ↦ h.elim,
       fun _ h ↦ absurd h List.not_mem_nil⟩
   have hhdr : ∀ q, C.Hdr .mul q → st.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ (keepS (hdrSafe q hq)).1
-  refine walk_then hp wMul0 hwf ⟨trivial, trivial, trivial⟩ hpc0 hm0 ⟨?_, ?_, trivial⟩
-  all_goals
-    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
-    rw [hcond] at hc1
-    have hk' : Kept st.data.dmem d.dmem := hm'.kept_ro hwf
-    have hsame : SameOutside st.data.dmem d.dmem (InRange (C.F - 8#64) 176) := fun q hq ↦
-      get?_of_unwritten hm' hwf (rs := [0]) (by decide) fun r hr b sz hb hin ↦ by
-        simp only [List.mem_singleton] at hr
-        subst hr
-        cases hb
-        exact hq hin
-    have unw : ∀ {o v : Nat}, o + 8 ≤ 16 ∨ (24 ≤ o ∧ o + 8 ≤ 56) ∨ 80 ≤ o → o + 8 ≤ 168 →
-        WordAt st.data.dmem (slot C.F o) 8 v → WordAt d.dmem (slot C.F o) 8 v := fun {o v} ho ho' hw ↦
-      hw.of_agree fun i hi ↦ mul0_unw hF hm' hwf rfl rfl ho ho' hi
-    have w16 : WordAt d.dmem (slot C.F 16) 8 (C.start .mul) := by
-      have := wordAt_of_bytesAt (hm'.bytesAt_write (r := 0) rfl (o := 24) (n := 8) (by omega)
-        (wroteAt_get (v := .load 1 0 8) rfl))
-      rw [(slot_eq C.F 16 : C.F - 8#64 + BitVec.ofNat 64 24 = slot C.F 16),
-        show (Sym.load 1 0 8).eval env = BitVec.ofNat 64 (C.start .mul) from hlen, BitVec.toNat_ofNat,
-        Nat.mod_eq_of_lt (by omega)] at this
-      exact this
-    have w56 : WordAt d.dmem (slot C.F 56) 8 0 := by
-      have := wordAt_of_bytesAt (hm'.bytesAt_write (r := 0) rfl (o := 64) (n := 8) (by omega)
-        (wroteAt_get (v := .lit 0) rfl))
-      rw [(slot_eq C.F 56 : C.F - 8#64 + BitVec.ofNat 64 64 = slot C.F 56)] at this
-      exact this
-    have w64 : WordAt d.dmem (slot C.F 64) 8 8 := by
-      have := wordAt_of_bytesAt (hm'.bytesAt_write (r := 0) rfl (o := 72) (n := 8) (by omega)
-        (wroteAt_get (v := .lit 8) rfl))
-      rw [(slot_eq C.F 64 : C.F - 8#64 + BitVec.ofNat 64 72 = slot C.F 64)] at this
-      exact this
-    have w72 : WordAt d.dmem (slot C.F 72) 8 0 := by
-      have := wordAt_of_bytesAt (hm'.bytesAt_write (r := 0) rfl (o := 80) (n := 8) (by omega)
-        (wroteAt_get (v := .lit 0) rfl))
-      rw [(slot_eq C.F 72 : C.F - 8#64 + BitVec.ofNat 64 80 = slot C.F 72)] at this
-      exact this
-    have hl : LoopRt rt S st.data σF st.data.dmem C.F (mulK C) (fun _ ↦ False) [] σF ⟨0#64, 8#64⟩ d.dmem :=
-      { rt := RtAt.of_same hrtF hk' hsame (fun q hq ↦ (hrF.lowOk q (low_of_frame hF hq)).2.1)
-          fun l hl i hi hq ↦ hP.got l hl i hi (inRange_le (low_of_frame hF hq) (by omega))
-        live := fun b hb ↦ by simp [VecHdr.block] at hb
-        cap := by simp
-        lowOk := fun q hq ↦ ⟨hk' q (hrF.lowOk q hq).1, (hrF.lowOk q hq).2.1, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩
-        keep := fun q hq ↦ ⟨hsame q fun hin ↦ hyM.keepLow q (hyM.keepParts q hq) (low_of_frame hF hin),
-          (keepS (partsSafe q hq)).2.2, fun ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb⟩
-        kept := fun q _ hm ↦ hk' q hm
-        lowLive := fun q hq ↦ (hrF.lowOk q hq).2.2
-        zLive := fun _ h ↦ h.elim
-        bLive := fun _ h ↦ absurd h List.not_mem_nil
-        laL := hrtF.2.1
-        liveL := fun _ h ↦ h
-        ownL := fun _ h ↦ .inl h
-        growL := fun b hb hn ↦ absurd hb hn
-        freshT := fun q ⟨b, hb, _⟩ ↦ by simp [VecHdr.block] at hb
-        threads := ⟨rfl, rfl⟩
-        same := fun q hq ↦ hsame q fun hin ↦ hq (.inl (low_of_frame hF hin)) }
-    have tf : TFrame .mul (C.Q .mul) C.F C.it C.sf ⟨0#64, 8#64⟩ ((C.Q .mul).idx 0 0)
-        (C.start .mul + (C.Q .mul).rowsBefore 0 0) d :=
-      { rsp := (hm'.regs .rsp _ rfl).trans (fb_add8 C.F)
-        df := hm'.df.trans hdf
-        cap := w56
-        ptr := w64
-        wn := by rw [idx_zero]; exact w72
-        wend := by rw [rowsBefore_zero, Nat.add_zero]; exact w16
-        last := unw (by omega) (by omega) hwLast
-        wtls := unw (by omega) (by omega) hwTls
-        wsf := unw (by omega) (by omega) hwSf
-        le := Nat.le_refl _
-        wpp := fun _ ↦ unw (by omega) (by omega) hwPp
-        wP := unw (by omega) (by omega) hwP }
-    first
-    | -- No part: the tasks' end.
-      have hP0 : (C.Q .mul).P = 0 := of_decide_eq_true hc1
-      refine .done _ ⟨σF, ⟨hy, .inr ⟨hpc', σF, ⟨0#64, 8#64⟩, hl, ?_, ?_⟩, hhdr, hwTls, gap, hway⟩, hitOwn⟩
-      · rw [hP0]; exact tf
-      · rw [hP0]; exact DoneAt.zero
-    | -- Part `0`'s head.
-      have hP0 : ¬ (C.Q .mul).P = 0 := of_decide_eq_false hc1
-      refine .done _ ⟨σF, ⟨hy, .inl ⟨hpc', Nat.pos_of_ne_zero hP0, σF, ⟨0#64, 8#64⟩, hl, tf,
-        hm'.regs .rax _ rfl, (hm'.regs .rbp _ rfl).trans (by rw [idx_zero]; rfl),
-        (hm'.regs .r14 _ rfl).trans (hr14.trans (by unfold Parts.ent; rw [Nat.mul_zero, add_ofNat_zero]; rfl)), DoneAt.zero⟩,
-        hhdr, hwTls, gap, hway⟩, hitOwn⟩
+  refine (tbl_entry (mulTSeg_placed hcode) mul_entCode hP hrF hy (fun q hq ↦ (keepS (partsSafe q hq)).2.2) hlenF
+    (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨.mul, .inl (hdr56 i hi)⟩))).2.2.2.1 (hP.low_scr hl)) hwTls hwSf hwPp hwLast
+    hwP hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨σF, ⟨hy, h', hhdr, hwTls, gap, hway⟩, hitOwn⟩
 
 /-- **The `MUL` table's tasks' loop's start** (x86-64), `append_mulStart_at` without `m0` and `σL`. -/
 theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}

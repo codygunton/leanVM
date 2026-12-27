@@ -146,8 +146,10 @@ theorem mul_inline_loop {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : 
 end
 
 
-/-- A frame byte below `F + 96` is neither the job's words nor the call's stack. -/
-theorem slot_off_job {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) {o n : Nat} (hon : o + n ≤ 96)
+/-- A frame byte below `F + 96`, from `F + 128` to `F + 136` or from `F + 152` to `F + 168` is neither the job's words nor the
+call's stack. -/
+theorem slot_off_job {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) {o n : Nat}
+    (hon : o + n ≤ 96 ∨ (128 ≤ o ∧ o + n ≤ 136) ∨ (152 ≤ o ∧ o + n ≤ 168))
     (hq : InRange (slot F o) n q) : ¬ jobW F q ∧ ¬ callSt F S q := by
   have h2 := hF.lowBase
   have hh := hF.hi
@@ -371,7 +373,7 @@ theorem MRaw.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : Data
   have wF : ∀ {o v : Nat}, o + 8 ≤ 96 → WordAt dT (slot C.F o) 8 v → WordAt md.dmem (slot C.F o) 8 v :=
     fun {o _} hon hw' ↦ (a.word hF (by omega) hw').of_agree fun i hi ↦ by
       have hq := inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)
-      exact r.same _ fun h' ↦ h'.elim (slot_off_job hF hon hq).1 fun h' ↦ h'.elim (slot_off_job hF hon hq).2
+      exact r.same _ fun h' ↦ h'.elim (slot_off_job hF (.inl hon) hq).1 fun h' ↦ h'.elim (slot_off_job hF (.inl hon) hq).2
         fun hin ↦ notIt hin (slot_range_low hF (by omega) hq)
   -- The old buffer: mapped at `m0`, not the runtime's at `σL`.
   have oldMapped : ∀ q, InRegions ((C.hc0 .mul).block 24) q → (m0.dmem.get? q).isSome ∧ ¬ σL.own q := fun q hq ↦ by

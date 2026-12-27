@@ -89,7 +89,8 @@ def MPool (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 
 `F + 64`, `F + 72` and its entries (`TFrame`'s, `DoneAt`); `MulGap` at `m0`, `σL`; `IN_TASK` not the runtime's at `σL`, mapped at
 `m0`; the frame's words that the table's end reads (`TFrame`'s: `IN_TASK`'s address at `F + 8`, the `RowSet` at `F + 80`, `end`
 at `F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at the entry; with two threads or more, `PoolWay` at
-`σL`, `m0` (`PoolWay.of_loop` carries it to `σT`, `dT`). `MLoopEndAt`: for the given `m0`, `σL` and `hv`. -/
+`σL`, `m0` (`PoolWay.of_loop` carries it to `σT`, `dT`); the parts' end at `F + 128` and their count at `F + 152`.
+`MLoopEndAt`: for the given `m0`, `σL` and `hv`. -/
 def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
     (σL : RtState) (hv : VecHdr) : Prop :=
   LoopRt rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] σT hv dT ∧
@@ -100,7 +101,8 @@ def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtS
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) ∧
     WordAt dT (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧ (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem)
+    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem) ∧
+    WordAt dT (slot C.F 128) 8 ((C.Q .mul).ent (C.Q .mul).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q .mul).P
 
 @[inherit_doc MLoopEndAt]
 def MLoopEnd (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) : Prop :=
@@ -316,7 +318,7 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
   have hsameT := hl.same
   have hLE : MLoopEnd rt S C m σT st2.data.dmem := ⟨st.data, σL, hv, hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
     by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr,
-    hfr.cap, hw0⟩
+    hfr.cap, hw0, hfr.last, hfr.wP⟩
   -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
   have hit2 : WordAt st2.data.dmem C.it 1 0 := hit0.of_agree fun i hi' ↦ by
     obtain rfl : i = 0 := by omega
