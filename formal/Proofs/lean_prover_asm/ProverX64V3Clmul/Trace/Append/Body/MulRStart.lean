@@ -179,14 +179,14 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **`PoolWay` survives a resize** (`AState`) from its start `X` (the runtime `X.σ0`, memory `X.d0`) with `PoolWay` there: the
 resize's frame the call's, its old buffer a block of the `RowSet` live at its start, its header in the `RowSet`'s words. A byte
 the resize writes is `low`, its header's or `Fresh` (the runtime's at the start, unmapped there or the old buffer's): none is a
-byte that `PoolWay` reads; a block live since is made of `Fresh` bytes. -/
-theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
-    {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem}
-    (w : PoolWay rt C m X.σ0 C.lines X.d0) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
+byte that `PoolWay` reads; a block live since is made of `Fresh` bytes. For any lines `l`, none of them the `RowSet`'s blocks
+(`LinesOff`): a line is live at the start and not the old buffer, so the resize keeps it. -/
+theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem} {l : Nat → BitVec 64 × Nat}
+    (w : PoolWay rt C m X.σ0 l X.d0) (hlB : LinesOff C l) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
     (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
-    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ C.lines d := by
+    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ l d := by
   have E := h.entry hT .xor
-  have hla := h.la
   have hla0 : LiveApart X.σ0 X.d0 := w.rt.2.1
   have since := w.since
   have regsOf : ∀ {q}, InRegions (X.hc0.block 24) q → InRegions C.regs q := fun ⟨b, hb, hin⟩ ↦
@@ -224,8 +224,7 @@ theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
     exact keepL q hm (offR q hm h'.2.1 h'.2.2.2) h'.1 fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
-  have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live ∧ lineBlock (C.lines i) ∉ C.sfBlks :=
-    fun i hi hp ↦ ⟨((h.scratch hT) i hi).2.1 hp, fun hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)⟩
+  have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live := fun i hi hp ↦ ((h.scratch hT) i hi).2.1 hp
   -- A byte in no block live at the resize's start, mapped there and not the runtime's: in no block live at `σ`.
   have notNew : ∀ q, (X.d0.get? q).isSome → ¬ X.σ0.own q → (∀ b ∈ X.σ0.live, ¬ InRange b.1 b.2 q) →
       ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := fun q hm ho hl b hb hin ↦ by
@@ -279,7 +278,7 @@ theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
           · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
               simp only [lineBlock, lineBytes, InRange, h0] at h5
               omega
-            exact h3 ⟨_, (lineL i hi hp).1, h5⟩
+            exact h3 ⟨_, lineL i hi hp, h5⟩
           · exact hreg h5
         exact (keepL q h1 hn h4 hreg).trans (w.stat q hq)
       ro := fun q hq ↦ by
@@ -312,27 +311,33 @@ theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
               obtain ⟨t, ht⟩ := hhdr _ hh
               exact h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inl ⟨t, .inl ht⟩))
             (cellM q hq) (t4 q hq).1 (notBuf q (t7 q (.inl hq)))
-        · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+        · have hp : 0 < (l i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
             rw [h0] at hj
             simp at hj
           have hl := t2 hp
-          have hin : InRange (lineBlock (C.lines i)).1 (lineBlock (C.lines i)).2
-              ((C.lines i).1 + BitVec.ofNat 64 j) := by
-            rw [show (lineBlock (C.lines i)).1 = (C.lines i).1 from rfl]
+          have hin : InRange (lineBlock (l i)).1 (lineBlock (l i)).2
+              ((l i).1 + BitVec.ofNat 64 j) := by
+            rw [show (lineBlock (l i)).1 = (l i).1 from rfl]
             exact inRange_off0 hj (by have := (hla0.2.2 _ hl).2.2.2.1; omega)
           refine a.kept _ (fun h' ↦ h'.elim (InLive.not_own hla0 ⟨_, hl, hin⟩) fun ⟨b, hb, hin'⟩ ↦ ?_)
             (t1.2.2.2.2.2.2.2.1 j hj)
-          obtain ⟨hl1, hl2⟩ := lineL i hi hp
-          exact inRange_live_apart hla hl1 (h.blk_live (List.mem_append_left _ (hold b hb)))
-            (fun e ↦ hl2 (e ▸ hold b hb)) hin hin'
-        · have hp' := lineL i hi hp
-          exact a.blk _ (t2 hp) fun hb ↦ hp'.2 (hold _ hb)
+          exact inRange_live_apart hla0 hl (hbufL b hb) (fun e ↦ hlB i hi hp (e ▸ hold b hb)) hin hin'
+        · exact a.blk _ (t2 hp) fun hb ↦ hlB i hi hp (hold _ hb)
         · exact notFr q (cellM q hq) (t4 q hq).1 (t7 q (.inl hq)) (a.ownR q ho)
         · exact a.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (notBuf q (t7 q (.inr hq)))) (t6 q hq).1
         · exact notFr q (t6 q hq).1 (t6 q hq).2.1 (t7 q (.inr hq)) (a.ownR q ho)
         · rcases hq with hq | hq
           · exact notNew q (cellM q hq) (t4 q hq).1 (t7 q (.inl hq))
           · exact notNew q (t6 q hq).1 (t6 q hq).2.1 (t7 q (.inr hq)) }
+
+
+/-- **`PoolWay` survives a resize**, for the entry's lines (`PoolWay.of_resizeL` at `C.lines`). -/
+theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem}
+    (w : PoolWay rt C m X.σ0 C.lines X.d0) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
+    (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
+    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ C.lines d :=
+  PoolWay.of_resizeL h hT w (linesOff_entry h hT) a hF hold hbufL hhdr
 
 end
 
@@ -344,4 +349,5 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rstart
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_end_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_start_job
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resizeL
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resize

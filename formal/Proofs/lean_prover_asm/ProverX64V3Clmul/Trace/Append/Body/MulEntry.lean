@@ -60,6 +60,10 @@ structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : Machine
 abbrev MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) : Prop :=
   TabGap .mul S C m m0 σL K
 
+/-- **The workers' lines `l` are none of the `RowSet`'s blocks**, for `C`'s threads: what the resize and the frees need of the
+lines that `PoolWay` holds at (`C.lines` at the entry, `AppendCallSite.linesOff`; the pool's returned lines otherwise). -/
+def LinesOff (C : CallG) (l : Nat → BitVec 64 × Nat) : Prop := ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ∉ C.sfBlks
+
 section
 variable [Host]
 
@@ -69,31 +73,34 @@ abbrev mulK (C : CallG) : BitVec 64 → Prop := PartsBytes Tbl.mul.H (C.Q .mul)
 /-- **The `MUL` table's tasks' loop's start**, at `TOut .mul` part `0` or `TEnd .mul` with no part, against the machine `m0` at
 `.LBB507_105` and the runtime `σL` there: `THyp` at `m0`; the `MUL` table's `RowSet` words as at the entry `m`; the frame's word at
 `F + 8`, `IN_TASK`'s address, at `m0`; what the table's resize needs at `m0` and `σL` (`MulGap`, its kept bytes `mulKr`); with two
-threads or more, `PoolWay` at `m0`. `MulStartAt`: at the given `m0` and `σL`. -/
-def MulStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (st : MachineState) :
+threads or more, `PoolWay` at `m0` for the workers' lines `l`, none of them the `RowSet`'s blocks. `MulStartAt`: at the given
+`m0`, `σL` and `l`; `MulStart`: the entry's lines `C.lines`. -/
+def MulStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
+    (l : Nat → BitVec 64 × Nat) (st : MachineState) :
     Prop :=
     THyp Tbl.mul.H S m0 C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) ∧
     (TOut .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf 0 st ∨
       TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf st) ∧
     (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
-    MulGap S C m m0 σL (mulKr C m) ∧ (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem)
+    MulGap S C m m0 σL (mulKr C m) ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l)
 
 @[inherit_doc MulStartAt]
 def MulStart (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
-  ∃ (m0 : MachineData) (σL : RtState), MulStartAt K0 rt S C m m0 σL st
+  ∃ (m0 : MachineData) (σL : RtState), MulStartAt K0 rt S C m m0 σL C.lines st
 
 /-- **The `MUL` table's tasks' loop's end** (`TEnd .mul`), as `MulStart` says it from `m0`, `MulGap` at `m0` and `σL`; with two
-threads or more, `PoolWay` at the machine's memory. `MulEndAt`: at the given `m0` and `σL`. -/
-def MulEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (st : MachineState) :
+threads or more, `PoolWay` at the machine's memory for the lines `l`. `MulEndAt`: at the given `m0`, `σL` and `l`. -/
+def MulEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
+    (l : Nat → BitVec 64 × Nat) (st : MachineState) :
     Prop :=
     THyp Tbl.mul.H S m0 C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) ∧
     TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf st ∧
     (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧ MulGap S C m m0 σL (mulKr C m) ∧
-    (2 ≤ C.T → ∃ σ, PoolWay rt C m σ C.lines st.data.dmem)
+    (2 ≤ C.T → ∃ σ, PoolWay rt C m σ l st.data.dmem)
 
 @[inherit_doc MulEndAt]
 def MulEnd (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
-  ∃ (m0 : MachineData) (σL : RtState), MulEndAt K0 rt S C m m0 σL st
+  ∃ (m0 : MachineData) (σL : RtState), MulEndAt K0 rt S C m m0 σL C.lines st
 
 end
 
@@ -137,11 +144,16 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **`PoolWay` survives a tasks' loop** (`LoopRt`) whose start is the machine `m0` with `PoolWay` at the runtime `σL`. -/
+/-- The entry's lines are none of the `RowSet`'s blocks. -/
+theorem linesOff_entry (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) : LinesOff C C.lines :=
+  fun i hi _ hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)
+
+/-- **`PoolWay` survives a tasks' loop** (`LoopRt`) whose start is the machine `m0` with `PoolWay` at the runtime `σL`, for any
+lines `ln`. -/
 theorem PoolWay.of_loop (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σL σ : RtState} {m0 : MachineData}
-    {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {hv : VecHdr} {d : DataMem}
-    (w : PoolWay rt C m σL C.lines m0.dmem) (l : LoopRt rt S m0 σL m0.dmem C.F K Z B σ hv d) :
-    PoolWay rt C m σ C.lines d := by
+    {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {hv : VecHdr} {d : DataMem} {ln : Nat → BitVec 64 × Nat}
+    (w : PoolWay rt C m σL ln m0.dmem) (l : LoopRt rt S m0 σL m0.dmem C.F K Z B σ hv d) :
+    PoolWay rt C m σ ln d := by
   have E := h.entry hT .xor
   have hla := h.la
   have hla0 : LiveApart σL m0.dmem := w.rt.2.1
@@ -237,13 +249,12 @@ theorem PoolWay.of_loop (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ
           fun q hq ↦ ?_⟩
         · obtain ⟨-, -, -, h4, -⟩ := h.fixed q (.inr ⟨hT, i, hi, hq⟩)
           exact keep q (cellM q hq) (t4 q hq).1 h4
-        · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+        · have hp : 0 < (ln i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
             rw [h0] at hj
             simp at hj
           have hl := t2 hp
-          have hin : InRange (lineBlock (C.lines i)).1 (lineBlock (C.lines i)).2
-              ((C.lines i).1 + BitVec.ofNat 64 j) := by
-            rw [show (lineBlock (C.lines i)).1 = (C.lines i).1 from rfl]
+          have hin : InRange (lineBlock (ln i)).1 (lineBlock (ln i)).2 ((ln i).1 + BitVec.ofNat 64 j) := by
+            rw [show (lineBlock (ln i)).1 = (ln i).1 from rfl]
             exact inRange_off0 hj (by have := (hla0.2.2 _ hl).2.2.2.1; omega)
           exact l.kept _ (InLive.not_own hla0 ⟨_, hl, hin⟩) (t1.2.2.2.2.2.2.2.1 j hj)
         · exact (l.ownL q ho).elim (t4 q hq).1 (isSome_not_isNone (cellM q hq))
@@ -544,7 +555,7 @@ table's length as `end` and reaches part `0`'s head (`TOut .mul`) or, with no pa
 at the machine `st.data` there, and a runtime state `σL` that does not own `IN_TASK`. No contract is called. -/
 theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m st.data σL st' ∧ ¬ σL.own C.it) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m st.data σL C.lines st' ∧ ¬ σL.own C.it) st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, hpc, hrsp,
@@ -679,7 +690,8 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
   have hhdr : ∀ q, C.Hdr .mul q → st.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ (keepS (hdrSafe q hq)).1
   refine (tbl_entry (mulTSeg_placed hcode) mul_entCode hP hrF hy (fun q hq ↦ (keepS (partsSafe q hq)).2.2) hlenF
     (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨.mul, .inl (hdr56 i hi)⟩))).2.2.2.1 (hP.low_scr hl)) hwTls hwSf hwPp hwLast
-    hwP hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦ ⟨σF, ⟨hy, h', hhdr, hwTls, gap, hway⟩, hitOwn⟩
+    hwP hpc hrsp hdf hrbx hr14 rfl).mono fun _ h' ↦
+    ⟨σF, ⟨hy, h', hhdr, hwTls, gap, fun hT ↦ ⟨hway hT, linesOff_entry h hT⟩⟩, hitOwn⟩
 
 /-- **The `MUL` table's tasks' loop's start** (x86-64), `append_mulStart_at` without `m0` and `σL`. -/
 theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
@@ -690,15 +702,15 @@ theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd 
 `mul_loopCode` runs the loop to its end (`MulEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop
 entry (`AtStop`). -/
 theorem append_mulTasks_at (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
-    (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {st : MachineState}
-    (hs : MulStartAt K0 rt S C m m0 σL st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MulEndAt K0 rt S C m m0 σL st' ∨ AtStop st') st := by
+    (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
+    (hs : MulStartAt K0 rt S C m m0 σL l st) :
+    Eventually (step1 Host.exe) (fun st' ↦ MulEndAt K0 rt S C m m0 σL l st' ∨ AtStop st') st := by
   obtain ⟨hy, hcut, hhdr, -, g, hw⟩ := hs
   have fin : ∀ st', TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul)
-      (C.start .mul) C.it C.sf st' → MulEndAt K0 rt S C m m0 σL st' := fun st' ht ↦
+      (C.start .mul) C.it C.sf st' → MulEndAt K0 rt S C m m0 σL l st' := fun st' ht ↦
     ⟨hy, ht, hhdr, g, fun hT ↦ by
       obtain ⟨-, σ, hv, hl, -⟩ := ht
-      exact ⟨σ, PoolWay.of_loop h hT (hw hT) hl⟩⟩
+      exact ⟨σ, PoolWay.of_loop h hT (hw hT).1 hl⟩⟩
   rcases hcut with hcut | hcut
   · exact (part_loop mul_loopCode (mulTSeg_placed hcode) hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦ h'.imp_left (fin st')
   · exact .done _ (.inl (fin st hcut))
@@ -716,6 +728,7 @@ end
 
 #guard_axioms XHead.safeKeep
 #guard_axioms mulGap_of
+#guard_axioms linesOff_entry
 #guard_axioms PoolWay.of_loop
 #guard_axioms append_mulStart_at
 #guard_axioms append_mulStart

@@ -89,10 +89,11 @@ def MPool (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 
 `F + 64`, `F + 72` and its entries (`TFrame`'s, `DoneAt`); `MulGap` at `m0`, `σL`; `IN_TASK` not the runtime's at `σL`, mapped at
 `m0`; the frame's words that the table's end reads (`TFrame`'s: `IN_TASK`'s address at `F + 8`, the `RowSet` at `F + 80`, `end`
 at `F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at the entry; with two threads or more, `PoolWay` at
-`σL`, `m0` (`PoolWay.of_loop` carries it to `σT`, `dT`); the parts' end at `F + 128` and their count at `F + 152`.
-`MLoopEndAt`: for the given `m0`, `σL` and `hv`. -/
+`σL`, `m0` for the workers' lines `l`, none of them the `RowSet`'s blocks (`PoolWay.of_loop` carries it to `σT`, `dT`); the
+parts' end at `F + 128` and their count at `F + 152`. `MLoopEndAt`: for the given `m0`, `σL`, `hv` and `l`; `MLoopEnd`: the
+entry's lines `C.lines`. -/
 def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
-    (σL : RtState) (hv : VecHdr) : Prop :=
+    (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) : Prop :=
   LoopRt rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] σT hv dT ∧
     (C.Q .mul).idx (C.Q .mul).P 0 ≤ hv.cap.toNat ∧ WordAt dT (slot C.F 64) 8 hv.ptr.toNat ∧
     WordAt dT (slot C.F 72) 8 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
@@ -101,12 +102,12 @@ def MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtS
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) ∧
     WordAt dT (slot C.F 88) 8 (C.Q .mul).pp.toNat ∧ (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL C.lines m0.dmem) ∧
+    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l) ∧
     WordAt dT (slot C.F 128) 8 ((C.Q .mul).ent (C.Q .mul).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q .mul).P
 
 @[inherit_doc MLoopEndAt]
 def MLoopEnd (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) : Prop :=
-  ∃ (m0 : MachineData) (σL : RtState) (hv : VecHdr), MLoopEndAt rt S C m σT dT m0 σL hv
+  ∃ (m0 : MachineData) (σL : RtState) (hv : VecHdr), MLoopEndAt rt S C m σT dT m0 σL hv C.lines
 
 /-- **At the `MUL` table's inline path** (`.LBB507_172`): fewer than two tasks (R15) or threads. -/
 def MInline (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx) (T : Nat)

@@ -219,7 +219,7 @@ table's inline path (`SInline`) or `POOL`'s test (`SPool`), for the resize's con
 job's runtime `σ`, with two threads or more `PoolWay` at `σ`; or a stop. -/
 theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
-    {σL : RtState} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL st) :
+    {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
         (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data ∧
@@ -227,7 +227,7 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
       Eventually (step1 Host.exe) (fun st' ↦ (∃ σ,
         (SInline K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st' ∨
           SPool K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st') ∧
-        (2 ≤ C.T → PoolWay rt C m σ C.lines st'.data.dmem)) ∨ AtStop st') st := by
+        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -257,7 +257,7 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
   refine (set_pub_head hcode hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ g.keepLow _ (hK i hi'))
     hitSt).mono fun st5 ⟨h5, hk5, hs5⟩ ↦ .inl ⟨σ, h5.symm, fun hT2 ↦ ?_⟩
   -- `PoolWay` after `IN_TASK`'s write: `IN_TASK` is not `σ`'s and is apart from the GOT slots.
-  refine PoolWay.of_writeG h hT2 .set (hway hT2) hk5 hs5 fun q hq ↦ ?_
+  refine PoolWay.of_writeL h hT2 .set (hway hT2) hk5 hs5 fun q hq ↦ ?_
   have e : q = C.it := eq_of_inRange_one hq
   subst e
   exact ⟨.inr (.inr (.inl hii)), hown4, hfx.2.2.2.2⟩

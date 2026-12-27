@@ -23,10 +23,15 @@ It reaches `XJEnd`, directive 44 of `xEndSeg`: `cmpq $0, 104(%rsp)`, the test be
 The walks run on what they read (`XCl`: the frame's words, the `RowSet`'s, `IN_TASK`'s and the chunks' entries' places), from a
 memory `d0`; their memory invariant is `XLens`: `d0` but for `IN_TASK`, `0`, and the entries' lengths so far.
 
-ONE PROOF FOR TWO TABLES. The `MUL` table's end (`.LBB507_203`, `mulEndSeg`, and `.LBB507_295`, `mul295Seg`) is this code but
-for its header's offset in the `RowSet` (`32`) and its labels. The proofs (`xf_*G`, `xf_runG`) take the code as `XFixCode`
-(the walks at the code are the `XOR` walks with their labels moved) and what the end reads as `XClG` (the header `H` above the
-`RowSet`); `xFixCode` and `mulFixCode` are the two tables' code, `xf_*` and `mf_run` the instances.
+ONE PROOF FOR THREE TABLES. The `MUL` table's end (`.LBB507_203`, `mulEndSeg`, and `.LBB507_295`, `mul295Seg`) is this code
+but for its header's offset in the `RowSet` (`32`) and its labels; the `SET` table's (`.LRowSetAppend_311`, `setEndSeg`, and
+`.LRowSetAppend_403`, `set403Seg`) also but for its header (`64`), its labels and one directive: no `.align 16, 144` before the
+loop's head, so its named directives (`FixCuts`: the first chunk's length, the loop's head, the table's length, the test before
+`dst`'s `free`) are `setFC` (`16`, `33`, `41`, `43`), not `xFC` (`16`, `34`, `42`, `44`). The proofs (`xf_*G`, `xf_runG`) take
+the directives `fc`, the code as `XFixCode fc` (the walks at the code are the `XOR` walks with their labels moved and their
+directives moved by `fc.map`) and what the end reads as `XClG` (the header `H` above the `RowSet`); `xFixCode`, `mulFixCode`
+and `setFixCode` are the three tables' code, `xf_*`, `mf_run` and `sf_run` the instances. `XJ98`, `XJ100`, `XJ101` and `XJEndG`
+are the states at `xFC` (`XJ98C xFC`, …).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -117,21 +122,39 @@ which no proof reads). -/
 def Leaf.adapt (f : Label → Label) (S0 : SState) (lf : Leaf) : Leaf :=
   { lf with stop := stopRelabel f lf.stop, S := { lf.S with aliases := S0.aliases } }
 
-/-- **The dispatch's end's code at `seg` (and `seg'` for `.LBB507_187`)**, for a table whose header is `H` above the `RowSet`:
-its walks are the `XOR` table's with their labels out moved by `f` (and `.LBB507_95`'s leaves with its start's aliases), but
-`.LBB507_101`'s, the one write; its cuts are labelled. -/
-structure XFixCode (seg seg' : List Directive) (f : Label → Label) (H : Nat) : Prop where
-  w95 : run seg (jumpTable seg) xECuts 0 (x95SH H) =
-    (run xEndSeg (jumpTable xEndSeg) xECuts 0 x95S).map (List.map (Leaf.adapt f (x95SH H)))
-  w98 : run seg (jumpTable seg) xECuts 16 x98S =
-    (run xEndSeg (jumpTable xEndSeg) xECuts 16 x98S).map (List.map (Leaf.relabel f))
-  w100 : run seg (jumpTable seg) xECuts 34 x100S =
-    (run xEndSeg (jumpTable xEndSeg) xECuts 34 x100S).map (List.map (Leaf.relabel f))
-  w101 : run seg (jumpTable seg) [44] 42 (x101SH H) = some [{ conds := [], S := x101LS H, stop := .at 44 }]
+/-- **The dispatch's end's named directives** in its segment: the first chunk's length (`.LBB507_98`), the loop's head
+(`.LBB507_100`), the table's length (`.LBB507_101`) and the test before `dst`'s `free` (`cmpq $0, 104(%rsp)`). -/
+structure FixCuts where
+  i98 : Nat
+  i100 : Nat
+  i101 : Nat
+  iEnd : Nat
+
+/-- The `XOR` and `MUL` tables' directives (`xEndSeg`, `mulEndSeg`: an `.align 16, 144` before the loop's head). -/
+def xFC : FixCuts := ⟨16, 34, 42, 44⟩
+
+/-- The walks' cuts at `fc`. -/
+def FixCuts.cuts (fc : FixCuts) : List Nat := [fc.i98, fc.i100, fc.i101]
+
+/-- The `XOR` table's directives (`xFC`) moved to `fc`'s. -/
+def FixCuts.map (fc : FixCuts) (i : Nat) : Nat :=
+  if i = 16 then fc.i98 else if i = 34 then fc.i100 else if i = 42 then fc.i101 else if i = 44 then fc.iEnd else i
+
+/-- **The dispatch's end's code at `seg` (and `seg'` for `.LBB507_187`)**, its directives `fc`, for a table whose header is `H`
+above the `RowSet`: its walks are the `XOR` table's with their labels out moved by `f` and their directives by `fc.map` (and
+`.LBB507_95`'s leaves with its start's aliases), but `.LBB507_101`'s, the one write; its cuts are labelled. -/
+structure XFixCode (fc : FixCuts) (seg seg' : List Directive) (f : Label → Label) (H : Nat) : Prop where
+  w95 : run seg (jumpTable seg) fc.cuts 0 (x95SH H) =
+    (run xEndSeg (jumpTable xEndSeg) xECuts 0 x95S).map (List.map fun lf ↦ leafAt fc.map (Leaf.adapt f (x95SH H) lf))
+  w98 : run seg (jumpTable seg) fc.cuts fc.i98 x98S =
+    (run xEndSeg (jumpTable xEndSeg) xECuts 16 x98S).map (List.map fun lf ↦ leafAt fc.map (Leaf.relabel f lf))
+  w100 : run seg (jumpTable seg) fc.cuts fc.i100 x100S =
+    (run xEndSeg (jumpTable xEndSeg) xECuts 34 x100S).map (List.map fun lf ↦ leafAt fc.map (Leaf.relabel f lf))
+  w101 : run seg (jumpTable seg) [fc.iEnd] fc.i101 (x101SH H) = some [{ conds := [], S := x101LS H, stop := .at fc.iEnd }]
   w187 : run seg' (jumpTable seg') [] 0 x187S =
-    (run x187Seg (jumpTable x187Seg) [] 0 x187S).map (List.map (Leaf.relabel f))
-  l98 : seg[16]? = some (.label (f ".LRowSetAppend_98"))
-  l101 : seg[42]? = some (.label (f ".LRowSetAppend_101"))
+    (run x187Seg (jumpTable x187Seg) [] 0 x187S).map (List.map fun lf ↦ leafAt fc.map (Leaf.relabel f lf))
+  l98 : seg[fc.i98]? = some (.label (f ".LRowSetAppend_98"))
+  l101 : seg[fc.i101]? = some (.label (f ".LRowSetAppend_101"))
   l187 : seg'[0]? = some (.label (f ".LRowSetAppend_187"))
 
 theorem relabel_id : Leaf.relabel id = id := by
@@ -140,7 +163,7 @@ theorem relabel_id : Leaf.relabel id = id := by
   | mk c S st => cases st <;> rfl
 
 /-- The `XOR` table's end is its own code. -/
-theorem xFixCode : XFixCode xEndSeg x187Seg id 0 :=
+theorem xFixCode : XFixCode xFC xEndSeg x187Seg id 0 :=
   ⟨by show run xEndSeg (jumpTable xEndSeg) xECuts 0 x95S = _; rw [wXe95]; rfl, by rw [wXe98]; rfl, by rw [wXe100]; rfl,
     wXe101.trans rfl, by rw [wXe187]; rfl, rfl, rfl, rfl⟩
 
@@ -186,15 +209,74 @@ public section
 
 /-- **The `MUL` table's end is the `XOR` table's code**, its header `32` above the `RowSet`, its labels moved by
 `mulFixRelabel`. -/
-theorem mulFixCode : XFixCode mulEndSeg mul295Seg mulFixRelabel 32 := by
+theorem mulFixCode : XFixCode xFC mulEndSeg mul295Seg mulFixRelabel 32 := by
   refine ⟨wMe95.trans ?_, wMe98.trans ?_, wMe100.trans ?_, wMe101.trans rfl, wMe187.trans ?_, ?_, ?_, ?_⟩
   · rw [wXe95]; simp [Leaf.adapt, stopRelabel, mulFixRelabel]; exact ⟨rfl, rfl, rfl⟩
   · rw [wXe98]; simp [Leaf.relabel, stopRelabel]; exact ⟨rfl, rfl⟩
-  · rw [wXe100]; simp [Leaf.relabel, stopRelabel]; rfl
+  · rw [wXe100]; simp [Leaf.relabel, stopRelabel]; exact ⟨rfl, rfl⟩
   · rw [wXe187]; simp [Leaf.relabel, stopRelabel, mulFixRelabel]; exact ⟨rfl, rfl⟩
   · simp [mulFixRelabel]; rfl
   · simp [mulFixRelabel]; rfl
   · simp [mulFixRelabel]; rfl
+
+end
+
+@[expose] public section
+
+/-- The `SET` table's end, blocks 381 (`.LRowSetAppend_311`) to 387 (`.LRowSetAppend_317`). -/
+def setEndSeg : List Directive := b381 ++ (b382 ++ (b383 ++ (b384 ++ (b385 ++ (b386 ++ b387)))))
+
+theorem setEndSeg_in_code : setEndSeg.IsInfixAt code b381Offset := by
+  have h386 := isInfixAt_append_of' b386_in_code b386_next b387_in_code
+  have h385 := isInfixAt_append_of' b385_in_code b385_next h386
+  have h384 := isInfixAt_append_of' b384_in_code b384_next h385
+  have h383 := isInfixAt_append_of' b383_in_code b383_next h384
+  have h382 := isInfixAt_append_of' b382_in_code b382_next h383
+  exact isInfixAt_append_of' b381_in_code b381_next h382
+
+theorem setEndSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed setEndSeg (K + b381Offset) :=
+  Placed.infix hp setEndSeg_in_code (append_ne_nil (ne_nil_of_length b381_length (by decide)))
+
+/-- `.LRowSetAppend_403`, blocks 482 and 483: the `SET` table's `.LBB507_187`. -/
+def set403Seg : List Directive := b482 ++ b483
+
+theorem set403Seg_in_code : set403Seg.IsInfixAt code b482Offset :=
+  isInfixAt_append_of' b482_in_code b482_next b483_in_code
+
+theorem set403Seg_placed [Host] {K : Nat} (hp : Placed code K) : Placed set403Seg (K + b482Offset) :=
+  Placed.infix hp set403Seg_in_code (append_ne_nil (ne_nil_of_length b482_length (by decide)))
+
+/-- The `SET` table's end's named directives: no `.align` before the loop's head. -/
+def setFC : FixCuts := ⟨16, 33, 41, 43⟩
+
+/-- The `SET` table's labels for the `XOR` table's, in the dispatch's end. -/
+def setFixRelabel (l : Label) : Label :=
+  if l = ".LRowSetAppend_187" then ".LRowSetAppend_403"
+  else if l = ".LRowSetAppend_98" then ".LRowSetAppend_314"
+  else if l = ".LRowSetAppend_101" then ".LRowSetAppend_317"
+  else l
+
+end
+
+sym_walk wSe95 := run setEndSeg (jumpTable setEndSeg) setFC.cuts 0 (x95SH 64)
+sym_walk wSe98 := run setEndSeg (jumpTable setEndSeg) setFC.cuts 16 x98S
+sym_walk wSe100 := run setEndSeg (jumpTable setEndSeg) setFC.cuts 33 x100S
+sym_walk wSe101 := run setEndSeg (jumpTable setEndSeg) [43] 41 (x101SH 64)
+sym_walk wSe403 := run set403Seg (jumpTable set403Seg) [] 0 x187S
+
+public section
+
+/-- **The `SET` table's end is the `XOR` table's code**, its header `64` above the `RowSet`, its labels moved by `setFixRelabel`,
+its directives by `setFC.map`. -/
+theorem setFixCode : XFixCode setFC setEndSeg set403Seg setFixRelabel 64 := by
+  refine ⟨wSe95.trans ?_, wSe98.trans ?_, wSe100.trans ?_, wSe101.trans rfl, wSe403.trans ?_, ?_, ?_, ?_⟩
+  · rw [wXe95]; simp [Leaf.adapt, stopRelabel, setFixRelabel, leafAt, stopTo, FixCuts.map, setFC]; exact ⟨rfl, rfl, rfl⟩
+  · rw [wXe98]; simp [Leaf.relabel, stopRelabel, leafAt, stopTo, FixCuts.map, setFC]; exact ⟨rfl, rfl⟩
+  · rw [wXe100]; simp [Leaf.relabel, stopRelabel, leafAt, stopTo, FixCuts.map, setFC]; rfl
+  · rw [wXe187]; simp [Leaf.relabel, stopRelabel, setFixRelabel, leafAt, stopTo]; exact ⟨rfl, rfl⟩
+  · simp [setFixRelabel, setFC]; rfl
+  · simp [setFixRelabel, setFC]; rfl
+  · simp [setFixRelabel]; rfl
 
 end
 
@@ -278,25 +360,27 @@ section
 variable [Host]
 
 /-- **The first chunk to set** (`.LBB507_98`, the segment at `k`), `c0 = start / 2^14`. -/
-def XJ98 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 16) ∧ start / 16384 < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
+def XJ98C (fc : FixCuts) (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64)
+    (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + fc.i98) ∧ start / 16384 < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
     reg st.data .rcx = ptr ∧ reg st.data .rdx = BitVec.ofNat 64 Cn ∧ reg st.data .r8 = centry ptr (start / 16384) ∧
     reg st.data .rdi = BitVec.ofNat 64 (16384 * (start / 16384)) ∧ reg st.data .rax = BitVec.ofNat 64 (start / 16384) ∧
     reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧
     XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) ∧ reg st.data .r14 = pp
 
 /-- **Chunk `c`** (`.LBB507_100`), after the first: RSI its entry, RAX and RDI its rows from its first on, RCX the entries' end. -/
-def XJ100 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (c : Nat)
+def XJ100C (fc : FixCuts) (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (c : Nat)
     (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 34) ∧ start / 16384 < c ∧ c < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
+  (st.pc = Host.addrOf (k + fc.i100) ∧ start / 16384 < c ∧ c < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
     reg st.data .rcx = centry ptr Cn ∧ reg st.data .rdx = BitVec.ofNat 64 16384 ∧ reg st.data .rsi = centry ptr c ∧
     reg st.data .rax = BitVec.ofNat 64 (E - 16384 * c) ∧ reg st.data .rdi = BitVec.ofNat 64 (E - 16384 * c) ∧
     reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) c d0 st.data.dmem) ∧
     reg st.data .r14 = pp
 
 /-- **The table's length** (`.LBB507_101`): every chunk's length set. -/
-def XJ101 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 42) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .r10 = BitVec.ofNat 64 E ∧
+def XJ101C (fc : FixCuts) (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64)
+    (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + fc.i101) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .r10 = BitVec.ofNat 64 E ∧
     reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) Cn d0 st.data.dmem) ∧ reg st.data .r14 = pp
 
 /-- **The dispatch's end done** (directive 44, `cmpq $0, 104(%rsp)`, before `dst`'s `free`): RSP `F`, the direction flag clear,
@@ -314,15 +398,35 @@ def XJEnd (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) 
 
 /-- **The dispatch's end done**, for a table whose header `hb` is above the `RowSet` `rs`: as `XJEnd`, RBX `rs`, the length word
 at `hb + 24`. -/
-def XJEndG (k : Nat) (F rs hb ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
-    Prop :=
-  (st.pc = Host.addrOf (k + 44) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .rbx = rs ∧
+def XJEndGC (fc : FixCuts) (k : Nat) (F rs hb ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64)
+    (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + fc.iEnd) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .rbx = rs ∧
     Kept d0 st.data.dmem ∧
     SameOutside d0 st.data.dmem (fun q ↦ InRange it 1 q ∨ InRange (hb + BitVec.ofNat 64 24) 8 q ∨
       ∃ c, start / 16384 ≤ c ∧ c < Cn ∧ InRange (centry ptr c + 16#64) 8 q) ∧
     WordAt st.data.dmem it 1 0 ∧ WordAt st.data.dmem (hb + BitVec.ofNat 64 24) 8 E ∧
     ∀ c, start / 16384 ≤ c → c < Cn → WordAt st.data.dmem (centry ptr c + 16#64) 8 (xLen E c)) ∧
     reg st.data .r14 = pp
+
+/-- `XJ98C` at the `XOR` and `MUL` tables' directives. -/
+abbrev XJ98 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
+    Prop :=
+  XJ98C xFC k F sf ptr it E start Cn d0 pp st
+
+/-- `XJ100C` at the `XOR` and `MUL` tables' directives. -/
+abbrev XJ100 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (c : Nat)
+    (st : MachineState) : Prop :=
+  XJ100C xFC k F sf ptr it E start Cn d0 pp c st
+
+/-- `XJ101C` at the `XOR` and `MUL` tables' directives. -/
+abbrev XJ101 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
+    Prop :=
+  XJ101C xFC k F sf ptr it E start Cn d0 pp st
+
+/-- `XJEndGC` at the `XOR` and `MUL` tables' directives (directive 44). -/
+abbrev XJEndG (k : Nat) (F rs hb ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
+    Prop :=
+  XJEndGC xFC k F rs hb ptr it E start Cn d0 pp st
 
 end
 
@@ -458,14 +562,14 @@ end
 
 section
 variable [Host] {k k' : Nat} {F sf ptr it pp : BitVec 64} {E start Cn : Nat} {d0 : DataMem} {rs hb : BitVec 64} {H : Nat}
-  {seg seg' : List Directive} {f : Label → Label}
+  {seg seg' : List Directive} {f : Label → Label} {fc : FixCuts}
 
 /-- **The first chunk's length** (`.LBB507_98`): to chunk `c0 + 1` (`.LBB507_100`), or to the table's length (`.LBB507_101`) if
 it is the last. -/
-theorem xf_98G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
-    {st : MachineState} (hs : XJ98 k F rs ptr it E start Cn d0 pp st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F rs ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
-      XJ101 k F rs ptr it E start Cn d0 pp st') st := by
+theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
+    {st : MachineState} (hs : XJ98C fc k F rs ptr it E start Cn d0 pp st) :
+    Eventually (step1 Host.exe) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
+      XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   obtain ⟨hpc, hc, hrsp, hdf, hrcx, hrdx, hr8, hrdi, hrax, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
   set c0 := start / 16384 with hc0
@@ -526,7 +630,8 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs h
       exact this
   have hW := hX.w98
   rw [wXe98] at hW
-  dsimp only [Option.map, List.map, Leaf.relabel, stopRelabel] at hW
+  simp only [Option.map, List.map, Leaf.relabel, stopRelabel, leafAt, stopTo, FixCuts.map]
+    at hW
   refine walk_then hp hW hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- The last chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -555,10 +660,10 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs h
       (hm'.regs .rbx _ rfl).trans hrbx, post hm' rfl rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
 
 /-- **A next chunk's length** (`.LBB507_100`): to chunk `c + 1`, or to the table's length after the last. -/
-theorem xf_100G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0) {c : Nat}
-    {st : MachineState} (hs : XJ100 k F rs ptr it E start Cn d0 pp c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F rs ptr it E start Cn d0 pp (c + 1) st' ∨
-      XJ101 k F rs ptr it E start Cn d0 pp st') st := by
+theorem xf_100G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0) {c : Nat}
+    {st : MachineState} (hs : XJ100C fc k F rs ptr it E start Cn d0 pp c st) :
+    Eventually (step1 Host.exe) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (c + 1) st' ∨
+      XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   obtain ⟨hpc, hc0, hc, hrsp, hdf, hrcx, hrdx, hrsi, hrax, hrdi, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
   have hcn := h.cn
@@ -605,7 +710,8 @@ theorem xf_100G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs 
       exact this
   have hW := hX.w100
   rw [wXe100] at hW
-  dsimp only [Option.map, List.map, Leaf.relabel, stopRelabel] at hW
+  simp only [Option.map, List.map, Leaf.relabel, stopRelabel, leafAt, stopTo, FixCuts.map]
+    at hW
   refine walk_then hp hW hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- The next chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -630,9 +736,9 @@ theorem xf_100G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs 
     exact post hm' rfl rfl
 
 /-- **The table's length** (`.LBB507_101`): `E` at `hb + 24`; to the dispatch's end done. -/
-theorem xf_101G (hp : Placed seg k) (hX : XFixCode seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
-    {st : MachineState} (hs : XJ101 k F rs ptr it E start Cn d0 pp st) :
-    Eventually (step1 Host.exe) (XJEndG k F rs hb ptr it E start Cn d0 pp) st := by
+theorem xf_101G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
+    {st : MachineState} (hs : XJ101C fc k F rs ptr it E start Cn d0 pp st) :
+    Eventually (step1 Host.exe) (XJEndGC fc k F rs hb ptr it E start Cn d0 pp) st := by
   obtain ⟨hpc, hrsp, hdf, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
   have hE := h.eLt
@@ -691,15 +797,15 @@ theorem XLens.empty {it ptr : BitVec 64} {E c0 c c' : Nat} {d0 d : DataMem} (l :
     fun _ a b ↦ absurd b (by omega)⟩
 
 /-- **`.LBB507_187`**: the first chunk to set is past the chunks (to the table's length), or chunk `c0` (to `.LBB507_98`). -/
-theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg seg' f H)
+theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H)
     (h : XClG F rs hb ptr it H E start Cn d0)
     (hpp : WordAt d0 (slot F 88) 8 pp.toNat) {st : MachineState}
     (l : XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) (hpc : st.pc = Host.addrOf (k' + 0))
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) (hrax : reg st.data .rax = BitVec.ofNat 64 (start / 16384))
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 Cn) (hrcx : reg st.data .rcx = ptr)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 start) (hrbx : reg st.data .rbx = rs) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F rs ptr it E start Cn d0 pp st' ∨ XJ101 k F rs ptr it E start Cn d0 pp st')
-      st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn d0 pp st' ∨
+      XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   have hE := h.eLt
   have hst := h.start
   have hcn := h.cn
@@ -732,7 +838,7 @@ theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg se
     fun hm hmem ↦ hm.dmem_eq_ro hwf hmem
   have hW := hX.w187
   rw [wXe187] at hW
-  dsimp only [Option.map, List.map, Leaf.relabel, stopRelabel] at hW
+  simp only [Option.map, List.map, Leaf.relabel, stopRelabel, leafAt, stopTo] at hW
   refine walk_then hp' hW hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- Past the chunks: to the table's length.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -772,12 +878,12 @@ theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg se
 
 /-- **`.LBB507_95`**: `IN_TASK` cleared, the table's words read; to the first chunk to set (`.LBB507_98`, through
 `.LBB507_187` when it is not chunk `0`), or to the table's length when there is none. -/
-theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg seg' f H) {st : MachineState}
+theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H) {st : MachineState}
     (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F rs ptr it E start Cn st.data.dmem pp st' ∨
-      XJ101 k F rs ptr it E start Cn st.data.dmem pp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn st.data.dmem pp st' ∨
+      XJ101C fc k F rs ptr it E start Cn st.data.dmem pp st') st := by
   have hE := h.eLt
   have hst := h.start
   have hcn := h.cn
@@ -844,7 +950,8 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg seg
       exact this
   have hW := hX.w95
   rw [wXe95] at hW
-  dsimp only [Option.map, List.map, Leaf.adapt, stopRelabel] at hW
+  simp only [Option.map, List.map, Leaf.adapt, stopRelabel, leafAt, stopTo, FixCuts.map]
+    at hW
   refine walk_then hp hW hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- `start / 2^14` not `0`: `.LBB507_187`.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -881,12 +988,12 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg seg
 
 /-- **The dispatch's end** (x86-64): from `.LBB507_95` with what it reads (`XCl`), the code clears `IN_TASK`, sets every chunk's
 length from chunk `start / 2^14` on, stores the table's length and reaches the test before `dst`'s `free` (`XJEnd`). -/
-theorem xf_runG (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode seg seg' f H) {st : MachineState}
+theorem xf_runG (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H) {st : MachineState}
     (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (XJEndG k F rs hb ptr it E start Cn st.data.dmem pp) st := by
-  have loop : ∀ r c, Cn - c = r → ∀ st', XJ100 k F rs ptr it E start Cn st.data.dmem pp c st' →
-      Eventually (step1 Host.exe) (XJ101 k F rs ptr it E start Cn st.data.dmem pp) st' := by
+    Eventually (step1 Host.exe) (XJEndGC fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
+  have loop : ∀ r c, Cn - c = r → ∀ st', XJ100C fc k F rs ptr it E start Cn st.data.dmem pp c st' →
+      Eventually (step1 Host.exe) (XJ101C fc k F rs ptr it E start Cn st.data.dmem pp) st' := by
     intro r
     induction r with
     | zero => intro c e st' hs; have := hs.1.2.2.1; omega
@@ -963,6 +1070,15 @@ theorem mf_run (hp : Placed mulEndSeg k) (hp' : Placed mul295Seg k') {st : Machi
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (XJEndG k F rs hb ptr it E start Cn st.data.dmem pp) st :=
   xf_runG hp hp' mulFixCode h hpp hpc hrsp hdf
+
+/-- **The `SET` table's dispatch's end** (x86-64): from `.LRowSetAppend_311` with what it reads (`XClG`, its header `64` above
+the `RowSet`), the code clears `IN_TASK`, sets the `SET` table's chunks' lengths, stores its length and reaches the test before
+`dst`'s `free` (directive 43 of `setEndSeg`, `XJEndGC setFC`); `xf_runG` at the `SET` table's code. -/
+theorem sf_run (hp : Placed setEndSeg k) (hp' : Placed set403Seg k') {st : MachineState}
+    (h : XClG F rs hb ptr it 64 E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
+    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
+    Eventually (step1 Host.exe) (XJEndGC setFC k F rs hb ptr it E start Cn st.data.dmem pp) st :=
+  xf_runG hp hp' setFixCode h hpp hpc hrsp hdf
 end
 
 end
@@ -977,6 +1093,8 @@ end
 #guard_axioms xf_95G
 #guard_axioms xf_runG
 #guard_axioms mf_run
+#guard_axioms setFixCode
+#guard_axioms sf_run
 #guard_axioms xf_98
 #guard_axioms xf_100
 #guard_axioms xf_101

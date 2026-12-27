@@ -71,11 +71,11 @@ end
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {σT : RtState} {dT : DataMem}
   {m0 : MachineData} {σL : RtState} {hv : VecHdr} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
-  {dJ : DataMem} {md : MachineData}
+  {dJ : DataMem} {md : MachineData} {ln : Nat → BitVec 64 × Nat}
 
 /-- **Not `Fresh` at the `MUL` table's resize's start**: a byte off `low`, not the runtime's at `σL`, mapped at `m0` and none of
 the old buffer's. -/
-theorem MLoopEndAt.notFresh (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {q : BitVec 64} (hlo : ¬ low C.F S q)
+theorem MLoopEndAt.notFresh (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln) {q : BitVec 64} (hlo : ¬ low C.F S q)
     (ho : ¬ σL.own q) (hm : (m0.dmem.get? q).isSome) (hb : ¬ InRegions ((C.hc0 .mul).block 24) q) :
     ¬ (mulCtx C σT dT).Fresh q := by
   rintro (h1 | h1 | h1)
@@ -87,7 +87,7 @@ theorem MLoopEndAt.notFresh (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {q : Bit
 
 /-- **`IN_TASK` and the `MUL` table's `RowSet` words at the job**: not the runtime's, in no live block, apart from the GOT
 slots, off `low`. -/
-theorem MRaw.fixedOff (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
+theorem MRaw.fixedOff (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln)
     (r : MRaw rt S C m σT dT σ hc cp dp dJ md) {q : BitVec 64} (hq : C.Hdr .mul q ∨ InRange C.it 1 q) :
     ¬ σ.own q ∧ ¬ InLive σ q ∧ GotApart q 1 ∧ ¬ low C.F S q := by
   obtain ⟨-, -, -, -, -, g, hown, hit0, -, -, -, -, hhdrM, -, -⟩ := id hE
@@ -107,7 +107,7 @@ theorem MRaw.fixedOff (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C
 
 /-- **The writes from the job's state to the inline path** (the job's words, the call's stack, `IN_TASK`): not the runtime's,
 apart from the GOT slots, `low` or `IN_TASK`. -/
-theorem MRaw.w1 (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
+theorem MRaw.w1 (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln)
     (r : MRaw rt S C m σT dT σ hc cp dp dJ md) {q : BitVec 64} (hq : jobW C.F q ∨ callSt C.F S q ∨ InRange C.it 1 q) :
     ¬ σ.own q ∧ GotApart q 1 ∧ (low C.F S q ∨ InRange C.it 1 q) := by
   have hF : FrameFit S C.F := h.frameFit
@@ -121,31 +121,31 @@ theorem MRaw.w1 (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT
     exact ⟨this.1, this.2.2.1, .inr hq⟩
 
 /-- **The runtime's state at the `MUL` table's inline path** (`RtAt`), from the resize's. -/
-theorem MRaw.rtAt (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
+theorem MRaw.rtAt (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln)
     (r : MRaw rt S C m σT dT σ hc cp dp dJ md) : RtAt rt σ md.dmem :=
   RtAt.of_same r.a.rs.rt r.kept r.same (fun q hq ↦ (r.w1 h hE hq).1) fun l hl i hi hq ↦
     (r.w1 h hE hq).2.1 l hl i hi (by simp [InRange])
 
 /-- **`PoolWay` at the `MUL` table's inline path**, with two threads or more: from the tasks' loop's start (`MLoopEndAt`)
 through the loop, the resize and the writes since. -/
-theorem MRaw.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
-    (r : MRaw rt S C m σT dT σ hc cp dp dJ md) : PoolWay rt C m σ C.lines md.dmem := by
+theorem MRaw.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln)
+    (r : MRaw rt S C m σT dT σ hc cp dp dJ md) : PoolWay rt C m σ ln md.dmem := by
   have hP := h.toAppendCallPre
   obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
   have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q → C.Hdr .mul q := fun {q} hq ↦ show InRange _ 32 q by
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
-  have wJ : PoolWay rt C m σ C.lines dJ :=
-    PoolWay.of_resize h hT (X := mulCtx C σT dT) (PoolWay.of_loop h hT (hw hT) hl) r.a rfl
+  have wJ : PoolWay rt C m σ ln dJ :=
+    PoolWay.of_resizeL h hT (X := mulCtx C σT dT) (PoolWay.of_loop h hT (hw hT).1 hl) (hw hT).2 r.a rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb)) fun q hq ↦ ⟨.mul, hdr32 hq⟩
-  refine PoolWay.of_writeG h hT .mul wJ r.kept r.same fun q hq ↦ ?_
+  refine PoolWay.of_writeL h hT .mul wJ r.kept r.same fun q hq ↦ ?_
   obtain ⟨h1, h2, h3⟩ := r.w1 hP hE hq
   exact ⟨h3.elim (fun hl' ↦ .inl (hP.low_scr hl')) fun hi ↦ .inr (.inr (.inl hi)), h1, h2⟩
 
 /-- **The bytes the `MUL` table's resize keeps** (`mulKr`: the later tables' fixed bytes but `IN_TASK`) at the inline path: as at
 the entry, mapped there, not the runtime's, in no live block. -/
-theorem MRaw.keepK (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
+theorem MRaw.keepK (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln)
     (r : MRaw rt S C m σT dT σ hc cp dp dJ md) {q : BitVec 64} (hq : mulKr C m q) :
     md.dmem.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q := by
   have hF : FrameFit S C.F := h.frameFit
@@ -160,7 +160,7 @@ theorem MRaw.keepK (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m 
 /-- **The `MUL` table's blocks are loose at the entry**, with two threads or more: a `Fresh` byte of the resize; a chunk's (an
 old chunk of the `RowSet`, the old buffer's, or a block made of `Fresh` bytes); the chunks' buffer's; `dst`'s (`Fresh`); the
 tasks' (the runtime's at `σL` or unmapped at `m0`). -/
-theorem MRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT dT m0 σL hv)
+theorem MRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT dT m0 σL hv C.lines)
     (r : MRaw rt S C m σT dT σ hc cp dp dJ md) :
     (∀ q, (mulCtx C σT dT).Fresh q → Loose C.σ C.T C.lines C.regs m.dmem q) ∧
     (∀ c < chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0), ∀ q, InRange (cp c) Tbl.mul.cb q →
@@ -170,8 +170,8 @@ theorem MRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : ML
       Loose C.σ C.T C.lines C.regs m.dmem q) ∧
     (∀ q, InRange hv.ptr (32 * hv.cap.toNat) q → Loose C.σ C.T C.lines C.regs m.dmem q) := by
   obtain ⟨hl, -, -, -, -, -, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
-  have wT := PoolWay.of_loop h hT (hw hT) hl
-  have wL := hw hT
+  have wT := PoolWay.of_loop h hT (hw hT).1 hl
+  have wL := (hw hT).1
   have regsOf : ∀ {b q}, b ∈ C.sfBlks → InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q := fun hb hin ↦
     .inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hb)), hin⟩
   have oldL : ∀ {q}, InRegions ((C.hc0 .mul).block 24) q → Loose C.σ C.T C.lines C.regs m.dmem q := fun ⟨b, hb, hin⟩ ↦
@@ -262,7 +262,7 @@ def AtMDropped (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData)
   ∃ (σT : RtState) (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
     (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem) (md : MachineData) (d203 : DataMem) (stE : MachineState)
     (σ1 : RtState) (d1 : DataMem) (σF : RtState),
-    MLoopEndAt rt S C m σT dT m0 σL hv ∧ MRaw rt S C m σT dT σ hc cp dp dJ md ∧ Kept md.dmem d203 ∧
+    MLoopEndAt rt S C m σT dT m0 σL hv C.lines ∧ MRaw rt S C m σT dT σ hc cp dp dJ md ∧ Kept md.dmem d203 ∧
     MemAt (xSpillM C.F md) 16 (doneTo .drow (tLayout .mul C hv dp cp) 0 (tLayout .mul C hv dp cp).n 0 md.dmem) d203 ∧
     XJEndG (K0 + b250Offset) C.F C.sf (C.sf + BitVec.ofNat 64 32) hc.ptr C.it
       (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0) (C.start .mul)
@@ -541,7 +541,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
           ⟨(hc.ptr, 24 * hc.cap.toNat), by simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton], w⟩
     exact hE'.trans (hmd.trans (hJ.trans (hdT.trans (hbm q hq))))
   have hp := mulDropSeg_placed hcode
-  have e44 : b250Offset + 44 = b256Offset + 2 := by decide
+  have e44 : b250Offset + xFC.iEnd = b256Offset + 2 := by decide
   have hpc' : st.pc = Host.addrOf (K0 + b256Offset + 2) := by rw [hpc, Nat.add_assoc, e44, ← Nat.add_assoc]
   have stkLow : ∀ {q}, ¬ low C.F S q → ¬ InRange (C.F - BitVec.ofNat 64 (S + 8)) (S + 8) q :=
     fun hl' hs ↦ hl' (inRange_le hs (by omega))
@@ -652,8 +652,8 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
       exact (List.mem_erase_of_ne fun e ↦ offT b.1 (selfB hpos) (by rw [e]; exact selfB (by rw [← e]; exact hpos))).mpr hb1
   · -- The pool's way: the writes since the inline path, then each free.
     obtain ⟨-, lch, lbf, lds, ltk⟩ := r.loose h hT hE
-    have wT := PoolWay.of_loop h hT (hw hT) hl
-    have wL := hw hT
+    have wT := PoolWay.of_loop h hT (hw hT).1 hl
+    have wL := (hw hT).1
     have wE : PoolWay rt C m σ C.lines st.data.dmem :=
       PoolWay.of_writeG h hT .mul (r.way h hT hE) hkE hsE fun q hq ↦ by
         obtain ⟨w1, w2, -, w4⟩ := wr2 q hq

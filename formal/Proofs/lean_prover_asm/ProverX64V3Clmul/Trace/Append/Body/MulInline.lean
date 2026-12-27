@@ -181,8 +181,8 @@ structure MRaw (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtS
 
 /-- **The job at `MInline`** (`MRaw`), from the tasks' loop's end (`MLoopEndAt`, its tasks' count at `F + 72`). -/
 theorem MInline.raw (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState}
-    {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {T : Nat} {st : MachineState}
-    (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
+    {hv : VecHdr} {ln : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln) {T : Nat}
+    {st : MachineState} (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
     ∃ σ hc cp dp dJ, MRaw rt S C m σT dT σ hc cp dp dJ st.data := by
   have hF : FrameFit S C.F := h.frameFit
   have hwn := hE.2.2.2.1
@@ -340,8 +340,8 @@ old one (a block of the entry, live at `σL`) or a new one (in the old buffer if
 a byte in no live block (the frame's, the table's `RowSet` words', `IN_TASK`) in no row; and what the table's end reads
 (`XClG`, its header `32` above the `RowSet`, the chunks' `Vec` `hc` the resize's) and the parts' word at `F + 88`. -/
 theorem MRaw.jobSt (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState}
-    {hv : VecHdr} (hE : MLoopEndAt rt S C m σT dT m0 σL hv) {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64}
-    {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : MRaw rt S C m σT dT σ hc cp dp dJ md) :
+    {hv : VecHdr} {ln : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT dT m0 σL hv ln) {σ : RtState} {hc : VecHdr}
+    {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : MRaw rt S C m σT dT σ hc cp dp dJ md) :
     JobSt S C m .mul hv dp cp σ md ∧
       (∀ q, ¬ InLive σ q → OffRows .drow (tLayout .mul C hv dp cp) q) ∧ ¬ InLive σ C.it ∧
       (∀ q, C.Hdr .mul q → ¬ InLive σ q) ∧
