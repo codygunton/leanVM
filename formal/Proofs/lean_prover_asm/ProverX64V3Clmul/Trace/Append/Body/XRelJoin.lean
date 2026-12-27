@@ -111,7 +111,7 @@ theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h 
       (h.pool hT).not_statics ⟨hT, .inl (inPool q hq)⟩ (.inr (.inr hg))
     guard := w.guard.of_agree fun i hi ↦ by
       have hq : InRange (slot C.F 24) 8 (slot C.F 24 + BitVec.ofNat 64 i) := inRange_ofLt hi
-      refine (h24 _ (by rw [hsp]; exact hq)).trans (hsm _ fun hr ↦ ?_).symm
+      refine (h24 _ (by rw [hsp]; exact hq)).trans (hsm _ fun hr ↦ ?_)
       have := hF.lo
       have := hF.hi
       unfold InRange at hr hq
