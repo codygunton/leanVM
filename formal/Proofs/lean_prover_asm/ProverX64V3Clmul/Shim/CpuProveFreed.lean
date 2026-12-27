@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.CpuProve
 public import ProverAsm.Contract.Prove.ExecutionFreed
+public meta import ProverX64V3Clmul.Shim.CpuProve
 public meta import ProverX64V3Clmul.Shim.CpuProveCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public meta import Elf.X64.Sym.WalkCmd
