@@ -134,6 +134,45 @@ theorem ntt_buffers {ev tb : BitVec 64} (h : NttAt dm nttP ev tb 1) : ev = nttEv
   obtain ⟨⟨⟨_, -, h1', -⟩, -⟩, ⟨_, -, h2', -⟩, -⟩ := nttAt_dm
   exact ⟨word h1 h1', word h2 h2'⟩
 
+/-- **What the claims read is not of the job**: the table, `transform`'s tables and `SCRATCH`'s `tls_index` are data
+memory off the builder. -/
+theorem inputs_off (ht : TablesAt sTr 0 transformTables) {q : BitVec 64}
+    (hq : InRegions (nttRegions nttP nttEv nttTb 1 ++ ProverAsm.Statement.tableRegions transformTables ++
+      [(addrOf scratchTlsIndexLabel, 16)]) q) :
+    ¬ JobByte JM HM sTr.dmem q ∧ ¬ jM.Fresh q := by
+  have hdr : Mapped dm nttP 48 := fun i hi ↦ by
+    have h : ∀ k < 6, Mapped dm (nttP + BitVec.ofNat 64 (8 * k)) 8 := fun k hk ↦ by
+      interval_cases k
+      · exact mapped_of (hold 8 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 9 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 10 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 11 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 12 (by decide +kernel)) 8 (by decide +kernel)
+      · exact mapped_of (hold 13 (by decide +kernel)) 8 (by decide +kernel)
+    have := h (i / 8) (by omega) (i % 8) (by omega)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
+  rw [nttRegions_eq] at hq
+  have hap := regionsApart_of ownLay ([(nttP, 48), (nttEv, 8), (nttTb, 6144)] ++
+    ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)]) (by decide +kernel)
+  obtain ⟨r, hr, hin⟩ := hq
+  have hm : Mapped dm r.1 r.2 := by
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl
+        · exact hdr
+        · exact mapped_of (hold 14 (by decide +kernel)) 8 (by decide +kernel)
+        · exact mapped_of (hold 15 (by decide +kernel)) 6144 (by decide +kernel)
+      · obtain ⟨t, h, rfl⟩ := List.mem_map.mp hr
+        intro i hi
+        show (sTr.dmem.get? _).isSome
+        rw [(ht t h).1.1 i hi]
+        rfl
+    · obtain rfl := List.mem_singleton.mp hr
+      exact scratchTls_m.1
+  exact off_job (r := r) (fun p h1 ⟨x, hx, h2⟩ ↦ hap p h1 ⟨r, hr, List.mem_singleton.mp hx ▸ h2⟩)
+    (mapped_inRange hm hin) hin
+
 /-- **`transform`'s clause on its caller's memory holds here** (`CallerMem`). -/
 theorem callerMem_merkle (hvt : VtablesAt dm transformVtables) :
     CallerMem 0 σ 1 0x4000 0x5000 0x6000 scr aTr (scr.tbs 0 + addrOf inTaskDtpoffLabel) sTr := by
@@ -203,6 +242,9 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
   have hvt : VtablesAt dm transformVtables := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hvt, -⟩ := id hpre
     exact hvt
+  have htab : TablesAt sTr 0 transformTables := by
+    obtain ⟨-, -, -, -, -, -, -, -, htab, -⟩ := id hpre
+    exact htab
   obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, s0, s1, s2, s3, -, -, -, -, -, -, -, -,
     ⟨⟨hvm, -⟩, -⟩, hres, -⟩ := id hpre
   have vt_mapped : ∀ {q}, InRange vtR.1 vtR.2 q → (dm.get? q).isSome := fun hq ↦ mapped_inRange hvm hq
@@ -221,7 +263,8 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     fun q ha ↦ ⟨fun hc ↦ arena_none ha (PoolReady.reads_mapped hpre.2.2.2.1 (.inl hc)), ?_,
       fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨fun q hq hs ↦ ?_, fun h ↦ absurd h (by decide)⟩,
     ⟨fun i hi q hq hf ↦ arena_none hf (mapped_free ⟨i, hi, hq⟩), fun q hq ↦ ?_, fun q hq ↦ ?_, fun v hv q hq hx ↦ ?_,
-      fun q hq ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink,
+      fun q hq ↦ ?_, fun q hq ↦ ?_, fun ev tb hN q hq ↦ ?_, fun l hl q hq hf ↦ ?_⟩,
+    ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink,
     callerMem_merkle hvt⟩
   · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
     rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
@@ -270,6 +313,9 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     exact off_job (r := (0x36000, 48)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hres hq) hq
   · have hq : InRange 0x32000 32 q := hq
     exact off_job (r := (0x32000, 32)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hsrc hq) hq
+  · obtain ⟨rfl, rfl⟩ := ntt_buffers hN
+    exact inputs_off htab hq
+  · exact arena_none hf (mapped_inRange (hpre.2.2.1.2.2.2.2.1.1 l hl).1.1 hq)
   · exact apart (regionsApart_of ownLay [vtR] (by decide +kernel)) (jM_in hx) (inRegions_head hq)
   · exact apart (regionsApart_of [vtR] [itR] (by decide +kernel)) (inRegions_head hq) (inRegions_head (by
       rw [e]

@@ -29,10 +29,12 @@ open ProverAsm.Contract.Prove.EntryImage
 
 /-! ## The labels -/
 
+/-- The labels of the read-only objects. -/
+def readOnlyLabels (I : Image) : List Label :=
+  (I.tables.map (·.1) ++ I.parts.map (·.1)) ++ (I.slots.map (·.1) ++ (I.jumps.map (·.1) ++ I.reads.map (·.1)))
+
 /-- The labels of the objects that the program only reads, GOT slots aside. -/
-def fixedLabels (I : Image) : List Label :=
-  ((I.tables.map (·.1) ++ I.parts.map (·.1)) ++
-    (I.slots.map (·.1) ++ (I.jumps.map (·.1) ++ I.reads.map (·.1)))) ++ I.tls
+def fixedLabels (I : Image) : List Label := readOnlyLabels I ++ I.tls
 
 /-- All labels of the image's objects and of its alignments, GOT slots and thread-locals aside. -/
 def labels (I : Image) : List Label := (fixedLabels I ++ I.statics.map (·.1)) ++ I.aligns.map (·.1)
@@ -66,6 +68,7 @@ structure Fits (I : Image) (A W : Label → Nat) : Prop where
   jumps : ∀ j ∈ I.jumps, 4 * j.2.length ≤ W j.1
   reads : ∀ r ∈ I.reads, r.2 ≤ W r.1
   tls : ∀ l ∈ I.tls, 16 ≤ W l
+  tlsOff : ∀ l ∈ I.tls, l ∉ readOnlyLabels I
   statics : ∀ s ∈ I.statics, s.2 ≤ W s.1
   off : ∀ s ∈ I.statics, s.1 ∉ fixedLabels I
   once : ∀ a ∈ I.statics, ∀ b ∈ I.statics, a.1 = b.1 → a = b
@@ -94,43 +97,54 @@ theorem inside_at {l : Label} {o n : Nat} (h : addrOf l = BitVec.ofNat 64 (A l))
 theorem inside_zero {l : Label} {n : Nat} (h : addrOf l = BitVec.ofNat 64 (A l)) (hn : n ≤ W l) :
     Inside A W l (addrOf l, n) := ⟨A l, h, Nat.le_refl _, Nat.add_le_add_left hn _⟩
 
+/-- **A read-only object** is inside the window of its label. -/
+theorem readOnly_inside (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fits I A W)
+    {r : BitVec 64 × Nat} (hr : r ∈ I.readOnly) : ∃ l ∈ readOnlyLabels I, Inside A W l r := by
+  have ha : ∀ {l}, l ∈ readOnlyLabels I → addrOf l = BitVec.ofNat 64 (A l) := fun hl =>
+    hP.addr _ (fixed_labels (List.mem_append_left _ hl))
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      have hl : t.1 ∈ readOnlyLabels I := List.mem_append_left _
+        (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩))
+      exact ⟨t.1, hl, inside_zero (ha hl) (hF.tables t ht)⟩
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
+      have hl : p.1 ∈ readOnlyLabels I := List.mem_append_left _
+        (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
+      exact ⟨p.1, hl, inside_at (ha hl) (hF.parts p hp)⟩
+  · rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
+      have hl : s.1 ∈ readOnlyLabels I := List.mem_append_right _
+        (List.mem_append_left _ (List.mem_map.mpr ⟨s, hs, rfl⟩))
+      exact ⟨s.1, hl, inside_at (ha hl) (hF.slots s hs)⟩
+    · rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+        have hl : j.1 ∈ readOnlyLabels I := List.mem_append_right _
+          (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨j, hj, rfl⟩)))
+        exact ⟨j.1, hl, inside_zero (ha hl) (hF.jumps j hj)⟩
+      · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
+        have hl : s.1 ∈ readOnlyLabels I := List.mem_append_right _
+          (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨s, hs, rfl⟩)))
+        exact ⟨s.1, hl, inside_zero (ha hl) (hF.reads s hs)⟩
+
+/-- **A `tls_index`** is inside the window of its label. -/
+theorem tls_inside (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fits I A W) {l : Label}
+    (hl : l ∈ I.tls) : l ∈ fixedLabels I ∧ Inside A W l (addrOf l, 16) :=
+  have hl' : l ∈ fixedLabels I := List.mem_append_right _ hl
+  ⟨hl', inside_zero (hP.addr _ (fixed_labels hl')) (hF.tls l hl)⟩
+
 /-- **A region that the program only reads** is inside the window of a read-only object, or a listed GOT slot. -/
 theorem fixed_inside (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fits I A W)
     {r : BitVec 64 × Nat} (hr : r ∈ I.fixed) :
     (∃ l ∈ fixedLabels I, Inside A W l r) ∨ ∃ l ∈ I.got ++ I.weak, r = (gotAddr l, 8) := by
-  have ha : ∀ {l}, l ∈ fixedLabels I → addrOf l = BitVec.ofNat 64 (A l) := fun hl => hP.addr _ (fixed_labels hl)
   rcases List.mem_append.mp hr with hr | hr
-  · refine .inl ?_
-    rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-        have hl : t.1 ∈ fixedLabels I := List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))
-        exact ⟨t.1, hl, inside_zero (ha hl) (hF.tables t ht)⟩
-      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
-        have hl : p.1 ∈ fixedLabels I := List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))
-        exact ⟨p.1, hl, inside_at (ha hl) (hF.parts p hp)⟩
-    · rcases List.mem_append.mp hr with hr | hr
-      · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
-        have hl : s.1 ∈ fixedLabels I := List.mem_append_left _ (List.mem_append_right _
-          (List.mem_append_left _ (List.mem_map.mpr ⟨s, hs, rfl⟩)))
-        exact ⟨s.1, hl, inside_at (ha hl) (hF.slots s hs)⟩
-      · rcases List.mem_append.mp hr with hr | hr
-        · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-          have hl : j.1 ∈ fixedLabels I := List.mem_append_left _ (List.mem_append_right _
-            (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨j, hj, rfl⟩))))
-          exact ⟨j.1, hl, inside_zero (ha hl) (hF.jumps j hj)⟩
-        · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
-          have hl : s.1 ∈ fixedLabels I := List.mem_append_left _ (List.mem_append_right _
-            (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨s, hs, rfl⟩))))
-          exact ⟨s.1, hl, inside_zero (ha hl) (hF.reads s hs)⟩
+  · obtain ⟨l, hl, h⟩ := readOnly_inside hP hF hr
+    exact .inl ⟨l, List.mem_append_left _ hl, h⟩
   · rcases List.mem_append.mp hr with hr | hr
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
       exact .inr ⟨l, hl, rfl⟩
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-      have hl' : l ∈ fixedLabels I := List.mem_append_right _ hl
-      exact .inl ⟨l, hl', inside_zero (ha hl') (hF.tls l hl)⟩
+      exact .inl ⟨l, tls_inside hP hF hl⟩
 
 /-- A writable static is inside its label's window. -/
 theorem static_inside (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fits I A W)
@@ -220,20 +234,25 @@ theorem linkOk (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fit
     apart := fun a ha b hb hab =>
       inside_apart hP (static_labels ha) (static_labels hb) (fun he => hab (hF.once a ha b hb he))
         (static_inside hP hF ha) (static_inside hP hF hb)
-    slotsGot := fun s hs l hl => by
-      have hr : (addrOf s.1 + BitVec.ofNat 64 s.2.1, 8) ∈ I.fixed := List.mem_append_left _ (List.mem_append_right _
-        (List.mem_append_left _ (List.mem_map.mpr ⟨s, hs, rfl⟩)))
-      have hw : s.1 ∈ labels I := fixed_labels (List.mem_append_left _ (List.mem_append_right _
-        (List.mem_append_left _ (List.mem_map.mpr ⟨s, hs, rfl⟩))))
-      obtain ⟨B, e, h1, h2⟩ : Inside A W s.1 (addrOf s.1 + BitVec.ofNat 64 s.2.1, 8) :=
-        inside_at (hP.addr _ hw) (hF.slots s hs)
+    gotOff := fun r hr l hl => by
+      obtain ⟨a, ha, B, e, h1, h2⟩ : ∃ a ∈ fixedLabels I, Inside A W a r := by
+        rcases List.mem_append.mp hr with hr | hr
+        · obtain ⟨a, ha, h⟩ := readOnly_inside hP hF hr
+          exact ⟨a, List.mem_append_left _ ha, h⟩
+        · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
+          exact ⟨a, tls_inside hP hF ha⟩
+      have hw := fixed_labels ha
       obtain ⟨eg, g1, g2⟩ := hP.slot l (List.mem_append_left _ hl)
       have t1 := hP.top _ hw
       have t2 := hP.slotTop
-      dsimp only at e h2
       unfold Apart
       rw [e, eg, toNat_ofNat (by omega), toNat_ofNat (by omega)]
       rcases hP.got _ hw with h | h <;> omega
+    tlsOff := fun l hl r hr => by
+      obtain ⟨a, ha, h⟩ := readOnly_inside hP hF hr
+      obtain ⟨hl', h'⟩ := tls_inside hP hF hl
+      exact inside_apart hP (fixed_labels hl') (fixed_labels (List.mem_append_left _ ha))
+        (fun he => hF.tlsOff l hl (he ▸ ha)) h' h
     groups := fun g hg => by
       obtain ⟨ht, hn⟩ := hF.groupTables g hg
       obtain ⟨hs, hn'⟩ := hF.groupSlots g hg

@@ -151,7 +151,9 @@ variable [Kraken.Labels]
 - `off`: no byte that the program only reads is in a writable static;
 - `align`: the alignments;
 - `apart`: two statics are apart;
-- `slotsGot`: a relocated word is apart from each listed GOT slot: the two are in different sections;
+- `gotOff`: a read-only object and a `tls_index` are apart from each listed GOT slot: the objects are in other sections,
+  and an index has GOT entries of its own;
+- `tlsOff`: a `tls_index` is apart from the read-only objects;
 - `groups`: the objects of a group are pairwise apart. -/
 structure LinkOk (I : Image) : Prop where
   noWrap : ∀ r ∈ I.fixed ++ I.writable, NoWrap r.1 r.2
@@ -159,7 +161,9 @@ structure LinkOk (I : Image) : Prop where
   off : ∀ r ∈ I.fixed, ∀ w ∈ I.writable, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q
   align : ∀ a ∈ I.aligns, (addrOf a.1).toNat % a.2 = 0
   apart : ∀ a ∈ I.statics, ∀ b ∈ I.statics, a ≠ b → Apart (addrOf a.1) a.2 (addrOf b.1) b.2
-  slotsGot : ∀ s ∈ I.slots, ∀ l ∈ I.got ++ I.weak, Apart (addrOf s.1 + BitVec.ofNat 64 s.2.1) 8 (gotAddr l) 8
+  gotOff : ∀ r ∈ I.readOnly ++ I.tls.map (fun l ↦ (addrOf l, 16)), ∀ l ∈ I.got ++ I.weak,
+    Apart r.1 r.2 (gotAddr l) 8
+  tlsOff : ∀ l ∈ I.tls, ∀ r ∈ I.readOnly, Apart (addrOf l) 16 r.1 r.2
   groups : ∀ g ∈ I.groups,
     (tableRegions g.1 ++ g.2.map fun s : Label × Nat ↦ (addrOf s.1 + BitVec.ofNat 64 s.2, 8)).Pairwise
       fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
@@ -245,10 +249,12 @@ theorem map_sub {α β : Type _} {a b : List α} (f : α → β) (h : a ⊆ b) :
   obtain ⟨y, hy, hxy⟩ := List.mem_map.mp hx
   exact List.mem_map.mpr ⟨y, h hy, hxy⟩
 
+theorem Image.Sub.readOnly {I J : Image} (h : I.Sub J) : I.readOnly ⊆ J.readOnly :=
+  append_sub (append_sub (map_sub _ h.tables) (map_sub _ h.parts))
+    (append_sub (map_sub _ h.slots) (append_sub (map_sub _ h.jumps) (map_sub _ h.reads)))
+
 theorem Image.Sub.fixed {I J : Image} (h : I.Sub J) : I.fixed ⊆ J.fixed :=
-  append_sub (append_sub (append_sub (map_sub _ h.tables) (map_sub _ h.parts))
-      (append_sub (map_sub _ h.slots) (append_sub (map_sub _ h.jumps) (map_sub _ h.reads))))
-    (append_sub (map_sub _ (append_sub h.got h.weak)) (map_sub _ h.tls))
+  append_sub h.readOnly (append_sub (map_sub _ (append_sub h.got h.weak)) (map_sub _ h.tls))
 
 theorem Image.Sub.writable {I J : Image} (h : I.Sub J) : I.writable ⊆ J.writable := map_sub _ h.statics
 
@@ -267,7 +273,9 @@ theorem LoadedImage.mono {I J : Image} (hs : I.Sub J) {σ : RtState} {tb : BitVe
     off := fun r hr w hw => h.link.off r (hs.fixed hr) w (hs.writable hw)
     align := fun a ha => h.link.align a (hs.aligns ha)
     apart := fun a ha b hb => h.link.apart a (hs.statics ha) b (hs.statics hb)
-    slotsGot := fun s hs' l hl => h.link.slotsGot s (hs.slots hs') l (append_sub hs.got hs.weak hl)
+    gotOff := fun r hr l hl => h.link.gotOff r (append_sub hs.readOnly (map_sub _ hs.tls) hr) l
+      (append_sub hs.got hs.weak hl)
+    tlsOff := fun l hl r hr => h.link.tlsOff l (hs.tls hl) r (hs.readOnly hr)
     groups := fun g hg => h.link.groups g (hs.groups hg) }
   file := {
     table := fun t ht => h.file.table t (hs.tables ht)

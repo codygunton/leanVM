@@ -110,7 +110,10 @@ with its bytes `J` and its heap `H`:
 - `slotArgs`: that slot is not in the window's words, and not in the source's record;
 - `window`: no `call` slot of a vtable of `transform` is in the window's words;
 - `result`, `source`: the result and the source's record, which `transform` writes, are not of the job, and not of its
-  `Fresh`. -/
+  `Fresh`;
+- `inputs`: the table, `transform`'s read-only tables and `SCRATCH`'s `tls_index`, which the claims read, are not of the
+  job, and not of its `Fresh`;
+- `got`: no GOT slot of the runtime's is of its `Fresh`. -/
 structure JobOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop where
@@ -124,6 +127,10 @@ structure JobOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
     ¬ InRange a.w (8 * (a.windowRows * a.numNtts)) q
   result : ∀ q, InRange (reg m .rdi) 48 q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
   source : ∀ q, InRange (reg m .r8) 32 q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
+  inputs : ∀ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N → ∀ q,
+    InRegions (nttRegions (reg m .rsi) ev tb a.N ++ ProverAsm.Statement.tableRegions transformTables ++
+      [(addrOf scratchTlsIndexLabel, 16)]) q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
+  got : ∀ l ∈ runtimeSyms, ∀ q, InRange (gotAddr l) 8 q → ¬ j.Fresh q
 
 /-- **The sink's job against `IN_TASK`**, the dispatcher's byte `it`, which `transform` sets while a job runs:
 
@@ -150,7 +157,8 @@ code is realized at the real `Ss` (`SinkAdmissibleOnce`).
   of the sink does not say that the block was not live at the dispatch's entry;
 - two memories that `Same` relates are the same off the job's bytes, `Fresh` and the scratches' cells;
 - the scratches are off the stack, and the vtables off all that is written (`DispatchOff`);
-- the scratches' cells, the sink's vtable, the result and the source's record against the job (`JobOff`);
+- the scratches' cells, the sink's vtable, the result, the source's record and what the claims read against the job
+  (`JobOff`);
 - the dispatcher's `IN_TASK` byte is `0`, off the job and off the sink's vtable (`InTaskOff`);
 - the stack argument, `IN_TASK`'s byte and the read-only data are off all that the call may write (`CallerMem`);
 - no byte of the job that the sink writes is in `dispatchRo` (`SinkWrites`). The job's bytes also hold the GOT slot of

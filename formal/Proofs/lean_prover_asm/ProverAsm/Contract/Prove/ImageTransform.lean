@@ -26,14 +26,6 @@ open ProverX64V3Clmul.Shim (RelJtAt)
 
 /-! ## The lists -/
 
-theorem transform_mem {t : Label × List UInt8} (ht : t ∈ ProverAsm.Statement.Commit.X64.transformTables) :
-    t ∈ proveImage.tables := by
-  refine List.mem_append_right _ ?_
-  show t ∈ proveOnly.tables
-  unfold proveOnly
-  simp only [List.mem_append]
-  simp only [ht, true_or, or_true]
-
 theorem transform_slot {v : Label × Label} (hv : v ∈ ProverAsm.Statement.Commit.X64.transformVtables) :
     (v.1, vtableCall, v.2) ∈ proveImage.slots := by
   have h : (v.1, vtableCall, v.2) ∈ callSlots ProverAsm.Statement.Commit.X64.transformVtables :=

@@ -83,6 +83,10 @@ theorem not_mem_of_keys {L L' : List Label} (h : ∀ k ∈ L.map labelKey, k ∉
 theorem prove_off : ∀ k ∈ (proveImage.statics.map (·.1)).map labelKey, k ∉ (fixedLabels proveImage).map labelKey := by
   decide +kernel
 
+/-- No `tls_index` has the label of a read-only object. -/
+theorem prove_tlsOff : ∀ k ∈ proveImage.tls.map labelKey, k ∉ (readOnlyLabels proveImage).map labelKey := by
+  decide +kernel
+
 /-- **Prove's lists fit the windows.** -/
 theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) where
   tables := small_prove
@@ -91,13 +95,14 @@ theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) wh
   jumps := by decide +kernel
   reads := by decide +kernel
   tls _ _ := show 16 ≤ 0x4000 by decide
+  tlsOff _ hl := not_mem_of_keys prove_tlsOff hl
   statics := by decide +kernel
   off _ hs := not_mem_of_keys prove_off (List.mem_map.mpr ⟨_, hs, rfl⟩)
   once := by decide +kernel
   align a ha := idxAddr_align _ _ ((show ∀ a ∈ proveImage.aligns, a.2 ∣ 0x4000 by decide +kernel) a ha)
   groupTables g hg := by
     obtain rfl := List.mem_singleton.mp hg
-    exact ⟨fun _ ht => absorb_mem ht, by decide +kernel⟩
+    exact ⟨fun _ ht => (List.mem_append.mp ht).elim absorb_mem transform_mem, by decide +kernel⟩
   groupSlots g hg := by
     obtain rfl := List.mem_singleton.mp hg
     exact ⟨fun _ hs => by

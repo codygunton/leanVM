@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.CallMem
 public import ProverAsm.Commit.X64.Keep.ImagePlaced
+public import ProverAsm.Commit.X64.Keep.JobInputs
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.ReadPlace
 public import ProverAsm.Commit.X64.Keep.SinkEntry
@@ -137,9 +138,10 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
       (fun d d' hs _ hj hf hc => same_agree
         (show MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d d' from hs) hj hf hc)
       (fun _ _ _ hd hrt h8 => dispatch_off h hSr hd hrt h8)
-      (fun _ _ _ _ _ _ _ _ _ hb1 hd hdi h8 hrt hJ => by
+      (fun _ _ _ _ _ _ _ _ _ hb1 hd hdi hsi h8 hrt hN hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
-        exact job_place h hS hSr hP.start hps hd hdi h8 hrt hJ fun _ hq => hq)
+        exact job_place h hS hSr hP.start hps hd hdi h8 hrt hJ (fun _ hq => hq)
+          (job_inputs h hS hI0 hps hsi hN hJ fun _ hq => hq))
       (fun _ _ _ _ _ _ _ _ _ hf hJ => sink_off h ho hS hP hps hf hJ fun _ hq => hq)
       (fun _ _ _ _ _ _ _ _ _ hd hdi hsi h8 hrt hf hN hbuf hJ =>
         call_mem h ho hI0 hmsg hSr hd hdi hsi h8 hrt hf hJ.2.2.1.2.1 hN hbuf)

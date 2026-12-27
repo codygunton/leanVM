@@ -184,52 +184,68 @@ theorem got_at {l : Label} (hl : l ∈ wGot) :
   have h13 : 13 ≤ j := Classical.byContradiction fun h => hc j (by omega) (h1 ▸ hl)
   exact ⟨0xA000 + 8 * j, h2, by omega, by omega⟩
 
+/-- The read-only objects are in `[0xB000, 0xB500)`, and off the three `tls_index`es. -/
+theorem readOnly_at {r : BitVec 64 × Nat} (hr : r ∈ wImage.readOnly) :
+    ∃ A, r.1 = BitVec.ofNat 64 A ∧ 0xB000 ≤ A ∧ A + r.2 ≤ 0xB500 ∧
+      (A + r.2 ≤ 0xB040 ∨ (0xB050 ≤ A ∧ A + r.2 ≤ 0xB340) ∨ 0xB370 ≤ A) := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -, -, -, -⟩ := host_imgs
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      change t ∈ wTables at ht
+      simp only [wTables, List.mem_cons, List.not_mem_nil, or_false] at ht
+      rcases ht with rfl | rfl | rfl | rfl
+      · exact ⟨0xB080, h4, by decide, by decide +kernel, by decide +kernel⟩
+      · exact ⟨0xB0A0, h5, by decide, by decide +kernel, by decide +kernel⟩
+      · exact ⟨0xB100, h6, by decide, by decide +kernel, by decide +kernel⟩
+      · exact ⟨0xB200, h7, by decide, by decide +kernel, by decide +kernel⟩
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      obtain rfl := List.mem_singleton.mp ht
+      exact ⟨0xB0A0 + 22, addr_off h5, by decide, by decide, by decide⟩
+  · rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      change t ∈ wSlots at ht
+      simp only [wSlots, List.mem_cons, List.not_mem_nil, or_false] at ht
+      rcases ht with rfl | rfl | rfl | rfl
+      · exact ⟨0xB000 + 32, addr_off h1, by decide, by decide, by decide⟩
+      · exact ⟨0xB300 + 24, addr_off h8, by decide, by decide, by decide⟩
+      · exact ⟨0xB380 + 24, addr_off host_startVtable, by decide, by decide, by decide⟩
+      · exact ⟨0xB3C0 + 32, addr_off host_handleVtable, by decide, by decide, by decide⟩
+    · rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        obtain rfl := List.mem_singleton.mp ht
+        exact ⟨0xB070, h3, by decide, by decide, by decide⟩
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        obtain rfl := List.mem_singleton.mp ht
+        exact ⟨0xB060, h2, by decide, by decide, by decide⟩
+
+/-- The three `tls_index`es. -/
+theorem tls_at {l : Label} (hl : l ∈ wTls) :
+    ∃ A, addrOf l = BitVec.ofNat 64 A ∧ (A = 0xB040 ∨ A = 0xB340 ∨ A = 0xB360) := by
+  obtain ⟨-, -, -, -, -, -, -, -, h9, -, -, -⟩ := host_imgs
+  simp only [wTls, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl
+  · exact ⟨0xB040, host_hooksIdx, .inl rfl⟩
+  · exact ⟨0xB340, host_currentIdx, .inr (.inl rfl)⟩
+  · exact ⟨0xB360, h9, .inr (.inr rfl)⟩
+
 /-- What the program only reads is in `[0xA068, 0xB500)`. -/
 theorem fixed_at {r : BitVec 64 × Nat} (hr : r ∈ wImage.fixed) :
     ∃ A, r.1 = BitVec.ofNat 64 A ∧ 0xA068 ≤ A ∧ A + r.2 ≤ 0xB500 := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, -, -, -⟩ := host_imgs
   rcases List.mem_append.mp hr with hr | hr
-  · rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-        change t ∈ wTables at ht
-        simp only [wTables, List.mem_cons, List.not_mem_nil, or_false] at ht
-        rcases ht with rfl | rfl | rfl | rfl
-        · exact ⟨0xB080, h4, by decide, by decide +kernel⟩
-        · exact ⟨0xB0A0, h5, by decide, by decide +kernel⟩
-        · exact ⟨0xB100, h6, by decide, by decide +kernel⟩
-        · exact ⟨0xB200, h7, by decide, by decide +kernel⟩
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-        obtain rfl := List.mem_singleton.mp ht
-        exact ⟨0xB0A0 + 22, addr_off h5, by decide, by decide⟩
-    · rcases List.mem_append.mp hr with hr | hr
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-        change t ∈ wSlots at ht
-        simp only [wSlots, List.mem_cons, List.not_mem_nil, or_false] at ht
-        rcases ht with rfl | rfl | rfl | rfl
-        · exact ⟨0xB000 + 32, addr_off h1, by decide, by decide⟩
-        · exact ⟨0xB300 + 24, addr_off h8, by decide, by decide⟩
-        · exact ⟨0xB380 + 24, addr_off host_startVtable, by decide, by decide⟩
-        · exact ⟨0xB3C0 + 32, addr_off host_handleVtable, by decide, by decide⟩
-      · rcases List.mem_append.mp hr with hr | hr
-        · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-          obtain rfl := List.mem_singleton.mp ht
-          exact ⟨0xB070, h3, by decide, by decide⟩
-        · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-          obtain rfl := List.mem_singleton.mp ht
-          exact ⟨0xB060, h2, by decide, by decide⟩
+  · obtain ⟨A, e, a1, a2, -⟩ := readOnly_at hr
+    exact ⟨A, e, Nat.le_trans (by decide) a1, a2⟩
   · rcases List.mem_append.mp hr with hr | hr
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
       have hl : l ∈ wGot := (List.mem_append.mp hl).elim id fun h => absurd h List.not_mem_nil
       obtain ⟨A, e, a1, a2⟩ := got_at hl
       exact ⟨A, e, a1, Nat.le_trans a2 (by decide)⟩
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-      change l ∈ wTls at hl
-      simp only [wTls, List.mem_cons, List.not_mem_nil, or_false] at hl
-      rcases hl with rfl | rfl | rfl
-      · exact ⟨0xB040, host_hooksIdx, by decide, by decide⟩
-      · exact ⟨0xB340, host_currentIdx, by decide, by decide⟩
-      · exact ⟨0xB360, h9, by decide, by decide⟩
+      obtain ⟨A, e, ha⟩ := tls_at hl
+      refine ⟨A, e, ?_, ?_⟩
+      · omega
+      · show A + 16 ≤ 0xB500
+        omega
 
 /-- The writable statics are in `[0x8000, 0x9900)`. -/
 theorem writable_at {l : Label × Nat} (hl : l ∈ wStatics) :
@@ -272,22 +288,23 @@ theorem all_at {r : BitVec 64 × Nat} (hr : r ∈ wImage.fixed ++ wImage.writabl
 
 /-! ## The five parts -/
 
-/-- The relocated words are in `[0xB000, 0xB500)`. -/
-theorem slot_at {s : Label × Nat × Label} (hs : s ∈ wSlots) :
-    ∃ A, addrOf s.1 + BitVec.ofNat 64 s.2.1 = BitVec.ofNat 64 A ∧ 0xB000 ≤ A ∧ A + 8 ≤ 0xB500 := by
-  obtain ⟨h1, -, -, -, -, -, -, h8, -, -, -, -⟩ := host_imgs
-  simp only [wSlots, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl | rfl | rfl
-  · exact ⟨0xB000 + 32, addr_off h1, by decide, by decide⟩
-  · exact ⟨0xB300 + 24, addr_off h8, by decide, by decide⟩
-  · exact ⟨0xB380 + 24, addr_off host_startVtable, by decide, by decide⟩
-  · exact ⟨0xB3C0 + 32, addr_off host_handleVtable, by decide, by decide⟩
-
 theorem link_ok : LinkOk wImage where
-  slotsGot s hs l hl := by
+  gotOff r hr l hl := by
     have hl : l ∈ wGot := (List.mem_append.mp hl).elim id fun h => absurd h List.not_mem_nil
-    obtain ⟨A, e, h1, h2⟩ := slot_at hs
+    obtain ⟨A, e, h1, h2⟩ : ∃ A, r.1 = BitVec.ofNat 64 A ∧ 0xB000 ≤ A ∧ A + r.2 ≤ 0xB500 := by
+      rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨A, e, a1, a2, -⟩ := readOnly_at hr
+        exact ⟨A, e, a1, a2⟩
+      · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
+        obtain ⟨A, e, ha⟩ := tls_at ha
+        exact ⟨A, e, by omega, by show A + 16 ≤ 0xB500; omega⟩
     obtain ⟨B, e', h3, h4⟩ := got_at hl
+    unfold Apart
+    rw [e, e', nat_ofNat (by omega), nat_ofNat (by omega)]
+    omega
+  tlsOff l hl r hr := by
+    obtain ⟨A, e, ha⟩ := tls_at hl
+    obtain ⟨B, e', -, h2, h3⟩ := readOnly_at hr
     unfold Apart
     rw [e, e', nat_ofNat (by omega), nat_ofNat (by omega)]
     omega

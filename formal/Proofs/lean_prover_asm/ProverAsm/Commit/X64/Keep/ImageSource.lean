@@ -100,6 +100,7 @@ def RunClosureJtAt (d : DataMem) : Prop :=
 - `apart`: the tables and the slot are pairwise apart;
 - `sinkVt`: the `call` slot of the sink's vtable is in none of the tables, not in the `call_mut` slot and not in the GOT
   slot of `__errno_location`;
+- `inputs`: nor are `transform`'s tables and `SCRATCH`'s `tls_index`;
 - `errnoWrap`, `errnoStatics`: the GOT slot of `__errno_location` does not wrap around and is off the statics that a
   dispatch reads;
 - `errnoOne`: with one thread, that slot is data memory and is off the runtime's slots;
@@ -115,6 +116,8 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
   apart : (ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]).Pairwise
     fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
   sinkVt : ∀ q, InRange commitSinkSlot.1 8 q → ¬ InRegions sinkRo q
+  inputs : ∀ r ∈ ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)], ∀ q,
+    InRange r.1 r.2 q → ¬ InRegions sinkRo q
   errnoWrap : NoWrap (gotAddr "__errno_location") 8
   errnoStatics : ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ InRegions dispatchStatics q
   errnoOne : T < 2 → Mapped d (gotAddr "__errno_location") 8 ∧ GotApart (gotAddr "__errno_location") 8

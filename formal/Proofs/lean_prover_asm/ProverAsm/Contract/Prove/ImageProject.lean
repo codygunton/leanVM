@@ -15,7 +15,8 @@ run's part (`ImageKept`) is a fact of a later state, so it does not follow here.
 namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Statement.Commit.X64 (InRegions claimOnceSlot claimOnceVtableLabel vtableCallMut claimOnceClosureLabel)
+open ProverAsm.Statement.Commit.X64 (InRegions claimOnceSlot claimOnceVtableLabel vtableCallMut claimOnceClosureLabel
+  transformTables)
 open ProverAsm.Contract.Commit.Merkle (absorbTables)
 open ProverAsm.Commit.X64.Keep (ImageAt LinkOff dispatchStatics threadStatics runClosureJt sinkRo commitSinkSlot)
 
@@ -74,6 +75,15 @@ theorem sinkVt_mem : ∃ f, (ProverAsm.Statement.Commit.X64.commitSinkVtableLabe
   simp only [h, true_or, or_true]
 
 omit [Kraken.Labels] in
+theorem transform_mem {t : Label × List UInt8} (ht : t ∈ transformTables) :
+    t ∈ proveImage.tables := by
+  refine List.mem_append_right _ ?_
+  show t ∈ proveOnly.tables
+  unfold proveOnly
+  simp only [List.mem_append]
+  simp only [ht, true_or, or_true]
+
+omit [Kraken.Labels] in
 theorem errno_mem : "__errno_location" ∈ proveImage.got := by decide +kernel
 
 omit [Kraken.Labels] in
@@ -108,6 +118,20 @@ theorem sinkRo_fixed {r : BitVec 64 × Nat} (hr : r ∈ sinkRo) : r ∈ proveIma
     · obtain rfl := List.mem_singleton.mp hr
       exact got_fixed errno_mem
 
+/-- The group of the sink's tables, `transform`'s tables and the sink's two words. -/
+abbrev sinkGroup : List (Label × List UInt8) × List (Label × Nat) :=
+  (absorbTables ++ transformTables, [(claimOnceVtableLabel, vtableCallMut),
+    (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall)])
+
+omit [Kraken.Labels] in
+theorem sinkGroup_mem : sinkGroup ∈ proveImage.groups := List.mem_append_right _ List.mem_cons_self
+
+/-- The sink's tables are in the group. -/
+theorem absorb_sub {r : BitVec 64 × Nat} (hr : r ∈ ProverAsm.Statement.tableRegions absorbTables) :
+    r ∈ ProverAsm.Statement.tableRegions sinkGroup.1 := by
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  exact List.mem_map.mpr ⟨t, List.mem_append_left _ ht, rfl⟩
+
 /-- **The `call` slot of the sink's vtable is in nothing that the sink's code only reads.** -/
 theorem LinkOk.sinkVt_off (h : LinkOk proveImage) {q : BitVec 64} (hq : InRange commitSinkSlot.1 8 q) :
     ¬ InRegions sinkRo q := fun ⟨r, hr, hin⟩ => by
@@ -116,18 +140,58 @@ theorem LinkOk.sinkVt_off (h : LinkOk proveImage) {q : BitVec 64} (hq : InRange 
     h.noWrap _ (List.mem_append_left _ hr)
   have hs : NoWrap commitSinkSlot.1 8 := nw (slot_fixed hf)
   have key : Apart r.1 r.2 commitSinkSlot.1 8 ∨ Apart commitSinkSlot.1 8 r.1 r.2 := by
-    have hg := h.groups (absorbTables, [(claimOnceVtableLabel, vtableCallMut),
-      (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall)]) (List.mem_append_right _ List.mem_cons_self)
-    obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp hg
+    obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp (h.groups _ sinkGroup_mem)
     rcases List.mem_append.mp hr with hr | hr
-    · exact .inl (h3 r hr commitSinkSlot (List.mem_cons_of_mem _ List.mem_cons_self))
+    · exact .inl (h3 r (absorb_sub hr) commitSinkSlot (List.mem_cons_of_mem _ List.mem_cons_self))
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact .inl ((List.pairwise_cons.mp h2).1 commitSinkSlot List.mem_cons_self)
       · obtain rfl := List.mem_singleton.mp hr
-        exact .inr (h.slotsGot _ hf _ (List.mem_append_left _ errno_mem))
+        exact .inr (h.gotOff _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+          (List.mem_map.mpr ⟨_, hf, rfl⟩)))) _ (List.mem_append_left _ errno_mem))
   rcases key with hk | hk
   · exact Fragment.not_apart (nw (sinkRo_fixed hr)) hs hin hq hk
   · exact Fragment.not_apart hs (nw (sinkRo_fixed hr)) hq hin hk
+
+/-- **`transform`'s tables and `SCRATCH`'s `tls_index` share no byte with what the sink's code only reads.** -/
+theorem LinkOk.tables_off (h : LinkOk proveImage) {r : BitVec 64 × Nat}
+    (hr : r ∈ ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)]) {q : BitVec 64}
+    (hq : InRange r.1 r.2 q) : ¬ InRegions sinkRo q := fun ⟨r', hr', hin⟩ => by
+  have nw : ∀ {r : BitVec 64 × Nat}, r ∈ proveImage.fixed → NoWrap r.1 r.2 := fun hr =>
+    h.noWrap _ (List.mem_append_left _ hr)
+  have hslot : claimOnceSlot ∈ proveImage.readOnly := List.mem_append_right _ (List.mem_append_left _
+    (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))
+  have htab : ∀ {t}, t ∈ proveImage.tables → (addrOf t.1, t.2.length) ∈ proveImage.readOnly := fun ht =>
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
+  have key : r ∈ proveImage.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
+    rcases List.mem_append.mp hr with hr | hr
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      refine ⟨table_fixed (transform_mem ht), ?_⟩
+      obtain ⟨h1, -, h3⟩ := List.pairwise_append.mp (h.groups _ sinkGroup_mem)
+      rcases List.mem_append.mp hr' with hr' | hr'
+      · have h1 : (ProverAsm.Statement.tableRegions absorbTables ++
+            ProverAsm.Statement.tableRegions transformTables).Pairwise fun r r' => Apart r.1 r.2 r'.1 r'.2 := by
+          unfold ProverAsm.Statement.tableRegions at h1 ⊢
+          rwa [List.map_append] at h1
+        obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
+        exact .inr (h4 r' hr' _ (List.mem_map.mpr ⟨t, ht, rfl⟩))
+      · rcases List.mem_cons.mp hr' with rfl | hr'
+        · exact .inl (h3 _ (List.mem_map.mpr ⟨t, List.mem_append_right _ ht, rfl⟩) claimOnceSlot List.mem_cons_self)
+        · obtain rfl := List.mem_singleton.mp hr'
+          exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
+            (List.mem_append_left _ errno_mem))
+    · obtain rfl := List.mem_singleton.mp hr
+      refine ⟨tls_fixed scratch_mem, .inl ?_⟩
+      rcases List.mem_append.mp hr' with hr' | hr'
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr'
+        exact h.tlsOff _ scratch_mem _ (htab (absorb_mem ht))
+      · rcases List.mem_cons.mp hr' with rfl | hr'
+        · exact h.tlsOff _ scratch_mem _ hslot
+        · obtain rfl := List.mem_singleton.mp hr'
+          exact h.gotOff _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, scratch_mem, rfl⟩)) _
+            (List.mem_append_left _ errno_mem)
+  rcases key.2 with hk | hk
+  · exact Fragment.not_apart (nw key.1) (nw (sinkRo_fixed hr')) hq hin hk
+  · exact Fragment.not_apart (nw (sinkRo_fixed hr')) (nw key.1) hin hq hk
 
 variable {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
   {m : MachineData}
@@ -152,10 +216,10 @@ theorem imageAt_of (hl : LinkOk proveImage) (hf : FileAt proveImage m.dmem) (ho 
     hl.linkOff (table_fixed (absorb_mem ht))⟩
   slot := hl.linkOff (slot_fixed claim_mem)
   apart := by
-    have hg := hl.groups (absorbTables, [(claimOnceVtableLabel, vtableCallMut),
-      (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall)]) (List.mem_append_right _ List.mem_cons_self)
-    exact hg.sublist (List.Sublist.append_left (List.Sublist.cons_cons _ (List.nil_sublist _)) _)
+    refine (hl.groups _ sinkGroup_mem).sublist (List.Sublist.append ?_ (List.Sublist.cons_cons _ (List.nil_sublist _)))
+    exact (List.sublist_append_left absorbTables transformTables).map _
   sinkVt _ hq := hl.sinkVt_off hq
+  inputs := fun _ hr _ hq => hl.tables_off hr hq
   errnoWrap := hl.noWrap _ (List.mem_append_left _ (got_fixed errno_mem))
   errnoStatics := fun q hq ⟨s, hs, hin⟩ =>
     (hl.linkOff (got_fixed errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, hin⟩
@@ -182,6 +246,7 @@ end
 
 #guard_axioms LinkOk.linkOff
 #guard_axioms LinkOk.sinkVt_off
+#guard_axioms LinkOk.tables_off
 #guard_axioms imageAt_of
 #guard_axioms LoadedImage.imageAt
 

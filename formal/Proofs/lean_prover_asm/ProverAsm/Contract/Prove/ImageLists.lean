@@ -100,7 +100,8 @@ def executeImage : Image := (startImage.add setupImage).add runImage
 
 /-- **What the proving stages read beside it**: the commitment's and the opening's, the build's and the layout's, the
 bus's and the table sumcheck's; `SCRATCH`'s `tls_index`; and the objects that no other list names and that only Prove
-reads (`ImageObjects.lean`). The commitment's sink needs its tables and its `call_mut` word pairwise apart. -/
+reads (`ImageObjects.lean`). The commitment's sink needs its tables, `transform`'s tables and its `call_mut` word
+pairwise apart. -/
 def proveOnly : Image where
   tables := ProverAsm.Contract.Commit.Merkle.absorbTables ++ Commit.X64.transformTables ++ Commit.X64.standardTables ++
     Commit.X64.oodTables ++ Keccak.firstNonceTables ++ Keccak.linearTables ++ Build.X64.buildTables ++
@@ -119,7 +120,7 @@ def proveOnly : Image where
       (v.vtable, Build.X64.tablePadding, v.padding), (v.vtable, Build.X64.tableFill, v.fill)]
   jumps := proveJumps
   tls := [scratchTlsIndexLabel]
-  groups := [(ProverAsm.Contract.Commit.Merkle.absorbTables,
+  groups := [(ProverAsm.Contract.Commit.Merkle.absorbTables ++ Commit.X64.transformTables,
     [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut), (Commit.X64.commitSinkVtableLabel, vtableCall)])]
 
 /-- **What `leanvm_prover_prove` reads.** -/

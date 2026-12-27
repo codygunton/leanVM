@@ -26,7 +26,10 @@ read-only bytes of a dispatch (`dispatchRo`). They are proved here for the publi
   cells.
 - `vtable_start`, `dispatch_off`: the `call` slots of `transform`'s vtables are off all that a call writes, and the
   scratches are off its stack (`DispatchOff`).
+- `prot_off_job`: a protected byte off the builder's slot and off the read bytes is not of the job, and not of its
+  `Fresh`.
 - `job_place`: the scratches' cells, the sink's vtable, the result and the source's record against the job (`JobOff`).
+  The part on the table and the read-only tables is `job_inputs` (`Keep/JobInputs.lean`).
 - `job_late`, `heap_off`, `arena_off`: the facts at `transform`'s call, for the job, its heap and its `Fresh`.
   `sinkWrites_read` (`Keep/RunSink.lean`) is the fact of what the sink writes.
 -/
@@ -46,10 +49,10 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell
 
 /-! ## Where the bytes are at the start -/
 
-/-- **A byte of the builder** is in its frame slot, or it was the runtime's or not data memory at the start. -/
-theorem keepJ_src (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+/-- **A byte of the builder** is in its frame slot, or in one of its blocks at the pin's entry. -/
+theorem keepJ_block (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hq : keepJ m0 lanes pin q) :
-    InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q := by
+    InRange (frameAt m0 1344) 328 q ∨ InRegions (builderBlocks lanes m0 pin.np pin.up pin.ups) q := by
   obtain ⟨hu1, hu2⟩ := ups_of_pin hps
   rcases hq with ho | hw
   · rcases merkleOwn_common (st := builder0 lanes m0) (inv_of_pin h hS hps) ⟨_, rfl⟩ rfl rfl hu1 hu2 ho with
@@ -59,18 +62,26 @@ theorem keepJ_src (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
         unfold builderBlocks
         rw [regions_tail]
         exact List.mem_append_left _ hr
-      exact .inr (((hps.2.2.1.2.1 r hr' (pos_of_inRange hin)).byte hin).elim .inl fun hu ↦ .inr (.inl hu))
+      exact .inr ⟨r, hr', hin⟩
   · exact .inl (hdrW_slot hw)
 
-/-- **A byte of the job's heap at `transform`'s call** is in a block that was the runtime's, a scratch line, or not data
-memory at the start. -/
-theorem keep_heap_src {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
+/-- **A byte of the builder** is in its frame slot, or it was the runtime's or not data memory at the start. -/
+theorem keepJ_src (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hq : keepJ m0 lanes pin q) :
+    InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q :=
+  (keepJ_block h hS hps hq).imp_right fun ⟨r, hr, hin⟩ ↦
+    ((hps.2.2.1.2.1 r hr (pos_of_inRange hin)).byte hin).elim .inl fun hu ↦ .inr (.inl hu)
+
+/-- **A byte of the job's heap at `transform`'s call** is in a live block that was the runtime's, a scratch line, or not
+data memory at the start, and that is apart from each block of `os`. -/
+theorem keep_heap_block {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d)
-    (hq : HeapAt (readHeap lanes m0 pin) d.dmem q) : RtMem σ0 T sc.lines m0.dmem q := by
+    (hq : HeapAt (readHeap lanes m0 pin) d.dmem q) : ∃ b : BitVec 64 × Nat, InRange b.1 b.2 q ∧ NoWrap b.1 b.2 ∧
+      (∀ a, InRange b.1 b.2 a → RtMem σ0 T sc.lines m0.dmem a) ∧ ∀ o ∈ os, 0 < o.2 → Apart b.1 b.2 o.1 o.2 := by
   have hups := ups_of_pin hps
   obtain ⟨b, hb, hin⟩ := hq
-  obtain ⟨-, -, -, st, fp, done, -, -, hO, ⟨x, hRep, -, rfl, rfl, -, -, -⟩, -⟩ := hJ
+  obtain ⟨-, -, hrt, st, fp, done, -, -, hO, ⟨x, hRep, -, rfl, rfl, -, -, -⟩, -⟩ := hJ
   have hr : b ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) d.dmem) x.1).tail ∧
       0 < b.2 := by
     rcases List.mem_append.mp hb with hb | hb
@@ -85,7 +96,17 @@ theorem keep_heap_src {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 
       have e' : pinRegions lanes m0 pin = (frameAt m0 1344, mbBytes) :: (pinRegions lanes m0 pin).tail := rfl
       rw [e, e', List.cons_append, List.tail_cons]
       exact List.mem_append_left _ hb
-  exact (hO.2 b hr.1 hr.2).2.2.1 q hin
+  obtain ⟨hlive, -, hsrc, -, hap⟩ := hO.2 b hr.1 hr.2
+  exact ⟨b, hin, (hrt.1.2.2 b hlive).2.1, hsrc, hap⟩
+
+/-- **A byte of the job's heap at `transform`'s call** was the runtime's, in a scratch line, or not data memory at the
+start. -/
+theorem keep_heap_src {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
+    {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d)
+    (hq : HeapAt (readHeap lanes m0 pin) d.dmem q) : RtMem σ0 T sc.lines m0.dmem q :=
+  let ⟨_, hin, _, hsrc, _⟩ := keep_heap_block hps hJ hq
+  hsrc q hin
 
 /-! ## Off what the pool's code uses -/
 
@@ -241,6 +262,21 @@ theorem read_frame (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
       · obtain ⟨-, -, -, -, h5, -⟩ := threadRo_facts h hT (.inl (.inl ⟨"__errno_location", by decide, hin⟩))
         exact absurd hfr h5
 
+/-- **A protected byte off the builder's slot and off the read bytes** is not of the job, and not of its `Fresh`. -/
+theorem prot_off_job (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {os : List (BitVec 64 × Nat)}
+    {i : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d) {j : SinkJob}
+    (hj : ∀ q, j.Fresh q → keepArena σ0 T sc lanes m0 pin q) (hP : Prot σ0 T sc m0 q)
+    (hfr : ¬ InRange (frameAt m0 1344) 328 q) (hrd : q ∉ readAddrs m0) :
+    ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q := by
+  have src : ¬ (InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q) := fun hx ↦
+    hx.elim hfr fun hx ↦ rtMem_not_prot hx hP
+  refine ⟨fun hx ↦ ?_, fun hx ↦ rtMem_not_prot (hj _ hx).1 hP⟩
+  rcases hx with hx | hx
+  · exact (readJ_cases hx).elim (fun hx ↦ src (keepJ_src h hS hps hx)) hrd
+  · exact src (.inr (keep_heap_src hps hJ hx))
+
 /-- **What a dispatch of the sink's claims needs of `transform`'s entry** (`JobOff`), at a call of `commit_keeping`:
 the published job's `Fresh` and the window are memory that the runtime could change at the start, and the sink's vtable
 and the frame are not. -/
@@ -251,7 +287,11 @@ theorem job_place (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hdi : reg d .rdi = frameAt m0 480) (h8 : reg d .r8 = frameAt m0 240)
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d) {w : Nat} {j : SinkJob}
-    (hj : ∀ q, j.Fresh q → keepArena σ0 T sc lanes m0 pin q) :
+    (hj : ∀ q, j.Fresh q → keepArena σ0 T sc lanes m0 pin q)
+    (hin : ∀ ev tb, NttAt d.dmem (reg d .rsi) ev tb (codeLogOf m0) → ∀ q,
+      InRegions (nttRegions (reg d .rsi) ev tb (codeLogOf m0) ++ ProverAsm.Statement.tableRegions transformTables ++
+        [(addrOf scratchTlsIndexLabel, 16)]) q →
+        ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q) :
     JobOff Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg pin.b w pin.buf) j (readJ m0 lanes pin)
       (readHeap lanes m0 pin) d := by
   have hF := h.2.2.1
@@ -279,18 +319,13 @@ theorem job_place (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       o + n ≤ 296 ∨ 304 ≤ o → ¬ InRegions (rsK m0 msg) q →
       ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q := fun {o n q} hq hn h0 ho hrs ↦ by
     have hfr := hF.inFrag_slot (o := o) (n := n) (show o + n ≤ 2888 by omega) hq
-    have hP := prot_frame h hS hfr
-    have src : ¬ (InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q) := fun hx ↦
-      hx.elim (apart hq (by omega) h0 (.inr hn) (by decide) (by decide)) fun hx ↦ rtMem_not_prot hx hP
-    refine ⟨fun hx ↦ ?_, fun hx ↦ rtMem_not_prot (hj _ hx).1 hP⟩
-    rcases hx with hx | hx
-    · rcases readJ_cases hx with hx | hx
-      · exact src (keepJ_src h hS hps hx)
-      · exact apart hq (by omega) h0 (by omega) (by decide) (by decide) (read_frame h hR hfr hrs hx)
-    · exact src (.inr (keep_heap_src hps hJ hx))
+    exact prot_off_job h hS hps hJ hj (prot_frame h hS hfr)
+      (apart hq (by omega) h0 (.inr hn) (by decide) (by decide))
+      fun hx ↦ apart hq (by omega) h0 (by omega) (by decide) (by decide) (read_frame h hR hfr hrs hx)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
   refine ⟨fun _ hi _ hq hf ↦ cell_not_rtMem h hi hq (hj _ hf).1, fun q hq ↦ ?_, fun q hq ↦ ⟨win hv hq, fun hx ↦ ?_⟩,
-    fun v hv q hq ↦ win (List.mem_append_right _ hv) hq, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+    fun v hv q hq ↦ win (List.mem_append_right _ hv) hq, fun q hq ↦ ?_, fun q hq ↦ ?_, hin,
+    fun l hl q hq hf ↦ ?_⟩
   · obtain ⟨h1, h2, h3, -⟩ := vtable_start h hv hq
     obtain ⟨-, r, hr, hin⟩ := vtable_prot h hv hq
     refine ⟨fun hx ↦ h1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hx), h2.not_own hrt, ?_, h2.not_scratch hrt,
@@ -305,6 +340,18 @@ theorem job_place (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   · rw [h8] at hq
     exact slot hq (by decide) (by decide) (by decide) (hap _ (slot_loc h (o := 240) (n := 32) (o' := 240)
       (n' := 40) (by decide) le_rfl (by decide) (by decide) (by decide) hq))
+  · -- a GOT slot is none of the runtime's, data memory, and in no live block
+    obtain ⟨h1, h2, -⟩ := got_off h hl hq
+    rcases (hj _ hf).1 with hx | hx | ⟨i, hi, hx⟩
+    · exact h1 hx
+    · exact ProverAsm.Runtime.not_none_of_some h2 hx
+    · have h3 : 0 < lineBytes * (sc.lines i).2 := pos_of_inRange hx
+      have h4 : 0 < (sc.lines i).2 := by
+        unfold lineBytes at h3
+        omega
+      refine h.2.2.2.1.2.2.2.2.1.2.1 _ ((h.2.2.2.2.1.1.2.2.2.1 i hi).2.1 h4) l hl (q - gotAddr l).toNat hq ?_
+      rw [BarFix.at_off]
+      exact hx
 
 /-- **No byte of the published job, its heap with it, is one that a worker's start writes**, at a call of `transform`:
 the threads are those of the start. -/
@@ -344,7 +391,10 @@ end
 end
 
 #guard_axioms keepJ_src
+#guard_axioms keepJ_block
+#guard_axioms keep_heap_block
 #guard_axioms keep_heap_src
+#guard_axioms prot_off_job
 #guard_axioms src_late
 #guard_axioms vtable_prot
 #guard_axioms vtable_start

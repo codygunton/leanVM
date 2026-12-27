@@ -77,7 +77,8 @@ theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : Bi
     (hentry : ∀ σ lines d, rspOf d = Fragment.fragBase m0 → DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
       reg d .r8 = frameAt m0 240 → DispatchOff Sr σ T pool wp { sc with lines := lines } d)
     (hjob : ∀ b w buf ev tb i σ lines d, b ≤ 1 → rspOf d = Fragment.fragBase m0 → reg d .rdi = frameAt m0 480 →
-      reg d .r8 = frameAt m0 240 → DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+      reg d .rsi = frameAt m0 1712 → reg d .r8 = frameAt m0 240 →
+      DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d → NttL σ0 m0 σ T lines (buf, 8 * winWords m0 b) ev tb d →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) i σ lines d →
       JobOff Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
     (hits : ∀ b w buf ev tb i σ lines d, FragSame S σ0 pool wp T sc m0 d →
@@ -101,7 +102,7 @@ theorem TransformRun.of_once {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {tb0 : Bi
     htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink
       (hsteps ⟨_, hpre.2.2.2.2.1.1⟩) hcomp hAw d
       ⟨hstk d hd, (hpool _ _ _ _ _ hrt hJ).1, (hpool _ _ _ _ _ hrt hJ).2.1, (hpool _ _ _ _ _ hrt hJ).2.2, hagree,
-        hentry σ lines d hd hrt h8, hjob b w buf ev tb _ σ lines d hb1 hd hdi h8 hrt hJ,
+        hentry σ lines d hd hrt h8, hjob b w buf ev tb _ σ lines d hb1 hd hdi hsi h8 hrt hN hJ,
         hits b w buf ev tb _ σ lines d hfs hJ, ⟨Ss', hpre⟩,
         hcode b w buf ev tb σ lines d hb1 hw0 hwb hJ,
         hmem b w buf ev tb _ σ lines d hd hdi hsi h8 hrt hfs hN hbuf hJ⟩
