@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.FirstData
 public import ProverAsm.Commit.X64.Keep.InTaskImage
+public import ProverAsm.Commit.X64.Keep.ReadPlace
 import ProverAsm.Heavy
 
 /-!
@@ -97,6 +98,8 @@ def RunClosureJtAt (d : DataMem) : Prop :=
 - `tab`: `absorb`'s tables but the round constants hold their bytes, aligned, without wrapping, in their linked place;
 - `slot`: the linked place of the `call_mut` slot;
 - `apart`: the tables and the slot are pairwise apart;
+- `sinkVt`: the `call` slot of the sink's vtable is in none of the tables, not in the `call_mut` slot and not in the GOT
+  slot of `__errno_location`;
 - `errnoWrap`, `errnoStatics`: the GOT slot of `__errno_location` does not wrap around and is off the statics that a
   dispatch reads;
 - `errnoOne`: with one thread, that slot is data memory and is off the runtime's slots;
@@ -111,6 +114,7 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
   slot : LinkOff claimOnceSlot
   apart : (ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]).Pairwise
     fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
+  sinkVt : ∀ q, InRange commitSinkSlot.1 8 q → ¬ InRegions sinkRo q
   errnoWrap : NoWrap (gotAddr "__errno_location") 8
   errnoStatics : ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ InRegions dispatchStatics q
   errnoOne : T < 2 → Mapped d (gotAddr "__errno_location") 8 ∧ GotApart (gotAddr "__errno_location") 8
@@ -127,10 +131,10 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
 - `errnoOne`: `RunOff` of the GOT slot of `__errno_location` with one thread;
 - `errnoCell`: with two threads or more, that slot is off the dispatcher's `WORKER_ID`;
 - `dtpoff`: the scratches' `off` is `SCRATCH`'s linked offset;
-- `inTask`, `inTaskIndex`, `inTaskRunJt`: the dispatcher's `IN_TASK` byte is in none of `transform`'s tables, not in
-  the `call` slots of the two vtables of `InTaskImage` (two threads or more), not in `SCRATCH`'s `tls_index`, and not in
-  that jump table. These speak of addresses only, and Prove's image condition gives them
-  (`Contract/Prove/ImageTransform.lean`). -/
+- `inTask`, `inTaskIndex`, `inTaskRunJt`, `inTaskRead`: the dispatcher's `IN_TASK` byte is in none of `transform`'s
+  tables, not in the `call` slots of `transform`'s vtables (two threads or more, `InTaskImage`), not in `SCRATCH`'s
+  `tls_index`, not in that jump table, and not in what the sink's code only reads (`sinkRo`). These speak of addresses
+  only, and Prove's image condition gives them (`Contract/Prove/ImageTransform.lean`). -/
 structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc : Scratches) (m0 : MachineData) :
     Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -144,6 +148,7 @@ structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc :
   inTask : InTaskImage T (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskIndex : ¬ InRange (addrOf scratchTlsIndexLabel) 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskRunJt : ¬ InRange (addrOf ".LJTI627_0") 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  inTaskRead : ¬ InRegions sinkRo (sc.tbs 0 + addrOf inTaskDtpoffLabel)
 
 /-- **What the commitment needs of the loaded image** and `CommitPre` does not give, at the start `m0`: the linked
 file's part (`ImageAt`) and the run's part (`ImageKept`). -/

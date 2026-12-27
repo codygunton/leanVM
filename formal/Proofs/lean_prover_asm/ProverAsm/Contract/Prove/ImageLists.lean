@@ -120,7 +120,7 @@ def proveOnly : Image where
   jumps := proveJumps
   tls := [scratchTlsIndexLabel]
   groups := [(ProverAsm.Contract.Commit.Merkle.absorbTables,
-    [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut)])]
+    [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut), (Commit.X64.commitSinkVtableLabel, vtableCall)])]
 
 /-- **What `leanvm_prover_prove` reads.** -/
 def proveImage : Image := executeImage.add proveOnly

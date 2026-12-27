@@ -124,12 +124,12 @@ theorem Call.Late.rtCall {σ σ2 : RtState} {ls : Nat → BitVec 64 × Nat} {m m
       fun q hq => (hpost.owns q hq).imp_right fun hx => hx.elim id False.elim
   have there : ∀ q, PoolMem c.pool c.wp c.T m.dmem q → (m.dmem.get? q).isSome := fun q hq =>
     PoolReady.reads_mapped hready (.inl (.inl hq))
-  refine ⟨⟨hpost.rtAt, hR2.1.2.2.2.1, fun q hq => ?_, hC.lines,
+  refine ⟨⟨⟨hpost.rtAt, hR2.1.2.2.2.1, fun q hq => ?_, hC.lines,
     ⟨hpost.threads.1.trans hC.threads.1, hpost.threads.2.trans hC.threads.2⟩,
     fun b hb hne => by rw [hlive]; exact hC.live b hb hne, fun b hb => by rw [hlive] at hb; exact hC.fresh b hb,
     fun q hg hm => hpost.keep.getRt (fun ho => hg (hC.own q ho)) (hC.kept q hg hm),
     fun p h1 h2 => hhk p h1 (hC.hole p h1 h2), fun q hq => ?_, fun hT => (hC.woken hT).trans (Woken.of_kept
-      fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩)),
+      fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩))⟩,
     hC.out.keep hp hrl fun q hq => hpost.frame q fun hx => ?_⟩,
     fun hT => (h.words hT).keep fun q hq => reads q (.inl (.inl ⟨hT, .inl hq⟩)) (there q ⟨hT, .inl hq⟩)⟩
   · rcases hpost.owns q hq with hx | hx | hx

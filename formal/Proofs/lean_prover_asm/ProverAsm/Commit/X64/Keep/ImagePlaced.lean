@@ -31,7 +31,7 @@ theorem ImageSource.placed [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtSta
       ⟨fun q hq => (hR.tab t ht hl q hq).2, hG.tab t ht hl, hX.tab t ht hl⟩⟩,
     ⟨hR.slot, hG.slot, hX.slot⟩,
     fun hT => ⟨(hI.link.errnoOne hT).1, ⟨fun q hq => (hR.errno hT q hq).2, hG.errno hT, hX.errno⟩⟩,
-    fun _ => hX.errno⟩
+    fun _ => hX.errno, hI.link.sinkVt, hI.run.inTaskRead⟩
 
 end
 

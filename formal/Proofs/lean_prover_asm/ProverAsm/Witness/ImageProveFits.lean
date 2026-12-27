@@ -101,9 +101,13 @@ theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) wh
   groupSlots g hg := by
     obtain rfl := List.mem_singleton.mp hg
     exact ⟨fun _ hs => by
-      obtain rfl := List.mem_singleton.mp hs
-      exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
-        (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))), by decide +kernel⟩, by decide +kernel⟩
+      rcases List.mem_cons.mp hs with rfl | hs
+      · exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+          (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))), by decide +kernel⟩
+      · obtain rfl := List.mem_singleton.mp hs
+        obtain ⟨_, hf⟩ := sinkVt_mem
+        exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+          (List.mem_map.mpr ⟨_, hf, rfl⟩))), by decide +kernel⟩, by decide +kernel⟩
   groupApart g hg := by
     obtain rfl := List.mem_singleton.mp hg
     decide +kernel

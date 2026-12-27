@@ -7,9 +7,9 @@ import ProverAsm.Heavy
 # `transform`'s facts on the image, from the condition at the entry
 
 - `HeldApart.inTaskImage`: `IN_TASK`'s byte of the dispatching thread is off the vtables' `call` slots and off
-  `transform`'s tables (`InTaskImage`). `HeldApart.inTask_index`, `HeldApart.inTask_runJt`: it is off `SCRATCH`'s
-  `tls_index` and off the jump table `.LJTI627_0`. They speak of addresses only, so they hold in each later state whose
-  dispatcher has its block at the same `tb`.
+  `transform`'s tables (`InTaskImage`). `HeldApart.inTask_index`, `HeldApart.inTask_runJt`, `HeldApart.inTask_read`:
+  it is off `SCRATCH`'s `tls_index`, off the jump table `.LJTI627_0` and off what the sink's code only reads. They speak
+  of addresses only, so they hold in each later state whose dispatcher has its block at the same `tb`.
 - `FileAt.relJt`: a relative jump table of the image in the form that a walk reads (`RelJtAt`). `RelJtAt.of_same` moves
   it along memory that keeps its bytes.
 - `runClosure_jt`: the case of `.LJTI627_0`, 16 bytes, which `RunClosure0` reads.
@@ -18,7 +18,8 @@ import ProverAsm.Heavy
 namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Commit.X64.Keep (InTaskImage LinkOff runClosureJt)
+open ProverAsm.Commit.X64.Keep (InTaskImage LinkOff runClosureJt sinkRo)
+open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Shim (RelJtAt)
 
 @[expose] public section
@@ -43,13 +44,6 @@ theorem transform_slot {v : Label × Label} (hv : v ∈ ProverAsm.Statement.Comm
   simp only [List.mem_append]
   simp only [h, true_or, or_true]
 
-theorem transpose_vtable : ∃ f, (ProverAsm.Statement.Commit.X64.transposeLaneMajorVtableLabel, f) ∈
-    ProverAsm.Statement.Commit.X64.transformVtables := ⟨_, List.mem_cons_self⟩
-
-theorem gathered_vtable : ∃ f, (ProverAsm.Statement.Commit.X64.gatheredRunVtableLabel, f) ∈
-    ProverAsm.Statement.Commit.X64.transformVtables :=
-  ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
-
 theorem inTask_local : (inTaskDtpoffLabel, 1) ∈ proveImage.locals := by decide +kernel
 
 section
@@ -72,14 +66,6 @@ theorem vtable_fixed {l f : Label} (hv : (l, f) ∈ ProverAsm.Statement.Commit.X
     (addrOf l + BitVec.ofNat 64 vtableCall, 8) ∈ proveImage.fixed :=
   slot_fixed (I := proveImage) (s := (l, vtableCall, f)) (transform_slot (v := (l, f)) hv)
 
-theorem gathered_fixed : (addrOf ProverAsm.Statement.Commit.X64.gatheredRunVtableLabel +
-    BitVec.ofNat 64 vtableCall, 8) ∈ proveImage.fixed :=
-  gathered_vtable.elim fun _ hv => vtable_fixed hv
-
-theorem transpose_fixed : (addrOf ProverAsm.Statement.Commit.X64.transposeLaneMajorVtableLabel +
-    BitVec.ofNat 64 vtableCall, 8) ∈ proveImage.fixed :=
-  transpose_vtable.elim fun _ hv => vtable_fixed hv
-
 theorem transformTable_fixed {t : Label × List UInt8} (ht : t ∈ ProverAsm.Statement.Commit.X64.transformTables) :
     (addrOf t.1, t.2.length) ∈ proveImage.fixed :=
   table_fixed (I := proveImage) (transform_mem ht)
@@ -87,7 +73,7 @@ theorem transformTable_fixed {t : Label × List UInt8} (ht : t ∈ ProverAsm.Sta
 /-- The parts of `InTaskImage` for one address, from a fact on each region that the image fixes. -/
 theorem inTaskImage_of {q : BitVec 64} (T : Nat) (h : ∀ a n, (a, n) ∈ proveImage.fixed → ¬ InRange a n q) :
     InTaskImage T q :=
-  ⟨fun _ => h _ _ gathered_fixed, fun _ => h _ _ transpose_fixed, fun _ ht => h _ _ (transformTable_fixed ht)⟩
+  ⟨fun _ _ hv => h _ _ (vtable_fixed hv), fun _ ht => h _ _ (transformTable_fixed ht)⟩
 
 /-- **`IN_TASK`'s byte is off the vtables' `call` slots and off `transform`'s tables**, for each number of threads. -/
 theorem HeldApart.inTaskImage (h : HeldApart proveImage σ tb n unit R buf cap m) (T : Nat) :
@@ -101,6 +87,10 @@ theorem HeldApart.inTask_index (h : HeldApart proveImage σ tb n unit R buf cap 
 theorem HeldApart.inTask_runJt (h : HeldApart proveImage σ tb n unit R buf cap m) :
     ¬ InRange (addrOf ".LJTI627_0") 16 (tb + addrOf inTaskDtpoffLabel) :=
   h.inTask_off (jump_fixed runClosure_jump)
+
+/-- **`IN_TASK`'s byte is in nothing that the sink's code only reads.** -/
+theorem HeldApart.inTask_read (h : HeldApart proveImage σ tb n unit R buf cap m) :
+    ¬ InRegions sinkRo (tb + addrOf inTaskDtpoffLabel) := fun ⟨_, hr, hin⟩ => h.inTask_off (sinkRo_fixed hr) hin
 
 /-! ## The jump tables -/
 
@@ -153,6 +143,7 @@ end
 #guard_axioms HeldApart.inTaskImage
 #guard_axioms HeldApart.inTask_index
 #guard_axioms HeldApart.inTask_runJt
+#guard_axioms HeldApart.inTask_read
 #guard_axioms FileAt.relJt
 #guard_axioms RelJtAt.of_same
 #guard_axioms runClosure_jt

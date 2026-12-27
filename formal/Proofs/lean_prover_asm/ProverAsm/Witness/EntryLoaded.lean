@@ -272,7 +272,25 @@ theorem all_at {r : BitVec 64 × Nat} (hr : r ∈ wImage.fixed ++ wImage.writabl
 
 /-! ## The five parts -/
 
+/-- The relocated words are in `[0xB000, 0xB500)`. -/
+theorem slot_at {s : Label × Nat × Label} (hs : s ∈ wSlots) :
+    ∃ A, addrOf s.1 + BitVec.ofNat 64 s.2.1 = BitVec.ofNat 64 A ∧ 0xB000 ≤ A ∧ A + 8 ≤ 0xB500 := by
+  obtain ⟨h1, -, -, -, -, -, -, h8, -, -, -, -⟩ := host_imgs
+  simp only [wSlots, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl | rfl
+  · exact ⟨0xB000 + 32, addr_off h1, by decide, by decide⟩
+  · exact ⟨0xB300 + 24, addr_off h8, by decide, by decide⟩
+  · exact ⟨0xB380 + 24, addr_off host_startVtable, by decide, by decide⟩
+  · exact ⟨0xB3C0 + 32, addr_off host_handleVtable, by decide, by decide⟩
+
 theorem link_ok : LinkOk wImage where
+  slotsGot s hs l hl := by
+    have hl : l ∈ wGot := (List.mem_append.mp hl).elim id fun h => absurd h List.not_mem_nil
+    obtain ⟨A, e, h1, h2⟩ := slot_at hs
+    obtain ⟨B, e', h3, h4⟩ := got_at hl
+    unfold Apart
+    rw [e, e', nat_ofNat (by omega), nat_ofNat (by omega)]
+    omega
   noWrap r hr := by
     obtain ⟨A, e, -, h2, -⟩ := all_at hr
     unfold NoWrap

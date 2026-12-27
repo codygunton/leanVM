@@ -14,6 +14,8 @@ the `call_mut` slot of the vtable that `OnceLock::initialize` passes, and the GO
   statics that a dispatch reads.
 - `ReadOff.of_shared`: `ReadOff` from the clauses that `CommitPre` has for each of its own read-only regions, such as
   the round constants. So a caller that knows these clauses for one more region gets `ReadOff` of it.
+- `sinkRo`: these objects, with the round constants. `commitSinkSlot`: the `call` slot of the sink's vtable. That the
+  slot is none of `sinkRo`, and `IN_TASK`'s byte neither, are two more fields.
 - `ReadPlaced.start`, `ReadPlaced.got`, `ReadPlaced.statics`: the premises `ReadStart`, `ReadGot` and `ReadStatics`.
 
 `CommitPre` gives a part, and `ReadPlaced` does not ask it: the `call_mut` slot is data memory (`slot_mapped`), and with
@@ -42,12 +44,22 @@ structure ReadOff (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
   got : GotApart r.1 r.2
   statics : ∀ q, InRange r.1 r.2 q → OffStatics cell q
 
+/-- **What the sink's code only reads of the linked file**: `absorb`'s tables, the `call_mut` slot and the GOT slot of
+`__errno_location`. -/
+def sinkRo : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot, (gotAddr "__errno_location", 8)]
+
+/-- The `call` slot of the sink's vtable, 8 bytes. -/
+def commitSinkSlot : BitVec 64 × Nat := (addrOf commitSinkVtableLabel + BitVec.ofNat 64 vtableCall, 8)
+
 /-- **The placement of the sink's read-only memory** at the start `m0`, one field for each object:
 
 - `tab`: `absorb`'s tables other than the round constants, data memory and `ReadOff`;
 - `slot`: the `call_mut` slot, `ReadOff`;
 - `errno`: the GOT slot of `__errno_location` with one thread, data memory and `ReadOff`;
-- `errnoStatics`: with two threads or more, that slot is off the statics that a dispatch reads. -/
+- `errnoStatics`: with two threads or more, that slot is off the statics that a dispatch reads;
+- `sinkVt`: the `call` slot of the sink's vtable is in none of these objects;
+- `inTask`: the dispatcher's `IN_TASK` byte is in none of them. -/
 structure ReadPlaced (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) : Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -57,6 +69,8 @@ structure ReadPlaced (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 
   errno : T < 2 → Mapped m0.dmem (gotAddr "__errno_location") 8 ∧
     ReadOff S σ0 T pool wp cell sc m0 (gotAddr "__errno_location", 8)
   errnoStatics : 2 ≤ T → ∀ q, InRange (gotAddr "__errno_location") 8 q → OffStatics cell q
+  sinkVt : ∀ q, InRange commitSinkSlot.1 8 q → ¬ InRegions sinkRo q
+  inTask : ¬ InRegions sinkRo (sc.tbs 0 + addrOf inTaskDtpoffLabel)
 
 variable {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {m0 : MachineData}
 

@@ -151,6 +151,7 @@ variable [Kraken.Labels]
 - `off`: no byte that the program only reads is in a writable static;
 - `align`: the alignments;
 - `apart`: two statics are apart;
+- `slotsGot`: a relocated word is apart from each listed GOT slot: the two are in different sections;
 - `groups`: the objects of a group are pairwise apart. -/
 structure LinkOk (I : Image) : Prop where
   noWrap : ∀ r ∈ I.fixed ++ I.writable, NoWrap r.1 r.2
@@ -158,6 +159,7 @@ structure LinkOk (I : Image) : Prop where
   off : ∀ r ∈ I.fixed, ∀ w ∈ I.writable, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q
   align : ∀ a ∈ I.aligns, (addrOf a.1).toNat % a.2 = 0
   apart : ∀ a ∈ I.statics, ∀ b ∈ I.statics, a ≠ b → Apart (addrOf a.1) a.2 (addrOf b.1) b.2
+  slotsGot : ∀ s ∈ I.slots, ∀ l ∈ I.got ++ I.weak, Apart (addrOf s.1 + BitVec.ofNat 64 s.2.1) 8 (gotAddr l) 8
   groups : ∀ g ∈ I.groups,
     (tableRegions g.1 ++ g.2.map fun s : Label × Nat ↦ (addrOf s.1 + BitVec.ofNat 64 s.2, 8)).Pairwise
       fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
@@ -265,6 +267,7 @@ theorem LoadedImage.mono {I J : Image} (hs : I.Sub J) {σ : RtState} {tb : BitVe
     off := fun r hr w hw => h.link.off r (hs.fixed hr) w (hs.writable hw)
     align := fun a ha => h.link.align a (hs.aligns ha)
     apart := fun a ha b hb => h.link.apart a (hs.statics ha) b (hs.statics hb)
+    slotsGot := fun s hs' l hl => h.link.slotsGot s (hs.slots hs') l (append_sub hs.got hs.weak hl)
     groups := fun g hg => h.link.groups g (hs.groups hg) }
   file := {
     table := fun t ht => h.file.table t (hs.tables ht)

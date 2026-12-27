@@ -220,6 +220,20 @@ theorem linkOk (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fit
     apart := fun a ha b hb hab =>
       inside_apart hP (static_labels ha) (static_labels hb) (fun he => hab (hF.once a ha b hb he))
         (static_inside hP hF ha) (static_inside hP hF hb)
+    slotsGot := fun s hs l hl => by
+      have hr : (addrOf s.1 + BitVec.ofNat 64 s.2.1, 8) ∈ I.fixed := List.mem_append_left _ (List.mem_append_right _
+        (List.mem_append_left _ (List.mem_map.mpr ⟨s, hs, rfl⟩)))
+      have hw : s.1 ∈ labels I := fixed_labels (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_append_left _ (List.mem_map.mpr ⟨s, hs, rfl⟩))))
+      obtain ⟨B, e, h1, h2⟩ : Inside A W s.1 (addrOf s.1 + BitVec.ofNat 64 s.2.1, 8) :=
+        inside_at (hP.addr _ hw) (hF.slots s hs)
+      obtain ⟨eg, g1, g2⟩ := hP.slot l (List.mem_append_left _ hl)
+      have t1 := hP.top _ hw
+      have t2 := hP.slotTop
+      dsimp only at e h2
+      unfold Apart
+      rw [e, eg, toNat_ofNat (by omega), toNat_ofNat (by omega)]
+      rcases hP.got _ hw with h | h <;> omega
     groups := fun g hg => by
       obtain ⟨ht, hn⟩ := hF.groupTables g hg
       obtain ⟨hs, hn'⟩ := hF.groupSlots g hg
