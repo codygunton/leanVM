@@ -1,11 +1,15 @@
 module
 
+public import ProverX64V3Clmul.Trace.Append.Body.XDrainFactsDef
 public import ProverX64V3Clmul.Trace.Append.Body.XDrainKeep
+public import ProverX64V3Clmul.Trace.Append.Body.XDrainA3
+public import ProverX64V3Clmul.Trace.Append.Body.XDrainA4
+public import ProverX64V3Clmul.Trace.Append.Body.XDrainA5
 
 /-!
-# The pool's contract's premises at `drain`'s entry in the `XOR` table's publication, in the `Pool`'s terms (x86-64)
+# The pool's contract's premises at `drain`'s entry hold of our state (x86-64)
 
-`AtXDrainEntry.facts`: `XDrainFacts` holds of our state at `drain`'s entry.
+`AtXDrainEntry.facts`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -17,28 +21,6 @@ public section
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
-
-/-- **The contract's premises at `drain`'s entry, in the `Pool`'s terms**: `drain`'s stack and its alignment, `TOPOLOGY`, the
-`Pool` not wrapping around, its counter `0`, the job's words, `entry` and `exited` `0`, `WORKER_ID` `0`, the vtable's `call` slot
-and its place, RDI the pool, the direction flag clear. -/
-structure XDrainFacts (Sd : Nat) (C : CallG) (n : Nat) (md : MachineData) : Prop where
-  stack : StackOk md (Sd + drainFrame)
-  align : (rspOf md).toNat % 16 = 8
-  topo : TopologyAt C.T md.dmem
-  noWrap : NoWrap C.p ProverAsm.Runtime.poolBytes
-  counter : WordAt md.dmem (C.p + BitVec.ofNat 64 poolCounter) 8 0
-  data : WordAt md.dmem (C.p + BitVec.ofNat 64 poolJob) 8 (slot C.F 96).toNat
-  vtable : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 8)) 8 (Tbl.vt .xor).toNat
-  tasks : WordAt md.dmem (C.p + BitVec.ofNat 64 (poolJob + 16)) 8 n
-  entry : WordAt md.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 0
-  exited : WordAt md.dmem (C.p + BitVec.ofNat 64 poolExited) 8 0
-  cell : WordAt md.dmem C.cell 8 0
-  slot : WordAt md.dmem (Tbl.vt .xor + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! (Tbl.kind .xor).trampoline).toBitVec.toNat
-  vtNw : NoWrap (Tbl.vt .xor) (vtableCall + 8)
-  rdi : reg md .rdi = C.p
-  df : md.df = false
-  data0 : slot C.F 96 ≠ 0
-  two : 2 ≤ C.T
 
 /-- **The contract's premises at `drain`'s entry hold of our state.** -/
 theorem AtXDrainEntry.facts {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
@@ -92,11 +74,9 @@ theorem AtXDrainEntry.facts {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {st :
     poolSt (by decide) x.vtable, poolSt (by decide) x.tasks, poolSt (by decide) x.entry, poolSt (by decide) x.exited, hcell,
     hvt, h.vtNw .xor, hrdi, hdf, hd0, hT⟩
 
-
 end
 
 end
-
 
 #guard_axioms AtXDrainEntry.facts
 

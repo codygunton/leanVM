@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.XDrainPre
+public import ProverX64V3Clmul.Trace.Append.Body.XDrainFacts
 public import ProverX64V3Clmul.Trace.Append.Body.XWait
 public import ProverX64V3Clmul.Trace.Append.Body.XOpen
 public import ProverX64V3Clmul.Trace.Append.Body.Dispatch
