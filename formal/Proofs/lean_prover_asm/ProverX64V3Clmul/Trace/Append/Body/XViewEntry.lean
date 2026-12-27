@@ -90,9 +90,6 @@ theorem AtXOpen.viewEntry {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Ma
   have hret : retOf (xview K0 C Sd o.data) = Host.addrOf (K0 + b57Offset) := by
     rw [Open.view_ret]
     congr 1
-    show K0 + (b56Offset + 4) + 1 = K0 + b57Offset
-    rw [← xret_eq]
-    omega
   -- RBX is the frame's word at `F + 8` of `xmW`, `IN_TASK`'s address.
   have hw8 : wordOf (xmW C o.data).dmem (slot C.F 8) 8 = C.it.toNat := by
     rw [← hs8.2]

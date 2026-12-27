@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.XWait
+public import ProverX64V3Clmul.Trace.Append.Body.XCall
 public import ProverAsm.Heavy
 
 /-!

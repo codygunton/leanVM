@@ -37,9 +37,11 @@ theorem xoff_apart {p q : BitVec 64} {o1 n1 o2 n2 : Nat} (hnw : p.toNat + 640 �
     (h2 : o2 + n2 ≤ 640) (hd : o1 + n1 ≤ o2 ∨ o2 + n2 ≤ o1) (h : InRange (p + BitVec.ofNat 64 o1) n1 q) :
     ¬ InRange (p + BitVec.ofNat 64 o2) n2 q := by
   have e1 : (p + BitVec.ofNat 64 o1).toNat = p.toNat + o1 := by
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o1 < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o1 < 2 ^ 64),
+      Nat.mod_eq_of_lt (show p.toNat + o1 < 2 ^ 64 by omega)]
   have e2 : (p + BitVec.ofNat 64 o2).toNat = p.toNat + o2 := by
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o2 < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o2 < 2 ^ 64),
+      Nat.mod_eq_of_lt (show p.toNat + o2 < 2 ^ 64 by omega)]
   rw [Open.inRange_iff (by rw [e1]; omega), e1] at h
   rw [Open.inRange_iff (by rw [e2]; omega), e2]
   omega
@@ -48,7 +50,8 @@ theorem xoff_apart {p q : BitVec 64} {o1 n1 o2 n2 : Nat} (hnw : p.toNat + 640 �
 theorem xoff_in {p q : BitVec 64} {o n : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (h1 : o + n ≤ 640)
     (h : InRange (p + BitVec.ofNat 64 o) n q) : InRange p ProverAsm.Runtime.poolBytes q := by
   have e1 : (p + BitVec.ofNat 64 o).toNat = p.toNat + o := by
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o < 2 ^ 64),
+      Nat.mod_eq_of_lt (show p.toNat + o < 2 ^ 64 by omega)]
   rw [Open.inRange_iff (by rw [e1]; omega), e1] at h
   rw [Open.inRange_iff (by unfold ProverAsm.Runtime.poolBytes; omega)]
   unfold ProverAsm.Runtime.poolBytes
@@ -58,7 +61,8 @@ theorem xoff_in {p q : BitVec 64} {o n : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (
 theorem xoff_apart0 {p q : BitVec 64} {o2 n2 : Nat} (hnw : p.toNat + 640 ≤ 2 ^ 64) (h2 : o2 + n2 ≤ 640) (h8 : 8 ≤ o2)
     (h : InRange p 8 q) : ¬ InRange (p + BitVec.ofNat 64 o2) n2 q := by
   have e2 : (p + BitVec.ofNat 64 o2).toNat = p.toNat + o2 := by
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o2 < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : o2 < 2 ^ 64),
+      Nat.mod_eq_of_lt (show p.toNat + o2 < 2 ^ 64 by omega)]
   rw [Open.inRange_iff (by omega)] at h
   rw [Open.inRange_iff (by rw [e2]; omega), e2]
   omega
@@ -98,7 +102,7 @@ theorem AtXOpen.winW {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Machine
   -- A word of the `Pool` at offset `o'` (`8 ≤ o'`, apart from `256` to `264`) is untouched.
   have keepW : ∀ {o' k v : Nat}, 8 ≤ o' → o' + k ≤ 640 → o' + k ≤ 256 ∨ 264 ≤ o' →
       WordAt o.data.dmem (C.p + BitVec.ofNat 64 o') k v → WordAt (xmW C o.data).dmem (C.p + BitVec.ofNat 64 o') k v :=
-    fun h8 hk hd hw ↦ hw.of_agree fun i hi ↦ by
+    fun {o' k v} h8 hk hd hw ↦ hw.of_agree fun i hi ↦ by
       have hq : InRange (C.p + BitVec.ofNat 64 o') k (C.p + BitVec.ofNat 64 o' + BitVec.ofNat 64 i) := inRange_ofLt hi
       exact offW _ (fun h0 ↦ xoff_apart0 hnw hk h8 h0 hq) (xoff_apart hnw hk (by decide) (by unfold poolEntry; omega) hq)
   -- Off the pool, `xmW`'s memory is `o`'s.
@@ -138,7 +142,8 @@ theorem AtXOpen.winW {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Machine
       (by unfold poolJob; omega) (by unfold poolJob; omega) x.data, keepW (by unfold poolJob; omega) (by unfold poolJob; omega)
       (by unfold poolJob; omega) x.vtable, keepW (by unfold poolJob; omega) (by unfold poolJob; omega)
       (by unfold poolJob; omega) x.tasks, x.df, hrsp, (get64_set64_ne _ _ (by decide)).trans x.r15, hr13,
-      (get64_set64_ne _ _ (by decide)).trans x.r14, get64_set64_self _ _ _, hrbp⟩
+      (get64_set64_ne _ _ (by decide)).trans x.r14,
+      (show (o.data.regs.set64 .rbx (BitVec.ofNat 64 (24 * C.T))).get64 .rbx = _ from get64_set64_self _ _ _), hrbp⟩
     · simp only [not_or] at hq
       obtain ⟨h1, h2, h3⟩ := hq
       exact (offW q (fun h0 ↦ h3 (genW q h0)) fun h0 ↦ h3 (entW q h0)).trans
