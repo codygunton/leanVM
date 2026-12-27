@@ -2,25 +2,25 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.ASpec
 public import ProverAsm.Commit.X64.Complete.Spec
-public import ProverAsm.Keccak.X64.HashMany.Spec
+public import ProverAsm.Commit.X64.LeafHash.Placed
 
 /-!
 # `MerkleBuilder::absorb`'s contract at the batch width `4`, its Merkle callees from their placements
 
-`absorb_spec` takes the contracts of `MerkleBuilder::complete` and `hash_many_from_state_uninit` as premises. Here
-both are proved from their pinned code and `keccak_f`'s, placed in the program:
+`absorb_spec` takes the contracts of `LeafHasher::hash`, `hash_many_from_state_uninit` and `MerkleBuilder::complete`
+as premises. Here all three are proved from their pinned code and `keccak_f`'s, placed in the program:
 
-- `absorb_spec_four`: the contract for `S` bytes of stack, a bound per callee;
+- `absorb_spec_four`: the contract for `S` bytes of stack, from two bounds;
 - `absorb_spec_stack`: the same for `absorbStack S0` bytes, where every callee of the runtime has `S0` bytes.
 
-The contracts of `memcpy`, `calloc`, `Once::call` and `LeafHasher::hash` stay premises, and so do the placements.
+The contracts of `memset`, `memcpy`, `calloc` and `Once::call` stay premises, and so do the placements.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
 
 open NativeRustcX64
 open ProverAsm.Runtime ProverAsm.Contract.Commit.Merkle
-open ProverAsm.Statement.Keccak (hashManyStack LeafHashSpec leafHashStack)
+open ProverAsm.Statement.Keccak (hashManyStack leafHashStack)
 
 @[expose] public section
 
@@ -29,38 +29,45 @@ of its callees'. -/
 abbrev absorbStack (S0 : Nat) : Nat := leafHashStack S0 + fsz
 
 section
-variable [Host] {rt : Runtime} {k ki kc kh kf km : Nat}
+variable [Host] {rt : Runtime} {k ki kc kl kh kf km : Nat}
 
 /-- **`MerkleBuilder::absorb` meets its contract at the batch width `4`** (x86v3's `Lane::WIDTH`), with
-`hash_many_from_state_uninit` (placed at `kh`), `keccak_f` (`kf`) and `MerkleBuilder::complete` (`km`) by their
-proofs. The bound `hS0` is `complete`'s call: `absorb`'s frame, `complete`'s, and
-`hash_many_from_state_uninit`'s stack below it with `S0` bytes for `memcpy`. It covers `absorb`'s own calls of
-`hash_many_from_state_uninit` and `memcpy`. -/
+`LeafHasher::hash` (placed at `kl`), `hash_many_from_state_uninit` (`kh`), `keccak_f` (`kf`) and
+`MerkleBuilder::complete` (`km`) by their proofs. The bound `hS0` is the call of `LeafHasher::hash`, with `S0` bytes for
+`memset` and `memcpy`. It covers the calls of `complete`, `hash_many_from_state_uninit` and `memcpy`, which need less;
+`hSo` is the call of `OnceLock::initialize`. -/
 theorem absorb_spec_four (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
+    (hpl : Placed ProverX64V3Clmul.Commit.LeafHasherHash.code kl)
     (hph : Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh)
     (hpf : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf)
-    (hpm : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km) {S S0 So Sl : Nat}
+    (hpm : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km) {S S0 So : Nat}
     (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
-    (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + fsz ≤ S)
-    (hmc : MemcpySpec S0) (hS0 : Complete.fsz + hashManyStack S0 + fsz ≤ S) : AbsorbSpec rt S 4 := by
+    (hSo : OnceInit.initStack So + fsz ≤ S) (hms : MemsetSpec S0) (hmc : MemcpySpec S0)
+    (hS0 : leafHashStack S0 + fsz ≤ S) : AbsorbSpec rt S 4 := by
   have hhm := ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hph hpf hmc
-  exact absorb_spec hp (by decide) (by decide) hpi hpc hcall hcal hSo hleaf hSl hhm (by omega) hmc
-    (by simp only [hashManyStack] at hS0; omega) (Complete.complete_spec hpm hhm le_rfl) hS0
+  have hb : Complete.fsz + hashManyStack S0 ≤ leafHashStack S0 ∧ S0 ≤ leafHashStack S0 := by
+    simp only [Complete.fsz, leafHashStack]
+    omega
+  exact absorb_spec hp (by decide) (by decide) hpi hpc hcall hcal hSo
+    (LeafHash.leaf_hash_correct hpl ⟨hhm, hms, hmc⟩) hS0 hhm (by omega) hmc (by omega)
+    (Complete.complete_spec hpm hhm le_rfl) (by omega)
 
 /-- **`absorb_spec_four` for `absorbStack S0` bytes**: every callee fits below `absorb`'s frame. -/
 theorem absorb_spec_stack (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
+    (hpl : Placed ProverX64V3Clmul.Commit.LeafHasherHash.code kl)
     (hph : Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh)
     (hpf : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf)
     (hpm : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km) {S0 : Nat}
-    (hcall : OnceCallSpec rt (S0 + Once.closureFrame)) (hcal : CallocSpec rt S0) (hleaf : LeafHashSpec S0)
+    (hcall : OnceCallSpec rt (S0 + Once.closureFrame)) (hcal : CallocSpec rt S0) (hms : MemsetSpec S0)
     (hmc : MemcpySpec S0) : AbsorbSpec rt (absorbStack S0) 4 :=
-  absorb_spec_four hp hpi hpc hph hpf hpm hcall hcal
-    (by simp only [absorbStack, OnceInit.initStack, Once.closureFrame, onceFrame, leafHashStack]; omega) hleaf le_rfl hmc
-    (by simp only [absorbStack, Complete.fsz, leafHashStack]; omega)
+  absorb_spec_four hp hpi hpc hpl hph hpf hpm hcall hcal
+    (by
+      simp only [absorbStack, OnceInit.initStack, Once.closureFrame, onceFrame, leafHashStack]
+      omega) hms hmc le_rfl
 
 end
 
